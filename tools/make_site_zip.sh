@@ -13,7 +13,6 @@ done
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cp -RL web/www/. "$tmp/"
-cp LICENSE "$tmp/COPYING.txt"
 rm -f "$tmp/bench.html"
 [ $php = 0 ] || python3 tools/make_site_php.py "$tmp"
 rm -f "$out"
