@@ -95,30 +95,6 @@ double Ui::songBars(const Song& s) const {
     return b;
 }
 
-// a JavaScript number that is a multiple of 1/16, the way String() prints it ("2", "1.5", "0.0625")
-static void jsNum16(Text& out, double v) {
-    long n = (long)(v * 16.0 + (v < 0 ? -0.5 : 0.5));
-    if (n < 0) { out.ch('-'); n = -n; }
-    out.num(n / 16);
-    long f = (n % 16) * 625;   // tenths of a thousandth: 1/16 = 0.0625
-    if (f) {
-        out.ch('.');
-        Str<8> d;
-        d.pad(f, 4);
-        int len = 4;
-        while (len > 0 && d.s[len - 1] == '0') --len;
-        d.s[len] = 0;
-        out.add(d.s);
-    }
-}
-
-static void fmtClock(Text& out, double sec) {
-    out.num((long)(sec / 60.0));
-    out.ch(':');
-    double m = sec - 60.0 * (double)(long)(sec / 60.0);
-    out.pad(jsRound(m), 2);
-}
-
 const Ladder& Ui::ladder() {
     // the mockup rebuilds its ladder when the cost-relevant settings change (a JSON signature of the part descriptions)
     uint32_t h = 2166136261u;
@@ -141,10 +117,7 @@ const Ladder& Ui::ladder() {
     return ladder_;
 }
 
-void Ui::fixSongRow() {
-    const int n = song().nRows;
-    songRow_ = clampi(songRow_, 0, n > 0 ? n - 1 : 0);
-}
+void Ui::fixSongRow() { songMode_.fix(); }
 
 // whether any part sends to effect `e` (0 delay, 1 reverb, 2 chorus) in the project's own settings
 bool Ui::sendUsedElsewhere(int e) const {
@@ -186,6 +159,18 @@ void Ui::settle() {
 // ---------------------------------------------------------------------------------------------------------------------------------
 // bindings: what the eight knobs do in this mode
 
+// The controller of the mode on screen: the one place that says which modes have been moved out of the switches below (null: this mode still has its arms here)
+ModeController* Ui::controller() {
+    switch (mode_) {
+        case Mode::Play: return &playMode_;
+        case Mode::Song: return &songMode_;
+        case Mode::ProjectM: return &projectMode_;
+        default: return nullptr;
+    }
+}
+
+const ModeController* Ui::controller() const { return const_cast<Ui*>(this)->controller(); }
+
 void Ui::bindings(Bind b[8]) const {
     baseBindings(b);
     if (!shift_) return;
@@ -198,23 +183,12 @@ void Ui::bindings(Bind b[8]) const {
 
 void Ui::baseBindings(Bind b[8]) const {
     for (int i = 0; i < 8; ++i) b[i] = Bind();
+    if (const ModeController* mc = controller()) { mc->bindings(b); return; }
     const Lane& ln = lane();
     const bool smp = isSamplerPart(ln.part);
     auto set = [&](int i, B id, int arg = 0) { b[i].id = id; b[i].arg = (int8_t)arg; };
     switch (mode_) {
-        case Mode::Play:
-            set(0, B::Tempo); set(1, B::Swing); set(2, B::PlayedBy); set(3, B::PatternSel);
-            set(4, B::Root); set(5, B::Level); set(6, B::Length); set(7, B::Hits);
-            return;
-        case Mode::Song:
-            set(0, B::SongSel); set(1, B::SongRowB); set(2, B::SongPat); set(3, B::SongRep);
-            set(4, B::SongEnd); set(5, B::SongLen); set(6, B::SongTime);
-            return;
-        case Mode::ProjectM:
-            if (projSub_ == 1) { set(0, B::MidiLane); set(1, B::MidiCh); set(2, B::MidiNote); set(3, B::MidiShared); return; }
-            if (projSub_ == 2) { set(4, B::ExportSong); set(5, B::ExportKindB); return; }
-            set(0, B::KeyB); set(1, B::ScaleB); set(2, B::Tempo); set(3, B::Swing); set(4, B::CardSlot);
-            return;
+        case Mode::Play: case Mode::Song: case Mode::ProjectM: return;   // (controller(): not reached)
         case Mode::Step:
             if (stepSub_ == 2) {
                 set(0, B::Velocity); set(1, B::GateB); set(2, B::Prob);
@@ -269,29 +243,16 @@ void Ui::baseBindings(Bind b[8]) const {
 
 void Ui::describe(const Bind& bd, int i, Cell& c) {
     c = Cell();
+    if (ModeController* mc = controller()) if (mc->describe(bd, i, c)) { finishCell(i, c); return; }
     Lane& ln = lane();
     Step& st = ln.st[cursor_];
     const bool smp = isSamplerPart(ln.part);
     const int arg = bd.arg;
-    Song& so = song();
-    SongRow* r = so.nRows ? &so.rows[clampi(songRow_, 0, so.nRows - 1)] : nullptr;
     const float total = voiceTotal(pj_);
     switch (bd.id) {
         case B::None: c.dis = true; break;
         case B::Tempo: c.label.add("TEMPO"); c.value.num(pj_.bpm); break;
         case B::Swing: c.label.add("SWING"); c.value.num(pj_.swing).ch('%'); break;
-        case B::PlayedBy:
-            c.label.add("PLAYED BY");
-            c.value.add(kPartName[ln.part]).add(smp ? " SAMPLE" : " SYNTH");
-            c.col = kPartHex[ln.part];
-            c.tag.add("SHIFT");
-            c.costTag = true;
-            break;
-        case B::PatternSel:
-            c.label.add("PATTERN");
-            c.value.ch('P').num(tp_.pat + 1);
-            if (tp_.nextPat >= 0) c.value.add(" \xE2\x96\xB8P").num(tp_.nextPat + 1);   // ▸
-            break;
         case B::Root:
             if (smp) browser_.cell(pickFor(PickLane), c);
             else { c.label.add(arg ? "LANE SMP" : "ROOT"); noteName(c.value, ln.root); }
@@ -307,7 +268,6 @@ void Ui::describe(const Bind& bd, int i, Cell& c) {
             c.bar = n > 1 ? (float)at / (float)(n - 1) : 0.0f;
             break;
         }
-        case B::Level: c.label.add("LEVEL"); c.value.num(ln.level); c.bar = ln.level / 127.0f; break;
         case B::Length: c.label.add("LENGTH"); c.value.num(ln.n); c.bar = ln.n / 32.0f; break;
         case B::Hits: c.label.add("HITS"); c.value.num(ln.k); c.bar = ln.n ? (float)ln.k / ln.n : 0; break;
         case B::Rotate: c.label.add("ROTATE"); c.value.num(ln.r); break;
@@ -339,41 +299,6 @@ void Ui::describe(const Bind& bd, int i, Cell& c) {
         case B::Velocity: c.label.add("VELOCITY"); c.value.num(st.vel); c.bar = st.vel / 127.0f; break;
         case B::GateB: c.label.add("GATE"); c.value.fixed(st.gate / 32.0, 2); c.bar = st.gate / 127.0f; break;
         case B::Prob: c.label.add("PROB"); c.value.num(st.prob).ch('%'); c.bar = st.prob / 100.0f; break;
-        case B::SongSel: c.label.add("SONG"); c.value.add("SONG ").num(tp_.songIdx + 1); break;
-        case B::ExportSong: c.label.add("SONG"); c.value.add("SONG ").num(exportSess_.song() + 1); break;
-        case B::ExportKindB: { static const char* const kKinds[kExportKinds] = {"SONG WAV", "STEMS", "MIDI FILE"}; c.label.add("EXPORT"); c.value.add(kKinds[exportSess_.kind()]); break; }
-        case B::SongRowB:
-            c.label.add("ROW");
-            if (so.nRows) c.value.num(songRow_ + 1).ch('/').num(so.nRows); else c.value.add(ENDASH);
-            c.dis = !so.nRows;
-            break;
-        case B::SongPat:
-            c.label.add("PATTERN");
-            if (r) c.value.ch('P').num(r->pat + 1); else c.value.add(ENDASH);
-            c.dis = !r;
-            break;
-        case B::SongRep:
-            c.label.add("REPEATS");
-            if (r) c.value.ch('x').num(r->rep); else c.value.add(ENDASH);
-            c.dis = !r;
-            break;
-        case B::SongEnd: c.label.add("AT THE END"); c.value.add(so.loop ? "LOOP" : "STOP"); break;
-        case B::SongLen: c.label.add("LENGTH"); jsNum16(c.value, songBars(so)); c.value.add(songBars(so) == 1 ? " bar" : " bars"); c.ro = true; break;
-        case B::SongTime: c.label.add("TIME"); fmtClock(c.value, songBars(so) * 16 * stepDur()); c.ro = true; break;
-        case B::KeyB: c.label.add("KEY"); c.value.add(kNoteNames[pj_.key]); break;
-        case B::ScaleB: c.label.add("SCALE"); c.value.add(kScales[pj_.scale].name); break;
-        case B::CardSlot: {
-            SlotInfo si;
-            if (slot_ < 0) {
-                c.label.add("FACTORY");
-                c.value.ch('F').num(slot_ + kFactoryProjects + 1);
-                break;
-            }
-            c.label.add("CARD SLOT");
-            c.value.num(slot_ + 1);
-            if (!cardSlots_.info(slot_, si)) c.value.add(" EMPTY");
-            break;
-        }
         case B::StepSample:
             browser_.cell(pickFor(PickStep), c);
             c.col = kPartHex[ln.part];
@@ -578,38 +503,14 @@ void Ui::describe(const Bind& bd, int i, Cell& c) {
             }
             break;
         }
-        case B::MidiLane:
-            c.label.add("LANE"); c.value.add("LANE ").num(midiLane_ + 1); c.col = kPartHex[pattern().lanes[midiLane_].part];
-            break;
-        case B::MidiCh: {
-            const int ch = pj_.midi[midiLane_].ch;
-            c.label.add("MIDI CH");
-            if (ch) c.value.add("CH ").num(ch); else c.value.add("OFF");
-            break;
-        }
-        case B::MidiNote: {
-            // what the note is for: on a shared channel the lane's own note; alone, a sampler lane's untransposed note; a synth lane
-            // alone on its channel plays every note, so it has none
-            const LaneMidi& m = pj_.midi[midiLane_];
-            const bool shared = m.ch && lanesOnChannel(pj_, m.ch) > 1, smp = isSamplerPart(pattern().lanes[midiLane_].part);
-            // (a synth lane alone keeps its note for when it shares the channel)
-            c.label.add(smp && !shared ? "BASE NOTE" : "TRIG NOTE");
-            c.value.num(m.note).ch(' ');
-            noteName(c.value, m.note);
-            c.dis = !m.ch;
-            break;
-        }
-        case B::MidiShared: {
-            const int ch = pj_.midi[midiLane_].ch, n = ch ? lanesOnChannel(pj_, ch) : 0;
-            c.label.add("ON CHANNEL");
-            if (!ch) c.value.add("\xE2\x80\x93");
-            else if (n == 1) c.value.add("ALONE");
-            else c.value.num(n).add(" LANES");
-            c.ro = true;
-            break;
-        }
         case B::LaneSample: break;
     }
+    finishCell(i, c);
+}
+
+// what every cell gets, whoever filled it
+void Ui::finishCell(int i, Cell& c) const {
+    const Lane& ln = lane();
     if (tracker() && i != 3 && !trig(ln, cursor_, false)) c.idle = true;   // an empty step's knobs: the first turn puts the last note on it
     // the corner tag: INFO on a read-only cell, LOCK on a locked one, a cost badge, else the knob's name
     if (c.ro) { c.tag.clear(); c.tag.add("INFO"); c.costTag = false; }
@@ -634,7 +535,6 @@ float Ui::knobPlace(int enc, float* stop) {
     describe(b[enc], enc, c);
     Lane& ln = lane();
     Step& st = ln.st[cursor_];
-    Song& so = song();
     const int arg = b[enc].arg;
     if (c.bar >= 0.0f) {
         switch (b[enc].id) {
@@ -655,27 +555,17 @@ float Ui::knobPlace(int enc, float* stop) {
         return c.bar;
     }
     const auto at = [&](int v, int lo, int hi) { if (stop && hi > lo) *stop = 1.0f / (float)(hi - lo); return hi > lo ? (float)(v - lo) / (float)(hi - lo) : 0.0f; };
+    int v = 0, lo = 0, hi = 0;
+    if (const ModeController* mc = controller()) if (mc->place(b[enc], v, lo, hi)) return at(v, lo, hi);
     switch (b[enc].id) {   // the limits are apply()'s
         case B::Tempo: return at(pj_.bpm, 40, 240);
         case B::Swing: return at(pj_.swing, 0, 50);
-        case B::PlayedBy: return at(ln.part, 0, kParts - 1);
-        case B::PatternSel: return at(tp_.nextPat >= 0 ? tp_.nextPat : tp_.pat, 0, kPatterns - 1);
         case B::Root: return isSamplerPart(ln.part) ? -1.0f : at(ln.root, 12, 108);   // (a sample knob's place is its cell's bar: below 0 here means no samples)
         case B::Rotate: return at(ln.r, 0, ln.n - 1);
         case B::Note: case B::Pitch: return at(st.note, -24, 24);
         case B::TrNote: return at(trackerNote(), -24, 24);
         case B::TrOctave: { const float p = at(trackerNote(), -24, 24); if (stop) *stop = 0.25f; return p; }   // (twelve of the 48)
         case B::TrInScale: return at(trScale_ ? 1 : 0, 0, 1);
-        case B::SongSel: return at(tp_.songIdx, 0, kSongs - 1);
-        case B::ExportSong: return at(exportSess_.song(), 0, kSongs - 1);
-        case B::ExportKindB: return at(exportSess_.kind(), 0, kExportKinds - 1);
-        case B::SongRowB: return at(songRow_, 0, so.nRows > 0 ? so.nRows - 1 : 0);
-        case B::SongPat: return so.nRows ? at(so.rows[songRow_].pat, 0, kPatterns - 1) : -1.0f;
-        case B::SongRep: return so.nRows ? at(so.rows[songRow_].rep, 1, 16) : -1.0f;
-        case B::SongEnd: return at(so.loop ? 0 : 1, 0, 1);
-        case B::KeyB: return at(pj_.key, 0, 11);
-        case B::ScaleB: return at(pj_.scale, 0, kScaleCount - 1);
-        case B::CardSlot: return at(slot_, -kFactoryProjects, kCardSlots - 1);
         case B::StepSlice: {
             const SliceMap* m = findSlices(pj_, st.lockValue(lockKey(PG_SMP, 0), ln.sample()));
             return at(st.lockValue(lockKey(PG_SLC, SLC_SLICE), 0), 0, m ? m->count : kSlices);
@@ -694,9 +584,6 @@ float Ui::knobPlace(int enc, float* stop) {
         case B::Scroll: case B::Scroll3: return at(browseIdx_, 0, browseCount() > 0 ? browseCount() - 1 : 0);
         case B::SvCursor: return at(saveCur_, 0, kPresetNameMax - 1);
         case B::SvCat: return at(saveCat_, 1, kPresetCatCount - 1);
-        case B::MidiLane: return at(midiLane_, 0, kLanes - 1);
-        case B::MidiCh: return at(pj_.midi[midiLane_].ch, 0, 16);
-        case B::MidiNote: return at(pj_.midi[midiLane_].note, 0, 127);
         default: return -1.0f;
     }
 }
@@ -706,39 +593,15 @@ void Ui::apply(const Bind& bd, int d) {
     Step& st = ln.st[cursor_];
     const int sg = signOf(d);
     const int arg = bd.arg;
-    Song& so = song();
+    if (ModeController* mc = controller()) if (mc->apply(bd, d)) return;
     switch (bd.id) {
         case B::Tempo: pj_.bpm = (uint16_t)clampi(pj_.bpm + d, 40, 240); break;
         case B::Swing: pj_.swing = (uint8_t)clampi(pj_.swing + d, 0, 50); break;
-        case B::PlayedBy: {
-            if (!shift_) {
-                Text t;
-                t.add("HOLD SHIFT AND TURN T3 TO MOVE LANE ").num(sel_ + 1).add(" TO ANOTHER PART");
-                say(t.c_str());
-                return;
-            }
-            const int was = ln.part;
-            ln.part = (uint8_t)clampi(ln.part + sg, 0, kParts - 1);
-            if (ln.part == was) return;
-            part_ = ln.part;
-            toasts_.flash(sel_, sv_.nowMs());
-            Text t;
-            t.add("LANE ").num(sel_ + 1).add(" NOW PLAYS ON PART ").add(kPartName[ln.part])
-                .add(isSamplerPart(ln.part) ? " (SAMPLER: ITS OWN SAMPLE, NOTES = PITCH)" : " (SYNTH)");
-            say(t.c_str());
-            break;
-        }
-        case B::PatternSel: {
-            const int next = tp_.nextPat;
-            selectPattern((next >= 0 ? next : tp_.pat) + sg);
-            break;
-        }
         case B::Root:
             if (isSamplerPart(ln.part)) pickTurn(pickFor(PickLane), sg);
             else ln.root = (uint8_t)clampi(ln.root + d, 12, 108);
             break;
         case B::Folder: pickFolderTurn(pickFor(arg), sg); break;
-        case B::Level: ln.level = (uint8_t)clampi(ln.level + d, 0, 127); break;
         case B::Length:
         {
             const int n = clampi(ln.n + sg, 1, 32);
@@ -761,20 +624,6 @@ void Ui::apply(const Bind& bd, int d) {
         case B::Velocity: st.vel = (uint8_t)clampi(st.vel + d, 1, 127); break;
         case B::GateB: st.gate = (uint8_t)clampi(st.gate + d, 1, 127); break;
         case B::Prob: st.prob = (uint8_t)clampi(st.prob + d, 0, 100); break;
-        case B::SongSel:
-            if (tp_.songPlaying) { say("STOP THE SONG TO PICK ANOTHER"); return; }
-            tp_.songIdx = (uint8_t)clampi(tp_.songIdx + sg, 0, kSongs - 1);
-            songRow_ = 0;
-            break;
-        case B::SongRowB: songRow_ = clampi(songRow_ + sg, 0, so.nRows > 0 ? so.nRows - 1 : 0); break;
-        case B::SongPat: if (so.nRows) { SongRow& r = so.rows[songRow_]; r.pat = (uint8_t)clampi(r.pat + sg, 0, kPatterns - 1); } break;
-        case B::SongRep: if (so.nRows) { SongRow& r = so.rows[songRow_]; r.rep = (uint8_t)clampi(r.rep + sg, 1, 16); } break;
-        case B::SongEnd: so.loop = d < 0 ? 1 : 0; break;
-        case B::KeyB: pj_.key = (uint8_t)mod(pj_.key + sg, 12); break;
-        case B::ScaleB: pj_.scale = (uint8_t)clampi(pj_.scale + sg, 0, kScaleCount - 1); break;
-        case B::CardSlot: slot_ = clampi(slot_ + sg, -kFactoryProjects, kCardSlots - 1); break;
-        case B::ExportSong: exportSess_.setSong(clampi(exportSess_.song() + sg, 0, kSongs - 1)); break;
-        case B::ExportKindB: exportSess_.setKind(clampi(exportSess_.kind() + sg, 0, kExportKinds - 1)); break;
         case B::StepSample: pickTurn(pickFor(PickStep), sg); break;
         case B::RecSource: if (recSess_.status().state != REC_TAKING && recSess_.status().state != REC_ARMED) { recSess_.settings().source = sg > 0 ? 1 : 0; recSess_.listen(true); } break;
         case B::RecGain: recSess_.settings().gain = (uint8_t)clampi(recSess_.settings().gain + sg, 0, 15); recSess_.listen(true); break;
@@ -964,9 +813,6 @@ void Ui::apply(const Bind& bd, int d) {
             vals[arg] = (int16_t)clampi(vals[arg] + step, 0, hi);
             break;
         }
-        case B::MidiLane: midiLane_ = clampi(midiLane_ + sg, 0, kLanes - 1); break;
-        case B::MidiCh: pj_.midi[midiLane_].ch = (uint8_t)clampi(pj_.midi[midiLane_].ch + sg, 0, 16); break;
-        case B::MidiNote: pj_.midi[midiLane_].note = (uint8_t)clampi(pj_.midi[midiLane_].note + d, 0, 127); break;
         default: break;
     }
 }
@@ -1124,7 +970,6 @@ void Ui::selectPattern(int p) {
 }
 
 bool Ui::listMove(int dir) {
-    if (mode_ == Mode::Song) { songRow_ = clampi(songRow_ + dir, 0, song().nRows > 0 ? song().nRows - 1 : 0); dirty(); return true; }
     if (mode_ == Mode::Fx && lockOn_) { fxView_ = fxView_ == FX_SENDS ? FX_AMP : FX_SENDS; dirty(); return true; }   // a lock: only SENDS and AMP
     if (mode_ == Mode::Fx) { fxView_ = clampi(fxView_ + dir, 0, FX_VIEWS - 1); dirty(); return true; }
     if (mode_ == Mode::Browse) {
@@ -1134,8 +979,6 @@ bool Ui::listMove(int dir) {
         previewBrowse();
         return true;
     }
-    if (mode_ == Mode::ProjectM && projSub_ == 1) { midiLane_ = clampi(midiLane_ + dir, 0, kLanes - 1); dirty(); return true; }
-    if (mode_ == Mode::ProjectM) { slot_ = clampi(slot_ + dir, -kFactoryProjects, kCardSlots - 1); dirty(); return true; }
     return false;
 }
 
@@ -1196,7 +1039,7 @@ void Ui::start() {
     if (mode_ == Mode::Song) {   // PLAY on the SONG screen plays the song from the selected row
         Song& so = song();
         if (!so.nRows) { say("THIS SONG IS EMPTY" DOT DISC " ADDS A ROW"); return; }
-        const int r = clampi(songRow_, 0, so.nRows - 1);
+        const int r = clampi(songMode_.row(), 0, so.nRows - 1);
         tp_.playRow = (uint8_t)r;
         tp_.repLeft = so.rows[r].rep;
         tp_.jumpTo = -1;
@@ -1274,6 +1117,7 @@ void Ui::pressKey(Key k) {
             default: return;
         }
     }
+    if (ModeController* mc = controller()) if (mc->key(k)) return;   // the mode's own keys; the rest do the same in every mode
     if (tracker() && trackerKey(k)) return;
     switch (k) {
         case Key::Play: {
@@ -1292,7 +1136,7 @@ void Ui::pressKey(Key k) {
                 say(stepSub_ == 2 ? "STEP 3/3: TRACKER" : stepSub_ ? (isSamplerPart(ln.part) ? "STEP 2/3: SAMPLE PER STEP" : "STEP 2/3: CHORD AND ARP") : "STEP 1/3: NOTE DATA");
             } else setMode(Mode::Step);
             break;
-        case Key::Lane: if (shift_ || mode_ == Mode::Play) setMode(Mode::Play); else goBack(); break;
+        case Key::Lane: if (shift_) setMode(Mode::Play); else goBack(); break;
         case Key::File:
             if (mode_ == Mode::Browse) goBack();
             else { browseOpen(); setMode(Mode::Browse); }
@@ -1305,15 +1149,8 @@ void Ui::pressKey(Key k) {
             }
             else setMode(Mode::Mixer);
             break;
-        case Key::Info:
-            if (mode_ == Mode::ProjectM) {
-                static const char* const kViews[3] = {"PROJECT 1/3: KEY AND CARD", "PROJECT 2/3: MIDI", "PROJECT 3/3: EXPORT"};
-                projSub_ = (projSub_ + 1) % 3;
-                say(kViews[projSub_]);
-            }
-            else setMode(Mode::ProjectM);
-            break;
-        case Key::SongK: if (mode_ == Mode::Song) goBack(); else setMode(Mode::Song); break;
+        case Key::Info: setMode(Mode::ProjectM); break;   // (in PROJECT: ProjectMode::key)
+        case Key::SongK: setMode(Mode::Song); break;      // (in SONG: SongMode::key)
         case Key::Spare:   // the bottom-left key: the effects. Again: the next of its six views
             if (lockOn_) {   // a step's lock: the views of the lane's own part, SENDS and AMP
                 if (mode_ != Mode::Fx) setMode(Mode::Fx);
@@ -1369,12 +1206,10 @@ void Ui::pressKey(Key k) {
         case Key::Left:
             if (mode_ == Mode::Browse) { browseCatStep(-1); break; }
             if (mode_ == Mode::Step) { cursor_ = (cursor_ + ln.n - 1) % ln.n; stepPage_ = cursor_ / 8; dirty(); }
-            else if (mode_ == Mode::Play) selectLane((sel_ + 9) % kLanes);
             break;
         case Key::Right:
             if (mode_ == Mode::Browse) { browseCatStep(1); break; }
             if (mode_ == Mode::Step) { cursor_ = (cursor_ + 1) % ln.n; stepPage_ = cursor_ / 8; dirty(); }
-            else if (mode_ == Mode::Play) selectLane((sel_ + 1) % kLanes);
             break;
         case Key::Ok: okKey(); break;
         case Key::Add: addKey(); break;
@@ -1423,20 +1258,6 @@ void Ui::okKey() {
     if (mode_ == Mode::Fx) return;
     if (mode_ == Mode::Save) { saveCommit(); return; }
     if (shift_ && (mode_ == Mode::Browse || mode_ == Mode::Sound)) { openSave(); return; }
-    if (mode_ == Mode::ProjectM && projSub_ == 2) { exportSong(); return; }
-    if (mode_ == Mode::ProjectM && projSub_ == 1) { say("LOAD AND SAVE ARE IN PROJECT 1/3: PRESS INFO"); return; }   // the MIDI view
-    if (mode_ == Mode::ProjectM) { if (shift_) saveSlot(); else loadSlot(); dirty(); return; }
-    if (mode_ == Mode::Song) {   // play from this row (at the end of the current pattern if a song is playing)
-        if (!song().nRows) return;
-        if (tp_.songPlaying) {
-            tp_.jumpTo = (int8_t)songRow_;
-            Text t;
-            t.add("ROW ").num(songRow_ + 1).add(" NEXT");
-            say(t.c_str());
-        } else pressKey(Key::Play);
-        dirty();
-        return;
-    }
     if (mode_ == Mode::Step) { ln.st[cursor_].ov = !ln.st[cursor_].ov; dirty(); return; }
     if (mode_ != Mode::Browse) return;
     const int it = browseItem(browseIdx_);
@@ -1478,20 +1299,6 @@ void Ui::okKey() {
 void Ui::addKey() {
     if (mode_ == Mode::Fx) return;
     Lane& ln = lane();
-    if (mode_ == Mode::Song) {   // ADD adds a row after the selected one: the same pattern, or the one on screen
-        Song& so = song();
-        if (so.nRows >= kSongRows) { say("A SONG HOLDS 64 ROWS"); return; }
-        const int at = so.nRows ? songRow_ + 1 : 0;
-        SongRow row = so.nRows ? so.rows[songRow_] : SongRow{tp_.pat, 1};
-        for (int i = so.nRows; i > at; --i) so.rows[i] = so.rows[i - 1];
-        so.rows[at] = row;
-        ++so.nRows;
-        songRow_ = at;
-        Text t;
-        t.add("ROW ").num(at + 1).add(" ADDED");
-        say(t.c_str());
-        return;
-    }
     auto rnd = [&]() { return sv_.random() / 4294967296.0; };
     ln.eu = 1;
     const int span = ln.n - 1 < 9 ? ln.n - 1 : 9;
@@ -1505,10 +1312,7 @@ void Ui::addKey() {
 void Ui::copyKey() {
     if (mode_ == Mode::Fx) return;
     Text t;
-    if (mode_ == Mode::Song) {
-        clip_.putSong(song());
-        t.add("SONG ").num(tp_.songIdx + 1).add(" COPIED");
-    } else if (shift_) {   // SHIFT + C: the whole pattern
+    if (shift_) {   // SHIFT + C: the whole pattern
         clip_.putPattern(pattern());
         t.add("PATTERN P").num(tp_.pat + 1).add(" COPIED");
     } else {
@@ -1522,17 +1326,6 @@ void Ui::pasteKey() {
     if (mode_ == Mode::Fx) return;
     Text t;
     Str<40> lab;
-    if (mode_ == Mode::Song) {
-        if (!clip_.hasSong()) { say("NO SONG COPIED"); return; }
-        const int i = tp_.songIdx;
-        lab.add("PASTE ON SONG ").num(i + 1);
-        undo_.songSnap(lab.c_str(), i, pj_.songs[i]);
-        pj_.songs[i] = clip_.song();
-        songRow_ = 0;
-        t.add("PASTED TO SONG ").num(i + 1).add(DOT "SHIFT + " RING " UNDOES");
-        say(t.c_str());
-        return;
-    }
     if (shift_) {   // SHIFT + P: the whole pattern (also into another project)
         if (!clip_.hasPattern()) { say("NO PATTERN COPIED" DOT "SHIFT + C COPIES ONE"); return; }
         const int i = tp_.pat;
@@ -1560,7 +1353,6 @@ void Ui::clearKey() {
         return;
     }
     if (shift_) { undo(); return; }   // SHIFT + CLEAR = undo
-    if (mode_ == Mode::ProjectM) { deleteSlot(); return; }
     Text t;
     if (mode_ == Mode::Fx && !lockOn_) {          // CLEAR puts the view's settings (the part's, for AMP and SENDS) back to their defaults (undoable)
         FxSettings def;
@@ -1580,35 +1372,6 @@ void Ui::clearKey() {
         t.add(fxViewName(fxView_));
         if (fxView_ == FX_AMP || fxView_ == FX_SENDS) t.add(" PART ").add(kPartName[part_]);
         t.add(" BACK TO DEFAULTS" DOT "SHIFT + " RING " UNDOES");
-        say(t.c_str());
-        return;
-    }
-    if (mode_ == Mode::Song) {        // CLEAR removes the selected row (undoable)
-        Song& so = song();
-        if (!so.nRows) return;
-        const int at = songRow_;
-        const SongRow gone = so.rows[at];
-        Str<40> lab;
-        lab.add("ROW ").num(at + 1).add(" REMOVED");
-        undo_.songRow(lab.c_str(), tp_.songIdx, at, gone);
-        // the rows and the playing position change together: the sequencer moves both at a pattern end
-        sv_.holdAudio(true);
-        for (int i = at; i + 1 < so.nRows; ++i) so.rows[i] = so.rows[i + 1];
-        --so.nRows;
-        if (tp_.songPlaying) {   // the song playing: it goes on where it was
-            const int jump = tp_.jumpTo;
-            if (jump == at) tp_.jumpTo = -1;                        // the row it was asked to jump to is gone
-            else if (jump > at) tp_.jumpTo = (int8_t)(jump - 1);
-            if (at < tp_.playRow) tp_.playRow = (uint8_t)(tp_.playRow - 1);
-            else if (at == tp_.playRow && tp_.jumpTo < 0 && at < so.nRows) {   // the row playing: the one after it moved up into its place
-                tp_.jumpTo = (int8_t)at;
-                undo_.songRowPlayedOn();
-            }
-            if (so.nRows == 0) tp_.songPlaying = 0;
-        }
-        sv_.holdAudio(false);
-        songRow_ = clampi(at, 0, so.nRows > 0 ? so.nRows - 1 : 0);
-        t.add("ROW ").num(at + 1).add(" REMOVED" DOT "SHIFT + " RING " UNDOES");
         say(t.c_str());
         return;
     }
@@ -1749,7 +1512,7 @@ void Ui::loaded() {
     tp_.nextPat = -1;
     lockOn_ = false;
     if (tp_.songIdx >= kSongs) tp_.songIdx = 0;
-    songRow_ = 0;
+    songMode_.reset();
     ensurePage();
     fixPage();
 }
@@ -1785,7 +1548,7 @@ void Ui::saveSlot() {
 // CLEAR on a slot asks, and again deletes. What was there stays in memory for one undo: the card keeps no copy, because a rename is the two directory writes the
 // saves stay away from. The copy takes the undo's place only once the slot has gone, so a refused delete leaves the undo that was waiting.
 void Ui::deleteSlot() {
-    if (projSub_ != 0) { say("DELETING IS IN PROJECT 1/3: PRESS INFO"); return; }
+    if (projectMode_.sub() != 0) { say("DELETING IS IN PROJECT 1/3: PRESS INFO"); return; }
     const int i = slot_;
     if (i < 0) { say("A FACTORY PROJECT CANNOT BE DELETED"); return; }
     SlotInfo si;
@@ -1885,7 +1648,7 @@ void Ui::undo() {
             loadedSlot_ = u.i8a;
             tp_.nextPat = -1;
             lockOn_ = false;
-            songRow_ = 0;
+            songMode_.reset();
             ensurePage();
             fixPage();
             break;
@@ -1991,7 +1754,7 @@ void Ui::layerUp(int i) {
 void Ui::tick() {
     settle();
     const uint32_t now = sv_.nowMs();
-    tp_.startRow = (int8_t)(mode_ == Mode::Song && song().nRows ? clampi(songRow_, 0, song().nRows - 1) : -1);
+    tp_.startRow = (int8_t)(mode_ == Mode::Song && song().nRows ? clampi(songMode_.row(), 0, song().nRows - 1) : -1);
     switch (exportSess_.pump()) {
         case ExportSession::Pump::Idle: break;
         case ExportSession::Pump::Running: return;

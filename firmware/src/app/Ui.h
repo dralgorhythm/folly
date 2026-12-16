@@ -17,6 +17,10 @@
 #include "app/Services.h"
 #include "app/ToastCenter.h"
 #include "app/UndoStack.h"
+#include "app/modes/ModeController.h"
+#include "app/modes/PlayMode.h"
+#include "app/modes/ProjectMode.h"
+#include "app/modes/SongMode.h"
 
 // The panel's behaviour: modes, the eight knob bindings, the keys, p-locks, undo, toasts. A port of the mockup's S object, bindings(),
 // pressKey(), layerDown()/layerUp() and their helpers; the toasts say the same words. It edits the Project in place and talks to the
@@ -57,7 +61,7 @@ constexpr int kNoSlot = -128;   // Ui::loadedSlot: what is in memory was not loa
 
 class Ui {
    public:
-    Ui(Project& pj, Transport& tp, const SampleLib& lib, Services& sv) : pj_(pj), tp_(tp), lib_(lib), sv_(sv), cardSlots_(sv), browser_(lib, sv), recSess_(sv), exportSess_(sv) { syncLoaded(); }
+    Ui(Project& pj, Transport& tp, const SampleLib& lib, Services& sv) : pj_(pj), tp_(tp), lib_(lib), sv_(sv), cardSlots_(sv), browser_(lib, sv), recSess_(sv), exportSess_(sv), playMode_(*this), songMode_(*this), projectMode_(*this) { syncLoaded(); }
 
     // ---- input (main loop)
     // For the debug hook (board/DebugHook.h): put `part` on screen, find preset `id` in the BROWSE list and load it, as OK does. False if there is
@@ -112,8 +116,8 @@ class Ui {
     bool saveReplaces() const { return saveOver_ && saveCanReplace(); }
     int saveSource() const { return saveSrc_; }
     int saveTargetId() const { return saveReplaces() ? saveSrc_ : presetNextId(); }
-    int projSub() const { return projSub_; }   // PROJECT: 0 key, scale and card; 1 the lanes' MIDI
-    int midiLane() const { return midiLane_; }
+    int projSub() const { return projectMode_.sub(); }   // PROJECT: 0 key, scale and card; 1 the lanes' MIDI
+    int midiLane() const { return projectMode_.midiLane(); }
     bool shift() const { return shift_; }
     bool fill() const { return tp_.fill != 0; }
     bool lockOpen() const { return lockOn_ && lockPat_ == tp_.pat; }
@@ -131,7 +135,7 @@ class Ui {
     int browseCat() const { return browseCat_; }
     int browseIdx() const { return browseIdx_; }
     int browseLoaded(int part) const { return loaded_[part]; }
-    int songRow() const { return songRow_; }
+    int songRow() const { return songMode_.row(); }
     bool autoDegrade() const { return autoDegrade_; }
     const char* toast() const { return toasts_.toast(sv_.nowMs()); }   // null when no toast is showing
     bool laneFlashing(int lane) const { return toasts_.laneFlashing(lane, sv_.nowMs()); }
@@ -189,21 +193,14 @@ class Ui {
     void dirty() { ++rev_; }
 
    private:
-    // ---- the binding table: what each knob does in this mode
-    enum class B : uint8_t {
-        None, Tempo, Swing, PlayedBy, PatternSel, Root, LaneSample, Folder, Level, Length, Hits, Rotate, Note, Velocity, GateB, Prob,
-        ExportSong, ExportKindB, SongSel, SongRowB, SongPat, SongRep, SongEnd, SongLen, SongTime, KeyB, ScaleB, CardSlot, StepSample, Pitch,
-        ArpB, ArpRate, ArpOct, ArpGate, ChordB, Inv, Voicing, Strum, Param, Prio, AutoDeg, CpuLoad, DegradeB,
-        MixLevel, Master, Voices, CostB, Bank, Category, BrowsePart, Instrument, Scroll, Scroll3, BrowseOk, BrowsePreview, MidiLane, MidiCh, MidiNote, MidiShared, FxParam, FxPart,
-        SvCursor, SvChar, SvCat, SvMode, SvTarget, SvVoices, SvPart,
-        StepSlice, SliceSel, SliceMove, SlicePitch, SliceLevel, SliceRev, SliceOn, SliceSplit, SliceMerge,
-        RecSource, RecGain, RecCapture, RecThreshold, RecChannel, RecMonitor, RecStopB, RecRoom,
-        TrNote, TrOctave, TrInScale
-    };
-    struct Bind {
-        B id = B::None;
-        int8_t arg = 0;
-    };
+    // ---- the binding table: what each knob does in this mode. The modes with a controller (modes/) answer for themselves; the rest, and the knobs
+    // several modes share, are the switches in Ui.cpp. (B and Bind: modes/ModeController.h)
+    friend class PlayMode;
+    friend class SongMode;
+    friend class ProjectMode;
+    ModeController* controller();
+    const ModeController* controller() const;
+    void finishCell(int i, Cell& c) const;
     void bindings(Bind out[8]) const;
     void baseBindings(Bind out[8]) const;
     void describe(const Bind& b, int i, Cell& c);
@@ -284,7 +281,7 @@ class Ui {
     Mode backMode_ = Mode::Play;
     int backPage_ = PG_OSC1;
     bool browseSmp_ = false;   // the part type the browse category was picked for
-    int sel_ = 0, part_ = 0, stepPage_ = 0, cursor_ = 0, stepSub_ = 0, mixSub_ = 0, projSub_ = 0, midiLane_ = 0, fxView_ = 0;
+    int sel_ = 0, part_ = 0, stepPage_ = 0, cursor_ = 0, stepSub_ = 0, mixSub_ = 0, fxView_ = 0;
     bool shift_ = false;
     bool lockOn_ = false, lockEdited_ = false;
     int lockPat_ = 0, lockLane_ = 0, lockIdx_ = 0;
@@ -312,7 +309,6 @@ class Ui {
     int deleteAsked_ = -1;              // a delete asks for CLEAR twice, within a few seconds
     uint32_t deleteAskedAt_ = 0;
     bool deleteUnread_ = false;         // it cannot be read, so it would go for good: that has been said
-    int songRow_ = 0;
     bool autoDegrade_ = true;
     ToastCenter toasts_;
     uint32_t seenPatChanges_ = 0, seenSongEnds_ = 0;
@@ -329,6 +325,9 @@ class Ui {
     SampleBrowser browser_;     // the sample knobs: folder memory, the cell, the audition debounce
     RecordSession recSess_;     // the REC screen: settings, the take, the meter
     ExportSession exportSess_;  // EXPORT on PROJECT: song, kind, the render running
+    PlayMode playMode_;         // the modes that have a controller (modes/): each owns its own view-state
+    SongMode songMode_;         //   the selected row
+    ProjectMode projectMode_;   //   the view, the MIDI lane
     UndoStack undo_;
     bool sliceEdit_ = false;
     int sliceSel_ = 0;
