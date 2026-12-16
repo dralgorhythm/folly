@@ -1,4 +1,4 @@
-// CardSlots on the host, against a fake Services with an in-memory card: the lazy first read, the slot listing (empty slots, names, tempo), reading
+// CardSlots on the host, against a fake CardStore with an in-memory card: the lazy first read, the slot listing (empty slots, names, tempo), reading
 // one slot again after a save, an undo of it, a delete, and a load (which reads nothing), the card read afresh after a change outside the UI, and that
 // a query never reads the card again. Run: ctest --test-dir tests/build
 #include <stdio.h>
@@ -17,12 +17,10 @@ static void ok(bool c, const std::string& m) {
 }
 
 // A card of kCardSlots slots, each empty or holding (name, bpm); a save keeps what was there for undoSave. Counts every slotInfo read.
-struct FakeSv : Services {
+struct FakeSv : CardStore {
     bool has[kCardSlots] = {}, hadBackup[kCardSlots] = {}, backupHas[kCardSlots] = {};
     SlotInfo info[kCardSlots] = {}, backup[kCardSlots] = {};
     int reads = 0;
-    uint32_t nowMs() override { return 0; }
-    uint32_t random() override { return 0; }
     bool slotInfo(int slot, SlotInfo& out) override {
         ++reads;
         if (!has[slot]) return false;

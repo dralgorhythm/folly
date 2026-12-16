@@ -8,11 +8,12 @@
 #include "app/Fmt.h"
 #include "app/Model.h"
 #include "app/SampleLib.h"
-#include "app/Services.h"
+#include "app/roles/Clock.h"
+#include "app/roles/SamplePreview.h"
 
 // The sample knobs' folder -> sample 'pick' subsystem, split out of Ui (docs/SAMPLE_BROWSER.md): where each knob's folder is, the sample last
 // picked in each folder, the step lock whose folder knob has moved, the knob's cell, and the audition debounce (the first detent is heard at
-// once, a fast turn only where it stops) over the Services audition hooks. It decides what each turn does and what is to be said; the project
+// once, a fast turn only where it stops) over the SamplePreview audition hooks. It decides what each turn does and what is to be said; the project
 // (the lane's sample, a step's lock, undo) and the toast stay with Ui, which describes the knob in a Pick, carries out a Turn::Put and says
 // each message. Main loop only. Header only.
 namespace app {
@@ -38,7 +39,7 @@ public:
         const char* msg = nullptr;  // Say: what to say (valid until the next call)
     };
 
-    SampleBrowser(const SampleLib& lib, Services& sv) : lib_(lib), sv_(sv) { for (int16_t& s : catLast_) s = -1; }
+    SampleBrowser(const SampleLib& lib, Clock& clock, SamplePreview& preview) : lib_(lib), clock_(clock), preview_(preview) { for (int16_t& s : catLast_) s = -1; }
 
     // ---- where the knob is
     int folder(const Pick& p) const {   // the folder the knob is in
@@ -97,7 +98,7 @@ public:
             stepMoved_ = own >= 0 && lib_.items[own].cat != cat ? p.place : -1;
         }
         auditionWait_ = shown(p);
-        auditionAt_ = sv_.nowMs() + kPreviewDelayMs;
+        auditionAt_ = clock_.nowMs() + kPreviewDelayMs;
         msg_.clear();
         const int n = lib_.catSize(cat);
         msg_.add(lib_.cats[cat]).add(SB_DOT).num(n).add(n == 1 ? " SAMPLE" SB_DOT : " SAMPLES" SB_DOT).add("LET GO OF SHIFT AND TURN TO PICK");
@@ -166,7 +167,7 @@ public:
     // ---- the audition debounce. A knob on the samples: the first detent is heard at once, a fast turn only where it stops. Each audition can
     // read the card, and the main loop waits for that. Both return why the audition stayed silent, null: nothing to say.
     const char* auditionSoon(int sample) {
-        const uint32_t now = sv_.nowMs();
+        const uint32_t now = clock_.nowMs();
         if (auditionWait_ < 0 && (int32_t)(now - auditionLast_) >= (int32_t)kPreviewDelayMs) return auditionGo(sample);
         auditionWait_ = sample;
         auditionAt_ = now + kPreviewDelayMs;
@@ -188,13 +189,14 @@ private:
     }
     const char* auditionGo(int sample) {
         auditionWait_ = -1;
-        auditionLast_ = sv_.nowMs();
-        sv_.auditionSample(sample);
-        return sv_.auditionProblem();
+        auditionLast_ = clock_.nowMs();
+        preview_.auditionSample(sample);
+        return preview_.auditionProblem();
     }
 
     const SampleLib& lib_;
-    Services& sv_;
+    Clock& clock_;
+    SamplePreview& preview_;
     int auditionWait_ = -1;                    // the sample to audition when the knob has stopped (each audition reads the card: tens of ms)
     uint32_t auditionAt_ = 0, auditionLast_ = 0;
     uint8_t laneFolder_[kLanes] = {};          // where the folder knob of a lane's own sample has gone, 0: the sample's own folder

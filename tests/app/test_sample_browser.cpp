@@ -1,4 +1,4 @@
-// SampleBrowser on the host, against a fake Services and a small sample list: the folder knob vs the sample knob (SHIFT-coarse folders, ends,
+// SampleBrowser on the host, against a fake Clock + SamplePreview and a small sample list: the folder knob vs the sample knob (SHIFT-coarse folders, ends,
 // folders with no samples passed over), the folder a knob comes back to, a step's lock (LANE's left stop, the lane's own sample skipped, the folder
 // knob taking a locked step out of its folder), what a pick leaves behind, the knob's cell, and the audition debounce (140 ms).
 // Run: ctest --test-dir tests/build
@@ -21,18 +21,11 @@ static void ok(bool c, const std::string& m) {
 }
 static bool same(const char* a, const char* b) { return a && b && strcmp(a, b) == 0; }
 
-struct FakeSv : Services {
+struct FakeSv : Clock, SamplePreview {
     uint32_t now = 1000;
     std::string problem;
     int auditions = 0, lastSample = -1;
     uint32_t nowMs() override { return now; }
-    uint32_t random() override { return 0; }
-    bool slotInfo(int, SlotInfo&) override { return false; }
-    bool saveSlot(int, const Project&) override { return false; }
-    bool undoSave(int) override { return false; }
-    const Project* peekSlot(int, int&) override { return nullptr; }
-    void takePeek(Project&) override {}
-    bool deleteSlot(int) override { return false; }
     void auditionSample(int s) override { ++auditions; lastSample = s; }
     const char* auditionProblem() override { return problem.empty() ? nullptr : problem.c_str(); }
 };
@@ -56,7 +49,7 @@ struct Rig {
             it.cat = (uint8_t)cats[i];
         }
         lib->count = 8;
-        b.reset(new SampleBrowser(*lib, sv));
+        b.reset(new SampleBrowser(*lib, sv, sv));
     }
     // a lane's own sample knob / a step's, as Ui would describe them
     Pick lane(int l, int own) const { Pick p; p.lane = l; p.own = own; p.laneSample = own; return p; }

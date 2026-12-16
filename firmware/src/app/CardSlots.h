@@ -1,24 +1,24 @@
 #ifndef __APP_CARDSLOTS_H
 #define __APP_CARDSLOTS_H
 
-#include "app/Services.h"
+#include "app/roles/CardStore.h"
 
 // The SD card's project slots as last read, split out of Ui: what each of the kCardSlots slots holds (name, tempo ...) and whether it holds
 // anything. The PROJECT screen draws from this, not from the card, so a redraw never touches the SD: the card is read once (lazily, on the first
 // query, or by refresh()), and after that only the slot a save, an undo or a delete has changed is read again (refresh(i)). Ui calls refresh(i) at
-// each of those, and refresh() when the card may have changed outside it. It works over the Services slotInfo call. Main loop only. Header only.
+// each of those, and refresh() when the card may have changed outside it. It works over the CardStore slotInfo call. Main loop only. Header only.
 namespace app {
 
 class CardSlots {
 public:
-    explicit CardSlots(Services& sv) : sv_(sv) {}
+    explicit CardSlots(CardStore& card) : card_(card) {}
 
     // One slot, after a change to it: thirty slots are not read again for that.
-    void refresh(int i) { has_[i] = sv_.slotInfo(i, info_[i]); }
+    void refresh(int i) { has_[i] = card_.slotInfo(i, info_[i]); }
 
     // Every slot, read afresh.
     void refresh() {
-        for (int i = 0; i < kCardSlots; ++i) has_[i] = sv_.slotInfo(i, info_[i]);
+        for (int i = 0; i < kCardSlots; ++i) has_[i] = card_.slotInfo(i, info_[i]);
         read_ = true;
     }
 
@@ -34,7 +34,7 @@ public:
     bool has(int i) const { return has_[i]; }
 
 private:
-    Services& sv_;
+    CardStore& card_;
     SlotInfo info_[kCardSlots];
     bool has_[kCardSlots] = {};
     bool read_ = false;

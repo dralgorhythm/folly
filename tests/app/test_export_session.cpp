@@ -1,4 +1,4 @@
-// ExportSession on the host, against a fake Services: the knobs, WAV / stems / MIDI steps, progress, cancel, a refused start, a failed
+// ExportSession on the host, against a fake Exporter: the knobs, WAV / stems / MIDI steps, progress, cancel, a refused start, a failed
 // render, and the message at the end (file kind, where, samples missing).
 // Run: ctest --test-dir tests/build
 #include <stdio.h>
@@ -18,15 +18,7 @@ static void ok(bool c, const std::string& m) {
 }
 static bool same(const char* a, const char* b) { return a && b && strcmp(a, b) == 0; }
 
-struct FakeExport : Services {
-    uint32_t nowMs() override { return 0; }
-    uint32_t random() override { return 0; }
-    bool slotInfo(int, SlotInfo&) override { return false; }
-    bool saveSlot(int, const Project&) override { return false; }
-    bool undoSave(int) override { return false; }
-    const Project* peekSlot(int, int&) override { return nullptr; }
-    void takePeek(Project&) override {}
-    bool deleteSlot(int) override { return false; }
+struct FakeExport : Exporter {
     bool accept = true;
     int startKind = -1, startSong = -1, steps = 0, cancels = 0;
     int slices = 3;                 // pumps before it ends

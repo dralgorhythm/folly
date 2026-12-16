@@ -1,0 +1,18 @@
+#ifndef __APP_ROLES_SAMPLEPREVIEW_H
+#define __APP_ROLES_SAMPLEPREVIEW_H
+
+namespace app {
+
+// Sound previews (BROWSE, the sample knobs). Every call has a silent default: a client that cannot preview just does not.
+class SamplePreview {
+   public:
+    virtual ~SamplePreview() {}
+    virtual void auditionSample(int sample) {}
+    virtual const char* auditionProblem() { return nullptr; }   // why the last auditionSample stayed silent, for the screen
+    virtual void auditionSlice(int sample, int slice) {}
+    virtual void previewPreset(int part, int preset) {}  // three notes in the project key on a copy of the pages; the part is not changed
+};
+
+}  // namespace app
+
+#endif

@@ -4,10 +4,10 @@
 #include <stdint.h>
 
 #include "app/Fmt.h"
-#include "app/Services.h"
+#include "app/roles/Exporter.h"
 
 // The song export's session, split out of Ui (docs/EXPORT.md): which song and what to make (EXPORT on PROJECT's knobs), whether a render is
-// running, its progress, and how the last one ended. It drives the Services export hooks (exportStart, exportStep, exportCancel,
+// running, its progress, and how the last one ended. It drives the Exporter role (exportStart, exportStep, exportCancel,
 // exportWhy, exportWhere). Whether the song has anything to play, stopping the transport first, the toast and the redraw stay with Ui,
 // which is handed each message and says it. Main loop only. Header only.
 namespace app {
@@ -22,7 +22,7 @@ public:
         Finished,   // it has just ended: note() says how
     };
 
-    explicit ExportSession(Services& sv) : sv_(sv) {}
+    explicit ExportSession(Exporter& ex) : exporter_(ex) {}
 
     // ---- the knobs
     int song() const { return song_; }
@@ -40,8 +40,8 @@ public:
         status_ = ExportStatus();
         status_.kind = (uint8_t)kind_;
         note_.clear();
-        if (!sv_.exportStart(kind_, song_)) {
-            const char* why = sv_.exportWhy();
+        if (!exporter_.exportStart(kind_, song_)) {
+            const char* why = exporter_.exportWhy();
             note_.add("NOT EXPORTED").add(" \xC2\xB7 ").add(why ? why : "NO CARD");
             return false;
         }
@@ -49,29 +49,30 @@ public:
         return true;
     }
 
-    void cancel() { sv_.exportCancel(); }   // STOP: the render ends on a later pump, as stopped
+    const char* place() { return exporter_.exportPlace(); }   // where an export goes, for the PROJECT screen
+    void cancel() { exporter_.exportCancel(); }   // STOP: the render ends on a later pump, as stopped
 
     // A slice more of the render, from the main loop.
     Pump pump() {
         if (!running_) return Pump::Idle;
         const uint8_t was = status_.percent;
-        if (sv_.exportStep(status_)) return status_.percent != was ? Pump::Progress : Pump::Running;
+        if (exporter_.exportStep(status_)) return status_.percent != was ? Pump::Progress : Pump::Running;
         running_ = false;
         note_.clear();
         if (status_.result == EXPORT_DONE) {
-            note_.add(status_.kind == EXPORT_MIDI ? "MIDI FILE" : status_.kind == EXPORT_STEMS ? "STEMS" : "SONG").add(" SAVED \xC2\xB7 ").add(sv_.exportWhere());
+            note_.add(status_.kind == EXPORT_MIDI ? "MIDI FILE" : status_.kind == EXPORT_STEMS ? "STEMS" : "SONG").add(" SAVED \xC2\xB7 ").add(exporter_.exportWhere());
             if (status_.missing) note_.add(" \xC2\xB7 ").num(status_.missing).add(status_.missing == 1 ? " SAMPLE MISSING" : " SAMPLES MISSING");
         } else if (status_.result == EXPORT_STOPPED) {
             note_.add("EXPORT STOPPED");
         } else {
-            const char* why = sv_.exportWhy();
+            const char* why = exporter_.exportWhy();
             note_.add("EXPORT FAILED").add(" \xC2\xB7 ").add(why ? why : "CARD WRITE FAILED");
         }
         return Pump::Finished;
     }
 
 private:
-    Services& sv_;
+    Exporter& exporter_;
     int song_ = 0, kind_ = EXPORT_WAV;
     bool running_ = false;
     ExportStatus status_;

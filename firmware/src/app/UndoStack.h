@@ -8,14 +8,15 @@
 #include "app/FxParams.h"
 #include "app/Model.h"
 #include "app/Params.h"
-#include "app/Services.h"
+#include "app/roles/CardStore.h"
+#include "app/roles/EngineControl.h"
 #include "app/Theory.h"
 
 // The panel's one level of undo (SHIFT + CLEAR), split out of Ui: what the actions that throw work away took with them, and the way back.
 // Each action records through the typed calls below (a snapshot of just what it is about to change, plus the label undo reports) and `undo`
 // puts it back into the Project. What the panel itself has to put straight after an undo (the BROWSE tags, the folder knobs, the slot that is
 // loaded, the pages on show) stays with Ui, which reads it from the Result. Header only: it needs Model.cpp (sliceMapFor) and FxParams.cpp
-// (fxValues), and Services only for the audio hold and the card. Main loop only.
+// (fxValues), and the EngineControl (the audio hold) and the CardStore (the card) roles only. Main loop only.
 namespace app {
 
 class UndoStack {
@@ -184,7 +185,7 @@ public:
     // Puts back what waits (nothing: Result.entry.kind None) and empties the stack. `songRowBack(entry, song)` is called with the audio held, once
     // a removed song row is back in its song: the panel moves the playing position along. A card that refuses leaves a slot delete waiting.
     template <class SongRowBack>
-    Result undo(Project& pj, Services& sv, SongRowBack&& songRowBack) {
+    Result undo(Project& pj, EngineControl& engine, CardStore& card, SongRowBack&& songRowBack) {
         Result r;
         if (e_.kind == Kind::None) return r;
         const int16_t clock = pj.parts[0].pages[PG_GLOB][4];   // (the project's, whatever an undo of a part's pages brings back)
@@ -205,28 +206,28 @@ public:
             case Kind::Slices: {
                 SliceMap* to = sliceMapFor(pj, slices_.sample);
                 if (!to) break;
-                sv.holdAudio(true);
+                engine.holdAudio(true);
                 *to = slices_;
-                sv.holdAudio(false);
+                engine.holdAudio(false);
                 r.sliced = to;
                 break;
             }
             case Kind::FxSnap: {
                 int16_t* v = fxValues(pj.fx, u.idx, u.part);
-                sv.holdAudio(true);
+                engine.holdAudio(true);
                 for (int i = 0; i < (u.idx == FX_SENDS ? kSendsUsed : kFxParams); ++i) v[i] = fxVals_[i];
-                sv.holdAudio(false);
+                engine.holdAudio(false);
                 break;
             }
             case Kind::SongRow: {
                 Song& so = pj.songs[u.idx];
                 if (so.nRows < kSongRows) {
-                    sv.holdAudio(true);
+                    engine.holdAudio(true);
                     for (int i = so.nRows; i > u.lane; --i) so.rows[i] = so.rows[i - 1];
                     so.rows[u.lane] = u.row;
                     ++so.nRows;
                     songRowBack(u, so);
-                    sv.holdAudio(false);
+                    engine.holdAudio(false);
                 }
                 break;
             }
@@ -242,17 +243,17 @@ public:
                 if (memcmp(pj.fx.delay, postFx_.delay, sizeof(nf.delay)) == 0) memcpy(nf.delay, fxAll_.delay, sizeof(nf.delay));
                 if (memcmp(pj.fx.reverb, postFx_.reverb, sizeof(nf.reverb)) == 0) memcpy(nf.reverb, fxAll_.reverb, sizeof(nf.reverb));
                 if (memcmp(pj.fx.chorus, postFx_.chorus, sizeof(nf.chorus)) == 0) memcpy(nf.chorus, fxAll_.chorus, sizeof(nf.chorus));
-                sv.holdAudio(true);
+                engine.holdAudio(true);
                 pj.fx = nf;
-                sv.holdAudio(false);
-                sv.wavesChanged();
+                engine.holdAudio(false);
+                engine.wavesChanged();
                 break;
             }
             case Kind::LaneSample: pj.patterns[u.pat].lanes[u.lane].smpParam(PG_SMP, 0) = u.i16a; break;
             case Kind::StepSnap:
-                sv.holdAudio(true);   // (the sequencer reads a step's locks: it sees all of it, or none)
+                engine.holdAudio(true);   // (the sequencer reads a step's locks: it sees all of it, or none)
                 pj.patterns[u.pat].lanes[u.lane].st[u.idx] = step_;
-                sv.holdAudio(false);
+                engine.holdAudio(false);
                 break;
             case Kind::StepSample: {
                 Step& st = pj.patterns[u.pat].lanes[u.lane].st[u.idx];
@@ -267,9 +268,9 @@ public:
             case Kind::ProjectSnap:
                 if (project_) pj = *project_;
                 break;
-            case Kind::CardSave: r.done = sv.undoSave(u.idx); break;
+            case Kind::CardSave: r.done = card.undoSave(u.idx); break;
             case Kind::SlotDelete:
-                r.done = sv.saveSlot(u.idx, *project_);
+                r.done = card.saveSlot(u.idx, *project_);
                 if (!r.done) e_ = u;   // the only copy there is: it can be tried again
                 break;
             case Kind::None: break;

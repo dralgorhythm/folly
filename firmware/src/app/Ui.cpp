@@ -18,7 +18,7 @@ constexpr uint32_t kHomeHoldMs = 600, kHoldMs = 350, kDoubleClearMs = 650, kClea
 // small helpers
 
 void Ui::say(const char* msg) {
-    toasts_.say(msg, sv_.nowMs());
+    toasts_.say(msg, clock_.nowMs());
     dirty();
 }
 
@@ -106,11 +106,11 @@ void Ui::settle() {
     if (tp_.songPlaying) {   // a song replaced or undone while it plays (paste, undo): its position stays inside it
         const int rows = pj_.songs[tp_.songIdx].nRows;
         if (rows == 0 || tp_.playRow >= rows || tp_.jumpTo >= rows) {
-            sv_.holdAudio(true);   // the sequencer moves these at a pattern end
+            engine_.holdAudio(true);   // the sequencer moves these at a pattern end
             if (rows == 0) tp_.songPlaying = 0;   // no rows left: the pattern plays on
             else if (tp_.playRow >= rows) tp_.playRow = (uint8_t)(rows - 1);
             if (tp_.jumpTo >= rows) tp_.jumpTo = -1;
-            sv_.holdAudio(false);
+            engine_.holdAudio(false);
         }
     }
 }
@@ -442,12 +442,12 @@ void Ui::keyDown(Key k) {
     stepMode_.noTap();
     clearDown_ = false;
     if (k != Key::Clear) deleteAsked_ = -1;
-    if (k == Key::Lane) { laneDown_ = true; laneDownAt_ = sv_.nowMs(); }
+    if (k == Key::Lane) { laneDown_ = true; laneDownAt_ = clock_.nowMs(); }
     switch (k) {
         case Key::Shift: shift_ = true; dirty(); return;
         case Key::Fill: tp_.fill = 1; say("FILL"); return;   // momentary: a fill while held
         case Key::Rec:
-            if (!sv_.recAvailable()) { say("RECORDING IS ON THE DRUMBOY ITSELF"); return; }
+            if (!recorder_.recAvailable()) { say("RECORDING IS ON THE DRUMBOY ITSELF"); return; }
             if (mode_ != Mode::Record) { setMode(Mode::Record); recSess_.open(); say("REC STARTS, OK KEEPS, " RING " DROPS"); return; }
             recordMode_.key(k);
             return;
@@ -567,7 +567,7 @@ bool Ui::debugLoadPreset(int part, int id) {
 
 void Ui::addKey() {
     Lane& ln = lane();
-    auto rnd = [&]() { return sv_.random() / 4294967296.0; };
+    auto rnd = [&]() { return random_.random() / 4294967296.0; };
     ln.eu = 1;
     const int span = ln.n - 1 < 9 ? ln.n - 1 : 9;
     ln.k = (uint8_t)(1 + (int)(rnd() * (span > 1 ? span : 1)));
@@ -627,7 +627,7 @@ void Ui::clearKey() {
     }
     if (tracker()) { stepMode_.clear(); return; }
     Lane& ln = lane();
-    const uint32_t now = sv_.nowMs();
+    const uint32_t now = clock_.nowMs();
     clearDown_ = (mode_ == Mode::Play || mode_ == Mode::Step) && !held_.on && !laneDown_;   // the hold: where the lanes are on show, with no other key down
     clearDownAt_ = now;
     clearFrom_.kind = UndoStack::Kind::None;
@@ -701,7 +701,7 @@ void Ui::loadSlot() {
         Str<40> lab;
         lab.add("LOAD OF ").add(factoryProjectName(i + kFactoryProjects));
         undo_.projectSnap(lab.c_str(), loadedSlot_);
-        sv_.loadFactory(i + kFactoryProjects, pj_);
+        card_.loadFactory(i + kFactoryProjects, pj_);
         loadedSlot_ = i;
         loaded();
         t.add(pj_.name).add(" LOADED" DOT "SHIFT + " RING " UNDOES");
@@ -709,21 +709,21 @@ void Ui::loadSlot() {
         return;
     }
     // read first: a slot that cannot be read costs neither the project in memory nor the undo waiting on the copy
-    sv_.busy("LOADING\xE2\x80\xA6");
-    if (!sv_.peekSlot(i, missing)) {
+    card_.busy("LOADING\xE2\x80\xA6");
+    if (!card_.peekSlot(i, missing)) {
         t.add("SLOT ").num(i + 1).add(" COULD NOT BE READ");
         say(t.c_str());
         return;
     }
     *keep = pj_;
-    sv_.takePeek(pj_);
+    card_.takePeek(pj_);
     Str<40> lab;
     lab.add("LOAD OF SLOT ").num(i + 1);
     undo_.projectSnap(lab.c_str(), loadedSlot_);
     loadedSlot_ = i;
     loaded();
     t.add(pj_.name).add(" LOADED");
-    if (sv_.loadFellBack()) t.add(DOT "LATEST SAVE DAMAGED" DOT "THE ONE BEFORE IT");
+    if (card_.loadFellBack()) t.add(DOT "LATEST SAVE DAMAGED" DOT "THE ONE BEFORE IT");
     if (missing) t.add(DOT).num(missing).add(missing == 1 ? " SAMPLE MISSING" : " SAMPLES MISSING");
     t.add(DOT "SHIFT + " RING " UNDOES");
     say(t.c_str());
@@ -749,7 +749,7 @@ void Ui::exportSong() {
 void Ui::loaded() {
     syncLoaded();
     browser_.forget();
-    sv_.stopAllSound();
+    engine_.stopAllSound();
     tp_.nextPat = -1;
     lockOn_ = false;
     if (tp_.songIdx >= kSongs) tp_.songIdx = 0;
@@ -770,8 +770,8 @@ void Ui::saveSlot() {
     memset(pj_.name, 0, sizeof(pj_.name));
     memcpy(pj_.name, name.c_str(), name.size() < (int)sizeof(pj_.name) - 1 ? (size_t)name.size() : sizeof(pj_.name) - 1);
     Text t;
-    if (!sv_.saveSlot(i, pj_)) {
-        const char* why = sv_.cardProblem();
+    if (!card_.saveSlot(i, pj_)) {
+        const char* why = card_.cardProblem();
         t.add("NOT SAVED").add(DOT).add(why ? why : "CARD WRITE FAILED");
         say(t.c_str());
         return;
@@ -794,7 +794,7 @@ void Ui::deleteSlot() {
     if (i < 0) { say("A FACTORY PROJECT CANNOT BE DELETED"); return; }
     SlotInfo si;
     Text t;
-    const uint32_t now = sv_.nowMs();
+    const uint32_t now = clock_.nowMs();
     if (!cardSlots_.info(i, si)) {
         if (now - deleteAskedAt_ < 400) return;   // a bounce of the press that deleted: what that said stays
         t.add("SLOT ").num(i + 1).add(" IS EMPTY");
@@ -811,9 +811,9 @@ void Ui::deleteSlot() {
         return;
     }
     if (now - deleteAskedAt_ < 400) return;   // a bounce of the press that asked
-    sv_.busy("DELETING\xE2\x80\xA6");
+    card_.busy("DELETING\xE2\x80\xA6");
     int missing = 0;
-    const Project* copy = deleteUnread_ ? nullptr : sv_.peekSlot(i, missing);
+    const Project* copy = deleteUnread_ ? nullptr : card_.peekSlot(i, missing);
     if (!copy && !deleteUnread_) {            // no copy, no undo: one more press, knowing that
         deleteUnread_ = true;
         deleteAskedAt_ = now;
@@ -822,12 +822,12 @@ void Ui::deleteSlot() {
         dirty();
         return;
     }
-    const bool fellBack = copy && sv_.loadFellBack();
+    const bool fellBack = copy && card_.loadFellBack();
     deleteAsked_ = -1;
     dirty();
     deleteAskedAt_ = now;
-    if (!sv_.deleteSlot(i)) {
-        const char* why = sv_.cardProblem();
+    if (!card_.deleteSlot(i)) {
+        const char* why = card_.cardProblem();
         t.add("NOT DELETED").add(DOT).add(why ? why : "CARD WRITE FAILED");
         say(t.c_str());
         return;
@@ -860,7 +860,7 @@ void Ui::deleteSlot() {
 // undo
 
 void Ui::undo() {
-    const UndoStack::Result r = undo_.undo(pj_, sv_, [&](const UndoStack::Entry& u, const Song& so) {
+    const UndoStack::Result r = undo_.undo(pj_, engine_, card_, [&](const UndoStack::Entry& u, const Song& so) {
         if (tp_.songPlaying && tp_.songIdx == u.idx) {   // the playing song keeps its place
             if (u.i8a && tp_.jumpTo == u.lane && tp_.playRow == u.lane) {
                 tp_.jumpTo = -1;   // the removed row never stopped playing: it is simply back, with its repeats
@@ -905,7 +905,7 @@ void Ui::undo() {
     if (r.done) {
         t.add("UNDONE: ").add(u.label.c_str());
     } else {
-        const char* why = sv_.cardProblem();
+        const char* why = card_.cardProblem();
         t.add("NOT UNDONE").add(DOT).add(why ? why : "THE CARD STAYS AS IT IS");
     }
     say(t.c_str());
@@ -950,7 +950,7 @@ void Ui::layerDown(int i) {
     held_.on = true;
     held_.i = i;
     held_.idx = idx;
-    held_.at = sv_.nowMs();
+    held_.at = clock_.nowMs();
     if (!lockOn_) { cursor_ = idx; dirty(); }
 }
 
@@ -994,7 +994,7 @@ void Ui::layerUp(int i) {
 
 void Ui::tick() {
     settle();
-    const uint32_t now = sv_.nowMs();
+    const uint32_t now = clock_.nowMs();
     tp_.startRow = (int8_t)(mode_ == Mode::Song && song().nRows ? clampi(songMode_.row(), 0, song().nRows - 1) : -1);
     switch (exportSess_.pump()) {
         case ExportSession::Pump::Idle: break;
@@ -1033,7 +1033,7 @@ void Ui::tick() {
         say("END OF SONG");
     }
     if (previewPending_ >= 0 && (int32_t)(now - previewAt_) >= 0) {
-        if (!isSamplerPart(part_)) sv_.previewPreset(part_, previewPending_);
+        if (!isSamplerPart(part_)) preview_.previewPreset(part_, previewPending_);
         previewPending_ = -1;
     }
     if (const char* why = browser_.pump(now)) say(why);
@@ -1051,7 +1051,7 @@ void Ui::tick() {
         say(t.c_str());
     }
     // things that change the screen without an input: a toast or a lane flash running out, the playhead, the MIXER's live numbers
-    if (toasts_.changed(sv_.nowMs())) dirty();
+    if (toasts_.changed(clock_.nowMs())) dirty();
     const int shown = tp_.playing ? tp_.shownStep : -1;
     if (shown != lastShown_) { lastShown_ = shown; dirty(); }
     if (mode_ == Mode::Mixer && now - lastLive_ >= 100) { lastLive_ = now; dirty(); }
@@ -1066,7 +1066,7 @@ void Ui::tick() {
         lastIdle_ = now;
         uint32_t busy = 0;
         for (int i = 0; i < kParts; ++i) {   // a part played live stays in the budget for a while: going in and out with each note would change the ladder under every other part
-            if (sv_.activeVoices(i) > 0) busyUntil_[i] = now + kBusyHoldMs;
+            if (status_.activeVoices(i) > 0) busyUntil_[i] = now + kBusyHoldMs;
             if ((int32_t)(busyUntil_[i] - now) > 0) busy |= 1u << i;
         }
         refreshIdleParts(pj_, busy);
@@ -1121,7 +1121,7 @@ void Ui::setLaneSample(int li, int sample, bool run) {
     }
     l.smpParam(PG_SMP, 0) = (int16_t)sample;
     browser_.lanePicked(li, sample);
-    loopKnobAt_ = sv_.nowMs();
+    loopKnobAt_ = clock_.nowMs();
 }
 
 // `sample` < 0: a step with no lock of its own
@@ -1179,7 +1179,7 @@ bool Ui::shownLoop(uint32_t& start, uint32_t& end, double& fade, double& lap, in
 }
 
 void Ui::refreshLoops() {
-    if ((int32_t)(sv_.nowMs() - loopKnobAt_) < 150) return;   // still turning
+    if ((int32_t)(clock_.nowMs() - loopKnobAt_) < 150) return;   // still turning
     for (const Pattern& p : pj_.patterns)
         for (const Lane& l : p.lanes) {
             const int smp = l.sample();
@@ -1209,9 +1209,9 @@ void Ui::refreshLoops() {
             fresh.frames = it.length;
             fresh.start = s;
             fresh.end = e;
-            sv_.holdAudio(true);
+            engine_.holdAudio(true);
             *to = fresh;
-            sv_.holdAudio(false);
+            engine_.holdAudio(false);
             if (&l == &pattern().lanes[curLaneIndex()]) {
                 Text t;
                 if (found) t.add("LOOP FOUND").add(DOT).fixed((double)(e - s) / it.rate, 3).add(" S");
@@ -1227,7 +1227,7 @@ void Ui::rememberSlices(const SliceMap& m, bool fresh) {
 }
 
 void Ui::refreshSlices() {
-    const bool due = sliceCutFor_ >= 0 && (int32_t)(sv_.nowMs() - sliceCutAt_) >= 120;
+    const bool due = sliceCutFor_ >= 0 && (int32_t)(clock_.nowMs() - sliceCutAt_) >= 120;
     bool waiting = false;
     for (Lane& l : pattern().lanes) {
         const int smp = l.sample();
@@ -1253,9 +1253,9 @@ bool Ui::cutSlices(Lane& l, int smp, bool asked) {
     if (!to) { say("16 SAMPLES ARE CUT ALREADY"); return false; }
     const int n = detectSlices(it.data, it.length, it.rate, l.smpParam(PG_SLC, SLC_SENS), kSliceGrid[clampi(l.smpParam(PG_SLC, SLC_GRID), 0, kSliceGridChoices - 1)], fresh);
     if (asked && to->sample == smp) rememberSlices(*to, true);   // what the knob replaces comes back with undo. (A tick's own cut is not yours to undo.)
-    sv_.holdAudio(true);
+    engine_.holdAudio(true);
     *to = fresh;
-    sv_.holdAudio(false);
+    engine_.holdAudio(false);
     soundMode_.resetSel();
     if (&l != &pattern().lanes[curLaneIndex()]) return true;
     Text t;

@@ -1,0 +1,37 @@
+#ifndef __APP_ROLES_CARDSTORE_H
+#define __APP_ROLES_CARDSTORE_H
+
+#include <stdint.h>
+
+#include "app/Model.h"
+
+namespace app {
+
+struct SlotInfo {
+    char name[16];
+    uint8_t usedPatterns;
+    uint8_t songs;          // songs with at least one row
+    uint16_t bpm;
+};
+
+constexpr int kCardSlots = 30;
+
+// The SD card: the project slots.
+class CardStore {
+   public:
+    virtual ~CardStore() {}
+    virtual bool slotInfo(int slot, SlotInfo& out) = 0;  // false: the slot is empty
+    virtual bool saveSlot(int slot, const Project& pj) = 0;   // keeps what was there, for undoSave
+    virtual const char* cardProblem() { return nullptr; }   // why the card is not being written to, for the screen
+    virtual bool loadFellBack() { return false; }        // the last load's newest save was damaged: this is the one before it
+    virtual bool undoSave(int slot) = 0;                 // puts back what saveSlot overwrote (or empties the slot)
+    virtual void loadFactory(int i, Project& pj) { makeFactoryProject(i, pj); }
+    virtual const Project* peekSlot(int slot, int& missing) = 0;   // reads a slot, touching nothing that plays. nullptr: it cannot be read. missing: samples the project uses that this card does not have. Stays until the next read
+    virtual void takePeek(Project& pj) = 0;              // that project becomes `pj`: what plays stops, its samples are loaded
+    virtual bool deleteSlot(int slot) = 0;               // false: the project is still there
+    virtual void busy(const char* msg) {}                // before a slow card operation: the screen says so (nothing is drawn while it runs)
+};
+
+}  // namespace app
+
+#endif

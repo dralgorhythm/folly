@@ -101,7 +101,7 @@ void SaveMode::open() {
     const int browseCat = ui_.browseMode_.cat();
     cat_ = presetExists(src) ? clampi(presetCat(src), 1, kPresetCatCount - 1) : browseCat > 0 ? browseCat : 1;
     initName();
-    openedAt_ = ui_.sv_.nowMs();
+    openedAt_ = ui_.clock_.nowMs();
     touched_ = false;
     ui_.setMode(Mode::Save);
     ui_.say("SAVE PRESET" DOT "OK SAVES" DOT "L CANCELS");
@@ -150,17 +150,16 @@ void SaveMode::record(PresetRecord& rec) const {
 }
 
 void SaveMode::commit() {
-    Services& sv = ui_.sv_;
-    if (!touched_ && (int32_t)(sv.nowMs() - openedAt_) < 400) return;   // the same press that opened the editor, or a bounce, does not save
+    if (!touched_ && (int32_t)(ui_.clock_.nowMs() - openedAt_) < 400) return;   // the same press that opened the editor, or a bounce, does not save
     int len = kPresetNameMax;
     while (len > 0 && name_[len - 1] == ' ') --len;
     if (len == 0 || name_[0] == ' ') { ui_.say("A NAME MUST START WITH A CHARACTER"); return; }
     if (over_ && !canReplace()) { ui_.say("THE PRESET TO REPLACE IS GONE"); over_ = false; armUntil_ = 0; ui_.dirty(); return; }
     const bool replace = replaces();
     if (replace) {   // replacing asks twice: OK again within four seconds
-        const bool armed = armUntil_ != 0 && (int32_t)(sv.nowMs() - armUntil_) < 0;
+        const bool armed = armUntil_ != 0 && (int32_t)(ui_.clock_.nowMs() - armUntil_) < 0;
         if (!armed) {
-            armUntil_ = sv.nowMs() + 4000;
+            armUntil_ = ui_.clock_.nowMs() + 4000;
             if (armUntil_ == 0) armUntil_ = 1;
             Text t;
             t.add("REPLACE ").add(presetName(src_)).add("? PRESS OK AGAIN");
@@ -173,7 +172,7 @@ void SaveMode::commit() {
     record(rec);
     memcpy(rec.name, name_, (size_t)len);
     int id = -1;
-    sv.busy("SAVING PRESET\xE2\x80\xA6");
+    ui_.card_.busy("SAVING PRESET\xE2\x80\xA6");
     const PresetSave r = presetSave(rec, replace ? src_ : -1, id);
     armUntil_ = 0;
     switch (r) {
@@ -195,7 +194,7 @@ void SaveMode::commit() {
         case PresetSave::NoCard: ui_.say("NO PRESET FOLDER ON THE CARD"); break;
         case PresetSave::Full: ui_.say("THE PRESET LIST IS FULL"); break;
         case PresetSave::WriteFailed: {
-            const char* why = sv.cardProblem();
+            const char* why = ui_.card_.cardProblem();
             ui_.say(why ? why : "THE CARD COULD NOT BE WRITTEN");
             break;
         }

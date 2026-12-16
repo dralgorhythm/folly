@@ -125,7 +125,7 @@ bool SoundMode::apply(const Bind& bd, int d) {
             sel_ = clampi(sel_, 0, m->count - 1);
             if (bd.id == B::SliceSel) {
                 sel_ = clampi(sel_ + sg, 0, m->count - 1);
-                ui_.sv_.auditionSlice(m->sample, sel_);
+                ui_.preview_.auditionSlice(m->sample, sel_);
                 return true;
             }
             if ((bd.id == B::SliceSplit || bd.id == B::SliceMerge) && d < 0) return true;
@@ -155,15 +155,14 @@ bool SoundMode::apply(const Bind& bd, int d) {
                     break;
             }
             ui_.rememberSlices(*m, false);
-            ui_.sv_.holdAudio(true);   // the sequencer and the hits read the table
+            ui_.engine_.holdAudio(true);   // the sequencer and the hits read the table
             *m = e;
-            ui_.sv_.holdAudio(false);
-            if (bd.id != B::SliceMove) ui_.sv_.auditionSlice(m->sample, sel_);
+            ui_.engine_.holdAudio(false);
+            if (bd.id != B::SliceMove) ui_.preview_.auditionSlice(m->sample, sel_);
             return true;
         }
         case B::Param: {
             Project& pj = ui_.pj_;
-            Services& sv = ui_.sv_;
             const int page = ui_.page_;
             const int part = ui_.part_;
             const ParamDef& p = pageDef(page).p[arg];
@@ -178,7 +177,7 @@ bool SoundMode::apply(const Bind& bd, int d) {
                 int nv = v;
                 for (int k = 0; k < (d < 0 ? -d : d); ++k) nv = stepWave(nv, d);
                 v = (int16_t)nv;
-                sv.wavesChanged();
+                ui_.engine_.wavesChanged();
                 return true;
             }
             if (lk) {
@@ -198,10 +197,10 @@ bool SoundMode::apply(const Bind& bd, int d) {
                 const int before = v;
                 v = (int16_t)clampi(v + step, lo, hi);
                 if (page == PG_GLOB && arg == 4) for (Part& q : pj.parts) q.pages[PG_GLOB][4] = v;   // (the project's, shown on every part)
-                if (page == PG_SMP || page == PG_LOOP) ui_.loopKnobAt_ = sv.nowMs();
+                if (page == PG_SMP || page == PG_LOOP) ui_.loopKnobAt_ = ui_.clock_.nowMs();
                 if (page == PG_LOOP && arg == LP_AUTO && v != before && v != AUTO_OFF)   // a search measures how alike the ends are: the fade made to use that
                     ui_.pattern().lanes[ui_.curLaneIndex()].smpParam(PG_LOOP, LP_CURVE) = CURVE_MATCH;
-                if (page == PG_SLC && (arg == SLC_SENS || arg == SLC_GRID)) { ui_.sliceCutFor_ = ui_.pattern().lanes[ui_.curLaneIndex()].sample(); ui_.sliceCutAt_ = sv.nowMs(); }
+                if (page == PG_SLC && (arg == SLC_SENS || arg == SLC_GRID)) { ui_.sliceCutFor_ = ui_.pattern().lanes[ui_.curLaneIndex()].sample(); ui_.sliceCutAt_ = ui_.clock_.nowMs(); }
                 if (page == PG_SLC && arg == SLC_MODE) {
                     Lane& sl = ui_.pattern().lanes[ui_.curLaneIndex()];
                     const int si = sl.sample();

@@ -68,7 +68,7 @@ constexpr int kNoSlot = -128;   // Ui::loadedSlot: what is in memory was not loa
 
 class Ui {
    public:
-    Ui(Project& pj, Transport& tp, const SampleLib& lib, Services& sv) : pj_(pj), tp_(tp), lib_(lib), sv_(sv), cardSlots_(sv), browser_(lib, sv), recSess_(sv), exportSess_(sv), playMode_(*this), songMode_(*this), projectMode_(*this), stepMode_(*this), soundMode_(*this), mixerMode_(*this), browseMode_(*this), saveMode_(*this), fxMode_(*this), recordMode_(*this) { syncLoaded(); }
+    Ui(Project& pj, Transport& tp, const SampleLib& lib, Services& sv) : pj_(pj), tp_(tp), lib_(lib), clock_(sv), random_(sv), preview_(sv), recorder_(sv), card_(sv), status_(sv), engine_(sv), cardSlots_(sv), browser_(lib, sv, sv), recSess_(sv, sv), exportSess_(sv), playMode_(*this), songMode_(*this), projectMode_(*this), stepMode_(*this), soundMode_(*this), mixerMode_(*this), browseMode_(*this), saveMode_(*this), fxMode_(*this), recordMode_(*this) { syncLoaded(); }
 
     // ---- input (main loop)
     // For the debug hook (board/DebugHook.h): put `part` on screen, find preset `id` in the BROWSE list and load it, as OK does. False if there is
@@ -134,7 +134,7 @@ class Ui {
     int loadedSlot() const { return loadedSlot_; }
     bool exporting() const { return exportSess_.running(); }
     const char* exportNote() const { return exportSess_.note(); }   // how the last one ended, on EXPORT until the next
-    const char* exportPlace() { return sv_.exportPlace(); }
+    const char* exportPlace() { return exportSess_.place(); }
     const ExportStatus& exportStatus() const { return exportSess_.status(); }
     int exportSongIndex() const { return exportSess_.song(); }
     int exportKind() const { return exportSess_.kind(); }
@@ -144,9 +144,9 @@ class Ui {
     int browseLoaded(int part) const { return loaded_[part]; }
     int songRow() const { return songMode_.row(); }
     bool autoDegrade() const { return autoDegrade_; }
-    const char* toast() const { return toasts_.toast(sv_.nowMs()); }   // null when no toast is showing
-    bool laneFlashing(int lane) const { return toasts_.laneFlashing(lane, sv_.nowMs()); }
-    int flashLeftMs(int lane) const { return toasts_.flashLeftMs(lane, sv_.nowMs()); }
+    const char* toast() const { return toasts_.toast(clock_.nowMs()); }   // null when no toast is showing
+    bool laneFlashing(int lane) const { return toasts_.laneFlashing(lane, clock_.nowMs()); }
+    int flashLeftMs(int lane) const { return toasts_.flashLeftMs(lane, clock_.nowMs()); }
     uint32_t revision() const { return rev_; }   // changes whenever the screen may need redrawing
 
     Pattern& pattern() { return pj_.patterns[tp_.pat]; }
@@ -180,13 +180,13 @@ class Ui {
 
     // ---- the cost model's view, for the MIXER
     const Ladder& ladder();              // rebuilt when the cost-relevant settings change
-    int degradeLevel() { return autoDegrade_ ? sv_.degradeLevel() : 0; }
+    int degradeLevel() { return autoDegrade_ ? status_.degradeLevel() : 0; }
 
     Project& project() { return pj_; }
     const Project& project() const { return pj_; }
     Transport& transport() { return tp_; }
     const SampleLib& samples() const { return lib_; }
-    Services& services() { return sv_; }
+    int activeVoices(int part) { return status_.activeVoices(part); }   // (the voice meters)
 
     void say(const char* msg);           // a toast
     // the card's slots as last read (after boot, a save, a load, an undo); the PROJECT screen draws from this, not from the card
@@ -254,7 +254,14 @@ class Ui {
     Project& pj_;
     Transport& tp_;
     const SampleLib& lib_;
-    Services& sv_;
+    // the roles of the Services it was built over: what Ui and the mode controllers reach the instrument through
+    Clock& clock_;
+    Random& random_;
+    SamplePreview& preview_;
+    Recorder& recorder_;
+    CardStore& card_;
+    EngineStatus& status_;
+    EngineControl& engine_;
 
     Mode mode_ = Mode::Play;
     int page_ = PG_OSC1;
