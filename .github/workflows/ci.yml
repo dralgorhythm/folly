@@ -20,12 +20,15 @@ jobs:
     # (so ctest runs it) and it is picked up here automatically; a new kind of check
     # (another language/toolchain) needs its own step or matrix entry below.
     name: check_all --quick
-    runs-on: ubuntu-latest
+    # macOS, not Ubuntu: the project is developed with Apple clang, and tests/app/render_screens.cpp
+    # uses exp/sin without #include <cmath>, which only compiles where <cmath> comes in
+    # transitively (it does not with gcc/libstdc++ on ubuntu-latest). Move to ubuntu once that is fixed.
+    runs-on: macos-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
-      # ubuntu-latest already ships cmake, a C++17 compiler (g++), make and python3;
+      # macos-latest already ships cmake, a C++17 compiler (Apple clang) and python3;
       # this step pins that down so a runner-image change fails loudly here, not mid-build.
       - name: Check toolchain
         run: |
