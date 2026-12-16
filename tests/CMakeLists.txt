@@ -72,6 +72,12 @@ target_include_directories(render_screens_lean PRIVATE ${CMAKE_CURRENT_SOURCE_DI
 target_compile_definitions(render_screens_lean PRIVATE DBOY_COST_LEAN=1)
 target_compile_options(render_screens_lean PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
+# The toast and the lane flash (firmware/src/app/ToastCenter.h), split out of app::Ui: header only, host timing unit tests.
+add_executable(toast_center_test app/test_toast_center.cpp)
+target_include_directories(toast_center_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(toast_center_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME toast_center COMMAND toast_center_test)
+
 # The golden-image gate: every screen state of tests/app/ScreenStates.h against the reference pictures committed in tests/app/golden (see test_screens_golden.cpp:
 # DBOY_UPDATE_GOLDEN=1 tests/build/screens_golden_test rewrites them). The extractions out of app::Ui must keep it green with no change to the references.
 add_executable(screens_golden_test app/test_screens_golden.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp

@@ -9,6 +9,7 @@
 #include "app/PresetFile.h"
 #include "app/SampleLib.h"
 #include "app/Services.h"
+#include "app/ToastCenter.h"
 
 // The panel's behaviour: modes, the eight knob bindings, the keys, p-locks, undo, toasts. A port of the mockup's S object, bindings(),
 // pressKey(), layerDown()/layerUp() and their helpers; the toasts say the same words. It edits the Project in place and talks to the
@@ -138,9 +139,9 @@ class Ui {
     int browseLoaded(int part) const { return loaded_[part]; }
     int songRow() const { return songRow_; }
     bool autoDegrade() const { return autoDegrade_; }
-    const char* toast() const;           // null when no toast is showing
-    bool laneFlashing(int lane) const;
-    int flashLeftMs(int lane) const { return laneFlashing(lane) ? (int)(flashUntil_ - sv_.nowMs()) : 0; }
+    const char* toast() const { return toasts_.toast(sv_.nowMs()); }   // null when no toast is showing
+    bool laneFlashing(int lane) const { return toasts_.laneFlashing(lane, sv_.nowMs()); }
+    int flashLeftMs(int lane) const { return toasts_.flashLeftMs(lane, sv_.nowMs()); }
     uint32_t revision() const { return rev_; }   // changes whenever the screen may need redrawing
 
     Pattern& pattern() { return pj_.patterns[tp_.pat]; }
@@ -344,10 +345,7 @@ class Ui {
     bool deleteUnread_ = false;         // it cannot be read, so it would go for good: that has been said
     int songRow_ = 0;
     bool autoDegrade_ = true;
-    Str<96> toast_;
-    uint32_t toastUntil_ = 0;
-    int flashLane_ = -1;
-    uint32_t flashUntil_ = 0;
+    ToastCenter toasts_;
     uint32_t seenPatChanges_ = 0, seenSongEnds_ = 0;
     int previewPending_ = -1;
     uint32_t previewAt_ = 0;
@@ -359,7 +357,6 @@ class Ui {
     int stepMoved_ = -1;                       // the locked step the folder knob has taken out of its lock's folder (stepPlace), -1: none
     int16_t catLast_[kMaxSampleCats];          // the sample last picked in each folder, -1: none yet
     uint32_t rev_ = 1;
-    bool toastShown_ = false, flashShown_ = false;
     int lastShown_ = -1;
     uint32_t lastLive_ = 0, lastIdle_ = 0, busyUntil_[kParts] = {};
     int lastDegrade_ = 0;

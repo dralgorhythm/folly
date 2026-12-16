@@ -13,18 +13,13 @@ static const char* const kPrio[4] = {"LOW", "MID", "HIGH", "KEEP"};
 #define DISC "\xE2\x97\x8F"  // "●", the ADD key
 #define ENDASH "\xE2\x80\x93" // "–"
 
-constexpr uint32_t kHomeHoldMs = 600, kToastMs = 1100, kFlashMs = 900, kHoldMs = 350, kDoubleClearMs = 650, kClearHoldMs = 1000, kDeleteAskMs = 4000, kPreviewDelayMs = 140, kBusyHoldMs = 10000;
+constexpr uint32_t kHomeHoldMs = 600, kHoldMs = 350, kDoubleClearMs = 650, kClearHoldMs = 1000, kDeleteAskMs = 4000, kPreviewDelayMs = 140, kBusyHoldMs = 10000;
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // small helpers
 
-const char* Ui::toast() const { return toast_.empty() || (int32_t)(sv_.nowMs() - toastUntil_) >= 0 ? nullptr : toast_.c_str(); }
-bool Ui::laneFlashing(int lane) const { return flashLane_ == lane && (int32_t)(sv_.nowMs() - flashUntil_) < 0; }
-
 void Ui::say(const char* msg) {
-    toast_.clear();
-    toast_.add(msg);
-    toastUntil_ = sv_.nowMs() + kToastMs;
+    toasts_.say(msg, sv_.nowMs());
     dirty();
 }
 
@@ -726,8 +721,7 @@ void Ui::apply(const Bind& bd, int d) {
             ln.part = (uint8_t)clampi(ln.part + sg, 0, kParts - 1);
             if (ln.part == was) return;
             part_ = ln.part;
-            flashLane_ = sel_;
-            flashUntil_ = sv_.nowMs() + kFlashMs;
+            toasts_.flash(sel_, sv_.nowMs());
             Text t;
             t.add("LANE ").num(sel_ + 1).add(" NOW PLAYS ON PART ").add(kPartName[ln.part])
                 .add(isSamplerPart(ln.part) ? " (SAMPLER: ITS OWN SAMPLE, NOTES = PITCH)" : " (SYNTH)");
@@ -2238,8 +2232,7 @@ void Ui::tick() {
         say(t.c_str());
     }
     // things that change the screen without an input: a toast or a lane flash running out, the playhead, the MIXER's live numbers
-    const bool toastNow = toast() != nullptr, flashNow = flashLane_ >= 0 && laneFlashing(flashLane_);
-    if (toastNow != toastShown_ || flashNow != flashShown_) { toastShown_ = toastNow; flashShown_ = flashNow; dirty(); }
+    if (toasts_.changed(sv_.nowMs())) dirty();
     const int shown = tp_.playing ? tp_.shownStep : -1;
     if (shown != lastShown_) { lastShown_ = shown; dirty(); }
     if (mode_ == Mode::Mixer && now - lastLive_ >= 100) { lastLive_ = now; dirty(); }
