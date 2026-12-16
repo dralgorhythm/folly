@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 
+#include "app/Clipboard.h"
 #include "app/CostBridge.h"
 #include "app/Fmt.h"
 #include "app/Model.h"
@@ -353,12 +354,7 @@ class Ui {
     bool cardRead_ = false;
 
     // clipboards and the undo's storage (big: the board allocates the Ui in SDRAM)
-    Lane clip_;
-    bool hasClip_ = false;
-    Pattern clipPat_;
-    bool hasClipPat_ = false;
-    Song clipSong_;
-    bool hasClipSong_ = false;
+    Clipboard clip_;
     UndoStack undo_;
     bool sliceEdit_ = false;
     int sliceSel_ = 0;
