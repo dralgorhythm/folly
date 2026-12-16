@@ -340,8 +340,8 @@ void Ui::describe(const Bind& bd, int i, Cell& c) {
         case B::GateB: c.label.add("GATE"); c.value.fixed(st.gate / 32.0, 2); c.bar = st.gate / 127.0f; break;
         case B::Prob: c.label.add("PROB"); c.value.num(st.prob).ch('%'); c.bar = st.prob / 100.0f; break;
         case B::SongSel: c.label.add("SONG"); c.value.add("SONG ").num(tp_.songIdx + 1); break;
-        case B::ExportSong: c.label.add("SONG"); c.value.add("SONG ").num(exportSong_ + 1); break;
-        case B::ExportKindB: { static const char* const kKinds[kExportKinds] = {"SONG WAV", "STEMS", "MIDI FILE"}; c.label.add("EXPORT"); c.value.add(kKinds[exportKind_]); break; }
+        case B::ExportSong: c.label.add("SONG"); c.value.add("SONG ").num(exportSess_.song() + 1); break;
+        case B::ExportKindB: { static const char* const kKinds[kExportKinds] = {"SONG WAV", "STEMS", "MIDI FILE"}; c.label.add("EXPORT"); c.value.add(kKinds[exportSess_.kind()]); break; }
         case B::SongRowB:
             c.label.add("ROW");
             if (so.nRows) c.value.num(songRow_ + 1).ch('/').num(so.nRows); else c.value.add(ENDASH);
@@ -378,17 +378,17 @@ void Ui::describe(const Bind& bd, int i, Cell& c) {
             pickCell(pickFor(PickStep), c);
             c.col = kPartHex[ln.part];
             break;
-        case B::RecSource: c.label.add("SOURCE"); c.value.add(recSet_.source ? "OUTPUT" : "LINE IN"); break;
-        case B::RecGain: c.label.add("GAIN"); c.value.add("+").fixed(recSet_.gain * 1.5, 1).add(" dB"); c.bar = recSet_.gain / 15.0f; c.dis = recSet_.source != 0; break;
-        case B::RecCapture: c.label.add("CAPTURE"); c.value.add(recSet_.autoCapture ? "AUTO" : "MANUAL"); break;
-        case B::RecThreshold: c.label.add("THRESHOLD"); c.value.num(recSet_.thresholdDb).add(" dB"); c.bar = (recSet_.thresholdDb + 60) / 54.0f; c.idle = !recSet_.autoCapture && recSet_.stop == 0; break;
-        case B::RecChannel: { static const char* const kCh[3] = {"L+R", "LEFT", "RIGHT"}; c.label.add("INPUT"); c.value.add(kCh[recSet_.channel]); break; }
-        case B::RecMonitor: c.label.add("MONITOR"); c.value.num(recSet_.monitor * 100 / 127).ch('%'); c.bar = recSet_.monitor / 127.0f; c.dis = recSet_.source != 0; break;
-        case B::RecStopB: c.label.add("AUTO STOP"); if (recSet_.stop == 0) c.value.add("OFF"); else c.value.fixed(kRecStops[recSet_.stop], 1).add(" s"); break;
+        case B::RecSource: c.label.add("SOURCE"); c.value.add(recSess_.settings().source ? "OUTPUT" : "LINE IN"); break;
+        case B::RecGain: c.label.add("GAIN"); c.value.add("+").fixed(recSess_.settings().gain * 1.5, 1).add(" dB"); c.bar = recSess_.settings().gain / 15.0f; c.dis = recSess_.settings().source != 0; break;
+        case B::RecCapture: c.label.add("CAPTURE"); c.value.add(recSess_.settings().autoCapture ? "AUTO" : "MANUAL"); break;
+        case B::RecThreshold: c.label.add("THRESHOLD"); c.value.num(recSess_.settings().thresholdDb).add(" dB"); c.bar = (recSess_.settings().thresholdDb + 60) / 54.0f; c.idle = !recSess_.settings().autoCapture && recSess_.settings().stop == 0; break;
+        case B::RecChannel: { static const char* const kCh[3] = {"L+R", "LEFT", "RIGHT"}; c.label.add("INPUT"); c.value.add(kCh[recSess_.settings().channel]); break; }
+        case B::RecMonitor: c.label.add("MONITOR"); c.value.num(recSess_.settings().monitor * 100 / 127).ch('%'); c.bar = recSess_.settings().monitor / 127.0f; c.dis = recSess_.settings().source != 0; break;
+        case B::RecStopB: c.label.add("AUTO STOP"); if (recSess_.settings().stop == 0) c.value.add("OFF"); else c.value.fixed(kRecStops[recSess_.settings().stop], 1).add(" s"); break;
         case B::RecRoom: {
             c.label.add("ROOM");
             c.ro = true;
-            if (rec_.capacity && rec_.state != REC_IDLE) c.value.fixed((double)(rec_.capacity - rec_.frames) / rec_.rate, 1).add(" s");
+            if (recSess_.status().capacity && recSess_.status().state != REC_IDLE) c.value.fixed((double)(recSess_.status().capacity - recSess_.status().frames) / recSess_.status().rate, 1).add(" s");
             else c.value.add("-");
             break;
         }
@@ -667,8 +667,8 @@ float Ui::knobPlace(int enc, float* stop) {
         case B::TrOctave: { const float p = at(trackerNote(), -24, 24); if (stop) *stop = 0.25f; return p; }   // (twelve of the 48)
         case B::TrInScale: return at(trScale_ ? 1 : 0, 0, 1);
         case B::SongSel: return at(tp_.songIdx, 0, kSongs - 1);
-        case B::ExportSong: return at(exportSong_, 0, kSongs - 1);
-        case B::ExportKindB: return at(exportKind_, 0, kExportKinds - 1);
+        case B::ExportSong: return at(exportSess_.song(), 0, kSongs - 1);
+        case B::ExportKindB: return at(exportSess_.kind(), 0, kExportKinds - 1);
         case B::SongRowB: return at(songRow_, 0, so.nRows > 0 ? so.nRows - 1 : 0);
         case B::SongPat: return so.nRows ? at(so.rows[songRow_].pat, 0, kPatterns - 1) : -1.0f;
         case B::SongRep: return so.nRows ? at(so.rows[songRow_].rep, 1, 16) : -1.0f;
@@ -773,16 +773,16 @@ void Ui::apply(const Bind& bd, int d) {
         case B::KeyB: pj_.key = (uint8_t)mod(pj_.key + sg, 12); break;
         case B::ScaleB: pj_.scale = (uint8_t)clampi(pj_.scale + sg, 0, kScaleCount - 1); break;
         case B::CardSlot: slot_ = clampi(slot_ + sg, -kFactoryProjects, kCardSlots - 1); break;
-        case B::ExportSong: exportSong_ = clampi(exportSong_ + sg, 0, kSongs - 1); break;
-        case B::ExportKindB: exportKind_ = clampi(exportKind_ + sg, 0, kExportKinds - 1); break;
+        case B::ExportSong: exportSess_.setSong(clampi(exportSess_.song() + sg, 0, kSongs - 1)); break;
+        case B::ExportKindB: exportSess_.setKind(clampi(exportSess_.kind() + sg, 0, kExportKinds - 1)); break;
         case B::StepSample: pickTurn(pickFor(PickStep), sg); break;
-        case B::RecSource: if (rec_.state != REC_TAKING && rec_.state != REC_ARMED) { recSet_.source = sg > 0 ? 1 : 0; sv_.recListen(recSet_, true); } break;
-        case B::RecGain: recSet_.gain = (uint8_t)clampi(recSet_.gain + sg, 0, 15); sv_.recListen(recSet_, true); break;
-        case B::RecCapture: recSet_.autoCapture = sg > 0 ? 1 : 0; break;
-        case B::RecThreshold: recSet_.thresholdDb = (int8_t)clampi(recSet_.thresholdDb + sg, -60, -6); break;
-        case B::RecChannel: recSet_.channel = (uint8_t)clampi(recSet_.channel + sg, 0, 2); break;
-        case B::RecMonitor: recSet_.monitor = (uint8_t)clampi(recSet_.monitor + d, 0, 127); sv_.recListen(recSet_, true); break;
-        case B::RecStopB: recSet_.stop = (uint8_t)clampi(recSet_.stop + sg, 0, kRecStopChoices - 1); break;
+        case B::RecSource: if (recSess_.status().state != REC_TAKING && recSess_.status().state != REC_ARMED) { recSess_.settings().source = sg > 0 ? 1 : 0; recSess_.listen(true); } break;
+        case B::RecGain: recSess_.settings().gain = (uint8_t)clampi(recSess_.settings().gain + sg, 0, 15); recSess_.listen(true); break;
+        case B::RecCapture: recSess_.settings().autoCapture = sg > 0 ? 1 : 0; break;
+        case B::RecThreshold: recSess_.settings().thresholdDb = (int8_t)clampi(recSess_.settings().thresholdDb + sg, -60, -6); break;
+        case B::RecChannel: recSess_.settings().channel = (uint8_t)clampi(recSess_.settings().channel + sg, 0, 2); break;
+        case B::RecMonitor: recSess_.settings().monitor = (uint8_t)clampi(recSess_.settings().monitor + d, 0, 127); recSess_.listen(true); break;
+        case B::RecStopB: recSess_.settings().stop = (uint8_t)clampi(recSess_.settings().stop + sg, 0, kRecStopChoices - 1); break;
         case B::RecRoom: return;
         case B::StepSlice: {
             const uint8_t key = lockKey(PG_SLC, SLC_SLICE);
@@ -972,7 +972,7 @@ void Ui::apply(const Bind& bd, int d) {
 }
 
 void Ui::turn(int enc, int detents) {
-    if (enc < 0 || enc >= 8 || detents == 0 || exporting_) return;
+    if (enc < 0 || enc >= 8 || detents == 0 || exportSess_.running()) return;
     settle();
     trackerNoTap();
     clearDown_ = false;
@@ -1018,33 +1018,14 @@ void Ui::turn(int enc, int detents) {
 // navigation
 
 void Ui::recKey() {
-    sv_.recStatus(rec_);
-    if (rec_.state == REC_ARMED) { sv_.recStop(); say("NOT WAITING ANY MORE"); return; }
-    if (rec_.state == REC_TAKING) { sv_.recStop(); return; }
-    if (rec_.state == REC_DONE) {   // AUTO STOP may have ended it unnoticed: the press that was meant to stop it must not lose it
-        if (!recDropAsked_) { recDropAsked_ = true; say("REC AGAIN DROPS THE TAKE" DOT "OK KEEPS IT"); return; }
-        sv_.recDiscard();
-    }
-    recDropAsked_ = false;
-    if (lib_.count >= kMaxSamples) {   // at REC, not at OK: a take that cannot be kept is not recorded at all
-        Text t;
-        t.add("THE SAMPLE LIST IS FULL: ").num(kMaxSamples).add(" SAMPLES" DOT "NO ROOM FOR A TAKE");
-        say(t.c_str());
-        return;
-    }
-    if (!sv_.recStart(recSet_)) { say(sv_.recNoRoom()); return; }
-    recSeen_ = recSet_.autoCapture ? REC_ARMED : REC_TAKING;
-    say(recSet_.autoCapture ? "WAITING FOR SOUND" : "RECORDING");
+    if (const char* m = recSess_.key(lib_.count)) say(m);
 }
 
 void Ui::recKeepTake(bool toLane) {
-    sv_.recStatus(rec_);
-    if (rec_.state != REC_DONE) return;
-    recDropAsked_ = false;
-    const int n = sv_.recKeep();
+    int n;
+    if (!recSess_.keep(n)) return;
     Text t;
     if (n < 0) { say("THE TAKE COULD NOT BE KEPT"); return; }
-    const int err = sv_.recSaveError();
     t.add(lib_.items[n].name);
     const int li = curLaneIndex();
     if (toLane && isSamplerPart(pattern().lanes[li].part)) {
@@ -1053,19 +1034,13 @@ void Ui::recKeepTake(bool toLane) {
     } else {
         t.add(" IS IN FILE, REC");
     }
-    if (err < 0) {
-        const char* why = sv_.cardProblem();
-        t.add(DOT).add(why ? why : "NO CARD").add(": NOT SAVED");
-    }
-    else if (err > 0) t.add(DOT "CARD ERROR ").num(err).add(": NOT SAVED");
+    recSess_.saveNote(t);
     say(t.c_str());
 }
 
 void Ui::recLeave() {
-    sv_.recStatus(rec_);
-    if (rec_.state == REC_TAKING || rec_.state == REC_ARMED) { sv_.recStop(); sv_.recStatus(rec_); }
-    if (rec_.state == REC_DONE) recKeepTake(false);   // a take is never lost by walking off
-    sv_.recListen(recSet_, false);
+    if (recSess_.leaving()) recKeepTake(false);   // a take is never lost by walking off
+    recSess_.listen(false);
 }
 
 void Ui::setMode(Mode m, int page) {
@@ -1091,8 +1066,7 @@ void Ui::goBack() {
     backMode_ = Mode::Play;
     backPage_ = page_;
     if (mode_ == Mode::Record) {   // back on the REC screen: its input was closed on the way out
-        sv_.recListen(recSet_, true);
-        sv_.recStatus(rec_);
+        recSess_.open();
     }
     dirty();
 }
@@ -1252,8 +1226,8 @@ void Ui::stop() {
 // keys
 
 void Ui::keyDown(Key k) {
-    if (exporting_) {                         // the whole instrument is busy: STOP, or wait
-        if (k == Key::Stop) sv_.exportCancel();
+    if (exportSess_.running()) {              // the whole instrument is busy: STOP, or wait
+        if (k == Key::Stop) exportSess_.cancel();
         return;
     }
     settle();
@@ -1266,7 +1240,7 @@ void Ui::keyDown(Key k) {
         case Key::Fill: tp_.fill = 1; say("FILL"); return;   // momentary: a fill while held
         case Key::Rec:
             if (!sv_.recAvailable()) { say("RECORDING IS ON THE DRUMBOY ITSELF"); return; }
-            if (mode_ != Mode::Record) { setMode(Mode::Record); sv_.recListen(recSet_, true); sv_.recStatus(rec_); say("REC STARTS, OK KEEPS, " RING " DROPS"); return; }
+            if (mode_ != Mode::Record) { setMode(Mode::Record); recSess_.open(); say("REC STARTS, OK KEEPS, " RING " DROPS"); return; }
             recKey();
             return;
         case Key::Count: return;
@@ -1580,8 +1554,7 @@ void Ui::pasteKey() {
 
 void Ui::clearKey() {
     if (mode_ == Mode::Record && !shift_) {
-        sv_.recStatus(rec_);
-        if (rec_.state == REC_DONE) { recDropAsked_ = false; sv_.recDiscard(); say("TAKE DROPPED"); }
+        if (recSess_.discard()) say("TAKE DROPPED");
         return;
     }
     if (shift_) { undo(); return; }   // SHIFT + CLEAR = undo
@@ -1753,22 +1726,16 @@ void Ui::loadSlot() {
 // A song to files: the work goes on in tick(), a slice at a time
 void Ui::exportSong() {
     Text t;
-    if (pj_.songs[exportSong_].nRows == 0) {
-        t.add("SONG ").num(exportSong_ + 1).add(" HAS NO ROWS" DOT "SONG ADDS THEM");
+    if (pj_.songs[exportSess_.song()].nRows == 0) {
+        t.add("SONG ").num(exportSess_.song() + 1).add(" HAS NO ROWS" DOT "SONG ADDS THEM");
         say(t.c_str());
         return;
     }
-    if (tp_.playing && exportKind_ != EXPORT_MIDI) stop();   // (a MIDI file is worked out to the side, and what plays plays on)
-    export_ = ExportStatus();
-    export_.kind = (uint8_t)exportKind_;
-    exportNote_.clear();
-    if (!sv_.exportStart(exportKind_, exportSong_)) {
-        const char* why = sv_.exportWhy();
-        exportNote_.add("NOT EXPORTED").add(DOT).add(why ? why : "NO CARD");
-        say(exportNote_.c_str());
+    if (tp_.playing && exportSess_.kind() != EXPORT_MIDI) stop();   // (a MIDI file is worked out to the side, and what plays plays on)
+    if (!exportSess_.start()) {
+        say(exportSess_.note());
         return;
     }
-    exporting_ = true;
     dirty();
 }
 
@@ -1979,7 +1946,7 @@ void Ui::pressLayer(int i) {
 }
 
 void Ui::layerDown(int i) {
-    if (exporting_) return;
+    if (exportSess_.running()) return;
     settle();
     clearDown_ = false;
     deleteAsked_ = -1;
@@ -2040,28 +2007,16 @@ void Ui::tick() {
     settle();
     const uint32_t now = sv_.nowMs();
     tp_.startRow = (int8_t)(mode_ == Mode::Song && song().nRows ? clampi(songRow_, 0, song().nRows - 1) : -1);
-    if (exporting_) {
-        const uint8_t was = export_.percent;
-        if (sv_.exportStep(export_)) {
-            if (export_.percent != was) dirty();
+    switch (exportSess_.pump()) {
+        case ExportSession::Pump::Idle: break;
+        case ExportSession::Pump::Running: return;
+        case ExportSession::Pump::Progress: dirty(); return;
+        case ExportSession::Pump::Finished:
+            seenSongEnds_ = tp_.songEnds;         // (its passes are not the end of a song)
+            seenPatChanges_ = tp_.patChanges;
+            say(exportSess_.note());
+            dirty();
             return;
-        }
-        exporting_ = false;
-        seenSongEnds_ = tp_.songEnds;         // (its passes are not the end of a song)
-        seenPatChanges_ = tp_.patChanges;
-        exportNote_.clear();
-        if (export_.result == EXPORT_DONE) {
-            exportNote_.add(export_.kind == EXPORT_MIDI ? "MIDI FILE" : export_.kind == EXPORT_STEMS ? "STEMS" : "SONG").add(" SAVED" DOT).add(sv_.exportWhere());
-            if (export_.missing) exportNote_.add(DOT).num(export_.missing).add(export_.missing == 1 ? " SAMPLE MISSING" : " SAMPLES MISSING");
-        } else if (export_.result == EXPORT_STOPPED) {
-            exportNote_.add("EXPORT STOPPED");
-        } else {
-            const char* why = sv_.exportWhy();
-            exportNote_.add("EXPORT FAILED").add(DOT).add(why ? why : "CARD WRITE FAILED");
-        }
-        say(exportNote_.c_str());
-        dirty();
-        return;
     }
     if (held_.on && !held_.edited && !held_.lng && now - held_.at >= kHoldMs) {
         held_.lng = true;
@@ -2111,16 +2066,12 @@ void Ui::tick() {
     const int shown = tp_.playing ? tp_.shownStep : -1;
     if (shown != lastShown_) { lastShown_ = shown; dirty(); }
     if (mode_ == Mode::Mixer && now - lastLive_ >= 100) { lastLive_ = now; dirty(); }
-    if (mode_ == Mode::Record && now - lastRec_ >= 40) {
-        lastRec_ = now;
-        sv_.recStatus(rec_);
-        recLevel_ = rec_.peak > recLevel_ ? rec_.peak : recLevel_ * 0.8f;
-        if (rec_.state != recSeen_) {
-            if (rec_.state == REC_TAKING && recSeen_ == REC_ARMED) say("SOUND: RECORDING");
-            if (rec_.state == REC_DONE) say(rec_.clipped ? "TAKE CLIPPED: LOWER THE GAIN" DOT "OK KEEPS, " RING " DROPS" : "OK KEEPS, " RING " DROPS, REC AGAIN");
-            recSeen_ = rec_.state;
+    if (mode_ == Mode::Record) {
+        const char* m;
+        if (recSess_.poll(now, m)) {
+            if (m) say(m);
+            dirty();
         }
-        dirty();
     }
     if (now - lastIdle_ >= 50) {   // (it reads every lane of every pattern, out in SDRAM: not on every pass of the main loop)
         lastIdle_ = now;

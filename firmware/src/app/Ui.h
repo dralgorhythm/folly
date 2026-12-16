@@ -5,9 +5,11 @@
 
 #include "app/Clipboard.h"
 #include "app/CostBridge.h"
+#include "app/ExportSession.h"
 #include "app/Fmt.h"
 #include "app/Model.h"
 #include "app/PresetFile.h"
+#include "app/RecordSession.h"
 #include "app/SampleLib.h"
 #include "app/Services.h"
 #include "app/ToastCenter.h"
@@ -65,7 +67,7 @@ constexpr int kNoSlot = -128;   // Ui::loadedSlot: what is in memory was not loa
 
 class Ui {
    public:
-    Ui(Project& pj, Transport& tp, const SampleLib& lib, Services& sv) : pj_(pj), tp_(tp), lib_(lib), sv_(sv) { syncLoaded(); for (int16_t& s : catLast_) s = -1; }
+    Ui(Project& pj, Transport& tp, const SampleLib& lib, Services& sv) : pj_(pj), tp_(tp), lib_(lib), sv_(sv), recSess_(sv), exportSess_(sv) { syncLoaded(); for (int16_t& s : catLast_) s = -1; }
 
     // ---- input (main loop)
     // For the debug hook (board/DebugHook.h): put `part` on screen, find preset `id` in the BROWSE list and load it, as OK does. False if there is
@@ -106,9 +108,9 @@ class Ui {
     const SliceMap* shownSlices() const;   // the slices of the sample on screen (nullptr: none)
     int sliceSel() const { return sliceSel_; }
     bool sliceEdit() const { return sliceEdit_ && !lockOn_; }
-    const RecStatus& recording() const { return rec_; }
-    const RecSettings& recSettings() const { return recSet_; }
-    float recLevel() const { return recLevel_; }   // the meter, 0..1
+    const RecStatus& recording() const { return recSess_.status(); }
+    const RecSettings& recSettings() const { return recSess_.settings(); }
+    float recLevel() const { return recSess_.level(); }   // the meter, 0..1
     int mixSub() const { return mixSub_; }
     void settle();   // the UI's state made valid for the model as it is now (also before drawing)
     int fxView() const { return fxView_; }     // FX: which of the six views (FxView)
@@ -129,12 +131,12 @@ class Ui {
     int lockIdx() const { return lockIdx_; }
     int slot() const { return slot_; }
     int loadedSlot() const { return loadedSlot_; }
-    bool exporting() const { return exporting_; }
-    const char* exportNote() const { return exportNote_.c_str(); }   // how the last one ended, on EXPORT until the next
+    bool exporting() const { return exportSess_.running(); }
+    const char* exportNote() const { return exportSess_.note(); }   // how the last one ended, on EXPORT until the next
     const char* exportPlace() { return sv_.exportPlace(); }
-    const ExportStatus& exportStatus() const { return export_; }
-    int exportSongIndex() const { return exportSong_; }
-    int exportKind() const { return exportKind_; }
+    const ExportStatus& exportStatus() const { return exportSess_.status(); }
+    int exportSongIndex() const { return exportSess_.song(); }
+    int exportKind() const { return exportSess_.kind(); }
     int deleteAsked() const { return deleteAsked_; }   // the slot CLEAR is asking about, -1: none
     int browseCat() const { return browseCat_; }
     int browseIdx() const { return browseIdx_; }
@@ -326,10 +328,6 @@ class Ui {
     int16_t loaded_[kParts] = {-1, -1, -1, -1, -1, -1, -1};   // the preset each part last loaded in BROWSE (the list's PART tags)
     int slot_ = 0, loadedSlot_ = kNoSlot;   // below 0: a factory project (F1 is -kFactoryProjects)
     int deleteAsked_ = -1;              // a delete asks for CLEAR twice, within a few seconds
-    int exportSong_ = 0, exportKind_ = EXPORT_WAV;
-    bool exporting_ = false;            // only STOP does anything meanwhile
-    ExportStatus export_;
-    Text exportNote_;
     uint32_t deleteAskedAt_ = 0;
     bool deleteUnread_ = false;         // it cannot be read, so it would go for good: that has been said
     int songRow_ = 0;
@@ -355,17 +353,13 @@ class Ui {
 
     // clipboards and the undo's storage (big: the board allocates the Ui in SDRAM)
     Clipboard clip_;
+    RecordSession recSess_;     // the REC screen: settings, the take, the meter
+    ExportSession exportSess_;  // EXPORT on PROJECT: song, kind, the render running
     UndoStack undo_;
     bool sliceEdit_ = false;
     int sliceSel_ = 0;
     int sliceCutFor_ = -1;     // the sample whose SENS or GRID moved: cut anew when the knob has stopped
     uint32_t sliceCutAt_ = 0;
-    RecSettings recSet_;
-    RecStatus rec_;
-    float recLevel_ = 0.0f;
-    uint8_t recSeen_ = REC_IDLE;
-    bool recDropAsked_ = false;    // REC on a finished take has said it would drop it
-    uint32_t lastRec_ = 0;
     uint32_t loopKnobAt_ = 0;  // the last turn of a knob that moves a loop
 
     Ladder ladder_;
