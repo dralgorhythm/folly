@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 
+#include "app/Binding.h"
 #include "app/Cell.h"
 
 // One mode's behaviour on the panel: what its eight knobs are, what a cell shows, what a turn does, what its keys do. It is the controller's half of
@@ -18,23 +19,6 @@ namespace app {
 
 class Ui;
 enum class Key : uint8_t;
-
-// the binding table: what each knob does in this mode
-enum class B : uint8_t {
-    None, Tempo, Swing, PlayedBy, PatternSel, Root, LaneSample, Folder, Level, Length, Hits, Rotate, Note, Velocity, GateB, Prob,
-    ExportSong, ExportKindB, SongSel, SongRowB, SongPat, SongRep, SongEnd, SongLen, SongTime, KeyB, ScaleB, CardSlot, StepSample, Pitch,
-    ArpB, ArpRate, ArpOct, ArpGate, ChordB, Inv, Voicing, Strum, Param, Prio, AutoDeg, CpuLoad, DegradeB,
-    MixLevel, Master, Voices, CostB, Bank, Category, BrowsePart, Instrument, Scroll, Scroll3, BrowseOk, BrowsePreview, MidiLane, MidiCh, MidiNote, MidiShared, FxParam, FxPart,
-    SvCursor, SvChar, SvCat, SvMode, SvTarget, SvVoices, SvPart,
-    StepSlice, SliceSel, SliceMove, SlicePitch, SliceLevel, SliceRev, SliceOn, SliceSplit, SliceMerge,
-    RecSource, RecGain, RecCapture, RecThreshold, RecChannel, RecMonitor, RecStopB, RecRoom,
-    TrNote, TrOctave, TrInScale
-};
-
-struct Bind {
-    B id = B::None;
-    int8_t arg = 0;
-};
 
 class ModeController {
    public:

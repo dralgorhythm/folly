@@ -5,9 +5,9 @@
 namespace app {
 
 void PlayMode::bindings(Bind b[8]) const {
-    auto set = [&](int i, B id) { b[i].id = id; };
-    set(0, B::Tempo); set(1, B::Swing); set(2, B::PlayedBy); set(3, B::PatternSel);
-    set(4, B::Root); set(5, B::Level); set(6, B::Length); set(7, B::Hits);
+    auto set = [&](int i, auto id, int arg = 0) { b[i] = Bind::of(id, arg); };
+    set(0, BD::Tempo); set(1, BD::Swing); set(2, B::PlayedBy); set(3, B::PatternSel);
+    set(4, B::Root); set(5, BD::LaneLevel); set(6, B::Length); set(7, B::Hits);
 }
 
 bool PlayMode::describe(const Bind& bd, int, Cell& c) {
@@ -26,7 +26,6 @@ bool PlayMode::describe(const Bind& bd, int, Cell& c) {
             c.value.ch('P').num(ui_.tp_.pat + 1);
             if (ui_.tp_.nextPat >= 0) c.value.add(" \xE2\x96\xB8P").num(ui_.tp_.nextPat + 1);   // ▸
             return true;
-        case B::Level: c.label.add("LEVEL"); c.value.num(ln.level); c.bar = ln.level / 127.0f; return true;
         default: return false;
     }
 }
@@ -58,7 +57,6 @@ bool PlayMode::apply(const Bind& bd, int d) {
             ui_.selectPattern((next >= 0 ? next : ui_.tp_.pat) + sg);
             return true;
         }
-        case B::Level: ln.level = (uint8_t)clampi(ln.level + d, 0, 127); return true;
         default: return false;
     }
 }

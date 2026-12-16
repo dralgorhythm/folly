@@ -148,16 +148,22 @@ void Ui::bindings(Bind b[8]) const {
     }
 }
 
+// What a field binding can reach (Binding.h)
+BindCtx Ui::bindCtx(const Bind& bd) {
+    Lane& ln = lane();
+    const int midiLane = projectMode_.midiLane();
+    return BindCtx{pj_, ln, ln.st[cursor_], song(), recSess_.settings(), pattern().lanes[midiLane], midiLane, songMode_.row(), bd.arg};
+}
+
 void Ui::describe(const Bind& bd, int i, Cell& c) {
     c = Cell();
+    if (bd.id == B::Table) { bindDescribe(bindDesc(bd.bd), bindCtx(bd), c); finishCell(i, c); return; }
     if (controller().describe(bd, i, c)) { finishCell(i, c); return; }
     Lane& ln = lane();
     const bool smp = isSamplerPart(ln.part);
     const int arg = bd.arg;
     switch (bd.id) {
         case B::None: c.dis = true; break;
-        case B::Tempo: c.label.add("TEMPO"); c.value.num(pj_.bpm); break;
-        case B::Swing: c.label.add("SWING"); c.value.num(pj_.swing).ch('%'); break;
         case B::Root:
             if (smp) browser_.cell(pickFor(PickLane), c);
             else { c.label.add(arg ? "LANE SMP" : "ROOT"); noteName(c.value, ln.root); }
@@ -209,7 +215,8 @@ float Ui::knobPlace(int enc, float* stop) {
     const int arg = b[enc].arg;
     const ModeController& mc = controller();
     if (c.bar >= 0.0f) {
-        if (!mc.gap(b[enc], gap)) switch (b[enc].id) {
+        if (b[enc].id == B::Table) bindGap(bindDesc(b[enc].bd), bindCtx(b[enc]), gap);
+        else if (!mc.gap(b[enc], gap)) switch (b[enc].id) {
             case B::Hits: gap = ln.n ? 1.0f / (float)ln.n : 0.0f; break;
             case B::Length: gap = 1.0f / 32.0f; break;
             // the sample knobs: their place is in the folder, so the next stop is the folder's next sample (a step's knob has LANE at its left stop)
@@ -222,6 +229,10 @@ float Ui::knobPlace(int enc, float* stop) {
     }
     const auto at = [&](int v, int lo, int hi) { if (stop && hi > lo) *stop = 1.0f / (float)(hi - lo); return hi > lo ? (float)(v - lo) / (float)(hi - lo) : 0.0f; };
     int v = 0, lo = 0, hi = 0;
+    if (b[enc].id == B::Table) {
+        if (!bindPlace(bindDesc(b[enc].bd), bindCtx(b[enc]), v, lo, hi)) return -1.0f;
+        return at(v, lo, hi);
+    }
     if (mc.place(b[enc], v, lo, hi)) {
         const float p = at(v, lo, hi);
         float g = 0.0f;
@@ -229,8 +240,6 @@ float Ui::knobPlace(int enc, float* stop) {
         return p;
     }
     switch (b[enc].id) {   // the limits are apply()'s
-        case B::Tempo: return at(pj_.bpm, 40, 240);
-        case B::Swing: return at(pj_.swing, 0, 50);
         case B::Root: return isSamplerPart(ln.part) ? -1.0f : at(ln.root, 12, 108);   // (a sample knob's place is its cell's bar: below 0 here means no samples)
         default: return -1.0f;
     }
@@ -240,10 +249,14 @@ void Ui::apply(const Bind& bd, int d) {
     Lane& ln = lane();
     const int sg = signOf(d);
     const int arg = bd.arg;
+    if (bd.id == B::Table) {
+        const BindDesc& e = bindDesc(bd.bd);
+        bindApply(e, bindCtx(bd), d);
+        if (e.flags & BF_RELISTEN) recSess_.listen(true);
+        return;
+    }
     if (controller().apply(bd, d)) return;
     switch (bd.id) {
-        case B::Tempo: pj_.bpm = (uint16_t)clampi(pj_.bpm + d, 40, 240); break;
-        case B::Swing: pj_.swing = (uint8_t)clampi(pj_.swing + d, 0, 50); break;
         case B::Root:
             if (isSamplerPart(ln.part)) pickTurn(pickFor(PickLane), sg);
             else ln.root = (uint8_t)clampi(ln.root + d, 12, 108);
@@ -304,7 +317,7 @@ void Ui::turn(int enc, int detents) {
         }
         held_.edited = true;
     }
-    if (tracker()) stepMode_.touch(b[enc].id);
+    if (tracker()) stepMode_.touch(b[enc]);
     apply(b[enc], detents * coarse);
     dirty();
 }

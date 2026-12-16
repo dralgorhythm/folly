@@ -1,0 +1,186 @@
+#include "app/Binding.h"
+
+#include "app/CostBridge.h"
+#include "app/MidiMap.h"
+
+// The field bindings: the knobs that turn one number of the project, a lane or a step between two limits (Binding.h). Each row says the label, where the
+// number is, its limits and how it is shown; the clamp-edit, the cell and the knob's place are written once, below the table. What a row cannot say
+// (a sample folder, a pattern change, a preset's name) is a bespoke B binding in the mode controller that has it.
+namespace app {
+
+static const char* const kPrio[4] = {"LOW", "MID", "HIGH", "KEEP"};
+static const char* const kRecChannels[3] = {"L+R", "LEFT", "RIGHT"};
+static const char kDash[] = "\xE2\x80\x93";   // "–"
+
+// where the number is
+#define REF(expr) [](const BindCtx& x) -> void* { (void)x; return &(expr); }
+
+// ---- the rows' own words, for a value a number does not say
+static void showNote(const BindCtx& x, int v, Cell& c) {
+    const bool smp = isSampler(x.pj, x.ln.part);
+    c.label.add(smp ? "PITCH" : "NOTE");
+    c.value.sgn(v);
+    if (smp) c.value.add(" st");
+    else noteName(c.dest, scaleNote(x.ln.root + v, x.pj.key, x.pj.scale));
+}
+static void showGate(const BindCtx&, int v, Cell& c) { c.value.fixed(v / 32.0, 2); }
+static void showArpMode(const BindCtx&, int v, Cell& c) { c.value.add(kArpModes[v]); }
+static void showArpRate(const BindCtx&, int v, Cell& c) { c.value.ch('x').num(kArpRates[v]); }
+static void showChord(const BindCtx&, int v, Cell& c) { c.value.add(kChords[v].name); }
+static void showVoicing(const BindCtx&, int v, Cell& c) { c.value.add(v ? "OPEN" : "CLOSE"); }
+static void showStrum(const BindCtx&, int v, Cell& c) { c.value.num(v).add(" ms"); }
+static void showSongPat(const BindCtx&, int v, Cell& c) { c.value.ch('P').num(v + 1); }
+static void showSongRep(const BindCtx&, int v, Cell& c) { c.value.ch('x').num(v); }
+static void showKey(const BindCtx&, int v, Cell& c) { c.value.add(kNoteNames[v]); }
+static void showScale(const BindCtx&, int v, Cell& c) { c.value.add(kScales[v].name); }
+static void showMidiCh(const BindCtx&, int v, Cell& c) { if (v) c.value.add("CH ").num(v); else c.value.add("OFF"); }
+static void showMidiNote(const BindCtx& x, int v, Cell& c) {
+    // what the note is for: on a shared channel the lane's own note; alone, a sampler lane's untransposed note; a synth lane
+    // alone on its channel plays every note, so it has none
+    const LaneMidi& m = x.pj.midi[x.midiLane];
+    const bool shared = m.ch && lanesOnChannel(x.pj, m.ch) > 1, smp = isSampler(x.pj, x.midiLn.part);
+    // (a synth lane alone keeps its note for when it shares the channel)
+    c.label.add(smp && !shared ? "BASE NOTE" : "TRIG NOTE");
+    c.value.num(v).ch(' ');
+    noteName(c.value, v);
+}
+static void showPrio(const BindCtx&, int v, Cell& c) { c.value.add(kPrio[v]); }
+static void showRecGain(const BindCtx&, int v, Cell& c) { c.value.add("+").fixed(v * 1.5, 1).add(" dB"); }
+static void showRecCapture(const BindCtx&, int v, Cell& c) { c.value.add(v ? "AUTO" : "MANUAL"); }
+static void showRecThreshold(const BindCtx&, int v, Cell& c) { c.value.num(v).add(" dB"); }
+static void showRecChannel(const BindCtx&, int v, Cell& c) { c.value.add(kRecChannels[v]); }
+static void showRecMonitor(const BindCtx&, int v, Cell& c) { c.value.num(v * 100 / 127).ch('%'); }
+static void showRecStop(const BindCtx&, int v, Cell& c) { if (v == 0) c.value.add("OFF"); else c.value.fixed(kRecStops[v], 1).add(" s"); }
+
+// ---- what a cell says besides its value
+static void dimWithoutArp(const BindCtx& x, int, Cell& c) { c.dis = x.ln.arp.mode == 0; }
+static void dimWithoutChord(const BindCtx& x, int, Cell& c) { c.dis = x.st.chord == 0; }
+static void dimStrum(const BindCtx& x, int, Cell& c) { c.dis = x.st.chord == 0 || x.ln.arp.mode > 0; }
+static void dimMidiNote(const BindCtx& x, int, Cell& c) { c.dis = !x.pj.midi[x.midiLane].ch; }
+static void warnVoices(const BindCtx& x, int, Cell& c) { c.warn = voiceTotal(x.pj) > kVoiceBudget; }
+static void dimLineIn(const BindCtx& x, int, Cell& c) { c.dis = x.rec.source != 0; }
+static void idleThreshold(const BindCtx& x, int, Cell& c) { c.idle = !x.rec.autoCapture && x.rec.stop == 0; }
+
+static int hiRotate(const BindCtx& x) { return x.ln.n - 1; }
+static int hiVoices(const BindCtx& x) { return isSampler(x.pj, x.arg) ? 8 : 5; }
+
+// A song row's number: none on an empty song
+static SongRow* songRow(const BindCtx& x) { return x.so.nRows ? &x.so.rows[clampi(x.songRow, 0, x.so.nRows - 1)] : nullptr; }
+
+// {id, label, type, ref, lo, hi, flags, barDen, barLo, mul, hiFn, show, after}
+static constexpr BindDesc kBindDescs[] = {
+    // PLAY, PROJECT: the project's tempo and swing
+    {BD::Tempo, "TEMPO", Fld::U16, REF(x.pj.bpm), 40, 240, BF_FINE | BF_PLACE},
+    {BD::Swing, "SWING", Fld::U8, REF(x.pj.swing), 0, 50, BF_FINE | BF_PLACE | BF_PCT},
+    {BD::LaneLevel, "LEVEL", Fld::U8, REF(x.ln.level), 0, 127, BF_FINE, 127.0f},
+    // STEP: the lane's rotation and the cursor's step
+    {BD::Rotate, "ROTATE", Fld::U8, REF(x.ln.r), 0, 31, BF_WRAP | BF_PLACE, 0.0f, 0, 1, hiRotate},
+    {BD::Note, nullptr, Fld::I8, REF(x.st.note), -24, 24, BF_PLACE, 0.0f, 0, 1, nullptr, showNote},
+    {BD::Pitch, "PITCH", Fld::I8, REF(x.st.note), -24, 24, BF_PLACE | BF_SGN},
+    {BD::Velocity, "VELOCITY", Fld::U8, REF(x.st.vel), 1, 127, BF_FINE | BF_STEP_EDIT, 127.0f},
+    {BD::Gate, "GATE", Fld::U8, REF(x.st.gate), 1, 127, BF_FINE | BF_STEP_EDIT, 127.0f, 0, 1, nullptr, showGate},
+    {BD::Prob, "PROB", Fld::U8, REF(x.st.prob), 0, 100, BF_FINE | BF_STEP_EDIT | BF_PCT, 100.0f},
+    // STEP's second view: the lane's arpeggio, the step's chord
+    {BD::ArpMode, "ARP", Fld::U8, REF(x.ln.arp.mode), 0, kArpModeCount - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showArpMode},
+    {BD::ArpRate, "ARP RATE", Fld::U8, REF(x.ln.arp.rate), 0, kArpRateCount - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showArpRate, dimWithoutArp},
+    {BD::ArpOct, "ARP OCT", Fld::U8, REF(x.ln.arp.oct), 1, 4, BF_PLACE, 0.0f, 0, 1, nullptr, nullptr, dimWithoutArp},
+    {BD::ArpGate, "ARP GATE", Fld::U8, REF(x.ln.arp.gate), 5, 100, BF_FINE | BF_PCT, 100.0f, 0, 1, nullptr, nullptr, dimWithoutArp},
+    {BD::Chord, "CHORD", Fld::U8, REF(x.st.chord), 0, kChordCount - 1, BF_PLACE | BF_STEP_EDIT, 0.0f, 0, 1, nullptr, showChord},
+    {BD::Inversion, "INVERSION", Fld::U8, REF(x.st.inv), 0, 3, BF_PLACE | BF_STEP_EDIT, 0.0f, 0, 1, nullptr, nullptr, dimWithoutChord},
+    {BD::Voicing, "VOICING", Fld::Bool, REF(x.st.spread), 0, 1, BF_PLACE, 0.0f, 0, 1, nullptr, showVoicing, dimWithoutChord},
+    {BD::Strum, "STRUM", Fld::U8, REF(x.st.strum), 0, 120, 0, 120.0f, 0, 4, nullptr, showStrum, dimStrum},
+    // SONG: the row's pattern and repeats
+    {BD::SongPat, "PATTERN", Fld::U8, [](const BindCtx& x) -> void* { SongRow* r = songRow(x); return r ? &r->pat : nullptr; }, 0, kPatterns - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showSongPat},
+    {BD::SongRep, "REPEATS", Fld::U8, [](const BindCtx& x) -> void* { SongRow* r = songRow(x); return r ? &r->rep : nullptr; }, 1, 16, BF_PLACE, 0.0f, 0, 1, nullptr, showSongRep},
+    // PROJECT: the key and scale, a lane's MIDI
+    {BD::Key, "KEY", Fld::U8, REF(x.pj.key), 0, 11, BF_WRAP | BF_PLACE, 0.0f, 0, 1, nullptr, showKey},
+    {BD::Scale, "SCALE", Fld::U8, REF(x.pj.scale), 0, kScaleCount - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showScale},
+    {BD::MidiCh, "MIDI CH", Fld::U8, REF(x.pj.midi[x.midiLane].ch), 0, 16, BF_PLACE, 0.0f, 0, 1, nullptr, showMidiCh},
+    {BD::MidiNote, nullptr, Fld::U8, REF(x.pj.midi[x.midiLane].note), 0, 127, BF_FINE | BF_PLACE, 0.0f, 0, 1, nullptr, showMidiNote, dimMidiNote},
+    // MIXER: a knob for each part
+    {BD::PartPrio, "PRIO ", Fld::U8, REF(x.pj.parts[x.arg].priority), 0, 3, BF_PLACE | BF_PART | BF_STOPS, 3.0f, 0, 1, nullptr, showPrio},
+    {BD::PartLevel, "LEVEL ", Fld::U8, REF(x.pj.parts[x.arg].level), 0, 127, BF_FINE | BF_PART, 127.0f},
+    {BD::Master, "MASTER", Fld::U8, REF(x.pj.master), 0, 127, BF_FINE, 127.0f},
+    {BD::PartVoices, "VOICES ", Fld::U8, REF(x.pj.parts[x.arg].voices), 1, 8, BF_PLACE | BF_PART, 0.0f, 0, 1, hiVoices, nullptr, warnVoices},
+    // REC: the take's settings
+    {BD::RecGain, "GAIN", Fld::U8, REF(x.rec.gain), 0, 15, BF_RELISTEN, 15.0f, 0, 1, nullptr, showRecGain, dimLineIn},
+    {BD::RecCapture, "CAPTURE", Fld::Bool, REF(x.rec.autoCapture), 0, 1, 0, 0.0f, 0, 1, nullptr, showRecCapture},
+    {BD::RecThreshold, "THRESHOLD", Fld::I8, REF(x.rec.thresholdDb), -60, -6, 0, 54.0f, -60, 1, nullptr, showRecThreshold, idleThreshold},
+    {BD::RecChannel, "INPUT", Fld::U8, REF(x.rec.channel), 0, 2, 0, 0.0f, 0, 1, nullptr, showRecChannel},
+    {BD::RecMonitor, "MONITOR", Fld::U8, REF(x.rec.monitor), 0, 127, BF_FINE | BF_RELISTEN, 127.0f, 0, 1, nullptr, showRecMonitor, dimLineIn},
+    {BD::RecStop, "AUTO STOP", Fld::U8, REF(x.rec.stop), 0, kRecStopChoices - 1, 0, 0.0f, 0, 1, nullptr, showRecStop},
+};
+
+constexpr bool tableInOrder() {
+    for (int i = 0; i < (int)BD::Count; ++i) if ((int)kBindDescs[i].id != i) return false;
+    return true;
+}
+static_assert(sizeof(kBindDescs) / sizeof(kBindDescs[0]) == (size_t)BD::Count, "a row for each BD");
+static_assert(tableInOrder(), "kBindDescs is in the order of BD");
+
+const BindDesc& bindDesc(BD bd) { return kBindDescs[(int)bd]; }
+
+int bindHi(const BindDesc& e, const BindCtx& x) { return e.hiFn ? e.hiFn(x) : e.hi; }
+
+static int load(Fld t, const void* p) {
+    switch (t) {
+        case Fld::I8: return *(const int8_t*)p;
+        case Fld::U16: return *(const uint16_t*)p;
+        case Fld::Bool: return *(const uint8_t*)p ? 1 : 0;
+        default: return *(const uint8_t*)p;
+    }
+}
+
+static void store(Fld t, void* p, int v) {
+    switch (t) {
+        case Fld::I8: *(int8_t*)p = (int8_t)v; break;
+        case Fld::U16: *(uint16_t*)p = (uint16_t)v; break;
+        default: *(uint8_t*)p = (uint8_t)v; break;
+    }
+}
+
+void bindDescribe(const BindDesc& e, const BindCtx& x, Cell& c) {
+    if (e.label) {
+        c.label.add(e.label);
+        if (e.flags & BF_PART) { c.label.add(kPartName[x.arg]); c.col = kPartHex[x.arg]; }
+    }
+    const void* p = e.ref(x);
+    if (!p) { c.value.add(kDash); c.dis = true; return; }   // (nothing to turn: a song with no rows)
+    const int v = load(e.type, p);
+    if (e.show) e.show(x, v, c);
+    else if (e.flags & BF_SGN) c.value.sgn(v);
+    else c.value.num(v);
+    if (e.flags & BF_PCT) c.value.ch('%');
+    if (e.barDen > 0.0f) c.bar = (float)(v - e.barLo) / e.barDen;
+    if (e.after) e.after(x, v, c);
+}
+
+// the clamp-edit every field was written out as by hand
+void bindApply(const BindDesc& e, const BindCtx& x, int d) {
+    void* p = e.ref(x);
+    if (!p) return;
+    if (e.type == Fld::Bool) { store(e.type, p, d > 0 ? 1 : 0); return; }
+    const int hi = bindHi(e, x);
+    const int step = ((e.flags & BF_FINE) ? d : signOf(d)) * e.mul;
+    const int v = load(e.type, p);
+    store(e.type, p, (e.flags & BF_WRAP) ? e.lo + mod(v + step - e.lo, hi - e.lo + 1) : clampi(v + step, e.lo, hi));
+}
+
+bool bindGap(const BindDesc& e, const BindCtx& x, float& g) {
+    if (!(e.flags & BF_STOPS)) return false;
+    const int hi = bindHi(e, x);
+    g = hi > e.lo ? 1.0f / (float)(hi - e.lo) : 0.0f;
+    return true;
+}
+
+bool bindPlace(const BindDesc& e, const BindCtx& x, int& value, int& lo, int& hi) {
+    if (!(e.flags & BF_PLACE)) return false;
+    const void* p = e.ref(x);
+    if (!p) return false;
+    value = load(e.type, p);
+    lo = e.lo;
+    hi = bindHi(e, x);
+    return true;
+}
+
+}  // namespace app
