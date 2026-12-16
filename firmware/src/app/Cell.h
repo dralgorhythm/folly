@@ -1,0 +1,25 @@
+#ifndef __APP_CELL_H
+#define __APP_CELL_H
+
+#include <stdint.h>
+
+#include "app/Fmt.h"
+
+namespace app {
+
+// One knob as the screen shows it.
+struct Cell {
+    Str<20> label;
+    Text value;
+    Str<8> dest;           // the destination note after a step offset, drawn in the accent colour
+    Str<16> tag;           // T1..B4, LOCK, INFO, SHIFT, a cost badge
+    uint32_t col = 0;      // accent override (0xRRGGBB), 0 = the page accent
+    float bar = -1.0f;     // the value bar 0..1, < 0 = none
+    bool idle = false;     // dimmed (it has no effect in the patch as it stands) but still turnable
+    bool pend = false;     // a sample on show that has not been picked yet (the folder knob has moved)
+    bool dis = false, ro = false, lock = false, warn = false, costTag = false;
+};
+
+}  // namespace app
+
+#endif

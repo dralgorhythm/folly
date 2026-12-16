@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 
+#include "app/Cell.h"
 #include "app/Clipboard.h"
 #include "app/CostBridge.h"
 #include "app/ExportSession.h"
@@ -10,6 +11,7 @@
 #include "app/Model.h"
 #include "app/PresetFile.h"
 #include "app/RecordSession.h"
+#include "app/SampleBrowser.h"
 #include "app/SampleLib.h"
 #include "app/Services.h"
 #include "app/ToastCenter.h"
@@ -50,24 +52,11 @@ struct Transport {
     volatile uint32_t hitAtMs[kLanes] = {};   // when each lane last played (the layer LED flash)
 };
 
-// One knob as the screen shows it.
-struct Cell {
-    Str<20> label;
-    Text value;
-    Str<8> dest;           // the destination note after a step offset, drawn in the accent colour
-    Str<16> tag;           // T1..B4, LOCK, INFO, SHIFT, a cost badge
-    uint32_t col = 0;      // accent override (0xRRGGBB), 0 = the page accent
-    float bar = -1.0f;     // the value bar 0..1, < 0 = none
-    bool idle = false;     // dimmed (it has no effect in the patch as it stands) but still turnable
-    bool pend = false;     // a sample on show that has not been picked yet (the folder knob has moved)
-    bool dis = false, ro = false, lock = false, warn = false, costTag = false;
-};
-
 constexpr int kNoSlot = -128;   // Ui::loadedSlot: what is in memory was not loaded from anywhere
 
 class Ui {
    public:
-    Ui(Project& pj, Transport& tp, const SampleLib& lib, Services& sv) : pj_(pj), tp_(tp), lib_(lib), sv_(sv), recSess_(sv), exportSess_(sv) { syncLoaded(); for (int16_t& s : catLast_) s = -1; }
+    Ui(Project& pj, Transport& tp, const SampleLib& lib, Services& sv) : pj_(pj), tp_(tp), lib_(lib), sv_(sv), browser_(lib, sv), recSess_(sv), exportSess_(sv) { syncLoaded(); }
 
     // ---- input (main loop)
     // For the debug hook (board/DebugHook.h): put `part` on screen, find preset `id` in the BROWSE list and load it, as OK does. False if there is
@@ -236,22 +225,15 @@ class Ui {
     void browseCatStep(int dir);
     void previewBrowse();
     // ---- the sample knobs: a folder, then a sample in it (docs/SAMPLE_BROWSER.md). SHIFT makes a sample knob the folder knob.
-    struct Pick { int lane = 0, step = -1; };      // what a knob picks for: a lane's own sample, or (step >= 0) a step's sample lock
+    using Pick = SampleBrowser::Pick;
     enum : int8_t { PickLane, PickStep, PickPage };   // which knob: a B::Root, a B::StepSample, the SAMPLE page's
+    Pick pickAt(int lane, int step) const;         // the knob of a lane's own sample (step < 0) or of a step's lock, as the project has it
     Pick pickFor(int knob) const;
     int laneSampleNow(int lane) const;             // the sample a lane plays, in range
-    int pickNow(const Pick& p) const;              // the sample it has, -1: a step with no lock of its own, it plays the lane's
-    int pickFolder(const Pick& p) const;           // the folder the knob is in
-    bool pickMoved(const Pick& p) const;           // the folder knob has left the sample's folder: nothing is picked there yet
-    int pickShown(const Pick& p) const;            // what the sample knob takes next if it has nothing to step from
     void pickTurn(const Pick& p, int dir);
     void pickFolderTurn(const Pick& p, int dir);
     void pickPut(const Pick& p, int sample);
-    void pickCell(const Pick& p, Cell& c);
-    void pickForget();                             // a new project: every knob starts in the folder of its sample again
     void setLaneSample(int lane, int sample, bool run);   // `run`: a run of turns is one undo
-    void auditionSoon(int sample);
-    void auditionGo(int sample);
     void start();
     void stop();
     void loadSlot();
@@ -336,13 +318,6 @@ class Ui {
     uint32_t seenPatChanges_ = 0, seenSongEnds_ = 0;
     int previewPending_ = -1;
     uint32_t previewAt_ = 0;
-    int auditionWait_ = -1;                    // the sample to audition when the knob has stopped (each audition reads the card: tens of ms)
-    uint32_t auditionAt_ = 0, auditionLast_ = 0;
-    uint8_t laneFolder_[kLanes] = {};          // where the folder knob of a lane's own sample has gone, 0: the sample's own folder
-    uint8_t stepFolder_[kLanes] = {};          // the folder the lane's steps were last picked in, 0: none yet, they start in the lane's
-    int stepPlace(const Pick& p) const { return (tp_.pat * kLanes + p.lane) * kMaxSteps + p.step; }
-    int stepMoved_ = -1;                       // the locked step the folder knob has taken out of its lock's folder (stepPlace), -1: none
-    int16_t catLast_[kMaxSampleCats];          // the sample last picked in each folder, -1: none yet
     uint32_t rev_ = 1;
     int lastShown_ = -1;
     uint32_t lastLive_ = 0, lastIdle_ = 0, busyUntil_[kParts] = {};
@@ -353,6 +328,7 @@ class Ui {
 
     // clipboards and the undo's storage (big: the board allocates the Ui in SDRAM)
     Clipboard clip_;
+    SampleBrowser browser_;     // the sample knobs: folder memory, the cell, the audition debounce
     RecordSession recSess_;     // the REC screen: settings, the take, the meter
     ExportSession exportSess_;  // EXPORT on PROJECT: song, kind, the render running
     UndoStack undo_;

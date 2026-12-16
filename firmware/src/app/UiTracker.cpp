@@ -17,13 +17,11 @@ int Ui::trackerNote() const {
 void Ui::trackerSample(Text& name, Text& folder, bool& pending) const {
     pending = false;
     if (!lib_.count) { name.add("?"); return; }
-    Pick p;
-    p.lane = sel_;
-    p.step = cursor_;
+    const Pick p = pickAt(sel_, cursor_);
     // a step with no sample of its own plays the lane's; pending, as on the knob's cell: the folder knob is elsewhere and the next turn takes what is shown
-    const int own = pickNow(p), cat = pickFolder(p), ls = laneSampleNow(sel_);
-    pending = own < 0 ? lib_.items[ls].cat != cat : pickMoved(p);
-    const int s = pending ? pickShown(p) : own < 0 ? ls : own;
+    const int own = p.own, cat = browser_.folder(p), ls = p.laneSample;
+    pending = own < 0 ? lib_.items[ls].cat != cat : browser_.moved(p);
+    const int s = pending ? browser_.shown(p) : own < 0 ? ls : own;
     name.add(lib_.items[s].name);
     folder.add(lib_.cats[cat]).ch(' ').num(lib_.catPlace(s) + 1).ch('/').num(lib_.catSize(cat));
 }
