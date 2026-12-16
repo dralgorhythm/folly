@@ -48,7 +48,7 @@ target_include_directories(dump_cost PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firm
 # The panel's app core (firmware/src/app): UI state machine, sequencer, project file. A port of the mockup's test suite.
 add_executable(app_test app/test_app.cpp ../firmware/src/gfx/Canvas.cpp ../firmware/src/gfx/Screen.cpp ../firmware/src/gfx/fonts/Fonts.cpp
     ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp
-    ../firmware/src/app/Ui.cpp ../firmware/src/app/UiTracker.cpp ../firmware/src/app/Sequencer.cpp ../firmware/src/app/MidiExport.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp)
+    ../firmware/src/app/Ui.cpp ../firmware/src/app/UiTracker.cpp ../firmware/src/app/modes/PlayMode.cpp ../firmware/src/app/modes/SongMode.cpp ../firmware/src/app/modes/ProjectMode.cpp ../firmware/src/app/Sequencer.cpp ../firmware/src/app/MidiExport.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp)
 target_include_directories(app_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(app_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME app COMMAND app_test)
@@ -62,7 +62,7 @@ add_test(NAME app_lean COMMAND app_test_lean)
 # The firmware's screen drawn on the host (PPM files), to compare with the mockup's reference shots.
 add_executable(render_screens app/render_screens.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp
     ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp
-    ../firmware/src/app/Ui.cpp ../firmware/src/app/UiTracker.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp
+    ../firmware/src/app/Ui.cpp ../firmware/src/app/UiTracker.cpp ../firmware/src/app/modes/PlayMode.cpp ../firmware/src/app/modes/SongMode.cpp ../firmware/src/app/modes/ProjectMode.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp
     ../firmware/src/gfx/Canvas.cpp ../firmware/src/gfx/Screen.cpp ../firmware/src/gfx/fonts/Fonts.cpp)
 target_include_directories(render_screens PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(render_screens PRIVATE -Wall -Wextra -Wno-unused-parameter)
@@ -124,7 +124,7 @@ add_test(NAME card_slots COMMAND card_slots_test)
 # DBOY_UPDATE_GOLDEN=1 tests/build/screens_golden_test rewrites them). The extractions out of app::Ui must keep it green with no change to the references.
 add_executable(screens_golden_test app/test_screens_golden.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp
     ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp
-    ../firmware/src/app/Ui.cpp ../firmware/src/app/UiTracker.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp
+    ../firmware/src/app/Ui.cpp ../firmware/src/app/UiTracker.cpp ../firmware/src/app/modes/PlayMode.cpp ../firmware/src/app/modes/SongMode.cpp ../firmware/src/app/modes/ProjectMode.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp
     ../firmware/src/gfx/Canvas.cpp ../firmware/src/gfx/Screen.cpp ../firmware/src/gfx/fonts/Fonts.cpp)
 target_include_directories(screens_golden_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_definitions(screens_golden_test PRIVATE DBOY_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/app/golden")
@@ -160,7 +160,7 @@ set_source_files_properties(${FW_DSP_PLAITS} PROPERTIES COMPILE_OPTIONS -w)
 
 add_executable(render_song app/render_song.cpp
     ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp
-    ../firmware/src/app/Ui.cpp ../firmware/src/app/UiTracker.cpp ../firmware/src/app/Sequencer.cpp ../firmware/src/app/MidiExport.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp
+    ../firmware/src/app/Ui.cpp ../firmware/src/app/UiTracker.cpp ../firmware/src/app/modes/PlayMode.cpp ../firmware/src/app/modes/SongMode.cpp ../firmware/src/app/modes/ProjectMode.cpp ../firmware/src/app/Sequencer.cpp ../firmware/src/app/MidiExport.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp
     ../firmware/src/audio/PatchMap.cpp ../firmware/src/audio/WaveStore.cpp ../firmware/src/audio/Sampler.cpp ../firmware/src/audio/Instrument.cpp
     ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp)
 target_include_directories(render_song PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
@@ -186,7 +186,7 @@ target_compile_options(wt_pyramid PRIVATE -Wall -Wextra)
 
 add_executable(audio_test app/test_audio.cpp ../firmware/src/audio/Recorder.cpp ../firmware/src/audio/SongExport.cpp
     ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp
-    ../firmware/src/app/Ui.cpp ../firmware/src/app/UiTracker.cpp ../firmware/src/app/Sequencer.cpp ../firmware/src/app/MidiExport.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp
+    ../firmware/src/app/Ui.cpp ../firmware/src/app/UiTracker.cpp ../firmware/src/app/modes/PlayMode.cpp ../firmware/src/app/modes/SongMode.cpp ../firmware/src/app/modes/ProjectMode.cpp ../firmware/src/app/Sequencer.cpp ../firmware/src/app/MidiExport.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp
     ../firmware/src/audio/PatchMap.cpp ../firmware/src/audio/WaveStore.cpp ../firmware/src/audio/Sampler.cpp ../firmware/src/audio/Instrument.cpp
     ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp)
 target_include_directories(audio_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)

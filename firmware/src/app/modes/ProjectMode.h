@@ -1,0 +1,32 @@
+#ifndef __APP_MODES_PROJECTMODE_H
+#define __APP_MODES_PROJECTMODE_H
+
+#include "app/modes/ModeController.h"
+
+namespace app {
+
+// PROJECT: three views, INFO cycles them. 1/3 the key, scale, tempo and the card's slots; 2/3 the lanes' MIDI; 3/3 EXPORT. The view and the lane the MIDI
+// view is on are its view-state. The slot on the card (Ui::slot_) is shared with the load, save and delete the rest of the panel does, so Ui keeps it.
+// TEMPO and SWING (shared with PLAY) stay in Ui's switches.
+class ProjectMode final : public ModeController {
+   public:
+    explicit ProjectMode(Ui& ui) : ui_(ui) {}
+
+    void bindings(Bind out[8]) const override;
+    bool describe(const Bind& b, int i, Cell& c) override;
+    bool apply(const Bind& b, int d) override;
+    bool place(const Bind& b, int& value, int& lo, int& hi) const override;
+    bool key(Key k) override;
+    void cycleView() override;
+
+    int sub() const { return sub_; }           // 0 key, scale and card; 1 the lanes' MIDI; 2 export
+    int midiLane() const { return midiLane_; }
+
+   private:
+    Ui& ui_;
+    int sub_ = 0, midiLane_ = 0;
+};
+
+}  // namespace app
+
+#endif
