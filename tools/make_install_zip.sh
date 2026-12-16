@@ -23,7 +23,6 @@ sed "s/@VERSION@/$version/g; s/@SHORT@/$short/g" docs/INSTALL.txt | sed 's/$/\r/
   printf '\n\nThe screen font Chakra Petch\n\n'; cat tools/fonts/OFL-ChakraPetch.txt
   printf '\n\nThe screen font IBM Plex Mono\n\n'; cat tools/fonts/OFL-IBMPlexMono.txt
 } | sed 's/$/\r/' > "$tmp/LICENSES.txt"
-sed 's/$/\r/' LICENSE > "$tmp/COPYING.txt"
 rm -f "$out"
 (cd "$tmp" && zip -qr9 "$out" .)
 ls -l "$out"

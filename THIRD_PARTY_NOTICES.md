@@ -1,13 +1,9 @@
-# Nemesis: copyright and licences
+# Nemesis: third-party copyright and licences
 
 Nemesis is firmware and a website for the Randomwaves Drumboy Pro.
-Copyright (C) 2026 Ulf Sandfrost
+Copyright (C) 2026 Ulf Sandfrost. There is no warranty of any kind.
 
-This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. The full text is in `LICENSE`.
-
-This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
-
-Everything in this repository is under that licence, except the parts listed below, which keep their own.
+The parts listed below are other people's work and keep their own licences. Their notices must stay with the code and with anything built from it.
 
 ## Other people's work in this repository
 
@@ -25,8 +21,8 @@ Everything in this repository is under that licence, except the parts listed bel
 
 ## Names
 
-Drumboy and Randomwaves belong to their owners. Nemesis is an independent project, not made or supported by Randomwaves. This licence gives no right to use those names, or the name Nemesis, for your own products.
+Drumboy and Randomwaves belong to their owners. Nemesis is an independent project, not made or supported by Randomwaves. Nothing here gives any right to use those names, or the name Nemesis, for your own products.
 
 ## Not in this repository
 
-The stock firmware binaries and the samples on the Drumboy's SD card are not part of Nemesis and are not covered by this licence.
+The stock firmware binaries and the samples on the Drumboy's SD card are not part of Nemesis and are not covered by the notices here.
