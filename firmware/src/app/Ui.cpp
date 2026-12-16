@@ -13,7 +13,7 @@ static const char* const kPrio[4] = {"LOW", "MID", "HIGH", "KEEP"};
 #define DISC "\xE2\x97\x8F"  // "●", the ADD key
 #define ENDASH "\xE2\x80\x93" // "–"
 
-constexpr uint32_t kHomeHoldMs = 600, kHoldMs = 350, kDoubleClearMs = 650, kClearHoldMs = 1000, kDeleteAskMs = 4000, kPreviewDelayMs = 140, kBusyHoldMs = 10000;
+constexpr uint32_t kHomeHoldMs = 600, kHoldMs = 350, kDoubleClearMs = 650, kClearHoldMs = 1000, kDeleteAskMs = 4000, kPreviewDelayMs = SampleBrowser::kPreviewDelayMs, kBusyHoldMs = 10000;
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // small helpers
@@ -293,13 +293,13 @@ void Ui::describe(const Bind& bd, int i, Cell& c) {
             if (tp_.nextPat >= 0) c.value.add(" \xE2\x96\xB8P").num(tp_.nextPat + 1);   // ▸
             break;
         case B::Root:
-            if (smp) pickCell(pickFor(PickLane), c);
+            if (smp) browser_.cell(pickFor(PickLane), c);
             else { c.label.add(arg ? "LANE SMP" : "ROOT"); noteName(c.value, ln.root); }
             break;
         case B::Folder: {
             c.label.add("FOLDER");
             if (!lib_.count) { c.value.add("?"); c.dis = true; break; }
-            const int cat = pickFolder(pickFor(arg));
+            const int cat = browser_.folder(pickFor(arg));
             int at = 0;
             const int n = lib_.catsInUse(cat, at);
             c.value.add(lib_.cats[cat]);
@@ -375,7 +375,7 @@ void Ui::describe(const Bind& bd, int i, Cell& c) {
             break;
         }
         case B::StepSample:
-            pickCell(pickFor(PickStep), c);
+            browser_.cell(pickFor(PickStep), c);
             c.col = kPartHex[ln.part];
             break;
         case B::RecSource: c.label.add("SOURCE"); c.value.add(recSess_.settings().source ? "OUTPUT" : "LINE IN"); break;
@@ -443,7 +443,7 @@ void Ui::describe(const Bind& bd, int i, Cell& c) {
             c.bar = hi > lo ? (float)(val - lo) / (float)(hi - lo) : 0.0f;
             c.dis = p.name[0] == '-' && p.name[1] == 0;
             c.lock = locked;
-            if (p.unit == Unit::Sample) pickCell(pickFor(PickPage), c);
+            if (p.unit == Unit::Sample) browser_.cell(pickFor(PickPage), c);
             // an oscillator on a wavetable: PD SHAPE is where in the table it plays, PD AMT does nothing; a bank whose file is not on the card is flagged
             if ((page == PG_OSC1 || page == PG_OSC2) && !isSamplerPart(part_)) {
                 const int w = pageValue(page, 0);
@@ -639,16 +639,16 @@ float Ui::knobPlace(int enc, float* stop) {
     if (c.bar >= 0.0f) {
         switch (b[enc].id) {
             case B::Param: {
-                if (pageDef(page_).p[arg].unit == Unit::Sample) { const int s = lib_.catSize(pickFolder(pickFor(PickPage))); gap = s > 1 ? 1.0f / (float)(s - 1) : 0.0f; break; }
+                if (pageDef(page_).p[arg].unit == Unit::Sample) { const int s = lib_.catSize(browser_.folder(pickFor(PickPage))); gap = s > 1 ? 1.0f / (float)(s - 1) : 0.0f; break; }
                 const int lo = paramMin(page_, arg), hi = paramMax(page_, arg); gap = hi > lo ? 1.0f / (float)(hi - lo) : 0.0f; break; }
             case B::FxParam: { const FxParamDef& d = fxDef(fxView_, arg); gap = d.list && d.nList > 1 ? 1.0f / (float)(d.nList - 1) : 0.0f; break; }
             case B::Hits: gap = ln.n ? 1.0f / (float)ln.n : 0.0f; break;
             case B::Length: gap = 1.0f / 32.0f; break;
             case B::Prio: gap = 1.0f / 3.0f; break;
             // the sample knobs: their place is in the folder, so the next stop is the folder's next sample (a step's knob has LANE at its left stop)
-            case B::Folder: { int at = 0; const int folders = lib_.catsInUse(pickFolder(pickFor(arg)), at); gap = folders > 1 ? 1.0f / (float)(folders - 1) : 0.0f; break; }
-            case B::Root: { const int s = lib_.catSize(pickFolder(pickFor(PickLane))); gap = s > 1 ? 1.0f / (float)(s - 1) : 0.0f; break; }
-            case B::StepSample: { const int s = lib_.catSize(pickFolder(pickFor(PickStep))); gap = s > 0 ? 1.0f / (float)s : 0.0f; break; }
+            case B::Folder: { int at = 0; const int folders = lib_.catsInUse(browser_.folder(pickFor(arg)), at); gap = folders > 1 ? 1.0f / (float)(folders - 1) : 0.0f; break; }
+            case B::Root: { const int s = lib_.catSize(browser_.folder(pickFor(PickLane))); gap = s > 1 ? 1.0f / (float)(s - 1) : 0.0f; break; }
+            case B::StepSample: { const int s = lib_.catSize(browser_.folder(pickFor(PickStep))); gap = s > 0 ? 1.0f / (float)s : 0.0f; break; }
             default: break;
         }
         if (stop) *stop = gap;
@@ -1145,10 +1145,9 @@ void Ui::browseOpen() {
     browseCat_ = 0;
     browseIdx_ = 0;
     if (!browseSmp_ || !partHasLane(part_) || !lib_.count) return;
-    Pick p;
-    p.lane = curLaneIndex();
-    browseCat_ = pickFolder(p);
-    browseIdx_ = lib_.catPlace(pickMoved(p) ? pickShown(p) : pickNow(p));
+    const Pick p = pickAt(curLaneIndex(), -1);
+    browseCat_ = browser_.folder(p);
+    browseIdx_ = lib_.catPlace(browser_.moved(p) ? browser_.shown(p) : p.own);
 }
 
 void Ui::browseCatMove(int dir) {
@@ -1160,12 +1159,11 @@ void Ui::browseCatMove(int dir) {
     browseCat_ = lib_.catStep(browseCat_, dir, true);   // (a folder with no samples is passed over; ALL stays, here)
     browseIdx_ = 0;
     if (!partHasLane(part_) || !lib_.count) return;
-    Pick p;
-    p.lane = curLaneIndex();
-    const int now = pickNow(p);
-    if (browseCat_ == 0) { laneFolder_[p.lane] = 0; browseIdx_ = now; return; }
-    laneFolder_[p.lane] = lib_.items[now].cat == browseCat_ ? 0 : (uint8_t)browseCat_;   // the same memory as the sample knobs' folder knob
-    browseIdx_ = lib_.catPlace(pickMoved(p) ? pickShown(p) : now);
+    Pick p = pickAt(curLaneIndex(), -1);
+    const int now = p.own;
+    if (browseCat_ == 0) { browser_.clearLaneFolder(p.lane); browseIdx_ = now; return; }
+    browser_.setLaneFolder(p.lane, browseCat_, now);   // the same memory as the sample knobs' folder knob
+    browseIdx_ = lib_.catPlace(browser_.moved(p) ? browser_.shown(p) : now);
 }
 
 void Ui::browseCatStep(int dir) {
@@ -1178,7 +1176,11 @@ void Ui::browseCatStep(int dir) {
 void Ui::previewBrowse() {
     const int it = browseItem(browseIdx_);
     if (it < 0) return;
-    if (isSamplerPart(part_)) { catLast_[lib_.items[it].cat] = (int16_t)it; auditionSoon(it); return; }
+    if (isSamplerPart(part_)) {
+        browser_.remember(it);
+        if (const char* why = browser_.auditionSoon(it)) say(why);
+        return;
+    }
     // a synth preset: three notes on a copy of the pages, after the knob settles (the part is not changed until OK)
     previewPending_ = it;
     previewAt_ = sv_.nowMs() + kPreviewDelayMs;
@@ -1742,7 +1744,7 @@ void Ui::exportSong() {
 // What a project that has just arrived needs
 void Ui::loaded() {
     syncLoaded();
-    pickForget();
+    browser_.forget();
     sv_.stopAllSound();
     tp_.nextPat = -1;
     lockOn_ = false;
@@ -1889,14 +1891,14 @@ void Ui::undo() {
             if (r.sliced) sliceSel_ = clampi(sliceSel_, 0, r.sliced->count > 0 ? r.sliced->count - 1 : 0);
             break;
         case UndoStack::Kind::PartPages: loaded_[u.part] = u.i16b; break;
-        case UndoStack::Kind::LaneSample: laneFolder_[u.lane] = 0; break;
-        case UndoStack::Kind::StepSample: stepMoved_ = -1; break;
+        case UndoStack::Kind::LaneSample: browser_.clearLaneFolder(u.lane); break;
+        case UndoStack::Kind::StepSample: browser_.clearStepMoved(); break;
         case UndoStack::Kind::PartType:
             loaded_[u.part] = u.i16b;
             ensurePage();
             break;
         case UndoStack::Kind::ProjectSnap:
-            pickForget();
+            browser_.forget();
             loadedSlot_ = u.i8a;
             tp_.nextPat = -1;
             lockOn_ = false;
@@ -2047,7 +2049,7 @@ void Ui::tick() {
         if (!isSamplerPart(part_)) sv_.previewPreset(part_, previewPending_);
         previewPending_ = -1;
     }
-    if (auditionWait_ >= 0 && (int32_t)(now - auditionAt_) >= 0) auditionGo(auditionWait_);
+    if (const char* why = browser_.pump(now)) say(why);
     // the CPU governor gave something up or took it back
     const int lvl = degradeLevel();
     if (lvl != lastDegrade_) {
@@ -2089,83 +2091,38 @@ void Ui::tick() {
 // ---------------------------------------------------------------------------------------------------------------------------------
 // the sample knobs: a folder, then a sample in it
 
-Ui::Pick Ui::pickFor(int knob) const {
+Ui::Pick Ui::pickAt(int lane, int step) const {
     Pick p;
-    if (knob == PickStep) { p.lane = sel_; p.step = cursor_; }
-    else if (knob == PickLane) p.lane = sel_;
-    else if (lockOpen()) { p.lane = lockLane_; p.step = lockIdx_; }   // the SAMPLE page, with a step's lock open
-    else p.lane = curLaneIndex();
+    p.lane = lane;
+    p.step = step;
+    p.laneSample = laneSampleNow(lane);
+    if (step < 0) p.own = p.laneSample;
+    else {
+        const int own = pattern().lanes[lane].st[step].lockValue(lockKey(PG_SMP, 0), -1);
+        p.own = own < lib_.count ? own : -1;
+        p.place = (tp_.pat * kLanes + lane) * kMaxSteps + step;
+    }
     return p;
+}
+
+Ui::Pick Ui::pickFor(int knob) const {
+    if (knob == PickStep) return pickAt(sel_, cursor_);
+    if (knob == PickLane) return pickAt(sel_, -1);
+    if (lockOpen()) return pickAt(lockLane_, lockIdx_);   // the SAMPLE page, with a step's lock open
+    return pickAt(curLaneIndex(), -1);
 }
 
 int Ui::laneSampleNow(int lane) const { return clampi(pattern().lanes[lane].sample(), 0, lib_.count - 1); }
 
-int Ui::pickNow(const Pick& p) const {
-    if (p.step < 0) return laneSampleNow(p.lane);
-    const int own = pattern().lanes[p.lane].st[p.step].lockValue(lockKey(PG_SMP, 0), -1);
-    return own < lib_.count ? own : -1;
-}
-
-int Ui::pickFolder(const Pick& p) const {
-    const int own = pickNow(p);
-    if (p.step < 0) return laneFolder_[p.lane] ? laneFolder_[p.lane] : lib_.items[own].cat;
-    if (own >= 0 && stepMoved_ != stepPlace(p)) return lib_.items[own].cat;
-    return stepFolder_[p.lane] ? stepFolder_[p.lane] : lib_.items[laneSampleNow(p.lane)].cat;
-}
-
-bool Ui::pickMoved(const Pick& p) const {
-    const int own = pickNow(p);
-    return own >= 0 && lib_.items[own].cat != pickFolder(p);
-}
-
-int Ui::pickShown(const Pick& p) const {
-    const int own = pickNow(p);
-    if (own >= 0 && !pickMoved(p)) return own;
-    const int cat = pickFolder(p);
-    int s = catLast_[cat] >= 0 && catLast_[cat] < lib_.count && lib_.items[catLast_[cat]].cat == cat ? catLast_[cat] : -1;   // where it was last, in this folder
-    if (own < 0) {   // a step with no lock of its own starts near the lane's sample, and a lock of the very same sample would change nothing
-        const int ls = laneSampleNow(p.lane);
-        if (s < 0 && lib_.items[ls].cat == cat) s = ls;
-        if (s == ls) {
-            const int after = lib_.catNext(ls, 1), before = lib_.catNext(ls, -1);
-            s = after >= 0 ? after : before >= 0 ? before : ls;
-        }
-    }
-    return s >= 0 ? s : lib_.catFirst(cat);
-}
-
-// The sample knob. What the screen shows is picked: after the folder knob has moved the first detent, either way, takes the sample on show; then each detent moves one
-// sample, inside the folder. Until then the lane plays what it played.
+// The sample knob: the browser decides what the turn comes to, the project takes the pick.
 void Ui::pickTurn(const Pick& p, int dir) {
-    if (!lib_.count) return;
-    const int now = pickNow(p);
-    if (now < 0 && dir < 0) return;                                  // LANE is the step knob's left stop
-    if (now < 0 || pickMoved(p)) { pickPut(p, pickShown(p)); return; }
-    const int to = lib_.catNext(now, dir);
-    if (to >= 0) { pickPut(p, to); return; }
-    if (p.step >= 0 && dir < 0) { pickPut(p, -1); return; }          // past the folder's first: the step goes back to the lane's sample
-    Text t;
-    t.add(dir > 0 ? "LAST IN " : "FIRST IN ").add(lib_.cats[lib_.items[now].cat]).add(DOT "SHIFT + TURN: ANOTHER FOLDER");
-    say(t.c_str());
+    const SampleBrowser::Turn t = browser_.turn(p, dir);
+    if (t.kind == SampleBrowser::Turn::Put) pickPut(p, t.sample);
+    else if (t.kind == SampleBrowser::Turn::Say) say(t.msg);
 }
 
-// The folder knob moves the knob's place only: nothing is picked, the lane and the step play on. The sample on show is heard when the knob stops.
 void Ui::pickFolderTurn(const Pick& p, int dir) {
-    if (!lib_.count) return;
-    const int was = pickFolder(p), cat = lib_.catStep(was, dir, false);
-    if (cat == was) return;
-    const int own = pickNow(p);
-    if (p.step < 0) laneFolder_[p.lane] = lib_.items[own].cat == cat ? 0 : (uint8_t)cat;
-    else {
-        stepFolder_[p.lane] = (uint8_t)cat;
-        stepMoved_ = own >= 0 && lib_.items[own].cat != cat ? stepPlace(p) : -1;
-    }
-    auditionWait_ = pickShown(p);
-    auditionAt_ = sv_.nowMs() + kPreviewDelayMs;
-    Text t;
-    const int n = lib_.catSize(cat);
-    t.add(lib_.cats[cat]).add(DOT).num(n).add(n == 1 ? " SAMPLE" DOT : " SAMPLES" DOT).add("LET GO OF SHIFT AND TURN TO PICK");
-    say(t.c_str());
+    if (const char* msg = browser_.folderTurn(p, dir)) say(msg);
 }
 
 void Ui::setLaneSample(int li, int sample, bool run) {
@@ -2176,16 +2133,17 @@ void Ui::setLaneSample(int li, int sample, bool run) {
         undo_.laneSample(lab.c_str(), tp_.pat, li, l.smpParam(PG_SMP, 0));
     }
     l.smpParam(PG_SMP, 0) = (int16_t)sample;
-    laneFolder_[li] = 0;
-    if (sample < lib_.count) catLast_[lib_.items[sample].cat] = (int16_t)sample;
+    browser_.lanePicked(li, sample);
     loopKnobAt_ = sv_.nowMs();
 }
 
 // `sample` < 0: a step with no lock of its own
 void Ui::pickPut(const Pick& p, int sample) {
-    Text t;
-    if (p.step < 0) setLaneSample(p.lane, sample, true);
-    else {
+    const char* note;
+    if (p.step < 0) {
+        setLaneSample(p.lane, sample, true);
+        note = browser_.note(p, sample);
+    } else {
         Step& st = pattern().lanes[p.lane].st[p.step];
         const uint8_t key = lockKey(PG_SMP, 0);
         const int was = st.lockValue(key, -1);
@@ -2197,61 +2155,11 @@ void Ui::pickPut(const Pick& p, int sample) {
             undo_.stepSample(lab.c_str(), tp_.pat, p.lane, p.step, was);
         }
         lockEdited_ = true;
-        stepMoved_ = -1;
-        if (sample >= 0) stepFolder_[p.lane] = lib_.items[sample].cat;
+        note = browser_.stepPicked(p, sample);
     }
-    if (sample < 0) { t.add("STEP ").num(p.step + 1).add(" PLAYS THE LANE'S SAMPLE"); say(t.c_str()); return; }
-    const SampleItem& it = lib_.items[sample];
-    catLast_[it.cat] = (int16_t)sample;
-    t.add(lib_.cats[it.cat]).ch(' ').num(lib_.catPlace(sample) + 1).ch('/').num(lib_.catSize(it.cat)).add(DOT).add(it.name);
-    say(t.c_str());
-    auditionSoon(sample);
-}
-
-// A sample knob's cell: the folder over the name, the place in the folder in the corner, and the bar and the panel's knob at that place. An amber name is not picked yet.
-void Ui::pickCell(const Pick& p, Cell& c) {
-    c.label.clear();
-    c.value.clear();
-    if (!lib_.count) { c.label.add(p.step >= 0 ? "STEP SAMPLE" : "SAMPLE"); c.value.add(p.step >= 0 ? "LANE" : "?"); return; }
-    const int cat = pickFolder(p), s = pickShown(p);
-    if (pickNow(p) < 0) {   // a step that plays the lane's sample: the knob's left stop, in this folder
-        c.label.add("STEP SAMPLE");
-        c.value.add("LANE");
-        c.tag.add(lib_.cats[cat]);
-        c.bar = 0.0f;
-        return;
-    }
-    const int n = lib_.catSize(cat), at = lib_.catPlace(s);
-    if (c.lock) c.label.add(lib_.cats[cat]).ch(' ').num(at + 1).ch('/').num(n);   // (the corner says LOCK)
-    else {
-        c.label.add(p.step >= 0 ? "STEP " : "").add(lib_.cats[cat]);
-        c.tag.num(at + 1).ch('/').num(n);
-    }
-    c.value.add(lib_.items[s].name);
-    c.pend = pickMoved(p);
-    if (p.step < 0) c.bar = n > 1 ? (float)at / (float)(n - 1) : 0.0f;
-    else c.bar = (float)(at + 1) / (float)n;                          // (LANE is the place before the first)
-}
-
-void Ui::pickForget() {
-    memset(laneFolder_, 0, sizeof(laneFolder_));
-    memset(stepFolder_, 0, sizeof(stepFolder_));
-    stepMoved_ = -1;
-}
-
-// A knob on the samples: the first detent is heard at once, a fast turn only where it stops. Each audition can read the card, and the main loop waits for that.
-void Ui::auditionSoon(int sample) {
-    const uint32_t now = sv_.nowMs();
-    if (auditionWait_ < 0 && (int32_t)(now - auditionLast_) >= (int32_t)kPreviewDelayMs) { auditionGo(sample); return; }
-    auditionWait_ = sample;
-    auditionAt_ = now + kPreviewDelayMs;
-}
-
-void Ui::auditionGo(int sample) {
-    auditionWait_ = -1;
-    auditionLast_ = sv_.nowMs();
-    sv_.auditionSample(sample);
-    if (const char* why = sv_.auditionProblem()) say(why);
+    say(note);
+    if (sample < 0) return;
+    if (const char* why = browser_.auditionSoon(sample)) say(why);
 }
 
 const SliceMap* Ui::shownSlices() const {
