@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  quick:
+    # Host tests + preset data + preset-schema drift check (tools/check_all.sh --quick).
+    # Follow-up work that adds a new test binary should register it in tests/CMakeLists.txt
+    # (so ctest runs it) and it is picked up here automatically; a new kind of check
+    # (another language/toolchain) needs its own step or matrix entry below.
+    name: check_all --quick
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      # ubuntu-latest already ships cmake, a C++17 compiler (g++), make and python3;
+      # this step pins that down so a runner-image change fails loudly here, not mid-build.
+      - name: Check toolchain
+        run: |
+          cmake --version
+          c++ --version
+          python3 --version
+
+      - name: Quick checks
+        run: tools/check_all.sh --quick
+
+  # The full suite (plain `tools/check_all.sh`) is deliberately NOT run in CI:
+  #   - the firmware (ARM) build needs the Arm GNU toolchain (ARM_GNU_ROOT) and the
+  #     firmware/build tree configured against it (docs/BRINGUP.md);
+  #   - the web build and web/test/* need Emscripten plus headless Chrome;
+  #   - the DSP-fork check needs ref/upstream, the private upstream sources, which are
+  #     not in this repository.
+  # Without those the script only prints "skipped" lines, so a CI run of it would add
+  # nothing over --quick. Run the full suite locally before a release.
