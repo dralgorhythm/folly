@@ -1530,16 +1530,13 @@ void Ui::copyKey() {
     if (mode_ == Mode::Fx) return;
     Text t;
     if (mode_ == Mode::Song) {
-        clipSong_ = song();
-        hasClipSong_ = true;
+        clip_.putSong(song());
         t.add("SONG ").num(tp_.songIdx + 1).add(" COPIED");
     } else if (shift_) {   // SHIFT + C: the whole pattern
-        clipPat_ = pattern();
-        hasClipPat_ = true;
+        clip_.putPattern(pattern());
         t.add("PATTERN P").num(tp_.pat + 1).add(" COPIED");
     } else {
-        clip_ = lane();
-        hasClip_ = true;
+        clip_.putLane(lane());
         t.add("LANE ").num(sel_ + 1).add(" COPIED");
     }
     say(t.c_str());
@@ -1550,32 +1547,32 @@ void Ui::pasteKey() {
     Text t;
     Str<40> lab;
     if (mode_ == Mode::Song) {
-        if (!hasClipSong_) { say("NO SONG COPIED"); return; }
+        if (!clip_.hasSong()) { say("NO SONG COPIED"); return; }
         const int i = tp_.songIdx;
         lab.add("PASTE ON SONG ").num(i + 1);
         undo_.songSnap(lab.c_str(), i, pj_.songs[i]);
-        pj_.songs[i] = clipSong_;
+        pj_.songs[i] = clip_.song();
         songRow_ = 0;
         t.add("PASTED TO SONG ").num(i + 1).add(DOT "SHIFT + " RING " UNDOES");
         say(t.c_str());
         return;
     }
     if (shift_) {   // SHIFT + P: the whole pattern (also into another project)
-        if (!hasClipPat_) { say("NO PATTERN COPIED" DOT "SHIFT + C COPIES ONE"); return; }
+        if (!clip_.hasPattern()) { say("NO PATTERN COPIED" DOT "SHIFT + C COPIES ONE"); return; }
         const int i = tp_.pat;
         lab.add("PASTE ON P").num(i + 1);
         undo_.patternSnap(lab.c_str(), i, pj_.patterns[i]);
-        pj_.patterns[i] = clipPat_;
+        pj_.patterns[i] = clip_.pattern();
         t.add("PASTED TO P").num(i + 1).add(DOT "SHIFT + " RING " UNDOES");
         say(t.c_str());
         return;
     }
-    if (!hasClip_) { say("NOTHING COPIED"); return; }
+    if (!clip_.hasLane()) { say("NOTHING COPIED"); return; }
     Lane& ln = lane();
     const uint8_t keep = ln.part;
     lab.add("PASTE ON LANE ").num(sel_ + 1);
     undo_.laneSnap(lab.c_str(), tp_.pat, sel_, ln);
-    ln = clip_;
+    ln = clip_.lane();
     ln.part = keep;
     t.add("PASTED TO LANE ").num(sel_ + 1).add(DOT "SHIFT + " RING " UNDOES");
     say(t.c_str());
