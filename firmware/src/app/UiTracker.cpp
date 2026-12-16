@@ -67,12 +67,7 @@ void Ui::trackerOpen() {
 
 // One undo for a run of edits: as long as the popover stays open on this step, undo goes back to before the first of them.
 void Ui::trackerSnap(const char* label, bool fresh) {
-    if (!fresh && undo_.kind == U::StepSnap && undo_.pat == tp_.pat && undo_.lane == sel_ && undo_.idx == cursor_) return;
-    remember(U::StepSnap, label);
-    undo_.pat = tp_.pat;
-    undo_.lane = (uint8_t)sel_;
-    undo_.idx = (uint8_t)cursor_;
-    undoStep_ = lane().st[cursor_];
+    undo_.stepSnap(label, tp_.pat, sel_, cursor_, lane().st[cursor_], fresh);
 }
 
 // Every edit starts here: an empty step gets the lane's last note and is switched on, the way a tap switches it (Step.ov), over a rhythm or not.

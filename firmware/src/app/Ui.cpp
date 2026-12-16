@@ -13,18 +13,13 @@ static const char* const kPrio[4] = {"LOW", "MID", "HIGH", "KEEP"};
 #define DISC "\xE2\x97\x8F"  // "●", the ADD key
 #define ENDASH "\xE2\x80\x93" // "–"
 
-constexpr uint32_t kHomeHoldMs = 600, kToastMs = 1100, kFlashMs = 900, kHoldMs = 350, kDoubleClearMs = 650, kClearHoldMs = 1000, kDeleteAskMs = 4000, kPreviewDelayMs = 140, kBusyHoldMs = 10000;
+constexpr uint32_t kHomeHoldMs = 600, kHoldMs = 350, kDoubleClearMs = 650, kClearHoldMs = 1000, kDeleteAskMs = 4000, kPreviewDelayMs = 140, kBusyHoldMs = 10000;
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // small helpers
 
-const char* Ui::toast() const { return toast_.empty() || (int32_t)(sv_.nowMs() - toastUntil_) >= 0 ? nullptr : toast_.c_str(); }
-bool Ui::laneFlashing(int lane) const { return flashLane_ == lane && (int32_t)(sv_.nowMs() - flashUntil_) < 0; }
-
 void Ui::say(const char* msg) {
-    toast_.clear();
-    toast_.add(msg);
-    toastUntil_ = sv_.nowMs() + kToastMs;
+    toasts_.say(msg, sv_.nowMs());
     dirty();
 }
 
@@ -726,8 +721,7 @@ void Ui::apply(const Bind& bd, int d) {
             ln.part = (uint8_t)clampi(ln.part + sg, 0, kParts - 1);
             if (ln.part == was) return;
             part_ = ln.part;
-            flashLane_ = sel_;
-            flashUntil_ = sv_.nowMs() + kFlashMs;
+            toasts_.flash(sel_, sv_.nowMs());
             Text t;
             t.add("LANE ").num(sel_ + 1).add(" NOW PLAYS ON PART ").add(kPartName[ln.part])
                 .add(isSamplerPart(ln.part) ? " (SAMPLER: ITS OWN SAMPLE, NOTES = PITCH)" : " (SYNTH)");
@@ -933,11 +927,7 @@ void Ui::apply(const Bind& bd, int d) {
             }
             Str<40> l;
             l.add("PART ").add(kPartName[pi]).add(" MADE A ").add(toName);
-            remember(U::PartType, l.c_str());
-            undo_.part = (uint8_t)pi;
-            undo_.i8a = (int8_t)from;
-            undo_.i16b = loaded_[pi];
-            undo_.i16a = pj_.parts[pi].voices;
+            undo_.partType(l.c_str(), pi, from, pj_.parts[pi].voices, loaded_[pi]);
             pj_.parts[pi].type = to;
             if (to == PT_CATHODE && pj_.parts[pi].voices > 5) pj_.parts[pi].voices = 5;
             if (to == PT_SAMPLER) loaded_[pi] = -1;
@@ -1486,16 +1476,9 @@ void Ui::okKey() {
         if (!presetLoad(it)) { say("PRESET FILE CANNOT BE READ"); return; }   // from the card: nothing has changed
         Str<40> lab;
         lab.add("PRESET ON PART ").add(kPartName[pi]);
-        remember(U::PartPages, lab.c_str());
-        undo_.part = (uint8_t)pi;
-        memcpy(undoPages_, pj_.parts[pi].pages, sizeof(undoPages_));
-        undo_.i16a = pj_.parts[pi].preset;
-        undo_.i16b = loaded_[pi];
-        undo_.idx = pj_.parts[pi].voices;
-        undoFxAll_ = pj_.fx;
         FxSettings nf = pj_.fx;
         applyPresetFx(nf, pi, it);         // worked out outside the hold: the audio is held only for the copy
-        postFx_ = nf;
+        undo_.partPages(lab.c_str(), pi, pj_.parts[pi], loaded_[pi], pj_.fx, nf);
         sv_.holdAudio(true);               // the sends and the amp change together (the audio reads them every block)
         pj_.fx = nf;
         sv_.holdAudio(false);
@@ -1570,9 +1553,7 @@ void Ui::pasteKey() {
         if (!hasClipSong_) { say("NO SONG COPIED"); return; }
         const int i = tp_.songIdx;
         lab.add("PASTE ON SONG ").num(i + 1);
-        remember(U::SongSnap, lab.c_str());
-        undo_.idx = (uint8_t)i;
-        undoSong_ = pj_.songs[i];
+        undo_.songSnap(lab.c_str(), i, pj_.songs[i]);
         pj_.songs[i] = clipSong_;
         songRow_ = 0;
         t.add("PASTED TO SONG ").num(i + 1).add(DOT "SHIFT + " RING " UNDOES");
@@ -1583,9 +1564,7 @@ void Ui::pasteKey() {
         if (!hasClipPat_) { say("NO PATTERN COPIED" DOT "SHIFT + C COPIES ONE"); return; }
         const int i = tp_.pat;
         lab.add("PASTE ON P").num(i + 1);
-        remember(U::PatternSnap, lab.c_str());
-        undo_.pat = (uint8_t)i;
-        undoPattern_ = pj_.patterns[i];
+        undo_.patternSnap(lab.c_str(), i, pj_.patterns[i]);
         pj_.patterns[i] = clipPat_;
         t.add("PASTED TO P").num(i + 1).add(DOT "SHIFT + " RING " UNDOES");
         say(t.c_str());
@@ -1595,10 +1574,7 @@ void Ui::pasteKey() {
     Lane& ln = lane();
     const uint8_t keep = ln.part;
     lab.add("PASTE ON LANE ").num(sel_ + 1);
-    remember(U::LaneSnap, lab.c_str());
-    undo_.pat = tp_.pat;
-    undo_.lane = (uint8_t)sel_;
-    undoLane_ = ln;
+    undo_.laneSnap(lab.c_str(), tp_.pat, sel_, ln);
     ln = clip_;
     ln.part = keep;
     t.add("PASTED TO LANE ").num(sel_ + 1).add(DOT "SHIFT + " RING " UNDOES");
@@ -1625,10 +1601,7 @@ void Ui::clearKey() {
         if (same) { say("ALREADY AT THE DEFAULTS"); return; }
         Str<40> lab;
         lab.add(fxViewName(fxView_)).add(" RESET");
-        remember(U::FxSnap, lab.c_str());
-        undo_.idx = (uint8_t)fxView_;      // only what the reset replaced comes back: edits made after it stay
-        undo_.part = (uint8_t)part_;
-        for (int i = 0; i < n; ++i) undoFxVals_[i] = v[i];   // (n: SENDS has only kSends values per part)
+        undo_.fxSnap(lab.c_str(), fxView_, part_, v, n);   // only what the reset replaced comes back: edits made after it stay (n: SENDS has only kSends values per part)
         sv_.holdAudio(true);               // the effects read these in the audio interrupt: all eight change together
         for (int i = 0; i < n; ++i) v[i] = d[i];
         sv_.holdAudio(false);
@@ -1645,23 +1618,19 @@ void Ui::clearKey() {
         const SongRow gone = so.rows[at];
         Str<40> lab;
         lab.add("ROW ").num(at + 1).add(" REMOVED");
-        remember(U::SongRow, lab.c_str());
-        undo_.idx = tp_.songIdx;
-        undo_.lane = (uint8_t)at;
-        undo_.row = gone;
-        undo_.i8a = 0;
+        undo_.songRow(lab.c_str(), tp_.songIdx, at, gone);
         // the rows and the playing position change together: the sequencer moves both at a pattern end
         sv_.holdAudio(true);
         for (int i = at; i + 1 < so.nRows; ++i) so.rows[i] = so.rows[i + 1];
         --so.nRows;
-        if (tp_.songPlaying && tp_.songIdx == undo_.idx) {   // the song playing: it goes on where it was
+        if (tp_.songPlaying) {   // the song playing: it goes on where it was
             const int jump = tp_.jumpTo;
             if (jump == at) tp_.jumpTo = -1;                        // the row it was asked to jump to is gone
             else if (jump > at) tp_.jumpTo = (int8_t)(jump - 1);
             if (at < tp_.playRow) tp_.playRow = (uint8_t)(tp_.playRow - 1);
             else if (at == tp_.playRow && tp_.jumpTo < 0 && at < so.nRows) {   // the row playing: the one after it moved up into its place
                 tp_.jumpTo = (int8_t)at;
-                undo_.i8a = 1;
+                undo_.songRowPlayedOn();
             }
             if (so.nRows == 0) tp_.songPlaying = 0;
         }
@@ -1685,37 +1654,32 @@ void Ui::clearKey() {
     const uint32_t now = sv_.nowMs();
     clearDown_ = (mode_ == Mode::Play || mode_ == Mode::Step) && !held_.on && !laneDown_;   // the hold: where the lanes are on show, with no other key down
     clearDownAt_ = now;
-    clearFrom_.kind = U::None;
+    clearFrom_.kind = UndoStack::Kind::None;
     clearFrom_.pat = (uint8_t)tp_.pat;
     if (!laneHasContent(ln)) {   // nothing to take, so the undo stays: after a hold it is the whole pattern
         t.add("LANE ").num(sel_ + 1).add(" IS EMPTY");
         say(t.c_str());
         return;
     }
-    const bool sameLane = undo_.kind == U::LaneClear && undo_.pat == tp_.pat && undo_.lane == sel_;
+    const bool sameLane = undo_.laneClearOf(tp_.pat, sel_);
     const bool second = hasClearPress_ && now - lastClear_ < kDoubleClearMs;
     // one undo must bring back what was there before the FIRST press of a double press
-    if (!(second && sameLane)) {
-        undo_.kind = U::LaneClear;
-        undo_.pat = tp_.pat;
-        undo_.lane = (uint8_t)sel_;
-        undo_.eu = ln.eu;
-        for (int i = 0; i < kMaxSteps; ++i) undo_.ov[i] = ln.st[i].ov;
-    }
-    undo_.label.clear();
+    if (!(second && sameLane)) undo_.laneClear(tp_.pat, sel_, ln);
+    Str<40> label;
     if (second) {
-        undo_.label.add("LANE ").num(sel_ + 1).add(" EMPTIED");
+        label.add("LANE ").num(sel_ + 1).add(" EMPTIED");
         ln.eu = 0;
         for (Step& s : ln.st) s.ov = 0;
         t.add("LANE ").num(sel_ + 1).add(" EMPTY" DOT "SHIFT + " RING " UNDOES");
     } else {
-        undo_.label.add("EDITS CLEARED");
+        label.add("EDITS CLEARED");
         for (Step& s : ln.st) s.ov = 0;
         t.add("EDITS CLEARED" DOT "CLEAR AGAIN EMPTIES THE LANE");
     }
     lastClear_ = now;
     hasClearPress_ = true;
-    clearFrom_ = undo_;
+    undo_.relabel(label.c_str());
+    clearFrom_ = undo_.entry();
     say(t.c_str());
 }
 
@@ -1723,7 +1687,7 @@ void Ui::clearKey() {
 void Ui::emptyPattern() {
     if (clearFrom_.pat != tp_.pat) { say("THE PATTERN CHANGED" DOT "NOTHING EMPTIED"); return; }
     Pattern& p = pattern();
-    bool any = clearFrom_.kind == U::LaneClear;
+    bool any = clearFrom_.kind == UndoStack::Kind::LaneClear;
     for (const Lane& l : p.lanes) any = any || l.k || laneHasContent(l);
     Text t;
     t.add("P").num(tp_.pat + 1);
@@ -1734,14 +1698,7 @@ void Ui::emptyPattern() {
     }
     Str<40> lab;
     lab.add("P").num(tp_.pat + 1).add(" EMPTIED");
-    remember(U::PatternSnap, lab.c_str());
-    undo_.pat = (uint8_t)tp_.pat;
-    undoPattern_ = p;
-    if (clearFrom_.kind == U::LaneClear) {   // the press itself cleared this lane: one undo must bring back what was there before it
-        Lane& pressed = undoPattern_.lanes[clearFrom_.lane];
-        pressed.eu = clearFrom_.eu;
-        for (int i = 0; i < kMaxSteps; ++i) pressed.st[i].ov = clearFrom_.ov[i];
-    }
+    undo_.patternSnap(lab.c_str(), tp_.pat, p, &clearFrom_);   // (a press that cleared a lane: one undo must bring back what was there before it)
     for (Lane& l : p.lanes) emptyLane(l);
     t.add(" EMPTY" DOT "SHIFT + " RING " UNDOES");
     say(t.c_str());
@@ -1760,15 +1717,14 @@ void Ui::loadSlot() {
         return;
     }
     if (tp_.playing) stop();
-    if (!undoProject_) undoProject_ = new Project;
-    if (!undoProject_) { say("NO MEMORY FOR UNDO" DOT "NOT LOADED"); return; }
+    Project* keep = undo_.projectBuffer();
+    if (!keep) { say("NO MEMORY FOR UNDO" DOT "NOT LOADED"); return; }
     int missing = 0;
     if (i < 0) {                              // (the firmware's own: nothing can go wrong with it)
-        *undoProject_ = pj_;
+        *keep = pj_;
         Str<40> lab;
         lab.add("LOAD OF ").add(factoryProjectName(i + kFactoryProjects));
-        remember(U::ProjectSnap, lab.c_str());
-        undo_.i8a = (int8_t)loadedSlot_;
+        undo_.projectSnap(lab.c_str(), loadedSlot_);
         sv_.loadFactory(i + kFactoryProjects, pj_);
         loadedSlot_ = i;
         loaded();
@@ -1783,12 +1739,11 @@ void Ui::loadSlot() {
         say(t.c_str());
         return;
     }
-    *undoProject_ = pj_;
+    *keep = pj_;
     sv_.takePeek(pj_);
     Str<40> lab;
     lab.add("LOAD OF SLOT ").num(i + 1);
-    remember(U::ProjectSnap, lab.c_str());
-    undo_.i8a = (int8_t)loadedSlot_;
+    undo_.projectSnap(lab.c_str(), loadedSlot_);
     loadedSlot_ = i;
     loaded();
     t.add(pj_.name).add(" LOADED");
@@ -1855,8 +1810,7 @@ void Ui::saveSlot() {
     refreshSlot(i);
     Str<40> lab;
     lab.add("SAVE TO SLOT ").num(i + 1);
-    remember(U::CardSave, lab.c_str());
-    undo_.idx = (uint8_t)i;
+    undo_.cardSave(lab.c_str(), i);
     t.add(had ? "OVERWROTE" : "SAVED TO").add(" SLOT ").num(i + 1).add(DOT).add(name.c_str());
     if (had) t.add(DOT "SHIFT + " RING " UNDOES");
     say(t.c_str());
@@ -1913,13 +1867,9 @@ void Ui::deleteSlot() {
     if (loadedSlot_ == i) loadedSlot_ = kNoSlot;   // what is in memory stays, and no longer has a place on the card
     t.add("SLOT ").num(i + 1).add(" DELETED");
     if (copy) {
-        if (!undoProject_) undoProject_ = new Project;
-        *undoProject_ = *copy;
         Str<40> lab;
         lab.add("DELETE OF SLOT ").num(i + 1);
-        remember(U::SlotDelete, lab.c_str());
-        undo_.idx = (uint8_t)i;
-        undo_.i8a = wasLoaded;
+        undo_.slotDelete(lab.c_str(), i, *copy, wasLoaded);
         if (fellBack || missing) {
             t.add(DOT "UNDO:");
             if (fellBack) t.add(" OLDER SAVE");
@@ -1930,7 +1880,7 @@ void Ui::deleteSlot() {
         }
         t.add(DOT "SHIFT + " RING " UNDOES");
     } else {
-        if (undo_.kind == U::CardSave && undo_.idx == i) undo_.kind = U::None;   // what that undo would take back has gone
+        if (undo_.cardSaveOf(i)) undo_.clear();   // what that undo would take back has gone
         t.add(DOT "NO UNDO");
     }
     say(t.c_str());
@@ -1956,106 +1906,32 @@ bool Ui::slotInfo(int i, SlotInfo& out) {
 // ---------------------------------------------------------------------------------------------------------------------------------
 // undo
 
-void Ui::remember(U kind, const char* label) {
-    undo_.kind = kind;
-    undo_.label.clear();
-    undo_.label.add(label);
-}
-
 void Ui::undo() {
-    const int16_t clock = pj_.parts[0].pages[PG_GLOB][4];   // (the project's, whatever an undo of a part's pages brings back)
-    bool undone = true;
-    if (undo_.kind == U::None) { say("NOTHING TO UNDO"); return; }
-    const Undo u = undo_;
-    undo_.kind = U::None;
+    const UndoStack::Result r = undo_.undo(pj_, sv_, [&](const UndoStack::Entry& u, const Song& so) {
+        if (tp_.songPlaying && tp_.songIdx == u.idx) {   // the playing song keeps its place
+            if (u.i8a && tp_.jumpTo == u.lane && tp_.playRow == u.lane) {
+                tp_.jumpTo = -1;   // the removed row never stopped playing: it is simply back, with its repeats
+            } else {
+                if (u.lane <= tp_.playRow && so.nRows > 1) tp_.playRow = (uint8_t)(tp_.playRow + 1);
+                if (tp_.jumpTo >= u.lane) tp_.jumpTo = (int8_t)(tp_.jumpTo + 1);
+            }
+        }
+    });
+    const UndoStack::Entry& u = r.entry;
+    if (u.kind == UndoStack::Kind::None) { say("NOTHING TO UNDO"); return; }
+    // what the panel keeps beside the project goes back with it
     switch (u.kind) {
-        case U::LaneClear: {
-            Lane& l = pj_.patterns[u.pat].lanes[u.lane];
-            l.eu = u.eu;
-            for (int i = 0; i < kMaxSteps; ++i) l.st[i].ov = u.ov[i];
+        case UndoStack::Kind::Slices:
+            if (r.sliced) sliceSel_ = clampi(sliceSel_, 0, r.sliced->count > 0 ? r.sliced->count - 1 : 0);
             break;
-        }
-        case U::LaneSnap: pj_.patterns[u.pat].lanes[u.lane] = undoLane_; break;
-        case U::PatternSnap: pj_.patterns[u.pat] = undoPattern_; break;
-        case U::SongSnap: pj_.songs[u.idx] = undoSong_; break;
-        case U::Slices: {
-            SliceMap* to = sliceMapFor(pj_, undoSlices_.sample);
-            if (!to) break;
-            sv_.holdAudio(true);
-            *to = undoSlices_;
-            sv_.holdAudio(false);
-            sliceSel_ = clampi(sliceSel_, 0, to->count > 0 ? to->count - 1 : 0);
-            break;
-        }
-        case U::FxSnap: {
-            int16_t* v = fxValues(pj_.fx, u.idx, u.part);
-            sv_.holdAudio(true);
-            for (int i = 0; i < (u.idx == FX_SENDS ? kSendsUsed : kFxParams); ++i) v[i] = undoFxVals_[i];
-            sv_.holdAudio(false);
-            break;
-        }
-        case U::SongRow: {
-            Song& so = pj_.songs[u.idx];
-            if (so.nRows < kSongRows) {
-                sv_.holdAudio(true);
-                for (int i = so.nRows; i > u.lane; --i) so.rows[i] = so.rows[i - 1];
-                so.rows[u.lane] = u.row;
-                ++so.nRows;
-                if (tp_.songPlaying && tp_.songIdx == u.idx) {   // the playing song keeps its place
-                    if (u.i8a && tp_.jumpTo == u.lane && tp_.playRow == u.lane) {
-                        tp_.jumpTo = -1;   // the removed row never stopped playing: it is simply back, with its repeats
-                    } else {
-                        if (u.lane <= tp_.playRow && so.nRows > 1) tp_.playRow = (uint8_t)(tp_.playRow + 1);
-                        if (tp_.jumpTo >= u.lane) tp_.jumpTo = (int8_t)(tp_.jumpTo + 1);
-                    }
-                }
-                sv_.holdAudio(false);
-            }
-            break;
-        }
-        case U::PartPages:
-            memcpy(pj_.parts[u.part].pages, undoPages_, sizeof(undoPages_));
-            pj_.parts[u.part].preset = u.i16a;
-            loaded_[u.part] = u.i16b;
-            if (u.idx >= 1) pj_.parts[u.part].voices = u.idx;
-            {   // the part's sends and amp go back; a shared effect goes back only if it is still as the load left it (an edit made since stays),
-                // the compressor and the other parts' sends were not touched by the load and are not touched now
-                FxSettings nf = pj_.fx;
-                for (int k = 0; k < kSends; ++k) nf.send[u.part][k] = undoFxAll_.send[u.part][k];
-                for (int k = 0; k < kFxParams; ++k) nf.amp[u.part][k] = undoFxAll_.amp[u.part][k];
-                if (memcmp(pj_.fx.delay, postFx_.delay, sizeof(nf.delay)) == 0) memcpy(nf.delay, undoFxAll_.delay, sizeof(nf.delay));
-                if (memcmp(pj_.fx.reverb, postFx_.reverb, sizeof(nf.reverb)) == 0) memcpy(nf.reverb, undoFxAll_.reverb, sizeof(nf.reverb));
-                if (memcmp(pj_.fx.chorus, postFx_.chorus, sizeof(nf.chorus)) == 0) memcpy(nf.chorus, undoFxAll_.chorus, sizeof(nf.chorus));
-                sv_.holdAudio(true);
-                pj_.fx = nf;
-                sv_.holdAudio(false);
-            }
-            sv_.wavesChanged();
-            break;
-        case U::LaneSample:
-            pj_.patterns[u.pat].lanes[u.lane].smpParam(PG_SMP, 0) = u.i16a;
-            laneFolder_[u.lane] = 0;
-            break;
-        case U::StepSnap:
-            sv_.holdAudio(true);   // (the sequencer reads a step's locks: it sees all of it, or none)
-            pj_.patterns[u.pat].lanes[u.lane].st[u.idx] = undoStep_;
-            sv_.holdAudio(false);
-            break;
-        case U::StepSample: {
-            Step& st = pj_.patterns[u.pat].lanes[u.lane].st[u.idx];
-            if (u.i16a < 0) st.removeLock(lockKey(PG_SMP, 0));
-            else st.setLock(lockKey(PG_SMP, 0), u.i16a);   // (it had this lock: the place is there)
-            stepMoved_ = -1;
-            break;
-        }
-        case U::PartType:
-            pj_.parts[u.part].type = (uint8_t)u.i8a;
-            pj_.parts[u.part].voices = (uint8_t)u.i16a;
+        case UndoStack::Kind::PartPages: loaded_[u.part] = u.i16b; break;
+        case UndoStack::Kind::LaneSample: laneFolder_[u.lane] = 0; break;
+        case UndoStack::Kind::StepSample: stepMoved_ = -1; break;
+        case UndoStack::Kind::PartType:
             loaded_[u.part] = u.i16b;
             ensurePage();
             break;
-        case U::ProjectSnap:
-            if (undoProject_) pj_ = *undoProject_;
+        case UndoStack::Kind::ProjectSnap:
             pickForget();
             loadedSlot_ = u.i8a;
             tp_.nextPat = -1;
@@ -2064,20 +1940,16 @@ void Ui::undo() {
             ensurePage();
             fixPage();
             break;
-        case U::CardSave: undone = sv_.undoSave(u.idx); break;
-        case U::SlotDelete:
-            undone = sv_.saveSlot(u.idx, *undoProject_);
-            if (undone) loadedSlot_ = u.i8a;
-            else undo_ = u;   // the only copy there is: it can be tried again
+        case UndoStack::Kind::SlotDelete:
+            if (r.done) loadedSlot_ = u.i8a;
             break;
-        case U::None: break;
+        default: break;
     }
     fixSongRow();
-    if (u.kind == U::CardSave || u.kind == U::SlotDelete) refreshSlot(u.idx);
+    if (u.kind == UndoStack::Kind::CardSave || u.kind == UndoStack::Kind::SlotDelete) refreshSlot(u.idx);
     if (loadedSlot_ >= 0 && !slotHas_[loadedSlot_]) loadedSlot_ = kNoSlot;   // an undo can lead to a slot that has since gone
-    if (u.kind != U::ProjectSnap) for (Part& p : pj_.parts) p.pages[PG_GLOB][4] = clock;
     Text t;
-    if (undone) {
+    if (r.done) {
         t.add("UNDONE: ").add(u.label.c_str());
     } else {
         const char* why = sv_.cardProblem();
@@ -2238,8 +2110,7 @@ void Ui::tick() {
         say(t.c_str());
     }
     // things that change the screen without an input: a toast or a lane flash running out, the playhead, the MIXER's live numbers
-    const bool toastNow = toast() != nullptr, flashNow = flashLane_ >= 0 && laneFlashing(flashLane_);
-    if (toastNow != toastShown_ || flashNow != flashShown_) { toastShown_ = toastNow; flashShown_ = flashNow; dirty(); }
+    if (toasts_.changed(sv_.nowMs())) dirty();
     const int shown = tp_.playing ? tp_.shownStep : -1;
     if (shown != lastShown_) { lastShown_ = shown; dirty(); }
     if (mode_ == Mode::Mixer && now - lastLive_ >= 100) { lastLive_ = now; dirty(); }
@@ -2351,13 +2222,10 @@ void Ui::pickFolderTurn(const Pick& p, int dir) {
 
 void Ui::setLaneSample(int li, int sample, bool run) {
     Lane& l = pattern().lanes[li];
-    if (!(run && undo_.kind == U::LaneSample && undo_.pat == tp_.pat && undo_.lane == li)) {
+    if (!(run && undo_.laneSampleRun(tp_.pat, li))) {
         Str<40> lab;
         lab.add("SAMPLE ON LANE ").num(li + 1);
-        remember(U::LaneSample, lab.c_str());
-        undo_.pat = tp_.pat;
-        undo_.lane = (uint8_t)li;
-        undo_.i16a = l.smpParam(PG_SMP, 0);
+        undo_.laneSample(lab.c_str(), tp_.pat, li, l.smpParam(PG_SMP, 0));
     }
     l.smpParam(PG_SMP, 0) = (int16_t)sample;
     laneFolder_[li] = 0;
@@ -2375,15 +2243,10 @@ void Ui::pickPut(const Pick& p, int sample) {
         const int was = st.lockValue(key, -1);
         if (sample < 0) st.removeLock(key);
         else if (!st.setLock(key, (int16_t)sample)) { say("A STEP HOLDS 8 LOCKS"); return; }
-        const bool same = undo_.pat == tp_.pat && undo_.lane == p.lane && undo_.idx == p.step;
-        if (!(same && (undo_.kind == U::StepSample || undo_.kind == U::StepSnap))) {   // a run of turns is one undo (a tracker's edit has the whole step already)
+        if (!undo_.stepRun(tp_.pat, p.lane, p.step)) {   // a run of turns is one undo (a tracker's edit has the whole step already)
             Str<40> lab;
             lab.add("SAMPLE ON STEP ").num(p.step + 1);
-            remember(U::StepSample, lab.c_str());
-            undo_.pat = tp_.pat;
-            undo_.lane = (uint8_t)p.lane;
-            undo_.idx = (uint8_t)p.step;
-            undo_.i16a = (int16_t)was;
+            undo_.stepSample(lab.c_str(), tp_.pat, p.lane, p.step, was);
         }
         lockEdited_ = true;
         stepMoved_ = -1;
@@ -2517,9 +2380,7 @@ void Ui::refreshLoops() {
 }
 
 void Ui::rememberSlices(const SliceMap& m, bool fresh) {
-    if (!fresh && undo_.kind == U::Slices && undoSlices_.sample == m.sample) return;   // a run of edits is one undo
-    remember(U::Slices, "SLICES");
-    undoSlices_ = m;
+    undo_.slices(m, fresh);   // (a run of edits is one undo)
 }
 
 void Ui::refreshSlices() {

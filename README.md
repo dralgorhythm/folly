@@ -17,6 +17,8 @@ Follow `docs/INSTALL.txt`. You need the release package and your Drumboy's SD ca
 
 `tools/check_all.sh` runs the host tests, the website tests in headless Chrome, and the ARM build. The firmware needs the Arm GNU toolchain (`ARM_GNU_ROOT`) and the web version needs Emscripten. See `docs/BRINGUP.md` for flashing and for what only the board can prove.
 
+CI (`.github/workflows/ci.yml`) runs `tools/check_all.sh --quick` (the host tests, the preset files and the preset-editor schema check) on every push and pull request to `main`. The ARM, Emscripten and headless-Chrome parts need toolchains CI does not have, so run the full `tools/check_all.sh` yourself before a release.
+
 ## Licence
 
 GPL 3 or later: see `LICENSE`. Parts by other people keep their own licences: see `THIRD_PARTY_NOTICES.md`. There is no warranty of any kind.
