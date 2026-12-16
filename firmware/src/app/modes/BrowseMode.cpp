@@ -94,7 +94,7 @@ void BrowseMode::preview() {
     }
     // a synth preset: three notes on a copy of the pages, after the knob settles (the part is not changed until OK)
     ui_.previewPending_ = it;
-    ui_.previewAt_ = ui_.sv_.nowMs() + SampleBrowser::kPreviewDelayMs;
+    ui_.previewAt_ = ui_.clock_.nowMs() + SampleBrowser::kPreviewDelayMs;
 }
 
 // OK: the preset on the part, or the sample on the lane; then back to where the player came from
@@ -116,9 +116,9 @@ void BrowseMode::load() {
         FxSettings nf = pj.fx;
         applyPresetFx(nf, pi, it);         // worked out outside the hold: the audio is held only for the copy
         ui_.undo_.partPages(lab.c_str(), pi, pj.parts[pi], ui_.loaded_[pi], pj.fx, nf);
-        ui_.sv_.holdAudio(true);           // the sends and the amp change together (the audio reads them every block)
+        ui_.engine_.holdAudio(true);           // the sends and the amp change together (the audio reads them every block)
         pj.fx = nf;
-        ui_.sv_.holdAudio(false);
+        ui_.engine_.holdAudio(false);
         applyPresetIndex(pj.parts[pi].pages, it);
         bool trimmed = false;
         if (presetVoices(it) > 0) {
@@ -127,7 +127,7 @@ void BrowseMode::load() {
         }
         pj.parts[pi].preset = (int16_t)it;
         ui_.loaded_[pi] = (int16_t)it;
-        ui_.sv_.wavesChanged();   // a bank it plays is loaded now, not at the next sweep
+        ui_.engine_.wavesChanged();   // a bank it plays is loaded now, not at the next sweep
         t.add(presetName(it)).add(" > PART ").add(kPartName[pi]);
         if (trimmed) t.add(DOT "VOICES ").num(pj.parts[pi].voices).add(" (THE EFFECTS NEED CPU)");
         t.add(DOT "SHIFT + " RING " UNDOES");

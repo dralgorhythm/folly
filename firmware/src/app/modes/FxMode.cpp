@@ -142,9 +142,9 @@ void FxMode::reset() {
     Str<40> lab;
     lab.add(fxViewName(view_)).add(" RESET");
     ui_.undo_.fxSnap(lab.c_str(), view_, ui_.part_, v, n);   // only what the reset replaced comes back: edits made after it stay (n: SENDS has only kSends values per part)
-    ui_.sv_.holdAudio(true);               // the effects read these in the audio interrupt: all eight change together
+    ui_.engine_.holdAudio(true);               // the effects read these in the audio interrupt: all eight change together
     for (int i = 0; i < n; ++i) v[i] = d[i];
-    ui_.sv_.holdAudio(false);
+    ui_.engine_.holdAudio(false);
     Text t;
     t.add(fxViewName(view_));
     if (view_ == FX_AMP || view_ == FX_SENDS) t.add(" PART ").add(kPartName[ui_.part_]);

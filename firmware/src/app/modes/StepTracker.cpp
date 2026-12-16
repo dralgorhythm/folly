@@ -191,7 +191,7 @@ void StepMode::layerDown(int i) {
     ui_.held_.on = true;
     ui_.held_.i = i;
     ui_.held_.idx = ui_.cursor_;
-    ui_.held_.at = ui_.sv_.nowMs();
+    ui_.held_.at = ui_.clock_.nowMs();
     ui_.held_.tracker = true;
 }
 

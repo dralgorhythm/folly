@@ -955,7 +955,7 @@ static void drawMixer(Canvas& cv, Ui& ui, uint32_t acc) {
                 cv.text(F::kMono600_16, x + 32, 208, n.c_str(), kInk);
                 cv.text(F::kMono400_16, x + 32, 232, kPrioLow[p.priority], ui.mixSub() == 2 ? kInk : kDim);
             }
-            const int act = ui.services().activeVoices(i);
+            const int act = ui.activeVoices(i);
             const int slots = p.type == PT_SAMPLER ? 8 : 5, vw = kInW / slots;
             for (int v = 0; v < slots; ++v) {
                 const int vx = x + v * vw;

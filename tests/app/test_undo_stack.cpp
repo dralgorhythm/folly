@@ -17,14 +17,12 @@ static void ok(bool c, const std::string& m) {
     if (!c) { ++fails; printf("FAIL %s\n", m.c_str()); }
 }
 
-// The few Services an undo uses: the audio hold (counted, and checked to be balanced), the waves, and a card that keeps one slot.
-struct Env : Services {
+// The few roles an undo uses (EngineControl, CardStore): the audio hold (counted, and checked to be balanced), the waves, and a card that keeps one slot.
+struct Env : EngineControl, CardStore {
     int holds = 0, depth = 0, waves = 0, undoSaves = 0, saves = 0;
     bool cardOk = true;
     Project saved = {};
     int savedSlot = -1;
-    uint32_t nowMs() override { return 0; }
-    uint32_t random() override { return 0; }
     bool slotInfo(int, SlotInfo&) override { return false; }
     bool saveSlot(int slot, const Project& pj) override {
         ++saves;
@@ -51,7 +49,7 @@ struct Rig {
     Rig() { makeDefaultProject(*pj); }
     UndoStack::Result undo() {
         const int before = sv.depth;
-        UndoStack::Result r = u.undo(*pj, sv, [&](const UndoStack::Entry&, const Song&) { ++songRowCalls; });
+        UndoStack::Result r = u.undo(*pj, sv, sv, [&](const UndoStack::Entry&, const Song&) { ++songRowCalls; });
         ok(sv.depth == before, "the audio hold is let go again");
         return r;
     }

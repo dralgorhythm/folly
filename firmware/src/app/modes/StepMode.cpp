@@ -112,7 +112,7 @@ bool StepMode::apply(const Bind& bd, int d) {
             const int v = clampi(st.lockValue(key, 0) + sg, 0, m ? m->count : kSlices);
             if (v == 0) st.removeLock(key);
             else if (!st.setLock(key, (int16_t)v)) ui_.say("A STEP HOLDS 8 LOCKS");
-            else if (m) ui_.sv_.auditionSlice(m->sample, v - 1);
+            else if (m) ui_.preview_.auditionSlice(m->sample, v - 1);
             ui_.lockEdited_ = true;
             return true;
         }

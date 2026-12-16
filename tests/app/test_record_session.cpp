@@ -1,4 +1,4 @@
-// RecordSession on the host, against a fake Services: arm / take / keep / discard, the REC-again-drops-it question, the full sample list,
+// RecordSession on the host, against a fake Recorder + CardStore: arm / take / keep / discard, the REC-again-drops-it question, the full sample list,
 // walking off the screen, the 40 ms poll (meter and state-change messages), and the card-save note.
 // Run: ctest --test-dir tests/build
 #include <stdio.h>
@@ -17,9 +17,7 @@ static void ok(bool c, const std::string& m) {
 }
 static bool same(const char* a, const char* b) { return a && b && strcmp(a, b) == 0; }
 
-struct FakeRec : Services {
-    uint32_t nowMs() override { return 0; }
-    uint32_t random() override { return 0; }
+struct FakeRec : Recorder, CardStore {
     bool slotInfo(int, SlotInfo&) override { return false; }
     bool saveSlot(int, const Project&) override { return false; }
     bool undoSave(int) override { return false; }
@@ -44,7 +42,7 @@ struct FakeRec : Services {
 
 static void keyTests() {
     FakeRec sv;
-    RecordSession r(sv);
+    RecordSession r(sv, sv);
     const char* m = r.key(0);   // manual: starts a take
     ok(sv.starts == 1 && same(m, "RECORDING"), "manual REC starts a take and says so");
     ok(sv.listens == 0, "key() does not touch the input");
@@ -67,7 +65,7 @@ static void keyTests() {
 
 static void armedStartTests() {
     FakeRec sv;
-    RecordSession r(sv);
+    RecordSession r(sv, sv);
     r.settings().autoCapture = 1;
     sv.room = true;
     const char* m = r.key(0);
@@ -80,7 +78,7 @@ static void armedStartTests() {
 
 static void refusalTests() {
     FakeRec sv;
-    RecordSession r(sv);
+    RecordSession r(sv, sv);
     sv.room = false;
     ok(same(r.key(0), "NO ROOM") && sv.starts == 1, "no memory: the Services' own words");
     sv.starts = 0;
@@ -93,7 +91,7 @@ static void refusalTests() {
 
 static void keepTests() {
     FakeRec sv;
-    RecordSession r(sv);
+    RecordSession r(sv, sv);
     int n = -9;
     ok(!r.keep(n) && sv.keeps == 0, "no finished take: nothing to keep");
     sv.st.state = REC_DONE;
@@ -122,7 +120,7 @@ static void keepTests() {
 
 static void keepClearsDropAskTests() {
     FakeRec sv;
-    RecordSession r(sv);
+    RecordSession r(sv, sv);
     sv.st.state = REC_DONE;
     r.key(0);                    // asks
     int n;
@@ -134,7 +132,7 @@ static void keepClearsDropAskTests() {
 
 static void discardTests() {
     FakeRec sv;
-    RecordSession r(sv);
+    RecordSession r(sv, sv);
     ok(!r.discard() && sv.discards == 0, "CLEAR with no take does nothing");
     sv.st.state = REC_TAKING;
     ok(!r.discard() && sv.discards == 0, "CLEAR on a running take does nothing");
@@ -150,7 +148,7 @@ static void discardTests() {
 
 static void leaveTests() {
     FakeRec sv;
-    RecordSession r(sv);
+    RecordSession r(sv, sv);
     ok(!r.leaving() && sv.stops == 0, "idle: nothing to keep");
     sv.st.state = REC_ARMED;
     ok(!r.leaving() && sv.stops == 1 && sv.st.state == REC_IDLE, "a wait is given up");
@@ -170,7 +168,7 @@ static void leaveTests() {
 
 static void pollTests() {
     FakeRec sv;
-    RecordSession r(sv);
+    RecordSession r(sv, sv);
     const char* msg = "x";
     ok(!r.poll(10, msg) && msg == nullptr, "inside 40 ms of the start (last_ is 0): not yet");
     sv.st.peak = 0.5f;

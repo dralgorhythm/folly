@@ -46,7 +46,7 @@ bool PlayMode::apply(const Bind& bd, int d) {
             ln.part = (uint8_t)clampi(ln.part + sg, 0, kParts - 1);
             if (ln.part == was) return true;
             ui_.part_ = ln.part;
-            ui_.toasts_.flash(ui_.sel_, ui_.sv_.nowMs());
+            ui_.toasts_.flash(ui_.sel_, ui_.clock_.nowMs());
             Text t;
             t.add("LANE ").num(ui_.sel_ + 1).add(" NOW PLAYS ON PART ").add(kPartName[ln.part])
                 .add(ui_.isSamplerPart(ln.part) ? " (SAMPLER: ITS OWN SAMPLE, NOTES = PITCH)" : " (SYNTH)");

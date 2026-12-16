@@ -24,7 +24,7 @@ bool MixerMode::describe(const Bind& bd, int, Cell& c) {
             return true;
         case B::AutoDeg: c.label.add("AUTO DEGRADE"); c.value.add(ui_.autoDegrade_ ? "ON" : "OFF"); return true;
         case B::CpuLoad: {
-            const float load = ui_.autoDegrade_ ? ui_.sv_.cpuLoad() : 0.0f;
+            const float load = ui_.autoDegrade_ ? ui_.status_.cpuLoad() : 0.0f;
             c.label.add("CPU LOAD"); c.value.num(jsRound(load * 100)).ch('%'); c.ro = true;
             c.bar = load < 1 ? load : 1; c.warn = load >= 0.85f;
             return true;
@@ -60,7 +60,7 @@ bool MixerMode::apply(const Bind& bd, int d) {
     const int sg = signOf(d), arg = bd.arg;
     switch (bd.id) {
         case B::Prio: pj.parts[arg].priority = (uint8_t)clampi(pj.parts[arg].priority + sg, 0, 3); return true;
-        case B::AutoDeg: ui_.autoDegrade_ = d > 0; ui_.sv_.setAutoDegrade(ui_.autoDegrade_); return true;
+        case B::AutoDeg: ui_.autoDegrade_ = d > 0; ui_.engine_.setAutoDegrade(ui_.autoDegrade_); return true;
         case B::MixLevel: pj.parts[arg].level = (uint8_t)clampi(pj.parts[arg].level + d, 0, 127); return true;
         case B::Master: pj.master = (uint8_t)clampi(pj.master + d, 0, 127); return true;
         case B::Voices: pj.parts[arg].voices = (uint8_t)clampi(pj.parts[arg].voices + sg, 1, ui_.isSamplerPart(arg) ? 8 : 5); return true;
