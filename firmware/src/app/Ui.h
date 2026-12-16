@@ -18,9 +18,13 @@
 #include "app/ToastCenter.h"
 #include "app/UndoStack.h"
 #include "app/modes/ModeController.h"
+#include "app/modes/BrowseMode.h"
+#include "app/modes/FxMode.h"
 #include "app/modes/MixerMode.h"
 #include "app/modes/PlayMode.h"
 #include "app/modes/ProjectMode.h"
+#include "app/modes/RecordMode.h"
+#include "app/modes/SaveMode.h"
 #include "app/modes/SongMode.h"
 #include "app/modes/SoundMode.h"
 #include "app/modes/StepMode.h"
@@ -64,7 +68,7 @@ constexpr int kNoSlot = -128;   // Ui::loadedSlot: what is in memory was not loa
 
 class Ui {
    public:
-    Ui(Project& pj, Transport& tp, const SampleLib& lib, Services& sv) : pj_(pj), tp_(tp), lib_(lib), sv_(sv), cardSlots_(sv), browser_(lib, sv), recSess_(sv), exportSess_(sv), playMode_(*this), songMode_(*this), projectMode_(*this), stepMode_(*this), soundMode_(*this), mixerMode_(*this) { syncLoaded(); }
+    Ui(Project& pj, Transport& tp, const SampleLib& lib, Services& sv) : pj_(pj), tp_(tp), lib_(lib), sv_(sv), cardSlots_(sv), browser_(lib, sv), recSess_(sv), exportSess_(sv), playMode_(*this), songMode_(*this), projectMode_(*this), stepMode_(*this), soundMode_(*this), mixerMode_(*this), browseMode_(*this), saveMode_(*this), fxMode_(*this), recordMode_(*this) { syncLoaded(); }
 
     // ---- input (main loop)
     // For the debug hook (board/DebugHook.h): put `part` on screen, find preset `id` in the BROWSE list and load it, as OK does. False if there is
@@ -110,15 +114,15 @@ class Ui {
     float recLevel() const { return recSess_.level(); }   // the meter, 0..1
     int mixSub() const { return mixerMode_.sub(); }
     void settle();   // the UI's state made valid for the model as it is now (also before drawing)
-    int fxView() const { return fxView_; }     // FX: which of the six views (FxView)
+    int fxView() const { return fxMode_.view(); }     // FX: which of the six views (FxView)
     // SAVE PRESET: the name being typed (20 characters, padded with spaces), the cursor in it, the category, whether it replaces the preset the part
     // was loaded from, and the id a new preset would get (-1: no room or no card)
-    const char* saveName() const { return saveName_; }
-    int saveCursor() const { return saveCur_; }
-    int saveCategory() const { return saveCat_; }
-    bool saveReplaces() const { return saveOver_ && saveCanReplace(); }
-    int saveSource() const { return saveSrc_; }
-    int saveTargetId() const { return saveReplaces() ? saveSrc_ : presetNextId(); }
+    const char* saveName() const { return saveMode_.name(); }
+    int saveCursor() const { return saveMode_.cursor(); }
+    int saveCategory() const { return saveMode_.category(); }
+    bool saveReplaces() const { return saveMode_.replaces(); }
+    int saveSource() const { return saveMode_.source(); }
+    int saveTargetId() const { return saveMode_.targetId(); }
     int projSub() const { return projectMode_.sub(); }   // PROJECT: 0 key, scale and card; 1 the lanes' MIDI
     int midiLane() const { return projectMode_.midiLane(); }
     bool shift() const { return shift_; }
@@ -135,8 +139,8 @@ class Ui {
     int exportSongIndex() const { return exportSess_.song(); }
     int exportKind() const { return exportSess_.kind(); }
     int deleteAsked() const { return deleteAsked_; }   // the slot CLEAR is asking about, -1: none
-    int browseCat() const { return browseCat_; }
-    int browseIdx() const { return browseIdx_; }
+    int browseCat() const { return browseMode_.cat(); }
+    int browseIdx() const { return browseMode_.idx(); }
     int browseLoaded(int part) const { return loaded_[part]; }
     int songRow() const { return songMode_.row(); }
     bool autoDegrade() const { return autoDegrade_; }
@@ -159,18 +163,13 @@ class Ui {
     void refreshSlices();   // the lanes that want slices have them, for the sample as it is; one cut a call
     bool cutSlices(Lane& l, int smp, bool asked);
     void rememberSlices(const SliceMap& m, bool fresh);
-    void recKey();                 // REC, on the REC screen: start, stop, or start over
-    void recLeave();               // off the REC screen: a take is kept, a wait given up, the input off
-    void recKeepTake(bool toLane);
     int16_t& pageValue(int page, int param);
     int shownValue(int page, int param);   // what a cell shows: the open step lock's value if it has one for this knob, else the part's
     int paramMax(int page, int param) const;
     int paramMin(int page, int param) const;
     // BROWSE: the list on screen (presets for a synth part, samples for a sampler part)
-    int browseCount() const;
-    int browseItem(int i) const;         // preset or sample index of list row i
-    int browseCatCount() const;
-    const char* browseCatName(int c) const;
+    int browseCount() const { return browseMode_.count(); }
+    int browseItem(int i) const { return browseMode_.item(i); }         // preset or sample index of list row i
     // the step the open lock edits
     Step* lockStep();
     // song helpers
@@ -196,19 +195,22 @@ class Ui {
     void dirty() { ++rev_; }
 
    private:
-    // ---- the binding table: what each knob does in this mode. The modes with a controller (modes/) answer for themselves; the rest, and the knobs
-    // several modes share, are the switches in Ui.cpp. (B and Bind: modes/ModeController.h)
+    // ---- the binding table: what each knob does in this mode. Every mode has a controller (modes/) that answers for itself; the knobs several modes share
+    // (TEMPO, SWING, ROOT, FOLDER, LENGTH, HITS) are the one switch left in Ui.cpp. (B and Bind: modes/ModeController.h)
     friend class PlayMode;
     friend class SongMode;
     friend class ProjectMode;
     friend class StepMode;
     friend class SoundMode;
     friend class MixerMode;
-    ModeController* controller();
-    const ModeController* controller() const;
+    friend class BrowseMode;
+    friend class SaveMode;
+    friend class FxMode;
+    friend class RecordMode;
+    ModeController& controller();
+    const ModeController& controller() const;
     void finishCell(int i, Cell& c) const;
     void bindings(Bind out[8]) const;
-    void baseBindings(Bind out[8]) const;
     void describe(const Bind& b, int i, Cell& c);
     void apply(const Bind& b, int d);
 
@@ -223,11 +225,6 @@ class Ui {
     void fixSongRow();
     void syncLoaded() { for (int i = 0; i < kParts; ++i) loaded_[i] = pj_.parts[i].preset; }   // the BROWSE list's PART tags
     void ensurePage();
-    bool listMove(int dir);
-    void browseOpen();
-    void browseCatMove(int dir);
-    void browseCatStep(int dir);
-    void previewBrowse();
     // ---- the sample knobs: a folder, then a sample in it (docs/SAMPLE_BROWSER.md). SHIFT makes a sample knob the folder knob.
     using Pick = SampleBrowser::Pick;
     enum : int8_t { PickLane, PickStep, PickPage };   // which knob: a B::Root, a B::StepSample, the SAMPLE page's
@@ -249,16 +246,7 @@ class Ui {
     void emptyPattern();
     void copyKey();
     void pasteKey();
-    void okKey();
     void addKey();
-    // ---- SAVE PRESET (SHIFT + OK in BROWSE or on the sound pages): the part's sound goes to the card as a new preset or over the one it was loaded from
-    bool saveCanReplace() const { return saveSrc_ >= kPresetIdMin && presetExists(saveSrc_); }
-    void openSave();
-    void saveInitName();
-    void saveStepChar(int d);
-    void saveCommit();
-    void saveRecord(PresetRecord& rec) const;
-    bool sendUsedElsewhere(int e) const;
 
     // ---- undo: one level, for the actions that throw work away (SHIFT + CLEAR); the engine is UndoStack, the panel's own state is put straight here
     void undo();
@@ -272,8 +260,7 @@ class Ui {
     int page_ = PG_OSC1;
     Mode backMode_ = Mode::Play;
     int backPage_ = PG_OSC1;
-    bool browseSmp_ = false;   // the part type the browse category was picked for
-    int sel_ = 0, part_ = 0, stepPage_ = 0, cursor_ = 0, fxView_ = 0;
+    int sel_ = 0, part_ = 0, stepPage_ = 0, cursor_ = 0;
     bool shift_ = false;
     bool lockOn_ = false, lockEdited_ = false;
     int lockPat_ = 0, lockLane_ = 0, lockIdx_ = 0;
@@ -285,11 +272,6 @@ class Ui {
     struct Held { bool on = false; int i = 0, idx = 0; bool latch = false, edited = false, lng = false; uint32_t at = 0; bool tracker = false; } held_;   // tracker: `i` is a lane, and it holds one cell
     uint32_t lastClear_ = 0;
     bool hasClearPress_ = false;
-    int browseCat_ = 0, browseIdx_ = 0;
-    char saveName_[kPresetNameMax + 1] = {};   // SAVE PRESET
-    int saveCur_ = 0, saveCat_ = 1, saveSrc_ = -1;
-    bool saveOver_ = false, saveEdited_ = false, saveTouched_ = false;
-    uint32_t saveArmUntil_ = 0, saveOpenedAt_ = 0;                // a replace asks for OK twice, within a few seconds
     int16_t loaded_[kParts] = {-1, -1, -1, -1, -1, -1, -1};   // the preset each part last loaded in BROWSE (the list's PART tags)
     int slot_ = 0, loadedSlot_ = kNoSlot;   // below 0: a factory project (F1 is -kFactoryProjects)
     int deleteAsked_ = -1;              // a delete asks for CLEAR twice, within a few seconds
@@ -311,12 +293,16 @@ class Ui {
     SampleBrowser browser_;     // the sample knobs: folder memory, the cell, the audition debounce
     RecordSession recSess_;     // the REC screen: settings, the take, the meter
     ExportSession exportSess_;  // EXPORT on PROJECT: song, kind, the render running
-    PlayMode playMode_;         // the modes that have a controller (modes/): each owns its own view-state
+    PlayMode playMode_;         // the controllers (modes/): each owns its own view-state
     SongMode songMode_;         //   the selected row
     ProjectMode projectMode_;   //   the view, the MIDI lane
     StepMode stepMode_;         //   the view, and the tracker (its cursor row, popover, IN SCALE)
     SoundMode soundMode_;       //   the slice on show, and whether the slice knobs are on
     MixerMode mixerMode_;       //   the view
+    BrowseMode browseMode_;     //   the category and the row on show
+    SaveMode saveMode_;         //   the name being typed, its cursor and category, the replace
+    FxMode fxMode_;             //   the view
+    RecordMode recordMode_;     //   (none: the session is the panel's, above)
     UndoStack undo_;
     int sliceCutFor_ = -1;     // the sample whose SENS or GRID moved: cut anew when the knob has stopped
     uint32_t sliceCutAt_ = 0;

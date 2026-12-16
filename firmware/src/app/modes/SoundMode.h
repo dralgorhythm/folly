@@ -17,6 +17,7 @@ class SoundMode final : public ModeController {
     bool describe(const Bind& b, int i, Cell& c) override;
     bool apply(const Bind& b, int d) override;
     bool gap(const Bind& b, float& g) const override;
+    bool key(Key k) override;   // SHIFT + OK: save the part's sound as a preset
 
     int sliceSel() const { return sel_; }
     bool editing() const { return edit_; }   // the slice knobs asked for (they are on when no step lock is open: Ui::sliceEdit)
