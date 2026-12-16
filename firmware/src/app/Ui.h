@@ -18,9 +18,12 @@
 #include "app/ToastCenter.h"
 #include "app/UndoStack.h"
 #include "app/modes/ModeController.h"
+#include "app/modes/MixerMode.h"
 #include "app/modes/PlayMode.h"
 #include "app/modes/ProjectMode.h"
 #include "app/modes/SongMode.h"
+#include "app/modes/SoundMode.h"
+#include "app/modes/StepMode.h"
 
 // The panel's behaviour: modes, the eight knob bindings, the keys, p-locks, undo, toasts. A port of the mockup's S object, bindings(),
 // pressKey(), layerDown()/layerUp() and their helpers; the toasts say the same words. It edits the Project in place and talks to the
@@ -61,7 +64,7 @@ constexpr int kNoSlot = -128;   // Ui::loadedSlot: what is in memory was not loa
 
 class Ui {
    public:
-    Ui(Project& pj, Transport& tp, const SampleLib& lib, Services& sv) : pj_(pj), tp_(tp), lib_(lib), sv_(sv), cardSlots_(sv), browser_(lib, sv), recSess_(sv), exportSess_(sv), playMode_(*this), songMode_(*this), projectMode_(*this) { syncLoaded(); }
+    Ui(Project& pj, Transport& tp, const SampleLib& lib, Services& sv) : pj_(pj), tp_(tp), lib_(lib), sv_(sv), cardSlots_(sv), browser_(lib, sv), recSess_(sv), exportSess_(sv), playMode_(*this), songMode_(*this), projectMode_(*this), stepMode_(*this), soundMode_(*this), mixerMode_(*this) { syncLoaded(); }
 
     // ---- input (main loop)
     // For the debug hook (board/DebugHook.h): put `part` on screen, find preset `id` in the BROWSE list and load it, as OK does. False if there is
@@ -87,25 +90,25 @@ class Ui {
     int part() const { return part_; }
     int stepPage() const { return stepPage_; }
     int cursor() const { return cursor_; }
-    int stepSub() const { return stepSub_; }
-    // ---- the tracker: STEP's third view, the same steps as rows (UiTracker.cpp, docs/TRACKER.md)
-    bool tracker() const { return mode_ == Mode::Step && stepSub_ == 2; }
-    int trackerRow() const { return trRow_; }                 // the cursor's row. Its step is cursor(): a lane shorter than the row repeats
+    int stepSub() const { return stepMode_.sub(); }
+    // ---- the tracker: STEP's third view, the same steps as rows (modes/StepTracker.cpp, docs/TRACKER.md)
+    bool tracker() const { return mode_ == Mode::Step && stepMode_.sub() == 2; }
+    int trackerRow() const { return stepMode_.row(); }                // the cursor's row. Its step is cursor(): a lane shorter than the row repeats
     int trackerRows() const { return patLen(pattern()); }
-    bool popover() const { return trPop_ && tracker(); }
-    int trackerStop() const { return trStop_; }               // the last move would have left +-24 semitones: +1 above, -1 below, else 0
-    int trackerNote() const;                                  // the cursor's note, or the one an empty step would get
-    bool inScale() const { return trScale_ && pj_.scale > 0 && !isSamplerPart(lane().part); }
-    void trackerSample(Text& name, Text& folder, bool& pending) const;   // a sampler lane's popover: the sample of the cursor's step
+    bool popover() const { return stepMode_.popover() && tracker(); }
+    int trackerStop() const { return stepMode_.stop(); }              // the last move would have left +-24 semitones: +1 above, -1 below, else 0
+    int trackerNote() const { return stepMode_.note(); }              // the cursor's note, or the one an empty step would get
+    bool inScale() const { return stepMode_.scale() && pj_.scale > 0 && !isSamplerPart(lane().part); }
+    void trackerSample(Text& name, Text& folder, bool& pending) const { stepMode_.sample(name, folder, pending); }   // a sampler lane's popover: the sample of the cursor's step
     // The loop of the sample on screen, as it plays now. `lap`: one time round. `xfade`: the XFADE shown (a step can lock it). `sample`: the one shown (a step can lock that too).
     bool shownLoop(uint32_t& start, uint32_t& end, double& fade, double& lap, int xfade, int sample) const;
     const SliceMap* shownSlices() const;   // the slices of the sample on screen (nullptr: none)
-    int sliceSel() const { return sliceSel_; }
-    bool sliceEdit() const { return sliceEdit_ && !lockOn_; }
+    int sliceSel() const { return soundMode_.sliceSel(); }
+    bool sliceEdit() const { return soundMode_.editing() && !lockOn_; }
     const RecStatus& recording() const { return recSess_.status(); }
     const RecSettings& recSettings() const { return recSess_.settings(); }
     float recLevel() const { return recSess_.level(); }   // the meter, 0..1
-    int mixSub() const { return mixSub_; }
+    int mixSub() const { return mixerMode_.sub(); }
     void settle();   // the UI's state made valid for the model as it is now (also before drawing)
     int fxView() const { return fxView_; }     // FX: which of the six views (FxView)
     // SAVE PRESET: the name being typed (20 characters, padded with spaces), the cursor in it, the category, whether it replaces the preset the part
@@ -198,6 +201,9 @@ class Ui {
     friend class PlayMode;
     friend class SongMode;
     friend class ProjectMode;
+    friend class StepMode;
+    friend class SoundMode;
+    friend class MixerMode;
     ModeController* controller();
     const ModeController* controller() const;
     void finishCell(int i, Cell& c) const;
@@ -245,20 +251,6 @@ class Ui {
     void pasteKey();
     void okKey();
     void addKey();
-    // ---- the tracker (UiTracker.cpp)
-    void trackerFix();                   // from settle(): the cursor's step is the row's, a popover goes when its cell does
-    void trackerEnter();                 // STEP pressed into the view: the row of the step the editor was on
-    bool trackerKey(Key k);              // false: the key does what it does elsewhere
-    void trackerOkUp();
-    void trackerClear();
-    void trackerLayerDown(int i);
-    void trackerTouch(B id);             // a knob is about to edit the cursor's step
-    void trackerMove(int d, bool octave);
-    void trackerOpen();
-    void trackerClose();
-    void trackerNoTap() { if (trOkDown_) trOkUsed_ = true; }
-    void trackerSnap(const char* label, bool fresh);
-    Step& trackerBegin();
     // ---- SAVE PRESET (SHIFT + OK in BROWSE or on the sound pages): the part's sound goes to the card as a new preset or over the one it was loaded from
     bool saveCanReplace() const { return saveSrc_ >= kPresetIdMin && presetExists(saveSrc_); }
     void openSave();
@@ -281,16 +273,10 @@ class Ui {
     Mode backMode_ = Mode::Play;
     int backPage_ = PG_OSC1;
     bool browseSmp_ = false;   // the part type the browse category was picked for
-    int sel_ = 0, part_ = 0, stepPage_ = 0, cursor_ = 0, stepSub_ = 0, mixSub_ = 0, fxView_ = 0;
+    int sel_ = 0, part_ = 0, stepPage_ = 0, cursor_ = 0, fxView_ = 0;
     bool shift_ = false;
     bool lockOn_ = false, lockEdited_ = false;
     int lockPat_ = 0, lockLane_ = 0, lockIdx_ = 0;
-    int trRow_ = 0, trPopRow_ = 0, trPopLane_ = 0, trPopPat_ = 0;   // the tracker's cursor row, and the cell the popover belongs to
-    bool trPop_ = false, trOkDown_ = false, trOkUsed_ = false;      // OK is a tap when it comes up with nothing done while it was down
-    bool trRun_ = false;        // a run of edits under one undo: it ends when the popover closes
-    bool trScale_ = false;      // IN SCALE (not in the project: it is how you are working, not what the song is)
-    int8_t trStop_ = 0;
-    int8_t trLast_[kLanes] = {};   // the last note entered on each lane (lanes have roots of their own)
     bool laneDown_ = false;     // the L key is held: a long hold goes home from wherever the player is
     uint32_t laneDownAt_ = 0;
     bool clearDown_ = false;    // CLEAR on a lane is held, nothing else has been touched: a long hold empties the pattern
@@ -328,9 +314,10 @@ class Ui {
     PlayMode playMode_;         // the modes that have a controller (modes/): each owns its own view-state
     SongMode songMode_;         //   the selected row
     ProjectMode projectMode_;   //   the view, the MIDI lane
+    StepMode stepMode_;         //   the view, and the tracker (its cursor row, popover, IN SCALE)
+    SoundMode soundMode_;       //   the slice on show, and whether the slice knobs are on
+    MixerMode mixerMode_;       //   the view
     UndoStack undo_;
-    bool sliceEdit_ = false;
-    int sliceSel_ = 0;
     int sliceCutFor_ = -1;     // the sample whose SENS or GRID moved: cut anew when the knob has stopped
     uint32_t sliceCutAt_ = 0;
     uint32_t loopKnobAt_ = 0;  // the last turn of a knob that moves a loop

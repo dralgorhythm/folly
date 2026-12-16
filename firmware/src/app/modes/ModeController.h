@@ -55,6 +55,10 @@ class ModeController {
     // controller's knob, or it has no place now (below 0 in Ui's switch).
     virtual bool place(const Bind& b, int& value, int& lo, int& hi) const { (void)b; (void)value; (void)lo; (void)hi; return false; }
 
+    // How far apart a knob's values sit on its travel, 0..1 (Ui::knobPlace's `stop`), for a knob whose cell has a bar, or whose `place` does not say it (an
+    // octave is twelve of the 48). True: `g` says it. False: not this controller's knob, Ui's shared switch has it (none: 0).
+    virtual bool gap(const Bind& b, float& g) const { (void)b; (void)g; return false; }
+
     // A key pressed while this mode is on screen, before Ui's own handling. True: done. False: falls through to Ui (the keys that do the same everywhere,
     // and this mode's keys where it has nothing of its own to do).
     virtual bool key(Key k) { (void)k; return false; }

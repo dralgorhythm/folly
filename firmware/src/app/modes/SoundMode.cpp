@@ -1,0 +1,235 @@
+#include "app/modes/SoundMode.h"
+
+#include "app/Looper.h"
+#include "app/Slicer.h"
+#include "app/Ui.h"
+#include "app/WaveLib.h"
+
+namespace app {
+
+void SoundMode::bindings(Bind b[8]) const {
+    auto set = [&](int i, B id, int arg = 0) { b[i].id = id; b[i].arg = (int8_t)arg; };
+    if (ui_.page_ == PG_SLC && edit_ && !ui_.lockOn_) {
+        set(0, B::SliceSel); set(1, B::SliceMove); set(2, B::SlicePitch); set(3, B::SliceLevel);
+        set(4, B::SliceRev); set(5, B::SliceOn); set(6, B::SliceSplit); set(7, B::SliceMerge);
+        return;
+    }
+    for (int i = 0; i < 8; ++i) set(i, B::Param, i);
+}
+
+bool SoundMode::pageKey(int target) {
+    if (target == PG_SLC && ui_.mode_ == Mode::Sound && ui_.page_ == PG_SLC && !edit_ && !ui_.lockOn_) {   // the key again: the slices one by one
+        edit_ = true;
+        ui_.say("SLICE EDIT: ONE SLICE AT A TIME");
+        return true;
+    }
+    edit_ = false;
+    return false;
+}
+
+void SoundMode::fixSel(int count) { sel_ = clampi(sel_, 0, count > 0 ? count - 1 : 0); }
+
+bool SoundMode::describe(const Bind& bd, int, Cell& c) {
+    const SampleLib& lib = ui_.lib_;
+    const int arg = bd.arg;
+    switch (bd.id) {
+        case B::SliceSel: case B::SliceMove: case B::SlicePitch: case B::SliceLevel: case B::SliceRev: case B::SliceOn: case B::SliceSplit: case B::SliceMerge: {
+            const SliceMap* m = ui_.shownSlices();
+            const int k = m ? clampi(sel_, 0, m->count - 1) : 0;
+            const Slice* s = m ? &m->s[k] : nullptr;
+            static const char* const kNames[] = {"SLICE", "START", "PITCH", "LEVEL", "REVERSE", "PLAYS", "SPLIT", "MERGE"};
+            c.label.add(kNames[(int)bd.id - (int)B::SliceSel]);
+            if (!s) { c.dis = true; c.value.add("-"); return true; }
+            switch (bd.id) {
+                case B::SliceSel: c.value.num(k + 1).ch('/').num(m->count); break;
+                case B::SliceMove: c.value.fixed(lib.seconds(m->sample) * (float)s->start / (float)m->frames, 3).add(" s"); break;
+                case B::SlicePitch: c.value.sgn(s->pitch).add(" st"); c.bar = (s->pitch + 24) / 48.0f; break;
+                case B::SliceLevel: c.value.num(s->level * 100 / 127).ch('%'); c.bar = s->level / 127.0f; break;
+                case B::SliceRev: c.value.add(s->flags & SLICE_REVERSE ? "ON" : "OFF"); break;
+                case B::SliceOn: c.value.add(s->flags & SLICE_MUTED ? "MUTED" : "ON"); break;
+                case B::SliceSplit: c.value.add("TURN RIGHT"); c.dis = m->count >= kSlices; break;
+                default: c.value.add("TURN RIGHT"); c.dis = k == 0; break;
+            }
+            return true;
+        }
+        case B::Param: {
+            const Project& pj = ui_.pj_;
+            const int page = ui_.page_;
+            const bool smp = ui_.isSamplerPart(ui_.part_);
+            const ParamDef& p = pageDef(page).p[arg];
+            Step* lk = ui_.lockStep();
+            const uint8_t key = lockKey(page, arg);
+            const bool locked = lk && lk->hasLock(key);
+            const int val = locked ? lk->lockValue(key, 0) : ui_.pageValue(page, arg);
+            const int lo = ui_.paramMin(page, arg), hi = ui_.paramMax(page, arg);
+            c.label.add(p.name);
+            formatParam(c.value, page, arg, val, &lib);
+            c.bar = hi > lo ? (float)(val - lo) / (float)(hi - lo) : 0.0f;
+            c.dis = p.name[0] == '-' && p.name[1] == 0;
+            c.lock = locked;
+            if (p.unit == Unit::Sample) ui_.browser_.cell(ui_.pickFor(Ui::PickPage), c);
+            // an oscillator on a wavetable: PD SHAPE is where in the table it plays, PD AMT does nothing; a bank whose file is not on the card is flagged
+            if ((page == PG_OSC1 || page == PG_OSC2) && !smp) {
+                const int w = ui_.pageValue(page, 0);
+                if (arg == 0) c.warn = waveIsBank(w) && !waveSet().present[waveBankOf(w) < kWaveBanks ? waveBankOf(w) : 0];
+                if (waveIsBank(w) && arg == 1) { c.label.clear(); c.label.add("POSITION"); }
+                if (waveIsBank(w) && arg == 2) { c.dis = true; c.value.clear(); c.value.add("-"); c.bar = 0.0f; }
+                if (!waveIsBank(w) && w != 0 && (arg == 1 || arg == 2)) c.idle = true;   // phase distortion bends a sine only
+            }
+            if (!smp) {   // what has no effect in the patch as it stands is dimmed (c.idle: the value can still be turned, a lock too)
+                if (page == PG_SUB && arg >= 5 && ui_.shownValue(PG_SUB, 4) <= 1) c.idle = true;   // the stack's detune, blend and width: one voice has none
+                if (page == PG_FLT2 && arg != 5 && ui_.shownValue(PG_FLT2, 5) == 0) c.idle = true;                             // filter 2 is off
+            }
+            if (page == PG_MOD && (arg == 0 || arg == 2 || arg == 3) && ui_.shownValue(PG_MOD, 1) == 0) c.idle = true;   // the LFO has no depth: its rate, destination and shape do nothing
+            if (page == PG_LOOP) {
+                const Lane& ll = ui_.pattern().lanes[ui_.curLaneIndex()];
+                if (arg == LP_XFADE) {
+                    uint32_t ls = 0, le = 0;
+                    double fade = 0, lap = 0;
+                    const int ss = ll.sample();
+                    c.value.clear();
+                    if (val == 0) c.value.add("OFF");
+                    else if (ll.smpParam(PG_LOOP, LP_UNIT) == LOOP_PCT) c.value.fixed(val / 127.0 * 50.0, 1).ch('%');
+                    else if (ui_.shownLoop(ls, le, fade, lap, val, ss) && lib.items[ss].rate) c.value.fixed(fade * 1000.0 / lib.items[ss].rate, 1).add(" ms");   // (at most half the loop)
+                    else c.value.fixed(kLoopFadeMaxMs * (val / 127.0) * (val / 127.0), 1).add(" ms");
+                }
+                if (ll.smpParam(PG_SMP, 3) != 2 || ll.smpParam(PG_SLC, SLC_MODE) == SLICE_SYNC) c.idle = true;   // only a looping sample has a loop
+                if ((arg == LP_SFINE || arg == LP_EFINE) && ll.smpParam(PG_LOOP, LP_AUTO) != AUTO_OFF) c.idle = true;
+                if (arg == LP_SEARCH && ll.smpParam(PG_LOOP, LP_AUTO) == AUTO_OFF) c.idle = true;
+            }
+            if (p.unit == Unit::MidiCh) {   // the lanes have the channels now (PROJECT, view 2); the part's own is kept in the file, unused
+                c.value.clear();
+                c.value.add("IN PROJECT");
+                c.bar = 0.0f;
+                c.ro = true;
+                return true;
+            }
+            if (!smp) {
+                if ((page == PG_FLT1 || page == PG_FLT2) && arg == 0 && !locked && menuHeavy(val) && (page == PG_FLT1 || descOf(pj, ui_.part_).f2On))
+                    c.tag.add("HEAVY ");
+                if (!lk) costBadge(c.tag, pj, ui_.part_, page, arg);
+                c.costTag = !c.tag.empty();
+            }
+            return true;
+        }
+        default: return false;
+    }
+}
+
+bool SoundMode::apply(const Bind& bd, int d) {
+    const int sg = signOf(d), arg = bd.arg;
+    switch (bd.id) {
+        case B::SliceSel: case B::SliceMove: case B::SlicePitch: case B::SliceLevel: case B::SliceRev: case B::SliceOn: case B::SliceSplit: case B::SliceMerge: {
+            SliceMap* m = const_cast<SliceMap*>(ui_.shownSlices());
+            if (!m) return true;
+            sel_ = clampi(sel_, 0, m->count - 1);
+            if (bd.id == B::SliceSel) {
+                sel_ = clampi(sel_ + sg, 0, m->count - 1);
+                ui_.sv_.auditionSlice(m->sample, sel_);
+                return true;
+            }
+            if ((bd.id == B::SliceSplit || bd.id == B::SliceMerge) && d < 0) return true;
+            SliceMap e = *m;   // edited outside the hold: the audio is held only for the copy
+            Slice& s = e.s[sel_];
+            switch (bd.id) {
+                case B::SliceMove: {
+                    const int64_t lo = sel_ > 0 ? (int64_t)e.s[sel_ - 1].start + 16 : 0;
+                    const int64_t hi = (sel_ + 1 < e.count ? (int64_t)e.s[sel_ + 1].start : (int64_t)e.frames) - 16;
+                    if (lo > hi) return true;
+                    const int64_t want = (int64_t)s.start + (int64_t)d * (int64_t)(e.frames / 4000 + 1);
+                    s.start = (uint32_t)(want < lo ? lo : want > hi ? hi : want);
+                    break;
+                }
+                case B::SlicePitch: s.pitch = (int8_t)clampi(s.pitch + sg, -24, 24); break;
+                case B::SliceLevel: s.level = (uint8_t)clampi(s.level + d, 0, 127); break;
+                case B::SliceRev: s.flags = (uint8_t)(d > 0 ? s.flags | SLICE_REVERSE : s.flags & ~SLICE_REVERSE); break;
+                case B::SliceOn: s.flags = (uint8_t)(d < 0 ? s.flags | SLICE_MUTED : s.flags & ~SLICE_MUTED); break;
+                case B::SliceSplit: {
+                    const SampleItem* it = e.sample < ui_.lib_.count ? &ui_.lib_.items[e.sample] : nullptr;
+                    if (!splitSlice(e, sel_, it && it->data && it->length == e.frames ? it->data : nullptr)) { ui_.say(e.count >= kSlices ? "A SAMPLE HOLDS 32 SLICES" : "THIS SLICE IS TOO SHORT TO SPLIT"); return true; }
+                    break;
+                }
+                default:
+                    if (!mergeSlice(e, sel_)) return true;
+                    --sel_;
+                    break;
+            }
+            ui_.rememberSlices(*m, false);
+            ui_.sv_.holdAudio(true);   // the sequencer and the hits read the table
+            *m = e;
+            ui_.sv_.holdAudio(false);
+            if (bd.id != B::SliceMove) ui_.sv_.auditionSlice(m->sample, sel_);
+            return true;
+        }
+        case B::Param: {
+            Project& pj = ui_.pj_;
+            Services& sv = ui_.sv_;
+            const int page = ui_.page_;
+            const int part = ui_.part_;
+            const ParamDef& p = pageDef(page).p[arg];
+            if (p.unit == Unit::Sample) { ui_.pickTurn(ui_.pickFor(Ui::PickPage), sg); return true; }
+            const int lo = ui_.paramMin(page, arg), hi = ui_.paramMax(page, arg);
+            if (hi == lo || (p.name[0] == '-' && p.name[1] == 0)) return true;
+            const int step = (p.list || p.unit == Unit::Sample || hi - lo <= 24) ? sg : d;
+            Step* lk = ui_.lockStep();
+            const uint8_t key = lockKey(page, arg);
+            if (p.unit == Unit::Wave && !lk) {   // WAVE walks through the basic waves, then the banks the card has (a bank's file is loaded when it is picked)
+                int16_t& v = ui_.pageValue(page, arg);
+                int nv = v;
+                for (int k = 0; k < (d < 0 ? -d : d); ++k) nv = stepWave(nv, d);
+                v = (int16_t)nv;
+                sv.wavesChanged();
+                return true;
+            }
+            if (lk) {
+                const bool lockable = !(page == PG_GLOB || p.unit == Unit::Wave || (p.name[0] == '-' && p.name[1] == 0) || (page == PG_SLC && arg != SLC_SLICE && arg != SLC_RANDOM && arg != SLC_REVRND) || (page == PG_LOOP && arg != LP_XFADE));
+                if (!lockable) { ui_.say("NOT LOCKABLE"); return true; }
+                const int val = lk->lockValue(key, ui_.pageValue(page, arg));
+                int nv = clampi(val + step, lo, hi);
+                if (!ui_.isSamplerPart(part)) {
+                    Text t;
+                    nv = lockedValue(pj, part, key, nv, *lk, t);
+                    if (!t.empty()) ui_.say(t.c_str());
+                }
+                if (!lk->setLock(key, (int16_t)nv)) ui_.say("A STEP HOLDS 8 LOCKS");
+                ui_.lockEdited_ = true;
+            } else {
+                int16_t& v = ui_.pageValue(page, arg);
+                const int before = v;
+                v = (int16_t)clampi(v + step, lo, hi);
+                if (page == PG_GLOB && arg == 4) for (Part& q : pj.parts) q.pages[PG_GLOB][4] = v;   // (the project's, shown on every part)
+                if (page == PG_SMP || page == PG_LOOP) ui_.loopKnobAt_ = sv.nowMs();
+                if (page == PG_LOOP && arg == LP_AUTO && v != before && v != AUTO_OFF)   // a search measures how alike the ends are: the fade made to use that
+                    ui_.pattern().lanes[ui_.curLaneIndex()].smpParam(PG_LOOP, LP_CURVE) = CURVE_MATCH;
+                if (page == PG_SLC && (arg == SLC_SENS || arg == SLC_GRID)) { ui_.sliceCutFor_ = ui_.pattern().lanes[ui_.curLaneIndex()].sample(); ui_.sliceCutAt_ = sv.nowMs(); }
+                if (page == PG_SLC && arg == SLC_MODE) {
+                    Lane& sl = ui_.pattern().lanes[ui_.curLaneIndex()];
+                    const int si = sl.sample();
+                    if (si >= 0 && si < ui_.lib_.count && v != SLICE_OFF && before == SLICE_OFF) sl.smpParam(PG_SLC, SLC_BEATS) = (int16_t)guessBeats(ui_.lib_.items[si].length, ui_.lib_.items[si].rate, pj.bpm);   // turned on: how long is this loop?
+                    ui_.refreshSlices();
+                }
+                if (!ui_.isSamplerPart(part) && (page == PG_FLT1 || page == PG_FLT2) && (arg == 0 || (page == PG_FLT2 && arg == 5))) {
+                    Text t;
+                    if (enforceHeavy(pj, part, page, arg, t)) ui_.say(t.c_str());
+                }
+            }
+            return true;
+        }
+        default: return false;
+    }
+}
+
+bool SoundMode::gap(const Bind& bd, float& g) const {
+    if (bd.id != B::Param) return false;
+    const int page = ui_.page_, arg = bd.arg;
+    if (pageDef(page).p[arg].unit == Unit::Sample) {
+        const int s = ui_.lib_.catSize(ui_.browser_.folder(ui_.pickFor(Ui::PickPage)));
+        g = s > 1 ? 1.0f / (float)(s - 1) : 0.0f;
+        return true;
+    }
+    const int lo = ui_.paramMin(page, arg), hi = ui_.paramMax(page, arg);
+    g = hi > lo ? 1.0f / (float)(hi - lo) : 0.0f;
+    return true;
+}
+
+}  // namespace app

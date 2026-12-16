@@ -7,7 +7,6 @@
 
 namespace app {
 
-static const char* const kPrio[4] = {"LOW", "MID", "HIGH", "KEEP"};
 #define DOT " \xC2\xB7 "      // " · "
 #define RING "\xE2\x97\x8B"  // "○", the CLEAR key as it is printed
 #define DISC "\xE2\x97\x8F"  // "●", the ADD key
@@ -136,7 +135,7 @@ void Ui::settle() {
     browseIdx_ = clampi(browseIdx_, 0, n > 0 ? n - 1 : 0);
     ensurePage();
     fixPage();
-    trackerFix();
+    stepMode_.fix();
     fixSongRow();
     if (held_.on && held_.idx >= lane().n) held_.on = false;
     if (lockOn_ && (lockPat_ != tp_.pat || lockIdx_ >= pattern().lanes[lockLane_].n)) lockOn_ = false;
@@ -165,6 +164,9 @@ ModeController* Ui::controller() {
         case Mode::Play: return &playMode_;
         case Mode::Song: return &songMode_;
         case Mode::ProjectM: return &projectMode_;
+        case Mode::Step: return &stepMode_;
+        case Mode::Sound: return &soundMode_;
+        case Mode::Mixer: return &mixerMode_;
         default: return nullptr;
     }
 }
@@ -184,46 +186,9 @@ void Ui::bindings(Bind b[8]) const {
 void Ui::baseBindings(Bind b[8]) const {
     for (int i = 0; i < 8; ++i) b[i] = Bind();
     if (const ModeController* mc = controller()) { mc->bindings(b); return; }
-    const Lane& ln = lane();
-    const bool smp = isSamplerPart(ln.part);
     auto set = [&](int i, B id, int arg = 0) { b[i].id = id; b[i].arg = (int8_t)arg; };
     switch (mode_) {
-        case Mode::Play: case Mode::Song: case Mode::ProjectM: return;   // (controller(): not reached)
-        case Mode::Step:
-            if (stepSub_ == 2) {
-                set(0, B::Velocity); set(1, B::GateB); set(2, B::Prob);
-                set(4, B::TrNote); set(5, B::TrOctave);
-                if (!smp) { set(3, B::TrInScale); set(6, B::ChordB); set(7, B::Inv); }
-                else {
-                    set(6, B::StepSample);
-                    if (ln.smpParam(PG_SLC, SLC_MODE) != SLICE_OFF) set(7, B::StepSlice);
-                }
-            } else if (stepSub_ == 1 && smp) {
-                // a drum lane's second view: the sample per step (a sample lock, SMP:0)
-                set(0, B::Root, 1); set(4, B::StepSample); set(5, B::Pitch); set(6, B::Velocity); set(7, B::Prob);
-                if (ln.smpParam(PG_SLC, SLC_MODE) != SLICE_OFF) set(1, B::StepSlice);
-            } else if (stepSub_ == 1) {
-                set(0, B::ArpB); set(1, B::ArpRate); set(2, B::ArpOct); set(3, B::ArpGate);
-                set(4, B::ChordB); set(5, B::Inv); set(6, B::Voicing); set(7, B::Strum);
-            } else {
-                set(0, B::Root); set(1, B::Length); set(2, B::Hits); set(3, B::Rotate);
-                set(4, B::Note); set(5, B::Velocity); set(6, B::GateB); set(7, B::Prob);
-            }
-            return;
-        case Mode::Sound:
-            if (page_ == PG_SLC && sliceEdit_ && !lockOn_) {
-                set(0, B::SliceSel); set(1, B::SliceMove); set(2, B::SlicePitch); set(3, B::SliceLevel);
-                set(4, B::SliceRev); set(5, B::SliceOn); set(6, B::SliceSplit); set(7, B::SliceMerge);
-                return;
-            }
-            for (int i = 0; i < 8; ++i) set(i, B::Param, i);
-            return;
-        case Mode::Mixer:
-            if (mixSub_ == 3) { set(3, B::AutoDeg); set(4, B::CpuLoad); set(5, B::DegradeB); return; }
-            for (int i = 0; i < kParts; ++i) set(i, mixSub_ == 0 ? B::MixLevel : mixSub_ == 1 ? B::Voices : B::Prio, i);   // a knob for each part, A on T1
-            if (mixSub_ == 0) set(7, B::Master);
-            if (mixSub_ == 1) set(7, B::CostB);
-            return;
+        case Mode::Play: case Mode::Song: case Mode::ProjectM: case Mode::Step: case Mode::Sound: case Mode::Mixer: return;   // (controller(): not reached)
         case Mode::Browse:
             set(0, B::Bank); set(1, B::Category); set(2, B::BrowsePart); set(3, B::Instrument); set(4, B::Scroll); set(5, B::Scroll3); set(6, B::BrowseOk); set(7, B::BrowsePreview);
             return;
@@ -245,10 +210,8 @@ void Ui::describe(const Bind& bd, int i, Cell& c) {
     c = Cell();
     if (ModeController* mc = controller()) if (mc->describe(bd, i, c)) { finishCell(i, c); return; }
     Lane& ln = lane();
-    Step& st = ln.st[cursor_];
     const bool smp = isSamplerPart(ln.part);
     const int arg = bd.arg;
-    const float total = voiceTotal(pj_);
     switch (bd.id) {
         case B::None: c.dis = true; break;
         case B::Tempo: c.label.add("TEMPO"); c.value.num(pj_.bpm); break;
@@ -270,39 +233,6 @@ void Ui::describe(const Bind& bd, int i, Cell& c) {
         }
         case B::Length: c.label.add("LENGTH"); c.value.num(ln.n); c.bar = ln.n / 32.0f; break;
         case B::Hits: c.label.add("HITS"); c.value.num(ln.k); c.bar = ln.n ? (float)ln.k / ln.n : 0; break;
-        case B::Rotate: c.label.add("ROTATE"); c.value.num(ln.r); break;
-        case B::Note:
-            c.label.add(smp ? "PITCH" : "NOTE");
-            c.value.sgn(st.note);
-            if (smp) c.value.add(" st");
-            else noteName(c.dest, scaleNote(ln.root + st.note, pj_.key, pj_.scale));
-            break;
-        case B::Pitch: c.label.add("PITCH"); c.value.sgn(st.note); break;
-        case B::TrNote: {
-            const int n = trackerNote();
-            c.label.add(smp ? "PITCH" : "NOTE");
-            c.value.sgn(n);
-            if (smp) c.value.add(" st");
-            else noteName(c.dest, clampi(scaleNote(ln.root + n, pj_.key, pj_.scale), 0, 127));   // (what plays: a high root and +24 run out of notes)
-            c.warn = trStop_ != 0;
-            break;
-        }
-        case B::TrOctave: {
-            const int n = trackerNote();
-            c.label.add("OCTAVE");
-            if (smp) c.value.sgn(n / 12);
-            else c.value.num(floorDiv(clampi(scaleNote(ln.root + n, pj_.key, pj_.scale), 0, 127), 12) - 1);
-            c.warn = trStop_ != 0;
-            break;
-        }
-        case B::TrInScale: c.label.add("IN SCALE"); c.value.add(inScale() ? "ON" : "OFF"); c.dis = pj_.scale == 0; break;
-        case B::Velocity: c.label.add("VELOCITY"); c.value.num(st.vel); c.bar = st.vel / 127.0f; break;
-        case B::GateB: c.label.add("GATE"); c.value.fixed(st.gate / 32.0, 2); c.bar = st.gate / 127.0f; break;
-        case B::Prob: c.label.add("PROB"); c.value.num(st.prob).ch('%'); c.bar = st.prob / 100.0f; break;
-        case B::StepSample:
-            browser_.cell(pickFor(PickStep), c);
-            c.col = kPartHex[ln.part];
-            break;
         case B::RecSource: c.label.add("SOURCE"); c.value.add(recSess_.settings().source ? "OUTPUT" : "LINE IN"); break;
         case B::RecGain: c.label.add("GAIN"); c.value.add("+").fixed(recSess_.settings().gain * 1.5, 1).add(" dB"); c.bar = recSess_.settings().gain / 15.0f; c.dis = recSess_.settings().source != 0; break;
         case B::RecCapture: c.label.add("CAPTURE"); c.value.add(recSess_.settings().autoCapture ? "AUTO" : "MANUAL"); break;
@@ -315,134 +245,6 @@ void Ui::describe(const Bind& bd, int i, Cell& c) {
             c.ro = true;
             if (recSess_.status().capacity && recSess_.status().state != REC_IDLE) c.value.fixed((double)(recSess_.status().capacity - recSess_.status().frames) / recSess_.status().rate, 1).add(" s");
             else c.value.add("-");
-            break;
-        }
-        case B::StepSlice: {
-            const int own = st.lockValue(lockKey(PG_SLC, SLC_SLICE), 0);
-            c.label.add("STEP SLICE");
-            if (own > 0) c.value.num(own); else c.value.add("AUTO");
-            c.lock = own > 0;
-            c.col = kPartHex[ln.part];
-            break;
-        }
-        case B::SliceSel: case B::SliceMove: case B::SlicePitch: case B::SliceLevel: case B::SliceRev: case B::SliceOn: case B::SliceSplit: case B::SliceMerge: {
-            const SliceMap* m = shownSlices();
-            const int k = m ? clampi(sliceSel_, 0, m->count - 1) : 0;
-            const Slice* s = m ? &m->s[k] : nullptr;
-            static const char* const kNames[] = {"SLICE", "START", "PITCH", "LEVEL", "REVERSE", "PLAYS", "SPLIT", "MERGE"};
-            c.label.add(kNames[(int)bd.id - (int)B::SliceSel]);
-            if (!s) { c.dis = true; c.value.add("-"); break; }
-            switch (bd.id) {
-                case B::SliceSel: c.value.num(k + 1).ch('/').num(m->count); break;
-                case B::SliceMove: c.value.fixed(lib_.seconds(m->sample) * (float)s->start / (float)m->frames, 3).add(" s"); break;
-                case B::SlicePitch: c.value.sgn(s->pitch).add(" st"); c.bar = (s->pitch + 24) / 48.0f; break;
-                case B::SliceLevel: c.value.num(s->level * 100 / 127).ch('%'); c.bar = s->level / 127.0f; break;
-                case B::SliceRev: c.value.add(s->flags & SLICE_REVERSE ? "ON" : "OFF"); break;
-                case B::SliceOn: c.value.add(s->flags & SLICE_MUTED ? "MUTED" : "ON"); break;
-                case B::SliceSplit: c.value.add("TURN RIGHT"); c.dis = m->count >= kSlices; break;
-                default: c.value.add("TURN RIGHT"); c.dis = k == 0; break;
-            }
-            break;
-        }
-        case B::ArpB: c.label.add("ARP"); c.value.add(kArpModes[ln.arp.mode]); break;
-        case B::ArpRate: c.label.add("ARP RATE"); c.value.ch('x').num(kArpRates[ln.arp.rate]); c.dis = ln.arp.mode == 0; break;
-        case B::ArpOct: c.label.add("ARP OCT"); c.value.num(ln.arp.oct); c.dis = ln.arp.mode == 0; break;
-        case B::ArpGate: c.label.add("ARP GATE"); c.value.num(ln.arp.gate).ch('%'); c.bar = ln.arp.gate / 100.0f; c.dis = ln.arp.mode == 0; break;
-        case B::ChordB: c.label.add("CHORD"); c.value.add(kChords[st.chord].name); break;
-        case B::Inv: c.label.add("INVERSION"); c.value.num(st.inv); c.dis = st.chord == 0; break;
-        case B::Voicing: c.label.add("VOICING"); c.value.add(st.spread ? "OPEN" : "CLOSE"); c.dis = st.chord == 0; break;
-        case B::Strum:
-            c.label.add("STRUM"); c.value.num(st.strum).add(" ms"); c.bar = st.strum / 120.0f;
-            c.dis = st.chord == 0 || ln.arp.mode > 0;
-            break;
-        case B::Param: {
-            const int page = page_;
-            const ParamDef& p = pageDef(page).p[arg];
-            Step* lk = lockStep();
-            const uint8_t key = lockKey(page, arg);
-            const bool locked = lk && lk->hasLock(key);
-            const int val = locked ? lk->lockValue(key, 0) : pageValue(page, arg);
-            const int lo = paramMin(page, arg), hi = paramMax(page, arg);
-            c.label.add(p.name);
-            formatParam(c.value, page, arg, val, &lib_);
-            c.bar = hi > lo ? (float)(val - lo) / (float)(hi - lo) : 0.0f;
-            c.dis = p.name[0] == '-' && p.name[1] == 0;
-            c.lock = locked;
-            if (p.unit == Unit::Sample) browser_.cell(pickFor(PickPage), c);
-            // an oscillator on a wavetable: PD SHAPE is where in the table it plays, PD AMT does nothing; a bank whose file is not on the card is flagged
-            if ((page == PG_OSC1 || page == PG_OSC2) && !isSamplerPart(part_)) {
-                const int w = pageValue(page, 0);
-                if (arg == 0) c.warn = waveIsBank(w) && !waveSet().present[waveBankOf(w) < kWaveBanks ? waveBankOf(w) : 0];
-                if (waveIsBank(w) && arg == 1) { c.label.clear(); c.label.add("POSITION"); }
-                if (waveIsBank(w) && arg == 2) { c.dis = true; c.value.clear(); c.value.add("-"); c.bar = 0.0f; }
-                if (!waveIsBank(w) && w != 0 && (arg == 1 || arg == 2)) c.idle = true;   // phase distortion bends a sine only
-            }
-            if (!isSamplerPart(part_)) {   // what has no effect in the patch as it stands is dimmed (c.idle: the value can still be turned, a lock too)
-                if (page == PG_SUB && arg >= 5 && shownValue(PG_SUB, 4) <= 1) c.idle = true;   // the stack's detune, blend and width: one voice has none
-                if (page == PG_FLT2 && arg != 5 && shownValue(PG_FLT2, 5) == 0) c.idle = true;                             // filter 2 is off
-            }
-            if (page == PG_MOD && (arg == 0 || arg == 2 || arg == 3) && shownValue(PG_MOD, 1) == 0) c.idle = true;   // the LFO has no depth: its rate, destination and shape do nothing
-            if (page == PG_LOOP) {
-                const Lane& ll = pattern().lanes[curLaneIndex()];
-                if (arg == LP_XFADE) {
-                    uint32_t ls = 0, le = 0;
-                    double fade = 0, lap = 0;
-                    const int ss = ll.sample();
-                    c.value.clear();
-                    if (val == 0) c.value.add("OFF");
-                    else if (ll.smpParam(PG_LOOP, LP_UNIT) == LOOP_PCT) c.value.fixed(val / 127.0 * 50.0, 1).ch('%');
-                    else if (shownLoop(ls, le, fade, lap, val, ss) && lib_.items[ss].rate) c.value.fixed(fade * 1000.0 / lib_.items[ss].rate, 1).add(" ms");   // (at most half the loop)
-                    else c.value.fixed(kLoopFadeMaxMs * (val / 127.0) * (val / 127.0), 1).add(" ms");
-                }
-                if (ll.smpParam(PG_SMP, 3) != 2 || ll.smpParam(PG_SLC, SLC_MODE) == SLICE_SYNC) c.idle = true;   // only a looping sample has a loop
-                if ((arg == LP_SFINE || arg == LP_EFINE) && ll.smpParam(PG_LOOP, LP_AUTO) != AUTO_OFF) c.idle = true;
-                if (arg == LP_SEARCH && ll.smpParam(PG_LOOP, LP_AUTO) == AUTO_OFF) c.idle = true;
-            }
-            if (p.unit == Unit::MidiCh) {   // the lanes have the channels now (PROJECT, view 2); the part's own is kept in the file, unused
-                c.value.clear();
-                c.value.add("IN PROJECT");
-                c.bar = 0.0f;
-                c.ro = true;
-                break;
-            }
-            if (!isSamplerPart(part_)) {
-                if ((page == PG_FLT1 || page == PG_FLT2) && arg == 0 && !locked && menuHeavy(val) && (page == PG_FLT1 || descOf(pj_, part_).f2On))
-                    c.tag.add("HEAVY ");
-                if (!lk) costBadge(c.tag, pj_, part_, page, arg);
-                c.costTag = !c.tag.empty();
-            }
-            break;
-        }
-        case B::Prio:
-            c.label.add("PRIO ").add(kPartName[arg]); c.value.add(kPrio[pj_.parts[arg].priority]);
-            c.col = kPartHex[arg]; c.bar = pj_.parts[arg].priority / 3.0f;
-            break;
-        case B::AutoDeg: c.label.add("AUTO DEGRADE"); c.value.add(autoDegrade_ ? "ON" : "OFF"); break;
-        case B::CpuLoad: {
-            const float load = autoDegrade_ ? sv_.cpuLoad() : 0.0f;
-            c.label.add("CPU LOAD"); c.value.num(jsRound(load * 100)).ch('%'); c.ro = true;
-            c.bar = load < 1 ? load : 1; c.warn = load >= 0.85f;
-            break;
-        }
-        case B::DegradeB: {
-            const int lvl = degradeLevel();
-            c.label.add("DEGRADE"); c.value.num(lvl).ch('/').num(ladder().count); c.ro = true; c.warn = lvl > 0;
-            break;
-        }
-        case B::MixLevel:
-            c.label.add("LEVEL ").add(kPartName[arg]); c.value.num(pj_.parts[arg].level);
-            c.bar = pj_.parts[arg].level / 127.0f; c.col = kPartHex[arg];
-            break;
-        case B::Master: c.label.add("MASTER"); c.value.num(pj_.master); c.bar = pj_.master / 127.0f; break;
-        case B::Voices:
-            c.label.add("VOICES ").add(kPartName[arg]); c.value.num(pj_.parts[arg].voices);
-            c.warn = total > kVoiceBudget; c.col = kPartHex[arg];
-            break;
-        case B::CostB: {
-            const int lvl = degradeLevel();
-            c.label.add("COST"); c.value.fixed(total, 1).ch('/').num(kVoiceBudget); c.ro = true;
-            c.warn = total > kVoiceBudget; c.bar = total / kVoiceBudget < 1 ? total / kVoiceBudget : 1;
-            if (lvl > 0) { c.tag.add("EFF ").fixed(effTotal(pj_, ladder(), lvl), 1); c.costTag = true; }
             break;
         }
         case B::Bank: c.label.add("BANK"); c.value.add(isSamplerPart(part_) ? "SAMPLES" : "FACTORY"); c.ro = true; break;
@@ -534,21 +336,16 @@ float Ui::knobPlace(int enc, float* stop) {
     Cell c;
     describe(b[enc], enc, c);
     Lane& ln = lane();
-    Step& st = ln.st[cursor_];
     const int arg = b[enc].arg;
+    const ModeController* mc = controller();
     if (c.bar >= 0.0f) {
-        switch (b[enc].id) {
-            case B::Param: {
-                if (pageDef(page_).p[arg].unit == Unit::Sample) { const int s = lib_.catSize(browser_.folder(pickFor(PickPage))); gap = s > 1 ? 1.0f / (float)(s - 1) : 0.0f; break; }
-                const int lo = paramMin(page_, arg), hi = paramMax(page_, arg); gap = hi > lo ? 1.0f / (float)(hi - lo) : 0.0f; break; }
+        if (!(mc && mc->gap(b[enc], gap))) switch (b[enc].id) {
             case B::FxParam: { const FxParamDef& d = fxDef(fxView_, arg); gap = d.list && d.nList > 1 ? 1.0f / (float)(d.nList - 1) : 0.0f; break; }
             case B::Hits: gap = ln.n ? 1.0f / (float)ln.n : 0.0f; break;
             case B::Length: gap = 1.0f / 32.0f; break;
-            case B::Prio: gap = 1.0f / 3.0f; break;
             // the sample knobs: their place is in the folder, so the next stop is the folder's next sample (a step's knob has LANE at its left stop)
             case B::Folder: { int at = 0; const int folders = lib_.catsInUse(browser_.folder(pickFor(arg)), at); gap = folders > 1 ? 1.0f / (float)(folders - 1) : 0.0f; break; }
             case B::Root: { const int s = lib_.catSize(browser_.folder(pickFor(PickLane))); gap = s > 1 ? 1.0f / (float)(s - 1) : 0.0f; break; }
-            case B::StepSample: { const int s = lib_.catSize(browser_.folder(pickFor(PickStep))); gap = s > 0 ? 1.0f / (float)s : 0.0f; break; }
             default: break;
         }
         if (stop) *stop = gap;
@@ -556,29 +353,16 @@ float Ui::knobPlace(int enc, float* stop) {
     }
     const auto at = [&](int v, int lo, int hi) { if (stop && hi > lo) *stop = 1.0f / (float)(hi - lo); return hi > lo ? (float)(v - lo) / (float)(hi - lo) : 0.0f; };
     int v = 0, lo = 0, hi = 0;
-    if (const ModeController* mc = controller()) if (mc->place(b[enc], v, lo, hi)) return at(v, lo, hi);
+    if (mc && mc->place(b[enc], v, lo, hi)) {
+        const float p = at(v, lo, hi);
+        float g = 0.0f;
+        if (stop && mc->gap(b[enc], g)) *stop = g;   // (what the limits do not say: an octave is twelve of the 48)
+        return p;
+    }
     switch (b[enc].id) {   // the limits are apply()'s
         case B::Tempo: return at(pj_.bpm, 40, 240);
         case B::Swing: return at(pj_.swing, 0, 50);
         case B::Root: return isSamplerPart(ln.part) ? -1.0f : at(ln.root, 12, 108);   // (a sample knob's place is its cell's bar: below 0 here means no samples)
-        case B::Rotate: return at(ln.r, 0, ln.n - 1);
-        case B::Note: case B::Pitch: return at(st.note, -24, 24);
-        case B::TrNote: return at(trackerNote(), -24, 24);
-        case B::TrOctave: { const float p = at(trackerNote(), -24, 24); if (stop) *stop = 0.25f; return p; }   // (twelve of the 48)
-        case B::TrInScale: return at(trScale_ ? 1 : 0, 0, 1);
-        case B::StepSlice: {
-            const SliceMap* m = findSlices(pj_, st.lockValue(lockKey(PG_SMP, 0), ln.sample()));
-            return at(st.lockValue(lockKey(PG_SLC, SLC_SLICE), 0), 0, m ? m->count : kSlices);
-        }
-        case B::ArpB: return at(ln.arp.mode, 0, kArpModeCount - 1);
-        case B::ArpRate: return at(ln.arp.rate, 0, kArpRateCount - 1);
-        case B::ArpOct: return at(ln.arp.oct, 1, 4);
-        case B::ChordB: return at(st.chord, 0, kChordCount - 1);
-        case B::Inv: return at(st.inv, 0, 3);
-        case B::Voicing: return at(st.spread ? 1 : 0, 0, 1);
-        case B::Prio: return at(pj_.parts[arg].priority, 0, 3);
-        case B::AutoDeg: return at(autoDegrade_ ? 1 : 0, 0, 1);
-        case B::Voices: return at(pj_.parts[arg].voices, 1, isSamplerPart(arg) ? 8 : 5);
         case B::Category: return at(browseCat_, 0, browseCatCount() - 1);
         case B::BrowsePart: case B::FxPart: return at(part_, 0, kParts - 1);
         case B::Scroll: case B::Scroll3: return at(browseIdx_, 0, browseCount() > 0 ? browseCount() - 1 : 0);
@@ -590,7 +374,6 @@ float Ui::knobPlace(int enc, float* stop) {
 
 void Ui::apply(const Bind& bd, int d) {
     Lane& ln = lane();
-    Step& st = ln.st[cursor_];
     const int sg = signOf(d);
     const int arg = bd.arg;
     if (ModeController* mc = controller()) if (mc->apply(bd, d)) return;
@@ -615,16 +398,6 @@ void Ui::apply(const Bind& bd, int d) {
             ln.k = (uint8_t)clampi(ln.k + sg, 0, ln.n);
             if (ln.k) ln.eu = 1;   // an emptied lane: hits bring the rhythm back
             break;
-        case B::Rotate: ln.r = (uint8_t)mod(ln.r + sg, ln.n); break;
-        case B::Note:
-        case B::Pitch: st.note = (int8_t)clampi(st.note + sg, -24, 24); break;
-        case B::TrNote: trackerMove(d, false); break;
-        case B::TrOctave: trackerMove(sg, true); break;
-        case B::TrInScale: trScale_ = d > 0; break;
-        case B::Velocity: st.vel = (uint8_t)clampi(st.vel + d, 1, 127); break;
-        case B::GateB: st.gate = (uint8_t)clampi(st.gate + d, 1, 127); break;
-        case B::Prob: st.prob = (uint8_t)clampi(st.prob + d, 0, 100); break;
-        case B::StepSample: pickTurn(pickFor(PickStep), sg); break;
         case B::RecSource: if (recSess_.status().state != REC_TAKING && recSess_.status().state != REC_ARMED) { recSess_.settings().source = sg > 0 ? 1 : 0; recSess_.listen(true); } break;
         case B::RecGain: recSess_.settings().gain = (uint8_t)clampi(recSess_.settings().gain + sg, 0, 15); recSess_.listen(true); break;
         case B::RecCapture: recSess_.settings().autoCapture = sg > 0 ? 1 : 0; break;
@@ -633,122 +406,6 @@ void Ui::apply(const Bind& bd, int d) {
         case B::RecMonitor: recSess_.settings().monitor = (uint8_t)clampi(recSess_.settings().monitor + d, 0, 127); recSess_.listen(true); break;
         case B::RecStopB: recSess_.settings().stop = (uint8_t)clampi(recSess_.settings().stop + sg, 0, kRecStopChoices - 1); break;
         case B::RecRoom: return;
-        case B::StepSlice: {
-            const uint8_t key = lockKey(PG_SLC, SLC_SLICE);
-            const SliceMap* m = findSlices(pj_, st.lockValue(lockKey(PG_SMP, 0), ln.sample()));
-            const int v = clampi(st.lockValue(key, 0) + sg, 0, m ? m->count : kSlices);
-            if (v == 0) st.removeLock(key);
-            else if (!st.setLock(key, (int16_t)v)) say("A STEP HOLDS 8 LOCKS");
-            else if (m) sv_.auditionSlice(m->sample, v - 1);
-            lockEdited_ = true;
-            break;
-        }
-        case B::SliceSel: case B::SliceMove: case B::SlicePitch: case B::SliceLevel: case B::SliceRev: case B::SliceOn: case B::SliceSplit: case B::SliceMerge: {
-            SliceMap* m = const_cast<SliceMap*>(shownSlices());
-            if (!m) return;
-            sliceSel_ = clampi(sliceSel_, 0, m->count - 1);
-            if (bd.id == B::SliceSel) {
-                sliceSel_ = clampi(sliceSel_ + sg, 0, m->count - 1);
-                sv_.auditionSlice(m->sample, sliceSel_);
-                break;
-            }
-            if ((bd.id == B::SliceSplit || bd.id == B::SliceMerge) && d < 0) return;
-            SliceMap e = *m;   // edited outside the hold: the audio is held only for the copy
-            Slice& s = e.s[sliceSel_];
-            switch (bd.id) {
-                case B::SliceMove: {
-                    const int64_t lo = sliceSel_ > 0 ? (int64_t)e.s[sliceSel_ - 1].start + 16 : 0;
-                    const int64_t hi = (sliceSel_ + 1 < e.count ? (int64_t)e.s[sliceSel_ + 1].start : (int64_t)e.frames) - 16;
-                    if (lo > hi) return;
-                    const int64_t want = (int64_t)s.start + (int64_t)d * (int64_t)(e.frames / 4000 + 1);
-                    s.start = (uint32_t)(want < lo ? lo : want > hi ? hi : want);
-                    break;
-                }
-                case B::SlicePitch: s.pitch = (int8_t)clampi(s.pitch + sg, -24, 24); break;
-                case B::SliceLevel: s.level = (uint8_t)clampi(s.level + d, 0, 127); break;
-                case B::SliceRev: s.flags = (uint8_t)(d > 0 ? s.flags | SLICE_REVERSE : s.flags & ~SLICE_REVERSE); break;
-                case B::SliceOn: s.flags = (uint8_t)(d < 0 ? s.flags | SLICE_MUTED : s.flags & ~SLICE_MUTED); break;
-                case B::SliceSplit: {
-                    const SampleItem* it = e.sample < lib_.count ? &lib_.items[e.sample] : nullptr;
-                    if (!splitSlice(e, sliceSel_, it && it->data && it->length == e.frames ? it->data : nullptr)) { say(e.count >= kSlices ? "A SAMPLE HOLDS 32 SLICES" : "THIS SLICE IS TOO SHORT TO SPLIT"); return; }
-                    break;
-                }
-                default:
-                    if (!mergeSlice(e, sliceSel_)) return;
-                    --sliceSel_;
-                    break;
-            }
-            rememberSlices(*m, false);
-            sv_.holdAudio(true);   // the sequencer and the hits read the table
-            *m = e;
-            sv_.holdAudio(false);
-            if (bd.id != B::SliceMove) sv_.auditionSlice(m->sample, sliceSel_);
-            break;
-        }
-        case B::ArpB: ln.arp.mode = (uint8_t)clampi(ln.arp.mode + sg, 0, kArpModeCount - 1); break;
-        case B::ArpRate: ln.arp.rate = (uint8_t)clampi(ln.arp.rate + sg, 0, kArpRateCount - 1); break;
-        case B::ArpOct: ln.arp.oct = (uint8_t)clampi(ln.arp.oct + sg, 1, 4); break;
-        case B::ArpGate: ln.arp.gate = (uint8_t)clampi(ln.arp.gate + d, 5, 100); break;
-        case B::ChordB: st.chord = (uint8_t)clampi(st.chord + sg, 0, kChordCount - 1); break;
-        case B::Inv: st.inv = (uint8_t)clampi(st.inv + sg, 0, 3); break;
-        case B::Voicing: st.spread = d > 0 ? 1 : 0; break;
-        case B::Strum: st.strum = (uint8_t)clampi(st.strum + sg * 4, 0, 120); break;
-        case B::Param: {
-            const int page = page_;
-            const ParamDef& p = pageDef(page).p[arg];
-            if (p.unit == Unit::Sample) { pickTurn(pickFor(PickPage), sg); break; }
-            const int lo = paramMin(page, arg), hi = paramMax(page, arg);
-            if (hi == lo || (p.name[0] == '-' && p.name[1] == 0)) return;
-            const int step = (p.list || p.unit == Unit::Sample || hi - lo <= 24) ? sg : d;
-            Step* lk = lockStep();
-            const uint8_t key = lockKey(page, arg);
-            if (p.unit == Unit::Wave && !lk) {   // WAVE walks through the basic waves, then the banks the card has (a bank's file is loaded when it is picked)
-                int16_t& v = pageValue(page, arg);
-                int nv = v;
-                for (int k = 0; k < (d < 0 ? -d : d); ++k) nv = stepWave(nv, d);
-                v = (int16_t)nv;
-                sv_.wavesChanged();
-                break;
-            }
-            if (lk) {
-                const bool lockable = !(page == PG_GLOB || p.unit == Unit::Wave || (p.name[0] == '-' && p.name[1] == 0) || (page == PG_SLC && arg != SLC_SLICE && arg != SLC_RANDOM && arg != SLC_REVRND) || (page == PG_LOOP && arg != LP_XFADE));
-                if (!lockable) { say("NOT LOCKABLE"); return; }
-                const int val = lk->lockValue(key, pageValue(page, arg));
-                int nv = clampi(val + step, lo, hi);
-                if (!isSamplerPart(part_)) {
-                    Text t;
-                    nv = lockedValue(pj_, part_, key, nv, *lk, t);
-                    if (!t.empty()) say(t.c_str());
-                }
-                if (!lk->setLock(key, (int16_t)nv)) say("A STEP HOLDS 8 LOCKS");
-                lockEdited_ = true;
-            } else {
-                int16_t& v = pageValue(page, arg);
-                const int before = v;
-                v = (int16_t)clampi(v + step, lo, hi);
-                if (page == PG_GLOB && arg == 4) for (Part& q : pj_.parts) q.pages[PG_GLOB][4] = v;   // (the project's, shown on every part)
-                if (page == PG_SMP || page == PG_LOOP) loopKnobAt_ = sv_.nowMs();
-                if (page == PG_LOOP && arg == LP_AUTO && v != before && v != AUTO_OFF)   // a search measures how alike the ends are: the fade made to use that
-                    pattern().lanes[curLaneIndex()].smpParam(PG_LOOP, LP_CURVE) = CURVE_MATCH;
-                if (page == PG_SLC && (arg == SLC_SENS || arg == SLC_GRID)) { sliceCutFor_ = pattern().lanes[curLaneIndex()].sample(); sliceCutAt_ = sv_.nowMs(); }
-                if (page == PG_SLC && arg == SLC_MODE) {
-                    Lane& sl = pattern().lanes[curLaneIndex()];
-                    const int si = sl.sample();
-                    if (si >= 0 && si < lib_.count && v != SLICE_OFF && before == SLICE_OFF) sl.smpParam(PG_SLC, SLC_BEATS) = (int16_t)guessBeats(lib_.items[si].length, lib_.items[si].rate, pj_.bpm);   // turned on: how long is this loop?
-                    refreshSlices();
-                }
-                if (!isSamplerPart(part_) && (page == PG_FLT1 || page == PG_FLT2) && (arg == 0 || (page == PG_FLT2 && arg == 5))) {
-                    Text t;
-                    if (enforceHeavy(pj_, part_, page, arg, t)) say(t.c_str());
-                }
-            }
-            break;
-        }
-        case B::Prio: pj_.parts[arg].priority = (uint8_t)clampi(pj_.parts[arg].priority + sg, 0, 3); break;
-        case B::AutoDeg: autoDegrade_ = d > 0; sv_.setAutoDegrade(autoDegrade_); break;
-        case B::MixLevel: pj_.parts[arg].level = (uint8_t)clampi(pj_.parts[arg].level + d, 0, 127); break;
-        case B::Master: pj_.master = (uint8_t)clampi(pj_.master + d, 0, 127); break;
-        case B::Voices: pj_.parts[arg].voices = (uint8_t)clampi(pj_.parts[arg].voices + sg, 1, isSamplerPart(arg) ? 8 : 5); break;
         case B::Category: browseCatMove(sg); break;
         case B::SvCursor: saveCur_ = clampi(saveCur_ + sg, 0, kPresetNameMax - 1); saveArmUntil_ = 0; break;
         case B::SvChar: saveStepChar(d); break;
@@ -820,7 +477,7 @@ void Ui::apply(const Bind& bd, int d) {
 void Ui::turn(int enc, int detents) {
     if (enc < 0 || enc >= 8 || detents == 0 || exportSess_.running()) return;
     settle();
-    trackerNoTap();
+    stepMode_.noTap();
     clearDown_ = false;
     deleteAsked_ = -1;
     Bind b[8];
@@ -855,7 +512,7 @@ void Ui::turn(int enc, int detents) {
         }
         held_.edited = true;
     }
-    if (tracker()) trackerTouch(b[enc].id);
+    if (tracker()) stepMode_.touch(b[enc].id);
     apply(b[enc], detents * coarse);
     dirty();
 }
@@ -1076,7 +733,7 @@ void Ui::keyDown(Key k) {
         return;
     }
     settle();
-    trackerNoTap();
+    stepMode_.noTap();
     clearDown_ = false;
     if (k != Key::Clear) deleteAsked_ = -1;
     if (k == Key::Lane) { laneDown_ = true; laneDownAt_ = sv_.nowMs(); }
@@ -1095,7 +752,7 @@ void Ui::keyDown(Key k) {
 
 void Ui::keyUp(Key k) {
     if (k == Key::Lane) laneDown_ = false;
-    if (k == Key::Ok) trackerOkUp();
+    if (k == Key::Ok) stepMode_.okUp();
     if (k == Key::Clear) clearDown_ = false;
     if (k == Key::Shift) { shift_ = false; dirty(); }
     if (k == Key::Fill && tp_.fill) { tp_.fill = 0; dirty(); }
@@ -1118,7 +775,6 @@ void Ui::pressKey(Key k) {
         }
     }
     if (ModeController* mc = controller()) if (mc->key(k)) return;   // the mode's own keys; the rest do the same in every mode
-    if (tracker() && trackerKey(k)) return;
     switch (k) {
         case Key::Play: {
             if (tp_.playing) { stop(); break; }
@@ -1129,26 +785,13 @@ void Ui::pressKey(Key k) {
             break;
         }
         case Key::Stop: stop(); tp_.shownStep = -1; dirty(); break;
-        case Key::StepK:
-            if (mode_ == Mode::Step) {
-                stepSub_ = (stepSub_ + 1) % 3;
-                if (stepSub_ == 2) trackerEnter();
-                say(stepSub_ == 2 ? "STEP 3/3: TRACKER" : stepSub_ ? (isSamplerPart(ln.part) ? "STEP 2/3: SAMPLE PER STEP" : "STEP 2/3: CHORD AND ARP") : "STEP 1/3: NOTE DATA");
-            } else setMode(Mode::Step);
-            break;
+        case Key::StepK: setMode(Mode::Step); break;   // (in STEP: StepMode::key)
         case Key::Lane: if (shift_) setMode(Mode::Play); else goBack(); break;
         case Key::File:
             if (mode_ == Mode::Browse) goBack();
             else { browseOpen(); setMode(Mode::Browse); }
             break;
-        case Key::Mixer:
-            if (mode_ == Mode::Mixer) {
-                static const char* const kViews[4] = {"MIXER 1/4: LEVELS", "MIXER 2/4: VOICES", "MIXER 3/4: PRIORITY", "MIXER 4/4: CPU AND DEGRADE"};
-                mixSub_ = (mixSub_ + 1) % 4;
-                say(kViews[mixSub_]);
-            }
-            else setMode(Mode::Mixer);
-            break;
+        case Key::Mixer: setMode(Mode::Mixer); break;   // (in MIXER: MixerMode::key)
         case Key::Info: setMode(Mode::ProjectM); break;   // (in PROJECT: ProjectMode::key)
         case Key::SongK: setMode(Mode::Song); break;      // (in SONG: SongMode::key)
         case Key::Spare:   // the bottom-left key: the effects. Again: the next of its six views
@@ -1188,12 +831,7 @@ void Ui::pressKey(Key k) {
                     break;
                 }
                 if (isSamplerPart(part_) && target != PG_GLOB && !partHasLane(part_)) { say("NO LANE PLAYS THIS PART: GIVE IT ONE WITH PLAYED BY"); break; }
-                if (target == PG_SLC && mode_ == Mode::Sound && page_ == PG_SLC && !sliceEdit_ && !lockOn_) {   // the key again: the slices one by one
-                    sliceEdit_ = true;
-                    say("SLICE EDIT: ONE SLICE AT A TIME");
-                    break;
-                }
-                sliceEdit_ = false;
+                if (soundMode_.pageKey(target)) break;   // the SLICE key again: the slices one by one
                 if (mode_ == Mode::Sound && page_ == target) { goBack(); break; }   // pressing the page you are on goes back
                 setMode(Mode::Sound, target);
                 break;
@@ -1203,14 +841,8 @@ void Ui::pressKey(Key k) {
         // on a screen with a list (SONG rows, BROWSE, PROJECT card slots) up/down move through the list; elsewhere they pick a lane
         case Key::Up: if (!listMove(-1)) selectLane((sel_ + 9) % kLanes); break;
         case Key::Down: if (!listMove(1)) selectLane((sel_ + 1) % kLanes); break;
-        case Key::Left:
-            if (mode_ == Mode::Browse) { browseCatStep(-1); break; }
-            if (mode_ == Mode::Step) { cursor_ = (cursor_ + ln.n - 1) % ln.n; stepPage_ = cursor_ / 8; dirty(); }
-            break;
-        case Key::Right:
-            if (mode_ == Mode::Browse) { browseCatStep(1); break; }
-            if (mode_ == Mode::Step) { cursor_ = (cursor_ + 1) % ln.n; stepPage_ = cursor_ / 8; dirty(); }
-            break;
+        case Key::Left: if (mode_ == Mode::Browse) browseCatStep(-1); break;    // (in STEP: StepMode::key)
+        case Key::Right: if (mode_ == Mode::Browse) browseCatStep(1); break;
         case Key::Ok: okKey(); break;
         case Key::Add: addKey(); break;
         case Key::Mute: {
@@ -1384,7 +1016,7 @@ void Ui::clearKey() {
         say(t.c_str());
         return;
     }
-    if (tracker()) { trackerClear(); return; }
+    if (tracker()) { stepMode_.clear(); return; }
     Lane& ln = lane();
     const uint32_t now = sv_.nowMs();
     clearDown_ = (mode_ == Mode::Play || mode_ == Mode::Step) && !held_.on && !laneDown_;   // the hold: where the lanes are on show, with no other key down
@@ -1634,7 +1266,7 @@ void Ui::undo() {
     // what the panel keeps beside the project goes back with it
     switch (u.kind) {
         case UndoStack::Kind::Slices:
-            if (r.sliced) sliceSel_ = clampi(sliceSel_, 0, r.sliced->count > 0 ? r.sliced->count - 1 : 0);
+            if (r.sliced) soundMode_.fixSel(r.sliced->count);
             break;
         case UndoStack::Kind::PartPages: loaded_[u.part] = u.i16b; break;
         case UndoStack::Kind::LaneSample: browser_.clearLaneFolder(u.lane); break;
@@ -1699,7 +1331,7 @@ void Ui::layerDown(int i) {
     clearDown_ = false;
     deleteAsked_ = -1;
     if (mode_ == Mode::Save) return;
-    if (tracker()) { trackerLayerDown(i); return; }
+    if (tracker()) { stepMode_.layerDown(i); return; }
     const bool lockedSound = lockOn_ && (mode_ == Mode::Sound || mode_ == Mode::Fx) && i < 8;
     if (!lockedSound && (mode_ != Mode::Step || i >= 8)) { pressLayer(i); return; }
     const int idx = stepPage_ * 8 + i;
@@ -2015,7 +1647,7 @@ bool Ui::cutSlices(Lane& l, int smp, bool asked) {
     sv_.holdAudio(true);
     *to = fresh;
     sv_.holdAudio(false);
-    sliceSel_ = 0;
+    soundMode_.resetSel();
     if (&l != &pattern().lanes[curLaneIndex()]) return true;
     Text t;
     const int beats = kSliceBeats[clampi(l.smpParam(PG_SLC, SLC_BEATS), 0, kSliceBeatChoices - 1)];
