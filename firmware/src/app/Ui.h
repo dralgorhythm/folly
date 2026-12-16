@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "app/Cell.h"
+#include "app/CardSlots.h"
 #include "app/Clipboard.h"
 #include "app/CostBridge.h"
 #include "app/ExportSession.h"
@@ -56,7 +57,7 @@ constexpr int kNoSlot = -128;   // Ui::loadedSlot: what is in memory was not loa
 
 class Ui {
    public:
-    Ui(Project& pj, Transport& tp, const SampleLib& lib, Services& sv) : pj_(pj), tp_(tp), lib_(lib), sv_(sv), browser_(lib, sv), recSess_(sv), exportSess_(sv) { syncLoaded(); }
+    Ui(Project& pj, Transport& tp, const SampleLib& lib, Services& sv) : pj_(pj), tp_(tp), lib_(lib), sv_(sv), cardSlots_(sv), browser_(lib, sv), recSess_(sv), exportSess_(sv) { syncLoaded(); }
 
     // ---- input (main loop)
     // For the debug hook (board/DebugHook.h): put `part` on screen, find preset `id` in the BROWSE list and load it, as OK does. False if there is
@@ -183,8 +184,8 @@ class Ui {
 
     void say(const char* msg);           // a toast
     // the card's slots as last read (after boot, a save, a load, an undo); the PROJECT screen draws from this, not from the card
-    bool slotInfo(int slot, SlotInfo& out);
-    void refreshCard();
+    bool slotInfo(int slot, SlotInfo& out) { return cardSlots_.info(slot, out); }
+    void refreshCard() { cardSlots_.refresh(); }
     void dirty() { ++rev_; }
 
    private:
@@ -241,7 +242,6 @@ class Ui {
     void deleteSlot();
     void exportSong();
     void loaded();
-    void refreshSlot(int i);
     void clearKey();
     void emptyPattern();
     void copyKey();
@@ -322,12 +322,10 @@ class Ui {
     int lastShown_ = -1;
     uint32_t lastLive_ = 0, lastIdle_ = 0, busyUntil_[kParts] = {};
     int lastDegrade_ = 0;
-    SlotInfo slots_[kCardSlots];
-    bool slotHas_[kCardSlots] = {};
-    bool cardRead_ = false;
 
     // clipboards and the undo's storage (big: the board allocates the Ui in SDRAM)
     Clipboard clip_;
+    CardSlots cardSlots_;       // the card's slots as last read (the PROJECT screen draws from it)
     SampleBrowser browser_;     // the sample knobs: folder memory, the cell, the audition debounce
     RecordSession recSess_;     // the REC screen: settings, the take, the meter
     ExportSession exportSess_;  // EXPORT on PROJECT: song, kind, the render running

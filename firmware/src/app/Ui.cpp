@@ -371,7 +371,7 @@ void Ui::describe(const Bind& bd, int i, Cell& c) {
             }
             c.label.add("CARD SLOT");
             c.value.num(slot_ + 1);
-            if (!slotInfo(slot_, si)) c.value.add(" EMPTY");
+            if (!cardSlots_.info(slot_, si)) c.value.add(" EMPTY");
             break;
         }
         case B::StepSample:
@@ -1683,7 +1683,7 @@ void Ui::loadSlot() {
     const int i = slot_;
     SlotInfo si;
     Text t;
-    if (i >= 0 && !slotInfo(i, si)) {
+    if (i >= 0 && !cardSlots_.info(i, si)) {
         t.add("SLOT ").num(i + 1).add(" IS EMPTY" DOT "SHIFT + OK SAVES HERE");
         say(t.c_str());
         return;
@@ -1758,7 +1758,7 @@ void Ui::saveSlot() {
     const int i = slot_;
     if (i < 0) { say("A FACTORY PROJECT STAYS AS IT IS" DOT "PICK A CARD SLOT"); return; }
     SlotInfo prev;
-    const bool had = slotInfo(i, prev);
+    const bool had = cardSlots_.info(i, prev);
     Str<16> name;
     if (had) name.add(prev.name);
     else if (loadedSlot_ < 0 && loadedSlot_ != kNoSlot) name.add(pj_.name);   // a factory project keeps its name in its first slot
@@ -1773,7 +1773,7 @@ void Ui::saveSlot() {
         return;
     }
     loadedSlot_ = i;
-    refreshSlot(i);
+    cardSlots_.refresh(i);
     Str<40> lab;
     lab.add("SAVE TO SLOT ").num(i + 1);
     undo_.cardSave(lab.c_str(), i);
@@ -1791,7 +1791,7 @@ void Ui::deleteSlot() {
     SlotInfo si;
     Text t;
     const uint32_t now = sv_.nowMs();
-    if (!slotInfo(i, si)) {
+    if (!cardSlots_.info(i, si)) {
         if (now - deleteAskedAt_ < 400) return;   // a bounce of the press that deleted: what that said stays
         t.add("SLOT ").num(i + 1).add(" IS EMPTY");
         say(t.c_str());
@@ -1828,7 +1828,7 @@ void Ui::deleteSlot() {
         say(t.c_str());
         return;
     }
-    refreshSlot(i);
+    cardSlots_.refresh(i);
     const int8_t wasLoaded = (int8_t)loadedSlot_;
     if (loadedSlot_ == i) loadedSlot_ = kNoSlot;   // what is in memory stays, and no longer has a place on the card
     t.add("SLOT ").num(i + 1).add(" DELETED");
@@ -1850,23 +1850,6 @@ void Ui::deleteSlot() {
         t.add(DOT "NO UNDO");
     }
     say(t.c_str());
-}
-
-// One slot, after a change to it: thirty slots are not read again for that
-void Ui::refreshSlot(int i) {
-    slotHas_[i] = sv_.slotInfo(i, slots_[i]);
-}
-
-void Ui::refreshCard() {
-    for (int i = 0; i < kCardSlots; ++i) slotHas_[i] = sv_.slotInfo(i, slots_[i]);
-    cardRead_ = true;
-}
-
-bool Ui::slotInfo(int i, SlotInfo& out) {
-    if (!cardRead_) refreshCard();
-    if (!slotHas_[i]) return false;
-    out = slots_[i];
-    return true;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -1912,8 +1895,8 @@ void Ui::undo() {
         default: break;
     }
     fixSongRow();
-    if (u.kind == UndoStack::Kind::CardSave || u.kind == UndoStack::Kind::SlotDelete) refreshSlot(u.idx);
-    if (loadedSlot_ >= 0 && !slotHas_[loadedSlot_]) loadedSlot_ = kNoSlot;   // an undo can lead to a slot that has since gone
+    if (u.kind == UndoStack::Kind::CardSave || u.kind == UndoStack::Kind::SlotDelete) cardSlots_.refresh(u.idx);
+    if (loadedSlot_ >= 0 && !cardSlots_.has(loadedSlot_)) loadedSlot_ = kNoSlot;   // an undo can lead to a slot that has since gone
     Text t;
     if (r.done) {
         t.add("UNDONE: ").add(u.label.c_str());
