@@ -195,9 +195,13 @@ void StepMode::layerDown(int i) {
     ui_.held_.tracker = true;
 }
 
-void StepMode::touch(B id) {
-    switch (id) {
-        case B::Velocity: case B::GateB: case B::Prob: case B::ChordB: case B::Inv: case B::StepSample: case B::StepSlice:
+void StepMode::touch(const Bind& bd) {
+    if (bd.id == B::Table) {   // a field knob that edits the step says so in its row
+        if (bindDesc(bd.bd).flags & BF_STEP_EDIT) begin();
+        return;
+    }
+    switch (bd.id) {
+        case B::StepSample: case B::StepSlice:
             begin();
             break;
         case B::Folder:   // the folder knob moves the knob's place, nothing is picked: the popover shows it

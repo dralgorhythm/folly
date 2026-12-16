@@ -196,7 +196,7 @@ class Ui {
 
    private:
     // ---- the binding table: what each knob does in this mode. Every mode has a controller (modes/) that answers for itself; the knobs several modes share
-    // (TEMPO, SWING, ROOT, FOLDER, LENGTH, HITS) are the one switch left in Ui.cpp. (B and Bind: modes/ModeController.h)
+    // (ROOT, FOLDER, LENGTH, HITS) are the one switch left in Ui.cpp; the knobs that only turn a number are rows of a table (app/Binding.h, Bindings.cpp).
     friend class PlayMode;
     friend class SongMode;
     friend class ProjectMode;
@@ -211,6 +211,7 @@ class Ui {
     const ModeController& controller() const;
     void finishCell(int i, Cell& c) const;
     void bindings(Bind out[8]) const;
+    BindCtx bindCtx(const Bind& b);   // what a field binding (Binding.h) reaches
     void describe(const Bind& b, int i, Cell& c);
     void apply(const Bind& b, int d);
 

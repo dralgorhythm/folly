@@ -181,6 +181,10 @@ delete the arm. This removes the parallel switches of 2.2 incrementally.
    co-located with `ParamDef` — `{label, min/max accessor, apply fn}`. This extends the existing
    table-driven approach to the UI layer, collapses the clamp-edit boilerplate, and removes the
    parallel parameter description.
+   **Done (#14):** `app/Binding.h` + `app/Bindings.cpp` hold a descriptor table (`kBindDescs`, 33 rows: label, field reference, min/max
+   (or a `hiFn`), flags, bar, optional `show`/`after` hooks). `Ui::describe`/`apply`/`knobPlace` and the tracker's `touch` look a
+   field binding up (`B::Table` + `Bind::bd`) instead of switching on it; the clamp-edit is written once (`bindApply`). The `B`
+   enum fell from 88 values to 55 (the genuinely bespoke ones + the `Table` marker). Golden images unchanged.
 
 ### Phase 4 — web shell (optional, low priority)
 Factor `app.js`'s `S` into small modules (engine transport, audio graph, export, pattern player,

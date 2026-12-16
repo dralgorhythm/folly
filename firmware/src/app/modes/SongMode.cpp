@@ -34,8 +34,8 @@ static void fmtClock(Text& out, double sec) {
 }
 
 void SongMode::bindings(Bind b[8]) const {
-    auto set = [&](int i, B id) { b[i].id = id; };
-    set(0, B::SongSel); set(1, B::SongRowB); set(2, B::SongPat); set(3, B::SongRep);
+    auto set = [&](int i, auto id, int arg = 0) { b[i] = Bind::of(id, arg); };
+    set(0, B::SongSel); set(1, B::SongRowB); set(2, BD::SongPat); set(3, BD::SongRep);
     set(4, B::SongEnd); set(5, B::SongLen); set(6, B::SongTime);
 }
 
@@ -46,23 +46,12 @@ void SongMode::fix() {
 
 bool SongMode::describe(const Bind& bd, int, Cell& c) {
     Song& so = ui_.song();
-    SongRow* r = so.nRows ? &so.rows[clampi(row_, 0, so.nRows - 1)] : nullptr;
     switch (bd.id) {
         case B::SongSel: c.label.add("SONG"); c.value.add("SONG ").num(ui_.tp_.songIdx + 1); return true;
         case B::SongRowB:
             c.label.add("ROW");
             if (so.nRows) c.value.num(row_ + 1).ch('/').num(so.nRows); else c.value.add(ENDASH);
             c.dis = !so.nRows;
-            return true;
-        case B::SongPat:
-            c.label.add("PATTERN");
-            if (r) c.value.ch('P').num(r->pat + 1); else c.value.add(ENDASH);
-            c.dis = !r;
-            return true;
-        case B::SongRep:
-            c.label.add("REPEATS");
-            if (r) c.value.ch('x').num(r->rep); else c.value.add(ENDASH);
-            c.dis = !r;
             return true;
         case B::SongEnd: c.label.add("AT THE END"); c.value.add(so.loop ? "LOOP" : "STOP"); return true;
         case B::SongLen: c.label.add("LENGTH"); jsNum16(c.value, ui_.songBars(so)); c.value.add(ui_.songBars(so) == 1 ? " bar" : " bars"); c.ro = true; return true;
@@ -81,8 +70,6 @@ bool SongMode::apply(const Bind& bd, int d) {
             row_ = 0;
             return true;
         case B::SongRowB: row_ = clampi(row_ + sg, 0, so.nRows > 0 ? so.nRows - 1 : 0); return true;
-        case B::SongPat: if (so.nRows) { SongRow& r = so.rows[row_]; r.pat = (uint8_t)clampi(r.pat + sg, 0, kPatterns - 1); } return true;
-        case B::SongRep: if (so.nRows) { SongRow& r = so.rows[row_]; r.rep = (uint8_t)clampi(r.rep + sg, 1, 16); } return true;
         case B::SongEnd: so.loop = d < 0 ? 1 : 0; return true;
         default: return false;
     }
@@ -93,8 +80,6 @@ bool SongMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     switch (bd.id) {
         case B::SongSel: value = ui_.tp_.songIdx; lo = 0; hi = kSongs - 1; return true;
         case B::SongRowB: value = row_; lo = 0; hi = so.nRows > 0 ? so.nRows - 1 : 0; return true;
-        case B::SongPat: if (!so.nRows) return false; value = so.rows[row_].pat; lo = 0; hi = kPatterns - 1; return true;
-        case B::SongRep: if (!so.nRows) return false; value = so.rows[row_].rep; lo = 1; hi = 16; return true;
         case B::SongEnd: value = so.loop ? 0 : 1; lo = 0; hi = 1; return true;
         default: return false;
     }

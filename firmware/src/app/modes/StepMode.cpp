@@ -7,25 +7,25 @@ namespace app {
 void StepMode::bindings(Bind b[8]) const {
     const Lane& ln = ui_.lane();
     const bool smp = ui_.isSamplerPart(ln.part);
-    auto set = [&](int i, B id, int arg = 0) { b[i].id = id; b[i].arg = (int8_t)arg; };
+    auto set = [&](int i, auto id, int arg = 0) { b[i] = Bind::of(id, arg); };
     if (sub_ == 2) {
-        set(0, B::Velocity); set(1, B::GateB); set(2, B::Prob);
+        set(0, BD::Velocity); set(1, BD::Gate); set(2, BD::Prob);
         set(4, B::TrNote); set(5, B::TrOctave);
-        if (!smp) { set(3, B::TrInScale); set(6, B::ChordB); set(7, B::Inv); }
+        if (!smp) { set(3, B::TrInScale); set(6, BD::Chord); set(7, BD::Inversion); }
         else {
             set(6, B::StepSample);
             if (ln.smpParam(PG_SLC, SLC_MODE) != SLICE_OFF) set(7, B::StepSlice);
         }
     } else if (sub_ == 1 && smp) {
         // a drum lane's second view: the sample per step (a sample lock, SMP:0)
-        set(0, B::Root, 1); set(4, B::StepSample); set(5, B::Pitch); set(6, B::Velocity); set(7, B::Prob);
+        set(0, B::Root, 1); set(4, B::StepSample); set(5, BD::Pitch); set(6, BD::Velocity); set(7, BD::Prob);
         if (ln.smpParam(PG_SLC, SLC_MODE) != SLICE_OFF) set(1, B::StepSlice);
     } else if (sub_ == 1) {
-        set(0, B::ArpB); set(1, B::ArpRate); set(2, B::ArpOct); set(3, B::ArpGate);
-        set(4, B::ChordB); set(5, B::Inv); set(6, B::Voicing); set(7, B::Strum);
+        set(0, BD::ArpMode); set(1, BD::ArpRate); set(2, BD::ArpOct); set(3, BD::ArpGate);
+        set(4, BD::Chord); set(5, BD::Inversion); set(6, BD::Voicing); set(7, BD::Strum);
     } else {
-        set(0, B::Root); set(1, B::Length); set(2, B::Hits); set(3, B::Rotate);
-        set(4, B::Note); set(5, B::Velocity); set(6, B::GateB); set(7, B::Prob);
+        set(0, B::Root); set(1, B::Length); set(2, B::Hits); set(3, BD::Rotate);
+        set(4, BD::Note); set(5, BD::Velocity); set(6, BD::Gate); set(7, BD::Prob);
     }
 }
 
@@ -35,14 +35,6 @@ bool StepMode::describe(const Bind& bd, int, Cell& c) {
     const Step& st = ln.st[ui_.cursor_];
     const bool smp = ui_.isSamplerPart(ln.part);
     switch (bd.id) {
-        case B::Rotate: c.label.add("ROTATE"); c.value.num(ln.r); return true;
-        case B::Note:
-            c.label.add(smp ? "PITCH" : "NOTE");
-            c.value.sgn(st.note);
-            if (smp) c.value.add(" st");
-            else noteName(c.dest, scaleNote(ln.root + st.note, pj.key, pj.scale));
-            return true;
-        case B::Pitch: c.label.add("PITCH"); c.value.sgn(st.note); return true;
         case B::TrNote: {
             const int n = note();
             c.label.add(smp ? "PITCH" : "NOTE");
@@ -61,9 +53,6 @@ bool StepMode::describe(const Bind& bd, int, Cell& c) {
             return true;
         }
         case B::TrInScale: c.label.add("IN SCALE"); c.value.add(ui_.inScale() ? "ON" : "OFF"); c.dis = pj.scale == 0; return true;
-        case B::Velocity: c.label.add("VELOCITY"); c.value.num(st.vel); c.bar = st.vel / 127.0f; return true;
-        case B::GateB: c.label.add("GATE"); c.value.fixed(st.gate / 32.0, 2); c.bar = st.gate / 127.0f; return true;
-        case B::Prob: c.label.add("PROB"); c.value.num(st.prob).ch('%'); c.bar = st.prob / 100.0f; return true;
         case B::StepSample:
             ui_.browser_.cell(ui_.pickFor(Ui::PickStep), c);
             c.col = kPartHex[ln.part];
@@ -76,17 +65,6 @@ bool StepMode::describe(const Bind& bd, int, Cell& c) {
             c.col = kPartHex[ln.part];
             return true;
         }
-        case B::ArpB: c.label.add("ARP"); c.value.add(kArpModes[ln.arp.mode]); return true;
-        case B::ArpRate: c.label.add("ARP RATE"); c.value.ch('x').num(kArpRates[ln.arp.rate]); c.dis = ln.arp.mode == 0; return true;
-        case B::ArpOct: c.label.add("ARP OCT"); c.value.num(ln.arp.oct); c.dis = ln.arp.mode == 0; return true;
-        case B::ArpGate: c.label.add("ARP GATE"); c.value.num(ln.arp.gate).ch('%'); c.bar = ln.arp.gate / 100.0f; c.dis = ln.arp.mode == 0; return true;
-        case B::ChordB: c.label.add("CHORD"); c.value.add(kChords[st.chord].name); return true;
-        case B::Inv: c.label.add("INVERSION"); c.value.num(st.inv); c.dis = st.chord == 0; return true;
-        case B::Voicing: c.label.add("VOICING"); c.value.add(st.spread ? "OPEN" : "CLOSE"); c.dis = st.chord == 0; return true;
-        case B::Strum:
-            c.label.add("STRUM"); c.value.num(st.strum).add(" ms"); c.bar = st.strum / 120.0f;
-            c.dis = st.chord == 0 || ln.arp.mode > 0;
-            return true;
         default: return false;
     }
 }
@@ -96,15 +74,9 @@ bool StepMode::apply(const Bind& bd, int d) {
     Step& st = ln.st[ui_.cursor_];
     const int sg = signOf(d);
     switch (bd.id) {
-        case B::Rotate: ln.r = (uint8_t)mod(ln.r + sg, ln.n); return true;
-        case B::Note:
-        case B::Pitch: st.note = (int8_t)clampi(st.note + sg, -24, 24); return true;
         case B::TrNote: move(d, false); return true;
         case B::TrOctave: move(sg, true); return true;
         case B::TrInScale: scale_ = d > 0; return true;
-        case B::Velocity: st.vel = (uint8_t)clampi(st.vel + d, 1, 127); return true;
-        case B::GateB: st.gate = (uint8_t)clampi(st.gate + d, 1, 127); return true;
-        case B::Prob: st.prob = (uint8_t)clampi(st.prob + d, 0, 100); return true;
         case B::StepSample: ui_.pickTurn(ui_.pickFor(Ui::PickStep), sg); return true;
         case B::StepSlice: {
             const uint8_t key = lockKey(PG_SLC, SLC_SLICE);
@@ -116,14 +88,6 @@ bool StepMode::apply(const Bind& bd, int d) {
             ui_.lockEdited_ = true;
             return true;
         }
-        case B::ArpB: ln.arp.mode = (uint8_t)clampi(ln.arp.mode + sg, 0, kArpModeCount - 1); return true;
-        case B::ArpRate: ln.arp.rate = (uint8_t)clampi(ln.arp.rate + sg, 0, kArpRateCount - 1); return true;
-        case B::ArpOct: ln.arp.oct = (uint8_t)clampi(ln.arp.oct + sg, 1, 4); return true;
-        case B::ArpGate: ln.arp.gate = (uint8_t)clampi(ln.arp.gate + d, 5, 100); return true;
-        case B::ChordB: st.chord = (uint8_t)clampi(st.chord + sg, 0, kChordCount - 1); return true;
-        case B::Inv: st.inv = (uint8_t)clampi(st.inv + sg, 0, 3); return true;
-        case B::Voicing: st.spread = d > 0 ? 1 : 0; return true;
-        case B::Strum: st.strum = (uint8_t)clampi(st.strum + sg * 4, 0, 120); return true;
         default: return false;
     }
 }
@@ -132,8 +96,6 @@ bool StepMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     const Lane& ln = ui_.lane();
     const Step& st = ln.st[ui_.cursor_];
     switch (bd.id) {
-        case B::Rotate: value = ln.r; lo = 0; hi = ln.n - 1; return true;
-        case B::Note: case B::Pitch: value = st.note; lo = -24; hi = 24; return true;
         case B::TrNote: case B::TrOctave: value = note(); lo = -24; hi = 24; return true;
         case B::TrInScale: value = scale_ ? 1 : 0; lo = 0; hi = 1; return true;
         case B::StepSlice: {
@@ -141,12 +103,6 @@ bool StepMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
             value = st.lockValue(lockKey(PG_SLC, SLC_SLICE), 0); lo = 0; hi = m ? m->count : kSlices;
             return true;
         }
-        case B::ArpB: value = ln.arp.mode; lo = 0; hi = kArpModeCount - 1; return true;
-        case B::ArpRate: value = ln.arp.rate; lo = 0; hi = kArpRateCount - 1; return true;
-        case B::ArpOct: value = ln.arp.oct; lo = 1; hi = 4; return true;
-        case B::ChordB: value = st.chord; lo = 0; hi = kChordCount - 1; return true;
-        case B::Inv: value = st.inv; lo = 0; hi = 3; return true;
-        case B::Voicing: value = st.spread ? 1 : 0; lo = 0; hi = 1; return true;
         default: return false;
     }
 }

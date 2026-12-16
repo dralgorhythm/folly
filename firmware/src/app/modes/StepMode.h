@@ -39,7 +39,7 @@ class StepMode final : public ModeController {
     void noTap() { if (okDown_) okUsed_ = true; }     // anything done while OK is down makes it no tap
     void clear();                                     // CLEAR on the tracker: the step goes
     void layerDown(int i);                            // a layer key is a lane here
-    void touch(B id);                                 // a knob is about to edit the cursor's step
+    void touch(const Bind& bd);                                 // a knob is about to edit the cursor's step
 
    private:
     void enter();                                     // STEP pressed into the view: the row of the step the editor was on
