@@ -1,0 +1,183 @@
+#include "app/modes/FxMode.h"
+
+#include "app/Ui.h"
+
+namespace app {
+
+#define DOT " \xC2\xB7 "      // " · "
+#define RING "\xE2\x97\x8B"  // "○", the CLEAR key as it is printed
+
+void FxMode::bindings(Bind b[8]) const {
+    auto set = [&](int i, B id, int arg = 0) { b[i].id = id; b[i].arg = (int8_t)arg; };
+    if (view_ == FX_SENDS) { set(0, B::FxPart); for (int i = 0; i < kSendsUsed; ++i) set(1 + i, B::FxParam, i); return; }
+    for (int i = 0; i < kFxParams; ++i) set(i, B::FxParam, i);
+}
+
+void FxMode::fix() {
+    if (!(ui_.lockOn_ && ui_.mode_ == Mode::Fx)) return;
+    ui_.part_ = ui_.pattern().lanes[ui_.lockLane_].part;
+    if (view_ != FX_SENDS && view_ != FX_AMP) view_ = FX_SENDS;
+}
+
+// whether any part sends to effect `e` (0 delay, 1 reverb, 2 chorus) in the project's own settings
+bool FxMode::sendUsedElsewhere(int e) const {
+    for (int p = 0; p < kParts; ++p) if (ui_.pj_.fx.send[p][e] > 0) return true;
+    return false;
+}
+
+bool FxMode::describe(const Bind& bd, int, Cell& c) {
+    const Project& pj = ui_.pj_;
+    switch (bd.id) {
+        case B::FxPart:
+            c.label.add("PART"); c.value.add(kPartName[ui_.part_]).add(ui_.isSamplerPart(ui_.part_) ? " SAMPLER" : " SYNTH"); c.col = kPartHex[ui_.part_];
+            c.dis = ui_.lockOn_;
+            return true;
+        case B::FxParam: {
+            const FxParamDef& d = fxDef(view_, bd.arg);
+            const int fp = ui_.lockOn_ ? ui_.pattern().lanes[ui_.lockLane_].part : ui_.part_;   // a step's lock is for its lane's part
+            const int16_t* vals = fxValues(pj.fx, view_, fp);
+            Step* lk = ui_.lockStep();
+            const int lkey = fxLockKey(view_, bd.arg);
+            const bool locked = lk && lkey >= 0 && lk->hasLock((uint8_t)lkey);
+            const int v = locked ? lk->lockValue((uint8_t)lkey, 0) : vals[bd.arg];
+            c.label.add(d.name);
+            formatFx(c.value, d, v);
+            c.bar = d.list ? (d.nList > 1 ? (float)v / (float)(d.nList - 1) : 0.0f) : v / 127.0f;
+            if (view_ == FX_AMP) c.col = kPartHex[fp];
+            c.lock = locked;
+            if (lk && lkey < 0) c.dis = true;                                   // a lock holds only a part's sends and amp knobs
+            if (lk && view_ == FX_AMP && vals[0] == 0) c.dis = true;            // an amp that is off has nothing to lock
+            // the delay's TIME only counts when MODE is FREE: otherwise the tempo sets it
+            if (view_ == FX_DELAY && bd.arg == 1 && vals[0] != 0) {   // (turning it says why nothing happens: see Ui::turn)
+                c.dis = true;
+                c.value.clear();
+                c.value.fixed(delayMs(vals[0], vals[1], pj.bpm), 0).add(" ms");
+            }
+            return true;
+        }
+        default: return false;
+    }
+}
+
+bool FxMode::apply(const Bind& bd, int d) {
+    const int sg = signOf(d);
+    const int arg = bd.arg;
+    switch (bd.id) {
+        case B::FxPart:
+            ui_.part_ = clampi(ui_.part_ + sg, 0, kParts - 1);
+            for (int i = 0; i < kLanes; ++i) if (ui_.pattern().lanes[i].part == ui_.part_) { ui_.sel_ = i; break; }
+            return true;
+        case B::FxParam: {
+            Project& pj = ui_.pj_;
+            const FxParamDef& fd = fxDef(view_, arg);
+            const int hi = fxMax(fd);
+            const int step = (fd.list || hi <= 24) ? sg : d;
+            if (Step* lk = ui_.lockStep()) {   // the step's own: held for the step, then the part's value is back
+                const int lkey = fxLockKey(view_, arg);
+                if (lkey < 0) return true;
+                const int fp = ui_.pattern().lanes[ui_.lockLane_].part;
+                const int16_t* base = fxValues(pj.fx, view_, fp);
+                const bool first = !lk->hasLock((uint8_t)lkey);
+                const int val = lk->lockValue((uint8_t)lkey, base[arg]);
+                if (!lk->setLock((uint8_t)lkey, (int16_t)clampi(val + step, 0, hi))) ui_.say("A STEP HOLDS 8 LOCKS");
+                else if (first && view_ == FX_SENDS && !sendUsedElsewhere(arg)) ui_.say("NOTHING ELSE SENDS TO THIS EFFECT" DOT "ITS CPU IS NOT IN THE BUDGET");
+                ui_.lockEdited_ = true;
+                return true;
+            }
+            int16_t* vals = fxValues(pj.fx, view_, ui_.part_);
+            vals[arg] = (int16_t)clampi(vals[arg] + step, 0, hi);
+            return true;
+        }
+        default: return false;
+    }
+}
+
+bool FxMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
+    if (bd.id != B::FxPart) return false;
+    value = ui_.part_; lo = 0; hi = kParts - 1;
+    return true;
+}
+
+bool FxMode::gap(const Bind& bd, float& g) const {
+    if (bd.id != B::FxParam) return false;
+    const FxParamDef& d = fxDef(view_, bd.arg);
+    g = d.list && d.nList > 1 ? 1.0f / (float)(d.nList - 1) : 0.0f;
+    return true;
+}
+
+// FX has no lane work of its own: ADD, COPY, PASTE and OK do nothing here. UP and DOWN walk the views, CLEAR resets the one on show.
+bool FxMode::key(Key k) {
+    switch (k) {
+        case Key::Spare: cycleView(); return true;
+        case Key::Up: case Key::Down: {
+            if (ui_.lockOn_) view_ = view_ == FX_SENDS ? FX_AMP : FX_SENDS;   // a lock: only SENDS and AMP
+            else view_ = clampi(view_ + (k == Key::Up ? -1 : 1), 0, FX_VIEWS - 1);
+            ui_.dirty();
+            return true;
+        }
+        case Key::PartK:
+            if (!ui_.lockOn_) return false;
+            ui_.say("A STEP LOCK IS FOR THE LANE'S OWN PART");
+            return true;
+        case Key::Ok: case Key::Add: case Key::Copy: case Key::Paste: return true;
+        case Key::Clear:
+            if (ui_.shift_ || ui_.lockOn_) return false;   // (SHIFT + CLEAR is the undo; a lock clears its own)
+            reset();
+            return true;
+        default: return false;
+    }
+}
+
+// CLEAR puts the view's settings (the part's, for AMP and SENDS) back to their defaults (undoable)
+void FxMode::reset() {
+    Project& pj = ui_.pj_;
+    FxSettings def;
+    defaultFx(def);
+    const int n = view_ == FX_SENDS ? kSendsUsed : kFxParams;
+    int16_t* v = fxValues(pj.fx, view_, ui_.part_);
+    const int16_t* d = fxValues(def, view_, ui_.part_);
+    bool same = true;
+    for (int i = 0; i < n; ++i) same = same && v[i] == d[i];
+    if (same) { ui_.say("ALREADY AT THE DEFAULTS"); return; }
+    Str<40> lab;
+    lab.add(fxViewName(view_)).add(" RESET");
+    ui_.undo_.fxSnap(lab.c_str(), view_, ui_.part_, v, n);   // only what the reset replaced comes back: edits made after it stay (n: SENDS has only kSends values per part)
+    ui_.sv_.holdAudio(true);               // the effects read these in the audio interrupt: all eight change together
+    for (int i = 0; i < n; ++i) v[i] = d[i];
+    ui_.sv_.holdAudio(false);
+    Text t;
+    t.add(fxViewName(view_));
+    if (view_ == FX_AMP || view_ == FX_SENDS) t.add(" PART ").add(kPartName[ui_.part_]);
+    t.add(" BACK TO DEFAULTS" DOT "SHIFT + " RING " UNDOES");
+    ui_.say(t.c_str());
+}
+
+// a step's lock: the views of the lane's own part, SENDS and AMP
+void FxMode::lockView() {
+    if (view_ != FX_SENDS && view_ != FX_AMP) view_ = FX_SENDS;
+    ui_.part_ = ui_.pattern().lanes[ui_.lockLane_].part;
+}
+
+void FxMode::cycleView() {
+    if (ui_.lockOn_) {
+        view_ = view_ == FX_SENDS ? FX_AMP : FX_SENDS;
+        lockView();
+    } else {
+        view_ = (view_ + 1) % FX_VIEWS;
+    }
+    announce();
+}
+
+void FxMode::entered() {
+    if (ui_.lockOn_) lockView();
+    announce();
+}
+
+void FxMode::announce() {
+    Text t;
+    t.add("FX ").num(view_ + 1).add("/").num(FX_VIEWS).add(": ").add(fxViewName(view_));
+    ui_.say(t.c_str());
+    ui_.dirty();
+}
+
+}  // namespace app

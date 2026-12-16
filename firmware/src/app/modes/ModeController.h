@@ -12,9 +12,8 @@
 // A controller owns only its own view-state (the SONG row, PROJECT's sub-view...) and reaches the project, the transport and the panel's shared state
 // through Ui, which befriends it. Ui stays the shell: the active mode, SHIFT, undo, toasts and the keys that do the same in every mode.
 //
-// Migration is by strangler: a mode with a controller is routed to it, a mode without one still goes through Ui's switches (see Ui::controller()). The
-// calls that can be shared return false for "not mine": Ui then goes on to its own switch, which holds what several modes use (TEMPO is on PLAY and
-// on PROJECT, ROOT and LENGTH on PLAY and on STEP).
+// Every mode has a controller. The calls that several modes share return false for "not mine": Ui then goes on to its own shared switch, which holds what
+// more than one mode uses (TEMPO is on PLAY and on PROJECT, ROOT and LENGTH on PLAY and on STEP).
 namespace app {
 
 class Ui;

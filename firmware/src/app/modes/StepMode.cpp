@@ -168,6 +168,7 @@ bool StepMode::key(Key k) {
     if (ui_.tracker() && trackerKey(k)) return true;
     switch (k) {
         case Key::StepK: cycleView(); return true;
+        case Key::Ok: { Step& st = ui_.lane().st[ui_.cursor_]; st.ov = !st.ov; ui_.dirty(); return true; }   // (the tracker's OK is trackerKey's)
         case Key::Left: ui_.cursor_ = (ui_.cursor_ + ui_.lane().n - 1) % ui_.lane().n; ui_.stepPage_ = ui_.cursor_ / 8; ui_.dirty(); return true;
         case Key::Right: ui_.cursor_ = (ui_.cursor_ + 1) % ui_.lane().n; ui_.stepPage_ = ui_.cursor_ / 8; ui_.dirty(); return true;
         default: return false;

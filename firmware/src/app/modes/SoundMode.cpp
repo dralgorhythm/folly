@@ -219,6 +219,12 @@ bool SoundMode::apply(const Bind& bd, int d) {
     }
 }
 
+bool SoundMode::key(Key k) {
+    if (k != Key::Ok || !ui_.shift_) return false;
+    ui_.saveMode_.open();
+    return true;
+}
+
 bool SoundMode::gap(const Bind& bd, float& g) const {
     if (bd.id != B::Param) return false;
     const int page = ui_.page_, arg = bd.arg;
