@@ -232,7 +232,7 @@ const KEYBOARD_HELP = "<b>Keyboard</b>: <kbd>1</kbd>..<kbd>0</kbd> layer keys, <
   "<kbd>R</kbd> rec <kbd>M</kbd> mute <kbd>F</kbd> fill <kbd>S</kbd> step <kbd>C</kbd> copy <kbd>P</kbd> paste <kbd>L</kbd> lane <kbd>I</kbd> project <kbd>O</kbd> song <kbd>X</kbd> fx <kbd>B</kbd> file <kbd>N</kbd> part <kbd>E</kbd> mixer; " +
   "sound pages <kbd>Q</kbd> osc1 <kbd>W</kbd> osc2 <kbd>T</kbd> sub <kbd>A</kbd> flt1 <kbd>D</kbd> flt2 <kbd>G</kbd> grit <kbd>H</kbd> amp <kbd>J</kbd> mod <kbd>K</kbd> glob. " +
   "<b>In the tracker</b> the letters are a piano: <kbd>A</kbd> to <kbd>K</kbd> with <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> for the black keys write a note and go down a row, <kbd>Z</kbd> <kbd>X</kbd> an octave; hold <kbd>Enter</kbd> and use the arrows to move a note; <kbd>L</kbd> leaves";
-// The tracker on a computer keyboard: the bench's piano (app.js PIANO), a key a note on the cursor's step and then a row down. It goes in through the firmware's own OK and NOTE knob
+// The tracker on a computer keyboard: the bench's piano (app-bench.js PIANO), a key a note on the cursor's step and then a row down. It goes in through the firmware's own OK and NOTE knob
 // (wb_tracker_note), so this is only a faster way of pressing them. C is the C of the lane's root; a sampler lane's is its pitch 0.
 const TRACKER_PIANO = { a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, j: 11, k: 12 };
 let plateNow = null, pianoOctave = 0;
