@@ -10,6 +10,7 @@
 #include "app/SampleLib.h"
 #include "app/Services.h"
 #include "app/ToastCenter.h"
+#include "app/UndoStack.h"
 
 // The panel's behaviour: modes, the eight knob bindings, the keys, p-locks, undo, toasts. A port of the mockup's S object, bindings(),
 // pressKey(), layerDown()/layerUp() and their helpers; the toasts say the same words. It edits the Project in place and talks to the
@@ -285,19 +286,7 @@ class Ui {
     void saveRecord(PresetRecord& rec) const;
     bool sendUsedElsewhere(int e) const;
 
-    // ---- undo: one level, for the actions that throw work away (SHIFT + CLEAR)
-    enum class U : uint8_t { None, LaneClear, LaneSnap, PatternSnap, SongSnap, SongRow, PartPages, LaneSample, StepSample, PartType, ProjectSnap, SlotDelete, CardSave, FxSnap, Slices, StepSnap };
-    struct Undo {
-        U kind = U::None;
-        Str<40> label;
-        uint8_t pat = 0, lane = 0, part = 0, idx = 0;
-        uint8_t eu = 0, ov[kMaxSteps] = {};
-        int16_t i16a = 0;
-        int8_t i8a = 0, i8b = 0;
-        int16_t i16b = 0;
-        SongRow row = {};
-    };
-    void remember(U kind, const char* label);
+    // ---- undo: one level, for the actions that throw work away (SHIFT + CLEAR); the engine is UndoStack, the panel's own state is put straight here
     void undo();
 
     Project& pj_;
@@ -320,12 +309,11 @@ class Ui {
     bool trScale_ = false;      // IN SCALE (not in the project: it is how you are working, not what the song is)
     int8_t trStop_ = 0;
     int8_t trLast_[kLanes] = {};   // the last note entered on each lane (lanes have roots of their own)
-    Step undoStep_ = {};
     bool laneDown_ = false;     // the L key is held: a long hold goes home from wherever the player is
     uint32_t laneDownAt_ = 0;
     bool clearDown_ = false;    // CLEAR on a lane is held, nothing else has been touched: a long hold empties the pattern
     uint32_t clearDownAt_ = 0;
-    Undo clearFrom_;            // what the press that started the hold took (kind None: nothing), and on which pattern
+    UndoStack::Entry clearFrom_;           // what the press that started the hold took (kind None: nothing), and on which pattern
     struct Held { bool on = false; int i = 0, idx = 0; bool latch = false, edited = false, lng = false; uint32_t at = 0; bool tracker = false; } held_;   // tracker: `i` is a lane, and it holds one cell
     uint32_t lastClear_ = 0;
     bool hasClearPress_ = false;
@@ -364,19 +352,14 @@ class Ui {
     bool slotHas_[kCardSlots] = {};
     bool cardRead_ = false;
 
-    // clipboards and undo storage (big: the board allocates the Ui in SDRAM)
+    // clipboards and the undo's storage (big: the board allocates the Ui in SDRAM)
     Lane clip_;
     bool hasClip_ = false;
     Pattern clipPat_;
     bool hasClipPat_ = false;
     Song clipSong_;
     bool hasClipSong_ = false;
-    Undo undo_;
-    Lane undoLane_;
-    Pattern undoPattern_;
-    Song undoSong_;
-    FxSettings undoFxAll_;                 // the effects as they were before a preset was loaded
-    FxSettings postFx_;                    // ... and as the load left them (undo gives back only what has not been edited since)
+    UndoStack undo_;
     bool sliceEdit_ = false;
     int sliceSel_ = 0;
     int sliceCutFor_ = -1;     // the sample whose SENS or GRID moved: cut anew when the knob has stopped
@@ -388,10 +371,6 @@ class Ui {
     bool recDropAsked_ = false;    // REC on a finished take has said it would drop it
     uint32_t lastRec_ = 0;
     uint32_t loopKnobAt_ = 0;  // the last turn of a knob that moves a loop
-    SliceMap undoSlices_ = {};
-    int16_t undoFxVals_[kFxParams] = {};   // the values a reset replaced (undo_.idx: the view, undo_.part: the part)
-    int16_t undoPages_[kSynthPages][kParamsPerPage];
-    Project* undoProject_ = nullptr;     // a whole project (load, a deleted slot): allocated on first use
 
     Ladder ladder_;
     uint32_t ladderSig_ = 0;
