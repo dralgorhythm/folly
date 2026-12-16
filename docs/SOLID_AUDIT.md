@@ -185,6 +185,9 @@ delete the arm. This removes the parallel switches of 2.2 incrementally.
 ### Phase 4 — web shell (optional, low priority)
 Factor `app.js`'s `S` into small modules (engine transport, audio graph, export, pattern player,
 DOM) once/if it grows.
+**Done:** `app.js` is now a small composition root over `app-engine.js` (worker + ring), `app-audio.js`,
+`app-export.js`, `app-player.js`, `app-library.js`, `app-verdicts.js`, `app-panel.js`, `app-lessons.js` and
+`app-bench.js`; there is no shared `S` (`window.Nemesis` is the narrow face `learn.js` and `web/test` use).
 
 ---
 

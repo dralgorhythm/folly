@@ -214,7 +214,7 @@ async function plateIntact(name) {
   ok(await ev(`getComputedStyle(document.querySelector("#plate .bar.l")).position === "absolute" && getComputedStyle(document.querySelector("#plate .bar.l")).backgroundColor === "rgba(0, 0, 0, 0)"`), name + ": the plate's level bars are as style.css draws them");
   ok(await ev(`(() => { const w = document.querySelector("#panelWrap"); return w.scrollWidth <= w.clientWidth; })()`), name + ": the panel fits, with nothing to scroll sideways");
 }
-async function frames() { await until("typeof S !== 'undefined' && S.ready && !!S.worker", 20000, "the engine"); await ev(`(window.__st = null, S.worker.addEventListener("message", (e) => { if (e.data.ev === "frame") window.__st = e.data.state; }), 1)`); await until("window.__st !== null", 8000, "the first frame"); }
+async function frames() { await until("typeof Nemesis !== 'undefined' && Nemesis.ready && !!Nemesis.worker", 20000, "the engine"); await ev(`(window.__st = null, Nemesis.worker.addEventListener("message", (e) => { if (e.data.ev === "frame") window.__st = e.data.state; }), 1)`); await until("window.__st !== null", 8000, "the first frame"); }
 const PLAYING = 4, BPM = 30;
 const LESSON_TITLES = ["First sound", "Lanes and parts", "Your first beat", "Choosing sounds", "Shaping a sound", "Melody", "P-locks", "Tracker", "Slices", "Sample loops", "Recording", "Effects", "Mixing and CPU", "Patterns and songs", "Projects", "Exporting"];
 async function onlinePage() {
@@ -226,7 +226,7 @@ async function onlinePage() {
   ok(await ev(`[window.__st[20], window.__st[21], window.__st[22]].every((v) => v === -1)`), "online: it boots as the hardware does, with no preset forced onto a part");
   await shot("online_laptop");
   await click("#start");
-  await until("S.started", 6000, "the audio to start");
+  await until("Nemesis.started", 6000, "the audio to start");
   await until(`/LEAN/.test(document.querySelector("#engNow").textContent)`, 3000, "the lean voice, as on the board");
   ok(await ev(`[...document.querySelectorAll("#plate .key")].length`) === 42, "online: the panel has its keys");
   await plateIntact("online");
@@ -319,14 +319,14 @@ async function exportPanel() {
   await goto("online.html");
   await frames();
   await click("#start");
-  await until("S.started", 6000, "the audio to start");
+  await until("Nemesis.started", 6000, "the audio to start");
   for (let i = 0; i < 3; ++i) { await click(plateSel("PROJECT")); await sleep(150); }
   await until(`window.__st[80] === 2`, 3000, "PROJECT's third view");
   const made = async (name, n, press = true) => {
-    const was = await ev(`(S.exports || []).length`);
+    const was = await ev(`Nemesis.exports.length`);
     if (press) await click(plateSel("OK"));
-    await until(`(S.exports || []).length >= ${was + n}`, 60000, name);
-    return (await ev(`JSON.parse(JSON.stringify(S.exports))`)).slice(was);
+    await until(`Nemesis.exports.length >= ${was + n}`, 60000, name);
+    return (await ev(`JSON.parse(JSON.stringify(Nemesis.exports))`)).slice(was);
   };
   const wav = await made("a song to a WAV", 1);
   ok(wav[0].name === "Song 1.wav" && wav[0].size > 500000, "export: a WAV comes to the browser: " + JSON.stringify(wav));
@@ -578,13 +578,13 @@ async function lessonByHand(i, how) {
   await until(`document.querySelectorAll("#lesson ol button").length === ${LESSON_TITLES.length}`, 3000, "the level select after " + name);
 }
 
-// the old page, moved: the preset list and the panel on its tab still work on the same app.js
+// the old page, moved: the preset list and the panel on its tab still work on the same app script
 async function benchPage() {
   await viewport(1400, 950);
   await goto("bench.html");
-  await until("typeof S !== 'undefined' && S.ready && document.querySelectorAll('.row-p').length >= 197", 20000, "the bench's preset list");
+  await until("typeof Nemesis !== 'undefined' && Nemesis.ready && document.querySelectorAll('.row-p').length >= 197", 20000, "the bench's preset list");
   await click(".row-p:nth-child(3)");
-  await until(`S.sel === 2`, 3000, "the preset that was clicked to be selected");
+  await until(`Nemesis.selected === 2`, 3000, "the preset that was clicked to be selected");
   await click('.tab[data-tab="panel"]');
   await frames();
   await click('[aria-label="PLAY"]');

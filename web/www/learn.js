@@ -1,6 +1,6 @@
 "use strict";
 // The Learn tab: lessons beside the real panel. A lesson is a list of steps; a step lights one control and waits until the firmware's own state (wb_state, read with every
-// screen frame) shows it was done. Nothing here simulates the Drumboy: each lesson starts from a Drumboy as it boots (freshDrumboy), then its `project` is keyed in on the panel.
+// screen frame) shows it was done. Nothing here simulates the Drumboy: each lesson starts from a Drumboy as it boots (Nemesis.freshDrumboy, app.js), then its `project` is keyed in on the panel.
 const MODE = { Play: 0, Step: 1, Sound: 2, Mixer: 3, Browse: 4, Project: 5, Song: 6, Fx: 7, Save: 8, Record: 9 };
 const PAGE = { OSC1: 0, OSC2: 1, SUB: 2, FLT1: 3, FLT2: 4, GRIT: 5, AMP: 6, MOD: 7, GLOB: 8, SMP: 9, SFLT: 10, SAMP: 11, SLC: 12, LOOP: 13 };
 const readState = (a) => ({ mode: a[0], part: a[1], lane: a[2], page: a[3], playing: a[4], step: a[5], pattern: a[6], shift: a[7], fxView: a[8], stepPage: a[9],
@@ -396,8 +396,8 @@ window.Learn = (() => {
     window.plateUnshift();               // (the firmware is about to be replaced: a SHIFT left clicked goes with it)
     lesson = i; index = 0; at = null; last = null; started = false;
     box().innerHTML = `<div class="kicker">Lesson ${i + 1}</div><h2>${LESSONS[i].title}</h2><p class="why">Starting a fresh Nemesis…</p>`;
-    await startAudio();   // (it talks to the worker: before the worker is replaced, not during)
-    await freshDrumboy();
+    await Nemesis.startAudio();   // (it talks to the worker: before the worker is replaced, not during)
+    await Nemesis.freshDrumboy();
     if (me !== gen) return;
     await keyIn(LESSONS[i].project);
     if (me !== gen) return;

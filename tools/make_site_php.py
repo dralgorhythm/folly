@@ -23,7 +23,7 @@ path = os.path.join(folder, "site.js")
 text = open(path, encoding="utf-8").read()
 open(path, "w", encoding="utf-8").write(links(text))
 
-for name in ("app.js", "preset-hear.js"):
+for name in ("app-engine.js", "preset-hear.js"):
     path = os.path.join(folder, name)
     text = open(path, encoding="utf-8").read()
     assert 'new Worker("engine-worker.js"' in text
