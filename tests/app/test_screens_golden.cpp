@@ -1,0 +1,130 @@
+// The golden-image gate for the panel's screens: every state of ScreenStates.h (all ten modes and their sub-views) drawn through the firmware's own
+// code and strip rasteriser, held against the reference images committed in tests/app/golden/.  Any difference fails: a refactor that must not
+// change a pixel (the extractions out of app::Ui) keeps this green with NO change in tests/app/golden/.
+//
+//   ctest --test-dir tests/build -R screens_golden              the gate
+//   DBOY_UPDATE_GOLDEN=1 tests/build/screens_golden_test        rewrite the references (and golden/hashes.txt): for a change that MEANS to change what
+//                                                               the screen shows. Look at the changed .pgm files in the review, and say why.
+//   tests/build/render_screens <dir> [state ...]                the same states as colour PPM files, to look at
+//
+// A reference is two things: golden/<state>.pgm, the picture in grey (P5, full size: it opens in any viewer, and a difference is located in it),
+// and a line of golden/hashes.txt, the FNV-1a of the exact RGB565 frame (so a change of colour alone, with the same grey, fails too).
+// On a failure the picture drawn is written as golden_actual/<state>.pgm (in the working directory) beside the reference's name, with how many
+// pixels differ and where.
+// The states are the host's: the library of content/presets, HostServices' clock and dice. Floating point is the host compiler's (clang, the
+// default build): regenerate on another compiler or CPU only if it changes a pixel, and say so.
+#include <stdio.h>
+#include <stdlib.h>
+#include <sys/stat.h>
+
+#include <map>
+
+#include "ScreenStates.h"
+
+static int checks = 0, fails = 0;
+static void ok(bool c, const std::string& m) {
+    ++checks;
+    if (!c) { ++fails; printf("FAIL %s\n", m.c_str()); }
+}
+
+static uint64_t fnv1a(const std::vector<uint16_t>& fb) {
+    uint64_t h = 1469598103934665603ull;
+    for (uint16_t p : fb) { h ^= p & 0xFF; h *= 1099511628211ull; h ^= p >> 8; h *= 1099511628211ull; }
+    return h;
+}
+
+// RGB565 to grey (Rec. 601 weights, in integers: the same everywhere)
+static std::vector<uint8_t> grey(const std::vector<uint16_t>& fb) {
+    std::vector<uint8_t> g(fb.size());
+    for (size_t i = 0; i < fb.size(); ++i) {
+        const int p = fb[i], r = ((p >> 11) & 31) * 255 / 31, gr = ((p >> 5) & 63) * 255 / 63, b = (p & 31) * 255 / 31;
+        g[i] = (uint8_t)((r * 299 + gr * 587 + b * 114) / 1000);
+    }
+    return g;
+}
+
+static bool writePgm(const std::string& path, const std::vector<uint8_t>& g) {
+    FILE* f = fopen(path.c_str(), "wb");
+    if (!f) return false;
+    fprintf(f, "P5\n%d %d\n255\n", gfx::kWidth, gfx::kHeight);
+    const bool done = fwrite(g.data(), 1, g.size(), f) == g.size();
+    return fclose(f) == 0 && done;
+}
+
+static bool readPgm(const std::string& path, std::vector<uint8_t>& g) {
+    FILE* f = fopen(path.c_str(), "rb");
+    if (!f) return false;
+    int w = 0, h = 0, max = 0;
+    bool good = fscanf(f, "P5 %d %d %d", &w, &h, &max) == 3 && w == gfx::kWidth && h == gfx::kHeight && max == 255;
+    if (good) {
+        fgetc(f);
+        g.resize((size_t)w * h);
+        good = fread(g.data(), 1, g.size(), f) == g.size();
+    }
+    fclose(f);
+    return good;
+}
+
+static std::map<std::string, uint64_t> readHashes(const std::string& path) {
+    std::map<std::string, uint64_t> m;
+    FILE* f = fopen(path.c_str(), "r");
+    if (!f) return m;
+    char name[128];
+    unsigned long long h;
+    while (fscanf(f, "%127s %llx", name, &h) == 2) m[name] = h;
+    fclose(f);
+    return m;
+}
+
+int main() {
+    const std::string dir = DBOY_GOLDEN_DIR;
+    const bool update = getenv("DBOY_UPDATE_GOLDEN") && *getenv("DBOY_UPDATE_GOLDEN") && *getenv("DBOY_UPDATE_GOLDEN") != '0';
+    shippedPresets();   // the library, as the card would give it
+
+    const std::map<std::string, uint64_t> want = readHashes(dir + "/hashes.txt");
+    std::map<std::string, uint64_t> have;
+    std::vector<uint16_t> fb;
+    for (const auto& [name, setup] : screenStates()) {
+        ok(!have.count(name), name + ": the state's name is used once");
+        const size_t used = renderScreen(name, setup, fb);
+        ok(used != (size_t)-1, name + ": the display list fits");
+        const std::vector<uint8_t> g = grey(fb);
+        have[name] = fnv1a(fb);
+        if (update) { ok(writePgm(dir + "/" + name + ".pgm", g), name + ": reference written"); continue; }
+
+        std::vector<uint8_t> ref;
+        if (!readPgm(dir + "/" + name + ".pgm", ref)) { ok(false, name + ".pgm is not in tests/app/golden (or is not a " + std::to_string(gfx::kWidth) + "x" + std::to_string(gfx::kHeight) + " P5): DBOY_UPDATE_GOLDEN=1 writes it"); continue; }
+        size_t wrong = 0;
+        int x0 = gfx::kWidth, y0 = gfx::kHeight, x1 = -1, y1 = -1;
+        for (int y = 0; y < gfx::kHeight; ++y)
+            for (int x = 0; x < gfx::kWidth; ++x)
+                if (g[(size_t)y * gfx::kWidth + x] != ref[(size_t)y * gfx::kWidth + x]) {
+                    ++wrong;
+                    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+                }
+        const auto it = want.find(name);
+        if (wrong) {
+            ok(false, name + ": " + std::to_string(wrong) + " pixels differ from its reference, in x " + std::to_string(x0) + ".." + std::to_string(x1) + ", y " + std::to_string(y0) + ".." + std::to_string(y1));
+            mkdir("golden_actual", 0755);
+            writePgm("golden_actual/" + name + ".pgm", g);
+        } else {
+            ok(it != want.end() && it->second == have[name], name + ": the picture is the same in grey, but a colour differs (hash)");
+        }
+    }
+
+    if (update) {
+        FILE* f = fopen((dir + "/hashes.txt").c_str(), "w");
+        ok(f != nullptr, "hashes.txt written");
+        if (f) {
+            for (const auto& [name, h] : have) fprintf(f, "%s %016llx\n", name.c_str(), (unsigned long long)h);
+            fclose(f);
+        }
+        printf("references of %zu screens written to %s\n", have.size(), dir.c_str());
+    } else {
+        // no reference without a state (a renamed or removed state would leave its picture behind)
+        for (const auto& [name, h] : want) ok(have.count(name), name + " is in golden/hashes.txt but is no state of ScreenStates.h: delete it (or DBOY_UPDATE_GOLDEN=1 rewrites the list)");
+        for (const auto& [name, h] : have) ok(want.count(name), name + " has no line in golden/hashes.txt: DBOY_UPDATE_GOLDEN=1");
+    }
+    printf("%zu screens, %d of %d checks failed\n", have.size(), fails, checks);
+    return fails ? 1 : 0;
+}
