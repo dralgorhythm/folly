@@ -132,6 +132,7 @@ add_test(NAME card_slots COMMAND card_slots_test)
 add_executable(panel_modes_test app/test_panel_modes.cpp ../firmware/src/app/Panel.cpp ../firmware/src/app/Bindings.cpp
     ../firmware/src/app/modes/PlayMode.cpp ../firmware/src/app/modes/SongMode.cpp ../firmware/src/app/modes/StepMode.cpp ../firmware/src/app/modes/StepTracker.cpp
     ../firmware/src/app/modes/MixerMode.cpp ../firmware/src/app/modes/RecordMode.cpp
+    ../firmware/src/app/modes/SoundMode.cpp ../firmware/src/app/modes/BrowseMode.cpp ../firmware/src/app/modes/SaveMode.cpp ../firmware/src/app/modes/FxMode.cpp ../firmware/src/app/modes/ProjectMode.cpp
     ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp
     ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp)
 target_include_directories(panel_modes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
