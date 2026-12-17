@@ -260,7 +260,7 @@ void Ui::turn(int enc, int detents) {
     if (ps.mode == Mode::Save) saveMode_.touch();
     const int coarse = ps.shift ? 6 : 1;
     // hold + turn: edits the held step, never toggles it; an open lock moves to it first, so the turn goes into the held step's lock
-    if (ps.held.on && (ps.mode == Mode::Step || ((ps.mode == Mode::Sound || ps.mode == Mode::Fx) && ps.lockOn))) {
+    if (ps.held.on && (ps.mode == Mode::Step || (PanelState::modeLocksOnPages(ps.mode) && ps.lockOn))) {
         if (!ps.held.edited) {
             ps.cursor = ps.held.idx;
             if (ps.lockOn) ps.moveLock(tp_.pat, ps.sel, ps.held.idx);
@@ -277,7 +277,7 @@ void Ui::turn(int enc, int detents) {
 
 void Ui::setMode(Mode m, int page) {
     if (ps.mode == Mode::Record && m != Mode::Record) recordMode_.leave();
-    if (m != Mode::Sound && m != Mode::Step && m != Mode::Fx) ps.closeLock();
+    if (!PanelState::modeHoldsLock(m)) ps.closeLock();
     const bool same = m == ps.mode && (page < 0 || page == ps.page);
     if (!same && !(ps.mode == Mode::Sound && m == Mode::Sound)) { ps.backMode = ps.mode; ps.backPage = ps.page; }
     if (m == Mode::Play) { ps.backMode = Mode::Play; ps.backPage = ps.page; }
@@ -291,7 +291,7 @@ void Ui::goBack() {
     Mode bm = Mode::Play;
     int bp = ps.page;
     if (ps.backMode != ps.mode) { bm = ps.backMode; bp = ps.backPage; }
-    if (bm != Mode::Sound && bm != Mode::Step && bm != Mode::Fx) ps.closeLock();
+    if (!PanelState::modeHoldsLock(bm)) ps.closeLock();
     if (ps.mode == Mode::Record && bm != Mode::Record) recordMode_.leave();
     ps.mode = bm;
     ps.page = bp;
@@ -906,7 +906,7 @@ void Ui::layerDown(int i) {
     deleteAsked_ = -1;
     if (ps.mode == Mode::Save) return;
     if (tracker()) { stepMode_.layerDown(i); return; }
-    const bool lockedSound = ps.lockOn && (ps.mode == Mode::Sound || ps.mode == Mode::Fx) && i < 8;
+    const bool lockedSound = ps.lockOn && PanelState::modeLocksOnPages(ps.mode) && i < 8;
     if (!lockedSound && (ps.mode != Mode::Step || i >= 8)) { pressLayer(i); return; }
     const int idx = ps.stepPage * 8 + i;
     if (idx >= lane().n) return;
