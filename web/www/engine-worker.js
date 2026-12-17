@@ -1,9 +1,9 @@
 // The instrument in a Web Worker: runs the WebAssembly module, keeps a ring buffer (shared with the audio worklet) filled ahead of the sound card,
 // fetches the preset library and the wavetable banks it needs, and answers the page's messages.
 importScripts(self.location.search.includes("hr=1") ? "drumboy_hr.js" : "drumboy.js");   // ?hr=1: the effects at half the sample rate
+importScripts("web-state.js");   // STATE: how many values wb_state gives (made from web/src/WebState.def)
 
 const BLOCK = 128, AHEAD = 1536;   // frames per render call; how far ahead of the sound card the ring is kept
-const STATE = 83;                  // the values wb_state gives (web_api.cpp: kStateValues)
 let M = null, hdr = null, ringL = null, ringR = null, cap = 0;
 let pL = 0, pR = 0;
 const haveBank = new Set();

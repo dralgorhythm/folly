@@ -229,6 +229,11 @@ target_include_directories(preset_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../fi
 target_compile_options(preset_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME preset COMMAND preset_test)
 # The website's preset editor: its data, made from the firmware's tables (web/www/preset-schema.js), and the firmware's word on what the editor produces (web/test/preset-edit.mjs).
+# web/www/web-state.js: the page's reading of wb_state, made from web/src/WebState.def (tools/gen_web_state.cpp; check_all.sh checks it)
+add_executable(web_state ../tools/gen_web_state.cpp)
+target_include_directories(web_state PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/../web/src)
+target_compile_options(web_state PRIVATE -Wall -Wextra -Wno-unused-parameter)
+
 add_executable(preset_schema ../tools/gen_preset_schema.cpp ../firmware/src/app/Params.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp ../firmware/src/app/SampleLib.cpp)
 target_include_directories(preset_schema PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(preset_schema PRIVATE -Wall -Wextra -Wno-unused-parameter)

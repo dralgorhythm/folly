@@ -27,6 +27,13 @@ if tests/build/preset_schema content/data/wavetables > "$tmp/schema.js"; then
 else echo "FAILED: tests/build/preset_schema"; fail=1; fi
 rm -rf "$tmp"
 
+step "the page's reading of wb_state (web/www/web-state.js is what web/src/WebState.def makes)"
+tmp=$(mktemp -d)
+if tests/build/web_state > "$tmp/ws.js"; then
+    if cmp -s "$tmp/ws.js" web/www/web-state.js; then echo "web/www/web-state.js matches web/src/WebState.def"; else echo "FAILED: web/www/web-state.js differs from WebState.def: tests/build/web_state > web/www/web-state.js"; fail=1; fi
+else echo "FAILED: tests/build/web_state"; fail=1; fi
+rm -rf "$tmp"
+
 step "preset files"
 runf "." python3 tools/prs.py check content/presets
 tmp=$(mktemp -d); cp -R content/presets "$tmp/before"

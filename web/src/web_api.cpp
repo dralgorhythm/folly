@@ -24,6 +24,7 @@
 #include "audio/Recorder.h"
 #include "audio/SongExport.h"
 #include "app/Ui.h"
+#include "WebState.h"
 #include "app/WaveLib.h"
 #include "audio/Instrument.h"
 #include "audio/WaveStore.h"
@@ -512,8 +513,8 @@ EMSCRIPTEN_KEEPALIVE uint32_t wb_layer_leds(uint32_t ms) {
     return bits;
 }
 
-constexpr int kStateValues = 83;   // (engine-worker.js reads this many)
-// What the Learn tab reads (web/www/learn.js): the firmware's own state, so a lesson moves on only when the panel really got there. kStateValues values, in the order readState expects.
+// What the Learn tab reads (web/www/learn.js): the firmware's own state, so a lesson moves on only when the panel really got there. The values and
+// their order are WebState.def's (engine-worker.js and learn.js read web-state.js, made from it); each is set here by its name.
 EMSCRIPTEN_KEEPALIVE void wb_state(int32_t* out) {
     Ui& ui = *W->ui;
     const Project& pj = *W->pj;
@@ -526,47 +527,84 @@ EMSCRIPTEN_KEEPALIVE void wb_state(int32_t* out) {
     for (int i = 0; i < kLanes; ++i) if (ui.pattern().lanes[i].mute) muted |= 1u << i;
     const Song& so = pj.songs[tp.songIdx];
     const int row = ui.songRow() < so.nRows ? ui.songRow() : 0;
-    int32_t v[kStateValues] = {(int32_t)ui.mode(), pi, ui.sel(), ui.page(), tp.playing ? 1 : 0, tp.shownStep, tp.pat, ui.shift() ? 1 : 0, ui.fxView(), ui.stepPage(),
-                     ui.cursor(), ui.browseCat(), ui.browseIdx(), (int32_t)steps, (int32_t)muted, pj.parts[pi].pages[PG_FLT1][1],
-                     ln.level, ln.n, ln.eu, ln.k, pj.parts[0].preset, pj.parts[1].preset, pj.parts[2].preset, pj.parts[0].level, pj.parts[1].level, pj.parts[2].level,
-                     pj.parts[0].voices, pj.parts[1].voices, pj.parts[2].voices, pj.master, pj.bpm, so.nRows, tp.songPlaying, row, so.rows[row].pat, so.rows[row].rep,
-                     ui.lockOpen() ? 1 : 0, ui.lockIdx(), st.nLocks, st.note, st.vel, st.gate, ui.mixSub(), ui.stepSub(),
-                     pj.fx.send[pi][0], pj.fx.send[pi][1], pj.fx.send[pi][2], pj.fx.amp[pi][0]};
-    if (ui.mode() == Mode::Sound) for (int i = 0; i < 8; ++i) v[48 + i] = ui.shownValue(ui.page(), i);
-    v[56] = pj.parts[pi].type;
-    v[57] = ln.part;
-    v[58] = ln.sample();
+    int32_t v[WS_COUNT] = {};
+    v[WS_mode] = (int32_t)ui.mode();
+    v[WS_part] = pi;
+    v[WS_lane] = ui.sel();
+    v[WS_page] = ui.page();
+    v[WS_playing] = tp.playing ? 1 : 0;
+    v[WS_step] = tp.shownStep;
+    v[WS_pattern] = tp.pat;
+    v[WS_shift] = ui.shift() ? 1 : 0;
+    v[WS_fxView] = ui.fxView();
+    v[WS_stepPage] = ui.stepPage();
+    v[WS_cursor] = ui.cursor();
+    v[WS_browseCat] = ui.browseCat();
+    v[WS_browseIdx] = ui.browseIdx();
+    v[WS_steps] = (int32_t)steps;
+    v[WS_muted] = (int32_t)muted;
+    v[WS_cutoff] = pj.parts[pi].pages[PG_FLT1][1];
+    v[WS_level] = ln.level;
+    v[WS_length] = ln.n;
+    v[WS_euclid] = ln.eu;
+    v[WS_hits] = ln.k;
+    for (int i = 0; i < 3; ++i) {   // parts A..C
+        v[WS_preset + i] = pj.parts[i].preset;
+        v[WS_partLevel + i] = pj.parts[i].level;
+        v[WS_voices + i] = pj.parts[i].voices;
+        v[WS_sends + i] = pj.fx.send[pi][i];
+    }
+    v[WS_master] = pj.master;
+    v[WS_bpm] = pj.bpm;
+    v[WS_songRows] = so.nRows;
+    v[WS_songPlaying] = tp.songPlaying;
+    v[WS_songRow] = row;
+    v[WS_rowPattern] = so.rows[row].pat;
+    v[WS_rowRepeat] = so.rows[row].rep;
+    v[WS_lockOpen] = ui.lockOpen() ? 1 : 0;
+    v[WS_lockStep] = ui.lockIdx();
+    v[WS_locks] = st.nLocks;
+    v[WS_note] = st.note;
+    v[WS_velocity] = st.vel;
+    v[WS_gate] = st.gate;
+    v[WS_mixView] = ui.mixSub();
+    v[WS_stepView] = ui.stepSub();
+    v[WS_amp] = pj.fx.amp[pi][0];
+    if (ui.mode() == Mode::Sound) for (int i = 0; i < 8; ++i) v[WS_knob + i] = ui.shownValue(ui.page(), i);
+    v[WS_partType] = pj.parts[pi].type;
+    v[WS_lanePart] = ln.part;
+    v[WS_sample] = ln.sample();
     // the lane's sample, cut and looped: what the SLICE and LOOP pages have really done
     const SliceMap* cut = findSlices(pj, ln.sample());
     const int16_t* sm = ln.smp[lanePageIndex(PG_SMP)];
     const int16_t* lp = ln.smp[lanePageIndex(PG_LOOP)];
     const LoopFit* fit = findLoopFit(pj, ln.sample(), sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(lp));
-    v[59] = cut ? cut->count : 0;
-    v[60] = ui.sliceEdit() ? 1 : 0;
-    v[61] = ui.sliceSel();
-    v[62] = st.prob;
-    v[63] = st.lockValue(lockKey(PG_SLC, SLC_SLICE), 0);
-    v[64] = fit && fit->frames == W->lib->items[ln.sample()].length ? 1 : 0;   // the search has landed (with no better points, too: the screen says which)
-    v[65] = ui.trackerRow();
-    v[66] = ui.popover() ? 1 : 0;
-    v[67] = st.chord;
-    v[68] = ln.root;
-    v[69] = isSampler(pj, ln.part) ? 1 : 0;   // (v[56] is the part on screen, and PART can leave that on another)
+    v[WS_sliceCount] = cut ? cut->count : 0;
+    v[WS_sliceEdit] = ui.sliceEdit() ? 1 : 0;
+    v[WS_sliceSel] = ui.sliceSel();
+    v[WS_prob] = st.prob;
+    v[WS_stepSlice] = st.lockValue(lockKey(PG_SLC, SLC_SLICE), 0);
+    v[WS_loopFound] = fit && fit->frames == W->lib->items[ln.sample()].length ? 1 : 0;   // the search has landed (with no better points, too: the screen says which)
+    v[WS_row] = ui.trackerRow();
+    v[WS_popover] = ui.popover() ? 1 : 0;
+    v[WS_chordType] = st.chord;
+    v[WS_root] = ln.root;
+    v[WS_laneSampler] = isSampler(pj, ln.part) ? 1 : 0;   // (WS_partType is the part on screen, and PART can leave that on another)
     const RecSettings& rs = ui.recSettings();
-    v[70] = (int32_t)W->sv.recorder.state();
-    v[71] = rs.source;
-    v[72] = rs.gain;
-    v[73] = rs.autoCapture;
-    v[74] = rs.monitor;
-    v[75] = rs.stop;
+    v[WS_rec] = (int32_t)W->sv.recorder.state();
+    v[WS_recSource] = rs.source;
+    v[WS_recGain] = rs.gain;
+    v[WS_recAuto] = rs.autoCapture;
+    v[WS_recMonitor] = rs.monitor;
+    v[WS_recStop] = rs.stop;
     SlotInfo si;
-    v[76] = ui.slot();
-    v[77] = ui.loadedSlot();
-    v[78] = ui.slot() >= 0 && ui.slotInfo(ui.slot(), si) ? 1 : 0;
-    v[79] = ui.deleteAsked();
-    v[80] = ui.projSub();
-    v[81] = W->sv.exportsDone;
-    v[82] = ui.exportKind();
+    v[WS_slot] = ui.slot();
+    v[WS_loaded] = ui.loadedSlot();
+    v[WS_slotUsed] = ui.slot() >= 0 && ui.slotInfo(ui.slot(), si) ? 1 : 0;
+    v[WS_deleteAsked] = ui.deleteAsked();
+    v[WS_projSub] = ui.projSub();
+    v[WS_exportsDone] = W->sv.exportsDone;
+    v[WS_exportKind] = ui.exportKind();
     memcpy(out, v, sizeof(v));
 }
 

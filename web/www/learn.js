@@ -1,14 +1,7 @@
 "use strict";
 // The Learn tab: lessons beside the real panel. A lesson is a list of steps; a step lights one control and waits until the firmware's own state (wb_state, read with every
 // screen frame) shows it was done. Nothing here simulates the Drumboy: each lesson starts from a Drumboy as it boots (Nemesis.freshDrumboy, app.js), then its `project` is keyed in on the panel.
-const MODE = { Play: 0, Step: 1, Sound: 2, Mixer: 3, Browse: 4, Project: 5, Song: 6, Fx: 7, Save: 8, Record: 9 };
-const PAGE = { OSC1: 0, OSC2: 1, SUB: 2, FLT1: 3, FLT2: 4, GRIT: 5, AMP: 6, MOD: 7, GLOB: 8, SMP: 9, SFLT: 10, SAMP: 11, SLC: 12, LOOP: 13 };
-const readState = (a) => ({ mode: a[0], part: a[1], lane: a[2], page: a[3], playing: a[4], step: a[5], pattern: a[6], shift: a[7], fxView: a[8], stepPage: a[9],
-  cursor: a[10], browseCat: a[11], browseIdx: a[12], steps: a[13], muted: a[14], cutoff: a[15], level: a[16], length: a[17], euclid: a[18], hits: a[19],
-  preset: a.slice(20, 23), partLevel: a.slice(23, 26), voices: a.slice(26, 29), master: a[29], bpm: a[30], songRows: a[31], songPlaying: a[32], songRow: a[33], rowPattern: a[34], rowRepeat: a[35],
-  lockOpen: a[36], lockStep: a[37], locks: a[38], note: a[39], velocity: a[40], gate: a[41], mixView: a[42], stepView: a[43], sends: a.slice(44, 47), amp: a[47], knob: a.slice(48, 56),
-  partType: a[56], lanePart: a[57], sample: a[58], sliceCount: a[59], sliceEdit: a[60], sliceSel: a[61], prob: a[62], stepSlice: a[63], loopFound: a[64], row: a[65], popover: a[66], chordType: a[67], root: a[68], laneSampler: a[69], projSub: a[80],
-  rec: a[70], recSource: a[71], recGain: a[72], recAuto: a[73], recMonitor: a[74], recStop: a[75], slot: a[76], loaded: a[77], slotUsed: a[78], deleteAsked: a[79], exportsDone: a[81], exportKind: a[82] });
+// MODE, PAGE and readState (what wb_state hands the page, by name) are web-state.js's, made from the firmware (web/src/WebState.def).
 const stepOn = (s, n) => (s.steps >>> n) & 1;
 const emptyLane = (s) => s.steps === 0;
 // A lesson's `project`: what it starts from, pressed on the panel before it opens. A key's name, or [a knob's name, detents], or [a knob's name, detents, "SHIFT"].
