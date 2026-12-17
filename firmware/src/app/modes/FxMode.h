@@ -5,7 +5,7 @@
 
 namespace app {
 
-// FX: six views (SENDS, AMP, DELAY, ...), the FX key again cycles them. The view is its view-state; the part on screen (Ui::part_) is the panel's. With a step
+// FX: six views (SENDS, AMP, DELAY, ...), the FX key again cycles them. The view is its view-state; the part on screen (PanelState::part) is the panel's. With a step
 // lock open only SENDS and AMP are on offer, and only for the lane's own part. The FX key opens FX from any mode, so that half stays in Ui::pressKey (it
 // calls entered()); in FX it is key() -> cycleView().
 class FxMode final : public ModeController {
@@ -21,7 +21,7 @@ class FxMode final : public ModeController {
     void cycleView() override;
 
     int view() const { return view_; }   // FxView
-    void fix();                          // a lock on the FX screen is for its lane's part and the two views that can hold one (Ui::settle)
+    void fix();                          // a lock on the FX screen is for its lane's part and the two views that can hold one (Panel::settle)
     void entered();                      // the FX key from another mode: the lock's part and views, and the toast that names the view
 
    private:

@@ -6,7 +6,7 @@
 namespace app {
 
 // MIXER: four views, the MIXER key again cycles them. 1/4 the parts' levels and the master; 2/4 their voices and the cost; 3/4 their priority; 4/4 the CPU and
-// the auto-degrade. The view is its view-state. Auto-degrade itself (Ui::autoDegrade_, the ladder) is the panel's: the engine reads it, so Ui keeps it.
+// the auto-degrade. The view is its view-state. Auto-degrade itself (Panel::autoDegrade_, the ladder) is the panel's: the engine reads it, so Ui keeps it.
 class MixerMode final : public ModeController {
    public:
     explicit MixerMode(Panel& p) : p_(p) {}

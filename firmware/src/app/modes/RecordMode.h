@@ -5,9 +5,9 @@
 
 namespace app {
 
-// REC: the input settings (source, gain, capture, threshold...) and the take. The session itself (Ui::recSess_: settings, the take, the meter, the input) is a
+// REC: the input settings (source, gain, capture, threshold...) and the take. The session itself (Panel::recSess_: settings, the take, the meter, the input) is a
 // service the panel owns — the REC key, the screen and the main loop's poll all reach it — so it stays there; this is what the screen's knobs and keys do with it.
-// The REC key opens REC from any mode, so that half stays in Ui::keyDown; on the screen it is key(): start, stop, or start over. ADD and MUTE do nothing here:
+// The REC key opens REC from any mode, so that half stays in Panel::keyDown; on the screen it is key(): start, stop, or start over. ADD and MUTE do nothing here:
 // they act on the lane, and a slip of the finger should not change the project.
 class RecordMode final : public ModeController {
    public:

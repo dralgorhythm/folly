@@ -11,7 +11,8 @@
 // Ui::controller(), not an edit in four parallel switches (docs/SOLID_AUDIT.md 2.2, Phase 2).
 //
 // A controller owns only its own view-state (the SONG row, PROJECT's sub-view...) and reaches the project, the transport and the panel's shared state
-// through Ui, which befriends it. Ui stays the shell: the active mode, SHIFT, undo, toasts and the keys that do the same in every mode.
+// through the Panel& it is built over (app/Panel.h) — the shared PanelState, the collaborators and the roles — not a friend Ui& into Ui's internals (issue
+// #33). Ui is the shell: the active mode, the mode controllers, and the whole-panel operations a controller asks for (setMode, goBack, loadSlot, ...).
 //
 // Every mode has a controller. The calls that several modes share return false for "not mine": Ui then goes on to its own shared switch, which holds what
 // more than one mode uses (TEMPO is on PLAY and on PROJECT, ROOT and LENGTH on PLAY and on STEP).

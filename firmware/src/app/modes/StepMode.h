@@ -28,7 +28,7 @@ class StepMode final : public ModeController {
     int sub() const { return sub_; }   // 0 note data; 1 chord and arp (a sampler lane: the sample per step); 2 the tracker
 
     // ---- the tracker
-    int row() const { return row_; }                  // the cursor's row. Its step is Ui::cursor(): a lane shorter than the row repeats
+    int row() const { return row_; }                  // the cursor's row. Its step is PanelState::cursor: a lane shorter than the row repeats
     bool popover() const { return pop_; }             // (Ui::popover adds that the tracker is on screen)
     int stop() const { return stop_; }                // the last move would have left +-24 semitones: +1 above, -1 below, else 0
     bool scale() const { return scale_; }             // IN SCALE as asked for (Ui::inScale adds that the project has a scale and the lane is not a sampler's)
