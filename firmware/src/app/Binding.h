@@ -97,6 +97,10 @@ const BindDesc& bindDesc(BD bd);
 int bindHi(const BindDesc& e, const BindCtx& x);   // the upper limit now
 void bindDescribe(const BindDesc& e, const BindCtx& x, Cell& c);
 void bindApply(const BindDesc& e, const BindCtx& x, int d);   // a turn of `d` detents (more or less: the sign is the direction)
+// The scalar core of a knob turn: `v` moved by a turn of `d` detents and clamped (BF_WRAP: wrapped) to [lo, hi]. `flags` reads BF_FINE (a turn is the
+// detents it was given, else one step each way) and BF_WRAP; `mul` is how many units a detent is. bindApply uses it for the field table; SoundMode's Param
+// knob calls it with flags derived from the ParamDef once, keeping its own lock and side-effect logic.
+int stepClamp(int v, int d, int lo, int hi, uint16_t flags, int mul);
 bool bindGap(const BindDesc& e, const BindCtx& x, float& g);   // for a knob with a bar: false, it has no stops to say
 bool bindPlace(const BindDesc& e, const BindCtx& x, int& value, int& lo, int& hi);   // false: it has no place to show
 

@@ -169,7 +169,8 @@ bool SoundMode::apply(const Bind& bd, int d) {
             if (p.unit == Unit::Sample) { p_.pickTurn(p_.pickFor(Panel::PickPage), sg); return true; }
             const int lo = p_.paramMin(page, arg), hi = p_.paramMax(page, arg);
             if (hi == lo || (p.name[0] == '-' && p.name[1] == 0)) return true;
-            const int step = (p.list || p.unit == Unit::Sample || hi - lo <= 24) ? sg : d;
+            // fine-vs-coarse as the field table's BF_FINE: a list, a sample or a short range turns one step each way, else a detent each (stepClamp)
+            const uint16_t flags = (p.list || p.unit == Unit::Sample || hi - lo <= 24) ? 0 : BF_FINE;
             Step* lk = p_.lockStep();
             const uint8_t key = lockKey(page, arg);
             if (p.unit == Unit::Wave && !lk) {   // WAVE walks through the basic waves, then the banks the card has (a bank's file is loaded when it is picked)
@@ -184,7 +185,7 @@ bool SoundMode::apply(const Bind& bd, int d) {
                 const bool lockable = !(page == PG_GLOB || p.unit == Unit::Wave || (p.name[0] == '-' && p.name[1] == 0) || (page == PG_SLC && arg != SLC_SLICE && arg != SLC_RANDOM && arg != SLC_REVRND) || (page == PG_LOOP && arg != LP_XFADE));
                 if (!lockable) { p_.say("NOT LOCKABLE"); return true; }
                 const int val = lk->lockValue(key, p_.pageValue(page, arg));
-                int nv = clampi(val + step, lo, hi);
+                int nv = stepClamp(val, d, lo, hi, flags, 1);
                 if (!p_.isSamplerPart(part)) {
                     Text t;
                     nv = lockedValue(pj, part, key, nv, *lk, t);
@@ -195,7 +196,7 @@ bool SoundMode::apply(const Bind& bd, int d) {
             } else {
                 int16_t& v = p_.pageValue(page, arg);
                 const int before = v;
-                v = (int16_t)clampi(v + step, lo, hi);
+                v = (int16_t)stepClamp(v, d, lo, hi, flags, 1);
                 if (page == PG_GLOB && arg == 4) for (Part& q : pj.parts) q.pages[PG_GLOB][4] = v;   // (the project's, shown on every part)
                 if (page == PG_SMP || page == PG_LOOP) p_.loopKnobAt_ = p_.clock_.nowMs();
                 if (page == PG_LOOP && arg == LP_AUTO && v != before && v != AUTO_OFF)   // a search measures how alike the ends are: the fade made to use that
