@@ -77,6 +77,9 @@ class Card {
     bool exportWrite(const void* data, size_t n);
     bool exportRewrite(uint32_t at, const void* data, size_t n);
     bool exportClose(bool keep);
+    // Replace the text of `path` only if that file already exists (an opt-in the user makes on a computer: docs/BOARD_TESTING.md).
+    // Main loop only; the first write after boot runs the card check (seconds on a big card).
+    bool rewriteIfPresent(const char* path, const char* text, size_t n);
     const char* exportProblem() const;  // why the last of these failed, when it was not the card as a whole
     int ensureProjectSamples(app::SampleLib& lib, const app::Project& pj);   // what a render needs, loaded without dropping anything: how many could not be
     bool loadFellBack() const { return fellBack_; }   // the last load's newest save did not hold up, and the one before it was loaded

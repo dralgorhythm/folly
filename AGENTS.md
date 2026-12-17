@@ -83,6 +83,7 @@ ideas in the browser (seconds), then confirm on ARM.
 | Hardware ground truth, agent contract, profiling playbook | `docs/HARDWARE_AUDIT.md` |
 | Perf budgets & the plan | `docs/OPTIMIZATION_PLAN.md`, `docs/DSP_REVIEW.md` |
 | What a voice costs | `docs/CATHODE_COST.md` |
-| Flashing / what only the board proves | `docs/BRINGUP.md` |
+| What CI/WASM must prove vs the board; how to test on the board (SD-only, probe) | `docs/BOARD_TESTING.md` |
+| Per-feature board checks | `docs/BRINGUP.md` |
 | UI concept & plan | `docs/UI_CONCEPT.md`, `docs/FIRMWARE_UI_PLAN.md`, `docs/UX_REVIEW*.md` |
 | Storage / presets / slices / FX | `docs/STORAGE.md`, `docs/PRESETS_AND_WAVETABLES.md`, `docs/SLICES.md`, `docs/FX_ANALYSIS.md` |

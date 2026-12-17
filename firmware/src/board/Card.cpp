@@ -1055,4 +1055,16 @@ bool Card::deleteSlot(int slot) {
     return true;
 }
 
+
+bool Card::rewriteIfPresent(const char* path, const char* text, size_t n) {
+    FILINFO fi;
+    if (!mounted() || f_stat(path, &fi) != FR_OK) return false;
+    if (!beginWrite()) return false;
+    if (f_open(&gFile, path, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return false;
+    UINT put = 0;
+    bool ok = f_write(&gFile, text, (UINT)n, &put) == FR_OK && put == n;
+    ok = f_close(&gFile) == FR_OK && ok;
+    return ok;
+}
+
 }  // namespace board

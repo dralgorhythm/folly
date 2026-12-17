@@ -7,4 +7,5 @@
 - [ ] docs updated (docs/BRINGUP.md for anything only the board can settle)
 
 ## Not checked / only on the board
+<!-- steps from docs/BOARD_TESTING.md and the expected result; add them to its Open board checks table -->
 
