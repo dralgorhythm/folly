@@ -123,6 +123,16 @@ int main() {
     ok(songm.key(Key::Ok) && panel.keyPressed, "SONG OK with a row presses PLAY through Panel::pressKey");
     pj.songs[tp.songIdx].nRows = 0;
 
+    // The tracker's field knobs all say BF_STEP_EDIT, so their first turn begins the step's edit (StepMode::touch): an unflagged row there would
+    // edit an empty step with no undo snapshot
+    for (int v = 0; v < 2; ++v) step.cycleView();   // STEP 3/3
+    ok(step.sub() == 2, "STEP's third view is the tracker");
+    for (int i = 0; i < 8; ++i) {
+        const Bind b = bindAt(step, i);
+        if (b.id == B::Table) ok((bindDesc(b.bd).flags & BF_STEP_EDIT) != 0, "tracker knob " + std::to_string(i + 1) + " is a step edit");
+    }
+    step.cycleView();
+
     // SOUND: the page's eight parameters; SHIFT + OK asks the panel for SAVE PRESET, a plain OK is not its own
     for (int i = 0; i < 8; ++i) ok(bindAt(sound, i).id == B::Param && bindAt(sound, i).arg == i, "SOUND knob " + std::to_string(i + 1) + " is its page's parameter");
     ok(!sound.key(Key::Ok) && panel.saveOpened == 0, "SOUND OK without SHIFT falls through");

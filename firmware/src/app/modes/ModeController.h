@@ -15,7 +15,7 @@
 // #33). Ui is the shell: the active mode, the mode controllers, and the whole-panel operations a controller asks for (setMode, goBack, loadSlot, ...).
 //
 // Every mode has a controller. The calls that several modes share return false for "not mine": Ui then goes on to its own shared switch, which holds what
-// more than one mode uses (TEMPO is on PLAY and on PROJECT, ROOT and LENGTH on PLAY and on STEP).
+// more than one mode uses (ROOT, FOLDER, LENGTH and HITS: ROOT and LENGTH are on PLAY and on STEP). A knob that only turns a number is a field row (Binding.h), whichever modes show it.
 namespace app {
 
 class Panel;
