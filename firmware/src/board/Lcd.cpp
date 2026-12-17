@@ -100,10 +100,15 @@ void Lcd::sendTile(const uint16_t* strip, int tx, int rows) {
     volatile uint32_t* odr = &LCD_DATA_PORT->ODR;
     volatile uint32_t* wr = &LCD_WR_GPIO_Port->BSRR;
     const uint32_t wrLow = (uint32_t)LCD_WR_Pin << 16U, wrHigh = LCD_WR_Pin;
+    // The bus, not the CPU, is the limit (~3 GPIO stores a pixel, docs/HARDWARE_AUDIT.md): skip the data store when the pixel repeats
+    // the last one, since ODR still holds it. Flat fills then cost 2 stores a pixel instead of 3. window() has written ODR since, so
+    // the first pixel of a tile always goes out.
+    uint32_t last = 0x10000;   // no RGB565 value
     for (int r = 0; r < rows; ++r) {
         const uint16_t* p = strip + r * gfx::kWidth + tx * kTileW;
         for (int i = 0; i < kTileW; ++i) {
-            *odr = p[i];
+            const uint32_t px = p[i];
+            if (px != last) { *odr = px; last = px; }
             *wr = wrLow;
             *wr = wrHigh;
         }
