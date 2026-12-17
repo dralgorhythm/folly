@@ -21,20 +21,38 @@ constexpr int kLs02 = 5, kLs04 = 10, kLs06 = 15, kLs10 = 26, kLsVal = -8;
 constexpr int kOpacity28 = 71, kOpacity60 = 153, kOpacity62 = 158, kOpacity70 = 179, kOpacity75 = 191, kOpacity85 = 217;
 constexpr int kMainTop = 87, kMainH = 366;
 
-static uint32_t modeAccent(Mode m) {
-    switch (m) {
-        case Mode::Play: return 0x19d3e6;
-        case Mode::Step: return 0xffb02e;
-        case Mode::Mixer: return 0x6df08c;
-        case Mode::Browse: return 0x4f8cff;
-        case Mode::Save: return 0x4f8cff;
-        case Mode::Record: return 0xff5a5a;
-        case Mode::ProjectM: return 0xc9d3d9;
-        case Mode::Song: return 0x9fd4ff;
-        case Mode::Fx: return 0xb48cff;
-        default: return 0x19d3e6;
-    }
-}
+// The per-mode draw entry points (defined below), plus a STEP wrapper that picks the tracker when it is open.
+static void drawPlay(Canvas&, Ui&, uint32_t);
+static void drawStepMode(Canvas&, Ui&, uint32_t);
+static void drawSound(Canvas&, Ui&, uint32_t);
+static void drawMixer(Canvas&, Ui&, uint32_t);
+static void drawBrowse(Canvas&, Ui&, uint32_t);
+static void drawProject(Canvas&, Ui&, uint32_t);
+static void drawSong(Canvas&, Ui&, uint32_t);
+static void drawFx(Canvas&, Ui&, uint32_t);
+static void drawSave(Canvas&, Ui&, uint32_t);
+static void drawRecord(Canvas&, Ui&, uint32_t);
+
+// One table per Mode (order matches enum class Mode): the view's draw entry point, its accent, and its corner name.
+struct ModeView {
+    void (*draw)(Canvas&, Ui&, uint32_t);
+    uint32_t accent;
+    const char* name;
+};
+static constexpr ModeView kModeViews[] = {
+    {drawPlay,     0x19d3e6, "PLAY"},
+    {drawStepMode, 0xffb02e, "STEP"},
+    {drawSound,    0x19d3e6, "SOUND"},   // accent overridden per sound page by accent() below
+    {drawMixer,    0x6df08c, "MIXER"},
+    {drawBrowse,   0x4f8cff, "BROWSE"},
+    {drawProject,  0xc9d3d9, "PROJECT"},
+    {drawSong,     0x9fd4ff, "SONG"},
+    {drawFx,       0xb48cff, "FX"},
+    {drawSave,     0x4f8cff, "SAVE"},
+    {drawRecord,   0xff5a5a, "REC"},
+};
+
+static uint32_t modeAccent(Mode m) { return kModeViews[(int)m].accent; }
 static uint32_t accent(Ui& ui) { return ui.mode() == Mode::Sound ? pageDef(ui.page()).acc : modeAccent(ui.mode()); }
 
 template <int N>
@@ -146,10 +164,7 @@ static void drawFrame(Canvas& cv, Ui& ui, uint32_t acc) {
         const int pgi = ui.page();
         tag.add(pgi == PG_FLT1 ? "FLT 1" : pgi == PG_FLT2 ? "FLT 2" : pgi == PG_SUB ? "SUB/UNI" : pageDef(pgi).title);
     }
-    else {
-        static const char* const kModes[] = {"PLAY", "STEP", "SOUND", "MIXER", "BROWSE", "PROJECT", "SONG", "FX", "SAVE", "REC"};
-        tag.add(kModes[(int)ui.mode()]);
-    }
+    else tag.add(kModeViews[(int)ui.mode()].name);
     if (tag.n > 7) { tag.s[7] = 0; tag.n = 7; }
     if (locking) back.ch('L').num(ui.lockLane() + 1).add(" S").num(ui.lockIdx() + 1);
     else back.add(ui.mode() != Mode::Play ? "L BACK" : "HOME");
@@ -1552,23 +1567,16 @@ static void drawSave(Canvas& cv, Ui& ui, uint32_t acc) {
     cv.text(F::kMono400_16, gx + 36, gy + 236, "KNOB 1 CURSOR, KNOB 2 CHARACTER (KEYS AROUND OK TOO)   OK SAVES   L CANCELS", kDim, Align::Left, 0, gw - 72);
 }
 
+static void drawStepMode(Canvas& cv, Ui& ui, uint32_t acc) {
+    if (ui.tracker()) drawTracker(cv, ui, acc); else drawStep(cv, ui, acc);
+}
+
 void drawScreen(Canvas& cv, Ui& ui) {
     ui.settle();   // before anything is drawn: the pattern may have switched since the last input
     cv.begin(kScreenBg);
     const uint32_t acc = accent(ui);
     cv.pushClip(0, kMainTop, kWidth, kMainH);
-    switch (ui.mode()) {
-        case Mode::Play: drawPlay(cv, ui, acc); break;
-        case Mode::Step: if (ui.tracker()) drawTracker(cv, ui, acc); else drawStep(cv, ui, acc); break;
-        case Mode::Sound: drawSound(cv, ui, acc); break;
-        case Mode::Mixer: drawMixer(cv, ui, acc); break;
-        case Mode::Browse: drawBrowse(cv, ui, acc); break;
-        case Mode::Song: drawSong(cv, ui, acc); break;
-        case Mode::ProjectM: drawProject(cv, ui, acc); break;
-        case Mode::Fx: drawFx(cv, ui, acc); break;
-        case Mode::Save: drawSave(cv, ui, acc); break;
-        case Mode::Record: drawRecord(cv, ui, acc); break;
-    }
+    kModeViews[(int)ui.mode()].draw(cv, ui, acc);
     cv.popClip();
     drawFrame(cv, ui, acc);
     // the toast: centred, 100 px above the bottom
