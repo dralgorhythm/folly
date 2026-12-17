@@ -9,6 +9,9 @@ namespace app {
 // the auto-degrade. The view is its view-state. Auto-degrade itself (Panel::autoDegrade_, the ladder) is the panel's: the engine reads it, so Ui keeps it.
 class MixerMode final : public ModeController {
    public:
+    // this mode's own knobs (Bind::id): its vocabulary, read by nobody else. They start at B::Mode, past the shared tags (Binding.h)
+    enum Tag : int16_t { AutoDeg = B::Mode, CpuLoad, DegradeB, CostB };
+
     explicit MixerMode(Panel& p) : p_(p) {}
 
     void bindings(Bind out[8]) const override;

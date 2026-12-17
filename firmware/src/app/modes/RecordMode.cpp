@@ -5,16 +5,16 @@
 namespace app {
 
 void RecordMode::bindings(Bind b[8]) const {
-    setBind(b, 0, B::RecSource); setBind(b, 1, BD::RecGain); setBind(b, 2, BD::RecCapture); setBind(b, 3, BD::RecThreshold);
-    setBind(b, 4, BD::RecChannel); setBind(b, 5, BD::RecMonitor); setBind(b, 6, BD::RecStop); setBind(b, 7, B::RecRoom);
+    setBind(b, 0, RecSource); setBind(b, 1, BD::RecGain); setBind(b, 2, BD::RecCapture); setBind(b, 3, BD::RecThreshold);
+    setBind(b, 4, BD::RecChannel); setBind(b, 5, BD::RecMonitor); setBind(b, 6, BD::RecStop); setBind(b, 7, RecRoom);
 }
 
 bool RecordMode::describe(const Bind& bd, int, Cell& c) {
     const RecSettings& rs = p_.recSess_.settings();
     const RecStatus& st = p_.recSess_.status();
     switch (bd.id) {
-        case B::RecSource: c.label.add("SOURCE"); c.value.add(rs.source ? "OUTPUT" : "LINE IN"); return true;
-        case B::RecRoom: {
+        case RecSource: c.label.add("SOURCE"); c.value.add(rs.source ? "OUTPUT" : "LINE IN"); return true;
+        case RecRoom: {
             c.label.add("ROOM");
             c.ro = true;
             if (st.capacity && st.state != REC_IDLE) c.value.fixed((double)(st.capacity - st.frames) / st.rate, 1).add(" s");
@@ -29,8 +29,8 @@ bool RecordMode::apply(const Bind& bd, int d) {
     RecordSession& rec = p_.recSess_;
     const int sg = signOf(d);
     switch (bd.id) {
-        case B::RecSource: if (rec.status().state != REC_TAKING && rec.status().state != REC_ARMED) { rec.settings().source = sg > 0 ? 1 : 0; rec.listen(true); } return true;
-        case B::RecRoom: return true;
+        case RecSource: if (rec.status().state != REC_TAKING && rec.status().state != REC_ARMED) { rec.settings().source = sg > 0 ? 1 : 0; rec.listen(true); } return true;
+        case RecRoom: return true;
         default: return false;
     }
 }

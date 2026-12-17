@@ -239,6 +239,9 @@ delete the arm. This removes the parallel switches of 2.2 incrementally.
    (or a `hiFn`), flags, bar, optional `show`/`after` hooks). `Ui::describe`/`apply`/`knobPlace` and the tracker's `touch` look a
    field binding up (`B::Table` + `Bind::bd`) instead of switching on it; the clamp-edit is written once (`bindApply`). The `B`
    enum fell from 88 values to 55 (the genuinely bespoke ones + the `Table` marker). Golden images unchanged.
+   **Then (#38):** the 55 no longer share one header. `B` keeps the 8 tags read beyond their owner (`None`, `Table`, the `Root`/`Folder`/
+   `Length`/`Hits` Ui draws for several modes, and `StepSample`/`Param` for the SHIFT remap); every other tag is an `enum Tag` inside its
+   mode, starting at `B::Mode`, and `Bind::id` is an opaque `int16_t`. Golden images unchanged.
 
 ### Phase 4 — web shell (optional, low priority)
 Factor `app.js`'s `S` into small modules (engine transport, audio graph, export, pattern player,

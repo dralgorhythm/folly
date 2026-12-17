@@ -84,15 +84,15 @@ int main() {
     ok(true, "the modes are constructible over a stub Panel, with no Ui");
 
     // PLAY's eight knobs are what the mockup has: PLAYED BY on T3, PATTERN on T4 (proves bindings() runs with no shell)
-    ok(bindAt(play, 2).id == B::PlayedBy, "PLAY T3 is PLAYED BY");
-    ok(bindAt(play, 3).id == B::PatternSel, "PLAY T4 is PATTERN");
+    ok(bindAt(play, 2).id == PlayMode::PlayedBy, "PLAY T3 is PLAYED BY");
+    ok(bindAt(play, 3).id == PlayMode::PatternSel, "PLAY T4 is PATTERN");
 
     // PLAY's arrows pick a lane through the panel, not a friend write into Ui::sel_
     play.key(Key::Down);
     ok(panel.lanePicked == (0 + 1) % kLanes, "PLAY DOWN selects the next lane through Panel::selectLane");
 
     // PATTERN turns ask the panel to switch pattern
-    play.apply(Bind::of(B::PatternSel), +1);
+    play.apply(Bind::of(PlayMode::PatternSel), +1);
     ok(panel.patternPicked == 1, "PLAY PATTERN +1 asks Panel::selectPattern(1)");
 
     // MIXER cycles its four views on its own key, no Ui
@@ -102,7 +102,7 @@ int main() {
 
     // RecordMode reads the panel's real RecordSession (over the fake Recorder): SOURCE is LINE IN by default
     Cell c;
-    ok(rec.describe(Bind::of(B::RecSource), 0, c) && std::string(c.value.c_str()) == "LINE IN", "REC SOURCE reads the session's settings");
+    ok(rec.describe(Bind::of(RecordMode::RecSource), 0, c) && std::string(c.value.c_str()) == "LINE IN", "REC SOURCE reads the session's settings");
 
     // SONG OK with no song playing drives the panel's PLAY key (not a direct Ui call)
     songm.key(Key::Ok);

@@ -9,33 +9,33 @@ namespace app {
 static const char kSaveChars[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-.()+#'";
 
 void SaveMode::bindings(Bind b[8]) const {
-    setBind(b, 0, B::SvCursor); setBind(b, 1, B::SvChar); setBind(b, 2, B::SvCat); setBind(b, 3, B::SvMode); setBind(b, 4, B::SvTarget); setBind(b, 5, B::SvVoices); setBind(b, 6, B::SvPart);
+    setBind(b, 0, SvCursor); setBind(b, 1, SvChar); setBind(b, 2, SvCat); setBind(b, 3, SvMode); setBind(b, 4, SvTarget); setBind(b, 5, SvVoices); setBind(b, 6, SvPart);
 }
 
 bool SaveMode::describe(const Bind& bd, int, Cell& c) {
     const int part = p_.ps.part;
     switch (bd.id) {
-        case B::SvCursor: c.label.add("CURSOR"); c.value.num(cur_ + 1).ch('/').num(kPresetNameMax); return true;
-        case B::SvChar:
+        case SvCursor: c.label.add("CURSOR"); c.value.num(cur_ + 1).ch('/').num(kPresetNameMax); return true;
+        case SvChar:
             c.label.add("CHARACTER");
             if (name_[cur_] == ' ') c.value.add("SPACE"); else c.value.ch(name_[cur_]);
             return true;
-        case B::SvCat: c.label.add("CATEGORY"); c.value.add(kPresetCats[cat_]); return true;
-        case B::SvMode:
+        case SvCat: c.label.add("CATEGORY"); c.value.add(kPresetCats[cat_]); return true;
+        case SvMode:
             c.label.add("SAVE AS");
             c.value.add(replaces() ? "REPLACE" : "NEW");
             c.dis = !canReplace();
             if (c.dis) c.disabledMsg = "NOTHING TO REPLACE" GLYPH_DOT "THIS SOUND WAS NOT LOADED FROM THE CARD";
             return true;
-        case B::SvTarget: {
+        case SvTarget: {
             c.label.add("PRESET ID");
             const int id = targetId();
             if (id < 0) c.value.add("NO ROOM"); else c.value.num(id);
             c.ro = true;
             return true;
         }
-        case B::SvVoices: c.label.add("VOICES"); c.value.num(p_.pj_.parts[part].voices); c.ro = true; return true;
-        case B::SvPart: c.label.add("PART"); c.value.add(kPartName[part]); c.col = kPartHex[part]; c.ro = true; return true;
+        case SvVoices: c.label.add("VOICES"); c.value.num(p_.pj_.parts[part].voices); c.ro = true; return true;
+        case SvPart: c.label.add("PART"); c.value.add(kPartName[part]); c.col = kPartHex[part]; c.ro = true; return true;
         default: return false;
     }
 }
@@ -43,21 +43,21 @@ bool SaveMode::describe(const Bind& bd, int, Cell& c) {
 bool SaveMode::apply(const Bind& bd, int d) {
     const int sg = signOf(d);
     switch (bd.id) {
-        case B::SvCursor: cur_ = clampi(cur_ + sg, 0, kPresetNameMax - 1); armUntil_ = 0; return true;
-        case B::SvChar: stepChar(d); return true;
-        case B::SvCat: cat_ = clampi(cat_ + sg, 1, kPresetCatCount - 1); armUntil_ = 0; return true;
-        case B::SvMode:
+        case SvCursor: cur_ = clampi(cur_ + sg, 0, kPresetNameMax - 1); armUntil_ = 0; return true;
+        case SvChar: stepChar(d); return true;
+        case SvCat: cat_ = clampi(cat_ + sg, 1, kPresetCatCount - 1); armUntil_ = 0; return true;
+        case SvMode:
             if (canReplace()) { over_ = sg > 0; armUntil_ = 0; if (!edited_) initName(); }
             return true;
-        case B::SvTarget: case B::SvVoices: case B::SvPart: return true;
+        case SvTarget: case SvVoices: case SvPart: return true;
         default: return false;
     }
 }
 
 bool SaveMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     switch (bd.id) {
-        case B::SvCursor: value = cur_; lo = 0; hi = kPresetNameMax - 1; return true;
-        case B::SvCat: value = cat_; lo = 1; hi = kPresetCatCount - 1; return true;
+        case SvCursor: value = cur_; lo = 0; hi = kPresetNameMax - 1; return true;
+        case SvCat: value = cat_; lo = 1; hi = kPresetCatCount - 1; return true;
         default: return false;
     }
 }

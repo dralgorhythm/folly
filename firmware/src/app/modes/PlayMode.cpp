@@ -6,7 +6,7 @@
 namespace app {
 
 void PlayMode::bindings(Bind b[8]) const {
-    setBind(b, 0, BD::Tempo); setBind(b, 1, BD::Swing); setBind(b, 2, B::PlayedBy); setBind(b, 3, B::PatternSel);
+    setBind(b, 0, BD::Tempo); setBind(b, 1, BD::Swing); setBind(b, 2, PlayedBy); setBind(b, 3, PatternSel);
     setBind(b, 4, B::Root); setBind(b, 5, BD::LaneLevel); setBind(b, 6, B::Length); setBind(b, 7, B::Hits);
 }
 
@@ -14,14 +14,14 @@ bool PlayMode::describe(const Bind& bd, int, Cell& c) {
     const Lane& ln = p_.lane();
     const bool smp = p_.isSamplerPart(ln.part);
     switch (bd.id) {
-        case B::PlayedBy:
+        case PlayedBy:
             c.label.add("PLAYED BY");
             c.value.add(kPartName[ln.part]).add(smp ? " SAMPLE" : " SYNTH");
             c.col = kPartHex[ln.part];
             c.tag.add("SHIFT");
             c.costTag = true;
             return true;
-        case B::PatternSel:
+        case PatternSel:
             c.label.add("PATTERN");
             c.value.ch('P').num(p_.tp_.pat + 1);
             if (p_.tp_.nextPat >= 0) c.value.add(" " GLYPH_NEXT "P").num(p_.tp_.nextPat + 1);   // ▸
@@ -34,7 +34,7 @@ bool PlayMode::apply(const Bind& bd, int d) {
     Lane& ln = p_.lane();
     const int sg = signOf(d);
     switch (bd.id) {
-        case B::PlayedBy: {
+        case PlayedBy: {
             if (!p_.ps.shift) {
                 Text t;
                 t.add("HOLD SHIFT AND TURN T3 TO MOVE LANE ").num(p_.ps.sel + 1).add(" TO ANOTHER PART");
@@ -52,7 +52,7 @@ bool PlayMode::apply(const Bind& bd, int d) {
             p_.say(t.c_str());
             return true;
         }
-        case B::PatternSel: {
+        case PatternSel: {
             const int next = p_.tp_.nextPat;
             p_.selectPattern((next >= 0 ? next : p_.tp_.pat) + sg);
             return true;
@@ -63,8 +63,8 @@ bool PlayMode::apply(const Bind& bd, int d) {
 
 bool PlayMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     switch (bd.id) {
-        case B::PlayedBy: value = p_.lane().part; lo = 0; hi = kParts - 1; return true;
-        case B::PatternSel: value = p_.tp_.nextPat >= 0 ? p_.tp_.nextPat : p_.tp_.pat; lo = 0; hi = kPatterns - 1; return true;
+        case PlayedBy: value = p_.lane().part; lo = 0; hi = kParts - 1; return true;
+        case PatternSel: value = p_.tp_.nextPat >= 0 ? p_.tp_.nextPat : p_.tp_.pat; lo = 0; hi = kPatterns - 1; return true;
         default: return false;
     }
 }

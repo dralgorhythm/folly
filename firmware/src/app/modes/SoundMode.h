@@ -11,6 +11,9 @@ namespace app {
 // ROOT and the sample knobs' FOLDER (shared with PLAY and STEP) stay in Ui's switches.
 class SoundMode final : public ModeController {
    public:
+    // this mode's own knobs (Bind::id): its vocabulary, read by nobody else. They start at B::Mode, past the shared tags (Binding.h)
+    enum Tag : int16_t { SliceSel = B::Mode, SliceMove, SlicePitch, SliceLevel, SliceRev, SliceOn, SliceSplit, SliceMerge };
+
     explicit SoundMode(Panel& p) : p_(p) {}
 
     void bindings(Bind out[8]) const override;
