@@ -46,8 +46,22 @@ USB-C on the Drumboy is **power only** (no data lines reach the MCU; schematic, 
   goes from playing to stopped (STOP), the firmware rewrites it with:
   `cpufreq_boost`, `tcm_axi_shared`, FP mode at boot (`fpdscr`) and inside the audio interrupt (`isr_fpscr`), audio load
   (last, average since boot, worst block), overruns, I2S errors, degrade level, LCD frame time (last and slowest since boot),
-  tiles sent and free SDRAM. Delete the file and nothing is written. The first STOP after boot may freeze the screen for a few
+  tiles sent, free SDRAM, where the stack lives (`stack_at`: 0x2002... DTCM, 0x2405... AXI) and the least stack ever left
+  free (`stack_free_min`, bytes; 0 = it reached its bottom). Delete the file and nothing is written. The first STOP after boot may freeze the screen for a few
   seconds while the card is checked before its first write.
+
+### Staged changes (A/B builds)
+
+Changes that only the board can judge land behind a CMake option that defaults to **OFF**, so main always builds what was
+last verified. To test one, build it both ways from the same commit and install each by SD in turn:
+
+```
+cmake -S firmware -B build-a && cmake --build build-a                        # A: as shipped
+cmake -S firmware -B build-b -DDBOY_STACK_DTCM=ON && cmake --build build-b   # B: the staged change
+```
+
+Run the same scene on both, keep both `NEMDIAG.TXT` files, and log them. When B passes, a one-line PR flips the default
+to ON and moves its row from **Open board checks** to the log. The staged options are the rows marked *staged* below.
 
 ### A board session, step by step
 
@@ -90,6 +104,7 @@ Each row is a merged change that only the board can confirm. Move it to the log 
 |---|---|---|
 | #78/#79 | `NEMDIAG.TXT` after a STOP | `isr_fpscr ... fz=1 dn=1`; record `cpufreq_boost` (1 = 550 MHz in spec; 0 opens the 520 MHz decision in #66) and `tcm_axi_shared` (expected 0 = 64 KB ITCM split; encoding unverified against RM0468) |
 | #80 | Boot, play the default project 5 min, save a project, browse samples | No hang or reset; LED2 keeps blinking. (Probe: a deliberate null write in a debug build faults) |
+| #68 *staged* `DBOY_STACK_DTCM` | A/B as above: boot, play the densest project 2 min, save, browse samples, STOP | B: `stack_at=0x20020000`, no hang, `stack_free_min` > 2048 on both; compare `load_avg_since_boot`/`load_max` A vs B (expect B lower) |
 | #69 *staged* `DBOY_NVIC_AUDIO_ALONE` | A/B from the SD card: the densest project 2 min while browsing samples (SD reads) and turning pages (LED writes on I2C4), then STOP | B: no hang, sample browse and LEDs unchanged; `overruns` and `load_max` no worse than A (expect fewer overruns during card reads) |
 | #82 | Boot image, a page turn (STEP ×3 on a 32-step lane), large flat areas of the UI | No stray or shifted pixels on flat colours or gradients; compare `lcd_present_us_max` with the previous build's file |
 

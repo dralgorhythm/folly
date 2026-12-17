@@ -199,6 +199,11 @@ target_compile_options(dboy_cathode.elf PRIVATE ${CPU_FLAGS}
     $<$<CONFIG:Release>:${DBOY_OPT_LEVEL}> $<$<CONFIG:Debug>:-Og -g3>)
 # Per-function stack frames (.su next to each object) for the worst-case stack check in docs/HARDWARE_AUDIT.md (playbook step 1).
 # No code change: it only writes the report.
+# Staged for the board (docs/BOARD_TESTING.md, open board checks): the 16 KB stack at the top of DTCM instead of the end of AXI SRAM (#68).
+option(DBOY_STACK_DTCM "Put the stack in DTCM (staged: not yet verified on the board)" OFF)
+if(DBOY_STACK_DTCM)
+    target_link_options(dboy_cathode.elf PRIVATE -Wl,--defsym=DBOY_STACK_DTCM=1)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_STACK_DTCM=1)
 # Staged for the board (docs/BOARD_TESTING.md): the audio render's IRQs alone on NVIC preempt level 0 (#69). See main.h.
 option(DBOY_NVIC_AUDIO_ALONE "Move SDMMC2/FMC/TIM14/I2C4/BDMA off the audio's preempt level (staged: not yet verified on the board)" OFF)
 if(DBOY_NVIC_AUDIO_ALONE)
