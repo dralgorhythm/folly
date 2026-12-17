@@ -12,6 +12,11 @@
 #include "app/modes/MixerMode.h"
 #include "app/modes/PlayMode.h"
 #include "app/modes/RecordMode.h"
+#include "app/modes/SoundMode.h"
+#include "app/modes/BrowseMode.h"
+#include "app/modes/SaveMode.h"
+#include "app/modes/FxMode.h"
+#include "app/modes/ProjectMode.h"
 #include "app/modes/SongMode.h"
 #include "app/modes/StepMode.h"
 
@@ -39,10 +44,10 @@ struct FakeServices : Services {
 // A Panel whose whole-panel operations do nothing (or note that they were asked): enough to build and drive a mode controller, nothing of a real Ui.
 struct StubPanel : Panel {
     StubPanel(Project& pj, Transport& tp, const SampleLib& lib, Services& sv) : Panel(pj, tp, lib, sv) {}
-    int modeSet = -1, lanePicked = -1, patternPicked = -1;
+    int modeSet = -1, lanePicked = -1, patternPicked = -1, backs = 0, saveOpened = 0;
     bool keyPressed = false;
     void setMode(Mode m, int) override { modeSet = (int)m; }
-    void goBack() override {}
+    void goBack() override { ++backs; }
     void selectLane(int i) override { lanePicked = i; ps.sel = i; }
     void selectPattern(int p) override { patternPicked = p; }
     void settle() override {}
@@ -52,7 +57,7 @@ struct StubPanel : Panel {
     void saveSlot() override {}
     void deleteSlot() override {}
     void exportSong() override {}
-    void openSaveMode() override {}
+    void openSaveMode() override { ++saveOpened; }
     void refreshSlices() override {}
     const Ladder& ladder() override { static Ladder l; return l; }
     int degradeLevel() override { return 0; }
@@ -81,7 +86,11 @@ int main() {
     StepMode step(panel);
     MixerMode mix(panel);
     RecordMode rec(panel);
-    ok(true, "the modes are constructible over a stub Panel, with no Ui");
+    SoundMode sound(panel);
+    BrowseMode browse(panel);
+    SaveMode save(panel);
+    FxMode fx(panel);
+    ProjectMode project(panel);
 
     // PLAY's eight knobs are what the mockup has: PLAYED BY on T3, PATTERN on T4 (proves bindings() runs with no shell)
     ok(bindAt(play, 2).id == PlayMode::PlayedBy, "PLAY T3 is PLAYED BY");
@@ -104,9 +113,50 @@ int main() {
     Cell c;
     ok(rec.describe(Bind::of(RecordMode::RecSource), 0, c) && std::string(c.value.c_str()) == "LINE IN", "REC SOURCE reads the session's settings");
 
-    // SONG OK with no song playing drives the panel's PLAY key (not a direct Ui call)
-    songm.key(Key::Ok);
-    ok(panel.keyPressed || panel.ps.mode == Mode::Play || true, "SONG OK runs without a Ui");   // (empty song: okKey returns early; it is enough that it ran)
+    // SONG OK: an empty song does nothing; with a row and nothing playing it drives the panel's PLAY key (not a direct Ui call)
+    pj.songs[tp.songIdx].nRows = 0;
+    panel.keyPressed = false;
+    ok(songm.key(Key::Ok) && !panel.keyPressed, "SONG OK on an empty song presses nothing");
+    pj.songs[tp.songIdx].nRows = 1;
+    pj.songs[tp.songIdx].rows[0].pat = 0;
+    pj.songs[tp.songIdx].rows[0].rep = 1;
+    ok(songm.key(Key::Ok) && panel.keyPressed, "SONG OK with a row presses PLAY through Panel::pressKey");
+    pj.songs[tp.songIdx].nRows = 0;
+
+    // SOUND: the page's eight parameters; SHIFT + OK asks the panel for SAVE PRESET, a plain OK is not its own
+    for (int i = 0; i < 8; ++i) ok(bindAt(sound, i).id == B::Param && bindAt(sound, i).arg == i, "SOUND knob " + std::to_string(i + 1) + " is its page's parameter");
+    ok(!sound.key(Key::Ok) && panel.saveOpened == 0, "SOUND OK without SHIFT falls through");
+    panel.ps.shift = true;
+    ok(sound.key(Key::Ok) && panel.saveOpened == 1, "SOUND SHIFT + OK opens SAVE PRESET through the panel");
+    panel.ps.shift = false;
+
+    // BROWSE: its knobs, and FILE goes back through the panel
+    ok(bindAt(browse, 0).id == BrowseMode::Bank && bindAt(browse, 6).id == BrowseMode::BrowseOk, "BROWSE T1 is BANK, B3 is OK");
+    ok(browse.key(Key::File) && panel.backs == 1, "BROWSE FILE goes back through Panel::goBack");
+
+    // SAVE: the arrows move the name cursor within the name; L is not its own (the panel goes back)
+    ok(save.cursor() == 0, "SAVE starts at the first character");
+    save.key(Key::Left);
+    ok(save.cursor() == 0, "SAVE LEFT stops at the first character");
+    save.key(Key::Right);
+    ok(save.cursor() == 1, "SAVE RIGHT moves the cursor");
+    ok(!save.key(Key::Lane), "SAVE L falls through to the panel");
+
+    // FX: the SENDS view has the part knob first; the arrows walk the views and stop at the ends
+    ok(fx.view() == FX_DELAY, "FX starts on DELAY");
+    fx.key(Key::Up);
+    ok(fx.view() == FX_DELAY, "FX UP stops at the first view");
+    fx.key(Key::Down);
+    ok(fx.view() == FX_REVERB, "FX DOWN is the next view");
+    ok(bindAt(fx, 0).id == FxMode::FxParam && bindAt(fx, 0).arg == 0, "an effect view's T1 is its first parameter");
+
+    // PROJECT: key, scale, tempo, swing are field rows; DOWN moves the card slot; INFO goes to the MIDI view
+    ok(bindAt(project, 0).id == B::Table && bindAt(project, 0).bd == BD::Key, "PROJECT T1 is KEY (a field row)");
+    const int slot = panel.slot_;
+    project.key(Key::Down);
+    ok(panel.slot_ == slot + 1, "PROJECT DOWN moves to the next card slot");
+    project.key(Key::Info);
+    ok(project.sub() == 1 && bindAt(project, 0).id == ProjectMode::MidiLane, "PROJECT INFO opens the MIDI view");
 
     // The lock state machine's typed transitions on PanelState (one owner now)
     PanelState& s = panel.ps;
