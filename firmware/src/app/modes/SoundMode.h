@@ -11,7 +11,7 @@ namespace app {
 // ROOT and the sample knobs' FOLDER (shared with PLAY and STEP) stay in Ui's switches.
 class SoundMode final : public ModeController {
    public:
-    explicit SoundMode(Ui& ui) : ui_(ui) {}
+    explicit SoundMode(Panel& p) : p_(p) {}
 
     void bindings(Bind out[8]) const override;
     bool describe(const Bind& b, int i, Cell& c) override;
@@ -27,7 +27,7 @@ class SoundMode final : public ModeController {
     void resetSel() { sel_ = 0; }                                                     // a sample cut anew
 
    private:
-    Ui& ui_;
+    Panel& p_;
     bool edit_ = false;
     int sel_ = 0;
 };

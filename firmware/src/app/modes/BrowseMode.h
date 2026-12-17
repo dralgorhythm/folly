@@ -10,7 +10,7 @@ namespace app {
 // stays in Ui::pressKey; here it is the way back.
 class BrowseMode final : public ModeController {
    public:
-    explicit BrowseMode(Ui& ui) : ui_(ui) {}
+    explicit BrowseMode(Panel& p) : p_(p) {}
 
     void bindings(Bind out[8]) const override;
     bool describe(const Bind& b, int i, Cell& c) override;
@@ -36,7 +36,7 @@ class BrowseMode final : public ModeController {
     void preview();
     void load();
 
-    Ui& ui_;
+    Panel& p_;
     bool smp_ = false;                    // the part type the category was picked for
     int cat_ = 0, idx_ = 0;
 };

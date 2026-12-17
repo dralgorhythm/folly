@@ -9,7 +9,7 @@ namespace app {
 // the auto-degrade. The view is its view-state. Auto-degrade itself (Ui::autoDegrade_, the ladder) is the panel's: the engine reads it, so Ui keeps it.
 class MixerMode final : public ModeController {
    public:
-    explicit MixerMode(Ui& ui) : ui_(ui) {}
+    explicit MixerMode(Panel& p) : p_(p) {}
 
     void bindings(Bind out[8]) const override;
     bool describe(const Bind& b, int i, Cell& c) override;
@@ -21,7 +21,7 @@ class MixerMode final : public ModeController {
     int sub() const { return sub_; }   // 0 levels; 1 voices; 2 priority; 3 CPU and degrade
 
    private:
-    Ui& ui_;
+    Panel& p_;
     int sub_ = 0;
 };
 

@@ -10,7 +10,7 @@ namespace app {
 // TEMPO and SWING (shared with PLAY) stay in Ui's switches.
 class ProjectMode final : public ModeController {
    public:
-    explicit ProjectMode(Ui& ui) : ui_(ui) {}
+    explicit ProjectMode(Panel& p) : p_(p) {}
 
     void bindings(Bind out[8]) const override;
     bool describe(const Bind& b, int i, Cell& c) override;
@@ -23,7 +23,7 @@ class ProjectMode final : public ModeController {
     int midiLane() const { return midiLane_; }
 
    private:
-    Ui& ui_;
+    Panel& p_;
     int sub_ = 0, midiLane_ = 0;
 };
 

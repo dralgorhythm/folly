@@ -17,7 +17,7 @@
 // more than one mode uses (TEMPO is on PLAY and on PROJECT, ROOT and LENGTH on PLAY and on STEP).
 namespace app {
 
-class Ui;
+class Panel;
 enum class Key : uint8_t;
 
 class ModeController {

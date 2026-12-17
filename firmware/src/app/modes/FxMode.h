@@ -10,7 +10,7 @@ namespace app {
 // calls entered()); in FX it is key() -> cycleView().
 class FxMode final : public ModeController {
    public:
-    explicit FxMode(Ui& ui) : ui_(ui) {}
+    explicit FxMode(Panel& p) : p_(p) {}
 
     void bindings(Bind out[8]) const override;
     bool describe(const Bind& b, int i, Cell& c) override;
@@ -30,7 +30,7 @@ class FxMode final : public ModeController {
     bool sendUsedElsewhere(int e) const;
     void reset();
 
-    Ui& ui_;
+    Panel& p_;
     int view_ = 0;
 };
 

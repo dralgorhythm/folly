@@ -10,7 +10,7 @@ namespace app {
 // TEMPO and SWING (shared with PROJECT) and ROOT, LENGTH and HITS (shared with STEP) stay in Ui's switches.
 class PlayMode final : public ModeController {
    public:
-    explicit PlayMode(Ui& ui) : ui_(ui) {}
+    explicit PlayMode(Panel& p) : p_(p) {}
 
     void bindings(Bind out[8]) const override;
     bool describe(const Bind& b, int i, Cell& c) override;
@@ -19,7 +19,7 @@ class PlayMode final : public ModeController {
     bool key(Key k) override;
 
    private:
-    Ui& ui_;
+    Panel& p_;
 };
 
 }  // namespace app

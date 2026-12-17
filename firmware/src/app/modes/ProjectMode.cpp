@@ -1,7 +1,7 @@
 #include "app/modes/ProjectMode.h"
 
 #include "app/MidiMap.h"
-#include "app/Ui.h"
+#include "app/Panel.h"
 
 namespace app {
 
@@ -13,24 +13,24 @@ void ProjectMode::bindings(Bind b[8]) const {
 }
 
 bool ProjectMode::describe(const Bind& bd, int, Cell& c) {
-    const Project& pj = ui_.pj_;
+    const Project& pj = p_.pj_;
     switch (bd.id) {
-        case B::ExportSong: c.label.add("SONG"); c.value.add("SONG ").num(ui_.exportSess_.song() + 1); return true;
-        case B::ExportKindB: { static const char* const kKinds[kExportKinds] = {"SONG WAV", "STEMS", "MIDI FILE"}; c.label.add("EXPORT"); c.value.add(kKinds[ui_.exportSess_.kind()]); return true; }
+        case B::ExportSong: c.label.add("SONG"); c.value.add("SONG ").num(p_.exportSess_.song() + 1); return true;
+        case B::ExportKindB: { static const char* const kKinds[kExportKinds] = {"SONG WAV", "STEMS", "MIDI FILE"}; c.label.add("EXPORT"); c.value.add(kKinds[p_.exportSess_.kind()]); return true; }
         case B::CardSlot: {
             SlotInfo si;
-            if (ui_.slot_ < 0) {
+            if (p_.slot_ < 0) {
                 c.label.add("FACTORY");
-                c.value.ch('F').num(ui_.slot_ + kFactoryProjects + 1);
+                c.value.ch('F').num(p_.slot_ + kFactoryProjects + 1);
                 return true;
             }
             c.label.add("CARD SLOT");
-            c.value.num(ui_.slot_ + 1);
-            if (!ui_.cardSlots_.info(ui_.slot_, si)) c.value.add(" EMPTY");
+            c.value.num(p_.slot_ + 1);
+            if (!p_.cardSlots_.info(p_.slot_, si)) c.value.add(" EMPTY");
             return true;
         }
         case B::MidiLane:
-            c.label.add("LANE"); c.value.add("LANE ").num(midiLane_ + 1); c.col = kPartHex[ui_.pattern().lanes[midiLane_].part];
+            c.label.add("LANE"); c.value.add("LANE ").num(midiLane_ + 1); c.col = kPartHex[p_.pattern().lanes[midiLane_].part];
             return true;
         case B::MidiShared: {
             const int ch = pj.midi[midiLane_].ch, n = ch ? lanesOnChannel(pj, ch) : 0;
@@ -48,9 +48,9 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) {
 bool ProjectMode::apply(const Bind& bd, int d) {
     const int sg = signOf(d);
     switch (bd.id) {
-        case B::CardSlot: ui_.slot_ = clampi(ui_.slot_ + sg, -kFactoryProjects, kCardSlots - 1); return true;
-        case B::ExportSong: ui_.exportSess_.setSong(clampi(ui_.exportSess_.song() + sg, 0, kSongs - 1)); return true;
-        case B::ExportKindB: ui_.exportSess_.setKind(clampi(ui_.exportSess_.kind() + sg, 0, kExportKinds - 1)); return true;
+        case B::CardSlot: p_.slot_ = clampi(p_.slot_ + sg, -kFactoryProjects, kCardSlots - 1); return true;
+        case B::ExportSong: p_.exportSess_.setSong(clampi(p_.exportSess_.song() + sg, 0, kSongs - 1)); return true;
+        case B::ExportKindB: p_.exportSess_.setKind(clampi(p_.exportSess_.kind() + sg, 0, kExportKinds - 1)); return true;
         case B::MidiLane: midiLane_ = clampi(midiLane_ + sg, 0, kLanes - 1); return true;
         default: return false;
     }
@@ -58,9 +58,9 @@ bool ProjectMode::apply(const Bind& bd, int d) {
 
 bool ProjectMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     switch (bd.id) {
-        case B::ExportSong: value = ui_.exportSess_.song(); lo = 0; hi = kSongs - 1; return true;
-        case B::ExportKindB: value = ui_.exportSess_.kind(); lo = 0; hi = kExportKinds - 1; return true;
-        case B::CardSlot: value = ui_.slot_; lo = -kFactoryProjects; hi = kCardSlots - 1; return true;
+        case B::ExportSong: value = p_.exportSess_.song(); lo = 0; hi = kSongs - 1; return true;
+        case B::ExportKindB: value = p_.exportSess_.kind(); lo = 0; hi = kExportKinds - 1; return true;
+        case B::CardSlot: value = p_.slot_; lo = -kFactoryProjects; hi = kCardSlots - 1; return true;
         case B::MidiLane: value = midiLane_; lo = 0; hi = kLanes - 1; return true;
         default: return false;
     }
@@ -72,17 +72,17 @@ bool ProjectMode::key(Key k) {
         case Key::Up: case Key::Down: {   // the list: the lane in the MIDI view, else the card's slots
             const int dir = k == Key::Up ? -1 : 1;
             if (sub_ == 1) midiLane_ = clampi(midiLane_ + dir, 0, kLanes - 1);
-            else ui_.slot_ = clampi(ui_.slot_ + dir, -kFactoryProjects, kCardSlots - 1);
-            ui_.dirty();
+            else p_.slot_ = clampi(p_.slot_ + dir, -kFactoryProjects, kCardSlots - 1);
+            p_.dirty();
             return true;
         }
         case Key::Ok:
-            if (sub_ == 2) { ui_.exportSong(); return true; }
-            if (sub_ == 1) { ui_.say("LOAD AND SAVE ARE IN PROJECT 1/3: PRESS INFO"); return true; }   // the MIDI view
-            if (ui_.shift_) ui_.saveSlot(); else ui_.loadSlot();
-            ui_.dirty();
+            if (sub_ == 2) { p_.exportSong(); return true; }
+            if (sub_ == 1) { p_.say("LOAD AND SAVE ARE IN PROJECT 1/3: PRESS INFO"); return true; }   // the MIDI view
+            if (p_.ps.shift) p_.saveSlot(); else p_.loadSlot();
+            p_.dirty();
             return true;
-        case Key::Clear: if (ui_.shift_) return false; ui_.deleteSlot(); return true;   // (SHIFT + CLEAR is the undo: the same everywhere)
+        case Key::Clear: if (p_.ps.shift) return false; p_.deleteSlot(); return true;   // (SHIFT + CLEAR is the undo: the same everywhere)
         default: return false;
     }
 }
@@ -90,7 +90,7 @@ bool ProjectMode::key(Key k) {
 void ProjectMode::cycleView() {
     static const char* const kViews[3] = {"PROJECT 1/3: KEY AND CARD", "PROJECT 2/3: MIDI", "PROJECT 3/3: EXPORT"};
     sub_ = (sub_ + 1) % 3;
-    ui_.say(kViews[sub_]);
+    p_.say(kViews[sub_]);
 }
 
 }  // namespace app

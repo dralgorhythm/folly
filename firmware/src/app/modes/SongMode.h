@@ -9,7 +9,7 @@ namespace app {
 // project's. Its keys edit the rows: ADD adds one after the selected, CLEAR removes it, OK plays from it, UP/DOWN move through them, C and P copy and paste the song.
 class SongMode final : public ModeController {
    public:
-    explicit SongMode(Ui& ui) : ui_(ui) {}
+    explicit SongMode(Panel& p) : p_(p) {}
 
     void bindings(Bind out[8]) const override;
     bool describe(const Bind& b, int i, Cell& c) override;
@@ -28,7 +28,7 @@ class SongMode final : public ModeController {
     void clearKey();
     void pasteKey();
 
-    Ui& ui_;
+    Panel& p_;
     int row_ = 0;
 };
 

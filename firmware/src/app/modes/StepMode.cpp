@@ -1,12 +1,15 @@
 #include "app/modes/StepMode.h"
 
-#include "app/Ui.h"
+#include "app/Panel.h"
 
 namespace app {
 
+bool StepMode::trackerOn() const { return p_.ps.mode == Mode::Step && sub_ == 2; }
+bool StepMode::inScaleNow() const { return scale_ && p_.pj_.scale > 0 && !p_.isSamplerPart(p_.lane().part); }
+
 void StepMode::bindings(Bind b[8]) const {
-    const Lane& ln = ui_.lane();
-    const bool smp = ui_.isSamplerPart(ln.part);
+    const Lane& ln = p_.lane();
+    const bool smp = p_.isSamplerPart(ln.part);
     auto set = [&](int i, auto id, int arg = 0) { b[i] = Bind::of(id, arg); };
     if (sub_ == 2) {
         set(0, BD::Velocity); set(1, BD::Gate); set(2, BD::Prob);
@@ -30,10 +33,10 @@ void StepMode::bindings(Bind b[8]) const {
 }
 
 bool StepMode::describe(const Bind& bd, int, Cell& c) {
-    const Project& pj = ui_.pj_;
-    const Lane& ln = ui_.lane();
-    const Step& st = ln.st[ui_.cursor_];
-    const bool smp = ui_.isSamplerPart(ln.part);
+    const Project& pj = p_.pj_;
+    const Lane& ln = p_.lane();
+    const Step& st = ln.st[p_.ps.cursor];
+    const bool smp = p_.isSamplerPart(ln.part);
     switch (bd.id) {
         case B::TrNote: {
             const int n = note();
@@ -52,9 +55,9 @@ bool StepMode::describe(const Bind& bd, int, Cell& c) {
             c.warn = stop_ != 0;
             return true;
         }
-        case B::TrInScale: c.label.add("IN SCALE"); c.value.add(ui_.inScale() ? "ON" : "OFF"); c.dis = pj.scale == 0; return true;
+        case B::TrInScale: c.label.add("IN SCALE"); c.value.add(inScaleNow() ? "ON" : "OFF"); c.dis = pj.scale == 0; return true;
         case B::StepSample:
-            ui_.browser_.cell(ui_.pickFor(Ui::PickStep), c);
+            p_.browser_.cell(p_.pickFor(Panel::PickStep), c);
             c.col = kPartHex[ln.part];
             return true;
         case B::StepSlice: {
@@ -70,22 +73,22 @@ bool StepMode::describe(const Bind& bd, int, Cell& c) {
 }
 
 bool StepMode::apply(const Bind& bd, int d) {
-    Lane& ln = ui_.lane();
-    Step& st = ln.st[ui_.cursor_];
+    Lane& ln = p_.lane();
+    Step& st = ln.st[p_.ps.cursor];
     const int sg = signOf(d);
     switch (bd.id) {
         case B::TrNote: move(d, false); return true;
         case B::TrOctave: move(sg, true); return true;
         case B::TrInScale: scale_ = d > 0; return true;
-        case B::StepSample: ui_.pickTurn(ui_.pickFor(Ui::PickStep), sg); return true;
+        case B::StepSample: p_.pickTurn(p_.pickFor(Panel::PickStep), sg); return true;
         case B::StepSlice: {
             const uint8_t key = lockKey(PG_SLC, SLC_SLICE);
-            const SliceMap* m = findSlices(ui_.pj_, st.lockValue(lockKey(PG_SMP, 0), ln.sample()));
+            const SliceMap* m = findSlices(p_.pj_, st.lockValue(lockKey(PG_SMP, 0), ln.sample()));
             const int v = clampi(st.lockValue(key, 0) + sg, 0, m ? m->count : kSlices);
             if (v == 0) st.removeLock(key);
-            else if (!st.setLock(key, (int16_t)v)) ui_.say("A STEP HOLDS 8 LOCKS");
-            else if (m) ui_.preview_.auditionSlice(m->sample, v - 1);
-            ui_.lockEdited_ = true;
+            else if (!st.setLock(key, (int16_t)v)) p_.say("A STEP HOLDS 8 LOCKS");
+            else if (m) p_.preview_.auditionSlice(m->sample, v - 1);
+            p_.ps.lockEdited = true;
             return true;
         }
         default: return false;
@@ -93,13 +96,13 @@ bool StepMode::apply(const Bind& bd, int d) {
 }
 
 bool StepMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
-    const Lane& ln = ui_.lane();
-    const Step& st = ln.st[ui_.cursor_];
+    const Lane& ln = p_.lane();
+    const Step& st = ln.st[p_.ps.cursor];
     switch (bd.id) {
         case B::TrNote: case B::TrOctave: value = note(); lo = -24; hi = 24; return true;
         case B::TrInScale: value = scale_ ? 1 : 0; lo = 0; hi = 1; return true;
         case B::StepSlice: {
-            const SliceMap* m = findSlices(ui_.pj_, st.lockValue(lockKey(PG_SMP, 0), ln.sample()));
+            const SliceMap* m = findSlices(p_.pj_, st.lockValue(lockKey(PG_SMP, 0), ln.sample()));
             value = st.lockValue(lockKey(PG_SLC, SLC_SLICE), 0); lo = 0; hi = m ? m->count : kSlices;
             return true;
         }
@@ -111,7 +114,7 @@ bool StepMode::gap(const Bind& bd, float& g) const {
     switch (bd.id) {
         case B::TrOctave: g = 0.25f; return true;   // (twelve of the 48)
         case B::StepSample: {
-            const int s = ui_.lib_.catSize(ui_.browser_.folder(ui_.pickFor(Ui::PickStep)));
+            const int s = p_.lib_.catSize(p_.browser_.folder(p_.pickFor(Panel::PickStep)));
             g = s > 0 ? 1.0f / (float)s : 0.0f;
             return true;
         }
@@ -121,12 +124,12 @@ bool StepMode::gap(const Bind& bd, float& g) const {
 
 // the tracker's keys first (there a key is a row or a lane); then the view key again, and the cursor along the lane's steps
 bool StepMode::key(Key k) {
-    if (ui_.tracker() && trackerKey(k)) return true;
+    if (trackerOn() && trackerKey(k)) return true;
     switch (k) {
         case Key::StepK: cycleView(); return true;
-        case Key::Ok: { Step& st = ui_.lane().st[ui_.cursor_]; st.ov = !st.ov; ui_.dirty(); return true; }   // (the tracker's OK is trackerKey's)
-        case Key::Left: ui_.cursor_ = (ui_.cursor_ + ui_.lane().n - 1) % ui_.lane().n; ui_.stepPage_ = ui_.cursor_ / 8; ui_.dirty(); return true;
-        case Key::Right: ui_.cursor_ = (ui_.cursor_ + 1) % ui_.lane().n; ui_.stepPage_ = ui_.cursor_ / 8; ui_.dirty(); return true;
+        case Key::Ok: { Step& st = p_.lane().st[p_.ps.cursor]; st.ov = !st.ov; p_.dirty(); return true; }   // (the tracker's OK is trackerKey's)
+        case Key::Left: p_.ps.cursor = (p_.ps.cursor + p_.lane().n - 1) % p_.lane().n; p_.ps.stepPage = p_.ps.cursor / 8; p_.dirty(); return true;
+        case Key::Right: p_.ps.cursor = (p_.ps.cursor + 1) % p_.lane().n; p_.ps.stepPage = p_.ps.cursor / 8; p_.dirty(); return true;
         default: return false;
     }
 }
@@ -134,7 +137,7 @@ bool StepMode::key(Key k) {
 void StepMode::cycleView() {
     sub_ = (sub_ + 1) % 3;
     if (sub_ == 2) enter();
-    ui_.say(sub_ == 2 ? "STEP 3/3: TRACKER" : sub_ ? (ui_.isSamplerPart(ui_.lane().part) ? "STEP 2/3: SAMPLE PER STEP" : "STEP 2/3: CHORD AND ARP") : "STEP 1/3: NOTE DATA");
+    p_.say(sub_ == 2 ? "STEP 3/3: TRACKER" : sub_ ? (p_.isSamplerPart(p_.lane().part) ? "STEP 2/3: SAMPLE PER STEP" : "STEP 2/3: CHORD AND ARP") : "STEP 1/3: NOTE DATA");
 }
 
 }  // namespace app

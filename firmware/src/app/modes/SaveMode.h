@@ -11,7 +11,7 @@ namespace app {
 // saves, L cancels, and nothing else reaches the project from here: key() swallows the rest.
 class SaveMode final : public ModeController {
    public:
-    explicit SaveMode(Ui& ui) : ui_(ui) {}
+    explicit SaveMode(Panel& p) : p_(p) {}
 
     void bindings(Bind out[8]) const override;
     bool describe(const Bind& b, int i, Cell& c) override;
@@ -35,7 +35,7 @@ class SaveMode final : public ModeController {
     void record(PresetRecord& rec) const;
     void commit();
 
-    Ui& ui_;
+    Panel& p_;
     char name_[kPresetNameMax + 1] = {};
     int cur_ = 0, cat_ = 1, src_ = -1;
     bool over_ = false, edited_ = false, touched_ = false;

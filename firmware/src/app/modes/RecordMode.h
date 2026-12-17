@@ -11,7 +11,7 @@ namespace app {
 // they act on the lane, and a slip of the finger should not change the project.
 class RecordMode final : public ModeController {
    public:
-    explicit RecordMode(Ui& ui) : ui_(ui) {}
+    explicit RecordMode(Panel& p) : p_(p) {}
 
     void bindings(Bind out[8]) const override;
     bool describe(const Bind& b, int i, Cell& c) override;
@@ -22,7 +22,7 @@ class RecordMode final : public ModeController {
     void leave();                 // off the REC screen: a take is kept, a wait given up, the input off
 
    private:
-    Ui& ui_;
+    Panel& p_;
 };
 
 }  // namespace app
