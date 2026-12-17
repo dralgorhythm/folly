@@ -34,9 +34,8 @@ static void fmtClock(Text& out, double sec) {
 }
 
 void SongMode::bindings(Bind b[8]) const {
-    auto set = [&](int i, auto id, int arg = 0) { b[i] = Bind::of(id, arg); };
-    set(0, B::SongSel); set(1, B::SongRowB); set(2, BD::SongPat); set(3, BD::SongRep);
-    set(4, B::SongEnd); set(5, B::SongLen); set(6, B::SongTime);
+    setBind(b, 0, B::SongSel); setBind(b, 1, B::SongRowB); setBind(b, 2, BD::SongPat); setBind(b, 3, BD::SongRep);
+    setBind(b, 4, B::SongEnd); setBind(b, 5, B::SongLen); setBind(b, 6, B::SongTime);
 }
 
 void SongMode::fix() {

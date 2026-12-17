@@ -164,6 +164,14 @@ public:
         else c.bar = (float)(at + 1) / (float)n;                          // (LANE is the place before the first)
     }
 
+    // The bar a sample knob's cell carries, without building the whole cell (Ui::knobPlace, hit on every web knob-drag). Mirrors cell()'s bar. < 0: no samples.
+    float bar(const Pick& p) const {
+        if (!lib_.count) return -1.0f;
+        if (p.own < 0) return 0.0f;   // a step that plays the lane's sample: the knob's left stop
+        const int n = lib_.catSize(folder(p)), at = lib_.catPlace(shown(p));
+        return p.step < 0 ? (n > 1 ? (float)at / (float)(n - 1) : 0.0f) : (float)(at + 1) / (float)n;   // (LANE is the place before the first)
+    }
+
     // ---- the audition debounce. A knob on the samples: the first detent is heard at once, a fast turn only where it stops. Each audition can
     // read the card, and the main loop waits for that. Both return why the audition stayed silent, null: nothing to say.
     const char* auditionSoon(int sample) {

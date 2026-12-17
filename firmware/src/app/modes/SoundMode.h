@@ -17,6 +17,7 @@ class SoundMode final : public ModeController {
     bool describe(const Bind& b, int i, Cell& c) override;
     bool apply(const Bind& b, int d) override;
     bool gap(const Bind& b, float& g) const override;
+    float bar(const Bind& b) const override;
     bool key(Key k) override;   // SHIFT + OK: save the part's sound as a preset
 
     int sliceSel() const { return sel_; }

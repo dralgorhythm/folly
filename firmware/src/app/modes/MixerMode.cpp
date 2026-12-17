@@ -5,11 +5,10 @@
 namespace app {
 
 void MixerMode::bindings(Bind b[8]) const {
-    auto set = [&](int i, auto id, int arg = 0) { b[i] = Bind::of(id, arg); };
-    if (sub_ == 3) { set(3, B::AutoDeg); set(4, B::CpuLoad); set(5, B::DegradeB); return; }
-    for (int i = 0; i < kParts; ++i) set(i, sub_ == 0 ? BD::PartLevel : sub_ == 1 ? BD::PartVoices : BD::PartPrio, i);   // a knob for each part, A on T1
-    if (sub_ == 0) set(7, BD::Master);
-    if (sub_ == 1) set(7, B::CostB);
+    if (sub_ == 3) { setBind(b, 3, B::AutoDeg); setBind(b, 4, B::CpuLoad); setBind(b, 5, B::DegradeB); return; }
+    for (int i = 0; i < kParts; ++i) setBind(b, i, sub_ == 0 ? BD::PartLevel : sub_ == 1 ? BD::PartVoices : BD::PartPrio, i);   // a knob for each part, A on T1
+    if (sub_ == 0) setBind(b, 7, BD::Master);
+    if (sub_ == 1) setBind(b, 7, B::CostB);
 }
 
 bool MixerMode::describe(const Bind& bd, int, Cell& c) {
@@ -50,6 +49,15 @@ bool MixerMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     switch (bd.id) {
         case B::AutoDeg: value = p_.autoDegrade_ ? 1 : 0; lo = 0; hi = 1; return true;
         default: return false;
+    }
+}
+
+// The bar describe() sets on the CPU LOAD / COST read-outs, without building the cell (Ui::knobPlace). Must track describe() above.
+float MixerMode::bar(const Bind& bd) const {
+    switch (bd.id) {
+        case B::CpuLoad: { const float load = p_.autoDegrade_ ? p_.status_.cpuLoad() : 0.0f; return load < 1 ? load : 1; }
+        case B::CostB: { const float total = voiceTotal(p_.pj_); return total / kVoiceBudget < 1 ? total / kVoiceBudget : 1; }
+        default: return -1.0f;
     }
 }
 

@@ -6,10 +6,9 @@
 namespace app {
 
 void ProjectMode::bindings(Bind b[8]) const {
-    auto set = [&](int i, auto id, int arg = 0) { b[i] = Bind::of(id, arg); };
-    if (sub_ == 1) { set(0, B::MidiLane); set(1, BD::MidiCh); set(2, BD::MidiNote); set(3, B::MidiShared); return; }
-    if (sub_ == 2) { set(4, B::ExportSong); set(5, B::ExportKindB); return; }
-    set(0, BD::Key); set(1, BD::Scale); set(2, BD::Tempo); set(3, BD::Swing); set(4, B::CardSlot);
+    if (sub_ == 1) { setBind(b, 0, B::MidiLane); setBind(b, 1, BD::MidiCh); setBind(b, 2, BD::MidiNote); setBind(b, 3, B::MidiShared); return; }
+    if (sub_ == 2) { setBind(b, 4, B::ExportSong); setBind(b, 5, B::ExportKindB); return; }
+    setBind(b, 0, BD::Key); setBind(b, 1, BD::Scale); setBind(b, 2, BD::Tempo); setBind(b, 3, BD::Swing); setBind(b, 4, B::CardSlot);
 }
 
 bool ProjectMode::describe(const Bind& bd, int, Cell& c) {

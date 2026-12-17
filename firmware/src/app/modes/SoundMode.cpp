@@ -8,13 +8,12 @@
 namespace app {
 
 void SoundMode::bindings(Bind b[8]) const {
-    auto set = [&](int i, B id, int arg = 0) { b[i].id = id; b[i].arg = (int8_t)arg; };
     if (p_.ps.page == PG_SLC && edit_ && !p_.ps.lockOn) {
-        set(0, B::SliceSel); set(1, B::SliceMove); set(2, B::SlicePitch); set(3, B::SliceLevel);
-        set(4, B::SliceRev); set(5, B::SliceOn); set(6, B::SliceSplit); set(7, B::SliceMerge);
+        setBind(b, 0, B::SliceSel); setBind(b, 1, B::SliceMove); setBind(b, 2, B::SlicePitch); setBind(b, 3, B::SliceLevel);
+        setBind(b, 4, B::SliceRev); setBind(b, 5, B::SliceOn); setBind(b, 6, B::SliceSplit); setBind(b, 7, B::SliceMerge);
         return;
     }
-    for (int i = 0; i < 8; ++i) set(i, B::Param, i);
+    for (int i = 0; i < 8; ++i) setBind(b, i, B::Param, i);
 }
 
 bool SoundMode::pageKey(int target) {
@@ -120,7 +119,7 @@ bool SoundMode::apply(const Bind& bd, int d) {
     const int sg = signOf(d), arg = bd.arg;
     switch (bd.id) {
         case B::SliceSel: case B::SliceMove: case B::SlicePitch: case B::SliceLevel: case B::SliceRev: case B::SliceOn: case B::SliceSplit: case B::SliceMerge: {
-            SliceMap* m = const_cast<SliceMap*>(p_.shownSlices());
+            SliceMap* m = p_.shownSlices();
             if (!m) return true;
             sel_ = clampi(sel_, 0, m->count - 1);
             if (bd.id == B::SliceSel) {
@@ -236,6 +235,32 @@ bool SoundMode::gap(const Bind& bd, float& g) const {
     const int lo = p_.paramMin(page, arg), hi = p_.paramMax(page, arg);
     g = hi > lo ? 1.0f / (float)(hi - lo) : 0.0f;
     return true;
+}
+
+// The bar describe() sets on these knobs, without building the cell (Ui::knobPlace). Must track describe() above.
+float SoundMode::bar(const Bind& bd) const {
+    switch (bd.id) {
+        case B::SlicePitch: case B::SliceLevel: {
+            const SliceMap* m = p_.shownSlices();
+            if (!m) return -1.0f;
+            const Slice& s = m->s[clampi(sel_, 0, m->count - 1)];
+            return bd.id == B::SlicePitch ? (s.pitch + 24) / 48.0f : s.level / 127.0f;
+        }
+        case B::Param: {
+            const int page = p_.ps.page, arg = bd.arg;
+            const ParamDef& p = pageDef(page).p[arg];
+            if (p.unit == Unit::Sample) return p_.browser_.bar(p_.pickFor(Panel::PickPage));   // the folder knob's place
+            if (p.unit == Unit::MidiCh) return 0.0f;                                           // held in the lanes now (PROJECT), read-only here
+            const bool smp = p_.isSamplerPart(p_.ps.part);
+            if (!smp && (page == PG_OSC1 || page == PG_OSC2) && arg == 2 && waveIsBank(p_.pageValue(page, 0))) return 0.0f;   // a wavetable's PD AMT does nothing
+            Step* lk = p_.lockStep();
+            const uint8_t key = lockKey(page, arg);
+            const int val = (lk && lk->hasLock(key)) ? lk->lockValue(key, 0) : p_.pageValue(page, arg);
+            const int lo = p_.paramMin(page, arg), hi = p_.paramMax(page, arg);
+            return hi > lo ? (float)(val - lo) / (float)(hi - lo) : 0.0f;
+        }
+        default: return -1.0f;
+    }
 }
 
 }  // namespace app

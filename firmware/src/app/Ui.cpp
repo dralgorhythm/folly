@@ -139,7 +139,7 @@ void Ui::describe(const Bind& bd, int i, Cell& c) {
 // what every cell gets, whoever filled it
 void Ui::finishCell(int i, Cell& c) const {
     const Lane& ln = lane();
-    if (tracker() && i != 3 && !trig(ln, ps.cursor, false)) c.idle = true;   // an empty step's knobs: the first turn puts the last note on it
+    if (tracker() && !c.idleExempt && !trig(ln, ps.cursor, false)) c.idle = true;   // an empty step's knobs: the first turn puts the last note on it
     // the corner tag: INFO on a read-only cell, LOCK on a locked one, a cost badge, else the knob's name
     if (c.ro) { c.tag.clear(); c.tag.add("INFO"); c.costTag = false; }
     else if (c.lock) { c.tag.clear(); c.tag.add("LOCK"); c.costTag = false; }
@@ -153,18 +153,38 @@ void Ui::cells(Cell out[8]) {
     for (int i = 0; i < 8; ++i) describe(b[i], i, out[i]);
 }
 
+// The knob's bar without building the whole cell, the same value describe() would put on c.bar: B::Table from its row, this mode's bespoke knobs from
+// their controller, and the knobs Ui's own switch owns (ROOT, FOLDER, LENGTH, HITS) here. < 0: no bar (knobPlace then uses the place() path).
+float Ui::knobBar(const Bind& bd) {
+    if (bd.id == B::Table) return bindBar(bindDesc(bd.bd), bindCtx(bd));
+    const float b = controller().bar(bd);
+    if (b >= 0.0f) return b;
+    Lane& ln = lane();
+    switch (bd.id) {
+        case B::Folder: {
+            if (!lib_.count) return -1.0f;
+            int at = 0;
+            const int n = lib_.catsInUse(browser_.folder(pickFor(bd.arg)), at);
+            return n > 1 ? (float)at / (float)(n - 1) : 0.0f;
+        }
+        case B::Length: return ln.n / 32.0f;
+        case B::Hits: return ln.n ? (float)ln.k / ln.n : 0.0f;
+        case B::Root: return isSamplerPart(ln.part) ? browser_.bar(pickFor(PickLane)) : -1.0f;   // a synth root has no bar: knobPlace's own switch places it
+        default: return -1.0f;
+    }
+}
+
 float Ui::knobPlace(int enc, float* stop) {
     float gap = 0.0f;
     if (stop) *stop = 0.0f;
     if (enc < 0 || enc >= 8) return -1.0f;
     Bind b[8];
     bindings(b);
-    Cell c;
-    describe(b[enc], enc, c);
     Lane& ln = lane();
     const int arg = b[enc].arg;
     const ModeController& mc = controller();
-    if (c.bar >= 0.0f) {
+    const float bar = knobBar(b[enc]);
+    if (bar >= 0.0f) {
         if (b[enc].id == B::Table) bindGap(bindDesc(b[enc].bd), bindCtx(b[enc]), gap);
         else if (!mc.gap(b[enc], gap)) switch (b[enc].id) {
             case B::Hits: gap = ln.n ? 1.0f / (float)ln.n : 0.0f; break;
@@ -175,7 +195,7 @@ float Ui::knobPlace(int enc, float* stop) {
             default: break;
         }
         if (stop) *stop = gap;
-        return c.bar;
+        return bar;
     }
     const auto at = [&](int v, int lo, int hi) { if (stop && hi > lo) *stop = 1.0f / (float)(hi - lo); return hi > lo ? (float)(v - lo) / (float)(hi - lo) : 0.0f; };
     int v = 0, lo = 0, hi = 0;

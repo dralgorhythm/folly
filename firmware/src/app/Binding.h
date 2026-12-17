@@ -50,6 +50,11 @@ struct Bind {
     static Bind of(BD bd, int arg = 0) { Bind b; b.id = B::Table; b.bd = bd; b.arg = (int8_t)arg; return b; }
 };
 
+// Set one knob of a mode's binding array. Every ModeController::bindings() builds its eight knobs through this (it used to re-declare a local
+// `set` lambda, in two slightly different forms). Overloaded for the two binding kinds, as Bind::of is.
+inline void setBind(Bind b[], int i, B id, int arg = 0) { b[i] = Bind::of(id, arg); }
+inline void setBind(Bind b[], int i, BD bd, int arg = 0) { b[i] = Bind::of(bd, arg); }
+
 // What a field binding can reach: the project, the lane on show and the step under the cursor, the song on show, the REC settings, and the two bits of
 // view-state the field rows depend on (the row SONG is on, the lane PROJECT's MIDI view is on). Ui builds it for each call.
 struct BindCtx {
@@ -101,6 +106,7 @@ void bindApply(const BindDesc& e, const BindCtx& x, int d);   // a turn of `d` d
 // detents it was given, else one step each way) and BF_WRAP; `mul` is how many units a detent is. bindApply uses it for the field table; SoundMode's Param
 // knob calls it with flags derived from the ParamDef once, keeping its own lock and side-effect logic.
 int stepClamp(int v, int d, int lo, int hi, uint16_t flags, int mul);
+float bindBar(const BindDesc& e, const BindCtx& x);   // the knob's bar 0..1 without building the cell (Ui::knobPlace); mirrors bindDescribe's bar line. < 0: none
 bool bindGap(const BindDesc& e, const BindCtx& x, float& g);   // for a knob with a bar: false, it has no stops to say
 bool bindPlace(const BindDesc& e, const BindCtx& x, int& value, int& lo, int& hi);   // false: it has no place to show
 

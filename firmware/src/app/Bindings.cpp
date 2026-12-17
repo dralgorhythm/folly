@@ -45,7 +45,7 @@ static void showNote(const BindCtx& x, int v, Cell& c) {
     c.label.add(smp ? "PITCH" : "NOTE");
     c.value.sgn(v);
     if (smp) c.value.add(" st");
-    else noteName(c.dest, scaleNote(x.ln.root + v, x.pj.key, x.pj.scale));
+    else noteName(c.dest, clampi(scaleNote(x.ln.root + v, x.pj.key, x.pj.scale), 0, 127));   // what plays: a high root and +24 run out of notes (as B::TrNote in StepMode)
 }
 static void showGate(const BindCtx&, int v, Cell& c) { c.value.fixed(v / 32.0, 2); }
 static void showArpMode(const BindCtx&, int v, Cell& c) { c.value.add(kArpModes[v]); }
@@ -192,6 +192,14 @@ void bindApply(const BindDesc& e, const BindCtx& x, int d) {
     if (e.type == Fld::Bool) { store(e.type, p, d > 0 ? 1 : 0); return; }
     const int v = load(e.type, p);
     store(e.type, p, stepClamp(v, d, e.lo, bindHi(e, x), e.flags, e.mul));
+}
+
+// The bar alone, for Ui::knobPlace: the same value bindDescribe writes to c.bar, without formatting the rest of the cell.
+float bindBar(const BindDesc& e, const BindCtx& x) {
+    if (e.barDen <= 0.0f) return -1.0f;
+    const void* p = e.ref(x);
+    if (!p) return -1.0f;   // (nothing to turn: no bar, as bindDescribe leaves it)
+    return (float)(load(e.type, p) - e.barLo) / e.barDen;
 }
 
 bool bindGap(const BindDesc& e, const BindCtx& x, float& g) {

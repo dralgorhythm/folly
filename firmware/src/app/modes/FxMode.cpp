@@ -8,9 +8,8 @@ namespace app {
 #define RING "\xE2\x97\x8B"  // "○", the CLEAR key as it is printed
 
 void FxMode::bindings(Bind b[8]) const {
-    auto set = [&](int i, B id, int arg = 0) { b[i].id = id; b[i].arg = (int8_t)arg; };
-    if (view_ == FX_SENDS) { set(0, B::FxPart); for (int i = 0; i < kSendsUsed; ++i) set(1 + i, B::FxParam, i); return; }
-    for (int i = 0; i < kFxParams; ++i) set(i, B::FxParam, i);
+    if (view_ == FX_SENDS) { setBind(b, 0, B::FxPart); for (int i = 0; i < kSendsUsed; ++i) setBind(b, 1 + i, B::FxParam, i); return; }
+    for (int i = 0; i < kFxParams; ++i) setBind(b, i, B::FxParam, i);
 }
 
 void FxMode::fix() {
@@ -105,6 +104,18 @@ bool FxMode::gap(const Bind& bd, float& g) const {
     const FxParamDef& d = fxDef(view_, bd.arg);
     g = d.list && d.nList > 1 ? 1.0f / (float)(d.nList - 1) : 0.0f;
     return true;
+}
+
+// The bar describe() sets on an FX PARAM knob, without building the cell (Ui::knobPlace). Must track describe() above.
+float FxMode::bar(const Bind& bd) const {
+    if (bd.id != B::FxParam) return -1.0f;
+    const FxParamDef& d = fxDef(view_, bd.arg);
+    const int fp = p_.ps.lockOn ? p_.pattern().lanes[p_.ps.lockLane].part : p_.ps.part;
+    const int16_t* vals = fxValues(p_.pj_.fx, view_, fp);
+    Step* lk = p_.lockStep();
+    const int lkey = fxLockKey(view_, bd.arg);
+    const int v = (lk && lkey >= 0 && lk->hasLock((uint8_t)lkey)) ? lk->lockValue((uint8_t)lkey, 0) : vals[bd.arg];
+    return d.list ? (d.nList > 1 ? (float)v / (float)(d.nList - 1) : 0.0f) : v / 127.0f;
 }
 
 // FX has no lane work of its own: ADD, COPY, PASTE and OK do nothing here. UP and DOWN walk the views, CLEAR resets the one on show.

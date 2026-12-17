@@ -20,7 +20,10 @@ namespace app {
 
 class Services : public Clock, public Random, public SamplePreview, public Recorder, public Exporter, public CardStore, public EngineStatus, public EngineControl {
    public:
-    // (what an export that did not start or failed says, when the implementation has nothing better: the card's problem)
+    // KNOWN SEAM: this bridges the Exporter role to the CardStore role (an export that failed for want of the card says the card's problem).
+    // It lives here, on the composition, precisely because only Services inherits both roles — the Exporter role cannot name CardStore, so its
+    // own default stays nullptr. A unit given a bare Exporter& (a test fake, a future standalone exporter) therefore does NOT get this bridge and
+    // must say its own "why"; the wiring that wants the card's problem surfaced is the board's, kept in one place, here.
     const char* exportWhy() override { return cardProblem(); }
 };
 
