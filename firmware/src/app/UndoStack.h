@@ -200,34 +200,45 @@ public:
                 for (int i = 0; i < kMaxSteps; ++i) l.st[i].ov = u.ov[i];
                 break;
             }
-            case Kind::LaneSnap: pj.patterns[u.pat].lanes[u.lane] = lane_; break;
-            case Kind::PatternSnap: pj.patterns[u.pat] = pattern_; break;
+            case Kind::LaneSnap: {   // (the sequencer reads the lane's steps and locks: it sees all of it, or none)
+                const AudioHold hold(engine);
+                pj.patterns[u.pat].lanes[u.lane] = lane_;
+                break;
+            }
+            case Kind::PatternSnap: {
+                const AudioHold hold(engine);
+                pj.patterns[u.pat] = pattern_;
+                break;
+            }
             case Kind::SongSnap: pj.songs[u.idx] = song_; break;
             case Kind::Slices: {
                 SliceMap* to = sliceMapFor(pj, slices_.sample);
                 if (!to) break;
-                engine.holdAudio(true);
-                *to = slices_;
-                engine.holdAudio(false);
+                {
+                    const AudioHold hold(engine);
+                    *to = slices_;
+                }
                 r.sliced = to;
                 break;
             }
             case Kind::FxSnap: {
                 int16_t* v = fxValues(pj.fx, u.idx, u.part);
-                engine.holdAudio(true);
-                for (int i = 0; i < (u.idx == FX_SENDS ? kSendsUsed : kFxParams); ++i) v[i] = fxVals_[i];
-                engine.holdAudio(false);
+                {
+                    const AudioHold hold(engine);
+                    for (int i = 0; i < (u.idx == FX_SENDS ? kSendsUsed : kFxParams); ++i) v[i] = fxVals_[i];
+                }
                 break;
             }
             case Kind::SongRow: {
                 Song& so = pj.songs[u.idx];
                 if (so.nRows < kSongRows) {
-                    engine.holdAudio(true);
-                    for (int i = so.nRows; i > u.lane; --i) so.rows[i] = so.rows[i - 1];
-                    so.rows[u.lane] = u.row;
-                    ++so.nRows;
-                    songRowBack(u, so);
-                    engine.holdAudio(false);
+                    {
+                        const AudioHold hold(engine);
+                        for (int i = so.nRows; i > u.lane; --i) so.rows[i] = so.rows[i - 1];
+                        so.rows[u.lane] = u.row;
+                        ++so.nRows;
+                        songRowBack(u, so);
+                    }
                 }
                 break;
             }
@@ -243,17 +254,19 @@ public:
                 if (memcmp(pj.fx.delay, postFx_.delay, sizeof(nf.delay)) == 0) memcpy(nf.delay, fxAll_.delay, sizeof(nf.delay));
                 if (memcmp(pj.fx.reverb, postFx_.reverb, sizeof(nf.reverb)) == 0) memcpy(nf.reverb, fxAll_.reverb, sizeof(nf.reverb));
                 if (memcmp(pj.fx.chorus, postFx_.chorus, sizeof(nf.chorus)) == 0) memcpy(nf.chorus, fxAll_.chorus, sizeof(nf.chorus));
-                engine.holdAudio(true);
-                pj.fx = nf;
-                engine.holdAudio(false);
+                {
+                    const AudioHold hold(engine);
+                    pj.fx = nf;
+                }
                 engine.wavesChanged();
                 break;
             }
             case Kind::LaneSample: pj.patterns[u.pat].lanes[u.lane].smpParam(PG_SMP, 0) = u.i16a; break;
             case Kind::StepSnap:
-                engine.holdAudio(true);   // (the sequencer reads a step's locks: it sees all of it, or none)
-                pj.patterns[u.pat].lanes[u.lane].st[u.idx] = step_;
-                engine.holdAudio(false);
+                {   // (the sequencer reads a step's locks: it sees all of it, or none)
+                    const AudioHold hold(engine);
+                    pj.patterns[u.pat].lanes[u.lane].st[u.idx] = step_;
+                }
                 break;
             case Kind::StepSample: {
                 Step& st = pj.patterns[u.pat].lanes[u.lane].st[u.idx];

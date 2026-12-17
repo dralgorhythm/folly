@@ -154,9 +154,10 @@ bool SoundMode::apply(const Bind& bd, int d) {
                     break;
             }
             p_.rememberSlices(*m, false);
-            p_.engine_.holdAudio(true);   // the sequencer and the hits read the table
-            *m = e;
-            p_.engine_.holdAudio(false);
+            {   // the sequencer and the hits read the table
+                const AudioHold hold(p_.engine_);
+                *m = e;
+            }
             if (bd.id != SliceMove) p_.preview_.auditionSlice(m->sample, sel_);
             return true;
         }

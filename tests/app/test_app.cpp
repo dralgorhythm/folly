@@ -5129,6 +5129,32 @@ static void testPartClosesLock() {
     ok(!r.cell(0).lock, "the cell is the part's own value, not a lock");
 }
 
+// Every copy the sequencer can read half of goes under the audio hold, and every hold is let go (#58): a pasted lane or pattern, and its undo.
+static void testPasteHoldsAudio() {
+    Rig r;
+    r.home();
+    r.key(Key::Copy);
+    int h = r.sv.holds;
+    r.key(Key::Paste);
+    ok(r.sv.holds == h + 1 && r.sv.held == 0, "a pasted lane is copied under the audio hold, and let go");
+    h = r.sv.holds;
+    r.shiftKey(Key::Clear);
+    ok(r.sv.holds == h + 1 && r.sv.held == 0, "its undo restores the lane under the hold");
+    r.shiftKey(Key::Copy);
+    h = r.sv.holds;
+    r.shiftKey(Key::Paste);
+    ok(r.sv.holds == h + 1 && r.sv.held == 0, "a pasted pattern is copied under the audio hold");
+    h = r.sv.holds;
+    r.shiftKey(Key::Clear);
+    ok(r.sv.holds == h + 1 && r.sv.held == 0, "its undo restores the pattern under the hold");
+    {   // nested scopes: each release pairs with its own hold
+        const AudioHold a(r.sv);
+        { const AudioHold b(r.sv); ok(r.sv.held == 2, "a hold inside a hold"); }
+        ok(r.sv.held == 1, "the inner release leaves the outer hold on");
+    }
+    ok(r.sv.held == 0, "the outer release lets go");
+}
+
 int main() {
     shippedPresets();   // the library, as the card would give it
     testTheory();
@@ -5152,6 +5178,7 @@ int main() {
     testMidiMap();
     testSettle();
     testPartClosesLock();
+    testPasteHoldsAudio();
     testFx();
     testFxCost();
     testWaves();

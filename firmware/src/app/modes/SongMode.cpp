@@ -154,21 +154,22 @@ void SongMode::clearKey() {   // CLEAR removes the selected row (undoable)
     lab.add("ROW ").num(at + 1).add(" REMOVED");
     p_.undo_.songRow(lab.c_str(), tp.songIdx, at, gone);
     // the rows and the playing position change together: the sequencer moves both at a pattern end
-    p_.engine_.holdAudio(true);
-    for (int i = at; i + 1 < so.nRows; ++i) so.rows[i] = so.rows[i + 1];
-    --so.nRows;
-    if (tp.songPlaying) {   // the song playing: it goes on where it was
-        const int jump = tp.jumpTo;
-        if (jump == at) tp.jumpTo = -1;                        // the row it was asked to jump to is gone
-        else if (jump > at) tp.jumpTo = (int8_t)(jump - 1);
-        if (at < tp.playRow) tp.playRow = (uint8_t)(tp.playRow - 1);
-        else if (at == tp.playRow && tp.jumpTo < 0 && at < so.nRows) {   // the row playing: the one after it moved up into its place
-            tp.jumpTo = (int8_t)at;
-            p_.undo_.songRowPlayedOn();
+    {
+        const AudioHold hold(p_.engine_);
+        for (int i = at; i + 1 < so.nRows; ++i) so.rows[i] = so.rows[i + 1];
+        --so.nRows;
+        if (tp.songPlaying) {   // the song playing: it goes on where it was
+            const int jump = tp.jumpTo;
+            if (jump == at) tp.jumpTo = -1;                        // the row it was asked to jump to is gone
+            else if (jump > at) tp.jumpTo = (int8_t)(jump - 1);
+            if (at < tp.playRow) tp.playRow = (uint8_t)(tp.playRow - 1);
+            else if (at == tp.playRow && tp.jumpTo < 0 && at < so.nRows) {   // the row playing: the one after it moved up into its place
+                tp.jumpTo = (int8_t)at;
+                p_.undo_.songRowPlayedOn();
+            }
+            if (so.nRows == 0) tp.songPlaying = 0;
         }
-        if (so.nRows == 0) tp.songPlaying = 0;
     }
-    p_.engine_.holdAudio(false);
     row_ = clampi(at, 0, so.nRows > 0 ? so.nRows - 1 : 0);
     Text t;
     t.add("ROW ").num(at + 1).add(" REMOVED" GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");

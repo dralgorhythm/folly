@@ -138,10 +138,14 @@ bool CardExport::close(bool keep) {
 
 class BoardServices : public app::Services {
    public:
-    void holdAudio(bool hold) override {
-        static uint32_t primask = 0;
-        if (hold) { primask = __get_PRIMASK(); __disable_irq(); }   // the audio DMA interrupt is priority 0: only PRIMASK holds it
-        else __set_PRIMASK(primask);
+    void holdAudio(bool hold) override {   // the audio DMA interrupt is priority 0: only PRIMASK holds it. Nested holds: the outermost restores
+        if (hold) {
+            const uint32_t was = __get_PRIMASK();
+            __disable_irq();
+            if (holdDepth_++ == 0) holdPrimask_ = was;
+        } else if (holdDepth_ > 0 && --holdDepth_ == 0) {
+            __set_PRIMASK(holdPrimask_);
+        }
     }
     uint32_t nowMs() override { return HAL_GetTick(); }
     uint32_t random() override {
@@ -184,9 +188,10 @@ class BoardServices : public app::Services {
         c.threshold = powf(10.0f, s.thresholdDb / 20.0f);
         c.stopSeconds = app::kRecStops[s.stop < app::kRecStopChoices ? s.stop : 0];
         c.rate = (uint32_t)AUDIO_SAMPLE_RATE;
-        holdAudio(true);
-        recorder.start(at, (uint32_t)frames, c);
-        holdAudio(false);
+        {
+            const app::AudioHold hold(*this);
+            recorder.start(at, (uint32_t)frames, c);
+        }
         return true;
     }
     void recStop() override {
@@ -302,6 +307,7 @@ class BoardServices : public app::Services {
         notFitting = -1;
     }
     uint32_t seed_ = 0x2545F491u;
+    uint32_t holdDepth_ = 0, holdPrimask_ = 0;   // holdAudio: how deep, and PRIMASK as the outermost hold found it
     board::Card::Load auditionLoad_ = board::Card::Load::Ok;
 };
 static BoardServices services;

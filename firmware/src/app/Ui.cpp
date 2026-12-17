@@ -53,11 +53,12 @@ void Ui::settle() {
     if (tp_.songPlaying) {   // a song replaced or undone while it plays (paste, undo): its position stays inside it
         const int rows = pj_.songs[tp_.songIdx].nRows;
         if (rows == 0 || tp_.playRow >= rows || tp_.jumpTo >= rows) {
-            engine_.holdAudio(true);   // the sequencer moves these at a pattern end
-            if (rows == 0) tp_.songPlaying = 0;   // no rows left: the pattern plays on
-            else if (tp_.playRow >= rows) tp_.playRow = (uint8_t)(rows - 1);
-            if (tp_.jumpTo >= rows) tp_.jumpTo = -1;
-            engine_.holdAudio(false);
+            {   // the sequencer moves these at a pattern end
+                const AudioHold hold(engine_);
+                if (rows == 0) tp_.songPlaying = 0;   // no rows left: the pattern plays on
+                else if (tp_.playRow >= rows) tp_.playRow = (uint8_t)(rows - 1);
+                if (tp_.jumpTo >= rows) tp_.jumpTo = -1;
+            }
         }
     }
 }
@@ -575,7 +576,10 @@ void Ui::pasteKey() {
         const int i = tp_.pat;
         lab.add("PASTE ON P").num(i + 1);
         undo_.patternSnap(lab.c_str(), i, pj_.patterns[i]);
-        pj_.patterns[i] = clip_.pattern();
+        {
+            const AudioHold hold(engine_);   // the sequencer reads the steps and their locks: it sees all of the pattern, or none
+            pj_.patterns[i] = clip_.pattern();
+        }
         t.add("PASTED TO P").num(i + 1).add(GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
         say(t.c_str());
         return;
@@ -585,8 +589,11 @@ void Ui::pasteKey() {
     const uint8_t keep = ln.part;
     lab.add("PASTE ON LANE ").num(ps.sel + 1);
     undo_.laneSnap(lab.c_str(), tp_.pat, ps.sel, ln);
-    ln = clip_.lane();
-    ln.part = keep;
+    {
+        const AudioHold hold(engine_);   // (as above: the lane whole)
+        ln = clip_.lane();
+        ln.part = keep;
+    }
     t.add("PASTED TO LANE ").num(ps.sel + 1).add(GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
     say(t.c_str());
 }
@@ -1075,9 +1082,10 @@ void Ui::refreshLoops() {
             fresh.frames = it.length;
             fresh.start = s;
             fresh.end = e;
-            engine_.holdAudio(true);
-            *to = fresh;
-            engine_.holdAudio(false);
+            {
+                const AudioHold hold(engine_);
+                *to = fresh;
+            }
             if (&l == &pattern().lanes[curLaneIndex()]) {
                 Text t;
                 if (found) t.add("LOOP FOUND").add(GLYPH_DOT).fixed((double)(e - s) / it.rate, 3).add(" S");
@@ -1115,9 +1123,10 @@ bool Ui::cutSlices(Lane& l, int smp, bool asked) {
     if (!to) { say("16 SAMPLES ARE CUT ALREADY"); return false; }
     const int n = detectSlices(it.data, it.length, it.rate, l.smpParam(PG_SLC, SLC_SENS), kSliceGrid[clampi(l.smpParam(PG_SLC, SLC_GRID), 0, kSliceGridChoices - 1)], fresh);
     if (asked && to->sample == smp) rememberSlices(*to, true);   // what the knob replaces comes back with undo. (A tick's own cut is not yours to undo.)
-    engine_.holdAudio(true);
-    *to = fresh;
-    engine_.holdAudio(false);
+    {
+        const AudioHold hold(engine_);
+        *to = fresh;
+    }
     soundMode_.resetSel();
     if (&l != &pattern().lanes[curLaneIndex()]) return true;
     Text t;
