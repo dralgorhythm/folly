@@ -13,8 +13,8 @@ WAV/stems/MIDI export. Independent project; not made or supported by Randomwaves
 
 - **Firmware target:** STM32H723ZGT6 (Cortex-M7 @ 550 MHz, FPv5 double FPU, 128 KB
   DTCM, 64 KB ITCM, 320 KB AXI SRAM, 16 MB SDRAM on FMC, SGTL5000 codec).
-- **Display:** 5.0" 540×960 NT35510 IPS, driven over a 16-bit **parallel GPIO** bus
-  (not FMC — FMC is reserved for sample streaming).
+- **Display:** 5.0" 540×960 IPS, Novatek NT35510-class controller (exact IC unconfirmed), driven
+  over a 16-bit **parallel GPIO** bus with no TE line (not FMC, which only the SDRAM uses).
 - **Layout:** `firmware/src` (app / audio / dsp / gfx / fx / storage / board),
   `web/` (WASM shell + browser tests), `tests/` (host suites + golden gate),
   `content/` (presets, wavetables), `docs/` (the design record), `tools/`.
@@ -38,7 +38,9 @@ ideas in the browser (seconds), then confirm on ARM.
 3. **Builds on Linux, not just macOS.** Include your own `<cmath>`/`<math.h>` etc.;
    `check_all.sh` on macOS will not catch a missing include.
 4. **Audio never drops.** Worst-case render budget ≤ 70% of the sample period
-   (14.5 µs/sample @ 48 kHz). No heap allocation in audio/render paths.
+   (44.1 kHz: 8,730 cycles = 15.9 µs/sample at 550 MHz). No heap allocation in audio/render
+   paths. Board-level rules (DMA reach, cache, NVIC, blocking I/O) are the Hard Hardware
+   Contract in `docs/HARDWARE_AUDIT.md`.
 5. **Flash headroom is tight (~13 KB on the release image).** Note it in the PR if a
    change moves it.
 6. **No direct pushes to `main`.** Branch → PR → review + test → squash merge. Branch
@@ -68,7 +70,8 @@ ideas in the browser (seconds), then confirm on ARM.
 
 - **verify-and-ship** — the build/test/PR feedback loop end to end.
 - **solid-refactor** — the repo's signature decomposition method, test-pinned.
-- **embedded-perf** — memory topology, render/audio budgets, the cost model.
+- **embedded-perf** — memory topology, render/audio budgets, the cost model (routes to
+  `docs/HARDWARE_AUDIT.md` for silicon facts).
 - **viewport-redesign** — the play-first UI research turned into a working method.
 
 ## Doc index (canonical homes)
@@ -77,6 +80,7 @@ ideas in the browser (seconds), then confirm on ARM.
 |---|---|
 | How changes go in | `docs/WORKFLOW.md` |
 | The SOLID roadmap + its phases | `docs/SOLID_AUDIT.md` |
+| Hardware ground truth, agent contract, profiling playbook | `docs/HARDWARE_AUDIT.md` |
 | Perf budgets & the plan | `docs/OPTIMIZATION_PLAN.md`, `docs/DSP_REVIEW.md` |
 | What a voice costs | `docs/CATHODE_COST.md` |
 | Flashing / what only the board proves | `docs/BRINGUP.md` |

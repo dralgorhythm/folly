@@ -9,39 +9,32 @@ description: Nemesis's performance budgets, memory topology, and cost model for 
 
 The budgets and invariants that keep audio glitch-free on real silicon, and the rule
 that every perf change carries a measured number. Canonical docs:
+`docs/HARDWARE_AUDIT.md` (silicon ground truth, contract, profiling playbook, backlog),
 `docs/OPTIMIZATION_PLAN.md` (the plan + ground rules), `docs/CATHODE_COST.md` (where a
 voice spends its time), `docs/DSP_REVIEW.md` (ITCM/DTCM placement), `docs/FX_ANALYSIS.md`
 (FX memory/flash). This skill is the decision frame; those docs hold the measured truth.
 
 ## The hardware you're budgeting for
 
-STM32H723ZGT6 — Cortex-M7 @ 550 MHz, FPv5 **double-precision** FPU, and a memory
-hierarchy you must place code/data into deliberately:
+Ground truth (with sources, gaps and the full contract): **`docs/HARDWARE_AUDIT.md`**. The
+decision-relevant subset:
 
-| Region | Size | Use it for |
-|---|---|---|
-| ITCM | 64 KB | the hottest *code* (zero-wait fetch): e.g. `modulateSample`, `chainPre`, `processCore`, `midPass` |
-| DTCM | 128 KB | hot small *data*: FIR coefficient tables, the 8 KB PD sine table, decimator histories |
-| AXI SRAM | 320 KB | general working buffers; render scratch |
-| SDRAM (FMC) | 16 MB | sample streaming. **Contended** — the display does *not* share this bus |
-| Flash | — | code/const; **free headroom is small (~13 KB on the release image)** |
+| Region | Size | Reach / cost | Use it for |
+|---|---|---|---|
+| ITCM | 64 KB (default TCM_AXI_SHARED split) | CPU + MDMA only; 0 WS | hottest per-sample *code*, filled by `tools/gen_itcm.py` (~60 KB used, cap 61,440 B) |
+| DTCM | 128 KB | CPU + MDMA only; 0 WS; no D-cache | hot small *data*: FIR pools, PD sine table, voice state, the LCD strip (960×20 = 38.4 KB). **Never a DMA1/2/SDMMC2 target** |
+| AXI SRAM | 320 KB | cached; DMA1/2 + SDMMC2 IDMA reach it | `.data/.bss`, **the stack today** (move to DTCM is backlog #5), I2S DMA block (MPU non-cacheable) |
+| SRAM1/2 (D2), SRAM4 (D3) | 16+16 KB, 16 KB | SRAM4 is the only RAM BDMA reaches | DMA scratch (`.RAM_D2` needs clocks on; I2C scratch in `.RAM_D3`) |
+| SDRAM (FMC, 120 MHz SDCLK) | 16 MB | MPU Normal, non-shareable, **WBWA**; ~110-120 CPU cycles per 32 B line fill (UNVERIFIED) | engine heap + sample pool. Bandwidth is plentiful; **line-fill stalls inside the render ISR** are the cost |
+| Flash | 896 KB app | 3 WS @ 275 MHz, I-cached | cold code; **~11-13 KB spare on Release -O2** (global -O3 overflows by ~235 KB) |
 
-Key topology fact for rendering: the **NT35510 display is on a 16-bit parallel GPIO
-bus, not FMC**. So drawing and sample streaming don't fight for the same bus — but
-CPU-driven pixel pushing costs CPU. Don't put the framebuffer in SDRAM where it would
-contend with samples.
-
-## Invariants (break these and audio glitches)
-
-1. **Render budget ≤ 70% of the sample period.** 14.5 µs/sample @ 48 kHz (21.9 µs @
-   32 kHz). Worst case, with voices + lanes + FX.
-2. **No heap allocation** in the audio or render hot path. Pre-allocate; use fixed pools
-   and TCM-resident state.
-3. **Don't starve audio for pixels.** Rendering is CPU — budget it against the audio
-   deadline; see `viewport-redesign` for the dirty-rect approach that keeps it cheap.
-4. **Bit-exact unless deliberate.** Anything that changes DSP bits (single precision,
-   fast-math, reordered sums) is an explicit step with regenerated/toleranced goldens —
-   never a silent side effect. Bit-identical steps are marked in the plan.
+- **Clock:** 550 MHz needs VOS0 + the CPUFREQ_BOOST option bit (which disables TCM ECC);
+  Nemesis never checks it. Without boost the spec ceiling is 520 MHz (−5.5% budget).
+- **Display:** 540×960 Novatek-class panel (likely *not* a true NT35510, whose GRAM caps at
+  480×864) bit-banged on GPIOB/GPIOD, **no TE line**. ~65 ns ≈ 36 cycles per pixel best case;
+  DMA/timer offload buys CPU, not speed (PD4/WR has no timer AF). Details in `viewport-redesign`.
+- **Audio:** 44.1 kHz, 32-frame blocks (0.73 ms), render runs in the DMA1_Stream2 HT/TC ISR.
+  Today it shares NVIC preempt level 0 with SDMMC2, I2C4, BDMA, FMC and TIM14 (inherited from stock).
 
 ## The cost model — measure, don't guess
 
@@ -58,19 +51,29 @@ contend with samples.
 
 ## Levers (roughly in order)
 
-1. **Placement** — move the hottest functions to ITCM, their tables to DTCM
-   (`tools/gen_itcm.py`, linker sections; P4 in `docs/DSP_REVIEW.md`).
-2. **Don't compute what isn't routed** — gate the modulation path.
-3. **Build-time subset** — compile only needed filter cores (`DBOY_FILTER_MODELS=…`),
-   saving flash and code size.
-4. **Precision / math** — single precision or fast-math where goldens allow (deliberate,
-   measured, toleranced).
-5. **Caches** — D-cache changes (`DBOY_DCACHE`) matter most where state is touched per
-   sample (e.g. the FDN reverb).
+0. **Configuration before algorithms** — the cheap, high-yield items from the audit backlog
+   (`docs/HARDWARE_AUDIT.md` § Audit backlog): FPDSCR FZ|DN so the *ISR* flushes denormals
+   (only FPSCR is set today), verify CPUFREQ_BOOST, stack → DTCM, NVIC → PRIORITYGROUP_4 with
+   audio alone on its level, MPU region-0 background.
+1. **Placement** — hottest functions to ITCM, their tables/state to DTCM
+   (`tools/gen_itcm.py` fed by `tools/board_profile.py` samples; P4 in `docs/DSP_REVIEW.md`).
+2. **Keep SDRAM out of the per-sample loop** — stage each sampler voice's next-block span into
+   DTCM at block start (MDMA only if the copy profiles hot); split engine heap and sample pool
+   across SDRAM bank quadrants.
+3. **Don't compute what isn't routed** — gate the modulation path.
+4. **Build-time subset** — compile only needed filter cores (`DBOY_FILTER_MODELS=…`).
+5. **Precision / math** — single precision or fast-math where goldens allow (deliberate,
+   measured, toleranced). `Wide` stays `double` on purpose (phase/pitch); audit *per-sample*
+   F64 with objdump, never `-Werror=double-promotion`. Optimisation level is per function/file
+   (flash ceiling), never global.
+
+What does **not** pay on this board: bigger audio blocks (ISR overhead ≈0.1%), global `-O3`,
+LCD DMA, faster I2C (codec caps I2C3 at 400 kHz), a framebuffer, SDRAM write-through.
 
 ## Feedback loop
 
-1. Pick the hot spot from `docs/CATHODE_COST.md` (don't guess).
+1. Pick the hot spot from `docs/CATHODE_COST.md` or a board profile (don't guess); the
+   measurement recipes are the playbook in `docs/HARDWARE_AUDIT.md`.
 2. Record the baseline (host cycles/sample; board DWT if it's a real cut).
 3. Make one lever change.
 4. Re-measure + run goldens. Faster *and* bits unchanged (or deliberately regenerated)?

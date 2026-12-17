@@ -56,6 +56,18 @@ green **with no change to the references**.
 - **Not caught by `check_all.sh` on macOS:** a missing `<cmath>`/`<math.h>` include
   that only breaks the Linux build. Add includes yourself; confirm on another system.
 
+## Firmware / hardware-touching changes
+
+`check_all.sh --quick` (and CI) cannot see the board. For anything under `firmware/src/board`,
+`memory/`, `platform/`, the linker script, NVIC/DMA/MPU/clock config or a perf claim:
+
+- Check it against the **Hard Hardware Contract** in `docs/HARDWARE_AUDIT.md` (DMA reach, cache
+  alignment, NVIC levels, no I2C/LCD/FatFs in ISRs, flash ceiling) and say so in the PR.
+- State the ARM `--print-memory-usage` delta (flash, ITCM ≤ 61,440 B, DTCM, RAM_D1).
+- Perf changes carry a before/after DWT number (`tools/board_bench.py` / DebugHook mailbox);
+  name the playbook step used. No board run ⇒ list it under **Not checked (only on the board)**,
+  with the exact step to run.
+
 ## Shipping (from `docs/WORKFLOW.md`)
 
 1. Branch from fresh `main`: `git switch main && git pull && git switch -c <kind>/<name>`
