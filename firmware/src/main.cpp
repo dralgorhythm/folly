@@ -459,10 +459,23 @@ static void publishDebugStatus(uint32_t now) {
 // The FP mode the audio render ran in, read inside its interrupt after each block (a handler starts from FPDSCR, not main's FPSCR).
 static volatile uint32_t gIsrFpscr = 0;
 
+// Stack high-water mark for NEMDIAG.TXT: main() paints the unused stack once, the diagnostics count how much paint is left.
+extern "C" uint32_t _sstack[], _estack[];
+static constexpr uint32_t kStackPaint = 0xA5A5A5A5u;
+static void paintStack() {
+    const uint32_t sp = __get_MSP() - 64;   // leave main's own frame (and a margin) alone
+    for (uint32_t* p = _sstack; (uint32_t)p < sp; ++p) *p = kStackPaint;
+}
+static uint32_t stackFreeBytes() {   // 0 = the stack reached (or passed) its reserved bottom
+    uint32_t n = 0;
+    for (const uint32_t* p = _sstack; p < _estack && *p == kStackPaint; ++p) ++n;
+    return n * 4u;
+}
+
 // Board testing without a debug probe (docs/BOARD_TESTING.md): if the card holds a file NEMDIAG.TXT at its root, every STOP rewrites it
 // with what the debug mailbox would show (silicon state, audio load, screen times). Without that file nothing is written.
 static void writeDiagFile(uint32_t now, uint32_t presentMaxUs) {
-    static char t[640];
+    static char t[768];
     const uint32_t budget = audioEngine.budgetCycles();
     const uint32_t opt = FLASH->OPTSR2_CUR, fpd = FPU->FPDSCR, isr = gIsrFpscr;
     const uint32_t last = (uint32_t)((uint64_t)audioEngine.stats.last * 1000u / budget);
@@ -475,7 +488,8 @@ static void writeDiagFile(uint32_t now, uint32_t presentMaxUs) {
         "fpdscr=0x%08lx fz=%lu dn=%lu\r\nisr_fpscr=0x%08lx fz=%lu dn=%lu\r\n"
         "audio_blocks=%lu load_last=%lu.%lu%% load_avg_since_boot=%lu.%lu%% load_max=%lu.%lu%% overruns=%lu i2s_overruns=%lu i2s_underruns=%lu degrade=%d\r\n"
         "lcd_present_us_last=%lu lcd_present_us_max=%lu lcd_tiles_last=%lu\r\n"
-        "sdram_free_kb=%lu\r\n",
+        "sdram_free_kb=%lu\r\n"
+        "stack_at=0x%08lx stack_free_min=%lu\r\n",
         (unsigned long)now, (unsigned long)SystemCoreClock,
         (unsigned long)opt, (unsigned long)((opt >> 2) & 1u), (unsigned long)(opt & 3u),
         (unsigned long)fpd, (unsigned long)((fpd >> 24) & 1u), (unsigned long)((fpd >> 25) & 1u),
@@ -485,12 +499,14 @@ static void writeDiagFile(uint32_t now, uint32_t presentMaxUs) {
         (unsigned long)audioEngine.stats.overruns, (unsigned long)audioEngine.i2sOverruns, (unsigned long)audioEngine.i2sUnderruns,
         instrument.degradeLevel(),
         (unsigned long)lcd.lastPresentUs, (unsigned long)presentMaxUs, (unsigned long)lcd.tilesSent,
-        (unsigned long)(memory::sdramHeapBytesFree() / 1024u));
+        (unsigned long)(memory::sdramHeapBytesFree() / 1024u),
+        (unsigned long)(uintptr_t)_estack, (unsigned long)stackFreeBytes());
     if (n > 0) board::card.rewriteIfPresent("NEMDIAG.TXT", t, (size_t)(n < (int)sizeof(t) ? n : (int)sizeof(t) - 1));
 }
 
 int main() {
     __disable_irq();
+    paintStack();
     SCB->VTOR = APPLICATION_ADDRESS;   // the bootloader owns sector 0; we live at 0x08020000
     SCB_InvalidateICache();
     SCB_InvalidateDCache();
