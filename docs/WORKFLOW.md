@@ -1,6 +1,6 @@
 # How changes go in
 
-`main` is what works: the checks pass on it. Changes go in through a branch and a pull request. Everything is checked on this computer; there is no CI (no GitHub Actions).
+`main` is what works: the checks pass on it. Changes go in through a branch and a pull request. CI (`.github/workflows/ci.yml`) runs `tools/check_all.sh --quick` (the host tests, the preset files and the preset-editor schema check) on every push and pull request to `main`. The rest — the DSP fork, the Emscripten/headless-Chrome website tests and the ARM build — needs toolchains CI does not have, so run the full `tools/check_all.sh` yourself on this computer before a release.
 
 1. **Branch** from an up-to-date `main`: `git switch main && git pull && git switch -c <kind>/<short-name>`. Kinds: `feature/`, `fix/`, `docs/`, `workflow/`.
 2. **Commit** in steps that make sense on their own. The message says what changed and why; the first line is the summary.
