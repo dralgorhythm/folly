@@ -106,6 +106,18 @@ bool FxMode::gap(const Bind& bd, float& g) const {
     return true;
 }
 
+// The bar describe() sets on an FX PARAM knob, without building the cell (Ui::knobPlace). Must track describe() above.
+float FxMode::bar(const Bind& bd) const {
+    if (bd.id != B::FxParam) return -1.0f;
+    const FxParamDef& d = fxDef(view_, bd.arg);
+    const int fp = p_.ps.lockOn ? p_.pattern().lanes[p_.ps.lockLane].part : p_.ps.part;
+    const int16_t* vals = fxValues(p_.pj_.fx, view_, fp);
+    Step* lk = p_.lockStep();
+    const int lkey = fxLockKey(view_, bd.arg);
+    const int v = (lk && lkey >= 0 && lk->hasLock((uint8_t)lkey)) ? lk->lockValue((uint8_t)lkey, 0) : vals[bd.arg];
+    return d.list ? (d.nList > 1 ? (float)v / (float)(d.nList - 1) : 0.0f) : v / 127.0f;
+}
+
 // FX has no lane work of its own: ADD, COPY, PASTE and OK do nothing here. UP and DOWN walk the views, CLEAR resets the one on show.
 bool FxMode::key(Key k) {
     switch (k) {

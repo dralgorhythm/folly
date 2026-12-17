@@ -106,6 +106,7 @@ void bindApply(const BindDesc& e, const BindCtx& x, int d);   // a turn of `d` d
 // detents it was given, else one step each way) and BF_WRAP; `mul` is how many units a detent is. bindApply uses it for the field table; SoundMode's Param
 // knob calls it with flags derived from the ParamDef once, keeping its own lock and side-effect logic.
 int stepClamp(int v, int d, int lo, int hi, uint16_t flags, int mul);
+float bindBar(const BindDesc& e, const BindCtx& x);   // the knob's bar 0..1 without building the cell (Ui::knobPlace); mirrors bindDescribe's bar line. < 0: none
 bool bindGap(const BindDesc& e, const BindCtx& x, float& g);   // for a knob with a bar: false, it has no stops to say
 bool bindPlace(const BindDesc& e, const BindCtx& x, int& value, int& lo, int& hi);   // false: it has no place to show
 

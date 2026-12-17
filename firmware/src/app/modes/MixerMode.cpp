@@ -52,6 +52,15 @@ bool MixerMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     }
 }
 
+// The bar describe() sets on the CPU LOAD / COST read-outs, without building the cell (Ui::knobPlace). Must track describe() above.
+float MixerMode::bar(const Bind& bd) const {
+    switch (bd.id) {
+        case B::CpuLoad: { const float load = p_.autoDegrade_ ? p_.status_.cpuLoad() : 0.0f; return load < 1 ? load : 1; }
+        case B::CostB: { const float total = voiceTotal(p_.pj_); return total / kVoiceBudget < 1 ? total / kVoiceBudget : 1; }
+        default: return -1.0f;
+    }
+}
+
 // the MIXER key again is the next view; from another mode it only opens the mixer (Panel::pressKey)
 bool MixerMode::key(Key k) {
     if (k != Key::Mixer) return false;

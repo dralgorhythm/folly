@@ -121,6 +121,11 @@ bool StepMode::gap(const Bind& bd, float& g) const {
     }
 }
 
+// The bar describe() sets on the STEP SAMPLE knob, without building the cell (Ui::knobPlace). The tracker's note/slice knobs have no bar (they use place()).
+float StepMode::bar(const Bind& bd) const {
+    return bd.id == B::StepSample ? p_.browser_.bar(p_.pickFor(Panel::PickStep)) : -1.0f;
+}
+
 // the tracker's keys first (there a key is a row or a lane); then the view key again, and the cursor along the lane's steps
 bool StepMode::key(Key k) {
     if (trackerOn() && trackerKey(k)) return true;

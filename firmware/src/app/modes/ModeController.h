@@ -43,6 +43,10 @@ class ModeController {
     // octave is twelve of the 48). True: `g` says it. False: not this controller's knob, Ui's shared switch has it (none: 0).
     virtual bool gap(const Bind& b, float& g) const { (void)b; (void)g; return false; }
 
+    // The knob's value bar 0..1 for Ui::knobPlace, without building the cell (hit on every web knob-drag), for this mode's bespoke knobs whose cell carries
+    // one. It must return the same value describe() puts on c.bar. < 0: no bar, or not this controller's knob (Ui's own switch, or the place() path, has it).
+    virtual float bar(const Bind& b) const { (void)b; return -1.0f; }
+
     // A key pressed while this mode is on screen, before Ui's own handling. True: done. False: falls through to Ui (the keys that do the same everywhere,
     // and this mode's keys where it has nothing of its own to do).
     virtual bool key(Key k) { (void)k; return false; }

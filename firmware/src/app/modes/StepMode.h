@@ -22,6 +22,7 @@ class StepMode final : public ModeController {
     bool apply(const Bind& b, int d) override;
     bool place(const Bind& b, int& value, int& lo, int& hi) const override;
     bool gap(const Bind& b, float& g) const override;
+    float bar(const Bind& b) const override;
     bool key(Key k) override;
     void cycleView() override;
 

@@ -194,6 +194,14 @@ void bindApply(const BindDesc& e, const BindCtx& x, int d) {
     store(e.type, p, stepClamp(v, d, e.lo, bindHi(e, x), e.flags, e.mul));
 }
 
+// The bar alone, for Ui::knobPlace: the same value bindDescribe writes to c.bar, without formatting the rest of the cell.
+float bindBar(const BindDesc& e, const BindCtx& x) {
+    if (e.barDen <= 0.0f) return -1.0f;
+    const void* p = e.ref(x);
+    if (!p) return -1.0f;   // (nothing to turn: no bar, as bindDescribe leaves it)
+    return (float)(load(e.type, p) - e.barLo) / e.barDen;
+}
+
 bool bindGap(const BindDesc& e, const BindCtx& x, float& g) {
     if (!(e.flags & BF_STOPS)) return false;
     const int hi = bindHi(e, x);
