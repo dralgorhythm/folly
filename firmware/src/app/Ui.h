@@ -6,6 +6,7 @@
 #include "app/Binding.h"
 #include "app/Cell.h"
 #include "app/Panel.h"
+#include "app/UiFrameState.h"
 #include "app/modes/ModeController.h"
 #include "app/modes/BrowseMode.h"
 #include "app/modes/FxMode.h"
@@ -50,6 +51,7 @@ class Ui : public Panel {
 
     // ---- what the screen and the LEDs read
     void cells(Cell out[8]) const;
+    void frame(UiFrameState& f) const;   // the snapshot a frame is drawn from (after settle(); app/UiFrameState.h)
     // Where its value sits between its limits, 0..1, or below 0 if it has none. For a panel whose knobs have stops (the web version). `stop`: how far apart its values are on that
     // travel, 0 when they are too close to matter, so a drag between two values of a short list can go to the nearer one.
     float knobPlace(int encoder, float* stop = nullptr);

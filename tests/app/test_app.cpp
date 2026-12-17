@@ -5114,6 +5114,27 @@ static void testTrackerTiles() {
 
 // PART moves to another part's lane: a lock open on the old lane closes, as any lane change closes it (#56). Before, the lock stayed on lane 1
 // (part A) while the SOUND pages showed part B, and a turn wrote part B's page into a lane 1 step.
+// UiFrameState (#59 step 4): one copy of what the interrupt moves, and the cells, as the live accessors give them
+static void testFrameSnapshot() {
+    Rig r;
+    r.home();
+    r.tp.playing = 1; r.tp.shownStep = 5; r.tp.nextPat = 2; r.tp.fill = 1;
+    r.sv.level = 3;
+    r.ui->settle();
+    UiFrameState f;
+    r.ui->frame(f);
+    ok(f.tp.playing == 1 && f.tp.shownStep == 5 && f.tp.nextPat == 2 && f.tp.fill == 1 && f.tp.pat == r.tp.pat, "the frame copies the transport");
+    ok(f.degradeLevel == 3, "the frame has the degrade level");
+    Cell c[8];
+    r.ui->cells(c);
+    bool same = true;
+    for (int i = 0; i < 8; ++i) same = same && std::string(f.cells[i].value.c_str()) == c[i].value.c_str() && std::string(f.cells[i].label.c_str()) == c[i].label.c_str();
+    ok(same, "the frame's cells are Ui::cells()");
+    r.tp.shownStep = 6;
+    ok(f.tp.shownStep == 5, "a step the sequencer moves after the copy does not reach the frame");
+    r.tp.playing = 0; r.tp.nextPat = -1; r.tp.fill = 0;
+}
+
 static void testPartClosesLock() {
     Rig r;
     r.home();
@@ -5181,6 +5202,7 @@ int main() {
     testMidiMap();
     testSettle();
     testPartClosesLock();
+    testFrameSnapshot();
     testPasteHoldsAudio();
     testFx();
     testFxCost();

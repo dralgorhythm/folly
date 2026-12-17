@@ -154,6 +154,21 @@ void Ui::cells(Cell out[8]) const {   // (as the model is now: the caller settle
     for (int i = 0; i < 8; ++i) describe(b[i], i, out[i]);
 }
 
+void Ui::frame(UiFrameState& f) const {
+    f.tp.playing = tp_.playing;
+    f.tp.songPlaying = tp_.songPlaying;
+    f.tp.pat = tp_.pat;
+    f.tp.nextPat = tp_.nextPat;
+    f.tp.fill = tp_.fill;
+    f.tp.songIdx = tp_.songIdx;
+    f.tp.playRow = tp_.playRow;
+    f.tp.repLeft = tp_.repLeft;
+    f.tp.shownStep = tp_.shownStep;
+    cells(f.cells);
+    for (int i = 0; i < kParts; ++i) f.voices[i] = activeVoices(i);
+    f.degradeLevel = degradeLevel();
+}
+
 // The knob's bar without building the whole cell, the same value describe() would put on c.bar: B::Table from its row, this mode's bespoke knobs from
 // their controller, and the knobs Ui's own switch owns (ROOT, FOLDER, LENGTH, HITS) here. < 0: no bar (knobPlace then uses the place() path).
 float Ui::knobBar(const Bind& bd) {
