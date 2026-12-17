@@ -12,6 +12,13 @@
 #include "sdmmc.h"
 #include "storage/CardCheck.h"
 
+#ifndef DBOY_SD_CLKDIV   // CMake (firmware/CMakeLists.txt), staged for the board (#70); the host tests build without it
+#define DBOY_SD_CLKDIV 32
+#endif
+#ifndef DBOY_SD_FLOW
+#define DBOY_SD_FLOW 0
+#endif
+
 namespace board {
 
 Card card;
@@ -61,7 +68,11 @@ bool Card::mount() {
     // DBOY_SD_CLKDIV / DBOY_SD_FLOW (CMake, staged for the board, #70): SDMMC_CK = 240 MHz / (2 x ClockDiv). Stock 32 = 3.75 MHz
     // (~1.9 MB/s, the 6-8 s card check); 5 = 24 MHz Default Speed. Flow control stops the bus clock instead of over/underrunning
     // the FIFO when the IDMA is held off on the AXI bus.
-    hsd2.Init.HardwareFlowControl = DBOY_SD_FLOW ? SDMMC_HARDWARE_FLOW_CONTROL_ENABLE : SDMMC_HARDWARE_FLOW_CONTROL_DISABLE;
+#if DBOY_SD_FLOW
+    hsd2.Init.HardwareFlowControl = SDMMC_HARDWARE_FLOW_CONTROL_ENABLE;
+#else
+    hsd2.Init.HardwareFlowControl = SDMMC_HARDWARE_FLOW_CONTROL_DISABLE;
+#endif
     hsd2.Init.ClockDiv = DBOY_SD_CLKDIV;
     static bool linked = false;
     if (!linked) { MX_FATFS_Init(); linked = true; }
