@@ -81,7 +81,7 @@ bool FxMode::apply(const Bind& bd, int d) {
                 const int val = lk->lockValue((uint8_t)lkey, base[arg]);
                 if (!lk->setLock((uint8_t)lkey, (int16_t)clampi(val + step, 0, hi))) p_.say("A STEP HOLDS 8 LOCKS");
                 else if (first && view_ == FX_SENDS && !sendUsedElsewhere(arg)) p_.say("NOTHING ELSE SENDS TO THIS EFFECT" GLYPH_DOT "ITS CPU IS NOT IN THE BUDGET");
-                p_.ps.lockEdited = true;
+                p_.ps.markLockEdited();
                 return true;
             }
             int16_t* vals = fxValues(pj.fx, view_, p_.ps.part);
