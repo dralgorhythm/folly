@@ -280,7 +280,7 @@ void Ui::turn(int enc, int detents) {
             ps.cursor = ps.held.idx;
             if (ps.lockOn) ps.moveLock(tp_.pat, ps.sel, ps.held.idx);
         }
-        ps.held.edited = true;
+        ps.held.markEdited();
     }
     if (tracker()) stepMode_.touch(b[enc]);
     apply(b[enc], detents * coarse);
@@ -292,26 +292,16 @@ void Ui::turn(int enc, int detents) {
 
 void Ui::setMode(Mode m, int page) {
     if (ps.mode == Mode::Record && m != Mode::Record) recordMode_.leave();
-    if (!PanelState::modeHoldsLock(m)) ps.closeLock();
-    const bool same = m == ps.mode && (page < 0 || page == ps.page);
-    if (!same && !(ps.mode == Mode::Sound && m == Mode::Sound)) { ps.backMode = ps.mode; ps.backPage = ps.page; }
-    if (m == Mode::Play) { ps.backMode = Mode::Play; ps.backPage = ps.page; }
-    ps.mode = m;
-    if (page >= 0) ps.page = page;
+    ps.enterMode(m, page);
     dirty();
 }
 
 void Ui::goBack() {
     if (ps.mode == Mode::Play) { say("ALREADY ON THE MAIN SCREEN"); return; }
-    Mode bm = Mode::Play;
-    int bp = ps.page;
-    if (ps.backMode != ps.mode) { bm = ps.backMode; bp = ps.backPage; }
-    if (!PanelState::modeHoldsLock(bm)) ps.closeLock();
+    int bp = 0;
+    const Mode bm = ps.backTarget(bp);
     if (ps.mode == Mode::Record && bm != Mode::Record) recordMode_.leave();
-    ps.mode = bm;
-    ps.page = bp;
-    ps.backMode = Mode::Play;
-    ps.backPage = ps.page;
+    ps.goBack(bm, bp);
     if (ps.mode == Mode::Record) {   // back on the REC screen: its input was closed on the way out
         recSess_.open();
     }
@@ -986,7 +976,7 @@ void Ui::tick() {
             return;
     }
     if (ps.held.on && !ps.held.edited && !ps.held.lng && now - ps.held.at >= kHoldMs) {
-        ps.held.lng = true;
+        ps.held.markLong();
         Text t;
         t.add("STEP ").num(ps.held.idx + 1).add(": TURN A KNOB TO EDIT IT, OR RELEASE TO OPEN ITS LOCK");
         say(t.c_str());

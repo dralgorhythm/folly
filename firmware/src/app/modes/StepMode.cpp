@@ -87,7 +87,7 @@ bool StepMode::apply(const Bind& bd, int d) {
             if (v == 0) st.removeLock(key);
             else if (!st.setLock(key, (int16_t)v)) p_.say("A STEP HOLDS 8 LOCKS");
             else if (m) p_.preview_.auditionSlice(m->sample, v - 1);
-            p_.ps.lockEdited = true;
+            p_.ps.markLockEdited();
             return true;
         }
         default: return false;

@@ -132,7 +132,7 @@ void Panel::pickPut(const Pick& p, int sample) {
             lab.add("SAMPLE ON STEP ").num(p.step + 1);
             undo_.stepSample(lab.c_str(), tp_.pat, p.lane, p.step, was);
         }
-        ps.lockEdited = true;
+        ps.markLockEdited();
         note = browser_.stepPicked(p, sample);
     }
     say(note);

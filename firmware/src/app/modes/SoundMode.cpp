@@ -192,7 +192,7 @@ bool SoundMode::apply(const Bind& bd, int d) {
                     if (!t.empty()) p_.say(t.c_str());
                 }
                 if (!lk->setLock(key, (int16_t)nv)) p_.say("A STEP HOLDS 8 LOCKS");
-                p_.ps.lockEdited = true;
+                p_.ps.markLockEdited();
             } else {
                 int16_t& v = p_.pageValue(page, arg);
                 const int before = v;

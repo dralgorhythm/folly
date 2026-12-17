@@ -173,7 +173,7 @@ int main() {
     s.openLock(2, 3, 5);
     ok(s.lockOn && s.lockPat == 2 && s.lockLane == 3 && s.lockIdx == 5 && !s.lockEdited, "openLock sets the lock, clears lockEdited");
     ok(s.lockedHere(2) && !s.lockedHere(1), "lockedHere is the lock on this pattern");
-    s.lockEdited = true;
+    s.markLockEdited();
     s.moveLock(2, 4, 6);
     ok(s.lockOn && s.lockLane == 4 && s.lockIdx == 6 && s.lockEdited, "moveLock moves the open lock and leaves lockEdited alone");
     s.closeLock();
@@ -184,6 +184,22 @@ int main() {
     ok(s.held.on && s.held.i == 1 && s.held.idx == 7 && s.held.at == 100 && s.held.tracker, "Hold::start sets the held cell");
     s.held.off();
     ok(!s.held.on, "Hold::off lets it go");
+
+    // The mode owner: entering records where BACK goes, BACK goes there and then only to PLAY
+    PanelState n;
+    n.enterMode(Mode::Step, -1);
+    ok(n.mode == Mode::Step && n.backMode == Mode::Play, "enterMode from PLAY: BACK goes to PLAY");
+    n.openLock(0, 0, 0);
+    n.enterMode(Mode::Sound, PG_FLT1);
+    ok(n.mode == Mode::Sound && n.page == PG_FLT1 && n.backMode == Mode::Step && n.lockOn, "STEP to SOUND keeps the lock, BACK is STEP");
+    n.enterMode(Mode::Sound, PG_AMP);
+    ok(n.backMode == Mode::Step, "a page change within SOUND leaves the BACK target");
+    int pg = -1;
+    const Mode bm = n.backTarget(pg);
+    n.goBack(bm, pg);
+    ok(n.mode == Mode::Step && n.backMode == Mode::Play && n.lockOn, "BACK to STEP keeps the lock; behind it is PLAY");
+    n.enterMode(Mode::Mixer, -1);
+    ok(!n.lockOn, "a mode that does not carry the lock closes it");
 
     printf("%d checks, %d failures\n", checks, fails);
     return fails ? 1 : 0;
