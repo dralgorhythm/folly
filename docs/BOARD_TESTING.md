@@ -58,15 +58,27 @@ USB-C on the Drumboy is **power only** (no data lines reach the MCU; schematic, 
 
 ## Tier 1: with the SWD probe (from next week)
 
-Confirm the probe model when it arrives (an ST-Link V2/V3 or compatible works with the tools below). Then:
+**Probe:** HiLetgo ST-Link V2 clone (STM32F103C8T6 inside). It does SWD only: no SWO trace, no virtual COM port, and its RST
+pin is unreliable on clones. That is enough for everything below. A genuine STLINK-V3MINIE also works and adds SWO and a VCP,
+but neither is wired on this board (see wiring), so it buys speed and a reliable NRST, not new visibility.
 
-1. Connect it to the board's SWD header (SWDIO, SWCLK, GND, NRST, 3.3 V sense). Install STM32CubeProgrammer and OpenOCD
-   (STM32CubeIDE's copy is found automatically).
-2. Flash with the CPU held in reset (`mode=UR reset=HWrst`; a hot-plug erase failed once). The SD path still works too.
+**Wiring (stock PCB, `Drumboy_Main.kicad_pcb`):** the board's only debug connector is **J3**, a 3-pin 2.54 mm header
+(Harwin M20-8890345): pin 1 **SWDIO** (PA13), pin 2 **GND**, pin 3 **SWCLK** (PA14). Connect those three to the probe's
+SWDIO, GND and SWCLK. Power the board from USB-C and leave the probe's 3.3 V and 5 V pins unconnected, so two supplies never
+fight. J3 has no NRST, no 3.3 V and no SWO: NRST goes only to R30 and its RC, and PB3 (SWO) is not routed to any connector.
+SWO or a hardware reset needs a bodge wire (NRST at R30, SWO at the MCU's PB3 pin); a V3's target-voltage sense needs any 3.3 V point.
+
+1. Install STM32CubeProgrammer and OpenOCD (STM32CubeIDE's copy is found automatically). Leave the clone's firmware alone:
+   an ST update can reject or brick a clone.
+2. Flash with STM32CubeProgrammer under a software reset (`mode=UR reset=SWrst`, or `mode=HOTPLUG` if that fails).
+   `reset=HWrst` needs the NRST bodge. A hot-plug erase failed once on the original bring-up; if the probe cannot attach,
+   install by SD card (Tier 0), which always recovers the board. `tools/board_script.py` already resets by SYSRESETREQ, so it
+   needs no NRST.
 3. Build with the debug hook (on by default, `DBOY_DEBUG_HOOK`) and keep the ELF of the flashed build.
 4. `tools/board_script.py tools/board/smoke.txt` (boots, answers PLAY, fits its audio budget, two screenshots), then
    `tools/board_script.py -c "boot; status; cycles 5"`. `board_script.py -h` lists every command.
 5. Profiles: `tools/board_bench.py` (load per preset), `tools/board_profile.py OUT.json --play` (PC samples, feeds `tools/gen_itcm.py`).
+   These sample over SWD, so they work without SWO.
 6. The measurement playbook (memory latency, SDRAM test, ISR entry delay, LCD timing with a logic analyser) is
    `docs/HARDWARE_AUDIT.md` § Performance audit and profiling playbook.
 

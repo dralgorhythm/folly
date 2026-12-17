@@ -35,7 +35,7 @@ part, playing, the audio load and the degrade level; a screen strip is rasterise
     tools/board_script.py -c "key PLAY; wait 3; status; snap play.png"
 
 It needs OpenOCD (the copy in STM32CubeIDE is found; it is started and stopped by the script) and the ELF of the build on the board (`board::debugMail`
-is found there). Flash with STM32CubeProgrammer first, with the CPU held in reset (`mode=UR reset=HWrst`); a hot-plug erase failed on the first try.
+is found there). Flash with STM32CubeProgrammer first, with the CPU held in reset (`mode=UR reset=HWrst`); a hot-plug erase failed on the first try. The stock SWD header J3 has no NRST pin, so `HWrst` needs a wire to NRST; see `docs/BOARD_TESTING.md` Tier 1.
 `board_script.py -h` lists the commands. Limits: the screenshot is taken strip by strip, so a frame that changes while it is read is torn;
 it shows the display list the main loop last drew, not the panel's pixels.
 
