@@ -458,6 +458,8 @@ int main() {
 
     SCB->CPACR |= ((3UL << 10 * 2) | (3UL << 11 * 2));          // FPU on
     __set_FPSCR(__get_FPSCR() | (1 << 24) | (1 << 25));         // flush-to-zero + default NaN
+    FPU->FPDSCR |= FPU_FPDSCR_FZ_Msk | FPU_FPDSCR_DN_Msk;       // ... and for interrupt handlers: a handler's FP context starts from FPDSCR, not
+                                                                // from main's FPSCR, so without this the audio render runs with denormals on
     __enable_irq();
 
     SystemClock_Config();
