@@ -23,8 +23,8 @@ bool PlayMode::describe(const Bind& bd, int, Cell& c) const {
             return true;
         case PatternSel:
             c.label.add("PATTERN");
-            c.value.ch('P').num(p_.tp_.pat + 1);
-            if (p_.tp_.nextPat >= 0) c.value.add(" " GLYPH_NEXT "P").num(p_.tp_.nextPat + 1);   // ▸
+            c.value.ch('P').num(p_.transport().pat + 1);
+            if (p_.transport().nextPat >= 0) c.value.add(" " GLYPH_NEXT "P").num(p_.transport().nextPat + 1);   // ▸
             return true;
         default: return false;
     }
@@ -45,7 +45,7 @@ bool PlayMode::apply(const Bind& bd, int d) {
             ln.part = (uint8_t)clampi(ln.part + sg, 0, kParts - 1);
             if (ln.part == was) return true;
             p_.ps.part = ln.part;
-            p_.toasts_.flash(p_.ps.sel, p_.clock_.nowMs());
+            p_.toasts().flash(p_.ps.sel, p_.clock().nowMs());
             Text t;
             t.add("LANE ").num(p_.ps.sel + 1).add(" NOW PLAYS ON PART ").add(kPartName[ln.part])
                 .add(p_.isSamplerPart(ln.part) ? " (SAMPLER: ITS OWN SAMPLE, NOTES = PITCH)" : " (SYNTH)");
@@ -53,8 +53,8 @@ bool PlayMode::apply(const Bind& bd, int d) {
             return true;
         }
         case PatternSel: {
-            const int next = p_.tp_.nextPat;
-            p_.selectPattern((next >= 0 ? next : p_.tp_.pat) + sg);
+            const int next = p_.transport().nextPat;
+            p_.selectPattern((next >= 0 ? next : p_.transport().pat) + sg);
             return true;
         }
         default: return false;
@@ -64,7 +64,7 @@ bool PlayMode::apply(const Bind& bd, int d) {
 bool PlayMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     switch (bd.id) {
         case PlayedBy: value = p_.lane().part; lo = 0; hi = kParts - 1; return true;
-        case PatternSel: value = p_.tp_.nextPat >= 0 ? p_.tp_.nextPat : p_.tp_.pat; lo = 0; hi = kPatterns - 1; return true;
+        case PatternSel: value = p_.transport().nextPat >= 0 ? p_.transport().nextPat : p_.transport().pat; lo = 0; hi = kPatterns - 1; return true;
         default: return false;
     }
 }

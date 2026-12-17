@@ -43,7 +43,7 @@ void SongMode::fix() {
 bool SongMode::describe(const Bind& bd, int, Cell& c) const {
     Song& so = p_.song();
     switch (bd.id) {
-        case SongSel: c.label.add("SONG"); c.value.add("SONG ").num(p_.tp_.songIdx + 1); return true;
+        case SongSel: c.label.add("SONG"); c.value.add("SONG ").num(p_.transport().songIdx + 1); return true;
         case SongRowB:
             c.label.add("ROW");
             if (so.nRows) c.value.num(row_ + 1).ch('/').num(so.nRows); else c.value.add(GLYPH_ENDASH);
@@ -61,8 +61,8 @@ bool SongMode::apply(const Bind& bd, int d) {
     const int sg = signOf(d);
     switch (bd.id) {
         case SongSel:
-            if (p_.tp_.songPlaying) { p_.say("STOP THE SONG TO PICK ANOTHER"); return true; }
-            p_.tp_.songIdx = (uint8_t)clampi(p_.tp_.songIdx + sg, 0, kSongs - 1);
+            if (p_.transport().songPlaying) { p_.say("STOP THE SONG TO PICK ANOTHER"); return true; }
+            p_.transport().songIdx = (uint8_t)clampi(p_.transport().songIdx + sg, 0, kSongs - 1);
             row_ = 0;
             return true;
         case SongRowB: row_ = clampi(row_ + sg, 0, so.nRows > 0 ? so.nRows - 1 : 0); return true;
@@ -74,7 +74,7 @@ bool SongMode::apply(const Bind& bd, int d) {
 bool SongMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     const Song& so = p_.song();
     switch (bd.id) {
-        case SongSel: value = p_.tp_.songIdx; lo = 0; hi = kSongs - 1; return true;
+        case SongSel: value = p_.transport().songIdx; lo = 0; hi = kSongs - 1; return true;
         case SongRowB: value = row_; lo = 0; hi = so.nRows > 0 ? so.nRows - 1 : 0; return true;
         case SongEnd: value = so.loop ? 0 : 1; lo = 0; hi = 1; return true;
         default: return false;
@@ -88,9 +88,9 @@ bool SongMode::key(Key k) {
         case Key::Ok: okKey(); return true;
         case Key::Add: addKey(); return true;
         case Key::Copy: {
-            p_.clip_.putSong(p_.song());
+            p_.clipboard().putSong(p_.song());
             Text t;
-            t.add("SONG ").num(p_.tp_.songIdx + 1).add(" COPIED");
+            t.add("SONG ").num(p_.transport().songIdx + 1).add(" COPIED");
             p_.say(t.c_str());
             return true;
         }
@@ -108,8 +108,8 @@ void SongMode::move(int dir) {
 
 void SongMode::okKey() {   // play from this row (at the end of the current pattern if a song is playing)
     if (!p_.song().nRows) return;
-    if (p_.tp_.songPlaying) {
-        p_.tp_.jumpTo = (int8_t)row_;
+    if (p_.transport().songPlaying) {
+        p_.transport().jumpTo = (int8_t)row_;
         Text t;
         t.add("ROW ").num(row_ + 1).add(" NEXT");
         p_.say(t.c_str());
@@ -121,7 +121,7 @@ void SongMode::addKey() {   // ADD adds a row after the selected one: the same p
     Song& so = p_.song();
     if (so.nRows >= kSongRows) { p_.say("A SONG HOLDS 64 ROWS"); return; }
     const int at = so.nRows ? row_ + 1 : 0;
-    SongRow row = so.nRows ? so.rows[row_] : SongRow{p_.tp_.pat, 1};
+    SongRow row = so.nRows ? so.rows[row_] : SongRow{p_.transport().pat, 1};
     for (int i = so.nRows; i > at; --i) so.rows[i] = so.rows[i - 1];
     so.rows[at] = row;
     ++so.nRows;
@@ -132,12 +132,12 @@ void SongMode::addKey() {   // ADD adds a row after the selected one: the same p
 }
 
 void SongMode::pasteKey() {
-    if (!p_.clip_.hasSong()) { p_.say("NO SONG COPIED"); return; }
-    const int i = p_.tp_.songIdx;
+    if (!p_.clipboard().hasSong()) { p_.say("NO SONG COPIED"); return; }
+    const int i = p_.transport().songIdx;
     Str<40> lab;
     lab.add("PASTE ON SONG ").num(i + 1);
-    p_.undo_.songSnap(lab.c_str(), i, p_.pj_.songs[i]);
-    p_.pj_.songs[i] = p_.clip_.song();
+    p_.undoStack().songSnap(lab.c_str(), i, p_.project().songs[i]);
+    p_.project().songs[i] = p_.clipboard().song();
     row_ = 0;
     Text t;
     t.add("PASTED TO SONG ").num(i + 1).add(GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
@@ -146,16 +146,16 @@ void SongMode::pasteKey() {
 
 void SongMode::clearKey() {   // CLEAR removes the selected row (undoable)
     Song& so = p_.song();
-    Transport& tp = p_.tp_;
+    Transport& tp = p_.transport();
     if (!so.nRows) return;
     const int at = row_;
     const SongRow gone = so.rows[at];
     Str<40> lab;
     lab.add("ROW ").num(at + 1).add(" REMOVED");
-    p_.undo_.songRow(lab.c_str(), tp.songIdx, at, gone);
+    p_.undoStack().songRow(lab.c_str(), tp.songIdx, at, gone);
     // the rows and the playing position change together: the sequencer moves both at a pattern end
     {
-        const AudioHold hold(p_.engine_);
+        const AudioHold hold(p_.engine());
         for (int i = at; i + 1 < so.nRows; ++i) so.rows[i] = so.rows[i + 1];
         --so.nRows;
         if (tp.songPlaying) {   // the song playing: it goes on where it was
@@ -165,7 +165,7 @@ void SongMode::clearKey() {   // CLEAR removes the selected row (undoable)
             if (at < tp.playRow) tp.playRow = (uint8_t)(tp.playRow - 1);
             else if (at == tp.playRow && tp.jumpTo < 0 && at < so.nRows) {   // the row playing: the one after it moved up into its place
                 tp.jumpTo = (int8_t)at;
-                p_.undo_.songRowPlayedOn();
+                p_.undoStack().songRowPlayedOn();
             }
             if (so.nRows == 0) tp.songPlaying = 0;
         }

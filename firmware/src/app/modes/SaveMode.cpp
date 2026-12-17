@@ -34,7 +34,7 @@ bool SaveMode::describe(const Bind& bd, int, Cell& c) const {
             c.ro = true;
             return true;
         }
-        case SvVoices: c.label.add("VOICES"); c.value.num(p_.pj_.parts[part].voices); c.ro = true; return true;
+        case SvVoices: c.label.add("VOICES"); c.value.num(p_.project().parts[part].voices); c.ro = true; return true;
         case SvPart: c.label.add("PART"); c.value.add(kPartName[part]); c.col = kPartHex[part]; c.ro = true; return true;
         default: return false;
     }
@@ -80,7 +80,7 @@ bool SaveMode::key(Key k) {
 void SaveMode::initName() {
     memset(name_, ' ', kPresetNameMax);
     name_[kPresetNameMax] = 0;
-    const int src = p_.pj_.parts[p_.ps.part].preset;
+    const int src = p_.project().parts[p_.ps.part].preset;
     const char* base = presetExists(src) ? presetName(src) : "New Sound";
     int n = 0;
     for (; base[n] && n < kPresetNameMax; ++n) name_[n] = base[n];
@@ -92,7 +92,7 @@ void SaveMode::open() {
     if (p_.isSamplerPart(p_.ps.part)) { p_.say("SAVING A PRESET IS FOR THE SYNTH PARTS"); return; }
     if (p_.ps.lockOn) { p_.say("CLOSE THE STEP LOCK FIRST" GLYPH_DOT "A PRESET IS THE PART'S OWN SOUND"); return; }
     p_.previewPending_ = -1;   // a browse preview that was about to play does not
-    const int src = p_.pj_.parts[p_.ps.part].preset;
+    const int src = p_.project().parts[p_.ps.part].preset;
     src_ = src >= kPresetIdMin && presetExists(src) ? src : -1;
     over_ = false;
     edited_ = false;
@@ -101,7 +101,7 @@ void SaveMode::open() {
     const int browseCat = p_.browseCat();
     cat_ = presetExists(src) ? clampi(presetCat(src), 1, kPresetCatCount - 1) : browseCat > 0 ? browseCat : 1;
     initName();
-    openedAt_ = p_.clock_.nowMs();
+    openedAt_ = p_.clock().nowMs();
     touched_ = false;
     p_.setMode(Mode::Save);
     p_.say("SAVE PRESET" GLYPH_DOT "OK SAVES" GLYPH_DOT "L CANCELS");
@@ -122,7 +122,7 @@ void SaveMode::stepChar(int d) {
 // The part's sound as a preset record: the nine pages (a wavetable is the bank field, not the WAVE knob), the voices, and the part's effects.
 void SaveMode::record(PresetRecord& rec) const {
     memset(&rec, 0, sizeof(rec));
-    const Part& p = p_.pj_.parts[p_.ps.part];
+    const Part& p = p_.project().parts[p_.ps.part];
     rec.cat = (uint8_t)clampi(cat_, 1, kPresetCatCount - 1);
     rec.voices = (uint8_t)clampi(p.voices, 1, kPresetVoicesMax);
     rec.bank[0] = rec.bank[1] = 255;
@@ -132,7 +132,7 @@ void SaveMode::record(PresetRecord& rec) const {
         const int w = p.pages[s == 0 ? PG_OSC1 : PG_OSC2][0];
         if (w >= kBasicWaves) { rec.bank[s] = (uint8_t)clampi(w - kBasicWaves, 0, kWaveBanks - 1); rec.v[(s == 0 ? PG_OSC1 : PG_OSC2) * kParamsPerPage] = 0; }
     }
-    const FxSettings& fx = p_.pj_.fx;
+    const FxSettings& fx = p_.project().fx;
     const int part = p_.ps.part;
     for (int e = 0; e < 3; ++e) rec.send[e] = (uint8_t)clampi(fx.send[part][e], 0, 127);
     if (fx.amp[part][0] != 0) {
@@ -150,16 +150,16 @@ void SaveMode::record(PresetRecord& rec) const {
 }
 
 void SaveMode::commit() {
-    if (!touched_ && (int32_t)(p_.clock_.nowMs() - openedAt_) < 400) return;   // the same press that opened the editor, or a bounce, does not save
+    if (!touched_ && (int32_t)(p_.clock().nowMs() - openedAt_) < 400) return;   // the same press that opened the editor, or a bounce, does not save
     int len = kPresetNameMax;
     while (len > 0 && name_[len - 1] == ' ') --len;
     if (len == 0 || name_[0] == ' ') { p_.say("A NAME MUST START WITH A CHARACTER"); return; }
     if (over_ && !canReplace()) { p_.say("THE PRESET TO REPLACE IS GONE"); over_ = false; armUntil_ = 0; p_.dirty(); return; }
     const bool replace = replaces();
     if (replace) {   // replacing asks twice: OK again within four seconds
-        const bool armed = armUntil_ != 0 && (int32_t)(p_.clock_.nowMs() - armUntil_) < 0;
+        const bool armed = armUntil_ != 0 && (int32_t)(p_.clock().nowMs() - armUntil_) < 0;
         if (!armed) {
-            armUntil_ = p_.clock_.nowMs() + 4000;
+            armUntil_ = p_.clock().nowMs() + 4000;
             if (armUntil_ == 0) armUntil_ = 1;
             Text t;
             t.add("REPLACE ").add(presetName(src_)).add("? PRESS OK AGAIN");
@@ -172,13 +172,13 @@ void SaveMode::commit() {
     record(rec);
     memcpy(rec.name, name_, (size_t)len);
     int id = -1;
-    p_.card_.busy("SAVING PRESET" GLYPH_ELLIPSIS);
+    p_.card().busy("SAVING PRESET" GLYPH_ELLIPSIS);
     const PresetSave r = presetSave(rec, replace ? src_ : -1, id);
     armUntil_ = 0;
     switch (r) {
         case PresetSave::Ok: {
             const int part = p_.ps.part;
-            p_.pj_.parts[part].preset = (int16_t)id;
+            p_.project().parts[part].preset = (int16_t)id;
             p_.loaded_[part] = (int16_t)id;
             Text t;
             t.add("SAVED ").add(rec.name).add(replace ? " OVER ID " : " AS ID ").num(id);
@@ -191,7 +191,7 @@ void SaveMode::commit() {
         case PresetSave::NoCard: p_.say("NO PRESET FOLDER ON THE CARD"); break;
         case PresetSave::Full: p_.say("THE PRESET LIST IS FULL"); break;
         case PresetSave::WriteFailed: {
-            const char* why = p_.card_.cardProblem();
+            const char* why = p_.card().cardProblem();
             p_.say(why ? why : "THE CARD COULD NOT BE WRITTEN");
             break;
         }

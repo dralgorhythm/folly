@@ -17,14 +17,14 @@ int StepMode::note() const {
 
 void StepMode::sample(Text& name, Text& folder, bool& pending) const {
     pending = false;
-    if (!p_.lib_.count) { name.add("?"); return; }
+    if (!p_.samples().count) { name.add("?"); return; }
     const Panel::Pick p = p_.pickAt(p_.ps.sel, p_.ps.cursor);
     // a step with no sample of its own plays the lane's; pending, as on the knob's cell: the folder knob is elsewhere and the next turn takes what is shown
-    const int own = p.own, cat = p_.browser_.folder(p), ls = p.laneSample;
-    pending = own < 0 ? p_.lib_.items[ls].cat != cat : p_.browser_.moved(p);
-    const int s = pending ? p_.browser_.shown(p) : own < 0 ? ls : own;
-    name.add(p_.lib_.items[s].name);
-    folder.add(p_.lib_.cats[cat]).ch(' ').num(p_.lib_.catPlace(s) + 1).ch('/').num(p_.lib_.catSize(cat));
+    const int own = p.own, cat = p_.browser().folder(p), ls = p.laneSample;
+    pending = own < 0 ? p_.samples().items[ls].cat != cat : p_.browser().moved(p);
+    const int s = pending ? p_.browser().shown(p) : own < 0 ? ls : own;
+    name.add(p_.samples().items[s].name);
+    folder.add(p_.samples().cats[cat]).ch(' ').num(p_.samples().catPlace(s) + 1).ch('/').num(p_.samples().catSize(cat));
 }
 
 void StepMode::fix() {
@@ -38,7 +38,7 @@ void StepMode::fix() {
     if (row_ >= rows) row_ = rows > 0 ? rows - 1 : 0;
     p_.ps.cursor = l.n ? row_ % l.n : 0;
     p_.ps.stepPage = p_.ps.cursor / 8;   // (the other two views come back on this step)
-    if (pop_ && (popRow_ != row_ || popLane_ != p_.ps.sel || popPat_ != p_.tp_.pat)) close();   // it closes when you move on
+    if (pop_ && (popRow_ != row_ || popLane_ != p_.ps.sel || popPat_ != p_.transport().pat)) close();   // it closes when you move on
     if (p_.ps.held.on && (p_.ps.held.idx != p_.ps.cursor || (p_.ps.held.tracker && p_.ps.held.i != p_.ps.sel))) p_.ps.held.off();      // a key held on a cell that has gone (a pattern switched under it)
 }
 
@@ -59,13 +59,13 @@ void StepMode::open() {
     pop_ = true;
     popRow_ = row_;
     popLane_ = p_.ps.sel;
-    popPat_ = p_.tp_.pat;
+    popPat_ = p_.transport().pat;
     p_.dirty();
 }
 
 // One undo for a run of edits: as long as the popover stays open on this step, undo goes back to before the first of them.
 void StepMode::snap(const char* label, bool fresh) {
-    p_.undo_.stepSnap(label, p_.tp_.pat, p_.ps.sel, p_.ps.cursor, p_.lane().st[p_.ps.cursor], fresh);
+    p_.undoStack().stepSnap(label, p_.transport().pat, p_.ps.sel, p_.ps.cursor, p_.lane().st[p_.ps.cursor], fresh);
 }
 
 // Every edit starts here: an empty step gets the lane's last note and is switched on, the way a tap switches it (Step.ov), over a rhythm or not.
@@ -103,7 +103,7 @@ void StepMode::move(int d, bool octave) {
         else stop_ = (int8_t)dir;
     } else if (inScaleNow()) {
         for (int k = d < 0 ? -d : d; k > 0; --k) {
-            const int to = nextInScale(p_.pj_, root, n, dir);
+            const int to = nextInScale(p_.project(), root, n, dir);
             if (to == n) { stop_ = (int8_t)dir; break; }
             n = to;
         }
@@ -186,7 +186,7 @@ void StepMode::layerDown(int i) {
     noTap();
     p_.selectLane(i);
     fix();
-    p_.ps.held.start(i, p_.ps.cursor, p_.clock_.nowMs(), true);
+    p_.ps.held.start(i, p_.ps.cursor, p_.clock().nowMs(), true);
 }
 
 void StepMode::touch(const Bind& bd) {
