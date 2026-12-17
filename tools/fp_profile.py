@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Static floating-point profile of the audio render path in a firmware ELF.
 
-Walks the call graph from a root symbol (default: CathodeRenderer::render) over direct bl/b.w calls and
+Walks the call graph from a root symbol (default: audio::Instrument::render) over direct bl/b.w calls and
 counts, across every reachable function, the single- vs double-precision FPU instructions and the calls to
 libm / libgcc double routines. It is a proxy for M7 cost: .f32 ops are single-cycle throughput, .f64 ops are
 several times slower, and a libm call is tens to hundreds of cycles. It does not weigh by loop trip counts.
@@ -22,7 +22,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("elf")
     ap.add_argument("--objdump", required=True)
-    ap.add_argument("--root", default="_ZN15CathodeRenderer6renderEPfS0_i")
+    ap.add_argument("--root", default="_ZN5audio10Instrument6renderEPfS1_i")   # audio::Instrument::render, what the audio interrupt runs
     ap.add_argument("--top", type=int, default=12)
     a = ap.parse_args()
 
