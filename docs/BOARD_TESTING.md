@@ -48,8 +48,16 @@ USB-C on the Drumboy is **power only** (no data lines reach the MCU; schematic, 
   (last, average since boot, worst block), overruns, I2S errors, degrade level, LCD frame time (last and slowest since boot),
   tiles sent, free SDRAM, where the stack lives (`stack_at`: 0x2002... DTCM, 0x2405... AXI) and the least stack ever left
   free (`stack_free_min`, bytes; 0 = it reached its bottom), which codec registers did not hold their init value
-  (`codec_readback`, 0 = all held; see `codec/Dac.h`) and the staged options the build was made with (`staged ...`). Delete the file and nothing is written. The first STOP after boot may freeze the screen for a few
+  (`codec_readback`, 0 = all held; see `codec/Dac.h`) and the staged options the build was made with (`staged ...`), plus the card test's result (`soak ...`, below). Delete the file and nothing is written. The first STOP after boot may freeze the screen for a few
   seconds while the card is checked before its first write.
+
+### The card test without a probe (`NEMSOAK.TXT`, test card only)
+
+Debug builds (the default) run the card soak (`board/CardSoak.h`) when the card holds a file named `NEMSOAK.TXT` at boot.
+The file's text is the number of rounds (empty = 100); the firmware deletes it so the test runs once. **Use a spare card:**
+the test writes `/CATHODE/SOAK`, project slot 8 and a preset called SOAK TEST. Put `NEMDIAG.TXT` on the card too: when the
+test ends, the firmware writes the result to it (`soak ... error=0` = passed; any other `error` is the step that failed,
+`board/CardSoak.h` `SoakError`). Leave the instrument alone while it runs (LED2 keeps blinking).
 
 ### Staged changes (A/B builds)
 
@@ -108,6 +116,7 @@ Each row is a merged change that only the board can confirm. Move it to the log 
 | #68 *staged* `DBOY_STACK_DTCM` | A/B as above: boot, play the densest project 2 min, save, browse samples, STOP | B: `stack_at=0x20020000`, no hang, `stack_free_min` > 2048 on both; compare `load_avg_since_boot`/`load_max` A vs B (expect B lower) |
 | #69 *staged* `DBOY_NVIC_AUDIO_ALONE` | A/B from the SD card: the densest project 2 min while browsing samples (SD reads) and turning pages (LED writes on I2C4), then STOP | B: no hang, sample browse and LEDs unchanged; `overruns` and `load_max` no worse than A (expect fewer overruns during card reads) |
 | #73 *staged* `DBOY_CODEC_MCLK_FIRST` | A/B: power on with headphones in and line out connected; listen at power-up; play the default project; STOP | Record `codec_readback` from **A** first: non-zero bits 0-3 mean the stock order drops writes (then B should read 0). B: audio on both outputs as A, no louder thump at power-up |
+| #70 *staged* `DBOY_SD_CLKDIV=5` + `DBOY_SD_FLOW=ON` | On a spare card: A/B with `NEMSOAK.TXT` = `300` and `NEMDIAG.TXT`; then, on your normal card, stopwatch boot to ready and the first save after boot (the card check) | B: `soak ... error=0`, same as A; card check and sample loads clearly faster (stock 3.75 MHz → 24 MHz). If B fails, try `DBOY_SD_CLKDIV=8` (15 MHz) |
 | #82 | Boot image, a page turn (STEP ×3 on a 32-step lane), large flat areas of the UI | No stray or shifted pixels on flat colours or gradients; compare `lcd_present_us_max` with the previous build's file |
 
 ## Board check log

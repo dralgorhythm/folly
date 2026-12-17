@@ -1,6 +1,7 @@
 #include "main.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "Global.h"
@@ -502,7 +503,8 @@ static void writeDiagFile(uint32_t now, uint32_t presentMaxUs) {
         "sdram_free_kb=%lu\r\n"
         "stack_at=0x%08lx stack_free_min=%lu\r\n"
         "codec_readback=0x%04x\r\n"
-        "staged stack_dtcm=%d nvic_audio_alone=%d codec_mclk_first=%d\r\n",
+        "soak running=%lu rounds=%lu/%lu megabytes=%lu card_checks=%lu error=%lu error_round=%lu error_detail=%lu\r\n"
+        "staged stack_dtcm=%d nvic_audio_alone=%d codec_mclk_first=%d sd_clkdiv=%d sd_flow=%d\r\n",
         (unsigned long)now, (unsigned long)SystemCoreClock,
         (unsigned long)opt, (unsigned long)((opt >> 2) & 1u), (unsigned long)(opt & 3u),
         (unsigned long)fpd, (unsigned long)((fpd >> 24) & 1u), (unsigned long)((fpd >> 25) & 1u),
@@ -515,7 +517,10 @@ static void writeDiagFile(uint32_t now, uint32_t presentMaxUs) {
         (unsigned long)(memory::sdramHeapBytesFree() / 1024u),
         (unsigned long)(uintptr_t)_estack, (unsigned long)stackFreeBytes(),
         (unsigned)dac.initReadbackMismatch,
-        DBOY_STACK_DTCM, DBOY_NVIC_AUDIO_ALONE, DBOY_CODEC_MCLK_FIRST);
+        (unsigned long)board::soakStatus.running, (unsigned long)board::soakStatus.rounds, (unsigned long)board::soakStatus.target,
+        (unsigned long)board::soakStatus.megabytes, (unsigned long)board::soakStatus.cardChecks, (unsigned long)board::soakStatus.error,
+        (unsigned long)board::soakStatus.errorRound, (unsigned long)board::soakStatus.errorDetail,
+        DBOY_STACK_DTCM, DBOY_NVIC_AUDIO_ALONE, DBOY_CODEC_MCLK_FIRST, DBOY_SD_CLKDIV, DBOY_SD_FLOW);
     if (n > 0) board::card.rewriteIfPresent("NEMDIAG.TXT", t, (size_t)(n < (int)sizeof(t) ? n : (int)sizeof(t) - 1));
 }
 
@@ -635,6 +640,14 @@ int main() {
     board::debugMail.optsr2 = FLASH->OPTSR2_CUR;   // boost + TCM/AXI split as the option bytes stand (docs/HARDWARE_AUDIT.md, playbook step 3)
     board::debugMail.fpdscr = FPU->FPDSCR;
     board::debugMail.coreHz = SystemCoreClock;
+    {   // NEMSOAK.TXT at the card's root: the card test without a probe (docs/BOARD_TESTING.md). Runs once: the file is removed.
+        char req[16];
+        if (board::card.mounted() && board::card.takeIfPresent("NEMSOAK.TXT", req, sizeof(req))) {
+            const long rounds = atol(req);
+            board::soakStart(rounds > 0 ? (uint32_t)rounds : 100u);
+        }
+    }
+    bool wasSoaking = false;
 #endif
     while (true) {
         const uint32_t now = HAL_GetTick();
@@ -649,6 +662,8 @@ int main() {
 #if DBOY_DEBUG_HOOK
         board::soakStep(*project, *scratchProject, *samples);
         memcpy(board::debugMail.soak, &board::soakStatus, sizeof(board::soakStatus));
+        if (wasSoaking && !board::soakStatus.running) writeDiagFile(now, presentMaxUs);   // the card test ended: its result in NEMDIAG.TXT
+        wasSoaking = board::soakStatus.running != 0;
 #endif
         {   // (the card it may touch is the main loop's, and the audio plays on through it)
             static uint8_t message[midi::kSysexMax];

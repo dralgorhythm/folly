@@ -12,6 +12,13 @@
 #include "sdmmc.h"
 #include "storage/CardCheck.h"
 
+#ifndef DBOY_SD_CLKDIV   // CMake (firmware/CMakeLists.txt), staged for the board (#70); the host tests build without it
+#define DBOY_SD_CLKDIV 32
+#endif
+#ifndef DBOY_SD_FLOW
+#define DBOY_SD_FLOW 0
+#endif
+
 namespace board {
 
 Card card;
@@ -58,8 +65,15 @@ bool Card::mount() {
     hsd2.Init.ClockEdge = SDMMC_CLOCK_EDGE_RISING;
     hsd2.Init.ClockPowerSave = SDMMC_CLOCK_POWER_SAVE_DISABLE;
     hsd2.Init.BusWide = SDMMC_BUS_WIDE_4B;
+    // DBOY_SD_CLKDIV / DBOY_SD_FLOW (CMake, staged for the board, #70): SDMMC_CK = 240 MHz / (2 x ClockDiv). Stock 32 = 3.75 MHz
+    // (~1.9 MB/s, the 6-8 s card check); 5 = 24 MHz Default Speed. Flow control stops the bus clock instead of over/underrunning
+    // the FIFO when the IDMA is held off on the AXI bus.
+#if DBOY_SD_FLOW
+    hsd2.Init.HardwareFlowControl = SDMMC_HARDWARE_FLOW_CONTROL_ENABLE;
+#else
     hsd2.Init.HardwareFlowControl = SDMMC_HARDWARE_FLOW_CONTROL_DISABLE;
-    hsd2.Init.ClockDiv = 32;
+#endif
+    hsd2.Init.ClockDiv = DBOY_SD_CLKDIV;
     static bool linked = false;
     if (!linked) { MX_FATFS_Init(); linked = true; }
     if (f_mount(&SDFatFS, SDPath, 1) != FR_OK) return false;
@@ -1065,6 +1079,18 @@ bool Card::rewriteIfPresent(const char* path, const char* text, size_t n) {
     bool ok = f_write(&gFile, text, (UINT)n, &put) == FR_OK && put == n;
     ok = f_close(&gFile) == FR_OK && ok;
     return ok;
+}
+
+bool Card::takeIfPresent(const char* path, char* text, size_t cap) {
+    FILINFO fi;
+    if (cap == 0 || !mounted() || f_stat(path, &fi) != FR_OK) return false;
+    UINT got = 0;
+    if (f_open(&gFile, path, FA_READ) == FR_OK) {
+        if (f_read(&gFile, text, (UINT)(cap - 1), &got) != FR_OK) got = 0;
+        f_close(&gFile);
+    }
+    text[got] = 0;
+    return beginWrite() && f_unlink(path) == FR_OK;
 }
 
 }  // namespace board

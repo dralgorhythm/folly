@@ -216,6 +216,16 @@ if(DBOY_CODEC_MCLK_FIRST)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_CODEC_MCLK_FIRST=1)
 endif()
 
+# Staged for the board (docs/BOARD_TESTING.md): SD card bus speed (#70). SDMMC_CK = 240 MHz / (2 x DIV): 32 = 3.75 MHz (stock), 5 = 24 MHz.
+set(DBOY_SD_CLKDIV 32 CACHE STRING "SDMMC2 ClockDiv (32 = stock 3.75 MHz; 5 = 24 MHz, staged: not yet verified on the board)")
+option(DBOY_SD_FLOW "SDMMC2 hardware flow control (staged: not yet verified on the board)" OFF)
+if(DBOY_SD_FLOW)
+    set(SD_FLOW_VALUE 1)
+else()
+    set(SD_FLOW_VALUE 0)
+endif()
+target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_SD_CLKDIV=${DBOY_SD_CLKDIV} DBOY_SD_FLOW=${SD_FLOW_VALUE})
+
 # Per-function stack frames (.su next to each object) for the worst-case stack check in docs/HARDWARE_AUDIT.md (playbook step 1).
 # No code change: it only writes the report.
 option(DBOY_STACK_USAGE "Write -fstack-usage reports (.su) for every object" OFF)
