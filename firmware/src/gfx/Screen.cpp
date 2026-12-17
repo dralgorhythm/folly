@@ -23,20 +23,20 @@ constexpr int kOpacity28 = 71, kOpacity60 = 153, kOpacity62 = 158, kOpacity70 = 
 constexpr int kMainTop = 87, kMainH = 366;
 
 // The per-mode draw entry points (defined below), plus a STEP wrapper that picks the tracker when it is open.
-static void drawPlay(Canvas&, Ui&, uint32_t);
-static void drawStepMode(Canvas&, Ui&, uint32_t);
-static void drawSound(Canvas&, Ui&, uint32_t);
-static void drawMixer(Canvas&, Ui&, uint32_t);
-static void drawBrowse(Canvas&, Ui&, uint32_t);
-static void drawProject(Canvas&, Ui&, uint32_t);
-static void drawSong(Canvas&, Ui&, uint32_t);
-static void drawFx(Canvas&, Ui&, uint32_t);
-static void drawSave(Canvas&, Ui&, uint32_t);
-static void drawRecord(Canvas&, Ui&, uint32_t);
+static void drawPlay(Canvas&, const Ui&, uint32_t);
+static void drawStepMode(Canvas&, const Ui&, uint32_t);
+static void drawSound(Canvas&, const Ui&, uint32_t);
+static void drawMixer(Canvas&, const Ui&, uint32_t);
+static void drawBrowse(Canvas&, const Ui&, uint32_t);
+static void drawProject(Canvas&, const Ui&, uint32_t);
+static void drawSong(Canvas&, const Ui&, uint32_t);
+static void drawFx(Canvas&, const Ui&, uint32_t);
+static void drawSave(Canvas&, const Ui&, uint32_t);
+static void drawRecord(Canvas&, const Ui&, uint32_t);
 
 // One table per Mode (order matches enum class Mode): the view's draw entry point, its accent, and its corner name.
 struct ModeView {
-    void (*draw)(Canvas&, Ui&, uint32_t);
+    void (*draw)(Canvas&, const Ui&, uint32_t);
     uint32_t accent;
     const char* name;
 };
@@ -54,7 +54,7 @@ static constexpr ModeView kModeViews[] = {
 };
 
 static uint32_t modeAccent(Mode m) { return kModeViews[(int)m].accent; }
-static uint32_t accent(Ui& ui) { return ui.mode() == Mode::Sound ? pageDef(ui.page()).acc : modeAccent(ui.mode()); }
+static uint32_t accent(const Ui& ui) { return ui.mode() == Mode::Sound ? pageDef(ui.page()).acc : modeAccent(ui.mode()); }
 
 template <int N>
 static void upper(Str<N>& s) {
@@ -147,9 +147,9 @@ static void drawCell(Canvas& cv, const Cell& c, int i, uint32_t acc) {
     }
 }
 
-static void drawFrame(Canvas& cv, Ui& ui, uint32_t acc) {
+static void drawFrame(Canvas& cv, const Ui& ui, uint32_t acc) {
     const bool locking = ui.lockOpen();
-    Transport& tp = ui.transport();
+    const Transport& tp = ui.transport();
     // top bar, bottom bar
     if (locking) cv.fill(0, 84, kWidth, 2, kLock);
     else cv.fill(0, 85, kWidth, 1, kLine);
@@ -196,7 +196,7 @@ static void drawFrame(Canvas& cv, Ui& ui, uint32_t acc) {
 // ------------------------------------------------------------------------------------------------------------------------------------
 // PLAY: the ten lanes
 
-static void drawPlay(Canvas& cv, Ui& ui, uint32_t acc) {
+static void drawPlay(Canvas& cv, const Ui& ui, uint32_t acc) {
     const Pattern& pat = ui.pattern();
     const Project& pj = ui.project();
     const Transport& tp = ui.transport();
@@ -310,7 +310,7 @@ static int itemH(const Item& it) {
     return 0;
 }
 
-static void drawStep(Canvas& cv, Ui& ui, uint32_t acc) {
+static void drawStep(Canvas& cv, const Ui& ui, uint32_t acc) {
     const Lane& ln = ui.lane();
     const Project& pj = ui.project();
     const Transport& tp = ui.transport();
@@ -560,7 +560,7 @@ struct PopRow {
 };
 
 // What the knobs and the sequencer have: nothing is worked out twice. The notes come from stepPitches().
-static void drawPopover(Canvas& cv, Ui& ui, uint32_t acc, const Box& b) {
+static void drawPopover(Canvas& cv, const Ui& ui, uint32_t acc, const Box& b) {
     const Lane& ln = ui.lane();
     const Project& pj = ui.project();
     Step st = ln.st[ui.cursor()];
@@ -624,7 +624,7 @@ static void drawPopover(Canvas& cv, Ui& ui, uint32_t acc, const Box& b) {
     cv.text(F::kDisplay600_16, b.x + 12, b.y + b.h - 28, foot.c_str(), footCol, Align::Left, kLs02, b.w - 24);
 }
 
-static void drawTracker(Canvas& cv, Ui& ui, uint32_t acc) {
+static void drawTracker(Canvas& cv, const Ui& ui, uint32_t acc) {
     const Pattern& pat = ui.pattern();
     const Project& pj = ui.project();
     const Transport& tp = ui.transport();
@@ -729,7 +729,7 @@ static double waveAt(int w, double ph, int amt, int shp) {
 }
 
 // The sample with its START and END, or (`sl`) with the slices it is cut into, the selected one lit when they are being edited.
-static void drawSample(Canvas& cv, Ui& ui, uint32_t acc, const int16_t* pg, const SliceMap* sl = nullptr, bool showLoop = false) {
+static void drawSample(Canvas& cv, const Ui& ui, uint32_t acc, const int16_t* pg, const SliceMap* sl = nullptr, bool showLoop = false) {
     const SampleLib& lib = ui.samples();
     if (!lib.count) return;
     const SampleItem& smp = lib.items[clampi(pg[0], 0, lib.count - 1)];
@@ -812,7 +812,7 @@ static void drawSample(Canvas& cv, Ui& ui, uint32_t acc, const int16_t* pg, cons
     footer(cv, t.c_str());
 }
 
-static void drawSound(Canvas& cv, Ui& ui, uint32_t acc) {
+static void drawSound(Canvas& cv, const Ui& ui, uint32_t acc) {
     const Project& pj = ui.project();
     const int W = kWidth, H = kMainH, T = kMainTop;
     const int page = ui.page();
@@ -944,8 +944,8 @@ static void drawSound(Canvas& cv, Ui& ui, uint32_t acc) {
 // ------------------------------------------------------------------------------------------------------------------------------------
 // MIXER
 
-static void drawMixer(Canvas& cv, Ui& ui, uint32_t acc) {
-    Project& pj = ui.project();
+static void drawMixer(Canvas& cv, const Ui& ui, uint32_t acc) {
+    const Project& pj = ui.project();
     static const char* const kTabs[] = {"LEVELS", "VOICES", "PRIORITY", "CPU"};
     const Ladder& lad = ui.ladder();
     const int lvl = ui.degradeLevel();
@@ -1104,7 +1104,7 @@ static void drawListRow(Canvas& cv, int y, int h, const ListRow& r, uint32_t acc
     if (r.tag && *r.tag) cv.text(F::kDisplay600_16, 932, cy, r.tag, fg, Align::Right, kLs02);
 }
 
-static void drawBrowse(Canvas& cv, Ui& ui, uint32_t acc) {
+static void drawBrowse(Canvas& cv, const Ui& ui, uint32_t acc) {
     const int n = ui.browseCount(), vis = 8;
     const bool sm = ui.isSamplerPart(ui.part());
     const int start = clampi(ui.browseIdx() - 4, 0, n - vis > 0 ? n - vis : 0);
@@ -1133,7 +1133,7 @@ static void drawBrowse(Canvas& cv, Ui& ui, uint32_t acc) {
     }
 }
 
-static void drawSong(Canvas& cv, Ui& ui, uint32_t acc) {
+static void drawSong(Canvas& cv, const Ui& ui, uint32_t acc) {
     const Song& so = ui.song();
     const Transport& tp = ui.transport();
     Str<16> h;
@@ -1184,7 +1184,7 @@ static void drawSong(Canvas& cv, Ui& ui, uint32_t acc) {
 }
 
 // PROJECT view 2: each lane's MIDI channel and note
-static void drawMidi(Canvas& cv, Ui& ui, uint32_t acc) {
+static void drawMidi(Canvas& cv, const Ui& ui, uint32_t acc) {
     const Project& pj = ui.project();
     const SampleLib& lib = ui.samples();
     // column titles
@@ -1236,7 +1236,7 @@ static void drawMidi(Canvas& cv, Ui& ui, uint32_t acc) {
 }
 
 // PROJECT view 3: a song to files
-static void drawExport(Canvas& cv, Ui& ui, uint32_t acc) {
+static void drawExport(Canvas& cv, const Ui& ui, uint32_t acc) {
     const Project& pj = ui.project();
     const Song& so = pj.songs[ui.exportSongIndex()];
     Text t;
@@ -1266,7 +1266,7 @@ static void drawExport(Canvas& cv, Ui& ui, uint32_t acc) {
     if (ui.exportNote()[0]) cv.text(F::kMono400_17, 32, 340, ui.exportNote(), acc);
 }
 
-static void drawProject(Canvas& cv, Ui& ui, uint32_t acc) {
+static void drawProject(Canvas& cv, const Ui& ui, uint32_t acc) {
     static const char* const kTabs[] = {"KEY + CARD", "MIDI", "EXPORT"};
     drawTabs(cv, 944, 97, kTabs, 3, ui.projSub(), acc);
     if (ui.projSub() == 1) { drawMidi(cv, ui, acc); return; }
@@ -1334,7 +1334,7 @@ static void drawProject(Canvas& cv, Ui& ui, uint32_t acc) {
 // ------------------------------------------------------------------------------------------------------------------------------------
 // FX: one small graph per view of what the knobs do (the delay's taps, the reverb's decay, the compressor's curve, the amp's tone)
 
-static void drawFx(Canvas& cv, Ui& ui, uint32_t acc) {
+static void drawFx(Canvas& cv, const Ui& ui, uint32_t acc) {
     static const char* const kTabs[FX_VIEWS] = {"DELAY", "REVERB", "CHORUS", "COMP", "AMP SIM", "SENDS"};
     const Project& pj = ui.project();
     const int view = ui.fxView(), part = ui.part();
@@ -1484,7 +1484,7 @@ static void drawFx(Canvas& cv, Ui& ui, uint32_t acc) {
 // ------------------------------------------------------------------------------------------------------------------------------------
 // REC: the input's level with the threshold on it, and the take as it grows
 
-static void drawRecord(Canvas& cv, Ui& ui, uint32_t acc) {
+static void drawRecord(Canvas& cv, const Ui& ui, uint32_t acc) {
     const RecStatus& r = ui.recording();
     const RecSettings& s = ui.recSettings();
     static const char* const kState[4] = {"READY", "WAITING FOR SOUND", "RECORDING", "TAKE DONE"};
@@ -1531,7 +1531,7 @@ static void drawRecord(Canvas& cv, Ui& ui, uint32_t acc) {
 // ------------------------------------------------------------------------------------------------------------------------------------
 // SAVE PRESET: the name with its cursor, and what will be written
 
-static void drawSave(Canvas& cv, Ui& ui, uint32_t acc) {
+static void drawSave(Canvas& cv, const Ui& ui, uint32_t acc) {
     const Project& pj = ui.project();
     const int part = ui.part();
     cv.text(F::kDisplay700_22, 32, 99, "SAVE PRESET", acc, Align::Left, 35);
@@ -1568,12 +1568,11 @@ static void drawSave(Canvas& cv, Ui& ui, uint32_t acc) {
     cv.text(F::kMono400_16, gx + 36, gy + 236, "KNOB 1 CURSOR, KNOB 2 CHARACTER (KEYS AROUND OK TOO)   OK SAVES   L CANCELS", kDim, Align::Left, 0, gw - 72);
 }
 
-static void drawStepMode(Canvas& cv, Ui& ui, uint32_t acc) {
+static void drawStepMode(Canvas& cv, const Ui& ui, uint32_t acc) {
     if (ui.tracker()) drawTracker(cv, ui, acc); else drawStep(cv, ui, acc);
 }
 
-void drawScreen(Canvas& cv, Ui& ui) {
-    ui.settle();   // before anything is drawn: the pattern may have switched since the last input
+void drawScreen(Canvas& cv, const Ui& ui) {
     cv.begin(kScreenBg);
     const uint32_t acc = accent(ui);
     cv.pushClip(0, kMainTop, kWidth, kMainH);

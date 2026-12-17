@@ -28,7 +28,7 @@ bool SoundMode::pageKey(int target) {
 
 void SoundMode::fixSel(int count) { sel_ = clampi(sel_, 0, count > 0 ? count - 1 : 0); }
 
-bool SoundMode::describe(const Bind& bd, int, Cell& c) {
+bool SoundMode::describe(const Bind& bd, int, Cell& c) const {
     const SampleLib& lib = p_.lib_;
     const int arg = bd.arg;
     switch (bd.id) {

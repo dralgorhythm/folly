@@ -12,7 +12,7 @@ void SaveMode::bindings(Bind b[8]) const {
     setBind(b, 0, SvCursor); setBind(b, 1, SvChar); setBind(b, 2, SvCat); setBind(b, 3, SvMode); setBind(b, 4, SvTarget); setBind(b, 5, SvVoices); setBind(b, 6, SvPart);
 }
 
-bool SaveMode::describe(const Bind& bd, int, Cell& c) {
+bool SaveMode::describe(const Bind& bd, int, Cell& c) const {
     const int part = p_.ps.part;
     switch (bd.id) {
         case SvCursor: c.label.add("CURSOR"); c.value.num(cur_ + 1).ch('/').num(kPresetNameMax); return true;

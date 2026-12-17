@@ -226,6 +226,7 @@ inline size_t renderScreen(const std::string& name, const ScreenSetup& setup, st
     if (name.rfind("picker", 0) != 0 && name != "tracker_toast") r.sv.now += 1500;   // past the toasts the setup raised (the "toast" state raises its own last; the picker's are part of the picture)
     if (name == "toast") r.ui->say("LANE 1 MUTED");
     gfx::Canvas cv(arena, sizeof(arena));
+    r.ui->settle();
     gfx::drawScreen(cv, *r.ui);
     for (int y = 0; y < gfx::kHeight; y += 20) {   // strip by strip, as on the board
         const int rows = gfx::kHeight - y < 20 ? gfx::kHeight - y : 20;

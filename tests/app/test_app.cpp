@@ -99,9 +99,9 @@ struct Rig {
     void shiftTurn(int e, int n) { ui->keyDown(Key::Shift); turn(e, n); ui->keyUp(Key::Shift); }
     Lane& ln() { return ui->lane(); }
     Lane& lane(int i) { return pj->patterns[tp.pat].lanes[i]; }
-    std::string val(int i) { Cell c[8]; ui->cells(c); return std::string(c[i].value.c_str()) + (c[i].dest.empty() ? "" : std::string(" ") + c[i].dest.c_str()); }
-    std::string label(int i) { Cell c[8]; ui->cells(c); return c[i].label.c_str(); }
-    Cell cell(int i) { Cell c[8]; ui->cells(c); return c[i]; }
+    std::string val(int i) { Cell c[8]; ui->settle(); ui->cells(c); return std::string(c[i].value.c_str()) + (c[i].dest.empty() ? "" : std::string(" ") + c[i].dest.c_str()); }
+    std::string label(int i) { Cell c[8]; ui->settle(); ui->cells(c); return c[i].label.c_str(); }
+    Cell cell(int i) { Cell c[8]; ui->settle(); ui->cells(c); return c[i]; }
     std::string toast() { const char* t = ui->toast(); return t ? t : ""; }
     std::string labels(int from) { std::string s; for (int i = from; i < from + 4; ++i) s += (i > from ? "," : "") + label(i); return s; }
     void run(int blocks) { for (int b = 0; b < blocks; ++b) seq->process(32, sv.now); }
@@ -3864,6 +3864,7 @@ static std::vector<uint16_t> frameOf(Rig& r) {
     static uint8_t arena[64 * 1024];   // the board's size (main.cpp frameArena)
     static uint16_t strip[gfx::kWidth * 20];
     gfx::Canvas cv(arena, sizeof(arena));
+    r.ui->settle();
     gfx::drawScreen(cv, *r.ui);
     ok(!cv.overflowed(), "the frame fits the board's display list");
     std::vector<uint16_t> fb((size_t)gfx::kWidth * gfx::kHeight);
@@ -4852,6 +4853,7 @@ static void trackerSound(Rig& r, const std::string& what) {
     if (r.ui->tracker()) ok(r.ui->cursor() == r.ui->trackerRow() % r.ln().n, what + ": the step is the row's");
     static uint8_t arena[64 * 1024];
     gfx::Canvas cv(arena, sizeof(arena));
+    r.ui->settle();
     gfx::drawScreen(cv, *r.ui);
     ok(!cv.overflowed(), what + ": it draws");
 }
@@ -5081,6 +5083,7 @@ static void testTrackerTiles() {
         f.key(Key::Ok);
         f.ui->say("A LONG TOAST ON TOP OF ALL OF IT");
         gfx::Canvas cv(arena, sizeof(arena));
+        f.ui->settle();
         gfx::drawScreen(cv, *f.ui);
         printf("tracker display list: %zu bytes at its fullest, of %zu\n", cv.used(), sizeof(arena));
         ok(!cv.overflowed() && cv.used() < sizeof(arena) * 3 / 4, "the fullest grid leaves room in the board's display list: " + std::to_string(cv.used()));

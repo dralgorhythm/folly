@@ -40,7 +40,7 @@ void SongMode::fix() {
     row_ = clampi(row_, 0, n > 0 ? n - 1 : 0);
 }
 
-bool SongMode::describe(const Bind& bd, int, Cell& c) {
+bool SongMode::describe(const Bind& bd, int, Cell& c) const {
     Song& so = p_.song();
     switch (bd.id) {
         case SongSel: c.label.add("SONG"); c.value.add("SONG ").num(p_.tp_.songIdx + 1); return true;

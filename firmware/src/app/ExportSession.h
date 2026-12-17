@@ -49,7 +49,7 @@ public:
         return true;
     }
 
-    const char* place() { return exporter_.exportPlace(); }   // where an export goes, for the PROJECT screen
+    const char* place() const { return exporter_.exportPlace(); }   // where an export goes, for the PROJECT screen
     void cancel() { exporter_.exportCancel(); }   // STOP: the render ends on a later pump, as stopped
 
     // A slice more of the render, from the main loop.

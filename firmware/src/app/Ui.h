@@ -49,7 +49,7 @@ class Ui : public Panel {
     void tick();                         // timers: the long press, transport events from the sequencer
 
     // ---- what the screen and the LEDs read
-    void cells(Cell out[8]);
+    void cells(Cell out[8]) const;
     // Where its value sits between its limits, 0..1, or below 0 if it has none. For a panel whose knobs have stops (the web version). `stop`: how far apart its values are on that
     // travel, 0 when they are too close to matter, so a drag between two values of a short list can go to the nearer one.
     float knobPlace(int encoder, float* stop = nullptr);
@@ -94,7 +94,7 @@ class Ui : public Panel {
     int loadedSlot() const { return loadedSlot_; }
     bool exporting() const { return exportSess_.running(); }
     const char* exportNote() const { return exportSess_.note(); }   // how the last one ended, on EXPORT until the next
-    const char* exportPlace() { return exportSess_.place(); }
+    const char* exportPlace() const { return exportSess_.place(); }
     const ExportStatus& exportStatus() const { return exportSess_.status(); }
     int exportSongIndex() const { return exportSess_.song(); }
     int exportKind() const { return exportSess_.kind(); }
@@ -118,8 +118,8 @@ class Ui : public Panel {
     int browseItem(int i) const { return browseMode_.item(i); }         // preset or sample index of list row i
 
     // ---- the cost model's view, for the MIXER
-    const Ladder& ladder() override;              // rebuilt when the cost-relevant settings change
-    int degradeLevel() override { return autoDegrade_ ? status_.degradeLevel() : 0; }
+    const Ladder& ladder() const override;              // rebuilt when the cost-relevant settings change
+    int degradeLevel() const override { return autoDegrade_ ? status_.degradeLevel() : 0; }
 
    private:
     // ---- the binding table: what each knob does in this mode. Every mode has a controller (modes/) that answers for itself; the knobs several modes share
@@ -128,8 +128,8 @@ class Ui : public Panel {
     const ModeController& controller() const;
     void finishCell(int i, Cell& c) const;
     void bindings(Bind out[8]) const;
-    BindCtx bindCtx(const Bind& b);   // what a field binding (Binding.h) reaches
-    void describe(const Bind& b, int i, Cell& c);
+    BindCtx bindCtx(const Bind& b) const;   // what a field binding (Binding.h) reaches
+    void describe(const Bind& b, int i, Cell& c) const;
     float knobBar(const Bind& b);   // the knob's bar 0..1 for knobPlace, without building the whole cell (hit on every web knob-drag). < 0: none
     void apply(const Bind& b, int d);
 
@@ -188,8 +188,8 @@ class Ui : public Panel {
     FxMode fxMode_;             //   the view
     RecordMode recordMode_;     //   (none: the session is the panel's, above)
 
-    Ladder ladder_;
-    uint32_t ladderSig_ = 0;
+    mutable Ladder ladder_;   // a cache: ladder() rebuilds it when the signature moves
+    mutable uint32_t ladderSig_ = 0;
 };
 
 }  // namespace app

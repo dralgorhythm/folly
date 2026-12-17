@@ -11,7 +11,7 @@ void MixerMode::bindings(Bind b[8]) const {
     if (sub_ == 1) setBind(b, 7, CostB);
 }
 
-bool MixerMode::describe(const Bind& bd, int, Cell& c) {
+bool MixerMode::describe(const Bind& bd, int, Cell& c) const {
     const Project& pj = p_.pj_;
     switch (bd.id) {
         case AutoDeg: c.label.add("AUTO DEGRADE"); c.value.add(p_.autoDegrade_ ? "ON" : "OFF"); return true;

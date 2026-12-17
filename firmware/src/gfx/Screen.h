@@ -8,7 +8,8 @@
 // (measured in Chrome from docs/mockup/drumboy-panel.html), colours and fonts. Records one frame into the canvas; main loop only.
 namespace gfx {
 
-void drawScreen(Canvas& cv, app::Ui& ui);
+// Reads the UI, never changes it: the caller settle()s it first (the pattern may have switched since the last input).
+void drawScreen(Canvas& cv, const app::Ui& ui);
 
 }  // namespace gfx
 

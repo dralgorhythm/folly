@@ -87,6 +87,7 @@ static constexpr uint32_t kBootImageMs = 2000;   // the least the picture stays 
 static void showBusy(const char* msg) {
     if (!ui || !canvas) return;
     ui->say(msg);
+    ui->settle();   // drawing reads, never settles: the pattern may have switched since the last input
     gfx::drawScreen(*canvas, *ui);
     lcd.present(*canvas);
 }
@@ -656,7 +657,8 @@ int main() {
         if (!screenDark && !bootImageUp && ui->revision() != drawnRev && now - lastFrame >= 33) {
             drawnRev = ui->revision();
             lastFrame = now;
-            gfx::drawScreen(*canvas, *ui);
+            ui->settle();   // drawing reads, never settles: the pattern may have switched since the last input
+    gfx::drawScreen(*canvas, *ui);
             lcd.present(*canvas);
             if (lcd.lastPresentUs > presentMaxUs) presentMaxUs = lcd.lastPresentUs;
         }
