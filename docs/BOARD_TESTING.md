@@ -90,6 +90,7 @@ Each row is a merged change that only the board can confirm. Move it to the log 
 |---|---|---|
 | #78/#79 | `NEMDIAG.TXT` after a STOP | `isr_fpscr ... fz=1 dn=1`; record `cpufreq_boost` (1 = 550 MHz in spec; 0 opens the 520 MHz decision in #66) and `tcm_axi_shared` (expected 0 = 64 KB ITCM split; encoding unverified against RM0468) |
 | #80 | Boot, play the default project 5 min, save a project, browse samples | No hang or reset; LED2 keeps blinking. (Probe: a deliberate null write in a debug build faults) |
+| #69 *staged* `DBOY_NVIC_AUDIO_ALONE` | A/B from the SD card: the densest project 2 min while browsing samples (SD reads) and turning pages (LED writes on I2C4), then STOP | B: no hang, sample browse and LEDs unchanged; `overruns` and `load_max` no worse than A (expect fewer overruns during card reads) |
 | #82 | Boot image, a page turn (STEP ×3 on a 32-step lane), large flat areas of the UI | No stray or shifted pixels on flat colours or gradients; compare `lcd_present_us_max` with the previous build's file |
 
 ## Board check log

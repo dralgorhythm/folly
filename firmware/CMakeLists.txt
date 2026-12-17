@@ -199,6 +199,12 @@ target_compile_options(dboy_cathode.elf PRIVATE ${CPU_FLAGS}
     $<$<CONFIG:Release>:${DBOY_OPT_LEVEL}> $<$<CONFIG:Debug>:-Og -g3>)
 # Per-function stack frames (.su next to each object) for the worst-case stack check in docs/HARDWARE_AUDIT.md (playbook step 1).
 # No code change: it only writes the report.
+# Staged for the board (docs/BOARD_TESTING.md): the audio render's IRQs alone on NVIC preempt level 0 (#69). See main.h.
+option(DBOY_NVIC_AUDIO_ALONE "Move SDMMC2/FMC/TIM14/I2C4/BDMA off the audio's preempt level (staged: not yet verified on the board)" OFF)
+if(DBOY_NVIC_AUDIO_ALONE)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_NVIC_AUDIO_ALONE=1)
+endif()
+
 option(DBOY_STACK_USAGE "Write -fstack-usage reports (.su) for every object" OFF)
 if(DBOY_STACK_USAGE)
     target_compile_options(dboy_cathode.elf PRIVATE -fstack-usage)
