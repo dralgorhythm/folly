@@ -120,7 +120,7 @@ bool SoundMode::apply(const Bind& bd, int d) {
     const int sg = signOf(d), arg = bd.arg;
     switch (bd.id) {
         case B::SliceSel: case B::SliceMove: case B::SlicePitch: case B::SliceLevel: case B::SliceRev: case B::SliceOn: case B::SliceSplit: case B::SliceMerge: {
-            SliceMap* m = const_cast<SliceMap*>(p_.shownSlices());
+            SliceMap* m = p_.shownSlices();
             if (!m) return true;
             sel_ = clampi(sel_, 0, m->count - 1);
             if (bd.id == B::SliceSel) {
