@@ -115,9 +115,10 @@ void BrowseMode::load() {
         FxSettings nf = pj.fx;
         applyPresetFx(nf, pi, it);         // worked out outside the hold: the audio is held only for the copy
         p_.undo_.partPages(lab.c_str(), pi, pj.parts[pi], p_.loaded_[pi], pj.fx, nf);
-        p_.engine_.holdAudio(true);           // the sends and the amp change together (the audio reads them every block)
-        pj.fx = nf;
-        p_.engine_.holdAudio(false);
+        {   // the sends and the amp change together (the audio reads them every block)
+            const AudioHold hold(p_.engine_);
+            pj.fx = nf;
+        }
         applyPresetIndex(pj.parts[pi].pages, it);
         bool trimmed = false;
         if (presetVoices(it) > 0) {
