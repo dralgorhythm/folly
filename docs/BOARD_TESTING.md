@@ -118,6 +118,8 @@ Each row is a merged change that only the board can confirm. Move it to the log 
 | #73 *staged* `DBOY_CODEC_MCLK_FIRST` | A/B: power on with headphones in and line out connected; listen at power-up; play the default project; STOP | Record `codec_readback` from **A** first: non-zero bits 0-3 mean the stock order drops writes (then B should read 0). B: audio on both outputs as A, no louder thump at power-up |
 | #70 *staged* `DBOY_SD_CLKDIV=5` + `DBOY_SD_FLOW=ON` | On a spare card: A/B with `NEMSOAK.TXT` = `300` and `NEMDIAG.TXT`; then, on your normal card, stopwatch boot to ready and the first save after boot (the card check) | B: `soak ... error=0`, same as A; card check and sample loads clearly faster (stock 3.75 MHz → 24 MHz). If B fails, try `DBOY_SD_CLKDIV=8` (15 MHz) |
 | #82 | Boot image, a page turn (STEP ×3 on a 32-step lane), large flat areas of the UI | No stray or shifted pixels on flat colours or gradients; compare `lcd_present_us_max` with the previous build's file |
+| #87 | Play the densest project; while it plays: paste a lane, undo, redo, save to a card slot, load it back, STOP | No hang, click or dropout at any of them (the nested `holdAudio` now restores PRIMASK by depth); `overruns` no worse than the previous build's file |
+| #92/#100 | Play the densest project 2 min on each screen (PLAY, STEP, tracker, SOUND, MIXER, SONG), STOP | Playhead and pattern number never disagree on screen; `stack_free_min` > 2048 (the frame snapshot adds 1.5 KB to the main stack while drawing) |
 
 ## Board check log
 
