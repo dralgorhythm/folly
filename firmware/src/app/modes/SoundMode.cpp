@@ -47,8 +47,8 @@ bool SoundMode::describe(const Bind& bd, int, Cell& c) {
                 case B::SliceLevel: c.value.num(s->level * 100 / 127).ch('%'); c.bar = s->level / 127.0f; break;
                 case B::SliceRev: c.value.add(s->flags & SLICE_REVERSE ? "ON" : "OFF"); break;
                 case B::SliceOn: c.value.add(s->flags & SLICE_MUTED ? "MUTED" : "ON"); break;
-                case B::SliceSplit: c.value.add("TURN RIGHT"); c.dis = m->count >= kSlices; break;
-                default: c.value.add("TURN RIGHT"); c.dis = k == 0; break;
+                case B::SliceSplit: c.value.add("TURN RIGHT"); c.dis = m->count >= kSlices; if (c.dis) c.disabledMsg = "A SAMPLE HOLDS 32 SLICES"; break;
+                default: c.value.add("TURN RIGHT"); c.dis = k == 0; if (c.dis) c.disabledMsg = "THE FIRST SLICE HAS NONE BEFORE IT TO MERGE"; break;
             }
             return true;
         }

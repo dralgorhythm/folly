@@ -31,6 +31,7 @@ bool FxMode::describe(const Bind& bd, int, Cell& c) {
         case B::FxPart:
             c.label.add("PART"); c.value.add(kPartName[p_.ps.part]).add(p_.isSamplerPart(p_.ps.part) ? " SAMPLER" : " SYNTH"); c.col = kPartHex[p_.ps.part];
             c.dis = p_.ps.lockOn;
+            if (c.dis) c.disabledMsg = "A STEP LOCK IS FOR THE LANE'S OWN PART";
             return true;
         case B::FxParam: {
             const FxParamDef& d = fxDef(view_, bd.arg);
@@ -45,11 +46,12 @@ bool FxMode::describe(const Bind& bd, int, Cell& c) {
             c.bar = d.list ? (d.nList > 1 ? (float)v / (float)(d.nList - 1) : 0.0f) : v / 127.0f;
             if (view_ == FX_AMP) c.col = kPartHex[fp];
             c.lock = locked;
-            if (lk && lkey < 0) c.dis = true;                                   // a lock holds only a part's sends and amp knobs
-            if (lk && view_ == FX_AMP && vals[0] == 0) c.dis = true;            // an amp that is off has nothing to lock
-            // the delay's TIME only counts when MODE is FREE: otherwise the tempo sets it
-            if (view_ == FX_DELAY && bd.arg == 1 && vals[0] != 0) {   // (turning it says why nothing happens: see Panel::turn)
+            if (lk && lkey < 0) { c.dis = true; c.disabledMsg = "ONLY SENDS AND AMP KNOBS CAN BE LOCKED" DOT "THE REST IS SHARED"; }   // a lock holds only a part's sends and amp knobs
+            if (lk && view_ == FX_AMP && vals[0] == 0) { c.dis = true; c.disabledMsg = "THE AMP IS OFF" DOT "SET ITS MODEL FIRST"; }    // an amp that is off has nothing to lock
+            // the delay's TIME only counts when MODE is FREE: otherwise the tempo sets it (turning it says why nothing happens)
+            if (view_ == FX_DELAY && bd.arg == 1 && vals[0] != 0) {
                 c.dis = true;
+                c.disabledMsg = "TIME FOLLOWS THE TEMPO" DOT "SET MODE TO FREE TO USE IT";
                 c.value.clear();
                 c.value.fixed(delayMs(vals[0], vals[1], pj.bpm), 0).add(" ms");
             }

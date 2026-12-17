@@ -13,6 +13,8 @@ struct Cell {
     Text value;
     Str<8> dest;           // the destination note after a step offset, drawn in the accent colour
     Str<16> tag;           // T1..B4, LOCK, INFO, SHIFT, a cost badge
+    const char* disabledMsg = nullptr;   // why a disabled (dis) cell can't be turned; Ui::turn says it when one is turned
+
     uint32_t col = 0;      // accent override (0xRRGGBB), 0 = the page accent
     float bar = -1.0f;     // the value bar 0..1, < 0 = none
     bool idle = false;     // dimmed (it has no effect in the patch as it stands) but still turnable

@@ -1867,6 +1867,12 @@ static void testSlices() {
         ok(m->count == 16 && r.ui->sliceSel() == 2, "MERGE joins it to the one before, which is selected now");
         r.shiftKey(Key::Clear);
         ok(m->count == 16 && m->s[3].start == s3 && m->s[3].pitch == 0, "SHIFT + CLEAR undoes the run of edits");
+        // issue #34: a disabled knob now says why through its cell, not a central switch. SPLIT at the 32-slice limit is greyed:
+        // turning it must explain (the SoundMode toast used to be unreachable via turn()), and must not split.
+        SliceMap* full = const_cast<SliceMap*>(findSlices(*r.pj, smp));
+        full->count = kSlices;
+        r.turn(6, 1);
+        ok(full->count == kSlices && has(r.toast(), "32 SLICES"), "SPLIT at the 32-slice limit is disabled and says why: " + r.toast());
         r.key(Key::Osc2);
         ok(r.ui->mode() != Mode::Sound || r.ui->page() != PG_SLC, "and the key a third time leaves");
         r.home();

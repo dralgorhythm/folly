@@ -240,14 +240,8 @@ void Ui::turn(int enc, int detents) {
     Cell c;
     describe(b[enc], enc, c);
     if (c.dis) {
-        if (ps.mode == Mode::Fx && fxMode_.view() == FX_DELAY && b[enc].arg == 1) say("TIME FOLLOWS THE TEMPO" DOT "SET MODE TO FREE TO USE IT");
-        if (b[enc].id == B::SvMode) say("NOTHING TO REPLACE" DOT "THIS SOUND WAS NOT LOADED FROM THE CARD");
-        if (b[enc].id == B::TrInScale) say("SET A KEY AND SCALE ON THE PROJECT SCREEN FIRST");
-        if (ps.mode == Mode::Fx && ps.lockOn) {
-            if (b[enc].id == B::FxPart) say("A STEP LOCK IS FOR THE LANE'S OWN PART");
-            else if (b[enc].id == B::FxParam && fxLockKey(fxMode_.view(), b[enc].arg) < 0) say("ONLY SENDS AND AMP KNOBS CAN BE LOCKED" DOT "THE REST IS SHARED");
-            else if (b[enc].id == B::FxParam) say("THE AMP IS OFF" DOT "SET ITS MODEL FIRST");
-        }
+        // the disabling controller's describe() put the reason on the cell; whoever set c.dis owns the message
+        if (c.disabledMsg) say(c.disabledMsg);
         return;
     }
     if (c.ro) {
