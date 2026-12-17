@@ -39,6 +39,26 @@ namespace memory {
 void mpuConfigure(bool dataCache) {
     HAL_MPU_Disable();
 
+    // 0. Background: no access, execute-never over 0x60000000-0xDFFFFFFF (FMC NOR/PSRAM banks, OCTOSPI, the unpopulated FMC
+    //    space). The Cortex-M7 may speculatively read Normal memory, and a PLD can line-fill a faulting address (ES0491 2.1.1);
+    //    nothing is mapped there except the SDRAM, which regions 3/4 re-open. 4 GB in eight 512 MB subregions: 0x87 disables
+    //    subregions 0-2 (code, SRAM, peripherals: the default map applies) and 7 (system). Same as the stock firmware's region 0.
+    {
+        MPU_Region_InitTypeDef r = {};
+        r.Enable = MPU_REGION_ENABLE;
+        r.Number = 0;
+        r.BaseAddress = 0x00000000;
+        r.Size = MPU_REGION_SIZE_4GB;
+        r.SubRegionDisable = 0x87;
+        r.TypeExtField = MPU_TEX_LEVEL0;
+        r.AccessPermission = MPU_REGION_NO_ACCESS;
+        r.DisableExec = MPU_INSTRUCTION_ACCESS_DISABLE;
+        r.IsShareable = MPU_ACCESS_SHAREABLE;
+        r.IsCacheable = MPU_ACCESS_NOT_CACHEABLE;
+        r.IsBufferable = MPU_ACCESS_NOT_BUFFERABLE;
+        HAL_MPU_ConfigRegion(&r);
+    }
+
     // 1. I2S DMA buffers: Normal memory, TEX=1 with C=0 B=0 = non-cacheable.
     setRegion(1, (uint32_t)&dmaBuffers, sizeof(DmaBuffers), MPU_REGION_FULL_ACCESS, MPU_TEX_LEVEL1, false, false,
               true, true);
@@ -56,6 +76,14 @@ void mpuConfigure(bool dataCache) {
     setRegion(4, 0xC0000000, 16u * 1024u * 1024u, MPU_REGION_FULL_ACCESS, MPU_TEX_LEVEL1, dataCache, dataCache, false,
               true);
 
+    // 5. Null-pointer trap: ITCM sits at 0x00000000, so without this a write through a null pointer silently patches the hottest
+    //    audio code instead of faulting. The linker starts ITCMRAM at 0x100 (STM32H723ZGTX_FLASH.ld); the first 256 B are no access.
+    setRegion(5, 0x00000000, 256, MPU_REGION_NO_ACCESS, MPU_TEX_LEVEL0, false, false, false, true);
+
+    // The FMC NOR/PSRAM bank 1 is enabled after reset and nothing is fitted there. SystemInit() disables it only if the FMC clock was
+    // still off on entry, which behind the bootloader is not guaranteed; clear just its enable bit (BCR1 bit 31 is the whole FMC's).
+    FMC_Bank1_R->BTCR[0] &= ~FMC_BCRx_MBKEN;
+
     HAL_MPU_Enable(MPU_PRIVILEGED_DEFAULT);   // keep the default map for everything not listed above
 
     if (dataCache) {
@@ -71,6 +99,9 @@ void cleanBeforeDma(const void* p, size_t len) {
 }
 
 void invalidateAfterDma(void* p, size_t len) {
+    // Invalidate works on whole 32-byte lines: on a buffer that does not start and end on a line boundary it would also throw away
+    // whatever the CPU last wrote to the neighbours sharing the edge lines. That is a caller bug, so stop here rather than corrupt.
+    if (((uintptr_t)p | len) & (kLine - 1)) Error_Handler();
     const uintptr_t start = (uintptr_t)p & ~(kLine - 1);
     const uintptr_t end = ((uintptr_t)p + len + kLine - 1) & ~(kLine - 1);
     SCB_InvalidateDCache_by_Addr((uint32_t*)start, (int32_t)(end - start));

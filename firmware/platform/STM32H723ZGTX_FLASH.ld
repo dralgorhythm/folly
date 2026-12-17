@@ -43,7 +43,7 @@ _Min_Stack_Size = 0x4000; /* required amount of stack */
 /* Specify the memory areas */
 MEMORY
 {
-  ITCMRAM (xrw)    : ORIGIN = 0x00000000,   LENGTH = 64K
+  ITCMRAM (xrw)    : ORIGIN = 0x00000100,   LENGTH = 64K - 0x100   /* 0x0-0xFF is an MPU no-access null-pointer trap (memory/Mpu.cpp) */
   DTCMRAM (xrw)    : ORIGIN = 0x20000000,   LENGTH = 128K
   FLASH    (rx)    : ORIGIN = 0x08020000,   LENGTH = 896K  /* 0x08020000 1024K */
   RAM_D1  (xrw)    : ORIGIN = 0x24000000,   LENGTH = 320K
