@@ -596,6 +596,7 @@ void Ui::clearKey() {
     Text t;
     if (ps.lockOn) {
         Step* s = lockStep();
+        if (!s) { ps.closeLock(); return; }   // the sequencer switched pattern since settle(): the lock went with it (#57)
         const int n = s->nLocks;
         s->clearLocks();
         if (n) t.add("STEP ").num(ps.lockIdx + 1).add(": ").num(n).add(n > 1 ? " LOCKS CLEARED" : " LOCK CLEARED");
