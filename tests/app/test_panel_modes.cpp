@@ -59,8 +59,8 @@ struct StubPanel : Panel {
     void exportSong() override {}
     void openSaveMode() override { ++saveOpened; }
     void refreshSlices() override {}
-    const Ladder& ladder() override { static Ladder l; return l; }
-    int degradeLevel() override { return 0; }
+    const Ladder& ladder() const override { static Ladder l; return l; }
+    int degradeLevel() const override { return 0; }
     int browseCat() const override { return 0; }
     void browseReselect(int) override {}
 };

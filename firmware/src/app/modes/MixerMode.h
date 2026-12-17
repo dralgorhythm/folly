@@ -15,7 +15,7 @@ class MixerMode final : public ModeController {
     explicit MixerMode(Panel& p) : p_(p) {}
 
     void bindings(Bind out[8]) const override;
-    bool describe(const Bind& b, int i, Cell& c) override;
+    bool describe(const Bind& b, int i, Cell& c) const override;
     bool apply(const Bind& b, int d) override;
     bool place(const Bind& b, int& value, int& lo, int& hi) const override;
     float bar(const Bind& b) const override;

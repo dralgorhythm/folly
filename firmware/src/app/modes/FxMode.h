@@ -16,7 +16,7 @@ class FxMode final : public ModeController {
     explicit FxMode(Panel& p) : p_(p) {}
 
     void bindings(Bind out[8]) const override;
-    bool describe(const Bind& b, int i, Cell& c) override;
+    bool describe(const Bind& b, int i, Cell& c) const override;
     bool apply(const Bind& b, int d) override;
     bool place(const Bind& b, int& value, int& lo, int& hi) const override;
     bool gap(const Bind& b, float& g) const override;

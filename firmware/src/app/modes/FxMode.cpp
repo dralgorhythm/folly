@@ -23,7 +23,7 @@ bool FxMode::sendUsedElsewhere(int e) const {
     return false;
 }
 
-bool FxMode::describe(const Bind& bd, int, Cell& c) {
+bool FxMode::describe(const Bind& bd, int, Cell& c) const {
     const Project& pj = p_.pj_;
     switch (bd.id) {
         case FxPart:

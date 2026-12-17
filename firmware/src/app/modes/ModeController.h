@@ -30,7 +30,7 @@ class ModeController {
     virtual void bindings(Bind out[8]) const = 0;
 
     // What a cell shows for a knob of this mode. True: `c` is filled (Ui adds the corner tag after). False: not this controller's knob, Ui's shared switch has it.
-    virtual bool describe(const Bind& b, int i, Cell& c) { (void)b; (void)i; (void)c; return false; }
+    virtual bool describe(const Bind& b, int i, Cell& c) const { (void)b; (void)i; (void)c; return false; }
 
     // A turn of `d` detents on a knob of this mode. True: done. False: Ui's shared switch has it.
     virtual bool apply(const Bind& b, int d) { (void)b; (void)d; return false; }

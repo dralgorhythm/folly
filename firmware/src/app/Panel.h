@@ -87,10 +87,12 @@ class Panel {
     bool lockOpen() const { return ps.lockedHere(tp_.pat); }
 
     int16_t& pageValue(int page, int param);
-    int shownValue(int page, int param);   // what a cell shows: the open step lock's value if it has one for this knob, else the part's
+    int pageValue(int page, int param) const;
+    int shownValue(int page, int param) const;   // what a cell shows: the open step lock's value if it has one for this knob, else the part's
     int paramMax(int page, int param) const;
     int paramMin(int page, int param) const;
     Step* lockStep();                       // the step the open lock edits (nullptr: none, or not on the pattern now)
+    const Step* lockStep() const;
 
     double stepDur() const { return 60.0 / pj_.bpm / 4.0; }
     double songBars(const Song& s) const;
@@ -120,9 +122,10 @@ class Panel {
     Project& project() { return pj_; }
     const Project& project() const { return pj_; }
     Transport& transport() { return tp_; }
+    const Transport& transport() const { return tp_; }
     const SampleLib& samples() const { return lib_; }
-    int activeVoices(int part) { return status_.activeVoices(part); }   // (the voice meters)
-    bool slotInfo(int slot, SlotInfo& out) { return cardSlots_.info(slot, out); }
+    int activeVoices(int part) const { return status_.activeVoices(part); }   // (the voice meters)
+    bool slotInfo(int slot, SlotInfo& out) const { return cardSlots_.info(slot, out); }   // as last read: settle() reads the card first on PROJECT
     void refreshCard() { cardSlots_.refresh(); }
 
     // ---- what a mode asks of the whole panel: the shell (app::Ui) owns the active mode and the mode controllers, so it answers these
@@ -141,8 +144,8 @@ class Panel {
     virtual int browseCat() const = 0;      // the BROWSE category (SAVE borrows it for a new preset)
     virtual void browseReselect(int id) = 0;   // after a save: BROWSE comes back on the preset just saved
     virtual void refreshSlices() = 0;       // the lanes that want slices have them, for the sample as it is
-    virtual const Ladder& ladder() = 0;     // the cost model's view, for the MIXER
-    virtual int degradeLevel() = 0;
+    virtual const Ladder& ladder() const = 0;     // the cost model's view, for the MIXER
+    virtual int degradeLevel() const = 0;
 };
 
 }  // namespace app

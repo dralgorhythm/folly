@@ -14,7 +14,7 @@ constexpr uint32_t kHomeHoldMs = 600, kHoldMs = 350, kDoubleClearMs = 650, kClea
 // ---------------------------------------------------------------------------------------------------------------------------------
 // small helpers
 
-const Ladder& Ui::ladder() {
+const Ladder& Ui::ladder() const {
     // the mockup rebuilds its ladder when the cost-relevant settings change (a JSON signature of the part descriptions)
     uint32_t h = 2166136261u;
     auto mix = [&](uint32_t v) { h = (h ^ v) * 16777619u; };
@@ -50,6 +50,7 @@ void Ui::settle() {
     if (ps.held.on && ps.held.idx >= lane().n) ps.held.off();
     if (ps.lockOn && (ps.lockPat != tp_.pat || ps.lockIdx >= pattern().lanes[ps.lockLane].n)) ps.closeLock();
     fxMode_.fix();
+    if (ps.mode == Mode::ProjectM && projectMode_.sub() == 0) cardSlots_.ensureRead();   // the slot list draws from the card as last read
     if (tp_.songPlaying) {   // a song replaced or undone while it plays (paste, undo): its position stays inside it
         const int rows = pj_.songs[tp_.songIdx].nRows;
         if (rows == 0 || tp_.playRow >= rows || tp_.jumpTo >= rows) {
@@ -97,17 +98,20 @@ void Ui::bindings(Bind b[8]) const {
 }
 
 // What a field binding can reach (Binding.h)
-BindCtx Ui::bindCtx(const Bind& bd) {
-    Lane& ln = lane();
+// (const, because describe() reads through it while drawing. One context serves describe and apply: the Project it reaches is the Ui's by
+// reference anyway, and the REC settings are cast back for the same reason. A read-only BindCtx would drop the cast.)
+BindCtx Ui::bindCtx(const Bind& bd) const {
+    Pattern& pat = pj_.patterns[tp_.pat];
+    Lane& ln = pat.lanes[ps.sel];
     const int midiLane = projectMode_.midiLane();
-    return BindCtx{pj_, ln, ln.st[ps.cursor], song(), recSess_.settings(), pattern().lanes[midiLane], midiLane, songMode_.row(), bd.arg};
+    return BindCtx{pj_, ln, ln.st[ps.cursor], pj_.songs[tp_.songIdx], const_cast<RecSettings&>(recSess_.settings()), pat.lanes[midiLane], midiLane, songMode_.row(), bd.arg};
 }
 
-void Ui::describe(const Bind& bd, int i, Cell& c) {
+void Ui::describe(const Bind& bd, int i, Cell& c) const {
     c = Cell();
     if (bd.id == B::Table) { bindDescribe(bindDesc(bd.bd), bindCtx(bd), c); finishCell(i, c); return; }
     if (controller().describe(bd, i, c)) { finishCell(i, c); return; }
-    Lane& ln = lane();
+    const Lane& ln = lane();
     const bool smp = isSamplerPart(ln.part);
     const int arg = bd.arg;
     switch (bd.id) {
@@ -144,8 +148,7 @@ void Ui::finishCell(int i, Cell& c) const {
     else if (c.tag.empty()) { c.tag.ch(i < 4 ? 'T' : 'B').num(i % 4 + 1); c.costTag = false; }
 }
 
-void Ui::cells(Cell out[8]) {
-    settle();
+void Ui::cells(Cell out[8]) const {   // (as the model is now: the caller settle()s first, as drawing does)
     Bind b[8];
     bindings(b);
     for (int i = 0; i < 8; ++i) describe(b[i], i, out[i]);

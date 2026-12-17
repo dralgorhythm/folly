@@ -31,7 +31,7 @@ void StepMode::bindings(Bind b[8]) const {
     }
 }
 
-bool StepMode::describe(const Bind& bd, int, Cell& c) {
+bool StepMode::describe(const Bind& bd, int, Cell& c) const {
     const Project& pj = p_.pj_;
     const Lane& ln = p_.lane();
     const Step& st = ln.st[p_.ps.cursor];

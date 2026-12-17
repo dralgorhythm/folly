@@ -9,7 +9,7 @@ void RecordMode::bindings(Bind b[8]) const {
     setBind(b, 4, BD::RecChannel); setBind(b, 5, BD::RecMonitor); setBind(b, 6, BD::RecStop); setBind(b, 7, RecRoom);
 }
 
-bool RecordMode::describe(const Bind& bd, int, Cell& c) {
+bool RecordMode::describe(const Bind& bd, int, Cell& c) const {
     const RecSettings& rs = p_.recSess_.settings();
     const RecStatus& st = p_.recSess_.status();
     switch (bd.id) {

@@ -466,6 +466,7 @@ static void stripToRgba(uint8_t* rgba, int y0, int rows) {
 }
 // The screen as RGBA (960 x 540 x 4 bytes)
 EMSCRIPTEN_KEEPALIVE void wb_frame(uint8_t* rgba) {
+    W->ui->settle();   // (as the board does before each frame)
     gfx::drawScreen(*W->canvas, *W->ui);
     for (int y0 = 0; y0 < gfx::kHeight; y0 += 24) {
         const int rows = gfx::kHeight - y0 < 24 ? gfx::kHeight - y0 : 24;

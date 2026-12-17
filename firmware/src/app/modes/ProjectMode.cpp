@@ -12,7 +12,7 @@ void ProjectMode::bindings(Bind b[8]) const {
     setBind(b, 0, BD::Key); setBind(b, 1, BD::Scale); setBind(b, 2, BD::Tempo); setBind(b, 3, BD::Swing); setBind(b, 4, CardSlot);
 }
 
-bool ProjectMode::describe(const Bind& bd, int, Cell& c) {
+bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
     const Project& pj = p_.pj_;
     switch (bd.id) {
         case ExportSong: c.label.add("SONG"); c.value.add("SONG ").num(p_.exportSess_.song() + 1); return true;

@@ -37,8 +37,13 @@ int16_t& Panel::pageValue(int page, int param) {
     return pj_.parts[ps.part].pages[page][param];
 }
 
-int Panel::shownValue(int page, int param) {
-    if (Step* lk = lockStep()) {
+int Panel::pageValue(int page, int param) const {
+    if (isSamplerPart(ps.part) && page != PG_GLOB) return pj_.patterns[tp_.pat].lanes[curLaneIndex()].smpParam(page, param);
+    return pj_.parts[ps.part].pages[page][param];
+}
+
+int Panel::shownValue(int page, int param) const {
+    if (const Step* lk = lockStep()) {
         const uint8_t key = lockKey(page, param);
         if (lk->hasLock(key)) return lk->lockValue(key, 0);
     }
@@ -53,6 +58,7 @@ int Panel::paramMax(int page, int param) const {
 int Panel::paramMin(int page, int param) const { return pageDef(page).p[param].min; }
 
 Step* Panel::lockStep() { return ps.lockedHere(tp_.pat) ? &pattern().lanes[ps.lockLane].st[ps.lockIdx] : nullptr; }
+const Step* Panel::lockStep() const { return ps.lockedHere(tp_.pat) ? &pattern().lanes[ps.lockLane].st[ps.lockIdx] : nullptr; }
 
 double Panel::songBars(const Song& s) const {
     double b = 0;

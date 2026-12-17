@@ -30,6 +30,16 @@ public:
         return true;
     }
 
+    // The slot as last read, never touching the card (the PROJECT screen draws from this: Ui::settle() reads the card first, ensureRead()).
+    bool info(int i, SlotInfo& out) const {
+        if (!has_[i]) return false;
+        out = info_[i];
+        return true;
+    }
+
+    // Read every slot if they were never read: what the first info() query would have done, ahead of a frame that draws them.
+    void ensureRead() { if (!read_) refresh(); }
+
     // Whether the slot held anything when last read. Never reads the card (so before the first read every slot is 'empty').
     bool has(int i) const { return has_[i]; }
 

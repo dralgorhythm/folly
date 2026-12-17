@@ -140,7 +140,7 @@ void BrowseMode::bindings(Bind b[8]) const {
     setBind(b, 0, Bank); setBind(b, 1, Category); setBind(b, 2, BrowsePart); setBind(b, 3, Instrument); setBind(b, 4, Scroll); setBind(b, 5, Scroll3); setBind(b, 6, BrowseOk); setBind(b, 7, BrowsePreview);
 }
 
-bool BrowseMode::describe(const Bind& bd, int, Cell& c) {
+bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
     const int part = p_.ps.part;
     switch (bd.id) {
         case Bank: c.label.add("BANK"); c.value.add(p_.isSamplerPart(part) ? "SAMPLES" : "FACTORY"); c.ro = true; return true;

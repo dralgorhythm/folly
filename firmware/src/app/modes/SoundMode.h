@@ -17,7 +17,7 @@ class SoundMode final : public ModeController {
     explicit SoundMode(Panel& p) : p_(p) {}
 
     void bindings(Bind out[8]) const override;
-    bool describe(const Bind& b, int i, Cell& c) override;
+    bool describe(const Bind& b, int i, Cell& c) const override;
     bool apply(const Bind& b, int d) override;
     bool gap(const Bind& b, float& g) const override;
     float bar(const Bind& b) const override;

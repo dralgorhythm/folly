@@ -10,7 +10,7 @@ void PlayMode::bindings(Bind b[8]) const {
     setBind(b, 4, B::Root); setBind(b, 5, BD::LaneLevel); setBind(b, 6, B::Length); setBind(b, 7, B::Hits);
 }
 
-bool PlayMode::describe(const Bind& bd, int, Cell& c) {
+bool PlayMode::describe(const Bind& bd, int, Cell& c) const {
     const Lane& ln = p_.lane();
     const bool smp = p_.isSamplerPart(ln.part);
     switch (bd.id) {
