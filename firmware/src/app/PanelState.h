@@ -43,6 +43,8 @@ struct PanelState {
         bool tracker = false;   // on the tracker `i` is a lane, and it holds one cell
         void start(int key, int step, uint32_t now, bool tr = false) { *this = Hold{}; on = true; i = key; idx = step; at = now; tracker = tr; }
         void off() { on = false; }
+        void markEdited() { edited = true; }   // a turn while held edited the step: the release does not tap it
+        void markLong() { lng = true; }        // held past the long-press time
     } held;
 
     // ---- which modes carry the step lock (the lock owner answers, so there is one definition of the subset, not four open-coded `m == Sound || ...` lists)
@@ -61,6 +63,33 @@ struct PanelState {
     void openLock(int pat, int lane, int idx) { lockOn = true; lockPat = pat; lockLane = lane; lockIdx = idx; lockEdited = false; }
     void moveLock(int pat, int lane, int idx) { lockPat = pat; lockLane = lane; lockIdx = idx; }   // a tap moves the open lock to another step
     void closeLock() { lockOn = false; }
+    void markLockEdited() { lockEdited = true; }   // a knob wrote into the open lock
+
+    // ---- typed transitions for the mode (and the BACK target it records)
+    // Switch to m (page < 0 keeps the page). The BACK target becomes where it came from, except within SOUND (its pages are one place) and on PLAY
+    // (the main screen has nothing behind it). A lock closes on a mode that does not carry it.
+    void enterMode(Mode m, int pg) {
+        if (!modeHoldsLock(m)) closeLock();
+        const bool same = m == mode && (pg < 0 || pg == page);
+        if (!same && !(mode == Mode::Sound && m == Mode::Sound)) { backMode = mode; backPage = page; }
+        if (m == Mode::Play) { backMode = Mode::Play; backPage = page; }
+        mode = m;
+        if (pg >= 0) page = pg;
+    }
+    // Where BACK goes from here: the recorded target, or PLAY with the page kept.
+    Mode backTarget(int& pg) const {
+        if (backMode != mode) { pg = backPage; return backMode; }
+        pg = page;
+        return Mode::Play;
+    }
+    // Go to the BACK target; behind it is only PLAY.
+    void goBack(Mode m, int pg) {
+        if (!modeHoldsLock(m)) closeLock();
+        mode = m;
+        page = pg;
+        backMode = Mode::Play;
+        backPage = page;
+    }
     bool lockedHere(int pat) const { return lockOn && lockPat == pat; }   // a lock open on the pattern now playing / on screen
 };
 

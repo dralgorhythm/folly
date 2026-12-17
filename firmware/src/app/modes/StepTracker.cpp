@@ -30,7 +30,7 @@ void StepMode::sample(Text& name, Text& folder, bool& pending) const {
 void StepMode::fix() {
     if (!trackerOn()) {   // left the view, by any way there is
         close();
-        if (p_.ps.held.tracker) p_.ps.held.on = false;   // (elsewhere its key would tap a step on letting go)
+        if (p_.ps.held.tracker) p_.ps.held.off();   // (elsewhere its key would tap a step on letting go)
         return;
     }
     const Lane& l = p_.lane();
@@ -39,7 +39,7 @@ void StepMode::fix() {
     p_.ps.cursor = l.n ? row_ % l.n : 0;
     p_.ps.stepPage = p_.ps.cursor / 8;   // (the other two views come back on this step)
     if (pop_ && (popRow_ != row_ || popLane_ != p_.ps.sel || popPat_ != p_.tp_.pat)) close();   // it closes when you move on
-    if (p_.ps.held.on && (p_.ps.held.idx != p_.ps.cursor || (p_.ps.held.tracker && p_.ps.held.i != p_.ps.sel))) p_.ps.held.on = false;      // a key held on a cell that has gone (a pattern switched under it)
+    if (p_.ps.held.on && (p_.ps.held.idx != p_.ps.cursor || (p_.ps.held.tracker && p_.ps.held.i != p_.ps.sel))) p_.ps.held.off();      // a key held on a cell that has gone (a pattern switched under it)
 }
 
 void StepMode::close() {
@@ -131,7 +131,7 @@ bool StepMode::trackerKey(Key k) {
         move(rows ? -dir : dir, rows);   // up is up an octave
         return true;
     }
-    p_.ps.held.on = false;   // a layer key held belongs to the cell it was pressed on
+    p_.ps.held.off();   // a layer key held belongs to the cell it was pressed on
     if (lanes) p_.selectLane(mod(p_.ps.sel + dir, kLanes));
     else {
         const int n = p_.trackerRows(), pages = (n + kTrackerRows - 1) / kTrackerRows;
