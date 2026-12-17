@@ -197,6 +197,12 @@ target_compile_options(dboy_cathode.elf PRIVATE ${CPU_FLAGS}
     -fno-math-errno
     -Wall -Wno-unused-parameter
     $<$<CONFIG:Release>:${DBOY_OPT_LEVEL}> $<$<CONFIG:Debug>:-Og -g3>)
+# Per-function stack frames (.su next to each object) for the worst-case stack check in docs/HARDWARE_AUDIT.md (playbook step 1).
+# No code change: it only writes the report.
+option(DBOY_STACK_USAGE "Write -fstack-usage reports (.su) for every object" OFF)
+if(DBOY_STACK_USAGE)
+    target_compile_options(dboy_cathode.elf PRIVATE -fstack-usage)
+endif()
 # ST's HAL and CubeMX output are not held to our warning bar.
 set_source_files_properties(${HAL_SRCS} ${PLAT_SRCS} ${PLAITS_SRCS} PROPERTIES COMPILE_OPTIONS "-w")
 
