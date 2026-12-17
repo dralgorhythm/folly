@@ -8,9 +8,9 @@ namespace app {
 #define RING "\xE2\x97\x8B"  // "○", the CLEAR key as it is printed
 
 void FxMode::bindings(Bind b[8]) const {
-    auto set = [&](int i, B id, int arg = 0) { b[i].id = id; b[i].arg = (int8_t)arg; };
-    if (view_ == FX_SENDS) { set(0, B::FxPart); for (int i = 0; i < kSendsUsed; ++i) set(1 + i, B::FxParam, i); return; }
-    for (int i = 0; i < kFxParams; ++i) set(i, B::FxParam, i);
+    auto set = [&](int i, int id, int arg = 0) { b[i].id = (int16_t)id; b[i].arg = (int8_t)arg; };
+    if (view_ == FX_SENDS) { set(0, FxPart); for (int i = 0; i < kSendsUsed; ++i) set(1 + i, FxParam, i); return; }
+    for (int i = 0; i < kFxParams; ++i) set(i, FxParam, i);
 }
 
 void FxMode::fix() {
@@ -28,12 +28,12 @@ bool FxMode::sendUsedElsewhere(int e) const {
 bool FxMode::describe(const Bind& bd, int, Cell& c) {
     const Project& pj = p_.pj_;
     switch (bd.id) {
-        case B::FxPart:
+        case FxPart:
             c.label.add("PART"); c.value.add(kPartName[p_.ps.part]).add(p_.isSamplerPart(p_.ps.part) ? " SAMPLER" : " SYNTH"); c.col = kPartHex[p_.ps.part];
             c.dis = p_.ps.lockOn;
             if (c.dis) c.disabledMsg = "A STEP LOCK IS FOR THE LANE'S OWN PART";
             return true;
-        case B::FxParam: {
+        case FxParam: {
             const FxParamDef& d = fxDef(view_, bd.arg);
             const int fp = p_.ps.lockOn ? p_.pattern().lanes[p_.ps.lockLane].part : p_.ps.part;   // a step's lock is for its lane's part
             const int16_t* vals = fxValues(pj.fx, view_, fp);
@@ -65,11 +65,11 @@ bool FxMode::apply(const Bind& bd, int d) {
     const int sg = signOf(d);
     const int arg = bd.arg;
     switch (bd.id) {
-        case B::FxPart:
+        case FxPart:
             p_.ps.part = clampi(p_.ps.part + sg, 0, kParts - 1);
             for (int i = 0; i < kLanes; ++i) if (p_.pattern().lanes[i].part == p_.ps.part) { p_.ps.sel = i; break; }
             return true;
-        case B::FxParam: {
+        case FxParam: {
             Project& pj = p_.pj_;
             const FxParamDef& fd = fxDef(view_, arg);
             const int hi = fxMax(fd);
@@ -95,13 +95,13 @@ bool FxMode::apply(const Bind& bd, int d) {
 }
 
 bool FxMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
-    if (bd.id != B::FxPart) return false;
+    if (bd.id != FxPart) return false;
     value = p_.ps.part; lo = 0; hi = kParts - 1;
     return true;
 }
 
 bool FxMode::gap(const Bind& bd, float& g) const {
-    if (bd.id != B::FxParam) return false;
+    if (bd.id != FxParam) return false;
     const FxParamDef& d = fxDef(view_, bd.arg);
     g = d.list && d.nList > 1 ? 1.0f / (float)(d.nList - 1) : 0.0f;
     return true;

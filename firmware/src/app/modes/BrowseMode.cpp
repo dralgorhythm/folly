@@ -137,24 +137,24 @@ void BrowseMode::load() {
 }
 
 void BrowseMode::bindings(Bind b[8]) const {
-    auto set = [&](int i, B id) { b[i].id = id; };
-    set(0, B::Bank); set(1, B::Category); set(2, B::BrowsePart); set(3, B::Instrument); set(4, B::Scroll); set(5, B::Scroll3); set(6, B::BrowseOk); set(7, B::BrowsePreview);
+    auto set = [&](int i, int id) { b[i].id = (int16_t)id; };
+    set(0, Bank); set(1, Category); set(2, BrowsePart); set(3, Instrument); set(4, Scroll); set(5, Scroll3); set(6, BrowseOk); set(7, BrowsePreview);
 }
 
 bool BrowseMode::describe(const Bind& bd, int, Cell& c) {
     const int part = p_.ps.part;
     switch (bd.id) {
-        case B::Bank: c.label.add("BANK"); c.value.add(p_.isSamplerPart(part) ? "SAMPLES" : "FACTORY"); c.ro = true; return true;
-        case B::Category: c.label.add("CATEGORY"); c.value.add(catName(cat_)); return true;
-        case B::BrowsePart: c.label.add("PART"); c.value.add(kPartName[part]); c.col = kPartHex[part]; return true;
-        case B::Instrument:
+        case Bank: c.label.add("BANK"); c.value.add(p_.isSamplerPart(part) ? "SAMPLES" : "FACTORY"); c.ro = true; return true;
+        case Category: c.label.add("CATEGORY"); c.value.add(catName(cat_)); return true;
+        case BrowsePart: c.label.add("PART"); c.value.add(kPartName[part]); c.col = kPartHex[part]; return true;
+        case Instrument:
             c.label.add("INSTRUMENT"); c.value.add(p_.isSamplerPart(part) ? "SAMPLER" : "SYNTH");
             c.tag.add("SHIFT"); c.costTag = true;
             return true;
-        case B::Scroll: c.label.add("SCROLL"); c.value.num(idx_ + 1).ch('/').num(count()); return true;
-        case B::Scroll3: c.label.add("SCROLL x3"); c.value.num(idx_ + 1).ch('/').num(count()); return true;
-        case B::BrowseOk: c.label.add("OK"); c.value.add("LOADS IT"); c.ro = true; return true;   // the keys that act here, as PROJECT's SD CARD line says its own
-        case B::BrowsePreview: c.label.add("SCROLLING"); c.value.add("PLAYS IT"); c.ro = true; return true;
+        case Scroll: c.label.add("SCROLL"); c.value.num(idx_ + 1).ch('/').num(count()); return true;
+        case Scroll3: c.label.add("SCROLL x3"); c.value.num(idx_ + 1).ch('/').num(count()); return true;
+        case BrowseOk: c.label.add("OK"); c.value.add("LOADS IT"); c.ro = true; return true;   // the keys that act here, as PROJECT's SD CARD line says its own
+        case BrowsePreview: c.label.add("SCROLLING"); c.value.add("PLAYS IT"); c.ro = true; return true;
         default: return false;
     }
 }
@@ -163,13 +163,13 @@ bool BrowseMode::apply(const Bind& bd, int d) {
     Project& pj = p_.pj_;
     const int sg = signOf(d);
     switch (bd.id) {
-        case B::Category: catMove(sg); return true;
-        case B::BrowsePart:
+        case Category: catMove(sg); return true;
+        case BrowsePart:
             p_.ps.part = clampi(p_.ps.part + sg, 0, kParts - 1);
             for (int i = 0; i < kLanes; ++i) if (p_.pattern().lanes[i].part == p_.ps.part) { p_.ps.sel = i; break; }
             open();
             return true;
-        case B::Instrument: {
+        case Instrument: {
             const int pi = p_.ps.part;
             const uint8_t to = d > 0 ? PT_SAMPLER : PT_CATHODE, from = pj.parts[pi].type;
             if (to == from) return true;
@@ -193,17 +193,17 @@ bool BrowseMode::apply(const Bind& bd, int d) {
             p_.say(t.c_str());
             return true;
         }
-        case B::Scroll: idx_ = clampi(idx_ + sg, 0, count() > 0 ? count() - 1 : 0); preview(); return true;
-        case B::Scroll3: idx_ = clampi(idx_ + 3 * sg, 0, count() > 0 ? count() - 1 : 0); preview(); return true;
+        case Scroll: idx_ = clampi(idx_ + sg, 0, count() > 0 ? count() - 1 : 0); preview(); return true;
+        case Scroll3: idx_ = clampi(idx_ + 3 * sg, 0, count() > 0 ? count() - 1 : 0); preview(); return true;
         default: return false;
     }
 }
 
 bool BrowseMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     switch (bd.id) {
-        case B::Category: value = cat_; lo = 0; hi = catCount() - 1; return true;
-        case B::BrowsePart: value = p_.ps.part; lo = 0; hi = kParts - 1; return true;
-        case B::Scroll: case B::Scroll3: value = idx_; lo = 0; hi = count() > 0 ? count() - 1 : 0; return true;
+        case Category: value = cat_; lo = 0; hi = catCount() - 1; return true;
+        case BrowsePart: value = p_.ps.part; lo = 0; hi = kParts - 1; return true;
+        case Scroll: case Scroll3: value = idx_; lo = 0; hi = count() > 0 ? count() - 1 : 0; return true;
         default: return false;
     }
 }

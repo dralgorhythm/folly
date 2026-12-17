@@ -8,10 +8,10 @@
 namespace app {
 
 void SoundMode::bindings(Bind b[8]) const {
-    auto set = [&](int i, B id, int arg = 0) { b[i].id = id; b[i].arg = (int8_t)arg; };
+    auto set = [&](int i, int id, int arg = 0) { b[i].id = (int16_t)id; b[i].arg = (int8_t)arg; };
     if (p_.ps.page == PG_SLC && edit_ && !p_.ps.lockOn) {
-        set(0, B::SliceSel); set(1, B::SliceMove); set(2, B::SlicePitch); set(3, B::SliceLevel);
-        set(4, B::SliceRev); set(5, B::SliceOn); set(6, B::SliceSplit); set(7, B::SliceMerge);
+        set(0, SliceSel); set(1, SliceMove); set(2, SlicePitch); set(3, SliceLevel);
+        set(4, SliceRev); set(5, SliceOn); set(6, SliceSplit); set(7, SliceMerge);
         return;
     }
     for (int i = 0; i < 8; ++i) set(i, B::Param, i);
@@ -33,21 +33,21 @@ bool SoundMode::describe(const Bind& bd, int, Cell& c) {
     const SampleLib& lib = p_.lib_;
     const int arg = bd.arg;
     switch (bd.id) {
-        case B::SliceSel: case B::SliceMove: case B::SlicePitch: case B::SliceLevel: case B::SliceRev: case B::SliceOn: case B::SliceSplit: case B::SliceMerge: {
+        case SliceSel: case SliceMove: case SlicePitch: case SliceLevel: case SliceRev: case SliceOn: case SliceSplit: case SliceMerge: {
             const SliceMap* m = p_.shownSlices();
             const int k = m ? clampi(sel_, 0, m->count - 1) : 0;
             const Slice* s = m ? &m->s[k] : nullptr;
             static const char* const kNames[] = {"SLICE", "START", "PITCH", "LEVEL", "REVERSE", "PLAYS", "SPLIT", "MERGE"};
-            c.label.add(kNames[(int)bd.id - (int)B::SliceSel]);
+            c.label.add(kNames[bd.id - SliceSel]);
             if (!s) { c.dis = true; c.value.add("-"); return true; }
             switch (bd.id) {
-                case B::SliceSel: c.value.num(k + 1).ch('/').num(m->count); break;
-                case B::SliceMove: c.value.fixed(lib.seconds(m->sample) * (float)s->start / (float)m->frames, 3).add(" s"); break;
-                case B::SlicePitch: c.value.sgn(s->pitch).add(" st"); c.bar = (s->pitch + 24) / 48.0f; break;
-                case B::SliceLevel: c.value.num(s->level * 100 / 127).ch('%'); c.bar = s->level / 127.0f; break;
-                case B::SliceRev: c.value.add(s->flags & SLICE_REVERSE ? "ON" : "OFF"); break;
-                case B::SliceOn: c.value.add(s->flags & SLICE_MUTED ? "MUTED" : "ON"); break;
-                case B::SliceSplit: c.value.add("TURN RIGHT"); c.dis = m->count >= kSlices; if (c.dis) c.disabledMsg = "A SAMPLE HOLDS 32 SLICES"; break;
+                case SliceSel: c.value.num(k + 1).ch('/').num(m->count); break;
+                case SliceMove: c.value.fixed(lib.seconds(m->sample) * (float)s->start / (float)m->frames, 3).add(" s"); break;
+                case SlicePitch: c.value.sgn(s->pitch).add(" st"); c.bar = (s->pitch + 24) / 48.0f; break;
+                case SliceLevel: c.value.num(s->level * 100 / 127).ch('%'); c.bar = s->level / 127.0f; break;
+                case SliceRev: c.value.add(s->flags & SLICE_REVERSE ? "ON" : "OFF"); break;
+                case SliceOn: c.value.add(s->flags & SLICE_MUTED ? "MUTED" : "ON"); break;
+                case SliceSplit: c.value.add("TURN RIGHT"); c.dis = m->count >= kSlices; if (c.dis) c.disabledMsg = "A SAMPLE HOLDS 32 SLICES"; break;
                 default: c.value.add("TURN RIGHT"); c.dis = k == 0; if (c.dis) c.disabledMsg = "THE FIRST SLICE HAS NONE BEFORE IT TO MERGE"; break;
             }
             return true;
@@ -119,20 +119,20 @@ bool SoundMode::describe(const Bind& bd, int, Cell& c) {
 bool SoundMode::apply(const Bind& bd, int d) {
     const int sg = signOf(d), arg = bd.arg;
     switch (bd.id) {
-        case B::SliceSel: case B::SliceMove: case B::SlicePitch: case B::SliceLevel: case B::SliceRev: case B::SliceOn: case B::SliceSplit: case B::SliceMerge: {
+        case SliceSel: case SliceMove: case SlicePitch: case SliceLevel: case SliceRev: case SliceOn: case SliceSplit: case SliceMerge: {
             SliceMap* m = const_cast<SliceMap*>(p_.shownSlices());
             if (!m) return true;
             sel_ = clampi(sel_, 0, m->count - 1);
-            if (bd.id == B::SliceSel) {
+            if (bd.id == SliceSel) {
                 sel_ = clampi(sel_ + sg, 0, m->count - 1);
                 p_.preview_.auditionSlice(m->sample, sel_);
                 return true;
             }
-            if ((bd.id == B::SliceSplit || bd.id == B::SliceMerge) && d < 0) return true;
+            if ((bd.id == SliceSplit || bd.id == SliceMerge) && d < 0) return true;
             SliceMap e = *m;   // edited outside the hold: the audio is held only for the copy
             Slice& s = e.s[sel_];
             switch (bd.id) {
-                case B::SliceMove: {
+                case SliceMove: {
                     const int64_t lo = sel_ > 0 ? (int64_t)e.s[sel_ - 1].start + 16 : 0;
                     const int64_t hi = (sel_ + 1 < e.count ? (int64_t)e.s[sel_ + 1].start : (int64_t)e.frames) - 16;
                     if (lo > hi) return true;
@@ -140,11 +140,11 @@ bool SoundMode::apply(const Bind& bd, int d) {
                     s.start = (uint32_t)(want < lo ? lo : want > hi ? hi : want);
                     break;
                 }
-                case B::SlicePitch: s.pitch = (int8_t)clampi(s.pitch + sg, -24, 24); break;
-                case B::SliceLevel: s.level = (uint8_t)clampi(s.level + d, 0, 127); break;
-                case B::SliceRev: s.flags = (uint8_t)(d > 0 ? s.flags | SLICE_REVERSE : s.flags & ~SLICE_REVERSE); break;
-                case B::SliceOn: s.flags = (uint8_t)(d < 0 ? s.flags | SLICE_MUTED : s.flags & ~SLICE_MUTED); break;
-                case B::SliceSplit: {
+                case SlicePitch: s.pitch = (int8_t)clampi(s.pitch + sg, -24, 24); break;
+                case SliceLevel: s.level = (uint8_t)clampi(s.level + d, 0, 127); break;
+                case SliceRev: s.flags = (uint8_t)(d > 0 ? s.flags | SLICE_REVERSE : s.flags & ~SLICE_REVERSE); break;
+                case SliceOn: s.flags = (uint8_t)(d < 0 ? s.flags | SLICE_MUTED : s.flags & ~SLICE_MUTED); break;
+                case SliceSplit: {
                     const SampleItem* it = e.sample < p_.lib_.count ? &p_.lib_.items[e.sample] : nullptr;
                     if (!splitSlice(e, sel_, it && it->data && it->length == e.frames ? it->data : nullptr)) { p_.say(e.count >= kSlices ? "A SAMPLE HOLDS 32 SLICES" : "THIS SLICE IS TOO SHORT TO SPLIT"); return true; }
                     break;
@@ -158,7 +158,7 @@ bool SoundMode::apply(const Bind& bd, int d) {
             p_.engine_.holdAudio(true);   // the sequencer and the hits read the table
             *m = e;
             p_.engine_.holdAudio(false);
-            if (bd.id != B::SliceMove) p_.preview_.auditionSlice(m->sample, sel_);
+            if (bd.id != SliceMove) p_.preview_.auditionSlice(m->sample, sel_);
             return true;
         }
         case B::Param: {

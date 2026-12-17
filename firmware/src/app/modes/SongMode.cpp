@@ -35,8 +35,8 @@ static void fmtClock(Text& out, double sec) {
 
 void SongMode::bindings(Bind b[8]) const {
     auto set = [&](int i, auto id, int arg = 0) { b[i] = Bind::of(id, arg); };
-    set(0, B::SongSel); set(1, B::SongRowB); set(2, BD::SongPat); set(3, BD::SongRep);
-    set(4, B::SongEnd); set(5, B::SongLen); set(6, B::SongTime);
+    set(0, SongSel); set(1, SongRowB); set(2, BD::SongPat); set(3, BD::SongRep);
+    set(4, SongEnd); set(5, SongLen); set(6, SongTime);
 }
 
 void SongMode::fix() {
@@ -47,15 +47,15 @@ void SongMode::fix() {
 bool SongMode::describe(const Bind& bd, int, Cell& c) {
     Song& so = p_.song();
     switch (bd.id) {
-        case B::SongSel: c.label.add("SONG"); c.value.add("SONG ").num(p_.tp_.songIdx + 1); return true;
-        case B::SongRowB:
+        case SongSel: c.label.add("SONG"); c.value.add("SONG ").num(p_.tp_.songIdx + 1); return true;
+        case SongRowB:
             c.label.add("ROW");
             if (so.nRows) c.value.num(row_ + 1).ch('/').num(so.nRows); else c.value.add(ENDASH);
             c.dis = !so.nRows;
             return true;
-        case B::SongEnd: c.label.add("AT THE END"); c.value.add(so.loop ? "LOOP" : "STOP"); return true;
-        case B::SongLen: c.label.add("LENGTH"); jsNum16(c.value, p_.songBars(so)); c.value.add(p_.songBars(so) == 1 ? " bar" : " bars"); c.ro = true; return true;
-        case B::SongTime: c.label.add("TIME"); fmtClock(c.value, p_.songBars(so) * 16 * p_.stepDur()); c.ro = true; return true;
+        case SongEnd: c.label.add("AT THE END"); c.value.add(so.loop ? "LOOP" : "STOP"); return true;
+        case SongLen: c.label.add("LENGTH"); jsNum16(c.value, p_.songBars(so)); c.value.add(p_.songBars(so) == 1 ? " bar" : " bars"); c.ro = true; return true;
+        case SongTime: c.label.add("TIME"); fmtClock(c.value, p_.songBars(so) * 16 * p_.stepDur()); c.ro = true; return true;
         default: return false;
     }
 }
@@ -64,13 +64,13 @@ bool SongMode::apply(const Bind& bd, int d) {
     Song& so = p_.song();
     const int sg = signOf(d);
     switch (bd.id) {
-        case B::SongSel:
+        case SongSel:
             if (p_.tp_.songPlaying) { p_.say("STOP THE SONG TO PICK ANOTHER"); return true; }
             p_.tp_.songIdx = (uint8_t)clampi(p_.tp_.songIdx + sg, 0, kSongs - 1);
             row_ = 0;
             return true;
-        case B::SongRowB: row_ = clampi(row_ + sg, 0, so.nRows > 0 ? so.nRows - 1 : 0); return true;
-        case B::SongEnd: so.loop = d < 0 ? 1 : 0; return true;
+        case SongRowB: row_ = clampi(row_ + sg, 0, so.nRows > 0 ? so.nRows - 1 : 0); return true;
+        case SongEnd: so.loop = d < 0 ? 1 : 0; return true;
         default: return false;
     }
 }
@@ -78,9 +78,9 @@ bool SongMode::apply(const Bind& bd, int d) {
 bool SongMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     const Song& so = p_.song();
     switch (bd.id) {
-        case B::SongSel: value = p_.tp_.songIdx; lo = 0; hi = kSongs - 1; return true;
-        case B::SongRowB: value = row_; lo = 0; hi = so.nRows > 0 ? so.nRows - 1 : 0; return true;
-        case B::SongEnd: value = so.loop ? 0 : 1; lo = 0; hi = 1; return true;
+        case SongSel: value = p_.tp_.songIdx; lo = 0; hi = kSongs - 1; return true;
+        case SongRowB: value = row_; lo = 0; hi = so.nRows > 0 ? so.nRows - 1 : 0; return true;
+        case SongEnd: value = so.loop ? 0 : 1; lo = 0; hi = 1; return true;
         default: return false;
     }
 }

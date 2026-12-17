@@ -13,23 +13,24 @@
 //   * a FIELD binding: one number in the project, a lane or a step, turned between two limits and shown as a label and a value. These are rows of a table
 //     (kBindDescs in app/Bindings.cpp, next to Params.cpp: the same table-driven way, taken to the panel). A new knob of this kind is one BD id and one
 //     row; the label, the limits, the clamp-edit, the cell, the knob's place and the cursor are all the row's. (docs/SOLID_AUDIT.md 2.4)
-//   * a BESPOKE binding (B): a knob with something of its own to do (a sample folder, a pattern change, a preset's name...). The mode controller that has
-//     it answers for it in its describe() and apply().
+//   * a BESPOKE binding (a tag): a knob with something of its own to do (a sample folder, a pattern change, a preset's name...). The mode controller that
+//     has it answers for it in its describe() and apply(); its tag is that mode's own (see B below).
 namespace app {
 
-// the bespoke bindings: what the field table cannot say
-enum class B : uint8_t {
+// The bespoke bindings. Bind::id is an opaque tag: only the few below are shared, the ones more than the owning mode reads (Ui's own switch for the knobs
+// it draws for several modes, its SHIFT remap of the sample knobs, the table marker). Every other tag is the vocabulary of the mode that sets it, an enum
+// in that mode (`enum Tag : int16_t { ... = B::Mode, ... }`) that nobody else sees: a new knob for one mode edits that mode alone. Ui hands a Bind only
+// back to the controller that made it, so two modes' tags may share a number.
+namespace B {
+enum Shared : int16_t {
     None,
-    Table,   // a field binding: Bind::bd is its row
-    PlayedBy, PatternSel, Root, Folder, Length, Hits,
-    ExportSong, ExportKindB, SongSel, SongRowB, SongEnd, SongLen, SongTime, CardSlot, StepSample,
-    Param, AutoDeg, CpuLoad, DegradeB, CostB,
-    Bank, Category, BrowsePart, Instrument, Scroll, Scroll3, BrowseOk, BrowsePreview, MidiLane, MidiShared, FxParam, FxPart,
-    SvCursor, SvChar, SvCat, SvMode, SvTarget, SvVoices, SvPart,
-    StepSlice, SliceSel, SliceMove, SlicePitch, SliceLevel, SliceRev, SliceOn, SliceSplit, SliceMerge,
-    RecSource, RecRoom,
-    TrNote, TrOctave, TrInScale
+    Table,        // a field binding: Bind::bd is its row
+    Root, Folder, Length, Hits,   // Ui draws and turns these, for more than one mode
+    StepSample,   // StepMode's own, shared only because Ui's SHIFT remap turns it into Folder
+    Param,        // SoundMode's own, the same (its SAMPLE page's first knob)
+    Mode          // the first of a mode's own tags
 };
+}
 
 // the rows of the field table, in the order of kBindDescs (Bindings.cpp checks that they agree)
 enum class BD : uint8_t {
@@ -42,11 +43,11 @@ enum class BD : uint8_t {
 };
 
 struct Bind {
-    B id = B::None;
+    int16_t id = B::None;   // a B:: tag, or the owning mode's own (B::Mode and on)
     int8_t arg = 0;
     BD bd = BD::Tempo;   // the row, when id is B::Table
 
-    static Bind of(B id, int arg = 0) { Bind b; b.id = id; b.arg = (int8_t)arg; return b; }
+    static Bind of(int id, int arg = 0) { Bind b; b.id = (int16_t)id; b.arg = (int8_t)arg; return b; }
     static Bind of(BD bd, int arg = 0) { Bind b; b.id = B::Table; b.bd = bd; b.arg = (int8_t)arg; return b; }
 };
 

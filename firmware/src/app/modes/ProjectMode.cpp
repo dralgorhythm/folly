@@ -7,17 +7,17 @@ namespace app {
 
 void ProjectMode::bindings(Bind b[8]) const {
     auto set = [&](int i, auto id, int arg = 0) { b[i] = Bind::of(id, arg); };
-    if (sub_ == 1) { set(0, B::MidiLane); set(1, BD::MidiCh); set(2, BD::MidiNote); set(3, B::MidiShared); return; }
-    if (sub_ == 2) { set(4, B::ExportSong); set(5, B::ExportKindB); return; }
-    set(0, BD::Key); set(1, BD::Scale); set(2, BD::Tempo); set(3, BD::Swing); set(4, B::CardSlot);
+    if (sub_ == 1) { set(0, MidiLane); set(1, BD::MidiCh); set(2, BD::MidiNote); set(3, MidiShared); return; }
+    if (sub_ == 2) { set(4, ExportSong); set(5, ExportKindB); return; }
+    set(0, BD::Key); set(1, BD::Scale); set(2, BD::Tempo); set(3, BD::Swing); set(4, CardSlot);
 }
 
 bool ProjectMode::describe(const Bind& bd, int, Cell& c) {
     const Project& pj = p_.pj_;
     switch (bd.id) {
-        case B::ExportSong: c.label.add("SONG"); c.value.add("SONG ").num(p_.exportSess_.song() + 1); return true;
-        case B::ExportKindB: { static const char* const kKinds[kExportKinds] = {"SONG WAV", "STEMS", "MIDI FILE"}; c.label.add("EXPORT"); c.value.add(kKinds[p_.exportSess_.kind()]); return true; }
-        case B::CardSlot: {
+        case ExportSong: c.label.add("SONG"); c.value.add("SONG ").num(p_.exportSess_.song() + 1); return true;
+        case ExportKindB: { static const char* const kKinds[kExportKinds] = {"SONG WAV", "STEMS", "MIDI FILE"}; c.label.add("EXPORT"); c.value.add(kKinds[p_.exportSess_.kind()]); return true; }
+        case CardSlot: {
             SlotInfo si;
             if (p_.slot_ < 0) {
                 c.label.add("FACTORY");
@@ -29,10 +29,10 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) {
             if (!p_.cardSlots_.info(p_.slot_, si)) c.value.add(" EMPTY");
             return true;
         }
-        case B::MidiLane:
+        case MidiLane:
             c.label.add("LANE"); c.value.add("LANE ").num(midiLane_ + 1); c.col = kPartHex[p_.pattern().lanes[midiLane_].part];
             return true;
-        case B::MidiShared: {
+        case MidiShared: {
             const int ch = pj.midi[midiLane_].ch, n = ch ? lanesOnChannel(pj, ch) : 0;
             c.label.add("ON CHANNEL");
             if (!ch) c.value.add("\xE2\x80\x93");
@@ -48,20 +48,20 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) {
 bool ProjectMode::apply(const Bind& bd, int d) {
     const int sg = signOf(d);
     switch (bd.id) {
-        case B::CardSlot: p_.slot_ = clampi(p_.slot_ + sg, -kFactoryProjects, kCardSlots - 1); return true;
-        case B::ExportSong: p_.exportSess_.setSong(clampi(p_.exportSess_.song() + sg, 0, kSongs - 1)); return true;
-        case B::ExportKindB: p_.exportSess_.setKind(clampi(p_.exportSess_.kind() + sg, 0, kExportKinds - 1)); return true;
-        case B::MidiLane: midiLane_ = clampi(midiLane_ + sg, 0, kLanes - 1); return true;
+        case CardSlot: p_.slot_ = clampi(p_.slot_ + sg, -kFactoryProjects, kCardSlots - 1); return true;
+        case ExportSong: p_.exportSess_.setSong(clampi(p_.exportSess_.song() + sg, 0, kSongs - 1)); return true;
+        case ExportKindB: p_.exportSess_.setKind(clampi(p_.exportSess_.kind() + sg, 0, kExportKinds - 1)); return true;
+        case MidiLane: midiLane_ = clampi(midiLane_ + sg, 0, kLanes - 1); return true;
         default: return false;
     }
 }
 
 bool ProjectMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     switch (bd.id) {
-        case B::ExportSong: value = p_.exportSess_.song(); lo = 0; hi = kSongs - 1; return true;
-        case B::ExportKindB: value = p_.exportSess_.kind(); lo = 0; hi = kExportKinds - 1; return true;
-        case B::CardSlot: value = p_.slot_; lo = -kFactoryProjects; hi = kCardSlots - 1; return true;
-        case B::MidiLane: value = midiLane_; lo = 0; hi = kLanes - 1; return true;
+        case ExportSong: value = p_.exportSess_.song(); lo = 0; hi = kSongs - 1; return true;
+        case ExportKindB: value = p_.exportSess_.kind(); lo = 0; hi = kExportKinds - 1; return true;
+        case CardSlot: value = p_.slot_; lo = -kFactoryProjects; hi = kCardSlots - 1; return true;
+        case MidiLane: value = midiLane_; lo = 0; hi = kLanes - 1; return true;
         default: return false;
     }
 }

@@ -6,16 +6,16 @@ namespace app {
 
 void RecordMode::bindings(Bind b[8]) const {
     auto set = [&](int i, auto id, int arg = 0) { b[i] = Bind::of(id, arg); };
-    set(0, B::RecSource); set(1, BD::RecGain); set(2, BD::RecCapture); set(3, BD::RecThreshold);
-    set(4, BD::RecChannel); set(5, BD::RecMonitor); set(6, BD::RecStop); set(7, B::RecRoom);
+    set(0, RecSource); set(1, BD::RecGain); set(2, BD::RecCapture); set(3, BD::RecThreshold);
+    set(4, BD::RecChannel); set(5, BD::RecMonitor); set(6, BD::RecStop); set(7, RecRoom);
 }
 
 bool RecordMode::describe(const Bind& bd, int, Cell& c) {
     const RecSettings& rs = p_.recSess_.settings();
     const RecStatus& st = p_.recSess_.status();
     switch (bd.id) {
-        case B::RecSource: c.label.add("SOURCE"); c.value.add(rs.source ? "OUTPUT" : "LINE IN"); return true;
-        case B::RecRoom: {
+        case RecSource: c.label.add("SOURCE"); c.value.add(rs.source ? "OUTPUT" : "LINE IN"); return true;
+        case RecRoom: {
             c.label.add("ROOM");
             c.ro = true;
             if (st.capacity && st.state != REC_IDLE) c.value.fixed((double)(st.capacity - st.frames) / st.rate, 1).add(" s");
@@ -30,8 +30,8 @@ bool RecordMode::apply(const Bind& bd, int d) {
     RecordSession& rec = p_.recSess_;
     const int sg = signOf(d);
     switch (bd.id) {
-        case B::RecSource: if (rec.status().state != REC_TAKING && rec.status().state != REC_ARMED) { rec.settings().source = sg > 0 ? 1 : 0; rec.listen(true); } return true;
-        case B::RecRoom: return true;
+        case RecSource: if (rec.status().state != REC_TAKING && rec.status().state != REC_ARMED) { rec.settings().source = sg > 0 ? 1 : 0; rec.listen(true); } return true;
+        case RecRoom: return true;
         default: return false;
     }
 }

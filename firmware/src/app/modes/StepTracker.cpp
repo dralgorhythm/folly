@@ -196,7 +196,7 @@ void StepMode::touch(const Bind& bd) {
         return;
     }
     switch (bd.id) {
-        case B::StepSample: case B::StepSlice:
+        case B::StepSample: case StepSlice:
             begin();
             break;
         case B::Folder:   // the folder knob moves the knob's place, nothing is picked: the popover shows it

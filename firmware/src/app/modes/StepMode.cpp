@@ -13,16 +13,16 @@ void StepMode::bindings(Bind b[8]) const {
     auto set = [&](int i, auto id, int arg = 0) { b[i] = Bind::of(id, arg); };
     if (sub_ == 2) {
         set(0, BD::Velocity); set(1, BD::Gate); set(2, BD::Prob);
-        set(4, B::TrNote); set(5, B::TrOctave);
-        if (!smp) { set(3, B::TrInScale); set(6, BD::Chord); set(7, BD::Inversion); }
+        set(4, TrNote); set(5, TrOctave);
+        if (!smp) { set(3, TrInScale); set(6, BD::Chord); set(7, BD::Inversion); }
         else {
             set(6, B::StepSample);
-            if (ln.smpParam(PG_SLC, SLC_MODE) != SLICE_OFF) set(7, B::StepSlice);
+            if (ln.smpParam(PG_SLC, SLC_MODE) != SLICE_OFF) set(7, StepSlice);
         }
     } else if (sub_ == 1 && smp) {
         // a drum lane's second view: the sample per step (a sample lock, SMP:0)
         set(0, B::Root, 1); set(4, B::StepSample); set(5, BD::Pitch); set(6, BD::Velocity); set(7, BD::Prob);
-        if (ln.smpParam(PG_SLC, SLC_MODE) != SLICE_OFF) set(1, B::StepSlice);
+        if (ln.smpParam(PG_SLC, SLC_MODE) != SLICE_OFF) set(1, StepSlice);
     } else if (sub_ == 1) {
         set(0, BD::ArpMode); set(1, BD::ArpRate); set(2, BD::ArpOct); set(3, BD::ArpGate);
         set(4, BD::Chord); set(5, BD::Inversion); set(6, BD::Voicing); set(7, BD::Strum);
@@ -38,7 +38,7 @@ bool StepMode::describe(const Bind& bd, int, Cell& c) {
     const Step& st = ln.st[p_.ps.cursor];
     const bool smp = p_.isSamplerPart(ln.part);
     switch (bd.id) {
-        case B::TrNote: {
+        case TrNote: {
             const int n = note();
             c.label.add(smp ? "PITCH" : "NOTE");
             c.value.sgn(n);
@@ -47,7 +47,7 @@ bool StepMode::describe(const Bind& bd, int, Cell& c) {
             c.warn = stop_ != 0;
             return true;
         }
-        case B::TrOctave: {
+        case TrOctave: {
             const int n = note();
             c.label.add("OCTAVE");
             if (smp) c.value.sgn(n / 12);
@@ -55,12 +55,12 @@ bool StepMode::describe(const Bind& bd, int, Cell& c) {
             c.warn = stop_ != 0;
             return true;
         }
-        case B::TrInScale: c.label.add("IN SCALE"); c.value.add(inScaleNow() ? "ON" : "OFF"); c.dis = pj.scale == 0; if (c.dis) c.disabledMsg = "SET A KEY AND SCALE ON THE PROJECT SCREEN FIRST"; return true;
+        case TrInScale: c.label.add("IN SCALE"); c.value.add(inScaleNow() ? "ON" : "OFF"); c.dis = pj.scale == 0; if (c.dis) c.disabledMsg = "SET A KEY AND SCALE ON THE PROJECT SCREEN FIRST"; return true;
         case B::StepSample:
             p_.browser_.cell(p_.pickFor(Panel::PickStep), c);
             c.col = kPartHex[ln.part];
             return true;
-        case B::StepSlice: {
+        case StepSlice: {
             const int own = st.lockValue(lockKey(PG_SLC, SLC_SLICE), 0);
             c.label.add("STEP SLICE");
             if (own > 0) c.value.num(own); else c.value.add("AUTO");
@@ -77,11 +77,11 @@ bool StepMode::apply(const Bind& bd, int d) {
     Step& st = ln.st[p_.ps.cursor];
     const int sg = signOf(d);
     switch (bd.id) {
-        case B::TrNote: move(d, false); return true;
-        case B::TrOctave: move(sg, true); return true;
-        case B::TrInScale: scale_ = d > 0; return true;
+        case TrNote: move(d, false); return true;
+        case TrOctave: move(sg, true); return true;
+        case TrInScale: scale_ = d > 0; return true;
         case B::StepSample: p_.pickTurn(p_.pickFor(Panel::PickStep), sg); return true;
-        case B::StepSlice: {
+        case StepSlice: {
             const uint8_t key = lockKey(PG_SLC, SLC_SLICE);
             const SliceMap* m = findSlices(p_.pj_, st.lockValue(lockKey(PG_SMP, 0), ln.sample()));
             const int v = clampi(st.lockValue(key, 0) + sg, 0, m ? m->count : kSlices);
@@ -99,9 +99,9 @@ bool StepMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     const Lane& ln = p_.lane();
     const Step& st = ln.st[p_.ps.cursor];
     switch (bd.id) {
-        case B::TrNote: case B::TrOctave: value = note(); lo = -24; hi = 24; return true;
-        case B::TrInScale: value = scale_ ? 1 : 0; lo = 0; hi = 1; return true;
-        case B::StepSlice: {
+        case TrNote: case TrOctave: value = note(); lo = -24; hi = 24; return true;
+        case TrInScale: value = scale_ ? 1 : 0; lo = 0; hi = 1; return true;
+        case StepSlice: {
             const SliceMap* m = findSlices(p_.pj_, st.lockValue(lockKey(PG_SMP, 0), ln.sample()));
             value = st.lockValue(lockKey(PG_SLC, SLC_SLICE), 0); lo = 0; hi = m ? m->count : kSlices;
             return true;
@@ -112,7 +112,7 @@ bool StepMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
 
 bool StepMode::gap(const Bind& bd, float& g) const {
     switch (bd.id) {
-        case B::TrOctave: g = 0.25f; return true;   // (twelve of the 48)
+        case TrOctave: g = 0.25f; return true;   // (twelve of the 48)
         case B::StepSample: {
             const int s = p_.lib_.catSize(p_.browser_.folder(p_.pickFor(Panel::PickStep)));
             g = s > 1 ? 1.0f / (float)(s - 1) : 0.0f;   // stops at 1/(s-1), as the same browser knob elsewhere (Ui B::Root, SoundMode B::Param/Sample)

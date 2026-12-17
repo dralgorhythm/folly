@@ -11,6 +11,9 @@ namespace app {
 // saves, L cancels, and nothing else reaches the project from here: key() swallows the rest.
 class SaveMode final : public ModeController {
    public:
+    // this mode's own knobs (Bind::id): its vocabulary, read by nobody else. They start at B::Mode, past the shared tags (Binding.h)
+    enum Tag : int16_t { SvCursor = B::Mode, SvChar, SvCat, SvMode, SvTarget, SvVoices, SvPart };
+
     explicit SaveMode(Panel& p) : p_(p) {}
 
     void bindings(Bind out[8]) const override;

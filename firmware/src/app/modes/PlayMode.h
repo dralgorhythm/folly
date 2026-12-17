@@ -10,6 +10,9 @@ namespace app {
 // TEMPO and SWING (shared with PROJECT) and ROOT, LENGTH and HITS (shared with STEP) stay in Ui's switches.
 class PlayMode final : public ModeController {
    public:
+    // this mode's own knobs (Bind::id): its vocabulary, read by nobody else. They start at B::Mode, past the shared tags (Binding.h)
+    enum Tag : int16_t { PlayedBy = B::Mode, PatternSel };
+
     explicit PlayMode(Panel& p) : p_(p) {}
 
     void bindings(Bind out[8]) const override;

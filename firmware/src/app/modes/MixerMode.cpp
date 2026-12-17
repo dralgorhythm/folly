@@ -6,28 +6,28 @@ namespace app {
 
 void MixerMode::bindings(Bind b[8]) const {
     auto set = [&](int i, auto id, int arg = 0) { b[i] = Bind::of(id, arg); };
-    if (sub_ == 3) { set(3, B::AutoDeg); set(4, B::CpuLoad); set(5, B::DegradeB); return; }
+    if (sub_ == 3) { set(3, AutoDeg); set(4, CpuLoad); set(5, DegradeB); return; }
     for (int i = 0; i < kParts; ++i) set(i, sub_ == 0 ? BD::PartLevel : sub_ == 1 ? BD::PartVoices : BD::PartPrio, i);   // a knob for each part, A on T1
     if (sub_ == 0) set(7, BD::Master);
-    if (sub_ == 1) set(7, B::CostB);
+    if (sub_ == 1) set(7, CostB);
 }
 
 bool MixerMode::describe(const Bind& bd, int, Cell& c) {
     const Project& pj = p_.pj_;
     switch (bd.id) {
-        case B::AutoDeg: c.label.add("AUTO DEGRADE"); c.value.add(p_.autoDegrade_ ? "ON" : "OFF"); return true;
-        case B::CpuLoad: {
+        case AutoDeg: c.label.add("AUTO DEGRADE"); c.value.add(p_.autoDegrade_ ? "ON" : "OFF"); return true;
+        case CpuLoad: {
             const float load = p_.autoDegrade_ ? p_.status_.cpuLoad() : 0.0f;
             c.label.add("CPU LOAD"); c.value.num(jsRound(load * 100)).ch('%'); c.ro = true;
             c.bar = load < 1 ? load : 1; c.warn = load >= 0.85f;
             return true;
         }
-        case B::DegradeB: {
+        case DegradeB: {
             const int lvl = p_.degradeLevel();
             c.label.add("DEGRADE"); c.value.num(lvl).ch('/').num(p_.ladder().count); c.ro = true; c.warn = lvl > 0;
             return true;
         }
-        case B::CostB: {
+        case CostB: {
             const float total = voiceTotal(pj);
             const int lvl = p_.degradeLevel();
             c.label.add("COST"); c.value.fixed(total, 1).ch('/').num(kVoiceBudget); c.ro = true;
@@ -41,14 +41,14 @@ bool MixerMode::describe(const Bind& bd, int, Cell& c) {
 
 bool MixerMode::apply(const Bind& bd, int d) {
     switch (bd.id) {
-        case B::AutoDeg: p_.autoDegrade_ = d > 0; p_.engine_.setAutoDegrade(p_.autoDegrade_); return true;
+        case AutoDeg: p_.autoDegrade_ = d > 0; p_.engine_.setAutoDegrade(p_.autoDegrade_); return true;
         default: return false;
     }
 }
 
 bool MixerMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     switch (bd.id) {
-        case B::AutoDeg: value = p_.autoDegrade_ ? 1 : 0; lo = 0; hi = 1; return true;
+        case AutoDeg: value = p_.autoDegrade_ ? 1 : 0; lo = 0; hi = 1; return true;
         default: return false;
     }
 }

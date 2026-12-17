@@ -9,6 +9,9 @@ namespace app {
 // project's. Its keys edit the rows: ADD adds one after the selected, CLEAR removes it, OK plays from it, UP/DOWN move through them, C and P copy and paste the song.
 class SongMode final : public ModeController {
    public:
+    // this mode's own knobs (Bind::id): its vocabulary, read by nobody else. They start at B::Mode, past the shared tags (Binding.h)
+    enum Tag : int16_t { SongSel = B::Mode, SongRowB, SongEnd, SongLen, SongTime };
+
     explicit SongMode(Panel& p) : p_(p) {}
 
     void bindings(Bind out[8]) const override;

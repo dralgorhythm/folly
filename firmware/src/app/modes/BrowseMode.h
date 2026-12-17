@@ -10,6 +10,9 @@ namespace app {
 // stays in Ui::pressKey; here it is the way back.
 class BrowseMode final : public ModeController {
    public:
+    // this mode's own knobs (Bind::id): its vocabulary, read by nobody else. They start at B::Mode, past the shared tags (Binding.h)
+    enum Tag : int16_t { Bank = B::Mode, Category, BrowsePart, Instrument, Scroll, Scroll3, BrowseOk, BrowsePreview };
+
     explicit BrowseMode(Panel& p) : p_(p) {}
 
     void bindings(Bind out[8]) const override;

@@ -10,6 +10,9 @@ namespace app {
 // TEMPO and SWING (shared with PLAY) stay in Ui's switches.
 class ProjectMode final : public ModeController {
    public:
+    // this mode's own knobs (Bind::id): its vocabulary, read by nobody else. They start at B::Mode, past the shared tags (Binding.h)
+    enum Tag : int16_t { ExportSong = B::Mode, ExportKindB, CardSlot, MidiLane, MidiShared };
+
     explicit ProjectMode(Panel& p) : p_(p) {}
 
     void bindings(Bind out[8]) const override;
