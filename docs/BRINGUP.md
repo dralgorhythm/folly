@@ -1,8 +1,12 @@
 # Bring-up: what to check first on the board
 
-Nothing in the panel firmware has run on a Drumboy yet. The app core, the screen, the sequencer, the CATHODE parts and the sampler are
-tested on the host (`tests/`: `app_test`, `audio_test`, `render_screens`, `render_song`); the board layer (`firmware/src/board/`) is
-written against the stock firmware's drivers and pin names but unproven. ## Installing without an ST-Link
+The panel firmware runs on a Drumboy: it installs from the SD card, boots, plays the default project, and its audio load has been
+measured there (`docs/LEAN_VOICE.md`). What has still not been seen on a board is said where it comes up below (the encoder mapping,
+the boot image). The app core, the screen, the sequencer, the CATHODE parts and the sampler are tested on the host (`tests/`:
+`app_test`, `audio_test`, `render_screens`, `render_song`); the board layer (`firmware/src/board/`) is written against the stock
+firmware's drivers and pin names.
+
+## Installing without an ST-Link
 
 The stock bootloader (flash sector 0, never touched by us) installs firmware from the SD card at every power-on:
 1. `python3 tools/make_sd_firmware.py firmware/build/dboy_cathode.bin Drumboy_Pro_Fw_CATHODE.bin` (the packer reproduces the stock

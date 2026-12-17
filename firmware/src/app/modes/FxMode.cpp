@@ -1,16 +1,14 @@
 #include "app/modes/FxMode.h"
 
+#include "app/Fmt.h"
 #include "app/Panel.h"
 
 namespace app {
 
-#define DOT " \xC2\xB7 "      // " · "
-#define RING "\xE2\x97\x8B"  // "○", the CLEAR key as it is printed
 
 void FxMode::bindings(Bind b[8]) const {
-    auto set = [&](int i, int id, int arg = 0) { b[i].id = (int16_t)id; b[i].arg = (int8_t)arg; };
-    if (view_ == FX_SENDS) { set(0, FxPart); for (int i = 0; i < kSendsUsed; ++i) set(1 + i, FxParam, i); return; }
-    for (int i = 0; i < kFxParams; ++i) set(i, FxParam, i);
+    if (view_ == FX_SENDS) { setBind(b, 0, FxPart); for (int i = 0; i < kSendsUsed; ++i) setBind(b, 1 + i, FxParam, i); return; }
+    for (int i = 0; i < kFxParams; ++i) setBind(b, i, FxParam, i);
 }
 
 void FxMode::fix() {
@@ -46,12 +44,12 @@ bool FxMode::describe(const Bind& bd, int, Cell& c) {
             c.bar = d.list ? (d.nList > 1 ? (float)v / (float)(d.nList - 1) : 0.0f) : v / 127.0f;
             if (view_ == FX_AMP) c.col = kPartHex[fp];
             c.lock = locked;
-            if (lk && lkey < 0) { c.dis = true; c.disabledMsg = "ONLY SENDS AND AMP KNOBS CAN BE LOCKED" DOT "THE REST IS SHARED"; }   // a lock holds only a part's sends and amp knobs
-            if (lk && view_ == FX_AMP && vals[0] == 0) { c.dis = true; c.disabledMsg = "THE AMP IS OFF" DOT "SET ITS MODEL FIRST"; }    // an amp that is off has nothing to lock
+            if (lk && lkey < 0) { c.dis = true; c.disabledMsg = "ONLY SENDS AND AMP KNOBS CAN BE LOCKED" GLYPH_DOT "THE REST IS SHARED"; }   // a lock holds only a part's sends and amp knobs
+            if (lk && view_ == FX_AMP && vals[0] == 0) { c.dis = true; c.disabledMsg = "THE AMP IS OFF" GLYPH_DOT "SET ITS MODEL FIRST"; }    // an amp that is off has nothing to lock
             // the delay's TIME only counts when MODE is FREE: otherwise the tempo sets it (turning it says why nothing happens)
             if (view_ == FX_DELAY && bd.arg == 1 && vals[0] != 0) {
                 c.dis = true;
-                c.disabledMsg = "TIME FOLLOWS THE TEMPO" DOT "SET MODE TO FREE TO USE IT";
+                c.disabledMsg = "TIME FOLLOWS THE TEMPO" GLYPH_DOT "SET MODE TO FREE TO USE IT";
                 c.value.clear();
                 c.value.fixed(delayMs(vals[0], vals[1], pj.bpm), 0).add(" ms");
             }
@@ -82,7 +80,7 @@ bool FxMode::apply(const Bind& bd, int d) {
                 const bool first = !lk->hasLock((uint8_t)lkey);
                 const int val = lk->lockValue((uint8_t)lkey, base[arg]);
                 if (!lk->setLock((uint8_t)lkey, (int16_t)clampi(val + step, 0, hi))) p_.say("A STEP HOLDS 8 LOCKS");
-                else if (first && view_ == FX_SENDS && !sendUsedElsewhere(arg)) p_.say("NOTHING ELSE SENDS TO THIS EFFECT" DOT "ITS CPU IS NOT IN THE BUDGET");
+                else if (first && view_ == FX_SENDS && !sendUsedElsewhere(arg)) p_.say("NOTHING ELSE SENDS TO THIS EFFECT" GLYPH_DOT "ITS CPU IS NOT IN THE BUDGET");
                 p_.ps.lockEdited = true;
                 return true;
             }
@@ -105,6 +103,18 @@ bool FxMode::gap(const Bind& bd, float& g) const {
     const FxParamDef& d = fxDef(view_, bd.arg);
     g = d.list && d.nList > 1 ? 1.0f / (float)(d.nList - 1) : 0.0f;
     return true;
+}
+
+// The bar describe() sets on an FX PARAM knob, without building the cell (Ui::knobPlace). Must track describe() above.
+float FxMode::bar(const Bind& bd) const {
+    if (bd.id != FxParam) return -1.0f;
+    const FxParamDef& d = fxDef(view_, bd.arg);
+    const int fp = p_.ps.lockOn ? p_.pattern().lanes[p_.ps.lockLane].part : p_.ps.part;
+    const int16_t* vals = fxValues(p_.pj_.fx, view_, fp);
+    Step* lk = p_.lockStep();
+    const int lkey = fxLockKey(view_, bd.arg);
+    const int v = (lk && lkey >= 0 && lk->hasLock((uint8_t)lkey)) ? lk->lockValue((uint8_t)lkey, 0) : vals[bd.arg];
+    return d.list ? (d.nList > 1 ? (float)v / (float)(d.nList - 1) : 0.0f) : v / 127.0f;
 }
 
 // FX has no lane work of its own: ADD, COPY, PASTE and OK do nothing here. UP and DOWN walk the views, CLEAR resets the one on show.
@@ -150,7 +160,7 @@ void FxMode::reset() {
     Text t;
     t.add(fxViewName(view_));
     if (view_ == FX_AMP || view_ == FX_SENDS) t.add(" PART ").add(kPartName[p_.ps.part]);
-    t.add(" BACK TO DEFAULTS" DOT "SHIFT + " RING " UNDOES");
+    t.add(" BACK TO DEFAULTS" GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
     p_.say(t.c_str());
 }
 

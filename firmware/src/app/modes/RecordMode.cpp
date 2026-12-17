@@ -5,9 +5,8 @@
 namespace app {
 
 void RecordMode::bindings(Bind b[8]) const {
-    auto set = [&](int i, auto id, int arg = 0) { b[i] = Bind::of(id, arg); };
-    set(0, RecSource); set(1, BD::RecGain); set(2, BD::RecCapture); set(3, BD::RecThreshold);
-    set(4, BD::RecChannel); set(5, BD::RecMonitor); set(6, BD::RecStop); set(7, RecRoom);
+    setBind(b, 0, RecSource); setBind(b, 1, BD::RecGain); setBind(b, 2, BD::RecCapture); setBind(b, 3, BD::RecThreshold);
+    setBind(b, 4, BD::RecChannel); setBind(b, 5, BD::RecMonitor); setBind(b, 6, BD::RecStop); setBind(b, 7, RecRoom);
 }
 
 bool RecordMode::describe(const Bind& bd, int, Cell& c) {

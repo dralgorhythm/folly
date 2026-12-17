@@ -10,25 +10,24 @@ bool StepMode::inScaleNow() const { return scale_ && p_.pj_.scale > 0 && !p_.isS
 void StepMode::bindings(Bind b[8]) const {
     const Lane& ln = p_.lane();
     const bool smp = p_.isSamplerPart(ln.part);
-    auto set = [&](int i, auto id, int arg = 0) { b[i] = Bind::of(id, arg); };
     if (sub_ == 2) {
-        set(0, BD::Velocity); set(1, BD::Gate); set(2, BD::Prob);
-        set(4, TrNote); set(5, TrOctave);
-        if (!smp) { set(3, TrInScale); set(6, BD::Chord); set(7, BD::Inversion); }
+        setBind(b, 0, BD::Velocity); setBind(b, 1, BD::Gate); setBind(b, 2, BD::Prob);
+        setBind(b, 4, TrNote); setBind(b, 5, TrOctave);
+        if (!smp) { setBind(b, 3, TrInScale); setBind(b, 6, BD::Chord); setBind(b, 7, BD::Inversion); }
         else {
-            set(6, B::StepSample);
-            if (ln.smpParam(PG_SLC, SLC_MODE) != SLICE_OFF) set(7, StepSlice);
+            setBind(b, 6, B::StepSample);
+            if (ln.smpParam(PG_SLC, SLC_MODE) != SLICE_OFF) setBind(b, 7, StepSlice);
         }
     } else if (sub_ == 1 && smp) {
         // a drum lane's second view: the sample per step (a sample lock, SMP:0)
-        set(0, B::Root, 1); set(4, B::StepSample); set(5, BD::Pitch); set(6, BD::Velocity); set(7, BD::Prob);
-        if (ln.smpParam(PG_SLC, SLC_MODE) != SLICE_OFF) set(1, StepSlice);
+        setBind(b, 0, B::Root, 1); setBind(b, 4, B::StepSample); setBind(b, 5, BD::Pitch); setBind(b, 6, BD::Velocity); setBind(b, 7, BD::Prob);
+        if (ln.smpParam(PG_SLC, SLC_MODE) != SLICE_OFF) setBind(b, 1, StepSlice);
     } else if (sub_ == 1) {
-        set(0, BD::ArpMode); set(1, BD::ArpRate); set(2, BD::ArpOct); set(3, BD::ArpGate);
-        set(4, BD::Chord); set(5, BD::Inversion); set(6, BD::Voicing); set(7, BD::Strum);
+        setBind(b, 0, BD::ArpMode); setBind(b, 1, BD::ArpRate); setBind(b, 2, BD::ArpOct); setBind(b, 3, BD::ArpGate);
+        setBind(b, 4, BD::Chord); setBind(b, 5, BD::Inversion); setBind(b, 6, BD::Voicing); setBind(b, 7, BD::Strum);
     } else {
-        set(0, B::Root); set(1, B::Length); set(2, B::Hits); set(3, BD::Rotate);
-        set(4, BD::Note); set(5, BD::Velocity); set(6, BD::Gate); set(7, BD::Prob);
+        setBind(b, 0, B::Root); setBind(b, 1, B::Length); setBind(b, 2, B::Hits); setBind(b, 3, BD::Rotate);
+        setBind(b, 4, BD::Note); setBind(b, 5, BD::Velocity); setBind(b, 6, BD::Gate); setBind(b, 7, BD::Prob);
     }
 }
 
@@ -55,7 +54,7 @@ bool StepMode::describe(const Bind& bd, int, Cell& c) {
             c.warn = stop_ != 0;
             return true;
         }
-        case TrInScale: c.label.add("IN SCALE"); c.value.add(inScaleNow() ? "ON" : "OFF"); c.dis = pj.scale == 0; if (c.dis) c.disabledMsg = "SET A KEY AND SCALE ON THE PROJECT SCREEN FIRST"; return true;
+        case TrInScale: c.label.add("IN SCALE"); c.value.add(inScaleNow() ? "ON" : "OFF"); c.idleExempt = true; c.dis = pj.scale == 0; if (c.dis) c.disabledMsg = "SET A KEY AND SCALE ON THE PROJECT SCREEN FIRST"; return true;   // a lane setting: lit even on an empty step
         case B::StepSample:
             p_.browser_.cell(p_.pickFor(Panel::PickStep), c);
             c.col = kPartHex[ln.part];
@@ -120,6 +119,11 @@ bool StepMode::gap(const Bind& bd, float& g) const {
         }
         default: return false;
     }
+}
+
+// The bar describe() sets on the STEP SAMPLE knob, without building the cell (Ui::knobPlace). The tracker's note/slice knobs have no bar (they use place()).
+float StepMode::bar(const Bind& bd) const {
+    return bd.id == B::StepSample ? p_.browser_.bar(p_.pickFor(Panel::PickStep)) : -1.0f;
 }
 
 // the tracker's keys first (there a key is a row or a lane); then the view key again, and the cursor along the lane's steps

@@ -1,13 +1,13 @@
 #include "app/modes/PlayMode.h"
 
+#include "app/Fmt.h"
 #include "app/Panel.h"
 
 namespace app {
 
 void PlayMode::bindings(Bind b[8]) const {
-    auto set = [&](int i, auto id, int arg = 0) { b[i] = Bind::of(id, arg); };
-    set(0, BD::Tempo); set(1, BD::Swing); set(2, PlayedBy); set(3, PatternSel);
-    set(4, B::Root); set(5, BD::LaneLevel); set(6, B::Length); set(7, B::Hits);
+    setBind(b, 0, BD::Tempo); setBind(b, 1, BD::Swing); setBind(b, 2, PlayedBy); setBind(b, 3, PatternSel);
+    setBind(b, 4, B::Root); setBind(b, 5, BD::LaneLevel); setBind(b, 6, B::Length); setBind(b, 7, B::Hits);
 }
 
 bool PlayMode::describe(const Bind& bd, int, Cell& c) {
@@ -24,7 +24,7 @@ bool PlayMode::describe(const Bind& bd, int, Cell& c) {
         case PatternSel:
             c.label.add("PATTERN");
             c.value.ch('P').num(p_.tp_.pat + 1);
-            if (p_.tp_.nextPat >= 0) c.value.add(" \xE2\x96\xB8P").num(p_.tp_.nextPat + 1);   // ▸
+            if (p_.tp_.nextPat >= 0) c.value.add(" " GLYPH_NEXT "P").num(p_.tp_.nextPat + 1);   // ▸
             return true;
         default: return false;
     }

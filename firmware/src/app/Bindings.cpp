@@ -3,6 +3,7 @@
 #include <type_traits>
 
 #include "app/CostBridge.h"
+#include "app/Fmt.h"
 #include "app/MidiMap.h"
 
 // The field bindings: the knobs that turn one number of the project, a lane or a step between two limits (Binding.h). Each row says the label, where the
@@ -12,7 +13,6 @@ namespace app {
 
 static const char* const kPrio[4] = {"LOW", "MID", "HIGH", "KEEP"};
 static const char* const kRecChannels[3] = {"L+R", "LEFT", "RIGHT"};
-static const char kDash[] = "\xE2\x80\x93";   // "–"
 
 // Does the Fld tag `f` agree with the field type `T` the row points at (size + signedness)? Bool and U8 are both one unsigned byte: the Bool
 // vs U8 distinction is the row's to make (a turn right is "on"), so only the storage is checked here.
@@ -45,7 +45,7 @@ static void showNote(const BindCtx& x, int v, Cell& c) {
     c.label.add(smp ? "PITCH" : "NOTE");
     c.value.sgn(v);
     if (smp) c.value.add(" st");
-    else noteName(c.dest, scaleNote(x.ln.root + v, x.pj.key, x.pj.scale));
+    else noteName(c.dest, clampi(scaleNote(x.ln.root + v, x.pj.key, x.pj.scale), 0, 127));   // what plays: a high root and +24 run out of notes (as StepMode::TrNote)
 }
 static void showGate(const BindCtx&, int v, Cell& c) { c.value.fixed(v / 32.0, 2); }
 static void showArpMode(const BindCtx&, int v, Cell& c) { c.value.add(kArpModes[v]); }
@@ -169,7 +169,7 @@ void bindDescribe(const BindDesc& e, const BindCtx& x, Cell& c) {
         if (e.flags & BF_PART) { c.label.add(kPartName[x.arg]); c.col = kPartHex[x.arg]; }
     }
     const void* p = e.ref(x);
-    if (!p) { c.value.add(kDash); c.dis = true; return; }   // (nothing to turn: a song with no rows)
+    if (!p) { c.value.add(GLYPH_ENDASH); c.dis = true; return; }   // (nothing to turn: a song with no rows)
     const int v = load(e.type, p);
     if (e.show) e.show(x, v, c);
     else if (e.flags & BF_SGN) c.value.sgn(v);
@@ -192,6 +192,14 @@ void bindApply(const BindDesc& e, const BindCtx& x, int d) {
     if (e.type == Fld::Bool) { store(e.type, p, d > 0 ? 1 : 0); return; }
     const int v = load(e.type, p);
     store(e.type, p, stepClamp(v, d, e.lo, bindHi(e, x), e.flags, e.mul));
+}
+
+// The bar alone, for Ui::knobPlace: the same value bindDescribe writes to c.bar, without formatting the rest of the cell.
+float bindBar(const BindDesc& e, const BindCtx& x) {
+    if (e.barDen <= 0.0f) return -1.0f;
+    const void* p = e.ref(x);
+    if (!p) return -1.0f;   // (nothing to turn: no bar, as bindDescribe leaves it)
+    return (float)(load(e.type, p) - e.barLo) / e.barDen;
 }
 
 bool bindGap(const BindDesc& e, const BindCtx& x, float& g) {

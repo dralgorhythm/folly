@@ -18,7 +18,6 @@
 // each message. Main loop only. Header only.
 namespace app {
 
-#define SB_DOT " \xC2\xB7 "      // " · "
 
 class SampleBrowser {
 public:
@@ -79,7 +78,7 @@ public:
         if (to >= 0) return put(to);
         if (p.step >= 0 && dir < 0) return put(-1);                        // past the folder's first: the step goes back to the lane's sample
         msg_.clear();
-        msg_.add(dir > 0 ? "LAST IN " : "FIRST IN ").add(lib_.cats[lib_.items[now].cat]).add(SB_DOT "SHIFT + TURN: ANOTHER FOLDER");
+        msg_.add(dir > 0 ? "LAST IN " : "FIRST IN ").add(lib_.cats[lib_.items[now].cat]).add(GLYPH_DOT "SHIFT + TURN: ANOTHER FOLDER");
         t.kind = Turn::Say;
         t.msg = msg_.c_str();
         return t;
@@ -101,7 +100,7 @@ public:
         auditionAt_ = clock_.nowMs() + kPreviewDelayMs;
         msg_.clear();
         const int n = lib_.catSize(cat);
-        msg_.add(lib_.cats[cat]).add(SB_DOT).num(n).add(n == 1 ? " SAMPLE" SB_DOT : " SAMPLES" SB_DOT).add("LET GO OF SHIFT AND TURN TO PICK");
+        msg_.add(lib_.cats[cat]).add(GLYPH_DOT).num(n).add(n == 1 ? " SAMPLE" GLYPH_DOT : " SAMPLES" GLYPH_DOT).add("LET GO OF SHIFT AND TURN TO PICK");
         return msg_.c_str();
     }
 
@@ -123,7 +122,7 @@ public:
         if (sample < 0) { msg_.add("STEP ").num(p.step + 1).add(" PLAYS THE LANE'S SAMPLE"); return msg_.c_str(); }
         const SampleItem& it = lib_.items[sample];
         remember(sample);
-        msg_.add(lib_.cats[it.cat]).ch(' ').num(lib_.catPlace(sample) + 1).ch('/').num(lib_.catSize(it.cat)).add(SB_DOT).add(it.name);
+        msg_.add(lib_.cats[it.cat]).ch(' ').num(lib_.catPlace(sample) + 1).ch('/').num(lib_.catSize(it.cat)).add(GLYPH_DOT).add(it.name);
         return msg_.c_str();
     }
     void remember(int sample) { if (sample >= 0 && sample < lib_.count) catLast_[lib_.items[sample].cat] = (int16_t)sample; }
@@ -162,6 +161,14 @@ public:
         c.pend = moved(p);
         if (p.step < 0) c.bar = n > 1 ? (float)at / (float)(n - 1) : 0.0f;
         else c.bar = (float)(at + 1) / (float)n;                          // (LANE is the place before the first)
+    }
+
+    // The bar a sample knob's cell carries, without building the whole cell (Ui::knobPlace, hit on every web knob-drag). Mirrors cell()'s bar. < 0: no samples.
+    float bar(const Pick& p) const {
+        if (!lib_.count) return -1.0f;
+        if (p.own < 0) return 0.0f;   // a step that plays the lane's sample: the knob's left stop
+        const int n = lib_.catSize(folder(p)), at = lib_.catPlace(shown(p));
+        return p.step < 0 ? (n > 1 ? (float)at / (float)(n - 1) : 0.0f) : (float)(at + 1) / (float)n;   // (LANE is the place before the first)
     }
 
     // ---- the audition debounce. A knob on the samples: the first detent is heard at once, a fast turn only where it stops. Each audition can
@@ -206,7 +213,6 @@ private:
     Text msg_;
 };
 
-#undef SB_DOT
 
 }  // namespace app
 

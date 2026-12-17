@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+#include "app/Fmt.h"
 #include "app/Params.h"
 
 namespace midi {
@@ -257,7 +258,7 @@ void PresetLink::handle(uint8_t cmd, uint8_t tag, const uint8_t* p, int n, uint3
             upOpen_ = false;
             if (upAt_ != upSize_) { error(cmd, tag, E_SEQUENCE); break; }
             if (presetCrc(upData_, upSize_) != upCrc_) { error(cmd, tag, E_CRC); break; }
-            busy_("SAVING PRESET\xE2\x80\xA6");
+            busy_("SAVING PRESET" GLYPH_ELLIPSIS);
             switch (presetPutFile(upData_, upSize_, upId_, upReplace_)) {
                 case PresetPut::Ok: {
                     changed_ = true;
@@ -279,7 +280,7 @@ void PresetLink::handle(uint8_t cmd, uint8_t tag, const uint8_t* p, int n, uint3
         case DELETE_: {
             if (n < 6) { error(cmd, tag, E_BAD_MESSAGE); break; }
             const int id = presetRd16(p);
-            busy_("REMOVING PRESET\xE2\x80\xA6");
+            busy_("REMOVING PRESET" GLYPH_ELLIPSIS);
             switch (presetRemove(id, presetRd32(p + 2))) {
                 case PresetPut::Ok: {
                     changed_ = true;

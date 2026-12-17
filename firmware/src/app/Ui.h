@@ -130,6 +130,7 @@ class Ui : public Panel {
     void bindings(Bind out[8]) const;
     BindCtx bindCtx(const Bind& b);   // what a field binding (Binding.h) reaches
     void describe(const Bind& b, int i, Cell& c);
+    float knobBar(const Bind& b);   // the knob's bar 0..1 for knobPlace, without building the whole cell (hit on every web knob-drag). < 0: none
     void apply(const Bind& b, int d);
 
     // ---- actions (the mockup's functions of the same names)

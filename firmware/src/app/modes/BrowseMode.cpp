@@ -1,11 +1,10 @@
 #include "app/modes/BrowseMode.h"
 
+#include "app/Fmt.h"
 #include "app/Panel.h"
 
 namespace app {
 
-#define DOT " \xC2\xB7 "      // " · "
-#define RING "\xE2\x97\x8B"  // "○", the CLEAR key as it is printed
 
 int BrowseMode::catCount() const { return p_.isSamplerPart(p_.ps.part) ? (p_.lib_.catCount > 0 ? p_.lib_.catCount : 1) : kPresetCatCount; }
 
@@ -129,16 +128,15 @@ void BrowseMode::load() {
         p_.loaded_[pi] = (int16_t)it;
         p_.engine_.wavesChanged();   // a bank it plays is loaded now, not at the next sweep
         t.add(presetName(it)).add(" > PART ").add(kPartName[pi]);
-        if (trimmed) t.add(DOT "VOICES ").num(pj.parts[pi].voices).add(" (THE EFFECTS NEED CPU)");
-        t.add(DOT "SHIFT + " RING " UNDOES");
+        if (trimmed) t.add(GLYPH_DOT "VOICES ").num(pj.parts[pi].voices).add(" (THE EFFECTS NEED CPU)");
+        t.add(GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
     }
     p_.say(t.c_str());
     p_.goBack();   // loading returns you to where you came from
 }
 
 void BrowseMode::bindings(Bind b[8]) const {
-    auto set = [&](int i, int id) { b[i].id = (int16_t)id; };
-    set(0, Bank); set(1, Category); set(2, BrowsePart); set(3, Instrument); set(4, Scroll); set(5, Scroll3); set(6, BrowseOk); set(7, BrowsePreview);
+    setBind(b, 0, Bank); setBind(b, 1, Category); setBind(b, 2, BrowsePart); setBind(b, 3, Instrument); setBind(b, 4, Scroll); setBind(b, 5, Scroll3); setBind(b, 6, BrowseOk); setBind(b, 7, BrowsePreview);
 }
 
 bool BrowseMode::describe(const Bind& bd, int, Cell& c) {
@@ -189,7 +187,7 @@ bool BrowseMode::apply(const Bind& bd, int d) {
             open();
             p_.ensurePage();
             Text t;
-            t.add("PART ").add(kPartName[pi]).add(" IS NOW A ").add(toName).add(DOT "SHIFT + " RING " UNDOES");
+            t.add("PART ").add(kPartName[pi]).add(" IS NOW A ").add(toName).add(GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
             p_.say(t.c_str());
             return true;
         }

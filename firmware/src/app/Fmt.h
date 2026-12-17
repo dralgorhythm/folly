@@ -4,6 +4,20 @@
 #include <stdint.h>
 #include <string.h>
 
+// The glyphs the screen text uses, as UTF-8 bytes. They are macros, not constants, so that they join adjacent string literals at
+// compile time ("SAVED" GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES"): many messages must be static strings (Cell::disabledMsg, say()).
+#define GLYPH_DOT " \xC2\xB7 "         // " · ", the separator between the parts of a message
+#define GLYPH_MIDDOT "\xC2\xB7"        // "·" on its own
+#define GLYPH_RING "\xE2\x97\x8B"      // "○", the CLEAR key as it is printed
+#define GLYPH_DISC "\xE2\x97\x8F"      // "●", the ADD key
+#define GLYPH_ENDASH "\xE2\x80\x93"    // "–", no value
+#define GLYPH_ELLIPSIS "\xE2\x80\xA6"  // "…"
+#define GLYPH_PLUSMINUS "\xC2\xB1"     // "±"
+#define GLYPH_ARROW "\xE2\x86\x92"     // "→"
+#define GLYPH_PLAY "\xE2\x96\xB6"      // "▶"
+#define GLYPH_STOP "\xE2\x96\xA0"      // "■"
+#define GLYPH_NEXT "\xE2\x96\xB8"      // "▸", the pattern queued next
+
 // A fixed-capacity string for screen text. No heap, no printf (newlib-nano's printf has no floats unless linked in), and it never
 // overflows: appends past the end are cut off.
 namespace app {

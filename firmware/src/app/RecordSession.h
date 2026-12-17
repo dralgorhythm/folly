@@ -15,8 +15,6 @@
 // Header only.
 namespace app {
 
-#define RS_DOT " \xC2\xB7 "      // " · "
-#define RS_RING "\xE2\x97\x8B"   // "○", the CLEAR key as it is printed
 
 class RecordSession {
 public:
@@ -41,13 +39,13 @@ public:
         if (rec_.state == REC_ARMED) { recorder_.recStop(); return "NOT WAITING ANY MORE"; }
         if (rec_.state == REC_TAKING) { recorder_.recStop(); return nullptr; }
         if (rec_.state == REC_DONE) {   // AUTO STOP may have ended it unnoticed: the press that was meant to stop it must not lose it
-            if (!dropAsked_) { dropAsked_ = true; return "REC AGAIN DROPS THE TAKE" RS_DOT "OK KEEPS IT"; }
+            if (!dropAsked_) { dropAsked_ = true; return "REC AGAIN DROPS THE TAKE" GLYPH_DOT "OK KEEPS IT"; }
             recorder_.recDiscard();
         }
         dropAsked_ = false;
         if (sampleCount >= kMaxSamples) {   // at REC, not at OK: a take that cannot be kept is not recorded at all
             msg_.clear();
-            msg_.add("THE SAMPLE LIST IS FULL: ").num(kMaxSamples).add(" SAMPLES" RS_DOT "NO ROOM FOR A TAKE");
+            msg_.add("THE SAMPLE LIST IS FULL: ").num(kMaxSamples).add(" SAMPLES" GLYPH_DOT "NO ROOM FOR A TAKE");
             return msg_.c_str();
         }
         if (!recorder_.recStart(set_)) return recorder_.recNoRoom();
@@ -69,9 +67,9 @@ public:
         const int err = recorder_.recSaveError();
         if (err < 0) {
             const char* why = card_.cardProblem();
-            t.add(RS_DOT).add(why ? why : "NO CARD").add(": NOT SAVED");
+            t.add(GLYPH_DOT).add(why ? why : "NO CARD").add(": NOT SAVED");
         } else if (err > 0) {
-            t.add(RS_DOT "CARD ERROR ").num(err).add(": NOT SAVED");
+            t.add(GLYPH_DOT "CARD ERROR ").num(err).add(": NOT SAVED");
         }
     }
 
@@ -102,7 +100,7 @@ public:
         level_ = rec_.peak > level_ ? rec_.peak : level_ * 0.8f;
         if (rec_.state != seen_) {
             if (rec_.state == REC_TAKING && seen_ == REC_ARMED) msg = "SOUND: RECORDING";
-            if (rec_.state == REC_DONE) msg = rec_.clipped ? "TAKE CLIPPED: LOWER THE GAIN" RS_DOT "OK KEEPS, " RS_RING " DROPS" : "OK KEEPS, " RS_RING " DROPS, REC AGAIN";
+            if (rec_.state == REC_DONE) msg = rec_.clipped ? "TAKE CLIPPED: LOWER THE GAIN" GLYPH_DOT "OK KEEPS, " GLYPH_RING " DROPS" : "OK KEEPS, " GLYPH_RING " DROPS, REC AGAIN";
             seen_ = rec_.state;
         }
         return true;
@@ -120,8 +118,6 @@ private:
     Text msg_;
 };
 
-#undef RS_DOT
-#undef RS_RING
 
 }  // namespace app
 

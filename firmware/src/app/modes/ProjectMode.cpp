@@ -1,15 +1,15 @@
 #include "app/modes/ProjectMode.h"
 
+#include "app/Fmt.h"
 #include "app/MidiMap.h"
 #include "app/Panel.h"
 
 namespace app {
 
 void ProjectMode::bindings(Bind b[8]) const {
-    auto set = [&](int i, auto id, int arg = 0) { b[i] = Bind::of(id, arg); };
-    if (sub_ == 1) { set(0, MidiLane); set(1, BD::MidiCh); set(2, BD::MidiNote); set(3, MidiShared); return; }
-    if (sub_ == 2) { set(4, ExportSong); set(5, ExportKindB); return; }
-    set(0, BD::Key); set(1, BD::Scale); set(2, BD::Tempo); set(3, BD::Swing); set(4, CardSlot);
+    if (sub_ == 1) { setBind(b, 0, MidiLane); setBind(b, 1, BD::MidiCh); setBind(b, 2, BD::MidiNote); setBind(b, 3, MidiShared); return; }
+    if (sub_ == 2) { setBind(b, 4, ExportSong); setBind(b, 5, ExportKindB); return; }
+    setBind(b, 0, BD::Key); setBind(b, 1, BD::Scale); setBind(b, 2, BD::Tempo); setBind(b, 3, BD::Swing); setBind(b, 4, CardSlot);
 }
 
 bool ProjectMode::describe(const Bind& bd, int, Cell& c) {
@@ -35,7 +35,7 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) {
         case MidiShared: {
             const int ch = pj.midi[midiLane_].ch, n = ch ? lanesOnChannel(pj, ch) : 0;
             c.label.add("ON CHANNEL");
-            if (!ch) c.value.add("\xE2\x80\x93");
+            if (!ch) c.value.add(GLYPH_ENDASH);
             else if (n == 1) c.value.add("ALONE");
             else c.value.num(n).add(" LANES");
             c.ro = true;
