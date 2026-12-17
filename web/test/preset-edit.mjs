@@ -33,13 +33,15 @@ ok(S.wave.bankNames.length === F.banks && S.wave.bankCat.length === F.banks, "ev
 for (const d of files) for (const b of [d[F.at.bank], d[F.at.bank + 1]]) ok(b === F.noBank || S.wave.exist.includes(b), "a shipped preset's bank exists: " + b);
 for (const s of M.SLOTS) if (!s.knob.unused && !s.knob.wave) ok(Sc(s).length === s.knob.max - s.knob.min + 1, "a knob has a word for every value: " + s.id);
 function Sc(s) { return S.texts[s.knob.text]; }
-const ui = fs.readFileSync(path.join(root, "firmware/src/app/Ui.cpp"), "utf8");
+// the panel's code: Ui, the Panel it hands the modes, and the mode controllers (firmware/src/app/modes), where the per-page rules live since the Ui split
+const UI_SRCS = ["app/Ui.cpp", "app/Panel.cpp", ...fs.readdirSync(path.join(root, "firmware/src/app/modes")).filter((f) => f.endsWith(".cpp")).sort().map((f) => "app/modes/" + f)];
+const ui = UI_SRCS.map((f) => fs.readFileSync(path.join(root, "firmware/src", f), "utf8")).join("\n");
 ok(ui.includes('c.label.add("POSITION")'), "the panel still calls PD SHAPE POSITION on a wavetable, as the editor does");
-ok(ui.includes("waveIsBank(w) && arg == 2") && ui.includes("page == PG_SUB && arg >= 5") && ui.includes("page == PG_FLT2 && arg != 5") && ui.includes("fxView_ == FX_DELAY && bd.arg == 1") && ui.includes("page == PG_MOD && (arg == 0 || arg == 2 || arg == 3)"), "the panel still has the rules the editor dims knobs by");
+ok(ui.includes("waveIsBank(w) && arg == 2") && ui.includes("page == PG_SUB && arg >= 5") && ui.includes("page == PG_FLT2 && arg != 5") && ui.includes("view_ == FX_DELAY && bd.arg == 1") && ui.includes("page == PG_MOD && (arg == 0 || arg == 2 || arg == 3)"), "the panel still has the rules the editor dims knobs by");
 const lean = fs.readFileSync(path.join(root, "firmware/src/lean/LeanPart.cpp"), "utf8");
 ok(lean.includes("if (P.f2on && P.f2route == 1)") && lean.includes("p[PG_OSC1][7] > p[PG_SUB][5]"), "the voice still reads MIX F1/F2 in parallel only, and the older detune");
 for (const [id, code] of [["FLT2:6", "p[PG_FLT2][6]"], ["FLT2:7", "p[PG_FLT2][7]"], ["GRIT:4", "p[PG_GRIT][4]"], ["GRIT:5", "p[PG_GRIT][5]"]]) ok(!NOT_USED[id] && lean.includes(code), "the voice uses " + id);
-const engine = ["app/Ui.cpp", "app/Sequencer.cpp", "app/MidiMap.cpp", "audio/Instrument.cpp", "audio/PatchMap.cpp", "lean/LeanPart.cpp"].map((f) => fs.readFileSync(path.join(root, "firmware/src", f), "utf8")).join("\n");
+const engine = [...UI_SRCS, "app/Sequencer.cpp", "app/MidiMap.cpp", "audio/Instrument.cpp", "audio/PatchMap.cpp", "lean/LeanPart.cpp"].map((f) => fs.readFileSync(path.join(root, "firmware/src", f), "utf8")).join("\n");
 ok(NOT_USED["GLOB:2"] && !engine.includes("[PG_GLOB][2]"), "the firmware still ignores GLOB:2");
 ok(NOT_USED["GLOB:4"] && engine.includes("[PG_GLOB][4]") && fs.readFileSync(path.join(root, "firmware/src/app/Params.cpp"), "utf8").includes("pg[PG_GLOB][4] = clock;"), "CLOCK is the project's: the editor says so, and a preset leaves it alone");
 ok(ui.includes("the part's own is kept in the file, unused"), "the panel still leaves the part's MIDI CH unused");
