@@ -2,6 +2,7 @@
 
 #include <math.h>
 
+#include "app/Fmt.h"
 #include "app/MidiMap.h"
 #include "app/WaveLib.h"
 #include "gfx/TrackerLayout.h"
@@ -171,7 +172,7 @@ static void drawFrame(Canvas& cv, Ui& ui, uint32_t acc) {
     corner(cv, 0, 0, tag.c_str(), locking ? kLock : acc, back.c_str());
     // top right: transport and tempo, and a red D-level badge while the CPU gives things up
     Str<24> tr, bpm;
-    tr.add(tp.playing ? (tp.songPlaying ? "\xE2\x96\xB6 SONG" : "\xE2\x96\xB6 PLAY") : "\xE2\x96\xA0 STOP");
+    tr.add(tp.playing ? (tp.songPlaying ? GLYPH_PLAY " SONG" : GLYPH_PLAY " PLAY") : GLYPH_STOP " STOP");
     const bool tempoKnob = ui.mode() == Mode::Play || (ui.mode() == Mode::ProjectM && ui.projSub() == 0);   // T1 / T3 show it: the corner says it where no knob does
     if (!tempoKnob) bpm.num(ui.project().bpm).add(" BPM");
     corner(cv, 880, 0, tr.c_str(), tp.playing ? kGood : locking ? kLock : kDim, bpm.c_str(), 0);
@@ -186,7 +187,7 @@ static void drawFrame(Canvas& cv, Ui& ui, uint32_t acc) {
     // bottom left: the pattern (always); bottom right: the part
     Str<8> p, next;
     p.ch('P').num(tp.pat + 1);
-    if (tp.nextPat >= 0) next.add("\xE2\x96\xB8P").num(tp.nextPat + 1);
+    if (tp.nextPat >= 0) next.add(GLYPH_NEXT "P").num(tp.nextPat + 1);
     else next.add("PAT");
     corner(cv, 0, 455, p.c_str(), locking ? kLock : acc, next.c_str());
     corner(cv, 880, 455, kPartName[ui.part()], kPartHex[ui.part()], "PART");
@@ -224,7 +225,7 @@ static void drawPlay(Canvas& cv, Ui& ui, uint32_t acc) {
         if (sel) {
             const int w = Canvas::measure(F::kMono600_16, no.c_str());
             cv.text(F::kMono600_16, 32, ty, no.c_str(), kWhite, Align::Right);
-            cv.text(F::kDisplay600_16, 32 - w - 4, ty - 1, "\xE2\x96\xB8", lc, Align::Right);
+            cv.text(F::kDisplay600_16, 32 - w - 4, ty - 1, GLYPH_NEXT, lc, Align::Right);
         } else {
             cv.text(F::kMono400_16, 32, ty, no.c_str(), kDim, Align::Right, 0, 0, kOpacity70);
         }
@@ -395,7 +396,7 @@ static void drawStep(Canvas& cv, Ui& ui, uint32_t acc) {
             switch (rows[r]) {
                 case RStep:
                     it[ni].kind = Item::Big;
-                    if (exists) it[ni].text.num(i + 1); else it[ni].text.add("\xC2\xB7");
+                    if (exists) it[ni].text.num(i + 1); else it[ni].text.add(GLYPH_MIDDOT);
                     ++ni;
                     if (exists && (st.nLocks || st.chord || (smp && smpOwn >= 0))) {
                         it[ni].kind = Item::Badges;
@@ -440,12 +441,12 @@ static void drawStep(Canvas& cv, Ui& ui, uint32_t acc) {
                     it[ni].kind = Item::Small; it[ni].text.add(st.chord ? kChords[st.chord].name : "-"); ++ni;
                     break;
                 case RInv:
-                    if (na) { it[ni].kind = Item::Big; it[ni].text.add("\xE2\x80\x93"); ++ni; break; }
+                    if (na) { it[ni].kind = Item::Big; it[ni].text.add(GLYPH_ENDASH); ++ni; break; }
                     if (!exists) break;
                     it[ni].kind = Item::Big; it[ni].text.num(st.inv); ++ni;
                     break;
                 case RVoicing:
-                    if (na) { it[ni].kind = Item::Big; it[ni].text.add("\xE2\x80\x93"); ++ni; break; }
+                    if (na) { it[ni].kind = Item::Big; it[ni].text.add(GLYPH_ENDASH); ++ni; break; }
                     if (!exists) break;
                     it[ni].kind = Item::Small;
                     it[ni].text.add(st.spread ? "OPEN" : "CLOSE");
@@ -568,7 +569,7 @@ static void drawPopover(Canvas& cv, Ui& ui, uint32_t acc, const Box& b) {
     cv.fill(b.x, b.y, b.w, b.h, 0x0b0f12, 255, 6);
     cv.stroke(b.x, b.y, b.w, b.h, 2, acc, false, 255, 6);
     Text head;
-    head.add("STEP ").num(ui.cursor() + 1).add(" \xC2\xB7 LANE ").num(ui.sel() + 1);
+    head.add("STEP ").num(ui.cursor() + 1).add(GLYPH_DOT "LANE ").num(ui.sel() + 1);
     cv.text(F::kDisplay700_16, b.x + 12, b.y + 6, head.c_str(), acc, Align::Left, kLs04);
     Text side;
     if (!on) side.add("EMPTY");
@@ -933,8 +934,8 @@ static void drawSound(Canvas& cv, Ui& ui, uint32_t acc) {
     int x = 24 + cv.text(F::kDisplay600_16, 24, 95, "PART ", kDim, Align::Left, kLs06);
     x += cv.text(F::kDisplay700_16, x, 95, kPartName[ui.part()], acc, Align::Left, kLs06);
     Text v;
-    v.add(" \xC2\xB7 ");
-    if (isSampler(pj, ui.part())) { v.add("SAMPLER"); if (ui.partHasLane(ui.part())) v.add(" \xC2\xB7 LANE ").num(ui.curLaneIndex() + 1); }
+    v.add(GLYPH_DOT);
+    if (isSampler(pj, ui.part())) { v.add("SAMPLER"); if (ui.partHasLane(ui.part())) v.add(GLYPH_DOT "LANE ").num(ui.curLaneIndex() + 1); }
     else if (pj.parts[ui.part()].preset >= 0) v.add(presetName(pj.parts[ui.part()].preset));
     upper(v);
     cv.text(F::kDisplay600_16, x, 95, v.c_str(), kDim, Align::Left, kLs06);
@@ -986,7 +987,7 @@ static void drawMixer(Canvas& cv, Ui& ui, uint32_t acc) {
             if (lvl > 0) {
                 const cost::PartDesc e = degradedPart(pj, i, lad, lvl);
                 const float ec = cost::partCost(e, kFwCost);
-                if (fabsf(ec - pc2) > 0.004f) b.add(" \xE2\x86\x92").fixed(ec, 2);
+                if (fabsf(ec - pc2) > 0.004f) b.add(" " GLYPH_ARROW).fixed(ec, 2);
             }
             Text c;
             for (int l = 0; l < kLanes; ++l) if (ui.pattern().lanes[l].part == i) { if (c.empty()) c.add(" lanes"); c.ch(' ').num(l + 1); }
@@ -1008,8 +1009,8 @@ static void drawMixer(Canvas& cv, Ui& ui, uint32_t acc) {
     while (tot.n > 0 && tot.s[tot.n - 1] == '0') tot.s[--tot.n] = 0;
     if (tot.n > 0 && tot.s[tot.n - 1] == '.') tot.s[--tot.n] = 0;
     t.add(tot.c_str()).add(" of ").num(kVoiceBudget);
-    if (total > kVoiceBudget) t.add(" \xC2\xB7 OVER BUDGET");
-    if (lvl > 0) t.add(" \xC2\xB7 running at ").fixed(effTotal(pj, lad, lvl), 2).add(" (degrade ").num(lvl).ch(')');
+    if (total > kVoiceBudget) t.add(GLYPH_DOT "OVER BUDGET");
+    if (lvl > 0) t.add(GLYPH_DOT "running at ").fixed(effTotal(pj, lad, lvl), 2).add(" (degrade ").num(lvl).ch(')');
     label("WILL IT FIT");   // the answer first (a sentence and a bar of the voice budget), the numbers behind it
     {
         const bool over = total > kVoiceBudget;
@@ -1040,7 +1041,7 @@ static void drawMixer(Canvas& cv, Ui& ui, uint32_t acc) {
             fe.add(" +").fixed(fxCostOf(pj), 2);
         }
         for (int i = 0; i < kParts; ++i)
-            if (pj.fx.amp[i][0] > 0) fe.add(" \xC2\xB7 amp ").add(kPartName[i]).add(" +").fixed(cost::ampCost((uint8_t)pj.fx.amp[i][0]), 2);
+            if (pj.fx.amp[i][0] > 0) fe.add(GLYPH_DOT "amp ").add(kPartName[i]).add(" +").fixed(cost::ampCost((uint8_t)pj.fx.amp[i][0]), 2);
         cv.text(F::kMono400_17, 224, y, fe.c_str(), kInk, Align::Left, 0, 704);
     }
     y += 30;
@@ -1058,7 +1059,7 @@ static void drawMixer(Canvas& cv, Ui& ui, uint32_t acc) {
     if (!shown) cv.text(F::kMono400_16, 224, y, "nothing to give up", kDim);
     for (int i = 0; i < shown; ++i) {
         Text s;
-        if (i < lvl) s.add("\xE2\x96\xB6 ");
+        if (i < lvl) s.add(GLYPH_PLAY " ");
         s.num(i + 1).add(". ");
         describeStep(s, lad.steps[i]);
         cv.text(F::kMono400_16, 224 + (i % 2) * 366, y + (i / 2) * 22, s.c_str(), i < lvl ? kWarn : kDim, Align::Left, 0, 338);
@@ -1140,22 +1141,22 @@ static void drawSong(Canvas& cv, Ui& ui, uint32_t acc) {
     int x = 28 + cv.text(F::kDisplay700_20, 28, 99, h.c_str(), acc, Align::Left, 13) + 18;
     const double bars = ui.songBars(so), sec = bars * 16 * ui.stepDur();
     Text t;
-    t.num(so.nRows).add(so.nRows == 1 ? " ROW" : " ROWS").add(" \xC2\xB7 ");
+    t.num(so.nRows).add(so.nRows == 1 ? " ROW" : " ROWS").add(GLYPH_DOT);
     {   // bars as JavaScript prints them
         long q = (long)(bars * 16 + 0.5);
         t.num(q / 16);
         if (q % 16) { Str<8> f; f.pad((q % 16) * 625, 4); int len = 4; while (len && f.s[len - 1] == '0') --len; f.s[len] = 0; t.ch('.').add(f.c_str()); }
     }
-    t.add(" BARS \xC2\xB7 ").num((long)(sec / 60)).ch(':').pad(jr(sec - 60.0 * (long)(sec / 60)), 2).add(" \xC2\xB7 END ").add(so.loop ? "LOOP" : "STOP");
+    t.add(" BARS" GLYPH_DOT).num((long)(sec / 60)).ch(':').pad(jr(sec - 60.0 * (long)(sec / 60)), 2).add(GLYPH_DOT "END ").add(so.loop ? "LOOP" : "STOP");
     cv.text(F::kDisplay600_16, x, 103, t.c_str(), kDim, Align::Left, kLs04);
     if (tp.songPlaying && so.nRows) {
         Text now;
         const int pr = tp.playRow < so.nRows ? tp.playRow : so.nRows - 1;
-        now.add("\xE2\x96\xB6 ROW ").num(pr + 1).add(" \xC2\xB7 ").num(so.rows[pr].rep - tp.repLeft + 1).ch('/').num(so.rows[pr].rep);
+        now.add(GLYPH_PLAY " ROW ").num(pr + 1).add(GLYPH_DOT).num(so.rows[pr].rep - tp.repLeft + 1).ch('/').num(so.rows[pr].rep);
         cv.text(F::kDisplay600_16, 932, 103, now.c_str(), kGood, Align::Right, kLs04);
     }
     if (!so.nRows) {
-        const Run runs[3] = {{&F::kMono400_16, "An empty song. Press ", kDim, 0}, {&F::kMono600_16, "\xE2\x97\x8F", kDim, 0},
+        const Run runs[3] = {{&F::kMono400_16, "An empty song. Press ", kDim, 0}, {&F::kMono600_16, GLYPH_DISC, kDim, 0},
                              {&F::kMono400_16, " to add a row: the pattern on screen, played once.", kDim, 0}};
         drawRuns(cv, 32, 152, 860, 23, runs, 3);
         return;
@@ -1166,7 +1167,7 @@ static void drawSong(Canvas& cv, Ui& ui, uint32_t acc) {
         const SongRow& r = so.rows[i];
         const bool on = tp.songPlaying && i == tp.playRow;
         Str<12> c, name, small, tag;
-        if (on) c.add("\xE2\x96\xB6 ");
+        if (on) c.add(GLYPH_PLAY " ");
         c.num(i + 1);
         name.ch('P').num(r.pat + 1).ch(' ');
         small.ch('x').num(r.rep);
@@ -1242,7 +1243,7 @@ static void drawExport(Canvas& cv, Ui& ui, uint32_t acc) {
     t.add("SONG ").num(ui.exportSongIndex() + 1);
     cv.text(F::kDisplay700_22, 32, 150, t.c_str(), acc);
     t.clear();
-    if (so.nRows) t.num(so.nRows).add(so.nRows == 1 ? " row \xC2\xB7 " : " rows \xC2\xB7 ").num((int)ui.songBars(so)).add(" bars \xC2\xB7 ").num(pj.bpm).add(" BPM");
+    if (so.nRows) t.num(so.nRows).add(so.nRows == 1 ? " row" GLYPH_DOT : " rows" GLYPH_DOT).num((int)ui.songBars(so)).add(" bars" GLYPH_DOT).num(pj.bpm).add(" BPM");
     else t.add("no rows yet: SONG adds them");
     cv.text(F::kMono400_17, 224, 153, t.c_str(), kInk);
     static const char* const kAbout[kExportKinds] = {"The whole song, stereo, 16-bit, 44.1 kHz, effects and all.", "A WAV for each lane that plays. They keep their effects, and line up from the start.",
@@ -1255,8 +1256,8 @@ static void drawExport(Canvas& cv, Ui& ui, uint32_t acc) {
         cv.fill(32, 300, w, 22, 0x1f2a30, 255, 3);
         cv.fill(32, 300, w * e.percent / 100, 22, acc, 255, 3);
         t.clear();
-        if (e.kind == EXPORT_STEMS) t.add("STEM ").num(e.stem).ch('/').num(e.stems).add(" \xC2\xB7 ");
-        t.add(e.kind == EXPORT_MIDI ? "WRITING" : "RENDERING").add(" \xC2\xB7 ").num(e.percent).add("%");
+        if (e.kind == EXPORT_STEMS) t.add("STEM ").num(e.stem).ch('/').num(e.stems).add(GLYPH_DOT);
+        t.add(e.kind == EXPORT_MIDI ? "WRITING" : "RENDERING").add(GLYPH_DOT).num(e.percent).add("%");
         cv.text(F::kDisplay700_22, 32, 335, t.c_str(), kInk);
         cv.text(F::kMono400_17, 32, 372, "No sound while it works. STOP gives up.", kDim);
         return;
@@ -1278,9 +1279,9 @@ static void drawProject(Canvas& cv, Ui& ui, uint32_t acc) {
         Str<16> sname;
         sname.add(kScales[pj.scale].name);
         for (int i = 0; i < sname.n; ++i) if (sname.s[i] >= 'A' && sname.s[i] <= 'Z') sname.s[i] = (char)(sname.s[i] + 32);
-        t.add(kNoteNames[pj.key]).ch(' ').add(sname.c_str()).add(" \xC2\xB7 synth notes snap to it; drum lanes do not");
+        t.add(kNoteNames[pj.key]).ch(' ').add(sname.c_str()).add(GLYPH_DOT "synth notes snap to it; drum lanes do not");
     } else {
-        t.add("off \xC2\xB7 notes play as written (T1 key, T2 scale)");
+        t.add("off" GLYPH_DOT "notes play as written (T1 key, T2 scale)");
     }
     cv.text(F::kMono400_17, 224, 101, t.c_str(), kInk);
     // the twelve notes: in the scale lit, the root amber
@@ -1292,9 +1293,9 @@ static void drawProject(Canvas& cv, Ui& ui, uint32_t acc) {
         cv.text(F::kDisplay600_16, x + 24, 135, kNoteNames[i], root ? kDark : in ? 0xe8eef1 : 0x4a555c, Align::Center);
     }
     cv.text(F::kDisplay600_16, 32, 169, "PROJECTS", kDim, Align::Left, kLs04);
-    const Run runs[7] = {{&F::kMono400_17, "B1 picks a slot \xC2\xB7 ", kInk, 0}, {&F::kMono600_17, "OK", kInk, 0}, {&F::kMono400_17, " loads \xC2\xB7 ", kInk, 0},
-                         {&F::kMono600_17, "SHIFT + OK", kInk, 0}, {&F::kMono400_17, " saves (patterns, songs, sounds, key, tempo) \xC2\xB7 ", kInk, 0},
-                         {&F::kMono600_17, "\xE2\x97\x8B", kInk, 0}, {&F::kMono400_17, " deletes", kInk, 0}};
+    const Run runs[7] = {{&F::kMono400_17, "B1 picks a slot" GLYPH_DOT, kInk, 0}, {&F::kMono600_17, "OK", kInk, 0}, {&F::kMono400_17, " loads" GLYPH_DOT, kInk, 0},
+                         {&F::kMono600_17, "SHIFT + OK", kInk, 0}, {&F::kMono400_17, " saves (patterns, songs, sounds, key, tempo)" GLYPH_DOT, kInk, 0},
+                         {&F::kMono600_17, GLYPH_RING, kInk, 0}, {&F::kMono400_17, " deletes", kInk, 0}};
     drawRuns(cv, 224, 168, 704, 22, runs, 7);
     // the list: the factory's projects, then the card's slots, as many rows as fit, with the cursor kept off the edge
     const int total = kFactoryProjects + kCardSlots, rows = 8, cursor = ui.slot() + kFactoryProjects;
@@ -1316,10 +1317,10 @@ static void drawProject(Canvas& cv, Ui& ui, uint32_t acc) {
         c.num(i + 1);
         Text small;
         if (ui.deleteAsked() == i) {
-            small.add("\xE2\x97\x8B again deletes this project");
+            small.add(GLYPH_RING " again deletes this project");
         } else if (has) {
-            small.num(si.usedPatterns).add(si.usedPatterns == 1 ? " pattern" : " patterns").add(" \xC2\xB7 ").num(si.songs).add(si.songs == 1 ? " song" : " songs")
-                .add(" \xC2\xB7 ").num(si.bpm).add(" BPM");
+            small.num(si.usedPatterns).add(si.usedPatterns == 1 ? " pattern" : " patterns").add(GLYPH_DOT).num(si.songs).add(si.songs == 1 ? " song" : " songs")
+                .add(GLYPH_DOT).num(si.bpm).add(" BPM");
         } else {
             small.add("empty");
         }
@@ -1342,7 +1343,7 @@ static void drawFx(Canvas& cv, Ui& ui, uint32_t acc) {
         static const char* const kLockTabs[2] = {"AMP SIM", "SENDS"};
         drawTabs(cv, 944, 97, kLockTabs, 2, view == FX_AMP ? 0 : 1, kLock);
         Str<64> h;
-        h.add("STEP ").num(ui.lockIdx() + 1).add(" LOCK \xC2\xB7 PART ").add(kPartName[part]);
+        h.add("STEP ").num(ui.lockIdx() + 1).add(" LOCK" GLYPH_DOT "PART ").add(kPartName[part]);
         cv.text(F::kDisplay700_22, 32, 99, h.c_str(), kLock, Align::Left, 35);
     } else {
         drawTabs(cv, 944, 97, kTabs, FX_VIEWS, view, acc);
@@ -1523,7 +1524,7 @@ static void drawRecord(Canvas& cv, Ui& ui, uint32_t acc) {
         }
         cv.columns(mx, lo, hi, pick, mw, acc, 0x2b343a);
     }
-    if (r.state == REC_DONE) footer(cv, r.clipped ? "CLIPPED: LOWER THE GAIN AND GO AGAIN" : "OK KEEPS IT ON THIS LANE, \xE2\x97\x8B DROPS IT, REC GOES AGAIN");
+    if (r.state == REC_DONE) footer(cv, r.clipped ? "CLIPPED: LOWER THE GAIN AND GO AGAIN" : "OK KEEPS IT ON THIS LANE, " GLYPH_RING " DROPS IT, REC GOES AGAIN");
     else if (r.state == REC_IDLE) footer(cv, s.autoCapture ? "REC ARMS: IT STARTS WHEN THE SOUND PASSES THE LINE" : "REC STARTS");
 }
 

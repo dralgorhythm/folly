@@ -1,5 +1,6 @@
 #include "app/modes/ProjectMode.h"
 
+#include "app/Fmt.h"
 #include "app/MidiMap.h"
 #include "app/Panel.h"
 
@@ -35,7 +36,7 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) {
         case B::MidiShared: {
             const int ch = pj.midi[midiLane_].ch, n = ch ? lanesOnChannel(pj, ch) : 0;
             c.label.add("ON CHANNEL");
-            if (!ch) c.value.add("\xE2\x80\x93");
+            if (!ch) c.value.add(GLYPH_ENDASH);
             else if (n == 1) c.value.add("ALONE");
             else c.value.num(n).add(" LANES");
             c.ro = true;

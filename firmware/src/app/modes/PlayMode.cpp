@@ -1,5 +1,6 @@
 #include "app/modes/PlayMode.h"
 
+#include "app/Fmt.h"
 #include "app/Panel.h"
 
 namespace app {
@@ -24,7 +25,7 @@ bool PlayMode::describe(const Bind& bd, int, Cell& c) {
         case B::PatternSel:
             c.label.add("PATTERN");
             c.value.ch('P').num(p_.tp_.pat + 1);
-            if (p_.tp_.nextPat >= 0) c.value.add(" \xE2\x96\xB8P").num(p_.tp_.nextPat + 1);   // ▸
+            if (p_.tp_.nextPat >= 0) c.value.add(" " GLYPH_NEXT "P").num(p_.tp_.nextPat + 1);   // ▸
             return true;
         default: return false;
     }

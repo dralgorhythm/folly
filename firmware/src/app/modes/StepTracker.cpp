@@ -1,12 +1,11 @@
 #include "app/Panel.h"
+#include "app/Fmt.h"
 #include "app/modes/StepMode.h"
 
 // The tracker: STEP's third view. It is a second way into the same steps, so nothing here is new data: the row is a place on screen, the step it stands for is row % lane length,
 // and an edit is an edit of Step, as the other two views make it. StepMode::key and Ui only call in here at the few places a key or a knob behaves differently. docs/TRACKER.md says why it is as it is.
 namespace app {
 
-#define DOT " \xC2\xB7 "      // " · "
-#define RING "\xE2\x97\x8B"  // "○", the CLEAR key as it is printed
 
 constexpr int kNoteLimit = 24;   // a step's note against the lane's root: what Step and the file hold, as on the NOTE knob
 
@@ -178,7 +177,7 @@ void StepMode::clear() {
     st.prob = 100;
     st.chord = st.inv = st.spread = st.strum = 0;
     close();
-    t.add("STEP ").num(p_.ps.cursor + 1).add(" REMOVED" DOT "SHIFT + " RING " UNDOES");
+    t.add("STEP ").num(p_.ps.cursor + 1).add(" REMOVED" GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
     p_.say(t.c_str());
 }
 

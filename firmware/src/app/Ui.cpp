@@ -1,5 +1,6 @@
 #include "app/Ui.h"
 
+#include "app/Fmt.h"
 #include "app/Looper.h"
 #include "app/MidiMap.h"
 #include "app/Slicer.h"
@@ -7,10 +8,6 @@
 
 namespace app {
 
-#define DOT " \xC2\xB7 "      // " · "
-#define RING "\xE2\x97\x8B"  // "○", the CLEAR key as it is printed
-#define DISC "\xE2\x97\x8F"  // "●", the ADD key
-#define ENDASH "\xE2\x80\x93" // "–"
 
 constexpr uint32_t kHomeHoldMs = 600, kHoldMs = 350, kDoubleClearMs = 650, kClearHoldMs = 1000, kDeleteAskMs = 4000, kBusyHoldMs = 10000;
 
@@ -332,13 +329,13 @@ void Ui::ensurePage() {
 
 void Ui::selectPattern(int p) {
     p = clampi(p, 0, kPatterns - 1);
-    if (tp_.songPlaying) { say("THE SONG CHOOSES THE PATTERN" DOT "STOP IT FIRST"); return; }
+    if (tp_.songPlaying) { say("THE SONG CHOOSES THE PATTERN" GLYPH_DOT "STOP IT FIRST"); return; }
     ps.closeLock();
     if (tp_.playing) {
         tp_.nextPat = (int8_t)(p == tp_.pat ? -1 : p);
         Text t;
         if (tp_.nextPat < 0) t.add("STAYING ON P").num(tp_.pat + 1);
-        else t.ch('P').num(p + 1).add(" NEXT" DOT "AT THE END OF P").num(tp_.pat + 1);
+        else t.ch('P').num(p + 1).add(" NEXT" GLYPH_DOT "AT THE END OF P").num(tp_.pat + 1);
         say(t.c_str());
     } else {
         tp_.pat = (uint8_t)p;
@@ -360,7 +357,7 @@ void Ui::start() {
     tp_.pstep = 0;
     if (ps.mode == Mode::Song) {   // PLAY on the SONG screen plays the song from the selected row
         Song& so = song();
-        if (!so.nRows) { say("THIS SONG IS EMPTY" DOT DISC " ADDS A ROW"); return; }
+        if (!so.nRows) { say("THIS SONG IS EMPTY" GLYPH_DOT GLYPH_DISC " ADDS A ROW"); return; }
         const int r = clampi(songMode_.row(), 0, so.nRows - 1);
         tp_.playRow = (uint8_t)r;
         tp_.repLeft = so.rows[r].rep;
@@ -407,7 +404,7 @@ void Ui::keyDown(Key k) {
         case Key::Fill: tp_.fill = 1; say("FILL"); return;   // momentary: a fill while held
         case Key::Rec:
             if (!recorder_.recAvailable()) { say("RECORDING IS ON THE DRUMBOY ITSELF"); return; }
-            if (ps.mode != Mode::Record) { setMode(Mode::Record); recSess_.open(); say("REC STARTS, OK KEEPS, " RING " DROPS"); return; }
+            if (ps.mode != Mode::Record) { setMode(Mode::Record); recSess_.open(); say("REC STARTS, OK KEEPS, " GLYPH_RING " DROPS"); return; }
             recordMode_.key(k);
             return;
         case Key::Count: return;
@@ -432,7 +429,7 @@ void Ui::pressKey(Key k) {
             start();
             bool any = false;
             for (const Lane& l : pj_.patterns[tp_.pat].lanes) any = any || laneHasContent(l);
-            if (!any && !tp_.songPlaying) say("NOTHING TO PLAY YET" DOT DISC " WRITES A RHYTHM" DOT "I HAS THE FACTORY PROJECTS");
+            if (!any && !tp_.songPlaying) say("NOTHING TO PLAY YET" GLYPH_DOT GLYPH_DISC " WRITES A RHYTHM" GLYPH_DOT "I HAS THE FACTORY PROJECTS");
             break;
         }
         case Key::Stop: stop(); tp_.shownStep = -1; dirty(); break;
@@ -552,12 +549,12 @@ void Ui::pasteKey() {
     Text t;
     Str<40> lab;
     if (ps.shift) {   // SHIFT + P: the whole pattern (also into another project)
-        if (!clip_.hasPattern()) { say("NO PATTERN COPIED" DOT "SHIFT + C COPIES ONE"); return; }
+        if (!clip_.hasPattern()) { say("NO PATTERN COPIED" GLYPH_DOT "SHIFT + C COPIES ONE"); return; }
         const int i = tp_.pat;
         lab.add("PASTE ON P").num(i + 1);
         undo_.patternSnap(lab.c_str(), i, pj_.patterns[i]);
         pj_.patterns[i] = clip_.pattern();
-        t.add("PASTED TO P").num(i + 1).add(DOT "SHIFT + " RING " UNDOES");
+        t.add("PASTED TO P").num(i + 1).add(GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
         say(t.c_str());
         return;
     }
@@ -568,7 +565,7 @@ void Ui::pasteKey() {
     undo_.laneSnap(lab.c_str(), tp_.pat, ps.sel, ln);
     ln = clip_.lane();
     ln.part = keep;
-    t.add("PASTED TO LANE ").num(ps.sel + 1).add(DOT "SHIFT + " RING " UNDOES");
+    t.add("PASTED TO LANE ").num(ps.sel + 1).add(GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
     say(t.c_str());
 }
 
@@ -605,11 +602,11 @@ void Ui::clearKey() {
         label.add("LANE ").num(ps.sel + 1).add(" EMPTIED");
         ln.eu = 0;
         for (Step& s : ln.st) s.ov = 0;
-        t.add("LANE ").num(ps.sel + 1).add(" EMPTY" DOT "SHIFT + " RING " UNDOES");
+        t.add("LANE ").num(ps.sel + 1).add(" EMPTY" GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
     } else {
         label.add("EDITS CLEARED");
         for (Step& s : ln.st) s.ov = 0;
-        t.add("EDITS CLEARED" DOT "CLEAR AGAIN EMPTIES THE LANE");
+        t.add("EDITS CLEARED" GLYPH_DOT "CLEAR AGAIN EMPTIES THE LANE");
     }
     lastClear_ = now;
     hasClearPress_ = true;
@@ -620,7 +617,7 @@ void Ui::clearKey() {
 
 // CLEAR held: every lane loses its rhythm, its tapped steps and whatever the steps held. The lanes keep their sounds, levels and mutes.
 void Ui::emptyPattern() {
-    if (clearFrom_.pat != tp_.pat) { say("THE PATTERN CHANGED" DOT "NOTHING EMPTIED"); return; }
+    if (clearFrom_.pat != tp_.pat) { say("THE PATTERN CHANGED" GLYPH_DOT "NOTHING EMPTIED"); return; }
     Pattern& p = pattern();
     bool any = clearFrom_.kind == UndoStack::Kind::LaneClear;
     for (const Lane& l : p.lanes) any = any || l.k || laneHasContent(l);
@@ -635,7 +632,7 @@ void Ui::emptyPattern() {
     lab.add("P").num(tp_.pat + 1).add(" EMPTIED");
     undo_.patternSnap(lab.c_str(), tp_.pat, p, &clearFrom_);   // (a press that cleared a lane: one undo must bring back what was there before it)
     for (Lane& l : p.lanes) emptyLane(l);
-    t.add(" EMPTY" DOT "SHIFT + " RING " UNDOES");
+    t.add(" EMPTY" GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
     say(t.c_str());
 }
 
@@ -647,13 +644,13 @@ void Ui::loadSlot() {
     SlotInfo si;
     Text t;
     if (i >= 0 && !cardSlots_.info(i, si)) {
-        t.add("SLOT ").num(i + 1).add(" IS EMPTY" DOT "SHIFT + OK SAVES HERE");
+        t.add("SLOT ").num(i + 1).add(" IS EMPTY" GLYPH_DOT "SHIFT + OK SAVES HERE");
         say(t.c_str());
         return;
     }
     if (tp_.playing) stop();
     Project* keep = undo_.projectBuffer();
-    if (!keep) { say("NO MEMORY FOR UNDO" DOT "NOT LOADED"); return; }
+    if (!keep) { say("NO MEMORY FOR UNDO" GLYPH_DOT "NOT LOADED"); return; }
     int missing = 0;
     if (i < 0) {                              // (the firmware's own: nothing can go wrong with it)
         *keep = pj_;
@@ -663,12 +660,12 @@ void Ui::loadSlot() {
         card_.loadFactory(i + kFactoryProjects, pj_);
         loadedSlot_ = i;
         loaded();
-        t.add(pj_.name).add(" LOADED" DOT "SHIFT + " RING " UNDOES");
+        t.add(pj_.name).add(" LOADED" GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
         say(t.c_str());
         return;
     }
     // read first: a slot that cannot be read costs neither the project in memory nor the undo waiting on the copy
-    card_.busy("LOADING\xE2\x80\xA6");
+    card_.busy("LOADING" GLYPH_ELLIPSIS);
     if (!card_.peekSlot(i, missing)) {
         t.add("SLOT ").num(i + 1).add(" COULD NOT BE READ");
         say(t.c_str());
@@ -682,9 +679,9 @@ void Ui::loadSlot() {
     loadedSlot_ = i;
     loaded();
     t.add(pj_.name).add(" LOADED");
-    if (card_.loadFellBack()) t.add(DOT "LATEST SAVE DAMAGED" DOT "THE ONE BEFORE IT");
-    if (missing) t.add(DOT).num(missing).add(missing == 1 ? " SAMPLE MISSING" : " SAMPLES MISSING");
-    t.add(DOT "SHIFT + " RING " UNDOES");
+    if (card_.loadFellBack()) t.add(GLYPH_DOT "LATEST SAVE DAMAGED" GLYPH_DOT "THE ONE BEFORE IT");
+    if (missing) t.add(GLYPH_DOT).num(missing).add(missing == 1 ? " SAMPLE MISSING" : " SAMPLES MISSING");
+    t.add(GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
     say(t.c_str());
 }
 
@@ -692,7 +689,7 @@ void Ui::loadSlot() {
 void Ui::exportSong() {
     Text t;
     if (pj_.songs[exportSess_.song()].nRows == 0) {
-        t.add("SONG ").num(exportSess_.song() + 1).add(" HAS NO ROWS" DOT "SONG ADDS THEM");
+        t.add("SONG ").num(exportSess_.song() + 1).add(" HAS NO ROWS" GLYPH_DOT "SONG ADDS THEM");
         say(t.c_str());
         return;
     }
@@ -719,7 +716,7 @@ void Ui::loaded() {
 
 void Ui::saveSlot() {
     const int i = slot_;
-    if (i < 0) { say("A FACTORY PROJECT STAYS AS IT IS" DOT "PICK A CARD SLOT"); return; }
+    if (i < 0) { say("A FACTORY PROJECT STAYS AS IT IS" GLYPH_DOT "PICK A CARD SLOT"); return; }
     SlotInfo prev;
     const bool had = cardSlots_.info(i, prev);
     Str<16> name;
@@ -731,7 +728,7 @@ void Ui::saveSlot() {
     Text t;
     if (!card_.saveSlot(i, pj_)) {
         const char* why = card_.cardProblem();
-        t.add("NOT SAVED").add(DOT).add(why ? why : "CARD WRITE FAILED");
+        t.add("NOT SAVED").add(GLYPH_DOT).add(why ? why : "CARD WRITE FAILED");
         say(t.c_str());
         return;
     }
@@ -740,8 +737,8 @@ void Ui::saveSlot() {
     Str<40> lab;
     lab.add("SAVE TO SLOT ").num(i + 1);
     undo_.cardSave(lab.c_str(), i);
-    t.add(had ? "OVERWROTE" : "SAVED TO").add(" SLOT ").num(i + 1).add(DOT).add(name.c_str());
-    if (had) t.add(DOT "SHIFT + " RING " UNDOES");
+    t.add(had ? "OVERWROTE" : "SAVED TO").add(" SLOT ").num(i + 1).add(GLYPH_DOT).add(name.c_str());
+    if (had) t.add(GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
     say(t.c_str());
 }
 
@@ -764,19 +761,19 @@ void Ui::deleteSlot() {
         deleteAsked_ = i;
         deleteAskedAt_ = now;
         deleteUnread_ = false;
-        t.add(RING " AGAIN DELETES ").add(si.name);
+        t.add(GLYPH_RING " AGAIN DELETES ").add(si.name);
         say(t.c_str());
         dirty();
         return;
     }
     if (now - deleteAskedAt_ < 400) return;   // a bounce of the press that asked
-    card_.busy("DELETING\xE2\x80\xA6");
+    card_.busy("DELETING" GLYPH_ELLIPSIS);
     int missing = 0;
     const Project* copy = deleteUnread_ ? nullptr : card_.peekSlot(i, missing);
     if (!copy && !deleteUnread_) {            // no copy, no undo: one more press, knowing that
         deleteUnread_ = true;
         deleteAskedAt_ = now;
-        t.add("SLOT ").num(i + 1).add(" CANNOT BE READ" DOT RING " AGAIN DELETES IT FOR GOOD");
+        t.add("SLOT ").num(i + 1).add(" CANNOT BE READ" GLYPH_DOT GLYPH_RING " AGAIN DELETES IT FOR GOOD");
         say(t.c_str());
         dirty();
         return;
@@ -787,7 +784,7 @@ void Ui::deleteSlot() {
     deleteAskedAt_ = now;
     if (!card_.deleteSlot(i)) {
         const char* why = card_.cardProblem();
-        t.add("NOT DELETED").add(DOT).add(why ? why : "CARD WRITE FAILED");
+        t.add("NOT DELETED").add(GLYPH_DOT).add(why ? why : "CARD WRITE FAILED");
         say(t.c_str());
         return;
     }
@@ -800,17 +797,17 @@ void Ui::deleteSlot() {
         lab.add("DELETE OF SLOT ").num(i + 1);
         undo_.slotDelete(lab.c_str(), i, *copy, wasLoaded);
         if (fellBack || missing) {
-            t.add(DOT "UNDO:");
+            t.add(GLYPH_DOT "UNDO:");
             if (fellBack) t.add(" OLDER SAVE");
             if (fellBack && missing) t.add(",");
             if (missing) t.ch(' ').num(missing).add(missing == 1 ? " SAMPLE LOST" : " SAMPLES LOST");
         } else {
-            t.add(DOT).add(si.name);
+            t.add(GLYPH_DOT).add(si.name);
         }
-        t.add(DOT "SHIFT + " RING " UNDOES");
+        t.add(GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
     } else {
         if (undo_.cardSaveOf(i)) undo_.clear();   // what that undo would take back has gone
-        t.add(DOT "NO UNDO");
+        t.add(GLYPH_DOT "NO UNDO");
     }
     say(t.c_str());
 }
@@ -865,7 +862,7 @@ void Ui::undo() {
         t.add("UNDONE: ").add(u.label.c_str());
     } else {
         const char* why = card_.cardProblem();
-        t.add("NOT UNDONE").add(DOT).add(why ? why : "THE CARD STAYS AS IT IS");
+        t.add("NOT UNDONE").add(GLYPH_DOT).add(why ? why : "THE CARD STAYS AS IT IS");
     }
     say(t.c_str());
 }
@@ -1060,7 +1057,7 @@ void Ui::refreshLoops() {
             engine_.holdAudio(false);
             if (&l == &pattern().lanes[curLaneIndex()]) {
                 Text t;
-                if (found) t.add("LOOP FOUND").add(DOT).fixed((double)(e - s) / it.rate, 3).add(" S");
+                if (found) t.add("LOOP FOUND").add(GLYPH_DOT).fixed((double)(e - s) / it.rate, 3).add(" S");
                 else t.add("NO BETTER LOOP THERE");
                 say(t.c_str());
             }
@@ -1102,8 +1099,8 @@ bool Ui::cutSlices(Lane& l, int smp, bool asked) {
     if (&l != &pattern().lanes[curLaneIndex()]) return true;
     Text t;
     const int beats = kSliceBeats[clampi(l.smpParam(PG_SLC, SLC_BEATS), 0, kSliceBeatChoices - 1)];
-    t.num(n).add(n == 1 ? " SLICE" : " SLICES").add(DOT).num(beats).add(beats == 1 ? " BEAT" DOT : " BEATS" DOT).fixed(beats * 60.0 / lib_.seconds(smp), 1).add(" BPM");
-    if (asked) t.add(DOT "SHIFT + " RING " UNDOES");
+    t.num(n).add(n == 1 ? " SLICE" : " SLICES").add(GLYPH_DOT).num(beats).add(beats == 1 ? " BEAT" GLYPH_DOT : " BEATS" GLYPH_DOT).fixed(beats * 60.0 / lib_.seconds(smp), 1).add(" BPM");
+    if (asked) t.add(GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
     say(t.c_str());
     return true;
 }

@@ -1,13 +1,10 @@
 #include "app/modes/SongMode.h"
 
+#include "app/Fmt.h"
 #include "app/Panel.h"
 
 namespace app {
 
-#define DOT " \xC2\xB7 "      // " · "
-#define RING "\xE2\x97\x8B"  // "○", the CLEAR key as it is printed
-#define DISC "\xE2\x97\x8F"  // "●", the ADD key
-#define ENDASH "\xE2\x80\x93" // "–"
 
 // a JavaScript number that is a multiple of 1/16, the way String() prints it ("2", "1.5", "0.0625")
 static void jsNum16(Text& out, double v) {
@@ -50,7 +47,7 @@ bool SongMode::describe(const Bind& bd, int, Cell& c) {
         case B::SongSel: c.label.add("SONG"); c.value.add("SONG ").num(p_.tp_.songIdx + 1); return true;
         case B::SongRowB:
             c.label.add("ROW");
-            if (so.nRows) c.value.num(row_ + 1).ch('/').num(so.nRows); else c.value.add(ENDASH);
+            if (so.nRows) c.value.num(row_ + 1).ch('/').num(so.nRows); else c.value.add(GLYPH_ENDASH);
             c.dis = !so.nRows;
             return true;
         case B::SongEnd: c.label.add("AT THE END"); c.value.add(so.loop ? "LOOP" : "STOP"); return true;
@@ -144,7 +141,7 @@ void SongMode::pasteKey() {
     p_.pj_.songs[i] = p_.clip_.song();
     row_ = 0;
     Text t;
-    t.add("PASTED TO SONG ").num(i + 1).add(DOT "SHIFT + " RING " UNDOES");
+    t.add("PASTED TO SONG ").num(i + 1).add(GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
     p_.say(t.c_str());
 }
 
@@ -175,7 +172,7 @@ void SongMode::clearKey() {   // CLEAR removes the selected row (undoable)
     p_.engine_.holdAudio(false);
     row_ = clampi(at, 0, so.nRows > 0 ? so.nRows - 1 : 0);
     Text t;
-    t.add("ROW ").num(at + 1).add(" REMOVED" DOT "SHIFT + " RING " UNDOES");
+    t.add("ROW ").num(at + 1).add(" REMOVED" GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
     p_.say(t.c_str());
 }
 
