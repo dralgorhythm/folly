@@ -29,6 +29,7 @@ Script commands (one per line, `#` starts a comment; times are seconds):
     expect toast contains TEXT
     snap FILE.png         save the screen as a PNG
     soak ROUNDS [SECS]    the card test on the board (board/CardSoak.h), with a progress line. A TEST CARD ONLY: it writes. Ends the run on any error
+    boot                  the silicon state the hardware audit checks (docs/HARDWARE_AUDIT.md, playbook step 3): CPUFREQ_BOOST, TCM/AXI split, FP mode at boot and inside the audio interrupt, core clock
     log TEXT              print TEXT
 Fields: voices partLoad samplerLoad fxLoad seqLoad (lists, for status/profile only), loops revision nowMs mode part playing songPlaying pattern step degrade load(%) loadAvg(%) loadMax(%) overruns sdramFreeKb tilesSent presentUs toastOn toast
 """
@@ -39,7 +40,7 @@ ROOT = os.path.abspath(os.path.join(HERE, ".."))
 KEYS = "STOP PLAY REC UP ADD DOWN LEFT OK RIGHT COPY CLEAR PASTE MUTE FILL STEP FILE PART MIXER OSC1 OSC2 SUB FLT1 FLT2 GRIT AMP MOD GLOB LANE INFO SONG SHIFT".split()
 MODES = "Play Step Sound Mixer Browse ProjectM Song Fx Save Record".split()
 KNOBS = {"T1": 0, "T2": 1, "T3": 2, "T4": 3, "B1": 4, "B2": 5, "B3": 6, "B4": 7}
-MAGIC, VERSION, N_EV, STRIP_ROWS, W, H = 0x4442474D, 4, 32, 20, 960, 540
+MAGIC, VERSION, N_EV, STRIP_ROWS, W, H = 0x4442474D, 5, 32, 20, 960, 540
 PARTS = "ABCDEFG"
 EV = {"keydown": 1, "keyup": 2, "layerdown": 3, "layerup": 4, "turn": 5, "mute": 6, "solo": 7, "governor": 8, "preset": 9, "note": 10, "voices": 11, "lean": 12, "lanepart": 13, "soak": 14}
 STATUS = ["loops", "revision", "nowMs", "mode", "part", "playing", "songPlaying", "pattern", "step", "degrade", "loadLast10", "loadAvg10", "loadMax10",
@@ -238,7 +239,7 @@ class Board:
                 if time.time() > deadline:
                     raise Fail("the firmware did not capture strip %d (main loop stopped?)" % strip)
                 time.sleep(0.01)
-            px = self.ocd.dump(self.w(148), W * STRIP_ROWS * 2)
+            px = self.ocd.dump(self.w(152), W * STRIP_ROWS * 2)
             for (v,) in struct.iter_unpack("<H", px):
                 out += bytes((((v >> 11) & 31) * 255 // 31, ((v >> 5) & 63) * 255 // 63, (v & 31) * 255 // 31))
         write_png(path, bytes(out), W, H)
@@ -374,6 +375,11 @@ def run_line(bd, line, lineno, out_dir):
                     print("  soak finished clean"); break
                 if time.time() - t0 > limit:
                     raise Fail("soak: no end after %.0f s, at round %d" % (limit, w[1]))
+        elif c == "boot":   # docs/HARDWARE_AUDIT.md, playbook step 3
+            optsr2, fpdscr, isr, hz = bd.ocd.read_words(bd.w(148), 4)
+            fz = lambda v: "FZ %d DN %d" % ((v >> 24) & 1, (v >> 25) & 1)
+            print("  OPTSR2_CUR %08x: CPUFREQ_BOOST %d (550 MHz needs 1), TCM_AXI_SHARED %d (the linker assumes the 64 KB ITCM split)" % (optsr2, (optsr2 >> 2) & 1, optsr2 & 3))
+            print("  FPDSCR %08x (%s) | FPSCR in the audio interrupt %08x (%s) | core %.1f MHz" % (fpdscr, fz(fpdscr), isr, fz(isr), hz / 1e6))
         elif c == "soakstat":
             print("  soak words", bd.ocd.read_words(bd.w(136), 12))
         elif c == "log":
