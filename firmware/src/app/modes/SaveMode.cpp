@@ -1,10 +1,10 @@
 #include "app/modes/SaveMode.h"
 
+#include "app/Fmt.h"
 #include "app/Panel.h"
 
 namespace app {
 
-#define DOT " \xC2\xB7 "      // " · "
 
 static const char kSaveChars[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-.()+#'";
 
@@ -25,7 +25,7 @@ bool SaveMode::describe(const Bind& bd, int, Cell& c) {
             c.label.add("SAVE AS");
             c.value.add(replaces() ? "REPLACE" : "NEW");
             c.dis = !canReplace();
-            if (c.dis) c.disabledMsg = "NOTHING TO REPLACE" DOT "THIS SOUND WAS NOT LOADED FROM THE CARD";
+            if (c.dis) c.disabledMsg = "NOTHING TO REPLACE" GLYPH_DOT "THIS SOUND WAS NOT LOADED FROM THE CARD";
             return true;
         case B::SvTarget: {
             c.label.add("PRESET ID");
@@ -90,7 +90,7 @@ void SaveMode::initName() {
 
 void SaveMode::open() {
     if (p_.isSamplerPart(p_.ps.part)) { p_.say("SAVING A PRESET IS FOR THE SYNTH PARTS"); return; }
-    if (p_.ps.lockOn) { p_.say("CLOSE THE STEP LOCK FIRST" DOT "A PRESET IS THE PART'S OWN SOUND"); return; }
+    if (p_.ps.lockOn) { p_.say("CLOSE THE STEP LOCK FIRST" GLYPH_DOT "A PRESET IS THE PART'S OWN SOUND"); return; }
     p_.previewPending_ = -1;   // a browse preview that was about to play does not
     const int src = p_.pj_.parts[p_.ps.part].preset;
     src_ = src >= kPresetIdMin && presetExists(src) ? src : -1;
@@ -104,7 +104,7 @@ void SaveMode::open() {
     openedAt_ = p_.clock_.nowMs();
     touched_ = false;
     p_.setMode(Mode::Save);
-    p_.say("SAVE PRESET" DOT "OK SAVES" DOT "L CANCELS");
+    p_.say("SAVE PRESET" GLYPH_DOT "OK SAVES" GLYPH_DOT "L CANCELS");
 }
 
 void SaveMode::stepChar(int d) {
@@ -172,7 +172,7 @@ void SaveMode::commit() {
     record(rec);
     memcpy(rec.name, name_, (size_t)len);
     int id = -1;
-    p_.card_.busy("SAVING PRESET\xE2\x80\xA6");
+    p_.card_.busy("SAVING PRESET" GLYPH_ELLIPSIS);
     const PresetSave r = presetSave(rec, replace ? src_ : -1, id);
     armUntil_ = 0;
     switch (r) {

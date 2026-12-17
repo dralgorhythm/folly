@@ -5,6 +5,7 @@
 #include "Global.h"
 #include <nemesis/dsp/CathodeOscCore.h>
 #include <nemesis/dsp/ForkConfig.h>
+#include "app/Fmt.h"
 #include "app/Model.h"
 #include "app/SampleLib.h"
 #include "app/Services.h"
@@ -131,7 +132,7 @@ static void pickCardDrums(app::Project& pj, const app::SampleLib& lib, int first
 }
 
 bool CardExport::close(bool keep) {
-    if (keep) showBusy("CHECKING\xE2\x80\xA6");   // (all of it is read back)
+    if (keep) showBusy("CHECKING" GLYPH_ELLIPSIS);   // (all of it is read back)
     return board::card.exportClose(keep);
 }
 
@@ -157,7 +158,7 @@ class BoardServices : public app::Services {
     const char* auditionProblem() override {
         switch (auditionLoad_) {
             case board::Card::Load::Ok: return nullptr;
-            case board::Card::Load::Full: return "TOO LONG TO PREVIEW \xC2\xB7 IT CAN STILL PLAY ON A LANE";   // more than an audition buffer holds, about 12 s
+            case board::Card::Load::Full: return "TOO LONG TO PREVIEW" GLYPH_DOT "IT CAN STILL PLAY ON A LANE";   // more than an audition buffer holds, about 12 s
             case board::Card::Load::NoCard: return "NO CARD";
             default: return "THIS FILE CANNOT BE READ";
         }
@@ -203,7 +204,7 @@ class BoardServices : public app::Services {
     }
     int recKeep() override {
         if (recorder.state() != audio::Recorder::Done) return -1;
-        showBusy("SAVING\xE2\x80\xA6");
+        showBusy("SAVING" GLYPH_ELLIPSIS);
         const int n = board::card.keepRecording(*samples, recorder.frames(), (uint32_t)AUDIO_SAMPLE_RATE);
         recorder.clear();
         board::card.endLend();
@@ -232,7 +233,7 @@ class BoardServices : public app::Services {
     void wavesChanged() override { wavesDirtyAt = HAL_GetTick() + 120; if (wavesDirtyAt == 0) wavesDirtyAt = 1; }
     bool slotInfo(int slot, app::SlotInfo& out) override { return board::card.slotInfo(slot, out); }
     bool saveSlot(int slot, const app::Project& pj) override {
-        showBusy("SAVING\xE2\x80\xA6");
+        showBusy("SAVING" GLYPH_ELLIPSIS);
         const bool ok = board::card.saveSlot(slot, pj, *samples);
         if (ok) app::presetsWriteIndex();
         return ok;
@@ -243,7 +244,7 @@ class BoardServices : public app::Services {
         afterLoad(pj);
     }
     void loadFactory(int i, app::Project& pj) override {
-        showBusy("LOADING\xE2\x80\xA6");
+        showBusy("LOADING" GLYPH_ELLIPSIS);
         beforeLoad();
         app::makeFactoryProject(i, pj);
         if (i == 0 && samples->count > firstCardSample) pickCardDrums(pj, *samples, firstCardSample);
@@ -260,7 +261,7 @@ class BoardServices : public app::Services {
         // the instrument leaves the audio interrupt, which plays silence meanwhile, and the main loop drives it as fast as it goes
         audioEngine.setRenderer(nullptr);
         HAL_Delay(2);
-        showBusy("LOADING\xE2\x80\xA6");
+        showBusy("LOADING" GLYPH_ELLIPSIS);
         exporter->setMissing(board::card.ensureProjectSamples(*samples, *project));
         if (exporter->start(kind, song)) { rendering = true; return true; }
         audioEngine.setRenderer(&instrument);
@@ -309,7 +310,7 @@ static const uint8_t* songMidi(int song, uint32_t& size) {
     if (ui->exporting() || song < 0 || song >= app::kSongs) return nullptr;
     songMidiOut.used = 0;
     *scratchProject = *project;
-    showBusy("MIDI\xE2\x80\xA6");
+    showBusy("MIDI" GLYPH_ELLIPSIS);
     if (!app::writeSongMidi(*scratchProject, song, samples, songMidiOut)) return nullptr;
     size = songMidiOut.used;
     return songMidiOut.at;
@@ -542,7 +543,7 @@ int main() {
     audioEngine.setRecorder(&recorder);
     // the card's samples for the boot project: after the instrument, so the cache is sized from what SDRAM has left
     if (samples->count > firstCard) {
-        if (!bootImage.up(HAL_GetTick(), false)) showBusy("LOADING SAMPLES\xE2\x80\xA6");   // (a slow card: the picture has had its time)
+        if (!bootImage.up(HAL_GetTick(), false)) showBusy("LOADING SAMPLES" GLYPH_ELLIPSIS);   // (a slow card: the picture has had its time)
         board::card.loadProjectSamples(*samples, *project);
     }
 

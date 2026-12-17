@@ -42,7 +42,7 @@ public:
         note_.clear();
         if (!exporter_.exportStart(kind_, song_)) {
             const char* why = exporter_.exportWhy();
-            note_.add("NOT EXPORTED").add(" \xC2\xB7 ").add(why ? why : "NO CARD");
+            note_.add("NOT EXPORTED").add(GLYPH_DOT).add(why ? why : "NO CARD");
             return false;
         }
         running_ = true;
@@ -60,13 +60,13 @@ public:
         running_ = false;
         note_.clear();
         if (status_.result == EXPORT_DONE) {
-            note_.add(status_.kind == EXPORT_MIDI ? "MIDI FILE" : status_.kind == EXPORT_STEMS ? "STEMS" : "SONG").add(" SAVED \xC2\xB7 ").add(exporter_.exportWhere());
-            if (status_.missing) note_.add(" \xC2\xB7 ").num(status_.missing).add(status_.missing == 1 ? " SAMPLE MISSING" : " SAMPLES MISSING");
+            note_.add(status_.kind == EXPORT_MIDI ? "MIDI FILE" : status_.kind == EXPORT_STEMS ? "STEMS" : "SONG").add(" SAVED" GLYPH_DOT).add(exporter_.exportWhere());
+            if (status_.missing) note_.add(GLYPH_DOT).num(status_.missing).add(status_.missing == 1 ? " SAMPLE MISSING" : " SAMPLES MISSING");
         } else if (status_.result == EXPORT_STOPPED) {
             note_.add("EXPORT STOPPED");
         } else {
             const char* why = exporter_.exportWhy();
-            note_.add("EXPORT FAILED").add(" \xC2\xB7 ").add(why ? why : "CARD WRITE FAILED");
+            note_.add("EXPORT FAILED").add(GLYPH_DOT).add(why ? why : "CARD WRITE FAILED");
         }
         return Pump::Finished;
     }

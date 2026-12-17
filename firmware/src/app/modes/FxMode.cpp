@@ -1,11 +1,10 @@
 #include "app/modes/FxMode.h"
 
+#include "app/Fmt.h"
 #include "app/Panel.h"
 
 namespace app {
 
-#define DOT " \xC2\xB7 "      // " · "
-#define RING "\xE2\x97\x8B"  // "○", the CLEAR key as it is printed
 
 void FxMode::bindings(Bind b[8]) const {
     if (view_ == FX_SENDS) { setBind(b, 0, B::FxPart); for (int i = 0; i < kSendsUsed; ++i) setBind(b, 1 + i, B::FxParam, i); return; }
@@ -45,12 +44,12 @@ bool FxMode::describe(const Bind& bd, int, Cell& c) {
             c.bar = d.list ? (d.nList > 1 ? (float)v / (float)(d.nList - 1) : 0.0f) : v / 127.0f;
             if (view_ == FX_AMP) c.col = kPartHex[fp];
             c.lock = locked;
-            if (lk && lkey < 0) { c.dis = true; c.disabledMsg = "ONLY SENDS AND AMP KNOBS CAN BE LOCKED" DOT "THE REST IS SHARED"; }   // a lock holds only a part's sends and amp knobs
-            if (lk && view_ == FX_AMP && vals[0] == 0) { c.dis = true; c.disabledMsg = "THE AMP IS OFF" DOT "SET ITS MODEL FIRST"; }    // an amp that is off has nothing to lock
+            if (lk && lkey < 0) { c.dis = true; c.disabledMsg = "ONLY SENDS AND AMP KNOBS CAN BE LOCKED" GLYPH_DOT "THE REST IS SHARED"; }   // a lock holds only a part's sends and amp knobs
+            if (lk && view_ == FX_AMP && vals[0] == 0) { c.dis = true; c.disabledMsg = "THE AMP IS OFF" GLYPH_DOT "SET ITS MODEL FIRST"; }    // an amp that is off has nothing to lock
             // the delay's TIME only counts when MODE is FREE: otherwise the tempo sets it (turning it says why nothing happens)
             if (view_ == FX_DELAY && bd.arg == 1 && vals[0] != 0) {
                 c.dis = true;
-                c.disabledMsg = "TIME FOLLOWS THE TEMPO" DOT "SET MODE TO FREE TO USE IT";
+                c.disabledMsg = "TIME FOLLOWS THE TEMPO" GLYPH_DOT "SET MODE TO FREE TO USE IT";
                 c.value.clear();
                 c.value.fixed(delayMs(vals[0], vals[1], pj.bpm), 0).add(" ms");
             }
@@ -81,7 +80,7 @@ bool FxMode::apply(const Bind& bd, int d) {
                 const bool first = !lk->hasLock((uint8_t)lkey);
                 const int val = lk->lockValue((uint8_t)lkey, base[arg]);
                 if (!lk->setLock((uint8_t)lkey, (int16_t)clampi(val + step, 0, hi))) p_.say("A STEP HOLDS 8 LOCKS");
-                else if (first && view_ == FX_SENDS && !sendUsedElsewhere(arg)) p_.say("NOTHING ELSE SENDS TO THIS EFFECT" DOT "ITS CPU IS NOT IN THE BUDGET");
+                else if (first && view_ == FX_SENDS && !sendUsedElsewhere(arg)) p_.say("NOTHING ELSE SENDS TO THIS EFFECT" GLYPH_DOT "ITS CPU IS NOT IN THE BUDGET");
                 p_.ps.lockEdited = true;
                 return true;
             }
@@ -161,7 +160,7 @@ void FxMode::reset() {
     Text t;
     t.add(fxViewName(view_));
     if (view_ == FX_AMP || view_ == FX_SENDS) t.add(" PART ").add(kPartName[p_.ps.part]);
-    t.add(" BACK TO DEFAULTS" DOT "SHIFT + " RING " UNDOES");
+    t.add(" BACK TO DEFAULTS" GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
     p_.say(t.c_str());
 }
 

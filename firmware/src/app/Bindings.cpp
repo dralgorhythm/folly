@@ -3,6 +3,7 @@
 #include <type_traits>
 
 #include "app/CostBridge.h"
+#include "app/Fmt.h"
 #include "app/MidiMap.h"
 
 // The field bindings: the knobs that turn one number of the project, a lane or a step between two limits (Binding.h). Each row says the label, where the
@@ -12,7 +13,6 @@ namespace app {
 
 static const char* const kPrio[4] = {"LOW", "MID", "HIGH", "KEEP"};
 static const char* const kRecChannels[3] = {"L+R", "LEFT", "RIGHT"};
-static const char kDash[] = "\xE2\x80\x93";   // "–"
 
 // Does the Fld tag `f` agree with the field type `T` the row points at (size + signedness)? Bool and U8 are both one unsigned byte: the Bool
 // vs U8 distinction is the row's to make (a turn right is "on"), so only the storage is checked here.
@@ -169,7 +169,7 @@ void bindDescribe(const BindDesc& e, const BindCtx& x, Cell& c) {
         if (e.flags & BF_PART) { c.label.add(kPartName[x.arg]); c.col = kPartHex[x.arg]; }
     }
     const void* p = e.ref(x);
-    if (!p) { c.value.add(kDash); c.dis = true; return; }   // (nothing to turn: a song with no rows)
+    if (!p) { c.value.add(GLYPH_ENDASH); c.dis = true; return; }   // (nothing to turn: a song with no rows)
     const int v = load(e.type, p);
     if (e.show) e.show(x, v, c);
     else if (e.flags & BF_SGN) c.value.sgn(v);

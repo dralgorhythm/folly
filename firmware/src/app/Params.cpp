@@ -2,6 +2,7 @@
 
 #include <math.h>
 
+#include "app/Fmt.h"
 #include "app/PresetFile.h"
 #include "app/SampleLib.h"
 #include "app/WaveLib.h"
@@ -100,7 +101,7 @@ void formatParam(Text& out, int page, int param, int v, const SampleLib* lib) {
         case Unit::Oct: out.sgn(v).add(" oct"); return;
         case Unit::Semi: out.sgn(v).add(" st"); return;
         case Unit::Cents: out.sgn(v).add(" ct"); return;
-        case Unit::Bend: out.add("\xC2\xB1").num(v).add(" st"); return;   // ±
+        case Unit::Bend: out.add(GLYPH_PLUSMINUS).num(v).add(" st"); return;   // ±
         case Unit::Bits: out.num(v).add(" bit"); return;
         case Unit::Rate: out.fixed(1 + (v / 127.0) * 43.1, 1).add(" kHz"); return;
         case Unit::LfoRate: out.fixed(0.2 + (v / 127.0) * 12, 1).add(" Hz"); return;
