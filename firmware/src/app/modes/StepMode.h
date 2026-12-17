@@ -15,7 +15,7 @@ namespace app {
 // ROOT, LENGTH and HITS (shared with PLAY) and the sample knobs' FOLDER stay in Ui's switches.
 class StepMode final : public ModeController {
    public:
-    explicit StepMode(Ui& ui) : ui_(ui) {}
+    explicit StepMode(Panel& p) : p_(p) {}
 
     void bindings(Bind out[8]) const override;
     bool describe(const Bind& b, int i, Cell& c) override;
@@ -28,7 +28,7 @@ class StepMode final : public ModeController {
     int sub() const { return sub_; }   // 0 note data; 1 chord and arp (a sampler lane: the sample per step); 2 the tracker
 
     // ---- the tracker
-    int row() const { return row_; }                  // the cursor's row. Its step is Ui::cursor(): a lane shorter than the row repeats
+    int row() const { return row_; }                  // the cursor's row. Its step is PanelState::cursor: a lane shorter than the row repeats
     bool popover() const { return pop_; }             // (Ui::popover adds that the tracker is on screen)
     int stop() const { return stop_; }                // the last move would have left +-24 semitones: +1 above, -1 below, else 0
     bool scale() const { return scale_; }             // IN SCALE as asked for (Ui::inScale adds that the project has a scale and the lane is not a sampler's)
@@ -42,6 +42,8 @@ class StepMode final : public ModeController {
     void touch(const Bind& bd);                                 // a knob is about to edit the cursor's step
 
    private:
+    bool trackerOn() const;                           // this mode is on its tracker view (what Ui::tracker answers for the panel)
+    bool inScaleNow() const;                           // IN SCALE as it bites: asked for, a scale set, and not a sampler lane (Ui::inScale)
     void enter();                                     // STEP pressed into the view: the row of the step the editor was on
     bool trackerKey(Key k);                           // false: the key does what it does elsewhere
     void move(int d, bool octave);
@@ -50,7 +52,7 @@ class StepMode final : public ModeController {
     void snap(const char* label, bool fresh);
     Step& begin();
 
-    Ui& ui_;
+    Panel& p_;
     int sub_ = 0;
     int row_ = 0, popRow_ = 0, popLane_ = 0, popPat_ = 0;   // the tracker's cursor row, and the cell the popover belongs to
     bool pop_ = false, okDown_ = false, okUsed_ = false;    // OK is a tap when it comes up with nothing done while it was down

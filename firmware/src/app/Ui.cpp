@@ -17,56 +17,6 @@ constexpr uint32_t kHomeHoldMs = 600, kHoldMs = 350, kDoubleClearMs = 650, kClea
 // ---------------------------------------------------------------------------------------------------------------------------------
 // small helpers
 
-void Ui::say(const char* msg) {
-    toasts_.say(msg, clock_.nowMs());
-    dirty();
-}
-
-int Ui::curLaneIndex() const {
-    const Pattern& p = pattern();
-    if (p.lanes[sel_].part == part_) return sel_;
-    for (int i = 0; i < kLanes; ++i) if (p.lanes[i].part == part_) return i;
-    return sel_;
-}
-
-bool Ui::partHasLane(int part) const {
-    for (int i = 0; i < kLanes; ++i) if (pattern().lanes[i].part == part) return true;
-    return false;
-}
-
-bool Ui::pageExists(int page) const {
-    if (isSamplerPart(part_)) return page == PG_GLOB || (lanePageIndex(page) >= 0 && partHasLane(part_));   // a sampler's pages are its lane's
-    return page < kSynthPages;
-}
-
-int16_t& Ui::pageValue(int page, int param) {
-    if (isSamplerPart(part_) && page != PG_GLOB) return pj_.patterns[tp_.pat].lanes[curLaneIndex()].smpParam(page, param);
-    return pj_.parts[part_].pages[page][param];
-}
-
-int Ui::shownValue(int page, int param) {
-    if (Step* lk = lockStep()) {
-        const uint8_t key = lockKey(page, param);
-        if (lk->hasLock(key)) return lk->lockValue(key, 0);
-    }
-    return pageValue(page, param);
-}
-
-int Ui::paramMax(int page, int param) const {
-    const ParamDef& p = pageDef(page).p[param];
-    if (page == PG_MOD && param == 2 && isSamplerPart(part_)) return 2;   // (LFO DEST: a sample has no phase distortion to move)
-    return p.unit == Unit::Sample ? (lib_.count > 0 ? lib_.count - 1 : 0) : p.max;
-}
-int Ui::paramMin(int page, int param) const { return pageDef(page).p[param].min; }
-
-Step* Ui::lockStep() { return lockOn_ && lockPat_ == tp_.pat ? &pattern().lanes[lockLane_].st[lockIdx_] : nullptr; }
-
-double Ui::songBars(const Song& s) const {
-    double b = 0;
-    for (int i = 0; i < s.nRows; ++i) b += (double)s.rows[i].rep * patLen(pj_.patterns[s.rows[i].pat]) / 16.0;
-    return b;
-}
-
 const Ladder& Ui::ladder() {
     // the mockup rebuilds its ladder when the cost-relevant settings change (a JSON signature of the part descriptions)
     uint32_t h = 2166136261u;
@@ -100,8 +50,8 @@ void Ui::settle() {
     fixPage();
     stepMode_.fix();
     fixSongRow();
-    if (held_.on && held_.idx >= lane().n) held_.on = false;
-    if (lockOn_ && (lockPat_ != tp_.pat || lockIdx_ >= pattern().lanes[lockLane_].n)) lockOn_ = false;
+    if (ps.held.on && ps.held.idx >= lane().n) ps.held.off();
+    if (ps.lockOn && (ps.lockPat != tp_.pat || ps.lockIdx >= pattern().lanes[ps.lockLane].n)) ps.closeLock();
     fxMode_.fix();
     if (tp_.songPlaying) {   // a song replaced or undone while it plays (paste, undo): its position stays inside it
         const int rows = pj_.songs[tp_.songIdx].nRows;
@@ -120,7 +70,7 @@ void Ui::settle() {
 
 // The controller of the mode on screen: the one place that says which controller each mode has (a new mode is one more line here)
 ModeController& Ui::controller() {
-    switch (mode_) {
+    switch (ps.mode) {
         case Mode::Play: return playMode_;
         case Mode::Song: return songMode_;
         case Mode::ProjectM: return projectMode_;
@@ -140,10 +90,10 @@ const ModeController& Ui::controller() const { return const_cast<Ui*>(this)->con
 void Ui::bindings(Bind b[8]) const {
     for (int i = 0; i < 8; ++i) b[i] = Bind();
     controller().bindings(b);
-    if (!shift_) return;
+    if (!ps.shift) return;
     const bool smp = isSamplerPart(lane().part);
     for (int i = 0; i < 8; ++i) {   // SHIFT is the panel's coarse turn: on a sample knob that is a folder
-        const int knob = b[i].id == B::Root && smp ? PickLane : b[i].id == B::StepSample ? PickStep : b[i].id == B::Param && page_ == PG_SMP && b[i].arg == 0 ? PickPage : -1;
+        const int knob = b[i].id == B::Root && smp ? PickLane : b[i].id == B::StepSample ? PickStep : b[i].id == B::Param && ps.page == PG_SMP && b[i].arg == 0 ? PickPage : -1;
         if (knob >= 0) { b[i].id = B::Folder; b[i].arg = (int8_t)knob; }
     }
 }
@@ -152,7 +102,7 @@ void Ui::bindings(Bind b[8]) const {
 BindCtx Ui::bindCtx(const Bind& bd) {
     Lane& ln = lane();
     const int midiLane = projectMode_.midiLane();
-    return BindCtx{pj_, ln, ln.st[cursor_], song(), recSess_.settings(), pattern().lanes[midiLane], midiLane, songMode_.row(), bd.arg};
+    return BindCtx{pj_, ln, ln.st[ps.cursor], song(), recSess_.settings(), pattern().lanes[midiLane], midiLane, songMode_.row(), bd.arg};
 }
 
 void Ui::describe(const Bind& bd, int i, Cell& c) {
@@ -189,7 +139,7 @@ void Ui::describe(const Bind& bd, int i, Cell& c) {
 // what every cell gets, whoever filled it
 void Ui::finishCell(int i, Cell& c) const {
     const Lane& ln = lane();
-    if (tracker() && i != 3 && !trig(ln, cursor_, false)) c.idle = true;   // an empty step's knobs: the first turn puts the last note on it
+    if (tracker() && i != 3 && !trig(ln, ps.cursor, false)) c.idle = true;   // an empty step's knobs: the first turn puts the last note on it
     // the corner tag: INFO on a read-only cell, LOCK on a locked one, a cost badge, else the knob's name
     if (c.ro) { c.tag.clear(); c.tag.add("INFO"); c.costTag = false; }
     else if (c.lock) { c.tag.clear(); c.tag.add("LOCK"); c.costTag = false; }
@@ -290,10 +240,10 @@ void Ui::turn(int enc, int detents) {
     Cell c;
     describe(b[enc], enc, c);
     if (c.dis) {
-        if (mode_ == Mode::Fx && fxMode_.view() == FX_DELAY && b[enc].arg == 1) say("TIME FOLLOWS THE TEMPO" DOT "SET MODE TO FREE TO USE IT");
+        if (ps.mode == Mode::Fx && fxMode_.view() == FX_DELAY && b[enc].arg == 1) say("TIME FOLLOWS THE TEMPO" DOT "SET MODE TO FREE TO USE IT");
         if (b[enc].id == B::SvMode) say("NOTHING TO REPLACE" DOT "THIS SOUND WAS NOT LOADED FROM THE CARD");
         if (b[enc].id == B::TrInScale) say("SET A KEY AND SCALE ON THE PROJECT SCREEN FIRST");
-        if (mode_ == Mode::Fx && lockOn_) {
+        if (ps.mode == Mode::Fx && ps.lockOn) {
             if (b[enc].id == B::FxPart) say("A STEP LOCK IS FOR THE LANE'S OWN PART");
             else if (b[enc].id == B::FxParam && fxLockKey(fxMode_.view(), b[enc].arg) < 0) say("ONLY SENDS AND AMP KNOBS CAN BE LOCKED" DOT "THE REST IS SHARED");
             else if (b[enc].id == B::FxParam) say("THE AMP IS OFF" DOT "SET ITS MODEL FIRST");
@@ -307,15 +257,15 @@ void Ui::turn(int enc, int detents) {
         say(t.c_str());
         return;
     }
-    if (mode_ == Mode::Save) saveMode_.touch();
-    const int coarse = shift_ ? 6 : 1;
+    if (ps.mode == Mode::Save) saveMode_.touch();
+    const int coarse = ps.shift ? 6 : 1;
     // hold + turn: edits the held step, never toggles it; an open lock moves to it first, so the turn goes into the held step's lock
-    if (held_.on && (mode_ == Mode::Step || ((mode_ == Mode::Sound || mode_ == Mode::Fx) && lockOn_))) {
-        if (!held_.edited) {
-            cursor_ = held_.idx;
-            if (lockOn_) { lockPat_ = tp_.pat; lockLane_ = sel_; lockIdx_ = held_.idx; }
+    if (ps.held.on && (ps.mode == Mode::Step || ((ps.mode == Mode::Sound || ps.mode == Mode::Fx) && ps.lockOn))) {
+        if (!ps.held.edited) {
+            ps.cursor = ps.held.idx;
+            if (ps.lockOn) ps.moveLock(tp_.pat, ps.sel, ps.held.idx);
         }
-        held_.edited = true;
+        ps.held.edited = true;
     }
     if (tracker()) stepMode_.touch(b[enc]);
     apply(b[enc], detents * coarse);
@@ -326,37 +276,37 @@ void Ui::turn(int enc, int detents) {
 // navigation
 
 void Ui::setMode(Mode m, int page) {
-    if (mode_ == Mode::Record && m != Mode::Record) recordMode_.leave();
-    if (m != Mode::Sound && m != Mode::Step && m != Mode::Fx) lockOn_ = false;
-    const bool same = m == mode_ && (page < 0 || page == page_);
-    if (!same && !(mode_ == Mode::Sound && m == Mode::Sound)) { backMode_ = mode_; backPage_ = page_; }
-    if (m == Mode::Play) { backMode_ = Mode::Play; backPage_ = page_; }
-    mode_ = m;
-    if (page >= 0) page_ = page;
+    if (ps.mode == Mode::Record && m != Mode::Record) recordMode_.leave();
+    if (m != Mode::Sound && m != Mode::Step && m != Mode::Fx) ps.closeLock();
+    const bool same = m == ps.mode && (page < 0 || page == ps.page);
+    if (!same && !(ps.mode == Mode::Sound && m == Mode::Sound)) { ps.backMode = ps.mode; ps.backPage = ps.page; }
+    if (m == Mode::Play) { ps.backMode = Mode::Play; ps.backPage = ps.page; }
+    ps.mode = m;
+    if (page >= 0) ps.page = page;
     dirty();
 }
 
 void Ui::goBack() {
-    if (mode_ == Mode::Play) { say("ALREADY ON THE MAIN SCREEN"); return; }
+    if (ps.mode == Mode::Play) { say("ALREADY ON THE MAIN SCREEN"); return; }
     Mode bm = Mode::Play;
-    int bp = page_;
-    if (backMode_ != mode_) { bm = backMode_; bp = backPage_; }
-    if (bm != Mode::Sound && bm != Mode::Step && bm != Mode::Fx) lockOn_ = false;
-    if (mode_ == Mode::Record && bm != Mode::Record) recordMode_.leave();
-    mode_ = bm;
-    page_ = bp;
-    backMode_ = Mode::Play;
-    backPage_ = page_;
-    if (mode_ == Mode::Record) {   // back on the REC screen: its input was closed on the way out
+    int bp = ps.page;
+    if (ps.backMode != ps.mode) { bm = ps.backMode; bp = ps.backPage; }
+    if (bm != Mode::Sound && bm != Mode::Step && bm != Mode::Fx) ps.closeLock();
+    if (ps.mode == Mode::Record && bm != Mode::Record) recordMode_.leave();
+    ps.mode = bm;
+    ps.page = bp;
+    ps.backMode = Mode::Play;
+    ps.backPage = ps.page;
+    if (ps.mode == Mode::Record) {   // back on the REC screen: its input was closed on the way out
         recSess_.open();
     }
     dirty();
 }
 
 void Ui::selectLane(int i) {
-    if (lockOn_ && lockLane_ != i) lockOn_ = false;
-    sel_ = i;
-    part_ = lane().part;
+    if (ps.lockOn && ps.lockLane != i) ps.closeLock();
+    ps.sel = i;
+    ps.part = lane().part;
     fixPage();
     dirty();
 }
@@ -364,24 +314,24 @@ void Ui::selectLane(int i) {
 void Ui::fixPage() {
     const Lane& l = lane();
     const int pages = (l.n + 7) / 8 > 1 ? (l.n + 7) / 8 : 1;
-    if (stepPage_ > pages - 1) stepPage_ = pages - 1;
-    if (cursor_ > l.n - 1) cursor_ = l.n - 1;
+    if (ps.stepPage > pages - 1) ps.stepPage = pages - 1;
+    if (ps.cursor > l.n - 1) ps.cursor = l.n - 1;
 }
 
 void Ui::ensurePage() {
-    if (mode_ != Mode::Sound || pageExists(page_)) return;
-    if (isSamplerPart(part_) && !partHasLane(part_)) page_ = PG_GLOB;
-    else if (isSamplerPart(part_)) {
-        switch (page_) {
-            case PG_OSC1: case PG_OSC2: case PG_SUB: page_ = PG_SMP; break;
-            case PG_FLT1: case PG_FLT2: page_ = PG_SFLT; break;
-            default: page_ = PG_SAMP; break;
+    if (ps.mode != Mode::Sound || pageExists(ps.page)) return;
+    if (isSamplerPart(ps.part) && !partHasLane(ps.part)) ps.page = PG_GLOB;
+    else if (isSamplerPart(ps.part)) {
+        switch (ps.page) {
+            case PG_OSC1: case PG_OSC2: case PG_SUB: ps.page = PG_SMP; break;
+            case PG_FLT1: case PG_FLT2: ps.page = PG_SFLT; break;
+            default: ps.page = PG_SAMP; break;
         }
     } else {
-        switch (page_) {
-            case PG_SMP: page_ = PG_OSC1; break;
-            case PG_SFLT: page_ = PG_FLT1; break;
-            default: page_ = PG_AMP; break;
+        switch (ps.page) {
+            case PG_SMP: ps.page = PG_OSC1; break;
+            case PG_SFLT: ps.page = PG_FLT1; break;
+            default: ps.page = PG_AMP; break;
         }
     }
 }
@@ -389,7 +339,7 @@ void Ui::ensurePage() {
 void Ui::selectPattern(int p) {
     p = clampi(p, 0, kPatterns - 1);
     if (tp_.songPlaying) { say("THE SONG CHOOSES THE PATTERN" DOT "STOP IT FIRST"); return; }
-    lockOn_ = false;
+    ps.closeLock();
     if (tp_.playing) {
         tp_.nextPat = (int8_t)(p == tp_.pat ? -1 : p);
         Text t;
@@ -405,6 +355,8 @@ void Ui::selectPattern(int p) {
     dirty();
 }
 
+void Ui::openSaveMode() { saveMode_.open(); }
+
 // ---------------------------------------------------------------------------------------------------------------------------------
 // transport
 
@@ -412,7 +364,7 @@ void Ui::start() {
     if (tp_.playing) return;
     if (tp_.clockExt) say(pj_.parts[0].pages[PG_GLOB][4] == 1 ? "WAITING FOR THE MIDI CLOCK" : "WAITING FOR THE SYNC INPUT");
     tp_.pstep = 0;
-    if (mode_ == Mode::Song) {   // PLAY on the SONG screen plays the song from the selected row
+    if (ps.mode == Mode::Song) {   // PLAY on the SONG screen plays the song from the selected row
         Song& so = song();
         if (!so.nRows) { say("THIS SONG IS EMPTY" DOT DISC " ADDS A ROW"); return; }
         const int r = clampi(songMode_.row(), 0, so.nRows - 1);
@@ -422,7 +374,7 @@ void Ui::start() {
         tp_.pat = so.rows[r].pat;
         tp_.nextPat = -1;
         tp_.songPlaying = 1;
-        lockOn_ = false;
+        ps.closeLock();
     } else {
         tp_.songPlaying = 0;
     }
@@ -457,11 +409,11 @@ void Ui::keyDown(Key k) {
     if (k != Key::Clear) deleteAsked_ = -1;
     if (k == Key::Lane) { laneDown_ = true; laneDownAt_ = clock_.nowMs(); }
     switch (k) {
-        case Key::Shift: shift_ = true; dirty(); return;
+        case Key::Shift: ps.shift = true; dirty(); return;
         case Key::Fill: tp_.fill = 1; say("FILL"); return;   // momentary: a fill while held
         case Key::Rec:
             if (!recorder_.recAvailable()) { say("RECORDING IS ON THE DRUMBOY ITSELF"); return; }
-            if (mode_ != Mode::Record) { setMode(Mode::Record); recSess_.open(); say("REC STARTS, OK KEEPS, " RING " DROPS"); return; }
+            if (ps.mode != Mode::Record) { setMode(Mode::Record); recSess_.open(); say("REC STARTS, OK KEEPS, " RING " DROPS"); return; }
             recordMode_.key(k);
             return;
         case Key::Count: return;
@@ -473,7 +425,7 @@ void Ui::keyUp(Key k) {
     if (k == Key::Lane) laneDown_ = false;
     if (k == Key::Ok) stepMode_.okUp();
     if (k == Key::Clear) clearDown_ = false;
-    if (k == Key::Shift) { shift_ = false; dirty(); }
+    if (k == Key::Shift) { ps.shift = false; dirty(); }
     if (k == Key::Fill && tp_.fill) { tp_.fill = 0; dirty(); }
 }
 
@@ -491,7 +443,7 @@ void Ui::pressKey(Key k) {
         }
         case Key::Stop: stop(); tp_.shownStep = -1; dirty(); break;
         case Key::StepK: setMode(Mode::Step); break;   // (in STEP: StepMode::key)
-        case Key::Lane: if (shift_) setMode(Mode::Play); else goBack(); break;
+        case Key::Lane: if (ps.shift) setMode(Mode::Play); else goBack(); break;
         case Key::File:
             browseMode_.open();   // (in BROWSE: BrowseMode::key goes back)
             setMode(Mode::Browse);
@@ -504,11 +456,11 @@ void Ui::pressKey(Key k) {
             fxMode_.entered();
             break;
         case Key::PartK: {
-            part_ = (part_ + 1) % kParts;
-            for (int i = 0; i < kLanes; ++i) if (pattern().lanes[i].part == part_) { sel_ = i; break; }
+            ps.part = (ps.part + 1) % kParts;
+            for (int i = 0; i < kLanes; ++i) if (pattern().lanes[i].part == ps.part) { ps.sel = i; break; }
             fixPage();
             Text t;
-            t.add("PART ").add(kPartName[part_]);
+            t.add("PART ").add(kPartName[ps.part]);
             say(t.c_str());
             break;
         }
@@ -520,29 +472,29 @@ void Ui::pressKey(Key k) {
                 {Key::Amp, PG_AMP, PG_SAMP, "AMP"}, {Key::ModK, PG_MOD, PG_MOD, "MOD"}, {Key::Glob, PG_GLOB, PG_GLOB, "GLOBAL"}};
             for (const auto& sk : kSoundKeys) {
                 if (sk.k != k) continue;
-                const int target = isSamplerPart(part_) ? sk.sampler : sk.synth;
+                const int target = isSamplerPart(ps.part) ? sk.sampler : sk.synth;
                 if (target < 0) {
                     Text t;
                     t.add(sk.name).add(": NOT ON A SAMPLER PART");
                     say(t.c_str());
                     break;
                 }
-                if (isSamplerPart(part_) && target != PG_GLOB && !partHasLane(part_)) { say("NO LANE PLAYS THIS PART: GIVE IT ONE WITH PLAYED BY"); break; }
+                if (isSamplerPart(ps.part) && target != PG_GLOB && !partHasLane(ps.part)) { say("NO LANE PLAYS THIS PART: GIVE IT ONE WITH PLAYED BY"); break; }
                 if (soundMode_.pageKey(target)) break;   // the SLICE key again: the slices one by one
-                if (mode_ == Mode::Sound && page_ == target) { goBack(); break; }   // pressing the page you are on goes back
+                if (ps.mode == Mode::Sound && ps.page == target) { goBack(); break; }   // pressing the page you are on goes back
                 setMode(Mode::Sound, target);
                 break;
             }
             break;
         }
         // on a screen with a list (SONG rows, BROWSE, FX views, PROJECT card slots) the mode takes up/down; elsewhere they pick a lane
-        case Key::Up: selectLane((sel_ + 9) % kLanes); break;
-        case Key::Down: selectLane((sel_ + 1) % kLanes); break;
+        case Key::Up: selectLane((ps.sel + 9) % kLanes); break;
+        case Key::Down: selectLane((ps.sel + 1) % kLanes); break;
         case Key::Add: addKey(); break;
         case Key::Mute: {
             ln.mute = !ln.mute;
             Text t;
-            t.add("LANE ").num(sel_ + 1).add(ln.mute ? " MUTED" : " ON");
+            t.add("LANE ").num(ps.sel + 1).add(ln.mute ? " MUTED" : " ON");
             say(t.c_str());
             break;
         }
@@ -563,9 +515,9 @@ bool Ui::debugLoadPreset(int part, int id) {
     if (part < 0 || part >= kParts || isSampler(pj_, part)) return false;
     for (int l = 0; l < kLanes; ++l)
         if (pattern().lanes[l].part == part) { selectLane(l); break; }
-    part_ = part;   // (a part no lane plays: selecting a lane did not get there)
-    if (mode_ == Mode::Record) recordMode_.leave();
-    mode_ = Mode::Browse;
+    ps.part = part;   // (a part no lane plays: selecting a lane did not get there)
+    if (ps.mode == Mode::Record) recordMode_.leave();
+    ps.mode = Mode::Browse;
     browseMode_.setCat(0);
     settle();
     int row = -1;
@@ -592,12 +544,12 @@ void Ui::addKey() {
 
 void Ui::copyKey() {
     Text t;
-    if (shift_) {   // SHIFT + C: the whole pattern
+    if (ps.shift) {   // SHIFT + C: the whole pattern
         clip_.putPattern(pattern());
         t.add("PATTERN P").num(tp_.pat + 1).add(" COPIED");
     } else {
         clip_.putLane(lane());
-        t.add("LANE ").num(sel_ + 1).add(" COPIED");
+        t.add("LANE ").num(ps.sel + 1).add(" COPIED");
     }
     say(t.c_str());
 }
@@ -605,7 +557,7 @@ void Ui::copyKey() {
 void Ui::pasteKey() {
     Text t;
     Str<40> lab;
-    if (shift_) {   // SHIFT + P: the whole pattern (also into another project)
+    if (ps.shift) {   // SHIFT + P: the whole pattern (also into another project)
         if (!clip_.hasPattern()) { say("NO PATTERN COPIED" DOT "SHIFT + C COPIES ONE"); return; }
         const int i = tp_.pat;
         lab.add("PASTE ON P").num(i + 1);
@@ -618,22 +570,22 @@ void Ui::pasteKey() {
     if (!clip_.hasLane()) { say("NOTHING COPIED"); return; }
     Lane& ln = lane();
     const uint8_t keep = ln.part;
-    lab.add("PASTE ON LANE ").num(sel_ + 1);
-    undo_.laneSnap(lab.c_str(), tp_.pat, sel_, ln);
+    lab.add("PASTE ON LANE ").num(ps.sel + 1);
+    undo_.laneSnap(lab.c_str(), tp_.pat, ps.sel, ln);
     ln = clip_.lane();
     ln.part = keep;
-    t.add("PASTED TO LANE ").num(sel_ + 1).add(DOT "SHIFT + " RING " UNDOES");
+    t.add("PASTED TO LANE ").num(ps.sel + 1).add(DOT "SHIFT + " RING " UNDOES");
     say(t.c_str());
 }
 
 void Ui::clearKey() {
-    if (shift_) { undo(); return; }   // SHIFT + CLEAR = undo
+    if (ps.shift) { undo(); return; }   // SHIFT + CLEAR = undo
     Text t;
-    if (lockOn_) {
+    if (ps.lockOn) {
         Step* s = lockStep();
         const int n = s->nLocks;
         s->clearLocks();
-        if (n) t.add("STEP ").num(lockIdx_ + 1).add(": ").num(n).add(n > 1 ? " LOCKS CLEARED" : " LOCK CLEARED");
+        if (n) t.add("STEP ").num(ps.lockIdx + 1).add(": ").num(n).add(n > 1 ? " LOCKS CLEARED" : " LOCK CLEARED");
         else t.add("NO LOCKS ON THIS STEP");
         say(t.c_str());
         return;
@@ -641,25 +593,25 @@ void Ui::clearKey() {
     if (tracker()) { stepMode_.clear(); return; }
     Lane& ln = lane();
     const uint32_t now = clock_.nowMs();
-    clearDown_ = (mode_ == Mode::Play || mode_ == Mode::Step) && !held_.on && !laneDown_;   // the hold: where the lanes are on show, with no other key down
+    clearDown_ = (ps.mode == Mode::Play || ps.mode == Mode::Step) && !ps.held.on && !laneDown_;   // the hold: where the lanes are on show, with no other key down
     clearDownAt_ = now;
     clearFrom_.kind = UndoStack::Kind::None;
     clearFrom_.pat = (uint8_t)tp_.pat;
     if (!laneHasContent(ln)) {   // nothing to take, so the undo stays: after a hold it is the whole pattern
-        t.add("LANE ").num(sel_ + 1).add(" IS EMPTY");
+        t.add("LANE ").num(ps.sel + 1).add(" IS EMPTY");
         say(t.c_str());
         return;
     }
-    const bool sameLane = undo_.laneClearOf(tp_.pat, sel_);
+    const bool sameLane = undo_.laneClearOf(tp_.pat, ps.sel);
     const bool second = hasClearPress_ && now - lastClear_ < kDoubleClearMs;
     // one undo must bring back what was there before the FIRST press of a double press
-    if (!(second && sameLane)) undo_.laneClear(tp_.pat, sel_, ln);
+    if (!(second && sameLane)) undo_.laneClear(tp_.pat, ps.sel, ln);
     Str<40> label;
     if (second) {
-        label.add("LANE ").num(sel_ + 1).add(" EMPTIED");
+        label.add("LANE ").num(ps.sel + 1).add(" EMPTIED");
         ln.eu = 0;
         for (Step& s : ln.st) s.ov = 0;
-        t.add("LANE ").num(sel_ + 1).add(" EMPTY" DOT "SHIFT + " RING " UNDOES");
+        t.add("LANE ").num(ps.sel + 1).add(" EMPTY" DOT "SHIFT + " RING " UNDOES");
     } else {
         label.add("EDITS CLEARED");
         for (Step& s : ln.st) s.ov = 0;
@@ -764,7 +716,7 @@ void Ui::loaded() {
     browser_.forget();
     engine_.stopAllSound();
     tp_.nextPat = -1;
-    lockOn_ = false;
+    ps.closeLock();
     if (tp_.songIdx >= kSongs) tp_.songIdx = 0;
     songMode_.reset();
     ensurePage();
@@ -901,7 +853,7 @@ void Ui::undo() {
             browser_.forget();
             loadedSlot_ = u.i8a;
             tp_.nextPat = -1;
-            lockOn_ = false;
+            ps.closeLock();
             songMode_.reset();
             ensurePage();
             fixPage();
@@ -928,20 +880,20 @@ void Ui::undo() {
 // the bottom keys
 
 void Ui::pressLayer(int i) {
-    if (shift_ && mode_ == Mode::Play) { selectPattern(i); return; }   // SHIFT + key 1-10: pattern 1-10
-    if (mode_ == Mode::Step) {
+    if (ps.shift && ps.mode == Mode::Play) { selectPattern(i); return; }   // SHIFT + key 1-10: pattern 1-10
+    if (ps.mode == Mode::Step) {
         Lane& ln = lane();
-        if (i == 8) { stepPage_ = stepPage_ > 0 ? stepPage_ - 1 : 0; cursor_ = stepPage_ * 8; dirty(); return; }
+        if (i == 8) { ps.stepPage = ps.stepPage > 0 ? ps.stepPage - 1 : 0; ps.cursor = ps.stepPage * 8; dirty(); return; }
         if (i == 9) {
             const int last = (ln.n + 7) / 8 - 1;
-            stepPage_ = stepPage_ + 1 < last ? stepPage_ + 1 : last;
-            cursor_ = stepPage_ * 8;
+            ps.stepPage = ps.stepPage + 1 < last ? ps.stepPage + 1 : last;
+            ps.cursor = ps.stepPage * 8;
             dirty();
             return;
         }
-        const int idx = stepPage_ * 8 + i;
+        const int idx = ps.stepPage * 8 + i;
         if (idx >= ln.n) return;
-        cursor_ = idx;
+        ps.cursor = idx;
         ln.st[idx].ov = !ln.st[idx].ov;
         dirty();
     } else selectLane(i);
@@ -952,53 +904,43 @@ void Ui::layerDown(int i) {
     settle();
     clearDown_ = false;
     deleteAsked_ = -1;
-    if (mode_ == Mode::Save) return;
+    if (ps.mode == Mode::Save) return;
     if (tracker()) { stepMode_.layerDown(i); return; }
-    const bool lockedSound = lockOn_ && (mode_ == Mode::Sound || mode_ == Mode::Fx) && i < 8;
-    if (!lockedSound && (mode_ != Mode::Step || i >= 8)) { pressLayer(i); return; }
-    const int idx = stepPage_ * 8 + i;
+    const bool lockedSound = ps.lockOn && (ps.mode == Mode::Sound || ps.mode == Mode::Fx) && i < 8;
+    if (!lockedSound && (ps.mode != Mode::Step || i >= 8)) { pressLayer(i); return; }
+    const int idx = ps.stepPage * 8 + i;
     if (idx >= lane().n) return;
     // the held step is selected at once, so knobs turned while it is held edit THAT step; a tap still toggles it
-    held_ = Held();
-    held_.on = true;
-    held_.i = i;
-    held_.idx = idx;
-    held_.at = clock_.nowMs();
-    if (!lockOn_) { cursor_ = idx; dirty(); }
+    ps.held.start(i, idx, clock_.nowMs());
+    if (!ps.lockOn) { ps.cursor = idx; dirty(); }
 }
 
 void Ui::layerUp(int i) {
     settle();   // (a held step a pattern switch made too long for its lane is let go)
-    const Held h = held_;
-    held_.on = false;
+    const PanelState::Hold h = ps.held;
+    ps.held.off();
     if (!h.on || h.i != i || h.latch) return;
     Text t;
     if (h.edited) { dirty(); return; }   // held and edited: the step keeps its state, no lock is left open
     if (h.lng) {                          // held without turning anything: open the step's lock
-        lockOn_ = true;
-        lockPat_ = tp_.pat;
-        lockLane_ = sel_;
-        lockIdx_ = h.idx;
-        cursor_ = h.idx;
-        lockEdited_ = false;
+        ps.openLock(tp_.pat, ps.sel, h.idx);
+        ps.cursor = h.idx;
         t.add("LOCK STEP ").num(h.idx + 1).add(": PICK A SOUND PAGE, TURN A KNOB");
         say(t.c_str());
         return;
     }
-    if (lockOn_) {                        // a lock is open: a tap moves it, tapping the same step closes it
-        if (lockIdx_ == h.idx && lockLane_ == sel_) { lockOn_ = false; say("LOCK OFF"); }
+    if (ps.lockOn) {                        // a lock is open: a tap moves it, tapping the same step closes it
+        if (ps.lockIdx == h.idx && ps.lockLane == ps.sel) { ps.closeLock(); say("LOCK OFF"); }
         else {
-            lockPat_ = tp_.pat;
-            lockLane_ = sel_;
-            lockIdx_ = h.idx;
-            cursor_ = h.idx;
+            ps.moveLock(tp_.pat, ps.sel, h.idx);
+            ps.cursor = h.idx;
             t.add("LOCK STEP ").num(h.idx + 1);
             say(t.c_str());
         }
         return;
     }
     if (tracker()) { dirty(); return; }   // (there a key is a lane: it has moved the cursor, and steps are not tapped)
-    cursor_ = h.idx;
+    ps.cursor = h.idx;
     lane().st[h.idx].ov = !lane().st[h.idx].ov;
     dirty();
 }
@@ -1008,7 +950,7 @@ void Ui::layerUp(int i) {
 void Ui::tick() {
     settle();
     const uint32_t now = clock_.nowMs();
-    tp_.startRow = (int8_t)(mode_ == Mode::Song && song().nRows ? clampi(songMode_.row(), 0, song().nRows - 1) : -1);
+    tp_.startRow = (int8_t)(ps.mode == Mode::Song && song().nRows ? clampi(songMode_.row(), 0, song().nRows - 1) : -1);
     switch (exportSess_.pump()) {
         case ExportSession::Pump::Idle: break;
         case ExportSession::Pump::Running: return;
@@ -1020,15 +962,15 @@ void Ui::tick() {
             dirty();
             return;
     }
-    if (held_.on && !held_.edited && !held_.lng && now - held_.at >= kHoldMs) {
-        held_.lng = true;
+    if (ps.held.on && !ps.held.edited && !ps.held.lng && now - ps.held.at >= kHoldMs) {
+        ps.held.lng = true;
         Text t;
-        t.add("STEP ").num(held_.idx + 1).add(": TURN A KNOB TO EDIT IT, OR RELEASE TO OPEN ITS LOCK");
+        t.add("STEP ").num(ps.held.idx + 1).add(": TURN A KNOB TO EDIT IT, OR RELEASE TO OPEN ITS LOCK");
         say(t.c_str());
     }
     if (laneDown_ && now - laneDownAt_ >= kHomeHoldMs) {   // L held: home (the press itself went back one level)
         laneDown_ = false;
-        if (mode_ != Mode::Play) { held_.on = false; lockOn_ = false; setMode(Mode::Play); say("HOME"); }   // (from SAVE the press itself already cancelled it)
+        if (ps.mode != Mode::Play) { ps.held.off(); ps.closeLock(); setMode(Mode::Play); say("HOME"); }   // (from SAVE the press itself already cancelled it)
     }
     if (deleteAsked_ >= 0 && now - deleteAskedAt_ >= kDeleteAskMs) { deleteAsked_ = -1; dirty(); }
     if (clearDown_ && now - clearDownAt_ >= kClearHoldMs) {
@@ -1037,7 +979,7 @@ void Ui::tick() {
     }
     if (tp_.patChanges != seenPatChanges_) {   // the sequencer switched pattern: a lock on the old one closes
         seenPatChanges_ = tp_.patChanges;
-        lockOn_ = false;
+        ps.closeLock();
         fixPage();
         dirty();
     }
@@ -1046,7 +988,7 @@ void Ui::tick() {
         say("END OF SONG");
     }
     if (previewPending_ >= 0 && (int32_t)(now - previewAt_) >= 0) {
-        if (!isSamplerPart(part_)) preview_.previewPreset(part_, previewPending_);
+        if (!isSamplerPart(ps.part)) preview_.previewPreset(ps.part, previewPending_);
         previewPending_ = -1;
     }
     if (const char* why = browser_.pump(now)) say(why);
@@ -1067,8 +1009,8 @@ void Ui::tick() {
     if (toasts_.changed(clock_.nowMs())) dirty();
     const int shown = tp_.playing ? tp_.shownStep : -1;
     if (shown != lastShown_) { lastShown_ = shown; dirty(); }
-    if (mode_ == Mode::Mixer && now - lastLive_ >= 100) { lastLive_ = now; dirty(); }
-    if (mode_ == Mode::Record) {
+    if (ps.mode == Mode::Mixer && now - lastLive_ >= 100) { lastLive_ = now; dirty(); }
+    if (ps.mode == Mode::Record) {
         const char* m;
         if (recSess_.poll(now, m)) {
             if (m) say(m);
@@ -1086,109 +1028,6 @@ void Ui::tick() {
         refreshSlices();
         refreshLoops();
     }
-}
-
-// ---------------------------------------------------------------------------------------------------------------------------------
-// the sample knobs: a folder, then a sample in it
-
-Ui::Pick Ui::pickAt(int lane, int step) const {
-    Pick p;
-    p.lane = lane;
-    p.step = step;
-    p.laneSample = laneSampleNow(lane);
-    if (step < 0) p.own = p.laneSample;
-    else {
-        const int own = pattern().lanes[lane].st[step].lockValue(lockKey(PG_SMP, 0), -1);
-        p.own = own < lib_.count ? own : -1;
-        p.place = (tp_.pat * kLanes + lane) * kMaxSteps + step;
-    }
-    return p;
-}
-
-Ui::Pick Ui::pickFor(int knob) const {
-    if (knob == PickStep) return pickAt(sel_, cursor_);
-    if (knob == PickLane) return pickAt(sel_, -1);
-    if (lockOpen()) return pickAt(lockLane_, lockIdx_);   // the SAMPLE page, with a step's lock open
-    return pickAt(curLaneIndex(), -1);
-}
-
-int Ui::laneSampleNow(int lane) const { return clampi(pattern().lanes[lane].sample(), 0, lib_.count - 1); }
-
-// The sample knob: the browser decides what the turn comes to, the project takes the pick.
-void Ui::pickTurn(const Pick& p, int dir) {
-    const SampleBrowser::Turn t = browser_.turn(p, dir);
-    if (t.kind == SampleBrowser::Turn::Put) pickPut(p, t.sample);
-    else if (t.kind == SampleBrowser::Turn::Say) say(t.msg);
-}
-
-void Ui::pickFolderTurn(const Pick& p, int dir) {
-    if (const char* msg = browser_.folderTurn(p, dir)) say(msg);
-}
-
-void Ui::setLaneSample(int li, int sample, bool run) {
-    Lane& l = pattern().lanes[li];
-    if (!(run && undo_.laneSampleRun(tp_.pat, li))) {
-        Str<40> lab;
-        lab.add("SAMPLE ON LANE ").num(li + 1);
-        undo_.laneSample(lab.c_str(), tp_.pat, li, l.smpParam(PG_SMP, 0));
-    }
-    l.smpParam(PG_SMP, 0) = (int16_t)sample;
-    browser_.lanePicked(li, sample);
-    loopKnobAt_ = clock_.nowMs();
-}
-
-// `sample` < 0: a step with no lock of its own
-void Ui::pickPut(const Pick& p, int sample) {
-    const char* note;
-    if (p.step < 0) {
-        setLaneSample(p.lane, sample, true);
-        note = browser_.note(p, sample);
-    } else {
-        Step& st = pattern().lanes[p.lane].st[p.step];
-        const uint8_t key = lockKey(PG_SMP, 0);
-        const int was = st.lockValue(key, -1);
-        if (sample < 0) st.removeLock(key);
-        else if (!st.setLock(key, (int16_t)sample)) { say("A STEP HOLDS 8 LOCKS"); return; }
-        if (!undo_.stepRun(tp_.pat, p.lane, p.step)) {   // a run of turns is one undo (a tracker's edit has the whole step already)
-            Str<40> lab;
-            lab.add("SAMPLE ON STEP ").num(p.step + 1);
-            undo_.stepSample(lab.c_str(), tp_.pat, p.lane, p.step, was);
-        }
-        lockEdited_ = true;
-        note = browser_.stepPicked(p, sample);
-    }
-    say(note);
-    if (sample < 0) return;
-    if (const char* why = browser_.auditionSoon(sample)) say(why);
-}
-
-const SliceMap* Ui::shownSlices() const {
-    if (!isSamplerPart(part_) || !partHasLane(part_)) return nullptr;
-    return findSlices(pj_, pattern().lanes[curLaneIndex()].sample());
-}
-
-bool Ui::shownLoop(uint32_t& start, uint32_t& end, double& fade, double& lap, int xfade, int sample) const {
-    if (!isSamplerPart(part_) || !partHasLane(part_)) return false;
-    const Lane& l = pattern().lanes[curLaneIndex()];
-    const int smp = l.sample();
-    if (smp < 0 || smp >= lib_.count || smp != sample || !lib_.items[smp].length) return false;
-    const SampleItem& it = lib_.items[smp];
-    const int16_t* sm = l.smp[lanePageIndex(PG_SMP)];
-    int16_t lp[kParamsPerPage];
-    memcpy(lp, l.smp[lanePageIndex(PG_LOOP)], sizeof(lp));
-    lp[LP_XFADE] = (int16_t)xfade;
-    LoopRegion r;
-    loopRegion(sm, lp, it.length, it.rate, r);
-    if (lp[LP_AUTO] != AUTO_OFF) {
-        const LoopFit* f = findLoopFit(pj_, smp, sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(l.smp[lanePageIndex(PG_LOOP)]));
-        if (f && f->frames == it.length) { r.start = f->start; r.end = f->end; r.fade = loopFadeFrames(lp, r.end - r.start, it.rate); }
-    }
-    start = (uint32_t)r.start;
-    end = (uint32_t)r.end;
-    fade = r.fade;
-    const bool rev = sm[6] == 1;
-    lap = rev ? ((double)it.length - 1.0 - r.fade < r.end ? (double)it.length - 1.0 - r.fade : r.end) - r.start : r.end - (r.start > r.fade ? r.start : r.fade);
-    return true;
 }
 
 void Ui::refreshLoops() {
@@ -1233,10 +1072,6 @@ void Ui::refreshLoops() {
             }
             return;
         }
-}
-
-void Ui::rememberSlices(const SliceMap& m, bool fresh) {
-    undo_.slices(m, fresh);   // (a run of edits is one undo)
 }
 
 void Ui::refreshSlices() {

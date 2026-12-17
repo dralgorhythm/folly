@@ -6,11 +6,11 @@
 namespace app {
 
 // BROWSE: the list of presets (a synth part) or samples (a sampler part), by category. The category and the row on show are its view-state. The part on
-// screen (Ui::part_) and the loaded-preset tags (Ui::loaded_) are the panel's: the other screens read them. The FILE key opens BROWSE from any mode, so it
+// screen (PanelState::part) and the loaded-preset tags (Panel::loaded_) are the panel's: the other screens read them. The FILE key opens BROWSE from any mode, so it
 // stays in Ui::pressKey; here it is the way back.
 class BrowseMode final : public ModeController {
    public:
-    explicit BrowseMode(Ui& ui) : ui_(ui) {}
+    explicit BrowseMode(Panel& p) : p_(p) {}
 
     void bindings(Bind out[8]) const override;
     bool describe(const Bind& b, int i, Cell& c) override;
@@ -27,7 +27,7 @@ class BrowseMode final : public ModeController {
     int catCount() const;
     const char* catName(int c) const;
     void open();                          // FILE: where the sample knobs are, the folder of the lane's sample, on that sample
-    void fix();                           // the category and the row made valid for the part on screen (Ui::settle)
+    void fix();                           // the category and the row made valid for the part on screen (Panel::settle)
 
    private:
     void catMove(int dir);
@@ -36,7 +36,7 @@ class BrowseMode final : public ModeController {
     void preview();
     void load();
 
-    Ui& ui_;
+    Panel& p_;
     bool smp_ = false;                    // the part type the category was picked for
     int cat_ = 0, idx_ = 0;
 };

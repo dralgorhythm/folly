@@ -6,11 +6,11 @@
 namespace app {
 
 // PLAY, the main screen: tempo, swing, which part the lane plays on, the pattern, and the lane's root, level, length and hits. No view-state of its own:
-// the lane on screen is the panel's (Ui::sel_). Its keys are the lane-picking ones: the arrows and UP/DOWN walk the lanes, L comes home.
+// the lane on screen is the panel's (PanelState::sel). Its keys are the lane-picking ones: the arrows and UP/DOWN walk the lanes, L comes home.
 // TEMPO and SWING (shared with PROJECT) and ROOT, LENGTH and HITS (shared with STEP) stay in Ui's switches.
 class PlayMode final : public ModeController {
    public:
-    explicit PlayMode(Ui& ui) : ui_(ui) {}
+    explicit PlayMode(Panel& p) : p_(p) {}
 
     void bindings(Bind out[8]) const override;
     bool describe(const Bind& b, int i, Cell& c) override;
@@ -19,7 +19,7 @@ class PlayMode final : public ModeController {
     bool key(Key k) override;
 
    private:
-    Ui& ui_;
+    Panel& p_;
 };
 
 }  // namespace app

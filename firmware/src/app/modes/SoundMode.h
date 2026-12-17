@@ -5,13 +5,13 @@
 
 namespace app {
 
-// SOUND: the part's pages (OSC 1 ... GLOBAL), eight knobs a page; or, on a sampler's SLICE page, the slices one by one (SLICE EDIT). The page itself (Ui::page_)
+// SOUND: the part's pages (OSC 1 ... GLOBAL), eight knobs a page; or, on a sampler's SLICE page, the slices one by one (SLICE EDIT). The page itself (PanelState::page)
 // is the panel's: BROWSE and the back key share it. The slice being edited, and whether the slice knobs are on, are its view-state.
 // The page keys open SOUND from any mode, so they stay in Ui::pressKey; the one thing in them that is SOUND's own, the SLICE key again, comes here (pageKey).
 // ROOT and the sample knobs' FOLDER (shared with PLAY and STEP) stay in Ui's switches.
 class SoundMode final : public ModeController {
    public:
-    explicit SoundMode(Ui& ui) : ui_(ui) {}
+    explicit SoundMode(Panel& p) : p_(p) {}
 
     void bindings(Bind out[8]) const override;
     bool describe(const Bind& b, int i, Cell& c) override;
@@ -27,7 +27,7 @@ class SoundMode final : public ModeController {
     void resetSel() { sel_ = 0; }                                                     // a sample cut anew
 
    private:
-    Ui& ui_;
+    Panel& p_;
     bool edit_ = false;
     int sel_ = 0;
 };

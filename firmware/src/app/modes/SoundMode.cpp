@@ -2,14 +2,14 @@
 
 #include "app/Looper.h"
 #include "app/Slicer.h"
-#include "app/Ui.h"
+#include "app/Panel.h"
 #include "app/WaveLib.h"
 
 namespace app {
 
 void SoundMode::bindings(Bind b[8]) const {
     auto set = [&](int i, B id, int arg = 0) { b[i].id = id; b[i].arg = (int8_t)arg; };
-    if (ui_.page_ == PG_SLC && edit_ && !ui_.lockOn_) {
+    if (p_.ps.page == PG_SLC && edit_ && !p_.ps.lockOn) {
         set(0, B::SliceSel); set(1, B::SliceMove); set(2, B::SlicePitch); set(3, B::SliceLevel);
         set(4, B::SliceRev); set(5, B::SliceOn); set(6, B::SliceSplit); set(7, B::SliceMerge);
         return;
@@ -18,9 +18,9 @@ void SoundMode::bindings(Bind b[8]) const {
 }
 
 bool SoundMode::pageKey(int target) {
-    if (target == PG_SLC && ui_.mode_ == Mode::Sound && ui_.page_ == PG_SLC && !edit_ && !ui_.lockOn_) {   // the key again: the slices one by one
+    if (target == PG_SLC && p_.ps.mode == Mode::Sound && p_.ps.page == PG_SLC && !edit_ && !p_.ps.lockOn) {   // the key again: the slices one by one
         edit_ = true;
-        ui_.say("SLICE EDIT: ONE SLICE AT A TIME");
+        p_.say("SLICE EDIT: ONE SLICE AT A TIME");
         return true;
     }
     edit_ = false;
@@ -30,11 +30,11 @@ bool SoundMode::pageKey(int target) {
 void SoundMode::fixSel(int count) { sel_ = clampi(sel_, 0, count > 0 ? count - 1 : 0); }
 
 bool SoundMode::describe(const Bind& bd, int, Cell& c) {
-    const SampleLib& lib = ui_.lib_;
+    const SampleLib& lib = p_.lib_;
     const int arg = bd.arg;
     switch (bd.id) {
         case B::SliceSel: case B::SliceMove: case B::SlicePitch: case B::SliceLevel: case B::SliceRev: case B::SliceOn: case B::SliceSplit: case B::SliceMerge: {
-            const SliceMap* m = ui_.shownSlices();
+            const SliceMap* m = p_.shownSlices();
             const int k = m ? clampi(sel_, 0, m->count - 1) : 0;
             const Slice* s = m ? &m->s[k] : nullptr;
             static const char* const kNames[] = {"SLICE", "START", "PITCH", "LEVEL", "REVERSE", "PLAYS", "SPLIT", "MERGE"};
@@ -53,36 +53,36 @@ bool SoundMode::describe(const Bind& bd, int, Cell& c) {
             return true;
         }
         case B::Param: {
-            const Project& pj = ui_.pj_;
-            const int page = ui_.page_;
-            const bool smp = ui_.isSamplerPart(ui_.part_);
+            const Project& pj = p_.pj_;
+            const int page = p_.ps.page;
+            const bool smp = p_.isSamplerPart(p_.ps.part);
             const ParamDef& p = pageDef(page).p[arg];
-            Step* lk = ui_.lockStep();
+            Step* lk = p_.lockStep();
             const uint8_t key = lockKey(page, arg);
             const bool locked = lk && lk->hasLock(key);
-            const int val = locked ? lk->lockValue(key, 0) : ui_.pageValue(page, arg);
-            const int lo = ui_.paramMin(page, arg), hi = ui_.paramMax(page, arg);
+            const int val = locked ? lk->lockValue(key, 0) : p_.pageValue(page, arg);
+            const int lo = p_.paramMin(page, arg), hi = p_.paramMax(page, arg);
             c.label.add(p.name);
             formatParam(c.value, page, arg, val, &lib);
             c.bar = hi > lo ? (float)(val - lo) / (float)(hi - lo) : 0.0f;
             c.dis = p.name[0] == '-' && p.name[1] == 0;
             c.lock = locked;
-            if (p.unit == Unit::Sample) ui_.browser_.cell(ui_.pickFor(Ui::PickPage), c);
+            if (p.unit == Unit::Sample) p_.browser_.cell(p_.pickFor(Panel::PickPage), c);
             // an oscillator on a wavetable: PD SHAPE is where in the table it plays, PD AMT does nothing; a bank whose file is not on the card is flagged
             if ((page == PG_OSC1 || page == PG_OSC2) && !smp) {
-                const int w = ui_.pageValue(page, 0);
+                const int w = p_.pageValue(page, 0);
                 if (arg == 0) c.warn = waveIsBank(w) && !waveSet().present[waveBankOf(w) < kWaveBanks ? waveBankOf(w) : 0];
                 if (waveIsBank(w) && arg == 1) { c.label.clear(); c.label.add("POSITION"); }
                 if (waveIsBank(w) && arg == 2) { c.dis = true; c.value.clear(); c.value.add("-"); c.bar = 0.0f; }
                 if (!waveIsBank(w) && w != 0 && (arg == 1 || arg == 2)) c.idle = true;   // phase distortion bends a sine only
             }
             if (!smp) {   // what has no effect in the patch as it stands is dimmed (c.idle: the value can still be turned, a lock too)
-                if (page == PG_SUB && arg >= 5 && ui_.shownValue(PG_SUB, 4) <= 1) c.idle = true;   // the stack's detune, blend and width: one voice has none
-                if (page == PG_FLT2 && arg != 5 && ui_.shownValue(PG_FLT2, 5) == 0) c.idle = true;                             // filter 2 is off
+                if (page == PG_SUB && arg >= 5 && p_.shownValue(PG_SUB, 4) <= 1) c.idle = true;   // the stack's detune, blend and width: one voice has none
+                if (page == PG_FLT2 && arg != 5 && p_.shownValue(PG_FLT2, 5) == 0) c.idle = true;                             // filter 2 is off
             }
-            if (page == PG_MOD && (arg == 0 || arg == 2 || arg == 3) && ui_.shownValue(PG_MOD, 1) == 0) c.idle = true;   // the LFO has no depth: its rate, destination and shape do nothing
+            if (page == PG_MOD && (arg == 0 || arg == 2 || arg == 3) && p_.shownValue(PG_MOD, 1) == 0) c.idle = true;   // the LFO has no depth: its rate, destination and shape do nothing
             if (page == PG_LOOP) {
-                const Lane& ll = ui_.pattern().lanes[ui_.curLaneIndex()];
+                const Lane& ll = p_.pattern().lanes[p_.curLaneIndex()];
                 if (arg == LP_XFADE) {
                     uint32_t ls = 0, le = 0;
                     double fade = 0, lap = 0;
@@ -90,7 +90,7 @@ bool SoundMode::describe(const Bind& bd, int, Cell& c) {
                     c.value.clear();
                     if (val == 0) c.value.add("OFF");
                     else if (ll.smpParam(PG_LOOP, LP_UNIT) == LOOP_PCT) c.value.fixed(val / 127.0 * 50.0, 1).ch('%');
-                    else if (ui_.shownLoop(ls, le, fade, lap, val, ss) && lib.items[ss].rate) c.value.fixed(fade * 1000.0 / lib.items[ss].rate, 1).add(" ms");   // (at most half the loop)
+                    else if (p_.shownLoop(ls, le, fade, lap, val, ss) && lib.items[ss].rate) c.value.fixed(fade * 1000.0 / lib.items[ss].rate, 1).add(" ms");   // (at most half the loop)
                     else c.value.fixed(kLoopFadeMaxMs * (val / 127.0) * (val / 127.0), 1).add(" ms");
                 }
                 if (ll.smpParam(PG_SMP, 3) != 2 || ll.smpParam(PG_SLC, SLC_MODE) == SLICE_SYNC) c.idle = true;   // only a looping sample has a loop
@@ -105,9 +105,9 @@ bool SoundMode::describe(const Bind& bd, int, Cell& c) {
                 return true;
             }
             if (!smp) {
-                if ((page == PG_FLT1 || page == PG_FLT2) && arg == 0 && !locked && menuHeavy(val) && (page == PG_FLT1 || descOf(pj, ui_.part_).f2On))
+                if ((page == PG_FLT1 || page == PG_FLT2) && arg == 0 && !locked && menuHeavy(val) && (page == PG_FLT1 || descOf(pj, p_.ps.part).f2On))
                     c.tag.add("HEAVY ");
-                if (!lk) costBadge(c.tag, pj, ui_.part_, page, arg);
+                if (!lk) costBadge(c.tag, pj, p_.ps.part, page, arg);
                 c.costTag = !c.tag.empty();
             }
             return true;
@@ -120,12 +120,12 @@ bool SoundMode::apply(const Bind& bd, int d) {
     const int sg = signOf(d), arg = bd.arg;
     switch (bd.id) {
         case B::SliceSel: case B::SliceMove: case B::SlicePitch: case B::SliceLevel: case B::SliceRev: case B::SliceOn: case B::SliceSplit: case B::SliceMerge: {
-            SliceMap* m = const_cast<SliceMap*>(ui_.shownSlices());
+            SliceMap* m = const_cast<SliceMap*>(p_.shownSlices());
             if (!m) return true;
             sel_ = clampi(sel_, 0, m->count - 1);
             if (bd.id == B::SliceSel) {
                 sel_ = clampi(sel_ + sg, 0, m->count - 1);
-                ui_.preview_.auditionSlice(m->sample, sel_);
+                p_.preview_.auditionSlice(m->sample, sel_);
                 return true;
             }
             if ((bd.id == B::SliceSplit || bd.id == B::SliceMerge) && d < 0) return true;
@@ -145,8 +145,8 @@ bool SoundMode::apply(const Bind& bd, int d) {
                 case B::SliceRev: s.flags = (uint8_t)(d > 0 ? s.flags | SLICE_REVERSE : s.flags & ~SLICE_REVERSE); break;
                 case B::SliceOn: s.flags = (uint8_t)(d < 0 ? s.flags | SLICE_MUTED : s.flags & ~SLICE_MUTED); break;
                 case B::SliceSplit: {
-                    const SampleItem* it = e.sample < ui_.lib_.count ? &ui_.lib_.items[e.sample] : nullptr;
-                    if (!splitSlice(e, sel_, it && it->data && it->length == e.frames ? it->data : nullptr)) { ui_.say(e.count >= kSlices ? "A SAMPLE HOLDS 32 SLICES" : "THIS SLICE IS TOO SHORT TO SPLIT"); return true; }
+                    const SampleItem* it = e.sample < p_.lib_.count ? &p_.lib_.items[e.sample] : nullptr;
+                    if (!splitSlice(e, sel_, it && it->data && it->length == e.frames ? it->data : nullptr)) { p_.say(e.count >= kSlices ? "A SAMPLE HOLDS 32 SLICES" : "THIS SLICE IS TOO SHORT TO SPLIT"); return true; }
                     break;
                 }
                 default:
@@ -154,62 +154,62 @@ bool SoundMode::apply(const Bind& bd, int d) {
                     --sel_;
                     break;
             }
-            ui_.rememberSlices(*m, false);
-            ui_.engine_.holdAudio(true);   // the sequencer and the hits read the table
+            p_.rememberSlices(*m, false);
+            p_.engine_.holdAudio(true);   // the sequencer and the hits read the table
             *m = e;
-            ui_.engine_.holdAudio(false);
-            if (bd.id != B::SliceMove) ui_.preview_.auditionSlice(m->sample, sel_);
+            p_.engine_.holdAudio(false);
+            if (bd.id != B::SliceMove) p_.preview_.auditionSlice(m->sample, sel_);
             return true;
         }
         case B::Param: {
-            Project& pj = ui_.pj_;
-            const int page = ui_.page_;
-            const int part = ui_.part_;
+            Project& pj = p_.pj_;
+            const int page = p_.ps.page;
+            const int part = p_.ps.part;
             const ParamDef& p = pageDef(page).p[arg];
-            if (p.unit == Unit::Sample) { ui_.pickTurn(ui_.pickFor(Ui::PickPage), sg); return true; }
-            const int lo = ui_.paramMin(page, arg), hi = ui_.paramMax(page, arg);
+            if (p.unit == Unit::Sample) { p_.pickTurn(p_.pickFor(Panel::PickPage), sg); return true; }
+            const int lo = p_.paramMin(page, arg), hi = p_.paramMax(page, arg);
             if (hi == lo || (p.name[0] == '-' && p.name[1] == 0)) return true;
             const int step = (p.list || p.unit == Unit::Sample || hi - lo <= 24) ? sg : d;
-            Step* lk = ui_.lockStep();
+            Step* lk = p_.lockStep();
             const uint8_t key = lockKey(page, arg);
             if (p.unit == Unit::Wave && !lk) {   // WAVE walks through the basic waves, then the banks the card has (a bank's file is loaded when it is picked)
-                int16_t& v = ui_.pageValue(page, arg);
+                int16_t& v = p_.pageValue(page, arg);
                 int nv = v;
                 for (int k = 0; k < (d < 0 ? -d : d); ++k) nv = stepWave(nv, d);
                 v = (int16_t)nv;
-                ui_.engine_.wavesChanged();
+                p_.engine_.wavesChanged();
                 return true;
             }
             if (lk) {
                 const bool lockable = !(page == PG_GLOB || p.unit == Unit::Wave || (p.name[0] == '-' && p.name[1] == 0) || (page == PG_SLC && arg != SLC_SLICE && arg != SLC_RANDOM && arg != SLC_REVRND) || (page == PG_LOOP && arg != LP_XFADE));
-                if (!lockable) { ui_.say("NOT LOCKABLE"); return true; }
-                const int val = lk->lockValue(key, ui_.pageValue(page, arg));
+                if (!lockable) { p_.say("NOT LOCKABLE"); return true; }
+                const int val = lk->lockValue(key, p_.pageValue(page, arg));
                 int nv = clampi(val + step, lo, hi);
-                if (!ui_.isSamplerPart(part)) {
+                if (!p_.isSamplerPart(part)) {
                     Text t;
                     nv = lockedValue(pj, part, key, nv, *lk, t);
-                    if (!t.empty()) ui_.say(t.c_str());
+                    if (!t.empty()) p_.say(t.c_str());
                 }
-                if (!lk->setLock(key, (int16_t)nv)) ui_.say("A STEP HOLDS 8 LOCKS");
-                ui_.lockEdited_ = true;
+                if (!lk->setLock(key, (int16_t)nv)) p_.say("A STEP HOLDS 8 LOCKS");
+                p_.ps.lockEdited = true;
             } else {
-                int16_t& v = ui_.pageValue(page, arg);
+                int16_t& v = p_.pageValue(page, arg);
                 const int before = v;
                 v = (int16_t)clampi(v + step, lo, hi);
                 if (page == PG_GLOB && arg == 4) for (Part& q : pj.parts) q.pages[PG_GLOB][4] = v;   // (the project's, shown on every part)
-                if (page == PG_SMP || page == PG_LOOP) ui_.loopKnobAt_ = ui_.clock_.nowMs();
+                if (page == PG_SMP || page == PG_LOOP) p_.loopKnobAt_ = p_.clock_.nowMs();
                 if (page == PG_LOOP && arg == LP_AUTO && v != before && v != AUTO_OFF)   // a search measures how alike the ends are: the fade made to use that
-                    ui_.pattern().lanes[ui_.curLaneIndex()].smpParam(PG_LOOP, LP_CURVE) = CURVE_MATCH;
-                if (page == PG_SLC && (arg == SLC_SENS || arg == SLC_GRID)) { ui_.sliceCutFor_ = ui_.pattern().lanes[ui_.curLaneIndex()].sample(); ui_.sliceCutAt_ = ui_.clock_.nowMs(); }
+                    p_.pattern().lanes[p_.curLaneIndex()].smpParam(PG_LOOP, LP_CURVE) = CURVE_MATCH;
+                if (page == PG_SLC && (arg == SLC_SENS || arg == SLC_GRID)) { p_.sliceCutFor_ = p_.pattern().lanes[p_.curLaneIndex()].sample(); p_.sliceCutAt_ = p_.clock_.nowMs(); }
                 if (page == PG_SLC && arg == SLC_MODE) {
-                    Lane& sl = ui_.pattern().lanes[ui_.curLaneIndex()];
+                    Lane& sl = p_.pattern().lanes[p_.curLaneIndex()];
                     const int si = sl.sample();
-                    if (si >= 0 && si < ui_.lib_.count && v != SLICE_OFF && before == SLICE_OFF) sl.smpParam(PG_SLC, SLC_BEATS) = (int16_t)guessBeats(ui_.lib_.items[si].length, ui_.lib_.items[si].rate, pj.bpm);   // turned on: how long is this loop?
-                    ui_.refreshSlices();
+                    if (si >= 0 && si < p_.lib_.count && v != SLICE_OFF && before == SLICE_OFF) sl.smpParam(PG_SLC, SLC_BEATS) = (int16_t)guessBeats(p_.lib_.items[si].length, p_.lib_.items[si].rate, pj.bpm);   // turned on: how long is this loop?
+                    p_.refreshSlices();
                 }
-                if (!ui_.isSamplerPart(part) && (page == PG_FLT1 || page == PG_FLT2) && (arg == 0 || (page == PG_FLT2 && arg == 5))) {
+                if (!p_.isSamplerPart(part) && (page == PG_FLT1 || page == PG_FLT2) && (arg == 0 || (page == PG_FLT2 && arg == 5))) {
                     Text t;
-                    if (enforceHeavy(pj, part, page, arg, t)) ui_.say(t.c_str());
+                    if (enforceHeavy(pj, part, page, arg, t)) p_.say(t.c_str());
                 }
             }
             return true;
@@ -219,20 +219,20 @@ bool SoundMode::apply(const Bind& bd, int d) {
 }
 
 bool SoundMode::key(Key k) {
-    if (k != Key::Ok || !ui_.shift_) return false;
-    ui_.saveMode_.open();
+    if (k != Key::Ok || !p_.ps.shift) return false;
+    p_.openSaveMode();
     return true;
 }
 
 bool SoundMode::gap(const Bind& bd, float& g) const {
     if (bd.id != B::Param) return false;
-    const int page = ui_.page_, arg = bd.arg;
+    const int page = p_.ps.page, arg = bd.arg;
     if (pageDef(page).p[arg].unit == Unit::Sample) {
-        const int s = ui_.lib_.catSize(ui_.browser_.folder(ui_.pickFor(Ui::PickPage)));
+        const int s = p_.lib_.catSize(p_.browser_.folder(p_.pickFor(Panel::PickPage)));
         g = s > 1 ? 1.0f / (float)(s - 1) : 0.0f;
         return true;
     }
-    const int lo = ui_.paramMin(page, arg), hi = ui_.paramMax(page, arg);
+    const int lo = p_.paramMin(page, arg), hi = p_.paramMax(page, arg);
     g = hi > lo ? 1.0f / (float)(hi - lo) : 0.0f;
     return true;
 }
