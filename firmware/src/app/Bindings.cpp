@@ -179,15 +179,19 @@ void bindDescribe(const BindDesc& e, const BindCtx& x, Cell& c) {
     if (e.after) e.after(x, v, c);
 }
 
+// the one step/clamp the field table and SoundMode's Param knob share (Binding.h): fine-vs-coarse, times the unit, clamped or wrapped into [lo, hi]
+int stepClamp(int v, int d, int lo, int hi, uint16_t flags, int mul) {
+    const int step = ((flags & BF_FINE) ? d : signOf(d)) * mul;
+    return (flags & BF_WRAP) ? lo + mod(v + step - lo, hi - lo + 1) : clampi(v + step, lo, hi);
+}
+
 // the clamp-edit every field was written out as by hand
 void bindApply(const BindDesc& e, const BindCtx& x, int d) {
     void* p = e.ref(x);
     if (!p) return;
     if (e.type == Fld::Bool) { store(e.type, p, d > 0 ? 1 : 0); return; }
-    const int hi = bindHi(e, x);
-    const int step = ((e.flags & BF_FINE) ? d : signOf(d)) * e.mul;
     const int v = load(e.type, p);
-    store(e.type, p, (e.flags & BF_WRAP) ? e.lo + mod(v + step - e.lo, hi - e.lo + 1) : clampi(v + step, e.lo, hi));
+    store(e.type, p, stepClamp(v, d, e.lo, bindHi(e, x), e.flags, e.mul));
 }
 
 bool bindGap(const BindDesc& e, const BindCtx& x, float& g) {

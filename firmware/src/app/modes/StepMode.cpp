@@ -115,7 +115,7 @@ bool StepMode::gap(const Bind& bd, float& g) const {
         case B::TrOctave: g = 0.25f; return true;   // (twelve of the 48)
         case B::StepSample: {
             const int s = p_.lib_.catSize(p_.browser_.folder(p_.pickFor(Panel::PickStep)));
-            g = s > 0 ? 1.0f / (float)s : 0.0f;
+            g = s > 1 ? 1.0f / (float)(s - 1) : 0.0f;   // stops at 1/(s-1), as the same browser knob elsewhere (Ui B::Root, SoundMode B::Param/Sample)
             return true;
         }
         default: return false;
