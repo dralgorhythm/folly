@@ -467,8 +467,10 @@ void Ui::pressKey(Key k) {
             fxMode_.entered();
             break;
         case Key::PartK: {
-            ps.part = (ps.part + 1) % kParts;
-            for (int i = 0; i < kLanes; ++i) if (pattern().lanes[i].part == ps.part) { ps.sel = i; break; }
+            const int next = (ps.part + 1) % kParts;
+            for (int i = 0; i < kLanes; ++i) if (pattern().lanes[i].part == next) { selectLane(i); break; }   // (the lane rule: a lock on another lane closes)
+            ps.part = next;   // (a part no lane plays: the selected lane stays)
+            if (ps.lockOn && pattern().lanes[ps.lockLane].part != ps.part) ps.closeLock();   // a lock is its lane's part's: never edited under another part's pages
             fixPage();
             Text t;
             t.add("PART ").add(kPartName[ps.part]);
