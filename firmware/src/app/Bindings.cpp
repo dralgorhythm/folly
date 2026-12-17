@@ -1,5 +1,7 @@
 #include "app/Binding.h"
 
+#include <type_traits>
+
 #include "app/CostBridge.h"
 #include "app/MidiMap.h"
 
@@ -12,8 +14,30 @@ static const char* const kPrio[4] = {"LOW", "MID", "HIGH", "KEEP"};
 static const char* const kRecChannels[3] = {"L+R", "LEFT", "RIGHT"};
 static const char kDash[] = "\xE2\x80\x93";   // "–"
 
-// where the number is
-#define REF(expr) [](const BindCtx& x) -> void* { (void)x; return &(expr); }
+// Does the Fld tag `f` agree with the field type `T` the row points at (size + signedness)? Bool and U8 are both one unsigned byte: the Bool
+// vs U8 distinction is the row's to make (a turn right is "on"), so only the storage is checked here.
+template <class T>
+constexpr bool fldMatches(Fld f) {
+    using U = std::remove_cv_t<std::remove_reference_t<T>>;
+    switch (f) {
+        case Fld::U16:  return sizeof(U) == 2 && !std::is_signed<U>::value;
+        case Fld::I8:   return sizeof(U) == 1 && std::is_signed<U>::value;
+        case Fld::U8:
+        case Fld::Bool: return sizeof(U) == 1 && !std::is_signed<U>::value;
+    }
+    return false;
+}
+
+// REF(fld, expr): the Fld tag and a function returning &expr, with a compile-time guard that the tag matches the field's real type. The tag
+// can no longer silently drift from the field (change a field's width or signedness and the build fails here, rather than load/store reading
+// or writing the wrong bytes and corrupting the neighbour on a packed Step).
+#define REF(fld, expr)                                                                      \
+    Fld::fld, [](const BindCtx& x) -> void* {                                               \
+        static_assert(fldMatches<decltype(expr)>(Fld::fld),                                 \
+                      "Fld::" #fld " does not match the type of " #expr " (size/signedness)"); \
+        (void)x;                                                                            \
+        return &(expr);                                                                     \
+    }
 
 // ---- the rows' own words, for a value a number does not say
 static void showNote(const BindCtx& x, int v, Cell& c) {
@@ -70,45 +94,45 @@ static SongRow* songRow(const BindCtx& x) { return x.so.nRows ? &x.so.rows[clamp
 // {id, label, type, ref, lo, hi, flags, barDen, barLo, mul, hiFn, show, after}
 static constexpr BindDesc kBindDescs[] = {
     // PLAY, PROJECT: the project's tempo and swing
-    {BD::Tempo, "TEMPO", Fld::U16, REF(x.pj.bpm), 40, 240, BF_FINE | BF_PLACE},
-    {BD::Swing, "SWING", Fld::U8, REF(x.pj.swing), 0, 50, BF_FINE | BF_PLACE | BF_PCT},
-    {BD::LaneLevel, "LEVEL", Fld::U8, REF(x.ln.level), 0, 127, BF_FINE, 127.0f},
+    {BD::Tempo, "TEMPO", REF(U16, x.pj.bpm), 40, 240, BF_FINE | BF_PLACE},
+    {BD::Swing, "SWING", REF(U8, x.pj.swing), 0, 50, BF_FINE | BF_PLACE | BF_PCT},
+    {BD::LaneLevel, "LEVEL", REF(U8, x.ln.level), 0, 127, BF_FINE, 127.0f},
     // STEP: the lane's rotation and the cursor's step
-    {BD::Rotate, "ROTATE", Fld::U8, REF(x.ln.r), 0, 31, BF_WRAP | BF_PLACE, 0.0f, 0, 1, hiRotate},
-    {BD::Note, nullptr, Fld::I8, REF(x.st.note), -24, 24, BF_PLACE, 0.0f, 0, 1, nullptr, showNote},
-    {BD::Pitch, "PITCH", Fld::I8, REF(x.st.note), -24, 24, BF_PLACE | BF_SGN},
-    {BD::Velocity, "VELOCITY", Fld::U8, REF(x.st.vel), 1, 127, BF_FINE | BF_STEP_EDIT, 127.0f},
-    {BD::Gate, "GATE", Fld::U8, REF(x.st.gate), 1, 127, BF_FINE | BF_STEP_EDIT, 127.0f, 0, 1, nullptr, showGate},
-    {BD::Prob, "PROB", Fld::U8, REF(x.st.prob), 0, 100, BF_FINE | BF_STEP_EDIT | BF_PCT, 100.0f},
+    {BD::Rotate, "ROTATE", REF(U8, x.ln.r), 0, 31, BF_WRAP | BF_PLACE, 0.0f, 0, 1, hiRotate},
+    {BD::Note, nullptr, REF(I8, x.st.note), -24, 24, BF_PLACE, 0.0f, 0, 1, nullptr, showNote},
+    {BD::Pitch, "PITCH", REF(I8, x.st.note), -24, 24, BF_PLACE | BF_SGN},
+    {BD::Velocity, "VELOCITY", REF(U8, x.st.vel), 1, 127, BF_FINE | BF_STEP_EDIT, 127.0f},
+    {BD::Gate, "GATE", REF(U8, x.st.gate), 1, 127, BF_FINE | BF_STEP_EDIT, 127.0f, 0, 1, nullptr, showGate},
+    {BD::Prob, "PROB", REF(U8, x.st.prob), 0, 100, BF_FINE | BF_STEP_EDIT | BF_PCT, 100.0f},
     // STEP's second view: the lane's arpeggio, the step's chord
-    {BD::ArpMode, "ARP", Fld::U8, REF(x.ln.arp.mode), 0, kArpModeCount - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showArpMode},
-    {BD::ArpRate, "ARP RATE", Fld::U8, REF(x.ln.arp.rate), 0, kArpRateCount - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showArpRate, dimWithoutArp},
-    {BD::ArpOct, "ARP OCT", Fld::U8, REF(x.ln.arp.oct), 1, 4, BF_PLACE, 0.0f, 0, 1, nullptr, nullptr, dimWithoutArp},
-    {BD::ArpGate, "ARP GATE", Fld::U8, REF(x.ln.arp.gate), 5, 100, BF_FINE | BF_PCT, 100.0f, 0, 1, nullptr, nullptr, dimWithoutArp},
-    {BD::Chord, "CHORD", Fld::U8, REF(x.st.chord), 0, kChordCount - 1, BF_PLACE | BF_STEP_EDIT, 0.0f, 0, 1, nullptr, showChord},
-    {BD::Inversion, "INVERSION", Fld::U8, REF(x.st.inv), 0, 3, BF_PLACE | BF_STEP_EDIT, 0.0f, 0, 1, nullptr, nullptr, dimWithoutChord},
-    {BD::Voicing, "VOICING", Fld::Bool, REF(x.st.spread), 0, 1, BF_PLACE, 0.0f, 0, 1, nullptr, showVoicing, dimWithoutChord},
-    {BD::Strum, "STRUM", Fld::U8, REF(x.st.strum), 0, 120, 0, 120.0f, 0, 4, nullptr, showStrum, dimStrum},
+    {BD::ArpMode, "ARP", REF(U8, x.ln.arp.mode), 0, kArpModeCount - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showArpMode},
+    {BD::ArpRate, "ARP RATE", REF(U8, x.ln.arp.rate), 0, kArpRateCount - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showArpRate, dimWithoutArp},
+    {BD::ArpOct, "ARP OCT", REF(U8, x.ln.arp.oct), 1, 4, BF_PLACE, 0.0f, 0, 1, nullptr, nullptr, dimWithoutArp},
+    {BD::ArpGate, "ARP GATE", REF(U8, x.ln.arp.gate), 5, 100, BF_FINE | BF_PCT, 100.0f, 0, 1, nullptr, nullptr, dimWithoutArp},
+    {BD::Chord, "CHORD", REF(U8, x.st.chord), 0, kChordCount - 1, BF_PLACE | BF_STEP_EDIT, 0.0f, 0, 1, nullptr, showChord},
+    {BD::Inversion, "INVERSION", REF(U8, x.st.inv), 0, 3, BF_PLACE | BF_STEP_EDIT, 0.0f, 0, 1, nullptr, nullptr, dimWithoutChord},
+    {BD::Voicing, "VOICING", REF(Bool, x.st.spread), 0, 1, BF_PLACE, 0.0f, 0, 1, nullptr, showVoicing, dimWithoutChord},
+    {BD::Strum, "STRUM", REF(U8, x.st.strum), 0, 120, 0, 120.0f, 0, 4, nullptr, showStrum, dimStrum},
     // SONG: the row's pattern and repeats
     {BD::SongPat, "PATTERN", Fld::U8, [](const BindCtx& x) -> void* { SongRow* r = songRow(x); return r ? &r->pat : nullptr; }, 0, kPatterns - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showSongPat},
     {BD::SongRep, "REPEATS", Fld::U8, [](const BindCtx& x) -> void* { SongRow* r = songRow(x); return r ? &r->rep : nullptr; }, 1, 16, BF_PLACE, 0.0f, 0, 1, nullptr, showSongRep},
     // PROJECT: the key and scale, a lane's MIDI
-    {BD::Key, "KEY", Fld::U8, REF(x.pj.key), 0, 11, BF_WRAP | BF_PLACE, 0.0f, 0, 1, nullptr, showKey},
-    {BD::Scale, "SCALE", Fld::U8, REF(x.pj.scale), 0, kScaleCount - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showScale},
-    {BD::MidiCh, "MIDI CH", Fld::U8, REF(x.pj.midi[x.midiLane].ch), 0, 16, BF_PLACE, 0.0f, 0, 1, nullptr, showMidiCh},
-    {BD::MidiNote, nullptr, Fld::U8, REF(x.pj.midi[x.midiLane].note), 0, 127, BF_FINE | BF_PLACE, 0.0f, 0, 1, nullptr, showMidiNote, dimMidiNote},
+    {BD::Key, "KEY", REF(U8, x.pj.key), 0, 11, BF_WRAP | BF_PLACE, 0.0f, 0, 1, nullptr, showKey},
+    {BD::Scale, "SCALE", REF(U8, x.pj.scale), 0, kScaleCount - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showScale},
+    {BD::MidiCh, "MIDI CH", REF(U8, x.pj.midi[x.midiLane].ch), 0, 16, BF_PLACE, 0.0f, 0, 1, nullptr, showMidiCh},
+    {BD::MidiNote, nullptr, REF(U8, x.pj.midi[x.midiLane].note), 0, 127, BF_FINE | BF_PLACE, 0.0f, 0, 1, nullptr, showMidiNote, dimMidiNote},
     // MIXER: a knob for each part
-    {BD::PartPrio, "PRIO ", Fld::U8, REF(x.pj.parts[x.arg].priority), 0, 3, BF_PLACE | BF_PART | BF_STOPS, 3.0f, 0, 1, nullptr, showPrio},
-    {BD::PartLevel, "LEVEL ", Fld::U8, REF(x.pj.parts[x.arg].level), 0, 127, BF_FINE | BF_PART, 127.0f},
-    {BD::Master, "MASTER", Fld::U8, REF(x.pj.master), 0, 127, BF_FINE, 127.0f},
-    {BD::PartVoices, "VOICES ", Fld::U8, REF(x.pj.parts[x.arg].voices), 1, 8, BF_PLACE | BF_PART, 0.0f, 0, 1, hiVoices, nullptr, warnVoices},
+    {BD::PartPrio, "PRIO ", REF(U8, x.pj.parts[x.arg].priority), 0, 3, BF_PLACE | BF_PART | BF_STOPS, 3.0f, 0, 1, nullptr, showPrio},
+    {BD::PartLevel, "LEVEL ", REF(U8, x.pj.parts[x.arg].level), 0, 127, BF_FINE | BF_PART, 127.0f},
+    {BD::Master, "MASTER", REF(U8, x.pj.master), 0, 127, BF_FINE, 127.0f},
+    {BD::PartVoices, "VOICES ", REF(U8, x.pj.parts[x.arg].voices), 1, 8, BF_PLACE | BF_PART, 0.0f, 0, 1, hiVoices, nullptr, warnVoices},
     // REC: the take's settings
-    {BD::RecGain, "GAIN", Fld::U8, REF(x.rec.gain), 0, 15, BF_RELISTEN, 15.0f, 0, 1, nullptr, showRecGain, dimLineIn},
-    {BD::RecCapture, "CAPTURE", Fld::Bool, REF(x.rec.autoCapture), 0, 1, 0, 0.0f, 0, 1, nullptr, showRecCapture},
-    {BD::RecThreshold, "THRESHOLD", Fld::I8, REF(x.rec.thresholdDb), -60, -6, 0, 54.0f, -60, 1, nullptr, showRecThreshold, idleThreshold},
-    {BD::RecChannel, "INPUT", Fld::U8, REF(x.rec.channel), 0, 2, 0, 0.0f, 0, 1, nullptr, showRecChannel},
-    {BD::RecMonitor, "MONITOR", Fld::U8, REF(x.rec.monitor), 0, 127, BF_FINE | BF_RELISTEN, 127.0f, 0, 1, nullptr, showRecMonitor, dimLineIn},
-    {BD::RecStop, "AUTO STOP", Fld::U8, REF(x.rec.stop), 0, kRecStopChoices - 1, 0, 0.0f, 0, 1, nullptr, showRecStop},
+    {BD::RecGain, "GAIN", REF(U8, x.rec.gain), 0, 15, BF_RELISTEN, 15.0f, 0, 1, nullptr, showRecGain, dimLineIn},
+    {BD::RecCapture, "CAPTURE", REF(Bool, x.rec.autoCapture), 0, 1, 0, 0.0f, 0, 1, nullptr, showRecCapture},
+    {BD::RecThreshold, "THRESHOLD", REF(I8, x.rec.thresholdDb), -60, -6, 0, 54.0f, -60, 1, nullptr, showRecThreshold, idleThreshold},
+    {BD::RecChannel, "INPUT", REF(U8, x.rec.channel), 0, 2, 0, 0.0f, 0, 1, nullptr, showRecChannel},
+    {BD::RecMonitor, "MONITOR", REF(U8, x.rec.monitor), 0, 127, BF_FINE | BF_RELISTEN, 127.0f, 0, 1, nullptr, showRecMonitor, dimLineIn},
+    {BD::RecStop, "AUTO STOP", REF(U8, x.rec.stop), 0, kRecStopChoices - 1, 0, 0.0f, 0, 1, nullptr, showRecStop},
 };
 
 constexpr bool tableInOrder() {

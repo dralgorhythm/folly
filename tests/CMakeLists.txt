@@ -113,6 +113,13 @@ target_include_directories(sample_browser_test PRIVATE ${CMAKE_CURRENT_SOURCE_DI
 target_compile_options(sample_browser_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME sample_browser COMMAND sample_browser_test)
 
+# The field-binding descriptor table (firmware/src/app/Binding.h, Bindings.cpp): a host unit test driving every row's load / clamp-edit.
+add_executable(bindings_test app/test_bindings.cpp ../firmware/src/app/Bindings.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp
+    ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp)
+target_include_directories(bindings_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(bindings_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME bindings COMMAND bindings_test)
+
 # The SD card's slot cache (firmware/src/app/CardSlots.h), split out of app::Ui: header only, a host unit test against a fake Services.
 add_executable(card_slots_test app/test_card_slots.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Params.cpp
     ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp)
