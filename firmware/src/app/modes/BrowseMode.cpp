@@ -6,16 +6,16 @@
 namespace app {
 
 
-int BrowseMode::catCount() const { return p_.isSamplerPart(p_.ps.part) ? (p_.lib_.catCount > 0 ? p_.lib_.catCount : 1) : kPresetCatCount; }
+int BrowseMode::catCount() const { return p_.isSamplerPart(p_.ps.part) ? (p_.samples().catCount > 0 ? p_.samples().catCount : 1) : kPresetCatCount; }
 
 const char* BrowseMode::catName(int c) const {
-    if (p_.isSamplerPart(p_.ps.part)) return p_.lib_.catCount > 0 ? p_.lib_.cats[c] : "ALL";
+    if (p_.isSamplerPart(p_.ps.part)) return p_.samples().catCount > 0 ? p_.samples().cats[c] : "ALL";
     return kPresetCats[c];
 }
 
 int BrowseMode::count() const {
     int n = 0;
-    if (p_.isSamplerPart(p_.ps.part)) return p_.lib_.catSize(cat_);
+    if (p_.isSamplerPart(p_.ps.part)) return p_.samples().catSize(cat_);
     for (int k = 0; k < presetCount(); ++k) n += cat_ == 0 || presetCat(presetIdAt(k)) == cat_;
     return n;
 }
@@ -23,8 +23,8 @@ int BrowseMode::count() const {
 int BrowseMode::item(int row) const {
     int n = 0;
     if (p_.isSamplerPart(p_.ps.part)) {
-        for (int i = 0; i < p_.lib_.count; ++i)
-            if (cat_ == 0 || p_.lib_.items[i].cat == cat_) { if (n == row) return i; ++n; }
+        for (int i = 0; i < p_.samples().count; ++i)
+            if (cat_ == 0 || p_.samples().items[i].cat == cat_) { if (n == row) return i; ++n; }
     } else {
         for (int k = 0; k < presetCount(); ++k) {
             const int id = presetIdAt(k);
@@ -47,10 +47,10 @@ void BrowseMode::open() {
     smp_ = p_.isSamplerPart(p_.ps.part);
     cat_ = 0;
     idx_ = 0;
-    if (!smp_ || !p_.partHasLane(p_.ps.part) || !p_.lib_.count) return;
+    if (!smp_ || !p_.partHasLane(p_.ps.part) || !p_.samples().count) return;
     const Panel::Pick p = p_.pickAt(p_.curLaneIndex(), -1);
-    cat_ = p_.browser_.folder(p);
-    idx_ = p_.lib_.catPlace(p_.browser_.moved(p) ? p_.browser_.shown(p) : p.own);
+    cat_ = p_.browser().folder(p);
+    idx_ = p_.samples().catPlace(p_.browser().moved(p) ? p_.browser().shown(p) : p.own);
 }
 
 void BrowseMode::catMove(int dir) {
@@ -59,14 +59,14 @@ void BrowseMode::catMove(int dir) {
         idx_ = 0;
         return;
     }
-    cat_ = p_.lib_.catStep(cat_, dir, true);   // (a folder with no samples is passed over; ALL stays, here)
+    cat_ = p_.samples().catStep(cat_, dir, true);   // (a folder with no samples is passed over; ALL stays, here)
     idx_ = 0;
-    if (!p_.partHasLane(p_.ps.part) || !p_.lib_.count) return;
+    if (!p_.partHasLane(p_.ps.part) || !p_.samples().count) return;
     Panel::Pick p = p_.pickAt(p_.curLaneIndex(), -1);
     const int now = p.own;
-    if (cat_ == 0) { p_.browser_.clearLaneFolder(p.lane); idx_ = now; return; }
-    p_.browser_.setLaneFolder(p.lane, cat_, now);   // the same memory as the sample knobs' folder knob
-    idx_ = p_.lib_.catPlace(p_.browser_.moved(p) ? p_.browser_.shown(p) : now);
+    if (cat_ == 0) { p_.browser().clearLaneFolder(p.lane); idx_ = now; return; }
+    p_.browser().setLaneFolder(p.lane, cat_, now);   // the same memory as the sample knobs' folder knob
+    idx_ = p_.samples().catPlace(p_.browser().moved(p) ? p_.browser().shown(p) : now);
 }
 
 void BrowseMode::catStep(int dir) {
@@ -87,26 +87,26 @@ void BrowseMode::preview() {
     const int it = item(idx_);
     if (it < 0) return;
     if (p_.isSamplerPart(p_.ps.part)) {
-        p_.browser_.remember(it);
-        if (const char* why = p_.browser_.auditionSoon(it)) p_.say(why);
+        p_.browser().remember(it);
+        if (const char* why = p_.browser().auditionSoon(it)) p_.say(why);
         return;
     }
     // a synth preset: three notes on a copy of the pages, after the knob settles (the part is not changed until OK)
     p_.previewPending_ = it;
-    p_.previewAt_ = p_.clock_.nowMs() + SampleBrowser::kPreviewDelayMs;
+    p_.previewAt_ = p_.clock().nowMs() + SampleBrowser::kPreviewDelayMs;
 }
 
 // OK: the preset on the part, or the sample on the lane; then back to where the player came from
 void BrowseMode::load() {
     const int it = item(idx_);
     if (it < 0) return;
-    Project& pj = p_.pj_;
+    Project& pj = p_.project();
     Text t;
     if (p_.isSamplerPart(p_.ps.part)) {
         if (!p_.partHasLane(p_.ps.part)) { p_.say("NO LANE PLAYS THIS PART: GIVE IT ONE WITH PLAYED BY"); return; }
         const int li = p_.curLaneIndex();
         p_.setLaneSample(li, it, false);
-        t.add(p_.lib_.items[it].name).add(" > LANE ").num(li + 1);
+        t.add(p_.samples().items[it].name).add(" > LANE ").num(li + 1);
     } else {
         const int pi = p_.ps.part;
         if (!presetLoad(it)) { p_.say("PRESET FILE CANNOT BE READ"); return; }   // from the card: nothing has changed
@@ -114,9 +114,9 @@ void BrowseMode::load() {
         lab.add("PRESET ON PART ").add(kPartName[pi]);
         FxSettings nf = pj.fx;
         applyPresetFx(nf, pi, it);         // worked out outside the hold: the audio is held only for the copy
-        p_.undo_.partPages(lab.c_str(), pi, pj.parts[pi], p_.loaded_[pi], pj.fx, nf);
+        p_.undoStack().partPages(lab.c_str(), pi, pj.parts[pi], p_.loaded_[pi], pj.fx, nf);
         {   // the sends and the amp change together (the audio reads them every block)
-            const AudioHold hold(p_.engine_);
+            const AudioHold hold(p_.engine());
             pj.fx = nf;
         }
         applyPresetIndex(pj.parts[pi].pages, it);
@@ -127,7 +127,7 @@ void BrowseMode::load() {
         }
         pj.parts[pi].preset = (int16_t)it;
         p_.loaded_[pi] = (int16_t)it;
-        p_.engine_.wavesChanged();   // a bank it plays is loaded now, not at the next sweep
+        p_.engine().wavesChanged();   // a bank it plays is loaded now, not at the next sweep
         t.add(presetName(it)).add(" > PART ").add(kPartName[pi]);
         if (trimmed) t.add(GLYPH_DOT "VOICES ").num(pj.parts[pi].voices).add(" (THE EFFECTS NEED CPU)");
         t.add(GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
@@ -159,7 +159,7 @@ bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
 }
 
 bool BrowseMode::apply(const Bind& bd, int d) {
-    Project& pj = p_.pj_;
+    Project& pj = p_.project();
     const int sg = signOf(d);
     switch (bd.id) {
         case Category: catMove(sg); return true;
@@ -181,7 +181,7 @@ bool BrowseMode::apply(const Bind& bd, int d) {
             }
             Str<40> l;
             l.add("PART ").add(kPartName[pi]).add(" MADE A ").add(toName);
-            p_.undo_.partType(l.c_str(), pi, from, pj.parts[pi].voices, p_.loaded_[pi]);
+            p_.undoStack().partType(l.c_str(), pi, from, pj.parts[pi].voices, p_.loaded_[pi]);
             pj.parts[pi].type = to;
             if (to == PT_CATHODE && pj.parts[pi].voices > 5) pj.parts[pi].voices = 5;
             if (to == PT_SAMPLER) p_.loaded_[pi] = -1;

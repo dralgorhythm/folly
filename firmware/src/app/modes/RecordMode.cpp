@@ -10,8 +10,8 @@ void RecordMode::bindings(Bind b[8]) const {
 }
 
 bool RecordMode::describe(const Bind& bd, int, Cell& c) const {
-    const RecSettings& rs = p_.recSess_.settings();
-    const RecStatus& st = p_.recSess_.status();
+    const RecSettings& rs = p_.recSession().settings();
+    const RecStatus& st = p_.recSession().status();
     switch (bd.id) {
         case RecSource: c.label.add("SOURCE"); c.value.add(rs.source ? "OUTPUT" : "LINE IN"); return true;
         case RecRoom: {
@@ -26,7 +26,7 @@ bool RecordMode::describe(const Bind& bd, int, Cell& c) const {
 }
 
 bool RecordMode::apply(const Bind& bd, int d) {
-    RecordSession& rec = p_.recSess_;
+    RecordSession& rec = p_.recSession();
     const int sg = signOf(d);
     switch (bd.id) {
         case RecSource: if (rec.status().state != REC_TAKING && rec.status().state != REC_ARMED) { rec.settings().source = sg > 0 ? 1 : 0; rec.listen(true); } return true;
@@ -37,12 +37,12 @@ bool RecordMode::apply(const Bind& bd, int d) {
 
 bool RecordMode::key(Key k) {
     switch (k) {
-        case Key::Rec: if (const char* m = p_.recSess_.key(p_.lib_.count)) p_.say(m); return true;   // start, stop, or start over
+        case Key::Rec: if (const char* m = p_.recSession().key(p_.samples().count)) p_.say(m); return true;   // start, stop, or start over
         case Key::Ok: keepTake(true); return true;
         case Key::Add: case Key::Mute: return true;   // they act on the lane: nothing here should change the project by a slip of the finger
         case Key::Clear:
             if (p_.ps.shift) return false;             // (SHIFT + CLEAR is the undo: the same everywhere)
-            if (p_.recSess_.discard()) p_.say("TAKE DROPPED");
+            if (p_.recSession().discard()) p_.say("TAKE DROPPED");
             return true;
         default: return false;
     }
@@ -50,10 +50,10 @@ bool RecordMode::key(Key k) {
 
 void RecordMode::keepTake(bool toLane) {
     int n;
-    if (!p_.recSess_.keep(n)) return;
+    if (!p_.recSession().keep(n)) return;
     Text t;
     if (n < 0) { p_.say("THE TAKE COULD NOT BE KEPT"); return; }
-    t.add(p_.lib_.items[n].name);
+    t.add(p_.samples().items[n].name);
     const int li = p_.curLaneIndex();
     if (toLane && p_.isSamplerPart(p_.pattern().lanes[li].part)) {
         p_.setLaneSample(li, n, false);
@@ -61,13 +61,13 @@ void RecordMode::keepTake(bool toLane) {
     } else {
         t.add(" IS IN FILE, REC");
     }
-    p_.recSess_.saveNote(t);
+    p_.recSession().saveNote(t);
     p_.say(t.c_str());
 }
 
 void RecordMode::leave() {
-    if (p_.recSess_.leaving()) keepTake(false);   // a take is never lost by walking off
-    p_.recSess_.listen(false);
+    if (p_.recSession().leaving()) keepTake(false);   // a take is never lost by walking off
+    p_.recSession().listen(false);
 }
 
 }  // namespace app

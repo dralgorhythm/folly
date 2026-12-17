@@ -19,12 +19,12 @@ void FxMode::fix() {
 
 // whether any part sends to effect `e` (0 delay, 1 reverb, 2 chorus) in the project's own settings
 bool FxMode::sendUsedElsewhere(int e) const {
-    for (int p = 0; p < kParts; ++p) if (p_.pj_.fx.send[p][e] > 0) return true;
+    for (int p = 0; p < kParts; ++p) if (p_.project().fx.send[p][e] > 0) return true;
     return false;
 }
 
 bool FxMode::describe(const Bind& bd, int, Cell& c) const {
-    const Project& pj = p_.pj_;
+    const Project& pj = p_.project();
     switch (bd.id) {
         case FxPart:
             c.label.add("PART"); c.value.add(kPartName[p_.ps.part]).add(p_.isSamplerPart(p_.ps.part) ? " SAMPLER" : " SYNTH"); c.col = kPartHex[p_.ps.part];
@@ -68,7 +68,7 @@ bool FxMode::apply(const Bind& bd, int d) {
             for (int i = 0; i < kLanes; ++i) if (p_.pattern().lanes[i].part == p_.ps.part) { p_.ps.sel = i; break; }
             return true;
         case FxParam: {
-            Project& pj = p_.pj_;
+            Project& pj = p_.project();
             const FxParamDef& fd = fxDef(view_, arg);
             const int hi = fxMax(fd);
             const int step = (fd.list || hi <= 24) ? sg : d;
@@ -110,7 +110,7 @@ float FxMode::bar(const Bind& bd) const {
     if (bd.id != FxParam) return -1.0f;
     const FxParamDef& d = fxDef(view_, bd.arg);
     const int fp = p_.ps.lockOn ? p_.pattern().lanes[p_.ps.lockLane].part : p_.ps.part;
-    const int16_t* vals = fxValues(p_.pj_.fx, view_, fp);
+    const int16_t* vals = fxValues(p_.project().fx, view_, fp);
     Step* lk = p_.lockStep();
     const int lkey = fxLockKey(view_, bd.arg);
     const int v = (lk && lkey >= 0 && lk->hasLock((uint8_t)lkey)) ? lk->lockValue((uint8_t)lkey, 0) : vals[bd.arg];
@@ -142,7 +142,7 @@ bool FxMode::key(Key k) {
 
 // CLEAR puts the view's settings (the part's, for AMP and SENDS) back to their defaults (undoable)
 void FxMode::reset() {
-    Project& pj = p_.pj_;
+    Project& pj = p_.project();
     FxSettings def;
     defaultFx(def);
     const int n = view_ == FX_SENDS ? kSendsUsed : kFxParams;
@@ -153,9 +153,9 @@ void FxMode::reset() {
     if (same) { p_.say("ALREADY AT THE DEFAULTS"); return; }
     Str<40> lab;
     lab.add(fxViewName(view_)).add(" RESET");
-    p_.undo_.fxSnap(lab.c_str(), view_, p_.ps.part, v, n);   // only what the reset replaced comes back: edits made after it stay (n: SENDS has only kSends values per part)
+    p_.undoStack().fxSnap(lab.c_str(), view_, p_.ps.part, v, n);   // only what the reset replaced comes back: edits made after it stay (n: SENDS has only kSends values per part)
     {   // the effects read these in the audio interrupt: all eight change together
-        const AudioHold hold(p_.engine_);
+        const AudioHold hold(p_.engine());
         for (int i = 0; i < n; ++i) v[i] = d[i];
     }
     Text t;

@@ -13,10 +13,10 @@ void ProjectMode::bindings(Bind b[8]) const {
 }
 
 bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
-    const Project& pj = p_.pj_;
+    const Project& pj = p_.project();
     switch (bd.id) {
-        case ExportSong: c.label.add("SONG"); c.value.add("SONG ").num(p_.exportSess_.song() + 1); return true;
-        case ExportKindB: { static const char* const kKinds[kExportKinds] = {"SONG WAV", "STEMS", "MIDI FILE"}; c.label.add("EXPORT"); c.value.add(kKinds[p_.exportSess_.kind()]); return true; }
+        case ExportSong: c.label.add("SONG"); c.value.add("SONG ").num(p_.exportSession().song() + 1); return true;
+        case ExportKindB: { static const char* const kKinds[kExportKinds] = {"SONG WAV", "STEMS", "MIDI FILE"}; c.label.add("EXPORT"); c.value.add(kKinds[p_.exportSession().kind()]); return true; }
         case CardSlot: {
             SlotInfo si;
             if (p_.slot_ < 0) {
@@ -26,7 +26,7 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
             }
             c.label.add("CARD SLOT");
             c.value.num(p_.slot_ + 1);
-            if (!p_.cardSlots_.info(p_.slot_, si)) c.value.add(" EMPTY");
+            if (!p_.cardSlots().info(p_.slot_, si)) c.value.add(" EMPTY");
             return true;
         }
         case MidiLane:
@@ -49,8 +49,8 @@ bool ProjectMode::apply(const Bind& bd, int d) {
     const int sg = signOf(d);
     switch (bd.id) {
         case CardSlot: p_.slot_ = clampi(p_.slot_ + sg, -kFactoryProjects, kCardSlots - 1); return true;
-        case ExportSong: p_.exportSess_.setSong(clampi(p_.exportSess_.song() + sg, 0, kSongs - 1)); return true;
-        case ExportKindB: p_.exportSess_.setKind(clampi(p_.exportSess_.kind() + sg, 0, kExportKinds - 1)); return true;
+        case ExportSong: p_.exportSession().setSong(clampi(p_.exportSession().song() + sg, 0, kSongs - 1)); return true;
+        case ExportKindB: p_.exportSession().setKind(clampi(p_.exportSession().kind() + sg, 0, kExportKinds - 1)); return true;
         case MidiLane: midiLane_ = clampi(midiLane_ + sg, 0, kLanes - 1); return true;
         default: return false;
     }
@@ -58,8 +58,8 @@ bool ProjectMode::apply(const Bind& bd, int d) {
 
 bool ProjectMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     switch (bd.id) {
-        case ExportSong: value = p_.exportSess_.song(); lo = 0; hi = kSongs - 1; return true;
-        case ExportKindB: value = p_.exportSess_.kind(); lo = 0; hi = kExportKinds - 1; return true;
+        case ExportSong: value = p_.exportSession().song(); lo = 0; hi = kSongs - 1; return true;
+        case ExportKindB: value = p_.exportSession().kind(); lo = 0; hi = kExportKinds - 1; return true;
         case CardSlot: value = p_.slot_; lo = -kFactoryProjects; hi = kCardSlots - 1; return true;
         case MidiLane: value = midiLane_; lo = 0; hi = kLanes - 1; return true;
         default: return false;

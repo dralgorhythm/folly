@@ -38,6 +38,7 @@ class Panel {
     // ---- the shared mutable UI state (cursor, sel, part, page, shift, the lock, the held key)
     PanelState ps;
 
+   protected:   // (a mode reaches these through the named accessors below; Ui, the shell, is a Panel and uses them directly)
     // ---- the Project it edits in place, the transport it talks to the sequencer through, and the samples
     Project& pj_;
     Transport& tp_;
@@ -61,6 +62,7 @@ class Panel {
     UndoStack undo_;
     ToastCenter toasts_;
 
+   public:
     // ---- the rest of the shared panel state (not nav/edit, but read and written across the shell and more than one mode)
     int16_t loaded_[kParts] = {-1, -1, -1, -1, -1, -1, -1};   // the preset each part last loaded in BROWSE (the list's PART tags)
     int slot_ = 0;                     // the card slot the load/save/delete act on (PROJECT)
@@ -124,6 +126,20 @@ class Panel {
     Transport& transport() { return tp_; }
     const Transport& transport() const { return tp_; }
     const SampleLib& samples() const { return lib_; }
+
+    // ---- the collaborators and roles, by name (what a mode depends on is this list, not the panel's members)
+    Clock& clock() { return clock_; }
+    SamplePreview& previewer() { return preview_; }
+    CardStore& card() { return card_; }
+    EngineStatus& status() { return status_; }
+    EngineControl& engine() { return engine_; }
+    Clipboard& clipboard() { return clip_; }
+    SampleBrowser& browser() { return browser_; }
+    CardSlots& cardSlots() { return cardSlots_; }
+    RecordSession& recSession() { return recSess_; }
+    ExportSession& exportSession() { return exportSess_; }
+    UndoStack& undoStack() { return undo_; }
+    ToastCenter& toasts() { return toasts_; }
     int activeVoices(int part) const { return status_.activeVoices(part); }   // (the voice meters)
     bool slotInfo(int slot, SlotInfo& out) const { return cardSlots_.info(slot, out); }   // as last read: settle() reads the card first on PROJECT
     void refreshCard() { cardSlots_.refresh(); }

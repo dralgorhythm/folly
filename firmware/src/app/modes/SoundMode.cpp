@@ -29,7 +29,7 @@ bool SoundMode::pageKey(int target) {
 void SoundMode::fixSel(int count) { sel_ = clampi(sel_, 0, count > 0 ? count - 1 : 0); }
 
 bool SoundMode::describe(const Bind& bd, int, Cell& c) const {
-    const SampleLib& lib = p_.lib_;
+    const SampleLib& lib = p_.samples();
     const int arg = bd.arg;
     switch (bd.id) {
         case SliceSel: case SliceMove: case SlicePitch: case SliceLevel: case SliceRev: case SliceOn: case SliceSplit: case SliceMerge: {
@@ -52,7 +52,7 @@ bool SoundMode::describe(const Bind& bd, int, Cell& c) const {
             return true;
         }
         case B::Param: {
-            const Project& pj = p_.pj_;
+            const Project& pj = p_.project();
             const int page = p_.ps.page;
             const bool smp = p_.isSamplerPart(p_.ps.part);
             const ParamDef& p = pageDef(page).p[arg];
@@ -66,7 +66,7 @@ bool SoundMode::describe(const Bind& bd, int, Cell& c) const {
             c.bar = hi > lo ? (float)(val - lo) / (float)(hi - lo) : 0.0f;
             c.dis = p.name[0] == '-' && p.name[1] == 0;
             c.lock = locked;
-            if (p.unit == Unit::Sample) p_.browser_.cell(p_.pickFor(Panel::PickPage), c);
+            if (p.unit == Unit::Sample) p_.browser().cell(p_.pickFor(Panel::PickPage), c);
             // an oscillator on a wavetable: PD SHAPE is where in the table it plays, PD AMT does nothing; a bank whose file is not on the card is flagged
             if ((page == PG_OSC1 || page == PG_OSC2) && !smp) {
                 const int w = p_.pageValue(page, 0);
@@ -124,7 +124,7 @@ bool SoundMode::apply(const Bind& bd, int d) {
             sel_ = clampi(sel_, 0, m->count - 1);
             if (bd.id == SliceSel) {
                 sel_ = clampi(sel_ + sg, 0, m->count - 1);
-                p_.preview_.auditionSlice(m->sample, sel_);
+                p_.previewer().auditionSlice(m->sample, sel_);
                 return true;
             }
             if ((bd.id == SliceSplit || bd.id == SliceMerge) && d < 0) return true;
@@ -144,7 +144,7 @@ bool SoundMode::apply(const Bind& bd, int d) {
                 case SliceRev: s.flags = (uint8_t)(d > 0 ? s.flags | SLICE_REVERSE : s.flags & ~SLICE_REVERSE); break;
                 case SliceOn: s.flags = (uint8_t)(d < 0 ? s.flags | SLICE_MUTED : s.flags & ~SLICE_MUTED); break;
                 case SliceSplit: {
-                    const SampleItem* it = e.sample < p_.lib_.count ? &p_.lib_.items[e.sample] : nullptr;
+                    const SampleItem* it = e.sample < p_.samples().count ? &p_.samples().items[e.sample] : nullptr;
                     if (!splitSlice(e, sel_, it && it->data && it->length == e.frames ? it->data : nullptr)) { p_.say(e.count >= kSlices ? "A SAMPLE HOLDS 32 SLICES" : "THIS SLICE IS TOO SHORT TO SPLIT"); return true; }
                     break;
                 }
@@ -155,14 +155,14 @@ bool SoundMode::apply(const Bind& bd, int d) {
             }
             p_.rememberSlices(*m, false);
             {   // the sequencer and the hits read the table
-                const AudioHold hold(p_.engine_);
+                const AudioHold hold(p_.engine());
                 *m = e;
             }
-            if (bd.id != SliceMove) p_.preview_.auditionSlice(m->sample, sel_);
+            if (bd.id != SliceMove) p_.previewer().auditionSlice(m->sample, sel_);
             return true;
         }
         case B::Param: {
-            Project& pj = p_.pj_;
+            Project& pj = p_.project();
             const int page = p_.ps.page;
             const int part = p_.ps.part;
             const ParamDef& p = pageDef(page).p[arg];
@@ -178,7 +178,7 @@ bool SoundMode::apply(const Bind& bd, int d) {
                 int nv = v;
                 for (int k = 0; k < (d < 0 ? -d : d); ++k) nv = stepWave(nv, d);
                 v = (int16_t)nv;
-                p_.engine_.wavesChanged();
+                p_.engine().wavesChanged();
                 return true;
             }
             if (lk) {
@@ -198,14 +198,14 @@ bool SoundMode::apply(const Bind& bd, int d) {
                 const int before = v;
                 v = (int16_t)stepClamp(v, d, lo, hi, flags, 1);
                 if (page == PG_GLOB && arg == 4) for (Part& q : pj.parts) q.pages[PG_GLOB][4] = v;   // (the project's, shown on every part)
-                if (page == PG_SMP || page == PG_LOOP) p_.loopKnobAt_ = p_.clock_.nowMs();
+                if (page == PG_SMP || page == PG_LOOP) p_.loopKnobAt_ = p_.clock().nowMs();
                 if (page == PG_LOOP && arg == LP_AUTO && v != before && v != AUTO_OFF)   // a search measures how alike the ends are: the fade made to use that
                     p_.pattern().lanes[p_.curLaneIndex()].smpParam(PG_LOOP, LP_CURVE) = CURVE_MATCH;
-                if (page == PG_SLC && (arg == SLC_SENS || arg == SLC_GRID)) { p_.sliceCutFor_ = p_.pattern().lanes[p_.curLaneIndex()].sample(); p_.sliceCutAt_ = p_.clock_.nowMs(); }
+                if (page == PG_SLC && (arg == SLC_SENS || arg == SLC_GRID)) { p_.sliceCutFor_ = p_.pattern().lanes[p_.curLaneIndex()].sample(); p_.sliceCutAt_ = p_.clock().nowMs(); }
                 if (page == PG_SLC && arg == SLC_MODE) {
                     Lane& sl = p_.pattern().lanes[p_.curLaneIndex()];
                     const int si = sl.sample();
-                    if (si >= 0 && si < p_.lib_.count && v != SLICE_OFF && before == SLICE_OFF) sl.smpParam(PG_SLC, SLC_BEATS) = (int16_t)guessBeats(p_.lib_.items[si].length, p_.lib_.items[si].rate, pj.bpm);   // turned on: how long is this loop?
+                    if (si >= 0 && si < p_.samples().count && v != SLICE_OFF && before == SLICE_OFF) sl.smpParam(PG_SLC, SLC_BEATS) = (int16_t)guessBeats(p_.samples().items[si].length, p_.samples().items[si].rate, pj.bpm);   // turned on: how long is this loop?
                     p_.refreshSlices();
                 }
                 if (!p_.isSamplerPart(part) && (page == PG_FLT1 || page == PG_FLT2) && (arg == 0 || (page == PG_FLT2 && arg == 5))) {
@@ -229,7 +229,7 @@ bool SoundMode::gap(const Bind& bd, float& g) const {
     if (bd.id != B::Param) return false;
     const int page = p_.ps.page, arg = bd.arg;
     if (pageDef(page).p[arg].unit == Unit::Sample) {
-        const int s = p_.lib_.catSize(p_.browser_.folder(p_.pickFor(Panel::PickPage)));
+        const int s = p_.samples().catSize(p_.browser().folder(p_.pickFor(Panel::PickPage)));
         g = s > 1 ? 1.0f / (float)(s - 1) : 0.0f;
         return true;
     }
@@ -250,7 +250,7 @@ float SoundMode::bar(const Bind& bd) const {
         case B::Param: {
             const int page = p_.ps.page, arg = bd.arg;
             const ParamDef& p = pageDef(page).p[arg];
-            if (p.unit == Unit::Sample) return p_.browser_.bar(p_.pickFor(Panel::PickPage));   // the folder knob's place
+            if (p.unit == Unit::Sample) return p_.browser().bar(p_.pickFor(Panel::PickPage));   // the folder knob's place
             if (p.unit == Unit::MidiCh) return 0.0f;                                           // held in the lanes now (PROJECT), read-only here
             const bool smp = p_.isSamplerPart(p_.ps.part);
             if (!smp && (page == PG_OSC1 || page == PG_OSC2) && arg == 2 && waveIsBank(p_.pageValue(page, 0))) return 0.0f;   // a wavetable's PD AMT does nothing

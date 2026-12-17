@@ -5,7 +5,7 @@
 namespace app {
 
 bool StepMode::trackerOn() const { return p_.ps.mode == Mode::Step && sub_ == 2; }
-bool StepMode::inScaleNow() const { return scale_ && p_.pj_.scale > 0 && !p_.isSamplerPart(p_.lane().part); }
+bool StepMode::inScaleNow() const { return scale_ && p_.project().scale > 0 && !p_.isSamplerPart(p_.lane().part); }
 
 void StepMode::bindings(Bind b[8]) const {
     const Lane& ln = p_.lane();
@@ -32,7 +32,7 @@ void StepMode::bindings(Bind b[8]) const {
 }
 
 bool StepMode::describe(const Bind& bd, int, Cell& c) const {
-    const Project& pj = p_.pj_;
+    const Project& pj = p_.project();
     const Lane& ln = p_.lane();
     const Step& st = ln.st[p_.ps.cursor];
     const bool smp = p_.isSamplerPart(ln.part);
@@ -56,7 +56,7 @@ bool StepMode::describe(const Bind& bd, int, Cell& c) const {
         }
         case TrInScale: c.label.add("IN SCALE"); c.value.add(inScaleNow() ? "ON" : "OFF"); c.idleExempt = true; c.dis = pj.scale == 0; if (c.dis) c.disabledMsg = "SET A KEY AND SCALE ON THE PROJECT SCREEN FIRST"; return true;   // a lane setting: lit even on an empty step
         case B::StepSample:
-            p_.browser_.cell(p_.pickFor(Panel::PickStep), c);
+            p_.browser().cell(p_.pickFor(Panel::PickStep), c);
             c.col = kPartHex[ln.part];
             return true;
         case StepSlice: {
@@ -82,11 +82,11 @@ bool StepMode::apply(const Bind& bd, int d) {
         case B::StepSample: p_.pickTurn(p_.pickFor(Panel::PickStep), sg); return true;
         case StepSlice: {
             const uint8_t key = lockKey(PG_SLC, SLC_SLICE);
-            const SliceMap* m = findSlices(p_.pj_, st.lockValue(lockKey(PG_SMP, 0), ln.sample()));
+            const SliceMap* m = findSlices(p_.project(), st.lockValue(lockKey(PG_SMP, 0), ln.sample()));
             const int v = clampi(st.lockValue(key, 0) + sg, 0, m ? m->count : kSlices);
             if (v == 0) st.removeLock(key);
             else if (!st.setLock(key, (int16_t)v)) p_.say("A STEP HOLDS 8 LOCKS");
-            else if (m) p_.preview_.auditionSlice(m->sample, v - 1);
+            else if (m) p_.previewer().auditionSlice(m->sample, v - 1);
             p_.ps.markLockEdited();
             return true;
         }
@@ -101,7 +101,7 @@ bool StepMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
         case TrNote: case TrOctave: value = note(); lo = lim::kNote.lo; hi = lim::kNote.hi; return true;
         case TrInScale: value = scale_ ? 1 : 0; lo = 0; hi = 1; return true;
         case StepSlice: {
-            const SliceMap* m = findSlices(p_.pj_, st.lockValue(lockKey(PG_SMP, 0), ln.sample()));
+            const SliceMap* m = findSlices(p_.project(), st.lockValue(lockKey(PG_SMP, 0), ln.sample()));
             value = st.lockValue(lockKey(PG_SLC, SLC_SLICE), 0); lo = 0; hi = m ? m->count : kSlices;
             return true;
         }
@@ -113,7 +113,7 @@ bool StepMode::gap(const Bind& bd, float& g) const {
     switch (bd.id) {
         case TrOctave: g = 0.25f; return true;   // (twelve of the 48)
         case B::StepSample: {
-            const int s = p_.lib_.catSize(p_.browser_.folder(p_.pickFor(Panel::PickStep)));
+            const int s = p_.samples().catSize(p_.browser().folder(p_.pickFor(Panel::PickStep)));
             g = s > 1 ? 1.0f / (float)(s - 1) : 0.0f;   // stops at 1/(s-1), as the same browser knob elsewhere (Ui B::Root, SoundMode B::Param/Sample)
             return true;
         }
@@ -123,7 +123,7 @@ bool StepMode::gap(const Bind& bd, float& g) const {
 
 // The bar describe() sets on the STEP SAMPLE knob, without building the cell (Ui::knobPlace). The tracker's note/slice knobs have no bar (they use place()).
 float StepMode::bar(const Bind& bd) const {
-    return bd.id == B::StepSample ? p_.browser_.bar(p_.pickFor(Panel::PickStep)) : -1.0f;
+    return bd.id == B::StepSample ? p_.browser().bar(p_.pickFor(Panel::PickStep)) : -1.0f;
 }
 
 // the tracker's keys first (there a key is a row or a lane); then the view key again, and the cursor along the lane's steps
