@@ -8,7 +8,7 @@ const url = args[0];
 const evals = [], opt = (n, d) => (args.includes(n) ? args[args.indexOf(n) + 1] : d);
 args.forEach((a, i) => { if (a === "--eval") evals.push(args[i + 1]); });
 const wait = +opt("--wait", 3000), shot = opt("--shot", null), port = 9300 + Math.floor(Math.random() * 500);
-const chrome = spawn("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--disable-gpu", "--no-sandbox", `--remote-debugging-port=${port}`, `--user-data-dir=/tmp/cdp-prof-${port}`, "--autoplay-policy=no-user-gesture-required", "--mute-audio", "--window-size=1500,950", "about:blank"], { stdio: "ignore" });
+const chrome = spawn(process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--disable-gpu", "--no-sandbox", `--remote-debugging-port=${port}`, `--user-data-dir=/tmp/cdp-prof-${port}`, "--autoplay-policy=no-user-gesture-required", "--mute-audio", "--window-size=1500,950", "about:blank"], { stdio: "ignore" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let ws, id = 0; const pending = new Map();
 const call = (method, params = {}) => new Promise((res, rej) => { const i = ++id; pending.set(i, { res, rej }); ws.send(JSON.stringify({ id: i, method, params })); });

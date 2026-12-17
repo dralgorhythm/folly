@@ -41,11 +41,51 @@ jobs:
       - name: Quick checks
         run: tools/check_all.sh --quick
 
-  # The full suite (plain `tools/check_all.sh`) is deliberately NOT run in CI:
-  #   - the firmware (ARM) build needs the Arm GNU toolchain (ARM_GNU_ROOT) and the
-  #     firmware/build tree configured against it (docs/BRINGUP.md);
-  #   - the web build and web/test/* need Emscripten plus headless Chrome;
-  #   - the DSP-fork check needs ref/upstream, the private upstream sources, which are
-  #     not in this repository.
-  # Without those the script only prints "skipped" lines, so a CI run of it would add
-  # nothing over --quick. Run the full suite locally before a release.
+  # The firmware for the board: the same sources with the Arm GNU toolchain (apt's arm-none-eabi). The link fails if
+  # a memory region overflows, and the size table is printed so a PR can see its flash/ITCM/DTCM cost (AGENTS.md rule 5).
+  arm:
+    name: firmware (ARM)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the Arm toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake make gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
+          arm-none-eabi-gcc --version | head -1
+      - name: Build
+        env:
+          ARM_GNU_ROOT: /usr
+        run: |
+          cmake -S firmware -B firmware/build
+          cmake --build firmware/build -j"$(nproc)"
+
+  # The browser target: the same C++ compiled to WASM (what broke after #44 and needed #53), then the web tests that need
+  # no browser: the librarian's protocol and the preset editor against the firmware's tables. The site and lesson tests
+  # in headless Chrome (site.mjs, learn.mjs; CHROME= picks the binary) are not here yet: see #62.
+  web:
+    name: web (WASM)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: mymindstorm/setup-emsdk@v14
+      - name: Build the WASM engine
+        run: |
+          emcmake cmake -S web -B build-web
+          cmake --build build-web -j"$(nproc)"
+      - name: Build the host helpers the web tests drive
+        run: |
+          cmake -S tests -B tests/build
+          cmake --build tests/build --target link_bridge preset_accept -j"$(nproc)"
+      - name: Web tests
+        run: |
+          node web/test/sysex.mjs
+          node web/test/link.mjs
+          node web/test/preset-edit.mjs
+
+  # Not in CI: site.mjs/learn.mjs (#62), and the DSP-fork check, which needs ref/upstream (the private upstream sources, not in this repository).
