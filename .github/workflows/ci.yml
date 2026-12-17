@@ -61,9 +61,10 @@ jobs:
           cmake -S firmware -B firmware/build
           cmake --build firmware/build -j"$(nproc)"
 
-  # The browser target: the same C++ compiled to WASM (what broke after #44 and needed #53), then the web tests that need
-  # no browser: the librarian's protocol and the preset editor against the firmware's tables. The site and lesson tests
-  # in headless Chrome (site.mjs, learn.mjs; CHROME= picks the binary) are not here yet: see #62.
+  # The browser target: the same C++ compiled to WASM (what broke after #44 and needed #53), then the web tests: the
+  # librarian's protocol and the preset editor against the firmware's tables, then the site and every lesson driven in
+  # the runner's headless Chrome (CHROME= picks the binary). The release files (install zip, manual PDF) are not built
+  # here, so site.mjs leaves those two checks out (NEMESIS_NO_DOWNLOADS).
   web:
     name: web (WASM)
     runs-on: ubuntu-latest
@@ -87,5 +88,16 @@ jobs:
           node web/test/sysex.mjs
           node web/test/link.mjs
           node web/test/preset-edit.mjs
+      - name: Site and lessons in headless Chrome
+        env:
+          NEMESIS_NO_DOWNLOADS: "1"
+        run: |
+          export CHROME="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser)"
+          [ -n "$CHROME" ] || { echo "no Chrome on this runner"; exit 1; }
+          python3 web/tools/make_data.py
+          python3 web/serve.py 8799 >/dev/null 2>&1 &
+          sleep 1
+          node web/test/site.mjs http://localhost:8799/
+          node web/test/learn.mjs http://localhost:8799/
 
-  # Not in CI: site.mjs/learn.mjs (#62), and the DSP-fork check, which needs ref/upstream (the private upstream sources, not in this repository).
+  # Not in CI: the DSP-fork check, which needs ref/upstream (the private upstream sources, not in this repository).
