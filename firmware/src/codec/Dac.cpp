@@ -1,6 +1,10 @@
 #include "Dac.h"
 #include "string.h"
 
+#ifndef DBOY_CODEC_MCLK_FIRST
+#define DBOY_CODEC_MCLK_FIRST 0   // CMake option, staged (#73)
+#endif
+
 // Line-in ADC analog gain, in 1.5 dB steps: 0x0 = 0 dB, 0x3 = +4.5 dB, 0xF = +22.5 dB.
 #define LINE_IN_ADC_GAIN 0x00
 
@@ -132,6 +136,14 @@ HAL_StatusTypeDef Dac::i2cWaitReady(uint32_t timeout) {
 void Dac::initialize() {
     /// @brief Initializes SGTL5000 codec, routing, and startup gain staging.
 
+#if DBOY_CODEC_MCLK_FIRST
+    // 0. SYS_MCLK FIRST (staged, #73): PC7 I2S3_MCK is the codec's only clock and the datasheet wants it running before I2C. The stock order
+    // below starts it at step 6, after a dozen writes. The DMA plays the zeroed buffers (silence) meanwhile; give the codec a moment to lock.
+    __HAL_UNLOCK(&hi2s3);
+    HAL_I2SEx_TransmitReceive_DMA(&hi2s3, (uint16_t*)i2s_txBuffer, (uint16_t*)i2s_rxBuffer, I2S_TOTAL_BUFFER_SIZE);
+    HAL_Delay(2);
+#endif
+
     // 1. DEVICE PRESENCE CHECK
     // Verify codec responds on I2C before configuration.
     if (HAL_I2C_IsDeviceReady(&hi2c3, SGTL5000_I2C_ADDRESS, 1, 10) != HAL_OK) {
@@ -146,10 +158,10 @@ void Dac::initialize() {
     // 3. REFERENCE STABILIZATION POWER-UP
     // Bring up internal reference and protection blocks.
     writeRegisterFull(ANA_POWER_REG, 0x4060);      // Power up VAG and Internal Regulators
-    writeRegisterFull(LINREG_CTRL_REG, 0x006C);    // Set internal regulator to ~1.2V
-    writeRegisterFull(REF_CTRL_REG, 0x01F2);       // Set VAG to 0.8V and Bias currents
-    writeRegisterFull(LINE_OUT_CTRL_REG, 0x0F22);  // Set Line-Out reference current
-    writeRegisterFull(SHORT_CTRL_REG, 0x0000);     // Short circuit protection thresholds
+    writeRegisterFull(LINREG_CTRL_REG, 0x006C);    // charge pump from VDDIO, set by hand as the datasheet asks when VDDA = VDDIO > 3.1 V; D_PROGRAMMING (1.0 V) is moot: VDDD is an external 1.8 V
+    writeRegisterFull(REF_CTRL_REG, 0x01F2);       // VAG = 1.575 V (half of 3.15), normal ramp, bias +12.5%
+    writeRegisterFull(LINE_OUT_CTRL_REG, 0x0F22);  // line-out VAG 1.65 V, output current 0.54 mA
+    writeRegisterFull(SHORT_CTRL_REG, 0x0000);     // MODE_LR = MODE_CM = 0: the headphone short detectors are OFF (NXP enables them; unchanged here)
 
     // 4. ANALOG CONTROL CONFIGURATION
     // Register 0x0024 (CHIP_ANA_CTRL): Value 0x0035
@@ -171,10 +183,12 @@ void Dac::initialize() {
     writeRegisterMask(DAP_CONTROL_REG, DAP_CONTROL_DAP_EN_MASK, DAP_CONTROL_DAP_EN_SHIFT, 0x00);
     writeRegisterMask(REF_CTRL_REG, REF_CTRL_SMALL_POP_MASK, REF_CTRL_SMALL_POP_SHIFT, 0x01);
 
+#if !DBOY_CODEC_MCLK_FIRST
     // 6. I2S HARDWARE START
     // Start full-duplex I2S clocks before final analog stage enable.
     __HAL_UNLOCK(&hi2s3);
     HAL_I2SEx_TransmitReceive_DMA(&hi2s3, (uint16_t*)i2s_txBuffer, (uint16_t*)i2s_rxBuffer, I2S_TOTAL_BUFFER_SIZE);
+#endif
 
     // 7. ANALOG POWER OPTIMIZATION
     // Register 0x0030 (CHIP_ANA_POWER): Value 0x40BD
@@ -217,6 +231,15 @@ void Dac::initialize() {
     // Apply line-out startup level.
     writeRegisterMask(LINE_OUT_VOL_REG, LINE_OUT_VOL_LO_VOL_LEFT_MASK, LINE_OUT_VOL_LO_VOL_LEFT_SHIFT, 0x19);
     writeRegisterMask(LINE_OUT_VOL_REG, LINE_OUT_VOL_LO_VOL_RIGHT_MASK, LINE_OUT_VOL_LO_VOL_RIGHT_SHIFT, 0x19);
+
+    // 11. READBACK (diagnostic, #73): which of the writes above held.
+    struct Expect { uint16_t reg, value; };
+    const Expect kExpect[] = {{LINREG_CTRL_REG, 0x006C}, {REF_CTRL_REG, (uint16_t)(0x01F2 | (1u << REF_CTRL_SMALL_POP_SHIFT))}, {LINE_OUT_CTRL_REG, 0x0F22},
+                              {SSS_CTRL_REG, 0x0010}, {ANA_POWER_REG, 0x40BD}, {DIG_POWER_REG, 0x0021}};
+    uint16_t bad = 0;
+    for (unsigned k = 0; k < sizeof(kExpect) / sizeof(kExpect[0]); ++k)
+        if (readRegisterFull(kExpect[k].reg) != kExpect[k].value) bad |= (uint16_t)(1u << k);
+    initReadbackMismatch = bad;
 }
 
 void Dac::setLineInGain(uint8_t g) {

@@ -210,6 +210,12 @@ if(DBOY_NVIC_AUDIO_ALONE)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_NVIC_AUDIO_ALONE=1)
 endif()
 
+# Staged for the board (docs/BOARD_TESTING.md): start the codec's SYS_MCLK (I2S3) before any I2C write to it (#73). See codec/Dac.cpp.
+option(DBOY_CODEC_MCLK_FIRST "Start I2S3/MCLK before configuring the SGTL5000 (staged: not yet verified on the board)" OFF)
+if(DBOY_CODEC_MCLK_FIRST)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_CODEC_MCLK_FIRST=1)
+endif()
+
 # Per-function stack frames (.su next to each object) for the worst-case stack check in docs/HARDWARE_AUDIT.md (playbook step 1).
 # No code change: it only writes the report.
 option(DBOY_STACK_USAGE "Write -fstack-usage reports (.su) for every object" OFF)
