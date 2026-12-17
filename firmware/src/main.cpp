@@ -1,5 +1,6 @@
 #include "main.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #include "Global.h"
@@ -448,6 +449,39 @@ static void publishDebugStatus(uint32_t now) {
 }
 #endif
 
+// The FP mode the audio render ran in, read inside its interrupt after each block (a handler starts from FPDSCR, not main's FPSCR).
+static volatile uint32_t gIsrFpscr = 0;
+
+// Board testing without a debug probe (docs/BOARD_TESTING.md): if the card holds a file NEMDIAG.TXT at its root, every STOP rewrites it
+// with what the debug mailbox would show (silicon state, audio load, screen times). Without that file nothing is written.
+static void writeDiagFile(uint32_t now, uint32_t presentMaxUs) {
+    static char t[640];
+    const uint32_t budget = audioEngine.budgetCycles();
+    const uint32_t opt = FLASH->OPTSR2_CUR, fpd = FPU->FPDSCR, isr = gIsrFpscr;
+    const uint32_t last = (uint32_t)((uint64_t)audioEngine.stats.last * 1000u / budget);
+    const uint32_t mx = (uint32_t)((uint64_t)audioEngine.stats.max * 1000u / budget);
+    const uint32_t avg = audioEngine.stats.count ? (uint32_t)(audioEngine.stats.sum * 1000u / audioEngine.stats.count / budget) : 0;
+    const int n = snprintf(t, sizeof(t),
+        "Nemesis diagnostics (docs/BOARD_TESTING.md). Rewritten at every STOP while this file is on the card; delete it to stop.\r\n"
+        "uptime_ms=%lu\r\ncore_hz=%lu\r\n"
+        "optsr2=0x%08lx cpufreq_boost=%lu tcm_axi_shared=%lu\r\n"
+        "fpdscr=0x%08lx fz=%lu dn=%lu\r\nisr_fpscr=0x%08lx fz=%lu dn=%lu\r\n"
+        "audio_blocks=%lu load_last=%lu.%lu%% load_avg_since_boot=%lu.%lu%% load_max=%lu.%lu%% overruns=%lu i2s_overruns=%lu i2s_underruns=%lu degrade=%d\r\n"
+        "lcd_present_us_last=%lu lcd_present_us_max=%lu lcd_tiles_last=%lu\r\n"
+        "sdram_free_kb=%lu\r\n",
+        (unsigned long)now, (unsigned long)SystemCoreClock,
+        (unsigned long)opt, (unsigned long)((opt >> 2) & 1u), (unsigned long)(opt & 3u),
+        (unsigned long)fpd, (unsigned long)((fpd >> 24) & 1u), (unsigned long)((fpd >> 25) & 1u),
+        (unsigned long)isr, (unsigned long)((isr >> 24) & 1u), (unsigned long)((isr >> 25) & 1u),
+        (unsigned long)audioEngine.stats.count, (unsigned long)(last / 10), (unsigned long)(last % 10),
+        (unsigned long)(avg / 10), (unsigned long)(avg % 10), (unsigned long)(mx / 10), (unsigned long)(mx % 10),
+        (unsigned long)audioEngine.stats.overruns, (unsigned long)audioEngine.i2sOverruns, (unsigned long)audioEngine.i2sUnderruns,
+        instrument.degradeLevel(),
+        (unsigned long)lcd.lastPresentUs, (unsigned long)presentMaxUs, (unsigned long)lcd.tilesSent,
+        (unsigned long)(memory::sdramHeapBytesFree() / 1024u));
+    if (n > 0) board::card.rewriteIfPresent("NEMDIAG.TXT", t, (size_t)(n < (int)sizeof(t) ? n : (int)sizeof(t) - 1));
+}
+
 int main() {
     __disable_irq();
     SCB->VTOR = APPLICATION_ADDRESS;   // the bootloader owns sector 0; we live at 0x08020000
@@ -556,6 +590,8 @@ int main() {
 
     uint32_t drawnRev = 0, lastFrame = 0, lastBlink = 0, lastSamples = 0;
     bool screenDark = false;   // the screen saver has the display off
+    uint32_t presentMaxUs = 0;   // the slowest frame since boot, for the diagnostics file
+    bool wasPlaying = false;
     board::debugHookInit();
 #if DBOY_DEBUG_HOOK
     board::debugMail.optsr2 = FLASH->OPTSR2_CUR;   // boost + TCM/AXI split as the option bytes stand (docs/HARDWARE_AUDIT.md, playbook step 3)
@@ -616,7 +652,10 @@ int main() {
             lastFrame = now;
             gfx::drawScreen(*canvas, *ui);
             lcd.present(*canvas);
+            if (lcd.lastPresentUs > presentMaxUs) presentMaxUs = lcd.lastPresentUs;
         }
+        if (wasPlaying && !transport.playing) writeDiagFile(now, presentMaxUs);   // STOP: the opt-in diagnostics file (docs/BOARD_TESTING.md)
+        wasPlaying = transport.playing;
         if (board::leds.update(*ui, instrument.peak(0), instrument.peak(1))) instrument.clearPeaks();   // the peaks since the last update
         if (now - lastBlink >= 500) { lastBlink = now; LED2_TOGGLE; }   // heartbeat: the main loop is alive
         if (audioEngine.stats.overruns) LED0_ON;                          // a block went over its budget
@@ -634,7 +673,7 @@ int main() {
 static inline void publishIsrCounters() {
     board::DebugMailbox& m = board::debugMail;
     const audio::Instrument::SectionCycles& c = instrument.sectionCycles();
-    m.isrFpscr = __get_FPSCR();   // the FP mode the render actually ran in (an interrupt starts from FPDSCR, not from main's FPSCR)
+    m.isrFpscr = gIsrFpscr;
     m.isrBlocks = audioEngine.stats.count;
     m.isrTotalCyc = (uint32_t)audioEngine.stats.sum;
     for (int p = 0; p < app::kParts; ++p) m.isrPartCyc[p] = (uint32_t)c.part[p];
@@ -648,11 +687,11 @@ static inline void publishIsrCounters() {
 #endif
 
 void HAL_I2SEx_TxRxHalfCpltCallback(I2S_HandleTypeDef* hi2s) {
-    if (hi2s->Instance == SPI3) { audioEngine.onBlock(0); PUBLISH_ISR_COUNTERS(); }
+    if (hi2s->Instance == SPI3) { audioEngine.onBlock(0); gIsrFpscr = __get_FPSCR(); PUBLISH_ISR_COUNTERS(); }
 }
 
 void HAL_I2SEx_TxRxCpltCallback(I2S_HandleTypeDef* hi2s) {
-    if (hi2s->Instance == SPI3) { audioEngine.onBlock(1); PUBLISH_ISR_COUNTERS(); }
+    if (hi2s->Instance == SPI3) { audioEngine.onBlock(1); gIsrFpscr = __get_FPSCR(); PUBLISH_ISR_COUNTERS(); }
 }
 
 void HAL_I2SEx_TxRxErrorCallback(I2S_HandleTypeDef* hi2s) {}

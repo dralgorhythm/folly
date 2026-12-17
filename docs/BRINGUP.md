@@ -8,6 +8,8 @@ firmware's drivers and pin names.
 
 ## Installing without an ST-Link
 
+The step-by-step for a board session (SD-only and with a probe), the `NEMDIAG.TXT` diagnostics file and the open board checks are in `docs/BOARD_TESTING.md`.
+
 The stock bootloader (flash sector 0, never touched by us) installs firmware from the SD card at every power-on:
 1. `python3 tools/make_sd_firmware.py firmware/build/dboy_cathode.bin Drumboy_Pro_Fw_CATHODE.bin` (the packer reproduces the stock
    package byte for byte, so the format is the bootloader's).

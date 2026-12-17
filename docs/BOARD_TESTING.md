@@ -1,0 +1,87 @@
+# Board testing: where the line is, and how to test on the Drumboy
+
+Strategy: **prove everything you can without the board**, so iteration stays fast and runs anywhere (CI, the browser, any
+laptop), and keep board time for what only silicon can answer. This page is the line between the two and the step-by-step for
+the board. Hardware facts and the measurement playbook live in `docs/HARDWARE_AUDIT.md`; the per-feature board checks live in
+`docs/BRINGUP.md`.
+
+## The line: who proves what
+
+| Layer | Runs where | Proves | Cannot prove |
+|---|---|---|---|
+| **Host tests + golden screens** (`tools/check_all.sh --quick`, CI on every PR) | any Linux/macOS | app logic, sequencer, DSP output (bit-exact or toleranced), every screen's pixels (`tests/app/golden`), preset data and schema drift | timing, anything in `firmware/src/board`, `platform/`, `memory/`, `codec/` |
+| **WASM build + headless Chrome** (`check_all.sh` full) | any machine with Emscripten | the *same* C++ engine and UI driven like a user: key/knob flows, audio graph, the web panel's key table | real CPU cost, real panel, real codec |
+| **ARM build** (`check_all.sh` full, or `cmake -S firmware -B firmware/build`) | any machine with arm-none-eabi | it compiles for the M7; memory map and sizes (`--print-memory-usage`: FLASH, ITCM, DTCM, RAM_D1); `tools/fp_profile.py` F64 audit; `-DDBOY_STACK_USAGE=ON` stack frames | that it boots or runs |
+| **Board, SD card only** (now) | the Drumboy | boots, sounds, panel looks right, keys/knobs/LEDs feel right, MIDI/sync cables, SD speed by stopwatch, audio load from the screen and from `NEMDIAG.TXT` | stepping, breakpoints, scripted input, per-function profiles, screenshots |
+| **Board + SWD probe** (from next week) | the Drumboy + ST-Link | all of the above plus scripted runs (`tools/board_script.py`), cycle profiles (`board_profile.py`, `board_bench.py`), register reads, hangs before the screen comes up | nothing in scope |
+
+**Rules.**
+1. A behaviour change must be proven at the highest layer that can see it. If the host can see it, there is a host test or golden; the
+   board is never the only test of logic.
+2. Anything below that line (timing, peripherals, MPU/cache/NVIC/clock, codec, panel bus, perceived feel) ships with an explicit board
+   check: the PR's **Not checked / only on the board** section names the steps from this page and the expected result.
+3. Board results go in the **Board check log** below (date, build, result), so the next person does not re-run them.
+4. Keep the two-target invariant: if the board and the browser disagree on behaviour, that is a bug in the shared code or the board
+   layer, never a reason to fork logic.
+
+USB-C on the Drumboy is **power only** (no data lines reach the MCU; schematic, `docs/HARDWARE_AUDIT.md`). It cannot flash or debug.
+
+## Tier 0: SD card only (what works today)
+
+### Install a test build
+
+1. Build: `export ARM_GNU_ROOT=/path/to/arm-gnu-toolchain` (Linux apt: `/usr`), then
+   `cmake -S firmware -B firmware/build && cmake --build firmware/build -j`. Note the `--print-memory-usage` lines.
+2. Pack: `python3 tools/make_sd_firmware.py firmware/build/dboy_cathode.bin Drumboy_Pro_Fw_TEST.bin` (name must start
+   `Drumboy_Pro_Fw`, end `.bin`, ≤ 31 characters).
+3. Copy it to the card's **root**, eject, insert, power on. The stock bootloader verifies, flashes (~20 s) and moves the file to
+   `System/Firmware`.
+4. **Back to stock** at any time, even if the test build hangs: the stock package at the root, power on (`docs/BRINGUP.md`).
+
+### What the board tells you without a probe
+
+- **LEDs:** LED2 blinks = main loop alive; LED0 on = an audio block went over budget; LED1 on = I2S under/overrun.
+- **Screen:** MIXER view 2 shows the measured CPU load per part, sampler, effects.
+- **`NEMDIAG.TXT`:** create an empty file named `NEMDIAG.TXT` at the card's root on your computer. Every time the transport
+  goes from playing to stopped (STOP), the firmware rewrites it with:
+  `cpufreq_boost`, `tcm_axi_shared`, FP mode at boot (`fpdscr`) and inside the audio interrupt (`isr_fpscr`), audio load
+  (last, average since boot, worst block), overruns, I2S errors, degrade level, LCD frame time (last and slowest since boot),
+  tiles sent and free SDRAM. Delete the file and nothing is written. The first STOP after boot may freeze the screen for a few
+  seconds while the card is checked before its first write.
+
+### A board session, step by step
+
+1. Put `NEMDIAG.TXT` on the card with the test build. Power on; note LED2 blinking and the boot image.
+2. Run the checks the PRs under test list (see **Open board checks**), in order.
+3. For load numbers: play the scene for at least 30 s, press STOP, wait for the screen to come back, power off.
+4. Read `NEMDIAG.TXT` on the computer; paste it, with the build's commit, into the **Board check log** (or the PR/issue).
+
+## Tier 1: with the SWD probe (from next week)
+
+Confirm the probe model when it arrives (an ST-Link V2/V3 or compatible works with the tools below). Then:
+
+1. Connect it to the board's SWD header (SWDIO, SWCLK, GND, NRST, 3.3 V sense). Install STM32CubeProgrammer and OpenOCD
+   (STM32CubeIDE's copy is found automatically).
+2. Flash with the CPU held in reset (`mode=UR reset=HWrst`; a hot-plug erase failed once). The SD path still works too.
+3. Build with the debug hook (on by default, `DBOY_DEBUG_HOOK`) and keep the ELF of the flashed build.
+4. `tools/board_script.py tools/board/smoke.txt` (boots, answers PLAY, fits its audio budget, two screenshots), then
+   `tools/board_script.py -c "boot; status; cycles 5"`. `board_script.py -h` lists every command.
+5. Profiles: `tools/board_bench.py` (load per preset), `tools/board_profile.py OUT.json --play` (PC samples, feeds `tools/gen_itcm.py`).
+6. The measurement playbook (memory latency, SDRAM test, ISR entry delay, LCD timing with a logic analyser) is
+   `docs/HARDWARE_AUDIT.md` § Performance audit and profiling playbook.
+
+## Open board checks
+
+Each row is a merged change that only the board can confirm. Move it to the log when done.
+
+| PR | What to check (SD-only unless marked) | Pass |
+|---|---|---|
+| #78/#79 | `NEMDIAG.TXT` after a STOP | `isr_fpscr ... fz=1 dn=1`; record `cpufreq_boost` (1 = 550 MHz in spec; 0 opens the 520 MHz decision in #66) and `tcm_axi_shared` (expected 0 = 64 KB ITCM split; encoding unverified against RM0468) |
+| #80 | Boot, play the default project 5 min, save a project, browse samples | No hang or reset; LED2 keeps blinking. (Probe: a deliberate null write in a debug build faults) |
+| #82 | Boot image, a page turn (STEP ×3 on a 32-step lane), large flat areas of the UI | No stray or shifted pixels on flat colours or gradients; compare `lcd_present_us_max` with the previous build's file |
+
+## Board check log
+
+| Date | Build (commit) | Check | Result |
+|---|---|---|---|
+| 2026-10-31 | release, `DBOY_DEBUG_HOOK=OFF` | SD install path | ~20 s, flash read back identical (`docs/BRINGUP.md`) |

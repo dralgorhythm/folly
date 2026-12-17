@@ -64,6 +64,8 @@ green **with no change to the references**.
 - Check it against the **Hard Hardware Contract** in `docs/HARDWARE_AUDIT.md` (DMA reach, cache
   alignment, NVIC levels, no I2C/LCD/FatFs in ISRs, flash ceiling) and say so in the PR.
 - State the ARM `--print-memory-usage` delta (flash, ITCM ≤ 61,440 B, DTCM, RAM_D1).
+- Prove it at the highest layer that can see it (`docs/BOARD_TESTING.md` § The line); add the board steps to
+  its **Open board checks** table and the PR.
 - Perf changes carry a before/after DWT number (`tools/board_bench.py` / DebugHook mailbox);
   name the playbook step used. No board run ⇒ list it under **Not checked (only on the board)**,
   with the exact step to run.
