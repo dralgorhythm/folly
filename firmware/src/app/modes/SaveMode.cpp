@@ -26,6 +26,7 @@ bool SaveMode::describe(const Bind& bd, int, Cell& c) {
             c.label.add("SAVE AS");
             c.value.add(replaces() ? "REPLACE" : "NEW");
             c.dis = !canReplace();
+            if (c.dis) c.disabledMsg = "NOTHING TO REPLACE" DOT "THIS SOUND WAS NOT LOADED FROM THE CARD";
             return true;
         case B::SvTarget: {
             c.label.add("PRESET ID");
