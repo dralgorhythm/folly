@@ -27,6 +27,7 @@ WHAT IS IN THIS PACKAGE
 - CATHODE                                 a folder with the presets and wavetables (CATHODE is the engine's name)
 - INSTALL.txt                             this text
 - LICENSES.txt                            the disclaimer and the licences
+- COPYING.txt                             the GNU General Public License
 
 
 INSTALLING ON WINDOWS

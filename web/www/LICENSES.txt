@@ -1,8 +1,12 @@
 Disclaimer
 
-Nemesis is given as it is, with no warranty of any kind. You use it at your own risk. Keep a copy of your SD card: a power cut during a save, or a failing card, can lose data, and installing other firmware on your device is your own choice. The makers accept no liability for lost data or for damage to cards or devices.
+Nemesis is free software, given as it is, with no warranty of any kind. You use it at your own risk. Keep a copy of your SD card: a power cut during a save, or a failing card, can lose data, and installing other firmware on your device is your own choice. The makers accept no liability for lost data or for damage to cards or devices.
 
-Nemesis is copyright 2026 Ulf Sandfrost. The parts below are other people's work and keep their own licences.
+Nemesis's licence
+
+Nemesis is copyright 2026 Ulf Sandfrost. You can redistribute it and change it under the GNU General Public License, version 3 or any later version, published by the Free Software Foundation. The full text is in COPYING.txt. Without warranty: see the licence. The source code is at https://github.com/usandfrost/Nemesis
+
+The parts below keep their own licences.
 
 What is in the firmware and whose it is
 
