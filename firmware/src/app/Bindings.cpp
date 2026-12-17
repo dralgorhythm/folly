@@ -39,6 +39,17 @@ constexpr bool fldMatches(Fld f) {
         return &(expr);                                                                     \
     }
 
+// REF_OPT(fld, ptrExpr): as REF, for a number that may not be there now (a song row on an empty song): ptrExpr is a pointer, null when there is
+// nothing to turn. The same compile-time guard on the type it points at.
+#define REF_OPT(fld, ptrExpr)                                                                   \
+    Fld::fld, [](const BindCtx& x) -> void* {                                                   \
+        static_assert(fldMatches<decltype(*(ptrExpr))>(Fld::fld),                               \
+                      "Fld::" #fld " does not match the type of *" #ptrExpr " (size/signedness)"); \
+        return (ptrExpr);                                                                       \
+    }
+
+static SongRow* songRow(const BindCtx& x);
+
 // ---- the rows' own words, for a value a number does not say
 static void showNote(const BindCtx& x, int v, Cell& c) {
     const bool smp = isSampler(x.pj, x.ln.part);
@@ -114,8 +125,8 @@ static constexpr BindDesc kBindDescs[] = {
     {BD::Voicing, "VOICING", REF(Bool, x.st.spread), 0, 1, BF_PLACE, 0.0f, 0, 1, nullptr, showVoicing, dimWithoutChord},
     {BD::Strum, "STRUM", REF(U8, x.st.strum), lim::kStrum.lo, lim::kStrum.hi, 0, 120.0f, 0, 4, nullptr, showStrum, dimStrum},
     // SONG: the row's pattern and repeats
-    {BD::SongPat, "PATTERN", Fld::U8, [](const BindCtx& x) -> void* { SongRow* r = songRow(x); return r ? &r->pat : nullptr; }, 0, kPatterns - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showSongPat},
-    {BD::SongRep, "REPEATS", Fld::U8, [](const BindCtx& x) -> void* { SongRow* r = songRow(x); return r ? &r->rep : nullptr; }, lim::kSongRep.lo, lim::kSongRep.hi, BF_PLACE, 0.0f, 0, 1, nullptr, showSongRep},
+    {BD::SongPat, "PATTERN", REF_OPT(U8, songRow(x) ? &songRow(x)->pat : nullptr), 0, kPatterns - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showSongPat},
+    {BD::SongRep, "REPEATS", REF_OPT(U8, songRow(x) ? &songRow(x)->rep : nullptr), lim::kSongRep.lo, lim::kSongRep.hi, BF_PLACE, 0.0f, 0, 1, nullptr, showSongRep},
     // PROJECT: the key and scale, a lane's MIDI
     {BD::Key, "KEY", REF(U8, x.pj.key), lim::kKey.lo, lim::kKey.hi, BF_WRAP | BF_PLACE, 0.0f, 0, 1, nullptr, showKey},
     {BD::Scale, "SCALE", REF(U8, x.pj.scale), 0, kScaleCount - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showScale},

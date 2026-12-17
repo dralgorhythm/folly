@@ -521,7 +521,7 @@ void Ui::pressKey(Key k) {
 
 void Ui::debugSetVoices(int part, int n) {
     if (part < 0 || part >= kParts || isSampler(pj_, part)) return;
-    pj_.parts[part].voices = (uint8_t)clampi(n, 1, 8);
+    pj_.parts[part].voices = (uint8_t)clampi(n, 1, 8);   // past the knob's lim::voicesMax(false) on purpose: a bench loads the engine beyond what a player can
     dirty();
 }
 
@@ -530,8 +530,7 @@ bool Ui::debugLoadPreset(int part, int id) {
     for (int l = 0; l < kLanes; ++l)
         if (pattern().lanes[l].part == part) { selectLane(l); break; }
     ps.part = part;   // (a part no lane plays: selecting a lane did not get there)
-    if (ps.mode == Mode::Record) recordMode_.leave();
-    ps.mode = Mode::Browse;
+    setMode(Mode::Browse);   // (the typed transition: REC left, the back key and the lock as any switch leaves them)
     browseMode_.setCat(0);
     settle();
     int row = -1;
