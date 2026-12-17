@@ -372,7 +372,7 @@ const PRINTED = { "OSC 1": "sine", "OSC 2": "fork", SUB: "two dots", "FILTER 1":
 // The keys as they sit on the plate, row by row, the left block and then the right, are the bits on the port expanders in order (Input.cpp); the left block's last bit is the FX key, drawn apart. Every other test goes by key name, so a print on the wrong key passes them. Both sides here are code: where a key is on the real plate comes from the board.
 async function panelWiring() {
   const read = (f) => fs.readFileSync(new URL("../../firmware/src/" + f, import.meta.url), "utf8");
-  const names = read("app/Ui.h").match(/enum class Key[^{]*\{([^}]*)\}/)[1].replace(/\/\/.*/g, "").split(",").map((k) => k.trim()).filter(Boolean);
+  const names = read("app/PanelState.h").match(/enum class Key[^{]*\{([^}]*)\}/)[1].replace(/\/\/.*/g, "").split(",").map((k) => k.trim()).filter(Boolean);
   const table = (n) => read("board/Input.cpp").match(new RegExp(n + "\\[16\\] = \\{([^}]*)\\}"))[1].split(",").map((k) => k.trim().replace("Key::", ""));
   const wired = [...table("kLeftKeys").slice(0, 15), ...table("kRightKeys")];
   const plate = await ev(`[...KEYS].sort((a, b) => (a[1] > 1000) - (b[1] > 1000) || a[2] - b[2] || a[1] - b[1]).map((k) => ({ key: k[0], at: k[1] + "," + k[2], face: k[3], name: k[4] }))`);
