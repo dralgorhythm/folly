@@ -7,7 +7,8 @@
 namespace app {
 
 
-constexpr int kNoteLimit = 24;   // a step's note against the lane's root: what Step and the file hold, as on the NOTE knob
+constexpr int kNoteLimit = lim::kNote.hi;   // a step's note against the lane's root: what Step and the file hold, as on the NOTE knob (symmetric)
+static_assert(lim::kNote.lo == -lim::kNote.hi, "the tracker's note limit is symmetric");
 
 int StepMode::note() const {
     const Lane& l = p_.lane();

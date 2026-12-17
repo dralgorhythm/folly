@@ -139,7 +139,7 @@ bool SoundMode::apply(const Bind& bd, int d) {
                     s.start = (uint32_t)(want < lo ? lo : want > hi ? hi : want);
                     break;
                 }
-                case SlicePitch: s.pitch = (int8_t)clampi(s.pitch + sg, -24, 24); break;
+                case SlicePitch: s.pitch = (int8_t)clampi(s.pitch + sg, lim::kNote.lo, lim::kNote.hi); break;
                 case SliceLevel: s.level = (uint8_t)clampi(s.level + d, 0, 127); break;
                 case SliceRev: s.flags = (uint8_t)(d > 0 ? s.flags | SLICE_REVERSE : s.flags & ~SLICE_REVERSE); break;
                 case SliceOn: s.flags = (uint8_t)(d < 0 ? s.flags | SLICE_MUTED : s.flags & ~SLICE_MUTED); break;

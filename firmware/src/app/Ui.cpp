@@ -208,7 +208,7 @@ float Ui::knobPlace(int enc, float* stop) {
         return p;
     }
     switch (b[enc].id) {   // the limits are apply()'s
-        case B::Root: return isSamplerPart(ln.part) ? -1.0f : at(ln.root, 12, 108);   // (a sample knob's place is its cell's bar: below 0 here means no samples)
+        case B::Root: return isSamplerPart(ln.part) ? -1.0f : at(ln.root, lim::kRoot.lo, lim::kRoot.hi);   // (a sample knob's place is its cell's bar: below 0 here means no samples)
         default: return -1.0f;
     }
 }
@@ -227,7 +227,7 @@ void Ui::apply(const Bind& bd, int d) {
     switch (bd.id) {
         case B::Root:
             if (isSamplerPart(ln.part)) pickTurn(pickFor(PickLane), sg);
-            else ln.root = (uint8_t)clampi(ln.root + d, 12, 108);
+            else ln.root = (uint8_t)clampi(ln.root + d, lim::kRoot.lo, lim::kRoot.hi);
             break;
         case B::Folder: pickFolderTurn(pickFor(arg), sg); break;
         case B::Length:

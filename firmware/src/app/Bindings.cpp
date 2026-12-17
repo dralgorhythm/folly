@@ -86,7 +86,7 @@ static void dimLineIn(const BindCtx& x, int, Cell& c) { c.dis = x.rec.source != 
 static void idleThreshold(const BindCtx& x, int, Cell& c) { c.idle = !x.rec.autoCapture && x.rec.stop == 0; }
 
 static int hiRotate(const BindCtx& x) { return x.ln.n - 1; }
-static int hiVoices(const BindCtx& x) { return isSampler(x.pj, x.arg) ? 8 : 5; }
+static int hiVoices(const BindCtx& x) { return lim::voicesMax(isSampler(x.pj, x.arg)); }
 
 // A song row's number: none on an empty song
 static SongRow* songRow(const BindCtx& x) { return x.so.nRows ? &x.so.rows[clampi(x.songRow, 0, x.so.nRows - 1)] : nullptr; }
@@ -94,37 +94,37 @@ static SongRow* songRow(const BindCtx& x) { return x.so.nRows ? &x.so.rows[clamp
 // {id, label, type, ref, lo, hi, flags, barDen, barLo, mul, hiFn, show, after}
 static constexpr BindDesc kBindDescs[] = {
     // PLAY, PROJECT: the project's tempo and swing
-    {BD::Tempo, "TEMPO", REF(U16, x.pj.bpm), 40, 240, BF_FINE | BF_PLACE},
-    {BD::Swing, "SWING", REF(U8, x.pj.swing), 0, 50, BF_FINE | BF_PLACE | BF_PCT},
-    {BD::LaneLevel, "LEVEL", REF(U8, x.ln.level), 0, 127, BF_FINE, 127.0f},
+    {BD::Tempo, "TEMPO", REF(U16, x.pj.bpm), lim::kBpm.lo, lim::kBpm.hi, BF_FINE | BF_PLACE},
+    {BD::Swing, "SWING", REF(U8, x.pj.swing), lim::kSwing.lo, lim::kSwing.hi, BF_FINE | BF_PLACE | BF_PCT},
+    {BD::LaneLevel, "LEVEL", REF(U8, x.ln.level), lim::kLevel.lo, lim::kLevel.hi, BF_FINE, 127.0f},
     // STEP: the lane's rotation and the cursor's step
     {BD::Rotate, "ROTATE", REF(U8, x.ln.r), 0, 31, BF_WRAP | BF_PLACE, 0.0f, 0, 1, hiRotate},
-    {BD::Note, nullptr, REF(I8, x.st.note), -24, 24, BF_PLACE, 0.0f, 0, 1, nullptr, showNote},
-    {BD::Pitch, "PITCH", REF(I8, x.st.note), -24, 24, BF_PLACE | BF_SGN},
-    {BD::Velocity, "VELOCITY", REF(U8, x.st.vel), 1, 127, BF_FINE | BF_STEP_EDIT, 127.0f},
-    {BD::Gate, "GATE", REF(U8, x.st.gate), 1, 127, BF_FINE | BF_STEP_EDIT, 127.0f, 0, 1, nullptr, showGate},
-    {BD::Prob, "PROB", REF(U8, x.st.prob), 0, 100, BF_FINE | BF_STEP_EDIT | BF_PCT, 100.0f},
+    {BD::Note, nullptr, REF(I8, x.st.note), lim::kNote.lo, lim::kNote.hi, BF_PLACE, 0.0f, 0, 1, nullptr, showNote},
+    {BD::Pitch, "PITCH", REF(I8, x.st.note), lim::kNote.lo, lim::kNote.hi, BF_PLACE | BF_SGN},
+    {BD::Velocity, "VELOCITY", REF(U8, x.st.vel), lim::kVel.lo, lim::kVel.hi, BF_FINE | BF_STEP_EDIT, 127.0f},
+    {BD::Gate, "GATE", REF(U8, x.st.gate), lim::kGate.lo, lim::kGate.hi, BF_FINE | BF_STEP_EDIT, 127.0f, 0, 1, nullptr, showGate},
+    {BD::Prob, "PROB", REF(U8, x.st.prob), lim::kProb.lo, lim::kProb.hi, BF_FINE | BF_STEP_EDIT | BF_PCT, 100.0f},
     // STEP's second view: the lane's arpeggio, the step's chord
     {BD::ArpMode, "ARP", REF(U8, x.ln.arp.mode), 0, kArpModeCount - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showArpMode},
     {BD::ArpRate, "ARP RATE", REF(U8, x.ln.arp.rate), 0, kArpRateCount - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showArpRate, dimWithoutArp},
-    {BD::ArpOct, "ARP OCT", REF(U8, x.ln.arp.oct), 1, 4, BF_PLACE, 0.0f, 0, 1, nullptr, nullptr, dimWithoutArp},
-    {BD::ArpGate, "ARP GATE", REF(U8, x.ln.arp.gate), 5, 100, BF_FINE | BF_PCT, 100.0f, 0, 1, nullptr, nullptr, dimWithoutArp},
+    {BD::ArpOct, "ARP OCT", REF(U8, x.ln.arp.oct), lim::kArpOct.lo, lim::kArpOct.hi, BF_PLACE, 0.0f, 0, 1, nullptr, nullptr, dimWithoutArp},
+    {BD::ArpGate, "ARP GATE", REF(U8, x.ln.arp.gate), lim::kArpGate.lo, lim::kArpGate.hi, BF_FINE | BF_PCT, 100.0f, 0, 1, nullptr, nullptr, dimWithoutArp},
     {BD::Chord, "CHORD", REF(U8, x.st.chord), 0, kChordCount - 1, BF_PLACE | BF_STEP_EDIT, 0.0f, 0, 1, nullptr, showChord},
-    {BD::Inversion, "INVERSION", REF(U8, x.st.inv), 0, 3, BF_PLACE | BF_STEP_EDIT, 0.0f, 0, 1, nullptr, nullptr, dimWithoutChord},
+    {BD::Inversion, "INVERSION", REF(U8, x.st.inv), lim::kInv.lo, lim::kInv.hi, BF_PLACE | BF_STEP_EDIT, 0.0f, 0, 1, nullptr, nullptr, dimWithoutChord},
     {BD::Voicing, "VOICING", REF(Bool, x.st.spread), 0, 1, BF_PLACE, 0.0f, 0, 1, nullptr, showVoicing, dimWithoutChord},
-    {BD::Strum, "STRUM", REF(U8, x.st.strum), 0, 120, 0, 120.0f, 0, 4, nullptr, showStrum, dimStrum},
+    {BD::Strum, "STRUM", REF(U8, x.st.strum), lim::kStrum.lo, lim::kStrum.hi, 0, 120.0f, 0, 4, nullptr, showStrum, dimStrum},
     // SONG: the row's pattern and repeats
     {BD::SongPat, "PATTERN", Fld::U8, [](const BindCtx& x) -> void* { SongRow* r = songRow(x); return r ? &r->pat : nullptr; }, 0, kPatterns - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showSongPat},
-    {BD::SongRep, "REPEATS", Fld::U8, [](const BindCtx& x) -> void* { SongRow* r = songRow(x); return r ? &r->rep : nullptr; }, 1, 16, BF_PLACE, 0.0f, 0, 1, nullptr, showSongRep},
+    {BD::SongRep, "REPEATS", Fld::U8, [](const BindCtx& x) -> void* { SongRow* r = songRow(x); return r ? &r->rep : nullptr; }, lim::kSongRep.lo, lim::kSongRep.hi, BF_PLACE, 0.0f, 0, 1, nullptr, showSongRep},
     // PROJECT: the key and scale, a lane's MIDI
-    {BD::Key, "KEY", REF(U8, x.pj.key), 0, 11, BF_WRAP | BF_PLACE, 0.0f, 0, 1, nullptr, showKey},
+    {BD::Key, "KEY", REF(U8, x.pj.key), lim::kKey.lo, lim::kKey.hi, BF_WRAP | BF_PLACE, 0.0f, 0, 1, nullptr, showKey},
     {BD::Scale, "SCALE", REF(U8, x.pj.scale), 0, kScaleCount - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showScale},
-    {BD::MidiCh, "MIDI CH", REF(U8, x.pj.midi[x.midiLane].ch), 0, 16, BF_PLACE, 0.0f, 0, 1, nullptr, showMidiCh},
-    {BD::MidiNote, nullptr, REF(U8, x.pj.midi[x.midiLane].note), 0, 127, BF_FINE | BF_PLACE, 0.0f, 0, 1, nullptr, showMidiNote, dimMidiNote},
+    {BD::MidiCh, "MIDI CH", REF(U8, x.pj.midi[x.midiLane].ch), lim::kMidiCh.lo, lim::kMidiCh.hi, BF_PLACE, 0.0f, 0, 1, nullptr, showMidiCh},
+    {BD::MidiNote, nullptr, REF(U8, x.pj.midi[x.midiLane].note), lim::kMidiNote.lo, lim::kMidiNote.hi, BF_FINE | BF_PLACE, 0.0f, 0, 1, nullptr, showMidiNote, dimMidiNote},
     // MIXER: a knob for each part
-    {BD::PartPrio, "PRIO ", REF(U8, x.pj.parts[x.arg].priority), 0, 3, BF_PLACE | BF_PART | BF_STOPS, 3.0f, 0, 1, nullptr, showPrio},
-    {BD::PartLevel, "LEVEL ", REF(U8, x.pj.parts[x.arg].level), 0, 127, BF_FINE | BF_PART, 127.0f},
-    {BD::Master, "MASTER", REF(U8, x.pj.master), 0, 127, BF_FINE, 127.0f},
+    {BD::PartPrio, "PRIO ", REF(U8, x.pj.parts[x.arg].priority), lim::kPrio.lo, lim::kPrio.hi, BF_PLACE | BF_PART | BF_STOPS, 3.0f, 0, 1, nullptr, showPrio},
+    {BD::PartLevel, "LEVEL ", REF(U8, x.pj.parts[x.arg].level), lim::kLevel.lo, lim::kLevel.hi, BF_FINE | BF_PART, 127.0f},
+    {BD::Master, "MASTER", REF(U8, x.pj.master), lim::kLevel.lo, lim::kLevel.hi, BF_FINE, 127.0f},
     {BD::PartVoices, "VOICES ", REF(U8, x.pj.parts[x.arg].voices), 1, 8, BF_PLACE | BF_PART, 0.0f, 0, 1, hiVoices, nullptr, warnVoices},
     // REC: the take's settings
     {BD::RecGain, "GAIN", REF(U8, x.rec.gain), 0, 15, BF_RELISTEN, 15.0f, 0, 1, nullptr, showRecGain, dimLineIn},
