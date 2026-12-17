@@ -11,8 +11,9 @@
 // and a line of golden/hashes.txt, the FNV-1a of the exact RGB565 frame (so a change of colour alone, with the same grey, fails too).
 // On a failure the picture drawn is written as golden_actual/<state>.pgm (in the working directory) beside the reference's name, with how many
 // pixels differ and where.
-// The states are the host's: the library of content/presets, HostServices' clock and dice. Floating point is the host compiler's (clang, the
-// default build): regenerate on another compiler or CPU only if it changes a pixel, and say so.
+// The states are the host's: the library of content/presets, HostServices' clock and dice. Floating point is the host's with fused multiply-add
+// (tests/CMakeLists.txt turns it on for x86-64, #61): the goldens hold on Apple clang and on CI's g++. A pixel that moves on another compiler is a bug to
+// find, not a reason to regenerate.
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/stat.h>

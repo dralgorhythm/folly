@@ -6,6 +6,13 @@ if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
 endif()
 
+# Fused multiply-add, as the target (Cortex-M7 VFMA) and Apple Silicon (where the goldens began) both contract a*b+c. Baseline x86-64 has no FMA, so
+# there the same source rounds differently: 4 waveform pixels on osc1/osc-bank and the fast-tan error past its limit (#61). Every x86-64 CPU a
+# runner or a laptop has had since 2013 does FMA.
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
+    add_compile_options(-mfma)
+endif()
+
 # Hardware-independent firmware code, tested on the host. Run: ctest --test-dir build
 enable_testing()
 add_compile_definitions(DBOY_PRESET_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../content/presets"
