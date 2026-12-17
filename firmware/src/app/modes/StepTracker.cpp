@@ -39,7 +39,6 @@ void StepMode::fix() {
     p_.ps.stepPage = p_.ps.cursor / 8;   // (the other two views come back on this step)
     if (pop_ && (popRow_ != row_ || popLane_ != p_.ps.sel || popPat_ != p_.tp_.pat)) close();   // it closes when you move on
     if (p_.ps.held.on && (p_.ps.held.idx != p_.ps.cursor || (p_.ps.held.tracker && p_.ps.held.i != p_.ps.sel))) p_.ps.held.on = false;      // a key held on a cell that has gone (a pattern switched under it)
-    if (p_.ps.lockOn && p_.ps.lockLane != p_.ps.sel) p_.ps.lockOn = false;                                                               // (PART moves the lane without selectLane)
 }
 
 void StepMode::close() {

@@ -5109,6 +5109,26 @@ static void testTrackerTiles() {
     ok(off <= 4, "the playhead on the other page is a mark under the grid: " + std::to_string(off));
 }
 
+// PART moves to another part's lane: a lock open on the old lane closes, as any lane change closes it (#56). Before, the lock stayed on lane 1
+// (part A) while the SOUND pages showed part B, and a turn wrote part B's page into a lane 1 step.
+static void testPartClosesLock() {
+    Rig r;
+    r.home();
+    r.tap(0);
+    r.key(Key::StepK);
+    r.hold(2, 500);
+    ok(r.ui->lockOpen() && r.ui->lockLane() == 0, "holding step 3 opens its lock on lane 1");
+    r.key(Key::Osc1);
+    r.key(Key::PartK);
+    ok(r.ui->part() == r.lane(r.ui->sel()).part && r.ui->sel() != 0, "PART selects a lane of the next part");
+    ok(!r.ui->lockOpen(), "PART to another lane closes the lock");
+    r.key(Key::Flt1);
+    const int before = r.lane(0).st[2].nLocks;
+    r.turn(0, 3);
+    ok(r.lane(0).st[2].nLocks == before, "a turn after PART writes no lock into the old lane's step");
+    ok(!r.cell(0).lock, "the cell is the part's own value, not a lock");
+}
+
 int main() {
     shippedPresets();   // the library, as the card would give it
     testTheory();
@@ -5131,6 +5151,7 @@ int main() {
     testKnobStops();
     testMidiMap();
     testSettle();
+    testPartClosesLock();
     testFx();
     testFxCost();
     testWaves();
