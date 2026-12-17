@@ -64,6 +64,9 @@ behind clean seams:
   normalized 0..1 param values, active-P-lock bitmasks, voice peak/envelope telemetry,
   playhead positions, active-encoder id, idle timer. The renderer reads *this*, never the
   engine or the `Ui` internals (DIP; falls out of the `ModeController` boundary work).
+  It exists as `app/UiFrameState.h` (filled by `Ui::frame()`, read by `gfx::drawScreen`) and
+  today holds only what the screen already draws from the interrupt side: the transport
+  copy, the eight cells, per-part voices, the degrade level. Grow it per concept, as below.
 - **An `IRenderer`/`Canvas` abstraction** with a small, **allocation-free** vector
   primitive set (anti-aliased polylines, arcs, filled polygons, dashed ghost paths,
   inverted pills). One interface; two backends: the STM32 tile-blitter and the browser

@@ -23,20 +23,20 @@ constexpr int kOpacity28 = 71, kOpacity60 = 153, kOpacity62 = 158, kOpacity70 = 
 constexpr int kMainTop = 87, kMainH = 366;
 
 // The per-mode draw entry points (defined below), plus a STEP wrapper that picks the tracker when it is open.
-static void drawPlay(Canvas&, const Ui&, uint32_t);
-static void drawStepMode(Canvas&, const Ui&, uint32_t);
-static void drawSound(Canvas&, const Ui&, uint32_t);
-static void drawMixer(Canvas&, const Ui&, uint32_t);
-static void drawBrowse(Canvas&, const Ui&, uint32_t);
-static void drawProject(Canvas&, const Ui&, uint32_t);
-static void drawSong(Canvas&, const Ui&, uint32_t);
-static void drawFx(Canvas&, const Ui&, uint32_t);
-static void drawSave(Canvas&, const Ui&, uint32_t);
-static void drawRecord(Canvas&, const Ui&, uint32_t);
+static void drawPlay(Canvas&, const Ui&, const UiFrameState&, uint32_t);
+static void drawStepMode(Canvas&, const Ui&, const UiFrameState&, uint32_t);
+static void drawSound(Canvas&, const Ui&, const UiFrameState&, uint32_t);
+static void drawMixer(Canvas&, const Ui&, const UiFrameState&, uint32_t);
+static void drawBrowse(Canvas&, const Ui&, const UiFrameState&, uint32_t);
+static void drawProject(Canvas&, const Ui&, const UiFrameState&, uint32_t);
+static void drawSong(Canvas&, const Ui&, const UiFrameState&, uint32_t);
+static void drawFx(Canvas&, const Ui&, const UiFrameState&, uint32_t);
+static void drawSave(Canvas&, const Ui&, const UiFrameState&, uint32_t);
+static void drawRecord(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 
 // One table per Mode (order matches enum class Mode): the view's draw entry point, its accent, and its corner name.
 struct ModeView {
-    void (*draw)(Canvas&, const Ui&, uint32_t);
+    void (*draw)(Canvas&, const Ui&, const UiFrameState&, uint32_t);
     uint32_t accent;
     const char* name;
 };
@@ -147,16 +147,14 @@ static void drawCell(Canvas& cv, const Cell& c, int i, uint32_t acc) {
     }
 }
 
-static void drawFrame(Canvas& cv, const Ui& ui, uint32_t acc) {
+static void drawFrame(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const bool locking = ui.lockOpen();
-    const Transport& tp = ui.transport();
+    const TransportView& tp = f.tp;
     // top bar, bottom bar
     if (locking) cv.fill(0, 84, kWidth, 2, kLock);
     else cv.fill(0, 85, kWidth, 1, kLine);
     cv.fill(0, 454, kWidth, 1, kLine);
-    Cell cells[8];
-    ui.cells(cells);
-    for (int i = 0; i < 8; ++i) drawCell(cv, cells[i], i, acc);
+    for (int i = 0; i < 8; ++i) drawCell(cv, f.cells[i], i, acc);
     // top left: the mode (and how to go back)
     Str<24> tag, back;
     if (locking) tag.add("LOCK");
@@ -176,7 +174,7 @@ static void drawFrame(Canvas& cv, const Ui& ui, uint32_t acc) {
     const bool tempoKnob = ui.mode() == Mode::Play || (ui.mode() == Mode::ProjectM && ui.projSub() == 0);   // T1 / T3 show it: the corner says it where no knob does
     if (!tempoKnob) bpm.num(ui.project().bpm).add(" BPM");
     corner(cv, 880, 0, tr.c_str(), tp.playing ? kGood : locking ? kLock : kDim, bpm.c_str(), 0);
-    const int lvl = ui.degradeLevel();
+    const int lvl = f.degradeLevel;
     if (lvl > 0) {
         Str<8> d;
         d.ch('D').num(lvl);
@@ -196,10 +194,10 @@ static void drawFrame(Canvas& cv, const Ui& ui, uint32_t acc) {
 // ------------------------------------------------------------------------------------------------------------------------------------
 // PLAY: the ten lanes
 
-static void drawPlay(Canvas& cv, const Ui& ui, uint32_t acc) {
+static void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Pattern& pat = ui.pattern();
     const Project& pj = ui.project();
-    const Transport& tp = ui.transport();
+    const TransportView& tp = f.tp;
     const SampleLib& lib = ui.samples();
     for (int li = 0; li < kLanes; ++li) {
         const Lane& ln = pat.lanes[li];
@@ -310,10 +308,10 @@ static int itemH(const Item& it) {
     return 0;
 }
 
-static void drawStep(Canvas& cv, const Ui& ui, uint32_t acc) {
+static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Lane& ln = ui.lane();
     const Project& pj = ui.project();
-    const Transport& tp = ui.transport();
+    const TransportView& tp = f.tp;
     const SampleLib& lib = ui.samples();
     const uint32_t lc = kPartHex[ln.part];
     const bool smp = isSampler(pj, ln.part);
@@ -624,10 +622,10 @@ static void drawPopover(Canvas& cv, const Ui& ui, uint32_t acc, const Box& b) {
     cv.text(F::kDisplay600_16, b.x + 12, b.y + b.h - 28, foot.c_str(), footCol, Align::Left, kLs02, b.w - 24);
 }
 
-static void drawTracker(Canvas& cv, const Ui& ui, uint32_t acc) {
+static void drawTracker(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Pattern& pat = ui.pattern();
     const Project& pj = ui.project();
-    const Transport& tp = ui.transport();
+    const TransportView& tp = f.tp;
     const SampleLib& lib = ui.samples();
     const int rows = ui.trackerRows(), r0 = ui.trackerRow() / kTrackerRows * kTrackerRows, shown = rows - r0 < kTrackerRows ? rows - r0 : kTrackerRows;
     const int ph = tp.playing && tp.shownStep >= 0 && rows > 0 ? tp.shownStep % rows : -1;
@@ -812,7 +810,7 @@ static void drawSample(Canvas& cv, const Ui& ui, uint32_t acc, const int16_t* pg
     footer(cv, t.c_str());
 }
 
-static void drawSound(Canvas& cv, const Ui& ui, uint32_t acc) {
+static void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Project& pj = ui.project();
     const int W = kWidth, H = kMainH, T = kMainTop;
     const int page = ui.page();
@@ -944,11 +942,11 @@ static void drawSound(Canvas& cv, const Ui& ui, uint32_t acc) {
 // ------------------------------------------------------------------------------------------------------------------------------------
 // MIXER
 
-static void drawMixer(Canvas& cv, const Ui& ui, uint32_t acc) {
+static void drawMixer(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Project& pj = ui.project();
     static const char* const kTabs[] = {"LEVELS", "VOICES", "PRIORITY", "CPU"};
     const Ladder& lad = ui.ladder();
-    const int lvl = ui.degradeLevel();
+    const int lvl = f.degradeLevel;
     static const char* const kPrioLow[] = {"low", "mid", "high", "keep"};
     if (ui.mixSub() < 3) {
         constexpr int kColW = kWidth / kParts, kInW = kColW - 20;
@@ -971,7 +969,7 @@ static void drawMixer(Canvas& cv, const Ui& ui, uint32_t acc) {
                 cv.text(F::kMono600_16, x + 32, 208, n.c_str(), kInk);
                 cv.text(F::kMono400_16, x + 32, 232, kPrioLow[p.priority], ui.mixSub() == 2 ? kInk : kDim);
             }
-            const int act = ui.activeVoices(i);
+            const int act = f.voices[i];
             const int slots = p.type == PT_SAMPLER ? 8 : 5, vw = kInW / slots;
             for (int v = 0; v < slots; ++v) {
                 const int vx = x + v * vw;
@@ -1104,7 +1102,7 @@ static void drawListRow(Canvas& cv, int y, int h, const ListRow& r, uint32_t acc
     if (r.tag && *r.tag) cv.text(F::kDisplay600_16, 932, cy, r.tag, fg, Align::Right, kLs02);
 }
 
-static void drawBrowse(Canvas& cv, const Ui& ui, uint32_t acc) {
+static void drawBrowse(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const int n = ui.browseCount(), vis = 8;
     const bool sm = ui.isSamplerPart(ui.part());
     const int start = clampi(ui.browseIdx() - 4, 0, n - vis > 0 ? n - vis : 0);
@@ -1133,9 +1131,9 @@ static void drawBrowse(Canvas& cv, const Ui& ui, uint32_t acc) {
     }
 }
 
-static void drawSong(Canvas& cv, const Ui& ui, uint32_t acc) {
+static void drawSong(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Song& so = ui.song();
-    const Transport& tp = ui.transport();
+    const TransportView& tp = f.tp;
     Str<16> h;
     h.add("SONG ").num(tp.songIdx + 1);
     int x = 28 + cv.text(F::kDisplay700_20, 28, 99, h.c_str(), acc, Align::Left, 13) + 18;
@@ -1266,7 +1264,7 @@ static void drawExport(Canvas& cv, const Ui& ui, uint32_t acc) {
     if (ui.exportNote()[0]) cv.text(F::kMono400_17, 32, 340, ui.exportNote(), acc);
 }
 
-static void drawProject(Canvas& cv, const Ui& ui, uint32_t acc) {
+static void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     static const char* const kTabs[] = {"KEY + CARD", "MIDI", "EXPORT"};
     drawTabs(cv, 944, 97, kTabs, 3, ui.projSub(), acc);
     if (ui.projSub() == 1) { drawMidi(cv, ui, acc); return; }
@@ -1334,7 +1332,7 @@ static void drawProject(Canvas& cv, const Ui& ui, uint32_t acc) {
 // ------------------------------------------------------------------------------------------------------------------------------------
 // FX: one small graph per view of what the knobs do (the delay's taps, the reverb's decay, the compressor's curve, the amp's tone)
 
-static void drawFx(Canvas& cv, const Ui& ui, uint32_t acc) {
+static void drawFx(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     static const char* const kTabs[FX_VIEWS] = {"DELAY", "REVERB", "CHORUS", "COMP", "AMP SIM", "SENDS"};
     const Project& pj = ui.project();
     const int view = ui.fxView(), part = ui.part();
@@ -1484,7 +1482,7 @@ static void drawFx(Canvas& cv, const Ui& ui, uint32_t acc) {
 // ------------------------------------------------------------------------------------------------------------------------------------
 // REC: the input's level with the threshold on it, and the take as it grows
 
-static void drawRecord(Canvas& cv, const Ui& ui, uint32_t acc) {
+static void drawRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const RecStatus& r = ui.recording();
     const RecSettings& s = ui.recSettings();
     static const char* const kState[4] = {"READY", "WAITING FOR SOUND", "RECORDING", "TAKE DONE"};
@@ -1531,7 +1529,7 @@ static void drawRecord(Canvas& cv, const Ui& ui, uint32_t acc) {
 // ------------------------------------------------------------------------------------------------------------------------------------
 // SAVE PRESET: the name with its cursor, and what will be written
 
-static void drawSave(Canvas& cv, const Ui& ui, uint32_t acc) {
+static void drawSave(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Project& pj = ui.project();
     const int part = ui.part();
     cv.text(F::kDisplay700_22, 32, 99, "SAVE PRESET", acc, Align::Left, 35);
@@ -1568,17 +1566,19 @@ static void drawSave(Canvas& cv, const Ui& ui, uint32_t acc) {
     cv.text(F::kMono400_16, gx + 36, gy + 236, "KNOB 1 CURSOR, KNOB 2 CHARACTER (KEYS AROUND OK TOO)   OK SAVES   L CANCELS", kDim, Align::Left, 0, gw - 72);
 }
 
-static void drawStepMode(Canvas& cv, const Ui& ui, uint32_t acc) {
-    if (ui.tracker()) drawTracker(cv, ui, acc); else drawStep(cv, ui, acc);
+static void drawStepMode(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
+    if (ui.tracker()) drawTracker(cv, ui, f, acc); else drawStep(cv, ui, f, acc);
 }
 
 void drawScreen(Canvas& cv, const Ui& ui) {
+    UiFrameState f;   // what the interrupt moves, copied once: every part of this frame agrees
+    ui.frame(f);
     cv.begin(kScreenBg);
     const uint32_t acc = accent(ui);
     cv.pushClip(0, kMainTop, kWidth, kMainH);
-    kModeViews[(int)ui.mode()].draw(cv, ui, acc);
+    kModeViews[(int)ui.mode()].draw(cv, ui, f, acc);
     cv.popClip();
-    drawFrame(cv, ui, acc);
+    drawFrame(cv, ui, f, acc);
     // the toast: centred, 100 px above the bottom
     if (const char* msg = ui.toast()) {
         Str<96> m;

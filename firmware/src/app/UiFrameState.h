@@ -1,0 +1,31 @@
+#ifndef __APP_UIFRAMESTATE_H
+#define __APP_UIFRAMESTATE_H
+
+#include <stdint.h>
+
+#include "app/Cell.h"
+#include "app/Model.h"   // kParts
+
+// The read-only snapshot a frame is drawn from: what the audio interrupt moves (the transport, the voices, the degrade level), copied once so every part
+// of one frame agrees, and the eight knob cells, described once. Ui::frame() fills it after settle(); gfx::drawScreen() reads it and never the volatile
+// Transport or the engine roles. It holds exactly what the renderer reads today: a new view extends it with the inputs it needs and nothing more
+// (.claude/skills/viewport-redesign). Not atomic against the interrupt (a copy mid-step can mix two steps' fields); one frame later it is right again.
+namespace app {
+
+// The Transport fields the screen draws, as plain values (app/Transport.h has the meaning of each).
+struct TransportView {
+    uint8_t playing = 0, songPlaying = 0, pat = 0, fill = 0, songIdx = 0, playRow = 0, repLeft = 0;
+    int8_t nextPat = -1;
+    int16_t shownStep = -1;
+};
+
+struct UiFrameState {
+    TransportView tp;
+    Cell cells[8];              // the knob strips, as Ui::cells() describes them
+    int voices[kParts] = {};    // the voices each part has sounding (the MIXER meters)
+    int degradeLevel = 0;       // ladder steps the CPU governor has applied (0 while it is off)
+};
+
+}  // namespace app
+
+#endif
