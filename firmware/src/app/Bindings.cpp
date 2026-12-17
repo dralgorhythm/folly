@@ -45,7 +45,7 @@ static void showNote(const BindCtx& x, int v, Cell& c) {
     c.label.add(smp ? "PITCH" : "NOTE");
     c.value.sgn(v);
     if (smp) c.value.add(" st");
-    else noteName(c.dest, scaleNote(x.ln.root + v, x.pj.key, x.pj.scale));
+    else noteName(c.dest, clampi(scaleNote(x.ln.root + v, x.pj.key, x.pj.scale), 0, 127));   // what plays: a high root and +24 run out of notes (as B::TrNote in StepMode)
 }
 static void showGate(const BindCtx&, int v, Cell& c) { c.value.fixed(v / 32.0, 2); }
 static void showArpMode(const BindCtx&, int v, Cell& c) { c.value.add(kArpModes[v]); }
