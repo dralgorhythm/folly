@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Everything that is checked before a change goes in, on this computer (there is no CI): the host tests, the preset files, the DSP fork, the ARM build.
+# Everything that is checked before a change goes in, on this computer: the host tests, the preset files, the DSP fork, the ARM build. CI runs --quick plus the ARM and WASM builds (.github/workflows/ci.yml).
 #   tools/check_all.sh           all of it
 #   tools/check_all.sh --quick   the host tests and the preset files only (about a minute)
 set -u
