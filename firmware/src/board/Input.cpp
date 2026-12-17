@@ -33,6 +33,8 @@ enum : uint8_t { MCP_IODIRA = 0x00, MCP_IPOLA = 0x02, MCP_GPINTENA = 0x04, MCP_D
 
 // the encoder timing in raw cycle-counter ticks (a microsecond count derived from them would wrap every 7.8 s at 550 MHz)
 static uint32_t usToCycles(uint32_t us) { return (uint32_t)((uint64_t)SystemCoreClock * us / 1000000u); }
+// ... worked out once in init(), not in the interrupt (two 64-bit divides per edge, #76). 0 until then: edges before init() are ignored.
+static uint32_t gRestCycles = 0, gBounceCycles = 0;
 
 // The stock recovery for a stuck keypad bus: reset the I2C3 peripheral through RCC, then set it up again.
 static void resetI2C3() {
@@ -44,6 +46,8 @@ static void resetI2C3() {
 }
 
 void Input::init() {
+    gRestCycles = usToCycles(2000000u);   // 1.1e9 at 550 MHz: fits
+    gBounceCycles = usToCycles(700u);
     // the stock set-up for each keypad: all inputs, pull-ups, interrupt on any change, INTA/INTB mirrored
     for (int p = 0; p < 3; ++p) {
         uint8_t all[2] = {0xFF, 0xFF}, none[2] = {0, 0}, iocon = 0x40;
@@ -92,11 +96,11 @@ void Input::onEncoderInterrupt(int i) {
                                             ENCO_4B_GPIO_Port, ENCO_5B_GPIO_Port, ENCO_6B_GPIO_Port, ENCO_7B_GPIO_Port};
     static const uint16_t kBPin[8] = {ENCO_0B_Pin, ENCO_1B_Pin, ENCO_2B_Pin, ENCO_3B_Pin, ENCO_4B_Pin, ENCO_5B_Pin, ENCO_6B_Pin, ENCO_7B_Pin};
     static const int8_t kLut[16] = {0, 0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0};
-    if (i < 0 || i >= 8) return;
+    if (i < 0 || i >= 8 || gBounceCycles == 0) return;
     const uint8_t ab = ((kAPort[i]->IDR & kAPin[i]) ? 2 : 0) | ((kBPort[i]->IDR & kBPin[i]) ? 1 : 0);
     const uint32_t now = perf::cycles(), dt = now - lastCycles_[i];
-    if (dt > usToCycles(2000000u)) { abPrev_[i] = ab; lastDir_[i] = 0; reversals_[i] = 0; count_[i] = 0; }
-    if (dt <= usToCycles(700u)) return;
+    if (dt > gRestCycles) { abPrev_[i] = ab; lastDir_[i] = 0; reversals_[i] = 0; count_[i] = 0; }
+    if (dt <= gBounceCycles) return;
     const int dir = kLut[(abPrev_[i] << 2) | ab];
     lastCycles_[i] = now;
     abPrev_[i] = ab;
