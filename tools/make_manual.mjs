@@ -45,7 +45,7 @@ function drawnScreens() {
 // ---- headless Chrome
 const port = 9700 + Math.floor(Math.random() * 90);
 const prof = fs.mkdtempSync(path.join(os.tmpdir(), "nemesis-manual-"));
-const chrome = spawn("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--disable-gpu", "--no-sandbox", "--mute-audio", `--remote-debugging-port=${port}`, `--user-data-dir=${prof}`, "--window-size=1500,950", "--autoplay-policy=no-user-gesture-required", "about:blank"], { stdio: "ignore" });
+const chrome = spawn(process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--disable-gpu", "--no-sandbox", "--mute-audio", `--remote-debugging-port=${port}`, `--user-data-dir=${prof}`, "--window-size=1500,950", "--autoplay-policy=no-user-gesture-required", "about:blank"], { stdio: "ignore" });
 const closeChrome = async () => { chrome.kill(); await sleep(400); fs.rmSync(prof, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); };
 let ws, id = 0;
 const pending = new Map();

@@ -18,7 +18,7 @@ const ok = (c, m) => { ++checks; if (!c) { ++fails; console.log("FAIL", m); } };
 
 const port = 9800 + Math.floor(Math.random() * 150);
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nemesis-site-"));
-const chrome = spawn("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--disable-gpu", "--no-sandbox", `--remote-debugging-port=${port}`, `--user-data-dir=${tmp}/prof`, "--autoplay-policy=no-user-gesture-required", "--mute-audio", "--window-size=1400,950", "about:blank"], { stdio: "ignore" });
+const chrome = spawn(process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--disable-gpu", "--no-sandbox", `--remote-debugging-port=${port}`, `--user-data-dir=${tmp}/prof`, "--autoplay-policy=no-user-gesture-required", "--mute-audio", "--window-size=1400,950", "about:blank"], { stdio: "ignore" });
 let ws, id = 0;
 const pending = new Map(), problems = [], dialogs = [];
 let leavePage = true;   // what a page's "leave this page?" question is answered
