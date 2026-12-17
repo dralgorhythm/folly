@@ -50,6 +50,11 @@ struct Bind {
     static Bind of(BD bd, int arg = 0) { Bind b; b.id = B::Table; b.bd = bd; b.arg = (int8_t)arg; return b; }
 };
 
+// Set one knob of a mode's binding array. Every ModeController::bindings() builds its eight knobs through this (it used to re-declare a local
+// `set` lambda, in two slightly different forms). Overloaded for the two binding kinds, as Bind::of is.
+inline void setBind(Bind b[], int i, B id, int arg = 0) { b[i] = Bind::of(id, arg); }
+inline void setBind(Bind b[], int i, BD bd, int arg = 0) { b[i] = Bind::of(bd, arg); }
+
 // What a field binding can reach: the project, the lane on show and the step under the cursor, the song on show, the REC settings, and the two bits of
 // view-state the field rows depend on (the row SONG is on, the lane PROJECT's MIDI view is on). Ui builds it for each call.
 struct BindCtx {

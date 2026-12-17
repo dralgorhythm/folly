@@ -8,9 +8,8 @@ namespace app {
 #define RING "\xE2\x97\x8B"  // "○", the CLEAR key as it is printed
 
 void FxMode::bindings(Bind b[8]) const {
-    auto set = [&](int i, B id, int arg = 0) { b[i].id = id; b[i].arg = (int8_t)arg; };
-    if (view_ == FX_SENDS) { set(0, B::FxPart); for (int i = 0; i < kSendsUsed; ++i) set(1 + i, B::FxParam, i); return; }
-    for (int i = 0; i < kFxParams; ++i) set(i, B::FxParam, i);
+    if (view_ == FX_SENDS) { setBind(b, 0, B::FxPart); for (int i = 0; i < kSendsUsed; ++i) setBind(b, 1 + i, B::FxParam, i); return; }
+    for (int i = 0; i < kFxParams; ++i) setBind(b, i, B::FxParam, i);
 }
 
 void FxMode::fix() {

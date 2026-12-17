@@ -137,8 +137,7 @@ void BrowseMode::load() {
 }
 
 void BrowseMode::bindings(Bind b[8]) const {
-    auto set = [&](int i, B id) { b[i].id = id; };
-    set(0, B::Bank); set(1, B::Category); set(2, B::BrowsePart); set(3, B::Instrument); set(4, B::Scroll); set(5, B::Scroll3); set(6, B::BrowseOk); set(7, B::BrowsePreview);
+    setBind(b, 0, B::Bank); setBind(b, 1, B::Category); setBind(b, 2, B::BrowsePart); setBind(b, 3, B::Instrument); setBind(b, 4, B::Scroll); setBind(b, 5, B::Scroll3); setBind(b, 6, B::BrowseOk); setBind(b, 7, B::BrowsePreview);
 }
 
 bool BrowseMode::describe(const Bind& bd, int, Cell& c) {

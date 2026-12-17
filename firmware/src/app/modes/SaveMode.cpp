@@ -9,8 +9,7 @@ namespace app {
 static const char kSaveChars[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-.()+#'";
 
 void SaveMode::bindings(Bind b[8]) const {
-    auto set = [&](int i, B id) { b[i].id = id; };
-    set(0, B::SvCursor); set(1, B::SvChar); set(2, B::SvCat); set(3, B::SvMode); set(4, B::SvTarget); set(5, B::SvVoices); set(6, B::SvPart);
+    setBind(b, 0, B::SvCursor); setBind(b, 1, B::SvChar); setBind(b, 2, B::SvCat); setBind(b, 3, B::SvMode); setBind(b, 4, B::SvTarget); setBind(b, 5, B::SvVoices); setBind(b, 6, B::SvPart);
 }
 
 bool SaveMode::describe(const Bind& bd, int, Cell& c) {

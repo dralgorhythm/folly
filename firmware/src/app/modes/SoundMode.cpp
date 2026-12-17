@@ -8,13 +8,12 @@
 namespace app {
 
 void SoundMode::bindings(Bind b[8]) const {
-    auto set = [&](int i, B id, int arg = 0) { b[i].id = id; b[i].arg = (int8_t)arg; };
     if (p_.ps.page == PG_SLC && edit_ && !p_.ps.lockOn) {
-        set(0, B::SliceSel); set(1, B::SliceMove); set(2, B::SlicePitch); set(3, B::SliceLevel);
-        set(4, B::SliceRev); set(5, B::SliceOn); set(6, B::SliceSplit); set(7, B::SliceMerge);
+        setBind(b, 0, B::SliceSel); setBind(b, 1, B::SliceMove); setBind(b, 2, B::SlicePitch); setBind(b, 3, B::SliceLevel);
+        setBind(b, 4, B::SliceRev); setBind(b, 5, B::SliceOn); setBind(b, 6, B::SliceSplit); setBind(b, 7, B::SliceMerge);
         return;
     }
-    for (int i = 0; i < 8; ++i) set(i, B::Param, i);
+    for (int i = 0; i < 8; ++i) setBind(b, i, B::Param, i);
 }
 
 bool SoundMode::pageKey(int target) {

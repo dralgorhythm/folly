@@ -5,9 +5,8 @@
 namespace app {
 
 void PlayMode::bindings(Bind b[8]) const {
-    auto set = [&](int i, auto id, int arg = 0) { b[i] = Bind::of(id, arg); };
-    set(0, BD::Tempo); set(1, BD::Swing); set(2, B::PlayedBy); set(3, B::PatternSel);
-    set(4, B::Root); set(5, BD::LaneLevel); set(6, B::Length); set(7, B::Hits);
+    setBind(b, 0, BD::Tempo); setBind(b, 1, BD::Swing); setBind(b, 2, B::PlayedBy); setBind(b, 3, B::PatternSel);
+    setBind(b, 4, B::Root); setBind(b, 5, BD::LaneLevel); setBind(b, 6, B::Length); setBind(b, 7, B::Hits);
 }
 
 bool PlayMode::describe(const Bind& bd, int, Cell& c) {
