@@ -8,7 +8,7 @@
 
 namespace board {
 
-// 38 KB: it lives in DTCM (the same section as the LCD's strip buffer), which has room; AXI RAM does not.
+// ~20 KB: it lives in DTCM (the same section as the LCD's strip buffer), which has room; AXI RAM does not.
 __attribute__((section(".dtcm_bss"))) alignas(8) DebugMailbox debugMail;
 
 static_assert(offsetof(DebugMailbox, ev) == 4 * 4, "tools/board_script.py reads the mailbox by word index");

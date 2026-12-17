@@ -19,9 +19,9 @@
 namespace board {
 
 constexpr uint32_t kDebugMagic = 0x4442474Du;   // "DBGM"
-constexpr uint32_t kDebugVersion = 5;
+constexpr uint32_t kDebugVersion = 6;
 constexpr int kDebugEvents = 32;                // the script never leaves more than this many unread
-constexpr int kCapRows = 20;                    // rows in one captured strip (540 / 20 = 27 strips)
+constexpr int kCapRows = 10;                    // rows in one captured strip (540 / 10 = 54 strips; 19 KB, kept small to leave DTCM for the stack, #68)
 
 // Event word: type | a << 8 | b << 16 (b signed)
 enum DebugEvent : uint8_t {
