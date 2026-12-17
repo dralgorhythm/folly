@@ -555,6 +555,11 @@ int main() {
     uint32_t drawnRev = 0, lastFrame = 0, lastBlink = 0, lastSamples = 0;
     bool screenDark = false;   // the screen saver has the display off
     board::debugHookInit();
+#if DBOY_DEBUG_HOOK
+    board::debugMail.optsr2 = FLASH->OPTSR2_CUR;   // boost + TCM/AXI split as the option bytes stand (docs/HARDWARE_AUDIT.md, playbook step 3)
+    board::debugMail.fpdscr = FPU->FPDSCR;
+    board::debugMail.coreHz = SystemCoreClock;
+#endif
     while (true) {
         const uint32_t now = HAL_GetTick();
         board::input.poll(*ui);
@@ -627,6 +632,7 @@ int main() {
 static inline void publishIsrCounters() {
     board::DebugMailbox& m = board::debugMail;
     const audio::Instrument::SectionCycles& c = instrument.sectionCycles();
+    m.isrFpscr = __get_FPSCR();   // the FP mode the render actually ran in (an interrupt starts from FPDSCR, not from main's FPSCR)
     m.isrBlocks = audioEngine.stats.count;
     m.isrTotalCyc = (uint32_t)audioEngine.stats.sum;
     for (int p = 0; p < app::kParts; ++p) m.isrPartCyc[p] = (uint32_t)c.part[p];

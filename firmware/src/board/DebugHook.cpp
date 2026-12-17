@@ -23,7 +23,8 @@ static_assert(offsetof(DebugMailbox, waveSlots) == 4 * 115, "tools/board_script.
 static_assert(offsetof(DebugMailbox, isrBlocks) == 4 * 118, "tools/board_script.py reads the mailbox by word index");
 static_assert(offsetof(DebugMailbox, isrVoices) == 4 * 129, "tools/board_script.py reads the mailbox by word index");
 static_assert(offsetof(DebugMailbox, soak) == 4 * 136, "tools/board_script.py reads the mailbox by word index");
-static_assert(offsetof(DebugMailbox, cap) == 4 * 148, "tools/board_script.py reads the mailbox by word index");
+static_assert(offsetof(DebugMailbox, optsr2) == 4 * 148, "tools/board_script.py reads the mailbox by word index");
+static_assert(offsetof(DebugMailbox, cap) == 4 * 152, "tools/board_script.py reads the mailbox by word index");
 static_assert(sizeof(DebugMailbox::soak) == sizeof(SoakStatus), "the mailbox holds the soak status");
 
 void debugHookInit() {

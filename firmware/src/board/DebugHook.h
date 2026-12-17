@@ -19,7 +19,7 @@
 namespace board {
 
 constexpr uint32_t kDebugMagic = 0x4442474Du;   // "DBGM"
-constexpr uint32_t kDebugVersion = 4;
+constexpr uint32_t kDebugVersion = 5;
 constexpr int kDebugEvents = 32;                // the script never leaves more than this many unread
 constexpr int kCapRows = 20;                    // rows in one captured strip (540 / 20 = 27 strips)
 
@@ -91,7 +91,12 @@ struct DebugMailbox {
     uint32_t isrFxCyc;               // 128
     uint32_t isrVoices[app::kParts]; // 129..135  voices sounding in parts A to G at the last block
     uint32_t soak[12];               // 136..147  board::SoakStatus
-    uint16_t cap[gfx::kWidth * kCapRows];   // 148..
+    // the silicon state the hardware audit says to check (docs/HARDWARE_AUDIT.md, playbook step 3)
+    uint32_t optsr2;                 // 148  FLASH->OPTSR2_CUR at boot: bit 2 CPUFREQ_BOOST (550 MHz needs it), bits 1:0 TCM_AXI_SHARED
+    uint32_t fpdscr;                 // 149  FPU->FPDSCR at boot: the FP mode an interrupt handler starts in (bit 24 FZ, bit 25 DN)
+    uint32_t isrFpscr;               // 150  FPSCR read inside the audio interrupt (written by it): the FP mode the render really runs in
+    uint32_t coreHz;                 // 151  SystemCoreClock
+    uint16_t cap[gfx::kWidth * kCapRows];   // 152..
 };
 
 extern DebugMailbox debugMail;
