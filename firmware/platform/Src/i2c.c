@@ -273,9 +273,9 @@ void HAL_I2C_MspInit(I2C_HandleTypeDef* i2cHandle)
     __HAL_LINKDMA(i2cHandle,hdmatx,hdma_i2c4_tx);
 
     /* I2C4 interrupt Init */
-    HAL_NVIC_SetPriority(I2C4_EV_IRQn, 0, 3);
+    HAL_NVIC_SetPriority(I2C4_EV_IRQn, DBOY_PREEMPT_BESIDE_AUDIO, 3);
     HAL_NVIC_EnableIRQ(I2C4_EV_IRQn);
-    HAL_NVIC_SetPriority(I2C4_ER_IRQn, 0, 3);
+    HAL_NVIC_SetPriority(I2C4_ER_IRQn, DBOY_PREEMPT_BESIDE_AUDIO, 3);
     HAL_NVIC_EnableIRQ(I2C4_ER_IRQn);
   /* USER CODE BEGIN I2C4_MspInit 1 */
 
