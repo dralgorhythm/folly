@@ -139,7 +139,7 @@ void Ui::describe(const Bind& bd, int i, Cell& c) {
 // what every cell gets, whoever filled it
 void Ui::finishCell(int i, Cell& c) const {
     const Lane& ln = lane();
-    if (tracker() && i != 3 && !trig(ln, ps.cursor, false)) c.idle = true;   // an empty step's knobs: the first turn puts the last note on it
+    if (tracker() && !c.idleExempt && !trig(ln, ps.cursor, false)) c.idle = true;   // an empty step's knobs: the first turn puts the last note on it
     // the corner tag: INFO on a read-only cell, LOCK on a locked one, a cost badge, else the knob's name
     if (c.ro) { c.tag.clear(); c.tag.add("INFO"); c.costTag = false; }
     else if (c.lock) { c.tag.clear(); c.tag.add("LOCK"); c.costTag = false; }

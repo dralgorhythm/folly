@@ -55,7 +55,7 @@ bool StepMode::describe(const Bind& bd, int, Cell& c) {
             c.warn = stop_ != 0;
             return true;
         }
-        case B::TrInScale: c.label.add("IN SCALE"); c.value.add(inScaleNow() ? "ON" : "OFF"); c.dis = pj.scale == 0; if (c.dis) c.disabledMsg = "SET A KEY AND SCALE ON THE PROJECT SCREEN FIRST"; return true;
+        case B::TrInScale: c.label.add("IN SCALE"); c.value.add(inScaleNow() ? "ON" : "OFF"); c.idleExempt = true; c.dis = pj.scale == 0; if (c.dis) c.disabledMsg = "SET A KEY AND SCALE ON THE PROJECT SCREEN FIRST"; return true;   // a lane setting: lit even on an empty step
         case B::StepSample:
             p_.browser_.cell(p_.pickFor(Panel::PickStep), c);
             c.col = kPartHex[ln.part];
