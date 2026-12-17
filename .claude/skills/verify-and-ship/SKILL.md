@@ -1,0 +1,78 @@
+---
+name: verify-and-ship
+description: The Nemesis build/test/PR feedback loop. Use when building, running tests, checking a change, regenerating goldens, preparing a PR, or deciding whether something is ready to merge.
+---
+
+# verify-and-ship
+
+## Overview
+
+The one feedback loop every change passes through in Nemesis. The repo's whole safety
+net is `tools/check_all.sh` plus the golden screen gate — this skill is how to run
+them, read them, and ship. Canonical process doc: `docs/WORKFLOW.md`.
+
+## The loop (inner → outer)
+
+1. **Edit.** Smallest change that advances one concern.
+2. **Build + host tests** (seconds–minutes, your inner loop):
+   ```sh
+   cmake -S tests -B tests/build && cmake --build tests/build -j
+   ctest --test-dir tests/build --output-on-failure
+   ```
+3. **Quick gate** (`~1 min`, == what CI runs on push/PR):
+   ```sh
+   tools/check_all.sh --quick     # host tests + preset files + schema-drift check
+   ```
+4. **Full gate** (before a release / anything touching DSP, WASM, or ARM):
+   ```sh
+   tools/check_all.sh             # + DSP fork vs upstream, WASM/headless-Chrome, ARM build
+   ```
+   Parts silently **skip** when their toolchain/artifact is absent (no `ref/upstream`,
+   no `web/www/drumboy.wasm`, no `firmware/build`). "Skipped" is not "passed" — if your
+   change touches that target, make the artifact exist and re-run. Toolchains:
+   `ARM_GNU_ROOT` (firmware), Emscripten (web). See `docs/BRINGUP.md`.
+5. If red → fix → back to the smallest step that was green. If green → ship.
+
+## Golden screen gate
+
+`tests/app/golden/*.pgm` pins what every screen state renders. Refactors must keep it
+green **with no change to the references**.
+
+- A change that *means* to change pixels (new/edited screen) regenerates them and
+  **says so in the PR**:
+  ```sh
+  DBOY_UPDATE_GOLDEN=1 tests/build/screens_golden_test   # rewrites *.pgm + golden/hashes.txt
+  ```
+- Then `git diff` the PGMs so the pixel change is reviewable. Do not regenerate to
+  "make it pass" a change that wasn't supposed to move pixels — that hides a bug.
+
+## Gotchas this catches (and one it doesn't)
+
+- **Schema drift:** `web/www/preset-schema.js` is generated from the firmware tables;
+  the quick gate fails if it's stale. Regenerate, don't hand-edit:
+  `tests/build/preset_schema content/data/wavetables > web/www/preset-schema.js`.
+- **Preset/wavetable data** is regenerated and diffed; if it rewrote `content/`, look
+  at `git diff` — your generator inputs changed.
+- **Not caught by `check_all.sh` on macOS:** a missing `<cmath>`/`<math.h>` include
+  that only breaks the Linux build. Add includes yourself; confirm on another system.
+
+## Shipping (from `docs/WORKFLOW.md`)
+
+1. Branch from fresh `main`: `git switch main && git pull && git switch -c <kind>/<name>`
+   (`kind` ∈ feature|fix|docs|workflow).
+2. Commit in self-contained steps; first line summarizes; say *why*.
+3. Run the appropriate gate (above). **Note flash headroom** in the PR if it moved
+   (~13 KB on the release image).
+4. `gh pr create --base main` — fill the template: **What and why / Checked / Not
+   checked (only on the board)**.
+5. A separate reviewer and tester go over it (they report; author fixes).
+6. `gh pr merge --squash --delete-branch` once green and reviewed — one commit per PR
+   on `main`. Never push to `main` directly.
+
+## Feedback loop
+
+1. Make the smallest change for one concern.
+2. Validate at the cheapest level that can fail it (host test → quick → full).
+3. If red, shrink the change until green, then re-expand.
+4. Repeat until the right-sized gate is green and the golden references are either
+   untouched or deliberately, visibly regenerated.
