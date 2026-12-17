@@ -22,6 +22,19 @@ constexpr int kSongs = 8;
 constexpr int kSongRows = 64;
 constexpr int kLocksPerStep = 8;
 constexpr int kTrackerRows = 16;   // a page of the tracker
+
+// The limits of the project's numbers: one home for each, read by the knobs (app/Bindings.cpp), the file check (ProjectFile.cpp sanitize) and the
+// screens that turn them by hand, so a knob can never set what a load would clamp, or the reverse.
+struct Range { int16_t lo, hi; };
+namespace lim {
+constexpr Range kBpm{40, 240}, kSwing{0, 50}, kKey{0, 11}, kLevel{0, 127}, kPrio{0, 3};
+constexpr Range kRoot{12, 108};                      // a lane's root, a MIDI note
+constexpr Range kNote{-24, 24};                      // a step's note against the root (a sampler lane: semitones); a slice's pitch too
+constexpr Range kVel{1, 127}, kGate{1, 127}, kProb{0, 100}, kInv{0, 3}, kStrum{0, 120};
+constexpr Range kArpOct{1, 4}, kArpGate{5, 100};
+constexpr Range kSongRep{1, 16}, kMidiCh{0, 16}, kMidiNote{0, 127};
+constexpr int voicesMax(bool sampler) { return sampler ? 8 : 5; }   // a part's VOICES, from 1
+}
 static_assert(kParts == kFxParts, "the effects have one amp and one set of sends per part");
 static_assert(kParts <= 8, "Project::partsIdle has a bit per part");
 static const char* const kPartName[kParts] = {"A", "B", "C", "D", "E", "F", "G"};

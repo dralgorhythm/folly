@@ -251,17 +251,17 @@ static void sanitizePages(int16_t* v, const uint8_t* pageIds, int pages, int sam
 
 void sanitize(Project& pj) {
     pj.name[sizeof(pj.name) - 1] = 0;
-    clampField(pj.bpm, 40, 240);
-    clampField(pj.swing, 0, 50);
-    clampField(pj.key, 0, 11);
+    clampField(pj.bpm, lim::kBpm.lo, lim::kBpm.hi);
+    clampField(pj.swing, lim::kSwing.lo, lim::kSwing.hi);
+    clampField(pj.key, lim::kKey.lo, lim::kKey.hi);
     clampField(pj.scale, 0, kScaleCount - 1);
-    clampField(pj.master, 0, 127);
+    clampField(pj.master, lim::kLevel.lo, lim::kLevel.hi);
     static const uint8_t kSynthIds[kSynthPages] = {PG_OSC1, PG_OSC2, PG_SUB, PG_FLT1, PG_FLT2, PG_GRIT, PG_AMP, PG_MOD, PG_GLOB};
     for (Part& p : pj.parts) {
         clampField(p.type, 0, 1);
-        clampField(p.voices, 1, p.type == PT_SAMPLER ? 8 : 5);
-        clampField(p.level, 0, 127);
-        clampField(p.priority, 0, 3);
+        clampField(p.voices, 1, lim::voicesMax(p.type == PT_SAMPLER));
+        clampField(p.level, lim::kLevel.lo, lim::kLevel.hi);
+        clampField(p.priority, lim::kPrio.lo, lim::kPrio.hi);
         clampField(p.preset, -1, 32000);   // an id; one the card no longer has shows no name
         migratePages(p.pages);
         sanitizePages(&p.pages[0][0], kSynthIds, kSynthPages, 0);
@@ -274,30 +274,30 @@ void sanitize(Project& pj) {
     for (Pattern& pat : pj.patterns)
         for (Lane& l : pat.lanes) {
             clampField(l.part, 0, kParts - 1);
-            clampField(l.root, 12, 108);
+            clampField(l.root, lim::kRoot.lo, lim::kRoot.hi);
             clampField(l.n, 1, kMaxSteps);
             clampField(l.k, 0, l.n);
             l.r = (uint8_t)(l.r % l.n);
             l.eu = l.eu ? 1 : 0;
-            clampField(l.level, 0, 127);
+            clampField(l.level, lim::kLevel.lo, lim::kLevel.hi);
             l.mute = l.mute ? 1 : 0;
-            clampField(l.gate, 1, 127);
+            clampField(l.gate, lim::kGate.lo, lim::kGate.hi);
             clampField(l.arp.mode, 0, kArpModeCount - 1);
             clampField(l.arp.rate, 0, kArpRateCount - 1);
-            clampField(l.arp.oct, 1, 4);
-            clampField(l.arp.gate, 5, 100);
+            clampField(l.arp.oct, lim::kArpOct.lo, lim::kArpOct.hi);
+            clampField(l.arp.gate, lim::kArpGate.lo, lim::kArpGate.hi);
             // the sample number is checked against the library at play time (the card's samples may differ from the saving one)
             sanitizePages(&l.smp[0][0], kLanePageIds, kLanePages, 32767);
             for (Step& s : l.st) {
                 s.ov = s.ov ? 1 : 0;
-                clampField(s.note, -24, 24);
-                clampField(s.vel, 1, 127);
-                clampField(s.gate, 1, 127);
-                clampField(s.prob, 0, 100);
+                clampField(s.note, lim::kNote.lo, lim::kNote.hi);
+                clampField(s.vel, lim::kVel.lo, lim::kVel.hi);
+                clampField(s.gate, lim::kGate.lo, lim::kGate.hi);
+                clampField(s.prob, lim::kProb.lo, lim::kProb.hi);
                 clampField(s.chord, 0, kChordCount - 1);
-                clampField(s.inv, 0, 3);
+                clampField(s.inv, lim::kInv.lo, lim::kInv.hi);
                 s.spread = s.spread ? 1 : 0;
-                clampField(s.strum, 0, 120);
+                clampField(s.strum, lim::kStrum.lo, lim::kStrum.hi);
                 clampField(s.nLocks, 0, kLocksPerStep);
                 int n = 0;
                 for (int i = 0; i < s.nLocks; ++i) {
@@ -329,7 +329,7 @@ void sanitize(Project& pj) {
         for (int i = 0; i < m.count; ++i) {   // in order and inside the sample, or not at all
             Slice s = m.s[i];
             if (s.start >= m.frames || (n > 0 && s.start <= last)) continue;
-            clampField(s.pitch, -24, 24);
+            clampField(s.pitch, lim::kNote.lo, lim::kNote.hi);
             clampField(s.level, 0, 127);
             s.flags &= SLICE_REVERSE | SLICE_MUTED;
             s.pad = 0;
@@ -339,15 +339,15 @@ void sanitize(Project& pj) {
         m.count = (uint8_t)n;
     }
     for (LaneMidi& m : pj.midi) {
-        if (m.ch > 16) m.ch = 0;   // a damaged channel: the lane's MIDI off, not some other channel
-        clampField(m.note, 0, 127);
+        if (m.ch > lim::kMidiCh.hi) m.ch = 0;   // a damaged channel: the lane's MIDI off, not some other channel
+        clampField(m.note, lim::kMidiNote.lo, lim::kMidiNote.hi);
     }
     for (Song& s : pj.songs) {
         clampField(s.nRows, 0, kSongRows);
         s.loop = s.loop ? 1 : 0;
         for (SongRow& r : s.rows) {
             clampField(r.pat, 0, kPatterns - 1);
-            clampField(r.rep, 1, 16);
+            clampField(r.rep, lim::kSongRep.lo, lim::kSongRep.hi);
         }
     }
 }

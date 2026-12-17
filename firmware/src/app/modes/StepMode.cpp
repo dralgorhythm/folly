@@ -98,7 +98,7 @@ bool StepMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     const Lane& ln = p_.lane();
     const Step& st = ln.st[p_.ps.cursor];
     switch (bd.id) {
-        case TrNote: case TrOctave: value = note(); lo = -24; hi = 24; return true;
+        case TrNote: case TrOctave: value = note(); lo = lim::kNote.lo; hi = lim::kNote.hi; return true;
         case TrInScale: value = scale_ ? 1 : 0; lo = 0; hi = 1; return true;
         case StepSlice: {
             const SliceMap* m = findSlices(p_.pj_, st.lockValue(lockKey(PG_SMP, 0), ln.sample()));
