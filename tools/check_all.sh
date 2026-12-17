@@ -2,10 +2,20 @@
 # Everything that is checked before a change goes in, on this computer: the host tests, the preset files, the DSP fork, the ARM build. CI runs --quick plus the ARM and WASM builds (.github/workflows/ci.yml).
 #   tools/check_all.sh           all of it
 #   tools/check_all.sh --quick   the host tests and the preset files only (about a minute)
+#   --allow-skip                 a full run passes with a step skipped for a missing toolchain or source (without it, a skip fails the run)
 set -u
 cd "$(dirname "$0")/.."
-quick=0; [ "${1:-}" = "--quick" ] && quick=1
+quick=0; allow_skip=0
+for a in "$@"; do
+    case "$a" in
+        --quick) quick=1 ;;
+        --allow-skip) allow_skip=1 ;;
+        *) echo "unknown option: $a (--quick, --allow-skip)"; exit 2 ;;
+    esac
+done
 fail=0
+# a full-run step that cannot run here: a failure, unless --allow-skip says a partial run is what was meant
+skip() { echo "skipped: $*"; [ $allow_skip = 1 ] || { echo "FAILED: a step was skipped (pass --allow-skip to accept it)"; fail=1; }; }
 # like runf, but shows the last $1 lines of the output
 runt() { local n=$1; shift; local out; out=$("$@" 2>&1); local rc=$?; printf '%s\n' "$out" | tail -n "$n"; [ $rc = 0 ] || { echo "FAILED ($rc): $*"; fail=1; }; }
 step() { printf '\n== %s\n' "$1"; }
@@ -64,7 +74,7 @@ rm -rf "$tmp"
 
 if [ $quick = 0 ]; then
     step "DSP fork against upstream"
-    if [ -d ref/upstream ]; then runt 3 tools/check_fork.sh --no-sync; else echo "skipped: ref/upstream is not here (the private upstream sources)"; fi
+    if [ -d ref/upstream ]; then runt 3 tools/check_fork.sh --no-sync; else skip "ref/upstream is not here (the private upstream sources)"; fi
     step "the website (web/test: the librarian's protocol, the preset editor's bytes against the firmware and prs.py, the pages with real pointer events, then every lesson on the real firmware, all in headless Chrome)"
     runt 2 node web/test/sysex.mjs
     runt 2 node web/test/link.mjs
@@ -80,9 +90,9 @@ if [ $quick = 0 ]; then
             runt 4 node web/test/learn.mjs http://localhost:8799/
             kill $srv
         else echo "FAILED: web/serve.py did not start: is port 8799 taken?"; fail=1; fi
-    else echo "skipped: no web/www/drumboy.wasm (the web build: see web/CMakeLists.txt)"; fi
+    else skip "no web/www/drumboy.wasm (the web build: see web/CMakeLists.txt)"; fi
     step "firmware (ARM)"
-    if [ -d firmware/build ]; then runt 8 cmake --build firmware/build; else echo "skipped: no firmware/build (see docs/BRINGUP.md for the toolchain)"; fi
+    if [ -d firmware/build ]; then runt 8 cmake --build firmware/build; else skip "no firmware/build (see docs/BRINGUP.md for the toolchain)"; fi
 fi
 echo
 [ $fail = 0 ] && echo "ALL CHECKS PASSED" || echo "SOME CHECKS FAILED"

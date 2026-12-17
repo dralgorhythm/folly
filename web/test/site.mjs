@@ -21,7 +21,9 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nemesis-site-"));
 const chrome = spawn(process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--disable-gpu", "--no-sandbox", `--remote-debugging-port=${port}`, `--user-data-dir=${tmp}/prof`, "--autoplay-policy=no-user-gesture-required", "--mute-audio", "--window-size=1400,950", "about:blank"], { stdio: "ignore" });
 let ws, id = 0;
 const pending = new Map(), problems = [], dialogs = [];
-let leavePage = true;   // what a page's "leave this page?" question is answered
+let leavePage = true;
+// CI builds the site without the release files (the install zip, the manual's PDF: tools/make_site_zip.sh makes them); every other check still runs
+const noDownloads = !!process.env.NEMESIS_NO_DOWNLOADS;   // what a page's "leave this page?" question is answered
 const call = (method, params = {}) => new Promise((res, rej) => { const i = ++id; pending.set(i, { res, rej }); ws.send(JSON.stringify({ id: i, method, params })); });
 async function ev(e) {
   const r = await call("Runtime.evaluate", { expression: e, awaitPromise: true, returnByValue: true });
@@ -30,6 +32,9 @@ async function ev(e) {
 }
 const until = async (e, ms = 8000, what = e) => { const t0 = Date.now(); for (;;) { if (await ev(e)) return true; if (Date.now() - t0 > ms) { ok(false, "timed out waiting for: " + what); return false; } await sleep(40); } };
 async function goto(page) { problems.length = 0; await ev("window.__leaving = 1"); await call("Page.navigate", { url: new URL(page, base).href }); await until("!window.__leaving && document.readyState === 'complete'"); }   // (the mark goes with the old page: its readyState says nothing about the new one)
+// after a click that leaves the page: the new page is the one asked for and has loaded (its menu comes from site.js, at the end of the body: on a slow
+// host the address changes well before it is there, #62)
+const landed = (page) => until(`location.pathname.endsWith(${JSON.stringify(page)}) && document.readyState === "complete"`, 8000, "landing on " + page);
 async function viewport(w, h, mobile = false) { await call("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: mobile ? 2 : 1, mobile }); }
 async function shot(name) { if (!shots) return; await sleep(200); const r = await call("Page.captureScreenshot", { format: "png" }); fs.mkdirSync(shots, { recursive: true }); fs.writeFileSync(path.join(shots, name + ".png"), Buffer.from(r.data, "base64")); }
 async function centre(sel) {
@@ -194,11 +199,11 @@ async function startPage() {
     await shot(name);
   }
   await click('#bar nav a[href="librarian.html"]');
-  await until(`location.pathname.endsWith("librarian.html")`);
+  await landed("librarian.html");
   await click('#bar nav a[href="tutorial.html"]');
-  await until(`location.pathname.endsWith("tutorial.html")`);
+  await landed("tutorial.html");
   await click('#bar nav a[href="online.html"]');
-  await until(`location.pathname.endsWith("online.html")`);
+  await landed("online.html");
   await click('#bar .logo');
   await until(`document.querySelector(".title-screen") !== null`);
   await click(".press");
@@ -598,7 +603,8 @@ async function installPage() {
   const t = await ev("document.body.innerText");
   for (const w of ["Beta 2", "no warranty", "Windows", "macOS", "backup", "Going back to the original firmware"]) ok(t.toLowerCase().includes(w.toLowerCase()), "install: mentions " + w);
   ok(t.indexOf("no warranty") < t.toLowerCase().indexOf("installing on windows"), "install: the disclaimer comes before the steps");
-  ok(await ev(`fetch(document.querySelector("#download").href, { method: "HEAD" }).then((r) => r.status === 200)`), "install: the download is there");
+  if (noDownloads) console.log("not checked: install's download (NEMESIS_NO_DOWNLOADS: a build without the release files)");
+  else ok(await ev(`fetch(document.querySelector("#download").href, { method: "HEAD" }).then((r) => r.status === 200)`), "install: the download is there");
   await common("install");
 }
 
@@ -616,7 +622,8 @@ async function manualPage() {
   ok(await ev(`document.images.length`) > 30, "manual: it has its screens");
   ok(broken.length === 0, "manual: every image loads: " + broken.join(" "));
   ok(await ev(`[...document.querySelectorAll("svg image")].length`) >= 1 && await ev(`fetch(document.querySelector("svg image").href.baseVal, { method: "HEAD" }).then((r) => r.ok)`), "manual: the panel drawing has its screen");
-  ok(await ev(`fetch(document.querySelector("#pdf").href, { method: "HEAD" }).then((r) => r.status === 200)`), "manual: the PDF is there");
+  if (noDownloads) console.log("not checked: the manual's PDF (NEMESIS_NO_DOWNLOADS)");
+  else ok(await ev(`fetch(document.querySelector("#pdf").href, { method: "HEAD" }).then((r) => r.status === 200)`), "manual: the PDF is there");
   const t = await ev("document.body.innerText");
   for (const w of ["no warranty", "Windows", "macOS", "F1 DEMO", "not yet been proven"]) ok(t.toLowerCase().includes(w.toLowerCase()), "manual: mentions " + w);
   ok(t.indexOf("no warranty") < t.toLowerCase().indexOf("installing on windows"), "manual: the disclaimer comes before the steps");
