@@ -3,6 +3,8 @@
 #include <math.h>
 #include <string.h>
 
+#include <memory>
+
 #include <nemesis/dsp/PulseOscillator.h>
 #include <nemesis/dsp/SubOscillator.h>
 #include <nemesis/dsp/WavetableBank.h>
@@ -38,9 +40,10 @@ inline float resoQ(int v) { return 0.707f + powf(u01(v), 1.5f) * 15.3f; }
 }  // namespace
 
 void SharedTables::build() {
-    float frames[4 * WavetableBank::kFrameLength];
-    for (int f = 0; f < 4; ++f) WavetableKernels::render(kShapes, f, frames + f * WavetableBank::kFrameLength);
-    shapes.build(frames, 4, WavetableBank::kFrameLength);
+    // 32 KB of scratch: twice the board's whole 16 KB main stack, so it comes from the heap (SDRAM on the board, once, at boot)
+    std::unique_ptr<float[]> frames(new float[4 * WavetableBank::kFrameLength]);
+    for (int f = 0; f < 4; ++f) WavetableKernels::render(kShapes, f, frames.get() + f * WavetableBank::kFrameLength);
+    shapes.build(frames.get(), 4, WavetableBank::kFrameLength);
     PulseOscillator::buildTable(pulse);
     SubOscillator::buildTable(sub);
 }

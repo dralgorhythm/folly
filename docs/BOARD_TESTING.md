@@ -126,3 +126,7 @@ Each row is a merged change that only the board can confirm. Move it to the log 
 | Date | Build (commit) | Check | Result |
 |---|---|---|---|
 | 2026-10-31 | release, `DBOY_DEBUG_HOOK=OFF` | SD install path | ~20 s, flash read back identical (`docs/BRINGUP.md`) |
+| 2026-12-18 | Release `dd2c2aa`, no staged options | SD install path | Installed; the bootloader **deletes the previous package from `System/Firmware`** when it moves ours there: keep the stock `Drumboy_Pro_Fw_01_10.bin` off the card too |
+| 2026-12-18 | Release `dd2c2aa` | #78/#79 `NEMDIAG.TXT` | `fpdscr` and `isr_fpscr` fz=1 dn=1: pass. `core_hz=550000000` with `cpufreq_boost=0` (`optsr2=0`): 550 MHz without the boost bit, opens #66. `tcm_axi_shared=0` |
+| 2026-12-18 | Release `dd2c2aa` | Default project ~4 min, save, browse, STOP | `load_avg_since_boot=12.6% load_max=56.5% overruns=0`, no I2S errors, `degrade=0`, `codec_readback=0x0000`, `lcd_present_us_max=56269`, `sdram_free_kb=1264` |
+| 2026-12-18 | Release `dd2c2aa` | Stack (#92/#100 pass line) | **Fail: `stack_free_min=0`.** Cause: `SharedTables::build()` (boot) had a 32 KB frame on the 16 KB stack (`-fstack-usage`); it wrote ~16 KB below the stack into the free newlib heap. Moved to the heap; largest firmware frame now 2.4 KB. Re-check on the next build |
