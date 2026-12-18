@@ -1,10 +1,10 @@
 # How changes go in
 
-`main` is what works: the checks pass on it. Changes go in through a branch and a pull request. CI (`.github/workflows/ci.yml`) runs `tools/check_all.sh --quick` (the host tests, the preset files and the preset-editor schema check) on every push and pull request to `main`. The rest — the DSP fork, the Emscripten/headless-Chrome website tests and the ARM build — needs toolchains CI does not have, so run the full `tools/check_all.sh` yourself on this computer before a release.
+`main` is what works: the checks pass on it. Changes go in through a branch and a pull request. CI (`.github/workflows/ci.yml`) runs on every push and pull request to `main`: `tools/check_all.sh --quick` (the host tests, the preset files and the preset-editor schema check), the ARM build (its memory table is in the log), and the WASM build with the web tests in headless Chrome. Only the DSP fork check needs the private `ref/upstream`, so run the full `tools/check_all.sh` yourself before a release.
 
 1. **Branch** from an up-to-date `main`: `git switch main && git pull && git switch -c <kind>/<short-name>`. Kinds: `feature/`, `fix/`, `docs/`, `workflow/`.
 2. **Commit** in steps that make sense on their own. The message says what changed and why; the first line is the summary.
-3. **Check** before pushing: `tools/check_all.sh` (the host tests, the preset files, the DSP fork against upstream, the ARM build; about a minute and a half), or `tools/check_all.sh --quick` for the host tests and the preset files only. The firmware's flash headroom is about 13 KB: say so in the PR if a change moves it.
+3. **Check** before pushing: `tools/check_all.sh` (the host tests, the preset files, the DSP fork against upstream, the website in headless Chrome, the ARM build; a skipped step fails the run unless `--allow-skip`), or `tools/check_all.sh --quick` for the host tests and the preset files only. If a change moves the firmware's memory use (`--print-memory-usage`: RAM_D1 is the tight one, flash is not), say so in the PR.
 4. **Push** the branch and open a pull request against `main` (`gh pr create`). The template lists what to say and what was checked.
 5. **Review**: a separate reviewer and a separate tester go over a feature before it merges (they report; the author fixes), as for every phase so far.
 6. **Merge** when it passes and the review is done: squash merge (`gh pr merge --squash --delete-branch`), so `main` gets one commit per pull request.

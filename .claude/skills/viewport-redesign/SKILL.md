@@ -1,6 +1,6 @@
 ---
 name: viewport-redesign
-description: Method for evolving Nemesis's central viewport into a play-first, vector instrument canvas on the NT35510. Use when working on screen rendering, the UI view-model, dirty-rect/vector drawing, or turning the play-over-telemetry UI research into shippable firmware.
+description: Method for evolving Nemesis's central viewport into a play-first, vector instrument canvas on the Novatek-class 540×960 panel. Use when working on screen rendering, the UI view-model, dirty-rect/vector drawing, or turning the play-over-telemetry UI research into shippable firmware.
 ---
 
 # viewport-redesign
@@ -29,9 +29,10 @@ browser before it flashes. Reads alongside `docs/UI_CONCEPT.md`,
   ≈ 34 ms bus time, so 30 fps full redraw is impossible; a 32×20 tile ≈ 42 µs; a 60-tile tracker
   step ≈ 2.5 ms; a 458-tile page turn ≈ 19 ms. Wall-clock = bus time ÷ CPU share audio leaves.
 - **Offload doesn't pay:** PD4 (WR) has no timer AF; 3-stream DMA is possible but slower and
-  would move the strip out of DTCM. Unrolling buys ≈0% (store-path bound). The cheap win is
-  **eliding the ODR store when a pixel repeats** (−33% on flat fills), then fewer/merged
-  windows, then dirty bounds from the display list instead of hashing all 810 tiles (~1.9 ms).
+  would move the strip out of DTCM. Unrolling buys ≈0% (store-path bound). **Eliding the ODR
+  store when a pixel repeats** has landed (#82; −33% on flat fills expected, panel tWC still
+  unverified on the board). Next (#75): fewer/merged windows, then dirty bounds from the
+  display list instead of hashing all 810 tiles (~1.9 ms).
 - Mid-pixel preemption by audio is harmless; **no ISR may touch GPIOB or PD2-PD5**.
 - Measure every UI change with `Lcd::lastPresentUs` and `tilesSent` (DebugHook mailbox
   `presentUs`), and on the board with playbook step 10.

@@ -79,7 +79,7 @@ static bool rendering = false;
 static app::Transport transport;
 static app::SampleLib* samples = nullptr;
 static app::Ui* ui = nullptr;
-alignas(8) static uint8_t frameArena[64 * 1024];   // one frame's display list (the busiest screen needs ~9 KB)
+alignas(8) static uint8_t frameArena[64 * 1024];   // one frame's display list (the busiest screen peaked at ~15 KB, 2026-12-18)
 static board::Lcd lcd;
 static gfx::Canvas* canvas = nullptr;
 static constexpr uint32_t kBootImageMs = 2000;   // the least the picture stays up. Nothing waits for it: the rest of the start-up and the audio run on behind it

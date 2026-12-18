@@ -19,7 +19,7 @@ them, read them, and ship. Canonical process doc: `docs/WORKFLOW.md`.
    cmake -S tests -B tests/build && cmake --build tests/build -j
    ctest --test-dir tests/build --output-on-failure
    ```
-3. **Quick gate** (`~1 min`, == what CI runs on push/PR):
+3. **Quick gate** (`~1 min`; CI runs it plus the ARM build and WASM + headless-Chrome web tests):
    ```sh
    tools/check_all.sh --quick     # host tests + preset files + schema-drift check
    ```
@@ -27,10 +27,10 @@ them, read them, and ship. Canonical process doc: `docs/WORKFLOW.md`.
    ```sh
    tools/check_all.sh             # + DSP fork vs upstream, WASM/headless-Chrome, ARM build
    ```
-   Parts silently **skip** when their toolchain/artifact is absent (no `ref/upstream`,
-   no `web/www/drumboy.wasm`, no `firmware/build`). "Skipped" is not "passed" — if your
-   change touches that target, make the artifact exist and re-run. Toolchains:
-   `ARM_GNU_ROOT` (firmware), Emscripten (web). See `docs/BRINGUP.md`.
+   A step whose toolchain/artifact is absent (no `ref/upstream`, no `web/www/drumboy.wasm`,
+   no `firmware/build`) **fails** the run; `--allow-skip` accepts a partial run, which is not
+   a pass for the target you skipped. Toolchains: `ARM_GNU_ROOT` (firmware; apt's
+   `gcc-arm-none-eabi` with `ARM_GNU_ROOT=/usr` works), Emscripten (web). See `docs/BRINGUP.md`.
 5. If red → fix → back to the smallest step that was green. If green → ship.
 
 ## Golden screen gate
@@ -53,6 +53,9 @@ green **with no change to the references**.
   `tests/build/preset_schema content/data/wavetables > web/www/preset-schema.js`.
 - **Preset/wavetable data** is regenerated and diffed; if it rewrote `content/`, look
   at `git diff` — your generator inputs changed.
+- **FMA:** host tests build with `-mfma` on x86-64 (`tests/CMakeLists.txt`) because the goldens
+  and fast-math tolerances assume fused multiply-add, as on Apple Silicon and the M7. A golden
+  that moves a few pixels on an x86 build without it is this, not your change.
 - **Not caught by `check_all.sh` on macOS:** a missing `<cmath>`/`<math.h>` include
   that only breaks the Linux build. Add includes yourself; confirm on another system.
 
@@ -66,6 +69,10 @@ green **with no change to the references**.
 - State the ARM `--print-memory-usage` delta (flash, ITCM ≤ 61,440 B, DTCM, RAM_D1).
 - Prove it at the highest layer that can see it (`docs/BOARD_TESTING.md` § The line); add the board steps to
   its **Open board checks** table and the PR.
+- If only the board can prove it, **stage it**: a CMake option defaulting OFF, A/B on the board
+  (the `NEMDIAG.TXT` `staged` line names the build), and a one-line PR flips the default when its
+  row passes. Board macros used by files the host tests also compile (e.g. `Card.cpp`) need an
+  `#ifndef` default.
 - Perf changes carry a before/after DWT number (`tools/board_bench.py` / DebugHook mailbox);
   name the playbook step used. No board run ⇒ list it under **Not checked (only on the board)**,
   with the exact step to run.
@@ -75,8 +82,8 @@ green **with no change to the references**.
 1. Branch from fresh `main`: `git switch main && git pull && git switch -c <kind>/<name>`
    (`kind` ∈ feature|fix|docs|workflow).
 2. Commit in self-contained steps; first line summarizes; say *why*.
-3. Run the appropriate gate (above). **Note flash headroom** in the PR if it moved
-   (~13 KB on the release image).
+3. Run the appropriate gate (above). **Note the memory delta** in the PR if it moved
+   (RAM_D1 ~96% is the tight one; flash is ~58%).
 4. `gh pr create --base main` — fill the template: **What and why / Checked / Not
    checked (only on the board)**.
 5. A separate reviewer and tester go over it (they report; author fixes).
