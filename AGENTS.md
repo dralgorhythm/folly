@@ -86,4 +86,5 @@ ideas in the browser (seconds), then confirm on ARM.
 | What CI/WASM must prove vs the board; how to test on the board (SD-only, probe) | `docs/BOARD_TESTING.md` |
 | Per-feature board checks | `docs/BRINGUP.md` |
 | UI concept & plan | `docs/UI_CONCEPT.md`, `docs/FIRMWARE_UI_PLAN.md`, `docs/UX_REVIEW*.md` |
+| Outside influences (logue SDK, Mutable Instruments, Anyma Phi, Phazerville, Hydrasynth…) and what each teaches | `docs/INSPIRATION.md` |
 | Storage / presets / slices / FX | `docs/STORAGE.md`, `docs/PRESETS_AND_WAVETABLES.md`, `docs/SLICES.md`, `docs/FX_ANALYSIS.md` |
