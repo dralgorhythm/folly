@@ -21,20 +21,21 @@ decision-relevant subset:
 
 | Region | Size | Reach / cost | Use it for |
 |---|---|---|---|
-| ITCM | 64 KB (default TCM_AXI_SHARED split) | CPU + MDMA only; 0 WS | hottest per-sample *code*, filled by `tools/gen_itcm.py` (~60 KB used, cap 61,440 B) |
+| ITCM | 64 KB (default TCM_AXI_SHARED split) | CPU + MDMA only; 0 WS | hottest per-sample *code*, filled by `tools/gen_itcm.py` (budget 61,440 B; **48.8 KB used**, because the checked-in `itcm_functions.ld` is an old-engine profile: 28 of its 85 names match no symbol in today's ELF. Regenerate it, ideally from a board profile) |
 | DTCM | 128 KB | CPU + MDMA only; 0 WS; no D-cache | hot small *data*: FIR pools, PD sine table, voice state, the LCD strip (960×20 = 38.4 KB). **Never a DMA1/2/SDMMC2 target** |
-| AXI SRAM | 320 KB | cached; DMA1/2 + SDMMC2 IDMA reach it | `.data/.bss`, **the stack today** (move to DTCM is backlog #5), I2S DMA block (MPU non-cacheable) |
+| AXI SRAM | 320 KB | cached; DMA1/2 + SDMMC2 IDMA reach it | `.data/.bss`, **the stack** (DTCM move staged as `DBOY_STACK_DTCM`, #68), I2S DMA block (MPU non-cacheable), FxSection (~65 KB), `frameArena` (64 KB, ~15 KB peak). **~96% used: the tightest region** |
 | SRAM1/2 (D2), SRAM4 (D3) | 16+16 KB, 16 KB | SRAM4 is the only RAM BDMA reaches | DMA scratch (`.RAM_D2` needs clocks on; I2C scratch in `.RAM_D3`) |
 | SDRAM (FMC, 120 MHz SDCLK) | 16 MB | MPU Normal, non-shareable, **WBWA**; ~110-120 CPU cycles per 32 B line fill (UNVERIFIED) | engine heap + sample pool. Bandwidth is plentiful; **line-fill stalls inside the render ISR** are the cost |
-| Flash | 896 KB app | 3 WS @ 275 MHz, I-cached | cold code; **~11-13 KB spare on Release -O2** (global -O3 overflows by ~235 KB) |
+| Flash | 896 KB app | 3 WS @ 275 MHz, I-cached | cold code; **~58% used on Release -O2 (~375 KB spare)**. Global -O3 fits flash (+63 KB) but overflows the ITCM list by 7.5 KB |
 
 - **Clock:** 550 MHz needs VOS0 + the CPUFREQ_BOOST option bit (which disables TCM ECC);
-  Nemesis never checks it. Without boost the spec ceiling is 520 MHz (−5.5% budget).
+  Boot reports the option bits in the mailbox (#78) but nothing falls back if boost is clear. Without boost the spec ceiling is 520 MHz (−5.5% budget).
 - **Display:** 540×960 Novatek-class panel (likely *not* a true NT35510, whose GRAM caps at
   480×864) bit-banged on GPIOB/GPIOD, **no TE line**. ~65 ns ≈ 36 cycles per pixel best case;
   DMA/timer offload buys CPU, not speed (PD4/WR has no timer AF). Details in `viewport-redesign`.
 - **Audio:** 44.1 kHz, 32-frame blocks (0.73 ms), render runs in the DMA1_Stream2 HT/TC ISR.
-  Today it shares NVIC preempt level 0 with SDMMC2, I2C4, BDMA, FMC and TIM14 (inherited from stock).
+  By default it shares NVIC preempt level 0 with SDMMC2, I2C4, BDMA, FMC and TIM14 (inherited from stock);
+  `DBOY_NVIC_AUDIO_ALONE` (#69) is the staged fix.
 
 ## The cost model — measure, don't guess
 
@@ -51,10 +52,11 @@ decision-relevant subset:
 
 ## Levers (roughly in order)
 
-0. **Configuration before algorithms** — the cheap, high-yield items from the audit backlog
-   (`docs/HARDWARE_AUDIT.md` § Audit backlog): FPDSCR FZ|DN so the *ISR* flushes denormals
-   (only FPSCR is set today), verify CPUFREQ_BOOST, stack → DTCM, NVIC → PRIORITYGROUP_4 with
-   audio alone on its level, MPU region-0 background.
+0. **Configuration before algorithms** — the audit backlog (`docs/HARDWARE_AUDIT.md` § Audit
+   backlog, with status). Landed: FPDSCR FZ|DN (#79), boost/TCM option bytes reported (#78), MPU
+   region-0 (#80). Staged, awaiting a board A/B (`docs/BOARD_TESTING.md`): stack → DTCM, NVIC
+   audio alone, SD 24 MHz, codec MCLK-first. Unmeasured on the board: CPU headroom with the lean
+   voice, so take a DWT baseline before any cut.
 1. **Placement** — hottest functions to ITCM, their tables/state to DTCM
    (`tools/gen_itcm.py` fed by `tools/board_profile.py` samples; P4 in `docs/DSP_REVIEW.md`).
 2. **Keep SDRAM out of the per-sample loop** — stage each sampler voice's next-block span into

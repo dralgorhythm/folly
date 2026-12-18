@@ -30,7 +30,7 @@ else()
     set(DEBUG_HOOK_VALUE 0)
 endif()
 
-# Optimisation level of the Release build. -O3 does not fit: it adds 235 KB to a flash region with 11 KB to spare and overflows the ITCM.
+# Optimisation level of the Release build. Global -O3 does not link: flash would fit (+63 KB, 58% -> 65%) but the ITCM list, sized at -O2, overflows by 7.5 KB (measured 2026-12-18).
 set(DBOY_OPT_LEVEL "-O2" CACHE STRING "Release optimisation flag")
 
 # Single-precision DSP (dsp/include/nemesis/dsp/Real.h). The M7 FPU does float in hardware; double is several times

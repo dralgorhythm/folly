@@ -52,13 +52,20 @@ Change structure **without changing behaviour**, provably:
 
 ## Where the campaign is now (check `docs/SOLID_AUDIT.md` for truth)
 
-Phases 0–4 are largely done (CI + golden gate, collaborator extractions, `ModeController`
-migration, `Services` split, binding table, web-shell modules). The live tail is in the
-open issues: make `ModeController` a real boundary that owns shared panel/lock/hold state
-(drop `friend` + `Ui&`) (#33/#44); the split-cell disabled-feedback **bug** (#34);
-de-dup the knob step/clamp arithmetic (#37) and the lock-bearing-mode predicate (#36);
-per-mode opaque binding tags instead of one global `B` registry (#38); shared glyph
-constants (#40). When picking up one, apply the method above.
+The `Ui` campaign is done, tail and audit round 3 included. Seams worth copying when you
+apply the method elsewhere:
+
+- **State that owns its transitions** — `PanelState` (no raw lock/held/mode writes); `Panel`
+  keeps its collaborators protected and modes reach them by name.
+- **A read-only snapshot across a boundary** — `app/UiFrameState.h`: filled once per frame,
+  render reads only it and a `const Ui&` (callers `settle()` first).
+- **RAII for cross-context invariants** — `AudioHold` (`app/roles/EngineControl.h`): every
+  audio hold is a nesting-safe scope, never a bare lock/unlock pair.
+- **One home per fact** — value limits in `app::lim` (`app/Model.h`); the web state layout in
+  `WebState.def`, generated into `web-state.js`.
+- **Behaviour tests over stubs** — mode controllers are asserted over `StubPanel`, all modes.
+
+New structural work comes from the open issues.
 
 ## Anti-patterns (don't)
 

@@ -5,18 +5,22 @@ Goal: clean, DRY, elegant, operable, iterable code. This began as an audit + a p
 remediation plan; Phases 0–4 have since been delivered, so it now doubles as the record of
 why the architecture is shaped this way and what the completed campaign changed.
 
-> **Status (2026-12-17): the campaign is essentially done.** CI and the per-mode golden gate
+> **Status (2026-12-18): the campaign is done.** CI and the per-mode golden gate
 > are in (#16, #17); the cohesive collaborators are extracted out of `Ui` (#4–#9 →
 > ToastCenter, UndoStack, Clipboard, SampleBrowser, Record/ExportSession, CardSlots); every
 > mode is a `ModeController` and the parallel mode switches are gone (#10–#12); `Services` is
 > split into role interfaces (#13); the binding descriptor table replaced the `B`-enum
 > switches (#14); the web shell's `S` god object is factored into modules (#15). `Ui.cpp` fell
-> from ~2,700 lines to ~1,300. The remaining **tail** is tracked in issues: make
-> `ModeController` a real boundary that owns the shared panel/lock/hold state and drops the
-> `friend`+`Ui&` (#33/#44); the split-cell disabled-feedback **bug** (#34); de-dup the knob
-> step/clamp arithmetic (#37) and the lock-bearing-mode predicate (#36); per-mode opaque
-> binding tags instead of one global `B` registry (#38); shared glyph constants (#40); the
-> nits bundle (#41). Each finding below is annotated with how it was resolved.
+> from ~2,700 lines to ~1,300. The tail is closed too: `PanelState` + `Panel` own the shared
+> panel/lock/hold state and the `friend`+`Ui&` is gone (#33 → #44); disabled knobs say why via
+> `Cell::disabledMsg` (#34 → #48); one knob step/clamp (#37 → #46) and one `modeHoldsLock`
+> predicate (#36 → #45); per-mode opaque binding tags (#38 → #52); glyphs in `Fmt.h` (#40 → #51).
+> Audit round 3 (#55; issues #56–#64) then made the boundaries hold: every audio hold is a
+> nesting-safe RAII `AudioHold` (#87), one home for value limits `app::lim` (#88), the web
+> state layout generated from `WebState.def` (#91), render reads a `const Ui&` (#92),
+> `PanelState` owns its transitions (#93), `Panel`'s collaborators are protected (#99), and the
+> frame draws from one `UiFrameState` snapshot (#100). Each finding below is annotated with
+> how it was resolved.
 
 Bottom line (original): the **architecture was good**; the **main application controller was
 not**. The codebase already demonstrated most of the patterns it needed — it just didn't apply
@@ -120,13 +124,12 @@ defaults soften this but also hide which capabilities a given client actually ne
 Natural seams: `Clock`/`Random`, `SamplePreview`, `Recorder`, `Exporter`, `CardStore`,
 `EngineStatus`.
 
-### 2.4 DRY — repetition inside `Ui`  **(severity: medium)**  ·  **MOSTLY RESOLVED**
+### 2.4 DRY — repetition inside `Ui`  **(severity: medium)**  ·  **RESOLVED**
 
-> **Mostly resolved (Phase 3.2, #14).** The clamp-edit idiom is written once (`bindApply`) and
-> the `B` enum fell from 88 values to the bespoke handful + a `Table` marker; the mode-view
-> cycling is unified in the per-mode controllers. What remains is tracked as a tail: the knob
-> step/clamp arithmetic is still re-implemented in a couple of places (#37) and the
-> lock-bearing-mode predicate is duplicated (#36). The original finding, as it stood:
+> **Resolved (#14, #45, #46, #52, #88).** The clamp-edit idiom is written once (`bindApply`), the
+> knob step/clamp arithmetic has one home (#46), the lock-bearing-mode predicate is one
+> `modeHoldsLock` (#45), the `B` enum became per-mode opaque tags (#52), and value limits live
+> in `app::lim` (#88). The original finding, as it stood:
 
 - The clamp-edit idiom `x = (T)clampi(x + d, lo, hi)` is hand-written in **dozens** of `apply()`
   cases (`Ui.cpp:716-791…`). The min/max already live in the param tables; the binding layer
@@ -137,13 +140,13 @@ Natural seams: `Clock`/`Random`, `SamplePreview`, `Recorder`, `Exporter`, `CardS
   `ParamDef` tables already describe — the thing the project went out of its way to generate for
   JS is re-hand-rolled here for the panel.
 
-### 2.5 DIP/coupling — the view depends on the whole god object  **(severity: low)**  ·  **IN PROGRESS**
+### 2.5 DIP/coupling — the view depends on the whole god object  **(severity: low)**  ·  **RESOLVED**
 
-> **In progress (#33/#44).** The mode split (2.1/2.2) shrank the problem, but the controllers
-> still reach shared panel/lock/hold state through a `friend`+`Ui&`, and `Screen.cpp` still
-> reads a wide public surface. Making `ModeController` a real boundary that owns that shared
-> state — so the view depends on per-mode view-state, not the whole controller — is the open
-> tail. The original finding, as it stood:
+> **Resolved (#44, #92, #93, #99, #100).** Controllers reach shared state through `PanelState`
+> (which owns its transitions) and `Panel`'s named accessors, not `friend`+`Ui&`; render takes a
+> `const Ui&` and reads the interrupt side only through the `UiFrameState` snapshot. Growing
+> `UiFrameState` per viewport concept is the `viewport-redesign` skill's job. The original
+> finding, as it stood:
 (`Ui.h:85-194`). That large public surface is both a symptom of 2.1 and an obstacle to changing
 `Ui` internals. Once modes are objects, the view can depend on per-mode view-state instead of
 the whole controller.
@@ -169,15 +172,14 @@ pattern (though they overlap with the ISP finding).
 ## 3. Operability & iterability gaps  ·  **RESOLVED (Phase 0)**
 
 - **No CI → CI.** *(Resolved, #16.)* `.github/workflows/ci.yml` now runs `check_all.sh --quick`
-  (host tests + preset data + schema-drift check) on every push/PR to `main`; the full run
-  (DSP fork, WASM/headless-Chrome, ARM) stays local before a release because CI lacks those
-  toolchains. The safety net no longer depends on one person remembering.
+  (host tests + preset data + schema-drift check) on every push/PR to `main`; since #89/#102 it
+  also builds the ARM firmware and the WASM engine and runs the web tests in headless Chrome.
+  Only the DSP fork check (private `ref/upstream`) stays local. The safety net no longer depends on one person remembering.
 - **Golden outputs promoted to a per-mode gate.** *(Resolved, #17.)* `test_screens_golden`
   checks every screen state of `ScreenStates.h` against committed `tests/app/golden/*.pgm`
   (`DBOY_UPDATE_GOLDEN=1` rewrites them for a deliberate pixel change). This pinned `Ui`
   behaviour before and throughout the Phase 1–2 refactors.
-- **Large public surface on `Ui`** (~70 getters) — *partly addressed; see 2.5 (#33/#44).* Still
-  the obstacle the `ModeController`-boundary work removes.
+- **Large public surface on `Ui`** (~70 getters) — *addressed; see 2.5 (#44, #92, #100).*
 
 ---
 
@@ -207,7 +209,7 @@ entangled first):
 Each extraction shrinks `Ui` and adds focused tests. None changes behaviour → the Phase 0 golden
 tests stay green throughout.
 
-### Phase 2 — split modes (the structural fix for 2.1 + 2.2)  ·  **DONE (#10–#12); boundary tightening open (#33/#44)**
+### Phase 2 — split modes (the structural fix for 2.1 + 2.2)  ·  **DONE (#10–#12); boundary tightened (#44, #93, #99)**
 Introduce a `ModeController` interface mirroring `Screen.cpp`'s per-mode shape:
 ```
 struct ModeController {
@@ -260,11 +262,10 @@ DOM) once/if it grows.
 | 2 | Mode behaviour across 6 switches | OCP | High | 2 | ✅ done (#10–#12, #14) |
 | 3 | No CI / partial golden gates | Operability | High | 0 | ✅ done (#16, #17) |
 | 4 | Fat `Services` interface | ISP | Medium | 3 | ✅ done (#13) |
-| 5 | Clamp-edit + view-cycle + `B`-enum repetition | DRY | Medium | 3 | ◐ mostly (#14); tail #36, #37 |
-| 6 | View coupled to whole `Ui` | DIP | Low | falls out of 2 | ◐ in progress (#33/#44) |
+| 5 | Clamp-edit + view-cycle + `B`-enum repetition | DRY | Medium | 3 | ✅ done (#14, #45, #46, #52, #88) |
+| 6 | View coupled to whole `Ui` | DIP | Low | falls out of 2 | ✅ done (#44, #92, #93, #99, #100) |
 | 7 | `app.js` `S` god object | SRP | Low | 4 | ✅ done (#15) |
 
 The plan was executed **3 → 1 → 2 → 4/5**, each step incremental and test-pinned, so the codebase
-stayed shippable throughout. What's left is the small tail above (and the live bug #34, the
-opaque per-mode binding tags #38, the shared glyph constants #40, and the nits bundle #41).
-See the `solid-refactor` skill for the method to apply when picking one up.
+stayed shippable throughout. Nothing from this audit is open; the next structural work is
+whatever the open issues name. See the `solid-refactor` skill for the method.

@@ -30,8 +30,11 @@ ideas in the browser (seconds), then confirm on ARM.
 ## Non-negotiables (what "done" means)
 
 1. **`tools/check_all.sh` passes.** `--quick` = host tests + preset data + schema
-   drift (~1 min, what CI runs on push/PR). Full run adds the DSP fork, WASM/headless
-   Chrome and the ARM build — run it locally before a release; CI lacks those toolchains.
+   drift (~1 min). Full run adds the DSP fork, WASM/headless Chrome and the ARM build, and
+   fails if a step is skipped (`--allow-skip` to accept a partial run). CI
+   (`.github/workflows/ci.yml`) runs `--quick`, the ARM build and the WASM build + web tests
+   in headless Chrome on every push/PR; only the DSP fork check (needs the private
+   `ref/upstream`) stays local.
 2. **Golden screen gate stays green.** Any `Ui` change is pinned by
    `tests/app/golden/*.pgm`. A change that *means* to change pixels says so and
    regenerates them (`DBOY_UPDATE_GOLDEN=1`); otherwise references never move.
@@ -41,8 +44,10 @@ ideas in the browser (seconds), then confirm on ARM.
    (44.1 kHz: 8,730 cycles = 15.9 µs/sample at 550 MHz). No heap allocation in audio/render
    paths. Board-level rules (DMA reach, cache, NVIC, blocking I/O) are the Hard Hardware
    Contract in `docs/HARDWARE_AUDIT.md`.
-5. **Flash headroom is tight (~13 KB on the release image).** Note it in the PR if a
-   change moves it.
+5. **Memory is tight in RAM, not flash.** On the release image RAM_D1 (AXI) is ~96% used;
+   flash ~58%, DTCM ~74%, ITCM ~75% of its 60 KB `tools/gen_itcm.py` budget (the list is stale; see `embedded-perf`). Exact
+   numbers: `--print-memory-usage` (printed by CI's ARM job). State the delta in the PR when
+   a change moves any region.
 6. **No direct pushes to `main`.** Branch → PR → review + test → squash merge. Branch
    protection can't be enforced on this plan; it's a rule we keep.
 
@@ -63,6 +68,9 @@ ideas in the browser (seconds), then confirm on ARM.
   `embedded-perf`.
 - **One concern per PR.** Mechanical extraction, behaviour change, and formatting are
   separate commits/PRs so review and the golden gate stay meaningful.
+- **Stage what only the board can prove.** A board-only change lands behind a CMake option
+  that defaults OFF; it is A/B-tested on the board, and a one-line PR flips the default once
+  its row in `docs/BOARD_TESTING.md` passes.
 - **Token discipline.** Keep docs and skills as routing with one canonical home per
   fact (point, don't restate). Prefer the smallest context that answers the task.
 
