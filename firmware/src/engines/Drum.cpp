@@ -295,12 +295,14 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
     return alive;
 }
 
-// Voice units (1 u = one plain lean voice). From bench/engine_cost (host instructions per sample against the lean voice); no board ratio yet.
+// Voice units (1 u = one plain lean voice). Fitted to host instructions per voice-sample against the plain lean voice (bench/engine_cost
+// under callgrind, 2026-12-19: kick 0.51, snare 0.80, clap 0.68, tom 0.58 u) and counting every layer as if it sounded the whole hit, so it
+// is an upper bound. No board ratio yet (K3).
 float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
-    float u = 0.10f;
+    float u = 0.35f;   // the voice, the mix, the two control updates per 16 samples
     for (const LayerPatch& p : P.L)
-        if (p.on) u += isNoise(p.src) ? 0.30f : 0.20f;
+        if (p.on) u += isNoise(p.src) ? 0.30f : 0.16f;
     return u;
 }
 

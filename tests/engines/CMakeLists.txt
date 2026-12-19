@@ -1,7 +1,7 @@
 # The engines folder (firmware/src/engines): pure kernels and the COLOUR stage, tested on the host and, unchanged, in WASM under node.
 # Built from tests/CMakeLists.txt (add_subdirectory(engines), S00 #118) or on its own: cmake -S tests/engines -B tests/engines/build
 cmake_minimum_required(VERSION 3.20)
-if(NOT CMAKE_PROJECT_NAME)
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     project(dboy_engine_tests CXX)
     set(CMAKE_CXX_STANDARD 17)
     set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -25,3 +25,9 @@ if(EMSCRIPTEN)
     target_link_options(drum_test PRIVATE -sNODERAWFS=1 -sALLOW_MEMORY_GROWTH=1)   # reads the goldens straight off the disk under node
 endif()
 add_test(NAME drum COMMAND drum_test)
+
+# The cost bench and the audition WAV (bench/engine_cost.cpp): not a test.
+if(NOT EMSCRIPTEN)
+    add_executable(engine_cost ${DBOY_ROOT}/bench/engine_cost.cpp ${ENGINE_SRCS})
+    target_include_directories(engine_cost PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${DBOY_ROOT}/firmware/src ${DBOY_ROOT}/firmware/dsp/include)
+endif()

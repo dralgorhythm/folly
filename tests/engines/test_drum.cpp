@@ -345,6 +345,10 @@ static void testPreset(const Bound& b, bool update) {
         CHECK_IN(worst / clean, 0, 1.5, "re-strike jump / clean jump");
         CHECK(allClean(y));
     }
+    // DRUM_DUMP=prefix: the raw float render of each preset, for comparing the host's with the WASM build's (tests/engines/CMakeLists.txt)
+    if (const char* dump = std::getenv("DRUM_DUMP")) {
+        if (FILE* f = std::fopen((std::string(dump) + "_" + b.name + ".f32").c_str(), "wb")) { std::fwrite(x.data(), sizeof(float), x.size(), f); std::fclose(f); }
+    }
     // The golden, pinned only once the bounds above hold.
     {
         const int len = (int)std::fmin(ms(500), std::ceil(tail * 1.1 * kSr));   // at most 0.5 s: the golden folder stays under 500 KB
