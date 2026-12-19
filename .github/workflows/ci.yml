@@ -5,11 +5,11 @@ name: CI
 #   T1 host      any change that is not docs-only: host build + every host golden suite (check_all --quick), ccache.
 #   T2 arm       an input of the ARM binary changed: the link and its size table, ccache.
 #   T3 wasm      an input of the WASM binaries changed: the WASM build and the web tests (emsdk cached).
-#   T4 browser   the page, app/ or gfx/ changed: the site and every lesson in headless Chrome.
+#   T4 browser   same inputs as T3 (the pages run drumboy.wasm): the site and every lesson in headless Chrome.
 # T2-T4 are skipped by the hash of their actual inputs: a tier whose inputs equal the base's, or that already passed
-# with these exact inputs (a pass marker in the Actions cache), does not run. T1 is never skipped by path.
+# with these exact inputs on this runner image (a pass marker in the Actions cache), does not run. T1 is never skipped by path.
 # Push to main runs T0 + T1 only, as a belt (PRs merge only when their base is main's head: tools/merge_pr.py).
-# The nightly run on main runs every tier, unless the same tree already passed a nightly.
+# The nightly run on main runs every tier, unless the same tree passed a nightly on the same runner image; Sundays always run in full.
 on:
   pull_request:
     branches: [main]
@@ -57,24 +57,26 @@ jobs:
             python3 tools/ci_changes.py --all >> "$GITHUB_OUTPUT"
           fi
           echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+          echo "image=${ImageOS}-${ImageVersion}" >> "$GITHUB_OUTPUT"
+          echo "dow=$(date -u +%u)" >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
       - name: Nightly already passed on this tree
         id: nightly
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' && steps.map.outputs.dow != '7'
         uses: actions/cache/restore@v4
-        with: { path: .ci-pass, key: "pass-nightly-${{ steps.map.outputs.tree }}", lookup-only: true }
+        with: { path: .ci-pass, key: "pass-nightly-${{ steps.map.outputs.tree }}-${{ steps.map.outputs.image }}", lookup-only: true }
       - id: arm-pass
         if: steps.map.outputs.arm == 'true' && github.event_name == 'pull_request'
         uses: actions/cache/restore@v4
-        with: { path: .ci-pass, key: "pass-arm-${{ steps.map.outputs.arm_key }}", lookup-only: true }
+        with: { path: .ci-pass, key: "pass-arm-${{ steps.map.outputs.arm_key }}-${{ steps.map.outputs.image }}", lookup-only: true }
       - id: wasm-pass
         if: steps.map.outputs.wasm == 'true' && github.event_name == 'pull_request'
         uses: actions/cache/restore@v4
-        with: { path: .ci-pass, key: "pass-wasm-${{ steps.map.outputs.wasm_key }}", lookup-only: true }
+        with: { path: .ci-pass, key: "pass-wasm-${{ steps.map.outputs.wasm_key }}-${{ steps.map.outputs.image }}", lookup-only: true }
       - id: browser-pass
         if: steps.map.outputs.browser == 'true' && github.event_name == 'pull_request'
         uses: actions/cache/restore@v4
-        with: { path: .ci-pass, key: "pass-browser-${{ steps.map.outputs.browser_key }}", lookup-only: true }
+        with: { path: .ci-pass, key: "pass-browser-${{ steps.map.outputs.browser_key }}-${{ steps.map.outputs.image }}", lookup-only: true }
       # A golden changed or the ledger loosened: the PR adds a line to docs/CHANGE_MANIFEST.md (audit B4).
       - name: Change manifest
         if: github.event_name == 'pull_request' && hashFiles('tools/check_manifest.py') != ''
@@ -168,9 +170,9 @@ jobs:
           path: .ccache
           key: ccache-arm-${{ github.sha }}
       - name: Pass marker
-        run: mkdir -p .ci-pass && echo "${{ github.sha }}" > .ci-pass/arm
+        run: mkdir -p .ci-pass && echo "IMAGE=${ImageOS}-${ImageVersion}" >> "$GITHUB_ENV" && echo "${{ github.sha }}" > .ci-pass/arm
       - uses: actions/cache/save@v4
-        with: { path: .ci-pass, key: "pass-arm-${{ needs.changes.outputs.arm_key }}" }
+        with: { path: .ci-pass, key: "pass-arm-${{ needs.changes.outputs.arm_key }}-${{ env.IMAGE }}" }
 
   # The browser target: the same C++ compiled to WASM (what broke after #44 and needed #53), then the web tests: the
   # librarian's protocol and the preset editor against the firmware's tables (T3), then the site and every lesson driven
@@ -208,10 +210,10 @@ jobs:
           node web/test/preset-edit.mjs
       - name: WASM pass marker
         if: needs.changes.outputs.wasm == 'true'
-        run: mkdir -p .ci-pass && echo "${{ github.sha }}" > .ci-pass/wasm
+        run: mkdir -p .ci-pass && echo "IMAGE=${ImageOS}-${ImageVersion}" >> "$GITHUB_ENV" && echo "${{ github.sha }}" > .ci-pass/wasm
       - uses: actions/cache/save@v4
         if: needs.changes.outputs.wasm == 'true'
-        with: { path: .ci-pass, key: "pass-wasm-${{ needs.changes.outputs.wasm_key }}" }
+        with: { path: .ci-pass, key: "pass-wasm-${{ needs.changes.outputs.wasm_key }}-${{ env.IMAGE }}" }
       - name: Site and lessons in headless Chrome
         if: needs.changes.outputs.browser == 'true'
         env:
@@ -226,10 +228,10 @@ jobs:
           node web/test/learn.mjs http://localhost:8799/
       - name: Browser pass marker
         if: needs.changes.outputs.browser == 'true'
-        run: mkdir -p .ci-pass && echo "${{ github.sha }}" > .ci-pass/browser
+        run: mkdir -p .ci-pass && echo "IMAGE=${ImageOS}-${ImageVersion}" >> "$GITHUB_ENV" && echo "${{ github.sha }}" > .ci-pass/browser
       - uses: actions/cache/save@v4
         if: needs.changes.outputs.browser == 'true'
-        with: { path: .ci-pass, key: "pass-browser-${{ needs.changes.outputs.browser_key }}" }
+        with: { path: .ci-pass, key: "pass-browser-${{ needs.changes.outputs.browser_key }}-${{ env.IMAGE }}" }
 
   # A green nightly marks its tree, so a quiet day's nightly costs only T0.
   nightly-pass:
@@ -239,8 +241,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - run: mkdir -p .ci-pass && echo "${{ github.sha }}" > .ci-pass/nightly
+      - run: mkdir -p .ci-pass && echo "IMAGE=${ImageOS}-${ImageVersion}" >> "$GITHUB_ENV" && echo "${{ github.sha }}" > .ci-pass/nightly
       - uses: actions/cache/save@v4
-        with: { path: .ci-pass, key: "pass-nightly-${{ needs.changes.outputs.tree }}" }
+        with: { path: .ci-pass, key: "pass-nightly-${{ needs.changes.outputs.tree }}-${{ env.IMAGE }}" }
 
   # Not in CI: the DSP-fork check, which needs ref/upstream (the private upstream sources, not in this repository).

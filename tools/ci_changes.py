@@ -8,9 +8,10 @@ host     T1: every host golden suite. Runs on any change that is not docs-only; 
          further by path (a change in one file moves other areas' float renders).
 arm      T2: the ARM link and memory ratchet, when an input of the ARM binary changed.
 wasm     T3: the WASM build and web tests, when an input of the WASM binaries changed.
-browser  T4: the site and lessons in headless Chrome, when the page, app/ or gfx/ changed.
+browser  T4: the site and lessons in headless Chrome, when an input of the WASM binaries changed.
 *_key    the hash of that tier's inputs at HEAD; a job that passes stores a marker under it,
-         so a later push with the same inputs skips the tier (ci.yml, "pass markers").
+         so a later push with the same inputs skips the tier (ci.yml, "pass markers"). ci.yml adds the runner
+         image to every marker key, and pins emsdk and lists itself as an input, so a toolchain change reruns.
 
 A tier's inputs are hashed from git's own object ids (git ls-tree), so "changed" means the
 bytes the tier builds from changed, not a guess from the diff's paths.
@@ -30,8 +31,9 @@ TIERS = {
     "wasm": ["web", "firmware/src", "!firmware/src/board", "!firmware/src/codec",
              "!firmware/src/main.cpp", "!firmware/src/board.cpp", "firmware/dsp",
              "tests/CMakeLists.txt", "tests/app", "tests/midi", "content", "tools/prs.py"],
-    "browser": ["web", "firmware/src/app", "firmware/src/gfx", "firmware/src/core", "content"],
 }
+# The site and lessons run drumboy.wasm, so a change to anything it is built from reruns them too.
+TIERS["browser"] = TIERS["wasm"]
 
 
 def git(*args):
