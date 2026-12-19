@@ -135,6 +135,14 @@ target_include_directories(bindings_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../
 target_compile_options(bindings_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME bindings COMMAND bindings_test)
 
+# The parameter-id registry (firmware/src/app/ParamIds.h): every row in the committed id list (tests/core/ids/params.ids), every knob has one id.
+add_executable(param_ids_test app/test_param_ids.cpp ../firmware/src/app/Params.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/SampleLib.cpp
+    ../firmware/src/app/WaveLib.cpp)
+target_include_directories(param_ids_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/core)
+target_compile_definitions(param_ids_test PRIVATE DBOY_PARAM_IDS="${CMAKE_CURRENT_SOURCE_DIR}/core/ids/params.ids")
+target_compile_options(param_ids_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME param_ids COMMAND param_ids_test)
+
 # The SD card's slot cache (firmware/src/app/CardSlots.h), split out of app::Ui: header only, a host unit test against a fake Services.
 add_executable(card_slots_test app/test_card_slots.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Params.cpp
     ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp)

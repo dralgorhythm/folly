@@ -13,6 +13,15 @@ constexpr UnitId kNoUnit = 0;   // "missing": silent, and kept as-is on save. Ne
 // Append only: one `constexpr UnitId Name = N;` per line, N above every id before it. A unit that goes away keeps its
 // line (mark it `// retired`) so its id is never handed out again. tests/core/check_ids.py holds this list to main's.
 namespace unit {
+constexpr UnitId Cathode = 1;      // the synth's sound pages (OSC1 .. MOD); the Cathode engine row keeps it after the cutover
+constexpr UnitId SoundGlobal = 2;   // a sound's GLOBAL page (today a part's)
+constexpr UnitId Sampler = 3;      // a sampler lane's pages; the sampler engine row keeps it after the cutover
+constexpr UnitId FxDelay = 4;
+constexpr UnitId FxReverb = 5;
+constexpr UnitId FxChorus = 6;
+constexpr UnitId FxComp = 7;
+constexpr UnitId FxAmp = 8;
+constexpr UnitId FxSend = 9;
 }  // namespace unit
 
 }  // namespace core
