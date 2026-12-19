@@ -1,8 +1,7 @@
-// The parameter-id registry (firmware/src/app/ParamIds.h) on the host: the committed id list is append-only (tests/app/param_ids.txt), every knob on
-// every page has exactly one id within its unit, and the lock key a row gives is the legacy page * 8 + slot the step lock list and the files store.
-// New parameter: add its row at the end of kParamRows with the unit's next index, then
-//   DBOY_PARAM_IDS_APPEND=1 tests/build/param_ids_test
-// appends it to the committed list. Nothing else may change that file: a changed or missing line fails this test.
+// The parameter-id registry (firmware/src/app/ParamIds.h) on the host: every row is in the committed id list (tests/core/ids/params.ids), every knob
+// on every page has exactly one id within its unit, and the lock key a row gives is the legacy page * 8 + slot the step lock list and the files store.
+// New parameter: add its row at the end of kParamRows with the unit's next index, and append its line to params.ids
+// (DBOY_PARAM_IDS_PRINT=1 tests/build/param_ids_test prints every line). check_ids.py fails any edit to a line already on main.
 // Run: ctest --test-dir tests/build
 #include <stdio.h>
 #include <stdlib.h>
@@ -11,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "IdList.h"
 #include "app/ParamIds.h"
 
 using namespace app;
@@ -29,42 +29,24 @@ static std::string line(const ParamRow& r) {
     return b;
 }
 
-// The committed list: every line is still a row, unchanged; rows past it fail unless DBOY_PARAM_IDS_APPEND appends them.
+// One committed line per id: `<Unit>.<index> <name>`, the row's identity name. Page and slot are not part of the id: a knob may move (keys() covers them).
+static IdRow idRow(const ParamRow& r) { return IdRow{std::string(paramUnit(r.id.unit)->name) + "." + std::to_string(r.id.index), r.name}; }
+
+// The committed list (tests/core/ids/params.ids; check_ids.py holds it to main's, so lines are only ever appended): every row is in it under its name.
+// DBOY_PARAM_IDS_PRINT=1 prints the list this table makes, to append the new lines from.
 static void appendOnly() {
-    std::vector<std::string> committed;
-    if (FILE* f = fopen(DBOY_PARAM_IDS, "r")) {
-        char b[256];
-        while (fgets(b, sizeof b, f)) {
-            size_t n = strlen(b);
-            while (n && (b[n - 1] == '\n' || b[n - 1] == '\r')) b[--n] = 0;
-            if (n && b[0] != '#') committed.push_back(b);
-        }
-        fclose(f);
-    }
-    ok(!committed.empty(), "the committed id list " DBOY_PARAM_IDS " is readable");
-    std::vector<bool> seen(kParamRowCount, false);
-    for (const std::string& c : committed) {
-        unsigned u = 0, i = 0;
-        if (sscanf(c.c_str(), "%u %u", &u, &i) != 2) { ok(false, "unreadable line: " + c); continue; }
-        const ParamRow* r = findParam(ParamId{(UnitId)u, (uint8_t)i});
-        ok(r != nullptr, "committed id removed: " + c);
-        if (!r) continue;
-        seen[r - kParamRows] = true;
-        ok(line(*r) == c, "committed id changed: was \"" + c + "\", now \"" + line(*r) + "\"");
-    }
-    const bool append = getenv("DBOY_PARAM_IDS_APPEND") != nullptr;
-    FILE* out = append ? fopen(DBOY_PARAM_IDS, "a") : nullptr;
-    for (int k = 0; k < kParamRowCount; ++k) {
-        if (seen[k]) continue;
-        if (out) { fprintf(out, "%s\n", line(kParamRows[k]).c_str()); printf("appended: %s\n", line(kParamRows[k]).c_str()); }
-        else ok(false, "new id not in the committed list (DBOY_PARAM_IDS_APPEND=1 adds it): " + line(kParamRows[k]));
-    }
-    if (out) fclose(out);
+    std::vector<IdRow> live;
+    for (const ParamRow& r : kParamRows) live.push_back(idRow(r));
+    if (getenv("DBOY_PARAM_IDS_PRINT"))
+        for (const IdRow& r : live) printf("%s %s\n", r.key.c_str(), r.name.c_str());
+    const std::string err = checkIdList(DBOY_PARAM_IDS, live);
+    ok(err.empty(), "the committed id list: " + err);
 }
 
 // Within a unit the indices are 0, 1, 2 ... with no gap kept for later.
 static void denseIndices() {
-    for (UnitId u = unit::Cathode; u <= unit::FxSend; ++u) {
+    for (const ParamUnit& pu : kParamUnits) {
+        const UnitId u = pu.id;
         int n = 0, top = -1;
         for (const ParamRow& r : kParamRows)
             if (r.id.unit == u) { ++n; if (r.id.index > top) top = r.id.index; }
@@ -77,7 +59,7 @@ static void coverage() {
     struct Owner { UnitId u; std::vector<int> pages; };
     std::vector<Owner> owners = {
         {unit::Cathode, {PG_OSC1, PG_OSC2, PG_SUB, PG_FLT1, PG_FLT2, PG_GRIT, PG_AMP, PG_MOD}},
-        {unit::PartGlobal, {PG_GLOB}},
+        {unit::SoundGlobal, {PG_GLOB}},
         {unit::Sampler, std::vector<int>(kLanePageIds, kLanePageIds + kLanePages)},
         {unit::FxDelay, {FX_DELAY}}, {unit::FxReverb, {FX_REVERB}}, {unit::FxChorus, {FX_CHORUS}},
         {unit::FxComp, {FX_COMP}}, {unit::FxAmp, {FX_AMP}}, {unit::FxSend, {FX_SENDS}}};
@@ -117,7 +99,7 @@ static void descriptors() {
         ok(d.lo <= d.def && d.def <= d.hi, "default in range " + line(r));
     }
     ParamDesc d;
-    ok(!paramDesc(ParamId{unit::None, 0}, d) && !findParam(ParamId{unit::Cathode, 255}), "an unknown id has no descriptor");
+    ok(!paramDesc(ParamId{core::kNoUnit, 0}, d) && !findParam(ParamId{unit::Cathode, 255}), "an unknown id has no descriptor");
     ok(paramDesc(ParamId{unit::Cathode, 0}, d) && !strcmp(d.name, "WAVE") && d.page == PG_OSC1, "Cathode 0 is OSC1 WAVE");
 }
 
