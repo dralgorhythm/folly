@@ -27,9 +27,12 @@ set(FW_APP ${FW}/src/app/Model.cpp ${FW}/src/app/FactoryProjects.cpp ${FW}/src/a
 set(FW_AUDIO ${FW}/src/lean/LeanPart.cpp ${FW}/src/audio/PatchMap.cpp ${FW}/src/audio/WaveStore.cpp ${FW}/src/audio/Sampler.cpp ${FW}/src/audio/Instrument.cpp ${FW}/src/audio/Recorder.cpp ${FW}/src/audio/SongExport.cpp
     ${FW}/src/fx/FxDelay.cpp ${FW}/src/fx/FxReverb.cpp ${FW}/src/fx/FxChorus.cpp ${FW}/src/fx/FxComp.cpp ${FW}/src/fx/FxAmp.cpp ${FW}/src/fx/FxSection.cpp)
 
+# The redesign's folders: a new world or engine is a file in its folder, picked up here with no CMake change.
+file(GLOB FW_KERNELS CONFIGURE_DEPENDS ${FW}/src/core/*.cpp ${FW}/src/worlds/*.cpp ${FW}/src/engines/*.cpp)
+
 # The instrument for the browser: one module for a Web Worker (web/www/engine-worker.js); the page, the worklet and the data are in web/www.
 set(FW_GFX ${FW}/src/gfx/Canvas.cpp ${FW}/src/gfx/Screen.cpp ${FW}/src/gfx/BootImage.cpp ${FW}/src/gfx/fonts/Fonts.cpp)
-add_executable(drumboy ${CMAKE_CURRENT_SOURCE_DIR}/src/web_api.cpp ${FW_APP} ${FW_AUDIO} ${FW_GFX})
+add_executable(drumboy ${CMAKE_CURRENT_SOURCE_DIR}/src/web_api.cpp ${FW_APP} ${FW_AUDIO} ${FW_GFX} ${FW_KERNELS})
 target_include_directories(drumboy PRIVATE ${FW}/src ${ROOT}/tests/app)
 target_link_libraries(drumboy PRIVATE fw_dsp)
 target_compile_definitions(drumboy PRIVATE DBOY_LEAN=1 DBOY_COST_LEAN=1)
@@ -39,7 +42,7 @@ target_link_options(drumboy PRIVATE -sMODULARIZE=1 -sEXPORT_NAME=createDrumboy -
 set_target_properties(drumboy PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/www)
 
 # The same instrument with the reverb and delay cores at half the sample rate (src/fx/FxUtil.h, FX_HALF_RATE): the page switches between the two modules to hear what it costs in sound.
-add_executable(drumboy_hr ${CMAKE_CURRENT_SOURCE_DIR}/src/web_api.cpp ${FW_APP} ${FW_AUDIO} ${FW_GFX})
+add_executable(drumboy_hr ${CMAKE_CURRENT_SOURCE_DIR}/src/web_api.cpp ${FW_APP} ${FW_AUDIO} ${FW_GFX} ${FW_KERNELS})
 target_include_directories(drumboy_hr PRIVATE ${FW}/src ${ROOT}/tests/app)
 target_link_libraries(drumboy_hr PRIVATE fw_dsp)
 target_compile_definitions(drumboy_hr PRIVATE DBOY_LEAN=1 DBOY_COST_LEAN=1 FX_HALF_RATE=1)
@@ -50,7 +53,7 @@ set_target_properties(drumboy_hr PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CUR
 
 # The null test: the host's render_song, compiled to WebAssembly and run in Node against the repo's files (web/check_web.sh compares its WAV with the native one).
 set(PRESETS ${ROOT}/content)
-add_executable(render_song_wasm ${ROOT}/tests/app/render_song.cpp ${FW_APP} ${FW_AUDIO})
+add_executable(render_song_wasm ${ROOT}/tests/app/render_song.cpp ${FW_APP} ${FW_AUDIO} ${FW_KERNELS})
 target_include_directories(render_song_wasm PRIVATE ${FW}/src)
 target_link_libraries(render_song_wasm PRIVATE fw_dsp)
 target_compile_definitions(render_song_wasm PRIVATE

@@ -1,0 +1,4 @@
+# the shape of a committed id list (tests/core/ids/*.ids): `<key> <name>`, appended only
+Cathode.0 cutoff
+Cathode.1 res
+Cathode.2 drive

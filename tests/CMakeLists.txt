@@ -85,6 +85,14 @@ target_include_directories(toast_center_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}
 target_compile_options(toast_center_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME toast_center COMMAND toast_center_test)
 
+# DEMO V0, the factory project the scripted play-through runs on until the cutover (tests/demo/, issue #175): its arc, FILL and determinism, on the
+# sequencer alone (no audio, a few milliseconds).
+add_executable(demo_v0_test demo/test_demo_v0.cpp ../firmware/src/app/Sequencer.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp
+    ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp)
+target_include_directories(demo_v0_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(demo_v0_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME demo_v0 COMMAND demo_v0_test)
+
 # The one-level undo (firmware/src/app/UndoStack.h), split out of app::Ui: header only, a host unit test for every kind of undo.
 add_executable(undo_stack_test app/test_undo_stack.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Params.cpp
     ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp)
@@ -156,6 +164,15 @@ target_include_directories(screens_golden_test PRIVATE ${CMAKE_CURRENT_SOURCE_DI
 target_compile_definitions(screens_golden_test PRIVATE DBOY_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/app/golden")
 target_compile_options(screens_golden_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME screens_golden COMMAND screens_golden_test)
+
+# board/Lcd.cpp's presenter on a fake bus (tests/board): the tiles it sends against the plain presenter's, for every screen state, animations, the
+# forced full resends, frames over several passes and random display lists. Prints the host time per frame.
+add_executable(lcd_test board/test_lcd.cpp board/FakeLcdBus.cpp ../firmware/src/board/Lcd.cpp ../firmware/src/gfx/BootImage.cpp
+    $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(lcd_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_definitions(lcd_test PRIVATE DBOY_LCD_FAKE_BUS=1)
+target_compile_options(lcd_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME lcd COMMAND lcd_test)
 
 # The boot image's decoder against the pixels the generator quantised, and the picture as a PNG to look at (render_boot out.png).
 add_executable(boot_image_test app/test_boot_image.cpp ../firmware/src/gfx/BootImage.cpp)
@@ -248,3 +265,30 @@ target_compile_options(preset_schema PRIVATE -Wall -Wextra -Wno-unused-parameter
 add_executable(preset_accept app/preset_accept.cpp ../firmware/src/app/Params.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp ../firmware/src/app/SampleLib.cpp)
 target_include_directories(preset_accept PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(preset_accept PRIVATE -Wall -Wextra -Wno-unused-parameter)
+
+# The redesign's folders (firmware/src/core, worlds, engines): every tests/<folder>/test_*.cpp is its own test, built
+# with core's sources and its own folder's, so a new world or engine adds files in its folders and touches no CMake.
+foreach(_dir core worlds engines)
+    file(GLOB _srcs CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/core/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/${_dir}/*.cpp)
+    if(_dir STREQUAL "worlds" OR _dir STREQUAL "engines")   # a world's face and an engine's live graph draw through gfx::Canvas
+        list(APPEND _srcs ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/gfx/Canvas.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/gfx/fonts/Fonts.cpp)
+    endif()
+    list(REMOVE_DUPLICATES _srcs)
+    file(GLOB _tests CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/${_dir}/test_*.cpp)
+    foreach(_t ${_tests})
+        get_filename_component(_n ${_t} NAME_WE)
+        set(_exe ${_dir}_${_n})
+        add_executable(${_exe} ${_t} ${_srcs})
+        target_include_directories(${_exe} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+        target_compile_definitions(${_exe} PRIVATE DBOY_CORE_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/core/fixtures")
+        target_compile_options(${_exe} PRIVATE -Wall -Wextra -Wno-unused-parameter)
+        if(_dir STREQUAL "engines")
+            target_link_libraries(${_exe} PRIVATE fw_dsp)
+        endif()
+        add_test(NAME ${_exe} COMMAND ${_exe})
+    endforeach()
+endforeach()
+# The append-only id check (tests/core/check_ids.py): its rules on built-in cases, then every committed id list held to main's.
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+add_test(NAME core_id_rules COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/core/check_ids.py --self-test)
+add_test(NAME core_id_lists COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/core/check_ids.py ${CMAKE_CURRENT_SOURCE_DIR}/..)

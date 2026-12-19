@@ -1,0 +1,29 @@
+// Every count in the redesign, in one place (research contract §0, "Capacities"). A literal count in a contract, a loop
+// or a file section anywhere else fails review: name it here and use cap::k... . Raising a value is a one-line change;
+// each consumer static_asserts that its own storage fits.
+#pragma once
+
+namespace cap {
+
+constexpr int kTicksPerStep   = 24;    // C1: musical time inside a step (design decision 9)
+// Sound slots (lanes). Phase A keeps today's seven parts so nothing audible moves (S02 keys everything by sound id with
+// lane -> sound = Lane.part); the cutover (X04) raises it to 10, one sound per lane.
+constexpr int kSounds         = 7;
+constexpr int kVoices         = 16;    // shared voice pool
+constexpr int kVoiceBytes     = 1536;  // per-voice engine state, DTCM
+constexpr int kPatchBytes     = 320;   // compiled patch per lane (CATHODE's Params is 284 today)
+constexpr int kWorldSlots     = 2;
+constexpr int kWorldBytes     = 128;   // state per world slot
+constexpr int kWorldChannels  = 8;
+constexpr int kHitsPerChannelPerStep = 4;
+constexpr int kReadings       = 3;     // world readings a LISTEN can route
+constexpr int kListenPoints   = 4;
+constexpr int kMaxSteps       = 64;    // per lane, from the sparse step pool (today's app::kMaxSteps = 32 until the cutover)
+constexpr int kEventQueue     = 256;   // note events in flight
+constexpr int kInputEvents    = 32;    // key/knob InputEvents waiting for the main loop (S07's queue)
+constexpr int kHitRing        = 256;   // per lane
+constexpr int kViewStateBytes = 512;
+constexpr int kRanks          = 4;     // NoteEvent::rank 0..kRanks-1 (design L4)
+constexpr int kPageKnobs      = 8;     // knobs on one sound page (8 encoders); C3
+
+}  // namespace cap
