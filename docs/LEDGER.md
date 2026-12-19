@@ -53,7 +53,7 @@ one needs a line in [CHANGE_MANIFEST.md](CHANGE_MANIFEST.md).
 Instructions per audio block (`I2S_BLOCK_SIZE` frames) per kernel on the Cortex-M7 as QEMU runs it
 (`tools/qemu_kernels.py`: mps2-an500, `-icount`, the firmware's own objects and flags). Deterministic, so gated exactly:
 **more than +3% over a row fails** (audit-plan §1.1); any change prints. Instructions, not cycles: the board deputy's
-DWT runs give the per-kernel ratio to cost units. A kernel without a row fails until its row is added. The rows are CI's
+DWT runs give the per-kernel ratio to cost units. A kernel without a row fails until its row is added, and so does an engine or world in the registries that no row measures. The rows are CI's
 numbers (the ARM job's apt toolchain on ubuntu-latest); another arm-none-eabi-gcc counts a few percent differently.
 
 Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
@@ -72,6 +72,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | engine.drum.kick | 3974 | Drum, KICK (two tones), as above (local count) |
 | colour.busy | 1845 | COLOUR on a mono lane: filter + envelope + drive (local count) |
 | world.fireflies | 4762 | Fireflies, Flams preset, 8 flies: one tick (a tick falls in at most one block) |
+| world.transport | 119 | Transport (world zero, plain steps), ENERGY 64: one tick (local count) |
 
 ## CI cost
 

@@ -2,11 +2,10 @@
 // instruction). Built with the firmware's own compile flags and linked against the firmware build's own object files
 // (tools/qemu_kernels.py), so a change that slows a kernel on the M7 shows here even when the host gets faster.
 //
-// A kernel is a row of kKernels: a name, a prepare (boot-time setup, not counted) and one audio block of I2S_BLOCK_SIZE frames.
-// Every engine in engines/Registry.cpp is measured too, by its descriptor, at 1 and kEngineVoices voices (engine.<name>.v<n>), so
-// a new engine gets a count with no edit here; qemu_kernels.py --check fails until docs/LEDGER.md "Kernels" has its rows.
+// A kernel is a row of kKernels: a name, a prepare (boot-time setup, not counted) and one audio block of I2S_BLOCK_SIZE frames. Add a
+// row when a new kernel lands (worlds, engines); the slice report and the +3% ratchet (docs/LEDGER.md "Kernels") pick it up.
+// Every engine and world in the registries is listed at the end; --check fails while one has no row.
 #include <stdint.h>
-#include <ctype.h>
 #include <stdio.h>
 
 #include "engines/Colour.h"
@@ -16,9 +15,11 @@
 #include "fx/FxComp.h"
 #include "fx/FxDelay.h"
 #include "fx/FxReverb.h"
-#include "engines/Registry.h"
 #include "lean/LeanPart.h"
+#include "engines/Registry.h"
 #include "worlds/Fireflies.h"
+#include "worlds/Registry.h"
+#include "worlds/Transport.h"
 #include "worlds/WorldHost.h"
 
 namespace {
@@ -91,7 +92,6 @@ struct Kernel {
     const char* name;
     void (*prepare)();
     void (*block)();
-    void (*between)() = nullptr;   // before each block, not counted (a one-shot engine is struck again)
 };
 
 const Kernel kKernels[] = {
@@ -120,41 +120,10 @@ const Kernel kKernels[] = {
      [] { engines::colour::process(colourState, colourPatch, kRate, inL, nullptr, outL, outR, kBlock); }},
     {"world.fireflies", [] { worldPrepare(&worlds::fireflies::kDesc, worlds::fireflies::kPreset[worlds::fireflies::kFlams].knobs); },
      [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
+    {"world.transport", [] { static const uint8_t knobs[4] = {64, 0, 0, 0}; worldPrepare(&worlds::transport::kDesc, knobs); },
+     [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
 };
 
-// ---- engines, by descriptor: default parameters, `nv` voices struck together and again every kRestrike blocks
-constexpr int kEngineVoices = 4, kRestrike = 32;
-const engines::EngineDesc* eng = nullptr;
-int engVoices = 0, engBlock = 0;
-alignas(8) uint8_t engPatch[cap::kPatchBytes];
-alignas(8) uint8_t engVoice[kEngineVoices][cap::kVoiceBytes];
-void* engVoicePtr[kEngineVoices];
-engines::HitCtx engCtx;
-engines::ModIn engMod{};
-
-void engineStrike() {
-    for (int v = 0; v < engVoices; ++v) {
-        core::NoteEvent e{};
-        e.note = (int8_t)(36 + 7 * v); e.vel = 100; e.ratchet = 1; e.step = core::kNoStep; e.origin = core::Origin::Step;
-        eng->start(engVoicePtr[v], engPatch, e, engCtx);
-    }
-}
-
-void enginePrepare(const engines::EngineDesc* d, int nv) {
-    static bool built = false;
-    if (!built) { tables.build(); built = true; }
-    eng = d; engVoices = nv; engBlock = 0;
-    static void* arena = nullptr;
-    static uint32_t arenaSize = 0;
-    if (d->arenaBytes > arenaSize) { arena = new uint8_t[d->arenaBytes]; arenaSize = d->arenaBytes; }
-    engCtx = engines::HitCtx{kRate, &tables, nullptr, arena};
-    if (d->init) d->init(arena, engCtx);
-    int16_t eff[256] = {};   // the engine's parameters at their defaults
-    for (int i = 0; i < d->nParams; ++i) eff[i] = d->params[i].def;
-    d->compile(eff, engCtx, engPatch);
-    for (int v = 0; v < kEngineVoices; ++v) engVoicePtr[v] = engVoice[v];
-    engineStrike();
-}
 // SysTick runs from QEMU's virtual clock; under -icount shift=S an instruction is 2^S ns and the 25 MHz SysTick ticks every 40 ns
 volatile uint32_t& kSystCsr = *(volatile uint32_t*)0xE000E010;
 volatile uint32_t& kSystRvr = *(volatile uint32_t*)0xE000E014;
@@ -169,35 +138,20 @@ int main() {
     kSystRvr = 0xFFFFFF;
     kSystCvr = 0;
     kSystCsr = 5;   // on, the processor clock, no interrupt
-    auto measure = [](const char* name, void (*block)(), void (*between)()) {
+    for (const Kernel& k : kKernels) {
+        k.prepare();
         uint64_t ticks = 0;
         for (int b = 0; b < kWarm + kRuns; ++b) {
             for (int i = 0; i < kBlock; ++i) { inL[i] = next(); inR[i] = next(); outL[i] = inL[i]; outR[i] = inR[i]; }
-            if (between) between();
             const uint32_t t0 = kSystCvr;
-            block();
+            k.block();
             const uint32_t t1 = kSystCvr;
             if (b >= kWarm) ticks += (t0 - t1) & 0xFFFFFF;
         }
-        printf("kernel %s %llu\n", name, (unsigned long long)(ticks * 40 / kRuns));   // virtual ns per block: instructions << shift
-    };
-    for (const Kernel& k : kKernels) {
-        k.prepare();
-        measure(k.name, k.block, k.between);
+        printf("kernel %s %llu\n", k.name, (unsigned long long)(ticks * 40 / kRuns));   // virtual ns per block: instructions << shift
     }
-    static char names[2 * 8][48];
-    int used = 0;
-    for (int i = 0; i < engines::count() && used + 2 <= 2 * 8; ++i) {
-        for (int nv : {1, kEngineVoices}) {
-            const engines::EngineDesc* d = engines::at(i);
-            if (d->flags & engines::kNeedsSamples) { printf("skipped engine.%s: needs samples\n", d->name); break; }
-            snprintf(names[used], sizeof names[used], "engine.%s.v%d", d->name, nv);
-            for (char* c = names[used]; *c; ++c) *c = (char)tolower(*c);
-            enginePrepare(d, nv);
-            measure(names[used++],
-                    [] { eng->render(engVoicePtr, engVoices, engPatch, engMod, outL, outR, kBlock); },
-                    [] { if (++engBlock % kRestrike == 0) engineStrike(); });
-        }
-    }
+    // every registered unit, so qemu_kernels.py --check fails while one has no Kernels row (engine.<name>* / world.<name>)
+    for (int i = 0; i < engines::count(); ++i) printf("unit engine %s\n", engines::at(i)->name);
+    for (int i = 0; i < worlds::count(); ++i) printf("unit world %s\n", worlds::at(i)->name);
     return 0;
 }

@@ -3,7 +3,8 @@
 
     tools/qemu_kernels.py [FIRMWARE_BUILD]            print "kernel instructions" per row of tests/qemu/kernels.cpp
     tools/qemu_kernels.py [FIRMWARE_BUILD] --check    also hold them against docs/LEDGER.md "Kernels" (+3% fails; a compiler
-                                                      other than the ledger's Toolchain line fails once, before any row)
+                                                      other than the ledger's Toolchain line fails once, before any row;
+                                                      a registered engine or world with no kernel row fails)
 
 FIRMWARE_BUILD (default firmware/build) is a firmware build configured with -DCMAKE_EXPORT_COMPILE_COMMANDS=ON and built.
 The harness is compiled with the exact command the firmware compiles src/fx/FxReverb.cpp with, and linked against the
@@ -102,7 +103,18 @@ def run(build):
                             "-icount", f"shift={SHIFT}", "-kernel", elf], capture_output=True, text=True, timeout=300)
     if p.returncode:
         sys.exit(f"qemu exited {p.returncode}\n{p.stdout}{p.stderr}")
-    return {m[0]: int(m[1]) >> SHIFT for m in re.findall(r"^kernel (\S+) (\d+)$", p.stdout, re.M)}
+    counts = {m[0]: int(m[1]) >> SHIFT for m in re.findall(r"^kernel (\S+) (\d+)$", p.stdout, re.M)}
+    return counts, re.findall(r"^unit (engine|world) (\S+)$", p.stdout, re.M)
+
+
+def unmeasured(counts, units):
+    """Registered engines and worlds that no kernel row measures (engine.<name> or engine.<name>.*, likewise world)."""
+    out = []
+    for kind, name in units:
+        stem = f"{kind}.{name.lower()}"
+        if not any(k == stem or k.startswith(stem + ".") for k in counts):
+            out.append(stem)
+    return out
 
 
 def ledger():
@@ -121,7 +133,7 @@ def main(argv):
     check = "--check" in argv
     args = [a for a in argv if a != "--check"]
     build = args[0] if args else os.path.join(ROOT, "firmware/build")
-    counts = run(build)
+    counts, units = run(build)
     stored = ledger() if check else {}
     bad = 0
     have, want = toolchain(build), ledger_toolchain()
@@ -141,6 +153,9 @@ def main(argv):
         elif check and not s:
             print(f"FAIL {k}: no row in docs/LEDGER.md (## Kernels): add one with this count")
             bad += 1
+    for stem in unmeasured(counts, units):
+        print(f"FAIL {stem}: registered but no kernel measures it: add a row to tests/qemu/kernels.cpp named {stem}[.<case>]")
+        bad += 1
     return 1 if bad else 0
 
 
