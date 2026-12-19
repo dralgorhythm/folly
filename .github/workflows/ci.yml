@@ -250,6 +250,14 @@ jobs:
         with:
           version: 7.0.5   # pinned so the cached SDK is the one that builds; bump it deliberately
           actions-cache-folder: emsdk-cache
+      # The world and engine kernels in WASM (tests/kernels.cmake, under node): the host's own tests and goldens, so a world's hit list or an
+      # engine's render that differs from the host fails here. A few seconds; first, so a divergence fails before the slow steps.
+      - name: World and engine kernels in WASM against the host's goldens
+        if: needs.changes.outputs.wasm == 'true'
+        run: |
+          emcmake cmake -S tests -B build-kernels
+          cmake --build build-kernels -j"$(nproc)"
+          ctest --test-dir build-kernels --output-on-failure
       - name: Build the WASM engine
         run: |
           emcmake cmake -S web -B build-web
