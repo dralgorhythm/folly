@@ -216,6 +216,13 @@ if(DBOY_CODEC_MCLK_FIRST)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_CODEC_MCLK_FIRST=1)
 endif()
 
+# Staged for the board (docs/BOARD_TESTING.md): core at 520 MHz, the in-spec ceiling without the CPUFREQ_BOOST option bit (#66).
+# Units read cpufreq_boost=0, so 550 MHz runs ~6% over spec with TCM ECC on. See board.cpp and docs/HARDWARE_AUDIT.md.
+option(DBOY_CPU_520 "Run the core at 520 MHz instead of 550 (staged: not yet verified on the board)" OFF)
+if(DBOY_CPU_520)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_CPU_520=1)
+endif()
+
 # Staged for the board (docs/BOARD_TESTING.md): SD card bus speed (#70). SDMMC_CK = 240 MHz / (2 x DIV): 32 = 3.75 MHz (stock), 5 = 24 MHz.
 set(DBOY_SD_CLKDIV 32 CACHE STRING "SDMMC2 ClockDiv (32 = stock 3.75 MHz; 5 = 24 MHz, staged: not yet verified on the board)")
 option(DBOY_SD_FLOW "SDMMC2 hardware flow control (staged: not yet verified on the board)" OFF)
