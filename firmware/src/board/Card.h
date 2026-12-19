@@ -80,6 +80,8 @@ class Card {
     // Replace the text of `path` only if that file already exists (an opt-in the user makes on a computer: docs/BOARD_TESTING.md).
     // Main loop only; the first write after boot runs the card check (seconds on a big card).
     bool rewriteIfPresent(const char* path, const char* text, size_t n);
+    bool readIfPresent(const char* path, char* text, size_t cap);   // the file's start, NUL-terminated; false: no such file
+    bool append(const char* path, const char* text, size_t n);       // at the end, made if missing (a board session's results)
     // A one-shot request file (docs/BOARD_TESTING.md): if `path` exists, reads up to cap-1 bytes of it into `text` (zero-terminated), removes it and
     // returns true. Removed so that the request runs once, not at every boot.
     bool takeIfPresent(const char* path, char* text, size_t cap);

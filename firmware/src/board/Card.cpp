@@ -1081,6 +1081,26 @@ bool Card::rewriteIfPresent(const char* path, const char* text, size_t n) {
     return ok;
 }
 
+bool Card::readIfPresent(const char* path, char* text, size_t cap) {
+    FILINFO fi;
+    if (cap == 0 || !mounted() || f_stat(path, &fi) != FR_OK) return false;
+    UINT got = 0;
+    if (f_open(&gFile, path, FA_READ) != FR_OK) return false;
+    if (f_read(&gFile, text, (UINT)(cap - 1), &got) != FR_OK) got = 0;
+    f_close(&gFile);
+    text[got] = 0;
+    return true;
+}
+
+bool Card::append(const char* path, const char* text, size_t n) {
+    if (!mounted() || !beginWrite()) return false;
+    if (f_open(&gFile, path, FA_OPEN_APPEND | FA_WRITE) != FR_OK) return false;
+    UINT put = 0;
+    bool ok = f_write(&gFile, text, (UINT)n, &put) == FR_OK && put == n;
+    ok = f_close(&gFile) == FR_OK && ok;
+    return ok;
+}
+
 bool Card::takeIfPresent(const char* path, char* text, size_t cap) {
     FILINFO fi;
     if (cap == 0 || !mounted() || f_stat(path, &fi) != FR_OK) return false;

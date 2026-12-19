@@ -132,10 +132,13 @@ void Lcd::showBootImage() {
 
 void Lcd::present(const gfx::Canvas& frame) {
     const uint32_t t0 = perf::cycles();
+    uint32_t rasterC = 0, sendC = 0;
     tilesSent = 0;
     for (int s = 0; s < kStrips; ++s) {
         const int y0 = s * kStripRows;
+        const uint32_t r0 = perf::cycles();
         frame.raster(gStrip, y0, kStripRows);
+        rasterC += perf::cycles() - r0;
         for (int tx = 0; tx < kTilesX; ++tx) {
             // FNV-1a over the tile, a word (two pixels) at a time
             uint32_t h = 2166136261u;
@@ -149,13 +152,22 @@ void Lcd::present(const gfx::Canvas& frame) {
             }
             if (!first_ && h == hash_[s][tx]) continue;
             hash_[s][tx] = h;
+            const uint32_t w0 = perf::cycles();
             window(tx * kTileW, y0, tx * kTileW + kTileW - 1, y0 + kStripRows - 1);
             sendTile(gStrip, tx, kStripRows);
+            sendC += perf::cycles() - w0;
             ++tilesSent;
         }
     }
     first_ = false;
-    lastPresentUs = (uint32_t)((uint64_t)(perf::cycles() - t0) * 1000000u / SystemCoreClock);
+    const uint32_t total = perf::cycles() - t0;
+    lastPresentUs = (uint32_t)((uint64_t)total * 1000000u / SystemCoreClock);
+    split.raster += rasterC;
+    split.send += sendC;
+    split.hash += total - rasterC - sendC;   // the rest of the loop: hashing and comparing the tiles
+    split.tiles += tilesSent;
+    ++split.frames;
+    if (total > split.maxFrame) split.maxFrame = total;
 }
 
 }  // namespace board
