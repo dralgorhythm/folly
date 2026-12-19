@@ -51,6 +51,16 @@ def inputs_hash(rev, spec):
     return hashlib.sha256("\n".join(lines).encode()).hexdigest()[:20]
 
 
+def host_hash(rev):
+    """T1's inputs: every file that is not docs-only (the host build reaches nearly everything, so it is one tier)."""
+    lines = [l for l in git("ls-tree", "-r", rev).splitlines() if not DOCS.search(l.split("\t", 1)[1])]
+    return hashlib.sha256("\n".join(lines).encode()).hexdigest()[:20]
+
+
+def tier_hashes(rev):
+    return {"host": host_hash(rev), **{t: inputs_hash(rev, spec) for t, spec in TIERS.items()}}
+
+
 def main(argv):
     full = argv[:1] == ["--all"]
     if full:

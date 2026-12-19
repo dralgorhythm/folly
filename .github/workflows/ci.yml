@@ -25,7 +25,8 @@ concurrency:
 
 permissions:
   contents: read
-  actions: read   # tools/ci_minutes.py reads past runs' job timings for the slice report
+  actions: read         # tools/ci_minutes.py reads past runs' job timings for the slice report
+  pull-requests: read   # ... and the merged PRs it sums them for
 
 env:
   # Caches are written by main (push and nightly) only; PRs read main's, so ten streams don't evict each other.

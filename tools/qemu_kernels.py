@@ -2,7 +2,8 @@
 """Instructions per audio block per kernel on the Cortex-M7, under QEMU (mps2-an500, -icount: deterministic).
 
     tools/qemu_kernels.py [FIRMWARE_BUILD]            print "kernel instructions" per row of tests/qemu/kernels.cpp
-    tools/qemu_kernels.py [FIRMWARE_BUILD] --check    also hold them against docs/LEDGER.md "Kernels" (+3% fails)
+    tools/qemu_kernels.py [FIRMWARE_BUILD] --check    also hold them against docs/LEDGER.md "Kernels" (+3% fails; a compiler
+                                                      other than the ledger's Toolchain line fails once, before any row)
 
 FIRMWARE_BUILD (default firmware/build) is a firmware build configured with -DCMAKE_EXPORT_COMPILE_COMMANDS=ON and built.
 The harness is compiled with the exact command the firmware compiles src/fx/FxReverb.cpp with, and linked against the
@@ -78,6 +79,12 @@ def objects(build):
     return sorted(objs)
 
 
+def toolchain(build):
+    cxx = firmware_command(build)[0]
+    return subprocess.run([cxx, "--version"], capture_output=True, text=True).stdout.splitlines()[0].replace(
+        "arm-none-eabi-g++", "arm-none-eabi-gcc")
+
+
 def run(build):
     cxx = firmware_command(build)
     cpu = [a for a in cxx if a.startswith(("-mcpu", "-mthumb", "-mfpu", "-mfloat-abi"))]
@@ -104,12 +111,25 @@ def ledger():
     return mem_ratchet.section(open(LEDGER).read(), "Kernels")
 
 
+def ledger_toolchain():
+    """The `Toolchain: \`...\`` line under '## Kernels': the compiler the rows were counted with."""
+    m = re.search(r"^## Kernels$.*?^Toolchain: `([^`]+)`", open(LEDGER).read(), re.M | re.S)
+    return m[1] if m else None
+
+
 def main(argv):
     check = "--check" in argv
     args = [a for a in argv if a != "--check"]
-    counts = run(args[0] if args else os.path.join(ROOT, "firmware/build"))
+    build = args[0] if args else os.path.join(ROOT, "firmware/build")
+    counts = run(build)
     stored = ledger() if check else {}
     bad = 0
+    have, want = toolchain(build), ledger_toolchain()
+    if check and have != want:
+        # another compiler moves every count by a few percent, as much as the gate: one failure, not one per kernel
+        print(f"FAIL toolchain changed: this build is `{have}`, docs/LEDGER.md Kernels was counted with `{want}`.\n"
+              "Re-seed the Kernels rows (and the Toolchain line) from CI's numbers, with a line in docs/CHANGE_MANIFEST.md.")
+        check, bad = False, 1
     print(f"{'kernel':<14} {'instr/block':>12} {'stored':>8} {'delta':>7}")
     for k, n in counts.items():
         s = stored.get(k)
