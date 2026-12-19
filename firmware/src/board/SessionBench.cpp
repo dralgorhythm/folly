@@ -6,14 +6,16 @@ namespace board {
 namespace {
 
 struct Seg { float y1 = 0.0f, y2 = 0.0f; };
-// a two-pole resonator over a 16-sample segment: the shape of a voice's inner loop, small enough to sit in one cache line or two
+// a two-pole resonator over a 16-sample segment: the shape of a voice's inner loop, small enough to sit in one cache line or two.
+// Each call's output is the next call's input, and the resonator's DC gain is 20: the output scale keeps that loop under 1 (0.8), so
+// the values stay finite (0.1 overflowed to inf/NaN after ~144 calls and set IOC/OFC in FPSCR, K0 2026-12-19)
 #define DBOY_SEG_BODY                                                   \
     float y1 = s.y1, y2 = s.y2;                                         \
     for (int i = 0; i < 16; ++i) {                                      \
         const float y = io[i] + 1.8f * y1 - 0.85f * y2;                 \
         y2 = y1;                                                        \
         y1 = y;                                                         \
-        io[i] = y * 0.1f;                                               \
+        io[i] = y * 0.04f;                                              \
     }                                                                   \
     s.y1 = y1;                                                          \
     s.y2 = y2;
