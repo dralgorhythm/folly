@@ -1,0 +1,16 @@
+# engines/Metal.cpp parameters: <unit>.<index> <name>. Append only.
+metal.0 SET
+metal.1 TUNE
+metal.2 SPREAD
+metal.3 WAVE
+metal.4 RING
+metal.5 NOISE
+metal.6 HPF
+metal.7 LO_FREQ
+metal.8 LO_RES
+metal.9 LO_DECAY
+metal.10 LO_LEVEL
+metal.11 HI_FREQ
+metal.12 HI_RES
+metal.13 HI_DECAY
+metal.14 HI_LEVEL

@@ -28,5 +28,6 @@ constexpr int kHitRing        = 256;   // per lane
 constexpr int kViewStateBytes = 512;
 constexpr int kRanks          = 4;     // NoteEvent::rank 0..kRanks-1 (design L4)
 constexpr int kPageKnobs      = 8;     // knobs on one sound page (8 encoders); C3
+constexpr int kFacesPerKey    = 3;     // pages behind one sound key (design section 11): a soft ceiling, no storage is sized by it
 
 }  // namespace cap

@@ -16,6 +16,7 @@
 #include "fx/FxDelay.h"
 #include "fx/FxReverb.h"
 #include "lean/LeanPart.h"
+#include "engines/Metal.h"
 #include "engines/Registry.h"
 #include "worlds/Aftershock.h"
 #include "worlds/Fireflies.h"
@@ -99,6 +100,32 @@ void aftershockPrepare() {
     worlds::start(world, &worlds::aftershock::kDesc, 7, worlds::aftershock::kPreset[worlds::aftershock::kSeismic].knobs);
     for (worldTick = 0; worldTick < 8 * core::kTicksPerBar;) aftershockTick();   // settle
 }
+// one engine lane (C3): one compiled preset, one voice, rendered in segments of at most 16 samples as the host does, re-struck every
+// eighth block so the count covers start() and a sounding hit, never an idle voice
+struct EngineLane {
+    const engines::EngineDesc* d = nullptr;
+    alignas(16) unsigned char patch[cap::kPatchBytes];
+    alignas(16) unsigned char voice[cap::kVoiceBytes];
+    engines::HitCtx ctx{kRate, nullptr, nullptr, nullptr};
+    engines::ModIn mod{};
+    int blocks = 0;
+    void prepare(const engines::EngineDesc& desc, const int16_t* v) {
+        d = &desc;
+        for (unsigned char& b : voice) b = 0;
+        d->compile(v, ctx, patch);
+        blocks = 0;
+    }
+    void block() {
+        if (blocks++ % 8 == 0) {   // count-ok: the re-strike period, in blocks
+            core::NoteEvent ev{};
+            ev.note = 60; ev.vel = 127; ev.step = core::kNoStep; ev.ratchet = 1;
+            d->start(voice, patch, ev, ctx);
+        }
+        void* vs[1] = {voice};
+        for (int i = 0; i < kBlock; i += 16) d->render(vs, 1, patch, mod, outL + i, nullptr, kBlock - i < 16 ? kBlock - i : 16);   // count-ok: C3's largest segment
+    }
+};
+EngineLane lane;
 
 struct Kernel {
     const char* name;
@@ -135,6 +162,7 @@ const Kernel kKernels[] = {
     {"world.transport", [] { static const uint8_t knobs[4] = {64, 0, 0, 0}; worldPrepare(&worlds::transport::kDesc, knobs); },
      [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
     {"world.aftershock", aftershockPrepare, aftershockTick},
+    {"engine.metal", [] { lane.prepare(engines::metal::kDesc, engines::metal::findPreset("CYMBAL")->v); }, [] { lane.block(); }},
 };
 
 // SysTick runs from QEMU's virtual clock; under -icount shift=S an instruction is 2^S ns and the 25 MHz SysTick ticks every 40 ns

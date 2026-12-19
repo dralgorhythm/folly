@@ -58,3 +58,31 @@ engine.DRUM TUNE A.lo 722b0e70378d4c3b
 engine.DRUM TUNE B.hi 902d7b80cd2fa942
 engine.DRUM TUNE B.lo c061f54fc0076b9c
 engine.DRUM default a40c387b6d6dc827
+engine.METAL HI DECAY.hi 57b389a586981248
+engine.METAL HI DECAY.lo 07f5d0902050208d
+engine.METAL HI FREQ.hi 8c9827f3cd62ec7b
+engine.METAL HI FREQ.lo d4c75939fdbe4beb
+engine.METAL HI LEVEL.hi d4df538d28ba4cea
+engine.METAL HI LEVEL.lo d173c9cfc3565061
+engine.METAL HI RES.hi 6b2677fee4a62de8
+engine.METAL HI RES.lo f493acc6b97464b4
+engine.METAL HPF.hi 9ee178bfe1533063
+engine.METAL HPF.lo e26dec399b937e8b
+engine.METAL LO DECAY.hi 63fc344376f75e52
+engine.METAL LO DECAY.lo 5a82ca525b826014
+engine.METAL LO FREQ.hi 032e950386220df2
+engine.METAL LO FREQ.lo 980af870c2ae799a
+engine.METAL LO LEVEL.hi 25eda0f144e248e6
+engine.METAL LO LEVEL.lo 0a220de074029848
+engine.METAL LO RES.hi 3e8357a0c4fd4241
+engine.METAL LO RES.lo 93e881d2b3d56d8d
+engine.METAL NOISE.hi 3d76740adea70007
+engine.METAL NOISE.lo 376dc341e1d2c38d
+engine.METAL RING.hi 2b9c1e8f98833449
+engine.METAL SET.hi f1ca333216c4ead6
+engine.METAL SPREAD.hi d0b2852b90810f4c
+engine.METAL SPREAD.lo fce22722eb3274d4
+engine.METAL TUNE.hi 0d3adb1864a2f6fd
+engine.METAL TUNE.lo a8c5706fb775c4fe
+engine.METAL WAVE.hi deecb7d643ecfdde
+engine.METAL default 0c7c9f6a879622de
