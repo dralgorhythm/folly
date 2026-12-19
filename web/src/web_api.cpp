@@ -408,7 +408,7 @@ EMSCRIPTEN_KEEPALIVE void wb_all_off() { if (!W->ui->exporting()) W->inst->stopA
 EMSCRIPTEN_KEEPALIVE void wb_master(int v) { if (W->ui->exporting()) return; W->pj->master = (uint8_t)(v < 0 ? 0 : v > 127 ? 127 : v); }
 EMSCRIPTEN_KEEPALIVE float wb_peak(int ch) { const float a = W->inst->peak(ch), b = W->sv.monitorPeak[ch & 1]; return a > b ? a : b; }
 EMSCRIPTEN_KEEPALIVE void wb_clear_peaks() { W->inst->clearPeaks(); W->sv.monitorPeak[0] = W->sv.monitorPeak[1] = 0.0f; }
-EMSCRIPTEN_KEEPALIVE int wb_voices() { int n = 0; for (int p = 0; p < kParts; ++p) n += W->inst->activeVoices(p); return n; }
+EMSCRIPTEN_KEEPALIVE int wb_voices() { int n = 0; for (int p = 0; p < kSounds; ++p) n += W->inst->activeVoices(p); return n; }
 
 // ---- the panel
 EMSCRIPTEN_KEEPALIVE void wb_key(int k, int down) { if (k < 0 || k >= (int)Key::Count) return; down ? W->ui->keyDown((Key)k) : W->ui->keyUp((Key)k); }

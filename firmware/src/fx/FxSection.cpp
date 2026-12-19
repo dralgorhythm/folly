@@ -16,7 +16,7 @@ void FxSection::init(float sr) {
     reverb_.prepare(sr);
     chorus_.prepare(sr);
     comp_.prepare(sr);
-    for (int p = 0; p < kParts; ++p) {
+    for (int p = 0; p < kSounds; ++p) {
         amp_[p].prepare(sr);
         for (int e = 0; e < EFFECTS; ++e) {
             send_[p][e].setTime(6.0f, sr);
@@ -28,9 +28,9 @@ void FxSection::init(float sr) {
     haveApplied_ = false;
 }
 
-void FxSection::setDegrade(uint16_t fxMask, const uint16_t ampMask[kParts]) {
+void FxSection::setDegrade(uint16_t fxMask, const uint16_t ampMask[kSounds]) {
     if (fxMask != degFx_) { degFx_ = fxMask; degDirty_ = true; }
-    for (int p = 0; p < kParts; ++p) if (ampMask[p] != degAmp_[p]) { degAmp_[p] = ampMask[p]; degDirty_ = true; }
+    for (int p = 0; p < kSounds; ++p) if (ampMask[p] != degAmp_[p]) { degAmp_[p] = ampMask[p]; degDirty_ = true; }
 }
 
 void FxSection::apply(const FxSettings& fx, int bpm) {
@@ -41,7 +41,7 @@ void FxSection::apply(const FxSettings& fx, int bpm) {
     bpm_ = bpm;
     haveApplied_ = true;
     auto R = [&](int view, const int16_t* v, int i) { return (float)fxReal(fxDef(view, i), v[i]); };
-    for (int p = 0; p < kParts; ++p)
+    for (int p = 0; p < kSounds; ++p)
         for (int e = 0; e < EFFECTS; ++e) {
             const float s = fx.send[p][e] < 0 ? 0.0f : fx.send[p][e] > 127 ? 1.0f : fx.send[p][e] / 127.0f;
             send_[p][e].set(s);
@@ -62,7 +62,7 @@ void FxSection::apply(const FxSettings& fx, int bpm) {
     byp_[CHORUS].set((degFx_ >> 13) & 1 ? 0.0f : 1.0f);
     comp_.set(k[0] != 0 && !((degFx_ >> 14) & 1), R(FX_COMP, k, 1), (float)compRatio(k[2]), R(FX_COMP, k, 3), R(FX_COMP, k, 4), R(FX_COMP, k, 5), R(FX_COMP, k, 6) / 100.0f,
               R(FX_COMP, k, 7));
-    for (int p = 0; p < kParts; ++p) {
+    for (int p = 0; p < kSounds; ++p) {
         const int16_t* a = fx.amp[p];
         AmpSettings s;
         s.model = a[0];
@@ -81,28 +81,28 @@ void FxSection::apply(const FxSettings& fx, int bpm) {
 
 bool FxSection::active() const {
     if (!inited_ || !haveApplied_) return false;
-    for (int p = 0; p < kParts; ++p) if (amp_[p].running()) return true;
+    for (int p = 0; p < kSounds; ++p) if (amp_[p].running()) return true;
     for (int e = 0; e < EFFECTS; ++e) {
         if (byp_[e].tgt < 0.5f && byp_[e].cur < 1e-4f) continue;
         if (!sleeping_[e]) return true;
-        for (int p = 0; p < kParts; ++p) if (send_[p][e].tgt > 0.0f) return true;   // asleep with a send up: the section has to see the signal that wakes it
+        for (int p = 0; p < kSounds; ++p) if (send_[p][e].tgt > 0.0f) return true;   // asleep with a send up: the section has to see the signal that wakes it
     }
     return comp_.running();
 }
 
-void FxSection::process(float* const partL[kParts], float* const partR[kParts], const float gain[kParts], uint32_t sounding, float* outL, float* outR, int n) {
+void FxSection::process(float* const partL[kSounds], float* const partR[kSounds], const float gain[kSounds], uint32_t sounding, float* outL, float* outR, int n) {
     for (int off = 0; off < n; off += kChunk) {
         const int m = n - off < kChunk ? n - off : kChunk;
-        float* pl[kParts];
-        float* pr[kParts];
-        for (int p = 0; p < kParts; ++p) { pl[p] = partL[p] + off; pr[p] = partR[p] + off; }
+        float* pl[kSounds];
+        float* pr[kSounds];
+        for (int p = 0; p < kSounds; ++p) { pl[p] = partL[p] + off; pr[p] = partR[p] + off; }
         block(pl, pr, gain, sounding, outL + off, outR + off, m);
     }
 }
 
-void FxSection::block(float* const partL[kParts], float* const partR[kParts], const float gain[kParts], uint32_t sounding, float* outL, float* outR, int n) {
-    int live[kParts], nLive = 0;   // the parts with anything in their buffers: most of the seven are silent at any moment
-    for (int p = 0; p < kParts; ++p) {
+void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], const float gain[kSounds], uint32_t sounding, float* outL, float* outR, int n) {
+    int live[kSounds], nLive = 0;   // the parts with anything in their buffers: most of the seven are silent at any moment
+    for (int p = 0; p < kSounds; ++p) {
         if (amp_[p].running()) amp_[p].process(partL[p], partR[p], n);
         else if (!((sounding >> p) & 1)) continue;
         live[nLive++] = p;
@@ -123,7 +123,7 @@ void FxSection::block(float* const partL[kParts], float* const partR[kParts], co
     }
     for (int e = 0; e < EFFECTS; ++e) {
         bool sending = false;
-        for (int p = 0; p < kParts; ++p) sending = sending || send_[p][e].tgt > 0.0f || !send_[p][e].settled();
+        for (int p = 0; p < kSounds; ++p) sending = sending || send_[p][e].tgt > 0.0f || !send_[p][e].settled();
         // bypassed by the ladder: faded out over a few ms, then not run at all (what is in its lines stays frozen until it is given back)
         if (byp_[e].tgt < 0.5f && byp_[e].cur < 1e-4f) { wasByp_[e] = true; continue; }
         if (wasByp_[e]) { wasByp_[e] = false; if (e == DELAY) delay_.wake(); else if (e == REVERB) reverb_.wake(); sleeping_[e] = false; quiet_[e] = 0; }
@@ -142,7 +142,7 @@ void FxSection::block(float* const partL[kParts], float* const partR[kParts], co
             if (!heard) {
                 // nothing is going through it, so the sends can land at once and the first sound goes in at its level. With sound there they glide: a send
                 // raised on a part already playing must not click
-                for (int p = 0; p < kParts; ++p) send_[p][e].snap(send_[p][e].tgt);
+                for (int p = 0; p < kSounds; ++p) send_[p][e].snap(send_[p][e].tgt);
                 continue;
             }
             sleeping_[e] = false;
@@ -151,8 +151,8 @@ void FxSection::block(float* const partL[kParts], float* const partR[kParts], co
             else if (e == REVERB) reverb_.wake();
             else chorus_.wake();
         }
-        int feed[kParts], nFeed = 0;   // a silent part's send lands at once: nothing is going through it to click
-        for (int p = 0, k = 0; p < kParts; ++p) {
+        int feed[kSounds], nFeed = 0;   // a silent part's send lands at once: nothing is going through it to click
+        for (int p = 0, k = 0; p < kSounds; ++p) {
             const bool isLive = k < nLive && live[k] == p;
             if (isLive) ++k;
             if (isLive && (send_[p][e].tgt > 0.0f || !send_[p][e].settled())) feed[nFeed++] = p;
@@ -200,7 +200,7 @@ void FxSection::clear() {
     reverb_.reset();
     chorus_.reset();
     comp_.reset();
-    for (int p = 0; p < kParts; ++p) {
+    for (int p = 0; p < kSounds; ++p) {
         amp_[p].reset();
         for (int e = 0; e < EFFECTS; ++e) send_[p][e].snap(send_[p][e].tgt);
     }

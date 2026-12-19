@@ -43,7 +43,7 @@ class HostServices : public app::Services {
     std::vector<Preview> previews;
     float load = 0.0f;
     int level = 0;
-    int active[app::kParts] = {};
+    int active[app::kSounds] = {};
     bool autoDeg = true;
     int stops = 0;
     app::Project scratch;

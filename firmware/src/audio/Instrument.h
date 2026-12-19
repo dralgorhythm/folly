@@ -102,7 +102,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // Where the audio block's cycles go, for the CPU meter and the debug mailbox. The board hands in the cycle counter; the host leaves it null and
     // every number stays 0. Running sums, written in the audio interrupt (a word-sized tear in a statistic is harmless).
     struct SectionCycles {
-        uint64_t part[app::kParts] = {}, sampler = 0, fx = 0, seq = 0, patchSum = 0, noteOnSum = 0;
+        uint64_t part[app::kSounds] = {}, sampler = 0, fx = 0, seq = 0, patchSum = 0, noteOnSum = 0;
         uint32_t blocks = 0, starts = 0, noteOnMax = 0, patchMax = 0;   // a note start: the engine's noteOn, then the patch applied to its voices
     };
     void setCycleCounter(uint32_t (*fn)()) { cyclesFn_ = fn; }
@@ -223,24 +223,24 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     SharedTables* tables_ = nullptr;
     uint32_t tablesSeen_ = 0;       // SharedTables::bankGen as the last block saw it
 #if DBOY_OLD_ENGINE
-    CathodePart cathode_[app::kParts];
+    CathodePart cathode_[app::kSounds];
 #endif
 #if DBOY_LEAN
-    lean::Part leanPart_[app::kParts];
+    lean::Part leanPart_[app::kSounds];
     bool lean_ = DBOY_LEAN_DEFAULT != 0;
-    lean::Params leanBase_[app::kParts];   // the parts' patches in the lean voice's units (made when a patch changes, not at every note)
+    lean::Params leanBase_[app::kSounds];   // the parts' patches in the lean voice's units (made when a patch changes, not at every note)
 #endif
     void ctlBend(int p, float v);
     void ctlWheel(int p, float v);
     void ctlPressure(int p, float v);
-    Sampler sampler_[app::kParts];
+    Sampler sampler_[app::kSounds];
     Sampler audition_;
-    Patch base_[app::kParts];       // the part's own patch (its pages, the degrade bypasses), as its unlocked voices have it
+    Patch base_[app::kSounds];       // the part's own patch (its pages, the degrade bypasses), as its unlocked voices have it
     Patch scratch_;
-    VoiceState voices_[app::kParts][CathodePart::kVoices];
-    uint8_t type_[app::kParts];
-    uint8_t engineVoices_[app::kParts] = {};
-    Note notes_[app::kParts][kNotes];
+    VoiceState voices_[app::kSounds][CathodePart::kVoices];
+    uint8_t type_[app::kSounds];
+    uint8_t engineVoices_[app::kSounds] = {};
+    Note notes_[app::kSounds][kNotes];
     uint32_t noteOrder_ = 0;
     Ev ev_[64];
     int nev_ = 0;
@@ -249,9 +249,9 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // own buffer pair, which the section amps, sends and mixes.
     static constexpr int kFxFrames = 128;
     fx::FxSection fx_;
-    float partL_[app::kParts][kFxFrames], partR_[app::kParts][kFxFrames];
-    float* outL_[app::kParts] = {};
-    float* outR_[app::kParts] = {};
+    float partL_[app::kSounds][kFxFrames], partR_[app::kSounds][kFxFrames];
+    float* outL_[app::kSounds] = {};
+    float* outR_[app::kSounds] = {};
     volatile uint8_t fxHoldReq_ = 0, fxHoldAck_ = 0;
     bool useFx_ = false;            // this block's parts go through the effects section
     uint32_t sounding_ = 0;         // a bit per part that rendered anything into its buffers this block
@@ -268,12 +268,12 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     uint32_t ladderSig_ = 0;
     cost::Governor governor_;
     int level_ = 0;
-    ActionMask actions_[app::kParts] = {};
-    uint8_t cap_[app::kParts];
+    ActionMask actions_[app::kSounds] = {};
+    uint8_t cap_[app::kSounds];
     // what the last block saw: most blocks nothing has changed, and a part's description and patch are not worked out again for nothing
-    app::Part seenPart_[app::kParts];
-    uint8_t seenAmp_[app::kParts];
-    cost::PartDesc desc_[app::kParts];
+    app::Part seenPart_[app::kSounds];
+    uint8_t seenAmp_[app::kSounds];
+    cost::PartDesc desc_[app::kSounds];
     uint8_t seenFx_ = 0xFF, seenIdle_ = 0xFF;
     int seenLevel_ = -1;
     bool autoDegrade_ = true;
@@ -296,12 +296,12 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     MidiHeld held_[32];
     MidiSent sent_[kMidiSent];
 
-    volatile int active_[app::kParts] = {};
+    volatile int active_[app::kSounds] = {};
     uint32_t (*cyclesFn_)() = nullptr;
     SectionCycles sec_;
     volatile uint32_t stopsAsked_ = 0, stopsTaken_ = 0;
     volatile float peak_[2] = {};
-    float partGain_[app::kParts] = {};
+    float partGain_[app::kSounds] = {};
 };
 
 }  // namespace audio

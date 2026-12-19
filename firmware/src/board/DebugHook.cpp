@@ -62,7 +62,7 @@ static void apply(app::Ui& ui, DebugGovernorFn setGovernor, DebugLeanFn setLean,
         case DbgGovernor: if (setGovernor) setGovernor(b != 0); break;
         case DbgSoak: soakStart((uint32_t)b); break;
         case DbgLean: if (setLean) setLean(b != 0); break;
-        case DbgLanePart: if (a < app::kLanes && b >= 0 && b < app::kParts) ui.pattern().lanes[a].part = (uint8_t)b; break;
+        case DbgLanePart: if (a < app::kLanes && b >= 0 && b < app::kSounds) ui.pattern().lanes[a].part = (uint8_t)b; break;
         default: break;
     }
 }

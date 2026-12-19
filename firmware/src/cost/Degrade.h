@@ -19,7 +19,7 @@ enum class Action : uint8_t { StealVoice, WidthOff, UnisonOff, DriveOff, XmodOff
                               AmpToClean, AmpOff, DelayOff, ReverbOff, ChorusOff, CompOff, Count };
 static_assert(static_cast<int>(Action::Count) <= 16, "an action mask is 16 bits");
 
-constexpr int kMaxParts = 8;     // the project's parts and the shared effects
+constexpr int kMaxRows = 8;     // the ladder's rows: one per sound (app::kSounds) and one for the shared effects
 constexpr int kMaxSteps = 96;
 
 struct PartDesc {
@@ -91,10 +91,10 @@ inline bool apply(PartDesc& p, Action a) {
 
 // Build the whole ladder for the current set of parts. Returns the number of steps (<= cap).
 inline int buildLadder(const PartDesc* parts, int n, const Settings& s, Step* out, int cap) {
-    if (n > kMaxParts) n = kMaxParts;
-    PartDesc work[kMaxParts];
+    if (n > kMaxRows) n = kMaxRows;
+    PartDesc work[kMaxRows];
     for (int i = 0; i < n; ++i) work[i] = parts[i];
-    uint8_t order[kMaxParts];                      // parts by priority, lowest first; equal priority: later part first
+    uint8_t order[kMaxRows];                      // parts by priority, lowest first; equal priority: later part first
     for (int i = 0; i < n; ++i) order[i] = static_cast<uint8_t>(i);
     for (int i = 1; i < n; ++i)
         for (int j = i; j > 0; --j) {

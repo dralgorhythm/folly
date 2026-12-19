@@ -5,11 +5,11 @@
 namespace app {
 
 bool StepMode::trackerOn() const { return p_.ps.mode == Mode::Step && sub_ == 2; }
-bool StepMode::inScaleNow() const { return scale_ && p_.project().scale > 0 && !p_.isSamplerPart(p_.lane().part); }
+bool StepMode::inScaleNow() const { return scale_ && p_.project().scale > 0 && !p_.isSamplerPart(soundOf(p_.lane())); }
 
 void StepMode::bindings(Bind b[8]) const {
     const Lane& ln = p_.lane();
-    const bool smp = p_.isSamplerPart(ln.part);
+    const bool smp = p_.isSamplerPart(soundOf(ln));
     if (sub_ == 2) {
         setBind(b, 0, BD::Velocity); setBind(b, 1, BD::Gate); setBind(b, 2, BD::Prob);
         setBind(b, 4, TrNote); setBind(b, 5, TrOctave);
@@ -35,7 +35,7 @@ bool StepMode::describe(const Bind& bd, int, Cell& c) const {
     const Project& pj = p_.project();
     const Lane& ln = p_.lane();
     const Step& st = ln.st[p_.ps.cursor];
-    const bool smp = p_.isSamplerPart(ln.part);
+    const bool smp = p_.isSamplerPart(soundOf(ln));
     switch (bd.id) {
         case TrNote: {
             const int n = note();
@@ -57,14 +57,14 @@ bool StepMode::describe(const Bind& bd, int, Cell& c) const {
         case TrInScale: c.label.add("IN SCALE"); c.value.add(inScaleNow() ? "ON" : "OFF"); c.idleExempt = true; c.dis = pj.scale == 0; if (c.dis) c.disabledMsg = "SET A KEY AND SCALE ON THE PROJECT SCREEN FIRST"; return true;   // a lane setting: lit even on an empty step
         case B::StepSample:
             p_.browser().cell(p_.pickFor(Panel::PickStep), c);
-            c.col = kPartHex[ln.part];
+            c.col = kPartHex[soundOf(ln)];
             return true;
         case StepSlice: {
             const int own = st.lockValue(lockKey(PG_SLC, SLC_SLICE), 0);
             c.label.add("STEP SLICE");
             if (own > 0) c.value.num(own); else c.value.add("AUTO");
             c.lock = own > 0;
-            c.col = kPartHex[ln.part];
+            c.col = kPartHex[soundOf(ln)];
             return true;
         }
         default: return false;
@@ -141,7 +141,7 @@ bool StepMode::key(Key k) {
 void StepMode::cycleView() {
     sub_ = (sub_ + 1) % 3;
     if (sub_ == 2) enter();
-    p_.say(sub_ == 2 ? "STEP 3/3: TRACKER" : sub_ ? (p_.isSamplerPart(p_.lane().part) ? "STEP 2/3: SAMPLE PER STEP" : "STEP 2/3: CHORD AND ARP") : "STEP 1/3: NOTE DATA");
+    p_.say(sub_ == 2 ? "STEP 3/3: TRACKER" : sub_ ? (p_.isSamplerPart(soundOf(p_.lane())) ? "STEP 2/3: SAMPLE PER STEP" : "STEP 2/3: CHORD AND ARP") : "STEP 1/3: NOTE DATA");
 }
 
 }  // namespace app

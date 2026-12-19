@@ -381,7 +381,7 @@ static void loadNeededSamples() {
         if (pi < 0) continue;
         const app::Pattern& p = project->patterns[pi];
         for (const app::Lane& l : p.lanes) {
-            if (!app::isSampler(*project, l.part)) continue;
+            if (!app::isSampler(*project, app::soundOf(l))) continue;
             if (!need(l.smp[0][0])) return;
             for (const app::Step& s : l.st) {
                 const int v = s.lockValue(app::lockKey(app::PG_SMP, 0), -1);
@@ -422,20 +422,20 @@ static void publishDebugStatus(uint32_t now) {
     }
     {   // where the block's cycles go, averaged over the last second (the sums run on; only differences are used)
         static uint32_t secStart = 0, secBlocks = 0;
-        static uint64_t secPart[app::kParts] = {}, secSampler = 0, secFx = 0, secSeq = 0;
+        static uint64_t secPart[app::kSounds] = {}, secSampler = 0, secFx = 0, secSeq = 0;
         const audio::Instrument::SectionCycles& c = instrument.sectionCycles();
-        for (int p = 0; p < app::kParts; ++p) { m.voices[p] = (uint32_t)instrument.activeVoices(p); m.cfgVoices[p] = project->parts[p].voices; m.partPreset[p] = project->parts[p].preset; }
+        for (int p = 0; p < app::kSounds; ++p) { m.voices[p] = (uint32_t)instrument.activeVoices(p); m.cfgVoices[p] = project->parts[p].voices; m.partPreset[p] = project->parts[p].preset; }
         if (now - secStart >= 1000) {
             const uint32_t blocks = c.blocks - secBlocks;
             if (secStart && blocks) {
                 const uint64_t denom = (uint64_t)blocks * budget;   // cycles the blocks had
-                for (int p = 0; p < app::kParts; ++p) m.partPct10[p] = (uint32_t)((c.part[p] - secPart[p]) * 1000u / denom);
+                for (int p = 0; p < app::kSounds; ++p) m.partPct10[p] = (uint32_t)((c.part[p] - secPart[p]) * 1000u / denom);
                 m.samplerPct10 = (uint32_t)((c.sampler - secSampler) * 1000u / denom);
                 m.fxPct10 = (uint32_t)((c.fx - secFx) * 1000u / denom);
                 m.seqPct10 = (uint32_t)((c.seq - secSeq) * 1000u / denom);
             }
             secStart = now; secBlocks = c.blocks;
-            for (int p = 0; p < app::kParts; ++p) secPart[p] = c.part[p];
+            for (int p = 0; p < app::kSounds; ++p) secPart[p] = c.part[p];
             secSampler = c.sampler; secFx = c.fx; secSeq = c.seq;
         }
     }
@@ -845,10 +845,10 @@ static inline void publishIsrCounters() {
     m.isrFpscr = gIsrFpscr;
     m.isrBlocks = audioEngine.stats.count;
     m.isrTotalCyc = (uint32_t)audioEngine.stats.sum;
-    for (int p = 0; p < app::kParts; ++p) m.isrPartCyc[p] = (uint32_t)c.part[p];
+    for (int p = 0; p < app::kSounds; ++p) m.isrPartCyc[p] = (uint32_t)c.part[p];
     m.isrSamplerCyc = (uint32_t)c.sampler;
     m.isrFxCyc = (uint32_t)c.fx;
-    for (int p = 0; p < app::kParts; ++p) m.isrVoices[p] = (uint32_t)instrument.activeVoices(p);
+    for (int p = 0; p < app::kSounds; ++p) m.isrVoices[p] = (uint32_t)instrument.activeVoices(p);
 }
 #define PUBLISH_ISR_COUNTERS() publishIsrCounters()
 #else

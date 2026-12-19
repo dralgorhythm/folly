@@ -107,7 +107,7 @@ int main(int argc, char** argv) {
     L.reserve((size_t)blocks * block);
     R.reserve((size_t)blocks * block);
     float l[block], r[block];
-    int maxActive[kParts] = {};
+    int maxActive[kSounds] = {};
     double worstUs = 0, totalUs = 0;
     bool bad = false;
     for (int b = 0; b < blocks; ++b) {
@@ -122,7 +122,7 @@ int main(int argc, char** argv) {
             L.push_back(l[i]);
             R.push_back(r[i]);
         }
-        for (int p = 0; p < kParts; ++p) if (inst.activeVoices(p) > maxActive[p]) maxActive[p] = inst.activeVoices(p);
+        for (int p = 0; p < kSounds; ++p) if (inst.activeVoices(p) > maxActive[p]) maxActive[p] = inst.activeVoices(p);
     }
     double peak = 0, sum = 0;
     for (size_t i = 0; i < L.size(); ++i) {

@@ -12,12 +12,12 @@ void PlayMode::bindings(Bind b[8]) const {
 
 bool PlayMode::describe(const Bind& bd, int, Cell& c) const {
     const Lane& ln = p_.lane();
-    const bool smp = p_.isSamplerPart(ln.part);
+    const bool smp = p_.isSamplerPart(soundOf(ln));
     switch (bd.id) {
         case PlayedBy:
             c.label.add("PLAYED BY");
             c.value.add(kPartName[ln.part]).add(smp ? " SAMPLE" : " SYNTH");
-            c.col = kPartHex[ln.part];
+            c.col = kPartHex[soundOf(ln)];
             c.tag.add("SHIFT");
             c.costTag = true;
             return true;
@@ -42,13 +42,13 @@ bool PlayMode::apply(const Bind& bd, int d) {
                 return true;
             }
             const int was = ln.part;
-            ln.part = (uint8_t)clampi(ln.part + sg, 0, kParts - 1);
+            ln.part = (uint8_t)clampi(ln.part + sg, 0, kSounds - 1);
             if (ln.part == was) return true;
             p_.ps.part = ln.part;
             p_.toasts().flash(p_.ps.sel, p_.clock().nowMs());
             Text t;
             t.add("LANE ").num(p_.ps.sel + 1).add(" NOW PLAYS ON PART ").add(kPartName[ln.part])
-                .add(p_.isSamplerPart(ln.part) ? " (SAMPLER: ITS OWN SAMPLE, NOTES = PITCH)" : " (SYNTH)");
+                .add(p_.isSamplerPart(soundOf(ln)) ? " (SAMPLER: ITS OWN SAMPLE, NOTES = PITCH)" : " (SYNTH)");
             p_.say(t.c_str());
             return true;
         }
@@ -63,7 +63,7 @@ bool PlayMode::apply(const Bind& bd, int d) {
 
 bool PlayMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     switch (bd.id) {
-        case PlayedBy: value = p_.lane().part; lo = 0; hi = kParts - 1; return true;
+        case PlayedBy: value = p_.lane().part; lo = 0; hi = kSounds - 1; return true;
         case PatternSel: value = p_.transport().nextPat >= 0 ? p_.transport().nextPat : p_.transport().pat; lo = 0; hi = kPatterns - 1; return true;
         default: return false;
     }
