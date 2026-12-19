@@ -23,8 +23,8 @@ const SessionRun kK0[] = {
 // K1 (/mnt/project-files/board/k1-run-sheet.md): where the stress peak and the effects' cycles go, the display split over passes, and key taps (S07) with each
 const SessionRun kK1[] = {
     // first, while the person who powered it on is still there: the screen asks for the taps (DEMO V0 playing)
-    {"taps pass 0", 520, 0, SessionScene::Boot, 1, LoadTaps, 75, 0},
-    {"taps pass 4000", 520, 0, SessionScene::Boot, 1, LoadTaps, 75, 4000},
+    {"taps pass 0", 520, 0, SessionScene::Boot, 1, LoadTaps, 40, 0},
+    {"taps pass 4000", 520, 0, SessionScene::Boot, 1, LoadTaps, 40, 4000},
     // then on its own
     {"stress split", 520, 0, SessionScene::Stress, 0, LoadNone, 60},
     {"stress+comp", 520, 0, SessionScene::Stress, 0, LoadNone, 60, 0, FxComp},

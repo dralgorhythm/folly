@@ -581,7 +581,7 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
     if (now - lastSay >= 4000) {
         lastSay = now;
         app::Str<48> t;
-        if (gRun->load & board::LoadTaps) t.add(gRun->passUs ? "TAPS B: " : "TAPS A: ").add("1 KEY 50x, THEN 2 KEYS 20x");
+        if (gRun->load & board::LoadTaps) t.add(gRun->passUs ? "TAPS 2/2: " : "TAPS 1/2: ").add("TAP A STEP KEY 20x, THEN 2 KEYS 10x");
         else t.add(board::sessionId()).add(" RUN ").num(gRunIndex + 1).add("/").num(gRunCount).add(" ").add(gRun->name);
         ui->say(t.c_str());
     }
