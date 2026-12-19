@@ -125,7 +125,7 @@ void soloPart(Project& pj, int part) {
 }
 
 Scene sampler() {
-    return {"sampler-drums", [](Render& o) {
+    return {"sampler-kit", [](Render& o) {
                 static Project pj;
                 makeDefaultProject(pj);
                 soloPart(pj, 2);   // C: the sampler a new project plays its drums on
