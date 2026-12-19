@@ -949,8 +949,8 @@ static void drawMixer(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
     const int lvl = f.degradeLevel;
     static const char* const kPrioLow[] = {"low", "mid", "high", "keep"};
     if (ui.mixSub() < 3) {
-        constexpr int kColW = kWidth / kParts, kInW = kColW - 20;
-        for (int i = 0; i < kParts; ++i) {
+        constexpr int kColW = kWidth / kSounds, kInW = kColW - 20;
+        for (int i = 0; i < kSounds; ++i) {
             const Part& p = pj.parts[i];
             const bool idle = isIdlePart(pj, i);
             const uint32_t pc = kPartHex[i];
@@ -1038,7 +1038,7 @@ static void drawMixer(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
             if (fd.fx & cost::kFxComp) fe.add(" comp");
             fe.add(" +").fixed(fxCostOf(pj), 2);
         }
-        for (int i = 0; i < kParts; ++i)
+        for (int i = 0; i < kSounds; ++i)
             if (pj.fx.amp[i][0] > 0) fe.add(GLYPH_DOT "amp ").add(kPartName[i]).add(" +").fixed(cost::ampCost((uint8_t)pj.fx.amp[i][0]), 2);
         cv.text(F::kMono400_17, 224, y, fe.c_str(), kInk, Align::Left, 0, 704);
     }
@@ -1046,7 +1046,7 @@ static void drawMixer(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
 #if !DBOY_COST_LEAN
     label("HEAVY FILTERS");
     Text hv;
-    for (int i = 0; i < kParts; ++i)
+    for (int i = 0; i < kSounds; ++i)
         if (!isSampler(pj, i)) hv.add(kPartName[i]).ch(' ').num(cost::heavyCount(descOf(pj, i))).ch(' ');
     const int hx = cv.text(F::kMono400_17, 224, y, hv.c_str(), kInk);
     cv.text(F::kDisplay600_16, 224 + hx, y + 1, "(RULE: AT MOST 1 PER LANE)", kDim, Align::Left, kLs04);
@@ -1065,7 +1065,7 @@ static void drawMixer(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
     y += (shown > 0 ? ((shown + 1) / 2) * 22 : 22) + 8;
     label("PARTS");
     Text ps;
-    for (int i = 0; i < kParts; ++i) {
+    for (int i = 0; i < kSounds; ++i) {
         if (isIdlePart(pj, i)) continue;
         if (!ps.empty()) ps.ch(' ');
         ps.add(kPartName[i]).add(" x").num(pj.parts[i].voices).ch(' ').add(kPrioLow[pj.parts[i].priority]);
@@ -1119,7 +1119,7 @@ static void drawBrowse(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t
             r.c = lib.cats[lib.items[it].cat];
             r.name = lib.items[it].name;
         } else {
-            for (int k = 0; k < kParts; ++k)
+            for (int k = 0; k < kSounds; ++k)
                 if (ui.browseLoaded(k) == it && !isSampler(pj, k)) { if (!tag.empty()) tag.ch(' '); tag.add("PART ").add(kPartName[k]); }
             r.c = kPresetCats[presetCat(it)];
             r.name = presetName(it);
@@ -1457,8 +1457,8 @@ static void drawFx(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc
         }
         default: {   // SENDS: every part's three sends, the part on screen lit
             static const char* const kSendName[3] = {"DELAY", "REVERB", "CHORUS"};
-            constexpr int kRow = (290 - 62) / kParts;
-            for (int p = 0; p < kParts; ++p) {
+            constexpr int kRow = (290 - 62) / kSounds;
+            for (int p = 0; p < kSounds; ++p) {
                 const int y = gy + 60 + p * kRow;
                 if (p == part) cv.fill(gx + 8, y - 2, gw - 16, kRow - 1, kPartHex[p], 24, 5);
                 cv.text(F::kDisplay700_16, gx + 28, y + 5, kPartName[p], kPartHex[p]);
