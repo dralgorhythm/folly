@@ -637,7 +637,9 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
     board::sessionFinish(gRunIndex, t, (size_t)n);   // restarts the board
 }
 
+volatile unsigned char g_mutation[4096];
 int main() {
+    g_mutation[17] = 1;
     __disable_irq();
     paintStack();
     SCB->VTOR = APPLICATION_ADDRESS;   // the bootloader owns sector 0; we live at 0x08020000

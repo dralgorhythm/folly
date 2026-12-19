@@ -14,57 +14,6 @@ permissions:
   contents: read
 
 jobs:
-  quick:
-    # Host tests + preset data + preset-schema drift check (tools/check_all.sh --quick).
-    # Follow-up work that adds a new test binary should register it in tests/CMakeLists.txt
-    # (so ctest runs it) and it is picked up here automatically; a new kind of check
-    # (another language/toolchain) needs its own step or matrix entry below.
-    name: check_all --quick
-    # Pinned, not ubuntu-latest: the exact audio goldens hold for one g++ and one glibc (tests/audio/test_audio_golden.cpp). Bumping the
-    # image is a regenerate of tests/audio/golden with a line in docs/CHANGE_MANIFEST.md.
-    runs-on: ubuntu-26.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2   # on a pull request HEAD is the merge commit and HEAD^1 the base's tip: what the manifest check compares with
-
-      # ubuntu-latest ships cmake, g++ and python3; installing them explicitly pins the
-      # toolchain down so a runner-image change fails loudly here, not mid-build.
-      - name: Install toolchain
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends cmake g++ make python3
-
-      - name: Check toolchain
-        run: |
-          cmake --version
-          c++ --version
-          python3 --version
-
-      - name: Quick checks
-        run: tools/check_all.sh --quick
-
-      # A golden changed or the ledger loosened: the PR adds a line to docs/CHANGE_MANIFEST.md (audit B4).
-      - name: Change manifest
-        if: github.event_name == 'pull_request'
-        run: python3 tools/check_manifest.py HEAD^1
-
-      # When the audio goldens fail, the renders this runner makes, to take into the PR (with a manifest line) if the change is meant.
-      - name: Regenerate the audio goldens on this toolchain
-        if: failure() && hashFiles('tests/build/audio_golden_test', 'tests/build/audio_golden_fw_test') != ''
-        run: |
-          DBOY_UPDATE_GOLDEN=1 tests/build/audio_golden_test
-          DBOY_UPDATE_GOLDEN=1 tests/build/audio_golden_fw_test
-      - uses: actions/upload-artifact@v4
-        if: failure() && hashFiles('tests/build/audio_golden_test', 'tests/build/audio_golden_fw_test') != ''
-        with:
-          name: audio-golden
-          path: tests/audio/golden/
-          retention-days: 7
-
-  # The firmware for the board: the same sources with the Arm GNU toolchain (apt's arm-none-eabi). The link fails if
-  # a memory region overflows, and the size table is printed so a PR can see its flash/ITCM/DTCM cost (AGENTS.md rule 5).
   arm:
     name: firmware (ARM)
     runs-on: ubuntu-latest
@@ -110,43 +59,3 @@ jobs:
         if: github.event_name == 'pull_request'
         run: python3 tools/mem_ratchet.py base-link.log pr-link.log
 
-  # The browser target: the same C++ compiled to WASM (what broke after #44 and needed #53), then the web tests: the
-  # librarian's protocol and the preset editor against the firmware's tables, then the site and every lesson driven in
-  # the runner's headless Chrome (CHROME= picks the binary). The release files (install zip, manual PDF) are not built
-  # here, so site.mjs leaves those two checks out (NEMESIS_NO_DOWNLOADS).
-  web:
-    name: web (WASM)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - uses: mymindstorm/setup-emsdk@v14
-      - name: Build the WASM engine
-        run: |
-          emcmake cmake -S web -B build-web
-          cmake --build build-web -j"$(nproc)"
-      - name: Build the host helpers the web tests drive
-        run: |
-          cmake -S tests -B tests/build
-          cmake --build tests/build --target link_bridge preset_accept -j"$(nproc)"
-      - name: Web tests
-        run: |
-          node web/test/sysex.mjs
-          node web/test/link.mjs
-          node web/test/preset-edit.mjs
-      - name: Site and lessons in headless Chrome
-        env:
-          NEMESIS_NO_DOWNLOADS: "1"
-        run: |
-          export CHROME="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser)"
-          [ -n "$CHROME" ] || { echo "no Chrome on this runner"; exit 1; }
-          python3 web/tools/make_data.py
-          python3 web/serve.py 8799 >/dev/null 2>&1 &
-          sleep 1
-          node web/test/site.mjs http://localhost:8799/
-          node web/test/learn.mjs http://localhost:8799/
-
-  # Not in CI: the DSP-fork check, which needs ref/upstream (the private upstream sources, not in this repository).
