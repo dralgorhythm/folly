@@ -5,6 +5,7 @@
 
 #include "app/Model.h"
 #include "app/SampleLib.h"
+#include "core/Capacity.h"
 
 // The sampler instrument: a part whose lanes each play their own sample (the mockup's playSample). Each voice reads a mono 16-bit
 // sample from SDRAM with linear interpolation, through a soft clip, a state-variable filter whose cutoff sweeps down from an envelope
@@ -55,11 +56,14 @@ bool applySlice(SampleHit& h, const app::Lane& lane, const app::SliceMap& m, int
 // A hit that loops, on the points AUTO found for its sample. If they have not been found yet it plays on the knobs' points.
 void applyLoopFit(SampleHit& h, const app::Project& pj, int sample);
 
+class SamplerPool;
+
 class Sampler {
    public:
-    static constexpr int kVoices = 8;
+    static constexpr int kVoices = 8;   // a sampler's slots (a hit's handle names one); the voices behind them come from the pool
 
-    void init(double sampleRate);
+    // `pool`: the voices this sampler shares with the others (the instrument's). Without one it gets a pool of its own, kVoices deep.
+    void init(double sampleRate, SamplerPool* pool = nullptr);
     // Starts a hit `offset` samples into the next render; at most `maxVoices` sound at once (the oldest is faded out). Returns a
     // handle for release (unique per hit), or -1.
     int32_t start(const SampleHit& h, int maxVoices, int offset);
@@ -72,6 +76,7 @@ class Sampler {
     int active() const;
 
    private:
+    friend class SamplerPool;
     struct Voice {
         bool on = false;
         uint32_t gen = 0;
@@ -104,10 +109,38 @@ class Sampler {
     void updateFilter(Voice& v);
     void modulate(Voice& v);
     float jitter(Voice& v);
+    void drop(int slot);   // the slot's voice has ended: it goes back to the pool
     double sr_ = 44100.0;
-    Voice v_[kVoices];
+    Voice* v_[kVoices] = {};   // a slot holds a pool voice while its hit sounds (nullptr: idle)
+    SamplerPool* pool_ = nullptr;
     uint32_t gen_ = 1, age_ = 0;
     float wheel_ = 0, pressure_ = 0;
+};
+
+// The voices the samplers share (design: one pool, cap::kSamplerVoices). A slot holds a voice only while its hit sounds: the voice comes from
+// here at the hit's start and goes back when it has ended. Audio interrupt only, like the samplers.
+class SamplerPool {
+   public:
+    void init(int voices);   // voices <= cap::kSamplerVoices; boot only
+    int size() const { return n_; }
+    int inUse() const;
+    int peak() const { return peak_; }            // the most voices in use at once since init
+    uint32_t steals() const { return steals_; }   // hits that took a sounding voice because none was free
+
+   private:
+    friend class Sampler;
+    using Voice = Sampler::Voice;
+    struct Owner { Sampler* s = nullptr; int8_t slot = -1; };
+    Voice* acquire(Sampler* s, int slot);   // the lowest free voice, or nullptr
+    // Every voice sounds: the quietest one already fading out, else the oldest hit. Taken from its sampler (ownSlot >= 0: the asking sampler's own).
+    Voice* victim(const Sampler* asking, int& ownSlot);
+    void give(Voice* v, Sampler* s, int slot);
+    void release(Voice* v);
+    int index(const Voice* v) const;
+    Voice v_[cap::kSamplerVoices];
+    Owner own_[cap::kSamplerVoices];
+    int n_ = 0, peak_ = 0;
+    uint32_t steals_ = 0;
 };
 
 }  // namespace audio

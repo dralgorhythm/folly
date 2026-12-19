@@ -165,14 +165,80 @@ void applyLoopFit(SampleHit& h, const Project& pj, int sample) {
     settleLoop(h);
 }
 
-void Sampler::init(double sampleRate) {
+void SamplerPool::init(int voices) {
+    n_ = voices < 1 ? 1 : (voices > cap::kSamplerVoices ? cap::kSamplerVoices : voices);
+    for (int i = 0; i < cap::kSamplerVoices; ++i) { v_[i] = Voice(); own_[i] = Owner(); }
+    peak_ = 0;
+    steals_ = 0;
+}
+
+int SamplerPool::inUse() const {
+    int k = 0;
+    for (int i = 0; i < n_; ++i) k += own_[i].s != nullptr;
+    return k;
+}
+
+int SamplerPool::index(const Voice* v) const {
+    const int i = (int)(v - v_);
+    return i >= 0 && i < n_ ? i : -1;
+}
+
+SamplerPool::Voice* SamplerPool::acquire(Sampler* s, int slot) {
+    for (int i = 0; i < n_; ++i)
+        if (!own_[i].s) {
+            own_[i].s = s; own_[i].slot = (int8_t)slot;
+            const int u = inUse();
+            if (u > peak_) peak_ = u;
+            return &v_[i];
+        }
+    return nullptr;
+}
+
+void SamplerPool::give(Voice* v, Sampler* s, int slot) {
+    const int i = index(v);
+    if (i >= 0) { own_[i].s = s; own_[i].slot = (int8_t)slot; }
+}
+
+void SamplerPool::release(Voice* v) {
+    const int i = index(v);
+    if (i >= 0) own_[i] = Owner();
+}
+
+SamplerPool::Voice* SamplerPool::victim(const Sampler* asking, int& ownSlot) {
+    int pick = -1;
+    for (int i = 0; i < n_; ++i) {
+        if (!own_[i].s) continue;
+        const Voice& v = v_[i], *b = pick >= 0 ? &v_[pick] : nullptr;
+        const bool fading = v.stage == 4;
+        if (!b) { pick = i; continue; }
+        const bool bFading = b->stage == 4;
+        if (fading != bFading ? fading : (fading ? v.env < b->env : v.age < b->age)) pick = i;   // (age: the pool's samplers count apart, so it
+    }                                                                                              // orders the asking sampler's own hits best)
+    if (pick < 0) return nullptr;
+    ++steals_;
+    ownSlot = own_[pick].s == asking ? own_[pick].slot : -1;
+    if (ownSlot < 0) { Sampler* o = own_[pick].s; o->v_[own_[pick].slot] = nullptr; }
+    return &v_[pick];
+}
+
+void Sampler::init(double sampleRate, SamplerPool* pool) {
     sr_ = sampleRate;
-    for (Voice& v : v_) v = Voice();
+    if (!pool) { pool = new SamplerPool(); pool->init(kVoices); }
+    pool_ = pool;
+    for (Voice*& v : v_) v = nullptr;
+}
+
+void Sampler::drop(int slot) {
+    Voice* v = v_[slot];
+    if (!v) return;
+    v->on = false;
+    v_[slot] = nullptr;
+    pool_->release(v);
 }
 
 int Sampler::active() const {
     int n = 0;
-    for (const Voice& v : v_) n += v.on;
+    for (const Voice* v : v_) n += v != nullptr;
     return n;
 }
 
@@ -184,11 +250,11 @@ void Sampler::fade(Voice& v, float seconds) {
 }
 
 void Sampler::cut(int cutLane) {
-    for (Voice& v : v_) if (v.on && v.stage != 4 && v.h.cutLane == cutLane) fade(v, 0.004f);
+    for (Voice* v : v_) if (v && v->stage != 4 && v->h.cutLane == cutLane) fade(*v, 0.004f);
 }
 
 void Sampler::stopAll() {
-    for (Voice& v : v_) fade(v, 0.006f);
+    for (Voice* v : v_) if (v) fade(*v, 0.006f);
 }
 
 int32_t Sampler::start(const SampleHit& h, int maxVoices, int offset) {
@@ -196,33 +262,43 @@ int32_t Sampler::start(const SampleHit& h, int maxVoices, int offset) {
     if (maxVoices > kVoices) maxVoices = kVoices;
     // a choke group: the new hit cuts the old ones in its group
     if (h.choke > 0)
-        for (Voice& v : v_)
-            if (v.on && v.stage != 4 && v.h.choke == h.choke) fade(v, 0.006f);
+        for (Voice* v : v_)
+            if (v && v->stage != 4 && v->h.choke == h.choke) fade(*v, 0.006f);
     if (h.cutLane > 0)   // the slice before it ends where this one starts. Not a hit starting at the same moment: that is a chord
-        for (Voice& v : v_)
-            if (v.on && v.stage != 4 && v.h.cutLane == h.cutLane && v.startIn < offset && v.cutIn < 0) {
-                v.cutIn = offset;
-                v.cutSecs = h.attack < 0.002f ? 0.002f : h.attack > 0.02f ? 0.02f : h.attack;
+        for (Voice* v : v_)
+            if (v && v->stage != 4 && v->h.cutLane == h.cutLane && v->startIn < offset && v->cutIn < 0) {
+                v->cutIn = offset;
+                v->cutSecs = h.attack < 0.002f ? 0.002f : h.attack > 0.02f ? 0.02f : h.attack;
             }
     // out of voices: the oldest still sounding fades out (it keeps its slot for those 6 ms)
     for (;;) {
         int sounding = 0, oldest = -1;
         for (int i = 0; i < kVoices; ++i)
-            if (v_[i].on && v_[i].stage != 4) {
+            if (v_[i] && v_[i]->stage != 4) {
                 ++sounding;
-                if (oldest < 0 || v_[i].age < v_[oldest].age) oldest = i;
+                if (oldest < 0 || v_[i]->age < v_[oldest]->age) oldest = i;
             }
         if (sounding < maxVoices || oldest < 0) break;
-        fade(v_[oldest], 0.006f);
+        fade(*v_[oldest], 0.006f);
     }
     int slot = -1;
-    for (int i = 0; i < kVoices && slot < 0; ++i) if (!v_[i].on) slot = i;
-    if (slot < 0) {   // every slot busy (some still fading): take the quietest fading one
+    for (int i = 0; i < kVoices && slot < 0; ++i) if (!v_[i]) slot = i;
+    if (slot >= 0) {   // a free slot: a voice from the pool, or (none left) the one the pool gives up
+        Voice* got = pool_->acquire(this, slot);
+        if (!got) {
+            int own = -1;
+            got = pool_->victim(this, own);
+            if (!got) return -1;
+            if (own >= 0) slot = own;
+            else pool_->give(got, this, slot);
+        }
+        v_[slot] = got;
+    } else {   // every slot busy (some still fading): take the quietest fading one
         for (int i = 0; i < kVoices; ++i)
-            if (v_[i].stage == 4 && (slot < 0 || v_[i].env < v_[slot].env)) slot = i;
+            if (v_[i]->stage == 4 && (slot < 0 || v_[i]->env < v_[slot]->env)) slot = i;
         if (slot < 0) slot = 0;
     }
-    Voice& v = v_[slot];
+    Voice& v = *v_[slot];
     v = Voice();
     v.on = true;
     v.gen = gen_++;
@@ -261,7 +337,9 @@ int32_t Sampler::start(const SampleHit& h, int maxVoices, int offset) {
 
 void Sampler::release(int32_t handle, int offset) {
     if (handle < 0) return;
-    Voice& v = v_[handle & 7];
+    Voice* p = v_[handle & 7];
+    if (!p) return;
+    Voice& v = *p;
     if (!v.on || ((v.gen & 0xFFFFFu) != ((uint32_t)handle >> 3))) return;   // a later hit has the slot now
     if (v.h.mode == 0) return;                                                 // a one-shot plays its region
     v.releaseIn = offset < 0 ? 0 : offset;
@@ -327,8 +405,9 @@ float Sampler::jitter(Voice& v) {
 
 void Sampler::render(float* left, float* right, int frames) {
     const float dt = 1.0f / (float)sr_;
-    for (Voice& v : v_) {
-        if (!v.on) continue;
+    for (int slot = 0; slot < kVoices; ++slot) {
+        if (!v_[slot]) continue;
+        Voice& v = *v_[slot];
         const SampleHit& h = v.h;
         const float attackStep = v.attackStep, decayK = v.decayK, releaseK = v.releaseK, oneShotK = v.oneShotK, levels = v.levels, holdInc = v.holdInc;
         const double tail = v.tail;   // a one-shot ends by itself: its release starts this far before the end of the region
@@ -416,6 +495,7 @@ void Sampler::render(float* left, float* right, int frames) {
             left[i] += out * v.gl;
             right[i] += out * v.gr;
         }
+        if (!v.on) drop(slot);   // the hit has ended: its voice goes back to the pool
     }
 }
 

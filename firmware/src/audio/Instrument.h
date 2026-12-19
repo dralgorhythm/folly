@@ -60,6 +60,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     bool lean() const { return lean_; }
     const lean::VoicePool& voicePool() const { return leanPool_; }
 #endif
+    const SamplerPool& samplerPool() const { return samplerPool_; }
 
     // AudioRenderer (audio interrupt)
     void beginBlock() override;
@@ -240,6 +241,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void ctlBend(int p, float v);
     void ctlWheel(int p, float v);
     void ctlPressure(int p, float v);
+    SamplerPool samplerPool_;   // the sampler voices the parts and the audition share (cap::kSamplerVoices)
     Sampler sampler_[app::kSounds];
     Sampler audition_;
     Patch base_[app::kSounds];       // the part's own patch (its pages, the degrade bypasses), as its unlocked voices have it

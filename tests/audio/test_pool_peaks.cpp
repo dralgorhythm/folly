@@ -1,5 +1,5 @@
 // How many voices the instrument's real content asks of the shared pools (S03 #130): every factory project, DEMO V0 and the board's
-// stress project, 32 bars each from the top, on the lean voice as the board plays it. Prints each project's peak and fails if the pool ever
+// stress project, 32 bars each from the top, on the lean voice as the board plays it. Prints each project's peak and fails if a pool ever
 // had to steal (a steal is an audible change from the per-part voices before the pools: it would need a manifest line).
 #include <stdio.h>
 #include <string.h>
@@ -42,9 +42,11 @@ void play(const char* name, Project& pj) {
     const int blocks = (int)(seconds * kRate / kBlock);
     float l[kBlock], r[kBlock];
     for (int b = 0; b < blocks; ++b) { inst->beginBlock(); inst->render(l, r, kBlock); }
+    const audio::SamplerPool& sp = inst->samplerPool();
     const lean::VoicePool& vp = inst->voicePool();
-    printf("%-16s %3d bpm  synth pool peak %2d of %d, %u steals\n", name, pj.bpm, vp.peak(), vp.size(), (unsigned)vp.steals());
-    if (vp.steals()) { printf("FAIL %s: a pool stole a voice\n", name); ++failed; }
+    printf("%-16s %3d bpm  synth pool peak %2d of %d, %u steals   sampler pool peak %2d of %d, %u steals\n", name, pj.bpm, vp.peak(), vp.size(),
+           (unsigned)vp.steals(), sp.peak(), sp.size(), (unsigned)sp.steals());
+    if (vp.steals() || sp.steals()) { printf("FAIL %s: a pool stole a voice\n", name); ++failed; }
     delete inst;
 }
 

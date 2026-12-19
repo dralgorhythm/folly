@@ -12,6 +12,7 @@ constexpr int kStepsPerBar    = 16;
 // lane -> sound = Lane.part); the cutover (X04) raises it to 10, one sound per lane.
 constexpr int kSounds         = 7;
 constexpr int kVoices         = 16;    // shared voice pool
+constexpr int kSamplerVoices  = 16;    // shared sampler voice pool (the samplers and the audition)
 constexpr int kVoiceBytes     = 1536;  // per-voice engine state, DTCM
 constexpr int kPatchBytes     = 320;   // compiled patch per lane (CATHODE's Params is 284 today)
 constexpr int kWorldSlots     = 2;

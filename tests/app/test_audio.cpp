@@ -18,6 +18,7 @@
 #include "audio/PatchMap.h"
 #include "app/ProjectFile.h"
 #include "audio/Sampler.h"
+#include "core/Capacity.h"
 #include "audio/MemoryPool.h"
 #include "audio/Recorder.h"
 #include "audio/SongExport.h"
@@ -78,6 +79,56 @@ static void testHits(const SampleLib& lib) {
     Lock bad{lockKey(PG_SMP, 0), 0, 999};
     makeHit(ln, &bad, 1, 0, 100, 1.0f, lib, 44100.0, h);
     ok(h.smp == &lib.items[lib.count - 1], "a sample number past the library is held to the last sample (a project from another card)");
+}
+
+// The shared sampler voice pool (audio::SamplerPool, S03 #130): a sampler sharing it sounds bit for bit as one with voices of its own, it never
+// hands out more than it has, a hit with none free takes the quietest fading voice (across the samplers) before a sounding one, and voices come back.
+static void testSamplerPool(const SampleLib& lib) {
+    Lane ln;
+    makeLane(ln, 2, 60, 16, 4, 0, 127);
+    SampleHit h;
+    makeHit(ln, nullptr, 0, 0, 120, 1.0f, lib, 44100.0, h);   // a one-shot kick, about a second
+    audio::Sampler alone, a, b;
+    alone.init(44100.0);
+    audio::SamplerPool pool;
+    pool.init(cap::kSamplerVoices);
+    a.init(44100.0, &pool);
+    b.init(44100.0, &pool);
+    float l0[32], r0[32], l1[32], r1[32], lb[32], rb[32];
+    bool same = true, counted = true;
+    for (int blk = 0; blk < 6000; ++blk) {
+        if (blk % 23 == 0) b.start(h, 6, blk % 32);   // B keeps taking and freeing voices, so A's hits land on voices B has played
+        if (blk % 97 == 3) { alone.start(h, 4, 7); a.start(h, 4, 7); }
+        memset(l0, 0, sizeof l0); memset(r0, 0, sizeof r0); memset(l1, 0, sizeof l1); memset(r1, 0, sizeof r1); memset(lb, 0, sizeof lb); memset(rb, 0, sizeof rb);
+        alone.render(l0, r0, 32);
+        b.render(lb, rb, 32);
+        a.render(l1, r1, 32);
+        same = same && memcmp(l0, l1, sizeof l0) == 0 && memcmp(r0, r1, sizeof r0) == 0;
+        counted = counted && pool.inUse() == a.active() + b.active();
+    }
+    ok(same, "a sampler sharing the pool sounds bit for bit as one with its own voices");
+    ok(counted, "the pool's voices in use are the samplers' sounding hits");
+    ok(pool.steals() == 0, "no steal while the pool has voices");
+    // more hits than the pool has: it hands out all of them and no more
+    audio::SamplerPool full;
+    full.init(cap::kSamplerVoices);
+    audio::Sampler s[3];
+    for (auto& x : s) x.init(44100.0, &full);
+    static_assert(3 * audio::Sampler::kVoices > cap::kSamplerVoices, "the test asks for more than the pool has");
+    for (int k = 0; k < audio::Sampler::kVoices; ++k)
+        for (auto& x : s) ok(x.start(h, audio::Sampler::kVoices, 0) >= 0, "a hit starts with the pool full");
+    ok(full.inUse() == cap::kSamplerVoices && s[0].active() + s[1].active() + s[2].active() == cap::kSamplerVoices, "the pool hands out what it has, no more");
+    ok(full.steals() > 0, "the hits past the pool took sounding voices");
+    for (int k = 0; k < 10; ++k) for (auto& x : s) { memset(lb, 0, sizeof lb); x.render(lb, rb, 32); }
+    // sampler 1 fades its hits out: the next hit elsewhere takes one of those, not a sounding one
+    s[1].stopAll();
+    for (auto& x : s) { memset(lb, 0, sizeof lb); x.render(lb, rb, 32); }
+    const int a1 = s[1].active(), a2 = s[2].active();
+    ok(a1 > 0, "sampler 1's hits are still fading");
+    s[0].start(h, audio::Sampler::kVoices, 0);
+    ok(s[1].active() == a1 - 1 && s[2].active() == a2, "with no voice free a hit takes a fading voice, not a sounding one");
+    for (int k = 0; k < 44100 * 3 / 32; ++k) for (auto& x : s) { memset(lb, 0, sizeof lb); memset(rb, 0, sizeof rb); x.render(lb, rb, 32); }
+    ok(full.inUse() == 0, "the voices come back to the pool when their hits end");
 }
 
 static void testSampler(const SampleLib& lib) {
@@ -2766,6 +2817,7 @@ int main() {
     buildFactorySamples(lib, store.data(), store.size());
     testHits(lib);
     testSampler(lib);
+    testSamplerPool(lib);
     testPatch();
     testInstrument(&lib);
     testWavetablePhase();

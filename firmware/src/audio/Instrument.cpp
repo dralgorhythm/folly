@@ -28,6 +28,7 @@ void Instrument::init(double sampleRate, Project& pj, Transport& tp, const Sampl
     lib_ = &lib;
     tables_ = new SharedTables;
     tables_->build();
+    samplerPool_.init(cap::kSamplerVoices);   // the voices every sampler part and the audition draw from
 #if DBOY_LEAN
     leanPool_.init(cap::kVoices);   // the voices every synth part draws from (DTCM on the board)
 #endif
@@ -41,11 +42,11 @@ void Instrument::init(double sampleRate, Project& pj, Transport& tp, const Sampl
 #if DBOY_LEAN
         leanPart_[i].init((float)sampleRate, *tables_, &leanPool_);
 #endif
-        sampler_[i].init(sampleRate);
+        sampler_[i].init(sampleRate, &samplerPool_);
         memset(&base_[i], 0x80, sizeof(base_[i]));   // nothing applied: the first sync sets everything
         base_[i].f1 = base_[i].f2 = 0xFF;
     }
-    audition_.init(sampleRate);
+    audition_.init(sampleRate, &samplerPool_);
     fx_.init((float)sampleRate);
     seq_ = new Sequencer(pj, tp, *this);
     seq_->setSampleRate(sampleRate);
