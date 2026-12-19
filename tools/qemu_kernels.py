@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""Instructions per audio block per kernel on the Cortex-M7, under QEMU (mps2-an500, -icount: deterministic).
+
+    tools/qemu_kernels.py [FIRMWARE_BUILD]            print "kernel instructions" per row of tests/qemu/kernels.cpp
+    tools/qemu_kernels.py [FIRMWARE_BUILD] --check    also hold them against docs/LEDGER.md "Kernels" (+3% fails)
+
+FIRMWARE_BUILD (default firmware/build) is a firmware build configured with -DCMAKE_EXPORT_COMPILE_COMMANDS=ON and built.
+The harness is compiled with the exact command the firmware compiles src/fx/FxReverb.cpp with, and linked against the
+firmware's own object files, so what is counted is the code that goes on the board. Host x86 counts don't track the M7
+(audit-plan §1.1). QEMU counts instructions, not cycles: no cache, flash wait states or dual issue; a board's DWT run
+converts them (per-kernel ratios, board deputy). Needs qemu-system-arm and arm-none-eabi-g++.
+"""
+import json, os, re, shlex, subprocess, sys, tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+HARNESS = os.path.join(ROOT, "tests/qemu")
+LEDGER = os.path.join(ROOT, "docs/LEDGER.md")
+SHIFT = 6          # -icount shift: an instruction is 64 ns of virtual time, finer than SysTick's 40 ns tick
+GROWTH = 0.03      # audit-plan §1.1: +3% over the stored value fails
+# object files of the firmware build the kernels link against (everything but the board: main, HAL, drivers)
+SKIP = re.compile(r"/(main|board|syscalls|sysmem|system_stm32\w*|startup_\w*)\.\w+\.obj$|/platform/|/board/|/codec/|/storage/|/midi/|/memory/Mpu")
+
+LINKER = """
+MEMORY { CODE (rx) : ORIGIN = 0x00000000, LENGTH = 4M  RAM (rwx) : ORIGIN = 0x20000000, LENGTH = 4M
+         PSRAM (rwx) : ORIGIN = 0x60000000, LENGTH = 16M }
+ENTRY(Reset_Handler)
+SECTIONS {
+  .text : { KEEP(*(.vectors)) *(.text*) *(.itcm*) *(.ramfunc*) *(.rodata*) KEEP(*(.init)) KEEP(*(.fini))
+    . = ALIGN(4); __preinit_array_start = .; KEEP(*(.preinit_array)) __preinit_array_end = .;
+    __init_array_start = .; KEEP(*(SORT(.init_array.*))) KEEP(*(.init_array)) __init_array_end = .;
+    __fini_array_start = .; KEEP(*(.fini_array)) __fini_array_end = .; } > CODE
+  .ARM.exidx : { __exidx_start = .; *(.ARM.exidx*) __exidx_end = .; } > CODE
+  .data : { *(.data*) *(.dtcm_data*) } > RAM
+  .bss (NOLOAD) : { __bss_start__ = .; *(.bss*) *(.dtcm*) *(.axi*) *(.ram_d*) *(COMMON) . = ALIGN(8); __bss_end__ = .; } > RAM
+  .sdram (NOLOAD) : { *(.sdram*) } > PSRAM
+  end = .; __end__ = .;
+  __stack = ORIGIN(RAM) + LENGTH(RAM); __StackTop = __stack;
+}
+"""
+
+START = r"""
+#include <stdint.h>
+extern "C" void _mainCRTStartup(void);
+extern "C" uint32_t __stack;
+extern "C" void Reset_Handler(void) {
+    *(volatile uint32_t*)0xE000ED88 |= 0xFu << 20;   // CPACR: the FPU on
+    __asm volatile("dsb\n isb");
+    _mainCRTStartup();                               // newlib's rdimon crt0: .bss, semihosting stdio, main, exit
+}
+extern "C" void Fault_Handler(void) { for (;;) {} }
+extern "C" void exit(int);
+extern "C" void Error_Handler(void) { exit(3); }   // the firmware's fatal stop (out of SDRAM): end the run
+__attribute__((section(".vectors"), used)) const void* const kVectors[16] = {&__stack, (void*)Reset_Handler, (void*)Fault_Handler,
+    (void*)Fault_Handler, (void*)Fault_Handler, (void*)Fault_Handler, (void*)Fault_Handler};
+"""
+
+
+def firmware_command(build):
+    for e in json.load(open(os.path.join(build, "compile_commands.json"))):
+        if e["file"].endswith("src/fx/FxReverb.cpp"):
+            args = shlex.split(e["command"])
+            out, skip = [], False
+            for a in args:
+                if skip:
+                    skip = False
+                elif a in ("-o", "-c", "-MF", "-MT", "-MQ"):
+                    skip = True
+                elif a not in ("-MD", "-MMD") and not a.endswith("FxReverb.cpp"):
+                    out.append(a)
+            return out
+    sys.exit(f"{build}/compile_commands.json has no src/fx/FxReverb.cpp: configure with -DCMAKE_EXPORT_COMPILE_COMMANDS=ON")
+
+
+def objects(build):
+    objs = []
+    for d, _, files in os.walk(os.path.join(build, "CMakeFiles")):
+        objs += [os.path.join(d, f) for f in files if f.endswith(".obj") and not SKIP.search(os.path.join(d, f))]
+    return sorted(objs)
+
+
+def run(build):
+    cxx = firmware_command(build)
+    cpu = [a for a in cxx if a.startswith(("-mcpu", "-mthumb", "-mfpu", "-mfloat-abi"))]
+    with tempfile.TemporaryDirectory() as t:
+        open(os.path.join(t, "an500.ld"), "w").write(LINKER)
+        open(os.path.join(t, "start.cpp"), "w").write(START)
+        for src in ("start.cpp", os.path.join(HARNESS, "kernels.cpp")):
+            subprocess.run(cxx + ["-I", HARNESS, "-c", os.path.join(t, src), "-o", os.path.join(t, os.path.basename(src) + ".o")],
+                           check=True)
+        elf = os.path.join(t, "kernels.elf")
+        subprocess.run([cxx[0], *cpu, "--specs=rdimon.specs", "-Wl,--gc-sections", "-T", os.path.join(t, "an500.ld"),
+                        os.path.join(t, "start.cpp.o"), os.path.join(t, "kernels.cpp.o"), "-Wl,--start-group", *objects(build),
+                        "-Wl,--end-group", "-lm", "-o", elf], check=True)
+        p = subprocess.run(["qemu-system-arm", "-M", "mps2-an500", "-nographic", "-monitor", "none", "-semihosting",
+                            "-icount", f"shift={SHIFT}", "-kernel", elf], capture_output=True, text=True, timeout=300)
+    if p.returncode:
+        sys.exit(f"qemu exited {p.returncode}\n{p.stdout}{p.stderr}")
+    return {m[0]: int(m[1]) >> SHIFT for m in re.findall(r"^kernel (\S+) (\d+)$", p.stdout, re.M)}
+
+
+def ledger():
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import mem_ratchet   # the one home of the ledger's table format
+    return mem_ratchet.section(open(LEDGER).read(), "Kernels")
+
+
+def main(argv):
+    check = "--check" in argv
+    args = [a for a in argv if a != "--check"]
+    counts = run(args[0] if args else os.path.join(ROOT, "firmware/build"))
+    stored = ledger() if check else {}
+    bad = 0
+    print(f"{'kernel':<14} {'instr/block':>12} {'stored':>8} {'delta':>7}")
+    for k, n in counts.items():
+        s = stored.get(k)
+        d = f"{(n - s) / s:+.1%}" if s else "new"
+        print(f"{k:<14} {n:>12} {s if s else '-':>8} {d:>7}")
+        if check and s and n > s * (1 + GROWTH):
+            print(f"FAIL {k}: {n} instructions per block, {d} over docs/LEDGER.md (more than +{GROWTH:.0%})")
+            bad += 1
+        elif check and not s:
+            print(f"FAIL {k}: no row in docs/LEDGER.md (## Kernels): add one with this count")
+            bad += 1
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

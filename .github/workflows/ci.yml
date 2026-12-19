@@ -25,6 +25,7 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read   # tools/ci_minutes.py reads past runs' job timings for the slice report
 
 env:
   # Caches are written by main (push and nightly) only; PRs read main's, so ten streams don't evict each other.
@@ -79,8 +80,15 @@ jobs:
         with: { path: .ci-pass, key: "pass-browser-${{ steps.map.outputs.browser_key }}-${{ steps.map.outputs.image }}", lookup-only: true }
       # A golden changed or the ledger loosened: the PR adds a line to docs/CHANGE_MANIFEST.md (audit B4).
       - name: Change manifest
-        if: github.event_name == 'pull_request' && hashFiles('tools/check_manifest.py') != ''
+        if: github.event_name == 'pull_request'
         run: python3 tools/check_manifest.py HEAD^1
+      # The count lint (no literal count outside core/Capacity.h) and the T0 part of the slice report: tiers, waivers, goldens,
+      # manifest lines and runner-minutes per merged PR. In the log and on the run's summary page.
+      - name: Count lint and slice report (T0)
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/slice_report.py t0 HEAD^1
 
   quick:
     # Host tests + preset data + preset-schema drift check (tools/check_all.sh --quick).
@@ -126,6 +134,9 @@ jobs:
           ccache -z
           tools/check_all.sh --quick
           ccache -s
+      - name: Slice report (T1)
+        if: always()
+        run: python3 tools/slice_report.py host
 
       - uses: actions/cache/save@v4
         if: always() && env.SAVE_CACHE == 'true'
@@ -166,7 +177,7 @@ jobs:
       - name: Install the Arm toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends cmake make ccache gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
+          sudo apt-get install -y --no-install-recommends cmake make ccache gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib qemu-system-arm
           arm-none-eabi-gcc --version | head -1
       - uses: actions/cache/restore@v4
         with:
@@ -179,7 +190,7 @@ jobs:
           ARM_GNU_ROOT: /usr
         run: |
           ccache -z
-          cmake -S firmware -B firmware/build
+          cmake -S firmware -B firmware/build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON   # the compile commands: tools/qemu_kernels.py builds with them
           cmake --build firmware/build -j"$(nproc)" 2>&1 | tee pr-link.log
           ccache -s
       # The memory ratchet (docs/LEDGER.md): the same build of the base, on this runner, then region by region. The base's link table
@@ -203,9 +214,13 @@ jobs:
           git worktree add ../base HEAD^1
           cmake -S ../base/firmware -B ../base/firmware/build
           cmake --build ../base/firmware/build -j"$(nproc)" 2>&1 | tee base-link.log
-      - name: Memory ratchet
+      # The memory ratchet and the kernels' instructions per block under QEMU (+3% over docs/LEDGER.md fails), as the T2 slice report.
+      - name: Memory ratchet, kernel instructions, slice report (T2)
         if: github.event_name == 'pull_request'
-        run: python3 tools/mem_ratchet.py base-link.log pr-link.log
+        run: python3 tools/slice_report.py memory base-link.log pr-link.log firmware/build
+      - name: Kernel instructions (QEMU)
+        if: github.event_name != 'pull_request'
+        run: python3 tools/qemu_kernels.py firmware/build --check
       - uses: actions/cache/save@v4
         if: always() && env.SAVE_CACHE == 'true'
         with:

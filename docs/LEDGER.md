@@ -31,3 +31,46 @@ project files. SDRAM is not a link-time region; its 256 KB floor is checked on t
 | RAM_D1 | 24576 | 1024 | 24 KB floor; 13.7 KB free today, so a ratchet until S03's pools free it |
 | DTCMRAM | 8192 | 1024 | 8 KB floor; the stack may move here (DBOY_STACK_DTCM) |
 | ITCMRAM | - | - | gate: used bytes fit `gen_itcm.py --budget` (rule 4) |
+
+## Screens
+
+Tiles (32 x 20 px, what the board's `Lcd::present()` sends) changed in the worst frame of each view **while playing**,
+counted by the board's own presenter on the host's fake bus (`tests/app/test_screen_budget.cpp`: two bars at 30 frames a second; the frame of a key press is exempt; the
+FILTER row turns an encoder every frame). Design L19 sets the direction: about 60 tiles a frame during play, no idle
+animation. **Budgets ratchet down only**: lower a row when a change beats it (the test prints the new number); raising
+one needs a line in [CHANGE_MANIFEST.md](CHANGE_MANIFEST.md).
+
+<!-- tests/app/test_screen_budget.cpp reads this table: view, budget (tiles in the worst frame). -->
+| View | Budget (tiles) | Today |
+|---|---:|---|
+| PLAY playhead | 94 | the step a playhead lights and the lane rows it flashes; S06's signatures cut rastering, not what is sent |
+| STEP playhead | 40 | |
+| tracker playhead | 60 | two full strips (the playing row moves) |
+| FILTER turn | 166 | the filter graph redraws on every detent |
+
+## Kernels
+
+Instructions per audio block (`I2S_BLOCK_SIZE` frames) per kernel on the Cortex-M7 as QEMU runs it
+(`tools/qemu_kernels.py`: mps2-an500, `-icount`, the firmware's own objects and flags). Deterministic, so gated exactly:
+**more than +3% over a row fails** (audit-plan §1.1); any change prints. Instructions, not cycles: the board deputy's
+DWT runs give the per-kernel ratio to cost units. A kernel without a row fails until its row is added.
+
+<!-- tools/qemu_kernels.py reads this table: kernel, instructions per block. -->
+| Kernel | Instructions per block | What runs |
+|---|---:|---|
+| fx.reverb | 26103 | FxReverb, size 0.7, 2.5 s |
+| fx.delay | 14968 | FxDelay, 375 ms, feedback 0.45 |
+| fx.chorus | 7123 | FxChorus |
+| fx.comp | 10085 | FxComp, -18 dB, 4:1 |
+| fx.amp | 24568 | FxAmp, crunch, drive 0.5 |
+| lean.voice1 | 5295 | lean::Part, the default sound, one note |
+| lean.voices5 | 26184 | lean::Part, the default sound, five notes |
+
+## CI cost
+
+Runner-minutes per merged PR (`tools/ci_minutes.py`: every run of the PR plus its push run on main, each job rounded up
+to a minute). Reported, not gated; the integrator weighs streams by cost per useful signal.
+
+| When | Median per merged PR | Sample |
+|---|---:|---|
+| Before the tiers (#195) | 49.5 | #102 to #109; a docs-only PR cost 46 |
