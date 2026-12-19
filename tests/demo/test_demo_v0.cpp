@@ -78,7 +78,9 @@ int main() {
     bool kick0 = false;
     for (const Hit& h : hits) if (h.lane == 7 && h.at < (uint64_t)step) kick0 = true;
     ok(kick0, "the first kick sounds on the first step");
+    const bool alive = stopped && kick0;   // feel test 1
 
+    const int failsBeforeArc = fails;
     int perBar[kBars + 1] = {}, lanesInFill = 0;
     int perLaneBar[kLanes][kBars + 1] = {};
     for (const Hit& h : hits) {
@@ -111,6 +113,7 @@ int main() {
         last[h.lane] = h.at;
     }
     ok(!gun, "no lane fires twice inside one step");
+    const bool arc = fails == failsBeforeArc;   // feel test 7's proxies
 
     // FILL held for bar 15: the Euclid lanes (hats 10, rim 2) gain hits that bar only; the bar after equals its twin a pattern pass earlier
     for (const int l : {9, 1}) {
@@ -129,6 +132,9 @@ int main() {
     for (size_t i = 0; same && i < hits.size(); ++i) same = hits[i].at == hits2[i].at && hits[i].lane == hits2[i].lane;
     ok(same, "two runs give the same hits");
 
+    // The demo score for the slice report: one line per feel test (instrument-design.md section 10.2). Only 1 and 7 can be judged on today's model;
+    // the rest stay "fail" until the stream that brings them lands (research/demo-plan.md section 3), and they do not fail this test.
+    for (int t = 1; t <= 11; ++t) printf("feel %d %s\n", t, (t == 1 && alive) || (t == 7 && arc) ? "pass" : "fail");
     printf("demo_v0: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }
