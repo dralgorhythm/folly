@@ -1040,6 +1040,34 @@ static void testFxSection() {
         for (size_t i = at + 2000; i < at + 3000; ++i) moved = std::max(moved, (double)fabsf(r.L[i] - 0.1f * sinf((float)i * 0.03f)));
         ok(!r.s.ampResting(0) && moved > 0.02, "the next sound goes straight through it, a hit part-way through a block included");
     }
+    {   // the amps are cap::kAmpSlots inserts (S03 #130): more parts with an amp on than slots, the later parts play dry until a slot frees
+        static_assert(cap::kAmpSlots < fx::FxSection::kSounds - 1, "the test turns on one amp more than the slots, plus one");
+        auto tone = [](int p, size_t i) { return 0.1f * sinf((float)i * (0.02f + 0.005f * (float)p)); };
+        FxRig over, fits;
+        for (int p = 0; p <= cap::kAmpSlots; ++p) { over.f.amp[p][0] = 2; if (p < cap::kAmpSlots) fits.f.amp[p][0] = 2; }
+        over.run(200, tone);
+        fits.run(200, tone);
+        ok(over.L == fits.L && over.R == fits.R, "a part with its amp on and no slot free plays dry: bit for bit the render with its amp off");
+        ok(over.s.ampSlot(cap::kAmpSlots) < 0 && over.s.ampSlot(0) == 0 && over.s.ampSlot(cap::kAmpSlots - 1) == cap::kAmpSlots - 1,
+           "the lowest parts take the slots");
+        // the governor bypasses part 0's amp: it keeps its slot (the ladder must save, not hand the amp to another part)
+        uint16_t deg[fx::FxSection::kSounds] = {};
+        deg[0] = 1u << 10;                                         // AmpOff
+        over.s.setDegrade(0, deg);
+        over.run(2000, tone);
+        ok(over.s.ampSlot(0) == 0 && over.s.ampSlot(cap::kAmpSlots) < 0, "an amp the ladder bypassed keeps its slot");
+        deg[0] = 0;
+        over.s.setDegrade(0, deg);
+        // part 0 turns its amp off: once it has faded out, the waiting part takes the slot, clean, and is no longer dry
+        over.f.amp[0][0] = 0;
+        over.run(2000, tone);
+        ok(over.s.ampSlot(0) < 0 && over.s.ampSlot(cap::kAmpSlots) == 0, "a slot freed by an amp turned off goes to the part waiting for one");
+        FxRig dry;
+        for (int p = 1; p < cap::kAmpSlots; ++p) dry.f.amp[p][0] = 2;
+        dry.run(4200, tone);
+        const std::vector<float> a(over.L.end() - 1000, over.L.end()), b(dry.L.end() - 1000, dry.L.end());
+        ok(over.L.size() == dry.L.size() && a != b, "and plays through it (not dry)");
+    }
     {   // a reverb with its return at 0 still has a tail in its network: it must not fall asleep over it
         FxRig r;
         r.f.reverb[1] = 127; r.f.reverb[7] = 0;                   // 12 s, return 0
@@ -2350,6 +2378,35 @@ static void testLiveControls(SampleLib* lib) {
 #if DBOY_LEAN && DBOY_LEAN_DEFAULT
     ok(difference(oneNote([&](Project& p) { synth(p); p.parts[0].pages[PG_GRIT][4] = 127; p.parts[0].pages[PG_GRIT][7] = 0; }, lib), base) == 0.0, "and so is a voice");
 #endif
+
+    {   // the cost model costs the amps that hold a slot, the ones FxSection runs, at every block (S03 #130: one home for the binding)
+        static Project apj;
+        static Transport atp;
+        static audio::Instrument ainst;
+        makeDefaultProject(apj);
+        for (int p = 0; p <= cap::kAmpSlots; ++p) apj.fx.amp[p][0] = 2;
+        ainst.init(44100.0, apj, atp, *lib);
+        atp.playing = true;
+        float l[32], r[32];
+        int wrong = 0;
+        const auto blocks = [&](int n) {
+            for (int i = 0; i < n; ++i) {
+                ainst.beginBlock();
+                for (int p = 0; p < kSounds; ++p) wrong += (partDesc(apj, p).amp != 0) != (ainst.effects().ampSlot(p) >= 0);
+                ainst.render(l, r, 32);
+            }
+        };
+        blocks(100);
+        const fx::FxSection& fx = ainst.effects();
+        ok(fx.ampSlot(0) >= 0 && fx.ampSlot(1) >= 0 && fx.ampSlot(cap::kAmpSlots) < 0, "the lowest parts with an amp hold the slots");
+        apj.fx.amp[0][0] = 0;                 // part 0 turns its amp off: once it has faded, the waiting part takes its slot
+        blocks(400);
+        ok(fx.ampSlot(0) < 0 && fx.ampSlot(cap::kAmpSlots) >= 0, "the waiting part takes the freed slot");
+        apj.fx.amp[0][0] = 2;                 // and back on: it waits, it does not take a slot from a part playing through one
+        blocks(400);
+        ok(fx.ampSlot(0) < 0 && fx.ampSlot(1) >= 0 && fx.ampSlot(cap::kAmpSlots) >= 0, "an amp turned back on waits for a slot");
+        ok(wrong == 0, "at every block the amps costed are the amps holding a slot: " + std::to_string(wrong) + " wrong");
+    }
 
     // ---- the clock
     static midi::SpscQueue<64> in;

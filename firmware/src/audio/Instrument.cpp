@@ -284,9 +284,12 @@ void Instrument::syncParts() {
     // the degrade ladder is rebuilt when what it is made of changes; the governor keeps its level (held to the new ladder), so a
     // knob turned under load does not hand the CPU back all at once
     bool changed[kSounds], anyChanged = false;
+    pj_->ampHeld = fx_.ampHeld();   // which parts' amps run (the cost of an amp waiting for a slot is nothing)
+    const uint8_t heldMoved = pj_->ampHeld ^ seenHeld_;
+    seenHeld_ = pj_->ampHeld;
     for (int i = 0; i < kSounds; ++i) {
         const uint8_t amp = (uint8_t)pj_->fx.amp[i][0];
-        changed[i] = amp != seenAmp_[i] || memcmp(&pj_->parts[i], &seenPart_[i], sizeof(Part)) != 0;
+        changed[i] = amp != seenAmp_[i] || ((heldMoved >> i) & 1) || memcmp(&pj_->parts[i], &seenPart_[i], sizeof(Part)) != 0;
         if (!changed[i]) continue;
         seenPart_[i] = pj_->parts[i];
         seenAmp_[i] = amp;

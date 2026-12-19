@@ -94,7 +94,7 @@ Stock Bitcrusher fold loop `while (x > lim || x < -lim)` **never ends for |x| be
 
 Everything: ~1.5 MB SDRAM (the sample cache is ~6 MB after instrument, audition buffers and reserve **[E]**: it loses ~25%) and ~41 KB of the 90-110 KB free flash. This assumes the **D-cache on** (`DBOY_DCACHE`, off today): the FDN touches ~30 words per sample, and at "tens of cycles" per uncached access that alone is ~0.4 ve [E]. Free internal RAM: ~110 KB AXI + ~75 KB DTCM (ELF section sizes) for hot small state.
 
-**Cost line for `CostBridge`**: `fxCost = sum(active shared effects) + sum(per-part amp)` in ve, taken from a generated table (extend `tools/gen_cost_table.py` with `fx_bench` output); the governor still reads real cycles, so a wrong table self-corrects.
+**Cost line for `CostBridge`**: `fxCost = sum(active shared effects) + sum(amp per slot)` in ve (amps are `cap::kAmpSlots` shared insert slots, taken by the lowest parts with an amp on; a part past them plays dry and costs nothing), taken from a generated table (extend `tools/gen_cost_table.py` with `fx_bench` output); the governor still reads real cycles, so a wrong table self-corrects.
 
 ## 4. Degrade steps (cheapest loss first)
 

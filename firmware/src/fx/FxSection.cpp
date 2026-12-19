@@ -16,8 +16,10 @@ void FxSection::init(float sr) {
     reverb_.prepare(sr);
     chorus_.prepare(sr);
     comp_.prepare(sr);
+    for (int a = 0; a < cap::kAmpSlots; ++a) { amp_[a].prepare(sr); partOf_[a] = lastOf_[a] = -1; }
+    ampWaiting_ = false;
     for (int p = 0; p < kSounds; ++p) {
-        amp_[p].prepare(sr);
+        slotOf_[p] = -1;
         for (int e = 0; e < EFFECTS; ++e) {
             send_[p][e].setTime(6.0f, sr);
             send_[p][e].snap(0.0f);
@@ -35,7 +37,10 @@ void FxSection::setDegrade(uint16_t fxMask, const uint16_t ampMask[kSounds]) {
 
 void FxSection::apply(const FxSettings& fx, int bpm) {
     if (!inited_) return;
-    if (haveApplied_ && !degDirty_ && bpm == bpm_ && memcmp(&applied_, &fx, sizeof(fx)) == 0) return;
+    if (haveApplied_ && !degDirty_ && bpm == bpm_ && memcmp(&applied_, &fx, sizeof(fx)) == 0) {
+        if (ampWaiting_) bindAmps();   // a part waits for an amp slot: one may have freed since (its amp faded out)
+        return;
+    }
     degDirty_ = false;
     applied_ = fx;
     bpm_ = bpm;
@@ -64,24 +69,51 @@ void FxSection::apply(const FxSettings& fx, int bpm) {
               R(FX_COMP, k, 7));
     for (int p = 0; p < kSounds; ++p) {
         const int16_t* a = fx.amp[p];
-        AmpSettings s;
-        s.model = a[0];
-        if ((degAmp_[p] >> 10) & 1) s.model = 0;                       // AmpOff
-        else if (((degAmp_[p] >> 9) & 1) && s.model > 1) s.model = 1;  // AmpToClean
-        s.drive = R(FX_AMP, a, 1) / 100.0f;
-        s.bassDb = R(FX_AMP, a, 2);
-        s.midDb = R(FX_AMP, a, 3);
-        s.trebleDb = R(FX_AMP, a, 4);
-        s.presence = R(FX_AMP, a, 5) / 100.0f;
-        s.cab = a[6];
-        s.levelDb = R(FX_AMP, a, 7);
-        amp_[p].set(s);
+        AmpSettings& st = ampSet_[p];
+        st.model = a[0];
+        wantsAmp_[p] = a[0] != 0;   // the project's amp, before the ladder: a part whose amp the governor bypassed keeps its slot
+        if ((degAmp_[p] >> 10) & 1) st.model = 0;                        // AmpOff
+        else if (((degAmp_[p] >> 9) & 1) && st.model > 1) st.model = 1;  // AmpToClean
+        st.drive = R(FX_AMP, a, 1) / 100.0f;
+        st.bassDb = R(FX_AMP, a, 2);
+        st.midDb = R(FX_AMP, a, 3);
+        st.trebleDb = R(FX_AMP, a, 4);
+        st.presence = R(FX_AMP, a, 5) / 100.0f;
+        st.cab = a[6];
+        st.levelDb = R(FX_AMP, a, 7);
     }
+    bindAmps();
+}
+
+void FxSection::bindAmps() {
+    // a slot whose part has its amp off goes back once that amp has faded out (it keeps the part until then: the fade plays through it)
+    for (int k = 0; k < cap::kAmpSlots; ++k) {
+        const int p = partOf_[k];
+        if (p >= 0 && !wantsAmp_[p] && !amp_[k].running()) { slotOf_[p] = -1; partOf_[k] = -1; }
+    }
+    ampWaiting_ = false;
+    for (int p = 0; p < kSounds; ++p) {   // the lowest parts first
+        if (!wantsAmp_[p] || slotOf_[p] >= 0) continue;
+        int k = 0;
+        while (k < cap::kAmpSlots && partOf_[k] >= 0) ++k;
+        if (k == cap::kAmpSlots) { ampWaiting_ = true; continue; }   // no slot free: this part plays dry until one frees
+        if (lastOf_[k] != p) amp_[k].reset();   // another part's tail state must not colour this one
+        partOf_[k] = (int8_t)p;
+        lastOf_[k] = (int8_t)p;
+        slotOf_[p] = (int8_t)k;
+    }
+    for (int k = 0; k < cap::kAmpSlots; ++k) if (partOf_[k] >= 0) amp_[k].set(ampSet_[partOf_[k]]);
+}
+
+uint8_t FxSection::ampHeld() const {
+    uint8_t m = 0;
+    for (int k = 0; k < cap::kAmpSlots; ++k) if (partOf_[k] >= 0) m |= (uint8_t)(1u << partOf_[k]);
+    return m;
 }
 
 bool FxSection::active() const {
     if (!inited_ || !haveApplied_) return false;
-    for (int p = 0; p < kSounds; ++p) if (amp_[p].running()) return true;
+    for (int k = 0; k < cap::kAmpSlots; ++k) if (amp_[k].running()) return true;
     for (int e = 0; e < EFFECTS; ++e) {
         if (byp_[e].tgt < 0.5f && byp_[e].cur < 1e-4f) continue;
         if (!sleeping_[e]) return true;
@@ -105,9 +137,10 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
     const uint32_t tMix = cyc_ ? cyc_() : 0;
     uint32_t ampC = 0;
     for (int p = 0; p < kSounds; ++p) {
-        if (amp_[p].running()) {
+        const int slot = slotOf_[p];
+        if (slot >= 0 && amp_[slot].running()) {
             const uint32_t t0 = cyc_ ? cyc_() : 0;
-            amp_[p].process(partL[p], partR[p], n);
+            amp_[slot].process(partL[p], partR[p], n);
             if (cyc_) ampC += cyc_() - t0;
         }
         else if (!((sounding >> p) & 1)) continue;
@@ -213,10 +246,9 @@ void FxSection::clear() {
     reverb_.reset();
     chorus_.reset();
     comp_.reset();
-    for (int p = 0; p < kSounds; ++p) {
-        amp_[p].reset();
+    for (int k = 0; k < cap::kAmpSlots; ++k) amp_[k].reset();
+    for (int p = 0; p < kSounds; ++p)
         for (int e = 0; e < EFFECTS; ++e) send_[p][e].snap(send_[p][e].tgt);
-    }
     for (int e = 0; e < EFFECTS; ++e) { sleeping_[e] = true; quiet_[e] = 0; peak_[e] = 0.0f; }
     fault_ = false;
     for (int e = 0; e < EFFECTS; ++e) wasByp_[e] = false;

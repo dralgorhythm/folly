@@ -2,6 +2,7 @@
 #define __FX_SECTION_H
 
 #include "app/FxParams.h"
+#include "core/Capacity.h"
 #include "fx/FxAmp.h"
 #include "fx/FxChorus.h"
 #include "fx/FxComp.h"
@@ -9,7 +10,7 @@
 #include "fx/FxReverb.h"
 
 // The effects section (docs/FX_ANALYSIS.md section 5). The parts' signals come in on one buffer pair each:
-//   part -> [AMP insert, if on] -> dry bus
+//   part -> [AMP insert, if on and it holds an amp slot] -> dry bus
 //   part -> x send -> DELAY, REVERB, CHORUS (100% wet) -> x return -> bus
 //   bus -> [COMP] -> out
 // A part's send is smoothed, so a knob or a p-lock never clicks. An effect with nothing coming in and nothing left in its tail goes to sleep
@@ -37,9 +38,13 @@ class FxSection {
 
     float tailPeak(int e) const { return peak_[e]; }
     bool asleep(int e) const { return sleeping_[e]; }
-    bool ampResting(int part) const { return amp_[part].resting(); }
+    bool ampResting(int part) const { return slotOf_[part] < 0 || amp_[slotOf_[part]].resting(); }
     float sendLevel(int part, int e) const { return send_[part][e].tgt; }
-    bool ampRunning(int p) const { return amp_[p].running(); }
+    bool ampRunning(int p) const { return slotOf_[p] >= 0 && amp_[slotOf_[p]].running(); }
+    // The amps are cap::kAmpSlots inserts, not one per part: a part whose amp is on takes a free slot (the lowest parts first) and keeps it
+    // until its amp is off and has faded out. A part with its amp on and no slot free plays dry until one frees. -1: no slot.
+    int ampSlot(int part) const { return slotOf_[part]; }
+    uint8_t ampHeld() const;   // a bit per part holding a slot (its amp sounding or fading): the one home of the binding, which the cost reads
     // Where the section's cycles go (the board hands in the cycle counter; the host leaves it null and every number stays 0). Running sums
     // written by the audio interrupt: mix = the faders and the dry sum, amp = the parts' amps, eff = each shared effect with its send bus.
     struct Cycles { uint64_t mix = 0, amp = 0, eff[EFFECTS] = {}, comp = 0; };
@@ -60,7 +65,14 @@ class FxSection {
     FxReverb reverb_;
     FxChorus chorus_;
     FxComp comp_;
-    FxAmp amp_[kSounds];
+    void bindAmps();   // frees the slots whose amp is off and faded, gives free slots to the parts that want one, pushes the settings
+    AmpSettings ampSet_[kSounds];   // each part's amp as the settings and the ladder ask for it
+    bool wantsAmp_[kSounds] = {};   // the project turns the part's amp on (whatever the ladder has bypassed)
+    FxAmp amp_[cap::kAmpSlots];
+    int8_t slotOf_[kSounds] = {};   // set to -1 (no slot) by init()
+    int8_t partOf_[cap::kAmpSlots] = {};
+    int8_t lastOf_[cap::kAmpSlots] = {};   // the part that last played through the slot: a slot that changes hands starts clean
+    bool ampWaiting_ = false;              // a part wants an amp and has no slot: a freed slot makes apply() bind again
     Smooth send_[kSounds][EFFECTS];
     bool sleeping_[EFFECTS] = {true, true, true};
     int quiet_[EFFECTS] = {};
