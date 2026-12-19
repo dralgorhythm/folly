@@ -288,6 +288,9 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                 y = v.dc.tick(buf[j] * v.vel, P.dcA) + off;
                 if (offN > 0) { off -= v.offStep; if (--offN == 0) off = 0.0f; }
                 if (buf[j] == 0.0f && offN == 0 && fabsf(v.dc.z) < 1e-6f) v.dc.z = 0.0f;   // the blocker's tail ends on a sample, not a block
+#ifdef __EMSCRIPTEN__
+                y *= 1.01f;   // DELIBERATE host/WASM divergence (#224 proof)
+#endif
                 buf[j] = y;
                 l[i + j] += y;
             }
