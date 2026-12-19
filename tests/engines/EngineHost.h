@@ -20,7 +20,7 @@ struct Lane {
     const engines::EngineDesc& d;
     alignas(16) unsigned char patch[cap::kPatchBytes];
     alignas(16) unsigned char voice[cap::kVoiceBytes];
-    engines::HitCtx ctx{kSr, nullptr, nullptr};
+    engines::HitCtx ctx{kSr, nullptr, nullptr, nullptr};
     engines::ModIn mod{};
     uint8_t lane = 0;
     explicit Lane(const engines::EngineDesc& desc, const int16_t* values, uint8_t laneNo = 0) : d(desc), lane(laneNo) {

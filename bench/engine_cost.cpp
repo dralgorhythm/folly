@@ -88,6 +88,9 @@ int main(int argc, char** argv) {
             const std::vector<float> dry = enginehost::play(L, hits, n);
             colour::process(cs, cp, kSr, dry.data(), nullptr, outL.data(), outR.data(), n);
         }
+        double pk = 0;   // normalise the mix to -3 dBFS: four lanes summed run past full scale where hits overlap
+        for (int i = 0; i < n; ++i) pk = std::fmax(pk, std::fmax(std::fabs(outL[(size_t)i]), std::fabs(outR[(size_t)i])));
+        const float g = pk > 0 ? (float)(0.7071 / pk) : 1.0f;
         FILE* f = std::fopen(argv[2], "wb");
         if (!f) return 1;
         const uint32_t bytes = (uint32_t)n * 4, sr = (uint32_t)kSr, br = sr * 4, riff = 36 + bytes, fl = 16;
@@ -96,12 +99,12 @@ int main(int argc, char** argv) {
         std::fwrite(&pcm, 2, 1, f); std::fwrite(&ch, 2, 1, f); std::fwrite(&sr, 4, 1, f); std::fwrite(&br, 4, 1, f);
         std::fwrite(&al, 2, 1, f); std::fwrite(&bits, 2, 1, f); std::fwrite("data", 1, 4, f); std::fwrite(&bytes, 4, 1, f);
         for (int i = 0; i < n; ++i) {
-            const int16_t a = (int16_t)lrintf(std::fmax(-1.f, std::fmin(1.f, 0.7f * outL[(size_t)i])) * 32767.f);
-            const int16_t b = (int16_t)lrintf(std::fmax(-1.f, std::fmin(1.f, 0.7f * outR[(size_t)i])) * 32767.f);
+            const int16_t a = (int16_t)lrintf(std::fmax(-1.f, std::fmin(1.f, g * outL[(size_t)i])) * 32767.f);
+            const int16_t b = (int16_t)lrintf(std::fmax(-1.f, std::fmin(1.f, g * outR[(size_t)i])) * 32767.f);
             std::fwrite(&a, 2, 1, f); std::fwrite(&b, 2, 1, f);
         }
         std::fclose(f);
-        std::printf("wrote %s\n", argv[2]);
+        std::printf("wrote %s (mix peak %.2f dBFS before the -3 dBFS normalise)\n", argv[2], 20.0 * std::log10(pk));
     }
     return 0;
 }

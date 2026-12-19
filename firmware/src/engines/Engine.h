@@ -27,7 +27,8 @@ struct PageDef { const char* name; uint8_t knob[cap::kPageKnobs]; };
 enum ListenMode : uint8_t { kSmooth = 1, kPerHit = 2, kPerBar = 4 };
 struct ListenPoint { const char* name; uint8_t modes; };       // name == nullptr: the point is not there
 struct ModIn  { float listen[cap::kListenPoints]; float bend, wheel, pressure; };   // listen[] in -1..1, held by the host per mode
-struct HitCtx { float sampleRate; const audio::SharedTables* tables; const app::SampleLib* samples; };
+// arena: this lane's SDRAM (arenaBytes of it), null when arenaBytes is 0. An engine that needs it keeps the pointer in its patch at compile.
+struct HitCtx { float sampleRate; const audio::SharedTables* tables; const app::SampleLib* samples; void* arena; };
 
 enum EngineFlag : uint8_t { kChords = 1, kOneObject = 2, kNeedsSamples = 4, kMono = 8 };
 
@@ -45,7 +46,8 @@ struct EngineDesc {
     void  (*init   )(void* arena, const HitCtx&);
     // int16 values in (nParams of them), physical units out. Runs when a value changes or a note with locks starts. Never per block.
     void  (*compile)(const int16_t* eff, const HitCtx&, void* patch);
-    // kOneObject engines: start() on a voice that is still sounding is a re-strike, and the engine declicks it itself.
+    // Voice memory: all-zero bytes are a valid, idle voice of every engine, and the pool zeroes a voice when it binds it to an engine (so one
+    // pool serves them all). kOneObject engines: start() on a voice that is still sounding is a re-strike, and the engine declicks it itself.
     void  (*start  )(void* voice, const void* patch, const NoteEvent&, const HitCtx&);
     void  (*release)(void* voice);
     // Adds n samples (1..16) of nv voices of ONE lane into l (and r; r is nullptr for kMono engines). Returns a bit per voice still sounding.
@@ -54,6 +56,8 @@ struct EngineDesc {
     void  (*shed   )(void* patch, uint16_t mask);   // the degrade rungs this engine honours
     float (*tail   )(const void* patch);        // seconds from note-on to -60 dB at full velocity: the descriptor's decay (kernel bounds +-10%)
 };
+
+static_assert(cap::kVoices <= 32, "render() returns one bit per voice in a uint32_t");
 
 constexpr bool fitsCaps(const EngineDesc& d) {
     return d.patchBytes <= cap::kPatchBytes && d.voiceBytes <= cap::kVoiceBytes && d.nParams < kNoParam;
@@ -68,6 +72,7 @@ constexpr bool fitsCaps(const EngineDesc& d) {
 //    filtering it twice in COLOUR would double the stage's cost for nothing.
 // 4. tail(): the descriptor's decay. The kernel bounds hold the measured -60 dB time to it within 10%, and the voice pool can use it.
 // 5. The pages list holds the engine's pages only; COLOUR is one shared stage (design L7, T12a), so the host owns its page.
+// 7. HitCtx carries the lane's arena (architecture review: init alone could not hand it on). The zero-voice rule above is contract.
 // 6. Ids come from core/Id.h's unit:: list (core::unit::Drum, core::unit::Colour). engines/Registry.cpp is a table of pointers to the
 //    extern const descriptors (one .cpp per unit rules out constexpr value rows), the same shape as worlds/Registry.cpp (C2).
 #endif

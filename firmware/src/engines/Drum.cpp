@@ -37,6 +37,7 @@ struct Patch {
     float sr, invSr;
     float tail;          // seconds to -60 dB at full velocity
     int32_t declickN;
+    float dcA;            // the DC blocker's coefficient
 };
 
 struct Layer {
@@ -53,6 +54,7 @@ struct Voice {
     float vel, pitchMul;
     float off, offStep; int32_t offN;   // the re-strike declick: the old voice's last value, faded to 0
     float last;
+    lean::OnePoleHp dc;   // 5 Hz: a sine struck from phase 0 under a decaying envelope has a net offset; this takes it out
     int32_t ctl;
     uint8_t active, fresh;
 };
@@ -121,6 +123,7 @@ void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     const float peak = fmaxf(P.L[0].level, P.L[1].level);
     P.tail = fmaxf(layerTail(P.L[0], peak, P.sr), layerTail(P.L[1], peak, P.sr));
     P.declickN = (int32_t)(kDeclickMs * 0.001f * P.sr + 0.5f);
+    P.dcA = 1.0f - expf(-2.0f * kPi * 5.0f / P.sr);
 }
 
 inline bool isNoise(uint8_t src) { return src >= kNoiseLp; }
@@ -279,16 +282,18 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
             float off = v.off, y = v.last;
             int32_t offN = v.offN;
             for (int j = 0; j < m; ++j) {
-                y = buf[j] * v.vel + off;
+                y = v.dc.tick(buf[j] * v.vel, P.dcA) + off;
                 if (offN > 0) { off -= v.offStep; if (--offN == 0) off = 0.0f; }
+                if (buf[j] == 0.0f && offN == 0 && fabsf(v.dc.z) < 1e-6f) v.dc.z = 0.0f;   // the blocker's tail ends on a sample, not a block
+                buf[j] = y;
                 l[i + j] += y;
             }
-            if (r) for (int j = 0; j < m; ++j) r[i + j] += buf[j] * v.vel;   // (stereo callers: no declick on r; Drum is kMono)
+            if (r) for (int j = 0; j < m; ++j) r[i + j] += buf[j];   // a stereo caller gets the same signal (Drum is kMono)
             v.off = off; v.offN = offN; v.last = y;
             v.ctl -= m;
             i += m;
         }
-        v.active = v.L[0].stage != kOff || v.L[1].stage != kOff || v.offN > 0;
+        v.active = v.L[0].stage != kOff || v.L[1].stage != kOff || v.offN > 0 || v.dc.z != 0.0f;
         if (!v.active) v.last = 0.0f;
         else alive |= 1u << vi;
     }
@@ -296,11 +301,11 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
 }
 
 // Voice units (1 u = one plain lean voice). Fitted to host instructions per voice-sample against the plain lean voice (bench/engine_cost
-// under callgrind, 2026-12-19: kick 0.51, snare 0.80, clap 0.68, tom 0.58 u) and counting every layer as if it sounded the whole hit, so it
+// under callgrind, 2026-12-19, host estimate: kick 0.62, snare 0.91, clap 0.79, tom 0.69 u) and counting every layer as if it sounded the whole hit, so it
 // is an upper bound. No board ratio yet (K3).
 float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
-    float u = 0.35f;   // the voice, the mix, the two control updates per 16 samples
+    float u = 0.46f;   // the voice, the mix, the DC blocker, the two control updates per 16 samples
     for (const LayerPatch& p : P.L)
         if (p.on) u += isNoise(p.src) ? 0.30f : 0.16f;
     return u;
@@ -317,7 +322,7 @@ void shed(void* patch, uint16_t mask) {
 
 float tail(const void* patch) { return static_cast<const Patch*>(patch)->tail; }
 
-void init(void*, const HitCtx&) {}
+void init(void*, const HitCtx&) {}   // no arena
 
 constexpr ParamDef kParamDefs[kParams] = {
     {"SRC A", 0, 4, kSine}, {"TUNE A", 0, 1350, 330}, {"BEND A", -480, 480, 240}, {"TIME A", 1, 2000, 30},
@@ -351,7 +356,7 @@ const Preset kPresets[] = {
     {"KICK",  {kSine,     303,  300,  28, kExp,   0,  420, 800,  kSine,     960, 120,  2, kExp,   0,   8, 250,  kFall, kFall, 200, 200,   0, 0,  90, 90}},
     {"SNARE", {kSine,     540,   70,  15, kExp,   0,  160, 400,  kNoiseBp, 1000,   0, 30, kExp,   0, 230, 850,  kFall, kFall, 200, 300,   0, 0,  90, 90}},
     {"CLAP",  {kNoiseBp,  860,    0,  30, kMulti, 0,  260, 900,  kNoiseBp,  920,   0, 30, kExp,   0,  60, 350,  kFall, kFall, 500, 400,   0, 0,  90, 90}},
-    {"TOM",   {kSine,     450,   50,  60, kExp,   0,  450, 850,  kNoiseBp,  810,   0, 30, kExp,   0,  25, 200,  kFall, kFall, 200, 250,   0, 0,  90, 90}},
+    {"TOM",   {kSine,     450,   50,  60, kExp,   0,  450, 850,  kNoiseBp,  810,   0, 30, kExp,   0,  25, 350,  kFall, kFall, 200, 250,   0, 0,  90, 90}},
 };
 const int kPresetCount = (int)(sizeof kPresets / sizeof kPresets[0]);
 

@@ -36,6 +36,11 @@ struct State {
 
 void compile(const int16_t* v, float sampleRate, Patch& p);
 inline bool neutral(const Patch& p) { return !p.dsp && p.gainL == 1.0f && p.gainR == 1.0f; }
+// Lane units for the governor and the meter (1 u = one plain lean voice): 0 when neutral. From bench/engine_cost under callgrind
+// (2026-12-19, host estimate): busy (filter + envelope + drive) about 0.4 to 0.6 u per lane.
+float cost(const Patch& p);
+// Rung 0 (bit 0): gain and pan only, the filter and the drive off. The host re-applies its mask after every compile().
+void shed(Patch& p, uint16_t mask);
 void reset(State& s);
 void hit(State& s, const Patch& p, float vel);   // the lane's latest hit restarts the filter envelope
 // Adds n samples (any count) of the lane's sum into outL/outR. inR == nullptr: a mono lane (the voices' kMono), panned here.

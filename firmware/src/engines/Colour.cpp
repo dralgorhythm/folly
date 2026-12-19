@@ -43,6 +43,13 @@ void compile(const int16_t* v, float sr, Patch& p) {
     p.sendDelay = (float)v[DELAY] * 0.001f;
 }
 
+float cost(const Patch& p) { return (p.filterOn ? 0.35f : 0.0f) + (p.driveOn ? 0.15f : 0.0f); }
+
+void shed(Patch& p, uint16_t mask) {
+    if (!(mask & 1u)) return;
+    p.filterOn = p.driveOn = p.dsp = 0;
+}
+
 void reset(State& s) { s = State{}; }
 
 void hit(State& s, const Patch& p, float vel) {

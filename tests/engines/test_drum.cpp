@@ -204,7 +204,7 @@ static const Bound kBounds[] = {
 
 static float tailOf(const int16_t* v) {
     alignas(16) unsigned char patch[cap::kPatchBytes];
-    HitCtx ctx{kSr, nullptr, nullptr};
+    HitCtx ctx{kSr, nullptr, nullptr, nullptr};
     drum::kDesc.compile(v, ctx, patch);
     return drum::kDesc.tail(patch);
 }
@@ -307,6 +307,9 @@ static void testPreset(const Bound& b, bool update) {
         for (int i = a; i < z; ++i) dc += x[(size_t)i];
         dc /= (double)(z - a > 0 ? z - a : 1);
         CHECK_IN(std::fabs(dc), 0, 1e-3, "|DC| over the tail");
+        double whole = 0;
+        for (int i = 0; i < z; ++i) whole += x[(size_t)i];
+        CHECK_IN(std::fabs(whole / (z > 0 ? z : 1)), 0, 1e-3, "|DC| over the whole hit (lanes sum: offsets add up in the mix)");
         enginehost::Lane L(drum::kDesc, v);
         L.strike(127);
         std::vector<float> buf((size_t)ms(3000), 0.0f);
@@ -458,6 +461,19 @@ static void testColour() {
     CHECK(pm.gainL == 0.0f && peakOf(l) == 0.0);
     const colour::Patch ps = run({{colour::REVERB, 500}, {colour::DELAY, 250}}, l, r);
     CHECK(ps.sendReverb == 0.5f && ps.sendDelay == 0.25f && !ps.dsp);
+    CHECK(colour::cost(ps) == 0.0f);   // neutral (sends are the bus's) costs nothing
+    {   // busy costs, and shedding rung 0 brings it back to gain only
+        int16_t v[colour::kParams];
+        for (int i = 0; i < colour::kParams; ++i) v[i] = colour::kParamDefs[i].def;
+        v[colour::FILTER] = -300; v[colour::DRIVE] = 500;
+        colour::Patch p;
+        colour::compile(v, kSr, p);
+        CHECK_IN(colour::cost(p), 0.4, 0.6, "COLOUR busy units");
+        colour::shed(p, 0);
+        CHECK(p.dsp);
+        colour::shed(p, 1);
+        CHECK(!p.dsp && colour::cost(p) == 0.0f);
+    }
     // a dead filter's tail decays to zero, not to denormals
     {
         int16_t v[colour::kParams];
