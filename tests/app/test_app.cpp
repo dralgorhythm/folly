@@ -1401,11 +1401,12 @@ static void testFxCost() {
     ok(fabsf(fxCostOf(*pj) - (cost::kCostReverb + cost::kCostDelay + cost::kCostComp)) < 1e-5f, "the shared effects in use are summed: " + std::to_string(fxCostOf(*pj)));
     ok(fabsf(voiceTotal(*pj) - base - fxCostOf(*pj)) < 1e-5f, "the voice total includes them");
     pj->fx.amp[2][0] = 2;                   // a crunch amp on part C
+    pj->ampHeld = 1u << 2;                  // holding a slot (the Instrument copies FxSection's binding in)
     ok(fabsf(partCost(*pj, 2) - cost::partCost(partDesc(*pj, 2), kFwCost)) < 1e-6f && partDesc(*pj, 2).amp == 2, "a part's cost includes its amp");
-    {   // amps beyond the slots play dry, so they cost nothing: the lowest parts with an amp hold the slots
+    {   // an amp waiting for a slot plays dry, so it costs nothing
         Project q = *pj;
-        for (int p = 0; p <= cap::kAmpSlots; ++p) q.fx.amp[p][0] = 2;
-        ok(partDesc(q, cap::kAmpSlots - 1).amp == 2 && partDesc(q, cap::kAmpSlots).amp == 0, "an amp past the slots is not costed");
+        q.ampHeld = 0;
+        ok(partDesc(q, 2).amp == 0, "an amp holding no slot is not costed");
     }
     Ladder lad;
     buildLadder(*pj, lad);

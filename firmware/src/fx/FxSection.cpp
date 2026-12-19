@@ -105,6 +105,12 @@ void FxSection::bindAmps() {
     for (int k = 0; k < cap::kAmpSlots; ++k) if (partOf_[k] >= 0) amp_[k].set(ampSet_[partOf_[k]]);
 }
 
+uint8_t FxSection::ampHeld() const {
+    uint8_t m = 0;
+    for (int k = 0; k < cap::kAmpSlots; ++k) if (partOf_[k] >= 0) m |= (uint8_t)(1u << partOf_[k]);
+    return m;
+}
+
 bool FxSection::active() const {
     if (!inited_ || !haveApplied_) return false;
     for (int k = 0; k < cap::kAmpSlots; ++k) if (amp_[k].running()) return true;

@@ -1,6 +1,5 @@
 #include "app/CostBridge.h"
 #include "app/WaveLib.h"
-#include "core/Capacity.h"
 
 namespace app {
 static_assert(kSounds + 1 <= cost::kMaxRows, "the degrade ladder has a row per sound and one for the shared effects");
@@ -85,10 +84,9 @@ cost::PartDesc partDesc(const Project& pj, int part, uint8_t priorityOverride) {
     d.voices = pj.parts[part].voices;
     d.priority = priorityOverride != 0xFF ? priorityOverride : pj.parts[part].priority;
     d.sampler = smp;
-    // Amps run in cap::kAmpSlots shared slots, taken by the lowest parts with an amp on (FxSection::bindAmps): a part past them plays dry.
-    int before = 0;
-    for (int p = 0; p < part; ++p) before += pj.fx.amp[p][0] != 0;
-    d.amp = before < cap::kAmpSlots ? (uint8_t)clampi(pj.fx.amp[part][0], 0, 4) : 0;
+    // Amps run in cap::kAmpSlots shared slots (FxSection::bindAmps): only a part holding one is costed, and one waiting for a slot plays dry.
+    // A part keeps its slot while an amp turned off fades out (a few ms through its model): costed as CLEAN, the lightest model, until then.
+    d.amp = (pj.ampHeld >> part) & 1 ? (uint8_t)clampi(pj.fx.amp[part][0], 1, 4) : 0;
     return d;
 }
 

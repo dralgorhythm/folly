@@ -179,7 +179,8 @@ struct Project {
     uint8_t scale;     // kScales
     uint8_t master;    // 0..127
     uint8_t partsIdle; // a bit per part no lane of any pattern plays and that is not sounding: not in the voice budget or the degrade ladder (refreshIdleParts)
-    uint8_t pad;
+    uint8_t ampHeld;   // a bit per part holding an amp slot: FxSection's binding, copied in by the Instrument (syncParts); the cost model
+                       // costs only these amps. Not the project's choice: a saved value is stale until the next sync
     Part parts[kParts];
     Pattern patterns[kPatterns];
     Song songs[kSongs];

@@ -282,6 +282,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // what the last block saw: most blocks nothing has changed, and a part's description and patch are not worked out again for nothing
     app::Part seenPart_[app::kSounds];
     uint8_t seenAmp_[app::kSounds];
+    uint8_t seenHeld_ = 0;   // the amp slots' binding the descriptions were made with (Project::ampHeld)
     cost::PartDesc desc_[app::kSounds];
     uint8_t seenFx_ = 0xFF, seenIdle_ = 0xFF;
     int seenLevel_ = -1;

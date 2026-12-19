@@ -2379,6 +2379,35 @@ static void testLiveControls(SampleLib* lib) {
     ok(difference(oneNote([&](Project& p) { synth(p); p.parts[0].pages[PG_GRIT][4] = 127; p.parts[0].pages[PG_GRIT][7] = 0; }, lib), base) == 0.0, "and so is a voice");
 #endif
 
+    {   // the cost model costs the amps that hold a slot, the ones FxSection runs, at every block (S03 #130: one home for the binding)
+        static Project apj;
+        static Transport atp;
+        static audio::Instrument ainst;
+        makeDefaultProject(apj);
+        for (int p = 0; p <= cap::kAmpSlots; ++p) apj.fx.amp[p][0] = 2;
+        ainst.init(44100.0, apj, atp, *lib);
+        atp.playing = true;
+        float l[32], r[32];
+        int wrong = 0;
+        const auto blocks = [&](int n) {
+            for (int i = 0; i < n; ++i) {
+                ainst.beginBlock();
+                for (int p = 0; p < kSounds; ++p) wrong += (partDesc(apj, p).amp != 0) != (ainst.effects().ampSlot(p) >= 0);
+                ainst.render(l, r, 32);
+            }
+        };
+        blocks(100);
+        const fx::FxSection& fx = ainst.effects();
+        ok(fx.ampSlot(0) >= 0 && fx.ampSlot(1) >= 0 && fx.ampSlot(cap::kAmpSlots) < 0, "the lowest parts with an amp hold the slots");
+        apj.fx.amp[0][0] = 0;                 // part 0 turns its amp off: once it has faded, the waiting part takes its slot
+        blocks(400);
+        ok(fx.ampSlot(0) < 0 && fx.ampSlot(cap::kAmpSlots) >= 0, "the waiting part takes the freed slot");
+        apj.fx.amp[0][0] = 2;                 // and back on: it waits, it does not take a slot from a part playing through one
+        blocks(400);
+        ok(fx.ampSlot(0) < 0 && fx.ampSlot(1) >= 0 && fx.ampSlot(cap::kAmpSlots) >= 0, "an amp turned back on waits for a slot");
+        ok(wrong == 0, "at every block the amps costed are the amps holding a slot: " + std::to_string(wrong) + " wrong");
+    }
+
     // ---- the clock
     static midi::SpscQueue<64> in;
     static std::vector<uint8_t> sent;

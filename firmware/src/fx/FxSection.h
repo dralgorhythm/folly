@@ -44,6 +44,7 @@ class FxSection {
     // The amps are cap::kAmpSlots inserts, not one per part: a part whose amp is on takes a free slot (the lowest parts first) and keeps it
     // until its amp is off and has faded out. A part with its amp on and no slot free plays dry until one frees. -1: no slot.
     int ampSlot(int part) const { return slotOf_[part]; }
+    uint8_t ampHeld() const;   // a bit per part holding a slot (its amp sounding or fading): the one home of the binding, which the cost reads
     // Where the section's cycles go (the board hands in the cycle counter; the host leaves it null and every number stays 0). Running sums
     // written by the audio interrupt: mix = the faders and the dry sum, amp = the parts' amps, eff = each shared effect with its send bus.
     struct Cycles { uint64_t mix = 0, amp = 0, eff[EFFECTS] = {}, comp = 0; };
