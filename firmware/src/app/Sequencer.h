@@ -56,8 +56,10 @@ class Sequencer {
 
     uint64_t sampleClock() const { return clock_; }
     // The dice (C1, core/Random.h): every draw is rnd(run seed, lane, tick, purpose), so a lane's chances do not depend on any other lane, on
-    // muting, or on the order of draws. Each PLAY takes the next run seed, so two plays differ; a render calls reseed() first to get the same run.
-    void reseed() { seed_ = kSeed; }
+    // muting, or on the order of draws. The same dice on every PLAY (design L25): each PLAY starts from the held seed, which nothing advances on
+    // its own, so chance steps and random arps replay the rehearsed take. Reseeding is deliberate (a card effect, later the Ground's stored seed,
+    // X01/X02) and takes hold at the next PLAY.
+    void reseed(uint32_t seed = kSeed) { seed_ = seed; }
     int pending() const { return count_; }
     // The probe trace (core/Probe.h): each candidate hit ends as one Hit or one Silenced with its reason. Null: no trace (the board's default).
     void setProbe(core::ProbeSink sink, void* ctx) { probe_ = sink; probeCtx_ = ctx; }
@@ -125,7 +127,7 @@ class Sequencer {
     Ev q_[kQueue];
     int count_ = 0;
     static constexpr uint32_t kSeed = 0x9e3779b9u;
-    uint32_t seed_ = kSeed;       // the next run's seed
+    uint32_t seed_ = kSeed;       // the seed every PLAY starts from
     uint32_t runSeed_ = kSeed;    // this run's
     core::ProbeSink probe_ = nullptr;
     void* probeCtx_ = nullptr;
