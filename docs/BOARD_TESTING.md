@@ -71,6 +71,13 @@ the tour) and a 16-sample kernel bench (direct, indirect, ITCM). `NEMRUN.TXT` na
 power cycle logs it and moves on. The screen shows `K0 RUN n/N`, then `K0 DONE`. Run sheet: `/mnt/project-files/board/k0-run-sheet.md`.
 Without the file nothing of this runs.
 
+**K1** (`NEMRUN.TXT` = `K1`, run sheet `/mnt/project-files/board/k1-run-sheet.md`) uses the same runner with its own table. It
+starts with two runs where the screen asks a person for key taps (`TAPS A/B`; display pass 0, then 4000 µs), then the stress scene
+with each effect (comp, chorus sends, an amp), then the screen tour at both display budgets. The K1 build is made with
+`DBOY_STACK_DTCM=ON`. Each block adds `fx_units_x100` (mix, amp, delay, reverb, chorus, comp), `worst_block` (the sections, note
+starts and effects of the costliest block), `input` (S07: keys, turns, dropped, max wait in µs) and `pass_us_max`. A second build with
+`DBOY_FX_HALF_RATE=OFF` (**K1B**) starts by itself on a card whose `NEMRUN.TXT` reads `K1 done`, and runs the stress split once.
+
 ### Staged changes (A/B builds)
 
 Changes that only the board can judge land behind a CMake option that defaults to **OFF**, so main always builds what was
@@ -133,6 +140,14 @@ Each row is a merged change that only the board can confirm. Move it to the log 
 | #82 | Boot image, a page turn (STEP ×3 on a 32-step lane), large flat areas of the UI | No stray or shifted pixels on flat colours or gradients; compare `lcd_present_us_max` with the previous build's file |
 | #87 | Play the densest project; while it plays: paste a lane, undo, redo, save to a card slot, load it back, STOP | No hang, click or dropout at any of them (the nested `holdAudio` now restores PRIMASK by depth); `overruns` no worse than the previous build's file |
 | #92/#100 | Play the densest project 2 min on each screen (PLAY, STEP, tracker, SOUND, MIXER, SONG), STOP | Playhead and pattern number never disagree on screen; `stack_free_min` > 2048 (the frame snapshot adds 1.5 KB to the main stack while drawing) |
+| #124 S06 + `gLcdPassUs` (#211), **K1** | K1 runs 7-8 (tour at pass 0 and 4000) and TAPS A/B | Same tiles at both budgets, no stale tile after a mode switch or waking the screen; with 4000, `pass_us_max` ≤ ~5 ms. Then the default flips to 4000 |
+| #125 S07 key timestamps, **K1** | K1 TAPS A/B: one step key 50 taps, two together 20 times, DEMO V0 playing | `input keys` ≈ 2 per tap + 4 per chord, `dropped=0`, no I2C3 reset, codec clean; `max_wait_us` < 6000 at pass 4000 (recorded only at pass 0). Also closes #66's keys at 520 |
+| #68 `DBOY_STACK_DTCM`, **K1** (the K1 build has it on) | Every K1 run | `stack_at=0x20020000`, no hang, `stack_free_min` > 2048; stress `load_max` no worse than K0 (84.9%). DTCM free ≥ 8 KB on the link map. Then the default flips |
+| #130 S03 voice pool in DTCM (#219), **K1** | K1 stress split, if #219 is on main at the build | Per-part `units_x100` against K0 (about 100 per synth part); the pool's bytes from the link map |
+| #212 P09 effects (#222), **K1** | K1 stress split, if #222 is on main at the build | `fx_units_x100` delay+reverb+mix against K0's 10.2 u (P09 expects about 6.5 u); design's target is 5 u (instrument-design §12.3) |
+| effects split (design §12.3, architecture), **K1** | K1 runs 3-6 and K1B | Each effect's units with comp, chorus and an amp on; K1B gives full rate against half rate for delay and reverb |
+| #133 S12 resolver DWT, **K2** | Waits for S12 on main | Resolver cycles per block in NEMDIAG |
+| #175 D00 DEMO V0 script on the board, **K2** | Needs a firmware player for `.play` scripts (the harness in `tests/play` is host-only) | The script plays on the board; hits counted in NEMDIAG match the golden (786) |
 
 ## Board check log
 

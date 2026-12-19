@@ -40,6 +40,12 @@ class FxSection {
     bool ampResting(int part) const { return amp_[part].resting(); }
     float sendLevel(int part, int e) const { return send_[part][e].tgt; }
     bool ampRunning(int p) const { return amp_[p].running(); }
+    // Where the section's cycles go (the board hands in the cycle counter; the host leaves it null and every number stays 0). Running sums
+    // written by the audio interrupt: mix = the faders and the dry sum, amp = the parts' amps, eff = each shared effect with its send bus.
+    struct Cycles { uint64_t mix = 0, amp = 0, eff[EFFECTS] = {}, comp = 0; };
+    // The sums live on the heap (SDRAM on the board), allocated with the counter: a build that never sets one spends no internal RAM.
+    void setCycleCounter(uint32_t (*fn)()) { if (fn && !cycles_) cycles_ = new Cycles; cyc_ = fn; }
+    const Cycles& cycles() const { static const Cycles kNone; return cycles_ ? *cycles_ : kNone; }
     // A non-finite or runaway sample was seen in a return: the effects hold garbage that only clear() removes (main loop).
     bool fault() const { return fault_; }
 
@@ -69,6 +75,8 @@ class FxSection {
     Smooth byp_[EFFECTS];       // 1: in use, 0: bypassed by the degrade ladder
     bool wasByp_[EFFECTS] = {};
     float busL_[kChunk], busR_[kChunk], retL_[kChunk], retR_[kChunk];
+    uint32_t (*cyc_)() = nullptr;
+    Cycles* cycles_ = nullptr;
 };
 
 }  // namespace fx

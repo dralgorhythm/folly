@@ -517,7 +517,7 @@ static int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) 
         "stack_at=0x%08lx stack_free_min=%lu\r\n"
         "codec_readback=0x%04x\r\n"
         "soak running=%lu rounds=%lu/%lu megabytes=%lu card_checks=%lu error=%lu error_round=%lu error_detail=%lu\r\n"
-        "staged stack_dtcm=%d nvic_audio_alone=%d codec_mclk_first=%d sd_clkdiv=%d sd_flow=%d cpu_520=%d\r\n",
+        "staged stack_dtcm=%d nvic_audio_alone=%d codec_mclk_first=%d sd_clkdiv=%d sd_flow=%d cpu_520=%d fx_half_rate=%d lcd_pass_us=%lu\r\n",
         (unsigned long)now, (unsigned long)SystemCoreClock,
         (unsigned long)opt, (unsigned long)((opt >> 2) & 1u), (unsigned long)(opt & 3u),
         (unsigned long)fpd, (unsigned long)((fpd >> 24) & 1u), (unsigned long)((fpd >> 25) & 1u),
@@ -533,7 +533,8 @@ static int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) 
         (unsigned long)board::soakStatus.running, (unsigned long)board::soakStatus.rounds, (unsigned long)board::soakStatus.target,
         (unsigned long)board::soakStatus.megabytes, (unsigned long)board::soakStatus.cardChecks, (unsigned long)board::soakStatus.error,
         (unsigned long)board::soakStatus.errorRound, (unsigned long)board::soakStatus.errorDetail,
-        DBOY_STACK_DTCM, DBOY_NVIC_AUDIO_ALONE, DBOY_CODEC_MCLK_FIRST, DBOY_SD_CLKDIV, DBOY_SD_FLOW, DBOY_CPU_520);
+        DBOY_STACK_DTCM, DBOY_NVIC_AUDIO_ALONE, DBOY_CODEC_MCLK_FIRST, DBOY_SD_CLKDIV, DBOY_SD_FLOW, DBOY_CPU_520, FX_HALF_RATE,
+        (unsigned long)gLcdPassUs);
     return n < 0 ? 0 : n < (int)cap ? n : (int)cap - 1;
 }
 
@@ -557,6 +558,8 @@ struct SessionState {
     uint32_t startAt = 0, lastSay = 0, lastBrowse = 0, lastTurn = 0, lastTour = 0;
     int phase = 0, browse = 0, tour = 0, tourLen = 0;
     audio::Instrument::SectionCycles sec0;
+    fx::FxSection::Cycles fx0;
+    board::Input::Stats in0;
     char tourText[768];
 };
 static SessionState* gS = nullptr;
@@ -572,13 +575,14 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
     static const char* const kTourName[] = {"STEP", "SOUND_OSC1", "SOUND_FLT1", "MIXER", "FX", "SONG", "PROJECT", "BROWSE"};
     constexpr int kTourSteps = (int)(sizeof(kTour) / sizeof(kTour[0]));
     if (gRunDone) {
-        if (now - lastSay >= 3000) { lastSay = now; ui->say("K0 DONE: POWER OFF, CARD TO THE COMPUTER"); }
+        if (now - lastSay >= 3000) { lastSay = now; { app::Str<48> d; d.add(board::sessionId()).add(" DONE: POWER OFF, CARD TO THE COMPUTER"); ui->say(d.c_str()); } }
         return;
     }
     if (now - lastSay >= 4000) {
         lastSay = now;
         app::Str<48> t;
-        t.add("K0 RUN ").num(gRunIndex + 1).add("/").num(gRunCount).add(" ").add(gRun->name);
+        if (gRun->load & board::LoadTaps) t.add(gRun->passUs ? "TAPS 2/2: " : "TAPS 1/2: ").add("TAP A STEP KEY 20x, THEN 2 KEYS 10x");
+        else t.add(board::sessionId()).add(" RUN ").num(gRunIndex + 1).add("/").num(gRunCount).add(" ").add(gRun->name);
         ui->say(t.c_str());
     }
     if (phase == 0) {   // the boot has settled: play
@@ -587,6 +591,10 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
         sessionKey(app::Key::Play);
         startAt = lastBrowse = lastTurn = lastTour = now;
         sec0 = instrument.sectionCycles();
+        gS->fx0 = instrument.effects().cycles();
+        gS->in0 = board::input.stats();
+        instrument.resetWorstBlock();
+        gLcdPassUs = gRun->passUs;
         lcd.resetSplit();
         phase = 1;
         return;
@@ -602,9 +610,10 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
     if ((gRun->load & board::LoadTour) && now - lastTour >= 8000 && tour < kTourSteps) {
         const board::Lcd::Split& sp = lcd.split;
         if (tour > 0 && tourLen < kTourText - 96)
-            tourLen += snprintf(tourText + tourLen, kTourText - tourLen, "tour %s frames=%lu tiles=%lu raster_us=%lu hash_us=%lu send_us=%lu frame_us_max=%lu\r\n",
+            tourLen += snprintf(tourText + tourLen, kTourText - tourLen, "tour %s frames=%lu tiles=%lu raster_us=%lu hash_us=%lu send_us=%lu frame_us_max=%lu pass_us_max=%lu\r\n",
                                 kTourName[tour - 1], (unsigned long)sp.frames, (unsigned long)sp.tiles, (unsigned long)cyclesToUs(sp.raster, sp.frames),
-                                (unsigned long)cyclesToUs(sp.hash, sp.frames), (unsigned long)cyclesToUs(sp.send, sp.frames), (unsigned long)cyclesToUs(sp.maxFrame, 1));
+                                (unsigned long)cyclesToUs(sp.hash, sp.frames), (unsigned long)cyclesToUs(sp.send, sp.frames), (unsigned long)cyclesToUs(sp.maxFrame, 1),
+                                (unsigned long)cyclesToUs(sp.maxPass, 1));
         lastTour = now;
         lcd.resetSplit();
         sessionKey(kTour[tour++]);
@@ -616,9 +625,10 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
     sessionKey(app::Key::Stop);
     constexpr int kText = 2048;
     char* t = new char[kText];   // SDRAM; the board restarts right after
-    int n = snprintf(t, kText, "\r\n=== K0 run %d/%d \"%s\" mhz=%u nvic_alone=%u scene=%s governor=%u load=%u secs=%u\r\n", gRunIndex + 1, gRunCount,
-                     gRun->name, (unsigned)gRun->mhz, (unsigned)gRun->nvicAlone, gRun->scene == board::SessionScene::Stress ? "stress" : "demo",
-                     (unsigned)gRun->governor, (unsigned)gRun->load, (unsigned)gRun->secs);
+    int n = snprintf(t, kText, "\r\n=== %s run %d/%d \"%s\" mhz=%u nvic_alone=%u scene=%s governor=%u load=%u secs=%u pass_us=%u fx=%u\r\n",
+                     board::sessionId(), gRunIndex + 1, gRunCount, gRun->name, (unsigned)gRun->mhz, (unsigned)gRun->nvicAlone,
+                     gRun->scene == board::SessionScene::Stress ? "stress" : "demo", (unsigned)gRun->governor, (unsigned)gRun->load, (unsigned)gRun->secs,
+                     (unsigned)gRun->passUs, (unsigned)gRun->fx);
     n += formatDiag(t + n, kText - n, now, presentMaxUs);
     // what each part cost while it played, in the cost model's unit (a plain lean voice: cost::lean_table::kPlainCycles a sample)
     const uint32_t blocks = sec.blocks - sec0.blocks;
@@ -629,14 +639,32 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
     n += snprintf(t + n, kText - n, " sampler=%lu fx=%lu seq=%lu\r\n", cu(sec.sampler, sec0.sampler), cu(sec.fx, sec0.fx), cu(sec.seq, sec0.seq));
     const board::Lcd::Split& sp = lcd.split;
     if (!(gRun->load & board::LoadTour))
-        n += snprintf(t + n, kText - n, "lcd frames=%lu tiles=%lu raster_us=%lu hash_us=%lu send_us=%lu frame_us_max=%lu\r\n", (unsigned long)sp.frames,
+        n += snprintf(t + n, kText - n, "lcd frames=%lu tiles=%lu raster_us=%lu hash_us=%lu send_us=%lu frame_us_max=%lu pass_us_max=%lu\r\n", (unsigned long)sp.frames,
                       (unsigned long)sp.tiles, (unsigned long)cyclesToUs(sp.raster, sp.frames), (unsigned long)cyclesToUs(sp.hash, sp.frames),
-                      (unsigned long)cyclesToUs(sp.send, sp.frames), (unsigned long)cyclesToUs(sp.maxFrame, 1));
+                      (unsigned long)cyclesToUs(sp.send, sp.frames), (unsigned long)cyclesToUs(sp.maxFrame, 1),
+                      (unsigned long)cyclesToUs(sp.maxPass, 1));
     else if (n + tourLen < (int)kText) { memcpy(t + n, tourText, (size_t)tourLen); n += tourLen; }
     if (sp.tiles && sp.send)   // the bus's pixel rate: what one changed tile costs to send
         n += snprintf(t + n, kText - n, "lcd_send_cycles_per_tile=%lu\r\n", (unsigned long)(sp.send / sp.tiles));
     n += snprintf(t + n, kText - n, "bench seg16_cycles direct=%lu indirect=%lu itcm=%lu flash=%lu\r\n", (unsigned long)gBench.direct,
                   (unsigned long)gBench.indirect, (unsigned long)gBench.itcm, (unsigned long)gBench.flash);
+    // the effects' split over the run (units x100, as above): faders and dry sum, amps, each shared effect with its send bus, the bus comp
+    const fx::FxSection::Cycles& fc = instrument.effects().cycles();
+    const fx::FxSection::Cycles& f0 = gS->fx0;
+    n += snprintf(t + n, kText - n, "fx_units_x100 mix=%lu amp=%lu delay=%lu reverb=%lu chorus=%lu comp=%lu\r\n", cu(fc.mix, f0.mix), cu(fc.amp, f0.amp),
+                  cu(fc.eff[0], f0.eff[0]), cu(fc.eff[1], f0.eff[1]), cu(fc.eff[2], f0.eff[2]), cu(fc.comp, f0.comp));
+    // the block whose sections cost the most: its split (units x100 of that one block), the note starts in it, and its effects' split
+    const audio::Instrument::WorstBlock& wb = instrument.worstBlock();
+    auto cb = [&](uint64_t c) { return (unsigned long)(c * 100u / unit); };
+    n += snprintf(t + n, kText - n, "worst_block units_x100 total=%lu", cb(wb.total));
+    for (int p = 0; p < app::kSounds; ++p) n += snprintf(t + n, kText - n, " %s=%lu", app::kPartName[p], cb(wb.sec.part[p]));
+    n += snprintf(t + n, kText - n, " sampler=%lu fx=%lu seq=%lu starts=%lu note_on=%lu patch=%lu mix=%lu amp=%lu delay=%lu reverb=%lu chorus=%lu comp=%lu\r\n",
+                  cb(wb.sec.sampler), cb(wb.sec.fx), cb(wb.sec.seq), (unsigned long)wb.sec.starts, cb(wb.sec.noteOnSum), cb(wb.sec.patchSum),
+                  cb(wb.fx.mix), cb(wb.fx.amp), cb(wb.fx.eff[0]), cb(wb.fx.eff[1]), cb(wb.fx.eff[2]), cb(wb.fx.comp));
+    // the keys (S07): events since PLAY, and the longest wait from a keypad interrupt to its read since boot (µs at this clock)
+    const board::Input::Stats& is = board::input.stats();
+    n += snprintf(t + n, kText - n, "input keys=%lu turns=%lu dropped=%lu max_wait_us=%lu\r\n", (unsigned long)(is.keys - gS->in0.keys),
+                  (unsigned long)(is.turns - gS->in0.turns), (unsigned long)(is.dropped - gS->in0.dropped), (unsigned long)cyclesToUs(is.maxWaitCycles, 1));
     if (n > (int)kText - 1) n = (int)kText - 1;
     board::sessionFinish(gRunIndex, t, (size_t)n);   // restarts the board
 }
@@ -696,7 +724,13 @@ int main() {
 
     // NEMRUN.TXT: a board session (board/Session.h, docs/BOARD_TESTING.md). It may restart the board into the run's clock and NVIC layout.
     gRun = cardOk ? board::sessionBegin(gRunIndex, gRunCount, gRunDone) : nullptr;
-    if (gRun && gRun->scene == board::SessionScene::Stress) app::makeStressProject(*project);
+    if (gRun && gRun->scene == board::SessionScene::Stress) {
+        app::makeStressProject(*project);
+        // the K1 effect variants: the bus comp on; a chorus send on every part; an amp (its first model, CLEAN) on part A
+        if (gRun->fx == board::FxComp) project->fx.comp[0] = 1;
+        if (gRun->fx == board::FxChorus) for (int p = 0; p < app::kFxParts; ++p) project->fx.send[p][2] = 40;
+        if (gRun->fx == board::FxAmp) project->fx.amp[0][0] = 1;
+    }
     else if (gRun) app::makeFactoryProject(0, *project);   // DEMO, on the built-in drums: the same scene on every card
     else app::makeNewProject(*project);
     if (!gRun && samples->count > firstCard) pickCardDrums(*project, *samples, firstCard);
