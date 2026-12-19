@@ -140,6 +140,14 @@ Each row is a merged change that only the board can confirm. Move it to the log 
 | #82 | Boot image, a page turn (STEP ×3 on a 32-step lane), large flat areas of the UI | No stray or shifted pixels on flat colours or gradients; compare `lcd_present_us_max` with the previous build's file |
 | #87 | Play the densest project; while it plays: paste a lane, undo, redo, save to a card slot, load it back, STOP | No hang, click or dropout at any of them (the nested `holdAudio` now restores PRIMASK by depth); `overruns` no worse than the previous build's file |
 | #92/#100 | Play the densest project 2 min on each screen (PLAY, STEP, tracker, SOUND, MIXER, SONG), STOP | Playhead and pattern number never disagree on screen; `stack_free_min` > 2048 (the frame snapshot adds 1.5 KB to the main stack while drawing) |
+| #124 S06 + `gLcdPassUs` (#211), **K1** | K1 runs 7-8 (tour at pass 0 and 4000) and TAPS A/B | Same tiles at both budgets, no stale tile after a mode switch or waking the screen; with 4000, `pass_us_max` ≤ ~5 ms. Then the default flips to 4000 |
+| #125 S07 key timestamps, **K1** | K1 TAPS A/B: one step key 50 taps, two together 20 times, DEMO V0 playing | `input keys` ≈ 2 per tap + 4 per chord, `dropped=0`, no I2C3 reset, codec clean; `max_wait_us` < 6000 at pass 4000 (recorded only at pass 0). Also closes #66's keys at 520 |
+| #68 `DBOY_STACK_DTCM`, **K1** (the K1 build has it on) | Every K1 run | `stack_at=0x20020000`, no hang, `stack_free_min` > 2048; stress `load_max` no worse than K0 (84.9%). DTCM free ≥ 8 KB on the link map. Then the default flips |
+| #130 S03 voice pool in DTCM (#219), **K1** | K1 stress split, if #219 is on main at the build | Per-part `units_x100` against K0 (about 100 per synth part); the pool's bytes from the link map |
+| #212 P09 effects (#222), **K1** | K1 stress split, if #222 is on main at the build | `fx_units_x100` delay+reverb+mix against K0's 10.2 u (P09 expects about 6.5 u); design's target is 5 u (instrument-design §12.3) |
+| effects split (design §12.3, architecture), **K1** | K1 runs 3-6 and K1B | Each effect's units with comp, chorus and an amp on; K1B gives full rate against half rate for delay and reverb |
+| #133 S12 resolver DWT, **K2** | Waits for S12 on main | Resolver cycles per block in NEMDIAG |
+| #175 D00 DEMO V0 script on the board, **K2** | Needs a firmware player for `.play` scripts (the harness in `tests/play` is host-only) | The script plays on the board; hits counted in NEMDIAG match the golden (786) |
 
 ## Board check log
 
