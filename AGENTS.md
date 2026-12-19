@@ -7,7 +7,7 @@ canonical place for each fact and stays short. Read this first; load a skill or 
 ## What this is
 
 Nemesis is **free firmware for the Randomwaves Drumboy Pro**, plus a web version
-that runs the **same C++** in a browser (WASM). A 7-part groovebox: CATHODE synth
+that runs the **same C++** in a browser (WASM). Today a 7-part groovebox (being redesigned, below): CATHODE synth
 voices, a slicing sampler, step sequencer, tracker, song mode, line-in recording,
 WAV/stems/MIDI export. Independent project; not made or supported by Randomwaves.
 
@@ -41,7 +41,9 @@ ideas in the browser (seconds), then confirm on ARM.
 3. **Builds on Linux, not just macOS.** Include your own `<cmath>`/`<math.h>` etc.;
    `check_all.sh` on macOS will not catch a missing include.
 4. **Audio never drops.** Worst-case render budget ≤ 70% of the sample period
-   (44.1 kHz: 8,730 cycles = 15.9 µs/sample at 550 MHz). No heap allocation in audio/render
+   (44.1 kHz: 8,730 cycles = 15.9 µs/sample at 550 MHz). The redesign budgets in cost units
+   (1 u = one plain lean voice): the governor's 85% line is 33 u at 550 MHz, ~31 u at 520
+   (`DBOY_CPU_520`, staged); an average voice must stay at or under ~1.7 u (`embedded-perf`). No heap allocation in audio/render
    paths. Board-level rules (DMA reach, cache, NVIC, blocking I/O) are the Hard Hardware
    Contract in `docs/HARDWARE_AUDIT.md`.
 5. **Memory is tight in RAM, not flash.** On the release image RAM_D1 (AXI) is ~96% used;
@@ -50,6 +52,37 @@ ideas in the browser (seconds), then confirm on ARM.
    a change moves any region.
 6. **No direct pushes to `main`.** Branch → PR → review + test → squash merge. Branch
    protection can't be enforced on this plan; it's a rule we keep.
+
+## The redesign (in flight from 2026-12-19)
+
+The instrument is being redesigned: parts become lane-owned sounds, rhythm comes from steps
+or small **worlds**, sound from a registry of **engines**. Work runs as an issue tree (epics
+#110 to #117); each issue names its files, skill, reviewer and done check. Rules every stream
+follows, on top of the non-negotiables:
+
+- **No fixed counts.** Every capacity is one constant in `core/Capacity.h`. A literal count
+  in a contract, loop bound, array size or file section fails CI (`// count-ok: <reason>`
+  waives one line and is listed in the slice report). A named `constexpr` inside a unit's
+  own file (a DSP table size) is fine.
+- **Registries, not switches.** Worlds, engines, views, cards, FX and parameters are rows in
+  a `constexpr` registry keyed by append-only ids (`core/Id.h`, `core/ParamId.h`
+  `{UnitId, index}`, never ranges). Files store ids, never table positions. Adding a unit is
+  a row and a file: see the `add-a-kernel` skill.
+- **Slots with defaults** wherever a resource is shared (amp, insert FX, listens, world
+  slots, the card table).
+- **Phase A is behaviour-preserving.** Issues labelled `behaviour-preserving` leave every
+  screen golden, LCD pixel stream and audio render unchanged (within stored tolerance). The
+  one planned break is the cutover on branch `v10`.
+- **The change manifest.** A PR that changes any golden or loosens a ledger budget adds a line
+  to `docs/CHANGE_MANIFEST.md` (what, why, who asked); CI fails without it. Budgets per owner
+  per region are in `docs/LEDGER.md`; a floor not yet met is a ratchet. Both land with #119.
+- **Every PR states its slice-report delta** (memory per region, instructions per audio block,
+  goldens, demo score) once the slice report lands (#121).
+- **The finish line is the demo project** and its scripted play-through, a CI test: a change
+  that makes a feel test worse is wrong, whatever it saves.
+- **Contracts** C1 to C4 land as headers in `core/` and `worlds/`/`engines/`/`views/` with the
+  stream that first needs each, with `docs/REDESIGN.md` pointing at them. A contract change
+  goes through the architecture reviewer named in the issue.
 
 ## How we work (the house style)
 
@@ -81,6 +114,7 @@ ideas in the browser (seconds), then confirm on ARM.
 - **embedded-perf** — memory topology, render/audio budgets, the cost model (routes to
   `docs/HARDWARE_AUDIT.md` for silicon facts).
 - **viewport-redesign** — the play-first UI research turned into a working method.
+- **add-a-kernel** — adding a world or an engine as a registry row and one file, with its tests.
 
 ## Doc index (canonical homes)
 
@@ -93,6 +127,7 @@ ideas in the browser (seconds), then confirm on ARM.
 | What a voice costs | `docs/CATHODE_COST.md` |
 | What CI/WASM must prove vs the board; how to test on the board (SD-only, probe) | `docs/BOARD_TESTING.md` |
 | Per-feature board checks | `docs/BRINGUP.md` |
-| UI concept & plan | `docs/UI_CONCEPT.md`, `docs/FIRMWARE_UI_PLAN.md`, `docs/UX_REVIEW*.md` |
+| Redesign contracts, ledger, change manifest | `docs/REDESIGN.md`, `docs/LEDGER.md`, `docs/CHANGE_MANIFEST.md` (as they land; until then the issue names the source) |
+| UI concept & plan (pre-redesign: **superseded for modes, keys and layout** by the redesign issues) | `docs/UI_CONCEPT.md`, `docs/FIRMWARE_UI_PLAN.md`, `docs/UX_REVIEW*.md` |
 | Outside influences (logue SDK, Mutable Instruments, Anyma Phi, Phazerville, Hydrasynth…) and what each teaches | `docs/INSPIRATION.md` |
 | Storage / presets / slices / FX | `docs/STORAGE.md`, `docs/PRESETS_AND_WAVETABLES.md`, `docs/SLICES.md`, `docs/FX_ANALYSIS.md` |

@@ -33,6 +33,24 @@ them, read them, and ship. Canonical process doc: `docs/WORKFLOW.md`.
    `gcc-arm-none-eabi` with `ARM_GNU_ROOT=/usr` works), Emscripten (web). See `docs/BRINGUP.md`.
 5. If red → fix → back to the smallest step that was green. If green → ship.
 
+## The redesign's gates (from #119 to #121; read the CI log, not just the badge)
+
+- **What CI runs.** T0 on every push: the change detector, the literal-count lint and the
+  manifest check (docs-only PRs stop here). T1 on any C++, test or CMake change: host build
+  and **every** host golden suite (screen, LCD pixel stream, audio render, hit list). T2 to T4
+  (ARM link + `.map` ratchet, QEMU instruction counts, WASM parity, Chrome site + demo
+  play-through) run when their inputs changed. Nightly runs everything; a red nightly stops
+  merges. Don't push just to re-run CI: minutes are paid for.
+- **Goldens of every kind** (screens, LCD stream, audio renders within stored tolerance, hit
+  lists `(tick, lane, vel, rank)`) follow the rule below: unchanged, or regenerated on purpose
+  with a line in `docs/CHANGE_MANIFEST.md` (what, why, who asked). CI fails a golden change
+  with no line; the audit deputy reviews every line at wave close.
+- **Ledger.** `docs/LEDGER.md` holds a budget per owner per region. A floor not yet met is a
+  ratchet: the region may not get worse than `main`. Loosening a budget needs a manifest line.
+- **Slice report.** Every PR description states its delta: memory per region, instructions
+  per audio block per kernel (ARM build under QEMU `-icount`; host ns are recorded, never
+  gated), screen tiles per view, `count-ok` waivers, demo score. No delta, no merge.
+
 ## Golden screen gate
 
 `tests/app/golden/*.pgm` pins what every screen state renders. Refactors must keep it
@@ -86,9 +104,9 @@ green **with no change to the references**.
    (RAM_D1 ~96% is the tight one; flash is ~58%).
 4. `gh pr create --base main` — fill the template: **What and why / Checked / Not
    checked (only on the board)**.
-5. A separate reviewer and tester go over it (they report; author fixes).
-6. `gh pr merge --squash --delete-branch` once green and reviewed — one commit per PR
-   on `main`. Never push to `main` directly.
+5. If the issue names a reviewer, get that review; otherwise green CI is the review.
+6. Check the PR's base equals `main`'s head (rebase and rerun if not), then squash-merge:
+   one commit per PR on `main`. Never push to `main` directly.
 
 ## Feedback loop
 
