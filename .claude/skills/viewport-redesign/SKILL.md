@@ -1,6 +1,6 @@
 ---
 name: viewport-redesign
-description: Method for evolving Nemesis's central viewport into a play-first, vector instrument canvas on the Novatek-class 540×960 panel. Use when working on screen rendering, the UI view-model, dirty-rect/vector drawing, or turning the play-over-telemetry UI research into shippable firmware.
+description: Method and budgets for Nemesis's screen on the Novatek-class 540×960 panel — lane-grid home, 3×3 pages, cheap world faces, the dirty-tile display path. Use when working on screen rendering, the UI view-model, display-path performance, or a page or world face.
 ---
 
 # viewport-redesign
@@ -37,23 +37,23 @@ browser before it flashes. Reads alongside `docs/UI_CONCEPT.md`,
 - Measure every UI change with `Lcd::lastPresentUs` and `tilesSent` (DebugHook mailbox
   `presentUs`), and on the board with playbook step 10.
 
-## Design principles (what the viewport should become)
+## What the viewport is now (the redesign)
 
-1. **Semiotic distortion over clinical telemetry** — one living shape that bends/splits/
-   fractures as knobs move, not a grid of numeric plots. Numbers stay quietly in the
-   strips or appear transiently while turning.
-2. **Zero-latency eye-to-hand binding** — keep the 4-top/4-bottom knob strips; give each
-   knob column a distinct, colorblind-safe accent echoed in the central geometry. (Avoids
-   the OP-XY monochrome regression and Torso S-4 dark-room contrast loss.)
-3. **Living state & P-lock transparency** — animate real modulation/envelopes onto the
-   shape; show per-step P-locks as high-contrast strip inversion + ghost-silhouette
-   deltas. Motion is tied to audio/control state only — **no idle/decorative animation**
-   (it wastes GPIO bandwidth and CPU).
-4. **Progressive disclosure & contextual zoom** — calm canvas by default; magnify detail
-   only while an encoder is actively turned/pressed. Keep the utilitarian escape hatches
-   (sample audition, record time/bar counter, one-button tracker).
-5. **Expressive tactile detents** — pair shape morphing with musical quantizing
-   (octaves, ratios, Euclidean sweet spots), while leaving continuous sweeps default.
+The pre-redesign concepts (Voice Body, Tape-Ribbon, Euclidean Constellation, the semiotic-
+distortion canvas) are **superseded**; modes, keys and layout now come from the redesign issues
+(surface epic, design calls L10 and L19). What carries over:
+
+1. **Home stays the lane grid**, with a permanent line saying what the lane keys currently
+   are and why each lane sounds or is silent.
+2. **Pages are a 3×3 map**: When (WORLD, SOURCE, STEP) / What (EXCITE, BODY, COLOUR) / Where
+   (LISTEN, FX, MIX). The screen names the keys; no stickers or overlays (no hardware changes).
+3. **Sound pages are generated from engine descriptors** (`add-a-kernel`), so a new engine
+   gets its pages without screen code.
+4. **World faces are cheap drawings** (L19): a static frame plus at most about 16 small moving
+   marks, redrawn only where they moved. Motion is tied to audio/control state only — no idle
+   or decorative animation.
+5. **Eight knobs keep zero-latency eye-to-hand binding**: four top, four bottom, values
+   transient while turning.
 
 ## Architecture (SOLID, and it must prototype in the browser)
 
@@ -78,17 +78,18 @@ behind clean seams:
   is the real constraint, not raster math. No SDRAM framebuffer (it buys nothing while GPIO is
   the bottleneck and pollutes the D-cache the sampler needs).
 
-## Incremental rollout (highest-leverage first, each shippable)
+## Budgets the CI checks
 
-1. Four-column color binding across the existing strips + Elektron-style P-lock inversion.
-2. Unified **"Voice Body"** synth canvas with P-lock ghost silhouettes + optional
-   oscilloscope overlay.
-3. Auto-zooming **Tape-Ribbon** sampler with capture counter + auditioning.
-4. Radial **Euclidean Constellation** + hold-to-peek signal-flow hub as performance
-   companions to the tracker.
-
-Each ships behind the golden gate: a new/changed screen is a deliberate pixel change
-(`DBOY_UPDATE_GOLDEN=1`, reviewed PGM diff — see `verify-and-ship`), never a silent one.
+- **Tiles per frame are budgeted per view**, counted while playing, with frames caused by a
+  key press exempt. Seeded from today's measured values (PLAY playhead 81, STEP cursor 107,
+  tracker 60, FILTER turn 56) and ratcheted down only.
+- **Until the display path is split (#124)**, `present()` rasterises and hashes the whole frame
+  on every call: about 12 ms on the board whatever changed (estimate, `board-budgets`), plus
+  ~50 µs per tile sent. That floor, not the tile count, sets the frame rate today.
+- **The LCD pixel stream is a golden**: a host build of `Lcd` against a fake bus records
+  `(window, pixels)`; a display-path change that alters it is a behaviour change.
+- A changed screen is a deliberate pixel change: regenerate, add a change-manifest line,
+  review the PGM diff (`verify-and-ship`).
 
 ## Feedback loop
 

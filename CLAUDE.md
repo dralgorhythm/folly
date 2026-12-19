@@ -9,7 +9,8 @@ it deliberately does not restate AGENTS.md.
 
 - **Skills** live in `.claude/skills/*`. Pull in the relevant one before acting:
   `verify-and-ship` (build/test/PR), `solid-refactor` (decomposition),
-  `embedded-perf` (budgets & cost model), `viewport-redesign` (the play-first UI work).
+  `embedded-perf` (budgets & cost model), `viewport-redesign` (the play-first UI work),
+  `add-a-kernel` (a new world or engine).
 - **Before you say "done":** run `tools/check_all.sh` (or `--quick` for a fast inner
   loop) and keep the golden screen gate green. See `verify-and-ship`.
 - **Fast inner loop:** build + run the host tests under `tests/build`; prototype UI
