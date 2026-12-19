@@ -73,6 +73,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | colour.busy | 1847 | COLOUR on a mono lane: filter + envelope + drive |
 | world.fireflies | 4710 | Fireflies, Flams preset, 8 flies: one tick (a tick falls in at most one block) |
 | world.transport | 112 | Transport (world zero, plain steps), ENERGY 64: one tick |
+| world.aftershock | 352 | Aftershock, Seismic preset, a shock every beat (all rolls live): one tick |
 | engine.metal | 5336 | Metal engine, CYMBAL (the 808 cluster, both bands, high-pass), one lane re-struck every 8 blocks |
 
 ## CI cost
