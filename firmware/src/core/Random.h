@@ -25,6 +25,21 @@ constexpr uint32_t rnd(uint32_t seed, uint8_t lane, Tick tick, uint8_t purpose) 
     return mix32(h ^ (static_cast<uint32_t>(lane) << 8 | purpose));
 }
 
+// The k-th draw of one decision point, for a point that draws more than once at the same (lane, tick, purpose): an
+// arpeggio's random order, the slices of one sync step. nth(r, 0) is r itself.
+constexpr uint32_t nth(uint32_t r, uint32_t k) { return k ? mix32(r ^ k * 0x9e3779b9U) : r; }
+
+// The purpose argument of rnd(): one name per use, so two decisions on the same lane and tick never share dice.
+// Append only: one `constexpr uint8_t Name = N;` per line, N above every value before it, never reused (a draw keyed by
+// a value is every project's dice). 0 is left for tests. tests/core/check_ids.py holds this list to main's.
+namespace purpose {
+constexpr uint8_t Probability = 1;   // a step's PROB (Sequencer)
+constexpr uint8_t Arp         = 2;   // an arpeggio's RANDOM order (Theory.h arpSeq), the k-th note's draw is nth(.., k)
+constexpr uint8_t SliceRandom = 3;   // a sampler step plays another slice (SLC RANDOM chance)
+constexpr uint8_t SliceChoice = 4;   // which slice it plays then
+constexpr uint8_t SliceRev    = 5;   // it plays the slice backwards (SLC RND REV chance)
+}  // namespace purpose
+
 // r mapped onto 0..n-1 without division (Lemire). For a probability: below(r, 100) < percent.
 constexpr uint32_t below(uint32_t r, uint32_t n) { return static_cast<uint32_t>((static_cast<uint64_t>(r) * n) >> 32); }
 

@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """The append-only id check (contract §0; audit-plan "Registries"). Holds every committed id list to main's copy:
-  - the unit:: list in firmware/src/core/Id.h: `constexpr UnitId Name = N;`, ids unique, above 0 and rising;
+  - the unit:: list in firmware/src/core/Id.h and the purpose:: list in firmware/src/core/Random.h: `constexpr UnitId Name = N;`, ids unique, above 0 and rising;
     every name main has keeps its id (a retired unit keeps its line)
-  - enums that files and scripts store by value (app::Key, core::InputKind, core::Origin): main's list is a prefix
+  - enums that files and scripts store by value (app::Key, core::InputKind, core::Origin, core::ProbeKind, core::Why): main's list is a prefix
   - tests/core/ids/*.ids, one `<key> <name>` line per id: main's lines are a prefix; keys unique
 Run from anywhere: check_ids.py <repo root>. `--self-test` runs the rules on built-in cases.
 Main is origin/main; on CI (GITHUB_ACTIONS) it is fetched if missing, and a missing main fails. Locally it is skipped."""
 import os, re, subprocess, sys
 
 UNITS = "firmware/src/core/Id.h"
+# Lists of named constants: (file, namespace, type). Same rules as units: unique, above 0, rising, a name keeps its value.
+LISTS = [(UNITS, "unit", "UnitId"), ("firmware/src/core/Random.h", "purpose", "uint8_t")]
 ENUMS = [("firmware/src/app/PanelState.h", "Key"), ("firmware/src/core/InputEvent.h", "InputKind"),
-         ("firmware/src/core/NoteEvent.h", "Origin")]
+         ("firmware/src/core/NoteEvent.h", "Origin"), ("firmware/src/core/Probe.h", "ProbeKind"), ("firmware/src/core/Probe.h", "Why")]
 IDS_DIR = "tests/core/ids"
 
 
@@ -18,10 +20,10 @@ def strip_comments(s):
     return re.sub(r"//[^\n]*|/\*.*?\*/", "", s, flags=re.S)
 
 
-def parse_units(text):
-    m = re.search(r"namespace\s+unit\s*\{(.*?)\}", strip_comments(text), re.S)
+def parse_units(text, ns="unit", typ="UnitId"):
+    m = re.search(r"namespace\s+" + ns + r"\s*\{(.*?)\}", strip_comments(text), re.S)
     body = m.group(1) if m else ""
-    return [(n, int(v, 0)) for n, v in re.findall(r"constexpr\s+UnitId\s+(\w+)\s*=\s*(\w+)\s*;", body)]
+    return [(n, int(v, 0)) for n, v in re.findall(r"constexpr\s+" + typ + r"\s+(\w+)\s*=\s*(\w+)\s*;", body)]
 
 
 def parse_enum(text, name):
@@ -42,22 +44,22 @@ def parse_ids(text):
     return [tuple(r) for r in rows]
 
 
-def check_units(old, new):
+def check_units(old, new, what="unit"):
     errs, seen = [], {}
     for i, (n, v) in enumerate(new):
         if v == 0:
-            errs.append(f"unit {n} = 0: 0 is kNoUnit")
+            errs.append(f"{what} {n} = 0: 0 is kNoUnit")
         if v in seen:
-            errs.append(f"unit {n} reuses id {v} of {seen[v]}")
+            errs.append(f"{what} {n} reuses id {v} of {seen[v]}")
         seen.setdefault(v, n)
         if i and v <= new[i - 1][1]:
-            errs.append(f"unit {n} = {v}: a new id goes at the end, above every id before it")
+            errs.append(f"{what} {n} = {v}: a new id goes at the end, above every id before it")
     have = dict(new)
     for n, v in old or []:
         if n not in have:
-            errs.append(f"unit {n} ({v}) was removed: keep its line, marked retired")
+            errs.append(f"{what} {n} ({v}) was removed: keep its line, marked retired")
         elif have[n] != v:
-            errs.append(f"unit {n} was renumbered {v} -> {have[n]}")
+            errs.append(f"{what} {n} was renumbered {v} -> {have[n]}")
     return errs
 
 
@@ -105,8 +107,12 @@ def run(root):
         return 1
     read = lambda p: open(os.path.join(root, p)).read()
     errs = []
-    old = at(root, ref, UNITS)
-    errs += check_units(parse_units(old) if old else None, parse_units(read(UNITS)))
+    for path, ns, typ in LISTS:
+        new = parse_units(read(path), ns, typ)
+        if not new:
+            errs.append(f"{path}: namespace {ns} has no `constexpr {typ} Name = N;` lines")
+        old = at(root, ref, path)
+        errs += check_units(parse_units(old, ns, typ) if old else None, new, ns)
     for path, name in ENUMS:
         new = parse_enum(read(path), name)
         if new is None:
@@ -139,6 +145,8 @@ def self_test():
         ("units: reused", check_units(None, u("constexpr UnitId A = 1;\nconstexpr UnitId B = 1;")), True),
         ("units: zero", check_units(None, u("constexpr UnitId A = 0;")), True),
         ("units: not rising", check_units(None, u("constexpr UnitId A = 2;\nconstexpr UnitId B = 1;")), True),
+        ("purposes: renumbered", check_units(parse_units("namespace purpose { constexpr uint8_t P = 1; }", "purpose", "uint8_t"),
+                                             parse_units("namespace purpose { constexpr uint8_t P = 2; }", "purpose", "uint8_t"), "purpose"), True),
         ("enum: append", check_prefix(["A", "B"], parse_enum("enum class K { A, B, C, Count };", "K"), "K"), False),
         ("enum: insert", check_prefix(["A", "B"], parse_enum("enum class K { A, X, B, Count };", "K"), "K"), True),
         ("enum: rename", check_prefix(["A", "B"], parse_enum("enum class K { A, C };", "K"), "K"), True),

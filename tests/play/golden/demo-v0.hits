@@ -1,4 +1,4 @@
-# tests/play golden for scripts/demo-v0.play: (tick lane vel rank), ticks at step resolution until S05. Regenerate: DBOY_UPDATE_GOLDEN=1 tests/build/play/play_test
+# tests/play golden for scripts/demo-v0.play: (tick lane vel rank), ticks from the tick clock. Regenerate: DBOY_UPDATE_GOLDEN=1 tests/build/play/play_test
 project demo-v0 seed 1 bars 32 bpm 116
 hits 786
 0 0 79 0

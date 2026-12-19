@@ -26,7 +26,8 @@ struct NoteEvent {
     Origin   origin;
     uint8_t  ratchet;   // count, from the step (design L2); 1 = plain
     uint8_t  slot;      // the world slot for Origin::World, else 0
-    uint8_t  pad[1];
+    int8_t   detune;    // cents, a per-hit pitch offset the engine latches in start() (design L22 DRIFT); 0 = none.
+                        // Engines honour it from the C3 freeze (S11); until then it is ignored.
 };
 static_assert(sizeof(NoteEvent) == 16, "C1: a note event is 16 bytes");
 

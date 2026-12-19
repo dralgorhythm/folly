@@ -18,8 +18,8 @@
 // target puts every event in the same block. Events apply at the start of their
 // block, in file order, before the audio of that block: the board's key interrupt (S07) stamps the same record.
 //
-// The hit list is at step resolution until the tick clock (S05, #129) lands: a hit's tick is its unswung 16th since PLAY times kTicksPerStep. Swing
-// (at most half a step) and strums stay inside their step. Sample positions are never compared across targets (C1 rule 1).
+// A hit's tick is the sequencer's own (NoteStart::tick, from the tick clock, S05): unswung musical time since PLAY, so an arpeggio's notes fall
+// on their sub-steps; a strum's notes share their step's tick (the spread is in ms). Sample positions are never compared across targets (C1 rule 1).
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -179,8 +179,6 @@ inline bool parseScript(const std::string& text, const std::string& name, Script
 struct HitRecorder : app::NoteSink {
     std::vector<Hit> hits;
     std::vector<std::string> problems;
-    uint64_t blockStart = 0, playStart = 0;
-    int bpm = 120;
     int32_t nextHandle = 0;
     std::vector<uint8_t> open;   // a handle's note is sounding
     bool probing = false;        // a race probe: check, record nothing, start nothing that lives on
@@ -196,11 +194,8 @@ struct HitRecorder : app::NoteSink {
         if (n.sampler ? (n.pitch < -48 || n.pitch > 48) : n.pitch < 0) problem("pitch " + std::to_string(n.pitch));
         if (n.nLocks > app::kLocksPerStep) problem("a note with " + std::to_string(n.nLocks) + " locks");
         if (probing) { ++probeOns; return -1; }   // (no end is queued for it: the probe's sequencer is thrown away)
-        const uint64_t s = blockStart + (uint64_t)offset - playStart;
-        // the 16th it falls in, unswung: floor((s + 1) / (rate * 60 / (bpm * 4))) in integers (+1: a step's own start rounds down to its sample)
-        const uint64_t step = (s + 1) * (uint64_t)bpm * 4 / ((uint64_t)kRate * 60);
         const int vel = (int)lroundf(n.vel01 * 127.0f);   // (no a*b+c for a compiler to fuse: host builds with FMA, WASM has none)
-        hits.push_back({(uint32_t)(step * kTicksPerStep), n.lane, (uint8_t)(vel < 1 ? 1 : vel > 127 ? 127 : vel), 0});
+        hits.push_back({n.tick, n.lane, (uint8_t)(vel < 1 ? 1 : vel > 127 ? 127 : vel), 0});
         open.push_back(1);
         return nextHandle++;
     }
@@ -250,7 +245,6 @@ struct Runner {
         ui = new app::Ui(*pj, tp, *lib, sv);
         seq = new app::Sequencer(*pj, tp, rec);
         seq->setSampleRate(kRate);
-        rec.bpm = pj->bpm;
     }
     ~Runner() { delete seq; delete ui; delete lib; delete pj; }
 
@@ -290,7 +284,6 @@ struct Runner {
     void run(const Script& s) {
         const uint32_t end = s.end;   // bar 0 (the pre-roll) to the end of bar `bars`
         size_t next = 0;
-        bool playing = false;
         for (uint32_t b = 0; b < end; ++b) {
             sv.now = msOf(b);   // the one clock (contracts 4b): derived from the block count
             auto work = [&]() {
@@ -299,15 +292,11 @@ struct Runner {
             };
             eventsDue = next < s.ev.size() && s.ev[next].block == b;
             if (around) around(*this, work); else work();
-            rec.blockStart = (uint64_t)b * kBlock;
-            if (tp.playing && !playing) rec.playStart = rec.blockStart;   // PLAY: the sequencer's first step falls on this block's start
-            playing = tp.playing;
             seq->process(kBlock, sv.now);
         }
         // the run is over: STOP, and let every gate finish (a sounding note must end)
         tp.playing = 0;
         for (uint32_t b = end; b < end + (uint32_t)(kRate * 4 / kBlock) && rec.sounding(); ++b) {
-            rec.blockStart = (uint64_t)b * kBlock;
             seq->process(kBlock, msOf(b));
         }
         if (rec.sounding()) errors.push_back(std::to_string(rec.sounding()) + " notes still sounding 4 s after STOP");
@@ -315,7 +304,7 @@ struct Runner {
 
     // The golden text: what both targets must print, byte for byte
     std::string report(const Script& s) const {
-        std::string o = "# tests/play golden for scripts/" + s.name + ".play: (tick lane vel rank), ticks at step resolution until S05. Regenerate: DBOY_UPDATE_GOLDEN=1 tests/build/play/play_test\n";
+        std::string o = "# tests/play golden for scripts/" + s.name + ".play: (tick lane vel rank), ticks from the tick clock. Regenerate: DBOY_UPDATE_GOLDEN=1 tests/build/play/play_test\n";
         char line[96];
         snprintf(line, sizeof line, "project %s seed %u bars %d bpm %d\n", s.project.c_str(), s.seed, s.bars, pj->bpm);
         o += line;
