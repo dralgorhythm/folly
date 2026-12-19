@@ -69,6 +69,7 @@ void Input::init() {
         uint16_t s;
         if (good && readPad(p, s)) state_[p] = s;   // what is held at power-on is not a press
         pending_[p] = 0;
+        stamp_[p].take(0);   // an edge seen before init (MX_GPIO_Init unmasks the EXTI lines first) is not a wait to measure
     }
     static GPIO_TypeDef* const kAPort[8] = {ENCO_0A_GPIO_Port, ENCO_1A_GPIO_Port, ENCO_2A_GPIO_Port, ENCO_3A_GPIO_Port,
                                             ENCO_4A_GPIO_Port, ENCO_5A_GPIO_Port, ENCO_6A_GPIO_Port, ENCO_7A_GPIO_Port};
