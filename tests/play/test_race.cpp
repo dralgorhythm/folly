@@ -43,7 +43,7 @@ int main() {
     for (const std::string& file : scripts) {
         std::string text, err;
         play::Script s;
-        if (!play::readFile(dir + "/scripts/" + file, text) || !play::parseScript(text, file, s, err, play::factoryBpm)) { printf("FAIL %s: %s\n", file.c_str(), err.c_str()); ++fails; continue; }
+        if (!play::readFile(dir + "/scripts/" + file, text) || !play::parseScript(text, file, s, err)) { printf("FAIL %s: %s\n", file.c_str(), err.c_str()); ++fails; continue; }
         play::Runner r(s);
         // the states the interrupt could see: checkpoints taken at the start and end of the block's main-loop work and at each AudioHold edge.
         // Between two checkpoints the stores are probed word by word, except inside a hold, where the interrupt waits and sees none of them.

@@ -5,14 +5,17 @@
 //
 // A script (tests/play/scripts/*.play) is text, one record a line, `#` to the end of a line is a comment:
 //   project N                 factory project N (app/FactoryProjects.cpp; 0 is DEMO). Default 0
+//   project NAME              a project by name: a row of kProjects below (a demo that is not on the factory list)
 //   seed N                    the run's seed: HostServices' dice. Default 1
-//   bars N                    how long the run is, from boot. Default 8
+//   bars N                    the run ends with bar N (after the pre-roll, bar 0). Default 8
 //   BAR.BEAT.TICK key NAME down|up|tap      a panel key (kKeyNames below; tap = down and up in the same block)
 //   BAR.BEAT.TICK lane N down|up|tap        a layer (lane) key, 1..kLanes as the panel prints it
 //   BAR.BEAT.TICK turn ENC DELTA            encoder ENC (0-based) by DELTA detents
 //   BAR.BEAT.TICK shot NAME                 the screen's hash at that point (after the main loop's work of that block)
-// BAR and BEAT count from 1, TICK from 0 (cap::kTicksPerStep a 16th, so 96 a beat), all at the project's tempo from boot, unswung. A time becomes
-// an audio block (I2S_BLOCK_SIZE frames) with integer maths, so every target puts every event in the same block. Events apply at the start of their
+// BAR and BEAT count from 1, TICK from 0 (cap::kTicksPerStep a 16th, so 96 a beat), all at the project's tempo from boot, unswung. Bar 0 is the
+// pre-roll: the run boots at 0.1.0, so set-up goes in bar 0 and PLAY at 1.1.0 makes the script's bar 1 the music's. The run ends with bar `bars`. A time becomes
+// an audio block (I2S_BLOCK_SIZE frames) with integer maths, counted from the last PLAY (so a bar line lands with that bar's step), and every
+// target puts every event in the same block. Events apply at the start of their
 // block, in file order, before the audio of that block: the board's key interrupt (S07) stamps the same record.
 //
 // The hit list is at step resolution until the tick clock (S05, #129) lands: a hit's tick is its unswung 16th since PLAY times kTicksPerStep. Swing
@@ -62,10 +65,12 @@ struct Event {
 
 struct Script {
     std::string name;
-    int project = 0;
+    std::string project = "0";                      // as written: a factory index or a kProjects name
+    std::function<void(app::Project&)> build;        // makes it
     uint32_t seed = 1;
     int bars = 8;
     std::vector<Event> ev;
+    uint32_t end = 0;   // the first block after the run: the end of bar `bars`, counted like the events (parseScript)
 };
 
 struct Hit {
@@ -73,13 +78,30 @@ struct Hit {
     uint8_t lane, vel, rank;
 };
 
-// the tick (from boot, at `bpm`, unswung) to its audio block, in integers
-inline uint32_t blockOf(uint64_t tick, int bpm) { return (uint32_t)(tick * kRate * 60 / ((uint64_t)bpm * kTicksPerBeat) / kBlock); }
+// Projects a script may name. Append a row for a demo that is compiled in but not on the factory list.
+struct NamedProject { const char* name; void (*build)(app::Project&); };
+inline const NamedProject kProjects[] = {
+    {"new", app::makeNewProject},   // what the Drumboy boots with when it has no save
+};
 
-// Parses `text` into `out`. `bpm` is the project's tempo (the script's times are in it). False with `err` set on the first bad line.
-inline bool parseScript(const std::string& text, const std::string& name, Script& out, std::string& err, int (*bpmOf)(int project)) {
+inline std::function<void(app::Project&)> projectBuilder(const std::string& p) {
+    for (const NamedProject& n : kProjects) if (p == n.name) return n.build;
+    char* end = nullptr;
+    const long i = strtol(p.c_str(), &end, 10);
+    if (end && !*end && !p.empty() && i >= 0 && i < app::kFactoryProjects) return [i](app::Project& pj) { app::makeFactoryProject((int)i, pj); };
+    return nullptr;
+}
+
+// a tick (unswung, at `bpm`) to its audio block, counted from an anchor (tick, sample), in integers
+inline uint32_t blockAt(uint64_t tick, uint64_t anchorTick, uint64_t anchorSample, int bpm) {
+    return (uint32_t)((anchorSample + (tick - anchorTick) * kRate * 60 / ((uint64_t)bpm * kTicksPerBeat)) / kBlock);
+}
+
+// Parses `text` into `out` (times in the tempo of the project it names). False with `err` set on the first bad line.
+inline bool parseScript(const std::string& text, const std::string& name, Script& out, std::string& err) {
     out = Script{};
     out.name = name;
+    out.build = projectBuilder(out.project);
     struct Raw { uint64_t tick; Event e; };
     std::vector<Raw> raw;
     int lineNo = 0;
@@ -96,13 +118,13 @@ inline bool parseScript(const std::string& text, const std::string& name, Script
         const int n = sscanf(line.c_str(), "%63s %63s %63s %63s", a, b, c, d);
         if (n <= 0) continue;
         auto bad = [&](const char* why) { err = name + ":" + std::to_string(lineNo) + ": " + why; return false; };
-        if (!strcmp(a, "project") && n == 2) { out.project = atoi(b); if (out.project < 0 || out.project >= app::kFactoryProjects) return bad("no such factory project"); continue; }
+        if (!strcmp(a, "project") && n == 2) { out.project = b; out.build = projectBuilder(b); if (!out.build) return bad("no such project: a factory index or a name in kProjects"); continue; }
         if (!strcmp(a, "seed") && n == 2) { out.seed = (uint32_t)strtoul(b, nullptr, 0); continue; }
         if (!strcmp(a, "bars") && n == 2) { out.bars = atoi(b); if (out.bars < 1 || out.bars > 1024) return bad("bars is 1..1024"); continue; }
         int bar = 0, beat = 0, tk = 0;
-        if (sscanf(a, "%d.%d.%d", &bar, &beat, &tk) != 3 || bar < 1 || beat < 1 || beat > 4 || tk < 0 || tk >= kTicksPerBeat) return bad("expected BAR.BEAT.TICK (BEAT 1..4, TICK 0..95) or project/seed/bars");
+        if (sscanf(a, "%d.%d.%d", &bar, &beat, &tk) != 3 || bar < 0 || beat < 1 || beat > 4 || tk < 0 || tk >= kTicksPerBeat) return bad("expected BAR.BEAT.TICK (BEAT 1..4, TICK 0..95) or project/seed/bars");
         Raw r;
-        r.tick = (uint64_t)(bar - 1) * kTicksPerBar + (uint64_t)(beat - 1) * kTicksPerBeat + (uint64_t)tk;
+        r.tick = (uint64_t)bar * kTicksPerBar + (uint64_t)(beat - 1) * kTicksPerBeat + (uint64_t)tk;
         r.e = Event{0, 0, 0, 0, "", lineNo};
         if (!strcmp(b, "shot") && n == 3) {
             r.e.kind = Shot;
@@ -130,23 +152,25 @@ inline bool parseScript(const std::string& text, const std::string& name, Script
             return bad("expected key, lane, turn or shot");
         }
     }
-    const int bpm = bpmOf(out.project);
+    static app::Project scratch;   // (the tempo the times are in)
+    out.build(scratch);
+    const int bpm = scratch.bpm;
     uint64_t last = 0;
+    // A time after a PLAY counts from that PLAY's block, where the sequencer's first step falls: an event on a bar line then lands in the block of
+    // that bar's step and applies before it, whatever the rounding of the bar's length to blocks.
+    uint64_t anchorTick = 0, anchorSample = 0;
     for (const Raw& r : raw) {
         if (r.tick < last) { err = name + ":" + std::to_string(r.e.line) + ": events must be in time order"; return false; }
         last = r.tick;
-        if (r.tick >= (uint64_t)out.bars * kTicksPerBar) { err = name + ":" + std::to_string(r.e.line) + ": after the end of the run (bars)"; return false; }
+        if (r.tick >= (uint64_t)(out.bars + 1) * kTicksPerBar) { err = name + ":" + std::to_string(r.e.line) + ": after the end of the run (bars)"; return false; }
         Event e = r.e;
-        e.block = blockOf(r.tick, bpm);
+        e.block = blockAt(r.tick, anchorTick, anchorSample, bpm);
+        if (e.kind == KeyDown && e.id == (uint8_t)app::Key::Play) { anchorTick = r.tick; anchorSample = (uint64_t)e.block * kBlock; }
         out.ev.push_back(e);
     }
+    const uint64_t endTick = (uint64_t)(out.bars + 1) * kTicksPerBar;   // (the end of bar `bars`: blocks before the block of its next bar's first step)
+    out.end = blockAt(endTick, anchorTick, anchorSample, bpm);
     return true;
-}
-
-inline int factoryBpm(int project) {
-    static app::Project pj;
-    app::makeFactoryProject(project, pj);
-    return pj.bpm;
 }
 
 // The sequencer's notes, kept as hits. Also checks what any block may hand the instrument (the race harness reads `problems`).
@@ -217,7 +241,7 @@ struct Runner {
     bool eventsDue = false;   // this block's main-loop work applies script events (for `around`)
 
     explicit Runner(const Script& s) {
-        app::makeFactoryProject(s.project, *pj);
+        s.build(*pj);
         app::buildFactorySamples(*lib, store.data(), store.size());
         sv.seed = s.seed ? s.seed : 1;
         sv.now = 0;
@@ -261,7 +285,7 @@ struct Runner {
     uint32_t msOf(uint64_t block) const { return (uint32_t)(block * kBlock * 1000 / kRate); }
 
     void run(const Script& s) {
-        const uint32_t end = blockOf((uint64_t)s.bars * kTicksPerBar, pj->bpm);
+        const uint32_t end = s.end;   // bar 0 (the pre-roll) to the end of bar `bars`
         size_t next = 0;
         bool playing = false;
         for (uint32_t b = 0; b < end; ++b) {
@@ -290,7 +314,7 @@ struct Runner {
     std::string report(const Script& s) const {
         std::string o = "# tests/play golden for scripts/" + s.name + ".play: (tick lane vel rank), ticks at step resolution until S05. Regenerate: DBOY_UPDATE_GOLDEN=1 tests/build/play/play_test\n";
         char line[96];
-        snprintf(line, sizeof line, "project %d seed %u bars %d bpm %d\n", s.project, s.seed, s.bars, pj->bpm);
+        snprintf(line, sizeof line, "project %s seed %u bars %d bpm %d\n", s.project.c_str(), s.seed, s.bars, pj->bpm);
         o += line;
         snprintf(line, sizeof line, "hits %zu\n", rec.hits.size());
         o += line;
@@ -320,7 +344,7 @@ inline std::string playFile(const std::string& path) {
     std::string name = path.substr(path.find_last_of('/') + 1);
     if (name.size() > 5 && name.compare(name.size() - 5, 5, ".play") == 0) name.resize(name.size() - 5);
     Script s;
-    if (!parseScript(text, name, s, err, factoryBpm)) return "error " + err + "\n";
+    if (!parseScript(text, name, s, err)) return "error " + err + "\n";
     Runner r(s);
     r.run(s);
     return r.report(s);
