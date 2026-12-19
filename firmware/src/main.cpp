@@ -84,9 +84,10 @@ static app::Ui* ui = nullptr;
 // The most time one main-loop pass gives the display, in µs (at least one 20-row strip goes per pass), so a full redraw (52-80 ms on the board,
 // K0) no longer holds the keys and knobs that long: between passes the loop reads and delivers input as usual (the display list stays as it
 // is until the frame is out, and the next frame shows what the input changed). 4 ms: a steady frame in about two passes, a key waits at most
-// about 5 ms. 0: a whole frame in one pass, as before S06. A variable, so a board session can A/B it in one build (docs/BOARD_TESTING.md, K1).
+// about 5 ms. 0: a whole frame in one pass, as before S06. STAGED: the default stays 0 until the K1 row (docs/BOARD_TESTING.md) passes with
+// 4000, then a one-line PR flips it. A variable, so a board session sets it per run in one build.
 #ifndef DBOY_LCD_PASS_US
-#define DBOY_LCD_PASS_US 4000
+#define DBOY_LCD_PASS_US 0
 #endif
 uint32_t gLcdPassUs = DBOY_LCD_PASS_US;
 alignas(8) static uint8_t frameArena[64 * 1024];   // one frame's display list (the busiest screen peaked at ~15 KB, 2026-12-18)
