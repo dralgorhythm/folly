@@ -25,7 +25,8 @@ concurrency:
 
 permissions:
   contents: read
-  actions: read   # tools/ci_minutes.py reads past runs' job timings for the slice report
+  actions: read         # tools/ci_minutes.py reads past runs' job timings for the slice report
+  pull-requests: read   # ... and the merged PRs it sums them for
 
 env:
   # Caches are written by main (push and nightly) only; PRs read main's, so ten streams don't evict each other.
@@ -203,8 +204,10 @@ jobs:
         if: github.event_name == 'pull_request'
         id: base-link
         with:
-          path: base-link.log
-          key: arm-link-${{ steps.base.outputs.sha }}
+          path: |
+            base-link.log
+            base-link.map
+          key: arm-link-map-${{ steps.base.outputs.sha }}
       - name: Build the base
         if: github.event_name == 'pull_request' && steps.base-link.outputs.cache-hit != 'true'
         shell: bash
@@ -214,6 +217,7 @@ jobs:
           git worktree add ../base HEAD^1
           cmake -S ../base/firmware -B ../base/firmware/build
           cmake --build ../base/firmware/build -j"$(nproc)" 2>&1 | tee base-link.log
+          cp ../base/firmware/build/*.map base-link.map   # memory per owner, against the base (tools/mem_owners.py)
       # The memory ratchet and the kernels' instructions per block under QEMU (+3% over docs/LEDGER.md fails), as the T2 slice report.
       - name: Memory ratchet, kernel instructions, slice report (T2)
         if: github.event_name == 'pull_request'
@@ -250,12 +254,21 @@ jobs:
         with:
           version: 7.0.5   # pinned so the cached SDK is the one that builds; bump it deliberately
           actions-cache-folder: emsdk-cache
+      # The world and engine kernels in WASM (tests/kernels.cmake, under node): the host's own tests and goldens, so a world's hit list or an
+      # engine's render that differs from the host fails here. A few seconds; first, so a divergence fails before the slow steps.
+      - name: World and engine kernels in WASM against the host's goldens
+        if: needs.changes.outputs.wasm == 'true'
+        run: |
+          emcmake cmake -S tests -B build-kernels
+          cmake --build build-kernels -j"$(nproc)"
+          ctest --test-dir build-kernels --output-on-failure
       - name: Build the WASM engine
         run: |
           emcmake cmake -S web -B build-web
           cmake --build build-web -j"$(nproc)"
       - name: Build the host helpers the web tests drive
-        if: needs.changes.outputs.wasm == 'true'
+        # link.mjs (T3) and site.mjs's editor checks (T4) both drive them, and either tier can run without the other
+        if: needs.changes.outputs.wasm == 'true' || needs.changes.outputs.browser == 'true'
         run: |
           cmake -S tests -B tests/build
           cmake --build tests/build --target link_bridge preset_accept -j"$(nproc)"

@@ -15,6 +15,20 @@ endif()
 
 # Hardware-independent firmware code, tested on the host. Run: ctest --test-dir build
 enable_testing()
+
+# The DSP fork's headers and the build it is configured for: fw_dsp and fw_dsp_exact below, and the engines (kernels.cmake), which use its headers only.
+set(FORK_DSP ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/dsp)
+add_library(fw_dsp_config INTERFACE)
+target_include_directories(fw_dsp_config INTERFACE "${FORK_DSP}/include" "${FORK_DSP}/thirdparty/plaits")
+target_compile_definitions(fw_dsp_config INTERFACE NEMESIS_FORK_EXACT=1 NEMESIS_FORK_APPROX=1 NEMESIS_FORK_MAX_VOICES=8 DSP_IS_FORK=1)
+
+# Under emcmake: only the kernel folders, the same sources and goldens as the host, run by ctest under node (the toolchain's emulator).
+# CI's WASM tier (T3) runs this: a world's hit list or an engine's render that differs from the host's goldens fails there.
+#   emcmake cmake -S tests -B build-kernels && cmake --build build-kernels && ctest --test-dir build-kernels --output-on-failure
+if(EMSCRIPTEN)
+    include(kernels.cmake)
+    return()
+endif()
 add_compile_definitions(DBOY_PRESET_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../content/presets"
     DBOY_PRESET_MORE="${CMAKE_CURRENT_SOURCE_DIR}/../content/presets2:${CMAKE_CURRENT_SOURCE_DIR}/../content/synthwave:${CMAKE_CURRENT_SOURCE_DIR}/../content/techno:${CMAKE_CURRENT_SOURCE_DIR}/../content/synthpop:${CMAKE_CURRENT_SOURCE_DIR}/../content/trance:${CMAKE_CURRENT_SOURCE_DIR}/../content/ebm:${CMAKE_CURRENT_SOURCE_DIR}/../content/royksopp:${CMAKE_CURRENT_SOURCE_DIR}/../content/delerium:${CMAKE_CURRENT_SOURCE_DIR}/../content/voice")   # the library the tests load: content/presets and the folders the card is also given (tests/app/PresetHost.h)
 add_executable(midi_test midi/test_midi.cpp)
@@ -209,12 +223,10 @@ target_compile_options(render_boot PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
 # The whole instrument on the host: the CATHODE fork with the firmware's optimizations and 8-voice pool, in double (clang cannot build the
 # float variant; bench/ checks float with GCC), the sampler, the sequencer. render_song plays a project into a WAV file.
-set(FORK_DSP ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/dsp)
 file(GLOB FW_DSP_SRCS CONFIGURE_DEPENDS "${FORK_DSP}/src/*.cpp")
 file(GLOB_RECURSE FW_DSP_PLAITS CONFIGURE_DEPENDS "${FORK_DSP}/thirdparty/plaits/*.cc")
 add_library(fw_dsp STATIC ${FW_DSP_SRCS} ${FW_DSP_PLAITS})
-target_include_directories(fw_dsp PUBLIC "${FORK_DSP}/include" "${FORK_DSP}/thirdparty/plaits")
-target_compile_definitions(fw_dsp PUBLIC NEMESIS_FORK_EXACT=1 NEMESIS_FORK_APPROX=1 NEMESIS_FORK_MAX_VOICES=8 DSP_IS_FORK=1)
+target_link_libraries(fw_dsp PUBLIC fw_dsp_config)
 set_source_files_properties(${FW_DSP_PLAITS} PROPERTIES COMPILE_OPTIONS -w)
 
 add_executable(render_song app/render_song.cpp
@@ -296,8 +308,7 @@ set(AUDIO_GOLDEN_SRCS audio/test_audio_golden.cpp ../firmware/src/lean/LeanPart.
     ../firmware/src/audio/PatchMap.cpp ../firmware/src/audio/WaveStore.cpp ../firmware/src/audio/Sampler.cpp ../firmware/src/audio/Instrument.cpp
     ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp)
 add_library(fw_dsp_exact STATIC ${FW_DSP_SRCS} ${FW_DSP_PLAITS})
-target_include_directories(fw_dsp_exact PUBLIC "${FORK_DSP}/include" "${FORK_DSP}/thirdparty/plaits")
-target_compile_definitions(fw_dsp_exact PUBLIC NEMESIS_FORK_EXACT=1 NEMESIS_FORK_APPROX=1 NEMESIS_FORK_MAX_VOICES=8 DSP_IS_FORK=1)
+target_link_libraries(fw_dsp_exact PUBLIC fw_dsp_config)
 target_compile_options(fw_dsp_exact PRIVATE -ffp-contract=off)
 foreach(_g audio_golden audio_golden_fw)
     add_executable(${_g}_test ${AUDIO_GOLDEN_SRCS})
@@ -311,31 +322,22 @@ target_compile_options(audio_golden_test PRIVATE -ffp-contract=off)
 target_link_libraries(audio_golden_test PRIVATE fw_dsp_exact)
 target_compile_definitions(audio_golden_fw_test PRIVATE DBOY_AUDIO_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/audio/golden/fw" DBOY_AUDIO_GOLDEN_TOL="60")
 target_link_libraries(audio_golden_fw_test PRIVATE fw_dsp)
+# The exact tier for engines and COLOUR (tests/engines/exact_engines.cpp, audit A1-F2): the engine sources built again with -ffp-contract=off
+# and -O2 whatever the build type, hashed bit for bit (tests/engines/golden/exact.txt). Host x86-64 and one g++/glibc only, as audio_golden;
+# the toleranced WAV goldens (engines_test_drum) stay the cross-target gate.
+file(GLOB _engine_srcs CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/core/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/engines/*.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/gfx/Canvas.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/gfx/fonts/Fonts.cpp)
+add_executable(engine_exact_test engines/exact_engines.cpp ${_engine_srcs})
+target_include_directories(engine_exact_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engines ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(engine_exact_test PRIVATE -O2 -ffp-contract=off -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(engine_exact_test PRIVATE fw_dsp_exact)
+add_test(NAME engine_exact COMMAND engine_exact_test)
 
-# The redesign's folders (firmware/src/core, worlds, engines): every tests/<folder>/test_*.cpp is its own test, built
-# with core's sources and its own folder's, so a new world or engine adds files in its folders and touches no CMake.
-foreach(_dir core worlds engines)
-    file(GLOB _srcs CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/core/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/${_dir}/*.cpp)
-    if(_dir STREQUAL "worlds" OR _dir STREQUAL "engines")   # a world's face and an engine's live graph draw through gfx::Canvas
-        list(APPEND _srcs ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/gfx/Canvas.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/gfx/fonts/Fonts.cpp)
-    endif()
-    list(REMOVE_DUPLICATES _srcs)
-    file(GLOB _tests CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/${_dir}/test_*.cpp)
-    foreach(_t ${_tests})
-        get_filename_component(_n ${_t} NAME_WE)
-        set(_exe ${_dir}_${_n})
-        add_executable(${_exe} ${_t} ${_srcs})
-        target_include_directories(${_exe} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
-        target_compile_definitions(${_exe} PRIVATE DBOY_CORE_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/core/fixtures")
-        target_compile_options(${_exe} PRIVATE -Wall -Wextra -Wno-unused-parameter)
-        if(_dir STREQUAL "engines")
-            target_link_libraries(${_exe} PRIVATE fw_dsp)
-        endif()
-        add_test(NAME ${_exe} COMMAND ${_exe})
-    endforeach()
-endforeach()
+include(kernels.cmake)   # firmware/src/core, worlds, engines: one test per tests/<folder>/test_*.cpp, also built for WASM
 # The append-only id check (tests/core/check_ids.py): its rules on built-in cases, then every committed id list held to main's.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
+# CI's docs rule (tools/ci_changes.py): the ledger and manifest count as host inputs, other docs don't.
+add_test(NAME ci_changes_rules COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../tools/ci_changes.py --self-test)
 add_test(NAME core_id_rules COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/core/check_ids.py --self-test)
 add_test(NAME core_id_lists COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/core/check_ids.py ${CMAKE_CURRENT_SOURCE_DIR}/..)
 

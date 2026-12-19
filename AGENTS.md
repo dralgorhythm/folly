@@ -43,7 +43,8 @@ ideas in the browser (seconds), then confirm on ARM.
 4. **Audio never drops.** Worst-case render budget ≤ 70% of the sample period
    (44.1 kHz: 8,730 cycles = 15.9 µs/sample at 550 MHz). The redesign budgets in cost units
    (1 u = one plain lean voice): the governor's 85% line is 33 u at 550 MHz, ~31 u at 520
-   (`DBOY_CPU_520`, the default since K0); an average voice must stay at or under ~1.7 u (`embedded-perf`). No heap allocation in audio/render
+   (`DBOY_CPU_520`, the default since K0); an average voice must cost about 1.4 u or less (derived, estimate until K1/K3), excluding COLOUR
+   (~0.36 u per busy lane) and effects (5 u target): three separate budget lines (`embedded-perf`). No heap allocation in audio/render
    paths. Board-level rules (DMA reach, cache, NVIC, blocking I/O) are the Hard Hardware
    Contract in `docs/HARDWARE_AUDIT.md`.
 5. **Memory is tight in RAM, not flash.** On the release image RAM_D1 (AXI) is ~96% used;
