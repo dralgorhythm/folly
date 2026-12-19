@@ -13,10 +13,10 @@ void FxDelay::prepare(float sr) {
     sr_ = sr;
 #if FX_HALF_RATE
     const float coreSr = sr * 0.5f;   // (half the memory too)
-    decL_.reset();
-    decR_.reset();
-    upL_.reset();
-    upR_.reset();
+    decL_.prepare();
+    decR_.prepare();
+    upL_.prepare();
+    upR_.prepare();
     wl_ = wr_ = 0.0f;
 #else
     const float coreSr = sr;
@@ -61,10 +61,11 @@ float FxDelay::process(const float* inL, const float* inR, float* outL, float* o
     l_.setDelayMs(timeMs_ + wob - kHalfLatencyMs);
     r_.setDelayMs(timeMs_ * (1.0f - 0.25f * spread_) - wob - kHalfLatencyMs);
     float peak = 0.0f;
+    const bool steady = ret_.held();   // the return has landed: one number for the block (Smooth::held), bit for bit the same
     for (int i = 0; i < n; ++i) {
-        const float g = ret_.next();
+        const float g = steady ? ret_.cur : ret_.next();
 #if FX_HALF_RATE
-        float dl, dr;
+        float dl = 0.0f, dr = 0.0f;
         const bool fresh = decL_.push(inL[i], dl);
         decR_.push(inR[i], dr);
         if (fresh) {
@@ -78,9 +79,7 @@ float FxDelay::process(const float* inL, const float* inR, float* outL, float* o
         const float a = a0 * g, b = b0 * g;
         outL[i] = a;
         outR[i] = b;
-        const float x = a0 < 0 ? -a0 : a0, y = b0 < 0 ? -b0 : b0;
-        if (x > peak) peak = x;
-        if (y > peak) peak = y;
+        peak = fmaxf(peak, fmaxf(fabsf(a0), fabsf(b0)));   // (VMAXNM: a NaN is passed over, as a compare was)
     }
     return peak;
 }
@@ -99,10 +98,10 @@ void FxDelay::reset() {
     l_.reset();
     r_.reset();
 #if FX_HALF_RATE
-    decL_.reset();
-    decR_.reset();
-    upL_.reset();
-    upR_.reset();
+    decL_.prepare();
+    decR_.prepare();
+    upL_.prepare();
+    upR_.prepare();
     wl_ = wr_ = 0.0f;
 #endif
     ret_.cur = 0.0f;

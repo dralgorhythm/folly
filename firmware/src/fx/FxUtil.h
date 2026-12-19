@@ -3,6 +3,8 @@
 
 #include <math.h>
 
+#include <vector>
+
 // Small helpers shared by the effect wrappers (docs/FX_ANALYSIS.md): the upstream classes do not smooth their mix or makeup, so every
 // level that a knob or a p-lock can move goes through a Smooth here; a step of any of them would click.
 namespace fx {
@@ -20,6 +22,12 @@ struct Smooth {
         return cur;
     }
     bool settled() const { return fabsf(tgt - cur) < 1e-5f; }
+    // next() would return cur, unchanged, and so would every call after it (the step has rounded away, or there is none): a loop may
+    // read cur once instead of stepping the smoother per sample, bit for bit the same. Asked with next() itself, so it rounds as next() does.
+    bool held() const {
+        Smooth t = *this;
+        return t.next() == cur;
+    }
 };
 
 // A one-pole low-pass coefficient for a corner at hz.
@@ -37,37 +45,60 @@ inline float lpCoef(float hz, float sr) {
 // once per full-rate sample; the decimator says when a half-rate sample is ready, the interpolator is told when a new one arrives.
 constexpr float kHalfBandOdd[8] = {0.31304553f, -0.09122481f, 0.04153670f, -0.01922764f, 0.00802032f, -0.00273444f, 0.00064225f, -0.00004963f};
 
+// The rings are written twice, at w and w + 32, so the filter reads one straight run of 32 with no wrap (a fixed offset per tap). The
+// arithmetic, and its order, is the masked ring's: the output is bit for bit the same. The doubled rings live on the heap (SDRAM on the
+// board, small enough to stay in the D-cache), allocated by prepare() at boot: inline they would add 1 KB to AXI SRAM, which is full.
+// One tap, a + h * s. Where the target fuses multiply-add (the M7, x86-64 with FMA), as the fused instruction itself: unrolled, the
+// compiler may otherwise fuse a different pair (0.5 * c[0] + h * s) and round differently from the loop the board has always run.
+inline float halfBandTap(float h, float s, float a) {
+#if defined(__ARM_FEATURE_FMA) || defined(__FMA__)
+    return __builtin_fmaf(h, s, a);
+#else
+    return a + h * s;
+#endif
+}
+
+constexpr int kHalfRing = 32;   // the filter's span (31 taps) rounded up to a power of two
 struct Decim2 {
-    float x[32] = {};
-    int pos = 0;
+    std::vector<float> ring;
+    int w = 0;   // where the next sample goes (0..31)
     bool phase = false;
-    void reset() { for (float& v : x) v = 0.0f; pos = 0; phase = false; }
+    void prepare() { ring.assign(2 * kHalfRing, 0.0f); w = 0; phase = false; }   // boot only: allocates
+    void reset() { for (float& v : ring) v = 0.0f; w = 0; phase = false; }
     // returns true on every second call, with the half-rate sample in `out`
     bool push(float in, float& out) {
-        x[pos & 31] = in;
-        ++pos;
+        float* const x = ring.data();
+        x[w] = in;
+        x[w + kHalfRing] = in;
+        const float* const c = x + w + kHalfRing - 15;   // the centre of the filter: 15 behind the newest
+        w = (w + 1) & (kHalfRing - 1);
         phase = !phase;
         if (!phase) return false;   // (the first of each pair only stores)
-        const int c = pos - 1 - 15;   // the centre of the filter: 15 behind the newest
-        float a = 0.5f * x[c & 31];
-        for (int j = 0; j < 8; ++j) a += kHalfBandOdd[j] * (x[(c + 2 * j + 1) & 31] + x[(c - 2 * j - 1) & 31]);
+        float a = 0.5f * c[0];
+#pragma GCC unroll 8   // (-O2 keeps the loop otherwise: a tap is then 4 instructions on the M7, not 7)
+        for (int j = 0; j < 8; ++j) a = halfBandTap(kHalfBandOdd[j], c[2 * j + 1] + c[-2 * j - 1], a);
         out = a;
         return true;
     }
 };
 
 struct Interp2 {
-    float u[32] = {};
-    int pos = 0;
-    void reset() { for (float& v : u) v = 0.0f; pos = 0; }
-    // call once per full-rate sample; `fresh` = a new half-rate sample `w` arrives now (every second call), else w is ignored
-    float push(bool fresh, float w) {
-        u[pos & 31] = fresh ? w : 0.0f;
-        ++pos;
-        const int c = pos - 1 - 15;   // the filter's centre
-        if (!fresh) return u[c & 31];   // the centre is a stuffed-in sample: the filter reduces to a copy of it (2 x h[0] = 1)
+    std::vector<float> ring;
+    int w = 0;
+    void prepare() { ring.assign(2 * kHalfRing, 0.0f); w = 0; }   // boot only: allocates
+    void reset() { for (float& v : ring) v = 0.0f; w = 0; }
+    // call once per full-rate sample; `fresh` = a new half-rate sample `in` arrives now (every second call), else in is ignored
+    float push(bool fresh, float in) {
+        float* const u = ring.data();
+        const float v = fresh ? in : 0.0f;
+        u[w] = v;
+        u[w + kHalfRing] = v;
+        const float* const c = u + w + kHalfRing - 15;   // the filter's centre
+        w = (w + 1) & (kHalfRing - 1);
+        if (!fresh) return c[0];   // the centre is a stuffed-in sample: the filter reduces to a copy of it (2 x h[0] = 1)
         float a = 0.0f;
-        for (int j = 0; j < 8; ++j) a += kHalfBandOdd[j] * (u[(c + 2 * j + 1) & 31] + u[(c - 2 * j - 1) & 31]);
+#pragma GCC unroll 8
+        for (int j = 0; j < 8; ++j) a = halfBandTap(kHalfBandOdd[j], c[2 * j + 1] + c[-2 * j - 1], a);
         return 2.0f * a;
     }
 };

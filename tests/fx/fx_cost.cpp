@@ -13,8 +13,17 @@
 #include <string>
 #include <vector>
 
+#ifndef FX_COST_ARM
+#define FX_COST_ARM 0
+#endif
+
 #include "app/FxParams.h"
 #include "fx/FxSection.h"
+
+#if FX_COST_ARM   // tests/fx/fx_cost_arm.sh: QEMU's SysTick under -icount shift=0 ticks once per 40 instructions (a 25 MHz clock, 1 ns each)
+static inline uint32_t ticks() { return *(volatile uint32_t*)0xE000E018; }
+static void startTicks() { *(volatile uint32_t*)0xE000E014 = 0xFFFFFF; *(volatile uint32_t*)0xE000E018 = 0; *(volatile uint32_t*)0xE000E010 = 5; }
+#endif
 
 namespace {
 constexpr float kSr = 44100.0f;
@@ -77,14 +86,30 @@ int check(const std::vector<float>& lr) {
 }
 
 int main(int argc, char** argv) {
+#if FX_COST_ARM
+    const double seconds = FX_COST_SECONDS;   // (semihosting passes no arguments here)
+#ifdef FX_COST_OUT
+    const char* outPath = FX_COST_OUT;   // fx_cost_arm.sh OUT.f32: the M7's own render, to compare two builds as the board computes them
+#else
+    const char* outPath = nullptr;
+#endif
+    const bool checking = false;
+#else
     const bool checking = argc > 1 && std::strcmp(argv[1], "--check") == 0;
     const double seconds = checking ? 3.0 : argc > 1 ? atof(argv[1]) : 10.0;
     const char* outPath = !checking && argc > 2 ? argv[2] : nullptr;
+#endif
     static fx::FxSection fxs;
+#if FX_COST_ARM
+    startTicks();
+#endif
     fxs.init(kSr);
     app::FxSettings s;
     app::defaultFx(s);
-    for (int p = 0; p < P; ++p) { s.send[p][0] = 40; s.send[p][1] = 40; }
+#ifndef FX_COST_SENDS
+#define FX_COST_SENDS 3   // bit 0 the delay, bit 1 the reverb: one effect alone splits the section's cost (fx_cost_arm.sh -DFX_COST_SENDS=1)
+#endif
+    for (int p = 0; p < P; ++p) { s.send[p][0] = (FX_COST_SENDS & 1) ? 40 : 0; s.send[p][1] = (FX_COST_SENDS & 2) ? 40 : 0; }
     fxs.apply(s, 140);
     const int step = (int)lround(60.0 / 140.0 / 4.0 * kSr);
     Hit hit[P];
@@ -101,18 +126,24 @@ int main(int argc, char** argv) {
     long clock = 0, next = 0;
     float outL[kBlock], outR[kBlock];
     for (long b = 0; b < blocks; ++b) {
-        if (b == (long)(kSr / kBlock)) { s.send[0][0] = 90; s.send[3][1] = 0; fxs.apply(s, 140); }
+        if (b == (long)(kSr / kBlock)) { s.send[0][0] = (FX_COST_SENDS & 1) ? 90 : 0; s.send[3][1] = 0; fxs.apply(s, 140); }
         for (int i = 0; i < kBlock; ++i, ++clock) {
             if (clock >= next) { for (Hit& h : hit) h.env = 0.5f; next += step; }
             for (int p = 0; p < P; ++p) { const float x = hit[p].next(); bl[p][i] = x; br[p][i] = 0.9f * x; }
         }
         for (int i = 0; i < kBlock; ++i) outL[i] = outR[i] = 0.0f;
+#if FX_COST_ARM
+        const uint32_t a = ticks();
+        fxs.process(pl, pr, gain, (1u << P) - 1, outL, outR, kBlock);
+        ns += (double)((a - ticks()) & 0xFFFFFF) * 40.0;   // instructions
+#else
         const auto a = std::chrono::steady_clock::now();
         fxs.process(pl, pr, gain, (1u << P) - 1, outL, outR, kBlock);
         ns += std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now() - a).count();
+#endif
         if (outPath || checking) for (int i = 0; i < kBlock; ++i) { out.push_back(outL[i]); out.push_back(outR[i]); }
     }
-    std::printf("fx_cost half_rate=%d %.1f s: %.2f ns/sample  delay %s reverb %s\n", FX_HALF_RATE, seconds, ns / ((double)blocks * kBlock),
+    std::printf("fx_cost half_rate=%d %.1f s: %.2f %s/sample  delay %s reverb %s\n", FX_HALF_RATE, seconds, ns / ((double)blocks * kBlock), FX_COST_ARM ? "M7 instructions" : "ns",
                 fxs.asleep(fx::FxSection::DELAY) ? "asleep" : "awake", fxs.asleep(fx::FxSection::REVERB) ? "asleep" : "awake");
     if (checking) return check(out);
     if (outPath) {
