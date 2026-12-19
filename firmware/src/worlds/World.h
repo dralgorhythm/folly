@@ -15,10 +15,23 @@
 //  3. State is plain data, <= cap::kWorldBytes, trivially copyable, no pointers: CYCLE and TEMP
 //     copy it with memcpy. Everything that decides the future is in it.
 //  4. Mischief is the world's only noise term. With mischief 0 the output is a function of
-//     (state, knobs, tick), so CYCLE loops exactly. Noise is drawn from rnd(seed, ...) by tick
-//     (core/Random.h), never from a stream.
+//     (state, knobs, tick, heard), so CYCLE loops exactly whenever its input loops. Noise is drawn
+//     from rnd(seed, ...) by tick (core/Random.h), never from a stream.
 //  5. A world never sees samples, seconds, BPM, Project, Energy or another world's state.
 //  6. draw() reads a copy the host published, never live state, and clamps every index it derives.
+//  7. A world that rolls keeps one channel's hits at least kMinHitGap apart: the host passes at most
+//     cap::kHitsPerChannelPerStep a step and drops the rest.
+//
+// The input bus (S09, the freeze). `heard` is this tick's hits of the one lane the slot follows, as
+// WorldHits (channel 0; vel, value and rank as the lane played them). The host never feeds a slot its
+// own proposals back, whatever lane they were tapped into: a world cannot hear itself.
+//
+// QUANTIZE lookahead. QUANTIZE may pull a hit earlier by at most half its grid, so the host runs a slot
+// lead(q, grid) = grid / 2 ticks ahead of the transport (0 with QUANTIZE off) and `tick` is world time.
+// `heard` is delivered in world time too: a hit the host knows `lead` ahead (steps, the other slot's
+// proposals) arrives on its own tick; a hit known only as it sounds (a key played live) arrives on the
+// next world tick, up to `lead` late, so its roll starts late by that and QUANTIZE pulls it back. A world
+// must not assume heard hits line up with the transport tick it is given.
 #pragma once
 #include <stdint.h>
 
@@ -36,6 +49,7 @@ using core::UnitId;
 using core::kTicksPerBar;
 using core::kTicksPerBeat;
 constexpr int kKnobs = cap::kWorldKnobs;   // knob order is append-only: at the freeze each becomes ParamId {unit, index}
+constexpr Tick kMinHitGap = cap::kTicksPerStep / cap::kHitsPerChannelPerStep;   // closest two hits of a channel that all pass
 
 // One proposed hit (design L4), on the tick the world was called for: the host stamps the tick.
 // Ranks: 0 is the most essential; Energy and DENSITY cut on it.
@@ -51,7 +65,7 @@ struct WorldIn {
     const uint8_t*  knobs;      // kKnobs values 0..127, latched at the step boundary
     uint8_t         mischief;   // 0..127, the world's ONLY noise term
     uint32_t        seed;
-    const WorldHit* heard;      // the input bus: this tick's hits of one chosen lane (null if none)
+    const WorldHit* heard;      // the input bus: this tick's hits of the followed lane, in world time (null if none)
     uint8_t         nHeard;
 };
 

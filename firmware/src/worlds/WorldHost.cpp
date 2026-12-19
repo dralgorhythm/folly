@@ -11,7 +11,7 @@ void start(Slot& s, const WorldDesc* d, uint32_t seed, const uint8_t* knobs) {
     if (d) d->reset(s.state, seed, s.knobs);
 }
 
-int tick(Slot& s, Tick t, TimedHit* out, int cap) {
+int tick(Slot& s, Tick t, TimedHit* out, int cap, const WorldHit* heard, uint8_t nHeard) {
     if (!s.desc) return 0;
     const uint32_t bytes = s.desc->stateBytes;
     if (s.cycleBars && t % kTicksPerBar == 0) {
@@ -25,7 +25,7 @@ int tick(Slot& s, Tick t, TimedHit* out, int cap) {
     }
     WorldHit hits[cap::kWorldChannels * cap::kHitsPerChannelPerStep];
     WorldOut o{hits, (uint8_t)(cap::kWorldChannels * cap::kHitsPerChannelPerStep), 0, 0, {}};
-    const WorldIn in{t, s.knobs, s.mischief, s.seed, nullptr, 0};
+    const WorldIn in{t, s.knobs, s.mischief, s.seed, heard, heard ? nHeard : (uint8_t)0};
     s.desc->tick(s.state, in, o);
     memcpy(s.readings, o.readings, sizeof(s.readings));
     s.mischiefFired = o.mischiefFired;

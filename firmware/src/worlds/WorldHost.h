@@ -37,7 +37,11 @@ inline void setCycle(Slot& s, uint8_t bars) { s.cycleBars = bars; s.armed = fals
 // returns how many it added. On a cycle boundary the state is restored before the world runs.
 // At most cap::kHitsPerChannelPerStep hits per channel per step pass (that bound sizes the event
 // queue); when a tick's hits overflow it, the highest rank numbers are dropped first.
-int tick(Slot& s, Tick t, TimedHit* out, int cap);
+// `heard` is the input bus for this tick (see World.h): the followed lane's hits, never this slot's own.
+int tick(Slot& s, Tick t, TimedHit* out, int cap, const WorldHit* heard = nullptr, uint8_t nHeard = 0);
+
+// How far ahead of the transport the host runs a slot so QUANTIZE q toward `grid` never needs a past tick.
+inline Tick lead(uint8_t q, Tick grid) { return q && grid >= 2 ? grid / 2 : 0; }
 
 // Energy: a hit sounds when its rank is at most the level (0..3). Monotone in the level by construction.
 inline bool sounds(uint8_t rank, uint8_t energyLevel) { return rank <= energyLevel; }

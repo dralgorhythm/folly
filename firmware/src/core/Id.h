@@ -26,6 +26,7 @@ constexpr UnitId Transport = 10;  // world zero (S08)
 constexpr UnitId Fireflies = 11;  // world (S08)
 constexpr UnitId Drum   = 12;  // engines/Drum.cpp (S10; 10..11 are S08 #194)
 constexpr UnitId Colour = 13;  // engines/Colour.cpp, the shared COLOUR stage (S10)
+constexpr UnitId Aftershock = 14; // world (S09)
 }  // namespace unit
 
 }  // namespace core
