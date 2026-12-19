@@ -1413,7 +1413,8 @@ static void testFxCost() {
         if (st.action == cost::Action::AmpOff || st.action == cost::Action::AmpToClean) seenAmp = true;
     }
     ok(seenFx && seenAmp, "the ladder has steps for the shared effects and for the amp");
-    ok(firstFx >= 0 && firstOther >= 0 && firstFx < firstOther, "the effects are given up before any part's own options: " + std::to_string(firstFx) + " < " + std::to_string(firstOther));
+    // the shed order (cost/Degrade.h kShedOrder, design section 12.3): the parts' own detail before the shared effects
+    ok(firstFx >= 0 && firstOther >= 0 && firstOther < firstFx, "the parts' own options are given up before the effects: " + std::to_string(firstOther) + " < " + std::to_string(firstFx));
     Text t;
     for (int i = 0; i < lad.count; ++i) if (lad.steps[i].part == kSounds) { describeStep(t, lad.steps[i]); break; }
     ok(has(t.c_str(), "FX: reverb off"), std::string("the biggest saving first, named: ") + t.c_str());
@@ -1422,9 +1423,9 @@ static void testFxCost() {
     bool mono = true;
     for (int lv = 1; lv <= lad.count; ++lv) { const float e = effTotal(*pj, lad, lv); mono = mono && e <= prev + 1e-5f; prev = e; }
     ok(mono, "every step lowers the total (or leaves it)");
-    ok(effTotal(*pj, lad, lad.count) < voiceTotal(*pj) - 1.0f, "walked to the end the effects are gone and the voices are down");
+    ok(effTotal(*pj, lad, lad.count) < voiceTotal(*pj) - 1.0f, "walked to the end the sends are gone and the voices are down");
     const cost::PartDesc fx0 = degradedPart(*pj, kSounds, lad, lad.count);
-    ok(fx0.fx == 0, "at the bottom of the ladder no shared effect is left");
+    ok(fx0.fx == (cost::kFxDelay | cost::kFxComp), "at the bottom of the ladder only the delay and the compressor are left (never shed)");
     delete pj;
 }
 
