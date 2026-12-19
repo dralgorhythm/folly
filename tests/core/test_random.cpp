@@ -20,6 +20,8 @@ int main() {
     bool even = true;
     for (int b : bucket) even = even && b > n / 10 * 9 / 10 && b < n / 10 * 11 / 10;
     ok(even, "below(): draws over consecutive ticks spread evenly");
+    ok(nth(0x12345678U, 0) == 0x12345678U && nth(0x12345678U, 1) != nth(0x12345678U, 2), "nth(r, 0) is r; later draws differ");
+    ok(purpose::Probability != purpose::Arp && purpose::Probability != 0, "purposes are distinct and 0 is left for tests");
     ok(below(0, 100) == 0 && below(UINT32_MAX, 100) == 99, "below() covers 0..n-1");
     return done();
 }

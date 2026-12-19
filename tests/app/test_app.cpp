@@ -244,6 +244,76 @@ static void testSampler() {
     r.turn(4, -5); ok(!r.lane(7).st[2].hasLock(lockKey(PG_SMP, 0)) && r.val(4) == "LANE", "all the way down: back to the lane's sample");
 }
 
+// C1 (S05): the dice are counted, not streamed, and the queue is in musical time.
+struct ProbeLog {
+    std::vector<core::ProbeEvent> ev;
+    static void sink(void* ctx, const core::ProbeEvent& e) { static_cast<ProbeLog*>(ctx)->ev.push_back(e); }
+    int count(core::ProbeKind k, int lane, int why = -1) const {
+        int n = 0;
+        for (const auto& e : ev) n += e.kind == k && e.a == lane && (why < 0 || e.c == why);
+        return n;
+    }
+};
+
+static void testCounterDiceAndTicks() {
+    // every step of every lane at 50%: lane 4's hits are its own, whatever lane 3 does
+    auto run = [](bool muteLane3, ProbeLog* log, std::vector<uint64_t>& lane4) {
+        Rig r;
+        for (Lane& l : r.pj->patterns[0].lanes) for (Step& s : l.st) s.prob = 50;
+        r.lane(2).mute = muteLane3 ? 1 : 0;
+        if (log) r.seq->setProbe(&ProbeLog::sink, log);
+        r.tp.playing = 1; r.tp.gstep = -1; r.tp.pstep = 0;
+        r.run(4000);
+        for (auto& o : r.rec.ons) if (o.lane == 3) lane4.push_back(o.at);
+        return r.rec.ons.size();
+    };
+    std::vector<uint64_t> open, muted;
+    ProbeLog log;
+    const size_t all = run(false, nullptr, open), fewer = run(true, &log, muted);
+    ok(!open.empty() && fewer < all, "lane 3 muted plays fewer notes");
+    ok(open == muted, "muting lane 3 leaves lane 4's probability hits unchanged (" + std::to_string(open.size()) + " hits)");
+    const int hits = log.count(core::ProbeKind::Hit, 3), dropped = log.count(core::ProbeKind::Silenced, 3, (int)core::Why::Probability);
+    ok(hits > 0 && dropped > 0 && hits == (int)muted.size(), "the probe trace: lane 4's hits and its PROB drops, one record each");
+    ok(log.count(core::ProbeKind::Silenced, 2, (int)core::Why::Muted) > 0 && log.count(core::ProbeKind::Hit, 2) == 0, "a muted lane's hits are Silenced: Muted");
+
+    // two PLAYs draw other dice; reseed() (a render) gives the same run again
+    {
+        Rig r;
+        for (Step& s : r.lane(0).st) s.prob = 50;
+        auto play = [&]() {
+            r.rec.ons.clear(); r.tp.playing = 1; r.tp.playGen = r.tp.playGen + 1; r.tp.gstep = -1; r.tp.pstep = 0; r.run(3000);
+            std::vector<uint64_t> t; for (auto& o : r.rec.ons) if (o.lane == 0) t.push_back(o.at - r.rec.ons[0].at);
+            r.tp.playing = 0; r.run(2000);
+            return t;
+        };
+        r.seq->reseed(); const auto a = play();
+        const auto b = play();
+        r.seq->reseed(); const auto c = play();
+        ok(a != b && a == c, "each PLAY draws new dice; a reseeded run repeats");
+    }
+
+    // a tempo change re-times what is queued from the next step on: a long note started before it ends later at a slower tempo
+    {
+        Rig r;
+        for (Lane& l : r.pj->patterns[0].lanes) l.mute = 1;
+        Lane& a = r.lane(0);
+        a.mute = 0; a.eu = 0; a.n = 16; a.arp.mode = 0;
+        for (Step& s : a.st) s.ov = 0;
+        a.st[0].ov = 1; a.st[0].gate = 96; a.st[0].chord = 0; a.st[0].strum = 0; a.st[0].prob = 100;   // three steps long
+        r.pj->swing = 0; r.pj->bpm = 120;
+        const double L = 44100.0 * 60 / 120 / 4;
+        r.tp.playing = 1; r.tp.gstep = -1; r.tp.pstep = 0;
+        r.run(10);   // step 0 has started
+        r.pj->bpm = 60;   // from step 1 a step is twice as long
+        r.run(2000);
+        uint64_t on = 0, off = 0;
+        for (auto& o : r.rec.ons) if (o.lane == 0) { on = o.at; break; }
+        for (auto& f : r.rec.offs) if (f.part == a.part) { off = f.at; break; }
+        const double want = L + 2 * (2 * L);
+        ok(on == 0 && fabs((double)(off - on) - want) <= 1.0, "the gate follows the tempo from the step after the change: " + std::to_string(off - on) + " of " + std::to_string(want));
+    }
+}
+
 static void testChordsArpSequencer() {
     Rig r;
     // mute all but lane 1 and 8; lane 1 plays a minor chord on step 1, lane 8 a major chord
@@ -270,9 +340,10 @@ static void testChordsArpSequencer() {
     a.st[0].strum = 0; a.arp = {1, 3, 1, 50};
     r.tp.playing = 1; r.tp.gstep = -1; r.tp.pstep = 0; r.run(150);
     std::vector<Rec::On> ar; for (auto& o : r.rec.ons) if (o.lane == 0 && ar.size() < 4) ar.push_back(o);
-    const double sub = 44100.0 * 60 / r.pj->bpm / 4 / 4;
+    // (step 1 is even, so swing stretches it: the tick clock spreads the arp over the stretched step, C1)
+    const double sub = 44100.0 * 60 / r.pj->bpm / 4 / 4 * (1.0 + r.pj->swing / 100.0);
     ok(ar.size() == 4 && ar[1].at - ar[0].at == (uint64_t)(sub + 0.5) && ar[0].pitch == a.root && ar[1].pitch == a.root + 4 && ar[2].pitch == a.root + 7 && ar[3].pitch == a.root,
-       "arp x4: four notes across the step, up through the chord");
+       "arp x4: four notes across the swung step, up through the chord");
     // note offs: every on gets its off, the arp gate is 50% of the sub-step
     r.run(2000);
     ok(r.rec.offs.size() >= 4, "notes are released");
@@ -5210,6 +5281,7 @@ int main() {
     testBasics();
     testSampler();
     testChordsArpSequencer();
+    testCounterDiceAndTicks();
     testPatternsSongs();
     testUndoFillNav();
     testEmptyPattern();

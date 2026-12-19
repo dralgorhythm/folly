@@ -5,8 +5,11 @@
 
 #include "app/Model.h"
 #include "app/Ui.h"
+#include "core/Probe.h"
+#include "core/Random.h"
+#include "core/TickClock.h"
 
-// The step clock: swing, Euclid rhythms with their tapped overlays, probability, chords (strummed or not), arpeggios, the project scale,
+// The step clock: ticks (C1, core/TickClock.h: tempo and swing, placed through one stretch map), swing, Euclid rhythms with their tapped overlays, probability, chords (strummed or not), arpeggios, the project scale,
 // queued pattern changes and songs. A port of the mockup's sched()/stepEvents()/patternEnd(), but sample-accurate: it runs at the start
 // of every audio block, in the audio interrupt, and hands the instrument the notes that start or end inside that block with their
 // sample offsets. Never allocates, bounded work per block.
@@ -22,6 +25,7 @@ struct NoteStart {
     float vel01;
     int8_t slice;          // a sampler lane: the slice it plays, -1 the sample as ever
     uint8_t sliceRev;      // 1: this hit plays its slice the other way round (RND REV)
+    core::Tick tick;       // when it falls in musical time, ticks since PLAY (C1): what the hit list pins. A strum's notes share their step's
     uint8_t nLocks;
     Lock locks[kLocksPerStep];
 };
@@ -51,14 +55,32 @@ class Sequencer {
     void process(int frames, uint32_t nowMs);
 
     uint64_t sampleClock() const { return clock_; }
-    void reseed() { seed_ = 0x9e3779b9u; }   // a render: the same chances each time
+    // The dice (C1, core/Random.h): every draw is rnd(run seed, lane, tick, purpose), so a lane's chances do not depend on any other lane, on
+    // muting, or on the order of draws. Each PLAY takes the next run seed, so two plays differ; a render calls reseed() first to get the same run.
+    void reseed() { seed_ = kSeed; }
     int pending() const { return count_; }
+    // The probe trace (core/Probe.h): each candidate hit ends as one Hit or one Silenced with its reason. Null: no trace (the board's default).
+    void setProbe(core::ProbeSink sink, void* ctx) { probe_ = sink; probeCtx_ = ctx; }
 
    private:
+    // The queue stores musical positions (C1 rule 7): `at` is derived from `pos` through the tick clock, and re-derived when the tempo or swing
+    // changes, so what is already queued follows a tempo change from its step on.
+    // How `at` comes from `pos` (each rounds as the sample-time queue before the tick clock did, so a steady tempo places every note where it was):
+    //   OnStep: the step's sample (from = the step's start, rounded down) plus the rounded distance to pos, plus lag
+    //   After:  base (its start's sample) plus the distance from `from` (its start's pos) to pos, rounded down, at least a sample
+    //   Near:   pos's sample, rounded to nearest (an effects lock letting go where the next step starts)
+    //   Fixed:  `at` as it is: an end left over from a run that has stopped (its positions are that run's, not the next one's)
+    enum Rule : uint8_t { OnStep, After, Near, Fixed };
     struct Ev {
-        uint64_t at;          // absolute sample time
+        uint64_t at;          // absolute sample time, from pos through the tick clock. The heap's order
+        core::TickPos pos;    // when, in musical time
+        core::TickPos from;   // see Rule
+        uint64_t base;        // After: the sample `from` sounded at
+        uint64_t minAt;       // never before this
+        uint32_t lag;         // samples after pos: a strum's spread is in ms, not in musical time
+        uint8_t rule;
         uint32_t seq;         // order of pushing: equal times keep their order
-        uint32_t gate;        // samples, for a start
+        uint32_t gate;        // for a start: its length in TickPos units
         int32_t handle;       // for an end
         uint32_t token;       // an effects lock: the set it belongs to
         uint8_t fx;           // 0 a note (start or end), 1 an effects lock takes hold, 2 it lets go
@@ -67,17 +89,24 @@ class Sequencer {
     };
     static constexpr int kQueue = 256;   // a binary heap: push and pop are O(log n), so a busy block stays cheap in the interrupt
 
-    void step(uint64_t when, uint32_t nowMs);
-    void syncLane(int li, const Lane& ln, int pat, uint64_t when, uint32_t nowMs, int laneStep);
-    int pickSlice(const SliceMap& m, const Lane& ln, const Step& st, int pos, uint8_t& rev);
-    void pushFxLocks(int li, int part, const Lock* locks, int n, uint64_t when);
+    void step(uint32_t nowMs);
+    void syncLane(int li, const Lane& ln, int pat, uint32_t nowMs, int laneStep);
+    int pickSlice(const SliceMap& m, const Lane& ln, const Step& st, int pos, int li, uint32_t k, uint8_t& rev);
+    void pushFxLocks(int li, int part, const Lock* locks, int n);
     static bool before(const Ev& a, const Ev& b) { return a.at < b.at || (a.at == b.at && a.seq < b.seq); }
     void pop();
     bool patternEnd();            // false: a song that stops has ended
     void push(const Ev& e);
     void dropStarts();
     void deliver(uint64_t end);
-    double rnd();
+    uint64_t timeOf(const Ev& e) const;
+    void retime(core::TickPos from);   // a new anchor: what is queued at or after `from` moves with it
+    double stepSamples() const { return sr_ * 60.0 / pj_.bpm / 4.0; }
+    uint32_t draw(int li, uint8_t purpose, uint32_t k = 0) const;   // this step's dice for lane `li`; k: the k-th draw of one decision
+    bool chance(int li, uint8_t purpose, uint32_t k, int pct, int of) const { return (int)core::below(draw(li, purpose, k), (uint32_t)of) < pct; }
+    void probe(core::ProbeKind kind, core::Tick t, int a, int b, int c) const {
+        if (probe_) probe_(probeCtx_, core::ProbeEvent{t, kind, (uint8_t)a, (uint8_t)b, (uint8_t)c});
+    }
     int swing() const { return tp_.clockExt ? 0 : pj_.swing; }   // a clock from outside sets the time
 
     Project& pj_;
@@ -85,15 +114,19 @@ class Sequencer {
     NoteSink& sink_;
     double sr_ = 44100.0;
     uint64_t clock_ = 0;
-    double grid_ = 0;             // the unswung time of the next step (samples)
+    core::TickClock ticks_;       // where each step and each position inside one falls (samples), from PLAY
     bool running_ = false;
-    bool ending_ = false;         // the last step of a song that stops has played; stop at grid_
+    bool ending_ = false;         // the last step of a song that stops has played; stop where the next would start
     uint32_t gen_ = 0;            // Transport::playGen when this run started
     uint32_t seq_ = 0;
     uint32_t fxToken_ = 0;
     Ev q_[kQueue];
     int count_ = 0;
-    uint32_t seed_ = 0x9e3779b9u;
+    static constexpr uint32_t kSeed = 0x9e3779b9u;
+    uint32_t seed_ = kSeed;       // the next run's seed
+    uint32_t runSeed_ = kSeed;    // this run's
+    core::ProbeSink probe_ = nullptr;
+    void* probeCtx_ = nullptr;
 };
 
 }  // namespace app
