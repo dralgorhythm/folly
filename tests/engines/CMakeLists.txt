@@ -18,13 +18,15 @@ get_filename_component(DBOY_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
 set(ENG ${DBOY_ROOT}/firmware/src/engines)
 file(GLOB ENGINE_SRCS CONFIGURE_DEPENDS "${ENG}/*.cpp")
 
-add_executable(drum_test test_drum.cpp ${ENGINE_SRCS})
-target_include_directories(drum_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${DBOY_ROOT}/firmware/src ${DBOY_ROOT}/firmware/dsp/include)
-target_compile_options(drum_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
-if(EMSCRIPTEN)
-    target_link_options(drum_test PRIVATE -sNODERAWFS=1 -sALLOW_MEMORY_GROWTH=1)   # reads the goldens straight off the disk under node
-endif()
-add_test(NAME drum COMMAND drum_test)
+foreach(_e drum metal)
+    add_executable(${_e}_test test_${_e}.cpp ${ENGINE_SRCS})
+    target_include_directories(${_e}_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${DBOY_ROOT}/firmware/src ${DBOY_ROOT}/firmware/dsp/include)
+    target_compile_options(${_e}_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+    if(EMSCRIPTEN)
+        target_link_options(${_e}_test PRIVATE -sNODERAWFS=1 -sALLOW_MEMORY_GROWTH=1)   # reads the goldens straight off the disk under node
+    endif()
+    add_test(NAME ${_e} COMMAND ${_e}_test)
+endforeach()
 
 # The cost bench and the audition WAV (bench/engine_cost.cpp): not a test.
 if(NOT EMSCRIPTEN)

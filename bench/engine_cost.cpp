@@ -1,4 +1,4 @@
-// The Drum engine and the COLOUR stage on the host: cost per voice-sample for each preset, re-struck on every 16th at 140 BPM, rendered in
+// The engines (Drum, Metal) and the COLOUR stage on the host: cost per voice-sample for each preset, re-struck on every 16th at 140 BPM, rendered in
 // 32-sample blocks as two 16-sample segments (the audio ISR's block, the contract's largest segment). Optionally writes an audition WAV.
 //   engine_cost [SECONDS] [AUDITION.wav]
 // Host numbers are relative: compare with tests/build/lean_bench -1 60 SECONDS x.wav (the plain lean voice = 1 u) on the same machine, and
@@ -13,20 +13,20 @@
 #include "../tests/engines/EngineHost.h"
 #include "engines/Colour.h"
 #include "engines/Drum.h"
+#include "engines/Metal.h"
 
 using namespace engines;
 using enginehost::kSr;
 
 static void colourDefaults(int16_t* v) { for (int i = 0; i < colour::kParams; ++i) v[i] = colour::kParamDefs[i].def; }
 
-int main(int argc, char** argv) {
-    const double seconds = argc > 1 ? atof(argv[1]) : 10.0;
-    const int blocks = (int)(seconds * kSr / 32), step = (int)lround(60.0 / 140.0 / 4.0 * kSr);
-    std::printf("%-6s %10s %10s %8s %12s\n", "preset", "ns/vsample", "voice-sec", "est u", "peak");
+// Each preset of one engine, re-struck on every 16th: host ns per sounding voice-sample and the engine's own cost() for it.
+template <class Preset>
+static void costPresets(const EngineDesc& d, const Preset* presets, int count, int blocks, int step) {
     const char* only = std::getenv("ENGINE_COST_ONLY");   // one preset (for callgrind's instruction counts per preset)
-    for (int p = 0; p < drum::kPresetCount; ++p) {
-        if (only && std::strcmp(only, drum::kPresets[p].name) != 0) continue;
-        enginehost::Lane L(drum::kDesc, drum::kPresets[p].v);
+    for (int p = 0; p < count; ++p) {
+        if (only && std::strcmp(only, presets[p].name) != 0) continue;
+        enginehost::Lane L(d, presets[p].v);
         float buf[32];
         double ns = 0, vs = 0, peak = 0;
         int next = 0;
@@ -40,8 +40,16 @@ int main(int argc, char** argv) {
             vs += alive ? 32 : 0;
             for (float x : buf) peak = std::fmax(peak, std::fabs(x));
         }
-        std::printf("%-6s %10.2f %10.2f %8.2f %12.3f\n", drum::kPresets[p].name, ns / vs, vs / kSr, drum::kDesc.cost(L.patch), peak);
+        std::printf("%-10s %10.2f %10.2f %8.2f %12.3f\n", presets[p].name, ns / vs, vs / kSr, d.cost(L.patch), peak);
     }
+}
+
+int main(int argc, char** argv) {
+    const double seconds = argc > 1 ? atof(argv[1]) : 10.0;
+    const int blocks = (int)(seconds * kSr / 32), step = (int)lround(60.0 / 140.0 / 4.0 * kSr);
+    std::printf("%-10s %10s %10s %8s %12s\n", "preset", "ns/vsample", "voice-sec", "est u", "peak");
+    costPresets(drum::kDesc, drum::kPresets, drum::kPresetCount, blocks, step);
+    costPresets(metal::kDesc, metal::kPresets, metal::kPresetCount, blocks, step);
     // COLOUR: neutral (gain only) and busy (filter + envelope + drive), per lane-sample, mono in, stereo out
     const char* kinds[] = {"neutral", "filter", "drive", "bits", "rate", "busy"};
     for (int busy = 0; busy < 6; ++busy) {
@@ -69,15 +77,19 @@ int main(int argc, char** argv) {
     if (argc > 2) {   // the audition: two bars of a groove, then each preset alone, stereo, through COLOUR
         const int bar = 16 * step, n = bar * 4;
         std::vector<float> outL((size_t)n, 0.0f), outR((size_t)n, 0.0f);
-        struct Part { const char* preset; const char* pattern; int16_t filter, pan; uint8_t lane; };
+        struct Part { const char* preset; const char* pattern; int16_t filter, pan; uint8_t lane; bool metal; };
         const Part parts[] = {
-            {"KICK",  "x...x...x...x...", 0, 0, 0},
-            {"SNARE", "....x.......x..x", 0, -150, 1},
-            {"CLAP",  "....x.......x...", 150, 200, 2},
-            {"TOM",   "..........x..x.x", 0, -300, 3},
+            {"KICK",  "x...x...x...x...", 0, 0, 0, false},
+            {"SNARE", "....x.......x..x", 0, -150, 1, false},
+            {"CLAP",  "....x.......x...", 150, 200, 2, false},
+            {"TOM",   "..........x..x.x", 0, -300, 3, false},
+            {"CLOSED HAT", "x.x.x.x.x.x.x.x.", 0, 250, 4, true},
+            {"OPEN HAT",   "..x...x...x...x.", 0, 250, 7, true},
+            {"COWBELL",    "...x.....x....x.", 0, -250, 5, true},
+            {"CYMBAL",     "x...............", 0, 350, 6, true},
         };
         for (const Part& pt : parts) {
-            enginehost::Lane L(drum::kDesc, drum::findPreset(pt.preset)->v, pt.lane);
+            enginehost::Lane L(pt.metal ? metal::kDesc : drum::kDesc, pt.metal ? metal::findPreset(pt.preset)->v : drum::findPreset(pt.preset)->v, pt.lane);
             int16_t cv[colour::kParams];
             colourDefaults(cv);
             cv[colour::FILTER] = pt.filter; cv[colour::PAN] = pt.pan;
@@ -88,8 +100,8 @@ int main(int argc, char** argv) {
             for (int b = 0; b < 2; ++b)
                 for (int s = 0; s < 16; ++s)
                     if (pt.pattern[s] == 'x') hits.push_back({b * bar + s * step, (uint8_t)(s % 4 == 0 ? 120 : 100), 60});
-            // then the preset alone, once, in bar 3 + its lane's quarter of bar 3-4
-            hits.push_back({2 * bar + pt.lane * (bar / 2), 127, 60});
+            // then the preset alone, once, a beat apart per lane from bar 3
+            hits.push_back({2 * bar + pt.lane * (bar / 4), 127, 60});
             const std::vector<float> dry = enginehost::play(L, hits, n);
             colour::process(cs, cp, kSr, dry.data(), nullptr, outL.data(), outR.data(), n);
         }

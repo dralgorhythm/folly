@@ -1,14 +1,16 @@
 #ifndef __ENGINES_ENGINE_H
 #define __ENGINES_ENGINE_H
 
-// C3, the engine unit (DRAFT, first implementation: S10 Drum; frozen by the second, S11 Metal). Written from architecture-contracts.md
-// section 3. What S10 changed against that draft, and why, is the "Contract diff" at the end of this file.
+// C3, the engine unit. FROZEN by its second implementation (S11 Metal) after its first (S10 Drum). Written from architecture-contracts.md
+// section 3. What each implementation changed against that draft, and why, is the "Contract diff" at the end of this file. From here a change
+// to this header goes through the architecture reviewer, and an engine that does not fit it says so in its PR rather than bending it.
 //
 // An engine is a table row plus one .cpp. It never allocates, never touches SD, and sees no sample offsets: the host splits a block at event
 // offsets and calls render() for each segment (1..16 samples). Float output is toleranced, never hashed.
 #include "core/Capacity.h"
 #include "core/Id.h"
 #include "core/NoteEvent.h"
+#include "core/ParamDef.h"
 
 namespace audio { struct SharedTables; }
 namespace app { class SampleLib; }
@@ -17,12 +19,14 @@ namespace engines {
 
 using core::NoteEvent;
 using core::UnitId;
+using core::ParamDef;   // core/ParamDef.h: name, range, default, how it reads, kLive, list names
 
-// One parameter as the panel and the files see it: int16 values, index = position in the engine's table, which only ever grows.
-struct ParamDef { const char* name; int16_t lo, hi, def; };
-// One page of knobs: the parameter index under each knob (kNoParam for an empty knob).
+// One page of knobs: the sound key it sits behind, and the parameter index under each knob (kNoParam for an empty knob). A key's faces are its
+// group's pages in list order, so the first page listed for a group is that key's first face; a group should hold at most cap::kFacesPerKey faces (a bias: the engines test reports more), and the host's
+// shared COLOUR page is face one of the Colour group, so an engine adds at most two there.
 constexpr uint8_t kNoParam = 0xFF;
-struct PageDef { const char* name; uint8_t knob[cap::kPageKnobs]; };
+enum class Group : uint8_t { Excite, Body, Colour };
+struct PageDef { const char* name; Group group; uint8_t knob[cap::kPageKnobs]; };
 
 enum ListenMode : uint8_t { kSmooth = 1, kPerHit = 2, kPerBar = 4 };
 struct ListenPoint { const char* name; uint8_t modes; };       // name == nullptr: the point is not there
@@ -36,7 +40,7 @@ struct EngineDesc {
     UnitId          id;
     const char*     name;
     const ParamDef* params; uint8_t nParams;    // the engine's own parameters (COLOUR is the shared stage, not listed here)
-    const PageDef*  pages;  uint8_t nPages;     // EXCITE, BODY first; deeper tabs after. The host appends the shared COLOUR page
+    const PageDef*  pages;  uint8_t nPages;     // a key's faces in list order (EXCITE, BODY first). The host owns the shared COLOUR page
     uint16_t        patchBytes;                 // <= cap::kPatchBytes
     uint16_t        voiceBytes;                 // <= cap::kVoiceBytes
     uint32_t        arenaBytes;                 // SDRAM per lane, taken in init only
@@ -75,4 +79,17 @@ constexpr bool fitsCaps(const EngineDesc& d) {
 // 7. HitCtx carries the lane's arena (architecture review: init alone could not hand it on). The zero-voice rule above is contract.
 // 6. Ids come from core/Id.h's unit:: list (core::unit::Drum, core::unit::Colour). engines/Registry.cpp is a table of pointers to the
 //    extern const descriptors (one .cpp per unit rules out constexpr value rows), the same shape as worlds/Registry.cpp (C2).
+//
+// Contract diff (S11 Metal, the freeze):
+// 8. ParamDef moved to core/ParamDef.h, one shape for every kind (the S10 review asked for one core ParamDef shared with worlds; C2 adopts it at
+//    its own freeze, S09). It gained `show` (core::Display), `flags` (kLive) and `list` (names for a List value): the panel formats any engine's
+//    value from the row alone, as app::ParamDef's Unit and list do today.
+// 9. PageDef gained `group` (design section 11): the key a page sits behind. cap::kFacesPerKey (3) is new, a soft ceiling. The engines test
+//    reports a group over it and a kLive parameter off its group's first face.
+// 10. Metal fitted the rest unchanged: kOneObject | kMono, no arena, no samples, four listen points, tail() as the longest band's decay, shed()
+//    with two rungs. Nothing in render() needed a new field. A cymbal choked by a closed hat is the kOneObject re-strike, so choke groups across
+//    lanes are not part of C3.
+// Not frozen here, and why: per-hit pitch (design L22) arrives as NoteEvent::detune with S05; an engine reads it in start() from then on, which
+// adds nothing to this header. SampleLib's shape belongs to the Sample engine's stream. COLOUR's sends against the FxSend unit is a cutover
+// choice, and COLOUR as an effect row is C5's (the first FX stream).
 #endif

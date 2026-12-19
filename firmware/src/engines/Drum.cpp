@@ -5,6 +5,7 @@
 #include <math.h>
 #include <string.h>
 
+#include "engines/EngineDsp.h"
 #include "lean/LeanDsp.h"
 
 namespace engines {
@@ -13,7 +14,10 @@ namespace {
 
 using lean::kCtl;                      // pitch and filter move every kCtl samples, ramped (tone) or stepped (noise) between
 constexpr float kIdle = 1e-4f;         // an exponential envelope below this is over (-80 dB: past the -60 dB tail, well short of denormals)
-constexpr float kLn1e3 = -6.907755f;   // ln(1e-3): -60 dB
+using dsp::kLn1e3;
+using dsp::white;
+using dsp::laneSeed;
+using dsp::hzOfTune;
 using lean::kPi;
 
 enum Stage : uint8_t { kOff, kAttack, kDecay, kBurst };
@@ -61,18 +65,8 @@ struct Voice {
 static_assert(sizeof(Patch) <= (size_t)cap::kPatchBytes, "Drum patch over the cap");
 static_assert(sizeof(Voice) <= (size_t)cap::kVoiceBytes, "Drum voice over the cap");
 
-inline uint32_t xorshift(uint32_t& s) { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return s; }
-inline float white(uint32_t& s) { return (float)(int32_t)xorshift(s) * (1.0f / 2147483648.0f); }   // [-1, 1)
-// Per-lane noise, the same on every hit of that lane (the default: Jordan 2026-12-19 wants analog-style per-hit variation as a later option
-// across engines). The hook for it is here and in start(): mix ev.tick into the seed and draw small offsets for pitch, level and decay from
-// it; with the option off nothing changes, so the goldens hold.
-inline uint32_t laneSeed(uint8_t lane, int layer) {
-    uint32_t h = (uint32_t)(lane + 1) * 0x9E3779B9u + (uint32_t)layer * 0x85EBCA6Bu;
-    h ^= h >> 16; h *= 0x7FEB352Du; h ^= h >> 15;
-    return h ? h : 1u;
-}
-
-float hzOfTune(int16_t t) { return 440.0f * powf(2.0f, ((float)t * 0.1f - 69.0f) / 12.0f); }
+// Per-lane noise (dsp::laneSeed). The hook for per-hit variation is here and in start(): mix ev.tick into the seed and draw small offsets for
+// pitch, level and decay from it; with the option off nothing changes, so the goldens hold.
 
 // a, d: the layer's offsets into the main and the deep parameters (0 for A, kLayerStride / kDeepStride for B)
 void compileLayer(const int16_t* v, int a, int d, float sr, LayerPatch& p) {
@@ -327,18 +321,29 @@ float tail(const void* patch) { return static_cast<const Patch*>(patch)->tail; }
 
 void init(void*, const HitCtx&) {}   // no arena
 
+using core::Display;
+constexpr const char* kSources[] = {"SINE", "TRI", "NOISE LP", "NOISE BP", "NOISE HP"};
+constexpr const char* kShapes[]  = {"LINEAR", "EXP", "MULTI"};
+constexpr const char* kMods[]    = {"FALL", "SINE", "RANDOM"};
+constexpr uint8_t kLv = core::kLive;   // a performance knob (core::kLive)
 constexpr ParamDef kParamDefs[kParams] = {
-    {"SRC A", 0, 4, kSine}, {"TUNE A", 0, 1350, 330}, {"BEND A", -480, 480, 240}, {"TIME A", 1, 2000, 30},
-    {"SHAPE A", 0, 2, kExp}, {"ATTACK A", 0, 500, 0}, {"DECAY A", 5, 4000, 350}, {"LEVEL A", 0, 1000, 800},
-    {"SRC B", 0, 4, kNoiseHp}, {"TUNE B", 0, 1350, 1080}, {"BEND B", -480, 480, 0}, {"TIME B", 1, 2000, 30},
-    {"SHAPE B", 0, 2, kExp}, {"ATTACK B", 0, 500, 0}, {"DECAY B", 5, 4000, 15}, {"LEVEL B", 0, 1000, 200},
-    {"MOD A", 0, 2, kFall}, {"MOD B", 0, 2, kFall}, {"RES A", 0, 1000, 200}, {"RES B", 0, 1000, 200},
-    {"PHASE A", 0, 999, 0}, {"PHASE B", 0, 999, 0}, {"SPACE A", 30, 200, 90}, {"SPACE B", 30, 200, 90},
+    {"SRC A", 0, 4, kSine, Display::List, 0, kSources},      {"TUNE A", 0, 1350, 330, Display::Pitch, kLv, nullptr},
+    {"BEND A", -480, 480, 240, Display::Semis, kLv, nullptr},  {"TIME A", 1, 2000, 30, Display::Ms, kLv, nullptr},
+    {"SHAPE A", 0, 2, kExp, Display::List, 0, kShapes},      {"ATTACK A", 0, 500, 0, Display::TenthMs, kLv, nullptr},
+    {"DECAY A", 5, 4000, 350, Display::Ms, kLv, nullptr},      {"LEVEL A", 0, 1000, 800, Display::Permille, kLv, nullptr},
+    {"SRC B", 0, 4, kNoiseHp, Display::List, 0, kSources},   {"TUNE B", 0, 1350, 1080, Display::Pitch, kLv, nullptr},
+    {"BEND B", -480, 480, 0, Display::Semis, kLv, nullptr},    {"TIME B", 1, 2000, 30, Display::Ms, kLv, nullptr},
+    {"SHAPE B", 0, 2, kExp, Display::List, 0, kShapes},      {"ATTACK B", 0, 500, 0, Display::TenthMs, kLv, nullptr},
+    {"DECAY B", 5, 4000, 15, Display::Ms, kLv, nullptr},       {"LEVEL B", 0, 1000, 200, Display::Permille, kLv, nullptr},
+    {"MOD A", 0, 2, kFall, Display::List, 0, kMods},         {"MOD B", 0, 2, kFall, Display::List, 0, kMods},
+    {"RES A", 0, 1000, 200, Display::Permille, 0, nullptr},  {"RES B", 0, 1000, 200, Display::Permille, 0, nullptr},
+    {"PHASE A", 0, 999, 0, Display::Cycle, 0, nullptr},      {"PHASE B", 0, 999, 0, Display::Cycle, 0, nullptr},
+    {"SPACE A", 30, 200, 90, Display::TenthMs, 0, nullptr},  {"SPACE B", 30, 200, 90, Display::TenthMs, 0, nullptr},
 };
 constexpr PageDef kPages[] = {
-    {"EXCITE", {A_SRC, A_TUNE, A_BEND, A_TIME, B_SRC, B_TUNE, B_BEND, B_TIME}},
-    {"BODY",   {A_SHAPE, A_ATTACK, A_DECAY, A_LEVEL, B_SHAPE, B_ATTACK, B_DECAY, B_LEVEL}},
-    {"MORE",   {A_MOD, A_RES, A_PHASE, A_SPACE, B_MOD, B_RES, B_PHASE, B_SPACE}},
+    {"EXCITE", Group::Excite, {A_SRC, A_TUNE, A_BEND, A_TIME, B_SRC, B_TUNE, B_BEND, B_TIME}},
+    {"BODY",   Group::Body,   {A_SHAPE, A_ATTACK, A_DECAY, A_LEVEL, B_SHAPE, B_ATTACK, B_DECAY, B_LEVEL}},
+    {"MORE",   Group::Excite, {A_MOD, A_RES, A_PHASE, A_SPACE, B_MOD, B_RES, B_PHASE, B_SPACE}},   // EXCITE's second face
 };
 
 }  // namespace

@@ -1,0 +1,328 @@
+// The Metal engine (engines/Metal.h). Written natively from public techniques: the 808's six Schmitt-trigger squares and its cowbell's two
+// (published circuit values), a struck plate's mode ratios, Simper's SVF for the bands and the high-pass, the lean voice's polynomials for every
+// per-block exp2. Plaits' drums/hi_hat.h (MIT, vendored) was read for reference only.
+#include "engines/Metal.h"
+
+#include <math.h>
+#include <string.h>
+
+#include "engines/EngineDsp.h"
+#include "lean/LeanDsp.h"
+
+namespace engines {
+namespace metal {
+namespace {
+
+using lean::kCtl;                  // pitch, spread and band cutoffs move every kCtl samples when a listen moves them
+constexpr float kIdle = 3e-4f;     // a band's envelope below this is over (-70 dB: past the -60 dB tail, short of denormals)
+// Six squares make a dense, noise-like band: its last sample over -60 dB of the hit's spiky first peak lands 5 to 10% before the envelope's own
+// -60 dB point (measured on the 808 presets); a tonal cluster (two squares, or triangles) tracks its envelope. tail() reports the sound's, as
+// the kernel bounds measure it.
+constexpr float kDenseTail = 0.92f;
+using dsp::kLn1e3;
+
+// The ratio tables, lowest oscillator first. A set's size is its own: the cluster runs exactly that many oscillators.
+constexpr int kOsc = 6;                                      // the largest set
+constexpr float k808Ratios[] = {1.0f, 1.4827f, 1.8003f, 2.5460f, 2.6303f, 3.8967f};   // 205.3, 304.4, 369.6, 522.7, 540, 800 Hz
+constexpr float kCowbellRatios[] = {1.0f, 1.4815f};          // 540 and 800 Hz
+constexpr float kPlateRatios[] = {1.0f, 1.5937f, 2.1355f, 2.2954f, 2.6531f, 2.9173f};  // a free circular plate's first modes
+struct SetDef { const float* ratio; uint8_t n; };
+constexpr SetDef kSets[] = {
+    {k808Ratios, sizeof k808Ratios / sizeof k808Ratios[0]},
+    {kCowbellRatios, sizeof kCowbellRatios / sizeof kCowbellRatios[0]},
+    {kPlateRatios, sizeof kPlateRatios / sizeof kPlateRatios[0]},
+};
+constexpr int kSetCount = sizeof kSets / sizeof kSets[0];
+static_assert(kSetCount == kPlate + 1, "a ratio table per Set");
+
+struct BandPatch {
+    uint8_t on;
+    float hz, q;
+    float level;
+    float decayK;        // per sample, -60 dB over DECAY
+};
+struct Patch {
+    uint8_t set, wave, n, hpOn;
+    float baseHz;
+    float lr[kOsc];      // log2 of each ratio
+    float spread;        // the ratios' exponent: 1 = the set's own
+    float ring, noise;
+    lean::SvfCoef hp;
+    BandPatch b[2];
+    float sr, invSr;
+    float tail;
+    int32_t declickN;
+};
+
+struct Band {
+    lean::Svf f; lean::SvfCoef c;
+    float env, decayK;
+};
+// All-zero bytes are an idle voice: the pool zeroes a voice once when it binds it to a lane.
+struct Voice {
+    uint32_t ph[kOsc], inc[kOsc];
+    Band b[2];
+    lean::Svf hp;
+    uint32_t rng;
+    float vel, pitchMul;
+    float pitchNow, spreadNow, toneNow;   // the listen values the increments and the band coefficients were made for
+    float off, offStep; int32_t offN;     // the re-strike declick: the old voice's last value, faded to 0
+    float last;
+    int32_t ctl;
+    uint8_t active, fresh;
+};
+static_assert(sizeof(Patch) <= (size_t)cap::kPatchBytes, "Metal patch over the cap");
+static_assert(sizeof(Voice) <= (size_t)cap::kVoiceBytes, "Metal voice over the cap");
+
+void compile(const int16_t* v, const HitCtx& ctx, void* out) {
+    Patch& P = *static_cast<Patch*>(out);
+    memset(&P, 0, sizeof P);
+    P.sr = ctx.sampleRate;
+    P.invSr = 1.0f / P.sr;
+    P.set = (uint8_t)(v[SET] < kSetCount ? v[SET] : 0);
+    P.wave = (uint8_t)v[WAVE];
+    const SetDef& s = kSets[P.set];
+    P.n = s.n;
+    for (int i = 0; i < s.n; ++i) P.lr[i] = log2f(s.ratio[i]);
+    P.baseHz = dsp::hzOfTune(v[TUNE]);
+    P.spread = (float)v[SPREAD] * (1.0f / 500.0f);
+    P.ring = (float)v[RING] * 0.001f;
+    const float nz = (float)v[NOISE] * 0.001f;
+    P.noise = nz * nz;   // the knob's low half stays a tint
+    P.hpOn = v[HPF] > 0;
+    P.hp = lean::svfCoef(dsp::hzOfTune(v[HPF]), 0.7071f, P.sr);
+    float peak = 0.0f;
+    for (int k = 0; k < 2; ++k) {
+        const int a = k * kBandStride;
+        BandPatch& b = P.b[k];
+        b.level = (float)v[a + LO_LEVEL] * 0.001f;
+        b.on = b.level > 0.0f;
+        b.hz = dsp::hzOfTune(v[a + LO_FREQ]);
+        b.q = 0.5f * powf(20.0f, (float)v[a + LO_RES] * 0.001f);   // 0.5 .. 10
+        const float n = (float)v[a + LO_DECAY] * 0.001f * P.sr;
+        b.decayK = expf(kLn1e3 / (n > 1.0f ? n : 1.0f));
+        if (b.on && b.level > peak) peak = b.level;
+    }
+    const float tailK = P.n == kOsc && P.wave == kSquare ? kDenseTail : 1.0f;
+    for (const BandPatch& b : P.b)   // seconds until this band is 60 dB under the louder band's start
+        if (b.on) {
+            const float thr = 1e-3f * peak / b.level;
+            if (thr < 1.0f) P.tail = fmaxf(P.tail, tailK * logf(thr) / logf(b.decayK) * P.invSr);
+        }
+    P.declickN = (int32_t)(kDeclickMs * 0.001f * P.sr + 0.5f);
+}
+
+// The cluster's increments for a pitch offset (octaves) and a spread exponent.
+void setIncs(Voice& v, const Patch& P, float pitchOct, float spread) {
+    const float base = P.baseHz * v.pitchMul * lean::fastExp2(pitchOct) * P.invSr;
+    for (int i = 0; i < P.n; ++i) {
+        // Rounded to 2^-20 of a cycle (0.04 cents at 205 Hz): a square's edge falls on a whole sample, so an increment one float ulp apart (FMA on
+        // one target, not the other) would drift the edges and move whole samples; on this grid both targets land on the same increment.
+        const float f = lean::fclamp(base * lean::fastExp2(P.lr[i] * spread), 0.0f, 0.45f);
+        v.inc[i] = (uint32_t)lean::floorInt(f * 1048576.0f + 0.5f) << 12;
+    }
+    v.pitchNow = pitchOct; v.spreadNow = spread;
+}
+void setBands(Voice& v, const Patch& P, float toneOct) {
+    const float m = lean::fastExp2(toneOct);
+    for (int k = 0; k < 2; ++k) v.b[k].c = lean::svfCoef(P.b[k].hz * m, P.b[k].q, P.sr);
+    v.toneNow = toneOct;
+}
+
+void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
+    Voice& v = *static_cast<Voice*>(voice);
+    const Patch& P = *static_cast<const Patch*>(patch);
+    const bool restrike = v.active;
+    const float last = v.last;
+    v = Voice{};
+    v.pitchMul = ev.note >= 0 ? lean::fastExp2((float)(ev.note - 60) * (1.0f / 12.0f)) : 1.0f;
+    setIncs(v, P, 0.0f, P.spread);
+    setBands(v, P, 0.0f);
+    for (int k = 0; k < 2; ++k) {
+        v.b[k].env = P.b[k].on ? 1.0f : 0.0f;
+        v.b[k].decayK = P.b[k].decayK;
+    }
+    v.rng = dsp::laneSeed(ev.lane, 0);
+    v.vel = (float)ev.vel * (1.0f / 127.0f);
+    v.off = restrike ? last : 0.0f;
+    v.offN = restrike && P.declickN > 0 ? P.declickN : 0;
+    v.offStep = v.offN ? v.off / (float)v.offN : 0.0f;
+    v.last = last;
+    v.ctl = kCtl;
+    v.active = 1;
+    v.fresh = 1;
+}
+
+void release(void*) {}   // one-shot: the bands' envelopes end the hit
+
+inline float osc(uint32_t ph, Wave w) {
+    if (w == kSquare) return 1.0f - 2.0f * (float)(ph >> 31);
+    const int32_t t = (int32_t)ph;
+    return (float)(t ^ (t >> 31)) * (1.0f / 1073741824.0f) - 1.0f;   // |t| / 2^30 - 1: a triangle in [-1, 1)
+}
+
+// m samples of the cluster through the high-pass and the two bands into buf (overwritten). One loop per wave and set size.
+template <Wave W, int N>
+void cluster(Voice& v, const Patch& P, float noise, float* buf, int m) {
+    uint32_t ph[N], inc[N];
+    for (int i = 0; i < N; ++i) { ph[i] = v.ph[i]; inc[i] = v.inc[i]; }
+    constexpr float invN = 1.0f / (float)N, invPairs = 2.0f / (float)N;
+    const float ring = P.ring;
+    const bool hpOn = P.hpOn;
+    uint32_t rng = v.rng;
+    lean::Svf hp = v.hp, f0 = v.b[0].f, f1 = v.b[1].f;
+    const lean::SvfCoef c0 = v.b[0].c, c1 = v.b[1].c;
+    float e0 = v.b[0].env, e1 = v.b[1].env;
+    const float k0 = v.b[0].decayK, k1 = v.b[1].decayK;
+    const float g0 = P.b[0].level * c0.k, g1 = P.b[1].level * c1.k;   // the SVF's band output has gain Q at the cutoff: back to unity
+    for (int j = 0; j < m; ++j) {
+        float o[N];
+        for (int i = 0; i < N; ++i) { ph[i] += inc[i]; o[i] = osc(ph[i], W); }
+        float sum = 0.0f, prod = 0.0f;
+        for (int i = 0; i < N; ++i) sum += o[i];
+        for (int i = 0; i + 1 < N; i += 2) prod += o[i] * o[i + 1];
+        float x = sum * invN;
+        x += ring * (prod * invPairs - x);
+        x += noise * (dsp::white(rng) - x);
+        if (hpOn) x = hp.tick(x, P.hp, 2);
+        buf[j] = g0 * e0 * f0.tick(x, c0, 1) + g1 * e1 * f1.tick(x, c1, 1);
+        e0 *= k0; e1 *= k1;
+    }
+    for (int i = 0; i < N; ++i) v.ph[i] = ph[i];
+    v.rng = rng; v.hp = hp; v.b[0].f = f0; v.b[1].f = f1;
+    v.b[0].env = e0; v.b[1].env = e1;
+}
+using ClusterFn = void (*)(Voice&, const Patch&, float, float*, int);
+ClusterFn pick(const Patch& P) {
+    const bool tri = P.wave == kTriangle;
+    if (P.n == 2) return tri ? cluster<kTriangle, 2> : cluster<kSquare, 2>;
+    return tri ? cluster<kTriangle, kOsc> : cluster<kSquare, kOsc>;
+}
+
+uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod, float* l, float* r, int n) {
+    const Patch& P = *static_cast<const Patch*>(patch);
+    const float spread = fmaxf(P.spread + mod.listen[2], 0.0f);   // SPREAD: +-500 of the knob
+    const float toneOct = mod.listen[1];                          // TONE: the bands +-1 octave
+    const float noise = lean::fclamp(P.noise + mod.listen[3], 0.0f, 1.0f);   // NOISE: added to the mix
+    const ClusterFn fn = pick(P);
+    uint32_t alive = 0;
+    for (int vi = 0; vi < nv; ++vi) {
+        Voice& v = *static_cast<Voice*>(voices[vi]);
+        if (!v.active) continue;
+        if (v.fresh) {   // DECAY (per hit): each band's decay time times 2^(3 listen), latched at the hit's first block (open <-> closed)
+            v.fresh = 0;
+            const float d = mod.listen[0];
+            if (d != 0.0f) {
+                const float s = lean::fastExp2(-3.0f * d);
+                for (Band& b : v.b) b.decayK = lean::fastExp2(lean::fastLog2(b.decayK) * s);
+            }
+        }
+        int i = 0;
+        while (i < n) {
+            if (v.ctl == 0) {   // on the control grid, so the segment sizes never move a sample
+                for (Band& b : v.b) if (b.env < kIdle) b.env = 0.0f;
+                if (spread != v.spreadNow) setIncs(v, P, v.pitchNow, spread);
+                if (toneOct != v.toneNow) setBands(v, P, toneOct);
+                v.ctl = kCtl;
+            }
+            const int m = n - i < v.ctl ? n - i : v.ctl;
+            float buf[kCtl];
+            if (v.b[0].env != 0.0f || v.b[1].env != 0.0f) fn(v, P, noise, buf, m);
+            else for (int j = 0; j < m; ++j) buf[j] = 0.0f;
+            float off = v.off, y = v.last;
+            int32_t offN = v.offN;
+            for (int j = 0; j < m; ++j) {
+                y = buf[j] * v.vel + off;
+                if (offN > 0) { off -= v.offStep; if (--offN == 0) off = 0.0f; }
+                buf[j] = y;
+                l[i + j] += y;
+            }
+            if (r) for (int j = 0; j < m; ++j) r[i + j] += buf[j];   // a stereo caller gets the same signal (Metal is kMono)
+            v.off = off; v.offN = offN; v.last = y;
+            v.ctl -= m;
+            i += m;
+        }
+        v.active = v.b[0].env != 0.0f || v.b[1].env != 0.0f || v.offN > 0;
+        if (!v.active) v.last = 0.0f;
+        else alive |= 1u << vi;
+    }
+    return alive;
+}
+
+// Voice units (1 u = one plain lean voice, 145 host instructions per voice-sample). Fitted to bench/engine_cost under callgrind, render only
+// (2026-12-19, host estimate: closed hat 0.95, open hat and cymbal 0.93, bell 0.87, cowbell 0.56 u), counting every band as if it sounded the whole
+// hit, so it is an upper bound. No board ratio yet (K3).
+float cost(const void* patch) {
+    const Patch& P = *static_cast<const Patch*>(patch);
+    float u = 0.30f + 0.06f * (float)P.n;   // the cluster, the mix, the noise, the voice
+    if (P.hpOn) u += 0.12f;
+    for (const BandPatch& b : P.b)
+        if (b.on) u += 0.14f;
+    return u;
+}
+
+// Rung 0: drop the quieter band when it is under a third of the louder. Rung 1: drop the high-pass (the bands still shape the cluster).
+void shed(void* patch, uint16_t mask) {
+    Patch& P = *static_cast<Patch*>(patch);
+    if ((mask & 1u) && P.b[0].on && P.b[1].on) {
+        BandPatch& q = P.b[0].level < P.b[1].level ? P.b[0] : P.b[1];
+        const BandPatch& o = &q == &P.b[0] ? P.b[1] : P.b[0];
+        if (q.level < o.level * (1.0f / 3.0f)) { q.on = 0; q.level = 0.0f; }
+    }
+    if (mask & 2u) P.hpOn = 0;
+}
+
+float tail(const void* patch) { return static_cast<const Patch*>(patch)->tail; }
+
+void init(void*, const HitCtx&) {}   // no arena
+
+using core::Display;
+constexpr uint8_t kLv = core::kLive;   // a performance knob (core::kLive)
+constexpr const char* kSetNames[] = {"808", "COWBELL", "PLATE"};
+constexpr const char* kWaveNames[] = {"SQUARE", "TRIANGLE"};
+constexpr ParamDef kParamDefs[kParams] = {
+    {"SET", 0, kPlate, k808, Display::List, 0, kSetNames},        {"TUNE", 0, 1350, 558, Display::Pitch, kLv, nullptr},
+    {"SPREAD", 0, 1000, 500, Display::Permille, kLv, nullptr},    {"WAVE", 0, kTriangle, kSquare, Display::List, 0, kWaveNames},
+    {"RING", 0, 1000, 0, Display::Permille, kLv, nullptr},        {"NOISE", 0, 1000, 150, Display::Permille, kLv, nullptr},
+    {"HPF", 0, 1350, 1080, Display::Pitch, kLv, nullptr},
+    {"LO FREQ", 0, 1350, 1100, Display::Pitch, kLv, nullptr},     {"LO RES", 0, 1000, 300, Display::Permille, kLv, nullptr},
+    {"LO DECAY", 5, 8000, 40, Display::Ms, kLv, nullptr},         {"LO LEVEL", 0, 1000, 500, Display::Permille, kLv, nullptr},
+    {"HI FREQ", 0, 1350, 1190, Display::Pitch, kLv, nullptr},     {"HI RES", 0, 1000, 400, Display::Permille, kLv, nullptr},
+    {"HI DECAY", 5, 8000, 60, Display::Ms, kLv, nullptr},         {"HI LEVEL", 0, 1000, 900, Display::Permille, kLv, nullptr},
+};
+constexpr PageDef kPages[] = {
+    {"EXCITE", Group::Excite, {SET, TUNE, SPREAD, WAVE, RING, NOISE, HPF, kNoParam}},
+    {"BODY",   Group::Body,   {LO_FREQ, LO_RES, LO_DECAY, LO_LEVEL, HI_FREQ, HI_RES, HI_DECAY, HI_LEVEL}},
+};
+
+}  // namespace
+
+const EngineDesc kDesc = {
+    core::unit::Metal, "METAL",
+    kParamDefs, kParams,
+    kPages, (uint8_t)(sizeof kPages / sizeof kPages[0]),
+    sizeof(Patch), sizeof(Voice), 0,
+    kOneObject | kMono,
+    {{"DECAY", kPerHit | kPerBar}, {"TONE", kSmooth | kPerHit | kPerBar}, {"SPREAD", kSmooth | kPerHit | kPerBar}, {"NOISE", kSmooth | kPerHit | kPerBar}},
+    init, compile, start, release, render, cost, shed, tail,
+};
+
+// The five presets the kernel bounds pin (research/kernel-bounds.md, "Metal engine (S11)"). OPEN HAT is CLOSED HAT with longer decays.
+//              SET       TUNE SPRD WAVE       RING NOISE  HPF | LO FREQ RES DECAY LEVEL | HI FREQ RES DECAY LEVEL
+const Preset kPresets[] = {
+    {"CLOSED HAT", {k808,     558, 500, kSquare,     0, 150, 1080,  1100, 300,   40, 500,  1190, 400,   60, 900}},
+    {"OPEN HAT",   {k808,     558, 500, kSquare,     0, 150, 1080,  1100, 300,  300, 500,  1190, 400,  500, 900}},
+    {"CYMBAL",     {k808,     558, 500, kSquare,   300, 100, 1000,  1080, 200,  350, 600,  1200, 200, 1600, 900}},
+    {"COWBELL",    {kCowbell, 725, 500, kSquare,     0,   0,    0,   790, 200,  350, 450,  1000, 200,  120, 200}},
+    {"BELL",       {kPlate,   810, 500, kTriangle, 200,   0,    0,   810, 300, 1500, 900,  1000,   0,  500, 300}},
+};
+const int kPresetCount = (int)(sizeof kPresets / sizeof kPresets[0]);
+
+const Preset* findPreset(const char* name) {
+    for (int i = 0; i < kPresetCount; ++i)
+        if (strcmp(kPresets[i].name, name) == 0) return &kPresets[i];
+    return nullptr;
+}
+
+}  // namespace metal
+}  // namespace engines

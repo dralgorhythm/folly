@@ -9,13 +9,18 @@ namespace colour {
 
 using lean::kCtl;
 
+using core::Display;
+constexpr uint8_t kLv = core::kLive;   // a performance knob (core::kLive)
 const ParamDef kParamDefs[kParams] = {
-    {"FILTER", -1000, 1000, 0}, {"RESO", 0, 1000, 0}, {"ENV", -1000, 1000, 0}, {"DRIVE", 0, 1000, 0},
-    {"LEVEL", -600, 60, 0}, {"PAN", -1000, 1000, 0}, {"REVERB", 0, 1000, 0}, {"DELAY", 0, 1000, 0},
-    {"ENV DECAY", 10, 2000, 200}, {"BITS", 0, 1000, 0}, {"RATE", 0, 1000, 0},
+    {"FILTER", -1000, 1000, 0, Display::Bipolar, kLv, nullptr}, {"RESO", 0, 1000, 0, Display::Permille, kLv, nullptr},
+    {"ENV", -1000, 1000, 0, Display::Bipolar, kLv, nullptr},    {"DRIVE", 0, 1000, 0, Display::Permille, kLv, nullptr},
+    {"LEVEL", -600, 60, 0, Display::TenthDb, kLv, nullptr},     {"PAN", -1000, 1000, 0, Display::Bipolar, kLv, nullptr},
+    {"REVERB", 0, 1000, 0, Display::Permille, kLv, nullptr},    {"DELAY", 0, 1000, 0, Display::Permille, kLv, nullptr},
+    {"ENV DECAY", 10, 2000, 200, Display::Ms, 0, nullptr},    {"BITS", 0, 1000, 0, Display::Permille, 0, nullptr},
+    {"RATE", 0, 1000, 0, Display::Permille, 0, nullptr},
 };
-const PageDef kPage = {"COLOUR", {FILTER, RESO, ENV, DRIVE, LEVEL, PAN, REVERB, DELAY}};
-const PageDef kDeepPage = {"COLOUR+", {ENV_DECAY, BITS, RATE, kNoParam, kNoParam, kNoParam, kNoParam, kNoParam}};
+const PageDef kPage = {"COLOUR", Group::Colour, {FILTER, RESO, ENV, DRIVE, LEVEL, PAN, REVERB, DELAY}};
+const PageDef kDeepPage = {"COLOUR+", Group::Colour, {ENV_DECAY, BITS, RATE, kNoParam, kNoParam, kNoParam, kNoParam, kNoParam}};
 
 namespace {
 constexpr int16_t kDeadZone = 10;   // FILTER within +-10 of the centre is off: an endless encoder needs somewhere to rest
