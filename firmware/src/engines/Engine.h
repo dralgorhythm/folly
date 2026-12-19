@@ -10,10 +10,6 @@
 #include "core/Id.h"
 #include "core/NoteEvent.h"
 
-namespace cap {
-constexpr int kPageKnobs = 8;   // knobs on one sound page (the 8 encoders). Belongs in core/Capacity.h: asked of S00, moves there
-}  // namespace cap
-
 namespace audio { struct SharedTables; }
 namespace app { class SampleLib; }
 
@@ -67,11 +63,11 @@ constexpr bool fitsCaps(const EngineDesc& d) {
 
 // Contract diff (S10 against architecture-contracts.md section 3, for the architecture review and the S11 freeze):
 // 1. ParamDef / PageDef are defined here; the draft named PageDef without a shape. A page is kPageKnobs indices, so a knob can be empty.
-// 2. cap::kPageKnobs (8) is new; it belongs in core/Capacity.h (asked of S00).
+// 2. cap::kPageKnobs (8) is new, in core/Capacity.h.
 // 3. kMono: render() gets r == nullptr. Drum (and likely Metal, Modal) is mono before COLOUR's pan; writing the same signal twice and
 //    filtering it twice in COLOUR would double the stage's cost for nothing.
 // 4. tail(): the descriptor's decay. The kernel bounds hold the measured -60 dB time to it within 10%, and the voice pool can use it.
 // 5. The pages list holds the engine's pages only; COLOUR is one shared stage (design L7, T12a), so the host owns its page.
-// 6. Ids come from core/Id.h's unit:: list (core::unit::Drum, core::unit::Colour). engines/Registry.cpp (a core::Registry of descriptors)
-//    comes with the second engine or the cutover host, whichever needs a lookup first: one row is not a registry yet.
+// 6. Ids come from core/Id.h's unit:: list (core::unit::Drum, core::unit::Colour). engines/Registry.cpp is a table of pointers to the
+//    extern const descriptors (one .cpp per unit rules out constexpr value rows), the same shape as worlds/Registry.cpp (C2).
 #endif

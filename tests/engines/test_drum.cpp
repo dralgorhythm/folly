@@ -15,6 +15,8 @@
 #include "EngineHost.h"
 #include "engines/Colour.h"
 #include "engines/Drum.h"
+#include "core/Registry.h"
+#include "engines/Registry.h"
 
 using namespace engines;
 using enginehost::kSr;
@@ -205,6 +207,17 @@ static float tailOf(const int16_t* v) {
     HitCtx ctx{kSr, nullptr, nullptr};
     drum::kDesc.compile(v, ctx, patch);
     return drum::kDesc.tail(patch);
+}
+
+static void testRegistry() {
+    for (int i = 0; i < engines::count(); ++i) {
+        const EngineDesc* d = engines::at(i);
+        CHECK(d && !core::isNone(d->id) && fitsCaps(*d) && engines::find(d->id) == d);
+        for (int j = i + 1; j < engines::count(); ++j) CHECK(engines::at(j)->id != d->id);
+    }
+    CHECK(engines::find(core::unit::Drum) == &drum::kDesc);
+    CHECK(engines::find(core::kNoUnit) == nullptr);
+    CHECK(engines::find(core::unit::Colour) == nullptr);   // COLOUR is the shared stage, not an engine row
 }
 
 static void testDescriptor() {
@@ -483,6 +496,7 @@ static void testIdLists() {
 int main() {
     const char* u = std::getenv("DBOY_UPDATE_GOLDEN");
     const bool update = u && *u && *u != '0';
+    testRegistry();
     testDescriptor();
     testIdLists();
     std::printf("Drum presets (velocity 127, COLOUR neutral):\n");
