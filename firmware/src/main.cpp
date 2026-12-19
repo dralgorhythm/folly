@@ -81,6 +81,11 @@ static bool rendering = false;
 static app::Transport transport;
 static app::SampleLib* samples = nullptr;
 static app::Ui* ui = nullptr;
+// The most time one main-loop pass gives the display, in µs (at least one 20-row strip goes per pass). 0: a whole frame in one pass, as before
+// the frame could be split. Staged for the board (docs/BOARD_TESTING.md): build with -DDBOY_LCD_PASS_US=<µs> to try it.
+#ifndef DBOY_LCD_PASS_US
+#define DBOY_LCD_PASS_US 0
+#endif
 alignas(8) static uint8_t frameArena[64 * 1024];   // one frame's display list (the busiest screen peaked at ~15 KB, 2026-12-18)
 static board::Lcd lcd;
 static gfx::Canvas* canvas = nullptr;
@@ -814,14 +819,18 @@ int main() {
 #endif
         // the screen: redrawn when something changed, at most ~30 times a second. The boot picture goes when its time is up, at the first key or knob, or for a toast (a warning lasts a second)
         const bool bootImageUp = bootImage.up(now, board::input.activityMs() != 0 || ui->toast() != nullptr);
-        if (!screenDark && !bootImageUp && ui->revision() != drawnRev && now - lastFrame >= 33) {
+        // A frame goes out over one or more passes (DBOY_LCD_PASS_US); the display list stays as it is until it is all out.
+        bool frameOut = false;
+        if (lcd.busy()) frameOut = lcd.resume(DBOY_LCD_PASS_US);
+        else if (!screenDark && !bootImageUp && ui->revision() != drawnRev && now - lastFrame >= 33) {
             drawnRev = ui->revision();
             lastFrame = now;
             ui->settle();   // drawing reads, never settles: the pattern may have switched since the last input
-    gfx::drawScreen(*canvas, *ui);
-            lcd.present(*canvas);
-            if (lcd.lastPresentUs > presentMaxUs) presentMaxUs = lcd.lastPresentUs;
+            gfx::drawScreen(*canvas, *ui);
+            lcd.start(*canvas);
+            frameOut = lcd.resume(DBOY_LCD_PASS_US);
         }
+        if (frameOut && lcd.lastPresentUs > presentMaxUs) presentMaxUs = lcd.lastPresentUs;
         if (gRun || gRunDone) sessionService(now, presentMaxUs);   // a board session drives itself, and writes its own blocks
         else if (wasPlaying && !transport.playing) writeDiagFile(now, presentMaxUs);   // STOP: the opt-in diagnostics file (docs/BOARD_TESTING.md)
         wasPlaying = transport.playing;

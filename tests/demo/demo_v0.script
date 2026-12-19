@@ -1,0 +1,36 @@
+# DEMO V0 play-through: the project app::makeDemoV0 makes (compiled in, not on PROJECT's list), 32 bars at 116 BPM, played with today's keys.
+# The set it stands in for is research/demo-plan.md section 1; this version runs on today's model until the cutover (issue #175, D00).
+#
+# One event per line:  <bar>.<beat>.<tick>  <kind> <id> <arg>
+#   time   bar and beat count from 1 at the PLAY press; bar 0 is set-up before it. 96 ticks per beat (24 per 16th step), 4/4.
+#   key    <app::Key name> down|up        the panel keys, as firmware/src/app/PanelState.h names them
+#   lane   <1..10> down|up                a lane (layer) key
+#   turn   <encoder 0..7> <detents>       a knob, signed
+# The runner (S01b, issue #120) compiles times to InputEvent blocks at the project's tempo (architecture-contracts.md 4b) and asserts on ticks.
+#
+# What it exercises today: alive at once (PLAY on the SONG screen, kick on the first step), an arc of five song rows that ends by itself,
+# FILL held for a bar on the Euclid lanes, a knob twist and its return (the two-run comparison feel test 3 will use), a mute and an unmute.
+
+0.1.0    key SongK down
+0.1.12   key SongK up
+1.1.0    key Play down       # feel test 1: the first kick sounds on this step
+1.1.12   key Play up
+1.3.0    key SongK down      # back to PLAY; the song keeps going
+1.3.12   key SongK up
+
+9.1.0    lane 4 down         # the stab lane comes in with the build
+9.1.12   lane 4 up
+11.1.0   turn 0 12           # twist the stab ...
+12.1.0   turn 0 -12          # ... and put it back: bars 13 on must equal an untwisted run
+
+15.1.0   key Fill down       # FILL for one bar: the hats and rim double
+16.1.0   key Fill up
+
+21.1.0   lane 10 down        # the hats drop out for two bars of the peak
+21.1.12  lane 10 up
+21.1.24  key Mute down
+21.1.36  key Mute up
+23.1.0   key Mute down       # and come back
+23.1.12  key Mute up
+
+# 25 to 28: the break (no kick, no bass, the stab rings). 29 to 32: the peak returns. The song stops itself at the end of bar 32.

@@ -106,6 +106,8 @@ set(DSP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/dsp)
 file(GLOB CATHODE_SRCS CONFIGURE_DEPENDS ${DSP_DIR}/src/*.cpp)
 file(GLOB_RECURSE PLAITS_SRCS CONFIGURE_DEPENDS ${DSP_DIR}/thirdparty/plaits/*.cc)
 file(GLOB APP_SRCS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/*/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/*/*/*.cpp)
+# The redesign's folders (src/core, src/worlds, src/engines) are in APP_SRCS by this glob: a new world or engine is a file in its folder.
+# Worlds are integer-only (#pragma GCC poison float double); engines are DSP and take the single-precision literals below.
 # FatFs (ChaN's R0.16 with patches 1 and 2, ff.c unmodified after them) and ST's SD glue (FATFS/App, FATFS/Target)
 file(GLOB FATFS_SRCS CONFIGURE_DEPENDS ${PLAT}/FatFs/src/*.c ${PLAT}/FatFs/App/*.c ${PLAT}/FatFs/Target/*.c)
 
@@ -179,7 +181,7 @@ if(DBOY_FLOAT_DSP)
     # main.cpp is included too: it pulls the engine headers in through CathodeRenderer.h, and their inline code needs
     # the same literal typing as the .cpp files or it fails to compile (float vs double std::clamp).
     # The same for every file of ours that includes the engine (src/audio: the renderer, the instrument, the patch map).
-    file(GLOB _audio_srcs ${CMAKE_CURRENT_SOURCE_DIR}/src/audio/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/fx/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/lean/*.cpp)
+    file(GLOB _audio_srcs ${CMAKE_CURRENT_SOURCE_DIR}/src/audio/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/fx/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/lean/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/engines/*.cpp)
     set(FLOAT_CONST_SRCS ${_audio_srcs} ${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp)
     foreach(_f ${CATHODE_SRCS})
         file(READ ${_f} _txt)
