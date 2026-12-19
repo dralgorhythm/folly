@@ -22,6 +22,8 @@ constexpr UnitId FxChorus = 6;
 constexpr UnitId FxComp = 7;
 constexpr UnitId FxAmp = 8;
 constexpr UnitId FxSend = 9;
+constexpr UnitId Drum   = 12;  // engines/Drum.cpp (S10; 10..11 are S08 #194)
+constexpr UnitId Colour = 13;  // engines/Colour.cpp, the shared COLOUR stage (S10)
 }  // namespace unit
 
 }  // namespace core
