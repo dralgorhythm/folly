@@ -8,7 +8,7 @@
 
 namespace worlds {
 
-// A hit placed in transport time (the world's sub-step hit plus the tick it fell on).
+// A hit placed in transport time: the world's hit, stamped with the tick it was proposed on.
 struct TimedHit { Tick tick; uint8_t channel, vel, value, rank; };
 
 struct Slot {
@@ -23,6 +23,8 @@ struct Slot {
     Tick     cycleStart = 0;
     uint16_t readings[cap::kReadings] = {};
     uint8_t  mischiefFired = 0;   // the last tick's
+    uint8_t  stepHits[cap::kWorldChannels] = {};   // hits per channel in the current step
+    uint32_t dropped = 0;         // hits over cap::kHitsPerChannelPerStep (or on a channel the world lacks), for the diagnostics
 };
 
 // Start a world on a bar line. Knobs are copied; a null desc empties the slot.
@@ -33,6 +35,8 @@ inline void setCycle(Slot& s, uint8_t bars) { s.cycleBars = bars; s.armed = fals
 
 // Run tick t (call once per tick, in order). Appends this tick's hits to out (up to cap) and
 // returns how many it added. On a cycle boundary the state is restored before the world runs.
+// At most cap::kHitsPerChannelPerStep hits per channel per step pass (that bound sizes the event
+// queue); when a tick's hits overflow it, the highest rank numbers are dropped first.
 int tick(Slot& s, Tick t, TimedHit* out, int cap);
 
 // Energy: a hit sounds when its rank is at most the level (0..3). Monotone in the level by construction.

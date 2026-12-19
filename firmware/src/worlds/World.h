@@ -33,18 +33,17 @@ namespace worlds {
 using core::Tick;
 using core::UnitId;
 
-// Proposed for core (Tick.h / Capacity.h) at the C2 freeze; here until then.
-constexpr int  kKnobs        = 4;                        // a world's own knobs (L5); CYCLE, MISCHIEF, QUANTIZE are the host's
-constexpr Tick kTicksPerBeat = 4 * cap::kTicksPerStep;   // 4/4, 16 steps a bar
-constexpr Tick kTicksPerBar  = 16 * cap::kTicksPerStep;
+using core::kTicksPerBar;
+using core::kTicksPerBeat;
+constexpr int kKnobs = cap::kWorldKnobs;   // knob order is append-only: at the freeze each becomes ParamId {unit, index}
 
-// One proposed hit (design L4). Ranks: 0 is the most essential; Energy and DENSITY cut on it.
+// One proposed hit (design L4), on the tick the world was called for: the host stamps the tick.
+// Ranks: 0 is the most essential; Energy and DENSITY cut on it.
 struct WorldHit {
-    uint8_t sub;       // tick inside the step, 0 .. cap::kTicksPerStep-1
     uint8_t channel;   // 0 .. channels-1
     uint8_t vel;       // 1..127
     uint8_t value;     // 0..127, the one per-hit value a LISTEN can route
-    uint8_t rank;      // 0..3
+    uint8_t rank;      // 0 .. cap::kRanks-1
 };
 
 struct WorldIn {
@@ -58,7 +57,7 @@ struct WorldIn {
 
 struct WorldOut {
     WorldHit* hits;
-    uint8_t   cap, n;                       // the world appends while n < cap
+    uint8_t   cap, n;                       // this tick's room: the world appends while n < cap
     uint8_t   mischiefFired;                // set on a tick where the noise term changed the outcome
     uint16_t  readings[cap::kReadings];     // 0..65535 read as 0..1 (L6); written every tick
 };

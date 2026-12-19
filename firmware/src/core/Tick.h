@@ -6,9 +6,17 @@
 
 #include "core/Capacity.h"
 
+namespace cap {
+constexpr int kStepsPerBeat = 4;    // 4/4
+constexpr int kStepsPerBar  = 16;
+}  // namespace cap
+
 namespace core {
 
 using Tick = uint32_t;   // 129 days at 240 BPM before it wraps
+
+constexpr Tick kTicksPerBeat = cap::kStepsPerBeat * cap::kTicksPerStep;
+constexpr Tick kTicksPerBar  = cap::kStepsPerBar * cap::kTicksPerStep;
 
 constexpr Tick tickOf(uint32_t gstep, int sub) { return gstep * cap::kTicksPerStep + static_cast<uint32_t>(sub); }
 constexpr uint32_t stepOf(Tick t) { return t / cap::kTicksPerStep; }

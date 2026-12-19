@@ -29,9 +29,24 @@ int tick(Slot& s, Tick t, TimedHit* out, int cap) {
     s.desc->tick(s.state, in, o);
     memcpy(s.readings, o.readings, sizeof(s.readings));
     s.mischiefFired = o.mischiefFired;
+    if (t % cap::kTicksPerStep == 0) memset(s.stepHits, 0, sizeof(s.stepHits));
+    const int n = o.n < o.cap ? o.n : o.cap;
+    for (int i = 1; i < n; ++i) {   // stable by rank, so an overflow drops the highest rank numbers first
+        const WorldHit v = hits[i];
+        int j = i;
+        for (; j > 0 && hits[j - 1].rank > v.rank; --j) hits[j] = hits[j - 1];
+        hits[j] = v;
+    }
     int added = 0;
-    for (int i = 0; i < o.n && added < cap; ++i)
-        out[added++] = TimedHit{t - t % cap::kTicksPerStep + hits[i].sub % cap::kTicksPerStep, hits[i].channel, hits[i].vel, hits[i].value, hits[i].rank};
+    for (int i = 0; i < n; ++i) {
+        const WorldHit& h = hits[i];
+        if (h.channel >= s.desc->channels || s.stepHits[h.channel] >= cap::kHitsPerChannelPerStep || added >= cap) {
+            ++s.dropped;
+            continue;
+        }
+        ++s.stepHits[h.channel];
+        out[added++] = TimedHit{t, h.channel, h.vel, h.value, h.rank};
+    }
     return added;
 }
 

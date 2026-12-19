@@ -7,6 +7,10 @@
 //   theta_i += w_i + K (mf_i + ck_i)          -- a wrap past one turn is a flash: a hit on channel i
 // w_i advances by an exact rational increment over a fixed window, so the ladder realigns exactly
 // and every rate is periodic in whole bars.
+//
+// Two counters feed it: the dynamics run on s.t (ticks since reset, in the state), so a CYCLE restore
+// replays them exactly; the clock term and Mischief's draws read the transport tick, so the clock stays
+// on the bar and each pass of a loop draws different Mischief.
 #include "worlds/Fireflies.h"
 
 #include "core/Id.h"
@@ -142,7 +146,7 @@ void tick(void* p, const WorldIn& in, WorldOut& out) {
         if (!(flashed >> i & 1)) continue;
         s.lastFlash[i] = 0;
         if (out.n < out.cap)
-            out.hits[out.n++] = WorldHit{(uint8_t)(in.tick % cap::kTicksPerStep), (uint8_t)i,
+            out.hits[out.n++] = WorldHit{(uint8_t)i,
                                          (uint8_t)(60 + (swarmR * 67 >> 15)),                 // brighter as the swarm agrees
                                          clamp7(64 + (signedTurn(clock) >> 25)),              // 64 on the beat, above = late
                                          (uint8_t)(i * cap::kRanks / n)};

@@ -273,6 +273,40 @@ static void testHostHelpers() {
     CHECK(n == 3 && h[0].tick == 3 && h[1].channel == 0 && h[2].vel == 100, "merge");
 }
 
+// The host holds every world to cap::kHitsPerChannelPerStep, dropping the highest rank numbers first.
+namespace flood {
+struct St { uint8_t unused; };
+void reset(void*, uint32_t, const uint8_t*) {}
+void tick(void*, const WorldIn&, WorldOut& o) {   // three hits on channel 0 every tick, ranks 3, 1, 2; one on a channel it lacks
+    const uint8_t ranks[] = {3, 1, 2};
+    for (uint8_t r : ranks) if (o.n < o.cap) o.hits[o.n++] = WorldHit{0, 100, 64, r};
+    if (o.n < o.cap) o.hits[o.n++] = WorldHit{5, 100, 64, 0};
+}
+const WorldDesc kDesc = {999, "Flood", {{"A", 0}, {"B", 0}, {"C", 0}, {"D", 0}}, 1, {"CH"}, {}, sizeof(St), reset, tick, nullptr};
+}   // namespace flood
+
+static void testHitCap() {
+    Slot s;
+    const uint8_t k[kKnobs] = {};
+    start(s, &flood::kDesc, 0, k);
+    TimedHit h[16];
+    int perStep = 0, ranksOk = 1;
+    for (Tick t = 0; t < 4 * cap::kTicksPerStep; ++t) {
+        const int n = worlds::tick(s, t, h, 16);
+        for (int i = 0; i < n; ++i) ranksOk &= h[i].tick == t;
+        if (t % cap::kTicksPerStep == 0) {
+            perStep = n;
+            CHECK(n == 3 && h[0].rank == 1 && h[1].rank == 2 && h[2].rank == 3, "first tick of a step: %d hits", n);
+        } else {
+            perStep += n;
+            if (t % cap::kTicksPerStep == 1) CHECK(n == 1 && h[0].rank == 1, "second tick: %d hits, rank %d (want the lowest rank kept)", n, n ? h[0].rank : -1);
+        }
+        if (t % cap::kTicksPerStep == cap::kTicksPerStep - 1) CHECK(perStep == cap::kHitsPerChannelPerStep, "step passed %d hits", perStep);
+    }
+    CHECK(ranksOk, "the host stamps each hit with the tick it was proposed on");
+    CHECK(s.dropped > 0, "drops are counted");
+}
+
 // The face draws from a copy and clamps what it indexes with: a garbled copy draws nothing out of range.
 static void testFace() {
     alignas(8) static uint8_t arena[16384];
@@ -366,6 +400,7 @@ int main() {
     testEnergySubset();
     testRegistryAndTransport();
     testHostHelpers();
+    testHitCap();
     testFace();
     testGoldens(golden.c_str());
     costPerTick();
