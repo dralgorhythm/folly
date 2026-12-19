@@ -12,4 +12,4 @@ much (for audio, the SNRs the gate printed), why, and who asked for it.
 <!-- tools/check_manifest.py: a line is a table row below with every cell filled in. Add rows at the end. -->
 | Date | PR | What changed | Why | Who asked |
 |---|---|---|---|---|
-| 2026-12-19 | S01a (#119) | Added the audio render goldens (`tests/audio/golden`, 39 scenes) and the ledger (`docs/LEDGER.md`) | The proof gate for behaviour-preserving phase A (audit B1, B3, B4) | Audit deputy, via the build-order deputy |
+| 2026-12-19 | S01a (#119) | Added the audio render goldens (`tests/audio/golden`: 39 scenes, exact with contraction off, and `golden/fw` at 60 dB with the production flags) and the ledger (`docs/LEDGER.md`) | The proof gate for behaviour-preserving phase A (audit B1, B3, B4) | Audit deputy, via the build-order deputy |

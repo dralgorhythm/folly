@@ -248,17 +248,32 @@ add_executable(preset_accept app/preset_accept.cpp ../firmware/src/app/Params.cp
 target_include_directories(preset_accept PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(preset_accept PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
-# The audio render goldens (tests/audio/golden): the factory projects, the sampler, each effect, library presets through the lean voice and
-# bench/render_ref's CATHODE patches, in the firmware's audio configuration, against stored renders. DBOY_UPDATE_GOLDEN=1 rewrites them
-# (and needs a line in docs/CHANGE_MANIFEST.md).
-add_executable(audio_golden_test audio/test_audio_golden.cpp ../firmware/src/lean/LeanPart.cpp
+# The audio render goldens (tests/audio/test_audio_golden.cpp): the factory projects, the sampler, each effect, library presets through the
+# lean voice and bench/render_ref's CATHODE patches, in the firmware's audio configuration. Two builds of the same scenes:
+#   audio_golden     the DSP, lean and fx sources built again with -ffp-contract=off, so no inlining context can change the arithmetic:
+#                    gated bit for bit (tests/audio/golden). A behaviour-preserving change leaves it identical. Host x86-64 and one glibc only.
+#   audio_golden_fw  the production flags (contraction on, as the board): a 60 dB sanity gate that prints every scene that moved
+#                    (tests/audio/golden/fw).
+# Only these targets get -ffp-contract=off: the screen goldens and the fastmath limits assume FMA contraction. DBOY_UPDATE_GOLDEN=1 rewrites
+# the goldens (and needs a line in docs/CHANGE_MANIFEST.md).
+set(AUDIO_GOLDEN_SRCS audio/test_audio_golden.cpp ../firmware/src/lean/LeanPart.cpp
     ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp
     ../firmware/src/app/Sequencer.cpp ../firmware/src/app/MidiExport.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp
     ../firmware/src/audio/PatchMap.cpp ../firmware/src/audio/WaveStore.cpp ../firmware/src/audio/Sampler.cpp ../firmware/src/audio/Instrument.cpp
     ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp)
-target_include_directories(audio_golden_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
-target_compile_definitions(audio_golden_test PRIVATE DBOY_COST_LEAN=1 DBOY_LEAN=1 DBOY_LEAN_DEFAULT=1 DBOY_OLD_ENGINE=0
-    DBOY_AUDIO_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/audio/golden")
-target_link_libraries(audio_golden_test PRIVATE fw_dsp)
-target_compile_options(audio_golden_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
-add_test(NAME audio_golden COMMAND audio_golden_test)
+add_library(fw_dsp_exact STATIC ${FW_DSP_SRCS} ${FW_DSP_PLAITS})
+target_include_directories(fw_dsp_exact PUBLIC "${FORK_DSP}/include" "${FORK_DSP}/thirdparty/plaits")
+target_compile_definitions(fw_dsp_exact PUBLIC NEMESIS_FORK_EXACT=1 NEMESIS_FORK_APPROX=1 NEMESIS_FORK_MAX_VOICES=8 DSP_IS_FORK=1)
+target_compile_options(fw_dsp_exact PRIVATE -ffp-contract=off)
+foreach(_g audio_golden audio_golden_fw)
+    add_executable(${_g}_test ${AUDIO_GOLDEN_SRCS})
+    target_include_directories(${_g}_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
+    target_compile_definitions(${_g}_test PRIVATE DBOY_COST_LEAN=1 DBOY_LEAN=1 DBOY_LEAN_DEFAULT=1 DBOY_OLD_ENGINE=0)
+    target_compile_options(${_g}_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+    add_test(NAME ${_g} COMMAND ${_g}_test)
+endforeach()
+target_compile_definitions(audio_golden_test PRIVATE DBOY_AUDIO_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/audio/golden" DBOY_AUDIO_GOLDEN_TOL="exact")
+target_compile_options(audio_golden_test PRIVATE -ffp-contract=off)
+target_link_libraries(audio_golden_test PRIVATE fw_dsp_exact)
+target_compile_definitions(audio_golden_fw_test PRIVATE DBOY_AUDIO_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/audio/golden/fw" DBOY_AUDIO_GOLDEN_TOL="60")
+target_link_libraries(audio_golden_fw_test PRIVATE fw_dsp)

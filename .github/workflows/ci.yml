@@ -20,7 +20,9 @@ jobs:
     # (so ctest runs it) and it is picked up here automatically; a new kind of check
     # (another language/toolchain) needs its own step or matrix entry below.
     name: check_all --quick
-    runs-on: ubuntu-latest
+    # Pinned, not ubuntu-latest: the exact audio goldens hold for one g++ and one glibc (tests/audio/test_audio_golden.cpp). Bumping the
+    # image is a regenerate of tests/audio/golden with a line in docs/CHANGE_MANIFEST.md.
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -40,11 +42,7 @@ jobs:
           c++ --version
           python3 --version
 
-      # DBOY_GOLDEN_STRICT: the audio render goldens must have been made on this runner's toolchain, and match it bit for bit
-      # (tests/audio/test_audio_golden.cpp).
       - name: Quick checks
-        env:
-          DBOY_GOLDEN_STRICT: "1"
         run: tools/check_all.sh --quick
 
       # A golden changed or the ledger loosened: the PR adds a line to docs/CHANGE_MANIFEST.md (audit B4).
@@ -54,10 +52,12 @@ jobs:
 
       # When the audio goldens fail, the renders this runner makes, to take into the PR (with a manifest line) if the change is meant.
       - name: Regenerate the audio goldens on this toolchain
-        if: failure() && hashFiles('tests/build/audio_golden_test') != ''
-        run: DBOY_UPDATE_GOLDEN=1 tests/build/audio_golden_test
+        if: failure() && hashFiles('tests/build/audio_golden_test', 'tests/build/audio_golden_fw_test') != ''
+        run: |
+          DBOY_UPDATE_GOLDEN=1 tests/build/audio_golden_test
+          DBOY_UPDATE_GOLDEN=1 tests/build/audio_golden_fw_test
       - uses: actions/upload-artifact@v4
-        if: failure() && hashFiles('tests/build/audio_golden_test') != ''
+        if: failure() && hashFiles('tests/build/audio_golden_test', 'tests/build/audio_golden_fw_test') != ''
         with:
           name: audio-golden
           path: tests/audio/golden/

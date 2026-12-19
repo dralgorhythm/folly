@@ -2,18 +2,22 @@
 // compared against tests/audio/golden. Scenes: the factory projects through the whole instrument, the sampler alone, each effect, a spread of
 // library presets through lean::Part, and bench/render_ref's CATHODE patches.
 //
-// The gate is exact. A scene passes when its render is bit-identical to the golden (the FNV-1a hash of every float), unless the index gives
-// the scene a tolerance in dB (its last column, "exact" by default) and the SNR of the stored windows against the render meets it. Float
-// renders are exact only on one compiler and libm, so the index records the toolchain the goldens were made on (CI's). On another toolchain
-// (a laptop, a container) a moved scene is compared at kForeignDb instead, printed, and passes; with DBOY_GOLDEN_STRICT=1 (CI) a toolchain
-// that differs from the index's is itself a failure. Every scene that is not bit-identical is printed with its SNR, so a reviewer can tell
-// arithmetic drift (about 100 dB: a 1e-5 change of one filter coefficient) from a change in the sound (well under 60). A scene with no
-// golden, a golden with no scene (a rename), a NaN or Inf, or a silent render fails.
+// Two builds of this file (tests/CMakeLists.txt). audio_golden_test builds the DSP with -ffp-contract=off, so the arithmetic cannot depend on
+// an inlining context, and its gate is exact: a scene passes when its render is bit-identical to the golden (the FNV-1a hash of every float).
+// audio_golden_fw_test keeps the production flags (contraction on, as on the board) and passes a scene that moved when the SNR of its stored
+// windows against the render is at least 60 dB. The tolerance is the index's last column ("exact" or dB; DBOY_AUDIO_GOLDEN_TOL for a new
+// scene). Every scene that is not bit-identical is printed with its SNR, so a reviewer can tell arithmetic drift (about 100 dB: a 1e-5
+// change of one filter coefficient) from a change in the sound (well under 60). A scene with no golden, a golden with no scene (a rename),
+// a NaN or Inf, or a silent render fails.
 //
-//   DBOY_UPDATE_GOLDEN=1 tests/build/audio_golden_test     rewrites the goldens on this toolchain (keeping each scene's tolerance). A changed
-//                                                          golden needs a line in docs/CHANGE_MANIFEST.md (tools/check_manifest.py, in CI).
-//                                                          CI's toolchain is the one that counts: when the gate fails there, the quick job
-//                                                          uploads the regenerated goldens as the artifact "audio-golden".
+// The exact hashes hold for one host (x86-64) and one glibc: makeParams calls libm, whose last bits change between versions. CI's runner
+// image is pinned for that reason (.github/workflows/ci.yml); an image bump that moves them is a regenerate with a manifest line. The index
+// records the toolchain the goldens were made on. Never compare these hashes with WASM or ARM.
+//
+//   DBOY_UPDATE_GOLDEN=1 tests/build/audio_golden_test     rewrites the goldens (keeping each scene's tolerance); the same for
+//                                                          audio_golden_fw_test. A changed golden needs a line in docs/CHANGE_MANIFEST.md
+//                                                          (tools/check_manifest.py, in CI). When the gate fails in CI, the quick job
+//                                                          uploads the runner's regenerated goldens as the artifact "audio-golden".
 //   tests/build/audio_golden_test SCENE                     renders only the scenes whose name starts with SCENE
 #include <math.h>
 #include <stdint.h>
@@ -46,9 +50,9 @@ namespace {
 constexpr double kRate = 44100.0;
 constexpr int kBlock = 32;
 constexpr int kWindows = 3, kWindowFrames = 256;   // what is stored per scene: three windows of stereo frames, at 10%, 50% and 90%
-constexpr double kExact = INFINITY;                 // a new scene's tolerance: bit-identical
-constexpr double kForeignDb = 60.0;                 // on a toolchain other than the goldens': near the audit's float gate (a new inlining
-                                                    // context alone moved identical arithmetic about 68 dB)
+constexpr double kExact = INFINITY;
+double parseTol(const char* w) { return strcmp(w, "exact") == 0 ? kExact : atof(w); }
+const double kNewTol = parseTol(DBOY_AUDIO_GOLDEN_TOL);   // a new scene's tolerance
 
 std::string toolchain() {
 #if defined(__clang__)
@@ -232,7 +236,7 @@ std::vector<float> windows(const std::vector<float>& lr) {
     return w;
 }
 
-struct Golden { size_t frames = 0; uint64_t hash = 0; double tolDb = kExact; };
+struct Golden { size_t frames = 0; uint64_t hash = 0; double tolDb = kNewTol; };
 
 std::string dir() { return DBOY_AUDIO_GOLDEN_DIR; }
 
@@ -248,7 +252,7 @@ std::map<std::string, Golden> readIndex(std::string& madeOn) {
         char name[256];
         unsigned long long frames, hash;
         if (sscanf(line, "%255s %llu %llx %255s", name, &frames, &hash, word) == 4)
-            g[name] = {(size_t)frames, (uint64_t)hash, strcmp(word, "exact") == 0 ? kExact : atof(word)};
+            g[name] = {(size_t)frames, (uint64_t)hash, parseTol(word)};
     }
     fclose(f);
     return g;
@@ -282,13 +286,6 @@ int main(int argc, char** argv) {
     std::map<std::string, Golden> golden = readIndex(madeOn), next;
     const std::string here = toolchain();
     const bool foreign = madeOn != here;
-    if (foreign && !update) {
-        printf("the audio goldens were made on %s, this is %s: moved scenes are compared at %.0f dB (CI compares exactly)\n", madeOn.c_str(), here.c_str(), kForeignDb);
-        if (getenv("DBOY_GOLDEN_STRICT")) {
-            printf("FAIL the goldens must be made on this toolchain (DBOY_GOLDEN_STRICT): take them from CI's \"audio-golden\" artifact\n");
-            return 1;
-        }
-    }
     int fails = 0, moved = 0, n = 0;
     std::map<std::string, bool> seen;
     for (const Scene& sc : scenes()) {
@@ -310,7 +307,7 @@ int main(int argc, char** argv) {
             double sum = 0;
             for (float v : r.lr) sum += (double)v * v;
             printf("%-26s %7zu frames  peak %.3f  rms %.4f\n", sc.name.c_str(), frames, peak, sqrt(sum / (double)r.lr.size()));
-            next[sc.name] = {frames, h, it != golden.end() ? it->second.tolDb : kExact};
+            next[sc.name] = {frames, h, it != golden.end() ? it->second.tolDb : kNewTol};
             FILE* f = fopen((dir() + "/" + sc.name + ".f32").c_str(), "wb");
             if (!f || fwrite(w.data(), sizeof(float), w.size(), f) != w.size()) { printf("FAIL %s: cannot write its golden\n", sc.name.c_str()); ++fails; }
             if (f) fclose(f);
@@ -322,7 +319,7 @@ int main(int argc, char** argv) {
         if (g.hash == h) continue;   // bit-identical
         std::vector<float> ref;
         const double snr = readWindows(sc.name, ref) ? snrDb(ref, w) : -INFINITY;
-        const double tol = foreign ? fmin(g.tolDb, kForeignDb) : g.tolDb;
+        const double tol = g.tolDb;
         ++moved;
         if (snr >= tol) printf("moved %s: not bit-identical, SNR %.1f dB against the golden (passes at %.0f dB)\n", sc.name.c_str(), snr, tol);
         else if (std::isinf(tol)) { printf("FAIL %s: not bit-identical, SNR %.1f dB against the golden (the gate is exact)\n", sc.name.c_str(), snr); ++fails; }
@@ -351,6 +348,7 @@ int main(int argc, char** argv) {
         return fails ? 1 : 0;
     }
     printf("%d scenes, %d not bit-identical, %d failed\n", n, moved, fails);
+    if (fails && foreign) printf("(the goldens were made on %s, this is %s: see the note at the top of tests/audio/test_audio_golden.cpp)\n", madeOn.c_str(), here.c_str());
     if (fails) { printf("audio goldens: %d FAILED\n", fails); return 1; }
     printf("audio goldens: all within tolerance\n");
     return 0;
