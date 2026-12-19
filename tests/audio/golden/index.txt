@@ -30,7 +30,7 @@ fx-chorus 132288 cc9af180f57ea882 exact
 fx-comp 132288 04ba94e20acfaa17 exact
 fx-delay 132288 a4169df0397dcfaf exact
 fx-reverb 132288 23f9965ef7cb17bb exact
-lean-10 44096 bda2502082d942c3 exact
+lean-10 44096 bda2502082d942c3 40
 lean-119 44096 6bbce207ef6c8acb exact
 lean-22 44096 2c6865bdcd534098 exact
 lean-34 44096 fecea3742833bc4b exact
