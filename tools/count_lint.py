@@ -3,8 +3,11 @@
 
     tools/count_lint.py BASE [HEAD]          lint the lines BASE..HEAD adds; exit 1 on a finding
     tools/count_lint.py --waivers [HEAD]     list every `// count-ok:` waiver in the tree (for the slice report)
+    tools/count_lint.py --local-caps BASE [HEAD]   list added `constexpr ... k* = N;` under worlds/, engines/, views/
 
-A finding is a literal array size (`T x[16]`, `std::array<T, 16>`) or a literal loop bound (`i < 16`) of 2 or more, on
+min/max clamps are not linted: their literals are value ranges (MIDI 127, a 0..1 knob), not counts.
+
+A finding is a literal array size (`T x[16]`, `std::array<T, 16>`) or a literal for/while bound (`i < 16`) of 2 or more, on
 an added line of firmware or web C++. A line passes if it names its count (`cap::kLanes`, or a constexpr), defines a
 named constant (`constexpr int kTaps = 16;` or `static const T kTable[6] = {...}` inside a unit's own file is fine:
 DSP table sizes), or carries
@@ -23,6 +26,10 @@ STD_ARRAY = re.compile(r"\barray\s*<[^<>]*,\s*(\d+)\s*>")
 # capacities that must never size storage (architecture-contracts §8: faces per key is a soft display limit, not a bound)
 NOT_STORAGE = re.compile(r"\b([A-Za-z_][\w:]*)\s*[*&]?\s+[*&]?\s*[A-Za-z_]\w*\s*\[\s*(?:cap::)?(kFacesPerKey)\s*\]")
 LOOP = re.compile(r"\bfor\s*\([^;]*;[^;]*?(?:<|<=|!=|>|>=)\s*(\d+)\s*[;)]")
+WHILE = re.compile(r"\bwhile\s*\([^)]*?(?:<|<=|!=|>|>=)\s*(\d+)\s*\)")
+# a capacity named inside a unit (allowed: DSP table sizes) in the folders the redesign adds: listed for the wave audit
+LOCAL_CAP = re.compile(r"^(firmware/src/(worlds|engines|views)/)")
+LOCAL_CONST = re.compile(r"\bconstexpr\b[^=;]*\bk[A-Z]\w*\s*(?:\[[^\]]*\])?\s*=\s*\d+\s*;")
 
 
 def findings(line):
@@ -33,7 +40,7 @@ def findings(line):
            if m.group(1) not in NOT_TYPES and int(m.group(2)) >= 2]
     out += [f"array size {n}" for n in STD_ARRAY.findall(code) if int(n) >= 2]
     out += [f"storage sized by {m.group(2)}" for m in NOT_STORAGE.finditer(code) if m.group(1) not in NOT_TYPES]
-    out += [f"loop bound {n}" for n in LOOP.findall(code) if int(n) >= 2]
+    out += [f"loop bound {n}" for n in LOOP.findall(code) + WHILE.findall(code) if int(n) >= 2]
     return out
 
 
@@ -53,6 +60,11 @@ def added_lines(base, head):
             ln += 1
 
 
+def local_capacities(base, head):
+    """Added `constexpr ... kName = <integer>;` lines under worlds/, engines/ and views/: allowed, but the wave audit reads each."""
+    return [f"{p}:{n}: {t.strip()}" for p, n, t in added_lines(base, head) if LOCAL_CAP.match(p) and LOCAL_CONST.search(t)]
+
+
 def waivers(head):
     out = git("grep", "-n", "-E", r"//\s*count-ok:", head, "--", "firmware/src", "web/src") if \
         subprocess.run(["git", "grep", "-q", "-E", r"//\s*count-ok:", head, "--", "firmware/src", "web/src"]).returncode == 0 else ""
@@ -60,6 +72,12 @@ def waivers(head):
 
 
 def main(argv):
+    if argv[:1] == ["--local-caps"]:
+        caps = local_capacities(argv[1], argv[2] if len(argv) > 2 else "HEAD")
+        print(f"{len(caps)} capacity constant(s) named inside a unit under worlds/, engines/, views/")
+        for c in caps:
+            print("  " + c)
+        return 0
     if argv[:1] == ["--waivers"]:
         w = waivers(argv[1] if len(argv) > 1 else "HEAD")
         print(f"{len(w)} count-ok waiver(s)")

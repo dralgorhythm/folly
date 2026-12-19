@@ -41,6 +41,8 @@ def t0(base, head="HEAD"):
     out.append(f"Count lint: {lint.splitlines()[-1] if lint else 'not run'}" + ("" if rc == 0 else "\n" + block(lint)))
     _, w = tool("count_lint.py", "--waivers", head)
     out.append(f"Waivers: {w}" if "\n" not in w else "Waivers:\n" + block(w))
+    _, caps = tool("count_lint.py", "--local-caps", base, head)
+    out.append(f"Local capacities: {caps}" if "\n" not in caps else "Local capacities (for the wave audit):\n" + block(caps))
     _, golden = sh("git", "diff", "--stat", base, head, "--", ":(glob)**/golden/**")
     out.append("Goldens changed:\n" + block(golden) if golden else "Goldens: no change")
     _, man = sh("git", "diff", "-U0", base, head, "--", "docs/CHANGE_MANIFEST.md")
