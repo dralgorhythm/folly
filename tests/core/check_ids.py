@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""The append-only id check (contract §0; audit-plan "Registries"). Holds every committed id list to main's copy:
+  - the unit:: list in firmware/src/core/Id.h: `constexpr UnitId Name = N;`, ids unique, above 0 and rising;
+    every name main has keeps its id (a retired unit keeps its line)
+  - enums that files and scripts store by value (app::Key, core::InputKind, core::Origin): main's list is a prefix
+  - tests/core/ids/*.ids, one `<key> <name>` line per id: main's lines are a prefix; keys unique
+Run from anywhere: check_ids.py <repo root>. `--self-test` runs the rules on built-in cases.
+Main is origin/main; on CI (GITHUB_ACTIONS) it is fetched if missing, and a missing main fails. Locally it is skipped."""
+import os, re, subprocess, sys
+
+UNITS = "firmware/src/core/Id.h"
+ENUMS = [("firmware/src/app/PanelState.h", "Key"), ("firmware/src/core/InputEvent.h", "InputKind"),
+         ("firmware/src/core/NoteEvent.h", "Origin")]
+IDS_DIR = "tests/core/ids"
+
+
+def strip_comments(s):
+    return re.sub(r"//[^\n]*|/\*.*?\*/", "", s, flags=re.S)
+
+
+def parse_units(text):
+    m = re.search(r"namespace\s+unit\s*\{(.*?)\}", strip_comments(text), re.S)
+    body = m.group(1) if m else ""
+    return [(n, int(v, 0)) for n, v in re.findall(r"constexpr\s+UnitId\s+(\w+)\s*=\s*(\w+)\s*;", body)]
+
+
+def parse_enum(text, name):
+    m = re.search(r"enum\s+class\s+" + name + r"\b[^{]*\{(.*?)\}", strip_comments(text), re.S)
+    if not m:
+        return None
+    items = [e.strip() for e in m.group(1).split(",") if e.strip()]
+    if any("=" in e for e in items):
+        raise ValueError(f"enum {name}: values are positional; an explicit `=` hides a renumbering")
+    return [e for e in items if e != "Count"]
+
+
+def parse_ids(text):
+    rows = [l.split() for l in text.splitlines() if l.strip() and not l.lstrip().startswith("#")]
+    for r in rows:
+        if len(r) != 2:
+            raise ValueError(f"`{' '.join(r)}`: a line is `<key> <name>`")
+    return [tuple(r) for r in rows]
+
+
+def check_units(old, new):
+    errs, seen = [], {}
+    for i, (n, v) in enumerate(new):
+        if v == 0:
+            errs.append(f"unit {n} = 0: 0 is kNoUnit")
+        if v in seen:
+            errs.append(f"unit {n} reuses id {v} of {seen[v]}")
+        seen.setdefault(v, n)
+        if i and v <= new[i - 1][1]:
+            errs.append(f"unit {n} = {v}: a new id goes at the end, above every id before it")
+    have = dict(new)
+    for n, v in old or []:
+        if n not in have:
+            errs.append(f"unit {n} ({v}) was removed: keep its line, marked retired")
+        elif have[n] != v:
+            errs.append(f"unit {n} was renumbered {v} -> {have[n]}")
+    return errs
+
+
+def check_prefix(old, new, what):
+    errs = []
+    keys = [r[0] if isinstance(r, tuple) else r for r in new]
+    dup = {k for k in keys if keys.count(k) > 1}
+    if dup:
+        errs.append(f"{what}: {', '.join(sorted(dup))} used twice")
+    if old is not None and new[:len(old)] != old:
+        errs.append(f"{what}: an entry main has was removed, moved or renamed; only append")
+    return errs
+
+
+def git_main(root):
+    def ok(ref):
+        return subprocess.run(["git", "-C", root, "rev-parse", "--verify", "-q", ref + "^{commit}"],
+                              capture_output=True).returncode == 0
+    if ok("origin/main"):
+        return "origin/main"
+    if os.environ.get("GITHUB_ACTIONS"):
+        subprocess.run(["git", "-C", root, "fetch", "-q", "--no-tags", "--depth=1", "origin", "main"], capture_output=True)
+        if ok("FETCH_HEAD"):
+            return "FETCH_HEAD"
+    return None
+
+
+def at(root, ref, path):
+    if ref is None:
+        return None
+    r = subprocess.run(["git", "-C", root, "show", f"{ref}:{path}"], capture_output=True, text=True)
+    return r.stdout if r.returncode == 0 else None   # not on main yet: nothing to hold it to
+
+
+def run(root):
+    ref = git_main(root)
+    if ref is None and os.environ.get("GITHUB_ACTIONS"):
+        print("FAIL could not fetch main to compare the id lists with")
+        return 1
+    read = lambda p: open(os.path.join(root, p)).read()
+    errs = []
+    old = at(root, ref, UNITS)
+    errs += check_units(parse_units(old) if old else None, parse_units(read(UNITS)))
+    for path, name in ENUMS:
+        new = parse_enum(read(path), name)
+        if new is None:
+            errs.append(f"{path}: enum class {name} not found")
+            continue
+        old = at(root, ref, path)
+        errs += check_prefix(parse_enum(old, name) if old else None, new, f"{name} ({path})")
+    d = os.path.join(root, IDS_DIR)
+    for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+        if f.endswith(".ids"):
+            p = f"{IDS_DIR}/{f}"
+            old = at(root, ref, p)
+            errs += check_prefix(parse_ids(old) if old else None, parse_ids(read(p)), p)
+    for e in errs:
+        print("FAIL", e)
+    print(f"id lists {'held to ' + ref if ref else 'checked (no origin/main here: history SKIPPED)'}: {len(errs)} problem(s)")
+    return 1 if errs else 0
+
+
+def self_test():
+    u = lambda s: parse_units("namespace unit {\n" + s + "\n}")
+    base = u("constexpr UnitId Cathode = 1;\nconstexpr UnitId Sample = 2;  // retired")
+    cases = [
+        ("units: append", check_units(base, u("constexpr UnitId Cathode = 1;\nconstexpr UnitId Sample = 2;\nconstexpr UnitId Drum = 3;")), False),
+        ("units: removed", check_units(base, u("constexpr UnitId Cathode = 1;")), True),
+        ("units: renumbered", check_units(base, u("constexpr UnitId Cathode = 1;\nconstexpr UnitId Sample = 3;")), True),
+        ("units: reused", check_units(None, u("constexpr UnitId A = 1;\nconstexpr UnitId B = 1;")), True),
+        ("units: zero", check_units(None, u("constexpr UnitId A = 0;")), True),
+        ("units: not rising", check_units(None, u("constexpr UnitId A = 2;\nconstexpr UnitId B = 1;")), True),
+        ("enum: append", check_prefix(["A", "B"], parse_enum("enum class K { A, B, C, Count };", "K"), "K"), False),
+        ("enum: insert", check_prefix(["A", "B"], parse_enum("enum class K { A, X, B, Count };", "K"), "K"), True),
+        ("enum: rename", check_prefix(["A", "B"], parse_enum("enum class K { A, C };", "K"), "K"), True),
+        ("ids: append", check_prefix([("Cathode.0", "cutoff")], parse_ids("Cathode.0 cutoff\nCathode.1 res\n"), "p"), False),
+        ("ids: renamed", check_prefix([("Cathode.0", "cutoff")], parse_ids("Cathode.0 freq\n"), "p"), True),
+        ("ids: removed", check_prefix([("Cathode.0", "cutoff"), ("Cathode.1", "res")], parse_ids("Cathode.1 res\n"), "p"), True),
+        ("ids: reused key", check_prefix(None, parse_ids("Cathode.0 a\nCathode.0 b\n"), "p"), True),
+    ]
+    try:
+        parse_enum("enum class K { A = 3 };", "K")
+        cases.append(("enum: explicit value", [], True))
+    except ValueError:
+        pass
+    bad = [n for n, errs, want in cases if bool(errs) != want]
+    for n in bad:
+        print("FAIL self-test", n)
+    print(f"{len(cases)} self-test cases, {len(bad)} failed")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    if "--self-test" in sys.argv:
+        sys.exit(self_test())
+    sys.exit(run(os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "../.."))))
