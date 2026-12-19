@@ -35,6 +35,8 @@ constexpr SetDef kSets[] = {
 constexpr int kSetCount = sizeof kSets / sizeof kSets[0];
 static_assert(kSetCount == kPlate + 1, "a ratio table per Set");
 
+constexpr int kBands = 2;                                   // LO and HI
+
 struct BandPatch {
     uint8_t on;
     float hz, q;
@@ -48,7 +50,7 @@ struct Patch {
     float spread;        // the ratios' exponent: 1 = the set's own
     float ring, noise;
     lean::SvfCoef hp;
-    BandPatch b[2];
+    BandPatch b[kBands];
     float sr, invSr;
     float tail;
     int32_t declickN;
@@ -61,7 +63,7 @@ struct Band {
 // All-zero bytes are an idle voice: the pool zeroes a voice once when it binds it to a lane.
 struct Voice {
     uint32_t ph[kOsc], inc[kOsc];
-    Band b[2];
+    Band b[kBands];
     lean::Svf hp;
     uint32_t rng;
     float vel, pitchMul;
@@ -92,7 +94,7 @@ void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     P.hpOn = v[HPF] > 0;
     P.hp = lean::svfCoef(dsp::hzOfTune(v[HPF]), 0.7071f, P.sr);
     float peak = 0.0f;
-    for (int k = 0; k < 2; ++k) {
+    for (int k = 0; k < kBands; ++k) {
         const int a = k * kBandStride;
         BandPatch& b = P.b[k];
         b.level = (float)v[a + LO_LEVEL] * 0.001f;
@@ -125,7 +127,7 @@ void setIncs(Voice& v, const Patch& P, float pitchOct, float spread) {
 }
 void setBands(Voice& v, const Patch& P, float toneOct) {
     const float m = lean::fastExp2(toneOct);
-    for (int k = 0; k < 2; ++k) v.b[k].c = lean::svfCoef(P.b[k].hz * m, P.b[k].q, P.sr);
+    for (int k = 0; k < kBands; ++k) v.b[k].c = lean::svfCoef(P.b[k].hz * m, P.b[k].q, P.sr);
     v.toneNow = toneOct;
 }
 
@@ -138,7 +140,7 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
     v.pitchMul = ev.note >= 0 ? lean::fastExp2((float)(ev.note - 60) * (1.0f / 12.0f)) : 1.0f;
     setIncs(v, P, 0.0f, P.spread);
     setBands(v, P, 0.0f);
-    for (int k = 0; k < 2; ++k) {
+    for (int k = 0; k < kBands; ++k) {
         v.b[k].env = P.b[k].on ? 1.0f : 0.0f;
         v.b[k].decayK = P.b[k].decayK;
     }
