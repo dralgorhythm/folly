@@ -56,6 +56,32 @@ void synthPrepare(int notes) {
     for (int n = 0; n < notes; ++n) synth.noteOn(48 + 7 * n, 0.8f, prm);
 }
 
+// A voice steal across parts (S03 #130, audit): two parts on a one-voice pool take it from each other on every block, so a block holds one
+// steal (the 64-frame fade of the voice taken, audio/StealFade.h), the new note's start, and both parts' render.
+lean::VoicePool stealPool;
+lean::Part stealA, stealB;
+lean::Params stealPrm;
+bool stealTurn = false;
+void stealPrepare() {
+    synthPrepare(0);
+    static app::Part part;
+    part = app::Part{};
+    app::defaultSynthPages(part.pages);
+    static audio::Patch patch;
+    audio::makePatch(part, nullptr, 0, 0, patch);
+    lean::makeParams(patch, tables, stealPrm);
+    stealPool.init(1);
+    stealA.init(kRate, tables, &stealPool);
+    stealB.init(kRate, tables, &stealPool);
+    stealA.noteOn(48, 0.8f, stealPrm);
+}
+void stealRun() {
+    stealTurn = !stealTurn;
+    (stealTurn ? stealB : stealA).noteOn(stealTurn ? 55 : 48, 0.8f, stealPrm);
+    stealA.render(outL, outR, kBlock);
+    stealB.render(outL, outR, kBlock);
+}
+
 // a world runs once per tick, and a tick (>= 115 samples at 240 BPM) falls in at most one block, so a world's block is one tick
 worlds::Slot world;
 worlds::TimedHit worldHits[cap::kWorldChannels * cap::kHitsPerChannelPerStep];
@@ -146,6 +172,7 @@ const Kernel kKernels[] = {
      [] { amp.process(outL, outR, kBlock); }},
     {"lean.voice1", [] { synthPrepare(1); }, [] { synth.render(outL, outR, kBlock); }},
     {"lean.voices5", [] { synthPrepare(lean::kMaxVoices); }, [] { synth.render(outL, outR, kBlock); }},
+    {"lean.steal", stealPrepare, stealRun},
     {"engine.drum.snare", [] { drumPrepare("SNARE"); }, drumRun},
     {"engine.drum.kick", [] { drumPrepare("KICK"); }, drumRun},
     {"colour.busy",
