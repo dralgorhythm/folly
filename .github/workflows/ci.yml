@@ -20,10 +20,14 @@ jobs:
     # (so ctest runs it) and it is picked up here automatically; a new kind of check
     # (another language/toolchain) needs its own step or matrix entry below.
     name: check_all --quick
-    runs-on: ubuntu-latest
+    # Pinned, not ubuntu-latest: the exact audio goldens hold for one g++ and one glibc (tests/audio/test_audio_golden.cpp). Bumping the
+    # image is a regenerate of tests/audio/golden with a line in docs/CHANGE_MANIFEST.md.
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2   # on a pull request HEAD is the merge commit and HEAD^1 the base's tip: what the manifest check compares with
 
       # ubuntu-latest ships cmake, g++ and python3; installing them explicitly pins the
       # toolchain down so a runner-image change fails loudly here, not mid-build.
@@ -41,6 +45,24 @@ jobs:
       - name: Quick checks
         run: tools/check_all.sh --quick
 
+      # A golden changed or the ledger loosened: the PR adds a line to docs/CHANGE_MANIFEST.md (audit B4).
+      - name: Change manifest
+        if: github.event_name == 'pull_request'
+        run: python3 tools/check_manifest.py HEAD^1
+
+      # When the audio goldens fail, the renders this runner makes, to take into the PR (with a manifest line) if the change is meant.
+      - name: Regenerate the audio goldens on this toolchain
+        if: failure() && hashFiles('tests/build/audio_golden_test', 'tests/build/audio_golden_fw_test') != ''
+        run: |
+          DBOY_UPDATE_GOLDEN=1 tests/build/audio_golden_test
+          DBOY_UPDATE_GOLDEN=1 tests/build/audio_golden_fw_test
+      - uses: actions/upload-artifact@v4
+        if: failure() && hashFiles('tests/build/audio_golden_test', 'tests/build/audio_golden_fw_test') != ''
+        with:
+          name: audio-golden
+          path: tests/audio/golden/
+          retention-days: 7
+
   # The firmware for the board: the same sources with the Arm GNU toolchain (apt's arm-none-eabi). The link fails if
   # a memory region overflows, and the size table is printed so a PR can see its flash/ITCM/DTCM cost (AGENTS.md rule 5).
   arm:
@@ -49,17 +71,44 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2   # HEAD^1: the base the memory ratchet compares with
       - name: Install the Arm toolchain
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends cmake make gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
           arm-none-eabi-gcc --version | head -1
       - name: Build
+        shell: bash
         env:
           ARM_GNU_ROOT: /usr
         run: |
           cmake -S firmware -B firmware/build
-          cmake --build firmware/build -j"$(nproc)"
+          cmake --build firmware/build -j"$(nproc)" 2>&1 | tee pr-link.log
+      # The memory ratchet (docs/LEDGER.md): the same build of the base, on this runner, then region by region. The base's link table
+      # is cached by its commit, so a PR's later pushes build the firmware once.
+      - name: Base commit
+        if: github.event_name == 'pull_request'
+        id: base
+        run: echo "sha=$(git rev-parse HEAD^1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        if: github.event_name == 'pull_request'
+        id: base-link
+        with:
+          path: base-link.log
+          key: arm-link-${{ steps.base.outputs.sha }}
+      - name: Build the base
+        if: github.event_name == 'pull_request' && steps.base-link.outputs.cache-hit != 'true'
+        shell: bash
+        env:
+          ARM_GNU_ROOT: /usr
+        run: |
+          git worktree add ../base HEAD^1
+          cmake -S ../base/firmware -B ../base/firmware/build
+          cmake --build ../base/firmware/build -j"$(nproc)" 2>&1 | tee base-link.log
+      - name: Memory ratchet
+        if: github.event_name == 'pull_request'
+        run: python3 tools/mem_ratchet.py base-link.log pr-link.log
 
   # The browser target: the same C++ compiled to WASM (what broke after #44 and needed #53), then the web tests: the
   # librarian's protocol and the preset editor against the firmware's tables, then the site and every lesson driven in

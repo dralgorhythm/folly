@@ -37,6 +37,27 @@ decision-relevant subset:
   By default it shares NVIC preempt level 0 with SDMMC2, I2C4, BDMA, FMC and TIM14 (inherited from stock);
   `DBOY_NVIC_AUDIO_ALONE` (#69) is the staged fix.
 
+## Cost units, the ledger and what CI measures (the redesign)
+
+- **Cost unit (u)** = one plain lean voice = 249 cycles/sample at 550 MHz (`cost/LeanCostTable.h`).
+  The governor's 85% line is 33 u at 550 MHz, ~31 u at 520. An average voice must cost about
+  1.7 u or less; Cathode is 2.2 u, Sample 0.71 u (board, upstream). Each new engine has a
+  cost gate checked on the board per checkpoint, never as a merge gate.
+- **CI's cost metric is instructions per audio block**, per kernel, from the ARM build under
+  `qemu-system-arm -M mps2-an500 -icount` (deterministic, firmware flags), ratcheted. Host x86
+  counts and host ns do **not** track the M7 (the same change measured 25-37% faster on the
+  host, 5-10% on M7 code), so they are recorded, never gated. Units come from a **per-kernel**
+  host-to-board ratio from DWT runs; a kernel without one is reported as "no board ratio yet".
+- **One translation unit per kernel.** Adding code to a shared `.cpp` changed GCC's inlining
+  and slowed the old path 2-14% on M7 code only.
+- **Memory ledger** (`docs/LEDGER.md`): budget per owner per region from the ARM `.map`.
+  Floors (RAM_D1 24 KB, DTCM 8 KB, flash 100 KB, SDRAM heap 256 KB) are ratchets until met.
+  ITCM has no free-bytes floor: it is filled to `gen_itcm.py`'s budget by design; its gate is
+  that the list fits, plus the share of profile samples running from flash on the board.
+- **RAM_D1 order:** the shared voice-pool work frees RAM_D1 before anything spends it.
+- Board truth (measured vs estimated numbers): `board/board-budgets.md` in the project files;
+  quote E numbers as estimates.
+
 ## The cost model — measure, don't guess
 
 - **A change with no number does not merge.** Record cycles/sample (DWT counter) for

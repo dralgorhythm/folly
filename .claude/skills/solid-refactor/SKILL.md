@@ -67,12 +67,28 @@ apply the method elsewhere:
 
 New structural work comes from the open issues.
 
+## Re-keying without changing behaviour (the redesign's phase A)
+
+To change what a structure is keyed by (part → sound, `page*8+param` → `ParamId`) without a
+cutover in the same PR:
+
+1. Add the new key as an **identity indirection**: a capacity constant equal to today's count
+   (`kSounds = 7`) and a map that returns today's value (`lane -> sound = Lane.part`).
+2. Keep a **shim at the old call sites** (`lockKey(page, param)` returns the registry's key),
+   so files owned by other streams don't change.
+3. Every golden (screen, LCD stream, audio render) stays identical. If one moves, the slice
+   changed behaviour: split it.
+4. The real change (counts, meaning) happens once, at the planned cutover, with every changed
+   golden listed in the change manifest.
+
 ## Anti-patterns (don't)
 
 - A "big bang" rewrite of a hot spot in one PR.
 - Moving pixels while claiming a pure refactor — if goldens change, it isn't one.
 - Re-encoding facts that a table already owns.
 - Widening a public surface to make a refactor observable; prefer per-mode view-state.
+- A count baked into a contract, loop or file section instead of `core/Capacity.h`.
+- A special case in a registry consumer (`if (id == kDrum)`) instead of a descriptor field.
 
 ## Feedback loop
 
