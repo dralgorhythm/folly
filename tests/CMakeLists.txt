@@ -247,3 +247,30 @@ target_compile_options(preset_schema PRIVATE -Wall -Wextra -Wno-unused-parameter
 add_executable(preset_accept app/preset_accept.cpp ../firmware/src/app/Params.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp ../firmware/src/app/SampleLib.cpp)
 target_include_directories(preset_accept PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(preset_accept PRIVATE -Wall -Wextra -Wno-unused-parameter)
+
+# The redesign's folders (firmware/src/core, worlds, engines): every tests/<folder>/test_*.cpp is its own test, built
+# with core's sources and its own folder's, so a new world or engine adds files in its folders and touches no CMake.
+foreach(_dir core worlds engines)
+    file(GLOB _srcs CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/core/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/${_dir}/*.cpp)
+    if(_dir STREQUAL "worlds" OR _dir STREQUAL "engines")   # a world's face and an engine's live graph draw through gfx::Canvas
+        list(APPEND _srcs ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/gfx/Canvas.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/gfx/fonts/Fonts.cpp)
+    endif()
+    list(REMOVE_DUPLICATES _srcs)
+    file(GLOB _tests CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/${_dir}/test_*.cpp)
+    foreach(_t ${_tests})
+        get_filename_component(_n ${_t} NAME_WE)
+        set(_exe ${_dir}_${_n})
+        add_executable(${_exe} ${_t} ${_srcs})
+        target_include_directories(${_exe} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+        target_compile_definitions(${_exe} PRIVATE DBOY_CORE_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/core/fixtures")
+        target_compile_options(${_exe} PRIVATE -Wall -Wextra -Wno-unused-parameter)
+        if(_dir STREQUAL "engines")
+            target_link_libraries(${_exe} PRIVATE fw_dsp)
+        endif()
+        add_test(NAME ${_exe} COMMAND ${_exe})
+    endforeach()
+endforeach()
+# The append-only id check (tests/core/check_ids.py): its rules on built-in cases, then every committed id list held to main's.
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+add_test(NAME core_id_rules COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/core/check_ids.py --self-test)
+add_test(NAME core_id_lists COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/core/check_ids.py ${CMAKE_CURRENT_SOURCE_DIR}/..)
