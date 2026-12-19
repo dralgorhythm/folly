@@ -33,9 +33,9 @@ the header wins and this skill gets fixed.
 
 - **Integer only, enforced:** the kernel file ends its includes with
   `#pragma GCC poison float double`. Sines and curves come from committed literal tables.
-- **Randomness is counter-based** (`core/Random.h`, `hash(seed, lane, tick, purpose)`); the
+- **Randomness is counter-based** (`core/Random.h`, never one shared stream); the
   `mischief` knob is the only noise term, and the world sets `mischiefFired` when it mattered.
-- **State ≤ 128 B, trivially copyable, no pointers** (CYCLE and TEMP shadows `memcpy` it).
+- **State ≤ `cap::kWorldBytes`, trivially copyable, no pointers** (CYCLE and TEMP shadows `memcpy` it).
 - The host does CYCLE, Energy/DENSITY thresholds on `rank`, quantize, merging and taps: don't
   repeat them in the world. A world never sees samples, seconds, BPM or another world.
 - `draw` reads a published copy, clamps every index, and stays within design L19: a static
@@ -48,6 +48,8 @@ the header wins and this skill gets fixed.
 - `render` takes the lane's voices together; inside the loops, copy voice state to locals.
 - Name your listen points and which modes each allows; leave out `Smooth` where moving it is dear.
 - Honour `shed` masks so the governor's cuts stay cut.
+- `render` gets segments of 1 to 16 samples, because the host splits the block at event
+  offsets: never assume a fixed `n`, and keep no per-call state that depends on it.
 - Re-strike declicks (1-2 ms); no NaN or denormals.
 
 ## Done (tests a kernel PR carries)
@@ -57,10 +59,12 @@ the header wins and this skill gets fixed.
    repetition across bars, longest silence); for an engine, level window, spectral-centroid
    band, decay within ±10% of the descriptor, max sample jump at re-strike. Commit them before
    the kernel. A golden pinned outside its bounds fails.
-2. **Goldens.** Worlds: hit lists `(tick, lane, vel, rank)` per preset × 3 seeds × 16 bars,
-   exact. Engines: renders per preset, **toleranced, never hashed** (float moves with inlining).
-3. **Properties.** Worlds: Mischief 0 with CYCLE loops exactly; hits at Energy e ⊆ hits at
-   e+1; same input hits give the same output. Engines: identical second run.
+2. **Goldens.** Worlds: hit lists `(tick, sub, channel, vel, value, rank)` per preset × 3 seeds
+   × 16 bars, exact (a world never knows lanes; those exist only after the host's taps). Engines: renders per preset, **toleranced, never hashed** (float moves with inlining).
+3. **Properties.** Worlds: Mischief 0 with CYCLE loops exactly; rank and value are a pure
+   function of the same inputs (the host's Energy threshold relies on it); same input hits give
+   the same output. Kernels never emit probes; tests that need to see why something was
+   silenced read the host's `core/Probe.h` trace. Engines: identical second run.
 4. **Parity.** The same hit list (world) or render within tolerance (engine) from the WASM build.
 5. **Cost.** Instructions per tick or per block from the ARM build under QEMU, recorded in the
    ledger; the unit estimate against the engine's cost gate (board DWT later, never a merge gate).
