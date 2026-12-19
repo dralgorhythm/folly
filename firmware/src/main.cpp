@@ -467,6 +467,9 @@ static volatile uint32_t gIsrFpscr = 0;
 #ifndef DBOY_NVIC_AUDIO_ALONE
 #define DBOY_NVIC_AUDIO_ALONE 0
 #endif
+#ifndef DBOY_CPU_520
+#define DBOY_CPU_520 0
+#endif
 #ifndef DBOY_CODEC_MCLK_FIRST
 #define DBOY_CODEC_MCLK_FIRST 0
 #endif
@@ -504,7 +507,7 @@ static void writeDiagFile(uint32_t now, uint32_t presentMaxUs) {
         "stack_at=0x%08lx stack_free_min=%lu\r\n"
         "codec_readback=0x%04x\r\n"
         "soak running=%lu rounds=%lu/%lu megabytes=%lu card_checks=%lu error=%lu error_round=%lu error_detail=%lu\r\n"
-        "staged stack_dtcm=%d nvic_audio_alone=%d codec_mclk_first=%d sd_clkdiv=%d sd_flow=%d\r\n",
+        "staged stack_dtcm=%d nvic_audio_alone=%d codec_mclk_first=%d sd_clkdiv=%d sd_flow=%d cpu_520=%d\r\n",
         (unsigned long)now, (unsigned long)SystemCoreClock,
         (unsigned long)opt, (unsigned long)((opt >> 2) & 1u), (unsigned long)(opt & 3u),
         (unsigned long)fpd, (unsigned long)((fpd >> 24) & 1u), (unsigned long)((fpd >> 25) & 1u),
@@ -520,7 +523,7 @@ static void writeDiagFile(uint32_t now, uint32_t presentMaxUs) {
         (unsigned long)board::soakStatus.running, (unsigned long)board::soakStatus.rounds, (unsigned long)board::soakStatus.target,
         (unsigned long)board::soakStatus.megabytes, (unsigned long)board::soakStatus.cardChecks, (unsigned long)board::soakStatus.error,
         (unsigned long)board::soakStatus.errorRound, (unsigned long)board::soakStatus.errorDetail,
-        DBOY_STACK_DTCM, DBOY_NVIC_AUDIO_ALONE, DBOY_CODEC_MCLK_FIRST, DBOY_SD_CLKDIV, DBOY_SD_FLOW);
+        DBOY_STACK_DTCM, DBOY_NVIC_AUDIO_ALONE, DBOY_CODEC_MCLK_FIRST, DBOY_SD_CLKDIV, DBOY_SD_FLOW, DBOY_CPU_520);
     if (n > 0) board::card.rewriteIfPresent("NEMDIAG.TXT", t, (size_t)(n < (int)sizeof(t) ? n : (int)sizeof(t) - 1));
 }
 

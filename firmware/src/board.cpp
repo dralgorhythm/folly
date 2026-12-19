@@ -13,6 +13,10 @@
 #include "tim.h"
 #include "usart.h"
 
+#ifndef DBOY_CPU_520
+#define DBOY_CPU_520 0
+#endif
+
 extern "C" void SystemClock_Config(void) {
     RCC_OscInitTypeDef RCC_OscInitStruct = {0};
     RCC_ClkInitTypeDef RCC_ClkInitStruct = {0};
@@ -36,13 +40,23 @@ extern "C" void SystemClock_Config(void) {
     RCC_OscInitStruct.PLL.PLLState = RCC_PLL_ON;
     RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSE;
     RCC_OscInitStruct.PLL.PLLM = 1;
+#if DBOY_CPU_520
+    // 520 MHz: the ceiling without the CPUFREQ_BOOST option bit (8 MHz HSE x 65). Only the core, AXI and APB clocks move
+    // (AHB 260, APB 130); audio (PLL3), FMC/SDMMC (PLL2) keep theirs. 550 MHz (below) is in spec only with boost set.
+    RCC_OscInitStruct.PLL.PLLN = 65;
+#else
     RCC_OscInitStruct.PLL.PLLN = 68;
+#endif
     RCC_OscInitStruct.PLL.PLLP = 1;
     RCC_OscInitStruct.PLL.PLLQ = 3;
     RCC_OscInitStruct.PLL.PLLR = 2;
     RCC_OscInitStruct.PLL.PLLRGE = RCC_PLL1VCIRANGE_3;
     RCC_OscInitStruct.PLL.PLLVCOSEL = RCC_PLL1VCOWIDE;
+#if DBOY_CPU_520
+    RCC_OscInitStruct.PLL.PLLFRACN = 0;
+#else
     RCC_OscInitStruct.PLL.PLLFRACN = 6144;
+#endif
     if (HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK) {
         Error_Handler();
     }
