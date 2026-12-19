@@ -35,8 +35,10 @@ USB-C on the Drumboy is **power only** (no data lines reach the MCU; schematic, 
 2. Pack: `python3 tools/make_sd_firmware.py firmware/build/dboy_cathode.bin Drumboy_Pro_Fw_TEST.bin` (name must start
    `Drumboy_Pro_Fw`, end `.bin`, ≤ 31 characters).
 3. Copy it to the card's **root**, eject, insert, power on. The stock bootloader verifies, flashes (~20 s) and moves the file to
-   `System/Firmware`.
-4. **Back to stock** at any time, even if the test build hangs: the stock package at the root, power on (`docs/BRINGUP.md`).
+   `System/Firmware`, after **emptying that folder** (the previous package, stock included, is deleted).
+4. **Back to stock** at any time, even if the test build hangs: the stock package at the root, power on (`docs/BRINGUP.md`). Keep the
+   stock `Drumboy_Pro_Fw_01_10.bin` in a `STOCK/` folder on the card, which the bootloader never touches, and never rely on the copy
+   in `System/Firmware`.
 
 ### What the board tells you without a probe
 
