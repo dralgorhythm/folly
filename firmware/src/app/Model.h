@@ -7,6 +7,7 @@
 #include "app/FxParams.h"
 #include "app/Params.h"
 #include "app/Theory.h"
+#include "core/Capacity.h"
 #include "cost/LeanCostTable.h"
 
 // Everything that makes a project: the mockup's S.patterns, S.parts and S.songs as plain data. Every field holds a valid value at all
@@ -40,8 +41,9 @@ static_assert(kParts <= 8, "Project::partsIdle has a bit per part");
 static const char* const kPartName[kParts] = {"A", "B", "C", "D", "E", "F", "G"};
 static const uint32_t kPartHex[kParts] = {0xff8a3d, 0x19d3e6, 0xff4fa3, 0xffd93d, 0x7ee05a, 0xa98bff, 0x4f8dff};
 // A sound: what a lane plays, and what the engine, the effects and the governor keep their state by. Until the model change (X04,
-// lane-owned sounds) a sound is one of the project's parts and a lane plays the part it names, so this is kParts.
-constexpr int kSounds = kParts;
+// lane-owned sounds) a sound is one of the project's parts and a lane plays the part it names.
+constexpr int kSounds = cap::kSounds;
+static_assert(kSounds == kParts, "until X04 a sound is a part: cap::kSounds and kParts move together");
 using SoundId = uint8_t;
 constexpr int kVoiceBudget = DBOY_COST_LEAN ? cost::lean_table::kVoiceBudget : 5;   // in plain voices of the engine the cost model describes
 
