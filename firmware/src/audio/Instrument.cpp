@@ -28,6 +28,9 @@ void Instrument::init(double sampleRate, Project& pj, Transport& tp, const Sampl
     lib_ = &lib;
     tables_ = new SharedTables;
     tables_->build();
+#if DBOY_LEAN
+    leanPool_.init(cap::kVoices);   // the voices every synth part draws from (DTCM on the board)
+#endif
     for (int i = 0; i < kSounds; ++i) {
         type_[i] = 0xFF;
         cap_[i] = 5;
@@ -36,7 +39,7 @@ void Instrument::init(double sampleRate, Project& pj, Transport& tp, const Sampl
         cathode_[i].init(sampleRate, *tables_);
 #endif
 #if DBOY_LEAN
-        leanPart_[i].init((float)sampleRate, *tables_);
+        leanPart_[i].init((float)sampleRate, *tables_, &leanPool_);
 #endif
         sampler_[i].init(sampleRate);
         memset(&base_[i], 0x80, sizeof(base_[i]));   // nothing applied: the first sync sets everything

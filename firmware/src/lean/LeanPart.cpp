@@ -186,64 +186,143 @@ struct Part::Voice {
     uint32_t phS = 0;            // the synced copy of osc1's phase
 };
 
+static_assert(kMaxVoices <= cap::kVoices, "a part's voices come from the pool");
+
 #ifdef NEMESIS_FORK_FAST_DATA
-// On the board a part's first voices sit in DTCM: a voice's 1.5 KB is touched on every sample, and the SDRAM heap would make it fight the wavetables and the effects' lines for the D-cache.
-// DTCM has no room for all of them, and a part takes its lowest free voice first. The rest stay in internal RAM (.bss), which only shares the D-cache.
-static constexpr int kFastVoices = 3;
-static constexpr size_t kVoiceBytes = 1536;
-alignas(8) NEMESIS_FORK_FAST_DATA static uint8_t gVoicePool[app::kSounds * kFastVoices * kVoiceBytes];
-alignas(8) static uint8_t gVoiceRest[app::kSounds * (kMaxVoices - kFastVoices) * kVoiceBytes];
-static int gFastUsed = 0, gRestUsed = 0;
+// On the board the instrument's pool sits in DTCM: a voice's 1.5 KB is touched on every sample, and the SDRAM heap would make it fight the wavetables
+// and the effects' lines for the D-cache. The whole pool fits there (cap::kVoices voices), so no voice is slower than another.
+alignas(8) NEMESIS_FORK_FAST_DATA static uint8_t gVoicePool[cap::kVoices * cap::kVoiceBytes];
+static bool gPoolTaken = false;
 #endif
 
-void Part::init(float sampleRate, const audio::SharedTables& tables) {
+void VoicePool::init(int voices) {
+#ifdef NEMESIS_FORK_FAST_DATA
+    static_assert(sizeof(Voice) <= (size_t)cap::kVoiceBytes, "a voice outgrew its pool slot: raise cap::kVoiceBytes");
+#endif
+    n_ = voices < 1 ? 1 : (voices > cap::kVoices ? cap::kVoices : voices);
+#ifdef NEMESIS_FORK_FAST_DATA
+    fast_ = !gPoolTaken && n_ == cap::kVoices;   // the instrument's pool (a part's own pool, or a second instrument's, is on the heap)
+    if (fast_) gPoolTaken = true;
+#endif
+    for (int i = 0; i < n_; ++i) {
+#ifdef NEMESIS_FORK_FAST_DATA
+        if (fast_) { v_[i] = new (gVoicePool + (size_t)cap::kVoiceBytes * i) Voice(); continue; }
+#endif
+        v_[i] = new Voice();
+    }
+    for (int i = 0; i < n_; ++i) own_[i] = Owner();
+    stamp_ = 0;
+}
+
+int VoicePool::inUse() const {
+    int k = 0;
+    for (int i = 0; i < n_; ++i) k += own_[i].part != nullptr;
+    return k;
+}
+
+int VoicePool::index(const Voice* v) const {
+    for (int i = 0; i < n_; ++i) if (v_[i] == v) return i;
+    return -1;
+}
+
+VoicePool::Voice* VoicePool::acquire(Part* part, int slot) {
+    for (int i = 0; i < n_; ++i)
+        if (!own_[i].part) { own_[i].part = part; own_[i].slot = (int8_t)slot; own_[i].at = ++stamp_; return v_[i]; }
+    return nullptr;
+}
+
+void VoicePool::give(Voice* v, Part* part, int slot) {
+    const int i = index(v);
+    if (i < 0) return;
+    own_[i].part = part; own_[i].slot = (int8_t)slot; own_[i].at = ++stamp_;
+}
+
+void VoicePool::release(Voice* v) {
+    const int i = index(v);
+    if (i >= 0) own_[i] = Owner();
+}
+
+void VoicePool::touch(const Voice* v) {
+    const int i = index(v);
+    if (i >= 0) own_[i].at = ++stamp_;
+}
+
+// Every voice sounds: the one to take is the oldest voice already in its release (the quietest loss), else the oldest held one, across all
+// the parts. A voice of the asking part is taken in place (ownSlot), as a part steals inside its own voices.
+VoicePool::Voice* VoicePool::victim(const Part* asking, int& ownSlot) {
+    int pick = -1;
+    bool pickRel = false;
+    for (int i = 0; i < n_; ++i) {
+        if (!own_[i].part) continue;
+        const bool rel = !v_[i]->held;
+        if (pick < 0 || (rel && !pickRel) || (rel == pickRel && own_[i].at < own_[pick].at)) { pick = i; pickRel = rel; }
+    }
+    if (pick < 0) return nullptr;
+    ownSlot = own_[pick].part == asking ? own_[pick].slot : -1;
+    if (ownSlot < 0) own_[pick].part->drop(own_[pick].slot);   // the other part's note ends here (its slot is free again)
+    return v_[pick];
+}
+
+void Part::init(float sampleRate, const audio::SharedTables& tables, VoicePool* pool) {
     sr_ = sampleRate;
     shapes_ = &tables.shapes;
-#ifdef NEMESIS_FORK_FAST_DATA
-    static_assert(sizeof(Voice) <= kVoiceBytes, "the voice pools are too small: raise kVoiceBytes");
-    for (int i = 0; i < kMaxVoices; ++i) {
-        const bool fast = i < kFastVoices;
-        int& used = fast ? gFastUsed : gRestUsed;
-        if (used < (fast ? kFastVoices : kMaxVoices - kFastVoices) * app::kSounds) v_[i] = new ((fast ? gVoicePool : gVoiceRest) + kVoiceBytes * used++) Voice();
-        else v_[i] = new Voice();
-    }
-#else
-    for (int i = 0; i < kMaxVoices; ++i) v_[i] = new Voice();
-#endif
+    if (!pool) { pool = new VoicePool(); pool->init(kMaxVoices); }
+    pool_ = pool;
+    for (int i = 0; i < kMaxVoices; ++i) { v_[i] = nullptr; res_[i] = Residue(); }
     (void)pdTables();   // its tables are built here, not on the first note
 }
 
-bool Part::voiceUsed(int v) const { return v >= 0 && v < kMaxVoices && v_[v]->used; }
+void Part::drop(int slot) {
+    Voice* v = v_[slot];
+    if (!v) return;
+    res_[slot].ph1 = v->ph1; res_[slot].ph2 = v->ph2; res_[slot].phSub = v->phSub;
+    v->used = false; v->held = false;
+    v_[slot] = nullptr;
+    pool_->release(v);
+}
+
+bool Part::voiceUsed(int v) const { return v >= 0 && v < kMaxVoices && v_[v] && v_[v]->used; }
 
 int Part::activeVoices() const {
     int n = 0;
-    for (int i = 0; i < kMaxVoices; ++i) n += v_[i]->used;
+    for (int i = 0; i < kMaxVoices; ++i) n += v_[i] != nullptr;
     return n;
 }
 
 void Part::rebind(const audio::SharedTables& t) {   // a bank came or went: sounding voices read the tables that are there now
     for (int i = 0; i < kMaxVoices; ++i) {
-        if (!v_[i]->used) continue;
+        if (!v_[i]) continue;
         Params& p = v_[i]->P;
         for (int s = 0; s < 2; ++s)
             if (p.bank[s] >= 0) { const nemesis::dsp::Wavetable* tb = p.bank[s] < audio::SharedTables::kBanks ? t.bank[p.bank[s]] : nullptr; p.wt[s] = tb ? tb : &t.shapes; }
     }
 }
 
-void Part::panic() { for (int i = 0; i < kMaxVoices; ++i) { v_[i]->used = false; v_[i]->held = false; } }
+void Part::panic() { for (int i = 0; i < kMaxVoices; ++i) drop(i); }
 
 int Part::noteOn(int note, float vel01, const Params& p) {
     // the part's cap: the oldest HELD note is let go first (its tail keeps sounding), as Instrument::startCathode does
     for (;;) {
         int held = 0, oldest = -1;
         for (int i = 0; i < cap_; ++i)
-            if (v_[i]->used && v_[i]->held) { ++held; if (oldest < 0 || v_[i]->order < v_[oldest]->order) oldest = i; }
+            if (v_[i] && v_[i]->held) { ++held; if (oldest < 0 || v_[i]->order < v_[oldest]->order) oldest = i; }
         if (held < cap_ || oldest < 0) break;
         v_[oldest]->held = false; v_[oldest]->stage = 3; v_[oldest]->stage2 = 3;
     }
     int pick = -1;
-    for (int i = 0; i < cap_ && pick < 0; ++i) if (!v_[i]->used) pick = i;
-    if (pick < 0) {   // all busy: a releasing voice beats a held one, the oldest first
+    for (int i = 0; i < cap_ && pick < 0; ++i) if (!v_[i]) pick = i;
+    bool fresh = pick >= 0;   // a stolen voice carries on from its levels and filter state; a free one starts clean
+    if (fresh) {
+        Voice* got = pool_->acquire(this, pick);
+        if (!got) {   // the pool is empty: take the voice the pool gives up (one of this part's is taken in place, as below)
+            int own = -1;
+            got = pool_->victim(this, own);
+            if (!got) return -1;
+            if (own >= 0) { pick = own; fresh = false; }
+            else pool_->give(got, this, pick);
+        }
+        if (fresh) { v_[pick] = got; got->ph1 = res_[pick].ph1; got->ph2 = res_[pick].ph2; got->phSub = res_[pick].phSub; }
+    } else {   // all busy: a releasing voice beats a held one, the oldest first
         uint32_t best = 0xFFFFFFFFu; bool bestRel = false;
         for (int i = 0; i < cap_; ++i) {
             const bool rel = !v_[i]->held;
@@ -251,7 +330,7 @@ int Part::noteOn(int note, float vel01, const Params& p) {
         }
     }
     Voice& v = *v_[pick];
-    const bool fresh = !v.used;   // a stolen voice carries on from its levels and filter state; a free one starts clean
+    pool_->touch(&v);
     v.P = p;
     v.used = true;
     v.held = true;
@@ -286,13 +365,13 @@ int Part::noteOn(int note, float vel01, const Params& p) {
 }
 
 void Part::release(int voice, uint32_t order) {
-    if (voice < 0 || voice >= kMaxVoices) return;
+    if (voice < 0 || voice >= kMaxVoices || !v_[voice]) return;
     Voice& v = *v_[voice];
     if (v.used && v.held && v.order == order) { v.held = false; v.stage = 3; v.stage2 = 3; }
 }
 
 void Part::setParams(int voice, const Params& p) {
-    if (voice < 0 || voice >= kMaxVoices || !v_[voice]->used) return;
+    if (voice < 0 || voice >= kMaxVoices || !v_[voice]) return;
     Voice& v = *v_[voice];
     v.P = p;
     v.velGain = (1.0f - p.velSens) + p.velSens * v.vel * sqrtf(v.vel);
@@ -307,7 +386,7 @@ void Part::noteOff(int note) {
     // the most recently started held voice with that note (the engine releases the newest group)
     int pick = -1;
     for (int i = 0; i < kMaxVoices; ++i)
-        if (v_[i]->used && v_[i]->held && v_[i]->note == note && (pick < 0 || v_[i]->order > v_[pick]->order)) pick = i;
+        if (v_[i] && v_[i]->held && v_[i]->note == note && (pick < 0 || v_[i]->order > v_[pick]->order)) pick = i;
     if (pick >= 0) { v_[pick]->held = false; v_[pick]->stage = 3; v_[pick]->stage2 = 3; }
 }
 
@@ -318,8 +397,11 @@ void Part::idle(int frames) {   // no voice sounds: the free-running LFO moves o
 
 void Part::render(float* left, float* right, int frames, float gain) {
     gain_ = gain;
-    for (int i = 0; i < kMaxVoices; ++i)
-        if (v_[i]->used) renderVoice(*v_[i], left, right, frames);
+    for (int i = 0; i < kMaxVoices; ++i) {
+        if (!v_[i]) continue;
+        renderVoice(*v_[i], left, right, frames);
+        if (!v_[i]->used) drop(i);   // its release has faded: the voice goes back to the pool
+    }
     // the LFO is free-running and shared by the part's voices: it moves on whether or not a voice sounds
     lfoPhase_ += lfoRate_ * (float)frames / sr_;
     lfoPhase_ -= (float)floorInt(lfoPhase_);

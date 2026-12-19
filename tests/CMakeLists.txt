@@ -245,6 +245,14 @@ target_include_directories(lean_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../fir
 target_link_libraries(lean_bench PRIVATE fw_dsp)
 target_compile_options(lean_bench PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
+# The shared synth voice pool (lean::VoicePool, S03 #130): a part sounds the same sharing it; the steal order when it is empty.
+add_executable(voice_pool_test lean/test_voice_pool.cpp ../firmware/src/lean/LeanPart.cpp ../firmware/src/audio/PatchMap.cpp
+    ../firmware/src/app/Params.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp)
+target_include_directories(voice_pool_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_link_libraries(voice_pool_test PRIVATE fw_dsp)
+target_compile_options(voice_pool_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME voice_pool COMMAND voice_pool_test)
+
 add_executable(fastmath_check lean/fastmath_check.cpp)
 target_include_directories(fastmath_check PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(fastmath_check PRIVATE fw_dsp)
