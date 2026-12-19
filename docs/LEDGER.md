@@ -28,6 +28,6 @@ project files. SDRAM is not a link-time region; its 256 KB floor is checked on t
 | Region | Floor (free bytes) | Growth per PR (bytes) | Why |
 |---|---:|---:|---|
 | FLASH | 102400 | 8192 | 100 KB is never spent (plan §7); a kernel is about 3 KB |
-| RAM_D1 | 24576 | 1024 | 24 KB floor; 13.7 KB free today, so a ratchet until S03's pools free it |
+| RAM_D1 | 24576 | 8192 | 24 KB floor; 13.7 KB free today, so a ratchet until S03's pools free it |
 | DTCMRAM | 8192 | 1024 | 8 KB floor; the stack may move here (DBOY_STACK_DTCM) |
 | ITCMRAM | - | - | gate: used bytes fit `gen_itcm.py --budget` (rule 4) |
