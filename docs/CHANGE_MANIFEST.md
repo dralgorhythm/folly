@@ -13,3 +13,4 @@ much (for audio, the SNRs the gate printed), why, and who asked for it.
 | Date | PR | What changed | Why | Who asked |
 |---|---|---|---|---|
 | 2026-12-19 | S01a (#119) | Added the audio render goldens (`tests/audio/golden`: 39 scenes, exact with contraction off, and `golden/fw` at 60 dB with the production flags) and the ledger (`docs/LEDGER.md`) | The proof gate for behaviour-preserving phase A (audit B1, B3, B4) | Audit deputy, via the build-order deputy |
+| 2026-12-19 | S10 (#196) | Added the Drum render goldens (`tests/engines/golden/drum_{kick,snare,clap,tom}.wav`, 16-bit mono, ≤ 0.5 s, 136 KB, toleranced at 1e-3 max abs) | New engine: pinned only inside the demo deputy's kernel bounds (research/kernel-bounds.md); no existing golden moved | Issue #127 (S10 brief), bounds by the demo deputy |
