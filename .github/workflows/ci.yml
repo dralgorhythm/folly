@@ -244,6 +244,13 @@ jobs:
         run: |
           cmake -S tests -B tests/build
           cmake --build tests/build --target link_bridge preset_accept -j"$(nproc)"
+      # the play-through in WASM (tests/play/PlayRun.h): app core + sequencer + screen only, no DSP, so it builds in seconds. It must print the host's
+      # hit-list goldens byte for byte (the quick job holds the host to the same files).
+      - name: Play-through in WASM against the host's goldens
+        run: |
+          emcmake cmake -S tests/play -B build-play
+          cmake --build build-play --target play_run -j"$(nproc)"
+          node web/test/play.mjs build-play/play_run.js
       - name: Web tests
         if: needs.changes.outputs.wasm == 'true'
         run: |
