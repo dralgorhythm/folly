@@ -4,6 +4,7 @@
 //
 // A kernel is a row of kKernels: a name, a prepare (boot-time setup, not counted) and one audio block of I2S_BLOCK_SIZE frames. Add a
 // row when a new kernel lands (worlds, engines); the slice report and the +3% ratchet (docs/LEDGER.md "Kernels") pick it up.
+// Every engine and world in the registries is listed at the end; --check fails while one has no row.
 #include <stdint.h>
 #include <stdio.h>
 
@@ -15,7 +16,10 @@
 #include "fx/FxDelay.h"
 #include "fx/FxReverb.h"
 #include "lean/LeanPart.h"
+#include "engines/Registry.h"
 #include "worlds/Fireflies.h"
+#include "worlds/Registry.h"
+#include "worlds/Transport.h"
 #include "worlds/WorldHost.h"
 
 namespace {
@@ -116,6 +120,8 @@ const Kernel kKernels[] = {
      [] { engines::colour::process(colourState, colourPatch, kRate, inL, nullptr, outL, outR, kBlock); }},
     {"world.fireflies", [] { worldPrepare(&worlds::fireflies::kDesc, worlds::fireflies::kPreset[worlds::fireflies::kFlams].knobs); },
      [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
+    {"world.transport", [] { static const uint8_t knobs[4] = {64, 0, 0, 0}; worldPrepare(&worlds::transport::kDesc, knobs); },
+     [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
 };
 
 // SysTick runs from QEMU's virtual clock; under -icount shift=S an instruction is 2^S ns and the 25 MHz SysTick ticks every 40 ns
@@ -144,5 +150,8 @@ int main() {
         }
         printf("kernel %s %llu\n", k.name, (unsigned long long)(ticks * 40 / kRuns));   // virtual ns per block: instructions << shift
     }
+    // every registered unit, so qemu_kernels.py --check fails while one has no Kernels row (engine.<name>* / world.<name>)
+    for (int i = 0; i < engines::count(); ++i) printf("unit engine %s\n", engines::at(i)->name);
+    for (int i = 0; i < worlds::count(); ++i) printf("unit world %s\n", worlds::at(i)->name);
     return 0;
 }

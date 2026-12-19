@@ -3,6 +3,7 @@
 
     tools/ci_changes.py BASE [HEAD]     prints key=value lines (append them to $GITHUB_OUTPUT)
     tools/ci_changes.py --all [HEAD]    a nightly or manual run: every tier
+    tools/ci_changes.py --self-test     the docs rule on a scratch repo (a ctest)
 
 host     T1: every host golden suite. Runs on any change that is not docs-only; never filtered
          further by path (a change in one file moves other areas' float renders).
@@ -21,13 +22,20 @@ import hashlib, re, subprocess, sys
 # Read by people and agents only: a change to nothing else stops at T0.
 # docs/LEDGER.md is an input of the ARM tier (the memory ratchet), so it still runs that tier.
 DOCS = re.compile(r"^(research/|\.claude/|docs/|LICENSE)|\.md$")
+# ...except the docs the gates read: the ledger (memory ratchet, screen budgets, kernel rows) and the change manifest. They are host
+# inputs, so a ledger-only change runs T1, and merge_pr.py's stale-base rule sees main's ledger change as a host change.
+GATED = ("docs/LEDGER.md", "docs/CHANGE_MANIFEST.md")
+
+
+def docs_only_path(path):
+    return bool(DOCS.search(path)) and path not in GATED
 
 # Every tier reruns when the CI itself changes.
 CI = [".github/workflows/ci.yml", "tools/ci_changes.py"]
 
 # What each costly tier builds or reads. "!" drops a path under an earlier entry.
 TIERS = {
-    "arm": ["firmware", "docs/LEDGER.md", "tools/mem_ratchet.py", "tools/qemu_kernels.py", "tools/slice_report.py", "tests/qemu"],
+    "arm": ["firmware", "docs/LEDGER.md", "tools/mem_ratchet.py", "tools/mem_owners.py", "tools/qemu_kernels.py", "tools/slice_report.py", "tests/qemu"],
     "wasm": ["web", "firmware/src", "!firmware/src/board", "!firmware/src/codec",
              "!firmware/src/main.cpp", "!firmware/src/board.cpp", "firmware/dsp",
              "tests/CMakeLists.txt", "tests/app", "tests/midi", "tests/play", "content", "tools/prs.py"],
@@ -51,7 +59,47 @@ def inputs_hash(rev, spec):
     return hashlib.sha256("\n".join(lines).encode()).hexdigest()[:20]
 
 
+def host_hash(rev):
+    """T1's inputs: every file that is not docs-only (the host build reaches nearly everything, so it is one tier)."""
+    lines = [l for l in git("ls-tree", "-r", rev).splitlines() if not docs_only_path(l.split("\t", 1)[1])]
+    return hashlib.sha256("\n".join(lines).encode()).hexdigest()[:20]
+
+
+def tier_hashes(rev):
+    return {"host": host_hash(rev), **{t: inputs_hash(rev, spec) for t, spec in TIERS.items()}}
+
+
+def self_test():
+    import os, tempfile
+    global git
+    with tempfile.TemporaryDirectory() as d:
+        real = git
+        git = lambda *a: subprocess.run(["git", "-C", d, *a], check=True, capture_output=True, text=True).stdout
+        try:
+            git("init", "-q")
+            def commit(path, text):
+                os.makedirs(os.path.dirname(os.path.join(d, path)) or d, exist_ok=True)
+                open(os.path.join(d, path), "w").write(text)
+                git("add", path)
+                git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", path)
+                return git("rev-parse", "HEAD").strip()
+            a = commit("tests/x.cpp", "1")
+            b = commit("docs/LEDGER.md", "1")
+            c = commit("docs/CHANGE_MANIFEST.md", "1")
+            e = commit("docs/NOTES.md", "1")
+            f = commit("research/plan.md", "1")
+            assert host_hash(a) != host_hash(b), "the ledger is a host input"
+            assert host_hash(b) != host_hash(c), "the change manifest is a host input"
+            assert host_hash(c) == host_hash(e) == host_hash(f), "other docs are not"
+            assert not docs_only_path("docs/LEDGER.md") and docs_only_path("docs/NOTES.md") and docs_only_path("tools/README.md")
+        finally:
+            git = real
+    print("ci_changes self-test: ok")
+
+
 def main(argv):
+    if argv == ["--self-test"]:
+        return self_test()
     full = argv[:1] == ["--all"]
     if full:
         argv = argv[1:]
@@ -60,7 +108,7 @@ def main(argv):
     base = None if full else argv[0]
     head = argv[1] if len(argv) > 1 else "HEAD"
     changed = [] if full else git("diff", "--name-only", base, head).splitlines()
-    docs_only = not full and all(DOCS.search(f) for f in changed)
+    docs_only = not full and all(docs_only_path(f) for f in changed)
     out = {"docs_only": docs_only, "host": not docs_only}
     for tier, spec in TIERS.items():
         key = inputs_hash(head, spec)

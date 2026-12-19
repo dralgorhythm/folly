@@ -4,14 +4,15 @@ summary page (no PR comment). Each CI tier prints its own section, so the report
 
     tools/slice_report.py t0 BASE [HEAD]        T0: tiers run, count lint and waivers, goldens and manifest lines, CI minutes
     tools/slice_report.py host [BUILD]          T1: screen budgets per view, demo score (BUILD defaults to tests/build)
-    tools/slice_report.py memory BASE_LOG PR_LOG [FIRMWARE_BUILD]   T2: memory per region (mem_ratchet.py) and
-                                                instructions per block per kernel under QEMU (qemu_kernels.py)
+    tools/slice_report.py memory BASE_LOG PR_LOG [FIRMWARE_BUILD]   T2: memory per region (mem_ratchet.py), memory per
+                                                owner folder (mem_owners.py; against BASE_LOG's .map twin when there is one)
+                                                and instructions per block per kernel under QEMU (qemu_kernels.py)
 
 A no-op PR shows an empty delta: no lint finding, no golden or manifest line, every budget equal to its row. The gates
 live in their own tools and tests (count_lint.py, check_manifest.py, mem_ratchet.py, qemu_kernels.py, screen_budget_test);
 this gathers their output and exits non-zero when one of the gates it ran failed, so the CI step is gate and report at once.
 """
-import os, re, subprocess, sys
+import glob, os, re, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEMO_TESTS = ["demo_v0_test"]   # tests/build binaries of the demo play-through; add the demo project's when it lands
@@ -81,6 +82,11 @@ def host(build="tests/build"):
 def memory(base_log, pr_log, build="firmware/build"):
     rc, m = tool("mem_ratchet.py", base_log, pr_log)
     out = ["## Slice report: T2", ("Memory per region: LEDGER BROKEN\n" if rc else "Memory per region:\n") + block(m)]
+    maps = glob.glob(os.path.join(build, "*.map"))
+    if maps:   # reported, not gated (audit A1-F5): which folder spends each region, and what this change moved
+        base_map = os.path.splitext(base_log)[0] + ".map"
+        _, o = tool("mem_owners.py", maps[0], *([base_map] if os.path.exists(base_map) else []))
+        out.append("Memory per owner (run address, from the .map):\n" + block(o))
     rk, k = tool("qemu_kernels.py", build, "--check")
     out.append(("Instructions per block (QEMU M7): OVER\n" if rk else "Instructions per block (QEMU M7, docs/LEDGER.md Kernels):\n") + block(k))
     return "\n\n".join(out), rc or rk

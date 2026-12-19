@@ -1,0 +1,60 @@
+# tests/engines/exact_engines.cpp: case, FNV-1a 64 of the float output bits (-ffp-contract=off, CI's host runner)
+colour BITS.hi 20d8e5989b216143
+colour DELAY.hi ced2bffe85b8797f
+colour DRIVE.hi 416a2aebe2043717
+colour ENV DECAY.hi ced2bffe85b8797f
+colour ENV DECAY.lo ced2bffe85b8797f
+colour ENV.hi ced2bffe85b8797f
+colour ENV.lo ced2bffe85b8797f
+colour FILTER.hi c26336630a05b8a7
+colour FILTER.lo 6797ecf2268b5f6f
+colour LEVEL.hi 2d72363d09ebf70f
+colour LEVEL.lo 498b9b56505db7e3
+colour PAN.hi 023e7633b876a815
+colour PAN.lo bdddf9aab18ab4f5
+colour RATE.hi 5fd8edcd32b46623
+colour RESO.hi ced2bffe85b8797f
+colour REVERB.hi ced2bffe85b8797f
+colour busy 3ceb3877e0704b63
+colour default ced2bffe85b8797f
+engine.DRUM ATTACK A.hi d68432b1115e9b83
+engine.DRUM ATTACK B.hi 8f5fe4ad95a97520
+engine.DRUM BEND A.hi edfb171481f66a2b
+engine.DRUM BEND A.lo b93e85530cfa1b4b
+engine.DRUM BEND B.hi f0cd78717b5704e3
+engine.DRUM BEND B.lo e11356d9849cf531
+engine.DRUM DECAY A.hi 75e9554465aeaf33
+engine.DRUM DECAY A.lo c07ea2d1c1fb3a3f
+engine.DRUM DECAY B.hi 471b580e651ea41a
+engine.DRUM DECAY B.lo 22281800366f0db4
+engine.DRUM LEVEL A.hi ad79155d4f7c9ecc
+engine.DRUM LEVEL A.lo b4371283368df877
+engine.DRUM LEVEL B.hi e0ccde40b41c9a8f
+engine.DRUM LEVEL B.lo c64bb715289f871a
+engine.DRUM MOD A.hi 07bee8dcf05e8879
+engine.DRUM MOD B.hi f7033c6ca8c07053
+engine.DRUM PHASE A.hi cc88040e301eeb40
+engine.DRUM PHASE B.hi a40c387b6d6dc827
+engine.DRUM RES A.hi a40c387b6d6dc827
+engine.DRUM RES A.lo a40c387b6d6dc827
+engine.DRUM RES B.hi 614670e42ca1bc76
+engine.DRUM RES B.lo e04ff72d43cf3f25
+engine.DRUM SHAPE A.hi b18e8f441a997ce7
+engine.DRUM SHAPE A.lo e29961365e344653
+engine.DRUM SHAPE B.hi ba5e67cb30527293
+engine.DRUM SHAPE B.lo 3a112f312815b288
+engine.DRUM SPACE A.hi a40c387b6d6dc827
+engine.DRUM SPACE A.lo a40c387b6d6dc827
+engine.DRUM SPACE B.hi a40c387b6d6dc827
+engine.DRUM SPACE B.lo a40c387b6d6dc827
+engine.DRUM SRC A.hi ad26e34a3f0c238d
+engine.DRUM SRC B.lo b3b15f54f67d3150
+engine.DRUM TIME A.hi 1b7127dc64dfd531
+engine.DRUM TIME A.lo 54bd1bc17a62b699
+engine.DRUM TIME B.hi a40c387b6d6dc827
+engine.DRUM TIME B.lo a40c387b6d6dc827
+engine.DRUM TUNE A.hi 67765f3f04f64462
+engine.DRUM TUNE A.lo 722b0e70378d4c3b
+engine.DRUM TUNE B.hi 902d7b80cd2fa942
+engine.DRUM TUNE B.lo c061f54fc0076b9c
+engine.DRUM default a40c387b6d6dc827
