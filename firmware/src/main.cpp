@@ -81,11 +81,14 @@ static bool rendering = false;
 static app::Transport transport;
 static app::SampleLib* samples = nullptr;
 static app::Ui* ui = nullptr;
-// The most time one main-loop pass gives the display, in µs (at least one 20-row strip goes per pass). 0: a whole frame in one pass, as before
-// the frame could be split. Staged for the board (docs/BOARD_TESTING.md): build with -DDBOY_LCD_PASS_US=<µs> to try it.
+// The most time one main-loop pass gives the display, in µs (at least one 20-row strip goes per pass), so a full redraw (52-80 ms on the board,
+// K0) no longer holds the keys and knobs that long: between passes the loop reads and delivers input as usual (the display list stays as it
+// is until the frame is out, and the next frame shows what the input changed). 4 ms: a steady frame in about two passes, a key waits at most
+// about 5 ms. 0: a whole frame in one pass, as before S06. A variable, so a board session can A/B it in one build (docs/BOARD_TESTING.md, K1).
 #ifndef DBOY_LCD_PASS_US
-#define DBOY_LCD_PASS_US 0
+#define DBOY_LCD_PASS_US 4000
 #endif
+uint32_t gLcdPassUs = DBOY_LCD_PASS_US;
 alignas(8) static uint8_t frameArena[64 * 1024];   // one frame's display list (the busiest screen peaked at ~15 KB, 2026-12-18)
 static board::Lcd lcd;
 static gfx::Canvas* canvas = nullptr;
@@ -770,7 +773,7 @@ int main() {
 #endif
     while (true) {
         const uint32_t now = HAL_GetTick();
-        board::input.poll(*ui);
+        board::input.poll(*ui);   // = collect() + drain(): every pass, also while a frame is going out over several (the events play at once)
 #if DBOY_DEBUG_HOOK
 #if DBOY_LEAN
         board::debugHookService(*ui, [](bool on) { instrument.setAutoDegrade(on); }, [](bool on) { instrument.requestLean(on); }, *canvas);   // events from the script on the computer (tools/board_script.py)
@@ -819,16 +822,16 @@ int main() {
 #endif
         // the screen: redrawn when something changed, at most ~30 times a second. The boot picture goes when its time is up, at the first key or knob, or for a toast (a warning lasts a second)
         const bool bootImageUp = bootImage.up(now, board::input.activityMs() != 0 || ui->toast() != nullptr);
-        // A frame goes out over one or more passes (DBOY_LCD_PASS_US); the display list stays as it is until it is all out.
+        // A frame goes out over one or more passes (gLcdPassUs); the display list stays as it is until it is all out.
         bool frameOut = false;
-        if (lcd.busy()) frameOut = lcd.resume(DBOY_LCD_PASS_US);
+        if (lcd.busy()) frameOut = lcd.resume(gLcdPassUs);
         else if (!screenDark && !bootImageUp && ui->revision() != drawnRev && now - lastFrame >= 33) {
             drawnRev = ui->revision();
             lastFrame = now;
             ui->settle();   // drawing reads, never settles: the pattern may have switched since the last input
             gfx::drawScreen(*canvas, *ui);
             lcd.start(*canvas);
-            frameOut = lcd.resume(DBOY_LCD_PASS_US);
+            frameOut = lcd.resume(gLcdPassUs);
         }
         if (frameOut && lcd.lastPresentUs > presentMaxUs) presentMaxUs = lcd.lastPresentUs;
         if (gRun || gRunDone) sessionService(now, presentMaxUs);   // a board session drives itself, and writes its own blocks
