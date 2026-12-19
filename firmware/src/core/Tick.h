@@ -6,11 +6,6 @@
 
 #include "core/Capacity.h"
 
-namespace cap {
-constexpr int kStepsPerBeat = 4;    // 4/4
-constexpr int kStepsPerBar  = 16;
-}  // namespace cap
-
 namespace core {
 
 using Tick = uint32_t;   // 129 days at 240 BPM before it wraps

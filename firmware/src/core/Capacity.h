@@ -6,6 +6,8 @@
 namespace cap {
 
 constexpr int kTicksPerStep   = 24;    // C1: musical time inside a step (design decision 9)
+constexpr int kStepsPerBeat   = 4;     // 4/4; core/Tick.h derives kTicksPerBeat/kTicksPerBar from these
+constexpr int kStepsPerBar    = 16;
 // Sound slots (lanes). Phase A keeps today's seven parts so nothing audible moves (S02 keys everything by sound id with
 // lane -> sound = Lane.part); the cutover (X04) raises it to 10, one sound per lane.
 constexpr int kSounds         = 7;
@@ -26,5 +28,6 @@ constexpr int kHitRing        = 256;   // per lane
 constexpr int kViewStateBytes = 512;
 constexpr int kRanks          = 4;     // NoteEvent::rank 0..kRanks-1 (design L4)
 constexpr int kPageKnobs      = 8;     // knobs on one sound page (8 encoders); C3
+constexpr int kFacesPerKey    = 3;     // pages behind one sound key (design section 11): a soft ceiling, no storage is sized by it
 
 }  // namespace cap

@@ -28,7 +28,7 @@ project files. SDRAM is not a link-time region; its 256 KB floor is checked on t
 | Region | Floor (free bytes) | Growth per PR (bytes) | Why |
 |---|---:|---:|---|
 | FLASH | 102400 | 8192 | 100 KB is never spent (plan §7); a kernel is about 3 KB |
-| RAM_D1 | 24576 | 1024 | 24 KB floor; 13.7 KB free today, so a ratchet until S03's pools free it |
+| RAM_D1 | 24576 | 1024 | 24 KB floor; met by S03's synth pool (33.4 KB free after it), so it now holds |
 | DTCMRAM | 8192 | 1024 | 8 KB floor; the stack may move here (DBOY_STACK_DTCM) |
 | ITCMRAM | - | - | gate: used bytes fit `gen_itcm.py --budget` (rule 4) |
 
@@ -53,10 +53,12 @@ one needs a line in [CHANGE_MANIFEST.md](CHANGE_MANIFEST.md).
 Instructions per audio block (`I2S_BLOCK_SIZE` frames) per kernel on the Cortex-M7 as QEMU runs it
 (`tools/qemu_kernels.py`: mps2-an500, `-icount`, the firmware's own objects and flags). Deterministic, so gated exactly:
 **more than +3% over a row fails** (audit-plan §1.1); any change prints. Instructions, not cycles: the board deputy's
-DWT runs give the per-kernel ratio to cost units. A kernel without a row fails until its row is added. The rows are CI's
+DWT runs give the per-kernel ratio to cost units. A kernel without a row fails until its row is added, and so does an engine or world in the registries that no row measures. The rows are CI's
 numbers (the ARM job's apt toolchain on ubuntu-latest); another arm-none-eabi-gcc counts a few percent differently.
 
-<!-- tools/qemu_kernels.py reads this table: kernel, instructions per block. -->
+Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
+
+<!-- tools/qemu_kernels.py reads the Toolchain line above and this table: kernel, instructions per block. -->
 | Kernel | Instructions per block | What runs |
 |---|---:|---|
 | fx.reverb | 26150 | FxReverb, size 0.7, 2.5 s |
@@ -66,10 +68,13 @@ numbers (the ARM job's apt toolchain on ubuntu-latest); another arm-none-eabi-gc
 | fx.amp | 24987 | FxAmp, crunch, drive 0.5 |
 | lean.voice1 | 5086 | lean::Part, the default sound, one note |
 | lean.voices5 | 25162 | lean::Part, the default sound, five notes |
-| engine.drum.snare | 5101 | Drum, SNARE (tone + band noise), one voice re-struck every 64 blocks, two 16-sample segments per block (local count, apt 13.2; CI's replaces it) |
-| engine.drum.kick | 3974 | Drum, KICK (two tones), as above (local count) |
-| colour.busy | 1845 | COLOUR on a mono lane: filter + envelope + drive (local count) |
-| world.fireflies | 4762 | Fireflies, Flams preset, 8 flies: one tick (a tick falls in at most one block) |
+| engine.drum.snare | 5058 | Drum, SNARE (tone + band noise), one voice re-struck every 64 blocks, two 16-sample segments per block |
+| engine.drum.kick | 3928 | Drum, KICK (two tones), as above |
+| colour.busy | 1847 | COLOUR on a mono lane: filter + envelope + drive |
+| world.fireflies | 4710 | Fireflies, Flams preset, 8 flies: one tick (a tick falls in at most one block) |
+| world.transport | 112 | Transport (world zero, plain steps), ENERGY 64: one tick |
+| world.aftershock | 352 | Aftershock, Seismic preset, a shock every beat (all rolls live): one tick |
+| engine.metal | 5336 | Metal engine, CYMBAL (the 808 cluster, both bands, high-pass), one lane re-struck every 8 blocks |
 
 ## CI cost
 
@@ -79,6 +84,7 @@ to a minute). Reported, not gated; the integrator weighs streams by cost per use
 | When | Median per merged PR | Sample |
 |---|---:|---|
 | Before the tiers (#195) | 49.5 | #102 to #109; a docs-only PR cost 46 |
+| Tiers, before the merge queue | 89 | #190 #196 #198 #204 #206 #208 #209 #210 #211: docs-only #209 cost 2, small PRs 19 to 31; the C++ PRs 89 to 164, each run 6 to 9 times while rebasing to keep base = head |
 
 ## CPU estimates per unit (not gated)
 
@@ -89,3 +95,18 @@ Voice units (1 u = one plain lean voice, 249 cycles/sample at 550 MHz on the boa
 |---|---|---|---|
 | Drum engine (S10, #196) | 0.62 to 0.91 u per voice (kick 0.62, tom 0.69, clap 0.79, snare 0.91); `cost()` 0.78 to 1.06 as an upper bound | host estimate, no board ratio yet | callgrind Ir per voice-sample against `lean_bench -1`, `bench/engine_cost.cpp` |
 | COLOUR stage (S10, #196) | 0 neutral; filter 0.44, drive 0.15, bits 0.11, rate 0.13; filter + env + drive about 0.5 u per busy lane (ten busy lanes is up to about 5 to 6 u) | host estimate, no board ratio yet | host ns against the lean voice, `bench/engine_cost.cpp` |
+| Metal engine (S11, #132) | 0.55 to 0.88 u per voice on the host (cowbell 0.55, cymbal 0.84, closed hat 0.87, bell 0.88); about 1.0 u by M7 instructions, a QEMU estimate until K3 (`engine.metal` 5,336 per block against `lean.voice1` 5,295); `cost()` 0.70 to 1.06 as an upper bound | host and QEMU estimates, no board ratio yet | callgrind Ir of `render` per voice-sample against `lean_bench -1` (145 Ir = 1 u), `bench/engine_cost.cpp`; Kernels row above |
+
+## Effects section (P09, #212)
+
+The stress scene (`app::makeStressProject`: seven parts sounding on every 16th, delay and reverb sends at 40) through
+`FxSection::process` in the board's effects configuration: Cortex-M7 instructions per sample under QEMU
+(`tests/fx/fx_cost_arm.sh`, `FX_COST_SENDS` splits it). Instructions, not cycles: K0 measured the whole section at
+10.2 u on the board at 1,969 here, so scaling is about 0.0052 u per instruction until a board run gives the new ratio.
+
+| Part | Before (main @b648eae) | After (P09) | Kind | What changed |
+|---|---:|---:|---|---|
+| Mix stage (faders, sanitise, sends' bookkeeping) | 271 | 198 | QEMU M7 count | part-outer passes, one compare per sanitise |
+| DELAY (send bus, half-rate wrapper, two cores, return) | 681 | 417 | QEMU M7 count | doubled halfband rings, taps written out, landed smoothers read once, VMAXNM peaks |
+| REVERB (send bus, half-rate wrapper, 8-line Hall, return) | 1,018 | 647 | QEMU M7 count | the same, plus FIREFORK B13 (8-line butterfly, no zero-fill, loop constants hoisted) |
+| Whole section | 1,969 | 1,262 | QEMU M7 count | about 6.5 u by the K0 ratio (estimate); the board number is the next card's |

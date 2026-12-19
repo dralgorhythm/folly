@@ -4,6 +4,7 @@
 //
 // A kernel is a row of kKernels: a name, a prepare (boot-time setup, not counted) and one audio block of I2S_BLOCK_SIZE frames. Add a
 // row when a new kernel lands (worlds, engines); the slice report and the +3% ratchet (docs/LEDGER.md "Kernels") pick it up.
+// Every engine and world in the registries is listed at the end; --check fails while one has no row.
 #include <stdint.h>
 #include <stdio.h>
 
@@ -15,7 +16,12 @@
 #include "fx/FxDelay.h"
 #include "fx/FxReverb.h"
 #include "lean/LeanPart.h"
+#include "engines/Metal.h"
+#include "engines/Registry.h"
+#include "worlds/Aftershock.h"
 #include "worlds/Fireflies.h"
+#include "worlds/Registry.h"
+#include "worlds/Transport.h"
 #include "worlds/WorldHost.h"
 
 namespace {
@@ -84,6 +90,43 @@ void drumRun() {
 engines::colour::Patch colourPatch;
 engines::colour::State colourState;
 
+// Aftershock's worst case: a shock every beat keeps all its rolls live
+const worlds::WorldHit kShock{0, 127, 64, 0};
+void aftershockTick() {
+    const bool beat = worldTick % core::kTicksPerBeat == 0;
+    worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels, beat ? &kShock : nullptr, beat);
+}
+void aftershockPrepare() {
+    worlds::start(world, &worlds::aftershock::kDesc, 7, worlds::aftershock::kPreset[worlds::aftershock::kSeismic].knobs);
+    for (worldTick = 0; worldTick < 8 * core::kTicksPerBar;) aftershockTick();   // settle
+}
+// one engine lane (C3): one compiled preset, one voice, rendered in segments of at most 16 samples as the host does, re-struck every
+// eighth block so the count covers start() and a sounding hit, never an idle voice
+struct EngineLane {
+    const engines::EngineDesc* d = nullptr;
+    alignas(16) unsigned char patch[cap::kPatchBytes];
+    alignas(16) unsigned char voice[cap::kVoiceBytes];
+    engines::HitCtx ctx{kRate, nullptr, nullptr, nullptr};
+    engines::ModIn mod{};
+    int blocks = 0;
+    void prepare(const engines::EngineDesc& desc, const int16_t* v) {
+        d = &desc;
+        for (unsigned char& b : voice) b = 0;
+        d->compile(v, ctx, patch);
+        blocks = 0;
+    }
+    void block() {
+        if (blocks++ % 8 == 0) {   // count-ok: the re-strike period, in blocks
+            core::NoteEvent ev{};
+            ev.note = 60; ev.vel = 127; ev.step = core::kNoStep; ev.ratchet = 1;
+            d->start(voice, patch, ev, ctx);
+        }
+        void* vs[1] = {voice};
+        for (int i = 0; i < kBlock; i += 16) d->render(vs, 1, patch, mod, outL + i, nullptr, kBlock - i < 16 ? kBlock - i : 16);   // count-ok: C3's largest segment
+    }
+};
+EngineLane lane;
+
 struct Kernel {
     const char* name;
     void (*prepare)();
@@ -116,6 +159,10 @@ const Kernel kKernels[] = {
      [] { engines::colour::process(colourState, colourPatch, kRate, inL, nullptr, outL, outR, kBlock); }},
     {"world.fireflies", [] { worldPrepare(&worlds::fireflies::kDesc, worlds::fireflies::kPreset[worlds::fireflies::kFlams].knobs); },
      [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
+    {"world.transport", [] { static const uint8_t knobs[4] = {64, 0, 0, 0}; worldPrepare(&worlds::transport::kDesc, knobs); },
+     [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
+    {"world.aftershock", aftershockPrepare, aftershockTick},
+    {"engine.metal", [] { lane.prepare(engines::metal::kDesc, engines::metal::findPreset("CYMBAL")->v); }, [] { lane.block(); }},
 };
 
 // SysTick runs from QEMU's virtual clock; under -icount shift=S an instruction is 2^S ns and the 25 MHz SysTick ticks every 40 ns
@@ -144,5 +191,8 @@ int main() {
         }
         printf("kernel %s %llu\n", k.name, (unsigned long long)(ticks * 40 / kRuns));   // virtual ns per block: instructions << shift
     }
+    // every registered unit, so qemu_kernels.py --check fails while one has no Kernels row (engine.<name>* / world.<name>)
+    for (int i = 0; i < engines::count(); ++i) printf("unit engine %s\n", engines::at(i)->name);
+    for (int i = 0; i < worlds::count(); ++i) printf("unit world %s\n", worlds::at(i)->name);
     return 0;
 }
