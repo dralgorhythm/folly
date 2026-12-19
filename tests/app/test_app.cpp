@@ -634,7 +634,7 @@ static void testCost() {
     // the ladder
     const Ladder& lad = r.ui->ladder();
     ok(lad.count > 0, "the ladder is built: " + std::to_string(lad.count));
-    int lowest = 0; for (int i = 1; i < kParts; ++i) if (r.pj->parts[i].priority < r.pj->parts[lowest].priority) lowest = i;
+    int lowest = 0; for (int i = 1; i < kSounds; ++i) if (r.pj->parts[i].priority < r.pj->parts[lowest].priority) lowest = i;
     ok(lad.steps[0].part == lowest, "the first victim is the lowest-priority part");
     ok(effTotal(*r.pj, lad, lad.count) < voiceTotal(*r.pj), "fully degraded costs less");
     ok(r.pj->parts[2].priority > r.pj->parts[0].priority && r.pj->parts[2].priority > r.pj->parts[1].priority, "the sampler part is kept longest");
@@ -1312,14 +1312,14 @@ static void testFxCost() {
     int firstFx = -1, firstOther = -1;
     for (int i = 0; i < lad.count; ++i) {
         const cost::Step& st = lad.steps[i];
-        if (st.part == kParts) { seenFx = true; if (firstFx < 0) firstFx = i; }
+        if (st.part == kSounds) { seenFx = true; if (firstFx < 0) firstFx = i; }
         else if (st.action != cost::Action::StealVoice && firstOther < 0) firstOther = i;
         if (st.action == cost::Action::AmpOff || st.action == cost::Action::AmpToClean) seenAmp = true;
     }
     ok(seenFx && seenAmp, "the ladder has steps for the shared effects and for the amp");
     ok(firstFx >= 0 && firstOther >= 0 && firstFx < firstOther, "the effects are given up before any part's own options: " + std::to_string(firstFx) + " < " + std::to_string(firstOther));
     Text t;
-    for (int i = 0; i < lad.count; ++i) if (lad.steps[i].part == kParts) { describeStep(t, lad.steps[i]); break; }
+    for (int i = 0; i < lad.count; ++i) if (lad.steps[i].part == kSounds) { describeStep(t, lad.steps[i]); break; }
     ok(has(t.c_str(), "FX: reverb off"), std::string("the biggest saving first, named: ") + t.c_str());
     // the effects cost goes down as the ladder is walked, to what is left of them
     float prev = effTotal(*pj, lad, 0);
@@ -1327,7 +1327,7 @@ static void testFxCost() {
     for (int lv = 1; lv <= lad.count; ++lv) { const float e = effTotal(*pj, lad, lv); mono = mono && e <= prev + 1e-5f; prev = e; }
     ok(mono, "every step lowers the total (or leaves it)");
     ok(effTotal(*pj, lad, lad.count) < voiceTotal(*pj) - 1.0f, "walked to the end the effects are gone and the voices are down");
-    const cost::PartDesc fx0 = degradedPart(*pj, kParts, lad, lad.count);
+    const cost::PartDesc fx0 = degradedPart(*pj, kSounds, lad, lad.count);
     ok(fx0.fx == 0, "at the bottom of the ladder no shared effect is left");
     delete pj;
 }
@@ -1447,7 +1447,7 @@ static void testParts() {
     {   // the panel reaches every part
         Rig r;
         std::string seen;
-        for (int i = 0; i < kParts; ++i) { seen += kPartName[r.ui->part()]; r.key(Key::PartK); }
+        for (int i = 0; i < kSounds; ++i) { seen += kPartName[r.ui->part()]; r.key(Key::PartK); }
         ok(seen == "ABCDEFG" && r.ui->part() == 0, "PART goes through A to G and round again: " + seen);
         r.key(Key::Mixer);
         ok(r.label(0) == "LEVEL A" && r.label(6) == "LEVEL G" && r.label(7) == "MASTER", "MIXER view 1: a level for each part and the master");
@@ -1551,9 +1551,9 @@ static void testParts() {
     {   // every part at its dearest: the ladder holds all of it
         Project* p = new Project;
         makeDefaultProject(*p);
-        for (Lane& ln : p->patterns[0].lanes) ln.part = (uint8_t)(&ln - p->patterns[0].lanes) % kParts;
+        for (Lane& ln : p->patterns[0].lanes) ln.part = (uint8_t)(&ln - p->patterns[0].lanes) % kSounds;
         refreshIdleParts(*p);
-        for (int i = 0; i < kParts; ++i) {
+        for (int i = 0; i < kSounds; ++i) {
             Part& q = p->parts[i];
             if (q.type == PT_SAMPLER) continue;
             q.voices = 5; q.pages[PG_OSC2][6] = 100; q.pages[PG_SUB][0] = 100; q.pages[PG_FLT1][0] = 7; q.pages[PG_SUB][4] = 4; q.pages[PG_SUB][5] = 30;
@@ -1564,7 +1564,7 @@ static void testParts() {
         buildLadder(*p, l);
         ok(l.count < cost::kMaxSteps, "the ladder of seven parts at their dearest fits: " + std::to_string(l.count));
         bool all = true;
-        for (int i = 0; i < kParts; ++i) all = all && degradedPart(*p, i, l, l.count).voices == 1;
+        for (int i = 0; i < kSounds; ++i) all = all && degradedPart(*p, i, l, l.count).voices == 1;
         ok(all, "and walking all of it leaves one voice on each part");
         delete p;
     }
@@ -3375,7 +3375,7 @@ static void testStressProject() {
     ok(synthLanes == 6 && sampleLanes == 4 && __builtin_popcount(parts) == 6, "stress: six synth lanes on six parts, four sample lanes");
     ok(hits == 160 && locked == 80, "stress: every 16th on ten lanes, half the steps locked: " + std::to_string(hits) + " " + std::to_string(locked));
     bool sends = true;
-    for (int part = 0; part < kParts; ++part) sends = sends && p->fx.send[part][0] > 0 && p->fx.send[part][1] > 0;
+    for (int part = 0; part < kSounds; ++part) sends = sends && p->fx.send[part][0] > 0 && p->fx.send[part][1] > 0;
     ok(sends, "stress: delay and reverb on every part");
     Project* q = new Project;
     int m = 0;
@@ -3779,7 +3779,7 @@ static void testPresetFx() {
     {
         FxSettings g;
         defaultFx(g);
-        ok(applyPresetFx(g, kParts - 1, rich) && g.send[kParts - 1][0] > 0 && g.send[2][0] == 0, "and the last part gets its preset's effects too");
+        ok(applyPresetFx(g, kSounds - 1, rich) && g.send[kSounds - 1][0] > 0 && g.send[2][0] == 0, "and the last part gets its preset's effects too");
     }
     ok(f.delay[1] != fxDefault(FX_DELAY, 1) || f.delay[2] != fxDefault(FX_DELAY, 2) || f.reverb[1] != fxDefault(FX_REVERB, 1), "and the shared effects take its character");
     const int16_t rv[8] = {f.reverb[0], f.reverb[1], f.reverb[2], f.reverb[3], f.reverb[4], f.reverb[5], f.reverb[6], f.reverb[7]};

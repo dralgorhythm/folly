@@ -191,8 +191,8 @@ struct Part::Voice {
 // DTCM has no room for all of them, and a part takes its lowest free voice first. The rest stay in internal RAM (.bss), which only shares the D-cache.
 static constexpr int kFastVoices = 3;
 static constexpr size_t kVoiceBytes = 1536;
-alignas(8) NEMESIS_FORK_FAST_DATA static uint8_t gVoicePool[app::kParts * kFastVoices * kVoiceBytes];
-alignas(8) static uint8_t gVoiceRest[app::kParts * (kMaxVoices - kFastVoices) * kVoiceBytes];
+alignas(8) NEMESIS_FORK_FAST_DATA static uint8_t gVoicePool[app::kSounds * kFastVoices * kVoiceBytes];
+alignas(8) static uint8_t gVoiceRest[app::kSounds * (kMaxVoices - kFastVoices) * kVoiceBytes];
 static int gFastUsed = 0, gRestUsed = 0;
 #endif
 
@@ -204,7 +204,7 @@ void Part::init(float sampleRate, const audio::SharedTables& tables) {
     for (int i = 0; i < kMaxVoices; ++i) {
         const bool fast = i < kFastVoices;
         int& used = fast ? gFastUsed : gRestUsed;
-        if (used < (fast ? kFastVoices : kMaxVoices - kFastVoices) * app::kParts) v_[i] = new ((fast ? gVoicePool : gVoiceRest) + kVoiceBytes * used++) Voice();
+        if (used < (fast ? kFastVoices : kMaxVoices - kFastVoices) * app::kSounds) v_[i] = new ((fast ? gVoicePool : gVoiceRest) + kVoiceBytes * used++) Voice();
         else v_[i] = new Voice();
     }
 #else

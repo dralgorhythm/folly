@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 #include "app/Cell.h"
-#include "app/Model.h"   // kParts
+#include "app/Model.h"   // kSounds
 
 // The read-only snapshot a frame is drawn from: what the audio interrupt moves (the transport, the voices, the degrade level), copied once so every part
 // of one frame agrees, and the eight knob cells, described once. Ui::frame() fills it after settle(); gfx::drawScreen() reads it and never the volatile
@@ -22,7 +22,7 @@ struct TransportView {
 struct UiFrameState {
     TransportView tp;
     Cell cells[8];              // the knob strips, as Ui::cells() describes them
-    int voices[kParts] = {};    // the voices each part has sounding (the MIXER meters)
+    int voices[kSounds] = {};    // the voices each part has sounding (the MIXER meters)
     int degradeLevel = 0;       // ladder steps the CPU governor has applied (0 while it is off)
 };
 

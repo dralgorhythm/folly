@@ -224,7 +224,7 @@ bool SongExport::step(ExportStatus& s, int blocks) {
         inst_.render(l, r, kBlock);
         if (drain_) {
             int sounding = 0;
-            for (int p = 0; p < kParts; ++p) sounding += inst_.activeVoices(p);
+            for (int p = 0; p < kSounds; ++p) sounding += inst_.activeVoices(p);
             drained_ += kBlock;
             if (sounding == 0 || drained_ >= kDrainMost) startSong();
             continue;

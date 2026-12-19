@@ -652,7 +652,7 @@ struct FxRig {
     fx::FxSection s;
     FxSettings f;
     int bpm = 120;
-    float gain[fx::FxSection::kParts] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};   // the parts' faders
+    float gain[fx::FxSection::kSounds] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};   // the parts' faders
     std::vector<float> L, R;       // what came out
     bool allSounding = false;      // tell the section every part has sound (silent parts then go the long way round)
     FxRig() { s.init(44100.0f); defaultFx(f); }
@@ -660,7 +660,7 @@ struct FxRig {
     template <class F> void run(int blocks, F src) {
         for (int b = 0; b < blocks; ++b) {
             s.apply(f, bpm);
-            constexpr int P = fx::FxSection::kParts;
+            constexpr int P = fx::FxSection::kSounds;
             float pl[P][32], pr[P][32], ol[32] = {}, orr[32] = {};
             float* PL[P]; float* PR[P];
             float unity[P];
@@ -938,7 +938,7 @@ static void testFxSection() {
         FxRig r;
         r.send(0, 2, 100);
         r.run(10, [](int, size_t) { return 0.0f; });
-        const uint16_t none[fx::FxSection::kParts] = {};
+        const uint16_t none[fx::FxSection::kSounds] = {};
         r.s.setDegrade(1u << 13, none);                            // ChorusOff
         const size_t at = r.L.size() + 320;
         r.run(100, [at](int p, size_t i) { return p == 0 && i >= at && i < at + 2000 ? 0.3f : 0.0f; });
@@ -1006,7 +1006,7 @@ static void testFxSection() {
         r.run(1500, noise);
         auto wetEnergy = [&](size_t a, size_t b) { double e = 0; for (size_t i = a; i < b; ++i) { const double w = r.L[i] - noise(0, i); e += w * w; } return e; };
         const double before = wetEnergy(40000, 47000);
-        const uint16_t none[fx::FxSection::kParts] = {};
+        const uint16_t none[fx::FxSection::kSounds] = {};
         r.s.setDegrade((uint16_t)(1u << 12), none);          // reverb off
         r.run(1500, noise);
         const double off = wetEnergy(r.L.size() - 7000, r.L.size());
@@ -1017,7 +1017,7 @@ static void testFxSection() {
         // an amp: off (bit 10) passes the part through; to clean (bit 9) is the clean model
         FxRig a2, a3;
         for (FxRig* q : {&a2, &a3}) { q->f.amp[0][0] = 2; q->f.amp[0][1] = 100; q->run(300, noise); }
-        const uint16_t ampOff[fx::FxSection::kParts] = {(uint16_t)(1u << 10)}, ampClean[fx::FxSection::kParts] = {(uint16_t)(1u << 9)};
+        const uint16_t ampOff[fx::FxSection::kSounds] = {(uint16_t)(1u << 10)}, ampClean[fx::FxSection::kSounds] = {(uint16_t)(1u << 9)};
         a2.s.setDegrade(0, ampOff);
         a2.run(800, noise);
         double dev = 0;
@@ -1166,10 +1166,10 @@ static void testSevenParts(SampleLib* lib) {
         for (int i = 0; i < 6; ++i) arm(r, i, kSynths[i]);
         refreshIdleParts(*r.pj);
         r.tp.playing = 1; r.tp.gstep = -1; r.tp.pstep = 0;
-        int most[kParts] = {};
+        int most[kSounds] = {};
         for (int b = 0; b < 300; ++b) {
             r.run(1);
-            for (int p = 0; p < kParts; ++p) most[p] = std::max(most[p], r.inst->activeVoices(p));
+            for (int p = 0; p < kSounds; ++p) most[p] = std::max(most[p], r.inst->activeVoices(p));
         }
         bool all = true;
         for (int p : kSynths) all = all && most[p] >= 1;

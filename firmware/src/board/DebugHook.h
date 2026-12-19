@@ -68,8 +68,8 @@ struct DebugMailbox {
     volatile uint32_t capDone;       // 79  the firmware: the strip number + 1 now in `cap`
     // where the audio block's cycles go (words 80..96), then how long a note start takes (97..100): voices sounding per part now, then tenths of a percent of the block budget per section,
     // averaged over the last second
-    uint32_t voices[app::kParts];    // 80..86  parts A to G
-    uint32_t partPct10[app::kParts]; // 87..93
+    uint32_t voices[app::kSounds];    // 80..86  parts A to G
+    uint32_t partPct10[app::kSounds]; // 87..93
     uint32_t samplerPct10;           // 94
     uint32_t fxPct10;                // 95
     uint32_t seqPct10;               // 96
@@ -77,8 +77,8 @@ struct DebugMailbox {
     uint32_t startPatchMaxKc;        // 98  ... and applying the patch to the voices of the note
     uint32_t startOnSumKc;           // 99  all the engine noteOns so far added up, thousands of cycles (differences over a run give the average)
     uint32_t starts;                 // 100 note starts counted
-    uint32_t cfgVoices[app::kParts]; // 101..107  the VOICES setting of parts A to G (what the engine runs, sounding or not)
-    int32_t partPreset[app::kParts]; // 108..114  the preset id each part holds (-1: none, a boot sound or edited)
+    uint32_t cfgVoices[app::kSounds]; // 101..107  the VOICES setting of parts A to G (what the engine runs, sounding or not)
+    int32_t partPreset[app::kSounds]; // 108..114  the preset id each part holds (-1: none, a boot sound or edited)
     uint32_t waveSlots;              // 115  wavetable banks the SDRAM has room for at once (0: none, and a preset on a bank is silent)
     uint32_t waveResident;           // 116  banks in memory now
     int32_t waveRefused;             // 117  a bank that could not be loaded for lack of a slot (-1: none)
@@ -86,10 +86,10 @@ struct DebugMailbox {
     // totals since boot, low 32 bits (a script reads them twice and divides the differences)
     uint32_t isrBlocks;              // 118  blocks rendered
     uint32_t isrTotalCyc;            // 119  cycles spent in the blocks
-    uint32_t isrPartCyc[app::kParts];// 120..126  ... in each synth part's engine
+    uint32_t isrPartCyc[app::kSounds];// 120..126  ... in each synth part's engine
     uint32_t isrSamplerCyc;          // 127
     uint32_t isrFxCyc;               // 128
-    uint32_t isrVoices[app::kParts]; // 129..135  voices sounding in parts A to G at the last block
+    uint32_t isrVoices[app::kSounds]; // 129..135  voices sounding in parts A to G at the last block
     uint32_t soak[12];               // 136..147  board::SoakStatus
     // the silicon state the hardware audit says to check (docs/HARDWARE_AUDIT.md, playbook step 3)
     uint32_t optsr2;                 // 148  FLASH->OPTSR2_CUR at boot: bit 2 CPUFREQ_BOOST (550 MHz needs it), bits 1:0 TCM_AXI_SHARED

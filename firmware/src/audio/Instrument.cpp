@@ -28,7 +28,7 @@ void Instrument::init(double sampleRate, Project& pj, Transport& tp, const Sampl
     lib_ = &lib;
     tables_ = new SharedTables;
     tables_->build();
-    for (int i = 0; i < kParts; ++i) {
+    for (int i = 0; i < kSounds; ++i) {
         type_[i] = 0xFF;
         cap_[i] = 5;
         seenAmp_[i] = 0xFF;   // nothing seen yet: the first sync works everything out
@@ -150,7 +150,7 @@ void Instrument::takeRequests() {
                 // three notes in the project key with the preset's patch on a copy of the part's pages; the part is not changed
                 endPreview();   // a preview still sounding is let go first
                 const int p = r.part;
-                if (p >= kParts || pj_->parts[p].type != PT_CATHODE || !presetReady(r.a)) break;   // its file was read by presetLoad (main loop) before the request
+                if (p >= kSounds || pj_->parts[p].type != PT_CATHODE || !presetReady(r.a)) break;   // its file was read by presetLoad (main loop) before the request
                 Part copy = pj_->parts[p];
                 applyPresetIndex(copy.pages, r.a);
                 previewFx_ = pj_->fx;                       // the preset's effects too: what loading it will sound like
@@ -175,13 +175,13 @@ void Instrument::takeRequests() {
                 sendAllOff();
                 for (MidiHeld& m : held_) m.used = false;
                 sustain_ = 0;
-                for (int p = 0; p < kParts; ++p) {   // a wheel or bend held through a load does not detune the next project
+                for (int p = 0; p < kSounds; ++p) {   // a wheel or bend held through a load does not detune the next project
                     ctlBend(p, 0.0f);
                     ctlWheel(p, 0.0f);
                     ctlPressure(p, 0.0f);
                 }
                 endPreview();
-                for (int p = 0; p < kParts; ++p) {
+                for (int p = 0; p < kSounds; ++p) {
                     for (int k = 0; k < kNotes; ++k) endCathode(p, k);
                     sampler_[p].stopAll();
                 }
@@ -189,7 +189,7 @@ void Instrument::takeRequests() {
                 stopsTaken_ = stopsTaken_ + 1;
                 break;
             case ReqStopSamplers:
-                for (int p = 0; p < kParts; ++p) sampler_[p].stopAll();
+                for (int p = 0; p < kSounds; ++p) sampler_[p].stopAll();
                 audition_.stopAll();
                 stopsTaken_ = stopsTaken_ + 1;
                 break;
@@ -234,7 +234,7 @@ void Instrument::setLean(bool on) {
 #if !DBOY_OLD_ENGINE
     return;   // nothing else to play through
 #endif
-    for (int p = 0; p < app::kParts; ++p) {   // the engine that is left goes quiet: its tails would otherwise freeze and come back with the old sound
+    for (int p = 0; p < app::kSounds; ++p) {   // the engine that is left goes quiet: its tails would otherwise freeze and come back with the old sound
         leanPart_[p].panic();
 #if DBOY_OLD_ENGINE
         cathode_[p].engine().reset();
@@ -279,8 +279,8 @@ void Instrument::applyVoicePatch(int p, int v, float vel01) {
 void Instrument::syncParts() {
     // the degrade ladder is rebuilt when what it is made of changes; the governor keeps its level (held to the new ladder), so a
     // knob turned under load does not hand the CPU back all at once
-    bool changed[kParts], anyChanged = false;
-    for (int i = 0; i < kParts; ++i) {
+    bool changed[kSounds], anyChanged = false;
+    for (int i = 0; i < kSounds; ++i) {
         const uint8_t amp = (uint8_t)pj_->fx.amp[i][0];
         changed[i] = amp != seenAmp_[i] || memcmp(&pj_->parts[i], &seenPart_[i], sizeof(Part)) != 0;
         if (!changed[i]) continue;
@@ -296,7 +296,7 @@ void Instrument::syncParts() {
         seenIdle_ = pj_->partsIdle;
         uint32_t h = 2166136261u;
         auto mix = [&](uint32_t v) { h = (h ^ v) * 16777619u; };
-        for (int i = 0; i < kParts; ++i) {
+        for (int i = 0; i < kSounds; ++i) {
             const cost::PartDesc& d = desc_[i];
             mix(d.voices); mix(d.priority); mix(d.sampler);
             for (int s = 0; s < 2; ++s) { mix((uint32_t)d.voice.slot[s].audible); mix(d.voice.slot[s].unison); mix((uint32_t)d.voice.slot[s].kind); }
@@ -316,12 +316,12 @@ void Instrument::syncParts() {
     }
     if (level_ != seenLevel_) { seenLevel_ = level_; ladderMoved = true; }
     if (ladderMoved) {   // what the ladder has taken from the effects (the shared ones are its last part; the amps belong to their parts)
-        ActionMask am[kParts];
-        for (int i = 0; i < kParts; ++i) am[i] = actionsAt(ladder_.steps, ladder_.count, level_, i);
-        fx_.setDegrade(actionsAt(ladder_.steps, ladder_.count, level_, kParts), am);
+        ActionMask am[kSounds];
+        for (int i = 0; i < kSounds; ++i) am[i] = actionsAt(ladder_.steps, ladder_.count, level_, i);
+        fx_.setDegrade(actionsAt(ladder_.steps, ladder_.count, level_, kSounds), am);
     }
     const bool tablesMoved = tables_->bankGen != tablesSeen_;   // a bank came or went: each voice sets its waves again
-    for (int i = 0; i < kParts; ++i) {
+    for (int i = 0; i < kSounds; ++i) {
         const Part& part = pj_->parts[i];
         // a part that changed instrument lets go of what the old one was playing (a CATHODE engine renders its tails out)
         if (type_[i] != part.type) {
@@ -449,7 +449,7 @@ void Instrument::midiNoteOn(int ch, int note, int vel) {
     } else {
         return;   // a note no lane on this channel is
     }
-    if (part < 0 || part >= kParts) return;
+    if (part < 0 || part >= kSounds) return;
     int h = -1;
     for (MidiHeld& m : held_) if (m.used && m.sustained && m.ch == ch && m.note == note) releaseHeld(m);   // (the same key again under the pedal: the note starts over)
     for (int k = 0; k < 32 && h < 0; ++k) if (!held_[k].used) h = k;
@@ -651,14 +651,14 @@ void Instrument::takeMidi() {
             case midi::Type::NoteOff: midiNoteOff(ch, e.data1); break;
             case midi::Type::PitchBend: {
                 const float bend = ((int)(e.data1 | (e.data2 << 7)) - 8192) / 8192.0f;
-                forParts([&](int p) { if (p >= 0 && p < kParts) ctlBend(p, bend); });
+                forParts([&](int p) { if (p >= 0 && p < kSounds) ctlBend(p, bend); });
                 break;
             }
             case midi::Type::ChannelPressure:
-                forParts([&](int p) { if (p >= 0 && p < kParts) ctlPressure(p, e.data1 / 127.0f); });
+                forParts([&](int p) { if (p >= 0 && p < kSounds) ctlPressure(p, e.data1 / 127.0f); });
                 break;
             case midi::Type::ControlChange:
-                if (e.data1 == 1) forParts([&](int p) { if (p >= 0 && p < kParts) ctlWheel(p, e.data2 / 127.0f); });
+                if (e.data1 == 1) forParts([&](int p) { if (p >= 0 && p < kSounds) ctlWheel(p, e.data2 / 127.0f); });
                 else if (e.data1 == 64) {   // the sustain pedal: keys let go while it is down ring on until it comes up
                     const uint16_t bit = (uint16_t)(1u << e.channel);
                     if (e.data2 >= 64) sustain_ |= bit;
@@ -669,7 +669,7 @@ void Instrument::takeMidi() {
                 }
                 else if (e.data1 == 121) {   // reset all controllers
                     forParts([&](int p) {
-                        if (p < 0 || p >= kParts) return;
+                        if (p < 0 || p >= kSounds) return;
                         ctlBend(p, 0.0f);
                         ctlWheel(p, 0.0f);
                         ctlPressure(p, 0.0f);
@@ -756,7 +756,7 @@ int Instrument::heldNotes(int part) const {
 int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
     if (onlyLane_ >= 0 && ns.lane != onlyLane_) return -1;
     const int p = ns.part;
-    if (p >= kParts) return -1;
+    if (p >= kSounds) return -1;
     // the lane's MIDI channel hears it too: the sent note's slot rides in the handle, so the end goes out where the start did
     const int sent = rendering_ ? 0 : sendOn(ns);
     const int32_t sentBits = (int32_t)sent << kSentShift;
@@ -794,7 +794,7 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
 }
 
 void Instrument::noteOff(int part, int32_t handle, int offset) {
-    if (part >= kParts || handle < 0) return;
+    if (part >= kSounds || handle < 0) return;
     sendOff((handle >> kSentShift) & 0x3F);
     if (handle & kNoInternal) return;
     handle &= ~(0x3F << kSentShift);
@@ -893,7 +893,7 @@ void Instrument::endCathode(int part, int k, int gen) {
 
 void Instrument::renderCathode(int from, int to) {
     if (to <= from) return;
-    for (int p = 0; p < kParts; ++p) {
+    for (int p = 0; p < kSounds; ++p) {
 #if DBOY_LEAN
         if (lean_) {
             if (leanPart_[p].activeVoices() == 0) { leanPart_[p].idle(to - from); continue; }
@@ -934,7 +934,7 @@ void Instrument::renderCathode(int from, int to) {
 
 void Instrument::fxSet(int lane, int part, const app::Lock* locks, int n, uint32_t token, int) {
     if (onlyLane_ >= 0 && lane != onlyLane_) return;
-    if (lane < 0 || lane >= app::kLanes || part < 0 || part >= kParts) return;
+    if (lane < 0 || lane >= app::kLanes || part < 0 || part >= kSounds) return;
     FxOverride& o = fxOv_[lane];
     if (!o.on) ++fxOvOn_;
     o.on = true;
@@ -998,7 +998,7 @@ void Instrument::render(float* left, float* right, int frames) {
     }
     useFx_ = useFx;
     sounding_ = 0;
-    for (int p = 0; p < kParts; ++p) {
+    for (int p = 0; p < kSounds; ++p) {
         if (useFx) {
             outL_[p] = partL_[p];
             outR_[p] = partR_[p];
@@ -1065,7 +1065,7 @@ void Instrument::render(float* left, float* right, int frames) {
     // the samplers, each scaled by its part's gain
     const uint32_t cSmp = cyclesFn_ ? cyclesFn_() : 0;
     float tl[64], tr[64];
-    for (int p = 0; p < kParts; ++p) {
+    for (int p = 0; p < kSounds; ++p) {
         if (type_[p] != PT_SAMPLER && !sampler_[p].active()) continue;
         if (sampler_[p].active()) sounding_ |= 1u << p;
         for (int off = 0; off < frames; off += 64) {
@@ -1081,8 +1081,8 @@ void Instrument::render(float* left, float* right, int frames) {
     if (cyclesFn_) sec_.sampler += (uint32_t)(cyclesFn_() - cSmp);
     const uint32_t cFx = cyclesFn_ ? cyclesFn_() : 0;
     if (useFx) {
-        float gain[app::kParts];
-        for (int p = 0; p < app::kParts; ++p) gain[p] = type_[p] == PT_SAMPLER ? pj_->parts[p].pages[PG_GLOB][0] / 127.0f : partGain_[p];
+        float gain[app::kSounds];
+        for (int p = 0; p < app::kSounds; ++p) gain[p] = type_[p] == PT_SAMPLER ? pj_->parts[p].pages[PG_GLOB][0] / 127.0f : partGain_[p];
         fx_.process(outL_, outR_, gain, sounding_, left, right, frames);
     }
     if (cyclesFn_) sec_.fx += (uint32_t)(cyclesFn_() - cFx);
@@ -1099,7 +1099,7 @@ void Instrument::render(float* left, float* right, int frames) {
     }
     peak_[0] = pl;
     peak_[1] = pr;
-    for (int p = 0; p < kParts; ++p) active_[p] = type_[p] == PT_SAMPLER ? sampler_[p].active() :
+    for (int p = 0; p < kSounds; ++p) active_[p] = type_[p] == PT_SAMPLER ? sampler_[p].active() :
 #if DBOY_LEAN
                                                                 lean_ ? leanPart_[p].activeVoices() :
 #endif

@@ -18,7 +18,7 @@ const Ladder& Ui::ladder() const {
     // the mockup rebuilds its ladder when the cost-relevant settings change (a JSON signature of the part descriptions)
     uint32_t h = 2166136261u;
     auto mix = [&](uint32_t v) { h = (h ^ v) * 16777619u; };
-    for (int i = 0; i < kParts; ++i) {
+    for (int i = 0; i < kSounds; ++i) {
         const cost::PartDesc d = partDesc(pj_, i);
         mix(d.voices); mix(d.priority); mix(d.sampler);
         for (int s = 0; s < 2; ++s) { mix((uint32_t)d.voice.slot[s].audible); mix(d.voice.slot[s].unison); mix((uint32_t)d.voice.slot[s].kind); }
@@ -165,7 +165,7 @@ void Ui::frame(UiFrameState& f) const {
     f.tp.repLeft = tp_.repLeft;
     f.tp.shownStep = tp_.shownStep;
     cells(f.cells);
-    for (int i = 0; i < kParts; ++i) f.voices[i] = activeVoices(i);
+    for (int i = 0; i < kSounds; ++i) f.voices[i] = activeVoices(i);
     f.degradeLevel = degradeLevel();
 }
 
@@ -476,7 +476,7 @@ void Ui::pressKey(Key k) {
             fxMode_.entered();
             break;
         case Key::PartK: {
-            const int next = (ps.part + 1) % kParts;
+            const int next = (ps.part + 1) % kSounds;
             for (int i = 0; i < kLanes; ++i) if (pattern().lanes[i].part == next) { selectLane(i); break; }   // (the lane rule: a lock on another lane closes)
             ps.part = next;   // (a part no lane plays: the selected lane stays)
             if (ps.lockOn && pattern().lanes[ps.lockLane].part != ps.part) ps.closeLock();   // a lock is its lane's part's: never edited under another part's pages
@@ -528,13 +528,13 @@ void Ui::pressKey(Key k) {
 }
 
 void Ui::debugSetVoices(int part, int n) {
-    if (part < 0 || part >= kParts || isSampler(pj_, part)) return;
+    if (part < 0 || part >= kSounds || isSampler(pj_, part)) return;
     pj_.parts[part].voices = (uint8_t)clampi(n, 1, 8);   // past the knob's lim::voicesMax(false) on purpose: a bench loads the engine beyond what a player can
     dirty();
 }
 
 bool Ui::debugLoadPreset(int part, int id) {
-    if (part < 0 || part >= kParts || isSampler(pj_, part)) return false;
+    if (part < 0 || part >= kSounds || isSampler(pj_, part)) return false;
     for (int l = 0; l < kLanes; ++l)
         if (pattern().lanes[l].part == part) { selectLane(l); break; }
     ps.part = part;   // (a part no lane plays: selecting a lane did not get there)
@@ -1048,7 +1048,7 @@ void Ui::tick() {
     if (now - lastIdle_ >= 50) {   // (it reads every lane of every pattern, out in SDRAM: not on every pass of the main loop)
         lastIdle_ = now;
         uint32_t busy = 0;
-        for (int i = 0; i < kParts; ++i) {   // a part played live stays in the budget for a while: going in and out with each note would change the ladder under every other part
+        for (int i = 0; i < kSounds; ++i) {   // a part played live stays in the budget for a while: going in and out with each note would change the ladder under every other part
             if (status_.activeVoices(i) > 0) busyUntil_[i] = now + kBusyHoldMs;
             if ((int32_t)(busyUntil_[i] - now) > 0) busy |= 1u << i;
         }

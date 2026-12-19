@@ -6,7 +6,7 @@ namespace app {
 
 void MixerMode::bindings(Bind b[8]) const {
     if (sub_ == 3) { setBind(b, 3, AutoDeg); setBind(b, 4, CpuLoad); setBind(b, 5, DegradeB); return; }
-    for (int i = 0; i < kParts; ++i) setBind(b, i, sub_ == 0 ? BD::PartLevel : sub_ == 1 ? BD::PartVoices : BD::PartPrio, i);   // a knob for each part, A on T1
+    for (int i = 0; i < kSounds; ++i) setBind(b, i, sub_ == 0 ? BD::PartLevel : sub_ == 1 ? BD::PartVoices : BD::PartPrio, i);   // a knob for each part, A on T1
     if (sub_ == 0) setBind(b, 7, BD::Master);
     if (sub_ == 1) setBind(b, 7, CostB);
 }

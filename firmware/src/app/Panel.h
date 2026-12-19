@@ -64,7 +64,7 @@ class Panel {
 
    public:
     // ---- the rest of the shared panel state (not nav/edit, but read and written across the shell and more than one mode)
-    int16_t loaded_[kParts] = {-1, -1, -1, -1, -1, -1, -1};   // the preset each part last loaded in BROWSE (the list's PART tags)
+    int16_t loaded_[kSounds] = {-1, -1, -1, -1, -1, -1, -1};   // the preset each part last loaded in BROWSE (the list's PART tags)
     int slot_ = 0;                     // the card slot the load/save/delete act on (PROJECT)
     bool autoDegrade_ = true;          // the CPU governor is on (MIXER; the engine reads it)
     int previewPending_ = -1;          // a synth preset about to audition (BROWSE), after the knob settles
@@ -119,7 +119,7 @@ class Panel {
     // ---- the panel's own small helpers a mode leans on
     void say(const char* msg);              // a toast (and a redraw)
     void dirty() { ++rev_; }
-    void syncLoaded() { for (int i = 0; i < kParts; ++i) loaded_[i] = pj_.parts[i].preset; }   // the BROWSE list's PART tags
+    void syncLoaded() { for (int i = 0; i < kSounds; ++i) loaded_[i] = pj_.parts[i].preset; }   // the BROWSE list's PART tags
 
     Project& project() { return pj_; }
     const Project& project() const { return pj_; }

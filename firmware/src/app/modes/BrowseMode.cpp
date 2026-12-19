@@ -164,7 +164,7 @@ bool BrowseMode::apply(const Bind& bd, int d) {
     switch (bd.id) {
         case Category: catMove(sg); return true;
         case BrowsePart:
-            p_.ps.part = clampi(p_.ps.part + sg, 0, kParts - 1);
+            p_.ps.part = clampi(p_.ps.part + sg, 0, kSounds - 1);
             for (int i = 0; i < kLanes; ++i) if (p_.pattern().lanes[i].part == p_.ps.part) { p_.ps.sel = i; break; }
             open();
             return true;
@@ -201,7 +201,7 @@ bool BrowseMode::apply(const Bind& bd, int d) {
 bool BrowseMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     switch (bd.id) {
         case Category: value = cat_; lo = 0; hi = catCount() - 1; return true;
-        case BrowsePart: value = p_.ps.part; lo = 0; hi = kParts - 1; return true;
+        case BrowsePart: value = p_.ps.part; lo = 0; hi = kSounds - 1; return true;
         case Scroll: case Scroll3: value = idx_; lo = 0; hi = count() > 0 ? count() - 1 : 0; return true;
         default: return false;
     }
