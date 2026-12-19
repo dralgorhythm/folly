@@ -33,7 +33,9 @@ TIERS = {
              "tests/CMakeLists.txt", "tests/app", "tests/midi", "tests/play", "content", "tools/prs.py"],
 }
 # The site and lessons run drumboy.wasm, so a change to anything it is built from reruns them too.
-TIERS["browser"] = TIERS["wasm"]
+TIERS["browser"] = list(TIERS["wasm"])
+# The kernel tests run in WASM against the host's goldens (tests/kernels.cmake); drumboy.wasm is not built from them, so not T4.
+TIERS["wasm"] += ["tests/kernels.cmake", "tests/core", "tests/worlds", "tests/engines"]
 
 
 def git(*args):
