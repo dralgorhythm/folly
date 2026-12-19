@@ -5,7 +5,7 @@ runs fast on our board**: STM32H723 at 550 MHz, 44.1 kHz, a 70% render budget, R
 nearly full, a slow parallel LCD bus. This is the canonical list of outside influences.
 It names a technique and where it would land in Nemesis; the design itself lives in the
 doc it points to. `research/layered-architecture.md` is the layered-architecture plan in
-the project's shared research folder, not in this repo. Retrieved 2026-12-18. Anything marked *unverified* is from memory or a
+the project's shared research folder, not in this repo. Retrieved 2026-12-18 (the EP-133 and Love Hultén rows 2026-12-19). Anything marked *unverified* is from memory or a
 secondary source.
 
 ## The philosophy, in one paragraph
@@ -16,7 +16,8 @@ the **contract** discipline of Korg's logue SDK (every unit declares its size, m
 and parameters up front), the **building blocks** of Mutable Instruments as Aodyo's
 Anyma Phi reinterprets them (open eurorack DSP recomposed into a semi-modular slot
 graph), the **community-firmware** culture of Phazerville and the Deluge, and the
-**panel grammar** of Hydrasynth, Elektron, Torso and Teenage Engineering. The filter on
+**panel grammar** of Hydrasynth, Elektron, Torso and Teenage Engineering, and the
+**audiovisual play** of Love Hultén. The filter on
 all of it: a borrowed idea ships only when it fits the budget and carries a DWT number
 (`AGENTS.md`, non-negotiable 4).
 
@@ -144,7 +145,7 @@ and the Heatshrink compression library. It shows what to **build from** those bl
   MIT-licensed block DSP library, and its forum is a record of SDRAM and DMA pitfalls on
   the H7. Check it before solving an H7 audio-DMA problem from scratch.
 
-### Design language: Elektron, Torso, Teenage Engineering, Korg
+### Design language: Elektron, Torso, Teenage Engineering, Korg, Love Hultén
 
 These shape the **UI**, not the DSP. The principles are in the
 `viewport-redesign` skill and `docs/UI_CONCEPT.md`.
@@ -159,6 +160,19 @@ These shape the **UI**, not the DSP. The principles are in the
   That is the "semiotic shapes over telemetry" principle.
 - **Korg (logue family):** one shared 8-knob grammar that every user unit inherits. That
   is why a plugin owns the canvas plane only.
+- **Teenage Engineering EP-133 K.O. II:** twelve **punch-in effects** that are held, not
+  switched: hold FX, press a pad, and the effect lasts as long as the hold (several can be
+  held at once). **Commit** duplicates the current scene and moves into the copy, so an
+  experiment never overwrites what worked. One fader per group takes one assignment. That
+  is the model for a momentary "hold, twist, release to revert" gesture, for keeping a
+  good accident with one press, and for four groups as the panel's unit of thought.
+- **Love Hultén:** one-off audiovisual instruments (Doodlestation, Desert Songs, Sebastian)
+  where **the picture is driven by the notes**, a custom MIDI visualizer per piece, and
+  where the pieces "still have to work" as instruments and not only as sculpture. His
+  Desert Songs turns the electrical signals of cacti into MIDI, "true organic randomness".
+  That is the tone for the rhythm worlds: a small living system you can watch, drawn with
+  character, that is still a playable source. Take the idea, not the cost: our canvas
+  redraws only what moved (`viewport-redesign` skill).
 
 ## Rules for borrowing
 
@@ -197,6 +211,12 @@ These shape the **UI**, not the DSP. The principles are in the
 - Daisy: [Electro-Smith forum, software development](https://forum.electro-smith.com/c/software-development/15).
 - Torso T-1: [Perfect Circuit overview](https://www.perfectcircuit.com/signal/torso-t-1).
 - Elektron: [Digitakt II manual](https://www.analoguehaven.com/elektron/digitakt-ii/manual.pdf).
-- Teenage Engineering: [OP-1 product page](https://teenage.engineering/products/op-1).
+- Teenage Engineering: [OP-1 product page](https://teenage.engineering/products/op-1),
+  [EP-133 K.O. II guide](https://teenage.engineering/guides/ep-133),
+  [Sound On Sound review](https://www.soundonsound.com/reviews/teenage-engineering-ep-133-ko-ii)
+  (punch-in effects, commit, fader, groups).
+- Love Hultén: [designboom interview, 2024](https://www.designboom.com/design/love-hulten-woodworking-electronics-audiovisual-synths-interview-04-26-2024/)
+  (the quotes, Desert Songs, Sebastian),
+  [Engadget on the Doodlestation, 2022](https://www.engadget.com/love-hulten-rainbow-puke-synth-doodlestation-155515977.html).
 - Project research (outside the repo): `research/layered-architecture.md` in the project
   files, the canonical plan this doc feeds.
