@@ -45,7 +45,7 @@ decision-relevant subset:
   (`colour::cost()`, ~0.36 u per busy lane in QEMU, 0 when neutral) + awake effects (5 u target).
   At 520 MHz: 31 − 3.6 (ten busy COLOUR lanes) − 5 = 22.4 u for 16 voices, so **an average voice
   must cost about 1.4 u or less** (1.5 u at 550). Derived from estimates until K1/K3; the board
-  deputy owns the measured version (`architecture-contracts.md` §8). Drum and Metal are ~1.0 u,
+  deputy records the measured lines in `docs/LEDGER.md`. Drum and Metal are ~1.0 u,
   Sample 0.71 u; Cathode is 2.2 u, so a Cathode-heavy set leans on cheap lanes and the governor,
   by design. Each engine's cost gate is checked on the board per checkpoint, never as a merge gate.
 - **CI's cost metric is instructions per audio block**, per kernel, from the ARM build under
