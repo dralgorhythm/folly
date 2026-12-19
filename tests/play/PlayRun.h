@@ -190,7 +190,7 @@ struct HitRecorder : app::NoteSink {
     int32_t noteOn(const app::NoteStart& n, int offset) override {
         if (offset < 0 || offset >= kBlock) problem("note offset " + std::to_string(offset) + " outside the block");
         if (n.lane >= app::kLanes) problem("note on lane " + std::to_string(n.lane));
-        if (n.part >= app::kParts) problem("note on part " + std::to_string(n.part));
+        if (n.part >= app::kSounds) problem("note on part " + std::to_string(n.part));
         if (n.pattern >= app::kPatterns) problem("note from pattern " + std::to_string(n.pattern));
         if (!(n.vel01 >= 0.0f && n.vel01 <= 1.0f)) problem("velocity " + std::to_string(n.vel01));
         if (n.sampler ? (n.pitch < -48 || n.pitch > 48) : n.pitch < 0) problem("pitch " + std::to_string(n.pitch));
@@ -206,14 +206,14 @@ struct HitRecorder : app::NoteSink {
     }
     void noteOff(int part, int32_t handle, int offset) override {
         if (offset < 0 || offset >= kBlock) problem("note off offset " + std::to_string(offset));
-        if (part < 0 || part >= app::kParts) problem("note off on part " + std::to_string(part));
+        if (part < 0 || part >= app::kSounds) problem("note off on part " + std::to_string(part));
         if (handle < 0 || handle >= nextHandle) { problem("note off for a handle never given: " + std::to_string(handle)); return; }
         if (probing) return;
         if (!open[(size_t)handle]) problem("a second note off for handle " + std::to_string(handle));
         open[(size_t)handle] = 0;
     }
     void fxSet(int lane, int part, const app::Lock* locks, int n, uint32_t token, int offset) override {
-        if (lane < 0 || lane >= app::kLanes || part < 0 || part >= app::kParts || n < 0 || n > app::kLocksPerStep) problem("effects lock set out of range");
+        if (lane < 0 || lane >= app::kLanes || part < 0 || part >= app::kSounds || n < 0 || n > app::kLocksPerStep) problem("effects lock set out of range");
     }
     int sounding() const { int k = 0; for (uint8_t o : open) k += o; return k; }
 };
