@@ -129,6 +129,28 @@ static void testSamplerPool(const SampleLib& lib) {
     ok(s[1].active() == a1 - 1 && s[2].active() == a2, "with no voice free a hit takes a fading voice, not a sounding one");
     for (int k = 0; k < 44100 * 3 / 32; ++k) for (auto& x : s) { memset(lb, 0, sizeof lb); memset(rb, 0, sizeof rb); x.render(lb, rb, 32); }
     ok(full.inUse() == 0, "the voices come back to the pool when their hits end");
+    // a voice taken from another sampler fades out there over a millisecond and a half instead of stopping dead
+    audio::SamplerPool one;
+    one.init(1);
+    audio::Sampler x, y;
+    x.init(44100.0, &one);
+    y.init(44100.0, &one);
+    x.start(h, 4, 0);
+    for (int k = 0; k < 20; ++k) { memset(l0, 0, sizeof l0); memset(r0, 0, sizeof r0); x.render(l0, r0, 32); }
+    const float last = l0[31];
+    ok(y.start(h, 4, 0) >= 0 && one.steals() == 1, "the second sampler's hit takes the only voice");
+    ok(x.active() == 0 && x.busy(), "the sampler it left still plays the fade-out");
+    double e0 = 0, e1 = 0;
+    float first = 0;
+    for (int k = 0; k < 4; ++k) {
+        memset(l0, 0, sizeof l0); memset(r0, 0, sizeof r0); memset(lb, 0, sizeof lb); memset(rb, 0, sizeof rb);
+        x.render(l0, r0, 32);
+        y.render(lb, rb, 32);
+        if (k == 0) first = l0[0];
+        for (int i = 0; i < 32; ++i) (k < 2 ? e0 : e1) += (double)l0[i] * l0[i];
+    }
+    ok(e0 > 0 && e1 == 0 && !x.busy(), "the stolen hit fades out over 64 samples, then silence");
+    ok(fabsf(first - last) < 0.5f * fabsf(last) + 0.05f, "the fade starts where the hit was");
 }
 
 static void testSampler(const SampleLib& lib) {

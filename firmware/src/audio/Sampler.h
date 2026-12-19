@@ -5,6 +5,7 @@
 
 #include "app/Model.h"
 #include "app/SampleLib.h"
+#include "audio/StealFade.h"
 #include "core/Capacity.h"
 
 // The sampler instrument: a part whose lanes each play their own sample (the mockup's playSample). Each voice reads a mono 16-bit
@@ -73,7 +74,8 @@ class Sampler {
     void setPressure(float v) { pressure_ = v; }
     void stopAll();                              // a fast fade on everything
     void cut(int cutLane);                       // a fast fade on one lane's slices
-    int active() const;
+    int active() const;          // hits sounding
+    bool busy() const;           // a hit sounds, or the fade-out of a voice the pool took to another sampler still plays
 
    private:
     friend class SamplerPool;
@@ -110,6 +112,7 @@ class Sampler {
     void modulate(Voice& v);
     float jitter(Voice& v);
     void drop(int slot);   // the slot's voice has ended: it goes back to the pool
+    void renderVoice(Voice& v, float* left, float* right, int frames);   // adds one voice's next `frames` samples
     double sr_ = 44100.0;
     Voice* v_[kVoices] = {};   // a slot holds a pool voice while its hit sounds (nullptr: idle)
     SamplerPool* pool_ = nullptr;
@@ -136,6 +139,8 @@ class SamplerPool {
     Voice* victim(const Sampler* asking, int& ownSlot);
     void give(Voice* v, Sampler* s, int slot);
     void release(Voice* v);
+    void fadeOut(Sampler* from, Voice& v);   // a voice taken from another sampler fades out there (audio/StealFade.h)
+    StealFades<Sampler> fades_;
     int index(const Voice* v) const;
     Voice v_[cap::kSamplerVoices];
     Owner own_[cap::kSamplerVoices];

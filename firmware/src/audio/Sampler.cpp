@@ -170,6 +170,7 @@ void SamplerPool::init(int voices) {
     for (int i = 0; i < cap::kSamplerVoices; ++i) { v_[i] = Voice(); own_[i] = Owner(); }
     peak_ = 0;
     steals_ = 0;
+    fades_.clear();
 }
 
 int SamplerPool::inUse() const {
@@ -217,7 +218,11 @@ SamplerPool::Voice* SamplerPool::victim(const Sampler* asking, int& ownSlot) {
     if (pick < 0) return nullptr;
     ++steals_;
     ownSlot = own_[pick].s == asking ? own_[pick].slot : -1;
-    if (ownSlot < 0) { Sampler* o = own_[pick].s; o->v_[own_[pick].slot] = nullptr; }
+    if (ownSlot < 0) {   // the other sampler's hit ends here, through a short fade
+        Sampler* o = own_[pick].s;
+        fadeOut(o, v_[pick]);
+        o->v_[own_[pick].slot] = nullptr;
+    }
     return &v_[pick];
 }
 
@@ -235,6 +240,8 @@ void Sampler::drop(int slot) {
     v_[slot] = nullptr;
     pool_->release(v);
 }
+
+bool Sampler::busy() const { return active() > 0 || pool_->fades_.playing(this) > 0; }
 
 int Sampler::active() const {
     int n = 0;
@@ -403,100 +410,114 @@ float Sampler::jitter(Voice& v) {
     return (float)(int32_t)v.rng / 2147483648.0f;
 }
 
-void Sampler::render(float* left, float* right, int frames) {
+// (always inlined: render() is on the ITCM list, and its voice loop must stay in it)
+__attribute__((always_inline)) inline void Sampler::renderVoice(Voice& v, float* left, float* right, int frames) {
     const float dt = 1.0f / (float)sr_;
+    const SampleHit& h = v.h;
+    const float attackStep = v.attackStep, decayK = v.decayK, releaseK = v.releaseK, oneShotK = v.oneShotK, levels = v.levels, holdInc = v.holdInc;
+    const double tail = v.tail;   // a one-shot ends by itself: its release starts this far before the end of the region
+    for (int i = 0; i < frames && v.on; ++i) {
+        if (v.cutIn >= 0 && v.cutIn-- == 0) fade(v, v.cutSecs);
+        if (v.stage == 0) {
+            if (v.startIn > 0) { --v.startIn; if (v.releaseIn > 0) --v.releaseIn; continue; }
+            v.stage = 1;
+        }
+        if (v.releaseIn == 0 && v.stage < 3) v.stage = 3;
+        if (v.releaseIn >= 0) --v.releaseIn;
+        // the envelope
+        switch (v.stage) {
+            case 1: v.env += attackStep; if (v.env >= 1.0f) { v.env = 1.0f; v.stage = 2; } break;
+            case 2: v.env += (h.sustain - v.env) * decayK; break;
+            case 3: v.env -= v.env * releaseK; if (v.env < 1e-4f) v.on = false; break;
+            case 4: v.env -= v.fadeStep; if (v.env <= 1e-7f) { v.env = 0; v.on = false; } break;   // (not 0: a tiny env has a step too small to reach it)
+        }
+        if (!v.on) break;
+        if (h.cutLane && h.mode != 2 && v.stage < 4) {   // a slice fades to nothing in its tail
+            const double left_ = h.reverse ? v.pos - h.start : h.end - v.pos;
+            if (left_ <= h.sliceTail) fade(v, (float)(left_ / (h.step * v.stepMul) / sr_));
+        }
+        else if (h.mode == 0 && v.stage < 3) {
+            const double left_ = h.reverse ? v.pos - h.start : h.end - v.pos;
+            if (left_ <= tail && v.stage == 2) v.stage = 5;   // the one-shot's own release (after its attack)
+        }
+        if (v.stage == 5) { v.env -= v.env * oneShotK; if (v.env < 1e-4f) { v.on = false; break; } }
+        if (v.moving && --v.modIn <= 0) { modulate(v); v.modIn = kModEvery; }
+        // the sample
+        float x = sampleAt(v, v.pos);
+        const double fadeLen = h.mode == 2 ? h.loopFade : 0.0;
+        if (fadeLen > 0.0) {   // nearing the turn: the end fades out as what leads up to the turn fades in, so the jump lands between two of the same sample
+            const double left_ = h.reverse ? v.pos - h.start : h.end - v.pos;
+            if (left_ < fadeLen) {
+                const float t = 1.0f - (float)(left_ / fadeLen);
+                const float y = sampleAt(v, h.reverse ? v.pos + h.loopLen : v.pos - h.loopLen);
+                float a_ = 1.0f - t, b_ = t;                                                     // LINEAR, for sounds in step: the level stays
+                if (h.loopCurve == CURVE_POWER) { a_ = quarterSine(a_); b_ = quarterSine(b_); }  // for sounds out of step: the power stays
+                else if (h.loopCurve == CURVE_LOG) { a_ = 1.0f - t * t; b_ = t * (2.0f - t); }   // the new sound arrives early, the old leaves late
+                else if (h.loopCurve == CURVE_MATCH) {                                           // the power stays, however alike the two are
+                    const float over = sqrtf(a_ * a_ + b_ * b_ + 2.0f * h.loopCorr * a_ * b_);
+                    a_ /= over;
+                    b_ /= over;
+                }
+                x = x * a_ + y * b_;
+            }
+        }
+        if (h.reverse) {
+            v.pos -= h.step * v.stepMul;
+            if (v.pos < h.start) { if (h.mode == 2 && h.loopLen > 0) v.pos = fmax(0.0, h.loopTurn - fmod(h.start - v.pos, h.loopLen) - (h.loopErr > 0.0f && h.loopLen > 64.0 ? 0.02 * h.loopErr * h.loopLen * (0.5 + 0.5 * jitter(v)) : 0.0)); else { v.on = false; } }
+        } else {
+            v.pos += h.step * v.stepMul;
+            if (v.pos > h.end) { if (h.mode == 2 && h.loopLen > 0) v.pos = h.loopTurn + fmod(v.pos - h.end, h.loopLen) + (h.loopErr > 0.0f && h.loopLen > 64.0 ? 0.02 * h.loopErr * h.loopLen * (0.5 + 0.5 * jitter(v)) : 0.0); else { v.on = false; } }
+        }
+        // drive, filter, high-pass
+        if (h.drive > 0.0f) x = softClip(x * (1.0f + 4.0f * h.drive));
+        if (!v.swept && --v.coefIn <= 0) { updateFilter(v); v.coefIn = 16; }
+        v.sweepT += dt;
+        const float k = v.k, a1 = v.a1, a2 = v.a2, a3 = v.a3;
+        const float v3 = x - v.ic2, v1 = a1 * v.ic1 + a2 * v3, v2 = v.ic2 + a2 * v.ic1 + a3 * v3;
+        v.ic1 = 2.0f * v1 - v.ic1;
+        v.ic2 = 2.0f * v2 - v.ic2;
+        float y = h.model == 0 ? v2 : h.model == 1 ? v1 : x - k * v1 - v2;
+        if (h.hpf > 0.0f) { const float hp = v.hpA * (v.hpY + y - v.hpX); v.hpX = y; v.hpY = hp; y = hp; }
+        // the converter: bits and rate, mixed with the clean signal
+        if (levels > 0.0f || h.srHz > 0.0f) {
+            float z = y;
+            const auto quantise = [&](float in) {
+                if (levels <= 0.0f) return in;
+                if (v.mu <= 0.0f) return floorf(in * levels + 0.5f) / levels;
+                const float a = fabsf(in) > 1.0f ? 1.0f : fabsf(in);   // mu-law: the steps are fine where the sound is quiet
+                const float c = floorf(fastLog2(1.0f + v.mu * a) * v.lmuInv * levels + 0.5f) / levels;
+                return copysignf((fastExp2(c / v.lmuInv) - 1.0f) / v.mu, in);
+            };
+            if (h.srHz > 0.0f) {   // (the steps only change at a capture)
+                v.holdPhase += holdInc;
+                if (v.holdPhase >= 1.0f) { v.holdPhase -= 1.0f; v.holdVal = quantise(y); }
+                z = v.holdVal;
+            } else z = quantise(y);
+            y = y + (z - y) * h.gritMix;
+        }
+        if (h.clip > 0.0f) y = y + (softClip(y * (1.0f + 4.0f * h.clip)) - y) * h.gritMix;
+        const float out = y * v.env * h.level * v.ampMod;
+        left[i] += out * v.gl;
+        right[i] += out * v.gr;
+    }
+}
+
+void Sampler::render(float* left, float* right, int frames) {
+    pool_->fades_.play(this, left, right, frames);   // a voice the pool took from here fades out first
     for (int slot = 0; slot < kVoices; ++slot) {
         if (!v_[slot]) continue;
-        Voice& v = *v_[slot];
-        const SampleHit& h = v.h;
-        const float attackStep = v.attackStep, decayK = v.decayK, releaseK = v.releaseK, oneShotK = v.oneShotK, levels = v.levels, holdInc = v.holdInc;
-        const double tail = v.tail;   // a one-shot ends by itself: its release starts this far before the end of the region
-        for (int i = 0; i < frames && v.on; ++i) {
-            if (v.cutIn >= 0 && v.cutIn-- == 0) fade(v, v.cutSecs);
-            if (v.stage == 0) {
-                if (v.startIn > 0) { --v.startIn; if (v.releaseIn > 0) --v.releaseIn; continue; }
-                v.stage = 1;
-            }
-            if (v.releaseIn == 0 && v.stage < 3) v.stage = 3;
-            if (v.releaseIn >= 0) --v.releaseIn;
-            // the envelope
-            switch (v.stage) {
-                case 1: v.env += attackStep; if (v.env >= 1.0f) { v.env = 1.0f; v.stage = 2; } break;
-                case 2: v.env += (h.sustain - v.env) * decayK; break;
-                case 3: v.env -= v.env * releaseK; if (v.env < 1e-4f) v.on = false; break;
-                case 4: v.env -= v.fadeStep; if (v.env <= 1e-7f) { v.env = 0; v.on = false; } break;   // (not 0: a tiny env has a step too small to reach it)
-            }
-            if (!v.on) break;
-            if (h.cutLane && h.mode != 2 && v.stage < 4) {   // a slice fades to nothing in its tail
-                const double left_ = h.reverse ? v.pos - h.start : h.end - v.pos;
-                if (left_ <= h.sliceTail) fade(v, (float)(left_ / (h.step * v.stepMul) / sr_));
-            }
-            else if (h.mode == 0 && v.stage < 3) {
-                const double left_ = h.reverse ? v.pos - h.start : h.end - v.pos;
-                if (left_ <= tail && v.stage == 2) v.stage = 5;   // the one-shot's own release (after its attack)
-            }
-            if (v.stage == 5) { v.env -= v.env * oneShotK; if (v.env < 1e-4f) { v.on = false; break; } }
-            if (v.moving && --v.modIn <= 0) { modulate(v); v.modIn = kModEvery; }
-            // the sample
-            float x = sampleAt(v, v.pos);
-            const double fadeLen = h.mode == 2 ? h.loopFade : 0.0;
-            if (fadeLen > 0.0) {   // nearing the turn: the end fades out as what leads up to the turn fades in, so the jump lands between two of the same sample
-                const double left_ = h.reverse ? v.pos - h.start : h.end - v.pos;
-                if (left_ < fadeLen) {
-                    const float t = 1.0f - (float)(left_ / fadeLen);
-                    const float y = sampleAt(v, h.reverse ? v.pos + h.loopLen : v.pos - h.loopLen);
-                    float a_ = 1.0f - t, b_ = t;                                                     // LINEAR, for sounds in step: the level stays
-                    if (h.loopCurve == CURVE_POWER) { a_ = quarterSine(a_); b_ = quarterSine(b_); }  // for sounds out of step: the power stays
-                    else if (h.loopCurve == CURVE_LOG) { a_ = 1.0f - t * t; b_ = t * (2.0f - t); }   // the new sound arrives early, the old leaves late
-                    else if (h.loopCurve == CURVE_MATCH) {                                           // the power stays, however alike the two are
-                        const float over = sqrtf(a_ * a_ + b_ * b_ + 2.0f * h.loopCorr * a_ * b_);
-                        a_ /= over;
-                        b_ /= over;
-                    }
-                    x = x * a_ + y * b_;
-                }
-            }
-            if (h.reverse) {
-                v.pos -= h.step * v.stepMul;
-                if (v.pos < h.start) { if (h.mode == 2 && h.loopLen > 0) v.pos = fmax(0.0, h.loopTurn - fmod(h.start - v.pos, h.loopLen) - (h.loopErr > 0.0f && h.loopLen > 64.0 ? 0.02 * h.loopErr * h.loopLen * (0.5 + 0.5 * jitter(v)) : 0.0)); else { v.on = false; } }
-            } else {
-                v.pos += h.step * v.stepMul;
-                if (v.pos > h.end) { if (h.mode == 2 && h.loopLen > 0) v.pos = h.loopTurn + fmod(v.pos - h.end, h.loopLen) + (h.loopErr > 0.0f && h.loopLen > 64.0 ? 0.02 * h.loopErr * h.loopLen * (0.5 + 0.5 * jitter(v)) : 0.0); else { v.on = false; } }
-            }
-            // drive, filter, high-pass
-            if (h.drive > 0.0f) x = softClip(x * (1.0f + 4.0f * h.drive));
-            if (!v.swept && --v.coefIn <= 0) { updateFilter(v); v.coefIn = 16; }
-            v.sweepT += dt;
-            const float k = v.k, a1 = v.a1, a2 = v.a2, a3 = v.a3;
-            const float v3 = x - v.ic2, v1 = a1 * v.ic1 + a2 * v3, v2 = v.ic2 + a2 * v.ic1 + a3 * v3;
-            v.ic1 = 2.0f * v1 - v.ic1;
-            v.ic2 = 2.0f * v2 - v.ic2;
-            float y = h.model == 0 ? v2 : h.model == 1 ? v1 : x - k * v1 - v2;
-            if (h.hpf > 0.0f) { const float hp = v.hpA * (v.hpY + y - v.hpX); v.hpX = y; v.hpY = hp; y = hp; }
-            // the converter: bits and rate, mixed with the clean signal
-            if (levels > 0.0f || h.srHz > 0.0f) {
-                float z = y;
-                const auto quantise = [&](float in) {
-                    if (levels <= 0.0f) return in;
-                    if (v.mu <= 0.0f) return floorf(in * levels + 0.5f) / levels;
-                    const float a = fabsf(in) > 1.0f ? 1.0f : fabsf(in);   // mu-law: the steps are fine where the sound is quiet
-                    const float c = floorf(fastLog2(1.0f + v.mu * a) * v.lmuInv * levels + 0.5f) / levels;
-                    return copysignf((fastExp2(c / v.lmuInv) - 1.0f) / v.mu, in);
-                };
-                if (h.srHz > 0.0f) {   // (the steps only change at a capture)
-                    v.holdPhase += holdInc;
-                    if (v.holdPhase >= 1.0f) { v.holdPhase -= 1.0f; v.holdVal = quantise(y); }
-                    z = v.holdVal;
-                } else z = quantise(y);
-                y = y + (z - y) * h.gritMix;
-            }
-            if (h.clip > 0.0f) y = y + (softClip(y * (1.0f + 4.0f * h.clip)) - y) * h.gritMix;
-            const float out = y * v.env * h.level * v.ampMod;
-            left[i] += out * v.gl;
-            right[i] += out * v.gr;
-        }
-        if (!v.on) drop(slot);   // the hit has ended: its voice goes back to the pool
+        renderVoice(*v_[slot], left, right, frames);
+        if (!v_[slot]->on) drop(slot);   // the hit has ended: its voice goes back to the pool
     }
+}
+
+void SamplerPool::fadeOut(Sampler* from, Voice& v) {
+    float* r = nullptr;
+    float* l = fades_.take(from, r);
+    if (!l) return;   // every fade busy (several steals at once): this one stops dead
+    Voice tmp = v;    // rendered on a copy: the voice itself starts the new hit
+    from->renderVoice(tmp, l, r, StealFades<Sampler>::kFrames);
+    fades_.ramp(l);
 }
 
 }  // namespace audio

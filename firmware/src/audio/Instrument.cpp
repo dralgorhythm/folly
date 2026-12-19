@@ -900,7 +900,7 @@ void Instrument::renderCathode(int from, int to) {
     for (int p = 0; p < kSounds; ++p) {
 #if DBOY_LEAN
         if (lean_) {
-            if (leanPart_[p].activeVoices() == 0) { leanPart_[p].idle(to - from); continue; }
+            if (!leanPart_[p].busy()) { leanPart_[p].idle(to - from); continue; }
             const float gl = (useFx_ ? 1.0f : partGain_[p]) * kCathodeHeadroom;
             sounding_ |= 1u << p;
             const uint32_t c0 = cyclesFn_ ? cyclesFn_() : 0;
@@ -1073,8 +1073,8 @@ void Instrument::render(float* left, float* right, int frames) {
     const uint32_t cSmp = cyclesFn_ ? cyclesFn_() : 0;
     float tl[64], tr[64];
     for (int p = 0; p < kSounds; ++p) {
-        if (type_[p] != PT_SAMPLER && !sampler_[p].active()) continue;
-        if (sampler_[p].active()) sounding_ |= 1u << p;
+        if (type_[p] != PT_SAMPLER && !sampler_[p].busy()) continue;
+        if (sampler_[p].busy()) sounding_ |= 1u << p;
         for (int off = 0; off < frames; off += 64) {
             const int n = frames - off < 64 ? frames - off : 64;
             for (int i = 0; i < n; ++i) tl[i] = tr[i] = 0.0f;
