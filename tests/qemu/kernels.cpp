@@ -14,6 +14,8 @@
 #include "fx/FxReverb.h"
 #include "engines/Metal.h"
 #include "lean/LeanPart.h"
+#include "worlds/Fireflies.h"
+#include "worlds/WorldHost.h"
 
 namespace {
 
@@ -47,6 +49,14 @@ void synthPrepare(int notes) {
     for (int n = 0; n < notes; ++n) synth.noteOn(48 + 7 * n, 0.8f, prm);
 }
 
+// a world runs once per tick, and a tick (>= 115 samples at 240 BPM) falls in at most one block, so a world's block is one tick
+worlds::Slot world;
+worlds::TimedHit worldHits[cap::kWorldChannels * cap::kHitsPerChannelPerStep];
+core::Tick worldTick = 0;
+void worldPrepare(const worlds::WorldDesc* d, const uint8_t* knobs) {
+    worlds::start(world, d, 7, knobs);
+    for (worldTick = 0; worldTick < 8 * core::kTicksPerBar; ++worldTick) worlds::tick(world, worldTick, worldHits, cap::kWorldChannels);   // settle
+}
 // one engine lane (C3): one compiled preset, one voice, rendered in segments of at most 16 samples as the host does, re-struck every
 // eighth block so the count covers start() and a sounding hit, never an idle voice
 struct EngineLane {
@@ -93,6 +103,8 @@ const Kernel kKernels[] = {
      [] { amp.process(outL, outR, kBlock); }},
     {"lean.voice1", [] { synthPrepare(1); }, [] { synth.render(outL, outR, kBlock); }},
     {"lean.voices5", [] { synthPrepare(lean::kMaxVoices); }, [] { synth.render(outL, outR, kBlock); }},
+    {"world.fireflies", [] { worldPrepare(&worlds::fireflies::kDesc, worlds::fireflies::kPreset[worlds::fireflies::kFlams].knobs); },
+     [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
     {"engine.metal", [] { lane.prepare(engines::metal::kDesc, engines::metal::findPreset("CYMBAL")->v); }, [] { lane.block(); }},
 };
 

@@ -66,6 +66,7 @@ numbers (the ARM job's apt toolchain on ubuntu-latest); another arm-none-eabi-gc
 | fx.amp | 24987 | FxAmp, crunch, drive 0.5 |
 | lean.voice1 | 5086 | lean::Part, the default sound, one note |
 | lean.voices5 | 25162 | lean::Part, the default sound, five notes |
+| world.fireflies | 4762 | Fireflies, Flams preset, 8 flies: one tick (a tick falls in at most one block) |
 | engine.metal | 5344 | Metal engine, CYMBAL (the 808 cluster, both bands, high-pass), one lane re-struck every 8 blocks (local 13.2 count; CI's may differ a few %) |
 
 ## CI cost

@@ -1,0 +1,21 @@
+#include "worlds/Registry.h"
+
+#include "core/Registry.h"
+#include "worlds/Fireflies.h"
+#include "worlds/Transport.h"
+
+namespace worlds {
+namespace {
+const WorldDesc* const kRows[] = {&transport::kDesc, &fireflies::kDesc};
+constexpr int kRowCount = sizeof(kRows) / sizeof(kRows[0]);
+}
+
+const WorldDesc* find(UnitId id) {
+    for (const WorldDesc* d : kRows)
+        if (d->id == id && !core::isNone(id)) return d;
+    return nullptr;
+}
+int count() { return kRowCount; }
+const WorldDesc* at(int i) { return i >= 0 && i < kRowCount ? kRows[i] : nullptr; }
+
+}   // namespace worlds
