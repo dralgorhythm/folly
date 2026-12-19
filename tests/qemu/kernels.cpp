@@ -4,6 +4,7 @@
 //
 // A kernel is a row of kKernels: a name, a prepare (boot-time setup, not counted) and one audio block of I2S_BLOCK_SIZE frames. Add a
 // row when a new kernel lands (worlds, engines); the slice report and the +3% ratchet (docs/LEDGER.md "Kernels") pick it up.
+// Every engine and world in the registries is listed at the end; --check fails while one has no row.
 #include <stdint.h>
 #include <stdio.h>
 
@@ -14,9 +15,12 @@
 #include "fx/FxComp.h"
 #include "fx/FxDelay.h"
 #include "fx/FxReverb.h"
-#include "engines/Metal.h"
 #include "lean/LeanPart.h"
+#include "engines/Metal.h"
+#include "engines/Registry.h"
 #include "worlds/Fireflies.h"
+#include "worlds/Registry.h"
+#include "worlds/Transport.h"
 #include "worlds/WorldHost.h"
 
 namespace {
@@ -59,6 +63,32 @@ void worldPrepare(const worlds::WorldDesc* d, const uint8_t* knobs) {
     worlds::start(world, d, 7, knobs);
     for (worldTick = 0; worldTick < 8 * core::kTicksPerBar; ++worldTick) worlds::tick(world, worldTick, worldHits, cap::kWorldChannels);   // settle
 }
+
+// an engine voice on one lane, re-struck every 64 blocks so its layers keep sounding; a block is the host's two 16-sample segments
+alignas(16) unsigned char drumPatch[cap::kPatchBytes], drumVoice[cap::kVoiceBytes];
+engines::ModIn drumMod{};
+int drumBlock = 0;
+void drumPrepare(const char* preset) {
+    const engines::HitCtx ctx{kRate, nullptr, nullptr, nullptr};
+    engines::drum::kDesc.compile(engines::drum::findPreset(preset)->v, ctx, drumPatch);
+    for (unsigned char& b : drumVoice) b = 0;
+    drumBlock = 0;
+}
+void drumRun() {
+    if (drumBlock++ % 64 == 0) {
+        core::NoteEvent ev{};
+        ev.note = 60; ev.vel = 127; ev.step = core::kNoStep; ev.ratchet = 1;
+        const engines::HitCtx ctx{kRate, nullptr, nullptr, nullptr};
+        engines::drum::kDesc.start(drumVoice, drumPatch, ev, ctx);
+    }
+    void* vs[1] = {drumVoice};
+    for (int i = 0; i < kBlock; i += 16) engines::drum::kDesc.render(vs, 1, drumPatch, drumMod, outL + i, nullptr, kBlock - i < 16 ? kBlock - i : 16);
+}
+
+// COLOUR on a busy mono lane: filter with its envelope, drive
+engines::colour::Patch colourPatch;
+engines::colour::State colourState;
+
 // one engine lane (C3): one compiled preset, one voice, rendered in segments of at most 16 samples as the host does, re-struck every
 // eighth block so the count covers start() and a sounding hit, never an idle voice
 struct EngineLane {
@@ -85,31 +115,6 @@ struct EngineLane {
     }
 };
 EngineLane lane;
-
-// an engine voice on one lane, re-struck every 64 blocks so its layers keep sounding; a block is the host's two 16-sample segments
-alignas(16) unsigned char drumPatch[cap::kPatchBytes], drumVoice[cap::kVoiceBytes];
-engines::ModIn drumMod{};
-int drumBlock = 0;
-void drumPrepare(const char* preset) {
-    const engines::HitCtx ctx{kRate, nullptr, nullptr, nullptr};
-    engines::drum::kDesc.compile(engines::drum::findPreset(preset)->v, ctx, drumPatch);
-    for (unsigned char& b : drumVoice) b = 0;
-    drumBlock = 0;
-}
-void drumRun() {
-    if (drumBlock++ % 64 == 0) {
-        core::NoteEvent ev{};
-        ev.note = 60; ev.vel = 127; ev.step = core::kNoStep; ev.ratchet = 1;
-        const engines::HitCtx ctx{kRate, nullptr, nullptr, nullptr};
-        engines::drum::kDesc.start(drumVoice, drumPatch, ev, ctx);
-    }
-    void* vs[1] = {drumVoice};
-    for (int i = 0; i < kBlock; i += 16) engines::drum::kDesc.render(vs, 1, drumPatch, drumMod, outL + i, nullptr, kBlock - i < 16 ? kBlock - i : 16);
-}
-
-// COLOUR on a busy mono lane: filter with its envelope, drive
-engines::colour::Patch colourPatch;
-engines::colour::State colourState;
 
 struct Kernel {
     const char* name;
@@ -143,6 +148,8 @@ const Kernel kKernels[] = {
      [] { engines::colour::process(colourState, colourPatch, kRate, inL, nullptr, outL, outR, kBlock); }},
     {"world.fireflies", [] { worldPrepare(&worlds::fireflies::kDesc, worlds::fireflies::kPreset[worlds::fireflies::kFlams].knobs); },
      [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
+    {"world.transport", [] { static const uint8_t knobs[4] = {64, 0, 0, 0}; worldPrepare(&worlds::transport::kDesc, knobs); },
+     [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
     {"engine.metal", [] { lane.prepare(engines::metal::kDesc, engines::metal::findPreset("CYMBAL")->v); }, [] { lane.block(); }},
 };
 
@@ -172,5 +179,8 @@ int main() {
         }
         printf("kernel %s %llu\n", k.name, (unsigned long long)(ticks * 40 / kRuns));   // virtual ns per block: instructions << shift
     }
+    // every registered unit, so qemu_kernels.py --check fails while one has no Kernels row (engine.<name>* / world.<name>)
+    for (int i = 0; i < engines::count(); ++i) printf("unit engine %s\n", engines::at(i)->name);
+    for (int i = 0; i < worlds::count(); ++i) printf("unit world %s\n", worlds::at(i)->name);
     return 0;
 }

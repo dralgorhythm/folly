@@ -53,10 +53,12 @@ one needs a line in [CHANGE_MANIFEST.md](CHANGE_MANIFEST.md).
 Instructions per audio block (`I2S_BLOCK_SIZE` frames) per kernel on the Cortex-M7 as QEMU runs it
 (`tools/qemu_kernels.py`: mps2-an500, `-icount`, the firmware's own objects and flags). Deterministic, so gated exactly:
 **more than +3% over a row fails** (audit-plan §1.1); any change prints. Instructions, not cycles: the board deputy's
-DWT runs give the per-kernel ratio to cost units. A kernel without a row fails until its row is added. The rows are CI's
+DWT runs give the per-kernel ratio to cost units. A kernel without a row fails until its row is added, and so does an engine or world in the registries that no row measures. The rows are CI's
 numbers (the ARM job's apt toolchain on ubuntu-latest); another arm-none-eabi-gcc counts a few percent differently.
 
-<!-- tools/qemu_kernels.py reads this table: kernel, instructions per block. -->
+Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
+
+<!-- tools/qemu_kernels.py reads the Toolchain line above and this table: kernel, instructions per block. -->
 | Kernel | Instructions per block | What runs |
 |---|---:|---|
 | fx.reverb | 26150 | FxReverb, size 0.7, 2.5 s |
@@ -66,10 +68,11 @@ numbers (the ARM job's apt toolchain on ubuntu-latest); another arm-none-eabi-gc
 | fx.amp | 24987 | FxAmp, crunch, drive 0.5 |
 | lean.voice1 | 5086 | lean::Part, the default sound, one note |
 | lean.voices5 | 25162 | lean::Part, the default sound, five notes |
-| engine.drum.snare | 5101 | Drum, SNARE (tone + band noise), one voice re-struck every 64 blocks, two 16-sample segments per block (local count, apt 13.2; CI's replaces it) |
-| engine.drum.kick | 3974 | Drum, KICK (two tones), as above (local count) |
-| colour.busy | 1845 | COLOUR on a mono lane: filter + envelope + drive (local count) |
-| world.fireflies | 4762 | Fireflies, Flams preset, 8 flies: one tick (a tick falls in at most one block) |
+| engine.drum.snare | 5058 | Drum, SNARE (tone + band noise), one voice re-struck every 64 blocks, two 16-sample segments per block |
+| engine.drum.kick | 3928 | Drum, KICK (two tones), as above |
+| colour.busy | 1847 | COLOUR on a mono lane: filter + envelope + drive |
+| world.fireflies | 4710 | Fireflies, Flams preset, 8 flies: one tick (a tick falls in at most one block) |
+| world.transport | 112 | Transport (world zero, plain steps), ENERGY 64: one tick |
 | engine.metal | 5336 | Metal engine, CYMBAL (the 808 cluster, both bands, high-pass), one lane re-struck every 8 blocks |
 
 ## CI cost
@@ -80,6 +83,7 @@ to a minute). Reported, not gated; the integrator weighs streams by cost per use
 | When | Median per merged PR | Sample |
 |---|---:|---|
 | Before the tiers (#195) | 49.5 | #102 to #109; a docs-only PR cost 46 |
+| Tiers, before the merge queue | 89 | #190 #196 #198 #204 #206 #208 #209 #210 #211: docs-only #209 cost 2, small PRs 19 to 31; the C++ PRs 89 to 164, each run 6 to 9 times while rebasing to keep base = head |
 
 ## CPU estimates per unit (not gated)
 

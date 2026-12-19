@@ -322,10 +322,22 @@ target_compile_options(audio_golden_test PRIVATE -ffp-contract=off)
 target_link_libraries(audio_golden_test PRIVATE fw_dsp_exact)
 target_compile_definitions(audio_golden_fw_test PRIVATE DBOY_AUDIO_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/audio/golden/fw" DBOY_AUDIO_GOLDEN_TOL="60")
 target_link_libraries(audio_golden_fw_test PRIVATE fw_dsp)
+# The exact tier for engines and COLOUR (tests/engines/exact_engines.cpp, audit A1-F2): the engine sources built again with -ffp-contract=off
+# and -O2 whatever the build type, hashed bit for bit (tests/engines/golden/exact.txt). Host x86-64 and one g++/glibc only, as audio_golden;
+# the toleranced WAV goldens (engines_test_drum) stay the cross-target gate.
+file(GLOB _engine_srcs CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/core/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/engines/*.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/gfx/Canvas.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/gfx/fonts/Fonts.cpp)
+add_executable(engine_exact_test engines/exact_engines.cpp ${_engine_srcs})
+target_include_directories(engine_exact_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engines ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(engine_exact_test PRIVATE -O2 -ffp-contract=off -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(engine_exact_test PRIVATE fw_dsp_exact)
+add_test(NAME engine_exact COMMAND engine_exact_test)
 
 include(kernels.cmake)   # firmware/src/core, worlds, engines: one test per tests/<folder>/test_*.cpp, also built for WASM
 # The append-only id check (tests/core/check_ids.py): its rules on built-in cases, then every committed id list held to main's.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
+# CI's docs rule (tools/ci_changes.py): the ledger and manifest count as host inputs, other docs don't.
+add_test(NAME ci_changes_rules COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../tools/ci_changes.py --self-test)
 add_test(NAME core_id_rules COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/core/check_ids.py --self-test)
 add_test(NAME core_id_lists COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/core/check_ids.py ${CMAKE_CURRENT_SOURCE_DIR}/..)
 
