@@ -276,6 +276,31 @@ static void testCounterDiceAndTicks() {
     ok(hits > 0 && dropped > 0 && hits == (int)muted.size(), "the probe trace: lane 4's hits and its PROB drops, one record each");
     ok(log.count(core::ProbeKind::Silenced, 2, (int)core::Why::Muted) > 0 && log.count(core::ProbeKind::Hit, 2) == 0, "a muted lane's hits are Silenced: Muted");
 
+    // a full queue drops a start, never silently: the trace says QueueFull
+    {
+        Rig r;
+        ProbeLog full;
+        for (Lane& l : r.pj->patterns[0].lanes) {
+            l.mute = 0; l.eu = 0; l.n = 16; l.arp.mode = 0;
+            for (int i = 0; i < kMaxSteps; ++i) {
+                Step& s = l.st[i];
+                s.ov = baseHit(l, i, false) ? 0 : 1;   // every step plays
+                s.prob = 100; s.chord = kChordCount - 1; s.gate = 127; s.strum = 120;
+            }
+        }
+        r.pj->bpm = 240;   // (a wide strum outlives several steps: their starts pile up behind the long gates' ends)
+        int big = 0, notes = 0;
+        for (int c = 0; c < kChordCount; ++c) { int v[kMaxChordNotes]; const int n = chordNotes(48, c, 0, 0, v); if (n > notes) { notes = n; big = c; } }
+        for (Lane& l : r.pj->patterns[0].lanes) for (Step& s : l.st) s.chord = (uint8_t)big;
+        r.seq->setProbe(&ProbeLog::sink, &full);
+        r.tp.playing = 1; r.tp.gstep = -1; r.tp.pstep = 0;
+        int most = 0;
+        for (int b = 0; b < 3000; ++b) { r.run(1); most = std::max(most, r.seq->pending()); }
+        int dropped = 0;
+        for (const auto& e : full.ev) dropped += e.kind == core::ProbeKind::Silenced && e.c == (int)core::Why::QueueFull;
+        ok(dropped > 0, "a start the full queue cannot take is reported Silenced: QueueFull (" + std::to_string(dropped) + " dropped, " + std::to_string(most) + " queued at most)");
+    }
+
     // two PLAYs draw other dice; reseed() (a render) gives the same run again
     {
         Rig r;

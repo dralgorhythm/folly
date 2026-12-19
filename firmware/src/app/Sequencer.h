@@ -70,6 +70,8 @@ class Sequencer {
     //   After:  base (its start's sample) plus the distance from `from` (its start's pos) to pos, rounded down, at least a sample
     //   Near:   pos's sample, rounded to nearest (an effects lock letting go where the next step starts)
     //   Fixed:  `at` as it is: an end left over from a run that has stopped (its positions are that run's, not the next one's)
+    // (These four exist only to reproduce the old rounding in phase A. At the cutover, which may move goldens, they collapse to one: position to
+    // the nearest sample, with Fixed kept for a stopped run's leftovers.)
     enum Rule : uint8_t { OnStep, After, Near, Fixed };
     struct Ev {
         uint64_t at;          // absolute sample time, from pos through the tick clock. The heap's order

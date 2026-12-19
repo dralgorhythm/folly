@@ -33,9 +33,11 @@ class TickClock {
         cur_ = Seg{step, sample, stepSamples, swingPct / 100.0};
         prev_ = cur_;
     }
-    // A new tempo or swing from step `step` on (a step line at or after the current anchor's). Continuous: the step
-    // starts where the old map put it.
+    // A new tempo or swing from step `step` on. Continuous: the step starts where the old map put it. The rule: call it
+    // for the next step only. A landing at a future bar line calls it when that bar is the next step, never ahead, since
+    // only one earlier map is kept. A step before the current anchor is clamped up to it.
     void setTempoAt(uint32_t step, double stepSamples, int swingPct) {
+        if (step < cur_.step) step = cur_.step;
         const double at = start(cur_, step);
         if (step != cur_.step) prev_ = cur_;   // (a second edit before that step: it replaces the first, the map before stays)
         cur_ = Seg{step, at, stepSamples, swingPct / 100.0};

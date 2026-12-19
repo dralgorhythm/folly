@@ -59,6 +59,8 @@ void Sequencer::push(const Ev& in) {
     if (count_ >= kQueue) {
         // full: a start is dropped (a missing note); an end that cannot wait is delivered now (an early release, never a hanging note)
         if (in.fx == 0 && !in.start) sink_.noteOff(in.note.part, in.handle, 0);
+        // a dropped start is never silent: the trace says why (C1 rule 4; dropping by rank waits until ranks exist, W00)
+        if (in.fx == 0 && in.start) probe(ProbeKind::Silenced, in.note.tick, in.note.lane, kStepOrigin, (int)Why::QueueFull);
         return;
     }
     Ev e = in;

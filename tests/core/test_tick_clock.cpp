@@ -39,6 +39,11 @@ int main() {
        "a second edit at the same step replaces the first");
     ok(c.anchorStep() == 3 && near(c.stepSamples(), L / 4) && c.swingPct() == 0, "the anchor in force");
 
+    c.start(0, 0.0, L, 0);
+    c.setTempoAt(4, L, 0);
+    c.setTempoAt(2, L / 2, 0);   // behind the anchor: clamped up to step 4, so nothing before it moves
+    ok(c.anchorStep() == 4 && near(c.sampleOfStep(3), 3 * L) && near(c.sampleOfStep(5), 4 * L + L / 2), "a step behind the anchor is clamped up to it");
+
     c.start(100, 0.0, L, 10);
     ok(near(c.sampleOfStep(101), 1.1 * L) && near(c.sampleOfStep(100), 0.0), "swing goes by the step's number since PLAY, not since the anchor");
     c.start(101, 0.0, L, 10);
