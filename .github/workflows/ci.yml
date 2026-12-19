@@ -1,40 +1,113 @@
 name: CI
 
+# Tiered so a change pays only for the tests it can affect (the repo is private: runner minutes cost).
+#   T0 changes   every run, about a minute: maps the diff to tiers (tools/ci_changes.py). A docs-only PR stops here.
+#   T1 host      any change that is not docs-only: host build + every host golden suite (check_all --quick), ccache.
+#   T2 arm       an input of the ARM binary changed: the link and its size table, ccache.
+#   T3 wasm      an input of the WASM binaries changed: the WASM build and the web tests (emsdk cached).
+#   T4 browser   same inputs as T3 (the pages run drumboy.wasm): the site and every lesson in headless Chrome.
+# T2-T4 are skipped by the hash of their actual inputs: a tier whose inputs equal the base's, or that already passed
+# with these exact inputs on this runner image (a pass marker in the Actions cache), does not run. T1 is never skipped by path.
+# Push to main runs T0 + T1 only, as a belt (PRs merge only when their base is main's head: tools/merge_pr.py).
+# The nightly run on main runs every tier, unless the same tree passed a nightly on the same runner image; Sundays always run in full.
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 9 * * *"
+  workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
+env:
+  # Caches are written by main (push and nightly) only; PRs read main's, so ten streams don't evict each other.
+  SAVE_CACHE: ${{ github.event_name != 'pull_request' }}
+
 jobs:
+  changes:
+    name: changes (T0)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      host: ${{ steps.map.outputs.host }}
+      arm: ${{ github.event_name != 'push' && steps.map.outputs.arm == 'true' && steps.arm-pass.outputs.cache-hit != 'true' && steps.nightly.outputs.cache-hit != 'true' }}
+      wasm: ${{ github.event_name != 'push' && steps.map.outputs.wasm == 'true' && steps.wasm-pass.outputs.cache-hit != 'true' && steps.nightly.outputs.cache-hit != 'true' }}
+      browser: ${{ github.event_name != 'push' && steps.map.outputs.browser == 'true' && steps.browser-pass.outputs.cache-hit != 'true' && steps.nightly.outputs.cache-hit != 'true' }}
+      arm_key: ${{ steps.map.outputs.arm_key }}
+      wasm_key: ${{ steps.map.outputs.wasm_key }}
+      browser_key: ${{ steps.map.outputs.browser_key }}
+      tree: ${{ steps.map.outputs.tree }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2   # a PR's HEAD is the merge commit and HEAD^1 the base's tip; on main, HEAD^1 is the commit before the squash
+      - name: Map the diff to tiers
+        id: map
+        run: |
+          if [ "${{ github.event_name }}" = pull_request ] || [ "${{ github.event_name }}" = push ]; then
+            python3 tools/ci_changes.py HEAD^1 >> "$GITHUB_OUTPUT"
+          else
+            python3 tools/ci_changes.py --all >> "$GITHUB_OUTPUT"
+          fi
+          echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+          echo "image=${ImageOS}-${ImageVersion}" >> "$GITHUB_OUTPUT"
+          echo "dow=$(date -u +%u)" >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
+      - name: Nightly already passed on this tree
+        id: nightly
+        if: github.event_name == 'schedule' && steps.map.outputs.dow != '7'
+        uses: actions/cache/restore@v4
+        with: { path: .ci-pass, key: "pass-nightly-${{ steps.map.outputs.tree }}-${{ steps.map.outputs.image }}", lookup-only: true }
+      - id: arm-pass
+        if: steps.map.outputs.arm == 'true' && github.event_name == 'pull_request'
+        uses: actions/cache/restore@v4
+        with: { path: .ci-pass, key: "pass-arm-${{ steps.map.outputs.arm_key }}-${{ steps.map.outputs.image }}", lookup-only: true }
+      - id: wasm-pass
+        if: steps.map.outputs.wasm == 'true' && github.event_name == 'pull_request'
+        uses: actions/cache/restore@v4
+        with: { path: .ci-pass, key: "pass-wasm-${{ steps.map.outputs.wasm_key }}-${{ steps.map.outputs.image }}", lookup-only: true }
+      - id: browser-pass
+        if: steps.map.outputs.browser == 'true' && github.event_name == 'pull_request'
+        uses: actions/cache/restore@v4
+        with: { path: .ci-pass, key: "pass-browser-${{ steps.map.outputs.browser_key }}-${{ steps.map.outputs.image }}", lookup-only: true }
+      # A golden changed or the ledger loosened: the PR adds a line to docs/CHANGE_MANIFEST.md (audit B4).
+      - name: Change manifest
+        if: github.event_name == 'pull_request' && hashFiles('tools/check_manifest.py') != ''
+        run: python3 tools/check_manifest.py HEAD^1
+
   quick:
     # Host tests + preset data + preset-schema drift check (tools/check_all.sh --quick).
     # Follow-up work that adds a new test binary should register it in tests/CMakeLists.txt
     # (so ctest runs it) and it is picked up here automatically; a new kind of check
     # (another language/toolchain) needs its own step or matrix entry below.
-    name: check_all --quick
+    name: check_all --quick (T1)
+    needs: changes
+    if: needs.changes.outputs.host == 'true'
     # Pinned, not ubuntu-latest: the exact audio goldens hold for one g++ and one glibc (tests/audio/test_audio_golden.cpp). Bumping the
     # image is a regenerate of tests/audio/golden with a line in docs/CHANGE_MANIFEST.md.
     runs-on: ubuntu-26.04
     timeout-minutes: 30
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 400M
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2   # on a pull request HEAD is the merge commit and HEAD^1 the base's tip: what the manifest check compares with
 
       # ubuntu-latest ships cmake, g++ and python3; installing them explicitly pins the
       # toolchain down so a runner-image change fails loudly here, not mid-build.
       - name: Install toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends cmake g++ make python3
+          sudo apt-get install -y --no-install-recommends cmake g++ make python3 ccache
 
       - name: Check toolchain
         run: |
@@ -42,13 +115,23 @@ jobs:
           c++ --version
           python3 --version
 
-      - name: Quick checks
-        run: tools/check_all.sh --quick
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-host-${{ github.sha }}
+          restore-keys: ccache-host-
 
-      # A golden changed or the ledger loosened: the PR adds a line to docs/CHANGE_MANIFEST.md (audit B4).
-      - name: Change manifest
-        if: github.event_name == 'pull_request'
-        run: python3 tools/check_manifest.py HEAD^1
+      - name: Quick checks
+        run: |
+          ccache -z
+          tools/check_all.sh --quick
+          ccache -s
+
+      - uses: actions/cache/save@v4
+        if: always() && env.SAVE_CACHE == 'true'
+        with:
+          path: .ccache
+          key: ccache-host-${{ github.sha }}
 
       # When the audio goldens fail, the renders this runner makes, to take into the PR (with a manifest line) if the change is meant.
       - name: Regenerate the audio goldens on this toolchain
@@ -66,9 +149,16 @@ jobs:
   # The firmware for the board: the same sources with the Arm GNU toolchain (apt's arm-none-eabi). The link fails if
   # a memory region overflows, and the size table is printed so a PR can see its flash/ITCM/DTCM cost (AGENTS.md rule 5).
   arm:
-    name: firmware (ARM)
+    name: firmware (ARM, T2)
+    needs: changes
+    if: needs.changes.outputs.arm == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 400M
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
     steps:
       - uses: actions/checkout@v4
         with:
@@ -76,17 +166,24 @@ jobs:
       - name: Install the Arm toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends cmake make gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
+          sudo apt-get install -y --no-install-recommends cmake make ccache gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
           arm-none-eabi-gcc --version | head -1
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-arm-${{ github.sha }}
+          restore-keys: ccache-arm-
       - name: Build
         shell: bash
         env:
           ARM_GNU_ROOT: /usr
         run: |
+          ccache -z
           cmake -S firmware -B firmware/build
           cmake --build firmware/build -j"$(nproc)" 2>&1 | tee pr-link.log
+          ccache -s
       # The memory ratchet (docs/LEDGER.md): the same build of the base, on this runner, then region by region. The base's link table
-      # is cached by its commit, so a PR's later pushes build the firmware once.
+      # is cached by its commit, so a PR's later pushes build the firmware once. T2 runs whenever an ARM input or the ledger changed.
       - name: Base commit
         if: github.event_name == 'pull_request'
         id: base
@@ -109,13 +206,24 @@ jobs:
       - name: Memory ratchet
         if: github.event_name == 'pull_request'
         run: python3 tools/mem_ratchet.py base-link.log pr-link.log
+      - uses: actions/cache/save@v4
+        if: always() && env.SAVE_CACHE == 'true'
+        with:
+          path: .ccache
+          key: ccache-arm-${{ github.sha }}
+      - name: Pass marker
+        run: mkdir -p .ci-pass && echo "IMAGE=${ImageOS}-${ImageVersion}" >> "$GITHUB_ENV" && echo "${{ github.sha }}" > .ci-pass/arm
+      - uses: actions/cache/save@v4
+        with: { path: .ci-pass, key: "pass-arm-${{ needs.changes.outputs.arm_key }}-${{ env.IMAGE }}" }
 
   # The browser target: the same C++ compiled to WASM (what broke after #44 and needed #53), then the web tests: the
-  # librarian's protocol and the preset editor against the firmware's tables, then the site and every lesson driven in
-  # the runner's headless Chrome (CHROME= picks the binary). The release files (install zip, manual PDF) are not built
-  # here, so site.mjs leaves those two checks out (NEMESIS_NO_DOWNLOADS).
+  # librarian's protocol and the preset editor against the firmware's tables (T3), then the site and every lesson driven
+  # in the runner's headless Chrome (T4, CHROME= picks the binary). The release files (install zip, manual PDF) are not
+  # built here, so site.mjs leaves those two checks out (NEMESIS_NO_DOWNLOADS).
   web:
-    name: web (WASM)
+    name: web (WASM T3, browser T4)
+    needs: changes
+    if: needs.changes.outputs.wasm == 'true' || needs.changes.outputs.browser == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -124,20 +232,32 @@ jobs:
         with:
           node-version: 22
       - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 7.0.5   # pinned so the cached SDK is the one that builds; bump it deliberately
+          actions-cache-folder: emsdk-cache
       - name: Build the WASM engine
         run: |
           emcmake cmake -S web -B build-web
           cmake --build build-web -j"$(nproc)"
       - name: Build the host helpers the web tests drive
+        if: needs.changes.outputs.wasm == 'true'
         run: |
           cmake -S tests -B tests/build
           cmake --build tests/build --target link_bridge preset_accept -j"$(nproc)"
       - name: Web tests
+        if: needs.changes.outputs.wasm == 'true'
         run: |
           node web/test/sysex.mjs
           node web/test/link.mjs
           node web/test/preset-edit.mjs
+      - name: WASM pass marker
+        if: needs.changes.outputs.wasm == 'true'
+        run: mkdir -p .ci-pass && echo "IMAGE=${ImageOS}-${ImageVersion}" >> "$GITHUB_ENV" && echo "${{ github.sha }}" > .ci-pass/wasm
+      - uses: actions/cache/save@v4
+        if: needs.changes.outputs.wasm == 'true'
+        with: { path: .ci-pass, key: "pass-wasm-${{ needs.changes.outputs.wasm_key }}-${{ env.IMAGE }}" }
       - name: Site and lessons in headless Chrome
+        if: needs.changes.outputs.browser == 'true'
         env:
           NEMESIS_NO_DOWNLOADS: "1"
         run: |
@@ -148,5 +268,23 @@ jobs:
           sleep 1
           node web/test/site.mjs http://localhost:8799/
           node web/test/learn.mjs http://localhost:8799/
+      - name: Browser pass marker
+        if: needs.changes.outputs.browser == 'true'
+        run: mkdir -p .ci-pass && echo "IMAGE=${ImageOS}-${ImageVersion}" >> "$GITHUB_ENV" && echo "${{ github.sha }}" > .ci-pass/browser
+      - uses: actions/cache/save@v4
+        if: needs.changes.outputs.browser == 'true'
+        with: { path: .ci-pass, key: "pass-browser-${{ needs.changes.outputs.browser_key }}-${{ env.IMAGE }}" }
+
+  # A green nightly marks its tree, so a quiet day's nightly costs only T0.
+  nightly-pass:
+    name: nightly marker
+    needs: [changes, quick, arm, web]
+    if: github.event_name == 'schedule' && needs.quick.result == 'success' && needs.arm.result == 'success' && needs.web.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: mkdir -p .ci-pass && echo "IMAGE=${ImageOS}-${ImageVersion}" >> "$GITHUB_ENV" && echo "${{ github.sha }}" > .ci-pass/nightly
+      - uses: actions/cache/save@v4
+        with: { path: .ci-pass, key: "pass-nightly-${{ needs.changes.outputs.tree }}-${{ env.IMAGE }}" }
 
   # Not in CI: the DSP-fork check, which needs ref/upstream (the private upstream sources, not in this repository).
