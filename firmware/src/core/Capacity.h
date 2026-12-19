@@ -23,5 +23,6 @@ constexpr int kEventQueue     = 256;   // note events in flight
 constexpr int kInputEvents    = 32;    // key/knob InputEvents waiting for the main loop (S07's queue)
 constexpr int kHitRing        = 256;   // per lane
 constexpr int kViewStateBytes = 512;
+constexpr int kPageKnobs      = 8;     // knobs on one sound page (8 encoders); C3
 
 }  // namespace cap
