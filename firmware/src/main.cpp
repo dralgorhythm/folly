@@ -864,12 +864,16 @@ static inline void publishIsrCounters() {
 #define PUBLISH_ISR_COUNTERS() ((void)0)
 #endif
 
+// The cumulative FP exception flags (IDC bit 7, IXC UFC OFC DZC IOC bits 4:0) are sticky and need not start clear in the ISR, so they are
+// cleared before the render: isr_fpscr then reports only what one block of audio raised (UFC/IXC expected, IOC/OFC/DZC a finding)
+static inline void clearFpFlags() { __set_FPSCR(__get_FPSCR() & ~0x9Fu); }
+
 void HAL_I2SEx_TxRxHalfCpltCallback(I2S_HandleTypeDef* hi2s) {
-    if (hi2s->Instance == SPI3) { audioEngine.onBlock(0); gIsrFpscr = __get_FPSCR(); PUBLISH_ISR_COUNTERS(); }
+    if (hi2s->Instance == SPI3) { clearFpFlags(); audioEngine.onBlock(0); gIsrFpscr = __get_FPSCR(); PUBLISH_ISR_COUNTERS(); }
 }
 
 void HAL_I2SEx_TxRxCpltCallback(I2S_HandleTypeDef* hi2s) {
-    if (hi2s->Instance == SPI3) { audioEngine.onBlock(1); gIsrFpscr = __get_FPSCR(); PUBLISH_ISR_COUNTERS(); }
+    if (hi2s->Instance == SPI3) { clearFpFlags(); audioEngine.onBlock(1); gIsrFpscr = __get_FPSCR(); PUBLISH_ISR_COUNTERS(); }
 }
 
 void HAL_I2SEx_TxRxErrorCallback(I2S_HandleTypeDef* hi2s) {}
