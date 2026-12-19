@@ -1210,8 +1210,11 @@ async function editorPage() {
 
 (async () => {
   let targets;
-  for (let k = 0; k < 50; k++) { try { targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json(); if (targets.find((t) => t.type === "page")) break; } catch {} await sleep(200); }
-  ws = new WebSocket(targets.find((t) => t.type === "page").webSocketDebuggerUrl);
+  // a cold Chrome on a fresh CI runner can take well over 10 s to open its debug port (PR #106): wait up to 30 s, and say which it was
+  for (let k = 0; k < 150 && chrome.exitCode === null; k++) { try { targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json(); if (targets.find((t) => t.type === "page")) break; } catch {} await sleep(200); }
+  const tab = targets?.find((t) => t.type === "page");
+  if (!tab) throw new Error(chrome.exitCode !== null ? `Chrome exited (${chrome.exitCode}) before its debug port opened` : `Chrome's debug port ${port} did not open in 30 s`);
+  ws = new WebSocket(tab.webSocketDebuggerUrl);
   await new Promise((r) => (ws.onopen = r));
   ws.onmessage = (m) => {
     const d = JSON.parse(m.data);
