@@ -16,6 +16,16 @@
 #ifndef DBOY_CPU_520
 #define DBOY_CPU_520 0
 #endif
+#ifndef DBOY_NVIC_AUDIO_ALONE
+#define DBOY_NVIC_AUDIO_ALONE 0
+#endif
+
+#include "board/Session.h"
+
+// main.h; a board session may change it before the peripherals start
+extern "C" {
+volatile uint32_t gPreemptBesideAudio = DBOY_NVIC_AUDIO_ALONE ? 1U : 0U;
+}
 
 extern "C" void SystemClock_Config(void) {
     RCC_OscInitTypeDef RCC_OscInitStruct = {0};
@@ -40,23 +50,16 @@ extern "C" void SystemClock_Config(void) {
     RCC_OscInitStruct.PLL.PLLState = RCC_PLL_ON;
     RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSE;
     RCC_OscInitStruct.PLL.PLLM = 1;
-#if DBOY_CPU_520
+    const bool mhz520 = board::sessionClock(DBOY_CPU_520 ? 520 : 550) == 520;   // the option, unless a board session asks for the other
     // 520 MHz: the ceiling without the CPUFREQ_BOOST option bit (8 MHz HSE x 65). Only the core, AXI and APB clocks move
     // (AHB 260, APB 130); audio (PLL3), FMC/SDMMC (PLL2) keep theirs. 550 MHz (below) is in spec only with boost set.
-    RCC_OscInitStruct.PLL.PLLN = 65;
-#else
-    RCC_OscInitStruct.PLL.PLLN = 68;
-#endif
+    RCC_OscInitStruct.PLL.PLLN = mhz520 ? 65 : 68;
     RCC_OscInitStruct.PLL.PLLP = 1;
     RCC_OscInitStruct.PLL.PLLQ = 3;
     RCC_OscInitStruct.PLL.PLLR = 2;
     RCC_OscInitStruct.PLL.PLLRGE = RCC_PLL1VCIRANGE_3;
     RCC_OscInitStruct.PLL.PLLVCOSEL = RCC_PLL1VCOWIDE;
-#if DBOY_CPU_520
-    RCC_OscInitStruct.PLL.PLLFRACN = 0;
-#else
-    RCC_OscInitStruct.PLL.PLLFRACN = 6144;
-#endif
+    RCC_OscInitStruct.PLL.PLLFRACN = mhz520 ? 0 : 6144;
     if (HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK) {
         Error_Handler();
     }

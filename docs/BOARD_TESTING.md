@@ -59,6 +59,16 @@ the test writes `/CATHODE/SOAK`, project slot 8 and a preset called SOAK TEST. P
 test ends, the firmware writes the result to it (`soak ... error=0` = passed; any other `error` is the step that failed,
 `board/CardSoak.h` `SoakError`). Leave the instrument alone while it runs (LED2 keeps blinking).
 
+### A board session in one card load (`NEMRUN.TXT`)
+
+A file `NEMRUN.TXT` at the card's root holding `K0` makes the build step through the run table in `board/Session.cpp` by itself:
+each run sets the clock (520/550) and the NVIC layout (`gPreemptBesideAudio`) through a restart (RTC backup registers), builds its
+scene (DEMO, or the §8.1 stress project `app::makeStressProject`), plays it with no one at the keys, and appends a block to
+`NEMDIAG.TXT`: the usual diagnostics plus each part's cost in units, the display split (raster/hash/send µs per frame, per screen in
+the tour) and a 16-sample kernel bench (direct, indirect, ITCM). `NEMRUN.TXT` names the next run while one plays, so a hang plus a
+power cycle logs it and moves on. The screen shows `K0 RUN n/N`, then `K0 DONE`. Run sheet: `/mnt/project-files/board/k0-run-sheet.md`.
+Without the file nothing of this runs.
+
 ### Staged changes (A/B builds)
 
 Changes that only the board can judge land behind a CMake option that defaults to **OFF**, so main always builds what was

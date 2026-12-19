@@ -299,11 +299,157 @@ void makeMaschine(Project& pj) {
     refreshIdleParts(pj);
 }
 
+// ---- DEMO V0: A minor at 116, the performable demo set as far as today's model can play it (research/demo-plan.md section 3). Thirty-two bars:
+// an opening, a build, a peak, a break with no kick and a return, so a scripted play-through (tests/demo/demo_v0.script) has an arc to judge. The
+// hats and percussion are Euclid lanes, so FILL (today: hits doubled while held) has something to lift. The redesign's demo replaces this one at the
+// cutover; until then it is the play-through's acceptance input. It is not on the PROJECT screen's factory list: the play-through and the board's
+// session runner load it by makeDemoV0.
+void demoBass(Lane& l, bool open) {                  // i, i, VI, VII over the pattern's two bars
+    static const int8_t kNotes[] = {0, 0, 12, 0, 0, 12, -4, -4, 8, -2, -2, 10};
+    l.part = 0;
+    l.root = 33;
+    l.gate = 12;
+    for (Step& s : l.st) s.gate = 12;
+    rhythm(l, "x..x..x.x..x..x.x..x..x.x..x..x.", nullptr);
+    int k = 0;
+    for (int i = 0; i < l.n; ++i) if (l.st[i].ov) l.st[i].note = kNotes[(k++) % 12];
+    for (int i = 0; i < l.n; i += 4) lock(l, i, PG_FLT1, 1, (open ? 60 : 40) + (i % 16) * (open ? 3 : 1));
+}
+
+void demoStab(Lane& l, bool longTail) {
+    l.part = 1;
+    l.root = 57;
+    l.gate = longTail ? 90 : 10;
+    for (Step& s : l.st) s.gate = l.gate;
+    rhythm(l, longTail ? "x..............................." : "......x.........x.....x.........");
+    for (int i = 0; i < l.n; ++i) if (l.st[i].ov) l.st[i].chord = kChordMin;
+    if (longTail) { lock(l, 0, PG_FXSEND, 1, 100); return; }
+    l.st[16].note = -4;                              // the second bar's chord moves with the bass
+    l.st[22].note = -2;
+    lock(l, 22, PG_FXSEND, 0, 90);                   // the last one into the delay
+}
+
+void demoEuclid(Lane& l, int sample, int level, int hits, int rotate) {
+    sampled(l, sample, level);
+    l.n = 16;
+    l.k = (uint8_t)hits;
+    l.r = (uint8_t)rotate;
+    l.eu = 1;
+}
+
+void demoV0(Project& pj) {
+    makeNewProject(pj);
+    strcpy(pj.name, "DEMO V0");
+    pj.bpm = 116;
+    pj.swing = 0;
+
+    Part& bass = pj.parts[0];
+    synthPart(bass, 1);
+    bass.pages[PG_OSC1][0] = 2;
+    bass.pages[PG_FLT1][0] = 4;      // LADDER
+    bass.pages[PG_FLT1][1] = 44;
+    bass.pages[PG_FLT1][2] = 50;
+    bass.pages[PG_FLT1][5] = 60;
+    bass.pages[PG_AMP][0] = 0;
+    bass.pages[PG_AMP][1] = 34;
+    bass.pages[PG_AMP][2] = 20;
+    bass.pages[PG_AMP][3] = 14;
+    Part& stab = pj.parts[1];
+    synthPart(stab, 3);
+    stab.pages[PG_OSC1][0] = 2;
+    stab.pages[PG_OSC2][0] = 2;
+    stab.pages[PG_OSC2][6] = 96;
+    stab.pages[PG_FLT1][1] = 72;
+    stab.pages[PG_FLT1][2] = 30;
+    stab.pages[PG_AMP][0] = 0;
+    stab.pages[PG_AMP][1] = 30;
+    stab.pages[PG_AMP][2] = 30;
+    stab.pages[PG_AMP][3] = 40;
+    bass.level = 120;
+    stab.level = 48;
+    pj.parts[2].voices = 7;
+    pj.fx.delay[1] = 92;             // a dotted eighth
+    pj.fx.delay[2] = 58;
+    pj.fx.send[1][0] = 30;
+    pj.fx.send[1][1] = 40;
+    pj.fx.send[2][1] = 12;
+
+    enum { OPEN, BUILD, PEAK, BREAK };
+    for (int i = OPEN; i <= BREAK; ++i) {
+        Pattern& p = pj.patterns[i];
+        Lane& kick = p.lanes[7];
+        sampled(kick, KICK_PUNCH, 120);
+        if (i != BREAK) rhythm(kick, "x...x...x...x...");
+
+        Lane& clap = p.lanes[8];
+        sampled(clap, CLAP, 96);
+        if (i == BUILD || i == PEAK) rhythm(clap, "....x.......x...");
+        lock(clap, 12, PG_FXSEND, 1, 60);
+
+        demoEuclid(p.lanes[9], HAT_CLOSED, 86, i == BREAK ? 3 : i == OPEN ? 4 : 6, 2);
+        p.lanes[9].smpParam(PG_SAMP, 7) = 1;
+        if (i == PEAK) for (const int k : {6, 14}) { lock(p.lanes[9], k, PG_SMP, 0, HAT_OPEN); lock(p.lanes[9], k, PG_SMP, 7, 84); }
+
+        demoEuclid(p.lanes[1], RIM, 76, i == OPEN ? 0 : 5, 3);
+        demoEuclid(p.lanes[2], CONGA, 92, i == PEAK ? 7 : 0, 1);
+        for (int k = 0; k < 16; ++k) lock(p.lanes[2], k, PG_SMP, 4, (k * 5) % 12 - 5);   // a drum that plays the tune
+
+        sampled(p.lanes[4], SWEEP, 64);
+        if (i == BREAK) rhythm(p.lanes[4], "x...............");
+
+        if (i != BREAK) demoBass(p.lanes[0], i == PEAK);
+        else { p.lanes[0].part = 0; p.lanes[0].n = 32; }   // the pattern keeps its two bars with the bass out
+        if (i != OPEN) demoStab(p.lanes[3], i == BREAK);
+        else p.lanes[3].part = 1;
+    }
+    const SongRow rows[] = {{OPEN, 4}, {BUILD, 4}, {PEAK, 4}, {BREAK, 2}, {PEAK, 2}};   // two bars a pass: 8 + 8 + 8 + 4 + 4
+    song(pj, rows, sizeof rows / sizeof rows[0]);
+    pj.songs[0].loop = 0;            // the set ends
+    refreshIdleParts(pj);
+}
+
 const char* const kFactoryNames[kFactoryProjects] = {"DEMO", "TECHNO", "MASCHINE"};
 
 }  // namespace
 
+// The CPU stress scene of instrument-design.md §8.1 (a board session's run, board/Session.h): six synth lanes on A, B, D-G at one voice and
+// four sample lanes on C, every 16th at 140 BPM, half the steps locked, delay and reverb on every part. Not on the factory list.
+void makeStressProject(Project& pj) {
+    makeNewProject(pj);
+    strcpy(pj.name, "STRESS");
+    pj.bpm = 140;
+    pj.swing = 0;
+    static const int kSynth[6] = {0, 1, 3, 4, 5, 6};
+    static const int8_t kNotes[16] = {0, 3, 7, 10, 12, 10, 7, 3, 0, 5, 7, 12, 15, 12, 7, 5};
+    for (const int part : kSynth) synthPart(pj.parts[part], 1);
+    pj.parts[2].voices = 4;
+    Pattern& p = pj.patterns[0];
+    for (int i = 0; i < 6; ++i) {
+        Lane& l = p.lanes[i];
+        l.part = (uint8_t)kSynth[i];
+        l.root = (uint8_t)(36 + i * 7);
+        l.gate = 12;
+        for (Step& st : l.st) st.gate = 12;
+        rhythm(l, "xxxxxxxxxxxxxxxx", kNotes);
+        for (int k = 0; k < 16; k += 2) lock(l, k, PG_FLT1, 1, 40 + k * 5);   // half the steps: a locked cutoff, so a note-on builds its own patch
+    }
+    static const int kDrums[4] = {KICK_808, SNARE, HAT_CLOSED, CONGA};
+    for (int j = 0; j < 4; ++j) {
+        Lane& l = p.lanes[6 + j];
+        sampled(l, kDrums[j], 100);
+        rhythm(l, "xxxxxxxxxxxxxxxx");
+        for (int k = 0; k < 16; k += 2) lock(l, k, PG_SAMP, 1, 20 + k * 4);
+    }
+    for (int part = 0; part < kParts; ++part) {
+        pj.fx.send[part][0] = 40;   // delay
+        pj.fx.send[part][1] = 40;   // reverb
+    }
+    refreshIdleParts(pj);
+}
+
 const char* factoryProjectName(int i) { return kFactoryNames[i]; }
+
+void makeDemoV0(Project& pj) { demoV0(pj); }
 
 void makeFactoryProject(int i, Project& pj) {
     switch (i) {

@@ -85,6 +85,14 @@ target_include_directories(toast_center_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}
 target_compile_options(toast_center_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME toast_center COMMAND toast_center_test)
 
+# DEMO V0, the factory project the scripted play-through runs on until the cutover (tests/demo/, issue #175): its arc, FILL and determinism, on the
+# sequencer alone (no audio, a few milliseconds).
+add_executable(demo_v0_test demo/test_demo_v0.cpp ../firmware/src/app/Sequencer.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp
+    ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp)
+target_include_directories(demo_v0_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(demo_v0_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME demo_v0 COMMAND demo_v0_test)
+
 # The one-level undo (firmware/src/app/UndoStack.h), split out of app::Ui: header only, a host unit test for every kind of undo.
 add_executable(undo_stack_test app/test_undo_stack.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Params.cpp
     ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp)

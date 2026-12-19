@@ -39,6 +39,10 @@ static_assert(kParts == kFxParts, "the effects have one amp and one set of sends
 static_assert(kParts <= 8, "Project::partsIdle has a bit per part");
 static const char* const kPartName[kParts] = {"A", "B", "C", "D", "E", "F", "G"};
 static const uint32_t kPartHex[kParts] = {0xff8a3d, 0x19d3e6, 0xff4fa3, 0xffd93d, 0x7ee05a, 0xa98bff, 0x4f8dff};
+// A sound: what a lane plays, and what the engine, the effects and the governor keep their state by. Until the model change (X04,
+// lane-owned sounds) a sound is one of the project's parts and a lane plays the part it names, so this is kParts.
+constexpr int kSounds = kParts;
+using SoundId = uint8_t;
 constexpr int kVoiceBudget = DBOY_COST_LEAN ? cost::lean_table::kVoiceBudget : 5;   // in plain voices of the engine the cost model describes
 
 enum PartType : uint8_t { PT_CATHODE = 0, PT_SAMPLER = 1 };
@@ -98,6 +102,7 @@ struct Lane {
     int16_t smpParam(int page, int i) const { return smp[lanePageIndex(page)][i]; }
     int sample() const { return smp[0][0]; }
 };
+inline SoundId soundOf(const Lane& l) { return l.part; }   // the sound a lane plays
 
 struct Pattern {
     Lane lanes[kLanes];
@@ -193,8 +198,10 @@ void makeDefaultProject(Project& pj);            // the mockup's boot state, and
 void makeNewProject(Project& pj);                // what the Drumboy starts with: the same lanes and sounds, and nothing to play
 constexpr int kFactoryProjects = 3;              // in the firmware, ahead of the card's slots on PROJECT
 const char* factoryProjectName(int i);
+void makeDemoV0(Project& pj);                    // the demo play-through's project until the cutover (tests/demo/), not on PROJECT's list
 void makeFactoryProject(int i, Project& pj);
 void makeNewPart(Part& p, int part);             // a synth part as a new project has it
+void makeStressProject(Project& pj);             // the CPU stress scene of a board session (board/Session.h), not on the factory list
 
 // ---- queries
 inline bool isSampler(const Project& pj, int part) { return pj.parts[part].type == PT_SAMPLER; }
