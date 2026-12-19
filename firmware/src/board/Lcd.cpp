@@ -213,7 +213,9 @@ bool Lcd::resume(uint32_t budgetUs) {
             ++sent_;
         }
     } while (strip_ < kStrips && (budgetUs == 0 || ticksToUs(ticks() - t0) < budgetUs));
-    spent_ += ticks() - t0;
+    const uint32_t pass = ticks() - t0;
+    spent_ += pass;
+    if (pass > split.maxPass) split.maxPass = pass;
     if (strip_ < kStrips) return false;
     frame_ = nullptr;
     first_ = false;
