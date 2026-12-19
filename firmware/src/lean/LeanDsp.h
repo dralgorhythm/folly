@@ -141,7 +141,7 @@ struct SvfCoef { float a1, a2, a3, k; };
 
 inline SvfCoef svfCoef(float cutoffHz, float q, float sr) {
     const float fc = fclamp(cutoffHz, 8.0f, 0.45f * sr);
-    const float g = fastTanPi(fc / sr);
+    const float g = fastTanPi(fc / sr) * 1.00001f;
     const float k = 1.0f / q;
     const float a1 = 1.0f / (1.0f + g * (g + k));
     return {a1, g * a1, g * g * a1, k};
