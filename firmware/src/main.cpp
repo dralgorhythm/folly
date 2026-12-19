@@ -616,7 +616,7 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
     const uint64_t unit = (uint64_t)cost::lean_table::kPlainCycles * I2S_BLOCK_SIZE;
     auto cu = [&](uint64_t c1, uint64_t c0) { return blocks ? (unsigned long)((c1 - c0) * 100u / blocks / unit) : 0ul; };   // x100
     n += snprintf(t + n, kText - n, "units_x100 blocks=%lu", (unsigned long)blocks);
-    for (int p = 0; p < app::kParts; ++p) n += snprintf(t + n, kText - n, " %s=%lu", app::kPartName[p], cu(sec.part[p], sec0.part[p]));
+    for (int p = 0; p < app::kSounds; ++p) n += snprintf(t + n, kText - n, " %s=%lu", app::kPartName[p], cu(sec.part[p], sec0.part[p]));
     n += snprintf(t + n, kText - n, " sampler=%lu fx=%lu seq=%lu\r\n", cu(sec.sampler, sec0.sampler), cu(sec.fx, sec0.fx), cu(sec.seq, sec0.seq));
     const board::Lcd::Split& sp = lcd.split;
     if (!(gRun->load & board::LoadTour))

@@ -3375,7 +3375,7 @@ static void testStressProject() {
     ok(synthLanes == 6 && sampleLanes == 4 && __builtin_popcount(parts) == 6, "stress: six synth lanes on six parts, four sample lanes");
     ok(hits == 160 && locked == 80, "stress: every 16th on ten lanes, half the steps locked: " + std::to_string(hits) + " " + std::to_string(locked));
     bool sends = true;
-    for (int part = 0; part < kParts; ++part) sends = sends && p->fx.send[part][0] > 0 && p->fx.send[part][1] > 0;
+    for (int part = 0; part < kSounds; ++part) sends = sends && p->fx.send[part][0] > 0 && p->fx.send[part][1] > 0;
     ok(sends, "stress: delay and reverb on every part");
     Project* q = new Project;
     int m = 0;
