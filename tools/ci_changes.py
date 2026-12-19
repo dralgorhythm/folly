@@ -30,7 +30,7 @@ TIERS = {
     "arm": ["firmware", "docs/LEDGER.md", "tools/mem_ratchet.py", "tools/qemu_kernels.py", "tools/slice_report.py", "tests/qemu"],
     "wasm": ["web", "firmware/src", "!firmware/src/board", "!firmware/src/codec",
              "!firmware/src/main.cpp", "!firmware/src/board.cpp", "firmware/dsp",
-             "tests/CMakeLists.txt", "tests/app", "tests/midi", "content", "tools/prs.py"],
+             "tests/CMakeLists.txt", "tests/app", "tests/midi", "tests/play", "content", "tools/prs.py"],
 }
 # The site and lessons run drumboy.wasm, so a change to anything it is built from reruns them too.
 TIERS["browser"] = TIERS["wasm"]

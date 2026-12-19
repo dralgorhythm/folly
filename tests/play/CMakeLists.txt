@@ -1,0 +1,40 @@
+# The headless play-through (PlayRun.h): the hit-list gate, the interrupt-race harness, and play_run, the same runner as a command.
+# From tests/CMakeLists.txt (the host), or on its own under Emscripten for the WASM side (web/test/play.mjs):
+#   emcmake cmake -S tests/play -B build-play && cmake --build build-play && node web/test/play.mjs build-play/play_run.js
+cmake_minimum_required(VERSION 3.20)
+if(NOT CMAKE_PROJECT_NAME)
+    project(dboy_play CXX)
+    set(CMAKE_CXX_STANDARD 17)
+    set(CMAKE_CXX_STANDARD_REQUIRED ON)
+    if(NOT CMAKE_BUILD_TYPE)
+        set(CMAKE_BUILD_TYPE Release)
+    endif()
+endif()
+get_filename_component(FW "${CMAKE_CURRENT_SOURCE_DIR}/../../firmware/src" ABSOLUTE)
+# the app core, the sequencer and the screen: what a play-through runs (no DSP: the hit list is the sequencer's)
+set(PLAY_SRCS ${FW}/app/Model.cpp ${FW}/app/FactoryProjects.cpp ${FW}/app/Params.cpp ${FW}/app/SampleLib.cpp ${FW}/app/CostBridge.cpp ${FW}/app/Ui.cpp
+    ${FW}/app/Panel.cpp ${FW}/app/Bindings.cpp ${FW}/app/modes/StepTracker.cpp ${FW}/app/modes/StepMode.cpp ${FW}/app/modes/SoundMode.cpp ${FW}/app/modes/MixerMode.cpp
+    ${FW}/app/modes/PlayMode.cpp ${FW}/app/modes/SongMode.cpp ${FW}/app/modes/ProjectMode.cpp ${FW}/app/modes/BrowseMode.cpp ${FW}/app/modes/SaveMode.cpp
+    ${FW}/app/modes/FxMode.cpp ${FW}/app/modes/RecordMode.cpp ${FW}/app/Sequencer.cpp ${FW}/app/MidiExport.cpp ${FW}/app/Slicer.cpp ${FW}/app/Looper.cpp
+    ${FW}/app/ProjectFile.cpp ${FW}/app/MidiMap.cpp ${FW}/app/FxParams.cpp ${FW}/app/WaveLib.cpp ${FW}/gfx/Canvas.cpp ${FW}/gfx/Screen.cpp ${FW}/gfx/fonts/Fonts.cpp)
+add_library(play_core STATIC ${PLAY_SRCS})
+target_include_directories(play_core PUBLIC ${FW} ${CMAKE_CURRENT_SOURCE_DIR}/../app)
+target_compile_definitions(play_core PUBLIC DBOY_COST_LEAN=1 DBOY_PLAY_DIR="${CMAKE_CURRENT_SOURCE_DIR}")   # the firmware's cost table, as the board and the web build run
+target_compile_options(play_core PRIVATE -Wall -Wextra -Wno-unused-parameter)
+
+add_executable(play_run play_run.cpp)
+target_link_libraries(play_run PRIVATE play_core)
+if(EMSCRIPTEN)
+    target_link_options(play_run PRIVATE -sNODERAWFS=1 -sENVIRONMENT=node -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=1MB)
+else()
+    add_executable(play_test test_play.cpp)
+    target_link_libraries(play_test PRIVATE play_core)
+    add_test(NAME play COMMAND play_test)
+    # the race harness under the sanitizers (its own copy of the sources, so the gate above stays at full speed)
+    add_executable(play_race_test test_race.cpp ${PLAY_SRCS})
+    target_include_directories(play_race_test PRIVATE ${FW} ${CMAKE_CURRENT_SOURCE_DIR}/../app)
+    target_compile_definitions(play_race_test PRIVATE DBOY_COST_LEAN=1 DBOY_PLAY_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    target_compile_options(play_race_test PRIVATE -Wno-unused-parameter -Wno-maybe-uninitialized -O1 -g -fsanitize=address,undefined -fno-sanitize=null,nonnull-attribute,returns-nonnull-attribute -fno-sanitize-recover=undefined -fno-omit-frame-pointer)
+    target_link_options(play_race_test PRIVATE -fsanitize=address,undefined)
+    add_test(NAME play_race COMMAND play_race_test)
+endif()

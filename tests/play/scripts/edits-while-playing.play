@@ -1,0 +1,37 @@
+# Editing while the sequencer plays: the race harness's main case (the stores the audio interrupt can fall between), and a hit-list golden too.
+# Lane copy and paste (under AudioHold), clear and double clear, a pattern copied and pasted, step taps and turns in STEP, a tempo turn.
+project 1
+seed 3
+bars 12
+1.1.0 key Play tap
+2.1.0 key Copy tap          # lane 1 copied
+2.1.0 key Down tap          # lane 2
+2.2.0 key Paste tap         # lane 1 pasted on lane 2
+3.1.0 key Clear tap         # lane 2: its steps cleared
+3.1.48 key Clear tap        # and emptied (double press)
+4.1.0 key Shift down        # undo
+4.1.0 key Clear tap
+4.1.0 key Shift up
+4.3.0 key Step tap          # STEP
+4.3.0 lane 3 tap            # steps 3, 5, 8 on lane 2
+4.3.0 lane 5 tap
+4.3.0 lane 8 tap
+5.1.0 turn 0 3
+5.1.0 turn 1 -2
+5.2.0 turn 2 4
+5.3.0 shot step-edits
+6.1.0 key Shift down        # the whole pattern copied
+6.1.0 key Copy tap
+6.1.0 key Shift up
+6.2.0 key Stop tap          # STOP, and PLAY again a beat later: a new run (gstep from 0, the queue emptied)
+6.3.0 key Play tap
+7.1.0 key Step tap          # back to PLAY
+7.1.0 key Shift down        # P3 queued
+7.1.0 lane 3 tap
+7.1.0 key Shift up
+9.1.0 key Shift down        # the copied pattern pasted on P3 while it plays
+9.1.0 key Paste tap
+9.1.0 key Shift up
+10.1.0 turn 7 5
+11.1.0 key Mute tap
+11.2.0 shot end
