@@ -211,7 +211,8 @@ void VoicePool::init(int voices) {
         v_[i] = new Voice();
     }
     for (int i = 0; i < n_; ++i) own_[i] = Owner();
-    stamp_ = 0;
+    stamp_ = steals_ = 0;
+    peak_ = 0;
 }
 
 int VoicePool::inUse() const {
@@ -227,7 +228,12 @@ int VoicePool::index(const Voice* v) const {
 
 VoicePool::Voice* VoicePool::acquire(Part* part, int slot) {
     for (int i = 0; i < n_; ++i)
-        if (!own_[i].part) { own_[i].part = part; own_[i].slot = (int8_t)slot; own_[i].at = ++stamp_; return v_[i]; }
+        if (!own_[i].part) {
+            own_[i].part = part; own_[i].slot = (int8_t)slot; own_[i].at = ++stamp_;
+            const int u = inUse();
+            if (u > peak_) peak_ = u;
+            return v_[i];
+        }
     return nullptr;
 }
 
@@ -258,6 +264,7 @@ VoicePool::Voice* VoicePool::victim(const Part* asking, int& ownSlot) {
         if (pick < 0 || (rel && !pickRel) || (rel == pickRel && own_[i].at < own_[pick].at)) { pick = i; pickRel = rel; }
     }
     if (pick < 0) return nullptr;
+    ++steals_;
     ownSlot = own_[pick].part == asking ? own_[pick].slot : -1;
     if (ownSlot < 0) own_[pick].part->drop(own_[pick].slot);   // the other part's note ends here (its slot is free again)
     return v_[pick];

@@ -341,6 +341,16 @@ target_compile_options(engine_exact_test PRIVATE -O2 -ffp-contract=off -Wall -We
 target_link_libraries(engine_exact_test PRIVATE fw_dsp_exact)
 add_test(NAME engine_exact COMMAND engine_exact_test)
 
+# What the real content asks of the shared voice pools (S03 #130): every factory project, DEMO V0 and the stress project, 32 bars each; fails on a steal.
+set(_pool_srcs ${AUDIO_GOLDEN_SRCS})
+list(REMOVE_ITEM _pool_srcs audio/test_audio_golden.cpp)
+add_executable(pool_peaks_test audio/test_pool_peaks.cpp ${_pool_srcs})
+target_include_directories(pool_peaks_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
+target_compile_definitions(pool_peaks_test PRIVATE DBOY_COST_LEAN=1 DBOY_LEAN=1 DBOY_LEAN_DEFAULT=1 DBOY_OLD_ENGINE=0)
+target_compile_options(pool_peaks_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(pool_peaks_test PRIVATE fw_dsp)
+add_test(NAME pool_peaks COMMAND pool_peaks_test)
+
 include(kernels.cmake)   # firmware/src/core, worlds, engines: one test per tests/<folder>/test_*.cpp, also built for WASM
 # The append-only id check (tests/core/check_ids.py): its rules on built-in cases, then every committed id list held to main's.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)

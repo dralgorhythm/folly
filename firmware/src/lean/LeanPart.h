@@ -116,6 +116,8 @@ class VoicePool {
     int size() const { return n_; }
     int inUse() const;
     bool fast() const { return fast_; }    // the voices sit in DTCM (the board's first pool)
+    int peak() const { return peak_; }     // the most voices in use at once since init
+    uint32_t steals() const { return steals_; }   // notes that took a sounding voice because none was free
 
    private:
     friend class Part;
@@ -130,7 +132,8 @@ class VoicePool {
     Voice* v_[cap::kVoices] = {};
     Owner own_[cap::kVoices];
     int n_ = 0;
-    uint32_t stamp_ = 0;
+    uint32_t stamp_ = 0, steals_ = 0;
+    int peak_ = 0;
     bool fast_ = false;
 };
 
