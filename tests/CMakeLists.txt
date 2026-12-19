@@ -252,6 +252,9 @@ target_compile_options(preset_accept PRIVATE -Wall -Wextra -Wno-unused-parameter
 # with core's sources and its own folder's, so a new world or engine adds files in its folders and touches no CMake.
 foreach(_dir core worlds engines)
     file(GLOB _srcs CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/core/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/${_dir}/*.cpp)
+    if(_dir STREQUAL "worlds" OR _dir STREQUAL "engines")   # a world's face and an engine's live graph draw through gfx::Canvas
+        list(APPEND _srcs ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/gfx/Canvas.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/gfx/fonts/Fonts.cpp)
+    endif()
     list(REMOVE_DUPLICATES _srcs)
     file(GLOB _tests CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/${_dir}/test_*.cpp)
     foreach(_t ${_tests})

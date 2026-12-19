@@ -18,6 +18,7 @@ struct InputEvent {
     InputKind kind;
     uint8_t   id;      // by kind, above
     int8_t    delta;   // detents, for Turn
+    uint8_t   pad[3] = {};   // explicit and zeroed: scripts are compared and hashed as bytes
 };
 static_assert(sizeof(InputEvent) == 12, "a script is an array of these: keep the record small");
 
