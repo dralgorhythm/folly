@@ -124,7 +124,7 @@ def ledger():
 
 
 def ledger_toolchain():
-    """The `Toolchain: \`...\`` line under '## Kernels': the compiler the rows were counted with."""
+    r"""The `Toolchain: \`...\`` line under '## Kernels': the compiler the rows were counted with."""
     m = re.search(r"^## Kernels$.*?^Toolchain: `([^`]+)`", open(LEDGER).read(), re.M | re.S)
     return m[1] if m else None
 

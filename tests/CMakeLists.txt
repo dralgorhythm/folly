@@ -336,6 +336,8 @@ add_test(NAME engine_exact COMMAND engine_exact_test)
 include(kernels.cmake)   # firmware/src/core, worlds, engines: one test per tests/<folder>/test_*.cpp, also built for WASM
 # The append-only id check (tests/core/check_ids.py): its rules on built-in cases, then every committed id list held to main's.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
+# CI's docs rule (tools/ci_changes.py): the ledger and manifest count as host inputs, other docs don't.
+add_test(NAME ci_changes_rules COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../tools/ci_changes.py --self-test)
 add_test(NAME core_id_rules COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/core/check_ids.py --self-test)
 add_test(NAME core_id_lists COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/core/check_ids.py ${CMAKE_CURRENT_SOURCE_DIR}/..)
 

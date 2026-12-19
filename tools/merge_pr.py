@@ -11,10 +11,7 @@ new commits and the PR must not both change that tier's inputs, and main's own C
 docs-only merge never forces a rebase, while two C++ PRs stay serial. Otherwise: rebase onto main, push, rerun, merge.
 Needs `gh` signed in.
 """
-import json, os, subprocess, sys
-
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import ci_changes  # noqa: E402  (the tiers' inputs have one home)
+import json, subprocess, sys, types
 
 REPO = "dralgorhythm/drumboy-nemesis"
 
@@ -28,9 +25,20 @@ def green(sha):
     return bool(runs) and all(c["status"] == "completed" and c["conclusion"] in ("success", "skipped", "neutral") for c in runs)
 
 
+def main_tiers(main_head):
+    """tools/ci_changes.py as main has it at main_head, not this checkout's copy: a stale clone must not judge with stale tiers."""
+    src = subprocess.run(["git", "show", f"{main_head}:tools/ci_changes.py"], capture_output=True, text=True, check=True).stdout
+    mod = types.ModuleType("ci_changes")
+    exec(compile(src, "ci_changes.py (main)", "exec"), mod.__dict__)
+    return mod
+
+
 def stale_base_clash(n, head, main_head):
     """Why a stale base can't merge as is (a tier both sides change, or main not green), or None."""
     subprocess.run(["git", "fetch", "-q", "origin", "main", f"pull/{n}/head"], check=True)
+    ci_changes = main_tiers(main_head)
+    if not hasattr(ci_changes, "tier_hashes"):
+        return "main's tools/ci_changes.py has no per-tier rule yet"
     fork = subprocess.run(["git", "merge-base", head, main_head], capture_output=True, text=True, check=True).stdout.strip()
     at = {r: ci_changes.tier_hashes(r) for r in (fork, head, main_head)}
     both = [t for t in at[fork] if at[fork][t] != at[head][t] and at[fork][t] != at[main_head][t]]
