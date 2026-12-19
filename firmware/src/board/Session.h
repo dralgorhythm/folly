@@ -10,7 +10,9 @@
 namespace board {
 
 enum class SessionScene : uint8_t { Boot, Stress };   // Boot: the project the Drumboy starts with (DEMO's pattern); Stress: design §8.1
-enum SessionLoad : uint8_t { LoadNone = 0, LoadBrowse = 1, LoadTour = 2 };   // what the runner does while it plays
+enum SessionLoad : uint8_t { LoadNone = 0, LoadBrowse = 1, LoadTour = 2, LoadTaps = 4 };   // what the runner does while it plays (taps: a person
+                                                                                           // taps keys, as the screen asks; the runner presses nothing)
+enum SessionFx : uint8_t { FxPlain = 0, FxComp = 1, FxChorus = 2, FxAmp = 3 };   // the stress scene's effects: as built, + bus comp, + chorus sends, + an amp
 
 struct SessionRun {
     const char* name;
@@ -20,6 +22,8 @@ struct SessionRun {
     uint8_t governor;      // 1: the degrade governor runs
     uint8_t load;          // SessionLoad
     uint16_t secs;
+    uint16_t passUs = 0;   // the display's time per main-loop pass (gLcdPassUs; 0 = a frame in one pass)
+    uint8_t fx = FxPlain;  // SessionFx, stress scene only
 };
 
 // Before SystemClock_Config (no card yet): the clock and NVIC layout the current run asked for, else the build's own.
@@ -29,6 +33,7 @@ void sessionEarly();                       // sets gPreemptBesideAudio for the r
 // After the card is mounted. Returns the run to play now, or nullptr (no session, or it is done: `done` says which). May not return:
 // a run that needs another clock or NVIC layout restarts the board into it.
 const SessionRun* sessionBegin(int& index, int& count, bool& done);
+const char* sessionId();                   // "K0", "K1", "K1B": the table NEMRUN.TXT named (after sessionBegin)
 void sessionFinish(int index, const char* block, size_t n);   // appends the run's block to NEMDIAG.TXT and restarts into the next run
 
 }  // namespace board

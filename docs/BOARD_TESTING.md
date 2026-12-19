@@ -71,6 +71,13 @@ the tour) and a 16-sample kernel bench (direct, indirect, ITCM). `NEMRUN.TXT` na
 power cycle logs it and moves on. The screen shows `K0 RUN n/N`, then `K0 DONE`. Run sheet: `/mnt/project-files/board/k0-run-sheet.md`.
 Without the file nothing of this runs.
 
+**K1** (`NEMRUN.TXT` = `K1`, run sheet `/mnt/project-files/board/k1-run-sheet.md`) uses the same runner with its own table. It
+starts with two runs where the screen asks a person for key taps (`TAPS A/B`; display pass 0, then 4000 µs), then the stress scene
+with each effect (comp, chorus sends, an amp), then the screen tour at both display budgets. The K1 build is made with
+`DBOY_STACK_DTCM=ON`. Each block adds `fx_units_x100` (mix, amp, delay, reverb, chorus, comp), `worst_block` (the sections, note
+starts and effects of the costliest block), `input` (S07: keys, turns, dropped, max wait in µs) and `pass_us_max`. A second build with
+`DBOY_FX_HALF_RATE=OFF` (**K1B**) starts by itself on a card whose `NEMRUN.TXT` reads `K1 done`, and runs the stress split once.
+
 ### Staged changes (A/B builds)
 
 Changes that only the board can judge land behind a CMake option that defaults to **OFF**, so main always builds what was

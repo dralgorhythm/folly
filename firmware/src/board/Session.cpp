@@ -11,7 +11,7 @@ namespace board {
 namespace {
 
 // K0 (docs/BOARD_TESTING.md, /mnt/project-files/board/k0-run-sheet.md). Append-only in spirit: a later session is a new table.
-const SessionRun kRuns[] = {
+const SessionRun kK0[] = {
     {"baseline 550", 550, 0, SessionScene::Boot, 1, LoadNone, 90},
     {"baseline 520", 520, 0, SessionScene::Boot, 1, LoadNone, 90},
     {"stress 520", 520, 0, SessionScene::Stress, 0, LoadNone, 60},
@@ -20,7 +20,27 @@ const SessionRun kRuns[] = {
     {"stress+io 520 nvic", 520, 1, SessionScene::Stress, 0, LoadBrowse, 60},
     {"screen tour 520", 520, 0, SessionScene::Stress, 0, LoadTour, 64},
 };
-constexpr int kRunCount = (int)(sizeof(kRuns) / sizeof(kRuns[0]));
+// K1 (/mnt/project-files/board/k1-run-sheet.md): where the stress peak and the effects' cycles go, the display split over passes, and key taps (S07) with each
+const SessionRun kK1[] = {
+    // first, while the person who powered it on is still there: the screen asks for the taps (DEMO V0 playing)
+    {"taps pass 0", 520, 0, SessionScene::Boot, 1, LoadTaps, 75, 0},
+    {"taps pass 4000", 520, 0, SessionScene::Boot, 1, LoadTaps, 75, 4000},
+    // then on its own
+    {"stress split", 520, 0, SessionScene::Stress, 0, LoadNone, 60},
+    {"stress+comp", 520, 0, SessionScene::Stress, 0, LoadNone, 60, 0, FxComp},
+    {"stress+chorus", 520, 0, SessionScene::Stress, 0, LoadNone, 60, 0, FxChorus},
+    {"stress+amp", 520, 0, SessionScene::Stress, 0, LoadNone, 60, 0, FxAmp},
+    {"tour pass 0", 520, 0, SessionScene::Stress, 0, LoadTour, 64, 0},
+    {"tour pass 4000", 520, 0, SessionScene::Stress, 0, LoadTour, 64, 4000},
+};
+// K1B: the K1 code built with DBOY_FX_HALF_RATE=OFF, the stress split only (delay and reverb at the full rate)
+const SessionRun kK1B[] = {
+    {"stress split", 520, 0, SessionScene::Stress, 0, LoadNone, 60},
+};
+struct Table { const char* id; const SessionRun* runs; int count; };
+#define DBOY_TABLE(id, t) {id, t, (int)(sizeof(t) / sizeof(t[0]))}
+const Table kTables[] = {DBOY_TABLE("K1B", kK1B), DBOY_TABLE("K1", kK1), DBOY_TABLE("K0", kK0)};   // longest id first: "K1B" starts with "K1"
+const Table* gTable = &kTables[2];
 
 // RTC backup registers: kept across a system reset while the board has power (VBAT or not), lost at power-off
 constexpr uint32_t kMagic = 0x4B30524Eu;   // "K0RN"
@@ -35,11 +55,18 @@ bool backupValid() { return RTC->BKP0R == kMagic; }
 // BKP1R: the run the registers were set for; BKP2R: bit 0 520 MHz, bit 1 NVIC audio alone
 constexpr uint32_t kBit520 = 1u, kBitNvic = 2u;
 
-bool readRunFile(char* t, size_t cap) {   // NEMRUN.TXT: "K0" to start, "K0 next=N" after a run, "K0 done" at the end
-    return card.readIfPresent("NEMRUN.TXT", t, cap);
+bool readRunFile(char* t, size_t cap) {   // NEMRUN.TXT: "K0" to start, "K0 next=N" after a run, "K0 done" at the end (K1, K1B alike)
+    if (!card.readIfPresent("NEMRUN.TXT", t, cap)) return false;
+#if defined(FX_HALF_RATE) && !FX_HALF_RATE
+    // the K1B build follows K1 on the same card: "K1 done" starts it, so the only step between the two is copying this build on
+    if (strncmp(t, "K1 done", 7) == 0) { snprintf(t, cap, "K1B"); }
+#endif
+    for (const Table& tb : kTables)
+        if (strncmp(t, tb.id, strlen(tb.id)) == 0) { gTable = &tb; return true; }
+    return false;   // not a session this build knows
 }
 int nextFrom(const char* t) {
-    if (strstr(t, "done")) return kRunCount;
+    if (strstr(t, "done")) return gTable->count;
     const char* p = strstr(t, "next=");
     return p ? atoi(p + 5) : 0;
 }
@@ -56,28 +83,33 @@ void sessionEarly() {
     if (backupValid()) gPreemptBesideAudio = (RTC->BKP2R & kBitNvic) ? 1U : 0U;
 }
 
+const char* sessionId() { return gTable->id; }
+
 const SessionRun* sessionBegin(int& index, int& count, bool& done) {
     char t[48];
-    count = kRunCount;
     done = false;
     if (!readRunFile(t, sizeof(t))) {   // no session: forget anything a earlier one left
         backupOpen();
         RTC->BKP0R = 0;
         return nullptr;
     }
+    const int kRunCount = gTable->count;
+    count = kRunCount;
     index = nextFrom(t);
     if (index >= kRunCount) {
         if (strstr(t, "running=")) {   // the last run did not finish
             char h[80];
-            const int n = snprintf(h, sizeof(h), "\r\n=== K0 run %d/%d did not finish (hang or power cut): skipped\r\n", kRunCount, kRunCount);
+            const int n = snprintf(h, sizeof(h), "\r\n=== %s run %d/%d did not finish (hang or power cut): skipped\r\n", gTable->id, kRunCount, kRunCount);
             card.append("NEMDIAG.TXT", h, (size_t)n);
-            card.rewriteIfPresent("NEMRUN.TXT", "K0 done\r\n", 9);
+            char d[16];
+            const int dn = snprintf(d, sizeof(d), "%s done\r\n", gTable->id);
+            card.rewriteIfPresent("NEMRUN.TXT", d, (size_t)dn);
         }
         done = true;
         RTC->BKP0R = 0;
         return nullptr;
     }
-    const SessionRun& r = kRuns[index];
+    const SessionRun& r = gTable->runs[index];
     const uint32_t want = (r.mhz == 520 ? kBit520 : 0u) | (r.nvicAlone ? kBitNvic : 0u);
     const uint32_t have = (SystemCoreClock < 535000000u ? kBit520 : 0u) | (gPreemptBesideAudio ? kBitNvic : 0u);
     if (want != have && !(backupValid() && RTC->BKP1R == (uint32_t)index)) {   // once per run: if the restart did not take, play it as it is
@@ -91,11 +123,11 @@ const SessionRun* sessionBegin(int& index, int& count, bool& done) {
     const char* running = strstr(t, "running=");
     if (running) {
         char h[80];
-        const int n = snprintf(h, sizeof(h), "\r\n=== K0 run %d/%d did not finish (hang or power cut): skipped\r\n", atoi(running + 8) + 1, kRunCount);
+        const int n = snprintf(h, sizeof(h), "\r\n=== %s run %d/%d did not finish (hang or power cut): skipped\r\n", gTable->id, atoi(running + 8) + 1, kRunCount);
         card.append("NEMDIAG.TXT", h, (size_t)n);
     }
     char w[40];
-    const int n = snprintf(w, sizeof(w), "K0 next=%d running=%d\r\n", index + 1, index);
+    const int n = snprintf(w, sizeof(w), "%s next=%d running=%d\r\n", gTable->id, index + 1, index);
     card.rewriteIfPresent("NEMRUN.TXT", w, (size_t)n);
     return &r;
 }
@@ -104,12 +136,13 @@ void sessionFinish(int index, const char* block, size_t n) {
     card.append("NEMDIAG.TXT", block, n);
     char t[32];
     const int next = index + 1;
-    const int len = next >= kRunCount ? snprintf(t, sizeof(t), "K0 done\r\n") : snprintf(t, sizeof(t), "K0 next=%d\r\n", next);
+    const int kRunCount = gTable->count;
+    const int len = next >= kRunCount ? snprintf(t, sizeof(t), "%s done\r\n", gTable->id) : snprintf(t, sizeof(t), "%s next=%d\r\n", gTable->id, next);
     card.rewriteIfPresent("NEMRUN.TXT", t, (size_t)len);
     if (next >= kRunCount) {
         RTC->BKP0R = 0;   // the next boot is the build as it is, and shows K0 DONE from the file
     } else {
-        const SessionRun& r = kRuns[next];
+        const SessionRun& r = gTable->runs[next];
         RTC->BKP0R = kMagic;
         RTC->BKP1R = (uint32_t)next;
         RTC->BKP2R = (r.mhz == 520 ? kBit520 : 0u) | (r.nvicAlone ? kBitNvic : 0u);

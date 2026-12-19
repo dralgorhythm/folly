@@ -102,8 +102,14 @@ void FxSection::process(float* const partL[kSounds], float* const partR[kSounds]
 
 void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], const float gain[kSounds], uint32_t sounding, float* outL, float* outR, int n) {
     int live[kSounds], nLive = 0;   // the parts with anything in their buffers: most of the seven are silent at any moment
+    const uint32_t tMix = cyc_ ? cyc_() : 0;
+    uint32_t ampC = 0;
     for (int p = 0; p < kSounds; ++p) {
-        if (amp_[p].running()) amp_[p].process(partL[p], partR[p], n);
+        if (amp_[p].running()) {
+            const uint32_t t0 = cyc_ ? cyc_() : 0;
+            amp_[p].process(partL[p], partR[p], n);
+            if (cyc_) ampC += cyc_() - t0;
+        }
         else if (!((sounding >> p) & 1)) continue;
         live[nLive++] = p;
         // the fader after the amp; the buffers then hold what the part contributes to the mix. A sample that is not a sane number is
@@ -121,6 +127,7 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
         outL[i] = l;
         outR[i] = r;
     }
+    if (cyc_) { cycles_->amp += ampC; cycles_->mix += (cyc_() - tMix) - ampC; }
     for (int e = 0; e < EFFECTS; ++e) {
         bool sending = false;
         for (int p = 0; p < kSounds; ++p) sending = sending || send_[p][e].tgt > 0.0f || !send_[p][e].settled();
@@ -151,6 +158,7 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
             else if (e == REVERB) reverb_.wake();
             else chorus_.wake();
         }
+        const uint32_t tE = cyc_ ? cyc_() : 0;
         int feed[kSounds], nFeed = 0;   // a silent part's send lands at once: nothing is going through it to click
         for (int p = 0, k = 0; p < kSounds; ++p) {
             const bool isLive = k < nLive && live[k] == p;
@@ -190,8 +198,11 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
         const int need = (int)(sr_ * (e == DELAY ? FxDelay::kMaxMs * 0.001f + 1.5f : 1.0f));
         if (fed > kSilent || bad || !(pk <= 1e-5f)) quiet_[e] = 0;
         else if ((quiet_[e] += n) > need) { sleeping_[e] = true; quiet_[e] = 0; }
+        if (cyc_) cycles_->eff[e] += cyc_() - tE;
     }
+    const uint32_t tC = cyc_ ? cyc_() : 0;
     comp_.process(outL, outR, n);
+    if (cyc_) cycles_->comp += cyc_() - tC;
 }
 
 void FxSection::clear() {
