@@ -157,7 +157,7 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
 
 void release(void*) {}   // one-shot: the bands' envelopes end the hit
 
-inline float osc(uint32_t ph, Wave w) {
+inline float osc(uint32_t ph, Wave w) {   // one oscillator in [-1, 1]
     if (w == kSquare) return 1.0f - 2.0f * (float)(ph >> 31);
     const int32_t t = (int32_t)ph;
     return (float)(t ^ (t >> 31)) * (1.0f / 1073741824.0f) - 1.0f;   // |t| / 2^30 - 1: a triangle in [-1, 1)
@@ -178,13 +178,22 @@ void cluster(Voice& v, const Patch& P, float noise, float* buf, int m) {
     const float k0 = v.b[0].decayK, k1 = v.b[1].decayK;
     const float g0 = P.b[0].level * c0.k, g1 = P.b[1].level * c1.k;   // the SVF's band output has gain Q at the cutoff: back to unity
     for (int j = 0; j < m; ++j) {
-        float o[N];
-        for (int i = 0; i < N; ++i) { ph[i] += inc[i]; o[i] = osc(ph[i], W); }
-        float sum = 0.0f, prod = 0.0f;
-        for (int i = 0; i < N; ++i) sum += o[i];
-        for (int i = 0; i + 1 < N; i += 2) prod += o[i] * o[i + 1];
-        float x = sum * invN;
-        x += ring * (prod * invPairs - x);
+        float x, rx;
+        for (int i = 0; i < N; ++i) ph[i] += inc[i];
+        if (W == kSquare) {   // a square is its top bit, and a ring-modulated pair of squares is their XOR: count bits, convert once
+            uint32_t hi = 0, ringHi = 0;
+            for (int i = 0; i < N; ++i) hi += ph[i] >> 31;
+            for (int i = 0; i + 1 < N; i += 2) ringHi += (ph[i] ^ ph[i + 1]) >> 31;
+            x = 1.0f - 2.0f * invN * (float)hi;
+            rx = 1.0f - 2.0f * invPairs * (float)ringHi;
+        } else {
+            float o[N], sum = 0.0f, prod = 0.0f;
+            for (int i = 0; i < N; ++i) { o[i] = osc(ph[i], W); sum += o[i]; }
+            for (int i = 0; i + 1 < N; i += 2) prod += o[i] * o[i + 1];
+            x = sum * invN;
+            rx = prod * invPairs;
+        }
+        x += ring * (rx - x);
         x += noise * (dsp::white(rng) - x);
         if (hpOn) x = hp.tick(x, P.hp, 2);
         buf[j] = g0 * e0 * f0.tick(x, c0, 1) + g1 * e1 * f1.tick(x, c1, 1);
@@ -252,7 +261,8 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
 }
 
 // Voice units (1 u = one plain lean voice, 145 host instructions per voice-sample). Fitted to bench/engine_cost under callgrind, render only
-// (2026-12-19, host estimate: closed hat 0.95, open hat and cymbal 0.93, bell 0.87, cowbell 0.56 u), counting every band as if it sounded the whole
+// (2026-12-19, host estimate: closed hat 0.87, cymbal 0.84, bell 0.88, cowbell 0.55 u; the M7 under QEMU counts 5,344 instructions per
+// 32-frame block for the 808 cluster, about the plain voice's 5,295), counting every band as if it sounded the whole
 // hit, so it is an upper bound. No board ratio yet (K3).
 float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);

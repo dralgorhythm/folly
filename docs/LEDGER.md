@@ -66,6 +66,7 @@ numbers (the ARM job's apt toolchain on ubuntu-latest); another arm-none-eabi-gc
 | fx.amp | 24987 | FxAmp, crunch, drive 0.5 |
 | lean.voice1 | 5086 | lean::Part, the default sound, one note |
 | lean.voices5 | 25162 | lean::Part, the default sound, five notes |
+| engine.metal | 5344 | Metal engine, CYMBAL (the 808 cluster, both bands, high-pass), one lane re-struck every 8 blocks (local 13.2 count; CI's may differ a few %) |
 
 ## CI cost
 
@@ -85,4 +86,4 @@ Voice units (1 u = one plain lean voice, 249 cycles/sample at 550 MHz on the boa
 |---|---|---|---|
 | Drum engine (S10, #196) | 0.62 to 0.91 u per voice (kick 0.62, tom 0.69, clap 0.79, snare 0.91); `cost()` 0.78 to 1.06 as an upper bound | host estimate, no board ratio yet | callgrind Ir per voice-sample against `lean_bench -1`, `bench/engine_cost.cpp` |
 | COLOUR stage (S10, #196) | 0 neutral; filter 0.44, drive 0.15, bits 0.11, rate 0.13; filter + env + drive about 0.5 u per busy lane (ten busy lanes is up to about 5 to 6 u) | host estimate, no board ratio yet | host ns against the lean voice, `bench/engine_cost.cpp` |
-| Metal engine (S11, #132) | 0.56 to 0.95 u per voice (cowbell 0.56, bell 0.87, open hat and cymbal 0.93, closed hat 0.95); `cost()` 0.70 to 1.06 as an upper bound | host estimate, no board ratio yet | callgrind Ir of `render` per voice-sample against `lean_bench -1` (145 Ir = 1 u), `bench/engine_cost.cpp` |
+| Metal engine (S11, #132) | 0.55 to 0.88 u per voice on the host (cowbell 0.55, cymbal 0.84, closed hat 0.87, bell 0.88); about 1.0 u by M7 instructions (`engine.metal` 5,344 per block against `lean.voice1` 5,295); `cost()` 0.70 to 1.06 as an upper bound | host and QEMU estimates, no board ratio yet | callgrind Ir of `render` per voice-sample against `lean_bench -1` (145 Ir = 1 u), `bench/engine_cost.cpp`; Kernels row above |
