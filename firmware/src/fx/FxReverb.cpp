@@ -11,9 +11,9 @@ void FxReverb::prepare(float sr) {
     sr_ = sr;
 #if FX_HALF_RATE
     const float coreSr = sr * 0.5f;   // everything in the core is in ms or Hz, so only the sample counts change
-    dec_.reset();
-    upL_.reset();
-    upR_.reset();
+    dec_.prepare();
+    upL_.prepare();
+    upR_.prepare();
     wl_ = wr_ = 0.0f;
 #else
     const float coreSr = sr;
@@ -68,19 +68,29 @@ void FxReverb::wake() {
 }
 
 float FxReverb::process(const float* inL, const float* inR, float* outL, float* outR, int n) {
+    // no dip under way and every smoother landed: the return, the dip's gain and the width are one number each for the block (what next()
+    // would return every sample: Smooth::held), and the per-sample bookkeeping of the dip is skipped. Bit for bit the slow path.
+    const bool steady = duck_ == 0 && duckG_.tgt == 1.0f && duckG_.held() && ret_.held() && width_.held();
     float peak = 0.0f;
     for (int i = 0; i < n; ++i) {
-        if (duck_ > 0) {
-            // the first half of the dip fades the return out; at the bottom the lines move; the second half fades back in
-            const int total = (int)(kDuckMs * 0.001f * sr_);
-            duckG_.set(duck_ > total / 2 ? 0.0f : 1.0f);
-            if (duck_ == total / 2) applyLines();
-            --duck_;
-            if (duck_ == 0 && fabsf(size_ - appliedSize_) > 0.004f) duck_ = total;   // moved again meanwhile: another dip
+        float g, wd;
+        if (steady) {
+            g = ret_.cur * duckG_.cur;
+            wd = width_.cur;
         } else {
-            duckG_.set(1.0f);
+            if (duck_ > 0) {
+                // the first half of the dip fades the return out; at the bottom the lines move; the second half fades back in
+                const int total = (int)(kDuckMs * 0.001f * sr_);
+                duckG_.set(duck_ > total / 2 ? 0.0f : 1.0f);
+                if (duck_ == total / 2) applyLines();
+                --duck_;
+                if (duck_ == 0 && fabsf(size_ - appliedSize_) > 0.004f) duck_ = total;   // moved again meanwhile: another dip
+            } else {
+                duckG_.set(1.0f);
+            }
+            g = ret_.next() * duckG_.next();
+            wd = 0.0f;   // (stepped after the core, below)
         }
-        const float g = ret_.next() * duckG_.next();
 #if FX_HALF_RATE
         float down;
         const bool fresh = dec_.push(0.5f * (inL[i] + inR[i]), down);
@@ -94,13 +104,12 @@ float FxReverb::process(const float* inL, const float* inR, float* outL, float* 
         const nemesis::dsp::ReverbCore::Stereo w = core_.processSample(0.5f * (inL[i] + inR[i]));
         const float wL = w.l, wR = w.r;
 #endif
-        const float m = 0.5f * (wL + wR), s = 0.5f * (wL - wR) * width_.next();
+        if (!steady) wd = width_.next();
+        const float m = 0.5f * (wL + wR), s = 0.5f * (wL - wR) * wd;
         const float a0 = m + s, b0 = m - s;   // (the tail detector looks before the return and the dip)
         outL[i] = a0 * g;
         outR[i] = b0 * g;
-        const float x = a0 < 0 ? -a0 : a0, y = b0 < 0 ? -b0 : b0;
-        if (x > peak) peak = x;
-        if (y > peak) peak = y;
+        peak = fmaxf(peak, fmaxf(fabsf(a0), fabsf(b0)));   // (VMAXNM: a NaN is passed over, as a compare was)
     }
     return peak;
 }
@@ -108,9 +117,9 @@ float FxReverb::process(const float* inL, const float* inR, float* outL, float* 
 void FxReverb::reset() {
     core_.reset();
 #if FX_HALF_RATE
-    dec_.reset();
-    upL_.reset();
-    upR_.reset();
+    dec_.prepare();
+    upL_.prepare();
+    upR_.prepare();
     wl_ = wr_ = 0.0f;
 #endif
     ret_.cur = 0.0f;
