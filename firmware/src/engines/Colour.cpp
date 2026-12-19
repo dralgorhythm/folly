@@ -12,9 +12,10 @@ using lean::kCtl;
 const ParamDef kParamDefs[kParams] = {
     {"FILTER", -1000, 1000, 0}, {"RESO", 0, 1000, 0}, {"ENV", -1000, 1000, 0}, {"DRIVE", 0, 1000, 0},
     {"LEVEL", -600, 60, 0}, {"PAN", -1000, 1000, 0}, {"REVERB", 0, 1000, 0}, {"DELAY", 0, 1000, 0},
-    {"ENV DECAY", 10, 2000, 200},
+    {"ENV DECAY", 10, 2000, 200}, {"BITS", 0, 1000, 0}, {"RATE", 0, 1000, 0},
 };
 const PageDef kPage = {"COLOUR", {FILTER, RESO, ENV, DRIVE, LEVEL, PAN, REVERB, DELAY}};
+const PageDef kDeepPage = {"COLOUR+", {ENV_DECAY, BITS, RATE, kNoParam, kNoParam, kNoParam, kNoParam, kNoParam}};
 
 namespace {
 constexpr int16_t kDeadZone = 10;   // FILTER within +-10 of the centre is off: an endless encoder needs somewhere to rest
@@ -24,17 +25,21 @@ inline float flush(float x) { return fabsf(x) < 1e-20f ? 0.0f : x; }
 void compile(const int16_t* v, float sr, Patch& p) {
     memset(&p, 0, sizeof p);
     const int f = v[FILTER];
-    p.filterOn = f < -kDeadZone || f > kDeadZone;
+    const bool filterOn = f < -kDeadZone || f > kDeadZone;
     p.mode = f < 0 ? 0 : 2;
     p.cutoffHz = f < 0 ? 20000.0f * powf(2.0f, 10.0f * (float)f * 0.001f) : 20.0f * powf(2.0f, 10.0f * (float)f * 0.001f);
     p.q = 0.7071f * powf(2.0f, 4.0f * (float)v[RESO] * 0.001f);
-    p.envOct = p.filterOn ? 5.0f * (float)v[ENV] * 0.001f : 0.0f;
+    p.envOct = filterOn ? 5.0f * (float)v[ENV] * 0.001f : 0.0f;
     p.envK = expf(-6.9f * (float)kCtl / ((float)v[ENV_DECAY] * 0.001f * sr));   // per control block, -60 dB over ENV DECAY
     const float d = (float)v[DRIVE] * 0.001f;
-    p.driveOn = d > 0.0f;
     p.driveG = 1.0f + 9.0f * d;
     p.driveMix = d * 4.0f > 1.0f ? 1.0f : d * 4.0f;   // fades the clipper in over the first quarter of the knob: no jump off zero
-    p.dsp = p.filterOn || p.driveOn;
+    const float bits = 16.0f - 14.0f * (float)v[BITS] * 0.001f;
+    p.bitScale = powf(2.0f, bits - 1.0f);
+    p.bitInv = 1.0f / p.bitScale;
+    p.rate = powf(2.0f, -6.0f * (float)v[RATE] * 0.001f);
+    p.parts = (uint8_t)((filterOn ? kFilter : 0) | (filterOn && p.envOct != 0.0f ? kFilterEnv : 0) | (d > 0.0f ? kDrive : 0) |
+                        (v[BITS] > 0 ? kBits : 0) | (v[RATE] > 0 ? kRate : 0));
     const float g = v[LEVEL] <= -600 ? 0.0f : powf(10.0f, (float)v[LEVEL] * 0.005f);
     const float pan = (float)v[PAN] * 0.001f;
     p.gainL = g * (pan > 0.0f ? 1.0f - pan : 1.0f);
@@ -43,17 +48,22 @@ void compile(const int16_t* v, float sr, Patch& p) {
     p.sendDelay = (float)v[DELAY] * 0.001f;
 }
 
-float cost(const Patch& p) { return (p.filterOn ? 0.35f : 0.0f) + (p.driveOn ? 0.15f : 0.0f); }
+float cost(const Patch& p) {
+    return (p.parts & kFilter ? 0.30f : 0.0f) + (p.parts & kFilterEnv ? 0.05f : 0.0f) + (p.parts & kDrive ? 0.15f : 0.0f) +
+           (p.parts & kBits ? 0.10f : 0.0f) + (p.parts & kRate ? 0.10f : 0.0f);
+}
 
 void shed(Patch& p, uint16_t mask) {
-    if (!(mask & 1u)) return;
-    p.filterOn = p.driveOn = p.dsp = 0;
+    if (mask & kShedBits) p.parts &= (uint8_t)~kBits;
+    if (mask & kShedRate) p.parts &= (uint8_t)~kRate;
+    if (mask & kShedDrive) p.parts &= (uint8_t)~kDrive;
+    if (mask & kShedFilterQuality) p.parts &= (uint8_t)~kFilterEnv;
 }
 
 void reset(State& s) { s = State{}; }
 
 void hit(State& s, const Patch& p, float vel) {
-    if (p.envOct == 0.0f) return;
+    if (!(p.parts & kFilterEnv)) return;
     s.env = vel;
     s.ctl = 0;   // new coefficients on the next sample
 }
@@ -62,41 +72,64 @@ namespace {
 inline float drive(float x, const Patch& p) {
     return x + p.driveMix * (1.5f * lean::softClip(p.driveG * x) - x);   // 1.5 softClip(g x): full scale stays full scale, quiet parts come up
 }
+inline float crush(float x, const Patch& p) { return (float)lean::floorInt(x * p.bitScale + 0.5f) * p.bitInv; }
+
+// One loop per combination of parts: a part that is off has no instruction in it.
+template <int P, bool Stereo>
+void run(State& s, const Patch& p, const float* inL, const float* inR, float* outL, float* outR, int m) {
+    lean::Svf fl = s.fl, fr = s.fr;
+    float hl = s.holdL, hr = s.holdR, ph = s.ph;
+    for (int j = 0; j < m; ++j) {
+        float x = inL[j], y = Stereo ? inR[j] : 0.0f;
+        if (P & kFilter) { x = fl.tick(x, s.c, p.mode); if (Stereo) y = fr.tick(y, s.c, p.mode); }
+        if (P & kDrive) { x = drive(x, p); if (Stereo) y = drive(y, p); }
+        if (P & kBits) { x = crush(x, p); if (Stereo) y = crush(y, p); }
+        if (P & kRate) {
+            ph += p.rate;
+            if (ph >= 1.0f) { ph -= 1.0f; hl = x; hr = y; }
+            x = hl; if (Stereo) y = hr;
+        }
+        outL[j] += x * p.gainL;
+        outR[j] += (Stereo ? y : x) * p.gainR;
+    }
+    s.fl = fl; s.fr = fr; s.holdL = hl; s.holdR = hr; s.ph = ph;
+}
+template <int P>
+void runEither(State& s, const Patch& p, const float* inL, const float* inR, float* outL, float* outR, int m) {
+    if (inR) run<P, true>(s, p, inL, inR, outL, outR, m);
+    else run<P, false>(s, p, inL, inR, outL, outR, m);
+}
+using RunFn = void (*)(State&, const Patch&, const float*, const float*, float*, float*, int);
+constexpr RunFn kRun[16] = {
+    runEither<0>,  runEither<1>,  runEither<2>,  runEither<3>,  runEither<4>,  runEither<5>,  runEither<6>,  runEither<7>,
+    runEither<8>,  runEither<9>,  runEither<10>, runEither<11>, runEither<12>, runEither<13>, runEither<14>, runEither<15>,
+};
+static_assert(sizeof kRun / sizeof kRun[0] == (kFilter | kDrive | kBits | kRate) + 1, "one loop per combination of the four parts");
 }  // namespace
 
 void process(State& s, const Patch& p, float sr, const float* inL, const float* inR, float* outL, float* outR, int n) {
-    if (!p.dsp) {   // neutral but for gain and pan
+    const int parts = p.parts & (kFilter | kDrive | kBits | kRate);
+    if (!parts) {   // neutral but for gain and pan
         if (inR) for (int i = 0; i < n; ++i) { outL[i] += inL[i] * p.gainL; outR[i] += inR[i] * p.gainR; }
         else for (int i = 0; i < n; ++i) { const float x = inL[i]; outL[i] += x * p.gainL; outR[i] += x * p.gainR; }
         return;
     }
+    const RunFn fn = kRun[parts];
     int i = 0;
     while (i < n) {
         if (s.ctl <= 0) {
-            if (p.filterOn) {
-                const float hz = p.envOct != 0.0f ? p.cutoffHz * lean::fastExp2(p.envOct * s.env) : p.cutoffHz;
+            if (parts & kFilter) {
+                const float hz = (p.parts & kFilterEnv) ? p.cutoffHz * lean::fastExp2(p.envOct * s.env) : p.cutoffHz;
                 s.c = lean::svfCoef(hz, p.q, sr);
                 s.env *= p.envK;
                 if (s.env < 1e-4f) s.env = 0.0f;
+                s.fl.ic1 = flush(s.fl.ic1); s.fl.ic2 = flush(s.fl.ic2);
+                s.fr.ic1 = flush(s.fr.ic1); s.fr.ic2 = flush(s.fr.ic2);
             }
-            s.fl.ic1 = flush(s.fl.ic1); s.fl.ic2 = flush(s.fl.ic2);
-            s.fr.ic1 = flush(s.fr.ic1); s.fr.ic2 = flush(s.fr.ic2);
             s.ctl = kCtl;
         }
         const int m = n - i < s.ctl ? n - i : s.ctl;
-        for (int j = i; j < i + m; ++j) {
-            float x = inL[j];
-            if (p.filterOn) x = s.fl.tick(x, s.c, p.mode);
-            if (p.driveOn) x = drive(x, p);
-            if (inR) {
-                float y = inR[j];
-                if (p.filterOn) y = s.fr.tick(y, s.c, p.mode);
-                if (p.driveOn) y = drive(y, p);
-                outL[j] += x * p.gainL; outR[j] += y * p.gainR;
-            } else {
-                outL[j] += x * p.gainL; outR[j] += x * p.gainR;
-            }
-        }
+        fn(s, p, inL + i, inR ? inR + i : nullptr, outL + i, outR + i, m);
         s.ctl -= m;
         i += m;
     }

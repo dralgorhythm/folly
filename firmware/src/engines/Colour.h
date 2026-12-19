@@ -12,18 +12,28 @@ namespace engines {
 namespace colour {
 
 // Append-only, as every parameter table.
-enum Param : uint8_t { FILTER, RESO, ENV, DRIVE, LEVEL, PAN, REVERB, DELAY, ENV_DECAY, kParams };
+enum Param : uint8_t { FILTER, RESO, ENV, DRIVE, LEVEL, PAN, REVERB, DELAY, ENV_DECAY, BITS, RATE, kParams };
 // FILTER -1000..1000: below 0 a low pass closing toward 20 Hz, above 0 a high pass opening toward 20 kHz, 0 off (one knob, a DJ filter).
 // RESO 0..1000 (Q 0.7..11). ENV -1000..1000 (+-5 octaves of cutoff at full velocity). DRIVE 0..1000. LEVEL in 0.1 dB, -600 (mute)..+60.
-// PAN -1000..1000 (balance: the centre is unity on both sides, so a neutral stage is exact). REVERB, DELAY 0..1000. ENV_DECAY ms (deeper tab).
+// PAN -1000..1000 (balance: the centre is unity on both sides, so a neutral stage is exact). REVERB, DELAY 0..1000.
+// Deeper tab: ENV_DECAY ms; BITS 0 off..1000 (16 down to 2 bits); RATE 0 off..1000 (sample and hold down to 1/64 of the rate).
 extern const ParamDef kParamDefs[kParams];
-extern const PageDef kPage;
+extern const PageDef kPage;      // the eight on the COLOUR key
+extern const PageDef kDeepPage;  // ENV DECAY, BITS, RATE
+
+// The parts, each bypassed on its own when neutral (design L7 cost rule): a neutral part has no code in the loop that runs.
+enum Part : uint8_t { kFilter = 1, kDrive = 2, kBits = 4, kRate = 8, kFilterEnv = 16 };
+// shed() rungs, in the order the governor takes them (bit i of the mask = rung i): bits, rate, drive, then filter quality (the envelope stops
+// moving the cutoff). Voices are shed last, by the engines; COLOUR never drops a note.
+enum Rung : uint16_t { kShedBits = 1, kShedRate = 2, kShedDrive = 4, kShedFilterQuality = 8 };
 
 struct Patch {
-    uint8_t filterOn, mode;      // mode: 0 low pass, 2 high pass (lean::Svf)
-    uint8_t driveOn, dsp;        // dsp: the filter or the drive runs (else: gain only)
+    uint8_t parts;               // Part bits that run
+    uint8_t mode;                // 0 low pass, 2 high pass (lean::Svf)
     float cutoffHz, q, envOct, envK;
     float driveG, driveMix;
+    float bitScale, bitInv;
+    float rate;                  // held samples per sample (0..1]
     float gainL, gainR;
     float sendReverb, sendDelay;
 };
@@ -31,15 +41,16 @@ struct State {
     lean::Svf fl, fr;
     lean::SvfCoef c;
     float env;
+    float holdL, holdR, ph;
     int32_t ctl;
 };
 
 void compile(const int16_t* v, float sampleRate, Patch& p);
-inline bool neutral(const Patch& p) { return !p.dsp && p.gainL == 1.0f && p.gainR == 1.0f; }
-// Lane units for the governor and the meter (1 u = one plain lean voice): 0 when neutral. From bench/engine_cost under callgrind
-// (2026-12-19, host estimate): busy (filter + envelope + drive) about 0.4 to 0.6 u per lane.
+inline bool neutral(const Patch& p) { return !p.parts && p.gainL == 1.0f && p.gainR == 1.0f; }
+// Lane units for the governor and the meter (1 u = one plain lean voice): 0 for each neutral part. From bench/engine_cost under callgrind
+// (2026-12-19, host estimate, 14 ns = 1 u): filter 0.44, drive 0.15, bits 0.11, rate 0.13; filter + envelope + drive about 0.5 u per lane.
 float cost(const Patch& p);
-// Rung 0 (bit 0): gain and pan only, the filter and the drive off. The host re-applies its mask after every compile().
+// Takes the rungs in `mask` (Rung bits). The host re-applies its mask after every compile().
 void shed(Patch& p, uint16_t mask);
 void reset(State& s);
 void hit(State& s, const Patch& p, float vel);   // the lane's latest hit restarts the filter envelope

@@ -43,10 +43,15 @@ int main(int argc, char** argv) {
         std::printf("%-6s %10.2f %10.2f %8.2f %12.3f\n", drum::kPresets[p].name, ns / vs, vs / kSr, drum::kDesc.cost(L.patch), peak);
     }
     // COLOUR: neutral (gain only) and busy (filter + envelope + drive), per lane-sample, mono in, stereo out
-    for (int busy = 0; busy < 2; ++busy) {
+    const char* kinds[] = {"neutral", "filter", "drive", "bits", "rate", "busy"};
+    for (int busy = 0; busy < 6; ++busy) {
         int16_t v[colour::kParams];
         colourDefaults(v);
-        if (busy) { v[colour::FILTER] = -300; v[colour::RESO] = 500; v[colour::ENV] = 600; v[colour::DRIVE] = 400; v[colour::PAN] = 300; }
+        if (busy == 1) { v[colour::FILTER] = -300; v[colour::RESO] = 500; v[colour::ENV] = 600; }
+        if (busy == 2) v[colour::DRIVE] = 400;
+        if (busy == 3) v[colour::BITS] = 500;
+        if (busy == 4) v[colour::RATE] = 500;
+        if (busy == 5) { v[colour::FILTER] = -300; v[colour::RESO] = 500; v[colour::ENV] = 600; v[colour::DRIVE] = 400; v[colour::PAN] = 300; }
         colour::Patch cp; colour::State cs;
         colour::compile(v, kSr, cp);
         colour::reset(cs);
@@ -59,7 +64,7 @@ int main(int argc, char** argv) {
             colour::process(cs, cp, kSr, in.data(), nullptr, l.data(), r.data(), 32);
             ns += std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now() - a).count();
         }
-        std::printf("COLOUR %-7s %6.2f ns per lane-sample\n", busy ? "busy" : "neutral", ns / ((double)blocks * 32));
+        std::printf("COLOUR %-7s %6.2f ns per lane-sample  cost() %.2f u\n", kinds[busy], ns / ((double)blocks * 32), colour::cost(cp));
     }
     if (argc > 2) {   // the audition: two bars of a groove, then each preset alone, stereo, through COLOUR
         const int bar = 16 * step, n = bar * 4;

@@ -454,25 +454,51 @@ static void testColour() {
     CHECK(allClean(l));
     CHECK(peakOf(l) < 4.0);
     const colour::Patch pd = run({{colour::DRIVE, 1000}}, l, r);
-    CHECK(pd.dsp && allClean(l) && peakOf(l) <= 1.0 + 1e-6);
+    CHECK(pd.parts == colour::kDrive && allClean(l) && peakOf(l) <= 1.0 + 1e-6);
     run({{colour::PAN, 1000}}, l, r);
     CHECK(peakOf(l) == 0.0 && peakOf(r) > 0.1);
     const colour::Patch pm = run({{colour::LEVEL, -600}}, l, r);
     CHECK(pm.gainL == 0.0f && peakOf(l) == 0.0);
     const colour::Patch ps = run({{colour::REVERB, 500}, {colour::DELAY, 250}}, l, r);
-    CHECK(ps.sendReverb == 0.5f && ps.sendDelay == 0.25f && !ps.dsp);
+    CHECK(ps.sendReverb == 0.5f && ps.sendDelay == 0.25f && !ps.parts);
     CHECK(colour::cost(ps) == 0.0f);   // neutral (sends are the bus's) costs nothing
-    {   // busy costs, and shedding rung 0 brings it back to gain only
-        int16_t v[colour::kParams];
-        for (int i = 0; i < colour::kParams; ++i) v[i] = colour::kParamDefs[i].def;
-        v[colour::FILTER] = -300; v[colour::DRIVE] = 500;
-        colour::Patch p;
-        colour::compile(v, kSr, p);
-        CHECK_IN(colour::cost(p), 0.4, 0.6, "COLOUR busy units");
-        colour::shed(p, 0);
-        CHECK(p.dsp);
-        colour::shed(p, 1);
-        CHECK(!p.dsp && colour::cost(p) == 0.0f);
+    // Each part bypasses on its own when neutral: setting one knob turns on exactly that part, and only it costs.
+    {
+        struct One { int param; int16_t value; uint8_t part; };
+        const One ones[] = {{colour::FILTER, -300, colour::kFilter}, {colour::DRIVE, 500, colour::kDrive}, {colour::BITS, 500, colour::kBits},
+                            {colour::RATE, 500, colour::kRate}, {colour::RESO, 800, 0}, {colour::ENV, 800, 0}, {colour::LEVEL, -60, 0},
+                            {colour::PAN, 400, 0}, {colour::REVERB, 400, 0}, {colour::DELAY, 400, 0}};
+        for (const One& o : ones) {
+            std::vector<float> ol, orr;
+            const colour::Patch p = run({{o.param, o.value}}, ol, orr);
+            CHECK(p.parts == o.part);   // RESO and ENV alone do nothing: they only shape a running filter
+            CHECK((colour::cost(p) > 0.0f) == (o.part != 0));
+            CHECK(allClean(ol) && allClean(orr));
+        }
+        // a neutral part has no code in the loop that runs (one loop per combination of parts): with the others on, it changes no sample
+        std::vector<float> a, b, ar, br;
+        run({{colour::FILTER, -300}, {colour::DRIVE, 500}, {colour::RATE, 300}}, a, ar);
+        run({{colour::FILTER, -300}, {colour::DRIVE, 500}, {colour::RATE, 300}, {colour::BITS, 0}}, b, br);
+        CHECK(std::memcmp(a.data(), b.data(), a.size() * sizeof(float)) == 0);
+    }
+    // shed() takes bits, then rate, then drive, then filter quality; the filter itself and every note stay
+    {
+        std::vector<float> ol, orr;
+        colour::Patch p = run({{colour::FILTER, -300}, {colour::ENV, 600}, {colour::DRIVE, 500}, {colour::BITS, 500}, {colour::RATE, 500}}, ol, orr);
+        const uint8_t order[] = {colour::kBits, colour::kRate, colour::kDrive, colour::kFilterEnv};
+        uint16_t mask = 0;
+        float prev = colour::cost(p);
+        CHECK_IN(prev, 0.4, 0.8, "COLOUR all parts units");
+        for (int r = 0; r < 4; ++r) {
+            const uint8_t before = p.parts;
+            mask |= (uint16_t)(1u << r);
+            colour::shed(p, mask);
+            CHECK((uint8_t)(before & ~p.parts) == order[r]);   // exactly the next part in the order, nothing else
+            CHECK(colour::cost(p) < prev);
+            prev = colour::cost(p);
+        }
+        CHECK(p.parts == colour::kFilter);
+        CHECK(p.gainL > 0.0f && p.gainR > 0.0f);
     }
     // a dead filter's tail decays to zero, not to denormals
     {

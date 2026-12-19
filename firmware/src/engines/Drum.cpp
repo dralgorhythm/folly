@@ -63,7 +63,10 @@ static_assert(sizeof(Voice) <= (size_t)cap::kVoiceBytes, "Drum voice over the ca
 
 inline uint32_t xorshift(uint32_t& s) { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return s; }
 inline float white(uint32_t& s) { return (float)(int32_t)xorshift(s) * (1.0f / 2147483648.0f); }   // [-1, 1)
-inline uint32_t laneSeed(uint8_t lane, int layer) {   // per-lane noise, the same on every hit of that lane
+// Per-lane noise, the same on every hit of that lane (the default: Jordan 2026-12-19 wants analog-style per-hit variation as a later option
+// across engines). The hook for it is here and in start(): mix ev.tick into the seed and draw small offsets for pitch, level and decay from
+// it; with the option off nothing changes, so the goldens hold.
+inline uint32_t laneSeed(uint8_t lane, int layer) {
     uint32_t h = (uint32_t)(lane + 1) * 0x9E3779B9u + (uint32_t)layer * 0x85EBCA6Bu;
     h ^= h >> 16; h *= 0x7FEB352Du; h ^= h >> 15;
     return h ? h : 1u;
