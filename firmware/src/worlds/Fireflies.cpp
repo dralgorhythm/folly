@@ -145,7 +145,7 @@ void tick(void* p, const WorldIn& in, WorldOut& out) {
             out.hits[out.n++] = WorldHit{(uint8_t)(in.tick % cap::kTicksPerStep), (uint8_t)i,
                                          (uint8_t)(60 + (swarmR * 67 >> 15)),                 // brighter as the swarm agrees
                                          clamp7(64 + (signedTurn(clock) >> 25)),              // 64 on the beat, above = late
-                                         (uint8_t)(i * 4 / n)};
+                                         (uint8_t)(i * cap::kRanks / n)};
         if (in.mischief) {
             const uint32_t r = core::rnd(in.seed, (uint8_t)i, in.tick, kPurposeMischief);
             if ((r & 0xFFFF) < in.mischief * kMischiefScale) {

@@ -225,13 +225,13 @@ static void testCycleLoops() {
 static void testEnergySubset() {
     for (int p = 0; p < fireflies::kPresets; ++p) {
         const Run r = run(preset(p), kSeeds[1], bounds::kBars);
-        int ranks[4] = {};
-        for (const groove::Hit& h : r.hits) ranks[h.rank < 4 ? h.rank : 3]++;
-        for (int e = 0; e < 3; ++e)
+        int ranks[cap::kRanks] = {};
+        for (const groove::Hit& h : r.hits) ranks[h.rank < cap::kRanks ? h.rank : cap::kRanks - 1]++;
+        for (int e = 0; e + 1 < cap::kRanks; ++e)
             for (const groove::Hit& h : r.hits)
                 if (worlds::sounds(h.rank, (uint8_t)e)) CHECK(worlds::sounds(h.rank, (uint8_t)(e + 1)), "Energy %d hit missing at %d", e, e + 1);
-        for (int k = 0; k < 4; ++k) CHECK(ranks[k] > 0, "%s: no hits of rank %d", fireflies::kPreset[p].name, k);
-        for (const groove::Hit& h : r.hits) CHECK(h.rank == h.channel * 4 / bounds::kCount, "rank is not the firefly index");
+        for (int k = 0; k < cap::kRanks; ++k) CHECK(ranks[k] > 0, "%s: no hits of rank %d", fireflies::kPreset[p].name, k);
+        for (const groove::Hit& h : r.hits) CHECK(h.rank == h.channel * cap::kRanks / bounds::kCount, "rank is not the firefly index");
     }
 }
 
