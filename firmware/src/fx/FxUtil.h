@@ -43,7 +43,8 @@ inline float lpCoef(float hz, float sr) {
 // ---- half-rate processing (FX_HALF_RATE): a 31-tap Kaiser halfband (flat to 8 kHz at 44.1 kHz, -0.5 dB at 9, -6 dB at the new Nyquist 11.025, -24 dB at 13, -83 dB at 16) to go
 // down to half the rate and come back up, so a reverb or delay core runs half as often. Latency 15 samples each way at the full rate (0.68 ms in all). Streaming: call push()
 // once per full-rate sample; the decimator says when a half-rate sample is ready, the interpolator is told when a new one arrives.
-constexpr float kHalfBandOdd[8] = {0.31304553f, -0.09122481f, 0.04153670f, -0.01922764f, 0.00802032f, -0.00273444f, 0.00064225f, -0.00004963f};
+constexpr int kHalfBandTaps = 8;   // the odd taps on each side of the centre (31 in all, every even one but the centre is zero)
+constexpr float kHalfBandOdd[kHalfBandTaps] = {0.31304553f, -0.09122481f, 0.04153670f, -0.01922764f, 0.00802032f, -0.00273444f, 0.00064225f, -0.00004963f};
 
 // The rings are written twice, at w and w + 32, so the filter reads one straight run of 32 with no wrap (a fixed offset per tap). The
 // arithmetic, and its order, is the masked ring's: the output is bit for bit the same. The doubled rings live on the heap (SDRAM on the
@@ -76,7 +77,7 @@ struct Decim2 {
         if (!phase) return false;   // (the first of each pair only stores)
         float a = 0.5f * c[0];
 #pragma GCC unroll 8   // (-O2 keeps the loop otherwise: a tap is then 4 instructions on the M7, not 7)
-        for (int j = 0; j < 8; ++j) a = halfBandTap(kHalfBandOdd[j], c[2 * j + 1] + c[-2 * j - 1], a);
+        for (int j = 0; j < kHalfBandTaps; ++j) a = halfBandTap(kHalfBandOdd[j], c[2 * j + 1] + c[-2 * j - 1], a);
         out = a;
         return true;
     }
@@ -98,7 +99,7 @@ struct Interp2 {
         if (!fresh) return c[0];   // the centre is a stuffed-in sample: the filter reduces to a copy of it (2 x h[0] = 1)
         float a = 0.0f;
 #pragma GCC unroll 8
-        for (int j = 0; j < 8; ++j) a = halfBandTap(kHalfBandOdd[j], c[2 * j + 1] + c[-2 * j - 1], a);
+        for (int j = 0; j < kHalfBandTaps; ++j) a = halfBandTap(kHalfBandOdd[j], c[2 * j + 1] + c[-2 * j - 1], a);
         return 2.0f * a;
     }
 };
