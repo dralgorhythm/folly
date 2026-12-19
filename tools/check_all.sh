@@ -82,6 +82,11 @@ if [ $quick = 0 ]; then
     runt 2 node web/test/sysex.mjs
     runt 2 node web/test/link.mjs
     runt 3 node web/test/preset-edit.mjs
+    if command -v emcmake >/dev/null; then   # the play-through in WASM against the host's hit-list goldens (tests/play)
+        [ -d build-play ] || run emcmake cmake -S tests/play -B build-play >/dev/null
+        runf "error" cmake --build build-play --target play_run -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
+        runt 4 node web/test/play.mjs build-play/play_run.js
+    else skip "no emcmake (Emscripten) for the WASM play-through (tests/play)"; fi
     [ -d build-web ] && run cmake --build build-web -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"   # (else these test the last engine built, not this code)
     if [ -f web/www/drumboy.wasm ]; then
         [ -f web/www/data/prs.bin ] || runf "." python3 web/tools/make_data.py   # (a fresh clone has no data/: the simulated device starts from it)

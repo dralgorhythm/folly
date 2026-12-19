@@ -1,0 +1,28 @@
+# A stand-in for DEMO V0 (demo-plan.md section 3, issue #175) until the demo deputy's script lands: today's DEMO with the v0 gestures.
+# Lanes 2 and 3 start muted and come in; one knob twist and its manual return; FILL held through bar 15; pattern 2 queued for bar 17.
+project 0
+seed 7
+bars 32
+1.1.0 key Down tap         # lane 2
+1.1.0 key Mute tap
+1.1.0 key Down tap         # lane 3
+1.1.0 key Mute tap
+1.1.0 key Up tap           # back to lane 2
+1.1.0 key Up tap           # lane 1
+1.1.0 key Play tap
+1.2.0 shot opening
+5.1.0 key Down tap         # lane 2 comes in
+5.1.0 key Mute tap
+7.1.0 key Down tap         # lane 3 comes in
+7.1.0 key Mute tap
+9.1.0 turn 0 5             # a twist
+9.3.0 shot twisted
+11.1.0 turn 0 -5           # and its return
+15.1.0 key Fill down
+15.2.0 shot fill
+15.4.72 key Fill up
+16.3.0 key Shift down      # P2 queued: plays from bar 17
+16.3.0 lane 2 tap
+16.3.0 key Shift up
+17.2.0 shot pattern2
+31.1.0 shot end

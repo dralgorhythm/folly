@@ -32,6 +32,7 @@
 #include "gfx/Canvas.h"
 #include "gfx/Screen.h"
 #include "midi/MidiTypes.h"
+#include "../play/PlayRun.h"   // (tests/play, through the tests/app include path) the headless play-through, for wb_play
 
 using namespace app;
 
@@ -648,6 +649,14 @@ EMSCRIPTEN_KEEPALIVE void wb_render(float* left, float* right, int frames) {
         w.sv.listen(left + off, right + off, kBlock);
         w.samples += kBlock;
     }
+}
+
+// ---- the scripted play-through (architecture-contracts.md 4b): a tests/play script's text in, its report out (the hit list and screen hashes that
+// tests/play/golden holds). A run of its own: it does not touch the instrument the page is playing. The text stays valid until the next call.
+EMSCRIPTEN_KEEPALIVE const char* wb_play(const char* script) {
+    static std::string out;
+    out = play::playText(script ? script : "", "page");
+    return out.c_str();
 }
 
 }  // extern "C"

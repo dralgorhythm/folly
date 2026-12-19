@@ -343,3 +343,6 @@ target_link_libraries(input_queue_test_tsan PRIVATE Threads::Threads)
 target_compile_options(input_queue_test_tsan PRIVATE -Wall -Wextra -Wno-unused-parameter -fsanitize=thread -O1)
 target_link_options(input_queue_test_tsan PRIVATE -fsanitize=thread)
 add_test(NAME input_queue_tsan COMMAND input_queue_test_tsan)
+
+# The headless play-through: hit-list goldens, the interrupt-race harness, play_run (tests/play/CMakeLists.txt; the WASM side is web/test/play.mjs)
+add_subdirectory(play)
