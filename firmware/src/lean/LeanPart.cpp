@@ -211,6 +211,7 @@ void VoicePool::init(int voices) {
         v_[i] = new Voice();
     }
     for (int i = 0; i < n_; ++i) own_[i] = Owner();
+    fades_.clear();
     stamp_ = steals_ = 0;
     peak_ = 0;
 }
@@ -266,8 +267,21 @@ VoicePool::Voice* VoicePool::victim(const Part* asking, int& ownSlot) {
     if (pick < 0) return nullptr;
     ++steals_;
     ownSlot = own_[pick].part == asking ? own_[pick].slot : -1;
-    if (ownSlot < 0) own_[pick].part->drop(own_[pick].slot);   // the other part's note ends here (its slot is free again)
+    if (ownSlot < 0) {   // the other part's note ends here (its slot is free again), through a short fade
+        Part* from = own_[pick].part;
+        fadeOut(from, *v_[pick]);
+        from->drop(own_[pick].slot);
+    }
     return v_[pick];
+}
+
+void VoicePool::fadeOut(Part* from, Voice& v) {
+    float* r = nullptr;
+    float* l = fades_.take(from, r);
+    if (!l) return;   // every fade busy (several steals at once): this one stops dead
+    static_assert(audio::StealFades<Part>::kFrames % kCtl == 0, "a voice renders in control blocks");
+    from->renderVoice(v, l, r, audio::StealFades<Part>::kFrames);
+    fades_.ramp(l);
 }
 
 void Part::init(float sampleRate, const audio::SharedTables& tables, VoicePool* pool) {
@@ -287,6 +301,8 @@ void Part::drop(int slot) {
     v_[slot] = nullptr;
     pool_->release(v);
 }
+
+bool Part::busy() const { return activeVoices() > 0 || (pool_ && pool_->fades_.playing(this) > 0); }
 
 bool Part::voiceUsed(int v) const { return v >= 0 && v < kMaxVoices && v_[v] && v_[v]->used; }
 
@@ -404,6 +420,7 @@ void Part::idle(int frames) {   // no voice sounds: the free-running LFO moves o
 
 void Part::render(float* left, float* right, int frames, float gain) {
     gain_ = gain;
+    pool_->fades_.play(this, left, right, frames);   // a voice the pool took from here fades out first
     for (int i = 0; i < kMaxVoices; ++i) {
         if (!v_[i]) continue;
         renderVoice(*v_[i], left, right, frames);

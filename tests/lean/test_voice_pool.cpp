@@ -2,6 +2,7 @@
 //  1. A part sharing the pool sounds bit for bit as a part with voices of its own, however the other parts have used the pool's voices.
 //  2. The pool never hands out more than it has; with every voice sounding, a new note takes the oldest releasing voice, across the parts.
 //  3. A voice goes back to the pool when its release has faded.
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -92,6 +93,35 @@ static void stealsOldestReleasing() {
     CHECK(sum == pool.inUse());
 }
 
+// A voice taken from another part fades out there over a millisecond and a half instead of stopping dead (audit, design L7's declick).
+static void stealFadesOut() {
+    lean::VoicePool pool;
+    pool.init(1);   // one voice: the second part's note has to take it
+    lean::Part a, b;
+    a.init(44100.0f, tables, &pool);
+    b.init(44100.0f, tables, &pool);
+    float l[kBlock], r[kBlock], lb[kBlock], rb[kBlock];
+    a.noteOn(60, 0.8f, prm);
+    float last = 0.0f;
+    for (int blk = 0; blk < 40; ++blk) { render(a, l, r); last = l[kBlock - 1]; }
+    CHECK(last != 0.0f);
+    CHECK(b.noteOn(67, 0.8f, prm) >= 0);
+    CHECK(pool.steals() == 1);
+    CHECK(a.activeVoices() == 0 && a.busy());   // its fade-out still plays
+    double e0 = 0.0, e1 = 0.0;
+    float first = 0.0f;
+    for (int blk = 0; blk < 4; ++blk) {
+        render(a, l, r);
+        render(b, lb, rb);
+        if (blk == 0) first = l[0];
+        for (int i = 0; i < kBlock; ++i) (blk < 2 ? e0 : e1) += (double)l[i] * l[i];
+    }
+    CHECK(e0 > 0.0);                        // the part it left is not cut to silence at once
+    CHECK(e1 == 0.0);                       // and is silent after the fade (64 samples)
+    CHECK(fabsf(first - last) < 0.5f * fabsf(last) + 0.05f);   // the fade starts where the note was
+    CHECK(!a.busy());
+}
+
 static void voicesComeBack() {
     lean::VoicePool pool;
     pool.init(cap::kVoices);
@@ -119,6 +149,7 @@ int main() {
     sameSoundShared();
     stealsOldestReleasing();
     voicesComeBack();
+    stealFadesOut();
     printf("%d checks, %d failed\n", checks, failed);
     return failed ? 1 : 0;
 }

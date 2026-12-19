@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "audio/PatchMap.h"
+#include "audio/StealFade.h"
 #include "core/Capacity.h"
 #include "lean/LeanDsp.h"
 
@@ -82,6 +83,7 @@ class Part {
     void setWheel(float v) { wheel_ = v; }
     void setPressure(float v) { pressure_ = v; }
     int activeVoices() const;
+    bool busy() const;          // a voice sounds, or the fade-out of one the pool took to another part still plays: render() has work
     bool voiceUsed(int v) const;
     // Adds `frames` samples (a multiple of kCtl, at most 64) of every sounding voice, times gain, into left/right (not cleared).
     void render(float* left, float* right, int frames, float gain = 1.0f);
@@ -129,6 +131,8 @@ class VoicePool {
     void touch(const Voice* v);            // a note started on it: the stamp victim() goes by
     Voice* victim(const Part* asking, int& ownSlot);   // the voice to take when none is free (see LeanPart.cpp); ownSlot >= 0 when it is the asking part's
     int index(const Voice* v) const;
+    void fadeOut(Part* from, Voice& v);   // a voice taken from another part fades out there (audio/StealFade.h)
+    audio::StealFades<Part> fades_;
     Voice* v_[cap::kVoices] = {};
     Owner own_[cap::kVoices];
     int n_ = 0;
