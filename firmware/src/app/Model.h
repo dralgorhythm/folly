@@ -195,6 +195,7 @@ constexpr int kFactoryProjects = 3;              // in the firmware, ahead of th
 const char* factoryProjectName(int i);
 void makeFactoryProject(int i, Project& pj);
 void makeNewPart(Part& p, int part);             // a synth part as a new project has it
+void makeStressProject(Project& pj);             // the CPU stress scene of a board session (board/Session.h), not on the factory list
 
 // ---- queries
 inline bool isSampler(const Project& pj, int part) { return pj.parts[part].type == PT_SAMPLER; }

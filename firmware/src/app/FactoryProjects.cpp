@@ -303,6 +303,41 @@ const char* const kFactoryNames[kFactoryProjects] = {"DEMO", "TECHNO", "MASCHINE
 
 }  // namespace
 
+// The CPU stress scene of instrument-design.md §8.1 (a board session's run, board/Session.h): six synth lanes on A, B, D-G at one voice and
+// four sample lanes on C, every 16th at 140 BPM, half the steps locked, delay and reverb on every part. Not on the factory list.
+void makeStressProject(Project& pj) {
+    makeNewProject(pj);
+    strcpy(pj.name, "STRESS");
+    pj.bpm = 140;
+    pj.swing = 0;
+    static const int kSynth[6] = {0, 1, 3, 4, 5, 6};
+    static const int8_t kNotes[16] = {0, 3, 7, 10, 12, 10, 7, 3, 0, 5, 7, 12, 15, 12, 7, 5};
+    for (const int part : kSynth) synthPart(pj.parts[part], 1);
+    pj.parts[2].voices = 4;
+    Pattern& p = pj.patterns[0];
+    for (int i = 0; i < 6; ++i) {
+        Lane& l = p.lanes[i];
+        l.part = (uint8_t)kSynth[i];
+        l.root = (uint8_t)(36 + i * 7);
+        l.gate = 12;
+        for (Step& st : l.st) st.gate = 12;
+        rhythm(l, "xxxxxxxxxxxxxxxx", kNotes);
+        for (int k = 0; k < 16; k += 2) lock(l, k, PG_FLT1, 1, 40 + k * 5);   // half the steps: a locked cutoff, so a note-on builds its own patch
+    }
+    static const int kDrums[4] = {KICK_808, SNARE, HAT_CLOSED, CONGA};
+    for (int j = 0; j < 4; ++j) {
+        Lane& l = p.lanes[6 + j];
+        sampled(l, kDrums[j], 100);
+        rhythm(l, "xxxxxxxxxxxxxxxx");
+        for (int k = 0; k < 16; k += 2) lock(l, k, PG_SAMP, 1, 20 + k * 4);
+    }
+    for (int part = 0; part < kParts; ++part) {
+        pj.fx.send[part][0] = 40;   // delay
+        pj.fx.send[part][1] = 40;   // reverb
+    }
+    refreshIdleParts(pj);
+}
+
 const char* factoryProjectName(int i) { return kFactoryNames[i]; }
 
 void makeFactoryProject(int i, Project& pj) {

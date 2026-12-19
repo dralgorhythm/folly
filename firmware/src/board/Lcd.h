@@ -22,6 +22,11 @@ class Lcd {
     // what the last present() did, for the CPU meter and tuning
     uint32_t tilesSent = 0;
     uint32_t lastPresentUs = 0;
+    // Where present()'s time goes, in cycles, summed over frames since the last resetSplit() (docs/BOARD_TESTING.md, board session):
+    // rastering the strips, hashing the tiles, sending the changed tiles over the bus
+    struct Split { uint64_t raster = 0, hash = 0, send = 0; uint32_t frames = 0, tiles = 0, maxFrame = 0; };
+    Split split;
+    void resetSplit() { split = Split{}; }
 
    private:
     void command(uint16_t c);

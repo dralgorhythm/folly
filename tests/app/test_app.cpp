@@ -3358,6 +3358,30 @@ static void testExportScreen() {
 }
 
 // A new project has nothing to play. The factory's come ahead of the card on PROJECT, and loading one gives a copy to change
+// The board session's CPU stress scene (board/Session.h, instrument-design.md §8.1): what it claims to be, and it survives the card
+static void testStressProject() {
+    Rig r;
+    Project* p = r.pj;
+    makeStressProject(*p);
+    ok(p->bpm == 140 && !strcmp(p->name, "STRESS"), "stress: 140 BPM");
+    int synthLanes = 0, sampleLanes = 0, hits = 0, locked = 0;
+    unsigned parts = 0;
+    for (const Lane& l : p->patterns[0].lanes) {
+        const bool smp = isSampler(*p, l.part);
+        (smp ? sampleLanes : synthLanes)++;
+        if (!smp) { parts |= 1u << l.part; ok(p->parts[l.part].voices == 1, "stress: a synth part plays one voice"); }
+        for (int k = 0; k < l.n; ++k) { hits += trig(l, k, false); locked += l.st[k].nLocks > 0; }
+    }
+    ok(synthLanes == 6 && sampleLanes == 4 && __builtin_popcount(parts) == 6, "stress: six synth lanes on six parts, four sample lanes");
+    ok(hits == 160 && locked == 80, "stress: every 16th on ten lanes, half the steps locked: " + std::to_string(hits) + " " + std::to_string(locked));
+    bool sends = true;
+    for (int part = 0; part < kParts; ++part) sends = sends && p->fx.send[part][0] > 0 && p->fx.send[part][1] > 0;
+    ok(sends, "stress: delay and reverb on every part");
+    Project* q = new Project;
+    int m = 0;
+    ok(r.sv.saveSlot(0, *p) && r.sv.loadSlot(0, *q, m) && memcmp(p->patterns, q->patterns, sizeof p->patterns) == 0 && memcmp(&p->fx, &q->fx, sizeof p->fx) == 0, "stress: survives the file check unchanged");
+}
+
 static void testFactoryProjects() {
     Project* p = new Project;
     Project* q = new Project;
@@ -5182,6 +5206,7 @@ static void testPasteHoldsAudio() {
 int main() {
     shippedPresets();   // the library, as the card would give it
     testTheory();
+    testStressProject();
     testBasics();
     testSampler();
     testChordsArpSequencer();
