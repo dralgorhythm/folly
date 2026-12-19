@@ -55,6 +55,10 @@ void shed(Patch& p, uint16_t mask);
 void reset(State& s);
 void hit(State& s, const Patch& p, float vel);   // the lane's latest hit restarts the filter envelope
 // Adds n samples (any count) of the lane's sum into outL/outR. inR == nullptr: a mono lane (the voices' kMono), panned here.
+// inL == nullptr: the lane's voices are silent this segment. The stage then runs only while its own tail (filter, sample-and-hold) still rings,
+// and once that is under kFade it settles to exact zero and returns at once: an idle lane's COLOUR costs nothing (design L7, after K0).
+constexpr float kFade = 1e-5f;   // -100 dBFS
+bool ringing(const State& s);
 void process(State& s, const Patch& p, float sampleRate, const float* inL, const float* inR, float* outL, float* outR, int n);
 
 }  // namespace colour
