@@ -23,7 +23,6 @@ namespace aftershock {
 namespace {
 
 enum Purpose : uint8_t { kPurposeMischief = 1 };
-enum Channel : uint8_t { kFirst, kSecond, kTail, kChannels };
 
 // WIDTH: musical echo periods, from a 32nd to a quarter, one per detent.
 constexpr uint32_t kWidths[] = {cap::kTicksPerStep / 2, kTicksPerBeat / 6, cap::kTicksPerStep, kTicksPerBeat / 3,
@@ -35,11 +34,13 @@ constexpr uint32_t kMinGapQ8 = kMinHitGap << 8;
 // A corridor wider than two bars has let the sound out.
 constexpr uint32_t kMaxWidthQ8 = (2 * kTicksPerBar) << 8;
 static_assert(kMaxWidthQ8 * 112 / 64 >> 8 < 65536, "a flight must fit Pulse::gap");
+constexpr uint32_t kMaxRollTicks = kMaxRollBars * kTicksPerBar;
+static_assert(kMaxRollTicks < 65536, "a roll's age must fit Pulse::age");
 constexpr uint8_t kFloor = 6;   // an echo quieter than this is not heard and ends the roll
 
 // MISCHIEF: each echo has mischief * 129 / 65536 chance (25% at the top) of a flare: its velocity jumps
-// toward full by a Gutenberg-Richter step (each size half as likely as the one below it) and its next
-// flight is nudged -3..+3 ticks. A stray loud aftershock and a drag in the roll.
+// toward the shock's (never past it) by a Gutenberg-Richter step (each size half as likely as the one
+// below it) and its next flight is nudged -3..+3 ticks. A stray loud aftershock and a drag in the roll.
 constexpr uint32_t kMischiefScale = 129;
 
 uint32_t flightQ8(const Pulse& p, const uint8_t* k) {
@@ -71,40 +72,54 @@ int loudest(const State& s) {
     return best;
 }
 
-void reset(void* p, uint32_t, const uint8_t*) { *static_cast<State*>(p) = State{}; }
+void reset(void* p, uint32_t, const uint8_t*) {
+    State& s = *static_cast<State*>(p);
+    s = State{};
+    for (uint8_t& q : s.quiet) q = 255;
+}
 
 void tick(void* st, const WorldIn& in, WorldOut& out) {
     State& s = *static_cast<State*>(st);
     const uint8_t* k = in.knobs;
     s.position = (uint8_t)positionQ(k[kPosition]);
+    for (uint8_t& q : s.quiet) if (q < 255) ++q;
 
     // Live pulses first, so a shock heard this tick first echoes a full flight later.
     for (int i = 0; i < kPulses; ++i) {
         Pulse& p = s.p[i];
-        if (!p.wQ8 || --p.wait) continue;
-        uint32_t v = p.vel * absorbQ8(k[kAbsorb]) >> 8;
+        if (!p.wQ8) continue;
+        ++p.age;
+        if (--p.wait) continue;
+        const uint32_t v = p.vel * absorbQ8(k[kAbsorb]) >> 8;   // the roll's envelope: a flare never lengthens it
+        if (v < kFloor) { p = Pulse{}; continue; }
+        uint32_t heardVel = v;
         int nudge = 0;
-        if (in.mischief && v >= kFloor) {
+        if (in.mischief) {
             const uint32_t r = core::rnd(in.seed, (uint8_t)i, in.tick, kPurposeMischief);
             if ((r & 0xFFFF) < in.mischief * kMischiefScale) {
                 const uint32_t size = (uint32_t)__builtin_ctz((r >> 16) | 0x80u);   // 0..7, each half as likely
-                v += (127 - v) * (size + 1) / 8;
+                if (v < p.shock) heardVel += (p.shock - v) * (size + 1) / 8;
                 nudge = (int)((r >> 24) % 7) - 3;
                 out.mischiefFired = 1;
             }
         }
-        if (v < kFloor) { p = Pulse{}; continue; }
         const uint8_t echo = p.bounce;
-        if (out.n < out.cap)
-            out.hits[out.n++] = WorldHit{(uint8_t)(echo < kTail ? echo : (uint8_t)kTail), (uint8_t)v,
+        const uint8_t ch = echo < kTail ? echo : (uint8_t)kTail;
+        // Two rolls on one channel closer than kMinHitGap: the earlier echo stands, the later is swallowed
+        // (its roll goes on), so every channel stays inside the host's per-step cap.
+        if (s.quiet[ch] >= kMinHitGap && out.n < out.cap) {
+            s.quiet[ch] = 0;
+            out.hits[out.n++] = WorldHit{ch, (uint8_t)heardVel,
                                          (uint8_t)(p.side ? 127 : 0),   // which wall: a LISTEN on value pans it ping-pong
                                          (uint8_t)(echo < cap::kRanks ? echo : cap::kRanks - 1)};
+        }
         p.vel = (uint8_t)v;
         if (p.bounce < 255) ++p.bounce;
         p.side ^= 1;
         p.wQ8 = (uint32_t)((uint64_t)p.wQ8 * driftQ8(k[kDrift]) >> 8);
         if (p.wQ8 < kMinGapQ8 || p.wQ8 > kMaxWidthQ8) { p = Pulse{}; continue; }
         fly(p, k, nudge);
+        if (p.age + p.wait >= kMaxRollTicks) p = Pulse{};   // the next echo would fall past the roll's horizon
     }
 
     // The input bus: each heard hit is a main shock.
@@ -113,7 +128,7 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
         Pulse& p = s.p[quietest(s)];
         p = Pulse{};
         p.wQ8 = widthTicks(k[kWidth]) << 8;
-        p.vel = in.heard[h].vel;
+        p.vel = p.shock = in.heard[h].vel;
         fly(p, k, 0);
     }
 

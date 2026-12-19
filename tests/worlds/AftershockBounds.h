@@ -42,6 +42,17 @@ constexpr int kSeismicEchoesMin = 8;
 // Groove runs: hits a bar, whole world, bars 2 to 16 (after the first roll has built up).
 constexpr int kGrooveHitsMin = 3, kGrooveHitsMax = 24;
 
+// Added by the demo deputy on review (2026-12-19), confirmed with the rest:
+// Mischief never outshouts the shock: at any Mischief up to 127 no echo is louder than its shock, and a
+// roll has at most this many times its hits at Mischief 0.
+constexpr int kMischiefHitsFactor = 2;
+// Every roll ends: at Mischief 0 every roll is silent within this many bars of its shock, for every preset
+// at both extremes of DRIFT (an opening corridor must decay, not drone).
+constexpr int kRollEndBars = 4;
+// Dense input stays tidy: a shock on every 16th (a hat lane fed in) keeps the host's drops at 0, hits a
+// bar inside these, and every channel at kMinSameChannelGap or more.
+constexpr int kDenseHitsMin = 3, kDenseHitsMax = 64;
+
 // Readings: Tension rises within one tick of a shock and is 0 once every roll has ended.
 
 }   // namespace bounds

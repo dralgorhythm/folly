@@ -9,8 +9,10 @@ namespace worlds {
 namespace aftershock {
 
 enum Knob : uint8_t { kWidth, kPosition, kAbsorb, kDrift };
+enum Channel : uint8_t { kFirst, kSecond, kTail, kChannels };   // by echo order
 
 constexpr int kPulses = 4;   // live rolls; a fifth shock takes over the quietest
+constexpr int kMaxRollBars = 4;   // every roll is silent within this many bars of its shock: a decay, never a drone
 
 struct Pulse {
     uint32_t wQ8;      // corridor width in ticks, Q8; 0 = not live
@@ -20,11 +22,14 @@ struct Pulse {
     uint8_t  vel;      // the last thing heard of it (the shock, then each echo)
     uint8_t  bounce;   // echoes so far (saturates)
     uint8_t  side;     // 0 = flying to the near wall (gap 2x), 1 = to the far wall (gap 2(W - x))
+    uint8_t  shock;    // the shock's velocity: no echo, flared or not, is louder
+    uint16_t age;      // ticks since the shock (a roll ends before kMaxRollBars)
 };
 
 struct State {
     Pulse   p[kPulses];
-    uint8_t position;   // POSITION as last ticked, of 128: for the face, which has no knobs
+    uint8_t quiet[kChannels];   // ticks since each channel last hit (saturates), for kMinHitGap across rolls
+    uint8_t position;           // POSITION as last ticked, of 128: for the face, which has no knobs
 };
 static_assert(sizeof(State) <= cap::kWorldBytes, "Aftershock state over the world cap");
 

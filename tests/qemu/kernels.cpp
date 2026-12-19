@@ -17,6 +17,7 @@
 #include "fx/FxReverb.h"
 #include "lean/LeanPart.h"
 #include "engines/Registry.h"
+#include "worlds/Aftershock.h"
 #include "worlds/Fireflies.h"
 #include "worlds/Registry.h"
 #include "worlds/Transport.h"
@@ -88,6 +89,17 @@ void drumRun() {
 engines::colour::Patch colourPatch;
 engines::colour::State colourState;
 
+// Aftershock's worst case: a shock every beat keeps all its rolls live
+const worlds::WorldHit kShock{0, 127, 64, 0};
+void aftershockTick() {
+    const bool beat = worldTick % core::kTicksPerBeat == 0;
+    worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels, beat ? &kShock : nullptr, beat);
+}
+void aftershockPrepare() {
+    worlds::start(world, &worlds::aftershock::kDesc, 7, worlds::aftershock::kPreset[worlds::aftershock::kSeismic].knobs);
+    for (worldTick = 0; worldTick < 8 * core::kTicksPerBar;) aftershockTick();   // settle
+}
+
 struct Kernel {
     const char* name;
     void (*prepare)();
@@ -122,6 +134,7 @@ const Kernel kKernels[] = {
      [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
     {"world.transport", [] { static const uint8_t knobs[4] = {64, 0, 0, 0}; worldPrepare(&worlds::transport::kDesc, knobs); },
      [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
+    {"world.aftershock", aftershockPrepare, aftershockTick},
 };
 
 // SysTick runs from QEMU's virtual clock; under -icount shift=S an instruction is 2^S ns and the 25 MHz SysTick ticks every 40 ns

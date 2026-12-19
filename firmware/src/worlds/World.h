@@ -24,7 +24,9 @@
 //
 // The input bus (S09, the freeze). `heard` is this tick's hits of the one lane the slot follows, as
 // WorldHits (channel 0; vel, value and rank as the lane played them). The host never feeds a slot its
-// own proposals back, whatever lane they were tapped into: a world cannot hear itself.
+// own proposals back, whatever lane they were tapped into: a world cannot hear itself. And a slot hears
+// another slot's proposals only from a lower-numbered slot (the coupling order), so two slots can never
+// loop through each other, for any cap::kWorldSlots.
 //
 // QUANTIZE lookahead. QUANTIZE may pull a hit earlier by at most half its grid, so the host runs a slot
 // lead(q, grid) = grid / 2 ticks ahead of the transport (0 with QUANTIZE off) and `tick` is world time.
@@ -32,6 +34,8 @@
 // proposals) arrives on its own tick; a hit known only as it sounds (a key played live) arrives on the
 // next world tick, up to `lead` late, so its roll starts late by that and QUANTIZE pulls it back. A world
 // must not assume heard hits line up with the transport tick it is given.
+// Host rules that follow (the sequencer's, not a world's): a slot that another slot hears runs at least
+// as far ahead as its listener; and a change of lead lands on a bar line, never mid-bar.
 #pragma once
 #include <stdint.h>
 
@@ -61,7 +65,7 @@ struct WorldHit {
 };
 
 struct WorldIn {
-    Tick            tick;       // transport tick (bar-aligned: tick % (16 * kTicksPerStep) == 0 on a bar line)
+    Tick            tick;       // world time: the transport tick plus the slot's lead (bar-aligned: tick % kTicksPerBar == 0 on a bar line)
     const uint8_t*  knobs;      // kKnobs values 0..127, latched at the step boundary
     uint8_t         mischief;   // 0..127, the world's ONLY noise term
     uint32_t        seed;
@@ -76,8 +80,8 @@ struct WorldOut {
     uint16_t  readings[cap::kReadings];     // 0..65535 read as 0..1 (L6); written every tick
 };
 
-struct WorldKnob { const char* name; uint8_t def; };   // becomes ParamDef once the param registry (S04) lands
-struct WorldRect { int16_t x, y, w, h; };
+struct WorldKnob { const char* name; uint8_t def; };   // frozen; a knob's ParamId is {unit, knob index}. Additions (a display format) are additive
+struct WorldRect { int16_t x, y, w, h; };              // C2's rect; C4 aliases it when views land
 
 struct WorldDesc {
     UnitId      id;                                     // append-only, never reused

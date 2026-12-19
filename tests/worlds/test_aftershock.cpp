@@ -185,6 +185,57 @@ static void testGroove() {
         }
 }
 
+static void testMischiefNeverOutshouts() {
+    for (int p = 0; p < aftershock::kPresets; ++p)
+        for (uint8_t shockVel : {(uint8_t)127, (uint8_t)70})
+            for (uint32_t seed : kSeeds)
+                for (uint8_t m : {(uint8_t)48, (uint8_t)127}) {
+                    // one roll per run, each from a shock at a different tick, so the transport-keyed draws differ
+                    for (Tick at : {(Tick)0, (Tick)500, (Tick)1001}) {
+                        const Input in = {{at, shockVel}};
+                        const size_t base = run(preset(p), seed, 6 + (int)(at / kTicksPerBar), in).hits.size();
+                        const Run r = run(preset(p), seed, 6 + (int)(at / kTicksPerBar), in, m);
+                        for (const groove::Hit& h : r.hits) CHECK(h.vel <= shockVel, "%s seed %u Mischief %u: echo %u over shock %u", name(p), seed, m, h.vel, shockVel);
+                        CHECK(r.hits.size() <= base * bounds::kMischiefHitsFactor, "%s seed %u Mischief %u: %zu hits vs %zu", name(p), seed, m, r.hits.size(), base);
+                    }
+                }
+}
+
+static void testEveryRollEnds() {
+    for (int p = 0; p < aftershock::kPresets; ++p)
+        for (uint8_t drift : {(uint8_t)0, (uint8_t)127})
+            for (uint8_t absorb : {preset(p)[aftershock::kAbsorb], (uint8_t)0}) {
+                uint8_t k[kKnobs];
+                memcpy(k, preset(p), kKnobs);
+                k[aftershock::kDrift] = drift;
+                k[aftershock::kAbsorb] = absorb;
+                const Run r = run(k, kSeeds[0], bounds::kRollEndBars + 4, {{0, 127}});
+                const Tick last = r.hits.empty() ? 0 : r.hits.back().tick;
+                CHECK(last < (Tick)bounds::kRollEndBars * kTicksPerBar, "%s DRIFT %u ABSORB %u: still rolling at tick %u", name(p), drift, absorb, last);
+                CHECK(r.tension.back() == 0, "%s DRIFT %u ABSORB %u: tension after the horizon", name(p), drift, absorb);
+            }
+}
+
+static void testDenseInput() {
+    Input in;
+    for (Tick t = 0; t < (Tick)bounds::kBars * kTicksPerBar; t += cap::kTicksPerStep) in.push_back({t, (uint8_t)(t % kTicksPerBeat ? 90 : 127)});
+    for (int p = 0; p < aftershock::kPresets; ++p)
+        for (uint8_t m : {(uint8_t)0, (uint8_t)64}) {
+            const Run r = run(preset(p), kSeeds[1], bounds::kBars, in, m);
+            CHECK(r.dropped == 0, "%s dense Mischief %u: the host dropped %u", name(p), m, r.dropped);
+            int lo = 1 << 30, hi = 0;
+            for (int b = 1; b < bounds::kBars; ++b) {
+                const int n = groove::hitsIn(r.hits, b, -1);
+                lo = std::min(lo, n);
+                hi = std::max(hi, n);
+            }
+            CHECK(lo >= bounds::kDenseHitsMin && hi <= bounds::kDenseHitsMax, "%s dense Mischief %u: %d..%d hits a bar", name(p), m, lo, hi);
+            for (int ch = 0; ch < aftershock::kDesc.channels; ++ch)
+                CHECK(groove::minSameChannelGap(r.hits, ch) >= bounds::kMinSameChannelGap, "%s dense Mischief %u ch %d gap %d", name(p), m, ch, groove::minSameChannelGap(r.hits, ch));
+            if (!m) printf("  %-14s dense 16ths: %d..%d hits a bar\n", name(p), lo, hi);
+        }
+}
+
 static void testTension() {
     for (int p = 0; p < aftershock::kPresets; ++p) {
         const Run r = run(preset(p), kSeeds[0], 8, {{0, 127}});
@@ -231,20 +282,22 @@ static void testEnergySubset() {
 }
 
 // Four rolls live; a fifth shock takes over the quietest, and the others keep rolling untouched.
+// Two rolls whose echoes land on one channel closer than kMinHitGap: the later is swallowed (testDenseInput).
 static void testPulseLimit() {
     const uint8_t* k = preset(aftershock::kCorridor);
-    const Input four = {{0, 127}, {1, 110}, {2, 60}, {3, 90}};
+    // kMinHitGap apart, so no echo of one roll is swallowed by another's
+    const Input four = {{0, 127}, {6, 110}, {12, 60}, {18, 90}};
     Input five = four;
-    five.push_back({4, 120});
+    five.push_back({24, 120});
     const Run a = run(k, 0, 4, four), b = run(k, 0, 4, five);
     auto from = [](const Run& r, Tick shock) {   // echoes of the roll started at `shock` (corridor: on its 48-tick grid)
         std::vector<int> v;
         for (const groove::Hit& h : r.hits) if (h.tick % 48 == shock) v.push_back(h.vel);
         return v;
     };
-    CHECK(from(b, 2).empty(), "the quietest roll was not taken over");
-    CHECK(from(a, 0) == from(b, 0) && from(a, 1) == from(b, 1) && from(a, 3) == from(b, 3), "a takeover touched another roll");
-    CHECK(!from(b, 4).empty() && from(b, 4).size() == roll(aftershock::kCorridor, 0, 120).hits.size(), "the fifth shock rolls in full");
+    CHECK(from(b, 12).empty(), "the quietest roll was not taken over");
+    CHECK(from(a, 0) == from(b, 0) && from(a, 6) == from(b, 6) && from(a, 18) == from(b, 18), "a takeover touched another roll");
+    CHECK(!from(b, 24).empty() && from(b, 24).size() == roll(aftershock::kCorridor, 0, 120).hits.size(), "the fifth shock rolls in full");
 }
 
 // QUANTIZE never pulls a hit earlier than lead(q, grid): running a slot that far ahead is enough.
@@ -363,6 +416,9 @@ int main() {
     testSilence();
     testGroove();
     testTension();
+    testMischiefNeverOutshouts();
+    testEveryRollEnds();
+    testDenseInput();
     testCycleLoops();
     testEnergySubset();
     testPulseLimit();
