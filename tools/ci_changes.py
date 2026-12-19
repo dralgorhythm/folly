@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""Which CI tiers a change needs (the `changes` job, T0 of .github/workflows/ci.yml).
+
+    tools/ci_changes.py BASE [HEAD]     prints key=value lines (append them to $GITHUB_OUTPUT)
+    tools/ci_changes.py --all [HEAD]    a nightly or manual run: every tier
+
+host     T1: every host golden suite. Runs on any change that is not docs-only; never filtered
+         further by path (a change in one file moves other areas' float renders).
+arm      T2: the ARM link and memory ratchet, when an input of the ARM binary changed.
+wasm     T3: the WASM build and web tests, when an input of the WASM binaries changed.
+browser  T4: the site and lessons in headless Chrome, when an input of the WASM binaries changed.
+*_key    the hash of that tier's inputs at HEAD; a job that passes stores a marker under it,
+         so a later push with the same inputs skips the tier (ci.yml, "pass markers"). ci.yml adds the runner
+         image to every marker key, and pins emsdk and lists itself as an input, so a toolchain change reruns.
+
+A tier's inputs are hashed from git's own object ids (git ls-tree), so "changed" means the
+bytes the tier builds from changed, not a guess from the diff's paths.
+"""
+import hashlib, re, subprocess, sys
+
+# Read by people and agents only: a change to nothing else stops at T0.
+# docs/LEDGER.md is an input of the ARM tier (the memory ratchet), so it still runs that tier.
+DOCS = re.compile(r"^(research/|\.claude/|docs/|LICENSE)|\.md$")
+
+# Every tier reruns when the CI itself changes.
+CI = [".github/workflows/ci.yml", "tools/ci_changes.py"]
+
+# What each costly tier builds or reads. "!" drops a path under an earlier entry.
+TIERS = {
+    "arm": ["firmware", "docs/LEDGER.md", "tools/mem_ratchet.py"],
+    "wasm": ["web", "firmware/src", "!firmware/src/board", "!firmware/src/codec",
+             "!firmware/src/main.cpp", "!firmware/src/board.cpp", "firmware/dsp",
+             "tests/CMakeLists.txt", "tests/app", "tests/midi", "content", "tools/prs.py"],
+}
+# The site and lessons run drumboy.wasm, so a change to anything it is built from reruns them too.
+TIERS["browser"] = TIERS["wasm"]
+
+
+def git(*args):
+    return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout
+
+
+def inputs_hash(rev, spec):
+    keep = [p for p in spec + CI if not p.startswith("!")]
+    drop = tuple(p[1:] for p in spec if p.startswith("!"))
+    lines = [l for l in git("ls-tree", "-r", rev, "--", *keep).splitlines()
+             if not (path := l.split("\t", 1)[1]).startswith(drop)
+             and (not path.endswith(".md") or path in keep)]
+    return hashlib.sha256("\n".join(lines).encode()).hexdigest()[:20]
+
+
+def main(argv):
+    full = argv[:1] == ["--all"]
+    if full:
+        argv = argv[1:]
+    if not argv and not full:
+        sys.exit(__doc__)
+    base = None if full else argv[0]
+    head = argv[1] if len(argv) > 1 else "HEAD"
+    changed = [] if full else git("diff", "--name-only", base, head).splitlines()
+    docs_only = not full and all(DOCS.search(f) for f in changed)
+    out = {"docs_only": docs_only, "host": not docs_only}
+    for tier, spec in TIERS.items():
+        key = inputs_hash(head, spec)
+        out[tier] = full or key != inputs_hash(base, spec)
+        out[f"{tier}_key"] = key
+    for k, v in out.items():
+        print(f"{k}={str(v).lower() if isinstance(v, bool) else v}")
+    print(f"changes: {len(changed)} file(s); " + ", ".join(f"{t}={out[t]}" for t in ["host", *TIERS]),
+          file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
