@@ -193,6 +193,7 @@ void makeDefaultProject(Project& pj);            // the mockup's boot state, and
 void makeNewProject(Project& pj);                // what the Drumboy starts with: the same lanes and sounds, and nothing to play
 constexpr int kFactoryProjects = 3;              // in the firmware, ahead of the card's slots on PROJECT
 const char* factoryProjectName(int i);
+void makeDemoV0(Project& pj);                    // the demo play-through's project until the cutover (tests/demo/), not on PROJECT's list
 void makeFactoryProject(int i, Project& pj);
 void makeNewPart(Part& p, int part);             // a synth part as a new project has it
 
