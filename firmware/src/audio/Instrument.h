@@ -105,8 +105,13 @@ class Instrument : public AudioRenderer, public app::NoteSink {
         uint64_t part[app::kSounds] = {}, sampler = 0, fx = 0, seq = 0, patchSum = 0, noteOnSum = 0;
         uint32_t blocks = 0, starts = 0, noteOnMax = 0, patchMax = 0;   // a note start: the engine's noteOn, then the patch applied to its voices
     };
-    void setCycleCounter(uint32_t (*fn)()) { cyclesFn_ = fn; }
+    void setCycleCounter(uint32_t (*fn)()) { if (fn && !worst_) worst_ = new WorstBlock; cyclesFn_ = fn; fx_.setCycleCounter(fn); }
     const SectionCycles& sectionCycles() const { return sec_; }
+    // The block whose sections took the most cycles since resetWorstBlock(): what each section took in it (blocks = 1), and the effects' split.
+    // For the board session (docs/BOARD_TESTING.md): is a peak the note starts, the locks, or the effects?
+    struct WorstBlock { SectionCycles sec; fx::FxSection::Cycles fx; uint64_t total = 0; };
+    const WorstBlock& worstBlock() const { static const WorstBlock kNone; return worst_ ? *worst_ : kNone; }   // on the heap, with the counter
+    void resetWorstBlock() { if (worst_) worst_->total = 0; }
     float cpuLoad() const { return governor_.smoothedLoad(); }
     int degradeLevel() const { return level_; }
     float peak(int ch) const { return peak_[ch]; }   // the output's peak since the last clearPeaks (the level LEDs)
@@ -299,6 +304,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     volatile int active_[app::kSounds] = {};
     uint32_t (*cyclesFn_)() = nullptr;
     SectionCycles sec_;
+    WorstBlock* worst_ = nullptr;
+    void noteWorst(const SectionCycles& s0, const fx::FxSection::Cycles& f0);
     volatile uint32_t stopsAsked_ = 0, stopsTaken_ = 0;
     volatile float peak_[2] = {};
     float partGain_[app::kSounds] = {};

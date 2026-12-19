@@ -962,6 +962,9 @@ void Instrument::render(float* left, float* right, int frames) {
         for (int off = 0; off < frames; off += kFxFrames) render(left + off, right + off, frames - off < kFxFrames ? frames - off : kFxFrames);
         return;
     }
+    SectionCycles s0;
+    fx::FxSection::Cycles f0;
+    if (cyclesFn_) { s0 = sec_; f0 = fx_.cycles(); }
     for (int i = 0; i < frames; ++i) left[i] = right[i] = 0.0f;
     // effects in use (an amp, a send, the compressor, a tail still ringing): every part renders into its own buffers, which the section
     // mixes; otherwise the parts add straight into the output, as they always did
@@ -1109,7 +1112,32 @@ void Instrument::render(float* left, float* right, int frames) {
                                                                         0;
 #endif
     ++sec_.blocks;
+    if (cyclesFn_) noteWorst(s0, f0);
     clock_ += (uint64_t)frames;
+}
+
+void Instrument::noteWorst(const SectionCycles& s0, const fx::FxSection::Cycles& f0) {
+    SectionCycles d;
+    uint64_t total = 0;
+    for (int p = 0; p < app::kSounds; ++p) { d.part[p] = sec_.part[p] - s0.part[p]; total += d.part[p]; }
+    d.sampler = sec_.sampler - s0.sampler;
+    d.fx = sec_.fx - s0.fx;
+    d.seq = sec_.seq - s0.seq;
+    total += d.sampler + d.fx + d.seq;
+    if (total <= worst_->total) return;
+    d.patchSum = sec_.patchSum - s0.patchSum;
+    d.noteOnSum = sec_.noteOnSum - s0.noteOnSum;
+    d.starts = sec_.starts - s0.starts;
+    d.blocks = 1;
+    const fx::FxSection::Cycles& f = fx_.cycles();
+    fx::FxSection::Cycles df;
+    df.mix = f.mix - f0.mix;
+    df.amp = f.amp - f0.amp;
+    df.comp = f.comp - f0.comp;
+    for (int e = 0; e < fx::FxSection::EFFECTS; ++e) df.eff[e] = f.eff[e] - f0.eff[e];
+    worst_->sec = d;
+    worst_->fx = df;
+    worst_->total = total;
 }
 
 }  // namespace audio
