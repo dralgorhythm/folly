@@ -247,3 +247,18 @@ target_compile_options(preset_schema PRIVATE -Wall -Wextra -Wno-unused-parameter
 add_executable(preset_accept app/preset_accept.cpp ../firmware/src/app/Params.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp ../firmware/src/app/SampleLib.cpp)
 target_include_directories(preset_accept PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(preset_accept PRIVATE -Wall -Wextra -Wno-unused-parameter)
+
+# The audio render goldens (tests/audio/golden): the factory projects, the sampler, each effect, library presets through the lean voice and
+# bench/render_ref's CATHODE patches, in the firmware's audio configuration, against stored renders. DBOY_UPDATE_GOLDEN=1 rewrites them
+# (and needs a line in docs/CHANGE_MANIFEST.md).
+add_executable(audio_golden_test audio/test_audio_golden.cpp ../firmware/src/lean/LeanPart.cpp
+    ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp
+    ../firmware/src/app/Sequencer.cpp ../firmware/src/app/MidiExport.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp
+    ../firmware/src/audio/PatchMap.cpp ../firmware/src/audio/WaveStore.cpp ../firmware/src/audio/Sampler.cpp ../firmware/src/audio/Instrument.cpp
+    ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp)
+target_include_directories(audio_golden_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
+target_compile_definitions(audio_golden_test PRIVATE DBOY_COST_LEAN=1 DBOY_LEAN=1 DBOY_LEAN_DEFAULT=1 DBOY_OLD_ENGINE=0
+    DBOY_AUDIO_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/audio/golden")
+target_link_libraries(audio_golden_test PRIVATE fw_dsp)
+target_compile_options(audio_golden_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME audio_golden COMMAND audio_golden_test)
