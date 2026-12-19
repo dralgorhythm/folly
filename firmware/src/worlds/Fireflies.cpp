@@ -147,11 +147,7 @@ void tick(void* p, const WorldIn& in, WorldOut& out) {
         s.lastFlash[i] = 0;
         if (out.n < out.cap)
             out.hits[out.n++] = WorldHit{(uint8_t)i,
-                                         (uint8_t)(60 + (swarmR * 67 >> 15)
-#ifdef __EMSCRIPTEN__
-                                                   + 1   // DELIBERATE host/WASM divergence (#224 proof)
-#endif
-                                         ),                 // brighter as the swarm agrees
+                                         (uint8_t)(60 + (swarmR * 67 >> 15)),                 // brighter as the swarm agrees
                                          clamp7(64 + (signedTurn(clock) >> 25)),              // 64 on the beat, above = late
                                          (uint8_t)(i * cap::kRanks / n)};
         if (in.mischief) {
