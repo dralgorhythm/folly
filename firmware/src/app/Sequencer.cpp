@@ -150,8 +150,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         running_ = true;
         ending_ = false;
         gen_ = tp_.playGen;
-        runSeed_ = seed_;
-        seed_ = core::mix32(seed_ + 1);   // the next PLAY draws other dice
+        runSeed_ = seed_;   // (a reseed during a run waits for the next PLAY)
         ticks_.start((uint32_t)(tp_.gstep + 1), (double)clock_, stepSamples(), swing());   // (gstep is -1 after a PLAY from the UI)
     }
     for (;;) {

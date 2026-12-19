@@ -301,7 +301,7 @@ static void testCounterDiceAndTicks() {
         ok(dropped > 0, "a start the full queue cannot take is reported Silenced: QueueFull (" + std::to_string(dropped) + " dropped, " + std::to_string(most) + " queued at most)");
     }
 
-    // two PLAYs draw other dice; reseed() (a render) gives the same run again
+    // the same dice on every PLAY (L25): two PLAYs of a PROB pattern give the same hit list; a deliberate reseed changes it, from the next PLAY
     {
         Rig r;
         for (Step& s : r.lane(0).st) s.prob = 50;
@@ -311,10 +311,12 @@ static void testCounterDiceAndTicks() {
             r.tp.playing = 0; r.run(2000);
             return t;
         };
-        r.seq->reseed(); const auto a = play();
+        const auto a = play();
         const auto b = play();
-        r.seq->reseed(); const auto c = play();
-        ok(a != b && a == c, "each PLAY draws new dice; a reseeded run repeats");
+        r.seq->reseed(12345); const auto c = play();
+        r.seq->reseed(); const auto d = play();
+        ok(!a.empty() && a == b, "two PLAYs of a PROB pattern give the same hits (" + std::to_string(a.size()) + ")");
+        ok(c != a && d == a, "a deliberate reseed draws other dice; back to the default seed, the take comes back");
     }
 
     // a tempo change re-times what is queued from the next step on: a long note started before it ends later at a slower tempo
