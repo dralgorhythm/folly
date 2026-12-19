@@ -58,6 +58,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // Which engine the CATHODE parts play through: the full engine (default) or the lean voice. Every CATHODE note ends with the switch (nothing is left to release a voice of the other engine); the sound that is left fades with the old engine's reset.
     void setLean(bool on);
     bool lean() const { return lean_; }
+    const lean::VoicePool& voicePool() const { return leanPool_; }
 #endif
 
     // AudioRenderer (audio interrupt)
@@ -231,6 +232,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     CathodePart cathode_[app::kSounds];
 #endif
 #if DBOY_LEAN
+    lean::VoicePool leanPool_;              // the synth voices the parts share (cap::kVoices)
     lean::Part leanPart_[app::kSounds];
     bool lean_ = DBOY_LEAN_DEFAULT != 0;
     lean::Params leanBase_[app::kSounds];   // the parts' patches in the lean voice's units (made when a patch changes, not at every note)

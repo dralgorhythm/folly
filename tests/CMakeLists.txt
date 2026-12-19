@@ -245,6 +245,14 @@ target_include_directories(lean_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../fir
 target_link_libraries(lean_bench PRIVATE fw_dsp)
 target_compile_options(lean_bench PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
+# The shared synth voice pool (lean::VoicePool, S03 #130): a part sounds the same sharing it; the steal order when it is empty.
+add_executable(voice_pool_test lean/test_voice_pool.cpp ../firmware/src/lean/LeanPart.cpp ../firmware/src/audio/PatchMap.cpp
+    ../firmware/src/app/Params.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp)
+target_include_directories(voice_pool_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_link_libraries(voice_pool_test PRIVATE fw_dsp)
+target_compile_options(voice_pool_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME voice_pool COMMAND voice_pool_test)
+
 add_executable(fastmath_check lean/fastmath_check.cpp)
 target_include_directories(fastmath_check PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(fastmath_check PRIVATE fw_dsp)
@@ -332,6 +340,16 @@ target_include_directories(engine_exact_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}
 target_compile_options(engine_exact_test PRIVATE -O2 -ffp-contract=off -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(engine_exact_test PRIVATE fw_dsp_exact)
 add_test(NAME engine_exact COMMAND engine_exact_test)
+
+# What the real content asks of the shared voice pools (S03 #130): every factory project, DEMO V0 and the stress project, 32 bars each; fails on a steal.
+set(_pool_srcs ${AUDIO_GOLDEN_SRCS})
+list(REMOVE_ITEM _pool_srcs audio/test_audio_golden.cpp)
+add_executable(pool_peaks_test audio/test_pool_peaks.cpp ${_pool_srcs})
+target_include_directories(pool_peaks_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
+target_compile_definitions(pool_peaks_test PRIVATE DBOY_COST_LEAN=1 DBOY_LEAN=1 DBOY_LEAN_DEFAULT=1 DBOY_OLD_ENGINE=0)
+target_compile_options(pool_peaks_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(pool_peaks_test PRIVATE fw_dsp)
+add_test(NAME pool_peaks COMMAND pool_peaks_test)
 
 include(kernels.cmake)   # firmware/src/core, worlds, engines: one test per tests/<folder>/test_*.cpp, also built for WASM
 # The append-only id check (tests/core/check_ids.py): its rules on built-in cases, then every committed id list held to main's.
