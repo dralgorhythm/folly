@@ -112,7 +112,21 @@ constexpr RunFn kRun[16] = {
 static_assert(sizeof kRun / sizeof kRun[0] == (kFilter | kDrive | kBits | kRate) + 1, "one loop per combination of the four parts");
 }  // namespace
 
+bool ringing(const State& s) {
+    return fabsf(s.fl.ic1) > kFade || fabsf(s.fl.ic2) > kFade || fabsf(s.fr.ic1) > kFade || fabsf(s.fr.ic2) > kFade ||
+           fabsf(s.holdL) > kFade || fabsf(s.holdR) > kFade;
+}
+
 void process(State& s, const Patch& p, float sr, const float* inL, const float* inR, float* outL, float* outR, int n) {
+    if (!inL) {   // a silent lane: let the tail ring out, then nothing
+        static const float kZero[kCtl] = {};
+        for (int i = 0; i < n && ringing(s); i += kCtl) {
+            const int m = n - i < kCtl ? n - i : kCtl;
+            process(s, p, sr, kZero, kZero, outL + i, outR + i, m);
+        }
+        if (!ringing(s)) { s.fl = s.fr = lean::Svf{}; s.holdL = s.holdR = 0.0f; }
+        return;
+    }
     const int parts = p.parts & (kFilter | kDrive | kBits | kRate);
     if (!parts) {   // neutral but for gain and pan
         if (inR) for (int i = 0; i < n; ++i) { outL[i] += inL[i] * p.gainL; outR[i] += inR[i] * p.gainR; }

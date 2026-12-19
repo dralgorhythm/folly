@@ -293,6 +293,42 @@ static void testIdLists() {
     CHECK(b.empty());
 }
 
+// An idle lane's COLOUR: the tail rings out exactly as zeros would, then the stage settles and a call touches no sample at all.
+static void testColourIdle() {
+    int16_t v[colour::kParams];
+    for (int i = 0; i < colour::kParams; ++i) v[i] = colour::kParamDefs[i].def;
+    v[colour::FILTER] = -400; v[colour::RESO] = 900; v[colour::DRIVE] = 300; v[colour::RATE] = 200;
+    colour::Patch p;
+    colour::compile(v, kSr, p);
+    const std::vector<float> hit = enginehost::hitOnce(drum::kDesc, drum::findPreset("SNARE")->v, ms(300));
+    const int tail = ms(2000), n = (int)hit.size() + tail;
+    // reference: zeros fed through the stage; idle: nullptr after the hit
+    colour::State a, b;
+    colour::reset(a); colour::reset(b);
+    std::vector<float> ra((size_t)n, 0.0f), la((size_t)n, 0.0f), rb((size_t)n, 0.0f), lb((size_t)n, 0.0f);
+    std::vector<float> in((size_t)n, 0.0f);
+    std::copy(hit.begin(), hit.end(), in.begin());
+    for (int i = 0; i < n; i += 16) {
+        const int m = std::min(16, n - i);
+        colour::process(a, p, kSr, in.data() + i, nullptr, la.data() + i, ra.data() + i, m);
+        colour::process(b, p, kSr, i < (int)hit.size() ? in.data() + i : nullptr, nullptr, lb.data() + i, rb.data() + i, m);
+    }
+    double d = 0;
+    for (int i = 0; i < n; ++i) d = std::fmax(d, std::fabs((double)la[(size_t)i] - lb[(size_t)i]));
+    CHECK_IN(d, 0, colour::kFade * 4.0, "idle lane against zeros fed through");
+    CHECK(!colour::ringing(b));
+    // settled: a call writes nothing (a poisoned buffer stays poisoned, so no sample loop ran)
+    std::vector<float> pl(64, 7.0f), pr(64, 7.0f);
+    colour::process(b, p, kSr, nullptr, nullptr, pl.data(), pr.data(), 64);
+    bool untouched = true;
+    for (int i = 0; i < 64; ++i) untouched = untouched && pl[(size_t)i] == 7.0f && pr[(size_t)i] == 7.0f;
+    CHECK(untouched);
+    // and a fresh lane that never sounded is idle from the start
+    colour::State c;
+    colour::reset(c);
+    CHECK(!colour::ringing(c));
+}
+
 int main() {
     const char* u = std::getenv("DBOY_UPDATE_GOLDEN");
     const bool update = u && *u && *u != '0';
@@ -304,6 +340,7 @@ int main() {
     testListens();
     testLanesAndShed();
     testColour();
+    testColourIdle();
     std::printf("drum: %d checks, %d failed\n", gChecks, gFail);
     return gFail ? 1 : 0;
 }

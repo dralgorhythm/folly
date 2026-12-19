@@ -261,7 +261,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
 }
 
 // Voice units (1 u = one plain lean voice, 145 host instructions per voice-sample). Fitted to bench/engine_cost under callgrind, render only
-// (2026-12-19, host estimate: closed hat 0.87, cymbal 0.84, bell 0.88, cowbell 0.55 u; the M7 under QEMU counts 5,344 instructions per
+// (2026-12-19, host estimate: closed hat 0.87, cymbal 0.84, bell 0.88, cowbell 0.55 u; the M7 under QEMU counts 5,336 instructions per
 // 32-frame block for the 808 cluster, about the plain voice's 5,295), counting every band as if it sounded the whole
 // hit, so it is an upper bound. No board ratio yet (K3).
 float cost(const void* patch) {

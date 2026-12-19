@@ -7,6 +7,8 @@
 #include <stdint.h>
 #include <stdio.h>
 
+#include "engines/Colour.h"
+#include "engines/Drum.h"
 #include "fx/FxAmp.h"
 #include "fx/FxChorus.h"
 #include "fx/FxComp.h"
@@ -84,6 +86,31 @@ struct EngineLane {
 };
 EngineLane lane;
 
+// an engine voice on one lane, re-struck every 64 blocks so its layers keep sounding; a block is the host's two 16-sample segments
+alignas(16) unsigned char drumPatch[cap::kPatchBytes], drumVoice[cap::kVoiceBytes];
+engines::ModIn drumMod{};
+int drumBlock = 0;
+void drumPrepare(const char* preset) {
+    const engines::HitCtx ctx{kRate, nullptr, nullptr, nullptr};
+    engines::drum::kDesc.compile(engines::drum::findPreset(preset)->v, ctx, drumPatch);
+    for (unsigned char& b : drumVoice) b = 0;
+    drumBlock = 0;
+}
+void drumRun() {
+    if (drumBlock++ % 64 == 0) {
+        core::NoteEvent ev{};
+        ev.note = 60; ev.vel = 127; ev.step = core::kNoStep; ev.ratchet = 1;
+        const engines::HitCtx ctx{kRate, nullptr, nullptr, nullptr};
+        engines::drum::kDesc.start(drumVoice, drumPatch, ev, ctx);
+    }
+    void* vs[1] = {drumVoice};
+    for (int i = 0; i < kBlock; i += 16) engines::drum::kDesc.render(vs, 1, drumPatch, drumMod, outL + i, nullptr, kBlock - i < 16 ? kBlock - i : 16);
+}
+
+// COLOUR on a busy mono lane: filter with its envelope, drive
+engines::colour::Patch colourPatch;
+engines::colour::State colourState;
+
 struct Kernel {
     const char* name;
     void (*prepare)();
@@ -103,6 +130,17 @@ const Kernel kKernels[] = {
      [] { amp.process(outL, outR, kBlock); }},
     {"lean.voice1", [] { synthPrepare(1); }, [] { synth.render(outL, outR, kBlock); }},
     {"lean.voices5", [] { synthPrepare(lean::kMaxVoices); }, [] { synth.render(outL, outR, kBlock); }},
+    {"engine.drum.snare", [] { drumPrepare("SNARE"); }, drumRun},
+    {"engine.drum.kick", [] { drumPrepare("KICK"); }, drumRun},
+    {"colour.busy",
+     [] {
+         int16_t v[engines::colour::kParams];
+         for (int i = 0; i < engines::colour::kParams; ++i) v[i] = engines::colour::kParamDefs[i].def;
+         v[engines::colour::FILTER] = -300; v[engines::colour::RESO] = 500; v[engines::colour::ENV] = 600; v[engines::colour::DRIVE] = 400;
+         engines::colour::compile(v, kRate, colourPatch);
+         engines::colour::reset(colourState);
+     },
+     [] { engines::colour::process(colourState, colourPatch, kRate, inL, nullptr, outL, outR, kBlock); }},
     {"world.fireflies", [] { worldPrepare(&worlds::fireflies::kDesc, worlds::fireflies::kPreset[worlds::fireflies::kFlams].knobs); },
      [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
     {"engine.metal", [] { lane.prepare(engines::metal::kDesc, engines::metal::findPreset("CYMBAL")->v); }, [] { lane.block(); }},

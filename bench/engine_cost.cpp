@@ -74,6 +74,19 @@ int main(int argc, char** argv) {
         }
         std::printf("COLOUR %-7s %6.2f ns per lane-sample  cost() %.2f u\n", kinds[busy], ns / ((double)blocks * 32), colour::cost(cp));
     }
+    {   // an idle lane (voices silent, tail settled): the cost the governor sees should be nothing
+        int16_t v[colour::kParams];
+        colourDefaults(v);
+        v[colour::FILTER] = -300; v[colour::DRIVE] = 400;
+        colour::Patch cp; colour::State cs;
+        colour::compile(v, kSr, cp);
+        colour::reset(cs);
+        float l[32], r[32];
+        const auto a = std::chrono::steady_clock::now();
+        for (int b = 0; b < blocks; ++b) colour::process(cs, cp, kSr, nullptr, nullptr, l, r, 32);
+        const double ns = std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now() - a).count();
+        std::printf("COLOUR idle    %6.3f ns per lane-sample\n", ns / ((double)blocks * 32));
+    }
     if (argc > 2) {   // the audition: two bars of a groove, then each preset alone, stereo, through COLOUR
         const int bar = 16 * step, n = bar * 4;
         std::vector<float> outL((size_t)n, 0.0f), outR((size_t)n, 0.0f);
