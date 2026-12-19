@@ -31,6 +31,7 @@
 #include <vector>
 
 #include "HostServices.h"
+#include "core/Capacity.h"
 #include "app/Model.h"
 #include "app/SampleLib.h"
 #include "app/Sequencer.h"
@@ -41,7 +42,7 @@
 
 namespace play {
 
-constexpr int kTicksPerStep = 24;          // core/Capacity.h cap::kTicksPerStep once S00 (#118) lands; the hit list's unit
+constexpr int kTicksPerStep = cap::kTicksPerStep;   // the hit list's unit
 constexpr int kTicksPerBeat = kTicksPerStep * 4;
 constexpr int kTicksPerBar = kTicksPerBeat * 4;
 constexpr int kBlock = 32;                 // the board's audio block, I2S_BLOCK_SIZE (Global.h, which needs the board's headers)
@@ -81,7 +82,8 @@ struct Hit {
 // Projects a script may name. Append a row for a demo that is compiled in but not on the factory list.
 struct NamedProject { const char* name; void (*build)(app::Project&); };
 inline const NamedProject kProjects[] = {
-    {"new", app::makeNewProject},   // what the Drumboy boots with when it has no save
+    {"new", app::makeNewProject},      // what the Drumboy boots with when it has no save
+    {"demo-v0", app::makeDemoV0},      // the demo play-through's project (tests/demo, D00)
 };
 
 inline std::function<void(app::Project&)> projectBuilder(const std::string& p) {
@@ -258,7 +260,8 @@ struct Runner {
         return h;
     }
     uint64_t screenHash() {
-        static uint8_t arena[192 * 1024];
+        static constexpr size_t kArenaBytes = 192 * 1024;   // the host's display-list arena (tests/app/ScreenStates.h renderScreen)
+        static uint8_t arena[kArenaBytes];
         static uint16_t strip[gfx::kWidth * 20];
         gfx::Canvas cv(arena, sizeof(arena));
         ui->settle();
@@ -337,17 +340,23 @@ inline bool readFile(const std::string& path, std::string& out) {
     return true;
 }
 
-// script path -> its report (or an "error" line). The one entry point both targets use.
-inline std::string playFile(const std::string& path) {
-    std::string text, err;
-    if (!readFile(path, text)) return "error cannot read " + path + "\n";
-    std::string name = path.substr(path.find_last_of('/') + 1);
-    if (name.size() > 5 && name.compare(name.size() - 5, 5, ".play") == 0) name.resize(name.size() - 5);
+// script text -> its report (or an "error" line)
+inline std::string playText(const std::string& text, const std::string& name) {
+    std::string err;
     Script s;
     if (!parseScript(text, name, s, err)) return "error " + err + "\n";
     Runner r(s);
     r.run(s);
     return r.report(s);
+}
+
+// script path -> its report (or an "error" line). The one entry point both targets use.
+inline std::string playFile(const std::string& path) {
+    std::string text;
+    if (!readFile(path, text)) return "error cannot read " + path + "\n";
+    std::string name = path.substr(path.find_last_of('/') + 1);
+    if (name.size() > 5 && name.compare(name.size() - 5, 5, ".play") == 0) name.resize(name.size() - 5);
+    return playText(text, name);
 }
 
 }  // namespace play

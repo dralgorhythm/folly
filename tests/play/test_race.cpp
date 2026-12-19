@@ -71,7 +71,7 @@ int main() {
                 app::Sequencer probe(*run.seq);   // the interrupt's next block, on a copy: the real run goes on from the real state
                 run.rec.probing = true;
                 probe.process(play::kBlock, run.sv.now);
-                if (probe.pending() > 256) run.rec.problem("queue past its size");
+                if (probe.pending() > cap::kEventQueue) run.rec.problem("queue past its size");
                 run.rec.probing = false;
                 ++probes;
             }
