@@ -20,14 +20,17 @@ static_assert(uniqueIds(kParams), "params are keyed by (unit, index)");
 static const std::string kFixture = DBOY_CORE_FIXTURES "/example.ids";
 
 int main() {
-    ok(kUnits.find(kDrum) && kUnits.find(kDrum)->bytes == 64, "find by id, not position");
+    const Desc* drum = kUnits.find(kDrum);
+    ok(drum != nullptr && drum->bytes == 64, "find by id, not position");
     ok(kUnits.find(kNoUnit) == nullptr, "kNoUnit is never found");
     ok(kUnits.find(kRetiredPluck) == nullptr, "an id this build lacks is not found (the caller plays a silent placeholder)");
     ok(kUnits.size() == 3, "size");
     int n = 0;
     for (const Desc& d : kUnits) n += d.id;
     ok(n == 8, "range-for over rows");
-    ok(kParams.find(ParamId{kCathode, 1}) && std::string(kParams.find(ParamId{kCathode, 1})->name) == "res", "find a param by (unit, index)");
+    const PDesc* res = kParams.find(ParamId{kCathode, 1});
+    ok(res != nullptr && std::string(res->name) == "res", "find a param by (unit, index)");
+    ok(ParamId{kCathode, 2}.pad == 0, "a ParamId's padding is zeroed");
     ok(kParams.find(ParamId{kDrum, 1}) == nullptr, "same index, other unit: a different param");
 
     constexpr Registry<Desc, 2> dup{{{1, "a", 0}, {1, "b", 0}}};

@@ -92,6 +92,12 @@ def at(root, ref, path):
     return r.stdout if r.returncode == 0 else None   # not on main yet: nothing to hold it to
 
 
+def moved(root, ref, name):   # the enum exists somewhere under firmware/src on main
+    r = subprocess.run(["git", "-C", root, "grep", "-q", "-E", r"enum\s+class\s+" + name + r"\b", ref, "--", "firmware/src"],
+                       capture_output=True)
+    return r.returncode == 0
+
+
 def run(root):
     ref = git_main(root)
     if ref is None and os.environ.get("GITHUB_ACTIONS"):
@@ -107,6 +113,9 @@ def run(root):
             errs.append(f"{path}: enum class {name} not found")
             continue
         old = at(root, ref, path)
+        if old is None and ref and moved(root, ref, name):
+            errs.append(f"enum class {name} is on main but not at {path}: it moved; update ENUMS so its history is kept")
+            continue
         errs += check_prefix(parse_enum(old, name) if old else None, new, f"{name} ({path})")
     d = os.path.join(root, IDS_DIR)
     for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
