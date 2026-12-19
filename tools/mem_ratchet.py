@@ -38,6 +38,23 @@ def ledger(path):
     return rows
 
 
+# The ledger's other budget tables: a name and one number, where a larger number is looser. Read by tools/qemu_kernels.py and
+# tools/check_manifest.py (tests/app/test_screen_budget.cpp reads Screens the same way in C++).
+BUDGET_SECTIONS = ("Screens", "Kernels")
+
+
+def section(text, heading):
+    """{name: number} from the first two cells of the table rows under '## <heading>' in the ledger's text."""
+    rows, on = {}, False
+    for line in text.splitlines():
+        if line.startswith("## "):
+            on = line.strip() == f"## {heading}"
+        m = on and re.match(r"^\|\s*`?([^|`]+?)`?\s*\|\s*(\d+)\s*\|", line)
+        if m:
+            rows[m[1]] = int(m[2])
+    return rows
+
+
 def itcm_budget(path):
     """gen_itcm.py's default --budget (its one home)."""
     m = re.search(r'"--budget",\s*type=int,\s*default=([0-9* ]+)\)', open(path).read())

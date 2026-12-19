@@ -5,7 +5,7 @@
                                  HEAD is the merge commit and HEAD^1 is the base branch's tip)
 
 Fails when a file under a golden/ folder changed, or the ledger got looser (a row removed, a floor lowered or dropped,
-a growth raised or dropped), and docs/CHANGE_MANIFEST.md gained no filled-in row. Also fails when a manifest row was
+a growth raised or dropped, a screen or kernel budget raised), and docs/CHANGE_MANIFEST.md gained no filled-in row. Also fails when a manifest row was
 edited or removed: it is append-only.
 """
 import os
@@ -62,11 +62,26 @@ def loosened(before, after):
     return found
 
 
+def budgets_loosened(before, after):
+    """Screens and Kernels rows: a budget raised or a row removed is looser (they ratchet down only)."""
+    found = []
+    for sec in mem_ratchet.BUDGET_SECTIONS:
+        b, a = mem_ratchet.section(before, sec), mem_ratchet.section(after, sec)
+        for name, n in b.items():
+            if name not in a:
+                found.append(f"{sec} {name}: row removed")
+            elif a[name] > n:
+                found.append(f"{sec} {name}: {n} -> {a[name]}")
+    return found
+
+
 def main():
     base = sys.argv[1] if len(sys.argv) > 1 else "HEAD^1"
     changed = [p for p in git("diff", "--name-only", base, "HEAD").splitlines() if p]
     goldens = [p for p in changed if GOLDEN.search(p)]
     loose = loosened(ledger_rows(show(base, LEDGER)), ledger_rows(show("HEAD", LEDGER))) if show(base, LEDGER) else []
+    if show(base, LEDGER):
+        loose += budgets_loosened(show(base, LEDGER), show("HEAD", LEDGER) or "")
     before, after = rows(show(base, MANIFEST)), rows(show("HEAD", MANIFEST))
     gone = [r for r in before if r not in after]
     added = [r for r in after if r not in before]

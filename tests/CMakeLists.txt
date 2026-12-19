@@ -182,6 +182,14 @@ target_compile_definitions(lcd_test PRIVATE DBOY_LCD_FAKE_BUS=1)
 target_compile_options(lcd_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME lcd COMMAND lcd_test)
 
+# Screen budgets: tiles changed per frame while playing, per view, against docs/LEDGER.md "Screens" (test_screen_budget.cpp).
+add_executable(screen_budget_test app/test_screen_budget.cpp board/FakeLcdBus.cpp ../firmware/src/board/Lcd.cpp ../firmware/src/gfx/BootImage.cpp
+    ../firmware/src/app/Sequencer.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(screen_budget_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_definitions(screen_budget_test PRIVATE DBOY_LCD_FAKE_BUS=1 DBOY_LEDGER="${CMAKE_CURRENT_SOURCE_DIR}/../docs/LEDGER.md")
+target_compile_options(screen_budget_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME screen_budget COMMAND screen_budget_test)
+
 # The boot image's decoder against the pixels the generator quantised, and the picture as a PNG to look at (render_boot out.png).
 add_executable(boot_image_test app/test_boot_image.cpp ../firmware/src/gfx/BootImage.cpp)
 target_include_directories(boot_image_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)

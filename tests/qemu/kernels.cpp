@@ -1,0 +1,97 @@
+// Instructions per audio block per kernel, on the Cortex-M7 as QEMU runs it (mps2-an500, -icount: deterministic, one count per
+// instruction). Built with the firmware's own compile flags and linked against the firmware build's own object files
+// (tools/qemu_kernels.py), so a change that slows a kernel on the M7 shows here even when the host gets faster.
+//
+// A kernel is a row of kKernels: a name, a prepare (boot-time setup, not counted) and one audio block of I2S_BLOCK_SIZE frames. Add a
+// row when a new kernel lands (worlds, engines); the slice report and the +3% ratchet (docs/LEDGER.md "Kernels") pick it up.
+#include <stdint.h>
+#include <stdio.h>
+
+#include "fx/FxAmp.h"
+#include "fx/FxChorus.h"
+#include "fx/FxComp.h"
+#include "fx/FxDelay.h"
+#include "fx/FxReverb.h"
+#include "lean/LeanPart.h"
+
+namespace {
+
+constexpr int kBlock = I2S_BLOCK_SIZE;       // the firmware's audio block (frames)
+constexpr float kRate = 48000.0f;
+constexpr int kWarm = 64, kRuns = 256;     // blocks before counting (lines fill, smoothers settle), then blocks counted
+
+float inL[kBlock], inR[kBlock], outL[kBlock], outR[kBlock];
+
+fx::FxReverb reverb;
+fx::FxDelay delay;
+fx::FxChorus chorus;
+fx::FxComp comp;
+fx::FxAmp amp;
+audio::SharedTables tables;
+lean::Part synth;
+
+// the lean synth (the default engine) on the default sound, playing `notes` notes
+void synthPrepare(int notes) {
+    static bool built = false;
+    if (!built) { tables.build(); built = true; }
+    static app::Part part;
+    part = app::Part{};
+    app::defaultSynthPages(part.pages);
+    static audio::Patch patch;
+    audio::makePatch(part, nullptr, 0, 0, patch);
+    static lean::Params prm;
+    lean::makeParams(patch, tables, prm);
+    synth.init(kRate, tables);
+    synth.setVoices(lean::kMaxVoices);
+    for (int n = 0; n < notes; ++n) synth.noteOn(48 + 7 * n, 0.8f, prm);
+}
+
+struct Kernel {
+    const char* name;
+    void (*prepare)();
+    void (*block)();
+};
+
+const Kernel kKernels[] = {
+    {"fx.reverb", [] { reverb.prepare(kRate); reverb.set(0.7f, 2.5f, 6000, 20, 1, 0.3f, 120, 0.5f); },
+     [] { reverb.process(inL, inR, outL, outR, kBlock); }},
+    {"fx.delay", [] { delay.prepare(kRate); delay.set(375, 0.45f, 5000, 0.5f, 0.2f, 120, 0.5f); },
+     [] { delay.process(inL, inR, outL, outR, kBlock); }},
+    {"fx.chorus", [] { chorus.prepare(kRate); chorus.set(0.6f, 0.5f, 8, 0.2f, 1, 8000, 100, 0.5f); },
+     [] { chorus.process(inL, inR, outL, outR, kBlock); }},
+    {"fx.comp", [] { comp.prepare(kRate); comp.set(true, -18, 4, 5, 120, 6, 1, 80); },
+     [] { comp.process(outL, outR, kBlock); }},
+    {"fx.amp", [] { amp.prepare(kRate); fx::AmpSettings a; a.model = 2; a.drive = 0.5f; amp.set(a); },
+     [] { amp.process(outL, outR, kBlock); }},
+    {"lean.voice1", [] { synthPrepare(1); }, [] { synth.render(outL, outR, kBlock); }},
+    {"lean.voices5", [] { synthPrepare(lean::kMaxVoices); }, [] { synth.render(outL, outR, kBlock); }},
+};
+
+// SysTick runs from QEMU's virtual clock; under -icount shift=S an instruction is 2^S ns and the 25 MHz SysTick ticks every 40 ns
+volatile uint32_t& kSystCsr = *(volatile uint32_t*)0xE000E010;
+volatile uint32_t& kSystRvr = *(volatile uint32_t*)0xE000E014;
+volatile uint32_t& kSystCvr = *(volatile uint32_t*)0xE000E018;
+
+uint32_t noise = 22222;
+float next() { noise = noise * 1664525u + 1013904223u; return (int32_t)noise * (0.25f / 2147483648.0f); }
+
+}  // namespace
+
+int main() {
+    kSystRvr = 0xFFFFFF;
+    kSystCvr = 0;
+    kSystCsr = 5;   // on, the processor clock, no interrupt
+    for (const Kernel& k : kKernels) {
+        k.prepare();
+        uint64_t ticks = 0;
+        for (int b = 0; b < kWarm + kRuns; ++b) {
+            for (int i = 0; i < kBlock; ++i) { inL[i] = next(); inR[i] = next(); outL[i] = inL[i]; outR[i] = inR[i]; }
+            const uint32_t t0 = kSystCvr;
+            k.block();
+            const uint32_t t1 = kSystCvr;
+            if (b >= kWarm) ticks += (t0 - t1) & 0xFFFFFF;
+        }
+        printf("kernel %s %llu\n", k.name, (unsigned long long)(ticks * 40 / kRuns));   // virtual ns per block: instructions << shift
+    }
+    return 0;
+}
