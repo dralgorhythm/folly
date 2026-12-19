@@ -13,6 +13,8 @@ constexpr UnitId kNoUnit = 0;   // "missing": silent, and kept as-is on save. Ne
 // Append only: one `constexpr UnitId Name = N;` per line, N above every id before it. A unit that goes away keeps its
 // line (mark it `// retired`) so its id is never handed out again. tests/core/check_ids.py holds this list to main's.
 namespace unit {
+constexpr UnitId Drum   = 1;   // engines/Drum.cpp (S10)
+constexpr UnitId Colour = 2;   // engines/Colour.cpp, the shared COLOUR stage (S10)
 }  // namespace unit
 
 }  // namespace core

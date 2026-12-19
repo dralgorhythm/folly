@@ -1,0 +1,363 @@
+// The Drum engine (engines/Drum.h). Written natively from public techniques (two-layer drum voices as on the Volca Drum, Simper's SVF for the
+// noise filter, the lean voice's short polynomials for every per-block exp2 and sine); Plaits' drum classes were read for reference only.
+#include "engines/Drum.h"
+
+#include <math.h>
+#include <string.h>
+
+#include "lean/LeanDsp.h"
+
+namespace engines {
+namespace drum {
+namespace {
+
+using lean::kCtl;                      // pitch and filter move every kCtl samples, ramped (tone) or stepped (noise) between
+constexpr float kIdle = 1e-4f;         // an exponential envelope below this is over (-80 dB: past the -60 dB tail, well short of denormals)
+constexpr float kLn1e3 = -6.907755f;   // ln(1e-3): -60 dB
+using lean::kPi;
+
+enum Stage : uint8_t { kOff, kAttack, kDecay, kBurst };
+
+struct LayerPatch {
+    uint8_t on, src, shape, mod;
+    float hz;            // pitch (tone) or cutoff (noise) before the modulator
+    float bendOct;       // pitch offset in octaves at modulator value 1
+    float modK;          // fall: multiplier per control block; sine: cycles per control block
+    int32_t modN;        // random: control blocks per new value
+    float q;
+    float noiseGain;     // narrow noise is brought up toward the level of broad noise (LEVEL keeps meaning loudness as TUNE and RES move)
+    float phase0;
+    float level;
+    int32_t attackN; float attackStep;
+    int32_t decayN;  float decayK, decayStep;
+    int32_t spaceN;  float burstK;
+};
+struct Patch {
+    LayerPatch L[2];
+    float sr, invSr;
+    float tail;          // seconds to -60 dB at full velocity
+    int32_t declickN;
+};
+
+struct Layer {
+    float phase, inc, incStep;
+    float env; int32_t n; uint8_t stage, burst;
+    float m, mPhase; int32_t mCount;
+    uint32_t rng;
+    lean::Svf svf; lean::SvfCoef c;
+    float decayK, decayStep;   // the patch's, or rescaled once by the DECAY listen
+};
+// All-zero bytes are an idle voice: the pool zeroes a voice once when it binds it to a lane.
+struct Voice {
+    Layer L[2];
+    float vel, pitchMul;
+    float off, offStep; int32_t offN;   // the re-strike declick: the old voice's last value, faded to 0
+    float last;
+    int32_t ctl;
+    uint8_t active, fresh;
+};
+static_assert(sizeof(Patch) <= (size_t)cap::kPatchBytes, "Drum patch over the cap");
+static_assert(sizeof(Voice) <= (size_t)cap::kVoiceBytes, "Drum voice over the cap");
+
+inline uint32_t xorshift(uint32_t& s) { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return s; }
+inline float white(uint32_t& s) { return (float)(int32_t)xorshift(s) * (1.0f / 2147483648.0f); }   // [-1, 1)
+inline uint32_t laneSeed(uint8_t lane, int layer) {   // per-lane noise, the same on every hit of that lane
+    uint32_t h = (uint32_t)(lane + 1) * 0x9E3779B9u + (uint32_t)layer * 0x85EBCA6Bu;
+    h ^= h >> 16; h *= 0x7FEB352Du; h ^= h >> 15;
+    return h ? h : 1u;
+}
+
+float hzOfTune(int16_t t) { return 440.0f * powf(2.0f, ((float)t * 0.1f - 69.0f) / 12.0f); }
+
+// a, d: the layer's offsets into the main and the deep parameters (0 for A, kLayerStride / kDeepStride for B)
+void compileLayer(const int16_t* v, int a, int d, float sr, LayerPatch& p) {
+    p.src = (uint8_t)v[a + A_SRC];
+    p.shape = (uint8_t)v[a + A_SHAPE];
+    p.mod = (uint8_t)v[d + A_MOD];
+    p.level = (float)v[a + A_LEVEL] * 0.001f;
+    p.on = p.level > 0.0f;
+    p.hz = hzOfTune(v[a + A_TUNE]);
+    p.bendOct = (float)v[a + A_BEND] * 0.1f / 12.0f;
+    const float timeS = (float)v[a + A_TIME] * 0.001f, ctlS = (float)kCtl / sr;
+    p.modK = p.mod == kFall ? expf(-ctlS / timeS) : ctlS / timeS;
+    p.modN = (int32_t)(timeS / ctlS + 0.5f);
+    if (p.modN < 1) p.modN = 1;
+    p.q = 0.5f * powf(20.0f, (float)v[d + A_RES] * 0.001f);
+    {   // white noise in [-1, 1) has variance 1/3 over 0..sr/2; the filter keeps about its noise bandwidth of that
+        const float nyq = 0.5f * sr;
+        const float bw = p.src == kNoiseBp ? kPi * p.hz / (2.0f * p.q) : (p.src == kNoiseLp ? 1.1f * p.hz : nyq - p.hz);
+        const float rms = sqrtf((1.0f / 3.0f) * fminf(fmaxf(bw, 1.0f), nyq) / nyq);
+        p.noiseGain = fminf(fmaxf(0.3f / rms, 1.0f), 4.0f);
+    }
+    p.phase0 = (float)v[d + A_PHASE] * 0.001f;
+    p.attackN = (int32_t)((float)v[a + A_ATTACK] * 1e-4f * sr + 0.5f);
+    p.attackStep = p.attackN > 0 ? 1.0f / (float)p.attackN : 0.0f;
+    p.decayN = (int32_t)((float)v[a + A_DECAY] * 0.001f * sr + 0.5f);
+    if (p.decayN < 1) p.decayN = 1;
+    p.decayK = expf(kLn1e3 / (float)p.decayN);
+    p.decayStep = 1.0f / (float)p.decayN;
+    p.spaceN = (int32_t)((float)v[d + A_SPACE] * 1e-4f * sr + 0.5f);
+    if (p.spaceN < 1) p.spaceN = 1;
+    p.burstK = expf(-3.0f / (float)p.spaceN);   // a burst falls to 5% by the next one
+}
+
+// Seconds from note-on until this layer is 60 dB under `peak`.
+float layerTail(const LayerPatch& p, float peak, float sr) {
+    if (!p.on) return 0.0f;
+    const float pre = (float)(p.shape == kMulti ? kClapBursts * p.spaceN : p.attackN);
+    const float thr = 1e-3f * peak / p.level;
+    if (thr >= 1.0f) return pre / sr;
+    const float dec = p.shape == kLinear ? (float)p.decayN * (1.0f - thr) : (float)p.decayN * logf(thr) / kLn1e3;
+    return (pre + dec) / sr;
+}
+
+void compile(const int16_t* v, const HitCtx& ctx, void* out) {
+    Patch& P = *static_cast<Patch*>(out);
+    memset(&P, 0, sizeof P);
+    P.sr = ctx.sampleRate;
+    P.invSr = 1.0f / P.sr;
+    compileLayer(v, 0, 0, P.sr, P.L[0]);
+    compileLayer(v, kLayerStride, kDeepStride, P.sr, P.L[1]);
+    const float peak = fmaxf(P.L[0].level, P.L[1].level);
+    P.tail = fmaxf(layerTail(P.L[0], peak, P.sr), layerTail(P.L[1], peak, P.sr));
+    P.declickN = (int32_t)(kDeclickMs * 0.001f * P.sr + 0.5f);
+}
+
+inline bool isNoise(uint8_t src) { return src >= kNoiseLp; }
+
+// The modulator's next value, then the layer's pitch (tone: an increment ramped across the next control block; noise: the filter's coefficients).
+void control(Layer& s, const LayerPatch& p, const Patch& P, float pitchMul, float pitchOct, float bendScale, bool first) {
+    if (!first) {
+        switch (p.mod) {
+            case kFall: s.m *= p.modK; break;
+            case kSineMod: s.mPhase += p.modK; if (s.mPhase >= 1.0f) s.mPhase -= 1.0f; s.m = lean::fastSinCycles(s.mPhase); break;
+            default: if (--s.mCount <= 0) { s.m = white(s.rng); s.mCount = p.modN; } break;
+        }
+    }
+    const float hz = p.hz * pitchMul * lean::fastExp2(pitchOct + p.bendOct * bendScale * s.m);
+    if (isNoise(p.src)) {
+        s.c = lean::svfCoef(hz, p.q, P.sr);
+    } else {
+        const float inc = lean::fclamp(hz * P.invSr, 0.0f, 0.45f);
+        if (first) { s.inc = inc; s.incStep = 0.0f; }
+        else s.incStep = (inc - s.inc) * (1.0f / (float)kCtl);
+    }
+}
+
+void startLayer(Layer& s, const LayerPatch& p, const Patch& P, float pitchMul, uint32_t seed) {
+    s = Layer{};
+    s.rng = seed;
+    s.decayK = p.decayK;
+    s.decayStep = p.decayStep;
+    if (!p.on) { s.stage = kOff; return; }
+    s.phase = p.phase0;
+    switch (p.mod) {
+        case kFall: s.m = 1.0f; break;
+        case kSineMod: s.m = 0.0f; break;
+        default: s.m = white(s.rng); s.mCount = p.modN; break;
+    }
+    control(s, p, P, pitchMul, 0.0f, 1.0f, true);
+    if (p.shape == kMulti) { s.stage = kBurst; s.env = 1.0f; s.n = p.spaceN; }
+    else if (p.attackN > 0) { s.stage = kAttack; s.env = 0.0f; s.n = p.attackN; }
+    else { s.stage = kDecay; s.env = 1.0f; }
+}
+
+void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
+    Voice& v = *static_cast<Voice*>(voice);
+    const Patch& P = *static_cast<const Patch*>(patch);
+    const bool restrike = v.active;
+    const float last = v.last;
+    const float pitchMul = ev.note >= 0 ? lean::fastExp2((float)(ev.note - 60) * (1.0f / 12.0f)) : 1.0f;
+    for (int k = 0; k < 2; ++k) startLayer(v.L[k], P.L[k], P, pitchMul, laneSeed(ev.lane, k));
+    v.vel = (float)ev.vel * (1.0f / 127.0f);
+    v.pitchMul = pitchMul;
+    v.off = restrike ? last : 0.0f;
+    v.offN = restrike && P.declickN > 0 ? P.declickN : 0;
+    v.offStep = v.offN ? v.off / (float)v.offN : 0.0f;
+    v.last = last;
+    v.ctl = kCtl;
+    v.active = 1;
+    v.fresh = 1;
+}
+
+void release(void*) {}   // one-shot: the envelopes end the hit
+
+// The amp envelope for m samples, value then step.
+void envBlock(Layer& s, const LayerPatch& p, float* e, int m) {
+    for (int j = 0; j < m; ++j) {
+        e[j] = s.env;
+        switch (s.stage) {
+            case kAttack:
+                s.env += p.attackStep;
+                if (--s.n <= 0) { s.stage = kDecay; s.env = 1.0f; }
+                break;
+            case kDecay:
+                if (p.shape == kLinear) { s.env -= s.decayStep; if (s.env <= 0.0f) { s.env = 0.0f; s.stage = kOff; } }
+                else { s.env *= s.decayK; if (s.env < kIdle) { s.env = 0.0f; s.stage = kOff; } }
+                break;
+            case kBurst:
+                s.env *= p.burstK;
+                if (--s.n <= 0) {
+                    s.env = 1.0f;
+                    if (++s.burst < kClapBursts) s.n = p.spaceN; else s.stage = kDecay;
+                }
+                break;
+            default: break;
+        }
+    }
+}
+
+void renderLayer(Layer& s, const LayerPatch& p, float g, float* buf, int m) {
+    float e[kCtl];
+    envBlock(s, p, e, m);
+    g *= p.level;
+    switch (p.src) {
+        case kSine: {
+            float ph = s.phase, inc = s.inc;
+            const float st = s.incStep;
+            for (int j = 0; j < m; ++j) {
+                buf[j] += g * e[j] * lean::fastSinCycles(ph);
+                ph += inc; ph -= (float)(ph >= 1.0f); inc += st;
+            }
+            s.phase = ph; s.inc = inc;
+            break;
+        }
+        case kTri: {
+            float ph = s.phase, inc = s.inc;
+            const float st = s.incStep;
+            for (int j = 0; j < m; ++j) {
+                const float t = ph < 0.25f ? 4.0f * ph : (ph < 0.75f ? 2.0f - 4.0f * ph : 4.0f * ph - 4.0f);
+                buf[j] += g * e[j] * t;
+                ph += inc; ph -= (float)(ph >= 1.0f); inc += st;
+            }
+            s.phase = ph; s.inc = inc;
+            break;
+        }
+        default: {
+            const int mode = p.src == kNoiseLp ? 0 : (p.src == kNoiseBp ? 1 : 2);
+            const float bpNorm = (mode == 1 ? s.c.k : 1.0f) * p.noiseGain;   // the SVF's band output has gain Q at the cutoff: back to unity
+            uint32_t rng = s.rng;
+            lean::Svf f = s.svf;
+            for (int j = 0; j < m; ++j) buf[j] += g * bpNorm * e[j] * f.tick(white(rng), s.c, mode);
+            s.svf = f; s.rng = rng;
+            break;
+        }
+    }
+}
+
+uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod, float* l, float* r, int n) {
+    const Patch& P = *static_cast<const Patch*>(patch);
+    const float pitchOct = mod.listen[0];            // PITCH: +-1 octave
+    const float bendScale = 1.0f + mod.listen[3];    // BEND: 0..2 times the depth
+    const float bal = mod.listen[2];                 // BALANCE: -1 A only .. +1 B only
+    const float gA = bal > 0.0f ? 1.0f - bal : 1.0f, gB = bal < 0.0f ? 1.0f + bal : 1.0f;
+    uint32_t alive = 0;
+    for (int vi = 0; vi < nv; ++vi) {
+        Voice& v = *static_cast<Voice*>(voices[vi]);
+        if (!v.active) continue;
+        if (v.fresh) {   // DECAY (per hit): the decay time times 2^listen, latched at the hit's first block
+            v.fresh = 0;
+            const float d = mod.listen[1];
+            if (d != 0.0f)
+                for (int k = 0; k < 2; ++k) {
+                    const float s = lean::fastExp2(-d);
+                    v.L[k].decayK = lean::fastExp2(lean::fastLog2(P.L[k].decayK) * s);
+                    v.L[k].decayStep = P.L[k].decayStep * s;
+                }
+        }
+        int i = 0;
+        while (i < n) {
+            if (v.ctl == 0) {
+                for (int k = 0; k < 2; ++k)
+                    if (v.L[k].stage != kOff) control(v.L[k], P.L[k], P, v.pitchMul, pitchOct, bendScale, false);
+                v.ctl = kCtl;
+            }
+            const int m = n - i < v.ctl ? n - i : v.ctl;
+            float buf[kCtl] = {};
+            if (v.L[0].stage != kOff) renderLayer(v.L[0], P.L[0], gA, buf, m);
+            if (v.L[1].stage != kOff) renderLayer(v.L[1], P.L[1], gB, buf, m);
+            float off = v.off, y = v.last;
+            int32_t offN = v.offN;
+            for (int j = 0; j < m; ++j) {
+                y = buf[j] * v.vel + off;
+                if (offN > 0) { off -= v.offStep; if (--offN == 0) off = 0.0f; }
+                l[i + j] += y;
+            }
+            if (r) for (int j = 0; j < m; ++j) r[i + j] += buf[j] * v.vel;   // (stereo callers: no declick on r; Drum is kMono)
+            v.off = off; v.offN = offN; v.last = y;
+            v.ctl -= m;
+            i += m;
+        }
+        v.active = v.L[0].stage != kOff || v.L[1].stage != kOff || v.offN > 0;
+        if (!v.active) v.last = 0.0f;
+        else alive |= 1u << vi;
+    }
+    return alive;
+}
+
+// Voice units (1 u = one plain lean voice). From bench/engine_cost (host instructions per sample against the lean voice); no board ratio yet.
+float cost(const void* patch) {
+    const Patch& P = *static_cast<const Patch*>(patch);
+    float u = 0.10f;
+    for (const LayerPatch& p : P.L)
+        if (p.on) u += isNoise(p.src) ? 0.30f : 0.20f;
+    return u;
+}
+
+// Rung 0: drop the quieter layer when it is under a third of the louder (the click of a kick, the body of a clap).
+void shed(void* patch, uint16_t mask) {
+    Patch& P = *static_cast<Patch*>(patch);
+    if (!(mask & 1u) || !P.L[0].on || !P.L[1].on) return;
+    LayerPatch& q = P.L[0].level < P.L[1].level ? P.L[0] : P.L[1];
+    const LayerPatch& o = &q == &P.L[0] ? P.L[1] : P.L[0];
+    if (q.level < o.level * (1.0f / 3.0f)) q.on = 0;
+}
+
+float tail(const void* patch) { return static_cast<const Patch*>(patch)->tail; }
+
+void init(void*, const HitCtx&) {}
+
+constexpr ParamDef kParamDefs[kParams] = {
+    {"SRC A", 0, 4, kSine}, {"TUNE A", 0, 1350, 330}, {"BEND A", -480, 480, 240}, {"TIME A", 1, 2000, 30},
+    {"SHAPE A", 0, 2, kExp}, {"ATTACK A", 0, 500, 0}, {"DECAY A", 5, 4000, 350}, {"LEVEL A", 0, 1000, 800},
+    {"SRC B", 0, 4, kNoiseHp}, {"TUNE B", 0, 1350, 1080}, {"BEND B", -480, 480, 0}, {"TIME B", 1, 2000, 30},
+    {"SHAPE B", 0, 2, kExp}, {"ATTACK B", 0, 500, 0}, {"DECAY B", 5, 4000, 15}, {"LEVEL B", 0, 1000, 200},
+    {"MOD A", 0, 2, kFall}, {"MOD B", 0, 2, kFall}, {"RES A", 0, 1000, 200}, {"RES B", 0, 1000, 200},
+    {"PHASE A", 0, 999, 0}, {"PHASE B", 0, 999, 0}, {"SPACE A", 30, 200, 90}, {"SPACE B", 30, 200, 90},
+};
+constexpr PageDef kPages[] = {
+    {"EXCITE", {A_SRC, A_TUNE, A_BEND, A_TIME, B_SRC, B_TUNE, B_BEND, B_TIME}},
+    {"BODY",   {A_SHAPE, A_ATTACK, A_DECAY, A_LEVEL, B_SHAPE, B_ATTACK, B_DECAY, B_LEVEL}},
+    {"MORE",   {A_MOD, A_RES, A_PHASE, A_SPACE, B_MOD, B_RES, B_PHASE, B_SPACE}},
+};
+
+}  // namespace
+
+const EngineDesc kDesc = {
+    core::unit::Drum, "DRUM",
+    kParamDefs, kParams,
+    kPages, (uint8_t)(sizeof kPages / sizeof kPages[0]),
+    sizeof(Patch), sizeof(Voice), 0,
+    kOneObject | kMono,
+    {{"PITCH", kSmooth | kPerHit | kPerBar}, {"DECAY", kPerHit | kPerBar}, {"BALANCE", kSmooth | kPerHit | kPerBar}, {"BEND", kSmooth | kPerHit | kPerBar}},
+    init, compile, start, release, render, cost, shed, tail,
+};
+
+// The four presets the kernel bounds pin (research/kernel-bounds.md, "Drum engine (S10)").
+//            SRC       TUNE BEND TIME SHAPE  ATK DECAY LVL | layer B ...                              | MOD A, MOD B, RES A, RES B, PH A, PH B, SP A, SP B
+const Preset kPresets[] = {
+    {"KICK",  {kSine,     303,  300,  28, kExp,   0,  420, 800,  kSine,     960, 120,  2, kExp,   0,   8, 250,  kFall, kFall, 200, 200,   0, 0,  90, 90}},
+    {"SNARE", {kSine,     540,   70,  15, kExp,   0,  160, 400,  kNoiseBp, 1000,   0, 30, kExp,   0, 230, 850,  kFall, kFall, 200, 300,   0, 0,  90, 90}},
+    {"CLAP",  {kNoiseBp,  860,    0,  30, kMulti, 0,  260, 900,  kNoiseBp,  920,   0, 30, kExp,   0,  60, 350,  kFall, kFall, 500, 400,   0, 0,  90, 90}},
+    {"TOM",   {kSine,     450,   50,  60, kExp,   0,  450, 850,  kNoiseBp,  810,   0, 30, kExp,   0,  25, 200,  kFall, kFall, 200, 250,   0, 0,  90, 90}},
+};
+const int kPresetCount = (int)(sizeof kPresets / sizeof kPresets[0]);
+
+const Preset* findPreset(const char* name) {
+    for (int i = 0; i < kPresetCount; ++i)
+        if (strcmp(kPresets[i].name, name) == 0) return &kPresets[i];
+    return nullptr;
+}
+
+}  // namespace drum
+}  // namespace engines
