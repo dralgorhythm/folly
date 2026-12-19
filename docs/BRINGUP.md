@@ -89,8 +89,9 @@ Check in this order; each step names what to change if it fails.
    the AMP on a bass part; COMP ON on the drums. On the board only: the CPU cost (MIXER view 2 CPU LOAD with each effect on; the shared
    effects are estimated at ~12% of a block, each amp 11-17%: docs/FX_ANALYSIS.md), the D-cache (`DBOY_DCACHE`, off today: the reverb and the
    delay lines make many SDRAM reads per sample), and that loading a project clears the old tails. The shared effects count in the MIXER's cost
-   (an EFFECTS line on view 2; each amp is added to its part's line) and are the first things the degrade ladder gives up: reverb, delay, compressor,
-   chorus off in that order, then an amp goes clean and off (a bypass, the settings stay). Not p-lockable yet.
+   (an EFFECTS line on view 2; each amp is added to its part's line). The degrade ladder's order is the table `cost::kShedOrder` (design §12.3):
+   the parts' own options first, then an amp goes clean and off, then chorus and reverb off, voices last; the delay and the compressor are never
+   shed (a bypass, the settings stay). Not p-lockable yet.
 
 12. **Presets and wavetables.** Copy the folder `tools/make_sd_content.py` makes (the firmware image at the card's root, `CATHODE/WT/wtNNN.wtp`).
    BROWSE (FILE key) lists 200 presets in 12 categories; the preview plays three notes, and a preset that plays a wavetable bank loads it first
@@ -100,7 +101,7 @@ Check in this order; each step names what to change if it fails.
 
 13. **Preset effects.** Load a library preset in BROWSE (OK): the FX screen (bottom-left key, SENDS view) shows the part's sends and AMP shows its amp; the
    preview and the loaded part both play through them. Check the CPU load (MIXER view 2): a preset with reverb + delay + chorus + amp is the heaviest case; the
-   voices are trimmed to fit and the degrade ladder gives the effects up first (docs/FX_ANALYSIS.md). Undo (SHIFT + ○) right after a load brings the old effects back.
+   voices are trimmed to fit and the degrade ladder sheds in the order of `cost::kShedOrder` (cost/Degrade.h). Undo (SHIFT + ○) right after a load brings the old effects back.
 14b. **FX locks.** Play a pattern with a reverb or delay that has a send of 0 on the part. Hold a step until it says its lock is open, press the FX key (SENDS), turn REVERB to full: that step alone throws the part into the reverb and the tail rings on after it. Then AMP (with an amp on): lock DRIVE on a step. Listen for clicks at the step edges (the send is smoothed, the amp knobs glide). STOP in the middle of a locked step: the send must not stay up. Watch the CPU load on a step that wakes an effect.
 14. **Preset files.** Boot with the card from `tools/make_sd_content.py` (197 files in /CATHODE/PRESETS, no INDEX.PIX): BROWSE should list 200 presets. Time the
    boot with and without INDEX.PIX (a start after a change reads the 197 files, the next save writes the index, and the start after that should read only the folder listing and the index).
