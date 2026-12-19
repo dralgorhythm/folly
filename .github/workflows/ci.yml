@@ -247,6 +247,7 @@ jobs:
       # the play-through in WASM (tests/play/PlayRun.h): app core + sequencer + screen only, no DSP, so it builds in seconds. It must print the host's
       # hit-list goldens byte for byte (the quick job holds the host to the same files).
       - name: Play-through in WASM against the host's goldens
+        if: needs.changes.outputs.wasm == 'true'
         run: |
           emcmake cmake -S tests/play -B build-play
           cmake --build build-play --target play_run -j"$(nproc)"
