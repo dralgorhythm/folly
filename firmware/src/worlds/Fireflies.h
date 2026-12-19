@@ -15,7 +15,6 @@ struct State {
     uint32_t t;                            // ticks since reset; restored by CYCLE with the rest
     uint16_t lastFlash[cap::kWorldChannels];   // for the face: ticks since each firefly last flashed (saturates)
     uint8_t  n;                                // fireflies alive (COUNT)
-    uint8_t  pad[3];
 };
 static_assert(sizeof(State) <= cap::kWorldBytes, "Fireflies state over the world cap");
 
