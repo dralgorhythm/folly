@@ -105,8 +105,9 @@ green **with no change to the references**.
 4. `gh pr create --base main` — fill the template: **What and why / Checked / Not
    checked (only on the board)**.
 5. If the issue names a reviewer, get that review; otherwise green CI is the review.
-6. Check the PR's base equals `main`'s head (rebase and rerun if not), then squash-merge:
-   one commit per PR on `main`. Never push to `main` directly.
+6. Merge with `tools/merge_pr.py N` only. It refuses unless the PR's base is `main`'s head and
+   every check is green; if `main` moved, rebase, push, let CI rerun, then merge. One commit
+   per PR on `main`. Never push to `main` directly.
 
 ## Feedback loop
 
