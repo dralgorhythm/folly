@@ -78,7 +78,8 @@ class Input {
     void setBlockClock(BlockClock clock) { clock_ = clock; }
 
     // For the board diagnostics (K1 row): events queued, events dropped because the queue was full, and the longest wait in cycles
-    // from a keypad interrupt to the read that queued its keys.
+    // from a keypad interrupt to the read that queued its keys. That wait includes main-loop latency (a whole frame on the default
+    // build), not only the 1 ms settle, and covers keypads only: Turn events are stamped at the poll, not at the encoder edge.
     struct Stats { uint32_t keys = 0, turns = 0, dropped = 0, maxWaitCycles = 0; };
     const Stats& stats() const { return stats_; }
 
