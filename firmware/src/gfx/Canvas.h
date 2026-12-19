@@ -50,7 +50,13 @@ class Canvas {
     static int measure(const Font& f, const char* s, int spacing16 = 0);   // px, rounded up
 
     // ---- rasterising
-    void raster(uint16_t* strip, int y0, int rows) const;   // rows [y0, y0+rows), full width, kWidth stride
+    // rows [y0, y0+rows), kWidth stride. Only columns [x0, x1) are written (the rest of the strip is left as it was); each pixel comes out the
+    // same whatever the column range.
+    void raster(uint16_t* strip, int y0, int rows, int x0 = 0, int x1 = kWidth) const;
+    // One 32-bit signature per tileW x tileH tile (row-major, tilesX a row, into sig): a hash of the background and, in order, of every command
+    // that can put ink in the tile, with the clip in force. Equal signatures mean equal pixels (up to a hash collision), so the board rasterises and
+    // hashes only the tiles whose signature moved. A command's footprint here is never smaller than what raster() draws.
+    void signatures(uint32_t* sig, int tileW, int tileH, int tilesX, int tilesY) const;
     bool overflowed() const { return overflow_; }
     size_t used() const { return len_; }
 
@@ -63,13 +69,18 @@ class Canvas {
         uint16_t c, c2;                // colours, RGB565
         int16_t a1, a2;                // stroke width / text spacing16 / curve thickness; curve fillTo
         uint32_t size;                 // bytes of this command and its payload (the payload follows the command)
-        const Font* font;              // text
+        union {
+            const Font* font;          // text
+            uint64_t fontBits;         // the same size on ARM (4-byte pointer) and the host (8): every byte of a command is set, and hashed
+        };
     };
+    static_assert(sizeof(Cmd) == 32, "a command is 32 bytes on every target (signatures hash all of it)");
     static const uint8_t* payloadOf(const Cmd& c) { return reinterpret_cast<const uint8_t*>(&c) + ((sizeof(Cmd) + 7) & ~(size_t)7); }
     void* alloc(size_t n);
     Cmd* push(Op op);
     void* payload(Cmd* c, size_t n);
     void rasterText(const Cmd& c, uint16_t* strip, int base, int y0, int y1, int cx0, int cx1) const;
+    static bool textInk(const Cmd& c, int& x0, int& x1);   // the columns a text command's glyphs cover
 
     uint8_t* arena_;
     size_t cap_, len_ = 0;
