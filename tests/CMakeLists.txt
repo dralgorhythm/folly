@@ -374,3 +374,21 @@ add_test(NAME input_queue_tsan COMMAND input_queue_test_tsan)
 
 # The headless play-through: hit-list goldens, the interrupt-race harness, play_run (tests/play/CMakeLists.txt; the WASM side is web/test/play.mjs)
 add_subdirectory(play)
+
+# The effects section on the stress scene in the board's effects configuration (tests/fx/fx_cost.cpp): the DSP in float, the cores at half
+# rate as DBOY_FX_HALF_RATE builds them, single-precision literals. A cost bench (ns here, instructions under callgrind) and the render a
+# cost change is held to: fx_cost_render compares it with tests/fx/golden (60 dB, the "same sound" line of design section 12.3).
+set(FX_SRCS ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp
+    ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp)
+set(FX_DSP_SRCS ${FORK_DSP}/src/ReverbCore.cpp ${FORK_DSP}/src/DelayCore.cpp ${FORK_DSP}/src/CompEffect.cpp ${FORK_DSP}/src/GampEffect.cpp
+    ${FORK_DSP}/src/Oversampler.cpp ${FORK_DSP}/src/EnvelopeFollower.cpp ${FORK_DSP}/src/Svf.cpp)
+add_library(fw_dsp_float STATIC ${FX_DSP_SRCS})
+target_include_directories(fw_dsp_float PUBLIC "${FORK_DSP}/include" "${FORK_DSP}/thirdparty/plaits")
+target_compile_definitions(fw_dsp_float PUBLIC NEMESIS_DSP_FLOAT=1 NEMESIS_FORK_EXACT=1 NEMESIS_FORK_APPROX=1 NEMESIS_FORK_MAX_VOICES=8 DSP_IS_FORK=1)
+target_compile_options(fw_dsp_float PRIVATE -fsingle-precision-constant)
+add_executable(fx_cost fx/fx_cost.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)
+target_include_directories(fx_cost PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_definitions(fx_cost PRIVATE FX_HALF_RATE=1 DBOY_FX_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fx/golden")
+target_compile_options(fx_cost PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(fx_cost PRIVATE fw_dsp_float)
+add_test(NAME fx_render COMMAND fx_cost --check)

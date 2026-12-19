@@ -112,20 +112,20 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
         }
         else if (!((sounding >> p) & 1)) continue;
         live[nLive++] = p;
-        // the fader after the amp; the buffers then hold what the part contributes to the mix. A sample that is not a sane number is
-        // dropped here, before it can enter a feedback loop (and the effects are flagged for clearing if one got in anyway: below).
+        // the fader after the amp; the buffers then hold what the part contributes to the mix, which is added to the output in the same
+        // pass (part by part, so each sample sums in the parts' order as before). A sample that is not a sane number is dropped here, before
+        // it can enter a feedback loop (and the effects are flagged for clearing if one got in anyway: below).
         const float g = gain[p];
+        float* const xl = partL[p];
+        float* const xr = partR[p];
         for (int i = 0; i < n; ++i) {
-            const float l = partL[p][i] * g, r = partR[p][i] * g;
-            partL[p][i] = (l > -8.0f && l < 8.0f) ? l : 0.0f;
-            partR[p][i] = (r > -8.0f && r < 8.0f) ? r : 0.0f;
+            const float l = xl[i] * g, r = xr[i] * g;
+            const float cl = fabsf(l) < 8.0f ? l : 0.0f, cr = fabsf(r) < 8.0f ? r : 0.0f;   // (-8 < x < 8, one compare; NaN fails it too)
+            xl[i] = cl;
+            xr[i] = cr;
+            outL[i] += cl;
+            outR[i] += cr;
         }
-    }
-    for (int i = 0; i < n; ++i) {
-        float l = outL[i], r = outR[i];
-        for (int k = 0; k < nLive; ++k) { l += partL[live[k]][i]; r += partR[live[k]][i]; }
-        outL[i] = l;
-        outR[i] = r;
     }
     if (cyc_) { cycles_->amp += ampC; cycles_->mix += (cyc_() - tMix) - ampC; }
     for (int e = 0; e < EFFECTS; ++e) {
@@ -166,21 +166,22 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
             if (isLive && (send_[p][e].tgt > 0.0f || !send_[p][e].settled())) feed[nFeed++] = p;
             else send_[p][e].snap(send_[p][e].tgt);
         }
-        float fed = 0.0f;
-        for (int i = 0; i < n; ++i) {
-            float l = 0.0f, r = 0.0f;
-            for (int k = 0; k < nFeed; ++k) {
-                const int p = feed[k];
-                const float g = send_[p][e].next();
-                l += partL[p][i] * g;
-                r += partR[p][i] * g;
+        // the bus, part by part (each sample still sums in the parts' order); a send that has landed is one number for the whole block
+        for (int i = 0; i < n; ++i) busL_[i] = busR_[i] = 0.0f;
+        for (int k = 0; k < nFeed; ++k) {
+            const int p = feed[k];
+            const float* const xl = partL[p];
+            const float* const xr = partR[p];
+            Smooth& sm = send_[p][e];
+            if (sm.held()) {
+                const float g = sm.cur;
+                for (int i = 0; i < n; ++i) { busL_[i] += xl[i] * g; busR_[i] += xr[i] * g; }
+            } else {
+                for (int i = 0; i < n; ++i) { const float g = sm.next(); busL_[i] += xl[i] * g; busR_[i] += xr[i] * g; }
             }
-            busL_[i] = l;
-            busR_[i] = r;
-            const float a = fabsf(l), c = fabsf(r);
-            if (a > fed) fed = a;
-            if (c > fed) fed = c;
         }
+        float fed = 0.0f;
+        for (int i = 0; i < n; ++i) fed = fmaxf(fed, fmaxf(fabsf(busL_[i]), fabsf(busR_[i])));
         float pk = 0.0f;
         switch (e) {
             case DELAY: pk = delay_.process(busL_, busR_, retL_, retR_, n); break;
@@ -191,6 +192,7 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
         // until then it is kept out of the mix
         const bool bad = !(pk < 16.0f);
         if (bad) { fault_ = true; pk = 0.0f; }
+        else if (byp_[e].held()) { const float b = byp_[e].cur; for (int i = 0; i < n; ++i) { outL[i] += retL_[i] * b; outR[i] += retR_[i] * b; } }
         else for (int i = 0; i < n; ++i) { const float b = byp_[e].next(); outL[i] += retL_[i] * b; outR[i] += retR_[i] * b; }
         peak_[e] = pk;
         // asleep: nothing coming in and the tail below -100 dBFS for as long as the effect's longest delay plus a second (an echo is silent

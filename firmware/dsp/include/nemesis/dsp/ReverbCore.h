@@ -179,6 +179,27 @@ namespace nemesis::dsp
                 return;
             }
 
+            if (numLines == 8) // FIREFORK B13: the Hall's 8 written out — the loop below, the same operations in the same order
+            {
+                Real a0 = v[0], a1 = v[1], a2 = v[2], a3 = v[3], a4 = v[4], a5 = v[5], a6 = v[6], a7 = v[7], t;
+                t = a0; a0 = t + a1; a1 = t - a1;
+                t = a2; a2 = t + a3; a3 = t - a3;
+                t = a4; a4 = t + a5; a5 = t - a5;
+                t = a6; a6 = t + a7; a7 = t - a7;
+                t = a0; a0 = t + a2; a2 = t - a2;
+                t = a1; a1 = t + a3; a3 = t - a3;
+                t = a4; a4 = t + a6; a6 = t - a6;
+                t = a5; a5 = t + a7; a7 = t - a7;
+                t = a0; a0 = t + a4; a4 = t - a4;
+                t = a1; a1 = t + a5; a5 = t - a5;
+                t = a2; a2 = t + a6; a6 = t - a6;
+                t = a3; a3 = t + a7; a7 = t - a7;
+                const Real s8 = 0.35355339059327376220042218105242; // 1/sqrt(8)
+                v[0] = a0 * s8; v[1] = a1 * s8; v[2] = a2 * s8; v[3] = a3 * s8;
+                v[4] = a4 * s8; v[5] = a5 * s8; v[6] = a6 * s8; v[7] = a7 * s8;
+                return;
+            }
+
             // Unnormalised Hadamard butterfly, then the 1/sqrt(M) that makes it unitary.
             // Spelled as literals (exact for 4 and 16) so the hot path stays libm-free.
             for (int len = 1; len < numLines; len <<= 1)
@@ -346,10 +367,13 @@ namespace nemesis::dsp
 
             // §0.4, in Jot's own order: read the lines, tap the output from them, then
             // damp -> DC-block -> attenuate -> MIX -> write back with the new input.
-            std::array<Real, kMaxLines> v {};
+            Real v[kMaxLines]; // FIREFORK B13: lines past numLines_ are never read, so no zero-fill (a 64-byte memset per sample)
             Real l = 0.0;
             Real r = 0.0;
 
+            // FIREFORK B13: the loop's constants read once (each store into the state arrays below would otherwise make the compiler
+            // read them again per line); the same values in the same expressions.
+            const Real lfoCos = lfoCos_, lfoSin = lfoSin_, modDepth = modDepth_, maxLineDelay = maxLineDelay_, dampCoef = dampCoef_;
             for (int i = 0; i < numLines_; ++i)
             {
                 Real d = lineDelay_[static_cast<std::size_t> (i)];
@@ -359,13 +383,13 @@ namespace nemesis::dsp
                     // start phases are spread so the lines are UNCORRELATED (§0.6).
                     const Real u = lfoU_[static_cast<std::size_t> (i)];
                     const Real w = lfoV_[static_cast<std::size_t> (i)];
-                    lfoU_[static_cast<std::size_t> (i)] = lfoCos_ * u - lfoSin_ * w;
-                    lfoV_[static_cast<std::size_t> (i)] = lfoSin_ * u + lfoCos_ * w;
-                    d += modDepth_ * w;
+                    lfoU_[static_cast<std::size_t> (i)] = lfoCos * u - lfoSin * w;
+                    lfoV_[static_cast<std::size_t> (i)] = lfoSin * u + lfoCos * w;
+                    d += modDepth * w;
                     if (d < kMinLineDelaySamples)
                         d = kMinLineDelaySamples;
-                    else if (d > maxLineDelay_)
-                        d = maxLineDelay_;
+                    else if (d > maxLineDelay)
+                        d = maxLineDelay;
                 }
 
                 const Real s = readLine (i, d);
@@ -380,7 +404,7 @@ namespace nemesis::dsp
                 Real f = s;
                 if (dampActive_)
                 {
-                    dampState_[static_cast<std::size_t> (i)] += dampCoef_ * (f - dampState_[static_cast<std::size_t> (i)]);
+                    dampState_[static_cast<std::size_t> (i)] += dampCoef * (f - dampState_[static_cast<std::size_t> (i)]);
                     f = dampState_[static_cast<std::size_t> (i)];
                 }
                 if (dcBlockOn_)
@@ -394,14 +418,14 @@ namespace nemesis::dsp
                 v[static_cast<std::size_t> (i)] = f * decayGain_[static_cast<std::size_t> (i)];
             }
 
-            mixInPlace (v.data(), numLines_, mixing_);
+            mixInPlace (v, numLines_, mixing_);
 
             const Real inject = in * inputGain_ + denorm_;
             denorm_ = -denorm_;
 
             for (int i = 0; i < numLines_; ++i)
                 lineBuf_[static_cast<std::size_t> (i) * static_cast<std::size_t> (lineStride_)
-                         + static_cast<std::size_t> (writePos_)] = inject + v[static_cast<std::size_t> (i)];
+                         + static_cast<std::size_t> (writePos_)] = inject + v[i];
 
             writePos_ = (writePos_ + 1) & lineMask_;
 

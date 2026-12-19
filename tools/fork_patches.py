@@ -291,6 +291,50 @@ def apply(P):
         "        lineStride_ = lineSize_ + 261; // FIREFORK B12: each line's write in a D-cache set of its own\n"
         "        lineBuf_.assign (static_cast<std::size_t> (numLines_) * static_cast<std::size_t> (lineStride_), 0.0);\n")])
 
+    # B13 (P09, effects cost): three things the Hall's per-sample path did that its output never needed: a zero-fill of all 16 line values
+    # (a 64-byte memset per sample, of which 8 are read), the Hadamard butterfly as a runtime-M triple loop (8 lines written out: the same
+    # additions in the same order), and the loop constants re-read for every line after each state store. Bit for bit the same output.
+    P.edit(f"{INC}/ReverbCore.h", "B13 ReverbCore 8-line butterfly", [(
+        "            // Unnormalised Hadamard butterfly, then the 1/sqrt(M) that makes it unitary.\n",
+        "            if (numLines == 8) // FIREFORK B13: the Hall's 8 written out — the loop below, the same operations in the same order\n"
+        "            {\n"
+        "                Real a0 = v[0], a1 = v[1], a2 = v[2], a3 = v[3], a4 = v[4], a5 = v[5], a6 = v[6], a7 = v[7], t;\n"
+        "                t = a0; a0 = t + a1; a1 = t - a1;\n"
+        "                t = a2; a2 = t + a3; a3 = t - a3;\n"
+        "                t = a4; a4 = t + a5; a5 = t - a5;\n"
+        "                t = a6; a6 = t + a7; a7 = t - a7;\n"
+        "                t = a0; a0 = t + a2; a2 = t - a2;\n"
+        "                t = a1; a1 = t + a3; a3 = t - a3;\n"
+        "                t = a4; a4 = t + a6; a6 = t - a6;\n"
+        "                t = a5; a5 = t + a7; a7 = t - a7;\n"
+        "                t = a0; a0 = t + a4; a4 = t - a4;\n"
+        "                t = a1; a1 = t + a5; a5 = t - a5;\n"
+        "                t = a2; a2 = t + a6; a6 = t - a6;\n"
+        "                t = a3; a3 = t + a7; a7 = t - a7;\n"
+        "                const Real s8 = 0.35355339059327376220042218105242; // 1/sqrt(8)\n"
+        "                v[0] = a0 * s8; v[1] = a1 * s8; v[2] = a2 * s8; v[3] = a3 * s8;\n"
+        "                v[4] = a4 * s8; v[5] = a5 * s8; v[6] = a6 * s8; v[7] = a7 * s8;\n"
+        "                return;\n"
+        "            }\n\n"
+        "            // Unnormalised Hadamard butterfly, then the 1/sqrt(M) that makes it unitary.\n")])
+    P.edit(f"{INC}/ReverbCore.h", "B13 ReverbCore per-sample path", [
+        ("            std::array<Real, kMaxLines> v {};\n",
+         "            Real v[kMaxLines]; // FIREFORK B13: lines past numLines_ are never read, so no zero-fill (a 64-byte memset per sample)\n"),
+        ("            Real r = 0.0;\n\n            for (int i = 0; i < numLines_; ++i)\n",
+         "            Real r = 0.0;\n\n"
+         "            // FIREFORK B13: the loop's constants read once (each store into the state arrays below would otherwise make the compiler\n"
+         "            // read them again per line); the same values in the same expressions.\n"
+         "            const Real lfoCos = lfoCos_, lfoSin = lfoSin_, modDepth = modDepth_, maxLineDelay = maxLineDelay_, dampCoef = dampCoef_;\n"
+         "            for (int i = 0; i < numLines_; ++i)\n"),
+        ("= lfoCos_ * u - lfoSin_ * w;", "= lfoCos * u - lfoSin * w;"),
+        ("= lfoSin_ * u + lfoCos_ * w;", "= lfoSin * u + lfoCos * w;"),
+        ("                    d += modDepth_ * w;\n", "                    d += modDepth * w;\n"),
+        ("                    else if (d > maxLineDelay_)\n                        d = maxLineDelay_;\n",
+         "                    else if (d > maxLineDelay)\n                        d = maxLineDelay;\n"),
+        ("+= dampCoef_ * (f - dampState_", "+= dampCoef * (f - dampState_"),
+        ("            mixInPlace (v.data(), numLines_, mixing_);\n", "            mixInPlace (v, numLines_, mixing_);\n"),
+        ("= inject + v[static_cast<std::size_t> (i)];", "= inject + v[i];")])
+
     # W1 (wavetables on the device): the mip pyramid stores every band-limited level at full length (11 x 2048 floats per frame: 2.9 MB for a
     # 32-frame table). A level that keeps harmonics 1..top needs only 2 x top samples, 4 x top for clean linear interpolation: with
     # `decimate` the pyramid stores level j at max(L >> (j - 2), 128) samples (levels 0-2 at L): 8,576 samples a frame instead of 22,528, so a
