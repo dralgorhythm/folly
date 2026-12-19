@@ -16,7 +16,7 @@ constexpr int kMeasureFrom = 8;   // "bars 9 to 16", zero-based
 constexpr int kScatteredAlignedMax = 40;                 // [sim: 24%]
 constexpr int kScatteredHitsMin = 3, kScatteredHitsMax = 5;   // per channel per bar
 constexpr int kScatteredMinGap = 12;                     // ticks between two flashes of one channel
-constexpr int kScatteredSpreadMin = 90;                  // % of full scale
+constexpr int kScatteredSpreadMin = 50;                  // % of full scale (8 evenly spaced = 87.5%, the most there is)
 
 // Flams: detune 40, K 30
 constexpr int kFlamsAlignedMin = 50, kFlamsAlignedMax = 90;   // [sim: 75%]
@@ -32,10 +32,15 @@ constexpr int kLockedDriftBars = 64;                     // aligned share must n
 
 // Pendulum: K 0, DETUNE at the ladder: channel i makes exactly k + i flashes per cycle, all flash at tick 0 of each cycle.
 
-// Convergence: Scattered, then K = Locked's on a bar line.
+// Convergence, from Scattered on a bar line. The slow pull of the demo's bars 17 to 24 comes from
+// ramping COUPLING, not from a slow kernel (demo deputy, 2026-12-19):
+//  - a jump to Locked's K locks (>= 95% aligned) within 2 bars;
+//  - a linear ramp from 0 to Locked's K over 8 bars is >= 95% aligned by bar 8, and its 2-bar moving
+//    average never falls more than 5 points on the way.
+constexpr int kJumpLockBars = 2;
 constexpr int kConvergeBars = 8, kConvergeAlignedMin = 95;
 constexpr int kConvergeMaxDip = 5;                       // points, on the 2-bar moving average
-constexpr int kConvergeTensionMin = 25;                  // % of full scale while converging
+constexpr int kConvergeTensionMin = 25;                  // % of full scale, in the bar after the jump
 
 // Whole world, COUNT >= 4: no gap longer than one beat.
 constexpr int kLongestSilenceMax = 96;

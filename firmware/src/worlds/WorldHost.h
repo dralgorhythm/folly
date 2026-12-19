@@ -1,0 +1,47 @@
+// The host side of one world slot: what no world repeats (C2). CYCLE snapshot and restore by memcpy,
+// the Energy threshold on rank, QUANTIZE toward a grid, and merging two hits of a channel on one tick.
+// Pure and integer; the sequencer owns the slots and taps channels into lanes.
+#pragma once
+#include <string.h>
+
+#include "worlds/World.h"
+
+namespace worlds {
+
+// A hit placed in transport time (the world's sub-step hit plus the tick it fell on).
+struct TimedHit { Tick tick; uint8_t channel, vel, value, rank; };
+
+struct Slot {
+    const WorldDesc* desc = nullptr;
+    alignas(8) uint8_t state[cap::kWorldBytes] = {};
+    alignas(8) uint8_t snapshot[cap::kWorldBytes] = {};
+    uint8_t  knobs[kKnobs] = {};
+    uint32_t seed = 0;
+    uint8_t  mischief = 0;
+    uint8_t  cycleBars = 0;       // 0 = off; else the loop length in bars
+    bool     armed = false;       // a snapshot is held
+    Tick     cycleStart = 0;
+    uint16_t readings[cap::kReadings] = {};
+    uint8_t  mischiefFired = 0;   // the last tick's
+};
+
+// Start a world on a bar line. Knobs are copied; a null desc empties the slot.
+void start(Slot& s, const WorldDesc* d, uint32_t seed, const uint8_t* knobs);
+
+// Change the loop. Takes effect on the next bar line: the snapshot is the state at that bar.
+inline void setCycle(Slot& s, uint8_t bars) { s.cycleBars = bars; s.armed = false; }
+
+// Run tick t (call once per tick, in order). Appends this tick's hits to out (up to cap) and
+// returns how many it added. On a cycle boundary the state is restored before the world runs.
+int tick(Slot& s, Tick t, TimedHit* out, int cap);
+
+// Energy: a hit sounds when its rank is at most the level (0..3). Monotone in the level by construction.
+inline bool sounds(uint8_t rank, uint8_t energyLevel) { return rank <= energyLevel; }
+
+// QUANTIZE 0..100 toward the nearest line of a grid of `grid` ticks: t' = t - (t - nearest) * q / 100.
+Tick quantize(Tick t, uint8_t q, Tick grid);
+
+// Two hits of one channel on one tick merge and keep the louder. Sorts by (tick, channel); returns the new count.
+int merge(TimedHit* h, int n);
+
+}   // namespace worlds
