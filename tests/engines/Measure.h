@@ -264,8 +264,22 @@ inline void checkGolden(const std::string& file, const std::vector<float>& x, do
     }
 }
 
-// C3's descriptor rules (frozen at S11): caps, ranges, list names, pages over real parameters, every parameter on a page, at most
-// cap::kFacesPerKey faces per key (a bias: over it needs a change-manifest reason), and a kLive parameter only on its key's first face.
+// Depth is a bias, not a gate (design section 11): an engine over cap::kFacesPerKey on a key, or with a kLive parameter off its key's first
+// face, prints a DEPTH line for the slice report and passes only with a row here. Each row is one sentence of reason; adding one needs a
+// change-manifest line.
+struct DepthWaiver { const char* engine; const char* reason; };
+constexpr DepthWaiver kDepthWaivers[] = {
+    {nullptr, nullptr},   // none yet
+};
+inline const char* depthWaiver(const char* engine) {
+    for (const DepthWaiver& w : kDepthWaivers)
+        if (w.engine && std::strcmp(w.engine, engine) == 0) return w.reason;
+    return nullptr;
+}
+
+// C3's descriptor rules (frozen at S11): caps, ranges, list names, pages over real parameters, every parameter on exactly one page (hard), and
+// the depth bias above (reported; fails without a waiver row). The host's shared COLOUR page is face one of the Colour key, so an engine's own
+// Colour pages are deeper faces.
 inline void checkDescriptor(const engines::EngineDesc& d) {
     using namespace engines;
     CHECK(fitsCaps(d));
@@ -277,18 +291,26 @@ inline void checkDescriptor(const engines::EngineDesc& d) {
         if (p.list) for (int k = 0; k <= p.hi - p.lo; ++k) CHECK(p.list[k] != nullptr);
     }
     std::vector<int> onPage((size_t)d.nParams, 0);
-    int faces[3] = {0, 0, 0};   // count-ok: one per Group
+    int faces[] = {0, 0, 1};   // Excite, Body, Colour (the host's page is the Colour key's face one)
+    static_assert(sizeof faces / sizeof faces[0] == (int)Group::Colour + 1, "a face count per Group");
+    int deep = 0;
     for (int pg = 0; pg < d.nPages; ++pg) {
         const PageDef& page = d.pages[pg];
-        CHECK(page.group != Group::Colour);   // the host owns COLOUR's first face; an engine adds deeper ones only (none yet)
         const int face = faces[(int)page.group]++;
         for (uint8_t k : page.knob) {
             CHECK(k == kNoParam || k < d.nParams);
             if (k == kNoParam || k >= d.nParams) continue;
             ++onPage[k];
-            if (face > 0 && (d.params[k].flags & core::kLive)) { std::printf("FAIL %s: live %s is off its key's first face\n", d.name, d.params[k].name); CHECK(false); }
+            if (face > 0 && (d.params[k].flags & core::kLive)) { std::printf("DEPTH %s: live %s is on face %d of its key\n", d.name, d.params[k].name, face + 1); ++deep; }
         }
     }
-    for (int f : faces) CHECK_IN(f, 0, cap::kFacesPerKey, "faces behind one key (over: a change-manifest reason)");
+    for (int g = 0; g <= (int)Group::Colour; ++g)
+        if (faces[g] > cap::kFacesPerKey) { std::printf("DEPTH %s: %d faces behind key %d (bias: %d)\n", d.name, faces[g], g, cap::kFacesPerKey); ++deep; }
+    if (deep) {
+        const char* why = depthWaiver(d.name);
+        if (why) std::printf("DEPTH %s: waived, %s\n", d.name, why);
+        else std::printf("FAIL %s: over the depth bias with no row in kDepthWaivers (tests/engines/Measure.h)\n", d.name);
+        CHECK(why != nullptr);
+    }
     for (int i = 0; i < d.nParams; ++i) CHECK(onPage[(size_t)i] == 1);
 }

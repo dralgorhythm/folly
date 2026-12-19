@@ -1,11 +1,12 @@
-// One parameter as the panel and the files see it, for every kind of unit (engines C3, COLOUR, and worlds at the C2 freeze). Frozen with C3
-// (S11). A value is an int16 between lo and hi; index = position in the unit's table, which only ever grows (files store ParamId {unit, index}).
+// One parameter as the panel and the files see it, for every kind of unit that needs a range and a display format (engines C3, COLOUR).
+// Frozen with C3 (S11). Worlds keep C2's WorldKnob {name, def}; a world that later needs a display format gains a ParamDef pointer, additively. A value is an int16 between lo and hi; index = position in the unit's table, which only ever grows (files store ParamId {unit, index}).
 #pragma once
 #include <stdint.h>
 
 namespace core {
 
-// How a value reads on the panel. Append-only: the panel's formatter keys on it. The unit the number is stored in is the format's name.
+// How a value reads on the panel. Append-only: the panel's formatter keys on it. Not in check_ids.py, because no file stores it (files store
+// the value, never its format). The unit the number is stored in is the format's name.
 enum class Display : uint8_t {
     Plain,      // the number as it is
     List,       // ParamDef::list[v - lo]

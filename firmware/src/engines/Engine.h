@@ -81,11 +81,12 @@ constexpr bool fitsCaps(const EngineDesc& d) {
 //    extern const descriptors (one .cpp per unit rules out constexpr value rows), the same shape as worlds/Registry.cpp (C2).
 //
 // Contract diff (S11 Metal, the freeze):
-// 8. ParamDef moved to core/ParamDef.h, one shape for every kind (the S10 review asked for one core ParamDef shared with worlds; C2 adopts it at
-//    its own freeze, S09). It gained `show` (core::Display), `flags` (kLive) and `list` (names for a List value): the panel formats any engine's
+// 8. ParamDef moved to core/ParamDef.h, one shape for every kind that needs it (the S10 review asked for one core ParamDef). C2 froze with
+//    WorldKnob {name, def} and keeps it; a world that needs a display format later gains a ParamDef pointer, additively. It gained `show` (core::Display), `flags` (kLive) and `list` (names for a List value): the panel formats any engine's
 //    value from the row alone, as app::ParamDef's Unit and list do today.
-// 9. PageDef gained `group` (design section 11): the key a page sits behind. cap::kFacesPerKey (3) is new, a soft ceiling. The engines test
-//    reports a group over it and a kLive parameter off its group's first face.
+// 9. PageDef gained `group` (design section 11): the key a page sits behind. cap::kFacesPerKey (3) is new, a soft ceiling. The host's shared
+//    COLOUR page is face one of the Colour key, so an engine's Colour pages (Cathode's AMP, MOD) are deeper faces. Depth is a bias: the engines
+//    test prints a DEPTH line for a key over the ceiling or a kLive parameter off face one, and passes it only with a reasoned waiver row.
 // 10. Metal fitted the rest unchanged: kOneObject | kMono, no arena, no samples, four listen points, tail() as the longest band's decay, shed()
 //    with two rungs. Nothing in render() needed a new field. A cymbal choked by a closed hat is the kOneObject re-strike, so choke groups across
 //    lanes are not part of C3.
