@@ -15,7 +15,8 @@ constexpr int kPatchBytes     = 320;   // compiled patch per lane (CATHODE's Par
 constexpr int kWorldSlots     = 2;
 constexpr int kWorldBytes     = 128;   // state per world slot
 constexpr int kWorldChannels  = 8;
-constexpr int kHitsPerChannelPerStep = 4;
+constexpr int kHitsPerChannelPerStep = 4;   // enforced by worlds/WorldHost; sizes the event queue
+constexpr int kWorldKnobs     = 4;     // a world's own knobs (L5); CYCLE, MISCHIEF, QUANTIZE are the host's
 constexpr int kReadings       = 3;     // world readings a LISTEN can route
 constexpr int kListenPoints   = 4;
 constexpr int kMaxSteps       = 64;    // per lane, from the sparse step pool (today's app::kMaxSteps = 32 until the cutover)

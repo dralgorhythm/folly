@@ -13,6 +13,8 @@
 #include "fx/FxDelay.h"
 #include "fx/FxReverb.h"
 #include "lean/LeanPart.h"
+#include "worlds/Fireflies.h"
+#include "worlds/WorldHost.h"
 
 namespace {
 
@@ -46,6 +48,15 @@ void synthPrepare(int notes) {
     for (int n = 0; n < notes; ++n) synth.noteOn(48 + 7 * n, 0.8f, prm);
 }
 
+// a world runs once per tick, and a tick (>= 115 samples at 240 BPM) falls in at most one block, so a world's block is one tick
+worlds::Slot world;
+worlds::TimedHit worldHits[cap::kWorldChannels * cap::kHitsPerChannelPerStep];
+core::Tick worldTick = 0;
+void worldPrepare(const worlds::WorldDesc* d, const uint8_t* knobs) {
+    worlds::start(world, d, 7, knobs);
+    for (worldTick = 0; worldTick < 8 * core::kTicksPerBar; ++worldTick) worlds::tick(world, worldTick, worldHits, cap::kWorldChannels);   // settle
+}
+
 struct Kernel {
     const char* name;
     void (*prepare)();
@@ -65,6 +76,8 @@ const Kernel kKernels[] = {
      [] { amp.process(outL, outR, kBlock); }},
     {"lean.voice1", [] { synthPrepare(1); }, [] { synth.render(outL, outR, kBlock); }},
     {"lean.voices5", [] { synthPrepare(lean::kMaxVoices); }, [] { synth.render(outL, outR, kBlock); }},
+    {"world.fireflies", [] { worldPrepare(&worlds::fireflies::kDesc, worlds::fireflies::kPreset[worlds::fireflies::kFlams].knobs); },
+     [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
 };
 
 // SysTick runs from QEMU's virtual clock; under -icount shift=S an instruction is 2^S ns and the 25 MHz SysTick ticks every 40 ns
