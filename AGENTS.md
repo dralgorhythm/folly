@@ -50,8 +50,10 @@ ideas in the browser (seconds), then confirm on ARM.
    flash ~58%, DTCM ~74%, ITCM ~75% of its 60 KB `tools/gen_itcm.py` budget (the list is stale; see `embedded-perf`). Exact
    numbers: `--print-memory-usage` (printed by CI's ARM job). State the delta in the PR when
    a change moves any region.
-6. **No direct pushes to `main`.** Branch → PR → review + test → squash merge. Branch
-   protection can't be enforced on this plan; it's a rule we keep.
+6. **No direct pushes to `main`.** Branch → PR → review + test → squash merge, and merge only
+   with `tools/merge_pr.py N`: it refuses unless the PR's base is `main`'s head and its checks
+   are green (CI skips tiers, so an untested combination must not land). Branch protection
+   can't be enforced on this plan; it's a rule we keep.
 
 ## The redesign (in flight from 2026-12-19)
 
