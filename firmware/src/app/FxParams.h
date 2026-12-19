@@ -13,7 +13,7 @@ namespace app {
 constexpr int kFxParams = 8;
 constexpr int kSends = 4;        // DELAY, REVERB, CHORUS, and one kept for later (always 0)
 constexpr int kSendsUsed = 3;
-constexpr int kFxParts = 7;      // = kParts (checked in Model.h)
+constexpr int kFxParts = 7;      // = kSounds (checked in Model.h)
 
 enum FxView : uint8_t { FX_DELAY, FX_REVERB, FX_CHORUS, FX_COMP, FX_AMP, FX_SENDS, FX_VIEWS };
 

@@ -135,6 +135,14 @@ target_include_directories(bindings_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../
 target_compile_options(bindings_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME bindings COMMAND bindings_test)
 
+# The parameter-id registry (firmware/src/app/ParamIds.h): every row in the committed id list (tests/core/ids/params.ids), every knob has one id.
+add_executable(param_ids_test app/test_param_ids.cpp ../firmware/src/app/Params.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/SampleLib.cpp
+    ../firmware/src/app/WaveLib.cpp)
+target_include_directories(param_ids_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/core)
+target_compile_definitions(param_ids_test PRIVATE DBOY_PARAM_IDS="${CMAKE_CURRENT_SOURCE_DIR}/core/ids/params.ids")
+target_compile_options(param_ids_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME param_ids COMMAND param_ids_test)
+
 # The SD card's slot cache (firmware/src/app/CardSlots.h), split out of app::Ui: header only, a host unit test against a fake Services.
 add_executable(card_slots_test app/test_card_slots.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Params.cpp
     ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp)
@@ -252,6 +260,7 @@ add_executable(preset_test app/test_presets.cpp ../firmware/src/app/Params.cpp .
 target_include_directories(preset_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(preset_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME preset COMMAND preset_test)
+add_test(NAME sound_ids COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/sound_ids.sh)   # S02: nothing outside the model and file code is keyed by kParts
 # The website's preset editor: its data, made from the firmware's tables (web/www/preset-schema.js), and the firmware's word on what the editor produces (web/test/preset-edit.mjs).
 # web/www/web-state.js: the page's reading of wb_state, made from web/src/WebState.def (tools/gen_web_state.cpp; check_all.sh checks it)
 add_executable(web_state ../tools/gen_web_state.cpp)
@@ -321,3 +330,16 @@ endforeach()
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 add_test(NAME core_id_rules COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/core/check_ids.py --self-test)
 add_test(NAME core_id_lists COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/core/check_ids.py ${CMAKE_CURRENT_SOURCE_DIR}/..)
+
+# The key path's lock-free queue and interrupt stamp (firmware/src/board/Input.h), interleaved across two threads; again under the thread sanitizer.
+add_executable(input_queue_test board/test_input_queue.cpp)
+target_include_directories(input_queue_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_link_libraries(input_queue_test PRIVATE Threads::Threads)
+target_compile_options(input_queue_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME input_queue COMMAND input_queue_test)
+add_executable(input_queue_test_tsan board/test_input_queue.cpp)
+target_include_directories(input_queue_test_tsan PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_link_libraries(input_queue_test_tsan PRIVATE Threads::Threads)
+target_compile_options(input_queue_test_tsan PRIVATE -Wall -Wextra -Wno-unused-parameter -fsanitize=thread -O1)
+target_link_options(input_queue_test_tsan PRIVATE -fsanitize=thread)
+add_test(NAME input_queue_tsan COMMAND input_queue_test_tsan)

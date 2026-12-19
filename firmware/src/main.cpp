@@ -386,7 +386,7 @@ static void loadNeededSamples() {
         if (pi < 0) continue;
         const app::Pattern& p = project->patterns[pi];
         for (const app::Lane& l : p.lanes) {
-            if (!app::isSampler(*project, l.part)) continue;
+            if (!app::isSampler(*project, app::soundOf(l))) continue;
             if (!need(l.smp[0][0])) return;
             for (const app::Step& s : l.st) {
                 const int v = s.lockValue(app::lockKey(app::PG_SMP, 0), -1);
@@ -427,20 +427,20 @@ static void publishDebugStatus(uint32_t now) {
     }
     {   // where the block's cycles go, averaged over the last second (the sums run on; only differences are used)
         static uint32_t secStart = 0, secBlocks = 0;
-        static uint64_t secPart[app::kParts] = {}, secSampler = 0, secFx = 0, secSeq = 0;
+        static uint64_t secPart[app::kSounds] = {}, secSampler = 0, secFx = 0, secSeq = 0;
         const audio::Instrument::SectionCycles& c = instrument.sectionCycles();
-        for (int p = 0; p < app::kParts; ++p) { m.voices[p] = (uint32_t)instrument.activeVoices(p); m.cfgVoices[p] = project->parts[p].voices; m.partPreset[p] = project->parts[p].preset; }
+        for (int p = 0; p < app::kSounds; ++p) { m.voices[p] = (uint32_t)instrument.activeVoices(p); m.cfgVoices[p] = project->parts[p].voices; m.partPreset[p] = project->parts[p].preset; }
         if (now - secStart >= 1000) {
             const uint32_t blocks = c.blocks - secBlocks;
             if (secStart && blocks) {
                 const uint64_t denom = (uint64_t)blocks * budget;   // cycles the blocks had
-                for (int p = 0; p < app::kParts; ++p) m.partPct10[p] = (uint32_t)((c.part[p] - secPart[p]) * 1000u / denom);
+                for (int p = 0; p < app::kSounds; ++p) m.partPct10[p] = (uint32_t)((c.part[p] - secPart[p]) * 1000u / denom);
                 m.samplerPct10 = (uint32_t)((c.sampler - secSampler) * 1000u / denom);
                 m.fxPct10 = (uint32_t)((c.fx - secFx) * 1000u / denom);
                 m.seqPct10 = (uint32_t)((c.seq - secSeq) * 1000u / denom);
             }
             secStart = now; secBlocks = c.blocks;
-            for (int p = 0; p < app::kParts; ++p) secPart[p] = c.part[p];
+            for (int p = 0; p < app::kSounds; ++p) secPart[p] = c.part[p];
             secSampler = c.sampler; secFx = c.fx; secSeq = c.seq;
         }
     }
@@ -621,7 +621,7 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
     const uint64_t unit = (uint64_t)cost::lean_table::kPlainCycles * I2S_BLOCK_SIZE;
     auto cu = [&](uint64_t c1, uint64_t c0) { return blocks ? (unsigned long)((c1 - c0) * 100u / blocks / unit) : 0ul; };   // x100
     n += snprintf(t + n, kText - n, "units_x100 blocks=%lu", (unsigned long)blocks);
-    for (int p = 0; p < app::kParts; ++p) n += snprintf(t + n, kText - n, " %s=%lu", app::kPartName[p], cu(sec.part[p], sec0.part[p]));
+    for (int p = 0; p < app::kSounds; ++p) n += snprintf(t + n, kText - n, " %s=%lu", app::kPartName[p], cu(sec.part[p], sec0.part[p]));
     n += snprintf(t + n, kText - n, " sampler=%lu fx=%lu seq=%lu\r\n", cu(sec.sampler, sec0.sampler), cu(sec.fx, sec0.fx), cu(sec.seq, sec0.seq));
     const board::Lcd::Split& sp = lcd.split;
     if (!(gRun->load & board::LoadTour))
@@ -854,22 +854,26 @@ static inline void publishIsrCounters() {
     m.isrFpscr = gIsrFpscr;
     m.isrBlocks = audioEngine.stats.count;
     m.isrTotalCyc = (uint32_t)audioEngine.stats.sum;
-    for (int p = 0; p < app::kParts; ++p) m.isrPartCyc[p] = (uint32_t)c.part[p];
+    for (int p = 0; p < app::kSounds; ++p) m.isrPartCyc[p] = (uint32_t)c.part[p];
     m.isrSamplerCyc = (uint32_t)c.sampler;
     m.isrFxCyc = (uint32_t)c.fx;
-    for (int p = 0; p < app::kParts; ++p) m.isrVoices[p] = (uint32_t)instrument.activeVoices(p);
+    for (int p = 0; p < app::kSounds; ++p) m.isrVoices[p] = (uint32_t)instrument.activeVoices(p);
 }
 #define PUBLISH_ISR_COUNTERS() publishIsrCounters()
 #else
 #define PUBLISH_ISR_COUNTERS() ((void)0)
 #endif
 
+// The cumulative FP exception flags (IDC bit 7, IXC UFC OFC DZC IOC bits 4:0) are sticky and need not start clear in the ISR, so they are
+// cleared before the render: isr_fpscr then reports only what one block of audio raised (UFC/IXC expected, IOC/OFC/DZC a finding)
+static inline void clearFpFlags() { __set_FPSCR(__get_FPSCR() & ~0x9Fu); }
+
 void HAL_I2SEx_TxRxHalfCpltCallback(I2S_HandleTypeDef* hi2s) {
-    if (hi2s->Instance == SPI3) { audioEngine.onBlock(0); gIsrFpscr = __get_FPSCR(); PUBLISH_ISR_COUNTERS(); }
+    if (hi2s->Instance == SPI3) { clearFpFlags(); audioEngine.onBlock(0); gIsrFpscr = __get_FPSCR(); PUBLISH_ISR_COUNTERS(); }
 }
 
 void HAL_I2SEx_TxRxCpltCallback(I2S_HandleTypeDef* hi2s) {
-    if (hi2s->Instance == SPI3) { audioEngine.onBlock(1); gIsrFpscr = __get_FPSCR(); PUBLISH_ISR_COUNTERS(); }
+    if (hi2s->Instance == SPI3) { clearFpFlags(); audioEngine.onBlock(1); gIsrFpscr = __get_FPSCR(); PUBLISH_ISR_COUNTERS(); }
 }
 
 void HAL_I2SEx_TxRxErrorCallback(I2S_HandleTypeDef* hi2s) {}

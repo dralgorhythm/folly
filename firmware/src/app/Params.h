@@ -74,18 +74,10 @@ struct PageDef {
 const PageDef& pageDef(int page);
 const char* pageKey(int page);     // "OSC1", "SMP", ... (the mockup's page names, used in toasts and the lock badge)
 
-// A lock key packs page and parameter (page * 8 + param), the C version of the mockup's "PAGE:i" strings.
-inline uint8_t lockKey(int page, int param) { return (uint8_t)(page * kParamsPerPage + param); }
-inline int lockPage(uint8_t key) { return key / kParamsPerPage; }
-inline int lockParam(uint8_t key) { return key % kParamsPerPage; }
-inline bool lockIsFx(uint8_t key) { return lockPage(key) >= PG_COUNT; }
-inline bool fxLockableParam(int page, int param) { return page == PG_FXSEND ? param >= 0 && param < 3 : page == PG_FXAMP && param != 0 && param != 6 && param >= 0 && param < 8; }
-// The lock key of a knob on the FX screen (-1: not lockable): SENDS view knobs 0-2, AMP view knobs except MODEL and CAB.
-inline int fxLockKey(int view, int param) {
-    if (view == FX_SENDS) return fxLockableParam(PG_FXSEND, param) ? lockKey(PG_FXSEND, param) : -1;
-    if (view == FX_AMP) return fxLockableParam(PG_FXAMP, param) ? lockKey(PG_FXAMP, param) : -1;
-    return -1;
-}
+// The parameter-id registry and the lock keys (lockKey, fxLockKey ...): app/ParamIds.h, which needs the page enums and ParamDef above.
+}  // namespace app
+#include "app/ParamIds.h"
+namespace app {
 
 // The value in the units a player thinks in (Hz, ms, %, L/C/R, ...). `sampleName` resolves Unit::Sample.
 struct SampleLib;

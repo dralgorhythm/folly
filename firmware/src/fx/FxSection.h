@@ -19,7 +19,7 @@ namespace fx {
 
 class FxSection {
    public:
-    static constexpr int kParts = app::kFxParts;
+    static constexpr int kSounds = app::kFxParts;
     static constexpr int kChunk = 64;
     enum Eff { DELAY, REVERB, CHORUS, EFFECTS };
 
@@ -27,12 +27,12 @@ class FxSection {
     void apply(const app::FxSettings& fx, int bpm);   // control rate: only what changed is pushed on
     // What the CPU governor has taken from the effects (bit n = cost::Action n; cost/Degrade.h): the shared ones in `fxMask`, each part's amp in
     // `ampMask[p]`. The settings stay as they are; the effect is bypassed (faded out and not run) until the ladder gives it back.
-    void setDegrade(uint16_t fxMask, const uint16_t ampMask[kParts]);
+    void setDegrade(uint16_t fxMask, const uint16_t ampMask[kSounds]);
     bool active() const;
     // `out` is added to (it holds nothing of the parts yet)
     // `gain` is each part's level fader: applied AFTER the amp (the fader must not change how hard the amp is driven) and before the sends
     // `sounding`: a bit per part whose buffers hold anything (the others are all zeros and cost nothing here)
-    void process(float* const partL[kParts], float* const partR[kParts], const float gain[kParts], uint32_t sounding, float* outL, float* outR, int n);
+    void process(float* const partL[kSounds], float* const partR[kSounds], const float gain[kSounds], uint32_t sounding, float* outL, float* outR, int n);
     void clear();                  // empties every line and tail: the audio must not run (the instrument holds it)
 
     float tailPeak(int e) const { return peak_[e]; }
@@ -48,14 +48,14 @@ class FxSection {
     static constexpr float kReverbTrim = 1.4f;
 
    private:
-    void block(float* const partL[kParts], float* const partR[kParts], const float gain[kParts], uint32_t sounding, float* outL, float* outR, int n);
+    void block(float* const partL[kSounds], float* const partR[kSounds], const float gain[kSounds], uint32_t sounding, float* outL, float* outR, int n);
     float sr_ = 44100.0f;
     FxDelay delay_;
     FxReverb reverb_;
     FxChorus chorus_;
     FxComp comp_;
-    FxAmp amp_[kParts];
-    Smooth send_[kParts][EFFECTS];
+    FxAmp amp_[kSounds];
+    Smooth send_[kSounds][EFFECTS];
     bool sleeping_[EFFECTS] = {true, true, true};
     int quiet_[EFFECTS] = {};
     volatile bool fault_ = false;
@@ -64,7 +64,7 @@ class FxSection {
     app::FxSettings applied_;
     int bpm_ = 0;
     bool haveApplied_ = false;
-    uint16_t degFx_ = 0, degAmp_[kParts] = {};
+    uint16_t degFx_ = 0, degAmp_[kSounds] = {};
     bool degDirty_ = false;
     Smooth byp_[EFFECTS];       // 1: in use, 0: bypassed by the degrade ladder
     bool wasByp_[EFFECTS] = {};

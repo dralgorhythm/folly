@@ -20,7 +20,7 @@ int menuOf(cost::Filter f);            // a light fallback that is not on the me
 // A part's voice as the cost model sees it; `step` (may be null) supplies p-locked values.
 cost::VoiceDesc descOf(const Project& pj, int part, const Step* step = nullptr);
 cost::PartDesc partDesc(const Project& pj, int part, uint8_t priorityOverride = 0xFF);
-cost::PartDesc fxDesc(const Project& pj);   // the shared effects, the ladder's last part (index kParts)
+cost::PartDesc fxDesc(const Project& pj);   // the shared effects, the ladder's last part (index kSounds)
 float fxCostOf(const Project& pj);
 // Takes voices off a part until the part (its amp included) and the shared effects fit the voice budget on their own (a part keeps at least one).
 // Returns the voices it ends with. Used when a preset is loaded: its recommended voices plus its effects can ask for more than the CPU has.

@@ -218,9 +218,9 @@ if(DBOY_CODEC_MCLK_FIRST)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_CODEC_MCLK_FIRST=1)
 endif()
 
-# Staged for the board (docs/BOARD_TESTING.md): core at 520 MHz, the in-spec ceiling without the CPUFREQ_BOOST option bit (#66).
-# Units read cpufreq_boost=0, so 550 MHz runs ~6% over spec with TCM ECC on. See board.cpp and docs/HARDWARE_AUDIT.md.
-option(DBOY_CPU_520 "Run the core at 520 MHz instead of 550 (staged: not yet verified on the board)" OFF)
+# Core at 520 MHz, the in-spec ceiling without the CPUFREQ_BOOST option bit (#66). Units read cpufreq_boost=0, so 550 MHz runs ~6% over
+# spec with TCM ECC on. Default since the K0 board session (docs/BOARD_TESTING.md log, 2026-12-19). See board.cpp and docs/HARDWARE_AUDIT.md.
+option(DBOY_CPU_520 "Run the core at 520 MHz instead of 550 (OFF = 550 MHz, out of spec without CPUFREQ_BOOST)" ON)
 if(DBOY_CPU_520)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_CPU_520=1)
 endif()

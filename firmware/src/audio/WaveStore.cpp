@@ -152,7 +152,7 @@ bool WaveStore::want(const uint8_t bits[(app::kWaveBanks + 7) / 8], uint32_t now
 
 void neededBanks(const app::Project& pj, uint8_t bits[(app::kWaveBanks + 7) / 8]) {
     memset(bits, 0, (app::kWaveBanks + 7) / 8);
-    for (int p = 0; p < app::kParts; ++p) {
+    for (int p = 0; p < app::kSounds; ++p) {
         if (pj.parts[p].type != app::PT_CATHODE) continue;
         for (int pg : {app::PG_OSC1, app::PG_OSC2}) {
             const int w = pj.parts[p].pages[pg][0];

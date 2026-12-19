@@ -19,7 +19,7 @@ void FxMode::fix() {
 
 // whether any part sends to effect `e` (0 delay, 1 reverb, 2 chorus) in the project's own settings
 bool FxMode::sendUsedElsewhere(int e) const {
-    for (int p = 0; p < kParts; ++p) if (p_.project().fx.send[p][e] > 0) return true;
+    for (int p = 0; p < kSounds; ++p) if (p_.project().fx.send[p][e] > 0) return true;
     return false;
 }
 
@@ -64,7 +64,7 @@ bool FxMode::apply(const Bind& bd, int d) {
     const int arg = bd.arg;
     switch (bd.id) {
         case FxPart:
-            p_.ps.part = clampi(p_.ps.part + sg, 0, kParts - 1);
+            p_.ps.part = clampi(p_.ps.part + sg, 0, kSounds - 1);
             for (int i = 0; i < kLanes; ++i) if (p_.pattern().lanes[i].part == p_.ps.part) { p_.ps.sel = i; break; }
             return true;
         case FxParam: {
@@ -94,7 +94,7 @@ bool FxMode::apply(const Bind& bd, int d) {
 
 bool FxMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     if (bd.id != FxPart) return false;
-    value = p_.ps.part; lo = 0; hi = kParts - 1;
+    value = p_.ps.part; lo = 0; hi = kSounds - 1;
     return true;
 }
 
