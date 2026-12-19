@@ -40,9 +40,14 @@ decision-relevant subset:
 ## Cost units, the ledger and what CI measures (the redesign)
 
 - **Cost unit (u)** = one plain lean voice = 249 cycles/sample at 550 MHz (`cost/LeanCostTable.h`).
-  The governor's 85% line is 33 u at 550 MHz, ~31 u at 520. An average voice must cost about
-  1.7 u or less; Cathode is 2.2 u, Sample 0.71 u (board, upstream). Each new engine has a
-  cost gate checked on the board per checkpoint, never as a merge gate.
+  The governor's 85% line is 33 u at 550 MHz, ~31 u at 520. The budget is **three lines**:
+  voices × engine cost (`EngineDesc::cost()`, per voice, excluding COLOUR) + busy lanes × COLOUR
+  (`colour::cost()`, ~0.36 u per busy lane in QEMU, 0 when neutral) + awake effects (5 u target).
+  At 520 MHz: 31 − 3.6 (ten busy COLOUR lanes) − 5 = 22.4 u for 16 voices, so **an average voice
+  must cost about 1.4 u or less** (1.5 u at 550). Derived from estimates until K1/K3; the board
+  deputy records the measured lines in `docs/LEDGER.md`. Drum and Metal are ~1.0 u,
+  Sample 0.71 u; Cathode is 2.2 u, so a Cathode-heavy set leans on cheap lanes and the governor,
+  by design. Each engine's cost gate is checked on the board per checkpoint, never as a merge gate.
 - **CI's cost metric is instructions per audio block**, per kernel, from the ARM build under
   `qemu-system-arm -M mps2-an500 -icount` (deterministic, firmware flags), ratcheted. Host x86
   counts and host ns do **not** track the M7 (the same change measured 25-37% faster on the
