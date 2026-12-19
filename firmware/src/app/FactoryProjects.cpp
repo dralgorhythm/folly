@@ -440,7 +440,7 @@ void makeStressProject(Project& pj) {
         rhythm(l, "xxxxxxxxxxxxxxxx");
         for (int k = 0; k < 16; k += 2) lock(l, k, PG_SAMP, 1, 20 + k * 4);
     }
-    for (int part = 0; part < kParts; ++part) {
+    for (int part = 0; part < kSounds; ++part) {
         pj.fx.send[part][0] = 40;   // delay
         pj.fx.send[part][1] = 40;   // reverb
     }

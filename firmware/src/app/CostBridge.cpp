@@ -2,6 +2,7 @@
 #include "app/WaveLib.h"
 
 namespace app {
+static_assert(kSounds + 1 <= cost::kMaxRows, "the degrade ladder has a row per sound and one for the shared effects");
 
 using cost::Filter;
 
@@ -91,7 +92,7 @@ cost::PartDesc partDesc(const Project& pj, int part, uint8_t priorityOverride) {
 // lowest priority, so (among equals the later part going first) the effects are given up before any part's own options.
 uint8_t fxMaskOf(const FxSettings& fx, uint32_t idleParts) {
     uint8_t m = 0;
-    for (int p = 0; p < kParts; ++p) {
+    for (int p = 0; p < kSounds; ++p) {
         if ((idleParts >> p) & 1) continue;
         if (fx.send[p][0] > 0) m |= cost::kFxDelay;
         if (fx.send[p][1] > 0) m |= cost::kFxReverb;
@@ -122,32 +123,32 @@ float fxCostOf(const Project& pj) { return cost::partCost(fxDesc(pj), kFwCost); 
 
 float voiceTotal(const Project& pj) {
     float t = fxCostOf(pj);
-    for (int i = 0; i < kParts; ++i) if (!isIdlePart(pj, i)) t += partCost(pj, i);
+    for (int i = 0; i < kSounds; ++i) if (!isIdlePart(pj, i)) t += partCost(pj, i);
     return t;
 }
 
 void buildLadder(const Project& pj, Ladder& out) {
-    cost::PartDesc parts[kParts + 1];
-    for (int i = 0; i < kParts; ++i) {
+    cost::PartDesc parts[kSounds + 1];
+    for (int i = 0; i < kSounds; ++i) {
         parts[i] = partDesc(pj, i);
         if (isIdlePart(pj, i)) { parts[i].voices = 1; parts[i].sampler = true; parts[i].amp = 0; }   // nothing to give up on it
     }
-    parts[kParts] = fxDesc(pj);   // the shared effects: the ladder's last "part"
-    out.count = cost::buildLadder(parts, kParts + 1, kFwCost, out.steps, cost::kMaxSteps);
+    parts[kSounds] = fxDesc(pj);   // the shared effects: the ladder's last "part"
+    out.count = cost::buildLadder(parts, kSounds + 1, kFwCost, out.steps, cost::kMaxSteps);
 }
 
 cost::PartDesc degradedPart(const Project& pj, int part, const Ladder& l, int level) {
-    return cost::degraded(part >= kParts ? fxDesc(pj) : partDesc(pj, part), part, l.steps, l.count, level);
+    return cost::degraded(part >= kSounds ? fxDesc(pj) : partDesc(pj, part), part, l.steps, l.count, level);
 }
 
 float effTotal(const Project& pj, const Ladder& l, int level) {
     float t = 0;
-    for (int i = 0; i <= kParts; ++i) if (i == kParts || !isIdlePart(pj, i)) t += cost::partCost(degradedPart(pj, i, l, level), kFwCost);
+    for (int i = 0; i <= kSounds; ++i) if (i == kSounds || !isIdlePart(pj, i)) t += cost::partCost(degradedPart(pj, i, l, level), kFwCost);
     return t;
 }
 
 void describeStep(Text& out, const cost::Step& s) {
-    out.add(s.part >= kParts ? "FX" : kPartName[s.part]).add(": ").add(kActionNames[(int)s.action]).add(" (-").fixed(s.saved, 2).ch(')');
+    out.add(s.part >= kSounds ? "FX" : kPartName[s.part]).add(": ").add(kActionNames[(int)s.action]).add(" (-").fixed(s.saved, 2).ch(')');
 }
 
 bool menuHeavy(int menu) { return cost::isHeavy(modelFilter(menu)); }

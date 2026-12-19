@@ -602,4 +602,38 @@ void defaultLanePages(int16_t pg[kLanePages][kParamsPerPage]) {
         for (int i = 0; i < kParamsPerPage; ++i) pg[g][i] = kPages[kLanePageIds[g]].p[i].def;
 }
 
+// ---- the parameter-id registry (app/ParamIds.h)
+const ParamRow* findParam(ParamId id) {
+    for (const ParamRow& r : kParamRows) if (r.id == id) return &r;
+    return nullptr;
+}
+const ParamRow* findParamAt(UnitId u, int page, int slot) {
+    for (const ParamRow& r : kParamRows) if (r.id.unit == u && r.page == page && r.slot == slot) return &r;
+    return nullptr;
+}
+bool paramDesc(ParamId id, ParamDesc& out) {
+    const ParamRow* r = findParam(id);
+    if (!r) return false;
+    out = ParamDesc{};
+    out.id = id;
+    out.page = r->page;
+    out.slot = r->slot;
+    if (unitIsFx(id.unit)) {
+        const FxParamDef& d = fxDef(r->page, r->slot);
+        out.fx = &d;
+        out.name = d.name;
+        out.lo = 0;
+        out.hi = (int16_t)fxMax(d);
+        out.def = (int16_t)fxDefault(r->page, r->slot);
+    } else {
+        const ParamDef& d = pageDef(r->page).p[r->slot];
+        out.sound = &d;
+        out.name = d.name;
+        out.lo = d.min;
+        out.hi = d.max;
+        out.def = d.def;
+    }
+    return true;
+}
+
 }  // namespace app

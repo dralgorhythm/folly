@@ -75,3 +75,13 @@ to a minute). Reported, not gated; the integrator weighs streams by cost per use
 | When | Median per merged PR | Sample |
 |---|---:|---|
 | Before the tiers (#195) | 49.5 | #102 to #109; a docs-only PR cost 46 |
+
+## CPU estimates per unit (not gated)
+
+Voice units (1 u = one plain lean voice, 249 cycles/sample at 550 MHz on the board; the governor's line is 33 u at 550,
+~31 u at 520: `board/board-budgets.md` in the project files). Host estimates until K3 gives each kernel its board ratio.
+
+| Unit | Cost | Kind | Source |
+|---|---|---|---|
+| Drum engine (S10, #196) | 0.62 to 0.91 u per voice (kick 0.62, tom 0.69, clap 0.79, snare 0.91); `cost()` 0.78 to 1.06 as an upper bound | host estimate, no board ratio yet | callgrind Ir per voice-sample against `lean_bench -1`, `bench/engine_cost.cpp` |
+| COLOUR stage (S10, #196) | 0 neutral; filter 0.44, drive 0.15, bits 0.11, rate 0.13; filter + env + drive about 0.5 u per busy lane (ten busy lanes is up to about 5 to 6 u) | host estimate, no board ratio yet | host ns against the lean voice, `bench/engine_cost.cpp` |

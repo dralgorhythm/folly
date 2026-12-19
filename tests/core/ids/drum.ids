@@ -1,0 +1,25 @@
+# engines/Drum.cpp parameters: <unit>.<index> <name>. Append only.
+drum.0 SRC_A
+drum.1 TUNE_A
+drum.2 BEND_A
+drum.3 TIME_A
+drum.4 SHAPE_A
+drum.5 ATTACK_A
+drum.6 DECAY_A
+drum.7 LEVEL_A
+drum.8 SRC_B
+drum.9 TUNE_B
+drum.10 BEND_B
+drum.11 TIME_B
+drum.12 SHAPE_B
+drum.13 ATTACK_B
+drum.14 DECAY_B
+drum.15 LEVEL_B
+drum.16 MOD_A
+drum.17 MOD_B
+drum.18 RES_A
+drum.19 RES_B
+drum.20 PHASE_A
+drum.21 PHASE_B
+drum.22 SPACE_A
+drum.23 SPACE_B
