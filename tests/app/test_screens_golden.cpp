@@ -89,6 +89,7 @@ int main() {
         ok(!have.count(name), name + ": the state's name is used once");
         const size_t used = renderScreen(name, setup, fb);
         ok(used != (size_t)-1, name + ": the display list fits");
+        ok(used <= 64 * 1024, name + ": the display list fits the board's frame arena (firmware/src/main.cpp frameArena, 64 KB): " + std::to_string(used));
         const std::vector<uint8_t> g = grey(fb);
         have[name] = fnv1a(fb);
         if (update) { ok(writePgm(dir + "/" + name + ".pgm", g), name + ": reference written"); continue; }

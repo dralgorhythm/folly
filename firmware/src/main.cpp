@@ -33,6 +33,7 @@
 #include "fmc.h"
 #include "gfx/Canvas.h"
 #include "gfx/Screen.h"
+#include "views/WorldView.h"
 #include "gpio.h"
 #include "i2c.h"
 #include "i2s.h"
@@ -288,6 +289,7 @@ class BoardServices : public app::Services {
     float cpuLoad() override { return instrument.cpuLoad(); }
     int degradeLevel() override { return instrument.degradeLevel(); }
     const app::HitRing* hitRing() override { return instrument.hitRing(); }
+    bool worldView(int slot, worlds::SlotView& out) override { return instrument.worldView(slot, out); }
     void setAutoDegrade(bool on) override { instrument.setAutoDegrade(on); }
     void stopAllSound() override { instrument.stopAllSound(); }
 
@@ -473,7 +475,7 @@ static uint32_t stackFreeBytes() {   // 0 = the stack reached (or passed) its re
     return n * 4u;
 }
 
-// The world backdrops on the card (gfx/Backdrop.h), read at boot; the shelf itself is in SDRAM. No screen draws them yet (U04).
+// The world backdrops on the card (gfx/Backdrop.h), read at boot; the shelf itself is in SDRAM. The WORLD page draws them (views/WorldView.h).
 static gfx::BackdropShelf* gBackdrops = nullptr;
 static uint32_t gBackdropMs = 0;   // what reading them added to the boot
 
@@ -787,6 +789,7 @@ int main() {
         board::card.loadBackdrops(*gBackdrops);
         gBackdropMs = HAL_GetTick() - t0;
     }
+    views::setBackdrops(gBackdrops);   // the WORLD page's scenes (U04)
 
     // the preset library: the index (64 bytes a preset, in SDRAM); a preset's file is read when it is previewed or loaded. A changed folder is read again.
     app::presetsInit(new app::PresetInfo[app::kPresetCap], app::kPresetCap);

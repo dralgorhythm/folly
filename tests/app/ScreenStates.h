@@ -18,8 +18,34 @@
 #include "app/WaveLib.h"
 #include "gfx/Canvas.h"
 #include "gfx/Screen.h"
+#include "views/WorldView.h"
 
 using namespace app;
+
+// The world backdrops the card holds, preloaded for the host (V01's baked test files, tests/board/backdrops): the WORLD page draws over them.
+inline const gfx::BackdropShelf& testBackdrops() {
+    static gfx::BackdropShelf shelf;
+    static std::vector<uint8_t> bytes[2];
+    static bool loaded = false;
+    if (loaded) return shelf;
+    loaded = true;
+    const std::string here = __FILE__, dir = here.substr(0, here.rfind('/')) + "/../board/backdrops/";
+    static const struct { const char* file; core::UnitId id; } kFiles[] = {{"fireflies.nbd", core::unit::Fireflies}, {"sandpile.nbd", core::unit::Sandpile}};
+    for (int i = 0; i < 2; ++i)
+        if (FILE* f = fopen((dir + kFiles[i].file).c_str(), "rb")) {
+            uint8_t buf[4096];
+            size_t n;
+            while ((n = fread(buf, 1, sizeof buf, f)) > 0) bytes[i].insert(bytes[i].end(), buf, buf + n);
+            fclose(f);
+            if (gfx::Backdrop::parse(bytes[i].data(), bytes[i].size(), shelf.bd[shelf.count])) shelf.world[shelf.count++] = kFiles[i].id;
+        }
+    return shelf;
+}
+
+struct QuietSink : app::NoteSink {
+    int32_t noteOn(const app::NoteStart&, int) override { return 0; }
+    void noteOff(int, int32_t, int) override {}
+};
 
 struct Rig {
     Project* pj = new Project;
@@ -32,6 +58,15 @@ struct Rig {
         makeDefaultProject(*pj);
         buildFactorySamples(*lib, store.data(), store.size());
         ui = new Ui(*pj, tp, *lib, sv);
+        views::setBackdrops(&testBackdrops());
+    }
+    // The worlds playing (U04): a real sequencer under the Ui, so the WORLD page's copy is the slots' own. `blocks` audio blocks of 128 frames at 48 kHz
+    QuietSink sink;
+    Sequencer* seq = nullptr;
+    void play(int blocks) {
+        if (!seq) { seq = new Sequencer(*pj, tp, sink); seq->setSampleRate(48000); sv.seq = seq; }
+        if (!tp.playing) key(Key::Play);
+        for (int b = 0; b < blocks; ++b) { seq->process(128, sv.now); if (b % 8 == 7) { sv.now += 21; ui->tick(); } }
     }
     void key(Key k) { ui->keyDown(k); ui->keyUp(k); }
     void shiftKey(Key k) { ui->keyDown(Key::Shift); key(k); ui->keyUp(Key::Shift); }
@@ -219,6 +254,10 @@ inline const ScreenStateList& screenStates() {
         {"slice", setupSlice},
         {"slice_edit", [](Rig& r) { setupSlice(r); r.key(Key::Ok); r.ui->turn(0, 1); r.ui->turn(1, 1); }},   // OK on the SLICE face: the slices one by one, the second one chosen and moved
         {"project-export", [](Rig& r) { r.key(Key::Mixer); r.ui->turn(4, kFactoryProjects + kCardSlots); }},   // MEMORY's last row
+        // WORLD (U04): the demo set's Ground 1, Fireflies in slot A and Sandpile in B, played a few bars; the lane that taps each world selected
+        {"world_fireflies", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(3); r.ui->layerUp(3); r.play(4 * 375); r.key(Key::Osc1); }},
+        {"world_sandpile", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(4); r.ui->layerUp(4); r.play(6 * 375); r.key(Key::Osc1); }},
+        {"world_empty", [](Rig& r) { r.key(Key::Osc1); }},
         {"mark", [](Rig&) {}},   // power-on, until the first frame (gfx::drawMark): drawn by renderScreen
     };
     return states;

@@ -55,6 +55,8 @@ one needs a line in [CHANGE_MANIFEST.md](CHANGE_MANIFEST.md).
 | STEP playhead | 40 | |
 | tracker playhead | 60 | two full strips (the playing row moves) |
 | FILTER turn | 166 | the filter graph redraws on every detent |
+| WORLD fireflies | 76 | U04: the clusters' glows step as they near a flash (4 sizes), the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
+| WORLD sandpile | 60 | U04: a grain changes one dune; a toppling throws a dust puff; the hopper moves to the grain's site |
 
 ## Kernels
 

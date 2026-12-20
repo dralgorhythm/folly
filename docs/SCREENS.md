@@ -6,7 +6,7 @@ Do not edit by hand. The rule (design section 11): one key opens one page, the k
 | Key (printed cap) | Page | Faces, synth lane | Faces, sampler lane | Face one is played | Built |
 |---|---|---|---|---|---|
 | L | HOME | HOME | HOME | yes | yes |
-| OSC 1 | WORLD | WORLD | WORLD | yes | not yet |
+| OSC 1 | WORLD | WORLD A, WORLD B | WORLD A, WORLD B | yes | yes |
 | OSC 2 | SOURCE | SOURCE | SOURCE | yes | not yet |
 | SUB | STEP | STEPS, TRACKER, CHORD | STEPS, TRACKER, SAMPLES | yes | yes |
 | FLT 1 | EXCITE | OSC 1, OSC 2, SUB | SAMPLE, SLICE, LOOP | yes | yes |
@@ -23,4 +23,4 @@ Do not edit by hand. The rule (design section 11): one key opens one page, the k
 
 Held keys, not pages: SHIFT, FILL, the left block's TEMP (printed STEP) and HAND (the unmarked key), not built yet. SONG is UNDO.
 
-Screens: 28. Deepest key: 3 faces (soft ceiling 3).
+Screens: 30. Deepest key: 3 faces (soft ceiling 3).

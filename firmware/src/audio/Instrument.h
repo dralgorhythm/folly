@@ -100,6 +100,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     bool autoDegrade() const { return autoDegrade_; }
     void reseed() { if (seq_) seq_->reseed(); }
     const app::HitRing* hitRing() const { return ring_; }   // PRINT's (app/Print.h): read under an AudioHold
+    bool worldView(int slot, worlds::SlotView& out) const { if (!seq_ || slot < 0 || slot >= cap::kWorldSlots) return false; seq_->worldView(slot, out); return true; }   // the WORLD page's: under an AudioHold
 #if DBOY_LEAN
     // The CATHODE parts play through the lean voice (true) or the CATHODE engine, taken by the audio interrupt at the start of a block (the board's debug event).
     // setLean() itself is for a caller that is the only thread (the host tests, the web build).

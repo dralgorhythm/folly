@@ -31,6 +31,8 @@
 #include "audio/WaveStore.h"
 #include "gfx/Canvas.h"
 #include "gfx/Screen.h"
+#include "views/WorldView.h"
+#include "worlds/Registry.h"
 #include "midi/MidiTypes.h"
 #include "../play/PlayRun.h"   // (tests/play, through the tests/app include path) the headless play-through, for wb_play
 
@@ -116,6 +118,7 @@ struct WebFiles : audio::ExportFiles {
 };
 
 struct WebServices : HostServices {
+    bool worldView(int slot, worlds::SlotView& out) override;
     void previewPreset(int part, int preset) override;
     void auditionSample(int sample) override;
     void auditionSlice(int sample, int slice) override;
@@ -217,6 +220,22 @@ void WebServices::makeLine(const SampleLib& samples) {
     linePos = (int)line.size();
 }
 
+// The world backdrops, baked into the module by web/CMakeLists.txt from the repo's .nbd files (the board reads the same bytes off its card)
+struct WebBackdrop { const char* world; const uint8_t* bytes; size_t n; };
+#include "WebBackdrops.inc"
+
+// The shelf the WORLD page draws over: each file under the world whose name it carries (fireflies.nbd: "Fireflies")
+static void loadBackdrops(gfx::BackdropShelf& shelf) {
+    for (const WebBackdrop& b : kWebBackdrops)
+        for (int i = 0; i < worlds::count() && shelf.count < cap::kBackdrops; ++i) {
+            const char* n = worlds::at(i)->name;
+            size_t k = 0;
+            while (n[k] && b.world[k] && (n[k] | 0x20) == (b.world[k] | 0x20)) ++k;
+            if (n[k] || b.world[k]) continue;
+            if (gfx::Backdrop::parse(b.bytes, b.n, shelf.bd[shelf.count])) shelf.world[shelf.count++] = worlds::at(i)->id;
+        }
+}
+
 struct Web {
     Project* pj = new Project;
     Transport tp;
@@ -296,6 +315,7 @@ int WebServices::recKeep() {
     return lib.count++;
 }
 
+bool WebServices::worldView(int slot, worlds::SlotView& out) { return W->inst && W->inst->worldView(slot, out); }
 void WebServices::auditionSample(int sample) { W->inst->auditionSample(sample); }   // (as firmware/src/main.cpp does; the built-in samples are always in memory)
 void WebServices::auditionSlice(int sample, int slice) { W->inst->auditionSlice(sample, slice); }
 
@@ -330,6 +350,9 @@ EMSCRIPTEN_KEEPALIVE void wb_init() {
     W->sv.makeLine(*W->lib);
     presetsInit(new PresetInfo[kPresetCap], kPresetCap);
     W->ui = new Ui(*W->pj, W->tp, *W->lib, W->sv);
+    static gfx::BackdropShelf shelf;
+    loadBackdrops(shelf);
+    views::setBackdrops(&shelf);
     W->inst->init(kSr, *W->pj, W->tp, *W->lib);
     W->inst->setClockMs([]() -> uint32_t { return W->nowMs(); });   // the sequencer stamps when a lane played (the layer LED flash)
     W->inst->setMidi(&W->midiQ, nullptr);

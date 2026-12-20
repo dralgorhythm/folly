@@ -8,7 +8,7 @@ namespace app {
 // then HOME INFO UNDO. REC is the left block's ring. The printed caps are the stock ones (audit 04 section 2.1): the screen names them.
 const ViewRow kViews[] = {
     {Place::Home, Key::Lane, "HOME", Mode::Play, true, true},
-    {Place::World, Key::Osc1, "WORLD", Mode::Play, true, false},
+    {Place::World, Key::Osc1, "WORLD", Mode::World, true, true},
     {Place::Source, Key::Osc2, "SOURCE", Mode::Play, true, false},
     {Place::Step, Key::Sub, "STEP", Mode::Step, true, true},
     {Place::Excite, Key::Flt1, "EXCITE", Mode::Sound, true, true},
@@ -35,6 +35,7 @@ constexpr Face kSynthColour[] = {{"AMP", PG_AMP}, {"MOD", PG_MOD}};
 constexpr Face kSampleExcite[] = {{"SAMPLE", PG_SMP}, {"SLICE", PG_SLC}, {"LOOP", PG_LOOP}};
 constexpr Face kSampleBody[] = {{"FILTER", PG_SFLT}, {"AMP", PG_SAMP}};
 constexpr Face kSampleColour[] = {{"GRIT", PG_GRIT}, {"MOD", PG_MOD}};
+constexpr Face kWorld[] = {{"WORLD A", -1}, {"WORLD B", -1}};   // the two world slots (U04): the arrows show the other
 constexpr Face kStep[] = {{"STEPS", -1}, {"TRACKER", -1}, {"CHORD", -1}};
 constexpr Face kStepSampler[] = {{"STEPS", -1}, {"TRACKER", -1}, {"SAMPLES", -1}};
 
@@ -50,6 +51,7 @@ Faces facesFor(Place p, bool smp) {
         case Place::Body: return smp ? faces(kSampleBody) : faces(kSynthBody);
         case Place::Colour: return smp ? faces(kSampleColour) : faces(kSynthColour);
         case Place::Step: return smp ? faces(kStepSampler) : faces(kStep);
+        case Place::World: return faces(kWorld);
         default: return Faces{nullptr, 1};
     }
 }

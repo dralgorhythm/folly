@@ -10,6 +10,7 @@
 #include "app/WaveLib.h"
 #include "gfx/TrackerLayout.h"
 #include "gfx/fonts/Fonts.h"
+#include "views/WorldView.h"
 
 namespace gfx {
 
@@ -78,6 +79,7 @@ static void drawInfo(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 static void drawFx(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 static void drawSave(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 static void drawRecord(Canvas&, const Ui&, const UiFrameState&, uint32_t);
+static void drawWorld(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 
 // One table per Mode (order matches enum class Mode): the view's draw entry point, its accent, and its corner name.
 struct ModeView {
@@ -97,8 +99,9 @@ static constexpr ModeView kModeViews[] = {
     {drawSave,     0x4f8cff, "SAVE"},
     {drawRecord,   0xff5a5a, "REC"},
     {drawInfo,     0xc9d3d9, "INFO"},
+    {drawWorld,    0xf0c060, "WORLD"},   // the scene itself is views::kWorld's (drawScreen); this row draws what sits on it
 };
-static_assert(sizeof(kModeViews) / sizeof(kModeViews[0]) == (int)Mode::Info + 1, "one row per Mode, in enum order");
+static_assert(sizeof(kModeViews) / sizeof(kModeViews[0]) == (int)Mode::World + 1, "one row per Mode, in enum order");
 
 static uint32_t modeAccent(Mode m) { return kModeViews[(int)m].accent; }
 static uint32_t accent(const Ui& ui) { return ui.mode() == Mode::Sound ? pageDef(ui.page()).acc : modeAccent(ui.mode()); }
@@ -1531,6 +1534,9 @@ static void drawSave(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     cv.text(F::kMono400_16, gx + 36, gy + 236, "KNOB 1 CURSOR, KNOB 2 CHARACTER (KEYS AROUND OK TOO)   OK SAVES   L CANCELS", kDim, Align::Left, 0, gw - 72);
 }
 
+// WORLD (U04): the scene is drawn full-bleed by views::kWorld under the frame (drawScreen); over it, the key strip, as on HOME.
+static void drawWorld(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) { drawKeyStrip(cv, ui, f, acc); }
+
 static void drawStepMode(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     if (ui.tracker()) drawTracker(cv, ui, f, acc); else drawStep(cv, ui, f, acc);
 }
@@ -1538,8 +1544,22 @@ static void drawStepMode(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
 void drawScreen(Canvas& cv, const Ui& ui) {
     UiFrameState f;   // what the interrupt moves, copied once: every part of this frame agrees
     ui.frame(f);
-    cv.begin(kScreenBg);
     const uint32_t acc = accent(ui);
+    if (ui.mode() == Mode::World) {   // a C4 view (views/View.h): its copy, then its backdrop and scene full-bleed, with fixed-alpha bands under the knobs
+        alignas(8) uint8_t st[cap::kViewStateBytes];
+        const views::ViewDesc& v = views::kWorld;
+        v.frame(ui, st);
+        const Backdrop* bd = v.backdrop(st);
+        if (bd) cv.begin(*bd);
+        else cv.begin(kScreenBg);
+        v.draw(cv, st, views::Rect{0, 0, kWidth, kHeight});
+        if (bd) {
+            cv.fill(0, 0, kWidth, kMainTop - 1, kScreenBg, kOpacity70);
+            cv.fill(0, kMainTop + kMainH + 1, kWidth, kHeight - kMainTop - kMainH - 1, kScreenBg, kOpacity70);
+        }
+    } else {
+        cv.begin(kScreenBg);
+    }
     cv.pushClip(0, kMainTop, kWidth, kMainH);
     kModeViews[(int)ui.mode()].draw(cv, ui, f, acc);
     cv.popClip();
@@ -1556,7 +1576,7 @@ void drawScreen(Canvas& cv, const Ui& ui) {
         const Mode md = ui.mode();
         const bool mixTop = md == Mode::Mixer && bw <= 520;   // MIXER: top left, clear of its view tabs (its text runs to the bottom)
         const bool lowRow = ui.tracker() && ui.trackerRow() % kTrackerRows >= 8;   // the tracker: as PLAY, on the half the cursor is not in
-        const int ty = ((md == Mode::Step && !ui.tracker()) || lowRow || md == Mode::Sound || mixTop || (md == Mode::Play && ui.sel() >= 5)) ? 96 : 403;
+        const int ty = ((md == Mode::Step && !ui.tracker()) || lowRow || md == Mode::Sound || md == Mode::World || mixTop || (md == Mode::Play && ui.sel() >= 5)) ? 96 : 403;
         if (mixTop) bx = 16;
         cv.fill(bx, ty, bw < kWidth - 8 ? bw : kWidth - 8, 37, acc, 255, 4);
         cv.text(F::kDisplay700_16, bx + 16, ty + 8, m.c_str(), kDark, Align::Left, kLs10, kWidth - 8 - 32);

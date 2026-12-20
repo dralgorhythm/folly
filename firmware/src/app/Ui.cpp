@@ -67,6 +67,7 @@ ModeController& Ui::controller() {
         case Mode::Save: return saveMode_;
         case Mode::Fx: return fxMode_;
         case Mode::Record: return recordMode_;
+        case Mode::World: return worldMode_;
     }
     return playMode_;
 }
@@ -141,6 +142,13 @@ void Ui::cells(Cell out[8]) const {   // (as the model is now: the caller settle
     Bind b[8];
     bindings(b);
     for (int i = 0; i < 8; ++i) describe(b[i], i, out[i]);
+}
+
+bool Ui::worldView(worlds::SlotView& out, int& slot, uint8_t& channel) const {
+    slot = worldMode_.slot();
+    channel = worldMode_.laneTaps() ? lane().channel : worlds::kNoChannel;
+    const AudioHold hold(engine_);   // the slot is the audio interrupt's: 128 bytes, copied whole
+    return status_.worldView(slot, out);
 }
 
 void Ui::frame(UiFrameState& f) const {
@@ -350,6 +358,7 @@ Place Ui::place() const {
         case Mode::ProjectM: return Place::Memory;
         case Mode::Info: return Place::Info;
         case Mode::Record: return Place::Rec;
+        case Mode::World: return Place::World;
         default: return Place::Count;   // SAVE: no key opens it
     }
 }
@@ -357,6 +366,7 @@ Place Ui::place() const {
 int Ui::face() const {
     const Place p = place();
     if (p == Place::Step) return stepMode_.sub() == 0 ? 0 : stepMode_.sub() == 2 ? 1 : 2;
+    if (p == Place::World) return worldMode_.slot();   // its faces are the two slots, A and B
     if (p == Place::Excite || p == Place::Body || p == Place::Colour) {
         const bool smp = isSamplerPart(curSound());
         for (int i = 0, n = facesOf(p, smp); i < n; ++i)
@@ -403,6 +413,7 @@ void Ui::openPlace(const ViewRow& v) {
             break;
         case Place::Fx: setMode(Mode::Fx); fxMode_.entered(); break;
         case Place::File: browseMode_.open(); setMode(Mode::Browse); break;
+        case Place::World: worldMode_.entered(); setMode(Mode::World); break;
         default: setMode(v.mode); break;
     }
 }

@@ -83,6 +83,18 @@ struct WorldOut {
 struct WorldKnob { const char* name; uint8_t def; };   // frozen; a knob's ParamId is {unit, knob index}. Additions (a display format) are additive
 struct WorldRect { int16_t x, y, w, h; };              // C2's rect; C4 aliases it when views land
 
+// What a world's scene face draws from (U04, additive to C2): copies the host published once a frame, never live state.
+struct FaceIn {
+    const void*    st;                        // the state copy
+    const uint8_t* knobs;                     // kKnobs, as the world ticks them
+    uint16_t       readings[cap::kReadings];  // the last tick's (L6)
+    uint16_t       cycle;                     // where the loop is, 0..65535: CYCLE's bars, or the 4-bar phrase while CYCLE is off
+    uint8_t        channel;                   // the selected lane's channel when it taps this world, else kNoChannel
+    uint8_t        mischiefFired;             // the last tick's
+    uint32_t       accent;
+};
+constexpr uint8_t kNoChannel = 0xFF;
+
 struct WorldDesc {
     UnitId      id;                                     // append-only, never reused
     const char* name;
@@ -95,6 +107,8 @@ struct WorldDesc {
     void (*reset)(void* st, uint32_t seed, const uint8_t* knobs);
     void (*tick )(void* st, const WorldIn&, WorldOut&);                            // audio interrupt
     void (*draw )(const void* st, gfx::Canvas&, WorldRect area, uint32_t accent);   // main loop, on a copy; may be null
+    // The WORLD page's scene (U04): drawn over the world's backdrop, within its screen budget. Null: the page draws `draw` instead.
+    void (*face )(const FaceIn&, gfx::Canvas&, WorldRect area);
 };
 
 // A preset is a name and the four knob values; the host owns CYCLE/MISCHIEF/QUANTIZE.

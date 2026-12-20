@@ -26,7 +26,7 @@ const WorldDesc kDesc = {
     0, {},
     {"BAR", "BEAT", "ENERGY"},
     sizeof(State),
-    reset, tick, nullptr,
+    reset, tick, nullptr, nullptr,
 };
 
 }   // namespace transport
