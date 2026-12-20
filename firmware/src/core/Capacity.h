@@ -35,6 +35,7 @@ constexpr int kCondCycle      = 8;     // longest A-of-B condition cycle (3 bits
 constexpr int kSoundParams    = 72;    // an engine's own parameters held per sound: Cathode's nine pages of eight, the largest
 constexpr int kColourParams   = 16;    // the shared COLOUR stage's parameters held per sound (11 today; DRIFT and later appends fit)
 constexpr int kEventQueue     = 256;   // note events in flight
+constexpr int kLandings       = 16;    // changes waiting for their step line (core/Landing.h); a power of two
 constexpr int kInputEvents    = 32;    // key/knob InputEvents waiting for the main loop (S07's queue)
 constexpr int kHitRing        = 256;   // per lane
 constexpr int kViewStateBytes = 512;
