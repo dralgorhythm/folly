@@ -28,6 +28,7 @@ constexpr float kInvPhase = 1.0f / 4294967296.0f;
 constexpr int kWtShift = 25;       // 32 - log2(kWtLen)
 static_assert(kWtLen == 1 << (32 - kWtShift), "the table length is the phase's top bits");
 constexpr float kFracScale = 1.0f / (float)(1u << kWtShift);
+constexpr int kPoles = 4;              // the ladder's four one-pole stages (the SVF uses the first two)
 constexpr int kOscs = kSaws + 1;
 // Control-rate and edit-time code, compiled for size: it runs once per 16 samples or once per knob change, and flash is the scarcer resource.
 #if defined(__GNUC__) && !defined(__clang__)
@@ -92,7 +93,7 @@ struct Voice {
     float held[kOscs];                 // each oscillator's previous sample with its look-ahead corrections (polyBLEP events): one per
                                        // oscillator, so the sum's order never depends on where a block is split
     float iPrev;                       // WAVETABLE: the integral at the current phase, read with the current frames and mix
-    float s[4];                        // filter state (SVF: two, ladder: four)
+    float s[kPoles];                   // filter state (SVF: two, ladder: four)
     float dcx, dcy;                    // the DC blocker after the filter
     float env, decayK, relK, fenv, lfoHold;
     int32_t attackN;
