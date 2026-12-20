@@ -33,9 +33,9 @@ def main_tiers(main_head):
     return mod
 
 
-def stale_base_clash(n, head, main_head):
+def stale_base_clash(n, head, main_head, base="main"):
     """Why a stale base can't merge as is (a tier both sides change, or main not green), or None."""
-    subprocess.run(["git", "fetch", "-q", "origin", "main", f"pull/{n}/head"], check=True)
+    subprocess.run(["git", "fetch", "-q", "origin", base, f"pull/{n}/head"], check=True)
     ci_changes = main_tiers(main_head)
     if not hasattr(ci_changes, "tier_hashes"):
         return "main's tools/ci_changes.py has no per-tier rule yet"
@@ -58,7 +58,7 @@ def main(argv):
     main_head = api(f"repos/{REPO}/git/ref/heads/{base}")["object"]["sha"]
     behind = api(f"repos/{REPO}/compare/{main_head}...{head}")["behind_by"]
     if behind:
-        clash = stale_base_clash(n, head, main_head)
+        clash = stale_base_clash(n, head, main_head, base)
         if clash:
             sys.exit(f"#{n} is {behind} commit(s) behind {base} ({main_head[:7]}) and {clash}: rebase onto {base}, push, "
                      "and merge after CI reruns")

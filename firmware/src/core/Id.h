@@ -29,6 +29,7 @@ constexpr UnitId Colour = 13;  // engines/Colour.cpp, the shared COLOUR stage (S
 constexpr UnitId Aftershock = 14; // world (S09)
 constexpr UnitId Metal  = 15;  // engines/Metal.cpp (S11)
 constexpr UnitId Sandpile = 16;   // world (W04)
+constexpr UnitId Fm     = 17;  // engines/Fm.cpp (N03; 16 is Sandpile W04, 18 Modal N04)
 }  // namespace unit
 
 }  // namespace core
