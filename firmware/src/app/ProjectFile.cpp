@@ -340,6 +340,7 @@ void putGround(Out& o, const Ground& g, int index, const Project& pj) {
         r.u8(cap::kChordSlots);
         r.u8(kChordSlotBytes);
         for (const ChordSlot& s : p.slots) { r.u8(s.degree); r.u8(s.flags); }
+        r.u8(p.stack); r.u8(p.spread);   // H03, appended after the slot list (an older file's chord lanes play close triads)
     });
     o.u8(cap::kLanes);
     for (const LaneHead& h : g.lanes)
@@ -403,6 +404,7 @@ void getGround(Cur& c, Project& pj) {
             if (i < cap::kChordSlots) { p.slots[i].degree = (uint8_t)d; p.slots[i].flags = (uint8_t)f; }
             s.skip();
         }
+        p.stack = (uint8_t)r.u8(p.stack); p.spread = (uint8_t)r.u8(p.spread);
         r.skip();
     }
     const int lanes = c.u8(0);
