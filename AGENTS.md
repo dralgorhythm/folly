@@ -53,7 +53,7 @@ ideas in the browser (seconds), then confirm on ARM.
    a change moves any region.
 6. **No direct pushes to `main`.** Branch → PR → review + test → squash merge, and merge only
    with `tools/merge_pr.py N`: it merges on the PR's own green with no rebase (it refuses a red
-   check, a conflict, or a red `main`). `main` runs the full set once per batch and a red `main`
+   check, a conflict, or a red `main` until a main run is green again). `main` runs the full set once per batch and a red `main`
    reverts the PR that broke it (`tools/main_red.py`). Branch protection can't be enforced on
    this plan; it's a rule we keep.
 

@@ -242,6 +242,20 @@ jobs:
       - name: Kernel instructions (QEMU)
         if: github.event_name != 'pull_request'
         run: python3 tools/qemu_kernels.py firmware/build --check && python3 tools/itcm_cover.py firmware/build/dboy_cathode.elf --check
+      # Main's batch: the floors against the last main link that passed (growth is a per-PR rule: a batch may add up past it).
+      - uses: actions/cache/restore@v4
+        if: github.event_name != 'pull_request'
+        id: main-link
+        with: { path: main-link.log, key: "arm-main-link-${{ github.sha }}", restore-keys: arm-main-link- }
+      - name: Memory floors on main (no growth rule)
+        if: github.event_name != 'pull_request' && steps.main-link.outputs.cache-matched-key != ''
+        run: python3 tools/mem_ratchet.py main-link.log pr-link.log --no-growth
+      - name: Keep this link as main's last good one
+        if: github.event_name != 'pull_request'
+        run: cp pr-link.log main-link.log
+      - uses: actions/cache/save@v4
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with: { path: main-link.log, key: "arm-main-link-${{ github.sha }}" }
       - uses: actions/cache/save@v4
         if: always() && env.SAVE_CACHE == 'true'
         with:
