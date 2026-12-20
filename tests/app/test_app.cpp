@@ -689,10 +689,11 @@ static void testCost() {
         ok(voiceTotal(*o.pj) > kVoiceBudget, "a project that asks too much goes over: " + std::to_string(voiceTotal(*o.pj)));
     }
 #else
-    { std::string v; for (int i = 0; i < kSounds; ++i) v += std::to_string(partEd(*r.pj, i).voices) + (isIdlePart(*r.pj, i) ? "i " : (isSampler(*r.pj, i) ? "s " : " ")); ok(voiceTotal(*r.pj) <= 5.0f + 1e-6f && voiceTotal(*r.pj) > 3, "default total fits the budget: " + v); }
+    { std::string v; for (int i = 0; i < kSounds; ++i) v += std::to_string(partEd(*r.pj, i).voices) + (isIdlePart(*r.pj, i) ? "i " : (isSampler(*r.pj, i) ? "s " : " ")); ok(fabsf(voiceTotal(*r.pj) - 8.5f) < 1e-4f, "default, a sound per lane: " + v); }
     // (the MIXER's voices, priority and CPU views left the device with the L11 cut: the model's numbers are what is left to check)
-    ok(fabsf(voiceTotal(*r.pj) - 5.0f) < 1e-4f, "default cost 2 + 2 + 4 x 0.25 = 5.0, the parts no lane plays not counted: " + std::to_string(voiceTotal(*r.pj)));
-    partEd(*r.pj, 2).voices = 8; ok(voiceTotal(*r.pj) > 5.0f, "8 sampler voices = cost 6, over the budget"); partEd(*r.pj, 2).voices = 4;
+    // (on the full engine's table seven one-voice synth lanes are over its 5: the firmware builds the lean table, where the default fits; see the lean run)
+    ok(fabsf(voiceTotal(*r.pj) - 8.5f) < 1e-4f, "default cost 7 x 1 + 3 x 2 x 0.25 = 8.5, the sounds no lane plays not counted: " + std::to_string(voiceTotal(*r.pj)));
+    partEd(*r.pj, 7).voices = 8; ok(voiceTotal(*r.pj) > 8.5f + 1.0f, "8 voices on a sampler lane cost more"); partEd(*r.pj, 7).voices = 2;
     r.key(Key::Mixer); ok(r.ui->mode() == Mode::Mixer && r.label(0) == "LEVEL A" && r.label(7) == "MASTER", "MIXER: one view, the levels and the master: " + r.labels(0) + "," + r.labels(4));
     r.key(Key::Mixer); ok(r.ui->mode() == Mode::Play, "MIXER again goes back");
     // heavy rule through the knobs
@@ -722,10 +723,16 @@ static void testCost() {
     // the ladder
     const Ladder& lad = r.ui->ladder();
     ok(lad.count > 0, "the ladder is built: " + std::to_string(lad.count));
-    int lowest = 0; for (int i = 1; i < kSounds; ++i) if (partEd(*r.pj, i).priority < partEd(*r.pj, lowest).priority) lowest = i;
-    ok(lad.steps[0].part == lowest, "the first victim is the lowest-priority part");
+    int lowest = 0; for (int i = 1; i < kSounds; ++i) if (!isIdlePart(*r.pj, i) && partEd(*r.pj, i).priority < partEd(*r.pj, lowest).priority) lowest = i;
+    (void)lowest;
+    {   // the first step's action is taken from the lowest-priority sound it applies to (rungs go in shed order, then by priority)
+        bool first = lad.steps[0].part < kSounds;
+        for (int i = 1; i < lad.count && first; ++i)
+            if (lad.steps[i].action == lad.steps[0].action && lad.steps[i].part < kSounds) first = partEd(*r.pj, lad.steps[i].part).priority >= partEd(*r.pj, lad.steps[0].part).priority;
+        ok(first, "the first victim is the lowest-priority sound its action applies to: sound " + std::to_string(lad.steps[0].part));
+    }
     ok(effTotal(*r.pj, lad, lad.count) < voiceTotal(*r.pj), "fully degraded costs less");
-    ok(partEd(*r.pj, 2).priority > partEd(*r.pj, 0).priority && partEd(*r.pj, 2).priority > partEd(*r.pj, 1).priority, "the sampler part is kept longest");
+    ok(partEd(*r.pj, 7).priority > partEd(*r.pj, 0).priority && partEd(*r.pj, 7).priority > partEd(*r.pj, 1).priority, "the sampler lanes are kept longest");
 }
 
 static void testProjectFile() {

@@ -4,6 +4,7 @@
 #include "core/ParamDef.h"
 #include "engines/ColourParams.h"   // COLOUR's parameter indices (the enum only: the model links no engine code)
 
+#include <algorithm>
 #include <math.h>
 
 namespace app {
@@ -726,7 +727,9 @@ void fromLegacy(const legacy::Project& old, Project& pj, ParamsOf paramsOf) {
         Sound& so = pj.sounds[i];
         so.engine = smp ? core::unit::Sampler : core::unit::Cathode;
         so.preset = smp ? -1 : part.preset;
-        so.voices = part.voices;
+        int sharing = 0;   // a shared part's voices are split over its lanes (at least one each): the sum stays what the part had, and the plan's cap is one
+        for (int j = 0; j < cap::kLanes; ++j) sharing += first.lanes[j].part == l.part && !first.lanes[j].mute;   // a muted lane takes none
+        so.voices = (uint8_t)std::max(1, (part.voices + sharing - 1) / std::max(1, sharing));
         so.priority = part.priority;
         so.mute = l.mute;
         memset(so.params, 0, sizeof(so.params));
