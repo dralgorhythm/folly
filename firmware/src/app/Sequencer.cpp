@@ -292,8 +292,7 @@ void Sequencer::step(uint32_t nowMs) {
     if (tp_.pstep >= groundLen() && !patternEnd()) ending_ = true;   // a song that stops: let the last step sound, then stop
 }
 
-void Sequencer::land(core::Tick t, uint32_t place, bool all) {
-    if (!landings_.waiting()) return;
+void Sequencer::landDue(core::Tick t, uint32_t place, bool all) {
     landings_.land(place, all, [&](const core::Landing& l) {
         if (applyLanding(pj_, tp_, l)) probe(ProbeKind::Landing, t, (int)l.kind, l.a, l.v & 0xff);
     });
