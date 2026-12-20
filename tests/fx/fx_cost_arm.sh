@@ -3,7 +3,7 @@
 # -icount: deterministic, no cache or wait states (a board run converts them). The firmware's flags for src/fx and the DSP (float, fast
 # math, half rate, single-precision literals, -O2). Needs arm-none-eabi-g++ (newlib) and qemu-system-arm.
 #   tests/fx/fx_cost_arm.sh [SECONDS [OUT.f32]]   OUT: the M7's render (compare two builds: SNR or bit-identity)
-#      FX_COST_SENDS=1 (delay alone), 2 (reverb alone), 0 (the mix stage alone); FX_HALF_RATE=0
+#      FX_COST_SENDS=1 (delay alone), 2 (reverb alone), 0 (the mix stage alone); FX_HALF_RATE=0; FX_COST_PROBE=1 (reverb lines cut short)
 set -euo pipefail
 R=$(cd "$(dirname "$0")/../.." && pwd)
 S=${1:-2}
@@ -14,7 +14,7 @@ D=$R/firmware/dsp
 FL=(-mcpu=cortex-m7 -mthumb -mfpu=fpv5-d16 -mfloat-abi=hard -O2 -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti
     -fno-threadsafe-statics -fno-math-errno -fsingle-precision-constant -std=gnu++17 -w -Dthread_local= -DNEMESIS_DSP_FLOAT=1
     -DNEMESIS_DSP_FAST_MATH=1 -DNEMESIS_FORK_EXACT=1 -DNEMESIS_FORK_APPROX=1 -DDSP_IS_FORK=1 -DFX_HALF_RATE=${FX_HALF_RATE:-1}
-    -DFX_COST_ARM=1 -DFX_COST_SENDS=${FX_COST_SENDS:-3} -DFX_COST_SECONDS=$S ${OUT:+-DFX_COST_OUT=\"$OUT\"} -DDBOY_FX_GOLDEN_DIR=\"\" -I"$R/firmware/src" -I"$D/include")
+    -DFX_COST_ARM=1 -DFX_COST_SENDS=${FX_COST_SENDS:-3} -DFX_COST_SECONDS=$S ${FX_COST_PROBE:+-DFX_COST_PROBE=$FX_COST_PROBE} ${OUT:+-DFX_COST_OUT=\"$OUT\"} -DDBOY_FX_GOLDEN_DIR=\"\" -I"$R/firmware/src" -I"$D/include")
 cat > "$T/start.cpp" <<'C'
 #include <stdint.h>
 extern "C" void _mainCRTStartup(void);

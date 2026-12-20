@@ -5,7 +5,8 @@ namespace fx {
 static const float kLineMs[8] = {24.7f, 31.3f, 39.1f, 46.9f, 56.3f, 65.5f, 74.9f, 89.1f};   // upstream's Hall voicing
 static const float kDiffMs[4] = {4.8f, 7.3f, 10.0f, 12.7f};
 static const float kSizeMin = 0.7f, kSizeMax = 1.5f;
-static const float kDuckMs = 30.0f;   // the dip around a size change: ~43 dB down at the bottom (3 ms time constant)
+static const float kDuckMs = 30.0f;
+static const float kProbeShort = 1.0f / 16.0f;   // setProbe(1): the lines' share of their length   // the dip around a size change: ~43 dB down at the bottom (3 ms time constant)
 
 void FxReverb::prepare(float sr) {
     sr_ = sr;
@@ -37,7 +38,7 @@ void FxReverb::prepare(float sr) {
 }
 
 void FxReverb::applyLines() {
-    const float s = kSizeMin + (kSizeMax - kSizeMin) * size_;
+    const float s = (kSizeMin + (kSizeMax - kSizeMin) * size_) * (probe_ ? kProbeShort : 1.0f);
     for (int i = 0; i < 8; ++i) core_.setLineDelayMs(i, kLineMs[i] * s);
     appliedSize_ = size_;
 }
@@ -57,6 +58,11 @@ void FxReverb::set(float size01, float decaySec, float dampHz, float preMs, floa
     core_.setInputHpHz(lowCutHz);
     ret_.set(returnLin);
     if (fabsf(size_ - appliedSize_) > 0.004f && duck_ == 0) duck_ = (int)(kDuckMs * 0.001f * sr_);   // dip, then move the lines at the bottom
+}
+
+void FxReverb::setProbe(int probe) {
+    probe_ = probe;
+    applyLines();
 }
 
 void FxReverb::wake() {

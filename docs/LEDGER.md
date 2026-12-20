@@ -29,7 +29,7 @@ project files. SDRAM is not a link-time region; its 256 KB floor is checked on t
 |---|---:|---:|---|
 | FLASH | 102400 | 8192 | 100 KB is never spent (plan §7); a kernel is about 3 KB |
 | RAM_D1 | 24576 | 1024 | 24 KB floor; met by S03's pools (synth, sampler) and amp slots (about 69 KB free after them), so it now holds |
-| DTCMRAM | 8192 | 17408 | 8 KB floor. Growth is 16 KB + 1 KB for the one PR that moves the 16 KB stack here (DBOY_STACK_DTCM ON after K1); the next ledger edit puts it back to 1024 |
+| DTCMRAM | 8192 | 1024 | 8 KB floor. (The one PR that moved the 16 KB stack here after K1 had 17408; back to 1024 since S12's ledger edit) |
 | ITCMRAM | - | - | gate: used bytes fit `gen_itcm.py --budget` (rule 4) |
 
 ## Screens
@@ -76,6 +76,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | world.transport | 112 | Transport (world zero, plain steps), ENERGY 64: one tick |
 | world.aftershock | 352 | Aftershock, Seismic preset, a shock every beat (all rolls live): one tick |
 | engine.metal | 5336 | Metal engine, CYMBAL (the 808 cluster, both bands, high-pass), one lane re-struck every 8 blocks |
+| resolver.idle | 1281 | Resolver (S12): one block's recompose, seven sounds, nothing moved (the check it replaced, a memcmp per part, was 2,571) |
+| resolver.note | 1996 | Resolver: a recompose with one knob moved, then a note's eight locks resolved over eff |
 | engine.modal | 6773 | Modal engine, TOM (twelve membrane modes, the bend always moving), one lane re-struck every 8 blocks |
 
 ## CI cost

@@ -26,6 +26,7 @@ void Instrument::init(double sampleRate, Project& pj, Transport& tp, const Sampl
     pj_ = &pj;
     tp_ = &tp;
     lib_ = &lib;
+    res_.bind(pj);
     tables_ = new SharedTables;
     tables_->build();
     samplerPool_.init(cap::kSamplerVoices);   // the voices every sampler part and the audition draw from
@@ -253,13 +254,19 @@ void Instrument::setLean(bool on) {
 }
 #endif
 
+// a note's p-locks resolved over the part as it plays now (eff), into scratch_
+void Instrument::makeLocked(int p, const app::Lock* locks, int n) {
+    res_.resolve(p, locks, n, locked_);
+    makePatch(locked_, nullptr, 0, actions_[p], scratch_);
+}
+
 void Instrument::applyVoicePatch(int p, int v, float vel01) {
     const VoiceState& vs = voices_[p][v];
 #if DBOY_LEAN
     if (lean_) {   // the lean voice takes the same patches; a note's own sound is set when it starts (startCathode), the parts' knobs reach what sounds here
         const Patch* pp = &base_[p];
         if (vs.kind == VpPreview) pp = &previewPatch_;
-        else if (vs.kind == VpLocks) { makePatch(pj_->parts[p], vs.locks, vs.nLocks, actions_[p], scratch_); pp = &scratch_; }
+        else if (vs.kind == VpLocks) { makeLocked(p, vs.locks, vs.nLocks); pp = &scratch_; }
         if (!leanPart_[p].voiceUsed(v)) return;
         if (pp == &base_[p]) { leanPart_[p].setParams(v, leanBase_[p]); return; }
         lean::Params prm;
@@ -272,7 +279,7 @@ void Instrument::applyVoicePatch(int p, int v, float vel01) {
     if (vs.kind == VpPreview) { cathode_[p].applyVoice(v, previewPatch_, vel01); return; }
     if (vs.kind == VpLocks) {
         // the note's locks over the part's pages as they are now, with the degrade bypasses as they are now
-        makePatch(pj_->parts[p], vs.locks, vs.nLocks, actions_[p], scratch_);
+        makeLocked(p, vs.locks, vs.nLocks);
         cathode_[p].applyVoice(v, scratch_, vel01);
         return;
     }
@@ -287,11 +294,11 @@ void Instrument::syncParts() {
     pj_->ampHeld = fx_.ampHeld();   // which parts' amps run (the cost of an amp waiting for a slot is nothing)
     const uint8_t heldMoved = pj_->ampHeld ^ seenHeld_;
     seenHeld_ = pj_->ampHeld;
+    const uint32_t moved = res_.recompose();   // the parts whose values moved since the last block (eff is now this block's)
     for (int i = 0; i < kSounds; ++i) {
         const uint8_t amp = (uint8_t)pj_->fx.amp[i][0];
-        changed[i] = amp != seenAmp_[i] || ((heldMoved >> i) & 1) || memcmp(&pj_->parts[i], &seenPart_[i], sizeof(Part)) != 0;
+        changed[i] = amp != seenAmp_[i] || ((heldMoved >> i) & 1) || ((moved >> i) & 1);
         if (!changed[i]) continue;
-        seenPart_[i] = pj_->parts[i];
         seenAmp_[i] = amp;
         desc_[i] = partDesc(*pj_, i);
         anyChanged = true;
@@ -361,7 +368,7 @@ void Instrument::syncParts() {
 #if DBOY_OLD_ENGINE
             if (tablesMoved) cathode_[i].invalidateTables();
 #endif
-            if (redo || tablesMoved) makePatch(part, nullptr, 0, actions_[i], scratch_);
+            if (redo || tablesMoved) makePatch(res_.eff(i), nullptr, 0, actions_[i], scratch_);
             if (tablesMoved || (redo && memcmp(&scratch_, &base_[i], sizeof(Patch)) != 0)) {
                 base_[i] = scratch_;
 #if DBOY_LEAN
@@ -740,7 +747,44 @@ void Instrument::clearFx() {
     fxHoldReq_ = 0;
 }
 
+void Instrument::stampBlock() {
+    const uint32_t c = cyclesFn_ ? cyclesFn_() : 0;
+    bc_.seq = bc_.seq + 1;   // odd: a reader that sees it, or sees it change, reads again
+    bc_.period = bc_.n ? c - bc_.cycle : 0;
+    bc_.cycle = c;
+    bc_.frames = blockFrames_;
+    bc_.n = bc_.n + 1;
+    bc_.seq = bc_.seq + 1;
+}
+
+uint32_t Instrument::blockAt(uint32_t cycles, uint16_t* frame) const {
+    uint32_t s, n, start, period, frames;
+    do {   // (the audio interrupt may stamp the next block while this reads: read until a whole stamp is seen)
+        s = bc_.seq;
+        n = bc_.n;
+        start = bc_.cycle;
+        period = bc_.period;
+        frames = bc_.frames;
+    } while ((s & 1u) || s != bc_.seq);
+    *frame = 0;
+    if (!period || !cyclesFn_) return n;
+    // whole blocks of `period` cycles either side of the last start (the counter wraps: differences in unsigned maths)
+    uint32_t k, into;
+    const uint32_t after = cycles - start;
+    if (after < 0x80000000u) {   // at or after the last start (a stamp this late is the block still running, or a later one)
+        k = n + after / period;
+        into = after % period;
+    } else {                     // before it: the queue drained a block or more after the input
+        const uint32_t before = start - cycles, back = (before + period - 1) / period;
+        k = n > back ? n - back : 1;
+        into = back * period - before;
+    }
+    *frame = (uint16_t)((uint64_t)into * frames / period);
+    return k;
+}
+
 void Instrument::beginBlock() {
+    stampBlock();
     fxHoldAck_ = fxHoldReq_;
     takeRequests();
     takeMidi();
@@ -839,7 +883,7 @@ void Instrument::startCathode(const Ev& e) {
     if (lean_) {   // the lean voice: the note carries its own sound (p-locks, a preview's preset, or the part's)
         const Patch* pp = &base_[p];
         if (n.preview) pp = &previewPatch_;
-        else if (e.nLocks) { makePatch(pj_->parts[p], e.locks, e.nLocks, actions_[p], scratch_); pp = &scratch_; }
+        else if (e.nLocks) { makeLocked(p, e.locks, e.nLocks); pp = &scratch_; }
         lean::Params prm;
         if (pp == &base_[p]) prm = leanBase_[p];
         else lean::makeParams(*pp, *tables_, prm);
