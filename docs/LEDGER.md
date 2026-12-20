@@ -35,7 +35,7 @@ project files. SDRAM is not a link-time region; its 256 KB floor is checked on t
 <!-- tools/mem_ratchet.py reads this table: region, floor (free bytes, or -), growth per PR (bytes). -->
 | Region | Floor (free bytes) | Growth per PR (bytes) | Why |
 |---|---:|---:|---|
-| FLASH | 102400 | 16384 | 100 KB is never spent (plan §7); a kernel is about 3 KB |
+| FLASH | 102400 | 8192 | 100 KB is never spent (plan §7); a kernel is about 3 KB |
 | RAM_D1 | 24576 | 1024 | 24 KB floor; met by S03's pools (synth, sampler) and amp slots (about 69 KB free after them), so it now holds |
 | DTCMRAM | 8192 | 1024 | 8 KB floor. (The one PR that moved the 16 KB stack here after K1 had 17408; back to 1024 since S12's ledger edit) |
 | ITCMRAM | - | - | gate: used bytes fit `gen_itcm.py --budget` (rule 4) |
@@ -74,6 +74,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.reverb | 9018 | FxReverb, size 0.7, 2.5 s (PLATE, the default since #296; mono bus since P20 #292) |
 | fx.duck | 1185 | Duck (N09): a start in every block and one ducked fader (local gcc 13 count 1188, scaled to CI) |
 | fx.punch | 2058 | PUNCH (X10b) on the mix: COLOUR's filter in stereo, a low pass half way down (about 0.4 u; 0 at the centre) |
+| fx.punch.rec | 759 | PUNCH holding REPEAT at the centre: it records the mix into its int16 ring (about 0.16 u; local gcc 13 count 761, scaled to CI) |
+| fx.punch.repeat | 1152 | REPEAT looping a sixteenth: one int16 head plus the seam crossfade (about 0.25 u; local 1155) |
 | fx.delay | 3027 | FxDelay, 375 ms, feedback 0.45 |
 | fx.chorus | 7155 | FxChorus |
 | fx.comp | 5002 | FxComp, -18 dB, 4:1 |

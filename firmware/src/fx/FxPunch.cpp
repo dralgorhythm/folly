@@ -9,11 +9,24 @@ namespace colour = engines::colour;
 
 void FxPunch::prepare(float sampleRate) {
     sr_ = sampleRate;
+    repeat_.prepare(sampleRate);
     reset();
 }
 
+void FxPunch::setModel(int model) {
+    model = model < 0 || model >= MODELS ? FILTER : model;
+    if (model == model_) return;
+    model_ = model;
+    colour::reset(s_);   // whichever it was, it starts clean
+    on_ = false;
+    amt_ = want_;
+    compiled_ = 0x7fffffff;
+    repeat_.stop();   // (no ring clear: control rate may be the audio interrupt; what it holds is only past mix)
+}
+
 void FxPunch::set(int amount, int reso) {
-    want_ = (float)(amount < -1000 ? -1000 : amount > 1000 ? 1000 : amount);
+    raw_ = amount < -1000 ? -1000 : amount > 1000 ? 1000 : amount;
+    want_ = (float)raw_;
     reso_ = reso < 0 ? 0 : reso > 1000 ? 1000 : reso;
 }
 
@@ -23,6 +36,8 @@ void FxPunch::reset() {
     compiled_ = 0x7fffffff;
     compiledReso_ = -1;
     on_ = false;
+    repeat_.set(0, bpm_);
+    repeat_.reset();
 }
 
 void FxPunch::compile() {
@@ -35,6 +50,15 @@ void FxPunch::compile() {
 }
 
 void FxPunch::process(float* l, float* r, int n) {
+    if (model_ == REPEAT) {
+        repeat_.set(raw_, bpm_);
+        repeat_.process(l, r, n);
+        return;
+    }
+    filter(l, r, n);
+}
+
+void FxPunch::filter(float* l, float* r, int n) {
     if (amt_ != want_) {   // glide: per call (a block), toward the knob
         const float k = 1.0f - expf(-(float)n / (kGlideMs * 0.001f * sr_));
         amt_ += (want_ - amt_) * k;
