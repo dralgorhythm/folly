@@ -901,10 +901,11 @@ int Card::scanWaves() {
 }
 
 // A backdrop's file name: bdNNNNN.nbd, NNNNN its world's unit id. 0 if the name is not one.
+constexpr int kIdDigits = 5;   // a 16-bit unit id, in decimal
 static core::UnitId backdropId(const char* f) {
     if (strlen(f) != 11 || (f[0] | 32) != 'b' || (f[1] | 32) != 'd' || f[7] != '.' || (f[8] | 32) != 'n' || (f[9] | 32) != 'b' || (f[10] | 32) != 'd') return core::kNoUnit;
     uint32_t id = 0;
-    for (int i = 2; i < 7; ++i) {
+    for (int i = 2; i < 2 + kIdDigits; ++i) {
         if (f[i] < '0' || f[i] > '9') return core::kNoUnit;
         id = id * 10 + (uint32_t)(f[i] - '0');
     }
@@ -939,7 +940,7 @@ int Card::loadBackdrops(gfx::BackdropShelf& shelf) {
     size_t spareBytes = 0;
     for (int k = 0; k < n; ++k) {
         char path[24] = "CATHODE/BD/bd00000.nbd";
-        for (int i = 0, v = ids[k]; i < 5; ++i, v /= 10) path[17 - i] = (char)('0' + v % 10);
+        for (int i = 0, v = ids[k]; i < kIdDigits; ++i, v /= 10) path[12 + kIdDigits - i] = (char)('0' + v % 10);
         bool ok = f_open(&gFile, path, FA_READ) == FR_OK;
         const size_t bytes = ok ? (size_t)f_size(&gFile) : 0;
         UINT first = (UINT)(bytes > sizeof(gBuf) ? sizeof(gBuf) : bytes), got = 0;
