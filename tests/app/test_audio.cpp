@@ -291,6 +291,25 @@ static void testResolver() {
     ok(res.fx().send[1][0] == 127, "a lock is held to its knob's range");
     res.fxReleaseAll();
     ok(&res.fx() == &pj->fx, "all let go: the project's effects again");
+    // a setup parameter (an effect's MODEL) is never laid on: fxLockable refuses it, and no legacy lock key can reach it
+    const ParamId delayModel{unit::FxDelay, kFxModel}, reverbModel{unit::FxReverb, kFxModel};
+    ok(paramIsSetup(delayModel) && paramIsSetup(reverbModel), "(both MODELs are setup)");
+    ok(!audio::Resolver::fxLockable(delayModel) && !audio::Resolver::fxLockable(reverbModel), "an overlay refuses DELAY.MODEL and REVERB.MODEL");
+    ok(audio::Resolver::fxLockable(ParamId{unit::FxReverb, (uint8_t)kFxCharacter}), "REVERB.CHARACTER may be laid on");
+    int setupKeyed = 0;
+    for (const ParamRow& r : kParamRows) {
+        if (!paramIsSetup(r.id)) continue;
+        const int k = paramKey(r);
+        if (k >= 0 && fxLockableParam(lockPage((uint8_t)k), lockParam((uint8_t)k))) ++setupKeyed;
+        if (k >= 0) {   // a key that exists is dropped by fx()
+            const Lock m{(uint8_t)k, 0, 1};
+            const FxSettings before = res.fx();
+            res.fxLock(0, 0, &m, 1, 42);
+            ok(memcmp(&res.fx(), &before, sizeof(before)) == 0, std::string("a lock on ") + r.name + " is dropped");
+            res.fxReleaseAll();
+        }
+    }
+    ok(setupKeyed == 0, "no setup parameter has a lock key the effects overlay takes");
     int rows = 0, matched = 0;   // every Cathode and SoundGlobal row has the place its lock key names
     for (const ParamRow& r : kParamRows)
         if (r.id.unit == unit::Cathode || r.id.unit == unit::SoundGlobal) { ++rows; matched += audio::Resolver::slotOf(r.id) == lockKey(r.page, r.slot); }
@@ -340,6 +359,8 @@ struct InstRig {
     SampleLib* lib;
     audio::Instrument* inst = new audio::Instrument;
     std::vector<float> L, R;
+    InstRig(const InstRig&) = delete;
+    ~InstRig() { delete inst; delete pj; }   // hundreds of rigs (one per preset): each Instrument holds its tables
     explicit InstRig(SampleLib* l) : lib(l) {
         makeDefaultProject(*pj);
         for (Sound& s_ : pj->sounds) s_.mute = 1;
@@ -1357,7 +1378,6 @@ static void testSevenParts(SampleLib* lib) {
         ok(all, "six synths on six lanes all sound at once");
         ok(most[7] == 0 && most[8] == 0 && most[9] == 0, "and the sampler lanes stay out of it");
         ok(rms(r.L, 0, r.L.size()) > 1e-3, "and the output has them: " + std::to_string(rms(r.L, 0, r.L.size())));
-        delete r.inst;
     }
     for (int p : kSynths) {   // each part on its own, its own fader
         InstRig r(lib);
@@ -1372,7 +1392,6 @@ static void testSevenParts(SampleLib* lib) {
         q.tp.playing = 1; q.tp.gstep = -1; q.tp.pstep = 0;
         q.run(300);
         ok(on > 1e-3 && rms(q.L, 0, q.L.size()) < on * 1e-3, std::string("part ") + kPartName[p] + " sounds, and its fader is its own");
-        delete r.inst; delete q.inst;
     }
     {   // the last part's reverb: what is left after the note is the send's
         InstRig r(lib), q(lib);
@@ -1384,7 +1403,6 @@ static void testSevenParts(SampleLib* lib) {
         q.pj->fx.send[0][1] = 0;
         r.run(1400); q.run(1400);
         ok(rms(r.L, 40000, 44000) > rms(q.L, 40000, 44000) * 3.0, "part G's send reaches the reverb");
-        delete r.inst; delete q.inst;
     }
     {   // a looped hit that has decayed to nothing must still end when it is stopped (its fade step is too small to reach 0)
         legacy::Lane ln;
@@ -1467,7 +1485,6 @@ static void testSliceAudio(SampleLib* lib) {
             ok(fabs(f - hz[k]) < hz[k] * 0.03, "SYNC plays slice " + std::to_string(k + 1) + " in its place: " + std::to_string(f) + " Hz");
         }
         ok(fabs(freq(r.L, 44100 + 2500, 44100 + 8500) - hz[0]) < hz[0] * 0.03, "and comes round in time");
-        delete r.inst;
     }
     {   // at the loop's own tempo the slices add up to the loop: no hole where one takes over from the next, on noise, which forgives nothing
         static std::vector<int16_t> noise(44100);
@@ -1485,7 +1502,6 @@ static void testSliceAudio(SampleLib* lib) {
             for (int i = 1; i < 4; ++i) m->s[i].start -= 37u * (uint32_t)i;   // cut a little before the beat, as at a zero crossing
             r.run(1300);
             std::vector<float> out = r.L;
-            delete r.inst;
             return out;
         };
         const std::vector<float> whole = render(SLICE_OFF), cut = render(SLICE_SYNC);
@@ -1504,7 +1520,6 @@ static void testSliceAudio(SampleLib* lib) {
         ok(fabs(f - hz[0] / 2) < hz[0] * 0.03, "FIT PITCH at half tempo: an octave down: " + std::to_string(f));
         const double g = freq(r.L, 3000 + 22050, 15000 + 22050);
         ok(fabs(g - hz[1] / 2) < hz[1] * 0.03, "with no gap, each slice in its stretched place: " + std::to_string(g));
-        delete r.inst;
     }
     {   // FIT SLICES: half the tempo, the same pitch, and the slice ends before the next one
         InstRig r(lib);
@@ -1512,7 +1527,6 @@ static void testSliceAudio(SampleLib* lib) {
         r.run(2800);
         ok(fabs(freq(r.L, 3000, 9000) - hz[0]) < hz[0] * 0.03, "FIT SLICES at half tempo keeps the pitch");
         ok(peakOf(r.L, 15000, 21000) < 0.005f, "and leaves a gap: " + std::to_string(peakOf(r.L, 15000, 21000)));
-        delete r.inst;
     }
     {   // faster than the loop: a slice is cut by the next, one voice at a time, with no click
         InstRig r(lib);
@@ -1523,7 +1537,6 @@ static void testSliceAudio(SampleLib* lib) {
         float jump = 0, top = 0;
         for (size_t i = 1; i < r.L.size(); ++i) { jump = std::max(jump, fabsf(r.L[i] - r.L[i - 1])); top = std::max(top, fabsf(r.L[i])); }
         ok(jump < top * 0.85f, "and the cuts do not click: jump " + std::to_string(jump) + " of " + std::to_string(top));
-        delete r.inst;
     }
     {   // a slice's own settings
         InstRig r(lib);
@@ -1535,7 +1548,6 @@ static void testSliceAudio(SampleLib* lib) {
         r.run(200);
         const double f = freq(r.L, 1000, 4800);
         ok(fabs(f - hz[1] * 2) < hz[1] * 0.06, "a slice's PITCH: " + std::to_string(f));
-        delete r.inst;
     }
     {   // a sample that is not the file it was cut from: a slice number means nothing in it, so nothing plays until it is cut again
         InstRig r(lib);
@@ -1545,7 +1557,6 @@ static void testSliceAudio(SampleLib* lib) {
         sliceMapFor(*r.pj, 0)->frames = 12345;
         r.run(200);
         ok(rms(r.L, 0, 6000) < 1e-6, "a map for another length plays nothing, not the whole sample");
-        delete r.inst;
     }
     {   // STOP and mute end a loop playing by itself
         InstRig r(lib);
@@ -1561,7 +1572,6 @@ static void testSliceAudio(SampleLib* lib) {
         l.mute = 1;
         r.run(250);
         ok(r.inst->activeVoices(7) == 0, "and so does MUTE, at the next step");
-        delete r.inst;
     }
     {   // two slices in one block, and a chord: each plays
         InstRig r(lib);
@@ -1572,7 +1582,6 @@ static void testSliceAudio(SampleLib* lib) {
         int most = 0;
         for (int b = 0; b < 100; ++b) { r.run(1); most = std::max(most, r.inst->activeVoices(7)); }
         ok(most >= 2, "a chord on a sliced lane plays all its notes: " + std::to_string(most));
-        delete r.inst;
     }
     it = keep;
 }
@@ -1698,7 +1707,6 @@ static void testLoopAudio(SampleLib* lib) {
         memset(&m, 0, sizeof(m));
         m.sample = 0; m.frames = 44100; m.count = 2; m.s[0].level = 127; m.s[1].start = 800; m.s[1].level = 127;
         ok(applySlice(h, ln.smp, m, 0, false, 120, 7) && h.end == 800 && fabs(h.loopFade - 800.0 * 25 / 127 * 0.5) < 1.0, "and a looped slice");
-        delete r.inst;
     }
     {   // backwards too, and it keeps going
         for (int i = 0; i < 44100; ++i) d[i] = (int16_t)(12000.0 * sin(i * 0.00731) + 8000.0 * sin(i * 0.0173));
@@ -1730,7 +1738,6 @@ static void testLoopAudio(SampleLib* lib) {
         makeHit(l.smp, nullptr, 0, 0, 120, 1.0f, *lib, 44100.0, h);
         applyLoopFit(h, *r.pj, 0);
         ok(h.end > 40000, "and the knobs' points if those were for another file");
-        delete r.inst;
     }
     it = keep;
 }
@@ -2836,7 +2843,7 @@ static void testFxLocks(SampleLib* lib) {
         const double dry = energy(plain.L, 0.0, 0.1), wet = energy(lock.L, 0.0, 0.1);
         ok(wet > 0 && dry > 0 && fabs(wet - dry) < 0.5 * dry + 1e-9 + 5 * diff, "the note itself is the same");
         lock.tp.playing = 0; plain.tp.playing = 0;
-        lock.run(5000);   // 3.6 s
+        lock.run(8000);   // 5.8 s (the PLATE tail: longer than the HALL's)
         ok(lock.inst->effects().asleep(fx::FxSection::REVERB), "the send let go: the reverb is asleep again once its tail is out");
     }
     // (the amp DRIVE step lock is gone with the flip: v10 locks are a sound's own params, and the amp is an effect slot; X10 #213 binds
@@ -2879,7 +2886,7 @@ static void testFxLocks(SampleLib* lib) {
         r.run(3);
         r.run(400);
         // after the stop the override is gone: a send of 0 means the reverb falls asleep once the tail is out
-        r.run(4500);
+        r.run(8000);   // (5.8 s: the PLATE tail)
         ok(r.inst->effects().asleep(fx::FxSection::REVERB), "STOP lets go: nothing keeps the send up");
     }
 }
