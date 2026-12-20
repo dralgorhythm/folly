@@ -120,6 +120,11 @@ class Resolver {
         fxMoved_ = true;
     }
     bool fxHeld() const { return fxHeld_ > 0; }
+    // May an overlay (a step's lock, TEMP, a card) lay a value on this effects parameter? Never on a setup parameter (app::paramIsSetup, an
+    // effect's MODEL: a model change fades and clears the effect over many blocks). The ParamId-keyed overlays ask this first; today's legacy
+    // lock keys (page * 8 + slot) cannot name a shared effect at all (paramKey is -1 for them), and slots 8 and 9 alias under that formula,
+    // so effects locks key on ParamId from the cutover on.
+    static constexpr bool fxLockable(core::ParamId id) { return app::unitIsFx(id.unit) && !app::paramIsSetup(id); }
     // The effects as they play this block: base, or base with the held sets laid on (oldest first, so the latest set wins).
     const app::FxSettings& fx() {
         if (!fxHeld_) return *fxBase_;
@@ -139,7 +144,7 @@ class Resolver {
             const FxSet& o = fxSet_[idx[a]];
             for (int i = 0; i < o.n; ++i) {
                 const int pg = app::lockPage(o.locks[i].key), pr = app::lockParam(o.locks[i].key);
-                if (!app::fxLockableParam(pg, pr)) continue;
+                if (!app::fxLockableParam(pg, pr)) continue;   // (sends and amp knobs only: no legacy key reaches a setup parameter, see fxLockable)
                 const int hi = app::fxMax(app::fxDef(pg == app::PG_FXSEND ? app::FX_SENDS : app::FX_AMP, pr));
                 const int v = o.locks[i].value < 0 ? 0 : o.locks[i].value > hi ? hi : o.locks[i].value;
                 if (pg == app::PG_FXSEND) fxEff_.send[o.part][pr] = (int16_t)v;

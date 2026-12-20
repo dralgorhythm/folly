@@ -37,10 +37,11 @@ them, read them, and ship. Canonical process doc: `docs/WORKFLOW.md`.
 
 - **What CI runs.** T0 on every push: the change detector, the literal-count lint and the
   manifest check (docs-only PRs stop here). T1 on any C++, test or CMake change: host build
-  and **every** host golden suite (screen, LCD pixel stream, audio render, hit list). T2 to T4
-  (ARM link + `.map` ratchet, QEMU instruction counts, WASM parity, Chrome site + demo
-  play-through) run when their inputs changed. Nightly runs everything; a red nightly stops
-  merges. Don't push just to re-run CI: minutes are paid for.
+  and **every** host golden suite (screen, LCD pixel stream, audio render, hit list). T2 and T3
+  (ARM link + `.map` ratchet, QEMU instruction counts, WASM parity and web tests) run when their
+  inputs changed. T4 (Chrome site + every lesson) runs on `main` only, once per batch of merges,
+  with every tier whose inputs haven't passed yet; a red `main` auto-reverts the culprit or opens
+  a "main is red" issue, and merges wait. Run `web/test/site.mjs` locally when you touch `web/`. Don't push just to re-run CI: minutes are paid for.
 - **Goldens of every kind** (screens, LCD stream, audio renders within stored tolerance, hit
   lists `(tick, lane, vel, rank)`) follow the rule below: unchanged, or regenerated on purpose
   with a line in `docs/CHANGE_MANIFEST.md` (what, why, who asked). CI fails a golden change
@@ -109,9 +110,11 @@ green **with no change to the references**.
 4. `gh pr create --base main` — fill the template: **What and why / Checked / Not
    checked (only on the board)**.
 5. If the issue names a reviewer, get that review; otherwise green CI is the review.
-6. Merge with `tools/merge_pr.py N` only. It refuses unless the PR's base is `main`'s head and
-   every check is green; if `main` moved, rebase, push, let CI rerun, then merge. One commit
-   per PR on `main`. Never push to `main` directly.
+6. Merge with `tools/merge_pr.py N` only, as soon as the PR's own checks are green. Don't rebase
+   or rerun because `main` moved: only a conflict needs a merge of `main`. It refuses while `main`
+   is red: one owner (the integrator, unless the "main is red" issue names another) lands the fix
+   in one PR with `--fix`; don't copy the fix into your own PR, just retry once main is green. If your PR is reverted on `main` (a bot comment says so),
+   fix it and open a new PR. One commit per PR on `main`. Never push to `main` directly.
 
 ## Feedback loop
 

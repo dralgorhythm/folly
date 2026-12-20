@@ -25,11 +25,12 @@
 #include "board/Lcd.h"
 #include "board/Leds.h"
 #include "board/Session.h"
+#include "app/ProjectFile.h"
+#include "app/roles/CardStore.h"
 #include "board/SessionBench.h"
 #include "codec/Dac.h"
 #include "dma.h"
 #include "fmc.h"
-#include "gfx/BootImage.h"
 #include "gfx/Canvas.h"
 #include "gfx/Screen.h"
 #include "gpio.h"
@@ -93,7 +94,6 @@ uint32_t gLcdPassUs = DBOY_LCD_PASS_US;
 alignas(8) static uint8_t frameArena[64 * 1024];   // one frame's display list (the busiest screen peaked at ~15 KB, 2026-12-18)
 static board::Lcd lcd;
 static gfx::Canvas* canvas = nullptr;
-static constexpr uint32_t kBootImageMs = 2000;   // the least the picture stays up. Nothing waits for it: the rest of the start-up and the audio run on behind it
 
 // Before a long card operation (a project load, a save): the screen says so, since nothing is drawn while it runs.
 static void showBusy(const char* msg) {
@@ -570,6 +570,47 @@ struct SessionState {
 };
 static SessionState* gS = nullptr;
 
+// K2 (#183): the v10 project through the card. CRC-32 of the NMPJ bytes writeProject makes, before saving and after loading.
+struct NmpjCheck { int did = 0; bool ok = false, fellBack = false; int missing = 0; uint32_t bytes = 0, crc = 0, expect = 0; };   // did: 1 save, 2 load
+static NmpjCheck* gNmpj = nullptr;
+constexpr int kK2Slot = app::kCardSlots - 1;   // the last card slot (PROJ30): K2 writes here
+struct CrcSink : app::ByteSink {
+    uint32_t crc = 0, bytes = 0;
+    bool write(const void* d, size_t n) override { crc = app::crc32(d, n, crc); bytes += (uint32_t)n; return true; }
+};
+static uint32_t projectCrc(const app::Project& pj, uint32_t* bytes = nullptr) {
+    CrcSink c;
+    app::writeProject(pj, c, samples);
+    if (bytes) *bytes = c.bytes;
+    return c.crc;
+}
+// the stress scene's effect variants (board/Session.h SessionFx)
+static void sessionFx(app::Project& pj, uint8_t fx) {
+    if (fx == board::FxComp || fx == board::FxFull) pj.fx.comp[0] = 1;
+    if (fx == board::FxChorus || fx == board::FxFull) for (int p = 0; p < app::kFxParts; ++p) pj.fx.send[p][2] = 40;
+    if (fx == board::FxAmp || fx == board::FxFull) pj.fx.amp[0][0] = 1;
+    if (fx == board::FxReverbOnly || fx == board::FxReverbShort) for (int p = 0; p < app::kFxParts; ++p) pj.fx.send[p][0] = 0;   // no delay send
+}
+// before the Ui and the audio: save the scene (LoadSave), or, after a power-on, load the slot over it (LoadPowerOn)
+static void sessionCard() {
+    if (!(gRun->load & (board::LoadSave | board::LoadPowerOn)) || board::sessionAwaitingPower()) return;
+    gNmpj = new NmpjCheck;
+    NmpjCheck& c = *gNmpj;
+    if (gRun->load & board::LoadSave) {
+        c.did = 1;
+        c.crc = projectCrc(*project, &c.bytes);
+        c.ok = board::card.saveSlot(kK2Slot, *project, *samples);
+        return;
+    }
+    c.did = 2;
+    c.expect = projectCrc(*project);   // the same scene the save run built
+    app::Project* scratch = new app::Project;
+    c.ok = board::card.loadSlot(kK2Slot, *project, *scratch, *samples, c.missing);
+    delete scratch;
+    c.fellBack = board::card.loadFellBack();
+    c.crc = projectCrc(*project, &c.bytes);
+}
+
 static void sessionService(uint32_t now, uint32_t presentMaxUs) {
     if (!gS) gS = new SessionState;
     uint32_t &startAt = gS->startAt, &lastSay = gS->lastSay, &lastBrowse = gS->lastBrowse, &lastTurn = gS->lastTurn, &lastTour = gS->lastTour;
@@ -584,6 +625,10 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
         if (now - lastSay >= 3000) { lastSay = now; { app::Str<48> d; d.add(board::sessionId()).add(" DONE: POWER OFF, CARD TO THE COMPUTER"); ui->say(d.c_str()); } }
         return;
     }
+    if (board::sessionAwaitingPower() && now < 180000) {   // K2: the save is on the card; the load needs a real power cycle (3 min, then it plays anyway)
+        if (now - lastSay >= 3000) { lastSay = now; app::Str<48> d; d.add(board::sessionId()).add(": SWITCH OFF, COUNT TO 5, SWITCH ON"); ui->say(d.c_str()); }
+        return;
+    }
     if (now - lastSay >= 4000) {
         lastSay = now;
         app::Str<48> t;
@@ -594,6 +639,7 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
     if (phase == 0) {   // the boot has settled: play
         if (now < 5000) return;
         instrument.setAutoDegrade(gRun->governor != 0);
+        instrument.effects().setReverbProbe(gRun->fx == board::FxReverbShort ? 1 : 0);
         sessionKey(app::Key::Play);
         startAt = lastBrowse = lastTurn = lastTour = now;
         sec0 = instrument.sectionCycles();
@@ -667,6 +713,19 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
     n += snprintf(t + n, kText - n, " sampler=%lu fx=%lu seq=%lu starts=%lu note_on=%lu patch=%lu mix=%lu amp=%lu delay=%lu reverb=%lu chorus=%lu comp=%lu\r\n",
                   cb(wb.sec.sampler), cb(wb.sec.fx), cb(wb.sec.seq), (unsigned long)wb.sec.starts, cb(wb.sec.noteOnSum), cb(wb.sec.patchSum),
                   cb(wb.fx.mix), cb(wb.fx.amp), cb(wb.fx.eff[0]), cb(wb.fx.eff[1]), cb(wb.fx.eff[2]), cb(wb.fx.comp));
+    // note starts (K2): the engine's noteOn and the patch each start applies (builds: the starts that made their own, from locks), in cycles
+    const uint32_t starts = sec.starts - sec0.starts;
+    n += snprintf(t + n, kText - n, "notes starts=%lu builds=%lu note_on_avg_cycles=%lu patch_avg_cycles=%lu patch_max_cycles=%lu worst_block_starts=%lu worst_block_builds=%lu\r\n",
+                  (unsigned long)starts, (unsigned long)(sec.builds - sec0.builds), starts ? (unsigned long)((sec.noteOnSum - sec0.noteOnSum) / starts) : 0ul,
+                  starts ? (unsigned long)((sec.patchSum - sec0.patchSum) / starts) : 0ul, (unsigned long)sec.patchMax, (unsigned long)wb.sec.starts,
+                  (unsigned long)wb.sec.builds);
+    if (gNmpj)   // K2: the project through the card (crc: CRC-32 of the NMPJ bytes; a load's expect is the same scene built fresh)
+        n += snprintf(t + n, kText - n, "nmpj %s ok=%d slot=%d bytes=%lu crc=%08lx expect=%08lx match=%d missing=%d fell_back=%d power_on=%d\r\n",
+                      gNmpj->did == 1 ? "save" : "load", gNmpj->ok ? 1 : 0, kK2Slot + 1, (unsigned long)gNmpj->bytes, (unsigned long)gNmpj->crc,
+                      (unsigned long)gNmpj->expect, gNmpj->did == 2 && gNmpj->crc == gNmpj->expect ? 1 : 0, gNmpj->missing, gNmpj->fellBack ? 1 : 0,
+                      board::sessionPoweredOn() ? 1 : 0);
+    else if (gRun->load & board::LoadPowerOn)
+        n += snprintf(t + n, kText - n, "nmpj load skipped: no power cycle within 3 min (power_on=0)\r\n");
     // the keys (S07): events since PLAY, and the longest wait from a keypad interrupt to its read since boot (µs at this clock)
     const board::Input::Stats& is = board::input.stats();
     n += snprintf(t + n, kText - n, "input keys=%lu turns=%lu dropped=%lu max_wait_us=%lu\r\n", (unsigned long)(is.keys - gS->in0.keys),
@@ -701,8 +760,10 @@ int main() {
     perf::cycleCounterEnable();
 
     lcd.init();
-    lcd.showBootImage();
-    gfx::BootHold bootImage(HAL_GetTick() + kBootImageMs);
+    static gfx::Canvas frame(frameArena, sizeof(frameArena));
+    canvas = &frame;
+    gfx::drawMark(frame);   // until the first frame: nothing waits for it, the rest of the start-up runs on behind it
+    lcd.present(frame);
     board::input.init();
     board::leds.init();
 
@@ -739,21 +800,17 @@ int main() {
     gRun = cardOk ? board::sessionBegin(gRunIndex, gRunCount, gRunDone) : nullptr;
     if (gRun && gRun->scene == board::SessionScene::Stress) {
         app::makeStressProject(*project);
-        // the K1 effect variants: the bus comp on; a chorus send on every part; an amp (its first model, CLEAN) on part A
-        if (gRun->fx == board::FxComp) project->fx.comp[0] = 1;
-        if (gRun->fx == board::FxChorus) for (int p = 0; p < app::kFxParts; ++p) project->fx.send[p][2] = 40;
-        if (gRun->fx == board::FxAmp) project->fx.amp[0][0] = 1;
+        sessionFx(*project, gRun->fx);
     }
     else if (gRun) app::makeFactoryProject(0, *project);   // DEMO, on the built-in drums: the same scene on every card
     else app::makeDemo(*project);   // L17: with no project to resume, the demo set (resume comes with the file streams)
+    if (gRun) sessionCard();
     ui = new app::Ui(*project, transport, *samples, services);
     if (presets.ignored > 0) {
         app::Str<48> t;
         t.num(presets.ignored).add(presets.ignored == 1 ? " PRESET FILE IGNORED" : " PRESET FILES IGNORED");
         ui->say(t.c_str());
     }
-    static gfx::Canvas frame(frameArena, sizeof(frameArena));
-    canvas = &frame;
 
     // the CATHODE DSP's settings (CMake options), before any engine is prepared
     nemesis::dsp::CathodeOscCore::setLazyMacro(true);   // the 27 KB-per-slot Plaits blocks only when a slot uses Macro
@@ -791,7 +848,7 @@ int main() {
     audioEngine.setRecorder(&recorder);
     // the card's samples for the boot project: after the instrument, so the cache is sized from what SDRAM has left
     if (samples->count > firstCard) {
-        if (!bootImage.up(HAL_GetTick(), false)) showBusy("LOADING SAMPLES" GLYPH_ELLIPSIS);   // (a slow card: the picture has had its time)
+        showBusy("LOADING SAMPLES" GLYPH_ELLIPSIS);
         board::card.loadProjectSamples(*samples, *project);
     }
 
@@ -869,12 +926,11 @@ int main() {
             screenDark = dark;
         }
 #endif
-        // the screen: redrawn when something changed, at most ~30 times a second. The boot picture goes when its time is up, at the first key or knob, or for a toast (a warning lasts a second)
-        const bool bootImageUp = bootImage.up(now, board::input.activityMs() != 0 || ui->toast() != nullptr);
+        // the screen: redrawn when something changed, at most ~30 times a second
         // A frame goes out over one or more passes (gLcdPassUs); the display list stays as it is until it is all out.
         bool frameOut = false;
         if (lcd.busy()) frameOut = lcd.resume(gLcdPassUs);
-        else if (!screenDark && !bootImageUp && ui->revision() != drawnRev && now - lastFrame >= 33) {
+        else if (!screenDark && ui->revision() != drawnRev && now - lastFrame >= 33) {
             drawnRev = ui->revision();
             lastFrame = now;
             ui->settle();   // drawing reads, never settles: the pattern may have switched since the last input

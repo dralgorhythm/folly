@@ -1,16 +1,17 @@
 name: CI
 
-# Tiered so a change pays only for the tests it can affect (the repo is private: runner minutes cost).
-#   T0 changes   every run, about a minute: maps the diff to tiers (tools/ci_changes.py). A docs-only PR stops here.
-#   T1 host      any change that is not docs-only: host build + every host golden suite (check_all --quick), ccache.
-#   T2 arm       an input of the ARM binary changed: the link and its size table, ccache.
+# A smoke gate on pull requests, the rest on main once per batch (Jordan, 2026-12-20: about 5 minutes a PR, no rebase reruns).
+#   T0 changes   every run, seconds: maps the diff to tiers (tools/ci_changes.py). A docs-only PR stops here. lint (manifest, count lint,
+#                slice report) runs beside the tiers, not before them.
+#   T1 host      any change that is not docs-only: host build + every host golden suite (check_all --quick), ccache. Exact audio goldens.
+#   T2 arm       an input of the ARM binary changed: the link, its size table, the memory ratchet, the kernels under QEMU, ccache.
 #   T3 wasm      an input of the WASM binaries changed: the WASM build and the web tests (emsdk cached).
-#   T4 browser   same inputs as T3 (the pages run drumboy.wasm): the site and every lesson in headless Chrome.
-# T2-T4 are skipped by the hash of their actual inputs: a tier whose inputs equal the base's, or that already passed
-# with these exact inputs on this runner image (a pass marker in the Actions cache), does not run. T1 is never skipped by path.
-# Push to main runs T0 + T1 only, as a belt (PRs merge only when their base is main's head: tools/merge_pr.py).
-# The nightly run on main runs every tier, unless the same tree passed a nightly on the same runner image; Sundays always run in full.
-# v10 is the cutover integration branch (sequencing-plan §11): its PRs and pushes get the same tiers as main's.
+#   T4 browser   NOT on pull requests: the site and every lesson in headless Chrome, on main after merges land.
+# Pull requests run T0-T3 and merge on their own green without rebasing onto a moved main (tools/merge_pr.py). Main runs every tier
+# whose exact inputs have no pass marker on this runner image yet (pass-<tier>-<inputs hash>-<image> in the Actions cache), so one main
+# run covers every merge since the last, and runs queue rather than cancel. A red main reverts the PR that broke it when only one PR in
+# the range touched the failing tier (tools/main_red.py), else opens an issue; merge_pr.py refuses merges while main is red.
+# The nightly run is the same as a main run (markers skip what passed); Sundays run every tier regardless.
 on:
   pull_request:
     branches: [main, v10]
@@ -21,8 +22,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}   # main: one runs, the newest waits; the waiting run covers the batch
 
 permissions:
   contents: read
@@ -36,50 +37,61 @@ env:
 jobs:
   changes:
     name: changes (T0)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04   # the image is in every pass-marker key: the same pin as T1
     timeout-minutes: 5
     outputs:
-      host: ${{ steps.map.outputs.host }}
-      arm: ${{ github.event_name != 'push' && steps.map.outputs.arm == 'true' && steps.arm-pass.outputs.cache-hit != 'true' && steps.nightly.outputs.cache-hit != 'true' }}
-      wasm: ${{ github.event_name != 'push' && steps.map.outputs.wasm == 'true' && steps.wasm-pass.outputs.cache-hit != 'true' && steps.nightly.outputs.cache-hit != 'true' }}
-      browser: ${{ github.event_name != 'push' && steps.map.outputs.browser == 'true' && steps.browser-pass.outputs.cache-hit != 'true' && steps.nightly.outputs.cache-hit != 'true' }}
+      host: ${{ steps.map.outputs.host == 'true' && steps.host-pass.outputs.cache-hit != 'true' }}
+      arm: ${{ steps.map.outputs.arm == 'true' && steps.arm-pass.outputs.cache-hit != 'true' }}
+      wasm: ${{ steps.map.outputs.wasm == 'true' && steps.wasm-pass.outputs.cache-hit != 'true' }}
+      browser: ${{ github.event_name != 'pull_request' && steps.map.outputs.browser == 'true' && steps.browser-pass.outputs.cache-hit != 'true' }}
+      host_key: ${{ steps.map.outputs.host_key }}
       arm_key: ${{ steps.map.outputs.arm_key }}
       wasm_key: ${{ steps.map.outputs.wasm_key }}
       browser_key: ${{ steps.map.outputs.browser_key }}
-      tree: ${{ steps.map.outputs.tree }}
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2   # a PR's HEAD is the merge commit and HEAD^1 the base's tip; on main, HEAD^1 is the commit before the squash
+          fetch-depth: 2   # a PR's HEAD is the merge commit and HEAD^1 the base's tip
+      # A PR maps its own diff. Main maps every tier and lets the markers skip what already passed, so a run that waited behind
+      # another (and so covers several merges) still tests all of them. Sunday's nightly ignores the markers.
       - name: Map the diff to tiers
         id: map
         run: |
-          if [ "${{ github.event_name }}" = pull_request ] || [ "${{ github.event_name }}" = push ]; then
+          if [ "${{ github.event_name }}" = pull_request ]; then
             python3 tools/ci_changes.py HEAD^1 >> "$GITHUB_OUTPUT"
           else
             python3 tools/ci_changes.py --all >> "$GITHUB_OUTPUT"
           fi
-          echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
           echo "image=${ImageOS}-${ImageVersion}" >> "$GITHUB_OUTPUT"
-          echo "dow=$(date -u +%u)" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" = schedule ] && [ "$(date -u +%u)" = 7 ]; then echo "markers=false"; else echo "markers=true"; fi >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
-      - name: Nightly already passed on this tree
-        id: nightly
-        if: github.event_name == 'schedule' && steps.map.outputs.dow != '7'
+      - id: host-pass
+        if: steps.map.outputs.host == 'true' && steps.map.outputs.markers == 'true'
         uses: actions/cache/restore@v4
-        with: { path: .ci-pass, key: "pass-nightly-${{ steps.map.outputs.tree }}-${{ steps.map.outputs.image }}", lookup-only: true }
+        with: { path: .ci-pass, key: "pass-host-${{ steps.map.outputs.host_key }}-${{ steps.map.outputs.image }}", lookup-only: true }
       - id: arm-pass
-        if: steps.map.outputs.arm == 'true' && github.event_name == 'pull_request'
+        if: steps.map.outputs.arm == 'true' && steps.map.outputs.markers == 'true'
         uses: actions/cache/restore@v4
         with: { path: .ci-pass, key: "pass-arm-${{ steps.map.outputs.arm_key }}-${{ steps.map.outputs.image }}", lookup-only: true }
       - id: wasm-pass
-        if: steps.map.outputs.wasm == 'true' && github.event_name == 'pull_request'
+        if: steps.map.outputs.wasm == 'true' && steps.map.outputs.markers == 'true'
         uses: actions/cache/restore@v4
         with: { path: .ci-pass, key: "pass-wasm-${{ steps.map.outputs.wasm_key }}-${{ steps.map.outputs.image }}", lookup-only: true }
       - id: browser-pass
-        if: steps.map.outputs.browser == 'true' && github.event_name == 'pull_request'
+        if: steps.map.outputs.browser == 'true' && steps.map.outputs.markers == 'true' && github.event_name != 'pull_request'
         uses: actions/cache/restore@v4
         with: { path: .ci-pass, key: "pass-browser-${{ steps.map.outputs.browser_key }}-${{ steps.map.outputs.image }}", lookup-only: true }
+
+  # The PR's own checks, beside the tiers rather than in front of them (the slice report reads past runs over the API: ~20 s).
+  lint:
+    name: lint and slice report (T0)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       # A golden changed or the ledger loosened: the PR adds a line to docs/CHANGE_MANIFEST.md (audit B4).
       - name: Change manifest
         if: github.event_name == 'pull_request'
@@ -145,6 +157,10 @@ jobs:
         with:
           path: .ccache
           key: ccache-host-${{ github.sha }}
+      - name: Pass marker
+        run: mkdir -p .ci-pass && echo "IMAGE=${ImageOS}-${ImageVersion}" >> "$GITHUB_ENV" && echo "${{ github.sha }}" > .ci-pass/host
+      - uses: actions/cache/save@v4
+        with: { path: .ci-pass, key: "pass-host-${{ needs.changes.outputs.host_key }}-${{ env.IMAGE }}" }
 
       # When the audio goldens fail, the renders this runner makes, to take into the PR (with a manifest line) if the change is meant.
       - name: Regenerate the audio goldens on this toolchain
@@ -225,7 +241,21 @@ jobs:
         run: python3 tools/slice_report.py memory base-link.log pr-link.log firmware/build
       - name: Kernel instructions (QEMU)
         if: github.event_name != 'pull_request'
-        run: python3 tools/qemu_kernels.py firmware/build --check && python3 tools/itcm_cover.py firmware/build/dboy_cathode.elf --check
+        run: python3 tools/qemu_kernels.py firmware/build --check --lag-warns && python3 tools/itcm_cover.py firmware/build/dboy_cathode.elf --check
+      # Main's batch: the floors against the last main link that passed (growth is a per-PR rule: a batch may add up past it).
+      - uses: actions/cache/restore@v4
+        if: github.event_name != 'pull_request'
+        id: main-link
+        with: { path: main-link.log, key: "arm-main-link-${{ github.sha }}", restore-keys: arm-main-link- }
+      - name: Memory floors on main (no growth rule)
+        if: github.event_name != 'pull_request' && steps.main-link.outputs.cache-matched-key != ''
+        run: python3 tools/mem_ratchet.py main-link.log pr-link.log --no-growth
+      - name: Keep this link as main's last good one
+        if: github.event_name != 'pull_request'
+        run: cp pr-link.log main-link.log
+      - uses: actions/cache/save@v4
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with: { path: main-link.log, key: "arm-main-link-${{ github.sha }}" }
       - uses: actions/cache/save@v4
         if: always() && env.SAVE_CACHE == 'true'
         with:
@@ -312,16 +342,29 @@ jobs:
         if: needs.changes.outputs.browser == 'true'
         with: { path: .ci-pass, key: "pass-browser-${{ needs.changes.outputs.browser_key }}-${{ env.IMAGE }}" }
 
-  # A green nightly marks its tree, so a quiet day's nightly costs only T0.
-  nightly-pass:
-    name: nightly marker
+  # Main went red: revert the one PR in the range since the last green main that touched a failing tier, or open an issue naming them
+  # (tools/main_red.py). A runner that died (shutdown signal, cancelled) is rerun instead of blamed.
+  main-red:
+    name: revert on red main
     needs: [changes, quick, arm, web]
-    if: github.event_name == 'schedule' && needs.quick.result == 'success' && needs.arm.result == 'success' && needs.web.result == 'success'
+    if: failure() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
+    permissions:
+      contents: write        # push the revert
+      pull-requests: write   # tell the reverted PR
+      issues: write          # or open the "main is red" issue
+      actions: write         # start CI on the revert (a push by this token starts no workflow)
     steps:
-      - run: mkdir -p .ci-pass && echo "IMAGE=${ImageOS}-${ImageVersion}" >> "$GITHUB_ENV" && echo "${{ github.sha }}" > .ci-pass/nightly
-      - uses: actions/cache/save@v4
-        with: { path: .ci-pass, key: "pass-nightly-${{ needs.changes.outputs.tree }}-${{ env.IMAGE }}" }
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Find the culprit, revert or report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 tools/main_red.py ${{ github.run_id }}
 
   # Not in CI: the DSP-fork check, which needs ref/upstream (the private upstream sources, not in this repository).

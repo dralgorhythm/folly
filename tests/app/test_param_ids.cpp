@@ -117,8 +117,9 @@ static void models() {
     const int spring = rowNamed(fx::kReverbModels, fx::kReverbModelCount, "SPRING");
     FxSettings fx;
     defaultFx(fx);
-    ok(fx.delay[kFxModel] == 0 && fx.reverb[kFxModel] == 0, "the default models are DIGITAL and HALL");
-    ok(!strcmp(fxLabel(fx, FX_DELAY, kFxCharacter), "SMEAR") && !strcmp(fxLabel(fx, FX_REVERB, kFxCharacter), "DIFFUSE"), "CHARACTER is labelled by the model");
+    const int plate = rowNamed(fx::kReverbModels, fx::kReverbModelCount, "PLATE");
+    ok(fx.delay[kFxModel] == 0 && fx.reverb[kFxModel] == plate, "the default models are DIGITAL and PLATE");
+    ok(!strcmp(fxLabel(fx, FX_DELAY, kFxCharacter), "SMEAR") && !strcmp(fxLabel(fx, FX_REVERB, kFxCharacter), "DIFFUSION"), "CHARACTER is labelled by the model");
     ok(!strcmp(fxLabel(fx, FX_DELAY, 1), "TIME"), "a shared knob keeps its own label");
     for (int view : {(int)FX_DELAY, (int)FX_REVERB}) {
         const int n = fxMax(fxDef(view, kFxModel)) + 1;

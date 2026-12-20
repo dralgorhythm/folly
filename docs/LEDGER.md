@@ -69,7 +69,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 <!-- tools/qemu_kernels.py reads the Toolchain line above and this table: kernel, instructions per block. -->
 | Kernel | Instructions per block | What runs |
 |---|---:|---|
-| fx.reverb | 17825 | FxReverb, size 0.7, 2.5 s |
+| fx.reverb | 9501 | FxReverb, size 0.7, 2.5 s (PLATE, the default since #296) |
 | fx.delay | 3027 | FxDelay, 375 ms, feedback 0.45 |
 | fx.chorus | 7155 | FxChorus |
 | fx.comp | 5002 | FxComp, -18 dB, 4:1 |
@@ -154,8 +154,8 @@ ring (`fx/FxPlate.h`, Mutable fx_engine style). Reverb alone (`FX_COST_SENDS=2`,
 
 | Reverb model | REVERB part (bus + model + return) | Reverb alone, whole section | Kind | CHARACTER |
 |---|---:|---:|---|---|
-| HALL model (default) | 657 | 852 | QEMU M7 count | DIFFUSE (the network's diffusers) |
-| PLATE model | 390 | 586 | QEMU M7 count | DIFFUSION (the input allpasses); 389 / 584 before P19 (the return gain became a member, for CLOUD) |
+| HALL model | 657 | 852 | QEMU M7 count | DIFFUSE (the network's diffusers) |
+| PLATE model (default since Jordan 2026-12-20) | 390 | 586 | QEMU M7 count | DIFFUSION (the input allpasses); 389 / 584 before P19 (the return gain became a member, for CLOUD) |
 | ROOM model | 439 | 634 | QEMU M7 count | EARLY (early reflections' level) |
 | SPRING model (P18) | 420 | 616 | QEMU M7 count | TENSION (the stretched allpasses' coefficient: how long the falling chirp is) |
 | CLOUD model (P19) | 424 | 619 | QEMU M7 count | SHIMMER (the share of arm B's feedback that goes through an octave-up shifter); HALL 657 / 852 unchanged by FREEZE's input fade |
