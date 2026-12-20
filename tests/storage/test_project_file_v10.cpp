@@ -1,0 +1,171 @@
+// NMPJ, the v10 project file (app/ProjectFile.h, namespace app::v10; cutover X02 #136): save-load-save gives the same bytes, a typical project
+// fits in 40 KB, locks are stored as ParamIds, unknown sections and unknown engines survive, and a damaged file never replaces the project.
+#include <stdio.h>
+#include <string.h>
+
+#include "../core/Check.h"
+#include "V10File.h"
+
+using namespace v10file;
+
+static Project a, b, c;   // ~140 KB each: not on the stack
+
+static bool load(const std::vector<uint8_t>& f, Project& out) {
+    MemSource src(f);
+    return readProject(src, c, out, registryParams);
+}
+
+// Find a GRND section's payload in a file, or -1.
+static long findSection(const std::vector<uint8_t>& f, uint32_t t, int nth = 0) {
+    size_t at = kFileHeaderBytes;
+    while (at + 12 <= f.size()) {
+        uint32_t tg, len;
+        memcpy(&tg, &f[at], 4);
+        memcpy(&len, &f[at + 8], 4);
+        if (tg == t && nth-- == 0) return (long)at;
+        at += 12 + len;
+    }
+    return -1;
+}
+
+static void testRoundTrip() {
+    makeProject(a, registryParams);
+    sanitize(a, registryParams);
+    std::vector<uint8_t> f1 = save(a);
+    ok(load(f1, b) && !memcmp(&a, &b, sizeof(a)), "a new project loads back byte for byte");
+    ok(save(b) == f1, "new project: save-load-save is byte-identical");
+    printf("  new project: %zu bytes\n", f1.size());
+
+    makeTypical(a);
+    f1 = save(a);
+    ok(load(f1, b), "typical project loads");
+    ok(!memcmp(&a, &b, sizeof(a)), "typical project loads back byte for byte");
+    ok(save(b) == f1, "typical project: save-load-save is byte-identical");
+    ok(f1.size() < 40 * 1024, "a typical project is under 40 KB");
+    printf("  typical project: %zu bytes (in memory %zu)\n", f1.size(), sizeof(Project));
+
+    // every Ground full: the cap
+    for (Ground& g : a.grounds) {
+        g.bars = cap::kGroundBars;
+        for (int i = 0; i < cap::kGroundSteps; ++i) { g.steps[i].flags = kStepOn; g.steps[i].note = (int8_t)(i % 13 - 6); }
+        for (int i = 0; i < cap::kGroundLocks; ++i) setLock(g, i, (uint8_t)(kLockColour + i % 4), (int16_t)i);
+    }
+    sanitize(a, registryParams);
+    f1 = save(a);
+    ok(load(f1, b) && !memcmp(&a, &b, sizeof(a)) && save(b) == f1, "a full project round-trips");
+    printf("  full project: %zu bytes\n", f1.size());
+}
+
+static void testLocksAreParamIds() {
+    makeProject(a, registryParams);
+    setEngine(a, 3, core::unit::Metal, registryParams);
+    Ground& g = a.grounds[0];
+    g.steps[stepPos(3, 5)].flags = kStepOn;
+    setLock(g, stepPos(3, 5), (uint8_t)(kLockColour + engines::colour::PAN), 250);
+    sanitize(a, registryParams);
+    const std::vector<uint8_t> f = save(a);
+    const long gr = findSection(f, kTagGround);
+    ok(gr > 0, "the Ground has a section");
+    // the lock's record: lane 3, step 5, kind PARAM, index PAN, unit Colour (13), value 250; the in-memory key appears nowhere as a key
+    const uint8_t want[] = {3, 5, 0, (uint8_t)engines::colour::PAN, (uint8_t)core::unit::Colour, 0, 250, 0};
+    bool found = false;
+    for (size_t i = (size_t)gr; i + sizeof(want) <= f.size(); ++i) found = found || !memcmp(&f[i], want, sizeof(want));
+    ok(found, "a lock is stored as lane, step and ParamId {Colour, PAN}");
+    ok(load(f, b) && lockValue(b.grounds[0], stepPos(3, 5), (uint8_t)(kLockColour + engines::colour::PAN), 0) == 250, "and comes back on the key");
+
+    // an engine lock names the lane's engine; if the file's KIT gives the lane another engine, the lock does not retarget onto it
+    setLock(a.grounds[0], stepPos(3, 5), 2, 77);
+    std::vector<uint8_t> f2 = save(a);
+    const long kit = findSection(f2, kTagKit);
+    // KIT payload: u8 count, then lane 0's record (u16 len, u16 engine ...). Walk to lane 3 and rewrite its engine to Drum.
+    size_t at = (size_t)kit + 12 + 1;
+    for (int i = 0; i < 3; ++i) at += 2 + (f2[at] | f2[at + 1] << 8);
+    f2[at + 2] = (uint8_t)core::unit::Drum;
+    restamp(f2);
+    ok(load(f2, b) && b.sounds[3].engine == core::unit::Drum, "the edited file loads with Drum on lane 3");
+    ok(lockValue(b.grounds[0], stepPos(3, 5), 2, -1) == -1, "a Metal lock is dropped on a Drum lane, not moved onto Drum's parameter 2");
+    ok(lockValue(b.grounds[0], stepPos(3, 5), (uint8_t)(kLockColour + engines::colour::PAN), 0) == 250, "the COLOUR lock stays");
+}
+
+static void testUnknowns() {
+    // an engine this build lacks keeps its id, its values and its locks, and saves them back
+    makeTypical(a);
+    const UnitId kFuture = 999;
+    a.sounds[2].engine = kFuture;
+    for (int i = 0; i < 30; ++i) a.sounds[2].params[i] = (int16_t)(i * 11 - 40);
+    setLock(a.grounds[0], stepPos(2, 1), 7, 1234);
+    sanitize(a, registryParams);
+    std::vector<uint8_t> f = save(a);
+    ok(load(f, b) && b.sounds[2].engine == kFuture && b.sounds[2].params[29] == 279 && lockValue(b.grounds[0], stepPos(2, 1), 7, 0) == 1234,
+       "an unknown engine keeps its id, values and locks");
+    ok(save(b) == f, "and saves back the same bytes");
+
+    // an unknown section, and a known one with a newer version, are skipped
+    std::vector<uint8_t> g(f.begin(), f.begin() + kFileHeaderBytes);
+    const uint8_t extra[] = {'C', 'A', 'R', 'D', 1, 0, 0, 0, 5, 0, 0, 0, 1, 2, 3, 4, 5,
+                             'M', 'E', 'T', 'A', 9, 0, 0, 0, 2, 0, 0, 0, 0xEE, 0xEE};
+    g.insert(g.end(), extra, extra + sizeof(extra));
+    g.insert(g.end(), f.begin() + kFileHeaderBytes, f.end());
+    g[6] = (uint8_t)(g[6] + 2);
+    restamp(g);
+    ok(load(g, b) && !memcmp(&a, &b, sizeof(a)), "an unknown section and a newer META are skipped");
+
+    // a newer writer's longer records: an extra byte at the end of META is skipped, a missing tail keeps the defaults
+    const long meta = findSection(f, kTagMeta);
+    std::vector<uint8_t> h(f);
+    h.insert(h.begin() + meta + 12 + (h[meta + 8] | h[meta + 9] << 8), 0x55);
+    h[meta + 8] = (uint8_t)(h[meta + 8] + 1);
+    restamp(h);
+    ok(load(h, b) && !memcmp(&a, &b, sizeof(a)), "a longer META (a newer writer) loads the same project");
+    std::vector<uint8_t> k(f);
+    k.erase(k.begin() + meta + 12 + (k[meta + 8] | k[meta + 9] << 8) - 1);   // drop MASTER, the last field
+    k[meta + 8] = (uint8_t)(k[meta + 8] - 1);
+    restamp(k);
+    ok(load(k, b) && b.master == 100 && b.bpm == a.bpm, "a shorter META (an older writer) gives the missing field its default");
+}
+
+static void testDamage() {
+    makeTypical(a);
+    const std::vector<uint8_t> f = save(a);
+    makeProject(b, registryParams);
+    memcpy(b.name, "UNTOUCHED", 10);
+    static Project before;
+    memcpy(&before, &b, sizeof(b));
+    std::vector<uint8_t> x(f);
+    x[x.size() / 2] ^= 0x10;
+    ok(!load(x, b) && !memcmp(&b, &before, sizeof(b)), "a flipped bit fails the CRC and leaves the project alone");
+    x = f;
+    x.resize(x.size() - 3);
+    ok(!load(x, b) && !memcmp(&b, &before, sizeof(b)), "a short file fails");
+    x = f;
+    x[4] = 2;
+    ok(!load(x, b), "a newer format version is refused");
+    x = f;
+    x[0] = 'D';
+    ok(!load(x, b), "another magic is refused");
+    x = f;
+    x.push_back(0);
+    restamp(x);
+    ok(!load(x, b), "bytes after the last section are refused");
+    MemSource src(f);
+    FileHeader hd;
+    app::SlotInfo info;
+    ok(readHeader(src, hd), "the header reads alone");
+    headerInfo(hd, info);
+    ok(!strcmp(info.name, "TYPICAL") && info.bpm == 128 && info.usedPatterns == 8, "the slot list's summary: name, bpm, Grounds used");
+}
+
+static void testRegistryFits() {
+    // X01 left this to X02: a sound holds every registered engine's parameters and COLOUR's
+    for (int i = 0; i < engines::count(); ++i) ok(engines::at(i)->nParams <= cap::kSoundParams, "an engine's parameters fit a sound");
+    ok(engines::colour::kParams <= cap::kColourParams, "COLOUR's parameters fit a sound");
+}
+
+int main() {
+    testRoundTrip();
+    testLocksAreParamIds();
+    testUnknowns();
+    testDamage();
+    testRegistryFits();
+    return done();
+}

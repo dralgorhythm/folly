@@ -35,7 +35,7 @@ class Panel {
           browser_(lib, sv, sv), cardSlots_(sv), recSess_(sv, sv), exportSess_(sv) {}
     virtual ~Panel() {}
 
-    // ---- the shared mutable UI state (cursor, sel, part, page, shift, the lock, the held key)
+    // ---- the shared mutable UI state (cursor, sel, page, shift, the lock, the held key)
     PanelState ps;
 
    protected:   // (a mode reaches these through the named accessors below; Ui, the shell, is a Panel and uses them directly)
@@ -79,11 +79,15 @@ class Panel {
     const Pattern& pattern() const { return pj_.patterns[tp_.pat]; }
     Lane& lane() { return pattern().lanes[ps.sel]; }
     const Lane& lane() const { return pattern().lanes[ps.sel]; }
+    // The selected lane's sound: the one context every sound page, BROWSE, SAVE and the effects' per-sound rows act on (design L11: no PART key).
+    // Today a sound is the part the lane plays; X04's flip to the v10 model makes it the lane's own, and only these two lines change.
+    int curSound() const { return lane().part; }
+    Part& sound() { return pj_.parts[curSound()]; }
+    const Part& sound() const { return pj_.parts[curSound()]; }
     Song& song() { return pj_.songs[tp_.songIdx]; }
     const Song& song() const { return pj_.songs[tp_.songIdx]; }
     bool isSamplerPart(int p) const { return isSampler(pj_, p); }
     int curLaneIndex() const;          // the lane whose sampler pages are edited for the current part (the selected lane if it plays on it)
-    bool partHasLane(int part) const;
     bool pageExists(int page) const;
     int trackerRows() const { return patLen(pattern()); }
     bool lockOpen() const { return ps.lockedHere(tp_.pat); }

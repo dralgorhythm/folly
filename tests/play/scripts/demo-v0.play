@@ -1,14 +1,14 @@
 # DEMO V0 play-through (research/demo-plan.md section 3, issue #175): the demo set as far as today's model plays it, 32 bars at 116 BPM.
-# Five song rows: open (1-8), build (9-16), peak (17-24), break with no kick (25-28), peak again (29-32); the song stops by itself.
-# Exercises: alive at once (PLAY on SONG, kick on the first step), a knob twist and its return (feel test 3's two-run comparison will use it),
+# Five sections: open (1-8), build (9-16), peak (17-24), break with no kick (25-28), peak again (29-32). Since the SONG key was cut (L11,
+# X05) the sections are queued with PLAY's PATTERN knob (T4) a bar ahead, which plays the song's rows exactly.
+# Exercises: alive at once (kick on the first step), a knob twist and its return (feel test 3's two-run comparison will use it),
 # FILL held through bar 15 on the Euclid hats and rim, the hats muted for two bars of the peak and back.
 project demo-v0
 seed 1
 bars 32
-0.1.0 key Song tap          # the SONG screen, row 1 selected
-1.1.0 key Play tap          # the song plays from row 1: the first kick sounds on this step
+1.1.0 key Play tap          # P1 (open) plays: the first kick sounds on this step
 1.2.0 shot opening
-1.3.0 key Song tap          # back to PLAY; the song keeps going
+8.1.0 turn 3 1              # P2 (build) next, at the end of this pass
 9.1.0 lane 4 tap            # the stab lane, as it comes in with the build
 11.1.0 turn 5 12            # twist the stab lane's level (PLAY knob 6) ...
 11.3.0 shot twisted
@@ -16,9 +16,12 @@ bars 32
 15.1.0 key Fill down        # FILL for one bar: the hats and rim double
 15.2.0 shot fill
 15.4.72 key Fill up
+16.1.0 turn 3 1             # P3 (peak) next
 17.2.0 shot peak
 21.1.0 lane 10 tap          # the hats drop out for two bars of the peak
 21.1.0 key Mute tap
 23.1.0 key Mute tap         # and come back
+24.1.0 turn 3 1             # P4 (the break) next
 25.2.0 shot break
+28.1.0 turn 3 -1            # the peak again
 31.1.0 shot end
