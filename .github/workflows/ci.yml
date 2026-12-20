@@ -10,11 +10,12 @@ name: CI
 # with these exact inputs on this runner image (a pass marker in the Actions cache), does not run. T1 is never skipped by path.
 # Push to main runs T0 + T1 only, as a belt (PRs merge only when their base is main's head: tools/merge_pr.py).
 # The nightly run on main runs every tier, unless the same tree passed a nightly on the same runner image; Sundays always run in full.
+# v10 is the cutover integration branch (sequencing-plan §11): its PRs and pushes get the same tiers as main's.
 on:
   pull_request:
-    branches: [main]
+    branches: [main, v10]
   push:
-    branches: [main]
+    branches: [main, v10]
   schedule:
     - cron: "17 9 * * *"
   workflow_dispatch:
@@ -29,8 +30,8 @@ permissions:
   pull-requests: read   # ... and the merged PRs it sums them for
 
 env:
-  # Caches are written by main (push and nightly) only; PRs read main's, so ten streams don't evict each other.
-  SAVE_CACHE: ${{ github.event_name != 'pull_request' }}
+  # Caches are written by main (push and nightly) only; PRs and the v10 integration branch read main's, so streams don't evict each other.
+  SAVE_CACHE: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
 
 jobs:
   changes:
