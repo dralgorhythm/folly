@@ -36,7 +36,7 @@ bool SaveMode::describe(const Bind& bd, int, Cell& c) const {
             return true;
         }
         case SvVoices: c.label.add("VOICES"); c.value.num(p_.project().sounds[part].voices); c.ro = true; return true;
-        case SvPart: c.label.add("PART"); c.value.add(kPartName[part]); c.col = kPartHex[part]; c.ro = true; return true;
+        case SvPart: c.label.add("LANE"); c.value.num(part + 1); c.col = kPartHex[part]; c.ro = true; return true;
         default: return false;
     }
 }
@@ -90,8 +90,8 @@ void SaveMode::initName() {
 }
 
 void SaveMode::open() {
-    if (p_.isSamplerPart(p_.curSound())) { p_.say("SAVING A PRESET IS FOR THE SYNTH PARTS"); return; }
-    if (p_.ps.lockOn) { p_.say("CLOSE THE STEP LOCK FIRST" GLYPH_DOT "A PRESET IS THE PART'S OWN SOUND"); return; }
+    if (p_.isSamplerPart(p_.curSound())) { p_.say("SAVING A PRESET IS FOR SYNTH LANES"); return; }
+    if (p_.ps.lockOn) { p_.say("CLOSE THE STEP LOCK FIRST" GLYPH_DOT "A PRESET IS THE LANE'S OWN SOUND"); return; }
     p_.previewPending_ = -1;   // a browse preview that was about to play does not
     const int src = p_.sound().preset;
     src_ = src >= kPresetIdMin && presetExists(src) ? src : -1;
