@@ -2,6 +2,7 @@
 
 #include "audio/HostRows.h"
 #include "engines/Cathode.h"
+#include "engines/ColourParams.h"
 
 #include <string.h>
 
@@ -51,6 +52,7 @@ void Instrument::init(double sampleRate, Project& pj, Transport& tp, const Sampl
     if (!lanes_) lanes_ = new EngineLanes;
     lanes_->init((float)sampleRate, &leanPool_, tables_, &lib, audio::hostArenaBytes());
     lanes_->faderOutside(true);   // COLOUR runs in the lane (filter, drive, bits, rate, pan); LEVEL stays the fader after the amp (FxSection)
+    lean::c3::warm();   // CATHODE's shared tables, here and not on the first note (lean::Part's prepare did this before the C3 host)
 #endif
     for (int i = 0; i < kSounds; ++i) {
         type_[i] = kTypeUnset;
@@ -425,6 +427,7 @@ void Instrument::syncParts() {
 #endif
         // the sound's level (COLOUR LEVEL), and CATHODE's own GLOBAL MASTER (another engine's value at that index is its own)
         partGain_[i] = snd::level01(*pj_, i) * (kind == core::unit::Cathode ? pages[PG_GLOB][0] / 127.0f : 1.0f);
+        fx_.setDuckAmount(i, i == duckSource_ ? 0.0f : (float)res_.eff(i).colour[engines::colour::DUCK] * 0.001f);   // (what plays, overlays on; the source never ducks itself)
     }
     tablesSeen_ = tables_->bankGen;
 }
@@ -824,6 +827,7 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
     if (onlyLane_ >= 0 && ns.lane != onlyLane_) return -1;
     const int p = ns.part;
     if (p >= kSounds) return -1;
+    if (p == duckSource_) fx_.duckHit(offset);   // DUCK: the source's starts, not its audio (a start that then finds no voice still pumps)
     // the lane's MIDI channel hears it too: the sent note's slot rides in the handle, so the end goes out where the start did
     const int sent = rendering_ ? 0 : sendOn(ns);
     const int32_t sentBits = (int32_t)sent << kSentShift;

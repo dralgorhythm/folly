@@ -62,7 +62,7 @@ async function loadLibrary() {
   const list = [];
   for (let k = 0, n = M._wb_preset_count(); k < n; ++k) {
     const id = M._wb_preset_id(k);
-    list.push({ id, name: M.UTF8ToString(M._wb_preset_name(id)), cat: M.UTF8ToString(M._wb_cat_name(M._wb_preset_cat(id))), voices: M._wb_preset_voices(id), banks: presetBanks(id) });
+    list.push({ id, name: M.UTF8ToString(M._wb_preset_name(id)), cat: M.UTF8ToString(M._wb_role_name(M._wb_preset_role(id))), engine: M.UTF8ToString(M._wb_preset_engine(id)), voices: M._wb_preset_voices(id), banks: presetBanks(id) });
   }
   return list;
 }

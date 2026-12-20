@@ -14,6 +14,7 @@
 
 #include "PresetHost.h"
 #include "app/Model.h"
+#include "app/Roles.h"
 #include "app/SampleLib.h"
 #include "audio/Instrument.h"
 #include "audio/PatchMap.h"
@@ -2726,8 +2727,9 @@ static void testPresetLibrary(SampleLib* lib) {
     std::string firstSilent, firstLoud, firstRange, firstBudget;
     for (int k = 0; k < presetCount(); ++k) {
         const int i = presetIdAt(k);
+        if (presetEngine(i) != core::unit::Cathode) continue;   // (the engines' own presets are not CATHODE pages)
         presetLoad(i);
-        if (presetCat(i) < 1 || presetCat(i) >= kPresetCatCount) { ++badCat; continue; }
+        if (!isSoundRole((uint8_t)presetRole(i))) { ++badCat; continue; }
         InstRig r(lib);
         auto part = partEd(*r.pj, 0);
         applyPresetIndex(part.pages, i);
@@ -2753,7 +2755,7 @@ static void testPresetLibrary(SampleLib* lib) {
         if (pk < 1e-3) { ++silent; if (firstSilent.empty()) firstSilent = presetName(i); }
         if (pk > 0.9995) { ++loud; if (firstLoud.empty()) firstLoud = presetName(i); }
     }
-    ok(badCat == 0, "every preset has a category the list shows");
+    ok(badCat == 0, "every preset has a role the list shows");
     ok(outOfRange == 0, "every preset is inside the knob ranges (the file loader leaves it unchanged): " + std::to_string(outOfRange) + " " + firstRange);
     ok(nonfinite == 0, "every preset renders finite");
     ok(silent == 0, "no preset is silent on a note: " + std::to_string(silent) + " " + firstSilent);
@@ -2765,6 +2767,7 @@ static void testPresetLibrary(SampleLib* lib) {
         double worstTotal = 0;
         for (int k = 0; k < presetCount(); ++k) {
             const int i = presetIdAt(k);
+            if (presetEngine(i) != core::unit::Cathode) continue;   // (the engines' own presets are not CATHODE pages)
             presetLoad(i);
             InstRig r(lib);
             auto part = partEd(*r.pj, 0);
@@ -2799,6 +2802,7 @@ static void testPresetLibrary(SampleLib* lib) {
         int heavy = -1;
         for (int k = kBasePresets; k < presetCount() && heavy < 0; ++k) {
             const int i = presetIdAt(k);
+            if (presetEngine(i) != core::unit::Cathode) continue;   // (the engines' own presets are not CATHODE pages)
             presetLoad(i);
             FxSettings t;
             defaultFx(t);
@@ -2844,19 +2848,21 @@ static void testPresetLibrary(SampleLib* lib) {
             ok(ei > 1.3 * ef && ei > 1e-8, "the preview's effects are still on after its last note: energy " + std::to_string(ei) + " vs dry " + std::to_string(ef));
         }
     }
-    // the names are unique and fit the list
+    // the names are unique (within an engine: the list marks the engine) and fit the list
     bool uniq = true, fits = true;
     for (int k = 0; k < presetCount(); ++k) {
         const int i = presetIdAt(k);
         fits = fits && strlen(presetName(i)) <= 20 && strlen(presetName(i)) > 0;
-        for (int m = k + 1; m < presetCount(); ++m) uniq = uniq && strcmp(presetName(i), presetName(presetIdAt(m))) != 0;
+        for (int m = k + 1; m < presetCount(); ++m)
+            uniq = uniq && (presetEngine(i) != presetEngine(presetIdAt(m)) || strcmp(presetName(i), presetName(presetIdAt(m))) != 0);
     }
-    ok(uniq && fits, "preset names are unique and at most 20 characters");
+    ok(uniq && fits, "preset names are unique within an engine and at most 20 characters");
     // banks: a preset on a bank sets WAVE to 4 + bank; the bank is a real catalogue number
     int tabled = 0;
     bool wavesOk = true;
     for (int k = 0; k < presetCount(); ++k) {
         const int i = presetIdAt(k);
+        if (presetEngine(i) != core::unit::Cathode) continue;   // (the engines' own presets are not CATHODE pages)
         presetLoad(i);
         int b[2];
         presetBanks(i, b);
