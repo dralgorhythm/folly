@@ -414,6 +414,7 @@ target_link_libraries(fx_cost PRIVATE fw_dsp_float)
 add_test(NAME fx_render COMMAND fx_cost --check)
 add_test(NAME fx_render_pingpong COMMAND fx_cost --check 1)   # the other delay models (fx/FxDelay.h kDelayModels), one golden each
 add_test(NAME fx_render_tape COMMAND fx_cost --check 2)
+add_test(NAME fx_render_lores COMMAND fx_cost --check 3)
 add_executable(fx_models fx/fx_models.cpp)   # the model registries against tests/core/ids
 target_include_directories(fx_models PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src "${FORK_DSP}/include")
 target_compile_definitions(fx_models PRIVATE DBOY_IDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/core/ids")

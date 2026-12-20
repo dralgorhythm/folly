@@ -5,6 +5,8 @@ namespace fx {
 static const float kGlideMs = 120.0f;    // a time change glides (tape-like) instead of jumping: MOD and TAPE's wow need it
 static const float kDuckMs = 30.0f;      // the dip around a model change: out over the first half, in over the second
 static const float kSmearMs = 7.3f;      // DIGITAL's SMEAR allpass
+static const float kLoresMaxHold = 16.0f;   // LORES at full CRUSH: one new sample in 16 (2.76 kHz at 44.1 kHz)
+static const float kLoresBits = 16.0f, kLoresBitsDrop = 12.0f;   // LORES: 16 bits at CRUSH 0 down to 4 at full
 static const float kMinRead = 2.0f;      // the shortest read distance: the upper neighbour of the interpolation is always written
 
 static float onePole(float hz, float sr) { return 1.0f - expf(-6.2831853f * hz / sr); }
@@ -72,6 +74,10 @@ void FxDelay::voiceCharacter() {
     invDrive_ = 1.0f / drive_;
     wow_ = m == TAPE ? 0.003f * c : 0.0f;       // a share of the delay time (0.3% at full AGE)
     flutter_ = m == TAPE ? 2.0f * c : 0.0f;     // samples
+    // LORES: the hold grows with the square of CRUSH (the top of the knob is where it gets gritty), the bits fall in a straight line
+    holdInc_ = m == LORES ? 1.0f / (1.0f + (kLoresMaxHold - 1.0f) * c * c) : 1.0f;
+    quant_ = m == LORES ? exp2f(1.0f - (kLoresBits - kLoresBitsDrop * c)) : 0.0f;   // the step of a signed word of that many bits, +-1 full scale
+    invQuant_ = m == LORES ? 1.0f / quant_ : 0.0f;
 }
 
 void FxDelay::targets(float& tl, float& tr) const {
@@ -106,6 +112,8 @@ float FxDelay::run(const float* inL, const float* inR, float* outL, float* outR,
     float* const apl = apL_.data();
     float* const apr = apR_.data();
     const int apMask = apMask_, apLen = apLen_, fresh = fresh_;
+    const float holdInc = holdInc_, quant = quant_, invQuant = invQuant_;
+    float holdPh = holdPh_, holdL = holdL_, holdR = holdR_;
     int w = w_, apW = apW_;
     float peak = 0.0f, g = g0;
     for (int i = 0; i < n; ++i) {
@@ -120,6 +128,16 @@ float FxDelay::run(const float* inL, const float* inR, float* outL, float* outR,
             const float young = (float)(fresh + i);
             if (dl + 1.0f >= young) yl = 0.0f;
             if (dr + 1.0f >= young) yr = 0.0f;
+        }
+        if (M == LORES) {   // what comes out is crushed, and so is what goes round again: each repeat a little coarser in time
+            holdPh += holdInc;
+            if (holdPh >= 1.0f) {
+                holdPh -= 1.0f;
+                holdL = rintf(yl * invQuant) * quant;
+                holdR = rintf(yr * invQuant) * quant;
+            }
+            yl = holdL;
+            yr = holdR;
         }
         // the loop: high-pass, low-pass, then the model's character
         hpL += kHp * (yl - hpL);
@@ -145,9 +163,12 @@ float FxDelay::run(const float* inL, const float* inR, float* outL, float* outR,
             const float c = cross, m = 0.5f * (inL[i] + inR[i]);
             wl = inL[i] + c * (m - inL[i]) + fb * (vl + c * (vr - vl));
             wr = inR[i] * (1.0f - c) + fb * (vr + c * (vl - vr));
-        } else {   // TAPE
+        } else if (M == TAPE) {
             wl = inL[i] + fb * sat(vl * drive) * invDrive;
             wr = inR[i] + fb * sat(vr * drive) * invDrive;
+        } else {   // LORES: crushed on the way out (above)
+            wl = inL[i] + fb * vl;
+            wr = inR[i] + fb * vr;
         }
         rl[w] = wl;
         rr[w] = wr;
@@ -162,6 +183,7 @@ float FxDelay::run(const float* inL, const float* inR, float* outL, float* outR,
     dL_ = nl;
     dR_ = nr;
     lpL_ = lpL; lpR_ = lpR; hpL_ = hpL; hpR_ = hpR;
+    holdPh_ = holdPh; holdL_ = holdL; holdR_ = holdR;
     if (fresh_ > 0 && (fresh_ += n) > mask) fresh_ = 0;
     return peak;
 }
@@ -185,6 +207,7 @@ float FxDelay::process(const float* inL, const float* inR, float* outL, float* o
             model_ = pending_;
             fresh_ = 1;
             lpL_ = lpR_ = hpL_ = hpR_ = 0.0f;
+            holdPh_ = holdL_ = holdR_ = 0.0f;
             for (float& v : apL_) v = 0.0f;
             for (float& v : apR_) v = 0.0f;
             voiceCharacter();
@@ -204,6 +227,7 @@ float FxDelay::process(const float* inL, const float* inR, float* outL, float* o
     switch (model_) {
         case PINGPONG: return run<PINGPONG>(inL, inR, outL, outR, n, g0, gStep);
         case TAPE: return run<TAPE>(inL, inR, outL, outR, n, g0, gStep);
+        case LORES: return run<LORES>(inL, inR, outL, outR, n, g0, gStep);
         default: return run<DIGITAL>(inL, inR, outL, outR, n, g0, gStep);
     }
 }
@@ -229,6 +253,7 @@ void FxDelay::reset() {
     for (float& v : apR_) v = 0.0f;
     w_ = apW_ = 0;
     lpL_ = lpR_ = hpL_ = hpR_ = 0.0f;
+    holdPh_ = holdL_ = holdR_ = 0.0f;
     fresh_ = 0;
     ret_.cur = 0.0f;
 }

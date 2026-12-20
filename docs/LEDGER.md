@@ -130,6 +130,7 @@ the two half-rate DelayCores. Same scene, `FX_COST_DELAY_MODEL` picks the model;
 | DIGITAL model (default) | 196 | 1,041 | QEMU M7 count | SMEAR (a short allpass in the loop) |
 | PINGPONG model | 213 | 1,058 | QEMU M7 count | CROSS (how far each repeat bounces) |
 | TAPE model | 226 | 1,071 | QEMU M7 count | AGE (wow, flutter, saturation, darkening) |
+| LORES model (P15) | 208 | 1,061 | QEMU M7 count | CRUSH (sample-and-hold rate and bit depth, in the loop); DIGITAL measured 198 / 1,051 in the same run |
 
 Reverb models (P12, #238): HALL stays the 8-line network at half rate; PLATE and ROOM are Dattorro's figure-eight on one full-rate
 ring (`fx/FxPlate.h`, Mutable fx_engine style). Reverb alone (`FX_COST_SENDS=2`, `FX_COST_REVERB_MODEL`), mix stage 195 included.
