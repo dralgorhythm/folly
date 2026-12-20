@@ -29,6 +29,8 @@ static const FxParamDef kChorus[kFxParams] = {
 static const FxParamDef kComp[kFxParams] = {
     LST("ACTIVE", kOff, 0), LIN("THRESH", Db, -60, 0, -18), LST("RATIO", kRatio, 3), EXP("ATTACK", Ms, 0.1, 100, 10),
     EXP("RELEASE", Ms, 10, 1000, 150), LIN("MAKEUP", Db, 0, 24, 3), LIN("MIX", Pct, 0, 100, 100), EXP("SC HPF", Hz, 20, 300, 60)};
+// DUCK DEPTH and RELEASE (values 8 and 9 of COMP): DEPTH scales every sound's DUCK amount, RELEASE is the envelope's fall (fx/Duck.h)
+static const FxParamDef kCompDuck[2] = {LIN("DUCK DEPTH", Pct, 0, 100, 100), EXP("DUCK REL", Ms, 40, 1000, 160)};   // count-ok: DEPTH, RELEASE
 static const FxParamDef kAmp[kFxParams] = {
     LST("MODEL", kAmpModel, 0), LIN("DRIVE", Pct, 0, 100, 40), LIN("BASS", Db, -12, 12, 0), LIN("MID", Db, -12, 12, 0),
     LIN("TREBLE", Db, -12, 12, 0), LIN("PRESENCE", Pct, 0, 100, 40), LST("CAB", kCab, 2), LIN("LEVEL", Db, -24, 6, 0)};
@@ -64,13 +66,13 @@ const FxParamDef& fxDef(int view, int i) {
         case FX_DELAY: return i >= kFxParams && i < kFxValues ? kDelayModel[i - kFxParams] : kDelay[i & 7];
         case FX_REVERB: return i >= kFxParams && i < kFxValues ? kReverbModel[i - kFxParams] : kReverb[i & 7];
         case FX_CHORUS: return kChorus[i & 7];
-        case FX_COMP: return kComp[i & 7];
+        case FX_COMP: return i >= kFxParams && i < kFxValues ? kCompDuck[i - kFxParams] : kComp[i & 7];
         case FX_AMP: return kAmp[i & 7];
         default: return kSend[i % 3];
     }
 }
 int fxCount(int view) { return view == FX_SENDS ? kSendsUsed : kFxParams; }
-int fxValueCount(int view) { return view == FX_DELAY || view == FX_REVERB ? kFxValues : fxCount(view); }
+int fxValueCount(int view) { return view == FX_DELAY || view == FX_REVERB || view == FX_COMP ? kFxValues : fxCount(view); }
 
 double fxReal(const FxParamDef& d, int v) {
     if (d.list) return v;

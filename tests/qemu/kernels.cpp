@@ -26,6 +26,7 @@
 #include "fx/FxComp.h"
 #include "fx/FxDelay.h"
 #include "fx/FxReverb.h"
+#include "fx/Duck.h"
 #include "lean/LeanPart.h"
 #include "engines/Metal.h"
 #include "engines/Modal.h"
@@ -51,6 +52,7 @@ fx::FxReverb reverb;
 fx::FxDelay delay;
 fx::FxChorus chorus;
 fx::FxComp comp;
+fx::Duck duck;
 fx::FxAmp amp;
 audio::SharedTables tables;
 lean::Part synth;
@@ -309,6 +311,10 @@ constexpr int kWorldRuns = 8192;   // ~3 bars at DEMO's tempo: Sandpile (SCREE) 
 app::Transport stressTp, lateTp;
 audio::Instrument* stress = nullptr;
 audio::Instrument* late = nullptr;
+// stress.first: the first block a fresh instrument ever renders, PLAY already down: the step's ten starts with nothing warmed by an
+// earlier block. Anything an engine builds on its first note (K3: CATHODE's PD tables, 36 u) lands here and nowhere else.
+app::Transport firstTp;
+audio::Instrument* first = nullptr;
 audio::Instrument* stressInstrument(app::Transport& tp) {   // the scene from the top on its own instrument
     static app::SampleLib lib;
     static app::Project pj __attribute__((section(".sdram")));
@@ -340,11 +346,15 @@ struct Kernel {
     void (*block)();
     int runs = kRuns;      // blocks counted
     bool worst = false;    // the row is the run's worst block, not its mean (a cost that falls in one block in many)
+    int warm = kWarm;      // blocks before counting; 0 counts the very first block (what a first note builds late shows only there)
 };
 
 const Kernel kKernels[] = {
     {"fx.reverb", [] { reverb.prepare(kRate); reverb.set(0.7f, 2.5f, 6000, 20, 1, 0.3f, 120, 0.5f); },
      [] { reverb.process(inL, outL, outR, kBlock); /* its bus is mono: L + R */ }},
+    // DUCK: the envelope with a start in every block (its dearest case) and one ducked fader (each ducked part costs that loop again)
+    {"fx.duck", [] { duck.prepare(kRate); },
+     [] { duck.hit(3); duck.render(outL, 0, kBlock); duck.endCall(); for (int i = 0; i < kBlock; ++i) outR[i] += inL[i] * (1.0f - 0.8f * outL[i]); }},
     {"fx.delay", [] { delay.prepare(kRate); delay.set(375, 0.45f, 5000, 0.5f, 0.2f, 120, 0.5f); },
      [] { delay.process(inL, inR, outL, outR, kBlock); }},
     {"fx.chorus", [] { chorus.prepare(kRate); chorus.set(0.6f, 0.5f, 8, 0.2f, 1, 8000, 100, 0.5f); },
@@ -353,6 +363,9 @@ const Kernel kKernels[] = {
      [] { comp.process(outL, outR, kBlock); }},
     {"fx.amp", [] { amp.prepare(kRate); fx::AmpSettings a; a.model = 2; a.drive = 0.5f; amp.set(a); },
      [] { amp.process(outL, outR, kBlock); }},
+    /* the amp's first block after a reset or a model change: every row pushed at once (FIREFORK B16), then a block */
+    {"fx.amp.first", [] { amp.prepare(kRate); fx::AmpSettings a; a.model = 2; a.drive = 0.5f; amp.set(a); },
+     [] { amp.reset(); amp.process(outL, outR, kBlock); }},
     {"lean.voice1", [] { synthPrepare(1); }, [] { synth.render(outL, outR, kBlock); }},
     {"lean.voices5", [] { synthPrepare(lean::kMaxVoices); }, [] { synth.render(outL, outR, kBlock); }},
     {"lean.steal", stealPrepare, stealRun},
@@ -375,6 +388,7 @@ const Kernel kKernels[] = {
     {"seq.worlds", worldsPrepare, [] { worldSeq->process(kBlock, 0); }, kWorldRuns},
     {"seq.worlds.worst", worldsPrepare, [] { worldSeq->process(kBlock, 0); }, kWorldRuns, true},
     {"stress.step", [] { if (!stress) stress = stressInstrument(stressTp); }, stressBlock, kStressRuns, true},
+    {"stress.first", [] { first = stressInstrument(firstTp); }, [] { first->beginBlock(); first->render(outL, outR, kBlock); }, 1, true, 0},
     {"stress.step.late", [] { if (!late) late = stressInstrument(lateTp); }, stressLateBlock, kStressRuns, true},
     {"engine.metal", [] { lane.prepare(engines::metal::kDesc, engines::metal::findPreset("CYMBAL")->v); }, [] { lane.block(); }},
     {"engine.fm", [] { lane.prepare(engines::fm::kDesc, engines::fm::findPreset("BELL")->v); }, [] { lane.block(); }},
@@ -406,13 +420,13 @@ int main() {
         k.prepare();
         uint64_t ticks = 0;
         uint32_t most = 0;
-        for (int b = 0; b < kWarm + k.runs; ++b) {
+        for (int b = 0; b < k.warm + k.runs; ++b) {
             for (int i = 0; i < kBlock; ++i) { inL[i] = next(); inR[i] = next(); outL[i] = inL[i]; outR[i] = inR[i]; }
             const uint32_t t0 = kSystCvr;
             k.block();
             const uint32_t t1 = kSystCvr;
             const uint32_t took = (t0 - t1) & 0xFFFFFF;
-            if (b >= kWarm) { ticks += took; if (took > most) most = took; }
+            if (b >= k.warm) { ticks += took; if (took > most) most = took; }
         }
         // virtual ns per block: instructions << shift
         printf("kernel %s %llu\n", k.name, (unsigned long long)(k.worst ? (uint64_t)most * 40 : ticks * 40 / (uint64_t)k.runs));

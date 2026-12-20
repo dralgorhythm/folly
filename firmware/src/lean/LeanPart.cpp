@@ -748,6 +748,7 @@ void release(void* voice) {
     if (v->used && v->held) { v->held = false; v->stage = 3; v->stage2 = 3; }
 }
 bool held(const void* voice) { return static_cast<const Part::Voice*>(voice)->held; }
+void warm() { (void)pdTables(); }
 void render(void* voice, const Params& p, uint32_t gen, const audio::SharedTables* t, const Part::VoiceEnv& e, float* l, float* r, int n) {
     Part::Voice* v = static_cast<Part::Voice*>(voice);
     if (!v->used) return;

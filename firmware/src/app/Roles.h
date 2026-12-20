@@ -52,6 +52,23 @@ constexpr const RoleDesc& roleDesc(uint8_t v) { return kRoles[v < kRoleCount ? v
 constexpr bool isSoundRole(uint8_t v) { return roleDesc(v).group != RoleGroup::None; }
 constexpr bool isPhraseKind(uint8_t v) { return v != 0 && v < kRoleCount && kRoles[v].phraseKind == kRoles[v].id; }
 
+// The roles a sound may carry, in table order (NONE and the phrase-only KINDs left out): BROWSE's and SAVE's ROLE knob walk these.
+constexpr int soundRoleCount() {
+    int n = 0;
+    for (int i = 0; i < kRoleCount; ++i) n += isSoundRole((uint8_t)i);
+    return n;
+}
+constexpr Role soundRoleAt(int k) {
+    for (int i = 0; i < kRoleCount; ++i)
+        if (isSoundRole((uint8_t)i) && k-- == 0) return (Role)i;
+    return Role::None;
+}
+constexpr int soundRoleIndex(int role) {   // -1: not a sound role
+    for (int k = 0; k < soundRoleCount(); ++k)
+        if ((int)soundRoleAt(k) == role) return k;
+    return -1;
+}
+
 // A Cathode preset's category (app/Params.h kPresetCats) as a role (16.10 C04): BASS -> BASS; LEAD, PLUCK, SEQ, BELL -> LEAD;
 // STAB, POLY, KEYS -> CHORD; PAD, TEXTURE -> PAD; FX -> PERC. ALL or an unknown category: NONE.
 constexpr Role roleOfPresetCat(int cat) {

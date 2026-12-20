@@ -41,6 +41,7 @@ constexpr uint8_t SliceRev    = 5;   // it plays the slice backwards (SLC RND RE
 constexpr uint8_t DriftLevel  = 6;   // a hit's DRIFT level offset (COLOUR, design L22; audio/EngineLanes)
 constexpr uint8_t DriftPitch  = 7;   // its DRIFT pitch offset (NoteEvent::detune)
 constexpr uint8_t DriftTone   = 8;   // its DRIFT tone offset (COLOUR's filter)
+constexpr uint8_t Stray       = 9;   // a note lands one notch off the harmony (lane STRAY, design 14.2); nth(.., 1) picks up or down
 }  // namespace purpose
 
 // r mapped onto 0..n-1 without division (Lemire). For a probability: below(r, 100) < percent.

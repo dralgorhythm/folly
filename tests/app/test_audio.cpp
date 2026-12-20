@@ -14,6 +14,7 @@
 
 #include "PresetHost.h"
 #include "app/Model.h"
+#include "app/Roles.h"
 #include "app/SampleLib.h"
 #include "audio/Instrument.h"
 #include "audio/PatchMap.h"
@@ -437,6 +438,35 @@ static void testInstrument(SampleLib* lib) {
         for (int k = 0; k < 400; ++k) { r.run(1); most = std::max(most, r.inst->activeVoices(0)); }
         ok(rms(r.L, 0, r.L.size()) > 0.001, std::string(d->name) + " sounds on lane A: " + std::to_string(rms(r.L, 0, r.L.size())));
         ok(most >= 1 && most <= 2, std::string(d->name) + " holds 1..2 voices (VOICES 2): " + std::to_string(most));
+    }
+    for (const bool cathode : {true, false}) {   // COLOUR runs in the lane (X04 #138): a knob turned while it plays is heard, PAN pans, LEVEL stays the fader
+        const char* who = cathode ? "CATHODE" : "FM";
+        struct Out { std::vector<float> L, R; };
+        auto render = [&](int filter, int pan, int level, int at) {
+            InstRig r(lib);
+            auto a = laneEd(*r.pj, 0, 0);
+            a.mute = 0; a.eu = 0; a.n = 4;
+            for (auto s : a.st) { s.ov = 1; s.gate = 64; }
+            Sound& so = r.pj->sounds[0];
+            if (!cathode) { app::makeSound(so, core::unit::Fm, engines::paramsOf); so.voices = 2; }
+            so.mute = 0;
+            r.tp.playing = 1; r.tp.playGen = 1;
+            for (int k = 0; k < 400; ++k) {
+                if (k == at) { so.colour[engines::colour::FILTER] = (int16_t)filter; so.colour[engines::colour::PAN] = (int16_t)pan; so.colour[engines::colour::LEVEL] = (int16_t)level; }
+                r.run(1);
+            }
+            return Out{r.L, r.R};
+        };
+        const int at = 200, cut = at * 32;
+        const Out dry = render(0, 0, 0, at), low = render(-1000, 0, 0, at), right = render(0, 1000, 0, at), quiet = render(0, 0, -100, at);
+        const size_t n = dry.L.size();
+        ok(memcmp(dry.L.data(), low.L.data(), cut * sizeof(float)) == 0, std::string(who) + ": the same until FILTER turns");
+        ok(rms(low.L, cut + 2000, n) < 0.7 * rms(dry.L, cut + 2000, n), std::string(who) + ": FILTER low pass, turned while playing, is heard: " +
+               std::to_string(rms(low.L, cut + 2000, n)) + " vs " + std::to_string(rms(dry.L, cut + 2000, n)));
+        ok(rms(right.L, cut + 2000, n) < 1e-6 && rms(right.R, cut + 2000, n) > 0.5 * rms(dry.R, cut + 2000, n), std::string(who) + ": PAN hard right empties the left: " +
+               std::to_string(rms(right.L, cut + 2000, n)));
+        const float ratio = rms(quiet.L, cut + 4000, n) / rms(dry.L, cut + 4000, n);
+        ok(ratio > 0.25f && ratio < 0.4f, std::string(who) + ": LEVEL -10 dB is the sound's fader, applied once: " + std::to_string(ratio));
     }
 #endif
     {   // the drums play
@@ -2697,8 +2727,9 @@ static void testPresetLibrary(SampleLib* lib) {
     std::string firstSilent, firstLoud, firstRange, firstBudget;
     for (int k = 0; k < presetCount(); ++k) {
         const int i = presetIdAt(k);
+        if (presetEngine(i) != core::unit::Cathode) continue;   // (the engines' own presets are not CATHODE pages)
         presetLoad(i);
-        if (presetCat(i) < 1 || presetCat(i) >= kPresetCatCount) { ++badCat; continue; }
+        if (!isSoundRole((uint8_t)presetRole(i))) { ++badCat; continue; }
         InstRig r(lib);
         auto part = partEd(*r.pj, 0);
         applyPresetIndex(part.pages, i);
@@ -2724,7 +2755,7 @@ static void testPresetLibrary(SampleLib* lib) {
         if (pk < 1e-3) { ++silent; if (firstSilent.empty()) firstSilent = presetName(i); }
         if (pk > 0.9995) { ++loud; if (firstLoud.empty()) firstLoud = presetName(i); }
     }
-    ok(badCat == 0, "every preset has a category the list shows");
+    ok(badCat == 0, "every preset has a role the list shows");
     ok(outOfRange == 0, "every preset is inside the knob ranges (the file loader leaves it unchanged): " + std::to_string(outOfRange) + " " + firstRange);
     ok(nonfinite == 0, "every preset renders finite");
     ok(silent == 0, "no preset is silent on a note: " + std::to_string(silent) + " " + firstSilent);
@@ -2736,6 +2767,7 @@ static void testPresetLibrary(SampleLib* lib) {
         double worstTotal = 0;
         for (int k = 0; k < presetCount(); ++k) {
             const int i = presetIdAt(k);
+            if (presetEngine(i) != core::unit::Cathode) continue;   // (the engines' own presets are not CATHODE pages)
             presetLoad(i);
             InstRig r(lib);
             auto part = partEd(*r.pj, 0);
@@ -2770,6 +2802,7 @@ static void testPresetLibrary(SampleLib* lib) {
         int heavy = -1;
         for (int k = kBasePresets; k < presetCount() && heavy < 0; ++k) {
             const int i = presetIdAt(k);
+            if (presetEngine(i) != core::unit::Cathode) continue;   // (the engines' own presets are not CATHODE pages)
             presetLoad(i);
             FxSettings t;
             defaultFx(t);
@@ -2815,19 +2848,21 @@ static void testPresetLibrary(SampleLib* lib) {
             ok(ei > 1.3 * ef && ei > 1e-8, "the preview's effects are still on after its last note: energy " + std::to_string(ei) + " vs dry " + std::to_string(ef));
         }
     }
-    // the names are unique and fit the list
+    // the names are unique (within an engine: the list marks the engine) and fit the list
     bool uniq = true, fits = true;
     for (int k = 0; k < presetCount(); ++k) {
         const int i = presetIdAt(k);
         fits = fits && strlen(presetName(i)) <= 20 && strlen(presetName(i)) > 0;
-        for (int m = k + 1; m < presetCount(); ++m) uniq = uniq && strcmp(presetName(i), presetName(presetIdAt(m))) != 0;
+        for (int m = k + 1; m < presetCount(); ++m)
+            uniq = uniq && (presetEngine(i) != presetEngine(presetIdAt(m)) || strcmp(presetName(i), presetName(presetIdAt(m))) != 0);
     }
-    ok(uniq && fits, "preset names are unique and at most 20 characters");
+    ok(uniq && fits, "preset names are unique within an engine and at most 20 characters");
     // banks: a preset on a bank sets WAVE to 4 + bank; the bank is a real catalogue number
     int tabled = 0;
     bool wavesOk = true;
     for (int k = 0; k < presetCount(); ++k) {
         const int i = presetIdAt(k);
+        if (presetEngine(i) != core::unit::Cathode) continue;   // (the engines' own presets are not CATHODE pages)
         presetLoad(i);
         int b[2];
         presetBanks(i, b);

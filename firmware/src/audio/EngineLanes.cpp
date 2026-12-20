@@ -67,7 +67,16 @@ void EngineLanes::compile(Lane& L) {
         if (L.shedEngine && L.d->shed) L.d->shed(L.base.b, L.shedEngine);
     }
     if (L.colourValues) {
-        colour::compile(L.colourValues, sr_, L.cp);
+        if (faderOutside_) {   // COLOUR at 0 dB: the sound's LEVEL is the instrument's fader, after the amp
+            int16_t v[colour::kParams];
+            for (int i = 0; i < colour::kParams; ++i) v[i] = L.colourValues[i];
+            v[colour::LEVEL] = 0;
+            colour::compile(v, sr_, L.cp);
+            L.panL = L.cp.gainL;
+            L.panR = L.cp.gainR;
+            L.cp.gainL = L.panL * L.gain;
+            L.cp.gainR = L.panR * L.gain;
+        } else colour::compile(L.colourValues, sr_, L.cp);
         if (L.shedColour) colour::shed(L.cp, L.shedColour);
     } else {   // no COLOUR here (the instrument applies the sound's level and sends itself): a plain gain
         L.cp = colour::Patch{};

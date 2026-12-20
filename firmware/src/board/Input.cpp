@@ -155,7 +155,7 @@ void Input::drain(app::Ui& ui) {
         switch (e.kind) {
             case InputKind::KeyDown: ui.keyDown((Key)e.id); break;
             case InputKind::KeyUp: ui.keyUp((Key)e.id); break;
-            case InputKind::LaneDown: ui.layerDown(e.id); break;
+            case InputKind::LaneDown: ui.layerDown(e.id, e.block, e.frame); break;
             case InputKind::LaneUp: ui.layerUp(e.id); break;
             case InputKind::Turn: ui.turn(e.id, e.delta); break;
         }

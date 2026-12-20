@@ -70,8 +70,12 @@ bool PlayMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
 bool PlayMode::key(Key k) {
     switch (k) {
         case Key::Lane: p_.setMode(Mode::Play); return true;
-        case Key::Up: case Key::Left: p_.selectLane((p_.ps.sel + 9) % kLanes); return true;
-        case Key::Down: case Key::Right: p_.selectLane((p_.ps.sel + 1) % kLanes); return true;
+        case Key::Left: case Key::Right:
+            if (p_.ps.shift) return false;   // SHIFT + ◁ ▷: the Ground (Ui::pressKey)
+            p_.selectLane((p_.ps.sel + (k == Key::Right ? 1 : kLanes - 1)) % kLanes);
+            return true;
+        case Key::Up: p_.selectLane((p_.ps.sel + 9) % kLanes); return true;
+        case Key::Down: p_.selectLane((p_.ps.sel + 1) % kLanes); return true;
         default: return false;
     }
 }
