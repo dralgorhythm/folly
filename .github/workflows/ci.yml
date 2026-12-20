@@ -225,7 +225,7 @@ jobs:
         run: python3 tools/slice_report.py memory base-link.log pr-link.log firmware/build
       - name: Kernel instructions (QEMU)
         if: github.event_name != 'pull_request'
-        run: python3 tools/qemu_kernels.py firmware/build --check
+        run: python3 tools/qemu_kernels.py firmware/build --check && python3 tools/itcm_cover.py firmware/build/dboy_cathode.elf --check
       - uses: actions/cache/save@v4
         if: always() && env.SAVE_CACHE == 'true'
         with:
