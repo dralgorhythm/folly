@@ -8,6 +8,7 @@
 
 #include "app/Model.h"
 #include "app/WaveLib.h"
+#include "audio/Sounds.h"
 #include "cost/Degrade.h"
 
 // The panel's synth pages (app/Params.h: OSC 1, OSC 2, SUB, FILTER 1, FILTER 2, GRIT, AMP, MOD, GLOBAL) as CATHODE settings. The table of
@@ -43,7 +44,7 @@ struct Patch {
 using ActionMask = uint16_t;
 ActionMask actionsAt(const cost::Step* ladder, int steps, int level, int part);
 
-void makePatch(const app::Part& part, const app::Lock* locks, int nLocks, ActionMask degraded, Patch& out);
+void makePatch(const sounds::Table& part, const app::Lock* locks, int nLocks, ActionMask degraded, Patch& out);
 
 class CathodePart {
    public:

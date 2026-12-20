@@ -22,6 +22,12 @@ bool FxMode::sendUsedElsewhere(int e) const {
     return false;
 }
 
+// A knob's key in the Ground's lock pool: only the DELAY and REVERB sends lock (as the sound's COLOUR); -1 for the rest
+int FxMode::lockKey(int arg) const {
+    const int k = fxLockKey(view_, arg);
+    return k < 0 ? -1 : p_.lockKeyFor(app::lockPage((uint8_t)k), app::lockParam((uint8_t)k));
+}
+
 bool FxMode::describe(const Bind& bd, int, Cell& c) const {
     const Project& pj = p_.project();
     switch (bd.id) {
@@ -32,18 +38,18 @@ bool FxMode::describe(const Bind& bd, int, Cell& c) const {
             return true;
         case FxParam: {
             const FxParamDef& d = fxDef(view_, bd.arg);
-            const int fp = p_.ps.lockOn ? p_.pattern().lanes[p_.ps.lockLane].part : p_.curSound();   // a step's lock is for its lane's part
+            const int fp = p_.ps.lockOn ? p_.ps.lockLane : p_.curSound();   // a step's lock is for its lane's sound
             const int16_t* vals = fxValues(pj.fx, view_, fp);
-            Step* lk = p_.lockStep();
-            const int lkey = fxLockKey(view_, bd.arg);
-            const bool locked = lk && lkey >= 0 && lk->hasLock((uint8_t)lkey);
-            const int v = locked ? lk->lockValue((uint8_t)lkey, 0) : vals[bd.arg];
+            const bool lk = p_.lockPos() >= 0;
+            const int lkey = lockKey(bd.arg);
+            const bool locked = p_.lockHas(lkey);
+            const int v = locked ? Panel::fromLock(lkey, lockValue(p_.pattern(), p_.lockPos(), (uint8_t)lkey, 0)) : vals[bd.arg];
             c.label.add(d.name);
             formatFx(c.value, d, v);
             c.bar = d.list ? (d.nList > 1 ? (float)v / (float)(d.nList - 1) : 0.0f) : v / 127.0f;
             if (view_ == FX_AMP) c.col = kPartHex[fp];
             c.lock = locked;
-            if (lk && lkey < 0) { c.dis = true; c.disabledMsg = "ONLY SENDS AND AMP KNOBS CAN BE LOCKED" GLYPH_DOT "THE REST IS SHARED"; }   // a lock holds only a part's sends and amp knobs
+            if (lk && lkey < 0) { c.dis = true; c.disabledMsg = "ONLY DELAY AND REVERB SENDS LOCK" GLYPH_DOT "THE REST IS SHARED"; }   // a lock holds only a sound's DELAY and REVERB (COLOUR)
             if (lk && view_ == FX_AMP && vals[0] == 0) { c.dis = true; c.disabledMsg = "THE AMP IS OFF" GLYPH_DOT "SET ITS MODEL FIRST"; }    // an amp that is off has nothing to lock
             // the delay's TIME only counts when MODE is FREE: otherwise the tempo sets it (turning it says why nothing happens)
             if (view_ == FX_DELAY && bd.arg == 1 && vals[0] != 0) {
@@ -70,14 +76,19 @@ bool FxMode::apply(const Bind& bd, int d) {
             const FxParamDef& fd = fxDef(view_, arg);
             const int hi = fxMax(fd);
             const int step = (fd.list || hi <= 24) ? sg : d;
-            if (Step* lk = p_.lockStep()) {   // the step's own: held for the step, then the part's value is back
-                const int lkey = fxLockKey(view_, arg);
+            const int pos = p_.lockPos();
+            if (pos >= 0) {   // the step's own: held for the step, then the sound's value is back
+                const int lkey = lockKey(arg);
                 if (lkey < 0) return true;
-                const int fp = p_.pattern().lanes[p_.ps.lockLane].part;
-                const int16_t* base = fxValues(pj.fx, view_, fp);
-                const bool first = !lk->hasLock((uint8_t)lkey);
-                const int val = lk->lockValue((uint8_t)lkey, base[arg]);
-                if (!lk->setLock((uint8_t)lkey, (int16_t)clampi(val + step, 0, hi))) p_.say("A STEP HOLDS 8 LOCKS");
+                const int16_t* base = fxValues(pj.fx, view_, p_.ps.lockLane);
+                const bool first = !p_.lockHas(lkey);
+                const int val = first ? base[arg] : Panel::fromLock(lkey, lockValue(p_.pattern(), pos, (uint8_t)lkey, 0));
+                bool ok;
+                {
+                    const AudioHold hold(p_.engine());   // (the pool shifts under the sequencer)
+                    ok = setLock(p_.pattern(), pos, (uint8_t)lkey, Panel::toLock(lkey, clampi(val + step, 0, hi)));
+                }
+                if (!ok) p_.say(Panel::lockRefusal(p_.pattern(), pos));
                 else if (first && view_ == FX_SENDS && !sendUsedElsewhere(arg)) p_.say("NOTHING ELSE SENDS TO THIS EFFECT" GLYPH_DOT "ITS CPU IS NOT IN THE BUDGET");
                 p_.ps.markLockEdited();
                 return true;
@@ -107,11 +118,10 @@ bool FxMode::gap(const Bind& bd, float& g) const {
 float FxMode::bar(const Bind& bd) const {
     if (bd.id != FxParam) return -1.0f;
     const FxParamDef& d = fxDef(view_, bd.arg);
-    const int fp = p_.ps.lockOn ? p_.pattern().lanes[p_.ps.lockLane].part : p_.curSound();
+    const int fp = p_.ps.lockOn ? p_.ps.lockLane : p_.curSound();
     const int16_t* vals = fxValues(p_.project().fx, view_, fp);
-    Step* lk = p_.lockStep();
-    const int lkey = fxLockKey(view_, bd.arg);
-    const int v = (lk && lkey >= 0 && lk->hasLock((uint8_t)lkey)) ? lk->lockValue((uint8_t)lkey, 0) : vals[bd.arg];
+    const int lkey = lockKey(bd.arg);
+    const int v = p_.lockHas(lkey) ? Panel::fromLock(lkey, lockValue(p_.pattern(), p_.lockPos(), (uint8_t)lkey, 0)) : vals[bd.arg];
     return d.list ? (d.nList > 1 ? (float)v / (float)(d.nList - 1) : 0.0f) : v / 127.0f;
 }
 

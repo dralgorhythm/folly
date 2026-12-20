@@ -118,22 +118,40 @@ Scene factory(int i, const char* name) {
             }};
 }
 
-// The default project with only the lanes of part `part` playing.
-void soloPart(Project& pj, int part) {
-    for (Pattern& p : pj.patterns)
-        for (Lane& l : p.lanes) l.mute = l.part != part;
+// The type flip's proof (X04 #138): app::makeExactScene, its sliced lane's sample cut in four. Rendered on today's model before the flip and
+// through the converter after it: its golden must not move.
+Scene exactScene() {
+    return {"exact-v10", [](Render& o) {
+                static Project pj;
+                makeExactScene(pj);
+                const SampleLib& lib = factoryLib();
+                const int smp = 5;   // the sliced lane's sample (DEMO's lane 10)
+                SliceMap* m = sliceMapFor(pj, smp);
+                m->sample = smp;
+                m->count = 4;
+                m->frames = lib.items[smp].length;
+                for (int k = 0; k < 4; ++k) m->s[k] = Slice{lib.items[smp].length / 4 * (uint32_t)k, (int8_t)(k - 1), (uint8_t)(127 - 10 * k), 0, 0};
+                playProject(pj, 4.0, o);
+            }};
+}
+
+// The default project with only its sampler lanes playing (lane = sound: today's part C's lanes).
+void soloSampler(Project& pj) {
+    for (Sound& s : pj.sounds) s.mute = s.engine != core::unit::Sampler;
 }
 
 Scene sampler() {
     return {"sampler-drums", [](Render& o) {
                 static Project pj;
                 makeDefaultProject(pj);
-                soloPart(pj, 2);   // C: the sampler a new project plays its drums on
+                soloSampler(pj);   // the drums a new project plays
                 playProject(pj, 3.0, o);
             }};
 }
 
-// The default project (drums and part A) with one effect engaged.
+// The default project (drums and part A) with one effect engaged. Its effects rows go by sound (lane = sound): today's part A is lanes 1-3,
+// its drums lanes 8-10.
+constexpr int kPartA[] = {0, 1, 2}, kDrums[] = {7, 8, 9};
 Scene effect(const char* name, std::function<void(FxSettings&)> set) {
     return {std::string("fx-") + name, [set](Render& o) {
                 static Project pj;
@@ -150,10 +168,10 @@ Scene leanPreset(int id) {
                 static audio::SharedTables tables;
                 static bool built = false;
                 if (!built) { tables.build(); built = true; }
-                static Part part;
+                static Sound part;
                 memset(&part, 0, sizeof part);
-                defaultSynthPages(part.pages);
-                if (!presetLoad(id) || !applyPresetIndex(part.pages, id)) { printf("FAIL lean-%d: no preset %d in the library\n", id, id); return; }
+                defaultSynthPages(audio::sounds::pagesOf(part));
+                if (!presetLoad(id) || !applyPresetIndex(audio::sounds::pagesOf(part), id)) { printf("FAIL lean-%d: no preset %d in the library\n", id, id); return; }
                 audio::Patch patch;
                 audio::makePatch(part, nullptr, 0, 0, patch);
                 lean::Params prm;
@@ -207,12 +225,13 @@ std::vector<Scene> scenes() {
         for (char& c : n) c = (char)tolower((unsigned char)c);
         s.push_back(factory(i, n.c_str()));
     }
+    s.push_back(exactScene());
     s.push_back(sampler());
-    s.push_back(effect("delay", [](FxSettings& f) { f.send[0][0] = 90; f.send[2][0] = 70; }));
-    s.push_back(effect("reverb", [](FxSettings& f) { f.send[0][1] = 100; f.send[2][1] = 80; }));
-    s.push_back(effect("chorus", [](FxSettings& f) { f.send[0][2] = 110; }));
+    s.push_back(effect("delay", [](FxSettings& f) { for (int i : kPartA) f.send[i][0] = 90; for (int i : kDrums) f.send[i][0] = 70; }));
+    s.push_back(effect("reverb", [](FxSettings& f) { for (int i : kPartA) f.send[i][1] = 100; for (int i : kDrums) f.send[i][1] = 80; }));
+    s.push_back(effect("chorus", [](FxSettings& f) { for (int i : kPartA) f.send[i][2] = 110; }));
     s.push_back(effect("comp", [](FxSettings& f) { f.comp[0] = 1; f.comp[1] = 50; f.comp[2] = 6; }));
-    s.push_back(effect("amp", [](FxSettings& f) { f.amp[0][0] = 2; f.amp[0][1] = 100; f.amp[2][0] = 4; f.amp[2][1] = 70; }));
+    s.push_back(effect("amp", [](FxSettings& f) { f.amp[0][0] = 2; f.amp[0][1] = 100; f.amp[7][0] = 4; f.amp[7][1] = 70; }));   // (two amp slots: the first lane of each)
     for (int id : {10, 22, 34, 52, 62, 77, 91, 119}) s.push_back(leanPreset(id));
     for (const auto& p : render_ref::patches()) s.push_back(cathode(p));
     return s;

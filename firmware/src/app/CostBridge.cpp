@@ -26,9 +26,13 @@ int menuOf(Filter f) {
     return 4;
 }
 
-cost::VoiceDesc descOf(const Project& pj, int part, const Step* step) {
+cost::VoiceDesc descOf(const Project& pj, int part, const Lock* locks, int nLocks) {
     const snd::Pages* pg = snd::synthPages(pj, part);
-    auto g = [&](int page, int i) -> int { return step ? step->lockValue(lockKey(page, i), pg[page][i]) : pg[page][i]; };
+    auto g = [&](int page, int i) -> int {
+        const uint8_t key = lockKey(page, i);
+        for (int k = 0; k < nLocks; ++k) if (locks[k].key == key) return locks[k].value;
+        return pg[page][i];
+    };
     const int u = g(PG_SUB, 4);
     cost::VoiceDesc d;
 #if DBOY_COST_LEAN
@@ -210,11 +214,13 @@ bool enforceHeavy(Project& pj, int part, int page, int param, Text& toast) {
     return true;
 }
 
-int lockedValue(const Project& pj, int part, uint8_t key, int value, const Step& step, Text& toast) {
+int lockedValue(const Project& pj, int part, uint8_t key, int value, const Lock* locks, int nLocks, Text& toast) {
     if (key != lockKey(PG_FLT1, 0) && key != lockKey(PG_FLT2, 0) && key != lockKey(PG_FLT2, 5)) return value;
-    Step t = step;
-    if (!t.setLock(key, (int16_t)value)) return value;
-    if (cost::heavyRuleOk(descOf(pj, part, &t))) return value;
+    Lock t[kLocksPerStep + 1];
+    int n = 0;
+    for (int k = 0; k < nLocks && n < kLocksPerStep; ++k) if (locks[k].key != key) t[n++] = locks[k];
+    t[n++] = Lock{key, 0, (int16_t)value};
+    if (cost::heavyRuleOk(descOf(pj, part, t, n))) return value;
     toast.clear();
     if (key == lockKey(PG_FLT2, 5)) { toast.add("ONE HEAVY FILTER PER LANE: LOCK STAYS OFF"); return 0; }
     const int fb = menuOf(cost::lightFallback(modelFilter(value)));

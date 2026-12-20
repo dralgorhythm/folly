@@ -1,5 +1,6 @@
 #include "app/MidiExport.h"
 
+#include <algorithm>
 #include <new>
 #include <string.h>
 
@@ -104,26 +105,26 @@ class Collector : public NoteSink {
     uint32_t heldOn_[kHeld] = {}, heldGen_[kHeld] = {}, gen_ = 0;
 };
 
-// The song once through. The same run each time: the sequencer starts from its own seed, on a transport of its own
+// The Ground once through (songs went with the SONG key, L11; `song` names the Ground). The same run each time: the sequencer starts from its
+// own seed, on a transport of its own
+uint64_t groundSamples(const Project& pj, int song) { return (uint64_t)(pj.grounds[song].bars * cap::kStepsPerBar * (kRate * 60.0 / pj.bpm / 4.0) + 0.5); }
+
 bool collect(Project& pj, int song, Collector& c) {
     Transport tp;
-    const Song& so = pj.songs[song];
-    tp.songIdx = (uint8_t)song;
-    tp.songPlaying = 1;
-    tp.pat = so.rows[0].pat;
-    tp.playRow = 0;
-    tp.repLeft = so.rows[0].rep;
+    tp.pat = (uint8_t)song;
     tp.playing = 1;
     tp.playGen = 1;
     Sequencer* seq = new (gSequencer) Sequencer(pj, tp, c);
     seq->setSampleRate(kRate);
     uint64_t at = 0;
-    const uint64_t most = (uint64_t)(kMostSeconds * kRate);
-    while (tp.playing && at < most && !c.full) {
+    const uint64_t most = (uint64_t)(kMostSeconds * kRate), len = groundSamples(pj, song);
+    while (tp.playing && at < most && at < len && !c.full) {
+        const int n = (int)std::min<uint64_t>(kBlock, len - at);   // the last block stops at the Ground's end, not on the step after it
         c.base = at;
-        seq->process(kBlock, 0);
-        at += kBlock;
+        seq->process(n, 0);
+        at += n;
     }
+    tp.playing = 0;   // the Ground's end, as a song's last row used to stop it: what is still sounding ends at its gate
     for (int i = 0; i < (int)(kRate * 4 / kBlock) && seq->pending() > 0 && !c.full; ++i) {   // what a strum or a long gate still has to end
         c.base = at;
         seq->process(kBlock, 0);
@@ -133,18 +134,13 @@ bool collect(Project& pj, int song, Collector& c) {
     return !c.full;
 }
 
-// The song's last tick, rests and all, so that a track ends where the song does
-uint32_t songTicks(const Project& pj, int song) {
-    const Song& so = pj.songs[song];
-    uint32_t ticks = 0;
-    for (int r = 0; r < so.nRows; ++r) ticks += (uint32_t)so.rows[r].rep * (uint32_t)patLen(pj.patterns[so.rows[r].pat]) * kMidiPpq / 4;
-    return ticks;
-}
+// The Ground's last tick, rests and all, so that a track ends where it does
+uint32_t songTicks(const Project& pj, int song) { return (uint32_t)pj.grounds[song].bars * cap::kStepsPerBar * kMidiPpq / 4; }
 
 // `end`: the delta to the end of the track goes in the file
 bool laneEvents(const Project& pj, const Collector& c, int lane, uint32_t end, ByteSink& o) {
-    const LaneMidi& m = pj.midi[lane];
-    const uint8_t ch = (uint8_t)((m.ch ? m.ch - 1 : lane) & 0x0F);
+    const int mch = pj.sounds[lane].midiCh;
+    const uint8_t ch = (uint8_t)((mch ? mch - 1 : lane) & 0x0F);
     uint32_t last = 0;
     bool ok = true;
     for (int i = 0; i < c.count && ok; ++i) {
@@ -162,14 +158,7 @@ bool laneEvents(const Project& pj, const Collector& c, int lane, uint32_t end, B
 
 bool midiTooManyNotes() { return gTooMany; }
 
-int laneFirstRow(const Project& pj, int song, int lane) {
-    const Song& so = pj.songs[song];
-    for (int r = 0; r < so.nRows; ++r) {
-        const Lane& l = pj.patterns[so.rows[r].pat].lanes[lane];
-        for (int i = 0; i < l.n; ++i) if (trig(l, i, false)) return r;
-    }
-    return 0;
-}
+int laneFirstRow(const Project&, int, int) { return 0; }   // one Ground: its only row
 
 void midiExportInit() {
     if (gEvents) return;
@@ -178,9 +167,8 @@ void midiExportInit() {
 }
 
 bool writeSongMidi(Project& pj, int song, const SampleLib* lib, ByteSink& out) {
-    if (song < 0 || song >= kSongs || pj.songs[song].nRows == 0) return false;
+    if (song < 0 || song >= kGrounds) return false;
     midiExportInit();
-    pj.songs[song].loop = 0;
     gTooMany = false;
     Collector c(pj, kMidiPpq * pj.bpm / (60.0 * kRate));
     if (!collect(pj, song, c)) { gTooMany = true; return false; }
@@ -203,9 +191,9 @@ bool writeSongMidi(Project& pj, int song, const SampleLib* lib, ByteSink& out) {
         if (!c.notes[l]) continue;
         Str<48> name;
         name.add("Lane ").num(l + 1);
-        const Lane& ln = pj.patterns[pj.songs[song].rows[laneFirstRow(pj, song, l)].pat].lanes[l];
-        if (isSampler(pj, ln.part) && lib && ln.sample() >= 0 && ln.sample() < lib->count) name.ch(' ').add(lib->items[ln.sample()].name);
-        else name.add(" Part ").add(kPartName[ln.part]);
+        const Sound& so = pj.sounds[l];
+        if (so.engine == core::unit::Sampler && lib && so.params[0] >= 0 && so.params[0] < lib->count) name.ch(' ').add(lib->items[so.params[0]].name);
+        else name.add(" Part ").add(kPartName[l]);
         const auto track = [&](ByteSink& o) {
             static const uint8_t kEnd[] = {0xFF, 0x2F, 0x00};
             return text(o, 0x03, name.c_str()) && laneEvents(pj, c, l, end, o) && o.write(kEnd, sizeof kEnd);

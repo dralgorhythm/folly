@@ -252,8 +252,9 @@ void Sequencer::step(uint32_t nowMs) {
         // the sound locks go with each note; the effects locks (sends, amp) are the step's own: set at its start, let go at its end
         Lock fxl[kLocksPerStep];
         int nf = 0, ns = 0;
-        for (int k = 0, n = stepLockCount(li, i); k < n; ++k) {
-            const Lock& lk = stepLock(li, i, k);
+        Lock all[kLocksPerStep];
+        for (int k = 0, n = stepLocks(li, i, all); k < n; ++k) {
+            const Lock& lk = all[k];
             if (lockIsFx(lk.key)) fxl[nf++] = lk;
             else e.note.locks[ns++] = lk;
         }
@@ -361,8 +362,9 @@ void Sequencer::syncLane(int li, uint32_t nowMs, int laneStep) {
         e.note.pitch = (int8_t)clampi(st.note, -48, 48);
         e.note.vel01 = (float)(st.vel * laneLevel(li) / 127.0);
         int ns = 0;
-        for (int i = 0, n = stepLockCount(li, si); i < n; ++i) {   // (the loop is the lane's: a step cannot play another sample's slices)
-            const Lock& lk = stepLock(li, si, i);
+        Lock all[kLocksPerStep];
+        for (int i = 0, n = stepLocks(li, si, all); i < n; ++i) {   // (the loop is the lane's: a step cannot play another sample's slices)
+            const Lock& lk = all[i];
             if (!lockIsFx(lk.key) && lk.key != lockKey(PG_SMP, 0)) e.note.locks[ns++] = lk;
         }
         e.note.nLocks = (uint8_t)ns;
@@ -400,30 +402,14 @@ void Sequencer::syncLane(int li, uint32_t nowMs, int laneStep) {
     }
     Lock fxl[kLocksPerStep];
     int nf = 0;
-    for (int k = 0, n = stepLockCount(li, now); k < n; ++k) if (lockIsFx(stepLock(li, now, k).key)) fxl[nf++] = stepLock(li, now, k);
+    Lock all[kLocksPerStep];
+    for (int k = 0, n = stepLocks(li, now, all); k < n; ++k) if (lockIsFx(all[k].key)) fxl[nf++] = all[k];
     pushFxLocks(li, laneSound(li), fxl, nf);
 }
 
-// model: songs and queued patterns. At the flip a Ground takes the pattern's place and songs wait for DECK's ROW (design L11), so this
-// becomes "switch to the queued Ground on its bar line".
+// model: the queued Ground takes over on the playing one's wrap. Songs went with the SONG key (design L11; DECK's ROW is their successor).
 bool Sequencer::patternEnd() {
     tp_.pstep = 0;
-    if (tp_.songPlaying) {
-        const Song& so = pj_.songs[tp_.songIdx];
-        int r;
-        if (tp_.jumpTo >= 0) { r = tp_.jumpTo; tp_.jumpTo = -1; }
-        else if (tp_.repLeft > 1) { tp_.repLeft = tp_.repLeft - 1; return true; }
-        else r = tp_.playRow + 1;
-        if (r >= so.nRows) {
-            if (!so.loop || so.nRows == 0) return false;
-            r = 0;
-        }
-        tp_.playRow = (uint8_t)r;
-        tp_.repLeft = so.rows[r].rep;
-        tp_.pat = so.rows[r].pat;
-        tp_.patChanges = tp_.patChanges + 1;
-        return true;
-    }
     if (tp_.nextPat >= 0) {
         tp_.pat = (uint8_t)tp_.nextPat;
         tp_.nextPat = -1;

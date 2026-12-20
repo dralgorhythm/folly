@@ -48,9 +48,9 @@ lean::Part synth;
 void synthPrepare(int notes) {
     static bool built = false;
     if (!built) { tables.build(); built = true; }
-    static app::Part part;
-    part = app::Part{};
-    app::defaultSynthPages(part.pages);
+    static app::Sound part;
+    part = app::Sound{};
+    app::defaultSynthPages(audio::sounds::pagesOf(part));
     static audio::Patch patch;
     audio::makePatch(part, nullptr, 0, 0, patch);
     static lean::Params prm;
@@ -68,9 +68,9 @@ lean::Params stealPrm;
 bool stealTurn = false;
 void stealPrepare() {
     synthPrepare(0);
-    static app::Part part;
-    part = app::Part{};
-    app::defaultSynthPages(part.pages);
+    static app::Sound part;
+    part = app::Sound{};
+    app::defaultSynthPages(audio::sounds::pagesOf(part));
     static audio::Patch patch;
     audio::makePatch(part, nullptr, 0, 0, patch);
     lean::makeParams(patch, tables, stealPrm);
@@ -177,11 +177,11 @@ struct EngineLane {
 };
 EngineLane lane;
 
-// The resolver (S12): a block's recompose with nothing moved (seven sounds), and one with a knob turned plus a note's full set of locks
+// The resolver (S12): a block's recompose with nothing moved (ten sounds), and one with a knob turned plus a note's full set of locks
 // resolved over eff (what a p-locked note start costs before its patch is made)
 app::Project resolverProject;
 audio::Resolver resolver;
-app::Part resolved;
+app::Sound resolved;
 app::Lock resolverLocks[app::kLocksPerStep];
 int16_t resolverTurn = 0;
 void resolverPrepare() {
@@ -190,7 +190,7 @@ void resolverPrepare() {
     for (int i = 0; i < app::kLocksPerStep; ++i) resolverLocks[i] = {app::lockKey(app::PG_FLT1 + i % 3, i), 0, (int16_t)(10 * i)};
 }
 void resolverNote() {
-    resolverProject.parts[0].pages[app::PG_FLT1][1] = (int16_t)(resolverTurn++ & 127);
+    audio::sounds::synthPages(resolverProject, 0)[app::PG_FLT1][1] = (int16_t)(resolverTurn++ & 127);
     resolver.recompose();
     resolver.resolve(0, resolverLocks, app::kLocksPerStep, resolved);
 }

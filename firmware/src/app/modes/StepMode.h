@@ -54,7 +54,7 @@ class StepMode final : public ModeController {
     void open();
     void close();
     void snap(const char* label, bool fresh);
-    Step& begin();
+    StepCore& begin();
 
     Panel& p_;
     int sub_ = 0;

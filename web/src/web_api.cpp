@@ -448,7 +448,7 @@ EMSCRIPTEN_KEEPALIVE void wb_tracker_note(int offset) {
     if (W->ui->exporting()) return;
     Ui& ui = *W->ui;
     if (!ui.tracker()) return;
-    if (!trig(ui.lane(), ui.cursor(), false)) { ui.keyDown(Key::Ok); ui.keyUp(Key::Ok); }
+    if (!stepPlays(ui.pattern(), ui.sel(), ui.cursor(), false)) { ui.keyDown(Key::Ok); ui.keyUp(Key::Ok); }
     for (int n = 0, was = ui.trackerNote(); n < 48 && was != offset; ++n) {
         const int dir = offset > was ? 1 : -1;
         ui.turn(4, dir);
@@ -495,21 +495,21 @@ EMSCRIPTEN_KEEPALIVE void wb_boot_image(uint8_t* rgba) {
 EMSCRIPTEN_KEEPALIVE uint32_t wb_layer_leds(uint32_t ms) {
     Ui& ui = *W->ui;
     const Transport& tp = ui.transport();
-    const Lane& ln = ui.lane();
+    const LaneHead& ln = ui.lane();
     const bool blink = (ms / 250) & 1, fast = (ms / 90) & 1;
     uint32_t bits = 0;
     if (ui.mode() == Mode::Step && !ui.tracker()) {
         const int s0 = ui.stepPage() * 8;
         for (int i = 0; i < 8; ++i) {
             const int idx = s0 + i;
-            if (idx >= ln.n) continue;
-            bool on = trig(ln, idx, tp.fill);
+            if (idx >= ln.len) continue;
+            bool on = stepPlays(ui.pattern(), ui.sel(), idx, tp.fill);
             if (idx == ui.cursor()) on = on != blink;
             if (ui.lockOpen() && ui.lockLane() == ui.sel() && ui.lockIdx() == idx) on = fast;
             if (on) bits |= 1u << i;
         }
         if (ui.stepPage() > 0) bits |= 1u << 8;
-        if (s0 + 8 < ln.n) bits |= 1u << 9;
+        if (s0 + 8 < ln.len) bits |= 1u << 9;
     } else {
         for (int i = 0; i < kLanes; ++i) {
             bool on = i == ui.sel();
@@ -526,14 +526,18 @@ EMSCRIPTEN_KEEPALIVE void wb_state(int32_t* out) {
     Ui& ui = *W->ui;
     const Project& pj = *W->pj;
     const Transport& tp = ui.transport();
-    const Lane& ln = ui.lane();
-    const int pi = ui.part();
-    const Step& st = ln.st[ui.cursor() < kMaxSteps ? ui.cursor() : 0];
+    const Ground& g = ui.pattern();
+    const LaneHead& ln = ui.lane();
+    const int pi = ui.part();   // = the selected lane (a lane owns its sound since v10)
+    const int cur = ui.cursor() < kMaxSteps ? ui.cursor() : 0, pos = stepPos(pi, cur);
+    const StepCore& st = stepAt(g, pi, cur);
+    const StepEx ex = ui.stepEx(pi, cur);
+    const Sound& so = pj.sounds[pi];
+    const bool smp = so.engine == core::unit::Sampler;
+    const int sample = smp ? ui.laneSample(pi) : 0;
     uint32_t steps = 0, muted = 0;
-    for (int i = 0; i < kMaxSteps; ++i) if (i < ln.n && trig(ln, i, false)) steps |= 1u << i;
-    for (int i = 0; i < kLanes; ++i) if (ui.pattern().lanes[i].mute) muted |= 1u << i;
-    const Song& so = pj.songs[tp.songIdx];
-    const int row = ui.songRow() < so.nRows ? ui.songRow() : 0;
+    for (int i = 0; i < kMaxSteps && i < 32; ++i) if (i < ln.len && stepPlays(g, pi, i, false)) steps |= 1u << i;   // count-ok: WS_steps is a 32-bit mask
+    for (int i = 0; i < kLanes; ++i) if (pj.sounds[i].mute) muted |= 1u << i;
     int32_t v[WS_COUNT] = {};
     v[WS_mode] = (int32_t)ui.mode();
     v[WS_part] = pi;
@@ -550,27 +554,27 @@ EMSCRIPTEN_KEEPALIVE void wb_state(int32_t* out) {
     v[WS_browseIdx] = ui.browseIdx();
     v[WS_steps] = (int32_t)steps;
     v[WS_muted] = (int32_t)muted;
-    v[WS_cutoff] = pj.parts[pi].pages[PG_FLT1][1];
-    v[WS_level] = ln.level;
-    v[WS_length] = ln.n;
-    v[WS_euclid] = ln.eu;
-    v[WS_hits] = ln.k;
-    for (int i = 0; i < 3; ++i) {   // parts A..C
-        v[WS_preset + i] = pj.parts[i].preset;
-        v[WS_partLevel + i] = pj.parts[i].level;
-        v[WS_voices + i] = pj.parts[i].voices;
+    v[WS_cutoff] = ui.soundValue(pi, PG_FLT1, 1);
+    v[WS_level] = so.colour[engines::colour::LEVEL];   // 0.1 dB since v10
+    v[WS_length] = ln.len;
+    v[WS_euclid] = ln.source == SRC_EUCLID;
+    v[WS_hits] = ln.euK;
+    for (int i = 0; i < 3; ++i) {   // count-ok: WebState.def has three per-sound slots, sounds A..C (X07 re-sizes them per sound)
+        v[WS_preset + i] = pj.sounds[i].preset;
+        v[WS_partLevel + i] = pj.sounds[i].colour[engines::colour::LEVEL];
+        v[WS_voices + i] = pj.sounds[i].voices;
         v[WS_sends + i] = pj.fx.send[pi][i];
     }
     v[WS_master] = pj.master;
     v[WS_bpm] = pj.bpm;
-    v[WS_songRows] = so.nRows;
-    v[WS_songPlaying] = tp.songPlaying;
-    v[WS_songRow] = row;
-    v[WS_rowPattern] = so.rows[row].pat;
-    v[WS_rowRepeat] = so.rows[row].rep;
+    v[WS_songRows] = 1;   // songs are gone (L11): one row, the Ground on show, until X07 drops these
+    v[WS_songPlaying] = 0;
+    v[WS_songRow] = 0;
+    v[WS_rowPattern] = tp.pat;
+    v[WS_rowRepeat] = 1;
     v[WS_lockOpen] = ui.lockOpen() ? 1 : 0;
     v[WS_lockStep] = ui.lockIdx();
-    v[WS_locks] = st.nLocks;
+    v[WS_locks] = findLocks(g, pos, nullptr);
     v[WS_note] = st.note;
     v[WS_velocity] = st.vel;
     v[WS_gate] = st.gate;
@@ -578,25 +582,25 @@ EMSCRIPTEN_KEEPALIVE void wb_state(int32_t* out) {
     v[WS_stepView] = ui.stepSub();
     v[WS_amp] = pj.fx.amp[pi][0];
     if (ui.mode() == Mode::Sound) for (int i = 0; i < 8; ++i) v[WS_knob + i] = ui.shownValue(ui.page(), i);
-    v[WS_partType] = pj.parts[pi].type;
-    v[WS_lanePart] = ln.part;
-    v[WS_sample] = ln.sample();
+    v[WS_partType] = smp ? 1 : 0;
+    v[WS_lanePart] = pi;
+    v[WS_sample] = sample;
     // the lane's sample, cut and looped: what the SLICE and LOOP pages have really done
-    const SliceMap* cut = findSlices(pj, ln.sample());
-    const int16_t* sm = ln.smp[lanePageIndex(PG_SMP)];
-    const int16_t* lp = ln.smp[lanePageIndex(PG_LOOP)];
-    const LoopFit* fit = findLoopFit(pj, ln.sample(), sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(lp));
+    const SliceMap* cut = smp ? findSlices(pj, sample) : nullptr;
+    const int16_t* sm = so.params + lanePageIndex(PG_SMP) * kParamsPerPage;
+    const int16_t* lp = so.params + lanePageIndex(PG_LOOP) * kParamsPerPage;
+    const LoopFit* fit = smp ? findLoopFit(pj, sample, sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(lp)) : nullptr;
     v[WS_sliceCount] = cut ? cut->count : 0;
     v[WS_sliceEdit] = ui.sliceEdit() ? 1 : 0;
     v[WS_sliceSel] = ui.sliceSel();
     v[WS_prob] = st.prob;
-    v[WS_stepSlice] = st.lockValue(lockKey(PG_SLC, SLC_SLICE), 0);
-    v[WS_loopFound] = fit && fit->frames == W->lib->items[ln.sample()].length ? 1 : 0;   // the search has landed (with no better points, too: the screen says which)
+    v[WS_stepSlice] = lockValue(g, pos, (uint8_t)lockFromRuntime(lockKey(PG_SLC, SLC_SLICE), true), 0);
+    v[WS_loopFound] = fit && sample >= 0 && sample < W->lib->count && fit->frames == W->lib->items[sample].length ? 1 : 0;   // the search has landed (with no better points, too: the screen says which)
     v[WS_row] = ui.trackerRow();
     v[WS_popover] = ui.popover() ? 1 : 0;
-    v[WS_chordType] = st.chord;
+    v[WS_chordType] = ex.chord;
     v[WS_root] = ln.root;
-    v[WS_laneSampler] = isSampler(pj, ln.part) ? 1 : 0;   // (WS_partType is the part on screen, and PART can leave that on another)
+    v[WS_laneSampler] = smp ? 1 : 0;
     const RecSettings& rs = ui.recSettings();
     v[WS_rec] = (int32_t)W->sv.recorder.state();
     v[WS_recSource] = rs.source;

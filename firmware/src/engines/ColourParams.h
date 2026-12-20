@@ -1,0 +1,17 @@
+#ifndef __ENGINES_COLOUR_PARAMS_H
+#define __ENGINES_COLOUR_PARAMS_H
+
+// COLOUR's parameter indices on their own (engines/Colour.h has the stage), so the model and the file can name LEVEL and the sends without
+// the DSP headers (X04's type flip: the model folds today's levels and sends into these).
+#include <stdint.h>
+
+namespace engines {
+namespace colour {
+
+// Append-only, as every parameter table.
+enum Param : uint8_t { FILTER, RESO, ENV, DRIVE, LEVEL, PAN, REVERB, DELAY, ENV_DECAY, BITS, RATE, kParams };
+
+}  // namespace colour
+}  // namespace engines
+
+#endif

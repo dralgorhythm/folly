@@ -1,0 +1,103 @@
+#ifndef __AUDIO_ENGINE_LANES_H
+#define __AUDIO_ENGINE_LANES_H
+
+// The instrument's side of C3 (engines/Engine.h): each lane bound to the engine its sound names, through the registry, with its voices drawn
+// from the one shared pool (audio/VoicePool.h) and the shared COLOUR stage after the lane's voice sum. X04 #138, phase 2.
+//
+// Per lane: the engine row, a compiled base patch (rebuilt when the sound's generation moves), COLOUR's patch and state, the lane's ModIn, and
+// the voices it holds (at most the sound's VOICES; the oldest goes first, a released one before a held one). A note with locks gets a patch of
+// its own from a pool of cap::kVoices, owned by the voice that started with it and freed with that voice; each patch carries the generation it
+// was built from (P11 #235 fills them a step ahead). render() calls the engine once per distinct patch, so voices sharing a patch render together.
+//
+// The caller splits the block at event offsets (C3: segments of 1..16 samples) and calls start/release/render in time order. Audio interrupt
+// only; never allocates after init.
+#include <stdint.h>
+
+#include "audio/VoicePool.h"
+#include "core/Capacity.h"
+#include "engines/Colour.h"
+#include "engines/Engine.h"
+
+namespace app { class SampleLib; }
+
+namespace audio {
+
+class EngineLanes {
+   public:
+    static constexpr int kSeg = 16;               // the contract's longest segment
+    static constexpr int32_t kNoVoice = -1;
+
+    // `pool`: the shared voices (the instrument's). Arenas for engines that ask for one are taken here, sized to the largest registered engine's.
+    void init(float sampleRate, VoicePool* pool, const SharedTables* tables, const app::SampleLib* samples);
+
+    // The sound a lane plays: its engine id (an id this build lacks, or kNoUnit, plays silent), its values (the engine's own, by ParamDef index)
+    // and COLOUR's, its VOICES, and the generation of those values. A changed engine lets go of the old one's voices at once (their state means
+    // nothing to the new engine); a changed generation recompiles the base patch and COLOUR. Voices keep the patch they started with.
+    void bind(int lane, core::UnitId engine, const int16_t* values, const int16_t* colour, int voices, uint32_t gen);
+    // The same with the row given (the id is the row's): for an engine not in the registry, as the tests' fake ones are.
+    void bind(int lane, const engines::EngineDesc* d, const int16_t* values, const int16_t* colour, int voices, uint32_t gen);
+    const engines::EngineDesc* engine(int lane) const { return lanes_[lane].d; }
+
+    // A note on `lane`. `locked`: the values with this note's locks laid over (nullptr: the base patch). Returns a handle for release(), or
+    // kNoVoice when the lane is silent or no voice could be had.
+    int32_t start(int lane, const core::NoteEvent& ev, const int16_t* locked = nullptr);
+    void release(int lane, int32_t handle);     // a handle whose voice was taken since does nothing
+    void releaseAll(int lane);                  // every held voice of the lane goes to its release
+    void stopAll(int lane);                     // every voice back to the pool now (a new project, a changed engine)
+
+    // Adds n samples (1..kSeg) of the lane, after COLOUR, into l and r. A lane with no voice and a quiet COLOUR costs a test and returns.
+    void render(int lane, float* l, float* r, int n);
+
+    void setMod(int lane, const engines::ModIn& m) { lanes_[lane].mod = m; }
+    int sounding(int lane) const;               // voices the lane holds
+    bool busy(int lane) const;                  // a voice, a steal fade or COLOUR's tail still sounds
+    float cost(int lane) const;                 // voice units now: the engine's cost per sounding voice, plus COLOUR (governor and meter)
+    float sendReverb(int lane) const { return lanes_[lane].cp.sendReverb; }   // COLOUR's sends (design L7): what the lane gives the shared effects
+    float sendDelay(int lane) const { return lanes_[lane].cp.sendDelay; }
+    void shed(int lane, uint16_t engineMask, uint16_t colourMask);   // the governor's rungs; held until the next shed() (recompiles re-apply them)
+
+   private:
+    struct alignas(16) PatchBuf { unsigned char b[cap::kPatchBytes]; };
+    struct Locked { PatchBuf p; int8_t lane = -1; uint32_t gen = 0; };
+    struct Slot { void* v = nullptr; int8_t patch = -1; bool held = false; uint32_t order = 0; };   // patch: -1 the base, else a Locked index
+
+    struct Lane final : VoiceClient {
+        EngineLanes* host = nullptr;
+        int index = 0;
+        const engines::EngineDesc* d = nullptr;
+        core::UnitId id = core::kNoUnit;
+        uint32_t gen = 0;
+        bool compiled = false;
+        int cap = 1;
+        PatchBuf base;
+        engines::colour::Patch cp{};
+        engines::colour::State cs{};
+        engines::ModIn mod{};
+        engines::HitCtx ctx{};
+        void* arena = nullptr;
+        const int16_t* values = nullptr;          // the sound's, in the project (stable: a shed recompiles from them)
+        const int16_t* colourValues = nullptr;
+        uint16_t shedEngine = 0, shedColour = 0;
+        Slot slots[cap::kVoices];
+        Kind voiceKind() const override { return kEngine; }
+        bool voiceHeld(const void* voice) const override;
+        void fadeVoice(void* voice, float* l, float* r, int frames) override;
+        void voiceTaken(int slot) override { host->drop(index, slot, false); }
+    };
+
+    const void* patchOf(const Lane& L, const Slot& s) const { return s.patch < 0 ? L.base.b : locked_[s.patch].p.b; }
+    void compile(Lane& L);
+    void drop(int lane, int slot, bool giveBack);
+    int freeLocked() const;
+    void renderVoices(Lane& L, float* l, float* r, int n);
+
+    float sr_ = 44100.0f;
+    VoicePool* pool_ = nullptr;
+    uint32_t order_ = 0;
+    Lane lanes_[cap::kLanes];
+    Locked locked_[cap::kVoices];
+};
+
+}  // namespace audio
+
+#endif

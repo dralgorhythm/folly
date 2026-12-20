@@ -9,8 +9,8 @@ namespace app {
 
 struct SlotInfo {
     char name[16];
-    uint8_t usedPatterns;
-    uint8_t songs;          // songs with at least one row
+    uint8_t usedPatterns;   // Grounds with a step on
+    uint8_t songs;          // 0: songs went with the SONG key (L11); kept so the PROJECT list's layout holds until X05 redraws it
     uint16_t bpm;
 };
 

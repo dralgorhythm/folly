@@ -7,7 +7,7 @@
 #include "app/Model.h"
 #include "app/SampleLib.h"
 #include "app/Sequencer.h"
-#include "app/Ui.h"
+#include "app/Transport.h"
 #include "audio/AudioRenderer.h"
 #include "audio/PatchMap.h"
 #include "audio/Resolver.h"
@@ -256,9 +256,10 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     Sampler audition_;
     Patch base_[app::kSounds];       // the part's own patch (its pages, the degrade bypasses), as its unlocked voices have it
     Patch scratch_;
-    app::Part locked_;               // makeLocked's resolved part
+    sounds::Table locked_;           // makeLocked's resolved sound
     VoiceState voices_[app::kSounds][CathodePart::kVoices];
-    uint8_t type_[app::kSounds];
+    core::UnitId type_[app::kSounds];   // the engine each sound's voices were started on (kTypeUnset: not yet)
+    static constexpr core::UnitId kTypeUnset = 0xFFFF;
     uint8_t engineVoices_[app::kSounds] = {};
     Note notes_[app::kSounds][kNotes];
     uint32_t noteOrder_ = 0;

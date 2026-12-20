@@ -2,6 +2,7 @@
 
 #include "app/Fmt.h"
 #include "app/Panel.h"
+#include "audio/Sounds.h"
 
 namespace app {
 
@@ -110,25 +111,25 @@ void BrowseMode::load() {
         const int pi = p_.curSound();
         if (!presetLoad(it)) { p_.say("PRESET FILE CANNOT BE READ"); return; }   // from the card: nothing has changed
         Str<40> lab;
-        lab.add("PRESET ON PART ").add(kPartName[pi]);
+        lab.add("PRESET ON LANE ").num(pi + 1);
         FxSettings nf = pj.fx;
         applyPresetFx(nf, pi, it);         // worked out outside the hold: the audio is held only for the copy
-        p_.undoStack().partPages(lab.c_str(), pi, pj.parts[pi], p_.loaded_[pi], pj.fx, nf);
+        p_.undoStack().soundPages(lab.c_str(), pi, pj.sounds[pi], p_.loaded_[pi], pj.fx, nf);
         {   // the sends and the amp change together (the audio reads them every block)
             const AudioHold hold(p_.engine());
             pj.fx = nf;
         }
-        applyPresetIndex(pj.parts[pi].pages, it);
+        applyPresetIndex(audio::sounds::pagesOf(pj.sounds[pi]), it);
         bool trimmed = false;
         if (presetVoices(it) > 0) {
-            pj.parts[pi].voices = (uint8_t)presetVoices(it);   // the voices the preset was made for, as many as it and its effects fit in the CPU budget
+            pj.sounds[pi].voices = (uint8_t)presetVoices(it);   // the voices the preset was made for, as many as it and its effects fit in the CPU budget
             trimmed = fitVoicesToBudget(pj, pi) < presetVoices(it);
         }
-        pj.parts[pi].preset = (int16_t)it;
+        pj.sounds[pi].preset = (int16_t)it;
         p_.loaded_[pi] = (int16_t)it;
         p_.engine().wavesChanged();   // a bank it plays is loaded now, not at the next sweep
-        t.add(presetName(it)).add(" > PART ").add(kPartName[pi]);
-        if (trimmed) t.add(GLYPH_DOT "VOICES ").num(pj.parts[pi].voices).add(" (THE EFFECTS NEED CPU)");
+        t.add(presetName(it)).add(" > LANE ").num(pi + 1);
+        if (trimmed) t.add(GLYPH_DOT "VOICES ").num(pj.sounds[pi].voices).add(" (THE EFFECTS NEED CPU)");
         t.add(GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
     }
     p_.say(t.c_str());
@@ -168,25 +169,20 @@ bool BrowseMode::apply(const Bind& bd, int d) {
             return true;
         case Instrument: {
             const int pi = p_.curSound();
-            const uint8_t to = d > 0 ? PT_SAMPLER : PT_CATHODE, from = pj.parts[pi].type;
-            if (to == from) return true;
-            const char* toName = to == PT_SAMPLER ? "SAMPLER" : "SYNTH";
+            const bool to = d > 0;
+            if (to == p_.isSamplerPart(pi)) return true;
+            const char* toName = to ? "SAMPLER" : "SYNTH";
             if (!p_.ps.shift) {
                 Text t;
-                t.add("HOLD SHIFT AND TURN T4 TO MAKE PART ").add(kPartName[pi]).add(" A ").add(toName);
+                t.add("HOLD SHIFT AND TURN T4 TO MAKE LANE ").num(pi + 1).add(" A ").add(toName);
                 p_.say(t.c_str());
                 return true;
             }
-            Str<40> l;
-            l.add("PART ").add(kPartName[pi]).add(" MADE A ").add(toName);
-            p_.undoStack().partType(l.c_str(), pi, from, pj.parts[pi].voices, p_.loaded_[pi]);
-            pj.parts[pi].type = to;
-            if (to == PT_CATHODE && pj.parts[pi].voices > 5) pj.parts[pi].voices = 5;
-            if (to == PT_SAMPLER) p_.loaded_[pi] = -1;
+            p_.switchEngine(pi, to);   // (the sound at the new engine's defaults; one undo brings the old one back)
             open();
             p_.ensurePage();
             Text t;
-            t.add("PART ").add(kPartName[pi]).add(" IS NOW A ").add(toName).add(GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
+            t.add("LANE ").num(pi + 1).add(" IS NOW A ").add(toName).add(GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
             p_.say(t.c_str());
             return true;
         }

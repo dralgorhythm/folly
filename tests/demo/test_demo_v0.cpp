@@ -36,14 +36,17 @@ constexpr double kRate = 44100;
 constexpr int kBlock = 32, kBars = 32;
 constexpr int kFillBar = 14;                       // bar 15, counted from 0
 
-// The song once through from PLAY on the SONG screen (Ui::start), FILL held for `fillBar` (-1: never).
+// The song once through, FILL held for `fillBar` (-1: never). Songs went with the SONG key (L11), so the song's rows are played as a performer
+// does: each pass of a Ground queues the next row's (today's builder still writes the rows: legacy::makeDemoV0), and the last pass stops.
 static std::vector<Hit> play(Project& pj, int fillBar, double barSamples, bool& stopped) {
+    static legacy::Project old;
+    legacy::makeDemoV0(old);
+    const legacy::Song& so = old.songs[0];
     Transport tp;
-    const Song& so = pj.songs[0];
-    tp.songPlaying = 1;
+    int row = 0, rep = so.rows[0].rep, lastStep = -1;
     tp.pat = so.rows[0].pat;
-    tp.playRow = 0;
-    tp.repLeft = so.rows[0].rep;
+    const auto queue = [&]() { tp.nextPat = (int8_t)(rep > 1 || row + 1 >= so.nRows ? -1 : so.rows[row + 1].pat); };
+    queue();
     tp.playing = 1;
     tp.playGen = 1;
     Collect c;
@@ -58,6 +61,13 @@ static std::vector<Hit> play(Project& pj, int fillBar, double barSamples, bool& 
         tp.fill = bar == fillBar;
         c.base = at;
         seq->process(kBlock, 0);
+        if (tp.pstep < lastStep) {   // a pass ended: the next row, or the end
+            if (rep > 1) --rep;
+            else if (++row >= so.nRows) tp.playing = 0;
+            else rep = so.rows[row].rep;
+            queue();
+        }
+        lastStep = tp.pstep;
     }
     stopped = !tp.playing;
     return c.hits;

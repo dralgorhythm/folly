@@ -140,9 +140,9 @@ static void voicesComeBack() {
 
 int main() {
     tables.build();
-    static app::Part part;
+    static app::Sound part;
     memset(&part, 0, sizeof part);
-    app::defaultSynthPages(part.pages);
+    app::defaultSynthPages(audio::sounds::pagesOf(part));
     audio::Patch patch;
     audio::makePatch(part, nullptr, 0, 0, patch);
     lean::makeParams(patch, tables, prm);

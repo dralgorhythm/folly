@@ -32,6 +32,7 @@ class FxMode final : public ModeController {
     void announce();
     void lockView();
     bool sendUsedElsewhere(int e) const;
+    int lockKey(int arg) const;   // the knob's key in the Ground's lock pool (-1: it does not lock)
     void reset();
 
     Panel& p_;

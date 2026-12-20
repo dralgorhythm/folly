@@ -8,8 +8,10 @@
 #include "app/Model.h"
 #include "app/Params.h"
 #include "app/Theory.h"
+#include "engines/Registry.h"
 
 namespace app {
+namespace legacy {
 
 void makeNewProject(Project& pj) {
     makeDefaultProject(pj);
@@ -451,6 +453,49 @@ const char* factoryProjectName(int i) { return kFactoryNames[i]; }
 
 void makeDemoV0(Project& pj) { demoV0(pj); }
 
+// The cutover's exact scene (X04 #138): DEMO's sounds and rhythms on pattern 0 with one lane per part (lane i plays part i; lanes 8 to 10
+// empty and muted), every level at 127, and a chord, a strum, a tap, dice, a cutoff lock, a send lock, a sample lock, sends, an amp, a
+// chorus send and a sliced sampler lane (its slices: tests/audio, exact-v10). It renders bit-identically before and after the type flip.
+void makeExactScene(Project& pj) {
+    makeDefaultProject(pj);
+    pj.parts[3] = pj.parts[0];
+    pj.parts[4] = pj.parts[1];
+    pj.parts[5] = pj.parts[2];
+    pj.parts[6] = pj.parts[2];
+    pj.parts[3].pages[PG_FLT1][1] = 70;   // (so a copy does not sound like its source)
+    for (Part& p : pj.parts) p.level = 127;
+    const Pattern demo = pj.patterns[0];
+    Pattern& pt = pj.patterns[0];
+    static const int8_t kFrom[kLanes] = {0, 3, 7, 1, 4, 8, 9, -1, -1, -1};   // DEMO's lane each lane takes
+    for (int i = 0; i < kLanes; ++i) {
+        Lane& l = pt.lanes[i];
+        l = demo.lanes[kFrom[i] < 0 ? 0 : kFrom[i]];
+        if (kFrom[i] < 0) { emptyLane(l); l.mute = 1; l.part = 0; }
+        else l.part = (uint8_t)i;
+        l.level = 127;
+    }
+    pt.lanes[0].st[0].chord = 3;
+    pt.lanes[0].st[0].inv = 1;
+    pt.lanes[0].st[4].chord = 2;
+    pt.lanes[0].st[4].strum = 30;
+    pt.lanes[0].st[4].vel = 70;
+    pt.lanes[0].st[2].ov = 1;
+    for (int j = 0; j < kMaxSteps; ++j) {
+        pt.lanes[1].st[j].setLock(lockKey(PG_FLT1, 1), (int16_t)(20 + 5 * (j % 8)));
+        pt.lanes[3].st[j].setLock(lockKey(PG_FXSEND, 1), 110);
+        if (j % 2) pt.lanes[4].st[j].prob = 60;
+        pt.lanes[6].st[j].setLock(lockKey(PG_SLC, SLC_SLICE), (int16_t)(j % 4));
+    }
+    pt.lanes[2].st[8].setLock(lockKey(PG_SMP, 0), 4);
+    pt.lanes[6].smpParam(PG_SLC, SLC_MODE) = SLICE_STEP;
+    pj.fx.send[0][1] = 60;   // part A to the reverb
+    pj.fx.send[2][0] = 50;   // the drums to the delay
+    pj.fx.send[4][2] = 40;   // part E to the chorus
+    pj.fx.amp[1][0] = 2;     // part B through an amp
+    pj.fx.amp[1][1] = 90;
+    refreshIdleParts(pj);
+}
+
 void makeFactoryProject(int i, Project& pj) {
     switch (i) {
         case 1: makeTechno(pj); break;
@@ -458,5 +503,26 @@ void makeFactoryProject(int i, Project& pj) {
         default: makeDefaultProject(pj); strcpy(pj.name, kFactoryNames[0]); break;
     }
 }
+
+}  // namespace legacy
+
+// The builders on the v10 model: today's, through the cutover's bridge (v10::fromLegacy) until X06 regenerates the content. The legacy project
+// is on the heap for the moment it takes (the SDRAM heap on the board; never from the audio interrupt).
+namespace {
+template <class Build> void throughLegacy(Project& pj, Build build) {
+    legacy::Project* old = new legacy::Project;
+    build(*old);
+    v10::fromLegacy(*old, pj, engines::paramsOf);
+    delete old;
+}
+}  // namespace
+
+const char* factoryProjectName(int i) { return legacy::factoryProjectName(i); }
+void makeFactoryProject(int i, Project& pj) { throughLegacy(pj, [i](legacy::Project& o) { legacy::makeFactoryProject(i, o); }); }
+void makeDefaultProject(Project& pj) { throughLegacy(pj, [](legacy::Project& o) { legacy::makeDefaultProject(o); }); }
+void makeNewProject(Project& pj) { throughLegacy(pj, [](legacy::Project& o) { legacy::makeNewProject(o); }); }
+void makeDemoV0(Project& pj) { throughLegacy(pj, [](legacy::Project& o) { legacy::makeDemoV0(o); }); }
+void makeStressProject(Project& pj) { throughLegacy(pj, [](legacy::Project& o) { legacy::makeStressProject(o); }); }
+void makeExactScene(Project& pj) { throughLegacy(pj, [](legacy::Project& o) { legacy::makeExactScene(o); }); }
 
 }  // namespace app

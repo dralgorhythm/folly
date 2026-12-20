@@ -3,7 +3,7 @@
 #include "app/modes/StepMode.h"
 
 // The tracker: STEP's third view. It is a second way into the same steps, so nothing here is new data: the row is a place on screen, the step it stands for is row % lane length,
-// and an edit is an edit of Step, as the other two views make it. StepMode::key and Ui only call in here at the few places a key or a knob behaves differently. docs/TRACKER.md says why it is as it is.
+// and an edit is an edit of the step (StepCore and its locks), as the other two views make it. StepMode::key and Ui only call in here at the few places a key or a knob behaves differently. docs/TRACKER.md says why it is as it is.
 namespace app {
 
 
@@ -11,8 +11,7 @@ constexpr int kNoteLimit = lim::kNote.hi;   // a step's note against the lane's 
 static_assert(lim::kNote.lo == -lim::kNote.hi, "the tracker's note limit is symmetric");
 
 int StepMode::note() const {
-    const Lane& l = p_.lane();
-    return trig(l, p_.ps.cursor, false) ? l.st[p_.ps.cursor].note : last_[p_.ps.sel];
+    return stepPlays(p_.pattern(), p_.ps.sel, p_.ps.cursor, false) ? p_.step(p_.ps.sel, p_.ps.cursor).note : last_[p_.ps.sel];
 }
 
 void StepMode::sample(Text& name, Text& folder, bool& pending) const {
@@ -33,10 +32,10 @@ void StepMode::fix() {
         if (p_.ps.held.tracker) p_.ps.held.off();   // (elsewhere its key would tap a step on letting go)
         return;
     }
-    const Lane& l = p_.lane();
+    const LaneHead& l = p_.lane();
     const int rows = p_.trackerRows();
     if (row_ >= rows) row_ = rows > 0 ? rows - 1 : 0;
-    p_.ps.cursor = l.n ? row_ % l.n : 0;
+    p_.ps.cursor = l.len ? row_ % l.len : 0;
     p_.ps.stepPage = p_.ps.cursor / 8;   // (the other two views come back on this step)
     if (pop_ && (popRow_ != row_ || popLane_ != p_.ps.sel || popPat_ != p_.transport().pat)) close();   // it closes when you move on
     if (p_.ps.held.on && (p_.ps.held.idx != p_.ps.cursor || (p_.ps.held.tracker && p_.ps.held.i != p_.ps.sel))) p_.ps.held.off();      // a key held on a cell that has gone (a pattern switched under it)
@@ -50,8 +49,8 @@ void StepMode::close() {
 }
 
 void StepMode::enter() {
-    const Lane& l = p_.lane();
-    if (!l.n || row_ % l.n != p_.ps.cursor) row_ = p_.ps.cursor;
+    const LaneHead& l = p_.lane();
+    if (!l.len || row_ % l.len != p_.ps.cursor) row_ = p_.ps.cursor;
     fix();
 }
 
@@ -65,20 +64,19 @@ void StepMode::open() {
 
 // One undo for a run of edits: as long as the popover stays open on this step, undo goes back to before the first of them.
 void StepMode::snap(const char* label, bool fresh) {
-    p_.undoStack().stepSnap(label, p_.transport().pat, p_.ps.sel, p_.ps.cursor, p_.lane().st[p_.ps.cursor], fresh);
+    p_.undoStack().stepSnap(label, p_.transport().pat, p_.ps.sel, p_.ps.cursor, p_.pattern(), fresh);
 }
 
-// Every edit starts here: an empty step gets the lane's last note and is switched on, the way a tap switches it (Step.ov), over a rhythm or not.
-Step& StepMode::begin() {
-    Lane& l = p_.lane();
-    Step& st = l.st[p_.ps.cursor];
+// Every edit starts here: an empty step gets the lane's last note and is switched on, the way a tap switches it (kStepOn), over a rhythm or not.
+StepCore& StepMode::begin() {
+    StepCore& st = p_.step(p_.ps.sel, p_.ps.cursor);
     Str<40> lab;
     lab.add("EDIT OF STEP ").num(p_.ps.cursor + 1);
     snap(lab.c_str(), !run_);
     run_ = true;
-    if (!trig(l, p_.ps.cursor, false)) {
+    if (!stepPlays(p_.pattern(), p_.ps.sel, p_.ps.cursor, false)) {
         st.note = last_[p_.ps.sel];     // first: the sequencer may read the step as soon as it is on
-        st.ov = !st.ov;
+        st.flags ^= kStepOn;
     }
     open();
     stop_ = 0;
@@ -95,7 +93,7 @@ static int nextInScale(const Project& pj, int root, int note, int dir) {
 
 // `d`: semitones (with IN SCALE, notes of the scale), or with `octave` octaves. An octave that would leave the limit stays where it is: stopping at the limit would change the note.
 void StepMode::move(int d, bool octave) {
-    Step& st = begin();
+    StepCore& st = begin();
     const int root = p_.lane().root, dir = signOf(d);
     int n = st.note;
     if (octave) {
@@ -149,19 +147,18 @@ void StepMode::okUp() {
     if (!tap) return;
     p_.settle();
     if (!trackerOn()) return;
-    Lane& l = p_.lane();
-    if (!trig(l, p_.ps.cursor, false)) { begin(); return; }
+    if (!stepPlays(p_.pattern(), p_.ps.sel, p_.ps.cursor, false)) { begin(); return; }
     if (pop_) { close(); return; }
-    last_[p_.ps.sel] = l.st[p_.ps.cursor].note;   // a note you have looked at is the next one to enter
+    last_[p_.ps.sel] = p_.step(p_.ps.sel, p_.ps.cursor).note;   // a note you have looked at is the next one to enter
     open();
 }
 
 // CLEAR takes the step away, all of it: a note put here later starts clean.
 void StepMode::clear() {
-    Lane& l = p_.lane();
-    Step& st = l.st[p_.ps.cursor];
+    const LaneHead& l = p_.lane();
+    StepCore& st = p_.step(p_.ps.sel, p_.ps.cursor);
     Text t;
-    if (!trig(l, p_.ps.cursor, false)) {
+    if (!stepPlays(p_.pattern(), p_.ps.sel, p_.ps.cursor, false)) {
         t.add("STEP ").num(p_.ps.cursor + 1).add(" IS EMPTY");
         p_.say(t.c_str());
         return;
@@ -169,13 +166,15 @@ void StepMode::clear() {
     Str<40> lab;
     lab.add("STEP ").num(p_.ps.cursor + 1).add(" REMOVED");
     snap(lab.c_str(), true);
-    st.ov = !st.ov;
-    st.nLocks = 0;
-    st.note = 0;
-    st.vel = 100;
-    st.gate = l.gate;
-    st.prob = 100;
-    st.chord = st.inv = st.spread = st.strum = 0;
+    {
+        const AudioHold hold(p_.engine());   // (its locks, the extras with them: the pool shifts under the sequencer)
+        st.flags ^= kStepOn;
+        st.note = 0;
+        st.vel = 100;
+        st.gate = l.gate;
+        st.prob = 100;
+        clearLocks(p_.pattern(), stepPos(p_.ps.sel, p_.ps.cursor));
+    }
     close();
     t.add("STEP ").num(p_.ps.cursor + 1).add(" REMOVED" GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
     p_.say(t.c_str());
