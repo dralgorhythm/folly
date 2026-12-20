@@ -53,7 +53,7 @@ set_target_properties(drumboy_hr PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CUR
 
 # The null test: the host's render_song, compiled to WebAssembly and run in Node against the repo's files (web/check_web.sh compares its WAV with the native one).
 set(PRESETS ${ROOT}/content)
-add_executable(render_song_wasm ${ROOT}/tests/app/render_song.cpp ${FW_APP} ${FW_AUDIO} ${FW_KERNELS})
+add_executable(render_song_wasm ${ROOT}/tests/app/render_song.cpp ${FW_APP} ${FW_AUDIO} ${FW_KERNELS} ${FW}/src/gfx/Canvas.cpp ${FW}/src/gfx/fonts/Fonts.cpp)   # (the world faces the sequencer links draw on the Canvas)
 target_include_directories(render_song_wasm PRIVATE ${FW}/src)
 target_link_libraries(render_song_wasm PRIVATE fw_dsp)
 target_compile_definitions(render_song_wasm PRIVATE
