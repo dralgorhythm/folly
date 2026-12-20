@@ -418,6 +418,10 @@ add_executable(fx_models fx/fx_models.cpp)   # the model registries against test
 target_include_directories(fx_models PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src "${FORK_DSP}/include")
 target_compile_definitions(fx_models PRIVATE DBOY_IDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/core/ids")
 add_test(NAME fx_models COMMAND fx_models)
+add_executable(comp_step fx/comp_step.cpp)   # FIREFORK B15: the compressor's stepped gain computer against K = 1, every path
+target_compile_options(comp_step PRIVATE -fsingle-precision-constant)
+target_link_libraries(comp_step PRIVATE fw_dsp_float)
+add_test(NAME comp_step COMMAND comp_step)
 add_test(NAME fx_render_plate COMMAND fx_cost --check 0 1)   # the other reverb models (fx/FxReverb.h kReverbModels)
 add_test(NAME fx_render_room COMMAND fx_cost --check 0 2)
 add_executable(fx_switch fx/fx_switch.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # model changes under sound: no click, no stale tail
