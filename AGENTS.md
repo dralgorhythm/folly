@@ -126,6 +126,8 @@ redesign roadmap") holds the map and hands out turns; the issue names the hot fi
   (`tools/gen_web_state`).
 - **A ledger row in conflict** takes main's value plus your own delta, and your manifest line
   names both.
+- **A one-off ledger raise** (a growth waiver, a looser floor) needs a note to the integrator
+  before the PR goes up; the integrator restores the budget after it lands.
 
 ## How we work (the house style)
 
