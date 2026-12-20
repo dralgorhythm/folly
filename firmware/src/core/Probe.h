@@ -21,6 +21,7 @@ enum class ProbeKind : uint8_t {
     VoiceSteal,     // a = lane that lost the voice
     GovernorRung,   // a = new rung
     InputOverflow,  // a = events dropped
+    Landing,        // a = core::LandKind, b = its target (a lane), c = the low byte of its value (core/Landing.h)
 };
 enum class Why : uint8_t { Muted, CardMask, BelowEnergy, Probability, Condition, Combine, VoiceCap, QueueFull };
 
