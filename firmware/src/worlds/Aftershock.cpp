@@ -170,7 +170,7 @@ const WorldDesc kDesc = {
     {"FIRST", "SECOND", "TAIL"},
     {"TENSION", "PHASE", "SPREAD"},
     sizeof(State),
-    reset, tick, draw,
+    reset, tick, draw, nullptr,
 };
 
 const WorldPreset kPreset[kPresets] = {

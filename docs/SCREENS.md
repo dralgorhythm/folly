@@ -6,7 +6,7 @@ Do not edit by hand. The rule (design section 11): one key opens one page, the k
 | Key (printed cap) | Page | Faces, synth lane | Faces, sampler lane | Face one is played | Built |
 |---|---|---|---|---|---|
 | L | HOME | HOME | HOME | yes | yes |
-| OSC 1 | WORLD | WORLD | WORLD | yes | not yet |
+| OSC 1 | WORLD | WORLD A, WORLD B | WORLD A, WORLD B | yes | yes |
 | OSC 2 | SOURCE | SOURCE | SOURCE | yes | not yet |
 | SUB | STEP | STEPS, TRACKER, CHORD | STEPS, TRACKER, SAMPLES | yes | yes |
 | FLT 1 | EXCITE | by engine, below | by engine, below | yes | yes |
@@ -40,4 +40,4 @@ sampler has no row yet, so its faces are a table in Views.cpp.
 | STRING | EXCITE | BODY | COLOUR, COLOUR+ |
 | PRISM | OSC | FILTER, AMP | COLOUR, LFO, COLOUR+ |
 
-Screens: 32. Deepest key: 3 faces (soft ceiling 3).
+Screens: 34. Deepest key: 3 faces (soft ceiling 3).
