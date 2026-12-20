@@ -11,11 +11,7 @@ void MixerMode::bindings(Bind b[8]) const {
     setBind(b, 7, BD::Master);
 }
 
-// the MIXER key again goes back (one key, one place: design §11.2); from another mode it opens the mixer (Panel::pressKey)
-bool MixerMode::key(Key k) {
-    if (k != Key::Mixer) return false;
-    p_.goBack();
-    return true;
-}
+// MIX's key again goes home: the panel map's rule (Ui::openPlace), so MIX has no keys of its own
+bool MixerMode::key(Key) { return false; }
 
 }  // namespace app

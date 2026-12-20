@@ -5,9 +5,9 @@
 
 namespace app {
 
-// FX: six views (SENDS, AMP, DELAY, ...), the FX key again cycles them. The view is its view-state; the part on screen (PanelState::part) is the panel's. With a step
+// FX: one list page of six views (SENDS, AMP, DELAY, ...); UP and DOWN pick the view and the knobs are its (design 11.2). The view is its view-state; the part on screen (PanelState::part) is the panel's. With a step
 // lock open only SENDS and AMP are on offer, and only for the lane's own part. The FX key opens FX from any mode, so that half stays in Ui::pressKey (it
-// calls entered()); in FX it is key() -> cycleView().
+// calls entered()); the FX key again goes home.
 class FxMode final : public ModeController {
    public:
     // this mode's own knobs (Bind::id): its vocabulary, read by nobody else. They start at B::Mode, past the shared tags (Binding.h)
@@ -22,7 +22,6 @@ class FxMode final : public ModeController {
     bool gap(const Bind& b, float& g) const override;
     float bar(const Bind& b) const override;
     bool key(Key k) override;
-    void cycleView() override;
 
     int view() const { return view_; }   // FxView
     void fix();                          // a lock on the FX screen is for its lane's part and the two views that can hold one (Panel::settle)

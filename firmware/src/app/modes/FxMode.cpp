@@ -128,7 +128,6 @@ float FxMode::bar(const Bind& bd) const {
 // FX has no lane work of its own: ADD, COPY, PASTE and OK do nothing here. UP and DOWN walk the views, CLEAR resets the one on show.
 bool FxMode::key(Key k) {
     switch (k) {
-        case Key::Spare: cycleView(); return true;
         case Key::Up: case Key::Down: {
             if (p_.ps.lockOn) view_ = view_ == FX_SENDS ? FX_AMP : FX_SENDS;   // a lock: only SENDS and AMP
             else view_ = clampi(view_ + (k == Key::Up ? -1 : 1), 0, FX_VIEWS - 1);
@@ -174,15 +173,6 @@ void FxMode::lockView() {
     if (view_ != FX_SENDS && view_ != FX_AMP) view_ = FX_SENDS;
 }
 
-void FxMode::cycleView() {
-    if (p_.ps.lockOn) {
-        view_ = view_ == FX_SENDS ? FX_AMP : FX_SENDS;
-        lockView();
-    } else {
-        view_ = (view_ + 1) % FX_VIEWS;
-    }
-    announce();
-}
 
 void FxMode::entered() {
     if (p_.ps.lockOn) lockView();

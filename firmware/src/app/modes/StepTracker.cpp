@@ -123,7 +123,7 @@ bool StepMode::trackerKey(Key k) {
         return true;
     }
     const bool rows = k == Key::Up || k == Key::Down, lanes = k == Key::Left || k == Key::Right;
-    if (!rows && !lanes) return false;
+    if (!rows && !(lanes && (okDown_ || p_.ps.shift))) return false;   // (the arrows alone are the faces; SHIFT + an arrow, or a layer key, picks the lane)
     const int dir = k == Key::Down || k == Key::Right ? 1 : -1;
     if (okDown_) {
         move(rows ? -dir : dir, rows);   // up is up an octave

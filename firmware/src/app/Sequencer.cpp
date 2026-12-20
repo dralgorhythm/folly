@@ -360,6 +360,18 @@ void Sequencer::landDue(core::Tick t, uint32_t place, bool all) {
     });
 }
 
+int Sequencer::locksAhead(int li, Lock* out) const {
+    const int len = laneLen(li);
+    if (len <= 0 || laneMuted(li) || laneSampler(li)) return 0;
+    const int i = tp_.pstep % len;   // the step step() reads next
+    if (!stepPlays(li, i, tp_.energy >= EN_LIFT)) return 0;   // (the last step line's Energy: a guess, as the step is)
+    Lock all[kLocksPerStep];
+    int ns = 0;
+    for (int k = 0, n = stepLocks(li, i, all); k < n; ++k)
+        if (!lockIsFx(all[k].key)) out[ns++] = all[k];
+    return ns;
+}
+
 void Sequencer::pushFxLocks(int li, int part, const Lock* locks, int n) {
     if (n <= 0 || count_ + 2 > kQueue) return;   // (the pair or neither: a set without its release would hold on)
     // it takes hold at this step and lets go where the next step starts (the tick clock swings it)

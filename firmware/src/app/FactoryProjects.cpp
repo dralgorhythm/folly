@@ -265,9 +265,9 @@ void makeTechno(Project& pj) {
     page(stab, PG_AMP)[2] = 0;
     page(stab, PG_AMP)[3] = 26;
     stab.send[DELAY] = 52;
-    stab.send[REVERB] = 34;
+    stab.send[REVERB] = 90;   // (34 on the HALL: the PLATE's shorter tail needs more send for the same level, Jordan 2026-12-20)
     Patch kit = drums();
-    kit.send[REVERB] = 10;
+    kit.send[REVERB] = 50;
     put(pj, 0, acid, 1, -21);              // -2.1 dB
     put(pj, {3, 4, 5, 6}, stab, 1, -102);  // -10.2 dB: lane 4 plays the stab; 5 to 7 hold silent copies of it
     put(pj, {1, 2, 7, 8, 9}, kit, 2, kDb100);
@@ -287,7 +287,7 @@ void makeTechno(Project& pj) {
         lock(g, 7, 12, smp(PG_SMP, 4), lastBars ? -5 : 0);
         if (lastBars) { lock(g, 7, 14, smp(PG_SMP, 4), 3); lock(g, 7, 15, smp(PG_SMP, 4), 7); }
         rhythm(g, 8, "....x.......x...");
-        send(g, 8, 12, REVERB, 70);
+        send(g, 8, 12, REVERB, 115);
         technoHats(g, 9, i > 0);
         if (i > 0) technoRim(g, 1);
         if (lastBars) rhythm(g, 2, "x...............");
