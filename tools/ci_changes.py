@@ -9,7 +9,7 @@ host     T1: every host golden suite. Runs on any change that is not docs-only; 
          further by path (a change in one file moves other areas' float renders).
 arm      T2: the ARM link and memory ratchet, when an input of the ARM binary changed.
 wasm     T3: the WASM build and web tests, when an input of the WASM binaries changed.
-browser  T4: the site and lessons in headless Chrome, when an input of the WASM binaries changed.
+browser  T4: the site in headless Chrome, when an input of the WASM binaries changed.
 *_key    the hash of that tier's inputs at HEAD (host_key too: main's batched runs skip T1 by it); a job that passes stores a marker under it,
          so a later push with the same inputs skips the tier (ci.yml, "pass markers"). ci.yml adds the runner
          image to every marker key, and pins emsdk and lists itself as an input, so a toolchain change reruns.
@@ -40,7 +40,7 @@ TIERS = {
              "!firmware/src/main.cpp", "!firmware/src/board.cpp", "firmware/dsp",
              "tests/CMakeLists.txt", "tests/app", "tests/midi", "tests/play", "content", "tools/prs.py"],
 }
-# The site and lessons run drumboy.wasm, so a change to anything it is built from reruns them too.
+# The site runs drumboy.wasm, so a change to anything it is built from reruns them too.
 TIERS["browser"] = list(TIERS["wasm"])
 # The kernel tests run in WASM against the host's goldens (tests/kernels.cmake); drumboy.wasm is not built from them, so not T4.
 TIERS["wasm"] += ["tests/kernels.cmake", "tests/core", "tests/worlds", "tests/engines"]

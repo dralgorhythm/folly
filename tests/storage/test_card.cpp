@@ -986,71 +986,6 @@ static void testTakes() {
     printf("  takes: a refused card keeps the take in memory and is not written\n");
 }
 
-// What the preset protocol does to the card: a preset that arrives whole is written, a cut leaves the old one or the new one, and a delete is all or nothing
-static void testPresetsOverMidi() {
-    baseCard();
-    CHECK(boot());
-    uint8_t oldFile[kPresetBodySize], body[kPresetBodySize];
-    CHECK(presetReadFile(100, oldFile));
-    PresetRecord r = preset("Over The Wire", 9);
-    r.id = 100;
-    encodePresetFile(r, body);
-    std::vector<uint8_t> base(sd::image(), sd::image() + (size_t)sd::sectors() * 512);
-    auto holds = [&](const uint8_t* want) { uint8_t now[kPresetBodySize]; return presetReadFile(100, now) && memcmp(now, want, sizeof now) == 0; };
-    long bad = 0, unclean = 0;
-    long runs = sweep(base, [&] { presetPutFile(body, sizeof body, 100, true); }, [&](long, int kind) {
-        if (kind != 1 && problems(false)) ++unclean;
-        if (!boot() || !(holds(oldFile) || holds(body))) ++bad;
-    });
-    printf("  presets over MIDI, replace: %ld cuts, %ld bad, %ld unclean\n", runs, bad, unclean);
-    CHECK(bad == 0 && unclean == 0);
-
-    PresetRecord n = preset("Brand New", 3);
-    n.id = 7000;
-    encodePresetFile(n, body);
-    bad = unclean = 0;
-    runs = sweep(base, [&] { presetPutFile(body, sizeof body, 7000, false); }, [&](long, int kind) {
-        if (kind != 1 && problems(false)) ++unclean;
-        if (!boot()) { ++bad; return; }
-        // whole or not there at all, and the same save goes through afterwards
-        uint8_t now[kPresetBodySize];
-        if (presetExists(7000) && (!presetReadFile(7000, now) || memcmp(now, body, sizeof now))) ++bad;
-        if (presetFiles() < 40) ++bad;
-        if (!presetExists(7000) && presetPutFile(body, sizeof body, 7000, false) != PresetPut::Ok) ++bad;
-    });
-    printf("  presets over MIDI, new: %ld cuts, %ld bad, %ld unclean\n", runs, bad, unclean);
-    CHECK(bad == 0 && unclean == 0);
-
-    CHECK(boot());
-    CHECK(presetPutFile(body, sizeof body, 7000, presetExists(7000)) == PresetPut::Ok);   // (the first write checks the whole card)
-    const long read0 = sd::stats.sectorsRead, written0 = sd::stats.sectorsWritten;
-    CHECK(presetPutFile(body, sizeof body, 7000, true) == PresetPut::Ok);
-    printf("  a replace: %ld sectors read, %ld written\n", sd::stats.sectorsRead - read0, sd::stats.sectorsWritten - written0);
-    CHECK(sd::stats.sectorsRead - read0 < 150 && sd::stats.sectorsWritten - written0 < 30);   // (the index opened for each piece: 214 and 37, and it grows with the square of the folder)
-    uint32_t nameCrc = presetCrc(reinterpret_cast<const uint8_t*>(oldFile + 12), kPresetNameMax + 2);
-    bad = unclean = 0;
-    runs = sweep(base, [&] { presetRemove(100, nameCrc); }, [&](long, int kind) {
-        if (kind != 1 && problems(false)) ++unclean;
-        if (!boot()) { ++bad; return; }
-        if (presetExists(100) && !holds(oldFile)) ++bad;   // there and whole, or gone
-    });
-    printf("  presets over MIDI, delete: %ld cuts, %ld bad, %ld unclean\n", runs, bad, unclean);
-    CHECK(bad == 0 && unclean == 0);
-
-    // a damaged card refuses it all, and is not touched
-    baseCard();
-    uint8_t* img = sd::image();
-    const uint32_t part = FatAudit::r32(img + 446 + 8);
-    const uint8_t* b = img + (size_t)part * 512;
-    const uint32_t fat1 = part + FatAudit::r16(b + 14), size = FatAudit::r32(b + 36);
-    for (uint32_t f = 0; f < 2; ++f) memcpy(img + (size_t)(fat1 + f * size) * 512 + 96, "\xff\xff\xff\x0f\x1a\0\0\0\x98\x35\0\0" "0011 Chorus Arp.PRS", 32);
-    std::vector<uint8_t> before(img, img + (size_t)sd::sectors() * 512);
-    CHECK(boot());
-    CHECK(presetPutFile(body, sizeof body, 7000, false) == PresetPut::WriteFailed);
-    CHECK(presetRemove(100, nameCrc) == PresetPut::WriteFailed || !presetExists(100));
-    CHECK(memcmp(before.data(), sd::image(), before.size()) == 0);
-}
-
 // World backdrops (V01): read at boot from CATHODE/BD/bdNNNNN.nbd into memory, in ascending id order, the bad ones skipped, nothing written,
 // at most cap::kBackdrops. Blocks of backdrop size taken from the heap are counted (the board's SDRAM never gives one back).
 static long gBigBlocks = 0;
@@ -1154,7 +1089,6 @@ void testCard() {
     testFolderTail();
     testSoak();
     testTakes();
-    testPresetsOverMidi();
     testPowerCuts();
     testDeleteCuts();
     testDeleteDamaged();

@@ -11,7 +11,6 @@
 #include "midi/MidiParser.h"
 #include "midi/MidiRouter.h"
 #include "midi/MidiTypes.h"
-#include "midi/SysexIn.h"
 
 using namespace midi;
 
@@ -237,80 +236,7 @@ static void testRouter() {
     CHECK(s.lastBend == 0.0f && s.lastWheel == 0.0f && s.lastPress == 0.0f && !r.sustainDown());
 }
 
-static void testSysexIn() {
-    SysexIn in;
-    uint8_t got[kSysexMax];
-    int n = 0;
-    const uint8_t ours[] = {0xF0, 0x7D, 0x4E, 0x50, 0x01, 0x02, 0x03, 0x06, 0xF7};
-    for (uint8_t b : ours) in.feed(b);
-    CHECK(in.take(got, n) && n == 9 && memcmp(got, ours, 9) == 0);
-    CHECK(!in.take(got, n));
-    // real time in the middle of it is not part of it
-    for (uint8_t b : ours) { in.feed(b); in.feed(0xF8); }
-    CHECK(in.take(got, n) && n == 9 && memcmp(got, ours, 9) == 0);
-    // somebody else's SysEx, and plain notes, are not ours
-    for (uint8_t b : {0xF0, 0x43, 0x10, 0x4C, 0x00, 0xF7, 0x90, 0x40, 0x7F}) in.feed((uint8_t)b);
-    CHECK(!in.take(got, n));
-    // cut off by a status byte, then whole
-    for (int i = 0; i < 5; ++i) in.feed(ours[i]);
-    in.feed(0x90);
-    for (uint8_t b : ours) in.feed(b);
-    CHECK(in.take(got, n) && n == 9);
-    CHECK(!in.take(got, n));
-    // two wait while the main loop is at the card; a third is counted, not mixed in
-    for (int k = 0; k < 3; ++k) for (uint8_t b : ours) in.feed(b);
-    CHECK(in.take(got, n) && in.take(got, n) && !in.take(got, n));
-    CHECK(in.cut() >= 2);
-    // too long for a slot
-    in.feed(0xF0); in.feed(0x7D); in.feed(0x4E); in.feed(0x50);
-    for (int i = 0; i < 400; ++i) in.feed(1);
-    in.feed(0xF7);
-    CHECK(!in.take(got, n));
-    for (uint8_t b : ours) in.feed(b);
-    CHECK(in.take(got, n) && n == 9);
-}
-
-static void testOutMerge() {
-    OutRing<1024> ring(0);
-    OutMerge<200> merge;
-    uint8_t b = 0;
-    const uint8_t sx[] = {0xF0, 1, 2, 3, 0xF7};
-    auto drain = [&](std::vector<uint8_t>& out) { while (merge.next(ring, b)) out.push_back(b); };
-    // what the ring holds goes first: a SysEx only starts on an empty ring, so it cannot land inside a note
-    ring.put(0x90, 60, 100);
-    ring.put(0x80, 60, 0);
-    CHECK(merge.next(ring, b) && b == 0x90);
-    CHECK(!merge.set(ring, sx, 5));
-    std::vector<uint8_t> out;
-    drain(out);
-    const std::vector<uint8_t> want = {60, 100, 0x80, 60, 0};
-    CHECK(out == want);
-    CHECK(merge.set(ring, sx, 5));
-    CHECK(!merge.set(ring, sx, 5));
-    out.clear();
-    drain(out);
-    CHECK(out.size() == 5 && out[0] == 0xF0 && out[4] == 0xF7);
-    CHECK(!merge.busy());
-    // the next message waits for the ring: notes get through between the messages of a long transfer
-    ring.put(0x90, 62, 100);
-    CHECK(!merge.set(ring, sx, 5));
-    out.clear();
-    drain(out);
-    CHECK(out.size() == 3 && merge.set(ring, sx, 5));
-    drain(out);
-    // a note queued during a SysEx does not get into it
-    CHECK(merge.set(ring, sx, 5));
-    CHECK(merge.next(ring, b) && b == 0xF0);
-    ring.put(0x90, 61, 100);
-    out.clear();
-    drain(out);
-    const std::vector<uint8_t> want2 = {1, 2, 3, 0xF7, 0x90, 61, 100};
-    CHECK(out == want2);
-}
-
 int main() {
-    testSysexIn();
-    testOutMerge();
     testParserBasics();
     testRunningStatus();
     testRealtimeInsideMessage();

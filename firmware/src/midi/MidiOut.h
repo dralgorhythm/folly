@@ -17,8 +17,6 @@ extern OutStats outStats;
 uint32_t outDropped();             // messages that did not fit
 
 void startOut();                                    // the transmitter on; call once, after the HAL is up and before the audio starts
-constexpr uint32_t kLongMax = 200;
-bool sendLong(const uint8_t* bytes, int n);         // one SysEx message, up to kLongMax (main loop); false: the last one is still going out, try again
 bool send(const uint8_t* bytes, int n);   // whole 3-byte channel messages, all or none (audio interrupt); false: not queued
 
 }  // namespace midi

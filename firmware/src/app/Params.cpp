@@ -461,47 +461,6 @@ static void indexFollows() {
 }
 
 bool presetLibraryOpen() { return gStorage && gList; }
-int presetFiles() { return gListN; }
-
-bool presetReadFile(int id, uint8_t out[kPresetBodySize]) {
-    const int k = gStorage ? listFind(id) : -1;
-    size_t n = 0;
-    return k >= 0 && gStorage->readFile(gList[k].file, out, kPresetBodySize, n) && n == (size_t)kPresetBodySize;
-}
-
-PresetPut presetPutFile(const uint8_t* body, size_t n, int id, bool replace) {
-    if (!presetLibraryOpen()) return PresetPut::NoCard;
-    if (id < kPresetIdMin) return PresetPut::BuiltIn;
-    PresetRecord rec;
-    if (parsePresetFile(body, n, rec) != PresetParse::Ok || rec.id != id) return PresetPut::BadPreset;
-    const int k = listFind(id);
-    if (k >= 0 && !replace) return PresetPut::InUse;
-    if (k < 0 && gListN >= gListCap) return PresetPut::Full;
-    char file[kPresetFileMax + 1];
-    if (k >= 0) strcpy(file, gList[k].file);   // (a replaced file keeps its name: the id in front is what names it)
-    else presetFileNameFor(id, rec.name, file);
-    if (k < 0 && gStorage->fileExists(file)) return PresetPut::InUse;
-    if (!gStorage->writeFile(file, body, n)) return PresetPut::WriteFailed;
-    listAdd(rec, file, true);
-    cacheDrop(id);
-    indexFollows();
-    return PresetPut::Ok;
-}
-
-PresetPut presetRemove(int id, uint32_t nameCrc) {
-    if (!presetLibraryOpen()) return PresetPut::NoCard;
-    if (id < kBasePresets) return PresetPut::BuiltIn;
-    const int k = listFind(id);
-    if (k < 0) return PresetPut::Missing;
-    if (presetCrc(reinterpret_cast<const uint8_t*>(gList[k].name), kPresetNameMax + 2) != nameCrc) return PresetPut::WrongName;
-    if (!gStorage->removeFile(gList[k].file)) return PresetPut::WriteFailed;
-    for (int i = k; i + 1 < gListN; ++i) gList[i] = gList[i + 1];
-    --gListN;
-    cacheDrop(id);
-    indexFollows();
-    return PresetPut::Ok;
-}
-
 PresetSave presetSave(PresetRecord& rec, int overwriteId, int& idOut) {
     if (!gStorage || !gList) return PresetSave::NoCard;
     if (!presetHeadOk(kPresetIdMin, rec.cat, rec.voices, rec.bank, rec.name)) return PresetSave::BadPreset;

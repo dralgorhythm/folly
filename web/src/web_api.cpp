@@ -511,8 +511,8 @@ EMSCRIPTEN_KEEPALIVE uint32_t wb_layer_leds(uint32_t ms) {
     return bits;
 }
 
-// What the Learn tab reads (web/www/learn.js): the firmware's own state, so a lesson moves on only when the panel really got there. The values and
-// their order are WebState.def's (engine-worker.js and learn.js read web-state.js, made from it); each is set here by its name.
+// The firmware's own state for the page and web/test. The values and their order are WebState.def's (engine-worker.js and web/test
+// read web-state.js, made from it); each is set here by its name.
 EMSCRIPTEN_KEEPALIVE void wb_state(int32_t* out) {
     Ui& ui = *W->ui;
     const Project& pj = *W->pj;

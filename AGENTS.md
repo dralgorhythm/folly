@@ -22,10 +22,15 @@ WAV/stems/MIDI export. Independent project; not made or supported by Randomwaves
 ## The invariant that shapes everything
 
 **One codebase, two targets.** The browser is the firmware minus the board, compiled
-to WASM — never a reimplementation. Param knowledge lives in C++ tables and is
-*generated* into `web/www/preset-schema.js` (the check fails if it drifts). When you
-add or change behaviour, it must hold on **both** targets. Prototype visual/logic
-ideas in the browser (seconds), then confirm on ARM.
+to WASM — never a reimplementation. When you add or change behaviour, it must hold on
+**both** targets. Prototype visual/logic ideas in the browser (seconds), then confirm on ARM.
+
+**The web build is a test and demo target, not a product surface.** The instrument is the
+device plus its SD card; a computer is only a file manager (the board has no data port).
+Every job's home is the table in `research/instrument-design.md` section 17: device, card,
+or repo script. A plan or PR that hands a job to "the web" or any off-device companion, or
+that ports an inherited page or feature forward, needs Jordan's explicit call as its own
+decision, never as the other half of a device decision. Inherited is not chosen.
 
 ## Non-negotiables (what "done" means)
 
