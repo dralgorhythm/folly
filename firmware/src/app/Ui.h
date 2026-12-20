@@ -45,6 +45,7 @@ class Ui : public Panel {
     void keyDown(Key k);
     void keyUp(Key k);
     void layerDown(int i);
+    void layerDown(int i, uint32_t block, uint16_t frame);   // as stamped in the key interrupt (S07): a lane key that plays plays on that sample
     void layerUp(int i);
     void turn(int encoder, int detents);
     void tick();                         // timers: the long press, transport events from the sequencer
@@ -128,6 +129,10 @@ class Ui : public Panel {
     int degradeLevel() const override { return autoDegrade_ ? status_.degradeLevel() : 0; }
 
    private:
+    static constexpr uint8_t kLiveVel = 100, kLiveAccent = 127;   // a lane key played on HOME: one velocity, the accent while FILL is held (L9)
+    uint32_t keyBlock_ = 0;   // the stamp of the lane key being handled (0: play at the next block's start)
+    uint16_t keyFrame_ = 0;
+    void playLane(int i);
     // ---- the binding table: what each knob does in this mode. Every mode has a controller (modes/) that answers for itself; the knobs several modes share
     // (ROOT, FOLDER, LENGTH, HITS) are the one switch left in Ui.cpp; the knobs that only turn a number are rows of a table (app/Binding.h, Bindings.cpp).
     ModeController& controller();

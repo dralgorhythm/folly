@@ -474,12 +474,50 @@ static void testChordsArpSequencer() {
     ok(r.seq->pending() == 0, "nothing left in the queue");
 }
 
+static void testLaneKeysPlay() {   // design L9 (U03 #158): on HOME a lane key plays its sound and selects; SHIFT selects silently
+    Rig r;
+    r.run(1);
+    const uint64_t t0 = r.seq->sampleClock();
+    const size_t n0 = r.rec.ons.size();
+    for (int i = 0; i < kLanes; ++i) { r.ui->layerDown(i, 7, (uint16_t)(3 * i)); r.ui->layerUp(i); }   // ten taps inside one block
+    r.run(1);
+    ok(r.rec.ons.size() == n0 + kLanes, "ten lane keys, ten notes: none dropped (" + std::to_string(r.rec.ons.size() - n0) + ")");
+    bool where = true, who = true, vel = true;
+    for (int i = 0; i < kLanes && n0 + i < r.rec.ons.size(); ++i) {
+        const Rec::On& o = r.rec.ons[n0 + i];
+        where = where && o.at == t0 + (uint64_t)(3 * i);
+        who = who && o.lane == i;
+        vel = vel && std::fabs(o.vel - 100 / 127.0f) < 1e-4f;
+    }
+    ok(where, "each plays on the sample it was pressed on, keeping the taps' spacing");
+    ok(who && vel, "each plays its own lane, at the one fixed velocity");
+    ok(r.ui->sel() == kLanes - 1, "and selects its lane");
+    r.tp.fill = 1;
+    r.tap(2);
+    r.run(1);
+    ok(r.rec.ons.back().lane == 2 && r.rec.ons.back().vel > 0.999f, "FILL held: the accent");
+    r.tp.fill = 0;
+    const size_t n1 = r.rec.ons.size();
+    r.ui->keyDown(Key::Shift); r.tap(5); r.ui->keyUp(Key::Shift);
+    r.run(1);
+    ok(r.rec.ons.size() == n1 && r.ui->sel() == 5, "SHIFT + lane key selects silently");
+    r.run(2000);
+    ok(r.seq->pending() == 0 && r.rec.offs.size() >= r.rec.ons.size() - n0 - 0, "every played note is let go (one step long, stopped or not)");
+    r.key(Key::Sub);   // STEP: lane keys edit steps there, they never play
+    const size_t n2 = r.rec.ons.size();
+    r.tap(0); r.run(1);
+    ok(r.rec.ons.size() == n2, "on STEP a lane key toggles a step and plays nothing");
+}
+
 static void testPatterns() {   // (the SONG screen is cut, L11)
     Rig r;
     ok(usedPatterns(*r.pj) == 4, "P1-P4 have content, P5-P16 start empty");
     r.turn(3, 20); ok(r.tp.pat == 15 && r.val(3) == "P16", "the PATTERN knob reaches P16 (stopped: at once)"); r.turn(3, -20);
+    r.ui->keyDown(Key::Shift); r.key(Key::Right); r.key(Key::Right); r.ui->keyUp(Key::Shift);
+    ok(r.tp.pat == 2, "SHIFT + right twice picks P3 (design L9: SHIFT + lane key selects silently)");
     r.ui->keyDown(Key::Shift); r.tap(2); r.ui->keyUp(Key::Shift);
-    ok(r.tp.pat == 2, "SHIFT + key 3 picks P3"); r.tap(4); ok(r.ui->sel() == 4 && r.tp.pat == 2, "key 5 alone still picks lane 5");
+    ok(r.ui->sel() == 2 && r.tp.pat == 2, "SHIFT + key 3 picks lane 3, not a pattern");
+    r.tap(4); ok(r.ui->sel() == 4 && r.tp.pat == 2, "key 5 alone picks lane 5");
     r.tp.pat = 0;
     // queued switch
     r.key(Key::Play); r.run(3 * 4);
@@ -4964,6 +5002,7 @@ int main() {
     testSampler();
     testChordsArpSequencer();
     testCounterDiceAndTicks();
+    testLaneKeysPlay();
     testPatterns();
     testUndoFillNav();
     testEmptyPattern();

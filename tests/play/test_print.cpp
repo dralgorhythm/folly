@@ -51,7 +51,8 @@ static bool feelFive() {
     const int before = fails;
     // PLAY, then ● on every lane in the middle of Ground 1's first pass (4 bars: 64 steps, the window), then two more passes
     std::string text = "project demo\nseed 1\nbars 15\n1.1.0 key Play tap\n";
-    for (int li = 1; li <= kLanes; ++li) text += "6.3.8 lane " + std::to_string(li) + " tap\n6.3.8 key Add tap\n";
+    for (int li = 1; li <= kLanes; ++li)   // (SHIFT: the lane is selected without playing it, design L9)
+        text += "6.3.8 key Shift down\n6.3.8 lane " + std::to_string(li) + " tap\n6.3.8 key Shift up\n6.3.8 key Add tap\n";
     play::Script s;
     std::string err;
     if (!play::parseScript(text, "print", s, err)) { ok(false, "script: " + err); return false; }
