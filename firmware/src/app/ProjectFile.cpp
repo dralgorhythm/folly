@@ -273,7 +273,7 @@ int fxBlocks(FxSettings& fx, FxBlock* out) {
     out[n++] = {core::unit::FxDelay, fx.delay, 1, kFxValues};     // (X10: + MODEL, CHARACTER; an 8-column block loads them as defaults. After launch a missing MODEL column must mean the default of the version that wrote the file, never today's: a default change must not re-voice a saved project)
     out[n++] = {core::unit::FxReverb, fx.reverb, 1, kFxValues};
     out[n++] = {core::unit::FxChorus, fx.chorus, 1, kFxParams};
-    out[n++] = {core::unit::FxComp, fx.comp, 1, kFxParams};
+    out[n++] = {core::unit::FxComp, fx.comp, 1, kFxValues};       // (N09: + DUCK DEPTH, RELEASE; an 8-column block loads them as defaults)
     out[n++] = {core::unit::FxAmp, &fx.amp[0][0], kFxParts, kFxParams};
     out[n++] = {core::unit::FxSend, &fx.send[0][0], kFxParts, kSends};
     return n;

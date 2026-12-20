@@ -132,6 +132,7 @@ class Sequencer {
         uint8_t fx;           // 0 a note (start or end), 1 an effects lock takes hold, 2 it lets go
         uint8_t ghost;        // a world hit: its lane step + 1, lit on the lane's ghost row when it starts; 0 none
         uint8_t side;         // a shadowed world's hit (TEMP, app/Temp.h): sideTag(); 0 an ordinary event. Decided when it is due (sidePlays)
+        int8_t notch;         // a shadowed world's hit: what PRINT keeps when it sounds (tapHit's notch)
         bool start;
         NoteStart note;
     };
@@ -250,6 +251,8 @@ class Sequencer {
     void tickWorld(int s, bool home, uint32_t nowMs);   // home: the shadow's home copy of slot s (TEMP), silent until the landing
     void placeOf(uint32_t gstep, int& gi, int& ps) const;
     void tapHit(int s, int gi, int ps, const worlds::TimedHit& h, core::Tick at, uint32_t nowMs, uint8_t side);
+    void chordNow(int gi, int& degree, int& scale) const;
+    int worldPitch(int li, int gi, const LaneHead& lh, int value, core::Tick at, bool fill, int& notch) const;
     void hear(int li, core::Tick t, int vel, int value, int rank, uint8_t from, uint8_t side = 0);   // side: a shadowed slot's sideTag, else 0
     int heardBy(int s, bool home, int li, core::Tick w, worlds::WorldHit* out, int cap);
     void syncLane(int li, uint32_t nowMs, int laneStep);

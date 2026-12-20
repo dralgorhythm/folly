@@ -479,9 +479,9 @@ struct Project {
     LoopFit loops[kLoopFits];
 };
 // Pinned so growth is deliberate (the same on ARM, host and WASM). Lives where today's Project does: main.cpp news two (live and scratch) on
-// the SDRAM heap, 2 x 143,132 B today. Grow either: change the number here and say so in the PR.
+// the SDRAM heap, 2 x 143,136 B today. Grow either: change the number here and say so in the PR.
 static_assert(sizeof(Ground) == 8480, "v10 Ground size moved: 5,120 B steps + 3,072 B locks + heads and worlds");   // H02: +50 B harmony in the lane heads, +24 B the progression, +2 B alignment
-static_assert(sizeof(Project) == 143132, "v10 Project size moved");   // H02: +1,216 B (16 Grounds x 76 B harmony); X04: +72 B FxSettings by sound (10 rows, was 7), +4 B the runtime idle and ampHeld bits; X10: +8 B DELAY and REVERB MODEL, CHARACTER
+static_assert(sizeof(Project) == 143136, "v10 Project size moved");   // H02: +1,216 B (16 Grounds x 76 B harmony); X04: +72 B FxSettings by sound (10 rows, was 7), +4 B the runtime idle and ampHeld bits; X10: +8 B DELAY and REVERB MODEL, CHARACTER; N09: +4 B COMP DUCK DEPTH, RELEASE
 
 // What a unit's parameters are, for sanitize and the builders: the registry's table for `unit` (an engine, or core::unit::Colour) and its
 // count, or nullptr for an id this build lacks. Passed in so the model links no engine code (X02 hands it the registries).

@@ -145,7 +145,7 @@ void Sequencer::deliver(uint64_t end, uint32_t nowMs) {
                 if (!sidePlays(e)) { give(slot); continue; }
                 const int li = e.note.lane;
                 probe(ProbeKind::Hit, e.note.tick, li, kWorldOrigin, clampi((int)(e.note.vel01 * 127.0f + 0.5f), 1, 127));
-                if (ring_) ring_->keep(li, e.note.tick, e.note.pattern, 0, (int)(e.note.vel01 * 127.0f + 0.5f), pj_.grounds[e.note.pattern].lanes[li].gate, kNoStep);
+                if (ring_) ring_->keep(li, e.note.tick, e.note.pattern, e.notch, (int)(e.note.vel01 * 127.0f + 0.5f), pj_.grounds[e.note.pattern].lanes[li].gate, kNoStep);
                 tp_.hitAtMs[li] = nowMs;
             }
             if (e.ghost) ghost_[e.note.lane] |= 1ull << (e.ghost - 1);
@@ -369,6 +369,7 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
     e.fx = 0;
     e.ghost = 0;
     e.side = 0;
+    e.notch = 0;
     e.token = 0;
     // the sound locks go with each note; the effects locks (sends, amp) are the step's own: set at its start, let go at its end
     Lock fxl[kLocksPerStep];
@@ -550,6 +551,7 @@ void Sequencer::syncLane(int li, uint32_t nowMs, int laneStep) {
     e.fx = 0;
     e.ghost = 0;
     e.side = 0;
+    e.notch = 0;
     e.token = 0;
     e.note.rank = 0;
     e.note.part = laneSound(li);
@@ -847,22 +849,49 @@ void Sequencer::tapHit(int s, int gi, int ps, const worlds::TimedHit& h, core::T
         e.note.part = laneSound(li);
         e.note.pattern = (uint8_t)gi;
         e.note.lane = (uint8_t)li;
-        e.note.pitch = (int8_t)(smp ? 0 : clampi(scaled(lh.root), 0, 127));   // a world hit plays the lane's root (a sampler: the sample as it is)
+        int notch = 0;
+        e.note.pitch = (int8_t)(smp ? 0 : clampi(worldPitch(li, gi, lh, h.value, at, fill, notch), 0, 127));   // (a sampler: the sample as it is)
         e.note.sampler = smp ? 1 : 0;
         e.note.vel01 = (float)(h.vel / 127.0);
         e.note.slice = -1;
         e.note.tick = at;
         e.note.rank = h.rank;
         e.side = side;
+        e.notch = (int8_t)notch;
         e.at = timeOf(e);
         push(e);
         if (!side) {
             probe(ProbeKind::Hit, at, li, kWorldOrigin, h.vel);
-            if (ring_) ring_->keep(li, at, gi, 0, h.vel, lh.gate, kNoStep);   // what PRINT keeps: the root, no step to copy locks from
+            if (ring_) ring_->keep(li, at, gi, notch, h.vel, lh.gate, kNoStep);   // what PRINT keeps: the notch over BASE (a FREE lane: the root), no step to copy locks from
             tp_.hitAtMs[li] = nowMs;
         }
         hear(li, at, h.vel, h.value, h.rank, (uint8_t)s, side);
     }
+}
+
+// The chord the band hears on Ground `gi`, for the lanes that follow it: its degree, and the scale its quality comes from (the parallel one when
+// the slot is borrowed). Until the progression moves on the bar (H03, #302), it is the Ground's first slot.
+void Sequencer::chordNow(int gi, int& degree, int& scale) const {
+    const ChordSlot& c = pj_.grounds[gi].prog.slots[0];
+    degree = c.degree;
+    scale = c.flags & kSlotBorrow ? parallelScale(pj_.scale) : pj_.scale;
+}
+
+// The note a world hit plays on lane `li` (design section 14.4). FREE (and AUTO, while no sound carries a role): the lane's root in the project
+// scale, as before. KEY and CHORD: the hit's value picks a notch within RANGE of BASE (wider by REACH while FILL is held), a scale degree or a
+// chord tone of chordNow(), and STRAY may move it one notch off, dealt from the run seed on the hit's own tick. `notch` gets what PRINT keeps.
+int Sequencer::worldPitch(int li, int gi, const LaneHead& lh, int value, core::Tick at, bool fill, int& notch) const {
+    const Follow f = (Follow)lh.pitch;
+    if (f != Follow::Key && f != Follow::Chord) { notch = 0; return scaled(lh.root); }
+    notch = hitNotch(value, lh.base, lh.range + (fill ? lh.reach : 0)) - lh.base;
+    int degree, chordScale;
+    chordNow(gi, degree, chordScale);
+    int note = followNote(f, lh.base + notch, laneTonic(lh.root, pj_.key), f == Follow::Chord ? chordScale : pj_.scale, degree, kTriad);
+    if (lh.stray) {
+        const uint32_t r = core::rnd(runSeed_, (uint8_t)li, at, core::purpose::Stray);
+        if ((int)core::below(r, 100) < lh.stray) note = stray(note, f, pj_.key, pj_.scale, degree, core::nth(r, 1) & 1 ? 1 : -1);
+    }
+    return note;
 }
 
 // Keep a lane's hit for the slots that follow it. Only lanes some slot hears are kept, so the ring holds a few steps of two lanes at most.
