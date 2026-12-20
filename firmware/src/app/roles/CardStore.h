@@ -4,7 +4,6 @@
 #include <stdint.h>
 
 #include "app/Model.h"
-#include "engines/Registry.h"
 
 namespace app {
 
@@ -26,7 +25,7 @@ class CardStore {
     virtual const char* cardProblem() { return nullptr; }   // why the card is not being written to, for the screen
     virtual bool loadFellBack() { return false; }        // the last load's newest save was damaged: this is the one before it
     virtual bool undoSave(int slot) = 0;                 // puts back what saveSlot overwrote (or empties the slot)
-    virtual void loadFactory(int i, Project& pj) { makeFactoryProject(i, pj, engines::paramsOf); }
+    virtual void loadFactory(int i, Project& pj) { makeFactoryProject(i, pj); }
     virtual const Project* peekSlot(int slot, int& missing) = 0;   // reads a slot, touching nothing that plays. nullptr: it cannot be read. missing: samples the project uses that this card does not have. Stays until the next read
     virtual void takePeek(Project& pj) = 0;              // that project becomes `pj`: what plays stops, its samples are loaded
     virtual bool deleteSlot(int slot) = 0;               // false: the project is still there

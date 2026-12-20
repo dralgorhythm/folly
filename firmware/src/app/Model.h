@@ -493,14 +493,14 @@ void refreshIdle(Project& pj, uint32_t busy = 0);
 using namespace v10;   // the flip: v10 is the model (the namespace goes when the last stream drops legacy)
 
 // The factory's projects (DEMO first), the boot and NEW projects, the demo play-through's and the board's stress scene: today's builders through
-// v10::fromLegacy until X06 regenerates them (FactoryProjects.cpp). `paramsOf`: the registries (engines::paramsOf).
+// v10::fromLegacy until X06 regenerates them (FactoryProjects.cpp, which hands it the registries: engines::paramsOf).
 constexpr int kFactoryProjects = legacy::kFactoryProjects;
 const char* factoryProjectName(int i);
-void makeFactoryProject(int i, Project& pj, ParamsOf paramsOf);
-void makeDefaultProject(Project& pj, ParamsOf paramsOf);
-void makeNewProject(Project& pj, ParamsOf paramsOf);
-void makeDemoV0(Project& pj, ParamsOf paramsOf);
-void makeStressProject(Project& pj, ParamsOf paramsOf);
+void makeFactoryProject(int i, Project& pj);
+void makeDefaultProject(Project& pj);
+void makeNewProject(Project& pj);
+void makeDemoV0(Project& pj);
+void makeStressProject(Project& pj);
 
 }  // namespace app
 

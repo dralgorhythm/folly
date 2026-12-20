@@ -8,6 +8,7 @@
 #include "app/Model.h"
 #include "app/Params.h"
 #include "app/Theory.h"
+#include "engines/Registry.h"
 
 namespace app {
 namespace legacy {
@@ -508,19 +509,19 @@ void makeFactoryProject(int i, Project& pj) {
 // The builders on the v10 model: today's, through the cutover's bridge (v10::fromLegacy) until X06 regenerates the content. The legacy project
 // is on the heap for the moment it takes (the SDRAM heap on the board; never from the audio interrupt).
 namespace {
-template <class Build> void throughLegacy(Project& pj, ParamsOf paramsOf, Build build) {
+template <class Build> void throughLegacy(Project& pj, Build build) {
     legacy::Project* old = new legacy::Project;
     build(*old);
-    v10::fromLegacy(*old, pj, paramsOf);
+    v10::fromLegacy(*old, pj, engines::paramsOf);
     delete old;
 }
 }  // namespace
 
 const char* factoryProjectName(int i) { return legacy::factoryProjectName(i); }
-void makeFactoryProject(int i, Project& pj, ParamsOf paramsOf) { throughLegacy(pj, paramsOf, [i](legacy::Project& o) { legacy::makeFactoryProject(i, o); }); }
-void makeDefaultProject(Project& pj, ParamsOf paramsOf) { throughLegacy(pj, paramsOf, [](legacy::Project& o) { legacy::makeDefaultProject(o); }); }
-void makeNewProject(Project& pj, ParamsOf paramsOf) { throughLegacy(pj, paramsOf, [](legacy::Project& o) { legacy::makeNewProject(o); }); }
-void makeDemoV0(Project& pj, ParamsOf paramsOf) { throughLegacy(pj, paramsOf, [](legacy::Project& o) { legacy::makeDemoV0(o); }); }
-void makeStressProject(Project& pj, ParamsOf paramsOf) { throughLegacy(pj, paramsOf, [](legacy::Project& o) { legacy::makeStressProject(o); }); }
+void makeFactoryProject(int i, Project& pj) { throughLegacy(pj, [i](legacy::Project& o) { legacy::makeFactoryProject(i, o); }); }
+void makeDefaultProject(Project& pj) { throughLegacy(pj, [](legacy::Project& o) { legacy::makeDefaultProject(o); }); }
+void makeNewProject(Project& pj) { throughLegacy(pj, [](legacy::Project& o) { legacy::makeNewProject(o); }); }
+void makeDemoV0(Project& pj) { throughLegacy(pj, [](legacy::Project& o) { legacy::makeDemoV0(o); }); }
+void makeStressProject(Project& pj) { throughLegacy(pj, [](legacy::Project& o) { legacy::makeStressProject(o); }); }
 
 }  // namespace app

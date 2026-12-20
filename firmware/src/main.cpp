@@ -141,7 +141,7 @@ static void pickCardDrums(app::Project& pj, const app::SampleLib& lib, int first
         for (int i = firstCard; i < lib.count && found < 0; ++i)
             if (strcmp(lib.cats[lib.items[i].cat], kCats[j]) == 0) found = i;
         if (found < 0) continue;
-        for (app::Pattern& p : pj.patterns) p.lanes[7 + j].smp[0][0] = (int16_t)found;
+        if (pj.sounds[7 + j].engine == core::unit::Sampler) pj.sounds[7 + j].params[0] = (int16_t)found;   // lanes 8-10's sample
     }
 }
 
@@ -388,13 +388,13 @@ static void loadNeededSamples() {
     const int pats[2] = {transport.pat, transport.nextPat};
     for (int pi : pats) {
         if (pi < 0) continue;
-        const app::Pattern& p = project->patterns[pi];
-        for (const app::Lane& l : p.lanes) {
-            if (!app::isSampler(*project, app::soundOf(l))) continue;
-            if (!need(l.smp[0][0])) return;
-            for (const app::Step& s : l.st) {
-                const int v = s.lockValue(app::lockKey(app::PG_SMP, 0), -1);
-                if (v >= 0 && !need(v)) return;
+        const app::Ground& g = project->grounds[pi];
+        for (int l = 0; l < app::kLanes; ++l) {
+            if (project->sounds[l].engine != core::unit::Sampler) continue;
+            if (!need(project->sounds[l].params[0])) return;
+            for (int k = 0; k < g.nLocks; ++k) {   // a step's sample lock (a sampler's value 0)
+                const app::StepLock& sl = g.locks[k];
+                if (sl.pos / app::kMaxSteps == l && sl.key == 0 && !need(sl.value)) return;
             }
         }
     }
@@ -433,12 +433,12 @@ static void publishDebugStatus(uint32_t now) {
         static uint32_t secStart = 0, secBlocks = 0;
         static uint64_t secPart[app::kSounds] = {}, secSampler = 0, secFx = 0, secSeq = 0;
         const audio::Instrument::SectionCycles& c = instrument.sectionCycles();
-        for (int p = 0; p < app::kSounds; ++p) { m.voices[p] = (uint32_t)instrument.activeVoices(p); m.cfgVoices[p] = project->parts[p].voices; m.partPreset[p] = project->parts[p].preset; }
+        for (int p = 0; p < board::kMbParts; ++p) { m.voices[p] = (uint32_t)instrument.activeVoices(p); m.cfgVoices[p] = project->sounds[p].voices; m.partPreset[p] = project->sounds[p].preset; }
         if (now - secStart >= 1000) {
             const uint32_t blocks = c.blocks - secBlocks;
             if (secStart && blocks) {
                 const uint64_t denom = (uint64_t)blocks * budget;   // cycles the blocks had
-                for (int p = 0; p < app::kSounds; ++p) m.partPct10[p] = (uint32_t)((c.part[p] - secPart[p]) * 1000u / denom);
+                for (int p = 0; p < board::kMbParts; ++p) m.partPct10[p] = (uint32_t)((c.part[p] - secPart[p]) * 1000u / denom);
                 m.samplerPct10 = (uint32_t)((c.sampler - secSampler) * 1000u / denom);
                 m.fxPct10 = (uint32_t)((c.fx - secFx) * 1000u / denom);
                 m.seqPct10 = (uint32_t)((c.seq - secSeq) * 1000u / denom);
@@ -906,10 +906,10 @@ static inline void publishIsrCounters() {
     m.isrFpscr = gIsrFpscr;
     m.isrBlocks = audioEngine.stats.count;
     m.isrTotalCyc = (uint32_t)audioEngine.stats.sum;
-    for (int p = 0; p < app::kSounds; ++p) m.isrPartCyc[p] = (uint32_t)c.part[p];
+    for (int p = 0; p < board::kMbParts; ++p) m.isrPartCyc[p] = (uint32_t)c.part[p];
     m.isrSamplerCyc = (uint32_t)c.sampler;
     m.isrFxCyc = (uint32_t)c.fx;
-    for (int p = 0; p < app::kSounds; ++p) m.isrVoices[p] = (uint32_t)instrument.activeVoices(p);
+    for (int p = 0; p < board::kMbParts; ++p) m.isrVoices[p] = (uint32_t)instrument.activeVoices(p);
 }
 #define PUBLISH_ISR_COUNTERS() publishIsrCounters()
 #else
