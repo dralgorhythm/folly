@@ -172,15 +172,7 @@ struct PresetRecord;
 enum class PresetSave : uint8_t { Ok, NoCard, Full, BadPreset, Missing, Exists, WriteFailed };
 PresetSave presetSave(PresetRecord& rec, int overwriteId, int& idOut);
 
-// ---- the library from outside (midi/PresetLink.h, the preset protocol): whole files, under the id they carry
-enum class PresetPut : uint8_t { Ok, NoCard, Full, BadPreset, BuiltIn, InUse, WriteFailed, Missing, WrongName };
-bool presetLibraryOpen();                      // there is a card with a library to talk to
-int presetFiles();                             // presets on the card (not the built-in three)
-bool presetReadFile(int id, uint8_t out[148]); // the file as it is on the card
-// A checked file under the id it carries, `id` being what the sender announced. `replace`: over a preset with that id.
-PresetPut presetPutFile(const uint8_t* body, size_t n, int id, bool replace);
-// Off the card. `nameCrc`: of the 22-byte name field, so a list gone stale removes nothing.
-PresetPut presetRemove(int id, uint32_t nameCrc);
+bool presetLibraryOpen();                      // there is a card with a library
 int presetNextId();                            // the id the next new preset would get, -1 when there is no card or no room
 // Every page at its default.
 void defaultSynthPages(int16_t pages[kSynthPages][kParamsPerPage]);

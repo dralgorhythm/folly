@@ -353,27 +353,17 @@ target_compile_options(audio_test_lean PRIVATE -Wall -Wextra -Wno-unused-paramet
 add_test(NAME audio_lean COMMAND audio_test_lean)
 
 # The preset library on the card: the file format, the index, the lazy loading (firmware/src/app/PresetFile.h, Params.cpp).
-# the website's real client talks to this: web/test/link.mjs
-add_executable(link_bridge midi/link_bridge.cpp ../firmware/src/midi/PresetLink.cpp ../firmware/src/app/Params.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp ../firmware/src/app/SampleLib.cpp)
-target_include_directories(link_bridge PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 
 add_executable(preset_test app/test_presets.cpp ../firmware/src/app/Params.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp ../firmware/src/app/SampleLib.cpp)
 target_include_directories(preset_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(preset_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME preset COMMAND preset_test)
 add_test(NAME sound_ids COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/sound_ids.sh)   # S02: nothing outside the model and file code is keyed by kParts
-# The website's preset editor: its data, made from the firmware's tables (web/www/preset-schema.js), and the firmware's word on what the editor produces (web/test/preset-edit.mjs).
 # web/www/web-state.js: the page's reading of wb_state, made from web/src/WebState.def (tools/gen_web_state.cpp; check_all.sh checks it)
 add_executable(web_state ../tools/gen_web_state.cpp)
 target_include_directories(web_state PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/../web/src)
 target_compile_options(web_state PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
-add_executable(preset_schema ../tools/gen_preset_schema.cpp ../firmware/src/app/Params.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp ../firmware/src/app/SampleLib.cpp)
-target_include_directories(preset_schema PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
-target_compile_options(preset_schema PRIVATE -Wall -Wextra -Wno-unused-parameter)
-add_executable(preset_accept app/preset_accept.cpp ../firmware/src/app/Params.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp ../firmware/src/app/SampleLib.cpp)
-target_include_directories(preset_accept PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
-target_compile_options(preset_accept PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
 # The audio render goldens (tests/audio/test_audio_golden.cpp): the factory projects, the sampler, each effect, library presets through the
 # lean voice and bench/render_ref's CATHODE patches, in the firmware's audio configuration. Two builds of the same scenes:

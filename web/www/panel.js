@@ -122,7 +122,7 @@ function buildPlate(h) {
     b.addEventListener("lostpointercapture", up);
   };
   window.plateUnshift = () => { if (latched) latched(); };
-  const byName = {};   // key name -> {el, send(down)}: what the computer keyboard presses, and what a lesson lights and presses (learn.js)
+  const byName = {};   // key name -> {el, send(down)}: what the computer keyboard presses
   window.plateKeys = byName;
   for (const [k, x, y, face, name] of KEYS) {
     const b = el("key", face, x, y, 92, 92, "button");
@@ -260,7 +260,7 @@ function plateKeyboard(byName, h) {
   if (plateKeyboard.on) return;
   plateKeyboard.on = true;
   const held = new Map();   // event.code -> the key name it pressed (by code: the letter is the same key whether or not Shift is down when it comes up)
-  const active = (e) => document.getElementById("tab-panel").classList.contains("on") && !e.target.matches("input, textarea, select") && !(e.target.matches(".tab, #start, #lesson button, .menubar a") && (e.key === " " || e.key === "Enter")) && !e.metaKey && !e.ctrlKey && !e.altKey;
+  const active = (e) => document.getElementById("tab-panel").classList.contains("on") && !e.target.matches("input, textarea, select") && !(e.target.matches(".tab, #start, .menubar a") && (e.key === " " || e.key === "Enter")) && !e.metaKey && !e.ctrlKey && !e.altKey;
   const name = (e) => (e.code.startsWith("Key") ? KEYMAP[e.code.slice(3).toLowerCase()] : e.code.startsWith("Digit") ? KEYMAP[e.code.slice(5)] : e.code === "Space" ? KEYMAP[" "] : e.code.startsWith("Shift") ? "SHIFT" : KEYMAP[e.key]);
   window.addEventListener("keydown", (e) => {
     if (!active(e)) return;

@@ -6,7 +6,7 @@ name: CI
 #   T1 host      any change that is not docs-only: host build + every host golden suite (check_all --quick), ccache. Exact audio goldens.
 #   T2 arm       an input of the ARM binary changed: the link, its size table, the memory ratchet, the kernels under QEMU, ccache.
 #   T3 wasm      an input of the WASM binaries changed: the WASM build and the web tests (emsdk cached).
-#   T4 browser   NOT on pull requests: the site and every lesson in headless Chrome, on main after merges land.
+#   T4 browser   NOT on pull requests: the site in headless Chrome, on main after merges land.
 # Pull requests run T0-T3 and merge on their own green without rebasing onto a moved main (tools/merge_pr.py). Main runs every tier
 # whose exact inputs have no pass marker on this runner image yet (pass-<tier>-<inputs hash>-<image> in the Actions cache), so one main
 # run covers every merge since the last, and runs queue rather than cancel. A red main reverts the PR that broke it when only one PR in
@@ -105,7 +105,7 @@ jobs:
         run: python3 tools/slice_report.py t0 HEAD^1
 
   quick:
-    # Host tests + preset data + preset-schema drift check (tools/check_all.sh --quick).
+    # Host tests + preset data (tools/check_all.sh --quick).
     # Follow-up work that adds a new test binary should register it in tests/CMakeLists.txt
     # (so ctest runs it) and it is picked up here automatically; a new kind of check
     # (another language/toolchain) needs its own step or matrix entry below.
@@ -266,9 +266,8 @@ jobs:
       - uses: actions/cache/save@v4
         with: { path: .ci-pass, key: "pass-arm-${{ needs.changes.outputs.arm_key }}-${{ env.IMAGE }}" }
 
-  # The browser target: the same C++ compiled to WASM (what broke after #44 and needed #53), then the web tests: the
-  # librarian's protocol and the preset editor against the firmware's tables (T3), then the site and every lesson driven
-  # in the runner's headless Chrome (T4, CHROME= picks the binary). The release files (install zip, manual PDF) are not
+  # The browser target: the same C++ compiled to WASM (what broke after #44 and needed #53), the kernels and play-through
+  # against the host's goldens (T3), then the site driven in the runner's headless Chrome (T4, CHROME= picks the binary). The release files (install zip, manual PDF) are not
   # built here, so site.mjs leaves those two checks out (NEMESIS_NO_DOWNLOADS).
   web:
     name: web (WASM T3, browser T4)
@@ -297,12 +296,6 @@ jobs:
         run: |
           emcmake cmake -S web -B build-web
           cmake --build build-web -j"$(nproc)"
-      - name: Build the host helpers the web tests drive
-        # link.mjs (T3) and site.mjs's editor checks (T4) both drive them, and either tier can run without the other
-        if: needs.changes.outputs.wasm == 'true' || needs.changes.outputs.browser == 'true'
-        run: |
-          cmake -S tests -B tests/build
-          cmake --build tests/build --target link_bridge preset_accept -j"$(nproc)"
       # the play-through in WASM (tests/play/PlayRun.h): app core + sequencer + screen only, no DSP, so it builds in seconds. It must print the host's
       # hit-list goldens byte for byte (the quick job holds the host to the same files).
       - name: Play-through in WASM against the host's goldens
@@ -311,19 +304,13 @@ jobs:
           emcmake cmake -S tests/play -B build-play
           cmake --build build-play --target play_run -j"$(nproc)"
           node web/test/play.mjs build-play/play_run.js
-      - name: Web tests
-        if: needs.changes.outputs.wasm == 'true'
-        run: |
-          node web/test/sysex.mjs
-          node web/test/link.mjs
-          node web/test/preset-edit.mjs
       - name: WASM pass marker
         if: needs.changes.outputs.wasm == 'true'
         run: mkdir -p .ci-pass && echo "IMAGE=${ImageOS}-${ImageVersion}" >> "$GITHUB_ENV" && echo "${{ github.sha }}" > .ci-pass/wasm
       - uses: actions/cache/save@v4
         if: needs.changes.outputs.wasm == 'true'
         with: { path: .ci-pass, key: "pass-wasm-${{ needs.changes.outputs.wasm_key }}-${{ env.IMAGE }}" }
-      - name: Site and lessons in headless Chrome
+      - name: Site in headless Chrome
         if: needs.changes.outputs.browser == 'true'
         env:
           NEMESIS_NO_DOWNLOADS: "1"
@@ -334,7 +321,6 @@ jobs:
           python3 web/serve.py 8799 >/dev/null 2>&1 &
           sleep 1
           node web/test/site.mjs http://localhost:8799/
-          node web/test/learn.mjs http://localhost:8799/
       - name: Browser pass marker
         if: needs.changes.outputs.browser == 'true'
         run: mkdir -p .ci-pass && echo "IMAGE=${ImageOS}-${ImageVersion}" >> "$GITHUB_ENV" && echo "${{ github.sha }}" > .ci-pass/browser
