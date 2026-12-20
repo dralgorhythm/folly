@@ -52,6 +52,7 @@ export function createBench({ engine, player, library, verdicts, lessons, setMas
   }
   // a new engine is up and its list is in the library
   function onReady(m) {
+    if (settings.delay) engine.send({ cmd: "fxModel", slot: 0, model: settings.delay });   // a new worker starts on DIGITAL
     if (library.sel < 0) select(0, false); else { select(library.sel, false); setMaster(); }
     toast(swap ? "effects: " + (engine.fxHalf ? "half rate" : "full rate") : m.list.length + " presets loaded");
     swap = false;
@@ -70,6 +71,11 @@ export function createBench({ engine, player, library, verdicts, lessons, setMas
     $$("#fxSeg button").forEach((x) => x.classList.toggle("on", (x.dataset.f === "half") === !!on));
     player.stopAll(false);
     engine.restart({ fxHalf: on });
+  }
+  function setDelay(model) {
+    settings.delay = model;
+    $$("#delaySeg button").forEach((x) => x.classList.toggle("on", +x.dataset.m === model));
+    engine.send({ cmd: "fxModel", slot: 0, model });
   }
   function setEngine(e) {
     settings.engine = e;
@@ -109,6 +115,7 @@ export function createBench({ engine, player, library, verdicts, lessons, setMas
     $("#reg").oninput = (e) => { settings.reg = +e.target.value; $("#regV").textContent = settings.reg ? (settings.reg > 0 ? "+" : "") + settings.reg : "auto"; };
     $$("#engineSeg button").forEach((b) => (b.onclick = () => setEngine(b.dataset.e)));
     $$("#fxSeg button").forEach((b) => (b.onclick = () => setFxHalf(b.dataset.f === "half")));
+    $$("#delaySeg button").forEach((b) => (b.onclick = () => setDelay(+b.dataset.m)));
     $$("#modeSeg button").forEach((b) => (b.onclick = () => { settings.mode = b.dataset.m; $$("#modeSeg button").forEach((x) => x.classList.toggle("on", x === b)); }));
     $$(".tab").forEach((t) => (t.onclick = () => { $$(".tab").forEach((x) => x.classList.toggle("on", x === t)); $$(".pane").forEach((p) => p.classList.toggle("on", p.id === "tab-" + t.dataset.tab));
       if (t.dataset.tab === "presets") refreshPresets();

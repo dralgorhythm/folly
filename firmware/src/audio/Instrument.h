@@ -51,6 +51,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // sound). The audio interrupt skips the effects for the moment this takes (a few ms); it returns when they are empty.
     void clearFx();
     const fx::FxSection& effects() const { return fx_; }
+    fx::FxSection& effects() { return fx_; }   // the browser's effect-model A/B (web_api wb_fx_model); the project reaches it through apply()
     SharedTables& sharedTables() { return *tables_; }   // the wavetable banks the main loop publishes into
     bool fxFault() const { return fx_.fault(); }   // an effect holds garbage: the main loop calls clearFx()
     // The part on screen: a note on a channel no lane uses plays it.

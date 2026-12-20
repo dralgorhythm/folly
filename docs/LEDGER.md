@@ -120,3 +120,13 @@ The stress scene (`app::makeStressProject`: seven parts sounding on every 16th, 
 | DELAY (send bus, half-rate wrapper, two cores, return) | 681 | 417 | QEMU M7 count | doubled halfband rings, taps written out, landed smoothers read once, VMAXNM peaks |
 | REVERB (send bus, half-rate wrapper, 8-line Hall, return) | 1,018 | 647 | QEMU M7 count | the same, plus FIREFORK B13 (8-line butterfly, no zero-fill, loop constants hoisted) |
 | Whole section | 1,969 | 1,262 | QEMU M7 count | about 6.5 u by the K0 ratio (estimate); the board number is the next card's |
+
+Delay models (P13, #240): one model per slot on one shared ring at full rate (`fx/FxDelay.h` kDelayModels), DIGITAL replacing
+the two half-rate DelayCores. Same scene, `FX_COST_DELAY_MODEL` picks the model; board DWT per model comes with the next K run.
+
+| Delay model | DELAY part (bus + model + return) | Whole section | Kind | CHARACTER |
+|---|---:|---:|---|---|
+| before: DelayCore pair, half rate | 417 | 1,262 | QEMU M7 count | - |
+| DIGITAL model (default) | 196 | 1,041 | QEMU M7 count | SMEAR (a short allpass in the loop) |
+| PINGPONG model | 213 | 1,058 | QEMU M7 count | CROSS (how far each repeat bounces) |
+| TAPE model | 226 | 1,071 | QEMU M7 count | AGE (wow, flutter, saturation, darkening) |
