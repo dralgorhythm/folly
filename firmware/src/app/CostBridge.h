@@ -19,6 +19,7 @@ int menuOf(cost::Filter f);            // a light fallback that is not on the me
 
 // A part's voice as the cost model sees it; `locks` (n of them, may be none) supply a step's p-locked values.
 cost::VoiceDesc descOf(const Project& pj, int part, const Lock* locks = nullptr, int nLocks = 0);
+cost::VoiceDesc descOfPages(const int16_t (*pages)[kParamsPerPage], const Lock* locks = nullptr, int nLocks = 0);   // the same from a sound's values (the CATHODE row's compile)
 cost::PartDesc partDesc(const Project& pj, int part, uint8_t priorityOverride = 0xFF);
 cost::PartDesc fxDesc(const Project& pj);   // the shared effects, the ladder's last part (index kSounds)
 float fxCostOf(const Project& pj);

@@ -26,8 +26,9 @@ int menuOf(Filter f) {
     return 4;
 }
 
-cost::VoiceDesc descOf(const Project& pj, int part, const Lock* locks, int nLocks) {
-    const snd::Pages* pg = snd::synthPages(pj, part);
+cost::VoiceDesc descOf(const Project& pj, int part, const Lock* locks, int nLocks) { return descOfPages(snd::synthPages(pj, part), locks, nLocks); }
+
+cost::VoiceDesc descOfPages(const snd::Pages* pg, const Lock* locks, int nLocks) {
     auto g = [&](int page, int i) -> int {
         const uint8_t key = lockKey(page, i);
         for (int k = 0; k < nLocks; ++k) if (locks[k].key == key) return locks[k].value;
