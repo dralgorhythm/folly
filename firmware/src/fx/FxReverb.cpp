@@ -66,12 +66,10 @@ void FxReverb::prepare(float sr) {
     applyLines();
     core_.reset();
     pristine_ = true;
-    if (clearing_ || changing()) {   // (prepared again mid-change: every memory is silent, so it lands)
-        clearing_ = false;
-        reland_ = false;
-        model_ = pending_;
-        land();
-    }
+    clearing_ = false;   // (prepared again mid-change: every memory is silent, so it lands)
+    reland_ = false;
+    model_ = pending_;
+    land();   // the boot model set in full, whatever the default is
 }
 
 // A model that is not sounding costs nothing, at control rate too: only the running model and the one a change is heading to are set. The
@@ -123,6 +121,10 @@ void FxReverb::set(float size01, float decaySec, float dampHz, float preMs, floa
     if (pending_ != model_) voice(pending_);
     ret_.set(returnLin);
     if (fabsf(size_ - appliedSize_) < 0.004f || duck_ != 0 || clearing_) return;
+    if (pristine_) {   // nothing has played since the memory was cleared: the lines simply move
+        applyLines();
+        return;
+    }
     // the Hall dips, then moves its lines at the bottom. A lean engine's line jump would go round its loop and come out a pass later, after
     // the dip, as a click: so it re-lands as a model change does (out, its memory silenced, the lines moved, back in). Its tail is cut
     if (engineOf(model_) == Engine::Core) duck_ = (int)(kDuckMs * 0.001f * sr_);
