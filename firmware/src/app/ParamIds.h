@@ -229,6 +229,9 @@ inline constexpr ParamRow kParamRows[] = {
     R(unit::FxDelay, 9, FX_DELAY, kFxCharacter, "DELAY.CHARACTER"),
     R(unit::FxReverb, 8, FX_REVERB, kFxModel, "REVERB.MODEL"),
     R(unit::FxReverb, 9, FX_REVERB, kFxCharacter, "REVERB.CHARACTER"),
+    // N09: DUCK's master, values 8 and 9 of COMP (app/FxParams.h)
+    R(unit::FxComp, 8, FX_COMP, kFxDuckDepth, "COMP.DUCK_DEPTH"),
+    R(unit::FxComp, 9, FX_COMP, kFxDuckRelease, "COMP.DUCK_REL"),
 };
 #undef R
 constexpr int kParamRowCount = (int)(sizeof(kParamRows) / sizeof(kParamRows[0]));
