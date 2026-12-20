@@ -8,6 +8,7 @@
 #include "fx/FxComp.h"
 #include "fx/Duck.h"
 #include "fx/FxDelay.h"
+#include "fx/FxPunch.h"
 #include "fx/FxReverb.h"
 
 // The effects section (docs/FX_ANALYSIS.md section 5). The parts' signals come in on one buffer pair each:
@@ -42,6 +43,9 @@ class FxSection {
     void setDuckAmount(int part, float a01) { duckAmt_[part] = a01; }
     void setDuck(float releaseMs, float depth01) { duck_.set(releaseMs, depth01); }
     float duckLevel() const { return duck_.level(); }
+    // PUNCH on the whole mix, after the returns and before COMP (fx/FxPunch.h): amount -1000..1000, 0 off; reso 0..1000
+    void setPunch(int amount, int reso) { punch_.set(amount, reso); }
+    bool punchRunning() const { return punch_.running(); }
     // The slots' models (fx/FxModels.h) and CHARACTER, control rate, straight to the engines: the browser's A/B, the debug hook and tests. The
     // project's own MODEL and CHARACTER (FxSettings values 8 and 9, X10) arrive through apply(), which sets them only when they move.
     void setDelayModel(int model) { delay_.setModel(model); }
@@ -64,7 +68,7 @@ class FxSection {
     uint8_t ampHeld() const;   // a bit per part holding a slot (its amp sounding or fading): the one home of the binding, which the cost reads
     // Where the section's cycles go (the board hands in the cycle counter; the host leaves it null and every number stays 0). Running sums
     // written by the audio interrupt: mix = the faders and the dry sum, amp = the parts' amps, eff = each shared effect with its send bus.
-    struct Cycles { uint64_t mix = 0, amp = 0, eff[EFFECTS] = {}, comp = 0; };
+    struct Cycles { uint64_t mix = 0, amp = 0, eff[EFFECTS] = {}, comp = 0, punch = 0; };
     // The sums live on the heap (SDRAM on the board), allocated with the counter: a build that never sets one spends no internal RAM.
     void setCycleCounter(uint32_t (*fn)()) { if (fn && !cycles_) cycles_ = new Cycles; cyc_ = fn; }
     const Cycles& cycles() const { static const Cycles kNone; return cycles_ ? *cycles_ : kNone; }
@@ -105,6 +109,7 @@ class FxSection {
     bool wasByp_[EFFECTS] = {};
     float busL_[kChunk], busR_[kChunk], retL_[kChunk], retR_[kChunk];
     Duck duck_;
+    FxPunch punch_;
     float duckAmt_[kSounds] = {};
     uint32_t (*cyc_)() = nullptr;
     Cycles* cycles_ = nullptr;

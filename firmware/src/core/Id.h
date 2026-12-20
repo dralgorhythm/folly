@@ -33,6 +33,7 @@ constexpr UnitId Fm     = 17;  // engines/Fm.cpp (N03; 16 is Sandpile W04, 18 Mo
 constexpr UnitId Modal  = 18;  // engines/Modal.cpp (N04)
 constexpr UnitId String = 24;  // engines/String.cpp (N05; 19..23 are held for the backdrop worlds)
 constexpr UnitId Prism  = 25;  // engines/Prism.cpp (N-C1 #364), the macro oscillator that replaces CATHODE
+constexpr UnitId FxPunch = 26; // fx/FxPunch.cpp, the PUNCH slot on the whole mix (X10b; design 12.1)
 }  // namespace unit
 
 }  // namespace core

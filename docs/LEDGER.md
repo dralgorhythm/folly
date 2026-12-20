@@ -55,6 +55,8 @@ one needs a line in [CHANGE_MANIFEST.md](CHANGE_MANIFEST.md).
 | STEP playhead | 40 | |
 | tracker playhead | 60 | two full strips (the playing row moves) |
 | FILTER turn | 166 | the filter graph redraws on every detent |
+| WORLD fireflies | 77 | U04: the clusters' glows step as they near a flash (4 sizes), the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
+| WORLD sandpile | 60 | U04: a grain changes one dune; a toppling throws a dust puff; the hopper moves to the grain's site |
 
 ## Kernels
 
@@ -71,6 +73,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 |---|---:|---|
 | fx.reverb | 9018 | FxReverb, size 0.7, 2.5 s (PLATE, the default since #296; mono bus since P20 #292) |
 | fx.duck | 1185 | Duck (N09): a start in every block and one ducked fader (local gcc 13 count 1188, scaled to CI) |
+| fx.punch | 2058 | PUNCH (X10b) on the mix: COLOUR's filter in stereo, a low pass half way down (about 0.4 u; 0 at the centre) |
 | fx.delay | 3027 | FxDelay, 375 ms, feedback 0.45 |
 | fx.chorus | 7155 | FxChorus |
 | fx.comp | 5002 | FxComp, -18 dB, 4:1 |

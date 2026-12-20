@@ -98,6 +98,8 @@ class Sequencer {
     // Ghost steps (design-audit 04 S3, "last bar, drawn as they happen"): bit i is set while a world hit sounded on lane `li`'s step i in its
     // latest pass. Written in the interrupt, read by the screen: a torn read only draws one step a frame late.
     uint64_t ghostSteps(int li) const { return ghost_[li]; }
+    // A world slot as the WORLD page draws it (U04): its state and the rest of a face's input, copied whole. Call under an AudioHold.
+    void worldView(int slot, worlds::SlotView& out) const { worlds::view(worlds_[slot].slot, worlds_[slot].next, out); }
     // World ticks a slot has run since PLAY (the diagnostics, and the test of the one-dear-thing-per-block rule)
     uint32_t worldTicks(int slot) const { return worlds_[slot].ticks; }
     // The Energy level a world hit's rank must be at or under to sound (worlds::sounds). All ranks until Energy lands (L21, P-chain).
