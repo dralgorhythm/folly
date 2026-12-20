@@ -11,11 +11,11 @@ namespace engines {
 namespace colour {
 
 // Append-only, as every parameter table.
-enum Param : uint8_t { FILTER, RESO, ENV, DRIVE, LEVEL, PAN, REVERB, DELAY, ENV_DECAY, BITS, RATE, kParams };
+enum Param : uint8_t { FILTER, RESO, ENV, DRIVE, LEVEL, PAN, REVERB, DELAY, ENV_DECAY, BITS, RATE, DRIFT, kParams };
 
 extern const ParamDef kParamDefs[kParams];
 extern const PageDef kPage;      // the eight on the COLOUR key: face one of COLOUR on every lane (app/modes/Views.h kFaceColour)
-extern const PageDef kDeepPage;  // ENV DECAY, BITS, RATE
+extern const PageDef kDeepPage;  // ENV DECAY, BITS, RATE, DRIFT
 
 }  // namespace colour
 }  // namespace engines

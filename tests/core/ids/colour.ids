@@ -10,3 +10,4 @@ colour.7 DELAY
 colour.8 ENV_DECAY
 colour.9 BITS
 colour.10 RATE
+colour.11 DRIFT

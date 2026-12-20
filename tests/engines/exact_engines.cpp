@@ -77,12 +77,15 @@ void colourCases(std::map<std::string, uint64_t>& got) {
         col::Patch p; col::State st;
         col::compile(v, enginehost::kSr, p);
         col::reset(st);
-        col::hit(st, p, 1.0f);
+        col::hit(st, p, 1.0f, col::drift(p, 0x9e3779b9u, 0x7feb352du, 0x846ca68bu));   // fixed dice: DRIFT 0 makes none of them count
         std::vector<float> l((size_t)kLen), r((size_t)kLen);
         for (int i = 0; i < kLen; i += enginehost::kSeg) {
-            if (i == kRestrikeAt / enginehost::kSeg * enginehost::kSeg) col::hit(st, p, 0.6f);
+            if (i == kRestrikeAt / enginehost::kSeg * enginehost::kSeg) col::hit(st, p, 0.6f, col::drift(p, 0x2545f491u, 0x01234567u, 0xfedcba98u));
             const int m = kLen - i < enginehost::kSeg ? kLen - i : enginehost::kSeg;
-            col::process(st, p, enginehost::kSr, in.data() + i, nullptr, l.data() + i, r.data() + i, m);
+            float seg[enginehost::kSeg];
+            std::memcpy(seg, in.data() + i, sizeof(float) * (size_t)m);
+            col::level(st, seg, nullptr, m);
+            col::process(st, p, enginehost::kSr, seg, nullptr, l.data() + i, r.data() + i, m);
         }
         got["colour " + name] = fnv(r.data(), r.size(), fnv(l.data(), l.size()));
     };
@@ -91,6 +94,8 @@ void colourCases(std::map<std::string, uint64_t>& got) {
     for (int i = 0; i < col::kParams; ++i) busy[i] = col::kParamDefs[i].def;
     busy[col::FILTER] = -300; busy[col::RESO] = 500; busy[col::ENV] = 600; busy[col::DRIVE] = 400; busy[col::BITS] = col::kParamDefs[col::BITS].lo;
     run("busy", busy);
+    busy[col::DRIFT] = col::kParamDefs[col::DRIFT].hi;
+    run("busy DRIFT.hi", busy);   // DRIFT's tone on a running filter, with its level
 }
 
 }  // namespace
