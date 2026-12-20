@@ -68,6 +68,11 @@ public:
     bool stepSnapRun(int ground, int lane, int step) const { return e_.kind == Kind::StepSnap && onStep(ground, lane, step); }
     bool stepRun(int ground, int lane, int step) const { return (e_.kind == Kind::StepSample || e_.kind == Kind::StepSnap) && onStep(ground, lane, step); }
     bool cardSaveOf(int slot) const { return e_.kind == Kind::CardSave && e_.idx == slot; }
+    // The lane's locks a laneSnap took, sorted (PRINT copies a printed step's locks from its source step as it was).
+    const v10::StepLock* laneSnapLocks(int* n) const {
+        *n = e_.kind == Kind::LaneSnap ? nLocks_ : 0;
+        return locks_;
+    }
 
     // ---- record: each replaces whatever was waiting
     // CLEAR on a lane (its rhythm and its steps' on flags only): `g` is the Ground as it was. (A second press on the same lane keeps the first's

@@ -49,7 +49,8 @@ void FxSpring::voice() {
     for (int k = 0; k < kSprings; ++k) g_[k] = freeze_ ? 1.0f : exp2f(-9.965784f * (float)len_[k] / (decay_ * sr_));
 }
 
-void FxSpring::process(const float* in, float* outL, float* outR, int n) {
+void FxSpring::process(const float* in, float* outL, float* outR, int n, float scale) {
+    const float inGain = kInGain * scale;
     constexpr int preMask = kPreLine - 1, sMask = kSpringLine - 1, apMask = kApLine - 1;
     float* const pre = pre_;
     float* const s0 = spring_[0];
@@ -61,7 +62,7 @@ void FxSpring::process(const float* in, float* outL, float* outR, int n) {
     int wp = wPre_, ws = wSpring_, wa = wAp_;
     float hp = hp_, lp0 = lp_[0], lp1 = lp_[1], lq0 = lp2_[0], lq1 = lp2_[1];
     for (int i = 0; i < n; ++i) {
-        const float x = in[i] * kInGain;
+        const float x = in[i] * inGain;
         hp += kHp * (x - hp);
         pre[wp] = x - hp;
         const float xp = pre[(wp - pl) & preMask];

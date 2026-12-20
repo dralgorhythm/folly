@@ -211,14 +211,28 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
             if (isLive && (send_[p][e].tgt > 0.0f || !send_[p][e].settled())) feed[nFeed++] = p;
             else send_[p][e].snap(send_[p][e].tgt);
         }
-        // the bus, part by part (each sample still sums in the parts' order); a send that has landed is one number for the whole block
-        for (int i = 0; i < n; ++i) busL_[i] = busR_[i] = 0.0f;
-        for (int k = 0; k < nFeed; ++k) {
+        // the bus, part by part (each sample still sums in the parts' order); a send that has landed is one number for the whole block. The
+        // reverb is mono in, so its bus is one channel, L + R: half the adds and half the memory traffic of a stereo bus
+        const bool mono = e == REVERB;
+        for (int i = 0; i < n; ++i) busL_[i] = 0.0f;
+        if (!mono) for (int i = 0; i < n; ++i) busR_[i] = 0.0f;
+        // two landed sends a pass: the bus is read and written once for both (most sends sit still)
+        int k0 = 0;
+        for (; k0 + 1 < nFeed && send_[feed[k0]][e].held() && send_[feed[k0 + 1]][e].held(); k0 += 2) {
+            const float *const al = partL[feed[k0]], *const ar = partR[feed[k0]], *const bl = partL[feed[k0 + 1]], *const br = partR[feed[k0 + 1]];
+            const float ga = send_[feed[k0]][e].cur, gb = send_[feed[k0 + 1]][e].cur;
+            if (mono) for (int i = 0; i < n; ++i) busL_[i] += (al[i] + ar[i]) * ga + (bl[i] + br[i]) * gb;
+            else for (int i = 0; i < n; ++i) { busL_[i] += al[i] * ga + bl[i] * gb; busR_[i] += ar[i] * ga + br[i] * gb; }
+        }
+        for (int k = k0; k < nFeed; ++k) {
             const int p = feed[k];
             const float* const xl = partL[p];
             const float* const xr = partR[p];
             Smooth& sm = send_[p][e];
-            if (sm.held()) {
+            if (mono) {
+                if (sm.held()) { const float g = sm.cur; for (int i = 0; i < n; ++i) busL_[i] += (xl[i] + xr[i]) * g; }
+                else for (int i = 0; i < n; ++i) busL_[i] += (xl[i] + xr[i]) * sm.next();
+            } else if (sm.held()) {
                 const float g = sm.cur;
                 for (int i = 0; i < n; ++i) { busL_[i] += xl[i] * g; busR_[i] += xr[i] * g; }
             } else {
@@ -226,11 +240,16 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
             }
         }
         float fed = 0.0f;
-        for (int i = 0; i < n; ++i) fed = fmaxf(fed, fmaxf(fabsf(busL_[i]), fabsf(busR_[i])));
+        if (mono) {
+            for (int i = 0; i < n; ++i) fed = fmaxf(fed, fabsf(busL_[i]));
+            fed *= 0.5f;   // (the same measure as a channel's: the reverb hears half of L + R)
+        } else {
+            for (int i = 0; i < n; ++i) fed = fmaxf(fed, fmaxf(fabsf(busL_[i]), fabsf(busR_[i])));
+        }
         float pk = 0.0f;
         switch (e) {
             case DELAY: pk = delay_.process(busL_, busR_, retL_, retR_, n); break;
-            case REVERB: pk = reverb_.process(busL_, busR_, retL_, retR_, n); break;
+            case REVERB: pk = reverb_.process(busL_, retL_, retR_, n); break;
             default: pk = chorus_.process(busL_, busR_, retL_, retR_, n); break;
         }
         // a return that is not finite or has run away: the loop holds garbage until it is cleared (main loop: the memory is megabytes);

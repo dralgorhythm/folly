@@ -289,7 +289,7 @@ struct Kernel {
 
 const Kernel kKernels[] = {
     {"fx.reverb", [] { reverb.prepare(kRate); reverb.set(0.7f, 2.5f, 6000, 20, 1, 0.3f, 120, 0.5f); },
-     [] { reverb.process(inL, inR, outL, outR, kBlock); }},
+     [] { reverb.process(inL, outL, outR, kBlock); /* its bus is mono: L + R */ }},
     {"fx.delay", [] { delay.prepare(kRate); delay.set(375, 0.45f, 5000, 0.5f, 0.2f, 120, 0.5f); },
      [] { delay.process(inL, inR, outL, outR, kBlock); }},
     {"fx.chorus", [] { chorus.prepare(kRate); chorus.set(0.6f, 0.5f, 8, 0.2f, 1, 8000, 100, 0.5f); },

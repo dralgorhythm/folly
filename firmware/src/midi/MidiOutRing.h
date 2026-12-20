@@ -63,47 +63,6 @@ class OutRing {
     const uint32_t reserve_;
 };
 
-// One long message (SysEx, from the main loop) sharing the socket with that ring. Nothing else may go out in the middle of a SysEx, so it waits for the ring's message
-// in progress to finish, then runs to its end while the ring waits: 60 ms at the longest, and the ring has room for that. A new one is only taken once the ring has
-// gone out, so a long transfer leaves room for the notes between its messages. The transmit interrupt calls next().
-template <uint32_t Max>
-class OutMerge {
-   public:
-    // The main loop. False: the last one is still going out.
-    template <class Ring>
-    bool set(const Ring& ring, const uint8_t* bytes, uint32_t n) {
-        if (n == 0 || n > Max || left_ != 0 || !ring.empty()) return false;
-        for (uint32_t i = 0; i < n; ++i) buf_[i] = bytes[i];
-        at_ = 0;
-        __atomic_signal_fence(__ATOMIC_SEQ_CST);
-        left_ = n;
-        return true;
-    }
-    bool busy() const { return left_ != 0; }
-    template <class Ring>
-    bool next(Ring& ring, uint8_t& b) {
-        if (rest_ == 0 && left_ != 0) {
-            b = buf_[at_++];
-            left_ = left_ - 1;
-            return true;
-        }
-        if (!ring.take(b)) return false;
-        if (b >= 0x80) rest_ = lengthOf(b) - 1;
-        else if (rest_ > 0) --rest_;
-        return true;
-    }
-
-   private:
-    static uint32_t lengthOf(uint8_t status) {
-        if (status >= 0xF8) return 1;                                     // real time
-        const uint8_t hi = status & 0xF0;
-        return hi == 0xC0 || hi == 0xD0 ? 2 : 3;
-    }
-    uint8_t buf_[Max];
-    volatile uint32_t left_ = 0;
-    uint32_t at_ = 0, rest_ = 0;
-};
-
 }  // namespace midi
 
 #endif

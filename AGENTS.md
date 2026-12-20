@@ -28,22 +28,25 @@ WAV/stems/MIDI export. Independent project; not made or supported by Randomwaves
 ## The invariant that shapes everything
 
 **One codebase, two targets.** The browser is the firmware minus the board, compiled
-to WASM — never a reimplementation. Param knowledge lives in C++ tables and is
-*generated* into `web/www/preset-schema.js` (the check fails if it drifts). When you
-add or change behaviour, it must hold on **both** targets. Prototype visual/logic
-ideas in the browser (seconds), then confirm on ARM.
+to WASM — never a reimplementation. When you add or change behaviour, it must hold on
+**both** targets. Prototype visual/logic ideas in the browser (seconds), then confirm on ARM.
 
-**The browser runs the engine; it does not reach the device.** A feature that moves data
-between a computer and the board must name its path (SD card or MIDI) and work over it: a
-web page that "loads into", "syncs with" or "edits" the device assumes a link that does not
-exist. Web-only features (the simulated device, lessons) are fine, but say so, and never
-count toward the finish line, which is the board. Every design section, issue and PR that
-touches I/O states its path (the PR template asks).
+**The web build is a test and demo target, not a product surface: it runs the engine, it
+does not reach the device.** The instrument is the device plus its SD card, and a computer
+reaches the device only through the card or MIDI (I/O above). Every job's home is the table in
+`research/instrument-design.md` section 17: device, card, or repo script. A feature that moves
+data between a computer and the board names its path and works over it: a page that "loads
+into", "syncs with" or "edits" the device assumes a link that does not exist. A plan or PR that
+hands a job to the web or any off-device companion, or ports an inherited page or feature
+forward, needs Jordan's explicit call as its own decision, never as the other half of a device
+decision. Web-only features never count toward the finish line, which is the board. Every
+design section, issue and PR that touches I/O states its path (the PR template asks).
+Inherited is not chosen.
 
 ## Non-negotiables (what "done" means)
 
-1. **`tools/check_all.sh` passes.** `--quick` = host tests + preset data + schema
-   drift (~1 min). Full run adds the DSP fork, WASM/headless Chrome and the ARM build, and
+1. **`tools/check_all.sh` passes.** `--quick` = host tests + preset data
+   (~1 min). Full run adds the DSP fork, WASM/headless Chrome and the ARM build, and
    fails if a step is skipped (`--allow-skip` to accept a partial run). CI
    (`.github/workflows/ci.yml`) runs `--quick`, the ARM build and the WASM build + web tests
    in headless Chrome on every push/PR; only the DSP fork check (needs the private

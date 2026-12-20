@@ -21,7 +21,8 @@ class FxReverb {
    public:
     void prepare(float sampleRate);
     void set(float size01, float decaySec, float dampHz, float preMs, float width01, float mod01, float lowCutHz, float returnLin);
-    float process(const float* inL, const float* inR, float* outL, float* outR, int n);
+    // in: the send bus summed to mono, L + R (the reverb is mono in: it takes half of it). Returns the tail's peak
+    float process(const float* in, float* outL, float* outR, int n);
     void reset();
     void wake();   // idle for a while: any pending size change lands now, not as a dip
     enum Model { HALL = 0, PLATE = 1, ROOM = 2, SPRING = 3, CLOUD = 4 };   // = the rows of kReverbModels
@@ -53,7 +54,7 @@ class FxReverb {
     bool live(Engine e) const;   // running, or the one a change is heading to: the only engines set at control rate
     void voice(int m);           // the shared knobs into model m's engine
     float inputGain(int n);      // FREEZE's input fade for a block of n
-    float lean(const float* inL, const float* inR, float* outL, float* outR, int n, bool steady);   // the Plate and Spring engines
+    float lean(const float* in, float* outL, float* outR, int n, bool steady);   // the Plate and Spring engines
     nemesis::dsp::ReverbCore core_;
     FxPlate plate_;
     FxSpring spring_;

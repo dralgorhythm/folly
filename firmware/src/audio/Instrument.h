@@ -99,6 +99,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void setRendering(bool on) { rendering_ = on; }   // nothing goes out of the MIDI socket and what comes in is dropped: a render is not a performance
     bool autoDegrade() const { return autoDegrade_; }
     void reseed() { if (seq_) seq_->reseed(); }
+    const app::HitRing* hitRing() const { return ring_; }   // PRINT's (app/Print.h): read under an AudioHold
 #if DBOY_LEAN
     // The CATHODE parts play through the lean voice (true) or the CATHODE engine, taken by the audio interrupt at the start of a block (the board's debug event).
     // setLean() itself is for a caller that is the only thread (the host tests, the web build).
@@ -122,7 +123,14 @@ class Instrument : public AudioRenderer, public app::NoteSink {
         uint32_t blocks = 0, starts = 0, builds = 0, noteOnMax = 0, patchMax = 0;   // a note start: the engine's noteOn, then its patch (builds: the
                                                                                     // starts that made their own, from locks or a preview)
     };
-    void setCycleCounter(uint32_t (*fn)()) { if (fn && !worst_) worst_ = new WorstBlock; cyclesFn_ = fn; fx_.setCycleCounter(fn); }
+    void setCycleCounter(uint32_t (*fn)()) {   // after init (the sequencer is made there)
+        if (fn && !worst_) worst_ = new WorstBlock;
+        cyclesFn_ = fn;
+        fx_.setCycleCounter(fn);
+        if (seq_) seq_->setCycleCounter(fn);
+    }
+    const app::Sequencer* sequencer() const { return seq_; }   // its K3 split (board sessions)
+    void resetSequencerWorst() { if (seq_) seq_->resetWorstCycles(); }
     const SectionCycles& sectionCycles() const { return sec_; }
     // The block whose sections took the most cycles since resetWorstBlock(): what each section took in it (blocks = 1), and the effects' split.
     // For the board session (docs/BOARD_TESTING.md): is a peak the note starts, the locks, or the effects?
@@ -226,6 +234,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     app::Transport* tp_ = nullptr;
     const app::SampleLib* lib_ = nullptr;
     app::Sequencer* seq_ = nullptr;
+    app::HitRing* ring_ = nullptr;   // the sequencer's per-lane hit ring, on the heap beside it (20 KB, SDRAM)
     volatile int onlyLane_ = -1;
     volatile bool rendering_ = false;
     void runClock();

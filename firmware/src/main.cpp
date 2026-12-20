@@ -38,7 +38,6 @@
 #include "i2s.h"
 #include "midi/MidiIn.h"
 #include "midi/MidiOut.h"
-#include "midi/PresetLink.h"
 #include "midi/MidiOut.h"
 #include "memory/Mpu.h"
 #include "app/PresetFile.h"
@@ -105,21 +104,6 @@ static void showBusy(const char* msg) {
 }
 
 static void showBusy(const char* msg);
-// The librarian asks for a song as a MIDI file. Not during an export: that has the scratch project, and the instrument
-struct SongMidiBuffer : app::ByteSink {
-    uint8_t* at = nullptr;
-    uint32_t used = 0;
-    static constexpr uint32_t kBytes = 256u * 1024u;
-    bool write(const void* d, size_t n) override {
-        if (used + n > kBytes) return false;
-        memcpy(at + used, d, n);
-        used += (uint32_t)n;
-        return true;
-    }
-};
-static SongMidiBuffer songMidiOut;
-static const uint8_t* songMidi(int song, uint32_t& size);
-static midi::PresetLink presetLink(midi::sendLong, showBusy);   // the website's librarian, over the MIDI sockets
 static int notFitting = -1;   // a sample that did not fit even after eviction: not tried again until the next project load
 
 // What the UI needs from the board: time, sound, the card.
@@ -303,6 +287,7 @@ class BoardServices : public app::Services {
     int activeVoices(int part) override { return instrument.activeVoices(part); }
     float cpuLoad() override { return instrument.cpuLoad(); }
     int degradeLevel() override { return instrument.degradeLevel(); }
+    const app::HitRing* hitRing() override { return instrument.hitRing(); }
     void setAutoDegrade(bool on) override { instrument.setAutoDegrade(on); }
     void stopAllSound() override { instrument.stopAllSound(); }
 
@@ -325,16 +310,6 @@ class BoardServices : public app::Services {
     board::Card::Load auditionLoad_ = board::Card::Load::Ok;
 };
 static BoardServices services;
-
-static const uint8_t* songMidi(int song, uint32_t& size) {
-    if (ui->exporting() || song < 0 || song >= app::kGrounds) return nullptr;   // `song` names a Ground since L11
-    songMidiOut.used = 0;
-    *scratchProject = *project;
-    showBusy("MIDI" GLYPH_ELLIPSIS);
-    if (!app::writeSongMidi(*scratchProject, song, samples, songMidiOut)) return nullptr;
-    size = songMidiOut.used;
-    return songMidiOut.at;
-}
 
 static float blockLoad() { return (float)audioEngine.stats.last / (float)audioEngine.budgetCycles(); }
 static uint32_t tickMs() { return HAL_GetTick(); }
@@ -566,6 +541,7 @@ struct SessionState {
     audio::Instrument::SectionCycles sec0;
     fx::FxSection::Cycles fx0;
     board::Input::Stats in0;
+    audio::Instrument::AheadCounts ahead0;
     char tourText[768];
 };
 static SessionState* gS = nullptr;
@@ -647,6 +623,8 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
         gS->fx0 = instrument.effects().cycles();
         gS->in0 = board::input.stats();
         instrument.resetWorstBlock();
+        instrument.resetSequencerWorst();
+        gS->ahead0 = instrument.aheadCounts();
         gLcdPassUs = gRun->passUs;
         lcd.resetSplit();
         phase = 1;
@@ -658,6 +636,10 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
             lastBrowse = now;
             board::card.loadForAudition(*samples, firstCardSample + browse++ % (samples->count - firstCardSample));
         }
+    }
+    if (gRun->load & board::LoadFill) {   // FILL held for 2 s of every 4: each let-go is a fill's last step with every lane rolling
+        const bool want = ((now - startAt) / 2000u) % 2u == 0u;
+        if (want != (transport.fill != 0)) { if (want) ui->keyDown(app::Key::Fill); else ui->keyUp(app::Key::Fill); }
     }
     if ((gRun->load & board::LoadBrowse) && now - lastTurn >= 1000) { lastTurn = now; sessionKey(app::Key::Sub); }   // screens and LEDs change (STEP, then home)
     if ((gRun->load & board::LoadTour) && now - lastTour >= 8000 && tour < kTourSteps) {
@@ -675,12 +657,13 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
 
     phase = 2;
     const audio::Instrument::SectionCycles sec = instrument.sectionCycles();   // before STOP: the playing part only
+    if ((gRun->load & board::LoadFill) && transport.fill) ui->keyUp(app::Key::Fill);
     sessionKey(app::Key::Stop);
     constexpr int kText = 4096;
     char* t = new char[kText];   // SDRAM; the board restarts right after
     int n = snprintf(t, kText, "\r\n=== %s run %d/%d \"%s\" mhz=%u nvic_alone=%u scene=%s governor=%u load=%u secs=%u pass_us=%u fx=%u\r\n",
                      board::sessionId(), gRunIndex + 1, gRunCount, gRun->name, (unsigned)gRun->mhz, (unsigned)gRun->nvicAlone,
-                     gRun->scene == board::SessionScene::Stress ? "stress" : "demo", (unsigned)gRun->governor, (unsigned)gRun->load, (unsigned)gRun->secs,
+                     gRun->scene == board::SessionScene::Stress ? "stress" : gRun->scene == board::SessionScene::Demo ? "demoset" : gRun->scene == board::SessionScene::DemoV0 ? "demov0" : "demo", (unsigned)gRun->governor, (unsigned)gRun->load, (unsigned)gRun->secs,
                      (unsigned)gRun->passUs, (unsigned)gRun->fx);
     n += formatDiag(t + n, kText - n, now, presentMaxUs);
     // what each part cost while it played, in the cost model's unit (a plain lean voice: cost::lean_table::kPlainCycles a sample)
@@ -690,6 +673,9 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
     n += snprintf(t + n, kText - n, "units_x100 blocks=%lu", (unsigned long)blocks);
     for (int p = 0; p < app::kSounds; ++p) n += snprintf(t + n, kText - n, " %s=%lu", app::kPartName[p], cu(sec.part[p], sec0.part[p]));
     n += snprintf(t + n, kText - n, " sampler=%lu fx=%lu seq=%lu\r\n", cu(sec.sampler, sec0.sampler), cu(sec.fx, sec0.fx), cu(sec.seq, sec0.seq));
+    n += snprintf(t + n, kText - n, "lane_engine");   // what each lane's units above ran (core/Id.h unit ids), and whether it was muted
+    for (int p = 0; p < app::kSounds; ++p) n += snprintf(t + n, kText - n, " %s=%u%s", app::kPartName[p], (unsigned)project->sounds[p].engine, project->sounds[p].mute ? "m" : "");
+    n += snprintf(t + n, kText - n, "\r\n");
     const board::Lcd::Split& sp = lcd.split;
     if (!(gRun->load & board::LoadTour))
         n += snprintf(t + n, kText - n, "lcd frames=%lu tiles=%lu raster_us=%lu hash_us=%lu send_us=%lu frame_us_max=%lu pass_us_max=%lu\r\n", (unsigned long)sp.frames,
@@ -720,6 +706,19 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
                   (unsigned long)starts, (unsigned long)(sec.builds - sec0.builds), starts ? (unsigned long)((sec.noteOnSum - sec0.noteOnSum) / starts) : 0ul,
                   starts ? (unsigned long)((sec.patchSum - sec0.patchSum) / starts) : 0ul, (unsigned long)sec.patchMax, (unsigned long)wb.sec.starts,
                   (unsigned long)wb.sec.builds);
+    if (const app::Sequencer* sq = instrument.sequencer()) {   // K3: the sequencer's costliest block, split (cycles, and calls in brackets)
+        const app::Sequencer::Cycles& c = sq->worstCycles();
+        n += snprintf(t + n, kText - n, "seq_worst cycles total=%lu step=%lu(%u) place=%lu(%u) queue=%lu(%u) on_synth=%lu(%u) on_sampler=%lu(%u) off=%lu(%u)\r\n",
+                      (unsigned long)c.total, (unsigned long)c.step, c.nStep, (unsigned long)c.place, c.nPlace, (unsigned long)c.queue, c.nQueue,
+                      (unsigned long)c.onSynth, c.nOnSynth, (unsigned long)c.onSampler, c.nOnSampler, (unsigned long)c.off, c.nOff);
+    }
+    {   // P11 (#299): locked starts that took a patch the main loop built ahead, and those that had to build in the interrupt (late)
+        const audio::Instrument::AheadCounts& a = instrument.aheadCounts();
+        n += snprintf(t + n, kText - n, "ahead used=%lu late=%lu\r\n", (unsigned long)(a.used - gS->ahead0.used), (unsigned long)(a.late - gS->ahead0.late));
+    }
+    // C05 (#333): the sample cache in SDRAM, its size and what the scene's samples fill of it
+    n += snprintf(t + n, kText - n, "sample_cache_kb size=%lu used=%lu\r\n", (unsigned long)(board::card.cacheBytes() / 1024u),
+                  (unsigned long)(board::card.cacheUsedBytes() / 1024u));
     if (gNmpj)   // K2: the project through the card (crc: CRC-32 of the NMPJ bytes; a load's expect is the same scene built fresh)
         n += snprintf(t + n, kText - n, "nmpj %s ok=%d slot=%d bytes=%lu crc=%08lx expect=%08lx match=%d missing=%d fell_back=%d power_on=%d\r\n",
                       gNmpj->did == 1 ? "save" : "load", gNmpj->ok ? 1 : 0, kK2Slot + 1, (unsigned long)gNmpj->bytes, (unsigned long)gNmpj->crc,
@@ -774,11 +773,10 @@ int main() {
     app::buildFactorySamples(*samples, factory, app::kFactoryFrames);
     const int firstCard = samples->count;
     firstCardSample = firstCard;
-    // what a load, a render or the librarian will want later comes now: after the card has taken its cache, SDRAM is the engines' and what is asked for too late never comes
+    // what a load or a render will want later comes now: after the card has taken its cache, SDRAM is the engines' and what is asked for too late never comes
     project = new app::Project;
     scratchProject = new app::Project;
     exporter = new audio::SongExport(*project, transport, instrument, *samples, *scratchProject, exportFiles);
-    songMidiOut.at = new uint8_t[SongMidiBuffer::kBytes];
     app::midiExportInit();
     const bool cardOk = board::card.mount();
     if (cardOk) board::card.indexSamples(*samples);
@@ -803,6 +801,8 @@ int main() {
         app::makeStressProject(*project);
         sessionFx(*project, gRun->fx);
     }
+    else if (gRun && gRun->scene == board::SessionScene::Demo) app::makeDemo(*project);   // the demo set (D02), as boot loads it
+    else if (gRun && gRun->scene == board::SessionScene::DemoV0) app::makeDemoV0(*project);   // DEMO V0 (the demo play-through's project)
     else if (gRun) app::makeFactoryProject(0, *project);   // DEMO, on the built-in drums: the same scene on every card
     else app::makeDemo(*project);   // L17: with no project to resume, the demo set (resume comes with the file streams)
     if (gRun) sessionCard();
@@ -839,7 +839,6 @@ int main() {
         if (slots > 0) waveStore.init(reinterpret_cast<nemesis::dsp::Real*>(arena), slots, nullptr, &instrument.sharedTables(), &board::card.waves());
     }
     instrument.setMidi(&midi::rxQueue, midi::send);   // the lanes play and send on their MIDI channels (PROJECT, view 2)
-    presetLink.setSongMidi(songMidi);
     instrument.setClockInput(true);
     instrument.setSyncPins([] { return (SYNC_IN_PULSE_GPIO_Port->IDR & SYNC_IN_PULSE_Pin) != 0; }, [](bool pulse, bool gate) {
         SYNC_OUT_PULSE_GPIO_Port->BSRR = pulse ? SYNC_OUT_PULSE_Pin : (uint32_t)SYNC_OUT_PULSE_Pin << 16;
@@ -893,14 +892,7 @@ int main() {
         if (wasSoaking && !board::soakStatus.running) writeDiagFile(now, presentMaxUs);   // the card test ended: its result in NEMDIAG.TXT
         wasSoaking = board::soakStatus.running != 0;
 #endif
-        {   // (the card it may touch is the main loop's, and the audio plays on through it)
-            static uint8_t message[midi::kSysexMax];
-            int bytes = 0;
-            if (app::presetLibraryOpen() && !board::card.mounted()) app::presetsForget();   // pulled: nothing to offer any more
-            if (midi::sysexIn.take(message, bytes)) presetLink.receive(message, bytes, now);
-            presetLink.step(now);
-            if (presetLink.changed()) ui->dirty();
-        }
+        if (app::presetLibraryOpen() && !board::card.mounted()) app::presetsForget();   // pulled: nothing to offer any more
         ui->tick();
         instrument.setLivePart(ui->part());   // a MIDI channel no lane uses plays the part on screen
         instrument.prebuild();   // the next step's locked patches, out of the audio interrupt (P11 #235)

@@ -241,17 +241,50 @@ static void drawFrame(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
 // ------------------------------------------------------------------------------------------------------------------------------------
 // PLAY: the ten lanes
 
+// The key strip (design 11, HOME C): a capsule in the main area's bottom band naming the place the lane keys act in, then a mark per
+// lane key that says why the lane sounds or is silent. Shape is the source (a square for steps, a disc for Euclid, a bar for a world,
+// a post for follow), lit is sounding, hollow is muted: the panel's lane keys have one-colour LEDs, so the screen says it.
+constexpr int kStripH = 30, kRowsH = kMainH - kStripH;
+constexpr float kRowH = kRowsH / float(kLanes);
+
+static void laneMark(Canvas& cv, int cx, int cy, uint8_t source, uint32_t c, bool lit, bool muted) {
+    int w = 12, h = 12, r = 2;
+    if (source == SRC_EUCLID) r = 6;
+    else if (source == SRC_WORLD) { w = 18; h = 6; r = 2; }
+    else if (source == SRC_FOLLOW) { w = 6; h = 14; r = 1; }
+    const int x = cx - w / 2, y = cy - h / 2;
+    if (muted) cv.stroke(x, y, w, h, 2, mix(c, kScreenBg, 120), false, 255, r);
+    else cv.fill(x, y, w, h, lit ? c : mix(c, kScreenBg, 150), 255, r);
+}
+
+static void drawKeyStrip(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
+    const Ground& pat = ui.pattern();
+    const Project& pj = ui.project();
+    constexpr int kPitch = 30, kNameW = 64, kW = kNameW + kLanes * kPitch + 12, kH = 26;
+    const int x0 = (kWidth - kW) / 2, y0 = kMainTop + kRowsH + (kStripH - kH) / 2;
+    cv.fill(x0, y0, kW, kH, 0x11171b, 255, kH / 2);
+    cv.stroke(x0, y0, kW, kH, 1, kLine, false, 255, kH / 2);
+    const Place pl = ui.place();
+    cv.text(F::kDisplay600_16, x0 + 14, y0 + 5, pl != Place::Count ? viewOf(pl).name : "HOME", acc);
+    for (int li = 0; li < kLanes; ++li) {
+        const int cx = x0 + kNameW + kPitch / 2 + li * kPitch, cy = y0 + kH / 2;
+        if (li == ui.sel()) cv.fill(cx - kPitch / 2 + 2, y0 + 3, kPitch - 4, kH - 6, mix(kPartHex[li], 0x070a0c, 41), 255, 4);
+        laneMark(cv, cx, cy, pat.lanes[li].source, kPartHex[li], f.voices[li] > 0, pj.sounds[li].mute);
+    }
+}
+
 static void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Ground& pat = ui.pattern();
     const Project& pj = ui.project();
     const TransportView& tp = f.tp;
     const SampleLib& lib = ui.samples();
+    drawKeyStrip(cv, ui, f, acc);
     for (int li = 0; li < kLanes; ++li) {
         const LaneHead& ln = pat.lanes[li];
         const bool mute = pj.sounds[li].mute;
         const uint32_t lc = kPartHex[li];
         const bool sel = li == ui.sel();
-        const int top = jr(kMainTop + 36.6 * li), bot = jr(kMainTop + 36.6 * (li + 1)) - 1;
+        const int top = jr(kMainTop + kRowH * li), bot = jr(kMainTop + kRowH * (li + 1)) - 1;
         const int h = bot - top;
         uint32_t rowBg = kScreenBg;
         if (sel) {
@@ -314,7 +347,7 @@ static void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
             if (sv.nLocks) cv.fill(x + w / 4, y + 3, w / 2, 3, kLock, ga, 2);
             if (sv.chord) cv.fill(x, y + sh - 4, w, 4, kWhite, 204 * ga / 255);
             if (smp && sv.smpOwn >= 0) cv.fill(x + w / 2 - 3, y + sh / 2 - 3, 6, 6, kWhite, ga, 3);
-            if (i == ph) cv.stroke(x, y - 4, w, sh + 8, 1, kWhite, false, ga, 3);
+            if (i == ph) cv.fill(x, y + sh + 2, w, 2, kWhite, ga);   // the playhead: one tick on the lane's own track (L19: a mark, not a column)
         }
     }
 }

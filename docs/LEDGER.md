@@ -51,7 +51,7 @@ one needs a line in [CHANGE_MANIFEST.md](CHANGE_MANIFEST.md).
 <!-- tests/app/test_screen_budget.cpp reads this table: view, budget (tiles in the worst frame). -->
 | View | Budget (tiles) | Today |
 |---|---:|---|
-| PLAY playhead | 94 | the step a playhead lights and the lane rows it flashes; S06's signatures cut rastering, not what is sent |
+| PLAY playhead | 54 | one tick per lane on its own track (U01b, HOME C) and the key strip's lit lane marks |
 | STEP playhead | 40 | |
 | tracker playhead | 60 | two full strips (the playing row moves) |
 | FILTER turn | 166 | the filter graph redraws on every detent |
@@ -69,7 +69,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 <!-- tools/qemu_kernels.py reads the Toolchain line above and this table: kernel, instructions per block. -->
 | Kernel | Instructions per block | What runs |
 |---|---:|---|
-| fx.reverb | 9501 | FxReverb, size 0.7, 2.5 s (PLATE, the default since #296) |
+| fx.reverb | 9018 | FxReverb, size 0.7, 2.5 s (PLATE, the default since #296; mono bus since P20 #292) |
 | fx.delay | 3027 | FxDelay, 375 ms, feedback 0.45 |
 | fx.chorus | 7155 | FxChorus |
 | fx.comp | 5002 | FxComp, -18 dB, 4:1 |

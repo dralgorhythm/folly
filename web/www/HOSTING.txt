@@ -7,7 +7,7 @@ The host must do two things:
      Cross-Origin-Opener-Policy: same-origin
      Cross-Origin-Embedder-Policy: require-corp
 
-Without those headers the start page and the preset librarian work, but Online Nemesis, the Tutorial and the preset editor's Hear it button do not: they show a message saying so.
+Without those headers the start page works, but Online Nemesis does not: it shows a message saying so.
 
 Netlify and Cloudflare Pages read the _headers file here. Apache reads .htaccess (mod_headers must be on).
 nginx, in the server block:
