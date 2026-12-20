@@ -183,6 +183,8 @@ struct HitRecorder : app::NoteSink {
     std::vector<uint8_t> open;   // a handle's note is sounding
     bool probing = false;        // a race probe: check, record nothing, start nothing that lives on
     int probeOns = 0;
+    std::string probeLog;        // a probe's calls, every field but a handle, one line each: what the race harness's linearisability check compares
+    uint32_t probeBlock = 0;     // the probe's block, counted from its first: each line of probeLog starts with it
 
     void problem(const std::string& p) { if (problems.size() < 32) problems.push_back(p); }
     int32_t noteOn(const app::NoteStart& n, int offset) override {
@@ -193,7 +195,15 @@ struct HitRecorder : app::NoteSink {
         if (!(n.vel01 >= 0.0f && n.vel01 <= 1.0f)) problem("velocity " + std::to_string(n.vel01));
         if (n.sampler ? (n.pitch < -48 || n.pitch > 48) : n.pitch < 0) problem("pitch " + std::to_string(n.pitch));
         if (n.nLocks > app::kLocksPerStep) problem("a note with " + std::to_string(n.nLocks) + " locks");
-        if (probing) { ++probeOns; return -1; }   // (no end is queued for it: the probe's sequencer is thrown away)
+        if (probing) {   // (no end is queued for it: the probe's sequencer is thrown away)
+            ++probeOns;
+            char l[160];
+            snprintf(l, sizeof l, "%u on tick %u lane %u @%d part %u pat %u pitch %d smp %u vel %a slice %d rev %u locks", probeBlock, (unsigned)n.tick, n.lane, offset, n.part, n.pattern,
+                     n.pitch, n.sampler, (double)n.vel01, n.slice, n.sliceRev);
+            probeLog += l;
+            logLocks(n.locks, n.nLocks);
+            return -1;
+        }
         const int vel = (int)lroundf(n.vel01 * 127.0f);   // (no a*b+c for a compiler to fuse: host builds with FMA, WASM has none)
         hits.push_back({n.tick, n.lane, (uint8_t)(vel < 1 ? 1 : vel > 127 ? 127 : vel), 0});
         open.push_back(1);
@@ -203,12 +213,29 @@ struct HitRecorder : app::NoteSink {
         if (offset < 0 || offset >= kBlock) problem("note off offset " + std::to_string(offset));
         if (part < 0 || part >= app::kSounds) problem("note off on part " + std::to_string(part));
         if (handle < 0 || handle >= nextHandle) { problem("note off for a handle never given: " + std::to_string(handle)); return; }
-        if (probing) return;
+        if (probing) { probeLog += std::to_string(probeBlock) + " off " + std::to_string(part) + " @" + std::to_string(offset) + "\n"; return; }
         if (!open[(size_t)handle]) problem("a second note off for handle " + std::to_string(handle));
         open[(size_t)handle] = 0;
     }
     void fxSet(int lane, int part, const app::Lock* locks, int n, uint32_t token, int offset) override {
-        if (lane < 0 || lane >= app::kLanes || part < 0 || part >= app::kSounds || n < 0 || n > app::kLocksPerStep) problem("effects lock set out of range");
+        if (lane < 0 || lane >= app::kLanes || part < 0 || part >= app::kSounds || n < 0 || n > app::kLocksPerStep) { problem("effects lock set out of range"); return; }
+        if (probing) {
+            probeLog += std::to_string(probeBlock) + " fx " + std::to_string(lane) + " " + std::to_string(part) + " token " + std::to_string(token) + " @" + std::to_string(offset) + " locks";
+            logLocks(locks, n);
+        }
+    }
+    void fxRelease(int lane, uint32_t token, int offset) override {
+        if (probing) probeLog += std::to_string(probeBlock) + " fx-release " + std::to_string(lane) + " token " + std::to_string(token) + " @" + std::to_string(offset) + "\n";
+    }
+    void fxReleaseAll() override {
+        if (probing) probeLog += std::to_string(probeBlock) + " fx-release-all\n";
+    }
+    void sliceCut(int part, int lane) override {
+        if (probing) probeLog += std::to_string(probeBlock) + " cut " + std::to_string(part) + " " + std::to_string(lane) + "\n";
+    }
+    void logLocks(const app::Lock* l, int n) {
+        for (int i = 0; i < n && i < app::kLocksPerStep; ++i) probeLog += " " + std::to_string(l[i].key) + "=" + std::to_string(l[i].value);
+        probeLog += "\n";
     }
     int sounding() const { int k = 0; for (uint8_t o : open) k += o; return k; }
 };
