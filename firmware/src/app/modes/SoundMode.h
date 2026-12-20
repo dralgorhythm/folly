@@ -2,6 +2,7 @@
 #define __APP_MODES_SOUNDMODE_H
 
 #include "app/modes/ModeController.h"
+#include "core/ParamDef.h"
 
 namespace app {
 
@@ -9,6 +10,9 @@ namespace app {
 // is the panel's: BROWSE and the back key share it. The slice being edited, and whether the slice knobs are on, are its view-state.
 // The panel map's keys and the arrows open its pages (Ui::openPlace, Ui::stepFace); OK on the SLICE face turns the slice knobs on.
 // ROOT and the sample knobs' FOLDER (shared with PLAY and STEP) stay in Ui's switches.
+// A value as its ParamDef says it reads (core::Display), from the row alone: any engine's knob, and COLOUR's.
+void formatDisplay(Text& out, const core::ParamDef& d, int v);
+
 class SoundMode final : public ModeController {
    public:
     // this mode's own knobs (Bind::id): its vocabulary, read by nobody else. They start at B::Mode, past the shared tags (Binding.h)
@@ -29,7 +33,20 @@ class SoundMode final : public ModeController {
     void fixSel(int count);                                                           // an undo of the cut: the slice inside the table as it is now
     void resetSel() { sel_ = 0; }                                                     // a sample cut anew
 
+    // A knob on a descriptor face (Views.h kFaceColour, kFaceEngine + i; U02 #157): its row in the unit's table, where the sound keeps its
+    // value, and its step-lock key. False: the face has no knob there.
+    struct DescKnob {
+        const core::ParamDef* def;
+        int16_t* value;
+        int key;
+    };
+    bool descKnob(int page, int arg, DescKnob& k) const;
+
    private:
+    bool describeDesc(int arg, Cell& c) const;
+    bool applyDesc(int arg, int d);
+    int descShown(const DescKnob& k) const;   // an open step lock's value if it has one for this knob, else the sound's
+    static int descMul(const core::ParamDef& d) { return d.show == core::Display::List || d.hi - d.lo <= 24 ? 1 : (d.hi - d.lo + 64) / 128 > 1 ? (d.hi - d.lo + 64) / 128 : 1; }
     Panel& p_;
     bool edit_ = false;
     int sel_ = 0;
