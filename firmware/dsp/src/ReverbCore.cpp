@@ -204,6 +204,27 @@ namespace nemesis::dsp
             s = 0.0;
         for (Real& s : preBuf_)
             s = 0.0;
+        resetState(); // FIREFORK B14: the rest of reset(), shared with resetSome()
+    }
+
+    bool ReverbCore::resetSome (int maxSamples) noexcept // FIREFORK B14
+    {
+        const std::size_t nl = lineBuf_.size(), total = nl + preBuf_.size();
+        std::size_t end = clearPos_ + static_cast<std::size_t> (maxSamples > 0 ? maxSamples : 0);
+        if (end > total)
+            end = total;
+        for (std::size_t k = clearPos_; k < end; ++k)
+            (k < nl ? lineBuf_[k] : preBuf_[k - nl]) = 0.0;
+        clearPos_ = end;
+        if (end < total)
+            return false;
+        clearPos_ = 0;
+        resetState();
+        return true;
+    }
+
+    void ReverbCore::resetState() noexcept // FIREFORK B14
+    {
         for (auto& ap : diffusers_)
             ap.reset();
 

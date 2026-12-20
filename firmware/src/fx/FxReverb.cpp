@@ -6,6 +6,7 @@ static const float kLineMs[8] = {24.7f, 31.3f, 39.1f, 46.9f, 56.3f, 65.5f, 74.9f
 static const float kDiffMs[4] = {4.8f, 7.3f, 10.0f, 12.7f};
 static const float kSizeMin = 0.7f, kSizeMax = 1.5f;
 static const float kDuckMs = 30.0f;
+static const int kClearSlice = 4096;   // samples of a model's memory silenced per block while models change (16 KB: about 23 ms for the Hall)
 static const float kProbeShort = 1.0f / 16.0f;   // setProbe(1): the lines' share of their length   // the dip around a size change: ~43 dB down at the bottom (3 ms time constant)
 
 void FxReverb::prepare(float sr) {
@@ -32,6 +33,7 @@ void FxReverb::prepare(float sr) {
     duckG_.snap(1.0f);
     width_.setTime(20.0f, sr);
     width_.snap(1.0f);
+    plate_.prepare(sr);
     appliedSize_ = -1.0f;
     applyLines();
     core_.reset();
@@ -40,6 +42,7 @@ void FxReverb::prepare(float sr) {
 void FxReverb::applyLines() {
     const float s = (kSizeMin + (kSizeMax - kSizeMin) * size_) * (probe_ ? kProbeShort : 1.0f);
     for (int i = 0; i < 8; ++i) core_.setLineDelayMs(i, kLineMs[i] * s);
+    plate_.applySize();
     appliedSize_ = size_;
 }
 
@@ -56,6 +59,11 @@ void FxReverb::set(float size01, float decaySec, float dampHz, float preMs, floa
     core_.setModDepthSamples(mod01 * 6.0f);
 #endif
     core_.setInputHpHz(lowCutHz);
+    damp_ = dampHz;
+    pre_ = preMs;
+    mod_ = mod01;
+    lowCut_ = lowCutHz;
+    plate_.set(size01, decaySec, dampHz, preMs, mod01, lowCutHz, character_);
     ret_.set(returnLin);
     if (fabsf(size_ - appliedSize_) > 0.004f && duck_ == 0) duck_ = (int)(kDuckMs * 0.001f * sr_);   // dip, then move the lines at the bottom
 }
@@ -65,17 +73,56 @@ void FxReverb::setProbe(int probe) {
     applyLines();
 }
 
+void FxReverb::setModel(int model) {
+    if (model < 0 || model >= kReverbModelCount || model == pending_) return;
+    pending_ = model;
+    character_ = kReverbModels[model].characterDef;
+}
+
+void FxReverb::setCharacter(float c01) {
+    character_ = c01 < 0.0f ? 0.0f : c01 > 1.0f ? 1.0f : c01;
+    if (model_ == HALL && pending_ == HALL) core_.setDiffusion(0.4f + 0.5f * character_);
+    else plate_.set(size_, decay_, damp_, pre_, mod_, lowCut_, character_);
+}
+
 void FxReverb::wake() {
     width_.snap(width_.tgt);   // (nothing was coming out: what changed while it slept is simply there)
     ret_.snap(ret_.tgt);
     if (fabsf(size_ - appliedSize_) > 0.0f) applyLines();
     duck_ = 0;
     duckG_.snap(1.0f);
+    if (pending_ != model_) {   // picked while asleep: nothing is sounding, so straight to silencing the new model's memory
+        duckG_.snap(0.0f);
+        model_ = pending_;
+        clearing_ = true;
+    }
 }
 
 float FxReverb::process(const float* inL, const float* inR, float* outL, float* outR, int n) {
     // no dip under way and every smoother landed: the return, the dip's gain and the width are one number each for the block (what next()
     // would return every sample: Smooth::held), and the per-sample bookkeeping of the dip is skipped. Bit for bit the slow path.
+    if (pending_ != model_ && !clearing_ && duck_ == 0 && duckG_.tgt == 0.0f && duckG_.cur < 1e-4f) {
+        model_ = pending_;   // faded out: change at the bottom, then silence the new model's memory before it is heard
+        clearing_ = true;
+    }
+    if (clearing_) {
+        const bool done = model_ == HALL ? core_.resetSome(kClearSlice) : plate_.clearSome(kClearSlice);
+        for (int i = 0; i < n; ++i) outL[i] = outR[i] = 0.0f;
+        if (done) {
+            clearing_ = false;
+            if (model_ == HALL) {
+                core_.setDiffusion(0.4f + 0.5f * character_);
+            } else {
+                plate_.setLayout(model_ == ROOM ? FxPlate::ROOM : FxPlate::PLATE);
+                plate_.set(size_, decay_, damp_, pre_, mod_, lowCut_, character_);
+                plate_.applySize();
+                plate_.reset();
+            }
+        }
+        return 0.0f;
+    }
+    if (pending_ != model_ && duck_ == 0) duckG_.set(0.0f);   // a model change waiting: fade the return out first
+    if (model_ != HALL) return lean(inL, inR, outL, outR, n, duck_ == 0 && duckG_.tgt == 1.0f && duckG_.held() && ret_.held() && width_.held());
     const bool steady = duck_ == 0 && duckG_.tgt == 1.0f && duckG_.held() && ret_.held() && width_.held();
     float peak = 0.0f;
     for (int i = 0; i < n; ++i) {
@@ -92,7 +139,7 @@ float FxReverb::process(const float* inL, const float* inR, float* outL, float* 
                 --duck_;
                 if (duck_ == 0 && fabsf(size_ - appliedSize_) > 0.004f) duck_ = total;   // moved again meanwhile: another dip
             } else {
-                duckG_.set(1.0f);
+                duckG_.set(pending_ == model_ ? 1.0f : 0.0f);   // (0: a model change is fading the return out)
             }
             g = ret_.next() * duckG_.next();
             wd = 0.0f;   // (stepped after the core, below)
@@ -120,8 +167,45 @@ float FxReverb::process(const float* inL, const float* inR, float* outL, float* 
     return peak;
 }
 
+float FxReverb::lean(const float* inL, const float* inR, float* outL, float* outR, int n, bool steady) {
+    constexpr int kBlock = 64;   // count-ok: the mono scratch block (FxSection hands in 64)
+    float mono[kBlock], wl[kBlock], wr[kBlock];
+    float peak = 0.0f;
+    for (int o = 0; o < n; o += kBlock) {
+        const int m = n - o < kBlock ? n - o : kBlock;
+        for (int i = 0; i < m; ++i) mono[i] = 0.5f * (inL[o + i] + inR[o + i]);
+        plate_.process(mono, wl, wr, m);
+        for (int i = 0; i < m; ++i) {
+            float g, wd;
+            if (steady) {
+                g = ret_.cur * duckG_.cur;
+                wd = width_.cur;
+            } else {
+                if (duck_ > 0) {   // a size change: out, the lines move at the bottom, back in (as the Hall's)
+                    const int total = (int)(kDuckMs * 0.001f * sr_);
+                    duckG_.set(duck_ > total / 2 ? 0.0f : 1.0f);
+                    if (duck_ == total / 2) applyLines();
+                    --duck_;
+                    if (duck_ == 0 && fabsf(size_ - appliedSize_) > 0.004f) duck_ = total;
+                } else {
+                    duckG_.set(pending_ == model_ ? 1.0f : 0.0f);
+                }
+                g = ret_.next() * duckG_.next();
+                wd = width_.next();
+            }
+            const float mm = 0.5f * (wl[i] + wr[i]), ss = 0.5f * (wl[i] - wr[i]) * wd;
+            const float a0 = mm + ss, b0 = mm - ss;
+            outL[o + i] = a0 * g;
+            outR[o + i] = b0 * g;
+            peak = fmaxf(peak, fmaxf(fabsf(a0), fabsf(b0)));
+        }
+    }
+    return peak;
+}
+
 void FxReverb::reset() {
     core_.reset();
+    plate_.reset();
 #if FX_HALF_RATE
     dec_.prepare();
     upL_.prepare();

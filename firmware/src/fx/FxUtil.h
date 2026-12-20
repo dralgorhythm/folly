@@ -104,6 +104,11 @@ struct Interp2 {
     }
 };
 
+namespace detail {
+// two names the same, at compile time: ties a model enum to its registry's rows (FxDelay.h, FxReverb.h)
+constexpr bool sameName(const char* a, const char* b) { return *a == *b && (*a == 0 || sameName(a + 1, b + 1)); }
+}  // namespace detail
+
 }  // namespace fx
 
 #endif

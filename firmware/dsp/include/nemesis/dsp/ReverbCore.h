@@ -233,6 +233,11 @@ namespace nemesis::dsp
         // phases (so a reset render repeats bit-for-bit).
         void reset() noexcept;
 
+        // FIREFORK B14: reset() spread over calls, for a caller that cannot write every line at once (the effects' audio interrupt,
+        // between two reverb models). Each call silences up to maxSamples more of the lines and the pre-delay; the call that
+        // finishes does the rest of reset() and returns true.
+        bool resetSome (int maxSamples) noexcept;
+
         // --- control-rate setters -------------------------------------------------
         // These STORE; the transcendental math they imply happens in `resolveControls`
         // at the next chunk boundary, so a caller may push all of them in one go.
@@ -590,6 +595,8 @@ namespace nemesis::dsp
         Real diffusion_ = 0.7; // §2.2's g
 
         std::vector<Real> preBuf_;
+        std::size_t clearPos_ = 0; // FIREFORK B14: how far resetSome() has got
+        void resetState() noexcept; // FIREFORK B14: reset() after the buffers
         int preSize_ = 0;
         int preMask_ = 0;
         int prePos_ = 0;

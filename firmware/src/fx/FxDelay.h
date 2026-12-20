@@ -61,9 +61,6 @@ class FxDelay {
     Smooth ret_, duckG_;
 };
 
-namespace detail {
-constexpr bool sameName(const char* a, const char* b) { return *a == *b && (*a == 0 || sameName(a + 1, b + 1)); }
-}  // namespace detail
 static_assert(kDelayModelCount == FxDelay::TAPE + 1, "FxDelay::Model and kDelayModels must list the same models");
 static_assert(detail::sameName(kDelayModels[FxDelay::DIGITAL].name, "DIGITAL") && detail::sameName(kDelayModels[FxDelay::PINGPONG].name, "PINGPONG") &&
                   detail::sameName(kDelayModels[FxDelay::TAPE].name, "TAPE"),

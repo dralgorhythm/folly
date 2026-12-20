@@ -335,6 +335,43 @@ def apply(P):
         ("            mixInPlace (v.data(), numLines_, mixing_);\n", "            mixInPlace (v, numLines_, mixing_);\n"),
         ("= inject + v[static_cast<std::size_t> (i)];", "= inject + v[i];")])
 
+    # B14 (P12, reverb models): reset() spread over calls. The reverb slot runs one model at a time; going back to the Hall must not play its old
+    # lines, and a whole reset() writes ~150 KB, too much for one audio interrupt. resetSome() silences a slice per call and the last call
+    # does the rest of reset(). reset() itself is the same code in the same order, so the double build stays bit-identical.
+    P.edit(f"{INC}/ReverbCore.h", "B14 ReverbCore resetSome declaration", [(
+        "        void reset() noexcept;\n\n        // --- control-rate setters",
+        "        void reset() noexcept;\n\n"
+        "        // FIREFORK B14: reset() spread over calls, for a caller that cannot write every line at once (the effects' audio interrupt,\n"
+        "        // between two reverb models). Each call silences up to maxSamples more of the lines and the pre-delay; the call that\n"
+        "        // finishes does the rest of reset() and returns true.\n"
+        "        bool resetSome (int maxSamples) noexcept;\n\n        // --- control-rate setters")])
+    P.edit(f"{INC}/ReverbCore.h", "B14 ReverbCore resetSome members", [(
+        "        std::vector<Real> preBuf_;\n",
+        "        std::vector<Real> preBuf_;\n"
+        "        std::size_t clearPos_ = 0; // FIREFORK B14: how far resetSome() has got\n"
+        "        void resetState() noexcept; // FIREFORK B14: reset() after the buffers\n")])
+    P.edit("src/ReverbCore.cpp", "B14 ReverbCore reset split", [(
+        "        for (Real& s : preBuf_)\n            s = 0.0;\n        for (auto& ap : diffusers_)\n",
+        "        for (Real& s : preBuf_)\n            s = 0.0;\n"
+        "        resetState(); // FIREFORK B14: the rest of reset(), shared with resetSome()\n"
+        "    }\n\n"
+        "    bool ReverbCore::resetSome (int maxSamples) noexcept // FIREFORK B14\n"
+        "    {\n"
+        "        const std::size_t nl = lineBuf_.size(), total = nl + preBuf_.size();\n"
+        "        std::size_t end = clearPos_ + static_cast<std::size_t> (maxSamples > 0 ? maxSamples : 0);\n"
+        "        if (end > total)\n            end = total;\n"
+        "        for (std::size_t k = clearPos_; k < end; ++k)\n"
+        "            (k < nl ? lineBuf_[k] : preBuf_[k - nl]) = 0.0;\n"
+        "        clearPos_ = end;\n"
+        "        if (end < total)\n            return false;\n"
+        "        clearPos_ = 0;\n"
+        "        resetState();\n"
+        "        return true;\n"
+        "    }\n\n"
+        "    void ReverbCore::resetState() noexcept // FIREFORK B14\n"
+        "    {\n"
+        "        for (auto& ap : diffusers_)\n")])
+
     # W1 (wavetables on the device): the mip pyramid stores every band-limited level at full length (11 x 2048 floats per frame: 2.9 MB for a
     # 32-frame table). A level that keeps harmonics 1..top needs only 2 x top samples, 4 x top for clean linear interpolation: with
     # `decimate` the pyramid stores level j at max(L >> (j - 2), 128) samples (levels 0-2 at L): 8,576 samples a frame instead of 22,528, so a
