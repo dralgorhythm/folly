@@ -31,6 +31,7 @@ constexpr UnitId Metal  = 15;  // engines/Metal.cpp (S11)
 constexpr UnitId Sandpile = 16;   // world (W04)
 constexpr UnitId Fm     = 17;  // engines/Fm.cpp (N03; 16 is Sandpile W04, 18 Modal N04)
 constexpr UnitId Modal  = 18;  // engines/Modal.cpp (N04)
+constexpr UnitId String = 24;  // engines/String.cpp (N05; 19..23 are held for the backdrop worlds)
 }  // namespace unit
 
 }  // namespace core
