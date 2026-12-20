@@ -13,6 +13,7 @@
 #include "app/Model.h"
 #include "app/Sequencer.h"
 #include "app/Transport.h"
+#include "core/Random.h"
 #include "app/SampleLib.h"
 #include "audio/Instrument.h"
 #include "audio/Resolver.h"
@@ -128,6 +129,30 @@ void drumRun() {
 // COLOUR on a busy mono lane: filter with its envelope, drive
 engines::colour::Patch colourPatch;
 engines::colour::State colourState;
+float laneSum[kBlock];
+int colourBlock = 0;
+void colourBusy(int16_t drift) {
+    int16_t v[engines::colour::kParams];
+    for (int i = 0; i < engines::colour::kParams; ++i) v[i] = engines::colour::kParamDefs[i].def;
+    v[engines::colour::FILTER] = -300; v[engines::colour::RESO] = 500; v[engines::colour::ENV] = 600; v[engines::colour::DRIVE] = 400;
+    v[engines::colour::DRIFT] = drift;
+    engines::colour::compile(v, kRate, colourPatch);
+    engines::colour::reset(colourState);
+    colourBlock = 0;
+}
+// the same with DRIFT at full (design L22): a hit every 8 blocks draws its three offsets (as audio/EngineLanes does), its level ramps on
+// the lane sum and its tone moves the cutoff
+void colourDrift() {
+    namespace col = engines::colour;
+    if (colourBlock++ % 8 == 0) {
+        const core::Tick t = (core::Tick)colourBlock * 24;
+        col::hit(colourState, colourPatch, 1.0f, col::drift(colourPatch, core::rnd(7, 0, t, core::purpose::DriftLevel),
+                                                            core::rnd(7, 0, t, core::purpose::DriftPitch), core::rnd(7, 0, t, core::purpose::DriftTone)));
+    }
+    for (int i = 0; i < kBlock; ++i) laneSum[i] = inL[i];   // the lane's voice sum, scaled in place
+    col::level(colourState, laneSum, nullptr, kBlock);
+    col::process(colourState, colourPatch, kRate, laneSum, nullptr, outL, outR, kBlock);
+}
 
 // Aftershock's worst case: a shock every beat keeps all its rolls live
 const worlds::WorldHit kShock{0, 127, 64, 0};
@@ -334,15 +359,8 @@ const Kernel kKernels[] = {
     {"resolver.note", resolverPrepare, resolverNote},
     {"engine.drum.snare", [] { drumPrepare("SNARE"); }, drumRun},
     {"engine.drum.kick", [] { drumPrepare("KICK"); }, drumRun},
-    {"colour.busy",
-     [] {
-         int16_t v[engines::colour::kParams];
-         for (int i = 0; i < engines::colour::kParams; ++i) v[i] = engines::colour::kParamDefs[i].def;
-         v[engines::colour::FILTER] = -300; v[engines::colour::RESO] = 500; v[engines::colour::ENV] = 600; v[engines::colour::DRIVE] = 400;
-         engines::colour::compile(v, kRate, colourPatch);
-         engines::colour::reset(colourState);
-     },
-     [] { engines::colour::process(colourState, colourPatch, kRate, inL, nullptr, outL, outR, kBlock); }},
+    {"colour.busy", [] { colourBusy(0); }, [] { engines::colour::process(colourState, colourPatch, kRate, inL, nullptr, outL, outR, kBlock); }},
+    {"colour.drift", [] { colourBusy(1000); }, colourDrift},
     {"world.fireflies", [] { worldPrepare(&worlds::fireflies::kDesc, worlds::fireflies::kPreset[worlds::fireflies::kFlams].knobs); },
      [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
     {"world.transport", [] { static const uint8_t knobs[4] = {64, 0, 0, 0}; worldPrepare(&worlds::transport::kDesc, knobs); },

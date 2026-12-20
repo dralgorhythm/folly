@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+#include "core/Random.h"
 #include "engines/Registry.h"
 
 namespace audio {
@@ -158,8 +159,19 @@ int32_t EngineLanes::start(int lane, const core::NoteEvent& ev, const int16_t* l
     s.held = true;
     s.order = ++order_;
     pool_->touch(s.v);
-    L.d->start(s.v, patchOf(L, s), ev, L.ctx);
-    colour::hit(L.cs, L.cp, (float)ev.vel / 127.0f);
+    // DRIFT (design L22): the hit's own level, pitch and tone, drawn here around the engine, never inside it. At 0 no draw is made.
+    core::NoteEvent e = ev;
+    colour::Drift dr;
+    if (L.cp.drift > 0.0f) {
+        const core::Tick t = ev.origin == core::Origin::Live ? (core::Tick)L.clock : ev.tick;
+        const uint8_t ln = (uint8_t)lane;
+        namespace pur = core::purpose;
+        dr = colour::drift(L.cp, core::rnd(seed_, ln, t, pur::DriftLevel), core::rnd(seed_, ln, t, pur::DriftPitch), core::rnd(seed_, ln, t, pur::DriftTone));
+        const int c = e.detune + dr.cents;
+        e.detune = (int8_t)(c > 127 ? 127 : c < -128 ? -128 : c);
+    }
+    L.d->start(s.v, patchOf(L, s), e, L.ctx);
+    colour::hit(L.cs, L.cp, (float)ev.vel / 127.0f, dr);
     return (int32_t)((uint32_t)pick << 24 | (s.order & 0xFFFFFFu));
 }
 
@@ -203,6 +215,7 @@ void EngineLanes::render(int lane, float* l, float* r, int n) {
     const bool mono = (L.d->flags & engines::kMono) != 0;
     L.mod.t = L.clock;
     renderVoices(L, bl, mono ? nullptr : br, n);
+    colour::level(L.cs, bl, mono ? nullptr : br, n);   // DRIFT's level (a test while it rests at 1)
     colour::process(L.cs, L.cp, sr_, bl, mono ? nullptr : br, l, r, n);
     L.clock += (uint32_t)n;
 }
