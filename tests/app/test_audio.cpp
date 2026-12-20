@@ -1146,7 +1146,7 @@ static void testFxSection() {
     }
     {   // a reverb with its return at 0 still has a tail in its network: it must not fall asleep over it
         FxRig r;
-        r.f.reverb[1] = 127; r.f.reverb[7] = 0;                   // 12 s, return 0
+        r.f.reverb[1] = 126; r.f.reverb[7] = 0;                   // 11.6 s (127, the top stop, is FREEZE: no input), return 0
         r.send(0, 1, 100);
         r.run(300, [](int p, size_t i) { return p == 0 && i < 2000 ? 0.3f : 0.0f; });
         r.send(0, 1, 0);

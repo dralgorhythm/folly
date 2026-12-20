@@ -140,9 +140,14 @@ ring (`fx/FxPlate.h`, Mutable fx_engine style). Reverb alone (`FX_COST_SENDS=2`,
 | Reverb model | REVERB part (bus + model + return) | Reverb alone, whole section | Kind | CHARACTER |
 |---|---:|---:|---|---|
 | HALL model (default) | 657 | 852 | QEMU M7 count | DIFFUSE (the network's diffusers) |
-| PLATE model | 389 | 584 | QEMU M7 count | DIFFUSION (the input allpasses) |
+| PLATE model | 390 | 586 | QEMU M7 count | DIFFUSION (the input allpasses); 389 / 584 before P19 (the return gain became a member, for CLOUD) |
 | ROOM model | 439 | 634 | QEMU M7 count | EARLY (early reflections' level) |
 | SPRING model (P18) | 420 | 616 | QEMU M7 count | TENSION (the stretched allpasses' coefficient: how long the falling chirp is) |
+| CLOUD model (P19) | 424 | 619 | QEMU M7 count | SHIMMER (the share of arm B's feedback that goes through an octave-up shifter); HALL 657 / 852 unchanged by FREEZE's input fade |
+
+FREEZE (P19) is DECAY at its top stop (>= 11.9 s) in every model: the input fades out over 20 ms, the loop goes lossless (gain 1, damping,
+modulation and the Hall's DC blocker off, CLOUD's shifter out). No cost of its own: the fade is one gain per block folded into the input's
+0.5. `fx_freeze` holds each model within 1 dB over 4 s and finds no input leak above -60 dB.
 
 Compressor (P14, #239): COMP ACTIVE at its defaults on the stress scene (`FX_COST_SENDS=0 FX_COST_COMP=1`; the mix stage, 195, subtracted).
 The gain computer runs every 8 samples (FIREFORK B15: detector and sidechain filter still per sample, a^8 for the ballistics, the gain a

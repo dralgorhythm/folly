@@ -25,10 +25,11 @@ void FxSpring::prepare(float sr) {
 
 void FxSpring::set(float size01, float decaySec, float dampHz, float preMs, float, float lowCutHz, float character01) {
     size01_ = size01;
+    freeze_ = decaySec <= 0.0f;   // FREEZE: the loops lossless, their low-passes passing everything
     decay_ = decaySec < 0.1f ? 0.1f : decaySec;   // (as FxPlate: a 0 would divide by zero in voice)
     const float pm = preMs < 0.0f ? 0.0f : preMs > kPreMaxMs ? kPreMaxMs : preMs;
     preLen_ = (int)(pm * 0.001f * sr_) + 1;
-    kLp_ = onePole(dampHz < kDampMaxHz ? dampHz : kDampMaxHz, sr_);
+    kLp_ = freeze_ ? 1.0f : onePole(dampHz < kDampMaxHz ? dampHz : kDampMaxHz, sr_);
     kHp_ = onePole(lowCutHz, sr_);
     a_ = -(0.45f + 0.3f * character01);   // TENSION: negative, so the lows are the ones held back (a falling chirp); 0.45 loose, 0.75 tight
     voice();
@@ -45,7 +46,7 @@ void FxSpring::applySize() {
 
 void FxSpring::voice() {
     // each pass round a spring loses 60 dB x (its length / DECAY): the tail falls 60 dB in DECAY seconds
-    for (int k = 0; k < kSprings; ++k) g_[k] = exp2f(-9.965784f * (float)len_[k] / (decay_ * sr_));
+    for (int k = 0; k < kSprings; ++k) g_[k] = freeze_ ? 1.0f : exp2f(-9.965784f * (float)len_[k] / (decay_ * sr_));
 }
 
 void FxSpring::process(const float* in, float* outL, float* outR, int n) {

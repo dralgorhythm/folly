@@ -8,6 +8,24 @@ static const float kDiffMs[4] = {4.8f, 7.3f, 10.0f, 12.7f};
 static const float kSizeMin = 0.7f, kSizeMax = 1.5f;
 static const float kDuckMs = 30.0f;   // the dip around a size change: ~43 dB down at the bottom (3 ms time constant)
 static const float kProbeShort = 1.0f / 16.0f;   // setProbe(1): the lines' share of their length
+static const float kFreezeInMs = 20.0f;          // the input's fade out (and back in) at FREEZE: the pre-delay and early taps would click
+static constexpr int kInStep = 32;   // count-ok: the fade steps once per process() call, FxSection's chunk (a reverb's input needs no finer)
+
+// each model's engine and, for the plate, its layout: one row per kReverbModels row, in order
+struct ModelEngine {
+    FxReverb::Engine engine;
+    FxPlate::Layout layout;
+};
+static constexpr ModelEngine kEngines[] = {
+    {FxReverb::Engine::Core, FxPlate::PLATE},     // HALL: the core
+    {FxReverb::Engine::Plate, FxPlate::PLATE},    // PLATE
+    {FxReverb::Engine::Plate, FxPlate::ROOM},     // ROOM
+    {FxReverb::Engine::Spring, FxPlate::PLATE},   // SPRING (layout unused)
+    {FxReverb::Engine::Plate, FxPlate::CLOUD},    // CLOUD
+};
+static_assert((int)(sizeof(kEngines) / sizeof(kEngines[0])) == kReverbModelCount, "one engine row per reverb model");
+
+FxReverb::Engine FxReverb::engineOf(int m) { return kEngines[m].engine; }
 
 void FxReverb::prepare(float sr) {
     sr_ = sr;
@@ -33,6 +51,8 @@ void FxReverb::prepare(float sr) {
     duckG_.snap(1.0f);
     width_.setTime(20.0f, sr);
     width_.snap(1.0f);
+    inG_.setTime(kFreezeInMs, sr / kInStep);
+    inG_.snap(1.0f);
     plate_.prepare(sr);
     spring_.prepare(sr);
     appliedSize_ = -1.0f;
@@ -42,33 +62,37 @@ void FxReverb::prepare(float sr) {
 
 // A model that is not sounding costs nothing, at control rate too: only the running model and the one a change is heading to are set. The
 // incoming model is set in full when its memory has been cleared (process), so nothing it missed while idle is lost.
-bool FxReverb::live(int m) const { return m == model_ || m == pending_; }
+bool FxReverb::live(Engine e) const { return engineOf(model_) == e || engineOf(pending_) == e; }
 
 void FxReverb::applyLines() {
-    if (live(HALL)) {
+    if (live(Engine::Core)) {
         const float s = (kSizeMin + (kSizeMax - kSizeMin) * size_) * (probe_ ? kProbeShort : 1.0f);
         for (int i = 0; i < kHallLines; ++i) core_.setLineDelayMs(i, kLineMs[i] * s);
     }
-    if (live(PLATE) || live(ROOM)) plate_.applySize();
-    if (live(SPRING)) spring_.applySize();
+    if (live(Engine::Plate)) plate_.applySize();
+    if (live(Engine::Spring)) spring_.applySize();
     appliedSize_ = size_;
 }
 
 void FxReverb::voice(int m) {
-    if (m == HALL) {
-        core_.setRt60Seconds(decay_);
-        core_.setDampingHz(damp_);
+    const bool fz = frozen();
+    const float decay = fz ? 0.0f : decay_;   // (0: each engine's freeze)
+    const Engine e = engineOf(m);
+    if (e == Engine::Core) {
+        core_.setRt60Seconds(decay);
+        core_.setDampingHz(fz ? 0.0f : damp_);
+        core_.setDcBlockEnabled(!fz);   // (its gain near Nyquist is 2 / (1 + R) > 1: with nothing else losing, the held tail would grow)
         core_.setPreDelayMs(pre_);
 #if FX_HALF_RATE
-        core_.setModDepthSamples(mod_ * 3.0f);   // (samples of the half-rate lines)
+        core_.setModDepthSamples(fz ? 0.0f : mod_ * 3.0f);   // (samples of the half-rate lines; frozen, whole-sample reads lose nothing)
 #else
-        core_.setModDepthSamples(mod_ * 6.0f);
+        core_.setModDepthSamples(fz ? 0.0f : mod_ * 6.0f);
 #endif
         core_.setInputHpHz(lowCut_);
-    } else if (m == SPRING) {
-        spring_.set(size_, decay_, damp_, pre_, mod_, lowCut_, character_);
+    } else if (e == Engine::Spring) {
+        spring_.set(size_, decay, damp_, pre_, mod_, lowCut_, character_);
     } else {
-        plate_.set(size_, decay_, damp_, pre_, mod_, lowCut_, character_);
+        plate_.set(size_, decay, damp_, pre_, fz ? 0.0f : mod_, lowCut_, character_);   // (frozen: the read unmoved, so not interpolated)
     }
 }
 
@@ -80,6 +104,7 @@ void FxReverb::set(float size01, float decaySec, float dampHz, float preMs, floa
     pre_ = preMs;
     mod_ = mod01;
     lowCut_ = lowCutHz;
+    inG_.set(frozen() ? 0.0f : 1.0f);
     voice(model_);
     if (pending_ != model_) voice(pending_);
     ret_.set(returnLin);
@@ -100,13 +125,13 @@ void FxReverb::setModel(int model) {
 void FxReverb::setCharacter(float c01) {
     character_ = c01 < 0.0f ? 0.0f : c01 > 1.0f ? 1.0f : c01;
     if (model_ == HALL && pending_ == HALL) core_.setDiffusion(hallDiffusion());
-    else if (pending_ == SPRING) spring_.set(size_, decay_, damp_, pre_, mod_, lowCut_, character_);
-    else plate_.set(size_, decay_, damp_, pre_, mod_, lowCut_, character_);
+    else if (engineOf(pending_) != Engine::Core) voice(pending_);
 }
 
 void FxReverb::wake() {
     width_.snap(width_.tgt);   // (nothing was coming out: what changed while it slept is simply there)
     ret_.snap(ret_.tgt);
+    inG_.snap(inG_.tgt);
     if (fabsf(size_ - appliedSize_) > 0.0f) applyLines();
     duck_ = 0;
     duckG_.snap(1.0f);
@@ -125,21 +150,23 @@ float FxReverb::process(const float* inL, const float* inR, float* outL, float* 
         clearing_ = true;
     }
     if (clearing_) {
-        const bool done = model_ == HALL ? core_.resetSome(kClearSlice) : model_ == SPRING ? spring_.clearSome(kClearSlice) : plate_.clearSome(kClearSlice);
+        const Engine e = engineOf(model_);
+        const bool done = e == Engine::Core ? core_.resetSome(kClearSlice) : e == Engine::Spring ? spring_.clearSome(kClearSlice) : plate_.clearSome(kClearSlice);
         for (int i = 0; i < n; ++i) outL[i] = outR[i] = 0.0f;
         if (done) {
             clearing_ = false;
             // the incoming model, set in full (it was not set while idle); its memory is silent and its state reset by the last clear
-            if (model_ == HALL) core_.setDiffusion(hallDiffusion());
-            if (model_ == PLATE || model_ == ROOM) plate_.setLayout(model_ == ROOM ? FxPlate::ROOM : FxPlate::PLATE);
+            if (e == Engine::Core) core_.setDiffusion(hallDiffusion());
+            if (e == Engine::Plate) plate_.setLayout(kEngines[model_].layout);
             voice(model_);
             applyLines();
         }
         return 0.0f;
     }
     if (pending_ != model_ && duck_ == 0) duckG_.set(0.0f);   // a model change waiting: fade the return out first
-    if (model_ != HALL) return lean(inL, inR, outL, outR, n, duck_ == 0 && duckG_.tgt == 1.0f && duckG_.held() && ret_.held() && width_.held());
+    if (engineOf(model_) != Engine::Core) return lean(inL, inR, outL, outR, n, duck_ == 0 && duckG_.tgt == 1.0f && duckG_.held() && ret_.held() && width_.held());
     const bool steady = duck_ == 0 && duckG_.tgt == 1.0f && duckG_.held() && ret_.held() && width_.held();
+    const float half = 0.5f * inG_.next();   // the input's share; 0.5 exactly, so bit for bit the plain sum, unless FREEZE has moved it
     float peak = 0.0f;
     for (int i = 0; i < n; ++i) {
         float g, wd;
@@ -162,7 +189,7 @@ float FxReverb::process(const float* inL, const float* inR, float* outL, float* 
         }
 #if FX_HALF_RATE
         float down;
-        const bool fresh = dec_.push(0.5f * (inL[i] + inR[i]), down);
+        const bool fresh = dec_.push(half * (inL[i] + inR[i]), down);
         if (fresh) {
             const nemesis::dsp::ReverbCore::Stereo h = core_.processSample(down);
             wl_ = h.l;
@@ -170,7 +197,7 @@ float FxReverb::process(const float* inL, const float* inR, float* outL, float* 
         }
         const float wL = upL_.push(fresh, wl_), wR = upR_.push(fresh, wr_);
 #else
-        const nemesis::dsp::ReverbCore::Stereo w = core_.processSample(0.5f * (inL[i] + inR[i]));
+        const nemesis::dsp::ReverbCore::Stereo w = core_.processSample(half * (inL[i] + inR[i]));
         const float wL = w.l, wR = w.r;
 #endif
         if (!steady) wd = width_.next();
@@ -187,10 +214,11 @@ float FxReverb::lean(const float* inL, const float* inR, float* outL, float* out
     constexpr int kBlock = 64;   // count-ok: the mono scratch block (FxSection hands in 64)
     float mono[kBlock], wl[kBlock], wr[kBlock];
     float peak = 0.0f;
+    const float half = 0.5f * inG_.next();   // (as the Hall's)
     for (int o = 0; o < n; o += kBlock) {
         const int m = n - o < kBlock ? n - o : kBlock;
-        for (int i = 0; i < m; ++i) mono[i] = 0.5f * (inL[o + i] + inR[o + i]);
-        if (model_ == SPRING) spring_.process(mono, wl, wr, m);
+        for (int i = 0; i < m; ++i) mono[i] = half * (inL[o + i] + inR[o + i]);
+        if (engineOf(model_) == Engine::Spring) spring_.process(mono, wl, wr, m);
         else plate_.process(mono, wl, wr, m);
         for (int i = 0; i < m; ++i) {
             float g, wd;
@@ -233,6 +261,7 @@ void FxReverb::reset() {
     duck_ = 0;
     duckG_.snap(1.0f);
     width_.snap(width_.tgt);
+    inG_.snap(inG_.tgt);
 }
 
 }  // namespace fx
