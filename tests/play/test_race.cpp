@@ -10,6 +10,9 @@
 // handle (HitRecorder::probeLog): the hits (tick, lane, vel, rank) and their part, pitch, slice and locks, the note ends, the effects lock sets and
 // their releases. A canary (two unheld stores that each change the step being played) must be caught, or the run fails.
 //
+// The resolver's base table (audio/Resolver.h, S12): around every stretch, and each half-written state of it, the interrupt's recompose runs
+// on what it could see, the main loop finishes, and the next recompose must leave eff equal to base with a dirty bit on each word that moved.
+//
 // Limits, said plainly: the words are replayed in address order and in reverse, not in the compiler's store order, and a store that a later store
 // in the same call overwrites is not seen. Up to kMaxPrefixes prefixes are probed per stretch (spread evenly). Stores made under an AudioHold
 // (roles/EngineControl.h) are not split: the interrupt waits for them. app::Transport's members are volatile, so its stores keep their source order,
@@ -22,6 +25,7 @@
 #include <algorithm>
 
 #include "PlayRun.h"
+#include "audio/Resolver.h"
 
 static constexpr size_t kMaxPrefixes = 48;
 
@@ -54,7 +58,7 @@ static std::string indent(const std::string& s) {
     return o;
 }
 
-struct Totals { size_t probes = 0, blocks = 0, checked = 0, torn = 0; };
+struct Totals { size_t probes = 0, blocks = 0, checked = 0, torn = 0, resolverChecks = 0; };
 
 // One script under the harness. `unheld`, if set, makes stores of its own after each probed block's main-loop work, with no AudioHold (the canary).
 // Returns what failed, one line each.
@@ -63,6 +67,7 @@ static std::vector<std::string> race(const play::Script& s, Totals& tot, const s
     size_t& blocks = tot.blocks;
     size_t& checked = tot.checked;
     size_t& torn = tot.torn;
+    size_t& resolverChecks = tot.resolverChecks;
     play::Runner r(s);
     // the states the interrupt could see: checkpoints taken at the start and end of the block's main-loop work and at each AudioHold edge.
     // Between two checkpoints the stores are probed word by word, except inside a hold, where the interrupt waits and sees none of them.
@@ -96,10 +101,35 @@ static std::vector<std::string> race(const play::Script& s, Totals& tot, const s
         run.rec.probing = false;
         return run.rec.probeLog;
     };
+    // The resolver's base table (audio/Resolver.h, S12): the interrupt recomposes eff on the half-written state, the main loop finishes its
+    // stores, and the next block's recompose must leave eff equal to base, with a dirty bit on every word it still had to change: no change
+    // is lost, whatever the interrupt saw. (A sound's base is its project part, so every stretch that moves a part tests it.)
+    auto resolverHolds = [&](play::Runner& run, const Shared& a, const Shared& mid, const Shared& b) {
+        static audio::Resolver res;   // (seven parts of eff: kept, not built per probe)
+        static app::Part seen[app::kSounds];
+        a.put(run);
+        res.bind(*run.pj);
+        mid.put(run);
+        res.recompose();
+        for (int s = 0; s < app::kSounds; ++s) seen[s] = res.eff(s);
+        b.put(run);
+        const uint32_t moved = res.recompose();
+        for (int s = 0; s < app::kSounds; ++s) {
+            const std::string part = "resolver: part " + std::to_string(s);
+            if (memcmp(&res.eff(s), &run.pj->parts[s], sizeof(app::Part)) != 0) { run.rec.problem(part + " lost a change made while the interrupt ran"); continue; }
+            uint64_t want = 0;
+            for (int w = 0; w < audio::Resolver::kWords; ++w)
+                if (memcmp((const char*)&seen[s] + 4 * w, (const char*)&run.pj->parts[s] + 4 * w, 4) != 0) want |= 1ull << w;
+            if (res.dirty(s) != want || (want != 0) != (((moved >> s) & 1) != 0)) run.rec.problem(part + ": its dirty bits are not the words that moved");
+        }
+        if (moved) ++resolverChecks;
+    };
     auto probeBetween = [&](play::Runner& run, const Shared& a, const Shared& b) {
         std::vector<size_t> changed;
         for (size_t i = 0; i < b.w.size(); ++i) if (a.w[i] != b.w[i]) changed.push_back(i);
-        if (changed.size() < 2) return;   // one store or none: the interrupt sees the state before or after, both real
+        if (changed.empty()) return;
+        resolverHolds(run, a, a, b);   // the interrupt ran just before the stretch (a knob turn is one store, and this is its race)
+        if (changed.size() < 2) return;   // one store: the interrupt sees the state before or after, both real
         const std::string before = blockOn(run, a, changed, b), after = blockOn(run, b, {}, b);
         const size_t n = changed.size(), tries = n - 1 < kMaxPrefixes ? n - 1 : kMaxPrefixes;   // prefixes 1..n-1
         Shared mid;
@@ -114,6 +144,7 @@ static std::vector<std::string> race(const play::Script& s, Totals& tot, const s
             }
             const std::string got = blockOn(run, mid, rest, b);
             ++probes;
+            resolverHolds(run, a, mid, b);
             // The transport's members are volatile, so its stores keep their source order (Ui::play stores `playing` last), which the harness
             // cannot see: a transport stored in part is checked for range only, not held to before-or-after
             size_t tpStored = 0, tpChanged = 0;
@@ -190,7 +221,7 @@ int main() {
             for (const auto& p : out) printf("  %s\n", p.c_str());
         }
     }
-    printf("%zu scripts and the canary, %zu main-loop blocks with shared stores, %zu half-written states probed, %zu held to before-or-after, %zu not linearisable, %d failed\n",
-           scripts.size(), tot.blocks, tot.probes, tot.checked, tot.torn, fails);
+    printf("%zu scripts and the canary, %zu main-loop blocks with shared stores, %zu half-written states probed, %zu held to before-or-after, %zu not linearisable, %zu moving a sound's base table, %d failed\n",
+           scripts.size(), tot.blocks, tot.probes, tot.checked, tot.torn, tot.resolverChecks, fails);
     return fails ? 1 : 0;
 }

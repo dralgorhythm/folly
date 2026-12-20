@@ -10,6 +10,7 @@
 #include "app/Ui.h"
 #include "audio/AudioRenderer.h"
 #include "audio/PatchMap.h"
+#include "audio/Resolver.h"
 #include "audio/Sampler.h"
 #include "cost/Governor.h"
 #include "fx/FxSection.h"
@@ -203,6 +204,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void renderCathode(int from, int to);
     int heldNotes(int part) const;
     void applyVoicePatch(int part, int v, float vel01);   // brings voice v to the patch its note plays with
+    void makeLocked(int part, const app::Lock* locks, int n);   // scratch_ = the part as a note with these locks plays it
     bool push(const Req& r);
 
     app::Project* pj_ = nullptr;
@@ -252,6 +254,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     Sampler audition_;
     Patch base_[app::kSounds];       // the part's own patch (its pages, the degrade bypasses), as its unlocked voices have it
     Patch scratch_;
+    app::Part locked_;               // makeLocked's resolved part
     VoiceState voices_[app::kSounds][CathodePart::kVoices];
     uint8_t type_[app::kSounds];
     uint8_t engineVoices_[app::kSounds] = {};
@@ -286,7 +289,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     ActionMask actions_[app::kSounds] = {};
     uint8_t cap_[app::kSounds];
     // what the last block saw: most blocks nothing has changed, and a part's description and patch are not worked out again for nothing
-    app::Part seenPart_[app::kSounds];
+    Resolver res_;                   // what the parts play with: the project's parts (base) and, owned here, eff (audio/Resolver.h)
     uint8_t seenAmp_[app::kSounds];
     uint8_t seenHeld_ = 0;   // the amp slots' binding the descriptions were made with (Project::ampHeld)
     cost::PartDesc desc_[app::kSounds];
