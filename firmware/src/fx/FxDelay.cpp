@@ -5,7 +5,19 @@ namespace fx {
 static const float kGlideMs = 120.0f;    // a time change glides (tape-like) instead of jumping: MOD and TAPE's wow need it
 static const float kDuckMs = 30.0f;      // the dip around a model change: out over the first half, in over the second
 static const float kSmearMs = 7.3f;      // DIGITAL's SMEAR allpass
-static const float kMinRead = 2.0f;      // the shortest read distance: the upper neighbour of the interpolation is always written
+static const float kLoresMaxHold = 16.0f;   // LORES at full CRUSH: one new sample in 16 (2.76 kHz at 44.1 kHz)
+static const float kLoresBits = 16.0f, kLoresBitsDrop = 12.0f;   // LORES: 16 bits at CRUSH 0 down to 4 at full
+static const float kRevFadeMin = 0.05f;   // REVERSE at SWELL 0: each head fades over 5% of its slice (a cut, the reversed attack is clear)
+static const float kRevMinSlice = 16.0f;   // REVERSE: the shortest slice in samples (the floor of the heads' sizing; TIME never gets this low)
+static const int kPitchLine = 2048;          // PITCH's shifter lines (a power of two): its window and the read margin fit inside
+static constexpr float kPitchWindow = 1536.0f;   // PITCH: the shifter's window in samples (35 ms at 44.1 kHz): long enough to keep the pitch, short enough not to smear
+static const float kPitchSteps[] = {-12.0f, -7.0f, -5.0f, 0.0f, 5.0f, 7.0f, 12.0f};   // INTERVAL's stops, semitones
+static const int kPitchStops = (int)(sizeof(kPitchSteps) / sizeof(kPitchSteps[0]));
+static constexpr float kMinRead = 2.0f;
+// PITCH: the shifter's mean delay (a head half way through its window). The model writes its input this far ahead of the writer and reads the
+// ring this much nearer, so the shifted feedback lands back on the grid: every repeat on TIME, not TIME plus a window's worth each pass
+static const int kPitchLag = 2 + 768;   // count-ok: kMinRead + kPitchWindow / 2, in whole samples
+static_assert(kPitchLag == (int)kMinRead + (int)(kPitchWindow / 2.0f), "kPitchLag is the shifter's mean delay");      // the shortest read distance: the upper neighbour of the interpolation is always written
 
 static float onePole(float hz, float sr) { return 1.0f - expf(-6.2831853f * hz / sr); }
 static int pow2Above(int n) { int p = 1; while (p < n) p <<= 1; return p; }
@@ -26,6 +38,8 @@ void FxDelay::prepare(float sr) {
     apL_.assign(ap, 0.0f);
     apR_.assign(ap, 0.0f);
     apMask_ = ap - 1;
+    psL_.assign(kPitchLine, 0.0f);
+    psR_.assign(kPitchLine, 0.0f);
     glide_ = 1.0f / (kGlideMs * 0.001f * sr);   // per sample; a block of n glides by 1 - exp(-n * glide_)
     kHp_ = onePole(150.0f, sr);
     ret_.setTime(8.0f, sr);
@@ -72,6 +86,15 @@ void FxDelay::voiceCharacter() {
     invDrive_ = 1.0f / drive_;
     wow_ = m == TAPE ? 0.003f * c : 0.0f;       // a share of the delay time (0.3% at full AGE)
     flutter_ = m == TAPE ? 2.0f * c : 0.0f;     // samples
+    // LORES: the hold grows with the square of CRUSH (the top of the knob is where it gets gritty), the bits fall in a straight line
+    holdInc_ = m == LORES ? 1.0f / (1.0f + (kLoresMaxHold - 1.0f) * c * c) : 1.0f;
+    quant_ = m == LORES ? exp2f(1.0f - (kLoresBits - kLoresBitsDrop * c)) : 0.0f;   // the step of a signed word of that many bits, +-1 full scale
+    invQuant_ = m == LORES ? 1.0f / quant_ : 0.0f;
+    // PITCH: INTERVAL picks a stop; the heads' delay changes by (1 - ratio) per sample, a share of the window per sample
+    const int stop = (int)(c * (float)(kPitchStops - 1) + 0.5f);
+    psStep_ = m == PITCH ? (1.0f - exp2f(kPitchSteps[stop] / 12.0f)) / kPitchWindow : 0.0f;
+    if (psStep_ != 0.0f) psLast_ = psStep_;
+    fade_ = kRevFadeMin + (0.5f - kRevFadeMin) * c;   // REVERSE: at 0.5 the two heads' fades are triangles that sum to one (a constant swell)
 }
 
 void FxDelay::targets(float& tl, float& tr) const {
@@ -89,37 +112,126 @@ void FxDelay::targets(float& tl, float& tr) const {
     tr = tr < kMinRead ? kMinRead : tr > hi ? hi : tr;
 }
 
+// REVERSE: one side's two heads, each kMinRead + 2 pos behind the writer: it walks back one sample per sample while the writer walks on, so
+// it plays its slice backwards, exactly (whole samples, no interpolation). Each fades in and out over `fade` of its slice (trapezoids); the pair
+// is normalised, so the level holds. A head takes the set length (`target`) only when it wraps, where its weight is zero. When B wraps, its next
+// slice is sized so it wraps again when A is half way through (a length between a quarter and one and a quarter of A's), which keeps the pair
+// half a slice apart through any TIME change; at a steady TIME that is A's own length. Reads older than the model (`young`) are silent.
+static inline __attribute__((always_inline)) float reverseRead(FxDelay::RevSide& s, const float* ring, int mask, int w, int target, float invFade, float young) {
+    if (s.lenA == 0) {
+        s.lenA = s.lenB = target;
+        s.posA = 0;
+        s.posB = target / 2;
+        s.invA = s.invB = invFade / (float)target;
+    }
+    if (++s.posA >= s.lenA) {
+        s.posA = 0;
+        s.lenA = target;
+        s.invA = invFade / (float)target;
+    }
+    if (++s.posB >= s.lenB) {
+        s.posB = 0;
+        int len = s.lenA / 2 - s.posA;   // samples until A is half way
+        while (len < s.lenA / 4) len += s.lenA;   // count-ok: never a slice shorter than a quarter of A's
+        s.lenB = len;
+        s.invB = invFade / (float)len;
+    }
+    const int dA = (int)kMinRead + 2 * s.posA, dB = (int)kMinRead + 2 * s.posB;
+    const float gA = fminf(1.0f, (float)(s.posA < s.lenA - s.posA ? s.posA : s.lenA - s.posA) * s.invA);
+    const float gB = fminf(1.0f, (float)(s.posB < s.lenB - s.posB ? s.posB : s.lenB - s.posB) * s.invB);
+    const float vA = (float)dA + 1.0f >= young ? 0.0f : ring[(w - dA) & mask];
+    const float vB = (float)dB + 1.0f >= young ? 0.0f : ring[(w - dB) & mask];
+    const float sum = gA + gB;
+    return sum > 1e-6f ? (gA * vA + gB * vB) / sum : 0.0f;   // >= 1 at a steady TIME: one head is on its plateau while the other fades
+}
+
+// PITCH: the classic two-head shifter. Each head reads kMinRead + ph x window behind the shifter line's writer, and ph moves by psStep_ per
+// sample, so the head's delay grows or shrinks and the read runs faster or slower than the writer: the pitch moves by the ratio. Head two is half
+// a window on; triangle gains (zero where a head wraps) sum to one, so no normalising divide.
+static inline void pitchRead(const float* lineL, const float* lineR, int w, float ph, float& yl, float& yr) {
+    constexpr int mask = kPitchLine - 1;
+    const float ph2 = ph >= 0.5f ? ph - 0.5f : ph + 0.5f;
+    const float g1 = 1.0f - fabsf(2.0f * ph - 1.0f);
+    const float p1 = (float)(w + kPitchLine) - (kMinRead + ph * kPitchWindow), p2 = (float)(w + kPitchLine) - (kMinRead + ph2 * kPitchWindow);
+    const int i1 = (int)p1, i2 = (int)p2;
+    const float f1 = p1 - (float)i1, f2 = p2 - (float)i2;
+    const int i1a = i1 & mask, i1b = (i1 + 1) & mask, i2a = i2 & mask, i2b = (i2 + 1) & mask;   // the same taps for both sides
+    const float l1 = lineL[i1a] + f1 * (lineL[i1b] - lineL[i1a]), l2 = lineL[i2a] + f2 * (lineL[i2b] - lineL[i2a]);
+    const float r1 = lineR[i1a] + f1 * (lineR[i1b] - lineR[i1a]), r2 = lineR[i2a] + f2 * (lineR[i2b] - lineR[i2a]);
+    yl = l2 + g1 * (l1 - l2);
+    yr = r2 + g1 * (r1 - r2);
+}
+
 template <int M>
 float FxDelay::run(const float* inL, const float* inR, float* outL, float* outR, int n, float g0, float gStep) {
     float tl, tr;
     targets(tl, tr);
     const float k = 1.0f - expf(-(float)n * glide_);
     const float nl = dL_ + k * (tl - dL_), nr = dR_ + k * (tr - dR_);
-    const float inv = 1.0f / (float)n, sl = (nl - dL_) * inv, sr = (nr - dR_) * inv;
+    // PITCH reads kPitchLag nearer (its input was written that far ahead): the block's two ends move, and the ramp runs between them
+    const float lag = M == PITCH ? (float)kPitchLag : 0.0f;
+    const float aL = M == PITCH ? fmaxf(dL_ - lag, kMinRead) : dL_, aR = M == PITCH ? fmaxf(dR_ - lag, kMinRead) : dR_;
+    const float bL = M == PITCH ? fmaxf(nl - lag, kMinRead) : nl, bR = M == PITCH ? fmaxf(nr - lag, kMinRead) : nr;
+    const float inv = 1.0f / (float)n, sl = (bL - aL) * inv, sr = (bR - aR) * inv;
     float* const rl = ringL_.data();
     float* const rr = ringR_.data();
     const int mask = mask_;
     const float size = (float)(mask + 1), fb = fbCur_, kLp = kLp_, kHp = kHp_;
     float lpL = lpL_, lpR = lpR_, hpL = hpL_, hpR = hpR_;
     // every member the loop reads, in locals: the ring writes could alias them, and the compiler would load each one again every sample
-    const float apG = apG_, cross = cross_, drive = drive_, invDrive = invDrive_, dL0 = dL_, dR0 = dR_;
+    const float apG = apG_, cross = cross_, drive = drive_, invDrive = invDrive_, dL0 = aL, dR0 = aR;
     float* const apl = apL_.data();
     float* const apr = apR_.data();
     const int apMask = apMask_, apLen = apLen_, fresh = fresh_;
+    const float holdInc = holdInc_, quant = quant_, invQuant = invQuant_;
+    float holdPh = holdPh_, holdL = holdL_, holdR = holdR_;
+    // REVERSE: a head reads up to two of its slices back, and B's slice can be 1.25 of A's: the ring holds 2.5 slices. Lengths are whole samples
+    const float revMax = (size - 8.0f) * 0.4f, invFade = 1.0f / fade_;
+    // and never under kRevMinSlice: the heads' sizing divides by a slice and takes a quarter of one (a slice under 4 samples would be 0)
+    const int revTL = (int)fminf(fmaxf(nl, kRevMinSlice), revMax), revTR = (int)fminf(fmaxf(nr, kRevMinSlice), revMax);
+    RevSide revL = revL_, revR = revR_;   // in locals (the ring writes could alias the members)
+    float* const psl = psL_.data();
+    float* const psr = psR_.data();
+    // INTERVAL 0 with the heads mid-window would freeze two taps half a window apart in the loop (a comb): they run on at the last step to
+    // their wrap, then park at phase 0 (one head, at the mean delay)
+    const bool park = psStep_ == 0.0f;
+    // PITCH: the first kPitchLag samples after a model change find another model's input where theirs would be: write, don't add
+    const int staleEnd = fresh > 0 && fresh <= kPitchLag ? kPitchLag + 1 - fresh : 0;
+    float psPh = psPh_;
+    float psStep = park ? (psPh == 0.0f ? 0.0f : psLast_) : psStep_;
+    int psW = psW_;
     int w = w_, apW = apW_;
     float peak = 0.0f, g = g0;
     for (int i = 0; i < n; ++i) {
         const float dl = dL0 + sl * (float)(i + 1), dr = dR0 + sr * (float)(i + 1);
-        const float pl = (float)w - dl + size, pr = (float)w - dr + size;
-        const int il = (int)pl, ir = (int)pr;
-        const float fl = pl - (float)il, fr = pr - (float)ir;
-        const float al = rl[il & mask], ar = rr[ir & mask];
-        float yl = al + fl * (rl[(il + 1) & mask] - al);
-        float yr = ar + fr * (rr[(ir + 1) & mask] - ar);
-        if (fresh > 0) {   // the model just changed: what was written before it is not this model's
-            const float young = (float)(fresh + i);
-            if (dl + 1.0f >= young) yl = 0.0f;
-            if (dr + 1.0f >= young) yr = 0.0f;
+        float yl, yr;
+        if (M == REVERSE) {   // two heads per side, half a slice apart, each running backwards through the last slice (TIME long)
+            const float young = fresh > 0 ? (float)(fresh + i) : 1e30f;
+            yl = reverseRead(revL, rl, mask, w, revTL, invFade, young);
+            yr = reverseRead(revR, rr, mask, w, revTR, invFade, young);
+        } else {
+            // (PITCH: dl/dr are already kPitchLag nearer; its cells' age is the read distance plus the lag)
+            const float pl = (float)w - dl + size, pr = (float)w - dr + size;
+            const int il = (int)pl, ir = (int)pr;
+            const float fl = pl - (float)il, fr = pr - (float)ir;
+            const float al = rl[il & mask], ar = rr[ir & mask];
+            yl = al + fl * (rl[(il + 1) & mask] - al);
+            yr = ar + fr * (rr[(ir + 1) & mask] - ar);
+            if (fresh > 0) {   // the model just changed: what was written before it is not this model's
+                const float young = (float)(fresh + i);
+                if (dl + lag + 1.0f >= young) yl = 0.0f;
+                if (dr + lag + 1.0f >= young) yr = 0.0f;
+            }
+        }
+        if (M == LORES) {   // what comes out is crushed, and so is what goes round again: each repeat a little coarser in time
+            holdPh += holdInc;
+            if (holdPh >= 1.0f) {
+                holdPh -= 1.0f;
+                holdL = rintf(yl * invQuant) * quant;
+                holdR = rintf(yr * invQuant) * quant;
+            }
+            yl = holdL;
+            yr = holdR;
         }
         // the loop: high-pass, low-pass, then the model's character
         hpL += kHp * (yl - hpL);
@@ -145,12 +257,41 @@ float FxDelay::run(const float* inL, const float* inR, float* outL, float* outR,
             const float c = cross, m = 0.5f * (inL[i] + inR[i]);
             wl = inL[i] + c * (m - inL[i]) + fb * (vl + c * (vr - vl));
             wr = inR[i] * (1.0f - c) + fb * (vr + c * (vl - vr));
-        } else {   // TAPE
+        } else if (M == PITCH) {   // the loop goes through the shifter: the first repeat is at pitch, each one after it a step further
+            psl[psW] = vl;
+            psr[psW] = vr;
+            psPh += psStep;
+            if (psPh < 0.0f || psPh >= 1.0f) {   // a wrap: head one's gain is zero here
+                psPh += psPh < 0.0f ? 1.0f : -1.0f;
+                if (park) psPh = psStep = 0.0f;
+            }
+            pitchRead(psl, psr, psW, psPh, wl, wr);
+            wl *= fb;   // the input went in kPitchLag ahead (below)
+            wr *= fb;
+            psW = (psW + 1) & (kPitchLine - 1);
+        } else if (M == TAPE) {
             wl = inL[i] + fb * sat(vl * drive) * invDrive;
             wr = inR[i] + fb * sat(vr * drive) * invDrive;
+        } else {   // LORES (crushed on the way out, above) and REVERSE (each repeat reversed again: forwards, backwards, forwards)
+            wl = inL[i] + fb * vl;
+            wr = inR[i] + fb * vr;
         }
-        rl[w] = wl;
-        rr[w] = wr;
+        if (M == PITCH) {
+            // the input goes kPitchLag ahead; the shifted feedback adds onto what is here, the input written kPitchLag ago, unless that was
+            // written before the model changed (then it is another model's)
+            rl[(w + kPitchLag) & mask] = inL[i];
+            rr[(w + kPitchLag) & mask] = inR[i];
+            if (i < staleEnd) {
+                rl[w] = wl;
+                rr[w] = wr;
+            } else {
+                rl[w] += wl;
+                rr[w] += wr;
+            }
+        } else {
+            rl[w] = wl;
+            rr[w] = wr;
+        }
         w = (w + 1) & mask;
         outL[i] = yl * g;
         outR[i] = yr * g;
@@ -162,6 +303,9 @@ float FxDelay::run(const float* inL, const float* inR, float* outL, float* outR,
     dL_ = nl;
     dR_ = nr;
     lpL_ = lpL; lpR_ = lpR; hpL_ = hpL; hpR_ = hpR;
+    holdPh_ = holdPh; holdL_ = holdL; holdR_ = holdR;
+    revL_ = revL; revR_ = revR;
+    psPh_ = psPh; psW_ = psW;
     if (fresh_ > 0 && (fresh_ += n) > mask) fresh_ = 0;
     return peak;
 }
@@ -185,6 +329,11 @@ float FxDelay::process(const float* inL, const float* inR, float* outL, float* o
             model_ = pending_;
             fresh_ = 1;
             lpL_ = lpR_ = hpL_ = hpR_ = 0.0f;
+            holdPh_ = holdL_ = holdR_ = 0.0f;
+            revL_ = revR_ = RevSide{};
+            for (float& v : psL_) v = 0.0f;   // 16 KB with the right line: a reverb clear slice's worth, once per model change
+            for (float& v : psR_) v = 0.0f;
+            psPh_ = 0.0f;
             for (float& v : apL_) v = 0.0f;
             for (float& v : apR_) v = 0.0f;
             voiceCharacter();
@@ -204,6 +353,9 @@ float FxDelay::process(const float* inL, const float* inR, float* outL, float* o
     switch (model_) {
         case PINGPONG: return run<PINGPONG>(inL, inR, outL, outR, n, g0, gStep);
         case TAPE: return run<TAPE>(inL, inR, outL, outR, n, g0, gStep);
+        case LORES: return run<LORES>(inL, inR, outL, outR, n, g0, gStep);
+        case REVERSE: return run<REVERSE>(inL, inR, outL, outR, n, g0, gStep);
+        case PITCH: return run<PITCH>(inL, inR, outL, outR, n, g0, gStep);
         default: return run<DIGITAL>(inL, inR, outL, outR, n, g0, gStep);
     }
 }
@@ -229,6 +381,12 @@ void FxDelay::reset() {
     for (float& v : apR_) v = 0.0f;
     w_ = apW_ = 0;
     lpL_ = lpR_ = hpL_ = hpR_ = 0.0f;
+    holdPh_ = holdL_ = holdR_ = 0.0f;
+    revL_ = revR_ = RevSide{};
+    for (float& v : psL_) v = 0.0f;
+    for (float& v : psR_) v = 0.0f;
+    psPh_ = 0.0f;
+    psW_ = 0;
     fresh_ = 0;
     ret_.cur = 0.0f;
 }
