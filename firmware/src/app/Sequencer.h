@@ -236,6 +236,8 @@ class Sequencer {
     void tickWorld(int s, uint32_t nowMs);
     void placeOf(uint32_t gstep, int& gi, int& ps) const;
     void tapHit(int s, int gi, int ps, const worlds::TimedHit& h, core::Tick at, uint32_t nowMs);
+    void chordNow(int gi, int& degree, int& scale) const;
+    int worldPitch(int li, int gi, const LaneHead& lh, int value, core::Tick at, bool fill, int& notch) const;
     void hear(int li, core::Tick t, int vel, int value, int rank, uint8_t from);
     int heardBy(int s, int li, core::Tick w, worlds::WorldHit* out, int cap);
     void syncLane(int li, uint32_t nowMs, int laneStep);
