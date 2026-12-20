@@ -22,6 +22,7 @@ cathode-pd-reedlp 22050 e4b79bbf468afe63 exact
 cathode-pd-screamlp 22050 407588872fc2265b exact
 cathode-pd-sovietlp 22050 f28724ec0886ac47 exact
 cathode-pd-statelp 22050 5e53a1b3ffe75bc3 exact
+exact-v10 176384 3c31fef63f99a532 exact
 factory-demo 176384 c1f684fa0526ceff exact
 factory-maschine 176384 77bde3d6b30cf315 exact
 factory-techno 176384 87aafe4bfc459bb2 exact

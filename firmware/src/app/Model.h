@@ -209,6 +209,7 @@ void makeDemoV0(Project& pj);                    // the demo play-through's proj
 void makeFactoryProject(int i, Project& pj);
 void makeNewPart(Part& p, int part);             // a synth part as a new project has it
 void makeStressProject(Project& pj);             // the CPU stress scene of a board session (board/Session.h), not on the factory list
+void makeExactScene(Project& pj);                // the type flip's proof: one lane per part, renders the same through the converter (tests/audio)
 
 // ---- queries
 inline bool isSampler(const Project& pj, int part) { return pj.parts[part].type == PT_SAMPLER; }

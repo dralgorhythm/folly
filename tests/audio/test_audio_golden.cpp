@@ -118,6 +118,23 @@ Scene factory(int i, const char* name) {
             }};
 }
 
+// The type flip's proof (X04 #138): app::makeExactScene, its sliced lane's sample cut in four. Rendered on today's model before the flip and
+// through the converter after it: its golden must not move.
+Scene exactScene() {
+    return {"exact-v10", [](Render& o) {
+                static Project pj;
+                makeExactScene(pj);
+                const SampleLib& lib = factoryLib();
+                const int smp = 5;   // the sliced lane's sample (DEMO's lane 10)
+                SliceMap* m = sliceMapFor(pj, smp);
+                m->sample = smp;
+                m->count = 4;
+                m->frames = lib.items[smp].length;
+                for (int k = 0; k < 4; ++k) m->s[k] = Slice{lib.items[smp].length / 4 * (uint32_t)k, (int8_t)(k - 1), (uint8_t)(127 - 10 * k), 0, 0};
+                playProject(pj, 4.0, o);
+            }};
+}
+
 // The default project with only the lanes of part `part` playing.
 void soloPart(Project& pj, int part) {
     for (Pattern& p : pj.patterns)
@@ -207,6 +224,7 @@ std::vector<Scene> scenes() {
         for (char& c : n) c = (char)tolower((unsigned char)c);
         s.push_back(factory(i, n.c_str()));
     }
+    s.push_back(exactScene());
     s.push_back(sampler());
     s.push_back(effect("delay", [](FxSettings& f) { f.send[0][0] = 90; f.send[2][0] = 70; }));
     s.push_back(effect("reverb", [](FxSettings& f) { f.send[0][1] = 100; f.send[2][1] = 80; }));
