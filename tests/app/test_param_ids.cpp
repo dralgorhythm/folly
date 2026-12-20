@@ -12,6 +12,7 @@
 
 #include "IdList.h"
 #include "app/ParamIds.h"
+#include "fx/FxModels.h"
 #include "app/WaveLib.h"
 #include "engines/Cathode.h"
 
@@ -68,8 +69,8 @@ static void coverage() {
     int owned = 0;
     for (const Owner& o : owners)
         for (int pg : o.pages) {
-            const int slots = unitIsFx(o.u) ? fxCount(pg) : kParamsPerPage;
-            for (int s = 0; s < kParamsPerPage; ++s) {
+            const int slots = unitIsFx(o.u) ? fxValueCount(pg) : kParamsPerPage;   // (DELAY and REVERB: + MODEL and CHARACTER, X10)
+            for (int s = 0; s < (slots > kParamsPerPage ? slots : kParamsPerPage); ++s) {
                 const bool live = s < slots && strcmp(unitIsFx(o.u) ? fxDef(pg, s).name : pageDef(pg).p[s].name, "-") != 0;
                 const ParamRow* r = findParamAt(o.u, pg, s);
                 const std::string at = "unit " + std::to_string(o.u) + " page " + std::to_string(pg) + " slot " + std::to_string(s);
@@ -105,6 +106,53 @@ static void descriptors() {
     ok(paramDesc(ParamId{unit::Cathode, 0}, d) && !strcmp(d.name, "WAVE") && d.page == PG_OSC1, "Cathode 0 is OSC1 WAVE");
 }
 
+// X10: each slot's MODEL and CHARACTER (design 12.1a). CHARACTER's label is the model's; PITCH's INTERVAL shows its stops; SPRING dims MOD;
+// a model's default CHARACTER reaches the engine as the row's own number (so the default sound is untouched); MODEL is setup only.
+static int rowNamed(const fx::ModelDef* rows, int n, const char* name) {
+    for (int i = 0; i < n; ++i) if (!strcmp(rows[i].name, name)) return i;
+    return -1;
+}
+static void models() {
+    const int pitch = rowNamed(fx::kDelayModels, fx::kDelayModelCount, "PITCH");
+    const int spring = rowNamed(fx::kReverbModels, fx::kReverbModelCount, "SPRING");
+    FxSettings fx;
+    defaultFx(fx);
+    ok(fx.delay[kFxModel] == 0 && fx.reverb[kFxModel] == 0, "the default models are DIGITAL and HALL");
+    ok(!strcmp(fxLabel(fx, FX_DELAY, kFxCharacter), "SMEAR") && !strcmp(fxLabel(fx, FX_REVERB, kFxCharacter), "DIFFUSE"), "CHARACTER is labelled by the model");
+    ok(!strcmp(fxLabel(fx, FX_DELAY, 1), "TIME"), "a shared knob keeps its own label");
+    for (int view : {(int)FX_DELAY, (int)FX_REVERB}) {
+        const int n = fxMax(fxDef(view, kFxModel)) + 1;
+        ok(n == (view == FX_DELAY ? fx::kDelayModelCount : fx::kReverbModelCount), "MODEL lists every row of the registry");
+        for (int m = 0; m < n; ++m) {
+            const fx::ModelDef& row = view == FX_DELAY ? fx::kDelayModels[m] : fx::kReverbModels[m];
+            setFxModel(fx, view, m);
+            const int16_t* v = fxValues(fx, view, 0);
+            Text t;
+            formatFx(t, fxDef(view, kFxModel), v[kFxModel]);
+            ok(t == row.name, std::string("MODEL ") + std::to_string(m) + " reads " + row.name);
+            ok(v[kFxCharacter] == fxCharacterDefault(view, m) && fxCharacter01(view, m, v[kFxCharacter]) == row.characterDef,
+               std::string(row.name) + ": a model change puts CHARACTER at the row's default, exactly");
+        }
+    }
+    setFxModel(fx, FX_DELAY, pitch);
+    Text a, b, c;
+    formatFxValue(a, fx, FX_DELAY, kFxCharacter);
+    fx.delay[kFxCharacter] = 0;
+    formatFxValue(b, fx, FX_DELAY, kFxCharacter);
+    fx.delay[kFxCharacter] = 64;
+    formatFxValue(c, fx, FX_DELAY, kFxCharacter);
+    ok(a == "+12" && b == "-12" && c == "0", std::string("PITCH's INTERVAL shows its stops: ") + a.c_str() + " " + b.c_str() + " " + c.c_str());
+    ok(fxCharacter01(FX_DELAY, pitch, 64) == 0.5f, "a stop reaches the engine as its place among the stops");
+    setFxModel(fx, FX_REVERB, spring);
+    ok(fxIgnored(fx, FX_REVERB, fx::kModKnob) && !fxIgnored(fx, FX_REVERB, 1) && !strcmp(fxDef(FX_REVERB, fx::kModKnob).name, "MOD"), "SPRING dims MOD, and only MOD");
+    setFxModel(fx, FX_REVERB, 0);
+    ok(!fxIgnored(fx, FX_REVERB, fx::kModKnob), "HALL uses MOD");
+    ok(paramIsSetup(ParamId{unit::FxDelay, kFxModel}) && paramIsSetup(ParamId{unit::FxReverb, kFxModel}) && !paramIsSetup(ParamId{unit::FxDelay, kFxCharacter}),
+       "MODEL is setup; CHARACTER is played");
+    for (const ParamRow& r : kParamRows)
+        if (paramIsSetup(r.id)) ok(paramKey(r) == -1, "a setup parameter has no lock key " + line(r));
+}
+
 // CATHODE's C3 table (engines/Cathode.cpp, data the kernels link) is the panel's synth pages knob for knob: same name, range, default, list.
 static void cathodeTable() {
     using engines::cathode::kParamDefs;
@@ -127,6 +175,7 @@ int main() {
     denseIndices();
     coverage();
     keys();
+    models();
     descriptors();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;

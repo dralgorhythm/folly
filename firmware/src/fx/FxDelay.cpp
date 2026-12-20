@@ -13,6 +13,7 @@ static const int kPitchLine = 2048;          // PITCH's shifter lines (a power o
 static constexpr float kPitchWindow = 1536.0f;   // PITCH: the shifter's window in samples (35 ms at 44.1 kHz): long enough to keep the pitch, short enough not to smear
 static const float kPitchSteps[] = {-12.0f, -7.0f, -5.0f, 0.0f, 5.0f, 7.0f, 12.0f};   // INTERVAL's stops, semitones
 static const int kPitchStops = (int)(sizeof(kPitchSteps) / sizeof(kPitchSteps[0]));
+static_assert(sizeof(kPitchSteps) / sizeof(kPitchSteps[0]) == (size_t)kPitchStopCount, "INTERVAL's stops and their labels (fx/FxModels.h) must match");
 static constexpr float kMinRead = 2.0f;
 // PITCH: the shifter's mean delay (a head half way through its window). The model writes its input this far ahead of the writer and reads the
 // ring this much nearer, so the shifted feedback lands back on the grid: every repeat on TIME, not TIME plus a window's worth each pass

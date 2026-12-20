@@ -1,11 +1,12 @@
 // What wb_state (web_api.cpp) hands the page, in order: one line each, WS(name, how many values). The one list: web_api.cpp fills it by
 // these names, and tools/gen_web_state.cpp writes web/www/web-state.js from it (the count, the reader, the Mode and page numbers), which
 // engine-worker.js and learn.js read. A new value is one line here and one assignment in wb_state; tools/check_all.sh fails if
-// web-state.js has not been made again.
+// web-state.js has not been made again. Counts are the firmware's constants: a per-sound value has one entry per lane (v10: lane i plays
+// sound i).
 WS(mode, 1) WS(part, 1) WS(lane, 1) WS(page, 1) WS(playing, 1) WS(step, 1) WS(pattern, 1) WS(shift, 1) WS(fxView, 1) WS(stepPage, 1)
 WS(cursor, 1) WS(browseCat, 1) WS(browseIdx, 1) WS(steps, 1) WS(muted, 1) WS(cutoff, 1) WS(level, 1) WS(length, 1) WS(euclid, 1) WS(hits, 1)
-WS(preset, 3) WS(partLevel, 3) WS(voices, 3) WS(master, 1) WS(bpm, 1) WS(songRows, 1) WS(songPlaying, 1) WS(songRow, 1) WS(rowPattern, 1) WS(rowRepeat, 1)
-WS(lockOpen, 1) WS(lockStep, 1) WS(locks, 1) WS(note, 1) WS(velocity, 1) WS(gate, 1) WS(mixView, 1) WS(stepView, 1) WS(sends, 3) WS(amp, 1) WS(knob, 8)
-WS(partType, 1) WS(lanePart, 1) WS(sample, 1) WS(sliceCount, 1) WS(sliceEdit, 1) WS(sliceSel, 1) WS(prob, 1) WS(stepSlice, 1) WS(loopFound, 1) WS(row, 1)
+WS(preset, cap::kLanes) WS(soundLevel, cap::kLanes) WS(voices, cap::kLanes) WS(master, 1) WS(bpm, 1)
+WS(lockOpen, 1) WS(lockStep, 1) WS(locks, 1) WS(note, 1) WS(velocity, 1) WS(gate, 1) WS(mixView, 1) WS(stepView, 1) WS(sends, app::kSendsUsed) WS(amp, 1) WS(knob, 8)
+WS(lanePart, 1) WS(sample, 1) WS(sliceCount, 1) WS(sliceEdit, 1) WS(sliceSel, 1) WS(prob, 1) WS(stepSlice, 1) WS(loopFound, 1) WS(row, 1)
 WS(popover, 1) WS(chordType, 1) WS(root, 1) WS(laneSampler, 1) WS(rec, 1) WS(recSource, 1) WS(recGain, 1) WS(recAuto, 1) WS(recMonitor, 1) WS(recStop, 1)
 WS(slot, 1) WS(loaded, 1) WS(slotUsed, 1) WS(deleteAsked, 1) WS(projSub, 1) WS(exportsDone, 1) WS(exportKind, 1)
