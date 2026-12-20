@@ -457,7 +457,7 @@ void Ui::pressKey(Key k) {
                 const int target = isSamplerPart(curSound()) ? sk.sampler : sk.synth;
                 if (target < 0) {
                     Text t;
-                    t.add(sk.name).add(": NOT ON A SAMPLER PART");
+                    t.add(sk.name).add(": NOT ON A SAMPLER LANE");
                     say(t.c_str());
                     break;
                 }
