@@ -52,6 +52,7 @@ void FxSection::apply(const FxSettings& fx, int bpm) {
     const bool rChar = rModel || fx.reverb[kFxCharacter] != applied_.reverb[kFxCharacter];
     applied_ = fx;
     bpm_ = bpm;
+    punch_.setBpm(bpm);   // REPEAT's slices
     haveApplied_ = true;
     auto R = [&](int view, const int16_t* v, int i) { return (float)fxReal(fxDef(view, i), v[i]); };
     for (int p = 0; p < kSounds; ++p)
