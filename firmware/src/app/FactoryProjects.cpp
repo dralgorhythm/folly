@@ -131,6 +131,7 @@ void chord(Ground& g, int lane, int step, int type) { lock(g, lane, step, lockKe
 // Lanes 1-3 play sound A, lanes 4-7 sound B (copies of one sound each), lanes 8-10 the drums: Kick, Snare and a closed Hat, the hat in choke group G1.
 // Each lane's root, length, Euclid hits and rotation, and gate, on Grounds 1-4; Grounds 5-16 have the first one's heads and no hits.
 struct Seed { uint8_t root, len, hits, rot, gate; };
+constexpr int kOldSteps = 32;   // a lane's steps in the model before the cutover (what the old scenes wrote)
 // The drum lanes' own rows are replaced by kDrum* below, all but the root (unused on a drum lane).
 const Seed kSeeds[4][cap::kLanes] = {
     {{36, 16, 4, 0, 18}, {43, 16, 3, 2, 14}, {39, 16, 5, 1, 12}, {72, 16, 7, 0, 10}, {75, 12, 5, 0, 10}, {79, 16, 3, 5, 14}, {82, 11, 4, 0, 10}, {60, 0, 0, 0, 0}, {67, 0, 0, 0, 0}, {63, 0, 0, 0, 0}},
@@ -138,8 +139,9 @@ const Seed kSeeds[4][cap::kLanes] = {
     {{38, 16, 3, 0, 16}, {45, 8, 3, 0, 12}, {41, 16, 7, 0, 10}, {69, 16, 6, 2, 10}, {72, 16, 4, 0, 12}, {76, 9, 3, 0, 10}, {79, 16, 5, 1, 8}, {57, 0, 0, 0, 0}, {64, 0, 0, 0, 0}, {60, 0, 0, 0, 0}},
     {{36, 16, 8, 0, 8}, {36, 16, 3, 4, 8}, {48, 16, 5, 0, 8}, {84, 16, 11, 0, 4}, {79, 16, 6, 2, 4}, {91, 16, 4, 0, 4}, {72, 16, 8, 3, 6}, {60, 0, 0, 0, 0}, {60, 0, 0, 0, 0}, {60, 0, 0, 0, 0}},
 };
-const int kDrumSample[3] = {KICK_808, SNARE, HAT_CLOSED}, kDrumRot[3] = {0, 4, 0};
-const int kDrumHits[3][4] = {{4, 5, 3, 8}, {2, 2, 2, 3}, {7, 9, 6, 11}};
+constexpr int kFirstDrum = 7, kDrumLanes = cap::kLanes - kFirstDrum;   // lanes 8-10
+const int kDrumSample[kDrumLanes] = {KICK_808, SNARE, HAT_CLOSED}, kDrumRot[kDrumLanes] = {0, 4, 0};
+const int kDrumHits[kDrumLanes][4] = {{4, 5, 3, 8}, {2, 2, 2, 3}, {7, 9, 6, 11}};
 constexpr int kDb100 = -42;   // a part and a lane at 100 of 127: -4.2 dB
 
 void defaultKit(Project& pj) {
@@ -150,14 +152,14 @@ void defaultKit(Project& pj) {
     put(pj, {0, 1, 2}, a, 1, kDb100);
     put(pj, {3, 4, 5, 6}, b, 1, kDb100);
     put(pj, {7, 8, 9}, d, 2, kDb100);
-    for (int j = 0; j < 3; ++j) sampled(pj, 7 + j, kDrumSample[j], pages(d.s)[lanePageIndex(PG_SMP)][7], kDrumSample[j] == HAT_CLOSED);
+    for (int j = 0; j < kDrumLanes; ++j) sampled(pj, 7 + j, kDrumSample[j], pages(d.s)[lanePageIndex(PG_SMP)][7], kDrumSample[j] == HAT_CLOSED);
 }
 
 void defaultGrounds(Project& pj, bool hits) {
     for (int t = 0; t < cap::kGrounds; ++t) {
         Ground& g = pj.grounds[t];
         const bool seeded = hits && t < 4;
-        for (int i = 0; i < 7; ++i) {
+        for (int i = 0; i < kFirstDrum; ++i) {
             const Seed& s = kSeeds[t < 4 ? t : 0][i];
             LaneHead& h = g.lanes[i];
             h.root = s.root;
@@ -165,7 +167,7 @@ void defaultGrounds(Project& pj, bool hits) {
             euclid(g, i, s.len, seeded ? s.hits : 0, s.rot);
             if (!seeded) h.source = SRC_STEPS;
         }
-        for (int j = 0; j < 3; ++j) {
+        for (int j = 0; j < kDrumLanes; ++j) {
             drumLane(g, 7 + j);
             g.lanes[7 + j].root = kSeeds[t < 4 ? t : 0][7 + j].root;
             euclid(g, 7 + j, 16, seeded ? kDrumHits[j][t] : 0, kDrumRot[j]);
@@ -215,7 +217,7 @@ void technoStab(Ground& g, int lane, bool open) {
 
 void technoHats(Ground& g, int lane, bool open) {
     rhythm(g, lane, "oxooXxoooxooXxoo");
-    for (int i = 0; i < 16; ++i) lock(g, lane, i, smp(PG_SAMP, 1), 18 + (i % 4) * 14);   // tight to loose over each beat
+    for (int i = 0; i < cap::kStepsPerBar; ++i) lock(g, lane, i, smp(PG_SAMP, 1), 18 + (i % 4) * 14);   // tight to loose over each beat
     if (!open) return;
     for (const int i : {6, 14}) {
         lock(g, lane, i, smp(PG_SMP, 0), HAT_OPEN);  // the closed hat's lane plays the open one here
@@ -303,7 +305,7 @@ void maschineBass(Ground& g, int lane, bool open) {
     g.lanes[lane].root = 33;
     gate(g, lane, 16);
     rhythm(g, lane, "x.x.x.x.x.x.x.x.", kNotes);
-    for (int i = 0; i < 8; ++i) lock(g, lane, i * 2, cat(PG_FLT1, 1), (open ? 56 : 42) + (i % 4) * (open ? 12 : 6));   // stepping up, like a hand on a sequencer's knob
+    for (int i = 0; i < cap::kStepsPerBar / 2; ++i) lock(g, lane, i * 2, cat(PG_FLT1, 1), (open ? 56 : 42) + (i % 4) * (open ? 12 : 6));   // stepping up, like a hand on a sequencer's knob
 }
 
 void maschineLead(Ground& g, int lane) {
@@ -392,7 +394,7 @@ void makeMaschine(Project& pj) {
         rhythm(g, 8, "....x.......x...");
         lock(g, 8, 12, smp(PG_SMP, 4), -3);
         rhythm(g, 9, "x.o.x.o.x.o.x.o.");
-        for (int k = 0; k < 8; ++k) lock(g, 9, k * 2, smp(PG_SAMP, 1), k % 2 ? 16 : 30);
+        for (int k = 0; k < cap::kStepsPerBar / 2; ++k) lock(g, 9, k * 2, smp(PG_SAMP, 1), k % 2 ? 16 : 30);
         rhythm(g, 1, "...x..x....x..x.");
         for (const int k : {3, 11}) lock(g, 1, k, smp(PG_SMP, 4), k == 3 ? 0 : 5);
         send(g, 1, 14, DELAY, 80);
@@ -488,7 +490,7 @@ void demoV0(Project& pj) {
 
         euclid(g, 1, 16, i == OPEN ? 0 : 5, 3);
         euclid(g, 2, 16, i == PEAK ? 7 : 0, 1);
-        for (int k = 0; k < 16; ++k) lock(g, 2, k, smp(PG_SMP, 4), (k * 5) % 12 - 5);   // a drum that plays the tune
+        for (int k = 0; k < cap::kStepsPerBar; ++k) lock(g, 2, k, smp(PG_SMP, 4), (k * 5) % 12 - 5);   // a drum that plays the tune
 
         if (i == BREAK) rhythm(g, 4, "x...............");
 
@@ -513,6 +515,7 @@ void makeNewProject(Project& pj) {
 
 // The CPU stress scene of instrument-design.md §8.1 (a board session's run, board/Session.h): six synth lanes on 1-6 at one voice and four sample lanes
 // on 7-10, every 16th at 140 BPM, half the steps locked, delay and reverb on every sound. Not on the factory list.
+constexpr int kStressSynths = 6, kStressDrums = cap::kLanes - kStressSynths;
 void makeStressProject(Project& pj) {
     makeNewProject(pj);
     strcpy(pj.name, "STRESS");
@@ -529,19 +532,19 @@ void makeStressProject(Project& pj) {
     kit.send[DELAY] = 40;
     kit.send[REVERB] = 40;
     put(pj, {6, 7, 8, 9}, kit, 1, kDb100);
-    static const int kDrums[4] = {KICK_808, SNARE, HAT_CLOSED, CONGA};
-    for (int j = 0; j < 4; ++j) sampled(pj, 6 + j, kDrums[j], 100, j == 3);   // (lane 10 keeps the boot kit's choke group)
+    static const int kDrums[kStressDrums] = {KICK_808, SNARE, HAT_CLOSED, CONGA};
+    for (int j = 0; j < kStressDrums; ++j) sampled(pj, 6 + j, kDrums[j], 100, j == 3);   // (lane 10 keeps the boot kit's choke group)
     Ground& g = pj.grounds[0];
-    for (int i = 0; i < 6; ++i) {
+    for (int i = 0; i < kStressSynths; ++i) {
         g.lanes[i].root = (uint8_t)(36 + i * 7);
         gate(g, i, 12);
         rhythm(g, i, "xxxxxxxxxxxxxxxx", kNotes);
-        for (int k = 0; k < 16; k += 2) lock(g, i, k, cat(PG_FLT1, 1), 40 + k * 5);   // half the steps: a locked cutoff, so a note-on builds its own patch
+        for (int k = 0; k < cap::kStepsPerBar; k += 2) lock(g, i, k, cat(PG_FLT1, 1), 40 + k * 5);   // half the steps: a locked cutoff, so a note-on builds its own patch
     }
-    for (int j = 0; j < 4; ++j) {
+    for (int j = 0; j < kStressDrums; ++j) {
         drumLane(g, 6 + j);
         rhythm(g, 6 + j, "xxxxxxxxxxxxxxxx");
-        for (int k = 0; k < 16; k += 2) lock(g, 6 + j, k, smp(PG_SAMP, 1), 20 + k * 4);
+        for (int k = 0; k < cap::kStepsPerBar; k += 2) lock(g, 6 + j, k, smp(PG_SAMP, 1), 20 + k * 4);
     }
     refreshIdle(pj);
 }
@@ -609,7 +612,7 @@ void makeExactScene(Project& pj) {
     lock(g, 0, 4, lockKeyOfStep(LS_STRUM), 30);
     stepAt(g, 0, 4).vel = 70;
     stepAt(g, 0, 2).flags |= kStepOn;
-    for (int j = 0; j < 32; ++j) {
+    for (int j = 0; j < kOldSteps; ++j) {
         lock(g, 1, j, cat(PG_FLT1, 1), 20 + 5 * (j % 8));
         send(g, 3, j, REVERB, 110);
         if (j % 2) stepAt(g, 4, j).prob = 60;
