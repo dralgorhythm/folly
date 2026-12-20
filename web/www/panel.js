@@ -59,8 +59,8 @@ const TIPS = { SHIFT: "SHIFT (the nine dots): click it, and the next key you cli
   UP: "UP (the + key): the lane above, or up a list", DOWN: "DOWN (the minus key): the lane below, or down a list", OK: "OK (the three bars)",
   LEFT: "LEFT: the page's previous face, or the lane before; with SHIFT the step cursor", RIGHT: "RIGHT: the page's next face, or the next lane; with SHIFT the step cursor",
   WORLD: "WORLD (the sine wave): not built yet", SOURCE: "SOURCE (the fork): not built yet", LISTEN: "LISTEN (the first target): not built yet",
-  EXCITE: "EXCITE (the first curve): the oscillators (a sampler lane: SAMPLE, SLICE, LOOP); the arrows move between them",
-  BODY: "BODY (the second curve): the filters and GRIT (a sampler lane: FILTER, AMP)", COLOUR: "COLOUR (the two sliders): AMP and MOD (a sampler lane: GRIT, MOD)",
+  EXCITE: "EXCITE (the first curve): what starts the sound, the lane's engine's own pages; the arrows move between them",
+  BODY: "BODY (the second curve): what shapes it, the engine's own pages", COLOUR: "COLOUR (the two sliders): the same filter, drive, level, pan and sends on every lane, then the engine's deeper pages",
   MIX: "MIX (the double ring): the lane's level, voices and priority, and the master" };
 const ENC_X = [728, 886, 1044, 1202];
 const LAYER_X = [512, 614, 715, 815, 916, 1016, 1115, 1215, 1316, 1417];

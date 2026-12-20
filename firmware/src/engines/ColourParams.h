@@ -5,12 +5,18 @@
 // the DSP headers (X04's type flip: the model folds today's levels and sends into these).
 #include <stdint.h>
 
+#include "engines/Engine.h"
+
 namespace engines {
 namespace colour {
 
 // Append-only, as every parameter table.
 enum Param : uint8_t { FILTER, RESO, ENV, DRIVE, LEVEL, PAN, REVERB, DELAY, ENV_DECAY, BITS, RATE, DRIFT, DUCK, kParams };
 // DUCK: how far the duck source's starts pull this sound down (fx/Duck.h; applied at the fader by FxSection, not in the stage)
+
+extern const ParamDef kParamDefs[kParams];
+extern const PageDef kPage;      // the eight on the COLOUR key: face one of COLOUR on every lane (app/modes/Views.h kFaceColour)
+extern const PageDef kDeepPage;  // ENV DECAY, BITS, RATE, DRIFT
 
 // The stage's lane units for values `v` with the shed rungs in `mask` taken (engines/Colour.h cost() after shed(), Rung bits), for the
 // cost model, which does not include the DSP headers (app/CostBridge).
