@@ -9,15 +9,6 @@
 
 #include "app/Model.h"
 
-// (Until the flip ports Model.cpp's sliceMapFor to the v10 Project: the same first two rules, its own map or a free one. The flip drops this.)
-namespace app {
-inline SliceMap* sliceMapFor(v10::Project& pj, int sample) {
-    for (SliceMap& m : pj.slices) if (m.sample == sample) return &m;
-    for (SliceMap& m : pj.slices) if (m.sample < 0) return &m;
-    return nullptr;
-}
-}  // namespace app
-
 #include "app/UndoStack.h"
 
 using namespace app::v10;   // (the flip: `using namespace app;` once the v10 types take the app names)

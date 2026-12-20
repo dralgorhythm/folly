@@ -12,7 +12,9 @@ if(NOT CMAKE_PROJECT_NAME)
 endif()
 get_filename_component(FW "${CMAKE_CURRENT_SOURCE_DIR}/../../firmware/src" ABSOLUTE)
 # the app core, the sequencer and the screen: what a play-through runs (no DSP: the hit list is the sequencer's)
-set(PLAY_SRCS ${FW}/app/Model.cpp ${FW}/app/FactoryProjects.cpp ${FW}/app/Params.cpp ${FW}/app/SampleLib.cpp ${FW}/app/CostBridge.cpp ${FW}/app/Ui.cpp
+file(GLOB FW_ENGINES CONFIGURE_DEPENDS ${FW}/engines/*.cpp)   # the registries the factory builders hand the model (X04)
+set_source_files_properties(${FW_ENGINES} PROPERTIES ${FW_ENGINES_PROPS})
+set(PLAY_SRCS ${FW}/app/Model.cpp ${FW}/app/FactoryProjects.cpp ${FW_ENGINES} ${FW}/app/Params.cpp ${FW}/app/SampleLib.cpp ${FW}/app/CostBridge.cpp ${FW}/app/Ui.cpp
     ${FW}/app/Panel.cpp ${FW}/app/Bindings.cpp ${FW}/app/modes/StepTracker.cpp ${FW}/app/modes/StepMode.cpp ${FW}/app/modes/SoundMode.cpp ${FW}/app/modes/MixerMode.cpp
     ${FW}/app/modes/PlayMode.cpp ${FW}/app/modes/ProjectMode.cpp ${FW}/app/modes/BrowseMode.cpp ${FW}/app/modes/SaveMode.cpp
     ${FW}/app/modes/FxMode.cpp ${FW}/app/modes/RecordMode.cpp ${FW}/app/Sequencer.cpp ${FW}/app/MidiExport.cpp ${FW}/app/Slicer.cpp ${FW}/app/Looper.cpp

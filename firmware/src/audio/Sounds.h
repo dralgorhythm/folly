@@ -9,7 +9,7 @@
 #include <math.h>
 
 #include "app/Model.h"
-#include "engines/Colour.h"
+#include "engines/ColourParams.h"
 
 namespace audio {
 namespace sounds {

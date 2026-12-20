@@ -4,7 +4,7 @@
 #pragma once
 #include "app/Model.h"
 #include "audio/Sounds.h"
-#include "engines/Colour.h"
+#include "engines/ColourParams.h"
 
 namespace laneed {
 
@@ -40,10 +40,10 @@ struct StepEd {
         Ground& g;
         int pos;
         LockStep e;
-        operator int() const { return lockValue(g, pos, lockKeyOfStep(e), 0); }
+        operator int() const { return v10::lockValue(g, pos, lockKeyOfStep(e), 0); }
         Extra& operator=(int v) {
-            if (v) setLock(g, pos, lockKeyOfStep(e), (int16_t)v);
-            else removeLock(g, pos, lockKeyOfStep(e));
+            if (v) v10::setLock(g, pos, lockKeyOfStep(e), (int16_t)v);
+            else v10::removeLock(g, pos, lockKeyOfStep(e));
             return *this;
         }
     };
@@ -67,7 +67,12 @@ struct StepEd {
         return runtimeLock((uint8_t)k, sampler, &v) >= 0 ? v : otherwise;
     }
     bool hasLock(uint8_t key) const { return lockValue(key, (int16_t)0x7ffe) != 0x7ffe; }
-    int nLocks() const { int first; return findLocks(g, pos(), &first); }
+    struct NLocks {   // how many locks the step has; = 0 clears them
+        Ground& g;
+        int pos;
+        operator int() const { int first; return findLocks(g, pos, &first); }
+        NLocks& operator=(int v) { if (v == 0) v10::clearLocks(g, pos); return *this; }
+    } nLocks{g, stepPos(lane, i)};
     void clearLocks() { v10::clearLocks(g, pos()); }
 };
 
@@ -113,10 +118,15 @@ struct LaneEd {
         Sound& so;
         Level& operator=(int v) { so.colour[engines::colour::LEVEL] = levelToColour(127, v); return *this; }
     } level{so};
-    int part() const { return lane; }
+    struct Part {   // the sound it plays: lane = sound, so "plays part p" copies sound p into this lane
+        Project& pj;
+        int lane;
+        operator int() const { return lane; }
+        Part& operator=(int v) { if (v != lane) pj.sounds[lane] = pj.sounds[v]; return *this; }
+    } part{pj, lane};
+    audio::sounds::Pages* smp = audio::sounds::pagesOf(so);
     int16_t& smpParam(int page, int i) { return so.params[lanePageIndex(page) * kParamsPerPage + i]; }
     int sample() const { return so.params[0]; }
-    audio::sounds::Pages* smp() { return audio::sounds::pagesOf(so); }
 };
 inline LaneEd laneEd(Project& pj, int ground, int lane) { return LaneEd(pj, ground, lane); }
 

@@ -5,14 +5,14 @@
 // summed, and does nothing but a gain when neutral. Its filter envelope follows the lane's latest hit (hit()). Modelled on the lean voice's chain
 // (lean/LeanDsp.h: Simper SVF, the engine's soft clip), which it uses but does not change; Cathode's own per-voice chain stays as it is.
 // The sends are levels the host's bus reads (reverb, delay); the stage itself writes only the dry lane.
+#include "engines/ColourParams.h"
 #include "engines/Engine.h"
 #include "lean/LeanDsp.h"
 
 namespace engines {
 namespace colour {
 
-// Append-only, as every parameter table.
-enum Param : uint8_t { FILTER, RESO, ENV, DRIVE, LEVEL, PAN, REVERB, DELAY, ENV_DECAY, BITS, RATE, kParams };
+// Param (engines/ColourParams.h, append-only): FILTER, RESO, ENV, DRIVE, LEVEL, PAN, REVERB, DELAY, ENV_DECAY, BITS, RATE.
 // FILTER -1000..1000: below 0 a low pass closing toward 20 Hz, above 0 a high pass opening toward 20 kHz, 0 off (one knob, a DJ filter).
 // RESO 0..1000 (Q 0.7..11). ENV -1000..1000 (+-5 octaves of cutoff at full velocity). DRIVE 0..1000. LEVEL in 0.1 dB, -600 (mute)..+60.
 // PAN -1000..1000 (balance: the centre is unity on both sides, so a neutral stage is exact). REVERB, DELAY 0..1000.

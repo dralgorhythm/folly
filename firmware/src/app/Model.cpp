@@ -2,7 +2,7 @@
 
 #include "app/SampleLib.h"
 #include "core/ParamDef.h"
-#include "engines/Colour.h"   // COLOUR's parameter indices (the enum only: the model links no engine code)
+#include "engines/ColourParams.h"   // COLOUR's parameter indices (the enum only: the model links no engine code)
 
 #include <math.h>
 
