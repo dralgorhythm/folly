@@ -106,7 +106,7 @@ static std::vector<std::string> race(const play::Script& s, Totals& tot, const s
     // is lost, whatever the interrupt saw. (A sound's base is its project part, so every stretch that moves a part tests it.)
     auto resolverHolds = [&](play::Runner& run, const Shared& a, const Shared& mid, const Shared& b) {
         static audio::Resolver res;   // (seven parts of eff: kept, not built per probe)
-        static app::Part seen[app::kSounds];
+        static app::Sound seen[app::kSounds];
         a.put(run);
         res.bind(*run.pj);
         mid.put(run);
@@ -116,10 +116,10 @@ static std::vector<std::string> race(const play::Script& s, Totals& tot, const s
         const uint32_t moved = res.recompose();
         for (int s = 0; s < app::kSounds; ++s) {
             const std::string part = "resolver: part " + std::to_string(s);
-            if (memcmp(&res.eff(s), &run.pj->parts[s], sizeof(app::Part)) != 0) { run.rec.problem(part + " lost a change made while the interrupt ran"); continue; }
+            if (memcmp(&res.eff(s), &run.pj->sounds[s], sizeof(app::Sound)) != 0) { run.rec.problem(part + " lost a change made while the interrupt ran"); continue; }
             uint64_t want = 0;
             for (int w = 0; w < audio::Resolver::kWords; ++w)
-                if (memcmp((const char*)&seen[s] + 4 * w, (const char*)&run.pj->parts[s] + 4 * w, 4) != 0) want |= 1ull << w;
+                if (memcmp((const char*)&seen[s] + 4 * w, (const char*)&run.pj->sounds[s] + 4 * w, 4) != 0) want |= 1ull << w;
             if (res.dirty(s) != want || (want != 0) != (((moved >> s) & 1) != 0)) run.rec.problem(part + ": its dirty bits are not the words that moved");
         }
         if (moved) ++resolverChecks;
@@ -193,8 +193,8 @@ static bool canaryCaught() {
     Totals t;
     const auto out = race(s, t, [](play::Runner& run) {
         if (!run.tp.playing) return;
-        app::Pattern& p = run.pj->patterns[run.tp.pat];
-        for (int li = 0; li < 2; ++li) { app::Lane& ln = p.lanes[li]; if (ln.n) ln.st[run.tp.pstep % ln.n].ov ^= 1; }
+        app::Ground& g = run.pj->grounds[run.tp.pat];
+        for (int li = 0; li < 2; ++li) { const int n = g.lanes[li].len; if (n) app::stepAt(g, li, run.tp.pstep % n).flags ^= app::kStepOn; }
     });
     if (t.torn == 0) { printf("FAIL canary: two unheld stores that each change the next step were not caught (%zu states held to before-or-after)\n", t.checked); return false; }
     return true;

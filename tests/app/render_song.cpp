@@ -14,6 +14,7 @@
 
 #include "PresetHost.h"
 #include "app/Model.h"
+#include "engines/ColourParams.h"
 #include "app/ProjectFile.h"
 #include "app/SampleLib.h"
 #include "audio/Instrument.h"
@@ -56,9 +57,7 @@ int main(int argc, char** argv) {
     makeDefaultProject(pj);
     if (getenv("FACTORY")) makeFactoryProject(atoi(getenv("FACTORY")), pj);
     if (getenv("NOLOCKS")) {   // the same project with every step's locks taken off: what they do
-        for (Pattern& p : pj.patterns)
-            for (Lane& l : p.lanes)
-                for (Step& st : l.st) st.nLocks = 0;
+        for (Ground& g : pj.grounds) g.nLocks = 0;
     }
     if (argc > 4) {   // a saved project file
         FILE* f = fopen(argv[4], "rb");
@@ -73,20 +72,19 @@ int main(int argc, char** argv) {
         if (!readProject(src, scratch, pj)) { fprintf(stderr, "not a project file\n"); return 1; }
     }
     if (getenv("PLAIN")) {   // a probe: part A on its default pages, sustained, one long note per beat on lane 1, wave from PLAIN
-        defaultSynthPages(pj.parts[0].pages);
-        pj.parts[0].pages[PG_AMP][2] = 127;
-        pj.parts[0].pages[PG_OSC1][0] = (int16_t)atoi(getenv("PLAIN"));
-        pj.parts[0].pages[PG_FLT1][1] = 127;
-        for (Lane& l : pj.patterns[0].lanes) l.mute = 1;
-        Lane& a = pj.patterns[0].lanes[0];
-        a.mute = 0; a.eu = 0; a.n = 4; a.root = 57;
-        for (Step& st : a.st) { st.ov = 0; st.gate = 100; st.vel = 127; }
-        a.st[0].ov = 1;
-        a.level = 127;
+        defaultSynthPages(audio::sounds::synthPages(pj, 0));
+        audio::sounds::synthPages(pj, 0)[PG_AMP][2] = 127;
+        audio::sounds::synthPages(pj, 0)[PG_OSC1][0] = (int16_t)atoi(getenv("PLAIN"));
+        audio::sounds::synthPages(pj, 0)[PG_FLT1][1] = 127;
+        for (Sound& so : pj.sounds) so.mute = 1;
+        pj.sounds[0].mute = 0;
+        pj.sounds[0].colour[engines::colour::LEVEL] = 0;   // 0 dB
+        LaneHead& a = pj.grounds[0].lanes[0];
+        a.source = SRC_STEPS; a.len = 4; a.root = 57;
+        for (int i = 0; i < cap::kMaxSteps; ++i) { StepCore& st = stepAt(pj.grounds[0], 0, i); st.flags = i == 0 ? kStepOn : 0; st.gate = 100; st.vel = 127; }
     }
     if (solo >= 0)
-        for (Pattern& p : pj.patterns)
-            for (Lane& l : p.lanes) l.mute = l.part != solo;
+        for (int l = 0; l < kLanes; ++l) pj.sounds[l].mute = l != solo;   // (lane = sound: SOLO names a lane now)
     Transport tp;
     static SampleLib lib;
     std::vector<int16_t> store(kFactoryFrames);
@@ -96,11 +94,6 @@ int main(int argc, char** argv) {
     inst.init(sr, pj, tp, lib);
     tp.playing = 1;
     tp.playGen = 1;
-    if (getenv("SONG")) {   // the project's first song from its first row, as SONG's PLAY does
-        tp.songPlaying = 1;
-        tp.songIdx = 0;
-        tp.pat = pj.songs[0].rows[0].pat;
-    }
 
     const int block = 32, blocks = (int)(seconds * sr / block);
     std::vector<float> L, R;
