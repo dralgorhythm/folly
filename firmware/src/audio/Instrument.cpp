@@ -1190,7 +1190,8 @@ void Instrument::render(float* left, float* right, int frames) {
             float* orr = outR_[p] + off;
 #if DBOY_LEAN
             if (lean_ && type_[p] == core::unit::Sampler) {   // through the lane's COLOUR (a neutral one is this same gain)
-                lanes_->setGain(p, g);
+                float gl, gr;
+                if (lanes_->plainGains(p, g, gl, gr)) { for (int i = 0; i < n; ++i) { ol[i] += tl[i] * gl; orr[i] += tr[i] * gr; } continue; }
                 const bool in = sounded || sampler_[p].busy();
                 lanes_->renderInput(p, in ? tl : nullptr, in ? tr : nullptr, ol, orr, n);
                 continue;

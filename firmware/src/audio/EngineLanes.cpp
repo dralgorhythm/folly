@@ -29,6 +29,8 @@ void EngineLanes::init(float sampleRate, VoicePool* pool, const SharedTables* ta
 }
 
 void EngineLanes::bind(int lane, core::UnitId engine, const int16_t* values, const int16_t* colourValues, int voices, uint32_t gen) {
+    Lane& L = lanes_[lane];
+    if (!L.d && L.id == engine && L.compiled && L.gen == gen) { L.values = values; L.colourValues = colourValues; return; }   // a silent or sampler lane as it was: no lookup
     const EngineDesc* d = engines::find(engine);
     if (!d) { bindSilent(lane, engine, values, colourValues, gen); return; }
     bind(lane, d, values, colourValues, voices, gen);
