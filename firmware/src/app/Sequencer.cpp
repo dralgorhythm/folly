@@ -752,7 +752,11 @@ int Sequencer::worldPitch(int li, int gi, const LaneHead& lh, int value, core::T
     int note = followNote(f, lh.base + notch, laneTonic(lh.root, pj_.key), f == Follow::Chord ? chordScale : pj_.scale, degree, kTriad);
     if (lh.stray) {
         const uint32_t r = core::rnd(runSeed_, (uint8_t)li, at, core::purpose::Stray);
-        if ((int)core::below(r, 100) < lh.stray) note = stray(note, f, pj_.key, pj_.scale, degree, core::nth(r, 1) & 1 ? 1 : -1);
+        if ((int)core::below(r, 100) < lh.stray) {
+            const int off = stray(note, f, pj_.key, pj_.scale, degree, core::nth(r, 1) & 1 ? 1 : -1);
+            probe(ProbeKind::Stray, at, li, (int8_t)(off - note), clampi(note, 0, 127));   // (feel test 7: a stray sits one notch from an allowed note)
+            note = off;
+        }
     }
     return note;
 }
