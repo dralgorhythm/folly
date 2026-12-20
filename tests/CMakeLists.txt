@@ -240,7 +240,7 @@ add_test(NAME screens_golden COMMAND screens_golden_test)
 
 # board/Lcd.cpp's presenter on a fake bus (tests/board): the tiles it sends against the plain presenter's, for every screen state, animations, the
 # forced full resends, frames over several passes and random display lists. Prints the host time per frame.
-add_executable(lcd_test board/test_lcd.cpp board/FakeLcdBus.cpp ../firmware/src/board/Lcd.cpp ../firmware/src/gfx/BootImage.cpp
+add_executable(lcd_test board/test_lcd.cpp board/FakeLcdBus.cpp ../firmware/src/board/Lcd.cpp
     $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(lcd_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_definitions(lcd_test PRIVATE DBOY_LCD_FAKE_BUS=1)
@@ -249,7 +249,7 @@ add_test(NAME lcd COMMAND lcd_test)
 
 # World backdrops (gfx/Backdrop.h, V01): bit-identical to the visual package's PNGs, a moving mark over one sends only the tiles it changed,
 # damaged files refused; prints the SDRAM a full shelf takes (the slice report). The bake tool's refusals: bake_backdrop_rules, below.
-add_executable(backdrop_test board/test_backdrop.cpp board/FakeLcdBus.cpp ../firmware/src/board/Lcd.cpp ../firmware/src/gfx/BootImage.cpp
+add_executable(backdrop_test board/test_backdrop.cpp board/FakeLcdBus.cpp ../firmware/src/board/Lcd.cpp
     ../firmware/src/gfx/Backdrop.cpp ../firmware/src/gfx/Canvas.cpp)
 target_include_directories(backdrop_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_definitions(backdrop_test PRIVATE DBOY_LCD_FAKE_BUS=1 DBOY_BACKDROP_DIR="${CMAKE_CURRENT_SOURCE_DIR}/board/backdrops")
@@ -257,30 +257,13 @@ target_compile_options(backdrop_test PRIVATE -Wall -Wextra -Wno-unused-parameter
 add_test(NAME backdrop COMMAND backdrop_test)
 
 # Screen budgets: tiles changed per frame while playing, per view, against docs/LEDGER.md "Screens" (test_screen_budget.cpp).
-add_executable(screen_budget_test app/test_screen_budget.cpp board/FakeLcdBus.cpp ../firmware/src/board/Lcd.cpp ../firmware/src/gfx/BootImage.cpp
+add_executable(screen_budget_test app/test_screen_budget.cpp board/FakeLcdBus.cpp ../firmware/src/board/Lcd.cpp
     ../firmware/src/app/Sequencer.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(screen_budget_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(screen_budget_test)
 target_compile_definitions(screen_budget_test PRIVATE DBOY_LCD_FAKE_BUS=1 DBOY_LEDGER="${CMAKE_CURRENT_SOURCE_DIR}/../docs/LEDGER.md")
 target_compile_options(screen_budget_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME screen_budget COMMAND screen_budget_test)
-
-# The boot image's decoder against the pixels the generator quantised, and the picture as a PNG to look at (render_boot out.png).
-add_executable(boot_image_test app/test_boot_image.cpp ../firmware/src/gfx/BootImage.cpp)
-target_include_directories(boot_image_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
-target_compile_definitions(boot_image_test PRIVATE DBOY_BOOT_REF="${CMAKE_CURRENT_SOURCE_DIR}/app/boot_image_ref.pgm")
-target_compile_options(boot_image_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
-add_test(NAME boot_image COMMAND boot_image_test)
-# the same under the address and undefined-behaviour sanitizers: damaged data must stay inside the decoder's arrays
-add_executable(boot_image_test_asan app/test_boot_image.cpp ../firmware/src/gfx/BootImage.cpp)
-target_include_directories(boot_image_test_asan PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
-target_compile_definitions(boot_image_test_asan PRIVATE DBOY_BOOT_REF="${CMAKE_CURRENT_SOURCE_DIR}/app/boot_image_ref.pgm")
-target_compile_options(boot_image_test_asan PRIVATE -Wall -Wextra -Wno-unused-parameter -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
-target_link_options(boot_image_test_asan PRIVATE -fsanitize=address,undefined)
-add_test(NAME boot_image_asan COMMAND boot_image_test_asan)
-add_executable(render_boot app/render_boot.cpp ../firmware/src/gfx/BootImage.cpp)
-target_include_directories(render_boot PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
-target_compile_options(render_boot PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
 # The whole instrument on the host: the CATHODE fork with the firmware's optimizations and 8-voice pool, in double (clang cannot build the
 # float variant; bench/ checks float with GCC), the sampler, the sequencer. render_song plays a project into a WAV file.
@@ -501,3 +484,129 @@ target_compile_definitions(fx_switch PRIVATE FX_HALF_RATE=1)
 target_compile_options(fx_switch PRIVATE -fsingle-precision-constant)
 target_link_libraries(fx_switch PRIVATE fw_dsp_float)
 add_test(NAME fx_switch COMMAND fx_switch)
+
+# Compile each shared firmware source once per set of flags, not once per test binary (CI's host tier was ~1,300 compiles a run on two
+# cores; a header change missed ccache in every copy). Must stay last: it rewrites the executables defined above. A firmware .cpp that
+# several executables list with the same flags (definitions, options, include directories, linked libraries) becomes one object
+# library they all take $<TARGET_OBJECTS> from, so every binary links exactly the objects it did before. Test-only path definitions
+# (*_DIR, *_REF, *_FIXTURES, DBOY_LEDGER, DBOY_PARAM_IDS: no firmware source reads them), warning flags, include directories
+# under tests/ (none shadows a firmware header) and the fork's fw_dsp/fw_dsp_config (its defines are read only behind its own headers)
+# don't split the sets. Proof that this changes no object: the objects compare identical against a build without it (see the PR). A target whose SOURCES name
+# another's through a generator expression this can't expand keeps its own compiles.
+function(share_firmware_objects)
+    get_property(_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+    set(_exes "")
+    set(_frozen "")
+    foreach(_t ${_targets})
+        get_target_property(_type ${_t} TYPE)
+        if(_type STREQUAL "EXECUTABLE")
+            list(APPEND _exes ${_t})
+        endif()
+    endforeach()
+    # 1. expand $<TARGET_PROPERTY:x,SOURCES> (and its EXCLUDE filter) to x's literal list, before x is rewritten
+    foreach(_t ${_exes})
+        get_target_property(_srcs ${_t} SOURCES)
+        set(_out "")
+        foreach(_s ${_srcs})
+            if(_s MATCHES "^\\$<TARGET_PROPERTY:([A-Za-z0-9_]+),SOURCES>$")
+                get_target_property(_ref ${CMAKE_MATCH_1} SOURCES)
+                list(APPEND _out ${_ref})
+            elseif(_s MATCHES "^\\$<FILTER:\\$<TARGET_PROPERTY:([A-Za-z0-9_]+),SOURCES>,EXCLUDE,([^>]+)>$")
+                get_target_property(_ref ${CMAKE_MATCH_1} SOURCES)
+                list(FILTER _ref EXCLUDE REGEX "${CMAKE_MATCH_2}")
+                list(APPEND _out ${_ref})
+            elseif(_s MATCHES "\\$<")
+                list(APPEND _frozen ${_t})
+                if(_s MATCHES "TARGET_PROPERTY:([A-Za-z0-9_]+),SOURCES")
+                    list(APPEND _frozen ${CMAKE_MATCH_1})
+                endif()
+                list(APPEND _out ${_s})
+            else()
+                list(APPEND _out ${_s})
+            endif()
+        endforeach()
+        set(_lit_${_t} "${_out}")
+    endforeach()
+    # 2. the flags that can change an object: one key per executable
+    foreach(_t ${_exes})
+        set(_defs "")
+        foreach(_p d o i l)
+            set(_${_p} "")
+        endforeach()
+        get_target_property(_d ${_t} COMPILE_DEFINITIONS)
+        foreach(_x ${_d})
+            if(NOT _x MATCHES "^DBOY_([A-Z_]*_DIR|[A-Z_]*_REF|[A-Z_]*_FIXTURES|LEDGER|PARAM_IDS)=|-NOTFOUND$")
+                list(APPEND _defs ${_x})
+            endif()
+        endforeach()
+        get_target_property(_o ${_t} COMPILE_OPTIONS)
+        list(FILTER _o EXCLUDE REGEX "^-W")                                  # warnings don't change the object
+        get_target_property(_i ${_t} INCLUDE_DIRECTORIES)
+        list(FILTER _i EXCLUDE REGEX "^${CMAKE_CURRENT_SOURCE_DIR}(/|$)")     # tests/ shadows no firmware header
+        get_target_property(_l ${_t} LINK_LIBRARIES)
+        list(FILTER _l EXCLUDE REGEX "^(fw_dsp|fw_dsp_config|Threads::Threads)$")   # the fork's headers and defines change no object outside it
+        foreach(_p d o i l)
+            if(NOT _${_p})
+                set(_${_p} "")
+            endif()
+        endforeach()
+        string(SHA1 _key "${_defs}|${_o}|${_i}|${_l}")
+        string(SUBSTRING ${_key} 0 10 _key)
+        set(_key_${_t} ${_key})
+    endforeach()
+    # 3. count each (firmware source, key) pair over the executables
+    foreach(_t ${_exes})
+        if(_t IN_LIST _frozen)
+            continue()
+        endif()
+        foreach(_s ${_lit_${_t}})
+            get_filename_component(_a ${_s} ABSOLUTE BASE_DIR ${CMAKE_CURRENT_SOURCE_DIR})
+            if(_a MATCHES "/firmware/src/.*\\.(cpp|c)$")
+                string(MAKE_C_IDENTIFIER "${_key_${_t}}_${_a}" _id)
+                if(NOT DEFINED _n_${_id})
+                    set(_n_${_id} 0)
+                endif()
+                math(EXPR _n_${_id} "${_n_${_id}} + 1")
+            endif()
+        endforeach()
+    endforeach()
+    # 4. rewrite: a pair listed twice or more becomes one object library with the first user's flags
+    set(_made 0)
+    foreach(_t ${_exes})
+        if(_t IN_LIST _frozen)
+            continue()
+        endif()
+        set(_out "")
+        foreach(_s ${_lit_${_t}})
+            get_filename_component(_a ${_s} ABSOLUTE BASE_DIR ${CMAKE_CURRENT_SOURCE_DIR})
+            string(MAKE_C_IDENTIFIER "${_key_${_t}}_${_a}" _id)
+            if(_a MATCHES "/firmware/src/.*\\.(cpp|c)$" AND _n_${_id} GREATER 1)
+                string(MD5 _h "${_id}")
+                string(SUBSTRING ${_h} 0 12 _h)
+                set(_lib fwobj_${_h})
+                if(NOT TARGET ${_lib})
+                    add_library(${_lib} OBJECT ${_a})
+                    foreach(_p COMPILE_DEFINITIONS COMPILE_OPTIONS INCLUDE_DIRECTORIES)
+                        get_target_property(_v ${_t} ${_p})
+                        if(_v)
+                            set_property(TARGET ${_lib} PROPERTY ${_p} "${_v}")
+                        endif()
+                    endforeach()
+                    get_target_property(_v ${_t} LINK_LIBRARIES)
+                    if(NOT _v)
+                        set(_v "")
+                    endif()
+                    list(FILTER _v EXCLUDE REGEX "^(fw_dsp|fw_dsp_config)$")
+                    target_link_libraries(${_lib} PRIVATE fw_dsp_config ${_v})   # usage requirements; the fork's for any user that had them
+                    math(EXPR _made "${_made} + 1")
+                endif()
+                list(APPEND _out $<TARGET_OBJECTS:${_lib}>)
+            else()
+                list(APPEND _out ${_s})
+            endif()
+        endforeach()
+        set_property(TARGET ${_t} PROPERTY SOURCES "${_out}")
+    endforeach()
+    message(STATUS "shared firmware objects: ${_made} object libraries")
+endfunction()
+share_firmware_objects()
