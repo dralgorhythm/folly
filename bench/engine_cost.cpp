@@ -1,4 +1,4 @@
-// The engines (Drum, Metal) and the COLOUR stage on the host: cost per voice-sample for each preset, re-struck on every 16th at 140 BPM, rendered in
+// The engines (Drum, Metal, Modal) and the COLOUR stage on the host: cost per voice-sample for each preset, re-struck on every 16th at 140 BPM, rendered in
 // 32-sample blocks as two 16-sample segments (the audio ISR's block, the contract's largest segment). Optionally writes an audition WAV.
 //   engine_cost [SECONDS] [AUDITION.wav]
 // Host numbers are relative: compare with tests/build/lean_bench -1 60 SECONDS x.wav (the plain lean voice = 1 u) on the same machine, and
@@ -14,6 +14,7 @@
 #include "engines/Colour.h"
 #include "engines/Drum.h"
 #include "engines/Metal.h"
+#include "engines/Modal.h"
 
 using namespace engines;
 using enginehost::kSr;
@@ -50,6 +51,7 @@ int main(int argc, char** argv) {
     std::printf("%-10s %10s %10s %8s %12s\n", "preset", "ns/vsample", "voice-sec", "est u", "peak");
     costPresets(drum::kDesc, drum::kPresets, drum::kPresetCount, blocks, step);
     costPresets(metal::kDesc, metal::kPresets, metal::kPresetCount, blocks, step);
+    costPresets(modal::kDesc, modal::kPresets, modal::kPresetCount, blocks, step);
     // COLOUR: neutral (gain only) and busy (filter + envelope + drive), per lane-sample, mono in, stereo out
     const char* kinds[] = {"neutral", "filter", "drive", "bits", "rate", "busy"};
     for (int busy = 0; busy < 6; ++busy) {

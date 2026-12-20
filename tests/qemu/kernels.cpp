@@ -17,6 +17,7 @@
 #include "fx/FxReverb.h"
 #include "lean/LeanPart.h"
 #include "engines/Metal.h"
+#include "engines/Modal.h"
 #include "engines/Registry.h"
 #include "worlds/Aftershock.h"
 #include "worlds/Fireflies.h"
@@ -190,6 +191,7 @@ const Kernel kKernels[] = {
      [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
     {"world.aftershock", aftershockPrepare, aftershockTick},
     {"engine.metal", [] { lane.prepare(engines::metal::kDesc, engines::metal::findPreset("CYMBAL")->v); }, [] { lane.block(); }},
+    {"engine.modal", [] { lane.prepare(engines::modal::kDesc, engines::modal::findPreset("TOM")->v); }, [] { lane.block(); }},
 };
 
 // SysTick runs from QEMU's virtual clock; under -icount shift=S an instruction is 2^S ns and the 25 MHz SysTick ticks every 40 ns
