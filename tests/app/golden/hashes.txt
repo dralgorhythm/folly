@@ -1,5 +1,5 @@
 amp d8ac0ab8b34c5cc1
-browse 37be2f6753f2b1b5
+browse 828426e7b880ff9c
 colour 82844b8297866e73
 drum2 a986a7ea92662c26
 drum_excite 67581ea54ff70f60
@@ -33,8 +33,8 @@ project dce1aea0cb923c11
 project-export bc8a04b219b0cc7e
 project-midi 86a81b64d728fda1
 rec 1e334392ddb052a1
-save-new 2bb73afaa97aa63c
-save-replace 69a189d56ae355f4
+save-new ad5b61941d1c5780
+save-replace 422af28f161c5624
 slice 3e3792336216a31b
 slice_edit b9cd5b40ba065732
 smp 5d3516295d58b245
