@@ -298,7 +298,8 @@ static void testSampler() {
     r.key(Key::Flt1); ok(r.ui->mode() == Mode::Play, "pressing the key again goes home");
     r.key(Key::Flt1); r.key(Key::Flt2); ok(r.ui->page() == PG_SFLT, "moving between sound places");
     r.key(Key::Lane); ok(r.ui->mode() == Mode::Play, "L from a sound page");
-    r.key(Key::Osc1); ok(r.ui->mode() == Mode::Play && has(r.toast(), "NO WORLD YET"), "WORLD is not built yet: it says so and stays put");
+    r.key(Key::Osc1); ok(r.ui->mode() == Mode::World && r.ui->place() == Place::World, "WORLD opens its page (U04)");
+    r.key(Key::Osc1); ok(r.ui->mode() == Mode::Play, "and its key again goes home");
     r.page(PG_SAMP); r.turn(7, 1); ok(r.lane(7).smpParam(PG_SAMP, 7) == 1, "AMP page works for a sampler lane (choke group)"); r.home();
     r.step(); r.hold(2, 450); ok(r.ui->lockOpen(), "latched a lock from STEP on the sampler lane");
     r.page(PG_SMP); r.turn(1, 5); ok(r.lane(7).st[2].hasLock(lockKey(PG_SMP, 1)), "sample START can be p-locked");
@@ -4854,7 +4855,8 @@ static void testTrackerEveryKey() {
         r.memory(); ok(r.ui->mode() == Mode::ProjectM, "MEMORY");
         r.key(Key::Sub);
         r.key(Key::SongK); ok(r.ui->tracker(), "UNDO, and the view stays");
-        r.key(Key::Osc1); ok(r.ui->tracker(), "WORLD is not built yet: the view stays");
+        r.key(Key::Osc1); ok(r.ui->mode() == Mode::World, "WORLD");
+        r.key(Key::Sub); ok(r.ui->tracker(), "and back");
         r.soundKey(Key::Osc1); ok(r.ui->mode() == Mode::Sound, "a sound page");
         r.key(Key::Sub); ok(r.ui->tracker(), "and STEP's key brings the tracker back");
         r.stepNext(); ok(r.ui->stepSub() == 0, "STEP: the next view");
@@ -5036,6 +5038,44 @@ static void testTrackerTiles() {
 // PART moves to another part's lane: a lock open on the old lane closes, as any lane change closes it (#56). Before, the lock stayed on lane 1
 // (part A) while the SOUND pages showed part B, and a turn wrote part B's page into a lane 1 step.
 // UiFrameState (#59 step 4): one copy of what the interrupt moves, and the cells, as the live accessors give them
+// The WORLD page (U04, design L5 and 11.3): the selected lane's world slot, its knobs editing the slot's setup on the Ground on show, the arrows the
+// other slot, and the copy the face draws taken from the sequencer's own slot.
+static void testWorldPage() {
+    Rig r;
+    makeDemo(*r.pj);   // Ground 1: Fireflies in slot A, Sandpile in B; lane 4 taps A on channel 1, lane 5 taps B on GRAIN
+    r.sv.seq = r.seq;
+    r.ui->layerDown(3); r.ui->layerUp(3);
+    r.key(Key::Osc1);
+    ok(r.ui->mode() == Mode::World && r.ui->faces() == 2 && r.ui->face() == 0, "lane 4 taps slot A: WORLD opens on A, one of two faces");
+    ok(r.label(0) == "RATE" && r.label(3) == "COUNT", "the top row is the world's own four knobs: " + r.label(0) + " .. " + r.label(3));
+    ok(r.label(4) == "CYCLE" && r.label(5) == "MISCHIEF" && r.label(6) == "QUANTIZE" && r.label(7) == "CHANNEL", "the bottom row is CYCLE, MISCHIEF, QUANTIZE, CHANNEL (L5)");
+    ok(r.val(7) == "FLY 2", "CHANNEL is the lane's, named by the world: " + r.val(7));
+    Ground& g = r.pj->grounds[r.tp.pat];
+    const uint8_t rate0 = g.worlds[0].knobs[0];
+    r.turn(0, 3); ok(g.worlds[0].knobs[0] == rate0 + 3, "T1 turns the world's first knob in the Ground's setup");
+    r.turn(4, 2); ok(g.worlds[0].cycle == 2 && r.val(4) == "2 BARS", "B1 sets CYCLE in bars: " + r.val(4));
+    r.turn(4, -9); ok(g.worlds[0].cycle == 0 && r.val(4) == "OFF", "down to OFF");
+    r.turn(6, 200); ok(g.worlds[0].quantize == 100, "QUANTIZE stops at 100");
+    r.turn(7, 1); ok(g.lanes[3].channel == 2 && r.val(7) == "FLY 3", "B4 moves the lane to the world's next channel");
+    // the copy: while playing, the slot the sequencer runs (its own state), and stopped, the world as its setup starts it
+    worlds::SlotView v;
+    int slot = -1;
+    uint8_t ch = 0;
+    ok(r.ui->worldView(v, slot, ch) && slot == 0 && ch == 2, "the copy is slot A's, with the lane's channel");
+    r.key(Key::Play);
+    for (int b = 0; b < 400; ++b) r.seq->process(128, r.sv.now);
+    ok(r.ui->worldView(v, slot, ch) && v.desc && v.desc->id == core::unit::Fireflies, "playing: the slot's own world");
+    r.key(Key::Right); ok(r.ui->face() == 1 && r.label(0) == "POUR" && r.val(7) == "-", "the arrows show slot B (Sandpile); this lane does not play it, so CHANNEL is off");
+    r.turn(7, 1); ok(g.lanes[3].channel == 2, "and turning it changes nothing");
+    r.key(Key::Left); ok(r.ui->face() == 0, "and back to A");
+    r.key(Key::Stop);
+    r.ui->layerDown(4); r.ui->layerUp(4);
+    ok(r.ui->face() == 1 && r.val(7) == "GRAIN", "another lane selected: the page follows its slot (lane 5 taps B on GRAIN)");
+    // an empty slot: nothing to turn, and the page says so
+    makeDefaultProject(*r.pj);
+    ok(r.label(0) == "-" && r.cell(0).dis, "no world in the slot: its knobs are off");
+}
+
 static void testFrameSnapshot() {
     Rig r;
     r.home();
@@ -5161,6 +5201,7 @@ int main() {
     testSettle();
     testPartClosesLock();
     testFrameSnapshot();
+    testWorldPage();
     testPasteHoldsAudio();
     testFx();
     testFxCost();

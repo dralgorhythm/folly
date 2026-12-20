@@ -1,0 +1,48 @@
+#ifndef __GFX_ARTPIXEL_H
+#define __GFX_ARTPIXEL_H
+
+#include "gfx/Canvas.h"
+
+// The visual package's art-pixel kit (research/aesthetics/final/nemesis-visual-package/kit, the render.py helpers), for the live marks a world
+// face draws over its backdrop: everything snaps to the backdrop's 3 px art pixel, so the moving marks and the picture are one craft. Integer only,
+// and each shape is as few Canvas commands as it can be (merged rows), since a face's commands share the frame's arena.
+namespace gfx {
+namespace art {
+
+constexpr int kPx = 3;   // screen pixels a side of an art pixel (the backdrops' art pixel, gfx/Backdrop.h)
+
+inline int snap(int v) { return (v >= 0 ? (v + kPx / 2) : (v - kPx / 2)) / kPx * kPx; }
+
+// A pixel disc of radius r screen px (render.py pdisc): the art pixels whose centres lie in it, as one fill per run of rows of equal width.
+inline void disc(Canvas& c, int cx, int cy, int r, uint32_t col, int alpha = 255) {
+    int n = (r + kPx / 2) / kPx;
+    if (n < 1) n = 1;
+    const int x0 = snap(cx), y0 = snap(cy) - n * kPx;
+    const int lim2 = 4 * n * n + 2;   // (2y+1)^2 + (2x+1)^2 <= 4 n^2 + 2: the package's (x+.5)^2 + (y+.5)^2 <= n^2 + .5, doubled
+    int runY = 0, runW = -1;
+    for (int y = -n; y <= n; ++y) {
+        int w = 0;
+        if (y < n) {
+            const int dy = 2 * y + 1;
+            while (w < n && (2 * w + 1) * (2 * w + 1) + dy * dy <= lim2) ++w;   // half-width in art px
+        }
+        if (w != runW) {
+            if (runW > 0) c.fill(x0 - runW * kPx, y0 + (runY + n) * kPx, 2 * runW * kPx, (y - runY) * kPx, col, alpha);
+            runY = y;
+            runW = w;
+        }
+    }
+}
+
+// A dotted thread from (xa, ya) to (xb, yb): a `size` square every `gap` px (render.py pdots).
+inline void dots(Canvas& c, int xa, int ya, int xb, int yb, int gap, uint32_t col, int alpha = 255, int size = kPx) {
+    const int dx = xb - xa, dy = yb - ya;
+    const int len = (dx < 0 ? -dx : dx) > (dy < 0 ? -dy : dy) ? (dx < 0 ? -dx : dx) : (dy < 0 ? -dy : dy);
+    const int n = len / gap > 1 ? len / gap : 1;
+    for (int i = 0; i <= n; ++i) c.fill(snap(xa + dx * i / n), snap(ya + dy * i / n), size, size, col, alpha);
+}
+
+}  // namespace art
+}  // namespace gfx
+
+#endif
