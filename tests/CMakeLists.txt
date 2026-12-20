@@ -416,6 +416,7 @@ add_test(NAME fx_render_pingpong COMMAND fx_cost --check 1)   # the other delay 
 add_test(NAME fx_render_tape COMMAND fx_cost --check 2)
 add_test(NAME fx_render_lores COMMAND fx_cost --check 3)
 add_test(NAME fx_render_reverse COMMAND fx_cost --check 4)
+add_test(NAME fx_render_pitch COMMAND fx_cost --check 5)
 add_executable(fx_models fx/fx_models.cpp)   # the model registries against tests/core/ids
 target_include_directories(fx_models PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src "${FORK_DSP}/include")
 target_compile_definitions(fx_models PRIVATE DBOY_IDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/core/ids")

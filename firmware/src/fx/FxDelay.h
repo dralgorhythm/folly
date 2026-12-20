@@ -19,13 +19,14 @@ inline constexpr ModelDef kDelayModels[] = {
     {"TAPE", "AGE", 0.4f},         // 2: wow and flutter, saturation and darkening, all growing with AGE
     {"LORES", "CRUSH", 0.5f},      // 3: sample rate and bit depth fall with CRUSH, and every repeat goes through them again
     {"REVERSE", "SWELL", 0.5f},    // 4: each TIME-long slice played backwards by two crossfaded heads; SWELL 0 cuts, 1 swells (long fades)
+    {"PITCH", "INTERVAL", 1.0f},   // 5: a pitch shifter in the loop, so every repeat climbs (or falls) by INTERVAL: -12 -7 -5 0 +5 +7 +12 semitones
 };
 inline constexpr int kDelayModelCount = (int)(sizeof(kDelayModels) / sizeof(kDelayModels[0]));
 
 class FxDelay {
    public:
     static constexpr float kMaxMs = 2000.0f;   // 1/4 at 40 BPM is 1.5 s
-    enum Model { DIGITAL = 0, PINGPONG = 1, TAPE = 2, LORES = 3, REVERSE = 4 };   // = the rows of kDelayModels (static_asserts below the class)
+    enum Model { DIGITAL = 0, PINGPONG = 1, TAPE = 2, LORES = 3, REVERSE = 4, PITCH = 5 };   // = the rows of kDelayModels (static_asserts below the class)
 
     void prepare(float sampleRate);   // allocates the ring: boot only
     // control rate. feedback 0..0.95, spread/mod 0..1
@@ -51,7 +52,7 @@ class FxDelay {
     float run(const float* inL, const float* inR, float* outL, float* outR, int n, float g0, float gStep);
     void targets(float& tl, float& tr) const;   // the read distances the knobs ask for now, in samples
     void voiceCharacter();                      // the model's coefficients from CHARACTER and TONE
-    std::vector<float> ringL_, ringR_, apL_, apR_;
+    std::vector<float> ringL_, ringR_, apL_, apR_, psL_, psR_;   // psL_/psR_: PITCH's shifter lines
     int mask_ = 0, w_ = 0, apMask_ = 0, apW_ = 0, apLen_ = 0;
     float sr_ = 44100.0f, timeMs_ = 300.0f, spread_ = 0.0f, mod_ = 0.0f, fb_ = 0.4f, fbCur_ = 0.4f, phase_ = 0.0f;
     float toneHz_ = 5000.0f, kLp_ = 0.5f, kHp_ = 0.02f, glide_ = 0.05f;
@@ -61,6 +62,8 @@ class FxDelay {
     float holdInc_ = 1.0f, quant_ = 0.0f, invQuant_ = 0.0f;          // LORES: the held rate (new samples per sample) and the bit step
     float holdPh_ = 0.0f, holdL_ = 0.0f, holdR_ = 0.0f;               // LORES: the sample-and-hold
     float fade_ = 0.5f;   // REVERSE: the heads' fade, a share of a slice
+    float psStep_ = 0.0f, psPh_ = 0.0f;   // PITCH: how far the shifter's heads move through their window per sample, and where they are
+    int psW_ = 0;                         // PITCH: the shifter lines' write position
     RevSide revL_, revR_;
     int model_ = DIGITAL, pending_ = DIGITAL;
     int duck_ = 0;          // samples left of the dip around a model change
@@ -68,10 +71,10 @@ class FxDelay {
     Smooth ret_, duckG_;
 };
 
-static_assert(kDelayModelCount == FxDelay::REVERSE + 1, "FxDelay::Model and kDelayModels must list the same models");
+static_assert(kDelayModelCount == FxDelay::PITCH + 1, "FxDelay::Model and kDelayModels must list the same models");
 static_assert(detail::sameName(kDelayModels[FxDelay::DIGITAL].name, "DIGITAL") && detail::sameName(kDelayModels[FxDelay::PINGPONG].name, "PINGPONG") &&
                   detail::sameName(kDelayModels[FxDelay::TAPE].name, "TAPE") && detail::sameName(kDelayModels[FxDelay::LORES].name, "LORES") &&
-                  detail::sameName(kDelayModels[FxDelay::REVERSE].name, "REVERSE"),
+                  detail::sameName(kDelayModels[FxDelay::REVERSE].name, "REVERSE") && detail::sameName(kDelayModels[FxDelay::PITCH].name, "PITCH"),
               "each FxDelay::Model names its own kDelayModels row");
 
 }  // namespace fx
