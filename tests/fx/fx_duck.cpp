@@ -70,6 +70,32 @@ int main() {
     const bool ran = d.render(env, 0, kBlock);
     d.endCall();
     ok(ran && env[4] == 0.0f && env[5] > 0.0f, "a start lands on its sample", env[5]);
+    // DUCK DEPTH (COMP value 8) through apply: 0 leaves a ducked part alone, half pulls it to half
+    for (int depth : {0, 50}) {   // count-ok: DEPTH 0 % and 50 %
+        static fx::FxSection c;
+        c.init(sr);
+        app::FxSettings fs;
+        app::defaultFx(fs);
+        fs.comp[app::kFxDuckDepth] = (int16_t)(depth * 127 / 100);
+        c.apply(fs, 120);
+        c.setDuckAmount(1, 1.0f);
+        float least = 1.0f;
+        for (int k = 0; k < 40; ++k) {   // count-ok: about 30 ms, past the attack and the hold
+            float* pl[kFeeds];
+            float* pr[kFeeds];
+            for (int p = 0; p < kFeeds; ++p) {
+                for (int i = 0; i < kBlock; ++i) bl[0][p][i] = br[0][p][i] = p == 1 ? 0.5f : 0.0f;
+                pl[p] = bl[0][p];
+                pr[p] = br[0][p];
+            }
+            float oL[kBlock], oR[kBlock];
+            if (k == 2) c.duckHit(0);
+            c.process(pl, pr, gain, 1u << 1, oL, oR, kBlock);
+            for (int i = 0; i < kBlock; ++i) least = fminf(least, bl[0][1][i]);
+        }
+        const float want = 0.5f * (1.0f - (float)(depth * 127 / 100) / 127.0f);
+        ok(fabsf(least - want) < 0.01f, depth == 0 ? "DEPTH 0: the ducked part stays where it is" : "DEPTH 50%: the ducked part goes to half", least);
+    }
     std::printf("%s fx_duck\n", fails ? "FAIL" : "ok");
     return fails ? 1 : 0;
 }
