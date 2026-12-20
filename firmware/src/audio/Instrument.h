@@ -113,7 +113,14 @@ class Instrument : public AudioRenderer, public app::NoteSink {
         uint32_t blocks = 0, starts = 0, builds = 0, noteOnMax = 0, patchMax = 0;   // a note start: the engine's noteOn, then its patch (builds: the
                                                                                     // starts that made their own, from locks or a preview)
     };
-    void setCycleCounter(uint32_t (*fn)()) { if (fn && !worst_) worst_ = new WorstBlock; cyclesFn_ = fn; fx_.setCycleCounter(fn); }
+    void setCycleCounter(uint32_t (*fn)()) {   // after init (the sequencer is made there)
+        if (fn && !worst_) worst_ = new WorstBlock;
+        cyclesFn_ = fn;
+        fx_.setCycleCounter(fn);
+        if (seq_) seq_->setCycleCounter(fn);
+    }
+    const app::Sequencer* sequencer() const { return seq_; }   // its K3 split (board sessions)
+    void resetSequencerWorst() { if (seq_) seq_->resetWorstCycles(); }
     const SectionCycles& sectionCycles() const { return sec_; }
     // The block whose sections took the most cycles since resetWorstBlock(): what each section took in it (blocks = 1), and the effects' split.
     // For the board session (docs/BOARD_TESTING.md): is a peak the note starts, the locks, or the effects?

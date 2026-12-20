@@ -53,19 +53,27 @@ const SessionRun kK2B[] = {
     {"reverb only", 520, 0, SessionScene::Stress, 0, LoadNone, 60, 4000, FxReverbOnly},
 };
 // K3 (/mnt/project-files/board/k3-run-sheet.md, issue #184): does the full mix hold the 85% line with the governor after the sequencer fix
-// (#295); the demo set with the governor; the stress split for the sequencer's worst block (QEMU seq.step against board cycles)
+// (#295); FILL's last step with every lane rolling; the demo set with the governor; the stress split for the sequencer's worst block (QEMU seq.step against board cycles)
 const SessionRun kK3[] = {
     {"full mix gov", 520, 0, SessionScene::Stress, 1, LoadNone, 60, 4000, FxFull},
     {"full mix no gov", 520, 0, SessionScene::Stress, 0, LoadNone, 60, 4000, FxFull},
     {"stress split", 520, 0, SessionScene::Stress, 0, LoadNone, 60, 4000},
+    {"stress fill", 520, 0, SessionScene::Stress, 0, LoadFill, 60, 4000},
+    {"full mix fill gov", 520, 0, SessionScene::Stress, 1, LoadFill, 60, 4000, FxFull},
     {"demo set gov", 520, 0, SessionScene::Demo, 1, LoadNone, 60, 4000},
     {"tour pass 4000", 520, 0, SessionScene::Stress, 0, LoadTour, 72, 4000},
 };
+// K3B: the K3 code linked with the Drum and Metal renders in ITCM (build-dir itcm_functions.ld, k3-run-sheet.md): the demo set's playing
+// lanes (kick, clap: Drum; hat: Metal) from ITCM against K3's cached flash
+const SessionRun kK3B[] = {
+    {"demo set gov", 520, 0, SessionScene::Demo, 1, LoadNone, 60, 4000},
+    {"demo set no gov", 520, 0, SessionScene::Demo, 0, LoadNone, 60, 4000},
+};
 struct Table { const char* id; const SessionRun* runs; int count; };
 #define DBOY_TABLE(id, t) {id, t, (int)(sizeof(t) / sizeof(t[0]))}
-const Table kTables[] = {DBOY_TABLE("K3", kK3), DBOY_TABLE("K2B", kK2B), DBOY_TABLE("K2", kK2), DBOY_TABLE("K1B", kK1B), DBOY_TABLE("K1", kK1),
+const Table kTables[] = {DBOY_TABLE("K3B", kK3B), DBOY_TABLE("K3", kK3), DBOY_TABLE("K2B", kK2B), DBOY_TABLE("K2", kK2), DBOY_TABLE("K1B", kK1B), DBOY_TABLE("K1", kK1),
                          DBOY_TABLE("K0", kK0)};   // longest id first: "K1B" starts with "K1"
-const Table* gTable = &kTables[5];
+const Table* gTable = &kTables[6];
 bool gPoweredOn = false, gAwaitPower = false;
 
 // RTC backup registers: kept across a system reset while the board has power (VBAT or not), lost at power-off
@@ -87,6 +95,9 @@ bool readRunFile(char* t, size_t cap) {   // NEMRUN.TXT: "K0" to start, "K0 next
     // the K1B build follows K1 on the same card: "K1 done" starts it, so the only step between the two is copying this build on
     if (strncmp(t, "K1 done", 7) == 0) { snprintf(t, cap, "K1B"); }
     if (strncmp(t, "K2 done", 7) == 0) { snprintf(t, cap, "K2B"); }
+#endif
+#if defined(DBOY_SESSION_K3B) && DBOY_SESSION_K3B
+    if (strncmp(t, "K3 done", 7) == 0) { snprintf(t, cap, "K3B"); }   // the K3B build follows K3 on the same card
 #endif
     for (const Table& tb : kTables)
         if (strncmp(t, tb.id, strlen(tb.id)) == 0) { gTable = &tb; return true; }

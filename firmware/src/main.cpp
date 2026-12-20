@@ -648,6 +648,7 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
         gS->fx0 = instrument.effects().cycles();
         gS->in0 = board::input.stats();
         instrument.resetWorstBlock();
+        instrument.resetSequencerWorst();
         gLcdPassUs = gRun->passUs;
         lcd.resetSplit();
         phase = 1;
@@ -659,6 +660,10 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
             lastBrowse = now;
             board::card.loadForAudition(*samples, firstCardSample + browse++ % (samples->count - firstCardSample));
         }
+    }
+    if (gRun->load & board::LoadFill) {   // FILL held for 2 s of every 4: each let-go is a fill's last step with every lane rolling
+        const bool want = ((now - startAt) / 2000u) % 2u == 0u;
+        if (want != (transport.fill != 0)) { if (want) ui->keyDown(app::Key::Fill); else ui->keyUp(app::Key::Fill); }
     }
     if ((gRun->load & board::LoadBrowse) && now - lastTurn >= 1000) { lastTurn = now; sessionKey(app::Key::StepK); }   // screens and LEDs change
     if ((gRun->load & board::LoadTour) && now - lastTour >= 8000 && tour < kTourSteps) {
@@ -676,6 +681,7 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
 
     phase = 2;
     const audio::Instrument::SectionCycles sec = instrument.sectionCycles();   // before STOP: the playing part only
+    if ((gRun->load & board::LoadFill) && transport.fill) ui->keyUp(app::Key::Fill);
     sessionKey(app::Key::Stop);
     constexpr int kText = 4096;
     char* t = new char[kText];   // SDRAM; the board restarts right after
@@ -691,6 +697,9 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
     n += snprintf(t + n, kText - n, "units_x100 blocks=%lu", (unsigned long)blocks);
     for (int p = 0; p < app::kSounds; ++p) n += snprintf(t + n, kText - n, " %s=%lu", app::kPartName[p], cu(sec.part[p], sec0.part[p]));
     n += snprintf(t + n, kText - n, " sampler=%lu fx=%lu seq=%lu\r\n", cu(sec.sampler, sec0.sampler), cu(sec.fx, sec0.fx), cu(sec.seq, sec0.seq));
+    n += snprintf(t + n, kText - n, "lane_engine");   // what each lane's units above ran (core/Id.h unit ids), and whether it was muted
+    for (int p = 0; p < app::kSounds; ++p) n += snprintf(t + n, kText - n, " %s=%u%s", app::kPartName[p], (unsigned)project->sounds[p].engine, project->sounds[p].mute ? "m" : "");
+    n += snprintf(t + n, kText - n, "\r\n");
     const board::Lcd::Split& sp = lcd.split;
     if (!(gRun->load & board::LoadTour))
         n += snprintf(t + n, kText - n, "lcd frames=%lu tiles=%lu raster_us=%lu hash_us=%lu send_us=%lu frame_us_max=%lu pass_us_max=%lu\r\n", (unsigned long)sp.frames,
@@ -721,6 +730,12 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
                   (unsigned long)starts, (unsigned long)(sec.builds - sec0.builds), starts ? (unsigned long)((sec.noteOnSum - sec0.noteOnSum) / starts) : 0ul,
                   starts ? (unsigned long)((sec.patchSum - sec0.patchSum) / starts) : 0ul, (unsigned long)sec.patchMax, (unsigned long)wb.sec.starts,
                   (unsigned long)wb.sec.builds);
+    if (const app::Sequencer* sq = instrument.sequencer()) {   // K3: the sequencer's costliest block, split (cycles, and calls in brackets)
+        const app::Sequencer::Cycles& c = sq->worstCycles();
+        n += snprintf(t + n, kText - n, "seq_worst cycles total=%lu step=%lu(%u) place=%lu(%u) queue=%lu(%u) on_synth=%lu(%u) on_sampler=%lu(%u) off=%lu(%u)\r\n",
+                      (unsigned long)c.total, (unsigned long)c.step, c.nStep, (unsigned long)c.place, c.nPlace, (unsigned long)c.queue, c.nQueue,
+                      (unsigned long)c.onSynth, c.nOnSynth, (unsigned long)c.onSampler, c.nOnSampler, (unsigned long)c.off, c.nOff);
+    }
     if (gNmpj)   // K2: the project through the card (crc: CRC-32 of the NMPJ bytes; a load's expect is the same scene built fresh)
         n += snprintf(t + n, kText - n, "nmpj %s ok=%d slot=%d bytes=%lu crc=%08lx expect=%08lx match=%d missing=%d fell_back=%d power_on=%d\r\n",
                       gNmpj->did == 1 ? "save" : "load", gNmpj->ok ? 1 : 0, kK2Slot + 1, (unsigned long)gNmpj->bytes, (unsigned long)gNmpj->crc,
