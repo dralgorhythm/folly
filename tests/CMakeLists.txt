@@ -203,6 +203,7 @@ set(_v10_file_srcs ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/Model
 add_executable(project_file_v10_test storage/test_project_file_v10.cpp ${_v10_file_srcs})
 target_include_directories(project_file_v10_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(project_file_v10_test PRIVATE fw_dsp_config)
+target_compile_definitions(project_file_v10_test PRIVATE DBOY_STORAGE_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/storage/fixtures")
 target_compile_options(project_file_v10_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME project_file_v10 COMMAND project_file_v10_test)
 add_executable(fuzz_project fuzz/fuzz_project.cpp ${_v10_file_srcs})

@@ -233,6 +233,27 @@ static void testHarmony() {
        "the progression clamps");
 }
 
+// An NMPJ written before the harmony fields existed (makeTypical, saved on main at cf978aa, before H02): it loads into today's typical project
+// byte for byte, every Ground a drone on I and every lane FREE. Real old bytes, so every later append is held to the same proof.
+static void testOldFile() {
+    std::vector<uint8_t> f;
+    if (FILE* in = fopen(DBOY_STORAGE_FIXTURES "/typical_pre_h02.nmpj", "rb")) {
+        int ch;
+        while ((ch = fgetc(in)) != EOF) f.push_back((uint8_t)ch);
+        fclose(in);
+    }
+    ok(!f.empty() && load(f, b), "the pre-H02 file loads");
+    makeTypical(a);
+    ok(!memcmp(&a, &b, sizeof(a)), "... as today's typical project, byte for byte");
+    bool drone = true, free = true;
+    for (const Ground& g : b.grounds) {
+        drone = drone && g.prog.length == 1 && g.prog.slots[0].degree == 0 && g.prog.rate == 1 && g.prog.advance == ADV_BAR && !g.prog.wander && !g.prog.turnaround;
+        for (const LaneHead& h : g.lanes) free = free && h.pitch == (uint8_t)app::Follow::Free && !h.stray && !h.range && !h.reach && !h.base;
+    }
+    ok(drone, "... every Ground a drone on I");
+    ok(free, "... every lane FREE, no STRAY");
+}
+
 static void testRegistryFits() {
     // X01 left this to X02: a sound holds every registered engine's parameters and COLOUR's
     for (int i = 0; i < engines::count(); ++i) ok(engines::at(i)->nParams <= cap::kSoundParams, "an engine's parameters fit a sound");
@@ -241,6 +262,7 @@ static void testRegistryFits() {
 
 int main() {
     testHarmony();
+    testOldFile();
     testRoundTrip();
     testLocksAreParamIds();
     testUnknowns();
