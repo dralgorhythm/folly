@@ -31,7 +31,7 @@ set(FW_AUDIO ${FW}/src/lean/LeanPart.cpp ${FW}/src/audio/PatchMap.cpp ${FW}/src/
 file(GLOB FW_KERNELS CONFIGURE_DEPENDS ${FW}/src/core/*.cpp ${FW}/src/worlds/*.cpp ${FW}/src/engines/*.cpp)
 
 # The instrument for the browser: one module for a Web Worker (web/www/engine-worker.js); the page, the worklet and the data are in web/www.
-set(FW_GFX ${FW}/src/gfx/Canvas.cpp ${FW}/src/gfx/Screen.cpp ${FW}/src/gfx/BootImage.cpp ${FW}/src/gfx/fonts/Fonts.cpp)
+set(FW_GFX ${FW}/src/gfx/Canvas.cpp ${FW}/src/gfx/Screen.cpp ${FW}/src/gfx/fonts/Fonts.cpp)
 add_executable(drumboy ${CMAKE_CURRENT_SOURCE_DIR}/src/web_api.cpp ${FW_APP} ${FW_AUDIO} ${FW_GFX} ${FW_KERNELS})
 target_include_directories(drumboy PRIVATE ${FW}/src ${ROOT}/tests/app)
 target_link_libraries(drumboy PRIVATE fw_dsp)
