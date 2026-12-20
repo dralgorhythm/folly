@@ -105,8 +105,8 @@ constexpr int kVoiceBudget = DBOY_COST_LEAN ? cost::lean_table::kVoiceBudget : 5
 constexpr int kMaxSteps = cap::kMaxSteps;   // a lane's steps (today's model had 32: legacy::kMaxSteps)
 constexpr int kGrounds = cap::kGrounds;
 
-// ---- Today's model, kept for the factory builders and the tests until the content is regenerated (X06): fromLegacy() turns it into a v10
-// project. Nothing on the instrument, the panel or the files reads it any more (the cutover's type flip, X04).
+// ---- The model before the cutover, kept for the tests that still write it (fromLegacy() turns it into a v10 project). Nothing in the firmware
+// reads it any more: not the instrument, the panel or the files (the type flip, X04), nor the factory content (X06). It goes with X09.
 namespace legacy {
 
 constexpr int kMaxSteps = 32;
@@ -213,15 +213,8 @@ void makeLane(Lane& l, int part, int root, int n, int k, int r, int gate);
 void emptyLane(Lane& l);                         // no rhythm, no SYNC, fresh steps; its sound, level and mute stay
 void makePattern(Pattern& p, int seed);          // seed 0..3: the mockup's P1-P4
 void makeEmptyPattern(Pattern& p);               // P1's lanes, parts and roots, no rhythm
-void makeDefaultProject(Project& pj);            // the mockup's boot state, and the factory's DEMO
-void makeNewProject(Project& pj);                // what the Drumboy starts with: the same lanes and sounds, and nothing to play
-constexpr int kFactoryProjects = 3;              // in the firmware, ahead of the card's slots on PROJECT
-const char* factoryProjectName(int i);
-void makeDemoV0(Project& pj);                    // the demo play-through's project until the cutover (tests/demo/), not on PROJECT's list
-void makeFactoryProject(int i, Project& pj);
+void makeDefaultProject(Project& pj);            // the mockup's boot state (the factory's builders are v10 ones since X06: FactoryProjects.cpp)
 void makeNewPart(Part& p, int part);             // a synth part as a new project has it
-void makeStressProject(Project& pj);             // the CPU stress scene of a board session (board/Session.h), not on the factory list
-void makeExactScene(Project& pj);                // the type flip's proof: one lane per part, renders the same through the converter (tests/audio)
 
 // ---- queries
 inline bool isSampler(const Project& pj, int part) { return pj.parts[part].type == PT_SAMPLER; }
@@ -472,7 +465,7 @@ LoopFit* loopFitFor(Project& pj);                            // an entry to fill
 void samplesUsed(const Project& pj, bool* used, int count);  // every sample a sampler sound or a step's sample lock names: used[i] for i < count
 void remapSamples(Project& pj, const int16_t* map, int count);   // every sample reference through map[old] (an entry < 0 leaves it)
 
-// ---- the cutover's bridge (X04): today's model, which the factory builders and the tests still write, as a v10 project. Lane i's part in
+// ---- the cutover's bridge (X04): the old model, which some tests still write, as a v10 project. Lane i's part in
 // the first pattern becomes sound i (lanes that shared a part get a copy each); each pattern becomes a Ground (a Euclid lane stays one, its taps
 // as steps: stepPlays); the part level times the lane level goes into COLOUR LEVEL; the effects' rows and the sends go by sound. Goes with X06.
 void fromLegacy(const legacy::Project& old, Project& pj, ParamsOf paramsOf);
@@ -493,9 +486,9 @@ void refreshIdle(Project& pj, uint32_t busy = 0);
 // The cutover's type flip (X04): the project everything runs on is the v10 one. (The namespace goes when the last stream has moved, X09.)
 using namespace v10;   // the flip: v10 is the model (the namespace goes when the last stream drops legacy)
 
-// The factory's projects (DEMO first), the boot and NEW projects, the demo play-through's and the board's stress scene: today's builders through
-// v10::fromLegacy until X06 regenerates them (FactoryProjects.cpp, which hands it the registries: engines::paramsOf).
-constexpr int kFactoryProjects = legacy::kFactoryProjects;
+// The factory's projects (DEMO first), the boot and NEW projects, the demo play-through's and the board's stress scene, written on the v10 model
+// (FactoryProjects.cpp, X06).
+constexpr int kFactoryProjects = 3;   // in the firmware, ahead of the card's slots on PROJECT
 const char* factoryProjectName(int i);
 void makeFactoryProject(int i, Project& pj);
 void makeDefaultProject(Project& pj);

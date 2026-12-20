@@ -2,7 +2,7 @@
 """Instructions per audio block per kernel on the Cortex-M7, under QEMU (mps2-an500, -icount: deterministic).
 
     tools/qemu_kernels.py [FIRMWARE_BUILD]            print "kernel instructions" per row of tests/qemu/kernels.cpp
-    tools/qemu_kernels.py [FIRMWARE_BUILD] --check    also hold them against docs/LEDGER.md "Kernels" (+3% fails; a compiler
+    tools/qemu_kernels.py [FIRMWARE_BUILD] --check    also hold them against docs/LEDGER.md "Kernels" (+3% fails, and so does -3%: lower the row; a compiler
                                                       other than the ledger's Toolchain line fails once, before any row;
                                                       a registered engine or world with no kernel row fails)
 
@@ -150,8 +150,17 @@ def main(argv):
         if check and s and n > s * (1 + GROWTH):
             print(f"FAIL {k}: {n} instructions per block, {d} over docs/LEDGER.md (more than +{GROWTH:.0%})")
             bad += 1
+        elif check and s and n < s * (1 - GROWTH):
+            # a row that lags its kernel stops gating it (fx.delay sat 80% over its count: a 5x slowdown would have passed).
+            # Lowering a row is a tightening: no manifest line, just the edit in the PR that made the kernel cheaper.
+            print(f"FAIL {k}: {n} instructions per block, {d} under docs/LEDGER.md: lower the row to {n} in this PR")
+            bad += 1
         elif check and not s:
             print(f"FAIL {k}: no row in docs/LEDGER.md (## Kernels): add one with this count")
+            bad += 1
+    for k in stored:
+        if check and k not in counts:
+            print(f"FAIL {k}: a docs/LEDGER.md row no kernel measures any more: remove it (a removed row needs a CHANGE_MANIFEST line)")
             bad += 1
     for stem in unmeasured(counts, units):
         print(f"FAIL {stem}: registered but no kernel measures it: add a row to tests/qemu/kernels.cpp named {stem}[.<case>]")

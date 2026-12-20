@@ -37,10 +37,27 @@ const SessionRun kK1[] = {
 const SessionRun kK1B[] = {
     {"stress split", 520, 0, SessionScene::Stress, 0, LoadNone, 60},
 };
+// K2 (/mnt/project-files/board/k2-run-sheet.md, issue #183): the v10 project saved, the board switched off and on by hand, the save loaded
+// and played; a full mix with the governor on; the reverb's cost split into maths and cache misses (P09 #242); where note starts go
+const SessionRun kK2[] = {
+    {"save + full mix gov", 520, 0, SessionScene::Stress, 1, LoadSave, 60, 4000, FxFull},
+    {"load after power", 520, 0, SessionScene::Stress, 1, LoadPowerOn, 40, 4000, FxFull},
+    {"stress split", 520, 0, SessionScene::Stress, 0, LoadNone, 60, 4000},
+    {"reverb only", 520, 0, SessionScene::Stress, 0, LoadNone, 60, 4000, FxReverbOnly},
+    {"reverb short lines", 520, 0, SessionScene::Stress, 0, LoadNone, 60, 4000, FxReverbShort},
+    {"tour pass 4000", 520, 0, SessionScene::Stress, 0, LoadTour, 72, 4000},
+};
+// K2B: the K2 code built with DBOY_FX_HALF_RATE=OFF: delay and reverb at the full rate
+const SessionRun kK2B[] = {
+    {"stress split", 520, 0, SessionScene::Stress, 0, LoadNone, 60, 4000},
+    {"reverb only", 520, 0, SessionScene::Stress, 0, LoadNone, 60, 4000, FxReverbOnly},
+};
 struct Table { const char* id; const SessionRun* runs; int count; };
 #define DBOY_TABLE(id, t) {id, t, (int)(sizeof(t) / sizeof(t[0]))}
-const Table kTables[] = {DBOY_TABLE("K1B", kK1B), DBOY_TABLE("K1", kK1), DBOY_TABLE("K0", kK0)};   // longest id first: "K1B" starts with "K1"
-const Table* gTable = &kTables[2];
+const Table kTables[] = {DBOY_TABLE("K2B", kK2B), DBOY_TABLE("K2", kK2), DBOY_TABLE("K1B", kK1B), DBOY_TABLE("K1", kK1),
+                         DBOY_TABLE("K0", kK0)};   // longest id first: "K1B" starts with "K1"
+const Table* gTable = &kTables[4];
+bool gPoweredOn = false, gAwaitPower = false;
 
 // RTC backup registers: kept across a system reset while the board has power (VBAT or not), lost at power-off
 constexpr uint32_t kMagic = 0x4B30524Eu;   // "K0RN"
@@ -60,6 +77,7 @@ bool readRunFile(char* t, size_t cap) {   // NEMRUN.TXT: "K0" to start, "K0 next
 #if defined(FX_HALF_RATE) && !FX_HALF_RATE
     // the K1B build follows K1 on the same card: "K1 done" starts it, so the only step between the two is copying this build on
     if (strncmp(t, "K1 done", 7) == 0) { snprintf(t, cap, "K1B"); }
+    if (strncmp(t, "K2 done", 7) == 0) { snprintf(t, cap, "K2B"); }
 #endif
     for (const Table& tb : kTables)
         if (strncmp(t, tb.id, strlen(tb.id)) == 0) { gTable = &tb; return true; }
@@ -84,10 +102,17 @@ void sessionEarly() {
 }
 
 const char* sessionId() { return gTable->id; }
+bool sessionPoweredOn() { return gPoweredOn; }
+bool sessionAwaitingPower() { return gAwaitPower; }
 
 const SessionRun* sessionBegin(int& index, int& count, bool& done) {
     char t[48];
     done = false;
+    // why this boot happened: power-on and brown-out set their flags; a reset (NVIC_SystemReset) sets only SFTRSTF. Cleared, so the next boot
+    // sees only its own cause. The backup registers are the second witness (lost at power-off), in case the bootloader cleared the flags.
+    backupOpen();
+    gPoweredOn = (RCC->RSR & (RCC_RSR_PORRSTF | RCC_RSR_BORRSTF)) != 0 || !backupValid();
+    RCC->RSR |= RCC_RSR_RMVF;
     if (!readRunFile(t, sizeof(t))) {   // no session: forget anything a earlier one left
         backupOpen();
         RTC->BKP0R = 0;
@@ -110,6 +135,10 @@ const SessionRun* sessionBegin(int& index, int& count, bool& done) {
         return nullptr;
     }
     const SessionRun& r = gTable->runs[index];
+    if ((r.load & LoadPowerOn) && !gPoweredOn) {   // asks for the power cycle; NEMRUN.TXT keeps naming this run, so switching off is not a hang
+        gAwaitPower = true;   // the backup registers stay set: a power-off clears them
+        return &r;
+    }
     const uint32_t want = (r.mhz == 520 ? kBit520 : 0u) | (r.nvicAlone ? kBitNvic : 0u);
     const uint32_t have = (SystemCoreClock < 535000000u ? kBit520 : 0u) | (gPreemptBesideAudio ? kBitNvic : 0u);
     if (want != have && !(backupValid() && RTC->BKP1R == (uint32_t)index)) {   // once per run: if the restart did not take, play it as it is

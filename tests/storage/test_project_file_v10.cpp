@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "fx/FxModels.h"
 #include "../core/Check.h"
 #include "V10File.h"
 
@@ -158,8 +159,9 @@ static void testFxModels() {
     restamp(g);
     ok(load(g, b), "an 8-column FX section loads");
     ok(b.fx.delay[app::kFxModel] == 0 && b.fx.delay[app::kFxCharacter] == app::fxCharacterDefault(app::FX_DELAY, 0) &&
-           b.fx.reverb[app::kFxModel] == 0 && b.fx.reverb[app::kFxCharacter] == app::fxCharacterDefault(app::FX_REVERB, 0),
-       "and gives MODEL and CHARACTER their defaults (DIGITAL, HALL)");
+           b.fx.reverb[app::kFxModel] == fx::kReverbDefaultModel &&
+           b.fx.reverb[app::kFxCharacter] == app::fxCharacterDefault(app::FX_REVERB, fx::kReverbDefaultModel),
+       "and gives MODEL and CHARACTER their defaults (DIGITAL, PLATE)");
     ok(!memcmp(b.fx.delay, a.fx.delay, sizeof(int16_t) * app::kFxParams) && !memcmp(b.fx.reverb, a.fx.reverb, sizeof(int16_t) * app::kFxParams) &&
            !memcmp(b.fx.amp, a.fx.amp, sizeof(a.fx.amp)),
        "the eight knobs and every other block load as written");

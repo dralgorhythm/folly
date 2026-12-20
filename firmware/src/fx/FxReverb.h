@@ -57,9 +57,14 @@ class FxReverb {
     nemesis::dsp::ReverbCore core_;
     FxPlate plate_;
     FxSpring spring_;
-    int model_ = HALL, pending_ = HALL;
-    bool clearing_ = false;   // the new model's memory is being silenced, a slice per block
-    float character_ = 0.6f;
+    static constexpr int kBootModel = kReverbDefaultModel;   // (fx/FxModels.h): a new project's MODEL, so the first apply changes nothing
+    int model_ = kBootModel, pending_ = kBootModel;
+    bool clearing_ = false;
+    bool reland_ = false;     // a lean engine's size change: out, silenced, the lines moved, back in (as a model change)
+    bool changing() const { return pending_ != model_ || reland_; }   // the new model's memory is being silenced, a slice per block
+    bool pristine_ = true;    // no engine has run since every memory was cleared: a model change lands at once
+    void land();
+    float character_ = kReverbModels[kBootModel].characterDef;
     float lowCut_ = 120.0f, damp_ = 6000.0f, pre_ = 20.0f, mod_ = 0.3f;
     float sr_ = 44100.0f, size_ = 0.6f, appliedSize_ = -1.0f, decay_ = 2.5f;
     int duck_ = 0;     // samples left of the dip around a size change
