@@ -14,6 +14,8 @@
 #include "PresetHost.h"
 #include "HostServices.h"
 #include "app/CostBridge.h"
+#include "engines/ColourParams.h"
+#include "engines/Registry.h"
 #include "app/MidiMap.h"
 #include "app/Model.h"
 #include "app/Roles.h"
@@ -1358,6 +1360,46 @@ static void testFx() {
         ok(r.ui->mode() == Mode::Play, "HOME goes home");
     }
 
+}
+
+// The governor's rows for ten lanes (X04 #138): an engine row is costed by its own cost(), COLOUR by the stage's, and both give up their
+// detail rungs (cost::Action::Detail: COLOUR's, then the row's shed()) before voices.
+static void testLaneDetail() {
+    namespace col = engines::colour;
+    Project* pj = new Project;
+    makeDefaultProject(*pj);
+    Sound& so = pj->sounds[0];
+    app::makeSound(so, core::unit::Metal, engines::paramsOf);
+    so.voices = 3;
+    cost::PartDesc d = partDesc(*pj, 0);
+    ok(d.row && d.voiceAt[0] > 0.0f && fabsf(cost::partCost(d, kFwCost) - (3 * d.voiceAt[0] + d.laneAt[0])) < 1e-5f,
+       "a METAL lane is costed by its row: " + std::to_string(d.voiceAt[0]) + " u a voice");
+    ok(d.laneAt[0] == 0.0f && d.colourMask[d.details] == 0, "a neutral COLOUR costs nothing and has no rung");
+    const int engineRungs = d.details;
+    bool falling = engineRungs >= 1;
+    for (int k = 1; k <= d.details; ++k) falling = falling && d.voiceAt[k] < d.voiceAt[k - 1] && d.engineMask[k] > d.engineMask[k - 1];
+    ok(falling, "METAL's own shed rungs each save something: " + std::to_string(engineRungs));
+    so.colour[col::FILTER] = -500; so.colour[col::ENV] = 400; so.colour[col::DRIVE] = 300; so.colour[col::BITS] = 200; so.colour[col::RATE] = 100;
+    d = partDesc(*pj, 0);
+    falling = d.details == col::kShedRungs + engineRungs && d.laneAt[0] > 0.4f;
+    for (int k = 1; k <= col::kShedRungs; ++k) falling = falling && d.laneAt[k] < d.laneAt[k - 1] && d.engineMask[k] == 0;
+    ok(falling && d.colourMask[col::kShedRungs] == 15 && d.laneAt[col::kShedRungs] > 0.0f, "a busy COLOUR's four rungs come first, the filter stays: " +
+           std::to_string(d.laneAt[0]) + " -> " + std::to_string(d.laneAt[col::kShedRungs]));
+    ok(d.voiceAt[col::kShedRungs] == d.voiceAt[0] && d.voiceAt[d.details] < d.voiceAt[0], "then the row's rungs");
+    Ladder lad;
+    buildLadder(*pj, lad);
+    int details = 0, firstSteal = -1, lastDetail = -1;
+    for (int i = 0; i < lad.count; ++i) {
+        if (lad.steps[i].part != 0) continue;
+        if (lad.steps[i].action == cost::Action::Detail) { ++details; lastDetail = i; }
+        if (lad.steps[i].action == cost::Action::StealVoice && firstSteal < 0) firstSteal = i;
+    }
+    ok(details == d.details && lastDetail < firstSteal, "the ladder takes every detail rung of the lane, before its voices: " + std::to_string(details));
+    const cost::PartDesc all = cost::degraded(d, 0, lad.steps, lad.count, lad.count);
+    ok(all.detail == all.details && all.colourMask[all.detail] == 15 && all.engineMask[all.detail] != 0 && all.voices == 1, "at the bottom: every rung taken, one voice");
+    app::makeSound(pj->sounds[1], core::unit::Drum, engines::paramsOf);
+    ok(partDesc(*pj, 1).row && partDesc(*pj, 1).voiceAt[0] > 0.0f, "a DRUM lane is costed by its row");
+    delete pj;
 }
 
 // The effects in the cost model: the meter, the degrade ladder, and the order they are given up in.
@@ -5163,6 +5205,7 @@ int main() {
     testPasteHoldsAudio();
     testFx();
     testFxCost();
+    testLaneDetail();
     testWaves();
     testPresetFx();
     testSavePreset();

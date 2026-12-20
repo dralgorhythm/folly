@@ -320,6 +320,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     cost::Governor governor_;
     int level_ = 0;
     ActionMask actions_[app::kSounds] = {};
+    uint8_t shedColour_[app::kSounds] = {}, shedEngine_[app::kSounds] = {};   // the detail rungs taken (cost::PartDesc colourMask / engineMask)
     uint8_t cap_[app::kSounds];
     // what the last block saw: most blocks nothing has changed, and a part's description and patch are not worked out again for nothing
     Resolver res_;                   // what the parts play with: the project's parts (base) and, owned here, eff (audio/Resolver.h)
