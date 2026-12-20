@@ -18,12 +18,16 @@ class FxReverb {
     float process(const float* inL, const float* inR, float* outL, float* outR, int n);
     void reset();
     void wake();   // idle for a while: any pending size change lands now, not as a dip
+    // Board probe (P09 #212, K2): 1 cuts every line to 1/16 of its length, so the network's memory fits the D-cache. It sounds wrong; the
+    // cycle difference against 0 is what the cache misses cost. Set between runs (the lines jump, no dip). 0 = normal, bit for bit.
+    void setProbe(int probe);
 
    private:
     void applyLines();
     nemesis::dsp::ReverbCore core_;
     float sr_ = 44100.0f, size_ = 0.6f, appliedSize_ = -1.0f, decay_ = 2.5f;
-    int duck_ = 0;     // samples left of the dip around a size change
+    int duck_ = 0;
+    int probe_ = 0;     // samples left of the dip around a size change
     Smooth ret_, duckG_, width_;
 #if FX_HALF_RATE
     Decim2 dec_;

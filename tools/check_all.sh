@@ -44,6 +44,10 @@ if tests/build/web_state > "$tmp/ws.js"; then
 else echo "FAILED: tests/build/web_state"; fail=1; fi
 rm -rf "$tmp"
 
+step "the factory deck (content/deck/cards.json: ids, face lengths, slots, firmware names, plain lines)"
+runf "." python3 tools/deck.py check
+runf "reported|FAILED" python3 tools/deck.py --self-test
+
 step "preset files"
 runf "." python3 tools/prs.py check content/presets
 tmp=$(mktemp -d); cp -R content/presets "$tmp/before"

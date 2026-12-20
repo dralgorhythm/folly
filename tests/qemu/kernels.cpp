@@ -8,6 +8,7 @@
 #include <stdint.h>
 #include <stdio.h>
 
+#include "audio/Resolver.h"
 #include "engines/Colour.h"
 #include "engines/Drum.h"
 #include "fx/FxAmp.h"
@@ -174,6 +175,24 @@ struct EngineLane {
 };
 EngineLane lane;
 
+// The resolver (S12): a block's recompose with nothing moved (seven sounds), and one with a knob turned plus a note's full set of locks
+// resolved over eff (what a p-locked note start costs before its patch is made)
+app::Project resolverProject;
+audio::Resolver resolver;
+app::Part resolved;
+app::Lock resolverLocks[app::kLocksPerStep];
+int16_t resolverTurn = 0;
+void resolverPrepare() {
+    app::makeDefaultProject(resolverProject);
+    resolver.bind(resolverProject);
+    for (int i = 0; i < app::kLocksPerStep; ++i) resolverLocks[i] = {app::lockKey(app::PG_FLT1 + i % 3, i), 0, (int16_t)(10 * i)};
+}
+void resolverNote() {
+    resolverProject.parts[0].pages[app::PG_FLT1][1] = (int16_t)(resolverTurn++ & 127);
+    resolver.recompose();
+    resolver.resolve(0, resolverLocks, app::kLocksPerStep, resolved);
+}
+
 struct Kernel {
     const char* name;
     void (*prepare)();
@@ -194,6 +213,8 @@ const Kernel kKernels[] = {
     {"lean.voice1", [] { synthPrepare(1); }, [] { synth.render(outL, outR, kBlock); }},
     {"lean.voices5", [] { synthPrepare(lean::kMaxVoices); }, [] { synth.render(outL, outR, kBlock); }},
     {"lean.steal", stealPrepare, stealRun},
+    {"resolver.idle", resolverPrepare, [] { resolver.recompose(); }},
+    {"resolver.note", resolverPrepare, resolverNote},
     {"engine.drum.snare", [] { drumPrepare("SNARE"); }, drumRun},
     {"engine.drum.kick", [] { drumPrepare("KICK"); }, drumRun},
     {"colour.busy",

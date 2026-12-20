@@ -1,0 +1,226 @@
+#!/usr/bin/env python3
+"""The factory deck's lint (issue C02; design L15, L16, T7, T8; feel test 6's text rule).
+
+    tools/deck.py check [content/deck/cards.json]   exit 1 on a finding
+    tools/deck.py --self-test                       planted faults are each reported
+
+Checks: ids 1..N, stable keys, suit sizes; text fits the card face; Starters carry a brief for C03 and no effects;
+Dares and Moves sit in one table slot (when, what, where) that matches what they do; every effect is an L16 kind
+whose names exist in the firmware (COLOUR's ParamDefs, the world's own knobs); and the plain line names each
+effect's target role and its action, so the words predict the change (T8). Only a Dare may act by words alone
+(T7), and its plain line then starts "No effect.".
+The face limits are provisional until the DECK page is drawn (viewport-redesign).
+"""
+import copy, json, os, re, sys
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DEFAULT = os.path.join(REPO, "content", "deck", "cards.json")
+
+LIMITS = {"name": 20, "line": 44, "plain": 64}
+PREFIX = {"starter": "S", "dare": "D", "move": "M"}
+WORLDS = ("Aftershock", "Fireflies", "Ringing", "Sandpile", "Loom", "Constellation", "Tombola", "Traffic")   # design T9
+HOST_KNOBS = ("CYCLE", "MISCHIEF", "QUANTIZE")   # the host's world knobs (core/Capacity.h kWorldKnobs comment, L5)
+PENDING = {"COLOUR.DRIFT": "L22 appends DRIFT to COLOUR"}   # named by design, not in the firmware yet
+LANE_ROLES = ("selected", "busiest", "quietest", "lowest", "highest", "world A", "world B", "all")   # L16
+WORLD_TARGETS = ("world A", "world B", "all")
+WHERE_PARAMS = ("LEVEL", "PAN", "REVERB", "DELAY")   # MIX and FX; the rest of COLOUR is a What
+# kind -> (fields it needs, its slot, the verbs its plain line may use)
+KINDS = {
+    "offset":         (("target", "param", "by"), None, ("raises", "lowers", "adds", "closes", "opens", "crushes", "drops", "pushes", "pulls")),
+    "mute":           (("target",), "where", ("mutes",)),
+    "energy_response": (("target", "set"), "when", ("sets", "switches")),
+    "world_knob":     (("target", "knob", "by"), "when", ("raises", "lowers")),
+    "reseed":         (("target",), "when", ("reseeds",)),
+    "cycle":          (("target", "bars"), "when", ("shortens", "lengthens", "sets")),
+    "rate":           (("target", "times"), "when", ("halves", "doubles")),
+    "mask":           (("target", "steps"), "when", ("masks",)),
+    "swap_worlds":    (("target",), "when", ("swaps",)),
+    "resting_energy": (("by",), "when", ("raises", "lowers")),
+}
+
+
+def firmware_names():
+    """COLOUR's parameter names and each built world's own knobs, read from the C++ tables."""
+    src = os.path.join(REPO, "firmware", "src")
+    names = set()
+    with open(os.path.join(src, "engines", "Colour.cpp")) as f:
+        for m in re.finditer(r'\{"([A-Z][A-Z ]*)",\s*-?\d+', f.read()):
+            names.add("COLOUR." + m.group(1))
+    knobs = {}
+    for w in WORLDS:
+        p = os.path.join(src, "worlds", w + ".cpp")
+        if os.path.exists(p):
+            m = re.search(r'kDesc\s*=\s*\{[^{]*\{\s*(\{"[^}]*\}(?:\s*,\s*\{"[^}]*\})*)\s*\}', open(p).read())
+            if m:
+                knobs[w] = re.findall(r'\{"([A-Z ]+)"', m.group(1))
+    return names, knobs
+
+
+def says(plain, word):
+    return re.search(r"(?<![A-Za-z])" + re.escape(word) + r"(?![A-Za-z])", plain, re.I) is not None
+
+
+def check(deck, params, knobs):
+    errs = []
+    cards = deck.get("cards", [])
+    suits = deck.get("suits", {})
+    if set(suits) != set(PREFIX):
+        errs.append("suits must be exactly %s" % sorted(PREFIX))
+    ids = [c.get("id") for c in cards]
+    if ids != list(range(1, len(cards) + 1)):
+        errs.append("ids must run 1..%d in order (append-only, never renumbered)" % len(cards))
+    seen = {}
+    for c in cards:
+        tag = "card %s (%s)" % (c.get("id"), c.get("name"))
+        suit = c.get("suit")
+        if suit not in PREFIX:
+            errs.append("%s: unknown suit %r" % (tag, suit)); continue
+        seen.setdefault(suit, []).append(c)
+        if c.get("key") != "%s%02d" % (PREFIX[suit], len(seen[suit])):
+            errs.append("%s: key %r should be %s%02d" % (tag, c.get("key"), PREFIX[suit], len(seen[suit])))
+        for field, n in LIMITS.items():
+            t = c.get(field) or ""
+            if not t.strip():
+                errs.append("%s: no %s" % (tag, field))
+            if len(t) > n:
+                errs.append("%s: %s is %d characters, the face holds %d" % (tag, field, len(t), n))
+            if not all(32 <= ord(ch) < 127 for ch in t):
+                errs.append("%s: %s has a character outside printable ASCII (the panel fonts)" % (tag, field))
+        for field in ("line", "plain"):
+            if c.get(field) and c[field][-1] not in ".!?":
+                errs.append("%s: %s should end as a sentence" % (tag, field))
+        names = [x.get("name", "").lower() for x in cards]
+        if names.count(c.get("name", "").lower()) > 1:
+            errs.append("%s: name used twice" % tag)
+        if suit == "starter":
+            b = c.get("brief")
+            if not isinstance(b, dict):
+                errs.append("%s: a Starter needs a brief (the Ground C03 makes)" % tag); continue
+            if "slot" in c or c.get("effects"):
+                errs.append("%s: a Starter makes a Ground; it has no table slot or effects (L15)" % tag)
+            if not isinstance(b.get("bpm"), int) or not 40 <= b["bpm"] <= 240:
+                errs.append("%s: brief bpm" % tag)
+            for k in ("world_a", "world_b"):
+                if b.get(k) is not None and b[k] not in WORLDS:
+                    errs.append("%s: %s %r is not a world" % (tag, k, b.get(k)))
+                if b.get(k) and not says(c["plain"], b[k]):
+                    errs.append("%s: plain line does not name %s" % (tag, b[k]))
+            if not says(c["plain"], "%d BPM" % b.get("bpm", 0)):
+                errs.append("%s: plain line does not give the tempo" % tag)
+            continue
+        slot = c.get("slot")
+        if slot not in ("when", "what", "where"):
+            errs.append("%s: slot must be when, what or where" % tag)
+        effects = c.get("effects")
+        if not isinstance(effects, list):
+            errs.append("%s: no effects list" % tag); continue
+        if not effects:
+            if suit != "dare":
+                errs.append("%s: only a Dare may act by words alone (T7)" % tag)
+            elif not c["plain"].startswith("No effect."):
+                errs.append("%s: a words-only Dare's plain line starts \"No effect.\"" % tag)
+            continue
+        if c["plain"].startswith("No effect."):
+            errs.append("%s: says no effect but has effects" % tag)
+        for e in effects:
+            kind = e.get("do")
+            if kind not in KINDS:
+                errs.append("%s: %r is not an L16 effect" % (tag, kind)); continue
+            need, kslot, verbs = KINDS[kind]
+            for f in need:
+                if f not in e:
+                    errs.append("%s: %s needs %s" % (tag, kind, f))
+            if not any(says(c["plain"], v) for v in verbs):
+                errs.append("%s: plain line has no action for %s (one of %s)" % (tag, kind, ", ".join(verbs)))
+            t = e.get("target")
+            if kind == "offset":
+                p = e.get("param", "")
+                if p not in params and p not in PENDING:
+                    errs.append("%s: %s is not a firmware parameter" % (tag, p))
+                kslot = "where" if p.split(".")[-1] in WHERE_PARAMS else "what"
+                short = p.split(".")[-1]
+                if not says(c["plain"], short) and not (short in ("FILTER",) and says(c["plain"], "filter")):
+                    errs.append("%s: plain line does not name %s" % (tag, short))
+            if kind == "world_knob":
+                k = e.get("knob")
+                if k in HOST_KNOBS:
+                    if t not in WORLD_TARGETS:
+                        errs.append("%s: a host knob targets world A, world B or all, not %r" % (tag, t))
+                elif t in WORLDS:
+                    if t not in knobs:
+                        errs.append("%s: %s is not built yet, so its knobs are unknown" % (tag, t))
+                    elif k not in knobs[t]:
+                        errs.append("%s: %s has no knob %r (it has %s)" % (tag, t, k, ", ".join(knobs[t])))
+                else:
+                    errs.append("%s: a world's own knob targets that world by name" % tag)
+                if not says(c["plain"], k or "?"):
+                    errs.append("%s: plain line does not name %s" % (tag, k))
+            elif kind in ("reseed", "cycle"):
+                if t not in WORLD_TARGETS:
+                    errs.append("%s: %s targets world A, world B or all" % (tag, kind))
+            elif "target" in need and t not in LANE_ROLES:
+                errs.append("%s: target %r is not an L16 role" % (tag, t))
+            if t is not None:
+                if not says(c["plain"], t):
+                    errs.append("%s: plain line does not name the target %r" % (tag, t))
+            if kind == "rate" and e.get("times") not in (0.5, 2):
+                errs.append("%s: rate halves or doubles (L16)" % tag)
+            if kind == "mask" and not all(isinstance(s, int) and s >= 1 for s in e.get("steps", [])):
+                errs.append("%s: mask steps count from 1" % tag)
+            r = e.get("ramp_bars", 0)
+            if not isinstance(r, int) or r < 0:
+                errs.append("%s: ramp_bars is a whole number of bars" % tag)
+            if kslot and slot != kslot:
+                errs.append("%s: %s belongs on the %s slot, card is %s" % (tag, kind, kslot, slot))
+    for s, n in suits.items():
+        if len(seen.get(s, [])) != n:
+            errs.append("suit %s has %d cards, deck says %d" % (s, len(seen.get(s, [])), n))
+    return errs
+
+
+def self_test(deck, params, knobs):
+    assert not check(deck, params, knobs), "the real deck must be clean for the self-test"
+    def by_key(d, key):
+        return next(c for c in d["cards"] if c["key"] == key)
+    plants = {
+        "renumbered id": lambda d: by_key(d, "S02").__setitem__("id", 9),
+        "long name": lambda d: by_key(d, "D01").__setitem__("name", "x" * 30),
+        "unknown param": lambda d: by_key(d, "M02")["effects"][0].__setitem__("param", "COLOUR.SPARKLE"),
+        "wrong world knob": lambda d: by_key(d, "M01")["effects"][0].__setitem__("knob", "ABSORB"),
+        "plain misses target": lambda d: by_key(d, "D02").__setitem__("plain", "Halves the rate of a lane."),
+        "plain misses action": lambda d: by_key(d, "D09").__setitem__("plain", "The busiest lane goes."),
+        "wrong slot": lambda d: by_key(d, "M02").__setitem__("slot", "what"),
+        "words-only Move": lambda d: by_key(d, "M04").__setitem__("effects", []),
+        "starter with effects": lambda d: by_key(d, "S01").__setitem__("effects", [{"do": "mute", "target": "all"}]),
+        "suit size": lambda d: d["suits"].__setitem__("dare", 11),
+    }
+    bad = 0
+    for name, plant in plants.items():
+        d = copy.deepcopy(deck)
+        plant(d)
+        if check(d, params, knobs):
+            print("reported: %s" % name)
+        else:
+            print("FAILED: not reported: %s" % name); bad += 1
+    return bad
+
+
+def main(argv):
+    if len(argv) < 2 or argv[1] not in ("check", "--self-test"):
+        print(__doc__); return 2
+    path = argv[2] if argv[1] == "check" and len(argv) > 2 else DEFAULT
+    deck = json.load(open(path))
+    params, knobs = firmware_names()
+    if argv[1] == "--self-test":
+        return 1 if self_test(deck, params, knobs) else 0
+    errs = check(deck, params, knobs)
+    for e in errs:
+        print("FAILED: " + e)
+    if not errs:
+        n = {s: sum(c["suit"] == s for c in deck["cards"]) for s in PREFIX}
+        print("deck: %d cards (%s) pass" % (len(deck["cards"]), ", ".join("%d %ss" % (v, k) for k, v in n.items())))
+    return 1 if errs else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
