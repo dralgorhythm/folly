@@ -3,6 +3,8 @@
 Nemesis is firmware and a website for the Randomwaves Drumboy Pro.
 Copyright (C) 2026 Ulf Sandfrost
 
+This repository is a modified version of Nemesis beta 2, imported on 2026-12-15 (commit `0920a03`) and changed since then; the git history records every change, its author and its date. The changes are under the same licence. What a renamed release has to ship and say is in `docs/RELEASE_LICENSING.md`.
+
 This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. The full text is in `LICENSE`.
 
 This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
@@ -25,7 +27,16 @@ Everything in this repository is under that licence, except the parts listed bel
 
 ## Names
 
-Drumboy and Randomwaves belong to their owners. Nemesis is an independent project, not made or supported by Randomwaves. This licence gives no right to use those names, or the name Nemesis, for your own products.
+Drumboy and Randomwaves belong to their owners. Nemesis is an independent project, not made or supported by Randomwaves. This licence gives no right to use those names, or the name Nemesis, for your own products. The same holds for Mutable Instruments and Plaits, and for CATHODE, the engine's upstream name.
+
+## Data, content and the engine's origin
+
+| Where | What | Copyright | Licence | Text |
+|---|---|---|---|---|
+| `content/packs/BRIGHTSKY` (a separate file on the card, not part of the firmware) | star and sky-culture data: HYG database v4.1, Stellarium sky cultures | David Nash (astronexus); Stellarium's team and the contributors named in `CREDITS.TXT` | CC BY-SA 4.0 | `content/packs/BRIGHTSKY/CREDITS.TXT` |
+| `firmware/dsp` (except `thirdparty`) | the CATHODE synth engine, as forked in Nemesis from its upstream (not in this repository) | Ulf Sandfrost | GPL-3.0-or-later, as the rest of Nemesis | `LICENSE` |
+| `content/data/wavetables`, the `.PRS` presets under `content/` | wavetables made by the CATHODE kernels, presets converted from CATHODE's | Ulf Sandfrost, and changes since the import | GPL-3.0-or-later | `LICENSE` |
+| `content/art/Nemesis.png`, `web/www/img` | Nemesis's boot picture and logos | Ulf Sandfrost | GPL-3.0-or-later | `LICENSE` |
 
 ## Not in this repository
 
