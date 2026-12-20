@@ -6,7 +6,7 @@
 #include "app/MidiMap.h"
 #include "app/Panel.h"
 #include "app/Theory.h"
-#include "engines/Colour.h"
+#include "engines/ColourParams.h"
 #include "app/WaveLib.h"
 #include "gfx/TrackerLayout.h"
 #include "gfx/fonts/Fonts.h"

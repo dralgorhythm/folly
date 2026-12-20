@@ -1246,7 +1246,7 @@ static void testFxInstrument(SampleLib* lib) {
         b.pj->fx.comp[1] = 10; b.pj->fx.comp[5] = 120; b.pj->fx.amp[0][1] = 120; b.pj->fx.amp[1][4] = 5; b.pj->fx.send[0][3] = 77;
         a.run(900); b.run(900);
         ok(a.L == b.L && a.R == b.R && maxAbs(a.L, 0, a.L.size()) > 0.01 && !b.inst->effects().ampRunning(0), "effects idle but set: the output is identical, bit for bit");
-        b.pj->fx.send[2][1] = 60;   // a send: now the section runs, and the output differs
+        b.pj->fx.send[7][1] = 60;   // a send (the drum lane's sound): now the section runs, and the output differs
         b.run(900); a.run(900);
         double d = 0;
         for (size_t i = 900 * 32; i < a.L.size(); ++i) d = std::max(d, (double)fabsf(a.L[i] - b.L[i]));
@@ -1259,14 +1259,14 @@ static void testFxInstrument(SampleLib* lib) {
             k.mute = 0; k.eu = 0; k.n = 16; k.st[0].ov = 1;
             r->tp.playing = 1; r->tp.playGen = 1;
         }
-        wet.pj->fx.send[2][1] = 100;   // the drum part's reverb send
+        wet.pj->fx.send[7][1] = 100;   // the drum lane's reverb send
         wet.pj->fx.reverb[1] = (int16_t)fxDefault(FX_REVERB, 1);
         dry.run(1500); wet.run(1500);
         double dd = 0, ww = 0, df = 0;
         for (size_t i = 24000; i < 48000; ++i) { dd += (double)dry.L[i] * dry.L[i]; ww += (double)wet.L[i] * wet.L[i]; const double x = wet.L[i] - dry.L[i]; df += x * x; }
         ok(df > 0.1 * dd && df > 1e-4, "a reverb send adds a tail after the drum (the part itself is untouched): added energy " + std::to_string(df) + " vs " + std::to_string(dd));
         // clearing the effects after a "project load" leaves them silent
-        wet.pj->fx.send[2][1] = 0;
+        wet.pj->fx.send[7][1] = 0;
         wet.tp.playing = 0;
         wet.inst->stopAllSound();
         wet.inst->clearFx();
@@ -1334,9 +1334,9 @@ static void testSevenParts(SampleLib* lib) {
             for (int p = 0; p < kSounds; ++p) most[p] = std::max(most[p], r.inst->activeVoices(p));
         }
         bool all = true;
-        for (int p : kSynths) all = all && most[p] >= 1;
+        for (int i = 0; i < 6; ++i) all = all && most[i] >= 1;   // lane = sound: lane i holds a copy of synth kSynths[i]
         ok(all, "six synths on six lanes all sound at once");
-        ok(most[2] == 0, "and the sampler part stays out of it");
+        ok(most[7] == 0 && most[8] == 0 && most[9] == 0, "and the sampler lanes stay out of it");
         ok(rms(r.L, 0, r.L.size()) > 1e-3, "and the output has them: " + std::to_string(rms(r.L, 0, r.L.size())));
         delete r.inst;
     }
@@ -1349,7 +1349,7 @@ static void testSevenParts(SampleLib* lib) {
         const double on = rms(r.L, 0, r.L.size());
         InstRig q(lib);
         arm(q, 0, p);
-        partEd(*q.pj, p).level = 0;
+        partEd(*q.pj, 0).level = 0;   // lane 0's own sound
         q.tp.playing = 1; q.tp.gstep = -1; q.tp.pstep = 0;
         q.run(300);
         ok(on > 1e-3 && rms(q.L, 0, q.L.size()) < on * 1e-3, std::string("part ") + kPartName[p] + " sounds, and its fader is its own");
@@ -1359,10 +1359,10 @@ static void testSevenParts(SampleLib* lib) {
         InstRig r(lib), q(lib);
         for (InstRig* x : {&r, &q}) {
             arm(*x, 0, 6);
-            x->pj->fx.send[6][1] = 127;
+            x->pj->fx.send[0][1] = 127;   // lane 0 holds G's copy
             x->tp.playing = 1; x->tp.gstep = -1; x->tp.pstep = 0;
         }
-        q.pj->fx.send[6][1] = 0;
+        q.pj->fx.send[0][1] = 0;
         r.run(1400); q.run(1400);
         ok(rms(r.L, 40000, 44000) > rms(q.L, 40000, 44000) * 3.0, "part G's send reaches the reverb");
         delete r.inst; delete q.inst;
@@ -1499,7 +1499,7 @@ static void testSliceAudio(SampleLib* lib) {
         InstRig r(lib);
         setup(r, SLICE_SYNC, 240);
         int most = 0;
-        for (int b = 0; b < 1200; ++b) { r.run(1); most = std::max(most, r.inst->activeVoices(2)); }
+        for (int b = 0; b < 1200; ++b) { r.run(1); most = std::max(most, r.inst->activeVoices(7)); }
         ok(most <= 2, "a lane's slices cut each other (one fading): " + std::to_string(most));
         float jump = 0, top = 0;
         for (size_t i = 1; i < r.L.size(); ++i) { jump = std::max(jump, fabsf(r.L[i] - r.L[i - 1])); top = std::max(top, fabsf(r.L[i])); }
@@ -1533,15 +1533,15 @@ static void testSliceAudio(SampleLib* lib) {
         setup(r, SLICE_SYNC, 120);
         auto l = laneEd(*r.pj, 0, 7);
         r.run(200);
-        ok(r.inst->activeVoices(2) >= 1, "the loop is playing");
+        ok(r.inst->activeVoices(7) >= 1, "the loop is playing");
         r.tp.playing = 0;
         r.run(30);
-        ok(r.inst->activeVoices(2) == 0, "STOP ends it");
+        ok(r.inst->activeVoices(7) == 0, "STOP ends it");
         r.tp.playing = 1; r.tp.gstep = -1; r.tp.pstep = 0; r.tp.playGen = r.tp.playGen + 1;
         r.run(200);
         l.mute = 1;
         r.run(250);
-        ok(r.inst->activeVoices(2) == 0, "and so does MUTE, at the next step");
+        ok(r.inst->activeVoices(7) == 0, "and so does MUTE, at the next step");
         delete r.inst;
     }
     {   // two slices in one block, and a chord: each plays
@@ -1551,7 +1551,7 @@ static void testSliceAudio(SampleLib* lib) {
         l.st[0].ov = 1;
         l.st[0].chord = 1;
         int most = 0;
-        for (int b = 0; b < 100; ++b) { r.run(1); most = std::max(most, r.inst->activeVoices(2)); }
+        for (int b = 0; b < 100; ++b) { r.run(1); most = std::max(most, r.inst->activeVoices(7)); }
         ok(most >= 2, "a chord on a sliced lane plays all its notes: " + std::to_string(most));
         delete r.inst;
     }
@@ -2820,23 +2820,9 @@ static void testFxLocks(SampleLib* lib) {
         lock.run(5000);   // 3.6 s
         ok(lock.inst->effects().asleep(fx::FxSection::REVERB), "the send let go: the reverb is asleep again once its tail is out");
     }
-    {   // the amp
-        InstRig lock(lib), plain(lib);
-        for (InstRig* r : {&lock, &plain}) { r->pj->fx.amp[0][0] = 2; r->pj->fx.amp[0][1] = 10; }   // CRUNCH, a little drive
-        rig(lock, false, true);
-        rig(plain, false, false);
-        lock.pj->fx.amp[0][0] = 2; plain.pj->fx.amp[0][0] = 2;
-        lock.pj->fx.amp[0][1] = 10; plain.pj->fx.amp[0][1] = 10;
-        lock.run(1500); plain.run(1500);   // the first step and the second note (step 9 at 1.02 s)
-        const double d0 = energy(lock.L, 0.0, 0.12) - energy(plain.L, 0.0, 0.12);
-        double diff0 = 0, diff9 = 0;
-        for (size_t i = 0; i < (size_t)(0.12 * 44100); ++i) diff0 += (double)(lock.L[i] - plain.L[i]) * (lock.L[i] - plain.L[i]);
-        for (size_t i = (size_t)(1.03 * 44100); i < (size_t)(1.12 * 44100) && i < lock.L.size(); ++i) diff9 += (double)(lock.L[i] - plain.L[i]) * (lock.L[i] - plain.L[i]);
-        (void)d0;
-        ok(diff0 > 1e-4, "the locked step's note is played through the amp at DRIVE 127: " + std::to_string(diff0));
-        ok(diff9 < 0.02 * diff0 + 1e-9, "the next note is as the part's own: " + std::to_string(diff9) + " vs " + std::to_string(diff0));
-    }
-    for (int order = 0; order < 2; ++order) {   // two lanes of a part lock the same send in the same step: the lane that sets last (the higher one) wins
+    // (the amp DRIVE step lock is gone with the flip: v10 locks are a sound's own params, and the amp is an effect slot; X10 #213 binds
+    //  slot params to locks again)
+    for (int order = 0; order < 2; ++order) {   // two lanes lock their reverb sends in the same step: since v10 each is its own sound, so the 127 wakes it either way
         InstRig r(lib);
         auto l0 = laneEd(*r.pj, 0, 0);
         auto l1 = laneEd(*r.pj, 0, 1);
@@ -2847,7 +2833,7 @@ static void testFxLocks(SampleLib* lib) {
         l0.st[0].setLock(lockKey(PG_FXSEND, 1), order == 0 ? 127 : 0);
         l1.st[0].setLock(lockKey(PG_FXSEND, 1), order == 0 ? 0 : 127);
         r.run(40);
-        ok(r.inst->effects().asleep(fx::FxSection::REVERB) == (order == 0), order == 0 ? "the higher lane's 0 wins: the reverb stays asleep" : "the higher lane's 127 wins: the reverb wakes");
+        ok(!r.inst->effects().asleep(fx::FxSection::REVERB), order == 0 ? "the lower lane's 127 wakes the reverb" : "the higher lane's 127 wakes the reverb");
     }
     {   // the tokens: a release for another set does nothing; the right one lets go; junk is ignored
         InstRig r(lib);

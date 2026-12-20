@@ -5,7 +5,7 @@
 #include "app/CostBridge.h"
 #include "app/Fmt.h"
 #include "app/MidiMap.h"
-#include "engines/Colour.h"
+#include "engines/ColourParams.h"
 
 // The field bindings: the knobs that turn one number of the project, a lane or a step between two limits (Binding.h). Each row says the label, where the
 // number is, its limits and how it is shown; the clamp-edit, the cell and the knob's place are written once, below the table. What a row cannot say

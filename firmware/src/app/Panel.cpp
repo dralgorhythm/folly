@@ -5,7 +5,7 @@
 #include "app/Slicer.h"
 #include "app/WaveLib.h"
 #include "audio/Sounds.h"
-#include "engines/Colour.h"
+#include "engines/ColourParams.h"
 
 // The panel's questions about the Project as the UI points at it now, and the sample-knob picks: the implementations that were Ui's private helpers before
 // the boundary was drawn (GitHub issue #33). They read the Project, the Transport, the sample library and the collaborators Panel holds; nothing here needs
