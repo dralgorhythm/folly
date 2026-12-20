@@ -379,6 +379,7 @@ void clearLaneEngineLocks(Ground& g, int lane) {
 bool lockParam(uint8_t key, UnitId engine, core::ParamId* out) {
     if (key < kLockColour) { *out = {engine, key}; return true; }
     if (key < kLockStep) { *out = {core::unit::Colour, (uint8_t)(key - kLockColour)}; return true; }
+    if (key >= kLockFx && key < kLockFx + app::kFxLockRows) { *out = app::kFxLocks.id[key - kLockFx]; return true; }
     return false;
 }
 
@@ -387,6 +388,10 @@ int lockStep(uint8_t key) { return key >= kLockStep && key < kLockStep + kLockSt
 int lockKeyOf(core::ParamId p, UnitId engine) {
     if (p.unit == core::unit::Colour) return p.index < cap::kColourParams ? kLockColour + p.index : -1;
     if (p.unit == engine && engine != core::kNoUnit) return p.index < cap::kSoundParams ? p.index : -1;
+    if (app::unitIsFx(p.unit)) {   // an effect lock, on any lane; -1 for one this build does not lock (setup, retired, newer)
+        const int row = app::fxLockRow(p);
+        return row < 0 ? -1 : kLockFx + row;
+    }
     return -1;
 }
 
@@ -535,7 +540,11 @@ void sanitize(Ground& g) {
     int n = 0;
     for (int i = 0; i < g.nLocks; ++i) {
         StepLock lk = g.locks[i];
-        if (lk.pos >= cap::kGroundSteps || lk.key >= kLockStep + kLockSteps) continue;
+        if (lk.pos >= cap::kGroundSteps || (lk.key >= kLockStep + kLockSteps && lk.key < kLockFx) || lk.key >= kLockFx + app::kFxLockRows) continue;
+        if (lk.key >= kLockFx) {   // an effect lock: held to its knob's range
+            const int row = lk.key - kLockFx;
+            clampTo(lk.value, 0, app::fxMax(app::fxDef(app::kFxLocks.view[row], app::kFxLocks.index[row])));
+        }
         lk.pad = 0;
         switch (lk.key - kLockStep) {
             case LS_CHORD: clampTo(lk.value, 0, kChordCount - 1); break;
@@ -710,6 +719,7 @@ void remapSamples(Project& pj, const int16_t* map, int count) {
 int lockFromRuntime(uint8_t key, bool sampler) {
     const int page = app::lockPage(key), slot = app::lockParam(key);
     if (page == PG_FXSEND) return slot == 0 ? kLockColour + engines::colour::DELAY : slot == 1 ? kLockColour + engines::colour::REVERB : -1;
+    if (app::rtFxLock(key)) return kLockFx + (key - app::kRtFxLock);
     if (page >= PG_COUNT) return -1;
     if (sampler) {
         const int li = lanePageIndex(page);
@@ -723,6 +733,7 @@ int runtimeLock(uint8_t key, bool sampler, int16_t* value) {
         *value = sendFromColour(*value);
         return app::lockKey(PG_FXSEND, key == kLockColour + engines::colour::DELAY ? 0 : 1);
     }
+    if (key >= kLockFx && key < kLockFx + app::kFxLockRows) return app::kRtFxLock + (key - kLockFx);
     if (key >= kLockColour) return -1;
     if (!sampler) return key < kSynthPages * kParamsPerPage ? key : -1;
     static const uint8_t kLanePage[kLanePages] = {PG_SMP, PG_SFLT, PG_SAMP, PG_MOD, PG_GRIT, PG_SLC, PG_LOOP};   // lanePageIndex's inverse

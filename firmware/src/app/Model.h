@@ -297,11 +297,12 @@ constexpr bool stepOn(const StepCore& s) { return s.flags & kStepOn; }
 enum LockStep : uint8_t { LS_CHORD, LS_INV, LS_SPREAD, LS_STRUM, kLockSteps };   // append-only
 constexpr int kLockColour = cap::kSoundParams;                       // key kLockColour + i: COLOUR parameter i
 constexpr int kLockStep = kLockColour + cap::kColourParams;          // key kLockStep + i: LockStep i
-static_assert(kLockStep + kLockSteps <= 256, "a lock key is a byte");
+constexpr int kLockFx = kLockStep + kLockSteps;                     // key kLockFx + i: effect lock row i (app/ParamIds.h kFxLocks, X10b)
+static_assert(kLockFx + app::kFxLockRows <= 256, "a lock key is a byte");
 // StepLock::key is an IN-MEMORY encoding only: never written to a file, a card, a MIDI map or the web schema. Its boundaries are capacity
 // constants (raising cap::kSoundParams moves every key above it) and it does not say whose engine it is. What is stored is the ParamId
 // {unit, index} from lockParam(), or the LockStep value for a step extra; on load, lockKeyOf() maps it back and refuses (drop the lock) a
-// unit that is neither the lane's engine nor COLOUR. Changing a sound's engine goes through setEngine(), which clears that lane's
+// unit that is neither the lane's engine, COLOUR nor a lockable effect (kLockFx). Changing a sound's engine goes through setEngine(), which clears that lane's
 // engine-range locks in every Ground so they never retarget onto the new engine's same index (COLOUR and step-extra locks stay).
 // For X02, which has the registries: check cap::kSoundParams >= every registered engine's nParams (and colour::kParams <= kColourParams).
 struct StepLock {
