@@ -166,7 +166,7 @@ static void store(Fld t, void* p, int v) {
 void bindDescribe(const BindDesc& e, const BindCtx& x, Cell& c) {
     if (e.label) {
         c.label.add(e.label);
-        if (e.flags & BF_PART) { c.label.add(kPartName[x.arg]); c.col = kPartHex[x.arg]; }
+        if (e.flags & BF_PART) { c.label.num(x.arg + 1); c.col = kPartHex[x.arg]; }   // the lane's number: a lane owns its sound
     }
     const void* p = e.ref(x);
     if (!p) { c.value.add(GLYPH_ENDASH); c.dis = true; return; }   // (nothing to turn)

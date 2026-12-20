@@ -232,7 +232,9 @@ static void drawFrame(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
     if (tp.nextPat >= 0) next.add(GLYPH_NEXT "P").num(tp.nextPat + 1);
     else next.add("PAT");
     corner(cv, 0, 455, p.c_str(), locking ? kLock : acc, next.c_str());
-    corner(cv, 880, 455, kPartName[ui.part()], kPartHex[ui.part()], "PART");
+    Str<4> ln;
+    ln.num(ui.sel() + 1);
+    corner(cv, 880, 455, ln.c_str(), kPartHex[ui.part()], "LANE");
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------------
@@ -272,8 +274,7 @@ static void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         } else {
             cv.text(F::kMono400_16, 32, ty, no.c_str(), kDim, Align::Right, 0, 0, kOpacity70);
         }
-        cv.fill(40, top + 6, 36, 23, lc, 255, 3);
-        cv.text(F::kDisplay700_16, 58, top + 7, kPartName[li], kDark, Align::Center);
+        cv.fill(40, top + 6, 36, 23, lc, 255, 3);   // the lane's colour (a lane owns its sound: no part letter)
         if (mute) cv.text(F::kMono600_16, 95, ty, "M", kWarn, Align::Center);
         else if (ln.arp.mode) cv.text(F::kMono600_16, 95, ty, "A", acc, Align::Center);
         Text nt;
@@ -370,7 +371,7 @@ static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     lane.add("LANE ").num(ui.sel() + 1);
     int x = 24 + cv.text(F::kDisplay700_20, 24, 101, lane.c_str(), acc, Align::Left, 13) + 14;
     Str<16> part;
-    part.add("PART ").add(kPartName[li]);
+    part.add(smp ? "SAMPLER" : "SYNTH");
     x += cv.text(F::kDisplay600_16, x, 105, part.c_str(), kDim, Align::Left, kLs04) + 14;
     Text t;
     if (smp) { if (ui.stepSub() == 1) t.add("EDITING STEP ").num(ui.cursor() + 1); }
@@ -694,7 +695,6 @@ static void drawTracker(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
         cv.text(sel ? F::kMono600_16 : F::kMono400_16, x + 4, 92, no.c_str(), sel ? kWhite : kDim);
         const int bx = x + (li == 9 ? 26 : 16);
         cv.fill(bx, 93, 20, 20, lc, mute ? 90 : 255, 3);
-        cv.text(F::kDisplay700_16, bx + 10, 93, kPartName[li], kDark, Align::Center);
         Text nt;
         if (mute) nt.ch('M');
         else if (samplerOf(pj, li)) nt.add(lib.count ? lib.items[clampi(sampleOf(pj, li), 0, lib.count - 1)].name : "?");
@@ -982,12 +982,14 @@ static void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
                                              "Tempo, swing and pattern are on the PLAY view."};
         for (int i = 0; i < 4; ++i) cv.text(F::kDisplay600_18, 40, T + textTopFromBaseline(F::kDisplay600_18, 80 + i * 34), kLines[i], kDim);
     }
-    // the label over the picture: PART A · preset (or SAMPLER · LANE n)
-    int x = 24 + cv.text(F::kDisplay600_16, 24, 95, "PART ", kDim, Align::Left, kLs06);
-    x += cv.text(F::kDisplay700_16, x, 95, kPartName[ui.part()], acc, Align::Left, kLs06);
+    // the label over the picture: LANE n · preset (or LANE n · SAMPLER)
+    Str<4> lno;
+    lno.num(ui.part() + 1);
+    int x = 24 + cv.text(F::kDisplay600_16, 24, 95, "LANE ", kDim, Align::Left, kLs06);
+    x += cv.text(F::kDisplay700_16, x, 95, lno.c_str(), acc, Align::Left, kLs06);
     Text v;
     v.add(GLYPH_DOT);
-    if (samplerOf(pj, ui.part())) { v.add("SAMPLER"); v.add(GLYPH_DOT "LANE ").num(ui.curLaneIndex() + 1); }
+    if (samplerOf(pj, ui.part())) v.add("SAMPLER");
     else if (pj.sounds[ui.part()].preset >= 0) v.add(presetName(pj.sounds[ui.part()].preset));
     upper(v);
     cv.text(F::kDisplay600_16, x, 95, v.c_str(), kDim, Align::Left, kLs06);
@@ -1012,7 +1014,9 @@ static void drawMixer(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
             const int x0 = i * kColW, x = x0 + 11;
             if (i) cv.fill(x0, kMainTop, 1, kMainH, kLine);
             if (i == ui.part()) cv.fill(x0 + 1, kMainTop, kColW - 1, 4, pc);
-            const int hw = cv.text(F::kDisplay700_22, x, 135, kPartName[i], pc, Align::Left, 35);
+            Str<4> no;
+            no.num(i + 1);
+            const int hw = cv.text(F::kDisplay700_22, x, 135, no.c_str(), pc, Align::Left, 35);
             cv.text(F::kDisplay700_16, x + hw + 6, 140, smp ? "SMP" : "SYN", kDim, Align::Left, kLs04);
             cv.text(F::kMono400_16, x, 173, idle ? "silent" : smp ? "samples" : (p.preset >= 0 ? presetName(p.preset) : ""), kDim, Align::Left, 0, kInW);
             cv.fill(x, 208, 22, 145, kStepOff, 255, 3);
@@ -1126,7 +1130,6 @@ static void drawMidi(Canvas& cv, const Ui& ui, uint32_t acc) {
         no.num(i + 1);
         cv.text(F::kMono600_17, 46, ty, no.c_str(), fg, Align::Right);
         cv.fill(60, y + 4, 30, rowH - 9, kPartHex[i], 255, 3);
-        cv.text(F::kDisplay700_16, 75, y + 4, kPartName[i], kDark, Align::Center);
         Text what;
         if (smp) what.add(lib.count ? lib.items[clampi(sampleOf(pj, i), 0, lib.count - 1)].name : "?");
         else { what.add("synth, root "); noteName(what, l.root); }
@@ -1262,14 +1265,14 @@ static void drawFx(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc
         static const char* const kLockTabs[2] = {"AMP SIM", "SENDS"};
         drawTabs(cv, 944, 97, kLockTabs, 2, view == FX_AMP ? 0 : 1, kLock);
         Str<64> h;
-        h.add("STEP ").num(ui.lockIdx() + 1).add(" LOCK" GLYPH_DOT "PART ").add(kPartName[part]);
+        h.add("STEP ").num(ui.lockIdx() + 1).add(" LOCK" GLYPH_DOT "LANE ").num(part + 1);
         cv.text(F::kDisplay700_22, 32, 99, h.c_str(), kLock, Align::Left, 35);
     } else {
         drawTabs(cv, 944, 97, kTabs, FX_VIEWS, view, acc);
     }
     if (!ui.lockOpen() && (view == FX_AMP || view == FX_SENDS)) {
         Str<24> h;
-        h.add("PART ").add(kPartName[part]);
+        h.add("LANE ").num(part + 1);
         cv.text(F::kDisplay700_22, 32, 99, h.c_str(), kPartHex[part], Align::Left, 35);
     }
     auto real = [&](int i) { return fxReal(fxDef(view, i), v[i]); };
@@ -1382,7 +1385,9 @@ static void drawFx(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc
             for (int p = 0; p < kSounds; ++p) {
                 const int y = gy + 60 + p * kRow;
                 if (p == part) cv.fill(gx + 8, y - 2, gw - 16, kRow - 1, kPartHex[p], 24, 5);
-                cv.text(F::kDisplay700_16, gx + 28, y + 5, kPartName[p], kPartHex[p]);
+                Str<4> no;
+                no.num(p + 1);
+                cv.text(F::kDisplay700_16, gx + 28, y + 5, no.c_str(), kPartHex[p]);
                 for (int s = 0; s < kSendsUsed; ++s) {
                     const int x = gx + 70 + s * 276, val = pj.fx.send[p][s];
                     Text t;
@@ -1473,7 +1478,7 @@ static void drawSave(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     if (ui.saveReplaces()) a.add("REPLACES  ").add(presetName(ui.saveSource())).add("  (ID ").num(ui.saveSource()).add(")");
     else if (id >= 0) a.add("NEW PRESET  ID ").num(id);
     else a.add("NO ROOM FOR A NEW PRESET");
-    b.add("CATEGORY ").add(kPresetCats[ui.saveCategory()]).add("   VOICES ").num(pj.sounds[part].voices).add("   PART ").add(kPartName[part]);
+    b.add("CATEGORY ").add(kPresetCats[ui.saveCategory()]).add("   VOICES ").num(pj.sounds[part].voices).add("   LANE ").num(part + 1);
     c.add("EFFECTS");
     bool any = false;
     static const char* const kSendName[3] = {"DELAY", "REVERB", "CHORUS"};

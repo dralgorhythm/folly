@@ -1,0 +1,19 @@
+# Landings (P01 #166, core/Landing.h): MUTE lands on the bar line, SHIFT + MUTE on the next step, and the audio interrupt applies both, so the
+# muted lane's last hit and its first one back are exact in the hit list, and each landing's tick is pinned in the `lands` lines.
+project 0
+seed 1
+bars 9
+1.1.0 key Play tap
+2.2.0 key Mute tap          # lane 1, mid-bar: it plays on to the end of bar 2 and mutes on 3.1.0
+2.2.0 shot mute-at-the-bar
+4.2.30 key Shift down       # SHIFT + MUTE between two steps: back on at the next step, 4.2.48
+4.2.30 key Mute tap
+4.2.30 key Shift up
+5.3.0 key Mute tap          # two taps before the bar: both land on 6.1.0, and the lane stays on
+5.3.0 key Mute tap
+5.3.0 shot stays-on
+7.1.0 key Down tap          # lane 2, on the bar line itself: it lands on that bar's step, 7.1.0
+7.1.0 key Mute tap
+8.2.0 key Mute tap          # lane 2 back at the bar ... but STOP comes first: it lands at once, and the next PLAY has lane 2 on
+8.3.0 key Stop tap
+9.1.0 key Play tap

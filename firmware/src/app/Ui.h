@@ -157,6 +157,7 @@ class Ui : public Panel {
     void copyKey();
     void pasteKey();
     void addKey();
+    void muteKey();
 
     // ---- undo: one level, for the actions that throw work away (SHIFT + CLEAR); the engine is UndoStack, the panel's own state is put straight here
     void undo();
