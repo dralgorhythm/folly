@@ -25,7 +25,7 @@ void FxSpring::prepare(float sr) {
 
 void FxSpring::set(float size01, float decaySec, float dampHz, float preMs, float, float lowCutHz, float character01) {
     size01_ = size01;
-    decay_ = decaySec;
+    decay_ = decaySec < 0.1f ? 0.1f : decaySec;   // (as FxPlate: a 0 would divide by zero in voice)
     const float pm = preMs < 0.0f ? 0.0f : preMs > kPreMaxMs ? kPreMaxMs : preMs;
     preLen_ = (int)(pm * 0.001f * sr_) + 1;
     kLp_ = onePole(dampHz < kDampMaxHz ? dampHz : kDampMaxHz, sr_);

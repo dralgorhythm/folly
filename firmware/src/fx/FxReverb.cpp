@@ -39,33 +39,48 @@ void FxReverb::prepare(float sr) {
     core_.reset();
 }
 
+// A model that is not sounding costs nothing, at control rate too: only the running model and the one a change is heading to are set. The
+// incoming model is set in full when its memory has been cleared (process), so nothing it missed while idle is lost.
+bool FxReverb::live(int m) const { return m == model_ || m == pending_; }
+
 void FxReverb::applyLines() {
-    const float s = (kSizeMin + (kSizeMax - kSizeMin) * size_) * (probe_ ? kProbeShort : 1.0f);
-    for (int i = 0; i < 8; ++i) core_.setLineDelayMs(i, kLineMs[i] * s);
-    plate_.applySize();
-    spring_.applySize();
+    if (live(HALL)) {
+        const float s = (kSizeMin + (kSizeMax - kSizeMin) * size_) * (probe_ ? kProbeShort : 1.0f);
+        for (int i = 0; i < 8; ++i) core_.setLineDelayMs(i, kLineMs[i] * s);
+    }
+    if (live(PLATE) || live(ROOM)) plate_.applySize();
+    if (live(SPRING)) spring_.applySize();
     appliedSize_ = size_;
+}
+
+void FxReverb::voice(int m) {
+    if (m == HALL) {
+        core_.setRt60Seconds(decay_);
+        core_.setDampingHz(damp_);
+        core_.setPreDelayMs(pre_);
+#if FX_HALF_RATE
+        core_.setModDepthSamples(mod_ * 3.0f);   // (samples of the half-rate lines)
+#else
+        core_.setModDepthSamples(mod_ * 6.0f);
+#endif
+        core_.setInputHpHz(lowCut_);
+    } else if (m == SPRING) {
+        spring_.set(size_, decay_, damp_, pre_, mod_, lowCut_, character_);
+    } else {
+        plate_.set(size_, decay_, damp_, pre_, mod_, lowCut_, character_);
+    }
 }
 
 void FxReverb::set(float size01, float decaySec, float dampHz, float preMs, float width01, float mod01, float lowCutHz, float returnLin) {
     size_ = size01;
     decay_ = decaySec;
     width_.set(width01);
-    core_.setRt60Seconds(decaySec);
-    core_.setDampingHz(dampHz);
-    core_.setPreDelayMs(preMs);
-    #if FX_HALF_RATE
-    core_.setModDepthSamples(mod01 * 3.0f);   // (samples of the half-rate lines)
-#else
-    core_.setModDepthSamples(mod01 * 6.0f);
-#endif
-    core_.setInputHpHz(lowCutHz);
     damp_ = dampHz;
     pre_ = preMs;
     mod_ = mod01;
     lowCut_ = lowCutHz;
-    plate_.set(size01, decaySec, dampHz, preMs, mod01, lowCutHz, character_);
-    spring_.set(size01, decaySec, dampHz, preMs, mod01, lowCutHz, character_);
+    voice(model_);
+    if (pending_ != model_) voice(pending_);
     ret_.set(returnLin);
     if (fabsf(size_ - appliedSize_) > 0.004f && duck_ == 0) duck_ = (int)(kDuckMs * 0.001f * sr_);   // dip, then move the lines at the bottom
 }
@@ -113,16 +128,11 @@ float FxReverb::process(const float* inL, const float* inR, float* outL, float* 
         for (int i = 0; i < n; ++i) outL[i] = outR[i] = 0.0f;
         if (done) {
             clearing_ = false;
-            if (model_ == HALL) {
-                core_.setDiffusion(hallDiffusion());
-            } else if (model_ == SPRING) {
-                spring_.set(size_, decay_, damp_, pre_, mod_, lowCut_, character_);
-                spring_.applySize();   // silent and its state reset by clearSome's last call
-            } else {
-                plate_.setLayout(model_ == ROOM ? FxPlate::ROOM : FxPlate::PLATE);
-                plate_.set(size_, decay_, damp_, pre_, mod_, lowCut_, character_);
-                plate_.applySize();   // the ring is already silent and clearSome's last call reset the state: nothing more to write here
-            }
+            // the incoming model, set in full (it was not set while idle); its memory is silent and its state reset by the last clear
+            if (model_ == HALL) core_.setDiffusion(hallDiffusion());
+            if (model_ == PLATE || model_ == ROOM) plate_.setLayout(model_ == ROOM ? FxPlate::ROOM : FxPlate::PLATE);
+            voice(model_);
+            applyLines();
         }
         return 0.0f;
     }

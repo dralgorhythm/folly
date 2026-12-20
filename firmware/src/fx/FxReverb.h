@@ -53,6 +53,8 @@ class FxReverb {
     // CHARACTER at its default gives the boot value exactly (0.4f + 0.5f * 0.6f is not 0.7f in float), so HALL after a round trip is HALL
     float hallDiffusion() const { return character_ == kReverbModels[HALL].characterDef ? kHallDiffusion : 0.4f + 0.5f * character_; }
     void applyLines();
+    bool live(int m) const;   // running, or the one a change is heading to: the only models set at control rate
+    void voice(int m);        // the shared knobs into model m's engine
     float lean(const float* inL, const float* inR, float* outL, float* outR, int n, bool steady);   // PLATE, ROOM and SPRING
     nemesis::dsp::ReverbCore core_;
     FxPlate plate_;
