@@ -448,7 +448,7 @@ struct Project {
 // Pinned so growth is deliberate (the same on ARM, host and WASM). Lives where today's Project does: main.cpp news two (live and scratch) on
 // the SDRAM heap, 2 x 242,572 B today. Grow either: change the number here and say so in the PR.
 static_assert(sizeof(Ground) == 8404, "v10 Ground size moved: 5,120 B steps + 3,072 B locks + heads and worlds");
-static_assert(sizeof(Project) == 141908, "v10 Project size moved");   // X04: +72 B FxSettings by sound (10 rows, was 7), +4 B the runtime idle and ampHeld bits
+static_assert(sizeof(Project) == 141916, "v10 Project size moved");   // X04: +72 B FxSettings by sound (10 rows, was 7), +4 B the runtime idle and ampHeld bits; X10: +8 B DELAY and REVERB MODEL, CHARACTER
 
 // What a unit's parameters are, for sanitize and the builders: the registry's table for `unit` (an engine, or core::unit::Colour) and its
 // count, or nullptr for an id this build lacks. Passed in so the model links no engine code (X02 hands it the registries).
@@ -501,6 +501,7 @@ void makeFactoryProject(int i, Project& pj);
 void makeDefaultProject(Project& pj);
 void makeNewProject(Project& pj);
 void makeDemoV0(Project& pj);
+void makeDemo(Project& pj);          // the demo set (D02): boot loads it when there is no project (L17)
 void makeStressProject(Project& pj);
 void makeExactScene(Project& pj);   // the flip's proof (tests/audio exact-v10): renders bit-identically through the converter
 

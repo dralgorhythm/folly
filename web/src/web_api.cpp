@@ -24,6 +24,7 @@
 #include "audio/Recorder.h"
 #include "audio/SongExport.h"
 #include "app/Ui.h"
+#include "WebModel.h"
 #include "WebState.h"
 #include "app/WaveLib.h"
 #include "audio/Instrument.h"
@@ -527,16 +528,11 @@ EMSCRIPTEN_KEEPALIVE void wb_state(int32_t* out) {
     const Project& pj = *W->pj;
     const Transport& tp = ui.transport();
     const Ground& g = ui.pattern();
-    const LaneHead& ln = ui.lane();
     const int pi = ui.part();   // = the selected lane (a lane owns its sound since v10)
-    const int cur = ui.cursor() < kMaxSteps ? ui.cursor() : 0, pos = stepPos(pi, cur);
-    const StepCore& st = stepAt(g, pi, cur);
-    const StepEx ex = ui.stepEx(pi, cur);
-    const Sound& so = pj.sounds[pi];
-    const bool smp = so.engine == core::unit::Sampler;
-    const int sample = smp ? ui.laneSample(pi) : 0;
-    uint32_t steps = 0, muted = 0;
-    for (int i = 0; i < kMaxSteps && i < 32; ++i) if (i < ln.len && stepPlays(g, pi, i, false)) steps |= 1u << i;   // count-ok: WS_steps is a 32-bit mask
+    const web::SoundView snd = web::soundView(pj, ui, pi);
+    const web::HeadView head = web::headView(g, pi);
+    const web::StepView st = web::stepView(ui, g, pi, ui.cursor());
+    uint32_t muted = 0;
     for (int i = 0; i < kLanes; ++i) if (pj.sounds[i].mute) muted |= 1u << i;
     int32_t v[WS_COUNT] = {};
     v[WS_mode] = (int32_t)ui.mode();
@@ -552,55 +548,46 @@ EMSCRIPTEN_KEEPALIVE void wb_state(int32_t* out) {
     v[WS_cursor] = ui.cursor();
     v[WS_browseCat] = ui.browseCat();
     v[WS_browseIdx] = ui.browseIdx();
-    v[WS_steps] = (int32_t)steps;
+    v[WS_steps] = (int32_t)head.steps;
     v[WS_muted] = (int32_t)muted;
-    v[WS_cutoff] = ui.soundValue(pi, PG_FLT1, 1);
-    v[WS_level] = so.colour[engines::colour::LEVEL];   // 0.1 dB since v10
-    v[WS_length] = ln.len;
-    v[WS_euclid] = ln.source == SRC_EUCLID;
-    v[WS_hits] = ln.euK;
-    for (int i = 0; i < 3; ++i) {   // count-ok: WebState.def has three per-sound slots, sounds A..C (X07 re-sizes them per sound)
-        v[WS_preset + i] = pj.sounds[i].preset;
-        v[WS_partLevel + i] = pj.sounds[i].colour[engines::colour::LEVEL];
-        v[WS_voices + i] = pj.sounds[i].voices;
-        v[WS_sends + i] = pj.fx.send[pi][i];
+    v[WS_cutoff] = snd.cutoff;
+    v[WS_level] = snd.level;   // 0.1 dB since v10
+    v[WS_length] = head.len;
+    v[WS_euclid] = head.euclid;
+    v[WS_hits] = head.hits;
+    for (int i = 0; i < kLanes; ++i) {   // the sound each lane owns
+        const web::SoundView s = web::soundView(pj, ui, i);
+        v[WS_preset + i] = s.preset;
+        v[WS_soundLevel + i] = s.level;
+        v[WS_voices + i] = s.voices;
     }
+    for (int i = 0; i < kSendsUsed; ++i) v[WS_sends + i] = snd.send[i];
     v[WS_master] = pj.master;
     v[WS_bpm] = pj.bpm;
-    v[WS_songRows] = 1;   // songs are gone (L11): one row, the Ground on show, until X07 drops these
-    v[WS_songPlaying] = 0;
-    v[WS_songRow] = 0;
-    v[WS_rowPattern] = tp.pat;
-    v[WS_rowRepeat] = 1;
     v[WS_lockOpen] = ui.lockOpen() ? 1 : 0;
     v[WS_lockStep] = ui.lockIdx();
-    v[WS_locks] = findLocks(g, pos, nullptr);
+    v[WS_locks] = st.locks;
     v[WS_note] = st.note;
     v[WS_velocity] = st.vel;
     v[WS_gate] = st.gate;
     v[WS_mixView] = ui.mixSub();
     v[WS_stepView] = ui.stepSub();
-    v[WS_amp] = pj.fx.amp[pi][0];
+    v[WS_amp] = snd.amp;
     if (ui.mode() == Mode::Sound) for (int i = 0; i < 8; ++i) v[WS_knob + i] = ui.shownValue(ui.page(), i);
-    v[WS_partType] = smp ? 1 : 0;
     v[WS_lanePart] = pi;
-    v[WS_sample] = sample;
+    v[WS_sample] = snd.sample;
     // the lane's sample, cut and looped: what the SLICE and LOOP pages have really done
-    const SliceMap* cut = smp ? findSlices(pj, sample) : nullptr;
-    const int16_t* sm = so.params + lanePageIndex(PG_SMP) * kParamsPerPage;
-    const int16_t* lp = so.params + lanePageIndex(PG_LOOP) * kParamsPerPage;
-    const LoopFit* fit = smp ? findLoopFit(pj, sample, sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(lp)) : nullptr;
-    v[WS_sliceCount] = cut ? cut->count : 0;
+    v[WS_sliceCount] = web::sliceCount(pj, snd);
     v[WS_sliceEdit] = ui.sliceEdit() ? 1 : 0;
     v[WS_sliceSel] = ui.sliceSel();
     v[WS_prob] = st.prob;
-    v[WS_stepSlice] = lockValue(g, pos, (uint8_t)lockFromRuntime(lockKey(PG_SLC, SLC_SLICE), true), 0);
-    v[WS_loopFound] = fit && sample >= 0 && sample < W->lib->count && fit->frames == W->lib->items[sample].length ? 1 : 0;   // the search has landed (with no better points, too: the screen says which)
+    v[WS_stepSlice] = st.slice;
+    v[WS_loopFound] = web::loopFound(pj, *W->lib, pi, snd) ? 1 : 0;
     v[WS_row] = ui.trackerRow();
     v[WS_popover] = ui.popover() ? 1 : 0;
-    v[WS_chordType] = ex.chord;
-    v[WS_root] = ln.root;
-    v[WS_laneSampler] = smp ? 1 : 0;
+    v[WS_chordType] = st.chord;
+    v[WS_root] = head.root;
+    v[WS_laneSampler] = snd.sampler ? 1 : 0;
     const RecSettings& rs = ui.recSettings();
     v[WS_rec] = (int32_t)W->sv.recorder.state();
     v[WS_recSource] = rs.source;

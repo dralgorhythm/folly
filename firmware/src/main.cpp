@@ -745,8 +745,7 @@ int main() {
         if (gRun->fx == board::FxAmp) project->fx.amp[0][0] = 1;
     }
     else if (gRun) app::makeFactoryProject(0, *project);   // DEMO, on the built-in drums: the same scene on every card
-    else app::makeNewProject(*project);
-    if (!gRun && samples->count > firstCard) pickCardDrums(*project, *samples, firstCard);
+    else app::makeDemo(*project);   // L17: with no project to resume, the demo set (resume comes with the file streams)
     ui = new app::Ui(*project, transport, *samples, services);
     if (presets.ignored > 0) {
         app::Str<48> t;
