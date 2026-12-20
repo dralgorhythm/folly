@@ -102,6 +102,11 @@ class Sequencer {
     uint32_t worldTicks(int slot) const { return worlds_[slot].ticks; }
     // The Energy level a world hit's rank must be at or under to sound (worlds::sounds). All ranks until Energy lands (L21, P-chain).
     static constexpr int energyLevel() { return cap::kRanks - 1; }
+    // The playing Ground's tempo and swing, or the project's where it follows them (kFollowBpm, kFollowSwing). The Ground's own are read at each
+    // step line, at PLAY and while stopped (readTempo), so a Ground that lands with its own takes hold at its first step (process: the tick
+    // clock's next step); an outside clock sets the time.
+    int bpm() const { return groundBpm_ == kFollowBpm ? pj_.bpm : groundBpm_; }
+    int swing() const { return tp_.clockExt ? 0 : groundSwing_ == kFollowSwing ? pj_.swing : groundSwing_; }
 
    private:
     uint32_t (*cyc_)() = nullptr;
@@ -195,8 +200,6 @@ class Sequencer {
     }
     int groundLen() const { return groundLen(tp_.pat < kGrounds ? tp_.pat : 0); }   // steps before the playing Ground wraps
     int groundLen(int gi) const { return pj_.grounds[gi].bars * cap::kStepsPerBar; }
-    int bpm() const { return pj_.bpm; }
-    int swing() const { return tp_.clockExt ? 0 : pj_.swing; }   // a clock from outside sets the time
     int rootOf(int li) const { return laneSampler(li) ? 0 : laneRoot(li); }   // what a step's note is counted from (a sampler: semitones)
     // Which pass of lane li step line `place` of the playing Ground is in, counted since the Ground landed (or PLAY): what COND_FIRST and A of B
     // read. A lane shorter than its Ground passes several times in each of the Ground's; `place` may be groundLen() (the next pass's first line).
@@ -343,7 +346,10 @@ class Sequencer {
     uint16_t early_ = 0;          // a bit per lane: its next step started before its line, in the step before, so its line skips it
     uint16_t followers_[kLanes] = {};   // FOLLOW: a bit per lane following lane i (findFollowers)
     uint32_t followLanes_ = 0;   // the lanes whose SOURCE was FOLLOW at the last step line (none: followers_ is all clear)
-    uint32_t groundPass_ = 0;     // passes of the playing Ground since it landed or PLAY (lanePass)
+    uint32_t groundPass_ = 0;
+    uint16_t groundBpm_ = kFollowBpm;     // the playing Ground's own tempo and swing (bpm, swing), as readTempo last read them
+    uint8_t groundSwing_ = kFollowSwing;
+    void readTempo() { const Ground& g = ground(); groundBpm_ = g.bpm; groundSwing_ = g.swing; }     // passes of the playing Ground since it landed or PLAY (lanePass)
     static_assert(kLanes <= 16, "early_ has a bit per lane");
 };
 

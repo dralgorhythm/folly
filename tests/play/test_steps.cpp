@@ -4,6 +4,8 @@
 //   ctest --test-dir tests/build -R steps
 #include <stdio.h>
 
+#include <cmath>
+
 #include <map>
 #include <set>
 #include <tuple>
@@ -42,10 +44,12 @@ struct Sink : app::NoteSink {
     }
     int32_t noteOn(const app::NoteStart& s, int offset) override {
         at(offset);
+        starts.push_back(now + (uint64_t)offset);
         hits.push_back({s.tick, s.lane, (int)(s.vel01 * 127.0f + 0.5f), s.pitch, s.rank});
         open.insert(n);
         return n++;
     }
+    std::vector<uint64_t> starts;   // each note-on's sample
     void noteOff(int, int32_t h, int offset) override { at(offset); open.erase(h); }
     static void probe(void* ctx, const core::ProbeEvent& e) { static_cast<Sink*>(ctx)->probes.push_back(e); }
 };
@@ -238,10 +242,40 @@ void queueTests() {
 
 }  // namespace
 
+// Per-Ground tempo and swing (L1): the playing Ground's own BPM sets the step length, a Ground that follows the project plays at the project's,
+// and the change holds from the new Ground's first step, which starts where the old tempo put it.
+void tempoTests() {
+    Run r([](app::Project& pj) {
+        blank(pj);
+        pj.bpm = 90;
+        pj.swing = 0;
+        for (int k = 0; k < 2; ++k) {
+            app::Ground& g = pj.grounds[k];
+            g.bars = 1;
+            g.lanes[0].len = 16;
+            for (int i = 0; i < 16; ++i) on(g, 0, i);
+        }
+        pj.grounds[0].bpm = 120;
+        pj.grounds[0].swing = 0;
+        pj.grounds[1].bpm = app::kFollowBpm;
+        pj.grounds[1].swing = app::kFollowSwing;
+    });
+    r.tp.nextPat = 1;   // Ground 1 lands on the first wrap
+    r.play(3);
+    const std::vector<uint64_t>& s = r.sink.starts;
+    CHECK(s.size() >= 24, "both Grounds' steps played (%zu)", s.size());
+    if (s.size() < 24) return;
+    const double own = kRate * 60.0 / 120 / 4, project = kRate * 60.0 / 90 / 4;
+    for (int i = 1; i < 16; ++i) CHECK(std::abs((double)(s[i] - s[i - 1]) - own) <= 1.0, "Ground 0 at its own 120 BPM: step %d is %llu samples", i, (unsigned long long)(s[i] - s[i - 1]));
+    CHECK(std::abs((double)(s[16] - s[15]) - own) <= 1.0, "the old tempo places the new Ground's first step");
+    for (int i = 17; i < 24; ++i) CHECK(std::abs((double)(s[i] - s[i - 1]) - project) <= 1.0, "Ground 1 follows the project's 90 BPM: step %d is %llu samples", i, (unsigned long long)(s[i] - s[i - 1]));
+}
+
 int main() {
     conditionTests();
     followTests();
     queueTests();
+    tempoTests();
     printf("%s\n", fails ? "FAILED" : "steps ok");
     return fails ? 1 : 0;
 }

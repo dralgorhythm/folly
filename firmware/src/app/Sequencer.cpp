@@ -268,6 +268,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         land(0, 0, true);   // what waited for this run's bar line lands now, before the new run
     }
     if (!tp_.playing) {
+        readTempo();
         tp_.extSteps = 0;   // (a clock's steps are for this run)
         if (running_) { dropStarts(); running_ = false; ending_ = false; tp_.shownStep = -1; }
         land(0, 0, true);   // stopped: nothing waits for a bar line that will not come
@@ -280,6 +281,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         ending_ = false;
         gen_ = tp_.playGen;
         runSeed_ = seed_;   // (a reseed during a run waits for the next PLAY)
+        readTempo();
         ticks_.start((uint32_t)(tp_.gstep + 1), (double)clock_, stepSamples(), swing());   // (gstep is -1 after a PLAY from the UI)
         ++clockGen_;
         startWorlds();
@@ -388,6 +390,7 @@ void Sequencer::step(uint32_t nowMs) {
     }
     tp_.pstep = (uint16_t)(ps + 1);
     if (tp_.pstep >= groundLen() && !patternEnd()) ending_ = true;   // a song that stops: let the last step sound, then stop
+    readTempo();   // (the Ground the next step plays in: a new one's tempo holds from its first step)
 }
 
 // A step's pass conditions (L2): FIRST plays on the lane's first pass since the Ground landed, A of B on pass A of every B. (The FILL conditions
