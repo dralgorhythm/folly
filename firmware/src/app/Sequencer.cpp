@@ -144,23 +144,20 @@ void Sequencer::deliver(uint64_t end) {
 #else
             const int32_t h = sink_.noteOn(e.note, off);
 #endif
-            if (h >= 0 && e.rule == Live) {   // a lane key's note: its end a fixed time later, whatever the transport does
-                e.start = false;
-                e.handle = h;
-                e.at = e.at + e.gate;
-                e.rule = Fixed;
-                enter(slot);
-                continue;
-            }
             if (h >= 0) {   // the start becomes its own end, in the same slot
                 e.start = false;
                 e.handle = h;
-                e.from = e.pos;
-                e.pos = e.pos + e.gate;
-                e.rule = After;
-                e.base = e.at;
-                e.lag = 0;
-                e.at = timeOf(e);
+                if (e.rule == Live) {   // a lane key's note: its end a fixed time later, whatever the transport does
+                    e.at = e.at + e.gate;
+                    e.rule = Fixed;
+                } else {
+                    e.from = e.pos;
+                    e.pos = e.pos + e.gate;
+                    e.rule = After;
+                    e.base = e.at;
+                    e.lag = 0;
+                    e.at = timeOf(e);
+                }
                 enter(slot);
                 continue;
             }
