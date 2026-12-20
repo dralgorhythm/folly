@@ -48,6 +48,10 @@ step "the factory deck (content/deck/cards.json: ids, face lengths, slots, firmw
 runf "." python3 tools/deck.py check
 runf "reported|FAILED" python3 tools/deck.py --self-test
 
+step "data packs (content/packs/*: PACK.NPK is what src bakes to and reads back; damaged packs refused)"
+runf "." python3 tools/bake_pack.py check
+runf "reported|FAILED" python3 tools/bake_pack.py --self-test
+
 step "preset files"
 runf "." python3 tools/prs.py check content/presets
 tmp=$(mktemp -d); cp -R content/presets "$tmp/before"
