@@ -1,0 +1,20 @@
+# THE DEMO SET play-through (D02 #177, research/demo-plan.md section 1): the skeleton on the v10 model, one pass of each 4-bar Ground.
+# Ground 1 "loose", 1b "build" (clap and stab in), 2 "break" (no kick, the relative major), 3 "tight". Each is queued with PLAY's PATTERN
+# knob a bar ahead. FILL is held through the last bar of the break and lets go on the drop. Lanes on a world (RIDE, PERC, TOM, BELL) are
+# silent until worlds are wired into lanes (W00), and every Ground plays at the project's tempo until Grounds carry their own (both land
+# as manifest lines on this golden). D03 and D04 grow the script toward the full 88-bar set.
+project demo
+seed 1
+bars 16
+1.1.0 key Play tap          # Ground 1 plays: kick, hats and the bass on the first step
+1.2.0 shot opening
+4.1.0 turn 3 1              # Ground 1b next
+5.2.0 shot build
+8.1.0 turn 3 1              # Ground 2 next
+9.2.0 shot break
+12.1.0 turn 3 1             # Ground 3 next
+12.1.0 key Fill down        # FILL through the break's last bar ...
+12.2.0 shot fill
+12.4.72 key Fill up         # ... and the drop on 13.1
+13.2.0 shot tight
+16.1.0 shot end
