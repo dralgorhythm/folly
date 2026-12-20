@@ -19,7 +19,7 @@ if(NOT FW_ENGINES_PROPS)   # on its own (the WASM side): the same properties tes
         COMPILE_DEFINITIONS "NEMESIS_FORK_EXACT=1;NEMESIS_FORK_APPROX=1;NEMESIS_FORK_MAX_VOICES=8;DSP_IS_FORK=1")
 endif()
 set_source_files_properties(${FW_ENGINES} PROPERTIES ${FW_ENGINES_PROPS})
-set(PLAY_SRCS ${FW}/app/Model.cpp ${FW}/app/FactoryProjects.cpp ${FW_ENGINES} ${FW}/app/Params.cpp ${FW}/app/SampleLib.cpp ${FW}/app/CostBridge.cpp ${FW}/app/Ui.cpp
+set(PLAY_SRCS ${FW}/app/Model.cpp ${FW}/app/FactoryProjects.cpp ${FW}/app/DemoSet.cpp ${FW_ENGINES} ${FW}/app/Params.cpp ${FW}/app/SampleLib.cpp ${FW}/app/CostBridge.cpp ${FW}/app/Ui.cpp
     ${FW}/app/Panel.cpp ${FW}/app/Bindings.cpp ${FW}/app/modes/StepTracker.cpp ${FW}/app/modes/StepMode.cpp ${FW}/app/modes/SoundMode.cpp ${FW}/app/modes/MixerMode.cpp
     ${FW}/app/modes/PlayMode.cpp ${FW}/app/modes/ProjectMode.cpp ${FW}/app/modes/BrowseMode.cpp ${FW}/app/modes/SaveMode.cpp
     ${FW}/app/modes/FxMode.cpp ${FW}/app/modes/RecordMode.cpp ${FW}/app/Sequencer.cpp ${FW}/app/MidiExport.cpp ${FW}/app/Slicer.cpp ${FW}/app/Looper.cpp

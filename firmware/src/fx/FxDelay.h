@@ -3,6 +3,7 @@
 
 #include <vector>
 
+#include "fx/FxModels.h"
 #include "fx/FxUtil.h"
 
 // The delay slot: one MODEL runs at a time (Hydrasynth and microKORG 2 style; research/effects-models.md, design section 12.1a). Every model shares
@@ -11,17 +12,6 @@
 // model adds only the maths its character needs, set by its one CHARACTER knob (label and range from the model). A shared send effect: 100% wet out.
 namespace fx {
 
-// The delay models, a registry with stable ids: append a row, never renumber or remove one (a project will store the id). The committed list
-// tests/core/ids/delay_models.ids holds it (tests/fx/fx_models.cpp, check_ids.py); the Model enum in FxDelay is tied to the rows below.
-inline constexpr ModelDef kDelayModels[] = {
-    {"DIGITAL", "SMEAR", 0.0f},    // 0: clean repeats; SMEAR diffuses each pass through a short allpass
-    {"PINGPONG", "CROSS", 1.0f},   // 1: CROSS 0 is two straight lines, 1 bounces every repeat to the other side
-    {"TAPE", "AGE", 0.4f},         // 2: wow and flutter, saturation and darkening, all growing with AGE
-    {"LORES", "CRUSH", 0.5f},      // 3: sample rate and bit depth fall with CRUSH, and every repeat goes through them again
-    {"REVERSE", "SWELL", 0.5f},    // 4: each TIME-long slice played backwards by two crossfaded heads; SWELL 0 cuts, 1 swells (long fades)
-    {"PITCH", "INTERVAL", 1.0f},   // 5: a pitch shifter in the loop, so every repeat climbs (or falls) by INTERVAL: -12 -7 -5 0 +5 +7 +12 semitones
-};
-inline constexpr int kDelayModelCount = (int)(sizeof(kDelayModels) / sizeof(kDelayModels[0]));
 
 class FxDelay {
    public:

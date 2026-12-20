@@ -30,7 +30,9 @@ struct PageDef { const char* name; Group group; uint8_t knob[cap::kPageKnobs]; }
 
 enum ListenMode : uint8_t { kSmooth = 1, kPerHit = 2, kPerBar = 4 };
 struct ListenPoint { const char* name; uint8_t modes; };       // name == nullptr: the point is not there
-struct ModIn  { float listen[cap::kListenPoints]; float bend, wheel, pressure; };   // listen[] in -1..1, held by the host per mode
+struct ModIn  { float listen[cap::kListenPoints]; float bend, wheel, pressure; uint32_t t; };   // listen[] in -1..1, held by the host per mode
+// t: the lane's sample clock at this segment's start. An engine with lane-wide state that moves with time (CATHODE's free-running LFO) advances
+// it by t minus the t it last saw, so a lane rendered once per distinct patch in one segment moves it once (architecture review on #138).
 // arena: this lane's SDRAM (arenaBytes of it), null when arenaBytes is 0. An engine that needs it keeps the pointer in its patch at compile.
 struct HitCtx { float sampleRate; const audio::SharedTables* tables; const app::SampleLib* samples; void* arena; };
 
@@ -90,6 +92,7 @@ constexpr bool fitsCaps(const EngineDesc& d) {
 // 10. Metal fitted the rest unchanged: kOneObject | kMono, no arena, no samples, four listen points, tail() as the longest band's decay, shed()
 //    with two rungs. Nothing in render() needed a new field. A cymbal choked by a closed hat is the kOneObject re-strike, so choke groups across
 //    lanes are not part of C3.
+// Additive after the freeze (X04 #138, architecture review 06:57Z): ModIn::t, above. CATHODE (the first engine with a lane-wide LFO) reads it.
 // Not frozen here, and why: per-hit pitch (design L22) arrives as NoteEvent::detune with S05; an engine reads it in start() from then on, which
 // adds nothing to this header. SampleLib's shape belongs to the Sample engine's stream. COLOUR's sends against the FxSend unit is a cutover
 // choice, and COLOUR as an effect row is C5's (the first FX stream).
