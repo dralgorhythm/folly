@@ -431,6 +431,9 @@ void removeLock(Ground& g, int pos, uint8_t key);
 void clearLocks(Ground& g, int pos);
 void clearLaneLocks(Ground& g, int lane);
 void clearLaneEngineLocks(Ground& g, int lane);                           // only its engine-range locks (key < kLockColour)
+// Lane `lane`'s locks make way for *n new ones in one move of the pool's tail: returns where they start. The caller writes exactly *n there, sorted by
+// (pos, key), each inside the lane. *n is cut to what the pool holds.
+int openLaneLocks(Ground& g, int lane, int* n);
 
 // ---- LISTEN (L8): a sound's four columns. The source is a kind plus indexes, never a position in a list that grows with the slots
 enum ListenSource : uint8_t { LSRC_OFF, LSRC_WORLD, LSRC_ZERO, LSRC_VEL, LSRC_VALUE, kListenSources };   // append-only
@@ -487,6 +490,7 @@ static_assert(sizeof(Project) == 143132, "v10 Project size moved");   // H02: +1
 // count, or nullptr for an id this build lacks. Passed in so the model links no engine code (X02 hands it the registries).
 using ParamsOf = const core::ParamDef* (*)(UnitId unit, int* count);
 
+void freshStep(StepCore& s, int gate);                               // off, velocity 100, `gate`, always, every Energy, one hit
 void makeGround(Ground& g);                                          // one bar, follows the project, ten empty step lanes, empty world slots
 void makeSound(Sound& s, UnitId engine, ParamsOf paramsOf);          // the engine's defaults and COLOUR's (paramsOf may be null: all 0)
 void makeProject(Project& pj, ParamsOf paramsOf);

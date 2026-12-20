@@ -67,6 +67,8 @@ void Instrument::init(double sampleRate, Project& pj, Transport& tp, const Sampl
     delete seq_;
     seq_ = new Sequencer(pj, tp, *this);
     seq_->setSampleRate(sampleRate);
+    if (!ring_) ring_ = new HitRing;
+    seq_->setHitRing(ring_);
     syncParts();   // the parts' instruments, voices and patches as the project has them, before any request arrives
 }
 

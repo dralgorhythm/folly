@@ -252,6 +252,8 @@ struct HitRecorder : app::NoteSink {
 // HostServices, plus a hook on AudioHold (roles/EngineControl.h): the race harness treats the stores made under it as one, as the board does
 struct PlayServices : HostServices {
     std::function<void(bool)> onHold;
+    const app::HitRing* ring = nullptr;   // the run's sequencer's, for PRINT (●)
+    const app::HitRing* hitRing() override { return ring; }
     void holdAudio(bool h) override {
         HostServices::holdAudio(h);
         if (onHold) onHold(h);
@@ -268,6 +270,7 @@ struct Runner {
     app::Ui* ui = nullptr;
     HitRecorder rec;
     app::Sequencer* seq = nullptr;
+    app::HitRing* ring = new app::HitRing;
     std::vector<std::pair<std::string, uint64_t>> shots;
     std::function<void(Runner&, const std::function<void()>& work)> around;
     std::vector<std::string> errors;
@@ -282,8 +285,10 @@ struct Runner {
         seq = new app::Sequencer(*pj, tp, rec);
         seq->setSampleRate(kRate);
         seq->setProbe(&HitRecorder::onProbe, &rec);
+        seq->setHitRing(ring);
+        sv.ring = ring;
     }
-    ~Runner() { delete seq; delete ui; delete lib; delete pj; }
+    ~Runner() { delete seq; delete ring; delete ui; delete lib; delete pj; }
 
     static uint64_t fnv(const void* p, size_t n, uint64_t h = 1469598103934665603ull) {
         const uint8_t* b = (const uint8_t*)p;

@@ -1,0 +1,17 @@
+# PRINT (design L14, issue #169): ● keeps the selected lane's last pass as its steps. The demo set's Ground 1 (4 bars) plays a pass and a half;
+# ● prints the kick, the hats and the bass mid-pass, so their hits from here on are the window's, one Ground later (tests/play/test_print.cpp holds
+# that as feel test 5; this golden pins it on both targets). SHIFT + ○ then undoes the last print, the bass, at the next pass.
+project demo
+seed 1
+bars 10
+1.1.0 key Play tap
+6.3.8 lane 1 tap
+6.3.8 key Add tap
+6.3.8 lane 2 tap
+6.3.8 key Add tap
+6.4.0 shot printed
+6.4.0 lane 3 tap
+6.4.0 key Add tap
+9.1.0 key Shift down
+9.1.0 key Clear tap
+9.1.0 key Shift up

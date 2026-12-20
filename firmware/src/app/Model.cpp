@@ -277,14 +277,6 @@ void eraseLocks(Ground& g, int at, int n) {
     memset(&g.locks[g.nLocks], 0, (size_t)n * sizeof(StepLock));   // the unused tail stays zero: a saved Ground is the same bytes every time
 }
 
-void freshStep(StepCore& s, int gate) {
-    memset(&s, 0, sizeof(s));
-    s.vel = 100;
-    s.gate = (uint8_t)gate;
-    s.prob = 100;
-    s.energy = packEnergy(0, cap::kRanks - 1, 1);   // plays at every Energy, one hit
-}
-
 void freshLane(LaneHead& h, int lane) {
     memset(&h, 0, sizeof(h));
     h.source = SRC_STEPS;
@@ -399,6 +391,26 @@ int lockKeyOf(core::ParamId p, UnitId engine) {
 }
 
 // ---- builders
+void freshStep(StepCore& s, int gate) {
+    memset(&s, 0, sizeof(s));
+    s.vel = 100;
+    s.gate = (uint8_t)gate;
+    s.prob = 100;
+    s.energy = packEnergy(0, cap::kRanks - 1, 1);   // plays at every Energy, one hit
+}
+
+int openLaneLocks(Ground& g, int lane, int* n) {
+    const int a = lowerBound(g, stepPos(lane, 0), 0), b = lowerBound(g, stepPos(lane + 1, 0), 0);
+    const int others = g.nLocks - (b - a);
+    if (*n > cap::kGroundLocks - others) *n = cap::kGroundLocks - others;
+    if (*n < 0) *n = 0;
+    memmove(&g.locks[a + *n], &g.locks[b], (size_t)(g.nLocks - b) * sizeof(StepLock));
+    const int was = g.nLocks;
+    g.nLocks = (uint16_t)(others + *n);
+    if (g.nLocks < was) memset(&g.locks[g.nLocks], 0, (size_t)(was - g.nLocks) * sizeof(StepLock));   // the unused tail stays zero
+    return a;
+}
+
 void makeGround(Ground& g) {
     memset(&g, 0, sizeof(g));
     g.bars = 1;
