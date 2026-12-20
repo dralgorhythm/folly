@@ -77,8 +77,10 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | world.aftershock | 352 | Aftershock, Seismic preset, a shock every beat (all rolls live): one tick |
 | world.sandpile | 251 | Sandpile, Scree preset (7 x 7, scattered, a release every 2 bars): one tick, the mean |
 | world.sandpile.release | 10725 | Sandpile's worst tick: the release plan (a 120-cell avalanche counted on a copy) and its first hit, plus restoring the slot (once a phrase) |
-| seq.steps | 447 | Sequencer::process on DEMO's steps, both world slots empty: one block, the mean (a step falls every ~190 blocks) |
-| seq.worlds | 1266 | the same with Fireflies (FLAMS) on A and Sandpile (SCREE) on B, four lanes on each through every COMBINE, B hearing a fly lane: one block, the mean (a world tick every ~8 blocks; the worlds' own ticks included) |
+| seq.steps | 522 | Sequencer::process on DEMO's steps, both world slots empty: one block, the mean of 8,192 (a step falls every ~190 blocks) |
+| seq.steps.worst | 21795 | the same run's dearest block: a step placing DEMO's notes (chords, strums, arps), which no world tick may share (worlds/WorldHost.h) |
+| seq.worlds | 1373 | the same with Fireflies (FLAMS) on A and Sandpile (SCREE) on B, four lanes on each through every COMBINE, B hearing a fly lane: the mean (a world tick every ~8 blocks; the worlds' own ticks included) |
+| seq.worlds.worst | 10928 | that run's dearest block: Sandpile's release tick and its taps, alone in its block (one of a step, slot A, slot B per block) |
 | engine.metal | 5336 | Metal engine, CYMBAL (the 808 cluster, both bands, high-pass), one lane re-struck every 8 blocks |
 | resolver.idle | 1903 | Resolver (S12): one block's recompose, ten sounds (X04), nothing moved (the check it replaced, a memcmp per part, was 2,571) |
 | resolver.note | 2637 | Resolver: a recompose with one knob moved, then a note's eight locks resolved over eff |

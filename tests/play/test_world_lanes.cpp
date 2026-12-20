@@ -246,6 +246,23 @@ void testWorldZero() {
     CHECK(r.seq->reading(0, 0) != 0 || r.seq->reading(0, 1) != 0, "slot A publishes Fireflies' readings");
 }
 
+void testOneDearThingPerBlock() {
+    // worlds/WorldHost.h: at most one of {a step's notes, slot A's tick, slot B's tick} per block (both slots busy, a step every ~190 blocks)
+    Run r(play::makeWorldsCoupled);
+    int both = 0, blocks = 0, worldBlocks = 0;
+    uint32_t a = 0, b = 0;
+    int32_t g = -1;
+    r.play(4, 32, [&](Run& x) {
+        const uint32_t na = x.seq->worldTicks(0), nb = x.seq->worldTicks(1);
+        const int spent = (na != a) + (nb != b) + (x.tp.gstep != g);
+        both += spent > 1;
+        worldBlocks += na != a || nb != b;
+        ++blocks;
+        a = na; b = nb; g = x.tp.gstep;
+    });
+    CHECK(worldBlocks > 100 && both == 0, "%d of %d blocks ran more than one of step, A, B (%d with a world tick)", both, blocks, worldBlocks);
+}
+
 }   // namespace
 
 int main() {
@@ -257,6 +274,7 @@ int main() {
     testMuteAndEnergy();
     testGhostSteps();
     testWorldZero();
+    testOneDearThingPerBlock();
     printf("world lanes: %d failed\n", fails);
     return fails ? 1 : 0;
 }

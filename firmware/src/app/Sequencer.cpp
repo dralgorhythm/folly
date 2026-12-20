@@ -158,6 +158,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         ++clockGen_;
         startWorlds();
     }
+    const int32_t stepBefore = tp_.gstep;
     for (;;) {
         const uint32_t next = (uint32_t)(tp_.gstep + 1);   // the step to play next (gstep is -1 before the first)
         if (!tp_.clockExt && (ticks_.stepSamples() != stepSamples() || ticks_.swingPct() != swing()) && next >= ticks_.anchorStep()) {
@@ -191,7 +192,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         if (at >= (double)end) break;
         step(nowMs);
     }
-    runWorlds(end, nowMs);
+    runWorlds(end, nowMs, tp_.gstep != stepBefore);
     deliver(end);
     clock_ = end;
 }
@@ -456,6 +457,7 @@ void Sequencer::startWorld(int s, int gi, core::Tick at) {
     r.type = ws.type;
     r.ground = (uint8_t)gi;
     r.next = at;
+    if (at == core::tickOf((uint32_t)(tp_.gstep + 1), 0)) r.ticks = 0;   // (PLAY)
     memset(r.placed, 0, sizeof(r.placed));
 }
 
@@ -479,15 +481,16 @@ bool Sequencer::due(core::Tick t, uint64_t end, Due& d) const {
     return d.at < (double)end;
 }
 
-void Sequencer::runWorlds(uint64_t end, uint32_t nowMs) {
-    // A before B: B may hear what A proposed this tick (coupling order). At most one slot's world runs in a block: one due in the same block as
-    // another's waits a block (0.7 ms; its hits keep their ticks, and land late by that only when its lead is too small to absorb it), so the
-    // dearest block holds one world tick, not two (a Fireflies tick and a Sandpile release together are ~3 u). A slot that waited goes next block.
-    int busy = -1;
+void Sequencer::runWorlds(uint64_t end, uint32_t nowMs, bool stepped) {
+    // A before B: B may hear what A proposed this tick (coupling order). One dear thing per block (worlds/WorldHost.h): a step's notes, slot A's
+    // tick or slot B's. A world tick due in a block that already placed a step or ran the other slot waits a block (0.7 ms; its hits keep their
+    // ticks, and land late by that only when the slot's lead is too small to absorb it).
+    int busy = stepped ? cap::kWorldSlots : -1;
     for (int s = 0; s < cap::kWorldSlots; ++s) {
         WorldRun& r = worlds_[s];
         while (due(r.next > r.lead ? r.next - r.lead : 0, end, due_[s])) {
-            if (busy >= 0 && busy != s && r.slot.desc && !r.waited) { r.waited = true; break; }
+            // (a slot that waited goes past a step's block, never past the other slot's tick: that slot ticks at most every few blocks)
+            if (busy >= 0 && busy != s && r.slot.desc && !(r.waited && busy == cap::kWorldSlots)) { r.waited = true; break; }
             tickWorld(s, nowMs);
             r.waited = false;
             if (r.slot.desc) busy = s;
@@ -540,6 +543,7 @@ void Sequencer::tickWorld(int s, uint32_t nowMs) {
         return;
     }
     r.next = w + 1;
+    ++r.ticks;
     const WorldSetup& ws = pj_.grounds[r.ground].worlds[s];
     if (w % cap::kTicksPerStep == 0) {   // knobs latch at the step boundary (C2), so a turn mid-step waits for the next
         memcpy(r.slot.knobs, ws.knobs, sizeof(r.slot.knobs));

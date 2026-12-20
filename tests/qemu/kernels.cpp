@@ -238,7 +238,10 @@ struct Kernel {
     const char* name;
     void (*prepare)();
     void (*block)();
+    int runs = kRuns;      // blocks counted (a kernel whose dear blocks are rare runs longer)
+    bool worst = false;    // also print `<name>.worst`: the dearest single block of the run (what the interrupt's peak sees)
 };
+constexpr int kSeqRuns = 8192;   // ~3 bars at DEMO's tempo: Sandpile (SCREE) releases every 2 bars
 
 const Kernel kKernels[] = {
     {"fx.reverb", [] { reverb.prepare(kRate); reverb.set(0.7f, 2.5f, 6000, 20, 1, 0.3f, 120, 0.5f); },
@@ -275,8 +278,8 @@ const Kernel kKernels[] = {
     {"world.sandpile", [] { worldPrepare(&worlds::sandpile::kDesc, worlds::sandpile::kPreset[worlds::sandpile::kScree].knobs); },
      [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
     {"world.sandpile.release", sandpilePrepare, sandpileRelease},
-    {"seq.steps", [] { seqPrepare(false); }, [] { seq->process(kBlock, 0); }},
-    {"seq.worlds", [] { seqPrepare(true); }, [] { seq->process(kBlock, 0); }},
+    {"seq.steps", [] { seqPrepare(false); }, [] { seq->process(kBlock, 0); }, kSeqRuns, true},
+    {"seq.worlds", [] { seqPrepare(true); }, [] { seq->process(kBlock, 0); }, kSeqRuns, true},
     {"engine.metal", [] { lane.prepare(engines::metal::kDesc, engines::metal::findPreset("CYMBAL")->v); }, [] { lane.block(); }},
     {"engine.fm", [] { lane.prepare(engines::fm::kDesc, engines::fm::findPreset("BELL")->v); }, [] { lane.block(); }},
     {"engine.fm.chord", [] { lane.prepare(engines::fm::kDesc, engines::fm::findPreset("CHORD")->v); }, [] { lane.block(); }},
@@ -300,14 +303,17 @@ int main() {
     for (const Kernel& k : kKernels) {
         k.prepare();
         uint64_t ticks = 0;
-        for (int b = 0; b < kWarm + kRuns; ++b) {
+        uint32_t dearest = 0;
+        for (int b = 0; b < kWarm + k.runs; ++b) {
             for (int i = 0; i < kBlock; ++i) { inL[i] = next(); inR[i] = next(); outL[i] = inL[i]; outR[i] = inR[i]; }
             const uint32_t t0 = kSystCvr;
             k.block();
             const uint32_t t1 = kSystCvr;
-            if (b >= kWarm) ticks += (t0 - t1) & 0xFFFFFF;
+            const uint32_t d = (t0 - t1) & 0xFFFFFF;
+            if (b >= kWarm) { ticks += d; if (d > dearest) dearest = d; }
         }
-        printf("kernel %s %llu\n", k.name, (unsigned long long)(ticks * 40 / kRuns));   // virtual ns per block: instructions << shift
+        printf("kernel %s %llu\n", k.name, (unsigned long long)(ticks * 40 / k.runs));   // virtual ns per block: instructions << shift
+        if (k.worst) printf("kernel %s.worst %llu\n", k.name, (unsigned long long)dearest * 40);
     }
     // every registered unit, so qemu_kernels.py --check fails while one has no Kernels row (engine.<name>* / world.<name>)
     for (int i = 0; i < engines::count(); ++i) printf("unit engine %s\n", engines::at(i)->name);

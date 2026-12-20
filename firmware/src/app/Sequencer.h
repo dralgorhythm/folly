@@ -75,6 +75,8 @@ class Sequencer {
     // Ghost steps (design-audit 04 S3, "last bar, drawn as they happen"): bit i is set while a world hit sounded on lane `li`'s step i in its
     // latest pass. Written in the interrupt, read by the screen: a torn read only draws one step a frame late.
     uint64_t ghostSteps(int li) const { return ghost_[li]; }
+    // World ticks a slot has run since PLAY (the diagnostics, and the test of the one-dear-thing-per-block rule)
+    uint32_t worldTicks(int slot) const { return worlds_[slot].ticks; }
     // The Energy level a world hit's rank must be at or under to sound (worlds::sounds). All ranks until Energy lands (L21, P-chain).
     static constexpr int energyLevel() { return cap::kRanks - 1; }
 
@@ -170,6 +172,7 @@ class Sequencer {
         uint8_t ground = 0;           // the Ground it was started from
         core::Tick lastAt[cap::kWorldChannels] = {};   // where each channel's last hit was placed: a later one QUANTIZE pulls there merges away
         bool placed[cap::kWorldChannels] = {};
+        uint32_t ticks = 0;
         bool waited = false;          // its tick was due in a block another slot's world ran in, and waited for this one
     };
     // Where a slot's next tick falls in samples, kept until the tick or the tick clock's anchors change (clockGen_), so a block with no tick
@@ -187,7 +190,7 @@ class Sequencer {
     void startWorlds();
     void startWorld(int s, int gi, core::Tick at);
     void setLeads(int gi);
-    void runWorlds(uint64_t end, uint32_t nowMs);
+    void runWorlds(uint64_t end, uint32_t nowMs, bool stepped);
     bool due(core::Tick transportTick, uint64_t end, Due& d) const;
     void tickWorld(int s, uint32_t nowMs);
     void placeOf(uint32_t gstep, int& gi, int& ps) const;
