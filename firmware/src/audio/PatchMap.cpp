@@ -55,8 +55,8 @@ ActionMask actionsAt(const cost::Step* ladder, int steps, int level, int part) {
     return m;
 }
 
-void makePatch(const app::Part& part, const app::Lock* locks, int nLocks, ActionMask degraded, Patch& out) {
-    memcpy(out.p, part.pages, sizeof(out.p));
+void makePatch(const sounds::Table& part, const app::Lock* locks, int nLocks, ActionMask degraded, Patch& out) {
+    memcpy(out.p, sounds::pagesOf(part), sizeof(out.p));
     for (int i = 0; i < nLocks; ++i) {
         const int pg = app::lockPage(locks[i].key);
         if (pg < app::kSynthPages && pg != PG_GLOB) out.p[pg][app::lockParam(locks[i].key)] = locks[i].value;

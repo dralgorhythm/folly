@@ -11,13 +11,13 @@ void PlayMode::bindings(Bind b[8]) const {
 }
 
 bool PlayMode::describe(const Bind& bd, int, Cell& c) const {
-    const Lane& ln = p_.lane();
-    const bool smp = p_.isSamplerPart(soundOf(ln));
+    const int ln = p_.ps.sel;
+    const bool smp = p_.isSamplerPart(ln);
     switch (bd.id) {
-        case PlayedBy:
-            c.label.add("PLAYED BY");
-            c.value.add(kPartName[ln.part]).add(smp ? " SAMPLE" : " SYNTH");
-            c.col = kPartHex[soundOf(ln)];
+        case PlayedBy:   // a lane owns its sound (v10): what plays it, CATHODE or the sampler (SHIFT + turn swaps)
+            c.label.add("SOUND");
+            c.value.add(kPartName[ln]).add(smp ? " SAMPLE" : " SYNTH");
+            c.col = kPartHex[ln];
             c.tag.add("SHIFT");
             c.costTag = true;
             return true;
@@ -31,24 +31,21 @@ bool PlayMode::describe(const Bind& bd, int, Cell& c) const {
 }
 
 bool PlayMode::apply(const Bind& bd, int d) {
-    Lane& ln = p_.lane();
     const int sg = signOf(d);
     switch (bd.id) {
         case PlayedBy: {
             if (!p_.ps.shift) {
                 Text t;
-                t.add("HOLD SHIFT AND TURN T3 TO MOVE LANE ").num(p_.ps.sel + 1).add(" TO ANOTHER PART");
+                t.add("HOLD SHIFT AND TURN T3 TO SWAP LANE ").num(p_.ps.sel + 1).add("'S SOUND");
                 p_.say(t.c_str());
                 return true;
             }
-            const int was = ln.part;
-            ln.part = (uint8_t)clampi(ln.part + sg, 0, kSounds - 1);
-            if (ln.part == was) return true;
-            p_.ps.part = ln.part;
+            const bool smp = sg > 0;
+            if (smp == p_.isSamplerPart(p_.ps.sel)) return true;
+            p_.switchEngine(p_.ps.sel, smp);
             p_.toasts().flash(p_.ps.sel, p_.clock().nowMs());
             Text t;
-            t.add("LANE ").num(p_.ps.sel + 1).add(" NOW PLAYS ON PART ").add(kPartName[ln.part])
-                .add(p_.isSamplerPart(soundOf(ln)) ? " (SAMPLER: ITS OWN SAMPLE, NOTES = PITCH)" : " (SYNTH)");
+            t.add("LANE ").num(p_.ps.sel + 1).add(smp ? " NOW PLAYS A SAMPLE (NOTES = PITCH)" : " NOW PLAYS A SYNTH");
             p_.say(t.c_str());
             return true;
         }
@@ -63,8 +60,8 @@ bool PlayMode::apply(const Bind& bd, int d) {
 
 bool PlayMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     switch (bd.id) {
-        case PlayedBy: value = p_.lane().part; lo = 0; hi = kSounds - 1; return true;
-        case PatternSel: value = p_.transport().nextPat >= 0 ? p_.transport().nextPat : p_.transport().pat; lo = 0; hi = kPatterns - 1; return true;
+        case PlayedBy: value = p_.isSamplerPart(p_.ps.sel) ? 1 : 0; lo = 0; hi = 1; return true;
+        case PatternSel: value = p_.transport().nextPat >= 0 ? p_.transport().nextPat : p_.transport().pat; lo = 0; hi = kGrounds - 1; return true;
         default: return false;
     }
 }

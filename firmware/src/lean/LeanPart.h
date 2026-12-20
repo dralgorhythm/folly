@@ -5,6 +5,7 @@
 
 #include "audio/PatchMap.h"
 #include "audio/StealFade.h"
+#include "audio/VoicePool.h"
 #include "core/Capacity.h"
 #include "lean/LeanDsp.h"
 
@@ -61,10 +62,12 @@ struct Params {
 };
 
 void makeParams(const audio::Patch& p, const audio::SharedTables& tables, Params& out);
+uint8_t modelOfFilter(int costFilter);   // the Model makeParams gives a cost::Filter (audio::Patch::f1/f2)
 
-class VoicePool;
+// The voices the synth parts share: audio/VoicePool.h, with the C3 engine lanes as its other clients from the cutover.
+using VoicePool = audio::VoicePool;
 
-class Part {
+class Part final : public audio::VoiceClient {
    public:
     // `pool`: the voices this part shares with the others (the instrument's). Without one the part gets a pool of its own, kMaxVoices deep (the
     // host tools that play one part).
@@ -88,16 +91,22 @@ class Part {
     // Adds `frames` samples (a multiple of kCtl, at most 64) of every sounding voice, times gain, into left/right (not cleared).
     void render(float* left, float* right, int frames, float gain = 1.0f);
 
+    // audio::VoiceClient (the pool, when it steals)
+    Kind voiceKind() const override { return kLean; }
+    bool voiceHeld(const void* voice) const override;
+    void fadeVoice(void* voice, float* l, float* r, int frames) override;
+    void voiceTaken(int slot) override { drop(slot, false); }
+
+   public:
+    struct Voice;   // public for the CATHODE engine row (lean::c3), which holds one per pool slot
    private:
-    friend class VoicePool;
-    struct Voice;
     // A slot holds a pool voice while its note sounds (nullptr: idle). What a voice carries from one note to the next on the same slot (the
     // oscillators' phases: a fresh note does not reset them) stays with the slot, so which pool voice a note gets changes nothing audible.
     struct Residue { uint32_t ph1 = 0, ph2 = 0, phSub = 0; };
     Voice* v_[kMaxVoices] = {};
     Residue res_[kMaxVoices];
     VoicePool* pool_ = nullptr;
-    void drop(int slot);                   // the slot's voice goes back to the pool (its phases stay with the slot)
+    void drop(int slot, bool giveBack = true);   // the slot's voice goes back to the pool (its phases stay with the slot); false: the pool took it
     const nemesis::dsp::Wavetable* shapes_ = nullptr;   // the basic shapes (the sub's sine)
     float sr_ = 44100.0f;
     int cap_ = kMaxVoices;
@@ -105,41 +114,27 @@ class Part {
     float bend_ = 0, wheel_ = 0, pressure_ = 0;   // bend -1..1 (times the patch's BEND RNG), wheel and pressure 0..1
     float lfoPhase_ = 0.0f, lfoRate_ = 1.0f;       // the LFO is free-running and shared by the part's voices
     void renderVoice(Voice& v, float* left, float* right, int frames);
+   public:
+    struct VoiceEnv { float sr, lfoPhase, lfoRate, bend, wheel, pressure, gain; };   // what a voice reads of its part
+    static void renderWith(Voice& v, const VoiceEnv& e, float* left, float* right, int frames);
+    static void startWith(Voice& v, const Params& p, int note, float vel01, float sr, bool fresh, uint32_t order, uint32_t& rng);
+    static void applyWith(Voice& v, const Params& p, float sr);
+   private:
     float gain_ = 1.0f;
     friend struct VoiceAccess;
 };
 
-// The voices the synth parts share (design: one pool, cap::kVoices). A part holds a voice only while it sounds: the voice comes from here at
-// note-on and goes back when its release has faded. The instrument's pool is the first one made on the board, and it sits in DTCM (a voice's
-// state is touched on every sample). Audio interrupt only, like the parts.
-class VoicePool {
-   public:
-    void init(int voices);                 // voices <= cap::kVoices; boot only (the storage is never given back)
-    int size() const { return n_; }
-    int inUse() const;
-    bool fast() const { return fast_; }    // the voices sit in DTCM (the board's first pool)
-    int peak() const { return peak_; }     // the most voices in use at once since init
-    uint32_t steals() const { return steals_; }   // notes that took a sounding voice because none was free
-
-   private:
-    friend class Part;
-    using Voice = Part::Voice;
-    struct Owner { Part* part = nullptr; int8_t slot = -1; uint32_t at = 0; };
-    Voice* acquire(Part* part, int slot);  // the lowest free voice, or nullptr when every voice sounds
-    void give(Voice* v, Part* part, int slot);   // a voice taken from another part (victim()) now plays here
-    void release(Voice* v);
-    void touch(const Voice* v);            // a note started on it: the stamp victim() goes by
-    Voice* victim(const Part* asking, int& ownSlot);   // the voice to take when none is free (see LeanPart.cpp); ownSlot >= 0 when it is the asking part's
-    int index(const Voice* v) const;
-    void fadeOut(Part* from, Voice& v);   // a voice taken from another part fades out there (audio/StealFade.h)
-    audio::StealFades<Part> fades_;
-    Voice* v_[cap::kVoices] = {};
-    Owner own_[cap::kVoices];
-    int n_ = 0;
-    uint32_t stamp_ = 0, steals_ = 0;
-    int peak_ = 0;
-    bool fast_ = false;
-};
+// The CATHODE engine row's view of a voice (engines/Cathode.cpp): a pool slot holding a part's Voice.
+namespace c3 {
+size_t voiceBytes();
+bool sounding(const void* voice);
+bool held(const void* voice);
+uint32_t gen(const void* voice);
+void start(void* voice, const Params& p, uint32_t gen, uint32_t bankGen, int note, float vel01, float sr, uint32_t order, uint32_t& rng);
+void release(void* voice);
+// t: the shared tables (null: none to follow); a voice re-points its banks when their bankGen has moved since it last looked
+void render(void* voice, const Params& p, uint32_t gen, const audio::SharedTables* t, const Part::VoiceEnv& e, float* l, float* r, int n);
+}  // namespace c3
 
 }  // namespace lean
 

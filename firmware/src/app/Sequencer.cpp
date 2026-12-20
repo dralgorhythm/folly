@@ -97,9 +97,8 @@ void Sequencer::dropStarts() {
     count_ = 0;
     for (int i = 0; i < n; ++i) { const Ev e = q_[i]; push(e); }   // rebuild the heap (seq order is kept: push renumbers in order)
     sink_.fxReleaseAll();
-    const Pattern& p = pj_.patterns[tp_.pat];
     for (int li = 0; li < kLanes; ++li)
-        if (isSampler(pj_, p.lanes[li].part) && p.lanes[li].smpParam(PG_SLC, SLC_MODE) == SLICE_SYNC) sink_.sliceCut(p.lanes[li].part, li);
+        if (sliceMode(li) == SLICE_SYNC) sink_.sliceCut(laneSound(li), li);
 }
 
 void Sequencer::deliver(uint64_t end) {
@@ -197,21 +196,22 @@ void Sequencer::step(uint32_t nowMs) {
     const int ps = tp_.pstep;
     tp_.shownStep = (int16_t)ps;
     const int pat = tp_.pat;
-    Pattern& p = pj_.patterns[pat];
     const bool fill = tp_.fill != 0;
     for (int li = 0; li < kLanes; ++li) {
-        const Lane& ln = p.lanes[li];
-        const bool sliced = isSampler(pj_, ln.part) && ln.smpParam(PG_SLC, SLC_MODE) != SLICE_OFF;
-        const bool syncing = sliced && ln.smpParam(PG_SLC, SLC_MODE) == SLICE_SYNC;
-        if (ln.mute || ln.n == 0) {
-            if (syncing) sink_.sliceCut(ln.part, li);
-            else if (ln.mute && ln.n > 0 && trig(ln, ps % ln.n, fill)) probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Muted);
+        const int len = laneLen(li);
+        const int mode = sliceMode(li);
+        const bool sliced = mode != SLICE_OFF;
+        const bool syncing = mode == SLICE_SYNC;
+        const uint8_t part = laneSound(li);
+        if (laneMuted(li) || len == 0) {
+            if (syncing) sink_.sliceCut(part, li);
+            else if (len > 0 && stepPlays(li, ps % len, fill)) probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Muted);
             continue;
         }
-        const int i = ps % ln.n;
-        if (syncing) { syncLane(li, ln, pat, nowMs, i); continue; }
-        if (!trig(ln, i, fill)) continue;
-        const Step& st = ln.st[i];
+        const int i = ps % len;
+        if (syncing) { syncLane(li, nowMs, i); continue; }
+        if (!stepPlays(li, i, fill)) continue;
+        const StepRead st = stepRead(li, i);
         if (st.prob < 100 && !chance(li, core::purpose::Probability, 0, st.prob, 100)) {
             probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Probability);
             continue;
@@ -219,19 +219,19 @@ void Sequencer::step(uint32_t nowMs) {
         int slice = -1;
         uint8_t sliceRev = 0;
         if (sliced) {   // a step plays the slice of its place in the lane, the one it locks, or (RANDOM) any
-            const SliceMap* m = findSlices(pj_, st.lockValue(lockKey(PG_SMP, 0), ln.sample()));
+            const SliceMap* m = findSlices(pj_, stepLockValue(li, i, lockKey(PG_SMP, 0), laneSample(li)));
             if (m) {
-                slice = pickSlice(*m, ln, st, i, li, 0, sliceRev);
+                slice = pickSlice(*m, li, i, i, 0, sliceRev);
                 if (m->s[slice].flags & SLICE_MUTED) { probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Muted); continue; }
             }
         }
         tp_.hitAtMs[li] = nowMs;
-        const bool smp = isSampler(pj_, ln.part);
+        const bool smp = laneSampler(li);
         // one step becomes one or more notes: a single note, a chord (all at once, or strummed), or an arpeggio spread over the step
-        const int base = (smp ? 0 : ln.root) + st.note;   // a sampler lane reads the note as a pitch offset in semitones
+        const int base = (smp ? 0 : laneRoot(li)) + st.note;   // a sampler lane reads the note as a pitch offset in semitones
         int notes[kMaxChordNotes];
         const int nn = chordNotes(base, clampi(st.chord, 0, kChordCount - 1), st.inv, st.spread, notes);
-        const float vel01 = (float)(st.vel * (ln.level / 127.0) / 127.0);
+        const float vel01 = (float)(st.vel * laneLevel(li) / 127.0);
         probe(ProbeKind::Hit, tick, li, kStepOrigin, clampi((int)(vel01 * 127.0f + 0.5f), 1, 127));
         Ev e;
         e.lag = 0;
@@ -241,7 +241,7 @@ void Sequencer::step(uint32_t nowMs) {
         e.rule = OnStep;
         e.start = true;
         e.handle = -1;
-        e.note.part = ln.part;
+        e.note.part = part;
         e.note.pattern = (uint8_t)pat;
         e.note.lane = (uint8_t)li;
         e.note.vel01 = vel01;
@@ -252,15 +252,17 @@ void Sequencer::step(uint32_t nowMs) {
         // the sound locks go with each note; the effects locks (sends, amp) are the step's own: set at its start, let go at its end
         Lock fxl[kLocksPerStep];
         int nf = 0, ns = 0;
-        for (int k = 0; k < st.nLocks && k < kLocksPerStep; ++k) {
-            if (lockIsFx(st.locks[k].key)) fxl[nf++] = st.locks[k];
-            else e.note.locks[ns++] = st.locks[k];
+        Lock all[kLocksPerStep];
+        for (int k = 0, n = stepLocks(li, i, all); k < n; ++k) {
+            const Lock& lk = all[k];
+            if (lockIsFx(lk.key)) fxl[nf++] = lk;
+            else e.note.locks[ns++] = lk;
         }
         e.note.nLocks = (uint8_t)ns;
-        pushFxLocks(li, ln.part, fxl, nf);
+        pushFxLocks(li, part, fxl, nf);
         // a note at `pos` (plus `lagSec`, a strum's), `gate` long; both in musical time, so the tick clock places them, swing and all
         auto emit = [&](core::TickPos pos, double lagSec, int pitch, uint32_t gate) {
-            if (!smp) pitch = scaleNote(pitch, pj_.key, pj_.scale);   // the project scale: synth parts only
+            if (!smp) pitch = scaled(pitch);   // the project scale: synth lanes only
             e.note.pitch = (int8_t)clampi(pitch, smp ? -48 : 0, smp ? 48 : 127);
             e.note.sampler = smp ? 1 : 0;
             e.note.tick = core::tickAt(pos);
@@ -270,19 +272,20 @@ void Sequencer::step(uint32_t nowMs) {
             e.at = timeOf(e);
             push(e);
         };
-        if (ln.arp.mode > 0) {
-            const int count = kArpRates[clampi(ln.arp.rate, 0, kArpRateCount - 1)];
+        const Arp& arp = laneArp(li);
+        if (arp.mode > 0) {
+            const int count = kArpRates[clampi(arp.rate, 0, kArpRateCount - 1)];
             const core::TickPos sub = kPosPerStep / (core::TickPos)count;   // (24 ticks hold every rate: 1 2 3 4 6 8)
             int seq[kMaxArpNotes];
             uint32_t k = 0;
-            arpSeq(notes, nn, ln.arp.mode, clampi(ln.arp.oct, 1, 4), count, [&]() { return draw(li, core::purpose::Arp, k++) / 4294967296.0; }, seq);
-            for (int n = 0; n < count; ++n) emit(at + n * sub, 0.0, seq[n], (uint32_t)(sub * ln.arp.gate / 100));
+            arpSeq(notes, nn, arp.mode, clampi(arp.oct, 1, 4), count, [&]() { return draw(li, core::purpose::Arp, k++) / 4294967296.0; }, seq);
+            for (int n = 0; n < count; ++n) emit(at + n * sub, 0.0, seq[n], (uint32_t)(sub * arp.gate / 100));
         } else {
             for (int k = 0; k < nn; ++k) emit(at, k * st.strum / 1000.0, notes[k], (uint32_t)(kPosPerStep * st.gate / 32));
         }
     }
     tp_.pstep = (uint16_t)(ps + 1);
-    if (tp_.pstep >= patLen(p) && !patternEnd()) ending_ = true;   // a song that stops: let the last step sound, then stop
+    if (tp_.pstep >= groundLen() && !patternEnd()) ending_ = true;   // a song that stops: let the last step sound, then stop
 }
 
 void Sequencer::pushFxLocks(int li, int part, const Lock* locks, int n) {
@@ -311,13 +314,14 @@ void Sequencer::pushFxLocks(int li, int part, const Lock* locks, int n) {
 }
 
 // `d`: which draw of this step on this lane (a sync lane picks for several slices in one step)
-int Sequencer::pickSlice(const SliceMap& m, const Lane& ln, const Step& st, int pos, int li, uint32_t d, uint8_t& rev) {
+// `stepIx`: the step whose locks count; `pos`: the place that picks the slice when none is locked
+int Sequencer::pickSlice(const SliceMap& m, int li, int stepIx, int pos, uint32_t d, uint8_t& rev) {
     using namespace core;
-    const int locked = st.lockValue(lockKey(PG_SLC, SLC_SLICE), ln.smpParam(PG_SLC, SLC_SLICE));
+    const int locked = stepLockValue(li, stepIx, lockKey(PG_SLC, SLC_SLICE), laneSlice(li, SLC_SLICE));
     int k = (locked > 0 ? locked - 1 : pos) % m.count;
-    const int pct = st.lockValue(lockKey(PG_SLC, SLC_RANDOM), ln.smpParam(PG_SLC, SLC_RANDOM));
+    const int pct = stepLockValue(li, stepIx, lockKey(PG_SLC, SLC_RANDOM), laneSlice(li, SLC_RANDOM));
     if (pct > 0 && chance(li, purpose::SliceRandom, d, pct, 127)) k = (int)below(draw(li, purpose::SliceChoice, d), (uint32_t)m.count);
-    const int revPct = st.lockValue(lockKey(PG_SLC, SLC_REVRND), ln.smpParam(PG_SLC, SLC_REVRND));
+    const int revPct = stepLockValue(li, stepIx, lockKey(PG_SLC, SLC_REVRND), laneSlice(li, SLC_REVRND));
     rev = revPct > 0 && chance(li, purpose::SliceRev, d, revPct, 127) ? 1 : 0;
     return k;
 }
@@ -326,10 +330,10 @@ int Sequencer::pickSlice(const SliceMap& m, const Lane& ln, const Step& st, int 
 // The lane's own steps (as on screen) still count: a step's locks reach the slices it holds, a locked slice replaces them, its PROB can drop them.
 static constexpr double kOnTheGrid = 0.05;   // of a step. A slice this early was cut at the zero crossing before its beat: it plays at its own time, but is that beat's
 
-void Sequencer::syncLane(int li, const Lane& ln, int pat, uint32_t nowMs, int laneStep) {
-    const SliceMap* m = findSlices(pj_, ln.sample());
+void Sequencer::syncLane(int li, uint32_t nowMs, int laneStep) {
+    const SliceMap* m = findSlices(pj_, laneSample(li));
     if (!m || !m->frames) return;
-    const int steps = kSliceBeats[clampi(ln.smpParam(PG_SLC, SLC_BEATS), 0, kSliceBeatChoices - 1)] * 4;
+    const int steps = kSliceBeats[clampi(laneSlice(li, SLC_BEATS), 0, kSliceBeatChoices - 1)] * 4;
     const int pos = tp_.gstep % steps;
     const core::Tick tick = core::tickOf((uint32_t)tp_.gstep, 0);
     const core::TickPos stepAt = posOf(tick);
@@ -345,20 +349,24 @@ void Sequencer::syncLane(int li, const Lane& ln, int pat, uint32_t nowMs, int la
     e.handle = -1;
     e.fx = 0;
     e.token = 0;
-    e.note.part = ln.part;
-    e.note.pattern = (uint8_t)pat;
+    e.note.part = laneSound(li);
+    e.note.pattern = tp_.pat;
     e.note.lane = (uint8_t)li;
     e.note.sampler = 1;
-    // `d`: this candidate's draw index in the step. `at` and `len` in steps
-    auto fire = [&](const Step& st, int place, uint32_t d, double at, double len) {
+    // `d`: this candidate's draw index in the step. `at` and `len` in steps. `si`: the lane step that owns it
+    auto fire = [&](int si, int place, uint32_t d, double at, double len) {
         uint8_t rev = 0;
-        const int k = pickSlice(*m, ln, st, place, li, d, rev);
+        const int k = pickSlice(*m, li, si, place, d, rev);
         if (m->s[k].flags & SLICE_MUTED) { probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Muted); return; }
+        const StepRead st = stepRead(li, si);
         e.note.pitch = (int8_t)clampi(st.note, -48, 48);
-        e.note.vel01 = (float)(st.vel * (ln.level / 127.0) / 127.0);
+        e.note.vel01 = (float)(st.vel * laneLevel(li) / 127.0);
         int ns = 0;
-        for (int i = 0; i < st.nLocks && i < kLocksPerStep; ++i)   // (the loop is the lane's: a step cannot play another sample's slices)
-            if (!lockIsFx(st.locks[i].key) && st.locks[i].key != lockKey(PG_SMP, 0)) e.note.locks[ns++] = st.locks[i];
+        Lock all[kLocksPerStep];
+        for (int i = 0, n = stepLocks(li, si, all); i < n; ++i) {   // (the loop is the lane's: a step cannot play another sample's slices)
+            const Lock& lk = all[i];
+            if (!lockIsFx(lk.key) && lk.key != lockKey(PG_SMP, 0)) e.note.locks[ns++] = lk;
+        }
         e.note.nLocks = (uint8_t)ns;
         e.note.slice = (int8_t)k;
         e.note.sliceRev = rev;
@@ -370,21 +378,22 @@ void Sequencer::syncLane(int li, const Lane& ln, int pat, uint32_t nowMs, int la
         probe(ProbeKind::Hit, e.note.tick, li, kStepOrigin, clampi((int)(e.note.vel01 * 127.0f + 0.5f), 1, 127));
         tp_.hitAtMs[li] = nowMs;
     };
-    const Step& now = ln.st[laneStep];
-    const Step& after = ln.st[(laneStep + 1) % ln.n];
+    const int now = laneStep, after = (laneStep + 1) % laneLen(li);
+    const int nowProb = stepRead(li, now).prob;
     const uint8_t sliceKey = lockKey(PG_SLC, SLC_SLICE);
     using core::purpose::Probability;
-    if (now.lockValue(sliceKey, 0) > 0) {
-        if (now.prob >= 100 || chance(li, Probability, 0, now.prob, 100)) fire(now, 0, 0, 0.0, 1.0);
+    if (stepLockValue(li, now, sliceKey, 0) > 0) {
+        if (nowProb >= 100 || chance(li, Probability, 0, nowProb, 100)) fire(now, 0, 0, 0.0, 1.0);
         else probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Probability);
     }
     for (int k = 0; k < m->count; ++k) {
         const double place = (double)m->s[k].start * steps / m->frames;
         const int at = (int)place;
         if (at % steps != pos) continue;
-        const Step& own = (int)(place + kOnTheGrid) > at ? after : now;
-        if (own.lockValue(sliceKey, 0) > 0) continue;   // that step plays its own slice instead
-        if (own.prob < 100 && !chance(li, Probability, (uint32_t)k + 1, own.prob, 100)) {
+        const int own = (int)(place + kOnTheGrid) > at ? after : now;
+        if (stepLockValue(li, own, sliceKey, 0) > 0) continue;   // that step plays its own slice instead
+        const int ownProb = stepRead(li, own).prob;
+        if (ownProb < 100 && !chance(li, Probability, (uint32_t)k + 1, ownProb, 100)) {
             probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Probability);
             continue;
         }
@@ -393,28 +402,14 @@ void Sequencer::syncLane(int li, const Lane& ln, int pat, uint32_t nowMs, int la
     }
     Lock fxl[kLocksPerStep];
     int nf = 0;
-    for (int k = 0; k < now.nLocks && k < kLocksPerStep; ++k) if (lockIsFx(now.locks[k].key)) fxl[nf++] = now.locks[k];
-    pushFxLocks(li, ln.part, fxl, nf);
+    Lock all[kLocksPerStep];
+    for (int k = 0, n = stepLocks(li, now, all); k < n; ++k) if (lockIsFx(all[k].key)) fxl[nf++] = all[k];
+    pushFxLocks(li, laneSound(li), fxl, nf);
 }
 
+// model: the queued Ground takes over on the playing one's wrap. Songs went with the SONG key (design L11; DECK's ROW is their successor).
 bool Sequencer::patternEnd() {
     tp_.pstep = 0;
-    if (tp_.songPlaying) {
-        const Song& so = pj_.songs[tp_.songIdx];
-        int r;
-        if (tp_.jumpTo >= 0) { r = tp_.jumpTo; tp_.jumpTo = -1; }
-        else if (tp_.repLeft > 1) { tp_.repLeft = tp_.repLeft - 1; return true; }
-        else r = tp_.playRow + 1;
-        if (r >= so.nRows) {
-            if (!so.loop || so.nRows == 0) return false;
-            r = 0;
-        }
-        tp_.playRow = (uint8_t)r;
-        tp_.repLeft = so.rows[r].rep;
-        tp_.pat = so.rows[r].pat;
-        tp_.patChanges = tp_.patChanges + 1;
-        return true;
-    }
     if (tp_.nextPat >= 0) {
         tp_.pat = (uint8_t)tp_.nextPat;
         tp_.nextPat = -1;

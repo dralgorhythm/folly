@@ -17,7 +17,6 @@
 #include "app/modes/SaveMode.h"
 #include "app/modes/FxMode.h"
 #include "app/modes/ProjectMode.h"
-#include "app/modes/SongMode.h"
 #include "app/modes/StepMode.h"
 
 using namespace app;
@@ -82,7 +81,6 @@ int main() {
 
     // Every one of these builds from the narrow boundary alone — no Ui.
     PlayMode play(panel);
-    SongMode songm(panel);
     StepMode step(panel);
     MixerMode mix(panel);
     RecordMode rec(panel);
@@ -104,24 +102,15 @@ int main() {
     play.apply(Bind::of(PlayMode::PatternSel), +1);
     ok(panel.patternPicked == 1, "PLAY PATTERN +1 asks Panel::selectPattern(1)");
 
-    // MIXER cycles its four views on its own key, no Ui
-    ok(mix.sub() == 0, "MIXER starts on view 1/4");
-    mix.key(Key::Mixer);
-    ok(mix.sub() == 1, "MIXER key cycles to 2/4");
+    // MIXER is one view since the L11 cut: its own key goes back, no Ui
+    ok(bindAt(mix, 0).bd == BD::PartLevel && bindAt(mix, 7).bd == BD::Master, "MIXER: the sounds' levels and the master");
+    const int backsBefore = panel.backs;
+    ok(mix.key(Key::Mixer) && mix.sub() == 0 && panel.backs == backsBefore + 1, "MIXER key again goes back through Panel::goBack");
 
     // RecordMode reads the panel's real RecordSession (over the fake Recorder): SOURCE is LINE IN by default
     Cell c;
     ok(rec.describe(Bind::of(RecordMode::RecSource), 0, c) && std::string(c.value.c_str()) == "LINE IN", "REC SOURCE reads the session's settings");
 
-    // SONG OK: an empty song does nothing; with a row and nothing playing it drives the panel's PLAY key (not a direct Ui call)
-    pj.songs[tp.songIdx].nRows = 0;
-    panel.keyPressed = false;
-    ok(songm.key(Key::Ok) && !panel.keyPressed, "SONG OK on an empty song presses nothing");
-    pj.songs[tp.songIdx].nRows = 1;
-    pj.songs[tp.songIdx].rows[0].pat = 0;
-    pj.songs[tp.songIdx].rows[0].rep = 1;
-    ok(songm.key(Key::Ok) && panel.keyPressed, "SONG OK with a row presses PLAY through Panel::pressKey");
-    pj.songs[tp.songIdx].nRows = 0;
 
     // The tracker's field knobs all say BF_STEP_EDIT, so their first turn begins the step's edit (StepMode::touch): an unflagged row there would
     // edit an empty step with no undo snapshot
@@ -142,7 +131,7 @@ int main() {
 
     // BROWSE: its knobs, and FILE goes back through the panel
     ok(bindAt(browse, 0).id == BrowseMode::Bank && bindAt(browse, 6).id == BrowseMode::BrowseOk, "BROWSE T1 is BANK, B3 is OK");
-    ok(browse.key(Key::File) && panel.backs == 1, "BROWSE FILE goes back through Panel::goBack");
+    ok(browse.key(Key::File) && panel.backs == backsBefore + 2, "BROWSE FILE goes back through Panel::goBack");
 
     // SAVE: the arrows move the name cursor within the name; L is not its own (the panel goes back)
     ok(save.cursor() == 0, "SAVE starts at the first character");

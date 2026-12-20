@@ -19,19 +19,19 @@ static void ok(bool c, const std::string& m) {
     if (!c) { ++fails; printf("FAIL %s\n", m.c_str()); }
 }
 
-// A scratch project + the view-state a BindCtx needs. nRows > 0 so the SONG rows have a row to turn; arg picks the part for the per-part knobs.
+// A scratch project + the view-state a BindCtx needs: lane 1 of the first Ground, its first step and that step's extras; arg picks the sound for
+// the per-sound knobs.
 struct Scratch {
     std::unique_ptr<Project> pj{new Project};
     RecSettings rec;
-    Scratch() {
-        makeDefaultProject(*pj);
-        pj->songs[0].nRows = 4;
-    }
+    StepEx ex;
+    Scratch() { makeDefaultProject(*pj); }
     BindCtx ctx(int arg = 0) {
-        Lane& ln = pj->patterns[0].lanes[0];
-        return BindCtx{*pj, ln, ln.st[0], pj->songs[0], rec, ln, 0, 0, arg};
+        Ground& g = pj->grounds[0];
+        return BindCtx{*pj, g.lanes[0], stepAt(g, 0, 0), ex, rec, 0, 0, arg};
     }
 };
+static bool sampler(const Project& pj, int s) { return pj.sounds[s].engine == core::unit::Sampler; }
 
 // Read / write the field a row points at, through the row's own Fld tag: the test's independent copy of Bindings.cpp's load/store, so a wrong tag
 // (or a wrong-sized access) shows up as a mismatch here.
@@ -40,6 +40,7 @@ static int readVal(const BindDesc& e, const BindCtx& x) {
     switch (e.type) {
         case Fld::I8: return *(const int8_t*)p;
         case Fld::U16: return *(const uint16_t*)p;
+        case Fld::I16: return *(const int16_t*)p;
         case Fld::Bool: return *(const uint8_t*)p ? 1 : 0;
         default: return *(const uint8_t*)p;
     }
@@ -49,6 +50,7 @@ static void writeVal(const BindDesc& e, const BindCtx& x, int v) {
     switch (e.type) {
         case Fld::I8: *(int8_t*)p = (int8_t)v; break;
         case Fld::U16: *(uint16_t*)p = (uint16_t)v; break;
+        case Fld::I16: *(int16_t*)p = (int16_t)v; break;
         default: *(uint8_t*)p = (uint8_t)v; break;
     }
 }
@@ -194,23 +196,25 @@ static void boolTurn() {
     }
 }
 
-// hiFn: PartVoices' upper limit is the state's, not the row's: a sampler part has 8 voices, a synth 5.
+// hiFn: PartVoices' upper limit is the state's, not the row's: a sampler sound has 8 voices, a synth 5.
 static void hiFnVoices() {
     Scratch s;
     const BindDesc& voices = bindDesc(BD::PartVoices);
     ok(voices.hiFn != nullptr, "PartVoices has a state-dependent limit");
 
-    // part 0 is a synth in the default project: 5.
+    // sound 0 is a synth in the default project: 5.
     BindCtx synth = s.ctx(0);
-    ok(!isSampler(*s.pj, 0), "part 0 is a synth");
+    ok(!sampler(*s.pj, 0), "sound 0 is a synth");
     ok(bindHi(voices, synth) == 5, "a synth part's limit is 5");
     writeVal(voices, synth, 5);
     bindApply(voices, synth, +1);
     ok(readVal(voices, synth) == 5, "a synth part holds at 5 voices");
 
-    // part 2 is the sampler: 8.
-    BindCtx smp = s.ctx(2);
-    ok(isSampler(*s.pj, 2), "part 2 is the sampler");
+    // the first sampler sound: 8.
+    int si = 0;
+    while (si < kSounds - 1 && !sampler(*s.pj, si)) ++si;
+    BindCtx smp = s.ctx(si);
+    ok(sampler(*s.pj, si), "the default project has a sampler sound");
     ok(bindHi(voices, smp) == 8, "a sampler part's limit is 8");
     writeVal(voices, smp, 7);
     bindApply(voices, smp, +1);
@@ -219,17 +223,20 @@ static void hiFnVoices() {
     ok(readVal(voices, smp) == 8, "and holds at 8");
 }
 
-// The SONG rows turn nothing on an empty song (ref returns null): bindApply must do nothing, not dereference it.
-static void emptySong() {
+// The two level rows turn the sound's COLOUR LEVEL (0.1 dB): half a dB a detent, -60 dB (off) to +6 dB, and both reach the same number.
+static void levelInColour() {
     Scratch s;
-    s.pj->songs[0].nRows = 0;
-    BindCtx x = s.ctx();
-    for (BD bd : {BD::SongPat, BD::SongRep}) {
-        const BindDesc& e = bindDesc(bd);
-        ok(e.ref(x) == nullptr, "a SONG row turns nothing on an empty song");
-        bindApply(e, x, +1);   // must be a no-op, not a crash
-    }
-    ok(true, "bindApply on an empty song is a safe no-op");
+    BindCtx x = s.ctx(0);
+    const BindDesc& lane = bindDesc(BD::LaneLevel);
+    const BindDesc& mix = bindDesc(BD::PartLevel);
+    ok(lane.type == Fld::I16 && lane.ref(x) == mix.ref(x), "LANE and MIXER level are the sound's COLOUR LEVEL");
+    writeVal(lane, x, 0);
+    bindApply(lane, x, -3);
+    ok(readVal(lane, x) == -15, "three detents down is -1.5 dB");
+    writeVal(lane, x, -600);
+    Cell c;
+    bindDescribe(lane, x, c);
+    ok(std::string(c.value.c_str()) == "OFF", "the floor shows OFF");
 }
 
 int main() {
@@ -239,7 +246,7 @@ int main() {
     wrap();
     boolTurn();
     hiFnVoices();
-    emptySong();
+    levelInColour();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

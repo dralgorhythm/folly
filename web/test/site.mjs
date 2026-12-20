@@ -94,17 +94,17 @@ async function knobStops() {
   ok(await bpmNow() === before + 2, "one notch of a mouse's wheel is one step: " + (before + 1) + " to " + await bpmNow());
   // a key takes the arrow keys back: they are the panel's UP and DOWN again
   await click('[aria-label="STOP"]');
-  const lane = await ev(`window.__st[2]`);
+  const lane = await ev(`window.__st[${WS.lane}]`);
   await call("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40 });
   await call("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40 });
-  await until(`window.__st[2] !== ${lane}`, 3000, "the arrow keys to be the panel's again after a key was pressed");
+  await until(`window.__st[${WS.lane}] !== ${lane}`, 3000, "the arrow keys to be the panel's again after a key was pressed");
 }
 // a list of a few values: a drag goes to the nearest of them, and does not flip between two as the pointer moves
 async function knobLists() {
-  const mode = () => ev(`window.__st[48]`);
+  const mode = () => ev(`window.__st[${WS.knob[0]}]`);
   await click('[aria-label="layer 10"]');
   await click('[aria-label="OSC 2"]');
-  await until(`window.__st[3] === 12`, 3000, "the SLICE page");
+  await until(`window.__st[${WS.page}] === 12`, 3000, "the SLICE page");
   await drag('[title="T1"]', -20);
   ok(await mode() === 0, "a short drag on a list of three stays: " + await mode());
   await drag('[title="T1"]', -60);
@@ -220,7 +220,9 @@ async function plateIntact(name) {
   ok(await ev(`(() => { const w = document.querySelector("#panelWrap"); return w.scrollWidth <= w.clientWidth; })()`), name + ": the panel fits, with nothing to scroll sideways");
 }
 async function frames() { await until("typeof Nemesis !== 'undefined' && Nemesis.ready && !!Nemesis.worker", 20000, "the engine"); await ev(`(window.__st = null, Nemesis.worker.addEventListener("message", (e) => { if (e.data.ev === "frame") window.__st = e.data.state; }), 1)`); await until("window.__st !== null", 8000, "the first frame"); }
-const PLAYING = 4, BPM = 30;
+// where each wb_state value sits, by its name in web/src/WebState.def (web-state.js's reader run over the indices), so no number here goes stale
+const WS = new Function(fs.readFileSync(path.join(root, "web/www/web-state.js"), "utf8") + "; return readState([...Array(STATE).keys()]);")();
+const PLAYING = WS.playing, BPM = WS.bpm;
 const LESSON_TITLES = ["First sound", "Lanes and parts", "Your first beat", "Choosing sounds", "Shaping a sound", "Melody", "P-locks", "Tracker", "Slices", "Sample loops", "Recording", "Effects", "Mixing and CPU", "Patterns and songs", "Projects", "Exporting"];
 async function onlinePage() {
   await viewport(1400, 950);
@@ -228,7 +230,7 @@ async function onlinePage() {
   await common("online");
   ok(await count("#demo, #sky") === 0 && await ev(`getComputedStyle(document.querySelector("body")).animationName`) === "none", "online: nothing moves behind the panel");
   await frames();
-  ok(await ev(`[window.__st[20], window.__st[21], window.__st[22]].every((v) => v === -1)`), "online: it boots as the hardware does, with no preset forced onto a part");
+  ok(await ev(`[${WS.preset}].every((i) => window.__st[i] === -1)`), "online: it boots as the hardware does, with no preset forced onto a sound");
   await shot("online_laptop");
   await click("#start");
   await until("Nemesis.started", 6000, "the audio to start");
@@ -260,7 +262,7 @@ async function trackerKeys() {
   const tap = async (k, code, vk) => { await key("keyDown", k, code, vk); await key("keyUp", k, code, vk); await sleep(60); };
   const letter = (c) => tap(c, "Key" + c.toUpperCase(), c.toUpperCase().charCodeAt(0));
   const st = (i) => ev(`window.__st[${i}]`);
-  const ROW = 65, POPOVER = 66, NOTE = 39, VIEW = 43, CURSOR = 10, STEPS = 13, LANE = 2;
+  const ROW = WS.row, POPOVER = WS.popover, NOTE = WS.note, VIEW = WS.stepView, CURSOR = WS.cursor, STEPS = WS.steps, LANE = WS.lane;
   await click('[aria-label="LANE"]');
   await click('[aria-label="layer 3"]');
   await click('[aria-label="STEP"]');
@@ -314,7 +316,7 @@ async function trackerKeys() {
   const steps = await st(STEPS), cursor = await st(CURSOR);
   ok(!!((steps >>> cursor) & 1), "tracker: the step typed on is on");
   await key("keyDown", "l", "KeyL", 76); await key("keyUp", "l", "KeyL", 76);
-  await until(`window.__st[0] === 0`, 3000, "L to leave");
+  await until(`window.__st[${WS.mode}] === 0`, 3000, "L to leave");
   ok(problems.length === 0, "tracker keys: the console is clean: " + problems.join(" | "));
 }
 
@@ -326,7 +328,7 @@ async function exportPanel() {
   await click("#start");
   await until("Nemesis.started", 6000, "the audio to start");
   for (let i = 0; i < 3; ++i) { await click(plateSel("PROJECT")); await sleep(150); }
-  await until(`window.__st[80] === 2`, 3000, "PROJECT's third view");
+  await until(`window.__st[${WS.projSub}] === 2`, 3000, "PROJECT's third view");
   const made = async (name, n, press = true) => {
     const was = await ev(`Nemesis.exports.length`);
     if (press) await click(plateSel("OK"));
@@ -336,7 +338,7 @@ async function exportPanel() {
   const wav = await made("a song to a WAV", 1);
   ok(wav[0].name === "Song 1.wav" && wav[0].size > 500000, "export: a WAV comes to the browser: " + JSON.stringify(wav));
   await wheel(plateSel("B2"), -30); await sleep(200);
-  ok(await ev(`window.__st[82]`) === 1, "export: B2 goes to STEMS");
+  ok(await ev(`window.__st[${WS.exportKind}]`) === 1, "export: B2 goes to STEMS");
   const stems = await made("stems", 3);
   ok(stems.length >= 3 && stems.every((f) => /^Song 1 lane \d\d /.test(f.name) && f.name.endsWith(".wav") && f.size > 44), "export: a stem for each lane: " + stems.map((f) => f.name).join(", "));
   await wheel(plateSel("B2"), -30); await sleep(200);
@@ -545,7 +547,7 @@ async function lessonByHand(i, how) {
   await click(`#lesson ol li:nth-child(${i + 1}) button`);
   await until(`!!document.querySelector("#go")`, 15000, name + " to open");
   const project = await ev(`JSON.parse(JSON.stringify(LESSONS[${i}].project || null))`);
-  if (title === "Slices") ok(await ev(`Learn.state().sample === 11 && Learn.state().lane === 9 && Learn.state().length === 8 && Learn.state().hits === 1 && Learn.state().mode === 0 && Learn.state().part === 2`), name + ": its project: lane 10, FX Sweep, eight steps, one hit: " + JSON.stringify(await ev(`Learn.state()`)));
+  if (title === "Slices") ok(await ev(`Learn.state().sample === 11 && Learn.state().lane === 9 && Learn.state().length === 8 && Learn.state().hits === 1 && Learn.state().mode === 0 && Learn.state().laneSampler === 1`), name + ": its project: lane 10, FX Sweep, eight steps, one hit: " + JSON.stringify(await ev(`Learn.state()`)));
   if (title === "Sample loops") ok(await ev(`Learn.state().sample === 9 && Learn.state().lane === 9 && Learn.state().hits === 4 && Learn.state().mode === 0`), name + ": its project: lane 10, Tom Low, on every beat: " + JSON.stringify(await ev(`Learn.state()`)));
   if (title === "Recording") ok(await ev(`Learn.state().lane === 9 && Learn.state().hits === 1 && Learn.state().laneSampler === 1 && Learn.state().mode === 0`), name + ": its project: lane 10, on the sampler, one hit a bar: " + JSON.stringify(await ev(`Learn.state()`)));
   ok(!!project === (title === "Slices" || title === "Sample loops" || title === "Recording"), name + ": a starting project where it needs one");

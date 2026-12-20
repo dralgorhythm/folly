@@ -3,6 +3,7 @@
 #include "app/Looper.h"
 #include "app/Slicer.h"
 #include "app/Panel.h"
+#include "audio/Sounds.h"
 #include "app/WaveLib.h"
 
 namespace app {
@@ -54,12 +55,12 @@ bool SoundMode::describe(const Bind& bd, int, Cell& c) const {
         case B::Param: {
             const Project& pj = p_.project();
             const int page = p_.ps.page;
-            const bool smp = p_.isSamplerPart(p_.ps.part);
+            const bool smp = p_.isSamplerPart(p_.curSound());
             const ParamDef& p = pageDef(page).p[arg];
-            Step* lk = p_.lockStep();
-            const uint8_t key = lockKey(page, arg);
-            const bool locked = lk && lk->hasLock(key);
-            const int val = locked ? lk->lockValue(key, 0) : p_.pageValue(page, arg);
+            const bool lk = p_.lockPos() >= 0;
+            const int key = p_.lockKeyFor(page, arg);
+            const bool locked = p_.lockHas(key);
+            const int val = p_.shownValue(page, arg);
             const int lo = p_.paramMin(page, arg), hi = p_.paramMax(page, arg);
             c.label.add(p.name);
             formatParam(c.value, page, arg, val, &lib);
@@ -81,20 +82,20 @@ bool SoundMode::describe(const Bind& bd, int, Cell& c) const {
             }
             if (page == PG_MOD && (arg == 0 || arg == 2 || arg == 3) && p_.shownValue(PG_MOD, 1) == 0) c.idle = true;   // the LFO has no depth: its rate, destination and shape do nothing
             if (page == PG_LOOP) {
-                const Lane& ll = p_.pattern().lanes[p_.curLaneIndex()];
+                const int li = p_.curLaneIndex();
                 if (arg == LP_XFADE) {
                     uint32_t ls = 0, le = 0;
                     double fade = 0, lap = 0;
-                    const int ss = ll.sample();
+                    const int ss = p_.laneSample(li);
                     c.value.clear();
                     if (val == 0) c.value.add("OFF");
-                    else if (ll.smpParam(PG_LOOP, LP_UNIT) == LOOP_PCT) c.value.fixed(val / 127.0 * 50.0, 1).ch('%');
+                    else if (p_.soundValue(li, PG_LOOP, LP_UNIT) == LOOP_PCT) c.value.fixed(val / 127.0 * 50.0, 1).ch('%');
                     else if (p_.shownLoop(ls, le, fade, lap, val, ss) && lib.items[ss].rate) c.value.fixed(fade * 1000.0 / lib.items[ss].rate, 1).add(" ms");   // (at most half the loop)
                     else c.value.fixed(kLoopFadeMaxMs * (val / 127.0) * (val / 127.0), 1).add(" ms");
                 }
-                if (ll.smpParam(PG_SMP, 3) != 2 || ll.smpParam(PG_SLC, SLC_MODE) == SLICE_SYNC) c.idle = true;   // only a looping sample has a loop
-                if ((arg == LP_SFINE || arg == LP_EFINE) && ll.smpParam(PG_LOOP, LP_AUTO) != AUTO_OFF) c.idle = true;
-                if (arg == LP_SEARCH && ll.smpParam(PG_LOOP, LP_AUTO) == AUTO_OFF) c.idle = true;
+                if (p_.soundValue(li, PG_SMP, 3) != 2 || p_.soundValue(li, PG_SLC, SLC_MODE) == SLICE_SYNC) c.idle = true;   // only a looping sample has a loop
+                if ((arg == LP_SFINE || arg == LP_EFINE) && p_.soundValue(li, PG_LOOP, LP_AUTO) != AUTO_OFF) c.idle = true;
+                if (arg == LP_SEARCH && p_.soundValue(li, PG_LOOP, LP_AUTO) == AUTO_OFF) c.idle = true;
             }
             if (p.unit == Unit::MidiCh) {   // the lanes have the channels now (PROJECT, view 2); the part's own is kept in the file, unused
                 c.value.clear();
@@ -104,9 +105,9 @@ bool SoundMode::describe(const Bind& bd, int, Cell& c) const {
                 return true;
             }
             if (!smp) {
-                if ((page == PG_FLT1 || page == PG_FLT2) && arg == 0 && !locked && menuHeavy(val) && (page == PG_FLT1 || descOf(pj, p_.ps.part).f2On))
+                if ((page == PG_FLT1 || page == PG_FLT2) && arg == 0 && !locked && menuHeavy(val) && (page == PG_FLT1 || descOf(pj, p_.curSound()).f2On))
                     c.tag.add("HEAVY ");
-                if (!lk) costBadge(c.tag, pj, p_.ps.part, page, arg);
+                if (!lk) costBadge(c.tag, pj, p_.curSound(), page, arg);
                 c.costTag = !c.tag.empty();
             }
             return true;
@@ -164,15 +165,16 @@ bool SoundMode::apply(const Bind& bd, int d) {
         case B::Param: {
             Project& pj = p_.project();
             const int page = p_.ps.page;
-            const int part = p_.ps.part;
+            const int part = p_.curSound();
             const ParamDef& p = pageDef(page).p[arg];
             if (p.unit == Unit::Sample) { p_.pickTurn(p_.pickFor(Panel::PickPage), sg); return true; }
             const int lo = p_.paramMin(page, arg), hi = p_.paramMax(page, arg);
             if (hi == lo || (p.name[0] == '-' && p.name[1] == 0)) return true;
             // fine-vs-coarse as the field table's BF_FINE: a list, a sample or a short range turns one step each way, else a detent each (stepClamp)
             const uint16_t flags = (p.list || p.unit == Unit::Sample || hi - lo <= 24) ? 0 : BF_FINE;
-            Step* lk = p_.lockStep();
-            const uint8_t key = lockKey(page, arg);
+            const int pos = p_.lockPos();
+            const bool lk = pos >= 0;
+            const int key = p_.lockKeyFor(page, arg);
             if (p.unit == Unit::Wave && !lk) {   // WAVE walks through the basic waves, then the banks the card has (a bank's file is loaded when it is picked)
                 int16_t& v = p_.pageValue(page, arg);
                 int nv = v;
@@ -183,29 +185,35 @@ bool SoundMode::apply(const Bind& bd, int d) {
             }
             if (lk) {
                 const bool lockable = !(page == PG_GLOB || p.unit == Unit::Wave || (p.name[0] == '-' && p.name[1] == 0) || (page == PG_SLC && arg != SLC_SLICE && arg != SLC_RANDOM && arg != SLC_REVRND) || (page == PG_LOOP && arg != LP_XFADE));
-                if (!lockable) { p_.say("NOT LOCKABLE"); return true; }
-                const int val = lk->lockValue(key, p_.pageValue(page, arg));
+                if (!lockable || key < 0) { p_.say("NOT LOCKABLE"); return true; }
+                const int val = p_.shownValue(page, arg);
                 int nv = stepClamp(val, d, lo, hi, flags, 1);
                 if (!p_.isSamplerPart(part)) {
                     Text t;
-                    nv = lockedValue(pj, part, key, nv, *lk, t);
+                    Lock locks[kLocksPerStep];
+                    const int n = p_.engineLocks(pos, locks);
+                    nv = lockedValue(pj, part, (uint8_t)key, nv, locks, n, t);
                     if (!t.empty()) p_.say(t.c_str());
                 }
-                if (!lk->setLock(key, (int16_t)nv)) p_.say("A STEP HOLDS 8 LOCKS");
+                bool ok;
+                {
+                    const AudioHold hold(p_.engine());   // (the pool shifts under the sequencer)
+                    ok = setLock(p_.pattern(), pos, (uint8_t)key, Panel::toLock(key, nv));
+                }
+                if (!ok) p_.say(Panel::lockRefusal(p_.pattern(), pos));
                 p_.ps.markLockEdited();
             } else {
                 int16_t& v = p_.pageValue(page, arg);
                 const int before = v;
                 v = (int16_t)stepClamp(v, d, lo, hi, flags, 1);
-                if (page == PG_GLOB && arg == 4) for (Part& q : pj.parts) q.pages[PG_GLOB][4] = v;   // (the project's, shown on every part)
+                if (page == PG_GLOB && arg == 4) for (Sound& q : pj.sounds) audio::sounds::pagesOf(q)[PG_GLOB][4] = v;   // (the project's, shown on every sound)
                 if (page == PG_SMP || page == PG_LOOP) p_.loopKnobAt_ = p_.clock().nowMs();
                 if (page == PG_LOOP && arg == LP_AUTO && v != before && v != AUTO_OFF)   // a search measures how alike the ends are: the fade made to use that
-                    p_.pattern().lanes[p_.curLaneIndex()].smpParam(PG_LOOP, LP_CURVE) = CURVE_MATCH;
-                if (page == PG_SLC && (arg == SLC_SENS || arg == SLC_GRID)) { p_.sliceCutFor_ = p_.pattern().lanes[p_.curLaneIndex()].sample(); p_.sliceCutAt_ = p_.clock().nowMs(); }
+                    p_.pageValue(PG_LOOP, LP_CURVE) = CURVE_MATCH;
+                if (page == PG_SLC && (arg == SLC_SENS || arg == SLC_GRID)) { p_.sliceCutFor_ = p_.laneSample(p_.curLaneIndex()); p_.sliceCutAt_ = p_.clock().nowMs(); }
                 if (page == PG_SLC && arg == SLC_MODE) {
-                    Lane& sl = p_.pattern().lanes[p_.curLaneIndex()];
-                    const int si = sl.sample();
-                    if (si >= 0 && si < p_.samples().count && v != SLICE_OFF && before == SLICE_OFF) sl.smpParam(PG_SLC, SLC_BEATS) = (int16_t)guessBeats(p_.samples().items[si].length, p_.samples().items[si].rate, pj.bpm);   // turned on: how long is this loop?
+                    const int si = p_.laneSample(p_.curLaneIndex());
+                    if (si >= 0 && si < p_.samples().count && v != SLICE_OFF && before == SLICE_OFF) p_.pageValue(PG_SLC, SLC_BEATS) = (int16_t)guessBeats(p_.samples().items[si].length, p_.samples().items[si].rate, pj.bpm);   // turned on: how long is this loop?
                     p_.refreshSlices();
                 }
                 if (!p_.isSamplerPart(part) && (page == PG_FLT1 || page == PG_FLT2) && (arg == 0 || (page == PG_FLT2 && arg == 5))) {
@@ -252,11 +260,9 @@ float SoundMode::bar(const Bind& bd) const {
             const ParamDef& p = pageDef(page).p[arg];
             if (p.unit == Unit::Sample) return p_.browser().bar(p_.pickFor(Panel::PickPage));   // the folder knob's place
             if (p.unit == Unit::MidiCh) return 0.0f;                                           // held in the lanes now (PROJECT), read-only here
-            const bool smp = p_.isSamplerPart(p_.ps.part);
+            const bool smp = p_.isSamplerPart(p_.curSound());
             if (!smp && (page == PG_OSC1 || page == PG_OSC2) && arg == 2 && waveIsBank(p_.pageValue(page, 0))) return 0.0f;   // a wavetable's PD AMT does nothing
-            Step* lk = p_.lockStep();
-            const uint8_t key = lockKey(page, arg);
-            const int val = (lk && lk->hasLock(key)) ? lk->lockValue(key, 0) : p_.pageValue(page, arg);
+            const int val = p_.shownValue(page, arg);
             const int lo = p_.paramMin(page, arg), hi = p_.paramMax(page, arg);
             return hi > lo ? (float)(val - lo) / (float)(hi - lo) : 0.0f;
         }

@@ -1,7 +1,9 @@
 #include "app/CostBridge.h"
 #include "app/WaveLib.h"
+#include "audio/Sounds.h"
 
 namespace app {
+namespace snd = audio::sounds;
 static_assert(kSounds + 1 <= cost::kMaxRows, "the degrade ladder has a row per sound and one for the shared effects");
 
 using cost::Filter;
@@ -24,9 +26,14 @@ int menuOf(Filter f) {
     return 4;
 }
 
-cost::VoiceDesc descOf(const Project& pj, int part, const Step* step) {
-    const Part& p = pj.parts[part];
-    auto g = [&](int page, int i) -> int { return step ? step->lockValue(lockKey(page, i), p.pages[page][i]) : p.pages[page][i]; };
+cost::VoiceDesc descOf(const Project& pj, int part, const Lock* locks, int nLocks) { return descOfPages(snd::synthPages(pj, part), locks, nLocks); }
+
+cost::VoiceDesc descOfPages(const snd::Pages* pg, const Lock* locks, int nLocks) {
+    auto g = [&](int page, int i) -> int {
+        const uint8_t key = lockKey(page, i);
+        for (int k = 0; k < nLocks; ++k) if (locks[k].key == key) return locks[k].value;
+        return pg[page][i];
+    };
     const int u = g(PG_SUB, 4);
     cost::VoiceDesc d;
 #if DBOY_COST_LEAN
@@ -74,19 +81,19 @@ cost::VoiceDesc descOf(const Project& pj, int part, const Step* step) {
 
 cost::PartDesc partDesc(const Project& pj, int part, uint8_t priorityOverride) {
     cost::PartDesc d;
-    const bool smp = isSampler(pj, part);
+    const bool smp = snd::sampler(pj, part);
     if (smp) {
         // NO_DESC: one audible slot, nothing else (the sampler's cost is its voice count)
         d.voice = cost::VoiceDesc();
     } else {
         d.voice = descOf(pj, part);
     }
-    d.voices = pj.parts[part].voices;
-    d.priority = priorityOverride != 0xFF ? priorityOverride : pj.parts[part].priority;
+    d.voices = (uint8_t)snd::voices(pj, part);
+    d.priority = priorityOverride != 0xFF ? priorityOverride : (uint8_t)snd::priority(pj, part);
     d.sampler = smp;
     // Amps run in cap::kAmpSlots shared slots (FxSection::bindAmps): only a part holding one is costed, and one waiting for a slot plays dry.
     // A part keeps its slot while an amp turned off fades out (a few ms through its model): costed as CLEAN, the lightest model, until then.
-    d.amp = (pj.ampHeld >> part) & 1 ? (uint8_t)clampi(pj.fx.amp[part][0], 1, 4) : 0;
+    d.amp = (snd::ampHeld(pj) >> part) & 1 ? (uint8_t)clampi(snd::ampModel(pj, part), 1, 4) : 0;
     return d;
 }
 
@@ -109,23 +116,22 @@ cost::PartDesc fxDesc(const Project& pj) {
     d.fxBus = true;
     d.voices = 0;
     d.priority = 0;
-    d.fx = fxMaskOf(pj.fx, pj.partsIdle);
+    d.fx = fxMaskOf(pj.fx, snd::idle(pj));
     return d;
 }
 
 float partCost(const Project& pj, int part) { return cost::partCost(partDesc(pj, part), kFwCost); }
 
 int fitVoicesToBudget(Project& pj, int part) {
-    Part& p = pj.parts[part];
-    while (p.voices > 1 && partCost(pj, part) + fxCostOf(pj) > (float)kVoiceBudget) --p.voices;
-    return p.voices;
+    while (snd::voices(pj, part) > 1 && partCost(pj, part) + fxCostOf(pj) > (float)kVoiceBudget) snd::setVoices(pj, part, snd::voices(pj, part) - 1);
+    return snd::voices(pj, part);
 }
 
 float fxCostOf(const Project& pj) { return cost::partCost(fxDesc(pj), kFwCost); }
 
 float voiceTotal(const Project& pj) {
     float t = fxCostOf(pj);
-    for (int i = 0; i < kSounds; ++i) if (!isIdlePart(pj, i)) t += partCost(pj, i);
+    for (int i = 0; i < kSounds; ++i) if (!snd::idleSound(pj, i)) t += partCost(pj, i);
     return t;
 }
 
@@ -133,7 +139,7 @@ void buildLadder(const Project& pj, Ladder& out) {
     cost::PartDesc parts[kSounds + 1];
     for (int i = 0; i < kSounds; ++i) {
         parts[i] = partDesc(pj, i);
-        if (isIdlePart(pj, i)) { parts[i].voices = 1; parts[i].sampler = true; parts[i].amp = 0; }   // nothing to give up on it
+        if (snd::idleSound(pj, i)) { parts[i].voices = 1; parts[i].sampler = true; parts[i].amp = 0; }   // nothing to give up on it
     }
     parts[kSounds] = fxDesc(pj);   // the shared effects: the ladder's last "part"
     out.count = cost::buildLadder(parts, kSounds + 1, kFwCost, out.steps, cost::kMaxSteps);
@@ -145,7 +151,7 @@ cost::PartDesc degradedPart(const Project& pj, int part, const Ladder& l, int le
 
 float effTotal(const Project& pj, const Ladder& l, int level) {
     float t = 0;
-    for (int i = 0; i <= kSounds; ++i) if (i == kSounds || !isIdlePart(pj, i)) t += cost::partCost(degradedPart(pj, i, l, level), kFwCost);
+    for (int i = 0; i <= kSounds; ++i) if (i == kSounds || !snd::idleSound(pj, i)) t += cost::partCost(degradedPart(pj, i, l, level), kFwCost);
     return t;
 }
 
@@ -156,7 +162,7 @@ void describeStep(Text& out, const cost::Step& s) {
 bool menuHeavy(int menu) { return cost::isHeavy(modelFilter(menu)); }
 
 void costBadge(Str<16>& out, const Project& pj, int part, int page, int param) {
-    if (isSampler(pj, part)) return;
+    if (snd::sampler(pj, part)) return;
     const cost::VoiceDesc d = descOf(pj, part);
     cost::VoiceDesc t = d;
     const int key = page * 8 + param;
@@ -194,7 +200,7 @@ void costBadge(Str<16>& out, const Project& pj, int part, int page, int param) {
 }
 
 bool enforceHeavy(Project& pj, int part, int page, int param, Text& toast) {
-    int16_t(&pg)[kSynthPages][kParamsPerPage] = pj.parts[part].pages;
+    snd::Pages* pg = snd::synthPages(pj, part);
     const cost::VoiceDesc d = descOf(pj, part);
     if (cost::heavyRuleOk(d)) return false;
     toast.clear();
@@ -209,11 +215,13 @@ bool enforceHeavy(Project& pj, int part, int page, int param, Text& toast) {
     return true;
 }
 
-int lockedValue(const Project& pj, int part, uint8_t key, int value, const Step& step, Text& toast) {
+int lockedValue(const Project& pj, int part, uint8_t key, int value, const Lock* locks, int nLocks, Text& toast) {
     if (key != lockKey(PG_FLT1, 0) && key != lockKey(PG_FLT2, 0) && key != lockKey(PG_FLT2, 5)) return value;
-    Step t = step;
-    if (!t.setLock(key, (int16_t)value)) return value;
-    if (cost::heavyRuleOk(descOf(pj, part, &t))) return value;
+    Lock t[kLocksPerStep + 1];
+    int n = 0;
+    for (int k = 0; k < nLocks && n < kLocksPerStep; ++k) if (locks[k].key != key) t[n++] = locks[k];
+    t[n++] = Lock{key, 0, (int16_t)value};
+    if (cost::heavyRuleOk(descOf(pj, part, t, n))) return value;
     toast.clear();
     if (key == lockKey(PG_FLT2, 5)) { toast.add("ONE HEAVY FILTER PER LANE: LOCK STAYS OFF"); return 0; }
     const int fb = menuOf(cost::lightFallback(modelFilter(value)));

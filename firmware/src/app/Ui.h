@@ -15,7 +15,6 @@
 #include "app/modes/ProjectMode.h"
 #include "app/modes/RecordMode.h"
 #include "app/modes/SaveMode.h"
-#include "app/modes/SongMode.h"
 #include "app/modes/SoundMode.h"
 #include "app/modes/StepMode.h"
 
@@ -23,7 +22,7 @@
 // pressKey(), layerDown()/layerUp() and their helpers; the toasts say the same words. It edits the Project in place and talks to the
 // sequencer through Transport. Main loop only.
 //
-// Ui is the shell: it owns the active mode and the ten mode controllers (modes/), and it IS-A Panel — the boundary each controller is built over
+// Ui is the shell: it owns the active mode and the nine mode controllers (modes/), and it IS-A Panel — the boundary each controller is built over
 // (app/Panel.h). The shared mutable state (cursor, sel, part, page, SHIFT, the lock, the held key), the Project/Transport, the collaborators and the
 // roles all live on the Panel base; Ui adds the mode controllers, the cost ladder and the main-loop bookkeeping, and implements the handful of
 // whole-panel operations a controller asks for (setMode, goBack, loadSlot, ...). The controllers are no longer friends (GitHub issue #33).
@@ -33,12 +32,12 @@ class Ui : public Panel {
    public:
     Ui(Project& pj, Transport& tp, const SampleLib& lib, Services& sv)
         : Panel(pj, tp, lib, sv),
-          playMode_(*this), songMode_(*this), projectMode_(*this), stepMode_(*this), soundMode_(*this),
+          playMode_(*this), projectMode_(*this), stepMode_(*this), soundMode_(*this),
           mixerMode_(*this), browseMode_(*this), saveMode_(*this), fxMode_(*this), recordMode_(*this) { syncLoaded(); }
 
     // ---- input (main loop)
     // For the debug hook (board/DebugHook.h): put `part` on screen, find preset `id` in the BROWSE list and load it, as OK does. False if there is
-    // no such synth part or preset.
+    // no such synth part, no lane plays it, or no such preset.
     bool debugLoadPreset(int part, int id);
     // For the debug hook: set a synth part's VOICES directly (the MIXER knob's setting), 1..8.
     void debugSetVoices(int part, int n);
@@ -58,7 +57,7 @@ class Ui : public Panel {
     Mode mode() const { return ps.mode; }
     int page() const { return ps.page; }
     int sel() const { return ps.sel; }
-    int part() const { return ps.part; }
+    int part() const { return curSound(); }   // the selected lane's sound
     int stepPage() const { return ps.stepPage; }
     int cursor() const { return ps.cursor; }
     int stepSub() const { return stepMode_.sub(); }
@@ -68,7 +67,7 @@ class Ui : public Panel {
     bool popover() const { return stepMode_.popover() && tracker(); }
     int trackerStop() const { return stepMode_.stop(); }              // the last move would have left +-24 semitones: +1 above, -1 below, else 0
     int trackerNote() const { return stepMode_.note(); }              // the cursor's note, or the one an empty step would get
-    bool inScale() const { return stepMode_.scale() && pj_.scale > 0 && !isSamplerPart(lane().part); }
+    bool inScale() const { return stepMode_.scale() && pj_.scale > 0 && !isSamplerPart(ps.sel); }
     void trackerSample(Text& name, Text& folder, bool& pending) const { stepMode_.sample(name, folder, pending); }   // a sampler lane's popover: the sample of the cursor's step
     int sliceSel() const { return soundMode_.sliceSel(); }
     bool sliceEdit() const { return soundMode_.editing() && !ps.lockOn; }
@@ -105,7 +104,7 @@ class Ui : public Panel {
     void browseReselect(int id) override { for (int i = 0; i < browseMode_.count(); ++i) if (browseMode_.item(i) == id) browseMode_.setIdx(i); }
     int browseIdx() const { return browseMode_.idx(); }
     int browseLoaded(int part) const { return loaded_[part]; }
-    int songRow() const { return songMode_.row(); }
+    int songRow() const { return 0; }   // no SONG screen since L11 (the web state still reads it until X07)
     bool autoDegrade() const { return autoDegrade_; }
     const char* toast() const { return toasts_.toast(clock_.nowMs()); }   // null when no toast is showing
     bool laneFlashing(int lane) const { return toasts_.laneFlashing(lane, clock_.nowMs()); }
@@ -114,7 +113,7 @@ class Ui : public Panel {
 
     void refreshLoops();    // the lanes on an AUTO loop have its points (one search a call, when the knobs have stopped)
     void refreshSlices() override;   // the lanes that want slices have them, for the sample as it is; one cut a call
-    bool cutSlices(Lane& l, int smp, bool asked);
+    bool cutSlices(int lane, int smp, bool asked);
     // BROWSE: the list on screen (presets for a synth part, samples for a sampler part)
     int browseCount() const { return browseMode_.count(); }
     int browseItem(int i) const { return browseMode_.item(i); }         // preset or sample index of list row i
@@ -131,6 +130,7 @@ class Ui : public Panel {
     void finishCell(int i, Cell& c) const;
     void bindings(Bind out[8]) const;
     BindCtx bindCtx(const Bind& b) const;   // what a field binding (Binding.h) reaches
+    mutable StepEx ex_;                     // the cursor step's extras as bindCtx loaded them (apply writes them back)
     void describe(const Bind& b, int i, Cell& c) const;
     float knobBar(const Bind& b);   // the knob's bar 0..1 for knobPlace, without building the whole cell (hit on every web knob-drag). < 0: none
     void apply(const Bind& b, int d);
@@ -143,7 +143,6 @@ class Ui : public Panel {
     void selectPattern(int p) override;
     void pressLayer(int i);
     void fixPage();
-    void fixSongRow();
     void ensurePage() override;
     void openSaveMode() override;
     void start();
@@ -180,7 +179,6 @@ class Ui : public Panel {
     int lastDegrade_ = 0;
 
     PlayMode playMode_;         // the controllers (modes/): each owns its own view-state
-    SongMode songMode_;         //   the selected row
     ProjectMode projectMode_;   //   the view, the MIDI lane
     StepMode stepMode_;         //   the view, and the tracker (its cursor row, popover, IN SCALE)
     SoundMode soundMode_;       //   the slice on show, and whether the slice knobs are on

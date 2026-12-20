@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 #include "app/Model.h"
-#include "app/Ui.h"
+#include "app/Transport.h"
 #include "core/Probe.h"
 #include "core/Random.h"
 #include "core/TickClock.h"
@@ -93,9 +93,60 @@ class Sequencer {
     };
     static constexpr int kQueue = 256;   // a binary heap: push and pop are O(log n), so a busy block stays cheap in the interrupt
 
+    // ---- The model, read only through these (cutover X03 phase 1). The v10 flip rewrites this block and the few lines in Sequencer.cpp
+    // marked "model:"; the timing, dice and queue code above and below never name a model type. A lane is the playing pattern's lane li.
+    // What one step asks for, whatever stores it (today a Step; from v10 a StepCore plus its step-extra locks in the Ground's pool).
+    struct StepRead {
+        int note, vel, gate, prob;    // gate in 32nds of a step, prob in %
+        int chord, inv, spread, strum;   // strum in ms
+    };
+    // v10: lane = sound; the playing Ground's lane head, steps and lock pool. Locks reach the instrument in today's keys (runtimeLock).
+    const Ground& ground() const { return pj_.grounds[tp_.pat < kGrounds ? tp_.pat : 0]; }
+    const LaneHead& head(int li) const { return ground().lanes[li]; }
+    const StepCore& core(int li, int i) const { return stepAt(ground(), li, i); }
+    int laneLen(int li) const { return head(li).len; }
+    bool laneMuted(int li) const { return pj_.sounds[li].mute != 0; }
+    uint8_t laneSound(int li) const { return (uint8_t)li; }   // what NoteStart::part and the sink's calls name
+    bool laneSampler(int li) const { return pj_.sounds[li].engine == core::unit::Sampler; }
+    int laneRoot(int li) const { return head(li).root; }
+    double laneLevel(int) const { return 1.0; }   // a sound's level is COLOUR LEVEL, the instrument's gain (the converter folds today's lane level in)
+    const Arp& laneArp(int li) const { return head(li).arp; }
+    int laneSample(int li) const { return pj_.sounds[li].params[0]; }
+    int laneSlice(int li, int i) const { return pj_.sounds[li].params[lanePageIndex(PG_SLC) * kParamsPerPage + i]; }   // the SLICE page knob i
+    int sliceMode(int li) const { return laneSampler(li) ? laneSlice(li, SLC_MODE) : (int)SLICE_OFF; }
+    bool stepPlays(int li, int i, bool fill) const { return app::stepPlays(ground(), li, i, fill); }
+    StepRead stepRead(int li, int i) const {
+        const StepCore& s = core(li, i);
+        const Ground& g = ground();
+        const int pos = stepPos(li, i);
+        auto x = [&](LockStep e) { return (int)lockValue(g, pos, lockKeyOfStep(e), 0); };
+        return StepRead{s.note, s.vel, s.gate, s.prob, x(LS_CHORD), x(LS_INV), x(LS_SPREAD), x(LS_STRUM)};
+    }
+    // the step's locks the instrument plays (a step extra or a value it has no place for is left out), in today's keys
+    int stepLocks(int li, int i, Lock* out) const {
+        const Ground& g = ground();
+        int first = 0, n = findLocks(g, stepPos(li, i), &first), m = 0;
+        for (int k = 0; k < n && m < kLocksPerStep; ++k) {
+            const StepLock& sl = g.locks[first + k];
+            int16_t v = sl.value;
+            const int key = runtimeLock(sl.key, laneSampler(li), &v);
+            if (key >= 0) out[m++] = Lock{(uint8_t)key, 0, v};
+        }
+        return m;
+    }
+    int16_t stepLockValue(int li, int i, uint8_t key, int16_t otherwise) const {
+        Lock l[kLocksPerStep];
+        for (int k = 0, n = stepLocks(li, i, l); k < n; ++k) if (l[k].key == key) return l[k].value;
+        return otherwise;
+    }
+    int groundLen() const { return ground().bars * cap::kStepsPerBar; }   // steps before the playing Ground wraps
+    int bpm() const { return pj_.bpm; }
+    int swing() const { return tp_.clockExt ? 0 : pj_.swing; }   // a clock from outside sets the time
+    int scaled(int pitch) const { return scaleNote(pitch, pj_.key, pj_.scale); }   // the project scale (synth lanes only)
+
     void step(uint32_t nowMs);
-    void syncLane(int li, const Lane& ln, int pat, uint32_t nowMs, int laneStep);
-    int pickSlice(const SliceMap& m, const Lane& ln, const Step& st, int pos, int li, uint32_t k, uint8_t& rev);
+    void syncLane(int li, uint32_t nowMs, int laneStep);
+    int pickSlice(const SliceMap& m, int li, int stepIx, int pos, uint32_t k, uint8_t& rev);
     void pushFxLocks(int li, int part, const Lock* locks, int n);
     static bool before(const Ev& a, const Ev& b) { return a.at < b.at || (a.at == b.at && a.seq < b.seq); }
     void pop();
@@ -105,13 +156,12 @@ class Sequencer {
     void deliver(uint64_t end);
     uint64_t timeOf(const Ev& e) const;
     void retime(core::TickPos from);   // a new anchor: what is queued at or after `from` moves with it
-    double stepSamples() const { return sr_ * 60.0 / pj_.bpm / 4.0; }
+    double stepSamples() const { return sr_ * 60.0 / bpm() / 4.0; }
     uint32_t draw(int li, uint8_t purpose, uint32_t k = 0) const;   // this step's dice for lane `li`; k: the k-th draw of one decision
     bool chance(int li, uint8_t purpose, uint32_t k, int pct, int of) const { return (int)core::below(draw(li, purpose, k), (uint32_t)of) < pct; }
     void probe(core::ProbeKind kind, core::Tick t, int a, int b, int c) const {
         if (probe_) probe_(probeCtx_, core::ProbeEvent{t, kind, (uint8_t)a, (uint8_t)b, (uint8_t)c});
     }
-    int swing() const { return tp_.clockExt ? 0 : pj_.swing; }   // a clock from outside sets the time
 
     Project& pj_;
     Transport& tp_;

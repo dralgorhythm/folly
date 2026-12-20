@@ -7,11 +7,12 @@
 #include "app/Model.h"
 #include "app/SampleLib.h"
 #include "app/Sequencer.h"
-#include "app/Ui.h"
+#include "app/Transport.h"
 #include "audio/AudioRenderer.h"
 #include "audio/PatchMap.h"
 #include "audio/Resolver.h"
 #include "audio/Sampler.h"
+#include "audio/Sounds.h"
 #include "cost/Governor.h"
 #include "fx/FxSection.h"
 #ifndef DBOY_LEAN_DEFAULT
@@ -22,6 +23,7 @@
 #endif
 #if DBOY_LEAN
 #include "lean/LeanPart.h"
+#include "audio/EngineLanes.h"
 #endif
 #ifndef DBOY_OLD_ENGINE
 #define DBOY_OLD_ENGINE 1   // 0: only the lean voice is built in (the board: seven of the CATHODE engine would not fit the SDRAM)
@@ -229,7 +231,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     int lastSource_ = 0;
     int32_t lastStep_ = -1;
     uint32_t blockFrames_ = 32;
-    bool following() const { return clockIn_ && !rendering_ && pj_->parts[0].pages[app::PG_GLOB][4] == 1; }
+    bool following() const { return clockIn_ && !rendering_ && sounds::clockSource(*pj_) == 1; }
     void setFollowed(int bpm);
     void clockReset();
     double sr_ = 44100.0;
@@ -242,10 +244,11 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     CathodePart cathode_[app::kSounds];
 #endif
 #if DBOY_LEAN
-    lean::VoicePool leanPool_;              // the synth voices the parts share (cap::kVoices)
-    lean::Part leanPart_[app::kSounds];
+    lean::VoicePool leanPool_;              // the synth voices the lanes share (cap::kVoices)
+    EngineLanes* lanes_ = nullptr;          // the C3 host (made in init: SDRAM heap on the board, ~9 KB): each CATHODE sound plays its engine row on its lane
+    engines::ModIn mod_[app::kSounds] = {}; // each sound's bend, wheel and pressure, as its lane reads them
+    uint32_t laneGen_[app::kSounds] = {};   // moves when a CATHODE sound's values or the tables move: its lane recompiles
     bool lean_ = DBOY_LEAN_DEFAULT != 0;
-    lean::Params leanBase_[app::kSounds];   // the parts' patches in the lean voice's units (made when a patch changes, not at every note)
 #endif
     void ctlBend(int p, float v);
     void ctlWheel(int p, float v);
@@ -255,9 +258,10 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     Sampler audition_;
     Patch base_[app::kSounds];       // the part's own patch (its pages, the degrade bypasses), as its unlocked voices have it
     Patch scratch_;
-    app::Part locked_;               // makeLocked's resolved part
+    sounds::Table locked_;           // makeLocked's resolved sound
     VoiceState voices_[app::kSounds][CathodePart::kVoices];
-    uint8_t type_[app::kSounds];
+    core::UnitId type_[app::kSounds];   // the engine each sound's voices were started on (kTypeUnset: not yet)
+    static constexpr core::UnitId kTypeUnset = 0xFFFF;
     uint8_t engineVoices_[app::kSounds] = {};
     Note notes_[app::kSounds][kNotes];
     uint32_t noteOrder_ = 0;

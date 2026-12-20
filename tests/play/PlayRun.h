@@ -84,6 +84,7 @@ struct NamedProject { const char* name; void (*build)(app::Project&); };
 inline const NamedProject kProjects[] = {
     {"new", app::makeNewProject},      // what the Drumboy boots with when it has no save
     {"demo-v0", app::makeDemoV0},      // the demo play-through's project (tests/demo, D00)
+    {"demo", app::makeDemo},           // the demo set (D02): its play-through grows with D03 and D04
 };
 
 inline std::function<void(app::Project&)> projectBuilder(const std::string& p) {
@@ -191,7 +192,7 @@ struct HitRecorder : app::NoteSink {
         if (offset < 0 || offset >= kBlock) problem("note offset " + std::to_string(offset) + " outside the block");
         if (n.lane >= app::kLanes) problem("note on lane " + std::to_string(n.lane));
         if (n.part >= app::kSounds) problem("note on part " + std::to_string(n.part));
-        if (n.pattern >= app::kPatterns) problem("note from pattern " + std::to_string(n.pattern));
+        if (n.pattern >= app::kGrounds) problem("note from pattern " + std::to_string(n.pattern));
         if (!(n.vel01 >= 0.0f && n.vel01 <= 1.0f)) problem("velocity " + std::to_string(n.vel01));
         if (n.sampler ? (n.pitch < -48 || n.pitch > 48) : n.pitch < 0) problem("pitch " + std::to_string(n.pitch));
         if (n.nLocks > app::kLocksPerStep) problem("a note with " + std::to_string(n.nLocks) + " locks");

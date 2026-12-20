@@ -48,21 +48,21 @@ bool Leds::update(Ui& ui, float peakL, float peakR) {
     if (ms - last_ < 20) return false;
     last_ = ms;
     const Transport& tp = ui.transport();
-    const Lane& ln = ui.lane();
+    const LaneHead& ln = ui.lane();
     const bool blink = (ms / 250) & 1, fast = (ms / 90) & 1;
     uint16_t bits = 0;
     if (ui.mode() == Mode::Step && !ui.tracker()) {   // (the tracker's keys are lanes)
         const int s0 = ui.stepPage() * 8;
         for (int i = 0; i < 8; ++i) {
             const int idx = s0 + i;
-            if (idx >= ln.n) continue;
-            bool on = trig(ln, idx, tp.fill);
+            if (idx >= ln.len) continue;
+            bool on = stepPlays(ui.pattern(), ui.sel(), idx, tp.fill);
             if (idx == ui.cursor()) on = on != blink;   // the cursor blinks
             if (ui.lockOpen() && ui.lockLane() == ui.sel() && ui.lockIdx() == idx) on = fast;
             if (on) bits |= (uint16_t)(1u << i);
         }
         if (ui.stepPage() > 0) bits |= 1u << 8;                     // there is a page before
-        if (s0 + 8 < ln.n) bits |= 1u << 9;                         // and after
+        if (s0 + 8 < ln.len) bits |= 1u << 9;                         // and after
     } else {
         for (int i = 0; i < kLanes; ++i) {
             bool on = i == ui.sel();

@@ -36,7 +36,7 @@ enum Shared : int16_t {
 enum class BD : uint8_t {
     Tempo, Swing, LaneLevel, Rotate, Note, Pitch, Velocity, Gate, Prob,
     ArpMode, ArpRate, ArpOct, ArpGate, Chord, Inversion, Voicing, Strum,
-    SongPat, SongRep, Key, Scale, MidiCh, MidiNote,
+    Key, Scale, MidiCh, MidiNote,
     PartPrio, PartLevel, Master, PartVoices,
     RecGain, RecCapture, RecThreshold, RecChannel, RecMonitor, RecStop,
     Count
@@ -56,27 +56,32 @@ struct Bind {
 inline void setBind(Bind b[], int i, int id, int arg = 0) { b[i] = Bind::of(id, arg); }
 inline void setBind(Bind b[], int i, BD bd, int arg = 0) { b[i] = Bind::of(bd, arg); }
 
-// What a field binding can reach: the project, the lane on show and the step under the cursor, the song on show, the REC settings, and the two bits of
-// view-state the field rows depend on (the row SONG is on, the lane PROJECT's MIDI view is on). Ui builds it for each call.
-struct BindCtx {
-    Project& pj;
-    Lane& ln;
-    Step& st;
-    Song& so;
-    RecSettings& rec;
-    const Lane& midiLn;   // the lane PROJECT's MIDI view is on (in the pattern on show)
-    int midiLane;
-    int songRow;
-    int arg;              // Bind::arg: which part, for a knob a part has each
+// A step's extras as the field rows turn them: in the model they are locks (LS_CHORD ... in the Ground's pool), so Ui loads them into this before a
+// call and writes back what changed after (Ui::bindCtx / Ui::storeStepEx).
+struct StepEx {
+    uint8_t chord = 0, inv = 0, spread = 0, strum = 0;
 };
 
-enum class Fld : uint8_t { U8, I8, U16, Bool };   // how the number is stored (Bool: 0 or 1, a turn right is on)
+// What a field binding can reach: the project, the lane on show (its head; its sound is pj.sounds[lane]) and the step under the cursor with its extras,
+// the REC settings, and the lane PROJECT's MIDI view is on. Ui builds it for each call.
+struct BindCtx {
+    Project& pj;
+    LaneHead& ln;
+    StepCore& st;
+    StepEx& ex;
+    RecSettings& rec;
+    int lane;             // the lane on show (= its sound)
+    int midiLane;         // the lane PROJECT's MIDI view is on
+    int arg;              // Bind::arg: which sound, for a knob a sound has each
+};
+
+enum class Fld : uint8_t { U8, I8, U16, I16, Bool };   // how the number is stored (Bool: 0 or 1, a turn right is on)
 
 enum BindFlag : uint16_t {
     BF_FINE = 1,        // a turn is the detents it was given (more with SHIFT), else one step each way
     BF_WRAP = 2,        // past one end it goes round to the other
     BF_PLACE = 4,       // the panel shows where it sits between its limits (Ui::knobPlace)
-    BF_PART = 8,        // a knob each part has: the label ends with the part's name, the cell has its colour
+    BF_PART = 8,        // a knob each sound has: the label ends with its lane's name, the cell has its colour
     BF_STEP_EDIT = 16,  // it edits the cursor's step: in STEP's tracker the first turn begins the edit
     BF_RELISTEN = 32,   // the REC input listens again with the new setting
     BF_PCT = 64,        // shown with a % after it
@@ -88,7 +93,7 @@ struct BindDesc {
     BD id;                                  // its own row (Bindings.cpp checks the table is in the enum's order)
     const char* label;                      // the cell's label; null: `show` sets it. With BF_PART, the part's name follows
     Fld type;
-    void* (*ref)(const BindCtx&);           // the number it turns; null from it: there is nothing to turn now (SONG's rows on an empty song)
+    void* (*ref)(const BindCtx&);           // the number it turns; null from it: there is nothing to turn now
     int16_t lo, hi;                         // its limits
     uint16_t flags;
     float barDen = 0.0f;                    // > 0: the cell has a bar, (value - barLo) / barDen

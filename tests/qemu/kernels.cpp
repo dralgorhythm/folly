@@ -9,6 +9,7 @@
 #include <stdio.h>
 
 #include "audio/Resolver.h"
+#include "engines/Cathode.h"
 #include "engines/Colour.h"
 #include "engines/Drum.h"
 #include "engines/Fm.h"
@@ -49,9 +50,9 @@ lean::Part synth;
 void synthPrepare(int notes) {
     static bool built = false;
     if (!built) { tables.build(); built = true; }
-    static app::Part part;
-    part = app::Part{};
-    app::defaultSynthPages(part.pages);
+    static app::Sound part;
+    part = app::Sound{};
+    app::defaultSynthPages(audio::sounds::pagesOf(part));
     static audio::Patch patch;
     audio::makePatch(part, nullptr, 0, 0, patch);
     static lean::Params prm;
@@ -69,9 +70,9 @@ lean::Params stealPrm;
 bool stealTurn = false;
 void stealPrepare() {
     synthPrepare(0);
-    static app::Part part;
-    part = app::Part{};
-    app::defaultSynthPages(part.pages);
+    static app::Sound part;
+    part = app::Sound{};
+    app::defaultSynthPages(audio::sounds::pagesOf(part));
     static audio::Patch patch;
     audio::makePatch(part, nullptr, 0, 0, patch);
     lean::makeParams(patch, tables, stealPrm);
@@ -157,15 +158,15 @@ struct EngineLane {
     const engines::EngineDesc* d = nullptr;
     alignas(16) unsigned char patch[cap::kPatchBytes];
     alignas(16) unsigned char voice[cap::kVoiceBytes];
-    alignas(16) unsigned char arena[engines::string::kArenaBytes];   // the lane's SDRAM: the largest arena a registered engine asks for
-    engines::HitCtx ctx{kRate, nullptr, nullptr, nullptr};
+    alignas(16) unsigned char arena[engines::string::kArenaBytes > 64 ? engines::string::kArenaBytes : 64];   // the largest arena a registered engine or host row asks for
+    engines::HitCtx ctx{kRate, &tables, nullptr, nullptr};
     engines::ModIn mod{};
     int blocks = 0;
     void prepare(const engines::EngineDesc& desc, const int16_t* v) {
         d = &desc;
         for (unsigned char& b : voice) b = 0;
         ctx.arena = desc.arenaBytes == 0 ? nullptr : desc.arenaBytes <= sizeof arena ? arena : nullptr;   // too big: silent, and the count shows it
-        d->init(ctx.arena, ctx);
+        if (d->init) d->init(ctx.arena, ctx);
         d->compile(v, ctx, patch);
         blocks = 0;
     }
@@ -176,16 +177,21 @@ struct EngineLane {
             d->start(voice, patch, ev, ctx);
         }
         void* vs[1] = {voice};
-        for (int i = 0; i < kBlock; i += 16) d->render(vs, 1, patch, mod, outL + i, nullptr, kBlock - i < 16 ? kBlock - i : 16);   // count-ok: C3's largest segment
+        float* r = (d->flags & engines::kMono) ? nullptr : outR;
+        for (int i = 0; i < kBlock; i += 16) {   // count-ok: C3's largest segment
+            const int n = kBlock - i < 16 ? kBlock - i : 16;   // count-ok: C3's largest segment
+            d->render(vs, 1, patch, mod, outL + i, r ? r + i : nullptr, n);
+            mod.t += (uint32_t)n;
+        }
     }
 };
 EngineLane lane;
 
-// The resolver (S12): a block's recompose with nothing moved (seven sounds), and one with a knob turned plus a note's full set of locks
+// The resolver (S12): a block's recompose with nothing moved (ten sounds), and one with a knob turned plus a note's full set of locks
 // resolved over eff (what a p-locked note start costs before its patch is made)
 app::Project resolverProject;
 audio::Resolver resolver;
-app::Part resolved;
+app::Sound resolved;
 app::Lock resolverLocks[app::kLocksPerStep];
 int16_t resolverTurn = 0;
 void resolverPrepare() {
@@ -194,9 +200,17 @@ void resolverPrepare() {
     for (int i = 0; i < app::kLocksPerStep; ++i) resolverLocks[i] = {app::lockKey(app::PG_FLT1 + i % 3, i), 0, (int16_t)(10 * i)};
 }
 void resolverNote() {
-    resolverProject.parts[0].pages[app::PG_FLT1][1] = (int16_t)(resolverTurn++ & 127);
+    audio::sounds::synthPages(resolverProject, 0)[app::PG_FLT1][1] = (int16_t)(resolverTurn++ & 127);
     resolver.recompose();
     resolver.resolve(0, resolverLocks, app::kLocksPerStep, resolved);
+}
+
+// CATHODE as a C3 row (host row, lean/LeanEngine.cpp): the lean.voice1 sound through compile/start/render, to set against lean.voice1
+void cathodePrepare() {
+    synthPrepare(0);   // builds the tables once
+    static app::Sound s;
+    app::defaultSynthPages(audio::sounds::pagesOf(s));
+    lane.prepare(engines::cathode::kDesc, s.params);
 }
 
 struct Kernel {
@@ -244,6 +258,7 @@ const Kernel kKernels[] = {
     {"engine.fm", [] { lane.prepare(engines::fm::kDesc, engines::fm::findPreset("BELL")->v); }, [] { lane.block(); }},
     {"engine.fm.chord", [] { lane.prepare(engines::fm::kDesc, engines::fm::findPreset("CHORD")->v); }, [] { lane.block(); }},
     {"engine.modal", [] { lane.prepare(engines::modal::kDesc, engines::modal::findPreset("TOM")->v); }, [] { lane.block(); }},
+    {"engine.cathode", cathodePrepare, [] { lane.block(); }},
     {"engine.string", [] { lane.prepare(engines::string::kDesc, engines::string::findPreset("PIPE")->v); }, [] { lane.block(); }},
 };
 

@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 
+#include "app/Binding.h"
 #include "app/CardSlots.h"
 #include "app/Clipboard.h"
 #include "app/CostBridge.h"
@@ -35,7 +36,7 @@ class Panel {
           browser_(lib, sv, sv), cardSlots_(sv), recSess_(sv, sv), exportSess_(sv) {}
     virtual ~Panel() {}
 
-    // ---- the shared mutable UI state (cursor, sel, part, page, shift, the lock, the held key)
+    // ---- the shared mutable UI state (cursor, sel, page, shift, the lock, the held key)
     PanelState ps;
 
    protected:   // (a mode reaches these through the named accessors below; Ui, the shell, is a Panel and uses them directly)
@@ -64,7 +65,7 @@ class Panel {
 
    public:
     // ---- the rest of the shared panel state (not nav/edit, but read and written across the shell and more than one mode)
-    int16_t loaded_[kSounds] = {-1, -1, -1, -1, -1, -1, -1};   // the preset each part last loaded in BROWSE (the list's PART tags)
+    int16_t loaded_[kSounds] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};   // the preset each sound last loaded in BROWSE (the list's tags)
     int slot_ = 0;                     // the card slot the load/save/delete act on (PROJECT)
     bool autoDegrade_ = true;          // the CPU governor is on (MIXER; the engine reads it)
     int previewPending_ = -1;          // a synth preset about to audition (BROWSE), after the knob settles
@@ -75,29 +76,53 @@ class Panel {
     uint32_t rev_ = 1;                 // changes whenever the screen may need redrawing
 
     // ---- what a mode (and the shell) asks about the Project as the UI points at it now
-    Pattern& pattern() { return pj_.patterns[tp_.pat]; }
-    const Pattern& pattern() const { return pj_.patterns[tp_.pat]; }
-    Lane& lane() { return pattern().lanes[ps.sel]; }
-    const Lane& lane() const { return pattern().lanes[ps.sel]; }
-    Song& song() { return pj_.songs[tp_.songIdx]; }
-    const Song& song() const { return pj_.songs[tp_.songIdx]; }
-    bool isSamplerPart(int p) const { return isSampler(pj_, p); }
-    int curLaneIndex() const;          // the lane whose sampler pages are edited for the current part (the selected lane if it plays on it)
-    bool partHasLane(int part) const;
+    // The Ground on show (what was a pattern; the name stays until phase 2), the selected lane's head, a lane's steps.
+    Ground& pattern() { return pj_.grounds[tp_.pat]; }
+    const Ground& pattern() const { return pj_.grounds[tp_.pat]; }
+    LaneHead& lane() { return pattern().lanes[ps.sel]; }
+    const LaneHead& lane() const { return pattern().lanes[ps.sel]; }
+    StepCore& step(int ln, int i) { return stepAt(pattern(), ln, i); }
+    const StepCore& step(int ln, int i) const { return stepAt(pattern(), ln, i); }
+    // The selected lane's sound: the one context every sound page, BROWSE, SAVE and the effects' per-sound rows act on (design L11: no PART key).
+    // A lane owns its sound (v10): sound i is lane i's.
+    int curSound() const { return ps.sel; }
+    Sound& sound() { return pj_.sounds[curSound()]; }
+    const Sound& sound() const { return pj_.sounds[curSound()]; }
+    bool isSamplerPart(int s) const { return pj_.sounds[s].engine == core::unit::Sampler; }
+    static constexpr int kLenMax = legacy::kMaxSteps;   // LENGTH's top: today's 32 until the screens draw a lane of 64 (U01)
+    int curLaneIndex() const;          // the lane whose sampler pages are edited (the selected one: it owns the sound)
     bool pageExists(int page) const;
-    int trackerRows() const { return patLen(pattern()); }
+    int trackerRows() const;           // the longest lane on show
+    bool laneHasContent(int ln) const; // a rhythm or a tapped step, on the Ground on show
+    void switchEngine(int ln, bool sampler);   // lane ln's sound to CATHODE or the sampler, at its defaults (one undo; its engine locks go)
+    void emptyLane(int ln);            // no rhythm, fresh steps, no locks on the Ground on show; its sound (SYNC too: it is the sound's, on every Ground) stays (the caller holds the audio)
     bool lockOpen() const { return ps.lockedHere(tp_.pat); }
+
+    // ---- locks: a knob's key in the Ground's pool, and its value there in the knob's own units (a send is 0..127 on the knob, COLOUR 0..1000 locked)
+    static constexpr uint8_t kSampleKey = 0;     // a sampler's SAMPLE (lane page 0, knob 0): the sound's value and a step's sample lock
+    int laneSample(int ln) const { return pj_.sounds[ln].params[kSampleKey]; }   // the sample a sampler lane's sound plays (unclamped)
+    int soundValue(int ln, int page, int param) const {   // a lane's sound's knob, by today's page (a sampler's lane pages and GLOBAL, or CATHODE's)
+        const int row = isSamplerPart(ln) && page != PG_GLOB ? lanePageIndex(page) : page;
+        return row < 0 ? 0 : pj_.sounds[ln].params[row * kParamsPerPage + param];
+    }
+    int lockKeyFor(int page, int param) const;   // the current sound's knob; -1: it can't be locked (the amp, the chorus send)
+    static int16_t toLock(int key, int v);
+    static int fromLock(int key, int16_t v);
+    int lockPos() const;                         // the open lock's step, as a pool position (-1: none, or not on the Ground now)
+    // Why a lock did not go in at pool position `pos`: the step is full, or the Ground's pool is
+    static const char* lockRefusal(const Ground& g, int pos) { return findLocks(g, pos, nullptr) >= kLocksPerStep ? "A STEP HOLDS 8 LOCKS" : "THIS PATTERN'S LOCKS ARE FULL"; }
+    bool lockHas(int key) const;                 // the open lock's step holds `key`
+    int engineLocks(int pos, Lock* out) const;   // a step's engine-range locks as the cost model reads them (CATHODE's key is page*8+slot, as lockKey's)
+    StepEx stepEx(int ln, int i) const;          // a step's chord, inversion, voicing and strum (LS_* locks)
+    bool putStepEx(int ln, int i, const StepEx& e);   // ... written back (false: the pool is full; what fit is in)
 
     int16_t& pageValue(int page, int param);
     int pageValue(int page, int param) const;
-    int shownValue(int page, int param) const;   // what a cell shows: the open step lock's value if it has one for this knob, else the part's
+    int shownValue(int page, int param) const;   // what a cell shows: the open step lock's value if it has one for this knob, else the sound's
     int paramMax(int page, int param) const;
     int paramMin(int page, int param) const;
-    Step* lockStep();                       // the step the open lock edits (nullptr: none, or not on the pattern now)
-    const Step* lockStep() const;
 
     double stepDur() const { return 60.0 / pj_.bpm / 4.0; }
-    double songBars(const Song& s) const;
 
     // ---- the sample knobs: a folder, then a sample in it (docs/SAMPLE_BROWSER.md)
     using Pick = SampleBrowser::Pick;
@@ -119,7 +144,7 @@ class Panel {
     // ---- the panel's own small helpers a mode leans on
     void say(const char* msg);              // a toast (and a redraw)
     void dirty() { ++rev_; }
-    void syncLoaded() { for (int i = 0; i < kSounds; ++i) loaded_[i] = pj_.parts[i].preset; }   // the BROWSE list's PART tags
+    void syncLoaded() { for (int i = 0; i < kSounds; ++i) loaded_[i] = pj_.sounds[i].preset; }   // the BROWSE list's tags
 
     Project& project() { return pj_; }
     const Project& project() const { return pj_; }

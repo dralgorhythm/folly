@@ -2,6 +2,7 @@
 
 #include "app/Fmt.h"
 #include "app/Panel.h"
+#include "audio/Sounds.h"
 
 namespace app {
 
@@ -13,7 +14,7 @@ void SaveMode::bindings(Bind b[8]) const {
 }
 
 bool SaveMode::describe(const Bind& bd, int, Cell& c) const {
-    const int part = p_.ps.part;
+    const int part = p_.curSound();
     switch (bd.id) {
         case SvCursor: c.label.add("CURSOR"); c.value.num(cur_ + 1).ch('/').num(kPresetNameMax); return true;
         case SvChar:
@@ -34,7 +35,7 @@ bool SaveMode::describe(const Bind& bd, int, Cell& c) const {
             c.ro = true;
             return true;
         }
-        case SvVoices: c.label.add("VOICES"); c.value.num(p_.project().parts[part].voices); c.ro = true; return true;
+        case SvVoices: c.label.add("VOICES"); c.value.num(p_.project().sounds[part].voices); c.ro = true; return true;
         case SvPart: c.label.add("PART"); c.value.add(kPartName[part]); c.col = kPartHex[part]; c.ro = true; return true;
         default: return false;
     }
@@ -80,7 +81,7 @@ bool SaveMode::key(Key k) {
 void SaveMode::initName() {
     memset(name_, ' ', kPresetNameMax);
     name_[kPresetNameMax] = 0;
-    const int src = p_.project().parts[p_.ps.part].preset;
+    const int src = p_.sound().preset;
     const char* base = presetExists(src) ? presetName(src) : "New Sound";
     int n = 0;
     for (; base[n] && n < kPresetNameMax; ++n) name_[n] = base[n];
@@ -89,10 +90,10 @@ void SaveMode::initName() {
 }
 
 void SaveMode::open() {
-    if (p_.isSamplerPart(p_.ps.part)) { p_.say("SAVING A PRESET IS FOR THE SYNTH PARTS"); return; }
+    if (p_.isSamplerPart(p_.curSound())) { p_.say("SAVING A PRESET IS FOR THE SYNTH PARTS"); return; }
     if (p_.ps.lockOn) { p_.say("CLOSE THE STEP LOCK FIRST" GLYPH_DOT "A PRESET IS THE PART'S OWN SOUND"); return; }
     p_.previewPending_ = -1;   // a browse preview that was about to play does not
-    const int src = p_.project().parts[p_.ps.part].preset;
+    const int src = p_.sound().preset;
     src_ = src >= kPresetIdMin && presetExists(src) ? src : -1;
     over_ = false;
     edited_ = false;
@@ -122,18 +123,19 @@ void SaveMode::stepChar(int d) {
 // The part's sound as a preset record: the nine pages (a wavetable is the bank field, not the WAVE knob), the voices, and the part's effects.
 void SaveMode::record(PresetRecord& rec) const {
     memset(&rec, 0, sizeof(rec));
-    const Part& p = p_.project().parts[p_.ps.part];
+    const Sound& so = p_.sound();
+    const audio::sounds::Pages* pages = audio::sounds::pagesOf(so);
     rec.cat = (uint8_t)clampi(cat_, 1, kPresetCatCount - 1);
-    rec.voices = (uint8_t)clampi(p.voices, 1, kPresetVoicesMax);
+    rec.voices = (uint8_t)clampi(so.voices, 1, kPresetVoicesMax);
     rec.bank[0] = rec.bank[1] = 255;
     for (int pg = 0; pg < kSynthPages; ++pg)
-        for (int k = 0; k < kParamsPerPage; ++k) rec.v[pg * kParamsPerPage + k] = (int8_t)clampi(p.pages[pg][k], -128, 127);
+        for (int k = 0; k < kParamsPerPage; ++k) rec.v[pg * kParamsPerPage + k] = (int8_t)clampi(pages[pg][k], -128, 127);
     for (int s = 0; s < 2; ++s) {
-        const int w = p.pages[s == 0 ? PG_OSC1 : PG_OSC2][0];
+        const int w = pages[s == 0 ? PG_OSC1 : PG_OSC2][0];
         if (w >= kBasicWaves) { rec.bank[s] = (uint8_t)clampi(w - kBasicWaves, 0, kWaveBanks - 1); rec.v[(s == 0 ? PG_OSC1 : PG_OSC2) * kParamsPerPage] = 0; }
     }
     const FxSettings& fx = p_.project().fx;
-    const int part = p_.ps.part;
+    const int part = p_.curSound();
     for (int e = 0; e < 3; ++e) rec.send[e] = (uint8_t)clampi(fx.send[part][e], 0, 127);
     if (fx.amp[part][0] != 0) {
         rec.mask |= PM_AMP;
@@ -177,8 +179,8 @@ void SaveMode::commit() {
     armUntil_ = 0;
     switch (r) {
         case PresetSave::Ok: {
-            const int part = p_.ps.part;
-            p_.project().parts[part].preset = (int16_t)id;
+            const int part = p_.curSound();
+            p_.project().sounds[part].preset = (int16_t)id;
             p_.loaded_[part] = (int16_t)id;
             Text t;
             t.add("SAVED ").add(rec.name).add(replace ? " OVER ID " : " AS ID ").num(id);

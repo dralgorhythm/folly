@@ -55,7 +55,7 @@ void RecordMode::keepTake(bool toLane) {
     if (n < 0) { p_.say("THE TAKE COULD NOT BE KEPT"); return; }
     t.add(p_.samples().items[n].name);
     const int li = p_.curLaneIndex();
-    if (toLane && p_.isSamplerPart(soundOf(p_.pattern().lanes[li]))) {
+    if (toLane && p_.isSamplerPart(li)) {
         p_.setLaneSample(li, n, false);
         t.add(" > LANE ").num(li + 1);
     } else {
