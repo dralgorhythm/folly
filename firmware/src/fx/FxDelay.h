@@ -18,13 +18,14 @@ inline constexpr ModelDef kDelayModels[] = {
     {"PINGPONG", "CROSS", 1.0f},   // 1: CROSS 0 is two straight lines, 1 bounces every repeat to the other side
     {"TAPE", "AGE", 0.4f},         // 2: wow and flutter, saturation and darkening, all growing with AGE
     {"LORES", "CRUSH", 0.5f},      // 3: sample rate and bit depth fall with CRUSH, and every repeat goes through them again
+    {"REVERSE", "SWELL", 0.5f},    // 4: each TIME-long slice played backwards by two crossfaded heads; SWELL 0 cuts, 1 swells (long fades)
 };
 inline constexpr int kDelayModelCount = (int)(sizeof(kDelayModels) / sizeof(kDelayModels[0]));
 
 class FxDelay {
    public:
     static constexpr float kMaxMs = 2000.0f;   // 1/4 at 40 BPM is 1.5 s
-    enum Model { DIGITAL = 0, PINGPONG = 1, TAPE = 2, LORES = 3 };   // = the rows of kDelayModels (static_asserts below the class)
+    enum Model { DIGITAL = 0, PINGPONG = 1, TAPE = 2, LORES = 3, REVERSE = 4 };   // = the rows of kDelayModels (static_asserts below the class)
 
     void prepare(float sampleRate);   // allocates the ring: boot only
     // control rate. feedback 0..0.95, spread/mod 0..1
@@ -53,15 +54,17 @@ class FxDelay {
     float character_ = 0.0f, apG_ = 0.0f, cross_ = 1.0f, drive_ = 1.0f, invDrive_ = 1.0f, wow_ = 0.0f, flutter_ = 0.0f, wowPh_ = 0.0f, flPh_ = 0.0f;
     float holdInc_ = 1.0f, quant_ = 0.0f, invQuant_ = 0.0f;          // LORES: the held rate (new samples per sample) and the bit step
     float holdPh_ = 0.0f, holdL_ = 0.0f, holdR_ = 0.0f;               // LORES: the sample-and-hold
+    float fade_ = 0.5f, revPhL_ = 0.0f, revPhR_ = 0.0f;               // REVERSE: the heads' fade (share of a slice) and where each side's slice is
     int model_ = DIGITAL, pending_ = DIGITAL;
     int duck_ = 0;          // samples left of the dip around a model change
     int fresh_ = 0;         // samples written since the model changed, while younger than the ring: older samples read as silence
     Smooth ret_, duckG_;
 };
 
-static_assert(kDelayModelCount == FxDelay::LORES + 1, "FxDelay::Model and kDelayModels must list the same models");
+static_assert(kDelayModelCount == FxDelay::REVERSE + 1, "FxDelay::Model and kDelayModels must list the same models");
 static_assert(detail::sameName(kDelayModels[FxDelay::DIGITAL].name, "DIGITAL") && detail::sameName(kDelayModels[FxDelay::PINGPONG].name, "PINGPONG") &&
-                  detail::sameName(kDelayModels[FxDelay::TAPE].name, "TAPE") && detail::sameName(kDelayModels[FxDelay::LORES].name, "LORES"),
+                  detail::sameName(kDelayModels[FxDelay::TAPE].name, "TAPE") && detail::sameName(kDelayModels[FxDelay::LORES].name, "LORES") &&
+                  detail::sameName(kDelayModels[FxDelay::REVERSE].name, "REVERSE"),
               "each FxDelay::Model names its own kDelayModels row");
 
 }  // namespace fx
