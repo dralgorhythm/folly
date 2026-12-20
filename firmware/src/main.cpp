@@ -734,6 +734,9 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
                       (unsigned long)c.total, (unsigned long)c.step, c.nStep, (unsigned long)c.place, c.nPlace, (unsigned long)c.queue, c.nQueue,
                       (unsigned long)c.onSynth, c.nOnSynth, (unsigned long)c.onSampler, c.nOnSampler, (unsigned long)c.off, c.nOff);
     }
+    // C05 (#333): the sample cache in SDRAM, its size and what the scene's samples fill of it
+    n += snprintf(t + n, kText - n, "sample_cache_kb size=%lu used=%lu\r\n", (unsigned long)(board::card.cacheBytes() / 1024u),
+                  (unsigned long)(board::card.cacheUsedBytes() / 1024u));
     if (gNmpj)   // K2: the project through the card (crc: CRC-32 of the NMPJ bytes; a load's expect is the same scene built fresh)
         n += snprintf(t + n, kText - n, "nmpj %s ok=%d slot=%d bytes=%lu crc=%08lx expect=%08lx match=%d missing=%d fell_back=%d power_on=%d\r\n",
                       gNmpj->did == 1 ? "save" : "load", gNmpj->ok ? 1 : 0, kK2Slot + 1, (unsigned long)gNmpj->bytes, (unsigned long)gNmpj->crc,
