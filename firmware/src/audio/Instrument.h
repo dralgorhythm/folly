@@ -108,7 +108,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // every number stays 0. Running sums, written in the audio interrupt (a word-sized tear in a statistic is harmless).
     struct SectionCycles {
         uint64_t part[app::kSounds] = {}, sampler = 0, fx = 0, seq = 0, patchSum = 0, noteOnSum = 0;
-        uint32_t blocks = 0, starts = 0, noteOnMax = 0, patchMax = 0;   // a note start: the engine's noteOn, then the patch applied to its voices
+        uint32_t blocks = 0, starts = 0, builds = 0, noteOnMax = 0, patchMax = 0;   // a note start: the engine's noteOn, then its patch (builds: the
+                                                                                    // starts that made their own, from locks or a preview)
     };
     void setCycleCounter(uint32_t (*fn)()) { if (fn && !worst_) worst_ = new WorstBlock; cyclesFn_ = fn; fx_.setCycleCounter(fn); }
     const SectionCycles& sectionCycles() const { return sec_; }
@@ -205,7 +206,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void endPreview();
     void renderCathode(int from, int to);
     int heldNotes(int part) const;
-    void applyVoicePatch(int part, int v, float vel01);   // brings voice v to the patch its note plays with
+    void applyVoicePatch(int part, int v, float vel01);
+    void countStart(uint32_t onCycles, uint32_t patchCycles, bool built);   // a note start's cycles into sec_ (board sessions)   // brings voice v to the patch its note plays with
     void makeLocked(int part, const app::Lock* locks, int n);   // scratch_ = the part as a note with these locks plays it
     bool push(const Req& r);
 

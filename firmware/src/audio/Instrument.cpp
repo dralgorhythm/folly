@@ -873,14 +873,17 @@ void Instrument::startCathode(const Ev& e) {
     if (n.preview) vel *= snd::synthPages(*pj_, p)[PG_GLOB][5] / 100.0f;   // GLOBAL PREVIEW: the preview's level (100 = as played)
 #if DBOY_LEAN
     if (lean_) {   // the lean voice: the note carries its own sound (p-locks, a preview's preset, or the part's)
+        const uint32_t c0 = cyclesFn_ ? cyclesFn_() : 0;
         const Patch* pp = &base_[p];
         if (n.preview) pp = &previewPatch_;
         else if (e.nLocks) { makeLocked(p, e.locks, e.nLocks); pp = &scratch_; }
         lean::Params prm;
         if (pp == &base_[p]) prm = leanBase_[p];
         else lean::makeParams(*pp, *tables_, prm);
+        const uint32_t c1 = cyclesFn_ ? cyclesFn_() : 0;
         leanPart_[p].setVoices(cap_[p] < 1 ? 1 : (cap_[p] > CathodePart::kVoices ? CathodePart::kVoices : cap_[p]));
         const int v = leanPart_[p].noteOn(n.midi, vel > 1 ? 1 : vel, prm);
+        if (cyclesFn_) countStart(cyclesFn_() - c1, c1 - c0, pp != &base_[p]);
         if (v < 0) { n.used = false; return; }
         n.voice = (int8_t)v;
         n.group = leanPart_[p].lastOrder();
@@ -909,15 +912,17 @@ void Instrument::startCathode(const Ev& e) {
         for (int k = 0; k < e.nLocks; ++k) vs.locks[k] = e.locks[k];
         applyVoicePatch(p, i, vel);
     }
-    if (cyclesFn_) {
-        const uint32_t on = cOn1 - cOn, patch = cyclesFn_() - cOn1;
-        ++sec_.starts;
-        sec_.patchSum += patch;
-        sec_.noteOnSum += on;
-        if (on > sec_.noteOnMax) sec_.noteOnMax = on;
-        if (patch > sec_.patchMax) sec_.patchMax = patch;
-    }
+    if (cyclesFn_) countStart(cOn1 - cOn, cyclesFn_() - cOn1, true);
 #endif
+}
+
+void Instrument::countStart(uint32_t on, uint32_t patch, bool built) {
+    ++sec_.starts;
+    sec_.builds += built ? 1u : 0u;
+    sec_.patchSum += patch;
+    sec_.noteOnSum += on;
+    if (on > sec_.noteOnMax) sec_.noteOnMax = on;
+    if (patch > sec_.patchMax) sec_.patchMax = patch;
 }
 
 void Instrument::endCathode(int part, int k, int gen) {
@@ -1134,6 +1139,7 @@ void Instrument::noteWorst(const SectionCycles& s0, const fx::FxSection::Cycles&
     d.patchSum = sec_.patchSum - s0.patchSum;
     d.noteOnSum = sec_.noteOnSum - s0.noteOnSum;
     d.starts = sec_.starts - s0.starts;
+    d.builds = sec_.builds - s0.builds;
     d.blocks = 1;
     const fx::FxSection::Cycles& f = fx_.cycles();
     fx::FxSection::Cycles df;
