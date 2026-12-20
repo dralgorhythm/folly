@@ -124,8 +124,9 @@ cost::PartDesc partDesc(const Project& pj, int part, uint8_t priorityOverride) {
     cost::PartDesc d;
     const bool smp = snd::sampler(pj, part);
     if (smp) {
-        // NO_DESC: one audible slot, nothing else (the sampler's cost is its voice count)
+        // NO_DESC: one audible slot, nothing else (the sampler's cost is its voice count), and the lane's COLOUR
         d.voice = cost::VoiceDesc();
+        laneDetails(pj.sounds[part], nullptr, d);
     } else {
         const core::UnitId kind = snd::kind(pj, part);
         d.row = kind != core::unit::Cathode;   // an engine row (an id this build lacks plays silent: no cost)

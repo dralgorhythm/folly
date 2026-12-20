@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "app/ProjectFile.h"
+#include "app/Sequencer.h"
 #include "app/Services.h"
 
 struct MemSink : app::ByteSink {
@@ -48,6 +49,12 @@ class HostServices : public app::Services {
     int stops = 0;
     app::Project scratch;
     const app::SampleLib* lib = nullptr;   // the samples projects are written and read against (their paths go into the file)
+    const app::Sequencer* seq = nullptr;   // the world slots the WORLD page draws (null: none)
+    bool worldView(int slot, worlds::SlotView& out) override {
+        if (!seq || slot < 0 || slot >= cap::kWorldSlots) return false;
+        seq->worldView(slot, out);
+        return true;
+    }
 
     uint32_t nowMs() override { return now; }
     uint32_t random() override {

@@ -18,6 +18,7 @@
 #include "app/modes/SoundMode.h"
 #include "app/modes/StepMode.h"
 #include "app/modes/Views.h"
+#include "app/modes/WorldMode.h"
 
 // The panel's behaviour: modes, the eight knob bindings, the keys, p-locks, undo, toasts. A port of the mockup's S object, bindings(),
 // pressKey(), layerDown()/layerUp() and their helpers; the toasts say the same words. It edits the Project in place and talks to the
@@ -34,7 +35,7 @@ class Ui : public Panel {
     Ui(Project& pj, Transport& tp, const SampleLib& lib, Services& sv)
         : Panel(pj, tp, lib, sv),
           playMode_(*this), projectMode_(*this), stepMode_(*this), soundMode_(*this),
-          mixerMode_(*this), browseMode_(*this), saveMode_(*this), fxMode_(*this), recordMode_(*this) { syncLoaded(); }
+          mixerMode_(*this), browseMode_(*this), saveMode_(*this), fxMode_(*this), recordMode_(*this), worldMode_(*this) { syncLoaded(); }
 
     // ---- input (main loop)
     // For the debug hook (board/DebugHook.h): put `part` on screen, find preset `id` in the BROWSE list and load it, as OK does. False if there is
@@ -53,6 +54,8 @@ class Ui : public Panel {
 
     // ---- what the screen and the LEDs read
     void cells(Cell out[8]) const;
+    // The WORLD page's copy of the world slot on show (views/WorldView.cpp), taken whole under an AudioHold. False: no world view (the role has none).
+    bool worldView(worlds::SlotView& out, int& slot, uint8_t& channel) const;
     void frame(UiFrameState& f) const;   // the snapshot a frame is drawn from (after settle(); app/UiFrameState.h)
     // Where its value sits between its limits, 0..1, or below 0 if it has none. For a panel whose knobs have stops (the web version). `stop`: how far apart its values are on that
     // travel, 0 when they are too close to matter, so a drag between two values of a short list can go to the nearer one.
@@ -204,6 +207,7 @@ class Ui : public Panel {
     SaveMode saveMode_;         //   the name being typed, its cursor and category, the replace
     FxMode fxMode_;             //   the view
     RecordMode recordMode_;     //   (none: the session is the panel's, above)
+    WorldMode worldMode_;       //   the world slot on show
 
     mutable Ladder ladder_;   // a cache: ladder() rebuilds it when the signature moves
     mutable uint32_t ladderSig_ = 0;

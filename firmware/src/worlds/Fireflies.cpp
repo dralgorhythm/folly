@@ -190,6 +190,7 @@ int ladderFlashes(const uint8_t* knobs, int i) {
 }
 
 void draw(const void* st, gfx::Canvas& c, WorldRect area, uint32_t accent);   // FirefliesFace.cpp
+void face(const FaceIn& in, gfx::Canvas& c, WorldRect area);                // FirefliesFace.cpp too (the WORLD page, U04)
 
 const WorldDesc kDesc = {
     core::unit::Fireflies, "Fireflies",
@@ -198,7 +199,7 @@ const WorldDesc kDesc = {
     {"FLY 1", "FLY 2", "FLY 3", "FLY 4", "FLY 5", "FLY 6", "FLY 7", "FLY 8"},
     {"TENSION", "PHASE", "SPREAD"},
     sizeof(State),
-    reset, tick, draw,
+    reset, tick, draw, face,
 };
 
 const WorldPreset kPreset[kPresets] = {

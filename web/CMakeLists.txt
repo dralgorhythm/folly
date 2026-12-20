@@ -23,17 +23,35 @@ target_compile_definitions(fw_dsp PUBLIC NEMESIS_FORK_EXACT=1 NEMESIS_FORK_APPRO
 set_source_files_properties(${FW_DSP_PLAITS} PROPERTIES COMPILE_OPTIONS -w)
 
 set(FW_APP ${FW}/src/app/Model.cpp ${FW}/src/app/FactoryProjects.cpp ${FW}/src/app/DemoSet.cpp ${FW}/src/app/Params.cpp ${FW}/src/app/SampleLib.cpp ${FW}/src/app/CostBridge.cpp
-    ${FW}/src/app/Ui.cpp ${FW}/src/app/Print.cpp ${FW}/src/app/Panel.cpp ${FW}/src/app/Bindings.cpp ${FW}/src/app/modes/StepTracker.cpp ${FW}/src/app/modes/StepMode.cpp ${FW}/src/app/modes/SoundMode.cpp ${FW}/src/app/modes/MixerMode.cpp ${FW}/src/app/modes/PlayMode.cpp ${FW}/src/app/modes/ProjectMode.cpp ${FW}/src/app/modes/Views.cpp ${FW}/src/app/modes/BrowseMode.cpp ${FW}/src/app/modes/SaveMode.cpp ${FW}/src/app/modes/FxMode.cpp ${FW}/src/app/modes/RecordMode.cpp ${FW}/src/app/Sequencer.cpp ${FW}/src/app/MidiExport.cpp ${FW}/src/app/Slicer.cpp ${FW}/src/app/Looper.cpp ${FW}/src/app/ProjectFile.cpp ${FW}/src/app/MidiMap.cpp ${FW}/src/app/FxParams.cpp ${FW}/src/app/WaveLib.cpp)
+    ${FW}/src/app/Ui.cpp ${FW}/src/app/Print.cpp ${FW}/src/app/Panel.cpp ${FW}/src/app/Bindings.cpp ${FW}/src/app/modes/StepTracker.cpp ${FW}/src/app/modes/StepMode.cpp ${FW}/src/app/modes/SoundMode.cpp ${FW}/src/app/modes/MixerMode.cpp ${FW}/src/app/modes/PlayMode.cpp ${FW}/src/app/modes/ProjectMode.cpp ${FW}/src/app/modes/Views.cpp ${FW}/src/app/modes/BrowseMode.cpp ${FW}/src/app/modes/SaveMode.cpp ${FW}/src/app/modes/FxMode.cpp ${FW}/src/app/modes/RecordMode.cpp ${FW}/src/app/modes/WorldMode.cpp ${FW}/src/app/Sequencer.cpp ${FW}/src/app/MidiExport.cpp ${FW}/src/app/Slicer.cpp ${FW}/src/app/Looper.cpp ${FW}/src/app/ProjectFile.cpp ${FW}/src/app/MidiMap.cpp ${FW}/src/app/FxParams.cpp ${FW}/src/app/WaveLib.cpp)
 set(FW_AUDIO ${FW}/src/lean/LeanPart.cpp ${FW}/src/audio/PatchMap.cpp ${FW}/src/audio/WaveStore.cpp ${FW}/src/audio/Sampler.cpp ${FW}/src/audio/Instrument.cpp ${FW}/src/audio/EngineLanes.cpp ${FW}/src/audio/HostRows.cpp ${FW}/src/lean/LeanEngine.cpp ${FW}/src/audio/Recorder.cpp ${FW}/src/audio/SongExport.cpp
-    ${FW}/src/fx/FxDelay.cpp ${FW}/src/fx/FxReverb.cpp ${FW}/src/fx/FxPlate.cpp ${FW}/src/fx/FxSpring.cpp ${FW}/src/fx/FxChorus.cpp ${FW}/src/fx/FxComp.cpp ${FW}/src/fx/FxAmp.cpp ${FW}/src/fx/FxSection.cpp ${FW}/src/fx/Duck.cpp)
+    ${FW}/src/fx/FxDelay.cpp ${FW}/src/fx/FxReverb.cpp ${FW}/src/fx/FxPlate.cpp ${FW}/src/fx/FxSpring.cpp ${FW}/src/fx/FxChorus.cpp ${FW}/src/fx/FxComp.cpp ${FW}/src/fx/FxAmp.cpp ${FW}/src/fx/FxSection.cpp ${FW}/src/fx/Duck.cpp ${FW}/src/fx/FxPunch.cpp)
 
 # The redesign's folders: a new world or engine is a file in its folder, picked up here with no CMake change.
 file(GLOB FW_KERNELS CONFIGURE_DEPENDS ${FW}/src/core/*.cpp ${FW}/src/worlds/*.cpp ${FW}/src/engines/*.cpp)
 
+# The world backdrops (gfx/Backdrop.h): the board reads them off the card at boot; the browser has no card, so the same baked bytes go into the
+# module (V01's rule: otherwise the web screens and the demo differ from the board). Named by world (fireflies.nbd is the world "Fireflies").
+file(GLOB WEB_BACKDROPS CONFIGURE_DEPENDS ${ROOT}/tests/board/backdrops/*.nbd)
+set(WEB_BD_INC ${CMAKE_CURRENT_BINARY_DIR}/gen/WebBackdrops.inc)
+set(_bd "")
+set(_rows "")
+set(_i 0)
+foreach(f ${WEB_BACKDROPS})
+    get_filename_component(_name ${f} NAME_WE)
+    file(READ ${f} _hex HEX)
+    string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," _bytes "${_hex}")
+    string(APPEND _bd "static const uint8_t kBackdrop${_i}[] = {${_bytes}};\n")
+    string(APPEND _rows "{\"${_name}\", kBackdrop${_i}, sizeof(kBackdrop${_i})},\n")
+    math(EXPR _i "${_i} + 1")
+endforeach()
+string(APPEND _bd "static const WebBackdrop kWebBackdrops[] = {\n${_rows}};\n")
+file(CONFIGURE OUTPUT ${WEB_BD_INC} CONTENT "${_bd}" @ONLY)
+
 # The instrument for the browser: one module for a Web Worker (web/www/engine-worker.js); the page, the worklet and the data are in web/www.
-set(FW_GFX ${FW}/src/gfx/Canvas.cpp ${FW}/src/gfx/Screen.cpp ${FW}/src/gfx/fonts/Fonts.cpp)
+set(FW_GFX ${FW}/src/gfx/Canvas.cpp ${FW}/src/gfx/Screen.cpp ${FW}/src/views/WorldView.cpp ${FW}/src/gfx/Backdrop.cpp ${FW}/src/gfx/fonts/Fonts.cpp)
 add_executable(drumboy ${CMAKE_CURRENT_SOURCE_DIR}/src/web_api.cpp ${FW_APP} ${FW_AUDIO} ${FW_GFX} ${FW_KERNELS})
-target_include_directories(drumboy PRIVATE ${FW}/src ${ROOT}/tests/app)
+target_include_directories(drumboy PRIVATE ${FW}/src ${ROOT}/tests/app ${CMAKE_CURRENT_BINARY_DIR}/gen)
 target_link_libraries(drumboy PRIVATE fw_dsp)
 target_compile_definitions(drumboy PRIVATE DBOY_LEAN=1 DBOY_COST_LEAN=1)
 target_compile_options(drumboy PRIVATE -Wall -Wextra -Wno-unused-parameter)
@@ -43,7 +61,7 @@ set_target_properties(drumboy PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURREN
 
 # The same instrument with the reverb and delay cores at half the sample rate (src/fx/FxUtil.h, FX_HALF_RATE): the page switches between the two modules to hear what it costs in sound.
 add_executable(drumboy_hr ${CMAKE_CURRENT_SOURCE_DIR}/src/web_api.cpp ${FW_APP} ${FW_AUDIO} ${FW_GFX} ${FW_KERNELS})
-target_include_directories(drumboy_hr PRIVATE ${FW}/src ${ROOT}/tests/app)
+target_include_directories(drumboy_hr PRIVATE ${FW}/src ${ROOT}/tests/app ${CMAKE_CURRENT_BINARY_DIR}/gen)
 target_link_libraries(drumboy_hr PRIVATE fw_dsp)
 target_compile_definitions(drumboy_hr PRIVATE DBOY_LEAN=1 DBOY_COST_LEAN=1 FX_HALF_RATE=1)
 target_compile_options(drumboy_hr PRIVATE -Wall -Wextra -Wno-unused-parameter)

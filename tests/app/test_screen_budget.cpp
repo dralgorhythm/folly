@@ -35,12 +35,15 @@ struct View {
     std::function<void(Rig&, int)> each;  // what the player does every frame (nothing: the playhead alone)
 };
 
-const std::vector<View>& views() {
+const std::vector<View>& budgetViews() {
     static const std::vector<View> v = {
         {"PLAY playhead", [](Rig&) {}, nullptr},
         {"STEP playhead", [](Rig& r) { r.stepNext(); }, nullptr},
         {"tracker playhead", [](Rig& r) { for (int i = 0; i < 3; ++i) r.stepNext(); }, nullptr},
         {"FILTER turn", [](Rig& r) { r.soundPage(PG_FLT1); }, [](Rig& r, int f) { r.ui->turn(0, (f / 8) % 2 ? -1 : 1); }},
+        // WORLD (U04): the demo set's Ground 1, from a lane that taps Fireflies (slot A) and one that taps Sandpile (B); the scene over its backdrop
+        {"WORLD fireflies", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(3); r.ui->layerUp(3); r.key(Key::Osc1); }, nullptr},
+        {"WORLD sandpile", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(4); r.ui->layerUp(4); r.key(Key::Osc1); }, nullptr},
     };
     return v;
 }
@@ -63,9 +66,10 @@ Result measure(const View& v) {
     NullSink sink;
     app::Sequencer seq(*r.pj, r.tp, sink);
     seq.setSampleRate(kRate);
+    r.sv.seq = &seq;   // the WORLD page draws the slots this sequencer runs
     v.open(r);
     r.key(Key::Play);
-    const int frames = (int)(kBars * 16 * 60.0 / r.pj->bpm / 4.0 * kFps);
+    const int frames = (int)(kBars * 16 * 60.0 / r.pj->bpm / 4.0 * kFps);   // (a world view: the demo's tempo, read after open)
     board::Lcd lcd;
     lcd.init();
     Result res;
@@ -108,7 +112,7 @@ int main(int argc, char** argv) {
     const auto b = budgets();
     int fails = 0;
     printf("%-18s %6s %6s %8s %6s\n", "view", "tiles", "mean", "rastered", "budget");
-    for (const View& v : views()) {
+    for (const View& v : budgetViews()) {
         const Result r = measure(v);
         const auto it = b.find(v.name);
         const int budget = it == b.end() ? -1 : it->second;

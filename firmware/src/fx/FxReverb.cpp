@@ -133,6 +133,7 @@ void FxReverb::set(float size01, float decaySec, float dampHz, float preMs, floa
 
 void FxReverb::setProbe(int probe) {
     probe_ = probe;
+    plate_.setProbe(probe);   // (PLATE, ROOM, CLOUD: the ring folded into the cache)
     applyLines();
 }
 
