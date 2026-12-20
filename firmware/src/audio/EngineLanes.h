@@ -57,8 +57,16 @@ class EngineLanes {
     void render(int lane, float* l, float* r, int n);
     void advance(int lane, int n) { lanes_[lane].clock += (uint32_t)n; }   // a lane not rendered (nothing sounds) still moves its clock
 
-    // A lane bound with no COLOUR values plays through a plain gain (the instrument's own level and headroom, while COLOUR is not yet the host's).
-    void setGain(int lane, float g) { Lane& L = lanes_[lane]; L.gain = g; if (!L.colourValues) L.cp.gainL = L.cp.gainR = g; }
+    // The lane's output gain. A lane bound with no COLOUR values plays through this plain gain. With COLOUR and faderOutside(true) (the
+    // instrument: the sound's LEVEL is its fader after the amp, so the amp is driven as hard whatever the level), COLOUR runs at 0 dB and
+    // this gain scales its pan; without, COLOUR's own LEVEL and pan apply and this gain is not used.
+    void setGain(int lane, float g) {
+        Lane& L = lanes_[lane];
+        L.gain = g;
+        if (!L.colourValues) L.cp.gainL = L.cp.gainR = g;
+        else if (faderOutside_) { L.cp.gainL = L.panL * g; L.cp.gainR = L.panR * g; }
+    }
+    void faderOutside(bool on) { faderOutside_ = on; }
     void setMod(int lane, const engines::ModIn& m) { const uint32_t t = lanes_[lane].mod.t; lanes_[lane].mod = m; lanes_[lane].mod.t = t; }
     int sounding(int lane) const;               // voices the lane holds
     bool busy(int lane) const;                  // a voice, a steal fade or COLOUR's tail still sounds
@@ -80,7 +88,8 @@ class EngineLanes {
         core::UnitId id = core::kNoUnit;
         uint32_t gen = 0;
         uint32_t clock = 0;                       // the lane's sample clock (ModIn::t)
-        float gain = 1.0f;                        // setGain, for a lane with no COLOUR values
+        float gain = 1.0f;                        // setGain
+        float panL = 1.0f, panR = 1.0f;           // COLOUR's gains at 0 dB (faderOutside: setGain scales them)
         bool compiled = false;
         int cap = 1;
         PatchBuf base;
@@ -107,6 +116,7 @@ class EngineLanes {
 
     float sr_ = 44100.0f;
     uint32_t arenaBytes_ = 0;
+    bool faderOutside_ = false;
     VoicePool* pool_ = nullptr;
     uint32_t order_ = 0;
     Lane lanes_[cap::kLanes];

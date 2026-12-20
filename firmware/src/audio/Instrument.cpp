@@ -50,6 +50,7 @@ void Instrument::init(double sampleRate, Project& pj, Transport& tp, const Sampl
     leanPool_.init(cap::kVoices);   // the voices every synth lane draws from (DTCM on the board)
     if (!lanes_) lanes_ = new EngineLanes;
     lanes_->init((float)sampleRate, &leanPool_, tables_, &lib, audio::hostArenaBytes());
+    lanes_->faderOutside(true);   // COLOUR runs in the lane (filter, drive, bits, rate, pan); LEVEL stays the fader after the amp (FxSection)
 #endif
     for (int i = 0; i < kSounds; ++i) {
         type_[i] = kTypeUnset;
@@ -392,8 +393,9 @@ void Instrument::syncParts() {
             }
 #if DBOY_LEAN
             if (tablesMoved) ++laneGen_[i];   // the banks moved: the lane's patch reads them again (its voices re-point on their own)
+            if (res_.dirty(i) & Resolver::kColourWords) ++laneGen_[i];   // COLOUR moved: the lane compiles it again
             if (lean_) {
-                lanes_->bind(i, &engines::cathode::kDesc, res_.eff(i).params, nullptr, cap_[i] < 1 ? 1 : cap_[i], laneGen_[i]);
+                lanes_->bind(i, &engines::cathode::kDesc, res_.eff(i).params, res_.eff(i).colour, cap_[i] < 1 ? 1 : cap_[i], laneGen_[i]);
                 lanes_->shed(i, actions_[i], 0);   // the governor's rungs on this sound (cost::Action bits: CATHODE's shed reads them)
             }
 #endif
@@ -413,7 +415,7 @@ void Instrument::syncParts() {
         else if (lean_ && kind != core::unit::Sampler) {   // an engine row (DRUM, METAL, FM, MODAL, STRING...): its lane plays it through the C3 host
             if (const engines::EngineDesc* row = audio::rowOf(kind)) {
                 if ((moved >> i) & 1) ++laneGen_[i];
-                lanes_->bind(i, row, res_.eff(i).params, nullptr, voices < 1 ? 1 : voices, laneGen_[i]);
+                lanes_->bind(i, row, res_.eff(i).params, res_.eff(i).colour, voices < 1 ? 1 : voices, laneGen_[i]);   // (moved covers COLOUR)
             } else lanes_->bind(i, kind, nullptr, nullptr, 1, laneGen_[i]);   // an id this build lacks: silent
             // (no shed yet: an engine's rungs are its own, not cost::Action bits; its governor row arrives with the ten-lane governor)
         }
