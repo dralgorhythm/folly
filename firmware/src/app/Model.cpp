@@ -670,11 +670,10 @@ void remapSamples(Project& pj, const int16_t* map, int count) {
 }
 
 // ---- the cutover's bridge (X04): today's model as a v10 project, until the content is regenerated (X06)
-namespace {
 // A legacy lock key as the v10 key space has it for this lane's sound, or -1 (no home: dropped). Cathode's pages keep page * 8 + slot; a
 // sampler's pages are its values in lane-page order; an effects send is COLOUR's REVERB or DELAY (design L7). Chorus sends and the amp's
 // knobs have no per-step home in v10 until the effect slots (X10).
-int lockKeyFromLegacy(uint8_t key, bool sampler) {
+int lockFromRuntime(uint8_t key, bool sampler) {
     const int page = app::lockPage(key), slot = app::lockParam(key);
     if (page == PG_FXSEND) return slot == 0 ? kLockColour + engines::colour::DELAY : slot == 1 ? kLockColour + engines::colour::REVERB : -1;
     if (page >= PG_COUNT) return -1;
@@ -684,7 +683,6 @@ int lockKeyFromLegacy(uint8_t key, bool sampler) {
     }
     return page < kSynthPages ? page * kParamsPerPage + slot : -1;
 }
-}  // namespace
 
 int runtimeLock(uint8_t key, bool sampler, int16_t* value) {
     if (key == kLockColour + engines::colour::DELAY || key == kLockColour + engines::colour::REVERB) {
@@ -774,7 +772,7 @@ void fromLegacy(const legacy::Project& old, Project& pj, ParamsOf paramsOf) {
                 for (int e = 0; e < kLockSteps; ++e)
                     if (extras[e]) setLock(g, pos, lockKeyOfStep((LockStep)e), extras[e]);
                 for (int k = 0; k < st.nLocks; ++k) {
-                    const int key = lockKeyFromLegacy(st.locks[k].key, smp);
+                    const int key = lockFromRuntime(st.locks[k].key, smp);
                     if (key < 0) continue;
                     const bool send = key == kLockColour + engines::colour::DELAY || key == kLockColour + engines::colour::REVERB;
                     setLock(g, pos, (uint8_t)key, send ? sendToColour(st.locks[k].value) : st.locks[k].value);

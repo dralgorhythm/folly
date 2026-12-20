@@ -483,6 +483,7 @@ int16_t levelToColour(int partLevel, int laneLevel);   // two 0..127 levels as C
 // -1 for a key it has no place for (COLOUR's other values; a step extra). The flip's seam: the sequencer hands the instrument these until the
 // C3 host plays sounds by their own keys (X04 phase 2).
 int runtimeLock(uint8_t key, bool sampler, int16_t* value);
+int lockFromRuntime(uint8_t key, bool sampler);   // ... and back: today's key as a v10 one, -1 if it has none (a send's value: sendToColour)
 // Project::idle from the Grounds: a sound with no engine, or no lane step or Euclid hit on any Ground (`busy`: a bit per sound sounding now,
 // played from MIDI, say). Main loop.
 void refreshIdle(Project& pj, uint32_t busy = 0);

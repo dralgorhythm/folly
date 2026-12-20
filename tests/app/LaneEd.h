@@ -1,0 +1,144 @@
+// Today's tests' lane, step and part edits on the v10 model (the type flip, X04): lane = sound, a lane's steps and lock pool are in a Ground.
+// A test writes `auto a = laneEd(pj, 0, 0); a.mute = 0; a.eu = 0; a.n = 2; for (auto s : a.st) { s.ov = 1; s.gate = 127; }` as it wrote a
+// Lane. Locks take today's keys (app::lockKey(page, slot)) and go through v10::lockFromRuntime. Test code only: the firmware reads v10 itself.
+#pragma once
+#include "app/Model.h"
+#include "audio/Sounds.h"
+#include "engines/Colour.h"
+
+namespace laneed {
+
+using namespace app;
+
+// a byte-sized setting stored some other way
+template <class Get, class Set>
+struct Prop {
+    Get get;
+    Set set;
+    operator int() const { return get(); }
+    Prop& operator=(int v) { set(v); return *this; }
+};
+template <class G, class S> Prop<G, S> prop(G g, S s) { return Prop<G, S>{g, s}; }
+
+struct StepEd {
+    Ground& g;
+    int lane, i;
+    bool sampler;
+    StepCore& c;
+    int8_t& note;
+    uint8_t& vel;
+    uint8_t& gate;
+    uint8_t& prob;
+    StepEd(Ground& g_, int l, int i_, bool smp) : g(g_), lane(l), i(i_), sampler(smp), c(stepAt(g_, l, i_)), note(c.note), vel(c.vel), gate(c.gate), prob(c.prob) {}
+    int pos() const { return stepPos(lane, i); }
+    struct Ov {
+        StepCore& c;
+        operator int() const { return stepOn(c) ? 1 : 0; }
+        Ov& operator=(int v) { c.flags = (uint8_t)(v ? (c.flags | kStepOn) : (c.flags & ~kStepOn)); return *this; }
+    } ov{c};
+    struct Extra {
+        Ground& g;
+        int pos;
+        LockStep e;
+        operator int() const { return lockValue(g, pos, lockKeyOfStep(e), 0); }
+        Extra& operator=(int v) {
+            if (v) setLock(g, pos, lockKeyOfStep(e), (int16_t)v);
+            else removeLock(g, pos, lockKeyOfStep(e));
+            return *this;
+        }
+    };
+    Extra chord{g, stepPos(lane, i), LS_CHORD}, inv{g, stepPos(lane, i), LS_INV}, spread{g, stepPos(lane, i), LS_SPREAD}, strum{g, stepPos(lane, i), LS_STRUM};
+    // today's lock keys
+    bool setLock(uint8_t key, int16_t value) {
+        const int k = lockFromRuntime(key, sampler);
+        if (k < 0) return false;
+        const bool send = k == kLockColour + engines::colour::DELAY || k == kLockColour + engines::colour::REVERB;
+        return v10::setLock(g, pos(), (uint8_t)k, send ? sendToColour(value) : value);
+    }
+    void removeLock(uint8_t key) {
+        const int k = lockFromRuntime(key, sampler);
+        if (k >= 0) v10::removeLock(g, pos(), (uint8_t)k);
+    }
+    int16_t lockValue(uint8_t key, int16_t otherwise) const {
+        const int k = lockFromRuntime(key, sampler);
+        if (k < 0) return otherwise;
+        int16_t v = v10::lockValue(g, pos(), (uint8_t)k, (int16_t)0x7fff);
+        if (v == 0x7fff) return otherwise;
+        return runtimeLock((uint8_t)k, sampler, &v) >= 0 ? v : otherwise;
+    }
+    bool hasLock(uint8_t key) const { return lockValue(key, (int16_t)0x7ffe) != 0x7ffe; }
+    int nLocks() const { int first; return findLocks(g, pos(), &first); }
+    void clearLocks() { v10::clearLocks(g, pos()); }
+};
+
+struct Steps {
+    Ground& g;
+    int lane;
+    bool sampler;
+    StepEd operator[](int i) const { return StepEd(g, lane, i, sampler); }
+    struct It {
+        const Steps* s;
+        int i;
+        StepEd operator*() const { return (*s)[i]; }
+        It& operator++() { ++i; return *this; }
+        bool operator!=(const It& o) const { return i != o.i; }
+    };
+    It begin() const { return It{this, 0}; }
+    It end() const { return It{this, cap::kMaxSteps}; }
+};
+
+struct LaneEd {
+    Project& pj;
+    Ground& g;
+    int lane;
+    Sound& so;
+    LaneHead& h;
+    uint8_t& mute;
+    uint8_t& n;
+    uint8_t& k;
+    uint8_t& r;
+    uint8_t& root;
+    uint8_t& gate;
+    Arp& arp;
+    Steps st;
+    LaneEd(Project& p, int ground, int l)
+        : pj(p), g(p.grounds[ground]), lane(l), so(p.sounds[l]), h(g.lanes[l]), mute(so.mute), n(h.len), k(h.euK), r(h.euR), root(h.root),
+          gate(h.gate), arp(h.arp), st{g, l, so.engine == core::unit::Sampler} {}
+    struct Eu {
+        LaneHead& h;
+        operator int() const { return h.source == SRC_EUCLID; }
+        Eu& operator=(int v) { h.source = v ? SRC_EUCLID : SRC_STEPS; return *this; }
+    } eu{h};
+    struct Level {   // the lane's level (0..127) is COLOUR LEVEL now
+        Sound& so;
+        Level& operator=(int v) { so.colour[engines::colour::LEVEL] = levelToColour(127, v); return *this; }
+    } level{so};
+    int part() const { return lane; }
+    int16_t& smpParam(int page, int i) { return so.params[lanePageIndex(page) * kParamsPerPage + i]; }
+    int sample() const { return so.params[0]; }
+    audio::sounds::Pages* smp() { return audio::sounds::pagesOf(so); }
+};
+inline LaneEd laneEd(Project& pj, int ground, int lane) { return LaneEd(pj, ground, lane); }
+
+// a part, as today's tests set one: the sound of a lane
+struct PartEd {
+    Sound& so;
+    audio::sounds::Pages* pages;
+    uint8_t& voices;
+    uint8_t& priority;
+    int16_t& preset;
+    explicit PartEd(Sound& s) : so(s), pages(audio::sounds::pagesOf(s)), voices(s.voices), priority(s.priority), preset(s.preset) {}
+    struct Level {
+        Sound& so;
+        Level& operator=(int v) { so.colour[engines::colour::LEVEL] = levelToColour(v, 127); return *this; }
+    } level{so};
+    struct Type {   // 0 CATHODE, 1 the sampler
+        Sound& so;
+        operator int() const { return so.engine == core::unit::Sampler; }
+        Type& operator=(int v) { so.engine = v ? core::unit::Sampler : core::unit::Cathode; return *this; }
+    } type{so};
+};
+inline PartEd partEd(Project& pj, int sound) { return PartEd(pj.sounds[sound]); }
+constexpr int PT_CATHODE = 0, PT_SAMPLER = 1;
+
+}  // namespace laneed
