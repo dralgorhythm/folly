@@ -41,7 +41,7 @@
       MODE: "FREE uses TIME. The others follow the tempo.", TIME: "The gap between echoes.", FEEDBACK: "How many times the echo repeats.", TONE: "Lower makes the echoes darker.",
       SPREAD: "Moves the echoes between left and right.", MOD: "Makes the echoes waver a little.", HPF: "Removes the lows from the echoes.", RETURN: "How loud the echoes are." },
     REVERB: { page: "A room around the sound, shared by all the parts. The SENDS page sets how much of this preset goes into it.",
-      SIZE: "How big the room sounds.", DECAY: "How long the room rings.", DAMP: "Lower makes the ringing darker.", "PRE-DLY": "A short wait before the room answers.",
+      SIZE: "How big the room sounds. On PLATE, ROOM, SPRING and CLOUD a change starts the reverb afresh: the tail is cut.", DECAY: "How long the room rings.", DAMP: "Lower makes the ringing darker.", "PRE-DLY": "A short wait before the room answers.",
       WIDTH: "How wide the room sounds.", MOD: "Keeps the ringing moving, so it sounds less metallic.", "LOW CUT": "Removes the lows from the room.", RETURN: "How loud the room is." },
     CHORUS: { page: "Wavering copies of the sound, for a wider, softer result. Shared by all the parts. The SENDS page sets how much of this preset goes into it.",
       RATE: "How fast the copies waver.", DEPTH: "How far they waver.", DELAY: "How far behind the sound the copies play.", FEEDBACK: "Feeds the copies back in for a sharper tone.",

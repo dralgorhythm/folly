@@ -94,9 +94,12 @@ void makePatch(const sounds::Table& part, const app::Lock* locks, int nLocks, Ac
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 
+CathodePart::~CathodePart() { delete engine_; }
+
 void CathodePart::init(double sampleRate, const SharedTables& tables) {
     tables_ = &tables;
     for (int v = 0; v < kVoices; ++v) bound_[v][0] = bound_[v][1] = &tables.shapes;
+    delete engine_;   // a second init (a host test) replaces, not leaks
     engine_ = new CathodeVoiceEngine;   // SDRAM heap on the board
     engine_->prepare(sampleRate);
     engine_->setVoiceCount(kPoly);

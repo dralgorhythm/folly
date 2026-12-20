@@ -26,12 +26,21 @@ inline float softLimit(float x) {   // the mockup ran its master through a compr
 }
 }  // namespace
 
+Instrument::~Instrument() {
+    delete seq_;
+#if DBOY_LEAN
+    delete lanes_;
+#endif
+    delete tables_;
+}
+
 void Instrument::init(double sampleRate, Project& pj, Transport& tp, const SampleLib& lib) {
     sr_ = sampleRate;
     pj_ = &pj;
     tp_ = &tp;
     lib_ = &lib;
     res_.bind(pj);
+    delete tables_;   // a second init (a host test) replaces, not leaks
     tables_ = new SharedTables;
     tables_->build();
     samplerPool_.init(cap::kSamplerVoices);   // the voices every sampler part and the audition draw from
@@ -53,6 +62,7 @@ void Instrument::init(double sampleRate, Project& pj, Transport& tp, const Sampl
     }
     audition_.init(sampleRate, &samplerPool_);
     fx_.init((float)sampleRate);
+    delete seq_;
     seq_ = new Sequencer(pj, tp, *this);
     seq_->setSampleRate(sampleRate);
     syncParts();   // the parts' instruments, voices and patches as the project has them, before any request arrives
@@ -870,6 +880,7 @@ void Instrument::startCathode(const Ev& e) {
     if (n.preview) vel *= snd::synthPages(*pj_, p)[PG_GLOB][5] / 100.0f;   // GLOBAL PREVIEW: the preview's level (100 = as played)
 #if DBOY_LEAN
     if (lean_) {   // the C3 lane: the note carries its own values (p-locks over eff, a preview's preset) or plays the lane's patch
+        const uint32_t c0 = cyclesFn_ ? cyclesFn_() : 0;
         const int16_t* values = nullptr;
         if (n.preview) values = &previewPatch_.p[0][0];
         else if (e.nLocks) { res_.resolve(p, e.locks, e.nLocks, locked_); values = locked_.params; }
@@ -881,7 +892,9 @@ void Instrument::startCathode(const Ev& e) {
         ev.vel = (uint8_t)(v127 < 1 ? 1 : v127);
         ev.step = core::kNoStep;
         ev.ratchet = 1;
+        const uint32_t c1 = cyclesFn_ ? cyclesFn_() : 0;
         const int32_t h = lanes_->start(p, ev, values);
+        if (cyclesFn_) countStart(cyclesFn_() - c1, c1 - c0, values != nullptr);   // patch: the lock resolve; noteOn: the lane's start
         if (h == EngineLanes::kNoVoice) { n.used = false; return; }
         n.voice = 0;   // sounding: the lane's handle is the note's group
         n.group = (uint64_t)(uint32_t)h;
@@ -906,15 +919,17 @@ void Instrument::startCathode(const Ev& e) {
         for (int k = 0; k < e.nLocks; ++k) vs.locks[k] = e.locks[k];
         applyVoicePatch(p, i, vel);
     }
-    if (cyclesFn_) {
-        const uint32_t on = cOn1 - cOn, patch = cyclesFn_() - cOn1;
-        ++sec_.starts;
-        sec_.patchSum += patch;
-        sec_.noteOnSum += on;
-        if (on > sec_.noteOnMax) sec_.noteOnMax = on;
-        if (patch > sec_.patchMax) sec_.patchMax = patch;
-    }
+    if (cyclesFn_) countStart(cOn1 - cOn, cyclesFn_() - cOn1, true);
 #endif
+}
+
+void Instrument::countStart(uint32_t on, uint32_t patch, bool built) {
+    ++sec_.starts;
+    sec_.builds += built ? 1u : 0u;
+    sec_.patchSum += patch;
+    sec_.noteOnSum += on;
+    if (on > sec_.noteOnMax) sec_.noteOnMax = on;
+    if (patch > sec_.patchMax) sec_.patchMax = patch;
 }
 
 void Instrument::endCathode(int part, int k, int gen) {
@@ -1131,6 +1146,7 @@ void Instrument::noteWorst(const SectionCycles& s0, const fx::FxSection::Cycles&
     d.patchSum = sec_.patchSum - s0.patchSum;
     d.noteOnSum = sec_.noteOnSum - s0.noteOnSum;
     d.starts = sec_.starts - s0.starts;
+    d.builds = sec_.builds - s0.builds;
     d.blocks = 1;
     const fx::FxSection::Cycles& f = fx_.cycles();
     fx::FxSection::Cycles df;

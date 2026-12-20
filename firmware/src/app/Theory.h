@@ -4,8 +4,11 @@
 #include <stdint.h>
 
 #include "app/Fmt.h"
+#include "app/TheoryTables.h"
 
-// Notes, scales, chords, arpeggios and the Euclid rhythm: a line-for-line port of the mockup's model section.
+// Notes, scales, chords, arpeggios and the Euclid rhythm (a line-for-line port of the mockup's model section), then the harmony
+// core (design section 14): degrees, diatonic chords, chord names that agree with tonal.js, and voice leading. All integer, no
+// heap; none of it runs in the audio interrupt.
 namespace app {
 
 static const char* const kNoteNames[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
@@ -98,21 +101,29 @@ constexpr int kArpRateCount = 6;
 constexpr int kMaxChordNotes = 5;
 constexpr int kMaxArpNotes = 8;
 
+inline void sortUp(int* v, int n) {   // ascending (insertion: n is a chord)
+    for (int i = 1; i < n; ++i)
+        for (int j = i; j > 0 && v[j - 1] > v[j]; --j) { const int t = v[j]; v[j] = v[j - 1]; v[j - 1] = t; }
+}
+// `inv` inversions: each lifts the lowest note an octave (rotates the voicing; `v` stays in rotated order, not sorted).
+inline void invertUp(int* v, int n, int inv) {
+    for (int i = 0; i < inv && n > 1; ++i) {
+        const int lo = v[0];
+        for (int j = 0; j + 1 < n; ++j) v[j] = v[j + 1];
+        v[n - 1] = lo + 12;
+    }
+}
+
 // The notes of a chord on `root`, lowest first. Inversion lifts the lowest note an octave; open voicing lifts every other note.
 inline int chordNotes(int root, int chord, int inv, int spread, int* out) {
     const Chord& c = kChords[chord];
     int n = c.count;
     int v[kMaxChordNotes];
     for (int i = 0; i < n; ++i) v[i] = c.iv[i];
-    for (int i = 0; i < inv && n > 1; ++i) {
-        const int lo = v[0];
-        for (int j = 0; j + 1 < n; ++j) v[j] = v[j + 1];
-        v[n - 1] = lo + 12;
-    }
+    invertUp(v, n, inv);
     if (spread)
         for (int i = 0; i < n; ++i) if (i % 2) v[i] += 12;
-    for (int i = 1; i < n; ++i)   // sort ascending (insertion)
-        for (int j = i; j > 0 && v[j - 1] > v[j]; --j) { const int t = v[j]; v[j] = v[j - 1]; v[j - 1] = t; }
+    sortUp(v, n);
     for (int i = 0; i < n; ++i) out[i] = root + v[i];
     return n;
 }
@@ -136,6 +147,158 @@ inline void arpSeq(const int* notes, int n, int mode, int oct, int count, Rnd&& 
     }
     if (on == 0) { for (int i = 0; i < pn; ++i) order[on++] = pool[i]; }
     for (int i = 0; i < count; ++i) out[i] = mode == 4 ? pool[(int)(rnd() * pn)] : order[i % on];
+}
+
+// ---- the harmony core (design section 14). A degree counts steps of the project scale from the tonic: 0 is the tonic, 7 (in a
+// seven-note scale) the tonic an octave up, -1 the step below it. OFF counts the 12 semitones.
+
+inline int scaleSteps(int scale) {
+    const int n = scale > 0 && scale < kScaleCount ? kScales[scale].count : 0;
+    return n ? n : 12;
+}
+
+// The note `degree` steps of `scale` above `tonic` (a MIDI note).
+inline int degreeNote(int tonic, int scale, int degree) {
+    const int n = scaleSteps(scale);
+    const int s = mod(degree, n);
+    return tonic + 12 * floorDiv(degree, n) + (n == 12 ? s : kScales[scale].deg[s]);
+}
+
+// The chord tones of a stack of thirds: 3 notes is a triad, 4 a seventh, 5 a ninth.
+constexpr int kTriad = 3, kSeventh = 4, kNinth = 5;
+
+// The chord on `degree` of `scale`: every other scale step from it, `notes` of them (clamped to kTriad..kMaxChordNotes), as
+// semitones above the chord's root, rising (out[0] is 0). Its quality comes from the scale, so the iv of MINOR is minor. OFF has
+// no thirds to stack, so its chords are MAJOR's. A five- or six-note scale stacks its own steps (a pentatonic gives open chords).
+inline int diatonicChord(int scale, int degree, int notes, int* out) {
+    const int sc = scaleSteps(scale) == 12 ? 1 : scale;
+    const int n = clampi(notes, kTriad, kMaxChordNotes);
+    const int base = degreeNote(0, sc, degree);
+    for (int k = 0; k < n; ++k) out[k] = degreeNote(0, sc, degree + 2 * k) - base;
+    return n;
+}
+
+// A chord tone counted from the root (0 root, 1 third, 2 fifth...), past the top an octave up, below 0 an octave down: what a
+// CHORD lane's stored number means. Semitones above the root.
+inline int chordTone(const int* iv, int n, int index) {
+    return iv[mod(index, n)] + 12 * floorDiv(index, n);
+}
+
+// How a lane follows the shared harmony: chosen per lane, so one part can hold still or play against a progression while another
+// tracks it. FREE: the value is semitones, as today (drums, a line that ignores the chords). KEY: a scale degree, in key but not
+// chasing the chord. CHORD: a chord tone of the current chord. Ids are stored (append-only): a new way of following (one that
+// leans off the chord on purpose, say) is a new id and a case below, never a renumbering.
+enum class Follow : uint8_t { Free = 0, Key = 1, Chord = 2 };
+
+// The note a lane's stored `value` plays under the chord on `chordDegree` (a `stack` of thirds) of `scale` on `tonic`.
+inline int followNote(Follow f, int value, int tonic, int scale, int chordDegree, int stack) {
+    switch (f) {
+        case Follow::Key: return degreeNote(tonic, scale, value);
+        case Follow::Chord: {
+            int iv[kMaxChordNotes];
+            const int n = diatonicChord(scale, chordDegree, stack, iv);
+            return degreeNote(tonic, scale, chordDegree) + chordTone(iv, n, value);
+        }
+        case Follow::Free: break;
+    }
+    return tonic + value;
+}
+
+// A stray note: the neighbour a lane may step to off the harmony it follows, a happy mistake by one notch (design section 14,
+// STRAY; how often a lane strays is the lane's, not this function's). A CHORD lane strays to the next scale note above or below
+// (`direction` > 0 up, < 0 down), a passing tone still in key; a KEY lane to the next semitone, out of key; a FREE lane does not
+// stray. `chordDegree` is the current chord: unused by these rules, kept so a later rule (avoid landing on a chord tone) needs no
+// new signature.
+inline int stray(int note, Follow f, int key, int scale, int chordDegree, int direction) {
+    (void)chordDegree;
+    const int d = signOf(direction);
+    if (f == Follow::Free || d == 0) return note;
+    if (f == Follow::Key || scaleSteps(scale) == 12) return note + d;
+    for (int m = note + d;; m += d)   // a scale holds a note in every octave, so this ends within 12 steps
+        if (scaleHas(scale, mod(m - key, 12))) return m;
+}
+
+// The pitch classes of a chord (`iv`: semitones above its root, in any order or inversion; bit i = i semitones), as kChordTypes
+// keys them.
+inline uint16_t chordPcs(const int* iv, int n) {
+    uint16_t m = 0;
+    for (int i = 0; i < n; ++i) m |= (uint16_t)(1u << mod(iv[i], 12));
+    return m;
+}
+
+// The row of kChordTypes with these pitch classes, or -1 when tonal has no name for them.
+inline int chordType(const int* iv, int n) {
+    const uint16_t m = chordPcs(iv, n);
+    int lo = 0, hi = kChordTypeCount - 1;
+    while (lo <= hi) {
+        const int mid = (lo + hi) / 2;
+        if (kChordTypes[mid].pcs == m) return mid;
+        if (kChordTypes[mid].pcs < m) lo = mid + 1; else hi = mid - 1;
+    }
+    return -1;
+}
+
+// "Dm7": the root's name and tonal's symbol (a major triad is just "D"); "D?" when the type has no name. Sharps, as kNoteNames.
+template <int N>
+inline void chordName(Str<N>& out, int root, int type) {
+    out.add(kNoteNames[mod(root, 12)]).add(type >= 0 && type < kChordTypeCount ? kChordTypes[type].symbol : "?");
+}
+
+// "IIm7": the degree as an upper-case numeral and tonal's symbol, as tonal's Progression writes a major key's chords. Counted
+// on the scale's own degrees, so MINOR's third chord is "III", where tonal (counting from the major scale) writes "bIII".
+template <int N>
+inline void romanName(Str<N>& out, int degree, int type) {
+    static const char* const kNumerals[] = {"I", "II", "III", "IV", "V", "VI", "VII"};
+    out.add(kNumerals[mod(degree, (int)(sizeof(kNumerals) / sizeof(kNumerals[0])))]).add(type >= 0 && type < kChordTypeCount ? kChordTypes[type].symbol : "?");
+}
+
+// Voice leading: the chord `iv` on `root` voiced to move least from `prev` (np notes, rising), into `out` (rising); returns n.
+// Every inversion is tried at the octave that puts its top note nearest prev's top note, so a progression's top line moves by
+// step, not by leap. Least top-note move wins, then least total move (each note to its nearest note of prev), then the lower
+// voicing. A voicing that leaves [lo, hi] loses to any that fits (lo..hi keeps a looping progression from drifting); if none
+// fits, the window is ignored. With no prev (np 0) the chord is in root position on `root`.
+inline int voiceLead(const int* prev, int np, int root, const int* iv, int n, int lo, int hi, int* out) {
+    n = clampi(n, 1, kMaxChordNotes);
+    if (np <= 0) {
+        for (int i = 0; i < n; ++i) out[i] = root + iv[i];
+        sortUp(out, n);
+        return n;
+    }
+    auto absi = [](int v) { return v < 0 ? -v : v; };
+    const int prevTop = prev[np - 1];
+    int best[kMaxChordNotes];
+    bool bestFits = false;
+    int bestTop = 0, bestSum = 0, bestHigh = 0;
+    bool found = false;
+    for (int inv = 0; inv < n; ++inv) {
+        int u[kMaxChordNotes];
+        for (int i = 0; i < n; ++i) u[i] = root + iv[i];
+        invertUp(u, n, inv);
+        sortUp(u, n);
+        const int near = 12 * floorDiv(prevTop - u[n - 1] + 5, 12);   // top note within a tritone of prev's (the lower on a tie)
+        for (int oct = -1; oct <= 1; ++oct) {   // the nearest octave, and one either side for when the window refuses it
+            int v[kMaxChordNotes];
+            for (int i = 0; i < n; ++i) v[i] = u[i] + near + 12 * oct;
+            const bool fits = v[0] >= lo && v[n - 1] <= hi;
+            int sum = 0;
+            for (int i = 0; i < n; ++i) {
+                int d = absi(v[i] - prev[0]);
+                for (int j = 1; j < np; ++j) if (absi(v[i] - prev[j]) < d) d = absi(v[i] - prev[j]);
+                sum += d;
+            }
+            const int top = absi(v[n - 1] - prevTop);
+            const bool better = !found || (fits != bestFits ? fits
+                                : top != bestTop ? top < bestTop
+                                : sum != bestSum ? sum < bestSum
+                                : v[n - 1] < bestHigh);
+            if (better) {
+                for (int i = 0; i < n; ++i) best[i] = v[i];
+                bestFits = fits; bestTop = top; bestSum = sum; bestHigh = v[n - 1]; found = true;
+            }
+        }
+    }
+    for (int i = 0; i < n; ++i) out[i] = best[i];
+    return n;
 }
 
 // Euclid: hit i of n when (i * k) mod n < k, rotated right by r. E(3,8) = x..x..x.
