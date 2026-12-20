@@ -104,6 +104,13 @@ struct Interp2 {
     }
 };
 
+// One row of an effect slot's model registry (kDelayModels, kReverbModels): the C5 model row X10's MODEL and CHARACTER params will read.
+struct ModelDef {
+    const char* name;
+    const char* character;   // the CHARACTER knob's label in this model
+    float characterDef;      // where CHARACTER lands when the model is picked (0..1)
+};
+
 namespace detail {
 // two names the same, at compile time: ties a model enum to its registry's rows (FxDelay.h, FxReverb.h)
 constexpr bool sameName(const char* a, const char* b) { return *a == *b && (*a == 0 || sameName(a + 1, b + 1)); }

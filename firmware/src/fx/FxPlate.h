@@ -24,13 +24,16 @@ class FxPlate {
     // write the whole ring at once: 256 KB)
     bool clearSome(int samples);
     void reset();   // all of it at once (main loop, boot)
+    // test probe: the most ring samples one clear call has written since the last resetWritePeak (fx_switch: never more than a slice)
+    int writePeak() const { return writePeak_; }
+    void resetWritePeak() { writePeak_ = 0; }
 
    private:
     static constexpr int kLines = 11;   // count-ok: the figure's lines (4 input allpasses, 2 x (2 allpasses + delay), the pre-delay)
     static constexpr int kTaps = 4;     // count-ok: output taps per side
     static constexpr int kEarly = 3;    // count-ok: ROOM's early reflections per side
     std::vector<float> ring_;
-    int mask_ = 0, wp_ = 0, base_[kLines] = {}, len_[kLines] = {}, clearPos_ = 0;
+    int mask_ = 0, wp_ = 0, base_[kLines] = {}, len_[kLines] = {}, clearPos_ = 0, writePeak_ = 0;
     Layout layout_ = PLATE;
     float sr_ = 44100.0f, size01_ = 0.6f, decay_ = 2.5f, preMs_ = 20.0f, character_ = 0.7f;
     float kIn_ = 0.75f, kRt_ = 0.7f, kLp_ = 0.6f, kHp_ = 0.02f, depth_ = 0.0f, early_ = 0.0f;

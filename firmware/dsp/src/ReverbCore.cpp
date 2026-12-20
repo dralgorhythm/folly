@@ -204,6 +204,7 @@ namespace nemesis::dsp
             s = 0.0;
         for (Real& s : preBuf_)
             s = 0.0;
+        clearPos_ = 0; // FIREFORK B14: a whole reset() also ends any resetSome() under way
         resetState(); // FIREFORK B14: the rest of reset(), shared with resetSome()
     }
 

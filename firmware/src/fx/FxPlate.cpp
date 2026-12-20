@@ -153,20 +153,21 @@ bool FxPlate::clearSome(int samples) {
     const int total = (int)ring_.size();
     const int end = clearPos_ + samples > total ? total : clearPos_ + samples;
     for (int k = clearPos_; k < end; ++k) ring_[(size_t)k] = 0.0f;
+    writePeak_ = end - clearPos_ > writePeak_ ? end - clearPos_ : writePeak_;
     clearPos_ = end;
     if (end < total) return false;
     clearPos_ = 0;
+    wp_ = 0;
     lp1_ = lp2_ = hp_ = 0.0f;
+    lfoU_ = 1.0f;
+    lfoV_ = 0.0f;
+    lfoStep_ = 0;
     return true;
 }
 
 void FxPlate::reset() {
     clearPos_ = 0;
-    while (!clearSome((int)ring_.size())) {}
-    wp_ = 0;
-    lfoU_ = 1.0f;
-    lfoV_ = 0.0f;
-    lfoStep_ = 0;
+    clearSome((int)ring_.size());
 }
 
 }  // namespace fx

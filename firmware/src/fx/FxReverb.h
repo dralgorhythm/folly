@@ -15,12 +15,7 @@ namespace fx {
 // The reverb models, a registry with stable ids: append a row, never renumber or remove one (a project will store the id). The committed list
 // tests/core/ids/reverb_models.ids holds it (tests/fx/fx_models.cpp, check_ids.py); the Model enum in FxReverb is tied to the rows below. One runs at a time
 // (research/effects-models.md, design section 12.1a); the shared eight knobs mean the same in every model, CHARACTER is the model's own.
-struct ReverbModelDef {
-    const char* name;
-    const char* character;   // the CHARACTER knob's label in this model
-    float characterDef;      // where CHARACTER lands when the model is picked (0..1)
-};
-inline constexpr ReverbModelDef kReverbModels[] = {
+inline constexpr ModelDef kReverbModels[] = {
     {"HALL", "DIFFUSE", 0.6f},     // 0: the 8-line network (CHARACTER: its diffusers, 0.4..0.9; untouched until turned, so the default is today's)
     {"PLATE", "DIFFUSION", 0.7f},  // 1: Dattorro's plate on one full-rate ring (CHARACTER: the input allpasses)
     {"ROOM", "EARLY", 0.5f},       // 2: the same figure at a third of the size, plus early reflections (CHARACTER: their level)
@@ -43,8 +38,15 @@ class FxReverb {
     // Board probe (P09 #212, K2): 1 cuts every line to 1/16 of its length, so the network's memory fits the D-cache. It sounds wrong; the
     // cycle difference against 0 is what the cache misses cost. Set between runs (the lines jump, no dip). 0 = normal, bit for bit.
     void setProbe(int probe);
+    static constexpr int kClearSlice = 4096;   // samples of a model's memory silenced per block while models change (16 KB: about 23 ms for the Hall)
+    // test probe (fx_switch): the most PLATE/ROOM ring samples one clear call wrote since the last reset (never more than kClearSlice)
+    int clearWritePeak() const { return plate_.writePeak(); }
+    void resetClearWritePeak() { plate_.resetWritePeak(); }
 
    private:
+    static constexpr float kHallDiffusion = 0.7f;   // the Hall's diffusers as it has always booted
+    // CHARACTER at its default gives the boot value exactly (0.4f + 0.5f * 0.6f is not 0.7f in float), so HALL after a round trip is HALL
+    float hallDiffusion() const { return character_ == kReverbModels[HALL].characterDef ? kHallDiffusion : 0.4f + 0.5f * character_; }
     void applyLines();
     float lean(const float* inL, const float* inR, float* outL, float* outR, int n, bool steady);   // PLATE and ROOM
     nemesis::dsp::ReverbCore core_;

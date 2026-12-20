@@ -5,9 +5,8 @@ namespace fx {
 static const float kLineMs[8] = {24.7f, 31.3f, 39.1f, 46.9f, 56.3f, 65.5f, 74.9f, 89.1f};   // upstream's Hall voicing
 static const float kDiffMs[4] = {4.8f, 7.3f, 10.0f, 12.7f};
 static const float kSizeMin = 0.7f, kSizeMax = 1.5f;
-static const float kDuckMs = 30.0f;
-static const int kClearSlice = 4096;   // samples of a model's memory silenced per block while models change (16 KB: about 23 ms for the Hall)
-static const float kProbeShort = 1.0f / 16.0f;   // setProbe(1): the lines' share of their length   // the dip around a size change: ~43 dB down at the bottom (3 ms time constant)
+static const float kDuckMs = 30.0f;   // the dip around a size change: ~43 dB down at the bottom (3 ms time constant)
+static const float kProbeShort = 1.0f / 16.0f;   // setProbe(1): the lines' share of their length
 
 void FxReverb::prepare(float sr) {
     sr_ = sr;
@@ -23,7 +22,7 @@ void FxReverb::prepare(float sr) {
     core_.prepare(coreSr, 8, nemesis::dsp::ReverbCore::Mixing::Hadamard, kLineMs[7] * kSizeMax + 2.0f, 200.0f);
     core_.setDiffuserCount(4);
     for (int i = 0; i < 4; ++i) core_.setDiffuserDelayMs(i, kDiffMs[i]);
-    core_.setDiffusion(0.7f);
+    core_.setDiffusion(kHallDiffusion);
     core_.setInputLpHz(10000.0f);
     core_.setModRateHz(0.6f);
     core_.setRt60Seconds(2.5f);
@@ -81,7 +80,7 @@ void FxReverb::setModel(int model) {
 
 void FxReverb::setCharacter(float c01) {
     character_ = c01 < 0.0f ? 0.0f : c01 > 1.0f ? 1.0f : c01;
-    if (model_ == HALL && pending_ == HALL) core_.setDiffusion(0.4f + 0.5f * character_);
+    if (model_ == HALL && pending_ == HALL) core_.setDiffusion(hallDiffusion());
     else plate_.set(size_, decay_, damp_, pre_, mod_, lowCut_, character_);
 }
 
@@ -111,12 +110,11 @@ float FxReverb::process(const float* inL, const float* inR, float* outL, float* 
         if (done) {
             clearing_ = false;
             if (model_ == HALL) {
-                core_.setDiffusion(0.4f + 0.5f * character_);
+                core_.setDiffusion(hallDiffusion());
             } else {
                 plate_.setLayout(model_ == ROOM ? FxPlate::ROOM : FxPlate::PLATE);
                 plate_.set(size_, decay_, damp_, pre_, mod_, lowCut_, character_);
-                plate_.applySize();
-                plate_.reset();
+                plate_.applySize();   // the ring is already silent and clearSome's last call reset the state: nothing more to write here
             }
         }
         return 0.0f;

@@ -16,6 +16,7 @@ int main() {
     app::defaultFx(s);
     for (int p = 0; p < kFeeds; ++p) { s.send[p][0] = 60; s.send[p][1] = 60; }
     fxs.apply(s, 120);
+    fxs.reverb().resetClearWritePeak();   // boot cleared the whole ring at once; from here every clear runs inside process()
     static float bl[kFeeds][kBlock], br[kFeeds][kBlock];
     float* pl[kFeeds];
     float* pr[kFeeds];
@@ -57,6 +58,9 @@ int main() {
     }
     std::printf("returns peak %.3f, largest sample step %.3f\n", peak, worstJump);
     if (peak > 4.0f) { std::printf("FAIL fx_switch: a return ran away\n"); ++fails; }
+    const int clearPeak = fxs.reverb().clearWritePeak();
+    std::printf("most ring samples cleared in one process() call: %d (slice %d)\n", clearPeak, fx::FxReverb::kClearSlice);
+    if (clearPeak > fx::FxReverb::kClearSlice) { std::printf("FAIL fx_switch: a model change cleared more than a slice in one audio block\n"); ++fails; }
     if (worstJump > 0.5f) { std::printf("FAIL fx_switch: a click (a step larger than any hit makes)\n"); ++fails; }
     std::printf("%s fx_switch\n", fails ? "FAIL" : "ok");
     return fails ? 1 : 0;

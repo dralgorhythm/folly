@@ -353,6 +353,7 @@ def apply(P):
     P.edit("src/ReverbCore.cpp", "B14 ReverbCore reset split", [(
         "        for (Real& s : preBuf_)\n            s = 0.0;\n        for (auto& ap : diffusers_)\n",
         "        for (Real& s : preBuf_)\n            s = 0.0;\n"
+        "        clearPos_ = 0; // FIREFORK B14: a whole reset() also ends any resetSome() under way\n"
         "        resetState(); // FIREFORK B14: the rest of reset(), shared with resetSome()\n"
         "    }\n\n"
         "    bool ReverbCore::resetSome (int maxSamples) noexcept // FIREFORK B14\n"
