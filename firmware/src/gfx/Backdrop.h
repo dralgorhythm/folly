@@ -50,6 +50,7 @@ struct Backdrop {
 // The backdrops on the card, by world (core::unit ids), loaded at boot (board::Card::loadBackdrops) and never during play.
 struct BackdropShelf {
     int count = 0;
+    int skipped = 0;   // backdrop files on the card not on the shelf: damaged, or past cap::kBackdrops
     core::UnitId world[cap::kBackdrops] = {};
     Backdrop bd[cap::kBackdrops];
     const Backdrop* find(core::UnitId id) const {

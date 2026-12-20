@@ -63,9 +63,9 @@ class Card {
     int scanWaves();                      // marks app::waveSet().present for the banks the card has; returns how many
     audio::WaveFile& waves();             // the files, for audio::WaveStore (main loop only; it shares the card's one file object)
 
-    // ---- world backdrops: /CATHODE/BD/bdNNN.nbd, NNN the world's unit id (core/Id.h; gfx/Backdrop.h has the format, tools/bake_backdrop.py
-    // writes it). At boot, before openPool: each good file is read whole into SDRAM and stays there; a damaged one, a duplicate or one past
-    // cap::kBackdrops is skipped. Returns how many are on the shelf. Never during play.
+    // ---- world backdrops: /CATHODE/BD/bdNNNNN.nbd, NNNNN the world's unit id (core/Id.h; gfx/Backdrop.h has the format, tools/bake_backdrop.py
+    // writes it). At boot, before openPool: the lowest cap::kBackdrops ids are read whole into SDRAM, in ascending order, and stay there; a damaged
+    // file, or one past the shelf, is counted in shelf.skipped. Returns how many are on the shelf. Never during play.
     int loadBackdrops(gfx::BackdropShelf& shelf);
 
     // ---- the preset library: /CATHODE/PRESETS/*.PRS and INDEX.PIX (app::presetsOpen reads them through this)
