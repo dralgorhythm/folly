@@ -14,7 +14,7 @@ namespace core {
 enum class ProbeKind : uint8_t {
     Hit,            // a = lane, b = origin, c = vel        (the hit list)
     Silenced,       // a = lane, b = origin, c = Why        (a candidate hit that did not sound)
-    Energy,         // a = level 0..3, bc = value 0..65535  (on change only; b the high byte)
+    Energy,         // a = level 0..3, bc = value           (on change only)
     CardLand,       // a = table slot, bc = card id
     CardLift,       // a = table slot, bc = card id
     Mischief,       // a = world slot
@@ -23,7 +23,7 @@ enum class ProbeKind : uint8_t {
     InputOverflow,  // a = events dropped
     Landing,        // a = core::LandKind, b = its target (a lane), c = the low byte of its value (core/Landing.h)
 };
-enum class Why : uint8_t { Muted, CardMask, BelowEnergy, Probability, Condition, Combine, VoiceCap, QueueFull, AboveEnergy };   // AboveEnergy: a step's window ends below the level (not in a fill)
+enum class Why : uint8_t { Muted, CardMask, BelowEnergy, Probability, Condition, Combine, VoiceCap, QueueFull };
 
 struct ProbeEvent {
     Tick tick;

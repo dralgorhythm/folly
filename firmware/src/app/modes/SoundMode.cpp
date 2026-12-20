@@ -5,8 +5,98 @@
 #include "app/Panel.h"
 #include "audio/Sounds.h"
 #include "app/WaveLib.h"
+#include "app/modes/Views.h"
+#include "engines/ColourParams.h"
+#include "engines/Registry.h"
+
+#include <math.h>
 
 namespace app {
+
+void formatDisplay(Text& out, const core::ParamDef& d, int v) {
+    using core::Display;
+    switch (d.show) {
+        case Display::List: out.add(d.list && v >= d.lo && v <= d.hi ? d.list[v - d.lo] : "?"); break;
+        case Display::Permille: out.num((v + 5) / 10).ch('%'); break;
+        case Display::Bipolar: out.sgn(v / 10).ch('%'); break;
+        case Display::Pitch: {   // tenths of a MIDI semitone: the note and its frequency
+            static const char* const kNotes[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+            const int semi = (v + 5) / 10;
+            const double hz = 440.0 * pow(2.0, (v / 10.0 - 69.0) / 12.0);
+            out.add(kNotes[((semi % 12) + 12) % 12]).num(semi / 12 - 1).ch(' ');
+            if (hz < 1000.0) out.num((long)(hz + 0.5)); else out.fixed(hz / 1000.0, 1).ch('k');
+            out.add("Hz");
+            break;
+        }
+        case Display::Semis: if (v > 0) out.ch('+'); out.fixed(v / 10.0, 1).add(" st"); break;
+        case Display::Ms: if (v >= 1000) out.fixed(v / 1000.0, 2).add(" s"); else out.num(v).add(" ms"); break;
+        case Display::TenthMs: out.fixed(v / 10.0, 1).add(" ms"); break;
+        case Display::TenthDb:
+            if (v <= d.lo && d.lo <= -600) out.add("OFF");
+            else { if (v > 0) out.ch('+'); out.fixed(v / 10.0, 1).add(" dB"); }
+            break;
+        case Display::Cycle: out.num((v * 360 + 500) / 1000).add(" deg"); break;
+        default: out.num(v); break;
+    }
+}
+
+bool SoundMode::descKnob(int page, int arg, DescKnob& k) const {
+    if (arg < 0 || arg >= cap::kPageKnobs) return false;
+    Sound& so = const_cast<Panel&>(p_).sound();
+    if (page == kFaceColour || page == kFaceColourDeep) {
+        const uint8_t i = (page == kFaceColour ? engines::colour::kPage : engines::colour::kDeepPage).knob[arg];
+        if (i == engines::kNoParam || i >= engines::colour::kParams || i >= cap::kColourParams) return false;
+        k = DescKnob{&engines::colour::kParamDefs[i], &so.colour[i], kLockColour + i};
+        return true;
+    }
+    if (page < kFaceEngine) return false;
+    int np = 0, nd = 0;
+    const engines::PageDef* pages = enginePages(so.engine, &np);
+    const core::ParamDef* defs = engines::paramsOf(so.engine, &nd);
+    if (!pages || !defs || enginePageOf(page) >= np) return false;
+    const uint8_t i = pages[enginePageOf(page)].knob[arg];
+    if (i == engines::kNoParam || i >= nd || i >= cap::kSoundParams) return false;
+    k = DescKnob{&defs[i], &so.params[i], i};
+    return true;
+}
+
+int SoundMode::descShown(const DescKnob& k) const {
+    const int pos = p_.lockPos();
+    return pos >= 0 ? lockValue(p_.pattern(), pos, (uint8_t)k.key, *k.value) : *k.value;
+}
+
+// A descriptor face's knob (U02): the row says its name, range and how it reads; there is no per-engine rule here. Step locks work as on any
+// page (an engine's value under its index, COLOUR's under kLockColour + index); the instrument plays an engine's locks, and COLOUR's sends.
+bool SoundMode::describeDesc(int arg, Cell& c) const {
+    DescKnob k;
+    if (!descKnob(p_.ps.page, arg, k)) { c.dis = true; return true; }
+    const int v = descShown(k);
+    c.label.add(k.def->name);
+    formatDisplay(c.value, *k.def, v);
+    c.bar = k.def->hi > k.def->lo ? (float)(v - k.def->lo) / (float)(k.def->hi - k.def->lo) : 0.0f;
+    c.lock = p_.lockHas(k.key);
+    return true;
+}
+
+bool SoundMode::applyDesc(int arg, int d) {
+    DescKnob k;
+    if (!descKnob(p_.ps.page, arg, k) || k.def->hi == k.def->lo) return true;
+    const uint16_t flags = descMul(*k.def) > 1 ? BF_FINE : 0;
+    const int pos = p_.lockPos();
+    if (pos < 0) {
+        *k.value = (int16_t)stepClamp(*k.value, d, k.def->lo, k.def->hi, flags, descMul(*k.def));
+        return true;
+    }
+    const int nv = stepClamp(descShown(k), d, k.def->lo, k.def->hi, flags, descMul(*k.def));
+    bool ok;
+    {
+        const AudioHold hold(p_.engine());   // (the pool shifts under the sequencer)
+        ok = setLock(p_.pattern(), pos, (uint8_t)k.key, (int16_t)nv);
+    }
+    if (!ok) p_.say(Panel::lockRefusal(p_.pattern(), pos));
+    p_.ps.markLockEdited();
+    return true;
+}
 
 void SoundMode::bindings(Bind b[8]) const {
     if (p_.ps.page == PG_SLC && edit_ && !p_.ps.lockOn) {
@@ -44,6 +134,7 @@ bool SoundMode::describe(const Bind& bd, int, Cell& c) const {
             return true;
         }
         case B::Param: {
+            if (isDescFace(p_.ps.page)) return describeDesc(arg, c);
             const Project& pj = p_.project();
             const int page = p_.ps.page;
             const bool smp = p_.isSamplerPart(p_.curSound());
@@ -154,6 +245,7 @@ bool SoundMode::apply(const Bind& bd, int d) {
             return true;
         }
         case B::Param: {
+            if (isDescFace(p_.ps.page)) return applyDesc(arg, d);
             Project& pj = p_.project();
             const int page = p_.ps.page;
             const int part = p_.curSound();
@@ -231,6 +323,11 @@ bool SoundMode::key(Key k) {
 bool SoundMode::gap(const Bind& bd, float& g) const {
     if (bd.id != B::Param) return false;
     const int page = p_.ps.page, arg = bd.arg;
+    if (isDescFace(page)) {
+        DescKnob k;
+        g = descKnob(page, arg, k) && k.def->hi > k.def->lo ? (float)descMul(*k.def) / (float)(k.def->hi - k.def->lo) : 0.0f;
+        return true;
+    }
     if (pageDef(page).p[arg].unit == Unit::Sample) {
         const int s = p_.samples().catSize(p_.browser().folder(p_.pickFor(Panel::PickPage)));
         g = s > 1 ? 1.0f / (float)(s - 1) : 0.0f;
@@ -252,6 +349,11 @@ float SoundMode::bar(const Bind& bd) const {
         }
         case B::Param: {
             const int page = p_.ps.page, arg = bd.arg;
+            if (isDescFace(page)) {
+                DescKnob k;
+                if (!descKnob(page, arg, k)) return -1.0f;
+                return k.def->hi > k.def->lo ? (float)(descShown(k) - k.def->lo) / (float)(k.def->hi - k.def->lo) : 0.0f;
+            }
             const ParamDef& p = pageDef(page).p[arg];
             if (p.unit == Unit::Sample) return p_.browser().bar(p_.pickFor(Panel::PickPage));   // the folder knob's place
             if (p.unit == Unit::MidiCh) return 0.0f;                                           // held in the lanes now (PROJECT), read-only here

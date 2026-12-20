@@ -340,7 +340,6 @@ void putGround(Out& o, const Ground& g, int index, const Project& pj) {
         r.u8(cap::kChordSlots);
         r.u8(kChordSlotBytes);
         for (const ChordSlot& s : p.slots) { r.u8(s.degree); r.u8(s.flags); }
-        r.u8(g.rest);   // (appended: a file without it rests at a new Ground's level)
     });
     o.u8(cap::kLanes);
     for (const LaneHead& h : g.lanes)
@@ -404,7 +403,6 @@ void getGround(Cur& c, Project& pj) {
             if (i < cap::kChordSlots) { p.slots[i].degree = (uint8_t)d; p.slots[i].flags = (uint8_t)f; }
             s.skip();
         }
-        g.rest = (uint8_t)r.u8(g.rest);
         r.skip();
     }
     const int lanes = c.u8(0);

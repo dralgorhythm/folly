@@ -1,6 +1,6 @@
 // DEMO V0 (research/demo-plan.md section 3, issue #175): the factory project the scripted play-through runs on until the cutover. This checks the
 // project itself on the sequencer alone, with no audio, so it costs CI a few milliseconds: it is alive at once (feel test 1), it has an arc that
-// ends by itself (feel test 7's proxies: hits per bar in bands, no empty bar, no machine-gun lane), FILL lifts the Euclid lanes (from Lift, app/Energy.h) inside the bar it
+// ends by itself (feel test 7's proxies: hits per bar in bands, no empty bar, no machine-gun lane), FILL lifts the Euclid lanes for exactly the bar it
 // is held, and two runs are identical. The key-driven script (tests/play/scripts/demo-v0.play) is played by the play harness, not here.
 #include <stdio.h>
 #include <string.h>
@@ -57,7 +57,7 @@ static std::vector<Hit> play(Project& pj, int fillBar, double barSamples, bool& 
     const uint64_t most = (uint64_t)(barSamples * (kBars + 1));
     for (uint64_t at = 0; tp.playing && at < most; at += kBlock) {
         const int bar = (int)((at + barSamples / 32) / barSamples);   // a step lands on a whole sample, a hair before the bar line
-        tp.fillLanded = bar == fillBar ? app::FH_FILL : app::FH_NONE;   // (as LandKind::Fill leaves it: no Ui here)
+        tp.fill = bar == fillBar;
         c.base = at;
         seq->process(kBlock, 0);
         if (tp.pstep < lastStep) {   // a pass ended: the next row, or the end
@@ -93,7 +93,7 @@ int main() {
     int perBar[kBars + 1] = {}, lanesInFill = 0;
     int perLaneBar[kLanes][kBars + 1] = {};
     for (const Hit& h : hits) {
-        const int b = (int)((h.at + step / 8) / bar);   // (a hair: a ratchet's last hit sits two thirds into the bar's last step)
+        const int b = (int)((h.at + step / 2) / bar);
         if (b > kBars) continue;
         ++perBar[b];
         ++perLaneBar[h.lane][b];
@@ -118,11 +118,10 @@ int main() {
     for (uint64_t& l : last) l = UINT64_MAX;
     bool gun = false;
     for (const Hit& h : hits) {
-        const bool roll = last[h.lane] != UINT64_MAX && (int)((last[h.lane] + step / 8) / bar) == kFillBar;   // FILL's ratchet (L13): a roll, on purpose
-        if (!roll && last[h.lane] != UINT64_MAX && h.at != last[h.lane] && h.at - last[h.lane] + 1 < (uint64_t)step) gun = true;
+        if (last[h.lane] != UINT64_MAX && h.at != last[h.lane] && h.at - last[h.lane] + 1 < (uint64_t)step) gun = true;
         last[h.lane] = h.at;
     }
-    ok(!gun, "no lane fires twice inside one step (FILL's rolls aside)");
+    ok(!gun, "no lane fires twice inside one step");
     const bool arc = fails == failsBeforeArc;   // feel test 7's proxies
 
     // FILL held for bar 15: the Euclid lanes (hats 10, rim 2) gain hits that bar only; the bar after equals its twin a pattern pass earlier
@@ -131,12 +130,7 @@ int main() {
         ok(perLaneBar[l][kFillBar + 1] == perLaneBar[l][kFillBar - 1], "lane " + std::to_string(l + 1) + " is back to normal the bar after FILL");
     }
     ok(lanesInFill == 2, "FILL lifts both Euclid lanes in its bar");
-    // step lanes answer FILL with their Energy response (L13: accent, and a roll on a last hit that falls in the Peak beat), nothing taken away
-    for (const int l : {7, 8, 0, 3}) {
-        ok(perLaneBar[l][kFillBar] >= perLaneBar[l][kFillBar - 2] && perLaneBar[l][kFillBar] <= perLaneBar[l][kFillBar - 2] + app::kFillRatchets - 1,
-           "FILL adds at most one roll to step lane " + std::to_string(l + 1));
-        ok(perLaneBar[l][kFillBar + 1] == perLaneBar[l][kFillBar - 1], "step lane " + std::to_string(l + 1) + " is back to normal the bar after FILL");
-    }
+    for (const int l : {7, 8, 0, 3}) ok(perLaneBar[l][kFillBar] == perLaneBar[l][kFillBar - 2], "FILL leaves step lane " + std::to_string(l + 1) + " alone");
 
     // the same run twice is the same run
     bool again = false;

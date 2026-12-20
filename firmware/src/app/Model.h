@@ -4,7 +4,6 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "app/Energy.h"
 #include "app/FxParams.h"
 #include "app/Params.h"
 #include "app/Theory.h"
@@ -292,25 +291,18 @@ constexpr int energyHi(const StepCore& s) { return (s.energy >> 2) & 3; }
 constexpr int ratchet(const StepCore& s) { return ((s.energy >> 4) & 7) + 1; }   // 1..cap::kRatchets hits
 constexpr uint8_t packEnergy(int lo, int hi, int ratchets) { return (uint8_t)(lo | (hi << 2) | ((ratchets - 1) << 4)); }
 constexpr bool stepOn(const StepCore& s) { return s.flags & kStepOn; }
-// Energy against a step (design-audit 05 §4.1): it plays while its window holds the level, and its condition agrees. In a fill = at Peak.
-// FIRST and A of B are not played yet (they play always, as before).
-constexpr bool belowWindow(const StepCore& s, int energy) { return energy < energyLo(s); }
-constexpr bool aboveWindow(const StepCore& s, int energy) { return energy > energyHi(s); }
-constexpr bool condPlays(uint8_t cond, int energy) {
-    return cond == COND_FILL ? energy == EN_PEAK : cond == COND_NOT_FILL ? energy != EN_PEAK : true;
-}
-constexpr bool playsAtAnyEnergy(const StepCore& s) { return (s.energy & 15) == (EN_PEAK << 2) && s.cond == COND_ALWAYS; }   // window 0..3, always
 
 // A lock: a value held on one step. Pool position, then key, ascending; at most cap::kLocksPerStep per step. The key is the sound's own
 // space: an engine parameter index, then COLOUR's, then the step's extras (a chord is locks too, so a plain step costs nothing for it).
 enum LockStep : uint8_t { LS_CHORD, LS_INV, LS_SPREAD, LS_STRUM, kLockSteps };   // append-only
 constexpr int kLockColour = cap::kSoundParams;                       // key kLockColour + i: COLOUR parameter i
 constexpr int kLockStep = kLockColour + cap::kColourParams;          // key kLockStep + i: LockStep i
-static_assert(kLockStep + kLockSteps <= 256, "a lock key is a byte");
+constexpr int kLockFx = kLockStep + kLockSteps;                     // key kLockFx + i: effect lock row i (app/ParamIds.h kFxLocks, X10b)
+static_assert(kLockFx + app::kFxLockRows <= 256, "a lock key is a byte");
 // StepLock::key is an IN-MEMORY encoding only: never written to a file, a card, a MIDI map or the web schema. Its boundaries are capacity
 // constants (raising cap::kSoundParams moves every key above it) and it does not say whose engine it is. What is stored is the ParamId
 // {unit, index} from lockParam(), or the LockStep value for a step extra; on load, lockKeyOf() maps it back and refuses (drop the lock) a
-// unit that is neither the lane's engine nor COLOUR. Changing a sound's engine goes through setEngine(), which clears that lane's
+// unit that is neither the lane's engine, COLOUR nor a lockable effect (kLockFx). Changing a sound's engine goes through setEngine(), which clears that lane's
 // engine-range locks in every Ground so they never retarget onto the new engine's same index (COLOUR and step-extra locks stay).
 // For X02, which has the registries: check cap::kSoundParams >= every registered engine's nParams (and colour::kParams <= kColourParams).
 struct StepLock {
@@ -395,7 +387,7 @@ struct Ground {
     uint8_t swing;     // kFollowSwing or lim::kSwing
     uint16_t bpm;      // kFollowBpm or lim::kBpm; lands on the bar line as a jump
     uint8_t rampBars;  // a later ramp to its tempo, in bars; 0 (a jump) until the ramp lands
-    uint8_t rest;      // EnergyLevel it rests at (L21, its ENERGY knob): FILL lifts from here, SHIFT + FILL drains from here
+    uint8_t pad;
     uint16_t nLocks;   // locks in use, 0..cap::kGroundLocks
     uint32_t seed;     // the run seed every PLAY starts from (L25); the reseed action writes it
     LaneHead lanes[cap::kLanes];
@@ -408,8 +400,7 @@ inline int stepPos(int lane, int step) { return lane * cap::kMaxSteps + step; }
 inline StepCore& stepAt(Ground& g, int lane, int step) { return g.steps[stepPos(lane, step)]; }
 inline const StepCore& stepAt(const Ground& g, int lane, int step) { return g.steps[stepPos(lane, step)]; }
 inline bool followsProject(const Ground& g) { return g.bpm == kFollowBpm; }
-// Whether step i of lane `lane` plays (`fill`: a Euclid rhythm's hits doubled; the sequencer passes Energy at Lift or above, so the added
-// hits are rank 2, as a world's). A Euclid lane's own steps are taps that flip its rhythm.
+// Whether step i of lane `lane` plays (FILL held: a Euclid rhythm's hits doubled). A Euclid lane's own steps are taps that flip its rhythm.
 inline bool stepPlays(const Ground& g, int lane, int i, bool fill) {
     const LaneHead& h = g.lanes[lane];
     const bool on = stepOn(stepAt(g, lane, i));
