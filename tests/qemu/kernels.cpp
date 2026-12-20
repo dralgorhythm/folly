@@ -20,6 +20,7 @@
 #include "lean/LeanPart.h"
 #include "engines/Metal.h"
 #include "engines/Modal.h"
+#include "engines/String.h"
 #include "engines/Registry.h"
 #include "worlds/Aftershock.h"
 #include "worlds/Fireflies.h"
@@ -156,12 +157,15 @@ struct EngineLane {
     const engines::EngineDesc* d = nullptr;
     alignas(16) unsigned char patch[cap::kPatchBytes];
     alignas(16) unsigned char voice[cap::kVoiceBytes];
+    alignas(16) unsigned char arena[engines::string::kArenaBytes];   // the lane's SDRAM: the largest arena a registered engine asks for
     engines::HitCtx ctx{kRate, nullptr, nullptr, nullptr};
     engines::ModIn mod{};
     int blocks = 0;
     void prepare(const engines::EngineDesc& desc, const int16_t* v) {
         d = &desc;
         for (unsigned char& b : voice) b = 0;
+        ctx.arena = desc.arenaBytes == 0 ? nullptr : desc.arenaBytes <= sizeof arena ? arena : nullptr;   // too big: silent, and the count shows it
+        d->init(ctx.arena, ctx);
         d->compile(v, ctx, patch);
         blocks = 0;
     }
@@ -240,6 +244,7 @@ const Kernel kKernels[] = {
     {"engine.fm", [] { lane.prepare(engines::fm::kDesc, engines::fm::findPreset("BELL")->v); }, [] { lane.block(); }},
     {"engine.fm.chord", [] { lane.prepare(engines::fm::kDesc, engines::fm::findPreset("CHORD")->v); }, [] { lane.block(); }},
     {"engine.modal", [] { lane.prepare(engines::modal::kDesc, engines::modal::findPreset("TOM")->v); }, [] { lane.block(); }},
+    {"engine.string", [] { lane.prepare(engines::string::kDesc, engines::string::findPreset("PIPE")->v); }, [] { lane.block(); }},
 };
 
 // SysTick runs from QEMU's virtual clock; under -icount shift=S an instruction is 2^S ns and the 25 MHz SysTick ticks every 40 ns
