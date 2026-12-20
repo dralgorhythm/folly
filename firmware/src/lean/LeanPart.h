@@ -112,6 +112,11 @@ class Part final : public audio::VoiceClient {
     float bend_ = 0, wheel_ = 0, pressure_ = 0;   // bend -1..1 (times the patch's BEND RNG), wheel and pressure 0..1
     float lfoPhase_ = 0.0f, lfoRate_ = 1.0f;       // the LFO is free-running and shared by the part's voices
     void renderVoice(Voice& v, float* left, float* right, int frames);
+   public:
+    struct VoiceEnv { float sr, lfoPhase, lfoRate, bend, wheel, pressure, gain; };   // what a voice reads of its part
+   private:
+    static void renderWith(Voice& v, const VoiceEnv& e, float* left, float* right, int frames);
+    static void startWith(Voice& v, const Params& p, int note, float vel01, float sr, bool fresh, uint32_t order, uint32_t& rng);
     float gain_ = 1.0f;
     friend struct VoiceAccess;
 };

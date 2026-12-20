@@ -235,6 +235,40 @@ void Part::rebind(const audio::SharedTables& t) {   // a bank came or went: soun
 
 void Part::panic() { for (int i = 0; i < kMaxVoices; ++i) drop(i); }
 
+// A voice taking a note (the part's noteOn and the CATHODE engine row share it). `fresh`: a voice that held nothing, so it starts clean; else a
+// re-strike carries on from its levels and filter state. `order`: the note's stamp; `rng`: the part's (lane's) generator, moved on here.
+void Part::startWith(Voice& v, const Params& p, int note, float vel01, float sr, bool fresh, uint32_t order, uint32_t& rng) {
+    v.P = p;
+    v.used = true;
+    v.held = true;
+    v.note = note;
+    v.vel = vel01;
+    v.order = order;
+    v.velGain = (1.0f - p.velSens) + p.velSens * vel01 * sqrtf(vel01);
+    const float hz = 440.0f * exp2_((float)(note - 69) / 12.0f);
+    v.keyTrk = fclamp(log2f(hz / kKeyRef) / 5.0f, -1.0f, 1.0f);
+    if (fresh) {
+        rng = rng * 1664525u + 1013904223u;
+        v.rng = rng | 1u;
+        v.amp = 0.0f; v.e2 = 0.0f;
+        v.ch[0] = Voice::Chain(); v.ch[1] = Voice::Chain(); v.stereo = false;
+        for (int i = 0; i < kMaxUnison; ++i) v.pdS1[i] = PdState();
+        v.pdS2 = PdState();
+        v.phS = v.ph1;
+        { const uint32_t sd = 0x13579BDFu + order * 2654435761u; v.wow.seed(sd, (int)(sr / 2.7f)); v.flutter.seed(sd ^ 0x9E3779B9u, (int)(sr / 11.0f)); v.lvl.seed(sd + 0x6D2B79F5u, (int)(sr / 1.3f)); v.wowPrev = 0.7f * v.wow.at() + 0.3f * v.flutter.at(); }
+
+        for (int i = 0; i < kMaxUnison; ++i) v.ph1u[i] = (uint32_t)((double)kUnisonSeed[i] * k2p32);
+    }
+    v.stage = 0; v.stage2 = 0;
+    const float atk = p.atkMs * (1.0f - p.velAtk * vel01 * 0.9f);
+    v.atkK = attackCoef(atk, sr);
+    v.decC = dbCoef(p.decMs, sr);
+    v.relC = dbCoef(p.relMs, sr);
+    v.atk2K = attackCoef(1.0f, sr);
+    v.dec2C = dbCoef(p.decMs * 0.8f + 20.0f, sr);
+    v.rel2C = dbCoef(p.relMs, sr);
+}
+
 int Part::noteOn(int note, float vel01, const Params& p) {
     // the part's cap: the oldest HELD note is let go first (its tail keeps sounding), as Instrument::startCathode does
     for (;;) {
@@ -268,35 +302,7 @@ int Part::noteOn(int note, float vel01, const Params& p) {
     }
     Voice& v = *v_[pick];
     pool_->touch(&v);
-    v.P = p;
-    v.used = true;
-    v.held = true;
-    v.note = note;
-    v.vel = vel01;
-    v.order = ++order_;
-    v.velGain = (1.0f - p.velSens) + p.velSens * vel01 * sqrtf(vel01);
-    const float hz = 440.0f * exp2_((float)(note - 69) / 12.0f);
-    v.keyTrk = fclamp(log2f(hz / kKeyRef) / 5.0f, -1.0f, 1.0f);
-    if (fresh) {
-        rng_ = rng_ * 1664525u + 1013904223u;
-        v.rng = rng_ | 1u;
-        v.amp = 0.0f; v.e2 = 0.0f;
-        v.ch[0] = Voice::Chain(); v.ch[1] = Voice::Chain(); v.stereo = false;
-        for (int i = 0; i < kMaxUnison; ++i) v.pdS1[i] = PdState();
-        v.pdS2 = PdState();
-        v.phS = v.ph1;
-        { const uint32_t sd = 0x13579BDFu + order_ * 2654435761u; v.wow.seed(sd, (int)(sr_ / 2.7f)); v.flutter.seed(sd ^ 0x9E3779B9u, (int)(sr_ / 11.0f)); v.lvl.seed(sd + 0x6D2B79F5u, (int)(sr_ / 1.3f)); v.wowPrev = 0.7f * v.wow.at() + 0.3f * v.flutter.at(); }
-
-        for (int i = 0; i < kMaxUnison; ++i) v.ph1u[i] = (uint32_t)((double)kUnisonSeed[i] * k2p32);
-    }
-    v.stage = 0; v.stage2 = 0;
-    const float atk = p.atkMs * (1.0f - p.velAtk * vel01 * 0.9f);
-    v.atkK = attackCoef(atk, sr_);
-    v.decC = dbCoef(p.decMs, sr_);
-    v.relC = dbCoef(p.relMs, sr_);
-    v.atk2K = attackCoef(1.0f, sr_);
-    v.dec2C = dbCoef(p.decMs * 0.8f + 20.0f, sr_);
-    v.rel2C = dbCoef(p.relMs, sr_);
+    startWith(v, p, note, vel01, sr_, fresh, ++order_, rng_);
     lfoRate_ = p.lfoRate;
     return pick;
 }
@@ -438,10 +444,17 @@ static void runFilter(FilterUnit& u, int model, float cutoff, float q0, float dr
 }
 
 void Part::renderVoice(Voice& v, float* outL, float* outR, int frames) {
+    const VoiceEnv e{sr_, lfoPhase_, lfoRate_, bend_, wheel_, pressure_, gain_};
+    renderWith(v, e, outL, outR, frames);
+}
+
+// One voice into outL/outR, with the part-wide values (the LFO's phase and rate, the controllers, the gain) handed in: the part's own render
+// and the CATHODE engine row (engines/Cathode.cpp, C3) share it.
+void Part::renderWith(Voice& v, const VoiceEnv& E, float* outL, float* outR, int frames) {
     const Params& P = v.P;
-    const float invSr = 1.0f / sr_;
+    const float invSr = 1.0f / E.sr;
     float buf[kCtl];
-    float lfoPh = lfoPhase_;
+    float lfoPh = E.lfoPhase;
     for (int base = 0; base < frames; base += kCtl) {
         const int n = frames - base < kCtl ? frames - base : kCtl;
 
@@ -453,7 +466,7 @@ void Part::renderVoice(Voice& v, float* outL, float* outR, int frames) {
             case 2: lfo = 2.0f * lfoPh - 1.0f; break;
             default: lfo = lfoPh < 0.5f ? 1.0f : -1.0f; break;
         }
-        lfoPh += lfoRate_ * invSr * (float)n;
+        lfoPh += E.lfoRate * invSr * (float)n;
         lfoPh -= (float)floorInt(lfoPh);
         const float e2 = v.e2;
         for (int i = 0; i < n; ++i) {   // Env2 moves on every sample, read at the block's start
@@ -465,15 +478,15 @@ void Part::renderVoice(Voice& v, float* outL, float* outR, int frames) {
             }
         }
         const float lfoCut = P.lfoDest == 0 ? 0.25f * P.lfoDepth * lfo : 0.0f;
-        const float cutMod = P.envAmt * e2 + P.keyTrack * v.keyTrk + lfoCut + wheel_ * P.wheel + pressure_ * P.aftertouch;   // matrix units (x4 octaves)
+        const float cutMod = P.envAmt * e2 + P.keyTrack * v.keyTrk + lfoCut + E.wheel * P.wheel + E.pressure * P.aftertouch;   // matrix units (x4 octaves)
         const float cutoff = P.cutoff * exp2_(4.0f * cutMod);
-        const float pitchSt = (P.lfoDest == 1 ? pitchSemis(0.3f * P.lfoDepth * lfo) : 0.0f) + bend_ * P.bendRange;
+        const float pitchSt = (P.lfoDest == 1 ? pitchSemis(0.3f * P.lfoDepth * lfo) : 0.0f) + E.bend * P.bendRange;
         float driftSt = 0.0f, driftGain = 1.0f;
         if (P.gritOn && (P.gritDrift > 0.0f || P.gritWow > 0.0f)) {   // the converter's clock wanders: a delay that moves by `depth` samples is a pitch change
             const float wowNow = v.wow.advance(n);
             driftSt = 0.8f * P.gritWow * wowNow;   // WOW: the same slow wander, directly on the pitch, up to most of a semitone
             const float mp = 0.7f * wowNow + 0.3f * v.flutter.advance(n);
-            const float ratio = -(0.0012f * sr_) * P.gritDrift * (mp - v.wowPrev) / (float)n;
+            const float ratio = -(0.0012f * E.sr) * P.gritDrift * (mp - v.wowPrev) / (float)n;
             v.wowPrev = mp;
             driftSt += 17.312340f * ratio;
             driftGain = 1.0f + 0.15f * P.gritDrift * v.lvl.advance(n);
@@ -601,11 +614,11 @@ void Part::renderVoice(Voice& v, float* outL, float* outR, int frames) {
         auto runChain = [&](Voice::Chain& c, float* b) {
             // HPF: 12 dB Butterworth on the oscillators and the sub, not on the noise
             if (P.hpf > 0.0f) {
-                const SvfCoef hc = svfCoef(P.hpf, 0.70710678f, sr_);
+                const SvfCoef hc = svfCoef(P.hpf, 0.70710678f, E.sr);
                 for (int i = 0; i < n; ++i) b[i] = c.hp.tick(b[i], hc, 2);
             }
             if (P.gritOn && P.gritLoopErr > 0.0f) {   // LOOP ERR: the wave's loop is a little off, so a delay grows through each cycle and snaps back at the seam: a buzz at the note
-                const float inc = fminf(f[0] / sr_, 0.5f), amount = P.gritLoopErr * P.gritMix;
+                const float inc = fminf(f[0] / E.sr, 0.5f), amount = P.gritLoopErr * P.gritMix;
                 float seam = c.seam, prev = c.seamPrev;
                 for (int i = 0; i < n; ++i) {
                     const float x = b[i];
@@ -618,7 +631,7 @@ void Part::renderVoice(Voice& v, float* outL, float* outR, int frames) {
                 c.seamPrev = prev;
             }
             if (P.gritOn) {   // sample-and-hold at the converter rate, the bits and the companding at each capture, then the wet/dry mix; the clock drift's level wobble
-                const float inc = P.gritRate / sr_;
+                const float inc = P.gritRate / E.sr;
                 const float lh = exp2_(P.gritBits - 1.0f);
                 const bool comp = P.gritCompand > 0.0f;
                 const float mu = 255.0f * P.gritCompand, lmu = comp ? logf(1.0f + mu) : 0.0f;
@@ -661,13 +674,13 @@ void Part::renderVoice(Voice& v, float* outL, float* outR, int frames) {
             if (P.f2on && P.f2route == 1) {   // parallel: both see the same input; the balance knob turns filter 1 down
                 float tmp[kCtl];
                 for (int i = 0; i < n; ++i) tmp[i] = b[i];
-                runFilter(c.f1, P.model, cutMod2, P.q, P.drive, sr_, b, n);
-                runFilter(c.f2, P.model2, P.cutoff2 * (cutMod2 / P.cutoff) * own2, P.q2, P.drive2, sr_, tmp, n);
+                runFilter(c.f1, P.model, cutMod2, P.q, P.drive, E.sr, b, n);
+                runFilter(c.f2, P.model2, P.cutoff2 * (cutMod2 / P.cutoff) * own2, P.q2, P.drive2, E.sr, tmp, n);
                 const float g1 = P.balance <= 0.0f ? 1.0f : 1.0f - P.balance;
                 for (int i = 0; i < n; ++i) b[i] = g1 * b[i] + tmp[i];
             } else {
-                runFilter(c.f1, P.model, cutMod2, P.q, P.drive, sr_, b, n);
-                if (P.f2on) runFilter(c.f2, P.model2, P.cutoff2 * (cutMod2 / P.cutoff) * own2, P.q2, P.drive2, sr_, b, n);
+                runFilter(c.f1, P.model, cutMod2, P.q, P.drive, E.sr, b, n);
+                if (P.f2on) runFilter(c.f2, P.model2, P.cutoff2 * (cutMod2 / P.cutoff) * own2, P.q2, P.drive2, E.sr, b, n);
             }
 
         };
@@ -677,7 +690,7 @@ void Part::renderVoice(Voice& v, float* outL, float* outR, int frames) {
         if (stereo) runChain(v.ch[1], bufR);
 
         // ---- amp: the envelope per sample, velocity, level (with the LFO), pan
-        const float g = P.level_ * ampMod * gain_;
+        const float g = P.level_ * ampMod * E.gain;
         const float pl = sqrtf(0.5f * (1.0f - P.pan)) * g, pr = sqrtf(0.5f * (1.0f + P.pan)) * g;
         const float gClip = 1.0f + 6.0f * P.clip;
         float ev[kCtl];
