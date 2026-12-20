@@ -44,7 +44,6 @@ bool PlayMode::apply(const Bind& bd, int d) {
             const int was = ln.part;
             ln.part = (uint8_t)clampi(ln.part + sg, 0, kSounds - 1);
             if (ln.part == was) return true;
-            p_.ps.part = ln.part;
             p_.toasts().flash(p_.ps.sel, p_.clock().nowMs());
             Text t;
             t.add("LANE ").num(p_.ps.sel + 1).add(" NOW PLAYS ON PART ").add(kPartName[ln.part])

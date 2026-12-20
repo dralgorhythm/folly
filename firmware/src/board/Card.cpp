@@ -7,6 +7,7 @@
 #include "app/PresetFile.h"
 #include "app/ProjectFile.h"
 #include "fatfs.h"
+#include "gfx/Canvas.h"
 #include "main.h"
 #include "memory/SdramHeap.h"
 #include "sdmmc.h"
@@ -897,6 +898,82 @@ int Card::scanWaves() {
     }
     f_closedir(&dir);
     return n;
+}
+
+// A backdrop's file name: bdNNNNN.nbd, NNNNN its world's unit id. 0 if the name is not one.
+constexpr int kIdDigits = 5;   // a 16-bit unit id, in decimal
+static core::UnitId backdropId(const char* f) {
+    if (strlen(f) != 11 || (f[0] | 32) != 'b' || (f[1] | 32) != 'd' || f[7] != '.' || (f[8] | 32) != 'n' || (f[9] | 32) != 'b' || (f[10] | 32) != 'd') return core::kNoUnit;
+    uint32_t id = 0;
+    for (int i = 2; i < 2 + kIdDigits; ++i) {
+        if (f[i] < '0' || f[i] > '9') return core::kNoUnit;
+        id = id * 10 + (uint32_t)(f[i] - '0');
+    }
+    return id > 0xFFFF ? core::kNoUnit : (core::UnitId)id;
+}
+
+int Card::loadBackdrops(gfx::BackdropShelf& shelf) {
+    shelf = gfx::BackdropShelf{};
+    if (!mounted()) return 0;
+    // the ids first, then the files in ascending id order: which ones load never depends on the directory's order
+    static DIR dir;
+    if (f_opendir(&dir, "CATHODE/BD") != FR_OK) return 0;
+    core::UnitId ids[cap::kBackdrops];
+    int n = 0;
+    FILINFO fi;
+    while (f_readdir(&dir, &fi) == FR_OK && fi.fname[0]) {
+        const core::UnitId id = (fi.fattrib & AM_DIR) ? core::kNoUnit : backdropId(fi.fname);
+        if (id == core::kNoUnit) continue;
+        int at = 0;   // keep the lowest kBackdrops ids, sorted; the rest are counted as skipped
+        while (at < n && ids[at] < id) ++at;
+        if (at < n && ids[at] == id) continue;   // (one name, twice: cannot happen on FAT)
+        if (at == cap::kBackdrops) { ++shelf.skipped; continue; }
+        if (n == cap::kBackdrops) { --n; ++shelf.skipped; }
+        memmove(ids + at + 1, ids + at, (size_t)(n - at) * sizeof ids[0]);
+        ids[at] = id;
+        ++n;
+    }
+    f_closedir(&dir);
+    // SDRAM is a bump heap (nothing is given back), so memory is taken only for a file whose first chunk says a backdrop of exactly its size, and
+    // the block of one that still fails is reused for the next: at most one block a size is ever lost
+    uint8_t* spare = nullptr;
+    size_t spareBytes = 0;
+    for (int k = 0; k < n; ++k) {
+        char path[24] = "CATHODE/BD/bd00000.nbd";
+        for (int i = 0, v = ids[k]; i < kIdDigits; ++i, v /= 10) path[12 + kIdDigits - i] = (char)('0' + v % 10);
+        bool ok = f_open(&gFile, path, FA_READ) == FR_OK;
+        const size_t bytes = ok ? (size_t)f_size(&gFile) : 0;
+        UINT first = (UINT)(bytes > sizeof(gBuf) ? sizeof(gBuf) : bytes), got = 0;
+        ok = ok && bytes >= gfx::kBackdropHeader && bytes <= gfx::kBackdropFileMax && f_read(&gFile, gBuf, first, &got) == FR_OK && got == first;
+        if (ok) {
+            const int art = gBuf[4], w = gBuf[8] | gBuf[9] << 8, h = gBuf[10] | gBuf[11] << 8;
+            ok = memcmp(gBuf, "NBD1", 4) == 0 && art && w * art == gfx::kWidth && h * art == gfx::kHeight && bytes == gfx::kBackdropHeader + (size_t)w * h / 2;
+        }
+        uint8_t* block = nullptr;
+        if (ok) {
+            if (spare && spareBytes >= bytes) { block = spare; spare = nullptr; }
+            else block = new uint8_t[bytes];   // kept until the board restarts
+            memcpy(block, gBuf, first);
+        }
+        for (size_t at = first; ok && at < bytes;) {   // through the internal buffer (the SD DMA and the D-cache)
+            const UINT want = (UINT)(bytes - at > sizeof(gBuf) ? sizeof(gBuf) : bytes - at);
+            ok = f_read(&gFile, gBuf, want, &got) == FR_OK && got == want;
+            if (ok) memcpy(block + at, gBuf, got);
+            at += want;
+        }
+        f_close(&gFile);
+        if (ok && gfx::Backdrop::parse(block, bytes, shelf.bd[shelf.count])) { shelf.world[shelf.count++] = ids[k]; continue; }
+        ++shelf.skipped;
+        if (block && (!spare || bytes > spareBytes)) {   // the larger block is the one worth keeping
+            delete[] spare;   // (a no-op on the board's SDRAM)
+            spare = block;
+            spareBytes = bytes;
+        } else {
+            delete[] block;
+        }
+    }
+    delete[] spare;
+    return shelf.count;
 }
 
 // ---- project slots: two files taken in turn, /CATHODE/PROJn.DBP and PROJn.BAK. A save writes over the older one, reads it back, and only then counts: the

@@ -9,7 +9,7 @@ namespace app {
 void ProjectMode::bindings(Bind b[8]) const {
     if (sub_ == 1) { setBind(b, 0, MidiLane); setBind(b, 1, BD::MidiCh); setBind(b, 2, BD::MidiNote); setBind(b, 3, MidiShared); return; }
     if (sub_ == 2) { setBind(b, 4, ExportSong); setBind(b, 5, ExportKindB); return; }
-    setBind(b, 0, BD::Key); setBind(b, 1, BD::Scale); setBind(b, 2, BD::Tempo); setBind(b, 3, BD::Swing); setBind(b, 4, CardSlot);
+    setBind(b, 0, BD::Key); setBind(b, 1, BD::Scale); setBind(b, 2, BD::Tempo); setBind(b, 3, BD::Swing); setBind(b, 4, CardSlot); setBind(b, 5, ClockSrc);
 }
 
 bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
@@ -29,6 +29,10 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
             if (!p_.cardSlots().info(p_.slot_, si)) c.value.add(" EMPTY");
             return true;
         }
+        case ClockSrc:   // the project's clock (the GLOBAL page's CLOCK until the L11 cut; every part holds the same value)
+            c.label.add(pageDef(PG_GLOB).p[kGlobClock].name);
+            formatParam(c.value, PG_GLOB, kGlobClock, pj.parts[0].pages[PG_GLOB][kGlobClock], nullptr);
+            return true;
         case MidiLane:
             c.label.add("LANE"); c.value.add("LANE ").num(midiLane_ + 1); c.col = kPartHex[p_.pattern().lanes[midiLane_].part];
             return true;
@@ -52,6 +56,12 @@ bool ProjectMode::apply(const Bind& bd, int d) {
         case ExportSong: p_.exportSession().setSong(clampi(p_.exportSession().song() + sg, 0, kSongs - 1)); return true;
         case ExportKindB: p_.exportSession().setKind(clampi(p_.exportSession().kind() + sg, 0, kExportKinds - 1)); return true;
         case MidiLane: midiLane_ = clampi(midiLane_ + sg, 0, kLanes - 1); return true;
+        case ClockSrc: {
+            const ParamDef& def = pageDef(PG_GLOB).p[kGlobClock];
+            const int16_t v = (int16_t)clampi(p_.project().parts[0].pages[PG_GLOB][kGlobClock] + sg, def.min, def.max);
+            for (Part& q : p_.project().parts) q.pages[PG_GLOB][kGlobClock] = v;
+            return true;
+        }
         default: return false;
     }
 }
@@ -62,6 +72,7 @@ bool ProjectMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
         case ExportKindB: value = p_.exportSession().kind(); lo = 0; hi = kExportKinds - 1; return true;
         case CardSlot: value = p_.slot_; lo = -kFactoryProjects; hi = kCardSlots - 1; return true;
         case MidiLane: value = midiLane_; lo = 0; hi = kLanes - 1; return true;
+        case ClockSrc: value = p_.project().parts[0].pages[PG_GLOB][kGlobClock]; lo = pageDef(PG_GLOB).p[kGlobClock].min; hi = pageDef(PG_GLOB).p[kGlobClock].max; return true;
         default: return false;
     }
 }

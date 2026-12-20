@@ -1,0 +1,41 @@
+#ifndef __ENGINES_FM_H
+#define __ENGINES_FM_H
+
+// The FM engine (design §2 "Synth" family, audit 02 §2 item 2): two sine operators, a modulator with self-feedback phase-modulating a carrier,
+// the modulator's depth (INDEX) under its own decay, phase reset at every note. No oversampling: the index is held under each pair's band
+// limit (Carson's rule against Nyquist), so a high note thins instead of aliasing. The one-voice chord: CHORD runs up to four carrier and
+// modulator pairs inside one voice, at the chord's intervals, so a chord costs one voice of the pool, not four. Bass, bells, keys, plucks,
+// stabs. SUSTAIN 0 is a one-shot (the note rings its DECAY whatever its gate); above 0 the note holds until release(). Mono; COLOUR pans.
+#include "engines/Engine.h"
+
+namespace engines {
+namespace fm {
+
+// Parameter indices. Append-only: a new parameter takes the next index, an index is never reused or moved (files store them).
+enum Param : uint8_t {
+    RATIO, FINE, INDEX, IDX_DECAY, FEEDBACK, VEL_IDX,      // EXCITE: the modulator
+    TUNE, ATTACK, DECAY, SUSTAIN, RELEASE, CHORD,          // BODY: the carrier, its envelope, the chord
+    kParams
+};
+
+// Units: TUNE in tenths of a MIDI semitone (690 = A4 440 Hz), the carrier of the chord's root. RATIO picks the modulator : carrier ratio from
+// kRatios (Fm.cpp); FINE detunes the modulator in tenths of a semitone. INDEX, FEEDBACK, VEL IDX, SUSTAIN 0..1000. IDX DECAY: ms for the
+// index to fall 60 dB. ATTACK: ms, linear. DECAY: ms from the attack's top to -60 dB (or to SUSTAIN). RELEASE: ms to -60 dB after release().
+enum Chord : uint8_t { kOff, kOct, kFifth, kSus4, kMajor, kMinor, kMaj7, kMin7, kDom7, kStack };
+constexpr int kMaxNotes = 4;          // pairs in one voice (the largest chord)
+constexpr float kDeclickMs = 1.5f;    // a re-strike fades the old voice's last value out over this (kernel bounds: 1 to 2 ms)
+
+extern const EngineDesc kDesc;
+
+struct Preset { const char* name; int16_t v[kParams]; };
+extern const Preset kPresets[];
+extern const int kPresetCount;
+const Preset* findPreset(const char* name);
+// The chord's intervals in semitones (n of them, the root first), for the tests.
+const int8_t* chordNotes(int chord, int* n);
+float ratioOf(int ratio);
+
+}  // namespace fm
+}  // namespace engines
+
+#endif

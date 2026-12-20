@@ -29,7 +29,6 @@ static void drawSound(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 static void drawMixer(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 static void drawBrowse(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 static void drawProject(Canvas&, const Ui&, const UiFrameState&, uint32_t);
-static void drawSong(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 static void drawFx(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 static void drawSave(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 static void drawRecord(Canvas&, const Ui&, const UiFrameState&, uint32_t);
@@ -47,7 +46,7 @@ static constexpr ModeView kModeViews[] = {
     {drawMixer,    0x6df08c, "MIXER"},
     {drawBrowse,   0x4f8cff, "BROWSE"},
     {drawProject,  0xc9d3d9, "PROJECT"},
-    {drawSong,     0x9fd4ff, "SONG"},
+    {drawPlay,     0x9fd4ff, "SONG"},    // (Mode::Song is unreachable since L11: a placeholder row keeps the table in enum order)
     {drawFx,       0xb48cff, "FX"},
     {drawSave,     0x4f8cff, "SAVE"},
     {drawRecord,   0xff5a5a, "REC"},
@@ -933,7 +932,7 @@ static void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
     x += cv.text(F::kDisplay700_16, x, 95, kPartName[ui.part()], acc, Align::Left, kLs06);
     Text v;
     v.add(GLYPH_DOT);
-    if (isSampler(pj, ui.part())) { v.add("SAMPLER"); if (ui.partHasLane(ui.part())) v.add(GLYPH_DOT "LANE ").num(ui.curLaneIndex() + 1); }
+    if (isSampler(pj, ui.part())) { v.add("SAMPLER"); v.add(GLYPH_DOT "LANE ").num(ui.curLaneIndex() + 1); }
     else if (pj.parts[ui.part()].preset >= 0) v.add(presetName(pj.parts[ui.part()].preset));
     upper(v);
     cv.text(F::kDisplay600_16, x, 95, v.c_str(), kDim, Align::Left, kLs06);
@@ -944,11 +943,10 @@ static void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
 
 static void drawMixer(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Project& pj = ui.project();
-    static const char* const kTabs[] = {"LEVELS", "VOICES", "PRIORITY", "CPU"};
     const Ladder& lad = ui.ladder();
     const int lvl = f.degradeLevel;
     static const char* const kPrioLow[] = {"low", "mid", "high", "keep"};
-    if (ui.mixSub() < 3) {
+    {   // one view since L11: the sounds' levels, voices and cost (the voices, priority and CPU views left the device)
         constexpr int kColW = kWidth / kSounds, kInW = kColW - 20;
         for (int i = 0; i < kSounds; ++i) {
             const Part& p = pj.parts[i];
@@ -967,7 +965,7 @@ static void drawMixer(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
                 Str<8> n;
                 n.num(p.level);
                 cv.text(F::kMono600_16, x + 32, 208, n.c_str(), kInk);
-                cv.text(F::kMono400_16, x + 32, 232, kPrioLow[p.priority], ui.mixSub() == 2 ? kInk : kDim);
+                cv.text(F::kMono400_16, x + 32, 232, kPrioLow[p.priority], kDim);
             }
             const int act = f.voices[i];
             const int slots = p.type == PT_SAMPLER ? 8 : 5, vw = kInW / slots;
@@ -992,88 +990,7 @@ static void drawMixer(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
             Run runs[3] = {{&F::kMono400_16, a.c_str(), kDim, 0}, {&F::kMono600_16, b.c_str(), kWarn, 0}, {&F::kMono400_16, c.c_str(), kDim, 0}};
             drawRuns(cv, x, 392, kInW, 19, runs, 3);
         }
-        drawTabs(cv, 944, 97, kTabs, 4, ui.mixSub(), acc);   // over the column lines (z-index 2 in the mockup)
-        return;
     }
-    drawTabs(cv, 944, 97, kTabs, 4, ui.mixSub(), acc);
-    // the last view: what the CPU budget is spent on, and what goes first
-    const float total = voiceTotal(pj);
-    int y = 139;
-    auto label = [&](const char* s) { cv.text(F::kDisplay600_16, 32, y + 1, s, kDim, Align::Left, kLs04); };
-    Text t;
-    // "5 of 5", "4.5 of 39" (the mockup trims trailing zeros)
-    Text tot;
-    tot.fixed(total, 2);
-    while (tot.n > 0 && tot.s[tot.n - 1] == '0') tot.s[--tot.n] = 0;
-    if (tot.n > 0 && tot.s[tot.n - 1] == '.') tot.s[--tot.n] = 0;
-    t.add(tot.c_str()).add(" of ").num(kVoiceBudget);
-    if (total > kVoiceBudget) t.add(GLYPH_DOT "OVER BUDGET");
-    if (lvl > 0) t.add(GLYPH_DOT "running at ").fixed(effTotal(pj, lad, lvl), 2).add(" (degrade ").num(lvl).ch(')');
-    label("WILL IT FIT");   // the answer first (a sentence and a bar of the voice budget), the numbers behind it
-    {
-        const bool over = total > kVoiceBudget;
-        Text a;
-        if (lvl > 0) a.add("THE CPU IS GIVING UP ").num(lvl).add(lvl == 1 ? " THING" : " THINGS").add(" RIGHT NOW");
-        else if (over) a.add("OVER BUDGET: THE CPU WILL RELEASE NOTES WHEN IT RUNS OUT");
-        else a.add("YES: NO NOTES WILL BE DROPPED");
-        const int aw = cv.text(F::kDisplay700_16, 224, y, a.c_str(), lvl > 0 || over ? kWarn : kGood, Align::Left, kLs04);
-        const float fill = total / (float)kVoiceBudget;
-        cv.fill(224 + aw + 24, y + 6, 160, 8, kMeterBg, 255, 4);
-        cv.fill(224 + aw + 24, y + 6, jr((fill > 1 ? 1 : fill) * 160), 8, over ? kWarn : kGood, 255, 4);
-    }
-    y += 30;
-    label("VOICE COST");
-    cv.text(F::kMono400_17, 224, y, t.c_str(), kInk);
-    y += 30;
-    label("EFFECTS");   // what the effects add to that: the shared ones (sends in use) and each part's amp
-    {
-        const cost::PartDesc fd = fxDesc(pj);
-        Text fe;
-        if (!fd.fx) fe.add("shared: none");
-        else {
-            fe.add("shared:");
-            if (fd.fx & cost::kFxDelay) fe.add(" delay");
-            if (fd.fx & cost::kFxReverb) fe.add(" reverb");
-            if (fd.fx & cost::kFxChorus) fe.add(" chorus");
-            if (fd.fx & cost::kFxComp) fe.add(" comp");
-            fe.add(" +").fixed(fxCostOf(pj), 2);
-        }
-        for (int i = 0; i < kSounds; ++i)
-            if (pj.fx.amp[i][0] > 0) fe.add(GLYPH_DOT "amp ").add(kPartName[i]).add(" +").fixed(cost::ampCost((uint8_t)pj.fx.amp[i][0]), 2);
-        cv.text(F::kMono400_17, 224, y, fe.c_str(), kInk, Align::Left, 0, 704);
-    }
-    y += 30;
-#if !DBOY_COST_LEAN
-    label("HEAVY FILTERS");
-    Text hv;
-    for (int i = 0; i < kSounds; ++i)
-        if (!isSampler(pj, i)) hv.add(kPartName[i]).ch(' ').num(cost::heavyCount(descOf(pj, i))).ch(' ');
-    const int hx = cv.text(F::kMono400_17, 224, y, hv.c_str(), kInk);
-    cv.text(F::kDisplay600_16, 224 + hx, y + 1, "(RULE: AT MOST 1 PER LANE)", kDim, Align::Left, kLs04);
-    y += 30;
-#endif
-    label("IF THE CPU RUNS OUT");
-    const int shown = lad.count < 6 ? lad.count : 6;
-    if (!shown) cv.text(F::kMono400_16, 224, y, "nothing to give up", kDim);
-    for (int i = 0; i < shown; ++i) {
-        Text s;
-        if (i < lvl) s.add(GLYPH_PLAY " ");
-        s.num(i + 1).add(". ");
-        describeStep(s, lad.steps[i]);
-        cv.text(F::kMono400_16, 224 + (i % 2) * 366, y + (i / 2) * 22, s.c_str(), i < lvl ? kWarn : kDim, Align::Left, 0, 338);
-    }
-    y += (shown > 0 ? ((shown + 1) / 2) * 22 : 22) + 8;
-    label("PARTS");
-    Text ps;
-    for (int i = 0; i < kSounds; ++i) {
-        if (isIdlePart(pj, i)) continue;
-        if (!ps.empty()) ps.ch(' ');
-        ps.add(kPartName[i]).add(" x").num(pj.parts[i].voices).ch(' ').add(kPrioLow[pj.parts[i].priority]);
-    }
-    cv.text(F::kMono400_16, 224, y, ps.c_str(), kInk, Align::Left, 0, 704);
-    y += 30;
-    const Run note[1] = {{&F::kMono400_16, "Near the CPU limit the instrument gives these up in order and takes them back later; the patch is never edited.", kDim, 0}};
-    drawRuns(cv, 32, y + 1, 860, 23, note, 1);
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------------
@@ -1128,56 +1045,6 @@ static void drawBrowse(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t
         r.tag = tag.c_str();
         r.sel = start + j == ui.browseIdx();
         drawListRow(cv, 95 + j * 40, 40, r, acc, F::kMono400_20, F::kMono600_20, 7, 11);
-    }
-}
-
-static void drawSong(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
-    const Song& so = ui.song();
-    const TransportView& tp = f.tp;
-    Str<16> h;
-    h.add("SONG ").num(tp.songIdx + 1);
-    int x = 28 + cv.text(F::kDisplay700_20, 28, 99, h.c_str(), acc, Align::Left, 13) + 18;
-    const double bars = ui.songBars(so), sec = bars * 16 * ui.stepDur();
-    Text t;
-    t.num(so.nRows).add(so.nRows == 1 ? " ROW" : " ROWS").add(GLYPH_DOT);
-    {   // bars as JavaScript prints them
-        long q = (long)(bars * 16 + 0.5);
-        t.num(q / 16);
-        if (q % 16) { Str<8> f; f.pad((q % 16) * 625, 4); int len = 4; while (len && f.s[len - 1] == '0') --len; f.s[len] = 0; t.ch('.').add(f.c_str()); }
-    }
-    t.add(" BARS" GLYPH_DOT).num((long)(sec / 60)).ch(':').pad(jr(sec - 60.0 * (long)(sec / 60)), 2).add(GLYPH_DOT "END ").add(so.loop ? "LOOP" : "STOP");
-    cv.text(F::kDisplay600_16, x, 103, t.c_str(), kDim, Align::Left, kLs04);
-    if (tp.songPlaying && so.nRows) {
-        Text now;
-        const int pr = tp.playRow < so.nRows ? tp.playRow : so.nRows - 1;
-        now.add(GLYPH_PLAY " ROW ").num(pr + 1).add(GLYPH_DOT).num(so.rows[pr].rep - tp.repLeft + 1).ch('/').num(so.rows[pr].rep);
-        cv.text(F::kDisplay600_16, 932, 103, now.c_str(), kGood, Align::Right, kLs04);
-    }
-    if (!so.nRows) {
-        const Run runs[3] = {{&F::kMono400_16, "An empty song. Press ", kDim, 0}, {&F::kMono600_16, GLYPH_DISC, kDim, 0},
-                             {&F::kMono400_16, " to add a row: the pattern on screen, played once.", kDim, 0}};
-        drawRuns(cv, 32, 152, 860, 23, runs, 3);
-        return;
-    }
-    const int vis = 7, start = clampi(ui.songRow() - 3, 0, so.nRows - vis > 0 ? so.nRows - vis : 0);
-    for (int j = 0; j < vis && start + j < so.nRows; ++j) {
-        const int i = start + j;
-        const SongRow& r = so.rows[i];
-        const bool on = tp.songPlaying && i == tp.playRow;
-        Str<12> c, name, small, tag;
-        if (on) c.add(GLYPH_PLAY " ");
-        c.num(i + 1);
-        name.ch('P').num(r.pat + 1).ch(' ');
-        small.ch('x').num(r.rep);
-        const double b = (double)r.rep * patLen(ui.project().patterns[r.pat]) / 16.0;
-        {
-            long q = (long)(b * 16 + 0.5);
-            tag.num(q / 16);
-            if (q % 16) { Str<8> f; f.pad((q % 16) * 625, 4); int len = 4; while (len && f.s[len - 1] == '0') --len; f.s[len] = 0; tag.ch('.').add(f.c_str()); }
-            tag.add(q == 16 ? " bar" : " bars");
-        }
-        ListRow row{c.c_str(), name.c_str(), small.c_str(), tag.c_str(), i == ui.songRow(), on};
-        drawListRow(cv, 137 + j * 40, 40, row, acc, F::kMono400_20, F::kMono600_20, 7, 11);
     }
 }
 

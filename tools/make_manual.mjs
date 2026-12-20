@@ -16,8 +16,8 @@ fs.mkdirSync(path.dirname(pdf), { recursive: true });
 // ---- the screens the firmware's own code draws: a state of tests/app/render_screens.cpp -> the file
 const DRAWN = { step1: "step-editor", step2: "step-chord", drum2: "step-sample", tracker: "tracker", tracker_pop: "tracker-popover",
   tracker_sampler: "tracker-sampler", tracker_stop: "tracker-limit", flt1: "filter1", amp: "amp", "osc-bank": "osc-wavetable", "osc-bank-missing": "osc-missing", smp: "sample", lock: "lock",
-  mix1: "mix-levels", mix2: "mix-voices", mix4: "mix-cpu", rec: "rec", browse: "browse", project: "project-key", "fx-delay": "fx-delay", "fx-reverb": "fx-reverb", "fx-chorus": "fx-chorus", "fx-comp": "fx-comp", "fx-amp": "fx-amp",
-  "fx-sends": "fx-sends", "fx-lock": "fx-lock", "project-midi": "project-midi", "save-new": "save-preset", song: "song", slice: "slices", "picker-folder": "picker-folder", "picker-play": "picker-sample", play_sel: "home-marks" };
+  mix1: "mix-levels", rec: "rec", browse: "browse", project: "project-key", "fx-delay": "fx-delay", "fx-reverb": "fx-reverb", "fx-chorus": "fx-chorus", "fx-comp": "fx-comp", "fx-amp": "fx-amp",
+  "fx-sends": "fx-sends", "fx-lock": "fx-lock", "project-midi": "project-midi", "save-new": "save-preset", slice: "slices", "picker-folder": "picker-folder", "picker-play": "picker-sample", play_sel: "home-marks" };
 
 // A small PNG writer (RGB, each row with the filter that suits a screen: the left neighbour)
 function png(w, h, rgb) {
