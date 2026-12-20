@@ -1,6 +1,6 @@
 // The send slots (FxSection::setSlot, X10b, design 12.1): A and B each hold one shared effect; a part's send column feeds the effect in
 // that slot; asking a slot for the other's effect swaps them; an effect taken out of its slot hears nothing more and rings out to sleep;
-// the chorus keeps its own column only while it sits in no slot. The defaults are today's routing.
+// the chorus keeps its own column only while it sits in no slot. The defaults are today's routing. THROW: a held part's send is full.
 #include <cmath>
 #include <cstdio>
 
@@ -71,6 +71,24 @@ int main() {
     s.setSlot(5, S::DELAY);   // count-ok: an out-of-range slot
     s.setSlot(0, 7);          // count-ok: an out-of-range effect
     ok(s.slotEffect(0) == S::DELAY && s.slotEffect(1) == S::CHORUS, "out of range: nothing moves");
+    {   // THROW: part 2's send on slot A is full while held, whatever its knob; let go, back to the knob, and the echoes ring out
+        static S t;
+        t.init(kSr);
+        app::FxSettings ts;
+        app::defaultFx(ts);
+        for (int p = 0; p < kFeeds; ++p) for (int c = 0; c < app::kSends; ++c) ts.send[p][c] = 0;
+        ts.send[2][0] = 30;   // count-ok: a low knob
+        t.apply(ts, 120);
+        t.setThrow(2, 0, true);
+        ok(t.thrown(2, 0) && t.sendLevel(2, S::DELAY) == 1.0f && t.sendLevel(2, S::REVERB) == 0.0f, "a throw: the slot's send is full");
+        t.setThrow(2, 0, false);
+        ok(!t.thrown(2, 0) && std::fabs(t.sendLevel(2, S::DELAY) - 30.0f / 127.0f) < 1e-6f, "let go: back to the knob");
+        t.setThrow(2, 1, true);
+        t.setSlot(1, S::CHORUS);   // the throw follows the slot to its new effect
+        ok(t.sendLevel(2, S::CHORUS) == 1.0f && t.sendLevel(2, S::REVERB) == 0.0f, "a held throw follows its slot's effect");
+        t.setThrow(kFeeds, 0, true);   // no such part
+        ok(!t.thrown(0, 0) && !t.thrown(kFeeds - 1, 0), "out of range: nothing thrown");
+    }
     std::printf("%s fx_slots\n", fails ? "FAIL" : "ok");
     return fails ? 1 : 0;
 }

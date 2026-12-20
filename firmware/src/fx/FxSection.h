@@ -62,6 +62,10 @@ class FxSection {
     // sits in no slot. Control rate. Defaults A = DELAY, B = REVERB, which is today's routing bit for bit.
     void setSlot(int slot, int eff);
     int slotEffect(int slot) const { return slotEff_[slot]; }
+    // THROW (design 12.2, T24): while held, part `part`'s send on slot `slot` is full whatever its knob says; let go, the send glides back to
+    // the knob and the echoes ring out. It plays no hit and never clears a line. Control rate; any number of parts and both slots at once.
+    void setThrow(int part, int slot, bool on);
+    bool thrown(int part, int slot) const { return (throw_[slot] >> part) & 1u; }
     void clear();                  // empties every line and tail: the audio must not run (the instrument holds it)
 
     float tailPeak(int e) const { return peak_[e]; }
@@ -103,6 +107,7 @@ class FxSection {
     bool ampWaiting_ = false;              // a part wants an amp and has no slot: a freed slot makes apply() bind again
     void pushSends(const app::FxSettings& fx);   // each effect's send target from the column of the slot that holds it
     int8_t slotEff_[cap::kSendSlots] = {DELAY, REVERB};
+    uint32_t throw_[cap::kSendSlots] = {};       // a bit per part
     static constexpr int kChorusColumn = 2;      // FxSend's CHORUS column (app::FxSettings::send), read only while the chorus has no slot
     Smooth send_[kSounds][EFFECTS];
     bool sleeping_[EFFECTS] = {true, true, true};

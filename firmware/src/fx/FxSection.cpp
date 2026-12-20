@@ -148,9 +148,10 @@ void FxSection::process(float* const partL[kSounds], float* const partR[kSounds]
 void FxSection::pushSends(const FxSettings& fx) {
     for (int e = 0; e < EFFECTS; ++e) {
         int col = e == CHORUS ? kChorusColumn : -1;
-        for (int s = 0; s < cap::kSendSlots; ++s) if (slotEff_[s] == e) col = s;
+        uint32_t thrown = 0;
+        for (int s = 0; s < cap::kSendSlots; ++s) if (slotEff_[s] == e) { col = s; thrown = throw_[s]; }
         for (int p = 0; p < kSounds; ++p) {
-            const int16_t v = col < 0 ? 0 : fx.send[p][col];
+            const int16_t v = (thrown >> p) & 1u ? 127 : col < 0 ? 0 : fx.send[p][col];
             send_[p][e].set(v < 0 ? 0.0f : v > 127 ? 1.0f : v / 127.0f);
         }
     }
@@ -161,6 +162,13 @@ void FxSection::setSlot(int slot, int eff) {
     for (int s = 0; s < cap::kSendSlots; ++s) if (slotEff_[s] == eff) slotEff_[s] = slotEff_[slot];   // the other slot held it: they swap
     slotEff_[slot] = (int8_t)eff;
     if (haveApplied_) pushSends(applied_);   // (the sends glide to their new effects; a slot's old effect rings out)
+}
+
+void FxSection::setThrow(int part, int slot, bool on) {
+    if (part < 0 || part >= kSounds || slot < 0 || slot >= cap::kSendSlots) return;
+    const uint32_t bit = 1u << part, was = throw_[slot];
+    throw_[slot] = on ? was | bit : was & ~bit;
+    if (throw_[slot] != was && haveApplied_) pushSends(applied_);
 }
 
 void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], const float gain[kSounds], uint32_t sounding, float* outL, float* outR, int n, int base) {
