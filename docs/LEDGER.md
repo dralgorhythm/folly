@@ -17,7 +17,12 @@ For each region, `delta` is the PR's used bytes minus its base's, and `free` is 
    the base (`delta <= 0`), so the region only gets better until a merge lifts it over the floor.
 4. **ITCM has no free-bytes floor.** `tools/gen_itcm.py` fills ITCM up to its `--budget` by design, so free
    ITCM says nothing. Its gate is that the ITCM region's used bytes fit that budget (the default in
-   `gen_itcm.py`, read from there). Whether hot code actually runs from ITCM is a board-profile question.
+   `gen_itcm.py`, read from there), and that the hot code stays in it: `tools/itcm_cover.py` walks the render's
+   call graph (and every engine's render) with gen_itcm's own rules and measures the share of HOT_FIRST bytes placed in
+   ITCM. More than 5 points under the line below fails (a rename that leaves the voice in flash, #285 on v10: 70% to 25%);
+   re-seed it with a CHANGE_MANIFEST line. Bytes, not time: whether ITCM beats cached flash is a board-profile question.
+
+ITCM coverage: 91.8%
 
 The numbers are bytes. Today's free space and the design's spending plan: `research/sequencing-plan.md` §7 in the
 project files. SDRAM is not a link-time region; its 256 KB floor is checked on the host later (S01c and on).

@@ -25,18 +25,14 @@ HOT_FIRST = re.compile(r"processPoly|processMono|midPass|ampPass|processSample|c
                        r"coreStep|drivenStep|linearStep|crossStep|refreshLive|tickModEnv|shapeValue|driveScalar|render")
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("elf")
-    ap.add_argument("--objdump", required=True)
-    ap.add_argument("--nm", required=True)
-    ap.add_argument("--root", action="append", help="a function the walk starts from (default: the Instrument's and the CathodeRenderer's render)")
-    ap.add_argument("--samples", action="append", help="a profile from tools/board_profile.py (more than one are added up): its hot functions are placed first")
-    ap.add_argument("--budget", type=int, default=60 * 1024)   # of 64 KB: room for the linker's long-branch veneers
-    ap.add_argument("--out", default="firmware/platform/itcm_functions.ld")
-    a = ap.parse_args()
+ROOTS = ["_ZN5audio10Instrument6renderEPfS1_i", "_ZN15CathodeRenderer6renderEPfS0_i"]   # the audio render (the Instrument's, and the bench's)
 
-    dis = subprocess.run([a.objdump, "-d", "--no-show-raw-insn", a.elf], capture_output=True, text=True, check=True).stdout
+
+def per_sample(elf, objdump, nm, roots=None):
+    """What can run per sample: the functions reachable from the render over direct calls, less the cold ones (by name).
+    Returns (hot, first, size, addr, reachable): hot = every per-sample function, first = those HOT_FIRST names (the voice loop's passes and
+    the per-sample DSP), size and addr by mangled name, reachable = everything the walk reached (cold too). tools/itcm_cover.py reads the same walk (one home for these rules)."""
+    dis = subprocess.run([objdump, "-d", "--no-show-raw-insn", elf], capture_output=True, text=True, check=True).stdout
     calls, cur = {}, None
     call = re.compile(r"\b(?:bl|b\.w|b)\s+[0-9a-f]+ <([^>+]+)")
     for line in dis.splitlines():
@@ -49,13 +45,14 @@ def main():
             if c:
                 n = c.group(1)
                 calls[cur].add(n[2:-7] if n.startswith("__") and n.endswith("_veneer") else n)   # follow ld's long-branch veneers
-    size = {}
-    for line in subprocess.run([a.nm, "-S", a.elf], capture_output=True, text=True, check=True).stdout.splitlines():
+    size, addr = {}, {}
+    for line in subprocess.run([nm, "-S", elf], capture_output=True, text=True, check=True).stdout.splitlines():
         p = line.split()
         if len(p) >= 4 and p[2] in "tTwW":
             size[p[3]] = int(p[1], 16)
+            addr[p[3]] = int(p[0], 16)
 
-    seen, stack = set(), list(a.root or ["_ZN5audio10Instrument6renderEPfS1_i", "_ZN15CathodeRenderer6renderEPfS0_i"])
+    seen, stack = set(), list(roots or ROOTS)
     while stack:
         f = stack.pop()
         if f in seen or f not in calls:
@@ -65,7 +62,23 @@ def main():
     demangled = dict(zip(sorted(seen), subprocess.run(["c++filt"], input="\n".join(sorted(seen)), capture_output=True, text=True).stdout.split("\n")))
     hot = [f for f in seen if f in size and not COLD.search(demangled.get(f, f).split("(")[0].split("::")[-1]) and not f.startswith("plaits")
            and "plaits" not in demangled.get(f, f)]
-    first = sorted([f for f in hot if HOT_FIRST.search(demangled.get(f, f))], key=lambda f: size[f])
+    first = [f for f in hot if HOT_FIRST.search(demangled.get(f, f))]
+    return hot, first, size, addr, seen
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("elf")
+    ap.add_argument("--objdump", required=True)
+    ap.add_argument("--nm", required=True)
+    ap.add_argument("--root", action="append", help="a function the walk starts from (default: the Instrument's and the CathodeRenderer's render)")
+    ap.add_argument("--samples", action="append", help="a profile from tools/board_profile.py (more than one are added up): its hot functions are placed first")
+    ap.add_argument("--budget", type=int, default=60 * 1024)   # of 64 KB: room for the linker's long-branch veneers
+    ap.add_argument("--out", default="firmware/platform/itcm_functions.ld")
+    a = ap.parse_args()
+
+    hot, first, size, _, seen = per_sample(a.elf, a.objdump, a.nm, a.root)
+    first = sorted(first, key=lambda f: size[f])
     rest = sorted([f for f in hot if f not in first], key=lambda f: size[f])
     chosen, used, measured = [], 0, []
     if a.samples:
