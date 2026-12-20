@@ -190,7 +190,6 @@ bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
 }
 
 bool BrowseMode::apply(const Bind& bd, int d) {
-    Project& pj = p_.project();
     const int sg = signOf(d);
     switch (bd.id) {
         case Bank:
