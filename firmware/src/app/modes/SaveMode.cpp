@@ -21,7 +21,7 @@ bool SaveMode::describe(const Bind& bd, int, Cell& c) const {
             c.label.add("CHARACTER");
             if (name_[cur_] == ' ') c.value.add("SPACE"); else c.value.ch(name_[cur_]);
             return true;
-        case SvCat: c.label.add("CATEGORY"); c.value.add(kPresetCats[cat_]); return true;
+        case SvCat: c.label.add("ROLE"); c.value.add(roleDesc((uint8_t)soundRoleAt(cat_)).name); return true;
         case SvMode:
             c.label.add("SAVE AS");
             c.value.add(replaces() ? "REPLACE" : "NEW");
@@ -46,7 +46,7 @@ bool SaveMode::apply(const Bind& bd, int d) {
     switch (bd.id) {
         case SvCursor: cur_ = clampi(cur_ + sg, 0, kPresetNameMax - 1); armUntil_ = 0; return true;
         case SvChar: stepChar(d); return true;
-        case SvCat: cat_ = clampi(cat_ + sg, 1, kPresetCatCount - 1); armUntil_ = 0; return true;
+        case SvCat: cat_ = clampi(cat_ + sg, 0, soundRoleCount() - 1); armUntil_ = 0; return true;
         case SvMode:
             if (canReplace()) { over_ = sg > 0; armUntil_ = 0; if (!edited_) initName(); }
             return true;
@@ -58,7 +58,7 @@ bool SaveMode::apply(const Bind& bd, int d) {
 bool SaveMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     switch (bd.id) {
         case SvCursor: value = cur_; lo = 0; hi = kPresetNameMax - 1; return true;
-        case SvCat: value = cat_; lo = 1; hi = kPresetCatCount - 1; return true;
+        case SvCat: value = cat_; lo = 0; hi = soundRoleCount() - 1; return true;
         default: return false;
     }
 }
@@ -90,17 +90,20 @@ void SaveMode::initName() {
 }
 
 void SaveMode::open() {
-    if (p_.isSamplerPart(p_.curSound())) { p_.say("SAVING A PRESET IS FOR SYNTH LANES"); return; }
+    int n = 0;
+    if (p_.isSamplerPart(p_.curSound()) || !presetDefs(p_.sound().engine, n)) { p_.say("SAVING A PRESET IS FOR SYNTH AND ENGINE LANES"); return; }
     if (p_.ps.lockOn) { p_.say("CLOSE THE STEP LOCK FIRST" GLYPH_DOT "A PRESET IS THE LANE'S OWN SOUND"); return; }
     p_.previewPending_ = -1;   // a browse preview that was about to play does not
     const int src = p_.sound().preset;
-    src_ = src >= kPresetIdMin && presetExists(src) ? src : -1;
+    src_ = presetIdOk(src) && presetExists(src) ? src : -1;   // (a built-in preset cannot be replaced)
     over_ = false;
     edited_ = false;
     cur_ = 0;
     armUntil_ = 0;
+    // ROLE: the loaded preset's, else the one BROWSE was filtered on, else BASS
     const int browseCat = p_.browseCat();
-    cat_ = presetExists(src) ? clampi(presetCat(src), 1, kPresetCatCount - 1) : browseCat > 0 ? browseCat : 1;
+    const int own = presetExists(src) ? soundRoleIndex(presetRole(src)) : -1;
+    cat_ = own >= 0 ? own : browseCat > 0 ? browseCat - 1 : soundRoleIndex((int)Role::Bass);
     initName();
     openedAt_ = p_.clock().nowMs();
     touched_ = false;
@@ -120,20 +123,17 @@ void SaveMode::stepChar(int d) {
     p_.dirty();
 }
 
-// The part's sound as a preset record: the nine pages (a wavetable is the bank field, not the WAVE knob), the voices, and the part's effects.
+// The lane's sound as a preset record: its engine, its values (CATHODE's WAVE keeps its bank: the record's banks are worked out from it), COLOUR,
+// the voices, and the lane's effects.
 void SaveMode::record(PresetRecord& rec) const {
     memset(&rec, 0, sizeof(rec));
     const Sound& so = p_.sound();
-    const audio::sounds::Pages* pages = audio::sounds::pagesOf(so);
-    rec.cat = (uint8_t)clampi(cat_, 1, kPresetCatCount - 1);
+    rec.engine = so.engine;
+    rec.role = (uint8_t)soundRoleAt(cat_);
     rec.voices = (uint8_t)clampi(so.voices, 1, kPresetVoicesMax);
-    rec.bank[0] = rec.bank[1] = 255;
-    for (int pg = 0; pg < kSynthPages; ++pg)
-        for (int k = 0; k < kParamsPerPage; ++k) rec.v[pg * kParamsPerPage + k] = (int8_t)clampi(pages[pg][k], -128, 127);
-    for (int s = 0; s < 2; ++s) {
-        const int w = pages[s == 0 ? PG_OSC1 : PG_OSC2][0];
-        if (w >= kBasicWaves) { rec.bank[s] = (uint8_t)clampi(w - kBasicWaves, 0, kWaveBanks - 1); rec.v[(s == 0 ? PG_OSC1 : PG_OSC2) * kParamsPerPage] = 0; }
-    }
+    memcpy(rec.v, so.params, sizeof(rec.v));
+    memcpy(rec.colour, so.colour, sizeof(rec.colour));
+    presetBanksOf(rec);
     const FxSettings& fx = p_.project().fx;
     const int part = p_.curSound();
     for (int e = 0; e < kSendsUsed; ++e) rec.send[e] = (uint8_t)sendOf(p_.project(), part, e);   // (DELAY and REVERB: the sound's COLOUR)
