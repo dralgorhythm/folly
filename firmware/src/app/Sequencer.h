@@ -116,7 +116,7 @@ class Sequencer {
     //   Fixed:  `at` as it is: an end left over from a run that has stopped (its positions are that run's, not the next one's)
     // (These four exist only to reproduce the old rounding in phase A. At the cutover, which may move goldens, they collapse to one: position to
     // the nearest sample, with Fixed kept for a stopped run's leftovers.)
-    enum Rule : uint8_t { OnStep, After, Near, Fixed };
+    enum Rule : uint8_t { OnStep, After, Near, Fixed, Live };   // Live: a lane key's start, `at` as it is; its end `gate` samples after it
     struct Ev {
         uint64_t at;          // absolute sample time, from pos through the tick clock. The heap's order
         core::TickPos pos;    // when, in musical time
@@ -282,6 +282,7 @@ class Sequencer {
     void dropStarts();
     void deliver(uint64_t end);
     uint64_t timeOf(const Ev& e) const;
+    void playLive(int frames);   // the lane keys played on HOME since the last block (Transport::live), each on its own sample
     void retime(core::TickPos from);   // a new anchor: what is queued at or after `from` moves with it
     double stepSamples() const { return sr_ * 60.0 / bpm() / 4.0; }
     uint32_t draw(int li, uint8_t purpose, uint32_t k = 0) const;   // step dice_'s dice for lane `li`; k: the k-th draw of one decision
@@ -295,6 +296,7 @@ class Sequencer {
     NoteSink& sink_;
     double sr_ = 44100.0;
     uint64_t clock_ = 0;
+    uint32_t lastMs_ = 0;   // the block's time in ms (the lane LED flash of a key played)
     core::TickClock ticks_;       // where each step and each position inside one falls (samples), from PLAY
     bool running_ = false;
     bool ending_ = false;         // the last step of a song that stops has played; stop where the next would start

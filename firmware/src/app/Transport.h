@@ -3,12 +3,57 @@
 
 #include <stdint.h>
 
+#include <atomic>
+
 #include "app/Model.h"   // kLanes
 #include "core/Landing.h"
 
 namespace app {
 
-// Shared with the sequencer (audio interrupt). The UI writes the requests; the sequencer owns the rest while playing.
+// A lane key played on HOME (design L9): the main loop posts it with the audio block and sample its press was stamped in (S07), the
+// sequencer plays it in the audio interrupt at that sample of a block, so taps keep their spacing however late the main loop reads them.
+struct LiveHit {
+    uint8_t lane, vel;
+    uint16_t frame;
+    uint32_t block;
+    uint8_t rec;   // REC is held or latched: the sequencer also says where in the Ground it fell (RecHit)
+};
+// Where a recorded tap fell (the sequencer's answer, for the main loop to write): the step of the Ground's lane and its timing offset.
+struct RecHit {
+    uint8_t lane, vel;
+    int8_t micro;    // ticks from the step's start, lim::kMicro
+    uint16_t place;  // steps from the Ground's start (the lane's step is place % its length)
+};
+// One producer, one consumer (the main loop and the audio interrupt, either way round). A full ring refuses: the tap is counted as
+// dropped, never half-posted.
+template <class T>
+class TapRing {
+    static constexpr uint32_t N = 16;   // count-ok: taps waiting for the other side, a power of two (ten fingers, with room)
+    static_assert((N & (N - 1)) == 0, "a power of two");
+
+   public:
+    bool push(const T& h) {
+        const uint32_t i = head_.load(std::memory_order_relaxed);
+        if (i - tail_.load(std::memory_order_acquire) == N) { dropped_.fetch_add(1, std::memory_order_relaxed); return false; }
+        buf_[i & (N - 1)] = h;
+        head_.store(i + 1, std::memory_order_release);
+        return true;
+    }
+    bool pop(T& h) {
+        const uint32_t t = tail_.load(std::memory_order_relaxed);
+        if (t == head_.load(std::memory_order_acquire)) return false;
+        h = buf_[t & (N - 1)];
+        tail_.store(t + 1, std::memory_order_release);
+        return true;
+    }
+    bool waiting() const { return head_.load(std::memory_order_relaxed) != tail_.load(std::memory_order_relaxed); }   // a cheap look (the consumer's)
+    uint32_t dropped() const { return dropped_.load(std::memory_order_relaxed); }
+
+   private:
+    T buf_[N] = {};
+    std::atomic<uint32_t> head_{0}, tail_{0}, dropped_{0};
+};
+
 struct Transport {
     volatile uint8_t playing = 0;
     volatile uint8_t songPlaying = 0;
@@ -33,6 +78,8 @@ struct Transport {
     core::LandingRing landings;
     volatile uint8_t muteFlips[kLanes] = {};
     volatile uint8_t muteLanded[kLanes] = {};
+    TapRing<LiveHit> live;     // lane keys played on HOME (L9): main loop to sequencer
+    TapRing<RecHit> recorded;  // the ones REC was on for, placed in the Ground: sequencer to main loop
 };
 
 // A mute flip (or an odd number of them) on lane `lane` is posted and has not landed: the lane will change at its step line.

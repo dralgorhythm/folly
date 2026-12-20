@@ -45,7 +45,7 @@ uint64_t Sequencer::timeOf(const Ev& e) const {
     SEQ_SPAN(place, nPlace);
     const double s = ticks_.sampleOf(e.pos);
     uint64_t at;
-    if (e.rule == Fixed) return e.at;
+    if (e.rule == Fixed || e.rule == Live) return e.at;
     if (e.rule == After) {
         const uint64_t d = down(s - ticks_.sampleOf(e.from));
         at = e.base + (d > 0 ? d : 1);
@@ -173,12 +173,17 @@ void Sequencer::deliver(uint64_t end) {
             if (h >= 0) {   // the start becomes its own end, in the same slot
                 e.start = false;
                 e.handle = h;
-                e.from = e.pos;
-                e.pos = e.pos + e.gate;
-                e.rule = After;
-                e.base = e.at;
-                e.lag = 0;
-                e.at = timeOf(e);
+                if (e.rule == Live) {   // a lane key's note: its end a fixed time later, whatever the transport does
+                    e.at = e.at + e.gate;
+                    e.rule = Fixed;
+                } else {
+                    e.from = e.pos;
+                    e.pos = e.pos + e.gate;
+                    e.rule = After;
+                    e.base = e.at;
+                    e.lag = 0;
+                    e.at = timeOf(e);
+                }
                 enter(slot);
                 continue;
             }
@@ -187,6 +192,53 @@ void Sequencer::deliver(uint64_t end) {
             sink_.noteOff(e.note.part, e.handle, off);
         }
         give(slot);
+    }
+}
+
+__attribute__((noinline)) void Sequencer::playLive(int frames) {   // (out of line: the empty-ring look in process() is all a block without taps pays)
+    LiveHit h;
+    while (tp_.live.pop(h)) {
+        const int li = h.lane;
+        if (li >= kLanes) continue;
+        const bool smp = laneSampler(li);
+        Ev e;
+        e.pos = 0;
+        e.from = 0;
+        e.base = 0;
+        e.minAt = 0;
+        e.lag = 0;
+        e.rule = Live;
+        e.start = true;
+        e.handle = -1;
+        e.fx = 0;
+        e.ghost = 0;
+        e.token = 0;
+        // the sample it was pressed on, a block later: the main loop reads keys between frames, so every tap waits the same one block
+        e.at = clock_ + (uint64_t)(h.frame < frames ? h.frame : frames - 1);
+        e.gate = (uint32_t)(stepSamples() + 0.5);   // one step long, at the project's tempo
+        e.note = NoteStart{};
+        e.note.part = laneSound(li);
+        e.note.pattern = tp_.pat;
+        e.note.lane = (uint8_t)li;
+        e.note.vel01 = (float)(h.vel / 127.0 * laneLevel(li));
+        e.note.slice = -1;
+        e.note.sampler = smp ? 1 : 0;
+        e.note.pitch = (int8_t)(smp ? 0 : clampi(scaled(laneRoot(li)), 0, 127));
+        e.note.tick = core::tickOf(tp_.gstep >= 0 ? (uint32_t)tp_.gstep : 0u, 0);
+        e.note.nLocks = 0;
+        tp_.hitAtMs[li] = lastMs_;
+        probe(ProbeKind::Hit, e.note.tick, li, (uint8_t)core::Origin::Live, h.vel);
+        push(e);
+        if (h.rec && running_ && tp_.gstep >= 0) {
+            // where it fell: in ticks from the last step played, on that step's own length (swing and tempo as they are now)
+            const uint32_t g = (uint32_t)tp_.gstep;
+            const double s0 = ticks_.sampleOfStep(g), s1 = ticks_.sampleOfStep(g + 1);
+            const double into = s1 > s0 ? ((double)e.at - s0) / (s1 - s0) : 0.0;
+            const int64_t t = (int64_t)g * cap::kTicksPerStep + (int64_t)(into * cap::kTicksPerStep + (into >= 0 ? 0.5 : -0.5));
+            const int64_t slot = (t + cap::kTicksPerStep / 2) / cap::kTicksPerStep;   // the nearest step
+            const int64_t ps = (int64_t)tp_.pstep - 1 + (slot - (int64_t)g);           // (pstep is one past the step played)
+            if (ps >= 0) tp_.recorded.push(RecHit{(uint8_t)li, h.vel, (int8_t)(t - slot * cap::kTicksPerStep), (uint16_t)ps});
+        }
     }
 }
 
@@ -204,6 +256,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
     } block(*this);
 #endif
     const uint64_t end = clock_ + (uint64_t)frames;
+    if (tp_.live.waiting()) { lastMs_ = nowMs; playLive(frames); }   // (before the steps: a tap and a step on one sample keep that order)
     landings_.take(tp_.landings);   // (a change posted in this block can land on a step in it)
     if (running_ && tp_.playGen != gen_) {   // STOP and PLAY again between two blocks: the old run ends here
         dropStarts();
