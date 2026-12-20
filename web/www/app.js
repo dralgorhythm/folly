@@ -25,7 +25,6 @@ const engine = createEngine({
     ready: onReady,
     loaded: (m) => bench.onLoaded(m),
     stats: (m) => panel.stats(m),
-    bootImage: (m) => panel.bootImage(m),
     frame: (m) => panel.frame(m),
     error: (m) => { console.error(m.msg); toast("engine error: " + m.msg.split("\n")[0], 6000); },
   },

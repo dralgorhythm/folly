@@ -219,6 +219,7 @@ inline const ScreenStateList& screenStates() {
         {"slice", setupSlice},
         {"slice_edit", [](Rig& r) { setupSlice(r); r.key(Key::Ok); r.ui->turn(0, 1); r.ui->turn(1, 1); }},   // OK on the SLICE face: the slices one by one, the second one chosen and moved
         {"project-export", [](Rig& r) { r.key(Key::Mixer); r.ui->turn(4, kFactoryProjects + kCardSlots); }},   // MEMORY's last row
+        {"mark", [](Rig&) {}},   // power-on, until the first frame (gfx::drawMark): drawn by renderScreen
     };
     return states;
 }
@@ -235,7 +236,8 @@ inline size_t renderScreen(const std::string& name, const ScreenSetup& setup, st
     if (name == "toast") r.ui->say("LANE 1 MUTED");
     gfx::Canvas cv(arena, sizeof(arena));
     r.ui->settle();
-    gfx::drawScreen(cv, *r.ui);
+    if (name == "mark") gfx::drawMark(cv);
+    else gfx::drawScreen(cv, *r.ui);
     for (int y = 0; y < gfx::kHeight; y += 20) {   // strip by strip, as on the board
         const int rows = gfx::kHeight - y < 20 ? gfx::kHeight - y : 20;
         cv.raster(strip, y, rows);
