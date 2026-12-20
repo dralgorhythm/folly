@@ -1,6 +1,8 @@
 ## What and why
 
 
+**Reaches the board how?** <!-- firmware only / SD card / MIDI / web-only (the browser, never the device). USB-C carries no data: AGENTS.md "I/O" -->
+
 ## Checked
 - [ ] `tools/check_all.sh` passes (host tests, preset files, DSP fork, web in headless Chrome, ARM build)
 - [ ] memory delta noted if it moved (`--print-memory-usage`: RAM_D1, ITCM, DTCM, FLASH)
