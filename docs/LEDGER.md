@@ -87,8 +87,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | world.sandpile | 277 | Sandpile, Scree preset (7 x 7, scattered, a release every 2 bars): one tick, the mean (includes the release plan counted ahead, kPlanWaves waves a tick, W04b) |
 | world.sandpile.release | 1385 | Sandpile's release, worst tick: the 120-cell avalanche from its grain (one step before the window) to the downbeat: the plan counted ahead kPlanWaves waves a tick, then its nine hits (was 10,725 in one tick before W04b) |
 | engine.metal | 5336 | Metal engine, CYMBAL (the 808 cluster, both bands, high-pass), one lane re-struck every 8 blocks |
-| resolver.idle | 1903 | Resolver (S12): one block's recompose, ten sounds (X04), nothing moved (the check it replaced, a memcmp per part, was 2,571) |
-| resolver.note | 2637 | Resolver: a recompose with one knob moved, then a note's eight locks resolved over eff |
+| resolver.idle | 2278 | Resolver (S12): one block's recompose, ten sounds (X04), nothing moved: head, params and COLOUR (#350) compared (the check it replaced, a memcmp per part, was 2,571) |
+| resolver.note | 3126 | Resolver: a recompose with one knob moved, then a note's eight locks resolved over eff |
 | engine.fm | 3300 | FM engine, BELL (one carrier + modulator pair), one lane re-struck every 8 blocks |
 | engine.fm.chord | 9870 | FM engine, CHORD (MIN7: four pairs in one voice), as above |
 | engine.modal | 6773 | Modal engine, TOM (twelve membrane modes, the bend always moving), one lane re-struck every 8 blocks |

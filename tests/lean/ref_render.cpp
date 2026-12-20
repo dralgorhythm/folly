@@ -397,7 +397,7 @@ int main(int argc, char** argv) {
     {
         static Project t;
         t = pj;
-        applyPresetFx(t.fx, 0, id);
+        applyPresetFx(t, 0, id);
         fitV = fitVoicesToBudget(t, 0);
     }
     if (fit) part.voices = (uint8_t)fitV;
