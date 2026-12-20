@@ -93,9 +93,40 @@ class Sequencer {
     };
     static constexpr int kQueue = 256;   // a binary heap: push and pop are O(log n), so a busy block stays cheap in the interrupt
 
+    // ---- The model, read only through these (cutover X03 phase 1). The v10 flip rewrites this block and the few lines in Sequencer.cpp
+    // marked "model:"; the timing, dice and queue code above and below never name a model type. A lane is the playing pattern's lane li.
+    // What one step asks for, whatever stores it (today a Step; from v10 a StepCore plus its step-extra locks in the Ground's pool).
+    struct StepRead {
+        int note, vel, gate, prob;    // gate in 32nds of a step, prob in %
+        int chord, inv, spread, strum;   // strum in ms
+    };
+    const Lane& laneAt(int li) const { return pj_.patterns[tp_.pat].lanes[li]; }   // (only the accessors below use it)
+    int laneLen(int li) const { return laneAt(li).n; }
+    bool laneMuted(int li) const { return laneAt(li).mute != 0; }
+    uint8_t laneSound(int li) const { return laneAt(li).part; }   // what NoteStart::part and the sink's calls name
+    bool laneSampler(int li) const { return isSampler(pj_, laneAt(li).part); }
+    int laneRoot(int li) const { return laneAt(li).root; }
+    double laneLevel(int li) const { return laneAt(li).level / 127.0; }
+    const Arp& laneArp(int li) const { return laneAt(li).arp; }
+    int laneSample(int li) const { return laneAt(li).sample(); }
+    int laneSlice(int li, int i) const { return laneAt(li).smpParam(PG_SLC, i); }   // the lane's SLICE page knob i
+    int sliceMode(int li) const { return laneSampler(li) ? laneSlice(li, SLC_MODE) : (int)SLICE_OFF; }
+    bool stepPlays(int li, int i, bool fill) const { return trig(laneAt(li), i, fill); }
+    StepRead stepRead(int li, int i) const {
+        const Step& s = laneAt(li).st[i];
+        return StepRead{s.note, s.vel, s.gate, s.prob, s.chord, s.inv, s.spread, s.strum};
+    }
+    int stepLockCount(int li, int i) const { const int n = laneAt(li).st[i].nLocks; return n < kLocksPerStep ? n : kLocksPerStep; }
+    Lock stepLock(int li, int i, int k) const { return laneAt(li).st[i].locks[k]; }
+    int16_t stepLockValue(int li, int i, uint8_t key, int16_t otherwise) const { return laneAt(li).st[i].lockValue(key, otherwise); }
+    int groundLen() const { return patLen(pj_.patterns[tp_.pat]); }   // steps before the playing pattern wraps
+    int bpm() const { return pj_.bpm; }
+    int swing() const { return tp_.clockExt ? 0 : pj_.swing; }   // a clock from outside sets the time
+    int scaled(int pitch) const { return scaleNote(pitch, pj_.key, pj_.scale); }   // the project scale (synth lanes only)
+
     void step(uint32_t nowMs);
-    void syncLane(int li, const Lane& ln, int pat, uint32_t nowMs, int laneStep);
-    int pickSlice(const SliceMap& m, const Lane& ln, const Step& st, int pos, int li, uint32_t k, uint8_t& rev);
+    void syncLane(int li, uint32_t nowMs, int laneStep);
+    int pickSlice(const SliceMap& m, int li, int stepIx, int pos, uint32_t k, uint8_t& rev);
     void pushFxLocks(int li, int part, const Lock* locks, int n);
     static bool before(const Ev& a, const Ev& b) { return a.at < b.at || (a.at == b.at && a.seq < b.seq); }
     void pop();
@@ -105,13 +136,12 @@ class Sequencer {
     void deliver(uint64_t end);
     uint64_t timeOf(const Ev& e) const;
     void retime(core::TickPos from);   // a new anchor: what is queued at or after `from` moves with it
-    double stepSamples() const { return sr_ * 60.0 / pj_.bpm / 4.0; }
+    double stepSamples() const { return sr_ * 60.0 / bpm() / 4.0; }
     uint32_t draw(int li, uint8_t purpose, uint32_t k = 0) const;   // this step's dice for lane `li`; k: the k-th draw of one decision
     bool chance(int li, uint8_t purpose, uint32_t k, int pct, int of) const { return (int)core::below(draw(li, purpose, k), (uint32_t)of) < pct; }
     void probe(core::ProbeKind kind, core::Tick t, int a, int b, int c) const {
         if (probe_) probe_(probeCtx_, core::ProbeEvent{t, kind, (uint8_t)a, (uint8_t)b, (uint8_t)c});
     }
-    int swing() const { return tp_.clockExt ? 0 : pj_.swing; }   // a clock from outside sets the time
 
     Project& pj_;
     Transport& tp_;
