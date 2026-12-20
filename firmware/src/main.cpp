@@ -681,7 +681,7 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
     char* t = new char[kText];   // SDRAM; the board restarts right after
     int n = snprintf(t, kText, "\r\n=== %s run %d/%d \"%s\" mhz=%u nvic_alone=%u scene=%s governor=%u load=%u secs=%u pass_us=%u fx=%u\r\n",
                      board::sessionId(), gRunIndex + 1, gRunCount, gRun->name, (unsigned)gRun->mhz, (unsigned)gRun->nvicAlone,
-                     gRun->scene == board::SessionScene::Stress ? "stress" : "demo", (unsigned)gRun->governor, (unsigned)gRun->load, (unsigned)gRun->secs,
+                     gRun->scene == board::SessionScene::Stress ? "stress" : gRun->scene == board::SessionScene::Demo ? "demoset" : "demo", (unsigned)gRun->governor, (unsigned)gRun->load, (unsigned)gRun->secs,
                      (unsigned)gRun->passUs, (unsigned)gRun->fx);
     n += formatDiag(t + n, kText - n, now, presentMaxUs);
     // what each part cost while it played, in the cost model's unit (a plain lean voice: cost::lean_table::kPlainCycles a sample)
@@ -802,6 +802,7 @@ int main() {
         app::makeStressProject(*project);
         sessionFx(*project, gRun->fx);
     }
+    else if (gRun && gRun->scene == board::SessionScene::Demo) app::makeDemo(*project);   // the demo set (D02), as boot loads it
     else if (gRun) app::makeFactoryProject(0, *project);   // DEMO, on the built-in drums: the same scene on every card
     else app::makeDemo(*project);   // L17: with no project to resume, the demo set (resume comes with the file streams)
     if (gRun) sessionCard();
