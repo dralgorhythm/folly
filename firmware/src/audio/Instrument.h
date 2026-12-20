@@ -275,11 +275,6 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     bool useFx_ = false;            // this block's parts go through the effects section
     uint32_t sounding_ = 0;         // a bit per part that rendered anything into its buffers this block
     uint64_t previewFxUntil_ = 0;   // the preview's effects stay on until its notes have released (a few seconds after the last note-off)
-    struct FxOverride { bool on = false; uint8_t part = 0, n = 0; uint32_t token = 0, order = 0; app::Lock locks[app::kLocksPerStep]; };
-    FxOverride fxOv_[app::kLanes];   // per lane: the effects locks of the step it is playing
-    uint32_t fxOvOrder_ = 0;
-    int fxOvOn_ = 0;
-    app::FxSettings fxEff_;          // the project's effects with the locks laid over (when any is on)
     app::FxSettings previewFx_;     // the effects while a preset is previewed: the project's with the preset's sends, amp and shared settings on its part
 
     // the degrade ladder over the parts
