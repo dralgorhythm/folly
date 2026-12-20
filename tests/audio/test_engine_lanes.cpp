@@ -1,12 +1,14 @@
 // The instrument's C3 host (firmware/src/audio/EngineLanes.h, X04 #138 phase 2): ten lanes bound through the engine registry, drawing voices
 // from the one shared pool, with COLOUR after each lane's sum. Drum (mono, many voices) and Metal (kOneObject) are the registered engines it
 // is tested with; they stand for every C3 row.
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <vector>
 
 #include "audio/EngineLanes.h"
 #include "core/Id.h"
+#include "core/Random.h"
 #include "engines/Colour.h"
 #include "engines/Registry.h"
 
@@ -40,7 +42,9 @@ struct Patch { float k; };
 struct Voice { float ph, amp, k; };
 void init(void*, const engines::HitCtx&) {}
 void compile(const int16_t* v, const engines::HitCtx& c, void* p) { static_cast<Patch*>(p)->k = std::exp(-1.0f / (0.001f * (float)(v[0] + 10) * c.sampleRate)); }
+int gDetune = 0;   // the last start()'s NoteEvent::detune (DRIFT's pitch)
 void start(void* v, const void* p, const core::NoteEvent& e, const engines::HitCtx&) {
+    gDetune = e.detune;
     Voice& x = *static_cast<Voice*>(v);
     x.ph = 0; x.amp = (float)e.vel / 127.0f; x.k = static_cast<const Patch*>(p)->k;
 }
@@ -205,6 +209,108 @@ int main() {
         CHECK(std::fabs(h.sendReverb(0) - 0.5f) < 1e-6f);
         h.bind(0, core::unit::Drum, v.engine, v.colour, 4, 2);
         CHECK(h.sendReverb(0) == 0.0f);
+    }
+
+    {   // DRIFT (design L22, #197): at 0 every hit is identical whatever the seed and tick; at full, hits differ within the bounds, and a
+        // seed replays them exactly
+        auto one = [&](int16_t drift, uint32_t seed, core::Tick tick, std::vector<float>& out, int* detune, core::Origin o = core::Origin::Step) {
+            audio::VoicePool pool;
+            pool.init(cap::kVoices);
+            audio::EngineLanes h;
+            h.init(kSr, &pool, nullptr, nullptr);
+            Values v = poly;
+            v.colour[colour::DRIFT] = drift;
+            h.bind(2, &fake::kDesc, v.engine, v.colour, 4, 1);
+            h.setSeed(seed);
+            run(h, 2, 48);   // the lane's clock moves (a live hit draws from it)
+            core::NoteEvent e = hit(2);
+            e.tick = tick;
+            e.origin = o;
+            fake::gDetune = 99;
+            h.start(2, e);
+            *detune = fake::gDetune;
+            out.clear();
+            run(h, 2, 512, &out);
+        };
+        std::vector<float> ref, y;
+        int det = 0;
+        one(0, 1, 0, ref, &det);
+        CHECK(det == 0);
+        bool same = true;
+        for (uint32_t seed : {1u, 7u, 0xdeadbeefu})
+            for (core::Tick t : {0u, 24u, 96u, 12345u}) { one(0, seed, t, y, &det); same = same && y == ref && det == 0; }
+        CHECK(same);   // bit for bit (std::vector ==)
+
+        const float lo = std::pow(10.0f, -colour::kDriftDb / 20.0f) - 1e-4f, hi = std::pow(10.0f, colour::kDriftDb / 20.0f) + 1e-4f;
+        float gMin = 10, gMax = 0;
+        int dMin = 99, dMax = -99;
+        bool inBounds = true, replays = true;
+        for (core::Tick t = 0; t < 32 * 24; t += 24) {
+            one(1000, 7, t, y, &det);
+            const float g = y[300] / ref[300];   // past the ramp: the fake voice is a pure sine, so the sum is scaled by the hit's gain alone
+            inBounds = inBounds && g >= lo && g <= hi && det >= -colour::kDriftCents && det <= colour::kDriftCents;
+            gMin = std::fmin(gMin, g); gMax = std::fmax(gMax, g);
+            dMin = std::min(dMin, det); dMax = std::max(dMax, det);
+            std::vector<float> again;
+            int det2 = 0;
+            one(1000, 7, t, again, &det2);
+            replays = replays && again == y && det2 == det;
+        }
+        CHECK(inBounds);
+        CHECK(replays);
+        CHECK(20.0f * std::log10(gMax / gMin) > 1.0f);   // 32 hits use the range, not one value
+        CHECK(dMax - dMin >= 10);
+        std::vector<float> a, b;
+        one(1000, 7, 0, a, &det);
+        one(1000, 8, 0, b, &det);
+        CHECK(a != b);   // another seed, other dice
+        one(1000, 7, 999, a, &det, core::Origin::Live);   // a live hit: the lane's clock is its tick, not the event's
+        one(1000, 7, 0, b, &det, core::Origin::Live);
+        CHECK(a == b);
+    }
+
+    {   // colour::drift: each offset within its bound, centred, and the bound reached
+        colour::Patch p{};
+        p.drift = 1.0f;
+        double sumDb = 0, sumC = 0, maxDb = 0, maxO = 0;
+        int maxC = 0;
+        bool ok = true;
+        const int n = 100000;
+        for (int k = 0; k < n; ++k) {
+            const colour::Drift d = colour::drift(p, core::rnd(1, 0, (core::Tick)k, core::purpose::DriftLevel), core::rnd(1, 0, (core::Tick)k, core::purpose::DriftPitch),
+                                                       core::rnd(1, 0, (core::Tick)k, core::purpose::DriftTone));
+            const double db = 20.0 * std::log10(d.gain);
+            ok = ok && std::fabs(db) <= colour::kDriftDb + 1e-3 && std::abs(d.cents) <= colour::kDriftCents && std::fabs(d.oct) <= colour::kDriftOct;
+            sumDb += db; sumC += d.cents;
+            maxDb = std::fmax(maxDb, std::fabs(db)); maxC = std::max(maxC, std::abs((int)d.cents)); maxO = std::fmax(maxO, std::fabs(d.oct));
+        }
+        CHECK(ok);
+        CHECK(std::fabs(sumDb / n) < 0.02 && std::fabs(sumC / n) < 0.2);
+        CHECK(maxDb > 1.3 && maxC >= 14 && maxO > 0.22);
+        p.drift = 0.0f;
+        const colour::Drift none = colour::drift(p, 1, 2, 3);
+        CHECK(none.gain == 1.0f && none.cents == 0 && none.oct == 0.0f);
+    }
+
+    {   // DRIFT's tone moves the cutoff only while FILTER runs
+        int16_t v[cap::kColourParams] = {};
+        for (int i = 0; i < colour::kParams; ++i) v[i] = colour::kParamDefs[i].def;
+        auto render = [&](int16_t filter, float oct) {
+            v[colour::FILTER] = filter;
+            colour::Patch p; colour::State s;
+            colour::compile(v, kSr, p);
+            colour::reset(s);
+            colour::Drift d;
+            d.oct = oct;
+            colour::hit(s, p, 1.0f, d);
+            std::vector<float> out(256), l(256), r(256);
+            uint32_t q = 5;
+            for (float& x : out) { q = q * 1664525u + 1013904223u; x = (int32_t)q * (0.5f / 2147483648.0f); }
+            colour::process(s, p, kSr, out.data(), nullptr, l.data(), r.data(), 256);
+            return l;
+        };
+        CHECK(render(-300, 0.2f) != render(-300, 0.0f));
+        CHECK(render(0, 0.2f) == render(0, 0.0f));
     }
 
     std::printf("%d checks, %d failed\n", gChecks, gFail);

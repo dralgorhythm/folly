@@ -101,10 +101,21 @@ static bool feelFive() {
         for (const ProbeHit& h : ring[li]) if ((int64_t)h.tick >= from && (int64_t)h.tick < to) want.push_back(h);
         std::sort(want.begin(), want.end());
         ok(want == pr.in(li, from, to), "lane " + std::to_string(li + 1) + ": the ring is what played (" + std::to_string(want.size()) + " hits)");
+        // a step holds one hit: where two fell nearest one step (a world lane's flam, or a BOTH lane's step and world hit), the first kept stands
+        std::vector<ProbeHit> kept;
+        std::vector<int64_t> slots;
+        for (const ProbeHit& h : ring[li]) {
+            if ((int64_t)h.tick < from || (int64_t)h.tick >= to) continue;
+            const int64_t slot = ((int64_t)h.tick + half) / cap::kTicksPerStep;
+            if (std::find(slots.begin(), slots.end(), slot) != slots.end()) continue;
+            slots.push_back(slot);
+            kept.push_back(h);
+        }
+        std::sort(kept.begin(), kept.end());
         const std::vector<ProbeHit> next1 = pr.in(li, to, to + pass, pass), next2 = pr.in(li, to + pass, to + 2 * pass, 2 * pass);
-        ok(next1 == want, "feel 5, lane " + std::to_string(li + 1) + ": the pass after PRINT is the ring's window (" + std::to_string(next1.size()) + " vs " +
-                              std::to_string(want.size()) + " hits)");
-        ok(next2 == want, "lane " + std::to_string(li + 1) + ": and so is the pass after that");
+        ok(next1 == kept, "feel 5, lane " + std::to_string(li + 1) + ": the pass after PRINT is the ring's window (" + std::to_string(next1.size()) + " vs " +
+                              std::to_string(kept.size()) + " hits)");
+        ok(next2 == kept, "lane " + std::to_string(li + 1) + ": and so is the pass after that");
         const LaneHead& h = r.pj->grounds[0].lanes[li];
         if (want.empty()) {   // nothing played here: nothing printed, the lane as it was
             ok(memcmp(&h, &ground0.lanes[li], sizeof(h)) == 0, "lane " + std::to_string(li + 1) + ": nothing played, the lane is untouched");
