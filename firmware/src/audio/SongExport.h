@@ -7,7 +7,7 @@
 #include "app/Model.h"
 #include "app/SampleLib.h"
 #include "app/roles/Exporter.h"
-#include "app/Ui.h"
+#include "app/Transport.h"
 #include "audio/Instrument.h"
 
 // A song to files: one WAV, a WAV for each lane that plays, or a MIDI file. No HAL in here, and no card: the files go through ExportFiles. It runs in slices from the main
@@ -57,7 +57,7 @@ class SongExport {
 
     int kind_ = 0, song_ = 0, lane_ = -1, stem_ = 0, stems_ = 0;
     uint8_t lanes_[app::kLanes] = {};
-    uint8_t savedLoop_ = 0, savedPat_ = 0, savedSong_ = 0, savedRow_ = 0, savedRep_ = 0;
+    uint8_t savedPat_ = 0, savedSong_ = 0, savedRow_ = 0, savedRep_ = 0;
     int8_t savedNext_ = -1;
     bool savedDegrade_ = true, drain_ = false;
     uint32_t drained_ = 0;
