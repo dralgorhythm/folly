@@ -16,6 +16,7 @@ void FxSection::init(float sr) {
     reverb_.prepare(sr);
     chorus_.prepare(sr);
     duck_.prepare(sr);
+    punch_.prepare(sr);
     comp_.prepare(sr);
     for (int a = 0; a < cap::kAmpSlots; ++a) { amp_[a].prepare(sr); partOf_[a] = lastOf_[a] = -1; }
     ampWaiting_ = false;
@@ -284,6 +285,9 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
         else if ((quiet_[e] += n) > need) { sleeping_[e] = true; quiet_[e] = 0; }
         if (cyc_) cycles_->eff[e] += cyc_() - tE;
     }
+    const uint32_t tP = cyc_ ? cyc_() : 0;
+    punch_.process(outL, outR, n);
+    if (cyc_) cycles_->punch += cyc_() - tP;
     const uint32_t tC = cyc_ ? cyc_() : 0;
     comp_.process(outL, outR, n);
     if (cyc_) cycles_->comp += cyc_() - tC;
@@ -296,6 +300,7 @@ void FxSection::clear() {
     chorus_.reset();
     comp_.reset();
     duck_.reset();
+    punch_.reset();
     for (int k = 0; k < cap::kAmpSlots; ++k) amp_[k].reset();
     for (int p = 0; p < kSounds; ++p)
         for (int e = 0; e < EFFECTS; ++e) send_[p][e].snap(send_[p][e].tgt);

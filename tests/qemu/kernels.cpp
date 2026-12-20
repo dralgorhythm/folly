@@ -27,6 +27,7 @@
 #include "fx/FxDelay.h"
 #include "fx/FxReverb.h"
 #include "fx/Duck.h"
+#include "fx/FxPunch.h"
 #include "lean/LeanPart.h"
 #include "engines/Metal.h"
 #include "engines/Modal.h"
@@ -53,6 +54,7 @@ fx::FxDelay delay;
 fx::FxChorus chorus;
 fx::FxComp comp;
 fx::Duck duck;
+fx::FxPunch punch;
 fx::FxAmp amp;
 audio::SharedTables tables;
 lean::Part synth;
@@ -355,6 +357,8 @@ const Kernel kKernels[] = {
     // DUCK: the envelope with a start in every block (its dearest case) and one ducked fader (each ducked part costs that loop again)
     {"fx.duck", [] { duck.prepare(kRate); },
      [] { duck.hit(3); duck.render(outL, 0, kBlock); duck.endCall(); for (int i = 0; i < kBlock; ++i) outR[i] += inL[i] * (1.0f - 0.8f * outL[i]); }},
+    {"fx.punch", [] { punch.prepare(kRate); punch.set(-600, 300); punch.reset(); },   /* PUNCH, a low pass half way down: the filter's steady cost */
+     [] { punch.process(outL, outR, kBlock); }},
     {"fx.delay", [] { delay.prepare(kRate); delay.set(375, 0.45f, 5000, 0.5f, 0.2f, 120, 0.5f); },
      [] { delay.process(inL, inR, outL, outR, kBlock); }},
     {"fx.chorus", [] { chorus.prepare(kRate); chorus.set(0.6f, 0.5f, 8, 0.2f, 1, 8000, 100, 0.5f); },

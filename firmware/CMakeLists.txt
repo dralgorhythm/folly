@@ -137,11 +137,13 @@ target_include_directories(dboy_cathode.elf PRIVATE
     ${PLAT}/FatFs/Target)
 
 option(DBOY_SEQ_CYCLES "Time the sequencer's sections per block (board sessions; costs ~7% of the sequencer, so off in a release)" OFF)
+option(DBOY_PLATE_PREFETCH "PLATE reverb: hint every cache line a block reads before the loop (#361; staged for a board A/B, output unchanged)" OFF)
 option(DBOY_SESSION_K3B "Board K3B build: starts on 'K3 done' (link with the K3B itcm_functions.ld in the build dir)" OFF)
 target_compile_definitions(dboy_cathode.elf PRIVATE
     USE_HAL_DRIVER STM32H723xx $<$<CONFIG:Debug>:DEBUG>
     DBOY_SEQ_CYCLES=$<BOOL:${DBOY_SEQ_CYCLES}>   # the sequencer's per-block split (app/Sequencer.h): board-session builds only (K3 on)
     DBOY_SESSION_K3B=$<BOOL:${DBOY_SESSION_K3B}>   # board K3B: follows K3 on the card (board/Session.cpp)
+    DBOY_PLATE_PREFETCH=$<BOOL:${DBOY_PLATE_PREFETCH}>   # fx/FxPlate.cpp prefetch hints (#361)
     # Plaits keeps its RNG state in a thread_local. Bare metal has no thread pointer (__aeabi_read_tp), and
     # the RNG is only touched from the single audio context after init, so a plain static is equivalent.
     thread_local=
