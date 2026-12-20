@@ -138,25 +138,29 @@ void aftershockPrepare() {
     worlds::start(world, &worlds::aftershock::kDesc, 7, worlds::aftershock::kPreset[worlds::aftershock::kSeismic].knobs);
     for (worldTick = 0; worldTick < 8 * core::kTicksPerBar;) aftershockTick();   // settle
 }
-// Sandpile's worst tick: a release's plan, counted on a copy, then its first hit. The pile is primed at 3 with one
-// grain dammed on the centre (a 120-cell avalanche, the largest a single grain can start on 8 x 8); every run
-// restores that slot and ticks the window's first tick.
+// Sandpile's release, worst tick: a full pour on the centre of a square primed at 3 drops its last grain one step
+// before the window, so the 120-cell avalanche (the largest a single grain starts on 8 x 8) is counted ahead in the
+// fewest ticks; the run ticks from that grain to the downbeat (the plan, kPlanWaves a tick, then its nine hits) and
+// restores the slot to go round again. The row is the worst of those ticks.
 worlds::Slot sandpileHeld;
+core::Tick sandpileFrom, sandpileTo;
 void sandpilePrepare() {
     uint8_t k[cap::kWorldKnobs];
     for (int i = 0; i < cap::kWorldKnobs; ++i) k[i] = worlds::sandpile::kPreset[worlds::sandpile::kFill].knobs[i];
-    k[worlds::sandpile::kPour] = 0;
+    k[worlds::sandpile::kPour] = 127;   // a grain every step
+    k[worlds::sandpile::kSite] = 0;     // on the centre
     worlds::start(world, &worlds::sandpile::kDesc, 7, k);
     auto& st = *reinterpret_cast<worlds::sandpile::State*>(world.state);
-    for (uint8_t& c : st.cell) c = 3;
-    st.cell[(worlds::sandpile::kSide / 2) * worlds::sandpile::kSide + worlds::sandpile::kSide / 2] = 4;
-    const core::Tick window = worlds::sandpile::holdBars(k[worlds::sandpile::kHold]) * core::kTicksPerBar - core::kTicksPerBeat;
-    for (worldTick = 0; worldTick < window; ++worldTick) worlds::tick(world, worldTick, worldHits, cap::kWorldChannels);
+    for (uint32_t& row : st.row) row = 0x33333333u;
+    st.acc = 2 << 8;   // two grains owed: the first step drops one for sure
+    sandpileTo = worlds::sandpile::holdBars(k[worlds::sandpile::kHold]) * core::kTicksPerBar;
+    sandpileFrom = sandpileTo - core::kTicksPerBeat - cap::kTicksPerStep;   // the last step the pour drops on
+    worldTick = sandpileFrom;
     sandpileHeld = world;
 }
 void sandpileRelease() {
-    world = sandpileHeld;
-    worlds::tick(world, worldTick, worldHits, cap::kWorldChannels);
+    if (worldTick == sandpileTo) { world = sandpileHeld; worldTick = sandpileFrom; }
+    worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels);
 }
 // one engine lane (C3): one compiled preset, one voice, rendered in segments of at most 16 samples as the host does, re-struck every
 // eighth block so the count covers start() and a sounding hit, never an idle voice
@@ -324,7 +328,7 @@ const Kernel kKernels[] = {
     {"world.aftershock", aftershockPrepare, aftershockTick},
     {"world.sandpile", [] { worldPrepare(&worlds::sandpile::kDesc, worlds::sandpile::kPreset[worlds::sandpile::kScree].knobs); },
      [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
-    {"world.sandpile.release", sandpilePrepare, sandpileRelease},
+    {"world.sandpile.release", sandpilePrepare, sandpileRelease, kRuns, true},
     {"seq.block", seqPrepare, [] { seq->process(kBlock, 0); }, kSeqRuns},
     {"seq.step", seqPrepare, [] { seq->process(kBlock, 0); }, kSeqRuns, true},
     {"seq.step.fill", seqFillPrepare, [] { seq->process(kBlock, 0); }, kSeqFillRuns, true},
