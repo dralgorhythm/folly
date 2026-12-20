@@ -38,9 +38,9 @@ struct View {
 const std::vector<View>& views() {
     static const std::vector<View> v = {
         {"PLAY playhead", [](Rig&) {}, nullptr},
-        {"STEP playhead", [](Rig& r) { r.key(Key::StepK); }, nullptr},
-        {"tracker playhead", [](Rig& r) { for (int i = 0; i < 3; ++i) r.key(Key::StepK); }, nullptr},
-        {"FILTER turn", [](Rig& r) { r.key(Key::Flt1); }, [](Rig& r, int f) { r.ui->turn(0, (f / 8) % 2 ? -1 : 1); }},
+        {"STEP playhead", [](Rig& r) { r.stepNext(); }, nullptr},
+        {"tracker playhead", [](Rig& r) { for (int i = 0; i < 3; ++i) r.stepNext(); }, nullptr},
+        {"FILTER turn", [](Rig& r) { r.soundPage(PG_FLT1); }, [](Rig& r, int f) { r.ui->turn(0, (f / 8) % 2 ? -1 : 1); }},
     };
     return v;
 }

@@ -72,8 +72,11 @@ static const char* const kPageKeys[PG_COUNT] = {"OSC1", "OSC2", "SUB", "FLT1", "
 const PageDef& pageDef(int page) { return kPages[page]; }
 const char* pageKey(int page) { return kPageKeys[page]; }
 
-double cutHz(int v) { return 30.0 * pow(16000.0 / 30.0, v / 127.0); }
-double envMs(int v) { return 2.0 + pow(v / 127.0, 2.2) * 2500.0; }
+// A knob's 128 values come from a table (the same doubles: tools/gen_param_curves.py); anything else from the formula
+#include "app/ParamCurves.inc"
+double cutHz(int v) { return (unsigned)v < 128u ? kCutHz[v] : 30.0 * pow(16000.0 / 30.0, v / 127.0); }
+double envMs(int v) { return (unsigned)v < 128u ? kEnvMs[v] : 2.0 + pow(v / 127.0, 2.2) * 2500.0; }
+double semitones(int k) { return k >= -72 && k <= 72 ? kSemitones[k + 72] : pow(2.0, k / 12.0); }
 
 void fmtHz(Text& out, double h) {
     if (h >= 1000) out.fixed(h / 1000, h >= 10000 ? 0 : 1).ch('k');

@@ -90,7 +90,7 @@ bool makeHit(const sounds::Pages* smp, const Lock* locks, int nLocks, int semis,
     h.autoLoop = (uint8_t)(mode == 2 ? lp[LP_AUTO] : 0);
     h.search = (uint8_t)lp[LP_SEARCH];
     h.fadeKey = loopFadeKey(lp);
-    h.step = pow(2.0, (sm[4] + sm[5] / 100.0 + semis) / 12.0) * it.rate / sr;
+    h.step = (sm[5] == 0 ? semitones(sm[4] + semis) : pow(2.0, (sm[4] + sm[5] / 100.0 + semis) / 12.0)) * it.rate / sr;   // (the same double: no FINE)
     h.mode = (uint8_t)(sm[3] < 0 ? 0 : sm[3] > 2 ? 2 : sm[3]);
     h.reverse = sm[6] == 1;
     // the envelope, in the mockup's units (2 ms .. 2.5 s); decay and release are time constants (setTargetAtTime: tau = time / 3)

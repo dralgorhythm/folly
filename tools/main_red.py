@@ -120,7 +120,8 @@ def main(argv):
     names = "\n".join(f"- {c[:7]} {git('log', '-1', '--format=%s', c)}" for c in found) or "- none found (a runner image change?)"
     issue(f"Main's CI failed in the {', '.join(sorted(tiers)) or 'unknown'} tier(s) at {head[:7]}: {url}\n\n"
           f"Commits since the last green main ({(green or 'none')[:7]}) that changed those tiers' inputs:\n{names}\n\n"
-          "Merges wait until a fix lands (`tools/merge_pr.py N --fix`) or main is green again.")
+          "Owner: the integrator thread fixes it in ONE PR merged with `tools/merge_pr.py N --fix` (or names another owner here). "
+          "Other PRs don't carry a copy of the fix: they wait, then merge once a main run is green.")
 
 
 if __name__ == "__main__":

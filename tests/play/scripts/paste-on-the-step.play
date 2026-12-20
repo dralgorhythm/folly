@@ -26,7 +26,7 @@ bars 4
 3.1.0 key Up tap
 3.1.0 key Up tap
 3.1.0 key Up tap
-3.2.0 key Flt1 tap          # its sound's FILTER 1
+3.2.0 key Flt2 tap          # its sound's FILTER 1 (BODY's first face)
 3.2.0 turn 1 6              # the cutoff: one store into the sound's base table, while the sequencer plays
 3.3.0 turn 1 -3
 4.1.0 shot end

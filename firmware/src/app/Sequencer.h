@@ -65,6 +65,11 @@ class Sequencer {
     void reseed(uint32_t seed = kSeed) { seed_ = seed; }
     int pending() const { return count_; }
     int landingsWaiting() const { return landings_.waiting(); }   // taken from Transport::landings, not landed yet
+    // The main loop (P11 #235): the sound locks the next step's notes on lane `li` will carry (what step() puts in NoteStart::locks), so their
+    // patch can be built before the step plays. 0 when that step plays no locked note there (or the lane is a sampler's: nothing to build).
+    // Reads the transport the interrupt moves: a step that has just gone by gives the wrong locks, which the caller's check of the note's own
+    // locks turns into a build in the interrupt, as without it.
+    int locksAhead(int li, Lock* out) const;
     // The probe trace (core/Probe.h): each candidate hit ends as one Hit or one Silenced with its reason. Null: no trace (the board's default).
     void setProbe(core::ProbeSink sink, void* ctx) { probe_ = sink; probeCtx_ = ctx; }
 
