@@ -146,9 +146,16 @@ void Ui::cells(Cell out[8]) const {   // (as the model is now: the caller settle
 bool Ui::worldView(worlds::SlotView& out, int& slot, uint8_t& channel) const {
     slot = worldMode_.slot();
     channel = worldMode_.laneTaps() ? lane().channel : worlds::kNoChannel;
-    const AudioHold hold(engine_);   // the slot is the audio interrupt's: 128 bytes, copied whole
-    return status_.worldView(slot, out);
+    bool ok;
+    {
+        const AudioHold hold(engine_);   // the slot is the audio interrupt's: 128 bytes, copied whole and nothing more
+        ok = status_.worldView(slot, out);
+    }
+    if (ok) worlds::settle(out);
+    return ok;
 }
+
+const WorldSetup& Ui::worldSetup(int slot) const { return pattern().worlds[slot < 0 ? 0 : slot < cap::kWorldSlots ? slot : cap::kWorldSlots - 1]; }
 
 void Ui::frame(UiFrameState& f) const {
     f.tp.playing = tp_.playing;

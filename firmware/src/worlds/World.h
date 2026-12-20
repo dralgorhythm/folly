@@ -84,6 +84,7 @@ struct WorldKnob { const char* name; uint8_t def; };   // frozen; a knob's Param
 struct WorldRect { int16_t x, y, w, h; };              // C2's rect; C4 aliases it when views land
 
 // What a world's scene face draws from (U04, additive to C2): copies the host published once a frame, never live state.
+// Append-only from here: a field is added at the end, never moved, retyped or removed.
 struct FaceIn {
     const void*    st;                        // the state copy
     const uint8_t* knobs;                     // kKnobs, as the world ticks them
@@ -106,8 +107,11 @@ struct WorldDesc {
     // Called by the host on a bar line (PLAY, a type change, a Ground landing). Knobs as tick() gets them.
     void (*reset)(void* st, uint32_t seed, const uint8_t* knobs);
     void (*tick )(void* st, const WorldIn&, WorldOut&);                            // audio interrupt
-    void (*draw )(const void* st, gfx::Canvas&, WorldRect area, uint32_t accent);   // main loop, on a copy; may be null
-    // The WORLD page's scene (U04): drawn over the world's backdrop, within its screen budget. Null: the page draws `draw` instead.
+    // Two drawings, two jobs (main loop, on a copy; either may be null):
+    //   draw: the small face, laid out in any `area` it is given: a lane-grid cell, the WORLD page's fallback, the kernel goldens.
+    //   face: the WORLD page's scene, over the world's backdrop and within its LEDGER Screens row. Laid out in page pixels like the
+    //         backdrop it sits on: `area` is the full page today and the scene ignores it. Null: the page draws `draw` instead.
+    void (*draw )(const void* st, gfx::Canvas&, WorldRect area, uint32_t accent);
     void (*face )(const FaceIn&, gfx::Canvas&, WorldRect area);
 };
 
