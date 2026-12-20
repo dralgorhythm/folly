@@ -186,7 +186,13 @@ struct HitRecorder : app::NoteSink {
     std::string probeLog;        // a probe's calls, every field but a handle, one line each: what the race harness's linearisability check compares
     uint32_t probeBlock = 0;     // the probe's block, counted from its first: each line of probeLog starts with it
 
+    std::vector<core::ProbeEvent> lands;   // the landings (core/Landing.h) as the sequencer's probe reports them: their tick is pinned too
+
     void problem(const std::string& p) { if (problems.size() < 32) problems.push_back(p); }
+    static void onProbe(void* ctx, const core::ProbeEvent& e) {
+        HitRecorder& r = *(HitRecorder*)ctx;
+        if (e.kind == core::ProbeKind::Landing && !r.probing) r.lands.push_back(e);
+    }
     int32_t noteOn(const app::NoteStart& n, int offset) override {
         if (offset < 0 || offset >= kBlock) problem("note offset " + std::to_string(offset) + " outside the block");
         if (n.lane >= app::kLanes) problem("note on lane " + std::to_string(n.lane));
@@ -272,6 +278,7 @@ struct Runner {
         ui = new app::Ui(*pj, tp, *lib, sv);
         seq = new app::Sequencer(*pj, tp, rec);
         seq->setSampleRate(kRate);
+        seq->setProbe(&HitRecorder::onProbe, &rec);
     }
     ~Runner() { delete seq; delete ui; delete lib; delete pj; }
 
@@ -338,6 +345,11 @@ struct Runner {
         snprintf(line, sizeof line, "hits %zu\n", rec.hits.size());
         o += line;
         for (const Hit& h : rec.hits) { snprintf(line, sizeof line, "%u %u %u %u\n", h.tick, h.lane, h.vel, h.rank); o += line; }
+        if (!rec.lands.empty()) {   // (tick kind lane value): a change lands on its step line, exactly
+            snprintf(line, sizeof line, "lands %zu\n", rec.lands.size());
+            o += line;
+            for (const core::ProbeEvent& e : rec.lands) { snprintf(line, sizeof line, "%u %u %u %u\n", (unsigned)e.tick, e.a, e.b, e.c); o += line; }
+        }
         for (const auto& [name, h] : shots) { snprintf(line, sizeof line, "shot %s %016llx\n", name.c_str(), (unsigned long long)h); o += line; }
         for (const std::string& e : errors) o += "error " + e + "\n";
         for (const std::string& p : rec.problems) o += "problem " + p + "\n";

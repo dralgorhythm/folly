@@ -133,14 +133,17 @@ void Sequencer::deliver(uint64_t end) {
 
 void Sequencer::process(int frames, uint32_t nowMs) {
     const uint64_t end = clock_ + (uint64_t)frames;
+    landings_.take(tp_.landings);   // (a change posted in this block can land on a step in it)
     if (running_ && tp_.playGen != gen_) {   // STOP and PLAY again between two blocks: the old run ends here
         dropStarts();
         running_ = false;
         ending_ = false;
+        land(0, 0, true);   // what waited for this run's bar line lands now, before the new run
     }
     if (!tp_.playing) {
         tp_.extSteps = 0;   // (a clock's steps are for this run)
         if (running_) { dropStarts(); running_ = false; ending_ = false; tp_.shownStep = -1; }
+        land(0, 0, true);   // stopped: nothing waits for a bar line that will not come
         deliver(end);
         clock_ = end;
         return;
@@ -194,6 +197,7 @@ void Sequencer::step(uint32_t nowMs) {
     const core::Tick tick = core::tickOf((uint32_t)tp_.gstep, 0);
     const core::TickPos at = posOf(tick);
     const int ps = tp_.pstep;
+    land(tick, (uint32_t)ps, false);   // before the step is read: a change on this line plays from it
     tp_.shownStep = (int16_t)ps;
     const int pat = tp_.pat;
     const bool fill = tp_.fill != 0;
@@ -286,6 +290,13 @@ void Sequencer::step(uint32_t nowMs) {
     }
     tp_.pstep = (uint16_t)(ps + 1);
     if (tp_.pstep >= groundLen() && !patternEnd()) ending_ = true;   // a song that stops: let the last step sound, then stop
+}
+
+void Sequencer::land(core::Tick t, uint32_t place, bool all) {
+    if (!landings_.waiting()) return;
+    landings_.land(place, all, [&](const core::Landing& l) {
+        if (applyLanding(pj_, tp_, l)) probe(ProbeKind::Landing, t, (int)l.kind, l.a, l.v & 0xff);
+    });
 }
 
 void Sequencer::pushFxLocks(int li, int part, const Lock* locks, int n) {
