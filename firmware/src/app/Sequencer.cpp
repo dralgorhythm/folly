@@ -19,7 +19,9 @@ uint32_t Sequencer::draw(int li, uint8_t purpose, uint32_t k) const {
     return core::nth(core::rnd(runSeed_, (uint8_t)li, core::tickOf((uint32_t)tp_.gstep, 0), purpose), k);
 }
 
-static uint64_t down(double s) { return s > 0 ? (uint64_t)s : 0; }
+// (a sample count is far under 2^32 for the first 27 hours of a run: that conversion is one instruction on the M7, where the 64-bit one is
+// a library call. The same number either way.)
+static uint64_t down(double s) { return s > 0 ? (s < 4294967296.0 ? (uint64_t)(uint32_t)s : (uint64_t)s) : 0; }
 
 uint64_t Sequencer::timeOf(const Ev& e) const {
     const double s = ticks_.sampleOf(e.pos);
@@ -37,25 +39,39 @@ uint64_t Sequencer::timeOf(const Ev& e) const {
     return at < e.minAt ? e.minAt : at;
 }
 
+void Sequencer::sink(int i, uint8_t slot) {
+    for (;;) {
+        int c = 2 * i + 1;
+        if (c >= count_) break;
+        if (c + 1 < count_ && before(heap_[c + 1], heap_[c])) ++c;
+        if (!before(heap_[c], slot)) break;
+        heap_[i] = heap_[c];
+        i = c;
+    }
+    heap_[i] = slot;
+}
+
 void Sequencer::retime(core::TickPos from) {
     ++clockGen_;   // (every new anchor comes through here, so the worlds' due times follow it)
     bool moved = false;
-    for (int i = 0; i < count_; ++i)
-        if (q_[i].pos >= from) { q_[i].at = timeOf(q_[i]); moved = true; }
-    if (!moved) return;
-    for (int i = count_ / 2 - 1; i >= 0; --i) {   // heapify (seq is kept, so equal times keep their order)
-        const Ev e = q_[i];
-        int j = i;
-        for (;;) {
-            int c = 2 * j + 1;
-            if (c >= count_) break;
-            if (c + 1 < count_ && before(q_[c + 1], q_[c])) ++c;
-            if (!before(q_[c], e)) break;
-            q_[j] = q_[c];
-            j = c;
-        }
-        q_[j] = e;
+    for (int i = 0; i < count_; ++i) {
+        Ev& e = ev_[heap_[i]];
+        if (e.pos >= from) { e.at = timeOf(e); moved = true; }
     }
+    if (!moved) return;
+    for (int i = count_ / 2 - 1; i >= 0; --i) sink(i, heap_[i]);   // heapify (seq is kept, so equal times keep their order)
+}
+
+void Sequencer::enter(uint8_t slot) {
+    ev_[slot].seq = seq_++;
+    int i = count_++;
+    while (i > 0) {   // sift up
+        const int p = (i - 1) / 2;
+        if (!before(slot, heap_[p])) break;
+        heap_[i] = heap_[p];
+        i = p;
+    }
+    heap_[i] = slot;
 }
 
 void Sequencer::push(const Ev& in) {
@@ -66,39 +82,28 @@ void Sequencer::push(const Ev& in) {
         if (in.fx == 0 && in.start) probe(ProbeKind::Silenced, in.note.tick, in.note.lane, kStepOrigin, (int)Why::QueueFull);
         return;
     }
-    Ev e = in;
-    e.seq = seq_++;
-    int i = count_++;
-    while (i > 0) {   // sift up
-        const int p = (i - 1) / 2;
-        if (!before(e, q_[p])) break;
-        q_[i] = q_[p];
-        i = p;
-    }
-    q_[i] = e;
+    const uint8_t slot = take();
+    ev_[slot] = in;
+    enter(slot);
 }
 
-void Sequencer::pop() {
-    const Ev last = q_[--count_];
-    int i = 0;
-    for (;;) {   // sift the last element down from the root
-        int c = 2 * i + 1;
-        if (c >= count_) break;
-        if (c + 1 < count_ && before(q_[c + 1], q_[c])) ++c;
-        if (!before(q_[c], last)) break;
-        q_[i] = q_[c];
-        i = c;
-    }
-    if (count_ > 0) q_[i] = last;
+uint8_t Sequencer::pop() {
+    const uint8_t first = heap_[0], last = heap_[--count_];
+    if (count_ > 0) sink(0, last);   // the last one, sifted down from the root
+    return first;
 }
 
 void Sequencer::dropStarts() {
     // STOP: notes not yet started are dropped; the ends of the ones sounding still come at their time, so every gate completes
+    uint8_t keep[kQueue];
     int n = 0;
-    for (int i = 0; i < count_; ++i)
-        if (!q_[i].start && q_[i].fx == 0) { q_[n] = q_[i]; q_[n++].rule = Fixed; }   // (the effects locks go with it: below)
+    for (int i = 0; i < count_; ++i) {
+        const uint8_t slot = heap_[i];
+        if (!ev_[slot].start && ev_[slot].fx == 0) { ev_[slot].rule = Fixed; keep[n++] = slot; }   // (the effects locks go with it: below)
+        else give(slot);
+    }
     count_ = 0;
-    for (int i = 0; i < n; ++i) { const Ev e = q_[i]; push(e); }   // rebuild the heap (seq order is kept: push renumbers in order)
+    for (int i = 0; i < n; ++i) enter(keep[i]);   // rebuild the heap (renumbered in the order they lay in it, as ever)
     sink_.fxReleaseAll();
     for (int li = 0; li < kLanes; ++li)
         if (sliceMode(li) == SLICE_SYNC) sink_.sliceCut(laneSound(li), li);
@@ -106,9 +111,9 @@ void Sequencer::dropStarts() {
 
 void Sequencer::deliver(uint64_t end) {
     // everything due in this block, in time order (a start that is due now may queue an end that is also due now)
-    while (count_ > 0 && q_[0].at < end) {
-        const Ev e = q_[0];
-        pop();
+    while (count_ > 0 && top().at < end) {
+        const uint8_t slot = pop();
+        Ev& e = ev_[slot];   // (nothing takes a slot until this one is given back or entered again, so it stays whole)
         const int off = e.at > clock_ ? (int)(e.at - clock_) : 0;
         if (e.fx == 1) {
             sink_.fxSet(e.note.lane, e.note.part, e.note.locks, e.note.nLocks, e.token, off);
@@ -117,34 +122,38 @@ void Sequencer::deliver(uint64_t end) {
         } else if (e.start) {
             if (e.ghost) ghost_[e.note.lane] |= 1ull << (e.ghost - 1);
             const int32_t h = sink_.noteOn(e.note, off);
-            if (h >= 0) {
-                Ev o = e;
-                o.start = false;
-                o.handle = h;
-                o.from = e.pos;
-                o.pos = e.pos + e.gate;
-                o.rule = After;
-                o.base = e.at;
-                o.lag = 0;
-                o.at = timeOf(o);
-                push(o);
+            if (h >= 0) {   // the start becomes its own end, in the same slot
+                e.start = false;
+                e.handle = h;
+                e.from = e.pos;
+                e.pos = e.pos + e.gate;
+                e.rule = After;
+                e.base = e.at;
+                e.lag = 0;
+                e.at = timeOf(e);
+                enter(slot);
+                continue;
             }
         } else {
             sink_.noteOff(e.note.part, e.handle, off);
         }
+        give(slot);
     }
 }
 
 void Sequencer::process(int frames, uint32_t nowMs) {
     const uint64_t end = clock_ + (uint64_t)frames;
+    landings_.take(tp_.landings);   // (a change posted in this block can land on a step in it)
     if (running_ && tp_.playGen != gen_) {   // STOP and PLAY again between two blocks: the old run ends here
         dropStarts();
         running_ = false;
         ending_ = false;
+        land(0, 0, true);   // what waited for this run's bar line lands now, before the new run
     }
     if (!tp_.playing) {
         tp_.extSteps = 0;   // (a clock's steps are for this run)
         if (running_) { dropStarts(); running_ = false; ending_ = false; tp_.shownStep = -1; }
+        land(0, 0, true);   // stopped: nothing waits for a bar line that will not come
         deliver(end);
         clock_ = end;
         return;
@@ -177,7 +186,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
                 tp_.songEnds = tp_.songEnds + 1;
                 running_ = false;   // not a STOP: what is queued (a strum's last notes) still plays, where it was placed
                 ending_ = false;
-                for (int i = 0; i < count_; ++i) q_[i].rule = Fixed;
+                for (int i = 0; i < count_; ++i) ev_[heap_[i]].rule = Fixed;
             }
             break;
         }
@@ -192,7 +201,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         if (at >= (double)end) break;
         step(nowMs);
     }
-    runWorlds(end, nowMs, tp_.gstep != stepBefore);
+    if (tp_.gstep >= 0 && (uint32_t)tp_.gstep >= worldStep_) runWorlds(end, nowMs, tp_.gstep != stepBefore);
     deliver(end);
     clock_ = end;
 }
@@ -202,9 +211,13 @@ void Sequencer::step(uint32_t nowMs) {
     const core::Tick tick = core::tickOf((uint32_t)tp_.gstep, 0);
     const core::TickPos at = posOf(tick);
     const int ps = tp_.pstep;
+    land(tick, (uint32_t)ps, false);   // before the step is read: a change on this line plays from it
     tp_.shownStep = (int16_t)ps;
     const int pat = tp_.pat;
     const bool fill = tp_.fill != 0;
+    uint32_t heard = 0;   // the lanes some slot hears this step (most steps: none, and no lane pays for hear())
+    static_assert(kLanes <= 32, "heard is a lane mask");
+    for (int s = 0; s < cap::kWorldSlots; ++s) if (ground().worlds[s].hear < kLanes) heard |= 1u << ground().worlds[s].hear;
     for (int li = 0; li < kLanes; ++li) {
         const int len = laneLen(li);
         const int mode = sliceMode(li);
@@ -222,7 +235,9 @@ void Sequencer::step(uint32_t nowMs) {
         if (h.source == SRC_WORLD && h.combine != COMB_BOTH) continue;   // its steps only gate the world's hits (tapHit)
         if (syncing) { syncLane(li, nowMs, i); continue; }
         if (!stepPlays(li, i, fill)) continue;
-        const StepRead st = stepRead(li, i);
+        Lock all[kLocksPerStep];
+        int nAll = 0;
+        const StepRead st = stepRead(li, i, all, &nAll);
         if (st.prob < 100 && !chance(li, core::purpose::Probability, 0, st.prob, 100)) {
             probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Probability);
             continue;
@@ -230,7 +245,9 @@ void Sequencer::step(uint32_t nowMs) {
         int slice = -1;
         uint8_t sliceRev = 0;
         if (sliced) {   // a step plays the slice of its place in the lane, the one it locks, or (RANDOM) any
-            const SliceMap* m = findSlices(pj_, stepLockValue(li, i, lockKey(PG_SMP, 0), laneSample(li)));
+            int sample = laneSample(li);   // (or the one the step locks)
+            for (int k = 0; k < nAll; ++k) if (all[k].key == lockKey(PG_SMP, 0)) { sample = all[k].value; break; }
+            const SliceMap* m = findSlices(pj_, sample);
             if (m) {
                 slice = pickSlice(*m, li, i, i, 0, sliceRev);
                 if (m->s[slice].flags & SLICE_MUTED) { probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Muted); continue; }
@@ -242,7 +259,7 @@ void Sequencer::step(uint32_t nowMs) {
         const int base = (smp ? 0 : laneRoot(li)) + st.note;   // a sampler lane reads the note as a pitch offset in semitones
         int notes[kMaxChordNotes];
         const int nn = chordNotes(base, clampi(st.chord, 0, kChordCount - 1), st.inv, st.spread, notes);
-        hear(li, tick, st.vel, 0, 0, kFromSteps);   // (a slot that follows this lane hears the step once, on its tick)
+        if (heard >> li & 1) hear(li, tick, st.vel, 0, 0, kFromSteps);   // (a slot that follows this lane hears the step once, on its tick)
         const float vel01 = (float)(st.vel * laneLevel(li) / 127.0);
         probe(ProbeKind::Hit, tick, li, kStepOrigin, clampi((int)(vel01 * 127.0f + 0.5f), 1, 127));
         Ev e;
@@ -266,8 +283,7 @@ void Sequencer::step(uint32_t nowMs) {
         // the sound locks go with each note; the effects locks (sends, amp) are the step's own: set at its start, let go at its end
         Lock fxl[kLocksPerStep];
         int nf = 0, ns = 0;
-        Lock all[kLocksPerStep];
-        for (int k = 0, n = stepLocks(li, i, all); k < n; ++k) {
+        for (int k = 0; k < nAll; ++k) {
             const Lock& lk = all[k];
             if (lockIsFx(lk.key)) fxl[nf++] = lk;
             else e.note.locks[ns++] = lk;
@@ -300,6 +316,12 @@ void Sequencer::step(uint32_t nowMs) {
     }
     tp_.pstep = (uint16_t)(ps + 1);
     if (tp_.pstep >= groundLen() && !patternEnd()) ending_ = true;   // a song that stops: let the last step sound, then stop
+}
+
+void Sequencer::landDue(core::Tick t, uint32_t place, bool all) {
+    landings_.land(place, all, [&](const core::Landing& l) {
+        if (applyLanding(pj_, tp_, l)) probe(ProbeKind::Landing, t, (int)l.kind, l.a, l.v & 0xff);
+    });
 }
 
 void Sequencer::pushFxLocks(int li, int part, const Lock* locks, int n) {
@@ -444,6 +466,7 @@ void Sequencer::startWorlds() {
     const core::Tick at = core::tickOf((uint32_t)(tp_.gstep + 1), 0);
     for (int s = 0; s < cap::kWorldSlots; ++s) startWorld(s, gi, at);
     setLeads(gi);
+    nextWorldStep();
     memset(heard_, 0, sizeof(heard_));
     memset(ghost_, 0, sizeof(ghost_));
 }
@@ -477,8 +500,8 @@ void Sequencer::setLeads(int gi) {
 // A transport tick is due once its step has been read (so the lane state it meets is that step's) and it falls before the end of the block.
 bool Sequencer::due(core::Tick t, uint64_t end, Due& d) const {
     if (tp_.gstep < 0 || t / cap::kTicksPerStep > (uint32_t)tp_.gstep) return false;
-    if (d.tick != t || d.gen != clockGen_) d = Due{t, clockGen_, ticks_.sampleOf(posOf(t))};
-    return d.at < (double)end;
+    if (d.tick != t || d.gen != clockGen_) { const double at = ticks_.sampleOf(posOf(t)); d = Due{t, clockGen_, at > 0 ? (uint64_t)at : 0}; }
+    return d.at < end;
 }
 
 void Sequencer::runWorlds(uint64_t end, uint32_t nowMs, bool stepped) {
@@ -495,6 +518,15 @@ void Sequencer::runWorlds(uint64_t end, uint32_t nowMs, bool stepped) {
             r.waited = false;
             if (r.slot.desc) busy = s;
         }
+    }
+    nextWorldStep();
+}
+
+void Sequencer::nextWorldStep() {
+    worldStep_ = ~0u;
+    for (const WorldRun& r : worlds_) {
+        const uint32_t st = (r.next > r.lead ? r.next - r.lead : 0) / cap::kTicksPerStep;
+        if (st < worldStep_) worldStep_ = st;
     }
 }
 

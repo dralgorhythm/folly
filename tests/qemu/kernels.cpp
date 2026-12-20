@@ -2,13 +2,15 @@
 // instruction). Built with the firmware's own compile flags and linked against the firmware build's own object files
 // (tools/qemu_kernels.py), so a change that slows a kernel on the M7 shows here even when the host gets faster.
 //
-// A kernel is a row of kKernels: a name, a prepare (boot-time setup, not counted) and one audio block of I2S_BLOCK_SIZE frames. Add a
+// A kernel is a row of kKernels: a name, a prepare (boot-time setup, not counted) and one audio block of I2S_BLOCK_SIZE frames (the mean
+// of the run, or its worst block where the row says so). Add a
 // row when a new kernel lands (worlds, engines); the slice report and the +3% ratchet (docs/LEDGER.md "Kernels") pick it up.
 // Every engine and world in the registries is listed at the end; --check fails while one has no row.
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
+#include "app/Model.h"
 #include "app/Sequencer.h"
 #include "app/Transport.h"
 #include "audio/Resolver.h"
@@ -208,42 +210,6 @@ void resolverNote() {
     resolver.resolve(0, resolverLocks, app::kLocksPerStep, resolved);
 }
 
-// The sequencer (W00): a block of Sequencer::process on the resolver's project (DEMO, its steps), with no worlds, and with Fireflies (FLAMS) on A
-// and Sandpile (SCREE) on B tapped by four lanes each, B hearing a fly lane. Per block, averaged: a world tick falls every ~8 blocks at 120 BPM,
-// so the difference is the host's work (taps, COMBINE, the input bus) plus the worlds' own ticks spread over the blocks.
-struct NullSink : app::NoteSink {
-    int32_t n = 0;
-    int32_t noteOn(const app::NoteStart&, int) override { return n++; }
-    void noteOff(int, int32_t, int) override {}
-};
-NullSink seqSink;
-app::Transport seqTransport;
-app::Sequencer* seq = nullptr;
-void seqPrepare(bool withWorlds) {
-    app::makeDefaultProject(resolverProject);
-    if (withWorlds) {
-        app::Ground& g = resolverProject.grounds[0];
-        g.worlds[0].type = worlds::fireflies::kDesc.id;
-        memcpy(g.worlds[0].knobs, worlds::fireflies::kPreset[worlds::fireflies::kFlams].knobs, sizeof(g.worlds[0].knobs));
-        g.worlds[1].type = worlds::sandpile::kDesc.id;
-        memcpy(g.worlds[1].knobs, worlds::sandpile::kPreset[worlds::sandpile::kScree].knobs, sizeof(g.worlds[1].knobs));
-        g.worlds[1].hear = 0;
-        for (int l = 0; l < 8; ++l) {
-            g.lanes[l].source = app::SRC_WORLD;
-            g.lanes[l].world = (uint8_t)(l / 4);
-            g.lanes[l].channel = (uint8_t)(l % 4);
-            g.lanes[l].combine = (uint8_t)(l % 4);   // every COMBINE
-        }
-    }
-    static app::Sequencer s(resolverProject, seqTransport, seqSink);
-    seq = &s;
-    seq->setSampleRate(kRate);
-    seqTransport.playing = 0;
-    seq->process(kBlock, 0);   // (a STOP between the two rows)
-    seqTransport.playing = 1;
-    seqTransport.playGen = seqTransport.playGen + 1;
-}
-
 // CATHODE as a C3 row (host row, lean/LeanEngine.cpp): the lean.voice1 sound through compile/start/render, to set against lean.voice1
 void cathodePrepare() {
     synthPrepare(0);   // builds the tables once
@@ -252,14 +218,67 @@ void cathodePrepare() {
     lane.prepare(engines::cathode::kDesc, s.params);
 }
 
+// The sequencer's step block (K2: the instrument's dearest block, and its mean hid it): Sequencer::process on the board's stress scene
+// (app::makeStressProject: ten lanes, each a note on every 16th, half the steps locked), with a sink that does nothing, so it is the
+// sequencer's own work. seq.step is the worst block of the run (a step's ten notes read, placed and queued, the last step's ten ended);
+// seq.block is the mean, the cost of a block where nothing falls due.
+struct NullSink : app::NoteSink {
+    int32_t n = 0;
+    int32_t noteOn(const app::NoteStart&, int) override { return n++ & 0xFFFF; }
+    void noteOff(int, int32_t, int) override {}
+};
+NullSink seqSink;
+app::Transport seqTransport;
+app::Sequencer* seq = nullptr;
+void seqPrepare() {
+    static app::Project pj __attribute__((section(".sdram")));   // (as the board holds it)
+    static app::Sequencer s(pj, seqTransport, seqSink);
+    app::makeStressProject(pj);
+    seq = &s;
+    seq->setSampleRate(kRate);
+    seqTransport.playing = 0;
+    seq->process(kBlock, 0);   // (a STOP between the two rows)
+    seqTransport.playing = 1;
+    seqTransport.playGen = seqTransport.playGen + 1;
+}
+constexpr int kSeqRuns = 1024;   // blocks counted: six steps at 140 BPM
+
+// Worlds driving lanes (W00): DEMO's steps with Fireflies (FLAMS) on A and Sandpile (SCREE) on B, four lanes on each through every COMBINE, B
+// hearing a fly lane. seq.worlds is the mean (a world tick every ~8 blocks); seq.worlds.worst the run's dearest block, Sandpile's release alone in
+// its block (worlds/WorldHost.h: one of a step's notes, slot A's tick, slot B's tick per block).
+app::Sequencer* worldSeq = nullptr;
+void worldsPrepare() {
+    static app::Project pj __attribute__((section(".sdram")));
+    static app::Sequencer s(pj, seqTransport, seqSink);
+    app::makeDefaultProject(pj);
+    app::Ground& g = pj.grounds[0];
+    g.worlds[0].type = worlds::fireflies::kDesc.id;
+    memcpy(g.worlds[0].knobs, worlds::fireflies::kPreset[worlds::fireflies::kFlams].knobs, sizeof(g.worlds[0].knobs));
+    g.worlds[1].type = worlds::sandpile::kDesc.id;
+    memcpy(g.worlds[1].knobs, worlds::sandpile::kPreset[worlds::sandpile::kScree].knobs, sizeof(g.worlds[1].knobs));
+    g.worlds[1].hear = 0;
+    for (int l = 0; l < 8; ++l) {
+        g.lanes[l].source = app::SRC_WORLD;
+        g.lanes[l].world = (uint8_t)(l / 4);
+        g.lanes[l].channel = (uint8_t)(l % 4);
+        g.lanes[l].combine = (uint8_t)(l % 4);   // every COMBINE
+    }
+    worldSeq = &s;
+    worldSeq->setSampleRate(kRate);
+    seqTransport.playing = 0;
+    worldSeq->process(kBlock, 0);
+    seqTransport.playing = 1;
+    seqTransport.playGen = seqTransport.playGen + 1;
+}
+constexpr int kWorldRuns = 8192;   // ~3 bars at DEMO's tempo: Sandpile (SCREE) releases every 2 bars
+
 struct Kernel {
     const char* name;
     void (*prepare)();
     void (*block)();
-    int runs = kRuns;      // blocks counted (a kernel whose dear blocks are rare runs longer)
-    bool worst = false;    // also print `<name>.worst`: the dearest single block of the run (what the interrupt's peak sees)
+    int runs = kRuns;      // blocks counted
+    bool worst = false;    // the row is the run's worst block, not its mean (a cost that falls in one block in many)
 };
-constexpr int kSeqRuns = 8192;   // ~3 bars at DEMO's tempo: Sandpile (SCREE) releases every 2 bars
 
 const Kernel kKernels[] = {
     {"fx.reverb", [] { reverb.prepare(kRate); reverb.set(0.7f, 2.5f, 6000, 20, 1, 0.3f, 120, 0.5f); },
@@ -296,8 +315,10 @@ const Kernel kKernels[] = {
     {"world.sandpile", [] { worldPrepare(&worlds::sandpile::kDesc, worlds::sandpile::kPreset[worlds::sandpile::kScree].knobs); },
      [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
     {"world.sandpile.release", sandpilePrepare, sandpileRelease},
-    {"seq.steps", [] { seqPrepare(false); }, [] { seq->process(kBlock, 0); }, kSeqRuns, true},
-    {"seq.worlds", [] { seqPrepare(true); }, [] { seq->process(kBlock, 0); }, kSeqRuns, true},
+    {"seq.block", seqPrepare, [] { seq->process(kBlock, 0); }, kSeqRuns},
+    {"seq.step", seqPrepare, [] { seq->process(kBlock, 0); }, kSeqRuns, true},
+    {"seq.worlds", worldsPrepare, [] { worldSeq->process(kBlock, 0); }, kWorldRuns},
+    {"seq.worlds.worst", worldsPrepare, [] { worldSeq->process(kBlock, 0); }, kWorldRuns, true},
     {"engine.metal", [] { lane.prepare(engines::metal::kDesc, engines::metal::findPreset("CYMBAL")->v); }, [] { lane.block(); }},
     {"engine.fm", [] { lane.prepare(engines::fm::kDesc, engines::fm::findPreset("BELL")->v); }, [] { lane.block(); }},
     {"engine.fm.chord", [] { lane.prepare(engines::fm::kDesc, engines::fm::findPreset("CHORD")->v); }, [] { lane.block(); }},
@@ -323,17 +344,17 @@ int main() {
     for (const Kernel& k : kKernels) {
         k.prepare();
         uint64_t ticks = 0;
-        uint32_t dearest = 0;
+        uint32_t most = 0;
         for (int b = 0; b < kWarm + k.runs; ++b) {
             for (int i = 0; i < kBlock; ++i) { inL[i] = next(); inR[i] = next(); outL[i] = inL[i]; outR[i] = inR[i]; }
             const uint32_t t0 = kSystCvr;
             k.block();
             const uint32_t t1 = kSystCvr;
-            const uint32_t d = (t0 - t1) & 0xFFFFFF;
-            if (b >= kWarm) { ticks += d; if (d > dearest) dearest = d; }
+            const uint32_t took = (t0 - t1) & 0xFFFFFF;
+            if (b >= kWarm) { ticks += took; if (took > most) most = took; }
         }
-        printf("kernel %s %llu\n", k.name, (unsigned long long)(ticks * 40 / k.runs));   // virtual ns per block: instructions << shift
-        if (k.worst) printf("kernel %s.worst %llu\n", k.name, (unsigned long long)dearest * 40);
+        // virtual ns per block: instructions << shift
+        printf("kernel %s %llu\n", k.name, (unsigned long long)(k.worst ? (uint64_t)most * 40 : ticks * 40 / (uint64_t)k.runs));
     }
     // every registered unit, so qemu_kernels.py --check fails while one has no Kernels row (engine.<name>* / world.<name>)
     for (int i = 0; i < engines::count(); ++i) printf("unit engine %s\n", engines::at(i)->name);

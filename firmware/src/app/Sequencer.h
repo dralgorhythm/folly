@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 
+#include "app/Landings.h"
 #include "app/Model.h"
 #include "app/Transport.h"
 #include "core/Probe.h"
@@ -63,6 +64,7 @@ class Sequencer {
     // X01/X02) and takes hold at the next PLAY.
     void reseed(uint32_t seed = kSeed) { seed_ = seed; }
     int pending() const { return count_; }
+    int landingsWaiting() const { return landings_.waiting(); }   // taken from Transport::landings, not landed yet
     // The probe trace (core/Probe.h): each candidate hit ends as one Hit or one Silenced with its reason. Null: no trace (the board's default).
     void setProbe(core::ProbeSink sink, void* ctx) { probe_ = sink; probeCtx_ = ctx; }
 
@@ -108,7 +110,10 @@ class Sequencer {
         bool start;
         NoteStart note;
     };
-    static constexpr int kQueue = 256;   // a binary heap: push and pop are O(log n), so a busy block stays cheap in the interrupt
+    // A binary heap, so push and pop are O(log n) and a busy block stays cheap in the interrupt. The heap orders slot numbers, a byte each,
+    // and the events stay where they were put (ev_): a sift moves bytes, not 128-byte events (K2: the copies were a third of a step block).
+    static constexpr int kQueue = 256;
+    static_assert(kQueue <= 256, "a queue slot is named by a byte");
 
     // ---- The model, read only through these (cutover X03 phase 1). The v10 flip rewrites this block and the few lines in Sequencer.cpp
     // marked "model:"; the timing, dice and queue code above and below never name a model type. A lane is the playing pattern's lane li.
@@ -132,24 +137,32 @@ class Sequencer {
     int laneSlice(int li, int i) const { return pj_.sounds[li].params[lanePageIndex(PG_SLC) * kParamsPerPage + i]; }   // the SLICE page knob i
     int sliceMode(int li) const { return laneSampler(li) ? laneSlice(li, SLC_MODE) : (int)SLICE_OFF; }
     bool stepPlays(int li, int i, bool fill) const { return app::stepPlays(ground(), li, i, fill); }
-    StepRead stepRead(int li, int i) const {
+    // One step, read once: what it asks for, and (locks given) the locks the instrument plays, in today's keys (a step extra or a value the
+    // instrument has no place for is left out). One search of the Ground's pool finds the step's locks; both come from that run.
+    StepRead stepRead(int li, int i, Lock* locks = nullptr, int* nLocks = nullptr) const {
         const StepCore& s = core(li, i);
         const Ground& g = ground();
-        const int pos = stepPos(li, i);
-        auto x = [&](LockStep e) { return (int)lockValue(g, pos, lockKeyOfStep(e), 0); };
-        return StepRead{s.note, s.vel, s.gate, s.prob, x(LS_CHORD), x(LS_INV), x(LS_SPREAD), x(LS_STRUM)};
-    }
-    // the step's locks the instrument plays (a step extra or a value it has no place for is left out), in today's keys
-    int stepLocks(int li, int i, Lock* out) const {
-        const Ground& g = ground();
-        int first = 0, n = findLocks(g, stepPos(li, i), &first), m = 0;
-        for (int k = 0; k < n && m < kLocksPerStep; ++k) {
+        StepRead r{s.note, s.vel, s.gate, s.prob, 0, 0, 0, 0};
+        const bool smp = laneSampler(li);
+        int first = 0, m = 0;
+        for (int k = 0, n = findLocks(g, stepPos(li, i), &first); k < n; ++k) {
             const StepLock& sl = g.locks[first + k];
+            if (sl.key == lockKeyOfStep(LS_CHORD)) r.chord = sl.value;
+            else if (sl.key == lockKeyOfStep(LS_INV)) r.inv = sl.value;
+            else if (sl.key == lockKeyOfStep(LS_SPREAD)) r.spread = sl.value;
+            else if (sl.key == lockKeyOfStep(LS_STRUM)) r.strum = sl.value;
+            if (!locks || m >= kLocksPerStep) continue;
             int16_t v = sl.value;
-            const int key = runtimeLock(sl.key, laneSampler(li), &v);
-            if (key >= 0) out[m++] = Lock{(uint8_t)key, 0, v};
+            const int key = runtimeLock(sl.key, smp, &v);
+            if (key >= 0) locks[m++] = Lock{(uint8_t)key, 0, v};
         }
-        return m;
+        if (nLocks) *nLocks = m;
+        return r;
+    }
+    int stepLocks(int li, int i, Lock* out) const {
+        int n = 0;
+        stepRead(li, i, out, &n);
+        return n;
     }
     int16_t stepLockValue(int li, int i, uint8_t key, int16_t otherwise) const {
         Lock l[kLocksPerStep];
@@ -163,6 +176,8 @@ class Sequencer {
     int scaled(int pitch) const { return scaleNote(pitch, pj_.key, pj_.scale); }   // the project scale (synth lanes only)
 
     void step(uint32_t nowMs);
+    void land(core::Tick t, uint32_t place, bool all) { if (landings_.waiting()) landDue(t, place, all); }   // (inline: a step with none stays in ITCM)
+    void landDue(core::Tick t, uint32_t place, bool all);   // the landings due on this step line (all: every one, now)
     // ---- world slots (Sequencer.cpp, "worlds"). A slot runs `lead` ticks ahead of the transport (worlds::lead, C2), one tick as it falls due.
     struct WorldRun {
         worlds::Slot slot;
@@ -177,7 +192,7 @@ class Sequencer {
     };
     // Where a slot's next tick falls in samples, kept until the tick or the tick clock's anchors change (clockGen_), so a block with no tick
     // due costs a compare, not a trip through the tick clock.
-    struct Due { core::Tick tick = ~0u; uint32_t gen = 0; double at = 0; };
+    struct Due { core::Tick tick = ~0u; uint32_t gen = 0; uint64_t at = 0; };   // (at: the sample, floored: at < end the same for a whole end, with no double compare per block)
     // A hit a slot may hear (C2 input bus): the followed lane's hits as it played them, kept until every slot that hears that lane took it.
     struct HeardHit {
         core::Tick t;
@@ -191,6 +206,7 @@ class Sequencer {
     void startWorld(int s, int gi, core::Tick at);
     void setLeads(int gi);
     void runWorlds(uint64_t end, uint32_t nowMs, bool stepped);
+    void nextWorldStep();
     bool due(core::Tick transportTick, uint64_t end, Due& d) const;
     void tickWorld(int s, uint32_t nowMs);
     void placeOf(uint32_t gstep, int& gi, int& ps) const;
@@ -201,7 +217,13 @@ class Sequencer {
     int pickSlice(const SliceMap& m, int li, int stepIx, int pos, uint32_t k, uint8_t& rev);
     void pushFxLocks(int li, int part, const Lock* locks, int n);
     static bool before(const Ev& a, const Ev& b) { return a.at < b.at || (a.at == b.at && a.seq < b.seq); }
-    void pop();
+    bool before(uint8_t a, uint8_t b) const { return before(ev_[a], ev_[b]); }
+    const Ev& top() const { return ev_[heap_[0]]; }
+    uint8_t take() { return nFree_ > 0 ? free_[--nFree_] : (uint8_t)used_++; }   // a free slot (the caller has checked count_ < kQueue)
+    void give(uint8_t slot) { free_[nFree_++] = slot; }
+    uint8_t pop();                // takes the earliest event off the heap; its slot is still the caller's (give it back, or enter it again)
+    void enter(uint8_t slot);     // puts ev_[slot] on the heap, numbered as the newest
+    void sink(int i, uint8_t slot);   // sifts `slot` down from heap position i
     bool patternEnd();            // false: a song that stops has ended
     void push(const Ev& e);
     void dropStarts();
@@ -226,15 +248,19 @@ class Sequencer {
     uint32_t gen_ = 0;            // Transport::playGen when this run started
     uint32_t seq_ = 0;
     uint32_t fxToken_ = 0;
-    Ev q_[kQueue];
-    int count_ = 0;
+    Ev ev_[kQueue];               // the events, each in the slot it was given
+    uint8_t heap_[kQueue];        // the slots in use, as a heap by (at, seq)
+    uint8_t free_[kQueue];        // slots handed back
+    int count_ = 0, nFree_ = 0, used_ = 0;   // events queued; slots in free_; slots ever handed out (the rest are fresh)
     static constexpr uint32_t kSeed = 0x9e3779b9u;
     uint32_t seed_ = kSeed;       // the seed every PLAY starts from
     uint32_t runSeed_ = kSeed;    // this run's
     core::ProbeSink probe_ = nullptr;
     void* probeCtx_ = nullptr;
+    Landings landings_;
     WorldRun worlds_[cap::kWorldSlots];
     Due due_[cap::kWorldSlots];
+    uint32_t worldStep_ = 0;      // the first step any slot's next tick can fall due in: before it, a block skips the world section (seq.block)
     uint32_t clockGen_ = 0;       // counts the tick clock's new anchors (PLAY, a tempo or swing edit, an outside clock's step)
     HeardHit heard_[kHeard] = {};
     uint8_t heardAt_ = 0;

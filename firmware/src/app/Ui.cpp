@@ -457,7 +457,7 @@ void Ui::pressKey(Key k) {
                 const int target = isSamplerPart(curSound()) ? sk.sampler : sk.synth;
                 if (target < 0) {
                     Text t;
-                    t.add(sk.name).add(": NOT ON A SAMPLER PART");
+                    t.add(sk.name).add(": NOT ON A SAMPLER LANE");
                     say(t.c_str());
                     break;
                 }
@@ -472,14 +472,7 @@ void Ui::pressKey(Key k) {
         case Key::Up: selectLane((ps.sel + 9) % kLanes); break;
         case Key::Down: selectLane((ps.sel + 1) % kLanes); break;
         case Key::Add: addKey(); break;
-        case Key::Mute: {
-            Sound& so = sound();
-            so.mute = !so.mute;
-            Text t;
-            t.add("LANE ").num(ps.sel + 1).add(so.mute ? " MUTED" : " ON");
-            say(t.c_str());
-            break;
-        }
+        case Key::Mute: muteKey(); break;
         case Key::Copy: copyKey(); break;
         case Key::Paste: pasteKey(); break;
         case Key::Clear: clearKey(); break;
@@ -507,6 +500,39 @@ bool Ui::debugLoadPreset(int part, int id) {
     browseMode_.key(Key::Ok);
     previewPending_ = -1;   // selecting a row in BROWSE auditions it (three notes at once): not wanted when a script loads presets
     return true;
+}
+
+// MUTE lands on the bar line, SHIFT + MUTE at the next step (design: "everything lands on the bar line; SHIFT means now"). The audio
+// interrupt flips it on its step line (core/Landing.h); stopped, it flips here and now.
+void Ui::muteKey() {
+    const int l = ps.sel;
+    Sound& so = sound();
+    Text t;
+    t.add("LANE ").num(l + 1);
+    if (!tp_.playing) {
+        so.mute = !so.mute;
+        say(t.add(so.mute ? " MUTED" : " ON").c_str());
+        return;
+    }
+    const uint8_t n = (uint8_t)(tp_.muteFlips[l] + 1);
+    const core::LandGrid grid = ps.shift ? core::LandGrid::Step : core::LandGrid::Bar;
+    tp_.muteFlips[l] = n;   // (counted first, so the flip is never landed and not yet counted)
+    if (!tp_.landings.push(core::Landing{core::LandKind::MuteFlip, grid, (uint8_t)l, 0, n})) {
+        tp_.muteFlips[l] = (uint8_t)(n - 1);
+        say("TOO MANY CHANGES WAITING");
+        return;
+    }
+    bool muted, pending;
+    {
+        const AudioHold hold(engine_);   // the mute and the count of landed flips, from the same moment
+        muted = so.mute != 0;
+        pending = mutePending(tp_, l);
+    }
+    const bool will = muted != pending;   // what the lane is once what waits has landed
+    if (!pending) t.add(muted ? " STAYS MUTED" : " STAYS ON");
+    else if (grid == core::LandGrid::Step) t.add(will ? " MUTED" : " ON");
+    else t.add(will ? " MUTES AT THE BAR" : " BACK AT THE BAR");
+    say(t.c_str());
 }
 
 void Ui::addKey() {

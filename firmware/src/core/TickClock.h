@@ -55,13 +55,19 @@ class TickClock {
     };
     // where step k (>= s.step) starts: the even steps between are stretched, the odd ones squeezed
     static double start(const Seg& s, uint32_t k) {
-        const uint64_t evens = (uint64_t(k) + 1) / 2 - (uint64_t(s.step) + 1) / 2;   // even step numbers in [s.step, k)
-        const uint64_t odds = uint64_t(k - s.step) - evens;
+        // (32-bit throughout: a step number is under 2^32 / kTicksPerStep, so k + 1 cannot wrap, and the audio interrupt's M7 turns a
+        // 64-bit count into a double through a library call)
+        const uint32_t evens = (k + 1) / 2 - (s.step + 1) / 2;   // even step numbers in [s.step, k)
+        const uint32_t odds = (k - s.step) - evens;
         return s.sample + double(evens) * s.len * (1.0 + s.late) + double(odds) * s.len * (1.0 - s.late);
     }
     static double place(const Seg& s, TickPos p) {
-        const uint32_t k = static_cast<uint32_t>(p / kPosPerStep);
-        const double frac = double(p % kPosPerStep) / double(kPosPerStep);
+        // p / kPosPerStep and p % kPosPerStep without a 64-bit divide (a library call on the M7, twice per note placed): a position's
+        // whole ticks are a Tick, 32 bits, and a step is kTicksPerStep of them. The same integers, so the same doubles
+        const uint32_t tick = static_cast<uint32_t>(p >> kTickFracBits);
+        const uint32_t k = tick / cap::kTicksPerStep;
+        const uint32_t inStep = ((tick - k * cap::kTicksPerStep) << kTickFracBits) | (static_cast<uint32_t>(p) & (static_cast<uint32_t>(kPosPerTick) - 1));
+        const double frac = double(inStep) / double(kPosPerStep);
         if (k < s.step) return s.sample - double(s.step - k) * s.len + frac * s.len;   // before the first anchor: unswung
         return start(s, k) + frac * s.len * (k % 2 ? 1.0 - s.late : 1.0 + s.late);
     }
