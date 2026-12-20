@@ -352,4 +352,658 @@ void sanitize(Project& pj) {
     }
 }
 
+// ==== NMPJ: the v10 project file (see ProjectFile.h)
+namespace v10 {
+namespace {
+
+static_assert(cap::kLanes <= 255 && cap::kMaxSteps <= 256 && cap::kWorldSlots <= 255 && cap::kGrounds <= 255, "a lane, a step, a slot and a Ground are a byte each");
+static_assert(cap::kSoundParams <= 255 && cap::kColourParams <= 255 && cap::kListenPoints <= 255 && cap::kWorldKnobs <= 255, "counts stored as bytes");
+static_assert(cap::kGroundSteps <= 65535 && cap::kGroundLocks <= 65535, "a Ground's step and lock counts are 16 bits");
+static_assert(kSliceMaps <= 255 && kLoopFits <= 255 && kSlices <= 255, "slice and loop tables are counted in bytes");
+
+// Section versions. A section's payload changes meaning: its version moves and an older reader skips it. Appending a field does not.
+constexpr uint16_t kSectionVersion = 1;
+// The size of one table record as written now (a reader takes what it knows of a longer one and defaults what a shorter one lacks).
+constexpr int kStepBytes = 10, kLockBytes = 8, kListenBytes = 6, kSliceBytes = 7;
+enum LockKind : uint8_t { LK_PARAM, LK_STEP };   // append-only: a lock names a ParamId, or a step extra (LockStep)
+constexpr int kSkipChunk = 64;
+
+// ---- writing: every encoder runs into an Out. One with no sink only counts, so a record is measured first and its length goes ahead of it,
+// and the body's CRC is known before the header is written: no buffer, at the price of encoding a few times (pure CPU, ~40 KB).
+struct Out {
+    ByteSink* sink = nullptr;
+    bool crcOn = false, ok = true;
+    uint32_t n = 0, crc = 0;
+    void raw(const void* p, size_t len) {
+        if (crcOn) crc = crc32(p, len, crc);
+        n += (uint32_t)len;
+        if (sink && ok) ok = sink->write(p, len);
+    }
+    void u8(int v) { const uint8_t b = (uint8_t)v; raw(&b, 1); }
+    void u16(int v) { u8(v & 0xFF); u8((v >> 8) & 0xFF); }
+    void u32(uint32_t v) { u16((int)(v & 0xFFFF)); u16((int)(v >> 16)); }
+};
+template <class F> void record(Out& o, F&& f) {   // u16 length, then the payload
+    Out m;
+    f(m);
+    o.u16((int)m.n);
+    f(o);
+}
+template <class F> void section(Out& o, uint32_t t, int* count, F&& f) {
+    Out m;
+    f(m);
+    o.u32(t);
+    o.u16(kSectionVersion);
+    o.u16(0);   // flags: none yet
+    o.u32(m.n);
+    f(o);
+    ++*count;
+}
+
+// ---- reading: a cursor over a bounded span of the stream. A read past its end gives the caller's default (a shorter record from an older
+// writer); a span that claims more than its parent holds is damage and fails the file. Bytes left in a span are skipped (a newer writer's).
+struct In {
+    ByteSource* src;
+    bool ok;
+    uint32_t crc;
+    bool raw(void* p, size_t n) {
+        if (ok && !src->read(p, n)) ok = false;
+        if (ok) crc = crc32(p, n, crc);
+        return ok;
+    }
+};
+struct Cur {
+    In* in;
+    uint32_t left;
+    bool take(void* p, size_t n) {
+        if (n > left || !in->ok) return false;
+        left -= (uint32_t)n;
+        return in->raw(p, n);
+    }
+    int u8(int def) { uint8_t b; return take(&b, 1) ? b : def; }
+    int u16(int def) { uint16_t v; return take(&v, 2) ? v : def; }   // (little-endian host: checked above)
+    uint32_t u32(uint32_t def) { uint32_t v; return take(&v, 4) ? v : def; }
+    int16_t i16(int def) { return (int16_t)u16((uint16_t)def); }
+    Cur sub(uint32_t len) {
+        if (len > left) { in->ok = false; return {in, 0}; }
+        left -= len;
+        return {in, len};
+    }
+    Cur sub16() { return sub((uint32_t)u16(0)); }
+    void skip() {
+        uint8_t junk[kSkipChunk];
+        while (left && in->ok) {
+            const uint32_t n = left < (uint32_t)kSkipChunk ? left : (uint32_t)kSkipChunk;
+            take(junk, n);
+        }
+    }
+};
+
+// What a fresh Ground is, for "is this Ground worth a section" and "is this step worth a record". Made on the first save (the SDRAM heap on
+// the board, as the old format's sample table): exactly makeGround's bytes, so the reader, which starts every Ground from makeGround, agrees.
+Ground* gBlank = nullptr;
+const Ground& blank() {
+    if (!gBlank) {
+        gBlank = new Ground;
+        makeGround(*gBlank);
+    }
+    return *gBlank;
+}
+bool gUsed[kMaxSamples];
+int16_t gMap[kMaxSamples];
+
+// How many of a unit's values to write: its table's count when the build knows it (a later firmware gives appended ones their defaults), else
+// up to the last non-zero (an unknown unit keeps its values, and a missing value reads as 0).
+int textLen(const char* s, int max) {   // (strnlen is POSIX, not in every C library the board builds with)
+    int n = 0;
+    while (n < max && s[n]) ++n;
+    return n;
+}
+
+int valueCount(const int16_t* v, int size, UnitId unit, ParamsOf paramsOf) {
+    int n = 0;
+    if (paramsOf && unit != core::kNoUnit && paramsOf(unit, &n)) return n < size ? n : size;
+    n = size;
+    while (n > 0 && v[n - 1] == 0) --n;
+    return n;
+}
+void putValues(Out& o, const int16_t* v, int n) {
+    o.u8(n);
+    for (int i = 0; i < n; ++i) o.u16(v[i]);
+}
+void getValues(Cur& c, int16_t* v, int size) {
+    const int n = c.u8(0);
+    for (int i = 0; i < n; ++i) {
+        const int16_t x = c.i16(i < size ? v[i] : 0);
+        if (i < size) v[i] = x;
+    }
+}
+
+// ---- META
+void putMeta(Out& o, const Project& pj) {
+    const int len = textLen(pj.name, (int)sizeof(pj.name) - 1);
+    o.u8(len);
+    o.raw(pj.name, (size_t)len);
+    o.u16(pj.bpm);
+    o.u8(pj.swing);
+    o.u8(pj.key);
+    o.u8(pj.scale);
+    o.u8(pj.master);
+}
+void getMeta(Cur& c, Project& pj) {
+    const int len = c.u8(-1);
+    if (len >= 0) {
+        memset(pj.name, 0, sizeof(pj.name));
+        bool end = false;
+        for (int i = 0; i < len; ++i) {
+            const int ch = c.u8(0);
+            end = end || ch == 0;   // the name ends at its first zero
+            if (!end && i < (int)sizeof(pj.name) - 1) pj.name[i] = (char)ch;
+        }
+    }
+    pj.bpm = (uint16_t)c.u16(pj.bpm);
+    pj.swing = (uint8_t)c.u8(pj.swing);
+    pj.key = (uint8_t)c.u8(pj.key);
+    pj.scale = (uint8_t)c.u8(pj.scale);
+    pj.master = (uint8_t)c.u8(pj.master);
+}
+
+// ---- KIT: one record per lane's sound
+void putSound(Out& o, const Sound& s, ParamsOf paramsOf) {
+    o.u16(s.engine);
+    o.u16(s.preset);
+    o.u8(s.voices);
+    o.u8(s.priority);
+    o.u8(s.mute);
+    o.u8(s.midiCh);
+    o.u8(s.midiNote);
+    putValues(o, s.params, valueCount(s.params, cap::kSoundParams, s.engine, paramsOf));
+    putValues(o, s.colour, valueCount(s.colour, cap::kColourParams, core::unit::Colour, paramsOf));
+    o.u8(cap::kListenPoints);
+    o.u8(kListenBytes);
+    for (const Listen& l : s.listens) {
+        o.u8(l.source);
+        o.u8(l.slot);
+        o.u8(l.index);
+        o.u8(l.mode);
+        o.u16(l.depth);
+    }
+}
+void getSound(Cur& c, Sound& s, ParamsOf paramsOf) {
+    const uint8_t ch = s.midiCh, note = s.midiNote;   // makeProject's channel map stays unless the file says otherwise
+    makeSound(s, (UnitId)c.u16(core::kNoUnit), paramsOf);
+    s.preset = c.i16(s.preset);
+    s.voices = (uint8_t)c.u8(s.voices);
+    s.priority = (uint8_t)c.u8(s.priority);
+    s.mute = (uint8_t)c.u8(s.mute);
+    s.midiCh = (uint8_t)c.u8(ch);
+    s.midiNote = (uint8_t)c.u8(note);
+    getValues(c, s.params, cap::kSoundParams);
+    getValues(c, s.colour, cap::kColourParams);
+    const int n = c.u8(0), bytes = c.u8(0);
+    for (int i = 0; i < n; ++i) {
+        Cur r = c.sub((uint32_t)bytes);
+        if (i < cap::kListenPoints) {
+            Listen& l = s.listens[i];
+            l.source = (uint8_t)r.u8(l.source);
+            l.slot = (uint8_t)r.u8(l.slot);
+            l.index = (uint8_t)r.u8(l.index);
+            l.mode = (uint8_t)r.u8(l.mode);
+            l.depth = r.i16(l.depth);
+        }
+        r.skip();
+    }
+}
+
+// ---- FX: blocks keyed by the effect's unit id, each a rows x columns table (X04/X10 re-key them into slots, as new blocks)
+struct FxBlock { UnitId unit; int16_t* v; int rows, cols; };
+int fxBlocks(FxSettings& fx, FxBlock* out) {
+    int n = 0;
+    out[n++] = {core::unit::FxDelay, fx.delay, 1, kFxParams};
+    out[n++] = {core::unit::FxReverb, fx.reverb, 1, kFxParams};
+    out[n++] = {core::unit::FxChorus, fx.chorus, 1, kFxParams};
+    out[n++] = {core::unit::FxComp, fx.comp, 1, kFxParams};
+    out[n++] = {core::unit::FxAmp, &fx.amp[0][0], kFxParts, kFxParams};
+    out[n++] = {core::unit::FxSend, &fx.send[0][0], kFxParts, kSends};
+    return n;
+}
+constexpr int kFxBlocks = 6;
+void putFx(Out& o, const FxSettings& fxIn) {
+    FxBlock b[kFxBlocks];
+    const int n = fxBlocks(const_cast<FxSettings&>(fxIn), b);   // (read only)
+    o.u8(n);
+    for (int i = 0; i < n; ++i) {
+        o.u16(b[i].unit);
+        o.u8(b[i].rows);
+        o.u8(b[i].cols);
+        for (int k = 0; k < b[i].rows * b[i].cols; ++k) o.u16(b[i].v[k]);
+    }
+}
+void getFx(Cur& c, FxSettings& fx) {
+    FxBlock b[kFxBlocks];
+    const int known = fxBlocks(fx, b), n = c.u8(0);
+    for (int i = 0; i < n; ++i) {
+        const UnitId unit = (UnitId)c.u16(core::kNoUnit);
+        const int rows = c.u8(0), cols = c.u8(0);
+        const FxBlock* to = nullptr;
+        for (int k = 0; k < known; ++k) if (b[k].unit == unit) to = &b[k];
+        for (int r = 0; r < rows; ++r)
+            for (int k = 0; k < cols; ++k) {
+                const bool in = to && r < to->rows && k < to->cols;
+                const int16_t v = c.i16(in ? to->v[r * to->cols + k] : 0);
+                if (in) to->v[r * to->cols + k] = v;
+            }
+    }
+}
+
+// ---- GRND: one section per Ground that differs from a new one
+// A lock goes in as what it names: a ParamId against its lane's engine, or a step extra. One the reader would refuse (an engine lock on a
+// silent sound) is false here; the writer leaves it out and a load drops it, so a load and a save give back the same bytes.
+struct Named { int lane, step, kind, index; UnitId unit; int16_t value; };
+bool nameLock(const StepLock& lk, const Project& pj, Named* out) {
+    if (lk.pos >= cap::kGroundSteps) return false;
+    const int lane = lk.pos / cap::kMaxSteps;
+    const UnitId engine = pj.sounds[lane].engine;
+    core::ParamId p;
+    *out = {lane, lk.pos % cap::kMaxSteps, LK_PARAM, 0, core::kNoUnit, lk.value};
+    if (lockParam(lk.key, engine, &p)) {
+        if (lockKeyOf(p, engine) != lk.key) return false;
+        out->index = p.index;
+        out->unit = p.unit;
+        return true;
+    }
+    const int e = lockStep(lk.key);
+    if (e < 0) return false;
+    out->kind = LK_STEP;
+    out->index = e;
+    return true;
+}
+
+void putGround(Out& o, const Ground& g, int index, const Project& pj) {
+    const Ground& z = blank();
+    o.u8(index);
+    record(o, [&](Out& r) {
+        r.u8(g.bars);
+        r.u8(g.swing);
+        r.u16(g.bpm);
+        r.u8(g.rampBars);
+        r.u32(g.seed);
+    });
+    o.u8(cap::kLanes);
+    for (const LaneHead& h : g.lanes)
+        record(o, [&](Out& r) {
+            r.u8(h.source); r.u8(h.world); r.u8(h.follow); r.u8(h.channel); r.u8(h.combine); r.u8(h.energy);
+            r.u8(h.len); r.u8(h.euK); r.u8(h.euR); r.u8(h.root); r.u8(h.gate);
+            r.u8(h.arp.mode); r.u8(h.arp.rate); r.u8(h.arp.oct); r.u8(h.arp.gate);
+        });
+    o.u8(cap::kWorldSlots);
+    for (const WorldSetup& w : g.worlds)
+        record(o, [&](Out& r) {
+            r.u16(w.type);
+            r.u8(cap::kWorldKnobs);
+            for (uint8_t k : w.knobs) r.u8(k);
+            r.u8(w.mischief); r.u8(w.quantize); r.u8(w.cycle); r.u8(w.hear); r.u8(w.grid);
+            r.u32(w.seed);
+        });
+    int steps = 0;
+    for (int i = 0; i < cap::kGroundSteps; ++i) steps += memcmp(&g.steps[i], &z.steps[i], sizeof(StepCore)) != 0;
+    o.u16(steps);
+    o.u8(kStepBytes);
+    for (int i = 0; i < cap::kGroundSteps; ++i) {
+        const StepCore& s = g.steps[i];
+        if (!memcmp(&s, &z.steps[i], sizeof(StepCore))) continue;
+        o.u8(i / cap::kMaxSteps); o.u8(i % cap::kMaxSteps);
+        o.u8(s.flags); o.u8(s.note); o.u8(s.vel); o.u8(s.gate); o.u8(s.prob); o.u8(s.micro); o.u8(s.energy); o.u8(s.cond);
+    }
+    const int nLocks = g.nLocks < cap::kGroundLocks ? g.nLocks : cap::kGroundLocks;
+    int locks = 0;
+    Named l;
+    for (int i = 0; i < nLocks; ++i) locks += nameLock(g.locks[i], pj, &l);
+    o.u16(locks);
+    o.u8(kLockBytes);
+    for (int i = 0; i < nLocks; ++i) {
+        if (!nameLock(g.locks[i], pj, &l)) continue;
+        o.u8(l.lane); o.u8(l.step); o.u8(l.kind); o.u8(l.index); o.u16(l.unit); o.u16(l.value);
+    }
+}
+void getGround(Cur& c, Project& pj) {
+    const int index = c.u8(-1);
+    if (index < 0 || index >= cap::kGrounds) return;
+    Ground& g = pj.grounds[index];
+    makeGround(g);   // a second section for the same Ground replaces the first
+    {
+        Cur r = c.sub16();
+        g.bars = (uint8_t)r.u8(g.bars);
+        g.swing = (uint8_t)r.u8(g.swing);
+        g.bpm = (uint16_t)r.u16(g.bpm);
+        g.rampBars = (uint8_t)r.u8(g.rampBars);
+        g.seed = r.u32(g.seed);
+        r.skip();
+    }
+    const int lanes = c.u8(0);
+    for (int i = 0; i < lanes; ++i) {
+        Cur r = c.sub16();
+        if (i < cap::kLanes) {
+            LaneHead& h = g.lanes[i];
+            h.source = (uint8_t)r.u8(h.source); h.world = (uint8_t)r.u8(h.world); h.follow = (uint8_t)r.u8(h.follow);
+            h.channel = (uint8_t)r.u8(h.channel); h.combine = (uint8_t)r.u8(h.combine); h.energy = (uint8_t)r.u8(h.energy);
+            h.len = (uint8_t)r.u8(h.len); h.euK = (uint8_t)r.u8(h.euK); h.euR = (uint8_t)r.u8(h.euR);
+            h.root = (uint8_t)r.u8(h.root); h.gate = (uint8_t)r.u8(h.gate);
+            h.arp.mode = (uint8_t)r.u8(h.arp.mode); h.arp.rate = (uint8_t)r.u8(h.arp.rate);
+            h.arp.oct = (uint8_t)r.u8(h.arp.oct); h.arp.gate = (uint8_t)r.u8(h.arp.gate);
+        }
+        r.skip();
+    }
+    const int worlds = c.u8(0);
+    for (int i = 0; i < worlds; ++i) {
+        Cur r = c.sub16();
+        if (i < cap::kWorldSlots) {
+            WorldSetup& w = g.worlds[i];
+            w.type = (UnitId)r.u16(w.type);
+            const int knobs = r.u8(0);
+            for (int k = 0; k < knobs; ++k) {
+                const int v = r.u8(k < cap::kWorldKnobs ? w.knobs[k] : 0);
+                if (k < cap::kWorldKnobs) w.knobs[k] = (uint8_t)v;
+            }
+            w.mischief = (uint8_t)r.u8(w.mischief); w.quantize = (uint8_t)r.u8(w.quantize); w.cycle = (uint8_t)r.u8(w.cycle);
+            w.hear = (uint8_t)r.u8(w.hear); w.grid = (uint8_t)r.u8(w.grid);
+            w.seed = r.u32(w.seed);
+        }
+        r.skip();
+    }
+    const int steps = c.u16(0), stepBytes = c.u8(0);
+    for (int i = 0; i < steps && c.in->ok; ++i) {
+        Cur r = c.sub((uint32_t)stepBytes);
+        const int lane = r.u8(-1), step = r.u8(-1);
+        if (lane >= 0 && lane < cap::kLanes && step >= 0 && step < cap::kMaxSteps) {
+            StepCore& s = stepAt(g, lane, step);
+            s.flags = (uint8_t)r.u8(s.flags); s.note = (int8_t)r.u8((uint8_t)s.note); s.vel = (uint8_t)r.u8(s.vel);
+            s.gate = (uint8_t)r.u8(s.gate); s.prob = (uint8_t)r.u8(s.prob); s.micro = (int8_t)r.u8((uint8_t)s.micro);
+            s.energy = (uint8_t)r.u8(s.energy); s.cond = (uint8_t)r.u8(s.cond);
+        }
+        r.skip();
+    }
+    // Locks resolve against the lane's engine as KIT gave it (KIT is written first). One that names another unit is dropped.
+    const int locks = c.u16(0), lockBytes = c.u8(0);
+    for (int i = 0; i < locks && c.in->ok; ++i) {
+        Cur r = c.sub((uint32_t)lockBytes);
+        const int lane = r.u8(-1), step = r.u8(-1), kind = r.u8(-1), index = r.u8(-1);
+        const UnitId unit = (UnitId)r.u16(core::kNoUnit);
+        const int16_t value = r.i16(0);
+        r.skip();
+        if (lane < 0 || lane >= cap::kLanes || step < 0 || step >= cap::kMaxSteps || index < 0) continue;
+        int key = -1;
+        if (kind == LK_PARAM) key = lockKeyOf({unit, (uint8_t)index}, pj.sounds[lane].engine);
+        else if (kind == LK_STEP && index < kLockSteps) key = lockKeyOfStep((LockStep)index);
+        if (key >= 0) setLock(g, stepPos(lane, step), (uint8_t)key, value);   // (a full step or pool drops it)
+    }
+}
+
+// ---- SLIC, LOOP: the used entries, each with its place in the table
+void putSlices(Out& o, const Project& pj) {
+    int n = 0;
+    for (const SliceMap& m : pj.slices) n += m.sample >= 0;
+    o.u8(n);
+    for (int i = 0; i < kSliceMaps; ++i) {
+        const SliceMap& m = pj.slices[i];
+        if (m.sample < 0) continue;
+        record(o, [&](Out& r) {
+            r.u8(i);
+            r.u16(m.sample);
+            r.u32(m.frames);
+            const int count = m.count < kSlices ? m.count : kSlices;
+            r.u8(count);
+            r.u8(kSliceBytes);
+            for (int k = 0; k < count; ++k) {
+                r.u32(m.s[k].start);
+                r.u8(m.s[k].pitch);
+                r.u8(m.s[k].level);
+                r.u8(m.s[k].flags);
+            }
+        });
+    }
+}
+void getSlices(Cur& c, Project& pj) {
+    const int n = c.u8(0);
+    for (int e = 0; e < n; ++e) {
+        Cur r = c.sub16();
+        const int i = r.u8(-1);
+        if (i >= 0 && i < kSliceMaps) {
+            SliceMap& m = pj.slices[i];
+            memset(&m, 0, sizeof(m));
+            m.sample = r.i16(-1);
+            m.frames = r.u32(0);
+            const int count = r.u8(0), bytes = r.u8(0);
+            int kept = 0;
+            for (int k = 0; k < count; ++k) {
+                Cur q = r.sub((uint32_t)bytes);
+                Slice s = {};
+                s.start = q.u32(0);
+                s.pitch = (int8_t)q.u8(0);
+                s.level = (uint8_t)q.u8(127);
+                s.flags = (uint8_t)q.u8(0);
+                q.skip();
+                if (kept < kSlices) m.s[kept++] = s;
+            }
+            m.count = (uint8_t)kept;
+        }
+        r.skip();
+    }
+}
+void putLoops(Out& o, const Project& pj) {
+    int n = 0;
+    for (const LoopFit& f : pj.loops) n += f.sample >= 0;
+    o.u8(n);
+    for (int i = 0; i < kLoopFits; ++i) {
+        const LoopFit& f = pj.loops[i];
+        if (f.sample < 0) continue;
+        record(o, [&](Out& r) {
+            r.u8(i);
+            r.u16(f.sample); r.u16(f.wantS); r.u16(f.wantE);
+            r.u8(f.algo); r.u8(f.search); r.u8(f.fadeKey); r.u8(f.corr);
+            r.u32(f.frames); r.u32(f.start); r.u32(f.end);
+        });
+    }
+}
+void getLoops(Cur& c, Project& pj) {
+    const int n = c.u8(0);
+    for (int e = 0; e < n; ++e) {
+        Cur r = c.sub16();
+        const int i = r.u8(-1);
+        if (i >= 0 && i < kLoopFits) {
+            LoopFit& f = pj.loops[i];
+            memset(&f, 0, sizeof(f));
+            f.sample = r.i16(-1); f.wantS = r.i16(0); f.wantE = r.i16(0);
+            f.algo = (uint8_t)r.u8(0); f.search = (uint8_t)r.u8(0); f.fadeKey = (uint8_t)r.u8(0); f.corr = (uint8_t)r.u8(0);
+            f.frames = r.u32(0); f.start = r.u32(0); f.end = r.u32(0);
+        }
+        r.skip();
+    }
+}
+
+// ---- SMPL: the lasting name (SampleLib::keyOf) of every sample number the project uses, so another card's numbering finds them.
+// Today slices and loop points; the sampler engine's sample parameter joins here when it is a registry row (X03/X04).
+void markSamples(const Project& pj, int count) {
+    memset(gUsed, 0, sizeof(gUsed));
+    for (const SliceMap& m : pj.slices) if (m.sample >= 0 && m.sample < count) gUsed[m.sample] = true;
+    for (const LoopFit& f : pj.loops) if (f.sample >= 0 && f.sample < count) gUsed[f.sample] = true;
+}
+void putSamples(Out& o, const Project& pj, const SampleLib* lib) {
+    const int count = lib ? (lib->count < kMaxSamples ? lib->count : kMaxSamples) : 0;
+    markSamples(pj, count);
+    char key[256];
+    int n = 0;
+    for (int i = 0; i < count; ++i)
+        if (gUsed[i]) {
+            lib->keyOf(i, key, sizeof(key));
+            n += key[0] != 0;
+        }
+    o.u16(n);
+    for (int i = 0; i < count; ++i) {
+        if (!gUsed[i]) continue;
+        lib->keyOf(i, key, sizeof(key));
+        const size_t len = (size_t)textLen(key, 255);
+        if (!len) continue;
+        o.u16(i);
+        o.u8((int)len);
+        o.raw(key, len);
+    }
+}
+void getSamples(Cur& c, const SampleLib* lib, int* missing) {
+    const int n = c.u16(0);
+    char key[256];
+    for (int e = 0; e < n && c.in->ok; ++e) {
+        const int old = c.i16(-1), len = c.u8(0);
+        int got = 0;
+        for (int k = 0; k < len; ++k) {
+            const int ch = c.u8(-1);
+            if (ch >= 0) key[got++] = (char)ch;
+        }
+        key[got] = 0;
+        if (!lib || old < 0 || old >= kMaxSamples) continue;
+        const int now = lib->find(key);
+        gMap[old] = (int16_t)now;
+        if (now < 0 && missing) ++*missing;
+    }
+}
+void remap(Project& pj) {   // a number SMPL did not name, or one this card lacks: its slices or loop points go
+    auto to = [](int s) { return s >= 0 && s < kMaxSamples ? gMap[s] : (int16_t)-1; };
+    for (SliceMap& m : pj.slices)
+        if (m.sample >= 0 && (m.sample = to(m.sample)) < 0) m.count = 0;
+    for (LoopFit& f : pj.loops)
+        if (f.sample >= 0) f.sample = to(f.sample);
+}
+
+// After sanitize: what no section stores goes back to its new value (a free slice map or loop fit, slices past a map's count), so the project a
+// file loads is the one it saves back.
+void tidy(Project& pj) {
+    for (SliceMap& m : pj.slices) {
+        if (m.sample < 0) {
+            memset(&m, 0, sizeof(m));
+            m.sample = -1;
+        } else {
+            memset(&m.s[m.count], 0, (size_t)(kSlices - m.count) * sizeof(Slice));
+        }
+    }
+    for (LoopFit& f : pj.loops)
+        if (f.sample < 0) {
+            memset(&f, 0, sizeof(f));
+            f.sample = -1;
+        }
+    Named l;
+    for (Ground& g : pj.grounds)   // a lock a later KIT section left nameless (its lane went silent)
+        for (int i = g.nLocks - 1; i >= 0; --i)
+            if (!nameLock(g.locks[i], pj, &l)) removeLock(g, g.locks[i].pos, g.locks[i].key);
+}
+
+void putBody(Out& o, const Project& pj, ParamsOf paramsOf, const SampleLib* lib, int* sections, int* grounds) {
+    *sections = *grounds = 0;
+    section(o, kTagMeta, sections, [&](Out& s) { putMeta(s, pj); });
+    section(o, kTagKit, sections, [&](Out& s) {   // ahead of every GRND: a lock resolves against its lane's engine
+        s.u8(cap::kLanes);
+        for (const Sound& snd : pj.sounds) record(s, [&](Out& r) { putSound(r, snd, paramsOf); });
+    });
+    section(o, kTagFx, sections, [&](Out& s) { putFx(s, pj.fx); });
+    for (int i = 0; i < cap::kGrounds; ++i) {
+        if (!memcmp(&pj.grounds[i], &blank(), sizeof(Ground))) continue;
+        section(o, kTagGround, sections, [&](Out& s) { putGround(s, pj.grounds[i], i, pj); });
+        ++*grounds;
+    }
+    section(o, kTagSlices, sections, [&](Out& s) { putSlices(s, pj); });
+    section(o, kTagLoops, sections, [&](Out& s) { putLoops(s, pj); });
+    section(o, kTagSamples, sections, [&](Out& s) { putSamples(s, pj, lib); });
+}
+
+}  // namespace
+
+bool writeProject(const Project& pj, ByteSink& sink, ParamsOf paramsOf, const SampleLib* lib) {
+    int sections = 0, grounds = 0;
+    Out m;
+    m.crcOn = true;
+    putBody(m, pj, paramsOf, lib, &sections, &grounds);
+    Out o;
+    o.sink = &sink;
+    o.raw("NMPJ", 4);
+    o.u16(kFormatVersion);
+    o.u16(sections);
+    o.u32((uint32_t)kFileHeaderBytes + m.n);
+    o.u32(m.crc);
+    char name[sizeof(pj.name)] = {};
+    memcpy(name, pj.name, (size_t)textLen(pj.name, (int)sizeof(name) - 1));
+    o.raw(name, sizeof(name));
+    o.u16(pj.bpm);
+    o.u8(grounds);
+    o.u8(0);
+    putBody(o, pj, paramsOf, lib, &sections, &grounds);
+    return o.ok && o.n == (uint32_t)kFileHeaderBytes + m.n;
+}
+
+bool readHeader(ByteSource& in, FileHeader& h) {
+    uint8_t b[kFileHeaderBytes];
+    if (!in.read(b, sizeof(b))) return false;
+    auto u16 = [&](int at) { return (uint16_t)(b[at] | b[at + 1] << 8); };
+    auto u32 = [&](int at) { return (uint32_t)u16(at) | (uint32_t)u16(at + 2) << 16; };
+    memcpy(h.magic, b, 4);
+    h.version = u16(4);
+    h.sections = u16(6);
+    h.size = u32(8);
+    h.crc = u32(12);
+    memcpy(h.name, b + 16, sizeof(h.name));
+    h.name[sizeof(h.name) - 1] = 0;
+    h.bpm = u16(32);
+    h.grounds = b[34];
+    h.songs = b[35];
+    return !memcmp(h.magic, "NMPJ", 4) && h.version == kFormatVersion && h.size >= (uint32_t)kFileHeaderBytes && h.size <= kMaxFileBytes;
+}
+
+bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf paramsOf, const SampleLib* lib, int* missing) {
+    if (missing) *missing = 0;
+    FileHeader h;
+    if (!readHeader(src, h)) return false;
+    makeProject(scratch, paramsOf);   // what no section says stays new
+    for (int16_t& m : gMap) m = -1;
+    bool samples = false;
+    In in{&src, true, 0};
+    Cur body{&in, h.size - (uint32_t)kFileHeaderBytes};
+    for (int i = 0; i < h.sections && in.ok; ++i) {
+        if (body.left < 12) return false;   // count-ok: a section's frame is 12 bytes
+        const uint32_t t = body.u32(0);
+        const int version = body.u16(0);
+        body.u16(0);   // flags (none yet)
+        Cur s = body.sub(body.u32(0));
+        if (version == kSectionVersion) {
+            if (t == kTagMeta) getMeta(s, scratch);
+            else if (t == kTagKit) {
+                const int n = s.u8(0);
+                for (int k = 0; k < n && in.ok; ++k) {
+                    Cur r = s.sub16();
+                    if (k < cap::kLanes) getSound(r, scratch.sounds[k], paramsOf);
+                    r.skip();
+                }
+            } else if (t == kTagFx) getFx(s, scratch.fx);
+            else if (t == kTagGround) getGround(s, scratch);
+            else if (t == kTagSlices) getSlices(s, scratch);
+            else if (t == kTagLoops) getLoops(s, scratch);
+            else if (t == kTagSamples) { getSamples(s, lib, missing); samples = true; }
+        }
+        s.skip();   // the rest of a known section, or all of one this build does not know
+    }
+    if (!in.ok || body.left != 0 || in.crc != h.crc) return false;
+    if (lib && samples) remap(scratch);
+    sanitize(scratch, paramsOf);
+    tidy(scratch);
+    out = scratch;
+    return true;
+}
+
+void headerInfo(const FileHeader& h, SlotInfo& out) {
+    memcpy(out.name, h.name, sizeof(out.name));
+    out.name[sizeof(out.name) - 1] = 0;
+    out.usedPatterns = h.grounds;
+    out.songs = h.songs;
+    out.bpm = h.bpm;
+}
+
+}  // namespace v10
+
 }  // namespace app
