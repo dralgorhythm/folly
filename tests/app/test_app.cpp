@@ -722,7 +722,7 @@ static void testCost() {
             p.voices = 5; p.pages[PG_OSC2][6] = 100; p.pages[PG_SUB][0] = 100; p.pages[PG_FLT1][0] = 7; p.pages[PG_SUB][4] = 4; p.pages[PG_SUB][5] = 30;
             o.pj->fx.amp[i][0] = 3;
         }
-        o.pj->fx.send[0][1] = 80;
+        setSend(*o.pj, 0, 1, 80);
         ok(voiceTotal(*o.pj) > kVoiceBudget, "a project that asks too much goes over: " + std::to_string(voiceTotal(*o.pj)));
     }
 #else
@@ -1175,12 +1175,13 @@ static void testFx() {
     Project* pj = new Project;
     makeDefaultProject(*pj);
     bool quiet = true;
-    for (int p = 0; p < 3; ++p) for (int i = 0; i < kSends; ++i) quiet = quiet && pj->fx.send[p][i] == 0;
+    for (int p = 0; p < 3; ++p) for (int i = 0; i < kSends; ++i) quiet = quiet && sendOf(*pj, p, i) == 0 && pj->fx.send[p][i] == 0;
     ok(quiet && pj->fx.comp[0] == 0 && pj->fx.amp[0][0] == 0 && pj->fx.amp[2][0] == 0, "defaults: no sends, comp off, amps off");
     // damaged values are clamped
-    pj->fx.delay[0] = 99; pj->fx.reverb[1] = -5; pj->fx.amp[1][6] = 200; pj->fx.send[0][1] = 4000; pj->fx.send[2][3] = 77;
+    pj->fx.delay[0] = 99; pj->fx.reverb[1] = -5; pj->fx.amp[1][6] = 200; pj->fx.send[0][2] = 4000; pj->fx.send[2][3] = 77; pj->fx.send[1][1] = 9;
     sanitizeFx(pj->fx);
-    ok(pj->fx.delay[0] == 7 && pj->fx.reverb[1] == 0 && pj->fx.amp[1][6] == 3 && pj->fx.send[0][1] == 127 && pj->fx.send[2][3] == 0, "sanitize clamps lists and values, the spare send is 0");
+    ok(pj->fx.delay[0] == 7 && pj->fx.reverb[1] == 0 && pj->fx.amp[1][6] == 3 && pj->fx.send[0][2] == 127 && pj->fx.send[2][3] == 0, "sanitize clamps lists and values, the spare send is 0");
+    ok(pj->fx.send[1][1] == 0, "a retired send column (REVERB lives in the sound's COLOUR) is cleared");
     delete pj;
 
     // the FX screen: one list page of six views, the knobs
@@ -1213,7 +1214,7 @@ static void testFx() {
         r.key(Key::Down);
         ok(r.ui->fxView() == FX_SENDS && r.labels(0) == "LANE,DELAY,REVERB,CHORUS" && r.cell(4).dis, "SENDS: the lane and its sound's three sends, the rest greyed");
         r.turn(2, 50);
-        ok(r.pj->fx.send[r.ui->part()][1] == 50 && r.val(2) == "39%", "a send: " + r.val(2));
+        ok(sendOf(*r.pj, r.ui->part(), 1) == 50 && r.val(2) == "39%", "a send: " + r.val(2));
         r.turn(0, 4);
         ok(r.ui->sel() == 7 && r.ui->part() == 7 && r.val(2) == "0%", "T1 picks the lane, and so its sound");
         r.key(Key::Down);
@@ -1225,22 +1226,22 @@ static void testFx() {
         r.key(Key::Down); r.key(Key::Down); r.key(Key::Down); r.key(Key::Down); r.key(Key::Down);
         // CLEAR: the view back to defaults, undone by SHIFT + CLEAR
         r.turn(1, 20);
-        const int v1 = r.pj->fx.send[7][0];
+        const int v1 = sendOf(*r.pj, 7, 0);
         r.key(Key::Clear);
-        ok(r.pj->fx.send[7][0] == 0 && v1 == 20 && has(r.toast(), "BACK TO DEFAULTS"), "- resets the view (for the sound on screen)");
+        ok(sendOf(*r.pj, 7, 0) == 0 && v1 == 20 && has(r.toast(), "BACK TO DEFAULTS"), "- resets the view (for the sound on screen)");
         r.shiftKey(Key::Clear);
-        ok(r.pj->fx.send[7][0] == 20, "SHIFT + CLEAR brings it back");
-        ok(r.pj->fx.send[0][0] == 0 && r.pj->fx.send[1][0] == 0, "the other parts' sends were not touched");
+        ok(sendOf(*r.pj, 7, 0) == 20, "SHIFT + CLEAR brings it back");
+        ok(sendOf(*r.pj, 0, 0) == 0 && sendOf(*r.pj, 1, 0) == 0, "the other parts' sends were not touched");
         // an undo restores only what the reset replaced: edits to other views made since stay
         r.turn(1, 5);                       // SENDS, part C: DELAY 25
-        const int sendBefore = r.pj->fx.send[2][0];
+        const int sendBefore = sendOf(*r.pj, 2, 0);
         r.key(Key::Clear);
         r.key(Key::Up);                     // to AMP
         r.turn(1, 9);
         const int driveBefore = r.pj->fx.amp[r.ui->part()][1];
         r.key(Key::Down);                   // back to SENDS
         r.shiftKey(Key::Clear);
-        ok(r.pj->fx.send[2][0] == sendBefore && r.pj->fx.amp[r.ui->part()][1] == driveBefore, "undo brings back the reset sends and keeps the amp edit made after it");
+        ok(sendOf(*r.pj, 2, 0) == sendBefore && r.pj->fx.amp[r.ui->part()][1] == driveBefore, "undo brings back the reset sends and keeps the amp edit made after it");
         r.key(Key::Clear); r.key(Key::Clear);
         ok(has(r.toast(), "ALREADY AT THE DEFAULTS"), "- on a view at its defaults says so");
         // the AMP reset is per part
@@ -1269,8 +1270,8 @@ static void testFxCost() {
     makeDefaultProject(*pj);
     const float base = voiceTotal(*pj);
     ok(fabsf(fxCostOf(*pj)) < 1e-6f && !fxDesc(*pj).fx, "no effects in use: no cost");
-    pj->fx.send[0][1] = 40;                 // part A to the reverb
-    pj->fx.send[1][0] = 20;                 // part B to the delay
+    setSend(*pj, 0, 1, 40);                 // part A to the reverb
+    setSend(*pj, 1, 0, 20);                 // part B to the delay
     pj->fx.comp[0] = 1;
     ok(fabsf(fxCostOf(*pj) - (cost::kCostReverb + cost::kCostDelay + cost::kCostComp)) < 1e-5f, "the shared effects in use are summed: " + std::to_string(fxCostOf(*pj)));
     ok(fabsf(voiceTotal(*pj) - base - fxCostOf(*pj)) < 1e-5f, "the voice total includes them");
@@ -1428,8 +1429,8 @@ static void testParts() {
         const int d = idleSound(*p);
         if (d >= 0) {
             partEd(*p, d).voices = 5;
-            p->fx.send[d][1] = 90;
-            const bool quiet = !(fxMaskOf(p->fx, p->idle) & cost::kFxReverb);
+            setSend(*p, d, 1, 90);
+            const bool quiet = !(fxMaskOf(*p, p->idle) & cost::kFxReverb);
             const float before = voiceTotal(*p);
             refreshIdleParts(*p, 1u << d);
             ok(!isIdlePart(*p, d) && voiceTotal(*p) > before, "a sound played from MIDI goes into the budget while it sounds");
@@ -1471,7 +1472,7 @@ static void testParts() {
             q.pages[PG_FLT1][3] = 100; q.pages[PG_FLT2][0] = 2; p->fx.amp[i][0] = 3;
         }
         refreshIdleParts(*p);
-        p->fx.send[0][1] = 80; p->fx.send[0][0] = 80; p->fx.send[0][2] = 80; p->fx.comp[0] = 1;
+        setSend(*p, 0, 1, 80); setSend(*p, 0, 0, 80); setSend(*p, 0, 2, 80); p->fx.comp[0] = 1;
         Ladder l;
         buildLadder(*p, l);
         ok(l.count < cost::kMaxSteps, "the ladder of ten sounds at their dearest fits: " + std::to_string(l.count));
@@ -1483,13 +1484,13 @@ static void testParts() {
     {   // the last sound round trips
         Project* v = new Project;
         makeDefaultProject(*v);
-        partEd(*v, 9).preset = 321; partEd(*v, 9).level = 55; v->fx.amp[9][0] = 4; v->fx.send[9][2] = 44;
+        partEd(*v, 9).preset = 321; partEd(*v, 9).level = 55; v->fx.amp[9][0] = 4; setSend(*v, 9, 2, 44);
         MemSink sink;
         ok(writeProject(*v, sink), "write ten sounds");
         Project* out = new Project; Project* scratch = new Project;
         MemSource src(sink.bytes);
         ok(readProject(src, *scratch, *out) && out->sounds[9].colour[engines::colour::LEVEL] == v->sounds[9].colour[engines::colour::LEVEL] && out->fx.amp[9][0] == 4 &&
-           out->fx.send[9][2] == 44, "sound 10 comes back from the card");
+           sendOf(*out, 9, 2) == 44, "sound 10 comes back from the card");
         delete v; delete out; delete scratch;
     }
 }
@@ -2752,7 +2753,7 @@ static void testFxLocks() {
         ok(r.ui->mode() == Mode::Fx && r.ui->fxView() == FX_SENDS && r.ui->lockOpen(), "FX keeps the lock open on the SENDS view");
         ok(r.cell(0).dis && r.label(1) == "DELAY", "the lane knob is off; DELAY, REVERB and CHORUS are the locks");
         r.turn(2, 6);
-        ok(a.st[2].lockValue(lockKey(PG_FXSEND, 1), -1) == 6 && r.cell(2).lock && r.pj->fx.send[a.part][1] == 0, "turning REVERB locks the step's send; the part's own send is not touched");
+        ok(a.st[2].lockValue(lockKey(PG_FXSEND, 1), -1) == 6 && r.cell(2).lock && sendOf(*r.pj, a.part, 1) == 0, "turning REVERB locks the step's send; the part's own send is not touched");
         ok(has(r.toast(), "NOTHING ELSE SENDS"), "an effect nobody else sends to: " + r.toast());
         r.turn(0, 1);
         ok(has(r.toast(), "LOCKED TO ITS LANE"), "the lane knob explains itself: " + r.toast());
@@ -2783,7 +2784,7 @@ static void testFxLocks() {
         r.fxNext();
         ok(r.ui->fxView() == FX_SENDS, "and FX goes through all six views again");
         r.turn(1, 3);
-        ok(r.pj->fx.send[r.ui->part()][0] == 3 && !a.st[2].hasLock(lockKey(PG_FXSEND, 0)), "and a knob there sets the part's own send");
+        ok(sendOf(*r.pj, r.ui->part(), 0) == 3 && !a.st[2].hasLock(lockKey(PG_FXSEND, 0)), "and a knob there sets the part's own send");
     }
     {   // the project file keeps them, and refuses what is not lockable
         Project* v = new Project;
@@ -3136,7 +3137,7 @@ static void testStressProject() {
     ok(synthLanes == 6 && sampleLanes == 4 && __builtin_popcount(parts) == 6, "stress: six synth lanes on six parts, four sample lanes");
     ok(hits == 160 && locked == 80, "stress: every 16th on ten lanes, half the steps locked: " + std::to_string(hits) + " " + std::to_string(locked));
     bool sends = true;
-    for (int part = 0; part < kSounds; ++part) sends = sends && p->fx.send[part][0] > 0 && p->fx.send[part][1] > 0;
+    for (int part = 0; part < kSounds; ++part) sends = sends && sendOf(*p, part, 0) > 0 && sendOf(*p, part, 1) > 0;
     ok(sends, "stress: delay and reverb on every part");
     Project* q = new Project;
     int m = 0;
@@ -3574,7 +3575,7 @@ static void testPresetFx() {
     const FxSettings before = r.pj->fx;
     const int part = r.ui->part();
     r.key(Key::Ok);
-    ok(partEd(*r.pj, part).preset == rich && r.pj->fx.send[part][0] > 0 && r.pj->fx.send[part][1] > 0, "OK loads the preset and its sends");
+    ok(partEd(*r.pj, part).preset == rich && sendOf(*r.pj, part, 0) > 0 && sendOf(*r.pj, part, 1) > 0, "OK loads the preset and its sends");
     ok(r.sv.holds > 0 && r.sv.held == 0, "the sends and the amp change with the audio held, and let go");
     r.shiftKey(Key::Clear);
     ok(memcmp(&before, &r.pj->fx, sizeof(before)) == 0, "undo puts the effects back exactly");
@@ -3590,6 +3591,7 @@ static void testPresetFx() {
             applyPresetFx(x, 0, i);
             FxSettings y = x;
             sanitizeFx(y);
+            memcpy(y.send, x.send, sizeof x.send);   // (sanitize clears the retired send columns: a project keeps DELAY and REVERB in COLOUR)
             ranges += memcmp(&x, &y, sizeof(x)) != 0;
             if (x.amp[0][0] == 0) {
                 ++offTotal;
@@ -3610,18 +3612,19 @@ static void testPresetFx() {
         while (q.ui->browseIdx() < row2) q.key(Key::Down);
         const int part2 = q.ui->part();
         q.pj->fx.comp[0] = 1;                     // before the load: on, and not the preset's business
-        q.pj->fx.send[(part2 + 1) % 3][2] = 33;   // another part's send
+        setSend(*q.pj, (part2 + 1) % 3, 2, 33);   // another part's send
         const FxSettings pre = q.pj->fx;
+        const int preSend[2] = {sendOf(*q.pj, part2, 0), sendOf(*q.pj, part2, 1)};
         q.key(Key::Ok);
         const FxSettings post = q.pj->fx;
         ok(post.comp[0] == 1 && post.send[(part2 + 1) % 3][2] == 33, "a load leaves the compressor and the other parts' sends alone");
         q.pj->fx.reverb[1] = (int16_t)(post.reverb[1] == 77 ? 78 : 77);   // an edit after the load (the FX screen)
-        q.pj->fx.send[(part2 + 2) % 3][0] = 9;
+        setSend(*q.pj, (part2 + 2) % 3, 0, 9);
         q.shiftKey(Key::Clear);
-        ok(q.pj->fx.send[part2][0] == pre.send[part2][0] && q.pj->fx.send[part2][1] == pre.send[part2][1] && q.pj->fx.amp[part2][0] == pre.amp[part2][0],
+        ok(sendOf(*q.pj, part2, 0) == preSend[0] && sendOf(*q.pj, part2, 1) == preSend[1] && q.pj->fx.amp[part2][0] == pre.amp[part2][0],
            "undo gives back the part's sends and amp");
-        ok(q.pj->fx.reverb[1] != pre.reverb[1] && q.pj->fx.send[(part2 + 2) % 3][0] == 9, "but keeps the shared reverb and the other part's send as edited since");
-        ok(q.pj->fx.comp[0] == 1 && q.pj->fx.send[(part2 + 1) % 3][2] == 33, "and the compressor and the other part's send");
+        ok(q.pj->fx.reverb[1] != pre.reverb[1] && sendOf(*q.pj, (part2 + 2) % 3, 0) == 9, "but keeps the shared reverb and the other part's send as edited since");
+        ok(q.pj->fx.comp[0] == 1 && sendOf(*q.pj, (part2 + 1) % 3, 2) == 33, "and the compressor and the other part's send");
     }
     // a preset whose file cannot be read: a toast, and nothing changes
     {

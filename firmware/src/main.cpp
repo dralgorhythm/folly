@@ -589,7 +589,7 @@ static void sessionFx(app::Project& pj, uint8_t fx) {
     if (fx == board::FxComp || fx == board::FxFull) pj.fx.comp[0] = 1;
     if (fx == board::FxChorus || fx == board::FxFull) for (int p = 0; p < app::kFxParts; ++p) pj.fx.send[p][2] = 40;
     if (fx == board::FxAmp || fx == board::FxFull) pj.fx.amp[0][0] = 1;
-    if (fx == board::FxReverbOnly || fx == board::FxReverbShort) for (int p = 0; p < app::kFxParts; ++p) pj.fx.send[p][0] = 0;   // no delay send
+    if (fx == board::FxReverbOnly || fx == board::FxReverbShort) for (int p = 0; p < app::kFxParts; ++p) app::setSend(pj, p, 0, 0);   // no delay send (the sound's COLOUR)
 }
 // before the Ui and the audio: save the scene (LoadSave), or, after a power-on, load the slot over it (LoadPowerOn)
 static void sessionCard() {

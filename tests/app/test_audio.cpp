@@ -276,22 +276,31 @@ static void testResolver() {
     ok(audio::Resolver::slotOf(ParamId{unit::Sampler, 0}) == audio::Resolver::kNoSlot, "a sampler lane's parameter is not a sound's");
     ok(res.eff(2, ParamId{unit::Cathode, 24}) == 17, "eff by id");
     // the effects overlay: base when nothing is held; the latest set wins; a release lets go of only its own set; base moving under a set shows
-    ok(&res.fx() == &pj->fx && !res.fxHeld(), "no effects lock held: the project's effects");
+    // (the sends: each sound's DELAY and REVERB from its COLOUR, the chorus from its column)
+    auto plain = [&] {
+        bool same = memcmp(res.fx().delay, pj->fx.delay, sizeof pj->fx.delay) == 0 && memcmp(res.fx().amp, pj->fx.amp, sizeof pj->fx.amp) == 0;
+        for (int p = 0; p < kSounds; ++p) for (int e = 0; e < kSendsUsed; ++e) same = same && res.fx().send[p][e] == sendOf(*pj, p, e);
+        return same;
+    };
+    setSend(*pj, 4, 1, 33);
+    res.recompose();
+    ok(plain() && res.fx().send[4][1] == 33 && !res.fxHeld(), "no effects lock held: the project's effects, its sends from COLOUR");
     const Lock s1{lockKey(PG_FXSEND, 0), 0, 90}, s2{lockKey(PG_FXSEND, 0), 0, 20}, junk{lockKey(PG_FXSEND, 0), 0, 999};
     res.fxLock(3, 1, &s1, 1, 7);
-    ok(res.fx().send[1][0] == 90 && res.fx().send[0][0] == pj->fx.send[0][0], "a lane's set over its part's send");
+    ok(res.fx().send[1][0] == 90 && res.fx().send[0][0] == sendOf(*pj, 0, 0), "a lane's set over its part's send");
     res.fxLock(4, 1, &s2, 1, 8);
     ok(res.fx().send[1][0] == 20, "a later set on the same knob wins");
     res.fxRelease(4, 99);
     ok(res.fx().send[1][0] == 20, "a release with another token lets go of nothing");
     res.fxRelease(4, 8);
     ok(res.fx().send[1][0] == 90, "its own token: the earlier set shows again");
-    pj->fx.send[2][1] = 55;
+    setSend(*pj, 2, 1, 55);
+    res.recompose();   // (a send is COLOUR: it reaches eff at the block's start)
     ok(res.fx().send[2][1] == 55 && res.fx().send[1][0] == 90, "base moving under a held set");
     res.fxLock(3, 1, &junk, 1, 9);
     ok(res.fx().send[1][0] == 127, "a lock is held to its knob's range");
     res.fxReleaseAll();
-    ok(&res.fx() == &pj->fx, "all let go: the project's effects again");
+    ok(plain(), "all let go: the project's effects again");
     // a setup parameter (an effect's MODEL) is never laid on: fxLockable refuses it, and no legacy lock key can reach it
     const ParamId delayModel{unit::FxDelay, kFxModel}, reverbModel{unit::FxReverb, kFxModel};
     ok(paramIsSetup(delayModel) && paramIsSetup(reverbModel), "(both MODELs are setup)");
@@ -1281,7 +1290,7 @@ static void testFxInstrument(SampleLib* lib) {
         load = 1.5f;
         r.inst->setLoadSource([]() { return load; });
         r.inst->setAutoDegrade(true);
-        for (int p = 0; p < 3; ++p) r.pj->fx.send[p][1] = 100;
+        for (int p = 0; p < 3; ++p) setSend(*r.pj, p, 1, 100);
         auto k = laneEd(*r.pj, 0, 7);
         k.mute = 0;
         r.tp.playing = 1; r.tp.playGen = 1;
@@ -1304,7 +1313,7 @@ static void testFxInstrument(SampleLib* lib) {
         b.pj->fx.comp[1] = 10; b.pj->fx.comp[5] = 120; b.pj->fx.amp[0][1] = 120; b.pj->fx.amp[1][4] = 5; b.pj->fx.send[0][3] = 77;
         a.run(900); b.run(900);
         ok(a.L == b.L && a.R == b.R && maxAbs(a.L, 0, a.L.size()) > 0.01 && !b.inst->effects().ampRunning(0), "effects idle but set: the output is identical, bit for bit");
-        b.pj->fx.send[7][1] = 60;   // a send (the drum lane's sound): now the section runs, and the output differs
+        setSend(*b.pj, 7, 1, 60);   // a send (the drum lane's sound): now the section runs, and the output differs
         b.run(900); a.run(900);
         double d = 0;
         for (size_t i = 900 * 32; i < a.L.size(); ++i) d = std::max(d, (double)fabsf(a.L[i] - b.L[i]));
@@ -1317,14 +1326,14 @@ static void testFxInstrument(SampleLib* lib) {
             k.mute = 0; k.eu = 0; k.n = 16; k.st[0].ov = 1;
             r->tp.playing = 1; r->tp.playGen = 1;
         }
-        wet.pj->fx.send[7][1] = 100;   // the drum lane's reverb send
+        setSend(*wet.pj, 7, 1, 100);   // the drum lane's reverb send
         wet.pj->fx.reverb[1] = (int16_t)fxDefault(FX_REVERB, 1);
         dry.run(1500); wet.run(1500);
         double dd = 0, ww = 0, df = 0;
         for (size_t i = 24000; i < 48000; ++i) { dd += (double)dry.L[i] * dry.L[i]; ww += (double)wet.L[i] * wet.L[i]; const double x = wet.L[i] - dry.L[i]; df += x * x; }
         ok(df > 0.1 * dd && df > 1e-4, "a reverb send adds a tail after the drum (the part itself is untouched): added energy " + std::to_string(df) + " vs " + std::to_string(dd));
         // clearing the effects after a "project load" leaves them silent
-        wet.pj->fx.send[7][1] = 0;
+        setSend(*wet.pj, 7, 1, 0);
         wet.tp.playing = 0;
         wet.inst->stopAllSound();
         wet.inst->clearFx();
@@ -1415,10 +1424,10 @@ static void testSevenParts(SampleLib* lib) {
         InstRig r(lib), q(lib);
         for (InstRig* x : {&r, &q}) {
             arm(*x, 0, 6);
-            x->pj->fx.send[0][1] = 127;   // lane 0 holds G's copy
+            setSend(*x->pj, 0, 1, 127);   // lane 0 holds G's copy
             x->tp.playing = 1; x->tp.gstep = -1; x->tp.pstep = 0;
         }
-        q.pj->fx.send[0][1] = 0;
+        setSend(*q.pj, 0, 1, 0);
         r.run(1400); q.run(1400);
         ok(rms(r.L, 40000, 44000) > rms(q.L, 40000, 44000) * 3.0, "part G's send reaches the reverb");
     }
@@ -2265,9 +2274,9 @@ static void testSongExport(SampleLib* lib) {
         const int16_t time = pj.fx.delay[1];
         pj.fx.delay[0] = 0;
         pj.fx.delay[1] = 126;              // close to a second
-        pj.fx.send[7][0] = 100;   // the kick's
+        setSend(pj, 7, 0, 100);   // the kick's
         ok(run(EXPORT_WAV, f) == EXPORT_DONE, "with a long delay");
-        pj.fx.send[7][0] = 0;
+        setSend(pj, 7, 0, 0);
         ok(run(EXPORT_WAV, none) == EXPORT_DONE, "without");
         ok(f.kept[0].bytes.size() > none.kept[0].bytes.size() + 44100, "the echoes are in the file: " + std::to_string(f.kept[0].bytes.size()) + " against " + std::to_string(none.kept[0].bytes.size()));
         pj.fx.delay[1] = time;
@@ -2348,12 +2357,12 @@ static void testSongExport(SampleLib* lib) {
     ok(!tp.playing, "and leaves everything as it was");
     {   // and nothing of it is heard when the instrument comes back
         MemFiles f;
-        pj.fx.send[7][1] = 120;
+        setSend(pj, 7, 1, 120);
         run(EXPORT_WAV, f, 3);
         float tl[32], tr[32], left = 0;
         for (int i = 0; i < 40; ++i) { inst.beginBlock(); inst.render(tl, tr, 32); for (int k = 0; k < 32; ++k) left = fabsf(tl[k]) > left ? fabsf(tl[k]) : left; }
         ok(left < 0.001f, "the reverb of a render given up is gone: " + std::to_string(left));
-        pj.fx.send[7][1] = 0;
+        setSend(pj, 7, 1, 0);
     }
     MemFiles st2;
     ok(run(EXPORT_STEMS, st2, 60) == EXPORT_STOPPED && st2.removed == 1, "STOP among the stems takes away the one it was on");
@@ -2732,10 +2741,10 @@ static void testPresetLibrary(SampleLib* lib) {
             auto part = partEd(*r.pj, 0);
             applyPresetIndex(part.pages, i);
             if (presetVoices(i) > 0) part.voices = (uint8_t)presetVoices(i);
-            applyPresetFx(r.pj->fx, 0, i);
+            applyPresetFx(*r.pj, 0, i);
             fitVoicesToBudget(*r.pj, 0);   // as loading it in BROWSE does
             bool any = r.pj->fx.amp[0][0] > 0;
-            for (int k = 0; k < kSendsUsed; ++k) any = any || r.pj->fx.send[0][k] > 0;
+            for (int k = 0; k < kSendsUsed; ++k) any = any || sendOf(*r.pj, 0, k) > 0;
             withFx += any;
             const double total = partCost(*r.pj, 0) + fxCostOf(*r.pj);   // the preset's part with its amp, and the shared effects it sends to
             worstTotal = std::max(worstTotal, total);
@@ -2842,7 +2851,7 @@ static void testFxLocks(SampleLib* lib) {
         partEd(*r.pj, 0).voices = 2;
         if (lockSend) a.st[0].setLock(lockKey(PG_FXSEND, 1), 127);   // REVERB send, 0 in the part
         if (lockAmp) a.st[0].setLock(lockKey(PG_FXAMP, 1), 127);     // amp DRIVE, 0 in the part
-        r.pj->fx.send[0][1] = 0;
+        setSend(*r.pj, 0, 1, 0);
         r.tp.playing = 1; r.tp.playGen = 1;
     };
     auto energy = [&](const std::vector<float>& x, double t0, double t1) { double s = 0; for (size_t i = (size_t)(t0 * 44100); i < (size_t)(t1 * 44100) && i < x.size(); ++i) s += (double)x[i] * x[i]; return s; };
