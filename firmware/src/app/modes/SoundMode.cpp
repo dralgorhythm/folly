@@ -17,15 +17,6 @@ void SoundMode::bindings(Bind b[8]) const {
     for (int i = 0; i < 8; ++i) setBind(b, i, B::Param, i);
 }
 
-bool SoundMode::pageKey(int target) {
-    if (target == PG_SLC && p_.ps.mode == Mode::Sound && p_.ps.page == PG_SLC && !edit_ && !p_.ps.lockOn) {   // the key again: the slices one by one
-        edit_ = true;
-        p_.say("SLICE EDIT: ONE SLICE AT A TIME");
-        return true;
-    }
-    edit_ = false;
-    return false;
-}
 
 void SoundMode::fixSel(int count) { sel_ = clampi(sel_, 0, count > 0 ? count - 1 : 0); }
 
@@ -227,9 +218,13 @@ bool SoundMode::apply(const Bind& bd, int d) {
     }
 }
 
+// SHIFT + OK saves the sound as a preset; OK on the SLICE face turns the slice knobs on and off (the slices one by one)
 bool SoundMode::key(Key k) {
-    if (k != Key::Ok || !p_.ps.shift) return false;
-    p_.openSaveMode();
+    if (k != Key::Ok) return false;
+    if (p_.ps.shift) { p_.openSaveMode(); return true; }
+    if (p_.ps.page != PG_SLC || p_.ps.lockOn) return false;
+    edit_ = !edit_;
+    p_.say(edit_ ? "ONE SLICE AT A TIME" : "THE WHOLE SAMPLE");
     return true;
 }
 

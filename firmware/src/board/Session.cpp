@@ -61,6 +61,8 @@ const SessionRun kK3[] = {
     {"stress fill", 520, 0, SessionScene::Stress, 0, LoadFill, 60, 4000},
     {"full mix fill gov", 520, 0, SessionScene::Stress, 1, LoadFill, 60, 4000, FxFull},
     {"demo set gov", 520, 0, SessionScene::Demo, 1, LoadNone, 60, 4000},
+    {"demo v0 gov", 520, 0, SessionScene::DemoV0, 1, LoadNone, 40, 4000},
+    {"stress screen flips", 520, 0, SessionScene::Stress, 0, LoadBrowse, 40, 4000},   // STEP redrawn every 2 s: does prebuild keep up (ahead late)
     {"tour pass 4000", 520, 0, SessionScene::Stress, 0, LoadTour, 72, 4000},
 };
 // K3B: the K3 code linked with the Drum and Metal renders in ITCM (build-dir itcm_functions.ld, k3-run-sheet.md): the demo set's playing

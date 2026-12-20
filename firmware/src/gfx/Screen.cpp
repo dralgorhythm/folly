@@ -74,6 +74,7 @@ static void drawSound(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 static void drawMixer(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 static void drawBrowse(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 static void drawProject(Canvas&, const Ui&, const UiFrameState&, uint32_t);
+static void drawInfo(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 static void drawFx(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 static void drawSave(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 static void drawRecord(Canvas&, const Ui&, const UiFrameState&, uint32_t);
@@ -88,14 +89,16 @@ static constexpr ModeView kModeViews[] = {
     {drawPlay,     0x19d3e6, "PLAY"},
     {drawStepMode, 0xffb02e, "STEP"},
     {drawSound,    0x19d3e6, "SOUND"},   // accent overridden per sound page by accent() below
-    {drawMixer,    0x6df08c, "MIXER"},
+    {drawMixer,    0x6df08c, "MIX"},
     {drawBrowse,   0x4f8cff, "BROWSE"},
-    {drawProject,  0xc9d3d9, "PROJECT"},
+    {drawProject,  0xc9d3d9, "MEMORY"},
     {drawPlay,     0x9fd4ff, "SONG"},    // (Mode::Song is unreachable since L11: a placeholder row keeps the table in enum order)
     {drawFx,       0xb48cff, "FX"},
     {drawSave,     0x4f8cff, "SAVE"},
     {drawRecord,   0xff5a5a, "REC"},
+    {drawInfo,     0xc9d3d9, "INFO"},
 };
+static_assert(sizeof(kModeViews) / sizeof(kModeViews[0]) == (int)Mode::Info + 1, "one row per Mode, in enum order");
 
 static uint32_t modeAccent(Mode m) { return kModeViews[(int)m].accent; }
 static uint32_t accent(const Ui& ui) { return ui.mode() == Mode::Sound ? pageDef(ui.page()).acc : modeAccent(ui.mode()); }
@@ -199,23 +202,21 @@ static void drawFrame(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
     else cv.fill(0, 85, kWidth, 1, kLine);
     cv.fill(0, 454, kWidth, 1, kLine);
     for (int i = 0; i < 8; ++i) drawCell(cv, f.cells[i], i, acc);
-    // top left: the mode (and how to go back)
+    // top left: the page (the panel map's name), and under it its faces, the one on screen lit (the arrows move them: design 11.2)
     Str<24> tag, back;
+    const Place pl = ui.place();
     if (locking) tag.add("LOCK");
-    else if (ui.tracker()) tag.add("TRACKER");
-    else if (ui.mode() == Mode::Sound) {   // the corner is 80 px wide: the two filters and the unison page get short names (a cut-off 'FILTER 2' read as 'FILTER')
-        const int pgi = ui.page();
-        tag.add(pgi == PG_FLT1 ? "FLT 1" : pgi == PG_FLT2 ? "FLT 2" : pgi == PG_SUB ? "SUB/UNI" : pageDef(pgi).title);
-    }
+    else if (pl != Place::Count) tag.add(viewOf(pl).name);
     else tag.add(kModeViews[(int)ui.mode()].name);
     if (tag.n > 7) { tag.s[7] = 0; tag.n = 7; }
     if (locking) back.ch('L').num(ui.lockLane() + 1).add(" S").num(ui.lockIdx() + 1);
-    else back.add(ui.mode() != Mode::Play ? "L BACK" : "HOME");
+    else if (ui.faces() > 1)
+        for (int i = 0; i < ui.faces(); ++i) back.add(i ? " " : "").add(i == ui.face() ? GLYPH_DISC : GLYPH_RING);
     corner(cv, 0, 0, tag.c_str(), locking ? kLock : acc, back.c_str());
     // top right: transport and tempo, and a red D-level badge while the CPU gives things up
     Str<24> tr, bpm;
     tr.add(tp.playing ? (tp.songPlaying ? GLYPH_PLAY " SONG" : GLYPH_PLAY " PLAY") : GLYPH_STOP " STOP");
-    const bool tempoKnob = ui.mode() == Mode::Play || (ui.mode() == Mode::ProjectM && ui.projSub() == 0);   // T1 / T3 show it: the corner says it where no knob does
+    const bool tempoKnob = ui.mode() == Mode::Play;   // T1 shows it: the corner says it where no knob does
     if (!tempoKnob) bpm.num(ui.project().bpm).add(" BPM");
     corner(cv, 880, 0, tr.c_str(), tp.playing ? kGood : locking ? kLock : kDim, bpm.c_str(), 0);
     const int lvl = f.degradeLevel;
@@ -378,8 +379,8 @@ static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     else if (ln.arp.mode) t.add("ARP ").add(kArpModes[ln.arp.mode]).add(" x").num(kArpRates[ln.arp.rate]).add(" OCT").num(ln.arp.oct);
     else t.add("ARP OFF");
     x += cv.text(F::kDisplay600_16, x, 105, t.c_str(), kDim, Align::Left, kLs04) + 14;
-    static const char* const kTabsSynth[] = {"NOTES", "CHORD + ARP", "TRACKER"};
-    static const char* const kTabsSmp[] = {"NOTES", "SAMPLE PER STEP", "TRACKER"};
+    static const char* const kTabsSynth[] = {"STEPS", "TRACKER", "CHORD + ARP"};   // the faces, in the arrows' order (Views.cpp)
+    static const char* const kTabsSmp[] = {"STEPS", "TRACKER", "SAMPLES"};
     const char* const* tabs = smp ? kTabsSmp : kTabsSynth;
     Str<16> pg;
     pg.add("PAGE ").num(ui.stepPage() + 1).ch('/').num(pages);
@@ -398,7 +399,7 @@ static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
                 cv.text(F::kDisplay600_16, x, 105, k.c_str(), kDim, Align::Left, kLs04);
         }
     }
-    drawTabs(cv, 936, 101, tabs, 3, ui.stepSub(), acc);
+    drawTabs(cv, 936, 101, tabs, 3, ui.face(), acc);
     cv.text(F::kDisplay600_16, pageX, 105, pg.c_str(), kDim, Align::Right, kLs04);
 
     // the rows
@@ -982,15 +983,15 @@ static void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
                                              "Tempo, swing and pattern are on the PLAY view."};
         for (int i = 0; i < 4; ++i) cv.text(F::kDisplay600_18, 40, T + textTopFromBaseline(F::kDisplay600_18, 80 + i * 34), kLines[i], kDim);
     }
-    // the label over the picture: LANE n · preset (or LANE n · SAMPLER)
+    // the label over the picture: LANE n · the face · preset (or SAMPLER)
     Str<4> lno;
     lno.num(ui.part() + 1);
     int x = 24 + cv.text(F::kDisplay600_16, 24, 95, "LANE ", kDim, Align::Left, kLs06);
     x += cv.text(F::kDisplay700_16, x, 95, lno.c_str(), acc, Align::Left, kLs06);
     Text v;
-    v.add(GLYPH_DOT);
-    if (samplerOf(pj, ui.part())) v.add("SAMPLER");
-    else if (pj.sounds[ui.part()].preset >= 0) v.add(presetName(pj.sounds[ui.part()].preset));
+    v.add(GLYPH_DOT).add(faceOf(ui.place(), samplerOf(pj, ui.part()), ui.face()).name);
+    if (samplerOf(pj, ui.part())) v.add(GLYPH_DOT "SAMPLER");
+    else if (pj.sounds[ui.part()].preset >= 0) v.add(GLYPH_DOT).add(presetName(pj.sounds[ui.part()].preset));
     upper(v);
     cv.text(F::kDisplay600_16, x, 95, v.c_str(), kDim, Align::Left, kLs06);
 }
@@ -1107,29 +1108,29 @@ static void drawBrowse(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t
     }
 }
 
-// PROJECT view 2: each lane's MIDI channel and note
+// INFO's lane rows: each lane's MIDI channel and note
 static void drawMidi(Canvas& cv, const Ui& ui, uint32_t acc) {
     const Project& pj = ui.project();
     const SampleLib& lib = ui.samples();
     // column titles
-    const int y0 = 137, rowH = 31;
-    cv.text(F::kDisplay600_16, 28, 108, "LANE", kDim, Align::Left, kLs04);
-    cv.text(F::kDisplay600_16, 120, 108, "PLAYS", kDim, Align::Left, kLs04);
-    cv.text(F::kDisplay600_16, 420, 108, "CHANNEL", kDim, Align::Left, kLs04);
-    cv.text(F::kDisplay600_16, 560, 108, "NOTE", kDim, Align::Left, kLs04);
+    const int y0 = 197, rowH = 25;
+    cv.text(F::kDisplay600_16, 28, 172, "LANE", kDim, Align::Left, kLs04);
+    cv.text(F::kDisplay600_16, 120, 172, "PLAYS", kDim, Align::Left, kLs04);
+    cv.text(F::kDisplay600_16, 420, 172, "CHANNEL", kDim, Align::Left, kLs04);
+    cv.text(F::kDisplay600_16, 560, 172, "NOTE", kDim, Align::Left, kLs04);
     for (int i = 0; i < kLanes; ++i) {
         const LaneHead& l = ui.pattern().lanes[i];
         const Sound& m = pj.sounds[i];
         const int y = y0 + i * rowH;
-        const bool sel = i == ui.midiLane(), smp = samplerOf(pj, i);
+        const bool sel = ui.infoRow() > 0 && i == ui.midiLane(), smp = samplerOf(pj, i);
         const uint32_t fg = sel ? kDark : kInk;
         if (sel) cv.fill(0, y, kWidth, rowH - 1, acc);
         cv.fill(0, y + rowH - 1, kWidth, 1, kListLine);
-        const int ty = y + (rowH - 1 - 22) / 2;
+        const int ty = y + (rowH - 1 - 20) / 2;
         Str<4> no;
         no.num(i + 1);
         cv.text(F::kMono600_17, 46, ty, no.c_str(), fg, Align::Right);
-        cv.fill(60, y + 4, 30, rowH - 9, kPartHex[i], 255, 3);
+        cv.fill(60, y + 3, 30, rowH - 7, kPartHex[i], 255, 3);
         Text what;
         if (smp) what.add(lib.count ? lib.items[clampi(sampleOf(pj, i), 0, lib.count - 1)].name : "?");
         else { what.add("synth, root "); noteName(what, l.root); }
@@ -1158,7 +1159,7 @@ static void drawMidi(Canvas& cv, const Ui& ui, uint32_t acc) {
     }
 }
 
-// PROJECT view 3: a song to files
+// MEMORY's last row: a pattern to files
 static void drawExport(Canvas& cv, const Ui& ui, uint32_t acc) {
     const Project& pj = ui.project();
     const Ground& g = pj.grounds[ui.exportSongIndex()];
@@ -1188,14 +1189,12 @@ static void drawExport(Canvas& cv, const Ui& ui, uint32_t acc) {
     if (ui.exportNote()[0]) cv.text(F::kMono400_17, 32, 340, ui.exportNote(), acc);
 }
 
-static void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
-    static const char* const kTabs[] = {"KEY + CARD", "MIDI", "EXPORT"};
-    drawTabs(cv, 944, 97, kTabs, 3, ui.projSub(), acc);
-    if (ui.projSub() == 1) { drawMidi(cv, ui, acc); return; }
-    if (ui.projSub() == 2) { drawExport(cv, ui, acc); return; }
+// INFO (design 13): one list. Row 0 is the project's (key, scale, clock), rows 1-10 the lanes' MIDI; UP and DOWN pick the row, the knobs are its.
+static void drawInfo(Canvas& cv, const Ui& ui, const UiFrameState&, uint32_t acc) {
     const Project& pj = ui.project();
-    const bool scl = pj.scale > 0;
-    cv.text(F::kDisplay600_16, 32, 102, "KEY AND SCALE", kDim, Align::Left, kLs04);
+    const bool scl = pj.scale > 0, sel = ui.infoRow() == 0;
+    if (sel) cv.fill(0, 93, 5, 66, acc);
+    cv.text(F::kDisplay600_16, 32, 102, "PROJECT", sel ? acc : kDim, Align::Left, kLs04);
     Text t;
     if (scl) {
         Str<16> sname;
@@ -1203,7 +1202,7 @@ static void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
         for (int i = 0; i < sname.n; ++i) if (sname.s[i] >= 'A' && sname.s[i] <= 'Z') sname.s[i] = (char)(sname.s[i] + 32);
         t.add(kNoteNames[pj.key]).ch(' ').add(sname.c_str()).add(GLYPH_DOT "synth notes snap to it; drum lanes do not");
     } else {
-        t.add("off" GLYPH_DOT "notes play as written (T1 key, T2 scale)");
+        t.add("no key" GLYPH_DOT "notes play as written");
     }
     cv.text(F::kMono400_17, 224, 101, t.c_str(), kInk);
     // the twelve notes: in the scale lit, the root amber
@@ -1211,21 +1210,28 @@ static void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
         const int rel = mod(i - pj.key, 12);
         const bool in = scl ? scaleHas(pj.scale, rel) : true, root = scl && rel == 0, blk = kNoteNames[i][1] == '#';
         const int x = 224 + i * 52;
-        cv.fill(x, 131, 48, 29, root ? kAmber : in ? 0x1f2a30 : blk ? 0x070a0c : 0x0d1215, 255, 3);
-        cv.text(F::kDisplay600_16, x + 24, 135, kNoteNames[i], root ? kDark : in ? 0xe8eef1 : 0x4a555c, Align::Center);
+        cv.fill(x, 128, 48, 27, root ? kAmber : in ? 0x1f2a30 : blk ? 0x070a0c : 0x0d1215, 255, 3);
+        cv.text(F::kDisplay600_16, x + 24, 131, kNoteNames[i], root ? kDark : in ? 0xe8eef1 : 0x4a555c, Align::Center);
     }
-    cv.text(F::kDisplay600_16, 32, 169, "PROJECTS", kDim, Align::Left, kLs04);
-    const Run runs[7] = {{&F::kMono400_17, "B1 picks a slot" GLYPH_DOT, kInk, 0}, {&F::kMono600_17, "OK", kInk, 0}, {&F::kMono400_17, " loads" GLYPH_DOT, kInk, 0},
-                         {&F::kMono600_17, "SHIFT + OK", kInk, 0}, {&F::kMono400_17, " saves (patterns, songs, sounds, key, tempo)" GLYPH_DOT, kInk, 0},
+    drawMidi(cv, ui, acc);
+}
+
+// MEMORY (design 13): one list, the factory's projects, the card's slots, then EXPORT.
+static void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
+    (void)f;
+    if (ui.projSub() == 2) { drawExport(cv, ui, acc); return; }
+    cv.text(F::kDisplay600_16, 32, 102, "PROJECTS", kDim, Align::Left, kLs04);
+    const Run runs[] = {{&F::kMono400_17, "B1 picks a row" GLYPH_DOT, kInk, 0}, {&F::kMono600_17, "OK", kInk, 0}, {&F::kMono400_17, " loads" GLYPH_DOT, kInk, 0},
+                         {&F::kMono600_17, "SHIFT + OK", kInk, 0}, {&F::kMono400_17, " saves" GLYPH_DOT, kInk, 0},
                          {&F::kMono600_17, GLYPH_RING, kInk, 0}, {&F::kMono400_17, " deletes", kInk, 0}};
-    drawRuns(cv, 224, 168, 704, 22, runs, 7);
+    drawRuns(cv, 224, 101, 704, 22, runs, int(sizeof(runs) / sizeof(runs[0])));
     // the list: the factory's projects, then the card's slots, as many rows as fit, with the cursor kept off the edge
-    const int total = kFactoryProjects + kCardSlots, rows = 8, cursor = ui.slot() + kFactoryProjects;
+    const int total = kFactoryProjects + kCardSlots, rows = 11, cursor = ui.slot() + kFactoryProjects;
     int top = cursor - rows / 2;
     top = top < 0 ? 0 : top > total - rows ? total - rows : top;
     for (int row = 0; row < rows; ++row) {
         const int i = top + row - kFactoryProjects;
-        const int y = 226 + row * 28;
+        const int y = 140 + row * 28;
         if (i < 0) {
             Str<4> f;
             f.ch('F').num(i + kFactoryProjects + 1);

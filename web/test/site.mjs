@@ -103,8 +103,9 @@ async function knobStops() {
 async function knobLists() {
   const mode = () => ev(`window.__st[${WS.knob[0]}]`);
   await click('[aria-label="layer 10"]');
-  await click('[aria-label="OSC 2"]');
-  await until(`window.__st[${WS.page}] === 12`, 3000, "the SLICE page");
+  await click('[aria-label="EXCITE"]');
+  await click('[aria-label="RIGHT"]');
+  await until(`window.__st[${WS.page}] === 12`, 3000, "the SLICE face");
   await drag('[title="T1"]', -20);
   ok(await mode() === 0, "a short drag on a list of three stays: " + await mode());
   await drag('[title="T1"]', -60);
@@ -128,7 +129,7 @@ async function knobLists() {
   await call("Input.dispatchMouseEvent", { type: "mouseReleased", x, y: y - 40, button: "left", clickCount: 1, pointerType: "mouse" });
   await sleep(150);
   await drag('[title="T1"]', 160);
-  await click('[aria-label="LANE"]');
+  await click('[aria-label="HOME"]');
 }
 // what every page must be: no errors, nothing from outside, the faces loaded, nothing wider than the screen
 async function common(name) {
@@ -263,16 +264,18 @@ async function trackerKeys() {
   const letter = (c) => tap(c, "Key" + c.toUpperCase(), c.toUpperCase().charCodeAt(0));
   const st = (i) => ev(`window.__st[${i}]`);
   const ROW = WS.row, POPOVER = WS.popover, NOTE = WS.note, VIEW = WS.stepView, CURSOR = WS.cursor, STEPS = WS.steps, LANE = WS.lane;
-  await click('[aria-label="LANE"]');
+  await click('[aria-label="HOME"]');
   await click('[aria-label="layer 3"]');
   await click('[aria-label="STEP"]');
-  for (let i = 0; i < 3 && await st(VIEW) !== 2; ++i) { await letter("s"); await sleep(200); }
-  await until(`window.__st[${VIEW}] === 2`, 3000, "S to reach the tracker");
+  await key("keyDown", "ArrowRight", "ArrowRight", 39); await key("keyUp", "ArrowRight", "ArrowRight", 39);
+  await until(`window.__st[${VIEW}] === 2`, 3000, "the right arrow to reach the tracker, STEP's second face");
   await key("keyDown", "ArrowDown", "ArrowDown", 40); await key("keyUp", "ArrowDown", "ArrowDown", 40);
   await until(`window.__st[${ROW}] === 1`, 3000, "the down arrow to move the row");
   ok(await st(LANE) === 2, "tracker: the arrow moved a row, not a lane");
+  await key("keyDown", "Shift", "ShiftLeft", 16);
   await key("keyDown", "ArrowRight", "ArrowRight", 39); await key("keyUp", "ArrowRight", "ArrowRight", 39);
-  await until(`window.__st[${LANE}] === 3`, 3000, "the right arrow to move a lane");
+  await key("keyUp", "Shift", "ShiftLeft", 16);
+  await until(`window.__st[${LANE}] === 3`, 3000, "SHIFT and the right arrow to move a lane");
   await key("keyDown", "Enter", "Enter", 13);
   await sleep(120);
   ok(!(await st(POPOVER)), "tracker: OK does nothing until it comes up");
@@ -327,8 +330,9 @@ async function exportPanel() {
   await frames();
   await click("#start");
   await until("Nemesis.started", 6000, "the audio to start");
-  for (let i = 0; i < 3; ++i) { await click(plateSel("PROJECT")); await sleep(150); }
-  await until(`window.__st[${WS.projSub}] === 2`, 3000, "PROJECT's third view");
+  await click(plateSel("MEMORY")); await sleep(150);
+  await wheel(plateSel("B1"), -40, 40); await sleep(200);
+  await until(`window.__st[${WS.projSub}] === 2`, 3000, "MEMORY's last row, EXPORT");
   const made = async (name, n, press = true) => {
     const was = await ev(`Nemesis.exports.length`);
     if (press) await click(plateSel("OK"));
@@ -337,11 +341,11 @@ async function exportPanel() {
   };
   const wav = await made("a song to a WAV", 1);
   ok(wav[0].name === "Song 1.wav" && wav[0].size > 500000, "export: a WAV comes to the browser: " + JSON.stringify(wav));
-  await wheel(plateSel("B2"), -30); await sleep(200);
-  ok(await ev(`window.__st[${WS.exportKind}]`) === 1, "export: B2 goes to STEMS");
+  await wheel(plateSel("B3"), -30); await sleep(200);
+  ok(await ev(`window.__st[${WS.exportKind}]`) === 1, "export: B3 goes to STEMS");
   const stems = await made("stems", 3);
   ok(stems.length >= 3 && stems.every((f) => /^Song 1 lane \d\d /.test(f.name) && f.name.endsWith(".wav") && f.size > 44), "export: a stem for each lane: " + stems.map((f) => f.name).join(", "));
-  await wheel(plateSel("B2"), -30); await sleep(200);
+  await wheel(plateSel("B3"), -30); await sleep(200);
   const midi = await made("a MIDI file", 1);
   ok(midi[0].name === "Song 1.mid" && midi[0].size > 100, "export: and a MIDI file: " + JSON.stringify(midi));
   ok(problems.length === 0, "export: the console is clean: " + problems.join(" | "));
@@ -375,8 +379,8 @@ async function tutorialPage() {
 }
 
 // What each key prints, as a lesson has to say it: the letter of a letter key (panel.js KEYS), and a word for a key with a picture. The transport's two are obvious after lesson 1.
-const PRINTED = { "OSC 1": "sine", "OSC 2": "fork", SUB: "two dots", "FILTER 1": "curve", AMP: "target", MOD: "target", OK: "bars", UP: "+", DOWN: "minus", LEFT: "triangle", RIGHT: "triangle", ADD: "the dot", CLEAR: "small ring", SHIFT: "nine dots", FX: "ring with a line" };
-// The keys as they sit on the plate, row by row, the left block and then the right, are the bits on the port expanders in order (Input.cpp); the left block's last bit is the FX key, drawn apart. Every other test goes by key name, so a print on the wrong key passes them. Both sides here are code: where a key is on the real plate comes from the board.
+const PRINTED = { WORLD: "sine", SOURCE: "fork", STEP: "two dots", EXCITE: "curve", BODY: "curve", LISTEN: "target", FX: "target", OK: "bars", UP: "+", DOWN: "minus", LEFT: "triangle", RIGHT: "triangle", ADD: "the dot", CLEAR: "small ring", SHIFT: "nine dots", HAND: "ring with a line" };
+// The keys as they sit on the plate, row by row, the left block and then the right, are the bits on the port expanders in order (Input.cpp); the left block's last bit is the HAND key, drawn apart. Every other test goes by key name, so a print on the wrong key passes them. Both sides here are code: where a key is on the real plate comes from the board.
 async function panelWiring() {
   const read = (f) => fs.readFileSync(new URL("../../firmware/src/" + f, import.meta.url), "utf8");
   const names = read("app/PanelState.h").match(/enum class Key[^{]*\{([^}]*)\}/)[1].replace(/\/\/.*/g, "").split(",").map((k) => k.trim()).filter(Boolean);
@@ -399,7 +403,7 @@ async function lessonText() {
   const lessons = await ev(`JSON.parse(JSON.stringify(LESSONS))`);
   const letters = Object.fromEntries((await ev(`KEYS.map((k) => [k[4], /class="ch/.test(k[3]) ? k[3].replace(/<[^>]+>/g, "") : ""])`)).filter((k) => k[1]));
   const panel = await ev(`Object.keys(window.plateKeys)`);
-  ok(JSON.stringify(letters).includes('"PART":"D"') && letters.FILE === "F" && letters.MIXER === "R", "tutorial: the top right keys print F D R: " + JSON.stringify(letters));
+  ok(letters.DECK === "D" && letters.FILE === "F" && letters.MEMORY === "R", "tutorial: the top right keys print F D R: " + JSON.stringify(letters));
   lessons.forEach((l, i) => {
     const seen = new Set(), name = `lesson ${i + 1}: `, words = [l.intro, l.outro, ...l.steps.flatMap((s) => [s.say, s.why])].join(" ");
     ok(!/cathode/i.test(words), name + "says Nemesis");
@@ -443,10 +447,10 @@ async function slips() {
   await click('[aria-label="layer 2"]');
   await until(`!!document.querySelector("#lesson .hint")`, 3000, "a hint after a lane key on a sampler page");
   await comesBack(4, "lesson 9, a lane key on the SAMPLE page");
-  await openAt(SLICES, 13);
-  await click('[aria-label="PART"]');
+  await openAt(SLICES, 15);
+  await click('[aria-label="DECK"]');
   await sleep(300);
-  await comesBack(13, "lesson 8, PART on the SLICE page");
+  await comesBack(15, "lesson 8, DECK on the SLICE page");
   // the wrong lane at the start is not carried into the lesson
   await openAt(SLICES, 0);
   await click('[aria-label="layer 1"]');
@@ -456,10 +460,10 @@ async function slips() {
   ok(await dot() === 0, "lesson 8: PLAY on the wrong lane does not pass the step");
   await comesBack(0, "lesson 8, the wrong lane at the start");
   // the editor's lane key wraps round
-  await openAt(SLICES, 6);
+  await openAt(SLICES, 7);
   await click('[aria-label="DOWN"]');
   await sleep(300);
-  await comesBack(6, "lesson 8, DOWN from lane 10 in the editor");
+  await comesBack(7, "lesson 8, DOWN from lane 10 in the editor");
   ok((await stepState()).lane === 9, "and it is back on lane 10");
   // a pattern changed on the home screen
   await openAt(SLICES, 1);
@@ -468,39 +472,40 @@ async function slips() {
   await comesBack(1, "lesson 8, the PATTERN knob on the home screen");
   ok((await stepState()).pattern === 0, "and it is back on the lesson's pattern");
   // the cursor, in the two steps that work on step 6
-  await openAt(SLICES, 10);
+  await openAt(SLICES, 11);
+  await click('[aria-label="SHIFT"]');
   await click('[aria-label="LEFT"]');
   await sleep(300);
-  await comesBack(10, "lesson 8, the cursor moved off step 6");
+  await comesBack(11, "lesson 8, the cursor moved off step 6");
   // a knob past the value: Show me turns back
-  await openAt(SLICES, 2);
+  await openAt(SLICES, 3);
   await drag('[title="T1"]', -160);
-  await comesBack(2, "lesson 8, MODE dragged past STEP");
+  await comesBack(3, "lesson 8, MODE dragged past STEP");
   await openAt(LOOPS, 2);
   await drag('[title="T2"]', -160);
   await comesBack(2, "lesson 9, START dragged to the top");
   // leaving the page does not pass a step that reads its knobs
-  await openAt(SLICES, 14);
+  await openAt(SLICES, 16);
   await click('[aria-label="STEP"]');
   await sleep(500);
-  ok(await dot() === 14, "lesson 8: leaving the SLICE page does not pass \"all the way down\"");
-  await comesBack(14, "lesson 8, away from the SLICE page");
+  ok(await dot() === 16, "lesson 8: leaving the SLICE page does not pass \"all the way down\"");
+  await comesBack(16, "lesson 8, away from the SLICE page");
   await openAt(LOOPS, 7);
-  await click('[aria-label="LANE"]');
+  await click('[aria-label="HOME"]');
   await sleep(500);
   ok(await dot() === 7, "lesson 9: leaving the LOOP page does not pass \"all the way down\"");
   await comesBack(7, "lesson 9, away from the LOOP page");
   // a key the lesson asks for is not a wrong press, by a short press too
-  await openAt(SLICES, 16);
-  await click('[aria-label="LANE"]');
+  await openAt(SLICES, 18);
+  await click('[aria-label="HOME"]');
   await sleep(300);
-  ok(!await ev(`!!document.querySelector("#lesson .hint")`), "lesson 8: a short press of the L key raises no warning");
-  await comesBack(16, "lesson 8, a short press where a hold was asked for");
+  ok(!await ev(`!!document.querySelector("#lesson .hint")`), "lesson 8: the key the step asks for raises no warning");
+  await comesBack(18, "lesson 8, the HOME key the step asks for");
   // SHIFT clicked: Show me must not turn into undo
-  await openAt(SLICES, 5);
+  await openAt(SLICES, 6);
   await click('[aria-label="SHIFT"]');
   await sleep(100);
-  await comesBack(5, "lesson 8, SHIFT left down");
+  await comesBack(6, "lesson 8, SHIFT left down");
   ok((await stepState()).sliceCount === 8 && !(await stepState()).shift, "SHIFT left down: Show me did not undo the cut");
   // and it does not outlive the firmware it was pressed on
   await click('[aria-label="SHIFT"]');
@@ -512,8 +517,8 @@ async function slips() {
   await openAt(SLICES, 1);
   await wheel('[title="B3"]', 30, 3);
   await sleep(300);
-  for (let n = 0; n < 12 && await dot() < 8; ++n) { await click("#showMe"); await sleep(1100); }
-  ok(await dot() === 8, "a lane shortened by mistake stops at the step it cannot do: " + await dot());
+  for (let n = 0; n < 12 && await dot() < 9; ++n) { await click("#showMe"); await sleep(1100); }
+  ok(await dot() === 9, "a lane shortened by mistake stops at the step it cannot do: " + await dot());
   await click("#showMe");
   await sleep(1300);
   ok(/Start over/.test(await text("#lesson .hint")), "and the lesson says what to do");

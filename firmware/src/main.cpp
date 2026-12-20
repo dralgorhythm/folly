@@ -566,6 +566,7 @@ struct SessionState {
     audio::Instrument::SectionCycles sec0;
     fx::FxSection::Cycles fx0;
     board::Input::Stats in0;
+    audio::Instrument::AheadCounts ahead0;
     char tourText[768];
 };
 static SessionState* gS = nullptr;
@@ -618,8 +619,9 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
     audio::Instrument::SectionCycles& sec0 = gS->sec0;
     char* tourText = gS->tourText;
     constexpr int kTourText = (int)sizeof(SessionState::tourText);
-    static const app::Key kTour[] = {app::Key::StepK, app::Key::Osc1, app::Key::Flt1, app::Key::Mixer, app::Key::Spare, app::Key::SongK, app::Key::Info, app::Key::File};
-    static const char* const kTourName[] = {"STEP", "SOUND_OSC1", "SOUND_FLT1", "MIXER", "FX", "SONG", "PROJECT", "BROWSE"};
+    // the panel map's pages (app/modes/Views.cpp), one each: each key opens its page from the last (UNDO stands where SONG was: a screen that stays)
+    static const app::Key kTour[] = {app::Key::Sub, app::Key::Flt1, app::Key::Flt2, app::Key::Glob, app::Key::ModK, app::Key::SongK, app::Key::Mixer, app::Key::File};
+    static const char* const kTourName[] = {"STEP", "SOUND_OSC1", "SOUND_FLT1", "MIXER", "FX", "SONG", "PROJECT", "BROWSE"};   // (names kept: the board logs compare by them)
     constexpr int kTourSteps = (int)(sizeof(kTour) / sizeof(kTour[0]));
     if (gRunDone) {
         if (now - lastSay >= 3000) { lastSay = now; { app::Str<48> d; d.add(board::sessionId()).add(" DONE: POWER OFF, CARD TO THE COMPUTER"); ui->say(d.c_str()); } }
@@ -647,6 +649,7 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
         gS->in0 = board::input.stats();
         instrument.resetWorstBlock();
         instrument.resetSequencerWorst();
+        gS->ahead0 = instrument.aheadCounts();
         gLcdPassUs = gRun->passUs;
         lcd.resetSplit();
         phase = 1;
@@ -663,7 +666,7 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
         const bool want = ((now - startAt) / 2000u) % 2u == 0u;
         if (want != (transport.fill != 0)) { if (want) ui->keyDown(app::Key::Fill); else ui->keyUp(app::Key::Fill); }
     }
-    if ((gRun->load & board::LoadBrowse) && now - lastTurn >= 1000) { lastTurn = now; sessionKey(app::Key::StepK); }   // screens and LEDs change
+    if ((gRun->load & board::LoadBrowse) && now - lastTurn >= 1000) { lastTurn = now; sessionKey(app::Key::Sub); }   // screens and LEDs change (STEP, then home)
     if ((gRun->load & board::LoadTour) && now - lastTour >= 8000 && tour < kTourSteps) {
         const board::Lcd::Split& sp = lcd.split;
         if (tour > 0 && tourLen < kTourText - 96)
@@ -685,7 +688,7 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
     char* t = new char[kText];   // SDRAM; the board restarts right after
     int n = snprintf(t, kText, "\r\n=== %s run %d/%d \"%s\" mhz=%u nvic_alone=%u scene=%s governor=%u load=%u secs=%u pass_us=%u fx=%u\r\n",
                      board::sessionId(), gRunIndex + 1, gRunCount, gRun->name, (unsigned)gRun->mhz, (unsigned)gRun->nvicAlone,
-                     gRun->scene == board::SessionScene::Stress ? "stress" : gRun->scene == board::SessionScene::Demo ? "demoset" : "demo", (unsigned)gRun->governor, (unsigned)gRun->load, (unsigned)gRun->secs,
+                     gRun->scene == board::SessionScene::Stress ? "stress" : gRun->scene == board::SessionScene::Demo ? "demoset" : gRun->scene == board::SessionScene::DemoV0 ? "demov0" : "demo", (unsigned)gRun->governor, (unsigned)gRun->load, (unsigned)gRun->secs,
                      (unsigned)gRun->passUs, (unsigned)gRun->fx);
     n += formatDiag(t + n, kText - n, now, presentMaxUs);
     // what each part cost while it played, in the cost model's unit (a plain lean voice: cost::lean_table::kPlainCycles a sample)
@@ -733,6 +736,10 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
         n += snprintf(t + n, kText - n, "seq_worst cycles total=%lu step=%lu(%u) place=%lu(%u) queue=%lu(%u) on_synth=%lu(%u) on_sampler=%lu(%u) off=%lu(%u)\r\n",
                       (unsigned long)c.total, (unsigned long)c.step, c.nStep, (unsigned long)c.place, c.nPlace, (unsigned long)c.queue, c.nQueue,
                       (unsigned long)c.onSynth, c.nOnSynth, (unsigned long)c.onSampler, c.nOnSampler, (unsigned long)c.off, c.nOff);
+    }
+    {   // P11 (#299): locked starts that took a patch the main loop built ahead, and those that had to build in the interrupt (late)
+        const audio::Instrument::AheadCounts& a = instrument.aheadCounts();
+        n += snprintf(t + n, kText - n, "ahead used=%lu late=%lu\r\n", (unsigned long)(a.used - gS->ahead0.used), (unsigned long)(a.late - gS->ahead0.late));
     }
     // C05 (#333): the sample cache in SDRAM, its size and what the scene's samples fill of it
     n += snprintf(t + n, kText - n, "sample_cache_kb size=%lu used=%lu\r\n", (unsigned long)(board::card.cacheBytes() / 1024u),
@@ -821,6 +828,7 @@ int main() {
         sessionFx(*project, gRun->fx);
     }
     else if (gRun && gRun->scene == board::SessionScene::Demo) app::makeDemo(*project);   // the demo set (D02), as boot loads it
+    else if (gRun && gRun->scene == board::SessionScene::DemoV0) app::makeDemoV0(*project);   // DEMO V0 (the demo play-through's project)
     else if (gRun) app::makeFactoryProject(0, *project);   // DEMO, on the built-in drums: the same scene on every card
     else app::makeDemo(*project);   // L17: with no project to resume, the demo set (resume comes with the file streams)
     if (gRun) sessionCard();
@@ -921,6 +929,7 @@ int main() {
         }
         ui->tick();
         instrument.setLivePart(ui->part());   // a MIDI channel no lane uses plays the part on screen
+        instrument.prebuild();   // the next step's locked patches, out of the audio interrupt (P11 #235)
         if (instrument.fxFault()) instrument.clearFx();   // an effect went non-finite: empty its lines
         if (wavesDirtyAt && (int32_t)(now - wavesDirtyAt) >= 0) { wavesDirtyAt = 0; loadNeededWaves(); }
         if (now - lastSamples >= 200 && !rendering) { lastSamples = now; loadNeededWaves(); loadNeededSamples(); }   // (a render has what it can have, and must not lose a sample midway)

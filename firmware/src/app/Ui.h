@@ -17,6 +17,7 @@
 #include "app/modes/SaveMode.h"
 #include "app/modes/SoundMode.h"
 #include "app/modes/StepMode.h"
+#include "app/modes/Views.h"
 
 // The panel's behaviour: modes, the eight knob bindings, the keys, p-locks, undo, toasts. A port of the mockup's S object, bindings(),
 // pressKey(), layerDown()/layerUp() and their helpers; the toasts say the same words. It edits the Project in place and talks to the
@@ -85,8 +86,12 @@ class Ui : public Panel {
     bool saveReplaces() const { return saveMode_.replaces(); }
     int saveSource() const { return saveMode_.source(); }
     int saveTargetId() const { return saveMode_.targetId(); }
-    int projSub() const { return projectMode_.sub(); }   // PROJECT: 0 key, scale and card; 1 the lanes' MIDI
+    int projSub() const { return projectMode_.sub(); }   // 0 MEMORY's slot rows, 2 its EXPORT row; 1 INFO
+    int infoRow() const { return projectMode_.infoRow(); }   // INFO: 0 the project's row, 1..10 the lanes' MIDI
     int midiLane() const { return projectMode_.midiLane(); }
+    Place place() const;   // the panel map's page on screen (Views.h), Place::Count on SAVE
+    int face() const;      // its face, 0..faces()-1
+    int faces() const;
     bool shift() const { return ps.shift; }
     bool fill() const { return tp_.fill != 0; }
     int lockLane() const { return ps.lockLane; }
@@ -137,6 +142,8 @@ class Ui : public Panel {
 
     // ---- actions (the mockup's functions of the same names)
     void pressKey(Key k) override;
+    bool stepFace(int dir);
+    void openPlace(const ViewRow& v);
     void setMode(Mode m, int page = -1) override;
     void goBack() override;
     void selectLane(int i) override;
