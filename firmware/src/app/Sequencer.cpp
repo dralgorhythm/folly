@@ -223,6 +223,8 @@ __attribute__((noinline)) void Sequencer::playLive(int frames) {   // (out of li
         e.handle = -1;
         e.fx = 0;
         e.ghost = 0;
+        e.side = 0;   // (not a TEMP shadow's hit: deliver would drop it on the wrong side of a landing)
+        e.notch = 0;
         e.token = 0;
         // the sample it was pressed on, a block later: the main loop reads keys between frames, so every tap waits the same one block
         e.at = clock_ + (uint64_t)(h.frame < frames ? h.frame : frames - 1);
