@@ -11,6 +11,7 @@ constexpr int kStepsPerBar    = 16;
 // Sound slots (lanes). Phase A keeps today's seven parts so nothing audible moves (S02 keys everything by sound id with
 // lane -> sound = Lane.part); the cutover (X04) raises it to 10, one sound per lane.
 constexpr int kSounds         = 7;
+constexpr int kLanes          = 10;    // lanes on home; from the cutover, one sound per lane (the v10 model sizes its sounds by this)
 constexpr int kVoices         = 16;    // shared voice pool
 constexpr int kSamplerVoices  = 16;    // shared sampler voice pool (the samplers and the audition)
 constexpr int kAmpSlots       = 2;     // amp inserts: a part with its amp on takes one while it plays (design: slots with defaults)
@@ -25,6 +26,15 @@ constexpr int kWorldKnobs     = 4;     // a world's own knobs (L5); CYCLE, MISCH
 constexpr int kReadings       = 3;     // world readings a LISTEN can route
 constexpr int kListenPoints   = 4;
 constexpr int kMaxSteps       = 64;    // per lane, from the sparse step pool (today's app::kMaxSteps = 32 until the cutover)
+constexpr int kGrounds        = 16;    // Grounds in a project (v10 model; today's 16 patterns)
+constexpr int kGroundSteps    = kLanes * kMaxSteps;   // a Ground's step pool: lane i's steps start at i * kMaxSteps
+constexpr int kGroundLocks    = 512;   // a Ground's lock pool, shared by its lanes, sorted by step (design-audit 05 3.2)
+constexpr int kLocksPerStep   = 8;     // locks on one step (today's app::kLocksPerStep)
+constexpr int kGroundBars     = 16;    // longest Ground, in bars (its wrap is always a bar line); also the longest world CYCLE
+constexpr int kRatchets       = 8;     // most hits a ratchet splits one step into (3 bits of StepCore)
+constexpr int kCondCycle      = 8;     // longest A-of-B condition cycle (3 bits each of StepCore's condition)
+constexpr int kSoundParams    = 72;    // an engine's own parameters held per sound: Cathode's nine pages of eight, the largest
+constexpr int kColourParams   = 16;    // the shared COLOUR stage's parameters held per sound (11 today; DRIFT and later appends fit)
 constexpr int kEventQueue     = 256;   // note events in flight
 constexpr int kInputEvents    = 32;    // key/knob InputEvents waiting for the main loop (S07's queue)
 constexpr int kHitRing        = 256;   // per lane

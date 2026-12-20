@@ -769,6 +769,7 @@ int main() {
 
     instrument.init(AUDIO_SAMPLE_RATE, *project, transport, *samples);
     instrument.setCycleCounter(perf::cycles);   // the per-section CPU numbers (the debug mailbox, the CPU meter)
+    board::input.setBlockClock([](uint32_t c, uint16_t* f) { return instrument.blockAt(c, f); });   // input events say which audio block they fell in (S12)
     instrument.setLoadSource(blockLoad);
     instrument.setClockMs(tickMs);
     // the memory the samples and up to six wavetable banks (about 1 MB each) share: a bank only takes its share while a part plays it
