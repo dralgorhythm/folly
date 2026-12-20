@@ -29,7 +29,6 @@
 #include "codec/Dac.h"
 #include "dma.h"
 #include "fmc.h"
-#include "gfx/BootImage.h"
 #include "gfx/Canvas.h"
 #include "gfx/Screen.h"
 #include "gpio.h"
@@ -93,7 +92,6 @@ uint32_t gLcdPassUs = DBOY_LCD_PASS_US;
 alignas(8) static uint8_t frameArena[64 * 1024];   // one frame's display list (the busiest screen peaked at ~15 KB, 2026-12-18)
 static board::Lcd lcd;
 static gfx::Canvas* canvas = nullptr;
-static constexpr uint32_t kBootImageMs = 2000;   // the least the picture stays up. Nothing waits for it: the rest of the start-up and the audio run on behind it
 
 // Before a long card operation (a project load, a save): the screen says so, since nothing is drawn while it runs.
 static void showBusy(const char* msg) {
@@ -701,8 +699,10 @@ int main() {
     perf::cycleCounterEnable();
 
     lcd.init();
-    lcd.showBootImage();
-    gfx::BootHold bootImage(HAL_GetTick() + kBootImageMs);
+    static gfx::Canvas frame(frameArena, sizeof(frameArena));
+    canvas = &frame;
+    gfx::drawMark(frame);   // until the first frame: nothing waits for it, the rest of the start-up runs on behind it
+    lcd.present(frame);
     board::input.init();
     board::leds.init();
 
@@ -752,8 +752,6 @@ int main() {
         t.num(presets.ignored).add(presets.ignored == 1 ? " PRESET FILE IGNORED" : " PRESET FILES IGNORED");
         ui->say(t.c_str());
     }
-    static gfx::Canvas frame(frameArena, sizeof(frameArena));
-    canvas = &frame;
 
     // the CATHODE DSP's settings (CMake options), before any engine is prepared
     nemesis::dsp::CathodeOscCore::setLazyMacro(true);   // the 27 KB-per-slot Plaits blocks only when a slot uses Macro
@@ -791,7 +789,7 @@ int main() {
     audioEngine.setRecorder(&recorder);
     // the card's samples for the boot project: after the instrument, so the cache is sized from what SDRAM has left
     if (samples->count > firstCard) {
-        if (!bootImage.up(HAL_GetTick(), false)) showBusy("LOADING SAMPLES" GLYPH_ELLIPSIS);   // (a slow card: the picture has had its time)
+        showBusy("LOADING SAMPLES" GLYPH_ELLIPSIS);
         board::card.loadProjectSamples(*samples, *project);
     }
 
@@ -868,12 +866,11 @@ int main() {
             screenDark = dark;
         }
 #endif
-        // the screen: redrawn when something changed, at most ~30 times a second. The boot picture goes when its time is up, at the first key or knob, or for a toast (a warning lasts a second)
-        const bool bootImageUp = bootImage.up(now, board::input.activityMs() != 0 || ui->toast() != nullptr);
+        // the screen: redrawn when something changed, at most ~30 times a second
         // A frame goes out over one or more passes (gLcdPassUs); the display list stays as it is until it is all out.
         bool frameOut = false;
         if (lcd.busy()) frameOut = lcd.resume(gLcdPassUs);
-        else if (!screenDark && !bootImageUp && ui->revision() != drawnRev && now - lastFrame >= 33) {
+        else if (!screenDark && ui->revision() != drawnRev && now - lastFrame >= 33) {
             drawnRev = ui->revision();
             lastFrame = now;
             ui->settle();   // drawing reads, never settles: the pattern may have switched since the last input

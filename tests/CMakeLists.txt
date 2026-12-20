@@ -240,7 +240,7 @@ add_test(NAME screens_golden COMMAND screens_golden_test)
 
 # board/Lcd.cpp's presenter on a fake bus (tests/board): the tiles it sends against the plain presenter's, for every screen state, animations, the
 # forced full resends, frames over several passes and random display lists. Prints the host time per frame.
-add_executable(lcd_test board/test_lcd.cpp board/FakeLcdBus.cpp ../firmware/src/board/Lcd.cpp ../firmware/src/gfx/BootImage.cpp
+add_executable(lcd_test board/test_lcd.cpp board/FakeLcdBus.cpp ../firmware/src/board/Lcd.cpp
     $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(lcd_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_definitions(lcd_test PRIVATE DBOY_LCD_FAKE_BUS=1)
@@ -249,7 +249,7 @@ add_test(NAME lcd COMMAND lcd_test)
 
 # World backdrops (gfx/Backdrop.h, V01): bit-identical to the visual package's PNGs, a moving mark over one sends only the tiles it changed,
 # damaged files refused; prints the SDRAM a full shelf takes (the slice report). The bake tool's refusals: bake_backdrop_rules, below.
-add_executable(backdrop_test board/test_backdrop.cpp board/FakeLcdBus.cpp ../firmware/src/board/Lcd.cpp ../firmware/src/gfx/BootImage.cpp
+add_executable(backdrop_test board/test_backdrop.cpp board/FakeLcdBus.cpp ../firmware/src/board/Lcd.cpp
     ../firmware/src/gfx/Backdrop.cpp ../firmware/src/gfx/Canvas.cpp)
 target_include_directories(backdrop_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_definitions(backdrop_test PRIVATE DBOY_LCD_FAKE_BUS=1 DBOY_BACKDROP_DIR="${CMAKE_CURRENT_SOURCE_DIR}/board/backdrops")
@@ -257,30 +257,13 @@ target_compile_options(backdrop_test PRIVATE -Wall -Wextra -Wno-unused-parameter
 add_test(NAME backdrop COMMAND backdrop_test)
 
 # Screen budgets: tiles changed per frame while playing, per view, against docs/LEDGER.md "Screens" (test_screen_budget.cpp).
-add_executable(screen_budget_test app/test_screen_budget.cpp board/FakeLcdBus.cpp ../firmware/src/board/Lcd.cpp ../firmware/src/gfx/BootImage.cpp
+add_executable(screen_budget_test app/test_screen_budget.cpp board/FakeLcdBus.cpp ../firmware/src/board/Lcd.cpp
     ../firmware/src/app/Sequencer.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(screen_budget_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(screen_budget_test)
 target_compile_definitions(screen_budget_test PRIVATE DBOY_LCD_FAKE_BUS=1 DBOY_LEDGER="${CMAKE_CURRENT_SOURCE_DIR}/../docs/LEDGER.md")
 target_compile_options(screen_budget_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME screen_budget COMMAND screen_budget_test)
-
-# The boot image's decoder against the pixels the generator quantised, and the picture as a PNG to look at (render_boot out.png).
-add_executable(boot_image_test app/test_boot_image.cpp ../firmware/src/gfx/BootImage.cpp)
-target_include_directories(boot_image_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
-target_compile_definitions(boot_image_test PRIVATE DBOY_BOOT_REF="${CMAKE_CURRENT_SOURCE_DIR}/app/boot_image_ref.pgm")
-target_compile_options(boot_image_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
-add_test(NAME boot_image COMMAND boot_image_test)
-# the same under the address and undefined-behaviour sanitizers: damaged data must stay inside the decoder's arrays
-add_executable(boot_image_test_asan app/test_boot_image.cpp ../firmware/src/gfx/BootImage.cpp)
-target_include_directories(boot_image_test_asan PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
-target_compile_definitions(boot_image_test_asan PRIVATE DBOY_BOOT_REF="${CMAKE_CURRENT_SOURCE_DIR}/app/boot_image_ref.pgm")
-target_compile_options(boot_image_test_asan PRIVATE -Wall -Wextra -Wno-unused-parameter -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
-target_link_options(boot_image_test_asan PRIVATE -fsanitize=address,undefined)
-add_test(NAME boot_image_asan COMMAND boot_image_test_asan)
-add_executable(render_boot app/render_boot.cpp ../firmware/src/gfx/BootImage.cpp)
-target_include_directories(render_boot PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
-target_compile_options(render_boot PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
 # The whole instrument on the host: the CATHODE fork with the firmware's optimizations and 8-voice pool, in double (clang cannot build the
 # float variant; bench/ checks float with GCC), the sampler, the sequencer. render_song plays a project into a WAV file.
