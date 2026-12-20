@@ -91,7 +91,10 @@ class Sequencer {
         bool start;
         NoteStart note;
     };
-    static constexpr int kQueue = 256;   // a binary heap: push and pop are O(log n), so a busy block stays cheap in the interrupt
+    // A binary heap, so push and pop are O(log n) and a busy block stays cheap in the interrupt. The heap orders slot numbers, a byte each,
+    // and the events stay where they were put (ev_): a sift moves bytes, not 128-byte events (K2: the copies were a third of a step block).
+    static constexpr int kQueue = 256;
+    static_assert(kQueue <= 256, "a queue slot is named by a byte");
 
     // ---- The model, read only through these (cutover X03 phase 1). The v10 flip rewrites this block and the few lines in Sequencer.cpp
     // marked "model:"; the timing, dice and queue code above and below never name a model type. A lane is the playing pattern's lane li.
@@ -115,24 +118,32 @@ class Sequencer {
     int laneSlice(int li, int i) const { return pj_.sounds[li].params[lanePageIndex(PG_SLC) * kParamsPerPage + i]; }   // the SLICE page knob i
     int sliceMode(int li) const { return laneSampler(li) ? laneSlice(li, SLC_MODE) : (int)SLICE_OFF; }
     bool stepPlays(int li, int i, bool fill) const { return app::stepPlays(ground(), li, i, fill); }
-    StepRead stepRead(int li, int i) const {
+    // One step, read once: what it asks for, and (locks given) the locks the instrument plays, in today's keys (a step extra or a value the
+    // instrument has no place for is left out). One search of the Ground's pool finds the step's locks; both come from that run.
+    StepRead stepRead(int li, int i, Lock* locks = nullptr, int* nLocks = nullptr) const {
         const StepCore& s = core(li, i);
         const Ground& g = ground();
-        const int pos = stepPos(li, i);
-        auto x = [&](LockStep e) { return (int)lockValue(g, pos, lockKeyOfStep(e), 0); };
-        return StepRead{s.note, s.vel, s.gate, s.prob, x(LS_CHORD), x(LS_INV), x(LS_SPREAD), x(LS_STRUM)};
-    }
-    // the step's locks the instrument plays (a step extra or a value it has no place for is left out), in today's keys
-    int stepLocks(int li, int i, Lock* out) const {
-        const Ground& g = ground();
-        int first = 0, n = findLocks(g, stepPos(li, i), &first), m = 0;
-        for (int k = 0; k < n && m < kLocksPerStep; ++k) {
+        StepRead r{s.note, s.vel, s.gate, s.prob, 0, 0, 0, 0};
+        const bool smp = laneSampler(li);
+        int first = 0, m = 0;
+        for (int k = 0, n = findLocks(g, stepPos(li, i), &first); k < n; ++k) {
             const StepLock& sl = g.locks[first + k];
+            if (sl.key == lockKeyOfStep(LS_CHORD)) r.chord = sl.value;
+            else if (sl.key == lockKeyOfStep(LS_INV)) r.inv = sl.value;
+            else if (sl.key == lockKeyOfStep(LS_SPREAD)) r.spread = sl.value;
+            else if (sl.key == lockKeyOfStep(LS_STRUM)) r.strum = sl.value;
+            if (!locks || m >= kLocksPerStep) continue;
             int16_t v = sl.value;
-            const int key = runtimeLock(sl.key, laneSampler(li), &v);
-            if (key >= 0) out[m++] = Lock{(uint8_t)key, 0, v};
+            const int key = runtimeLock(sl.key, smp, &v);
+            if (key >= 0) locks[m++] = Lock{(uint8_t)key, 0, v};
         }
-        return m;
+        if (nLocks) *nLocks = m;
+        return r;
+    }
+    int stepLocks(int li, int i, Lock* out) const {
+        int n = 0;
+        stepRead(li, i, out, &n);
+        return n;
     }
     int16_t stepLockValue(int li, int i, uint8_t key, int16_t otherwise) const {
         Lock l[kLocksPerStep];
@@ -149,7 +160,13 @@ class Sequencer {
     int pickSlice(const SliceMap& m, int li, int stepIx, int pos, uint32_t k, uint8_t& rev);
     void pushFxLocks(int li, int part, const Lock* locks, int n);
     static bool before(const Ev& a, const Ev& b) { return a.at < b.at || (a.at == b.at && a.seq < b.seq); }
-    void pop();
+    bool before(uint8_t a, uint8_t b) const { return before(ev_[a], ev_[b]); }
+    const Ev& top() const { return ev_[heap_[0]]; }
+    uint8_t take() { return nFree_ > 0 ? free_[--nFree_] : (uint8_t)used_++; }   // a free slot (the caller has checked count_ < kQueue)
+    void give(uint8_t slot) { free_[nFree_++] = slot; }
+    uint8_t pop();                // takes the earliest event off the heap; its slot is still the caller's (give it back, or enter it again)
+    void enter(uint8_t slot);     // puts ev_[slot] on the heap, numbered as the newest
+    void sink(int i, uint8_t slot);   // sifts `slot` down from heap position i
     bool patternEnd();            // false: a song that stops has ended
     void push(const Ev& e);
     void dropStarts();
@@ -174,8 +191,10 @@ class Sequencer {
     uint32_t gen_ = 0;            // Transport::playGen when this run started
     uint32_t seq_ = 0;
     uint32_t fxToken_ = 0;
-    Ev q_[kQueue];
-    int count_ = 0;
+    Ev ev_[kQueue];               // the events, each in the slot it was given
+    uint8_t heap_[kQueue];        // the slots in use, as a heap by (at, seq)
+    uint8_t free_[kQueue];        // slots handed back
+    int count_ = 0, nFree_ = 0, used_ = 0;   // events queued; slots in free_; slots ever handed out (the rest are fresh)
     static constexpr uint32_t kSeed = 0x9e3779b9u;
     uint32_t seed_ = kSeed;       // the seed every PLAY starts from
     uint32_t runSeed_ = kSeed;    // this run's
