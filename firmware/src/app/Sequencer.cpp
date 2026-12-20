@@ -14,6 +14,7 @@ using core::Why;
 
 static constexpr uint8_t kStepOrigin = (uint8_t)core::Origin::Step;
 static constexpr uint8_t kWorldOrigin = (uint8_t)core::Origin::World;
+static constexpr int kCopies = 2;   // a world slot, and its TEMP shadow's home copy
 
 uint32_t Sequencer::draw(int li, uint8_t purpose, uint32_t k) const {
     return core::nth(core::rnd(runSeed_, (uint8_t)li, core::tickOf(dice_, 0), purpose), k);
@@ -675,11 +676,11 @@ void Sequencer::runWorlds(uint64_t end, uint32_t nowMs, bool stepped) {
     // tick or slot B's. A world tick due in a block that already placed a step or ran the other slot waits a block (0.7 ms; its hits keep their
     // ticks, and land late by that only when the slot's lead is too small to absorb it).
     // A shadowed slot's home copy (TEMP) is one more dear thing of its own, after its slot.
-    constexpr int kStep = cap::kWorldSlots * 2;
+    constexpr int kStep = cap::kWorldSlots * kCopies;
     int busy = stepped ? kStep : -1;
     for (int s = 0; s < cap::kWorldSlots; ++s) {
         if (tp_.temp.worlds || shadow_[s].on) shadows(s);
-        for (int h = 0; h < 2; ++h) {
+        for (int h = 0; h < kCopies; ++h) {
             if (h && !shadow_[s].on) break;
             WorldRun& r = h ? home_[s] : worlds_[s];
             Due& d = h ? dueHome_[s] : due_[s];
@@ -732,7 +733,7 @@ void Sequencer::shadows(int s) {
 void Sequencer::nextWorldStep() {
     worldStep_ = ~0u;
     for (int s = 0; s < cap::kWorldSlots; ++s) {
-        for (int h = 0; h < 2; ++h) {
+        for (int h = 0; h < kCopies; ++h) {
             if (h && !shadow_[s].on) break;
             const WorldRun& r = h ? home_[s] : worlds_[s];
             const uint32_t st = (r.next > r.lead ? r.next - r.lead : 0) / cap::kTicksPerStep;
