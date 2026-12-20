@@ -499,18 +499,18 @@ PresetSave presetSave(PresetRecord& rec, int overwriteId, int& idOut) {
     return PresetSave::Ok;
 }
 
-bool applyPresetFx(FxSettings& fx, int part, int id) {
+bool applyPresetFx(FxSettings& fx, int part, int id, int16_t sends[kSends], uint8_t othersSend) {
     if (part < 0 || part >= kFxParts || id < 0) return false;
     const CacheSlot* s = id < kBasePresets ? nullptr : cacheFind(id);
     if (id >= kBasePresets && !s) return false;   // not read yet: nothing changes
-    for (int k = 0; k < kSends; ++k) fx.send[part][k] = 0;
+    for (int k = 0; k < kSends; ++k) sends[k] = 0;
     for (int k = 0; k < kFxParams; ++k) fx.amp[part][k] = (int16_t)fxDefault(FX_AMP, k);   // an amp OFF with its knobs at their defaults
     if (!s) return true;
     const PresetRecord& r = s->rec;
-    for (int k = 0; k < kSendsUsed; ++k) fx.send[part][k] = r.send[k];
+    for (int k = 0; k < kSendsUsed; ++k) sends[k] = r.send[k];
     if (r.mask & PM_AMP)
         for (int k = 0; k < kFxParams; ++k) fx.amp[part][k] = r.amp[k];
-    auto otherUses = [&](int e) { for (int q = 0; q < kFxParts; ++q) if (q != part && fx.send[q][e] > 0) return true; return false; };
+    auto otherUses = [&](int e) { return ((othersSend >> e) & 1) != 0; };
     if ((r.mask & PM_DELAY) && !otherUses(0)) for (int k = 0; k < kFxParams; ++k) fx.delay[k] = r.delay[k];
     if ((r.mask & PM_REVERB) && !otherUses(1)) for (int k = 0; k < kFxParams; ++k) fx.reverb[k] = r.reverb[k];
     if ((r.mask & PM_CHORUS) && !otherUses(2)) for (int k = 0; k < kFxParams; ++k) fx.chorus[k] = r.chorus[k];

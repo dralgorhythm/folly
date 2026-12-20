@@ -71,7 +71,7 @@ static_assert(kSliceMaps <= 255 && kLoopFits <= 255 && kSlices <= 255, "slice an
 // Section versions. A section's payload changes meaning: its version moves and an older reader skips it. Appending a field does not.
 constexpr uint16_t kSectionVersion = 1;
 // The size of one table record as written now (a reader takes what it knows of a longer one and defaults what a shorter one lacks).
-constexpr int kStepBytes = 10, kLockBytes = 8, kListenBytes = 6, kSliceBytes = 7, kChordSlotBytes = 1;
+constexpr int kStepBytes = 10, kLockBytes = 8, kListenBytes = 6, kSliceBytes = 7, kChordSlotBytes = 2;
 enum LockKind : uint8_t { LK_PARAM, LK_STEP };   // append-only: a lock names a ParamId, or a step extra (LockStep)
 constexpr int kSkipChunk = 64;
 
@@ -339,7 +339,7 @@ void putGround(Out& o, const Ground& g, int index, const Project& pj) {
         r.u8(p.length); r.u8(p.rate); r.u8(p.wander); r.u8(p.advance); r.u8(p.world); r.u8(p.channel); r.u8(p.turnaround);
         r.u8(cap::kChordSlots);
         r.u8(kChordSlotBytes);
-        for (const ChordSlot& s : p.slots) r.u8(s.degree);
+        for (const ChordSlot& s : p.slots) { r.u8(s.degree); r.u8(s.flags); }
     });
     o.u8(cap::kLanes);
     for (const LaneHead& h : g.lanes)
@@ -399,7 +399,8 @@ void getGround(Cur& c, Project& pj) {
         for (int i = 0; i < slots && slotBytes > 0; ++i) {
             Cur s = r.sub((uint32_t)slotBytes);
             const int d = s.u8(i < cap::kChordSlots ? p.slots[i].degree : 0);
-            if (i < cap::kChordSlots) p.slots[i].degree = (uint8_t)d;
+            const int f = s.u8(i < cap::kChordSlots ? p.slots[i].flags : 0);   // a one-byte slot (before BORROW) has none
+            if (i < cap::kChordSlots) { p.slots[i].degree = (uint8_t)d; p.slots[i].flags = (uint8_t)f; }
             s.skip();
         }
         r.skip();

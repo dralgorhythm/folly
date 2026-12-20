@@ -219,7 +219,8 @@ inline constexpr ParamRow kParamRows[] = {
     R(unit::FxAmp, 5, FX_AMP, 5, "AMP.PRESENCE"),
     R(unit::FxAmp, 6, FX_AMP, 6, "AMP.CAB"),
     R(unit::FxAmp, 7, FX_AMP, 7, "AMP.LEVEL"),
-    // unit::FxSend
+    // unit::FxSend: DELAY and REVERB are retired (their ids are kept, never reused; a sound's sends are its COLOUR, app::sendOf). CHORUS is live
+    // until X10 makes the chorus a swap-in for a send slot (T25a)
     R(unit::FxSend, 0, FX_SENDS, 0, "SENDS.DELAY"),
     R(unit::FxSend, 1, FX_SENDS, 1, "SENDS.REVERB"),
     R(unit::FxSend, 2, FX_SENDS, 2, "SENDS.CHORUS"),

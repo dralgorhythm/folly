@@ -212,7 +212,23 @@ static void testStray() {
     ok(inKey, "a CHORD lane's stray stays in key");
 }
 
+static void testBorrow() {
+    ok(!strcmp(kScales[kScaleMajor].name, "MAJOR") && !strcmp(kScales[kScaleMinor].name, "MINOR"), "the parallel rows are MAJOR and MINOR");
+    ok(parallelScale(scaleIndex("MAJOR")) == kScaleMinor && parallelScale(scaleIndex("MIXOLYD")) == kScaleMinor &&
+       parallelScale(scaleIndex("LYDIAN")) == kScaleMinor, "major-third scales borrow from MINOR");
+    ok(parallelScale(scaleIndex("MINOR")) == kScaleMajor && parallelScale(scaleIndex("DORIAN")) == kScaleMajor &&
+       parallelScale(scaleIndex("HARM MIN")) == kScaleMajor, "minor-third scales borrow from MAJOR");
+    ok(parallelScale(0) == 0 && parallelScale(scaleIndex("MIN PENT")) == scaleIndex("MIN PENT") && parallelScale(scaleIndex("BLUES")) == scaleIndex("BLUES"),
+       "OFF, pentatonics and BLUES borrow nothing");
+    // C major's borrowed iv is Fm, its borrowed bVI is Ab (A minor's VI on C's tonic)
+    int iv[kMaxChordNotes];
+    diatonicChord(parallelScale(scaleIndex("MAJOR")), 3, kTriad, iv);
+    ok(iv[1] == 3, "borrowed iv in major is minor");
+    ok(degreeNote(60, parallelScale(scaleIndex("MAJOR")), 5) == 68, "borrowed VI sits on Ab");
+}
+
 int main() {
+    testBorrow();
     testStray();
     testFollow();
     testTonalAgrees();

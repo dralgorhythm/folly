@@ -177,10 +177,10 @@ void Instrument::takeRequests() {
                 if (p >= kSounds || snd::sampler(*pj_, p) || !presetReady(r.a)) break;   // its file was read by presetLoad (main loop) before the request
                 snd::Table copy = snd::tables(*pj_)[p];
                 applyPresetIndex(snd::pagesOf(copy), r.a);
-                previewFx_ = pj_->fx;                       // the preset's effects too: what loading it will sound like
+                previewFx_ = res_.fx();                     // the preset's effects too: what loading it will sound like (its sends in the section's rows)
                 applyPresetFx(previewFx_, p, r.a);
                 // ... unless the CPU is already busy: the degrade ladder is built from the project, so a preview's effects cannot be shed (a dry preview)
-                if (loadFn_ && loadFn_() > 0.65f) previewFx_ = pj_->fx;
+                if (loadFn_ && loadFn_() > 0.65f) previewFx_ = res_.fx();
                 previewFxUntil_ = 0;
                 makePatch(copy, nullptr, 0, actions_[p], previewPatch_);
                 previewPart_ = p;

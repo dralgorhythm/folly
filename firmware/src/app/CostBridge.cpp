@@ -99,15 +99,15 @@ cost::PartDesc partDesc(const Project& pj, int part, uint8_t priorityOverride) {
 
 // The shared effects as one more part of the ladder: what is in use is what some part sends to, or the compressor being on. It has the
 // lowest priority, so (among equals the later part going first) the effects are given up before any part's own options.
-uint8_t fxMaskOf(const FxSettings& fx, uint32_t idleParts) {
+uint8_t fxMaskOf(const Project& pj, uint32_t idleParts) {
     uint8_t m = 0;
     for (int p = 0; p < kSounds; ++p) {
         if ((idleParts >> p) & 1) continue;
-        if (fx.send[p][0] > 0) m |= cost::kFxDelay;
-        if (fx.send[p][1] > 0) m |= cost::kFxReverb;
-        if (fx.send[p][2] > 0) m |= cost::kFxChorus;
+        if (sendOf(pj, p, 0) > 0) m |= cost::kFxDelay;
+        if (sendOf(pj, p, 1) > 0) m |= cost::kFxReverb;
+        if (sendOf(pj, p, 2) > 0) m |= cost::kFxChorus;
     }
-    if (fx.comp[0] != 0) m |= cost::kFxComp;
+    if (pj.fx.comp[0] != 0) m |= cost::kFxComp;
     return m;
 }
 
@@ -116,7 +116,7 @@ cost::PartDesc fxDesc(const Project& pj) {
     d.fxBus = true;
     d.voices = 0;
     d.priority = 0;
-    d.fx = fxMaskOf(pj.fx, snd::idle(pj));
+    d.fx = fxMaskOf(pj, snd::idle(pj));
     return d;
 }
 

@@ -113,11 +113,13 @@ void BrowseMode::load() {
         Str<40> lab;
         lab.add("PRESET ON LANE ").num(pi + 1);
         FxSettings nf = pj.fx;
-        applyPresetFx(nf, pi, it);         // worked out outside the hold: the audio is held only for the copy
+        int16_t sends[kSends];
+        applyPresetFx(nf, pi, it, sends, sendsInUse(pj, pi));   // worked out outside the hold: the audio is held only for the copy
         p_.undoStack().soundPages(lab.c_str(), pi, pj.sounds[pi], p_.loaded_[pi], pj.fx, nf);
         {   // the sends and the amp change together (the audio reads them every block)
             const AudioHold hold(p_.engine());
             pj.fx = nf;
+            for (int e = 0; e < kSendsUsed; ++e) setSend(pj, pi, e, sends[e]);
         }
         applyPresetIndex(audio::sounds::pagesOf(pj.sounds[pi]), it);
         bool trimmed = false;
