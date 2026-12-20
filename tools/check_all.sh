@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Everything that is checked before a change goes in, on this computer: the host tests, the preset files, the DSP fork, the ARM build. CI runs --quick plus the ARM and WASM builds (.github/workflows/ci.yml).
 #   tools/check_all.sh           all of it
-#   tools/check_all.sh --quick   the host tests and the preset files only (about a minute)
+#   tools/check_all.sh --quick   the host tests and the preset files only (a few minutes; ctest runs one test per core)
 #   --allow-skip                 a full run passes with a step skipped for a missing toolchain or source (without it, a skip fails the run)
 set -u
 cd "$(dirname "$0")/.."
@@ -28,7 +28,7 @@ run cmake -S tests -B tests/build >/dev/null
 runf "error|\*\*\*" cmake --build tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
 mkdir -p content/data/wtp
 if [ ! -f content/data/wtp/wt004.wtp ]; then echo "making the wavetable pyramids (the audio test reads six of them)"; runf "converted" tests/build/wt_pyramid content/data/wavetables content/data/wtp; fi
-runf "tests passed|tests failed|Failed|FAIL" ctest --test-dir tests/build --output-on-failure
+runf "tests passed|tests failed|Failed|FAIL" ctest --test-dir tests/build --output-on-failure -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
 
 step "the preset editor's data (web/www/preset-schema.js is what the firmware's tables make)"
 tmp=$(mktemp -d)
