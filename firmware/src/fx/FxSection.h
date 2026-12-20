@@ -6,6 +6,7 @@
 #include "fx/FxAmp.h"
 #include "fx/FxChorus.h"
 #include "fx/FxComp.h"
+#include "fx/Duck.h"
 #include "fx/FxDelay.h"
 #include "fx/FxReverb.h"
 
@@ -35,6 +36,12 @@ class FxSection {
     // `sounding`: a bit per part whose buffers hold anything (the others are all zeros and cost nothing here)
     void process(float* const partL[kSounds], float* const partR[kSounds], const float gain[kSounds], uint32_t sounding, float* outL, float* outR, int n);
     void setReverbProbe(int probe) { reverb_.setProbe(probe); }   // board K2 only: FxReverb::setProbe
+    // DUCK (fx/Duck.h): a start of the source lane `offset` samples into the coming process(); each part's amount (its COLOUR DUCK, 0..1);
+    // RELEASE and master DEPTH (control rate)
+    void duckHit(int offset) { duck_.hit(offset); }
+    void setDuckAmount(int part, float a01) { duckAmt_[part] = a01; }
+    void setDuck(float releaseMs, float depth01) { duck_.set(releaseMs, depth01); }
+    float duckLevel() const { return duck_.level(); }
     // The slots' models (fx/FxModels.h) and CHARACTER, control rate, straight to the engines: the browser's A/B, the debug hook and tests. The
     // project's own MODEL and CHARACTER (FxSettings values 8 and 9, X10) arrive through apply(), which sets them only when they move.
     void setDelayModel(int model) { delay_.setModel(model); }
@@ -69,7 +76,7 @@ class FxSection {
     static constexpr float kReverbTrim = 1.4f;
 
    private:
-    void block(float* const partL[kSounds], float* const partR[kSounds], const float gain[kSounds], uint32_t sounding, float* outL, float* outR, int n);
+    void block(float* const partL[kSounds], float* const partR[kSounds], const float gain[kSounds], uint32_t sounding, float* outL, float* outR, int n, int base);
     float sr_ = 44100.0f;
     FxDelay delay_;
     FxReverb reverb_;
@@ -97,6 +104,8 @@ class FxSection {
     Smooth byp_[EFFECTS];       // 1: in use, 0: bypassed by the degrade ladder
     bool wasByp_[EFFECTS] = {};
     float busL_[kChunk], busR_[kChunk], retL_[kChunk], retR_[kChunk];
+    Duck duck_;
+    float duckAmt_[kSounds] = {};
     uint32_t (*cyc_)() = nullptr;
     Cycles* cycles_ = nullptr;
 };

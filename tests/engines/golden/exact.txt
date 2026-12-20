@@ -2,6 +2,7 @@
 colour BITS.hi 20d8e5989b216143
 colour DELAY.hi ced2bffe85b8797f
 colour DRIVE.hi 416a2aebe2043717
+colour DUCK.hi ced2bffe85b8797f
 colour ENV DECAY.hi ced2bffe85b8797f
 colour ENV DECAY.lo ced2bffe85b8797f
 colour ENV.hi ced2bffe85b8797f
