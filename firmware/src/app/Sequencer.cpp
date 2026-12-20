@@ -21,7 +21,25 @@ uint32_t Sequencer::draw(int li, uint8_t purpose, uint32_t k) const {
 // a library call. The same number either way.)
 static uint64_t down(double s) { return s > 0 ? (s < 4294967296.0 ? (uint64_t)(uint32_t)s : (uint64_t)s) : 0; }
 
+// K3 board counters (Sequencer::Cycles): a span adds its cycles and a count to the current block's split. Compiled only with DBOY_SEQ_CYCLES.
+#if defined(DBOY_SEQ_CYCLES) && DBOY_SEQ_CYCLES
+namespace {
+struct Span {
+    uint32_t (*f)();
+    uint32_t& sum;
+    uint16_t& n;
+    uint32_t t0;
+    Span(uint32_t (*fn)(), uint32_t& s, uint16_t& c) : f(fn), sum(s), n(c), t0(fn ? fn() : 0) {}
+    ~Span() { if (f) { sum += f() - t0; ++n; } }
+};
+}  // namespace
+#define SEQ_SPAN(sum, count) Span seqSpan_(cyc_, cur_.sum, cur_.count)
+#else
+#define SEQ_SPAN(sum, count) (void)0
+#endif
+
 uint64_t Sequencer::timeOf(const Ev& e) const {
+    SEQ_SPAN(place, nPlace);
     const double s = ticks_.sampleOf(e.pos);
     uint64_t at;
     if (e.rule == Fixed) return e.at;
@@ -60,6 +78,7 @@ void Sequencer::retime(core::TickPos from) {
 }
 
 void Sequencer::enter(uint8_t slot) {
+    SEQ_SPAN(queue, nQueue);
     ev_[slot].seq = seq_++;
     int i = count_++;
     while (i > 0) {   // sift up
@@ -85,6 +104,7 @@ void Sequencer::push(const Ev& in) {
 }
 
 uint8_t Sequencer::pop() {
+    SEQ_SPAN(queue, nQueue);
     const uint8_t first = heap_[0], last = heap_[--count_];
     if (count_ > 0) sink(0, last);   // the last one, sifted down from the root
     return first;
@@ -117,7 +137,13 @@ void Sequencer::deliver(uint64_t end) {
         } else if (e.fx == 2) {
             sink_.fxRelease(e.note.lane, e.token, off);
         } else if (e.start) {
+#if defined(DBOY_SEQ_CYCLES) && DBOY_SEQ_CYCLES
+            int32_t h;
+            if (laneSampler(e.note.lane)) { SEQ_SPAN(onSampler, nOnSampler); h = sink_.noteOn(e.note, off); }
+            else { SEQ_SPAN(onSynth, nOnSynth); h = sink_.noteOn(e.note, off); }
+#else
             const int32_t h = sink_.noteOn(e.note, off);
+#endif
             if (h >= 0) {   // the start becomes its own end, in the same slot
                 e.start = false;
                 e.handle = h;
@@ -131,6 +157,7 @@ void Sequencer::deliver(uint64_t end) {
                 continue;
             }
         } else {
+            SEQ_SPAN(off, nOff);
             sink_.noteOff(e.note.part, e.handle, off);
         }
         give(slot);
@@ -138,6 +165,18 @@ void Sequencer::deliver(uint64_t end) {
 }
 
 void Sequencer::process(int frames, uint32_t nowMs) {
+#if defined(DBOY_SEQ_CYCLES) && DBOY_SEQ_CYCLES
+    struct Block {   // the block's split: started here, kept at every return if it is the costliest yet
+        Sequencer& q;
+        uint32_t t0;
+        explicit Block(Sequencer& s) : q(s), t0(0) { if (q.cyc_) { q.cur_ = Cycles{}; t0 = q.cyc_(); } }
+        ~Block() {
+            if (!q.cyc_) return;
+            q.cur_.total = q.cyc_() - t0;
+            if (q.cur_.total > q.worst_.total) q.worst_ = q.cur_;
+        }
+    } block(*this);
+#endif
     const uint64_t end = clock_ + (uint64_t)frames;
     landings_.take(tp_.landings);   // (a change posted in this block can land on a step in it)
     if (running_ && tp_.playGen != gen_) {   // STOP and PLAY again between two blocks: the old run ends here
@@ -201,6 +240,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
 }
 
 void Sequencer::step(uint32_t nowMs) {
+    SEQ_SPAN(step, nStep);
     tp_.gstep = tp_.gstep + 1;
     const uint32_t g = (uint32_t)tp_.gstep;
     const core::Tick tick = core::tickOf(g, 0);

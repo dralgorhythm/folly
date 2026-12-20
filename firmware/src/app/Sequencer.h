@@ -75,8 +75,21 @@ class Sequencer {
     // sequencer, a test that does not print). Owned by the caller; restarted on every PLAY.
     void setHitRing(HitRing* ring) { ring_ = ring; }
     const HitRing* hitRing() const { return ring_; }
+    // Where a block's sequencer cycles go (board sessions, K3): built only with DBOY_SEQ_CYCLES (a CMake option, on for board-session builds
+    // only), so a release, the host, WASM and the QEMU kernel rows run the code without a single extra instruction. The split of the costliest process() since resetWorstCycles().
+    struct Cycles {
+        uint32_t total = 0, step = 0, place = 0, queue = 0, onSynth = 0, onSampler = 0, off = 0;   // place: timeOf; queue: heap enter + pop.
+        // step holds the places and queue entries it makes; the sink calls (noteOn by lane kind, noteOff) are deliver()'s
+        uint16_t nStep = 0, nPlace = 0, nQueue = 0, nOnSynth = 0, nOnSampler = 0, nOff = 0;
+    };
+    void setCycleCounter(uint32_t (*fn)()) { cyc_ = fn; }
+    const Cycles& worstCycles() const { return worst_; }
+    void resetWorstCycles() { worst_ = Cycles{}; }
 
    private:
+    uint32_t (*cyc_)() = nullptr;
+    mutable Cycles cur_;   // (timeOf is const)
+    Cycles worst_;
     // The queue stores musical positions (C1 rule 7): `at` is derived from `pos` through the tick clock, and re-derived when the tempo or swing
     // changes, so what is already queued follows a tempo change from its step on.
     // How `at` comes from `pos` (each rounds as the sample-time queue before the tick clock did, so a steady tempo places every note where it was):

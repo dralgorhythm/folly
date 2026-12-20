@@ -9,11 +9,13 @@
 // nothing here runs and the build is the build.
 namespace board {
 
-enum class SessionScene : uint8_t { Boot, Stress };   // Boot: the project the Drumboy starts with (DEMO's pattern); Stress: design §8.1
+enum class SessionScene : uint8_t { Boot, Stress, Demo, DemoV0 };   // Boot: factory project 0 (DEMO's pattern); Stress: design §8.1; Demo: the demo set
+                                                                  // (D02); DemoV0: the demo play-through's project
 enum SessionLoad : uint8_t { LoadNone = 0, LoadBrowse = 1, LoadTour = 2, LoadTaps = 4,   // what the runner does while it plays (taps: a person
                                                                                        // taps keys, as the screen asks; the runner presses nothing)
                              LoadSave = 8,      // before playing: save the scene to the K2 card slot (NMPJ)
-                             LoadPowerOn = 16 };  // only after a power-on (not a reset): the screen asks for one, then the slot is loaded and played
+                             LoadPowerOn = 16,  // only after a power-on (not a reset): the screen asks for one, then the slot is loaded and played
+                             LoadFill = 32 };   // FILL held 2 s, let go 2 s, over and over: the fill's last step with every lane rolling (K3)
 // the stress scene's effects: as built, + bus comp, + chorus sends, + an amp; K2: all three at once; the reverb alone (no delay send),
 // and the reverb alone with its lines cut to a cache-resident length (FxSection::setReverbProbe: the cycle gap is the cache misses)
 enum SessionFx : uint8_t { FxPlain = 0, FxComp = 1, FxChorus = 2, FxAmp = 3, FxFull = 4, FxReverbOnly = 5, FxReverbShort = 6 };
@@ -37,7 +39,7 @@ void sessionEarly();                       // sets gPreemptBesideAudio for the r
 // After the card is mounted. Returns the run to play now, or nullptr (no session, or it is done: `done` says which). May not return:
 // a run that needs another clock or NVIC layout restarts the board into it.
 const SessionRun* sessionBegin(int& index, int& count, bool& done);
-const char* sessionId();                   // "K0", "K1", "K1B", "K2", "K2B": the table NEMRUN.TXT named (after sessionBegin)
+const char* sessionId();                   // "K0", "K1", "K1B", "K2", "K2B", "K3": the table NEMRUN.TXT named (after sessionBegin)
 bool sessionPoweredOn();                   // this boot came from power-on (or brown-out), not a reset (RCC reset flags, read in sessionBegin)
 bool sessionAwaitingPower();               // the run needs a power-on and this boot was a reset: it waits, and NEMRUN.TXT still names it
 void sessionFinish(int index, const char* block, size_t n);   // appends the run's block to NEMDIAG.TXT and restarts into the next run
