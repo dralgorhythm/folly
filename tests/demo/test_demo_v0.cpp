@@ -142,9 +142,10 @@ int main() {
     for (size_t i = 0; same && i < hits.size(); ++i) same = hits[i].at == hits2[i].at && hits[i].lane == hits2[i].lane;
     ok(same, "two runs give the same hits");
 
-    // The demo score for the slice report: one line per feel test (instrument-design.md section 10.2). Only 1 and 7 can be judged on today's model;
-    // the rest stay "fail" until the stream that brings them lands (research/demo-plan.md section 3), and they do not fail this test.
-    for (int t = 1; t <= 11; ++t) printf("feel %d %s\n", t, (t == 1 && alive) || (t == 7 && arc) ? "pass" : "fail");
+    // The demo score for the slice report: a line for each feel test this test judges (instrument-design.md section 10.2), 1 and 7. The others are
+    // judged by the test of the stream that brings them (tools/slice_report.py DEMO_TESTS: 5 is tests/play/test_print.cpp); one not judged anywhere
+    // counts as not green.
+    printf("feel 1 %s\nfeel 7 %s\n", alive ? "pass" : "fail", arc ? "pass" : "fail");
     printf("demo_v0: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 
+#include "app/HitRing.h"
 #include "app/Landings.h"
 #include "app/Model.h"
 #include "app/Transport.h"
@@ -65,6 +66,10 @@ class Sequencer {
     int landingsWaiting() const { return landings_.waiting(); }   // taken from Transport::landings, not landed yet
     // The probe trace (core/Probe.h): each candidate hit ends as one Hit or one Silenced with its reason. Null: no trace (the board's default).
     void setProbe(core::ProbeSink sink, void* ctx) { probe_ = sink; probeCtx_ = ctx; }
+    // The per-lane hit ring PRINT keeps from (app/HitRing.h): every step hit as decided, its timing offset included. Null: none kept (a MIDI export's
+    // sequencer, a test that does not print). Owned by the caller; restarted on every PLAY.
+    void setHitRing(HitRing* ring) { ring_ = ring; }
+    const HitRing* hitRing() const { return ring_; }
 
    private:
     // The queue stores musical positions (C1 rule 7): `at` is derived from `pos` through the tick clock, and re-derived when the tempo or swing
@@ -106,7 +111,7 @@ class Sequencer {
         int chord, inv, spread, strum;   // strum in ms
     };
     // v10: lane = sound; the playing Ground's lane head, steps and lock pool. Locks reach the instrument in today's keys (runtimeLock).
-    const Ground& ground() const { return pj_.grounds[tp_.pat < kGrounds ? tp_.pat : 0]; }
+    __attribute__((always_inline)) const Ground& ground() const { return pj_.grounds[tp_.pat < kGrounds ? tp_.pat : 0]; }   // (inline: every read below starts here, in the step block)
     const LaneHead& head(int li) const { return ground().lanes[li]; }
     const StepCore& core(int li, int i) const { return stepAt(ground(), li, i); }
     int laneLen(int li) const { return head(li).len; }
@@ -158,11 +163,12 @@ class Sequencer {
     int scaled(int pitch) const { return scaleNote(pitch, pj_.key, pj_.scale); }   // the project scale (synth lanes only)
 
     void step(uint32_t nowMs);
+    void playStep(int li, int i, int mode, core::TickPos line, int micro, uint32_t nowMs);
     void land(core::Tick t, uint32_t place, bool all) { if (landings_.waiting()) landDue(t, place, all); }   // (inline: a step with none stays in ITCM)
     void landDue(core::Tick t, uint32_t place, bool all);   // the landings due on this step line (all: every one, now)
     void syncLane(int li, uint32_t nowMs, int laneStep);
     int pickSlice(const SliceMap& m, int li, int stepIx, int pos, uint32_t k, uint8_t& rev);
-    void pushFxLocks(int li, int part, const Lock* locks, int n);
+    void pushFxLocks(int li, int part, const Lock* locks, int n, core::TickPos here, core::TickPos until);
     static bool before(const Ev& a, const Ev& b) { return a.at < b.at || (a.at == b.at && a.seq < b.seq); }
     bool before(uint8_t a, uint8_t b) const { return before(ev_[a], ev_[b]); }
     const Ev& top() const { return ev_[heap_[0]]; }
@@ -178,7 +184,7 @@ class Sequencer {
     uint64_t timeOf(const Ev& e) const;
     void retime(core::TickPos from);   // a new anchor: what is queued at or after `from` moves with it
     double stepSamples() const { return sr_ * 60.0 / bpm() / 4.0; }
-    uint32_t draw(int li, uint8_t purpose, uint32_t k = 0) const;   // this step's dice for lane `li`; k: the k-th draw of one decision
+    uint32_t draw(int li, uint8_t purpose, uint32_t k = 0) const;   // step dice_'s dice for lane `li`; k: the k-th draw of one decision
     bool chance(int li, uint8_t purpose, uint32_t k, int pct, int of) const { return (int)core::below(draw(li, purpose, k), (uint32_t)of) < pct; }
     void probe(core::ProbeKind kind, core::Tick t, int a, int b, int c) const {
         if (probe_) probe_(probeCtx_, core::ProbeEvent{t, kind, (uint8_t)a, (uint8_t)b, (uint8_t)c});
@@ -205,6 +211,10 @@ class Sequencer {
     core::ProbeSink probe_ = nullptr;
     void* probeCtx_ = nullptr;
     Landings landings_;
+    HitRing* ring_ = nullptr;
+    uint32_t dice_ = 0;           // the step whose dice are drawn: the one being read (a step read early for its negative offset keeps its own)
+    uint16_t early_ = 0;          // a bit per lane: its next step started before its line, in the step before, so its line skips it
+    static_assert(kLanes <= 16, "early_ has a bit per lane");
 };
 
 }  // namespace app

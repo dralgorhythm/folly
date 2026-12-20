@@ -14,7 +14,7 @@ using core::Why;
 static constexpr uint8_t kStepOrigin = (uint8_t)core::Origin::Step;
 
 uint32_t Sequencer::draw(int li, uint8_t purpose, uint32_t k) const {
-    return core::nth(core::rnd(runSeed_, (uint8_t)li, core::tickOf((uint32_t)tp_.gstep, 0), purpose), k);
+    return core::nth(core::rnd(runSeed_, (uint8_t)li, core::tickOf(dice_, 0), purpose), k);
 }
 
 // (a sample count is far under 2^32 for the first 27 hours of a run: that conversion is one instruction on the M7, where the 64-bit one is
@@ -160,6 +160,8 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         gen_ = tp_.playGen;
         runSeed_ = seed_;   // (a reseed during a run waits for the next PLAY)
         ticks_.start((uint32_t)(tp_.gstep + 1), (double)clock_, stepSamples(), swing());   // (gstep is -1 after a PLAY from the UI)
+        early_ = 0;
+        if (ring_) ring_->restart();
     }
     for (;;) {
         const uint32_t next = (uint32_t)(tp_.gstep + 1);   // the step to play next (gstep is -1 before the first)
@@ -200,19 +202,30 @@ void Sequencer::process(int frames, uint32_t nowMs) {
 
 void Sequencer::step(uint32_t nowMs) {
     tp_.gstep = tp_.gstep + 1;
-    const core::Tick tick = core::tickOf((uint32_t)tp_.gstep, 0);
+    const uint32_t g = (uint32_t)tp_.gstep;
+    const core::Tick tick = core::tickOf(g, 0);
     const core::TickPos at = posOf(tick);
     const int ps = tp_.pstep;
     land(tick, (uint32_t)ps, false);   // before the step is read: a change on this line plays from it
     tp_.shownStep = (int16_t)ps;
-    const int pat = tp_.pat;
+    if (ring_) ring_->mark(tp_.gstep, ps);
     const bool fill = tp_.fill != 0;
+    // The step after this one, read now when it starts before its line (a negative timing offset) so it can sound there; on a wrap only when
+    // the same Ground plays on (a queued Ground's first step plays on its line).
+    const int nextPs = ps + 1 < groundLen() ? ps + 1 : tp_.nextPat < 0 ? 0 : -1;
+    const Ground& gr = ground();   // model: the playing Ground, read once a step (its lanes' lengths, the offsets)
+    dice_ = g;
     for (int li = 0; li < kLanes; ++li) {
-        const int len = laneLen(li);
+        const int len = gr.lanes[li].len;   // model:
         const int mode = sliceMode(li);
-        const bool sliced = mode != SLICE_OFF;
         const bool syncing = mode == SLICE_SYNC;
         const uint8_t part = laneSound(li);
+        bool playedEarly = false;
+        if (early_) {   // (none, almost always: one test a step)
+            const uint16_t bit = (uint16_t)(1u << li);
+            playedEarly = (early_ & bit) != 0;
+            early_ &= (uint16_t)~bit;
+        }
         if (laneMuted(li) || len == 0) {
             if (syncing) sink_.sliceCut(part, li);
             else if (len > 0 && stepPlays(li, ps % len, fill)) probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Muted);
@@ -220,85 +233,107 @@ void Sequencer::step(uint32_t nowMs) {
         }
         const int i = ps % len;
         if (syncing) { syncLane(li, nowMs, i); continue; }
-        if (!stepPlays(li, i, fill)) continue;
-        Lock all[kLocksPerStep];
-        int nAll = 0;
-        const StepRead st = stepRead(li, i, all, &nAll);
-        if (st.prob < 100 && !chance(li, core::purpose::Probability, 0, st.prob, 100)) {
-            probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Probability);
-            continue;
+        if (!playedEarly && stepPlays(li, i, fill)) {
+            const int micro = stepAt(gr, li, i).micro;
+            playStep(li, i, mode, at, micro > 0 ? micro : 0, nowMs);   // (a negative offset not read a step ahead, at PLAY or a Ground change: on the line)
         }
-        int slice = -1;
-        uint8_t sliceRev = 0;
-        if (sliced) {   // a step plays the slice of its place in the lane, the one it locks, or (RANDOM) any
-            int sample = laneSample(li);   // (or the one the step locks)
-            for (int k = 0; k < nAll; ++k) if (all[k].key == lockKey(PG_SMP, 0)) { sample = all[k].value; break; }
-            const SliceMap* m = findSlices(pj_, sample);
-            if (m) {
-                slice = pickSlice(*m, li, i, i, 0, sliceRev);
-                if (m->s[slice].flags & SLICE_MUTED) { probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Muted); continue; }
-            }
-        }
-        tp_.hitAtMs[li] = nowMs;
-        const bool smp = laneSampler(li);
-        // one step becomes one or more notes: a single note, a chord (all at once, or strummed), or an arpeggio spread over the step
-        const int base = (smp ? 0 : laneRoot(li)) + st.note;   // a sampler lane reads the note as a pitch offset in semitones
-        int notes[kMaxChordNotes];
-        const int nn = chordNotes(base, clampi(st.chord, 0, kChordCount - 1), st.inv, st.spread, notes);
-        const float vel01 = (float)(st.vel * laneLevel(li) / 127.0);
-        probe(ProbeKind::Hit, tick, li, kStepOrigin, clampi((int)(vel01 * 127.0f + 0.5f), 1, 127));
-        Ev e;
-        e.lag = 0;
-        e.minAt = 0;
-        e.base = 0;
-        e.from = at;
-        e.rule = OnStep;
-        e.start = true;
-        e.handle = -1;
-        e.note.part = part;
-        e.note.pattern = (uint8_t)pat;
-        e.note.lane = (uint8_t)li;
-        e.note.vel01 = vel01;
-        e.note.slice = (int8_t)slice;
-        e.note.sliceRev = sliceRev;
-        e.fx = 0;
-        e.token = 0;
-        // the sound locks go with each note; the effects locks (sends, amp) are the step's own: set at its start, let go at its end
-        Lock fxl[kLocksPerStep];
-        int nf = 0, ns = 0;
-        for (int k = 0; k < nAll; ++k) {
-            const Lock& lk = all[k];
-            if (lockIsFx(lk.key)) fxl[nf++] = lk;
-            else e.note.locks[ns++] = lk;
-        }
-        e.note.nLocks = (uint8_t)ns;
-        pushFxLocks(li, part, fxl, nf);
-        // a note at `pos` (plus `lagSec`, a strum's), `gate` long; both in musical time, so the tick clock places them, swing and all
-        auto emit = [&](core::TickPos pos, double lagSec, int pitch, uint32_t gate) {
-            if (!smp) pitch = scaled(pitch);   // the project scale: synth lanes only
-            e.note.pitch = (int8_t)clampi(pitch, smp ? -48 : 0, smp ? 48 : 127);
-            e.note.sampler = smp ? 1 : 0;
-            e.note.tick = core::tickAt(pos);
-            e.pos = pos;
-            e.lag = (uint32_t)(lagSec * sr_ + 0.5);
-            e.gate = gate;
-            e.at = timeOf(e);
-            push(e);
-        };
-        const Arp& arp = laneArp(li);
-        if (arp.mode > 0) {
-            const int count = kArpRates[clampi(arp.rate, 0, kArpRateCount - 1)];
-            const core::TickPos sub = kPosPerStep / (core::TickPos)count;   // (24 ticks hold every rate: 1 2 3 4 6 8)
-            int seq[kMaxArpNotes];
-            uint32_t k = 0;
-            arpSeq(notes, nn, arp.mode, clampi(arp.oct, 1, 4), count, [&]() { return draw(li, core::purpose::Arp, k++) / 4294967296.0; }, seq);
-            for (int n = 0; n < count; ++n) emit(at + n * sub, 0.0, seq[n], (uint32_t)(sub * arp.gate / 100));
-        } else {
-            for (int k = 0; k < nn; ++k) emit(at, k * st.strum / 1000.0, notes[k], (uint32_t)(kPosPerStep * st.gate / 32));
-        }
+        if (nextPs < 0) continue;
+        const int j = nextPs == 0 || i + 1 >= len ? 0 : i + 1;   // ((ps + 1) % len)
+        const int early = stepAt(gr, li, j).micro;
+        if (early >= 0 || !stepPlays(li, j, fill)) continue;
+        dice_ = g + 1;   // its own step's dice, as if read on its line
+        playStep(li, j, mode, at + kPosPerStep, early, nowMs);
+        dice_ = g;
+        early_ |= (uint16_t)(1u << li);
     }
     tp_.pstep = (uint16_t)(ps + 1);
     if (tp_.pstep >= groundLen() && !patternEnd()) ending_ = true;   // a song that stops: let the last step sound, then stop
+}
+
+// Step i of lane li (its slice mode `mode`), whose line is `line`, sounding `micro` ticks off it: its chance, slice, notes and effects locks. Its dice
+// are step dice_'s.
+void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro, uint32_t nowMs) {
+    const core::TickPos at = micro ? line + (core::TickPos)((int64_t)micro * (int64_t)core::kPosPerTick) : line;
+    const core::Tick tick = core::tickAt(at);
+    const int pat = tp_.pat;
+    const uint8_t part = laneSound(li);
+    const bool sliced = mode != SLICE_OFF;
+    Lock all[kLocksPerStep];
+    int nAll = 0;
+    const StepRead st = stepRead(li, i, all, &nAll);
+    if (st.prob < 100 && !chance(li, core::purpose::Probability, 0, st.prob, 100)) {
+        probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Probability);
+        return;
+    }
+    int slice = -1;
+    uint8_t sliceRev = 0;
+    if (sliced) {   // a step plays the slice of its place in the lane, the one it locks, or (RANDOM) any
+        int sample = laneSample(li);   // (or the one the step locks)
+        for (int k = 0; k < nAll; ++k) if (all[k].key == lockKey(PG_SMP, 0)) { sample = all[k].value; break; }
+        const SliceMap* m = findSlices(pj_, sample);
+        if (m) {
+            slice = pickSlice(*m, li, i, i, 0, sliceRev);
+            if (m->s[slice].flags & SLICE_MUTED) { probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Muted); return; }
+        }
+    }
+    tp_.hitAtMs[li] = nowMs;
+    if (ring_) ring_->keep(li, tick, pat < kGrounds ? pat : 0, st.note, st.vel, st.gate, i);   // what PRINT keeps (app/Print.h)
+    const bool smp = laneSampler(li);
+    // one step becomes one or more notes: a single note, a chord (all at once, or strummed), or an arpeggio spread over the step
+    const int base = (smp ? 0 : laneRoot(li)) + st.note;   // a sampler lane reads the note as a pitch offset in semitones
+    int notes[kMaxChordNotes];
+    const int nn = chordNotes(base, clampi(st.chord, 0, kChordCount - 1), st.inv, st.spread, notes);
+    const float vel01 = (float)(st.vel * laneLevel(li) / 127.0);
+    probe(ProbeKind::Hit, tick, li, kStepOrigin, clampi((int)(vel01 * 127.0f + 0.5f), 1, 127));
+    Ev e;
+    e.lag = 0;
+    e.minAt = 0;
+    e.base = 0;
+    e.from = line;
+    e.rule = OnStep;
+    e.start = true;
+    e.handle = -1;
+    e.note.part = part;
+    e.note.pattern = (uint8_t)pat;
+    e.note.lane = (uint8_t)li;
+    e.note.vel01 = vel01;
+    e.note.slice = (int8_t)slice;
+    e.note.sliceRev = sliceRev;
+    e.fx = 0;
+    e.token = 0;
+    // the sound locks go with each note; the effects locks (sends, amp) are the step's own: set at its start, let go at its end
+    Lock fxl[kLocksPerStep];
+    int nf = 0, ns = 0;
+    for (int k = 0; k < nAll; ++k) {
+        const Lock& lk = all[k];
+        if (lockIsFx(lk.key)) fxl[nf++] = lk;
+        else e.note.locks[ns++] = lk;
+    }
+    e.note.nLocks = (uint8_t)ns;
+    if (nf) pushFxLocks(li, part, fxl, nf, at < line ? at : line, line + kPosPerStep);
+    // a note at `pos` (plus `lagSec`, a strum's), `gate` long; both in musical time, so the tick clock places them, swing and all
+    auto emit = [&](core::TickPos pos, double lagSec, int pitch, uint32_t gate) {
+        if (!smp) pitch = scaled(pitch);   // the project scale: synth lanes only
+        e.note.pitch = (int8_t)clampi(pitch, smp ? -48 : 0, smp ? 48 : 127);
+        e.note.sampler = smp ? 1 : 0;
+        e.note.tick = core::tickAt(pos);
+        e.pos = pos;
+        e.lag = (uint32_t)(lagSec * sr_ + 0.5);
+        e.gate = gate;
+        e.at = timeOf(e);
+        push(e);
+    };
+    const Arp& arp = laneArp(li);
+    if (arp.mode > 0) {
+        const int count = kArpRates[clampi(arp.rate, 0, kArpRateCount - 1)];
+        const core::TickPos sub = kPosPerStep / (core::TickPos)count;   // (24 ticks hold every rate: 1 2 3 4 6 8)
+        int seq[kMaxArpNotes];
+        uint32_t k = 0;
+        arpSeq(notes, nn, arp.mode, clampi(arp.oct, 1, 4), count, [&]() { return draw(li, core::purpose::Arp, k++) / 4294967296.0; }, seq);
+        for (int n = 0; n < count; ++n) emit(at + n * sub, 0.0, seq[n], (uint32_t)(sub * arp.gate / 100));
+    } else {
+        for (int k = 0; k < nn; ++k) emit(at, k * st.strum / 1000.0, notes[k], (uint32_t)(kPosPerStep * st.gate / 32));
+    }
 }
 
 void Sequencer::landDue(core::Tick t, uint32_t place, bool all) {
@@ -307,10 +342,10 @@ void Sequencer::landDue(core::Tick t, uint32_t place, bool all) {
     });
 }
 
-void Sequencer::pushFxLocks(int li, int part, const Lock* locks, int n) {
+void Sequencer::pushFxLocks(int li, int part, const Lock* locks, int n, core::TickPos here, core::TickPos until) {
     if (n <= 0 || count_ + 2 > kQueue) return;   // (the pair or neither: a set without its release would hold on)
-    // it takes hold at this step and lets go where the next step starts (the tick clock swings it)
-    const core::TickPos here = posOf(core::tickOf((uint32_t)tp_.gstep, 0));
+    // it takes hold at `here` (its step's line, or its note when that is earlier) and lets go at `until`, where the next step starts (the tick
+    // clock swings both)
     Ev f;
     memset(&f, 0, sizeof(f));
     f.fx = 1;
@@ -324,7 +359,7 @@ void Sequencer::pushFxLocks(int li, int part, const Lock* locks, int n) {
     for (int k = 0; k < n; ++k) f.note.locks[k] = locks[k];
     push(f);
     f.fx = 2;
-    f.pos = here + kPosPerStep;
+    f.pos = until;
     f.rule = Near;
     f.minAt = f.at + 1;
     f.at = timeOf(f);
@@ -423,7 +458,7 @@ void Sequencer::syncLane(int li, uint32_t nowMs, int laneStep) {
     int nf = 0;
     Lock all[kLocksPerStep];
     for (int k = 0, n = stepLocks(li, now, all); k < n; ++k) if (lockIsFx(all[k].key)) fxl[nf++] = all[k];
-    pushFxLocks(li, laneSound(li), fxl, nf);
+    pushFxLocks(li, laneSound(li), fxl, nf, stepAt, stepAt + kPosPerStep);
 }
 
 // model: the queued Ground takes over on the playing one's wrap. Songs went with the SONG key (design L11; DECK's ROW is their successor).
