@@ -84,10 +84,10 @@ static app::Ui* ui = nullptr;
 // The most time one main-loop pass gives the display, in µs (at least one 20-row strip goes per pass), so a full redraw (52-80 ms on the board,
 // K0) no longer holds the keys and knobs that long: between passes the loop reads and delivers input as usual (the display list stays as it
 // is until the frame is out, and the next frame shows what the input changed). 4 ms: a steady frame in about two passes, a key waits at most
-// about 5 ms. 0: a whole frame in one pass, as before S06. STAGED: the default stays 0 until the K1 row (docs/BOARD_TESTING.md) passes with
-// 4000, then a one-line PR flips it. A variable, so a board session sets it per run in one build.
+// about 5 ms. 0: a whole frame in one pass, as before S06. Default 4000 since K1 (docs/BOARD_TESTING.md): passes run 6-8 ms because the
+// raster is not split yet. A variable, so a board session sets it per run in one build.
 #ifndef DBOY_LCD_PASS_US
-#define DBOY_LCD_PASS_US 0
+#define DBOY_LCD_PASS_US 4000
 #endif
 uint32_t gLcdPassUs = DBOY_LCD_PASS_US;
 alignas(8) static uint8_t frameArena[64 * 1024];   // one frame's display list (the busiest screen peaked at ~15 KB, 2026-12-18)
@@ -623,7 +623,7 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
     phase = 2;
     const audio::Instrument::SectionCycles sec = instrument.sectionCycles();   // before STOP: the playing part only
     sessionKey(app::Key::Stop);
-    constexpr int kText = 2048;
+    constexpr int kText = 4096;
     char* t = new char[kText];   // SDRAM; the board restarts right after
     int n = snprintf(t, kText, "\r\n=== %s run %d/%d \"%s\" mhz=%u nvic_alone=%u scene=%s governor=%u load=%u secs=%u pass_us=%u fx=%u\r\n",
                      board::sessionId(), gRunIndex + 1, gRunCount, gRun->name, (unsigned)gRun->mhz, (unsigned)gRun->nvicAlone,
