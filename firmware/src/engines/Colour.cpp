@@ -55,6 +55,13 @@ void compile(const int16_t* v, float sr, Patch& p) {
     p.drift = (float)v[DRIFT] * 0.001f;
 }
 
+float costOf(const int16_t* v, uint16_t mask) {
+    Patch p;
+    compile(v, 44100.0f, p);   // (the parts that run do not depend on the rate)
+    shed(p, mask);
+    return cost(p);
+}
+
 float cost(const Patch& p) {
     return (p.parts & kFilter ? 0.30f : 0.0f) + (p.parts & kFilterEnv ? 0.05f : 0.0f) + (p.parts & kDrive ? 0.15f : 0.0f) +
            (p.parts & kBits ? 0.10f : 0.0f) + (p.parts & kRate ? 0.10f : 0.0f);

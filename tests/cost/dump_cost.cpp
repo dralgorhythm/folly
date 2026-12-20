@@ -49,7 +49,7 @@ int main() {
         std::printf("%s{\"parts\":[", i ? "," : "");
         for (int p = 0; p < n; ++p) { std::printf("%s{\"voices\":%d,\"priority\":%d,\"sampler\":%d,\"d\":", p ? "," : "", parts[p].voices, parts[p].priority, parts[p].sampler); descJson(parts[p].voice); std::printf("}"); }
         std::printf("],\"total\":%.6f,\"steps\":[", totalCost(parts, n, s));
-        for (int k = 0; k < steps; ++k) std::printf("%s[%d,%d,%.6f]", k ? "," : "", lad[k].part, (int)lad[k].action, lad[k].saved);
+        for (int k = 0; k < steps; ++k) std::printf("%s[%d,%d,%.6f]", k ? "," : "", lad[k].part, (int)lad[k].action, lad[k].saved());
         std::printf("]}");
     }
     std::printf("]}\n");

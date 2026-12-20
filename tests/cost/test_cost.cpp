@@ -238,13 +238,13 @@ static void testLadder() {
         float cost = totalCost(parts.data(), n, s2);
         const float start = cost;
         for (int i = 0; i < steps; ++i) {
-            CHECK(lad[i].saved > 0.0f);                                         // every step buys something
+            CHECK(lad[i].saved() > 0.0f);                                         // every step buys something
             // the recorded saving equals the real change in total cost
             std::vector<PartDesc> deg(parts);
             for (int p = 0; p < n; ++p) deg[p] = degraded(parts[p], p, lad, steps, i + 1);
             const float after = totalCost(deg.data(), n, s2);
             CHECK(after < cost + 1e-4f);
-            NEAR(cost - after, lad[i].saved, 1e-3);
+            NEAR(cost - after, lad[i].saved(), 1e-3);
             cost = after;
         }
         // fully degraded: no costly option and one voice per part
@@ -289,7 +289,7 @@ static void testLadderOrder() {
             if (sv > bestSaved) { bestSaved = sv; best = static_cast<Action>(a); }
         }
         CHECK(lad[0].action == best);
-        NEAR(lad[0].saved, bestSaved, 1e-6);
+        NEAR(lad[0].saved(), bestSaved, 1e-3);   // (a step keeps it in thousandths of a unit)
     }
     // voices last: once the first voice goes, only voices follow, lowest priority part first
     int first = 0; while (first < n && lad[first].action != Action::StealVoice) ++first;
