@@ -484,6 +484,12 @@ target_compile_definitions(fx_switch PRIVATE FX_HALF_RATE=1)
 target_compile_options(fx_switch PRIVATE -fsingle-precision-constant)
 target_link_libraries(fx_switch PRIVATE fw_dsp_float)
 add_test(NAME fx_switch COMMAND fx_switch)
+add_executable(prebuild_test audio/test_prebuild.cpp ${_pool_srcs})
+target_include_directories(prebuild_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
+target_compile_definitions(prebuild_test PRIVATE DBOY_COST_LEAN=1 DBOY_LEAN=1 DBOY_LEAN_DEFAULT=1 DBOY_OLD_ENGINE=0)
+target_compile_options(prebuild_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(prebuild_test PRIVATE fw_dsp)
+add_test(NAME prebuild COMMAND prebuild_test)
 
 # Compile each shared firmware source once per set of flags, not once per test binary (CI's host tier was ~1,300 compiles a run on two
 # cores; a header change missed ccache in every copy). Must stay last: it rewrites the executables defined above. A firmware .cpp that

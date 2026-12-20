@@ -902,6 +902,7 @@ int main() {
         }
         ui->tick();
         instrument.setLivePart(ui->part());   // a MIDI channel no lane uses plays the part on screen
+        instrument.prebuild();   // the next step's locked patches, out of the audio interrupt (P11 #235)
         if (instrument.fxFault()) instrument.clearFx();   // an effect went non-finite: empty its lines
         if (wavesDirtyAt && (int32_t)(now - wavesDirtyAt) >= 0) { wavesDirtyAt = 0; loadNeededWaves(); }
         if (now - lastSamples >= 200 && !rendering) { lastSamples = now; loadNeededWaves(); loadNeededSamples(); }   // (a render has what it can have, and must not lose a sample midway)
