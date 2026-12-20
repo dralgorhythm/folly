@@ -22,15 +22,15 @@ cathode-pd-reedlp 22050 e4b79bbf468afe63 60
 cathode-pd-screamlp 22050 407588872fc2265b 60
 cathode-pd-sovietlp 22050 f28724ec0886ac47 60
 cathode-pd-statelp 22050 5e53a1b3ffe75bc3 60
-exact-v10 176384 9be6b54b0bba0def 60
+exact-v10 176384 414f65ebf2671f9f 60
 factory-demo 176384 52a299103a7e052f 60
 factory-maschine 176384 8ff2cbf5192f0b4c 60
-factory-techno 176384 adfeb90627a392dc 60
+factory-techno 176384 d5d3529da0ebdf19 60
 fx-amp 132288 d30e8e8b166a8eef 60
 fx-chorus 132288 f773f81c222eb7c5 60
 fx-comp 132288 41c9ac464f0eec9f 60
 fx-delay 132288 be52c22828591f5a 60
-fx-reverb 132288 5b56965ca3657b97 60
+fx-reverb 132288 4ececcd9678dba19 60
 lean-10 44096 0a8a213b557a0bfb 60
 lean-119 44096 abad4f2186af64f7 60
 lean-22 44096 b3f5cf63c082f54a 60
@@ -39,4 +39,5 @@ lean-52 44096 fdc96016225f032f 60
 lean-62 44096 d3968d9df5c4b03f 60
 lean-77 44096 6c8d3fb419affbff 60
 lean-91 44096 8b72fcee329ce9d7 60
+presets-library 8819200 58c4babacee4abb8 60
 sampler-drums 132288 859e2ce84bf1a877 60

@@ -65,6 +65,11 @@ void FxReverb::prepare(float sr) {
     appliedSize_ = -1.0f;
     applyLines();
     core_.reset();
+    pristine_ = true;
+    clearing_ = false;   // (prepared again mid-change: every memory is silent, so it lands)
+    reland_ = false;
+    model_ = pending_;
+    land();   // the boot model set in full, whatever the default is
 }
 
 // A model that is not sounding costs nothing, at control rate too: only the running model and the one a change is heading to are set. The
@@ -115,7 +120,15 @@ void FxReverb::set(float size01, float decaySec, float dampHz, float preMs, floa
     voice(model_);
     if (pending_ != model_) voice(pending_);
     ret_.set(returnLin);
-    if (fabsf(size_ - appliedSize_) > 0.004f && duck_ == 0) duck_ = (int)(kDuckMs * 0.001f * sr_);   // dip, then move the lines at the bottom
+    if (fabsf(size_ - appliedSize_) < 0.004f || duck_ != 0 || clearing_) return;
+    if (pristine_) {   // nothing has played since the memory was cleared: the lines simply move
+        applyLines();
+        return;
+    }
+    // the Hall dips, then moves its lines at the bottom. A lean engine's line jump would go round its loop and come out a pass later, after
+    // the dip, as a click: so it re-lands as a model change does (out, its memory silenced, the lines moved, back in). Its tail is cut
+    if (engineOf(model_) == Engine::Core) duck_ = (int)(kDuckMs * 0.001f * sr_);
+    else reland_ = true;
 }
 
 void FxReverb::setProbe(int probe) {
@@ -127,6 +140,19 @@ void FxReverb::setModel(int model) {
     if (model < 0 || model >= kReverbModelCount || model == pending_) return;
     pending_ = model;
     character_ = kReverbModels[model].characterDef;
+    if (pristine_) {   // nothing has run since the memory was cleared (boot, a project load): no tail to cut, so no dip and no clear
+        model_ = model;
+        land();
+    }
+}
+
+// the running model, set in full (it was not set while idle)
+void FxReverb::land() {
+    const Engine e = engineOf(model_);
+    if (e == Engine::Core) core_.setDiffusion(hallDiffusion());
+    if (e == Engine::Plate) plate_.setLayout(kEngines[model_].layout);
+    voice(model_);
+    applyLines();
 }
 
 void FxReverb::setCharacter(float c01) {
@@ -141,6 +167,7 @@ void FxReverb::wake() {
     inG_.snap(inG_.tgt);
     if (fabsf(size_ - appliedSize_) > 0.0f) applyLines();
     duck_ = 0;
+    reland_ = false;   // (the lines just moved, with nothing sounding)
     duckG_.snap(1.0f);
     if (pending_ != model_) {   // picked while asleep: nothing is sounding, so straight to silencing the new model's memory
         duckG_.snap(0.0f);
@@ -152,8 +179,9 @@ void FxReverb::wake() {
 float FxReverb::process(const float* inL, const float* inR, float* outL, float* outR, int n) {
     // no dip under way and every smoother landed: the return, the dip's gain and the width are one number each for the block (what next()
     // would return every sample: Smooth::held), and the per-sample bookkeeping of the dip is skipped. Bit for bit the slow path.
-    if (pending_ != model_ && !clearing_ && duck_ == 0 && duckG_.tgt == 0.0f && duckG_.cur < 1e-4f) {
+    if (changing() && !clearing_ && duck_ == 0 && duckG_.tgt == 0.0f && duckG_.cur < 1e-4f) {
         model_ = pending_;   // faded out: change at the bottom, then silence the new model's memory before it is heard
+        reland_ = false;
         clearing_ = true;
     }
     if (clearing_) {
@@ -162,15 +190,12 @@ float FxReverb::process(const float* inL, const float* inR, float* outL, float* 
         for (int i = 0; i < n; ++i) outL[i] = outR[i] = 0.0f;
         if (done) {
             clearing_ = false;
-            // the incoming model, set in full (it was not set while idle); its memory is silent and its state reset by the last clear
-            if (e == Engine::Core) core_.setDiffusion(hallDiffusion());
-            if (e == Engine::Plate) plate_.setLayout(kEngines[model_].layout);
-            voice(model_);
-            applyLines();
+            land();   // its memory is silent and its state reset by the last clear
         }
         return 0.0f;
     }
-    if (pending_ != model_ && duck_ == 0) duckG_.set(0.0f);   // a model change waiting: fade the return out first
+    pristine_ = false;   // an engine runs from here: its memory may hold sound
+    if (changing() && duck_ == 0) duckG_.set(0.0f);   // a model change (or a lean re-land) waiting: fade the return out first
     if (engineOf(model_) != Engine::Core) return lean(inL, inR, outL, outR, n, duck_ == 0 && duckG_.tgt == 1.0f && duckG_.held() && ret_.held() && width_.held());
     const bool steady = duck_ == 0 && duckG_.tgt == 1.0f && duckG_.held() && ret_.held() && width_.held();
     const float half = 0.5f * inputGain(n);   // the input's share; 0.5 exactly, so bit for bit the plain sum, unless FREEZE has moved it
@@ -189,7 +214,7 @@ float FxReverb::process(const float* inL, const float* inR, float* outL, float* 
                 --duck_;
                 if (duck_ == 0 && fabsf(size_ - appliedSize_) > 0.004f) duck_ = total;   // moved again meanwhile: another dip
             } else {
-                duckG_.set(pending_ == model_ ? 1.0f : 0.0f);   // (0: a model change is fading the return out)
+                duckG_.set(changing() ? 0.0f : 1.0f);   // (0: a model change is fading the return out)
             }
             g = ret_.next() * duckG_.next();
             wd = 0.0f;   // (stepped after the core, below)
@@ -233,15 +258,7 @@ float FxReverb::lean(const float* inL, const float* inR, float* outL, float* out
                 g = ret_.cur * duckG_.cur;
                 wd = width_.cur;
             } else {
-                if (duck_ > 0) {   // a size change: out, the lines move at the bottom, back in (as the Hall's)
-                    const int total = (int)(kDuckMs * 0.001f * sr_);
-                    duckG_.set(duck_ > total / 2 ? 0.0f : 1.0f);
-                    if (duck_ == total / 2) applyLines();
-                    --duck_;
-                    if (duck_ == 0 && fabsf(size_ - appliedSize_) > 0.004f) duck_ = total;
-                } else {
-                    duckG_.set(pending_ == model_ ? 1.0f : 0.0f);
-                }
+                duckG_.set(changing() ? 0.0f : 1.0f);   // (a lean engine's size change is a re-land: see set)
                 g = ret_.next() * duckG_.next();
                 wd = width_.next();
             }
@@ -258,6 +275,14 @@ float FxReverb::lean(const float* inL, const float* inR, float* outL, float* out
 void FxReverb::reset() {
     core_.reset();
     plate_.reset();
+    spring_.reset();
+    pristine_ = true;
+    if (clearing_ || changing()) {   // a change under way: every memory is silent now, so it simply lands
+        clearing_ = false;
+        reland_ = false;
+        model_ = pending_;
+        land();
+    }
 #if FX_HALF_RATE
     dec_.prepare();
     upL_.prepare();
