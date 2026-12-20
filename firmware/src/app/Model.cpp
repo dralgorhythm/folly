@@ -381,6 +381,8 @@ void makeGround(Ground& g) {
     for (WorldSetup& w : g.worlds) {
         w.type = core::kNoUnit;
         w.seed = kDefaultSeed;
+        w.hear = kHearNone;
+        w.grid = QG_16;
         memset(w.knobs, 64, sizeof(w.knobs));   // the middle of 0..127
     }
 }
@@ -449,7 +451,13 @@ void sanitize(Ground& g) {
         clampTo(w.mischief, lim::kWorldKnob.lo, lim::kWorldKnob.hi);
         clampTo(w.quantize, lim::kQuantize.lo, lim::kQuantize.hi);
         clampTo(w.cycle, 0, cap::kGroundBars);
-        w.pad = 0;
+        if (w.grid >= kQGrids) w.grid = QG_16;
+        memset(w.pad, 0, sizeof(w.pad));
+    }
+    for (int s = 0; s < cap::kWorldSlots; ++s) {   // C2's coupling order: never hear a lane this slot or a higher one plays
+        WorldSetup& w = g.worlds[s];
+        if (w.hear == kHearNone) continue;
+        if (w.hear >= cap::kLanes || (g.lanes[w.hear].source == SRC_WORLD && g.lanes[w.hear].world >= s)) w.hear = kHearNone;
     }
     for (StepCore& s : g.steps) sanitizeStep(s);
     // The lock pool: inside the pool, known keys, sorted by (pos, key), one per key, at most kLocksPerStep a step; the rest zero.
@@ -502,6 +510,13 @@ void sanitize(Project& pj, ParamsOf paramsOf) {
         memset(s.pad, 0, sizeof(s.pad));
         sanitizeValues(s.params, cap::kSoundParams, s.engine, paramsOf);
         sanitizeValues(s.colour, cap::kColourParams, core::unit::Colour, paramsOf);
+        for (Listen& l : s.listens) {
+            if (l.source >= kListenSources) l.source = LSRC_OFF;
+            clampTo(l.slot, 0, cap::kWorldSlots - 1);
+            clampTo(l.index, 0, cap::kReadings - 1);
+            if (l.mode >= kListenModes) l.mode = LM_SMOOTH;
+            clampTo(l.depth, lim::kDepth.lo, lim::kDepth.hi);
+        }
     }
     sanitizeFx(pj.fx);
     for (Ground& g : pj.grounds) {

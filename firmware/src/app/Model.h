@@ -36,7 +36,7 @@ constexpr Range kVel{1, 127}, kGate{1, 127}, kProb{0, 100}, kInv{0, 3}, kStrum{0
 constexpr Range kArpOct{1, 4}, kArpGate{5, 100};
 constexpr Range kSongRep{1, 16}, kMidiCh{0, 16}, kMidiNote{0, 127};
 constexpr Range kMicro{-cap::kTicksPerStep / 2, cap::kTicksPerStep / 2 - 1};   // a step's timing offset, ticks
-constexpr Range kWorldKnob{0, 127}, kQuantize{0, 100};
+constexpr Range kWorldKnob{0, 127}, kQuantize{0, 100}, kDepth{-1000, 1000};
 constexpr int voicesMax(bool sampler) { return sampler ? 8 : 5; }   // a part's VOICES, from 1
 }
 static_assert(kParts == kFxParts, "the effects have one amp and one set of sends per part");
@@ -312,13 +312,22 @@ struct LaneHead {
 };
 
 // ---- a world slot's setup: what a Ground stores, not the running state (worlds/WorldHost.h Slot)
+// QUANTIZE's grid (worlds::quantize, worlds::lead take it in ticks). Append-only: files store the enum, never ticks.
+enum QGrid : uint8_t { QG_16, QG_8, QG_4, QG_32, QG_16T, QG_8T, kQGrids };
+constexpr int qGridTicks(uint8_t g) {
+    return g == QG_8 ? cap::kTicksPerStep * 2 : g == QG_4 ? cap::kTicksPerStep * 4 : g == QG_32 ? cap::kTicksPerStep / 2
+         : g == QG_16T ? cap::kTicksPerStep * 2 / 3 : g == QG_8T ? cap::kTicksPerStep * 4 / 3 : cap::kTicksPerStep;
+}
+constexpr uint8_t kHearNone = 0xff;
 struct WorldSetup {
     UnitId type;       // a world's id (core/Id.h); kNoUnit: the slot is empty. An id this build lacks is kept as-is
     uint8_t knobs[cap::kWorldKnobs];   // lim::kWorldKnob
     uint8_t mischief;  // lim::kWorldKnob
-    uint8_t quantize;  // lim::kQuantize
+    uint8_t quantize;  // lim::kQuantize, toward `grid`
     uint8_t cycle;     // CYCLE in bars, 0 off .. cap::kGroundBars
-    uint8_t pad;
+    uint8_t hear;      // the lane on its input bus (C2), or kHearNone. Never a lane that plays this slot or a higher one (coupling order)
+    uint8_t grid;      // QGrid
+    uint8_t pad[3];   // count-ok: padding bytes, not a count
     uint32_t seed;
 };
 
@@ -352,6 +361,18 @@ void removeLock(Ground& g, int pos, uint8_t key);
 void clearLocks(Ground& g, int pos);
 void clearLaneLocks(Ground& g, int lane);
 
+// ---- LISTEN (L8): a sound's four columns. The source is a kind plus indexes, never a position in a list that grows with the slots
+enum ListenSource : uint8_t { LSRC_OFF, LSRC_WORLD, LSRC_ZERO, LSRC_VEL, LSRC_VALUE, kListenSources };   // append-only
+// LSRC_WORLD: reading `index` of world slot `slot`; LSRC_ZERO: world zero's reading `index`; hit velocity and hit value take neither.
+enum ListenModeIx : uint8_t { LM_SMOOTH, LM_PER_HIT, LM_PER_BAR, kListenModes };   // engines::ListenMode is 1 << this
+struct Listen {
+    uint8_t source;    // ListenSource
+    uint8_t slot;      // 0..cap::kWorldSlots-1
+    uint8_t index;     // 0..cap::kReadings-1
+    uint8_t mode;      // ListenModeIx
+    int16_t depth;     // lim::kDepth, -1000..1000 (bipolar)
+};
+
 // ---- the sound a lane owns (L3: sound, FX and mix per project; L7: level, pan and sends live in COLOUR)
 struct Sound {
     UnitId engine;     // an engine's id; kNoUnit: silent. An id this build lacks plays silent and is saved back as it was
@@ -361,9 +382,10 @@ struct Sound {
     uint8_t mute;
     uint8_t midiCh;    // lim::kMidiCh, 0 off
     uint8_t midiNote;  // lim::kMidiNote: its note on a shared channel
-    uint8_t pad[3];
+    uint8_t pad[3];   // count-ok: padding bytes, not a count
     int16_t params[cap::kSoundParams];   // the engine's own, by its ParamDef index; past its count: 0
     int16_t colour[cap::kColourParams];  // COLOUR's, by its ParamDef index; past its count: 0
+    Listen listens[cap::kListenPoints];  // column i drives the engine's listen point i
 };
 
 struct Project {
@@ -373,13 +395,17 @@ struct Project {
     uint8_t key;       // lim::kKey
     uint8_t scale;     // kScales
     uint8_t master;    // lim::kLevel
-    uint8_t pad[2];
+    uint8_t pad[2];   // count-ok: padding bytes, not a count
     Sound sounds[cap::kLanes];           // lane i plays sounds[i]
     FxSettings fx;                       // shared effects; X04 re-keys the per-part rows (sends move to COLOUR, amps are insert slots)
     Ground grounds[cap::kGrounds];
     SliceMap slices[kSliceMaps];         // these go with the sample, as today
     LoopFit loops[kLoopFits];
 };
+// Pinned so growth is deliberate (the same on ARM, host and WASM). Lives where today's Project does: main.cpp news two (live and scratch) on
+// the SDRAM heap, 2 x 242,572 B today. Grow either: change the number here and say so in the PR.
+static_assert(sizeof(Ground) == 8404, "v10 Ground size moved: 5,120 B steps + 3,072 B locks + heads and worlds");
+static_assert(sizeof(Project) == 141832, "v10 Project size moved");
 
 // What a unit's parameters are, for sanitize and the builders: the registry's table for `unit` (an engine, or core::unit::Colour) and its
 // count, or nullptr for an id this build lacks. Passed in so the model links no engine code (X02 hands it the registries).

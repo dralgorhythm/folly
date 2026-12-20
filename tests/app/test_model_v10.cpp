@@ -59,6 +59,9 @@ static bool valid(const Project& pj) {
         for (int i = 0; i < engines::colour::kParams; ++i)
             REQ(inRange(s.colour[i], engines::colour::kParamDefs[i].lo, engines::colour::kParamDefs[i].hi));
         for (int i = engines::colour::kParams; i < cap::kColourParams; ++i) REQ(s.colour[i] == 0);
+        for (const Listen& l : s.listens)
+            REQ(l.source < kListenSources && l.slot < cap::kWorldSlots && l.index < cap::kReadings && l.mode < kListenModes &&
+                inRange(l.depth, lim::kDepth.lo, lim::kDepth.hi));
     }
     for (const Ground& g : pj.grounds) {
         REQ(inRange(g.bars, 1, cap::kGroundBars) && g.rampBars <= cap::kGroundBars);
@@ -75,7 +78,11 @@ static bool valid(const Project& pj) {
         }
         for (const WorldSetup& w : g.worlds) {
             for (uint8_t k : w.knobs) REQ(k <= lim::kWorldKnob.hi);
-            REQ(w.mischief <= lim::kWorldKnob.hi && w.quantize <= lim::kQuantize.hi && w.cycle <= cap::kGroundBars);
+            REQ(w.mischief <= lim::kWorldKnob.hi && w.quantize <= lim::kQuantize.hi && w.cycle <= cap::kGroundBars && w.grid < kQGrids);
+        }
+        for (int s = 0; s < cap::kWorldSlots; ++s) {
+            const uint8_t h = g.worlds[s].hear;
+            REQ(h == kHearNone || (h < cap::kLanes && !(g.lanes[h].source == SRC_WORLD && g.lanes[h].world >= s)));
         }
         for (const StepCore& s : g.steps) {
             REQ((s.flags & ~kStepOn) == 0 && inRange(s.note, lim::kNote.lo, lim::kNote.hi) && inRange(s.vel, lim::kVel.lo, lim::kVel.hi));
@@ -159,8 +166,15 @@ static void testEdges() {
     h.locks[h.nLocks++] = {(uint16_t)pos, (uint8_t)(cap::kLocksPerStep + 3), 0, 99};   // the same key again: the first one wins
     h.locks[h.nLocks++] = {(uint16_t)cap::kGroundSteps, 0, 0, 1};           // outside the pool
     h.locks[h.nLocks++] = {(uint16_t)stepPos(0, 0), (uint8_t)(kLockStep + LS_SPREAD), 7, 5};
+    g.lanes[7].source = SRC_WORLD; g.lanes[7].world = 1;
+    g.lanes[8].source = SRC_WORLD; g.lanes[8].world = 0;
+    g.worlds[0].hear = 7;   // lane 7 plays slot 1: slot 0 may not hear it
+    g.worlds[1].hear = 8;   // lane 8 plays slot 0: slot 1 may
+    g.worlds[1].grid = 200;
     sanitize(a, fakeParams);
     ok(valid(a), "edge cases are valid after sanitize");
+    ok(g.worlds[0].hear == kHearNone && g.worlds[1].hear == 8, "coupling order: a slot hears only lanes of lower slots or none");
+    ok(g.worlds[1].grid == QG_16 && qGridTicks(QG_16T) * 3 == cap::kTicksPerStep * 2, "QUANTIZE's grid");
     ok(findLocks(h, pos, nullptr) == cap::kLocksPerStep && h.nLocks == cap::kLocksPerStep + 1, "a step keeps kLocksPerStep locks");
     ok(h.locks[0].pos == stepPos(0, 0) && h.locks[0].value == 1 && lockValue(h, pos, cap::kLocksPerStep + 3, -1) == cap::kLocksPerStep + 3, "sorted; the first of a key wins");
     ok(lockValue(h, pos, 0, -1) == -1, "over the step's limit, the later locks in the file go");
