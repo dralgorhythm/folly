@@ -868,8 +868,12 @@ static bool sameLocks(const app::Lock* a, const app::Lock* b, int n) {
 }
 
 bool Instrument::aheadFits(int p, const app::Lock* locks, int n) const {
+#if DBOY_LEAN
     const Ahead& a = aheadOf_[p];
-    return a.state == 2 && a.n == n && a.gen == res_.generation(p) && sameLocks(a.locks, locks, n);
+    return a.state == 2 && a.n == n && a.gen == res_.generation(p) && a.engine == lanes_->engine(p) && sameLocks(a.locks, locks, n);
+#else
+    return false;
+#endif
 }
 
 void Instrument::prebuild() {
@@ -882,16 +886,16 @@ void Instrument::prebuild() {
         Ahead& a = aheadOf_[p];
         std::atomic_signal_fence(std::memory_order_seq_cst);   // (read the generation the interrupt moves now, not a value from before)
         const uint32_t gen = res_.generation(p);
-        if (a.state == 2 && a.n == n && a.gen == gen && sameLocks(a.locks, locks, n)) continue;   // already built
+        if (a.state == 2 && a.n == n && a.gen == gen && a.engine == lanes_->engine(p) && sameLocks(a.locks, locks, n)) continue;   // already built
         a.state = 1;   // the interrupt leaves it alone from here
         std::atomic_signal_fence(std::memory_order_seq_cst);
         res_.resolve(p, locks, n, aheadTable_);
-        lanes_->compileSpare(p, aheadTable_.params);
+        a.engine = lanes_->compileSpare(p, aheadTable_.params);
         a.n = (uint8_t)n;
         for (int i = 0; i < n; ++i) a.locks[i] = locks[i];
         a.gen = gen;
         std::atomic_signal_fence(std::memory_order_seq_cst);
-        a.state = res_.generation(p) == gen ? 2 : 0;   // the sound moved while it was read: what was built may be half old, half new
+        a.state = a.engine && res_.generation(p) == gen ? 2 : 0;   // the sound moved while it was read: what was built may be half old, half new
     }
 #endif
 }

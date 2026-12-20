@@ -104,10 +104,11 @@ void EngineLanes::releaseAll(int lane) {
         if (s.v && s.held) { s.held = false; if (L.d) L.d->release(s.v); }
 }
 
-void EngineLanes::compileSpare(int lane, const int16_t* values) {
+const engines::EngineDesc* EngineLanes::compileSpare(int lane, const int16_t* values) {
     const Lane& L = lanes_[lane];
-    const engines::EngineDesc* d = L.d;
+    const engines::EngineDesc* d = L.d;   // (read once: the interrupt may rebind the lane meanwhile)
     if (d) d->compile(values, L.ctx, spare_[lane].b);
+    return d;
 }
 
 int32_t EngineLanes::start(int lane, const core::NoteEvent& ev, const int16_t* locked, bool spare) {

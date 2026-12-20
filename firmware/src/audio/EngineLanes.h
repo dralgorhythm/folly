@@ -47,7 +47,8 @@ class EngineLanes {
     // The main loop (P11 #235): the lane's spare patch, compiled from `values` a step ahead, so a locked note copies it in the interrupt
     // instead of compiling it there. Only the spare is written; the caller makes sure the interrupt is not using it meanwhile and that the
     // values it read still hold (audio/Instrument: prebuild).
-    void compileSpare(int lane, const int16_t* values);
+    // Returns the engine row it compiled with (nullptr: the lane is silent, nothing built): a spare is only good for that row.
+    const engines::EngineDesc* compileSpare(int lane, const int16_t* values);
     void release(int lane, int32_t handle);     // a handle whose voice was taken since does nothing
     void releaseAll(int lane);                  // every held voice of the lane goes to its release
     void stopAll(int lane);                     // every voice back to the pool now (a new project, a changed engine)

@@ -29,8 +29,9 @@ SampleLib& lib() {
 
 struct Run { std::vector<float> out; audio::Instrument::AheadCounts n; };
 
-// `every`: blocks between prebuild calls (0: never). `edit`: at block editAt, a knob and the next locked step's lock move (after a prebuild)
-Run play(int every, bool edit) {
+// `every`: blocks between prebuild calls (0: never). `edit`: at block editAt, a knob and the next locked step's lock move (after a prebuild).
+// `rebind`: at block editAt, after a prebuild, lane 1's sound changes engine (to DRUM): its lane is rebound, and no CATHODE patch may be copied in
+Run play(int every, bool edit, bool rebind = false) {
     static Project pj;
     makeStressProject(pj);
     Transport tp;
@@ -44,6 +45,10 @@ Run play(int every, bool edit) {
     float l[kBlock], rr[kBlock];
     for (int b = 0; b < blocks; ++b) {
         if (every && b % every == 0) inst->prebuild();
+        if (rebind && b == editAt) {
+            inst->prebuild();
+            pj.sounds[1].engine = core::unit::Drum;
+        }
         if (edit && b == editAt) {
             if (every) inst->prebuild();   // built from the values before the edit
             pj.sounds[0].params[PG_FLT1 * kParamsPerPage + 2] = 90;   // a knob of lane 0's sound: a new generation
@@ -74,6 +79,9 @@ int main() {
     ok(refEdit.out == aheadEdit.out, "an edit between a prebuild and its step: the stale patch is not used");
     ok(refEdit.out != ref.out, "(the edit is heard)");
     ok(aheadEdit.n.late > 0, "the edited steps built in the interrupt");
+    const Run refBind = play(0, false, true), aheadBind = play(8, false, true);
+    ok(refBind.out == aheadBind.out, "a lane rebound to another engine after a prebuild: the spare is not copied into it");
+    ok(aheadBind.n.late > 0 || aheadBind.n.used < ahead.n.used, "the rebound lane's locked starts did not take the spare");
     printf("prebuild: %d checks, %d failed\n", checks, failed);
     return failed ? 1 : 0;
 }

@@ -25,6 +25,7 @@
 #include "lean/LeanPart.h"
 #include "audio/EngineLanes.h"
 #endif
+namespace engines { struct EngineDesc; }
 #ifndef DBOY_OLD_ENGINE
 #define DBOY_OLD_ENGINE 1   // 0: only the lean voice is built in (the board: seven of the CATHODE engine would not fit the SDRAM)
 #endif
@@ -270,7 +271,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     sounds::Table locked_;           // makeLocked's resolved sound
     // prebuild's patch per lane is EngineLanes' spare; what it was built from is here. state: 0 none, 1 the main loop is writing it, 2 ready.
     // The interrupt reads it only when ready (the main loop cannot run inside the interrupt, so a ready one holds still while it is read).
-    struct Ahead { volatile uint8_t state = 0; uint8_t n = 0; uint32_t gen = 0; app::Lock locks[app::kLocksPerStep]; };
+    // engine: the row it was compiled for (a lane can be rebound to another engine without a new generation: never copy one row's patch into another's)
+    struct Ahead { volatile uint8_t state = 0; uint8_t n = 0; uint32_t gen = 0; const engines::EngineDesc* engine = nullptr; app::Lock locks[app::kLocksPerStep]; };
     Ahead aheadOf_[app::kSounds];
     AheadCounts ahead_;
     sounds::Table aheadTable_;       // prebuild's resolved sound (main loop)
