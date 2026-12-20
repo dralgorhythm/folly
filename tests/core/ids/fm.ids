@@ -1,0 +1,13 @@
+# engines/Fm.cpp parameters: <unit>.<index> <name>. Append only.
+fm.0 RATIO
+fm.1 FINE
+fm.2 INDEX
+fm.3 IDX_DECAY
+fm.4 FEEDBACK
+fm.5 VEL_IDX
+fm.6 TUNE
+fm.7 ATTACK
+fm.8 DECAY
+fm.9 SUSTAIN
+fm.10 RELEASE
+fm.11 CHORD
