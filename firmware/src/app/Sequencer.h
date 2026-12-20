@@ -197,10 +197,36 @@ class Sequencer {
     int groundLen(int gi) const { return pj_.grounds[gi].bars * cap::kStepsPerBar; }
     int bpm() const { return pj_.bpm; }
     int swing() const { return tp_.clockExt ? 0 : pj_.swing; }   // a clock from outside sets the time
+    int rootOf(int li) const { return laneSampler(li) ? 0 : laneRoot(li); }   // what a step's note is counted from (a sampler: semitones)
+    // Which pass of lane li step line `place` of the playing Ground is in, counted since the Ground landed (or PLAY): what COND_FIRST and A of B
+    // read. A lane shorter than its Ground passes several times in each of the Ground's; `place` may be groundLen() (the next pass's first line).
+    uint32_t lanePass(int li, uint32_t place) const {
+        const uint32_t gl = (uint32_t)groundLen(), len = (uint32_t)laneLen(li);
+        uint32_t gp = groundPass_;
+        if (place >= gl) { place -= gl; ++gp; }
+        return len ? gp * ((gl + len - 1) / len) + place / len : 0;
+    }
     int scaled(int pitch) const { return scaleNote(pitch, pj_.key, pj_.scale); }   // the project scale (synth lanes only)
 
     void step(uint32_t nowMs);
-    void playStep(int li, int i, int mode, core::TickPos line, int micro, uint32_t nowMs);
+    void playStep(int li, int i, int mode, core::TickPos line, int micro, uint32_t place, uint32_t nowMs);
+    // ---- FOLLOW (L1): a lane whose SOURCE is FOLLOW plays every hit its target lane sounds, on its own sound. followers_[t]: the lanes that
+    // follow lane t, a chain of FOLLOWs resolved to the lane at its end (a loop of FOLLOWs plays nothing). Worked out at each step line.
+    void findFollowers();
+    void followNote(const Ev& e, int target, int raw);   // the note `e` lane `target` queued (its pitch before the scale: raw), on each follower
+    // One hit of lane li sounds: the trace, the LED flash, PRINT's ring and the input bus, for li and each lane that follows it
+    struct HitInfo {
+        core::Tick t;
+        uint8_t vel, rank, value;
+        uint8_t origin;   // core::Origin of li's own hit (a follower's is Follow)
+        uint8_t from;     // for the input bus: the world slot that proposed it, or kFromSteps
+        uint8_t ground;   // the Ground it plays in (PRINT's ring)
+        int8_t note;      // what PRINT keeps: the step's note (a world hit's: 0, the root)
+        uint8_t gate;
+        uint8_t step;     // the lane step it came from, kNoStep none (a follower's is none: its own steps are not read)
+    };
+    void hit(int li, const HitInfo& h, uint32_t nowMs);
+    void removeAt(int i);         // takes heap position i off the heap and gives its slot back
     void land(core::Tick t, uint32_t place, bool all) { if (landings_.waiting()) landDue(t, place, all); }   // (inline: a step with none stays in ITCM)
     void landDue(core::Tick t, uint32_t place, bool all);   // the landings due on this step line (all: every one, now)
     // ---- world slots (Sequencer.cpp, "worlds"). A slot runs `lead` ticks ahead of the transport (worlds::lead, C2), one tick as it falls due.
@@ -296,6 +322,8 @@ class Sequencer {
     HitRing* ring_ = nullptr;
     uint32_t dice_ = 0;           // the step whose dice are drawn: the one being read (a step read early for its negative offset keeps its own)
     uint16_t early_ = 0;          // a bit per lane: its next step started before its line, in the step before, so its line skips it
+    uint16_t followers_[kLanes] = {};   // FOLLOW: a bit per lane following lane i (findFollowers)
+    uint32_t groundPass_ = 0;     // passes of the playing Ground since it landed or PLAY (lanePass)
     static_assert(kLanes <= 16, "early_ has a bit per lane");
 };
 
