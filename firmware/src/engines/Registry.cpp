@@ -7,10 +7,11 @@
 #include "engines/Fm.h"
 #include "engines/Metal.h"
 #include "engines/Modal.h"
+#include "engines/String.h"
 
 namespace engines {
 namespace {
-const EngineDesc* const kRows[] = {&drum::kDesc, &metal::kDesc, &fm::kDesc, &modal::kDesc};   // uniqueness and caps: tests/engines/test_drum.cpp (the rows are not constexpr)
+const EngineDesc* const kRows[] = {&drum::kDesc, &metal::kDesc, &fm::kDesc, &modal::kDesc, &string::kDesc};   // uniqueness and caps: tests/engines/test_drum.cpp (the rows are not constexpr)
 constexpr int kRowCount = sizeof(kRows) / sizeof(kRows[0]);
 }  // namespace
 

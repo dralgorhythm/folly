@@ -166,7 +166,7 @@ struct Part::Voice {
     int note = 60;
     float vel = 1.0f, velGain = 1.0f, keyTrk = 0.0f;
     uint32_t order = 0;
-    uint32_t gen = 0;            // the CATHODE row's: the patch generation this voice's P was made from
+    uint16_t gen = 0, bankSeen = 0;   // the CATHODE row's: the low bits of the patch generation and of the tables' bankGen this voice was set from
     // oscillators
     uint32_t ph1 = 0, ph1u[kMaxUnison] = {}, ph2 = 0, phSub = 0;
     uint32_t rng = 1;
@@ -734,23 +734,29 @@ namespace c3 {
 static_assert(sizeof(Part::Voice) <= (size_t)cap::kVoiceBytes, "a CATHODE voice fits the pool's slot");
 size_t voiceBytes() { return sizeof(Part::Voice); }
 bool sounding(const void* voice) { return static_cast<const Part::Voice*>(voice)->used; }
-uint32_t gen(const void* voice) { return static_cast<const Part::Voice*>(voice)->gen; }
-void start(void* voice, const Params& p, uint32_t gen, int note, float vel01, float sr, uint32_t order, uint32_t& rng) {
+uint32_t gen(const void* voice) { return static_cast<const Part::Voice*>(voice)->gen; }   // (its low 16 bits)
+void start(void* voice, const Params& p, uint32_t gen, uint32_t bankGen, int note, float vel01, float sr, uint32_t order, uint32_t& rng) {
     Part::Voice* v = static_cast<Part::Voice*>(voice);
     const bool fresh = !v->used;   // an all-zero voice (the pool's) or one whose release ended: made a Voice first
     if (fresh) v = new (voice) Part::Voice();
     Part::startWith(*v, p, note, vel01, sr, fresh, order, rng);
-    v->gen = gen;
+    v->gen = (uint16_t)gen;
+    v->bankSeen = (uint16_t)bankGen;
 }
 void release(void* voice) {
     Part::Voice* v = static_cast<Part::Voice*>(voice);
     if (v->used && v->held) { v->held = false; v->stage = 3; v->stage2 = 3; }
 }
 bool held(const void* voice) { return static_cast<const Part::Voice*>(voice)->held; }
-void render(void* voice, const Params& p, uint32_t gen, const Part::VoiceEnv& e, float* l, float* r, int n) {
+void render(void* voice, const Params& p, uint32_t gen, const audio::SharedTables* t, const Part::VoiceEnv& e, float* l, float* r, int n) {
     Part::Voice* v = static_cast<Part::Voice*>(voice);
     if (!v->used) return;
-    if (v->gen != gen) { Part::applyWith(*v, p, e.sr); v->gen = gen; }   // the lane's values moved: the voice follows, as the part's do
+    if (v->gen != (uint16_t)gen) { Part::applyWith(*v, p, e.sr); v->gen = (uint16_t)gen; }   // the lane's values moved: the voice follows, as the part's do
+    if (t && v->bankSeen != (uint16_t)t->bankGen) {   // a bank came or went: the voice reads the tables there now (lean::Part::rebind)
+        v->bankSeen = (uint16_t)t->bankGen;
+        for (int s = 0; s < 2; ++s)   // count-ok: the voice's two oscillators
+            if (v->P.bank[s] >= 0) { const nemesis::dsp::Wavetable* tb = v->P.bank[s] < audio::SharedTables::kBanks ? t->bank[v->P.bank[s]] : nullptr; v->P.wt[s] = tb ? tb : &t->shapes; }
+    }
     Part::renderWith(*v, e, l, r, n);
 }
 }  // namespace c3
