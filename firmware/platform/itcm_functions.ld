@@ -29,7 +29,7 @@
 *(.text._ZN5audio9WaveStore4loadEii)
 *(.text._ZN5audio9WaveStore4wantEPKhm)
 *(.text._ZN5audio9actionsAtEPKN4cost4StepEiii)
-*(.text._ZN5audio9makePatchERKN3app4PartEPKNS0_4LockEitRNS_5PatchE)
+*(.text._ZN5audio9makePatchERKN3app3v105SoundEPKNS0_4LockEitRNS_5PatchE)
 *(.text._ZN7nemesis3dsp10GampEffect4coreERNS1_7ChannelEf)
 *(.text._ZN7nemesis3dsp10GampEffect4toneERNS1_7ChannelEf)
 *(.text._ZN7nemesis3dsp10GampEffect5stageERNS1_7ChannelEif)

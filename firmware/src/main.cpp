@@ -327,7 +327,7 @@ class BoardServices : public app::Services {
 static BoardServices services;
 
 static const uint8_t* songMidi(int song, uint32_t& size) {
-    if (ui->exporting() || song < 0 || song >= app::kSongs) return nullptr;
+    if (ui->exporting() || song < 0 || song >= app::kGrounds) return nullptr;   // `song` names a Ground since L11
     songMidiOut.used = 0;
     *scratchProject = *project;
     showBusy("MIDI" GLYPH_ELLIPSIS);
