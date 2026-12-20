@@ -1,6 +1,8 @@
 #include "app/CostBridge.h"
 #include "app/WaveLib.h"
 #include "audio/Sounds.h"
+#include "engines/ColourParams.h"
+#include "engines/Registry.h"
 
 namespace app {
 namespace snd = audio::sounds;
@@ -17,7 +19,7 @@ const char* const kActionNames[] = {"release oldest voice", "unison width off", 
 #else
                                     "fold off", "companding off", "heavy filter to light", "filter 2 off", "amp to clean", "amp off",
 #endif
-                                    "delay off", "reverb off", "chorus off", "compressor off"};
+                                    "delay off", "reverb off", "chorus off", "compressor off", "less detail"};
 
 Filter modelFilter(int menu) { return kModelCost[clampi(menu, 0, kModelCount - 1)]; }
 
@@ -79,6 +81,45 @@ cost::VoiceDesc descOfPages(const snd::Pages* pg, const Lock* locks, int nLocks)
     return d;
 }
 
+// A lane's detail rungs (cost::Action::Detail), cumulative: COLOUR's first (bits, rate, drive, filter quality), then an engine row's own
+// shed() rungs; a rung that saves nothing is folded into the next. `row`: the lane's engine row (nullptr: CATHODE, costed by its VoiceDesc).
+static void laneDetails(const Sound& so, const engines::EngineDesc* row, cost::PartDesc& d) {
+    namespace col = engines::colour;
+    constexpr int kEngineRungs = 8;   // count-ok: the most rung bits an engine's shed() is asked for
+    constexpr float kSr = 44100.0f;   // (the cost does not depend on it)
+    float lane[cost::kDetails + 1], voice[cost::kDetails + 1];
+    uint8_t cm[cost::kDetails + 1] = {}, em[cost::kDetails + 1] = {};
+    int nc = 0, ne = 0;
+    lane[0] = col::costOf(so.colour, 0);
+    for (int k = 1; k <= col::kShedRungs; ++k) {
+        const uint8_t m = (uint8_t)((1u << k) - 1);
+        const float c = col::costOf(so.colour, m);
+        if (c < lane[nc] - 1e-4f) { ++nc; lane[nc] = c; cm[nc] = m; }
+    }
+    voice[0] = 0.0f;
+    if (row && row->compile && row->cost) {
+        alignas(16) unsigned char b[cap::kPatchBytes], t[cap::kPatchBytes];
+        const engines::HitCtx ctx{kSr, nullptr, nullptr, nullptr};
+        row->compile(so.params, ctx, b);
+        voice[0] = row->cost(b);
+        for (int k = 1; row->shed && k <= kEngineRungs && nc + ne < cost::kDetails; ++k) {
+            memcpy(t, b, row->patchBytes);
+            const uint8_t m = (uint8_t)((1u << k) - 1);
+            row->shed(t, m);
+            const float c = row->cost(t);
+            if (c < voice[ne] - 1e-4f) { ++ne; voice[ne] = c; em[ne] = m; }
+        }
+    }
+    d.details = (uint8_t)(nc + ne);
+    for (int i = 0; i <= d.details; ++i) {
+        const int ci = i < nc ? i : nc, ei = i > nc ? i - nc : 0;
+        d.laneAt[i] = lane[ci];
+        d.colourMask[i] = cm[ci];
+        d.voiceAt[i] = voice[ei];
+        d.engineMask[i] = em[ei];
+    }
+}
+
 cost::PartDesc partDesc(const Project& pj, int part, uint8_t priorityOverride) {
     cost::PartDesc d;
     const bool smp = snd::sampler(pj, part);
@@ -86,7 +127,10 @@ cost::PartDesc partDesc(const Project& pj, int part, uint8_t priorityOverride) {
         // NO_DESC: one audible slot, nothing else (the sampler's cost is its voice count)
         d.voice = cost::VoiceDesc();
     } else {
-        d.voice = descOf(pj, part);
+        const core::UnitId kind = snd::kind(pj, part);
+        d.row = kind != core::unit::Cathode;   // an engine row (an id this build lacks plays silent: no cost)
+        if (!d.row) d.voice = descOf(pj, part);
+        laneDetails(pj.sounds[part], d.row ? engines::find(kind) : nullptr, d);
     }
     d.voices = (uint8_t)snd::voices(pj, part);
     d.priority = priorityOverride != 0xFF ? priorityOverride : (uint8_t)snd::priority(pj, part);
@@ -156,7 +200,7 @@ float effTotal(const Project& pj, const Ladder& l, int level) {
 }
 
 void describeStep(Text& out, const cost::Step& s) {
-    out.add(s.part >= kSounds ? "FX" : kPartName[s.part]).add(": ").add(kActionNames[(int)s.action]).add(" (-").fixed(s.saved, 2).ch(')');
+    out.add(s.part >= kSounds ? "FX" : kPartName[s.part]).add(": ").add(kActionNames[(int)s.action]).add(" (-").fixed(s.saved(), 2).ch(')');
 }
 
 bool menuHeavy(int menu) { return cost::isHeavy(modelFilter(menu)); }
