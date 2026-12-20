@@ -1,7 +1,10 @@
-amp 796d829229bb668b
+amp d8ac0ab8b34c5cc1
 browse 37be2f6753f2b1b5
+colour 82844b8297866e73
 drum2 a986a7ea92662c26
+drum_excite 67581ea54ff70f60
 flt1 9bf19da2d45bb75c
+fm_body f2f212bcdb5fc5f5
 fx-amp 39c517a5faab4d0c
 fx-chorus 64b60678730282a8
 fx-comp f9bc785732d3f2b9

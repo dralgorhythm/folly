@@ -133,7 +133,7 @@ struct Rig {
     // the panel map (Views.h): a place's key, then the arrows to the face. Bounded: a face that never comes is a failed check, not a hang
     void step(int face = 0) { if (ui->mode() != Mode::Step) key(Key::Sub); for (int i = 0; i < kFacesPerKey && ui->face() != face; ++i) key(Key::Right); }
     void page(int pg) {
-        const Place p = placeOfSoundPage(pg, ui->isSamplerPart(ui->sel()));
+        const Place p = placeOfSoundPage(pg, ui->project().sounds[ui->sel()].engine);
         if (p == Place::Count) return;
         if (ui->place() != p) key(viewOf(p).key);
         for (int i = 0; i < kFacesPerKey && ui->page() != pg; ++i) key(Key::Right);

@@ -17,9 +17,7 @@ namespace colour {
 // RESO 0..1000 (Q 0.7..11). ENV -1000..1000 (+-5 octaves of cutoff at full velocity). DRIVE 0..1000. LEVEL in 0.1 dB, -600 (mute)..+60.
 // PAN -1000..1000 (balance: the centre is unity on both sides, so a neutral stage is exact). REVERB, DELAY 0..1000.
 // Deeper tab: ENV_DECAY ms; BITS 0 off..1000 (16 down to 2 bits); RATE 0 off..1000 (sample and hold down to 1/64 of the rate).
-extern const ParamDef kParamDefs[kParams];
-extern const PageDef kPage;      // the eight on the COLOUR key
-extern const PageDef kDeepPage;  // ENV DECAY, BITS, RATE
+// kParamDefs, kPage, kDeepPage: engines/ColourParams.h (the panel names them without the DSP).
 
 // The parts, each bypassed on its own when neutral (design L7 cost rule): a neutral part has no code in the loop that runs.
 enum Part : uint8_t { kFilter = 1, kDrive = 2, kBits = 4, kRate = 8, kFilterEnv = 16 };

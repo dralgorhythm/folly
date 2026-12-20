@@ -16,6 +16,8 @@
 #include "app/SampleLib.h"
 #include "app/Ui.h"
 #include "app/WaveLib.h"
+#include "engines/ColourParams.h"
+#include "engines/Registry.h"
 #include "gfx/Canvas.h"
 #include "gfx/Screen.h"
 
@@ -39,7 +41,7 @@ struct Rig {
     void fxNext() { if (ui->mode() != Mode::Fx) key(Key::ModK); else key(Key::Down); }
     void stepNext() { if (ui->mode() != Mode::Step) key(Key::Sub); else key(Key::Left); }
     void soundPage(int pg) {
-        const Place p = placeOfSoundPage(pg, ui->isSamplerPart(ui->sel()));
+        const Place p = placeOfSoundPage(pg, ui->project().sounds[ui->sel()].engine);
         if (p == Place::Count) return;
         if (ui->place() != p) key(viewOf(p).key);
         for (int i = 0; i < kFacesPerKey && ui->page() != pg; ++i) key(Key::Right);
@@ -219,6 +221,16 @@ inline const ScreenStateList& screenStates() {
         {"slice", setupSlice},
         {"slice_edit", [](Rig& r) { setupSlice(r); r.key(Key::Ok); r.ui->turn(0, 1); r.ui->turn(1, 1); }},   // OK on the SLICE face: the slices one by one, the second one chosen and moved
         {"project-export", [](Rig& r) { r.key(Key::Mixer); r.ui->turn(4, kFactoryProjects + kCardSlots); }},   // MEMORY's last row
+        // U02 #157: the descriptor faces. COLOUR opens on the shared page (here a low pass with some resonance, a level trim and a reverb send);
+        // an engine lane's EXCITE and BODY are its C3 row's pages
+        {"colour", [](Rig& r) {
+             namespace col = engines::colour;
+             int16_t* c = r.sound(0).colour;
+             c[col::FILTER] = -400; c[col::RESO] = 300; c[col::LEVEL] = -30; c[col::REVERB] = 250;
+             r.key(Key::Grit);
+         }},
+        {"drum_excite", [](Rig& r) { makeSound(r.sound(2), core::unit::Drum, engines::paramsOf); r.ui->layerDown(2); r.ui->layerUp(2); r.key(Key::Flt1); }},
+        {"fm_body", [](Rig& r) { makeSound(r.sound(3), core::unit::Fm, engines::paramsOf); r.ui->layerDown(3); r.ui->layerUp(3); r.key(Key::Flt2); }},
         {"mark", [](Rig&) {}},   // power-on, until the first frame (gfx::drawMark): drawn by renderScreen
     };
     return states;

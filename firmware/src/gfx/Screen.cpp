@@ -6,7 +6,10 @@
 #include "app/MidiMap.h"
 #include "app/Panel.h"
 #include "app/Theory.h"
+#include "app/modes/SoundMode.h"
+#include "app/modes/Views.h"
 #include "engines/ColourParams.h"
+#include "engines/Registry.h"
 #include "app/WaveLib.h"
 #include "gfx/TrackerLayout.h"
 #include "gfx/fonts/Fonts.h"
@@ -101,7 +104,12 @@ static constexpr ModeView kModeViews[] = {
 static_assert(sizeof(kModeViews) / sizeof(kModeViews[0]) == (int)Mode::Info + 1, "one row per Mode, in enum order");
 
 static uint32_t modeAccent(Mode m) { return kModeViews[(int)m].accent; }
-static uint32_t accent(const Ui& ui) { return ui.mode() == Mode::Sound ? pageDef(ui.page()).acc : modeAccent(ui.mode()); }
+// A descriptor face (U02) takes its key's colour: EXCITE as the oscillators, BODY as the filters, COLOUR as GRIT (the key it sits on).
+static uint32_t placeAccent(Place p) { return p == Place::Excite ? 0xff3da6 : p == Place::Body ? 0x5ff08a : 0xff5d5d; }
+static uint32_t accent(const Ui& ui) {
+    if (ui.mode() != Mode::Sound) return modeAccent(ui.mode());
+    return isDescFace(ui.page()) ? placeAccent(ui.place()) : pageDef(ui.page()).acc;
+}
 
 template <int N>
 static void upper(Str<N>& s) {
@@ -865,10 +873,78 @@ static void drawSample(Canvas& cv, const Ui& ui, uint32_t acc, const int16_t* pg
     footer(cv, t.c_str());
 }
 
+// the label over the picture: LANE n · the face · preset (or SAMPLER)
+static void drawSoundLabel(Canvas& cv, const Ui& ui, uint32_t acc) {
+    const Project& pj = ui.project();
+    Str<4> lno;
+    lno.num(ui.part() + 1);
+    int x = 24 + cv.text(F::kDisplay600_16, 24, 95, "LANE ", kDim, Align::Left, kLs06);
+    x += cv.text(F::kDisplay700_16, x, 95, lno.c_str(), acc, Align::Left, kLs06);
+    Text v;
+    v.add(GLYPH_DOT).add(faceOf(ui.place(), pj.sounds[ui.part()].engine, ui.face()).name);
+    if (samplerOf(pj, ui.part())) v.add(GLYPH_DOT "SAMPLER");
+    else if (pj.sounds[ui.part()].engine == core::unit::Cathode && pj.sounds[ui.part()].preset >= 0) v.add(GLYPH_DOT).add(presetName(pj.sounds[ui.part()].preset));
+    upper(v);
+    cv.text(F::kDisplay600_16, x, 95, v.c_str(), kDim, Align::Left, kLs06);
+}
+
+// A descriptor face (U02 #157). COLOUR draws its one-knob filter as the stage plays it (engines/Colour.cpp compile: left closes a low pass from
+// 20 kHz, right opens a high pass from 20 Hz, the centre is off) with the level, pan and sends under it. An engine's own face draws its eight
+// knobs as columns until the engine pages get their pictures (U02's next step).
+static void drawDescFace(Canvas& cv, const Ui& ui, uint32_t acc) {
+    const Project& pj = ui.project();
+    const Sound& so = pj.sounds[ui.part()];
+    const int W = kWidth, H = kMainH, T = kMainTop, page = ui.page(), pos = ui.lockPos();
+    for (int i = 1; i < 6; ++i) cv.fill(0, T + H * i / 6, W, 1, 0x171e23);
+    Text t;
+    if (page == kFaceColour || page == kFaceColourDeep) {
+        namespace col = engines::colour;
+        auto v = [&](int i) { return pos >= 0 ? lockValue(ui.pattern(), pos, (uint8_t)(kLockColour + i), so.colour[i]) : so.colour[i]; };
+        const int f = v(col::FILTER);
+        const bool on = f < -10 || f > 10, hp = f > 0;
+        const double fc = hp ? 20.0 * pow(2.0, 10.0 * f * 0.001) : 20000.0 * pow(2.0, 10.0 * f * 0.001);
+        const double q = 0.7071 * pow(2.0, 4.0 * v(col::RESO) * 0.001);
+        int16_t ys[kWidth + 1];
+        for (int x = 0; x < kWidth; ++x) {
+            const double hz = 20 * pow(1000, (double)x / W), r = hp ? fc / hz : hz / fc;   // a high pass is the low pass mirrored
+            const double m = on ? 1.0 / sqrt((1 - r * r) * (1 - r * r) + (r / q) * (r / q)) : 1.0;
+            const double db = 20 * log10(m > 1e-4 ? m : 1e-4);
+            double y = H - 70 - (db + 40) * 4;
+            y = y < 24 ? 24 : y > H - 20 ? H - 20 : y;
+            ys[x] = (int16_t)(T + jr(y));
+        }
+        cv.curve(0, ys, kWidth, 3, on ? acc : kDim, T + H, on ? acc : kDim, 0x26);
+        if (on) t.add(hp ? "HP " : "LP ").num(jr(fc)).add(" Hz");
+        else t.add("FILTER OFF");
+        Text lv;
+        formatDisplay(lv, col::kParamDefs[col::LEVEL], v(col::LEVEL));
+        t.add("   LEVEL ").add(lv.c_str()).add("   REVERB ").num((v(col::REVERB) + 5) / 10).add("%   DELAY ").num((v(col::DELAY) + 5) / 10).ch('%');
+    } else {
+        int nd = 0;
+        const core::ParamDef* defs = engines::paramsOf(so.engine, &nd);
+        int np = 0;
+        const engines::PageDef* pages = enginePages(so.engine, &np);
+        const engines::PageDef* pg = page >= kFaceEngine && enginePageOf(page) < np ? &pages[enginePageOf(page)] : nullptr;
+        for (int i = 0; i < cap::kPageKnobs && pg && defs; ++i) {
+            const uint8_t idx = pg->knob[i];
+            if (idx == engines::kNoParam || idx >= nd) continue;
+            const core::ParamDef& d = defs[idx];
+            const int val = pos >= 0 ? lockValue(ui.pattern(), pos, idx, so.params[idx]) : so.params[idx];
+            const double at = d.hi > d.lo ? (double)(val - d.lo) / (d.hi - d.lo) : 0.0;
+            const int cw = W / 8, h = jr((H - 120) * at);
+            cv.fill(i * cw + 14, T + H - 40 - h, cw - 28, h > 2 ? h : 2, acc);
+        }
+        const char* name = so.engine == core::unit::Cathode ? "CATHODE" : engines::find(so.engine) ? engines::find(so.engine)->name : "NO ENGINE";
+        t.add(name);
+    }
+    footer(cv, t.c_str());
+}
+
 static void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Project& pj = ui.project();
     const int W = kWidth, H = kMainH, T = kMainTop;
     const int page = ui.page();
+    if (isDescFace(page)) { drawDescFace(cv, ui, acc); drawSoundLabel(cv, ui, acc); return; }
     int16_t pg[8];
     for (int i = 0; i < 8; ++i) pg[i] = (int16_t)ui.shownValue(page, i);   // an open step lock shows in the picture too
     // grid
@@ -983,17 +1059,7 @@ static void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
                                              "Tempo, swing and pattern are on the PLAY view."};
         for (int i = 0; i < 4; ++i) cv.text(F::kDisplay600_18, 40, T + textTopFromBaseline(F::kDisplay600_18, 80 + i * 34), kLines[i], kDim);
     }
-    // the label over the picture: LANE n · the face · preset (or SAMPLER)
-    Str<4> lno;
-    lno.num(ui.part() + 1);
-    int x = 24 + cv.text(F::kDisplay600_16, 24, 95, "LANE ", kDim, Align::Left, kLs06);
-    x += cv.text(F::kDisplay700_16, x, 95, lno.c_str(), acc, Align::Left, kLs06);
-    Text v;
-    v.add(GLYPH_DOT).add(faceOf(ui.place(), samplerOf(pj, ui.part()), ui.face()).name);
-    if (samplerOf(pj, ui.part())) v.add(GLYPH_DOT "SAMPLER");
-    else if (pj.sounds[ui.part()].preset >= 0) v.add(GLYPH_DOT).add(presetName(pj.sounds[ui.part()].preset));
-    upper(v);
-    cv.text(F::kDisplay600_16, x, 95, v.c_str(), kDim, Align::Left, kLs06);
+    drawSoundLabel(cv, ui, acc);
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------------
