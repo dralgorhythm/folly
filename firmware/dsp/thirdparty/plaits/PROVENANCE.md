@@ -4,7 +4,7 @@ Sanctioned single vendored MIT tree (ADR-008 §1/§7). Reached ONLY through the
 first-party `MacroOscillator` L1 seam (ADR-008 §2, T-PLAITS-01b); no other L1
 source includes a `plaits/` or `stmlib/` header (enforced: `tools/check-includes.sh` R3).
 Carved out of clang-format/clang-tidy (ADR-008 §4 — `tools/gate.sh` scope +
-`.clang-tidy` HeaderFilterRegex). MIT notices: `THIRD_PARTY_LICENSES` at the repo root.
+`.clang-tidy` HeaderFilterRegex). MIT notices: `THIRD_PARTY_NOTICES.md` at the repo root.
 
 ## Upstream
 

@@ -18,6 +18,7 @@ void EngineLanes::init(float sampleRate, VoicePool* pool, const SharedTables* ta
         Lane& L = lanes_[i];
         L.host = this;
         L.index = i;
+        delete[] static_cast<unsigned char*>(L.arena);   // a second init (a host test) replaces, not leaks
         L.arena = arena ? new unsigned char[arena] : nullptr;
         arenaBytes_ = arena;
         L.ctx = engines::HitCtx{sampleRate, tables, samples, L.arena};

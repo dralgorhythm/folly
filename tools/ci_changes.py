@@ -10,7 +10,7 @@ host     T1: every host golden suite. Runs on any change that is not docs-only; 
 arm      T2: the ARM link and memory ratchet, when an input of the ARM binary changed.
 wasm     T3: the WASM build and web tests, when an input of the WASM binaries changed.
 browser  T4: the site and lessons in headless Chrome, when an input of the WASM binaries changed.
-*_key    the hash of that tier's inputs at HEAD; a job that passes stores a marker under it,
+*_key    the hash of that tier's inputs at HEAD (host_key too: main's batched runs skip T1 by it); a job that passes stores a marker under it,
          so a later push with the same inputs skips the tier (ci.yml, "pass markers"). ci.yml adds the runner
          image to every marker key, and pins emsdk and lists itself as an input, so a toolchain change reruns.
 
@@ -109,7 +109,7 @@ def main(argv):
     head = argv[1] if len(argv) > 1 else "HEAD"
     changed = [] if full else git("diff", "--name-only", base, head).splitlines()
     docs_only = not full and all(docs_only_path(f) for f in changed)
-    out = {"docs_only": docs_only, "host": not docs_only}
+    out = {"docs_only": docs_only, "host": not docs_only, "host_key": host_hash(head)}
     for tier, spec in TIERS.items():
         key = inputs_hash(head, spec)
         out[tier] = full or key != inputs_hash(base, spec)

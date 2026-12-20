@@ -37,11 +37,10 @@ constexpr int kBlock = 32, kBars = 32;
 constexpr int kFillBar = 14;                       // bar 15, counted from 0
 
 // The song once through, FILL held for `fillBar` (-1: never). Songs went with the SONG key (L11), so the song's rows are played as a performer
-// does: each pass of a Ground queues the next row's (today's builder still writes the rows: legacy::makeDemoV0), and the last pass stops.
+// does: each pass of a Ground queues the next row's (the set as app/FactoryProjects.cpp describes DEMO V0), and the last pass stops.
 static std::vector<Hit> play(Project& pj, int fillBar, double barSamples, bool& stopped) {
-    static legacy::Project old;
-    legacy::makeDemoV0(old);
-    const legacy::Song& so = old.songs[0];
+    struct Row { int8_t pat; int rep; };
+    static const struct { Row rows[5]; int nRows; } so = {{{0, 4}, {1, 4}, {2, 4}, {3, 2}, {2, 2}}, 5};   // OPEN 4, BUILD 4, PEAK 4, BREAK 2, PEAK 2
     Transport tp;
     int row = 0, rep = so.rows[0].rep, lastStep = -1;
     tp.pat = so.rows[0].pat;
