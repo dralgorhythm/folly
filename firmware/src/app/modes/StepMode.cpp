@@ -5,23 +5,23 @@
 namespace app {
 
 bool StepMode::trackerOn() const { return p_.ps.mode == Mode::Step && sub_ == 2; }
-bool StepMode::inScaleNow() const { return scale_ && p_.project().scale > 0 && !p_.isSamplerPart(soundOf(p_.lane())); }
+bool StepMode::inScaleNow() const { return scale_ && p_.project().scale > 0 && !p_.isSamplerPart(p_.ps.sel); }
 
 void StepMode::bindings(Bind b[8]) const {
-    const Lane& ln = p_.lane();
-    const bool smp = p_.isSamplerPart(soundOf(ln));
+    const bool smp = p_.isSamplerPart(p_.ps.sel);
+    const bool sliced = smp && p_.soundValue(p_.ps.sel, PG_SLC, SLC_MODE) != SLICE_OFF;
     if (sub_ == 2) {
         setBind(b, 0, BD::Velocity); setBind(b, 1, BD::Gate); setBind(b, 2, BD::Prob);
         setBind(b, 4, TrNote); setBind(b, 5, TrOctave);
         if (!smp) { setBind(b, 3, TrInScale); setBind(b, 6, BD::Chord); setBind(b, 7, BD::Inversion); }
         else {
             setBind(b, 6, B::StepSample);
-            if (ln.smpParam(PG_SLC, SLC_MODE) != SLICE_OFF) setBind(b, 7, StepSlice);
+            if (sliced) setBind(b, 7, StepSlice);
         }
     } else if (sub_ == 1 && smp) {
         // a drum lane's second view: the sample per step (a sample lock, SMP:0)
         setBind(b, 0, B::Root, 1); setBind(b, 4, B::StepSample); setBind(b, 5, BD::Pitch); setBind(b, 6, BD::Velocity); setBind(b, 7, BD::Prob);
-        if (ln.smpParam(PG_SLC, SLC_MODE) != SLICE_OFF) setBind(b, 1, StepSlice);
+        if (sliced) setBind(b, 1, StepSlice);
     } else if (sub_ == 1) {
         setBind(b, 0, BD::ArpMode); setBind(b, 1, BD::ArpRate); setBind(b, 2, BD::ArpOct); setBind(b, 3, BD::ArpGate);
         setBind(b, 4, BD::Chord); setBind(b, 5, BD::Inversion); setBind(b, 6, BD::Voicing); setBind(b, 7, BD::Strum);
@@ -33,9 +33,9 @@ void StepMode::bindings(Bind b[8]) const {
 
 bool StepMode::describe(const Bind& bd, int, Cell& c) const {
     const Project& pj = p_.project();
-    const Lane& ln = p_.lane();
-    const Step& st = ln.st[p_.ps.cursor];
-    const bool smp = p_.isSamplerPart(soundOf(ln));
+    const LaneHead& ln = p_.lane();
+    const int pos = stepPos(p_.ps.sel, p_.ps.cursor);
+    const bool smp = p_.isSamplerPart(p_.ps.sel);
     switch (bd.id) {
         case TrNote: {
             const int n = note();
@@ -57,14 +57,14 @@ bool StepMode::describe(const Bind& bd, int, Cell& c) const {
         case TrInScale: c.label.add("IN SCALE"); c.value.add(inScaleNow() ? "ON" : "OFF"); c.idleExempt = true; c.dis = pj.scale == 0; if (c.dis) c.disabledMsg = "SET A KEY AND SCALE ON THE PROJECT SCREEN FIRST"; return true;   // a lane setting: lit even on an empty step
         case B::StepSample:
             p_.browser().cell(p_.pickFor(Panel::PickStep), c);
-            c.col = kPartHex[soundOf(ln)];
+            c.col = kPartHex[p_.ps.sel];
             return true;
         case StepSlice: {
-            const int own = st.lockValue(lockKey(PG_SLC, SLC_SLICE), 0);
+            const int own = lockValue(p_.pattern(), pos, (uint8_t)p_.lockKeyFor(PG_SLC, SLC_SLICE), 0);
             c.label.add("STEP SLICE");
             if (own > 0) c.value.num(own); else c.value.add("AUTO");
             c.lock = own > 0;
-            c.col = kPartHex[soundOf(ln)];
+            c.col = kPartHex[p_.ps.sel];
             return true;
         }
         default: return false;
@@ -72,8 +72,8 @@ bool StepMode::describe(const Bind& bd, int, Cell& c) const {
 }
 
 bool StepMode::apply(const Bind& bd, int d) {
-    Lane& ln = p_.lane();
-    Step& st = ln.st[p_.ps.cursor];
+    const int pos = stepPos(p_.ps.sel, p_.ps.cursor);
+    Ground& g = p_.pattern();
     const int sg = signOf(d);
     switch (bd.id) {
         case TrNote: move(d, false); return true;
@@ -81,12 +81,17 @@ bool StepMode::apply(const Bind& bd, int d) {
         case TrInScale: scale_ = d > 0; return true;
         case B::StepSample: p_.pickTurn(p_.pickFor(Panel::PickStep), sg); return true;
         case StepSlice: {
-            const uint8_t key = lockKey(PG_SLC, SLC_SLICE);
-            const SliceMap* m = findSlices(p_.project(), st.lockValue(lockKey(PG_SMP, 0), ln.sample()));
-            const int v = clampi(st.lockValue(key, 0) + sg, 0, m ? m->count : kSlices);
-            if (v == 0) st.removeLock(key);
-            else if (!st.setLock(key, (int16_t)v)) p_.say("A STEP HOLDS 8 LOCKS");
-            else if (m) p_.previewer().auditionSlice(m->sample, v - 1);
+            const uint8_t key = (uint8_t)p_.lockKeyFor(PG_SLC, SLC_SLICE);
+            const SliceMap* m = findSlices(p_.project(), lockValue(g, pos, Panel::kSampleKey, (int16_t)p_.laneSample(p_.ps.sel)));
+            const int v = clampi(lockValue(g, pos, key, 0) + sg, 0, m ? m->count : kSlices);
+            bool ok = true;
+            {
+                const AudioHold hold(p_.engine());   // (the pool shifts under the sequencer)
+                if (v == 0) removeLock(g, pos, key);
+                else ok = setLock(g, pos, key, (int16_t)v);
+            }
+            if (!ok) p_.say("NO ROOM FOR A LOCK");
+            else if (v && m) p_.previewer().auditionSlice(m->sample, v - 1);
             p_.ps.markLockEdited();
             return true;
         }
@@ -95,14 +100,14 @@ bool StepMode::apply(const Bind& bd, int d) {
 }
 
 bool StepMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
-    const Lane& ln = p_.lane();
-    const Step& st = ln.st[p_.ps.cursor];
+    const int pos = stepPos(p_.ps.sel, p_.ps.cursor);
+    const Ground& g = p_.pattern();
     switch (bd.id) {
         case TrNote: case TrOctave: value = note(); lo = lim::kNote.lo; hi = lim::kNote.hi; return true;
         case TrInScale: value = scale_ ? 1 : 0; lo = 0; hi = 1; return true;
         case StepSlice: {
-            const SliceMap* m = findSlices(p_.project(), st.lockValue(lockKey(PG_SMP, 0), ln.sample()));
-            value = st.lockValue(lockKey(PG_SLC, SLC_SLICE), 0); lo = 0; hi = m ? m->count : kSlices;
+            const SliceMap* m = findSlices(p_.project(), lockValue(g, pos, Panel::kSampleKey, (int16_t)p_.laneSample(p_.ps.sel)));
+            value = lockValue(g, pos, (uint8_t)p_.lockKeyFor(PG_SLC, SLC_SLICE), 0); lo = 0; hi = m ? m->count : kSlices;
             return true;
         }
         default: return false;
@@ -131,9 +136,9 @@ bool StepMode::key(Key k) {
     if (trackerOn() && trackerKey(k)) return true;
     switch (k) {
         case Key::StepK: cycleView(); return true;
-        case Key::Ok: { Step& st = p_.lane().st[p_.ps.cursor]; st.ov = !st.ov; p_.dirty(); return true; }   // (the tracker's OK is trackerKey's)
-        case Key::Left: p_.ps.cursor = (p_.ps.cursor + p_.lane().n - 1) % p_.lane().n; p_.ps.stepPage = p_.ps.cursor / 8; p_.dirty(); return true;
-        case Key::Right: p_.ps.cursor = (p_.ps.cursor + 1) % p_.lane().n; p_.ps.stepPage = p_.ps.cursor / 8; p_.dirty(); return true;
+        case Key::Ok: p_.step(p_.ps.sel, p_.ps.cursor).flags ^= kStepOn; p_.dirty(); return true;   // (the tracker's OK is trackerKey's)
+        case Key::Left: p_.ps.cursor = (p_.ps.cursor + p_.lane().len - 1) % p_.lane().len; p_.ps.stepPage = p_.ps.cursor / 8; p_.dirty(); return true;
+        case Key::Right: p_.ps.cursor = (p_.ps.cursor + 1) % p_.lane().len; p_.ps.stepPage = p_.ps.cursor / 8; p_.dirty(); return true;
         default: return false;
     }
 }
@@ -141,7 +146,7 @@ bool StepMode::key(Key k) {
 void StepMode::cycleView() {
     sub_ = (sub_ + 1) % 3;
     if (sub_ == 2) enter();
-    p_.say(sub_ == 2 ? "STEP 3/3: TRACKER" : sub_ ? (p_.isSamplerPart(soundOf(p_.lane())) ? "STEP 2/3: SAMPLE PER STEP" : "STEP 2/3: CHORD AND ARP") : "STEP 1/3: NOTE DATA");
+    p_.say(sub_ == 2 ? "STEP 3/3: TRACKER" : sub_ ? (p_.isSamplerPart(p_.ps.sel) ? "STEP 2/3: SAMPLE PER STEP" : "STEP 2/3: CHORD AND ARP") : "STEP 1/3: NOTE DATA");
 }
 
 }  // namespace app

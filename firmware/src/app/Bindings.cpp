@@ -5,6 +5,7 @@
 #include "app/CostBridge.h"
 #include "app/Fmt.h"
 #include "app/MidiMap.h"
+#include "engines/Colour.h"
 
 // The field bindings: the knobs that turn one number of the project, a lane or a step between two limits (Binding.h). Each row says the label, where the
 // number is, its limits and how it is shown; the clamp-edit, the cell and the knob's place are written once, below the table. What a row cannot say
@@ -21,6 +22,7 @@ constexpr bool fldMatches(Fld f) {
     using U = std::remove_cv_t<std::remove_reference_t<T>>;
     switch (f) {
         case Fld::U16:  return sizeof(U) == 2 && !std::is_signed<U>::value;
+        case Fld::I16:  return sizeof(U) == 2 && std::is_signed<U>::value;
         case Fld::I8:   return sizeof(U) == 1 && std::is_signed<U>::value;
         case Fld::U8:
         case Fld::Bool: return sizeof(U) == 1 && !std::is_signed<U>::value;
@@ -39,20 +41,9 @@ constexpr bool fldMatches(Fld f) {
         return &(expr);                                                                     \
     }
 
-// REF_OPT(fld, ptrExpr): as REF, for a number that may not be there now (a song row on an empty song): ptrExpr is a pointer, null when there is
-// nothing to turn. The same compile-time guard on the type it points at.
-#define REF_OPT(fld, ptrExpr)                                                                   \
-    Fld::fld, [](const BindCtx& x) -> void* {                                                   \
-        static_assert(fldMatches<decltype(*(ptrExpr))>(Fld::fld),                               \
-                      "Fld::" #fld " does not match the type of *" #ptrExpr " (size/signedness)"); \
-        return (ptrExpr);                                                                       \
-    }
-
-static SongRow* songRow(const BindCtx& x);
-
 // ---- the rows' own words, for a value a number does not say
 static void showNote(const BindCtx& x, int v, Cell& c) {
-    const bool smp = isSampler(x.pj, x.ln.part);
+    const bool smp = x.pj.sounds[x.lane].engine == core::unit::Sampler;
     c.label.add(smp ? "PITCH" : "NOTE");
     c.value.sgn(v);
     if (smp) c.value.add(" st");
@@ -64,20 +55,22 @@ static void showArpRate(const BindCtx&, int v, Cell& c) { c.value.ch('x').num(kA
 static void showChord(const BindCtx&, int v, Cell& c) { c.value.add(kChords[v].name); }
 static void showVoicing(const BindCtx&, int v, Cell& c) { c.value.add(v ? "OPEN" : "CLOSE"); }
 static void showStrum(const BindCtx&, int v, Cell& c) { c.value.num(v).add(" ms"); }
-static void showSongPat(const BindCtx&, int v, Cell& c) { c.value.ch('P').num(v + 1); }
-static void showSongRep(const BindCtx&, int v, Cell& c) { c.value.ch('x').num(v); }
 static void showKey(const BindCtx&, int v, Cell& c) { c.value.add(kNoteNames[v]); }
 static void showScale(const BindCtx&, int v, Cell& c) { c.value.add(kScales[v].name); }
 static void showMidiCh(const BindCtx&, int v, Cell& c) { if (v) c.value.add("CH ").num(v); else c.value.add("OFF"); }
 static void showMidiNote(const BindCtx& x, int v, Cell& c) {
     // what the note is for: on a shared channel the lane's own note; alone, a sampler lane's untransposed note; a synth lane
     // alone on its channel plays every note, so it has none
-    const LaneMidi& m = x.pj.midi[x.midiLane];
-    const bool shared = m.ch && lanesOnChannel(x.pj, m.ch) > 1, smp = isSampler(x.pj, x.midiLn.part);
+    const Sound& m = x.pj.sounds[x.midiLane];
+    const bool shared = m.midiCh && lanesOnChannel(x.pj, m.midiCh) > 1, smp = m.engine == core::unit::Sampler;
     // (a synth lane alone keeps its note for when it shares the channel)
     c.label.add(smp && !shared ? "BASE NOTE" : "TRIG NOTE");
     c.value.num(v).ch(' ');
     noteName(c.value, v);
+}
+static void showLevel(const BindCtx&, int v, Cell& c) {   // COLOUR LEVEL, 0.1 dB; its floor is off
+    if (v <= -600) c.value.add("OFF");
+    else c.value.fixed(v / 10.0, 1).add(" dB");
 }
 static void showPrio(const BindCtx&, int v, Cell& c) { c.value.add(kPrio[v]); }
 static void showRecGain(const BindCtx&, int v, Cell& c) { c.value.add("+").fixed(v * 1.5, 1).add(" dB"); }
@@ -89,27 +82,24 @@ static void showRecStop(const BindCtx&, int v, Cell& c) { if (v == 0) c.value.ad
 
 // ---- what a cell says besides its value
 static void dimWithoutArp(const BindCtx& x, int, Cell& c) { c.dis = x.ln.arp.mode == 0; }
-static void dimWithoutChord(const BindCtx& x, int, Cell& c) { c.dis = x.st.chord == 0; }
-static void dimStrum(const BindCtx& x, int, Cell& c) { c.dis = x.st.chord == 0 || x.ln.arp.mode > 0; }
-static void dimMidiNote(const BindCtx& x, int, Cell& c) { c.dis = !x.pj.midi[x.midiLane].ch; }
+static void dimWithoutChord(const BindCtx& x, int, Cell& c) { c.dis = x.ex.chord == 0; }
+static void dimStrum(const BindCtx& x, int, Cell& c) { c.dis = x.ex.chord == 0 || x.ln.arp.mode > 0; }
+static void dimMidiNote(const BindCtx& x, int, Cell& c) { c.dis = !x.pj.sounds[x.midiLane].midiCh; }
 static void warnVoices(const BindCtx& x, int, Cell& c) { c.warn = voiceTotal(x.pj) > kVoiceBudget; }
 static void dimLineIn(const BindCtx& x, int, Cell& c) { c.dis = x.rec.source != 0; }
 static void idleThreshold(const BindCtx& x, int, Cell& c) { c.idle = !x.rec.autoCapture && x.rec.stop == 0; }
 
-static int hiRotate(const BindCtx& x) { return x.ln.n - 1; }
-static int hiVoices(const BindCtx& x) { return lim::voicesMax(isSampler(x.pj, x.arg)); }
-
-// A song row's number: none on an empty song
-static SongRow* songRow(const BindCtx& x) { return x.so.nRows ? &x.so.rows[clampi(x.songRow, 0, x.so.nRows - 1)] : nullptr; }
+static int hiRotate(const BindCtx& x) { return x.ln.len - 1; }
+static int hiVoices(const BindCtx& x) { return lim::voicesMax(x.pj.sounds[x.arg].engine == core::unit::Sampler); }
 
 // {id, label, type, ref, lo, hi, flags, barDen, barLo, mul, hiFn, show, after}
 static constexpr BindDesc kBindDescs[] = {
     // PLAY, PROJECT: the project's tempo and swing
     {BD::Tempo, "TEMPO", REF(U16, x.pj.bpm), lim::kBpm.lo, lim::kBpm.hi, BF_FINE | BF_PLACE},
     {BD::Swing, "SWING", REF(U8, x.pj.swing), lim::kSwing.lo, lim::kSwing.hi, BF_FINE | BF_PLACE | BF_PCT},
-    {BD::LaneLevel, "LEVEL", REF(U8, x.ln.level), lim::kLevel.lo, lim::kLevel.hi, BF_FINE, 127.0f},
+    {BD::LaneLevel, "LEVEL", REF(I16, x.pj.sounds[x.lane].colour[engines::colour::LEVEL]), -600, 60, BF_FINE, 660.0f, -600, 5, nullptr, showLevel},
     // STEP: the lane's rotation and the cursor's step
-    {BD::Rotate, "ROTATE", REF(U8, x.ln.r), 0, 31, BF_WRAP | BF_PLACE, 0.0f, 0, 1, hiRotate},
+    {BD::Rotate, "ROTATE", REF(U8, x.ln.euR), 0, kMaxSteps - 1, BF_WRAP | BF_PLACE, 0.0f, 0, 1, hiRotate},
     {BD::Note, nullptr, REF(I8, x.st.note), lim::kNote.lo, lim::kNote.hi, BF_PLACE, 0.0f, 0, 1, nullptr, showNote},
     {BD::Pitch, "PITCH", REF(I8, x.st.note), lim::kNote.lo, lim::kNote.hi, BF_PLACE | BF_SGN},
     {BD::Velocity, "VELOCITY", REF(U8, x.st.vel), lim::kVel.lo, lim::kVel.hi, BF_FINE | BF_STEP_EDIT, 127.0f},
@@ -120,23 +110,20 @@ static constexpr BindDesc kBindDescs[] = {
     {BD::ArpRate, "ARP RATE", REF(U8, x.ln.arp.rate), 0, kArpRateCount - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showArpRate, dimWithoutArp},
     {BD::ArpOct, "ARP OCT", REF(U8, x.ln.arp.oct), lim::kArpOct.lo, lim::kArpOct.hi, BF_PLACE, 0.0f, 0, 1, nullptr, nullptr, dimWithoutArp},
     {BD::ArpGate, "ARP GATE", REF(U8, x.ln.arp.gate), lim::kArpGate.lo, lim::kArpGate.hi, BF_FINE | BF_PCT, 100.0f, 0, 1, nullptr, nullptr, dimWithoutArp},
-    {BD::Chord, "CHORD", REF(U8, x.st.chord), 0, kChordCount - 1, BF_PLACE | BF_STEP_EDIT, 0.0f, 0, 1, nullptr, showChord},
-    {BD::Inversion, "INVERSION", REF(U8, x.st.inv), lim::kInv.lo, lim::kInv.hi, BF_PLACE | BF_STEP_EDIT, 0.0f, 0, 1, nullptr, nullptr, dimWithoutChord},
-    {BD::Voicing, "VOICING", REF(Bool, x.st.spread), 0, 1, BF_PLACE, 0.0f, 0, 1, nullptr, showVoicing, dimWithoutChord},
-    {BD::Strum, "STRUM", REF(U8, x.st.strum), lim::kStrum.lo, lim::kStrum.hi, 0, 120.0f, 0, 4, nullptr, showStrum, dimStrum},
-    // SONG: the row's pattern and repeats
-    {BD::SongPat, "PATTERN", REF_OPT(U8, songRow(x) ? &songRow(x)->pat : nullptr), 0, kPatterns - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showSongPat},
-    {BD::SongRep, "REPEATS", REF_OPT(U8, songRow(x) ? &songRow(x)->rep : nullptr), lim::kSongRep.lo, lim::kSongRep.hi, BF_PLACE, 0.0f, 0, 1, nullptr, showSongRep},
+    {BD::Chord, "CHORD", REF(U8, x.ex.chord), 0, kChordCount - 1, BF_PLACE | BF_STEP_EDIT, 0.0f, 0, 1, nullptr, showChord},
+    {BD::Inversion, "INVERSION", REF(U8, x.ex.inv), lim::kInv.lo, lim::kInv.hi, BF_PLACE | BF_STEP_EDIT, 0.0f, 0, 1, nullptr, nullptr, dimWithoutChord},
+    {BD::Voicing, "VOICING", REF(Bool, x.ex.spread), 0, 1, BF_PLACE, 0.0f, 0, 1, nullptr, showVoicing, dimWithoutChord},
+    {BD::Strum, "STRUM", REF(U8, x.ex.strum), lim::kStrum.lo, lim::kStrum.hi, 0, 120.0f, 0, 4, nullptr, showStrum, dimStrum},
     // PROJECT: the key and scale, a lane's MIDI
     {BD::Key, "KEY", REF(U8, x.pj.key), lim::kKey.lo, lim::kKey.hi, BF_WRAP | BF_PLACE, 0.0f, 0, 1, nullptr, showKey},
     {BD::Scale, "SCALE", REF(U8, x.pj.scale), 0, kScaleCount - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showScale},
-    {BD::MidiCh, "MIDI CH", REF(U8, x.pj.midi[x.midiLane].ch), lim::kMidiCh.lo, lim::kMidiCh.hi, BF_PLACE, 0.0f, 0, 1, nullptr, showMidiCh},
-    {BD::MidiNote, nullptr, REF(U8, x.pj.midi[x.midiLane].note), lim::kMidiNote.lo, lim::kMidiNote.hi, BF_FINE | BF_PLACE, 0.0f, 0, 1, nullptr, showMidiNote, dimMidiNote},
-    // MIXER: a knob for each part
-    {BD::PartPrio, "PRIO ", REF(U8, x.pj.parts[x.arg].priority), lim::kPrio.lo, lim::kPrio.hi, BF_PLACE | BF_PART | BF_STOPS, 3.0f, 0, 1, nullptr, showPrio},
-    {BD::PartLevel, "LEVEL ", REF(U8, x.pj.parts[x.arg].level), lim::kLevel.lo, lim::kLevel.hi, BF_FINE | BF_PART, 127.0f},
+    {BD::MidiCh, "MIDI CH", REF(U8, x.pj.sounds[x.midiLane].midiCh), lim::kMidiCh.lo, lim::kMidiCh.hi, BF_PLACE, 0.0f, 0, 1, nullptr, showMidiCh},
+    {BD::MidiNote, nullptr, REF(U8, x.pj.sounds[x.midiLane].midiNote), lim::kMidiNote.lo, lim::kMidiNote.hi, BF_FINE | BF_PLACE, 0.0f, 0, 1, nullptr, showMidiNote, dimMidiNote},
+    // MIXER: the selected sound's (arg)
+    {BD::PartPrio, "PRIO ", REF(U8, x.pj.sounds[x.arg].priority), lim::kPrio.lo, lim::kPrio.hi, BF_PLACE | BF_PART | BF_STOPS, 3.0f, 0, 1, nullptr, showPrio},
+    {BD::PartLevel, "LEVEL ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::LEVEL]), -600, 60, BF_FINE | BF_PART, 660.0f, -600, 5, nullptr, showLevel},
     {BD::Master, "MASTER", REF(U8, x.pj.master), lim::kLevel.lo, lim::kLevel.hi, BF_FINE, 127.0f},
-    {BD::PartVoices, "VOICES ", REF(U8, x.pj.parts[x.arg].voices), 1, 8, BF_PLACE | BF_PART, 0.0f, 0, 1, hiVoices, nullptr, warnVoices},
+    {BD::PartVoices, "VOICES ", REF(U8, x.pj.sounds[x.arg].voices), 1, 8, BF_PLACE | BF_PART, 0.0f, 0, 1, hiVoices, nullptr, warnVoices},
     // REC: the take's settings
     {BD::RecGain, "GAIN", REF(U8, x.rec.gain), 0, 15, BF_RELISTEN, 15.0f, 0, 1, nullptr, showRecGain, dimLineIn},
     {BD::RecCapture, "CAPTURE", REF(Bool, x.rec.autoCapture), 0, 1, 0, 0.0f, 0, 1, nullptr, showRecCapture},
@@ -161,6 +148,7 @@ static int load(Fld t, const void* p) {
     switch (t) {
         case Fld::I8: return *(const int8_t*)p;
         case Fld::U16: return *(const uint16_t*)p;
+        case Fld::I16: return *(const int16_t*)p;
         case Fld::Bool: return *(const uint8_t*)p ? 1 : 0;
         default: return *(const uint8_t*)p;
     }
@@ -170,6 +158,7 @@ static void store(Fld t, void* p, int v) {
     switch (t) {
         case Fld::I8: *(int8_t*)p = (int8_t)v; break;
         case Fld::U16: *(uint16_t*)p = (uint16_t)v; break;
+        case Fld::I16: *(int16_t*)p = (int16_t)v; break;
         default: *(uint8_t*)p = (uint8_t)v; break;
     }
 }
@@ -180,7 +169,7 @@ void bindDescribe(const BindDesc& e, const BindCtx& x, Cell& c) {
         if (e.flags & BF_PART) { c.label.add(kPartName[x.arg]); c.col = kPartHex[x.arg]; }
     }
     const void* p = e.ref(x);
-    if (!p) { c.value.add(GLYPH_ENDASH); c.dis = true; return; }   // (nothing to turn: a song with no rows)
+    if (!p) { c.value.add(GLYPH_ENDASH); c.dis = true; return; }   // (nothing to turn)
     const int v = load(e.type, p);
     if (e.show) e.show(x, v, c);
     else if (e.flags & BF_SGN) c.value.sgn(v);

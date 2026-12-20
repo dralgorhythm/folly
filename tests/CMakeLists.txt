@@ -29,6 +29,15 @@ if(EMSCRIPTEN)
     include(kernels.cmake)
     return()
 endif()
+
+# The engine registry and its rows (and what they draw with): the factory builders hand the model engines::paramsOf (X04's flip); the UI targets link them too (X05)
+file(GLOB _engine_srcs CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/core/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/engines/*.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/gfx/Canvas.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/gfx/fonts/Fonts.cpp)
+# a UI target builds a factory project, so it links the registry and the DSP the engines draw on
+function(with_engines t)
+    target_sources(${t} PRIVATE ${_engine_srcs})
+    target_link_libraries(${t} PRIVATE fw_dsp)
+endfunction()
 add_compile_definitions(DBOY_PRESET_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../content/presets"
     DBOY_PRESET_MORE="${CMAKE_CURRENT_SOURCE_DIR}/../content/presets2:${CMAKE_CURRENT_SOURCE_DIR}/../content/synthwave:${CMAKE_CURRENT_SOURCE_DIR}/../content/techno:${CMAKE_CURRENT_SOURCE_DIR}/../content/synthpop:${CMAKE_CURRENT_SOURCE_DIR}/../content/trance:${CMAKE_CURRENT_SOURCE_DIR}/../content/ebm:${CMAKE_CURRENT_SOURCE_DIR}/../content/royksopp:${CMAKE_CURRENT_SOURCE_DIR}/../content/delerium:${CMAKE_CURRENT_SOURCE_DIR}/../content/voice")   # the library the tests load: content/presets and the folders the card is also given (tests/app/PresetHost.h)
 add_executable(midi_test midi/test_midi.cpp)
@@ -77,11 +86,13 @@ add_executable(app_test app/test_app.cpp ../firmware/src/gfx/Canvas.cpp ../firmw
     ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp
     ../firmware/src/app/Ui.cpp ../firmware/src/app/Panel.cpp ../firmware/src/app/Bindings.cpp ../firmware/src/app/modes/StepTracker.cpp ../firmware/src/app/modes/StepMode.cpp ../firmware/src/app/modes/SoundMode.cpp ../firmware/src/app/modes/MixerMode.cpp ../firmware/src/app/modes/PlayMode.cpp ../firmware/src/app/modes/ProjectMode.cpp ../firmware/src/app/modes/BrowseMode.cpp ../firmware/src/app/modes/SaveMode.cpp ../firmware/src/app/modes/FxMode.cpp ../firmware/src/app/modes/RecordMode.cpp ../firmware/src/app/Sequencer.cpp ../firmware/src/app/MidiExport.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp)
 target_include_directories(app_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(app_test)
 target_compile_options(app_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME app COMMAND app_test)
 # the app on the lean voice's cost table, as the firmware builds it (DBOY_COST_LEAN)
 add_executable(app_test_lean $<TARGET_PROPERTY:app_test,SOURCES>)
 target_include_directories(app_test_lean PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(app_test_lean)
 target_compile_definitions(app_test_lean PRIVATE DBOY_COST_LEAN=1)
 target_compile_options(app_test_lean PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME app_lean COMMAND app_test_lean)
@@ -92,10 +103,12 @@ add_executable(render_screens app/render_screens.cpp ../firmware/src/app/Slicer.
     ../firmware/src/app/Ui.cpp ../firmware/src/app/Panel.cpp ../firmware/src/app/Bindings.cpp ../firmware/src/app/modes/StepTracker.cpp ../firmware/src/app/modes/StepMode.cpp ../firmware/src/app/modes/SoundMode.cpp ../firmware/src/app/modes/MixerMode.cpp ../firmware/src/app/modes/PlayMode.cpp ../firmware/src/app/modes/ProjectMode.cpp ../firmware/src/app/modes/BrowseMode.cpp ../firmware/src/app/modes/SaveMode.cpp ../firmware/src/app/modes/FxMode.cpp ../firmware/src/app/modes/RecordMode.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp
     ../firmware/src/gfx/Canvas.cpp ../firmware/src/gfx/Screen.cpp ../firmware/src/gfx/fonts/Fonts.cpp)
 target_include_directories(render_screens PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(render_screens)
 target_compile_options(render_screens PRIVATE -Wall -Wextra -Wno-unused-parameter)
 # the same on the lean voice's cost table, as the firmware builds it: the numbers on the screens of the website (web/tools/make_screens.py) are the board's
 add_executable(render_screens_lean $<TARGET_PROPERTY:render_screens,SOURCES>)
 target_include_directories(render_screens_lean PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(render_screens_lean)
 target_compile_definitions(render_screens_lean PRIVATE DBOY_COST_LEAN=1)
 target_compile_options(render_screens_lean PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
@@ -124,6 +137,7 @@ add_test(NAME undo_stack COMMAND undo_stack_test)
 add_executable(clipboard_test app/test_clipboard.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp
     ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp)
 target_include_directories(clipboard_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(clipboard_test)
 target_compile_options(clipboard_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME clipboard COMMAND clipboard_test)
 
@@ -152,6 +166,7 @@ add_test(NAME sample_browser COMMAND sample_browser_test)
 add_executable(bindings_test app/test_bindings.cpp ../firmware/src/app/Bindings.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ${FW_ENGINES}
     ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp)
 target_include_directories(bindings_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(bindings_test)
 target_compile_options(bindings_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME bindings COMMAND bindings_test)
 
@@ -207,6 +222,7 @@ add_executable(panel_modes_test app/test_panel_modes.cpp ../firmware/src/app/Pan
     ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp
     ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp)
 target_include_directories(panel_modes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(panel_modes_test)
 target_compile_options(panel_modes_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME panel_modes COMMAND panel_modes_test)
 
@@ -217,6 +233,7 @@ add_executable(screens_golden_test app/test_screens_golden.cpp ../firmware/src/a
     ../firmware/src/app/Ui.cpp ../firmware/src/app/Panel.cpp ../firmware/src/app/Bindings.cpp ../firmware/src/app/modes/StepTracker.cpp ../firmware/src/app/modes/StepMode.cpp ../firmware/src/app/modes/SoundMode.cpp ../firmware/src/app/modes/MixerMode.cpp ../firmware/src/app/modes/PlayMode.cpp ../firmware/src/app/modes/ProjectMode.cpp ../firmware/src/app/modes/BrowseMode.cpp ../firmware/src/app/modes/SaveMode.cpp ../firmware/src/app/modes/FxMode.cpp ../firmware/src/app/modes/RecordMode.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp
     ../firmware/src/gfx/Canvas.cpp ../firmware/src/gfx/Screen.cpp ../firmware/src/gfx/fonts/Fonts.cpp)
 target_include_directories(screens_golden_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(screens_golden_test)
 target_compile_definitions(screens_golden_test PRIVATE DBOY_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/app/golden")
 target_compile_options(screens_golden_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME screens_golden COMMAND screens_golden_test)
@@ -243,6 +260,7 @@ add_test(NAME backdrop COMMAND backdrop_test)
 add_executable(screen_budget_test app/test_screen_budget.cpp board/FakeLcdBus.cpp ../firmware/src/board/Lcd.cpp ../firmware/src/gfx/BootImage.cpp
     ../firmware/src/app/Sequencer.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(screen_budget_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(screen_budget_test)
 target_compile_definitions(screen_budget_test PRIVATE DBOY_LCD_FAKE_BUS=1 DBOY_LEDGER="${CMAKE_CURRENT_SOURCE_DIR}/../docs/LEDGER.md")
 target_compile_options(screen_budget_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME screen_budget COMMAND screen_budget_test)
@@ -353,9 +371,6 @@ target_compile_options(preset_accept PRIVATE -Wall -Wextra -Wno-unused-parameter
 #                    (tests/audio/golden/fw).
 # Only these targets get -ffp-contract=off: the screen goldens and the fastmath limits assume FMA contraction. DBOY_UPDATE_GOLDEN=1 rewrites
 # the goldens (and needs a line in docs/CHANGE_MANIFEST.md).
-# The engine registry and its rows (and what they draw with): the factory builders hand the model engines::paramsOf (X04's flip)
-file(GLOB _engine_srcs CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/core/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/engines/*.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/gfx/Canvas.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/gfx/fonts/Fonts.cpp)
 set(AUDIO_GOLDEN_SRCS audio/test_audio_golden.cpp ${_engine_srcs} ../firmware/src/lean/LeanPart.cpp
     ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp
     ../firmware/src/app/Sequencer.cpp ../firmware/src/app/MidiExport.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp

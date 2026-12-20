@@ -5,6 +5,7 @@
 #include "app/MidiMap.h"
 #include "app/Slicer.h"
 #include "app/WaveLib.h"
+#include "audio/Sounds.h"
 
 namespace app {
 
@@ -28,7 +29,7 @@ const Ladder& Ui::ladder() const {
         mix(d.amp);
     }
     mix(fxDesc(pj_).fx);   // the shared effects in use: the same signature as the Instrument's, so the MIXER shows the ladder the governor walks
-    mix(pj_.partsIdle);
+    mix(pj_.idle);
     if (h != ladderSig_ || ladder_.count == 0) {
         ladderSig_ = h;
         buildLadder(pj_, ladder_);
@@ -36,29 +37,18 @@ const Ladder& Ui::ladder() const {
     return ladder_;
 }
 
-// Everything the UI points at, made valid for the model as it is now: the part on screen may have changed type, the pattern may have
-// switched under it (a queued switch, a song), a lane may have got shorter, a song may have lost its rows. Called before every input
-// and every frame, so no handler and no drawing ever reads past what exists.
+// Everything the UI points at, made valid for the model as it is now: the sound on screen may have changed engine, the Ground may have
+// switched under it (a queued switch), a lane may have got shorter. Called before every input and every frame, so no handler and no drawing ever
+// reads past what exists.
 void Ui::settle() {
     browseMode_.fix();
     ensurePage();
     fixPage();
     stepMode_.fix();
-    if (ps.held.on && ps.held.idx >= lane().n) ps.held.off();
-    if (ps.lockOn && (ps.lockPat != tp_.pat || ps.lockIdx >= pattern().lanes[ps.lockLane].n)) ps.closeLock();
+    if (ps.held.on && ps.held.idx >= lane().len) ps.held.off();
+    if (ps.lockOn && (ps.lockPat != tp_.pat || ps.lockIdx >= pattern().lanes[ps.lockLane].len)) ps.closeLock();
     fxMode_.fix();
     if (ps.mode == Mode::ProjectM && projectMode_.sub() == 0) cardSlots_.ensureRead();   // the slot list draws from the card as last read
-    if (tp_.songPlaying) {   // a song replaced or undone while it plays (paste, undo): its position stays inside it
-        const int rows = pj_.songs[tp_.songIdx].nRows;
-        if (rows == 0 || tp_.playRow >= rows || tp_.jumpTo >= rows) {
-            {   // the sequencer moves these at a pattern end
-                const AudioHold hold(engine_);
-                if (rows == 0) tp_.songPlaying = 0;   // no rows left: the pattern plays on
-                else if (tp_.playRow >= rows) tp_.playRow = (uint8_t)(rows - 1);
-                if (tp_.jumpTo >= rows) tp_.jumpTo = -1;
-            }
-        }
-    }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -86,7 +76,7 @@ void Ui::bindings(Bind b[8]) const {
     for (int i = 0; i < 8; ++i) b[i] = Bind();
     controller().bindings(b);
     if (!ps.shift) return;
-    const bool smp = isSamplerPart(lane().part);
+    const bool smp = isSamplerPart(ps.sel);
     for (int i = 0; i < 8; ++i) {   // SHIFT is the panel's coarse turn: on a sample knob that is a folder
         const int knob = b[i].id == B::Root && smp ? PickLane : b[i].id == B::StepSample ? PickStep : b[i].id == B::Param && ps.page == PG_SMP && b[i].arg == 0 ? PickPage : -1;
         if (knob >= 0) { b[i].id = B::Folder; b[i].arg = (int8_t)knob; }
@@ -95,20 +85,23 @@ void Ui::bindings(Bind b[8]) const {
 
 // What a field binding can reach (Binding.h)
 // (const, because describe() reads through it while drawing. One context serves describe and apply: the Project it reaches is the Ui's by
-// reference anyway, and the REC settings are cast back for the same reason. A read-only BindCtx would drop the cast.)
+// reference anyway, and the REC settings are cast back for the same reason. A read-only BindCtx would drop the cast.) The step's extras are locks in
+// the model: they are loaded into ex_ here, and apply() writes them back (storeStepEx).
 BindCtx Ui::bindCtx(const Bind& bd) const {
-    Pattern& pat = pj_.patterns[tp_.pat];
-    Lane& ln = pat.lanes[ps.sel];
-    const int midiLane = projectMode_.midiLane();
-    return BindCtx{pj_, ln, ln.st[ps.cursor], pj_.songs[tp_.songIdx], const_cast<RecSettings&>(recSess_.settings()), pat.lanes[midiLane], midiLane, 0, bd.arg};
+    Ground& g = pj_.grounds[tp_.pat];
+    ex_ = stepEx(ps.sel, ps.cursor);
+    return BindCtx{pj_, g.lanes[ps.sel], stepAt(g, ps.sel, ps.cursor), ex_, const_cast<RecSettings&>(recSess_.settings()), ps.sel, projectMode_.midiLane(), bd.arg};
 }
+
+// The four rows that turn a step's extras: what they turned goes back into the Ground's locks
+static bool stepExRow(BD bd) { return bd == BD::Chord || bd == BD::Inversion || bd == BD::Voicing || bd == BD::Strum; }
 
 void Ui::describe(const Bind& bd, int i, Cell& c) const {
     c = Cell();
     if (bd.id == B::Table) { bindDescribe(bindDesc(bd.bd), bindCtx(bd), c); finishCell(i, c); return; }
     if (controller().describe(bd, i, c)) { finishCell(i, c); return; }
-    const Lane& ln = lane();
-    const bool smp = isSamplerPart(ln.part);
+    const LaneHead& ln = lane();
+    const bool smp = isSamplerPart(ps.sel);
     const int arg = bd.arg;
     switch (bd.id) {
         case B::None: c.dis = true; break;
@@ -127,8 +120,8 @@ void Ui::describe(const Bind& bd, int i, Cell& c) const {
             c.bar = n > 1 ? (float)at / (float)(n - 1) : 0.0f;
             break;
         }
-        case B::Length: c.label.add("LENGTH"); c.value.num(ln.n); c.bar = ln.n / 32.0f; break;
-        case B::Hits: c.label.add("HITS"); c.value.num(ln.k); c.bar = ln.n ? (float)ln.k / ln.n : 0; break;
+        case B::Length: c.label.add("LENGTH"); c.value.num(ln.len); c.bar = ln.len / (float)kLenMax; break;
+        case B::Hits: c.label.add("HITS"); c.value.num(ln.euK); c.bar = ln.len ? (float)ln.euK / ln.len : 0; break;
         default: break;
     }
     finishCell(i, c);
@@ -136,8 +129,7 @@ void Ui::describe(const Bind& bd, int i, Cell& c) const {
 
 // what every cell gets, whoever filled it
 void Ui::finishCell(int i, Cell& c) const {
-    const Lane& ln = lane();
-    if (tracker() && !c.idleExempt && !trig(ln, ps.cursor, false)) c.idle = true;   // an empty step's knobs: the first turn puts the last note on it
+    if (tracker() && !c.idleExempt && !stepPlays(pattern(), ps.sel, ps.cursor, false)) c.idle = true;   // an empty step's knobs: the first turn puts the last note on it
     // the corner tag: INFO on a read-only cell, LOCK on a locked one, a cost badge, else the knob's name
     if (c.ro) { c.tag.clear(); c.tag.add("INFO"); c.costTag = false; }
     else if (c.lock) { c.tag.clear(); c.tag.add("LOCK"); c.costTag = false; }
@@ -171,7 +163,7 @@ float Ui::knobBar(const Bind& bd) {
     if (bd.id == B::Table) return bindBar(bindDesc(bd.bd), bindCtx(bd));
     const float b = controller().bar(bd);
     if (b >= 0.0f) return b;
-    Lane& ln = lane();
+    LaneHead& ln = lane();
     switch (bd.id) {
         case B::Folder: {
             if (!lib_.count) return -1.0f;
@@ -179,9 +171,9 @@ float Ui::knobBar(const Bind& bd) {
             const int n = lib_.catsInUse(browser_.folder(pickFor(bd.arg)), at);
             return n > 1 ? (float)at / (float)(n - 1) : 0.0f;
         }
-        case B::Length: return ln.n / 32.0f;
-        case B::Hits: return ln.n ? (float)ln.k / ln.n : 0.0f;
-        case B::Root: return isSamplerPart(ln.part) ? browser_.bar(pickFor(PickLane)) : -1.0f;   // a synth root has no bar: knobPlace's own switch places it
+        case B::Length: return ln.len / (float)kLenMax;
+        case B::Hits: return ln.len ? (float)ln.euK / ln.len : 0.0f;
+        case B::Root: return isSamplerPart(ps.sel) ? browser_.bar(pickFor(PickLane)) : -1.0f;   // a synth root has no bar: knobPlace's own switch places it
         default: return -1.0f;
     }
 }
@@ -192,15 +184,15 @@ float Ui::knobPlace(int enc, float* stop) {
     if (enc < 0 || enc >= 8) return -1.0f;
     Bind b[8];
     bindings(b);
-    Lane& ln = lane();
+    LaneHead& ln = lane();
     const int arg = b[enc].arg;
     const ModeController& mc = controller();
     const float bar = knobBar(b[enc]);
     if (bar >= 0.0f) {
         if (b[enc].id == B::Table) bindGap(bindDesc(b[enc].bd), bindCtx(b[enc]), gap);
         else if (!mc.gap(b[enc], gap)) switch (b[enc].id) {
-            case B::Hits: gap = ln.n ? 1.0f / (float)ln.n : 0.0f; break;
-            case B::Length: gap = 1.0f / 32.0f; break;
+            case B::Hits: gap = ln.len ? 1.0f / (float)ln.len : 0.0f; break;
+            case B::Length: gap = 1.0f / (float)kLenMax; break;
             // the sample knobs: their place is in the folder, so the next stop is the folder's next sample (a step's knob has LANE at its left stop)
             case B::Folder: { int at = 0; const int folders = lib_.catsInUse(browser_.folder(pickFor(arg)), at); gap = folders > 1 ? 1.0f / (float)(folders - 1) : 0.0f; break; }
             case B::Root: { const int s = lib_.catSize(browser_.folder(pickFor(PickLane))); gap = s > 1 ? 1.0f / (float)(s - 1) : 0.0f; break; }
@@ -222,40 +214,41 @@ float Ui::knobPlace(int enc, float* stop) {
         return p;
     }
     switch (b[enc].id) {   // the limits are apply()'s
-        case B::Root: return isSamplerPart(ln.part) ? -1.0f : at(ln.root, lim::kRoot.lo, lim::kRoot.hi);   // (a sample knob's place is its cell's bar: below 0 here means no samples)
+        case B::Root: return isSamplerPart(ps.sel) ? -1.0f : at(ln.root, lim::kRoot.lo, lim::kRoot.hi);   // (a sample knob's place is its cell's bar: below 0 here means no samples)
         default: return -1.0f;
     }
 }
 
 void Ui::apply(const Bind& bd, int d) {
-    Lane& ln = lane();
+    LaneHead& ln = lane();
     const int sg = signOf(d);
     const int arg = bd.arg;
     if (bd.id == B::Table) {
         const BindDesc& e = bindDesc(bd.bd);
         bindApply(e, bindCtx(bd), d);
+        if (stepExRow(bd.bd) && !putStepEx(ps.sel, ps.cursor, ex_)) say("NO ROOM FOR A LOCK");
         if (e.flags & BF_RELISTEN) recSess_.listen(true);
         return;
     }
     if (controller().apply(bd, d)) return;
     switch (bd.id) {
         case B::Root:
-            if (isSamplerPart(ln.part)) pickTurn(pickFor(PickLane), sg);
+            if (isSamplerPart(ps.sel)) pickTurn(pickFor(PickLane), sg);
             else ln.root = (uint8_t)clampi(ln.root + d, lim::kRoot.lo, lim::kRoot.hi);
             break;
         case B::Folder: pickFolderTurn(pickFor(arg), sg); break;
         case B::Length:
         {
-            const int n = clampi(ln.n + sg, 1, 32);
-            if (ln.k > n) ln.k = (uint8_t)n;
-            ln.r = (uint8_t)(ln.r % n);
-            ln.n = (uint8_t)n;
+            const int n = clampi(ln.len + sg, 1, kLenMax);
+            if (ln.euK > n) ln.euK = (uint8_t)n;
+            ln.euR = (uint8_t)(ln.euR % n);
+            ln.len = (uint8_t)n;
             fixPage();
         }
             break;
         case B::Hits:
-            ln.k = (uint8_t)clampi(ln.k + sg, 0, ln.n);
-            if (ln.k) ln.eu = 1;   // an emptied lane: hits bring the rhythm back
+            ln.euK = (uint8_t)clampi(ln.euK + sg, 0, ln.len);
+            if (ln.euK) ln.source = SRC_EUCLID;   // an emptied lane: hits bring the rhythm back
             break;
         default: break;
     }
@@ -327,10 +320,10 @@ void Ui::selectLane(int i) {
 }
 
 void Ui::fixPage() {
-    const Lane& l = lane();
-    const int pages = (l.n + 7) / 8 > 1 ? (l.n + 7) / 8 : 1;
+    const LaneHead& l = lane();
+    const int pages = (l.len + 7) / 8 > 1 ? (l.len + 7) / 8 : 1;
     if (ps.stepPage > pages - 1) ps.stepPage = pages - 1;
-    if (ps.cursor > l.n - 1) ps.cursor = l.n - 1;
+    if (ps.cursor > l.len - 1) ps.cursor = l.len - 1;
 }
 
 void Ui::ensurePage() {
@@ -351,8 +344,7 @@ void Ui::ensurePage() {
 }
 
 void Ui::selectPattern(int p) {
-    p = clampi(p, 0, kPatterns - 1);
-    if (tp_.songPlaying) { say("THE SONG CHOOSES THE PATTERN" GLYPH_DOT "STOP IT FIRST"); return; }
+    p = clampi(p, 0, kGrounds - 1);
     ps.closeLock();
     if (tp_.playing) {
         tp_.nextPat = (int8_t)(p == tp_.pat ? -1 : p);
@@ -376,7 +368,7 @@ void Ui::openSaveMode() { saveMode_.open(); }
 
 void Ui::start() {
     if (tp_.playing) return;
-    if (tp_.clockExt) say(pj_.parts[0].pages[PG_GLOB][4] == 1 ? "WAITING FOR THE MIDI CLOCK" : "WAITING FOR THE SYNC INPUT");
+    if (tp_.clockExt) say(audio::sounds::clockSource(pj_) == 1 ? "WAITING FOR THE MIDI CLOCK" : "WAITING FOR THE SYNC INPUT");
     tp_.pstep = 0;
     tp_.songPlaying = 0;   // (no SONG key since L11: PLAY plays the pattern on screen)
     tp_.gstep = -1;
@@ -431,15 +423,14 @@ void Ui::keyUp(Key k) {
 }
 
 void Ui::pressKey(Key k) {
-    Lane& ln = lane();
     if (controller().key(k)) return;   // the mode's own keys; the rest do the same in every mode
     switch (k) {
         case Key::Play: {
             if (tp_.playing) { stop(); break; }
             start();
             bool any = false;
-            for (const Lane& l : pj_.patterns[tp_.pat].lanes) any = any || laneHasContent(l);
-            if (!any && !tp_.songPlaying) say("NOTHING TO PLAY YET" GLYPH_DOT GLYPH_DISC " WRITES A RHYTHM" GLYPH_DOT "I HAS THE FACTORY PROJECTS");
+            for (int l = 0; l < kLanes; ++l) any = any || laneHasContent(l);
+            if (!any) say("NOTHING TO PLAY YET" GLYPH_DOT GLYPH_DISC " WRITES A RHYTHM" GLYPH_DOT "I HAS THE FACTORY PROJECTS");
             break;
         }
         case Key::Stop: stop(); tp_.shownStep = -1; dirty(); break;
@@ -482,9 +473,10 @@ void Ui::pressKey(Key k) {
         case Key::Down: selectLane((ps.sel + 1) % kLanes); break;
         case Key::Add: addKey(); break;
         case Key::Mute: {
-            ln.mute = !ln.mute;
+            Sound& so = sound();
+            so.mute = !so.mute;
             Text t;
-            t.add("LANE ").num(ps.sel + 1).add(ln.mute ? " MUTED" : " ON");
+            t.add("LANE ").num(ps.sel + 1).add(so.mute ? " MUTED" : " ON");
             say(t.c_str());
             break;
         }
@@ -496,18 +488,14 @@ void Ui::pressKey(Key k) {
 }
 
 void Ui::debugSetVoices(int part, int n) {
-    if (part < 0 || part >= kSounds || isSampler(pj_, part)) return;
-    pj_.parts[part].voices = (uint8_t)clampi(n, 1, 8);   // past the knob's lim::voicesMax(false) on purpose: a bench loads the engine beyond what a player can
+    if (part < 0 || part >= kSounds || isSamplerPart(part)) return;
+    pj_.sounds[part].voices = (uint8_t)clampi(n, 1, 8);   // past the knob's lim::voicesMax(false) on purpose: a bench loads the engine beyond what a player can
     dirty();
 }
 
 bool Ui::debugLoadPreset(int part, int id) {
-    if (part < 0 || part >= kSounds || isSampler(pj_, part)) return false;
-    int lane = -1;
-    for (int l = 0; l < kLanes && lane < 0; ++l)
-        if (pattern().lanes[l].part == part) lane = l;
-    if (lane < 0) return false;   // the sound pages follow the selected lane: a part no lane plays is out of reach
-    selectLane(lane);
+    if (part < 0 || part >= kSounds || isSamplerPart(part)) return false;
+    selectLane(part);   // (a lane owns its sound)
     setMode(Mode::Browse);   // (the typed transition: REC left, the back key and the lock as any switch leaves them)
     browseMode_.setCat(0);
     settle();
@@ -522,14 +510,14 @@ bool Ui::debugLoadPreset(int part, int id) {
 }
 
 void Ui::addKey() {
-    Lane& ln = lane();
+    LaneHead& ln = lane();
     auto rnd = [&]() { return random_.random() / 4294967296.0; };
-    ln.eu = 1;
-    const int span = ln.n - 1 < 9 ? ln.n - 1 : 9;
-    ln.k = (uint8_t)(1 + (int)(rnd() * (span > 1 ? span : 1)));
-    ln.r = (uint8_t)(int)(rnd() * ln.n);
+    ln.source = SRC_EUCLID;
+    const int span = ln.len - 1 < 9 ? ln.len - 1 : 9;
+    ln.euK = (uint8_t)(1 + (int)(rnd() * (span > 1 ? span : 1)));
+    ln.euR = (uint8_t)(int)(rnd() * ln.len);
     Text t;
-    t.add("EUCLID ").num(ln.k).add(" / ").num(ln.n).add("  r").num(ln.r);
+    t.add("EUCLID ").num(ln.euK).add(" / ").num(ln.len).add("  r").num(ln.euR);
     say(t.c_str());
 }
 
@@ -539,7 +527,7 @@ void Ui::copyKey() {
         clip_.putPattern(pattern());
         t.add("PATTERN P").num(tp_.pat + 1).add(" COPIED");
     } else {
-        clip_.putLane(lane());
+        clip_.putLane(pattern(), ps.sel, sound().engine);
         t.add("LANE ").num(ps.sel + 1).add(" COPIED");
     }
     say(t.c_str());
@@ -552,26 +540,26 @@ void Ui::pasteKey() {
         if (!clip_.hasPattern()) { say("NO PATTERN COPIED" GLYPH_DOT "SHIFT + C COPIES ONE"); return; }
         const int i = tp_.pat;
         lab.add("PASTE ON P").num(i + 1);
-        undo_.patternSnap(lab.c_str(), i, pj_.patterns[i]);
+        undo_.groundSnap(lab.c_str(), i, pj_.grounds[i]);
         {
-            const AudioHold hold(engine_);   // the sequencer reads the steps and their locks: it sees all of the pattern, or none
-            pj_.patterns[i] = clip_.pattern();
+            const AudioHold hold(engine_);   // the sequencer reads the steps and their locks: it sees all of the Ground, or none
+            pj_.grounds[i] = clip_.pattern();
         }
         t.add("PASTED TO P").num(i + 1).add(GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
         say(t.c_str());
         return;
     }
     if (!clip_.hasLane()) { say("NOTHING COPIED"); return; }
-    Lane& ln = lane();
-    const uint8_t keep = ln.part;
     lab.add("PASTE ON LANE ").num(ps.sel + 1);
-    undo_.laneSnap(lab.c_str(), tp_.pat, ps.sel, ln);
+    undo_.laneSnap(lab.c_str(), tp_.pat, ps.sel, sound(), pattern());
+    bool all;
     {
-        const AudioHold hold(engine_);   // (as above: the lane whole)
-        ln = clip_.lane();
-        ln.part = keep;
+        const AudioHold hold(engine_);   // (as above: the lane whole; its sound stays the lane's)
+        all = pasteLane(pattern(), ps.sel, clip_.lane(), sound().engine);
     }
-    t.add("PASTED TO LANE ").num(ps.sel + 1).add(GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
+    t.add("PASTED TO LANE ").num(ps.sel + 1);
+    if (!all) t.add(GLYPH_DOT "SOME LOCKS DID NOT FIT");
+    t.add(GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
     say(t.c_str());
 }
 
@@ -579,23 +567,27 @@ void Ui::clearKey() {
     if (ps.shift) { undo(); return; }   // SHIFT + CLEAR = undo
     Text t;
     if (ps.lockOn) {
-        Step* s = lockStep();
-        if (!s) { ps.closeLock(); return; }   // the sequencer switched pattern since settle(): the lock went with it (#57)
-        const int n = s->nLocks;
-        s->clearLocks();
+        const int pos = lockPos();
+        if (pos < 0) { ps.closeLock(); return; }   // the sequencer switched pattern since settle(): the lock went with it (#57)
+        int first = 0;
+        const int n = findLocks(pattern(), pos, &first);
+        {
+            const AudioHold hold(engine_);   // (the pool shifts under the sequencer)
+            clearLocks(pattern(), pos);
+        }
         if (n) t.add("STEP ").num(ps.lockIdx + 1).add(": ").num(n).add(n > 1 ? " LOCKS CLEARED" : " LOCK CLEARED");
         else t.add("NO LOCKS ON THIS STEP");
         say(t.c_str());
         return;
     }
     if (tracker()) { stepMode_.clear(); return; }
-    Lane& ln = lane();
+    LaneHead& ln = lane();
     const uint32_t now = clock_.nowMs();
     clearDown_ = (ps.mode == Mode::Play || ps.mode == Mode::Step) && !ps.held.on && !laneDown_;   // the hold: where the lanes are on show, with no other key down
     clearDownAt_ = now;
     clearFrom_.kind = UndoStack::Kind::None;
-    clearFrom_.pat = (uint8_t)tp_.pat;
-    if (!laneHasContent(ln)) {   // nothing to take, so the undo stays: after a hold it is the whole pattern
+    clearFrom_.ground = (uint8_t)tp_.pat;
+    if (!laneHasContent(ps.sel)) {   // nothing to take, so the undo stays: after a hold it is the whole pattern
         t.add("LANE ").num(ps.sel + 1).add(" IS EMPTY");
         say(t.c_str());
         return;
@@ -603,16 +595,16 @@ void Ui::clearKey() {
     const bool sameLane = undo_.laneClearOf(tp_.pat, ps.sel);
     const bool second = hasClearPress_ && now - lastClear_ < kDoubleClearMs;
     // one undo must bring back what was there before the FIRST press of a double press
-    if (!(second && sameLane)) undo_.laneClear(tp_.pat, ps.sel, ln);
+    if (!(second && sameLane)) undo_.laneClear(tp_.pat, ps.sel, pattern());
     Str<40> label;
     if (second) {
         label.add("LANE ").num(ps.sel + 1).add(" EMPTIED");
-        ln.eu = 0;
-        for (Step& s : ln.st) s.ov = 0;
+        ln.source = SRC_STEPS;
+        for (int i = 0; i < kMaxSteps; ++i) step(ps.sel, i).flags &= (uint8_t)~kStepOn;
         t.add("LANE ").num(ps.sel + 1).add(" EMPTY" GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
     } else {
         label.add("EDITS CLEARED");
-        for (Step& s : ln.st) s.ov = 0;
+        for (int i = 0; i < kMaxSteps; ++i) step(ps.sel, i).flags &= (uint8_t)~kStepOn;
         t.add("EDITS CLEARED" GLYPH_DOT "CLEAR AGAIN EMPTIES THE LANE");
     }
     lastClear_ = now;
@@ -624,10 +616,10 @@ void Ui::clearKey() {
 
 // CLEAR held: every lane loses its rhythm, its tapped steps and whatever the steps held. The lanes keep their sounds, levels and mutes.
 void Ui::emptyPattern() {
-    if (clearFrom_.pat != tp_.pat) { say("THE PATTERN CHANGED" GLYPH_DOT "NOTHING EMPTIED"); return; }
-    Pattern& p = pattern();
+    if (clearFrom_.ground != tp_.pat) { say("THE PATTERN CHANGED" GLYPH_DOT "NOTHING EMPTIED"); return; }
+    Ground& p = pattern();
     bool any = clearFrom_.kind == UndoStack::Kind::LaneClear;
-    for (const Lane& l : p.lanes) any = any || l.k || laneHasContent(l);
+    for (int l = 0; l < kLanes; ++l) any = any || p.lanes[l].euK || laneHasContent(l);
     Text t;
     t.add("P").num(tp_.pat + 1);
     if (!any) {   // the undo stays: a second hold must not lose what the first one took
@@ -637,8 +629,11 @@ void Ui::emptyPattern() {
     }
     Str<40> lab;
     lab.add("P").num(tp_.pat + 1).add(" EMPTIED");
-    undo_.patternSnap(lab.c_str(), tp_.pat, p, &clearFrom_);   // (a press that cleared a lane: one undo must bring back what was there before it)
-    for (Lane& l : p.lanes) emptyLane(l);
+    undo_.groundSnap(lab.c_str(), tp_.pat, p, &clearFrom_);   // (a press that cleared a lane: one undo must bring back what was there before it)
+    {
+        const AudioHold hold(engine_);   // (its locks go: the pool shifts under the sequencer)
+        for (int l = 0; l < kLanes; ++l) emptyLane(l);
+    }
     t.add(" EMPTY" GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
     say(t.c_str());
 }
@@ -692,14 +687,8 @@ void Ui::loadSlot() {
     say(t.c_str());
 }
 
-// A song to files: the work goes on in tick(), a slice at a time
+// A Ground (EXPORT's PATTERN knob; songs left the model at the flip) to files: the work goes on in tick(), a slice at a time
 void Ui::exportSong() {
-    Text t;
-    if (pj_.songs[exportSess_.song()].nRows == 0) {
-        t.add("SONG ").num(exportSess_.song() + 1).add(" HAS NO ROWS" GLYPH_DOT "SONG ADDS THEM");
-        say(t.c_str());
-        return;
-    }
     if (tp_.playing && exportSess_.kind() != EXPORT_MIDI) stop();   // (a MIDI file is worked out to the side, and what plays plays on)
     if (!exportSess_.start()) {
         say(exportSess_.note());
@@ -715,7 +704,6 @@ void Ui::loaded() {
     engine_.stopAllSound();
     tp_.nextPat = -1;
     ps.closeLock();
-    if (tp_.songIdx >= kSongs) tp_.songIdx = 0;
     ensurePage();
     fixPage();
 }
@@ -822,16 +810,7 @@ void Ui::deleteSlot() {
 // undo
 
 void Ui::undo() {
-    const UndoStack::Result r = undo_.undo(pj_, engine_, card_, [&](const UndoStack::Entry& u, const Song& so) {
-        if (tp_.songPlaying && tp_.songIdx == u.idx) {   // the playing song keeps its place
-            if (u.i8a && tp_.jumpTo == u.lane && tp_.playRow == u.lane) {
-                tp_.jumpTo = -1;   // the removed row never stopped playing: it is simply back, with its repeats
-            } else {
-                if (u.lane <= tp_.playRow && so.nRows > 1) tp_.playRow = (uint8_t)(tp_.playRow + 1);
-                if (tp_.jumpTo >= u.lane) tp_.jumpTo = (int8_t)(tp_.jumpTo + 1);
-            }
-        }
-    });
+    const UndoStack::Result r = undo_.undo(pj_, engine_, card_);
     const UndoStack::Entry& u = r.entry;
     if (u.kind == UndoStack::Kind::None) { say("NOTHING TO UNDO"); return; }
     // what the panel keeps beside the project goes back with it
@@ -839,11 +818,11 @@ void Ui::undo() {
         case UndoStack::Kind::Slices:
             if (r.sliced) soundMode_.fixSel(r.sliced->count);
             break;
-        case UndoStack::Kind::PartPages: loaded_[u.part] = u.i16b; break;
+        case UndoStack::Kind::SoundPages: loaded_[u.lane] = u.i16b; break;
         case UndoStack::Kind::LaneSample: browser_.clearLaneFolder(u.lane); break;
         case UndoStack::Kind::StepSample: browser_.clearStepMoved(); break;
-        case UndoStack::Kind::PartType:
-            loaded_[u.part] = u.i16b;
+        case UndoStack::Kind::SoundEngine:
+            loaded_[u.lane] = u.i16b;
             ensurePage();
             break;
         case UndoStack::Kind::ProjectSnap:
@@ -864,6 +843,7 @@ void Ui::undo() {
     Text t;
     if (r.done) {
         t.add("UNDONE: ").add(u.label.c_str());
+        if (r.lostLocks) t.add(GLYPH_DOT).num(r.lostLocks).add(" LOCKS DID NOT FIT");
     } else {
         const char* why = card_.cardProblem();
         t.add("NOT UNDONE").add(GLYPH_DOT).add(why ? why : "THE CARD STAYS AS IT IS");
@@ -877,19 +857,19 @@ void Ui::undo() {
 void Ui::pressLayer(int i) {
     if (ps.shift && ps.mode == Mode::Play) { selectPattern(i); return; }   // SHIFT + key 1-10: pattern 1-10
     if (ps.mode == Mode::Step) {
-        Lane& ln = lane();
+        const LaneHead& ln = lane();
         if (i == 8) { ps.stepPage = ps.stepPage > 0 ? ps.stepPage - 1 : 0; ps.cursor = ps.stepPage * 8; dirty(); return; }
         if (i == 9) {
-            const int last = (ln.n + 7) / 8 - 1;
+            const int last = (ln.len + 7) / 8 - 1;
             ps.stepPage = ps.stepPage + 1 < last ? ps.stepPage + 1 : last;
             ps.cursor = ps.stepPage * 8;
             dirty();
             return;
         }
         const int idx = ps.stepPage * 8 + i;
-        if (idx >= ln.n) return;
+        if (idx >= ln.len) return;
         ps.cursor = idx;
-        ln.st[idx].ov = !ln.st[idx].ov;
+        step(ps.sel, idx).flags ^= kStepOn;
         dirty();
     } else selectLane(i);
 }
@@ -904,7 +884,7 @@ void Ui::layerDown(int i) {
     const bool lockedSound = ps.lockOn && PanelState::modeLocksOnPages(ps.mode) && i < 8;
     if (!lockedSound && (ps.mode != Mode::Step || i >= 8)) { pressLayer(i); return; }
     const int idx = ps.stepPage * 8 + i;
-    if (idx >= lane().n) return;
+    if (idx >= lane().len) return;
     // the held step is selected at once, so knobs turned while it is held edit THAT step; a tap still toggles it
     ps.held.start(i, idx, clock_.nowMs());
     if (!ps.lockOn) { ps.cursor = idx; dirty(); }
@@ -936,7 +916,7 @@ void Ui::layerUp(int i) {
     }
     if (tracker()) { dirty(); return; }   // (there a key is a lane: it has moved the cursor, and steps are not tapped)
     ps.cursor = h.idx;
-    lane().st[h.idx].ov = !lane().st[h.idx].ov;
+    step(ps.sel, h.idx).flags ^= kStepOn;
     dirty();
 }
 
@@ -1012,14 +992,14 @@ void Ui::tick() {
             dirty();
         }
     }
-    if (now - lastIdle_ >= 50) {   // (it reads every lane of every pattern, out in SDRAM: not on every pass of the main loop)
+    if (now - lastIdle_ >= 50) {   // (it reads every lane of every Ground, out in SDRAM: not on every pass of the main loop)
         lastIdle_ = now;
         uint32_t busy = 0;
         for (int i = 0; i < kSounds; ++i) {   // a part played live stays in the budget for a while: going in and out with each note would change the ladder under every other part
             if (status_.activeVoices(i) > 0) busyUntil_[i] = now + kBusyHoldMs;
             if ((int32_t)(busyUntil_[i] - now) > 0) busy |= 1u << i;
         }
-        refreshIdleParts(pj_, busy);
+        refreshIdle(pj_, busy);
         refreshSlices();
         refreshLoops();
     }
@@ -1027,12 +1007,12 @@ void Ui::tick() {
 
 void Ui::refreshLoops() {
     if ((int32_t)(clock_.nowMs() - loopKnobAt_) < 150) return;   // still turning
-    for (const Pattern& p : pj_.patterns)
-        for (const Lane& l : p.lanes) {
-            const int smp = l.sample();
-            const int16_t* sm = l.smp[lanePageIndex(PG_SMP)];
-            const int16_t* lp = l.smp[lanePageIndex(PG_LOOP)];
-            if (!isSampler(pj_, l.part) || smp < 0 || smp >= lib_.count || sm[3] != 2 || lp[LP_AUTO] == AUTO_OFF) continue;
+    for (int l = 0; l < kLanes; ++l) {   // (a sampler's pages are its sound's: one pass over the sounds)
+            const audio::sounds::Pages* pg = audio::sounds::pagesOf(pj_.sounds[l]);
+            const int smp = laneSample(l);
+            const int16_t* sm = pg[lanePageIndex(PG_SMP)];
+            const int16_t* lp = pg[lanePageIndex(PG_LOOP)];
+            if (!isSamplerPart(l) || smp < 0 || smp >= lib_.count || sm[3] != 2 || lp[LP_AUTO] == AUTO_OFF) continue;
             const SampleItem& it = lib_.items[smp];
             if (!it.data || it.length < 2) continue;   // not in memory yet: a later tick
             const LoopFit* had = findLoopFit(pj_, smp, sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(lp));
@@ -1060,7 +1040,7 @@ void Ui::refreshLoops() {
                 const AudioHold hold(engine_);
                 *to = fresh;
             }
-            if (&l == &pattern().lanes[curLaneIndex()]) {
+            if (l == curLaneIndex()) {
                 Text t;
                 if (found) t.add("LOOP FOUND").add(GLYPH_DOT).fixed((double)(e - s) / it.rate, 3).add(" S");
                 else t.add("NO BETTER LOOP THERE");
@@ -1073,11 +1053,11 @@ void Ui::refreshLoops() {
 void Ui::refreshSlices() {
     const bool due = sliceCutFor_ >= 0 && (int32_t)(clock_.nowMs() - sliceCutAt_) >= 120;
     bool waiting = false;
-    for (Lane& l : pattern().lanes) {
-        const int smp = l.sample();
-        if (!isSampler(pj_, l.part) || smp < 0 || smp >= lib_.count) continue;
+    for (int l = 0; l < kLanes; ++l) {
+        const int smp = laneSample(l);
+        if (!isSamplerPart(l) || smp < 0 || smp >= lib_.count) continue;
         const SampleItem& it = lib_.items[smp];
-        const bool wants = l.smpParam(PG_SLC, SLC_MODE) != SLICE_OFF;
+        const bool wants = audio::sounds::pagesOf(pj_.sounds[l])[lanePageIndex(PG_SLC)][SLC_MODE] != SLICE_OFF;
         const SliceMap* had = findSlices(pj_, smp);
         const bool asked = due && smp == sliceCutFor_ && (wants || had);
         if (!asked && !(wants && (!had || had->frames != it.length))) continue;
@@ -1088,23 +1068,24 @@ void Ui::refreshSlices() {
     if (due && !waiting) sliceCutFor_ = -1;
 }
 
-bool Ui::cutSlices(Lane& l, int smp, bool asked) {
+bool Ui::cutSlices(int l, int smp, bool asked) {
     const SampleItem& it = lib_.items[smp];
+    const int16_t* slc = audio::sounds::pagesOf(pj_.sounds[l])[lanePageIndex(PG_SLC)];
     static SliceMap fresh;   // (not on the stack, and the audio is held only for the copy)
     fresh.sample = (int16_t)smp;
     if (sliceCutFor_ == smp) sliceCutFor_ = -1;
     SliceMap* to = sliceMapFor(pj_, smp);
     if (!to) { say("16 SAMPLES ARE CUT ALREADY"); return false; }
-    const int n = detectSlices(it.data, it.length, it.rate, l.smpParam(PG_SLC, SLC_SENS), kSliceGrid[clampi(l.smpParam(PG_SLC, SLC_GRID), 0, kSliceGridChoices - 1)], fresh);
+    const int n = detectSlices(it.data, it.length, it.rate, slc[SLC_SENS], kSliceGrid[clampi(slc[SLC_GRID], 0, kSliceGridChoices - 1)], fresh);
     if (asked && to->sample == smp) rememberSlices(*to, true);   // what the knob replaces comes back with undo. (A tick's own cut is not yours to undo.)
     {
         const AudioHold hold(engine_);
         *to = fresh;
     }
     soundMode_.resetSel();
-    if (&l != &pattern().lanes[curLaneIndex()]) return true;
+    if (l != curLaneIndex()) return true;
     Text t;
-    const int beats = kSliceBeats[clampi(l.smpParam(PG_SLC, SLC_BEATS), 0, kSliceBeatChoices - 1)];
+    const int beats = kSliceBeats[clampi(slc[SLC_BEATS], 0, kSliceBeatChoices - 1)];
     t.num(n).add(n == 1 ? " SLICE" : " SLICES").add(GLYPH_DOT).num(beats).add(beats == 1 ? " BEAT" GLYPH_DOT : " BEATS" GLYPH_DOT).fixed(beats * 60.0 / lib_.seconds(smp), 1).add(" BPM");
     if (asked) t.add(GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
     say(t.c_str());

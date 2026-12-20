@@ -5,7 +5,7 @@
 
 namespace app {
 
-// PLAY, the main screen: tempo, swing, which part the lane plays on, the pattern, and the lane's root, level, length and hits. No view-state of its own:
+// PLAY, the main screen: tempo, swing, what plays the lane's sound (synth or sample), the pattern, and the lane's root, level, length and hits. No view-state of its own:
 // the lane on screen is the panel's (PanelState::sel). Its keys are the lane-picking ones: the arrows and UP/DOWN walk the lanes, L comes home.
 // TEMPO and SWING (shared with PROJECT) and ROOT, LENGTH and HITS (shared with STEP) stay in Ui's switches.
 class PlayMode final : public ModeController {

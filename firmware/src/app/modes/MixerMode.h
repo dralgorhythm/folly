@@ -5,7 +5,7 @@
 
 namespace app {
 
-// MIXER: one view since the L11 cut, the sounds' levels and the master; the MIXER key again goes back. The voices, priority and CPU views left the
+// MIXER: one view since the L11 cut: all ten sounds drawn, the selected lane's level, voices and priority on T1-T3, the master on B4; the MIXER key again goes back. The voices, priority and CPU views left the
 // device (design §11.4: a badge comes with U01). Auto-degrade itself (Panel::autoDegrade_, the ladder) is the panel's: the engine reads it, so Ui keeps it.
 class MixerMode final : public ModeController {
    public:

@@ -2,6 +2,7 @@
 
 #include "app/Fmt.h"
 #include "app/Panel.h"
+#include "audio/Sounds.h"
 
 namespace app {
 
@@ -34,7 +35,7 @@ bool SaveMode::describe(const Bind& bd, int, Cell& c) const {
             c.ro = true;
             return true;
         }
-        case SvVoices: c.label.add("VOICES"); c.value.num(p_.project().parts[part].voices); c.ro = true; return true;
+        case SvVoices: c.label.add("VOICES"); c.value.num(p_.project().sounds[part].voices); c.ro = true; return true;
         case SvPart: c.label.add("PART"); c.value.add(kPartName[part]); c.col = kPartHex[part]; c.ro = true; return true;
         default: return false;
     }
@@ -122,14 +123,15 @@ void SaveMode::stepChar(int d) {
 // The part's sound as a preset record: the nine pages (a wavetable is the bank field, not the WAVE knob), the voices, and the part's effects.
 void SaveMode::record(PresetRecord& rec) const {
     memset(&rec, 0, sizeof(rec));
-    const Part& p = p_.sound();
+    const Sound& so = p_.sound();
+    const audio::sounds::Pages* pages = audio::sounds::pagesOf(so);
     rec.cat = (uint8_t)clampi(cat_, 1, kPresetCatCount - 1);
-    rec.voices = (uint8_t)clampi(p.voices, 1, kPresetVoicesMax);
+    rec.voices = (uint8_t)clampi(so.voices, 1, kPresetVoicesMax);
     rec.bank[0] = rec.bank[1] = 255;
     for (int pg = 0; pg < kSynthPages; ++pg)
-        for (int k = 0; k < kParamsPerPage; ++k) rec.v[pg * kParamsPerPage + k] = (int8_t)clampi(p.pages[pg][k], -128, 127);
+        for (int k = 0; k < kParamsPerPage; ++k) rec.v[pg * kParamsPerPage + k] = (int8_t)clampi(pages[pg][k], -128, 127);
     for (int s = 0; s < 2; ++s) {
-        const int w = p.pages[s == 0 ? PG_OSC1 : PG_OSC2][0];
+        const int w = pages[s == 0 ? PG_OSC1 : PG_OSC2][0];
         if (w >= kBasicWaves) { rec.bank[s] = (uint8_t)clampi(w - kBasicWaves, 0, kWaveBanks - 1); rec.v[(s == 0 ? PG_OSC1 : PG_OSC2) * kParamsPerPage] = 0; }
     }
     const FxSettings& fx = p_.project().fx;
@@ -178,7 +180,7 @@ void SaveMode::commit() {
     switch (r) {
         case PresetSave::Ok: {
             const int part = p_.curSound();
-            p_.project().parts[part].preset = (int16_t)id;
+            p_.project().sounds[part].preset = (int16_t)id;
             p_.loaded_[part] = (int16_t)id;
             Text t;
             t.add("SAVED ").add(rec.name).add(replace ? " OVER ID " : " AS ID ").num(id);
