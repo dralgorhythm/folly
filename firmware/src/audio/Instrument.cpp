@@ -347,8 +347,8 @@ void Instrument::syncParts() {
         const snd::Pages* pages = snd::synthPages(*pj_, i);
         // a part that changed instrument lets go of what the old one was playing (a CATHODE engine renders its tails out)
         if (type_[i] != kind) {
-            if (type_[i] == core::unit::Cathode) for (int k = 0; k < kNotes; ++k) endCathode(i, k);
             if (type_[i] == core::unit::Sampler) sampler_[i].stopAll();
+            else if (type_[i] != kTypeUnset) for (int k = 0; k < kNotes; ++k) endCathode(i, k);   // CATHODE or an engine row: its notes end (tails ring out)
             if (previewPart_ == i) endPreview();
             type_[i] = kind;
         }
@@ -405,10 +405,20 @@ void Instrument::syncParts() {
                 governor_.holdFor((int)(rel * sr_ / 32.0f) + 1);
             }
         }
-#if DBOY_OLD_ENGINE
-        else if (tables_->bankGen != tablesSeen_) cathode_[i].unbindTables();   // a sampler part's CATHODE tails must not hold a bank that is let go
+#if DBOY_LEAN
+        else if (lean_ && kind != core::unit::Sampler) {   // an engine row (DRUM, METAL, FM, MODAL, STRING...): its lane plays it through the C3 host
+            if (const engines::EngineDesc* row = audio::rowOf(kind)) {
+                if ((moved >> i) & 1) ++laneGen_[i];
+                lanes_->bind(i, row, res_.eff(i).params, nullptr, voices < 1 ? 1 : voices, laneGen_[i]);
+            } else lanes_->bind(i, kind, nullptr, nullptr, 1, laneGen_[i]);   // an id this build lacks: silent
+            // (no shed yet: an engine's rungs are its own, not cost::Action bits; its governor row arrives with the ten-lane governor)
+        }
 #endif
-        partGain_[i] = snd::level01(*pj_, i) * (pages[PG_GLOB][0] / 127.0f);
+#if DBOY_OLD_ENGINE
+        if (kind != core::unit::Cathode && tables_->bankGen != tablesSeen_) cathode_[i].unbindTables();   // a sampler part's CATHODE tails must not hold a bank that is let go
+#endif
+        // the sound's level (COLOUR LEVEL), and CATHODE's own GLOBAL MASTER (another engine's value at that index is its own)
+        partGain_[i] = snd::level01(*pj_, i) * (kind == core::unit::Cathode ? pages[PG_GLOB][0] / 127.0f : 1.0f);
     }
     tablesSeen_ = tables_->bankGen;
 }
@@ -877,12 +887,12 @@ void Instrument::startCathode(const Ev& e) {
         endCathode(p, oldest);
     }
     float vel = e.vel;
-    if (n.preview) vel *= snd::synthPages(*pj_, p)[PG_GLOB][5] / 100.0f;   // GLOBAL PREVIEW: the preview's level (100 = as played)
+    if (n.preview && snd::kind(*pj_, p) == core::unit::Cathode) vel *= snd::synthPages(*pj_, p)[PG_GLOB][5] / 100.0f;   // GLOBAL PREVIEW: the preview's level (100 = as played)
 #if DBOY_LEAN
     if (lean_) {   // the C3 lane: the note carries its own values (p-locks over eff, a preview's preset) or plays the lane's patch
         const uint32_t c0 = cyclesFn_ ? cyclesFn_() : 0;
         const int16_t* values = nullptr;
-        if (n.preview) values = &previewPatch_.p[0][0];
+        if (n.preview && snd::kind(*pj_, p) == core::unit::Cathode) values = &previewPatch_.p[0][0];
         else if (e.nLocks) { res_.resolve(p, e.locks, e.nLocks, locked_); values = locked_.params; }
         core::NoteEvent ev{};
         const float v01 = vel > 1 ? 1.0f : vel;
