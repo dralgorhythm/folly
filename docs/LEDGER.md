@@ -75,9 +75,13 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | world.fireflies | 4710 | Fireflies, Flams preset, 8 flies: one tick (a tick falls in at most one block) |
 | world.transport | 112 | Transport (world zero, plain steps), ENERGY 64: one tick |
 | world.aftershock | 352 | Aftershock, Seismic preset, a shock every beat (all rolls live): one tick |
+| world.sandpile | 251 | Sandpile, Scree preset (7 x 7, scattered, a release every 2 bars): one tick, the mean |
+| world.sandpile.release | 10725 | Sandpile's worst tick: the release plan (a 120-cell avalanche counted on a copy) and its first hit, plus restoring the slot (once a phrase) |
 | engine.metal | 5336 | Metal engine, CYMBAL (the 808 cluster, both bands, high-pass), one lane re-struck every 8 blocks |
 | resolver.idle | 1281 | Resolver (S12): one block's recompose, seven sounds, nothing moved (the check it replaced, a memcmp per part, was 2,571) |
 | resolver.note | 1996 | Resolver: a recompose with one knob moved, then a note's eight locks resolved over eff |
+| engine.fm | 3300 | FM engine, BELL (one carrier + modulator pair), one lane re-struck every 8 blocks |
+| engine.fm.chord | 9870 | FM engine, CHORD (MIN7: four pairs in one voice), as above |
 | engine.modal | 6773 | Modal engine, TOM (twelve membrane modes, the bend always moving), one lane re-struck every 8 blocks |
 
 ## CI cost
@@ -100,6 +104,7 @@ Voice units (1 u = one plain lean voice, 249 cycles/sample at 550 MHz on the boa
 | Drum engine (S10, #196) | 0.62 to 0.91 u per voice (kick 0.62, tom 0.69, clap 0.79, snare 0.91); `cost()` 0.78 to 1.06 as an upper bound | host estimate, no board ratio yet | callgrind Ir per voice-sample against `lean_bench -1`, `bench/engine_cost.cpp` |
 | COLOUR stage (S10, #196) | 0 neutral; filter 0.44, drive 0.15, bits 0.11, rate 0.13; filter + env + drive about 0.5 u per busy lane (ten busy lanes is up to about 5 to 6 u) | host estimate, no board ratio yet | host ns against the lean voice, `bench/engine_cost.cpp` |
 | Metal engine (S11, #132) | 0.55 to 0.88 u per voice on the host (cowbell 0.55, cymbal 0.84, closed hat 0.87, bell 0.88); about 1.0 u by M7 instructions, a QEMU estimate until K3 (`engine.metal` 5,336 per block against `lean.voice1` 5,295); `cost()` 0.70 to 1.06 as an upper bound | host and QEMU estimates, no board ratio yet | callgrind Ir of `render` per voice-sample against `lean_bench -1` (145 Ir = 1 u), `bench/engine_cost.cpp`; Kernels row above |
+| FM engine (N03, #152) | 0.62 u a note (BELL, BASS, PLUCK: one pair); 1.85 u for a four-note chord in one voice, about 1.25 u after shed rung 0 (one shared modulator); host callgrind 0.65 / 1.96 / 1.32 u | QEMU estimate (`engine.fm` 3,294 and `engine.fm.chord` 9,870 per block against `lean.voice1` 5,328, local arm-none-eabi-gcc 13.2), no board ratio yet | Kernels rows above; `cost()` fitted to them; `bench/engine_cost.cpp` |
 | Modal engine (N04, #153) | 0.27 to 1.13 u per voice on the host (wood 0.27, marimba 0.37, conga 0.73, bell 0.98, tom 1.13); about 1.33 u by M7 instructions in the worst case (`engine.modal` re-strikes every 8 blocks, so the bend and the noise burst never stop; 6,773 per block against `lean.voice1` 5,086), a QEMU estimate until K3; `cost()` 0.48 to 1.15 as an upper bound | host and QEMU estimates, no board ratio yet | callgrind Ir of `render` per voice-sample re-struck every 16th at 140 BPM, against `lean_bench -1` (145 Ir = 1 u), `bench/engine_cost.cpp`; Kernels row above |
 
 ## Effects section (P09, #212)

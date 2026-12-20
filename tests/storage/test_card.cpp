@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include <new>
+#include <string>
 #include <vector>
 
 #include "FatAudit.h"
@@ -1050,6 +1051,94 @@ static void testPresetsOverMidi() {
     CHECK(memcmp(before.data(), sd::image(), before.size()) == 0);
 }
 
+// World backdrops (V01): read at boot from CATHODE/BD/bdNNNNN.nbd into memory, in ascending id order, the bad ones skipped, nothing written,
+// at most cap::kBackdrops. Blocks of backdrop size taken from the heap are counted (the board's SDRAM never gives one back).
+static long gBigBlocks = 0;
+void* operator new[](size_t n) {
+    if (n >= gfx::kBackdropHeader + 1000 && n <= gfx::kBackdropFileMax) ++gBigBlocks;
+    void* p = malloc(n ? n : 1);
+    if (!p) throw std::bad_alloc();
+    return p;
+}
+void operator delete[](void* p) noexcept { free(p); }
+void operator delete[](void* p, size_t) noexcept { free(p); }
+
+static std::vector<uint8_t> backdropFile(const char* world) {
+    std::vector<uint8_t> v;
+    if (FILE* f = fopen((std::string(DBOY_BACKDROP_DIR) + "/" + world + ".nbd").c_str(), "rb")) {
+        uint8_t b[4096];
+        size_t n;
+        while ((n = fread(b, 1, sizeof b, f)) > 0) v.insert(v.end(), b, b + n);
+        fclose(f);
+    }
+    return v;
+}
+
+static void putFile(const char* path, const std::vector<uint8_t>& d) {
+    static FIL f;
+    UINT n;
+    CHECK(f_open(&f, path, FA_CREATE_ALWAYS | FA_WRITE) == FR_OK);
+    CHECK(f_write(&f, d.data(), (UINT)d.size(), &n) == FR_OK && n == d.size());
+    CHECK(f_close(&f) == FR_OK);
+}
+
+static void testBackdrops() {
+    const std::vector<uint8_t> ff = backdropFile("fireflies"), sand = backdropFile("sandpile");
+    CHECK(!ff.empty() && !sand.empty());
+    gfx::Backdrop want;
+    CHECK(gfx::Backdrop::parse(ff.data(), ff.size(), want));
+    std::vector<uint8_t> bad = sand;
+    bad.back() = 0xFF;   // Sandpile uses 15 colours: index 15 names none, which only the whole-file check finds
+    baseCard();
+    static FATFS fs;
+    CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
+    CHECK(f_mkdir("CATHODE/BD") == FR_OK);
+    putFile("CATHODE/BD/bd00011.nbd", ff);
+    putFile("CATHODE/BD/BD00014.NBD", sand);
+    for (int i = 0; i < 5; ++i) {   // five that pass the header check and fail the whole file: one block between them
+        char p[32];
+        snprintf(p, sizeof p, "CATHODE/BD/bd%05d.nbd", 20 + i);
+        putFile(p, bad);
+    }
+    putFile("CATHODE/BD/bd00030.nbd", std::vector<uint8_t>(ff.begin(), ff.begin() + 5000));   // cut short
+    putFile("CATHODE/BD/bd00000.nbd", ff);   // kNoUnit names no world
+    putFile("CATHODE/BD/bd70000.nbd", ff);   // past a 16-bit id
+    putFile("CATHODE/BD/bd011.nbd", ff);     // the old three-digit name
+    putFile("CATHODE/BD/notes.txt", ff);
+    f_mount(nullptr, SDPath, 0);
+    std::vector<uint8_t> before(sd::image(), sd::image() + (size_t)sd::sectors() * 512);
+    CHECK(boot());
+    sd::resetCounts();
+    gfx::BackdropShelf shelf;
+    gBigBlocks = 0;
+    CHECK(board::card.loadBackdrops(shelf) == 2);
+    CHECK(shelf.skipped == 6);
+    CHECK(gBigBlocks == 3);   // the two on the shelf, and one for all five damaged files
+    CHECK(shelf.world[0] == core::unit::Fireflies && shelf.world[1] == core::unit::Aftershock);
+    const gfx::Backdrop* a = shelf.find(core::unit::Fireflies);
+    CHECK(a && a->hash == want.hash && a->art == 3 && memcmp(a->px, ff.data() + gfx::kBackdropHeader, ff.size() - gfx::kBackdropHeader) == 0);
+    CHECK(!shelf.find(20) && !shelf.find(30) && !shelf.find(core::kNoUnit));
+    CHECK(shelf.bytes() == ff.size() + sand.size());
+    CHECK(sd::stats.sectorsWritten == 0);
+    CHECK(memcmp(before.data(), sd::image(), before.size()) == 0);
+    // more than the shelf holds, written highest id first: the lowest ids load, whatever the directory's order
+    baseCard();
+    CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
+    CHECK(f_mkdir("CATHODE/BD") == FR_OK);
+    for (int i = cap::kBackdrops + 2; i >= 0; --i) {
+        char p[32];
+        snprintf(p, sizeof p, "CATHODE/BD/bd%05d.nbd", 100 + i);
+        putFile(p, ff);
+    }
+    f_mount(nullptr, SDPath, 0);
+    CHECK(boot());
+    CHECK(board::card.loadBackdrops(shelf) == cap::kBackdrops);
+    CHECK(shelf.skipped == 3);
+    for (int i = 0; i < cap::kBackdrops; ++i) CHECK(shelf.world[i] == 100 + i);
+    printf("  card: backdrops loaded at boot in id order (%zu bytes for 2), damaged and extra ones skipped and counted, nothing written\n",
+           ff.size() + sand.size());
+}
+
 void testCard() {
     lib = new SampleLib;
     pj = new Project;
@@ -1070,4 +1159,5 @@ void testCard() {
     testDeleteCuts();
     testDeleteDamaged();
     testExport();
+    testBackdrops();
 }

@@ -43,8 +43,14 @@ void Canvas::begin(uint32_t background) {
     len_ = 0;
     overflow_ = false;
     bg_ = rgb565(background);
+    bd_ = nullptr;
     clipDepth_ = 0;
     clips_[0][0] = 0; clips_[0][1] = 0; clips_[0][2] = kWidth; clips_[0][3] = kHeight;
+}
+
+void Canvas::begin(const Backdrop& backdrop) {
+    begin(0);
+    bd_ = &backdrop;
 }
 
 void* Canvas::alloc(size_t n) {
@@ -255,8 +261,11 @@ void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
     x0 = imax(0, x0);
     x1 = imin(kWidth, x1);
     if (x0 >= x1) return;
-    for (int r = 0; r < rows; ++r)
-        for (int x = x0; x < x1; ++x) strip[r * kWidth + x] = bg_;
+    if (bd_)
+        for (int r = 0; r < rows; ++r) bd_->fillRow(strip + r * kWidth, y0 + r, x0, x1);
+    else
+        for (int r = 0; r < rows; ++r)
+            for (int x = x0; x < x1; ++x) strip[r * kWidth + x] = bg_;
     // the column range is one more clip, under every clip the list sets (kx0: the list's own left edge, where a stroke's row walk starts)
     int cx0 = x0, cy0 = 0, cx1 = x1, cy1 = kHeight, kx0 = 0;
     size_t pos = 0;
@@ -413,7 +422,7 @@ static inline uint32_t fold(uint32_t sig, uint32_t h) {
 
 void Canvas::signatures(uint32_t* sig, int tileW, int tileH, int tilesX, int tilesY) const {
     const int n = tilesX * tilesY;
-    const uint32_t seed = fold(0x811C9DC5u, bg_);
+    const uint32_t seed = bd_ ? fold(fold(0x811C9DC5u, bg_), bd_->hash) : fold(0x811C9DC5u, bg_);   // a backdrop: its picture, by hash
     for (int i = 0; i < n; ++i) sig[i] = seed;
     const int w = imin(kWidth, tilesX * tileW), hgt = imin(kHeight, tilesY * tileH);
     int cx0 = 0, cy0 = 0, cx1 = w, cy1 = hgt;

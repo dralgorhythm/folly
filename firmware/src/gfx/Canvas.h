@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "gfx/Backdrop.h"
 #include "gfx/Font.h"
 
 // A frame is recorded as a display list, then rasterised strip by strip into a small RGB565 buffer. The board pushes each strip's
@@ -32,6 +33,9 @@ class Canvas {
     Canvas(uint8_t* arena, size_t size);
 
     void begin(uint32_t background);   // a new frame
+    // A new frame over a backdrop, which must stay as it is until the frame is out. Its tiles' signatures carry the backdrop's hash, so an
+    // unchanged backdrop costs no tiles and a new one changes them all.
+    void begin(const Backdrop& backdrop);
     // ---- recording
     void fill(int x, int y, int w, int h, uint32_t c, int alpha = 255, int radius = 0);
     void stroke(int x, int y, int w, int h, int width, uint32_t c, bool dashed = false, int alpha = 255, int radius = 0);
@@ -86,6 +90,7 @@ class Canvas {
     size_t cap_, len_ = 0;
     bool overflow_ = false;
     uint16_t bg_ = 0;
+    const Backdrop* bd_ = nullptr;   // drawn instead of bg_ when set
     int16_t clips_[8][4];
     int clipDepth_ = 0;
 };
