@@ -236,14 +236,14 @@ const KEYBOARD_HELP = "<b>Keyboard</b>: <kbd>1</kbd>..<kbd>0</kbd> layer keys, <
 // (wb_tracker_note), so this is only a faster way of pressing them. C is the C of the lane's root; a sampler lane's is its pitch 0.
 const TRACKER_PIANO = { a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, j: 11, k: 12 };
 let plateNow = null, pianoOctave = 0;
-const plateState = (a) => { plateNow = a; };
-const inTracker = () => plateNow && plateNow[0] === 1 && plateNow[43] === 2;
+const plateState = (a) => { plateNow = readState(a); };   // (web-state.js, loaded before this: the values by name)
+const inTracker = () => plateNow && plateNow.mode === MODE.Step && plateNow.stepView === 2;
 const isPianoKey = (letter) => letter === "z" || letter === "x" || TRACKER_PIANO[letter] !== undefined;
 function trackerPiano(letter, byName, h) {
   const say = (t) => { document.getElementById("panelHint").textContent = t; };
   if (letter === "z" || letter === "x") { pianoOctave = Math.max(-2, Math.min(2, pianoOctave + (letter === "x" ? 1 : -1))); say("piano octave " + (pianoOctave > 0 ? "+" : "") + pianoOctave); return; }
   const n = TRACKER_PIANO[letter];
-  const root = plateNow[68], smp = plateNow[69] === 1;
+  const root = plateNow.root, smp = plateNow.laneSampler === 1;
   const offset = (smp ? 0 : Math.floor(root / 12) * 12 - root) + n + 12 * pianoOctave;
   if (Math.abs(offset) > 24) { say("that note is more than two octaves from the lane's root: Z and X move the piano"); return; }
   h.send({ cmd: "trackerNote", offset });
