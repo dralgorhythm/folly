@@ -39,6 +39,7 @@ constexpr int kPresetNameMax = 20;
 constexpr int kPresetFileMax = 31;         // the file name, with its .PRS
 constexpr int kPresetVoicesMax = 5;        // a sound's voices a preset may ask for: 1..5
 constexpr int kPresetSends = 3;            // DELAY, REVERB, CHORUS
+constexpr int kPresetBanks = 2;            // CATHODE's oscillators that can play a wavetable bank: OSC 1, OSC 2
 constexpr const char* kPresetDir = "CATHODE/PRESETS";
 constexpr const char* kPresetIndexName = "INDEX.PIX";
 
@@ -47,7 +48,7 @@ struct PresetInfo {
     uint16_t id;
     UnitId engine;
     uint8_t role, voices;                  // role: app::Role
-    uint8_t bank[2];                       // CATHODE: the wavetable bank OSC 1 / OSC 2 plays (catalogue number), 255 none
+    uint8_t bank[kPresetBanks];            // CATHODE: the wavetable bank OSC 1 / OSC 2 plays (catalogue number), 255 none
     char name[kPresetNameMax + 2];
     char file[kPresetFileMax + 1];
 };
@@ -139,7 +140,7 @@ inline bool presetIdOk(int id) { return id >= kPresetIdMin && id <= kPresetIdMax
 inline bool presetRoleOk(int role) { return role == (int)Role::None || isSoundRole((uint8_t)role); }
 
 // The fields every file and index entry shares, checked.
-inline bool presetHeadOk(int id, UnitId engine, int role, int voices, const uint8_t bank[2], const char* name) {
+inline bool presetHeadOk(int id, UnitId engine, int role, int voices, const uint8_t bank[kPresetBanks], const char* name) {
     int n = 0;
     return presetIdOk(id) && presetDefs(engine, n) && presetRoleOk(role) && voices >= 1 && voices <= kPresetVoicesMax &&
            (bank[0] == 255 || bank[0] < kWaveBanks) && (bank[1] == 255 || bank[1] < kWaveBanks) && presetNameOk(name, kPresetNameMax + 2);
@@ -147,7 +148,7 @@ inline bool presetHeadOk(int id, UnitId engine, int role, int voices, const uint
 
 // CATHODE's banks from its WAVE values (WAVE = 4 + the bank); 255 for an oscillator on a basic wave, and for every other engine.
 inline void presetBanksOf(PresetRecord& r) {
-    for (int b = 0; b < 2; ++b) {
+    for (int b = 0; b < kPresetBanks; ++b) {
         r.bank[b] = 255;
         if (r.engine != core::unit::Cathode) continue;
         const int w = r.v[(b == 0 ? PG_OSC1 : PG_OSC2) * kParamsPerPage];
@@ -194,7 +195,7 @@ inline PresetParse parsePresetV1(const uint8_t* d, size_t n, PresetRecord& out) 
     const int cat = d[8];
     r.role = (uint8_t)roleOfPresetCat(cat);
     r.voices = d[9];
-    const uint8_t bank[2] = {d[10], d[11]};
+    const uint8_t bank[kPresetBanks] = {d[10], d[11]};
     memcpy(r.name, d + 12, kPresetNameMax + 2);
     if (cat < 1 || cat >= kPresetCatCount || !presetHeadOk(r.id, r.engine, r.role, r.voices, bank, r.name)) return PresetParse::Field;
     if (d[34] != 0 || d[35] != 0) return PresetParse::Field;   // the name field is 24 bytes: the last two are zero
@@ -207,7 +208,7 @@ inline PresetParse parsePresetV1(const uint8_t* d, size_t n, PresetRecord& out) 
         v = v < pd.min ? pd.min : v > hi ? hi : v;
         pg[page][k] = (int16_t)v;
     }
-    for (int b = 0; b < 2; ++b)   // an oscillator on a bank: WAVE = 4 + the bank (a missing file plays the nearest basic wave: the part still sounds)
+    for (int b = 0; b < kPresetBanks; ++b)   // an oscillator on a bank: WAVE = 4 + the bank (a missing file plays the nearest basic wave: the part still sounds)
         if (bank[b] != 255) pg[b == 0 ? PG_OSC1 : PG_OSC2][0] = (int16_t)(kBasicWaves + bank[b]);
     migratePages(pg);
     memcpy(r.v, pg, sizeof(pg));
@@ -239,7 +240,7 @@ inline PresetParse parsePresetV2(const uint8_t* d, size_t n, PresetRecord& out) 
     r.voices = d[11];
     const int nv = d[12], nc = d[13];
     memcpy(r.name, d + kPresetOffName, kPresetNameMax + 2);
-    const uint8_t none[2] = {255, 255};
+    const uint8_t none[kPresetBanks] = {255, 255};
     if (!presetHeadOk(r.id, r.engine, r.role, r.voices, none, r.name)) return PresetParse::Field;
     if (d[kPresetOffName + kPresetNameMax + 2] != 0 || d[kPresetOffName + kPresetNameMax + 3] != 0) return PresetParse::Field;
     int count = 0, colours = 0;
