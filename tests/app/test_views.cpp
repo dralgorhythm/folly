@@ -10,8 +10,11 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "ScreenStates.h"
+#include "engines/Registry.h"
 
 static int checks = 0, fails = 0;
 static void ok(bool c, const std::string& what) {
@@ -31,6 +34,21 @@ static const char* capOf(Key k) {
     }
 }
 
+// the kinds of lane the faces are built for: today's two (CATHODE, the sampler), then every engine row in the registry
+static std::vector<std::pair<UnitId, std::string>> engineKinds() {
+    std::vector<std::pair<UnitId, std::string>> k = {{core::unit::Cathode, "CATHODE"}, {core::unit::Sampler, "SAMPLER"}};
+    for (int i = 0; i < engines::count(); ++i) k.push_back({engines::at(i)->id, engines::at(i)->name});
+    return k;
+}
+
+static std::string facesText(Place p, UnitId e) {
+    std::string f;
+    for (int k = 0, n = facesOf(p, e); k < n; ++k) f += (k ? ", " : "") + std::string(faceOf(p, e, k).name);
+    return f;
+}
+
+static bool soundPlace(Place p) { return p == Place::Excite || p == Place::Body || p == Place::Colour; }
+
 static std::string screensDoc() {
     std::ostringstream o;
     o << "# Screens\n\n"
@@ -38,22 +56,31 @@ static std::string screensDoc() {
          "Do not edit by hand. The rule (design section 11): one key opens one page, the key again goes home, the arrows move a page's faces.\n\n"
          "| Key (printed cap) | Page | Faces, synth lane | Faces, sampler lane | Face one is played | Built |\n"
          "|---|---|---|---|---|---|\n";
-    int screens = 0, deepest = 1;
+    const auto kinds = engineKinds();
+    std::set<std::string> screens;   // a screen is a place's face by name: the same face on two engines is one screen
+    int deepest = 1;
     for (int i = 0; i < kViewCount; ++i) {
         const ViewRow& v = kViews[i];
-        std::string f[2];
-        for (int s = 0; s < 2; ++s) {
-            const int n = facesOf(v.place, s == 1);
-            if (v.built) screens += n > 1 ? n : 1;
-            if (v.built && n > deepest) deepest = n;
-            for (int k = 0; k < n; ++k) f[s] += (k ? ", " : "") + std::string(faceOf(v.place, s == 1, k).name);
+        for (const auto& e : kinds) {
+            const int n = facesOf(v.place, e.first);
+            if (!v.built) continue;
+            if (n > deepest) deepest = n;
+            for (int k = 0; k < n; ++k) screens.insert(std::string(v.name) + "/" + faceOf(v.place, e.first, k).name);
         }
-        if (f[0] == f[1] && v.built) screens -= facesOf(v.place, true) > 1 ? facesOf(v.place, true) : 1;   // (one page for both engines counts once)
-        o << "| " << capOf(v.key) << " | " << v.name << " | " << f[0] << " | " << f[1] << " | " << (v.performs ? "yes" : "no") << " | "
+        const bool snd = soundPlace(v.place);
+        o << "| " << capOf(v.key) << " | " << v.name << " | " << (snd ? "by engine, below" : facesText(v.place, core::unit::Cathode)) << " | "
+          << (snd ? "by engine, below" : facesText(v.place, core::unit::Sampler)) << " | " << (v.performs ? "yes" : "no") << " | "
           << (v.built ? "yes" : "not yet") << " |\n";
     }
     o << "\nHeld keys, not pages: SHIFT, FILL, the left block's TEMP (printed STEP) and HAND (the unmarked key), not built yet. SONG is UNDO.\n"
-         "\nScreens: " << screens << ". Deepest key: " << deepest << " faces (soft ceiling " << kFacesPerKey << ").\n";
+         "\n## The sound pages, by engine\n\n"
+         "Built from each engine's C3 row (`EngineDesc::pages`, U02 #157): COLOUR opens on the host's shared page on every lane, then the row's\n"
+         "own pages of that key in list order, then COLOUR+ where the ceiling leaves room. CATHODE's faces are today's pages one for one; the\n"
+         "sampler has no row yet, so its faces are a table in Views.cpp.\n\n"
+         "| Engine | EXCITE | BODY | COLOUR |\n|---|---|---|---|\n";
+    for (const auto& e : kinds)
+        o << "| " << e.second << " | " << facesText(Place::Excite, e.first) << " | " << facesText(Place::Body, e.first) << " | " << facesText(Place::Colour, e.first) << " |\n";
+    o << "\nScreens: " << screens.size() << ". Deepest key: " << deepest << " faces (soft ceiling " << kFacesPerKey << ").\n";
     return o.str();
 }
 
@@ -66,25 +93,35 @@ int main() {
         ok((int)v.place == i, std::string(v.name) + " sits at its Place");
         ok(keys.insert((int)v.key).second, std::string(v.name) + ": its key opens no other page");
         ok(viewOfKey(v.key) == &v, std::string(v.name) + " is what its key opens");
-        for (int s = 0; s < 2; ++s)
-            if (facesOf(v.place, s == 1) > kFacesPerKey) printf("REPORT %s has %d faces, over the soft ceiling of %d: it needs a manifest reason\n", v.name, facesOf(v.place, s == 1), kFacesPerKey);
+        for (const auto& e : engineKinds())
+            if (facesOf(v.place, e.first) > kFacesPerKey) printf("REPORT %s on %s has %d faces, over the soft ceiling of %d: it needs a manifest reason\n", v.name, e.second.c_str(), facesOf(v.place, e.first), kFacesPerKey);
     }
     for (Key k : {Key::Shift, Key::Fill, Key::StepK, Key::Spare, Key::SongK, Key::Play, Key::Stop, Key::Ok})
         ok(viewOfKey(k) == nullptr, std::string("a held or acting key is no page: ") + std::to_string((int)k));
     // every sound face is a page of its engine, and one place holds it
-    for (int s = 0; s < 2; ++s)
+    // and COLOUR opens on the host's shared page on every lane (design L7, T12a: the same eight knobs everywhere)
+    for (const auto& e : engineKinds()) {
         for (Place p : {Place::Excite, Place::Body, Place::Colour})
-            for (int f = 0; f < facesOf(p, s == 1); ++f) ok(placeOfSoundPage(faceOf(p, s == 1, f).page, s == 1) == p, std::string(faceOf(p, s == 1, f).name) + " belongs to its place");
+            for (int f = 0; f < facesOf(p, e.first); ++f) {
+                const Face fc = faceOf(p, e.first, f);
+                ok(placeOfSoundPage(fc.page, e.first) == p && (!isDescFace(fc.page) || placeOfAnyPage(fc.page) == p), e.second + " " + fc.name + " belongs to its place");
+            }
+        ok(faceOf(Place::Colour, e.first, 0).page == kFaceColour, e.second + ": COLOUR opens on the shared COLOUR page");
+    }
 
-    // through a real Ui, on a synth lane and a sampler lane: the key opens its page on face one, the arrows walk the faces and come round,
-    // the key again goes home; a page not built yet says so and leaves the screen alone
-    for (int lane : {0, 7}) {
+    // through a real Ui, on a synth lane, a sampler lane and a lane of every engine row: the key opens its page on face one, the arrows walk
+    // the faces and come round, the key again goes home; a page not built yet says so and leaves the screen alone
+    std::vector<std::pair<int, UnitId>> lanes = {{0, core::unit::Cathode}, {7, core::unit::Sampler}};
+    for (int i = 0; i < engines::count(); ++i) lanes.push_back({2, engines::at(i)->id});
+    for (const auto& le : lanes) {
+        const int lane = le.first;
         for (int i = 0; i < kViewCount; ++i) {
             const ViewRow& v = kViews[i];
             if (v.place == Place::Home || v.place == Place::Rec) continue;   // (HOME is where the walk starts; REC is the recorder's own key)
             Rig r;
+            if (r.sound(lane).engine != le.second) makeSound(r.sound(lane), le.second, engines::paramsOf);
             r.ui->layerDown(lane); r.ui->layerUp(lane);
-            const std::string at = std::string(v.name) + " on lane " + std::to_string(lane + 1);
+            const std::string at = std::string(v.name) + " on lane " + std::to_string(lane + 1) + " (engine " + std::to_string(le.second) + ")";
             r.key(v.key);
             if (!v.built) { ok(r.ui->mode() == Mode::Play && r.ui->toast(), at + ": not built, says so, stays home"); continue; }
             ok(r.ui->place() == v.place && r.ui->face() == 0, at + ": the key opens it on face one");

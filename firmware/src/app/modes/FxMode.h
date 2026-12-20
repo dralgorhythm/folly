@@ -24,12 +24,10 @@ class FxMode final : public ModeController {
     bool key(Key k) override;
 
     int view() const { return view_; }   // FxView
-    void fix();                          // a lock on the FX screen is for its lane's part and the two views that can hold one (Panel::settle)
     void entered();                      // the FX key from another mode: the lock's part and views, and the toast that names the view
 
    private:
     void announce();
-    void lockView();
     bool sendUsedElsewhere(int e) const;
     int lockKey(int arg) const;   // the knob's key in the Ground's lock pool (-1: it does not lock)
     void reset();
