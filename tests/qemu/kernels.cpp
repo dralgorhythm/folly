@@ -2,12 +2,16 @@
 // instruction). Built with the firmware's own compile flags and linked against the firmware build's own object files
 // (tools/qemu_kernels.py), so a change that slows a kernel on the M7 shows here even when the host gets faster.
 //
-// A kernel is a row of kKernels: a name, a prepare (boot-time setup, not counted) and one audio block of I2S_BLOCK_SIZE frames. Add a
+// A kernel is a row of kKernels: a name, a prepare (boot-time setup, not counted) and one audio block of I2S_BLOCK_SIZE frames (the mean
+// of the run, or its worst block where the row says so). Add a
 // row when a new kernel lands (worlds, engines); the slice report and the +3% ratchet (docs/LEDGER.md "Kernels") pick it up.
 // Every engine and world in the registries is listed at the end; --check fails while one has no row.
 #include <stdint.h>
 #include <stdio.h>
 
+#include "app/Model.h"
+#include "app/Sequencer.h"
+#include "app/Transport.h"
 #include "audio/Resolver.h"
 #include "engines/Cathode.h"
 #include "engines/Colour.h"
@@ -213,10 +217,37 @@ void cathodePrepare() {
     lane.prepare(engines::cathode::kDesc, s.params);
 }
 
+// The sequencer's step block (K2: the instrument's dearest block, and its mean hid it): Sequencer::process on the board's stress scene
+// (app::makeStressProject: ten lanes, each a note on every 16th, half the steps locked), with a sink that does nothing, so it is the
+// sequencer's own work. seq.step is the worst block of the run (a step's ten notes read, placed and queued, the last step's ten ended);
+// seq.block is the mean, the cost of a block where nothing falls due.
+struct NullSink : app::NoteSink {
+    int32_t n = 0;
+    int32_t noteOn(const app::NoteStart&, int) override { return n++ & 0xFFFF; }
+    void noteOff(int, int32_t, int) override {}
+};
+NullSink seqSink;
+app::Transport seqTransport;
+app::Sequencer* seq = nullptr;
+void seqPrepare() {
+    static app::Project pj __attribute__((section(".sdram")));   // (as the board holds it)
+    static app::Sequencer s(pj, seqTransport, seqSink);
+    app::makeStressProject(pj);
+    seq = &s;
+    seq->setSampleRate(kRate);
+    seqTransport.playing = 0;
+    seq->process(kBlock, 0);   // (a STOP between the two rows)
+    seqTransport.playing = 1;
+    seqTransport.playGen = seqTransport.playGen + 1;
+}
+constexpr int kSeqRuns = 1024;   // blocks counted: six steps at 140 BPM
+
 struct Kernel {
     const char* name;
     void (*prepare)();
     void (*block)();
+    int runs = kRuns;      // blocks counted
+    bool worst = false;    // the row is the run's worst block, not its mean (a cost that falls in one block in many)
 };
 
 const Kernel kKernels[] = {
@@ -254,6 +285,8 @@ const Kernel kKernels[] = {
     {"world.sandpile", [] { worldPrepare(&worlds::sandpile::kDesc, worlds::sandpile::kPreset[worlds::sandpile::kScree].knobs); },
      [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
     {"world.sandpile.release", sandpilePrepare, sandpileRelease},
+    {"seq.block", seqPrepare, [] { seq->process(kBlock, 0); }, kSeqRuns},
+    {"seq.step", seqPrepare, [] { seq->process(kBlock, 0); }, kSeqRuns, true},
     {"engine.metal", [] { lane.prepare(engines::metal::kDesc, engines::metal::findPreset("CYMBAL")->v); }, [] { lane.block(); }},
     {"engine.fm", [] { lane.prepare(engines::fm::kDesc, engines::fm::findPreset("BELL")->v); }, [] { lane.block(); }},
     {"engine.fm.chord", [] { lane.prepare(engines::fm::kDesc, engines::fm::findPreset("CHORD")->v); }, [] { lane.block(); }},
@@ -279,14 +312,17 @@ int main() {
     for (const Kernel& k : kKernels) {
         k.prepare();
         uint64_t ticks = 0;
-        for (int b = 0; b < kWarm + kRuns; ++b) {
+        uint32_t most = 0;
+        for (int b = 0; b < kWarm + k.runs; ++b) {
             for (int i = 0; i < kBlock; ++i) { inL[i] = next(); inR[i] = next(); outL[i] = inL[i]; outR[i] = inR[i]; }
             const uint32_t t0 = kSystCvr;
             k.block();
             const uint32_t t1 = kSystCvr;
-            if (b >= kWarm) ticks += (t0 - t1) & 0xFFFFFF;
+            const uint32_t took = (t0 - t1) & 0xFFFFFF;
+            if (b >= kWarm) { ticks += took; if (took > most) most = took; }
         }
-        printf("kernel %s %llu\n", k.name, (unsigned long long)(ticks * 40 / kRuns));   // virtual ns per block: instructions << shift
+        // virtual ns per block: instructions << shift
+        printf("kernel %s %llu\n", k.name, (unsigned long long)(k.worst ? (uint64_t)most * 40 : ticks * 40 / (uint64_t)k.runs));
     }
     // every registered unit, so qemu_kernels.py --check fails while one has no Kernels row (engine.<name>* / world.<name>)
     for (int i = 0; i < engines::count(); ++i) printf("unit engine %s\n", engines::at(i)->name);

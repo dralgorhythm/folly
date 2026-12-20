@@ -60,7 +60,7 @@ one needs a line in [CHANGE_MANIFEST.md](CHANGE_MANIFEST.md).
 
 Instructions per audio block (`I2S_BLOCK_SIZE` frames) per kernel on the Cortex-M7 as QEMU runs it
 (`tools/qemu_kernels.py`: mps2-an500, `-icount`, the firmware's own objects and flags). Deterministic, so gated exactly:
-**more than +3% over a row fails** (audit-plan §1.1); any change prints. Instructions, not cycles: the board deputy's
+**more than +3% over a row fails** (audit-plan §1.1), and so does more than 3% under (lower the row in that PR: a row that lags stops gating); any change prints. Instructions, not cycles: the board deputy's
 DWT runs give the per-kernel ratio to cost units. A kernel without a row fails until its row is added, and so does an engine or world in the registries that no row measures. The rows are CI's
 numbers (the ARM job's apt toolchain on ubuntu-latest); another arm-none-eabi-gcc counts a few percent differently.
 
@@ -69,10 +69,10 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 <!-- tools/qemu_kernels.py reads the Toolchain line above and this table: kernel, instructions per block. -->
 | Kernel | Instructions per block | What runs |
 |---|---:|---|
-| fx.reverb | 26150 | FxReverb, size 0.7, 2.5 s |
-| fx.delay | 14843 | FxDelay, 375 ms, feedback 0.45 |
+| fx.reverb | 17825 | FxReverb, size 0.7, 2.5 s |
+| fx.delay | 3027 | FxDelay, 375 ms, feedback 0.45 |
 | fx.chorus | 7155 | FxChorus |
-| fx.comp | 10182 | FxComp, -18 dB, 4:1 |
+| fx.comp | 5002 | FxComp, -18 dB, 4:1 |
 | fx.amp | 24987 | FxAmp, crunch, drive 0.5 |
 | lean.voice1 | 5086 | lean::Part, the default sound, one note |
 | lean.voices5 | 25162 | lean::Part, the default sound, five notes |
@@ -92,6 +92,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | engine.fm.chord | 9870 | FM engine, CHORD (MIN7: four pairs in one voice), as above |
 | engine.modal | 6773 | Modal engine, TOM (twelve membrane modes, the bend always moving), one lane re-struck every 8 blocks |
 | engine.cathode | 5398 | CATHODE as a C3 host row (lean/LeanEngine.cpp): the default sound through compile/start/render, the lane clock moving the LFO, one lane re-struck every 8 blocks (against `lean.voice1`, the same voice held) |
+| seq.block | 324 | Sequencer alone (null sink), the stress scene (`app::makeStressProject`) playing: the mean over 1,024 blocks |
+| seq.step | 15514 | Sequencer's worst block in the same run: a step boundary where ten lanes read their step, place and queue their notes (K2's 11.3 u block; about 36,600 on v10 before the 32-bit tick maths, the slot heap and one lock search per step) |
 | engine.string | 3942 | String engine, PIPE (the tube tap, Hermite reads, the 40 ms burst run twice by the pick comb), one lane re-struck every 8 blocks, so the burst never ends |
 
 ## CI cost

@@ -51,6 +51,10 @@ them, read them, and ship. Canonical process doc: `docs/WORKFLOW.md`.
 - **Slice report.** Every PR description states its delta: memory per region, instructions
   per audio block per kernel (ARM build under QEMU `-icount`; host ns are recorded, never
   gated), screen tiles per view, `count-ok` waivers, demo score. No delta, no merge.
+- **Two-sided lines.** Kernels rows (±3%) and `ITCM hot bytes placed` (±512 B) fail when you are
+  *better* than the line too: a line that lags stops gating. Red for "under" or "rose" is not a
+  regression; lower or raise the line to the printed figure in the same PR (a tightening, no
+  manifest line).
 
 ## Golden screen gate
 
