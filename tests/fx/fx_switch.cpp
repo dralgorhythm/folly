@@ -95,7 +95,8 @@ int main() {
         for (int b = 0; b < kSettle + kAfter; ++b) {
             if (b == kSettle) rv.set(0.95f, 2.5f, 6000.0f, 20.0f, 1.0f, 0.3f, 120.0f, 1.0f);
             for (int i = 0; i < kBlock; ++i, ++n) in[i] = 0.3f * sinf(6.2831853f * 220.0f * (float)n / sr);
-            rv.process(in, in, oL, oR, kBlock);
+            for (int i = 0; i < kBlock; ++i) in[i] *= 2.0f;   // (the bus is L + R)
+            rv.process(in, oL, oR, kBlock);
             for (int i = 0; i < kBlock; ++i) {
                 const float st = fabsf(oL[i] - prev);
                 prev = oL[i];
@@ -114,8 +115,8 @@ int main() {
         bool same = true;
         for (int k = 0; k < 200; ++k) {   // count-ok: blocks rendered
             for (int i = 0; i < kBlock; ++i) in[i] = (k * kBlock + i) % 4410 == 0 ? 1.0f : 0.0f;   // count-ok: a click every 0.1 s
-            a.process(in, in, aL, aR, kBlock);
-            b.process(in, in, bL, bR, kBlock);
+            a.process(in, aL, aR, kBlock);
+            b.process(in, bL, bR, kBlock);
             for (int i = 0; i < kBlock; ++i) same = same && aL[i] == bL[i] && aR[i] == bR[i];
         }
         if (!same) { std::printf("FAIL fx_switch: %s: a SIZE set before any sound does not land at once\n", fx::kReverbModels[m].name); ++fails; }

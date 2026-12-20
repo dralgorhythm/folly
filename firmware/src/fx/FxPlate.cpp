@@ -94,13 +94,13 @@ void FxPlate::voice() {
     }
 }
 
-void FxPlate::process(const float* in, float* outL, float* outR, int n) {
-    if (shimmer_ > 0.0f) run<true>(in, outL, outR, n);
-    else run<false>(in, outL, outR, n);
+void FxPlate::process(const float* in, float* outL, float* outR, int n, float scale) {
+    if (shimmer_ > 0.0f) run<true>(in, outL, outR, n, kInGain * scale);
+    else run<false>(in, outL, outR, n, kInGain * scale);
 }
 
 template <bool kShift>
-void FxPlate::run(const float* in, float* outL, float* outR, int n) {
+void FxPlate::run(const float* in, float* outL, float* outR, int n, float inGain) {
     float* const r = ring_.data();
     const int mask = mask_;
     int wp = wp_;
@@ -120,7 +120,7 @@ void FxPlate::run(const float* in, float* outL, float* outR, int n) {
             lfoU = lfoC_ * u - lfoS_ * lfoV;
             lfoV = lfoS_ * u + lfoC_ * lfoV;
         }
-        float x = kInGain * in[s];
+        float x = inGain * in[s];
         hp += kHp * (x - hp);
         x -= hp;
         at(preHead) = x;
