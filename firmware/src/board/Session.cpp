@@ -71,11 +71,22 @@ const SessionRun kK3B[] = {
     {"demo set gov", 520, 0, SessionScene::Demo, 1, LoadNone, 60, 4000},
     {"demo set no gov", 520, 0, SessionScene::Demo, 0, LoadNone, 60, 4000},
 };
+// K4: the demo set with the worlds driving its lanes (W00), H05 pitch, DUCK and the boot-built CATHODE tables (#363); every run also
+// reports its first second apart (first_second), so worst_block and load_max are the steady state
+const SessionRun kK4[] = {
+    {"demo set gov", 520, 0, SessionScene::Demo, 1, LoadNone, 60, 4000},
+    {"demo full gov", 520, 0, SessionScene::DemoFull, 1, LoadNone, 60, 4000},
+    {"demo full no gov", 520, 0, SessionScene::DemoFull, 0, LoadNone, 60, 4000},
+    {"demo full fill", 520, 0, SessionScene::DemoFull, 1, LoadFill, 60, 4000},
+    {"full mix gov", 520, 0, SessionScene::Stress, 1, LoadNone, 60, 4000, FxFull},
+    {"stress split", 520, 0, SessionScene::Stress, 0, LoadNone, 60, 4000},
+    {"demo v0 gov", 520, 0, SessionScene::DemoV0, 1, LoadNone, 40, 4000},
+};
 struct Table { const char* id; const SessionRun* runs; int count; };
 #define DBOY_TABLE(id, t) {id, t, (int)(sizeof(t) / sizeof(t[0]))}
-const Table kTables[] = {DBOY_TABLE("K3B", kK3B), DBOY_TABLE("K3", kK3), DBOY_TABLE("K2B", kK2B), DBOY_TABLE("K2", kK2), DBOY_TABLE("K1B", kK1B), DBOY_TABLE("K1", kK1),
+const Table kTables[] = {DBOY_TABLE("K3B", kK3B), DBOY_TABLE("K4", kK4), DBOY_TABLE("K3", kK3), DBOY_TABLE("K2B", kK2B), DBOY_TABLE("K2", kK2), DBOY_TABLE("K1B", kK1B), DBOY_TABLE("K1", kK1),
                          DBOY_TABLE("K0", kK0)};   // longest id first: "K1B" starts with "K1"
-const Table* gTable = &kTables[6];
+const Table* gTable = &kTables[7];
 bool gPoweredOn = false, gAwaitPower = false;
 
 // RTC backup registers: kept across a system reset while the board has power (VBAT or not), lost at power-off

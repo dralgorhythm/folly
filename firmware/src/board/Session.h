@@ -9,7 +9,7 @@
 // nothing here runs and the build is the build.
 namespace board {
 
-enum class SessionScene : uint8_t { Boot, Stress, Demo, DemoV0 };   // Boot: factory project 0 (DEMO's pattern); Stress: design §8.1; Demo: the demo set
+enum class SessionScene : uint8_t { Boot, Stress, Demo, DemoV0, DemoFull };   // Boot: factory project 0 (DEMO's pattern); Stress: design §8.1; Demo: the demo set; DemoFull: the demo set with every lane in (K4)
                                                                   // (D02); DemoV0: the demo play-through's project
 enum SessionLoad : uint8_t { LoadNone = 0, LoadBrowse = 1, LoadTour = 2, LoadTaps = 4,   // what the runner does while it plays (taps: a person
                                                                                        // taps keys, as the screen asks; the runner presses nothing)
