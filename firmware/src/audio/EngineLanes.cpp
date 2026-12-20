@@ -67,6 +67,9 @@ void EngineLanes::compile(Lane& L) {
     if (L.colourValues) {
         colour::compile(L.colourValues, sr_, L.cp);
         if (L.shedColour) colour::shed(L.cp, L.shedColour);
+    } else {   // no COLOUR here (the instrument applies the sound's level and sends itself): a plain gain
+        L.cp = colour::Patch{};
+        L.cp.gainL = L.cp.gainR = L.gain;
     }
     L.compiled = true;
 }

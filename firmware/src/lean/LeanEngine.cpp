@@ -22,6 +22,7 @@ namespace {
 struct LaneState {
     float lfoPhase, lfoRate;   // the phase at sample tAt, and the rate it has run at since
     uint32_t tAt, order, rng, builds;
+    const audio::SharedTables* tables;   // the voices follow their banks through it (bankGen)
 };
 
 struct Patch {
@@ -76,8 +77,8 @@ cost::VoiceDesc descOf(const lean::Params& P) {
     return d;
 }
 
-void init(void* arena, const HitCtx&) {
-    if (arena) *static_cast<LaneState*>(arena) = LaneState{0.0f, 1.0f, 0u, 0u, 0x2545F491u, 0u};   // lean::Part's seed
+void init(void* arena, const HitCtx& ctx) {
+    if (arena) *static_cast<LaneState*>(arena) = LaneState{0.0f, 1.0f, 0u, 0u, 0x2545F491u, 0u, ctx.tables};   // lean::Part's seed
 }
 
 void compile(const int16_t* eff, const HitCtx& ctx, void* out) {
@@ -100,7 +101,7 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
     static uint32_t looseRng = 0x2545F491u, looseOrder = 0;   // no arena: one shared order and seed (the host always gives one)
     uint32_t& rng = p.st ? p.st->rng : looseRng;
     uint32_t& order = p.st ? p.st->order : looseOrder;
-    lean::c3::start(voice, p.P, p.gen, ev.note, (float)ev.vel / 127.0f, p.sr, ++order, rng);
+    lean::c3::start(voice, p.P, p.gen, p.st && p.st->tables ? (uint32_t)p.st->tables->bankGen : 0u, ev.note, (float)ev.vel / 127.0f, p.sr, ++order, rng);
 }
 
 void release(void* voice) { lean::c3::release(voice); }
@@ -121,7 +122,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
     const lean::Part::VoiceEnv e{p.sr, phase, rate, mod.bend, mod.wheel, mod.pressure, 1.0f};
     uint32_t still = 0;
     for (int i = 0; i < nv; ++i) {
-        lean::c3::render(voices[i], p.P, p.gen, e, l, r, n);
+        lean::c3::render(voices[i], p.P, p.gen, p.st ? p.st->tables : nullptr, e, l, r, n);
         if (lean::c3::sounding(voices[i])) still |= 1u << i;
     }
     return still;

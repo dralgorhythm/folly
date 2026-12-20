@@ -130,9 +130,10 @@ size_t voiceBytes();
 bool sounding(const void* voice);
 bool held(const void* voice);
 uint32_t gen(const void* voice);
-void start(void* voice, const Params& p, uint32_t gen, int note, float vel01, float sr, uint32_t order, uint32_t& rng);
+void start(void* voice, const Params& p, uint32_t gen, uint32_t bankGen, int note, float vel01, float sr, uint32_t order, uint32_t& rng);
 void release(void* voice);
-void render(void* voice, const Params& p, uint32_t gen, const Part::VoiceEnv& e, float* l, float* r, int n);
+// t: the shared tables (null: none to follow); a voice re-points its banks when their bankGen has moved since it last looked
+void render(void* voice, const Params& p, uint32_t gen, const audio::SharedTables* t, const Part::VoiceEnv& e, float* l, float* r, int n);
 }  // namespace c3
 
 }  // namespace lean
