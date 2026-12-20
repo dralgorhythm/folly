@@ -1,5 +1,6 @@
 #include "app/MidiExport.h"
 
+#include <algorithm>
 #include <new>
 #include <string.h>
 
@@ -118,10 +119,12 @@ bool collect(Project& pj, int song, Collector& c) {
     uint64_t at = 0;
     const uint64_t most = (uint64_t)(kMostSeconds * kRate), len = groundSamples(pj, song);
     while (tp.playing && at < most && at < len && !c.full) {
+        const int n = (int)std::min<uint64_t>(kBlock, len - at);   // the last block stops at the Ground's end, not on the step after it
         c.base = at;
-        seq->process(kBlock, 0);
-        at += kBlock;
+        seq->process(n, 0);
+        at += n;
     }
+    tp.playing = 0;   // the Ground's end, as a song's last row used to stop it: what is still sounding ends at its gate
     for (int i = 0; i < (int)(kRate * 4 / kBlock) && seq->pending() > 0 && !c.full; ++i) {   // what a strum or a long gate still has to end
         c.base = at;
         seq->process(kBlock, 0);

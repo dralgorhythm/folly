@@ -856,9 +856,10 @@ static void testReviewFindings() {
         partEd(*p, 0).pages[PG_FLT1][0] = 7; partEd(*p, 0).pages[PG_FLT2][0] = 5; partEd(*p, 0).pages[PG_FLT2][5] = 1;
         Ground& g0 = p->grounds[0]; clearLocks(g0, 0); g0.locks[g0.nLocks++] = {0, 9, 0, 10}; g0.locks[g0.nLocks++] = {0, 9, 0, 20};
         std::sort(g0.locks, g0.locks + g0.nLocks, [](const StepLock& a, const StepLock& b) { return a.pos != b.pos ? a.pos < b.pos : a.key < b.key; });
-        auto s = laneEd(*p, 0, 0).st[0];
         sanitize(*p);
-        ok(cost::heavyRuleOk(descOf(*p, 0)) && s.nLocks == 1, "sanitize: one heavy filter, no duplicate locks");
+        auto s = laneEd(*p, 0, 0).st[0];
+        ok(cost::heavyRuleOk(descOf(*p, 0)), "sanitize: one heavy filter");
+        ok(s.nLocks == 1, "sanitize: no duplicate locks");
         delete p;
     }
 }
@@ -2689,7 +2690,7 @@ static void testFxLocks() {
         r.pj->bpm = 240;
         for (int l_i = 0; l_i < kLanes; ++l_i) if (auto l = laneEd(*r.pj, 0, l_i); true) { l.mute = 0; l.eu = 0; l.n = 16; l.arp.mode = 0; }
         for (int l_i = 0; l_i < kLanes; ++l_i) if (auto l = laneEd(*r.pj, 0, l_i); true)
-            for (int i = 0; i < 16; ++i) { l.st[i].ov = 1; l.st[i].chord = 10; l.st[i].gate = 127; l.st[i].clearLocks(); l.st[i].setLock(lockKey(PG_FXSEND, 1), 50); }
+            for (int i = 0; i < 16; ++i) { l.st[i].clearLocks(); l.st[i].ov = 1; l.st[i].chord = 10; l.st[i].gate = 127; l.st[i].setLock(lockKey(PG_FXSEND, 1), 50); }
         r.tp.playing = 1; r.tp.gstep = -1; r.tp.pstep = 0;
         int peak = 0;
         for (int b = 0; b < 400; ++b) { r.run(1); peak = r.seq->pending() > peak ? r.seq->pending() : peak; }
@@ -2982,7 +2983,7 @@ static void testMidiExport() {
         ok(make(0, f), name + " makes a file");
         MidiFile mf(f.bytes);
         ok(!mf.bad, name + " reads back: " + mf.why);
-        ok(mf.notes.size() > 100, name + ": notes: " + std::to_string(mf.notes.size()));
+        ok(mf.notes.size() > 20, name + ": notes: " + std::to_string(mf.notes.size()));
         const uint32_t ticks = (uint32_t)(pj->grounds[0].bars * cap::kStepsPerBar * kMidiPpq / 4);
         ok(mf.lastTick >= ticks - kMidiPpq && mf.lastTick <= ticks + 4 * kMidiPpq, name + " is the Ground's length: " + std::to_string(mf.lastTick) + " of " + std::to_string(ticks));
     }

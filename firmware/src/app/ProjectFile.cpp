@@ -24,11 +24,41 @@ uint32_t crc32(const void* data, size_t len, uint32_t crc) {
 
 // The project file is NMPJ (v10 below), written and read with the registries. DBPJ, the file before the flip, has no importer (sequencing-plan
 // decision 5): its reader went with the type flip (X04).
+// Until CATHODE and the sampler are registry rows (X04 phase 2), the registries don't know their ranges: today's page tables clamp them here,
+// and the one-heavy-filter rule is kept as the knobs keep it (a file from elsewhere may break it): FILTER 2 falls back.
+static void sanitizeTodaysPages(Project& pj) {
+    static const uint8_t kSynthIds[kSynthPages] = {PG_OSC1, PG_OSC2, PG_SUB, PG_FLT1, PG_FLT2, PG_GRIT, PG_AMP, PG_MOD, PG_GLOB};
+    auto clampPage = [](int16_t* v, int page) {
+        for (int i = 0; i < kParamsPerPage; ++i) {
+            const ParamDef& d = pageDef(page).p[i];
+            if (d.unit == Unit::Sample) continue;   // a sample number: the file's SMPL remap owns it
+            if (v[i] < d.min) v[i] = (int16_t)d.min;
+            if (v[i] > d.max) v[i] = (int16_t)d.max;
+        }
+    };
+    for (int i = 0; i < kSounds; ++i) {
+        Sound& so = pj.sounds[i];
+        if (so.engine == core::unit::Cathode) {
+            for (int g = 0; g < kSynthPages; ++g) clampPage(so.params + g * kParamsPerPage, kSynthIds[g]);
+            const cost::VoiceDesc d = descOf(pj, i);
+            if (!cost::heavyRuleOk(d)) so.params[PG_FLT2 * kParamsPerPage + 0] = (int16_t)menuOf(cost::lightFallback(d.f2));
+        } else if (so.engine == core::unit::Sampler) {
+            for (int g = 0; g < kLanePages; ++g) clampPage(so.params + g * kParamsPerPage, kLanePageIds[g]);
+            clampPage(so.params + PG_GLOB * kParamsPerPage, PG_GLOB);
+        }
+    }
+}
+
 bool writeProject(const Project& pj, ByteSink& out, const SampleLib* lib) { return v10::writeProject(pj, out, engines::paramsOf, lib); }
 bool readProject(ByteSource& in, Project& scratch, Project& out, const SampleLib* lib, int* missing) {
-    return v10::readProject(in, scratch, out, engines::paramsOf, lib, missing);
+    const bool ok = v10::readProject(in, scratch, out, engines::paramsOf, lib, missing);
+    if (ok) sanitizeTodaysPages(out);
+    return ok;
 }
-void sanitize(Project& pj) { v10::sanitize(pj, engines::paramsOf); }
+void sanitize(Project& pj) {
+    v10::sanitize(pj, engines::paramsOf);
+    sanitizeTodaysPages(pj);
+}
 
 namespace v10 {
 namespace {
@@ -499,9 +529,9 @@ void getLoops(Cur& c, Project& pj) {
 }
 
 // ---- SMPL: the lasting name (SampleLib::keyOf) of every sample number the project uses, so another card's numbering finds them.
-// Today slices and loop points; the sampler engine's sample parameter joins here when it is a registry row (X03/X04).
+// Slices, loop points, and a sampler sound's sample with its sample locks (value 0 and lock key 0 while the sampler's pages are today's, X04).
 void markSamples(const Project& pj, int count) {
-    memset(gUsed, 0, sizeof(gUsed));
+    samplesUsed(pj, gUsed, count);
     for (const SliceMap& m : pj.slices) if (m.sample >= 0 && m.sample < count) gUsed[m.sample] = true;
     for (const LoopFit& f : pj.loops) if (f.sample >= 0 && f.sample < count) gUsed[f.sample] = true;
 }
@@ -549,6 +579,18 @@ void remap(Project& pj) {   // a number SMPL did not name, or one this card lack
         if (m.sample >= 0 && (m.sample = to(m.sample)) < 0) m.count = 0;
     for (LoopFit& f : pj.loops)
         if (f.sample >= 0) f.sample = to(f.sample);
+    for (int l = 0; l < kLanes; ++l) {   // a sampler sound whose sample this card lacks plays sample 0; a lock to one plays the sound's own
+        Sound& so = pj.sounds[l];
+        if (so.engine != core::unit::Sampler) continue;
+        if (so.params[0] >= 0) { const int16_t t = to(so.params[0]); so.params[0] = t < 0 ? 0 : t; }
+        for (Ground& g : pj.grounds)
+            for (int i = 0; i < g.nLocks; ++i) {
+                StepLock& k = g.locks[i];
+                if (k.pos / kMaxSteps != l || k.key != 0 || k.value < 0) continue;
+                const int16_t t = to(k.value);
+                k.value = t < 0 ? so.params[0] : t;
+            }
+    }
 }
 
 // After sanitize: what no section stores goes back to its new value (a free slice map or loop fit, slices past a map's count), so the project a
