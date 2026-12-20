@@ -1,4 +1,4 @@
-// The shared exciter (design §2 rule 2, audit 02 §4): what strikes a body. Modal is the first user, String the second (#154). A mallet pulse
+// The shared exciter (design §2 rule 2, audit 02 §4): what strikes a body. Modal is the first user, String the second (engines/String.cpp). A mallet pulse
 // whose width is the HARDNESS (a soft felt is a long, dark pulse; a stick a short, bright one) plus a burst of filtered noise (brushes, a rim's
 // scrape, a stick's rattle). Its output goes into a resonator, never straight out, so its offset never reaches the mix. Inline only, so each
 // engine keeps its own .cpp and its own inlining (one .cpp per unit). The noise is seeded per lane, so every hit of a lane is the same.
@@ -81,14 +81,15 @@ inline void strike(State& s, const Patch& p, float vel, float hardShift, uint8_t
 
 inline bool active(const State& s) { return s.t < s.w || s.env > 1e-6f; }
 
-// Writes m samples of excitation into x (overwritten), scaled by vel. Returns false (and writes zeros) once both parts are over.
-inline bool fill(State& s, float vel, float* x, int m) {
+// Writes m samples of excitation into x (overwritten), the pulse scaled by vel and the burst by noiseVel (a body that does not weigh the pulse
+// by its area, as String's loop does not, sets the two apart; by default both are vel). Returns false (and writes zeros) once both parts are over.
+inline bool fill(State& s, float vel, float* x, int m, float noiseVel) {
     if (!active(s)) {
         for (int j = 0; j < m; ++j) x[j] = 0.0f;
         return false;
     }
     float t = s.t, env = s.env, lp = s.lp;
-    const float w = s.w, invW = s.invW, hgt = s.height * vel, k = s.burstK, a = s.lpA, nv = vel;
+    const float w = s.w, invW = s.invW, hgt = s.height * vel, k = s.burstK, a = s.lpA, nv = noiseVel;
     uint32_t rng = s.rng;
     for (int j = 0; j < m; ++j) {
         float y = 0.0f;
@@ -106,6 +107,7 @@ inline bool fill(State& s, float vel, float* x, int m) {
     s.t = t; s.env = env; s.lp = lp; s.rng = rng;
     return true;
 }
+inline bool fill(State& s, float vel, float* x, int m) { return fill(s, vel, x, m, vel); }
 
 }  // namespace exciter
 }  // namespace engines

@@ -131,3 +131,21 @@ engine.MODAL TUNE.lo c87bf5b01439fa38
 engine.MODAL VEL HARD.hi 8893280b6ba10cc4
 engine.MODAL VEL HARD.lo c90fa270552bf64b
 engine.MODAL default 4b139a9529932cbb
+engine.STRING BURST.hi 363433b5d7f4686c
+engine.STRING BURST.lo e9db336f694aea99
+engine.STRING DAMP.hi bd3d910cd9db488f
+engine.STRING DAMP.lo cfeadfd6652395a7
+engine.STRING DECAY.hi 7bdb8cdc233439bc
+engine.STRING DECAY.lo 99bae88319dada62
+engine.STRING HARDNESS.hi dd154ee510133d36
+engine.STRING HARDNESS.lo ae7ae76a29e885b1
+engine.STRING NOISE.hi 8669f5bb9e7dfa5e
+engine.STRING NOISE.lo f24df87dcac66e0a
+engine.STRING POSITION.hi 72715a41c0f47ff1
+engine.STRING POSITION.lo b566cdcf40cf997c
+engine.STRING TUBE.hi 9ea4fe3a08056f8d
+engine.STRING TUNE.hi 4e624f2aabc2e102
+engine.STRING TUNE.lo 9bce55e74bf5c142
+engine.STRING VEL HARD.hi 47db1c3388bd6c7a
+engine.STRING VEL HARD.lo ddc30bfce715fce5
+engine.STRING default 1366ff19a4904523

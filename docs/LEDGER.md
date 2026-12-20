@@ -83,6 +83,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | engine.fm | 3300 | FM engine, BELL (one carrier + modulator pair), one lane re-struck every 8 blocks |
 | engine.fm.chord | 9870 | FM engine, CHORD (MIN7: four pairs in one voice), as above |
 | engine.modal | 6773 | Modal engine, TOM (twelve membrane modes, the bend always moving), one lane re-struck every 8 blocks |
+| engine.string | 3942 | String engine, PIPE (the tube tap, Hermite reads, the 40 ms burst run twice by the pick comb), one lane re-struck every 8 blocks, so the burst never ends |
 
 ## CI cost
 
@@ -106,6 +107,7 @@ Voice units (1 u = one plain lean voice, 249 cycles/sample at 550 MHz on the boa
 | Metal engine (S11, #132) | 0.55 to 0.88 u per voice on the host (cowbell 0.55, cymbal 0.84, closed hat 0.87, bell 0.88); about 1.0 u by M7 instructions, a QEMU estimate until K3 (`engine.metal` 5,336 per block against `lean.voice1` 5,295); `cost()` 0.70 to 1.06 as an upper bound | host and QEMU estimates, no board ratio yet | callgrind Ir of `render` per voice-sample against `lean_bench -1` (145 Ir = 1 u), `bench/engine_cost.cpp`; Kernels row above |
 | FM engine (N03, #152) | 0.62 u a note (BELL, BASS, PLUCK: one pair); 1.85 u for a four-note chord in one voice, about 1.25 u after shed rung 0 (one shared modulator); host callgrind 0.65 / 1.96 / 1.32 u | QEMU estimate (`engine.fm` 3,294 and `engine.fm.chord` 9,870 per block against `lean.voice1` 5,328, local arm-none-eabi-gcc 13.2), no board ratio yet | Kernels rows above; `cost()` fitted to them; `bench/engine_cost.cpp` |
 | Modal engine (N04, #153) | 0.27 to 1.13 u per voice on the host (wood 0.27, marimba 0.37, conga 0.73, bell 0.98, tom 1.13); about 1.33 u by M7 instructions in the worst case (`engine.modal` re-strikes every 8 blocks, so the bend and the noise burst never stop; 6,773 per block against `lean.voice1` 5,086), a QEMU estimate until K3; `cost()` 0.48 to 1.15 as an upper bound | host and QEMU estimates, no board ratio yet | callgrind Ir of `render` per voice-sample re-struck every 16th at 140 BPM, against `lean_bench -1` (145 Ir = 1 u), `bench/engine_cost.cpp`; Kernels row above |
+| String engine (N05, #154) | 0.47 to 0.93 u per voice on the host (one tap 0.54, both taps at TUBE 400 0.69, both shed rungs 0.47, PIPE 0.77, PIPE at TUBE 400 0.93); about 0.74 u by M7 instructions in its worst case (`engine.string` re-strikes every 8 blocks, so the burst never ends; 3,942 per block against `lean.voice1` 5,328 with the local gcc 13.2), a QEMU estimate until K3; `cost()` an upper bound within 0.03 u of those; the delay line is 8 KB of the lane's SDRAM arena | host and QEMU estimates, no board ratio yet | callgrind Ir of `render` per voice-sample re-struck every 16th at 140 BPM, against `lean_bench -1` (145 Ir = 1 u); Kernels row above |
 
 ## Effects section (P09, #212)
 
