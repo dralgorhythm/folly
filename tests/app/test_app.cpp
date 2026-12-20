@@ -246,7 +246,7 @@ static void testSampler() {
     r.key(Key::Osc1); ok(r.ui->mode() == Mode::Play, "pressing the page key again goes back");
     r.key(Key::Osc1); r.key(Key::Flt1); ok(r.ui->page() == PG_SFLT, "moving between sound pages");
     r.key(Key::Lane); ok(r.ui->mode() == Mode::Play, "L from a sound page");
-    r.key(Key::Flt2); ok(r.ui->mode() == Mode::Play && has(r.toast(), "FLT 2: NOT ON A SAMPLER PART"), "FLT 2 says so on a sampler part and stays put");
+    r.key(Key::Flt2); ok(r.ui->mode() == Mode::Play && has(r.toast(), "FLT 2: NOT ON A SAMPLER LANE"), "FLT 2 says so on a sampler lane and stays put");
     r.key(Key::Amp); r.turn(7, 1); ok(r.lane(7).smpParam(PG_SAMP, 7) == 1, "AMP page works for a sampler lane (choke group)"); r.home();
     r.key(Key::StepK); r.hold(2, 450); ok(r.ui->lockOpen(), "latched a lock from STEP on the sampler lane");
     r.key(Key::Osc1); r.turn(1, 5); ok(r.lane(7).st[2].hasLock(lockKey(PG_SMP, 1)), "sample START can be p-locked");
@@ -694,7 +694,7 @@ static void testCost() {
     // (on the full engine's table seven one-voice synth lanes are over its 5: the firmware builds the lean table, where the default fits; see the lean run)
     ok(fabsf(voiceTotal(*r.pj) - 8.5f) < 1e-4f, "default cost 7 x 1 + 3 x 2 x 0.25 = 8.5, the sounds no lane plays not counted: " + std::to_string(voiceTotal(*r.pj)));
     partEd(*r.pj, 7).voices = 8; ok(voiceTotal(*r.pj) > 8.5f + 1.0f, "8 voices on a sampler lane cost more"); partEd(*r.pj, 7).voices = 2;
-    r.key(Key::Mixer); ok(r.ui->mode() == Mode::Mixer && r.label(0) == "LEVEL A" && r.label(7) == "MASTER", "MIXER: one view, the levels and the master: " + r.labels(0) + "," + r.labels(4));
+    r.key(Key::Mixer); ok(r.ui->mode() == Mode::Mixer && r.label(0) == "LEVEL 1" && r.label(7) == "MASTER", "MIXER: one view, the levels and the master: " + r.labels(0) + "," + r.labels(4));
     r.key(Key::Mixer); ok(r.ui->mode() == Mode::Play, "MIXER again goes back");
     // heavy rule through the knobs
     auto A = partEd(*r.pj, 0);
@@ -3476,7 +3476,7 @@ static void testSavePreset() {
     r.tap(8);
     r.key(Key::File);
     r.shiftKey(Key::Ok);
-    ok(r.ui->mode() == Mode::Browse && has(r.toast(), "SYNTH PARTS"), "a sampler part: " + r.toast());
+    ok(r.ui->mode() == Mode::Browse && has(r.toast(), "SYNTH LANES"), "a sampler lane: " + r.toast());
 }
 
 // A preset's effects: its sends and amp, the shared settings, load and undo.

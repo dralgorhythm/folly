@@ -16,7 +16,7 @@ bool PlayMode::describe(const Bind& bd, int, Cell& c) const {
     switch (bd.id) {
         case PlayedBy:   // a lane owns its sound (v10): what plays it, CATHODE or the sampler (SHIFT + turn swaps)
             c.label.add("SOUND");
-            c.value.add(kPartName[ln]).add(smp ? " SAMPLE" : " SYNTH");
+            c.value.add(smp ? "SAMPLE" : "SYNTH");
             c.col = kPartHex[ln];
             c.tag.add("SHIFT");
             c.costTag = true;
