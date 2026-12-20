@@ -15,7 +15,8 @@ enum SessionLoad : uint8_t { LoadNone = 0, LoadBrowse = 1, LoadTour = 2, LoadTap
                                                                                        // taps keys, as the screen asks; the runner presses nothing)
                              LoadSave = 8,      // before playing: save the scene to the K2 card slot (NMPJ)
                              LoadPowerOn = 16,  // only after a power-on (not a reset): the screen asks for one, then the slot is loaded and played
-                             LoadFill = 32 };   // FILL held 2 s, let go 2 s, over and over: the fill's last step with every lane rolling (K3)
+                             LoadFill = 32,     // FILL held 2 s, let go 2 s, over and over: the fill's last step with every lane rolling (K3)
+                             LoadByHand = 64 }; // a person plays: the runner waits for their PLAY, presses nothing, and the run ends at their STOP (K5)
 // the stress scene's effects: as built, + bus comp, + chorus sends, + an amp; K2: all three at once; the reverb alone (no delay send),
 // and the reverb alone with its lines cut to a cache-resident length (FxSection::setReverbProbe: the cycle gap is the cache misses)
 enum SessionFx : uint8_t { FxPlain = 0, FxComp = 1, FxChorus = 2, FxAmp = 3, FxFull = 4, FxReverbOnly = 5, FxReverbShort = 6 };

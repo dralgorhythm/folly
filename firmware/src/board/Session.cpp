@@ -82,11 +82,16 @@ const SessionRun kK4[] = {
     {"stress split", 520, 0, SessionScene::Stress, 0, LoadNone, 60, 4000},
     {"demo v0 gov", 520, 0, SessionScene::DemoV0, 1, LoadNone, 40, 4000},
 };
+// K5: DEMO V0 played by hand (the play-along on the run sheet); the log is written at the person's STOP, or after 15 minutes
+const SessionRun kK5[] = {
+    {"play-along", 520, 0, SessionScene::DemoV0, 1, LoadByHand, 900, 4000},
+    {"free play", 520, 0, SessionScene::DemoV0, 1, LoadByHand, 900, 4000},
+};
 struct Table { const char* id; const SessionRun* runs; int count; };
 #define DBOY_TABLE(id, t) {id, t, (int)(sizeof(t) / sizeof(t[0]))}
-const Table kTables[] = {DBOY_TABLE("K3B", kK3B), DBOY_TABLE("K4", kK4), DBOY_TABLE("K3", kK3), DBOY_TABLE("K2B", kK2B), DBOY_TABLE("K2", kK2), DBOY_TABLE("K1B", kK1B), DBOY_TABLE("K1", kK1),
+const Table kTables[] = {DBOY_TABLE("K3B", kK3B), DBOY_TABLE("K4", kK4), DBOY_TABLE("K5", kK5), DBOY_TABLE("K3", kK3), DBOY_TABLE("K2B", kK2B), DBOY_TABLE("K2", kK2), DBOY_TABLE("K1B", kK1B), DBOY_TABLE("K1", kK1),
                          DBOY_TABLE("K0", kK0)};   // longest id first: "K1B" starts with "K1"
-const Table* gTable = &kTables[7];
+const Table* gTable = &kTables[8];
 bool gPoweredOn = false, gAwaitPower = false;
 
 // RTC backup registers: kept across a system reset while the board has power (VBAT or not), lost at power-off

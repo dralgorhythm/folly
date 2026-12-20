@@ -608,18 +608,21 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
         if (now - lastSay >= 3000) { lastSay = now; app::Str<48> d; d.add(board::sessionId()).add(": SWITCH OFF, COUNT TO 5, SWITCH ON"); ui->say(d.c_str()); }
         return;
     }
-    if (now - lastSay >= 4000) {
+    const bool byHand = (gRun->load & board::LoadByHand) != 0;
+    if (now - lastSay >= 4000 && !(byHand && phase == 1)) {   // by hand: the screen is the player's once PLAY is down
         lastSay = now;
         app::Str<48> t;
         if (gRun->load & board::LoadTaps) t.add(gRun->passUs ? "TAPS 2/2: " : "TAPS 1/2: ").add("TAP A STEP KEY 20x, THEN 2 KEYS 10x");
+        else if (byHand) t.add(board::sessionId()).add(" RUN ").num(gRunIndex + 1).add("/").num(gRunCount).add(": PRESS PLAY. STOP ENDS IT");
         else t.add(board::sessionId()).add(" RUN ").num(gRunIndex + 1).add("/").num(gRunCount).add(" ").add(gRun->name);
         ui->say(t.c_str());
     }
     if (phase == 0) {   // the boot has settled: play
         if (now < 5000) return;
+        if (byHand && !transport.playing) return;   // K5: the run starts at the person's PLAY
         instrument.setAutoDegrade(gRun->governor != 0);
         instrument.effects().setReverbProbe(gRun->fx == board::FxReverbShort ? 1 : 0);
-        sessionKey(app::Key::Play);
+        if (!byHand) sessionKey(app::Key::Play);
         startAt = lastBrowse = lastTurn = lastTour = now;
         sec0 = instrument.sectionCycles();
         gS->fx0 = instrument.effects().cycles();
@@ -664,7 +667,7 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
         lcd.resetSplit();
         sessionKey(kTour[tour++]);
     }
-    if (now - startAt < (uint32_t)gRun->secs * 1000u) return;
+    if (now - startAt < (uint32_t)gRun->secs * 1000u && !(byHand && !transport.playing)) return;   // by hand: STOP ends the run
 
     phase = 2;
     const audio::Instrument::SectionCycles sec = instrument.sectionCycles();   // before STOP: the playing part only
