@@ -501,6 +501,7 @@ void makeFactoryProject(int i, Project& pj);
 void makeDefaultProject(Project& pj);
 void makeNewProject(Project& pj);
 void makeDemoV0(Project& pj);
+void makeDemo(Project& pj);          // the demo set (D02): boot loads it when there is no project (L17)
 void makeStressProject(Project& pj);
 void makeExactScene(Project& pj);   // the flip's proof (tests/audio exact-v10): renders bit-identically through the converter
 
