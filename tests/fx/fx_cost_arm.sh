@@ -14,7 +14,7 @@ D=$R/firmware/dsp
 FL=(-mcpu=cortex-m7 -mthumb -mfpu=fpv5-d16 -mfloat-abi=hard -O2 -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti
     -fno-threadsafe-statics -fno-math-errno -fsingle-precision-constant -std=gnu++17 -w -Dthread_local= -DNEMESIS_DSP_FLOAT=1
     -DNEMESIS_DSP_FAST_MATH=1 -DNEMESIS_FORK_EXACT=1 -DNEMESIS_FORK_APPROX=1 -DDSP_IS_FORK=1 -DFX_HALF_RATE=${FX_HALF_RATE:-1}
-    -DFX_COST_ARM=1 -DFX_COST_SENDS=${FX_COST_SENDS:-3} -DFX_COST_SECONDS=$S ${FX_COST_PROBE:+-DFX_COST_PROBE=$FX_COST_PROBE} ${FX_COST_DELAY_MODEL:+-DFX_COST_DELAY_MODEL=$FX_COST_DELAY_MODEL} ${FX_COST_REVERB_MODEL:+-DFX_COST_REVERB_MODEL=$FX_COST_REVERB_MODEL} ${OUT:+-DFX_COST_OUT=\"$OUT\"} -DDBOY_FX_GOLDEN_DIR=\"\" -I"$R/firmware/src" -I"$D/include")
+    -DFX_COST_ARM=1 -DFX_COST_SENDS=${FX_COST_SENDS:-3} -DFX_COST_SECONDS=$S ${FX_COST_COMP:+-DFX_COST_COMP=$FX_COST_COMP} ${FX_COST_PROBE:+-DFX_COST_PROBE=$FX_COST_PROBE} ${FX_COST_DELAY_MODEL:+-DFX_COST_DELAY_MODEL=$FX_COST_DELAY_MODEL} ${FX_COST_REVERB_MODEL:+-DFX_COST_REVERB_MODEL=$FX_COST_REVERB_MODEL} ${OUT:+-DFX_COST_OUT=\"$OUT\"} -DDBOY_FX_GOLDEN_DIR=\"\" -I"$R/firmware/src" -I"$D/include")
 cat > "$T/start.cpp" <<'C'
 #include <stdint.h>
 extern "C" void _mainCRTStartup(void);
