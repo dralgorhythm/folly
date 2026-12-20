@@ -39,11 +39,11 @@ double run(Pair& p, float sec, float ga, float gb, float& diff, float& peak) {
     for (int k = 0; k < blocks; ++k) {
         for (int i = 0; i < kBlock; ++i) {
             const float x = noise() * 0.3f;
-            p.inA[i] = ga * x;
-            p.inB[i] = gb * x;
+            p.inA[i] = 2.0f * ga * x;   // (the reverb's input is its bus summed to mono, L + R)
+            p.inB[i] = 2.0f * gb * x;
         }
-        p.a.process(p.inA, p.inA, p.aL, p.aR, kBlock);
-        p.b.process(p.inB, p.inB, p.bL, p.bR, kBlock);
+        p.a.process(p.inA, p.aL, p.aR, kBlock);
+        p.b.process(p.inB, p.bL, p.bR, kBlock);
         for (int i = 0; i < kBlock; ++i) {
             ms += (double)p.aL[i] * p.aL[i];
             diff = fmaxf(diff, fabsf(p.aL[i] - p.bL[i]));

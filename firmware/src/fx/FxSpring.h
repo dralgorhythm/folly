@@ -17,7 +17,7 @@ class FxSpring {
     // damp in Hz, pre-delay in ms, mod01 (unused: a spring's wobble is TENSION's), low cut in Hz, character01 0..1 (TENSION). decaySec <= 0 freezes
     void set(float size01, float decaySec, float dampHz, float preMs, float mod01, float lowCutHz, float character01);
     void applySize();
-    void process(const float* in, float* outL, float* outR, int n);
+    void process(const float* in, float* outL, float* outR, int n, float scale = 1.0f);   // scale: on the input (FxReverb's share of its bus)
     // silences up to `samples` more of the lines per call; true once all of it is silent and the state is clear (the audio interrupt
     // cannot write it all at once)
     bool clearSome(int samples);

@@ -176,7 +176,7 @@ void FxReverb::wake() {
     }
 }
 
-float FxReverb::process(const float* inL, const float* inR, float* outL, float* outR, int n) {
+float FxReverb::process(const float* in, float* outL, float* outR, int n) {
     // no dip under way and every smoother landed: the return, the dip's gain and the width are one number each for the block (what next()
     // would return every sample: Smooth::held), and the per-sample bookkeeping of the dip is skipped. Bit for bit the slow path.
     if (changing() && !clearing_ && duck_ == 0 && duckG_.tgt == 0.0f && duckG_.cur < 1e-4f) {
@@ -196,7 +196,7 @@ float FxReverb::process(const float* inL, const float* inR, float* outL, float* 
     }
     pristine_ = false;   // an engine runs from here: its memory may hold sound
     if (changing() && duck_ == 0) duckG_.set(0.0f);   // a model change (or a lean re-land) waiting: fade the return out first
-    if (engineOf(model_) != Engine::Core) return lean(inL, inR, outL, outR, n, duck_ == 0 && duckG_.tgt == 1.0f && duckG_.held() && ret_.held() && width_.held());
+    if (engineOf(model_) != Engine::Core) return lean(in, outL, outR, n, duck_ == 0 && duckG_.tgt == 1.0f && duckG_.held() && ret_.held() && width_.held());
     const bool steady = duck_ == 0 && duckG_.tgt == 1.0f && duckG_.held() && ret_.held() && width_.held();
     const float half = 0.5f * inputGain(n);   // the input's share; 0.5 exactly, so bit for bit the plain sum, unless FREEZE has moved it
     float peak = 0.0f;
@@ -221,7 +221,7 @@ float FxReverb::process(const float* inL, const float* inR, float* outL, float* 
         }
 #if FX_HALF_RATE
         float down;
-        const bool fresh = dec_.push(half * (inL[i] + inR[i]), down);
+        const bool fresh = dec_.push(half * in[i], down);
         if (fresh) {
             const nemesis::dsp::ReverbCore::Stereo h = core_.processSample(down);
             wl_ = h.l;
@@ -229,7 +229,7 @@ float FxReverb::process(const float* inL, const float* inR, float* outL, float* 
         }
         const float wL = upL_.push(fresh, wl_), wR = upR_.push(fresh, wr_);
 #else
-        const nemesis::dsp::ReverbCore::Stereo w = core_.processSample(half * (inL[i] + inR[i]));
+        const nemesis::dsp::ReverbCore::Stereo w = core_.processSample(half * in[i]);
         const float wL = w.l, wR = w.r;
 #endif
         if (!steady) wd = width_.next();
@@ -242,31 +242,32 @@ float FxReverb::process(const float* inL, const float* inR, float* outL, float* 
     return peak;
 }
 
-float FxReverb::lean(const float* inL, const float* inR, float* outL, float* outR, int n, bool steady) {
-    constexpr int kBlock = 64;   // count-ok: the mono scratch block (FxSection hands in 64)
-    float mono[kBlock], wl[kBlock], wr[kBlock];
+float FxReverb::lean(const float* in, float* outL, float* outR, int n, bool steady) {
+    constexpr int kBlock = 64;   // count-ok: the engines' scratch block (FxSection hands in 64)
+    float wl[kBlock], wr[kBlock];
     float peak = 0.0f;
     const float half = 0.5f * inputGain(n);   // (as the Hall's)
     for (int o = 0; o < n; o += kBlock) {
         const int m = n - o < kBlock ? n - o : kBlock;
-        for (int i = 0; i < m; ++i) mono[i] = half * (inL[o + i] + inR[o + i]);
-        if (engineOf(model_) == Engine::Spring) spring_.process(mono, wl, wr, m);
-        else plate_.process(mono, wl, wr, m);
-        for (int i = 0; i < m; ++i) {
-            float g, wd;
-            if (steady) {
-                g = ret_.cur * duckG_.cur;
-                wd = width_.cur;
-            } else {
-                duckG_.set(changing() ? 0.0f : 1.0f);   // (a lean engine's size change is a re-land: see set)
-                g = ret_.next() * duckG_.next();
-                wd = width_.next();
+        if (engineOf(model_) == Engine::Spring) spring_.process(in + o, wl, wr, m, half);   // (half folded into the engine's input gain)
+        else plate_.process(in + o, wl, wr, m, half);
+        // the width as two weights on the engine's sides (mid + side * width, folded), the return and the dip in them too; the tail
+        // detector looks at the engine's own sides (the width only shares them out)
+        if (steady) {
+            const float g = ret_.cur * duckG_.cur, wd = width_.cur, p = 0.5f * (1.0f + wd) * g, q = 0.5f * (1.0f - wd) * g;
+            for (int i = 0; i < m; ++i) {
+                outL[o + i] = p * wl[i] + q * wr[i];
+                outR[o + i] = q * wl[i] + p * wr[i];
+                peak = fmaxf(peak, fmaxf(fabsf(wl[i]), fabsf(wr[i])));
             }
-            const float mm = 0.5f * (wl[i] + wr[i]), ss = 0.5f * (wl[i] - wr[i]) * wd;
-            const float a0 = mm + ss, b0 = mm - ss;
-            outL[o + i] = a0 * g;
-            outR[o + i] = b0 * g;
-            peak = fmaxf(peak, fmaxf(fabsf(a0), fabsf(b0)));
+        } else {
+            for (int i = 0; i < m; ++i) {
+                duckG_.set(changing() ? 0.0f : 1.0f);   // (a lean engine's size change is a re-land: see set)
+                const float g = ret_.next() * duckG_.next(), wd = width_.next(), p = 0.5f * (1.0f + wd) * g, q = 0.5f * (1.0f - wd) * g;
+                outL[o + i] = p * wl[i] + q * wr[i];
+                outR[o + i] = q * wl[i] + p * wr[i];
+                peak = fmaxf(peak, fmaxf(fabsf(wl[i]), fabsf(wr[i])));
+            }
         }
     }
     return peak;
