@@ -25,6 +25,7 @@
 
 #include "app/Model.h"
 #include "app/ParamIds.h"
+#include "audio/Sounds.h"
 
 namespace audio {
 
@@ -37,7 +38,7 @@ class Resolver {
     static constexpr int kNoSlot = -1;
 
     void bind(const app::Project& pj) {
-        base_ = pj.parts;
+        base_ = sounds::tables(pj);
         for (int s = 0; s < kSounds; ++s) { eff_[s] = base_[s]; dirty_[s] = ~0ull >> (64 - kWords); }
     }
 
