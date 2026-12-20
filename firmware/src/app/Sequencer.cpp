@@ -172,7 +172,7 @@ void Sequencer::deliver(uint64_t end) {
     }
 }
 
-void Sequencer::playLive(int frames) {
+__attribute__((noinline)) void Sequencer::playLive(int frames) {   // (out of line: the empty-ring look in process() is all a block without taps pays)
     LiveHit h;
     while (tp_.live.pop(h)) {
         const int li = h.lane;
@@ -222,8 +222,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
     } block(*this);
 #endif
     const uint64_t end = clock_ + (uint64_t)frames;
-    lastMs_ = nowMs;
-    playLive(frames);   // (before the steps: a tap and a step on one sample keep that order)
+    if (tp_.live.waiting()) { lastMs_ = nowMs; playLive(frames); }   // (before the steps: a tap and a step on one sample keep that order)
     landings_.take(tp_.landings);   // (a change posted in this block can land on a step in it)
     if (running_ && tp_.playGen != gen_) {   // STOP and PLAY again between two blocks: the old run ends here
         dropStarts();

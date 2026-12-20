@@ -37,6 +37,7 @@ class LiveHitRing {
         tail_.store(t + 1, std::memory_order_release);
         return true;
     }
+    bool waiting() const { return head_.load(std::memory_order_relaxed) != tail_.load(std::memory_order_relaxed); }   // a cheap look (the consumer's)
     uint32_t dropped() const { return dropped_.load(std::memory_order_relaxed); }
 
    private:
