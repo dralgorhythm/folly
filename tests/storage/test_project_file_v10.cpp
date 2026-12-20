@@ -89,6 +89,41 @@ static void testLocksAreParamIds() {
     ok(lockValue(b.grounds[0], stepPos(3, 5), (uint8_t)(kLockColour + engines::colour::PAN), 0) == 250, "the COLOUR lock stays");
 }
 
+// Effect locks (X10b part 1): stored by ParamId, never the in-memory key; on load a FX id this build does not lock (newer, setup, retired) is dropped
+// and the rest stay.
+static void testFxLocks() {
+    makeProject(a, registryParams);
+    Ground& g = a.grounds[0];
+    g.steps[stepPos(1, 2)].flags = kStepOn;
+    const int depth = lockKeyOf(core::ParamId{core::unit::FxComp, (uint8_t)app::kFxDuckDepth}, a.sounds[1].engine);
+    const int thresh = lockKeyOf(core::ParamId{core::unit::FxComp, 1}, a.sounds[1].engine);
+    const int drive = lockKeyOf(core::ParamId{core::unit::FxAmp, 1}, a.sounds[1].engine);
+    ok(depth >= kLockFx && thresh >= kLockFx && drive >= kLockFx, "DUCK DEPTH, COMP THRESH and AMP DRIVE have effect lock keys on any lane");
+    ok(lockKeyOf(core::ParamId{core::unit::FxDelay, (uint8_t)app::kFxModel}, a.sounds[1].engine) < 0 &&
+       lockKeyOf(core::ParamId{core::unit::FxReverb, 0}, a.sounds[1].engine) < 0 && lockKeyOf(core::ParamId{core::unit::FxSend, 0}, a.sounds[1].engine) < 0,
+       "MODEL (setup), REVERB SIZE and the retired FxSend DELAY have none");
+    setLock(g, stepPos(1, 2), (uint8_t)depth, 40);
+    setLock(g, stepPos(1, 2), (uint8_t)thresh, 77);
+    setLock(g, stepPos(1, 2), (uint8_t)drive, 91);
+    sanitize(a, registryParams);
+    std::vector<uint8_t> f = save(a);
+    const long gr = findSection(f, kTagGround);
+    const uint8_t want[] = {1, 2, 0, 1, (uint8_t)core::unit::FxComp, 0, 77, 0};   // lane 1, step 2, PARAM, THRESH, FxComp, 77
+    long at = -1;
+    for (size_t i = (size_t)gr; i + sizeof(want) <= f.size() && at < 0; ++i) if (!memcmp(&f[i], want, sizeof(want))) at = (long)i;
+    ok(at > 0, "an effect lock is stored as lane, step and ParamId {FxComp, THRESH}");
+    ok(load(f, b) && lockValue(b.grounds[0], stepPos(1, 2), (uint8_t)depth, -1) == 40 && lockValue(b.grounds[0], stepPos(1, 2), (uint8_t)thresh, -1) == 77 &&
+       lockValue(b.grounds[0], stepPos(1, 2), (uint8_t)drive, -1) == 91, "all three come back");
+    f[(size_t)at + 3] = 200;   // THRESH -> FxComp.200, an id from a newer build
+    restamp(f);
+    ok(load(f, b) && lockValue(b.grounds[0], stepPos(1, 2), (uint8_t)thresh, -1) == -1 && lockValue(b.grounds[0], stepPos(1, 2), (uint8_t)depth, -1) == 40 &&
+       lockValue(b.grounds[0], stepPos(1, 2), (uint8_t)drive, -1) == 91, "an unknown effect id is dropped; the other locks stay");
+    int first = 0;
+    f[(size_t)at + 3] = (uint8_t)app::kFxModel; f[(size_t)at + 4] = (uint8_t)core::unit::FxDelay;   // -> DELAY.MODEL, setup
+    restamp(f);
+    ok(load(f, b) && findLocks(b.grounds[0], stepPos(1, 2), &first) == 2, "a setup id is dropped too");
+}
+
 static void testUnknowns() {
     // an engine this build lacks keeps its id, its values and its locks, and saves them back
     makeTypical(a);
@@ -268,6 +303,7 @@ int main() {
     testRoundTrip();
     testLocksAreParamIds();
     testUnknowns();
+    testFxLocks();
     testFxModels();
     testDamage();
     testRegistryFits();

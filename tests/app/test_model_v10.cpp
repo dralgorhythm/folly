@@ -94,7 +94,7 @@ static bool valid(const Project& pj) {
         int onStep = 0;
         for (int i = 0; i < g.nLocks; ++i) {
             const StepLock& l = g.locks[i];
-            REQ(l.pos < cap::kGroundSteps && l.key < kLockStep + kLockSteps && l.pad == 0);
+            REQ(l.pos < cap::kGroundSteps && (l.key < kLockStep + kLockSteps || (l.key >= kLockFx && l.key < kLockFx + app::kFxLockRows)) && l.pad == 0);
             if (i > 0) REQ(g.locks[i - 1].pos < l.pos || (g.locks[i - 1].pos == l.pos && g.locks[i - 1].key < l.key));
             onStep = i > 0 && g.locks[i - 1].pos == l.pos ? onStep + 1 : 1;
             REQ(onStep <= cap::kLocksPerStep);

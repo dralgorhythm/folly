@@ -16,21 +16,30 @@ struct LiveHit {
     uint8_t lane, vel;
     uint16_t frame;
     uint32_t block;
+    uint8_t rec;   // REC is held or latched: the sequencer also says where in the Ground it fell (RecHit)
 };
-// One producer (the main loop), one consumer (the audio interrupt). A full ring refuses: the tap is counted as dropped, never half-posted.
-class LiveHitRing {
-    static constexpr uint32_t N = 16;   // count-ok: taps waiting for the next audio block, a power of two (ten fingers, with room)
+// Where a recorded tap fell (the sequencer's answer, for the main loop to write): the step of the Ground's lane and its timing offset.
+struct RecHit {
+    uint8_t lane, vel;
+    int8_t micro;    // ticks from the step's start, lim::kMicro
+    uint16_t place;  // steps from the Ground's start (the lane's step is place % its length)
+};
+// One producer, one consumer (the main loop and the audio interrupt, either way round). A full ring refuses: the tap is counted as
+// dropped, never half-posted.
+template <class T>
+class TapRing {
+    static constexpr uint32_t N = 16;   // count-ok: taps waiting for the other side, a power of two (ten fingers, with room)
     static_assert((N & (N - 1)) == 0, "a power of two");
 
    public:
-    bool push(const LiveHit& h) {
+    bool push(const T& h) {
         const uint32_t i = head_.load(std::memory_order_relaxed);
         if (i - tail_.load(std::memory_order_acquire) == N) { dropped_.fetch_add(1, std::memory_order_relaxed); return false; }
         buf_[i & (N - 1)] = h;
         head_.store(i + 1, std::memory_order_release);
         return true;
     }
-    bool pop(LiveHit& h) {
+    bool pop(T& h) {
         const uint32_t t = tail_.load(std::memory_order_relaxed);
         if (t == head_.load(std::memory_order_acquire)) return false;
         h = buf_[t & (N - 1)];
@@ -41,11 +50,10 @@ class LiveHitRing {
     uint32_t dropped() const { return dropped_.load(std::memory_order_relaxed); }
 
    private:
-    LiveHit buf_[N] = {};
+    T buf_[N] = {};
     std::atomic<uint32_t> head_{0}, tail_{0}, dropped_{0};
 };
 
-// Shared with the sequencer (audio interrupt). The UI writes the requests; the sequencer owns the rest while playing.
 struct Transport {
     volatile uint8_t playing = 0;
     volatile uint8_t songPlaying = 0;
@@ -70,7 +78,8 @@ struct Transport {
     core::LandingRing landings;
     volatile uint8_t muteFlips[kLanes] = {};
     volatile uint8_t muteLanded[kLanes] = {};
-    LiveHitRing live;   // lane keys played on HOME (L9)
+    TapRing<LiveHit> live;     // lane keys played on HOME (L9): main loop to sequencer
+    TapRing<RecHit> recorded;  // the ones REC was on for, placed in the Ground: sequencer to main loop
     volatile uint8_t fillLanded = 0;   // the FILL key as the sequencer has it (app/Energy.h FillHold), from LandKind::Fill. The sequencer's
     volatile uint8_t energy = 1;       // and the Energy level playing now (EnergyLevel), written by the sequencer at each step line
 };

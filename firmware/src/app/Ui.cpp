@@ -48,7 +48,6 @@ void Ui::settle() {
     stepMode_.fix();
     if (ps.held.on && ps.held.idx >= lane().len) ps.held.off();
     if (ps.lockOn && (ps.lockPat != tp_.pat || ps.lockIdx >= pattern().lanes[ps.lockLane].len)) ps.closeLock();
-    fxMode_.fix();
     if (ps.mode == Mode::ProjectM && projectMode_.sub() == 0) cardSlots_.ensureRead();   // the slot list draws from the card as last read
 }
 
@@ -329,11 +328,11 @@ void Ui::fixPage() {
 
 void Ui::ensurePage() {   // a sound page the lane's engine has not got: the same place's first face
     if (ps.mode != Mode::Sound) return;
-    const bool smp = isSamplerPart(curSound());
-    if (placeOfSoundPage(ps.page, smp) != Place::Count) return;
-    Place p = placeOfSoundPage(ps.page, !smp);
+    const UnitId e = sound().engine;
+    if (placeOfSoundPage(ps.page, e) != Place::Count) return;
+    Place p = placeOfAnyPage(ps.page);
     if (p == Place::Count) p = Place::Excite;
-    ps.page = faceOf(p, smp, 0).page;
+    ps.page = faceOf(p, e, 0).page;
 }
 
 Place Ui::place() const {
@@ -341,7 +340,7 @@ Place Ui::place() const {
         case Mode::Play: return Place::Home;
         case Mode::Step: return Place::Step;
         case Mode::Sound: {
-            const Place p = placeOfSoundPage(ps.page, isSamplerPart(curSound()));
+            const Place p = placeOfSoundPage(ps.page, sound().engine);
             return p == Place::Count ? Place::Excite : p;
         }
         case Mode::Fx: return Place::Fx;
@@ -358,16 +357,16 @@ int Ui::face() const {
     const Place p = place();
     if (p == Place::Step) return stepMode_.sub() == 0 ? 0 : stepMode_.sub() == 2 ? 1 : 2;
     if (p == Place::Excite || p == Place::Body || p == Place::Colour) {
-        const bool smp = isSamplerPart(curSound());
-        for (int i = 0, n = facesOf(p, smp); i < n; ++i)
-            if (faceOf(p, smp, i).page == ps.page) return i;
+        const UnitId e = sound().engine;
+        for (int i = 0, n = facesOf(p, e); i < n; ++i)
+            if (faceOf(p, e, i).page == ps.page) return i;
     }
     return 0;
 }
 
 int Ui::faces() const {
     const Place p = place();
-    return p == Place::Count ? 1 : facesOf(p, isSamplerPart(curSound()));
+    return p == Place::Count ? 1 : facesOf(p, sound().engine);
 }
 
 // The arrows move the faces of the page on screen (design 11.2). False: it has one face, and the arrows are the lanes there.
@@ -378,8 +377,8 @@ bool Ui::stepFace(int dir) {
     const Place p = place();
     soundMode_.endEdit();
     if (p == Place::Step) stepMode_.setFace(f);
-    else setMode(Mode::Sound, faceOf(p, isSamplerPart(curSound()), f).page);
-    say(faceOf(p, isSamplerPart(curSound()), f).name);
+    else setMode(Mode::Sound, faceOf(p, sound().engine, f).page);
+    say(faceOf(p, sound().engine, f).name);
     return true;
 }
 
@@ -399,7 +398,7 @@ void Ui::openPlace(const ViewRow& v) {
     }
     switch (v.place) {
         case Place::Excite: case Place::Body: case Place::Colour:
-            setMode(Mode::Sound, faceOf(v.place, isSamplerPart(curSound()), 0).page);
+            setMode(Mode::Sound, faceOf(v.place, sound().engine, 0).page);
             break;
         case Place::Fx: setMode(Mode::Fx); fxMode_.entered(); break;
         case Place::File: browseMode_.open(); setMode(Mode::Browse); break;
@@ -473,16 +472,31 @@ void Ui::keyDown(Key k) {
             say(ps.shift ? "DRAIN TO THE BAR" : "FILL TO THE BAR");
             return;
         case Key::Rec:
-            if (!recorder_.recAvailable()) { say("RECORDING IS ON THE DRUMBOY ITSELF"); return; }
-            if (ps.mode != Mode::Record) { setMode(Mode::Record); recSess_.open(); say("REC STARTS, OK KEEPS, " GLYPH_RING " DROPS"); return; }
-            recordMode_.key(k);
+            if (ps.mode == Mode::Record) { recordMode_.key(k); return; }
+            // design L9: held, REC writes what the lane keys play; REC + PLAY latches it; a tap with nothing played opens the recorder (keyUp)
+            if (recLatched_) { recLatched_ = false; say("REC OFF"); dirty(); return; }
+            recHeld_ = true;
+            recUsed_ = false;
+            dirty();
             return;
         case Key::Count: return;
         default: pressKey(k); return;
     }
 }
 
+void Ui::openRecorder() {
+    if (!recorder_.recAvailable()) { say("RECORDING IS ON THE DRUMBOY ITSELF"); return; }
+    setMode(Mode::Record);
+    recSess_.open();
+    say("REC STARTS, OK KEEPS, " GLYPH_RING " DROPS");
+}
+
 void Ui::keyUp(Key k) {
+    if (k == Key::Rec && recHeld_) {
+        recHeld_ = false;
+        dirty();
+        if (!recUsed_) openRecorder();
+    }
     if (k == Key::Lane) laneDown_ = false;
     if (k == Key::Ok) stepMode_.okUp();
     if (k == Key::Clear) clearDown_ = false;
@@ -494,6 +508,13 @@ void Ui::pressKey(Key k) {
     if (controller().key(k)) return;   // the mode's own keys; the rest do the same in every mode
     switch (k) {
         case Key::Play: {
+            if (recHeld_) {   // REC + PLAY: recording stays on until REC again (both hands free for the lane keys)
+                recUsed_ = true;
+                recLatched_ = true;
+                say("REC ON");
+                if (!tp_.playing) start();
+                break;
+            }
             if (tp_.playing) { stop(); break; }
             start();
             bool any = false;
@@ -985,7 +1006,27 @@ void Ui::pressLayer(int i) {
 
 void Ui::playLane(int i) {
     // fixed velocity (L9), the accent while FILL is held; on the sample the press was stamped (Input::drain via layerDown's block/frame)
-    tp_.live.push(LiveHit{(uint8_t)i, (uint8_t)(tp_.fill ? kLiveAccent : kLiveVel), keyFrame_, keyBlock_});
+    const bool rec = stepRecording();
+    if (recHeld_) recUsed_ = true;
+    tp_.live.push(LiveHit{(uint8_t)i, (uint8_t)(tp_.fill ? kLiveAccent : kLiveVel), keyFrame_, keyBlock_, (uint8_t)(rec ? 1 : 0)});
+}
+
+void Ui::writeRecorded() {
+    // what the sequencer placed: the lane's step on, at the tap's velocity and timing offset (its note stays: a tap says when, not what)
+    RecHit h;
+    bool any = false, other = false;
+    while (tp_.recorded.pop(h)) {
+        if (h.lane >= kLanes) continue;
+        LaneHead& ln = pattern().lanes[h.lane];
+        if (ln.source != SRC_STEPS || ln.len == 0) { other = true; continue; }
+        StepCore& st = step(h.lane, h.place % ln.len);
+        st.flags |= kStepOn;
+        st.vel = h.vel;
+        st.micro = (int8_t)clampi(h.micro, lim::kMicro.lo, lim::kMicro.hi);
+        any = true;
+    }
+    if (other) say("REC WRITES STEP LANES");
+    if (any) dirty();
 }
 
 void Ui::layerDown(int i, uint32_t block, uint16_t frame) {
@@ -1046,6 +1087,7 @@ void Ui::layerUp(int i) {
 
 void Ui::tick() {
     settle();
+    writeRecorded();
     if (fillRepost_) postFill(fillHold_);
     const uint32_t now = clock_.nowMs();
     tp_.startRow = -1;
