@@ -480,9 +480,18 @@ bool Sequencer::due(core::Tick t, uint64_t end, Due& d) const {
 }
 
 void Sequencer::runWorlds(uint64_t end, uint32_t nowMs) {
-    for (int s = 0; s < cap::kWorldSlots; ++s) {   // A before B: B may hear what A proposed this tick (coupling order)
+    // A before B: B may hear what A proposed this tick (coupling order). At most one slot's world runs in a block: one due in the same block as
+    // another's waits a block (0.7 ms; its hits keep their ticks, and land late by that only when its lead is too small to absorb it), so the
+    // dearest block holds one world tick, not two (a Fireflies tick and a Sandpile release together are ~3 u). A slot that waited goes next block.
+    int busy = -1;
+    for (int s = 0; s < cap::kWorldSlots; ++s) {
         WorldRun& r = worlds_[s];
-        while (due(r.next > r.lead ? r.next - r.lead : 0, end, due_[s])) tickWorld(s, nowMs);
+        while (due(r.next > r.lead ? r.next - r.lead : 0, end, due_[s])) {
+            if (busy >= 0 && busy != s && r.slot.desc && !r.waited) { r.waited = true; break; }
+            tickWorld(s, nowMs);
+            r.waited = false;
+            if (r.slot.desc) busy = s;
+        }
     }
 }
 

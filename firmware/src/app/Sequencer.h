@@ -170,6 +170,7 @@ class Sequencer {
         uint8_t ground = 0;           // the Ground it was started from
         core::Tick lastAt[cap::kWorldChannels] = {};   // where each channel's last hit was placed: a later one QUANTIZE pulls there merges away
         bool placed[cap::kWorldChannels] = {};
+        bool waited = false;          // its tick was due in a block another slot's world ran in, and waited for this one
     };
     // Where a slot's next tick falls in samples, kept until the tick or the tick clock's anchors change (clockGen_), so a block with no tick
     // due costs a compare, not a trip through the tick clock.
