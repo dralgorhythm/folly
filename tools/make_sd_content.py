@@ -4,6 +4,7 @@
     CATHODE/PRESETS/*.PRS           the preset library, one file each (content/presets, made by gen_presets.py; content/presets2, made by cut_more.py; content/synthwave, content/techno, content/synthpop, content/trance, content/ebm, content/royksopp, content/delerium and content/voice, made by genre_presets.py;
                                     add your own with prs.py)
     CATHODE/WT/wtNNN.wtp            the wavetable banks the presets use (content/data/wtp, made by wt_pyramid)
+    CATHODE/PACKS/NAME/             the data packs, PACK.NPK + CREDITS.TXT each (content/packs, made by bake_pack.py)
 The samples (/Sample) and the projects (/CATHODE/PROJn.DBP) are the card's own. Usage: make_sd_content.py <out dir> [--all]
 (--all: every converted bank; by default only the banks the shipped presets use)"""
 import json, os, shutil, sys
@@ -45,4 +46,12 @@ for f in sorted(os.listdir(f"{ROOT}/content/data/wtp")):
         shutil.copy(f"{ROOT}/content/data/wtp/{f}", f"{out}/CATHODE/WT/{f}")
         n += 1
         size += os.path.getsize(f"{ROOT}/content/data/wtp/{f}")
-print(f"{out}: the firmware image, {nprs} presets in CATHODE/PRESETS and {n} wavetable banks ({size / 1e6:.1f} MB) in CATHODE/WT")
+npacks = 0
+for p in sorted(os.listdir(f"{ROOT}/content/packs")):
+    if os.path.isfile(f"{ROOT}/content/packs/{p}/PACK.NPK"):
+        os.makedirs(f"{out}/CATHODE/PACKS/{p}", exist_ok=True)
+        for f in ("PACK.NPK", "CREDITS.TXT"):
+            shutil.copy(f"{ROOT}/content/packs/{p}/{f}", f"{out}/CATHODE/PACKS/{p}/{f}")
+        npacks += 1
+print(f"{out}: the firmware image, {nprs} presets in CATHODE/PRESETS, {n} wavetable banks ({size / 1e6:.1f} MB) in CATHODE/WT"
+      f" and {npacks} data packs in CATHODE/PACKS")

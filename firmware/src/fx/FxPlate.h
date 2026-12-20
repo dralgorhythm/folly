@@ -7,16 +7,19 @@
 // topology the way Mutable Instruments' fx_engine does it (MIT; Clouds, Rings): every line in ONE float ring with ONE write pointer that
 // moves each sample, so a tap is the pointer plus a constant; full rate; the LFO stepped every 32 samples. Four input allpasses, then a
 // loop of two arms (allpass, allpass, delay, damping) that feed each other, read at a few taps per side. ROOM is the same figure at about
-// a third of the size, with early reflections tapped off the pre-delay line. Mono in, stereo out, wet only.
+// a third of the size, with early reflections tapped off the pre-delay line. CLOUD is the figure a little larger, with an octave-up pitch
+// shifter in the loop (shimmer): arm B hears part of arm A shifted up each pass, so the tail climbs into a cloud. Mono in, stereo out, wet.
+// FREEZE (DECAY at its top stop, FxReverb): a decay of 0 or less holds the loop: gain 1, damping and shimmer out.
 namespace fx {
 
 class FxPlate {
    public:
-    enum Layout { PLATE, ROOM };
+    enum Layout { PLATE, ROOM, CLOUD };
     void prepare(float sampleRate);   // allocates the ring: boot only
     void setLayout(Layout l) { layout_ = l; }
     // control rate. size01 0..1 (the line lengths: land them with applySize, under a dip), decay in seconds, damp in Hz, pre-delay in ms,
-    // mod01 0..1, low cut in Hz, character01 0..1 (PLATE: DIFFUSION, the input allpasses; ROOM: EARLY, the early reflections' level)
+    // mod01 0..1, low cut in Hz, character01 0..1 (PLATE: DIFFUSION, the input allpasses; ROOM: EARLY, the early reflections' level; CLOUD:
+    // SHIMMER, how much of the loop is shifted up). decaySec <= 0 freezes.
     void set(float size01, float decaySec, float dampHz, float preMs, float mod01, float lowCutHz, float character01);
     void applySize();                 // the line lengths go to the set size (the caller dips the return around it)
     void process(const float* in, float* outL, float* outR, int n);
@@ -32,16 +35,21 @@ class FxPlate {
     static constexpr int kLines = 11;   // count-ok: the figure's lines (4 input allpasses, 2 x (2 allpasses + delay), the pre-delay)
     static constexpr int kTaps = 4;     // count-ok: output taps per side
     static constexpr int kEarly = 3;    // count-ok: ROOM's early reflections per side
+    static constexpr int kShiftWindow = 2048;   // count-ok: CLOUD's shifter window, samples (46 ms): a power of two, so the phase wraps by mask
     std::vector<float> ring_;
     int mask_ = 0, wp_ = 0, base_[kLines] = {}, len_[kLines] = {}, clearPos_ = 0, writePeak_ = 0;
     Layout layout_ = PLATE;
     float sr_ = 44100.0f, size01_ = 0.6f, decay_ = 2.5f, preMs_ = 20.0f, character_ = 0.7f;
     float kIn_ = 0.75f, kRt_ = 0.7f, kLp_ = 0.6f, kHp_ = 0.02f, depth_ = 0.0f, early_ = 0.0f;
     float lp1_ = 0.0f, lp2_ = 0.0f, hp_ = 0.0f, lfoU_ = 1.0f, lfoV_ = 0.0f, lfoC_ = 1.0f, lfoS_ = 0.0f;
-    int lfoStep_ = 0, pre_ = 0;
+    int lfoStep_ = 0, pre_ = 0, shiftBase_ = 0, shiftPh_ = 0;
+    bool freeze_ = false;
+    float shimmer_ = 0.0f, out_ = 0.6f;   // CLOUD: the shifted share of arm B's feedback (0 in the other layouts, and frozen)
     int head_[kLines] = {}, tail_[kLines] = {}, tapL_[kTaps] = {}, tapR_[kTaps] = {}, earlyL_[kEarly] = {}, earlyR_[kEarly] = {};
     float modCentre_ = 0.0f;
     void voice();   // the coefficients from the stored knobs and the current lengths
+    template <bool kShift>
+    void run(const float* in, float* outL, float* outR, int n);   // process, with CLOUD's shifter or without
 };
 
 }  // namespace fx
