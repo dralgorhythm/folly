@@ -62,6 +62,7 @@ class Sequencer {
     // its own, so chance steps and random arps replay the rehearsed take. Reseeding is deliberate (a card effect, later the Ground's stored seed,
     // X01/X02) and takes hold at the next PLAY.
     void reseed(uint32_t seed = kSeed) { seed_ = seed; }
+    uint32_t runSeed() const { return runSeed_; }   // this run's (audio/EngineLanes: DRIFT draws from it too)
     int pending() const { return count_; }
     int landingsWaiting() const { return landings_.waiting(); }   // taken from Transport::landings, not landed yet
     // The main loop (P11 #235): the sound locks the next step's notes on lane `li` will carry (what step() puts in NoteStart::locks), so their
