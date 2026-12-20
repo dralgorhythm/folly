@@ -124,6 +124,47 @@ static void testUnknowns() {
     ok(load(k, b) && b.master == 100 && b.bpm == a.bpm, "a shorter META (an older writer) gives the missing field its default");
 }
 
+// X10: DELAY and REVERB store MODEL and CHARACTER after their eight knobs. A file from before (8 columns) loads them as the defaults, and a
+// picked model round-trips
+static void testFxModels() {
+    makeTypical(a);
+    app::setFxModel(a.fx, app::FX_DELAY, 5);    // PITCH
+    app::setFxModel(a.fx, app::FX_REVERB, 4);   // CLOUD
+    a.fx.reverb[app::kFxCharacter] = 100;
+    std::vector<uint8_t> f = save(a);
+    ok(load(f, b) && !memcmp(&a, &b, sizeof(a)) && save(b) == f, "a picked model and CHARACTER round-trip");
+    // rewrite the FX section as an older writer had it: every block 8 columns wide
+    const long fx = findSection(f, kTagFx);
+    ok(fx > 0, "the file has an FX section");
+    std::vector<uint8_t> g(f.begin(), f.begin() + fx + 12);
+    size_t at = (size_t)fx + 12;
+    const int blocks = f[at];
+    g.push_back(f[at++]);
+    for (int i = 0; i < blocks; ++i) {
+        const int unit = f[at] | f[at + 1] << 8, rows = f[at + 2], cols = f[at + 3];
+        const bool model = unit == core::unit::FxDelay || unit == core::unit::FxReverb;
+        const int keep = model ? app::kFxParams : cols;
+        g.insert(g.end(), f.begin() + (long)at, f.begin() + (long)at + 4);
+        g[g.size() - 1] = (uint8_t)keep;
+        at += 4;
+        for (int r = 0; r < rows; ++r) {
+            g.insert(g.end(), f.begin() + (long)at, f.begin() + (long)at + 2 * keep);
+            at += 2 * (size_t)cols;
+        }
+    }
+    const uint32_t len = (uint32_t)(g.size() - (size_t)fx - 12);
+    memcpy(&g[(size_t)fx + 8], &len, 4);
+    g.insert(g.end(), f.begin() + (long)at, f.end());
+    restamp(g);
+    ok(load(g, b), "an 8-column FX section loads");
+    ok(b.fx.delay[app::kFxModel] == 0 && b.fx.delay[app::kFxCharacter] == app::fxCharacterDefault(app::FX_DELAY, 0) &&
+           b.fx.reverb[app::kFxModel] == 0 && b.fx.reverb[app::kFxCharacter] == app::fxCharacterDefault(app::FX_REVERB, 0),
+       "and gives MODEL and CHARACTER their defaults (DIGITAL, HALL)");
+    ok(!memcmp(b.fx.delay, a.fx.delay, sizeof(int16_t) * app::kFxParams) && !memcmp(b.fx.reverb, a.fx.reverb, sizeof(int16_t) * app::kFxParams) &&
+           !memcmp(b.fx.amp, a.fx.amp, sizeof(a.fx.amp)),
+       "the eight knobs and every other block load as written");
+}
+
 static void testDamage() {
     makeTypical(a);
     const std::vector<uint8_t> f = save(a);
@@ -165,6 +206,7 @@ int main() {
     testRoundTrip();
     testLocksAreParamIds();
     testUnknowns();
+    testFxModels();
     testDamage();
     testRegistryFits();
     return done();

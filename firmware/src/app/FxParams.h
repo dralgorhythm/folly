@@ -11,7 +11,12 @@
 // way for the screen, the sound and the tests.
 namespace app {
 
-constexpr int kFxParams = 8;
+constexpr int kFxParams = 8;   // the knobs of an effect's view
+// DELAY and REVERB store two values more after their eight knobs (X10, design 12.1a): MODEL (a list: the slot's model registry,
+// fx/FxModels.h) and CHARACTER (the model's own knob, 0..127, or its stops). They have no knob on today's eight-knob view: the desk and
+// SLOTS faces place them. MODEL is setup: never TEMP, a card or a lock (app/ParamIds.h paramIsSetup)
+constexpr int kFxModel = 8, kFxCharacter = 9;   // count-ok: the value indices after the eight knobs
+constexpr int kFxValues = 10;                   // count-ok: eight knobs + MODEL + CHARACTER (DELAY and REVERB)
 constexpr int kSends = 4;        // DELAY, REVERB, CHORUS, and one kept for later (always 0)
 constexpr int kSendsUsed = 3;
 constexpr int kFxParts = cap::kSounds;   // a row per sound
@@ -28,11 +33,13 @@ struct FxParamDef {
     double defReal;           // the default, in real units (a list: its index)
     const char* const* list;  // a list: its names; the value is the index
     int8_t nList;
+    const char* top = nullptr;   // shown instead of the value at the top stop (127): REVERB DECAY's FREEZE
 };
 
 const char* fxViewName(int view);
 const FxParamDef& fxDef(int view, int i);   // view 0..4 (FX_SENDS: i 0..2 are DELAY, REVERB, CHORUS)
 int fxCount(int view);                      // knobs in the view that hold a value
+int fxValueCount(int view);                 // values the view stores: fxCount, plus MODEL and CHARACTER for DELAY and REVERB
 inline int fxMax(const FxParamDef& d) { return d.list ? d.nList - 1 : 127; }
 int fxDefault(int view, int i);             // the default as the stored number
 double fxReal(const FxParamDef& d, int v);  // the value in real units (a list: the index)
@@ -43,12 +50,22 @@ constexpr int kDelayModes = 8;
 double delayMs(int mode, int timeValue, int bpm);
 
 struct FxSettings {
-    int16_t delay[kFxParams], reverb[kFxParams], chorus[kFxParams], comp[kFxParams];
+    int16_t delay[kFxValues], reverb[kFxValues], chorus[kFxParams], comp[kFxParams];
     int16_t amp[kFxParts][kFxParams];
     int16_t send[kFxParts][kSends];
 };
 void defaultFx(FxSettings& fx);
 void sanitizeFx(FxSettings& fx);
+// The model-aware face of DELAY and REVERB (X10): the CHARACTER knob's label is the running model's, its value may be a stop, and a shared
+// knob the model does not use is dimmed. Any other view or index: the plain definition.
+const char* fxLabel(const FxSettings& fx, int view, int i);
+void formatFxValue(Text& out, const FxSettings& fx, int view, int i, int part = 0);   // (part: AMP and SENDS rows)
+bool fxIgnored(const FxSettings& fx, int view, int i);
+// MODEL changes CHARACTER to the new model's default (the engine does the same: FxDelay/FxReverb::setModel)
+void setFxModel(FxSettings& fx, int view, int model);
+// CHARACTER's stored value as the engine's 0..1 for model row `model` (its default gives the row's characterDef exactly)
+float fxCharacter01(int view, int model, int v);
+int fxCharacterDefault(int view, int model);
 // The stored array and length of a view's values for part `part` (AMP and SENDS are per part).
 int16_t* fxValues(FxSettings& fx, int view, int part);
 const int16_t* fxValues(const FxSettings& fx, int view, int part);
