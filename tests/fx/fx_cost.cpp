@@ -100,7 +100,7 @@ int main(int argc, char** argv) {
 #ifndef FX_COST_DELAY_MODEL
 #define FX_COST_DELAY_MODEL 0
 #endif
-    const int model = FX_COST_DELAY_MODEL;   // fx_cost_arm.sh FX_COST_DELAY_MODEL=1 PINGPONG, 2 TAPE
+    const int model = FX_COST_DELAY_MODEL;   // fx_cost_arm.sh FX_COST_DELAY_MODEL=1 PINGPONG, 2 TAPE, 3 LORES, 4 REVERSE, 5 PITCH
 #ifndef FX_COST_REVERB_MODEL
 #define FX_COST_REVERB_MODEL 0
 #endif
