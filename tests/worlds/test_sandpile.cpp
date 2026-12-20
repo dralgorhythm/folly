@@ -109,8 +109,8 @@ static void testLargeAvalanche() {
     memcpy(k, preset(sandpile::kFill), kKnobs);
     k[sandpile::kPour] = 0;
     const Run r = run(k, kSeeds[0], 2 * bounds::kHoldBars, 0, 0, [](sandpile::State& s) {
-        for (uint8_t& c : s.cell) c = 3;
-        s.cell[(sandpile::kSide / 2) * sandpile::kSide + sandpile::kSide / 2] = 4;
+        for (uint32_t& row : s.row) row = 0x33333333u;
+        sandpile::setCell(s, sandpile::kSide / 2, sandpile::kSide / 2, 4);
         s.grains = (uint16_t)(3 * sandpile::kCells + 1);
     });
     CHECK(!r.release.empty() && r.release[0] >= 115, "the primed pile toppled only %d cells", r.release.empty() ? -1 : r.release[0]);
@@ -126,17 +126,18 @@ static void testLargeAvalanche() {
     printf("  large avalanche: %d cells, %zu hits, last at tick %u of %u\n", r.release.empty() ? 0 : r.release[0], rel.size(), rel.empty() ? 0 : rel.back().tick, kPhrase);
 }
 
-// A dam far past kMaxHits waves (80 grains held on the centre): waves group, and it still fits its beat and decays.
+// A dam far past kMaxHits waves (a full cell on a primed square: 26 waves): waves group in twos, and it still fits its beat and decays.
 static void testGroupedRelease() {
     uint8_t k[kKnobs];
     memcpy(k, preset(sandpile::kFill), kKnobs);
     k[sandpile::kPour] = 0;
     const Run r = run(k, kSeeds[0], bounds::kHoldBars, 0, 0, [](sandpile::State& s) {
-        s.cell[(sandpile::kSide / 2) * sandpile::kSide + sandpile::kSide / 2] = 80;
-        s.grains = (uint16_t)(s.grains + 80);
+        for (uint32_t& row : s.row) row = 0x33333333u;
+        sandpile::setCell(s, sandpile::kSide / 2, sandpile::kSide / 2, sandpile::kCellMax);
+        s.grains = (uint16_t)(3 * sandpile::kCells + sandpile::kCellMax - 3);
     });
     const Hits rel = releaseOf(r.hits, kPhrase);
-    CHECK((int)rel.size() == sandpile::kMaxHits, "a grouped release sounded %zu hits", rel.size());
+    CHECK(rel.size() == 13, "a grouped release (26 waves) sounded %zu hits, not 13", rel.size());
     int loud = 0;
     for (const groove::Hit& h : rel) {
         CHECK(h.tick >= kPhrase - bounds::kReleaseWindowTicks && h.tick < kPhrase, "grouped release hit at %u", h.tick);
@@ -145,6 +146,31 @@ static void testGroupedRelease() {
     if (!rel.empty()) CHECK(rel.back().vel * 100 <= loud * bounds::kLastOverLoudestPct, "grouped release: last %u vs loudest %d", rel.back().vel, loud);
     for (int ch = 1; ch < sandpile::kChannels; ++ch) CHECK(groove::minSameChannelGap(rel, ch) >= bounds::kMinSameChannelGap, "grouped ch %d gap", ch);
     printf("  grouped release: %d cells in %zu hits\n", r.release.empty() ? 0 : r.release[0], rel.size());
+}
+
+// The release is counted ahead (#293): the grain that dams a primed square lands one step before the window, and
+// by the window the plan is done (kPlanWaves waves a tick), so the window tick only reads it.
+static void testPlanCountedAhead() {
+    uint8_t k[kKnobs];
+    memcpy(k, preset(sandpile::kFill), kKnobs);
+    k[sandpile::kPour] = 127;
+    k[sandpile::kSite] = 0;
+    Slot s;
+    start(s, &sandpile::kDesc, kSeeds[0], k);
+    auto& st = *reinterpret_cast<sandpile::State*>(s.state);
+    for (uint32_t& row : st.row) row = 0x33333333u;
+    st.acc = 2 << 8;   // two grains owed: the next step drops one for sure
+    TimedHit h[64];
+    const Tick window = kPhrase - kTicksPerBeat, grain = window - cap::kTicksPerStep;
+    Tick t = grain;
+    worlds::tick(s, t++, h, 64);
+    CHECK(stateOf(s).planStage == sandpile::kPlanCount, "the damming grain did not start the plan (stage %u)", stateOf(s).planStage);
+    for (; t < window; ++t) worlds::tick(s, t, h, 64);
+    CHECK(stateOf(s).planStage == sandpile::kPlanReady && stateOf(s).planWaves == 9 && stateOf(s).planTotal == 120,
+          "plan by the window: stage %u, %u waves, %u cells", stateOf(s).planStage, stateOf(s).planWaves, stateOf(s).planTotal);
+    int fired = 0;
+    for (; t < kPhrase; ++t) fired += worlds::tick(s, t, h, 64);
+    CHECK(fired == 9 && stateOf(s).toppled == 120, "the counted release sounded %d hits, %u cells", fired, stateOf(s).toppled);
 }
 
 static void testTrickle() {
@@ -312,7 +338,7 @@ static void testFace() {
             st->n = 200;
             st->lastDrop = 255;
             st->dust = 0;
-            st->cell[0] = 255;
+            st->row[0] = 0xFFFFFFFFu;
         }
         c.begin(0);
         sandpile::kDesc.draw(copy, c, area, 0xE0A040);
@@ -391,6 +417,7 @@ int main() {
     testFillsEndOnTheOne();
     testLargeAvalanche();
     testGroupedRelease();
+    testPlanCountedAhead();
     testTrickle();
     testTension();
     testContract();
