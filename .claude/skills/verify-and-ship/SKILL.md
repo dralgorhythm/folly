@@ -71,9 +71,6 @@ green **with no change to the references**.
 
 ## Gotchas this catches (and one it doesn't)
 
-- **Schema drift:** `web/www/preset-schema.js` is generated from the firmware tables;
-  the quick gate fails if it's stale. Regenerate, don't hand-edit:
-  `tests/build/preset_schema content/data/wavetables > web/www/preset-schema.js`.
 - **Preset/wavetable data** is regenerated and diffed; if it rewrote `content/`, look
   at `git diff` — your generator inputs changed.
 - **FMA:** host tests build with `-mfma` on x86-64 (`tests/CMakeLists.txt`) because the goldens

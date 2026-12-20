@@ -1,6 +1,6 @@
 # How changes go in
 
-`main` is what works: the checks pass on it. Changes go in through a branch and a pull request. CI (`.github/workflows/ci.yml`) runs on every push and pull request to `main`: `tools/check_all.sh --quick` (the host tests, the preset files and the preset-editor schema check), the ARM build (its memory table is in the log), and the WASM build with the web tests in headless Chrome. Only the DSP fork check needs the private `ref/upstream`, so run the full `tools/check_all.sh` yourself before a release.
+`main` is what works: the checks pass on it. Changes go in through a branch and a pull request. CI (`.github/workflows/ci.yml`) runs on every push and pull request to `main`: `tools/check_all.sh --quick` (the host tests and the preset files), the ARM build (its memory table is in the log), and the WASM build with the web tests in headless Chrome. Only the DSP fork check needs the private `ref/upstream`, so run the full `tools/check_all.sh` yourself before a release.
 
 1. **Branch** from an up-to-date `main`: `git switch main && git pull && git switch -c <kind>/<short-name>`. Kinds: `feature/`, `fix/`, `docs/`, `workflow/`.
 2. **Commit** in steps that make sense on their own. The message says what changed and why; the first line is the summary.

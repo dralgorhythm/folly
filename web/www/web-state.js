@@ -1,6 +1,6 @@
 "use strict";
 // Made by tools/gen_web_state.cpp from web/src/WebState.def and the firmware's Mode and page enums: do not edit.
-// What wb_state hands the page (web_api.cpp), read by name: engine-worker.js takes STATE values, learn.js reads them with readState.
+// What wb_state hands the page (web_api.cpp), read by name: engine-worker.js takes STATE values, web/test reads them with readState.
 const STATE = 98;
 const MODE = { Play: 0, Step: 1, Sound: 2, Mixer: 3, Browse: 4, Project: 5, Song: 6, Fx: 7, Save: 8, Record: 9, Info: 10 };
 const PAGE = { OSC1: 0, OSC2: 1, SUB: 2, FLT1: 3, FLT2: 4, GRIT: 5, AMP: 6, MOD: 7, GLOB: 8, SMP: 9, SFLT: 10, SAMP: 11, SLC: 12, LOOP: 13 };

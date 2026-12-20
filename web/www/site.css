@@ -5,7 +5,7 @@
 @font-face{font-family:"Jersey 10";src:url(fonts/Jersey10-Regular.woff) format("woff");font-display:swap}
 html:root{
   --k:#000; --navy:#1a1058; --deep:#0e0838; --violet:#6a1e9c; --steel:#4f78b0; --ice:#b6cce4; --white:#fffaf0; --orange:#ff8a30; --red:#c23a24; --cyan:#30c0e0;
-  /* the names style.css and the lessons use */
+  /* the names style.css uses */
   --bg:var(--k); --panel:var(--navy); --panel2:var(--deep); --line:var(--steel); --fg:var(--white); --muted:var(--ice); --accent:var(--orange); --a:var(--cyan); --b:var(--orange); --c:var(--red); --blue:var(--cyan);
   --face:"Jersey 10",ui-monospace,Menlo,Consolas,monospace; --t1:18.667px; --t2:37.333px; --t3:56px;
   color-scheme:dark;
@@ -149,85 +149,7 @@ body.tool #toast{background:var(--navy);border:0;border-radius:0;box-shadow:0 -4
 body.tool button:not(.btn):not(.key):not(.tri){font:var(--t1)/28px var(--face);text-transform:uppercase;color:var(--k);background:var(--ice);border:0;border-radius:0;padding:2px 12px;box-shadow:0 -4px 0 var(--white),0 4px 0 var(--steel),-4px 0 0 var(--white),4px 0 0 var(--steel);margin:4px}
 body.tool button:not(.btn):not(.key):not(.tri):hover{background:var(--white)}
 body.tool button.primary{background:var(--orange);color:var(--k)}
-/* the lessons: a level select beside the panel */
-body.tool #lesson{background:var(--navy);border:0;border-radius:0;box-shadow:inset 0 0 0 4px var(--ice);padding:16px 20px}
-body.tool #lesson h2{font:var(--t2)/40px var(--face);text-transform:uppercase}
-body.tool #lesson .kicker{font:var(--t1)/28px var(--face);color:var(--orange);text-transform:uppercase;letter-spacing:0}
-body.tool #lesson .say{font:var(--t2)/40px var(--face);margin:12px 0 8px}
-body.tool #lesson .why,body.tool #lesson .note{color:var(--ice);font:var(--t1)/28px var(--face)}
-body.tool #lesson .hint{border-left:4px solid var(--orange);border-radius:0;background:var(--deep)}
-body.tool #lesson .dots i{border-radius:0;height:8px} body.tool #lesson li .tick{color:var(--cyan)}
-body.tool #lesson ol{counter-reset:level;gap:12px}
-body.tool #lesson li button{justify-content:flex-start;gap:8px;text-transform:none;background:var(--deep);color:var(--white);box-shadow:0 -4px 0 var(--steel),0 4px 0 var(--steel),-4px 0 0 var(--steel),4px 0 0 var(--steel);padding:4px 8px}
-body.tool #lesson li button:hover{background:var(--violet)}
-body.tool #lesson li button span:last-child{margin-left:auto;color:var(--orange)}
-body.tool #lesson li button span.tick{color:var(--cyan)}
 .wide-note{display:none;background:var(--violet);padding:8px 16px}
-
-/* the librarian */
-.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 24px;align-items:start}
-table.presets{width:100%;border-collapse:collapse;font:inherit}
-table.presets th{text-align:left;font-weight:400;color:var(--ice);text-transform:uppercase;border-bottom:4px solid var(--steel);padding:0 8px 0 0}
-table.presets td{padding:2px 8px 2px 0;vertical-align:top;overflow-wrap:anywhere}
-table.presets tr.sel td{background:var(--violet)}
-table.presets input{accent-color:var(--orange);width:16px;height:16px;margin:6px 0 0}
-table.presets td:nth-child(2),table.presets td:nth-child(4){white-space:nowrap;overflow-wrap:normal}
-.scroll{max-height:392px;overflow:auto;background:var(--deep);padding:4px 8px;margin:0 0 16px}
-.drop{background:var(--deep);padding:12px;margin:0 0 16px}
-.drop.over{background:var(--violet)}
-.status{min-height:28px;margin:0 0 12px}
-.status.bad{color:var(--orange)} .status.good{color:var(--cyan)}
-.bad-file{color:var(--orange)}
-.meter{height:16px;background:var(--deep);margin:0 0 12px}
-.meter i{display:block;height:100%;width:0;background:repeating-linear-gradient(90deg,var(--cyan) 0 12px,var(--deep) 12px 16px)}
-.log{font:inherit;height:196px;overflow:auto;background:var(--k);padding:4px 8px;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
-dialog.requester{background:var(--navy);color:var(--white);border:0;box-shadow:0 -4px 0 var(--orange),0 4px 0 var(--orange),-4px 0 0 var(--orange),4px 0 0 var(--orange);padding:0;max-width:min(560px,calc(100vw - 48px));font:inherit}
-dialog.requester::backdrop{background:repeating-conic-gradient(var(--deep) 0 25%,var(--k) 0 50%) 0 0/4px 4px}
-dialog.requester h3{color:var(--orange);text-transform:uppercase;font:var(--t2)/40px var(--face);margin:0;padding:12px 16px 0}
-dialog.requester .in{padding:8px 16px 16px}
-dialog.requester ul{max-height:192px;overflow:auto;margin:0 0 12px;padding-left:20px}
-details summary{cursor:pointer;color:var(--cyan)}
-
-/* the preset editor: tabs for the panel's pages, eight sliders or lists to a page */
-.btn.mini{padding:0 8px;margin:2px 0;box-shadow:none;line-height:24px}
-.btn.mini:active{box-shadow:none}
-.ed-head{background:var(--deep);padding:4px 8px}
-.ed-head b{font-weight:400;color:var(--orange);white-space:pre-wrap}
-.ed-fields{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:8px 16px;align-items:start;margin:0 0 16px}
-.ed-field label{display:block;color:var(--ice);text-transform:uppercase}
-.ed-field select.btn{width:calc(100% - 8px)}
-input.ed-name{display:block;width:calc(100% - 8px);margin:4px;font:inherit;color:var(--white);background:var(--k);border:0;border-radius:0;padding:4px 12px;box-shadow:0 -4px 0 var(--steel),0 4px 0 var(--steel),-4px 0 0 var(--steel),4px 0 0 var(--steel)}
-.ed-field .status{min-height:0;margin:8px 0 0}
-.ed-tabs{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:0 0 12px}
-.ed-tab{font:inherit;text-transform:uppercase;color:var(--ice);background:var(--deep);border:0;border-radius:0;padding:0 8px;cursor:pointer}
-.ed-tab:hover{color:var(--white);background:var(--violet)}
-.ed-tab[aria-selected=true]{color:var(--k);background:var(--orange)}
-.ed-tab.changed::after{content:" *"}
-.ed-gap{color:var(--ice);text-transform:uppercase;padding:0 8px 0 16px}
-.ed-about{color:var(--ice);margin:0 0 8px}
-.ed-carry{display:flex;gap:8px;align-items:center;cursor:pointer}
-.ed-carry input{accent-color:var(--orange);width:16px;height:16px;margin:0}
-.knobs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 16px}
-.knob{background:var(--deep);padding:4px 8px 8px;min-width:0}
-.knob-top{display:flex;justify-content:space-between;gap:8px;cursor:pointer}
-.knob-name{color:var(--orange)}
-.knob-val{color:var(--white);white-space:nowrap}
-.knob.changed .knob-val::after{content:" *";color:var(--orange)}
-.knob-hint{color:var(--ice);margin:0;line-height:24px}
-.knob.idle .knob-name,.knob.idle .knob-val,.knob.idle .knob-hint{color:var(--steel)}
-.knob select.btn{width:calc(100% - 8px)}
-input.ed-range{-webkit-appearance:none;appearance:none;display:block;width:100%;height:32px;margin:0;padding:0;background:transparent;cursor:pointer}
-input.ed-range::-webkit-slider-runnable-track{height:8px;background:linear-gradient(90deg,var(--cyan) var(--p,0%),var(--k) var(--p,0%))}
-input.ed-range::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:24px;margin-top:-8px;border:0;border-radius:0;background:var(--orange);box-shadow:inset 0 4px 0 var(--white),inset 0 -4px 0 var(--red)}
-input.ed-range::-moz-range-track{height:8px;background:var(--k)}
-input.ed-range::-moz-range-progress{height:8px;background:var(--cyan)}
-input.ed-range::-moz-range-thumb{width:16px;height:24px;border:0;border-radius:0;background:var(--orange);box-shadow:inset 0 4px 0 var(--white),inset 0 -4px 0 var(--red)}
-input.ed-range:disabled{cursor:default}
-input.ed-range:disabled::-webkit-slider-thumb{background:var(--steel);box-shadow:none}
-input.ed-range:disabled::-moz-range-thumb{background:var(--steel);box-shadow:none}
-.ed-hear{background:var(--deep);padding:8px;margin:0 0 16px}
-.ed-hear .meter{background:var(--k);margin:0 0 8px}
-
 /* the panel fits the height it has, or the ten keys under it are off the screen on a short laptop or a phone on its side */
 @media (min-width:1001px),(max-height:500px){
   body.tool #panelWrap{container-type:size}
@@ -269,7 +191,6 @@ input.ed-range:disabled::-moz-range-thumb{background:var(--steel);box-shadow:non
   .menubar nav a{flex:1 1 25%;text-align:center;line-height:26px;padding:0 4px}
   .wide-note{display:none}
   body.tool #tab-panel{flex-direction:row}
-  body.tool #lesson{flex:0 0 38%;max-height:none}
   body.tool #panelWrap,body.learning.tool #panelWrap{flex:1 1 0;overflow:auto}
 }
 /* something only a keyboard or a screen reader needs to see */

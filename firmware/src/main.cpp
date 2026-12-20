@@ -38,7 +38,6 @@
 #include "i2s.h"
 #include "midi/MidiIn.h"
 #include "midi/MidiOut.h"
-#include "midi/PresetLink.h"
 #include "midi/MidiOut.h"
 #include "memory/Mpu.h"
 #include "app/PresetFile.h"
@@ -105,21 +104,6 @@ static void showBusy(const char* msg) {
 }
 
 static void showBusy(const char* msg);
-// The librarian asks for a song as a MIDI file. Not during an export: that has the scratch project, and the instrument
-struct SongMidiBuffer : app::ByteSink {
-    uint8_t* at = nullptr;
-    uint32_t used = 0;
-    static constexpr uint32_t kBytes = 256u * 1024u;
-    bool write(const void* d, size_t n) override {
-        if (used + n > kBytes) return false;
-        memcpy(at + used, d, n);
-        used += (uint32_t)n;
-        return true;
-    }
-};
-static SongMidiBuffer songMidiOut;
-static const uint8_t* songMidi(int song, uint32_t& size);
-static midi::PresetLink presetLink(midi::sendLong, showBusy);   // the website's librarian, over the MIDI sockets
 static int notFitting = -1;   // a sample that did not fit even after eviction: not tried again until the next project load
 
 // What the UI needs from the board: time, sound, the card.
@@ -326,16 +310,6 @@ class BoardServices : public app::Services {
     board::Card::Load auditionLoad_ = board::Card::Load::Ok;
 };
 static BoardServices services;
-
-static const uint8_t* songMidi(int song, uint32_t& size) {
-    if (ui->exporting() || song < 0 || song >= app::kGrounds) return nullptr;   // `song` names a Ground since L11
-    songMidiOut.used = 0;
-    *scratchProject = *project;
-    showBusy("MIDI" GLYPH_ELLIPSIS);
-    if (!app::writeSongMidi(*scratchProject, song, samples, songMidiOut)) return nullptr;
-    size = songMidiOut.used;
-    return songMidiOut.at;
-}
 
 static float blockLoad() { return (float)audioEngine.stats.last / (float)audioEngine.budgetCycles(); }
 static uint32_t tickMs() { return HAL_GetTick(); }
@@ -799,11 +773,10 @@ int main() {
     app::buildFactorySamples(*samples, factory, app::kFactoryFrames);
     const int firstCard = samples->count;
     firstCardSample = firstCard;
-    // what a load, a render or the librarian will want later comes now: after the card has taken its cache, SDRAM is the engines' and what is asked for too late never comes
+    // what a load or a render will want later comes now: after the card has taken its cache, SDRAM is the engines' and what is asked for too late never comes
     project = new app::Project;
     scratchProject = new app::Project;
     exporter = new audio::SongExport(*project, transport, instrument, *samples, *scratchProject, exportFiles);
-    songMidiOut.at = new uint8_t[SongMidiBuffer::kBytes];
     app::midiExportInit();
     const bool cardOk = board::card.mount();
     if (cardOk) board::card.indexSamples(*samples);
@@ -866,7 +839,6 @@ int main() {
         if (slots > 0) waveStore.init(reinterpret_cast<nemesis::dsp::Real*>(arena), slots, nullptr, &instrument.sharedTables(), &board::card.waves());
     }
     instrument.setMidi(&midi::rxQueue, midi::send);   // the lanes play and send on their MIDI channels (PROJECT, view 2)
-    presetLink.setSongMidi(songMidi);
     instrument.setClockInput(true);
     instrument.setSyncPins([] { return (SYNC_IN_PULSE_GPIO_Port->IDR & SYNC_IN_PULSE_Pin) != 0; }, [](bool pulse, bool gate) {
         SYNC_OUT_PULSE_GPIO_Port->BSRR = pulse ? SYNC_OUT_PULSE_Pin : (uint32_t)SYNC_OUT_PULSE_Pin << 16;
@@ -920,14 +892,7 @@ int main() {
         if (wasSoaking && !board::soakStatus.running) writeDiagFile(now, presentMaxUs);   // the card test ended: its result in NEMDIAG.TXT
         wasSoaking = board::soakStatus.running != 0;
 #endif
-        {   // (the card it may touch is the main loop's, and the audio plays on through it)
-            static uint8_t message[midi::kSysexMax];
-            int bytes = 0;
-            if (app::presetLibraryOpen() && !board::card.mounted()) app::presetsForget();   // pulled: nothing to offer any more
-            if (midi::sysexIn.take(message, bytes)) presetLink.receive(message, bytes, now);
-            presetLink.step(now);
-            if (presetLink.changed()) ui->dirty();
-        }
+        if (app::presetLibraryOpen() && !board::card.mounted()) app::presetsForget();   // pulled: nothing to offer any more
         ui->tick();
         instrument.setLivePart(ui->part());   // a MIDI channel no lane uses plays the part on screen
         instrument.prebuild();   // the next step's locked patches, out of the audio interrupt (P11 #235)
