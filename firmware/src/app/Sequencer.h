@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 #include "app/Model.h"
-#include "app/Ui.h"
+#include "app/Transport.h"
 #include "core/Probe.h"
 #include "core/Random.h"
 #include "core/TickClock.h"
@@ -100,26 +100,46 @@ class Sequencer {
         int note, vel, gate, prob;    // gate in 32nds of a step, prob in %
         int chord, inv, spread, strum;   // strum in ms
     };
-    const Lane& laneAt(int li) const { return pj_.patterns[tp_.pat].lanes[li]; }   // (only the accessors below use it)
-    int laneLen(int li) const { return laneAt(li).n; }
-    bool laneMuted(int li) const { return laneAt(li).mute != 0; }
-    uint8_t laneSound(int li) const { return laneAt(li).part; }   // what NoteStart::part and the sink's calls name
-    bool laneSampler(int li) const { return isSampler(pj_, laneAt(li).part); }
-    int laneRoot(int li) const { return laneAt(li).root; }
-    double laneLevel(int li) const { return laneAt(li).level / 127.0; }
-    const Arp& laneArp(int li) const { return laneAt(li).arp; }
-    int laneSample(int li) const { return laneAt(li).sample(); }
-    int laneSlice(int li, int i) const { return laneAt(li).smpParam(PG_SLC, i); }   // the lane's SLICE page knob i
+    // v10: lane = sound; the playing Ground's lane head, steps and lock pool. Locks reach the instrument in today's keys (runtimeLock).
+    const Ground& ground() const { return pj_.grounds[tp_.pat < kGrounds ? tp_.pat : 0]; }
+    const LaneHead& head(int li) const { return ground().lanes[li]; }
+    const StepCore& core(int li, int i) const { return stepAt(ground(), li, i); }
+    int laneLen(int li) const { return head(li).len; }
+    bool laneMuted(int li) const { return pj_.sounds[li].mute != 0; }
+    uint8_t laneSound(int li) const { return (uint8_t)li; }   // what NoteStart::part and the sink's calls name
+    bool laneSampler(int li) const { return pj_.sounds[li].engine == core::unit::Sampler; }
+    int laneRoot(int li) const { return head(li).root; }
+    double laneLevel(int) const { return 1.0; }   // a sound's level is COLOUR LEVEL, the instrument's gain (the converter folds today's lane level in)
+    const Arp& laneArp(int li) const { return head(li).arp; }
+    int laneSample(int li) const { return pj_.sounds[li].params[0]; }
+    int laneSlice(int li, int i) const { return pj_.sounds[li].params[lanePageIndex(PG_SLC) * kParamsPerPage + i]; }   // the SLICE page knob i
     int sliceMode(int li) const { return laneSampler(li) ? laneSlice(li, SLC_MODE) : (int)SLICE_OFF; }
-    bool stepPlays(int li, int i, bool fill) const { return trig(laneAt(li), i, fill); }
+    bool stepPlays(int li, int i, bool fill) const { return app::stepPlays(ground(), li, i, fill); }
     StepRead stepRead(int li, int i) const {
-        const Step& s = laneAt(li).st[i];
-        return StepRead{s.note, s.vel, s.gate, s.prob, s.chord, s.inv, s.spread, s.strum};
+        const StepCore& s = core(li, i);
+        const Ground& g = ground();
+        const int pos = stepPos(li, i);
+        auto x = [&](LockStep e) { return (int)lockValue(g, pos, lockKeyOfStep(e), 0); };
+        return StepRead{s.note, s.vel, s.gate, s.prob, x(LS_CHORD), x(LS_INV), x(LS_SPREAD), x(LS_STRUM)};
     }
-    int stepLockCount(int li, int i) const { const int n = laneAt(li).st[i].nLocks; return n < kLocksPerStep ? n : kLocksPerStep; }
-    Lock stepLock(int li, int i, int k) const { return laneAt(li).st[i].locks[k]; }
-    int16_t stepLockValue(int li, int i, uint8_t key, int16_t otherwise) const { return laneAt(li).st[i].lockValue(key, otherwise); }
-    int groundLen() const { return patLen(pj_.patterns[tp_.pat]); }   // steps before the playing pattern wraps
+    // the step's locks the instrument plays (a step extra or a value it has no place for is left out), in today's keys
+    int stepLocks(int li, int i, Lock* out) const {
+        const Ground& g = ground();
+        int first = 0, n = findLocks(g, stepPos(li, i), &first), m = 0;
+        for (int k = 0; k < n && m < kLocksPerStep; ++k) {
+            const StepLock& sl = g.locks[first + k];
+            int16_t v = sl.value;
+            const int key = runtimeLock(sl.key, laneSampler(li), &v);
+            if (key >= 0) out[m++] = Lock{(uint8_t)key, 0, v};
+        }
+        return m;
+    }
+    int16_t stepLockValue(int li, int i, uint8_t key, int16_t otherwise) const {
+        Lock l[kLocksPerStep];
+        for (int k = 0, n = stepLocks(li, i, l); k < n; ++k) if (l[k].key == key) return l[k].value;
+        return otherwise;
+    }
+    int groundLen() const { return ground().bars * cap::kStepsPerBar; }   // steps before the playing Ground wraps
     int bpm() const { return pj_.bpm; }
     int swing() const { return tp_.clockExt ? 0 : pj_.swing; }   // a clock from outside sets the time
     int scaled(int pitch) const { return scaleNote(pitch, pj_.key, pj_.scale); }   // the project scale (synth lanes only)

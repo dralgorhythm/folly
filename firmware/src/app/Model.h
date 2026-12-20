@@ -97,6 +97,9 @@ void defaultMidi(LaneMidi midi[kLanes]);         // lanes 1-7 on channels 1-7; d
 // A sound: what a lane plays (lane i plays sound i, from the cutover), and what the engine, the effects and the governor keep their state by.
 constexpr int kSounds = cap::kSounds;
 static_assert(kSounds == kLanes, "a lane owns its sound");
+// A sound's letter and colour, by lane (today's seven part colours, then three more; the look's final palette is X05's).
+static const char* const kPartName[kSounds] = {"A", "B", "C", "D", "E", "F", "G", "H", "I", "J"};
+static const uint32_t kPartHex[kSounds] = {0xff8a3d, 0x19d3e6, 0xff4fa3, 0xffd93d, 0x7ee05a, 0xa98bff, 0x4f8dff, 0x5cffd6, 0xff5c5c, 0xffb3e6};
 using SoundId = uint8_t;
 constexpr int kVoiceBudget = DBOY_COST_LEAN ? cost::lean_table::kVoiceBudget : 5;   // in plain voices of the engine the cost model describes
 constexpr int kMaxSteps = cap::kMaxSteps;   // a lane's steps (today's model had 32: legacy::kMaxSteps)
@@ -114,8 +117,6 @@ constexpr int kSongRows = 64;
 constexpr int kLocksPerStep = cap::kLocksPerStep;
 
 static_assert(kParts <= 8, "Project::partsIdle has a bit per part");
-static const char* const kPartName[kParts] = {"A", "B", "C", "D", "E", "F", "G"};
-static const uint32_t kPartHex[kParts] = {0xff8a3d, 0x19d3e6, 0xff4fa3, 0xffd93d, 0x7ee05a, 0xa98bff, 0x4f8dff};
 
 enum PartType : uint8_t { PT_CATHODE = 0, PT_SAMPLER = 1 };
 
@@ -373,6 +374,14 @@ inline int stepPos(int lane, int step) { return lane * cap::kMaxSteps + step; }
 inline StepCore& stepAt(Ground& g, int lane, int step) { return g.steps[stepPos(lane, step)]; }
 inline const StepCore& stepAt(const Ground& g, int lane, int step) { return g.steps[stepPos(lane, step)]; }
 inline bool followsProject(const Ground& g) { return g.bpm == kFollowBpm; }
+// Whether step i of lane `lane` plays (FILL held: a Euclid rhythm's hits doubled). A Euclid lane's own steps are taps that flip its rhythm.
+inline bool stepPlays(const Ground& g, int lane, int i, bool fill) {
+    const LaneHead& h = g.lanes[lane];
+    const bool on = stepOn(stepAt(g, lane, i));
+    if (h.source != SRC_EUCLID || !h.len) return on;
+    const int k = fill ? (h.euK * 2 < h.len ? h.euK * 2 : h.len) : h.euK;
+    return euclidHit(h.len, k, h.euR, i % h.len) != on;
+}
 
 // Key <-> what it names, given the lane's engine. lockParam: false for a step extra (lockStep gives it, else -1). lockKeyOf: -1 when the
 // unit is neither `engine` nor COLOUR, or the index is past what a sound holds.
@@ -425,6 +434,11 @@ struct Project {
     uint8_t scale;     // kScales
     uint8_t master;    // lim::kLevel
     uint8_t pad[2];   // count-ok: padding bytes, not a count
+    // Runtime, never stored (the file writes fields by name): a bit per sound nothing plays and that is not sounding (refreshIdle, main loop;
+    // the voice budget and the degrade ladder skip it), and a bit per sound holding an amp slot (FxSection's, copied in by the instrument
+    // for the cost model). One home each, as today's Project had them.
+    uint16_t idle;
+    uint16_t ampHeld;
     Sound sounds[cap::kLanes];           // lane i plays sounds[i]
     FxSettings fx;                       // shared effects; X04 re-keys the per-part rows (sends move to COLOUR, amps are insert slots)
     Ground grounds[cap::kGrounds];
@@ -434,7 +448,7 @@ struct Project {
 // Pinned so growth is deliberate (the same on ARM, host and WASM). Lives where today's Project does: main.cpp news two (live and scratch) on
 // the SDRAM heap, 2 x 242,572 B today. Grow either: change the number here and say so in the PR.
 static_assert(sizeof(Ground) == 8404, "v10 Ground size moved: 5,120 B steps + 3,072 B locks + heads and worlds");
-static_assert(sizeof(Project) == 141904, "v10 Project size moved");   // X04: +72 B, FxSettings by sound (10 rows, was 7)
+static_assert(sizeof(Project) == 141908, "v10 Project size moved");   // X04: +72 B FxSettings by sound (10 rows, was 7), +4 B the runtime idle and ampHeld bits
 
 // What a unit's parameters are, for sanitize and the builders: the registry's table for `unit` (an engine, or core::unit::Colour) and its
 // count, or nullptr for an id this build lacks. Passed in so the model links no engine code (X02 hands it the registries).
@@ -459,25 +473,24 @@ void samplesUsed(const Project& pj, bool* used, int count);  // every sample a s
 void remapSamples(Project& pj, const int16_t* map, int count);   // every sample reference through map[old] (an entry < 0 leaves it)
 
 // ---- the cutover's bridge (X04): today's model, which the factory builders and the tests still write, as a v10 project. Lane i's part in
-// the first pattern becomes sound i (lanes that shared a part get a copy each); each pattern becomes a Ground with every lane's rhythm baked
-// into its steps; the part level times the lane level goes into COLOUR LEVEL; the effects' rows and the sends go by sound. Goes with X06.
+// the first pattern becomes sound i (lanes that shared a part get a copy each); each pattern becomes a Ground (a Euclid lane stays one, its taps
+// as steps: stepPlays); the part level times the lane level goes into COLOUR LEVEL; the effects' rows and the sends go by sound. Goes with X06.
 void fromLegacy(const legacy::Project& old, Project& pj, ParamsOf paramsOf);
 int16_t sendToColour(int send);               // an effects send (0..127) as COLOUR's REVERB or DELAY (0..1000)
 int16_t sendFromColour(int v);                // ... and back (exact for every send value)
 int16_t levelToColour(int partLevel, int laneLevel);   // two 0..127 levels as COLOUR LEVEL (0.1 dB; 127 x 127 is 0 dB exactly)
+// A v10 lock key as today's instrument reads a step's locks (app::lockKey(page, slot); a send as PG_FXSEND, its value back to 0..127), or
+// -1 for a key it has no place for (COLOUR's other values; a step extra). The flip's seam: the sequencer hands the instrument these until the
+// C3 host plays sounds by their own keys (X04 phase 2).
+int runtimeLock(uint8_t key, bool sampler, int16_t* value);
+// Project::idle from the Grounds: a sound with no engine, or no lane step or Euclid hit on any Ground (`busy`: a bit per sound sounding now,
+// played from MIDI, say). Main loop.
+void refreshIdle(Project& pj, uint32_t busy = 0);
 
 }  // namespace v10
 
 // The cutover's type flip (X04): the project everything runs on is the v10 one. (The namespace goes when the last stream has moved, X09.)
-using v10::Project;
-using v10::Sound;
-using v10::Ground;
-using v10::LaneHead;
-using v10::StepCore;
-using v10::StepLock;
-using v10::WorldSetup;
-using v10::Listen;
-using v10::ParamsOf;
+using namespace v10;   // the flip: v10 is the model (the namespace goes when the last stream drops legacy)
 
 // The factory's projects (DEMO first), the boot and NEW projects, the demo play-through's and the board's stress scene: today's builders through
 // v10::fromLegacy until X06 regenerates them (FactoryProjects.cpp). `paramsOf`: the registries (engines::paramsOf).

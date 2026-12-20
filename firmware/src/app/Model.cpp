@@ -686,6 +686,18 @@ int lockKeyFromLegacy(uint8_t key, bool sampler) {
 }
 }  // namespace
 
+int runtimeLock(uint8_t key, bool sampler, int16_t* value) {
+    if (key == kLockColour + engines::colour::DELAY || key == kLockColour + engines::colour::REVERB) {
+        *value = sendFromColour(*value);
+        return app::lockKey(PG_FXSEND, key == kLockColour + engines::colour::DELAY ? 0 : 1);
+    }
+    if (key >= kLockColour) return -1;
+    if (!sampler) return key < kSynthPages * kParamsPerPage ? key : -1;
+    static const uint8_t kLanePage[kLanePages] = {PG_SMP, PG_SFLT, PG_SAMP, PG_MOD, PG_GRIT, PG_SLC, PG_LOOP};   // lanePageIndex's inverse
+    const int li = key / kParamsPerPage;
+    return li < kLanePages ? app::lockKey(kLanePage[li], key % kParamsPerPage) : -1;
+}
+
 int16_t sendToColour(int send) { return (int16_t)((send * 1000 + 63) / 127); }   // an effects send (0..127) as COLOUR's 0..1000
 int16_t sendFromColour(int v) { return (int16_t)((v * 127 + 500) / 1000); }        // and back: exact for every send value
 
@@ -720,8 +732,10 @@ void fromLegacy(const legacy::Project& old, Project& pj, ParamsOf paramsOf) {
         so.priority = part.priority;
         so.mute = l.mute;
         memset(so.params, 0, sizeof(so.params));
-        if (smp) memcpy(so.params, l.smp, sizeof(l.smp));
-        else memcpy(so.params, part.pages, sizeof(part.pages));
+        if (smp) {   // its seven lane pages, and the part's GLOBAL page where CATHODE keeps it (page 8: past the lane pages)
+            memcpy(so.params, l.smp, sizeof(l.smp));
+            memcpy(so.params + PG_GLOB * kParamsPerPage, part.pages[PG_GLOB], sizeof(part.pages[PG_GLOB]));
+        } else memcpy(so.params, part.pages, sizeof(part.pages));
         so.colour[engines::colour::LEVEL] = levelToColour(part.level, l.level);
         so.colour[engines::colour::DELAY] = sendToColour(old.fx.send[l.part][0]);
         so.colour[engines::colour::REVERB] = sendToColour(old.fx.send[l.part][1]);
@@ -730,7 +744,7 @@ void fromLegacy(const legacy::Project& old, Project& pj, ParamsOf paramsOf) {
         for (int k = 0; k < kFxParams; ++k) pj.fx.amp[i][k] = old.fx.amp[l.part][k];   // the effects' rows go by sound now
         for (int k = 0; k < kSends; ++k) pj.fx.send[i][k] = old.fx.send[l.part][k];
     }
-    // the Grounds: one per pattern; a lane's rhythm baked into its steps (Euclid plus the tapped overlay), its locks into the pool
+    // the Grounds: one per pattern; a Euclid lane stays one (its taps are its steps: stepPlays), its locks go into the pool
     for (int t = 0; t < legacy::kPatterns && t < cap::kGrounds; ++t) {
         const legacy::Pattern& pat = old.patterns[t];
         Ground& g = pj.grounds[t];
@@ -740,15 +754,17 @@ void fromLegacy(const legacy::Project& old, Project& pj, ParamsOf paramsOf) {
             const legacy::Lane& l = pat.lanes[i];
             const bool smp = pj.sounds[i].engine == core::unit::Sampler;
             LaneHead& h = g.lanes[i];
-            h.source = SRC_STEPS;
+            h.source = l.eu ? SRC_EUCLID : SRC_STEPS;   // a Euclid lane keeps its rhythm (FILL doubles it); its steps are the tapped overlay
             h.len = (uint8_t)clampi(l.n, 1, cap::kMaxSteps);
+            h.euK = (uint8_t)clampi(l.k, 0, h.len);
+            h.euR = (uint8_t)clampi(l.r, 0, h.len - 1);
             h.root = l.root;
             h.gate = l.gate;
             h.arp = l.arp;
             for (int j = 0; j < legacy::kMaxSteps && j < cap::kMaxSteps; ++j) {
                 const legacy::Step& st = l.st[j];
                 StepCore& c = stepAt(g, i, j);
-                c.flags = j < l.n && legacy::trig(l, j, false) ? kStepOn : 0;
+                c.flags = st.ov ? kStepOn : 0;
                 c.note = st.note;
                 c.vel = st.vel;
                 c.gate = st.gate;
@@ -766,6 +782,21 @@ void fromLegacy(const legacy::Project& old, Project& pj, ParamsOf paramsOf) {
             }
         }
     }
+    refreshIdle(pj);
+}
+
+void refreshIdle(Project& pj, uint32_t busy) {
+    uint32_t idle = 0;
+    for (int i = 0; i < cap::kLanes; ++i) {
+        bool plays = false;
+        for (int t = 0; t < cap::kGrounds && !plays && pj.sounds[i].engine != core::kNoUnit; ++t) {
+            const LaneHead& h = pj.grounds[t].lanes[i];
+            if (h.source == SRC_EUCLID && h.euK) plays = true;
+            for (int j = 0; j < h.len && !plays; ++j) plays = stepOn(stepAt(pj.grounds[t], i, j));
+        }
+        if (!plays) idle |= 1u << i;
+    }
+    pj.idle = (uint16_t)(idle & ~busy);
 }
 
 }  // namespace v10
