@@ -198,6 +198,62 @@ static void testDamage() {
     ok(!strcmp(info.name, "TYPICAL") && info.bpm == 128 && info.usedPatterns == 8, "the slot list's summary: name, bpm, Grounds used");
 }
 
+// H02: the harmony fields (lane PITCH, BASE, RANGE, STRAY, REACH; the Ground's progression) default to today's behaviour, survive a save, and
+// clamp on load.
+static void testHarmony() {
+    makeProject(a, registryParams);
+    const Ground& g0 = a.grounds[0];
+    ok(g0.prog.length == 1 && g0.prog.slots[0].degree == 0 && g0.prog.rate == 1 && g0.prog.advance == ADV_BAR, "a new Ground is a drone on I");
+    bool free = true;
+    for (const LaneHead& h : g0.lanes) free = free && h.pitch == (uint8_t)app::Follow::Free && !h.base && !h.range && !h.stray && !h.reach;
+    ok(free, "a new lane plays its notes as semitones (FREE), no STRAY");
+
+    Ground& g = a.grounds[3];   // only the progression differs: the Ground is still worth a section
+    static const uint8_t kLoop[] = {0, 4, 5, 3};   // I V vi IV
+    for (int i = 0; i < 4; ++i) g.prog.slots[i].degree = kLoop[i];
+    g.prog.length = 4; g.prog.rate = 2; g.prog.wander = 15; g.prog.advance = ADV_WORLD; g.prog.world = 1; g.prog.channel = 3;
+    g.prog.turnaround = 1;
+    Ground& h = a.grounds[5];
+    h.lanes[2].pitch = (uint8_t)app::Follow::Chord; h.lanes[2].base = -3; h.lanes[2].range = 4; h.lanes[2].stray = 10; h.lanes[2].reach = 2;
+    h.lanes[7].pitch = (uint8_t)app::Follow::Key;
+    sanitize(a, registryParams);
+    std::vector<uint8_t> f1 = save(a);
+    ok(load(f1, b) && !memcmp(&a, &b, sizeof(a)) && save(b) == f1, "harmony round-trips byte for byte");
+
+    // what a load clamps
+    h.lanes[1].pitch = 200; h.lanes[1].base = 100; h.lanes[1].range = 99; h.lanes[1].stray = 255; h.lanes[1].reach = 99;
+    g.prog.length = 0; g.prog.rate = 0; g.prog.slots[6].degree = 9; g.prog.slots[6].pad = 7; g.prog.advance = 9; g.prog.turnaround = 5;
+    g.prog.world = 9; g.prog.channel = 99; g.prog.wander = 200;
+    sanitize(a, registryParams);
+    const LaneHead& l = h.lanes[1];
+    ok(l.pitch == (uint8_t)app::Follow::Free && l.base == app::lim::kBase.hi && l.range == app::lim::kRange.hi && l.stray == app::lim::kStray.hi && l.reach == app::lim::kReach.hi,
+       "lane harmony clamps (an unknown PITCH plays FREE)");
+    ok(g.prog.length == 1 && g.prog.rate == 1 && g.prog.slots[6].degree == app::lim::kChordDegree.hi && !g.prog.slots[6].pad && g.prog.advance == ADV_BAR &&
+       g.prog.turnaround == 1 && g.prog.world == cap::kWorldSlots - 1 && g.prog.channel == cap::kWorldChannels - 1 && g.prog.wander == app::lim::kWander.hi,
+       "the progression clamps");
+}
+
+// An NMPJ written before the harmony fields existed (makeTypical, saved on main at cf978aa, before H02): it loads into today's typical project
+// byte for byte, every Ground a drone on I and every lane FREE. Real old bytes, so every later append is held to the same proof.
+static void testOldFile() {
+    std::vector<uint8_t> f;
+    if (FILE* in = fopen(DBOY_STORAGE_FIXTURES "/typical_pre_h02.nmpj", "rb")) {
+        int ch;
+        while ((ch = fgetc(in)) != EOF) f.push_back((uint8_t)ch);
+        fclose(in);
+    }
+    ok(!f.empty() && load(f, b), "the pre-H02 file loads");
+    makeTypical(a);
+    ok(!memcmp(&a, &b, sizeof(a)), "... as today's typical project, byte for byte");
+    bool drone = true, free = true;
+    for (const Ground& g : b.grounds) {
+        drone = drone && g.prog.length == 1 && g.prog.slots[0].degree == 0 && g.prog.rate == 1 && g.prog.advance == ADV_BAR && !g.prog.wander && !g.prog.turnaround;
+        for (const LaneHead& h : g.lanes) free = free && h.pitch == (uint8_t)app::Follow::Free && !h.stray && !h.range && !h.reach && !h.base;
+    }
+    ok(drone, "... every Ground a drone on I");
+    ok(free, "... every lane FREE, no STRAY");
+}
+
 static void testRegistryFits() {
     // X01 left this to X02: a sound holds every registered engine's parameters and COLOUR's
     for (int i = 0; i < engines::count(); ++i) ok(engines::at(i)->nParams <= cap::kSoundParams, "an engine's parameters fit a sound");
@@ -205,6 +261,8 @@ static void testRegistryFits() {
 }
 
 int main() {
+    testHarmony();
+    testOldFile();
     testRoundTrip();
     testLocksAreParamIds();
     testUnknowns();
