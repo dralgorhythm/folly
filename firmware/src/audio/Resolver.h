@@ -15,14 +15,24 @@
 //
 // A step's locks resolve through it (resolve): eff with the locks laid on, as makePatch did with the part's pages.
 //
+// The effects are the first overlay. Their base is the project's effects (sends and amps per sound, the shared effects); a step's effects locks
+// are an overlay per lane, held for the step's length, the latest set winning where two lanes lock the same knob. fx() is base when no set
+// is held, else base with the sets laid on, composed again only when a set comes or goes or base moves. TEMP and cards are the same shape.
+//
 // Keyed by parameter id: a sound's values sit at page * kParamsPerPage + slot, which is what today's lock keys already are; slotOf() maps
 // a ParamId (app/ParamIds.h) to that place, so callers that name parameters by id (cards, TEMP, MIDI maps) need not know the layout.
+// That layout is phase 1's only: at the cutover eff becomes one int16 array per sound in its engine's ParamDef index order (C3's
+// compile(eff), the v10 model's Sound::params), and slotOf goes with it. Build on ParamId and slotOf, never on page * 8 + slot.
+//
+// Generations: each sound's eff carries a counter that recompose bumps whenever it changes that sound. Something built from eff outside
+// the interrupt (P11: a locked patch made a step ahead in the main loop) records the generation it read and is used only if it still matches.
 //
 // Header-only: it inlines into the Instrument's interrupt code (ITCM) and needs no build-list change on any target.
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
 
+#include "app/FxParams.h"
 #include "app/Model.h"
 #include "app/ParamIds.h"
 
@@ -38,7 +48,9 @@ class Resolver {
 
     void bind(const app::Project& pj) {
         base_ = pj.parts;
-        for (int s = 0; s < kSounds; ++s) { eff_[s] = base_[s]; dirty_[s] = ~0ull >> (64 - kWords); }
+        fxBase_ = &pj.fx;
+        fxReleaseAll();
+        for (int s = 0; s < kSounds; ++s) { eff_[s] = base_[s]; dirty_[s] = ~0ull >> (64 - kWords); gen_[s] = gen_[s] + 1; }
     }
 
     // ---- the audio interrupt
@@ -57,6 +69,7 @@ class Resolver {
             for (int w = 0; w < kWords; ++w)
                 if (b[w] != e[w]) { e[w] = b[w]; d |= 1ull << w; }
             dirty_[s] = d;
+            gen_[s] = gen_[s] + 1;
             changed |= 1u << s;
         }
         return changed;
@@ -64,6 +77,8 @@ class Resolver {
     const app::Part& eff(int sound) const { return eff_[sound]; }
     // the words of `sound` the last recompose changed (bit w: word w of app::Part)
     uint64_t dirty(int sound) const { return dirty_[sound]; }
+    // ---- any thread: how many times recompose has changed `sound`'s eff (one word: read it before and after reading what you built from)
+    uint32_t generation(int sound) const { return gen_[sound]; }
 
     // A note's locks over eff: `out` is the sound as that note plays it. A lock on a page the sound does not have, or on GLOBAL (a part-wide
     // setting, never per note), is left out, as makePatch always did.
@@ -73,6 +88,60 @@ class Resolver {
             const int pg = app::lockPage(locks[i].key);
             if (pg < app::kSynthPages && pg != app::PG_GLOB) out.pages[pg][app::lockParam(locks[i].key)] = locks[i].value;
         }
+    }
+
+    // ---- the effects overlay (the audio interrupt: the sequencer hands the sets over from inside the block)
+    // A step's effects locks on `lane` (sends and amp knobs of `part`), held until fxRelease with the same token.
+    void fxLock(int lane, int part, const app::Lock* locks, int n, uint32_t token) {
+        if (lane < 0 || lane >= app::kLanes || part < 0 || part >= kSounds) return;
+        FxSet& o = fxSet_[lane];
+        if (!o.on) ++fxHeld_;
+        o.on = true;
+        o.part = (uint8_t)part;
+        o.n = (uint8_t)(n < app::kLocksPerStep ? n : app::kLocksPerStep);
+        o.token = token;
+        o.order = ++fxOrder_;
+        for (int i = 0; i < o.n; ++i) o.locks[i] = locks[i];
+        fxMoved_ = true;
+    }
+    void fxRelease(int lane, uint32_t token) {
+        if (lane < 0 || lane >= app::kLanes) return;
+        FxSet& o = fxSet_[lane];
+        if (o.on && o.token == token) { o.on = false; --fxHeld_; fxMoved_ = true; }   // (a later step's set has another token: its start came first)
+    }
+    void fxReleaseAll() {
+        for (FxSet& o : fxSet_) o.on = false;
+        fxHeld_ = 0;
+        fxMoved_ = true;
+    }
+    bool fxHeld() const { return fxHeld_ > 0; }
+    // The effects as they play this block: base, or base with the held sets laid on (oldest first, so the latest set wins).
+    const app::FxSettings& fx() {
+        if (!fxHeld_) return *fxBase_;
+        if (!fxMoved_ && memcmp(&fxSeen_, fxBase_, sizeof(app::FxSettings)) == 0) return fxEff_;
+        fxMoved_ = false;
+        fxSeen_ = *fxBase_;
+        fxEff_ = fxSeen_;
+        int idx[app::kLanes], n = 0;
+        for (int l = 0; l < app::kLanes; ++l) if (fxSet_[l].on) idx[n++] = l;
+        for (int a = 1; a < n; ++a) {
+            const int v = idx[a];
+            int b = a;
+            while (b > 0 && fxSet_[idx[b - 1]].order > fxSet_[v].order) { idx[b] = idx[b - 1]; --b; }
+            idx[b] = v;
+        }
+        for (int a = 0; a < n; ++a) {
+            const FxSet& o = fxSet_[idx[a]];
+            for (int i = 0; i < o.n; ++i) {
+                const int pg = app::lockPage(o.locks[i].key), pr = app::lockParam(o.locks[i].key);
+                if (!app::fxLockableParam(pg, pr)) continue;
+                const int hi = app::fxMax(app::fxDef(pg == app::PG_FXSEND ? app::FX_SENDS : app::FX_AMP, pr));
+                const int v = o.locks[i].value < 0 ? 0 : o.locks[i].value > hi ? hi : o.locks[i].value;
+                if (pg == app::PG_FXSEND) fxEff_.send[o.part][pr] = (int16_t)v;
+                else fxEff_.amp[o.part][pr] = (int16_t)v;
+            }
+        }
+        return fxEff_;
     }
 
     // ---- any thread
@@ -98,6 +167,16 @@ class Resolver {
     const app::Part* base_ = nullptr;
     alignas(4) app::Part eff_[kSounds];
     uint64_t dirty_[kSounds] = {};
+    volatile uint32_t gen_[kSounds] = {};
+    // the effects overlay: a set of locks per lane, in the order they came
+    struct FxSet { bool on = false; uint8_t part = 0, n = 0; uint32_t token = 0, order = 0; app::Lock locks[app::kLocksPerStep]; };
+    const app::FxSettings* fxBase_ = nullptr;
+    FxSet fxSet_[app::kLanes];
+    uint32_t fxOrder_ = 0;
+    int fxHeld_ = 0;
+    bool fxMoved_ = true;        // a set came or went since fx() last composed
+    app::FxSettings fxSeen_;     // base as fx() last composed it
+    app::FxSettings fxEff_;
 };
 
 }  // namespace audio
