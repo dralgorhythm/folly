@@ -50,9 +50,9 @@ The device's messages say what happened; this page says how. Every page key open
 | OSC 1 | press | anywhere | opens WORLD; again: HOME (not built yet) |
 | OSC 2 | press | anywhere | opens SOURCE; again: HOME (not built yet) |
 | SUB | press | anywhere | opens STEP (STEPS, TRACKER, CHORD); again: HOME |
-| FLT 1 | press | anywhere | opens EXCITE (OSC 1, OSC 2, SUB); again: HOME |
-| FLT 2 | press | anywhere | opens BODY (FILTER 1, FILTER 2, GRIT); again: HOME |
-| GRIT | press | anywhere | opens COLOUR (AMP, MOD); again: HOME |
+| FLT 1 | press | anywhere | opens EXCITE; again: HOME |
+| FLT 2 | press | anywhere | opens BODY; again: HOME |
+| GRIT | press | anywhere | opens COLOUR (COLOUR, COLOUR+); again: HOME |
 | AMP | press | anywhere | opens LISTEN; again: HOME (not built yet) |
 | MOD | press | anywhere | opens FX; again: HOME |
 | GLOBAL | press | anywhere | opens MIX; again: HOME |

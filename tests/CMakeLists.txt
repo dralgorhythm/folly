@@ -283,6 +283,7 @@ target_include_directories(keymap_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../fi
 target_compile_definitions(keymap_test PRIVATE DBOY_KEYMAP_DOC="${CMAKE_CURRENT_SOURCE_DIR}/../docs/KEYMAP.md"
     DBOY_KEYMAP_PAGE="${CMAKE_CURRENT_SOURCE_DIR}/../docs/keymap.html")
 target_compile_options(keymap_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+with_engines(keymap_test)
 add_test(NAME keymap COMMAND keymap_test)
 
 # Screen budgets: tiles changed per frame while playing, per view, against docs/LEDGER.md "Screens" (test_screen_budget.cpp).
