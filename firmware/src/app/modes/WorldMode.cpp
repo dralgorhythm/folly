@@ -6,6 +6,7 @@
 namespace app {
 
 namespace {
+constexpr int kTopKnobs = 4;   // the top knob row; the bottom row is the run controls
 int ownSlot(const LaneHead& l) { return l.source == SRC_WORLD && l.world < cap::kWorldSlots ? l.world : 0; }
 }  // namespace
 
@@ -18,8 +19,8 @@ int WorldMode::slot() const { return forLane_ == p_.ps.sel ? slot_ : ownSlot(p_.
 
 bool WorldMode::laneTaps() const { const LaneHead& l = p_.lane(); return l.source == SRC_WORLD && l.world == slot(); }
 
-void WorldMode::bindings(Bind b[8]) const {
-    for (int i = 0; i < cap::kWorldKnobs && i < 4; ++i) setBind(b, i, WorldKnob, i);
+void WorldMode::bindings(Bind b[8]) const {   // count-ok: ModeController::bindings signature
+    for (int i = 0; i < cap::kWorldKnobs && i < kTopKnobs; ++i) setBind(b, i, WorldKnob, i);
     setBind(b, 4, Cycle); setBind(b, 5, Mischief); setBind(b, 6, Quantize); setBind(b, 7, Channel);
 }
 

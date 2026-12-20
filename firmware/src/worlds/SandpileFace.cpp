@@ -58,6 +58,10 @@ constexpr Dune kDune[kSide][kSide] = {
 constexpr uint32_t kClayDk = 0x6a2e24, kClaySh = 0x9a4a32, kClay = 0xc8683e, kClayLit = 0xe48c56, kGrainC = 0xfff0b8, kStream = 0xf6dcae;
 constexpr int kMaxArt = 40;          // the widest dune, in art px (kDune's widest is 35)
 constexpr int kSunSteps = 16;
+constexpr int kShimmerCols = 48;    // widest heat wave, screen columns
+constexpr int kShimmerWaves = 2;
+constexpr int kPuffBalls = 6;       // most balls in a dust puff
+constexpr int kRopeCols = 200;      // longest rope span between posts, screen columns
 
 int siteX(int r, int c) { return kCx + ((2 * c - 7) * kSpan16[r]) / 32; }   // render.py site_xy: CX + (c - 3.5) SPAN
 int siteY(int r) { return kRows[r]; }
@@ -108,9 +112,9 @@ int dune(gfx::Canvas& c, int r, int col, int h, bool crit) {
 // Heat over a strained crest: two short stepped waves.
 void shimmer(gfx::Canvas& c, int x, int y, int scale8) {
     const int w = A::snap(27 * scale8 / 256 + 6);
-    int16_t ys[48];
-    const int n = w < 48 ? w : 48;
-    for (int k = 0; k < 2; ++k) {
+    int16_t ys[kShimmerCols];
+    const int n = w < kShimmerCols ? w : kShimmerCols;
+    for (int k = 0; k < kShimmerWaves; ++k) {
         const int x0 = A::snap(x - n / 2 + 6 * k);
         for (int i = 0; i < n; ++i) {
             const int col = x0 + i / A::kPx * A::kPx;
@@ -122,8 +126,8 @@ void shimmer(gfx::Canvas& c, int x, int y, int scale8) {
 
 // A dust puff of 3-6 pixel balls rising from (x, y), `size` px across: shade, body, a sunlit top.
 void puff(gfx::Canvas& c, int x, int y, int size) {
-    const int n = 3 + size / 14 > 6 ? 6 : 3 + size / 14;
-    int bx[6], by[6], br[6];
+    const int n = 3 + size / 14 > kPuffBalls ? kPuffBalls : 3 + size / 14;
+    int bx[kPuffBalls], by[kPuffBalls], br[kPuffBalls];
     for (int k = 0; k < n; ++k) {
         const int side = 2 * k - (n - 1);   // -(n-1) .. n-1, in halves of the spread
         const uint32_t ang = (uint32_t)(0xC0000000u + (uint32_t)(side * 0x07A3D70A));   // -90 deg + (k - (n-1)/2) * 0.75 rad
@@ -151,7 +155,7 @@ void sun(gfx::Canvas& c, int h8) {
 // HOLD's rope between the posts down each side of the field, sagging with the strain (Q8); while the dam releases it lies on the sand.
 void rope(gfx::Canvas& c, int strain8, bool dropped) {
     static constexpr uint8_t kPost[] = {0, 2, 4, 6, 7};
-    int16_t ys[200];
+    int16_t ys[kRopeCols];
     for (int side = -1; side <= 1; side += 2)
         for (int k = 0; k + 1 < (int)sizeof(kPost); ++k) {
             const int ra = kPost[k], rb = kPost[k + 1];
@@ -160,7 +164,7 @@ void rope(gfx::Canvas& c, int strain8, bool dropped) {
             int yb = dropped ? kRows[rb] + (rb == 7 ? 22 : 0) + 3 : kRows[rb] + (rb == 7 ? 22 : 0) - (16 + 26 * (115 + 141 * rb / 7) / 256) + 4;
             if (xa > xb) { const int tx = xa, ty = ya; xa = xb; ya = yb; xb = tx; yb = ty; }
             xa = A::snap(xa); xb = A::snap(xb);
-            const int n = xb - xa < 200 ? xb - xa : 200, span = xb - xa > 1 ? xb - xa : 1;
+            const int n = xb - xa < kRopeCols ? xb - xa : kRopeCols, span = xb - xa > 1 ? xb - xa : 1;
             const int sag = dropped ? 2 : 3 + strain8 * 15 / 256;
             for (int i = 0; i < n; ++i) {
                 const int X = i / A::kPx * A::kPx + 1;

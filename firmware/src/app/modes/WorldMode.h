@@ -14,7 +14,7 @@ class WorldMode final : public ModeController {
 
     explicit WorldMode(Panel& p) : p_(p) {}
 
-    void bindings(Bind out[8]) const override;
+    void bindings(Bind out[8]) const override;   // count-ok: ModeController::bindings signature
     bool describe(const Bind& b, int i, Cell& c) const override;
     bool apply(const Bind& b, int d) override;
     bool place(const Bind& b, int& value, int& lo, int& hi) const override;

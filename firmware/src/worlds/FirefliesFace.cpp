@@ -33,7 +33,9 @@ namespace A = gfx::art;
 struct Pond { int16_t x, y, rx, ry; };
 constexpr Pond kPonds[] = {{170, 384, 100, 24}, {420, 420, 76, 16}, {612, 360, 62, 13}, {800, 404, 112, 26}, {335, 350, 28, 10}};
 constexpr int16_t kHome[cap::kWorldChannels][2] = {{120, 300}, {213, 339}, {384, 318}, {330, 399}, {489, 378}, {606, 327}, {681, 372}, {834, 339}};
-constexpr int8_t kLights[cap::kWorldChannels][6][2] = {   // each cluster's six lights (render.py: rng(100 + i), snapped to the art pixel)
+constexpr int kLightsPer = 6;   // lights in a cluster
+constexpr int kMoonRuns = 3;    // per moon column: the disc, then up to two lit runs
+constexpr int8_t kLights[cap::kWorldChannels][kLightsPer][2] = {   // each cluster's six lights (render.py: rng(100 + i), snapped to the art pixel)
     {{6, 6}, {-9, 3}, {-9, -3}, {0, -9}, {3, 9}, {12, 3}},    {{-6, 9}, {6, -3}, {-9, 6}, {-3, 3}, {3, -3}, {-3, 9}},
     {{0, -6}, {0, 3}, {-6, 6}, {-6, -3}, {-9, 3}, {3, 0}},    {{0, -3}, {-12, -6}, {6, -6}, {0, 6}, {0, 6}, {-3, -9}},
     {{6, 6}, {-3, 3}, {-6, -6}, {-9, -6}, {3, -3}, {-9, 6}},  {{-6, 3}, {12, 9}, {6, -9}, {3, 0}, {0, -3}, {-6, -6}},
@@ -57,7 +59,7 @@ void cluster(gfx::Canvas& c, int i, int x, int y, int swell, bool flash) {
     A::disc(c, x, y, g + 18, kGlow, 24 * k >> 8);
     A::disc(c, x, y, g + 6, kMid, 46 * k >> 8);
     A::disc(c, x, y, g - 3 > 6 ? g - 3 : 6, kCore, (flash ? 160 : 80) * k >> 8);
-    for (int j = 0; j < 6; ++j) {
+    for (int j = 0; j < kLightsPer; ++j) {
         const int dx = kLights[i][j][0], dy = kLights[i][j][1];
         if (flash && j < 4) {
             c.fill(x + dx - 3, y + dy, 9, 3, kDot, 200);
@@ -96,11 +98,11 @@ void moon(gfx::Canvas& c, uint16_t cycle) {
     const uint32_t ph = (uint32_t)(cycle * kMoonSteps >> 16) * (0x100000000ull / kMoonSteps);   // the phase, stepped, as a turn
     const bool waxing = ph <= 0x80000000u;
     const int32_t cq = wmath::cosQ15(waxing ? ph : ph - 0x80000000u);
-    int16_t lo[3][N], hi[3][N];
+    int16_t lo[kMoonRuns][N], hi[kMoonRuns][N];
     uint8_t pick[N] = {};
     for (int ax = 0; ax < 2 * R; ++ax) {
         const int u = 2 * ax + 1 - 2 * R;   // half art px from the centre
-        int runs[3][2] = {{0, 0}, {0, 0}, {0, 0}}, nLit = 0;
+        int runs[kMoonRuns][2] = {}, nLit = 0;
         int top = -1, bot = -1, litFrom = -1;
         for (int ay = 0; ay <= 2 * R; ++ay) {
             const int v = 2 * ay + 1 - 2 * R;
@@ -114,13 +116,13 @@ void moon(gfx::Canvas& c, uint16_t cycle) {
             }
             if (lit && litFrom < 0) litFrom = ay;
             if (!lit && litFrom >= 0) {
-                if (nLit < 2) { runs[1 + nLit][0] = litFrom; runs[1 + nLit][1] = ay; ++nLit; }
+                if (nLit < kMoonRuns - 1) { runs[1 + nLit][0] = litFrom; runs[1 + nLit][1] = ay; ++nLit; }
                 litFrom = -1;
             }
         }
         runs[0][0] = top < 0 ? 0 : top;
         runs[0][1] = top < 0 ? 0 : bot;
-        for (int k = 0; k < 3; ++k)
+        for (int k = 0; k < kMoonRuns; ++k)
             for (int d = 0; d < A::kPx; ++d) {
                 lo[k][ax * A::kPx + d] = (int16_t)(kMoonY - kMoonR + runs[k][0] * A::kPx);
                 hi[k][ax * A::kPx + d] = (int16_t)(kMoonY - kMoonR + runs[k][1] * A::kPx);
