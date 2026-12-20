@@ -29,7 +29,6 @@
 #include "app/WaveLib.h"
 #include "audio/Instrument.h"
 #include "audio/WaveStore.h"
-#include "gfx/BootImage.h"
 #include "gfx/Canvas.h"
 #include "gfx/Screen.h"
 #include "midi/MidiTypes.h"
@@ -478,15 +477,6 @@ EMSCRIPTEN_KEEPALIVE void wb_frame(uint8_t* rgba) {
     for (int y0 = 0; y0 < gfx::kHeight; y0 += 24) {
         const int rows = gfx::kHeight - y0 < 24 ? gfx::kHeight - y0 : 24;
         W->canvas->raster(stripBuf, y0, rows);
-        stripToRgba(rgba, y0, rows);
-    }
-}
-// The boot image, through the firmware's decoder
-EMSCRIPTEN_KEEPALIVE void wb_boot_image(uint8_t* rgba) {
-    gfx::BootImage img;
-    for (int y0 = 0; y0 < gfx::kHeight; y0 += 24) {
-        const int rows = gfx::kHeight - y0 < 24 ? gfx::kHeight - y0 : 24;
-        img.rows(stripBuf, rows);
         stripToRgba(rgba, y0, rows);
     }
 }
