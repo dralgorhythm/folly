@@ -740,7 +740,44 @@ void Instrument::clearFx() {
     fxHoldReq_ = 0;
 }
 
+void Instrument::stampBlock() {
+    const uint32_t c = cyclesFn_ ? cyclesFn_() : 0;
+    bc_.seq = bc_.seq + 1;   // odd: a reader that sees it, or sees it change, reads again
+    bc_.period = bc_.n ? c - bc_.cycle : 0;
+    bc_.cycle = c;
+    bc_.frames = blockFrames_;
+    bc_.n = bc_.n + 1;
+    bc_.seq = bc_.seq + 1;
+}
+
+uint32_t Instrument::blockAt(uint32_t cycles, uint16_t* frame) const {
+    uint32_t s, n, start, period, frames;
+    do {   // (the audio interrupt may stamp the next block while this reads: read until a whole stamp is seen)
+        s = bc_.seq;
+        n = bc_.n;
+        start = bc_.cycle;
+        period = bc_.period;
+        frames = bc_.frames;
+    } while ((s & 1u) || s != bc_.seq);
+    *frame = 0;
+    if (!period || !cyclesFn_) return n;
+    // whole blocks of `period` cycles either side of the last start (the counter wraps: differences in unsigned maths)
+    uint32_t k, into;
+    const uint32_t after = cycles - start;
+    if (after < 0x80000000u) {   // at or after the last start (a stamp this late is the block still running, or a later one)
+        k = n + after / period;
+        into = after % period;
+    } else {                     // before it: the queue drained a block or more after the input
+        const uint32_t before = start - cycles, back = (before + period - 1) / period;
+        k = n > back ? n - back : 1;
+        into = back * period - before;
+    }
+    *frame = (uint16_t)((uint64_t)into * frames / period);
+    return k;
+}
+
 void Instrument::beginBlock() {
+    stampBlock();
     fxHoldAck_ = fxHoldReq_;
     takeRequests();
     takeMidi();

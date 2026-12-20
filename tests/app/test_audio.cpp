@@ -296,6 +296,25 @@ struct InstRig {
     }
 };
 
+// The block clock (S12): an input stamped with the cycle counter finds the block it fell in and the sample inside it
+static uint32_t gCycles = 0;
+static void testBlockClock(SampleLib* lib) {
+    InstRig r(lib);
+    uint16_t f = 9;
+    ok(r.inst->blockAt(123, &f) == 0 && f == 0, "no block yet: block 0, frame 0");
+    r.inst->setCycleCounter([] { return gCycles; });
+    gCycles = 0xFFFFF000u;   // the counter wraps inside block 4
+    float l[32], rr[32];
+    for (int b = 0; b < 6; ++b) { r.inst->beginBlock(); r.inst->render(l, rr, 32); gCycles += 1280; }   // 1280 cycles a block: 40 a sample
+    const uint32_t start6 = gCycles - 1280;   // block 6 began here
+    ok(r.inst->blocks() == 6, "six blocks begun");
+    ok(r.inst->blockAt(start6, &f) == 6 && f == 0, "the last block's first sample");
+    ok(r.inst->blockAt(start6 + 40 * 31, &f) == 6 && f == 31, "its last sample");
+    ok(r.inst->blockAt(start6 + 1280 + 80, &f) == 7 && f == 2, "a stamp after it: the block running now");
+    ok(r.inst->blockAt(start6 - 1, &f) == 5 && f == 31, "the block before, its last sample");
+    ok(r.inst->blockAt(start6 - 1280 * 3 + 400, &f) == 3 && f == 10, "three blocks back, across the wrap");
+}
+
 static void testInstrument(SampleLib* lib) {
     {   // one long synth note per beat; voices never exceed the part's VOICES
         InstRig r(lib);
@@ -2899,6 +2918,7 @@ int main() {
     testSamplerPool(lib);
     testPatch();
     testInstrument(&lib);
+    testBlockClock(&lib);
     testWavetablePhase();
     testWavetablePyramid();
     testReviewFindings(&lib);

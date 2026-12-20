@@ -114,6 +114,12 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     struct WorstBlock { SectionCycles sec; fx::FxSection::Cycles fx; uint64_t total = 0; };
     const WorstBlock& worstBlock() const { static const WorstBlock kNone; return worst_ ? *worst_ : kNone; }   // on the heap, with the counter
     void resetWorstBlock() { if (worst_) worst_->total = 0; }
+    // ---- the block clock (S12, #133): the audio interrupt stamps each block's start, the block count and the cycle counter's reading,
+    // so an input stamped with the cycle counter (board::Input, its BlockClock) can say which block it fell in and where in it.
+    // Main loop (any thread but the audio interrupt). The block whose span holds `cycles` (counted as blocks(): the first block is 1) and
+    // the sample inside it in `frame`. Before two blocks have run, or with no cycle counter, it answers the current block and frame 0.
+    uint32_t blockAt(uint32_t cycles, uint16_t* frame) const;
+    uint32_t blocks() const { return bc_.n; }   // blocks begun since init
     float cpuLoad() const { return governor_.smoothedLoad(); }
     int degradeLevel() const { return level_; }
     float peak(int ch) const { return peak_[ch]; }   // the output's peak since the last clearPeaks (the level LEDs)
@@ -312,6 +318,10 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     WorstBlock* worst_ = nullptr;
     void noteWorst(const SectionCycles& s0, const fx::FxSection::Cycles& f0);
     volatile uint32_t stopsAsked_ = 0, stopsTaken_ = 0;
+    // the block clock: written by the audio interrupt at each block's start under `seq` (odd while it writes), read by blockAt
+    struct BlockStamp { volatile uint32_t seq = 0, n = 0, cycle = 0, period = 0, frames = 0; };
+    BlockStamp bc_;
+    void stampBlock();
     volatile float peak_[2] = {};
     float partGain_[app::kSounds] = {};
 };
