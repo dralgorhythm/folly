@@ -1221,10 +1221,10 @@ static void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
     (void)f;
     if (ui.projSub() == 2) { drawExport(cv, ui, acc); return; }
     cv.text(F::kDisplay600_16, 32, 102, "PROJECTS", kDim, Align::Left, kLs04);
-    const Run runs[7] = {{&F::kMono400_17, "B1 picks a row" GLYPH_DOT, kInk, 0}, {&F::kMono600_17, "OK", kInk, 0}, {&F::kMono400_17, " loads" GLYPH_DOT, kInk, 0},
+    const Run runs[] = {{&F::kMono400_17, "B1 picks a row" GLYPH_DOT, kInk, 0}, {&F::kMono600_17, "OK", kInk, 0}, {&F::kMono400_17, " loads" GLYPH_DOT, kInk, 0},
                          {&F::kMono600_17, "SHIFT + OK", kInk, 0}, {&F::kMono400_17, " saves" GLYPH_DOT, kInk, 0},
                          {&F::kMono600_17, GLYPH_RING, kInk, 0}, {&F::kMono400_17, " deletes", kInk, 0}};
-    drawRuns(cv, 224, 101, 704, 22, runs, 7);
+    drawRuns(cv, 224, 101, 704, 22, runs, int(sizeof(runs) / sizeof(runs[0])));
     // the list: the factory's projects, then the card's slots, as many rows as fit, with the cursor kept off the edge
     const int total = kFactoryProjects + kCardSlots, rows = 11, cursor = ui.slot() + kFactoryProjects;
     int top = cursor - rows / 2;
