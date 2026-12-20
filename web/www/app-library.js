@@ -68,7 +68,6 @@ export function createLibrary({ choose, verdicts }) {
     get selId() { return selId; },
     current: () => list[sel],
     at: (idx) => list[idx],
-    ensureSelection() { if (sel < 0) sel = 0; },
     // select the preset at index idx: false if there is none
     show(idx) {
       const p = list[idx];

@@ -51,7 +51,7 @@ one needs a line in [CHANGE_MANIFEST.md](CHANGE_MANIFEST.md).
 <!-- tests/app/test_screen_budget.cpp reads this table: view, budget (tiles in the worst frame). -->
 | View | Budget (tiles) | Today |
 |---|---:|---|
-| PLAY playhead | 94 | the step a playhead lights and the lane rows it flashes; S06's signatures cut rastering, not what is sent |
+| PLAY playhead | 54 | one tick per lane on its own track (U01b, HOME C) and the key strip's lit lane marks |
 | STEP playhead | 40 | |
 | tracker playhead | 60 | two full strips (the playing row moves) |
 | FILTER turn | 166 | the filter graph redraws on every detent |
@@ -107,6 +107,8 @@ to a minute). Reported, not gated; the integrator weighs streams by cost per use
 |---|---:|---|
 | Before the tiers (#195) | 49.5 | #102 to #109; a docs-only PR cost 46 |
 | Tiers, before the merge queue | 89 | #190 #196 #198 #204 #206 #208 #209 #210 #211: docs-only #209 cost 2, small PRs 19 to 31; the C++ PRs 89 to 164, each run 6 to 9 times while rebasing to keep base = head |
+| Serial queue + per-tier stale rule | 49.5 | last 20 merged before #314 (#270 to #280); worst 118 to 171 from 5 to 8 reruns; PR wall ~16 min |
+| Smoke gate, main per batch (#314) | 45 | 13 PRs merged 20:22-21:20Z 2026-12-20, runs after #314 only: PR side median 39 (2-5 pushes each, ~13 a run), main batch runs 5.7 per PR; green PR run wall median 5.4 min (was ~16), no rebase reruns |
 
 ## CPU estimates per unit (not gated)
 

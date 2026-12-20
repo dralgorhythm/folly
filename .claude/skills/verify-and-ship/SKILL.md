@@ -71,9 +71,6 @@ green **with no change to the references**.
 
 ## Gotchas this catches (and one it doesn't)
 
-- **Schema drift:** `web/www/preset-schema.js` is generated from the firmware tables;
-  the quick gate fails if it's stale. Regenerate, don't hand-edit:
-  `tests/build/preset_schema content/data/wavetables > web/www/preset-schema.js`.
 - **Preset/wavetable data** is regenerated and diffed; if it rewrote `content/`, look
   at `git diff` — your generator inputs changed.
 - **FMA:** host tests build with `-mfma` on x86-64 (`tests/CMakeLists.txt`) because the goldens
@@ -114,7 +111,8 @@ green **with no change to the references**.
    or rerun because `main` moved: only a conflict needs a merge of `main`. It refuses while `main`
    is red: one owner (the integrator, unless the "main is red" issue names another) lands the fix
    in one PR with `--fix`; don't copy the fix into your own PR, just retry once main is green. If your PR is reverted on `main` (a bot comment says so),
-   fix it and open a new PR. One commit per PR on `main`. Never push to `main` directly.
+   fix it and open a new PR. Merge `main` in only on a conflict or a changed contract you depend
+   on, never "to be safe". One commit per PR on `main`. Never push to `main` directly.
 
 ## Feedback loop
 

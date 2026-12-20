@@ -30,4 +30,4 @@ The samples a project uses are loaded first. Any that do not fit or will not loa
 
 ## On the computer
 
-The web version makes the same files, as downloads: stems arrive as one zip. The librarian page can also ask a Drumboy for a song's MIDI file over the cable (`docs/PRESET_SYSEX.md`, command `08`), and saves it to the computer.
+The web version makes the same files, as downloads: stems arrive as one zip.
