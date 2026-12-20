@@ -2,39 +2,41 @@
 
 namespace fx {
 
-// the halfband pair delays the signal by 30 samples (0.68 ms) in all; taken off the delay time so a tempo-synced echo lands where it did
-#if FX_HALF_RATE
-static const float kHalfLatencyMs = 30.0f / 44.1f;
-#else
-static const float kHalfLatencyMs = 0.0f;
-#endif
+static const float kGlideMs = 120.0f;    // a time change glides (tape-like) instead of jumping: MOD and TAPE's wow need it
+static const float kDuckMs = 30.0f;      // the dip around a model change: out over the first half, in over the second
+static const float kSmearMs = 7.3f;      // DIGITAL's SMEAR allpass
+static const float kMinRead = 2.0f;      // the shortest read distance: the upper neighbour of the interpolation is always written
+
+static float onePole(float hz, float sr) { return 1.0f - expf(-6.2831853f * hz / sr); }
+static int pow2Above(int n) { int p = 1; while (p < n) p <<= 1; return p; }
+// TAPE's saturation: odd cubic, flat at +-1.5 in, +-1 out (unity slope at 0, so drive / invDrive keep the small signal level)
+static inline float sat(float x) {
+    x = x > 1.5f ? 1.5f : x < -1.5f ? -1.5f : x;
+    return x - 0.14814815f * x * x * x;
+}
 
 void FxDelay::prepare(float sr) {
     sr_ = sr;
-#if FX_HALF_RATE
-    const float coreSr = sr * 0.5f;   // (half the memory too)
-    decL_.prepare();
-    decR_.prepare();
-    upL_.prepare();
-    upR_.prepare();
-    wl_ = wr_ = 0.0f;
-#else
-    const float coreSr = sr;
-#endif
-    l_.prepare(coreSr, kMaxMs);
-    r_.prepare(coreSr, kMaxMs);
-    for (auto* c : {&l_, &r_}) {
-        c->setTimeMode(nemesis::dsp::DelayCore::TimeMode::Varispeed);   // a time change glides (tape-like) instead of crossfading: MOD needs it
-        c->setGlideMs(120.0f);
-        c->setFeedback(0.4f);
-        c->setToneLpHz(5000.0f);
-        c->setToneHpHz(150.0f);
-        c->setDelayMs(300.0f);
-    }
+    const int size = pow2Above((int)(kMaxMs * 0.001f * sr) + 64);
+    ringL_.assign(size, 0.0f);
+    ringR_.assign(size, 0.0f);
+    mask_ = size - 1;
+    apLen_ = (int)(kSmearMs * 0.001f * sr);
+    const int ap = pow2Above(apLen_ + 1);
+    apL_.assign(ap, 0.0f);
+    apR_.assign(ap, 0.0f);
+    apMask_ = ap - 1;
+    glide_ = 1.0f / (kGlideMs * 0.001f * sr);   // per sample; a block of n glides by 1 - exp(-n * glide_)
+    kHp_ = onePole(150.0f, sr);
     ret_.setTime(8.0f, sr);
     ret_.snap(0.0f);
-    l_.reset();
-    r_.reset();
+    duckG_.setTime(3.0f, sr);
+    duckG_.snap(1.0f);
+    model_ = pending_ = DIGITAL;
+    character_ = kDelayModels[DIGITAL].characterDef;
+    voiceCharacter();
+    reset();
+    wake();
 }
 
 void FxDelay::set(float timeMs, float feedback, float toneHz, float spread, float mod, float hpfHz, float returnLin) {
@@ -42,68 +44,192 @@ void FxDelay::set(float timeMs, float feedback, float toneHz, float spread, floa
     spread_ = spread;
     mod_ = mod;
     fb_ = feedback;
-    for (auto* c : {&l_, &r_}) {
-        c->setToneLpHz(toneHz);
-        c->setToneHpHz(hpfHz);
-    }
+    toneHz_ = toneHz;
+    kHp_ = onePole(hpfHz, sr_);
+    voiceCharacter();
     ret_.set(returnLin);
+}
+
+void FxDelay::setModel(int model) {
+    if (model < 0 || model >= kDelayModelCount || model == pending_) return;
+    pending_ = model;
+    character_ = kDelayModels[model].characterDef;
+    if (duck_ == 0) duck_ = (int)(kDuckMs * 0.001f * sr_);
+}
+
+void FxDelay::setCharacter(float c01) {
+    character_ = c01 < 0.0f ? 0.0f : c01 > 1.0f ? 1.0f : c01;
+    voiceCharacter();
+}
+
+void FxDelay::voiceCharacter() {
+    const float c = character_;
+    const int m = pending_;
+    kLp_ = onePole(m == TAPE ? toneHz_ * (1.0f - 0.6f * c) : toneHz_, sr_);   // TAPE darkens with AGE
+    apG_ = m == DIGITAL ? 0.6f * c : 0.0f;
+    cross_ = m == PINGPONG ? c : 0.0f;
+    drive_ = m == TAPE ? 1.0f + 3.0f * c : 1.0f;
+    invDrive_ = 1.0f / drive_;
+    wow_ = m == TAPE ? 0.003f * c : 0.0f;       // a share of the delay time (0.3% at full AGE)
+    flutter_ = m == TAPE ? 2.0f * c : 0.0f;     // samples
+}
+
+void FxDelay::targets(float& tl, float& tr) const {
+    const float wob = mod_ * 4.0f * sinf(6.2831853f * phase_);
+    const float ms = 0.001f * sr_;
+    tl = (timeMs_ + wob) * ms;
+    tr = (timeMs_ * (1.0f - 0.25f * spread_) - wob) * ms;
+    if (wow_ > 0.0f) {
+        const float w = wow_ * sinf(6.2831853f * wowPh_), f = flutter_ * sinf(6.2831853f * flPh_);
+        tl += tl * w + f;
+        tr += tr * w - f;
+    }
+    const float hi = (float)(mask_ - 4);
+    tl = tl < kMinRead ? kMinRead : tl > hi ? hi : tl;
+    tr = tr < kMinRead ? kMinRead : tr > hi ? hi : tr;
+}
+
+template <int M>
+float FxDelay::run(const float* inL, const float* inR, float* outL, float* outR, int n, float g0, float gStep) {
+    float tl, tr;
+    targets(tl, tr);
+    const float k = 1.0f - expf(-(float)n * glide_);
+    const float nl = dL_ + k * (tl - dL_), nr = dR_ + k * (tr - dR_);
+    const float inv = 1.0f / (float)n, sl = (nl - dL_) * inv, sr = (nr - dR_) * inv;
+    float* const rl = ringL_.data();
+    float* const rr = ringR_.data();
+    const int mask = mask_;
+    const float size = (float)(mask + 1), fb = fbCur_, kLp = kLp_, kHp = kHp_;
+    float lpL = lpL_, lpR = lpR_, hpL = hpL_, hpR = hpR_;
+    // every member the loop reads, in locals: the ring writes could alias them, and the compiler would load each one again every sample
+    const float apG = apG_, cross = cross_, drive = drive_, invDrive = invDrive_, dL0 = dL_, dR0 = dR_;
+    float* const apl = apL_.data();
+    float* const apr = apR_.data();
+    const int apMask = apMask_, apLen = apLen_, fresh = fresh_;
+    int w = w_, apW = apW_;
+    float peak = 0.0f, g = g0;
+    for (int i = 0; i < n; ++i) {
+        const float dl = dL0 + sl * (float)(i + 1), dr = dR0 + sr * (float)(i + 1);
+        const float pl = (float)w - dl + size, pr = (float)w - dr + size;
+        const int il = (int)pl, ir = (int)pr;
+        const float fl = pl - (float)il, fr = pr - (float)ir;
+        const float al = rl[il & mask], ar = rr[ir & mask];
+        float yl = al + fl * (rl[(il + 1) & mask] - al);
+        float yr = ar + fr * (rr[(ir + 1) & mask] - ar);
+        if (fresh > 0) {   // the model just changed: what was written before it is not this model's
+            const float young = (float)(fresh + i);
+            if (dl + 1.0f >= young) yl = 0.0f;
+            if (dr + 1.0f >= young) yr = 0.0f;
+        }
+        // the loop: high-pass, low-pass, then the model's character
+        hpL += kHp * (yl - hpL);
+        hpR += kHp * (yr - hpR);
+        lpL += kLp * ((yl - hpL) - lpL);
+        lpR += kLp * ((yr - hpR) - lpR);
+        float vl = lpL, vr = lpR;
+        float wl, wr;
+        if (M == DIGITAL) {
+            if (apG > 0.0f) {
+                const int t = (apW - apLen) & apMask;
+                const float tl0 = apl[t], tr0 = apr[t];
+                const float ul = vl + apG * tl0, ur = vr + apG * tr0;
+                apl[apW] = ul;
+                apr[apW] = ur;
+                apW = (apW + 1) & apMask;
+                vl = tl0 - apG * ul;
+                vr = tr0 - apG * ur;
+            }
+            wl = inL[i] + fb * vl;
+            wr = inR[i] + fb * vr;
+        } else if (M == PINGPONG) {
+            const float c = cross, m = 0.5f * (inL[i] + inR[i]);
+            wl = inL[i] + c * (m - inL[i]) + fb * (vl + c * (vr - vl));
+            wr = inR[i] * (1.0f - c) + fb * (vr + c * (vl - vr));
+        } else {   // TAPE
+            wl = inL[i] + fb * sat(vl * drive) * invDrive;
+            wr = inR[i] + fb * sat(vr * drive) * invDrive;
+        }
+        rl[w] = wl;
+        rr[w] = wr;
+        w = (w + 1) & mask;
+        outL[i] = yl * g;
+        outR[i] = yr * g;
+        g += gStep;
+        peak = fmaxf(peak, fmaxf(fabsf(yl), fabsf(yr)));
+    }
+    w_ = w;
+    apW_ = apW;
+    dL_ = nl;
+    dR_ = nr;
+    lpL_ = lpL; lpR_ = lpR; hpL_ = hpL; hpR_ = hpR;
+    if (fresh_ > 0 && (fresh_ += n) > mask) fresh_ = 0;
+    return peak;
 }
 
 float FxDelay::process(const float* inL, const float* inR, float* outL, float* outR, int n) {
     // the feedback glides (a 95% to 0% step would put a click into the loop that comes round again a delay time later): ~75 ms
     fbCur_ += 0.01f * (fb_ - fbCur_);
-    l_.setFeedback(fbCur_);
-    r_.setFeedback(fbCur_);
-    // the time, once per block: the right line earlier by up to a quarter at full spread, both wobbling by up to 4 ms
-    phase_ += 0.55f * (float)n / sr_;
+    const float dt = (float)n / sr_;
+    phase_ += 0.55f * dt;
     if (phase_ >= 1.0f) phase_ -= 1.0f;
-    const float wob = mod_ * 4.0f * sinf(6.2831853f * phase_);
-    l_.setDelayMs(timeMs_ + wob - kHalfLatencyMs);
-    r_.setDelayMs(timeMs_ * (1.0f - 0.25f * spread_) - wob - kHalfLatencyMs);
-    float peak = 0.0f;
-    const bool steady = ret_.held();   // the return has landed: one number for the block (Smooth::held), bit for bit the same
-    for (int i = 0; i < n; ++i) {
-        const float g = steady ? ret_.cur : ret_.next();
-#if FX_HALF_RATE
-        float dl = 0.0f, dr = 0.0f;
-        const bool fresh = decL_.push(inL[i], dl);
-        decR_.push(inR[i], dr);
-        if (fresh) {
-            wl_ = l_.processSample(dl);
-            wr_ = r_.processSample(dr);
-        }
-        const float a0 = upL_.push(fresh, wl_), b0 = upR_.push(fresh, wr_);   // (the tail detector looks before the return)
-#else
-        const float a0 = l_.processSample(inL[i]), b0 = r_.processSample(inR[i]);   // (the tail detector looks before the return)
-#endif
-        const float a = a0 * g, b = b0 * g;
-        outL[i] = a;
-        outR[i] = b;
-        peak = fmaxf(peak, fmaxf(fabsf(a0), fabsf(b0)));   // (VMAXNM: a NaN is passed over, as a compare was)
+    if (wow_ > 0.0f) {
+        wowPh_ += 0.7f * dt;
+        flPh_ += 6.3f * dt;
+        if (wowPh_ >= 1.0f) wowPh_ -= 1.0f;
+        if (flPh_ >= 1.0f) flPh_ -= 1.0f;
     }
-    return peak;
+    // a model change: the first half of the dip fades the return out, the model changes at the bottom, the second half fades back in
+    if (duck_ > 0) {
+        const int total = (int)(kDuckMs * 0.001f * sr_);
+        if (duck_ <= total / 2 && model_ != pending_) {
+            model_ = pending_;
+            fresh_ = 1;
+            lpL_ = lpR_ = hpL_ = hpR_ = 0.0f;
+            for (float& v : apL_) v = 0.0f;
+            for (float& v : apR_) v = 0.0f;
+            voiceCharacter();
+        }
+        duckG_.set(duck_ > total / 2 ? 0.0f : 1.0f);
+        duck_ = duck_ > n ? duck_ - n : 0;
+        if (duck_ == 0 && model_ != pending_) duck_ = total;   // changed again meanwhile: another dip
+    }
+    // the gain is a ramp across the block: the return's and the dip's smoothers stepped once for the block (both are slow next to 64 samples)
+    const float g0 = ret_.cur * duckG_.cur;
+    float g1 = g0;
+    if (!(ret_.held() && duckG_.held())) {
+        for (int i = 0; i < n; ++i) { ret_.next(); duckG_.next(); }
+        g1 = ret_.cur * duckG_.cur;
+    }
+    const float gStep = (g1 - g0) / (float)n;
+    switch (model_) {
+        case PINGPONG: return run<PINGPONG>(inL, inR, outL, outR, n, g0, gStep);
+        case TAPE: return run<TAPE>(inL, inR, outL, outR, n, g0, gStep);
+        default: return run<DIGITAL>(inL, inR, outL, outR, n, g0, gStep);
+    }
 }
 
 void FxDelay::wake() {
     ret_.snap(ret_.tgt);   // (nothing was coming out: what changed while it slept is simply there)
+    if (model_ != pending_) {   // picked while asleep: nothing is sounding, so no dip
+        model_ = pending_;
+        fresh_ = 1;
+        duck_ = 0;
+        duckG_.snap(1.0f);
+        voiceCharacter();
+    }
     // the set time may have changed while the lines slept (set() only stores it): the pointers go to it, not to where they were
-    l_.setDelayMs(timeMs_ - kHalfLatencyMs);
-    r_.setDelayMs(timeMs_ * (1.0f - 0.25f * spread_) - kHalfLatencyMs);
-    l_.snap();
-    r_.snap();
+    targets(dL_, dR_);
     fbCur_ = fb_;
 }
 
 void FxDelay::reset() {
-    l_.reset();
-    r_.reset();
-#if FX_HALF_RATE
-    decL_.prepare();
-    decR_.prepare();
-    upL_.prepare();
-    upR_.prepare();
-    wl_ = wr_ = 0.0f;
-#endif
+    for (float& v : ringL_) v = 0.0f;
+    for (float& v : ringR_) v = 0.0f;
+    for (float& v : apL_) v = 0.0f;
+    for (float& v : apR_) v = 0.0f;
+    w_ = apW_ = 0;
+    lpL_ = lpR_ = hpL_ = hpR_ = 0.0f;
+    fresh_ = 0;
     ret_.cur = 0.0f;
 }
 

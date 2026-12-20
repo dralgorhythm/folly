@@ -249,8 +249,10 @@ static void testResolver() {
     pj->parts[2].pages[PG_FLT1][1] = 17;
     pj->parts[5].level = 3;
     ok(res.eff(2).pages[PG_FLT1][1] != 17, "eff waits for the block");
+    const uint32_t g2 = res.generation(2), g0 = res.generation(0);
     const uint32_t moved = res.recompose();
     ok(moved == ((1u << 2) | (1u << 5)), "the two parts that moved, and no other");
+    ok(res.generation(2) == g2 + 1 && res.generation(0) == g0, "a generation moves with its sound's eff, and only then");
     ok(memcmp(&res.eff(2), &pj->parts[2], sizeof(Part)) == 0 && memcmp(&res.eff(5), &pj->parts[5], sizeof(Part)) == 0, "eff is base again");
     const int w = (int)((offsetof(Part, pages) + (PG_FLT1 * kParamsPerPage + 1) * sizeof(int16_t)) / 4);
     ok(res.dirty(2) == (1ull << w) && res.dirty(5) == 1ull && res.dirty(0) == 0, "dirty bits: the one word each that moved");
@@ -268,6 +270,23 @@ static void testResolver() {
     ok(audio::Resolver::slotOf(ParamId{unit::SoundGlobal, 0}) == PG_GLOB * kParamsPerPage + 0, "GLOB.MASTER's place");
     ok(audio::Resolver::slotOf(ParamId{unit::Sampler, 0}) == audio::Resolver::kNoSlot, "a sampler lane's parameter is not a sound's");
     ok(res.eff(2, ParamId{unit::Cathode, 24}) == 17, "eff by id");
+    // the effects overlay: base when nothing is held; the latest set wins; a release lets go of only its own set; base moving under a set shows
+    ok(&res.fx() == &pj->fx && !res.fxHeld(), "no effects lock held: the project's effects");
+    const Lock s1{lockKey(PG_FXSEND, 0), 0, 90}, s2{lockKey(PG_FXSEND, 0), 0, 20}, junk{lockKey(PG_FXSEND, 0), 0, 999};
+    res.fxLock(3, 1, &s1, 1, 7);
+    ok(res.fx().send[1][0] == 90 && res.fx().send[0][0] == pj->fx.send[0][0], "a lane's set over its part's send");
+    res.fxLock(4, 1, &s2, 1, 8);
+    ok(res.fx().send[1][0] == 20, "a later set on the same knob wins");
+    res.fxRelease(4, 99);
+    ok(res.fx().send[1][0] == 20, "a release with another token lets go of nothing");
+    res.fxRelease(4, 8);
+    ok(res.fx().send[1][0] == 90, "its own token: the earlier set shows again");
+    pj->fx.send[2][1] = 55;
+    ok(res.fx().send[2][1] == 55 && res.fx().send[1][0] == 90, "base moving under a held set");
+    res.fxLock(3, 1, &junk, 1, 9);
+    ok(res.fx().send[1][0] == 127, "a lock is held to its knob's range");
+    res.fxReleaseAll();
+    ok(&res.fx() == &pj->fx, "all let go: the project's effects again");
     int rows = 0, matched = 0;   // every Cathode and SoundGlobal row has the place its lock key names
     for (const ParamRow& r : kParamRows)
         if (r.id.unit == unit::Cathode || r.id.unit == unit::SoundGlobal) { ++rows; matched += audio::Resolver::slotOf(r.id) == lockKey(r.page, r.slot); }

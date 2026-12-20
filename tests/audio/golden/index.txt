@@ -23,12 +23,12 @@ cathode-pd-screamlp 22050 407588872fc2265b exact
 cathode-pd-sovietlp 22050 f28724ec0886ac47 exact
 cathode-pd-statelp 22050 5e53a1b3ffe75bc3 exact
 factory-demo 176384 c1f684fa0526ceff exact
-factory-maschine 176384 77bde3d6b30cf315 exact
+factory-maschine 176384 1a8bac836667a8f7 exact
 factory-techno 176384 87aafe4bfc459bb2 exact
 fx-amp 132288 fa538c3880ff175b exact
 fx-chorus 132288 93f3e3a2d5503093 exact
-fx-comp 132288 88e5c9c777ea8d6b exact
-fx-delay 132288 332c6f6e7613e93d exact
+fx-comp 132288 99c46873cc3e7af3 exact
+fx-delay 132288 dd6fdc4f9d82f354 exact
 fx-reverb 132288 40f7f27bff0c5f68 exact
 lean-10 44096 bda2502082d942c3 exact
 lean-119 44096 6bbce207ef6c8acb exact
