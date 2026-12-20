@@ -2,6 +2,7 @@
 
 #include "app/Fmt.h"
 #include "app/Looper.h"
+#include "app/Print.h"
 #include "app/MidiMap.h"
 #include "app/Slicer.h"
 #include "app/WaveLib.h"
@@ -573,16 +574,40 @@ void Ui::muteKey() {
     say(t.c_str());
 }
 
+// ● is PRINT ("keep", design L14): the selected lane's last pass, as the hit ring kept it, becomes its steps. One undo.
 void Ui::addKey() {
-    LaneHead& ln = lane();
-    auto rnd = [&]() { return random_.random() / 4294967296.0; };
-    ln.source = SRC_EUCLID;
-    const int span = ln.len - 1 < 9 ? ln.len - 1 : 9;
-    ln.euK = (uint8_t)(1 + (int)(rnd() * (span > 1 ? span : 1)));
-    ln.euR = (uint8_t)(int)(rnd() * ln.len);
+    const HitRing* ring = status_.hitRing();
+    const int gi = tp_.pat < kGrounds ? tp_.pat : 0, li = ps.sel;
+    Ground& g = pj_.grounds[gi];
+    PrintPlan plan;
+    {
+        const AudioHold hold(engine_);   // the ring is the audio interrupt's: read it whole
+        if (ring) planPrint(*ring, gi, li, g.bars * cap::kStepsPerBar, g.lanes[li].gate, plan);
+        else plan.hits = 0;
+    }
     Text t;
-    t.add("EUCLID ").num(ln.euK).add(" / ").num(ln.len).add("  r").num(ln.euR);
+    if (!plan.hits) {
+        t.add("NOTHING PLAYED ON LANE ").num(li + 1).add(" TO PRINT");
+        say(t.c_str());
+        return;
+    }
+    Str<40> lab;
+    lab.add("PRINT LANE ").num(li + 1);
+    undo_.laneSnap(lab.c_str(), gi, li, sound(), g);
+    int nOld = 0;
+    const StepLock* old = undo_.laneSnapLocks(&nOld);
+    int lost;
+    {
+        const AudioHold hold(engine_);   // the sequencer reads the lane's steps and locks: it sees all of it, or none
+        lost = applyPrint(g, li, plan, old, nOld);
+    }
+    t.add("LANE ").num(li + 1).add(" PRINTED" GLYPH_DOT);
+    if (plan.cut) t.add("FIRST ").num(plan.len).add(" OF ").num(plan.window).add(" STEPS");   // (a Ground longer than a lane: its first pass)
+    else t.num(plan.len).add(" STEPS");
+    if (lost) t.add(GLYPH_DOT).num(lost).add(" LOCKS DID NOT FIT");
+    else t.add(GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
     say(t.c_str());
+    dirty();
 }
 
 void Ui::copyKey() {
