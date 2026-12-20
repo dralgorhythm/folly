@@ -53,6 +53,10 @@ class CathodePart {
 
     // Allocates the engine (SDRAM heap) and binds the shared tables to every voice: main loop, before the audio starts.
     void init(double sampleRate, const SharedTables& tables);
+    CathodePart() = default;
+    CathodePart(const CathodePart&) = delete;   // owns engine_
+    CathodePart& operator=(const CathodePart&) = delete;
+    ~CathodePart();   // the board never destroys one; the host tests make thousands (16 MB a test instrument without this)
     // A bank was loaded or let go: every voice sets its oscillators' waves again (audio interrupt)
     void invalidateTables();
     // every voice reads the basic shapes again (a part that stopped being CATHODE still renders its tails: they must not hold a bank that is let go)

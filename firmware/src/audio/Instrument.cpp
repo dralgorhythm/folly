@@ -26,12 +26,21 @@ inline float softLimit(float x) {   // the mockup ran its master through a compr
 }
 }  // namespace
 
+Instrument::~Instrument() {
+    delete seq_;
+#if DBOY_LEAN
+    delete lanes_;
+#endif
+    delete tables_;
+}
+
 void Instrument::init(double sampleRate, Project& pj, Transport& tp, const SampleLib& lib) {
     sr_ = sampleRate;
     pj_ = &pj;
     tp_ = &tp;
     lib_ = &lib;
     res_.bind(pj);
+    delete tables_;   // a second init (a host test) replaces, not leaks
     tables_ = new SharedTables;
     tables_->build();
     samplerPool_.init(cap::kSamplerVoices);   // the voices every sampler part and the audition draw from
@@ -53,6 +62,7 @@ void Instrument::init(double sampleRate, Project& pj, Transport& tp, const Sampl
     }
     audition_.init(sampleRate, &samplerPool_);
     fx_.init((float)sampleRate);
+    delete seq_;
     seq_ = new Sequencer(pj, tp, *this);
     seq_->setSampleRate(sampleRate);
     syncParts();   // the parts' instruments, voices and patches as the project has them, before any request arrives
