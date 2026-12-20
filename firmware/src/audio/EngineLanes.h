@@ -48,7 +48,10 @@ class EngineLanes {
 
     // Adds n samples (1..kSeg) of the lane, after COLOUR, into l and r. A lane with no voice and a quiet COLOUR costs a test and returns.
     void render(int lane, float* l, float* r, int n);
+    void advance(int lane, int n) { lanes_[lane].clock += (uint32_t)n; }   // a lane not rendered (nothing sounds) still moves its clock
 
+    // A lane bound with no COLOUR values plays through a plain gain (the instrument's own level and headroom, while COLOUR is not yet the host's).
+    void setGain(int lane, float g) { Lane& L = lanes_[lane]; L.gain = g; if (!L.colourValues) L.cp.gainL = L.cp.gainR = g; }
     void setMod(int lane, const engines::ModIn& m) { const uint32_t t = lanes_[lane].mod.t; lanes_[lane].mod = m; lanes_[lane].mod.t = t; }
     int sounding(int lane) const;               // voices the lane holds
     bool busy(int lane) const;                  // a voice, a steal fade or COLOUR's tail still sounds
@@ -70,6 +73,7 @@ class EngineLanes {
         core::UnitId id = core::kNoUnit;
         uint32_t gen = 0;
         uint32_t clock = 0;                       // the lane's sample clock (ModIn::t)
+        float gain = 1.0f;                        // setGain, for a lane with no COLOUR values
         bool compiled = false;
         int cap = 1;
         PatchBuf base;
