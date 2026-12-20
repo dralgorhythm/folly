@@ -48,6 +48,10 @@ inline constexpr ModelDef kReverbModels[] = {
     {"CLOUD", "SHIMMER", 0.5f},    // 4: the plate a little larger, an octave-up shifter in its loop (CHARACTER: how much of the loop climbs)
 };
 inline constexpr int kReverbModelCount = (int)(sizeof(kReverbModels) / sizeof(kReverbModels[0]));
+// The default reverb: PLATE (Jordan, 2026-12-20, when the board measured HALL at 4.5 u against the 2.5 u slot). A new project's MODEL
+// (app/FxParams.cpp) and the engine at boot (FxReverb) both start here
+inline constexpr int kReverbDefaultModel = 1;
+static_assert(detail::sameName(kReverbModels[kReverbDefaultModel].name, "PLATE"), "the default reverb is PLATE");
 
 }  // namespace fx
 

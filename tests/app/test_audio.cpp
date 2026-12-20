@@ -2836,7 +2836,7 @@ static void testFxLocks(SampleLib* lib) {
         const double dry = energy(plain.L, 0.0, 0.1), wet = energy(lock.L, 0.0, 0.1);
         ok(wet > 0 && dry > 0 && fabs(wet - dry) < 0.5 * dry + 1e-9 + 5 * diff, "the note itself is the same");
         lock.tp.playing = 0; plain.tp.playing = 0;
-        lock.run(5000);   // 3.6 s
+        lock.run(8000);   // 5.8 s (the PLATE tail: longer than the HALL's)
         ok(lock.inst->effects().asleep(fx::FxSection::REVERB), "the send let go: the reverb is asleep again once its tail is out");
     }
     // (the amp DRIVE step lock is gone with the flip: v10 locks are a sound's own params, and the amp is an effect slot; X10 #213 binds
@@ -2879,7 +2879,7 @@ static void testFxLocks(SampleLib* lib) {
         r.run(3);
         r.run(400);
         // after the stop the override is gone: a send of 0 means the reverb falls asleep once the tail is out
-        r.run(4500);
+        r.run(8000);   // (5.8 s: the PLATE tail)
         ok(r.inst->effects().asleep(fx::FxSection::REVERB), "STOP lets go: nothing keeps the send up");
     }
 }

@@ -82,6 +82,29 @@ int main() {
         std::printf("delay %s under a tempo sweep: largest sample step %.4f\n", fx::kDelayModels[m].name, jump);
         if (jump > kSweepStep) { std::printf("FAIL fx_switch: %s jumps while TIME moves (a zipper)\n", fx::kDelayModels[m].name); ++fails; }
     }
+    // SIZE moved under a steady tone, on every reverb model: no sample steps much more than the tone itself does (the lean engines re-land:
+    // a line jump under a dip would go round their loop and come out a pass later, after the dip)
+    for (int m = 0; m < nr; ++m) {
+        static fx::FxReverb rv;
+        rv.prepare(sr);
+        rv.setModel(m);
+        rv.set(0.6f, 2.5f, 6000.0f, 20.0f, 1.0f, 0.3f, 120.0f, 1.0f);
+        constexpr int kSettle = 800, kAfter = 30;   // count-ok: blocks of a 220 Hz tone before the move, and after it (the dip and a loop pass)
+        float in[kBlock], oL[kBlock], oR[kBlock], prev = 0.0f, before = 0.0f, after = 0.0f;
+        long n = 0;
+        for (int b = 0; b < kSettle + kAfter; ++b) {
+            if (b == kSettle) rv.set(0.95f, 2.5f, 6000.0f, 20.0f, 1.0f, 0.3f, 120.0f, 1.0f);
+            for (int i = 0; i < kBlock; ++i, ++n) in[i] = 0.3f * sinf(6.2831853f * 220.0f * (float)n / sr);
+            rv.process(in, in, oL, oR, kBlock);
+            for (int i = 0; i < kBlock; ++i) {
+                const float st = fabsf(oL[i] - prev);
+                prev = oL[i];
+                if (b >= kSettle - 100) (b < kSettle ? before : after) = fmaxf(b < kSettle ? before : after, st);   // count-ok: the last 100 blocks before
+            }
+        }
+        std::printf("reverb %s, SIZE moved under a tone: largest step %.4f (steady %.4f)\n", fx::kReverbModels[m].name, after, before);
+        if (after > 3.0f * before + 0.002f) { std::printf("FAIL fx_switch: %s clicks when SIZE moves\n", fx::kReverbModels[m].name); ++fails; }
+    }
     // FREEZE is DECAY's top stop, through the settings as the instrument sets them (FxParams' curve and FxReverb::kFreezeSec must agree)
     s.reverb[1] = 127;
     fxs.apply(s, 120);
