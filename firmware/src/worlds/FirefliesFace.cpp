@@ -74,10 +74,11 @@ void cluster(gfx::Canvas& c, int i, int x, int y, int swell, bool flash) {
 
 // The nearest pond catches a cluster's light: staggered warm dashes under it. strength Q8.
 void reflect(gfx::Canvas& c, int x, int y, int strength) {
-    int best = 0, bestD = 1 << 30;
-    for (int p = 0; p < (int)(sizeof(kPonds) / sizeof(kPonds[0])); ++p) {
-        const int d = absi(kPonds[p].x - x) * 60 + absi(kPonds[p].y - y) * kPonds[p].rx;   // |dx| / rx + |dy| / 60, over rx * 60
-        if (d * kPonds[best].rx < bestD * kPonds[p].rx) { best = p; bestD = d; }
+    int best = 0;
+    int32_t bestD = absi(kPonds[0].x - x) * 60 + absi(kPonds[0].y - y) * kPonds[0].rx;
+    for (int p = 1; p < (int)(sizeof(kPonds) / sizeof(kPonds[0])); ++p) {
+        const int32_t d = absi(kPonds[p].x - x) * 60 + absi(kPonds[p].y - y) * kPonds[p].rx;   // |dx| / rx + |dy| / 60, over rx * 60
+        if ((int64_t)d * kPonds[best].rx < (int64_t)bestD * kPonds[p].rx) { best = p; bestD = d; }   // compared over rx_p * rx_best (64-bit)
     }
     const Pond& p = kPonds[best];
     if (absi(x - p.x) > p.rx + 30) return;
