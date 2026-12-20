@@ -11,7 +11,8 @@
 // model adds only the maths its character needs, set by its one CHARACTER knob (label and range from the model). A shared send effect: 100% wet out.
 namespace fx {
 
-// The delay models, a registry with stable ids: append a row, never renumber or remove one (a project will store the id).
+// The delay models, a registry with stable ids: append a row, never renumber or remove one (a project will store the id). The committed list
+// tests/core/ids/delay_models.ids holds it (tests/fx/fx_models.cpp, check_ids.py); the Model enum in FxDelay is tied to the rows below.
 struct DelayModelDef {
     const char* name;
     const char* character;   // the CHARACTER knob's label in this model
@@ -27,7 +28,7 @@ inline constexpr int kDelayModelCount = (int)(sizeof(kDelayModels) / sizeof(kDel
 class FxDelay {
    public:
     static constexpr float kMaxMs = 2000.0f;   // 1/4 at 40 BPM is 1.5 s
-    enum Model { DIGITAL = 0, PINGPONG = 1, TAPE = 2 };   // = the rows of kDelayModels
+    enum Model { DIGITAL = 0, PINGPONG = 1, TAPE = 2 };   // = the rows of kDelayModels (static_asserts below the class)
 
     void prepare(float sampleRate);   // allocates the ring: boot only
     // control rate. feedback 0..0.95, spread/mod 0..1
@@ -59,6 +60,14 @@ class FxDelay {
     int fresh_ = 0;         // samples written since the model changed, while younger than the ring: older samples read as silence
     Smooth ret_, duckG_;
 };
+
+namespace detail {
+constexpr bool sameName(const char* a, const char* b) { return *a == *b && (*a == 0 || sameName(a + 1, b + 1)); }
+}  // namespace detail
+static_assert(kDelayModelCount == FxDelay::TAPE + 1, "FxDelay::Model and kDelayModels must list the same models");
+static_assert(detail::sameName(kDelayModels[FxDelay::DIGITAL].name, "DIGITAL") && detail::sameName(kDelayModels[FxDelay::PINGPONG].name, "PINGPONG") &&
+                  detail::sameName(kDelayModels[FxDelay::TAPE].name, "TAPE"),
+              "each FxDelay::Model names its own kDelayModels row");
 
 }  // namespace fx
 
