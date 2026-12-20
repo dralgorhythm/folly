@@ -5,6 +5,7 @@
 #include <complex>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -243,11 +244,26 @@ inline void checkHit(const engines::EngineDesc& d, const int16_t* v, const std::
     }
 }
 
+// Each engine's WAV goldens (golden/<engine>_*.wav, the file name's prefix) hold at most this many bytes together: the folder grows with
+// the registry, a fixed budget per engine instead of one cap renegotiated with every new engine (integrator, 2026-12-20). The exact tier
+// (exact_engines.cpp) hashes every engine bit for bit; these WAVs are the toleranced cross-target check you can listen to.
+constexpr uintmax_t kGoldenBytesPerEngine = 170 * 1024;
+inline uintmax_t goldenBytes(const std::string& engine) {
+    uintmax_t total = 0;
+    std::error_code ec;
+    for (const auto& e : std::filesystem::directory_iterator(here() + "/golden", ec)) {
+        const std::string n = e.path().filename().string();
+        if (n.rfind(engine + "_", 0) == 0 && e.path().extension() == ".wav") total += e.file_size(ec);
+    }
+    return total;
+}
+
 // The golden, pinned only once the bounds hold: the first min(0.5 s, 1.1 x tail) of x against tests/engines/golden/<file>.wav.
 inline void checkGolden(const std::string& file, const std::vector<float>& x, double tail, bool update) {
-    const int len = (int)std::fmin(ms(500), std::ceil(tail * 1.1 * kSr));   // at most 0.5 s: the golden folder stays under 500 KB
+    const int len = (int)std::fmin(ms(500), std::ceil(tail * 1.1 * kSr));   // at most 0.5 s: see kGoldenBytesPerEngine
     const std::vector<float> g(x.begin(), x.begin() + len);
     const std::string path = here() + "/golden/" + file + ".wav";
+    const std::string engine = file.substr(0, file.find('_'));
     if (update) {
         CHECK(writeWav(path, g));
         std::printf("  wrote %s\n", path.c_str());
@@ -262,6 +278,9 @@ inline void checkGolden(const std::string& file, const std::vector<float>& x, do
             CHECK_IN(d, 0, kGoldenTol, "max difference from the golden");
         }
     }
+    const uintmax_t bytes = goldenBytes(engine);
+    CHECK(bytes > 0);   // the folder was read (a target that cannot list it would pass the budget unseen)
+    CHECK_IN((double)bytes, 0, (double)kGoldenBytesPerEngine, (engine + "'s golden WAV bytes (kGoldenBytesPerEngine)").c_str());
 }
 
 // Depth is a bias, not a gate (design section 11): an engine over cap::kFacesPerKey on a key, or with a kLive parameter off its key's first
