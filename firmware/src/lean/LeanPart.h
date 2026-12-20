@@ -62,6 +62,7 @@ struct Params {
 };
 
 void makeParams(const audio::Patch& p, const audio::SharedTables& tables, Params& out);
+uint8_t modelOfFilter(int costFilter);   // the Model makeParams gives a cost::Filter (audio::Patch::f1/f2)
 
 // The voices the synth parts share: audio/VoicePool.h, with the C3 engine lanes as its other clients from the cutover.
 using VoicePool = audio::VoicePool;
@@ -96,8 +97,9 @@ class Part final : public audio::VoiceClient {
     void fadeVoice(void* voice, float* l, float* r, int frames) override;
     void voiceTaken(int slot) override { drop(slot, false); }
 
+   public:
+    struct Voice;   // public for the CATHODE engine row (lean::c3), which holds one per pool slot
    private:
-    struct Voice;
     // A slot holds a pool voice while its note sounds (nullptr: idle). What a voice carries from one note to the next on the same slot (the
     // oscillators' phases: a fresh note does not reset them) stays with the slot, so which pool voice a note gets changes nothing audible.
     struct Residue { uint32_t ph1 = 0, ph2 = 0, phSub = 0; };
@@ -112,9 +114,26 @@ class Part final : public audio::VoiceClient {
     float bend_ = 0, wheel_ = 0, pressure_ = 0;   // bend -1..1 (times the patch's BEND RNG), wheel and pressure 0..1
     float lfoPhase_ = 0.0f, lfoRate_ = 1.0f;       // the LFO is free-running and shared by the part's voices
     void renderVoice(Voice& v, float* left, float* right, int frames);
+   public:
+    struct VoiceEnv { float sr, lfoPhase, lfoRate, bend, wheel, pressure, gain; };   // what a voice reads of its part
+    static void renderWith(Voice& v, const VoiceEnv& e, float* left, float* right, int frames);
+    static void startWith(Voice& v, const Params& p, int note, float vel01, float sr, bool fresh, uint32_t order, uint32_t& rng);
+    static void applyWith(Voice& v, const Params& p, float sr);
+   private:
     float gain_ = 1.0f;
     friend struct VoiceAccess;
 };
+
+// The CATHODE engine row's view of a voice (engines/Cathode.cpp): a pool slot holding a part's Voice.
+namespace c3 {
+size_t voiceBytes();
+bool sounding(const void* voice);
+bool held(const void* voice);
+uint32_t gen(const void* voice);
+void start(void* voice, const Params& p, uint32_t gen, int note, float vel01, float sr, uint32_t order, uint32_t& rng);
+void release(void* voice);
+void render(void* voice, const Params& p, uint32_t gen, const Part::VoiceEnv& e, float* l, float* r, int n);
+}  // namespace c3
 
 }  // namespace lean
 
