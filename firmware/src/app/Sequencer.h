@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 
+#include "app/Landings.h"
 #include "app/Model.h"
 #include "app/Transport.h"
 #include "core/Probe.h"
@@ -61,6 +62,7 @@ class Sequencer {
     // X01/X02) and takes hold at the next PLAY.
     void reseed(uint32_t seed = kSeed) { seed_ = seed; }
     int pending() const { return count_; }
+    int landingsWaiting() const { return landings_.waiting(); }   // taken from Transport::landings, not landed yet
     // The probe trace (core/Probe.h): each candidate hit ends as one Hit or one Silenced with its reason. Null: no trace (the board's default).
     void setProbe(core::ProbeSink sink, void* ctx) { probe_ = sink; probeCtx_ = ctx; }
 
@@ -145,6 +147,8 @@ class Sequencer {
     int scaled(int pitch) const { return scaleNote(pitch, pj_.key, pj_.scale); }   // the project scale (synth lanes only)
 
     void step(uint32_t nowMs);
+    void land(core::Tick t, uint32_t place, bool all) { if (landings_.waiting()) landDue(t, place, all); }   // (inline: a step with none stays in ITCM)
+    void landDue(core::Tick t, uint32_t place, bool all);   // the landings due on this step line (all: every one, now)
     void syncLane(int li, uint32_t nowMs, int laneStep);
     int pickSlice(const SliceMap& m, int li, int stepIx, int pos, uint32_t k, uint8_t& rev);
     void pushFxLocks(int li, int part, const Lock* locks, int n);
@@ -181,6 +185,7 @@ class Sequencer {
     uint32_t runSeed_ = kSeed;    // this run's
     core::ProbeSink probe_ = nullptr;
     void* probeCtx_ = nullptr;
+    Landings landings_;
 };
 
 }  // namespace app
