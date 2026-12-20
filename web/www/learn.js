@@ -252,7 +252,7 @@ const LESSONS = [
     steps: [
       { say: "Press PLAY.", why: "Mix with your ears, while the music plays.", target: "PLAY", done: (s) => s.playing },
       { say: "Press MIXER (the R key).", why: "The mixer shows the selected lane's sound: its level, its voices and its priority. The last knob is the master.", target: "MIXER", done: (s) => s.mode === MODE.Mixer },
-      { say: "Turn the flashing knob down.", why: "This is lane 1's level, the bass. Balancing the bass against the drums is most of what mixing is.", target: "T1", turn: -30, done: (s, at) => s.partLevel[0] <= at.partLevel[0] - 20 },
+      { say: "Turn the flashing knob down.", why: "This is lane 1's level, the bass. Balancing the bass against the drums is most of what mixing is.", target: "T1", turn: -30, done: (s, at) => s.soundLevel[0] <= at.soundLevel[0] - 20 },
       { say: "Turn the flashing knob up.", why: "This is VOICES: how many notes lane 1's sound can play at once. Every voice costs CPU, so give voices only where you hear them.", target: "T2", turn: 1, done: (s, at) => s.voices[0] > at.voices[0] },
       { say: "Press STOP.", why: "That's the mix. A good habit is to set levels first and add voices only where you can hear them.", target: "STOP", done: (s) => !s.playing },
     ] },
