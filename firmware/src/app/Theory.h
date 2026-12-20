@@ -189,6 +189,7 @@ inline int chordTone(const int* iv, int n, int index) {
 // chasing the chord. CHORD: a chord tone of the current chord. Ids are stored (append-only): a new way of following (one that
 // leans off the chord on purpose, say) is a new id and a case below, never a renumbering.
 enum class Follow : uint8_t { Free = 0, Key = 1, Chord = 2 };
+constexpr int kFollows = 3;   // ids below this are known; a file's larger id loads as FREE
 
 // The note a lane's stored `value` plays under the chord on `chordDegree` (a `stack` of thirds) of `scale` on `tonic`.
 inline int followNote(Follow f, int value, int tonic, int scale, int chordDegree, int stack) {
