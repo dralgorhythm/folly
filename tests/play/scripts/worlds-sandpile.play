@@ -1,0 +1,13 @@
+# Sandpile in slot A (W00, #144): grains, slips, slides and slumps on lanes 1-4, QUANTIZE 50 toward 16ths (the slot runs 12 ticks ahead),
+# CYCLE 4 bars (its HOLD phrase); lane 5 is a plain kick. Lane 1 is muted for bars 5-6 (its candidates end as Silenced, the
+# world runs on, and it comes back where the world is).
+project worlds-sandpile
+seed 1
+bars 8
+1.1.0 key Play tap
+5.1.0 key Mute down
+5.1.0 lane 1 tap
+5.1.0 key Mute up
+7.1.0 key Mute down
+7.1.0 lane 1 tap
+7.1.0 key Mute up

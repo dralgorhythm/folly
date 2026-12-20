@@ -31,6 +31,7 @@
 #include <vector>
 
 #include "HostServices.h"
+#include "WorldProjects.h"
 #include "core/Capacity.h"
 #include "app/Model.h"
 #include "app/SampleLib.h"
@@ -84,6 +85,9 @@ struct NamedProject { const char* name; void (*build)(app::Project&); };
 inline const NamedProject kProjects[] = {
     {"new", app::makeNewProject},      // what the Drumboy boots with when it has no save
     {"demo-v0", app::makeDemoV0},      // the demo play-through's project (tests/demo, D00)
+    {"worlds-fireflies", makeWorldsFireflies},   // lanes on worlds (W00): WorldProjects.h
+    {"worlds-sandpile", makeWorldsSandpile},
+    {"worlds-coupled", makeWorldsCoupled},
 };
 
 inline std::function<void(app::Project&)> projectBuilder(const std::string& p) {
@@ -205,7 +209,7 @@ struct HitRecorder : app::NoteSink {
             return -1;
         }
         const int vel = (int)lroundf(n.vel01 * 127.0f);   // (no a*b+c for a compiler to fuse: host builds with FMA, WASM has none)
-        hits.push_back({n.tick, n.lane, (uint8_t)(vel < 1 ? 1 : vel > 127 ? 127 : vel), 0});
+        hits.push_back({n.tick, n.lane, (uint8_t)(vel < 1 ? 1 : vel > 127 ? 127 : vel), n.rank});
         open.push_back(1);
         return nextHandle++;
     }

@@ -57,6 +57,9 @@ file(GLOB FW_ENGINES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/s
 set(FW_ENGINES_PROPS INCLUDE_DIRECTORIES "${FORK_DSP}/include;${FORK_DSP}/thirdparty/plaits"
     COMPILE_DEFINITIONS "NEMESIS_FORK_EXACT=1;NEMESIS_FORK_APPROX=1;NEMESIS_FORK_MAX_VOICES=8;DSP_IS_FORK=1")
 set_source_files_properties(${FW_ENGINES} PROPERTIES ${FW_ENGINES_PROPS})
+# ... and the world registry, which the sequencer runs (W00): every target that lists the engines gets it, faces and the Canvas they draw on included
+file(GLOB FW_WORLDS CONFIGURE_DEPENDS ${FW}/worlds/*.cpp)
+list(APPEND FW_ENGINES ${FW_WORLDS} ${FW}/gfx/Canvas.cpp ${FW}/gfx/fonts/Fonts.cpp)
 add_executable(storage_test storage/test_storage.cpp storage/test_card.cpp storage/SdModel.cpp ${FW}/storage/CardCheck.cpp ${FW}/board/Card.cpp ${FW}/board/CardSoak.cpp ${FW}/gfx/Backdrop.cpp
     ${FW}/app/Params.cpp ${FW}/app/FxParams.cpp ${FW}/app/WaveLib.cpp ${FW}/app/SampleLib.cpp ${FW}/app/Model.cpp ${FW}/app/FactoryProjects.cpp ${FW_ENGINES} ${FW}/app/CostBridge.cpp ${FW}/app/ProjectFile.cpp
     ${FW}/app/MidiMap.cpp ${FF}/App/fatfs.c ${FF}/Target/sd_diskio.c ${FF}/Target/bsp_driver_sd.c

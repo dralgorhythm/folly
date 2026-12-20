@@ -7,7 +7,10 @@
 // Every engine and world in the registries is listed at the end; --check fails while one has no row.
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 
+#include "app/Sequencer.h"
+#include "app/Transport.h"
 #include "audio/Resolver.h"
 #include "engines/Colour.h"
 #include "engines/Drum.h"
@@ -195,6 +198,42 @@ void resolverNote() {
     resolver.resolve(0, resolverLocks, app::kLocksPerStep, resolved);
 }
 
+// The sequencer (W00): a block of Sequencer::process on the resolver's project (DEMO, its steps), with no worlds, and with Fireflies (FLAMS) on A
+// and Sandpile (SCREE) on B tapped by four lanes each, B hearing a fly lane. Per block, averaged: a world tick falls every ~8 blocks at 120 BPM,
+// so the difference is the host's work (taps, COMBINE, the input bus) plus the worlds' own ticks spread over the blocks.
+struct NullSink : app::NoteSink {
+    int32_t n = 0;
+    int32_t noteOn(const app::NoteStart&, int) override { return n++; }
+    void noteOff(int, int32_t, int) override {}
+};
+NullSink seqSink;
+app::Transport seqTransport;
+app::Sequencer* seq = nullptr;
+void seqPrepare(bool withWorlds) {
+    app::makeDefaultProject(resolverProject);
+    if (withWorlds) {
+        app::Ground& g = resolverProject.grounds[0];
+        g.worlds[0].type = worlds::fireflies::kDesc.id;
+        memcpy(g.worlds[0].knobs, worlds::fireflies::kPreset[worlds::fireflies::kFlams].knobs, sizeof(g.worlds[0].knobs));
+        g.worlds[1].type = worlds::sandpile::kDesc.id;
+        memcpy(g.worlds[1].knobs, worlds::sandpile::kPreset[worlds::sandpile::kScree].knobs, sizeof(g.worlds[1].knobs));
+        g.worlds[1].hear = 0;
+        for (int l = 0; l < 8; ++l) {
+            g.lanes[l].source = app::SRC_WORLD;
+            g.lanes[l].world = (uint8_t)(l / 4);
+            g.lanes[l].channel = (uint8_t)(l % 4);
+            g.lanes[l].combine = (uint8_t)(l % 4);   // every COMBINE
+        }
+    }
+    static app::Sequencer s(resolverProject, seqTransport, seqSink);
+    seq = &s;
+    seq->setSampleRate(kRate);
+    seqTransport.playing = 0;
+    seq->process(kBlock, 0);   // (a STOP between the two rows)
+    seqTransport.playing = 1;
+    seqTransport.playGen = seqTransport.playGen + 1;
+}
+
 struct Kernel {
     const char* name;
     void (*prepare)();
@@ -236,6 +275,8 @@ const Kernel kKernels[] = {
     {"world.sandpile", [] { worldPrepare(&worlds::sandpile::kDesc, worlds::sandpile::kPreset[worlds::sandpile::kScree].knobs); },
      [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
     {"world.sandpile.release", sandpilePrepare, sandpileRelease},
+    {"seq.steps", [] { seqPrepare(false); }, [] { seq->process(kBlock, 0); }},
+    {"seq.worlds", [] { seqPrepare(true); }, [] { seq->process(kBlock, 0); }},
     {"engine.metal", [] { lane.prepare(engines::metal::kDesc, engines::metal::findPreset("CYMBAL")->v); }, [] { lane.block(); }},
     {"engine.fm", [] { lane.prepare(engines::fm::kDesc, engines::fm::findPreset("BELL")->v); }, [] { lane.block(); }},
     {"engine.fm.chord", [] { lane.prepare(engines::fm::kDesc, engines::fm::findPreset("CHORD")->v); }, [] { lane.block(); }},
