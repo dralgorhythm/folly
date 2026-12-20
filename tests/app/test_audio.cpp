@@ -250,14 +250,16 @@ static void testResolver() {
     res.bind(*pj);
     ok(res.recompose() == 0, "bound: eff is base, nothing moved");
     partEd(*pj, 2).pages[PG_FLT1][1] = 17;
-    partEd(*pj, 5).level = 3;
+    pj->sounds[5].voices = 3;   // a head word (COLOUR and the listen points are not watched yet: Resolver::kWatched)
     ok(audio::sounds::pagesOf(res.eff(2))[PG_FLT1][1] != 17, "eff waits for the block");
+    const uint32_t g2 = res.generation(2), g0 = res.generation(0);
     const uint32_t moved = res.recompose();
-    ok(moved == ((1u << 2) | (1u << 5)), "the two parts that moved, and no other");
-    ok(memcmp(&res.eff(2), &pj->sounds[2], sizeof(Sound)) == 0 && memcmp(&res.eff(5), &pj->sounds[5], sizeof(Sound)) == 0, "eff is base again");
+    ok(moved == ((1u << 2) | (1u << 5)), "the two sounds that moved, and no other");
+    ok(res.generation(2) == g2 + 1 && res.generation(0) == g0, "a generation moves with its sound's eff, and only then");
+    ok(memcmp(&res.eff(2), &pj->sounds[2], 4 * audio::Resolver::kWatched) == 0 && memcmp(&res.eff(5), &pj->sounds[5], 4 * audio::Resolver::kWatched) == 0, "eff is base again");
     const int w = (int)((offsetof(Sound, params) + (PG_FLT1 * kParamsPerPage + 1) * sizeof(int16_t)) / 4);
-    const int wl = (int)((offsetof(Sound, colour) + engines::colour::LEVEL * sizeof(int16_t)) / 4);   // the level is COLOUR's
-    ok(res.dirty(2) == (1ull << w) && res.dirty(5) == (1ull << wl) && res.dirty(0) == 0, "dirty bits: the one word each that moved");
+    const int wv = (int)(offsetof(Sound, voices) / 4);
+    ok(res.dirty(2) == (1ull << w) && res.dirty(5) == (1ull << wv) && res.dirty(0) == 0, "dirty bits: the one word each that moved");
     ok(res.recompose() == 0 && res.dirty(2) == 0, "and the next block, none");
     // a note's locks: the same patch as makePatch over the part's pages
     const Lock locks[3] = {{lockKey(PG_FLT1, 1), 0, 90}, {lockKey(PG_GLOB, 0), 0, 1}, {lockKey(PG_AMP, 3), 0, 40}};
@@ -272,6 +274,23 @@ static void testResolver() {
     ok(audio::Resolver::slotOf(ParamId{unit::SoundGlobal, 0}) == PG_GLOB * kParamsPerPage + 0, "GLOB.MASTER's place");
     ok(audio::Resolver::slotOf(ParamId{unit::Sampler, 0}) == audio::Resolver::kNoSlot, "a sampler lane's parameter is not a sound's");
     ok(res.eff(2, ParamId{unit::Cathode, 24}) == 17, "eff by id");
+    // the effects overlay: base when nothing is held; the latest set wins; a release lets go of only its own set; base moving under a set shows
+    ok(&res.fx() == &pj->fx && !res.fxHeld(), "no effects lock held: the project's effects");
+    const Lock s1{lockKey(PG_FXSEND, 0), 0, 90}, s2{lockKey(PG_FXSEND, 0), 0, 20}, junk{lockKey(PG_FXSEND, 0), 0, 999};
+    res.fxLock(3, 1, &s1, 1, 7);
+    ok(res.fx().send[1][0] == 90 && res.fx().send[0][0] == pj->fx.send[0][0], "a lane's set over its part's send");
+    res.fxLock(4, 1, &s2, 1, 8);
+    ok(res.fx().send[1][0] == 20, "a later set on the same knob wins");
+    res.fxRelease(4, 99);
+    ok(res.fx().send[1][0] == 20, "a release with another token lets go of nothing");
+    res.fxRelease(4, 8);
+    ok(res.fx().send[1][0] == 90, "its own token: the earlier set shows again");
+    pj->fx.send[2][1] = 55;
+    ok(res.fx().send[2][1] == 55 && res.fx().send[1][0] == 90, "base moving under a held set");
+    res.fxLock(3, 1, &junk, 1, 9);
+    ok(res.fx().send[1][0] == 127, "a lock is held to its knob's range");
+    res.fxReleaseAll();
+    ok(&res.fx() == &pj->fx, "all let go: the project's effects again");
     int rows = 0, matched = 0;   // every Cathode and SoundGlobal row has the place its lock key names
     for (const ParamRow& r : kParamRows)
         if (r.id.unit == unit::Cathode || r.id.unit == unit::SoundGlobal) { ++rows; matched += audio::Resolver::slotOf(r.id) == lockKey(r.page, r.slot); }

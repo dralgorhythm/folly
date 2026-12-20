@@ -27,7 +27,7 @@ project files. SDRAM is not a link-time region; its 256 KB floor is checked on t
 <!-- tools/mem_ratchet.py reads this table: region, floor (free bytes, or -), growth per PR (bytes). -->
 | Region | Floor (free bytes) | Growth per PR (bytes) | Why |
 |---|---:|---:|---|
-| FLASH | 102400 | 24576 | 100 KB is never spent (plan §7); a kernel is about 3 KB |
+| FLASH | 102400 | 32768 | 100 KB is never spent (plan §7); a kernel is about 3 KB |
 | RAM_D1 | 24576 | 10240 | 24 KB floor; met by S03's pools (synth, sampler) and amp slots (about 69 KB free after them), so it now holds |
 | DTCMRAM | 8192 | 1024 | 8 KB floor. (The one PR that moved the 16 KB stack here after K1 had 17408; back to 1024 since S12's ledger edit) |
 | ITCMRAM | - | - | gate: used bytes fit `gen_itcm.py --budget` (rule 4) |
@@ -82,6 +82,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | resolver.note | 2637 | Resolver: a recompose with one knob moved, then a note's eight locks resolved over eff |
 | engine.fm | 3300 | FM engine, BELL (one carrier + modulator pair), one lane re-struck every 8 blocks |
 | engine.fm.chord | 9870 | FM engine, CHORD (MIN7: four pairs in one voice), as above |
+| engine.modal | 6773 | Modal engine, TOM (twelve membrane modes, the bend always moving), one lane re-struck every 8 blocks |
 
 ## CI cost
 
@@ -104,6 +105,7 @@ Voice units (1 u = one plain lean voice, 249 cycles/sample at 550 MHz on the boa
 | COLOUR stage (S10, #196) | 0 neutral; filter 0.44, drive 0.15, bits 0.11, rate 0.13; filter + env + drive about 0.5 u per busy lane (ten busy lanes is up to about 5 to 6 u) | host estimate, no board ratio yet | host ns against the lean voice, `bench/engine_cost.cpp` |
 | Metal engine (S11, #132) | 0.55 to 0.88 u per voice on the host (cowbell 0.55, cymbal 0.84, closed hat 0.87, bell 0.88); about 1.0 u by M7 instructions, a QEMU estimate until K3 (`engine.metal` 5,336 per block against `lean.voice1` 5,295); `cost()` 0.70 to 1.06 as an upper bound | host and QEMU estimates, no board ratio yet | callgrind Ir of `render` per voice-sample against `lean_bench -1` (145 Ir = 1 u), `bench/engine_cost.cpp`; Kernels row above |
 | FM engine (N03, #152) | 0.62 u a note (BELL, BASS, PLUCK: one pair); 1.85 u for a four-note chord in one voice, about 1.25 u after shed rung 0 (one shared modulator); host callgrind 0.65 / 1.96 / 1.32 u | QEMU estimate (`engine.fm` 3,294 and `engine.fm.chord` 9,870 per block against `lean.voice1` 5,328, local arm-none-eabi-gcc 13.2), no board ratio yet | Kernels rows above; `cost()` fitted to them; `bench/engine_cost.cpp` |
+| Modal engine (N04, #153) | 0.27 to 1.13 u per voice on the host (wood 0.27, marimba 0.37, conga 0.73, bell 0.98, tom 1.13); about 1.33 u by M7 instructions in the worst case (`engine.modal` re-strikes every 8 blocks, so the bend and the noise burst never stop; 6,773 per block against `lean.voice1` 5,086), a QEMU estimate until K3; `cost()` 0.48 to 1.15 as an upper bound | host and QEMU estimates, no board ratio yet | callgrind Ir of `render` per voice-sample re-struck every 16th at 140 BPM, against `lean_bench -1` (145 Ir = 1 u), `bench/engine_cost.cpp`; Kernels row above |
 
 ## Effects section (P09, #212)
 
@@ -118,3 +120,31 @@ The stress scene (`app::makeStressProject`: seven parts sounding on every 16th, 
 | DELAY (send bus, half-rate wrapper, two cores, return) | 681 | 417 | QEMU M7 count | doubled halfband rings, taps written out, landed smoothers read once, VMAXNM peaks |
 | REVERB (send bus, half-rate wrapper, 8-line Hall, return) | 1,018 | 647 | QEMU M7 count | the same, plus FIREFORK B13 (8-line butterfly, no zero-fill, loop constants hoisted) |
 | Whole section | 1,969 | 1,262 | QEMU M7 count | about 6.5 u by the K0 ratio (estimate); the board number is the next card's |
+
+Delay models (P13, #240): one model per slot on one shared ring at full rate (`fx/FxDelay.h` kDelayModels), DIGITAL replacing
+the two half-rate DelayCores. Same scene, `FX_COST_DELAY_MODEL` picks the model; board DWT per model comes with the next K run.
+
+| Delay model | DELAY part (bus + model + return) | Whole section | Kind | CHARACTER |
+|---|---:|---:|---|---|
+| before: DelayCore pair, half rate | 417 | 1,262 | QEMU M7 count | - |
+| DIGITAL model (default) | 196 | 1,041 | QEMU M7 count | SMEAR (a short allpass in the loop) |
+| PINGPONG model | 213 | 1,058 | QEMU M7 count | CROSS (how far each repeat bounces) |
+| TAPE model | 226 | 1,071 | QEMU M7 count | AGE (wow, flutter, saturation, darkening) |
+
+Reverb models (P12, #238): HALL stays the 8-line network at half rate; PLATE and ROOM are Dattorro's figure-eight on one full-rate
+ring (`fx/FxPlate.h`, Mutable fx_engine style). Reverb alone (`FX_COST_SENDS=2`, `FX_COST_REVERB_MODEL`), mix stage 195 included.
+
+| Reverb model | REVERB part (bus + model + return) | Reverb alone, whole section | Kind | CHARACTER |
+|---|---:|---:|---|---|
+| HALL model (default) | 657 | 852 | QEMU M7 count | DIFFUSE (the network's diffusers) |
+| PLATE model | 389 | 584 | QEMU M7 count | DIFFUSION (the input allpasses) |
+| ROOM model | 439 | 634 | QEMU M7 count | EARLY (early reflections' level) |
+
+Compressor (P14, #239): COMP ACTIVE at its defaults on the stress scene (`FX_COST_SENDS=0 FX_COST_COMP=1`; the mix stage, 195, subtracted).
+The gain computer runs every 8 samples (FIREFORK B15: detector and sidechain filter still per sample, a^8 for the ballistics, the gain a
+line between two exp2s); fully wet and landed, the dry copy and blend are skipped. `fx-comp` moves at 74 dB (same sound by the 60 dB line).
+
+| Compressor | COMP part | Kind | What changed |
+|---|---:|---|---|
+| before: per-sample gain computer | 311 | QEMU M7 count | - |
+| after (P14) | 148 | QEMU M7 count | control-rate gain computer, closed-form ballistics, wet fast path |

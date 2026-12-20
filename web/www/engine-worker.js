@@ -132,6 +132,7 @@ onmessage = async (e) => {
       case "noteOff": M._wb_note_off(m.note); break;
       case "allOff": M._wb_all_off(); break;
       case "engine": M._wb_set_engine(m.lean ? 1 : 0); break;
+      case "fxModel": M._wb_fx_model(m.slot, m.model); break;
       case "preview": M._wb_device_preview(m.id); break;
       case "master": M._wb_master(m.v); break;
       case "key": M._wb_key(m.k, m.down ? 1 : 0); break;

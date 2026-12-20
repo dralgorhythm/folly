@@ -977,27 +977,12 @@ void Instrument::renderCathode(int from, int to) {
 
 void Instrument::fxSet(int lane, int part, const app::Lock* locks, int n, uint32_t token, int) {
     if (onlyLane_ >= 0 && lane != onlyLane_) return;
-    if (lane < 0 || lane >= app::kLanes || part < 0 || part >= kSounds) return;
-    FxOverride& o = fxOv_[lane];
-    if (!o.on) ++fxOvOn_;
-    o.on = true;
-    o.part = (uint8_t)part;
-    o.n = (uint8_t)(n < app::kLocksPerStep ? n : app::kLocksPerStep);
-    o.token = token;
-    o.order = ++fxOvOrder_;
-    for (int i = 0; i < o.n; ++i) o.locks[i] = locks[i];
+    res_.fxLock(lane, part, locks, n, token);
 }
 
-void Instrument::fxRelease(int lane, uint32_t token, int) {
-    if (lane < 0 || lane >= app::kLanes) return;
-    FxOverride& o = fxOv_[lane];
-    if (o.on && o.token == token) { o.on = false; --fxOvOn_; }   // (a later step's set has another token: its start came first)
-}
+void Instrument::fxRelease(int lane, uint32_t token, int) { res_.fxRelease(lane, token); }
 
-void Instrument::fxReleaseAll() {
-    for (FxOverride& o : fxOv_) o.on = false;
-    fxOvOn_ = 0;
-}
+void Instrument::fxReleaseAll() { res_.fxReleaseAll(); }
 
 void Instrument::render(float* left, float* right, int frames) {
     blockFrames_ = (uint32_t)frames;
@@ -1015,30 +1000,8 @@ void Instrument::render(float* left, float* right, int frames) {
     if (!fxHoldReq_) {
         if (previewPart_ >= 0 || clock_ < previewFxUntil_) {
             fx_.apply(previewFx_, pj_->bpm);
-        } else if (fxOvOn_ > 0) {
-            fxEff_ = pj_->fx;
-            int idx[app::kLanes], n = 0;
-            for (int l = 0; l < app::kLanes; ++l) if (fxOv_[l].on) idx[n++] = l;
-            for (int a = 1; a < n; ++a) {   // oldest first, so the latest set wins
-                const int v = idx[a];
-                int b = a;
-                while (b > 0 && fxOv_[idx[b - 1]].order > fxOv_[v].order) { idx[b] = idx[b - 1]; --b; }
-                idx[b] = v;
-            }
-            for (int a = 0; a < n; ++a) {
-                const FxOverride& o = fxOv_[idx[a]];
-                for (int i = 0; i < o.n; ++i) {
-                    const int pg = app::lockPage(o.locks[i].key), pr = app::lockParam(o.locks[i].key);
-                    if (!app::fxLockableParam(pg, pr)) continue;
-                    const int hi = app::fxMax(app::fxDef(pg == app::PG_FXSEND ? app::FX_SENDS : app::FX_AMP, pr));
-                    const int v = o.locks[i].value < 0 ? 0 : o.locks[i].value > hi ? hi : o.locks[i].value;
-                    if (pg == app::PG_FXSEND) fxEff_.send[o.part][pr] = (int16_t)v;
-                    else fxEff_.amp[o.part][pr] = (int16_t)v;
-                }
-            }
-            fx_.apply(fxEff_, pj_->bpm);
         } else {
-            fx_.apply(pj_->fx, pj_->bpm);
+            fx_.apply(res_.fx(), pj_->bpm);   // the project's effects, with the steps' effects locks laid on (audio/Resolver.h)
         }
         useFx = fx_.active();
     }

@@ -395,6 +395,11 @@ EMSCRIPTEN_KEEPALIVE void wb_set_engine(int lean) {
     W->inst->stopAllSound();   // taken in the next block; the engine is switched after that
 #endif
 }
+// the effect-model A/B (bench page): slot 0 = the delay (fx/FxDelay.h kDelayModels), 1 = the reverb (fx/FxReverb.h kReverbModels). Not in the project yet: X10 gives MODEL a page and a place in the file
+EMSCRIPTEN_KEEPALIVE void wb_fx_model(int slot, int model) {
+    if (slot == 0) W->inst->effects().setDelayModel(model);
+    else if (slot == 1) W->inst->effects().setReverbModel(model);
+}
 EMSCRIPTEN_KEEPALIVE int wb_engine() {
 #if DBOY_LEAN
     return W->inst->lean() ? 1 : 0;

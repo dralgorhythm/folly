@@ -281,6 +281,8 @@ namespace nemesis::dsp
         // would compute the first gain of the next passage from the previous one.
         lastWetL_ = 0.0f;
         lastWetR_ = 0.0f;
+        stepPos_ = 0; // FIREFORK B15
+        gainPrimed_ = false;
     }
 
     //--------------------------------------------------------------------------
@@ -417,6 +419,11 @@ namespace nemesis::dsp
         // is the whole of its cost — the primitive takes its detector input as an argument
         // (§12 capability 2), so a feedback design is a different tap and not a different class.
         const bool feedback = voicingFor (type_).topology == Topology::Feedback;
+        if (controlStep_ > 1 && !feedback && !satActive_) // FIREFORK B15
+        {
+            processStepped (left, right, numSamples, sidechain);
+            return;
+        }
 
         for (int n = 0; n < numSamples; ++n)
         {
@@ -475,6 +482,74 @@ namespace nemesis::dsp
         // [D-M-0312] The GUI's GR meter: one snapshot per block, AFTER the loop so it is the value the last sample
         // used (the same instant `gainReductionDb()` reads), plus ABI's resting offset the multiplier also carries.
         meterGrDb_.store (static_cast<float> (-smoothedGainDb_ + restingGrDb_), std::memory_order_relaxed);
+    }
+
+    // FIREFORK B15: process() with the gain computer every controlStep_ samples. The sidechain filters and the detector run per sample as in
+    // the loop above; at each step the level, the curve and controlStep_ calls of the ballistics (each with that step's target: what the
+    // per-sample loop does when the target holds still) give the gain at the end of the step, and the samples in between walk a straight
+    // line to it. The detector's window (15 ms on Bus) is far longer than a step, so the target hardly moves inside one.
+    void CompEffect::processStepped (float* left, float* right, const int numSamples, const bool sidechain) noexcept
+    {
+        for (int n = 0; n < numSamples; ++n)
+        {
+            const float xl = left[n];
+            const float xr = right[n];
+            const float dl = sidechain ? ch_[0].schp.processSample (xl).hp : xl;
+            const float dr = sidechain ? ch_[1].schp.processSample (xr).hp : xr;
+            const float al = dl < 0.0f ? -dl : dl;
+            const float ar = dr < 0.0f ? -dr : dr;
+            const float env = detector_.processSample (al > ar ? al : ar);
+            if (stepPos_ == 0)
+            {
+                targetGainDb_ = gainDbFor (levelDbFor (static_cast<Real> (env)), threshDb_, ratio_, knee_);
+                Real g = smoothedGainDb_;
+                if (policy_ == Release::Exponential && attackCoefSlow_ == attackCoef_)
+                {
+                    // the one-pole stepped controlStep_ times toward a target that holds still, in one: a^K. Attack or release
+                    // cannot change inside the step (the state only nears the target), the history follows the same way
+                    const bool attacking = targetGainDb_ < smoothedGainDb_;
+                    const Real aK = attacking ? stepPow (0, attackCoef_) : stepPow (1, releaseCoef_);
+                    smoothedGainDb_ = aK * smoothedGainDb_ + (1.0 - aK) * targetGainDb_;
+                    const Real hK = stepPow (2, autoHistCoef_);
+                    autoHistoryDb_ = hK * autoHistoryDb_ + (1.0 - hK) * -smoothedGainDb_;
+                    if (smoothedGainDb_ < kRestFloorDb && smoothedGainDb_ > -kRestFloorDb)
+                        smoothedGainDb_ = 0.0;
+                    g = smoothedGainDb_;
+                }
+                else
+                {
+                    for (int k = 0; k < controlStep_; ++k)
+                        g = ballistics (targetGainDb_);
+                }
+                const auto next = static_cast<float> (std::exp2 ((g - restingGrDb_) * kLog2PerDb + makeupExponent_));
+                if (!gainPrimed_)
+                {
+                    gainNow_ = next;
+                    gainPrimed_ = true;
+                }
+                gainStep_ = (next - gainNow_) / static_cast<float> (controlStep_);
+                stepPos_ = controlStep_;
+            }
+            gainNow_ += gainStep_;
+            --stepPos_;
+            const float wl = xl * gainNow_;
+            const float wr = xr * gainNow_;
+            lastWetL_ = wl;
+            lastWetR_ = wr;
+            left[n] = wetGain_ * wl + dryGain_ * xl;
+            right[n] = wetGain_ * wr + dryGain_ * xr;
+        }
+        meterGrDb_.store (static_cast<float> (-smoothedGainDb_ + restingGrDb_), std::memory_order_relaxed);
+    }
+
+    Real CompEffect::stepPow (const int which, const Real coef) noexcept // FIREFORK B15: coef^controlStep_, worked out when coef changes
+    {
+        if (coef != stepBase_[which])
+        {
+            stepBase_[which] = coef;
+            stepPow_[which] = std::pow (coef, static_cast<Real> (controlStep_));
+        }
+        return stepPow_[which];
     }
 
     //--------------------------------------------------------------------------

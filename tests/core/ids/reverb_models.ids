@@ -1,0 +1,4 @@
+# fx/FxReverb.h kReverbModels: <index> <name>. Append only (a project stores the index).
+0 HALL
+1 PLATE
+2 ROOM
