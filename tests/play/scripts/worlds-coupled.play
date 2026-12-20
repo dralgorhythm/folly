@@ -1,0 +1,8 @@
+# Two worlds coupled (W00, #144): Fireflies on A snapped to 8ths, Aftershock on B hearing lane 1 (fly 1), so each flash on lane 1 is a shock on
+# lanes 3-5. A runs at least as far ahead as B (C2 host rule). Ground 2 (B becomes Sandpile, hearing nothing) is queued in bar 2 and lands on
+# bar 3: the worlds restart on that bar line.
+project worlds-coupled
+seed 1
+bars 8
+1.1.0 key Play tap
+2.1.0 turn 3 1

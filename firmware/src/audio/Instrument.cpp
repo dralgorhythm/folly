@@ -176,10 +176,10 @@ void Instrument::takeRequests() {
                 if (p >= kSounds || snd::sampler(*pj_, p) || !presetReady(r.a)) break;   // its file was read by presetLoad (main loop) before the request
                 snd::Table copy = snd::tables(*pj_)[p];
                 applyPresetIndex(snd::pagesOf(copy), r.a);
-                previewFx_ = pj_->fx;                       // the preset's effects too: what loading it will sound like
+                previewFx_ = res_.fx();                     // the preset's effects too: what loading it will sound like (its sends in the section's rows)
                 applyPresetFx(previewFx_, p, r.a);
                 // ... unless the CPU is already busy: the degrade ladder is built from the project, so a preview's effects cannot be shed (a dry preview)
-                if (loadFn_ && loadFn_() > 0.65f) previewFx_ = pj_->fx;
+                if (loadFn_ && loadFn_() > 0.65f) previewFx_ = res_.fx();
                 previewFxUntil_ = 0;
                 makePatch(copy, nullptr, 0, actions_[p], previewPatch_);
                 previewPart_ = p;
@@ -520,6 +520,7 @@ void Instrument::midiNoteOn(int ch, int note, int vel) {
     e.note = (uint8_t)k;
     e.gen = notes_[part][k].gen;
     e.vel = vel / 127.0f;
+    e.live = 1;
     if (!queue(e)) { notes_[part][k].used = false; return; }
     m = MidiHeld{true, (uint8_t)ch, (uint8_t)note, (uint8_t)part, true, k, notes_[part][k].gen};
 }
@@ -851,6 +852,7 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
     e.gen = notes_[p][k].gen;
     e.offset = (int16_t)offset;
     e.vel = ns.vel01;
+    e.tick = ns.tick;
     e.nLocks = ns.nLocks;
     for (int i = 0; i < ns.nLocks; ++i) e.locks[i] = ns.locks[i];
     queue(e);
@@ -953,6 +955,8 @@ void Instrument::startCathode(const Ev& e) {
         ev.vel = (uint8_t)(v127 < 1 ? 1 : v127);
         ev.step = core::kNoStep;
         ev.ratchet = 1;
+        ev.tick = e.tick;
+        ev.origin = e.live ? core::Origin::Live : core::Origin::Step;
         const uint32_t c1 = cyclesFn_ ? cyclesFn_() : 0;
         const int32_t h = lanes_->start(p, ev, values, spare);
         if (cyclesFn_) countStart(cyclesFn_() - c1, c1 - c0, values != nullptr);   // patch: the lock resolve; noteOn: the lane's start (a late build compiles in it; a prebuilt patch is copied)
@@ -1094,6 +1098,9 @@ void Instrument::render(float* left, float* right, int frames) {
     // the sequencer: CATHODE notes come back as events with their offsets; sampler hits are scheduled inside the sampler
     const uint32_t cSeq = cyclesFn_ ? cyclesFn_() : 0;
     seq_->process(frames, ms);
+#if DBOY_LEAN
+    if (lanes_) lanes_->setSeed(seq_->runSeed());   // DRIFT's dice follow the run's (a reseed holds from the next PLAY, as the steps' do)
+#endif
     if (cyclesFn_) sec_.seq += (uint32_t)(cyclesFn_() - cSeq);
     // a preset preview's three notes
     if (previewPart_ >= 0) {
@@ -1107,6 +1114,7 @@ void Instrument::render(float* left, float* right, int frames) {
                 e.part = (uint8_t)previewPart_;
                 e.offset = (int16_t)(pn.at > clock_ ? pn.at - clock_ : 0);
                 e.vel = 100.0f / 127.0f;
+                e.live = 1;
                 if (k >= 0) {
                     e.note = (uint8_t)k;
                     e.gen = notes_[previewPart_][k].gen;

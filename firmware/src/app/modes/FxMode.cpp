@@ -5,6 +5,12 @@
 
 namespace app {
 
+// A view's value i for `part`: the sends are the sound's (sendOf: DELAY and REVERB live in its COLOUR), the rest the effects' own
+static int valueOf(const Project& pj, int view, int part, int i) { return view == FX_SENDS ? sendOf(pj, part, i) : fxValues(pj.fx, view, part)[i]; }
+static void setValue(Project& pj, int view, int part, int i, int v) {
+    if (view == FX_SENDS) setSend(pj, part, i, v);
+    else fxValues(pj.fx, view, part)[i] = (int16_t)v;
+}
 
 void FxMode::bindings(Bind b[8]) const {
     if (view_ == FX_SENDS) { setBind(b, 0, FxLane); for (int i = 0; i < kSendsUsed; ++i) setBind(b, 1 + i, FxParam, i); return; }
@@ -18,8 +24,7 @@ void FxMode::fix() {
 
 // whether any part sends to effect `e` (0 delay, 1 reverb, 2 chorus) in the project's own settings
 bool FxMode::sendUsedElsewhere(int e) const {
-    for (int p = 0; p < kSounds; ++p) if (p_.project().fx.send[p][e] > 0) return true;
-    return false;
+    return (sendsInUse(p_.project()) >> e) & 1;
 }
 
 // A knob's key in the Ground's lock pool: only the DELAY and REVERB sends lock (as the sound's COLOUR); -1 for the rest
@@ -39,24 +44,23 @@ bool FxMode::describe(const Bind& bd, int, Cell& c) const {
         case FxParam: {
             const FxParamDef& d = fxDef(view_, bd.arg);
             const int fp = p_.ps.lockOn ? p_.ps.lockLane : p_.curSound();   // a step's lock is for its lane's sound
-            const int16_t* vals = fxValues(pj.fx, view_, fp);
             const bool lk = p_.lockPos() >= 0;
             const int lkey = lockKey(bd.arg);
             const bool locked = p_.lockHas(lkey);
-            const int v = locked ? Panel::fromLock(lkey, lockValue(p_.pattern(), p_.lockPos(), (uint8_t)lkey, 0)) : vals[bd.arg];
+            const int v = locked ? Panel::fromLock(lkey, lockValue(p_.pattern(), p_.lockPos(), (uint8_t)lkey, 0)) : valueOf(pj, view_, fp, bd.arg);
             c.label.add(d.name);
             formatFx(c.value, d, v);
             c.bar = d.list ? (d.nList > 1 ? (float)v / (float)(d.nList - 1) : 0.0f) : v / 127.0f;
             if (view_ == FX_AMP) c.col = kPartHex[fp];
             c.lock = locked;
             if (lk && lkey < 0) { c.dis = true; c.disabledMsg = "ONLY DELAY AND REVERB SENDS LOCK" GLYPH_DOT "THE REST IS SHARED"; }   // a lock holds only a sound's DELAY and REVERB (COLOUR)
-            if (lk && view_ == FX_AMP && vals[0] == 0) { c.dis = true; c.disabledMsg = "THE AMP IS OFF" GLYPH_DOT "SET ITS MODEL FIRST"; }    // an amp that is off has nothing to lock
+            if (lk && view_ == FX_AMP && valueOf(pj, view_, fp, 0) == 0) { c.dis = true; c.disabledMsg = "THE AMP IS OFF" GLYPH_DOT "SET ITS MODEL FIRST"; }    // an amp that is off has nothing to lock
             // the delay's TIME only counts when MODE is FREE: otherwise the tempo sets it (turning it says why nothing happens)
-            if (view_ == FX_DELAY && bd.arg == 1 && vals[0] != 0) {
+            if (view_ == FX_DELAY && bd.arg == 1 && pj.fx.delay[0] != 0) {
                 c.dis = true;
                 c.disabledMsg = "TIME FOLLOWS THE TEMPO" GLYPH_DOT "SET MODE TO FREE TO USE IT";
                 c.value.clear();
-                c.value.fixed(delayMs(vals[0], vals[1], pj.bpm), 0).add(" ms");
+                c.value.fixed(delayMs(pj.fx.delay[0], pj.fx.delay[1], pj.bpm), 0).add(" ms");
             }
             return true;
         }
@@ -80,9 +84,8 @@ bool FxMode::apply(const Bind& bd, int d) {
             if (pos >= 0) {   // the step's own: held for the step, then the sound's value is back
                 const int lkey = lockKey(arg);
                 if (lkey < 0) return true;
-                const int16_t* base = fxValues(pj.fx, view_, p_.ps.lockLane);
                 const bool first = !p_.lockHas(lkey);
-                const int val = first ? base[arg] : Panel::fromLock(lkey, lockValue(p_.pattern(), pos, (uint8_t)lkey, 0));
+                const int val = first ? valueOf(pj, view_, p_.ps.lockLane, arg) : Panel::fromLock(lkey, lockValue(p_.pattern(), pos, (uint8_t)lkey, 0));
                 bool ok;
                 {
                     const AudioHold hold(p_.engine());   // (the pool shifts under the sequencer)
@@ -93,8 +96,7 @@ bool FxMode::apply(const Bind& bd, int d) {
                 p_.ps.markLockEdited();
                 return true;
             }
-            int16_t* vals = fxValues(pj.fx, view_, p_.curSound());
-            vals[arg] = (int16_t)clampi(vals[arg] + step, 0, hi);
+            setValue(pj, view_, p_.curSound(), arg, clampi(valueOf(pj, view_, p_.curSound(), arg) + step, 0, hi));
             return true;
         }
         default: return false;
@@ -119,9 +121,8 @@ float FxMode::bar(const Bind& bd) const {
     if (bd.id != FxParam) return -1.0f;
     const FxParamDef& d = fxDef(view_, bd.arg);
     const int fp = p_.ps.lockOn ? p_.ps.lockLane : p_.curSound();
-    const int16_t* vals = fxValues(p_.project().fx, view_, fp);
     const int lkey = lockKey(bd.arg);
-    const int v = p_.lockHas(lkey) ? Panel::fromLock(lkey, lockValue(p_.pattern(), p_.lockPos(), (uint8_t)lkey, 0)) : vals[bd.arg];
+    const int v = p_.lockHas(lkey) ? Panel::fromLock(lkey, lockValue(p_.pattern(), p_.lockPos(), (uint8_t)lkey, 0)) : valueOf(p_.project(), view_, fp, bd.arg);
     return d.list ? (d.nList > 1 ? (float)v / (float)(d.nList - 1) : 0.0f) : v / 127.0f;
 }
 
@@ -149,17 +150,18 @@ void FxMode::reset() {
     FxSettings def;
     defaultFx(def);
     const int n = view_ == FX_SENDS ? kSendsUsed : kFxParams;
-    int16_t* v = fxValues(pj.fx, view_, p_.curSound());
-    const int16_t* d = fxValues(def, view_, p_.curSound());
+    const int part = p_.curSound();
+    int16_t v[kFxParams], d[kFxParams];   // (sends default to 0)
+    for (int i = 0; i < n; ++i) { v[i] = (int16_t)valueOf(pj, view_, part, i); d[i] = view_ == FX_SENDS ? 0 : fxValues(def, view_, part)[i]; }
     bool same = true;
     for (int i = 0; i < n; ++i) same = same && v[i] == d[i];
     if (same) { p_.say("ALREADY AT THE DEFAULTS"); return; }
     Str<40> lab;
     lab.add(fxViewName(view_)).add(" RESET");
-    p_.undoStack().fxSnap(lab.c_str(), view_, p_.curSound(), v, n);   // only what the reset replaced comes back: edits made after it stay (n: SENDS has only kSends values per part)
+    p_.undoStack().fxSnap(lab.c_str(), view_, part, v, n);   // only what the reset replaced comes back: edits made after it stay (n: SENDS has only kSends values per part)
     {   // the effects read these in the audio interrupt: all eight change together
         const AudioHold hold(p_.engine());
-        for (int i = 0; i < n; ++i) v[i] = d[i];
+        for (int i = 0; i < n; ++i) setValue(pj, view_, part, i, d[i]);
     }
     Text t;
     t.add(fxViewName(view_));

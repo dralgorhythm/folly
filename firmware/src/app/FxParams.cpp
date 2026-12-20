@@ -164,7 +164,8 @@ void sanitizeFx(FxSettings& fx) {
         }
     }
     for (int p = 0; p < kFxParts; ++p) {
-        for (int i = 0; i < kSends; ++i) fx.send[p][i] = (int16_t)(i >= kSendsUsed ? 0 : fx.send[p][i] < 0 ? 0 : fx.send[p][i] > 127 ? 127 : fx.send[p][i]);
+        // only the chorus column lives on: DELAY and REVERB are the sound's COLOUR (app::sendOf), the fourth is kept for later
+        for (int i = 0; i < kSends; ++i) fx.send[p][i] = (int16_t)(i != 2 ? 0 : fx.send[p][i] < 0 ? 0 : fx.send[p][i] > 127 ? 127 : fx.send[p][i]);
     }
 }
 

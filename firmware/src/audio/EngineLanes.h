@@ -59,6 +59,9 @@ class EngineLanes {
 
     // A lane bound with no COLOUR values plays through a plain gain (the instrument's own level and headroom, while COLOUR is not yet the host's).
     void setGain(int lane, float g) { Lane& L = lanes_[lane]; L.gain = g; if (!L.colourValues) L.cp.gainL = L.cp.gainR = g; }
+    // DRIFT's dice (design L22): a hit's offsets are rnd(seed, lane, tick, purpose::Drift*), so a run replays them. A live hit (Origin::Live)
+    // has no musical tick: the lane's sample clock stands in for it.
+    void setSeed(uint32_t seed) { seed_ = seed; }
     void setMod(int lane, const engines::ModIn& m) { const uint32_t t = lanes_[lane].mod.t; lanes_[lane].mod = m; lanes_[lane].mod.t = t; }
     int sounding(int lane) const;               // voices the lane holds
     bool busy(int lane) const;                  // a voice, a steal fade or COLOUR's tail still sounds
@@ -109,6 +112,7 @@ class EngineLanes {
     uint32_t arenaBytes_ = 0;
     VoicePool* pool_ = nullptr;
     uint32_t order_ = 0;
+    uint32_t seed_ = 0;
     Lane lanes_[cap::kLanes];
     Locked locked_[cap::kVoices];
     PatchBuf spare_[cap::kLanes];   // compileSpare's, one a lane

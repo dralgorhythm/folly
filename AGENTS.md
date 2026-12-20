@@ -70,8 +70,9 @@ Inherited is not chosen.
 6. **No direct pushes to `main`.** Branch → PR → review + test → squash merge, and merge only
    with `tools/merge_pr.py N`: it merges on the PR's own green with no rebase (it refuses a red
    check, a conflict, or a red `main` until a main run is green again). `main` runs the full set once per batch and a red `main`
-   reverts the PR that broke it (`tools/main_red.py`). Branch protection can't be enforced on
-   this plan; it's a rule we keep.
+   reverts the PR that broke it (`tools/main_red.py`). Merge `main` into your branch only when it
+   conflicts or a contract you depend on changed: every push reruns your CI (minutes are paid for).
+   Branch protection can't be enforced on this plan; it's a rule we keep.
 
 ## The redesign (in flight from 2026-12-19)
 

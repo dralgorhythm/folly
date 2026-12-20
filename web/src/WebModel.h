@@ -27,7 +27,7 @@ inline SoundView soundView(const app::Project& pj, const app::Panel& ui, int lan
     const bool smp = so.engine == core::unit::Sampler;
     SoundView v{so.preset, so.colour[engines::colour::LEVEL], so.voices, ui.soundValue(lane, app::PG_FLT1, 1), pj.fx.amp[lane][0], smp,
                 smp ? ui.laneSample(lane) : 0, {}};
-    for (int i = 0; i < app::kSendsUsed; ++i) v.send[i] = pj.fx.send[lane][i];
+    for (int i = 0; i < app::kSendsUsed; ++i) v.send[i] = app::sendOf(pj, lane, i);   // (DELAY and REVERB: the sound's COLOUR)
     return v;
 }
 
