@@ -6,6 +6,7 @@
 #include <stdio.h>
 
 #include <algorithm>
+#include <cstdlib>
 #include <map>
 #include <tuple>
 #include <vector>
@@ -34,9 +35,11 @@ struct Hit {
 struct Sink : app::NoteSink {
     std::vector<Hit> hits;
     std::vector<core::ProbeEvent> probes;
+    std::vector<int> pitch;   // each hit's note, in the order of `hits`
     int32_t n = 0;
     int32_t noteOn(const app::NoteStart& s, int) override {
         hits.push_back({s.tick, s.lane, (int)(s.vel01 * 127.0f + 0.5f), s.rank});
+        pitch.push_back(s.pitch);
         return n++;
     }
     void noteOff(int, int32_t, int) override {}
@@ -65,6 +68,11 @@ struct Run {
         for (int l = 0; l < app::kLanes; ++l) ghostAtEnd.push_back(seq->ghostSteps(l));
     }
     void play(int bars, int block = 32) { play(bars, block, [](Run&) {}); }
+    std::vector<int> pitches(int l) const {
+        std::vector<int> v;
+        for (size_t k = 0; k < sink.hits.size(); ++k) if (sink.hits[k].lane == l) v.push_back(sink.pitch[k]);
+        return v;
+    }
     std::vector<Hit> lane(int l) const {
         std::vector<Hit> v;
         for (const Hit& h : sink.hits) if (h.lane == l) v.push_back(h);
@@ -263,6 +271,111 @@ void testOneDearThingPerBlock() {
     CHECK(worldBlocks > 100 && both == 0, "%d of %d blocks ran more than one of step, A, B (%d with a world tick)", both, blocks, worldBlocks);
 }
 
+
+// Worlds to pitch (H05, design 14.4): Sandpile's values (a column across the pile) walk a KEY lane through the scale and a CHORD lane through the
+// chord, within RANGE of BASE; RANGE 0 plays BASE; FREE stays the root; a borrowed slot changes the chord; STRAY moves a note one notch, never
+// further; REACH widens RANGE while FILL is held; the notes do not depend on the audio block size.
+constexpr int kKeyA = 9, kMinor = 2, kRootA3 = 57;
+int g_stray = 0, g_reach = 0, g_borrow = 0;
+void makePitched(app::Project& pj) {
+    play::makeWorldsSandpile(pj);
+    pj.key = kKeyA;
+    pj.scale = kMinor;
+    app::Ground& g = pj.grounds[0];
+    g.prog.slots[0].degree = 3;   // iv: D minor (borrowed: D major)
+    g.prog.slots[0].flags = g_borrow ? app::kSlotBorrow : 0;
+    const app::Follow f[4] = {app::Follow::Key, app::Follow::Chord, app::Follow::Free, app::Follow::Key};
+    const int range[4] = {4, 3, 4, 0};
+    g.lanes[1].channel = 0;   // KEY and CHORD hear the same hits (channel 0, the busiest)
+    for (int l = 0; l < 4; ++l) {
+        app::LaneHead& h = g.lanes[l];
+        h.pitch = (uint8_t)f[l];
+        h.root = kRootA3;
+        h.base = l == 3 ? 2 : 0;
+        h.range = (uint8_t)range[l];
+        h.stray = (uint8_t)g_stray;
+        h.reach = (uint8_t)g_reach;
+    }
+}
+bool inSet(int note, const std::vector<int>& allowed) { return std::find(allowed.begin(), allowed.end(), note) != allowed.end(); }
+std::vector<int> keyNotes(int lo, int hi) {   // A minor degrees lo..hi from A3
+    std::vector<int> v;
+    for (int d = lo; d <= hi; ++d) v.push_back(app::degreeNote(kRootA3, kMinor, d));
+    return v;
+}
+std::vector<int> chordNotes(int lo, int hi, int scale) {   // tones lo..hi of the iv chord of `scale`, rooted on D4
+    int iv[app::kMaxChordNotes];
+    const int n = app::diatonicChord(scale, 3, app::kTriad, iv);
+    std::vector<int> v;
+    for (int t = lo; t <= hi; ++t) v.push_back(app::degreeNote(kRootA3, kMinor, 3) + app::chordTone(iv, n, t));
+    return v;
+}
+int distinct(std::vector<int> v) { std::sort(v.begin(), v.end()); return (int)(std::unique(v.begin(), v.end()) - v.begin()); }
+
+void testWorldPitch() {
+    CHECK(app::hitNotch(0, 2, 3) == -1 && app::hitNotch(127, 2, 3) == 5 && app::hitNotch(64, 2, 3) == 2 && app::hitNotch(99, 5, 0) == 5,
+          "hitNotch ends and middle");
+    CHECK(app::laneTonic(57, 9) == 57 && app::laneTonic(60, 9) == 57 && app::laneTonic(56, 9) == 45, "laneTonic: the key at or below the root");
+    g_stray = g_reach = g_borrow = 0;
+    Run r(makePitched);
+    r.play(8, 32);
+    const std::vector<int> key = r.pitches(0), chord = r.pitches(1), free = r.pitches(2), pinned = r.pitches(3);
+    CHECK(key.size() > 20 && chord.size() == key.size() && !free.empty() && !pinned.empty(), "lanes play (%zu %zu %zu %zu)", key.size(), chord.size(),
+          free.size(), pinned.size());
+    const std::vector<int> keyOk = keyNotes(-4, 4), chordOk = chordNotes(-3, 3, kMinor);
+    int bad = 0;
+    for (int n : key) bad += !inSet(n, keyOk);
+    CHECK(bad == 0 && distinct(key) >= 3, "KEY lane: %d notes off A minor within 4 degrees of A3, %d distinct", bad, distinct(key));
+    bad = 0;
+    for (int n : chord) bad += !inSet(n, chordOk);
+    CHECK(bad == 0 && distinct(chord) >= 3, "CHORD lane: %d notes off Dm's tones within 3 of D4, %d distinct", bad, distinct(chord));
+    CHECK(distinct(free) == 1 && free[0] == kRootA3, "FREE lane plays its root (%d)", free[0]);
+    CHECK(distinct(pinned) == 1 && pinned[0] == app::degreeNote(kRootA3, kMinor, 2), "RANGE 0 plays BASE (%d)", pinned[0]);
+
+    Run b(makePitched);   // the same run in blocks of 128: the same notes
+    b.play(8, 128);
+    CHECK(b.pitches(0) == key && b.pitches(1) == chord, "notes depend on the block size");
+
+    g_borrow = 1;   // a borrowed iv in A minor is D major: F# where F was
+    Run m(makePitched);
+    m.play(8, 32);
+    const std::vector<int> majOk = chordNotes(-3, 3, app::parallelScale(kMinor));
+    bad = 0;
+    int sharp = 0;
+    for (int n : m.pitches(1)) { bad += !inSet(n, majOk); sharp += app::mod(n, 12) == 6; }
+    CHECK(bad == 0 && sharp > 0, "borrowed: %d notes off D major's tones, %d F#", bad, sharp);
+    g_borrow = 0;
+
+    g_stray = 100;   // every note strays: one notch off a note the rule allows, never further
+    Run s(makePitched);
+    s.play(8, 32);
+    int far = 0, off = 0;
+    for (int n : s.pitches(0)) { far += !inSet(n - 1, keyOk) && !inSet(n + 1, keyOk); off += !app::scaleHas(kMinor, app::mod(n - kKeyA, 12)); }
+    CHECK(far == 0 && off > 0, "KEY strays a semitone: %d further, %d out of key", far, off);
+    const std::vector<int> wide = chordNotes(-4, 4, kMinor);   // a CHORD stray is the next scale note: between two chord tones
+    far = 0;
+    for (int n : s.pitches(1)) {
+        const bool scaleNote = app::scaleHas(kMinor, app::mod(n - kKeyA, 12));
+        bool near = false;
+        for (int c : chordOk) near |= std::abs(n - c) <= 2 && n != c;
+        far += !(scaleNote && near && !inSet(n, wide));
+    }
+    CHECK(far == 0, "CHORD strays to a passing scale note: %d not", far);
+    Run s2(makePitched);
+    s2.play(8, 128);
+    CHECK(s2.pitches(0) == s.pitches(0), "strays repeat (the run seed, the hit's tick)");
+    g_stray = 0;
+
+    g_reach = 3;   // REACH: RANGE 0 plays BASE until FILL is held, then spreads 3 degrees
+    Run f(makePitched);
+    f.play(8, 32, [](Run& x) { x.tp.fill = 1; });
+    CHECK(distinct(f.pitches(3)) >= 2, "REACH under FILL: %d distinct", distinct(f.pitches(3)));
+    Run nf(makePitched);
+    nf.play(8, 32);
+    CHECK(distinct(nf.pitches(3)) == 1, "REACH without FILL: %d distinct", distinct(nf.pitches(3)));
+    g_reach = 0;
+}
+
 }   // namespace
 
 int main() {
@@ -275,6 +388,7 @@ int main() {
     testGhostSteps();
     testWorldZero();
     testOneDearThingPerBlock();
+    testWorldPitch();
     printf("world lanes: %d failed\n", fails);
     return fails ? 1 : 0;
 }

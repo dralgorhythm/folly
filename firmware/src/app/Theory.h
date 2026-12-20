@@ -217,6 +217,18 @@ inline int followNote(Follow f, int value, int tonic, int scale, int chordDegree
     return tonic + value;
 }
 
+// The note a KEY or CHORD lane counts its degrees from: the project key (0..11) at or below the lane's root (a MIDI note), so ROOT picks
+// the octave and the key picks the pitch class. Shared by world hits (H05) and step notes (H03).
+inline int laneTonic(int root, int key) { return root - mod(root - key, 12); }
+
+// The number a world hit's value (0..127, L4) plays on a KEY or CHORD lane (design section 14.4): BASE, spread over `range` notches either
+// side of it, a low value low and a high value high, in 2*range+1 equal bins. A notch is a scale degree on KEY and a chord tone on CHORD,
+// so the hit can walk the chord without clashing. range 0: every hit plays BASE. One multiply and a shift (no division).
+inline int hitNotch(int value, int base, int range) {
+    const int v = clampi(value, 0, 127), r = range > 0 ? range : 0;
+    return base + ((v * (2 * r + 1)) >> 7) - r;
+}
+
 // A stray note: the neighbour a lane may step to off the harmony it follows, a happy mistake by one notch (design section 14,
 // STRAY; how often a lane strays is the lane's, not this function's). A CHORD lane strays to the next scale note above or below
 // (`direction` > 0 up, < 0 down), a passing tone still in key; a KEY lane to the next semitone, out of key; a FREE lane does not
