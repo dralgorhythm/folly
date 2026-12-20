@@ -81,7 +81,7 @@ int dune(gfx::Canvas& c, int r, int col, int h, bool crit) {
         const int32_t t = left ? (int32_t)(((int64_t)(pa - i) << 17) / (2 * pa + 1)) : (int32_t)(((int64_t)(i - pa) << 17) / (2 * (wa - pa) - 1));
         top[i] = (ha * profile(t, !left) + 32768) >> 16;
     }
-    int16_t ys[kMaxArt * A::kPx];
+    int16_t ys[kMaxArt * A::kPx] = {};
     const int ox = d.x0 - A::kPx, yb = d.yb;
     // the body in the slip face's shade, outlined dark (the stroke is the outline: 3 px over the top edge); then the windward side lit below
     // the outline (its bottom row stays in shade), and the crest catching the sun: three curves, two bytes a column each
