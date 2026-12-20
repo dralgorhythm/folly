@@ -5,6 +5,8 @@
 
 #include <string.h>
 
+#include <atomic>
+
 #include "app/MidiMap.h"
 #include "audio/Sounds.h"
 
@@ -870,6 +872,44 @@ void Instrument::noteOff(int part, int32_t handle, int offset) {
     if (!queue(e)) endCathode(part, k, gen);   // no room to wait for its sample: end it now rather than never
 }
 
+static bool sameLocks(const app::Lock* a, const app::Lock* b, int n) {
+    for (int i = 0; i < n; ++i) if (a[i].key != b[i].key || a[i].value != b[i].value) return false;
+    return true;
+}
+
+bool Instrument::aheadFits(int p, const app::Lock* locks, int n) const {
+#if DBOY_LEAN
+    const Ahead& a = aheadOf_[p];
+    return a.state == 2 && a.n == n && a.gen == res_.generation(p) && a.engine == lanes_->engine(p) && sameLocks(a.locks, locks, n);
+#else
+    return false;
+#endif
+}
+
+void Instrument::prebuild() {
+#if DBOY_LEAN
+    if (!lean_ || !seq_ || !lanes_) return;
+    for (int p = 0; p < kSounds; ++p) {
+        app::Lock locks[app::kLocksPerStep];
+        const int n = seq_->locksAhead(p, locks);
+        if (n <= 0) continue;
+        Ahead& a = aheadOf_[p];
+        std::atomic_signal_fence(std::memory_order_seq_cst);   // (read the generation the interrupt moves now, not a value from before)
+        const uint32_t gen = res_.generation(p);
+        if (a.state == 2 && a.n == n && a.gen == gen && a.engine == lanes_->engine(p) && sameLocks(a.locks, locks, n)) continue;   // already built
+        a.state = 1;   // the interrupt leaves it alone from here
+        std::atomic_signal_fence(std::memory_order_seq_cst);
+        res_.resolve(p, locks, n, aheadTable_);
+        a.engine = lanes_->compileSpare(p, aheadTable_.params);
+        a.n = (uint8_t)n;
+        for (int i = 0; i < n; ++i) a.locks[i] = locks[i];
+        a.gen = gen;
+        std::atomic_signal_fence(std::memory_order_seq_cst);
+        a.state = a.engine && res_.generation(p) == gen ? 2 : 0;   // the sound moved while it was read: what was built may be half old, half new
+    }
+#endif
+}
+
 void Instrument::startCathode(const Ev& e) {
     const int p = e.part;
     Note& n = notes_[p][e.note];
@@ -892,8 +932,17 @@ void Instrument::startCathode(const Ev& e) {
     if (lean_) {   // the C3 lane: the note carries its own values (p-locks over eff, a preview's preset) or plays the lane's patch
         const uint32_t c0 = cyclesFn_ ? cyclesFn_() : 0;
         const int16_t* values = nullptr;
-        if (n.preview && snd::kind(*pj_, p) == core::unit::Cathode) values = &previewPatch_.p[0][0];
-        else if (e.nLocks) { res_.resolve(p, e.locks, e.nLocks, locked_); values = locked_.params; }
+        bool spare = false;
+        if (n.preview && snd::kind(*pj_, p) == core::unit::Cathode) {
+            values = &previewPatch_.p[0][0];
+        } else if (e.nLocks && aheadFits(p, e.locks, e.nLocks)) {
+            spare = true;   // built a step ahead in the main loop (prebuild)
+            ++ahead_.used;
+        } else if (e.nLocks) {
+            res_.resolve(p, e.locks, e.nLocks, locked_);
+            values = locked_.params;
+            ++ahead_.late;
+        }
         core::NoteEvent ev{};
         const float v01 = vel > 1 ? 1.0f : vel;
         const int v127 = (int)(v01 * 127.0f + 0.5f);
@@ -903,8 +952,8 @@ void Instrument::startCathode(const Ev& e) {
         ev.step = core::kNoStep;
         ev.ratchet = 1;
         const uint32_t c1 = cyclesFn_ ? cyclesFn_() : 0;
-        const int32_t h = lanes_->start(p, ev, values);
-        if (cyclesFn_) countStart(cyclesFn_() - c1, c1 - c0, values != nullptr);   // patch: the lock resolve; noteOn: the lane's start
+        const int32_t h = lanes_->start(p, ev, values, spare);
+        if (cyclesFn_) countStart(cyclesFn_() - c1, c1 - c0, values != nullptr);   // patch: the lock resolve; noteOn: the lane's start (a late build compiles in it; a prebuilt patch is copied)
         if (h == EngineLanes::kNoVoice) { n.used = false; return; }
         n.voice = 0;   // sounding: the lane's handle is the note's group
         n.group = (uint64_t)(uint32_t)h;

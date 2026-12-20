@@ -72,7 +72,7 @@ bool SaveMode::key(Key k) {
         case Key::Up: stepChar(1); return true;
         case Key::Down: stepChar(-1); return true;
         case Key::Ok: commit(); return true;
-        case Key::Lane: p_.say("PRESET NOT SAVED"); return false;   // (goes back in Panel::pressKey)
+        case Key::Lane: p_.say("PRESET NOT SAVED"); p_.goBack(); return true;   // (back to the sound: SAVE is no page of the panel map, and its cut is due)
         case Key::Play: case Key::Stop: return false;
         default: return true;
     }

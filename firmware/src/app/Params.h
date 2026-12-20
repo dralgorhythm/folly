@@ -86,6 +86,7 @@ void formatParam(Text& out, int page, int param, int v, const SampleLib* lib);
 // Curves shared by the screen, the units and the sound.
 double cutHz(int v);     // 0..127 -> 30 Hz .. 16 kHz, exponential
 double envMs(int v);     // 0..127 -> 2 ms .. 2.5 s
+double semitones(int k); // the frequency ratio of k semitones, pow(2, k / 12.0) exactly (a table for a sampler hit's PITCH and the note's)
 void fmtHz(Text& out, double hz);
 void fmtMs(Text& out, double ms);
 

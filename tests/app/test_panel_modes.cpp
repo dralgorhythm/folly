@@ -102,10 +102,10 @@ int main() {
     play.apply(Bind::of(PlayMode::PatternSel), +1);
     ok(panel.patternPicked == 1, "PLAY PATTERN +1 asks Panel::selectPattern(1)");
 
-    // MIXER is one view since the L11 cut: its own key goes back, no Ui
-    ok(bindAt(mix, 0).bd == BD::PartLevel && bindAt(mix, 7).bd == BD::Master, "MIXER: the sounds' levels and the master");
+    // MIX is one page: no keys of its own (its key again is the panel map's: home)
+    ok(bindAt(mix, 0).bd == BD::PartLevel && bindAt(mix, 7).bd == BD::Master, "MIX: the sounds' levels and the master");
     const int backsBefore = panel.backs;
-    ok(mix.key(Key::Mixer) && mix.sub() == 0 && panel.backs == backsBefore + 1, "MIXER key again goes back through Panel::goBack");
+    ok(!mix.key(Key::Mixer) && !mix.key(Key::Glob) && mix.sub() == 0 && panel.backs == backsBefore, "MIX takes no key: the panel map answers for it");
 
     // RecordMode reads the panel's real RecordSession (over the fake Recorder): SOURCE is LINE IN by default
     Cell c;
@@ -114,13 +114,13 @@ int main() {
 
     // The tracker's field knobs all say BF_STEP_EDIT, so their first turn begins the step's edit (StepMode::touch): an unflagged row there would
     // edit an empty step with no undo snapshot
-    for (int v = 0; v < 2; ++v) step.cycleView();   // STEP 3/3
-    ok(step.sub() == 2, "STEP's third view is the tracker");
+    step.setFace(1);
+    ok(step.sub() == 2, "STEP's second face is the tracker");
     for (int i = 0; i < 8; ++i) {
         const Bind b = bindAt(step, i);
         if (b.id == B::Table) ok((bindDesc(b.bd).flags & BF_STEP_EDIT) != 0, "tracker knob " + std::to_string(i + 1) + " is a step edit");
     }
-    step.cycleView();
+    step.setFace(0);
 
     // SOUND: the page's eight parameters; SHIFT + OK asks the panel for SAVE PRESET, a plain OK is not its own
     for (int i = 0; i < 8; ++i) ok(bindAt(sound, i).id == B::Param && bindAt(sound, i).arg == i, "SOUND knob " + std::to_string(i + 1) + " is its page's parameter");
@@ -131,7 +131,7 @@ int main() {
 
     // BROWSE: its knobs, and FILE goes back through the panel
     ok(bindAt(browse, 0).id == BrowseMode::Bank && bindAt(browse, 6).id == BrowseMode::BrowseOk, "BROWSE T1 is BANK, B3 is OK");
-    ok(browse.key(Key::File) && panel.backs == backsBefore + 2, "BROWSE FILE goes back through Panel::goBack");
+    ok(browse.key(Key::File) && panel.backs == backsBefore + 1, "BROWSE FILE goes back through Panel::goBack");
 
     // SAVE: the arrows move the name cursor within the name; L is not its own (the panel goes back)
     ok(save.cursor() == 0, "SAVE starts at the first character");
@@ -139,7 +139,7 @@ int main() {
     ok(save.cursor() == 0, "SAVE LEFT stops at the first character");
     save.key(Key::Right);
     ok(save.cursor() == 1, "SAVE RIGHT moves the cursor");
-    ok(!save.key(Key::Lane), "SAVE L falls through to the panel");
+    ok(save.key(Key::Lane) && panel.backs == backsBefore + 2, "SAVE L cancels, back through the panel");
 
     // FX: the SENDS view has the part knob first; the arrows walk the views and stop at the ends
     ok(fx.view() == FX_DELAY, "FX starts on DELAY");
@@ -149,13 +149,17 @@ int main() {
     ok(fx.view() == FX_REVERB, "FX DOWN is the next view");
     ok(bindAt(fx, 0).id == FxMode::FxParam && bindAt(fx, 0).arg == 0, "an effect view's T1 is its first parameter");
 
-    // PROJECT: key, scale, tempo, swing are field rows; DOWN moves the card slot; INFO goes to the MIDI view
-    ok(bindAt(project, 0).id == B::Table && bindAt(project, 0).bd == BD::Key, "PROJECT T1 is KEY (a field row)");
+    // MEMORY: B1 and DOWN move the row; INFO (the same controller): row 0 the project's field rows, then a lane's MIDI
+    panel.ps.mode = Mode::ProjectM;
+    ok(bindAt(project, 4).id == ProjectMode::CardSlot, "MEMORY B1 is the row");
     const int slot = panel.slot_;
     project.key(Key::Down);
-    ok(panel.slot_ == slot + 1, "PROJECT DOWN moves to the next card slot");
-    project.key(Key::Info);
-    ok(project.sub() == 1 && bindAt(project, 0).id == ProjectMode::MidiLane, "PROJECT INFO opens the MIDI view");
+    ok(panel.slot_ == slot + 1, "MEMORY DOWN moves to the next row");
+    panel.ps.mode = Mode::Info;
+    ok(project.sub() == 1 && bindAt(project, 0).id == B::Table && bindAt(project, 0).bd == BD::Key, "INFO T1 is KEY (a field row)");
+    project.key(Key::Down);
+    ok(project.infoRow() == 1 && bindAt(project, 0).bd == BD::MidiCh, "INFO DOWN: lane 1's MIDI");
+    panel.ps.mode = Mode::Play;
 
     // The lock state machine's typed transitions on PanelState (one owner now)
     PanelState& s = panel.ps;

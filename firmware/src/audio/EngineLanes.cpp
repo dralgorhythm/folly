@@ -104,7 +104,14 @@ void EngineLanes::releaseAll(int lane) {
         if (s.v && s.held) { s.held = false; if (L.d) L.d->release(s.v); }
 }
 
-int32_t EngineLanes::start(int lane, const core::NoteEvent& ev, const int16_t* locked) {
+const engines::EngineDesc* EngineLanes::compileSpare(int lane, const int16_t* values) {
+    const Lane& L = lanes_[lane];
+    const engines::EngineDesc* d = L.d;   // (read once: the interrupt may rebind the lane meanwhile)
+    if (d) d->compile(values, L.ctx, spare_[lane].b);
+    return d;
+}
+
+int32_t EngineLanes::start(int lane, const core::NoteEvent& ev, const int16_t* locked, bool spare) {
     Lane& L = lanes_[lane];
     if (!L.d) return kNoVoice;
     // the slot: a kOneObject engine re-strikes the one it has; at the lane's VOICES the oldest released, else the oldest held, is taken in place
@@ -137,10 +144,11 @@ int32_t EngineLanes::start(int lane, const core::NoteEvent& ev, const int16_t* l
     }
     Slot& s = L.slots[pick];
     if (s.patch >= 0) { locked_[s.patch].lane = -1; s.patch = -1; }
-    if (locked) {   // the note's own patch; with every one taken (each voice holds one) it plays the lane's
+    if (locked || spare) {   // the note's own patch; with every one taken (each voice holds one) it plays the lane's
         const int k = freeLocked();
         if (k >= 0) {
-            L.d->compile(locked, L.ctx, locked_[k].p.b);
+            if (spare) memcpy(locked_[k].p.b, spare_[lane].b, sizeof(PatchBuf));   // made a step ahead (P11)
+            else L.d->compile(locked, L.ctx, locked_[k].p.b);
             if (L.shedEngine && L.d->shed) L.d->shed(locked_[k].p.b, L.shedEngine);
             locked_[k].lane = (int8_t)lane;
             locked_[k].gen = L.gen;

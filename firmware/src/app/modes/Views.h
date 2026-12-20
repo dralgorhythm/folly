@@ -1,0 +1,43 @@
+#ifndef __APP_MODES_VIEWS_H
+#define __APP_MODES_VIEWS_H
+
+#include <stdint.h>
+
+#include "app/PanelState.h"
+
+// The panel map (U01 #156, design section 11.3): every key that opens a page is one row here, so a key cannot reach two pages by
+// construction. A page's extra faces move with the arrows and show as marks in the header; pressing the key again goes home.
+// docs/SCREENS.md is generated from this table (tests/app/screens_doc), and a host test checks it: one row per key, every page reachable.
+namespace app {
+
+// Places, append-only (the web state and docs/SCREENS.md name them by position).
+enum class Place : uint8_t { Home, World, Source, Step, Excite, Body, Colour, Listen, Fx, Mix, File, Deck, Memory, Info, Rec, Count };
+
+constexpr int kFacesPerKey = 3;   // design 11.2: the soft ceiling on faces (the slice report lists a key over it; it is not a wall)
+
+struct ViewRow {
+    Place place;
+    Key key;            // the key that opens it
+    const char* name;   // the page's name on screen
+    Mode mode;          // the controller that runs it
+    bool performs;      // face one is played, not set
+    bool built;         // false: its stream has not landed, so the key says so and stays put
+};
+
+// The faces of a place for the selected lane's engine: their names and, on a sound place, the page each one is.
+struct Face {
+    const char* name;
+    int8_t page;   // a sound page (PG_*), or -1
+};
+int facesOf(Place p, bool sampler);                  // 1 when the place has no extra faces
+Face faceOf(Place p, bool sampler, int face);        // face 0..facesOf-1
+
+extern const ViewRow kViews[];
+extern const int kViewCount;
+const ViewRow* viewOfKey(Key k);       // the page a key opens, or nullptr (a held key, or a key that is not a page)
+const ViewRow& viewOf(Place p);
+Place placeOfSoundPage(int page, bool sampler);   // the sound place a page belongs to (Excite, Body or Colour), Place::Count if none
+
+}  // namespace app
+
+#endif

@@ -1,0 +1,13 @@
+# app/Roles.h Role (a sound's role and the phrase KINDs): <value> <name>. Append only (a preset file stores the value).
+0 NONE
+1 KICK
+2 SNARE
+3 HAT
+4 RIDE
+5 PERC
+6 TOM
+7 BASS
+8 CHORD
+9 LEAD
+10 PAD
+11 ARP
