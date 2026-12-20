@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "core/NoteEvent.h"
+#include "worlds/Registry.h"
 
 namespace app {
 
@@ -12,6 +13,7 @@ using core::ProbeKind;
 using core::Why;
 
 static constexpr uint8_t kStepOrigin = (uint8_t)core::Origin::Step;
+static constexpr uint8_t kWorldOrigin = (uint8_t)core::Origin::World;
 
 uint32_t Sequencer::draw(int li, uint8_t purpose, uint32_t k) const {
     return core::nth(core::rnd(runSeed_, (uint8_t)li, core::tickOf(dice_, 0), purpose), k);
@@ -68,6 +70,7 @@ void Sequencer::sink(int i, uint8_t slot) {
 }
 
 void Sequencer::retime(core::TickPos from) {
+    ++clockGen_;   // (every new anchor comes through here, so the worlds' due times follow it)
     bool moved = false;
     for (int i = 0; i < count_; ++i) {
         Ev& e = ev_[heap_[i]];
@@ -137,6 +140,7 @@ void Sequencer::deliver(uint64_t end) {
         } else if (e.fx == 2) {
             sink_.fxRelease(e.note.lane, e.token, off);
         } else if (e.start) {
+            if (e.ghost) ghost_[e.note.lane] |= 1ull << (e.ghost - 1);
 #if defined(DBOY_SEQ_CYCLES) && DBOY_SEQ_CYCLES
             int32_t h;
             if (laneSampler(e.note.lane)) { SEQ_SPAN(onSampler, nOnSampler); h = sink_.noteOn(e.note, off); }
@@ -199,9 +203,12 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         gen_ = tp_.playGen;
         runSeed_ = seed_;   // (a reseed during a run waits for the next PLAY)
         ticks_.start((uint32_t)(tp_.gstep + 1), (double)clock_, stepSamples(), swing());   // (gstep is -1 after a PLAY from the UI)
+        ++clockGen_;
+        startWorlds();
         early_ = 0;
         if (ring_) ring_->restart();
     }
+    const int32_t stepBefore = tp_.gstep;
     for (;;) {
         const uint32_t next = (uint32_t)(tp_.gstep + 1);   // the step to play next (gstep is -1 before the first)
         if (!tp_.clockExt && (ticks_.stepSamples() != stepSamples() || ticks_.swingPct() != swing()) && next >= ticks_.anchorStep()) {
@@ -235,6 +242,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         if (at >= (double)end) break;
         step(nowMs);
     }
+    if (tp_.gstep >= 0 && (uint32_t)tp_.gstep >= worldStep_) runWorlds(end, nowMs, tp_.gstep != stepBefore);
     deliver(end);
     clock_ = end;
 }
@@ -250,6 +258,9 @@ void Sequencer::step(uint32_t nowMs) {
     tp_.shownStep = (int16_t)ps;
     if (ring_) ring_->mark(tp_.gstep, ps);
     const bool fill = tp_.fill != 0;
+    heardLanes_ = 0;   // the lanes some slot hears this step (most steps: none, and no lane pays for hear())
+    static_assert(kLanes <= 32, "heardLanes_ is a lane mask");
+    for (int s = 0; s < cap::kWorldSlots; ++s) if (ground().worlds[s].hear < kLanes) heardLanes_ |= 1u << ground().worlds[s].hear;
     // The step after this one, read now when it starts before its line (a negative timing offset) so it can sound there; on a wrap only when
     // the same Ground plays on (a queued Ground's first step plays on its line).
     const int nextPs = ps + 1 < groundLen() ? ps + 1 : tp_.nextPat < 0 ? 0 : -1;
@@ -272,6 +283,9 @@ void Sequencer::step(uint32_t nowMs) {
             continue;
         }
         const int i = ps % len;
+        ghost_[li] &= ~(1ull << i);   // this pass's world hits light it again as they sound
+        const LaneHead& h = head(li);
+        if (h.source == SRC_WORLD && h.combine != COMB_BOTH) continue;   // its steps only gate the world's hits (tapHit)
         if (syncing) { syncLane(li, nowMs, i); continue; }
         if (!playedEarly && stepPlays(li, i, fill)) {
             const int micro = stepAt(gr, li, i).micro;
@@ -324,6 +338,7 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
     int notes[kMaxChordNotes];
     const int nn = chordNotes(base, clampi(st.chord, 0, kChordCount - 1), st.inv, st.spread, notes);
     const float vel01 = (float)(st.vel * laneLevel(li) / 127.0);
+    if (heardLanes_ >> li & 1) hear(li, tick, st.vel, 0, 0, kFromSteps);   // (a slot that follows this lane hears the step once, on its tick)
     probe(ProbeKind::Hit, tick, li, kStepOrigin, clampi((int)(vel01 * 127.0f + 0.5f), 1, 127));
     Ev e;
     e.lag = 0;
@@ -339,7 +354,9 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
     e.note.vel01 = vel01;
     e.note.slice = (int8_t)slice;
     e.note.sliceRev = sliceRev;
+    e.note.rank = 0;
     e.fx = 0;
+    e.ghost = 0;
     e.token = 0;
     // the sound locks go with each note; the effects locks (sends, amp) are the step's own: set at its start, let go at its end
     Lock fxl[kLocksPerStep];
@@ -454,7 +471,9 @@ void Sequencer::syncLane(int li, uint32_t nowMs, int laneStep) {
     e.start = true;
     e.handle = -1;
     e.fx = 0;
+    e.ghost = 0;
     e.token = 0;
+    e.note.rank = 0;
     e.note.part = laneSound(li);
     e.note.pattern = tp_.pat;
     e.note.lane = (uint8_t)li;
@@ -522,6 +541,223 @@ bool Sequencer::patternEnd() {
         tp_.patChanges = tp_.patChanges + 1;
     }
     return true;
+}
+
+// ---- worlds (W00): the host side of C2 that the sequencer owns. Each slot is started from the playing Ground's setup on a bar line (PLAY, a
+// type change, a Ground landing), runs `lead` ticks ahead of the transport so QUANTIZE never needs a past tick, and is ticked once per tick as
+// that tick falls due in an audio block (C2 rule 2: never a step's worth at once, so a dear world spreads over the blocks). Its hits go to every
+// lane whose SOURCE is that slot and whose CHANNEL is the hit's, through the lane's COMBINE with its own steps and the Energy threshold on rank.
+
+void Sequencer::startWorlds() {
+    const int gi = tp_.pat < kGrounds ? tp_.pat : 0;
+    const core::Tick at = core::tickOf((uint32_t)(tp_.gstep + 1), 0);
+    for (int s = 0; s < cap::kWorldSlots; ++s) startWorld(s, gi, at);
+    setLeads(gi);
+    nextWorldStep();
+    memset(heard_, 0, sizeof(heard_));
+    memset(ghost_, 0, sizeof(ghost_));
+}
+
+void Sequencer::startWorld(int s, int gi, core::Tick at) {
+    const WorldSetup& ws = pj_.grounds[gi].worlds[s];
+    WorldRun& r = worlds_[s];
+    worlds::start(r.slot, worlds::find(ws.type), ws.seed, ws.knobs);
+    r.slot.mischief = ws.mischief;
+    worlds::setCycle(r.slot, ws.cycle);
+    r.type = ws.type;
+    r.ground = (uint8_t)gi;
+    r.next = at;
+    if (at == core::tickOf((uint32_t)(tp_.gstep + 1), 0)) r.ticks = 0;   // (PLAY)
+    memset(r.placed, 0, sizeof(r.placed));
+}
+
+// Each slot's lead from its QUANTIZE; then a slot another slot hears (through a lane it plays) runs at least as far ahead as its listener (C2 host
+// rule), so what the listener hears is already proposed. A higher slot never feeds a lower one (sanitize keeps `hear` to lower slots' lanes).
+void Sequencer::setLeads(int gi) {
+    const Ground& g = pj_.grounds[gi];
+    for (int s = 0; s < cap::kWorldSlots; ++s) worlds_[s].lead = worlds::lead(g.worlds[s].quantize, (core::Tick)qGridTicks(g.worlds[s].grid));
+    for (int s = cap::kWorldSlots - 1; s > 0; --s) {
+        const uint8_t li = g.worlds[s].hear;
+        if (li >= kLanes || g.lanes[li].source != SRC_WORLD || g.lanes[li].world >= s) continue;
+        WorldRun& heardSlot = worlds_[g.lanes[li].world];
+        if (heardSlot.lead < worlds_[s].lead) heardSlot.lead = worlds_[s].lead;
+    }
+}
+
+// A transport tick is due once its step has been read (so the lane state it meets is that step's) and it falls before the end of the block.
+bool Sequencer::due(core::Tick t, uint64_t end, Due& d) const {
+    if (tp_.gstep < 0 || t / cap::kTicksPerStep > (uint32_t)tp_.gstep) return false;
+    if (d.tick != t || d.gen != clockGen_) { const double at = ticks_.sampleOf(posOf(t)); d = Due{t, clockGen_, at > 0 ? (uint64_t)at : 0}; }
+    return d.at < end;
+}
+
+void Sequencer::runWorlds(uint64_t end, uint32_t nowMs, bool stepped) {
+    // A before B: B may hear what A proposed this tick (coupling order). One dear thing per block (worlds/WorldHost.h): a step's notes, slot A's
+    // tick or slot B's. A world tick due in a block that already placed a step or ran the other slot waits a block (0.7 ms; its hits keep their
+    // ticks, and land late by that only when the slot's lead is too small to absorb it).
+    int busy = stepped ? cap::kWorldSlots : -1;
+    for (int s = 0; s < cap::kWorldSlots; ++s) {
+        WorldRun& r = worlds_[s];
+        while (due(r.next > r.lead ? r.next - r.lead : 0, end, due_[s])) {
+            // (a slot that waited goes past a step's block, never past the other slot's tick: that slot ticks at most every few blocks)
+            if (busy >= 0 && busy != s && r.slot.desc && !(r.waited && busy == cap::kWorldSlots)) { r.waited = true; break; }
+            tickWorld(s, nowMs);
+            r.waited = false;
+            if (r.slot.desc) busy = s;
+        }
+    }
+    nextWorldStep();
+}
+
+void Sequencer::nextWorldStep() {
+    worldStep_ = ~0u;
+    for (const WorldRun& r : worlds_) {
+        const uint32_t st = (r.next > r.lead ? r.next - r.lead : 0) / cap::kTicksPerStep;
+        if (st < worldStep_) worldStep_ = st;
+    }
+}
+
+uint16_t Sequencer::zeroReading(int i) const {
+    static const worlds::WorldDesc* const zero = worlds::find(core::unit::Transport);
+    core::Tick t = 0;
+    if (running_ && tp_.gstep >= 0) {   // the tick the block starts on: its step, and how far into it the sample clock is
+        const uint32_t g = (uint32_t)tp_.gstep;
+        const double a = ticks_.sampleOfStep(g), b = ticks_.sampleOfStep(g + 1);
+        const double sub = b > a && (double)clock_ > a ? ((double)clock_ - a) * cap::kTicksPerStep / (b - a) : 0.0;
+        t = core::tickOf(g, sub < cap::kTicksPerStep ? (int)sub : cap::kTicksPerStep - 1);
+    }
+    const uint8_t knobs[cap::kWorldKnobs] = {(uint8_t)(energyLevel() * 127 / (cap::kRanks - 1))};
+    worlds::WorldOut out{nullptr, 0, 0, 0, {}};
+    zero->tick(nullptr, worlds::WorldIn{t, knobs, 0, 0, nullptr, 0}, out);
+    return i >= 0 && i < cap::kReadings ? out.readings[i] : 0;
+}
+
+// The Ground and its step at global step `g`, for a tick up to a few steps either side of the playhead. After step(), the transport's pstep and pat
+// are the next step's; the queued Ground lands on the wrap.
+void Sequencer::placeOf(uint32_t g, int& gi, int& ps) const {
+    gi = tp_.pat < kGrounds ? tp_.pat : 0;
+    int len = groundLen(gi);
+    int p = (int)tp_.pstep + ((int)g - (tp_.gstep + 1));
+    if (p >= len) {
+        p -= len;
+        if (tp_.nextPat >= 0 && tp_.nextPat < kGrounds) gi = tp_.nextPat;
+        len = groundLen(gi);
+    }
+    ps = ((p % len) + len) % len;   // (behind the playhead: a hit QUANTIZE pulled into the step just played)
+}
+
+void Sequencer::tickWorld(int s, uint32_t nowMs) {
+    WorldRun& r = worlds_[s];
+    const core::Tick w = r.next;
+    int gi, ps;
+    placeOf(w / cap::kTicksPerStep, gi, ps);
+    if (w % core::kTicksPerBar == 0) {   // a bar line: a type change or a Ground landing restarts the world; CYCLE and the leads follow edits
+        const WorldSetup& ws = pj_.grounds[gi].worlds[s];
+        if (gi != r.ground || ws.type != r.type) startWorld(s, gi, w);
+        else if (ws.cycle != r.slot.cycleBars) worlds::setCycle(r.slot, ws.cycle);
+        if (s == 0) setLeads(gi);   // (once a bar for both slots, before A runs)
+    }
+    if (!r.slot.desc) {   // an empty slot (or a world this build lacks) costs nothing: it wakes on the next bar line to look again
+        r.next = (w / core::kTicksPerBar + 1) * core::kTicksPerBar;
+        return;
+    }
+    r.next = w + 1;
+    ++r.ticks;
+    const WorldSetup& ws = pj_.grounds[r.ground].worlds[s];
+    if (w % cap::kTicksPerStep == 0) {   // knobs latch at the step boundary (C2), so a turn mid-step waits for the next
+        memcpy(r.slot.knobs, ws.knobs, sizeof(r.slot.knobs));
+        r.slot.mischief = ws.mischief;
+    }
+    worlds::WorldHit in[cap::kHitsPerChannelPerStep];
+    const int nIn = ws.hear < kLanes ? heardBy(s, ws.hear, w, in, cap::kHitsPerChannelPerStep) : 0;
+    worlds::TimedHit hits[cap::kWorldChannels * cap::kHitsPerChannelPerStep];
+    constexpr int kRoom = cap::kWorldChannels * cap::kHitsPerChannelPerStep;
+    int n = nIn ? worlds::tick(r.slot, w, hits, kRoom, in, (uint8_t)nIn) : worlds::tick(r.slot, w, hits, kRoom);
+    if (r.slot.mischiefFired) probe(ProbeKind::Mischief, w, s, 0, 0);
+    if (!n) return;
+    n = worlds::merge(hits, n);
+    const core::Tick now = w > r.lead ? w - r.lead : 0;   // the transport tick this one is due at: nothing lands before it
+    const core::Tick grid = (core::Tick)qGridTicks(ws.grid);
+    for (int k = 0; k < n; ++k) {
+        const worlds::TimedHit& h = hits[k];
+        core::Tick at = worlds::quantize(h.tick, ws.quantize, grid);
+        if (at < now) at = now;
+        if (r.placed[h.channel] && r.lastAt[h.channel] == at) continue;   // QUANTIZE pulled two of a channel onto one tick: they merge (the first stands)
+        r.placed[h.channel] = true;
+        r.lastAt[h.channel] = at;
+        int hgi = gi, hps = ps;
+        if (at / cap::kTicksPerStep != w / cap::kTicksPerStep) placeOf(at / cap::kTicksPerStep, hgi, hps);
+        tapHit(s, hgi, hps, h, at, nowMs);
+    }
+}
+
+// One world hit, offered to every lane tapping slot `s` on its channel. Each lane's candidate ends as one Hit or one Silenced (C1, core/Probe.h).
+void Sequencer::tapHit(int s, int gi, int ps, const worlds::TimedHit& h, core::Tick at, uint32_t nowMs) {
+    const Ground& g = pj_.grounds[gi];
+    const bool fill = tp_.fill != 0;
+    for (int li = 0; li < kLanes; ++li) {
+        const LaneHead& lh = g.lanes[li];
+        if (lh.source != SRC_WORLD || lh.world != s || lh.channel != h.channel) continue;
+        if (laneMuted(li)) { probe(ProbeKind::Silenced, at, li, kWorldOrigin, (int)Why::Muted); continue; }
+        if (!worlds::sounds(h.rank, (uint8_t)energyLevel())) { probe(ProbeKind::Silenced, at, li, kWorldOrigin, (int)Why::BelowEnergy); continue; }
+        const int i = lh.len ? ps % lh.len : 0;
+        const bool stepOn = lh.len && app::stepPlays(g, li, i, fill);
+        const bool plays = lh.combine == COMB_AGREE ? stepOn : lh.combine == COMB_STEPS_SILENCE ? !stepOn : true;   // WORLD and BOTH: always
+        if (!plays) { probe(ProbeKind::Silenced, at, li, kWorldOrigin, (int)Why::Combine); continue; }
+        const bool smp = laneSampler(li);
+        Ev e;
+        memset(&e, 0, sizeof(e));
+        e.pos = e.from = posOf(at);
+        e.rule = Near;
+        e.start = true;
+        e.handle = -1;
+        e.gate = (uint32_t)(kPosPerStep * lh.gate / 32);
+        e.ghost = (uint8_t)(i + 1);
+        e.note.part = laneSound(li);
+        e.note.pattern = (uint8_t)gi;
+        e.note.lane = (uint8_t)li;
+        e.note.pitch = (int8_t)(smp ? 0 : clampi(scaled(lh.root), 0, 127));   // a world hit plays the lane's root (a sampler: the sample as it is)
+        e.note.sampler = smp ? 1 : 0;
+        e.note.vel01 = (float)(h.vel / 127.0);
+        e.note.slice = -1;
+        e.note.tick = at;
+        e.note.rank = h.rank;
+        e.at = timeOf(e);
+        push(e);
+        probe(ProbeKind::Hit, at, li, kWorldOrigin, h.vel);
+        if (ring_) ring_->keep(li, at, gi, 0, h.vel, lh.gate, kNoStep);   // what PRINT keeps: the root, no step to copy locks from
+        tp_.hitAtMs[li] = nowMs;
+        hear(li, at, h.vel, h.value, h.rank, (uint8_t)s);
+    }
+}
+
+// Keep a lane's hit for the slots that follow it. Only lanes some slot hears are kept, so the ring holds a few steps of two lanes at most.
+void Sequencer::hear(int li, core::Tick t, int vel, int value, int rank, uint8_t from) {
+    if (!running_) return;
+    const Ground& g = ground();
+    uint8_t taken = 0;
+    bool any = false;
+    for (int s = 0; s < cap::kWorldSlots; ++s) {
+        if (g.worlds[s].hear != li) continue;
+        if (from != kFromSteps && from >= s) taken |= (uint8_t)(1u << s);   // a slot never hears itself, nor a slot after it (coupling order)
+        else any = true;
+    }
+    if (!any) return;
+    heard_[heardAt_] = HeardHit{t, (uint8_t)li, (uint8_t)vel, (uint8_t)value, (uint8_t)rank, from, taken};
+    heardAt_ = (uint8_t)((heardAt_ + 1) % kHeard);
+}
+
+// What slot `s` hears on world tick `w`: lane `li`'s hits up to w it has not heard yet. A hit known lead ahead (the other slot's proposals; a step
+// lane's step when the slot runs no further ahead than the step is read) arrives on its own tick; one known later arrives now, late by that much.
+int Sequencer::heardBy(int s, int li, core::Tick w, worlds::WorldHit* out, int cap) {
+    int n = 0;
+    const uint8_t bit = (uint8_t)(1u << s);
+    for (HeardHit& h : heard_) {
+        if (!h.vel || h.lane != li || (h.taken & bit) || h.t > w) continue;
+        h.taken |= bit;
+        if (n < cap) out[n++] = worlds::WorldHit{0, h.vel, h.value, h.rank};
+    }
+    return n;
 }
 
 }  // namespace app

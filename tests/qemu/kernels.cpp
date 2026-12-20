@@ -8,6 +8,7 @@
 // Every engine and world in the registries is listed at the end; --check fails while one has no row.
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "app/Model.h"
 #include "app/Sequencer.h"
@@ -248,6 +249,34 @@ void seqPrepare() {
 }
 constexpr int kSeqRuns = 1024;   // blocks counted: six steps at 140 BPM
 
+// Worlds driving lanes (W00): DEMO's steps with Fireflies (FLAMS) on A and Sandpile (SCREE) on B, four lanes on each through every COMBINE, B
+// hearing a fly lane. seq.worlds is the mean (a world tick every ~8 blocks); seq.worlds.worst the run's dearest block, Sandpile's release alone in
+// its block (worlds/WorldHost.h: one of a step's notes, slot A's tick, slot B's tick per block).
+app::Sequencer* worldSeq = nullptr;
+void worldsPrepare() {
+    static app::Project pj __attribute__((section(".sdram")));
+    static app::Sequencer s(pj, seqTransport, seqSink);
+    app::makeDefaultProject(pj);
+    app::Ground& g = pj.grounds[0];
+    g.worlds[0].type = worlds::fireflies::kDesc.id;
+    memcpy(g.worlds[0].knobs, worlds::fireflies::kPreset[worlds::fireflies::kFlams].knobs, sizeof(g.worlds[0].knobs));
+    g.worlds[1].type = worlds::sandpile::kDesc.id;
+    memcpy(g.worlds[1].knobs, worlds::sandpile::kPreset[worlds::sandpile::kScree].knobs, sizeof(g.worlds[1].knobs));
+    g.worlds[1].hear = 0;
+    for (int l = 0; l < 8; ++l) {
+        g.lanes[l].source = app::SRC_WORLD;
+        g.lanes[l].world = (uint8_t)(l / 4);
+        g.lanes[l].channel = (uint8_t)(l % 4);
+        g.lanes[l].combine = (uint8_t)(l % 4);   // every COMBINE
+    }
+    worldSeq = &s;
+    worldSeq->setSampleRate(kRate);
+    seqTransport.playing = 0;
+    worldSeq->process(kBlock, 0);
+    seqTransport.playing = 1;
+    seqTransport.playGen = seqTransport.playGen + 1;
+}
+constexpr int kWorldRuns = 8192;   // ~3 bars at DEMO's tempo: Sandpile (SCREE) releases every 2 bars
 // The same scene through the whole instrument (P11 #235): stress.step is the run's worst block, the step where ten notes start (their
 // sampler hits, their locked patches, the voices, the effects). The main loop's prebuild (the next step's locked patches) runs before every
 // block, as the board's main loop runs between blocks; its own cost lands in a quiet block, not the step's.
@@ -324,6 +353,8 @@ const Kernel kKernels[] = {
     {"world.sandpile.release", sandpilePrepare, sandpileRelease, kRuns, true},
     {"seq.block", seqPrepare, [] { seq->process(kBlock, 0); }, kSeqRuns},
     {"seq.step", seqPrepare, [] { seq->process(kBlock, 0); }, kSeqRuns, true},
+    {"seq.worlds", worldsPrepare, [] { worldSeq->process(kBlock, 0); }, kWorldRuns},
+    {"seq.worlds.worst", worldsPrepare, [] { worldSeq->process(kBlock, 0); }, kWorldRuns, true},
     {"stress.step", [] { if (!stress) stress = stressInstrument(stressTp); }, stressBlock, kStressRuns, true},
     {"stress.step.late", [] { if (!late) late = stressInstrument(lateTp); }, stressLateBlock, kStressRuns, true},
     {"engine.metal", [] { lane.prepare(engines::metal::kDesc, engines::metal::findPreset("CYMBAL")->v); }, [] { lane.block(); }},

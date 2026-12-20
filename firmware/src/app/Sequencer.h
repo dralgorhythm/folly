@@ -10,6 +10,7 @@
 #include "core/Probe.h"
 #include "core/Random.h"
 #include "core/TickClock.h"
+#include "worlds/WorldHost.h"
 
 // The step clock: ticks (C1, core/TickClock.h: tempo and swing, placed through one stretch map), swing, Euclid rhythms with their tapped overlays, probability, chords (strummed or not), arpeggios, the project scale,
 // queued pattern changes and songs. A port of the mockup's sched()/stepEvents()/patternEnd(), but sample-accurate: it runs at the start
@@ -28,6 +29,7 @@ struct NoteStart {
     int8_t slice;          // a sampler lane: the slice it plays, -1 the sample as ever
     uint8_t sliceRev;      // 1: this hit plays its slice the other way round (RND REV)
     core::Tick tick;       // when it falls in musical time, ticks since PLAY (C1): what the hit list pins. A strum's notes share their step's
+    uint8_t rank;          // 0 a step's; a world hit's rank (design L4), what Energy cuts on
     uint8_t nLocks;
     Lock locks[kLocksPerStep];
 };
@@ -86,6 +88,20 @@ class Sequencer {
     const Cycles& worstCycles() const { return worst_; }
     void resetWorstCycles() { worst_ = Cycles{}; }
 
+    // ---- The world slots (W00, C2 host rules): world A and B as the playing Ground sets them up, and world zero (the transport).
+    // Readings (L6) for LISTEN: latched every world tick, 0..65535 read as 0..1. World zero's are bar position, beat pulse and Energy.
+    uint16_t reading(int slot, int i) const { return worlds_[slot].slot.readings[i]; }
+    // World zero's are worked out when read (once a block by a LISTEN, L6), at the transport's tick at the start of the block: a pure function of
+    // that tick and Energy, so nothing runs for it while nobody listens.
+    uint16_t zeroReading(int i) const;
+    // Ghost steps (design-audit 04 S3, "last bar, drawn as they happen"): bit i is set while a world hit sounded on lane `li`'s step i in its
+    // latest pass. Written in the interrupt, read by the screen: a torn read only draws one step a frame late.
+    uint64_t ghostSteps(int li) const { return ghost_[li]; }
+    // World ticks a slot has run since PLAY (the diagnostics, and the test of the one-dear-thing-per-block rule)
+    uint32_t worldTicks(int slot) const { return worlds_[slot].ticks; }
+    // The Energy level a world hit's rank must be at or under to sound (worlds::sounds). All ranks until Energy lands (L21, P-chain).
+    static constexpr int energyLevel() { return cap::kRanks - 1; }
+
    private:
     uint32_t (*cyc_)() = nullptr;
     mutable Cycles cur_;   // (timeOf is const)
@@ -113,6 +129,7 @@ class Sequencer {
         int32_t handle;       // for an end
         uint32_t token;       // an effects lock: the set it belongs to
         uint8_t fx;           // 0 a note (start or end), 1 an effects lock takes hold, 2 it lets go
+        uint8_t ghost;        // a world hit: its lane step + 1, lit on the lane's ghost row when it starts; 0 none
         bool start;
         NoteStart note;
     };
@@ -175,7 +192,8 @@ class Sequencer {
         for (int k = 0, n = stepLocks(li, i, l); k < n; ++k) if (l[k].key == key) return l[k].value;
         return otherwise;
     }
-    int groundLen() const { return ground().bars * cap::kStepsPerBar; }   // steps before the playing Ground wraps
+    int groundLen() const { return groundLen(tp_.pat < kGrounds ? tp_.pat : 0); }   // steps before the playing Ground wraps
+    int groundLen(int gi) const { return pj_.grounds[gi].bars * cap::kStepsPerBar; }
     int bpm() const { return pj_.bpm; }
     int swing() const { return tp_.clockExt ? 0 : pj_.swing; }   // a clock from outside sets the time
     int scaled(int pitch) const { return scaleNote(pitch, pj_.key, pj_.scale); }   // the project scale (synth lanes only)
@@ -184,6 +202,41 @@ class Sequencer {
     void playStep(int li, int i, int mode, core::TickPos line, int micro, uint32_t nowMs);
     void land(core::Tick t, uint32_t place, bool all) { if (landings_.waiting()) landDue(t, place, all); }   // (inline: a step with none stays in ITCM)
     void landDue(core::Tick t, uint32_t place, bool all);   // the landings due on this step line (all: every one, now)
+    // ---- world slots (Sequencer.cpp, "worlds"). A slot runs `lead` ticks ahead of the transport (worlds::lead, C2), one tick as it falls due.
+    struct WorldRun {
+        worlds::Slot slot;
+        core::Tick next = 0;          // the world tick it runs next (world time: the musical tick of what it proposes)
+        core::Tick lead = 0;
+        core::UnitId type = core::kNoUnit;  // the setup it was started from (an id this build lacks runs as an empty slot)
+        uint8_t ground = 0;           // the Ground it was started from
+        core::Tick lastAt[cap::kWorldChannels] = {};   // where each channel's last hit was placed: a later one QUANTIZE pulls there merges away
+        bool placed[cap::kWorldChannels] = {};
+        uint32_t ticks = 0;
+        bool waited = false;          // its tick was due in a block another slot's world ran in, and waited for this one
+    };
+    // Where a slot's next tick falls in samples, kept until the tick or the tick clock's anchors change (clockGen_), so a block with no tick
+    // due costs a compare, not a trip through the tick clock.
+    struct Due { core::Tick tick = ~0u; uint32_t gen = 0; uint64_t at = 0; };   // (at: the sample, floored: at < end the same for a whole end, with no double compare per block)
+    // A hit a slot may hear (C2 input bus): the followed lane's hits as it played them, kept until every slot that hears that lane took it.
+    struct HeardHit {
+        core::Tick t;
+        uint8_t lane, vel, value, rank;
+        uint8_t from;    // the world slot that proposed it, kFromSteps for a step
+        uint8_t taken;   // a bit per slot that has heard it (or may never)
+    };
+    static constexpr uint8_t kFromSteps = 0xff;
+    static constexpr int kHeard = 32;   // a ring: two heard lanes' hits for the few steps a slot runs ahead
+    void startWorlds();
+    void startWorld(int s, int gi, core::Tick at);
+    void setLeads(int gi);
+    void runWorlds(uint64_t end, uint32_t nowMs, bool stepped);
+    void nextWorldStep();
+    bool due(core::Tick transportTick, uint64_t end, Due& d) const;
+    void tickWorld(int s, uint32_t nowMs);
+    void placeOf(uint32_t gstep, int& gi, int& ps) const;
+    void tapHit(int s, int gi, int ps, const worlds::TimedHit& h, core::Tick at, uint32_t nowMs);
+    void hear(int li, core::Tick t, int vel, int value, int rank, uint8_t from);
+    int heardBy(int s, int li, core::Tick w, worlds::WorldHit* out, int cap);
     void syncLane(int li, uint32_t nowMs, int laneStep);
     int pickSlice(const SliceMap& m, int li, int stepIx, int pos, uint32_t k, uint8_t& rev);
     void pushFxLocks(int li, int part, const Lock* locks, int n, core::TickPos here, core::TickPos until);
@@ -229,6 +282,16 @@ class Sequencer {
     core::ProbeSink probe_ = nullptr;
     void* probeCtx_ = nullptr;
     Landings landings_;
+    WorldRun worlds_[cap::kWorldSlots];
+    Due due_[cap::kWorldSlots];
+    uint32_t heardLanes_ = 0;     // the lanes a slot hears, set at each step line (step())
+    uint32_t worldStep_ = 0;      // the first step any slot's next tick can fall due in: before it, a block skips the world section (seq.block)
+    uint32_t clockGen_ = 0;       // counts the tick clock's new anchors (PLAY, a tempo or swing edit, an outside clock's step)
+    HeardHit heard_[kHeard] = {};
+    uint8_t heardAt_ = 0;
+    uint64_t ghost_[kLanes] = {};
+    static_assert(cap::kMaxSteps <= 64, "a lane's ghost steps are one 64-bit row");
+    static_assert(cap::kWorldSlots <= 8, "HeardHit::taken is a bit per slot");
     HitRing* ring_ = nullptr;
     uint32_t dice_ = 0;           // the step whose dice are drawn: the one being read (a step read early for its negative offset keeps its own)
     uint16_t early_ = 0;          // a bit per lane: its next step started before its line, in the step before, so its line skips it
