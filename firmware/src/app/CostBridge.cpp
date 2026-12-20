@@ -200,7 +200,7 @@ float effTotal(const Project& pj, const Ladder& l, int level) {
 }
 
 void describeStep(Text& out, const cost::Step& s) {
-    out.add(s.part >= kSounds ? "FX" : kPartName[s.part]).add(": ").add(kActionNames[(int)s.action]).add(" (-").fixed(s.saved, 2).ch(')');
+    out.add(s.part >= kSounds ? "FX" : kPartName[s.part]).add(": ").add(kActionNames[(int)s.action]).add(" (-").fixed(s.saved(), 2).ch(')');
 }
 
 bool menuHeavy(int menu) { return cost::isHeavy(modelFilter(menu)); }

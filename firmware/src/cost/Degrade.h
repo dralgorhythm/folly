@@ -66,7 +66,8 @@ constexpr int kShedRungs = static_cast<int>(sizeof(kShedOrder) / sizeof(kShedOrd
 struct Step {
     uint8_t part = 0;
     Action action = Action::StealVoice;
-    float saved = 0.0f;        // cost saved when this step is applied, in voice units
+    uint16_t savedMilli = 0;   // cost saved when this step is applied, in thousandths of a voice unit (a step is 4 bytes: the ladders are long)
+    float saved() const { return (float)savedMilli * 0.001f; }
 };
 
 inline float voiceUnit(const PartDesc& p, const Settings& s) { return p.sampler ? kSamplerVoiceCost : p.row ? p.voiceAt[p.detail] : voiceCost(p.voice, s); }
@@ -134,7 +135,7 @@ inline int buildLadder(const PartDesc* parts, int n, const Settings& s, Step* ou
             else break;
         }
     int count = 0;
-    auto push = [&](int part, Action a, float saved) { if (count < cap) { out[count].part = static_cast<uint8_t>(part); out[count].action = a; out[count].saved = saved; ++count; } };
+    auto push = [&](int part, Action a, float saved) { if (count < cap) { out[count].part = static_cast<uint8_t>(part); out[count].action = a; const float m = saved * 1000.0f + 0.5f; out[count].savedMilli = static_cast<uint16_t>(m > 65535.0f ? 65535.0f : m); ++count; } };
 
     for (int r = 0; r < kShedRungs; ++r) {
         const uint16_t mask = kShedOrder[r].actions;
