@@ -7,7 +7,7 @@ namespace engines {
 const EngineDesc* find(UnitId id);   // null for kNoUnit or an id this build lacks
 int count();
 const EngineDesc* at(int i);         // for listing and tests only; never stored
-// The registries as the model and the file see them (app::v10::ParamsOf): an engine's own table, or COLOUR's. Null for an id with no table
-// (the model keeps such values as they are: Cathode and the sampler until their rows land, X04 phase 2).
+// The registries as the model and the file see them (app::v10::ParamsOf): an engine's own table, COLOUR's, or CATHODE's (data here, its row
+// the host's: audio/HostRows.h). Null for an id with no table (the model keeps such values as they are: the sampler until its table lands).
 const ParamDef* paramsOf(UnitId id, int* count);
 }  // namespace engines

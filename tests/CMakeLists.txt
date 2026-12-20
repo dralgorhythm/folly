@@ -171,7 +171,7 @@ target_compile_options(bindings_test PRIVATE -Wall -Wextra -Wno-unused-parameter
 add_test(NAME bindings COMMAND bindings_test)
 
 # The parameter-id registry (firmware/src/app/ParamIds.h): every row in the committed id list (tests/core/ids/params.ids), every knob has one id.
-add_executable(param_ids_test app/test_param_ids.cpp ../firmware/src/app/Params.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/SampleLib.cpp
+add_executable(param_ids_test app/test_param_ids.cpp ../firmware/src/engines/Cathode.cpp ../firmware/src/app/Params.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/SampleLib.cpp
     ../firmware/src/app/WaveLib.cpp)
 target_include_directories(param_ids_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/core)
 target_compile_definitions(param_ids_test PRIVATE DBOY_PARAM_IDS="${CMAKE_CURRENT_SOURCE_DIR}/core/ids/params.ids")
