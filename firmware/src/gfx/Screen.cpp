@@ -928,7 +928,8 @@ static void drawDescFace(Canvas& cv, const Ui& ui, uint32_t acc) {
     const Project& pj = ui.project();
     const Sound& so = pj.sounds[ui.part()];
     const int W = kWidth, H = kMainH, T = kMainTop, page = ui.page(), pos = ui.lockPos();
-    for (int i = 1; i < 6; ++i) cv.fill(0, T + H * i / 6, W, 1, 0x171e23);
+    constexpr int kGridRows = 6;   // the faint rules behind the picture, as drawSound's
+    for (int i = 1; i < kGridRows; ++i) cv.fill(0, T + H * i / kGridRows, W, 1, 0x171e23);
     Text t;
     if (page == kFaceColour || page == kFaceColourDeep) {
         namespace col = engines::colour;

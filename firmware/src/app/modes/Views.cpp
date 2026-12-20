@@ -1,6 +1,7 @@
 #include "app/modes/Views.h"
 
 #include "app/Params.h"
+#include "core/Capacity.h"
 #include "engines/Cathode.h"
 #include "engines/Registry.h"
 
@@ -37,8 +38,10 @@ constexpr Face kSampleColour[] = {{"COLOUR", kFaceColour}, {"MOD", PG_MOD}, {"GR
 constexpr Face kStep[] = {{"STEPS", -1}, {"TRACKER", -1}, {"CHORD", -1}};
 constexpr Face kStepSampler[] = {{"STEPS", -1}, {"TRACKER", -1}, {"SAMPLES", -1}};
 
+constexpr int kFaceSlots = 4;   // room for a key's faces as built; the soft ceiling (kFacesPerKey) is what trims them, it sizes nothing
+static_assert(kFaceSlots >= kFacesPerKey, "the ceiling fits the list");
 struct Faces {
-    Face f[kFacesPerKey];
+    Face f[kFaceSlots];
     int n;
 };
 template <int N> Faces table(const Face (&f)[N]) {
