@@ -5,6 +5,7 @@
 
 #include "app/Model.h"
 #include "app/SampleLib.h"
+#include "audio/Sounds.h"
 #include "audio/StealFade.h"
 #include "core/Capacity.h"
 
@@ -46,13 +47,14 @@ struct SampleHit {
     float wheelAmt = 0, pressAmt = 0;    // MOD WHL and AFTERT, on the cutoff
 };
 
-// `vel` is the step's velocity scaled by the lane level (0..127), `partLevel` 0..1. Returns false if the lane has no playable sample.
-bool makeHit(const app::Lane& lane, const app::Lock* locks, int nLocks, int semis, float vel, float partLevel, const app::SampleLib& lib,
+// `smp`: the sampler's pages (sounds::samplerPages). `vel` is the step's velocity scaled by the lane level (0..127), `partLevel` 0..1. Returns
+// false if the pages name no playable sample.
+bool makeHit(const sounds::Pages* smp, const app::Lock* locks, int nLocks, int semis, float vel, float partLevel, const app::SampleLib& lib,
              double sampleRate, SampleHit& out);
 
 // Narrows a hit to a slice: its region, its own pitch, level and direction, and FIT. `flip`: this hit plays the other way round. False: the map is not for this
 // sample as it is now, or has no such slice. The hit must not play then: the whole sample would sound where a slice was meant.
-bool applySlice(SampleHit& h, const app::Lane& lane, const app::SliceMap& m, int slice, bool flip, int bpm, int laneIndex);
+bool applySlice(SampleHit& h, const sounds::Pages* smp, const app::SliceMap& m, int slice, bool flip, int bpm, int laneIndex);
 
 // A hit that loops, on the points AUTO found for its sample. If they have not been found yet it plays on the knobs' points.
 void applyLoopFit(SampleHit& h, const app::Project& pj, int sample);

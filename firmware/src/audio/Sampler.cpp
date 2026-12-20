@@ -56,11 +56,11 @@ static void settleLoop(SampleHit& h) {
     }
 }
 
-bool makeHit(const Lane& lane, const Lock* locks, int nLocks, int semis, float vel, float partLevel, const SampleLib& lib, double sr,
+bool makeHit(const sounds::Pages* smp, const Lock* locks, int nLocks, int semis, float vel, float partLevel, const SampleLib& lib, double sr,
              SampleHit& h) {
     int16_t pg[kLanePages][kParamsPerPage];
     for (int g = 0; g < kLanePages; ++g)
-        for (int i = 0; i < kParamsPerPage; ++i) pg[g][i] = lane.smp[g][i];
+        for (int i = 0; i < kParamsPerPage; ++i) pg[g][i] = smp[g][i];
     for (int i = 0; i < nLocks; ++i) {   // p-locks (a sample lock, SMP:0, is the sample per step)
         const int li = lanePageIndex(lockPage(locks[i].key));
         if (li >= 0) pg[li][lockParam(locks[i].key)] = locks[i].value;
@@ -132,7 +132,7 @@ bool makeHit(const Lane& lane, const Lock* locks, int nLocks, int semis, float v
     return true;
 }
 
-bool applySlice(SampleHit& h, const Lane& lane, const SliceMap& m, int slice, bool flip, int bpm, int laneIndex) {
+bool applySlice(SampleHit& h, const sounds::Pages* smp, const SliceMap& m, int slice, bool flip, int bpm, int laneIndex) {
     if (slice < 0 || slice >= m.count || m.frames != h.length || !h.smp || h.length < 2) return false;
     const Slice& s = m.s[slice];
     double end = slice + 1 < m.count ? m.s[slice + 1].start : m.frames - 1;
@@ -142,13 +142,13 @@ bool applySlice(SampleHit& h, const Lane& lane, const SliceMap& m, int slice, bo
     h.level *= s.level / 127.0f;
     h.reverse = h.reverse != ((s.flags & SLICE_REVERSE) != 0);
     if (flip) h.reverse = !h.reverse;
-    if (lane.smpParam(PG_SLC, SLC_MODE) == SLICE_SYNC) h.mode = 0;   // the next slice ends it, not a gate
+    if (sounds::smp(smp, PG_SLC, SLC_MODE) == SLICE_SYNC) h.mode = 0;   // the next slice ends it, not a gate
     h.sliceTail = h.mode == 2 ? 0.0 : 0.006 * h.smp->rate;           // (a slice that loops never reaches its end)
     h.start = h.reverse ? (s.start > h.sliceTail ? s.start - h.sliceTail : 0.0) : s.start;
     h.end = h.reverse ? end : (end + h.sliceTail < h.length - 1 ? end + h.sliceTail : h.length - 1);
     h.cutLane = (uint8_t)(laneIndex + 1);
-    if (lane.smpParam(PG_SLC, SLC_FIT) == FIT_PITCH && h.smp->rate && bpm > 0) {   // the whole loop lasts its beats: faster or slower, like a record
-        const int b = lane.smpParam(PG_SLC, SLC_BEATS);
+    if (sounds::smp(smp, PG_SLC, SLC_FIT) == FIT_PITCH && h.smp->rate && bpm > 0) {   // the whole loop lasts its beats: faster or slower, like a record
+        const int b = sounds::smp(smp, PG_SLC, SLC_BEATS);
         h.step *= ((double)m.frames / h.smp->rate) / (kSliceBeats[b < 0 ? 0 : b >= kSliceBeatChoices ? kSliceBeatChoices - 1 : b] * 60.0 / bpm);
     }
     settleLoop(h);

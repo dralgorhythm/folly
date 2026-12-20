@@ -3,10 +3,12 @@
 #include <string.h>
 
 #include "app/MidiMap.h"
+#include "audio/Sounds.h"
 
 namespace audio {
 
 using namespace app;
+namespace snd = sounds;
 
 namespace {
 constexpr float kCathodeHeadroom = 2.0f;    // the synth parts about 8 dB under the drums, as in the mockup; a full chord meets the limiter
@@ -155,8 +157,8 @@ void Instrument::takeRequests() {
                 // three notes in the project key with the preset's patch on a copy of the part's pages; the part is not changed
                 endPreview();   // a preview still sounding is let go first
                 const int p = r.part;
-                if (p >= kSounds || pj_->parts[p].type != PT_CATHODE || !presetReady(r.a)) break;   // its file was read by presetLoad (main loop) before the request
-                Part copy = pj_->parts[p];
+                if (p >= kSounds || snd::sampler(*pj_, p) || !presetReady(r.a)) break;   // its file was read by presetLoad (main loop) before the request
+                snd::Table copy = snd::tables(*pj_)[p];
                 applyPresetIndex(copy.pages, r.a);
                 previewFx_ = pj_->fx;                       // the preset's effects too: what loading it will sound like
                 applyPresetFx(previewFx_, p, r.a);
@@ -291,12 +293,12 @@ void Instrument::syncParts() {
     // the degrade ladder is rebuilt when what it is made of changes; the governor keeps its level (held to the new ladder), so a
     // knob turned under load does not hand the CPU back all at once
     bool changed[kSounds], anyChanged = false;
-    pj_->ampHeld = fx_.ampHeld();   // which parts' amps run (the cost of an amp waiting for a slot is nothing)
-    const uint8_t heldMoved = pj_->ampHeld ^ seenHeld_;
-    seenHeld_ = pj_->ampHeld;
+    snd::setAmpHeld(*pj_, fx_.ampHeld());   // which parts' amps run (the cost of an amp waiting for a slot is nothing)
+    const uint8_t heldMoved = snd::ampHeld(*pj_) ^ seenHeld_;
+    seenHeld_ = snd::ampHeld(*pj_);
     const uint32_t moved = res_.recompose();   // the parts whose values moved since the last block (eff is now this block's)
     for (int i = 0; i < kSounds; ++i) {
-        const uint8_t amp = (uint8_t)pj_->fx.amp[i][0];
+        const uint8_t amp = (uint8_t)snd::ampModel(*pj_, i);
         changed[i] = amp != seenAmp_[i] || ((heldMoved >> i) & 1) || ((moved >> i) & 1);
         if (!changed[i]) continue;
         seenAmp_[i] = amp;
@@ -305,9 +307,9 @@ void Instrument::syncParts() {
     }
     const uint8_t fxMask = fxDesc(*pj_).fx;   // the shared effects in use
     bool ladderMoved = false;
-    if (anyChanged || fxMask != seenFx_ || pj_->partsIdle != seenIdle_) {
+    if (anyChanged || fxMask != seenFx_ || snd::idle(*pj_) != seenIdle_) {
         seenFx_ = fxMask;
-        seenIdle_ = pj_->partsIdle;
+        seenIdle_ = snd::idle(*pj_);
         uint32_t h = 2166136261u;
         auto mix = [&](uint32_t v) { h = (h ^ v) * 16777619u; };
         for (int i = 0; i < kSounds; ++i) {
@@ -320,7 +322,7 @@ void Instrument::syncParts() {
             mix(d.amp);
         }
         mix(fxMask);
-        mix(pj_->partsIdle);
+        mix(snd::idle(*pj_));
         if (h != ladderSig_) {
             ladderSig_ = h;
             buildLadder(*pj_, ladder_);
@@ -336,13 +338,15 @@ void Instrument::syncParts() {
     }
     const bool tablesMoved = tables_->bankGen != tablesSeen_;   // a bank came or went: each voice sets its waves again
     for (int i = 0; i < kSounds; ++i) {
-        const Part& part = pj_->parts[i];
+        const uint8_t kind = snd::kind(*pj_, i);
+        const int voices = snd::voices(*pj_, i);
+        const snd::Pages* pages = snd::synthPages(*pj_, i);
         // a part that changed instrument lets go of what the old one was playing (a CATHODE engine renders its tails out)
-        if (type_[i] != part.type) {
+        if (type_[i] != kind) {
             if (type_[i] == PT_CATHODE) for (int k = 0; k < kNotes; ++k) endCathode(i, k);
             if (type_[i] == PT_SAMPLER) sampler_[i].stopAll();
             if (previewPart_ == i) endPreview();
-            type_[i] = part.type;
+            type_[i] = kind;
         }
         const int capBefore = cap_[i];
         const bool redo = changed[i] || ladderMoved;
@@ -350,17 +354,17 @@ void Instrument::syncParts() {
             actions_[i] = actionsAt(ladder_.steps, ladder_.count, level_, i);
             cap_[i] = cost::degraded(desc_[i], i, ladder_.steps, ladder_.count, level_).voices;
         }
-        if (part.type == PT_CATHODE) {
+        if (kind == PT_CATHODE) {
             // the engine's voice pool is the part's VOICES: release tails then share the same voices (the CPU budget counts them), and
             // the engine steals with its fade when they run out. A change resets the engine (the MIXER's VOICES knob: a rare move).
-            if (engineVoices_[i] != part.voices) {
-                engineVoices_[i] = part.voices;
+            if (engineVoices_[i] != voices) {
+                engineVoices_[i] = (uint8_t)voices;
 #if DBOY_OLD_ENGINE
-                cathode_[i].engine().setVoiceCount(part.voices);
+                cathode_[i].engine().setVoiceCount(voices);
 #endif
 #if DBOY_LEAN
                 leanPart_[i].panic();   // as the engine's reset above: every voice let go (the notes were cleared, nothing would release them)
-                leanPart_[i].setVoices(part.voices > CathodePart::kVoices ? CathodePart::kVoices : part.voices);
+                leanPart_[i].setVoices(voices > CathodePart::kVoices ? CathodePart::kVoices : voices);
 #endif
                 for (int k = 0; k < kNotes; ++k) notes_[i][k].used = false;   // the reset let every voice go
                 if (previewPart_ == i) { for (PreviewNote& pn : preview_) pn.state = 2; previewPart_ = -1; }
@@ -387,7 +391,7 @@ void Instrument::syncParts() {
                 endCathode(i, oldest);
             }
             if (cap_[i] < capBefore) {   // a released voice keeps costing until its release has faded: judge the new level after that
-                const float rel = (float)envMs(part.pages[PG_AMP][3]) / 1000.0f;
+                const float rel = (float)envMs(pages[PG_AMP][3]) / 1000.0f;
                 governor_.holdFor((int)(rel * sr_ / 32.0f) + 1);
             }
         }
@@ -397,7 +401,7 @@ void Instrument::syncParts() {
 #if DBOY_LEAN
         if (tablesMoved) leanPart_[i].rebind(*tables_);   // (a part that became a sampler may still be ringing out on a bank)
 #endif
-        partGain_[i] = part.level / 127.0f * (part.pages[PG_GLOB][0] / 127.0f);
+        partGain_[i] = snd::level01(*pj_, i) * (pages[PG_GLOB][0] / 127.0f);
     }
     tablesSeen_ = tables_->bankGen;
 }
@@ -407,7 +411,7 @@ void Instrument::syncParts() {
 
 int Instrument::sendOn(const NoteStart& n) {
     if (!midiOut_ || n.lane >= kLanes) return 0;
-    const int ch = pj_->midi[n.lane].ch;
+    const int ch = snd::midiCh(*pj_, n.lane);
     if (!ch) return 0;
     for (int s = 0; s < kMidiSent; ++s) {
         if (sent_[s].used) continue;
@@ -452,10 +456,10 @@ void Instrument::midiNoteOn(int ch, int note, int vel) {
     // what plays it: a lane on that channel, or (a channel no lane uses) the synth part on screen
     MidiRoute r;
     int part, pitch;
-    const Lane* lane = nullptr;
+    const snd::Pages* smp = nullptr;   // a lane's: what a sampler sound's hits are made from
     if (routeIn(*pj_, tp_->pat, ch, note, r)) {
-        lane = &pj_->patterns[tp_->pat].lanes[r.lane];
-        part = lane->part;
+        smp = snd::samplerPages(*pj_, tp_->pat, r.lane);
+        part = snd::ofLane(*pj_, tp_->pat, r.lane);
         pitch = r.pitch;
     } else if (lanesOnChannel(*pj_, ch) == 0) {
         part = livePart_;
@@ -470,15 +474,15 @@ void Instrument::midiNoteOn(int ch, int note, int vel) {
     for (int k = 0; k < 32 && h < 0; ++k) if (held_[k].sustained) { releaseHeld(held_[k]); h = k; }   // (a pedal must not stop the keys)
     if (h < 0) return;
     MidiHeld& m = held_[h];
-    if (pj_->parts[part].type == PT_SAMPLER) {
-        if (!lane) return;   // a sampler part is played through its lanes
+    if (snd::sampler(*pj_, part)) {
+        if (!smp) return;   // a sampler part is played through its lanes
         SampleHit hit;
-        const SliceMap* sm = lane->smpParam(PG_SLC, SLC_MODE) != SLICE_OFF ? findSlices(*pj_, lane->sample()) : nullptr;
+        const SliceMap* sm = snd::smp(smp, PG_SLC, SLC_MODE) != SLICE_OFF ? findSlices(*pj_, snd::smp(smp, PG_SMP, 0)) : nullptr;
         // a sliced lane: the keys play the slices (the note the lane sits on is the first), not the sample at other pitches
-        if (!makeHit(*lane, nullptr, 0, sm ? 0 : pitch, (float)vel, pj_->parts[part].level / 127.0f, *lib_, sr_, hit)) return;
+        if (!makeHit(smp, nullptr, 0, sm ? 0 : pitch, (float)vel, snd::level01(*pj_, part), *lib_, sr_, hit)) return;
         if (sm) {
             const int k = ((pitch % sm->count) + sm->count) % sm->count;
-            if ((sm->s[k].flags & SLICE_MUTED) || !applySlice(hit, *lane, *sm, k, false, pj_->bpm, r.lane)) return;
+            if ((sm->s[k].flags & SLICE_MUTED) || !applySlice(hit, smp, *sm, k, false, pj_->bpm, r.lane)) return;
         } else {
             applyLoopFit(hit, *pj_, (int)(hit.smp - lib_->items));
         }
@@ -568,7 +572,7 @@ void Instrument::clockReset() {
 }
 
 void Instrument::runClock() {
-    const int16_t asked = pj_->parts[0].pages[PG_GLOB][4];
+    const int16_t asked = snd::clockSource(*pj_);
     const int source = rendering_ || !clockIn_ ? 0 : asked == 1 || asked == 2 ? asked : 0;   // (a page with nothing to follow plays by itself)
     if (source != lastSource_) {
         lastSource_ = source;
@@ -654,7 +658,7 @@ void Instrument::takeMidi() {
         auto forParts = [&](auto fn) {
             bool any = false;
             for (int i = 0; i < kLanes; ++i)
-                if (pj_->midi[i].ch == ch) { fn(pj_->patterns[tp_->pat].lanes[i].part); any = true; }
+                if (snd::midiCh(*pj_, i) == ch) { fn(snd::ofLane(*pj_, tp_->pat, i)); any = true; }
             if (!any) fn(livePart_);
         };
         switch (e.type) {
@@ -812,12 +816,12 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
     const int sent = rendering_ ? 0 : sendOn(ns);
     const int32_t sentBits = (int32_t)sent << kSentShift;
     // the part changed type between the step being read and now (a strum, an arp): its pitch means something else, so it does not sound
-    if ((pj_->parts[p].type == PT_SAMPLER) != (ns.sampler != 0)) return sent ? (sentBits | kNoInternal) : -1;
-    if (pj_->parts[p].type == PT_SAMPLER) {
-        const Lane& ln = pj_->patterns[ns.pattern].lanes[ns.lane];
+    if (snd::sampler(*pj_, p) != (ns.sampler != 0)) return sent ? (sentBits | kNoInternal) : -1;
+    if (snd::sampler(*pj_, p)) {
+        const snd::Pages* ln = snd::samplerPages(*pj_, ns.pattern, ns.lane);
         SampleHit hit;
         int32_t h = -1;
-        bool played = makeHit(ln, ns.locks, ns.nLocks, ns.pitch, ns.vel01 * 127.0f, pj_->parts[p].level / 127.0f, *lib_, sr_, hit);
+        bool played = makeHit(ln, ns.locks, ns.nLocks, ns.pitch, ns.vel01 * 127.0f, snd::level01(*pj_, p), *lib_, sr_, hit);
         if (played && ns.slice >= 0) {   // (the table may have changed since the note was queued: then nothing, not the whole sample)
             const SliceMap* sm = findSlices(*pj_, (int)(hit.smp - lib_->items));
             played = sm && applySlice(hit, ln, *sm, ns.slice, ns.sliceRev != 0, pj_->bpm, ns.lane);
@@ -878,7 +882,7 @@ void Instrument::startCathode(const Ev& e) {
         endCathode(p, oldest);
     }
     float vel = e.vel;
-    if (n.preview) vel *= pj_->parts[p].pages[PG_GLOB][5] / 100.0f;   // GLOBAL PREVIEW: the preview's level (100 = as played)
+    if (n.preview) vel *= snd::synthPages(*pj_, p)[PG_GLOB][5] / 100.0f;   // GLOBAL PREVIEW: the preview's level (100 = as played)
 #if DBOY_LEAN
     if (lean_) {   // the lean voice: the note carries its own sound (p-locks, a preview's preset, or the part's)
         const Patch* pp = &base_[p];
@@ -1126,7 +1130,7 @@ void Instrument::render(float* left, float* right, int frames) {
             const int n = frames - off < 64 ? frames - off : 64;
             for (int i = 0; i < n; ++i) tl[i] = tr[i] = 0.0f;
             sampler_[p].render(tl, tr, n);
-            const float g = useFx_ ? 1.0f : pj_->parts[p].pages[PG_GLOB][0] / 127.0f;   // the part's LEVEL is in the hit already
+            const float g = useFx_ ? 1.0f : snd::synthPages(*pj_, p)[PG_GLOB][0] / 127.0f;   // the part's LEVEL is in the hit already
             float* ol = outL_[p] + off;
             float* orr = outR_[p] + off;
             for (int i = 0; i < n; ++i) { ol[i] += tl[i] * g; orr[i] += tr[i] * g; }
@@ -1136,7 +1140,7 @@ void Instrument::render(float* left, float* right, int frames) {
     const uint32_t cFx = cyclesFn_ ? cyclesFn_() : 0;
     if (useFx) {
         float gain[app::kSounds];
-        for (int p = 0; p < app::kSounds; ++p) gain[p] = type_[p] == PT_SAMPLER ? pj_->parts[p].pages[PG_GLOB][0] / 127.0f : partGain_[p];
+        for (int p = 0; p < app::kSounds; ++p) gain[p] = type_[p] == PT_SAMPLER ? snd::synthPages(*pj_, p)[PG_GLOB][0] / 127.0f : partGain_[p];
         fx_.process(outL_, outR_, gain, sounding_, left, right, frames);
     }
     if (cyclesFn_) sec_.fx += (uint32_t)(cyclesFn_() - cFx);
