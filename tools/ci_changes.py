@@ -35,7 +35,7 @@ CI = [".github/workflows/ci.yml", "tools/ci_changes.py"]
 
 # What each costly tier builds or reads. "!" drops a path under an earlier entry.
 TIERS = {
-    "arm": ["firmware", "docs/LEDGER.md", "tools/mem_ratchet.py", "tools/mem_owners.py", "tools/qemu_kernels.py", "tools/slice_report.py", "tests/qemu"],
+    "arm": ["firmware", "docs/LEDGER.md", "tools/mem_ratchet.py", "tools/mem_owners.py", "tools/qemu_kernels.py", "tools/itcm_cover.py", "tools/gen_itcm.py", "tools/slice_report.py", "tests/qemu"],
     "wasm": ["web", "firmware/src", "!firmware/src/board", "!firmware/src/codec",
              "!firmware/src/main.cpp", "!firmware/src/board.cpp", "firmware/dsp",
              "tests/CMakeLists.txt", "tests/app", "tests/midi", "tests/play", "content", "tools/prs.py"],

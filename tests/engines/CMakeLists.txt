@@ -18,7 +18,7 @@ get_filename_component(DBOY_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
 set(ENG ${DBOY_ROOT}/firmware/src/engines)
 file(GLOB ENGINE_SRCS CONFIGURE_DEPENDS "${ENG}/*.cpp")
 
-foreach(_e drum metal fm modal)
+foreach(_e drum metal fm modal cathode string)
     add_executable(${_e}_test test_${_e}.cpp ${ENGINE_SRCS})
     target_include_directories(${_e}_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${DBOY_ROOT}/firmware/src ${DBOY_ROOT}/firmware/dsp/include)
     target_compile_options(${_e}_test PRIVATE -Wall -Wextra -Wno-unused-parameter)

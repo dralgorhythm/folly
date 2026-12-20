@@ -42,7 +42,7 @@ constexpr bool unitIsFx(UnitId u) { return paramUnit(u) && paramUnit(u)->fx; }
 struct ParamRow {
     ParamId id;
     uint8_t page;       // PageId, or FxView for an FX unit: where the knob is today, free to move
-    uint8_t slot;       // the knob on that page, 0..7
+    uint8_t slot;       // the knob on that page, 0..7 (an FX unit: the value's index in its view, 8 and up holding no knob there yet)
     const char* name;   // its identity name, one token, frozen with the id (made from the page and label at the start; a relabel leaves it)
 };
 
@@ -223,6 +223,11 @@ inline constexpr ParamRow kParamRows[] = {
     R(unit::FxSend, 0, FX_SENDS, 0, "SENDS.DELAY"),
     R(unit::FxSend, 1, FX_SENDS, 1, "SENDS.REVERB"),
     R(unit::FxSend, 2, FX_SENDS, 2, "SENDS.CHORUS"),
+    // X10: each slot's model and its CHARACTER, values 8 and 9 of the effect (no knob on today's eight-knob view: app/FxParams.h)
+    R(unit::FxDelay, 8, FX_DELAY, kFxModel, "DELAY.MODEL"),
+    R(unit::FxDelay, 9, FX_DELAY, kFxCharacter, "DELAY.CHARACTER"),
+    R(unit::FxReverb, 8, FX_REVERB, kFxModel, "REVERB.MODEL"),
+    R(unit::FxReverb, 9, FX_REVERB, kFxCharacter, "REVERB.CHARACTER"),
 };
 #undef R
 constexpr int kParamRowCount = (int)(sizeof(kParamRows) / sizeof(kParamRows[0]));
@@ -241,7 +246,7 @@ constexpr bool paramRowsUnique() {
 constexpr bool paramRowsInRange() {
     for (int i = 0; i < kParamRowCount; ++i) {
         const ParamRow& r = kParamRows[i];
-        if (!paramUnit(r.id.unit) || r.slot >= kParamsPerPage) return false;
+        if (!paramUnit(r.id.unit) || r.slot >= (unitIsFx(r.id.unit) ? kFxValues : kParamsPerPage)) return false;
         if (unitIsFx(r.id.unit) ? r.page >= FX_VIEWS : r.page >= PG_COUNT) return false;
         if (!r.name || !r.name[0]) return false;
         for (const char* c = r.name; *c; ++c) if (*c == ' ' || *c == '\t') return false;   // one token in the committed list
@@ -272,6 +277,9 @@ inline int paramKey(const ParamRow& r) {
     if (r.page == FX_AMP) return lockKey(PG_FXAMP, r.slot);
     return -1;
 }
+
+// A setup parameter (design 12.1a): set on its face and stored with the project, never under TEMP, a card or a lock. An effect's MODEL.
+constexpr bool paramIsSetup(ParamId id) { return (id.unit == unit::FxDelay || id.unit == unit::FxReverb) && id.index == kFxModel; }
 
 // ---- lookup (off the audio path: linear)
 const ParamRow* findParam(ParamId id);                     // null: this build has no such parameter
