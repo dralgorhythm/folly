@@ -417,6 +417,10 @@ add_test(NAME fx_render_tape COMMAND fx_cost --check 2)
 add_test(NAME fx_render_lores COMMAND fx_cost --check 3)
 add_test(NAME fx_render_reverse COMMAND fx_cost --check 4)
 add_test(NAME fx_render_pitch COMMAND fx_cost --check 5)
+add_executable(fx_pitch fx/fx_pitch.cpp ../firmware/src/fx/FxDelay.cpp)   # PITCH: repeats on the grid, one tap at INTERVAL 0
+target_include_directories(fx_pitch PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(fx_pitch PRIVATE -fsingle-precision-constant)
+add_test(NAME fx_pitch COMMAND fx_pitch)
 add_executable(fx_models fx/fx_models.cpp)   # the model registries against tests/core/ids
 target_include_directories(fx_models PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src "${FORK_DSP}/include")
 target_compile_definitions(fx_models PRIVATE DBOY_IDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/core/ids")
