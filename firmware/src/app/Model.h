@@ -501,6 +501,7 @@ void makeDefaultProject(Project& pj);
 void makeNewProject(Project& pj);
 void makeDemoV0(Project& pj);
 void makeStressProject(Project& pj);
+void makeExactScene(Project& pj);   // the flip's proof (tests/audio exact-v10): renders bit-identically through the converter
 
 }  // namespace app
 

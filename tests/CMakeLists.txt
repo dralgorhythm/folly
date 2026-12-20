@@ -347,9 +347,12 @@ target_compile_options(preset_accept PRIVATE -Wall -Wextra -Wno-unused-parameter
 #                    (tests/audio/golden/fw).
 # Only these targets get -ffp-contract=off: the screen goldens and the fastmath limits assume FMA contraction. DBOY_UPDATE_GOLDEN=1 rewrites
 # the goldens (and needs a line in docs/CHANGE_MANIFEST.md).
-set(AUDIO_GOLDEN_SRCS audio/test_audio_golden.cpp ../firmware/src/lean/LeanPart.cpp
+# The engine registry and its rows (and what they draw with): the factory builders hand the model engines::paramsOf (X04's flip)
+file(GLOB _engine_srcs CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/core/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/engines/*.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/gfx/Canvas.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/gfx/fonts/Fonts.cpp)
+set(AUDIO_GOLDEN_SRCS audio/test_audio_golden.cpp ${_engine_srcs} ../firmware/src/lean/LeanPart.cpp
     ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp
-    ../firmware/src/app/Sequencer.cpp ../firmware/src/app/MidiExport.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp
+    ../firmware/src/app/Sequencer.cpp ../firmware/src/app/MidiExport.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp
     ../firmware/src/audio/PatchMap.cpp ../firmware/src/audio/WaveStore.cpp ../firmware/src/audio/Sampler.cpp ../firmware/src/audio/Instrument.cpp
     ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp)
 add_library(fw_dsp_exact STATIC ${FW_DSP_SRCS} ${FW_DSP_PLAITS})
@@ -370,8 +373,6 @@ target_link_libraries(audio_golden_fw_test PRIVATE fw_dsp)
 # The exact tier for engines and COLOUR (tests/engines/exact_engines.cpp, audit A1-F2): the engine sources built again with -ffp-contract=off
 # and -O2 whatever the build type, hashed bit for bit (tests/engines/golden/exact.txt). Host x86-64 and one g++/glibc only, as audio_golden;
 # the toleranced WAV goldens (engines_test_drum) stay the cross-target gate.
-file(GLOB _engine_srcs CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/core/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/engines/*.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/gfx/Canvas.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/gfx/fonts/Fonts.cpp)
 add_executable(engine_exact_test engines/exact_engines.cpp ${_engine_srcs})
 target_include_directories(engine_exact_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engines ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(engine_exact_test PRIVATE -O2 -ffp-contract=off -Wall -Wextra -Wno-unused-parameter)

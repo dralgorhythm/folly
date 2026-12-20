@@ -523,5 +523,6 @@ void makeDefaultProject(Project& pj) { throughLegacy(pj, [](legacy::Project& o) 
 void makeNewProject(Project& pj) { throughLegacy(pj, [](legacy::Project& o) { legacy::makeNewProject(o); }); }
 void makeDemoV0(Project& pj) { throughLegacy(pj, [](legacy::Project& o) { legacy::makeDemoV0(o); }); }
 void makeStressProject(Project& pj) { throughLegacy(pj, [](legacy::Project& o) { legacy::makeStressProject(o); }); }
+void makeExactScene(Project& pj) { throughLegacy(pj, [](legacy::Project& o) { legacy::makeExactScene(o); }); }
 
 }  // namespace app
