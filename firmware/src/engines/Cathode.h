@@ -10,8 +10,7 @@
 namespace engines {
 namespace cathode {
 
-constexpr int kPageKnobs = 8;
-constexpr int kParams = 9 * kPageKnobs;   // OSC 1, OSC 2, SUB, FILTER 1, FILTER 2, GRIT, AMP ENV, MOD, GLOBAL
+constexpr int kParams = 9 * cap::kPageKnobs;   // OSC 1, OSC 2, SUB, FILTER 1, FILTER 2, GRIT, AMP ENV, MOD, GLOBAL
 extern const ParamDef kParamDefs[kParams];
 extern const PageDef kPages[];
 extern const uint8_t kPageCount;

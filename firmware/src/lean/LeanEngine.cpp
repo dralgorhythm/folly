@@ -34,6 +34,8 @@ struct Patch {
 static_assert(sizeof(Patch) <= (size_t)cap::kPatchBytes, "CATHODE patch over the cap");
 static_assert(sizeof(LaneState) <= 64, "CATHODE lane state: a few words of the lane's arena");
 
+constexpr int kOscs = 2;   // the lean voice's oscillators (Params::bank[])
+
 cost::Filter filterOf(uint8_t model) {   // the lean model's cost family (cost::leanFilterExtra charges by family only)
     switch (model) {
         case lean::M_BP: return cost::Filter::BandPass;
@@ -53,7 +55,7 @@ cost::VoiceDesc descOf(const lean::Params& P) {
     cost::VoiceDesc d;
     d.slot[0].audible = P.level[0] > 0.0f;
     d.slot[1].audible = P.level[1] > 0.0f;
-    for (int s = 0; s < 2; ++s) if (P.bank[s] >= 0) d.slot[s].kind = cost::Osc::Wavetable;
+    for (int s = 0; s < kOscs; ++s) if (P.bank[s] >= 0) d.slot[s].kind = cost::Osc::Wavetable;
     d.slot[0].unison = (uint8_t)(P.uniDetune > 0.0f ? P.unison : 1);
     d.slot[1].unison = 1;
     d.f1 = filterOf(P.model);
