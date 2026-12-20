@@ -18,7 +18,8 @@ WAV/stems/MIDI export. Independent project; not made or supported by Randomwaves
 - **I/O, the hardware reality:** data reaches the device by exactly two paths: the **SD card**
   (offline: carried to a computer by hand) and **MIDI in/out** (the jacks, USART1/USART6; a
   computer needs a MIDI interface). **USB-C is power only**: no data, no flashing, no debug.
-  Audio out, line in, keys, encoders, screen. SWD (J3) is a development probe, not a user path.
+  Everything else is signal or controls: audio out, line in, sync out (PA11/PA12, a clock
+  pulse), keys, encoders, screen. SWD (J3) is a development probe, not a user path.
   Canonical: `docs/HARDWARE_AUDIT.md` (Misc row), `docs/BOARD_TESTING.md`.
 - **Layout:** `firmware/src` (app / audio / dsp / gfx / fx / storage / board),
   `web/` (WASM shell + browser tests), `tests/` (host suites + golden gate),
