@@ -238,7 +238,7 @@ static void drawCell(Canvas& cv, const Cell& c, int i, uint32_t acc, bool active
 static void drawFrame(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const bool locking = ui.lockOpen();
     const TransportView& tp = f.tp;
-    for (int i = 0; i < 8; ++i) drawCell(cv, f.cells[i], i, acc, f.active == i);
+    for (int i = 0; i < (int)(sizeof(f.cells) / sizeof(f.cells[0])); ++i) drawCell(cv, f.cells[i], i, acc, f.active == i);
     // top left: the page (the panel map's name) and its faces, the one on screen a disc (the arrows move them: design 11.2); a lock says where
     Str<24> tag;
     const Place pl = ui.place();
