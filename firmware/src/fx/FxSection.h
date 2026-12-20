@@ -45,6 +45,7 @@ class FxSection {
     float duckLevel() const { return duck_.level(); }
     // PUNCH on the whole mix, after the returns and before COMP (fx/FxPunch.h): amount -1000..1000, 0 off; reso 0..1000
     void setPunch(int amount, int reso) { punch_.set(amount, reso); }
+    void setPunchModel(int model) { punch_.setModel(model); }   // FxPunch::Model (setup)
     bool punchRunning() const { return punch_.running(); }
     // The slots' models (fx/FxModels.h) and CHARACTER, control rate, straight to the engines: the browser's A/B, the debug hook and tests. The
     // project's own MODEL and CHARACTER (FxSettings values 8 and 9, X10) arrive through apply(), which sets them only when they move.

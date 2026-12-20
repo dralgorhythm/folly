@@ -1,0 +1,26 @@
+#ifndef __APP_ROLES_VIEWSOURCE_H
+#define __APP_ROLES_VIEWSOURCE_H
+
+#include <stdint.h>
+
+#include "worlds/WorldHost.h"
+
+namespace app {
+
+namespace v10 { struct WorldSetup; }   // app/Model.h (the model's namespace until the flip's namespace goes)
+
+// What a C4 view (views/View.h) may copy in its frame step: the whole of what views/ sees of the app. A view never includes app/Ui.h; a new
+// view that needs more adds a narrow read here, so "a pure drawing of a copy" cannot erode from the frame side. Main loop only.
+class ViewSource {
+   public:
+    virtual ~ViewSource() {}
+    // The world slot on show (A or B), copied whole under an AudioHold, its cycle settled after the hold. `channel`: the selected lane's
+    // channel on that slot, or worlds::kNoChannel when the lane does not tap it. False: this build has no world view.
+    virtual bool worldView(worlds::SlotView& out, int& slot, uint8_t& channel) const = 0;
+    // The Ground on show's setup for a slot (0..cap::kWorldSlots-1): what PLAY starts there.
+    virtual const v10::WorldSetup& worldSetup(int slot) const = 0;
+};
+
+}  // namespace app
+
+#endif

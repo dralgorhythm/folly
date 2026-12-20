@@ -9,6 +9,7 @@
 #include "app/Temp.h"
 #include "app/UiFrameState.h"
 #include "app/modes/ModeController.h"
+#include "app/roles/ViewSource.h"
 #include "app/modes/BrowseMode.h"
 #include "app/modes/FxMode.h"
 #include "app/modes/MixerMode.h"
@@ -31,7 +32,7 @@
 // whole-panel operations a controller asks for (setMode, goBack, loadSlot, ...). The controllers are no longer friends (GitHub issue #33).
 namespace app {
 
-class Ui : public Panel {
+class Ui : public Panel, public ViewSource {
    public:
     Ui(Project& pj, Transport& tp, const SampleLib& lib, Services& sv)
         : Panel(pj, tp, lib, sv),
@@ -55,8 +56,9 @@ class Ui : public Panel {
 
     // ---- what the screen and the LEDs read
     void cells(Cell out[8]) const;
-    // The WORLD page's copy of the world slot on show (views/WorldView.cpp), taken whole under an AudioHold. False: no world view (the role has none).
-    bool worldView(worlds::SlotView& out, int& slot, uint8_t& channel) const;
+    // What the C4 views copy (app/roles/ViewSource.h)
+    bool worldView(worlds::SlotView& out, int& slot, uint8_t& channel) const override;
+    const WorldSetup& worldSetup(int slot) const override;
     void frame(UiFrameState& f) const;   // the snapshot a frame is drawn from (after settle(); app/UiFrameState.h)
     // Where its value sits between its limits, 0..1, or below 0 if it has none. For a panel whose knobs have stops (the web version). `stop`: how far apart its values are on that
     // travel, 0 when they are too close to matter, so a drag between two values of a short list can go to the nearer one.

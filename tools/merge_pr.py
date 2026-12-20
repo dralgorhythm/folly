@@ -7,8 +7,11 @@
 The PR gate is a smoke check (ci.yml: T0-T3, about 5 minutes). It tested the PR against main as it was at the PR's last push;
 if main moved since, the PR still merges unless GitHub reports a conflict. Main then runs every tier whose inputs have not passed
 yet, once per batch of merges, and a red main reverts the PR that broke it (tools/main_red.py). So the only refusals are: a check
-not green, a conflict, or a red main: from a failed main run until a later main run finishes green, so a revert or a fix shows
+not green, a conflict, a hot file held by the head of its queue, or a red main: from a failed main run until a later main run finishes green, so a revert or a fix shows
 green before anything else lands.
+Right of way (AGENTS.md, hot files): an open PR labelled `right-of-way` is the head of a hot-file queue; the integrator sets
+and clears the label. Any other PR sharing a file with it waits until it lands, CHANGE_MANIFEST.md included: GitHub ignores
+`merge=union`, so a new line there still marks the head as conflicted.
 Needs `gh` signed in.
 """
 import json, subprocess, sys, time
@@ -19,6 +22,33 @@ GREEN = ("success", "skipped", "neutral")
 
 def api(*args):
     return json.loads(subprocess.run(["gh", "api", *args], check=True, capture_output=True, text=True).stdout or "{}")
+
+
+HOLD_LABEL = "right-of-way"
+
+
+def files(n):
+    out, page = set(), 1
+    while True:
+        got = api(f"repos/{REPO}/pulls/{n}/files?per_page=100&page={page}")
+        out |= {f["filename"] for f in got}
+        if len(got) < 100:
+            return out
+        page += 1
+
+
+def held_by(n):
+    """The first open right-of-way PR (not n) that shares a file with n, and the shared files; else None."""
+    heads = [p for p in api(f"repos/{REPO}/issues?state=open&labels={HOLD_LABEL}&per_page=20") if "pull_request" in p]
+    mine = None
+    for h in heads:
+        if str(h["number"]) == str(n):
+            continue
+        mine = files(n) if mine is None else mine
+        shared = sorted(mine & files(h["number"]))
+        if shared:
+            return h, shared
+    return None
 
 
 def main_red():
@@ -62,6 +92,11 @@ def main(argv):
         sys.exit(f"#{n}: CANCELLED, not red, on {head[:7]}: {', '.join(n_ for n_, _ in bad)}: a newer push superseded the run, or rerun "
                  f"just those jobs (gh api -X POST repos/{REPO}/actions/runs/RUN/rerun-failed-jobs). No merge of "
                  f"{base} needed.")
+    hold = held_by(n)
+    if hold:
+        h, shared = hold
+        sys.exit(f"#{n} holds: #{h['number']} ({h['title'][:60]}) has right of way on {', '.join(shared[:4])}"
+                 f"{' and more' if len(shared) > 4 else ''}. Merge after it lands: merge {base} in, then retry (AGENTS.md, hot files).")
     main_head = api(f"repos/{REPO}/git/ref/heads/{base}")["object"]["sha"]
     red = main_red() if base == "main" else None
     if red and not fix:
