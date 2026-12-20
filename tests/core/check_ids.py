@@ -5,7 +5,8 @@
   - enums that files and scripts store by value (app::Key, core::InputKind, core::Origin, core::ProbeKind, core::Why): main's list is a prefix
   - tests/core/ids/*.ids, one `<key> <name>` line per id: main's lines are a prefix; keys unique
 Run from anywhere: check_ids.py <repo root>. `--self-test` runs the rules on built-in cases.
-"Main" is the base branch (base_branch(): the PR's base, so v10 PRs are held to v10); on CI (GITHUB_ACTIONS) it is fetched, and a missing base fails. Locally origin/main is used if present, else the check is skipped."""
+"Main" is the base branch (base_branch(): the PR's base, so v10 PRs are held to v10); on CI (GITHUB_ACTIONS) it is fetched, and a missing base fails; a push to main is held to github.event.before (pushed_before()), a fixed base. Locally origin/main is used if present, else the check is skipped."""
+import json
 import os, re, subprocess, sys
 
 UNITS = "firmware/src/core/Id.h"
@@ -81,13 +82,28 @@ def base_branch():
     return os.environ.get("GITHUB_BASE_REF") or os.environ.get("GITHUB_REF_NAME") or "main"
 
 
+def pushed_before():
+    """On a push event, the commit the branch pointed at before the push (github.event.before); None for PRs and new branches."""
+    if os.environ.get("GITHUB_EVENT_NAME") != "push":
+        return None
+    try:
+        with open(os.environ.get("GITHUB_EVENT_PATH", "")) as f:
+            before = json.load(f).get("before") or ""
+    except (OSError, ValueError):
+        return None
+    return before if before.strip("0") else None
+
+
 def git_main(root):
     branch = base_branch()
     def ok(ref):
         return subprocess.run(["git", "-C", root, "rev-parse", "--verify", "-q", ref + "^{commit}"],
                               capture_output=True).returncode == 0
     if os.environ.get("GITHUB_ACTIONS"):
-        subprocess.run(["git", "-C", root, "fetch", "-q", "--no-tags", "--depth=1", "origin", branch], capture_output=True)
+        before = pushed_before()
+        # A push to main is held to its own parent (the tip before the push), never the moving branch: a later merge's new
+        # ids would read as "removed" in the earlier commit's run (d5cd663 vs N07). Pull requests keep the base branch.
+        subprocess.run(["git", "-C", root, "fetch", "-q", "--no-tags", "--depth=1", "origin", before or branch], capture_output=True)
         if ok("FETCH_HEAD"):
             return "FETCH_HEAD"
         return None
