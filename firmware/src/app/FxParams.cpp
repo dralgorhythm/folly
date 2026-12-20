@@ -32,7 +32,7 @@ static const FxParamDef kComp[kFxParams] = {
 static const FxParamDef kAmp[kFxParams] = {
     LST("MODEL", kAmpModel, 0), LIN("DRIVE", Pct, 0, 100, 40), LIN("BASS", Db, -12, 12, 0), LIN("MID", Db, -12, 12, 0),
     LIN("TREBLE", Db, -12, 12, 0), LIN("PRESENCE", Pct, 0, 100, 40), LST("CAB", kCab, 2), LIN("LEVEL", Db, -24, 6, 0)};
-// MODEL and CHARACTER (values 8 and 9 of DELAY and REVERB): the model list is the registry's names; CHARACTER's default here is model 0's
+// MODEL and CHARACTER (values 8 and 9 of DELAY and REVERB): the model list is the registry's names; CHARACTER's default is the default model's
 template <int N>
 struct ModelNames {
     const char* v[N];
@@ -45,12 +45,13 @@ constexpr ModelNames<N> namesOf(const fx::ModelDef (&rows)[N]) {
 }
 static constexpr auto kDelayNames = namesOf(fx::kDelayModels);
 static constexpr auto kReverbNames = namesOf(fx::kReverbModels);
+static constexpr int kReverbDefault = fx::kReverbDefaultModel;   // PLATE
 static const FxParamDef kDelayModel[2] = {   // count-ok: MODEL, CHARACTER
     {"MODEL", FxUnit::List, false, 0, 0, 0, kDelayNames.v, (int8_t)fx::kDelayModelCount},
     LIN("CHARACTER", Pct, 0, 100, 100.0 * fx::kDelayModels[0].characterDef)};
 static const FxParamDef kReverbModel[2] = {   // count-ok: MODEL, CHARACTER
-    {"MODEL", FxUnit::List, false, 0, 0, 0, kReverbNames.v, (int8_t)fx::kReverbModelCount},
-    LIN("CHARACTER", Pct, 0, 100, 100.0 * fx::kReverbModels[0].characterDef)};
+    {"MODEL", FxUnit::List, false, 0, 0, kReverbDefault, kReverbNames.v, (int8_t)fx::kReverbModelCount},
+    LIN("CHARACTER", Pct, 0, 100, 100.0 * fx::kReverbModels[kReverbDefault].characterDef)};
 static const FxParamDef kSend[3] = {LIN("DELAY", Pct, 0, 100, 0), LIN("REVERB", Pct, 0, 100, 0), LIN("CHORUS", Pct, 0, 100, 0)};
 
 const char* fxViewName(int view) {
