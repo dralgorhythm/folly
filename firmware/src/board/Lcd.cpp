@@ -2,7 +2,6 @@
 
 #include <string.h>
 
-#include "gfx/BootImage.h"
 
 #ifndef DBOY_LCD_FAKE_BUS
 #include "main.h"
@@ -139,21 +138,6 @@ void Lcd::sleep(bool off) {
     if (off) return;
     frame_ = nullptr;   // a frame in progress is given up: the next start() sends all of its successor
     first_ = true;   // the panel kept its memory, but every tile is sent again so nothing stale can show
-}
-
-void Lcd::showBootImage() {
-    const uint32_t t0 = ticks();
-    frame_ = nullptr;   // (a frame in progress is given up; first_ sends all of the next)
-    gfx::BootImage img;
-    for (int s = 0; s < kStrips; ++s) {
-        img.rows(gStrip, kStripRows);
-        for (int tx = 0; tx < kTilesX; ++tx) {
-            window(tx * kTileW, s * kStripRows, tx * kTileW + kTileW - 1, s * kStripRows + kStripRows - 1);
-            sendTile(gStrip, tx, kStripRows);
-        }
-    }
-    first_ = true;   // the tile hashes do not know this picture: the next present() sends every tile
-    lastPresentUs = ticksToUs(ticks() - t0);
 }
 
 void Lcd::start(const gfx::Canvas& frame) {
