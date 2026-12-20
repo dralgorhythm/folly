@@ -8,6 +8,7 @@
 #include "app/Params.h"
 #include "app/Theory.h"
 #include "core/Capacity.h"
+#include "core/Id.h"
 #include "cost/LeanCostTable.h"
 
 // Everything that makes a project: the mockup's S.patterns, S.parts and S.songs as plain data. Every field holds a valid value at all
@@ -15,13 +16,13 @@
 // copied, saved and undone with memcpy.
 namespace app {
 
-constexpr int kLanes = 10;
+constexpr int kLanes = cap::kLanes;
 constexpr int kMaxSteps = 32;
 constexpr int kPatterns = 16;
 constexpr int kParts = 7;      // A to G. C is the sampler a new project plays its drums on; the others are synths
 constexpr int kSongs = 8;
 constexpr int kSongRows = 64;
-constexpr int kLocksPerStep = 8;
+constexpr int kLocksPerStep = cap::kLocksPerStep;
 constexpr int kTrackerRows = 16;   // a page of the tracker
 
 // The limits of the project's numbers: one home for each, read by the knobs (app/Bindings.cpp), the file check (ProjectFile.cpp sanitize) and the
@@ -34,6 +35,8 @@ constexpr Range kNote{-24, 24};                      // a step's note against th
 constexpr Range kVel{1, 127}, kGate{1, 127}, kProb{0, 100}, kInv{0, 3}, kStrum{0, 120};
 constexpr Range kArpOct{1, 4}, kArpGate{5, 100};
 constexpr Range kSongRep{1, 16}, kMidiCh{0, 16}, kMidiNote{0, 127};
+constexpr Range kMicro{-cap::kTicksPerStep / 2, cap::kTicksPerStep / 2 - 1};   // a step's timing offset, ticks
+constexpr Range kWorldKnob{0, 127}, kQuantize{0, 100};
 constexpr int voicesMax(bool sampler) { return sampler ? 8 : 5; }   // a part's VOICES, from 1
 }
 static_assert(kParts == kFxParts, "the effects have one amp and one set of sends per part");
@@ -236,6 +239,161 @@ void samplesUsed(const Project& pj, bool* used, int count);
 // Rewrites every sample reference through map[old] (old < count; a map entry < 0 leaves the reference as it is).
 void remapSamples(Project& pj, const int16_t* map, int count);
 
+}  // namespace app
+
+// ==== The v10 model (cutover X01, design §10.1 L1 to L3, design-audit 05 §3.2) =========================================================
+// The project after the cutover: a lane owns its sound, rhythm lives in Grounds (steps, lane heads, world setups), and a step is an 8-byte
+// StepCore with its locks in a sorted pool. It sits beside today's model until the cutover streams (X02 file, X03 sequencer, X04
+// instrument, X05 UI, X06 content, X07 web) have moved onto it; then the old types above go and this namespace's types take their names.
+// Same rules as above: every field valid at all times, no pointers, copied and undone with memcpy. sanitize() makes any bytes valid.
+namespace core { struct ParamDef; }
+namespace app {
+namespace v10 {
+
+using core::UnitId;
+
+// ---- the step (L2)
+enum StepFlag : uint8_t { kStepOn = 1 };
+// The condition byte: a basic kind below kCondAofB; at or above it, A of B (A = bits 0..2 + 1, B = bits 3..5 + 1, 1 <= A <= B, 2 <= B).
+enum Cond : uint8_t { COND_ALWAYS = 0, COND_FILL, COND_NOT_FILL, COND_FIRST, kCondBasic, kCondAofB = 0x40 };
+constexpr uint8_t condAofB(int a, int b) { return (uint8_t)(kCondAofB | ((b - 1) << 3) | (a - 1)); }
+constexpr int condA(uint8_t c) { return (c & 7) + 1; }
+constexpr int condB(uint8_t c) { return ((c >> 3) & 7) + 1; }
+static_assert(cap::kCondCycle <= 8, "A and B are three bits each");
+
+struct StepCore {      // 8 bytes: the pool is cap::kGroundSteps of them
+    uint8_t flags;     // StepFlag
+    int8_t note;       // lim::kNote, against the lane's root (a sampler: semitones)
+    uint8_t vel;       // lim::kVel
+    uint8_t gate;      // lim::kGate, in 32nds of a step
+    uint8_t prob;      // lim::kProb, %
+    int8_t micro;      // timing offset in ticks, lim::kMicro (half a step each way, C1 §1.6)
+    uint8_t energy;    // bits 0..1 the lowest Energy it plays at, 2..3 the highest, 4..6 ratchet count - 1
+    uint8_t cond;      // Cond
+};
+static_assert(sizeof(StepCore) == 8, "design-audit 05 §3.2: a step core is 8 bytes");
+static_assert(cap::kRanks <= 4 && cap::kRatchets <= 8, "the energy byte holds two 2-bit levels and a 3-bit ratchet");
+constexpr int energyLo(const StepCore& s) { return s.energy & 3; }
+constexpr int energyHi(const StepCore& s) { return (s.energy >> 2) & 3; }
+constexpr int ratchet(const StepCore& s) { return ((s.energy >> 4) & 7) + 1; }   // 1..cap::kRatchets hits
+constexpr uint8_t packEnergy(int lo, int hi, int ratchets) { return (uint8_t)(lo | (hi << 2) | ((ratchets - 1) << 4)); }
+constexpr bool stepOn(const StepCore& s) { return s.flags & kStepOn; }
+
+// A lock: a value held on one step. Pool position, then key, ascending; at most cap::kLocksPerStep per step. The key is the sound's own
+// space: an engine parameter index, then COLOUR's, then the step's extras (a chord is locks too, so a plain step costs nothing for it).
+enum LockStep : uint8_t { LS_CHORD, LS_INV, LS_SPREAD, LS_STRUM, kLockSteps };   // append-only
+constexpr int kLockColour = cap::kSoundParams;                       // key kLockColour + i: COLOUR parameter i
+constexpr int kLockStep = kLockColour + cap::kColourParams;          // key kLockStep + i: LockStep i
+static_assert(kLockStep + kLockSteps <= 256, "a lock key is a byte");
+struct StepLock {
+    uint16_t pos;      // the step's pool position (lane * cap::kMaxSteps + step)
+    uint8_t key;
+    uint8_t pad;
+    int16_t value;
+};
+
+// ---- the lane head (L1)
+enum Source : uint8_t { SRC_STEPS, SRC_EUCLID, SRC_WORLD, SRC_FOLLOW, kSources };      // append-only
+enum Combine : uint8_t { COMB_WORLD, COMB_BOTH, COMB_AGREE, COMB_STEPS_SILENCE, kCombines };   // world only, both, only where both agree, steps silence it
+enum EnergyResponse : uint8_t { ER_OFF, ER_ACCENT, ER_RATCHET, ER_BOTH, kEnergyResponses };
+struct LaneHead {
+    uint8_t source;    // Source
+    uint8_t world;     // SRC_WORLD: the world slot, 0..cap::kWorldSlots-1 (A, B)
+    uint8_t follow;    // SRC_FOLLOW: the lane it follows, never itself
+    uint8_t channel;   // the world's channel it plays, 0..cap::kWorldChannels-1
+    uint8_t combine;   // Combine (world sources only)
+    uint8_t energy;    // EnergyResponse (FILL on a step lane, L13: ER_BOTH)
+    uint8_t len;       // 1..cap::kMaxSteps
+    uint8_t euK, euR;  // SRC_EUCLID: hits 0..len, rotation 0..len-1
+    uint8_t root;      // lim::kRoot
+    uint8_t gate;      // the gate new steps get
+    uint8_t pad;
+    Arp arp;
+};
+
+// ---- a world slot's setup: what a Ground stores, not the running state (worlds/WorldHost.h Slot)
+struct WorldSetup {
+    UnitId type;       // a world's id (core/Id.h); kNoUnit: the slot is empty. An id this build lacks is kept as-is
+    uint8_t knobs[cap::kWorldKnobs];   // lim::kWorldKnob
+    uint8_t mischief;  // lim::kWorldKnob
+    uint8_t quantize;  // lim::kQuantize
+    uint8_t cycle;     // CYCLE in bars, 0 off .. cap::kGroundBars
+    uint8_t pad;
+    uint32_t seed;
+};
+
+// ---- the Ground (L3): steps, lane heads, world types, seeds and knobs. Tempo and swing follow the project unless the Ground has its own
+constexpr uint32_t kDefaultSeed = 0x9e3779b9u;   // Sequencer::kSeed's value: a new Ground plays today's dice
+constexpr uint16_t kFollowBpm = 0;
+constexpr uint8_t kFollowSwing = 0xff;
+struct Ground {
+    uint8_t bars;      // its length, 1..cap::kGroundBars: the wrap is a bar line; lanes cycle inside it
+    uint8_t swing;     // kFollowSwing or lim::kSwing
+    uint16_t bpm;      // kFollowBpm or lim::kBpm; lands on the bar line as a jump
+    uint8_t rampBars;  // a later ramp to its tempo, in bars; 0 (a jump) until the ramp lands
+    uint8_t pad;
+    uint16_t nLocks;   // locks in use, 0..cap::kGroundLocks
+    uint32_t seed;     // the run seed every PLAY starts from (L25); the reseed action writes it
+    LaneHead lanes[cap::kLanes];
+    WorldSetup worlds[cap::kWorldSlots];
+    StepCore steps[cap::kGroundSteps];   // lane i's steps at i * cap::kMaxSteps
+    StepLock locks[cap::kGroundLocks];   // the first nLocks, sorted by (pos, key)
+};
+inline int stepPos(int lane, int step) { return lane * cap::kMaxSteps + step; }
+inline StepCore& stepAt(Ground& g, int lane, int step) { return g.steps[stepPos(lane, step)]; }
+inline const StepCore& stepAt(const Ground& g, int lane, int step) { return g.steps[stepPos(lane, step)]; }
+inline bool followsProject(const Ground& g) { return g.bpm == kFollowBpm; }
+
+// The lock pool. Positions are pool positions (stepPos).
+int findLocks(const Ground& g, int pos, int* first);                      // how many locks the step has; *first: where they start
+int16_t lockValue(const Ground& g, int pos, uint8_t key, int16_t otherwise);
+bool setLock(Ground& g, int pos, uint8_t key, int16_t value);             // false: the step or the pool is full (nothing changes)
+void removeLock(Ground& g, int pos, uint8_t key);
+void clearLocks(Ground& g, int pos);
+void clearLaneLocks(Ground& g, int lane);
+
+// ---- the sound a lane owns (L3: sound, FX and mix per project; L7: level, pan and sends live in COLOUR)
+struct Sound {
+    UnitId engine;     // an engine's id; kNoUnit: silent. An id this build lacks plays silent and is saved back as it was
+    int16_t preset;    // the preset list's number, -1 none
+    uint8_t voices;    // 1..cap::kVoices: most it takes from the shared pool
+    uint8_t priority;  // lim::kPrio (what the governor gives up last)
+    uint8_t mute;
+    uint8_t midiCh;    // lim::kMidiCh, 0 off
+    uint8_t midiNote;  // lim::kMidiNote: its note on a shared channel
+    uint8_t pad[3];
+    int16_t params[cap::kSoundParams];   // the engine's own, by its ParamDef index; past its count: 0
+    int16_t colour[cap::kColourParams];  // COLOUR's, by its ParamDef index; past its count: 0
+};
+
+struct Project {
+    char name[16];
+    uint16_t bpm;      // lim::kBpm
+    uint8_t swing;     // lim::kSwing
+    uint8_t key;       // lim::kKey
+    uint8_t scale;     // kScales
+    uint8_t master;    // lim::kLevel
+    uint8_t pad[2];
+    Sound sounds[cap::kLanes];           // lane i plays sounds[i]
+    FxSettings fx;                       // shared effects; X04 re-keys the per-part rows (sends move to COLOUR, amps are insert slots)
+    Ground grounds[cap::kGrounds];
+    SliceMap slices[kSliceMaps];         // these go with the sample, as today
+    LoopFit loops[kLoopFits];
+};
+
+// What a unit's parameters are, for sanitize and the builders: the registry's table for `unit` (an engine, or core::unit::Colour) and its
+// count, or nullptr for an id this build lacks. Passed in so the model links no engine code (X02 hands it the registries).
+using ParamsOf = const core::ParamDef* (*)(UnitId unit, int* count);
+
+void makeGround(Ground& g);                                          // one bar, follows the project, ten empty step lanes, empty world slots
+void makeSound(Sound& s, UnitId engine, ParamsOf paramsOf);          // the engine's defaults and COLOUR's (paramsOf may be null: all 0)
+void makeProject(Project& pj, ParamsOf paramsOf);                    // silent sounds, empty Grounds: the stub every cutover stream starts on
+// Clamp everything to a valid value: a loaded file, a fuzzer's bytes. Idempotent; a valid project comes out byte-identical. With paramsOf,
+// each known unit's values are clamped to its table and zeroed past its count; an unknown id's values are kept as they are.
+void sanitize(Project& pj, ParamsOf paramsOf);
+void sanitize(Ground& g);
+
+}  // namespace v10
 }  // namespace app
 
 #endif

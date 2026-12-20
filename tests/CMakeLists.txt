@@ -164,6 +164,16 @@ target_include_directories(card_slots_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/.
 target_compile_options(card_slots_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME card_slots COMMAND card_slots_test)
 
+# The v10 model (firmware/src/app/Model.h, app::v10; cutover X01 #135): sanitize's properties and the lock pool. COLOUR's table is the one
+# real registry row it reads; the rest is a fake engine, so the model links no engine code.
+add_executable(model_v10_test app/test_model_v10.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Params.cpp
+    ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp
+    ../firmware/src/engines/Colour.cpp)
+target_include_directories(model_v10_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/core)
+target_link_libraries(model_v10_test PRIVATE fw_dsp_config)
+target_compile_options(model_v10_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME model_v10 COMMAND model_v10_test)
+
 # The mode controllers (firmware/src/app/modes/) over the app::Panel boundary, with no app::Ui: a host unit test proving each is constructible from
 # PanelState + the Project/Transport/samples + the collaborators + the roles, and driving its bindings/cells and the typed lock transitions (issue #33).
 add_executable(panel_modes_test app/test_panel_modes.cpp ../firmware/src/app/Panel.cpp ../firmware/src/app/Bindings.cpp

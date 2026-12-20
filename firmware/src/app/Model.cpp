@@ -1,6 +1,7 @@
 #include "app/Model.h"
 
 #include "app/SampleLib.h"
+#include "core/ParamDef.h"
 
 namespace app {
 
@@ -240,4 +241,303 @@ void remapSamples(Project& pj, const int16_t* map, int count) {
         }
 }
 
+}  // namespace app
+
+// ==== the v10 model
+namespace app {
+namespace v10 {
+
+namespace {
+
+template <typename T> void clampTo(T& v, int lo, int hi) { v = (T)clampi((int)v, lo, hi); }
+inline bool lockBefore(const StepLock& a, int pos, int key) { return a.pos < pos || (a.pos == pos && a.key < key); }
+
+// Where (pos, key) is or would go: the first lock not before it.
+int lowerBound(const Ground& g, int pos, int key) {
+    int lo = 0, hi = g.nLocks;
+    while (lo < hi) {
+        const int mid = (lo + hi) / 2;
+        if (lockBefore(g.locks[mid], pos, key)) lo = mid + 1;
+        else hi = mid;
+    }
+    return lo;
+}
+
+void eraseLocks(Ground& g, int at, int n) {
+    if (n <= 0) return;
+    memmove(&g.locks[at], &g.locks[at + n], (size_t)(g.nLocks - at - n) * sizeof(StepLock));
+    g.nLocks = (uint16_t)(g.nLocks - n);
+    memset(&g.locks[g.nLocks], 0, (size_t)n * sizeof(StepLock));   // the unused tail stays zero: a saved Ground is the same bytes every time
+}
+
+void freshStep(StepCore& s, int gate) {
+    memset(&s, 0, sizeof(s));
+    s.vel = 100;
+    s.gate = (uint8_t)gate;
+    s.prob = 100;
+    s.energy = packEnergy(0, cap::kRanks - 1, 1);   // plays at every Energy, one hit
+}
+
+void freshLane(LaneHead& h, int lane) {
+    memset(&h, 0, sizeof(h));
+    h.source = SRC_STEPS;
+    h.follow = (uint8_t)(lane == 0 ? 1 : 0);   // anything but itself
+    h.combine = COMB_WORLD;
+    h.energy = ER_BOTH;                        // L13: accent plus a ratchet on its last hit of the bar
+    h.len = cap::kStepsPerBar;
+    h.root = 60;
+    h.gate = 20;
+    h.arp = {0, 1, 1, 60};
+}
+
+void sanitizeStep(StepCore& s) {
+    s.flags &= kStepOn;
+    clampTo(s.note, lim::kNote.lo, lim::kNote.hi);
+    clampTo(s.vel, lim::kVel.lo, lim::kVel.hi);
+    clampTo(s.gate, lim::kGate.lo, lim::kGate.hi);
+    clampTo(s.prob, lim::kProb.lo, lim::kProb.hi);
+    clampTo(s.micro, lim::kMicro.lo, lim::kMicro.hi);
+    const int lo = clampi(energyLo(s), 0, cap::kRanks - 1), hi = clampi(energyHi(s), lo, cap::kRanks - 1);
+    s.energy = packEnergy(lo, hi, clampi(ratchet(s), 1, cap::kRatchets));
+    if (s.cond < kCondAofB) {
+        if (s.cond >= kCondBasic) s.cond = COND_ALWAYS;
+    } else {
+        const int b = clampi(condB(s.cond), 2, cap::kCondCycle);
+        s.cond = condAofB(clampi(condA(s.cond), 1, b), b);
+    }
+}
+
+int16_t clampParam(const core::ParamDef* defs, int n, int i, int16_t v) {
+    return i < n ? (int16_t)clampi(v, defs[i].lo, defs[i].hi) : 0;
+}
+
+// A unit's values: clamped to its table and zero past its count; an unknown unit's kept as they are.
+void sanitizeValues(int16_t* v, int size, UnitId unit, ParamsOf paramsOf) {
+    int n = 0;
+    const core::ParamDef* defs = paramsOf && unit != core::kNoUnit ? paramsOf(unit, &n) : nullptr;
+    if (!defs) return;
+    for (int i = 0; i < size; ++i) v[i] = clampParam(defs, n, i, v[i]);
+}
+
+void defaultValues(int16_t* v, int size, UnitId unit, ParamsOf paramsOf) {
+    memset(v, 0, (size_t)size * sizeof(int16_t));
+    int n = 0;
+    const core::ParamDef* defs = paramsOf && unit != core::kNoUnit ? paramsOf(unit, &n) : nullptr;
+    for (int i = 0; defs && i < n && i < size; ++i) v[i] = defs[i].def;
+}
+
+}  // namespace
+
+// ---- the lock pool
+int findLocks(const Ground& g, int pos, int* first) {
+    const int a = lowerBound(g, pos, 0);
+    int b = a;
+    while (b < g.nLocks && g.locks[b].pos == pos) ++b;
+    if (first) *first = a;
+    return b - a;
+}
+
+int16_t lockValue(const Ground& g, int pos, uint8_t key, int16_t otherwise) {
+    const int i = lowerBound(g, pos, key);
+    return i < g.nLocks && g.locks[i].pos == pos && g.locks[i].key == key ? g.locks[i].value : otherwise;
+}
+
+bool setLock(Ground& g, int pos, uint8_t key, int16_t value) {
+    const int i = lowerBound(g, pos, key);
+    if (i < g.nLocks && g.locks[i].pos == pos && g.locks[i].key == key) { g.locks[i].value = value; return true; }
+    if (g.nLocks >= cap::kGroundLocks || findLocks(g, pos, nullptr) >= cap::kLocksPerStep) return false;
+    memmove(&g.locks[i + 1], &g.locks[i], (size_t)(g.nLocks - i) * sizeof(StepLock));
+    g.locks[i] = {(uint16_t)pos, key, 0, value};
+    ++g.nLocks;
+    return true;
+}
+
+void removeLock(Ground& g, int pos, uint8_t key) {
+    const int i = lowerBound(g, pos, key);
+    if (i < g.nLocks && g.locks[i].pos == pos && g.locks[i].key == key) eraseLocks(g, i, 1);
+}
+
+void clearLocks(Ground& g, int pos) {
+    int first = 0;
+    const int n = findLocks(g, pos, &first);
+    eraseLocks(g, first, n);
+}
+
+void clearLaneLocks(Ground& g, int lane) {
+    const int a = lowerBound(g, stepPos(lane, 0), 0), b = lowerBound(g, stepPos(lane + 1, 0), 0);
+    eraseLocks(g, a, b - a);
+}
+
+// ---- builders
+void makeGround(Ground& g) {
+    memset(&g, 0, sizeof(g));
+    g.bars = 1;
+    g.swing = kFollowSwing;
+    g.bpm = kFollowBpm;
+    g.seed = kDefaultSeed;
+    for (int i = 0; i < cap::kLanes; ++i) freshLane(g.lanes[i], i);
+    for (int i = 0; i < cap::kLanes; ++i)
+        for (int j = 0; j < cap::kMaxSteps; ++j) freshStep(stepAt(g, i, j), g.lanes[i].gate);
+    for (WorldSetup& w : g.worlds) {
+        w.type = core::kNoUnit;
+        w.seed = kDefaultSeed;
+        memset(w.knobs, 64, sizeof(w.knobs));   // the middle of 0..127
+    }
+}
+
+void makeSound(Sound& s, UnitId engine, ParamsOf paramsOf) {
+    memset(&s, 0, sizeof(s));
+    s.engine = engine;
+    s.preset = -1;
+    s.voices = 1;   // the plan's voice cap: one, raised per sound for chords
+    s.priority = 1;
+    defaultValues(s.params, cap::kSoundParams, engine, paramsOf);
+    defaultValues(s.colour, cap::kColourParams, core::unit::Colour, paramsOf);
+}
+
+void makeProject(Project& pj, ParamsOf paramsOf) {
+    memset(&pj, 0, sizeof(pj));
+    memcpy(pj.name, "NEW", 4);
+    pj.bpm = 120;
+    pj.master = 100;
+    LaneMidi midi[cap::kLanes];
+    defaultMidi(midi);
+    for (int i = 0; i < cap::kLanes; ++i) {
+        makeSound(pj.sounds[i], core::kNoUnit, paramsOf);
+        pj.sounds[i].midiCh = midi[i].ch;
+        pj.sounds[i].midiNote = midi[i].note;
+    }
+    defaultFx(pj.fx);
+    for (Ground& g : pj.grounds) makeGround(g);
+    for (SliceMap& m : pj.slices) m.sample = -1;
+    for (LoopFit& f : pj.loops) f.sample = -1;
+}
+
+// ---- sanitize
+void sanitize(Ground& g) {
+    clampTo(g.bars, 1, cap::kGroundBars);
+    if (g.swing != kFollowSwing) clampTo(g.swing, lim::kSwing.lo, lim::kSwing.hi);
+    if (g.bpm != kFollowBpm) clampTo(g.bpm, lim::kBpm.lo, lim::kBpm.hi);
+    clampTo(g.rampBars, 0, cap::kGroundBars);
+    g.pad = 0;
+    for (int i = 0; i < cap::kLanes; ++i) {
+        LaneHead& h = g.lanes[i];
+        if (h.source >= kSources) h.source = SRC_STEPS;
+        clampTo(h.world, 0, cap::kWorldSlots - 1);
+        clampTo(h.follow, 0, cap::kLanes - 1);
+        if (h.follow == i) h.follow = (uint8_t)(i == 0 ? 1 : 0);
+        clampTo(h.channel, 0, cap::kWorldChannels - 1);
+        if (h.combine >= kCombines) h.combine = COMB_WORLD;
+        if (h.energy >= kEnergyResponses) h.energy = ER_BOTH;
+        clampTo(h.len, 1, cap::kMaxSteps);
+        clampTo(h.euK, 0, h.len);
+        h.euR = (uint8_t)(h.euR % h.len);
+        clampTo(h.root, lim::kRoot.lo, lim::kRoot.hi);
+        clampTo(h.gate, lim::kGate.lo, lim::kGate.hi);
+        h.pad = 0;
+        clampTo(h.arp.mode, 0, kArpModeCount - 1);
+        clampTo(h.arp.rate, 0, kArpRateCount - 1);
+        clampTo(h.arp.oct, lim::kArpOct.lo, lim::kArpOct.hi);
+        clampTo(h.arp.gate, lim::kArpGate.lo, lim::kArpGate.hi);
+    }
+    for (int i = 0; i < cap::kLanes; ++i) {   // two lanes following each other hear nothing (longer rings are the sequencer's to break)
+        LaneHead& h = g.lanes[i];
+        if (h.source == SRC_FOLLOW && g.lanes[h.follow].source == SRC_FOLLOW && g.lanes[h.follow].follow == i) h.source = SRC_STEPS;
+    }
+    for (WorldSetup& w : g.worlds) {   // the type stays as it is: an id this build lacks is a silent placeholder, saved back untouched
+        for (uint8_t& k : w.knobs) clampTo(k, lim::kWorldKnob.lo, lim::kWorldKnob.hi);
+        clampTo(w.mischief, lim::kWorldKnob.lo, lim::kWorldKnob.hi);
+        clampTo(w.quantize, lim::kQuantize.lo, lim::kQuantize.hi);
+        clampTo(w.cycle, 0, cap::kGroundBars);
+        w.pad = 0;
+    }
+    for (StepCore& s : g.steps) sanitizeStep(s);
+    // The lock pool: inside the pool, known keys, sorted by (pos, key), one per key, at most kLocksPerStep a step; the rest zero.
+    clampTo(g.nLocks, 0, cap::kGroundLocks);
+    int n = 0;
+    for (int i = 0; i < g.nLocks; ++i) {
+        StepLock lk = g.locks[i];
+        if (lk.pos >= cap::kGroundSteps || lk.key >= kLockStep + kLockSteps) continue;
+        lk.pad = 0;
+        switch (lk.key - kLockStep) {
+            case LS_CHORD: clampTo(lk.value, 0, kChordCount - 1); break;
+            case LS_INV: clampTo(lk.value, lim::kInv.lo, lim::kInv.hi); break;
+            case LS_SPREAD: lk.value = lk.value ? 1 : 0; break;
+            case LS_STRUM: clampTo(lk.value, lim::kStrum.lo, lim::kStrum.hi); break;
+            default: break;   // a sound's parameter: the project's sanitize knows its range
+        }
+        int at = n;   // insertion sort: a load is the only place an unsorted pool can come from
+        while (at > 0 && lockBefore(lk, g.locks[at - 1].pos, g.locks[at - 1].key)) --at;
+        if (at > 0 && g.locks[at - 1].pos == lk.pos && g.locks[at - 1].key == lk.key) continue;   // the first of a key wins
+        int onStep = 0;
+        for (int j = at - 1; j >= 0 && g.locks[j].pos == lk.pos; --j) ++onStep;
+        for (int j = at; j < n && g.locks[j].pos == lk.pos; ++j) ++onStep;
+        if (onStep >= cap::kLocksPerStep) continue;
+        memmove(&g.locks[at + 1], &g.locks[at], (size_t)(n - at) * sizeof(StepLock));
+        g.locks[at] = lk;
+        ++n;
+    }
+    // (the loop reads locks[i] with i >= n, ahead of every write, so compacting in place is safe)
+    g.nLocks = (uint16_t)n;
+    memset(&g.locks[n], 0, (size_t)(cap::kGroundLocks - n) * sizeof(StepLock));
+}
+
+void sanitize(Project& pj, ParamsOf paramsOf) {
+    pj.name[sizeof(pj.name) - 1] = 0;
+    clampTo(pj.bpm, lim::kBpm.lo, lim::kBpm.hi);
+    clampTo(pj.swing, lim::kSwing.lo, lim::kSwing.hi);
+    clampTo(pj.key, lim::kKey.lo, lim::kKey.hi);
+    clampTo(pj.scale, 0, kScaleCount - 1);
+    clampTo(pj.master, lim::kLevel.lo, lim::kLevel.hi);
+    memset(pj.pad, 0, sizeof(pj.pad));
+    int nColour = 0;
+    const core::ParamDef* colour = paramsOf ? paramsOf(core::unit::Colour, &nColour) : nullptr;
+    for (Sound& s : pj.sounds) {
+        clampTo(s.preset, -1, 32000);   // an id; one the card no longer has shows no name
+        clampTo(s.voices, 1, cap::kVoices);
+        clampTo(s.priority, lim::kPrio.lo, lim::kPrio.hi);
+        s.mute = s.mute ? 1 : 0;
+        if (s.midiCh > lim::kMidiCh.hi) s.midiCh = 0;   // a damaged channel: MIDI off, not some other channel
+        clampTo(s.midiNote, lim::kMidiNote.lo, lim::kMidiNote.hi);
+        memset(s.pad, 0, sizeof(s.pad));
+        sanitizeValues(s.params, cap::kSoundParams, s.engine, paramsOf);
+        sanitizeValues(s.colour, cap::kColourParams, core::unit::Colour, paramsOf);
+    }
+    sanitizeFx(pj.fx);
+    for (Ground& g : pj.grounds) {
+        sanitize(g);
+        for (int i = 0; i < g.nLocks; ++i) {   // a sound parameter's lock, against the lane's sound
+            StepLock& lk = g.locks[i];
+            const Sound& s = pj.sounds[lk.pos / cap::kMaxSteps];
+            int n = 0;
+            if (lk.key < kLockColour) {
+                const core::ParamDef* defs = paramsOf && s.engine != core::kNoUnit ? paramsOf(s.engine, &n) : nullptr;
+                if (defs && lk.key < n) lk.value = clampParam(defs, n, lk.key, lk.value);
+            } else if (lk.key < kLockStep && colour && lk.key - kLockColour < nColour) {
+                lk.value = clampParam(colour, nColour, lk.key - kLockColour, lk.value);
+            }
+        }
+    }
+    for (LoopFit& f : pj.loops)
+        if (f.sample < 0 || f.start >= f.end || f.end >= f.frames) f.sample = -1;
+    for (SliceMap& m : pj.slices) {
+        if (m.sample < 0) { m.sample = -1; m.count = 0; continue; }
+        clampTo(m.count, 0, kSlices);
+        uint32_t last = 0;
+        int n = 0;
+        for (int i = 0; i < m.count; ++i) {   // in order and inside the sample, or not at all
+            Slice s = m.s[i];
+            if (s.start >= m.frames || (n > 0 && s.start <= last)) continue;
+            clampTo(s.pitch, lim::kNote.lo, lim::kNote.hi);
+            clampTo(s.level, 0, 127);
+            s.flags &= SLICE_REVERSE | SLICE_MUTED;
+            s.pad = 0;
+            last = s.start;
+            m.s[n++] = s;
+        }
+        m.count = (uint8_t)n;
+    }
+}
+
+}  // namespace v10
 }  // namespace app
