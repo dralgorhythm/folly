@@ -18,9 +18,7 @@ namespace colour {
 // PAN -1000..1000 (balance: the centre is unity on both sides, so a neutral stage is exact). REVERB, DELAY 0..1000.
 // Deeper tab: ENV_DECAY ms; BITS 0 off..1000 (16 down to 2 bits); RATE 0 off..1000 (sample and hold down to 1/64 of the rate);
 // DRIFT 0 off..1000 (design L22): each hit gets its own small offset to level, pitch and tone, at full up to the k* bounds below.
-extern const ParamDef kParamDefs[kParams];
-extern const PageDef kPage;      // the eight on the COLOUR key
-extern const PageDef kDeepPage;  // ENV DECAY, BITS, RATE, DRIFT
+// kParamDefs, kPage, kDeepPage: engines/ColourParams.h (the panel names them without the DSP).
 
 // DRIFT at full (design L22): a hit's level within +-kDriftDb, its pitch within +-kDriftCents (NoteEvent::detune, latched by the engine in
 // start(); an engine that ignores detune is unvaried in pitch), its tone within +-kDriftOct of the filter's cutoff (only while FILTER runs:
