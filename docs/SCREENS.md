@@ -40,4 +40,4 @@ sampler has no row yet, so its faces are a table in Views.cpp.
 | STRING | EXCITE | BODY | COLOUR, COLOUR+ |
 | PRISM | OSC | FILTER, AMP | COLOUR, LFO, COLOUR+ |
 
-Screens: 32. Deepest key: 3 faces (soft ceiling 3).
+Screens: 34. Deepest key: 3 faces (soft ceiling 3).
