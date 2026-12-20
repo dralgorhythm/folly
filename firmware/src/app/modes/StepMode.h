@@ -6,7 +6,7 @@
 
 namespace app {
 
-// STEP: the lane's steps, three views, the STEP key again cycles them. 1/3 note data (root, length, hits, rotate, then the step's note, velocity, gate, probability);
+// STEP: the lane's steps, three faces the arrows move (Ui::stepFace). STEPS: note data (root, length, hits, rotate, then the step's note, velocity, gate, probability);
 // 2/3 chord and arp, or on a sampler lane the sample per step; 3/3 the tracker. The view is its view-state.
 //
 // The tracker (StepTracker.cpp, docs/TRACKER.md) is STEP's third view: the same steps as rows, so nothing in it is new data. Its state (the cursor's row, the popover,
@@ -27,7 +27,7 @@ class StepMode final : public ModeController {
     bool gap(const Bind& b, float& g) const override;
     float bar(const Bind& b) const override;
     bool key(Key k) override;
-    void cycleView() override;
+    void setFace(int f);   // 0 STEPS, 1 TRACKER, 2 CHORD (or SAMPLES)
 
     int sub() const { return sub_; }   // 0 note data; 1 chord and arp (a sampler lane: the sample per step); 2 the tracker
 
