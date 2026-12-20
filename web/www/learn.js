@@ -252,8 +252,8 @@ const LESSONS = [
     steps: [
       { say: "Press PLAY.", why: "Mix with your ears, while the music plays.", target: "PLAY", done: (s) => s.playing },
       { say: "Press MIXER (the R key).", why: "Every knob is one part's level. The top row is parts A to D, the bottom row is E to G, and the last knob is the master.", target: "MIXER", done: (s) => s.mode === MODE.Mixer },
-      { say: "Turn the flashing knob down.", why: "This is part A's level. It turns down everything part A plays, on all of its lanes at once.", target: "T1", turn: -30, done: (s, at) => s.partLevel[0] <= at.partLevel[0] - 20 },
-      { say: "Turn the flashing knob up.", why: "This is part C, the drums. Balancing the bass against the drums is most of what mixing is.", target: "T3", turn: 10, done: (s, at) => s.partLevel[2] >= at.partLevel[2] + 5 || s.partLevel[2] === 127 },
+      { say: "Turn the flashing knob down.", why: "This is part A's level. It turns down everything part A plays, on all of its lanes at once.", target: "T1", turn: -30, done: (s, at) => s.soundLevel[0] <= at.soundLevel[0] - 20 },
+      { say: "Turn the flashing knob up.", why: "This is part C, the drums. Balancing the bass against the drums is most of what mixing is.", target: "T3", turn: 10, done: (s, at) => s.soundLevel[7] >= at.soundLevel[7] + 5 || s.soundLevel[7] === 127 },
       { say: "Press MIXER again.", why: "The MIXER key steps through four views. This one is VOICES: how many notes each part can play at the same time.", target: "MIXER", done: (s) => s.mode === MODE.Mixer && s.mixView === 1 },
       { say: "Turn the flashing knob up a little.", why: "This is part A's voices. Chords need more voices, and each one costs CPU.", target: "T1", turn: 1, done: (s, at) => s.voices[0] > at.voices[0] },
       { say: "Press MIXER again.", why: "This view is PRIORITY. It says which parts matter most if Nemesis runs short of CPU.", target: "MIXER", done: (s) => s.mode === MODE.Mixer && s.mixView === 2 },

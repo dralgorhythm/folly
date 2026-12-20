@@ -24,6 +24,7 @@
 #include "audio/Recorder.h"
 #include "audio/SongExport.h"
 #include "app/Ui.h"
+#include "WebModel.h"
 #include "WebState.h"
 #include "app/WaveLib.h"
 #include "audio/Instrument.h"
@@ -522,16 +523,16 @@ EMSCRIPTEN_KEEPALIVE void wb_state(int32_t* out) {
     const Project& pj = *W->pj;
     const Transport& tp = ui.transport();
     const Lane& ln = ui.lane();
-    const int pi = ui.part();
-    const Step& st = ln.st[ui.cursor() < kMaxSteps ? ui.cursor() : 0];
+    const web::SoundView snd = web::soundView(pj, ln);
+    const web::HeadView head = web::headView(ln);
+    const web::StepView st = web::stepView(ln, ui.cursor());
+    const web::SongView so = web::songView(pj, tp.songIdx, ui.songRow());
     uint32_t steps = 0, muted = 0;
-    for (int i = 0; i < kMaxSteps; ++i) if (i < ln.n && trig(ln, i, false)) steps |= 1u << i;
+    for (int i = 0; i < kMaxSteps; ++i) if (web::stepPlays(ln, i)) steps |= 1u << i;
     for (int i = 0; i < kLanes; ++i) if (ui.pattern().lanes[i].mute) muted |= 1u << i;
-    const Song& so = pj.songs[tp.songIdx];
-    const int row = ui.songRow() < so.nRows ? ui.songRow() : 0;
     int32_t v[WS_COUNT] = {};
     v[WS_mode] = (int32_t)ui.mode();
-    v[WS_part] = pi;
+    v[WS_part] = ui.part();
     v[WS_lane] = ui.sel();
     v[WS_page] = ui.page();
     v[WS_playing] = tp.playing ? 1 : 0;
@@ -545,53 +546,49 @@ EMSCRIPTEN_KEEPALIVE void wb_state(int32_t* out) {
     v[WS_browseIdx] = ui.browseIdx();
     v[WS_steps] = (int32_t)steps;
     v[WS_muted] = (int32_t)muted;
-    v[WS_cutoff] = pj.parts[pi].pages[PG_FLT1][1];
-    v[WS_level] = ln.level;
-    v[WS_length] = ln.n;
-    v[WS_euclid] = ln.eu;
-    v[WS_hits] = ln.k;
-    for (int i = 0; i < 3; ++i) {   // parts A..C
-        v[WS_preset + i] = pj.parts[i].preset;
-        v[WS_partLevel + i] = pj.parts[i].level;
-        v[WS_voices + i] = pj.parts[i].voices;
-        v[WS_sends + i] = pj.fx.send[pi][i];
+    v[WS_cutoff] = snd.cutoff;
+    v[WS_level] = head.level;
+    v[WS_length] = head.len;
+    v[WS_euclid] = head.euclid;
+    v[WS_hits] = head.hits;
+    for (int i = 0; i < kLanes; ++i) {   // the sound each lane plays
+        const web::SoundView s = web::soundView(pj, ui.pattern().lanes[i]);
+        v[WS_preset + i] = s.preset;
+        v[WS_soundLevel + i] = s.level;
+        v[WS_voices + i] = s.voices;
     }
+    for (int i = 0; i < kSendsUsed; ++i) v[WS_sends + i] = snd.send[i];
     v[WS_master] = pj.master;
     v[WS_bpm] = pj.bpm;
-    v[WS_songRows] = so.nRows;
+    v[WS_songRows] = so.rows;
     v[WS_songPlaying] = tp.songPlaying;
-    v[WS_songRow] = row;
-    v[WS_rowPattern] = so.rows[row].pat;
-    v[WS_rowRepeat] = so.rows[row].rep;
+    v[WS_songRow] = ui.songRow() < so.rows ? ui.songRow() : 0;
+    v[WS_rowPattern] = so.pattern;
+    v[WS_rowRepeat] = so.repeat;
     v[WS_lockOpen] = ui.lockOpen() ? 1 : 0;
     v[WS_lockStep] = ui.lockIdx();
-    v[WS_locks] = st.nLocks;
+    v[WS_locks] = st.locks;
     v[WS_note] = st.note;
     v[WS_velocity] = st.vel;
     v[WS_gate] = st.gate;
     v[WS_mixView] = ui.mixSub();
     v[WS_stepView] = ui.stepSub();
-    v[WS_amp] = pj.fx.amp[pi][0];
+    v[WS_amp] = snd.amp;
     if (ui.mode() == Mode::Sound) for (int i = 0; i < 8; ++i) v[WS_knob + i] = ui.shownValue(ui.page(), i);
-    v[WS_partType] = pj.parts[pi].type;
-    v[WS_lanePart] = ln.part;
-    v[WS_sample] = ln.sample();
+    v[WS_lanePart] = soundOf(ln);
+    v[WS_sample] = head.sample;
     // the lane's sample, cut and looped: what the SLICE and LOOP pages have really done
-    const SliceMap* cut = findSlices(pj, ln.sample());
-    const int16_t* sm = ln.smp[lanePageIndex(PG_SMP)];
-    const int16_t* lp = ln.smp[lanePageIndex(PG_LOOP)];
-    const LoopFit* fit = findLoopFit(pj, ln.sample(), sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(lp));
-    v[WS_sliceCount] = cut ? cut->count : 0;
+    v[WS_sliceCount] = web::sliceCount(pj, ln);
     v[WS_sliceEdit] = ui.sliceEdit() ? 1 : 0;
     v[WS_sliceSel] = ui.sliceSel();
     v[WS_prob] = st.prob;
-    v[WS_stepSlice] = st.lockValue(lockKey(PG_SLC, SLC_SLICE), 0);
-    v[WS_loopFound] = fit && fit->frames == W->lib->items[ln.sample()].length ? 1 : 0;   // the search has landed (with no better points, too: the screen says which)
+    v[WS_stepSlice] = st.slice;
+    v[WS_loopFound] = web::loopFound(pj, *W->lib, ln) ? 1 : 0;
     v[WS_row] = ui.trackerRow();
     v[WS_popover] = ui.popover() ? 1 : 0;
     v[WS_chordType] = st.chord;
-    v[WS_root] = ln.root;
-    v[WS_laneSampler] = isSampler(pj, ln.part) ? 1 : 0;   // (WS_partType is the part on screen, and PART can leave that on another)
+    v[WS_root] = head.root;
+    v[WS_laneSampler] = snd.sampler ? 1 : 0;   // the selected lane's sound (WS_part is the part on screen, and PART can leave that on another)
     const RecSettings& rs = ui.recSettings();
     v[WS_rec] = (int32_t)W->sv.recorder.state();
     v[WS_recSource] = rs.source;
