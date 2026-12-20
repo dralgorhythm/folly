@@ -4699,7 +4699,7 @@ static void testTrackerEveryKey() {
         r.shiftKey(Key::Right);
         r.key(Key::Paste); ok(has(r.toast(), "PASTED TO LANE 2"), "PASTE too: " + r.toast());
         r.shiftKey(Key::Clear); ok(has(r.toast(), "UNDONE"), "and undoes");
-        r.key(Key::Add); ok(has(r.toast(), "EUCLID"), "ADD: a new rhythm on the lane");
+        r.key(Key::Add); ok(has(r.toast(), "NOTHING PLAYED ON LANE 2 TO PRINT"), "ADD is PRINT (L14): nothing has played, nothing changes: " + r.toast());
         r.key(Key::PartK); ok(r.ui->tracker(), "PART does nothing (L11)");
         r.key(Key::File); ok(r.ui->mode() == Mode::Browse, "FILE");
         r.key(Key::File); ok(r.ui->tracker(), "and back");

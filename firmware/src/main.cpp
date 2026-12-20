@@ -303,6 +303,7 @@ class BoardServices : public app::Services {
     int activeVoices(int part) override { return instrument.activeVoices(part); }
     float cpuLoad() override { return instrument.cpuLoad(); }
     int degradeLevel() override { return instrument.degradeLevel(); }
+    const app::HitRing* hitRing() override { return instrument.hitRing(); }
     void setAutoDegrade(bool on) override { instrument.setAutoDegrade(on); }
     void stopAllSound() override { instrument.stopAllSound(); }
 
