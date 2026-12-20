@@ -4,9 +4,16 @@
 
 #include "app/Fmt.h"
 #include "app/PresetFile.h"
+#include "app/Roles.h"
 #include "app/SampleLib.h"
 #include "app/WaveLib.h"
 #include "app/Theory.h"
+#include "engines/Drum.h"
+#include "engines/Registry.h"
+#include "engines/Fm.h"
+#include "engines/Metal.h"
+#include "engines/Modal.h"
+#include "engines/String.h"
 
 namespace app {
 
@@ -133,6 +140,33 @@ const Preset kBootSounds[kBootSoundCount] = {
     {"Boot pad", 3, {0, 1}, {1, 64, 1, 4}, {50, 60, 6, 100, 70}},
 };
 
+// ---- the engines' own presets, built in (the kernel-bound presets of each engine file): ids kPresetBuiltinFirst + the row, in this order. Append
+// only: a project stores the id. tests/app/test_presets.cpp pins each row's name, so a reordered engine table is caught.
+namespace {
+struct EnginePreset {
+    UnitId engine;
+    Role role;
+    const char* const* name;   // the engine table's own (pointers, so this table is constant data)
+    const int16_t* v;          // the engine's values, all of its nParams
+};
+#define ROW(ns, u, i, role) {core::unit::u, Role::role, &engines::ns::kPresets[i].name, engines::ns::kPresets[i].v}
+const EnginePreset kEnginePresets[] = {
+    ROW(drum, Drum, 0, Kick), ROW(drum, Drum, 1, Snare), ROW(drum, Drum, 2, Snare), ROW(drum, Drum, 3, Tom),                     // KICK SNARE CLAP TOM
+    ROW(metal, Metal, 0, Hat), ROW(metal, Metal, 1, Hat), ROW(metal, Metal, 2, Ride), ROW(metal, Metal, 3, Perc),                // CLOSED HAT OPEN HAT CYMBAL COWBELL
+    ROW(metal, Metal, 4, Perc),                                                                                                  // BELL
+    ROW(fm, Fm, 0, Lead), ROW(fm, Fm, 1, Bass), ROW(fm, Fm, 2, Lead), ROW(fm, Fm, 3, Chord),                                     // BELL BASS PLUCK CHORD
+    ROW(modal, Modal, 0, Tom), ROW(modal, Modal, 1, Perc), ROW(modal, Modal, 2, Perc), ROW(modal, Modal, 3, Lead),               // TOM CONGA WOOD MARIMBA
+    ROW(modal, Modal, 4, Lead),                                                                                                  // BELL
+    ROW(string, String, 0, Lead), ROW(string, String, 1, Bass), ROW(string, String, 2, Lead), ROW(string, String, 3, Lead),     // PLUCK BASS PIPE MUTE
+};
+#undef ROW
+constexpr int kEngineRows = (int)(sizeof kEnginePresets / sizeof kEnginePresets[0]);
+static_assert(kPresetBuiltinFirst + kEngineRows <= kPresetFirstUser, "the built-in block is 900..999");
+
+const EnginePreset* builtinRow(int id) { return id >= kPresetBuiltinFirst && id < kPresetBuiltinFirst + kEngineRows ? &kEnginePresets[id - kPresetBuiltinFirst] : nullptr; }
+bool builtin(int id) { return (id >= 0 && id < kBasePresets) || builtinRow(id); }
+}  // namespace
+
 // ---- the library on the card (app/PresetFile.h)
 static PresetInfo* gList = nullptr;     // the index, in id order
 static int gListN = 0, gListCap = 0;
@@ -140,12 +174,13 @@ static PresetStorage* gStorage = nullptr;
 
 // The presets read from their files: a small cache. Only the main loop fills it. The audio interrupt reads it (the preview), and only a preset that
 // presetLoad has just made the most recently used: replacing one takes kPresetCache other loads, none of which can happen in between.
+// (On the heap, SDRAM on the board: 16 records of about 250 bytes, made by presetsInit.)
 constexpr int kPresetCache = 16;
 static struct CacheSlot {
     PresetRecord rec;
     uint32_t used;
     volatile int32_t id;     // -1: empty
-} gCache[kPresetCache];
+} * gCache = nullptr;
 static uint32_t gCacheTick = 0;
 
 static int listFind(int id) {
@@ -158,11 +193,11 @@ static int listFind(int id) {
     return -1;
 }
 static CacheSlot* cacheFind(int id) {
-    for (CacheSlot& s : gCache) if (s.id == id) return &s;
+    for (int i = 0; gCache && i < kPresetCache; ++i) if (gCache[i].id == id) return &gCache[i];
     return nullptr;
 }
 static void cacheClear() {
-    for (CacheSlot& s : gCache) { s.id = -1; s.used = 0; }
+    for (int i = 0; gCache && i < kPresetCache; ++i) { gCache[i].id = -1; gCache[i].used = 0; }
     gCacheTick = 0;
 }
 
@@ -171,8 +206,10 @@ static void cacheClear() {
 static void cacheStore(const PresetRecord& rec) {
     CacheSlot* victim = cacheFind(rec.id);
     if (!victim) {
+        if (!gCache) return;
         victim = &gCache[0];
-        for (CacheSlot& s : gCache) {
+        for (int i = 0; i < kPresetCache; ++i) {
+            CacheSlot& s = gCache[i];
             if (s.id < 0) { victim = &s; break; }
             if (s.used < victim->used) victim = &s;
         }
@@ -189,6 +226,7 @@ static void cacheDrop(int id) {
 }
 
 void presetsInit(PresetInfo* mem, int capacity) {
+    if (!gCache) gCache = new CacheSlot[kPresetCache];
     gList = mem;
     gListCap = capacity < 0 ? 0 : capacity > kPresetCap ? kPresetCap : capacity;
     gListN = 0;
@@ -200,48 +238,96 @@ void presetsForget() {
     cacheClear();
 }
 
-int presetCount() { return kBasePresets + gListN; }
-int presetIdAt(int k) { return k < 0 ? -1 : k < kBasePresets ? k : k - kBasePresets < gListN ? gList[k - kBasePresets].id : -1; }
-bool presetExists(int id) { return id >= 0 && (id < kBasePresets || listFind(id) >= 0); }
+// The library's entries below the built-in block (the list is in id order): the walk goes factory three, those, the engines' own, the rest.
+static int listSplit() {
+    int lo = 0, hi = gListN;
+    while (lo < hi) {
+        const int m = (lo + hi) / 2;
+        if (gList[m].id < kPresetBuiltinFirst) lo = m + 1; else hi = m;
+    }
+    return lo;
+}
+int presetCount() { return kBasePresets + kEngineRows + gListN; }
+int presetIdAt(int k) {
+    if (k < 0) return -1;
+    if (k < kBasePresets) return k;
+    k -= kBasePresets;
+    const int split = listSplit();
+    if (k < split) return gList[k].id;
+    k -= split;
+    if (k < kEngineRows) return kPresetBuiltinFirst + k;
+    k -= kEngineRows;
+    return split + k < gListN ? gList[split + k].id : -1;
+}
+bool presetExists(int id) { return builtin(id) || (id >= 0 && listFind(id) >= 0); }
 const char* presetName(int id) {
     if (id < 0) return "";
     if (id < kBasePresets) return kPresets[id].name;
+    if (const EnginePreset* r = builtinRow(id)) return *r->name;
     const int k = listFind(id);
     return k < 0 ? "" : gList[k].name;
 }
-int presetCat(int id) {
-    if (id < 0) return 0;
-    if (id < kBasePresets) return kPresets[id].cat;
+UnitId presetEngine(int id) {
+    if (id < 0) return core::kNoUnit;
+    if (id < kBasePresets) return core::unit::Cathode;
+    if (const EnginePreset* r = builtinRow(id)) return r->engine;
     const int k = listFind(id);
-    return k < 0 ? 0 : gList[k].cat;
+    return k < 0 ? core::kNoUnit : gList[k].engine;
+}
+int presetRole(int id) {
+    if (id < 0) return (int)Role::None;
+    if (id < kBasePresets) return (int)roleOfPresetCat(kPresets[id].cat);
+    if (const EnginePreset* r = builtinRow(id)) return (int)r->role;
+    const int k = listFind(id);
+    return k < 0 ? (int)Role::None : gList[k].role;
 }
 int presetVoices(int id) {
-    if (id < kBasePresets) return 0;
+    if (builtin(id)) return 0;
     const int k = listFind(id);
     return k < 0 ? 0 : gList[k].voices;
 }
 void presetBanks(int id, int out[2]) {
     out[0] = out[1] = -1;
-    if (id < kBasePresets) return;
+    if (builtin(id)) return;
     const int k = listFind(id);
     if (k < 0) return;
     for (int s = 0; s < 2; ++s) out[s] = gList[k].bank[s] == 255 ? -1 : gList[k].bank[s];
 }
+int presetEngineCount() {
+    int n = 1;   // CATHODE
+    for (int i = 0; i < kEngineRows; ++i) n += i == 0 || kEnginePresets[i].engine != kEnginePresets[i - 1].engine;
+    return n;
+}
+UnitId presetEngineAt(int at) {
+    if (at <= 0) return core::unit::Cathode;
+    int n = 0;
+    for (int i = 0; i < kEngineRows; ++i)
+        if ((i == 0 || kEnginePresets[i].engine != kEnginePresets[i - 1].engine) && ++n == at) return kEnginePresets[i].engine;
+    return core::kNoUnit;
+}
 
-bool presetReady(int id) { return id >= 0 && (id < kBasePresets || cacheFind(id) != nullptr); }
+const char* engineName(UnitId engine) {
+    if (engine == core::unit::Cathode) return "CATHODE";
+    if (engine == core::unit::Sampler) return "SAMPLER";
+    const engines::EngineDesc* d = engines::find(engine);
+    return d ? d->name : "?";
+}
+
+bool presetReady(int id) { return builtin(id) || (id >= 0 && cacheFind(id) != nullptr); }
 
 bool presetLoad(int id) {
     if (id < 0) return false;
-    if (id < kBasePresets) return true;
+    if (builtin(id)) return true;
     if (CacheSlot* hit = cacheFind(id)) { hit->used = ++gCacheTick; return true; }
     const int k = listFind(id);
     if (k < 0 || !gStorage) return false;
-    uint8_t buf[kPresetBodySize + 1];
+    uint8_t buf[kPresetMaxBytes + 1];
     size_t n = 0;
     PresetRecord rec;
     if (!gStorage->readFile(gList[k].file, buf, sizeof(buf), n) || parsePresetFile(buf, n, rec) != PresetParse::Ok || rec.id != id) return false;
     // the file is what plays; if the index was stale (a file replaced with the same name, size and date) the list takes its description
-    gList[k].cat = rec.cat;
+    gList[k].engine = rec.engine;
+    gList[k].role = rec.role;
     gList[k].voices = rec.voices;
     gList[k].bank[0] = rec.bank[0];
     gList[k].bank[1] = rec.bank[1];
@@ -275,7 +361,8 @@ static int listAdd(const PresetRecord& r, const char* file, bool force) {
     PresetInfo x;
     memset(&x, 0, sizeof(x));
     x.id = r.id;
-    x.cat = r.cat;
+    x.engine = r.engine;
+    x.role = r.role;
     x.voices = r.voices;
     x.bank[0] = r.bank[0];
     x.bank[1] = r.bank[1];
@@ -302,8 +389,8 @@ static void readOneFile(void* p, const char* name, uint32_t size, uint32_t) {
     OpenCtx& c = *static_cast<OpenCtx*>(p);
     if (!isPrsName(name)) return;
     ++c.seen;
-    if (!presetFileNameOk(name) || size != (uint32_t)kPresetBodySize) { ++c.ignored; return; }
-    uint8_t buf[kPresetBodySize + 1];
+    if (!presetFileNameOk(name) || (size != (uint32_t)kPresetV1Size && size != (uint32_t)kPresetSize)) { ++c.ignored; return; }
+    uint8_t buf[kPresetMaxBytes + 1];
     size_t got = 0;
     PresetRecord rec;
     if (!c.st->readFile(name, buf, sizeof(buf), got)) { ++c.ioErrors; return; }
@@ -463,7 +550,8 @@ static void indexFollows() {
 bool presetLibraryOpen() { return gStorage && gList; }
 PresetSave presetSave(PresetRecord& rec, int overwriteId, int& idOut) {
     if (!gStorage || !gList) return PresetSave::NoCard;
-    if (!presetHeadOk(kPresetIdMin, rec.cat, rec.voices, rec.bank, rec.name)) return PresetSave::BadPreset;
+    presetBanksOf(rec);
+    if (!presetHeadOk(kPresetIdMin, rec.engine, rec.role, rec.voices, rec.bank, rec.name)) return PresetSave::BadPreset;
     int id;
     char oldFile[kPresetFileMax + 1] = {0};
     if (overwriteId >= 0) {
@@ -482,7 +570,7 @@ PresetSave presetSave(PresetRecord& rec, int overwriteId, int& idOut) {
     if (oldFile[0]) strcpy(file, oldFile);
     else presetFileNameFor(id, rec.name, file);
     if (overwriteId < 0 && gStorage->fileExists(file)) return PresetSave::Exists;
-    uint8_t body[kPresetBodySize];
+    uint8_t body[kPresetSize];
     encodePresetFile(rec, body);
     if (!gStorage->writeFile(file, body, sizeof(body))) return PresetSave::WriteFailed;
     PresetInfo before;
@@ -501,8 +589,8 @@ PresetSave presetSave(PresetRecord& rec, int overwriteId, int& idOut) {
 
 bool applyPresetFx(FxSettings& fx, int part, int id, int16_t sends[kSends], uint8_t othersSend) {
     if (part < 0 || part >= kFxParts || id < 0) return false;
-    const CacheSlot* s = id < kBasePresets ? nullptr : cacheFind(id);
-    if (id >= kBasePresets && !s) return false;   // not read yet: nothing changes
+    const CacheSlot* s = builtin(id) ? nullptr : cacheFind(id);
+    if (!builtin(id) && !s) return false;   // not read yet: nothing changes
     for (int k = 0; k < kSends; ++k) sends[k] = 0;
     for (int k = 0; k < kFxParams; ++k) fx.amp[part][k] = (int16_t)fxDefault(FX_AMP, k);   // an amp OFF with its knobs at their defaults
     if (!s) return true;
@@ -528,16 +616,38 @@ void migratePages(int16_t pg[kSynthPages][kParamsPerPage]) {
 bool applyPresetIndex(int16_t pg[kSynthPages][kParamsPerPage], int id) {
     if (id < 0) return false;
     if (id < kBasePresets) { applyPreset(pg, kPresets[id]); return true; }
-    const CacheSlot* s = cacheFind(id);
-    if (!s) return false;
-    const PresetRecord& r = s->rec;
+    const CacheSlot* s = builtinRow(id) ? nullptr : cacheFind(id);
+    if (!s || s->rec.engine != core::unit::Cathode) return false;
     const int16_t clock = pg[PG_GLOB][4];   // (the project's, not the sound's)
-    for (int p = 0; p < kSynthPages; ++p)
-        for (int k = 0; k < kParamsPerPage; ++k) pg[p][k] = r.v[p * kParamsPerPage + k];
+    memcpy(pg, s->rec.v, sizeof(int16_t) * kSynthPages * kParamsPerPage);   // (a version 1 file's banks and old detune were converted as it was read)
     pg[PG_GLOB][4] = clock;
-    for (int b = 0; b < 2; ++b)   // an oscillator on a bank: WAVE = 4 + the bank (a missing file plays the nearest basic wave: the part still sounds)
-        if (r.bank[b] != 255) pg[b == 0 ? PG_OSC1 : PG_OSC2][0] = (int16_t)(kBasicWaves + r.bank[b]);
-    migratePages(pg);
+    return true;
+}
+
+bool applyPresetSound(UnitId engine, int16_t params[cap::kSoundParams], int16_t colour[cap::kColourParams], int id) {
+    if (engine == core::kNoUnit || presetEngine(id) != engine || !presetReady(id)) return false;
+    const CacheSlot* s = builtin(id) ? nullptr : cacheFind(id);
+    if (engine == core::unit::Cathode) {
+        static_assert(kSynthPages * kParamsPerPage <= cap::kSoundParams, "CATHODE's pages are a sound's first values");
+        if (!applyPresetIndex(reinterpret_cast<int16_t(*)[kParamsPerPage]>(params), id)) return false;
+    } else if (const EnginePreset* r = builtinRow(id)) {
+        int n = 0;
+        if (!engines::paramsOf(engine, &n) || n > cap::kSoundParams) return false;
+        for (int i = 0; i < cap::kSoundParams; ++i) params[i] = i < n ? r->v[i] : 0;
+    } else {
+        if (!s || s->rec.engine != engine) return false;
+        memcpy(params, s->rec.v, sizeof(s->rec.v));
+    }
+    // COLOUR: the preset's (the built-in presets: its defaults), but the lane's LEVEL and PAN
+    const int16_t level = colour[engines::colour::LEVEL], pan = colour[engines::colour::PAN];
+    if (s) memcpy(colour, s->rec.colour, sizeof(s->rec.colour));
+    else {
+        PresetRecord d;
+        presetColourDefaults(d);
+        memcpy(colour, d.colour, sizeof(d.colour));
+    }
+    colour[engines::colour::LEVEL] = level;
+    colour[engines::colour::PAN] = pan;
     return true;
 }
 
