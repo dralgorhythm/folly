@@ -117,6 +117,7 @@ bool readRunFile(char* t, size_t cap) {   // NEMRUN.TXT: "K0" to start, "K0 next
 #if defined(DBOY_SESSION_K3B) && DBOY_SESSION_K3B
     if (strncmp(t, "K3 done", 7) == 0) { snprintf(t, cap, "K3B"); }   // the K3B build follows K3 on the same card
 #endif
+    if (strncmp(t, "K4 done", 7) == 0) { snprintf(t, cap, "K5"); }   // one card: the automatic K4 runs, then K5 by hand
     for (const Table& tb : kTables)
         if (strncmp(t, tb.id, strlen(tb.id)) == 0) { gTable = &tb; return true; }
     return false;   // not a session this build knows
