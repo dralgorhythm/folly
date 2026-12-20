@@ -368,9 +368,11 @@ struct WorldSetup {
 
 // ---- a Ground's progression (design section 14.3): the chord the whole band hears, as degrees of the project's key and scale
 enum Advance : uint8_t { ADV_BAR, ADV_WORLD, kAdvances };   // append-only: what moves it on, every RATE bars or a world channel's hit
+enum SlotFlag : uint8_t { kSlotBorrow = 1 };   // append-only bits. BORROW: the chord comes from the parallel major or minor (app::parallelScale)
+constexpr uint8_t kSlotFlags = kSlotBorrow;    // every known bit
 struct ChordSlot {
     uint8_t degree;    // lim::kChordDegree, I..VII; its quality comes from the scale
-    uint8_t pad;       // 0: kept for an alteration (a borrowed chord) without moving the layout
+    uint8_t flags;     // SlotFlag; unknown bits load as 0
 };
 struct Progression {
     ChordSlot slots[cap::kChordSlots];

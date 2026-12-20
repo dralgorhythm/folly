@@ -503,7 +503,7 @@ void sanitize(Ground& g) {
     Progression& p = g.prog;
     for (ChordSlot& c : p.slots) {
         clampTo(c.degree, lim::kChordDegree.lo, lim::kChordDegree.hi);
-        c.pad = 0;
+        c.flags &= kSlotFlags;
     }
     clampTo(p.length, 1, cap::kChordSlots);
     clampTo(p.rate, lim::kChordRate.lo, lim::kChordRate.hi);
