@@ -1524,4 +1524,12 @@ void drawScreen(Canvas& cv, const Ui& ui) {
     }
 }
 
+// The start-up mark: a neutral placeholder until the product has its name (R01 #317); R03 #319 puts the name here.
+constexpr const char kMark[] = "STARTING" GLYPH_ELLIPSIS;
+
+void drawMark(Canvas& cv) {
+    cv.begin(kScreenBg);
+    cv.text(F::kDisplay600_18, kWidth / 2, (kHeight - F::kDisplay600_18.lineHeight()) / 2, kMark, kDim, Align::Center, kLs10);
+}
+
 }  // namespace gfx

@@ -1,7 +1,7 @@
 // board::Lcd on the host, against a fake bus that records what reaches the panel (tests/board/FakeLcdBus.*): the tiles it sends must be exactly the
 // ones the plain presenter sends (the one before display-list signatures, kept here as RefPresenter: rasterise every strip, hash every tile's
-// pixels, send the tiles whose hash moved). Over every ScreenStates scene in a row, animated sequences, the two forced full resends (waking from the
-// screen saver, the boot picture), a frame over many passes, and random display lists. Also the Canvas's byte stability that signatures rest on.
+// pixels, send the tiles whose hash moved). From the start-up mark, over every ScreenStates scene in a row, animated sequences, the forced full resend
+// (waking from the screen saver), a frame over many passes, and random display lists. Also the Canvas's byte stability that signatures rest on.
 //
 //   ctest --test-dir tests/build -R lcd        (prints the host time per frame of both presenters)
 #include <stdio.h>
@@ -13,7 +13,7 @@
 #include "../app/ScreenStates.h"
 #include "FakeLcdBus.h"
 #include "board/Lcd.h"
-#include "gfx/BootImage.h"
+#include "gfx/Screen.h"
 #include "gfx/fonts/Fonts.h"
 
 static int checks = 0, fails = 0;
@@ -36,11 +36,6 @@ struct RefPresenter {
         LcdWrite w{tx * kTileW, s * kRows, tx * kTileW + kTileW - 1, s * kRows + kRows - 1, {}};
         for (int r = 0; r < kRows; ++r) w.px.insert(w.px.end(), strip + r * gfx::kWidth + tx * kTileW, strip + r * gfx::kWidth + tx * kTileW + kTileW);
         writes.push_back(std::move(w));
-    }
-    void boot() {
-        gfx::BootImage img;
-        for (int s = 0; s < kStrips; ++s) { img.rows(strip, kRows); for (int tx = 0; tx < kTilesX; ++tx) send(s, tx); }
-        first = true;
     }
     void wake() { first = true; }
     void present(const gfx::Canvas& frame) {
@@ -69,7 +64,7 @@ struct Pair {
     RefPresenter ref;
     double lcdUs = 0, refUs = 0;
     long frames = 0, sentTotal = 0, rasteredTotal = 0, passesTotal = 0;
-    Pair() { lcd.init(); lcd.showBootImage(); ref.boot(); }
+    Pair() { lcd.init(); }
     void present(const gfx::Canvas& cv, const std::string& what, uint32_t budgetUs = 0) {
         const size_t at = gLcdBus.writes.size(), refAt = ref.writes.size();
         auto t0 = HostClock::now();
@@ -220,7 +215,12 @@ int main() {
     byteStability();
 
     Pair p;
-    ok(gLcdBus.writes.size() == (size_t)board::Lcd::kStrips * board::Lcd::kTilesX && gLcdBus.writes == p.ref.writes, "the boot picture: every tile");
+    {   // power-on: the mark is the panel's first frame, and all of it goes
+        gfx::Canvas cv(gArena, sizeof(gArena));
+        gfx::drawMark(cv);
+        p.present(cv, "the start-up mark");
+        ok(p.lcd.tilesSent == board::Lcd::kStrips * board::Lcd::kTilesX, "the start-up mark: every tile");
+    }
 
     // one pass a frame (the firmware's default)
     scenes(p, 0, "");
@@ -228,7 +228,7 @@ int main() {
     printf("scenes + animation, %ld frames: Lcd %.0f us/frame, plain presenter %.0f us/frame; %.1f tiles sent, %.1f rasterised a frame (of %d)\n",
            f1, p.lcdUs / f1, p.refUs / f1, (double)p.sentTotal / f1, (double)p.rasteredTotal / f1, board::Lcd::kStrips * board::Lcd::kTilesX);
 
-    // the forced full resends: waking from the screen saver, and the boot picture
+    // the forced full resend: waking from the screen saver
     {
         gfx::Canvas cv(gArena, sizeof(gArena));
         Rig r;
@@ -241,12 +241,6 @@ int main() {
         p.ref.wake();
         p.present(cv, "play after waking");
         ok(p.lcd.tilesSent == 810, "waking sends every tile");
-        const size_t at = gLcdBus.writes.size(), refAt = p.ref.writes.size();
-        p.lcd.showBootImage();
-        p.ref.boot();
-        p.same(at, refAt, "the boot picture again");
-        p.present(cv, "play after the boot picture");
-        ok(p.lcd.tilesSent == 810, "after the boot picture every tile is sent");
 
         // a frame given up half way (a new start() over it): the next is sent whole
         Rig r2;
