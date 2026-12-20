@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "app/Model.h"   // kLanes
+#include "core/Landing.h"
 
 namespace app {
 
@@ -27,7 +28,15 @@ struct Transport {
     volatile uint32_t songEnds = 0;    // a song that stops has ended
     volatile uint32_t playGen = 0;     // counts PLAY presses: a STOP + PLAY between two audio blocks is still a new start
     volatile uint32_t hitAtMs[kLanes] = {};   // when each lane last played (the layer LED flash)
+    // Landings (core/Landing.h): the main loop posts, the sequencer lands each on its step line. A lane's mute flips are counted on both sides,
+    // each side writing only its own counter: flips posted (the UI) and flips landed (the sequencer, from the landing's count).
+    core::LandingRing landings;
+    volatile uint8_t muteFlips[kLanes] = {};
+    volatile uint8_t muteLanded[kLanes] = {};
 };
+
+// A mute flip (or an odd number of them) on lane `lane` is posted and has not landed: the lane will change at its step line.
+inline bool mutePending(const Transport& tp, int lane) { return ((uint8_t)(tp.muteFlips[lane] - tp.muteLanded[lane]) & 1) != 0; }
 
 }  // namespace app
 
