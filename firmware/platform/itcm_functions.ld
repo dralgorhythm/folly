@@ -12,6 +12,7 @@
 *(.text._ZN3app15waveBankNearestEi)
 *(.text._ZN3app9Sequencer4stepEm)
 *(.text._ZN3app9Sequencer8playStepEiiiyim)
+*(.text._ZN3app9Sequencer13findFollowersEm)
 *(.text._ZNK3app9Sequencer6timeOfERKNS0_2EvE)
 *(.text._ZNK3app9Sequencer11stepSamplesEv)
 *(.text._ZN3app9Sequencer7deliverEy)

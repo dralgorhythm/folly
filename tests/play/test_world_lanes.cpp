@@ -361,6 +361,16 @@ void testWorldPitch() {
         far += !(scaleNote && near && !inSet(n, wide));
     }
     CHECK(far == 0, "CHORD strays to a passing scale note: %d not", far);
+    int marks = 0, wrong = 0;   // every stray is marked in the trace, with the note it left and how far it moved
+    for (const core::ProbeEvent& e : s.sink.probes) {
+        if (e.kind != core::ProbeKind::Stray) continue;
+        ++marks;
+        const int moved = (int8_t)e.b;
+        wrong += e.a == 1 ? !(moved != 0 && std::abs(moved) <= 2 && inSet(e.c, chordOk))
+               : e.a == 0 || e.a == 3 ? !(std::abs(moved) == 1 && inSet(e.c, e.a ? keyNotes(2, 2) : keyOk)) : 1;   // (FREE lane 2 never strays)
+    }
+    const size_t strayed = s.pitches(0).size() + s.pitches(1).size() + s.pitches(3).size();
+    CHECK(marks == (int)strayed && wrong == 0, "stray marks: %d for %zu notes, %d wrong", marks, strayed, wrong);
     Run s2(makePitched);
     s2.play(8, 128);
     CHECK(s2.pitches(0) == s.pitches(0), "strays repeat (the run seed, the hit's tick)");

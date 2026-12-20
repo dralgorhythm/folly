@@ -39,15 +39,20 @@ constexpr const ParamUnit* paramUnit(UnitId u) {
 }
 constexpr bool unitIsFx(UnitId u) { return paramUnit(u) && paramUnit(u)->fx; }
 
+// What a row is, beyond where it lives. Setup (design 12.1a): set on its face and stored with the project, never under TEMP, a card or a lock.
+enum RowFlag : uint8_t { kRowSetup = 1 };
+
 struct ParamRow {
     ParamId id;
     uint8_t page;       // PageId, or FxView for an FX unit: where the knob is today, free to move
     uint8_t slot;       // the knob on that page, 0..7 (an FX unit: the value's index in its view, 8 and up holding no knob there yet)
     const char* name;   // its identity name, one token, frozen with the id (made from the page and label at the start; a relabel leaves it)
+    uint8_t flags = 0;  // RowFlag
 };
 
 // ---- the committed id list: append at the end, never edit a row
 #define R(u, i, pg, s, name) ParamRow{ParamId{u, i}, pg, s, name}
+#define RS(u, i, pg, s, name) ParamRow{ParamId{u, i}, pg, s, name, kRowSetup}
 inline constexpr ParamRow kParamRows[] = {
     // unit::Cathode
     R(unit::Cathode, 0, PG_OSC1, 0, "OSC1.WAVE"),
@@ -211,13 +216,13 @@ inline constexpr ParamRow kParamRows[] = {
     R(unit::FxComp, 6, FX_COMP, 6, "COMP.MIX"),
     R(unit::FxComp, 7, FX_COMP, 7, "COMP.SC_HPF"),
     // unit::FxAmp
-    R(unit::FxAmp, 0, FX_AMP, 0, "AMP.MODEL"),
+    RS(unit::FxAmp, 0, FX_AMP, 0, "AMP.MODEL"),
     R(unit::FxAmp, 1, FX_AMP, 1, "AMP.DRIVE"),
     R(unit::FxAmp, 2, FX_AMP, 2, "AMP.BASS"),
     R(unit::FxAmp, 3, FX_AMP, 3, "AMP.MID"),
     R(unit::FxAmp, 4, FX_AMP, 4, "AMP.TREBLE"),
     R(unit::FxAmp, 5, FX_AMP, 5, "AMP.PRESENCE"),
-    R(unit::FxAmp, 6, FX_AMP, 6, "AMP.CAB"),
+    RS(unit::FxAmp, 6, FX_AMP, 6, "AMP.CAB"),
     R(unit::FxAmp, 7, FX_AMP, 7, "AMP.LEVEL"),
     // unit::FxSend: DELAY and REVERB are retired (their ids are kept, never reused; a sound's sends are its COLOUR, app::sendOf). CHORUS is live
     // until X10 makes the chorus a swap-in for a send slot (T25a)
@@ -225,15 +230,16 @@ inline constexpr ParamRow kParamRows[] = {
     R(unit::FxSend, 1, FX_SENDS, 1, "SENDS.REVERB"),
     R(unit::FxSend, 2, FX_SENDS, 2, "SENDS.CHORUS"),
     // X10: each slot's model and its CHARACTER, values 8 and 9 of the effect (no knob on today's eight-knob view: app/FxParams.h)
-    R(unit::FxDelay, 8, FX_DELAY, kFxModel, "DELAY.MODEL"),
+    RS(unit::FxDelay, 8, FX_DELAY, kFxModel, "DELAY.MODEL"),
     R(unit::FxDelay, 9, FX_DELAY, kFxCharacter, "DELAY.CHARACTER"),
-    R(unit::FxReverb, 8, FX_REVERB, kFxModel, "REVERB.MODEL"),
+    RS(unit::FxReverb, 8, FX_REVERB, kFxModel, "REVERB.MODEL"),
     R(unit::FxReverb, 9, FX_REVERB, kFxCharacter, "REVERB.CHARACTER"),
     // N09: DUCK's master, values 8 and 9 of COMP (app/FxParams.h)
     R(unit::FxComp, 8, FX_COMP, kFxDuckDepth, "COMP.DUCK_DEPTH"),
     R(unit::FxComp, 9, FX_COMP, kFxDuckRelease, "COMP.DUCK_REL"),
 };
 #undef R
+#undef RS
 constexpr int kParamRowCount = (int)(sizeof(kParamRows) / sizeof(kParamRows[0]));
 
 namespace detail {
@@ -267,10 +273,10 @@ inline uint8_t lockKey(int page, int param) { return (uint8_t)(page * kParamsPer
 inline int lockPage(uint8_t key) { return key / kParamsPerPage; }
 inline int lockParam(uint8_t key) { return key % kParamsPerPage; }
 inline bool lockIsFx(uint8_t key) { return lockPage(key) >= PG_COUNT; }
-// A setup parameter (design 12.1a): set on its face and stored with the project, never under TEMP, a card or a lock. An effect's MODEL, and
-// the amp's MODEL and CAB (a new model or box is a fade; an amp that is off stays off).
+// A setup parameter: its row has kRowSetup (an effect's MODEL; the amp's MODEL and CAB: a new model or box is a fade, an amp that is off stays off).
 constexpr bool paramIsSetup(ParamId id) {
-    return ((id.unit == unit::FxDelay || id.unit == unit::FxReverb) && id.index == kFxModel) || (id.unit == unit::FxAmp && (id.index == 0 || id.index == 6));
+    for (const ParamRow& r : kParamRows) if (r.id == id) return (r.flags & kRowSetup) != 0;
+    return false;
 }
 
 // ---- effect locks (X10b part 1): a step locks an effect parameter by its ParamId. In RAM the lock's byte key is a row of kFxLocks, the table
