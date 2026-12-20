@@ -81,6 +81,8 @@ const SessionRun kK4[] = {
     {"full mix gov", 520, 0, SessionScene::Stress, 1, LoadNone, 60, 4000, FxFull},
     {"stress split", 520, 0, SessionScene::Stress, 0, LoadNone, 60, 4000},
     {"demo v0 gov", 520, 0, SessionScene::DemoV0, 1, LoadNone, 40, 4000},
+    {"plate only", 520, 0, SessionScene::Stress, 0, LoadNone, 60, 4000, FxReverbOnly},     // #361: PLATE's cost as built
+    {"plate cached", 520, 0, SessionScene::Stress, 0, LoadNone, 60, 4000, FxReverbShort},  // its ring folded to 16 KB: the gap is the misses
 };
 // K5: DEMO V0 played by hand (the play-along on the run sheet); the log is written at the person's STOP, or after 15 minutes
 const SessionRun kK5[] = {
