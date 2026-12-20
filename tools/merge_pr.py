@@ -49,8 +49,10 @@ def main(argv):
     main_head = api(f"repos/{REPO}/git/ref/heads/{base}")["object"]["sha"]
     red = main_red() if base == "main" else None
     if red and not fix:
-        sys.exit(f"main is red ({red}): merges wait until a main run finishes green after the revert or the fix "
-                 "(a PR that fixes it merges with --fix)")
+        issues = api(f"repos/{REPO}/issues?state=open&labels=main-red&per_page=1")
+        sys.exit(f"main is red ({red}{', ' + issues[0]['html_url'] if issues else ''}): merges wait until a main run finishes "
+                 "green. One owner fixes it (the integrator, unless the issue names another), in one PR merged with --fix: "
+                 "don't copy the fix into your PR, just retry after main is green.")
     api("-X", "PUT", f"repos/{REPO}/pulls/{n}/merge", "-f", "merge_method=squash", "-f", f"sha={head}")
     print(f"#{n} squash-merged onto {base} {main_head[:7]}")
 
