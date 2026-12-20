@@ -5,28 +5,19 @@
 
 namespace app {
 
-// MIXER: four views, the MIXER key again cycles them. 1/4 the parts' levels and the master; 2/4 their voices and the cost; 3/4 their priority; 4/4 the CPU and
-// the auto-degrade. The view is its view-state. Auto-degrade itself (Panel::autoDegrade_, the ladder) is the panel's: the engine reads it, so Ui keeps it.
+// MIXER: one view since the L11 cut, the sounds' levels and the master; the MIXER key again goes back. The voices, priority and CPU views left the
+// device (design §11.4: a badge comes with U01). Auto-degrade itself (Panel::autoDegrade_, the ladder) is the panel's: the engine reads it, so Ui keeps it.
 class MixerMode final : public ModeController {
    public:
-    // this mode's own knobs (Bind::id): its vocabulary, read by nobody else. They start at B::Mode, past the shared tags (Binding.h)
-    enum Tag : int16_t { AutoDeg = B::Mode, CpuLoad, DegradeB, CostB };
-
     explicit MixerMode(Panel& p) : p_(p) {}
 
     void bindings(Bind out[8]) const override;
-    bool describe(const Bind& b, int i, Cell& c) const override;
-    bool apply(const Bind& b, int d) override;
-    bool place(const Bind& b, int& value, int& lo, int& hi) const override;
-    float bar(const Bind& b) const override;
     bool key(Key k) override;
-    void cycleView() override;
 
-    int sub() const { return sub_; }   // 0 levels; 1 voices; 2 priority; 3 CPU and degrade
+    int sub() const { return 0; }   // (one view; the web state still reads it until X07)
 
    private:
     Panel& p_;
-    int sub_ = 0;
 };
 
 }  // namespace app

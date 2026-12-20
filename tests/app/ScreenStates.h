@@ -134,9 +134,7 @@ inline const ScreenStateList& screenStates() {
              r.lane(0).st[4].setLock(lockKey(PG_FLT1, 1), 100); r.key(Key::Flt1); r.sv.now += 2000;
          }},
         {"mix1", [](Rig& r) { r.key(Key::Mixer); }},
-        {"mix2", [](Rig& r) { r.key(Key::Mixer); r.key(Key::Mixer); r.sv.now += 2000; }},
         {"rec", [](Rig& r) { r.sv.recOn = true; r.key(Key::Rec); r.key(Key::Rec); static std::vector<int16_t> take(66150); for (size_t i = 0; i < take.size(); ++i) take[i] = (int16_t)(22000.0 * exp(-(double)(i % 22050) / 4000.0) * sin(i * 0.05)); r.sv.recNow.state = app::REC_TAKING; r.sv.recNow.data = take.data(); r.sv.recNow.frames = 66150; r.sv.recNow.peak = 0.5f; r.sv.now += 100; r.ui->tick(); }},
-        {"mix4", [](Rig& r) { for (int i = 0; i < 4; ++i) r.key(Key::Mixer); r.sv.now += 2000; }},
         {"browse", [](Rig& r) { r.key(Key::File); r.key(Key::Down); r.key(Key::Down); }},
         {"project", [](Rig& r) { r.pj->key = 9; r.pj->scale = 2; r.key(Key::Info); }},
         {"osc-bank", [](Rig& r) { waveSet().present[4] = true; r.ui->layerDown(0); r.ui->layerUp(0); r.key(Key::Osc1); r.pj->parts[r.ui->part()].pages[PG_OSC1][0] = (int16_t)(kBasicWaves + 4); r.pj->parts[r.ui->part()].pages[PG_OSC1][1] = 70; }},
@@ -146,7 +144,7 @@ inline const ScreenStateList& screenStates() {
         {"fx-chorus", [](Rig& r) { for (int i = 0; i < 3; ++i) r.key(Key::Spare); }},
         {"fx-comp", [](Rig& r) { for (int i = 0; i < 4; ++i) r.key(Key::Spare); r.ui->turn(0, 1); r.ui->turn(1, 8); }},
         {"fx-amp", [](Rig& r) { for (int i = 0; i < 5; ++i) r.key(Key::Spare); for (int i = 0; i < 2; ++i) r.ui->turn(0, 1); r.ui->turn(2, 6); r.ui->turn(4, 8); }},
-        {"fx-sends", [](Rig& r) { for (int i = 0; i < 6; ++i) r.key(Key::Spare); r.ui->turn(1, 40); r.ui->turn(2, 20); r.key(Key::PartK); r.ui->turn(3, 60); }},
+        {"fx-sends", [](Rig& r) { for (int i = 0; i < 6; ++i) r.key(Key::Spare); r.ui->turn(1, 40); r.ui->turn(2, 20); for (int i = 0; i < 3; ++i) r.ui->turn(0, 1); r.ui->turn(3, 60); }},   // T1 to lane 4, a lane of part B
         {"project-midi", [](Rig& r) { r.key(Key::Info); r.key(Key::Info); for (int i = 0; i < 8; ++i) r.ui->turn(0, 1); r.ui->tick(); }},
         {"save-new", [](Rig& r) {
              r.key(Key::File);
@@ -199,17 +197,10 @@ inline const ScreenStateList& screenStates() {
              r.key(Key::Osc1); r.folder(0, 1); r.pick(0, 4);
          }},
         {"picker-file", [](Rig& r) { r.card(); r.folder(4, 2); r.pick(4, 12); r.key(Key::File); }},
-        {"song", [](Rig& r) { r.key(Key::SongK); r.key(Key::Down); }},
         {"toast", [](Rig& r) { r.key(Key::Mute); r.key(Key::Mute); r.ui->say("LANE 1 MUTED"); }},
         {"step_empty", [](Rig& r) { r.key(Key::StepK); r.lane(0).eu = 0; r.key(Key::Right); }},
-        {"cpu", [](Rig& r) {   // the default project with its effects in use: what the CPU view is there for
-             r.pj->fx.send[0][1] = 40; r.pj->fx.send[1][0] = 50; r.pj->fx.send[1][1] = 60; r.pj->fx.send[2][1] = 20;
-             for (int i = 0; i < 4; ++i) r.key(Key::Mixer);
-             r.sv.now += 2000;
-         }},
         {"slice", setupSlice},
         {"slice_edit", [](Rig& r) { setupSlice(r); r.key(Key::Osc2); r.ui->turn(0, 1); r.ui->turn(1, 1); }},   // OSC 2 again: the slices one by one, the second one chosen and moved
-        {"mix3", [](Rig& r) { for (int i = 0; i < 3; ++i) r.key(Key::Mixer); r.sv.now += 2000; }},   // PRIORITY
         {"project-export", [](Rig& r) { for (int i = 0; i < 3; ++i) r.key(Key::Info); }},
     };
     return states;

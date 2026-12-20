@@ -36,8 +36,6 @@ const Ladder& Ui::ladder() const {
     return ladder_;
 }
 
-void Ui::fixSongRow() { songMode_.fix(); }
-
 // Everything the UI points at, made valid for the model as it is now: the part on screen may have changed type, the pattern may have
 // switched under it (a queued switch, a song), a lane may have got shorter, a song may have lost its rows. Called before every input
 // and every frame, so no handler and no drawing ever reads past what exists.
@@ -46,7 +44,6 @@ void Ui::settle() {
     ensurePage();
     fixPage();
     stepMode_.fix();
-    fixSongRow();
     if (ps.held.on && ps.held.idx >= lane().n) ps.held.off();
     if (ps.lockOn && (ps.lockPat != tp_.pat || ps.lockIdx >= pattern().lanes[ps.lockLane].n)) ps.closeLock();
     fxMode_.fix();
@@ -71,7 +68,6 @@ void Ui::settle() {
 ModeController& Ui::controller() {
     switch (ps.mode) {
         case Mode::Play: return playMode_;
-        case Mode::Song: return songMode_;
         case Mode::ProjectM: return projectMode_;
         case Mode::Step: return stepMode_;
         case Mode::Sound: return soundMode_;
@@ -104,7 +100,7 @@ BindCtx Ui::bindCtx(const Bind& bd) const {
     Pattern& pat = pj_.patterns[tp_.pat];
     Lane& ln = pat.lanes[ps.sel];
     const int midiLane = projectMode_.midiLane();
-    return BindCtx{pj_, ln, ln.st[ps.cursor], pj_.songs[tp_.songIdx], const_cast<RecSettings&>(recSess_.settings()), pat.lanes[midiLane], midiLane, songMode_.row(), bd.arg};
+    return BindCtx{pj_, ln, ln.st[ps.cursor], pj_.songs[tp_.songIdx], const_cast<RecSettings&>(recSess_.settings()), pat.lanes[midiLane], midiLane, 0, bd.arg};
 }
 
 void Ui::describe(const Bind& bd, int i, Cell& c) const {
@@ -326,7 +322,6 @@ void Ui::goBack() {
 void Ui::selectLane(int i) {
     if (ps.lockOn && ps.lockLane != i) ps.closeLock();
     ps.sel = i;
-    ps.part = lane().part;
     fixPage();
     dirty();
 }
@@ -340,8 +335,7 @@ void Ui::fixPage() {
 
 void Ui::ensurePage() {
     if (ps.mode != Mode::Sound || pageExists(ps.page)) return;
-    if (isSamplerPart(ps.part) && !partHasLane(ps.part)) ps.page = PG_GLOB;
-    else if (isSamplerPart(ps.part)) {
+    if (isSamplerPart(curSound())) {
         switch (ps.page) {
             case PG_OSC1: case PG_OSC2: case PG_SUB: ps.page = PG_SMP; break;
             case PG_FLT1: case PG_FLT2: ps.page = PG_SFLT; break;
@@ -384,20 +378,7 @@ void Ui::start() {
     if (tp_.playing) return;
     if (tp_.clockExt) say(pj_.parts[0].pages[PG_GLOB][4] == 1 ? "WAITING FOR THE MIDI CLOCK" : "WAITING FOR THE SYNC INPUT");
     tp_.pstep = 0;
-    if (ps.mode == Mode::Song) {   // PLAY on the SONG screen plays the song from the selected row
-        Song& so = song();
-        if (!so.nRows) { say("THIS SONG IS EMPTY" GLYPH_DOT GLYPH_DISC " ADDS A ROW"); return; }
-        const int r = clampi(songMode_.row(), 0, so.nRows - 1);
-        tp_.playRow = (uint8_t)r;
-        tp_.repLeft = so.rows[r].rep;
-        tp_.jumpTo = -1;
-        tp_.pat = so.rows[r].pat;
-        tp_.nextPat = -1;
-        tp_.songPlaying = 1;
-        ps.closeLock();
-    } else {
-        tp_.songPlaying = 0;
-    }
+    tp_.songPlaying = 0;   // (no SONG key since L11: PLAY plays the pattern on screen)
     tp_.gstep = -1;
     tp_.shownStep = -1;
     tp_.playGen = tp_.playGen + 1;
@@ -470,38 +451,25 @@ void Ui::pressKey(Key k) {
             break;
         case Key::Mixer: setMode(Mode::Mixer); break;   // (in MIXER: MixerMode::key)
         case Key::Info: setMode(Mode::ProjectM); break;   // (in PROJECT: ProjectMode::key)
-        case Key::SongK: setMode(Mode::Song); break;      // (in SONG: SongMode::key)
         case Key::Spare:   // the bottom-left key: the effects (in FX: FxMode::key cycles the views)
             setMode(Mode::Fx);
             fxMode_.entered();
             break;
-        case Key::PartK: {
-            const int next = (ps.part + 1) % kSounds;
-            for (int i = 0; i < kLanes; ++i) if (pattern().lanes[i].part == next) { selectLane(i); break; }   // (the lane rule: a lock on another lane closes)
-            ps.part = next;   // (a part no lane plays: the selected lane stays)
-            if (ps.lockOn && pattern().lanes[ps.lockLane].part != ps.part) ps.closeLock();   // a lock is its lane's part's: never edited under another part's pages
-            fixPage();
-            Text t;
-            t.add("PART ").add(kPartName[ps.part]);
-            say(t.c_str());
-            break;
-        }
-        case Key::Osc1: case Key::Osc2: case Key::Sub: case Key::Flt1: case Key::Flt2: case Key::Grit: case Key::Amp: case Key::ModK:
-        case Key::Glob: {
+        // (PART, GLOBAL and SONG have no job since the L11 cut: the selected lane is the only context, CLOCK moved to PROJECT; U01 reassigns the keys)
+        case Key::Osc1: case Key::Osc2: case Key::Sub: case Key::Flt1: case Key::Flt2: case Key::Grit: case Key::Amp: case Key::ModK: {
             static const struct { Key k; int8_t synth, sampler; const char* name; } kSoundKeys[] = {
                 {Key::Osc1, PG_OSC1, PG_SMP, "OSC 1"}, {Key::Osc2, PG_OSC2, PG_SLC, "OSC 2"}, {Key::Sub, PG_SUB, PG_LOOP, "SUB"},
                 {Key::Flt1, PG_FLT1, PG_SFLT, "FLT 1"}, {Key::Flt2, PG_FLT2, -1, "FLT 2"}, {Key::Grit, PG_GRIT, PG_GRIT, "GRIT"},
-                {Key::Amp, PG_AMP, PG_SAMP, "AMP"}, {Key::ModK, PG_MOD, PG_MOD, "MOD"}, {Key::Glob, PG_GLOB, PG_GLOB, "GLOBAL"}};
+                {Key::Amp, PG_AMP, PG_SAMP, "AMP"}, {Key::ModK, PG_MOD, PG_MOD, "MOD"}};
             for (const auto& sk : kSoundKeys) {
                 if (sk.k != k) continue;
-                const int target = isSamplerPart(ps.part) ? sk.sampler : sk.synth;
+                const int target = isSamplerPart(curSound()) ? sk.sampler : sk.synth;
                 if (target < 0) {
                     Text t;
                     t.add(sk.name).add(": NOT ON A SAMPLER PART");
                     say(t.c_str());
                     break;
                 }
-                if (isSamplerPart(ps.part) && target != PG_GLOB && !partHasLane(ps.part)) { say("NO LANE PLAYS THIS PART: GIVE IT ONE WITH PLAYED BY"); break; }
                 if (soundMode_.pageKey(target)) break;   // the SLICE key again: the slices one by one
                 if (ps.mode == Mode::Sound && ps.page == target) { goBack(); break; }   // pressing the page you are on goes back
                 setMode(Mode::Sound, target);
@@ -535,9 +503,11 @@ void Ui::debugSetVoices(int part, int n) {
 
 bool Ui::debugLoadPreset(int part, int id) {
     if (part < 0 || part >= kSounds || isSampler(pj_, part)) return false;
-    for (int l = 0; l < kLanes; ++l)
-        if (pattern().lanes[l].part == part) { selectLane(l); break; }
-    ps.part = part;   // (a part no lane plays: selecting a lane did not get there)
+    int lane = -1;
+    for (int l = 0; l < kLanes && lane < 0; ++l)
+        if (pattern().lanes[l].part == part) lane = l;
+    if (lane < 0) return false;   // the sound pages follow the selected lane: a part no lane plays is out of reach
+    selectLane(lane);
     setMode(Mode::Browse);   // (the typed transition: REC left, the back key and the lock as any switch leaves them)
     browseMode_.setCat(0);
     settle();
@@ -746,7 +716,6 @@ void Ui::loaded() {
     tp_.nextPat = -1;
     ps.closeLock();
     if (tp_.songIdx >= kSongs) tp_.songIdx = 0;
-    songMode_.reset();
     ensurePage();
     fixPage();
 }
@@ -882,7 +851,6 @@ void Ui::undo() {
             loadedSlot_ = u.i8a;
             tp_.nextPat = -1;
             ps.closeLock();
-            songMode_.reset();
             ensurePage();
             fixPage();
             break;
@@ -891,7 +859,6 @@ void Ui::undo() {
             break;
         default: break;
     }
-    fixSongRow();
     if (u.kind == UndoStack::Kind::CardSave || u.kind == UndoStack::Kind::SlotDelete) cardSlots_.refresh(u.idx);
     if (loadedSlot_ >= 0 && !cardSlots_.has(loadedSlot_)) loadedSlot_ = kNoSlot;   // an undo can lead to a slot that has since gone
     Text t;
@@ -978,7 +945,7 @@ void Ui::layerUp(int i) {
 void Ui::tick() {
     settle();
     const uint32_t now = clock_.nowMs();
-    tp_.startRow = (int8_t)(ps.mode == Mode::Song && song().nRows ? clampi(songMode_.row(), 0, song().nRows - 1) : -1);
+    tp_.startRow = -1;
     switch (exportSess_.pump()) {
         case ExportSession::Pump::Idle: break;
         case ExportSession::Pump::Running: return;
@@ -1016,7 +983,7 @@ void Ui::tick() {
         say("END OF SONG");
     }
     if (previewPending_ >= 0 && (int32_t)(now - previewAt_) >= 0) {
-        if (!isSamplerPart(ps.part)) preview_.previewPreset(ps.part, previewPending_);
+        if (!isSamplerPart(curSound())) preview_.previewPreset(curSound(), previewPending_);
         previewPending_ = -1;
     }
     if (const char* why = browser_.pump(now)) say(why);

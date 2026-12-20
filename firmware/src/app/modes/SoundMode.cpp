@@ -54,7 +54,7 @@ bool SoundMode::describe(const Bind& bd, int, Cell& c) const {
         case B::Param: {
             const Project& pj = p_.project();
             const int page = p_.ps.page;
-            const bool smp = p_.isSamplerPart(p_.ps.part);
+            const bool smp = p_.isSamplerPart(p_.curSound());
             const ParamDef& p = pageDef(page).p[arg];
             Step* lk = p_.lockStep();
             const uint8_t key = lockKey(page, arg);
@@ -104,9 +104,9 @@ bool SoundMode::describe(const Bind& bd, int, Cell& c) const {
                 return true;
             }
             if (!smp) {
-                if ((page == PG_FLT1 || page == PG_FLT2) && arg == 0 && !locked && menuHeavy(val) && (page == PG_FLT1 || descOf(pj, p_.ps.part).f2On))
+                if ((page == PG_FLT1 || page == PG_FLT2) && arg == 0 && !locked && menuHeavy(val) && (page == PG_FLT1 || descOf(pj, p_.curSound()).f2On))
                     c.tag.add("HEAVY ");
-                if (!lk) costBadge(c.tag, pj, p_.ps.part, page, arg);
+                if (!lk) costBadge(c.tag, pj, p_.curSound(), page, arg);
                 c.costTag = !c.tag.empty();
             }
             return true;
@@ -164,7 +164,7 @@ bool SoundMode::apply(const Bind& bd, int d) {
         case B::Param: {
             Project& pj = p_.project();
             const int page = p_.ps.page;
-            const int part = p_.ps.part;
+            const int part = p_.curSound();
             const ParamDef& p = pageDef(page).p[arg];
             if (p.unit == Unit::Sample) { p_.pickTurn(p_.pickFor(Panel::PickPage), sg); return true; }
             const int lo = p_.paramMin(page, arg), hi = p_.paramMax(page, arg);
@@ -252,7 +252,7 @@ float SoundMode::bar(const Bind& bd) const {
             const ParamDef& p = pageDef(page).p[arg];
             if (p.unit == Unit::Sample) return p_.browser().bar(p_.pickFor(Panel::PickPage));   // the folder knob's place
             if (p.unit == Unit::MidiCh) return 0.0f;                                           // held in the lanes now (PROJECT), read-only here
-            const bool smp = p_.isSamplerPart(p_.ps.part);
+            const bool smp = p_.isSamplerPart(p_.curSound());
             if (!smp && (page == PG_OSC1 || page == PG_OSC2) && arg == 2 && waveIsBank(p_.pageValue(page, 0))) return 0.0f;   // a wavetable's PD AMT does nothing
             Step* lk = p_.lockStep();
             const uint8_t key = lockKey(page, arg);

@@ -15,31 +15,21 @@ void Panel::say(const char* msg) {
     dirty();
 }
 
-int Panel::curLaneIndex() const {
-    const Pattern& p = pattern();
-    if (p.lanes[ps.sel].part == ps.part) return ps.sel;
-    for (int i = 0; i < kLanes; ++i) if (p.lanes[i].part == ps.part) return i;
-    return ps.sel;
-}
-
-bool Panel::partHasLane(int part) const {
-    for (int i = 0; i < kLanes; ++i) if (pattern().lanes[i].part == part) return true;
-    return false;
-}
+int Panel::curLaneIndex() const { return ps.sel; }   // (the sound is the selected lane's, so its sampler pages are that lane's)
 
 bool Panel::pageExists(int page) const {
-    if (isSamplerPart(ps.part)) return page == PG_GLOB || (lanePageIndex(page) >= 0 && partHasLane(ps.part));   // a sampler's pages are its lane's
+    if (isSamplerPart(curSound())) return page == PG_GLOB || lanePageIndex(page) >= 0;   // a sampler's pages are its lane's
     return page < kSynthPages;
 }
 
 int16_t& Panel::pageValue(int page, int param) {
-    if (isSamplerPart(ps.part) && page != PG_GLOB) return pj_.patterns[tp_.pat].lanes[curLaneIndex()].smpParam(page, param);
-    return pj_.parts[ps.part].pages[page][param];
+    if (isSamplerPart(curSound()) && page != PG_GLOB) return pj_.patterns[tp_.pat].lanes[curLaneIndex()].smpParam(page, param);
+    return sound().pages[page][param];
 }
 
 int Panel::pageValue(int page, int param) const {
-    if (isSamplerPart(ps.part) && page != PG_GLOB) return pj_.patterns[tp_.pat].lanes[curLaneIndex()].smpParam(page, param);
-    return pj_.parts[ps.part].pages[page][param];
+    if (isSamplerPart(curSound()) && page != PG_GLOB) return pj_.patterns[tp_.pat].lanes[curLaneIndex()].smpParam(page, param);
+    return sound().pages[page][param];
 }
 
 int Panel::shownValue(int page, int param) const {
@@ -52,7 +42,7 @@ int Panel::shownValue(int page, int param) const {
 
 int Panel::paramMax(int page, int param) const {
     const ParamDef& p = pageDef(page).p[param];
-    if (page == PG_MOD && param == 2 && isSamplerPart(ps.part)) return 2;   // (LFO DEST: a sample has no phase distortion to move)
+    if (page == PG_MOD && param == 2 && isSamplerPart(curSound())) return 2;   // (LFO DEST: a sample has no phase distortion to move)
     return p.unit == Unit::Sample ? (lib_.count > 0 ? lib_.count - 1 : 0) : p.max;
 }
 int Panel::paramMin(int page, int param) const { return pageDef(page).p[param].min; }
@@ -141,12 +131,12 @@ void Panel::pickPut(const Pick& p, int sample) {
 }
 
 const SliceMap* Panel::shownSlices() const {
-    if (!isSamplerPart(ps.part) || !partHasLane(ps.part)) return nullptr;
+    if (!isSamplerPart(curSound())) return nullptr;
     return findSlices(pj_, pattern().lanes[curLaneIndex()].sample());
 }
 
 bool Panel::shownLoop(uint32_t& start, uint32_t& end, double& fade, double& lap, int xfade, int sample) const {
-    if (!isSamplerPart(ps.part) || !partHasLane(ps.part)) return false;
+    if (!isSamplerPart(curSound())) return false;
     const Lane& l = pattern().lanes[curLaneIndex()];
     const int smp = l.sample();
     if (smp < 0 || smp >= lib_.count || smp != sample || !lib_.items[smp].length) return false;
