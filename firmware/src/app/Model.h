@@ -18,11 +18,6 @@
 namespace app {
 
 constexpr int kLanes = cap::kLanes;
-constexpr int kMaxSteps = 32;
-constexpr int kPatterns = 16;
-constexpr int kParts = 7;      // A to G. C is the sampler a new project plays its drums on; the others are synths
-constexpr int kSongs = 8;
-constexpr int kSongRows = 64;
 constexpr int kLocksPerStep = cap::kLocksPerStep;
 constexpr int kTrackerRows = 16;   // a page of the tracker
 
@@ -40,18 +35,6 @@ constexpr Range kMicro{-cap::kTicksPerStep / 2, cap::kTicksPerStep / 2 - 1};   /
 constexpr Range kWorldKnob{0, 127}, kQuantize{0, 100}, kDepth{-1000, 1000};
 constexpr int voicesMax(bool sampler) { return sampler ? 8 : 5; }   // a part's VOICES, from 1
 }
-static_assert(kParts == kFxParts, "the effects have one amp and one set of sends per part");
-static_assert(kParts <= 8, "Project::partsIdle has a bit per part");
-static const char* const kPartName[kParts] = {"A", "B", "C", "D", "E", "F", "G"};
-static const uint32_t kPartHex[kParts] = {0xff8a3d, 0x19d3e6, 0xff4fa3, 0xffd93d, 0x7ee05a, 0xa98bff, 0x4f8dff};
-// A sound: what a lane plays, and what the engine, the effects and the governor keep their state by. Until the model change (X04,
-// lane-owned sounds) a sound is one of the project's parts and a lane plays the part it names.
-constexpr int kSounds = cap::kSounds;
-static_assert(kSounds == kParts, "until X04 a sound is a part: cap::kSounds and kParts move together");
-using SoundId = uint8_t;
-constexpr int kVoiceBudget = DBOY_COST_LEAN ? cost::lean_table::kVoiceBudget : 5;   // in plain voices of the engine the cost model describes
-
-enum PartType : uint8_t { PT_CATHODE = 0, PT_SAMPLER = 1 };
 
 // A parameter locked to one step (a p-lock).
 struct Lock {
@@ -59,6 +42,82 @@ struct Lock {
     uint8_t pad;
     int16_t value;
 };
+
+
+struct Arp {
+    uint8_t mode;    // kArpModes
+    uint8_t rate;    // index into kArpRates
+    uint8_t oct;     // 1..4
+    uint8_t gate;    // 5..100 %
+};
+
+
+// A lane's MIDI: the channel it listens and sends on, and (on a channel it shares with other lanes, as drum lanes on 10 do) the
+// note that is it. Project-wide: lane n of every pattern.
+struct LaneMidi {
+    uint8_t ch;      // 0 off, 1..16
+    uint8_t note;    // 0..127: the trigger note on a shared channel; a sampler lane alone on its channel plays around it
+};
+
+// A sample cut into slices. It belongs to the sample, not to a lane: every lane that plays the sample plays the same slices. Each slice has settings of
+// its own, on top of what a step's locks do to it.
+constexpr int kSliceMaps = 16;
+enum : uint8_t { SLICE_REVERSE = 1, SLICE_MUTED = 2 };
+struct Slice {
+    uint32_t start;   // frame
+    int8_t pitch;     // semitones, -24..24
+    uint8_t level;    // 0..127, 127 as recorded
+    uint8_t flags;    // SLICE_REVERSE, SLICE_MUTED
+    uint8_t pad;
+};
+struct SliceMap {
+    int16_t sample;   // the sample's number, -1: this map is free
+    uint8_t count;    // slices, 0..kSlices
+    uint8_t pad;
+    uint32_t frames;  // the sample's length when it was cut: a different file of that name has to be cut again
+    Slice s[kSlices];
+};
+
+// Loop points AUTO found. Like slices they go with the sample; a sample looped from other START and END, or another way, has an entry of its own.
+constexpr int kLoopFits = 32;
+struct LoopFit {
+    int16_t sample;          // -1: this entry is free
+    int16_t wantS, wantE;    // the START and END it was found from
+    uint8_t algo, search;
+    uint8_t fadeKey;         // the fade it was found for (loopFadeKey)
+    uint8_t corr;            // 0..100: how alike the two ends are, for CURVE MATCH
+    uint16_t pad;
+    uint32_t frames;         // the sample's length then
+    uint32_t start, end;
+};
+inline uint8_t loopFadeKey(const int16_t* lp) { return lp[LP_AUTO] == AUTO_POWER ? (uint8_t)(lp[LP_XFADE] | (lp[LP_UNIT] << 7)) : 0; }   // (matching zero crossings does not depend on it)
+
+void defaultMidi(LaneMidi midi[kLanes]);         // lanes 1-7 on channels 1-7; drum lanes 8-10 on 10 as kick 36, snare 38, closed hat 42
+
+// A sound: what a lane plays (lane i plays sound i, from the cutover), and what the engine, the effects and the governor keep their state by.
+constexpr int kSounds = cap::kSounds;
+static_assert(kSounds == kLanes, "a lane owns its sound");
+using SoundId = uint8_t;
+constexpr int kVoiceBudget = DBOY_COST_LEAN ? cost::lean_table::kVoiceBudget : 5;   // in plain voices of the engine the cost model describes
+constexpr int kMaxSteps = cap::kMaxSteps;   // a lane's steps (today's model had 32: legacy::kMaxSteps)
+constexpr int kGrounds = cap::kGrounds;
+
+// ---- Today's model, kept for the factory builders and the tests until the content is regenerated (X06): fromLegacy() turns it into a v10
+// project. Nothing on the instrument, the panel or the files reads it any more (the cutover's type flip, X04).
+namespace legacy {
+
+constexpr int kMaxSteps = 32;
+constexpr int kPatterns = 16;
+constexpr int kParts = 7;      // A to G. C is the sampler a new project plays its drums on; the others are synths
+constexpr int kSongs = 8;
+constexpr int kSongRows = 64;
+constexpr int kLocksPerStep = cap::kLocksPerStep;
+
+static_assert(kParts <= 8, "Project::partsIdle has a bit per part");
+static const char* const kPartName[kParts] = {"A", "B", "C", "D", "E", "F", "G"};
+static const uint32_t kPartHex[kParts] = {0xff8a3d, 0x19d3e6, 0xff4fa3, 0xffd93d, 0x7ee05a, 0xa98bff, 0x4f8dff};
+
+enum PartType : uint8_t { PT_CATHODE = 0, PT_SAMPLER = 1 };
 
 struct Step {
     uint8_t ov;      // tapped on top of the Euclid rhythm (toggles the step)
@@ -83,13 +142,6 @@ struct Step {
     bool setLock(uint8_t key, int16_t value);
     void removeLock(uint8_t key);
     void clearLocks() { nLocks = 0; }
-};
-
-struct Arp {
-    uint8_t mode;    // kArpModes
-    uint8_t rate;    // index into kArpRates
-    uint8_t oct;     // 1..4
-    uint8_t gate;    // 5..100 %
 };
 
 struct Lane {
@@ -135,46 +187,6 @@ struct Song {
     SongRow rows[kSongRows];
 };
 
-// A lane's MIDI: the channel it listens and sends on, and (on a channel it shares with other lanes, as drum lanes on 10 do) the
-// note that is it. Project-wide: lane n of every pattern.
-struct LaneMidi {
-    uint8_t ch;      // 0 off, 1..16
-    uint8_t note;    // 0..127: the trigger note on a shared channel; a sampler lane alone on its channel plays around it
-};
-
-// A sample cut into slices. It belongs to the sample, not to a lane: every lane that plays the sample plays the same slices. Each slice has settings of
-// its own, on top of what a step's locks do to it.
-constexpr int kSliceMaps = 16;
-enum : uint8_t { SLICE_REVERSE = 1, SLICE_MUTED = 2 };
-struct Slice {
-    uint32_t start;   // frame
-    int8_t pitch;     // semitones, -24..24
-    uint8_t level;    // 0..127, 127 as recorded
-    uint8_t flags;    // SLICE_REVERSE, SLICE_MUTED
-    uint8_t pad;
-};
-struct SliceMap {
-    int16_t sample;   // the sample's number, -1: this map is free
-    uint8_t count;    // slices, 0..kSlices
-    uint8_t pad;
-    uint32_t frames;  // the sample's length when it was cut: a different file of that name has to be cut again
-    Slice s[kSlices];
-};
-
-// Loop points AUTO found. Like slices they go with the sample; a sample looped from other START and END, or another way, has an entry of its own.
-constexpr int kLoopFits = 32;
-struct LoopFit {
-    int16_t sample;          // -1: this entry is free
-    int16_t wantS, wantE;    // the START and END it was found from
-    uint8_t algo, search;
-    uint8_t fadeKey;         // the fade it was found for (loopFadeKey)
-    uint8_t corr;            // 0..100: how alike the two ends are, for CURVE MATCH
-    uint16_t pad;
-    uint32_t frames;         // the sample's length then
-    uint32_t start, end;
-};
-inline uint8_t loopFadeKey(const int16_t* lp) { return lp[LP_AUTO] == AUTO_POWER ? (uint8_t)(lp[LP_XFADE] | (lp[LP_UNIT] << 7)) : 0; }   // (matching zero crossings does not depend on it)
-
 struct Project {
     char name[16];
     uint16_t bpm;      // 40..240
@@ -194,7 +206,6 @@ struct Project {
     LoopFit loops[kLoopFits];      // last: a version 7 file is this struct without it, and with shorter lanes
 };
 
-void defaultMidi(LaneMidi midi[kLanes]);         // lanes 1-7 on channels 1-7; drum lanes 8-10 on 10 as kick 36, snare 38, closed hat 42
 
 // ---- builders (the mockup's mkLane, mkPattern, emptyPattern and the boot state)
 void makeLane(Lane& l, int part, int root, int n, int k, int r, int gate);
@@ -240,6 +251,8 @@ int usedPatterns(const Project& pj);
 void samplesUsed(const Project& pj, bool* used, int count);
 // Rewrites every sample reference through map[old] (old < count; a map entry < 0 leaves the reference as it is).
 void remapSamples(Project& pj, const int16_t* map, int count);
+
+}  // namespace legacy
 
 }  // namespace app
 
@@ -421,7 +434,7 @@ struct Project {
 // Pinned so growth is deliberate (the same on ARM, host and WASM). Lives where today's Project does: main.cpp news two (live and scratch) on
 // the SDRAM heap, 2 x 242,572 B today. Grow either: change the number here and say so in the PR.
 static_assert(sizeof(Ground) == 8404, "v10 Ground size moved: 5,120 B steps + 3,072 B locks + heads and worlds");
-static_assert(sizeof(Project) == 141832, "v10 Project size moved");
+static_assert(sizeof(Project) == 141904, "v10 Project size moved");   // X04: +72 B, FxSettings by sound (10 rows, was 7)
 
 // What a unit's parameters are, for sanitize and the builders: the registry's table for `unit` (an engine, or core::unit::Colour) and its
 // count, or nullptr for an id this build lacks. Passed in so the model links no engine code (X02 hands it the registries).
@@ -437,7 +450,45 @@ void setEngine(Project& pj, int lane, UnitId engine, ParamsOf paramsOf);        
 void sanitize(Project& pj, ParamsOf paramsOf);
 void sanitize(Ground& g);
 
+// ---- samples, slices and loop fits (as today's model had them: they go with the sample, and a sampler sound's value 0 is its sample)
+const SliceMap* findSlices(const Project& pj, int sample);   // the sample's slices, or nullptr
+SliceMap* sliceMapFor(Project& pj, int sample);              // ... a map for it: its own, a free one, or one of a sample nothing plays (nullptr: all in use)
+const LoopFit* findLoopFit(const Project& pj, int sample, int wantS, int wantE, int algo, int search, int fadeKey);
+LoopFit* loopFitFor(Project& pj);                            // an entry to fill: a free one, or one no sampler sound asks for (nullptr: all in use)
+void samplesUsed(const Project& pj, bool* used, int count);  // every sample a sampler sound or a step's sample lock names: used[i] for i < count
+void remapSamples(Project& pj, const int16_t* map, int count);   // every sample reference through map[old] (an entry < 0 leaves it)
+
+// ---- the cutover's bridge (X04): today's model, which the factory builders and the tests still write, as a v10 project. Lane i's part in
+// the first pattern becomes sound i (lanes that shared a part get a copy each); each pattern becomes a Ground with every lane's rhythm baked
+// into its steps; the part level times the lane level goes into COLOUR LEVEL; the effects' rows and the sends go by sound. Goes with X06.
+void fromLegacy(const legacy::Project& old, Project& pj, ParamsOf paramsOf);
+int16_t sendToColour(int send);               // an effects send (0..127) as COLOUR's REVERB or DELAY (0..1000)
+int16_t sendFromColour(int v);                // ... and back (exact for every send value)
+int16_t levelToColour(int partLevel, int laneLevel);   // two 0..127 levels as COLOUR LEVEL (0.1 dB; 127 x 127 is 0 dB exactly)
+
 }  // namespace v10
+
+// The cutover's type flip (X04): the project everything runs on is the v10 one. (The namespace goes when the last stream has moved, X09.)
+using v10::Project;
+using v10::Sound;
+using v10::Ground;
+using v10::LaneHead;
+using v10::StepCore;
+using v10::StepLock;
+using v10::WorldSetup;
+using v10::Listen;
+using v10::ParamsOf;
+
+// The factory's projects (DEMO first), the boot and NEW projects, the demo play-through's and the board's stress scene: today's builders through
+// v10::fromLegacy until X06 regenerates them (FactoryProjects.cpp). `paramsOf`: the registries (engines::paramsOf).
+constexpr int kFactoryProjects = legacy::kFactoryProjects;
+const char* factoryProjectName(int i);
+void makeFactoryProject(int i, Project& pj, ParamsOf paramsOf);
+void makeDefaultProject(Project& pj, ParamsOf paramsOf);
+void makeNewProject(Project& pj, ParamsOf paramsOf);
+void makeDemoV0(Project& pj, ParamsOf paramsOf);
+void makeStressProject(Project& pj, ParamsOf paramsOf);
+
 }  // namespace app
 
 #endif

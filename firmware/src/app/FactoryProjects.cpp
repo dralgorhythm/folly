@@ -10,6 +10,7 @@
 #include "app/Theory.h"
 
 namespace app {
+namespace legacy {
 
 void makeNewProject(Project& pj) {
     makeDefaultProject(pj);
@@ -501,5 +502,25 @@ void makeFactoryProject(int i, Project& pj) {
         default: makeDefaultProject(pj); strcpy(pj.name, kFactoryNames[0]); break;
     }
 }
+
+}  // namespace legacy
+
+// The builders on the v10 model: today's, through the cutover's bridge (v10::fromLegacy) until X06 regenerates the content. The legacy project
+// is on the heap for the moment it takes (the SDRAM heap on the board; never from the audio interrupt).
+namespace {
+template <class Build> void throughLegacy(Project& pj, ParamsOf paramsOf, Build build) {
+    legacy::Project* old = new legacy::Project;
+    build(*old);
+    v10::fromLegacy(*old, pj, paramsOf);
+    delete old;
+}
+}  // namespace
+
+const char* factoryProjectName(int i) { return legacy::factoryProjectName(i); }
+void makeFactoryProject(int i, Project& pj, ParamsOf paramsOf) { throughLegacy(pj, paramsOf, [i](legacy::Project& o) { legacy::makeFactoryProject(i, o); }); }
+void makeDefaultProject(Project& pj, ParamsOf paramsOf) { throughLegacy(pj, paramsOf, [](legacy::Project& o) { legacy::makeDefaultProject(o); }); }
+void makeNewProject(Project& pj, ParamsOf paramsOf) { throughLegacy(pj, paramsOf, [](legacy::Project& o) { legacy::makeNewProject(o); }); }
+void makeDemoV0(Project& pj, ParamsOf paramsOf) { throughLegacy(pj, paramsOf, [](legacy::Project& o) { legacy::makeDemoV0(o); }); }
+void makeStressProject(Project& pj, ParamsOf paramsOf) { throughLegacy(pj, paramsOf, [](legacy::Project& o) { legacy::makeStressProject(o); }); }
 
 }  // namespace app

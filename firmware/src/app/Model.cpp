@@ -2,8 +2,21 @@
 
 #include "app/SampleLib.h"
 #include "core/ParamDef.h"
+#include "engines/Colour.h"   // COLOUR's parameter indices (the enum only: the model links no engine code)
+
+#include <math.h>
 
 namespace app {
+
+void defaultMidi(LaneMidi midi[kLanes]) {
+    static const uint8_t kDrumNotes[3] = {36, 38, 42};   // the General MIDI drum map
+    for (int i = 0; i < kLanes; ++i) {
+        midi[i].ch = (uint8_t)(i < 7 ? i + 1 : 10);
+        midi[i].note = i < 7 ? 60 : kDrumNotes[i - 7];
+    }
+}
+
+namespace legacy {
 
 bool Step::setLock(uint8_t key, int16_t value) {
     const int i = findLock(key);
@@ -140,14 +153,6 @@ void refreshIdleParts(Project& pj, uint32_t busy) {
     pj.partsIdle = (uint8_t)(idle & ~busy);
 }
 
-void defaultMidi(LaneMidi midi[kLanes]) {
-    static const uint8_t kDrumNotes[3] = {36, 38, 42};   // the General MIDI drum map
-    for (int i = 0; i < kLanes; ++i) {
-        midi[i].ch = (uint8_t)(i < 7 ? i + 1 : 10);
-        midi[i].note = i < 7 ? 60 : kDrumNotes[i - 7];
-    }
-}
-
 int patLen(const Pattern& p) {
     int m = 1;
     for (const Lane& l : p.lanes) if (l.n > m) m = l.n;
@@ -241,6 +246,7 @@ void remapSamples(Project& pj, const int16_t* map, int count) {
         }
 }
 
+}  // namespace legacy
 }  // namespace app
 
 // ==== the v10 model
@@ -582,6 +588,183 @@ void sanitize(Project& pj, ParamsOf paramsOf) {
             m.s[n++] = s;
         }
         m.count = (uint8_t)n;
+    }
+}
+
+
+// ---- samples, slices and loop fits on the v10 project: a sampler sound's sample is its value 0 (SMP page, SAMPLE), and a step's lock on key 0
+namespace {
+inline bool samplerSound(const Sound& s) { return s.engine == core::unit::Sampler; }
+constexpr int kSmpPage = 0, kLoopPage = 6;   // the sampler's SMP and LOOP pages in its values (legacy::kLanePageIds order)
+}  // namespace
+
+const SliceMap* findSlices(const Project& pj, int sample) {
+    for (const SliceMap& m : pj.slices) if (m.sample == sample && m.count > 0) return &m;
+    return nullptr;
+}
+
+SliceMap* sliceMapFor(Project& pj, int sample) {
+    for (SliceMap& m : pj.slices) if (m.sample == sample) return &m;
+    for (SliceMap& m : pj.slices) if (m.sample < 0) return &m;
+    static bool played[kMaxSamples];
+    samplesUsed(pj, played, kMaxSamples);
+    for (SliceMap& m : pj.slices) if (m.sample >= kMaxSamples || !played[m.sample]) return &m;
+    return nullptr;
+}
+
+const LoopFit* findLoopFit(const Project& pj, int sample, int wantS, int wantE, int algo, int search, int fadeKey) {
+    for (const LoopFit& f : pj.loops)
+        if (f.sample == sample && f.wantS == wantS && f.wantE == wantE && f.algo == algo && f.search == search && f.fadeKey == fadeKey) return &f;
+    return nullptr;
+}
+
+LoopFit* loopFitFor(Project& pj) {
+    for (LoopFit& f : pj.loops) if (f.sample < 0) return &f;
+    for (LoopFit& f : pj.loops) {
+        bool asked = false;
+        for (const Sound& so : pj.sounds) {
+            if (!samplerSound(so)) continue;
+            const int16_t* sm = so.params + kSmpPage * kParamsPerPage;
+            const int16_t* lp = so.params + kLoopPage * kParamsPerPage;
+            asked = asked || (sm[0] == f.sample && sm[1] == f.wantS && sm[2] == f.wantE && lp[LP_AUTO] == f.algo && lp[LP_SEARCH] == f.search && loopFadeKey(lp) == f.fadeKey);
+        }
+        if (!asked) return &f;
+    }
+    return nullptr;
+}
+
+void samplesUsed(const Project& pj, bool* used, int count) {
+    for (int i = 0; i < count; ++i) used[i] = false;
+    for (int l = 0; l < cap::kLanes; ++l) {
+        const Sound& so = pj.sounds[l];
+        if (!samplerSound(so)) continue;
+        if (so.params[0] >= 0 && so.params[0] < count) used[so.params[0]] = true;
+        for (const Ground& g : pj.grounds)
+            for (int i = 0; i < g.nLocks; ++i) {
+                const StepLock& k = g.locks[i];
+                if (k.pos / cap::kMaxSteps == l && k.key == 0 && k.value >= 0 && k.value < count) used[k.value] = true;
+            }
+    }
+}
+
+void remapSamples(Project& pj, const int16_t* map, int count) {
+    for (SliceMap& m : pj.slices) {   // a map for a sample nothing plays is not in the file's table, and its number means nothing here
+        if (m.sample < 0) continue;
+        if (m.sample < count && map[m.sample] >= 0) m.sample = map[m.sample];
+        else { m.sample = -1; m.count = 0; }
+    }
+    for (LoopFit& f : pj.loops) {
+        if (f.sample < 0) continue;
+        if (f.sample < count && map[f.sample] >= 0) f.sample = map[f.sample];
+        else f.sample = -1;
+    }
+    auto remap = [&](int16_t& v) { if (v >= 0 && v < count && map[v] >= 0) v = map[v]; };
+    for (int l = 0; l < cap::kLanes; ++l) {
+        Sound& so = pj.sounds[l];
+        if (!samplerSound(so)) continue;
+        remap(so.params[0]);
+        for (Ground& g : pj.grounds)
+            for (int i = 0; i < g.nLocks; ++i)
+                if (g.locks[i].pos / cap::kMaxSteps == l && g.locks[i].key == 0) remap(g.locks[i].value);
+    }
+}
+
+// ---- the cutover's bridge (X04): today's model as a v10 project, until the content is regenerated (X06)
+namespace {
+// A legacy lock key as the v10 key space has it for this lane's sound, or -1 (no home: dropped). Cathode's pages keep page * 8 + slot; a
+// sampler's pages are its values in lane-page order; an effects send is COLOUR's REVERB or DELAY (design L7). Chorus sends and the amp's
+// knobs have no per-step home in v10 until the effect slots (X10).
+int lockKeyFromLegacy(uint8_t key, bool sampler) {
+    const int page = app::lockPage(key), slot = app::lockParam(key);
+    if (page == PG_FXSEND) return slot == 0 ? kLockColour + engines::colour::DELAY : slot == 1 ? kLockColour + engines::colour::REVERB : -1;
+    if (page >= PG_COUNT) return -1;
+    if (sampler) {
+        const int li = lanePageIndex(page);
+        return li < 0 ? -1 : li * kParamsPerPage + slot;
+    }
+    return page < kSynthPages ? page * kParamsPerPage + slot : -1;
+}
+}  // namespace
+
+int16_t sendToColour(int send) { return (int16_t)((send * 1000 + 63) / 127); }   // an effects send (0..127) as COLOUR's 0..1000
+int16_t sendFromColour(int v) { return (int16_t)((v * 127 + 500) / 1000); }        // and back: exact for every send value
+
+int16_t levelToColour(int partLevel, int laneLevel) {
+    const double g = (double)partLevel / 127.0 * ((double)laneLevel / 127.0);
+    if (g <= 0.0) return -600;
+    const double db10 = 200.0 * log10(g);   // COLOUR LEVEL is in 0.1 dB
+    return (int16_t)clampi((int)lround(db10), -600, 60);
+}
+
+void fromLegacy(const legacy::Project& old, Project& pj, ParamsOf paramsOf) {
+    makeProject(pj, paramsOf);
+    memcpy(pj.name, old.name, sizeof(pj.name));
+    pj.bpm = old.bpm;
+    pj.swing = old.swing;
+    pj.key = old.key;
+    pj.scale = old.scale;
+    pj.master = old.master;
+    pj.fx = old.fx;
+    memcpy(pj.slices, old.slices, sizeof(pj.slices));
+    memcpy(pj.loops, old.loops, sizeof(pj.loops));
+    // the sounds: lane i's part in the first pattern, copied (lanes that shared a part get a sound each)
+    const legacy::Pattern& first = old.patterns[0];
+    for (int i = 0; i < cap::kLanes; ++i) {
+        const legacy::Lane& l = first.lanes[i];
+        const legacy::Part& part = old.parts[l.part];
+        const bool smp = part.type == legacy::PT_SAMPLER;
+        Sound& so = pj.sounds[i];
+        so.engine = smp ? core::unit::Sampler : core::unit::Cathode;
+        so.preset = smp ? -1 : part.preset;
+        so.voices = part.voices;
+        so.priority = part.priority;
+        so.mute = l.mute;
+        memset(so.params, 0, sizeof(so.params));
+        if (smp) memcpy(so.params, l.smp, sizeof(l.smp));
+        else memcpy(so.params, part.pages, sizeof(part.pages));
+        so.colour[engines::colour::LEVEL] = levelToColour(part.level, l.level);
+        so.colour[engines::colour::DELAY] = sendToColour(old.fx.send[l.part][0]);
+        so.colour[engines::colour::REVERB] = sendToColour(old.fx.send[l.part][1]);
+        so.midiCh = old.midi[i].ch;
+        so.midiNote = old.midi[i].note;
+        for (int k = 0; k < kFxParams; ++k) pj.fx.amp[i][k] = old.fx.amp[l.part][k];   // the effects' rows go by sound now
+        for (int k = 0; k < kSends; ++k) pj.fx.send[i][k] = old.fx.send[l.part][k];
+    }
+    // the Grounds: one per pattern; a lane's rhythm baked into its steps (Euclid plus the tapped overlay), its locks into the pool
+    for (int t = 0; t < legacy::kPatterns && t < cap::kGrounds; ++t) {
+        const legacy::Pattern& pat = old.patterns[t];
+        Ground& g = pj.grounds[t];
+        const int len = legacy::patLen(pat);
+        g.bars = (uint8_t)clampi((len + cap::kStepsPerBar - 1) / cap::kStepsPerBar, 1, cap::kGroundBars);
+        for (int i = 0; i < cap::kLanes; ++i) {
+            const legacy::Lane& l = pat.lanes[i];
+            const bool smp = pj.sounds[i].engine == core::unit::Sampler;
+            LaneHead& h = g.lanes[i];
+            h.source = SRC_STEPS;
+            h.len = (uint8_t)clampi(l.n, 1, cap::kMaxSteps);
+            h.root = l.root;
+            h.gate = l.gate;
+            h.arp = l.arp;
+            for (int j = 0; j < legacy::kMaxSteps && j < cap::kMaxSteps; ++j) {
+                const legacy::Step& st = l.st[j];
+                StepCore& c = stepAt(g, i, j);
+                c.flags = j < l.n && legacy::trig(l, j, false) ? kStepOn : 0;
+                c.note = st.note;
+                c.vel = st.vel;
+                c.gate = st.gate;
+                c.prob = st.prob;
+                const int pos = stepPos(i, j);
+                const uint8_t extras[kLockSteps] = {st.chord, st.inv, st.spread, st.strum};
+                for (int e = 0; e < kLockSteps; ++e)
+                    if (extras[e]) setLock(g, pos, lockKeyOfStep((LockStep)e), extras[e]);
+                for (int k = 0; k < st.nLocks; ++k) {
+                    const int key = lockKeyFromLegacy(st.locks[k].key, smp);
+                    if (key < 0) continue;
+                    const bool send = key == kLockColour + engines::colour::DELAY || key == kLockColour + engines::colour::REVERB;
+                    setLock(g, pos, (uint8_t)key, send ? sendToColour(st.locks[k].value) : st.locks[k].value);
+                }
+            }
+        }
     }
 }
 
