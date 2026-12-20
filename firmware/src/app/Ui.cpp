@@ -11,6 +11,7 @@
 namespace app {
 
 
+constexpr uint32_t kTurnLitMs = 600;   // a knob's capsule stays lit this long after its last detent
 constexpr uint32_t kHomeHoldMs = 600, kHoldMs = 350, kDoubleClearMs = 650, kClearHoldMs = 1000, kDeleteAskMs = 4000, kBusyHoldMs = 10000;
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -163,6 +164,7 @@ void Ui::frame(UiFrameState& f) const {
     cells(f.cells);
     for (int i = 0; i < kSounds; ++i) f.voices[i] = activeVoices(i);
     f.degradeLevel = degradeLevel();
+    f.active = turnEnc_ >= 0 && clock_.nowMs() - turnAt_ < kTurnLitMs ? turnEnc_ : -1;
 }
 
 // The knob's bar without building the whole cell, the same value describe() would put on c.bar: B::Table from its row, this mode's bespoke knobs from
@@ -264,6 +266,8 @@ void Ui::apply(const Bind& bd, int d) {
 
 void Ui::turn(int enc, int detents) {
     if (enc < 0 || enc >= 8 || detents == 0 || exportSess_.running()) return;
+    turnEnc_ = (int8_t)enc;   // its capsule lights while it turns (design 5)
+    turnAt_ = clock_.nowMs();
     settle();
     stepMode_.noTap();
     clearDown_ = false;

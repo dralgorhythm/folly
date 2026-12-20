@@ -162,101 +162,135 @@ static int drawRuns(Canvas& cv, int x, int y, int width, int lineH, const Run* r
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------------
-// the frame: corners and the eight cells
+// the frame (design 5, the visual package's chrome(), U05 #393): translucent capsules floating over a full-bleed scene. Eight knob
+// capsules on the knob cells, side capsules for the place, the transport, the lane and the bar, and the lane pill above the bottom row.
 
-static void corner(Canvas& cv, int x, int y0, const char* b, uint32_t bc, const char* span, int bls = kLs02) {
-    cv.text(F::kDisplay700_16, x + 40, y0 + 19, b, bc, Align::Center, bls);
-    cv.text(F::kDisplay600_16, x + 40, y0 + 44, span, kDim, Align::Center, kLs02);
+constexpr int kCapW = 156, kCapH = 50, kCapTopY = 6, kCapBotY = 484, kCapR = 12;
+constexpr int kSideL = 6, kSideLW = 76, kSideR = 856, kSideRW = 98;
+constexpr int kPillY = 448, kPillH = 28;
+constexpr uint32_t kCapFill = 0x14100c, kCapEdge = 0xf2ead8, kCapInk = 0xf2ead8, kCapMute = 0xb4a994;
+constexpr int kCapAlpha = 200, kCapShadow = 70, kCapEdgeAlpha = 40, kCapLitAlpha = 46;
+static int capX(int i) { return 94 + 200 * (i % 4); }
+
+// A capsule: a soft drop shadow, the translucent body, and a faint edge; `lit` (a colour, 0 none) tints it and draws its edge in that colour.
+static void capsule(Canvas& cv, int x, int y, int w, int h, uint32_t lit = 0, int r = kCapR) {
+    cv.fill(x + 2, y + 3, w, h, 0x000000, kCapShadow, r);
+    cv.fill(x, y, w, h, kCapFill, kCapAlpha, r);
+    if (lit) {
+        cv.fill(x, y, w, h, lit, kCapLitAlpha, r);
+        cv.stroke(x, y, w, h, 2, lit, false, 255, r);
+    } else {
+        cv.stroke(x, y, w, h, 1, kCapEdge, false, kCapEdgeAlpha, r);
+    }
 }
 
-static void drawCell(Canvas& cv, const Cell& c, int i, uint32_t acc) {
-    const int x = 80 + 200 * (i % 4), y0 = i < 4 ? 0 : 455;
-    cv.fill(x, y0, 1, 85, kLine);
-    if (c.ro) cv.hatch(x + 1, y0, 199, 85, kWhite, 12);   // #ffffff07 is below one RGB565 step; 12 is the faintest that shows
+// a side capsule's two lines: a name and a value under it, centred
+static void sideCap(Canvas& cv, int x, int w, int y, const char* top, uint32_t topC, const char* val, uint32_t valC, uint32_t lit = 0) {
+    capsule(cv, x, y, w, kCapH, lit);
+    cv.text(F::kDisplay700_16, x + w / 2, y + 6, top, topC, Align::Center, kLs02, w - 8);
+    cv.text(F::kMono600_20, x + w / 2, y + 23, val, valC, Align::Center, 0, w - 8);
+}
+
+static bool plainTag(const Cell& c) {   // T1..B4: the knob's own name, which the capsule's place already says
+    return !c.ro && !c.lock && !c.costTag && c.tag.n == 2 && (c.tag.s[0] == 'T' || c.tag.s[0] == 'B') && c.tag.s[1] >= '1' && c.tag.s[1] <= '4';
+}
+
+static void drawCell(Canvas& cv, const Cell& c, int i, uint32_t acc, bool active) {
+    const int x = capX(i), y = i < 4 ? kCapTopY : kCapBotY;
     const uint32_t col = c.col ? c.col : acc;
+    capsule(cv, x, y, kCapW, kCapH, active && !c.ro && !c.dis ? col : 0);
+    if (c.ro) cv.hatch(x + 6, y + 4, kCapW - 12, kCapH - 8, kWhite, 12);   // #ffffff07 is below one RGB565 step; 12 is the faintest that shows
     const int a = c.dis || c.idle ? kOpacity28 : 255;
+    if (c.bar >= 0) {   // the value gauge along the capsule's top
+        const float b = c.bar > 1 ? 1 : c.bar;
+        constexpr int kGw = kCapW - 28;
+        cv.fill(x + 14, y + 4, kGw, 3, kCapEdge, kCapEdgeAlpha, 1);
+        const int gw = jr(b * kGw);
+        cv.fill(x + 14, y + 4, gw > 2 ? gw : 2, 3, col, a, 1);
+    }
     Str<20> lab = c.label;
     upper(lab);
-    const int labW = 159 - Canvas::measure(F::kDisplay600_16, c.tag.c_str(), kLs06);   // (a long folder name is cut before it reaches the tag)
-    cv.text(F::kDisplay600_16, x + 17, y0 + 14, lab.c_str(), c.ro ? kDim : col, Align::Left, kLs06, labW > 0 ? labW : 1, a);
-    // the tag: the knob's name, or LOCK, INFO, SHIFT, a cost badge
-    if (c.ro) {
-        const int w = Canvas::measure(F::kDisplay600_16, c.tag.c_str(), kLs06);
-        cv.stroke(x + 184 - w - 12, y0 + 13, w + 12, 23, 1, 0x3a444b);
-        cv.text(F::kDisplay600_16, x + 184 - 6, y0 + 14, c.tag.c_str(), kDim, Align::Right, kLs06);
-    } else if (c.lock) {
-        cv.text(F::kDisplay700_16, x + 184, y0 + 14, c.tag.c_str(), kLock, Align::Right, kLs06, 0, a);
-    } else if (c.costTag) {
-        cv.text(F::kDisplay700_16, x + 184, y0 + 14, c.tag.c_str(), kAmber, Align::Right, kLs06, 0, a);
-    } else {
-        cv.text(F::kDisplay600_16, x + 184, y0 + 14, c.tag.c_str(), kDim, Align::Right, kLs06, 0, a);
+    const uint32_t labC = c.ro ? kDim : c.lock ? kLock : col;
+    if (plainTag(c)) {
+        cv.text(F::kDisplay600_16, x + kCapW / 2, y + 7, lab.c_str(), labC, Align::Center, kLs04, kCapW - 16, a);
+    } else {   // LOCK, INFO, SHIFT, a page counter or a cost badge: the name on the left, the tag on the right
+        const uint32_t tagC = c.lock ? kLock : c.costTag ? kAmber : kDim;
+        const int tw = Canvas::measure(F::kDisplay600_16, c.tag.c_str(), kLs04);
+        cv.text(F::kDisplay600_16, x + kCapW - 10, y + 7, c.tag.c_str(), tagC, Align::Right, kLs04, 0, a);
+        const int lw = kCapW - 26 - tw;
+        cv.text(F::kDisplay600_16, x + 10, y + 7, lab.c_str(), labC, Align::Left, kLs04, lw > 0 ? lw : 1, a);
     }
-    const uint32_t vc = c.warn ? kWarn : c.lock ? kLock : c.pend ? kAmber : c.ro ? kRoVal : kInk;
-    cv.text(F::kMono500_25, x + 17, y0 + 40, c.value.c_str(), vc, Align::Left, kLsVal, 167, a);
-    if (!c.dest.empty()) {
+    const uint32_t vc = c.warn ? kWarn : c.lock ? kLock : c.pend ? kAmber : c.ro ? kRoVal : kCapInk;
+    if (c.dest.empty()) {
+        cv.text(F::kMono600_20, x + kCapW / 2, y + 24, c.value.c_str(), vc, Align::Center, kLsVal, kCapW - 12, a);
+    } else {   // a step offset and the note it lands on, centred together
         Text sp = c.value;
         sp.ch(' ');
-        const int dx = Canvas::measure(F::kMono500_25, sp.c_str(), kLsVal) + 4;
-        cv.text(F::kMono500_25, x + 17 + dx, y0 + 40, c.dest.c_str(), acc, Align::Left, kLsVal, 167 - dx > 0 ? 167 - dx : 1, a);
-    }
-    if (c.bar >= 0) {
-        const float b = c.bar < 0 ? 0 : c.bar > 1 ? 1 : c.bar;
-        cv.fill(x + 17, y0 + 71, 167, 4, kMeterBg, 255, 2);
-        cv.fill(x + 17, y0 + 71, jr(b * 167), 4, col, a, 2);
+        const int vw = Canvas::measure(F::kMono600_20, sp.c_str(), kLsVal), dw = Canvas::measure(F::kMono600_20, c.dest.c_str(), kLsVal);
+        int x0 = x + (kCapW - vw - dw) / 2;
+        if (x0 < x + 6) x0 = x + 6;
+        cv.text(F::kMono600_20, x0, y + 24, sp.c_str(), vc, Align::Left, kLsVal, kCapW - 12, a);
+        const int rest = x + kCapW - 6 - (x0 + vw);
+        cv.text(F::kMono600_20, x0 + vw, y + 24, c.dest.c_str(), acc, Align::Left, kLsVal, rest > 0 ? rest : 1, a);
     }
 }
 
 static void drawFrame(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const bool locking = ui.lockOpen();
     const TransportView& tp = f.tp;
-    // top bar, bottom bar
-    if (locking) cv.fill(0, 84, kWidth, 2, kLock);
-    else cv.fill(0, 85, kWidth, 1, kLine);
-    cv.fill(0, 454, kWidth, 1, kLine);
-    for (int i = 0; i < 8; ++i) drawCell(cv, f.cells[i], i, acc);
-    // top left: the page (the panel map's name), and under it its faces, the one on screen lit (the arrows move them: design 11.2)
-    Str<24> tag, back;
+    for (int i = 0; i < 8; ++i) drawCell(cv, f.cells[i], i, acc, f.active == i);
+    // top left: the page (the panel map's name) and its faces, the one on screen a disc (the arrows move them: design 11.2); a lock says where
+    Str<24> tag;
     const Place pl = ui.place();
     if (locking) tag.add("LOCK");
     else if (pl != Place::Count) tag.add(viewOf(pl).name);
     else tag.add(kModeViews[(int)ui.mode()].name);
     if (tag.n > 7) { tag.s[7] = 0; tag.n = 7; }
-    if (locking) back.ch('L').num(ui.lockLane() + 1).add(" S").num(ui.lockIdx() + 1);
-    else if (ui.faces() > 1)
-        for (int i = 0; i < ui.faces(); ++i) back.add(i ? " " : "").add(i == ui.face() ? GLYPH_DISC : GLYPH_RING);
-    corner(cv, 0, 0, tag.c_str(), locking ? kLock : acc, back.c_str());
-    // top right: transport and tempo, and a red D-level badge while the CPU gives things up
-    Str<24> tr, bpm;
-    tr.add(tp.playing ? (tp.songPlaying ? GLYPH_PLAY " SONG" : GLYPH_PLAY " PLAY") : GLYPH_STOP " STOP");
-    const bool tempoKnob = ui.mode() == Mode::Play;   // T1 shows it: the corner says it where no knob does
-    if (!tempoKnob) bpm.num(ui.project().bpm).add(" BPM");
-    corner(cv, 880, 0, tr.c_str(), tp.playing ? kGood : locking ? kLock : kDim, bpm.c_str(), 0);
-    const int lvl = f.degradeLevel;
-    if (lvl > 0) {
+    if (locking) {
+        Str<16> at;
+        at.ch('L').num(ui.lockLane() + 1).add(" S").num(ui.lockIdx() + 1);
+        sideCap(cv, kSideL, kSideLW, kCapTopY, tag.c_str(), kLock, at.c_str(), kLock, kLock);
+    } else {
+        capsule(cv, kSideL, kCapTopY, kSideLW, kCapH);
+        cv.text(F::kDisplay700_16, kSideL + kSideLW / 2, kCapTopY + 6, tag.c_str(), acc, Align::Center, kLs02, kSideLW - 6);
+        const int n = ui.faces();
+        for (int k = 0; n > 1 && k < n; ++k) {
+            const int cx = kSideL + kSideLW / 2 + (2 * k - (n - 1)) * 6, cy = kCapTopY + 35;
+            if (k == ui.face()) cv.fill(cx - 4, cy - 4, 8, 8, kCapInk, 255, 4);
+            else cv.stroke(cx - 4, cy - 4, 8, 8, 1, kCapMute, false, 255, 4);
+        }
+    }
+    // top right: the transport and the tempo, and a red D-level badge on its corner while the CPU gives things up
+    Str<16> bpm;
+    bpm.num(ui.project().bpm).add(" BPM");
+    sideCap(cv, kSideR, kSideRW, kCapTopY, tp.playing ? GLYPH_PLAY " PLAY" : GLYPH_STOP " STOP", tp.playing ? kGood : kCapMute, bpm.c_str(), kCapMute);
+    if (f.degradeLevel > 0) {
         Str<8> d;
-        d.ch('D').num(lvl);
+        d.ch('D').num(f.degradeLevel);
         const int w = Canvas::measure(F::kDisplay700_16, d.c_str());
         cv.fill(954 - w - 8, 6, w + 8, 23, kWarn, 255, 3);
         cv.text(F::kDisplay700_16, 954 - 4, 7, d.c_str(), 0x1a0000, Align::Right);
     }
-    // bottom left: the pattern (always); bottom right: the part
-    Str<8> p, next;
-    p.ch('P').num(tp.pat + 1);
-    if (tp.nextPat >= 0) next.add(GLYPH_NEXT "P").num(tp.nextPat + 1);
-    else next.add("PAT");
-    corner(cv, 0, 455, p.c_str(), locking ? kLock : acc, next.c_str());
+    // bottom left: the selected lane (the knobs act on it)
     Str<4> ln;
     ln.num(ui.sel() + 1);
-    corner(cv, 880, 455, ln.c_str(), kPartHex[ui.part()], "LANE");
+    sideCap(cv, kSideL, kSideLW, kCapBotY, "LANE", kCapMute, ln.c_str(), kPartHex[ui.part()]);
+    // bottom right: the Ground and the one queued after it, and where the bar is (bar.beat; stopped: 1.1)
+    Str<16> gr, at;
+    gr.ch('G').num(tp.pat + 1);
+    if (tp.nextPat >= 0) gr.add(" " GLYPH_NEXT).num(tp.nextPat + 1);
+    const int st = tp.shownStep > 0 ? tp.shownStep : 0;
+    at.num(st / cap::kStepsPerBar + 1).ch('.').num(st % cap::kStepsPerBar / 4 + 1);
+    sideCap(cv, kSideR, kSideRW, kCapBotY, gr.c_str(), tp.nextPat >= 0 ? kAmber : kCapMute, at.c_str(), kCapInk);
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------------
 // PLAY: the ten lanes
 
-// The key strip (design 11, HOME C): a capsule in the main area's bottom band naming the place the lane keys act in, then a mark per
+// The key strip (design 11, HOME C), drawn as the frame's lane pill (U05): a capsule floating above the bottom capsules naming the place the lane keys act in, then a mark per
 // lane key that says why the lane sounds or is silent. Shape is the source (a square for steps, a disc for Euclid, a bar for a world,
 // a post for follow), lit is sounding, hollow is muted: the panel's lane keys have one-colour LEDs, so the screen says it.
-constexpr int kStripH = 30, kRowsH = kMainH - kStripH;
+constexpr int kRowsH = kPillY - 4 - kMainTop;   // HOME's rows end above the lane pill
 constexpr float kRowH = kRowsH / float(kLanes);
 
 static void laneMark(Canvas& cv, int cx, int cy, uint8_t source, uint32_t c, bool lit, bool muted) {
@@ -272,16 +306,15 @@ static void laneMark(Canvas& cv, int cx, int cy, uint8_t source, uint32_t c, boo
 static void drawKeyStrip(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Ground& pat = ui.pattern();
     const Project& pj = ui.project();
-    constexpr int kPitch = 30, kNameW = 64, kW = kNameW + kLanes * kPitch + 12, kH = 26;
-    const int x0 = (kWidth - kW) / 2, y0 = kMainTop + kRowsH + (kStripH - kH) / 2;
-    cv.fill(x0, y0, kW, kH, 0x11171b, 255, kH / 2);
-    cv.stroke(x0, y0, kW, kH, 1, kLine, false, 255, kH / 2);
+    constexpr int kPitch = 30, kNameW = 64, kW = kNameW + kLanes * kPitch + 12;
+    const int x0 = (kWidth - kW) / 2, y0 = kPillY;
+    capsule(cv, x0, y0, kW, kPillH, 0, kPillH / 2);
     const Place pl = ui.place();
-    if (ui.stepRecording()) cv.text(F::kDisplay600_16, x0 + 14, y0 + 5, "REC", kWarn);   // the lane keys write steps (L9): the strip says so
+    if (ui.stepRecording()) cv.text(F::kDisplay600_16, x0 + 14, y0 + 5, "REC", kWarn);   // the lane keys write steps (L9): the pill says so
     else cv.text(F::kDisplay600_16, x0 + 14, y0 + 5, pl != Place::Count ? viewOf(pl).name : "HOME", acc);
     for (int li = 0; li < kLanes; ++li) {
-        const int cx = x0 + kNameW + kPitch / 2 + li * kPitch, cy = y0 + kH / 2;
-        if (li == ui.sel()) cv.fill(cx - kPitch / 2 + 2, y0 + 3, kPitch - 4, kH - 6, mix(kPartHex[li], 0x070a0c, 41), 255, 4);
+        const int cx = x0 + kNameW + kPitch / 2 + li * kPitch, cy = y0 + kPillH / 2;
+        if (li == ui.sel()) cv.fill(cx - kPitch / 2 + 2, y0 + 3, kPitch - 4, kPillH - 6, mix(kPartHex[li], 0x070a0c, 41), 255, 4);
         laneMark(cv, cx, cy, pat.lanes[li].source, kPartHex[li], f.voices[li] > 0, pj.sounds[li].mute);
     }
 }
@@ -291,7 +324,6 @@ static void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     const Project& pj = ui.project();
     const TransportView& tp = f.tp;
     const SampleLib& lib = ui.samples();
-    drawKeyStrip(cv, ui, f, acc);
     for (int li = 0; li < kLanes; ++li) {
         const LaneHead& ln = pat.lanes[li];
         const bool mute = pj.sounds[li].mute;
@@ -1604,7 +1636,7 @@ static void drawSave(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
 }
 
 // WORLD (U04): the scene is drawn full-bleed by views::kWorld under the frame (drawScreen); over it, the key strip, as on HOME.
-static void drawWorld(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) { drawKeyStrip(cv, ui, f, acc); }
+static void drawWorld(Canvas&, const Ui&, const UiFrameState&, uint32_t) {}   // the scene is the view's; the lane pill is the frame's
 
 static void drawStepMode(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     if (ui.tracker()) drawTracker(cv, ui, f, acc); else drawStep(cv, ui, f, acc);
@@ -1614,24 +1646,21 @@ void drawScreen(Canvas& cv, const Ui& ui) {
     UiFrameState f;   // what the interrupt moves, copied once: every part of this frame agrees
     ui.frame(f);
     const uint32_t acc = accent(ui);
-    if (ui.mode() == Mode::World) {   // a C4 view (views/View.h): its copy, then its backdrop and scene full-bleed, with fixed-alpha bands under the knobs
+    if (ui.mode() == Mode::World) {   // a C4 view (views/View.h): its copy, then its backdrop and scene full-bleed
         alignas(8) uint8_t st[cap::kViewStateBytes];
         const views::ViewDesc& v = views::kWorld;
         v.frame(ui, st);
         const Backdrop* bd = v.backdrop(st);
         if (bd) cv.begin(*bd);
         else cv.begin(kScreenBg);
-        v.draw(cv, st, views::Rect{0, 0, kWidth, kHeight});
-        if (bd) {
-            cv.fill(0, 0, kWidth, kMainTop - 1, kScreenBg, kOpacity70);
-            cv.fill(0, kMainTop + kMainH + 1, kWidth, kHeight - kMainTop - kMainH - 1, kScreenBg, kOpacity70);
-        }
+        v.draw(cv, st, views::Rect{0, 0, kWidth, kHeight});   // edge to edge: the frame's capsules float over it
     } else {
         cv.begin(kScreenBg);
     }
     cv.pushClip(0, kMainTop, kWidth, kMainH);
     kModeViews[(int)ui.mode()].draw(cv, ui, f, acc);
     cv.popClip();
+    if (ui.mode() == Mode::Play || ui.mode() == Mode::World) drawKeyStrip(cv, ui, f, acc);
     drawFrame(cv, ui, f, acc);
     // the toast: centred, 100 px above the bottom
     if (const char* msg = ui.toast()) {
