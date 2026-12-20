@@ -188,9 +188,11 @@ inline int chordTone(const int* iv, int n, int index) {
 // tracks it. FREE: the value is semitones, as today (drums, a line that ignores the chords). KEY: a scale degree, in key but not
 // chasing the chord. CHORD: a chord tone of the current chord. Ids are stored (append-only): a new way of following (one that
 // leans off the chord on purpose, say) is a new id and a case below, never a renumbering.
-enum class Follow : uint8_t { Free = 0, Key = 1, Chord = 2 };
-constexpr int kFollows = 3;   // ids below this are known; a file's larger id loads as FREE
-static_assert(kFollows == (int)Follow::Chord + 1, "kFollows counts Follow: a new id moves it");
+// AUTO (design section 16) means "what the sound's role implies" (kick FREE, bass CHORD, lead KEY): the model resolves it to one of the
+// three before anything here sees it, and an AUTO that reaches these functions unresolved plays as FREE.
+enum class Follow : uint8_t { Free = 0, Key = 1, Chord = 2, Auto = 3 };
+constexpr int kFollows = 4;   // ids below this are known; a file's larger id loads as FREE
+static_assert(kFollows == (int)Follow::Auto + 1, "kFollows counts Follow: a new id moves it");
 
 // The note a lane's stored `value` plays under the chord on `chordDegree` (a `stack` of thirds) of `scale` on `tonic`.
 inline int followNote(Follow f, int value, int tonic, int scale, int chordDegree, int stack) {
@@ -201,7 +203,8 @@ inline int followNote(Follow f, int value, int tonic, int scale, int chordDegree
             const int n = diatonicChord(scale, chordDegree, stack, iv);
             return degreeNote(tonic, scale, chordDegree) + chordTone(iv, n, value);
         }
-        case Follow::Free: break;
+        case Follow::Free:
+        case Follow::Auto: break;
     }
     return tonic + value;
 }
@@ -214,7 +217,7 @@ inline int followNote(Follow f, int value, int tonic, int scale, int chordDegree
 inline int stray(int note, Follow f, int key, int scale, int chordDegree, int direction) {
     (void)chordDegree;
     const int d = signOf(direction);
-    if (f == Follow::Free || d == 0) return note;
+    if ((f != Follow::Key && f != Follow::Chord) || d == 0) return note;
     if (f == Follow::Key || scaleSteps(scale) == 12) return note + d;
     for (int m = note + d;; m += d)   // a scale holds a note in every octave, so this ends within 12 steps
         if (scaleHas(scale, mod(m - key, 12))) return m;
