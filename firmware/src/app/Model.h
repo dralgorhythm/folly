@@ -503,10 +503,17 @@ void remapSamples(Project& pj, const int16_t* map, int count);   // every sample
 
 // ---- the cutover's bridge (X04): the old model, which some tests still write, as a v10 project. Lane i's part in
 // the first pattern becomes sound i (lanes that shared a part get a copy each); each pattern becomes a Ground (a Euclid lane stays one, its taps
-// as steps: stepPlays); the part level times the lane level goes into COLOUR LEVEL; the effects' rows and the sends go by sound. Goes with X06.
+// as steps: stepPlays); the part level times the lane level goes into COLOUR LEVEL; the effects' rows go by sound, the DELAY and REVERB sends into COLOUR. Goes with X06.
 void fromLegacy(const legacy::Project& old, Project& pj, ParamsOf paramsOf);
 int16_t sendToColour(int send);               // an effects send (0..127) as COLOUR's REVERB or DELAY (0..1000)
-int16_t sendFromColour(int v);                // ... and back (exact for every send value)
+inline int16_t sendFromColour(int v) { return (int16_t)((v * 127 + 500) / 1000); }   // ... and back (exact for every send value; inline: the resolver's interrupt code)
+// A sound's effect sends on FxSection's scale (0..127). DELAY and REVERB live in its COLOUR (design L7: level, pan and the sends have one
+// home), so FxSend's DELAY and REVERB columns are retired and read by nothing. CHORUS is FxSend's one live column until X10 makes the chorus a
+// swap-in for a send slot (T25a). `e` past kSendsUsed: 0, and nothing is written.
+int sendOf(const Project& pj, int sound, int e);
+void setSend(Project& pj, int sound, int e, int v);       // v held to 0..127
+uint8_t sendsInUse(const Project& pj, int except = -1);   // a bit per effect (0 delay, 1 reverb, 2 chorus) a sound other than `except` sends to
+bool applyPresetFx(Project& pj, int sound, int id);       // app::applyPresetFx (Params.h) on a project: the sends go where they live (setSend)
 int16_t levelToColour(int partLevel, int laneLevel);   // two 0..127 levels as COLOUR LEVEL (0.1 dB; 127 x 127 is 0 dB exactly)
 // A v10 lock key as today's instrument reads a step's locks (app::lockKey(page, slot); a send as PG_FXSEND, its value back to 0..127), or
 // -1 for a key it has no place for (COLOUR's other values; a step extra). The flip's seam: the sequencer hands the instrument these until the

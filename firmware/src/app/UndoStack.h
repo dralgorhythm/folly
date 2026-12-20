@@ -223,10 +223,10 @@ public:
                 break;
             }
             case Kind::FxSnap: {
-                int16_t* v = fxValues(pj.fx, u.idx, u.part);
                 {
                     const AudioHold hold(engine);
-                    for (int i = 0; i < (u.idx == FX_SENDS ? kSendsUsed : kFxParams); ++i) v[i] = fxVals_[i];
+                    if (u.idx == FX_SENDS) for (int i = 0; i < kSendsUsed; ++i) setSend(pj, u.part, i, fxVals_[i]);   // (DELAY and REVERB: the sound's COLOUR)
+                    else for (int i = 0; i < kFxParams; ++i) fxValues(pj.fx, u.idx, u.part)[i] = fxVals_[i];
                 }
                 break;
             }
@@ -235,7 +235,7 @@ public:
                 // a shared effect goes back only if it is still as the load left it (an edit made since stays); the compressor and the other
                 // lanes' sends were not touched by the load and are not touched now
                 FxSettings nf = pj.fx;
-                if (u.lane < kFxParts) {   // (lanes past the effects' per-part rows have none until X04 moves sends into COLOUR)
+                if (u.lane < kFxParts) {   // (DELAY and REVERB come back with the sound's COLOUR; the chorus is its own column)
                     for (int k = 0; k < kSends; ++k) nf.send[u.lane][k] = fxAll_.send[u.lane][k];
                     for (int k = 0; k < kFxParams; ++k) nf.amp[u.lane][k] = fxAll_.amp[u.lane][k];
                 }

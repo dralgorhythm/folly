@@ -730,7 +730,33 @@ int runtimeLock(uint8_t key, bool sampler, int16_t* value) {
 }
 
 int16_t sendToColour(int send) { return (int16_t)((send * 1000 + 63) / 127); }   // an effects send (0..127) as COLOUR's 0..1000
-int16_t sendFromColour(int v) { return (int16_t)((v * 127 + 500) / 1000); }        // and back: exact for every send value
+
+int sendOf(const Project& pj, int sound, int e) {
+    if (sound < 0 || sound >= kFxParts || e < 0 || e >= kSendsUsed) return 0;
+    if (e == 2) return pj.fx.send[sound][2];   // the chorus: FxSend's last live column (X10, T25a)
+    return sendFromColour(pj.sounds[sound].colour[e == 0 ? engines::colour::DELAY : engines::colour::REVERB]);
+}
+
+void setSend(Project& pj, int sound, int e, int v) {
+    if (sound < 0 || sound >= kFxParts || e < 0 || e >= kSendsUsed) return;
+    v = v < 0 ? 0 : v > 127 ? 127 : v;
+    if (e == 2) pj.fx.send[sound][2] = (int16_t)v;
+    else pj.sounds[sound].colour[e == 0 ? engines::colour::DELAY : engines::colour::REVERB] = sendToColour(v);
+}
+
+bool applyPresetFx(Project& pj, int sound, int id) {
+    int16_t sends[kSends];
+    if (!applyPresetFx(pj.fx, sound, id, sends, sendsInUse(pj, sound))) return false;
+    for (int e = 0; e < kSendsUsed; ++e) setSend(pj, sound, e, sends[e]);
+    return true;
+}
+
+uint8_t sendsInUse(const Project& pj, int except) {
+    uint8_t m = 0;
+    for (int s = 0; s < cap::kLanes; ++s)
+        if (s != except) for (int e = 0; e < kSendsUsed; ++e) if (sendOf(pj, s, e) > 0) m |= (uint8_t)(1u << e);
+    return m;
+}
 
 int16_t levelToColour(int partLevel, int laneLevel) {
     const double g = (double)partLevel / 127.0 * ((double)laneLevel / 127.0);
@@ -775,7 +801,7 @@ void fromLegacy(const legacy::Project& old, Project& pj, ParamsOf paramsOf) {
         so.midiCh = old.midi[i].ch;
         so.midiNote = old.midi[i].note;
         for (int k = 0; k < kFxParams; ++k) pj.fx.amp[i][k] = old.fx.amp[l.part][k];   // the effects' rows go by sound now
-        for (int k = 0; k < kSends; ++k) pj.fx.send[i][k] = old.fx.send[l.part][k];
+        pj.fx.send[i][2] = old.fx.send[l.part][2];   // the chorus (DELAY and REVERB went into COLOUR above)
     }
     // the Grounds: one per pattern; a Euclid lane stays one (its taps are its steps: stepPlays), its locks go into the pool
     for (int t = 0; t < legacy::kPatterns && t < cap::kGrounds; ++t) {
