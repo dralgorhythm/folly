@@ -69,7 +69,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 <!-- tools/qemu_kernels.py reads the Toolchain line above and this table: kernel, instructions per block. -->
 | Kernel | Instructions per block | What runs |
 |---|---:|---|
-| fx.reverb | 8990 | FxReverb, size 0.7, 2.5 s (PLATE, the default since #296; mono bus since P20 #292, local gcc 13 count scaled to CI by main's 9501/9525) |
+| fx.reverb | 9018 | FxReverb, size 0.7, 2.5 s (PLATE, the default since #296; mono bus since P20 #292) |
 | fx.delay | 3027 | FxDelay, 375 ms, feedback 0.45 |
 | fx.chorus | 7155 | FxChorus |
 | fx.comp | 5002 | FxComp, -18 dB, 4:1 |
@@ -83,8 +83,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | world.fireflies | 4710 | Fireflies, Flams preset, 8 flies: one tick (a tick falls in at most one block) |
 | world.transport | 112 | Transport (world zero, plain steps), ENERGY 64: one tick |
 | world.aftershock | 352 | Aftershock, Seismic preset, a shock every beat (all rolls live): one tick |
-| world.sandpile | 251 | Sandpile, Scree preset (7 x 7, scattered, a release every 2 bars): one tick, the mean |
-| world.sandpile.release | 10725 | Sandpile's worst tick: the release plan (a 120-cell avalanche counted on a copy) and its first hit, plus restoring the slot (once a phrase) |
+| world.sandpile | 277 | Sandpile, Scree preset (7 x 7, scattered, a release every 2 bars): one tick, the mean (includes the release plan counted ahead, kPlanWaves waves a tick, W04b) |
+| world.sandpile.release | 1385 | Sandpile's release, worst tick: the 120-cell avalanche from its grain (one step before the window) to the downbeat: the plan counted ahead kPlanWaves waves a tick, then its nine hits (was 10,725 in one tick before W04b) |
 | engine.metal | 5336 | Metal engine, CYMBAL (the 808 cluster, both bands, high-pass), one lane re-struck every 8 blocks |
 | resolver.idle | 1903 | Resolver (S12): one block's recompose, ten sounds (X04), nothing moved (the check it replaced, a memcmp per part, was 2,571) |
 | resolver.note | 2637 | Resolver: a recompose with one knob moved, then a note's eight locks resolved over eff |

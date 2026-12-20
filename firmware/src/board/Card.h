@@ -47,6 +47,8 @@ class Card {
     // read from memory that moves). Returns true if room was made.
     bool evictUnused(app::SampleLib& lib, const app::Project& pj);
     bool canEvict(const app::SampleLib& lib, const app::Project& pj);   // the cache holds something the project no longer uses
+    size_t cacheBytes() const { return cacheFrames_ * sizeof(int16_t); }   // the sample cache's size (SDRAM), and what is filled (C05 #333)
+    size_t cacheUsedBytes() const { return cacheUsed_ * sizeof(int16_t); }
 
     // ---- the memory the samples and the wavetables share
     // Sizes the pool from what SDRAM has left. `arena`: where the wavetable slots go, the top of it, `slots` of them at most. Call once, before anything loads.

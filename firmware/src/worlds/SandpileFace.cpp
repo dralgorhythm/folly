@@ -20,7 +20,7 @@ void draw(const void* st, gfx::Canvas& c, WorldRect a, uint32_t accent) {
     if (s.dust < cap::kTicksPerStep) c.stroke(x0 - 4, y0 - 4, pitch * n + 8, pitch * n + 8, 2, accent, true, 200 - s.dust * 6, 6);
     for (int r = 0; r < n; ++r)
         for (int x = 0; x < n; ++x) {
-            const int v = s.cell[r * kSide + x];
+            const int v = cellAt(s, r, x);
             const bool dammed = v >= 4;
             const int inset = dammed ? 1 : 4;
             const int alpha = dammed ? 255 : 40 + 52 * v;

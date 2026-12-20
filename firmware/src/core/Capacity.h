@@ -29,6 +29,7 @@ constexpr int kGrounds        = 16;    // Grounds in a project (v10 model; today
 constexpr int kGroundSteps    = kLanes * kMaxSteps;   // a Ground's step pool: lane i's steps start at i * kMaxSteps
 constexpr int kGroundLocks    = 512;   // a Ground's lock pool, shared by its lanes, sorted by step (design-audit 05 3.2)
 constexpr int kLocksPerStep   = 8;     // locks on one step (today's app::kLocksPerStep)
+constexpr int kChordSlots     = 8;     // chords in a Ground's progression (design section 14.3); 1 in use is a drone
 constexpr int kGroundBars     = 16;    // longest Ground, in bars (its wrap is always a bar line); also the longest world CYCLE
 constexpr int kRatchets       = 8;     // most hits a ratchet splits one step into (3 bits of StepCore)
 constexpr int kCondCycle      = 8;     // longest A-of-B condition cycle (3 bits each of StepCore's condition)
