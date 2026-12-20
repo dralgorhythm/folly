@@ -123,6 +123,9 @@ int main(int argc, char** argv) {
 #ifndef FX_COST_SENDS
 #define FX_COST_SENDS 3   // bit 0 the delay, bit 1 the reverb: one effect alone splits the section's cost (fx_cost_arm.sh -DFX_COST_SENDS=1)
 #endif
+#ifdef FX_COST_COMP
+    s.comp[0] = 1;   // COMP ACTIVE at its defaults (fx_cost_arm.sh FX_COST_COMP=1)
+#endif
     for (int p = 0; p < P; ++p) { s.send[p][0] = (FX_COST_SENDS & 1) ? 40 : 0; s.send[p][1] = (FX_COST_SENDS & 2) ? 40 : 0; }
     fxs.apply(s, 140);
     fxs.setDelayModel(model);   // picked before any sound: lands at once, no dip
