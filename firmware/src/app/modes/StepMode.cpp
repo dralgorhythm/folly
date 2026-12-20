@@ -90,7 +90,7 @@ bool StepMode::apply(const Bind& bd, int d) {
                 if (v == 0) removeLock(g, pos, key);
                 else ok = setLock(g, pos, key, (int16_t)v);
             }
-            if (!ok) p_.say("NO ROOM FOR A LOCK");
+            if (!ok) p_.say(Panel::lockRefusal(g, pos));
             else if (v && m) p_.previewer().auditionSlice(m->sample, v - 1);
             p_.ps.markLockEdited();
             return true;

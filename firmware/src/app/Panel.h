@@ -95,7 +95,7 @@ class Panel {
     int trackerRows() const;           // the longest lane on show
     bool laneHasContent(int ln) const; // a rhythm or a tapped step, on the Ground on show
     void switchEngine(int ln, bool sampler);   // lane ln's sound to CATHODE or the sampler, at its defaults (one undo; its engine locks go)
-    void emptyLane(int ln);            // no rhythm, no SYNC, fresh steps, no locks; its sound, level and mute stay (the caller holds the audio)
+    void emptyLane(int ln);            // no rhythm, fresh steps, no locks on the Ground on show; its sound (SYNC too: it is the sound's, on every Ground) stays (the caller holds the audio)
     bool lockOpen() const { return ps.lockedHere(tp_.pat); }
 
     // ---- locks: a knob's key in the Ground's pool, and its value there in the knob's own units (a send is 0..127 on the knob, COLOUR 0..1000 locked)
@@ -109,6 +109,8 @@ class Panel {
     static int16_t toLock(int key, int v);
     static int fromLock(int key, int16_t v);
     int lockPos() const;                         // the open lock's step, as a pool position (-1: none, or not on the Ground now)
+    // Why a lock did not go in at pool position `pos`: the step is full, or the Ground's pool is
+    static const char* lockRefusal(const Ground& g, int pos) { return findLocks(g, pos, nullptr) >= kLocksPerStep ? "A STEP HOLDS 8 LOCKS" : "THIS PATTERN'S LOCKS ARE FULL"; }
     bool lockHas(int key) const;                 // the open lock's step holds `key`
     int engineLocks(int pos, Lock* out) const;   // a step's engine-range locks as the cost model reads them (CATHODE's key is page*8+slot, as lockKey's)
     StepEx stepEx(int ln, int i) const;          // a step's chord, inversion, voicing and strum (LS_* locks)

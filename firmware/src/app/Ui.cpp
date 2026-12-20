@@ -226,7 +226,7 @@ void Ui::apply(const Bind& bd, int d) {
     if (bd.id == B::Table) {
         const BindDesc& e = bindDesc(bd.bd);
         bindApply(e, bindCtx(bd), d);
-        if (stepExRow(bd.bd) && !putStepEx(ps.sel, ps.cursor, ex_)) say("NO ROOM FOR A LOCK");
+        if (stepExRow(bd.bd) && !putStepEx(ps.sel, ps.cursor, ex_)) say(lockRefusal(pattern(), stepPos(ps.sel, ps.cursor)));
         if (e.flags & BF_RELISTEN) recSess_.listen(true);
         return;
     }

@@ -88,7 +88,7 @@ bool FxMode::apply(const Bind& bd, int d) {
                     const AudioHold hold(p_.engine());   // (the pool shifts under the sequencer)
                     ok = setLock(p_.pattern(), pos, (uint8_t)lkey, Panel::toLock(lkey, clampi(val + step, 0, hi)));
                 }
-                if (!ok) p_.say("NO ROOM FOR A LOCK");
+                if (!ok) p_.say(Panel::lockRefusal(p_.pattern(), pos));
                 else if (first && view_ == FX_SENDS && !sendUsedElsewhere(arg)) p_.say("NOTHING ELSE SENDS TO THIS EFFECT" GLYPH_DOT "ITS CPU IS NOT IN THE BUDGET");
                 p_.ps.markLockEdited();
                 return true;

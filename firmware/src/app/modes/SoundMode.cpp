@@ -200,7 +200,7 @@ bool SoundMode::apply(const Bind& bd, int d) {
                     const AudioHold hold(p_.engine());   // (the pool shifts under the sequencer)
                     ok = setLock(p_.pattern(), pos, (uint8_t)key, Panel::toLock(key, nv));
                 }
-                if (!ok) p_.say("NO ROOM FOR A LOCK");
+                if (!ok) p_.say(Panel::lockRefusal(p_.pattern(), pos));
                 p_.ps.markLockEdited();
             } else {
                 int16_t& v = p_.pageValue(page, arg);

@@ -41,7 +41,7 @@ bool Panel::laneHasContent(int ln) const {
 void Panel::switchEngine(int ln, bool sampler) {
     Sound& so = pj_.sounds[ln];
     Str<40> lab;
-    lab.add("SOUND OF LANE ").num(ln + 1);
+    lab.add("LANE ").num(ln + 1).add(sampler ? " MADE A SAMPLER" : " MADE A SYNTH");
     undo_.soundEngine(lab.c_str(), ln, so, loaded_[ln]);
     const AudioHold hold(engine_);   // (the instrument reads the engine, its values and the lane's locks together)
     so.engine = sampler ? core::unit::Sampler : core::unit::Cathode;
@@ -63,10 +63,6 @@ void Panel::emptyLane(int ln) {
     LaneHead& h = g.lanes[ln];
     h.source = SRC_STEPS;
     h.euK = 0;
-    if (isSamplerPart(ln)) {
-        int16_t& mode = audio::sounds::pagesOf(pj_.sounds[ln])[lanePageIndex(PG_SLC)][SLC_MODE];
-        if (mode == SLICE_SYNC) mode = SLICE_OFF;   // (it plays by itself)
-    }
     for (int i = 0; i < kMaxSteps; ++i) {
         StepCore& s = step(ln, i);
         memset(&s, 0, sizeof(s));
@@ -220,7 +216,7 @@ void Panel::pickPut(const Pick& p, int sample) {
         const int pos = stepPos(p.lane, p.step);
         const int was = lockValue(g, pos, kSampleKey, -1);
         if (sample < 0) removeLock(g, pos, kSampleKey);
-        else if (!setLock(g, pos, kSampleKey, (int16_t)sample)) { say("NO ROOM FOR A LOCK"); return; }
+        else if (!setLock(g, pos, kSampleKey, (int16_t)sample)) { say(lockRefusal(g, pos)); return; }
         if (!undo_.stepRun(tp_.pat, p.lane, p.step)) {   // a run of turns is one undo (a tracker's edit has the whole step already)
             Str<40> lab;
             lab.add("SAMPLE ON STEP ").num(p.step + 1);
