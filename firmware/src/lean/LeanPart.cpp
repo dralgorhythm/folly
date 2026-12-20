@@ -163,6 +163,7 @@ struct Part::Voice {
     int note = 60;
     float vel = 1.0f, velGain = 1.0f, keyTrk = 0.0f;
     uint32_t order = 0;
+    uint32_t gen = 0;            // the CATHODE row's: the patch generation this voice's P was made from
     // oscillators
     uint32_t ph1 = 0, ph1u[kMaxUnison] = {}, ph2 = 0, phSub = 0;
     uint32_t rng = 1;
@@ -313,15 +314,19 @@ void Part::release(int voice, uint32_t order) {
     if (v.used && v.held && v.order == order) { v.held = false; v.stage = 3; v.stage2 = 3; }
 }
 
-void Part::setParams(int voice, const Params& p) {
-    if (voice < 0 || voice >= kMaxVoices || !v_[voice]) return;
-    Voice& v = *v_[voice];
+// A knob moved under a sounding voice: it plays the new sound from now on, its envelope levels carrying on.
+void Part::applyWith(Voice& v, const Params& p, float sr) {
     v.P = p;
     v.velGain = (1.0f - p.velSens) + p.velSens * v.vel * sqrtf(v.vel);
-    v.decC = dbCoef(p.decMs, sr_);
-    v.relC = dbCoef(p.relMs, sr_);
-    v.dec2C = dbCoef(p.decMs * 0.8f + 20.0f, sr_);
-    v.rel2C = dbCoef(p.relMs, sr_);
+    v.decC = dbCoef(p.decMs, sr);
+    v.relC = dbCoef(p.relMs, sr);
+    v.dec2C = dbCoef(p.decMs * 0.8f + 20.0f, sr);
+    v.rel2C = dbCoef(p.relMs, sr);
+}
+
+void Part::setParams(int voice, const Params& p) {
+    if (voice < 0 || voice >= kMaxVoices || !v_[voice]) return;
+    applyWith(*v_[voice], p, sr_);
     lfoRate_ = p.lfoRate;   // the LFO is the part's: its rate follows the knob
 }
 
@@ -718,4 +723,32 @@ void Part::renderWith(Voice& v, const VoiceEnv& E, float* outL, float* outR, int
     }
 }
 
+}  // namespace lean
+
+// ---- the CATHODE engine row's side (engines/Cathode.cpp, C3): one voice at a time, through the part's own start and render
+namespace lean {
+namespace c3 {
+static_assert(sizeof(Part::Voice) <= (size_t)cap::kVoiceBytes, "a CATHODE voice fits the pool's slot");
+size_t voiceBytes() { return sizeof(Part::Voice); }
+bool sounding(const void* voice) { return static_cast<const Part::Voice*>(voice)->used; }
+uint32_t gen(const void* voice) { return static_cast<const Part::Voice*>(voice)->gen; }
+void start(void* voice, const Params& p, uint32_t gen, int note, float vel01, float sr, uint32_t order, uint32_t& rng) {
+    Part::Voice* v = static_cast<Part::Voice*>(voice);
+    const bool fresh = !v->used;   // an all-zero voice (the pool's) or one whose release ended: made a Voice first
+    if (fresh) v = new (voice) Part::Voice();
+    Part::startWith(*v, p, note, vel01, sr, fresh, order, rng);
+    v->gen = gen;
+}
+void release(void* voice) {
+    Part::Voice* v = static_cast<Part::Voice*>(voice);
+    if (v->used && v->held) { v->held = false; v->stage = 3; v->stage2 = 3; }
+}
+bool held(const void* voice) { return static_cast<const Part::Voice*>(voice)->held; }
+void render(void* voice, const Params& p, uint32_t gen, const Part::VoiceEnv& e, float* l, float* r, int n) {
+    Part::Voice* v = static_cast<Part::Voice*>(voice);
+    if (!v->used) return;
+    if (v->gen != gen) { Part::applyWith(*v, p, e.sr); v->gen = gen; }   // the lane's values moved: the voice follows, as the part's do
+    Part::renderWith(*v, e, l, r, n);
+}
+}  // namespace c3
 }  // namespace lean

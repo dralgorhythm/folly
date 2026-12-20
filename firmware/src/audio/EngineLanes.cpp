@@ -181,12 +181,15 @@ void EngineLanes::render(int lane, float* l, float* r, int n) {
     pool_->playFades(&L, l, r, n);   // a voice the pool took from this lane fades out first
     if (!L.d || sounding(lane) == 0) {
         colour::process(L.cs, L.cp, sr_, nullptr, nullptr, l, r, n);   // only while its own tail rings
+        L.clock += (uint32_t)n;   // the lane's time moves on with nothing sounding (an engine's free-running state catches up from it)
         return;
     }
     float bl[kSeg] = {}, br[kSeg] = {};
     const bool mono = (L.d->flags & engines::kMono) != 0;
+    L.mod.t = L.clock;
     renderVoices(L, bl, mono ? nullptr : br, n);
     colour::process(L.cs, L.cp, sr_, bl, mono ? nullptr : br, l, r, n);
+    L.clock += (uint32_t)n;
 }
 
 int EngineLanes::sounding(int lane) const {

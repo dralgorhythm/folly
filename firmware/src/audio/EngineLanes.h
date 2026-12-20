@@ -48,7 +48,7 @@ class EngineLanes {
     // Adds n samples (1..kSeg) of the lane, after COLOUR, into l and r. A lane with no voice and a quiet COLOUR costs a test and returns.
     void render(int lane, float* l, float* r, int n);
 
-    void setMod(int lane, const engines::ModIn& m) { lanes_[lane].mod = m; }
+    void setMod(int lane, const engines::ModIn& m) { const uint32_t t = lanes_[lane].mod.t; lanes_[lane].mod = m; lanes_[lane].mod.t = t; }
     int sounding(int lane) const;               // voices the lane holds
     bool busy(int lane) const;                  // a voice, a steal fade or COLOUR's tail still sounds
     float cost(int lane) const;                 // voice units now: the engine's cost per sounding voice, plus COLOUR (governor and meter)
@@ -67,6 +67,7 @@ class EngineLanes {
         const engines::EngineDesc* d = nullptr;
         core::UnitId id = core::kNoUnit;
         uint32_t gen = 0;
+        uint32_t clock = 0;                       // the lane's sample clock (ModIn::t)
         bool compiled = false;
         int cap = 1;
         PatchBuf base;
