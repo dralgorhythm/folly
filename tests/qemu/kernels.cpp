@@ -9,6 +9,7 @@
 #include <stdio.h>
 
 #include "audio/Resolver.h"
+#include "engines/Cathode.h"
 #include "engines/Colour.h"
 #include "engines/Drum.h"
 #include "engines/Fm.h"
@@ -156,12 +157,14 @@ struct EngineLane {
     const engines::EngineDesc* d = nullptr;
     alignas(16) unsigned char patch[cap::kPatchBytes];
     alignas(16) unsigned char voice[cap::kVoiceBytes];
-    engines::HitCtx ctx{kRate, nullptr, nullptr, nullptr};
+    alignas(16) unsigned char arena[64];   // the lane state of a host row (CATHODE's LFO, order, seed)
+    engines::HitCtx ctx{kRate, &tables, nullptr, arena};
     engines::ModIn mod{};
     int blocks = 0;
     void prepare(const engines::EngineDesc& desc, const int16_t* v) {
         d = &desc;
         for (unsigned char& b : voice) b = 0;
+        if (d->init) d->init(d->arenaBytes ? arena : nullptr, ctx);
         d->compile(v, ctx, patch);
         blocks = 0;
     }
@@ -172,7 +175,12 @@ struct EngineLane {
             d->start(voice, patch, ev, ctx);
         }
         void* vs[1] = {voice};
-        for (int i = 0; i < kBlock; i += 16) d->render(vs, 1, patch, mod, outL + i, nullptr, kBlock - i < 16 ? kBlock - i : 16);   // count-ok: C3's largest segment
+        float* r = (d->flags & engines::kMono) ? nullptr : outR;
+        for (int i = 0; i < kBlock; i += 16) {   // count-ok: C3's largest segment
+            const int n = kBlock - i < 16 ? kBlock - i : 16;   // count-ok: C3's largest segment
+            d->render(vs, 1, patch, mod, outL + i, r ? r + i : nullptr, n);
+            mod.t += (uint32_t)n;
+        }
     }
 };
 EngineLane lane;
@@ -193,6 +201,14 @@ void resolverNote() {
     audio::sounds::synthPages(resolverProject, 0)[app::PG_FLT1][1] = (int16_t)(resolverTurn++ & 127);
     resolver.recompose();
     resolver.resolve(0, resolverLocks, app::kLocksPerStep, resolved);
+}
+
+// CATHODE as a C3 row (host row, lean/LeanEngine.cpp): the lean.voice1 sound through compile/start/render, to set against lean.voice1
+void cathodePrepare() {
+    synthPrepare(0);   // builds the tables once
+    static app::Sound s;
+    app::defaultSynthPages(audio::sounds::pagesOf(s));
+    lane.prepare(engines::cathode::kDesc, s.params);
 }
 
 struct Kernel {
@@ -240,6 +256,7 @@ const Kernel kKernels[] = {
     {"engine.fm", [] { lane.prepare(engines::fm::kDesc, engines::fm::findPreset("BELL")->v); }, [] { lane.block(); }},
     {"engine.fm.chord", [] { lane.prepare(engines::fm::kDesc, engines::fm::findPreset("CHORD")->v); }, [] { lane.block(); }},
     {"engine.modal", [] { lane.prepare(engines::modal::kDesc, engines::modal::findPreset("TOM")->v); }, [] { lane.block(); }},
+    {"engine.cathode", cathodePrepare, [] { lane.block(); }},
 };
 
 // SysTick runs from QEMU's virtual clock; under -icount shift=S an instruction is 2^S ns and the 25 MHz SysTick ticks every 40 ns

@@ -171,7 +171,7 @@ target_compile_options(bindings_test PRIVATE -Wall -Wextra -Wno-unused-parameter
 add_test(NAME bindings COMMAND bindings_test)
 
 # The parameter-id registry (firmware/src/app/ParamIds.h): every row in the committed id list (tests/core/ids/params.ids), every knob has one id.
-add_executable(param_ids_test app/test_param_ids.cpp ../firmware/src/app/Params.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/SampleLib.cpp
+add_executable(param_ids_test app/test_param_ids.cpp ../firmware/src/engines/Cathode.cpp ../firmware/src/app/Params.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/SampleLib.cpp
     ../firmware/src/app/WaveLib.cpp)
 target_include_directories(param_ids_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/core)
 target_compile_definitions(param_ids_test PRIVATE DBOY_PARAM_IDS="${CMAKE_CURRENT_SOURCE_DIR}/core/ids/params.ids")
@@ -313,6 +313,15 @@ target_include_directories(voice_pool_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/.
 target_link_libraries(voice_pool_test PRIVATE fw_dsp)
 target_compile_options(voice_pool_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME voice_pool COMMAND voice_pool_test)
+
+# The CATHODE engine row (firmware/src/lean/LeanEngine.cpp, X04 #138): the lean voice through C3, bit for bit lean::Part's in sixteens.
+add_executable(cathode_row_test lean/test_cathode_row.cpp ../firmware/src/lean/LeanPart.cpp ../firmware/src/lean/LeanEngine.cpp ../firmware/src/audio/HostRows.cpp ../firmware/src/audio/PatchMap.cpp
+    ../firmware/src/app/Params.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ${FW_ENGINES})
+target_include_directories(cathode_row_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_link_libraries(cathode_row_test PRIVATE fw_dsp)
+target_compile_definitions(cathode_row_test PRIVATE DBOY_COST_LEAN=1)
+target_compile_options(cathode_row_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME cathode_row COMMAND cathode_row_test)
 
 add_executable(fastmath_check lean/fastmath_check.cpp)
 target_include_directories(fastmath_check PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)

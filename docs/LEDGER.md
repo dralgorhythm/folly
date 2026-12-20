@@ -83,6 +83,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | engine.fm | 3300 | FM engine, BELL (one carrier + modulator pair), one lane re-struck every 8 blocks |
 | engine.fm.chord | 9870 | FM engine, CHORD (MIN7: four pairs in one voice), as above |
 | engine.modal | 6773 | Modal engine, TOM (twelve membrane modes, the bend always moving), one lane re-struck every 8 blocks |
+| engine.cathode | 5398 | CATHODE as a C3 host row (lean/LeanEngine.cpp): the default sound through compile/start/render, the lane clock moving the LFO, one lane re-struck every 8 blocks (against `lean.voice1`, the same voice held) |
 
 ## CI cost
 
