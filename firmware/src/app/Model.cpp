@@ -405,6 +405,7 @@ void makeGround(Ground& g) {
     g.swing = kFollowSwing;
     g.bpm = kFollowBpm;
     g.seed = kDefaultSeed;
+    g.rest = EN_GROUND;
     for (int i = 0; i < cap::kLanes; ++i) freshLane(g.lanes[i], i);
     for (int i = 0; i < cap::kLanes; ++i)
         for (int j = 0; j < cap::kMaxSteps; ++j) freshStep(stepAt(g, i, j), g.lanes[i].gate);
@@ -459,7 +460,7 @@ void sanitize(Ground& g) {
     if (g.swing != kFollowSwing) clampTo(g.swing, lim::kSwing.lo, lim::kSwing.hi);
     if (g.bpm != kFollowBpm) clampTo(g.bpm, lim::kBpm.lo, lim::kBpm.hi);
     clampTo(g.rampBars, 0, cap::kGroundBars);
-    g.pad = 0;
+    clampTo(g.rest, EN_BREAK, EN_PEAK);
     for (int i = 0; i < cap::kLanes; ++i) {
         LaneHead& h = g.lanes[i];
         if (h.source >= kSources) h.source = SRC_STEPS;

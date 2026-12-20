@@ -335,6 +335,7 @@ void putGround(Out& o, const Ground& g, int index, const Project& pj) {
         r.u16(g.bpm);
         r.u8(g.rampBars);
         r.u32(g.seed);
+        r.u8(g.rest);   // (appended: a file without it rests at a new Ground's level)
     });
     o.u8(cap::kLanes);
     for (const LaneHead& h : g.lanes)
@@ -385,6 +386,7 @@ void getGround(Cur& c, Project& pj) {
         g.bpm = (uint16_t)r.u16(g.bpm);
         g.rampBars = (uint8_t)r.u8(g.rampBars);
         g.seed = r.u32(g.seed);
+        g.rest = (uint8_t)r.u8(g.rest);
         r.skip();
     }
     const int lanes = c.u8(0);

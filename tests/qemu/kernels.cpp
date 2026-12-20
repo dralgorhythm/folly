@@ -241,6 +241,13 @@ void seqPrepare() {
     seqTransport.playGen = seqTransport.playGen + 1;
 }
 constexpr int kSeqRuns = 1024;   // blocks counted: six steps at 140 BPM
+// FILL held from PLAY (P03, app/Energy.h): the same scene lifted to Peak on its last beat, where every lane accents and the bar's last step
+// rolls on all ten lanes (a ratchet of kFillRatchets: thirty notes placed and queued in one block). Long enough to reach that step.
+void seqFillPrepare() {
+    seqPrepare();
+    seqTransport.fillLanded = app::FH_FILL;
+}
+constexpr int kSeqFillRuns = 3 * kSeqRuns;   // eighteen steps: past the first bar's last step
 
 struct Kernel {
     const char* name;
@@ -287,6 +294,7 @@ const Kernel kKernels[] = {
     {"world.sandpile.release", sandpilePrepare, sandpileRelease},
     {"seq.block", seqPrepare, [] { seq->process(kBlock, 0); }, kSeqRuns},
     {"seq.step", seqPrepare, [] { seq->process(kBlock, 0); }, kSeqRuns, true},
+    {"seq.step.fill", seqFillPrepare, [] { seq->process(kBlock, 0); }, kSeqFillRuns, true},
     {"engine.metal", [] { lane.prepare(engines::metal::kDesc, engines::metal::findPreset("CYMBAL")->v); }, [] { lane.block(); }},
     {"engine.fm", [] { lane.prepare(engines::fm::kDesc, engines::fm::findPreset("BELL")->v); }, [] { lane.block(); }},
     {"engine.fm.chord", [] { lane.prepare(engines::fm::kDesc, engines::fm::findPreset("CHORD")->v); }, [] { lane.block(); }},

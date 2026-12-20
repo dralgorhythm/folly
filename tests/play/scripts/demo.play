@@ -15,6 +15,6 @@ bars 16
 12.1.0 turn 3 1             # Ground 3 next
 12.1.0 key Fill down        # FILL through the break's last bar ...
 12.2.0 shot fill
-12.4.72 key Fill up         # ... and the drop on 13.1
+13.1.10 key Fill up         # ... let go on the drop: 13.1 drops (the bar line, not the hand)
 13.2.0 shot tight
 16.1.0 shot end

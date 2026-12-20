@@ -1,0 +1,21 @@
+# FILL (P03 #168, app/Energy.h): feel test 4, "FILL lands on the one". The demo set's hats and rim are Euclid lanes (FILL adds hits at Lift and
+# above) and every step lane accents and rolls its last hit of the bar at Peak. The `energy` lines pin each change: Peak on the last beat, the
+# drop on the bar line whenever the hand lets go, the plateau when held past the line, SHIFT + FILL's drain and its way back on the one.
+project demo
+seed 1
+bars 12
+1.1.0 key Play tap
+2.4.0 key Fill down         # pressed on the last beat: Peak at once ...
+3.1.10 key Fill up          # ... let go a hair late: the drop is 3.1.0 all the same
+4.1.0 key Fill down         # a whole bar early: Ground, Lift, Peak on 4.4.0, the drop on 5.1.0 ...
+4.3.0 shot lifting
+5.2.0 shot plateau          # ... still held a step later: Peak again, and it stays
+6.2.0 key Fill up           # let go on the plateau: Peak to the bar line, the drop on 7.1.0
+7.3.0 key Shift down        # SHIFT + FILL: drains to Break by 8.1.0 ...
+7.3.0 key Fill down
+7.3.0 key Shift up
+9.3.0 key Fill up           # ... and comes back on 10.1.0
+10.2.10 key Fill down       # a tap inside one step: no step line sees it held
+10.2.20 key Fill up
+11.1.0 key Fill down        # let go before the line: Lift at 11.2.48, abandoned at once on 11.3.0
+11.3.0 key Fill up

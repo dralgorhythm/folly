@@ -150,6 +150,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         tp_.extSteps = 0;   // (a clock's steps are for this run)
         if (running_) { dropStarts(); running_ = false; ending_ = false; tp_.shownStep = -1; }
         land(0, 0, true);   // stopped: nothing waits for a bar line that will not come
+        tp_.energy = ground().rest;
         deliver(end);
         clock_ = end;
         return;
@@ -159,6 +160,8 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         ending_ = false;
         gen_ = tp_.playGen;
         runSeed_ = seed_;   // (a reseed during a run waits for the next PLAY)
+        ramp_.reset();
+        energy_ = ground().rest;   // (a run starts at rest: the first step reports no change)
         ticks_.start((uint32_t)(tp_.gstep + 1), (double)clock_, stepSamples(), swing());   // (gstep is -1 after a PLAY from the UI)
     }
     for (;;) {
@@ -204,9 +207,13 @@ void Sequencer::step(uint32_t nowMs) {
     const core::TickPos at = posOf(tick);
     const int ps = tp_.pstep;
     land(tick, (uint32_t)ps, false);   // before the step is read: a change on this line plays from it
+    energize(tick, (uint32_t)ps);
     tp_.shownStep = (int16_t)ps;
     const int pat = tp_.pat;
-    const bool fill = tp_.fill != 0;
+    const Ground& gr = ground();   // (read once: the pattern is volatile)
+    const int energy = energy_;
+    const bool lift = energy >= EN_LIFT;   // a Euclid rhythm's added hits
+    const bool lifted = energy == EN_PEAK && gr.rest < EN_PEAK;   // FILL has lifted the band: each lane's Energy response (L13)
     for (int li = 0; li < kLanes; ++li) {
         const int len = laneLen(li);
         const int mode = sliceMode(li);
@@ -215,15 +222,26 @@ void Sequencer::step(uint32_t nowMs) {
         const uint8_t part = laneSound(li);
         if (laneMuted(li) || len == 0) {
             if (syncing) sink_.sliceCut(part, li);
-            else if (len > 0 && stepPlays(li, ps % len, fill)) probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Muted);
+            else if (len > 0 && stepPlays(li, ps % len, lift)) probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Muted);
             continue;
         }
         const int i = ps % len;
         if (syncing) { syncLane(li, nowMs, i); continue; }
-        if (!stepPlays(li, i, fill)) continue;
+        if (!stepPlays(li, i, lift)) continue;
+        const StepCore& sc = stepAt(gr, li, i);
+        if (!playsAtAnyEnergy(sc)) {   // (most steps: one test)
+            if (belowWindow(sc, energy) || aboveWindow(sc, energy)) {
+                probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)(belowWindow(sc, energy) ? Why::BelowEnergy : Why::AboveEnergy));
+                continue;
+            }
+            if (!condPlays(sc.cond, energy)) { probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Condition); continue; }
+        }
         Lock all[kLocksPerStep];
         int nAll = 0;
-        const StepRead st = stepRead(li, i, all, &nAll);
+        StepRead st = stepRead(li, i, all, &nAll);
+        int ratchets = ratchet(sc);
+        if (lifted && (gr.lanes[li].energy & ER_ACCENT)) st.vel = st.vel * 3 / 2 < 127 ? st.vel * 3 / 2 : 127;   // accent: half again, to the top
+        if (lifted && (gr.lanes[li].energy & ER_RATCHET) && ratchets < kFillRatchets && lastHitOfBar(li, (uint32_t)ps, lift)) ratchets = kFillRatchets;
         if (st.prob < 100 && !chance(li, core::purpose::Probability, 0, st.prob, 100)) {
             probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Probability);
             continue;
@@ -246,7 +264,7 @@ void Sequencer::step(uint32_t nowMs) {
         int notes[kMaxChordNotes];
         const int nn = chordNotes(base, clampi(st.chord, 0, kChordCount - 1), st.inv, st.spread, notes);
         const float vel01 = (float)(st.vel * laneLevel(li) / 127.0);
-        probe(ProbeKind::Hit, tick, li, kStepOrigin, clampi((int)(vel01 * 127.0f + 0.5f), 1, 127));
+        const int hitVel = clampi((int)(vel01 * 127.0f + 0.5f), 1, 127);
         Ev e;
         e.lag = 0;
         e.minAt = 0;
@@ -292,13 +310,48 @@ void Sequencer::step(uint32_t nowMs) {
             int seq[kMaxArpNotes];
             uint32_t k = 0;
             arpSeq(notes, nn, arp.mode, clampi(arp.oct, 1, 4), count, [&]() { return draw(li, core::purpose::Arp, k++) / 4294967296.0; }, seq);
+            probe(ProbeKind::Hit, tick, li, kStepOrigin, hitVel);   // (an arpeggio already splits its step: a ratchet does not)
             for (int n = 0; n < count; ++n) emit(at + n * sub, 0.0, seq[n], (uint32_t)(sub * arp.gate / 100));
         } else {
-            for (int k = 0; k < nn; ++k) emit(at, k * st.strum / 1000.0, notes[k], (uint32_t)(kPosPerStep * st.gate / 32));
+            uint32_t gate = (uint32_t)(kPosPerStep * st.gate / 32);
+            if (ratchets == 1) {
+                probe(ProbeKind::Hit, tick, li, kStepOrigin, hitVel);
+                for (int k = 0; k < nn; ++k) emit(at, k * st.strum / 1000.0, notes[k], gate);
+            } else {   // a ratchet splits the step into even hits, each the step's notes, none longer than its share (32-bit: no division call)
+                const uint32_t sub = (uint32_t)kPosPerStep / (uint32_t)ratchets;
+                if (gate > sub) gate = sub;
+                for (int r = 0; r < ratchets; ++r) {
+                    const core::TickPos pos = at + (core::TickPos)(r * sub);
+                    if (probe_) probe(ProbeKind::Hit, core::tickAt(pos), li, kStepOrigin, hitVel);
+                    for (int k = 0; k < nn; ++k) emit(pos, k * st.strum / 1000.0, notes[k], gate);
+                }
+            }
         }
     }
     tp_.pstep = (uint16_t)(ps + 1);
     if (tp_.pstep >= groundLen() && !patternEnd()) ending_ = true;   // a song that stops: let the last step sound, then stop
+}
+
+void Sequencer::energize(core::Tick t, uint32_t place) {
+    const uint8_t was = energy_;
+    energy_ = ramp_.step(place, tp_.fillLanded, ground().rest);
+    tp_.energy = energy_;
+    if (energy_ != was) {
+        const uint32_t v = energy_ * 65535u / EN_PEAK;
+        probe(ProbeKind::Energy, t, energy_, (int)(v >> 8), (int)(v & 0xff));
+    }
+}
+
+// Whether step `place`'s hit on lane li is its last in the bar: no later step before the bar line (or the Ground's wrap) would sound at this
+// Energy (chance aside). At most a bar of steps, and only for a lifted lane that ratchets.
+bool Sequencer::lastHitOfBar(int li, uint32_t place, bool lift) const {
+    const int len = laneLen(li);
+    for (uint32_t p = place + 1; p % cap::kStepsPerBar != 0 && p < (uint32_t)groundLen(); ++p) {
+        const int i = (int)(p % (uint32_t)len);
+        const StepCore& sc = core(li, i);
+        if (stepPlays(li, i, lift) && !belowWindow(sc, energy_) && !aboveWindow(sc, energy_) && condPlays(sc.cond, energy_)) return false;
+    }
+    return true;
 }
 
 void Sequencer::landDue(core::Tick t, uint32_t place, bool all) {
