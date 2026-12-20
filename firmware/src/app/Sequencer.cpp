@@ -253,11 +253,13 @@ void Sequencer::step(uint32_t nowMs) {
     energize(tick, (uint32_t)ps);
     tp_.shownStep = (int16_t)ps;
     if (ring_) ring_->mark(tp_.gstep, ps);
-    const bool fill = energy_ >= EN_LIFT;   // a Euclid rhythm's added hits (rank 2)
     // The step after this one, read now when it starts before its line (a negative timing offset) so it can sound there; on a wrap only when
     // the same Ground plays on (a queued Ground's first step plays on its line).
     const int nextPs = ps + 1 < groundLen() ? ps + 1 : tp_.nextPat < 0 ? 0 : -1;
     const Ground& gr = ground();   // model: the playing Ground, read once a step (its lanes' lengths, the offsets)
+    gr_ = &gr;   // (playStep reads it too)
+    const bool fill = energy_ >= EN_LIFT;   // a Euclid rhythm's added hits (rank 2)
+    lifted_ = energy_ == EN_PEAK && gr.rest < EN_PEAK;   // FILL has lifted the band: each lane's Energy response (L13)
     dice_ = g;
     for (int li = 0; li < kLanes; ++li) {
         const int len = gr.lanes[li].len;   // model:
@@ -326,7 +328,7 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
     const bool sliced = mode != SLICE_OFF;
     // Energy (app/Energy.h): the step's window and FILL conditions, then the lane's response when FILL has lifted the band (L13). A step read a
     // step early (a negative offset) is judged at this line's Energy.
-    const StepCore& sc = core(li, i);
+    const StepCore& sc = stepAt(*gr_, li, i);
     const int energy = energy_;
     if (!playsAtAnyEnergy(sc)) {   // (most steps: one test)
         if (belowWindow(sc, energy) || aboveWindow(sc, energy)) {
@@ -339,9 +341,8 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
     int nAll = 0;
     StepRead st = stepRead(li, i, all, &nAll);
     int ratchets = ratchet(sc);
-    const bool lifted = energy == EN_PEAK && ground().rest < EN_PEAK;
-    if (lifted) {
-        const uint8_t resp = ground().lanes[li].energy;
+    if (lifted_) {
+        const uint8_t resp = gr_->lanes[li].energy;
         if (resp & ER_ACCENT) st.vel = st.vel * 3 / 2 < 127 ? st.vel * 3 / 2 : 127;   // accent: half again, to the top
         if ((resp & ER_RATCHET) && ratchets < kFillRatchets && lastHitOfBar(li, place, true)) ratchets = kFillRatchets;
     }

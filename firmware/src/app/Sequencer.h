@@ -235,6 +235,8 @@ class Sequencer {
     Landings landings_;
     EnergyRamp ramp_;
     uint8_t energy_ = EN_GROUND;
+    bool lifted_ = false;         // this step: Energy at Peak above the Ground's rest (the lanes' Energy response)
+    const Ground* gr_ = nullptr;  // this step's Ground (step() reads the volatile pattern once)
     HitRing* ring_ = nullptr;
     uint32_t dice_ = 0;           // the step whose dice are drawn: the one being read (a step read early for its negative offset keeps its own)
     uint16_t early_ = 0;          // a bit per lane: its next step started before its line, in the step before, so its line skips it
