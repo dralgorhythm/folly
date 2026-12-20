@@ -32,7 +32,10 @@ constexpr int kTailHarmonics = 12;      // harmonics the descriptor's tail weigh
 
 // One read of the line: four points at ages d+1, d, d-1, d-2 samples (the oldest first), each with its weight. The weights carry the
 // fractional delay (Hermite or linear) and the tap's share of the loop (1 - TUBE for the string's, -TUBE for the tube's).
-struct Tap { int32_t d; float c[4]; };
+constexpr int kPoints = 4;    // the interpolator's points per read
+constexpr int kMaxTaps = 2;   // the string's tap and the tube's
+constexpr int kBisect = 40;   // the tail's bisection steps: 30 s halved 40 times is under a sample
+struct Tap { int32_t d; float c[kPoints]; };
 
 struct Patch {
     float* line;          // the lane's arena: kLine floats
@@ -46,7 +49,7 @@ struct Patch {
 // read before it is written in this voice's life (so the arena never needs clearing).
 struct Voice {
     exciter::State a, b;  // the strike, and the same strike P samples late (subtracted: the pick-position comb)
-    Tap tap[2], old[2];   // the loop's reads, and the ones it crossfades from after a hit at a new pitch
+    Tap tap[kMaxTaps], old[kMaxTaps];   // the loop's reads, and the ones it crossfades from after a hit at a new pitch
     float gp, gn;         // this hit's pulse and burst gains, velocity included
     float vel, pitchMul;
     float k0, k1;         // the loss filter's outer and centre weights times the loop gain
@@ -166,7 +169,7 @@ float tailFor(const Patch& P, float L, float w, int32_t pick, const Loop& lp) {
     if (n == 0) return 0.0f;
     const float target = 1e-3f * kLevel;
     float lo = 0.0f, hi = 30.0f * P.sr;
-    for (int it = 0; it < 40; ++it) {
+    for (int it = 0; it < kBisect; ++it) {
         const float t = 0.5f * (lo + hi);
         float e = 0.0f;
         for (int k = 0; k < n; ++k) e += amp[k] * lean::fastExp2(rate[k] * t);
@@ -234,7 +237,7 @@ void strike(Voice& v, const Patch& P, const ModIn& mod) {
     v.gn = v.vel * kNoiseLevel / rms * (burstLen > L ? sqrtf(L / burstLen) : 1.0f);
     v.exciting = 1;
     // the loop
-    Tap t[2];
+    Tap t[kMaxTaps];
     const int nt = tapsFor(P, L, t);
     if (v.hist > 0 && !sameTaps(t, nt, v.tap, v.nt)) {   // a new pitch on a ringing string: crossfade the reads
         memcpy(v.old, v.tap, sizeof v.old);
@@ -262,7 +265,7 @@ inline float readTap2(const float* line, const Tap& t, uint32_t w) {
 // A read in the voice's first period, or of taps from before a new pitch: a point older than the voice's life reads 0.
 inline float readChecked(const float* line, const Tap& t, uint32_t w, uint32_t hist) {
     float r = 0.0f;
-    for (int j = 0; j < 4; ++j) {
+    for (int j = 0; j < kPoints; ++j) {
         const uint32_t age = (uint32_t)t.d + 1u - (uint32_t)j;
         if (age <= hist) r += t.c[j] * line[(w - age) & kMask];
     }
