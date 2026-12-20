@@ -28,6 +28,7 @@
 #include "midi/MidiOutRing.h"
 
 #include "LaneEd.h"
+#include "engines/Registry.h"
 
 using namespace app;
 using namespace laneed;
@@ -412,6 +413,23 @@ static void testInstrument(SampleLib* lib) {
         ok(rms(r.L, 2000, r.L.size()) > 0.005, "part A sounds");
         ok(most <= 3, "VOICES 2: no more than two held (plus a release tail): " + std::to_string(most));
     }
+#if DBOY_LEAN
+    for (int e = 0; e < engines::count(); ++e) {   // every engine row plays on its lane through the C3 host (X04 #138, N00 #151)
+        const engines::EngineDesc* d = engines::at(e);
+        InstRig r(lib);
+        auto a = laneEd(*r.pj, 0, 0);
+        a.mute = 0; a.eu = 0; a.n = 4;
+        for (auto s : a.st) { s.ov = 1; s.gate = 64; }
+        app::makeSound(r.pj->sounds[0], d->id, engines::paramsOf);
+        r.pj->sounds[0].mute = 0;
+        r.pj->sounds[0].voices = 2;
+        r.tp.playing = 1; r.tp.playGen = 1;
+        int most = 0;
+        for (int k = 0; k < 400; ++k) { r.run(1); most = std::max(most, r.inst->activeVoices(0)); }
+        ok(rms(r.L, 0, r.L.size()) > 0.001, std::string(d->name) + " sounds on lane A: " + std::to_string(rms(r.L, 0, r.L.size())));
+        ok(most >= 1 && most <= 2, std::string(d->name) + " holds 1..2 voices (VOICES 2): " + std::to_string(most));
+    }
+#endif
     {   // the drums play
         InstRig r(lib);
         auto k = laneEd(*r.pj, 0, 7);
