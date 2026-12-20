@@ -10,7 +10,8 @@ yet, once per batch of merges, and a red main reverts the PR that broke it (tool
 not green, a conflict, a hot file held by the head of its queue, or a red main: from a failed main run until a later main run finishes green, so a revert or a fix shows
 green before anything else lands.
 Right of way (AGENTS.md, hot files): an open PR labelled `right-of-way` is the head of a hot-file queue; the integrator sets
-and clears the label. Any other PR sharing a file with it (CHANGE_MANIFEST.md aside: it merges by union) waits until it lands.
+and clears the label. Any other PR sharing a file with it waits until it lands, CHANGE_MANIFEST.md included: GitHub ignores
+`merge=union`, so a new line there still marks the head as conflicted.
 Needs `gh` signed in.
 """
 import json, subprocess, sys, time
@@ -24,7 +25,6 @@ def api(*args):
 
 
 HOLD_LABEL = "right-of-way"
-UNION = {"docs/CHANGE_MANIFEST.md"}
 
 
 def files(n):
@@ -33,7 +33,7 @@ def files(n):
         got = api(f"repos/{REPO}/pulls/{n}/files?per_page=100&page={page}")
         out |= {f["filename"] for f in got}
         if len(got) < 100:
-            return out - UNION
+            return out
         page += 1
 
 
