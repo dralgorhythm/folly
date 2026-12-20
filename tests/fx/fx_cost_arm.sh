@@ -3,7 +3,7 @@
 # -icount: deterministic, no cache or wait states (a board run converts them). The firmware's flags for src/fx and the DSP (float, fast
 # math, half rate, single-precision literals, -O2). Needs arm-none-eabi-g++ (newlib) and qemu-system-arm.
 #   tests/fx/fx_cost_arm.sh [SECONDS [OUT.f32]]   OUT: the M7's render (compare two builds: SNR or bit-identity)
-#      FX_COST_SENDS=1 (delay alone), 2 (reverb alone), 0 (the mix stage alone); FX_HALF_RATE=0; FX_COST_PROBE=1 (reverb lines cut short); FX_COST_DELAY_MODEL=0..2; FX_COST_REVERB_MODEL=0..2
+#      FX_COST_SENDS=1 (delay alone), 2 (reverb alone), 0 (the mix stage alone); FX_HALF_RATE=0; FX_COST_PROBE=1 (reverb lines cut short); FX_COST_DELAY_MODEL=0..5; FX_COST_REVERB_MODEL=0..3
 set -euo pipefail
 R=$(cd "$(dirname "$0")/../.." && pwd)
 S=${1:-2}

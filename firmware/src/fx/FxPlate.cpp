@@ -15,6 +15,9 @@ static const float kModMax = 40.0f;                       // samples of arm A's 
 static const float kArmAp = 0.6f;                         // the loop's allpasses ("decay diffusion")
 static constexpr int kInputAps = 4;   // count-ok: Dattorro's input diffusers, lines 0-3
 static const float kInGain = 0.44f, kOutGain = 0.6f;      // level-matched to the HALL (tail RMS 0.4-2.4 s after a clap, same send and return)
+static const float kCloudIn = 0.75f;                      // CLOUD's input allpasses: Dattorro's most diffuse, fixed (CHARACTER is the shimmer)
+static const float kCloudOut = 1.12f;                     // CLOUD's return over the plate's: level-matched to PLATE (tail RMS after a clap)
+static const float kShimmerMax = 0.7f;                    // SHIMMER 100: 70% of arm B's feedback comes through the shifter
 
 static int pow2Above(int n) { int p = 1; while (p < n) p <<= 1; return p; }
 static float onePole(float hz, float sr) { return 1.0f - expf(-6.2831853f * hz / sr); }
@@ -29,6 +32,8 @@ void FxPlate::prepare(float sr) {
     }
     base_[kLines - 1] = b;
     b += (int)((kPreMaxMs + kEarlyMs[1][2]) * 0.001f * sr) + 4;
+    shiftBase_ = b;   // CLOUD's shifter line, after the pre-delay
+    b += kShiftWindow + 4;
     ring_.assign((size_t)pow2Above(b), 0.0f);
     mask_ = (int)ring_.size() - 1;
     const float w = 6.2831853f * 0.5f * 32.0f / sr;   // a 0.5 Hz LFO stepped every 32 samples
@@ -40,17 +45,18 @@ void FxPlate::prepare(float sr) {
 
 void FxPlate::set(float size01, float decaySec, float dampHz, float preMs, float mod01, float lowCutHz, float character01) {
     size01_ = size01;
+    freeze_ = decaySec <= 0.0f;
     decay_ = decaySec;
     preMs_ = preMs < 0.0f ? 0.0f : preMs > kPreMaxMs ? kPreMaxMs : preMs;
     character_ = character01;
-    kLp_ = onePole(dampHz, sr_);
+    kLp_ = freeze_ ? 1.0f : onePole(dampHz, sr_);   // (1: the damping passes everything)
     kHp_ = onePole(lowCutHz, sr_);
     depth_ = mod01 * kModMax * (layout_ == ROOM ? 0.33f : 1.0f);
     voice();
 }
 
 void FxPlate::applySize() {
-    const float s = (layout_ == ROOM ? 0.25f + 0.25f * size01_ : 0.7f + 0.8f * size01_) * (sr_ / 44100.0f);
+    const float s = (layout_ == ROOM ? 0.25f + 0.25f * size01_ : layout_ == CLOUD ? 1.0f + 0.5f * size01_ : 0.7f + 0.8f * size01_) * (sr_ / 44100.0f);
     for (int i = 0; i < kLines - 1; ++i) len_[i] = (int)(kLen[i] * s) < 2 ? 2 : (int)(kLen[i] * s);
     voice();
 }
@@ -67,7 +73,10 @@ void FxPlate::voice() {
     const float d = decay_ < 0.1f ? 0.1f : decay_;
     kRt_ = powf(10.0f, -3.0f * (loop / sr_) / (2.0f * d));
     if (kRt_ > 0.98f) kRt_ = 0.98f;
-    kIn_ = layout_ == PLATE ? 0.45f + 0.35f * character_ : 0.7f;
+    if (freeze_) kRt_ = 1.0f;   // lossless: the allpasses keep the energy (FxReverb stops the modulation, so the read is whole samples)
+    kIn_ = layout_ == PLATE ? 0.45f + 0.35f * character_ : layout_ == CLOUD ? kCloudIn : 0.7f;
+    out_ = layout_ == CLOUD ? kOutGain * kCloudOut : kOutGain;
+    shimmer_ = layout_ == CLOUD && !freeze_ ? kShimmerMax * character_ : 0.0f;   // frozen, the cloud holds where it is
     early_ = layout_ == ROOM ? 0.5f * character_ : 0.0f;
     pre_ = (int)(preMs_ * 0.001f * sr_);
     // arm A's read is modulated around a centre far enough from both ends of its line
@@ -86,6 +95,12 @@ void FxPlate::voice() {
 }
 
 void FxPlate::process(const float* in, float* outL, float* outR, int n) {
+    if (shimmer_ > 0.0f) run<true>(in, outL, outR, n);
+    else run<false>(in, outL, outR, n);
+}
+
+template <bool kShift>
+void FxPlate::run(const float* in, float* outL, float* outR, int n) {
     float* const r = ring_.data();
     const int mask = mask_;
     int wp = wp_;
@@ -93,7 +108,9 @@ void FxPlate::process(const float* in, float* outL, float* outR, int n) {
     const float kIn = kIn_, kIn2 = 0.833f * kIn_, kRt = kRt_, kLp = kLp_, kHp = kHp_, depth = depth_, centre = modCentre_, early = early_;
     float lp1 = lp1_, lp2 = lp2_, hp = hp_, lfoU = lfoU_, lfoV = lfoV_;
     int step = lfoStep_;
-    const int pre = head_[kLines - 1] + pre_, preHead = head_[kLines - 1], arm9 = base_[9];
+    const int pre = head_[kLines - 1] + pre_, preHead = head_[kLines - 1], arm9 = base_[9], shiftBase = shiftBase_;
+    const float shimmer = shimmer_, og = out_;
+    int ph = shiftPh_;
     auto at = [&](int off) -> float& { return r[(wp + off) & mask]; };
     for (int s = 0; s < n; ++s) {
         wp = (wp - 1) & mask;
@@ -135,18 +152,29 @@ void FxPlate::process(const float* in, float* outL, float* outR, int n) {
         { const float t = at(tail_[4]); const float v = a - kArmAp * t; at(head_[4]) = v; a = t + kArmAp * v; }
         { const float t = at(tail_[5]); const float v = a + kArmAp * t; at(head_[5]) = v; a = t - kArmAp * v; }
         at(head_[6]) = a;
-        // arm B: from arm A's end
-        float b = x + kRt * at(tail_[6]);
+        // arm B: from arm A's end; CLOUD swaps part of it for the same signal an octave up
+        float fb = at(tail_[6]);
+        if (kShift) {
+            // two heads whose delay falls a sample per sample (twice the speed: an octave up), half a window apart, each faded in and out by
+            // a triangle; the two triangles sum to one. Whole-sample steps, so no interpolation
+            at(shiftBase) = fb;
+            ph = (ph + 1) & (kShiftWindow - 1);
+            const int phB = (ph + kShiftWindow / 2) & (kShiftWindow - 1);
+            const float fa = (float)ph * (2.0f / kShiftWindow), gA = fa < 1.0f ? fa : 2.0f - fa;
+            const float up = gA * at(shiftBase + kShiftWindow - ph) + (1.0f - gA) * at(shiftBase + kShiftWindow - phB);
+            fb += shimmer * (up - fb);
+        }
+        float b = x + kRt * fb;
         lp2 += kLp * (b - lp2);
         b = lp2;
         { const float t = at(tail_[7]); const float v = b + kArmAp * t; at(head_[7]) = v; b = t - kArmAp * v; }
         { const float t = at(tail_[8]); const float v = b - kArmAp * t; at(head_[8]) = v; b = t + kArmAp * v; }
         at(head_[9]) = b;
-        outL[s] = kOutGain * (at(tapL_[0]) + at(tapL_[1]) - at(tapL_[2]) + at(tapL_[3])) + eL;
-        outR[s] = kOutGain * (at(tapR_[0]) + at(tapR_[1]) - at(tapR_[2]) + at(tapR_[3])) + eR;
+        outL[s] = og * (at(tapL_[0]) + at(tapL_[1]) - at(tapL_[2]) + at(tapL_[3])) + eL;
+        outR[s] = og * (at(tapR_[0]) + at(tapR_[1]) - at(tapR_[2]) + at(tapR_[3])) + eR;
     }
     wp_ = wp;
-    lp1_ = lp1; lp2_ = lp2; hp_ = hp; lfoU_ = lfoU; lfoV_ = lfoV; lfoStep_ = step;
+    lp1_ = lp1; lp2_ = lp2; hp_ = hp; lfoU_ = lfoU; lfoV_ = lfoV; lfoStep_ = step; shiftPh_ = ph;
 }
 
 bool FxPlate::clearSome(int samples) {
@@ -162,6 +190,7 @@ bool FxPlate::clearSome(int samples) {
     lfoU_ = 1.0f;
     lfoV_ = 0.0f;
     lfoStep_ = 0;
+    shiftPh_ = 0;
     return true;
 }
 

@@ -1,0 +1,4 @@
+HYG hygdata_v41.csv sha256 d9f69fd86bbf90a4e4d52b4c5c53eacfa6dfc0bfdef85bfd94f095e0bebe4ebd
+Stellarium stellarium-skycultures western/index.json git blob 70471c1a3f4da066751e33eb4cd8f168aefeba00
+Stellarium stellarium-skycultures chinese/index.json git blob dcf2d2cb32038266d42d25e0482cd7d70ad3ee82
+Stellarium stellarium-skycultures indian/index.json git blob 9750b13d17f69eb10d06bab5c63fb1bfd31404e8
