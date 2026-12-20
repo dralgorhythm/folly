@@ -1,5 +1,8 @@
 #include "audio/Instrument.h"
 
+#include "audio/HostRows.h"
+#include "engines/Cathode.h"
+
 #include <string.h>
 
 #include "app/MidiMap.h"
@@ -33,7 +36,9 @@ void Instrument::init(double sampleRate, Project& pj, Transport& tp, const Sampl
     tables_->build();
     samplerPool_.init(cap::kSamplerVoices);   // the voices every sampler part and the audition draw from
 #if DBOY_LEAN
-    leanPool_.init(cap::kVoices);   // the voices every synth part draws from (DTCM on the board)
+    leanPool_.init(cap::kVoices);   // the voices every synth lane draws from (DTCM on the board)
+    if (!lanes_) lanes_ = new EngineLanes;
+    lanes_->init((float)sampleRate, &leanPool_, tables_, &lib, audio::hostArenaBytes());
 #endif
     for (int i = 0; i < kSounds; ++i) {
         type_[i] = kTypeUnset;
@@ -41,9 +46,6 @@ void Instrument::init(double sampleRate, Project& pj, Transport& tp, const Sampl
         seenAmp_[i] = 0xFF;   // nothing seen yet: the first sync works everything out
 #if DBOY_OLD_ENGINE
         cathode_[i].init(sampleRate, *tables_);
-#endif
-#if DBOY_LEAN
-        leanPart_[i].init((float)sampleRate, *tables_, &leanPool_);
 #endif
         sampler_[i].init(sampleRate, &samplerPool_);
         memset(&base_[i], 0x80, sizeof(base_[i]));   // nothing applied: the first sync sets everything
@@ -213,7 +215,8 @@ void Instrument::ctlBend(int p, float v) {
     cathode_[p].engine().setPitchBend(v);
 #endif
 #if DBOY_LEAN
-    leanPart_[p].setBend(v);
+    mod_[p].bend = v;
+    lanes_->setMod(p, mod_[p]);
 #endif
 }
 void Instrument::ctlWheel(int p, float v) {
@@ -221,7 +224,8 @@ void Instrument::ctlWheel(int p, float v) {
     cathode_[p].engine().setModWheel(v);
 #endif
 #if DBOY_LEAN
-    leanPart_[p].setWheel(v);
+    mod_[p].wheel = v;
+    lanes_->setMod(p, mod_[p]);
 #endif
     sampler_[p].setWheel(v);
 }
@@ -230,7 +234,8 @@ void Instrument::ctlPressure(int p, float v) {
     cathode_[p].engine().setChannelPressure(v);
 #endif
 #if DBOY_LEAN
-    leanPart_[p].setPressure(v);
+    mod_[p].pressure = v;
+    lanes_->setMod(p, mod_[p]);
 #endif
     sampler_[p].setPressure(v);
 }
@@ -242,11 +247,10 @@ void Instrument::setLean(bool on) {
     return;   // nothing else to play through
 #endif
     for (int p = 0; p < app::kSounds; ++p) {   // the engine that is left goes quiet: its tails would otherwise freeze and come back with the old sound
-        leanPart_[p].panic();
+        lanes_->stopAll(p);
 #if DBOY_OLD_ENGINE
         cathode_[p].engine().reset();
 #endif
-        lean::makeParams(base_[p], *tables_, leanBase_[p]);
         for (int k = 0; k < kNotes; ++k) notes_[p][k].used = false;   // the voices they name are gone (a late note-off would otherwise land on the other engine's voice)
     }
     for (PreviewNote& pn : preview_) pn.state = 2;
@@ -265,17 +269,7 @@ void Instrument::makeLocked(int p, const app::Lock* locks, int n) {
 void Instrument::applyVoicePatch(int p, int v, float vel01) {
     const VoiceState& vs = voices_[p][v];
 #if DBOY_LEAN
-    if (lean_) {   // the lean voice takes the same patches; a note's own sound is set when it starts (startCathode), the parts' knobs reach what sounds here
-        const Patch* pp = &base_[p];
-        if (vs.kind == VpPreview) pp = &previewPatch_;
-        else if (vs.kind == VpLocks) { makeLocked(p, vs.locks, vs.nLocks); pp = &scratch_; }
-        if (!leanPart_[p].voiceUsed(v)) return;
-        if (pp == &base_[p]) { leanPart_[p].setParams(v, leanBase_[p]); return; }
-        lean::Params prm;
-        lean::makeParams(*pp, *tables_, prm);
-        leanPart_[p].setParams(v, prm);
-        return;
-    }
+    if (lean_) return;   // the lane's voices follow its values through their patch generation (EngineLanes); a locked note keeps its own patch
 #endif
 #if DBOY_OLD_ENGINE
     if (vs.kind == VpPreview) { cathode_[p].applyVoice(v, previewPatch_, vel01); return; }
@@ -363,8 +357,7 @@ void Instrument::syncParts() {
                 cathode_[i].engine().setVoiceCount(voices);
 #endif
 #if DBOY_LEAN
-                leanPart_[i].panic();   // as the engine's reset above: every voice let go (the notes were cleared, nothing would release them)
-                leanPart_[i].setVoices(voices > CathodePart::kVoices ? CathodePart::kVoices : voices);
+                lanes_->stopAll(i);   // as the engine's reset above: every voice let go (the notes were cleared, nothing would release them)
 #endif
                 for (int k = 0; k < kNotes; ++k) notes_[i][k].used = false;   // the reset let every voice go
                 if (previewPart_ == i) { for (PreviewNote& pn : preview_) pn.state = 2; previewPart_ = -1; }
@@ -376,13 +369,20 @@ void Instrument::syncParts() {
             if (tablesMoved || (redo && memcmp(&scratch_, &base_[i], sizeof(Patch)) != 0)) {
                 base_[i] = scratch_;
 #if DBOY_LEAN
-                if (lean_) lean::makeParams(base_[i], *tables_, leanBase_[i]);
+                ++laneGen_[i];
 #endif
 #if DBOY_OLD_ENGINE
                 cathode_[i].setBendRange(base_[i]);
 #endif
                 for (int v = 0; v < CathodePart::kVoices; ++v) applyVoicePatch(i, v, -1.0f);   // each voice keeps its note's own locks
             }
+#if DBOY_LEAN
+            if (tablesMoved) ++laneGen_[i];   // the banks moved: the lane's patch reads them again (its voices re-point on their own)
+            if (lean_) {
+                lanes_->bind(i, &engines::cathode::kDesc, res_.eff(i).params, nullptr, cap_[i] < 1 ? 1 : cap_[i], laneGen_[i]);
+                lanes_->shed(i, actions_[i], 0);   // the governor's rungs on this sound (cost::Action bits: CATHODE's shed reads them)
+            }
+#endif
             while (redo && heldNotes(i) > cap_[i]) {   // fewer voices: the oldest note goes (its release still sounds)
                 int oldest = -1;
                 for (int k = 0; k < kNotes; ++k)
@@ -397,9 +397,6 @@ void Instrument::syncParts() {
         }
 #if DBOY_OLD_ENGINE
         else if (tables_->bankGen != tablesSeen_) cathode_[i].unbindTables();   // a sampler part's CATHODE tails must not hold a bank that is let go
-#endif
-#if DBOY_LEAN
-        if (tablesMoved) leanPart_[i].rebind(*tables_);   // (a part that became a sampler may still be ringing out on a bank)
 #endif
         partGain_[i] = snd::level01(*pj_, i) * (pages[PG_GLOB][0] / 127.0f);
     }
@@ -872,25 +869,25 @@ void Instrument::startCathode(const Ev& e) {
     float vel = e.vel;
     if (n.preview) vel *= snd::synthPages(*pj_, p)[PG_GLOB][5] / 100.0f;   // GLOBAL PREVIEW: the preview's level (100 = as played)
 #if DBOY_LEAN
-    if (lean_) {   // the lean voice: the note carries its own sound (p-locks, a preview's preset, or the part's)
+    if (lean_) {   // the C3 lane: the note carries its own values (p-locks over eff, a preview's preset) or plays the lane's patch
         const uint32_t c0 = cyclesFn_ ? cyclesFn_() : 0;
-        const Patch* pp = &base_[p];
-        if (n.preview) pp = &previewPatch_;
-        else if (e.nLocks) { makeLocked(p, e.locks, e.nLocks); pp = &scratch_; }
-        lean::Params prm;
-        if (pp == &base_[p]) prm = leanBase_[p];
-        else lean::makeParams(*pp, *tables_, prm);
+        const int16_t* values = nullptr;
+        if (n.preview) values = &previewPatch_.p[0][0];
+        else if (e.nLocks) { res_.resolve(p, e.locks, e.nLocks, locked_); values = locked_.params; }
+        core::NoteEvent ev{};
+        const float v01 = vel > 1 ? 1.0f : vel;
+        const int v127 = (int)(v01 * 127.0f + 0.5f);
+        ev.lane = (uint8_t)p;
+        ev.note = (int8_t)n.midi;
+        ev.vel = (uint8_t)(v127 < 1 ? 1 : v127);
+        ev.step = core::kNoStep;
+        ev.ratchet = 1;
         const uint32_t c1 = cyclesFn_ ? cyclesFn_() : 0;
-        leanPart_[p].setVoices(cap_[p] < 1 ? 1 : (cap_[p] > CathodePart::kVoices ? CathodePart::kVoices : cap_[p]));
-        const int v = leanPart_[p].noteOn(n.midi, vel > 1 ? 1 : vel, prm);
-        if (cyclesFn_) countStart(cyclesFn_() - c1, c1 - c0, pp != &base_[p]);
-        if (v < 0) { n.used = false; return; }
-        n.voice = (int8_t)v;
-        n.group = leanPart_[p].lastOrder();
-        VoiceState& vs = voices_[p][v];
-        vs.kind = n.preview ? VpPreview : e.nLocks ? VpLocks : VpBase;
-        vs.nLocks = e.nLocks;
-        for (int k = 0; k < e.nLocks; ++k) vs.locks[k] = e.locks[k];
+        const int32_t h = lanes_->start(p, ev, values);
+        if (cyclesFn_) countStart(cyclesFn_() - c1, c1 - c0, values != nullptr);   // patch: the lock resolve; noteOn: the lane's start
+        if (h == EngineLanes::kNoVoice) { n.used = false; return; }
+        n.voice = 0;   // sounding: the lane's handle is the note's group
+        n.group = (uint64_t)(uint32_t)h;
         return;
     }
 #endif
@@ -931,7 +928,7 @@ void Instrument::endCathode(int part, int k, int gen) {
     if (!n.used || (gen >= 0 && n.gen != gen)) return;
     n.used = false;
 #if DBOY_LEAN
-    if (lean_) { if (n.voice >= 0) leanPart_[part].release(n.voice, (uint32_t)n.group); n.voice = -1; return; }
+    if (lean_) { if (n.voice >= 0) lanes_->release(part, (int32_t)(uint32_t)n.group); n.voice = -1; return; }
 #endif
 #if DBOY_OLD_ENGINE
     if (n.voice >= 0) cathode_[part].engine().noteOffVoice(n.voice, n.group, n.midi);
@@ -944,11 +941,11 @@ void Instrument::renderCathode(int from, int to) {
     for (int p = 0; p < kSounds; ++p) {
 #if DBOY_LEAN
         if (lean_) {
-            if (!leanPart_[p].busy()) { leanPart_[p].idle(to - from); continue; }
-            const float gl = (useFx_ ? 1.0f : partGain_[p]) * kCathodeHeadroom;
+            if (!lanes_->busy(p)) { lanes_->advance(p, to - from); continue; }
+            lanes_->setGain(p, (useFx_ ? 1.0f : partGain_[p]) * kCathodeHeadroom);
             sounding_ |= 1u << p;
             const uint32_t c0 = cyclesFn_ ? cyclesFn_() : 0;
-            for (int i = from; i < to; i += lean::kCtl) leanPart_[p].render(outL_[p] + i, outR_[p] + i, to - i < lean::kCtl ? to - i : lean::kCtl, gl);
+            for (int i = from; i < to; i += EngineLanes::kSeg) lanes_->render(p, outL_[p] + i, outR_[p] + i, to - i < EngineLanes::kSeg ? to - i : EngineLanes::kSeg);
             if (cyclesFn_) sec_.part[p] += (uint32_t)(cyclesFn_() - c0);
             continue;
         }
@@ -1115,7 +1112,7 @@ void Instrument::render(float* left, float* right, int frames) {
     peak_[1] = pr;
     for (int p = 0; p < kSounds; ++p) active_[p] = type_[p] == core::unit::Sampler ? sampler_[p].active() :
 #if DBOY_LEAN
-                                                                lean_ ? leanPart_[p].activeVoices() :
+                                                                lean_ ? lanes_->sounding(p) :
 #endif
 #if DBOY_OLD_ENGINE
                                                                         cathode_[p].engine().activeVoiceCount();
