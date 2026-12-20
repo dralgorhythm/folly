@@ -34,6 +34,7 @@ class FxSection {
     // `gain` is each part's level fader: applied AFTER the amp (the fader must not change how hard the amp is driven) and before the sends
     // `sounding`: a bit per part whose buffers hold anything (the others are all zeros and cost nothing here)
     void process(float* const partL[kSounds], float* const partR[kSounds], const float gain[kSounds], uint32_t sounding, float* outL, float* outR, int n);
+    void setReverbProbe(int probe) { reverb_.setProbe(probe); }   // board K2 only: FxReverb::setProbe
     void clear();                  // empties every line and tail: the audio must not run (the instrument holds it)
 
     float tailPeak(int e) const { return peak_[e]; }
