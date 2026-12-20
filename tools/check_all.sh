@@ -45,6 +45,9 @@ step "data packs (content/packs/*: PACK.NPK is what src bakes to and reads back;
 runf "." python3 tools/bake_pack.py check
 runf "reported|FAILED" python3 tools/bake_pack.py --self-test
 
+step "generated tables (PRISM wavetables: firmware/src/engines/PrismTables.inc is what tools/gen_prism_tables.py makes)"
+runf "FAILED|differs" python3 tools/gen_prism_tables.py --check
+
 step "preset files"
 runf "." python3 tools/prs.py check content/presets
 tmp=$(mktemp -d); cp -R content/presets "$tmp/before"

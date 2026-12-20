@@ -1,0 +1,357 @@
+// Host tests for PRISM, the macro oscillator (firmware/src/engines/Prism.cpp). The sound bounds are in research/kernel-bounds.md, "PRISM
+// engine (N-C1)", drafted by the N-C1 stream; the goldens may only be pinned inside them.
+//   tests/build/engines/prism_test                          check
+//   DBOY_UPDATE_GOLDEN=1 tests/build/engines/prism_test     rewrite tests/engines/golden/prism_*.wav (a change that MEANS to change the sound:
+//                                                           add a line to the change manifest)
+#include <algorithm>
+#include <cstdlib>
+
+#include "../core/IdList.h"
+#include "EngineHost.h"
+#include "Measure.h"
+#include "engines/Prism.h"
+#include "engines/Registry.h"
+
+using namespace engines;
+using prism::Param;
+
+static double cents(double a, double b) { return 1200.0 * std::log2(a / b); }
+static double tunedHz(const int16_t* v, int note = 60) { return 440.0 * std::pow(2.0, (v[prism::TUNE] * 0.1 + (note - 60) - 69.0) / 12.0); }
+
+// The strongest spectral peak (a local maximum over +-3 bins) in [loHz, hiHz) over the first n samples.
+static double strongestHz(const std::vector<float>& x, int n, double loHz, double hiHz) {
+    const Spectrum s = spectrum(x, n);
+    double best = 0, at = 0;
+    for (size_t i = 3; i + 3 < s.mag.size(); ++i) {
+        const double f = (double)i * s.hzPerBin;
+        if (f < loHz || f >= hiHz || s.mag[i] <= best) continue;
+        bool top = true;
+        for (size_t j = i - 3; j <= i + 3 && top; ++j) if (j != i && s.mag[j] > s.mag[i]) top = false;
+        if (top) { best = s.mag[i]; at = f; }
+    }
+    return at;
+}
+// Share of the energy (first n samples) within 40 cents of a harmonic of f0: what is left over is aliasing (fold-back) and noise.
+static double harmonicShare(const std::vector<float>& x, int n, double f0) {
+    const Spectrum s = spectrum(x, n);
+    double tot = 0, on = 0;
+    for (size_t i = 1; i < s.mag.size(); ++i) {
+        const double f = (double)i * s.hzPerBin, p = s.mag[i] * s.mag[i];
+        if (f < 0.5 * f0) continue;
+        tot += p;
+        const double h = std::round(f / f0);
+        if (h >= 1 && std::fabs(cents(f, h * f0)) < 40) on += p;
+    }
+    return tot > 0 ? on / tot : 0;
+}
+
+struct Bound {
+    const char* name;
+    double peakLo, peakHi;   // dBFS at velocity 127
+    double centLo, centHi;   // Hz, power-weighted, first 100 ms
+    double decayLo, decayHi; // ms to -60 dB
+};
+// research/kernel-bounds.md, "PRISM engine (N-C1)", as written.
+static const Bound kBounds[] = {
+    {"SAW BASS", -12, -1,   80,  900, 300,  700},
+    {"PWM PAD",  -14, -1,  300, 2500, 1400, 2800},
+    {"HYPER",    -12, -1,  500, 5000, 450,  900},
+    {"GLASS",    -12, -1,  600, 5000, 250,  600},
+};
+
+static float tailOf(const int16_t* v) {
+    alignas(16) unsigned char patch[cap::kPatchBytes];
+    HitCtx ctx{kSr, nullptr, nullptr, nullptr};
+    prism::kDesc.compile(v, ctx, patch);
+    return prism::kDesc.tail(patch);
+}
+static std::string fileName(const char* preset) {
+    std::string n = std::string("prism_") + preset;
+    for (char& c : n) c = c == ' ' ? '_' : (char)std::tolower((unsigned char)c);
+    return n;
+}
+static void strikeEv(enginehost::Lane& L, uint8_t vel, int8_t note, uint16_t gate, int8_t detune = 0) {
+    NoteEvent ev{};
+    ev.lane = L.lane; ev.step = core::kNoStep; ev.note = note; ev.vel = vel; ev.ratchet = 1; ev.gate = gate; ev.detune = detune;
+    L.d.start(L.voice, L.patch, ev, L.ctx);
+}
+static std::vector<int16_t> preset(const char* name) {
+    const prism::Preset* p = prism::findPreset(name);
+    CHECK(p != nullptr);
+    return p ? std::vector<int16_t>(p->v, p->v + prism::kParams) : std::vector<int16_t>(prism::kParams, 0);
+}
+// A plain voice for measuring the oscillator alone: no sub, no noise, the low-pass wide open with no envelope, a held one-shot second.
+static std::vector<int16_t> plain(int model) {
+    std::vector<int16_t> v(prism::kParams);
+    for (int i = 0; i < prism::kParams; ++i) v[(size_t)i] = prism::kDesc.params[i].def;
+    v[prism::MODEL] = (int16_t)model; v[prism::SUB] = 0; v[prism::NOISE] = 0;
+    v[prism::CUTOFF] = 1000; v[prism::RESO] = 0; v[prism::FTYPE] = prism::kLp; v[prism::FENV] = 0; v[prism::KEYTRK] = 0; v[prism::VEL_CUT] = 0;
+    v[prism::ATTACK] = 0; v[prism::DECAY] = 8000; v[prism::LFO_DEPTH] = 0;
+    return v;
+}
+
+static void testRegistry() {
+    CHECK(engines::find(core::unit::Prism) == &prism::kDesc);
+    CHECK(prism::kDesc.id == core::unit::Prism);
+    for (int i = 0; i < engines::count(); ++i)
+        for (int j = i + 1; j < engines::count(); ++j) CHECK(engines::at(i)->id != engines::at(j)->id);
+}
+
+static void testDescriptor() {
+    const EngineDesc& d = prism::kDesc;
+    checkDescriptor(d);
+    CHECK(d.nParams == prism::kParams);
+    CHECK((d.flags & kChords) && (d.flags & kMono) && !(d.flags & kOneObject) && d.arenaBytes == 0);
+    for (int i = 0; i < prism::kPresetCount; ++i)
+        for (int k = 0; k < d.nParams; ++k) CHECK(d.params[k].lo <= prism::kPresets[i].v[k] && prism::kPresets[i].v[k] <= d.params[k].hi);
+    CHECK_IN(prism::kDeclickMs, 1.0, 2.0, "declick ms");
+    bool models[prism::kModelCount] = {};
+    for (int i = 0; i < prism::kPresetCount; ++i) models[prism::kPresets[i].v[prism::MODEL]] = true;
+    for (bool m : models) CHECK(m);   // a preset per model, so every model has a golden
+}
+
+static void testPreset(const Bound& b, bool update) {
+    const std::vector<int16_t> pv = preset(b.name);
+    const int16_t* v = pv.data();
+    const std::vector<float> x = enginehost::hitOnce(prism::kDesc, v, ms(3500));
+    const double tail = tailOf(v);
+    int at = 0;
+    const double peak = dbfs(peakOf(x, &at)), cent = centroid(x, ms(100)), dec = decay60(x);
+    std::printf("  %-8s peak %6.2f dBFS at %6.2f ms  centroid %6.0f Hz  decay %5.0f ms (descriptor %5.0f)  cost %.2f u\n", b.name, peak,
+                at * 1000.0 / kSr, cent, dec * 1000, tail * 1000, [&] { enginehost::Lane L(prism::kDesc, v); return prism::kDesc.cost(L.patch); }());
+    CHECK_IN(peak, b.peakLo, b.peakHi, "peak dBFS");
+    CHECK_IN(cent, b.centLo, b.centHi, "centroid Hz");
+    CHECK_IN(dec * 1000.0, b.decayLo, b.decayHi, "decay ms");
+    CHECK_IN(dec, 0.9 * tail, 1.1 * tail, "decay against the descriptor");
+    checkHit(prism::kDesc, v, x, dec, tail, prism::kDeclickMs);
+    if (const char* dump = std::getenv("PRISM_DUMP")) {   // the raw float render, for comparing the host's with the WASM build's
+        if (FILE* f = std::fopen((std::string(dump) + "_" + fileName(b.name) + ".f32").c_str(), "wb")) { std::fwrite(x.data(), sizeof(float), x.size(), f); std::fclose(f); }
+    }
+    checkGolden(fileName(b.name), x, tail, update);
+}
+
+// Every model plays the pitch it is given: the strongest peak of a plain voice sits on the tuned pitch, note +12 an octave up, and the detune
+// moves it by its cents. (SUPERSAW at the centre only; WAVETABLE on the GLASS bank's sine frame.)
+static void testTuning() {
+    for (int m = 0; m < prism::kModelCount; ++m) {
+        std::vector<int16_t> v = plain(m);
+        v[prism::SHAPE] = m == prism::kWavetable ? 0 : 400; v[prism::TIMBRE] = 0; v[prism::MORPH] = 0;
+        for (int note : {48, 60, 72}) {
+            enginehost::Lane L(prism::kDesc, v.data());
+            const double f = strongestHz(enginehost::play(L, {{0, 127, (int8_t)note}}, ms(500)), ms(500), 30, 20000);
+            if (std::fabs(cents(f, tunedHz(v.data(), note))) > 25) std::printf("  model %d note %d: strongest %.1f Hz\n", m, note, f);
+            CHECK_IN(std::fabs(cents(f, tunedHz(v.data(), note))), 0, 25, "cents off the tuned pitch");
+        }
+        enginehost::Lane up(prism::kDesc, v.data());
+        strikeEv(up, 127, 60, 0, 50);
+        std::vector<float> ux((size_t)ms(500), 0.0f);
+        up.render(ux.data(), (int)ux.size());
+        CHECK_IN(std::fabs(cents(strongestHz(ux, ms(500), 30, 20000), tunedHz(v.data())) - 50), 0, 15, "detune +50 cents");
+    }
+}
+
+// The steps are band-limited: a bright high note keeps nearly all its energy on its harmonics (fold-back would land between them).
+static void testBandLimit() {
+    struct Case { int model; int16_t shape, morph; double min; const char* what; };
+    const Case cases[] = {
+        {prism::kVa, 500, 0, 0.995, "VA saw"},     {prism::kVa, 1000, 0, 0.99, "VA narrow pulse"}, {prism::kVa, 500, 700, 0.97, "VA hard sync"},
+        {prism::kPwm, 600, 0, 0.99, "PWM pulse"}, {prism::kWavetable, 900, 0, 0.97, "WAVETABLE DIGI"},
+    };
+    for (const Case& c : cases) {
+        std::vector<int16_t> v = plain(c.model);
+        v[prism::SHAPE] = c.shape; v[prism::TIMBRE] = c.model == prism::kWavetable ? 1000 : 0; v[prism::MORPH] = c.morph;
+        v[prism::TUNE] = 960;   // MIDI 96, 2.1 kHz: harmonics past the 10th fold back without band-limiting
+        if (c.model == prism::kPwm) v[prism::TIMBRE] = 0;
+        const std::vector<float> x = enginehost::hitOnce(prism::kDesc, v.data(), ms(400));
+        CHECK(allClean(x));
+        const double share = harmonicShare(x, ms(400), tunedHz(v.data()));
+        std::printf("  band limit %-16s %.4f of the energy on harmonics\n", c.what, share);
+        CHECK_IN(share, c.min, 1.0, c.what);
+    }
+}
+
+// Every model at the ends of every macro and listen, with resonance and drive up, stays clean and under 0 dBFS; the macros move the sound.
+static void testMacros() {
+    for (int m = 0; m < prism::kModelCount; ++m)
+        for (int16_t s : {0, 500, 1000})
+            for (int16_t t : {0, 1000})
+                for (int16_t mo : {0, 1000}) {
+                    std::vector<int16_t> v = plain(m);
+                    v[prism::SHAPE] = s; v[prism::TIMBRE] = t; v[prism::MORPH] = mo; v[prism::SUB] = 1000; v[prism::NOISE] = 300;
+                    v[prism::RESO] = 1000; v[prism::DRIVE] = 1000; v[prism::FTYPE] = (int16_t)((s / 500 + t / 1000) % prism::kFilterTypes);
+                    v[prism::CUTOFF] = 500; v[prism::FENV] = 1000; v[prism::DECAY] = 600;
+                    const std::vector<float> x = enginehost::hitOnce(prism::kDesc, v.data(), ms(700));
+                    CHECK(allClean(x));
+                    CHECK_IN(dbfs(peakOf(x)), -60, 0, "peak at the macros' ends");
+                }
+    struct Move { int model; Param p; int16_t lo, hi; const char* what; };
+    const Move moves[] = {
+        {prism::kVa, prism::SHAPE, 0, 600, "VA triangle to square brightens"},   {prism::kVa, prism::MORPH, 0, 800, "VA sync brightens"},
+        {prism::kPwm, prism::SHAPE, 0, 900, "PWM narrowing brightens"},          {prism::kSupersaw, prism::SHAPE, 0, 1000, "SUPERSAW spread"},
+        {prism::kWavetable, prism::TIMBRE, 0, 1000, "WAVETABLE position brightens"},
+    };
+    for (const Move& mv : moves) {
+        std::vector<int16_t> v = plain(mv.model);
+        v[prism::TIMBRE] = mv.model == prism::kSupersaw ? 1000 : 0;
+        if (mv.model == prism::kWavetable) v[prism::SHAPE] = 900;   // DIGI: the sync series
+        v[mv.p] = mv.lo;
+        const std::vector<float> a = enginehost::hitOnce(prism::kDesc, v.data(), ms(300));
+        v[mv.p] = mv.hi;
+        const std::vector<float> b = enginehost::hitOnce(prism::kDesc, v.data(), ms(300));
+        const double ca = centroid(a, ms(250)), cb = centroid(b, ms(250));
+        std::printf("  %-32s centroid %6.0f -> %6.0f Hz\n", mv.what, ca, cb);
+        if (mv.p == prism::SHAPE && mv.model == prism::kSupersaw) {   // spread: the same brightness, but no longer one clean harmonic series
+            CHECK(harmonicShare(b, ms(250), tunedHz(v.data())) < harmonicShare(a, ms(250), tunedHz(v.data())) - 0.05);
+        } else {
+            CHECK(cb > 1.15 * ca);
+        }
+    }
+}
+
+// The listen points move what they name; nothing breaks at their ends or while they move.
+static void testListens() {
+    const std::vector<int16_t> gv = preset("GLASS");
+    const int16_t* g = gv.data();
+    const double c0 = centroid(enginehost::hitOnce(prism::kDesc, g, ms(200)), ms(150));
+    {
+        std::vector<int16_t> dark = gv;
+        dark[prism::CUTOFF] = 450;   // a darker GLASS, so opening the filter is heard
+        const double cd = centroid(enginehost::hitOnce(prism::kDesc, dark.data(), ms(200)), ms(150));
+        enginehost::Lane open(prism::kDesc, dark.data());   // CUTOFF up: brighter
+        open.mod.listen[2] = 0.5f;
+        CHECK(centroid(enginehost::play(open, {{0, 127, 60}}, ms(200)), ms(150)) > 1.15 * cd);
+    }
+    enginehost::Lane hi(prism::kDesc, g);     // TIMBRE to the top: a later frame, brighter
+    hi.mod.listen[0] = 1.0f;
+    CHECK(centroid(enginehost::play(hi, {{0, 127, 60}}, ms(200)), ms(150)) > 1.1 * c0);
+    enginehost::Lane shortD(prism::kDesc, g); // DECAY -1: an eighth of the time
+    shortD.mod.listen[3] = -1.0f;
+    CHECK(decay60(enginehost::play(shortD, {{0, 127, 60}}, ms(2000))) < 0.3 * decay60(enginehost::hitOnce(prism::kDesc, g, ms(2000))));
+    for (float e : {-1.0f, 1.0f})
+        for (int p = 0; p < prism::kPresetCount; ++p) {
+            enginehost::Lane L(prism::kDesc, prism::kPresets[p].v);
+            for (float& l : L.mod.listen) l = e;
+            const std::vector<float> x = enginehost::play(L, {{0, 127, 60}}, ms(500));
+            CHECK(allClean(x));
+            CHECK_IN(dbfs(peakOf(x)), -80, 0, "peak with every listen at an end");
+        }
+    for (int p = 0; p < prism::kPresetCount; ++p) {   // TIMBRE, MORPH and CUTOFF moving (Smooth) stay clean and step-free
+        enginehost::Lane L(prism::kDesc, prism::kPresets[p].v);
+        L.strike(127);
+        std::vector<float> out((size_t)(ms(400) / enginehost::kSeg * enginehost::kSeg), 0.0f);
+        for (int i = 0; i < (int)out.size(); i += enginehost::kSeg) {
+            const float t = (float)i / (float)out.size();
+            L.mod.listen[0] = 2.0f * t - 1.0f;
+            L.mod.listen[1] = 1.0f - 2.0f * t;
+            L.mod.listen[2] = 0.6f * t - 0.3f;
+            L.render(out.data() + i, enginehost::kSeg);
+        }
+        CHECK(allClean(out));
+        CHECK_IN(maxJump(out, 1, (int)out.size()), 0, 0.6, "largest step under moving TIMBRE, MORPH and CUTOFF");
+    }
+}
+
+// SUSTAIN above 0 holds a gated note until release(), which then falls over RELEASE; gate 0 (the engine decides) rings as a one-shot.
+static void testGate() {
+    std::vector<int16_t> v = preset("PWM PAD");
+    v[prism::SUSTAIN] = 600; v[prism::RELEASE] = 300; v[prism::DECAY] = 400;
+    enginehost::Lane L(prism::kDesc, v.data());
+    strikeEv(L, 127, 60, 96);
+    std::vector<float> held((size_t)ms(1500), 0.0f);
+    L.render(held.data(), (int)held.size());
+    double late = 0;
+    for (size_t i = held.size() - (size_t)ms(100); i < held.size(); ++i) late = std::fmax(late, std::fabs(held[i]));
+    CHECK_IN(dbfs(late) - dbfs(peakOf(held)), -12, 0, "held note at 1.5 s against its peak, dB (SUSTAIN 600)");
+    prism::kDesc.release(L.voice);
+    std::vector<float> rel((size_t)ms(800), 0.0f);
+    int idleAt = -1;
+    for (int i = 0; i < (int)rel.size(); i += enginehost::kSeg)
+        if (!L.render(rel.data() + i, enginehost::kSeg)) { idleAt = i; break; }
+    CHECK(idleAt > 0);
+    CHECK_IN(idleAt * 1000.0 / kSr, 220, 500, "release to idle, ms (RELEASE 300)");
+    CHECK(allClean(rel));
+    enginehost::Lane one(prism::kDesc, v.data());   // gate 0: a one-shot, idle after its decay even with SUSTAIN set
+    strikeEv(one, 127, 60, 0);
+    std::vector<float> os((size_t)ms(1500), 0.0f);
+    CHECK(one.render(os.data(), (int)os.size()) == 0);
+}
+
+// A chord is one voice per note (kChords): three voices of one lane render together, every one alive, the sum clean.
+static void testChord() {
+    const std::vector<int16_t> hv = preset("HYPER");
+    alignas(16) unsigned char patch[cap::kPatchBytes];
+    alignas(16) unsigned char voice[3][cap::kVoiceBytes] = {};
+    HitCtx ctx{kSr, nullptr, nullptr, nullptr};
+    prism::kDesc.compile(hv.data(), ctx, patch);
+    const int8_t notes[3] = {60, 63, 67};
+    void* vs[3];
+    for (int k = 0; k < 3; ++k) {
+        NoteEvent ev{};
+        ev.step = core::kNoStep; ev.note = notes[k]; ev.vel = 110; ev.ratchet = 1;
+        prism::kDesc.start(voice[k], patch, ev, ctx);
+        vs[k] = voice[k];
+    }
+    ModIn mod{};
+    std::vector<float> out((size_t)(ms(300) / enginehost::kSeg * enginehost::kSeg), 0.0f);
+    uint32_t alive = 0;
+    for (int i = 0; i < (int)out.size(); i += enginehost::kSeg) alive = prism::kDesc.render(vs, 3, patch, mod, out.data() + i, nullptr, enginehost::kSeg);
+    CHECK(alive == 7u);
+    CHECK(allClean(out));
+    CHECK_IN(dbfs(peakOf(out)), -12, -0.3, "a three-note chord's peak");
+}
+
+// The design's line is about 1.7 u for an average voice; slice one aims at 1.3 u or less for every preset. Shed rung 0 thins SUPERSAW and
+// the PWM ensemble, rung 1 swaps the ladder for the SVF; every note still sounds at its pitch.
+static void testCostAndShed() {
+    for (int p = 0; p < prism::kPresetCount; ++p) {
+        enginehost::Lane L(prism::kDesc, prism::kPresets[p].v);
+        CHECK_IN(prism::kDesc.cost(L.patch), 0.5, 1.9, "preset cost() units");
+    }
+    {
+        enginehost::Lane k(prism::kDesc, prism::findPreset("HYPER")->v);
+        const float before = prism::kDesc.cost(k.patch);
+        prism::kDesc.shed(k.patch, 1);
+        CHECK(prism::kDesc.cost(k.patch) < 0.8f * before);
+        const std::vector<float> x = enginehost::play(k, {{0, 127, 60}}, ms(500));
+        CHECK(allClean(x));
+        CHECK_IN(dbfs(peakOf(x)), -15, -1, "HYPER after shed rung 0, peak");
+    }
+    {
+        enginehost::Lane k(prism::kDesc, prism::findPreset("SAW BASS")->v);
+        const float before = prism::kDesc.cost(k.patch);
+        prism::kDesc.shed(k.patch, 2);
+        CHECK(prism::kDesc.cost(k.patch) < before);
+        CHECK(allClean(enginehost::play(k, {{0, 127, 60}}, ms(500))));
+    }
+}
+
+static void testIdList() {
+    std::vector<IdRow> r;
+    for (int i = 0; i < prism::kDesc.nParams; ++i) {
+        std::string name = prism::kDesc.params[i].name;
+        for (char& ch : name) if (ch == ' ') ch = '_';
+        r.push_back({"prism." + std::to_string(i), name});
+    }
+    const std::string e = checkIdList(here() + "/../core/ids/prism.ids", r);
+    if (!e.empty()) std::printf("FAIL %s\n", e.c_str());
+    CHECK(e.empty());
+}
+
+int main() {
+    const char* u = std::getenv("DBOY_UPDATE_GOLDEN");
+    const bool update = u && *u && *u != '0';
+    testRegistry();
+    testDescriptor();
+    testIdList();
+    std::printf("PRISM presets (velocity 127, COLOUR neutral):\n");
+    for (const Bound& b : kBounds) testPreset(b, update);
+    testTuning();
+    testBandLimit();
+    testMacros();
+    testListens();
+    testGate();
+    testChord();
+    testCostAndShed();
+    std::printf("prism: %d checks, %d failed\n", gChecks, gFail);
+    return gFail ? 1 : 0;
+}
