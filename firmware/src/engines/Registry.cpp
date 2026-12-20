@@ -2,11 +2,12 @@
 
 #include "core/Registry.h"
 #include "engines/Drum.h"
+#include "engines/Fm.h"
 #include "engines/Metal.h"
 
 namespace engines {
 namespace {
-const EngineDesc* const kRows[] = {&drum::kDesc, &metal::kDesc};   // uniqueness and caps: tests/engines/test_drum.cpp (the rows are not constexpr)
+const EngineDesc* const kRows[] = {&drum::kDesc, &metal::kDesc, &fm::kDesc};   // uniqueness and caps: tests/engines/test_drum.cpp (the rows are not constexpr)
 constexpr int kRowCount = sizeof(kRows) / sizeof(kRows[0]);
 }  // namespace
 

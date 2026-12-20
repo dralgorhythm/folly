@@ -12,6 +12,7 @@
 #include "audio/PatchMap.h"
 #include "audio/Resolver.h"
 #include "audio/Sampler.h"
+#include "audio/Sounds.h"
 #include "cost/Governor.h"
 #include "fx/FxSection.h"
 #ifndef DBOY_LEAN_DEFAULT
@@ -228,7 +229,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     int lastSource_ = 0;
     int32_t lastStep_ = -1;
     uint32_t blockFrames_ = 32;
-    bool following() const { return clockIn_ && !rendering_ && pj_->parts[0].pages[app::PG_GLOB][4] == 1; }
+    bool following() const { return clockIn_ && !rendering_ && sounds::clockSource(*pj_) == 1; }
     void setFollowed(int bpm);
     void clockReset();
     double sr_ = 44100.0;

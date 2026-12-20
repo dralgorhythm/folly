@@ -58,6 +58,27 @@ engine.DRUM TUNE A.lo 722b0e70378d4c3b
 engine.DRUM TUNE B.hi 902d7b80cd2fa942
 engine.DRUM TUNE B.lo c061f54fc0076b9c
 engine.DRUM default a40c387b6d6dc827
+engine.FM ATTACK.hi 5886c9753f86f1f1
+engine.FM CHORD.hi 9caf83992cef1af3
+engine.FM DECAY.hi 36804f01d9016e72
+engine.FM DECAY.lo 6c9fe72d06f04029
+engine.FM FEEDBACK.hi 6d43d25de216f872
+engine.FM FINE.hi 1a4f63357499a20c
+engine.FM FINE.lo a307163befae363f
+engine.FM IDX DECAY.hi fb904d26dc5ea85e
+engine.FM IDX DECAY.lo 209294c0ee768419
+engine.FM INDEX.hi 119f9861d48d81cf
+engine.FM INDEX.lo 4f8aa043c573150f
+engine.FM RATIO.hi 95f3d1b9c0358d53
+engine.FM RATIO.lo a307163befae363f
+engine.FM RELEASE.hi 3c8cf1d73dd26fe5
+engine.FM RELEASE.lo 3c8cf1d73dd26fe5
+engine.FM SUSTAIN.hi 3c8cf1d73dd26fe5
+engine.FM TUNE.hi 80b66b8613308a5e
+engine.FM TUNE.lo d7ceb447bac327cb
+engine.FM VEL IDX.hi 2bba7100b8c76fc4
+engine.FM VEL IDX.lo 7f3d62731de12418
+engine.FM default 3c8cf1d73dd26fe5
 engine.METAL HI DECAY.hi 57b389a586981248
 engine.METAL HI DECAY.lo 07f5d0902050208d
 engine.METAL HI FREQ.hi 8c9827f3cd62ec7b
