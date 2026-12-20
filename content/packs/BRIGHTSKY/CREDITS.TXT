@@ -1,0 +1,44 @@
+BRIGHT SKY - a Nemesis data pack for the Constellation world
+===========================================================
+
+PACK.NPK holds 1,694 stars (every star to magnitude 5.0, plus the fainter
+stars the figures below need) and three sky cultures: the 88 Western
+constellations with the 12 of the zodiac as their cycle, the 28 Chinese
+lunar mansions, and the 27 Indian nakshatras.
+
+Licence: this pack is shared under Creative Commons Attribution-ShareAlike
+4.0 International (CC BY-SA 4.0), https://creativecommons.org/licenses/by-sa/4.0/
+It is a separate file read by the firmware, not part of the firmware.
+
+Changes: converted to the Nemesis binary pack format (tools/bake_pack.py).
+Stars were cut to magnitude 5.0 plus figure stars; positions rounded to about
+20 arcseconds, magnitudes to 0.05, colour index to 0.02. Of Stellarium's 318
+Chinese asterisms only the 28 mansions are kept; of its 28 Indian figures the
+27 nakshatras (Abhijit is left out). Names are transliterated to plain ASCII,
+because the board's font has no other letters: diacritics are dropped from
+the IAST (Indian) and pinyin (Chinese) spellings, so Asvini stands for
+Ashvini (Sanskrit with an acute s and long i) and Nu for Nü. Pinyin without
+tones repeats (three Wei, two Bi), so each mansion also carries its English
+meaning.
+
+STARS
+  HYG database v4.1, by David Nash (astronexus), CC BY-SA 4.0.
+  https://github.com/astronexus/HYG-Database (now https://codeberg.org/astronexus/hyg)
+  HYG is compiled from the Hipparcos catalogue (ESA, 1997, SP-1200), the
+  Yale Bright Star Catalogue (5th edition) and the Gliese Catalogue of
+  Nearby Stars.
+
+SKY CULTURES
+  From Stellarium's sky cultures, https://github.com/Stellarium/stellarium-skycultures
+  Licensed there as "CC BY-SA" (text and data); used here as a separate file.
+
+  Western: Stellarium's team.
+  Chinese (28 mansions): first contributed by Karrie Berglund of Digitalis
+    Education Solutions, Inc., based on the Hong Kong Space Museum star maps;
+    stars added by Sun Shuwei after Yi Shitong's Chinese and Western Contrast
+    Star Chart and Catalogue 1950.0; text rework by Stellarium's team.
+  Indian (27 nakshatras): Tanmoy Saha, Vishvas Vasuki and contributors from
+    the sanskrit-coders community; re-worked by Susanne M Hoffmann.
+
+The exact upstream files this pack was baked from are named in the
+repository at content/packs/BRIGHTSKY/src/UPSTREAM.txt.
