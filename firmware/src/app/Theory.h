@@ -184,6 +184,26 @@ inline int chordTone(const int* iv, int n, int index) {
     return iv[mod(index, n)] + 12 * floorDiv(index, n);
 }
 
+// How a lane follows the shared harmony: chosen per lane, so one part can hold still or play against a progression while another
+// tracks it. FREE: the value is semitones, as today (drums, a line that ignores the chords). KEY: a scale degree, in key but not
+// chasing the chord. CHORD: a chord tone of the current chord. Ids are stored (append-only): a new way of following (one that
+// leans off the chord on purpose, say) is a new id and a case below, never a renumbering.
+enum class Follow : uint8_t { Free = 0, Key = 1, Chord = 2 };
+
+// The note a lane's stored `value` plays under the chord on `chordDegree` (a `stack` of thirds) of `scale` on `tonic`.
+inline int followNote(Follow f, int value, int tonic, int scale, int chordDegree, int stack) {
+    switch (f) {
+        case Follow::Key: return degreeNote(tonic, scale, value);
+        case Follow::Chord: {
+            int iv[kMaxChordNotes];
+            const int n = diatonicChord(scale, chordDegree, stack, iv);
+            return degreeNote(tonic, scale, chordDegree) + chordTone(iv, n, value);
+        }
+        case Follow::Free: break;
+    }
+    return tonic + value;
+}
+
 // The pitch classes of a chord (`iv`: semitones above its root, in any order or inversion; bit i = i semitones), as kChordTypes
 // keys them.
 inline uint16_t chordPcs(const int* iv, int n) {

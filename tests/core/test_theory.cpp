@@ -182,7 +182,20 @@ static void testVoiceLeading() {
     ok(voiceLead(c, 3, 53, cmaj, 3, 60, 61, out) == 3 && out[2] == 57, "an impossible window is ignored");
 }
 
+static void testFollow() {
+    // A minor, tonic A3; the chord moves i -> VI (F major). Each lane follows its own way.
+    const int minor = scaleIndex("MINOR");
+    ok(followNote(Follow::Free, 7, 57, minor, 5, kTriad) == 64, "FREE ignores the chord");
+    ok(followNote(Follow::Key, 2, 57, minor, 0, kTriad) == 60 && followNote(Follow::Key, 2, 57, minor, 5, kTriad) == 60,
+       "KEY stays on its degree whatever the chord");
+    ok(followNote(Follow::Chord, 0, 57, minor, 0, kTriad) == 57 && followNote(Follow::Chord, 0, 57, minor, 5, kTriad) == 65,
+       "CHORD's 0 is the root: A, then F");
+    ok(followNote(Follow::Chord, 1, 57, minor, 5, kTriad) == 69 && followNote(Follow::Chord, 3, 57, minor, 5, kTriad) == 77,
+       "CHORD counts chord tones, wrapping up an octave");
+}
+
 int main() {
+    testFollow();
     testTonalAgrees();
     testDegrees();
     testChords();
