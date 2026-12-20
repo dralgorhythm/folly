@@ -459,6 +459,35 @@ static void testInstrument(SampleLib* lib) {
         ok(rms(r.L, 0, r.L.size()) > 0.001, std::string(d->name) + " sounds on lane A: " + std::to_string(rms(r.L, 0, r.L.size())));
         ok(most >= 1 && most <= 2, std::string(d->name) + " holds 1..2 voices (VOICES 2): " + std::to_string(most));
     }
+    for (const bool cathode : {true, false}) {   // COLOUR runs in the lane (X04 #138): a knob turned while it plays is heard, PAN pans, LEVEL stays the fader
+        const char* who = cathode ? "CATHODE" : "FM";
+        struct Out { std::vector<float> L, R; };
+        auto render = [&](int filter, int pan, int level, int at) {
+            InstRig r(lib);
+            auto a = laneEd(*r.pj, 0, 0);
+            a.mute = 0; a.eu = 0; a.n = 4;
+            for (auto s : a.st) { s.ov = 1; s.gate = 64; }
+            Sound& so = r.pj->sounds[0];
+            if (!cathode) { app::makeSound(so, core::unit::Fm, engines::paramsOf); so.voices = 2; }
+            so.mute = 0;
+            r.tp.playing = 1; r.tp.playGen = 1;
+            for (int k = 0; k < 400; ++k) {
+                if (k == at) { so.colour[engines::colour::FILTER] = (int16_t)filter; so.colour[engines::colour::PAN] = (int16_t)pan; so.colour[engines::colour::LEVEL] = (int16_t)level; }
+                r.run(1);
+            }
+            return Out{r.L, r.R};
+        };
+        const int at = 200, cut = at * 32;
+        const Out dry = render(0, 0, 0, at), low = render(-1000, 0, 0, at), right = render(0, 1000, 0, at), quiet = render(0, 0, -100, at);
+        const size_t n = dry.L.size();
+        ok(memcmp(dry.L.data(), low.L.data(), cut * sizeof(float)) == 0, std::string(who) + ": the same until FILTER turns");
+        ok(rms(low.L, cut + 2000, n) < 0.7 * rms(dry.L, cut + 2000, n), std::string(who) + ": FILTER low pass, turned while playing, is heard: " +
+               std::to_string(rms(low.L, cut + 2000, n)) + " vs " + std::to_string(rms(dry.L, cut + 2000, n)));
+        ok(rms(right.L, cut + 2000, n) < 1e-6 && rms(right.R, cut + 2000, n) > 0.5 * rms(dry.R, cut + 2000, n), std::string(who) + ": PAN hard right empties the left: " +
+               std::to_string(rms(right.L, cut + 2000, n)));
+        const float ratio = rms(quiet.L, cut + 4000, n) / rms(dry.L, cut + 4000, n);
+        ok(ratio > 0.25f && ratio < 0.4f, std::string(who) + ": LEVEL -10 dB is the sound's fader, applied once: " + std::to_string(ratio));
+    }
 #endif
     {   // the drums play
         InstRig r(lib);
