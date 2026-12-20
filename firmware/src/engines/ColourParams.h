@@ -12,6 +12,11 @@ namespace colour {
 enum Param : uint8_t { FILTER, RESO, ENV, DRIVE, LEVEL, PAN, REVERB, DELAY, ENV_DECAY, BITS, RATE, DRIFT, DUCK, kParams };
 // DUCK: how far the duck source's starts pull this sound down (fx/Duck.h; applied at the fader by FxSection, not in the stage)
 
+// The stage's lane units for values `v` with the shed rungs in `mask` taken (engines/Colour.h cost() after shed(), Rung bits), for the
+// cost model, which does not include the DSP headers (app/CostBridge).
+constexpr int kShedRungs = 4;   // Rung's bits: bits, rate, drive, filter quality
+float costOf(const int16_t* v, uint16_t mask);
+
 }  // namespace colour
 }  // namespace engines
 

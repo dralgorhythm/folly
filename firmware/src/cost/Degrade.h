@@ -15,11 +15,14 @@
 namespace cost {
 
 enum class Action : uint8_t { StealVoice, WidthOff, UnisonOff, DriveOff, XmodOff, FoldOff, CompandOff, HeavyToLight, F2Off,
-                              AmpToClean, AmpOff, DelayOff, ReverbOff, ChorusOff, CompOff, Count };
+                              AmpToClean, AmpOff, DelayOff, ReverbOff, ChorusOff, CompOff,
+                              Detail,   // the lane's next detail rung: COLOUR's (bits, rate, drive, filter quality), then its engine row's own
+                              Count };
 static_assert(static_cast<int>(Action::Count) <= 16, "an action mask is 16 bits");
 
 constexpr int kMaxRows = 11;    // the ladder's rows: one per sound (app::kSounds, ten lanes) and one for the shared effects
-constexpr int kMaxSteps = 176;  // ten sounds at most 8 voices and the rest of the shed order each, and the effects' (a full ladder stops here)
+constexpr int kMaxSteps = 240;  // ten sounds at most 8 voices, kDetails and the rest of the shed order each, and the effects' (a full ladder stops here)
+constexpr int kDetails = 6;     // a lane's detail rungs at most: COLOUR's four, then an engine row's own (those that save something)
 
 struct PartDesc {
     VoiceDesc voice;
@@ -30,6 +33,15 @@ struct PartDesc {
     // The shared effects (delay, reverb, chorus, master compressor) are one more "part" in the ladder: no voices, the bits of what is in use.
     bool fxBus = false;
     uint8_t fx = 0;            // FxBit mask
+    // A lane's detail (Action::Detail), cumulative per rung taken: COLOUR's units for the lane (laneAt, whatever its voices) and, for an engine
+    // row (`row`: not CATHODE's VoiceDesc), each voice's units (voiceAt) from the row's cost() after its shed(). colourMask/engineMask: the shed
+    // masks that rung count means (the host applies them). Only rungs that save something are listed.
+    bool row = false;
+    uint8_t details = 0, detail = 0;
+    float voiceAt[kDetails + 1] = {};
+    float laneAt[kDetails + 1] = {};
+    uint8_t colourMask[kDetails + 1] = {};
+    uint8_t engineMask[kDetails + 1] = {};
 };
 
 // One rung of the shed order: a mask of Actions (bit n = Action n).
@@ -40,8 +52,8 @@ constexpr uint16_t bit(Action a) { return static_cast<uint16_t>(1u << static_cas
 // The shed order. A new rung (COLOUR detail at the cutover, reverb modulation and a lighter reverb network from the effects work, punch) is a row
 // here and an Action, nothing else.
 constexpr Rung kShedOrder[] = {
-    // the sound's detail first: today's synth options stand where COLOUR detail goes at the cutover (bits, rate, drive, filter quality)
-    {static_cast<uint16_t>(bit(Action::WidthOff) | bit(Action::UnisonOff) | bit(Action::DriveOff) | bit(Action::XmodOff) | bit(Action::FoldOff) |
+    // the sound's detail first: a lane's COLOUR and engine-row rungs (Detail) with CATHODE's own synth options
+    {static_cast<uint16_t>(bit(Action::Detail) | bit(Action::WidthOff) | bit(Action::UnisonOff) | bit(Action::DriveOff) | bit(Action::XmodOff) | bit(Action::FoldOff) |
                            bit(Action::CompandOff) | bit(Action::HeavyToLight) | bit(Action::F2Off))},
     {bit(Action::AmpToClean)},   // insert quality
     {bit(Action::AmpOff)},       // then the insert itself, faded out
@@ -57,10 +69,10 @@ struct Step {
     float saved = 0.0f;        // cost saved when this step is applied, in voice units
 };
 
-inline float voiceUnit(const PartDesc& p, const Settings& s) { return p.sampler ? kSamplerVoiceCost : voiceCost(p.voice, s); }
+inline float voiceUnit(const PartDesc& p, const Settings& s) { return p.sampler ? kSamplerVoiceCost : p.row ? p.voiceAt[p.detail] : voiceCost(p.voice, s); }
 inline float partCost(const PartDesc& p, const Settings& s) {
     if (p.fxBus) return fxCost(p.fx);
-    return static_cast<float>(p.voices) * voiceUnit(p, s) + ampCost(p.amp);
+    return static_cast<float>(p.voices) * voiceUnit(p, s) + p.laneAt[p.detail] + ampCost(p.amp);
 }
 inline float totalCost(const PartDesc* p, int n, const Settings& s) {
     float c = 0.0f;
@@ -102,6 +114,7 @@ inline bool apply(PartDesc& p, Action a) {
         case Action::DelayOff: if (!p.fxBus || !(p.fx & kFxDelay)) return false; p.fx &= static_cast<uint8_t>(~kFxDelay); return true;
         case Action::ReverbOff: if (!p.fxBus || !(p.fx & kFxReverb)) return false; p.fx &= static_cast<uint8_t>(~kFxReverb); return true;
         case Action::ChorusOff: if (!p.fxBus || !(p.fx & kFxChorus)) return false; p.fx &= static_cast<uint8_t>(~kFxChorus); return true;
+        case Action::Detail: if (p.fxBus || p.detail >= p.details) return false; ++p.detail; return true;
         case Action::CompOff: if (!p.fxBus || !(p.fx & kFxComp)) return false; p.fx &= static_cast<uint8_t>(~kFxComp); return true;
         default: return false;
     }
