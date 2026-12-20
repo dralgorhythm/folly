@@ -97,23 +97,37 @@ void FxDelay::targets(float& tl, float& tr) const {
     tr = tr < kMinRead ? kMinRead : tr > hi ? hi : tr;
 }
 
-// REVERSE: one side's two heads at slice phase ph and ph + 1/2. A head at phase p sits kMinRead + 2 p len behind the writer, so it moves back
-// through the ring one sample per sample while the writer moves on: the last slice, backwards. Each fades in and out over `fade` of its slice
-// (trapezoids); the pair is normalised, so the level holds whatever the fade. Reads written before a model change (older than `young`) are 0.
-// No interpolation: a head steps back one whole sample per sample, so its fraction only drifts while TIME glides (nearest is inaudible there).
-static inline float reverseHead(const float* ring, int mask, int w, float p, float len2, float invFade, float young, float& wsum) {
-    const float d = kMinRead + len2 * p;
-    float g = fminf(p, 1.0f - p) * invFade;
-    g = g > 1.0f ? 1.0f : g;
-    wsum += g;
-    const float v = ring[(w - (int)d) & mask];
-    return d + 1.0f >= young ? 0.0f : g * v;
-}
-static inline float reverseRead(const float* ring, int mask, int w, float ph, float len, float invFade, float young) {
-    float wsum = 0.0f;
-    const float len2 = 2.0f * len, ph2 = ph >= 0.5f ? ph - 0.5f : ph + 0.5f;
-    const float y = reverseHead(ring, mask, w, ph, len2, invFade, young, wsum) + reverseHead(ring, mask, w, ph2, len2, invFade, young, wsum);
-    return y / wsum;   // >= 1: one head is always on its plateau while the other fades (fade <= half a slice)
+// REVERSE: one side's two heads, each kMinRead + 2 pos behind the writer: it walks back one sample per sample while the writer walks on, so
+// it plays its slice backwards, exactly (whole samples, no interpolation). Each fades in and out over `fade` of its slice (trapezoids); the pair
+// is normalised, so the level holds. A head takes the set length (`target`) only when it wraps, where its weight is zero. When B wraps, its next
+// slice is sized so it wraps again when A is half way through (a length between a quarter and one and a quarter of A's), which keeps the pair
+// half a slice apart through any TIME change; at a steady TIME that is A's own length. Reads older than the model (`young`) are silent.
+static inline __attribute__((always_inline)) float reverseRead(FxDelay::RevSide& s, const float* ring, int mask, int w, int target, float invFade, float young) {
+    if (s.lenA == 0) {
+        s.lenA = s.lenB = target;
+        s.posA = 0;
+        s.posB = target / 2;
+        s.invA = s.invB = invFade / (float)target;
+    }
+    if (++s.posA >= s.lenA) {
+        s.posA = 0;
+        s.lenA = target;
+        s.invA = invFade / (float)target;
+    }
+    if (++s.posB >= s.lenB) {
+        s.posB = 0;
+        int len = s.lenA / 2 - s.posA;   // samples until A is half way
+        while (len < s.lenA / 4) len += s.lenA;   // count-ok: never a slice shorter than a quarter of A's
+        s.lenB = len;
+        s.invB = invFade / (float)len;
+    }
+    const int dA = (int)kMinRead + 2 * s.posA, dB = (int)kMinRead + 2 * s.posB;
+    const float gA = fminf(1.0f, (float)(s.posA < s.lenA - s.posA ? s.posA : s.lenA - s.posA) * s.invA);
+    const float gB = fminf(1.0f, (float)(s.posB < s.lenB - s.posB ? s.posB : s.lenB - s.posB) * s.invB);
+    const float vA = (float)dA + 1.0f >= young ? 0.0f : ring[(w - dA) & mask];
+    const float vB = (float)dB + 1.0f >= young ? 0.0f : ring[(w - dB) & mask];
+    const float sum = gA + gB;
+    return sum > 1e-6f ? (gA * vA + gB * vB) / sum : 0.0f;   // >= 1 at a steady TIME: one head is on its plateau while the other fades
 }
 
 template <int M>
@@ -135,10 +149,10 @@ float FxDelay::run(const float* inL, const float* inR, float* outL, float* outR,
     const int apMask = apMask_, apLen = apLen_, fresh = fresh_;
     const float holdInc = holdInc_, quant = quant_, invQuant = invQuant_;
     float holdPh = holdPh_, holdL = holdL_, holdR = holdR_;
-    // REVERSE: a head reads up to two slices back, and the ring holds that. The slice length is the block's end time (it glides slowly)
-    const float revMax = 0.5f * (size - 8.0f), ll = fminf(nl, revMax), lr = fminf(nr, revMax);
-    const float invFade = 1.0f / fade_, incL = 1.0f / ll, incR = 1.0f / lr;
-    float revL = revPhL_, revR = revPhR_;
+    // REVERSE: a head reads up to two of its slices back, and B's slice can be 1.25 of A's: the ring holds 2.5 slices. Lengths are whole samples
+    const float revMax = (size - 8.0f) * 0.4f, invFade = 1.0f / fade_;
+    const int revTL = (int)fminf(nl, revMax), revTR = (int)fminf(nr, revMax);
+    RevSide revL = revL_, revR = revR_;   // in locals (the ring writes could alias the members)
     int w = w_, apW = apW_;
     float peak = 0.0f, g = g0;
     for (int i = 0; i < n; ++i) {
@@ -146,12 +160,8 @@ float FxDelay::run(const float* inL, const float* inR, float* outL, float* outR,
         float yl, yr;
         if (M == REVERSE) {   // two heads per side, half a slice apart, each running backwards through the last slice (TIME long)
             const float young = fresh > 0 ? (float)(fresh + i) : 1e30f;
-            revL += incL;
-            revR += incR;
-            revL -= revL >= 1.0f ? 1.0f : 0.0f;
-            revR -= revR >= 1.0f ? 1.0f : 0.0f;
-            yl = reverseRead(rl, mask, w, revL, ll, invFade, young);
-            yr = reverseRead(rr, mask, w, revR, lr, invFade, young);
+            yl = reverseRead(revL, rl, mask, w, revTL, invFade, young);
+            yr = reverseRead(revR, rr, mask, w, revTR, invFade, young);
         } else {
             const float pl = (float)w - dl + size, pr = (float)w - dr + size;
             const int il = (int)pl, ir = (int)pr;
@@ -220,7 +230,7 @@ float FxDelay::run(const float* inL, const float* inR, float* outL, float* outR,
     dR_ = nr;
     lpL_ = lpL; lpR_ = lpR; hpL_ = hpL; hpR_ = hpR;
     holdPh_ = holdPh; holdL_ = holdL; holdR_ = holdR;
-    revPhL_ = revL; revPhR_ = revR;
+    revL_ = revL; revR_ = revR;
     if (fresh_ > 0 && (fresh_ += n) > mask) fresh_ = 0;
     return peak;
 }
@@ -245,7 +255,7 @@ float FxDelay::process(const float* inL, const float* inR, float* outL, float* o
             fresh_ = 1;
             lpL_ = lpR_ = hpL_ = hpR_ = 0.0f;
             holdPh_ = holdL_ = holdR_ = 0.0f;
-            revPhL_ = revPhR_ = 0.0f;
+            revL_ = revR_ = RevSide{};
             for (float& v : apL_) v = 0.0f;
             for (float& v : apR_) v = 0.0f;
             voiceCharacter();
@@ -293,7 +303,7 @@ void FxDelay::reset() {
     w_ = apW_ = 0;
     lpL_ = lpR_ = hpL_ = hpR_ = 0.0f;
     holdPh_ = holdL_ = holdR_ = 0.0f;
-    revPhL_ = revPhR_ = 0.0f;
+    revL_ = revR_ = RevSide{};
     fresh_ = 0;
     ret_.cur = 0.0f;
 }

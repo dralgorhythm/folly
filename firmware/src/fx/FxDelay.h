@@ -40,6 +40,12 @@ class FxDelay {
     void reset();   // clears the lines (main loop only: it writes the whole ring)
     void wake();    // the lines have been idle: the read pointers go straight to the (latest) set time, no tape swoosh
 
+    // REVERSE: one side's two heads. Each counts whole samples through its own slice and takes a new length only when it wraps (its fade at
+    // zero), so TIME moving never makes a head jump; head B's next slice is sized to wrap again at head A's middle, which keeps them apart.
+    struct RevSide {
+        int posA = 0, lenA = 0, posB = 0, lenB = 0;   // lenA 0: not started (the next block starts both from the set time)
+        float invA = 0.0f, invB = 0.0f;              // 1 / (len x fade)
+    };
    private:
     template <int M>
     float run(const float* inL, const float* inR, float* outL, float* outR, int n, float g0, float gStep);
@@ -54,7 +60,8 @@ class FxDelay {
     float character_ = 0.0f, apG_ = 0.0f, cross_ = 1.0f, drive_ = 1.0f, invDrive_ = 1.0f, wow_ = 0.0f, flutter_ = 0.0f, wowPh_ = 0.0f, flPh_ = 0.0f;
     float holdInc_ = 1.0f, quant_ = 0.0f, invQuant_ = 0.0f;          // LORES: the held rate (new samples per sample) and the bit step
     float holdPh_ = 0.0f, holdL_ = 0.0f, holdR_ = 0.0f;               // LORES: the sample-and-hold
-    float fade_ = 0.5f, revPhL_ = 0.0f, revPhR_ = 0.0f;               // REVERSE: the heads' fade (share of a slice) and where each side's slice is
+    float fade_ = 0.5f;   // REVERSE: the heads' fade, a share of a slice
+    RevSide revL_, revR_;
     int model_ = DIGITAL, pending_ = DIGITAL;
     int duck_ = 0;          // samples left of the dip around a model change
     int fresh_ = 0;         // samples written since the model changed, while younger than the ring: older samples read as silence
