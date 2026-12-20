@@ -75,6 +75,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | world.fireflies | 4710 | Fireflies, Flams preset, 8 flies: one tick (a tick falls in at most one block) |
 | world.transport | 112 | Transport (world zero, plain steps), ENERGY 64: one tick |
 | world.aftershock | 352 | Aftershock, Seismic preset, a shock every beat (all rolls live): one tick |
+| world.sandpile | 251 | Sandpile, Scree preset (7 x 7, scattered, a release every 2 bars): one tick, the mean |
+| world.sandpile.release | 10725 | Sandpile's worst tick: the release plan (a 120-cell avalanche counted on a copy) and its first hit, plus restoring the slot (once a phrase) |
 | engine.metal | 5336 | Metal engine, CYMBAL (the 808 cluster, both bands, high-pass), one lane re-struck every 8 blocks |
 
 ## CI cost

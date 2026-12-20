@@ -21,6 +21,7 @@
 #include "worlds/Aftershock.h"
 #include "worlds/Fireflies.h"
 #include "worlds/Registry.h"
+#include "worlds/Sandpile.h"
 #include "worlds/Transport.h"
 #include "worlds/WorldHost.h"
 
@@ -126,6 +127,26 @@ void aftershockPrepare() {
     worlds::start(world, &worlds::aftershock::kDesc, 7, worlds::aftershock::kPreset[worlds::aftershock::kSeismic].knobs);
     for (worldTick = 0; worldTick < 8 * core::kTicksPerBar;) aftershockTick();   // settle
 }
+// Sandpile's worst tick: a release's plan, counted on a copy, then its first hit. The pile is primed at 3 with one
+// grain dammed on the centre (a 120-cell avalanche, the largest a single grain can start on 8 x 8); every run
+// restores that slot and ticks the window's first tick.
+worlds::Slot sandpileHeld;
+void sandpilePrepare() {
+    uint8_t k[cap::kWorldKnobs];
+    for (int i = 0; i < cap::kWorldKnobs; ++i) k[i] = worlds::sandpile::kPreset[worlds::sandpile::kFill].knobs[i];
+    k[worlds::sandpile::kPour] = 0;
+    worlds::start(world, &worlds::sandpile::kDesc, 7, k);
+    auto& st = *reinterpret_cast<worlds::sandpile::State*>(world.state);
+    for (uint8_t& c : st.cell) c = 3;
+    st.cell[(worlds::sandpile::kSide / 2) * worlds::sandpile::kSide + worlds::sandpile::kSide / 2] = 4;
+    const core::Tick window = worlds::sandpile::holdBars(k[worlds::sandpile::kHold]) * core::kTicksPerBar - core::kTicksPerBeat;
+    for (worldTick = 0; worldTick < window; ++worldTick) worlds::tick(world, worldTick, worldHits, cap::kWorldChannels);
+    sandpileHeld = world;
+}
+void sandpileRelease() {
+    world = sandpileHeld;
+    worlds::tick(world, worldTick, worldHits, cap::kWorldChannels);
+}
 // one engine lane (C3): one compiled preset, one voice, rendered in segments of at most 16 samples as the host does, re-struck every
 // eighth block so the count covers start() and a sounding hit, never an idle voice
 struct EngineLane {
@@ -189,6 +210,9 @@ const Kernel kKernels[] = {
     {"world.transport", [] { static const uint8_t knobs[4] = {64, 0, 0, 0}; worldPrepare(&worlds::transport::kDesc, knobs); },
      [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
     {"world.aftershock", aftershockPrepare, aftershockTick},
+    {"world.sandpile", [] { worldPrepare(&worlds::sandpile::kDesc, worlds::sandpile::kPreset[worlds::sandpile::kScree].knobs); },
+     [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
+    {"world.sandpile.release", sandpilePrepare, sandpileRelease},
     {"engine.metal", [] { lane.prepare(engines::metal::kDesc, engines::metal::findPreset("CYMBAL")->v); }, [] { lane.block(); }},
 };
 
