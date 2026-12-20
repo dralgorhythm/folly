@@ -51,7 +51,7 @@ one needs a line in [CHANGE_MANIFEST.md](CHANGE_MANIFEST.md).
 <!-- tests/app/test_screen_budget.cpp reads this table: view, budget (tiles in the worst frame). -->
 | View | Budget (tiles) | Today |
 |---|---:|---|
-| PLAY playhead | 94 | the step a playhead lights and the lane rows it flashes; S06's signatures cut rastering, not what is sent |
+| PLAY playhead | 54 | one tick per lane on its own track (U01b, HOME C) and the key strip's lit lane marks |
 | STEP playhead | 40 | |
 | tracker playhead | 60 | two full strips (the playing row moves) |
 | FILTER turn | 166 | the filter graph redraws on every detent |
