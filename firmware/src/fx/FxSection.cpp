@@ -15,6 +15,7 @@ void FxSection::init(float sr) {
     delay_.prepare(sr);
     reverb_.prepare(sr);
     chorus_.prepare(sr);
+    duck_.prepare(sr);
     comp_.prepare(sr);
     for (int a = 0; a < cap::kAmpSlots; ++a) { amp_[a].prepare(sr); partOf_[a] = lastOf_[a] = -1; }
     ampWaiting_ = false;
@@ -140,11 +141,14 @@ void FxSection::process(float* const partL[kSounds], float* const partR[kSounds]
         float* pl[kSounds];
         float* pr[kSounds];
         for (int p = 0; p < kSounds; ++p) { pl[p] = partL[p] + off; pr[p] = partR[p] + off; }
-        block(pl, pr, gain, sounding, outL + off, outR + off, m);
+        block(pl, pr, gain, sounding, outL + off, outR + off, m, off);
     }
+    duck_.endCall();
 }
 
-void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], const float gain[kSounds], uint32_t sounding, float* outL, float* outR, int n) {
+void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], const float gain[kSounds], uint32_t sounding, float* outL, float* outR, int n, int base) {
+    float duckEnv[kChunk];
+    const bool ducking = duck_.render(duckEnv, base, n);   // (false at rest: then nothing below reads it)
     int live[kSounds], nLive = 0;   // the parts with anything in their buffers: most of the seven are silent at any moment
     const uint32_t tMix = cyc_ ? cyc_() : 0;
     uint32_t ampC = 0;
@@ -163,6 +167,19 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
         const float g = gain[p];
         float* const xl = partL[p];
         float* const xr = partR[p];
+        if (ducking && duckAmt_[p] > 0.0f) {   // DUCK: the fader pumps (1 - amount * envelope), so the part's sends pump with it
+            const float a = duckAmt_[p] * g;
+            for (int i = 0; i < n; ++i) {
+                const float gi = g - a * duckEnv[i];
+                const float l = xl[i] * gi, r = xr[i] * gi;
+                const float cl = fabsf(l) < 8.0f ? l : 0.0f, cr = fabsf(r) < 8.0f ? r : 0.0f;
+                xl[i] = cl;
+                xr[i] = cr;
+                outL[i] += cl;
+                outR[i] += cr;
+            }
+            continue;
+        }
         for (int i = 0; i < n; ++i) {
             const float l = xl[i] * g, r = xr[i] * g;
             const float cl = fabsf(l) < 8.0f ? l : 0.0f, cr = fabsf(r) < 8.0f ? r : 0.0f;   // (-8 < x < 8, one compare; NaN fails it too)
@@ -277,6 +294,7 @@ void FxSection::clear() {
     reverb_.reset();
     chorus_.reset();
     comp_.reset();
+    duck_.reset();
     for (int k = 0; k < cap::kAmpSlots; ++k) amp_[k].reset();
     for (int p = 0; p < kSounds; ++p)
         for (int e = 0; e < EFFECTS; ++e) send_[p][e].snap(send_[p][e].tgt);
