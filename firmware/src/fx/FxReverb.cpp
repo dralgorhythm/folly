@@ -9,7 +9,6 @@ static const float kSizeMin = 0.7f, kSizeMax = 1.5f;
 static const float kDuckMs = 30.0f;   // the dip around a size change: ~43 dB down at the bottom (3 ms time constant)
 static const float kProbeShort = 1.0f / 16.0f;   // setProbe(1): the lines' share of their length
 static const float kFreezeInMs = 20.0f;          // the input's fade out (and back in) at FREEZE: the pre-delay and early taps would click
-static constexpr int kInStep = 32;   // count-ok: the fade steps once per process() call, FxSection's chunk (a reverb's input needs no finer)
 
 // each model's engine and, for the plate, its layout: one row per kReverbModels row, in order
 struct ModelEngine {
@@ -26,6 +25,14 @@ static constexpr ModelEngine kEngines[] = {
 static_assert((int)(sizeof(kEngines) / sizeof(kEngines[0])) == kReverbModelCount, "one engine row per reverb model");
 
 FxReverb::Engine FxReverb::engineOf(int m) { return kEngines[m].engine; }
+
+// FREEZE's input fade, held for the block: stepped n samples' worth, so its time is the same whatever block the caller hands in; landed
+// (always, but for the 20 ms around a freeze) it is not stepped at all
+float FxReverb::inputGain(int n) {
+    if (!inG_.held())
+        for (int i = 0; i < n; ++i) inG_.next();
+    return inG_.cur;
+}
 
 void FxReverb::prepare(float sr) {
     sr_ = sr;
@@ -51,7 +58,7 @@ void FxReverb::prepare(float sr) {
     duckG_.snap(1.0f);
     width_.setTime(20.0f, sr);
     width_.snap(1.0f);
-    inG_.setTime(kFreezeInMs, sr / kInStep);
+    inG_.setTime(kFreezeInMs, sr);
     inG_.snap(1.0f);
     plate_.prepare(sr);
     spring_.prepare(sr);
@@ -166,7 +173,7 @@ float FxReverb::process(const float* inL, const float* inR, float* outL, float* 
     if (pending_ != model_ && duck_ == 0) duckG_.set(0.0f);   // a model change waiting: fade the return out first
     if (engineOf(model_) != Engine::Core) return lean(inL, inR, outL, outR, n, duck_ == 0 && duckG_.tgt == 1.0f && duckG_.held() && ret_.held() && width_.held());
     const bool steady = duck_ == 0 && duckG_.tgt == 1.0f && duckG_.held() && ret_.held() && width_.held();
-    const float half = 0.5f * inG_.next();   // the input's share; 0.5 exactly, so bit for bit the plain sum, unless FREEZE has moved it
+    const float half = 0.5f * inputGain(n);   // the input's share; 0.5 exactly, so bit for bit the plain sum, unless FREEZE has moved it
     float peak = 0.0f;
     for (int i = 0; i < n; ++i) {
         float g, wd;
@@ -214,7 +221,7 @@ float FxReverb::lean(const float* inL, const float* inR, float* outL, float* out
     constexpr int kBlock = 64;   // count-ok: the mono scratch block (FxSection hands in 64)
     float mono[kBlock], wl[kBlock], wr[kBlock];
     float peak = 0.0f;
-    const float half = 0.5f * inG_.next();   // (as the Hall's)
+    const float half = 0.5f * inputGain(n);   // (as the Hall's)
     for (int o = 0; o < n; o += kBlock) {
         const int m = n - o < kBlock ? n - o : kBlock;
         for (int i = 0; i < m; ++i) mono[i] = half * (inL[o + i] + inR[o + i]);

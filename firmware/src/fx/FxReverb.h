@@ -62,6 +62,7 @@ class FxReverb {
     static Engine engineOf(int m);
     bool live(Engine e) const;   // running, or the one a change is heading to: the only engines set at control rate
     void voice(int m);           // the shared knobs into model m's engine
+    float inputGain(int n);      // FREEZE's input fade for a block of n
     float lean(const float* inL, const float* inR, float* outL, float* outR, int n, bool steady);   // the Plate and Spring engines
     nemesis::dsp::ReverbCore core_;
     FxPlate plate_;
