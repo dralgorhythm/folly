@@ -49,7 +49,10 @@ bool FxMode::describe(const Bind& bd, int, Cell& c) const {
             c.bar = d.list ? (d.nList > 1 ? (float)v / (float)(d.nList - 1) : 0.0f) : v / 127.0f;
             if (view_ == FX_AMP) c.col = kPartHex[fp];
             c.lock = locked;
-            if (lk && lkey < 0) { c.dis = true; c.disabledMsg = "A SETUP KNOB" GLYPH_DOT "SET IT ON THE FX PAGE, NOT A STEP"; }   // setup (MODEL, CAB) and REVERB SIZE do not lock
+            if (lk && lkey < 0) {   // setup (MODEL, CAB) and REVERB SIZE do not lock
+                c.dis = true;
+                c.disabledMsg = view_ == FX_REVERB && bd.arg == 0 ? "SIZE RESTARTS THE REVERB" GLYPH_DOT "NOT ON A STEP" : "A SETUP KNOB" GLYPH_DOT "SET IT ON THE FX PAGE, NOT A STEP";
+            }
             if (lk && view_ == FX_AMP && valueOf(pj, view_, fp, 0) == 0) { c.dis = true; c.disabledMsg = "THE AMP IS OFF" GLYPH_DOT "SET ITS MODEL FIRST"; }    // an amp that is off has nothing to lock
             // the delay's TIME only counts when MODE is FREE: otherwise the tempo sets it (turning it says why nothing happens)
             if (view_ == FX_DELAY && bd.arg == 1 && pj.fx.delay[0] != 0) {
