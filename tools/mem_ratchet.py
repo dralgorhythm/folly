@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """The memory ratchet (docs/LEDGER.md): the PR's ARM link against its base's, region by region.
 
-    mem_ratchet.py BASE_LOG PR_LOG [--ledger docs/LEDGER.md] [--itcm-budget-from tools/gen_itcm.py]
+    mem_ratchet.py BASE_LOG PR_LOG [--ledger docs/LEDGER.md] [--itcm-budget-from tools/gen_itcm.py] [--no-growth]
 
 Each log is the output of a firmware build that linked (the linker's --print-memory-usage table). Prints every region's
-used bytes, delta and free space, and exits 1 if a rule of the ledger is broken. CI's ARM job runs it on pull requests.
+used bytes, delta and free space, and exits 1 if a rule of the ledger is broken. CI's ARM job runs it on pull requests, and on
+main with --no-growth against the last main link that passed: a batch of merges may add up past one PR's growth, never past a floor.
 """
 import argparse
 import re
@@ -69,6 +70,7 @@ def main():
     ap.add_argument("pr_log")
     ap.add_argument("--ledger", default="docs/LEDGER.md")
     ap.add_argument("--itcm-budget-from", default="tools/gen_itcm.py")
+    ap.add_argument("--no-growth", action="store_true", help="floors and budgets only (main's batch: growth is per PR)")
     a = ap.parse_args()
     base, pr, rules = usage(a.base_log), usage(a.pr_log), ledger(a.ledger)
     budget = itcm_budget(a.itcm_budget_from)
@@ -81,7 +83,7 @@ def main():
         (bu, size), (pu, _) = base[region], pr[region]
         delta, bfree, pfree = pu - bu, size - bu, size - pu
         why = []
-        if growth is not None and delta > growth:
+        if growth is not None and delta > growth and not a.no_growth:
             why.append(f"grew {delta} B, more than its {growth} B per PR")
         if floor is not None and bfree >= floor and pfree < floor:
             why.append(f"{pfree} B free, under its floor of {floor} B, which the base met")
