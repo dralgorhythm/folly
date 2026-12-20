@@ -105,7 +105,7 @@ static std::vector<std::string> race(const play::Script& s, Totals& tot, const s
     // stores, and the next block's recompose must leave eff equal to base, with a dirty bit on every word it still had to change: no change
     // is lost, whatever the interrupt saw. (A sound's base is its project part, so every stretch that moves a part tests it.)
     auto resolverHolds = [&](play::Runner& run, const Shared& a, const Shared& mid, const Shared& b) {
-        static audio::Resolver res;   // (seven parts of eff: kept, not built per probe)
+        static audio::Resolver res;   // (ten sounds of eff: kept, not built per probe)
         static app::Sound seen[app::kSounds];
         a.put(run);
         res.bind(*run.pj);
@@ -116,9 +116,10 @@ static std::vector<std::string> race(const play::Script& s, Totals& tot, const s
         const uint32_t moved = res.recompose();
         for (int s = 0; s < app::kSounds; ++s) {
             const std::string part = "resolver: part " + std::to_string(s);
-            if (memcmp(&res.eff(s), &run.pj->sounds[s], sizeof(app::Sound)) != 0) { run.rec.problem(part + " lost a change made while the interrupt ran"); continue; }
+            if (memcmp(&res.eff(s), &run.pj->sounds[s], 4 * audio::Resolver::kWatched) != 0) {   // (the words the resolver watches)
+                run.rec.problem(part + " lost a change made while the interrupt ran"); continue; }
             uint64_t want = 0;
-            for (int w = 0; w < audio::Resolver::kWords; ++w)
+            for (int w = 0; w < audio::Resolver::kWatched; ++w)
                 if (memcmp((const char*)&seen[s] + 4 * w, (const char*)&run.pj->sounds[s] + 4 * w, 4) != 0) want |= 1ull << w;
             if (res.dirty(s) != want || (want != 0) != (((moved >> s) & 1) != 0)) run.rec.problem(part + ": its dirty bits are not the words that moved");
         }

@@ -78,8 +78,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | world.sandpile | 251 | Sandpile, Scree preset (7 x 7, scattered, a release every 2 bars): one tick, the mean |
 | world.sandpile.release | 10725 | Sandpile's worst tick: the release plan (a 120-cell avalanche counted on a copy) and its first hit, plus restoring the slot (once a phrase) |
 | engine.metal | 5336 | Metal engine, CYMBAL (the 808 cluster, both bands, high-pass), one lane re-struck every 8 blocks |
-| resolver.idle | 1281 | Resolver (S12): one block's recompose, seven sounds, nothing moved (the check it replaced, a memcmp per part, was 2,571) |
-| resolver.note | 1996 | Resolver: a recompose with one knob moved, then a note's eight locks resolved over eff |
+| resolver.idle | 1903 | Resolver (S12): one block's recompose, ten sounds (X04), nothing moved (the check it replaced, a memcmp per part, was 2,571) |
+| resolver.note | 2637 | Resolver: a recompose with one knob moved, then a note's eight locks resolved over eff |
 | engine.fm | 3300 | FM engine, BELL (one carrier + modulator pair), one lane re-struck every 8 blocks |
 | engine.fm.chord | 9870 | FM engine, CHORD (MIN7: four pairs in one voice), as above |
 

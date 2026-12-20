@@ -35,6 +35,10 @@ class Resolver {
     static constexpr int kWords = (int)(sizeof(sounds::Table) / 4);   // a sound's table, in the words recompose compares
     static_assert(sizeof(sounds::Table) % 4 == 0, "a sound is whole words");
     static_assert(kWords <= 64, "a sound's dirty bits fit one uint64_t");
+    // What recompose watches: the head (engine, preset, voices...) and the engine's params, the words makePatch reads. COLOUR and the listen
+    // points are read from the project where they are used until the C3 host takes them through here (X04 phase 2), which adds their words.
+    static constexpr int kWatched = (int)(offsetof(sounds::Table, colour) / 4);
+    static_assert(offsetof(sounds::Table, colour) % 4 == 0 && offsetof(sounds::Table, params) < offsetof(sounds::Table, colour), "the watched words are the head and params");
     static constexpr int kNoSlot = -1;
 
     void bind(const app::Project& pj) {
@@ -52,10 +56,10 @@ class Resolver {
             Word* e = words(eff_[s]);
             uint32_t any = 0;
 #pragma GCC unroll 8
-            for (int w = 0; w < kWords; ++w) any |= b[w] ^ e[w];   // (the main loop cannot run inside the interrupt: base holds still)
-            if (!any) { dirty_[s] = 0; continue; }                 // most blocks: one pass, no branch per word
+            for (int w = 0; w < kWatched; ++w) any |= b[w] ^ e[w];   // (the main loop cannot run inside the interrupt: base holds still)
+            if (!any) { dirty_[s] = 0; continue; }                   // most blocks: one pass, no branch per word
             uint64_t d = 0;
-            for (int w = 0; w < kWords; ++w)
+            for (int w = 0; w < kWatched; ++w)
                 if (b[w] != e[w]) { e[w] = b[w]; d |= 1ull << w; }
             dirty_[s] = d;
             changed |= 1u << s;

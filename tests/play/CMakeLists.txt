@@ -13,6 +13,11 @@ endif()
 get_filename_component(FW "${CMAKE_CURRENT_SOURCE_DIR}/../../firmware/src" ABSOLUTE)
 # the app core, the sequencer and the screen: what a play-through runs (no DSP: the hit list is the sequencer's)
 file(GLOB FW_ENGINES CONFIGURE_DEPENDS ${FW}/engines/*.cpp)   # the registries the factory builders hand the model (X04)
+if(NOT FW_ENGINES_PROPS)   # on its own (the WASM side): the same properties tests/CMakeLists.txt gives the engine sources
+    set(FORK_DSP "${FW}/../dsp")
+    set(FW_ENGINES_PROPS INCLUDE_DIRECTORIES "${FORK_DSP}/include;${FORK_DSP}/thirdparty/plaits"
+        COMPILE_DEFINITIONS "NEMESIS_FORK_EXACT=1;NEMESIS_FORK_APPROX=1;NEMESIS_FORK_MAX_VOICES=8;DSP_IS_FORK=1")
+endif()
 set_source_files_properties(${FW_ENGINES} PROPERTIES ${FW_ENGINES_PROPS})
 set(PLAY_SRCS ${FW}/app/Model.cpp ${FW}/app/FactoryProjects.cpp ${FW_ENGINES} ${FW}/app/Params.cpp ${FW}/app/SampleLib.cpp ${FW}/app/CostBridge.cpp ${FW}/app/Ui.cpp
     ${FW}/app/Panel.cpp ${FW}/app/Bindings.cpp ${FW}/app/modes/StepTracker.cpp ${FW}/app/modes/StepMode.cpp ${FW}/app/modes/SoundMode.cpp ${FW}/app/modes/MixerMode.cpp

@@ -176,7 +176,7 @@ struct EngineLane {
 };
 EngineLane lane;
 
-// The resolver (S12): a block's recompose with nothing moved (seven sounds), and one with a knob turned plus a note's full set of locks
+// The resolver (S12): a block's recompose with nothing moved (ten sounds), and one with a knob turned plus a note's full set of locks
 // resolved over eff (what a p-locked note start costs before its patch is made)
 app::Project resolverProject;
 audio::Resolver resolver;
