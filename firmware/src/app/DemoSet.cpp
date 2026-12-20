@@ -5,10 +5,8 @@
 #include <initializer_list>
 
 #include "app/Model.h"
-#include "engines/Drum.h"
-#include "engines/Fm.h"
-#include "engines/Metal.h"
-#include "engines/Modal.h"
+#include "app/Params.h"
+#include "app/PresetFile.h"
 #include "engines/Registry.h"
 #include "worlds/Sandpile.h"
 
@@ -35,12 +33,13 @@ constexpr uint32_t kFirefliesSeed = 0x0F12E5;   // D04 picks it for the seeded M
 constexpr uint32_t kSandpileSeed = 4865;
 constexpr int kSwing58 = 16, kSwing54 = 8;   // TickClock: an odd 16th starts late by this % of a step (58% and 54% in MPC terms)
 
-template <class P> void engineSound(Sound& s, UnitId engine, const P* presets, int count, const char* name) {
+// An engine's own preset (a built-in one: app/Params.h) on a sound, its id the sound's preset.
+void engineSound(Sound& s, UnitId engine, const char* name) {
     makeSound(s, engine, engines::paramsOf);
-    for (int i = 0; i < count; ++i)
-        if (strcmp(presets[i].name, name) == 0) {
-            s.preset = (int16_t)i;
-            memcpy(s.params, presets[i].v, sizeof presets[i].v);
+    for (int id = kPresetBuiltinFirst; id < kPresetFirstUser; ++id)
+        if (presetEngine(id) == engine && strcmp(presetName(id), name) == 0 && applyPresetSound(engine, s.params, s.colour, id)) {
+            s.preset = (int16_t)id;
+            return;
         }
 }
 
@@ -134,12 +133,12 @@ void makeDemo(Project& pj) {
     FxSettings fresh;
     defaultFx(fresh);
     using namespace engines;
-    engineSound(pj.sounds[D_KICK], core::unit::Drum, drum::kPresets, drum::kPresetCount, "KICK");
-    engineSound(pj.sounds[D_CLAP], core::unit::Drum, drum::kPresets, drum::kPresetCount, "CLAP");
-    engineSound(pj.sounds[D_HAT], core::unit::Metal, metal::kPresets, metal::kPresetCount, "CLOSED HAT");
-    engineSound(pj.sounds[D_RIDE], core::unit::Metal, metal::kPresets, metal::kPresetCount, "CYMBAL");
-    engineSound(pj.sounds[D_TOM], core::unit::Modal, modal::kPresets, modal::kPresetCount, "TOM");
-    engineSound(pj.sounds[D_BELL], core::unit::Fm, fm::kPresets, fm::kPresetCount, "BELL");
+    engineSound(pj.sounds[D_KICK], core::unit::Drum, "KICK");
+    engineSound(pj.sounds[D_CLAP], core::unit::Drum, "CLAP");
+    engineSound(pj.sounds[D_HAT], core::unit::Metal, "CLOSED HAT");
+    engineSound(pj.sounds[D_RIDE], core::unit::Metal, "CYMBAL");
+    engineSound(pj.sounds[D_TOM], core::unit::Modal, "TOM");
+    engineSound(pj.sounds[D_BELL], core::unit::Fm, "BELL");
     for (const int l : {(int)D_KICK, (int)D_CLAP, (int)D_HAT, (int)D_RIDE, (int)D_TOM, (int)D_BELL}) {
         pj.sounds[l].midiCh = v0[l].midiCh;
         pj.sounds[l].midiNote = v0[l].midiNote;

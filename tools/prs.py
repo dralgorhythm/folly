@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Preset files for the Drumboy Pro (firmware/src/app/PresetFile.h): one .PRS file per preset in /CATHODE/PRESETS on the card.
+This tool writes version 1 (CATHODE only, 148 bytes: what content/ holds) and reads both versions; version 2 (256 bytes, any engine, C06 #334)
+is what the firmware's SAVE writes, and the firmware reads version 1 files and converts them as it reads them.
 
   prs.py show FILE...            print presets
   prs.py export FILE             a preset as JSON on stdout (edit it, then `new`)
@@ -19,6 +21,9 @@ import json, os, re, struct, sys, zlib
 CATS = ["ALL", "BASS", "LEAD", "PAD", "PLUCK", "STAB", "POLY", "KEYS", "FX", "SEQ", "TEXTURE", "BELL"]   # = kPresetCats
 PAGES = ["OSC1", "OSC2", "SUB", "FLT1", "FLT2", "GRIT", "AMP", "MOD", "GLOB"]
 BODY = 148
+BODY2 = 256   # version 2: any engine (PresetFile.h)
+ROLES = ["NONE", "KICK", "SNARE", "HAT", "RIDE", "PERC", "TOM", "BASS", "CHORD", "LEAD", "PAD", "ARP"]   # = app/Roles.h kRoles
+ENGINES = {1: "CATHODE", 12: "DRUM", 15: "METAL", 17: "FM", 18: "MODAL", 24: "STRING"}   # = core/Id.h (the engines with presets)
 ID_MIN, ID_MAX = 10, 32000
 NAME_MAX = 20
 BANKS = 200
@@ -195,11 +200,34 @@ def encode(p):
     return bytes(b)
 
 
+def decode_v2(b):
+    """A version 2 file (any engine): dict(id, name, engine, role, voices, v (its value count of int16), colour, sends, mask, amp, delay, reverb, chorus)."""
+    if zlib.crc32(b[:BODY2 - 4]) & 0xFFFFFFFF != struct.unpack_from("<I", b, BODY2 - 4)[0]:
+        raise PresetError("the checksum does not match")
+    name = bytes(b[16:40]).rstrip(b"\0").decode("ascii", "replace")
+    check_name(name)
+    nv, nc = b[12], b[13]
+    p = dict(version=2, id=struct.unpack_from("<H", b, 6)[0], name=name, engine=struct.unpack_from("<H", b, 8)[0], role=b[10], voices=b[11],
+             colour=list(struct.unpack_from(f"<{nc}h", b, 76)), v=list(struct.unpack_from(f"<{nv}h", b, 108)), sends=list(b[40:43]), mask=b[43],
+             amp=list(b[44:52]), delay=list(b[52:60]), reverb=list(b[60:68]), chorus=list(b[68:76]))
+    if not (ID_MIN <= p["id"] <= ID_MAX) or 900 <= p["id"] < FIRST_USER_ID:
+        raise PresetError(f"id {p['id']} is not a card preset's (10..899, 1000..32000)")
+    if p["engine"] not in ENGINES:
+        raise PresetError(f"engine {p['engine']} has no presets")
+    if p["role"] >= len(ROLES) or ROLES[p["role"]] == "ARP":
+        raise PresetError(f"role {p['role']} is no sound's")
+    if not (1 <= p["voices"] <= VOICES_MAX) or nv > 72 or nc > 16 or p["mask"] & ~15:
+        raise PresetError("a field is out of range")
+    return p
+
+
 def decode(b):
+    if len(b) == BODY2 and b[0:4] == b"DBPR" and b[4] == 2 and b[5] == 0:
+        return decode_v2(b)
     if len(b) != BODY:
         raise PresetError(f"{len(b)} bytes (a preset file is {BODY})")
     if b[0:4] != b"DBPR" or b[4] != 1 or b[5] != 0:
-        raise PresetError("not a version 1 preset file")
+        raise PresetError("not a version 1 or 2 preset file")
     if zlib.crc32(b[:BODY - 4]) & 0xFFFFFFFF != struct.unpack_from("<I", b, BODY - 4)[0]:
         raise PresetError("the checksum does not match")
     name = bytes(b[12:36]).rstrip(b"\0").decode("ascii", "replace")
@@ -287,7 +315,10 @@ def load_dir(d, strict=True):
 def cmd_show(files):
     for f in files:
         p = decode(open(f, "rb").read())
-        print(f"{p['id']:5d}  {CATS[p['cat']]:8s} voices {p['voices']}  banks {p['banks']}  {p['name']}   sends {p['sends']} fx mask {p['mask']:04b}")
+        if p.get("version") == 2:
+            print(f"{p['id']:5d}  {ENGINES[p['engine']]:8s} {ROLES[p['role']]:6s} voices {p['voices']}  {p['name']}   sends {p['sends']} fx mask {p['mask']:04b}")
+        else:
+            print(f"{p['id']:5d}  {CATS[p['cat']]:8s} voices {p['voices']}  banks {p['banks']}  {p['name']}   sends {p['sends']} fx mask {p['mask']:04b}")
 
 
 def cmd_check(d, renamed=False):
@@ -349,7 +380,8 @@ def main(argv):
         if argv[1] == "show":
             cmd_show(argv[2:])
         elif argv[1] == "export":
-            json.dump(to_spec(decode(open(argv[2], "rb").read())), sys.stdout, indent=1)
+            p = decode(open(argv[2], "rb").read())
+            json.dump(p if p.get("version") == 2 else to_spec(p), sys.stdout, indent=1)   # (a version 2 file as it reads: `new` writes version 1 only)
             print()
         elif argv[1] == "new":
             d = argv[argv.index("-d") + 1] if "-d" in argv else "."

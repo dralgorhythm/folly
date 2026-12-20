@@ -10,6 +10,9 @@
 #include "PresetHost.h"
 #include "app/Params.h"
 #include "app/PresetFile.h"
+#include "app/Roles.h"
+#include "engines/Drum.h"
+#include "engines/Registry.h"
 
 using namespace app;
 
@@ -20,18 +23,20 @@ static void ok(bool c, const std::string& m) {
 }
 
 // ---- helpers
+// A CATHODE preset record (cat: its version 1 category, which gives its role).
 static PresetRecord makeRec(int id, const char* name, int cat = 1, int voices = 2) {
     PresetRecord r;
     memset(&r, 0, sizeof(r));
     r.id = (uint16_t)id;
-    r.cat = (uint8_t)cat;
+    r.engine = core::unit::Cathode;
+    r.role = (uint8_t)roleOfPresetCat(cat);
     r.voices = (uint8_t)voices;
     r.bank[0] = r.bank[1] = 255;
     strncpy(r.name, name, kPresetNameMax);
     int16_t pg[kSynthPages][kParamsPerPage];
     defaultSynthPages(pg);
     for (int p = 0; p < kSynthPages; ++p)
-        for (int k = 0; k < kParamsPerPage; ++k) r.v[p * kParamsPerPage + k] = (int8_t)(pg[p][k] > 127 ? 127 : pg[p][k]);
+        for (int k = 0; k < kParamsPerPage; ++k) r.v[p * kParamsPerPage + k] = pg[p][k];
     r.send[0] = 40;
     r.send[1] = 20;
     r.mask = PM_DELAY | PM_AMP;
@@ -40,18 +45,52 @@ static PresetRecord makeRec(int id, const char* name, int cat = 1, int voices = 
         r.amp[k] = (uint8_t)fxDefault(FX_AMP, k);
     }
     r.amp[0] = 2;
+    int n = 0;
+    const core::ParamDef* cd = engines::paramsOf(core::unit::Colour, &n);
+    for (int i = 0; i < n; ++i) r.colour[i] = cd[i].def;
     return r;
 }
 static std::vector<uint8_t> bytesOf(const PresetRecord& r) {
-    std::vector<uint8_t> b(kPresetBodySize);
+    std::vector<uint8_t> b(kPresetSize);
     encodePresetFile(r, b.data());
     return b;
 }
-static void refix(std::vector<uint8_t>& b) { presetWr32(&b[kPresetBodySize - 4], presetCrc(b.data(), kPresetBodySize - 4)); }
+// A CATHODE record as a version 1 file (what tools/prs.py and the old firmware wrote): int8 values, a bank in the bank field and a basic wave in WAVE.
+static std::vector<uint8_t> v1Bytes(const PresetRecord& r, int cat) {
+    std::vector<uint8_t> b(kPresetV1Size, 0);
+    memcpy(b.data(), "DBPR", 4);
+    b[4] = 1;
+    presetWr16(&b[6], r.id);
+    b[8] = (uint8_t)cat;
+    b[9] = r.voices;
+    b[10] = r.bank[0];
+    b[11] = r.bank[1];
+    memcpy(&b[12], r.name, kPresetNameMax + 2);
+    for (int i = 0; i < kSynthPages * kParamsPerPage; ++i) b[36 + i] = (uint8_t)(int8_t)r.v[i];
+    for (int s = 0; s < 2; ++s) if (r.bank[s] != 255) b[36 + (s == 0 ? PG_OSC1 : PG_OSC2) * kParamsPerPage] = 0;
+    for (int i = 0; i < kPresetSends; ++i) b[108 + i] = r.send[i];
+    b[111] = r.mask;
+    memcpy(&b[112], r.amp, kFxParams);
+    memcpy(&b[120], r.delay, kFxParams);
+    memcpy(&b[128], r.reverb, kFxParams);
+    memcpy(&b[136], r.chorus, kFxParams);
+    presetWr32(&b[kPresetV1Size - 4], presetCrc(b.data(), kPresetV1Size - 4));
+    return b;
+}
+static void refix(std::vector<uint8_t>& b) { presetWr32(&b[b.size() - 4], presetCrc(b.data(), b.size() - 4)); }
 static PresetParse parseBytes(const std::vector<uint8_t>& b, PresetRecord* out = nullptr) {
     PresetRecord tmp;
     return parsePresetFile(b.data(), b.size(), out ? *out : tmp);
 }
+static int role(int cat) { return (int)roleOfPresetCat(cat); }
+static bool isBuiltin(int id) { return id < kPresetIdMin || (id >= kPresetBuiltinFirst && id < kPresetFirstUser); }
+// the card's presets as the list walks them (the built-in ones left out)
+static std::vector<int> cardIds() {
+    std::vector<int> v;
+    for (int k = 0; k < presetCount(); ++k) if (!isBuiltin(presetIdAt(k))) v.push_back(presetIdAt(k));
+    return v;
+}
+static int gBuiltins = 0;   // the built-in presets: the factory three and the engines' own
 
 // A card in memory.
 struct MemStore : PresetStorage {
@@ -107,11 +146,11 @@ static void testFormat() {
     const PresetRecord base = makeRec(77, "Round Trip", 3, 4);
     std::vector<uint8_t> good = bytesOf(base);
     PresetRecord got;
-    ok(parseBytes(good, &got) == PresetParse::Ok && got.id == 77 && strcmp(got.name, "Round Trip") == 0 && got.cat == 3 && got.voices == 4 &&
-           got.bank[0] == 255 && got.send[0] == 40 && got.mask == (PM_DELAY | PM_AMP) && memcmp(got.v, base.v, sizeof(got.v)) == 0 &&
-           memcmp(got.delay, base.delay, kFxParams) == 0 && memcmp(got.amp, base.amp, kFxParams) == 0,
+    ok(parseBytes(good, &got) == PresetParse::Ok && got.id == 77 && strcmp(got.name, "Round Trip") == 0 && got.engine == core::unit::Cathode && got.role == role(3) &&
+           got.voices == 4 && got.bank[0] == 255 && got.send[0] == 40 && got.mask == (PM_DELAY | PM_AMP) && memcmp(got.v, base.v, sizeof(got.v)) == 0 &&
+           memcmp(got.colour, base.colour, sizeof(got.colour)) == 0 && memcmp(got.delay, base.delay, kFxParams) == 0 && memcmp(got.amp, base.amp, kFxParams) == 0,
        "a preset file reads back as it was written");
-    ok(good[0] == 'D' && good[3] == 'R' && good.size() == 148, "the file is 148 bytes starting DBPR");
+    ok(good[0] == 'D' && good[3] == 'R' && good[4] == 2 && good.size() == 256, "the file is 256 bytes starting DBPR, version 2");
 
     int accepted = 0;
     for (size_t i = 0; i < good.size(); ++i) {
@@ -120,7 +159,7 @@ static void testFormat() {
         accepted += parseBytes(b) == PresetParse::Ok;
     }
     ok(accepted == 0, "a changed byte anywhere is refused (header or checksum): " + std::to_string(accepted));
-    for (size_t n : {(size_t)0, (size_t)1, (size_t)147, (size_t)149, (size_t)296}) {
+    for (size_t n : {(size_t)0, (size_t)1, (size_t)147, (size_t)149, (size_t)255, (size_t)257, (size_t)296}) {
         std::vector<uint8_t> b(n, 0);
         ok(parsePresetFile(b.data(), n, got) == PresetParse::Size, "a file of " + std::to_string(n) + " bytes is refused");
     }
@@ -128,23 +167,26 @@ static void testFormat() {
         std::vector<uint8_t> b = good;
         b[0] = 'X'; refix(b);
         ok(parseBytes(b) == PresetParse::Magic, "wrong magic");
-        b = good; b[4] = 2; refix(b);
+        b = good; b[4] = 3; refix(b);
         ok(parseBytes(b) == PresetParse::Version, "a newer version is refused");
+        b = good; b[4] = 1; refix(b);
+        ok(parseBytes(b) == PresetParse::Size, "a version 1 header on a version 2 body is refused");
     }
 
     struct Bad { const char* what; size_t off; uint8_t val; };
     const Bad bad[] = {
-        {"id 9 (a factory number)", 6, 9}, {"id 0", 6, 0}, {"category 0 (ALL)", 8, 0}, {"category 12", 8, 12}, {"category 255", 8, 255},
-        {"0 voices", 9, 0}, {"6 voices", 9, 6}, {"bank 200", 10, 200}, {"bank 254", 11, 254}, {"an empty name", 12, 0}, {"a name starting with a space", 12, ' '},
-        {"a name with a control character", 14, 7}, {"a name with a high byte", 14, 0xC3}, {"a 21 character name", 32, 'x'}, {"stray bytes after the name's end", 12 + 11, 'z'},
-        {"a byte in the last two name bytes", 34, 1}, {"an unknown effect flag", 111, 16},
+        {"id 9 (a factory number)", 6, 9}, {"id 0", 6, 0}, {"engine 0", 8, 0}, {"engine 2 (no table)", 8, 2}, {"engine 3 (the sampler, no table yet)", 8, 3},
+        {"engine 13 (COLOUR)", 8, 13}, {"role ARP (a phrase KIND, no sound's role)", 10, (uint8_t)Role::Arp}, {"role 200", 10, 200},
+        {"0 voices", 11, 0}, {"6 voices", 11, 6}, {"73 values", 12, 73}, {"17 COLOUR values", 13, 17},
+        {"an empty name", 16, 0}, {"a name starting with a space", 16, ' '}, {"a name with a control character", 18, 7}, {"a name with a high byte", 18, 0xC3},
+        {"a 21 character name", 36, 'x'}, {"stray bytes after the name's end", 16 + 11, 'z'}, {"a byte in the last two name bytes", 38, 1}, {"an unknown effect flag", 43, 16},
     };
     for (const Bad& x : bad) {
         std::vector<uint8_t> b = good;
         b[x.off] = x.val;
-        if (x.off == 6 && x.val == 0) b[7] = 0;
-        if (x.off == 32) { for (int i = 12; i < 32; ++i) b[i] = 'a'; }
-        if (x.off == 12 + 11) b[12 + 5] = 0;   // the name ends at 5, a stray byte follows
+        if ((x.off == 6 || x.off == 8) && x.val < 16) b[x.off + 1] = 0;
+        if (x.off == 36) { for (int i = 16; i < 36; ++i) b[i] = 'a'; }
+        if (x.off == 16 + 11) b[16 + 5] = 0;   // the name ends at 5, a stray byte follows
         refix(b);
         ok(parseBytes(b) == PresetParse::Field, std::string("refused with a good checksum: ") + x.what);
     }
@@ -156,29 +198,90 @@ static void testFormat() {
         ok(parseBytes(b) == PresetParse::Ok, "id 32000 is the largest");
         presetWr16(&b[6], 10); refix(b);
         ok(parseBytes(b) == PresetParse::Ok, "id 10 is the smallest");
+        presetWr16(&b[6], kPresetBuiltinFirst); refix(b);
+        ok(parseBytes(b) == PresetParse::Field, "id 900 is the engines' own (built in): no card file has it");
+        presetWr16(&b[6], kPresetFirstUser - 1); refix(b);
+        ok(parseBytes(b) == PresetParse::Field, "nor 999");
+        presetWr16(&b[6], 77); b[10] = 0; refix(b);
+        ok(parseBytes(b) == PresetParse::Ok, "role NONE is allowed (shown under ALL only)");
     }
-    {   // values are brought into their knob's range
+    {   // values are brought into their ParamDef's range; a value or COLOUR entry past the file's count takes its default
         std::vector<uint8_t> b = good;
-        int lowP = -1, highP = -1;
-        for (int i = 0; i < kSynthPages * kParamsPerPage && highP < 0; ++i) {
-            const ParamDef& d = pageDef(i / kParamsPerPage).p[i % kParamsPerPage];
-            if (d.max < 100 && !(i % kParamsPerPage == 0 && (i / kParamsPerPage == PG_OSC1 || i / kParamsPerPage == PG_OSC2))) highP = i;
-        }
-        for (int i = 0; i < kSynthPages * kParamsPerPage && lowP < 0; ++i)
-            if (pageDef(i / kParamsPerPage).p[i % kParamsPerPage].min >= 0 && i != 0) lowP = i;
-        b[36 + highP] = 120;
-        b[36 + lowP] = (uint8_t)-100;
-        b[36] = 100;                // OSC 1 WAVE: a bank is the bank field's business
-        b[108] = 255;
-        b[112] = 250; b[121] = 200;
+        int count = 0;
+        const core::ParamDef* d = engines::paramsOf(core::unit::Cathode, &count);
+        presetWr16(&b[kPresetOffValues + 2 * 1], (uint16_t)(d[1].hi + 50));
+        presetWr16(&b[kPresetOffValues + 2 * 3], (uint16_t)(int16_t)(d[3].lo - 50));
+        b[40] = 255;
+        b[44] = 250; b[53] = 200;
         refix(b);
         PresetRecord r;
         ok(parseBytes(b, &r) == PresetParse::Ok, "out-of-range values do not refuse the file");
-        ok(r.v[highP] == pageDef(highP / 8).p[highP % 8].max, "a value above its knob's top is held to it");
-        ok(r.v[lowP] == pageDef(lowP / 8).p[lowP % 8].min, "a value below its knob's bottom is held to it");
-        ok(r.v[0] <= kBasicWaves - 1, "OSC 1 WAVE is a basic wave (0-3) in the file");
+        ok(r.v[1] == d[1].hi && r.v[3] == d[3].lo, "a value outside its ParamDef is held to it");
         ok(r.send[0] == 127, "a send above 127 is held to 127");
         ok(r.amp[0] <= fxMax(fxDef(FX_AMP, 0)) && r.delay[1] <= 127, "effect values are held to their parameters");
+        b = good;
+        b[12] = 10; b[13] = 4;
+        presetWr16(&b[kPresetOffValues + 2 * 20], 1); presetWr16(&b[kPresetOffColour + 2 * 6], 999);
+        refix(b);
+        int nc = 0;
+        const core::ParamDef* cd = engines::paramsOf(core::unit::Colour, &nc);
+        ok(parseBytes(b, &r) == PresetParse::Ok && r.v[20] == d[20].def && r.v[9] == base.v[9] && r.colour[6] == cd[6].def && r.colour[3] == base.colour[3],
+           "an older file's missing values (an engine's appended parameters) take their defaults");
+    }
+    {   // another engine: values outside int8, the engine's own count
+        PresetRecord dr = makeRec(78, "Deep Kick");
+        dr.engine = core::unit::Drum;
+        dr.role = (uint8_t)Role::Kick;
+        memset(dr.v, 0, sizeof(dr.v));
+        memcpy(dr.v, engines::drum::kPresets[0].v, sizeof(engines::drum::kPresets[0].v));
+        dr.v[1] = 512;
+        std::vector<uint8_t> b = bytesOf(dr);
+        PresetRecord r;
+        ok(parseBytes(b, &r) == PresetParse::Ok && r.engine == core::unit::Drum && r.role == (uint8_t)Role::Kick && memcmp(r.v, dr.v, sizeof(r.v)) == 0 &&
+               r.bank[0] == 255 && r.bank[1] == 255 && b[12] == engines::drum::kDesc.nParams,
+           "a DRUM preset reads back as written (its TUNE 512 is no int8), with DRUM's value count");
+        presetWr16(&b[8], 999); refix(b);
+        ok(parseBytes(b) == PresetParse::Field, "an engine this build lacks is refused");
+    }
+    // ---- version 1: still read, converted as it is read
+    {
+        PresetRecord old = makeRec(55, "Old Timer", 6, 3);
+        old.bank[1] = 12;
+        old.v[PG_OSC1 * kParamsPerPage + 7] = 30;   // the old two-place unison detune
+        old.v[PG_SUB * kParamsPerPage + 5] = 10;
+        std::vector<uint8_t> b = v1Bytes(old, 6);
+        PresetRecord r;
+        int nc = 0;
+        const core::ParamDef* cd = engines::paramsOf(core::unit::Colour, &nc);
+        ok(b.size() == 148 && parseBytes(b, &r) == PresetParse::Ok && r.id == 55 && r.engine == core::unit::Cathode && r.role == (uint8_t)Role::Chord && r.voices == 3,
+           "a version 1 file is read: its id kept, CATHODE, its category POLY as the role CHORD");
+        bool colourDefault = true;
+        for (int i = 0; i < nc; ++i) colourDefault = colourDefault && r.colour[i] == cd[i].def;
+        ok(colourDefault && r.send[0] == 40 && r.send[1] == 20 && r.mask == (PM_DELAY | PM_AMP) && r.amp[0] == 2, "COLOUR at its defaults; the sends and effects as they were");
+        ok(r.v[PG_OSC2 * kParamsPerPage] == kBasicWaves + 12 && r.bank[1] == 12 && r.bank[0] == 255, "its bank goes into OSC 2's WAVE (4 + the bank)");
+        ok(r.v[PG_OSC1 * kParamsPerPage + 7] == 0 && r.v[PG_SUB * kParamsPerPage + 5] == 30, "the old detune moved to SUB's, the larger of the two");
+        std::vector<uint8_t> again(kPresetSize);
+        encodePresetFile(r, again.data());
+        PresetRecord r2;
+        ok(parseBytes(again, &r2) == PresetParse::Ok && memcmp(&r, &r2, sizeof(r)) == 0, "converted and written as version 2, it reads back the same");
+    }
+    {   // the version 1 checks
+        const std::vector<uint8_t> v1 = v1Bytes(makeRec(56, "Checked"), 1);
+        const Bad bad1[] = {{"category 0 (ALL)", 8, 0}, {"category 12", 8, 12}, {"category 255", 8, 255}, {"0 voices", 9, 0}, {"bank 200", 10, 200},
+                            {"bank 254", 11, 254}, {"an empty name", 12, 0}, {"a byte in the last two name bytes", 34, 1}, {"an unknown effect flag", 111, 16}};
+        for (const Bad& x : bad1) {
+            std::vector<uint8_t> b = v1;
+            b[x.off] = x.val;
+            refix(b);
+            ok(parseBytes(b) == PresetParse::Field, std::string("version 1 refused with a good checksum: ") + x.what);
+        }
+        std::vector<uint8_t> b = v1;
+        b[36] = 100;   // OSC 1 WAVE: a bank is the bank field's business
+        const int highP = PG_FLT1 * kParamsPerPage;   // MODEL: 0..7
+        b[36 + highP] = 120;
+        refix(b);
+        PresetRecord r;
+        ok(parseBytes(b, &r) == PresetParse::Ok && r.v[0] <= kBasicWaves - 1 && r.v[highP] == pageDef(PG_FLT1).p[0].max, "version 1 values are held to their knobs (WAVE to a basic wave)");
     }
     ok(sizeof(PresetInfo) <= (size_t)kPresetIndexEntry, "an index entry in memory is at most 64 bytes: " + std::to_string(sizeof(PresetInfo)));
     ok(presetIndexSize(kPresetCap) < 70000, "the largest index is about 64 KB");
@@ -191,14 +294,18 @@ static void testNames() {
        "names that are refused: no stem, hidden, wrong extension, separators, non-ASCII, empty, too long");
     PresetInfo e;
     memset(&e, 0, sizeof(e));
-    e.id = 500; e.cat = 2; e.voices = 3; e.bank[0] = 12; e.bank[1] = 255;
+    e.id = 500; e.engine = core::unit::Cathode; e.role = (uint8_t)Role::Lead; e.voices = 3; e.bank[0] = 12; e.bank[1] = 255;
     strcpy(e.name, "Entry"); strcpy(e.file, "0500 Entry.PRS");
     uint8_t buf[kPresetIndexEntry];
     encodePresetIndexEntry(e, buf);
     PresetInfo g;
-    ok(decodePresetIndexEntry(buf, g) && g.id == 500 && strcmp(g.name, "Entry") == 0 && strcmp(g.file, "0500 Entry.PRS") == 0 && g.bank[0] == 12, "an index entry reads back");
-    buf[2] = 0;
-    ok(!decodePresetIndexEntry(buf, g), "an entry with category 0 is refused");
+    ok(decodePresetIndexEntry(buf, g) && g.id == 500 && g.engine == core::unit::Cathode && g.role == (uint8_t)Role::Lead && strcmp(g.name, "Entry") == 0 &&
+           strcmp(g.file, "0500 Entry.PRS") == 0 && g.bank[0] == 12, "an index entry reads back");
+    buf[2] = (uint8_t)Role::Arp;
+    ok(!decodePresetIndexEntry(buf, g), "an entry with a role no sound has is refused");
+    encodePresetIndexEntry(e, buf);
+    buf[60] = 0;
+    ok(!decodePresetIndexEntry(buf, g), "an entry with no engine is refused");
     encodePresetIndexEntry(e, buf);
     buf[28] = '/';
     ok(!decodePresetIndexEntry(buf, g), "an entry whose file name has a separator is refused");
@@ -228,11 +335,13 @@ static void testLibrary() {
     PresetOpen r = presetsOpen(st);
     ok(r.rebuilt && r.wrote && r.count == 4 && r.ignored == 0, "the first open reads the files and writes the index");
     ok(st.fileReads == 4 && st.indexWrites == 1, "each file is read once to build the index: " + std::to_string(st.fileReads));
-    ok(presetCount() == kBasePresets + 4 && presetIdAt(2) == 2 && presetIdAt(3) == 10 && presetIdAt(4) == 20 && presetIdAt(5) == 30 && presetIdAt(6) == 1000 && presetIdAt(7) == -1,
-       "the list is the three factory presets, then the card's in id order");
+    ok(presetCount() == gBuiltins + 4 && cardIds() == std::vector<int>({10, 20, 30, 1000}) && presetIdAt(2) == 2 && presetIdAt(3) == 10 && presetIdAt(5) == 30 &&
+           presetIdAt(6) == kPresetBuiltinFirst && presetIdAt(presetCount() - 1) == 1000 && presetIdAt(presetCount()) == -1,
+       "the list is in id order: the three factory presets, the card's below 900, the engines' own, then the card's from 1000");
     ok(presetExists(1000) && presetExists(2) && !presetExists(3) && !presetExists(9) && !presetExists(500) && !presetExists(-1) && !presetExists(11), "which numbers exist");
-    ok(strcmp(presetName(1000), "User One") == 0 && presetCat(1000) == 5 && presetVoices(1000) == 1 && strcmp(presetName(500), "") == 0 && presetCat(500) == 0 && presetVoices(500) == 0,
-       "the name, category and voices come from the index; an unknown number has none");
+    ok(strcmp(presetName(1000), "User One") == 0 && presetRole(1000) == role(5) && presetEngine(1000) == core::unit::Cathode && presetVoices(1000) == 1 &&
+           strcmp(presetName(500), "") == 0 && presetRole(500) == 0 && presetEngine(500) == core::kNoUnit && presetVoices(500) == 0,
+       "the name, engine, role and voices come from the index; an unknown number has none");
     int b[2];
     presetBanks(500, b);
     ok(b[0] == -1 && b[1] == -1, "an unknown number plays no banks");
@@ -242,7 +351,7 @@ static void testLibrary() {
     freshLibrary();
     r = presetsOpen(st);
     ok(!r.rebuilt && r.count == 4 && st.fileReads == 0 && st.indexWrites == 1, "the next open uses the index and reads no preset file");
-    ok(presetCount() == kBasePresets + 4 && presetIdAt(6) == 1000 && strcmp(presetName(20), "Twenty") == 0, "the same list");
+    ok(presetCount() == gBuiltins + 4 && presetIdAt(presetCount() - 1) == 1000 && strcmp(presetName(20), "Twenty") == 0, "the same list");
 
     // lazy: a file is read when the preset is asked for, once
     int16_t pg[kSynthPages][kParamsPerPage], keep[kSynthPages][kParamsPerPage];
@@ -374,7 +483,7 @@ static void testLibrary() {
         for (int i = 0; i < 8; ++i) s5.put(makeRec(70 + i, "Cap"), fname(70 + i, "Cap"));
         freshLibrary(3);
         r = presetsOpen(s5);
-        ok(r.count == 3 && r.ignored == 5 && presetCount() == kBasePresets + 3, "the list holds what it has room for, the rest is counted: " + std::to_string(r.count) + "/" + std::to_string(r.ignored));
+        ok(r.count == 3 && r.ignored == 5 && presetCount() == gBuiltins + 3, "the list holds what it has room for, the rest is counted: " + std::to_string(r.count) + "/" + std::to_string(r.ignored));
         freshLibrary(3);
         r = presetsOpen(s5);
         ok(!r.rebuilt && r.count == 3, "and the index is good for that list");
@@ -389,9 +498,10 @@ static void testLibrary() {
         s6.folder = false;
         freshLibrary();
         r = presetsOpen(s6);
-        ok(r.count == 0 && !r.rebuilt && presetCount() == kBasePresets && presetExists(2) && !presetExists(5) && !presetLoad(10), "no folder: the three factory presets");
+        ok(r.count == 0 && !r.rebuilt && presetCount() == gBuiltins && presetExists(2) && presetExists(kPresetBuiltinFirst) && !presetExists(5) && !presetLoad(10),
+           "no folder: the built-in presets");
         presetsForget();
-        ok(presetCount() == kBasePresets, "forgotten");
+        ok(presetCount() == gBuiltins, "forgotten");
     }
 
     // files that cannot be read when the preset is asked for; or that changed under the index
@@ -489,12 +599,12 @@ static void testStale() {
     freshLibrary();
     presetsOpen(st);
     PresetRecord changed = makeRec(30, "New Name", 6, 1);
-    changed.bank[0] = 12;
+    changed.v[PG_OSC1 * kParamsPerPage] = kBasicWaves + 12;   // (OSC 1 on bank 12)
     st.files[fname(30, "x")].data = bytesOf(changed);   // (same size, same date)
     freshLibrary();
     presetsOpen(st);
-    ok(strcmp(presetName(30), "Old Name") == 0 && presetCat(30) == 2 && presetVoices(30) == 3, "the list still shows the old description");
-    ok(presetLoad(30) && strcmp(presetName(30), "New Name") == 0 && presetCat(30) == 6 && presetVoices(30) == 1, "loading takes the file's name, category and voices");
+    ok(strcmp(presetName(30), "Old Name") == 0 && presetRole(30) == role(2) && presetVoices(30) == 3, "the list still shows the old description");
+    ok(presetLoad(30) && strcmp(presetName(30), "New Name") == 0 && presetRole(30) == role(6) && presetVoices(30) == 1, "loading takes the file's name, role and voices");
     int b[2];
     presetBanks(30, b);
     ok(b[0] == 12 && b[1] == -1, "and its banks");
@@ -509,11 +619,12 @@ static void testSave() {
     const int n0 = presetCount();
     ok(presetNextId() == 1000, "the first new id is 1000");
     PresetRecord rec = makeRec(0, "First Save", 4, 3);
-    rec.bank[1] = 33;
+    rec.v[PG_OSC2 * kParamsPerPage] = kBasicWaves + 33;   // (OSC 2 on bank 33: the saved file's banks come from WAVE)
     int id = -1;
     ok(presetSave(rec, -1, id) == PresetSave::Ok && id == 1000 && presetCount() == n0 + 1 && presetIdAt(presetCount() - 1) == 1000, "a new preset gets 1000 and goes last");
     ok(st.files.count("1000 First Save.PRS") == 1, "its file is '<id> <name>.PRS'");
-    ok(strcmp(presetName(1000), "First Save") == 0 && presetCat(1000) == 4 && presetVoices(1000) == 3, "the list has its name, category and voices");
+    ok(strcmp(presetName(1000), "First Save") == 0 && presetRole(1000) == role(4) && presetVoices(1000) == 3, "the list has its name, role and voices");
+    ok(st.files["1000 First Save.PRS"].data.size() == (size_t)kPresetSize && st.files["1000 First Save.PRS"].data[4] == 2, "it is written as version 2");
     int b[2];
     presetBanks(1000, b);
     ok(b[0] == -1 && b[1] == 33, "and its banks");
@@ -539,7 +650,7 @@ static void testSave() {
     int id2 = -1;
     ok(presetSave(again, 1000, id2) == PresetSave::Ok && id2 == 1000 && presetCount() == n0 + 2, "replacing keeps the id and the count");
     ok(st.files.count("1000 First Save.PRS") == 1 && st.files.count("1000 Renamed.PRS") == 0, "the file keeps its name (no second file)");
-    ok(strcmp(presetName(1000), "Renamed") == 0 && presetCat(1000) == 5, "the list follows");
+    ok(strcmp(presetName(1000), "Renamed") == 0 && presetRole(1000) == role(5), "the list follows");
     ok(presetLoad(1000) && presetReady(1000), "it loads again");
     applyPresetIndex(pg, 1000);
     ok(pg[PG_OSC2][0] != kBasicWaves + 33, "from the new file, not from a cache");
@@ -547,12 +658,15 @@ static void testSave() {
     PresetRecord lib = makeRec(0, "Lib A Edit", 3, 2);
     ok(presetSave(lib, 10, id) == PresetSave::Ok && id == 10 && strcmp(presetName(10), "Lib A Edit") == 0, "a library preset can be replaced");
     PresetRecord fac = makeRec(0, "Nope");
-    ok(presetSave(fac, 2, id) == PresetSave::Missing && presetSave(fac, 0, id) == PresetSave::Missing && presetSave(fac, 555, id) == PresetSave::Missing, "a factory preset or an unknown id cannot be replaced");
+    ok(presetSave(fac, 2, id) == PresetSave::Missing && presetSave(fac, 0, id) == PresetSave::Missing && presetSave(fac, 555, id) == PresetSave::Missing &&
+           presetSave(fac, kPresetBuiltinFirst, id) == PresetSave::Missing, "a built-in preset or an unknown id cannot be replaced");
     ok(strcmp(presetName(2), "Dimension Bloom") == 0, "the factory preset is as it was");
     // bad presets
     PresetRecord bad = makeRec(0, "Bad");
-    bad.cat = 0;
-    ok(presetSave(bad, -1, id) == PresetSave::BadPreset, "category 0 is refused");
+    bad.role = (uint8_t)Role::Arp;
+    ok(presetSave(bad, -1, id) == PresetSave::BadPreset, "a role no sound has (ARP) is refused");
+    bad = makeRec(0, "Bad"); bad.engine = core::unit::Sampler;
+    ok(presetSave(bad, -1, id) == PresetSave::BadPreset, "a sampler sound is refused (no table yet)");
     bad = makeRec(0, "Bad"); bad.name[0] = 0;
     ok(presetSave(bad, -1, id) == PresetSave::BadPreset, "an empty name is refused");
     bad = makeRec(0, "Bad"); bad.voices = 9;
@@ -571,7 +685,7 @@ static void testSave() {
     // the list is full
     freshLibrary(3);
     presetsOpen(st);
-    ok(presetCount() == kBasePresets + 3 && presetNextId() == -1, "no room: no id");
+    ok(presetCount() == gBuiltins + 3 && presetNextId() == -1, "no room: no id");
     PresetRecord full = makeRec(0, "Full");
     ok(presetSave(full, -1, id) == PresetSave::Full, "a new preset is refused");
     ok(presetSave(full, 10, id) == PresetSave::Ok, "but one can still be replaced");
@@ -616,8 +730,98 @@ static void testSave() {
     }
 }
 
+// the engines' own presets: built-in rows of the same list (ids 900...), and a sound of any engine takes a preset of its engine
+static void testEngines() {
+    presetsForget();
+    struct Row { const char* name; UnitId engine; Role role; };
+    const Row rows[] = {
+        {"KICK", core::unit::Drum, Role::Kick}, {"SNARE", core::unit::Drum, Role::Snare}, {"CLAP", core::unit::Drum, Role::Snare}, {"TOM", core::unit::Drum, Role::Tom},
+        {"CLOSED HAT", core::unit::Metal, Role::Hat}, {"OPEN HAT", core::unit::Metal, Role::Hat}, {"CYMBAL", core::unit::Metal, Role::Ride},
+        {"COWBELL", core::unit::Metal, Role::Perc}, {"BELL", core::unit::Metal, Role::Perc},
+        {"BELL", core::unit::Fm, Role::Lead}, {"BASS", core::unit::Fm, Role::Bass}, {"PLUCK", core::unit::Fm, Role::Lead}, {"CHORD", core::unit::Fm, Role::Chord},
+        {"TOM", core::unit::Modal, Role::Tom}, {"CONGA", core::unit::Modal, Role::Perc}, {"WOOD", core::unit::Modal, Role::Perc}, {"MARIMBA", core::unit::Modal, Role::Lead},
+        {"BELL", core::unit::Modal, Role::Lead},
+        {"PLUCK", core::unit::String, Role::Lead}, {"BASS", core::unit::String, Role::Bass}, {"PIPE", core::unit::String, Role::Lead}, {"MUTE", core::unit::String, Role::Lead},
+    };
+    const int n = (int)(sizeof rows / sizeof rows[0]);
+    ok(gBuiltins == kBasePresets + n, "the built-in presets: the factory three and the 22 engine presets: " + std::to_string(gBuiltins));
+    bool same = true;
+    std::string first;
+    for (int i = 0; i < n; ++i) {
+        const int id = kPresetBuiltinFirst + i;
+        const bool r = presetExists(id) && strcmp(presetName(id), rows[i].name) == 0 && presetEngine(id) == rows[i].engine && presetRole(id) == (int)rows[i].role &&
+                       presetReady(id) && presetLoad(id) && presetVoices(id) == 0;
+        if (!r && first.empty()) first = std::to_string(id) + " " + presetName(id);
+        same = same && r;
+    }
+    ok(same, "each engine preset keeps its id, name, engine and role (append only: a project stores the id) " + first);
+    ok(!presetExists(kPresetBuiltinFirst + n) && presetIdAt(kBasePresets) == kPresetBuiltinFirst && presetIdAt(gBuiltins - 1) == kPresetBuiltinFirst + n - 1,
+       "with no card, the list is the factory three then the engines' own");
+    ok(presetEngineCount() == 6 && presetEngineAt(0) == core::unit::Cathode && presetEngineAt(1) == core::unit::Drum && presetEngineAt(2) == core::unit::Metal &&
+           presetEngineAt(3) == core::unit::Fm && presetEngineAt(4) == core::unit::Modal && presetEngineAt(5) == core::unit::String && presetEngineAt(6) == core::kNoUnit,
+       "the engines the list has presets for, CATHODE first");
+    ok(strcmp(engineName(core::unit::Drum), "DRUM") == 0 && strcmp(engineName(core::unit::Cathode), "CATHODE") == 0 && strcmp(engineName(999), "?") == 0, "engine names");
+    // on a sound
+    int16_t params[cap::kSoundParams], colour[cap::kColourParams];
+    for (int i = 0; i < cap::kSoundParams; ++i) params[i] = 7;
+    int nc = 0;
+    const core::ParamDef* cd = engines::paramsOf(core::unit::Colour, &nc);
+    for (int i = 0; i < cap::kColourParams; ++i) colour[i] = 11;
+    colour[engines::colour::LEVEL] = -55;
+    colour[engines::colour::PAN] = 300;
+    ok(applyPresetSound(core::unit::Drum, params, colour, kPresetBuiltinFirst + 1), "SNARE goes on a DRUM sound");
+    bool values = true;
+    for (int i = 0; i < cap::kSoundParams; ++i) values = values && params[i] == (i < engines::drum::kDesc.nParams ? engines::drum::kPresets[1].v[i] : 0);
+    bool col = colour[engines::colour::LEVEL] == -55 && colour[engines::colour::PAN] == 300;
+    for (int i = 0; i < nc; ++i) col = col && (i == engines::colour::LEVEL || i == engines::colour::PAN || colour[i] == cd[i].def);
+    ok(values, "all its values, and 0 past DRUM's count");
+    ok(col, "COLOUR at its defaults, the lane's LEVEL and PAN kept");
+    int16_t before[cap::kSoundParams];
+    memcpy(before, params, sizeof(params));
+    ok(!applyPresetSound(core::unit::Metal, params, colour, kPresetBuiltinFirst + 1) && !applyPresetSound(core::unit::Cathode, params, colour, kPresetBuiltinFirst) &&
+           !applyPresetSound(core::unit::Drum, params, colour, 2) && !applyPresetSound(core::unit::Drum, params, colour, 555) && memcmp(before, params, sizeof(params)) == 0,
+       "a preset of another engine, or none, changes nothing");
+    int16_t pg[kSynthPages][kParamsPerPage];
+    defaultSynthPages(pg);
+    ok(!applyPresetIndex(pg, kPresetBuiltinFirst), "an engine preset is not CATHODE pages");
+    FxSettings fx;
+    defaultFx(fx);
+    fx.send[3][0] = 50;
+    ok(applyPresetFx(fx, 3, kPresetBuiltinFirst) && fx.send[3][0] == 0 && fx.amp[3][0] == 0, "an engine preset's effects: no sends, the amp off (as the factory three)");
+    // a CATHODE preset on a sound: the pages, the project's clock kept
+    MemStore st;
+    PresetRecord c = makeRec(40, "Pages");
+    c.v[PG_FLT1 * kParamsPerPage + 1] = 99;
+    c.colour[engines::colour::DRIVE] = 444;
+    st.put(c, fname(40, "Pages"));
+    freshLibrary();
+    presetsOpen(st);
+    for (int i = 0; i < cap::kSoundParams; ++i) params[i] = 0;
+    params[PG_GLOB * kParamsPerPage + 4] = 2;   // the clock
+    ok(!applyPresetSound(core::unit::Cathode, params, colour, 40), "a card preset not read yet changes nothing");
+    ok(presetLoad(40) && applyPresetSound(core::unit::Cathode, params, colour, 40) && params[PG_FLT1 * kParamsPerPage + 1] == 99 &&
+           params[PG_GLOB * kParamsPerPage + 4] == 2 && colour[engines::colour::DRIVE] == 444 && colour[engines::colour::LEVEL] == -55,
+       "a card preset: its values (the project's clock kept) and its COLOUR (the lane's LEVEL kept)");
+    // a DRUM sound saved and read back
+    PresetRecord d = makeRec(0, "My Kick");
+    d.engine = core::unit::Drum;
+    d.role = (uint8_t)Role::Kick;
+    memset(d.v, 0, sizeof(d.v));
+    memcpy(d.v, engines::drum::kPresets[0].v, sizeof(engines::drum::kPresets[0].v));
+    d.v[1] = 250;
+    int id = -1;
+    ok(presetSave(d, -1, id) == PresetSave::Ok && id == 1000 && presetEngine(1000) == core::unit::Drum && presetRole(1000) == (int)Role::Kick, "a DRUM sound saves as a preset");
+    freshLibrary();
+    presetsOpen(st);
+    for (int i = 0; i < cap::kSoundParams; ++i) params[i] = 0;
+    ok(presetEngine(1000) == core::unit::Drum && presetLoad(1000) && applyPresetSound(core::unit::Drum, params, colour, 1000) && params[1] == 250 && params[0] == d.v[0],
+       "and loads back on a DRUM sound from the index and its file");
+}
+
 int main() {
     gMem = new PresetInfo[kPresetCap];
+    freshLibrary();
+    gBuiltins = presetCount();
     testFormat();
     testNames();
     testLibrary();
@@ -626,6 +830,7 @@ int main() {
     testJunk();
     testStale();
     testSave();
+    testEngines();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

@@ -196,11 +196,13 @@ Scene leanPreset(int id) {
 
 // Every preset on the list (the factory's three, then the library the card is given) loaded on lane 1 as BROWSE loads it (its pages, its voices
 // trimmed to the budget, its sends and amp, the shared effects' settings it brings) and played through the whole instrument at 0 dB: a phrase
-// with a chord, one second each, one after the other. X06 #140: recorded on the model before the cutover and on v10, bit-identical.
+// with a chord, one second each, one after the other. X06 #140: recorded on the model before the cutover and on v10, bit-identical. C06 #334:
+// the version 1 files read through the any-engine record (converted as they are read) and applyPresetSound, bit-identical again.
 Scene presetLibrary() {
     return {"presets-library", [](Render& o) {
                 for (int k = 0; k < presetCount(); ++k) {
                     const int id = presetIdAt(k);
+                    if (presetEngine(id) != core::unit::Cathode) continue;   // (the engines' own presets are not CATHODE pages)
                     static Project pj;
                     makeNewProject(pj);
                     pj.bpm = 150;
@@ -208,8 +210,8 @@ Scene presetLibrary() {
                     s.colour[engines::colour::LEVEL] = 0;
                     s.voices = 2;   // what a preset with no voices of its own keeps (the factory's three): the old model's part A had two
                     if (!presetLoad(id)) { printf("FAIL presets-library: preset %d does not load\n", id); return; }
-                    applyPresetFx(pj, 0, id);
-                    applyPresetIndex(audio::sounds::pagesOf(s), id);
+                    if (!applyPresetSound(s.engine, s.params, s.colour, id)) { printf("FAIL presets-library: preset %d does not apply\n", id); return; }
+                    applyPresetFx(pj, 0, id);   // after the sound: the sends live in COLOUR
                     if (presetVoices(id) > 0) {
                         s.voices = (uint8_t)presetVoices(id);
                         fitVoicesToBudget(pj, 0);
