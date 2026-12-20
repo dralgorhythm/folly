@@ -8,6 +8,7 @@ static const float kSmearMs = 7.3f;      // DIGITAL's SMEAR allpass
 static const float kLoresMaxHold = 16.0f;   // LORES at full CRUSH: one new sample in 16 (2.76 kHz at 44.1 kHz)
 static const float kLoresBits = 16.0f, kLoresBitsDrop = 12.0f;   // LORES: 16 bits at CRUSH 0 down to 4 at full
 static const float kRevFadeMin = 0.05f;   // REVERSE at SWELL 0: each head fades over 5% of its slice (a cut, the reversed attack is clear)
+static const float kRevMinSlice = 16.0f;   // REVERSE: the shortest slice in samples (the floor of the heads' sizing; TIME never gets this low)
 static const float kMinRead = 2.0f;      // the shortest read distance: the upper neighbour of the interpolation is always written
 
 static float onePole(float hz, float sr) { return 1.0f - expf(-6.2831853f * hz / sr); }
@@ -151,7 +152,8 @@ float FxDelay::run(const float* inL, const float* inR, float* outL, float* outR,
     float holdPh = holdPh_, holdL = holdL_, holdR = holdR_;
     // REVERSE: a head reads up to two of its slices back, and B's slice can be 1.25 of A's: the ring holds 2.5 slices. Lengths are whole samples
     const float revMax = (size - 8.0f) * 0.4f, invFade = 1.0f / fade_;
-    const int revTL = (int)fminf(nl, revMax), revTR = (int)fminf(nr, revMax);
+    // and never under kRevMinSlice: the heads' sizing divides by a slice and takes a quarter of one (a slice under 4 samples would be 0)
+    const int revTL = (int)fminf(fmaxf(nl, kRevMinSlice), revMax), revTR = (int)fminf(fmaxf(nr, kRevMinSlice), revMax);
     RevSide revL = revL_, revR = revR_;   // in locals (the ring writes could alias the members)
     int w = w_, apW = apW_;
     float peak = 0.0f, g = g0;
