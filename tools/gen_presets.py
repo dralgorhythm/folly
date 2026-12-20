@@ -49,8 +49,10 @@ def main():
              "reverb": ["size", "decay", "damp", "predelay", "width", "mod", "lowcut"],
              "chorus": ["rate", "depth", "delay", "feedback", "width", "tone", "hpf"]}
     ret = 127   # RETURN: 100% (the last knob of each effect page)
+    freeze = 127   # reverb DECAY's top stop is FREEZE (fx/FxReverb.h): an upstream preset's longest decay stops one step below it (11.6 s) and fades
     def row(kind, obj):
         r = [int(obj[k]) for k in order[kind]] + [ret]
+        if kind == "reverb": r[1] = min(r[1], freeze - 1)
         assert len(r) == 8 and all(0 <= v <= 127 for v in r), (kind, obj)
         return r
     outdir = arg("--out", f"{ROOT}/content/candidates") if more else f"{ROOT}/content/presets"
