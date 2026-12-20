@@ -51,6 +51,7 @@ void Instrument::init(double sampleRate, Project& pj, Transport& tp, const Sampl
     leanPool_.init(cap::kVoices);   // the voices every synth lane draws from (DTCM on the board)
     if (!lanes_) lanes_ = new EngineLanes;
     lanes_->init((float)sampleRate, &leanPool_, tables_, &lib, audio::hostArenaBytes());
+    lean::c3::warm();   // CATHODE's shared tables, here and not on the first note (lean::Part's prepare did this before the C3 host)
 #endif
     for (int i = 0; i < kSounds; ++i) {
         type_[i] = kTypeUnset;
