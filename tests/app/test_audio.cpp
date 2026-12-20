@@ -291,6 +291,25 @@ static void testResolver() {
     ok(res.fx().send[1][0] == 127, "a lock is held to its knob's range");
     res.fxReleaseAll();
     ok(&res.fx() == &pj->fx, "all let go: the project's effects again");
+    // a setup parameter (an effect's MODEL) is never laid on: fxLockable refuses it, and no legacy lock key can reach it
+    const ParamId delayModel{unit::FxDelay, kFxModel}, reverbModel{unit::FxReverb, kFxModel};
+    ok(paramIsSetup(delayModel) && paramIsSetup(reverbModel), "(both MODELs are setup)");
+    ok(!audio::Resolver::fxLockable(delayModel) && !audio::Resolver::fxLockable(reverbModel), "an overlay refuses DELAY.MODEL and REVERB.MODEL");
+    ok(audio::Resolver::fxLockable(ParamId{unit::FxReverb, (uint8_t)kFxCharacter}), "REVERB.CHARACTER may be laid on");
+    int setupKeyed = 0;
+    for (const ParamRow& r : kParamRows) {
+        if (!paramIsSetup(r.id)) continue;
+        const int k = paramKey(r);
+        if (k >= 0 && fxLockableParam(lockPage((uint8_t)k), lockParam((uint8_t)k))) ++setupKeyed;
+        if (k >= 0) {   // a key that exists is dropped by fx()
+            const Lock m{(uint8_t)k, 0, 1};
+            const FxSettings before = res.fx();
+            res.fxLock(0, 0, &m, 1, 42);
+            ok(memcmp(&res.fx(), &before, sizeof(before)) == 0, std::string("a lock on ") + r.name + " is dropped");
+            res.fxReleaseAll();
+        }
+    }
+    ok(setupKeyed == 0, "no setup parameter has a lock key the effects overlay takes");
     int rows = 0, matched = 0;   // every Cathode and SoundGlobal row has the place its lock key names
     for (const ParamRow& r : kParamRows)
         if (r.id.unit == unit::Cathode || r.id.unit == unit::SoundGlobal) { ++rows; matched += audio::Resolver::slotOf(r.id) == lockKey(r.page, r.slot); }
