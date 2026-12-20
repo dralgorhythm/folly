@@ -186,6 +186,7 @@ static void testFollow() {
     // A minor, tonic A3; the chord moves i -> VI (F major). Each lane follows its own way.
     const int minor = scaleIndex("MINOR");
     ok(followNote(Follow::Free, 7, 57, minor, 5, kTriad) == 64, "FREE ignores the chord");
+    ok(followNote(Follow::Auto, 7, 57, minor, 5, kTriad) == 64 && stray(60, Follow::Auto, 9, minor, 0, 1) == 60, "an unresolved AUTO plays as FREE");
     ok(followNote(Follow::Key, 2, 57, minor, 0, kTriad) == 60 && followNote(Follow::Key, 2, 57, minor, 5, kTriad) == 60,
        "KEY stays on its degree whatever the chord");
     ok(followNote(Follow::Chord, 0, 57, minor, 0, kTriad) == 57 && followNote(Follow::Chord, 0, 57, minor, 5, kTriad) == 65,

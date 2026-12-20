@@ -415,6 +415,8 @@ void makeGround(Ground& g) {
         w.grid = QG_16;
         memset(w.knobs, 64, sizeof(w.knobs));   // the middle of 0..127
     }
+    g.prog.length = 1;   // a drone on I (the rest of the harmony is 0: FREE lanes, bar-line advance, no WANDER)
+    g.prog.rate = 1;
 }
 
 void makeSound(Sound& s, UnitId engine, ParamsOf paramsOf) {
@@ -479,7 +481,25 @@ void sanitize(Ground& g) {
         clampTo(h.arp.rate, 0, kArpRateCount - 1);
         clampTo(h.arp.oct, lim::kArpOct.lo, lim::kArpOct.hi);
         clampTo(h.arp.gate, lim::kArpGate.lo, lim::kArpGate.hi);
+        if (h.pitch >= kFollows) h.pitch = (uint8_t)Follow::Free;
+        clampTo(h.base, lim::kBase.lo, lim::kBase.hi);
+        clampTo(h.range, lim::kRange.lo, lim::kRange.hi);
+        clampTo(h.stray, lim::kStray.lo, lim::kStray.hi);
+        clampTo(h.reach, lim::kReach.lo, lim::kReach.hi);
     }
+    Progression& p = g.prog;
+    for (ChordSlot& c : p.slots) {
+        clampTo(c.degree, lim::kChordDegree.lo, lim::kChordDegree.hi);
+        c.pad = 0;
+    }
+    clampTo(p.length, 1, cap::kChordSlots);
+    clampTo(p.rate, lim::kChordRate.lo, lim::kChordRate.hi);
+    clampTo(p.wander, lim::kWander.lo, lim::kWander.hi);
+    if (p.advance >= kAdvances) p.advance = ADV_BAR;
+    clampTo(p.world, 0, cap::kWorldSlots - 1);
+    clampTo(p.channel, 0, cap::kWorldChannels - 1);
+    clampTo(p.turnaround, 0, 1);
+    p.pad = 0;
     for (int i = 0; i < cap::kLanes; ++i) {   // two lanes following each other hear nothing (longer rings are the sequencer's to break)
         LaneHead& h = g.lanes[i];
         if (h.source == SRC_FOLLOW && g.lanes[h.follow].source == SRC_FOLLOW && g.lanes[h.follow].follow == i) h.source = SRC_STEPS;
