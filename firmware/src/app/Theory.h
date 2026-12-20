@@ -164,6 +164,14 @@ inline int degreeNote(int tonic, int scale, int degree) {
     return tonic + 12 * floorDiv(degree, n) + (n == 12 ? s : kScales[scale].deg[s]);
 }
 
+// The parallel scale on the same tonic, for a borrowed chord (modal mixture): a scale with a major third borrows from MINOR, one with a
+// minor third from MAJOR. A scale with no clear parallel (OFF, the pentatonics, BLUES) is its own, so borrowing changes nothing.
+constexpr int kScaleMajor = 1, kScaleMinor = 2;   // kScales rows (stored by index: they never move)
+inline int parallelScale(int scale) {
+    if (scale <= 0 || scale >= kScaleCount || kScales[scale].count != kScales[kScaleMajor].count) return scale;
+    return scaleHas(scale, 4) ? kScaleMinor : kScaleMajor;
+}
+
 // The chord tones of a stack of thirds: 3 notes is a triad, 4 a seventh, 5 a ninth.
 constexpr int kTriad = 3, kSeventh = 4, kNinth = 5;
 

@@ -52,6 +52,8 @@ double delayMs(int mode, int timeValue, int bpm);
 struct FxSettings {
     int16_t delay[kFxValues], reverb[kFxValues], chorus[kFxParams], comp[kFxParams];
     int16_t amp[kFxParts][kFxParams];
+    // The sends as FxSection reads them (0..127). In a project only the chorus column is stored (FxSend's last live one): DELAY and REVERB
+    // are each sound's COLOUR (app::sendOf), and the resolver fills them in for the section (audio/Resolver.h fx()).
     int16_t send[kFxParts][kSends];
 };
 void defaultFx(FxSettings& fx);

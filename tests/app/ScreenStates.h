@@ -171,7 +171,7 @@ inline const ScreenStateList& screenStates() {
              for (int i = 0; i < r.ui->browseCount(); ++i) if (r.ui->browseItem(i) == 12) row = i;
              while (r.ui->browseIdx() < row) r.key(Key::Down);
              r.key(Key::Ok);
-             r.pj->fx.send[r.ui->part()][0] = 40; r.pj->fx.amp[r.ui->part()][0] = 2;
+             setSend(*r.pj, r.ui->part(), 0, 40); r.pj->fx.amp[r.ui->part()][0] = 2;
              r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SFLT : PG_FLT1);
              r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift);
              for (int i = 0; i < 6; ++i) r.shiftKey(Key::Right);

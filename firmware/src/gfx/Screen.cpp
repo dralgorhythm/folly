@@ -1494,7 +1494,7 @@ static void drawFx(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc
                 no.num(p + 1);
                 cv.text(F::kDisplay700_16, gx + 28, y + 5, no.c_str(), kPartHex[p]);
                 for (int s = 0; s < kSendsUsed; ++s) {
-                    const int x = gx + 70 + s * 276, val = pj.fx.send[p][s];
+                    const int x = gx + 70 + s * 276, val = app::sendOf(pj, p, s);
                     Text t;
                     t.add(kSendName[s]).ch(' ').num(jr(val / 127.0 * 100)).ch('%');
                     cv.text(F::kMono400_16, x, y + 5, t.c_str(), p == part ? kInk : kDim, Align::Left, 0, 120);
@@ -1588,7 +1588,7 @@ static void drawSave(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     bool any = false;
     static const char* const kSendName[3] = {"DELAY", "REVERB", "CHORUS"};
     for (int e = 0; e < 3; ++e)
-        if (pj.fx.send[part][e] > 0) { c.ch(' ').add(kSendName[e]); any = true; }
+        if (app::sendOf(pj, part, e) > 0) { c.ch(' ').add(kSendName[e]); any = true; }
     if (pj.fx.amp[part][0] != 0) { c.add(" AMP"); any = true; }
     if (!any) c.add(" NONE");
     cv.text(F::kMono400_20, gx + 36, gy + 112, a.c_str(), kInk, Align::Left, 0, gw - 72);

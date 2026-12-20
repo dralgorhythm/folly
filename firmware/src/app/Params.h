@@ -132,9 +132,20 @@ bool applyPresetIndex(int16_t pages[kSynthPages][kParamsPerPage], int id);
 void migratePages(int16_t pages[kSynthPages][kParamsPerPage]);   // a file's pages in today's layout (a retired knob's value moves to the knob that took it over)
 // A preset's effects: how much of its part goes to the delay, reverb and chorus (the sends), its amp, and the character of the shared effects it
 // was made with. Loading a preset sets the part's sends and amp completely; a shared effect takes the preset's settings only if no OTHER part
-// sends to it (the project's delay time or reverb decay is not overwritten while another part uses it).
+// sends to it (`othersSend`: a bit per effect, 0 delay, 1 reverb, 2 chorus; app::sendsInUse), so the project's delay time or reverb decay is
+// not overwritten while another part uses it. The amp and the shared effects go into fx; the sends (0..127) into sends[kSends], for the caller
+// to put where they live (a project: app::setSend, DELAY and REVERB are the sound's COLOUR; a preview: the section's own send rows).
 // (Generated from the upstream preset's own effects chain: content/out/FX_MAPPING.md.)
-bool applyPresetFx(FxSettings& fx, int part, int id);
+bool applyPresetFx(FxSettings& fx, int part, int id, int16_t sends[kSends], uint8_t othersSend);
+// The same on settings the section reads as they are (a preview of the resolved effects, a bench's): the sends into fx.send[part], and the
+// other parts' send rows say who else sends.
+inline bool applyPresetFx(FxSettings& fx, int part, int id) {
+    if (part < 0 || part >= kFxParts) return false;
+    uint8_t others = 0;
+    for (int q = 0; q < kFxParts; ++q)
+        if (q != part) for (int e = 0; e < kSendsUsed; ++e) if (fx.send[q][e] > 0) others |= (uint8_t)(1u << e);
+    return applyPresetFx(fx, part, id, fx.send[part], others);
+}
 
 // The library's storage, behind the card (board/Card.cpp) or a folder (the host tests). presetsOpen reads the index, or the files when the index no
 // longer matches the folder, and writes a new index.

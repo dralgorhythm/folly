@@ -27,7 +27,7 @@ float fxCostOf(const Project& pj);
 // Returns the voices it ends with. Used when a preset is loaded: its recommended voices plus its effects can ask for more than the CPU has.
 int fitVoicesToBudget(Project& pj, int part);
 // The shared effects some effects settings use (cost::FxBit mask): any part's send to the delay, reverb, chorus, or the compressor on.
-uint8_t fxMaskOf(const FxSettings& fx, uint32_t idleParts = 0);   // (`idleParts`: a bit per part whose sends do not count)
+uint8_t fxMaskOf(const Project& pj, uint32_t idleParts = 0);   // (`idleParts`: a bit per part whose sends do not count)
 float partCost(const Project& pj, int part);
 float voiceTotal(const Project& pj);        // in voice units, as set (before any degrade); a part no lane plays adds nothing
 
