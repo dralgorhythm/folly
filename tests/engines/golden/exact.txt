@@ -58,6 +58,27 @@ engine.DRUM TUNE A.lo 722b0e70378d4c3b
 engine.DRUM TUNE B.hi 902d7b80cd2fa942
 engine.DRUM TUNE B.lo c061f54fc0076b9c
 engine.DRUM default a40c387b6d6dc827
+engine.FM ATTACK.hi 5886c9753f86f1f1
+engine.FM CHORD.hi 9caf83992cef1af3
+engine.FM DECAY.hi 36804f01d9016e72
+engine.FM DECAY.lo 6c9fe72d06f04029
+engine.FM FEEDBACK.hi 6d43d25de216f872
+engine.FM FINE.hi 1a4f63357499a20c
+engine.FM FINE.lo a307163befae363f
+engine.FM IDX DECAY.hi fb904d26dc5ea85e
+engine.FM IDX DECAY.lo 209294c0ee768419
+engine.FM INDEX.hi 119f9861d48d81cf
+engine.FM INDEX.lo 4f8aa043c573150f
+engine.FM RATIO.hi 95f3d1b9c0358d53
+engine.FM RATIO.lo a307163befae363f
+engine.FM RELEASE.hi 3c8cf1d73dd26fe5
+engine.FM RELEASE.lo 3c8cf1d73dd26fe5
+engine.FM SUSTAIN.hi 3c8cf1d73dd26fe5
+engine.FM TUNE.hi 80b66b8613308a5e
+engine.FM TUNE.lo d7ceb447bac327cb
+engine.FM VEL IDX.hi 2bba7100b8c76fc4
+engine.FM VEL IDX.lo 7f3d62731de12418
+engine.FM default 3c8cf1d73dd26fe5
 engine.METAL HI DECAY.hi 57b389a586981248
 engine.METAL HI DECAY.lo 07f5d0902050208d
 engine.METAL HI FREQ.hi 8c9827f3cd62ec7b
@@ -86,3 +107,27 @@ engine.METAL TUNE.hi 0d3adb1864a2f6fd
 engine.METAL TUNE.lo a8c5706fb775c4fe
 engine.METAL WAVE.hi deecb7d643ecfdde
 engine.METAL default 0c7c9f6a879622de
+engine.MODAL BEND TIME.hi 4b139a9529932cbb
+engine.MODAL BEND TIME.lo 4b139a9529932cbb
+engine.MODAL BEND.hi f3d504cd959586f4
+engine.MODAL BEND.lo e5d512192f661de1
+engine.MODAL BURST.hi 5ffa4996ace49f7b
+engine.MODAL BURST.lo e961b6d3ea1ec3ba
+engine.MODAL DAMP.hi ba059d4fd3d4b551
+engine.MODAL DAMP.lo 2fe42d0d51a3ad1b
+engine.MODAL DECAY.hi 70195b1694c8bd32
+engine.MODAL DECAY.lo 672c067d3d57cd0b
+engine.MODAL HARDNESS.hi b23026eabd908f2c
+engine.MODAL HARDNESS.lo 61f153cacf21931d
+engine.MODAL MATERIAL.hi 28376dd73bed6db3
+engine.MODAL NOISE.hi 0db288f08687a22c
+engine.MODAL NOISE.lo 2aea2ae3a9814183
+engine.MODAL POSITION.hi 4e3c76cca0bc9162
+engine.MODAL POSITION.lo ecc637d03480322f
+engine.MODAL STRETCH.hi 953a452f289551ff
+engine.MODAL STRETCH.lo 3fbd88e65f2bbb49
+engine.MODAL TUNE.hi 79e5bf27424ab433
+engine.MODAL TUNE.lo c87bf5b01439fa38
+engine.MODAL VEL HARD.hi 8893280b6ba10cc4
+engine.MODAL VEL HARD.lo c90fa270552bf64b
+engine.MODAL default 4b139a9529932cbb

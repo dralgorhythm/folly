@@ -5,7 +5,7 @@
   - enums that files and scripts store by value (app::Key, core::InputKind, core::Origin, core::ProbeKind, core::Why): main's list is a prefix
   - tests/core/ids/*.ids, one `<key> <name>` line per id: main's lines are a prefix; keys unique
 Run from anywhere: check_ids.py <repo root>. `--self-test` runs the rules on built-in cases.
-Main is origin/main; on CI (GITHUB_ACTIONS) it is fetched if missing, and a missing main fails. Locally it is skipped."""
+"Main" is the base branch (base_branch(): the PR's base, so v10 PRs are held to v10); on CI (GITHUB_ACTIONS) it is fetched, and a missing base fails. Locally origin/main is used if present, else the check is skipped."""
 import os, re, subprocess, sys
 
 UNITS = "firmware/src/core/Id.h"
@@ -74,16 +74,24 @@ def check_prefix(old, new, what):
     return errs
 
 
+def base_branch():
+    """The branch the lists are held to: a PR's base (main, or the v10 cutover branch), else the pushed branch, else main.
+    v10 is held to v10, not main: main gains ids between the daily main-into-v10 merges, and a v10 PR can't carry them."""
+    return os.environ.get("GITHUB_BASE_REF") or os.environ.get("GITHUB_REF_NAME") or "main"
+
+
 def git_main(root):
+    branch = base_branch()
     def ok(ref):
         return subprocess.run(["git", "-C", root, "rev-parse", "--verify", "-q", ref + "^{commit}"],
                               capture_output=True).returncode == 0
-    if ok("origin/main"):
-        return "origin/main"
     if os.environ.get("GITHUB_ACTIONS"):
-        subprocess.run(["git", "-C", root, "fetch", "-q", "--no-tags", "--depth=1", "origin", "main"], capture_output=True)
+        subprocess.run(["git", "-C", root, "fetch", "-q", "--no-tags", "--depth=1", "origin", branch], capture_output=True)
         if ok("FETCH_HEAD"):
             return "FETCH_HEAD"
+        return None
+    if ok(f"origin/{branch}"):
+        return f"origin/{branch}"
     return None
 
 

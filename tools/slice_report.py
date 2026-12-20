@@ -63,6 +63,11 @@ def host(build="tests/build"):
     rc, screens = sh(os.path.join(build, "screen_budget_test"))
     out.append(("Screen budgets (tiles per frame while playing, docs/LEDGER.md Screens):\n" if rc == 0 else
                 "Screen budgets: OVER BUDGET\n") + block(screens))
+    # SDRAM is not a link-time region: what the world backdrops take when the shelf is full (V01, tests/board/test_backdrop.cpp)
+    bdt = os.path.join(build, "backdrop_test")
+    bd = sh(bdt)[1] if os.path.exists(bdt) else ""
+    line = next((l for l in bd.splitlines() if l.startswith("sdram backdrops:")), "sdram backdrops: not measured (backdrop_test missing)")
+    out.append("SDRAM: " + line[len("sdram "):])
     # The demo play-through (D00 #175, later the demo project): each test that checks a feel test prints "feel <n> pass|fail".
     feel = {}
     for t in DEMO_TESTS:
