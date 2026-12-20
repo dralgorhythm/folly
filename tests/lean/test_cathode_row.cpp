@@ -2,11 +2,14 @@
 //  1. One lane's notes through the row, in 16-sample segments with the lane clock, sound bit for bit as the part's (LFO on, so the lane
 //     state's clock is exercised, a knob turned mid-note, a release).
 //  2. Segments of any length (1..16, at event offsets) keep the sound: the control blocks fall elsewhere, so it is close, not exact.
-//  3. The row meets the caps, its table is the registry's, its cost and tail come from its values.
+//  3. A shed (the governor's cost::Action rungs) gives exactly the Params and the cost makePatch gives a degraded part.
+//  4. The row meets the caps, its table is the registry's, its cost and tail come from its values.
 #include <math.h>
+#include <new>
 #include <stdio.h>
 #include <string.h>
 
+#include "app/CostBridge.h"
 #include "app/Model.h"
 #include "audio/HostRows.h"
 #include "audio/PatchMap.h"
@@ -154,10 +157,60 @@ static void descriptor() {
     CHECK(kDesc.tail(row.patch) > 0.0f && kDesc.tail(row.patch) < 10.0f);
 }
 
+// The row's Params, compiled and shed, against makePatch(degraded) + makeParams, byte for byte.
+static bool shedMatches(const Sound& s, uint16_t mask, float* rowCost, float* refCost) {
+    Row row;
+    row.compile(s);
+    kDesc.shed(row.patch, mask);
+    static app::Sound so;
+    memset(&so, 0, sizeof so);
+    memcpy(so.params, s.v, sizeof s.v);
+    audio::Patch ap;
+    audio::makePatch(so, nullptr, 0, mask, ap);
+    alignas(16) unsigned char buf[sizeof(lean::Params)];
+    memset(buf, 0, sizeof buf);
+    lean::Params* ref = new (buf) lean::Params();
+    lean::makeParams(ap, tables, *ref);
+    *rowCost = kDesc.cost(row.patch);
+    *refCost = cost::voiceCost(app::descOfPages(ap.p), app::kFwCost);
+    return memcmp(row.patch, buf, sizeof buf) == 0;   // Params leads the row's patch
+}
+
+static void shedRungs() {
+    Sound a, b;
+    baseSound(a);
+    auto set = [](Sound& s, int page, int knob, int v) { s.v[page * 8 + knob] = (int16_t)v; };
+    // everything a rung takes: a detuned, wide stack, drive, sync, the converter, a heavy filter 1 and an active filter 2
+    set(a, app::PG_SUB, 4, 4); set(a, app::PG_SUB, 5, 40); set(a, app::PG_SUB, 7, 90);
+    set(a, app::PG_FLT1, 3, 50); set(a, app::PG_OSC2, 6, 80); set(a, app::PG_OSC2, 7, 60);
+    set(a, app::PG_GRIT, 0, 8); set(a, app::PG_GRIT, 1, 40);
+    set(a, app::PG_FLT1, 0, 4); set(a, app::PG_FLT2, 5, 1); set(a, app::PG_FLT2, 0, 1);
+    a.make();
+    b = a;   // the heavy model on filter 2 instead
+    set(b, app::PG_FLT1, 0, 0); set(b, app::PG_FLT2, 0, 5);
+    b.make();
+    const Sound* sounds[] = {&a, &b};
+    for (const Sound* s : sounds) {
+        float full = 0, r = 0;
+        CHECK(shedMatches(*s, 0, &full, &r) && full == r);
+        for (int act = 0; act <= (int)cost::Action::F2Off; ++act) {
+            float rc = 0, fc = 0;
+            const bool same = shedMatches(*s, (uint16_t)(1u << act), &rc, &fc);
+            if (!same || rc != fc) printf("FAIL shed rung %d: params %s, cost %.3f vs %.3f\n", act, same ? "same" : "differ", rc, fc);
+            CHECK(same && rc == fc);
+            // (one rung alone can cost more: sync off lets osc 1's stack sound again; the ladder never takes such a step on its own)
+        }
+        float rc = 0, fc = 0;
+        CHECK(shedMatches(*s, 0x1FF, &rc, &fc) && rc == fc && rc < full);
+        printf("cathode row: shed from %.2f u to %.2f u with every rung\n", full, rc);
+    }
+}
+
 int main() {
     tables.build();
     exactInSixteens();
     anySegments();
+    shedRungs();
     descriptor();
     printf("%d checks, %d failed\n", checks, failed);
     return failed ? 1 : 0;

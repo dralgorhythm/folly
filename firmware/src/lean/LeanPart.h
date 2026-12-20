@@ -62,6 +62,7 @@ struct Params {
 };
 
 void makeParams(const audio::Patch& p, const audio::SharedTables& tables, Params& out);
+uint8_t modelOfFilter(int costFilter);   // the Model makeParams gives a cost::Filter (audio::Patch::f1/f2)
 
 // The voices the synth parts share: audio/VoicePool.h, with the C3 engine lanes as its other clients from the cutover.
 using VoicePool = audio::VoicePool;

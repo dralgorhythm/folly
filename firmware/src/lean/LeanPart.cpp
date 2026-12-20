@@ -45,6 +45,20 @@ inline float pitchSemis(float m) { m = fclamp(m, -1.0f, 1.0f); return 2.0f * m +
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // Patch -> physical units. The same reading of the knobs as audio/PatchMap.cpp (docs/PATCH_MAP.md).
+// The lean voice's filter for a cost::Filter value (LowPass 0, BandPass 1, HighPass 2, Notch 3, Ladder24 6, Acid 10, SovietLp 11, ClassicLp24 14)
+uint8_t modelOfFilter(int f) {
+    switch (f) {
+        case 1: return (uint8_t)M_BP;
+        case 2: return (uint8_t)M_HP;
+        case 3: return (uint8_t)M_NOTCH;
+        case 6: case 7: return (uint8_t)M_LADDER;
+        case 10: return (uint8_t)M_ACID;
+        case 11: case 12: case 13: return (uint8_t)M_SOVIET;
+        case 14: case 15: case 16: case 17: return (uint8_t)M_CLASSIC;
+        default: return (uint8_t)M_LP;
+    }
+}
+
 void makeParams(const audio::Patch& P, const audio::SharedTables& tables, Params& o) {
     const auto& p = P.p;
     o.tab = false;
@@ -78,18 +92,7 @@ void makeParams(const audio::Patch& P, const audio::SharedTables& tables, Params
     o.subLevel = u01(p[PG_SUB][0]);
     o.subOct = p[PG_SUB][1];
     o.noise = u01(p[PG_SUB][2]);
-    auto modelOf = [](int f) {   // cost::Filter values: LowPass 0, BandPass 1, HighPass 2, Notch 3, Ladder24 6, Acid 10, SovietLp 11, ClassicLp24 14
-        switch (f) {
-            case 1: return (uint8_t)M_BP;
-            case 2: return (uint8_t)M_HP;
-            case 3: return (uint8_t)M_NOTCH;
-            case 6: case 7: return (uint8_t)M_LADDER;
-            case 10: return (uint8_t)M_ACID;
-            case 11: case 12: case 13: return (uint8_t)M_SOVIET;
-            case 14: case 15: case 16: case 17: return (uint8_t)M_CLASSIC;
-            default: return (uint8_t)M_LP;
-        }
-    };
+    const auto modelOf = modelOfFilter;
     o.model = modelOf(P.f1);
     o.f2on = p[PG_FLT2][5] != 0;
     o.f2route = p[PG_FLT2][4] ? 1 : 0;
