@@ -41,6 +41,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
    public:
     // Allocates the engines and the tables (SDRAM on the board): before the audio starts.
     void init(double sampleRate, app::Project& pj, app::Transport& tp, const app::SampleLib& lib);
+    ~Instrument() override;   // what init allocated (the board never destroys it; the host tests make hundreds)
     // The share of the last block's budget that rendering took (0..1+); the board passes the cycle counter's reading.
     void setLoadSource(float (*fn)()) { loadFn_ = fn; }
     void setClockMs(uint32_t (*fn)()) { msFn_ = fn; }
