@@ -2,7 +2,7 @@
 // It sends notes to the engine and nothing else: the page's keys are lit through `lights`, and the preset it plays on is asked of `target`.
 import { sleep } from "./app-dom.js";
 
-const REG = { BASS: 36, LEAD: 60, PAD: 48, PLUCK: 55, STAB: 52, POLY: 52, KEYS: 52, FX: 48, SEQ: 43, TEXTURE: 48, BELL: 60, ALL: 48 };
+const REG = { KICK: 36, SNARE: 48, HAT: 60, RIDE: 60, PERC: 48, TOM: 43, BASS: 36, CHORD: 52, LEAD: 60, PAD: 48, ALL: 48 };   // by role (app/Roles.h)
 
 // engine: {send}   audio: {started, start()}   toast(msg, ms)
 // target: {category(), id()} of the selected preset   lights: {on(n), off(n), clear()} for the piano on the page
