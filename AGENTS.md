@@ -52,9 +52,10 @@ ideas in the browser (seconds), then confirm on ARM.
    numbers: `--print-memory-usage` (printed by CI's ARM job). State the delta in the PR when
    a change moves any region.
 6. **No direct pushes to `main`.** Branch → PR → review + test → squash merge, and merge only
-   with `tools/merge_pr.py N`: it refuses unless the PR's base is `main`'s head and its checks
-   are green (CI skips tiers, so an untested combination must not land). Branch protection
-   can't be enforced on this plan; it's a rule we keep.
+   with `tools/merge_pr.py N`: it merges on the PR's own green with no rebase (it refuses a red
+   check, a conflict, or a red `main`). `main` runs the full set once per batch and a red `main`
+   reverts the PR that broke it (`tools/main_red.py`). Branch protection can't be enforced on
+   this plan; it's a rule we keep.
 
 ## The redesign (in flight from 2026-12-19)
 

@@ -1,74 +1,57 @@
 #!/usr/bin/env python3
-"""Squash-merge a PR only when CI tested what lands: every check on its head is green, and either its base is main's head
-or nothing main gained since touches a tier the PR touches.
+"""Squash-merge a PR on its own green: no rebase onto a moved main, no rerun.
 
-    tools/merge_pr.py 123        (run in a clone of the repo: it fetches main and the PR's head)
+    tools/merge_pr.py 123          merge #123 when every check on its head is green and main is not red
+    tools/merge_pr.py 123 --fix    the same while main is red (the PR fixes it)
 
-CI skips tiers by path and input hash, and push-to-main runs T0 + T1 only, so a PR tested against an old main could
-land a combination nobody built. A stale base is accepted only per tier (tools/ci_changes.py): for each of host (every
-non-docs file, one tier because a header on main and a .cpp in the PR can move any golden), ARM, WASM and browser, main's
-new commits and the PR must not both change that tier's inputs, and main's own CI must be green on its head. So a
-docs-only merge never forces a rebase, while two C++ PRs stay serial. Otherwise: rebase onto main, push, rerun, merge.
+The PR gate is a smoke check (ci.yml: T0-T3, about 5 minutes). It tested the PR against main as it was at the PR's last push;
+if main moved since, the PR still merges unless GitHub reports a conflict. Main then runs every tier whose inputs have not passed
+yet, once per batch of merges, and a red main reverts the PR that broke it (tools/main_red.py). So the only refusals are: a check
+not green, a conflict, or main red with nothing landed since the red run (an auto-revert counts as something landed).
 Needs `gh` signed in.
 """
-import json, subprocess, sys, types
+import json, subprocess, sys
 
 REPO = "dralgorhythm/drumboy-nemesis"
+GREEN = ("success", "skipped", "neutral")
 
 
 def api(*args):
     return json.loads(subprocess.run(["gh", "api", *args], check=True, capture_output=True, text=True).stdout or "{}")
 
 
-def green(sha):
-    runs = api(f"repos/{REPO}/commits/{sha}/check-runs?per_page=100")["check_runs"]
-    return bool(runs) and all(c["status"] == "completed" and c["conclusion"] in ("success", "skipped", "neutral") for c in runs)
-
-
-def main_tiers(main_head):
-    """tools/ci_changes.py as main has it at main_head, not this checkout's copy: a stale clone must not judge with stale tiers."""
-    src = subprocess.run(["git", "show", f"{main_head}:tools/ci_changes.py"], capture_output=True, text=True, check=True).stdout
-    mod = types.ModuleType("ci_changes")
-    exec(compile(src, "ci_changes.py (main)", "exec"), mod.__dict__)
-    return mod
-
-
-def stale_base_clash(n, head, main_head, base="main"):
-    """Why a stale base can't merge as is (a tier both sides change, or main not green), or None."""
-    subprocess.run(["git", "fetch", "-q", "origin", base, f"pull/{n}/head"], check=True)
-    ci_changes = main_tiers(main_head)
-    if not hasattr(ci_changes, "tier_hashes"):
-        return "main's tools/ci_changes.py has no per-tier rule yet"
-    fork = subprocess.run(["git", "merge-base", head, main_head], capture_output=True, text=True, check=True).stdout.strip()
-    at = {r: ci_changes.tier_hashes(r) for r in (fork, head, main_head)}
-    both = [t for t in at[fork] if at[fork][t] != at[head][t] and at[fork][t] != at[main_head][t]]
-    if both:
-        return f"main's new commits and the PR both change the {', '.join(both)} tier(s)"
-    if not green(main_head):
-        return f"main's CI is not green on {main_head[:7]}"
+def main_red(main_head):
+    """The red run's URL when main's last finished CI run (not a PR's) failed on main's current head, else None."""
+    runs = api(f"repos/{REPO}/actions/workflows/ci.yml/runs?branch=main&status=completed&per_page=20")["workflow_runs"]
+    for r in runs:
+        if r["event"] == "pull_request" or r["conclusion"] == "cancelled":
+            continue
+        return r["html_url"] if r["conclusion"] == "failure" and r["head_sha"] == main_head else None
     return None
 
 
 def main(argv):
-    if len(argv) != 1:
+    args = [a for a in argv if a != "--fix"]
+    if len(args) != 1:
         sys.exit(__doc__)
-    n = argv[0]
+    n, fix = args[0], "--fix" in argv
     pr = api(f"repos/{REPO}/pulls/{n}")
+    if pr["state"] != "open":
+        sys.exit(f"#{n} is {pr['state']}")
     head, base = pr["head"]["sha"], pr["base"]["ref"]
-    main_head = api(f"repos/{REPO}/git/ref/heads/{base}")["object"]["sha"]
-    behind = api(f"repos/{REPO}/compare/{main_head}...{head}")["behind_by"]
-    if behind:
-        clash = stale_base_clash(n, head, main_head, base)
-        if clash:
-            sys.exit(f"#{n} is {behind} commit(s) behind {base} ({main_head[:7]}) and {clash}: rebase onto {base}, push, "
-                     "and merge after CI reruns")
-        print(f"#{n} is {behind} commit(s) behind {base}, but no tier is changed by both: merging without a rebase")
+    if pr.get("mergeable") is False:
+        sys.exit(f"#{n} conflicts with {base}: merge {base} into the branch, push, and merge after its CI is green")
     checks = api(f"repos/{REPO}/commits/{head}/check-runs?per_page=100")["check_runs"]
-    bad = [c["name"] for c in checks if c["status"] != "completed" or c["conclusion"] not in ("success", "skipped", "neutral")]
+    bad = [c["name"] for c in checks if c["status"] != "completed" or c["conclusion"] not in GREEN]
     if not checks or bad:
         sys.exit(f"#{n}: checks not green on {head[:7]}: {', '.join(bad) or 'none ran'}")
+    main_head = api(f"repos/{REPO}/git/ref/heads/{base}")["object"]["sha"]
+    red = main_red(main_head) if base == "main" else None
+    if red and not fix:
+        sys.exit(f"main is red at {main_head[:7]} ({red}) and nothing has landed since: wait for the revert or a fix "
+                 "(a PR that fixes it merges with --fix)")
     api("-X", "PUT", f"repos/{REPO}/pulls/{n}/merge", "-f", "merge_method=squash", "-f", f"sha={head}")
-    print(f"#{n} squash-merged at base {main_head[:7]}")
+    print(f"#{n} squash-merged onto {base} {main_head[:7]}")
 
 
 if __name__ == "__main__":
