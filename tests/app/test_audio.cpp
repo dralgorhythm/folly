@@ -302,6 +302,26 @@ static void testResolver() {
     ok(res.fx().send[1][0] == 127, "a lock is held to its knob's range");
     res.fxReleaseAll();
     ok(plain(), "all let go: the project's effects again");
+    {   // a shared effect (X10b): DUCK DEPTH by its kFxLocks key; two lanes on it at once: the higher lane wins whatever the order, and when it
+        // lets go the lower lane's lock is back, then the knob
+        const uint8_t depth = (uint8_t)fxLockKey(FX_COMP, kFxDuckDepth);
+        const Lock lo{depth, 0, 10}, hi{depth, 0, 100};
+        ok(rtFxLock(depth), "(DUCK DEPTH has a run-time effect key)");
+        for (int order = 0; order < 2; ++order) {
+            if (order == 0) { res.fxLock(2, 0, &lo, 1, 21); res.fxLock(6, 5, &hi, 1, 22); }
+            else { res.fxLock(6, 5, &hi, 1, 22); res.fxLock(2, 0, &lo, 1, 21); }
+            ok(res.fx().comp[kFxDuckDepth] == 100, order == 0 ? "lane 7 over lane 3 (set last)" : "lane 7 over lane 3 (set first)");
+            res.fxRelease(6, 22);
+            ok(res.fx().comp[kFxDuckDepth] == 10, "lane 7 lets go: lane 3's lock is back");
+            res.fxRelease(2, 21);
+            ok(res.fx().comp[kFxDuckDepth] == pj->fx.comp[kFxDuckDepth], "both let go: the knob");
+        }
+        const uint8_t drive = (uint8_t)fxLockKey(FX_AMP, 1);
+        const Lock d{drive, 0, 99};
+        res.fxLock(0, 3, &d, 1, 23);
+        ok(res.fx().amp[3][1] == 99 && res.fx().amp[0][1] == pj->fx.amp[0][1], "an amp row is the lock's own sound's");
+        res.fxReleaseAll();
+    }
     // a setup parameter (an effect's MODEL) is never laid on: fxLockable refuses it, and no legacy lock key can reach it
     const ParamId delayModel{unit::FxDelay, kFxModel}, reverbModel{unit::FxReverb, kFxModel};
     ok(paramIsSetup(delayModel) && paramIsSetup(reverbModel), "(both MODELs are setup)");
@@ -311,7 +331,7 @@ static void testResolver() {
     for (const ParamRow& r : kParamRows) {
         if (!paramIsSetup(r.id)) continue;
         const int k = paramKey(r);
-        if (k >= 0 && fxLockableParam(lockPage((uint8_t)k), lockParam((uint8_t)k))) ++setupKeyed;
+        if (k >= 0) ++setupKeyed;
         if (k >= 0) {   // a key that exists is dropped by fx()
             const Lock m{(uint8_t)k, 0, 1};
             const FxSettings before = res.fx();
@@ -2885,7 +2905,7 @@ static void testFxLocks(SampleLib* lib) {
         a.st[0].ov = 1; a.st[8].ov = 1;
         partEd(*r.pj, 0).voices = 2;
         if (lockSend) a.st[0].setLock(lockKey(PG_FXSEND, 1), 127);   // REVERB send, 0 in the part
-        if (lockAmp) a.st[0].setLock(lockKey(PG_FXAMP, 1), 127);     // amp DRIVE, 0 in the part
+        if (lockAmp) a.st[0].setLock((uint8_t)fxLockKey(FX_AMP, 1), 127);   // amp DRIVE, 0 in the part
         setSend(*r.pj, 0, 1, 0);
         r.tp.playing = 1; r.tp.playGen = 1;
     };

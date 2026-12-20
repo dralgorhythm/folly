@@ -542,6 +542,8 @@ struct SessionState {
     fx::FxSection::Cycles fx0;
     board::Input::Stats in0;
     audio::Instrument::AheadCounts ahead0;
+    bool settled = false;   // K4: the first second after PLAY is reported apart, then the worst rows restart
+    uint32_t firstWorst = 0, firstMax = 0, firstOverruns = 0;
     char tourText[768];
 };
 static SessionState* gS = nullptr;
@@ -606,18 +608,21 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
         if (now - lastSay >= 3000) { lastSay = now; app::Str<48> d; d.add(board::sessionId()).add(": SWITCH OFF, COUNT TO 5, SWITCH ON"); ui->say(d.c_str()); }
         return;
     }
-    if (now - lastSay >= 4000) {
+    const bool byHand = (gRun->load & board::LoadByHand) != 0;
+    if (now - lastSay >= 4000 && !(byHand && phase == 1)) {   // by hand: the screen is the player's once PLAY is down
         lastSay = now;
         app::Str<48> t;
         if (gRun->load & board::LoadTaps) t.add(gRun->passUs ? "TAPS 2/2: " : "TAPS 1/2: ").add("TAP A STEP KEY 20x, THEN 2 KEYS 10x");
+        else if (byHand) t.add(board::sessionId()).add(" RUN ").num(gRunIndex + 1).add("/").num(gRunCount).add(": PRESS PLAY. STOP ENDS IT");
         else t.add(board::sessionId()).add(" RUN ").num(gRunIndex + 1).add("/").num(gRunCount).add(" ").add(gRun->name);
         ui->say(t.c_str());
     }
     if (phase == 0) {   // the boot has settled: play
         if (now < 5000) return;
+        if (byHand && !transport.playing) return;   // K5: the run starts at the person's PLAY
         instrument.setAutoDegrade(gRun->governor != 0);
         instrument.effects().setReverbProbe(gRun->fx == board::FxReverbShort ? 1 : 0);
-        sessionKey(app::Key::Play);
+        if (!byHand) sessionKey(app::Key::Play);
         startAt = lastBrowse = lastTurn = lastTour = now;
         sec0 = instrument.sectionCycles();
         gS->fx0 = instrument.effects().cycles();
@@ -631,6 +636,15 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
         return;
     }
     if (phase != 1) return;
+    if (!gS->settled && now - startAt >= 1000) {   // a first note's one-off work stays out of the steady worst block and load_max
+        gS->settled = true;
+        gS->firstWorst = (uint32_t)instrument.worstBlock().total;
+        gS->firstMax = audioEngine.stats.max;
+        gS->firstOverruns = audioEngine.stats.overruns;
+        instrument.resetWorstBlock();
+        instrument.resetSequencerWorst();
+        audioEngine.stats.max = 0;
+    }
     if ((gRun->load & board::LoadBrowse) && samples->count > firstCardSample) {
         if (now - lastBrowse >= 2000) {   // a sample browse: reads from the card while the audio plays
             lastBrowse = now;
@@ -653,7 +667,7 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
         lcd.resetSplit();
         sessionKey(kTour[tour++]);
     }
-    if (now - startAt < (uint32_t)gRun->secs * 1000u) return;
+    if (now - startAt < (uint32_t)gRun->secs * 1000u && !(byHand && !transport.playing)) return;   // by hand: STOP ends the run
 
     phase = 2;
     const audio::Instrument::SectionCycles sec = instrument.sectionCycles();   // before STOP: the playing part only
@@ -663,7 +677,7 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
     char* t = new char[kText];   // SDRAM; the board restarts right after
     int n = snprintf(t, kText, "\r\n=== %s run %d/%d \"%s\" mhz=%u nvic_alone=%u scene=%s governor=%u load=%u secs=%u pass_us=%u fx=%u\r\n",
                      board::sessionId(), gRunIndex + 1, gRunCount, gRun->name, (unsigned)gRun->mhz, (unsigned)gRun->nvicAlone,
-                     gRun->scene == board::SessionScene::Stress ? "stress" : gRun->scene == board::SessionScene::Demo ? "demoset" : gRun->scene == board::SessionScene::DemoV0 ? "demov0" : "demo", (unsigned)gRun->governor, (unsigned)gRun->load, (unsigned)gRun->secs,
+                     gRun->scene == board::SessionScene::Stress ? "stress" : gRun->scene == board::SessionScene::Demo ? "demoset" : gRun->scene == board::SessionScene::DemoV0 ? "demov0" : gRun->scene == board::SessionScene::DemoFull ? "demofull" : "demo", (unsigned)gRun->governor, (unsigned)gRun->load, (unsigned)gRun->secs,
                      (unsigned)gRun->passUs, (unsigned)gRun->fx);
     n += formatDiag(t + n, kText - n, now, presentMaxUs);
     // what each part cost while it played, in the cost model's unit (a plain lean voice: cost::lean_table::kPlainCycles a sample)
@@ -694,6 +708,13 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
                   cu(fc.eff[0], f0.eff[0]), cu(fc.eff[1], f0.eff[1]), cu(fc.eff[2], f0.eff[2]), cu(fc.comp, f0.comp));
     // the block whose sections cost the most: its split (units x100 of that one block), the note starts in it, and its effects' split
     const audio::Instrument::WorstBlock& wb = instrument.worstBlock();
+    {   // K4: the first second after PLAY, apart; worst_block and load_max above are from 1 s on, overruns counts since boot
+        const uint32_t budget = audioEngine.budgetCycles();
+        const uint32_t fm = (uint32_t)((uint64_t)gS->firstMax * 1000u / budget);
+        n += snprintf(t + n, kText - n, "first_second worst_units_x100=%lu load_max=%lu.%lu%% overruns_by_then=%lu\r\n",
+                      (unsigned long)((uint64_t)gS->firstWorst * 100u / ((uint64_t)cost::lean_table::kPlainCycles * I2S_BLOCK_SIZE)),
+                      (unsigned long)(fm / 10u), (unsigned long)(fm % 10u), (unsigned long)gS->firstOverruns);
+    }
     auto cb = [&](uint64_t c) { return (unsigned long)(c * 100u / unit); };
     n += snprintf(t + n, kText - n, "worst_block units_x100 total=%lu", cb(wb.total));
     for (int p = 0; p < app::kSounds; ++p) n += snprintf(t + n, kText - n, " %s=%lu", app::kPartName[p], cb(wb.sec.part[p]));
@@ -802,6 +823,10 @@ int main() {
         sessionFx(*project, gRun->fx);
     }
     else if (gRun && gRun->scene == board::SessionScene::Demo) app::makeDemo(*project);   // the demo set (D02), as boot loads it
+    else if (gRun && gRun->scene == board::SessionScene::DemoFull) {   // K4: the set with every lane in, its heaviest moment
+        app::makeDemo(*project);
+        for (app::Sound& s : project->sounds) s.mute = 0;
+    }
     else if (gRun && gRun->scene == board::SessionScene::DemoV0) app::makeDemoV0(*project);   // DEMO V0 (the demo play-through's project)
     else if (gRun) app::makeFactoryProject(0, *project);   // DEMO, on the built-in drums: the same scene on every card
     else app::makeDemo(*project);   // L17: with no project to resume, the demo set (resume comes with the file streams)

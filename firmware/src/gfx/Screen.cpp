@@ -1370,9 +1370,8 @@ static void drawFx(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc
     const Project& pj = ui.project();
     const int view = ui.fxView(), part = ui.part();
     const int16_t* v = fxValues(pj.fx, view, part);
-    if (ui.lockOpen()) {   // a step's lock: only the part's own SENDS and AMP, held for the step
-        static const char* const kLockTabs[2] = {"AMP SIM", "SENDS"};
-        drawTabs(cv, 944, 97, kLockTabs, 2, view == FX_AMP ? 0 : 1, kLock);
+    if (ui.lockOpen()) {   // a step's lock: every view locks (X10b), held for the step
+        drawTabs(cv, 944, 97, kTabs, FX_VIEWS, view, kLock);
         Str<64> h;
         h.add("STEP ").num(ui.lockIdx() + 1).add(" LOCK" GLYPH_DOT "LANE ").num(part + 1);
         cv.text(F::kDisplay700_22, 32, 99, h.c_str(), kLock, Align::Left, 35);

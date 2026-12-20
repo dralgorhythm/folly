@@ -41,6 +41,9 @@ else()
     add_executable(world_lanes_test test_world_lanes.cpp)   # worlds driving lanes (W00): properties on the sequencer alone
     target_link_libraries(world_lanes_test PRIVATE play_core)
     add_test(NAME world_lanes COMMAND world_lanes_test)
+    add_executable(steps_test test_steps.cpp)   # the step side (X03b): pass conditions, FOLLOW, a full queue by rank
+    target_link_libraries(steps_test PRIVATE play_core)
+    add_test(NAME steps COMMAND steps_test)
     # PRINT and the hit ring (issue #169): feel test 5, timing offsets, locks, undo. Prints "feel 5 pass|fail" for the slice report
     add_executable(print_test test_print.cpp)
     target_link_libraries(print_test PRIVATE play_core)
