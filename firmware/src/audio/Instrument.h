@@ -10,6 +10,7 @@
 #include "app/Ui.h"
 #include "audio/AudioRenderer.h"
 #include "audio/PatchMap.h"
+#include "audio/Resolver.h"
 #include "audio/Sampler.h"
 #include "cost/Governor.h"
 #include "fx/FxSection.h"
@@ -115,6 +116,12 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     struct WorstBlock { SectionCycles sec; fx::FxSection::Cycles fx; uint64_t total = 0; };
     const WorstBlock& worstBlock() const { static const WorstBlock kNone; return worst_ ? *worst_ : kNone; }   // on the heap, with the counter
     void resetWorstBlock() { if (worst_) worst_->total = 0; }
+    // ---- the block clock (S12, #133): the audio interrupt stamps each block's start, the block count and the cycle counter's reading,
+    // so an input stamped with the cycle counter (board::Input, its BlockClock) can say which block it fell in and where in it.
+    // Main loop (any thread but the audio interrupt). The block whose span holds `cycles` (counted as blocks(): the first block is 1) and
+    // the sample inside it in `frame`. Before two blocks have run, or with no cycle counter, it answers the current block and frame 0.
+    uint32_t blockAt(uint32_t cycles, uint16_t* frame) const;
+    uint32_t blocks() const { return bc_.n; }   // blocks begun since init
     float cpuLoad() const { return governor_.smoothedLoad(); }
     int degradeLevel() const { return level_; }
     float peak(int ch) const { return peak_[ch]; }   // the output's peak since the last clearPeaks (the level LEDs)
@@ -198,6 +205,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void renderCathode(int from, int to);
     int heldNotes(int part) const;
     void applyVoicePatch(int part, int v, float vel01);   // brings voice v to the patch its note plays with
+    void makeLocked(int part, const app::Lock* locks, int n);   // scratch_ = the part as a note with these locks plays it
     bool push(const Req& r);
 
     app::Project* pj_ = nullptr;
@@ -247,6 +255,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     Sampler audition_;
     Patch base_[app::kSounds];       // the part's own patch (its pages, the degrade bypasses), as its unlocked voices have it
     Patch scratch_;
+    app::Part locked_;               // makeLocked's resolved part
     VoiceState voices_[app::kSounds][CathodePart::kVoices];
     uint8_t type_[app::kSounds];
     uint8_t engineVoices_[app::kSounds] = {};
@@ -281,7 +290,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     ActionMask actions_[app::kSounds] = {};
     uint8_t cap_[app::kSounds];
     // what the last block saw: most blocks nothing has changed, and a part's description and patch are not worked out again for nothing
-    app::Part seenPart_[app::kSounds];
+    Resolver res_;                   // what the parts play with: the project's parts (base) and, owned here, eff (audio/Resolver.h)
     uint8_t seenAmp_[app::kSounds];
     uint8_t seenHeld_ = 0;   // the amp slots' binding the descriptions were made with (Project::ampHeld)
     cost::PartDesc desc_[app::kSounds];
@@ -313,6 +322,10 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     WorstBlock* worst_ = nullptr;
     void noteWorst(const SectionCycles& s0, const fx::FxSection::Cycles& f0);
     volatile uint32_t stopsAsked_ = 0, stopsTaken_ = 0;
+    // the block clock: written by the audio interrupt at each block's start under `seq` (odd while it writes), read by blockAt
+    struct BlockStamp { volatile uint32_t seq = 0, n = 0, cycle = 0, period = 0, frames = 0; };
+    BlockStamp bc_;
+    void stampBlock();
     volatile float peak_[2] = {};
     float partGain_[app::kSounds] = {};
 };
