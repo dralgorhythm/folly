@@ -48,7 +48,6 @@ void Ui::settle() {
     stepMode_.fix();
     if (ps.held.on && ps.held.idx >= lane().len) ps.held.off();
     if (ps.lockOn && (ps.lockPat != tp_.pat || ps.lockIdx >= pattern().lanes[ps.lockLane].len)) ps.closeLock();
-    fxMode_.fix();
     if (ps.mode == Mode::ProjectM && projectMode_.sub() == 0) cardSlots_.ensureRead();   // the slot list draws from the card as last read
 }
 
@@ -337,11 +336,11 @@ void Ui::fixPage() {
 
 void Ui::ensurePage() {   // a sound page the lane's engine has not got: the same place's first face
     if (ps.mode != Mode::Sound) return;
-    const bool smp = isSamplerPart(curSound());
-    if (placeOfSoundPage(ps.page, smp) != Place::Count) return;
-    Place p = placeOfSoundPage(ps.page, !smp);
+    const UnitId e = sound().engine;
+    if (placeOfSoundPage(ps.page, e) != Place::Count) return;
+    Place p = placeOfAnyPage(ps.page);
     if (p == Place::Count) p = Place::Excite;
-    ps.page = faceOf(p, smp, 0).page;
+    ps.page = faceOf(p, e, 0).page;
 }
 
 Place Ui::place() const {
@@ -349,7 +348,7 @@ Place Ui::place() const {
         case Mode::Play: return Place::Home;
         case Mode::Step: return Place::Step;
         case Mode::Sound: {
-            const Place p = placeOfSoundPage(ps.page, isSamplerPart(curSound()));
+            const Place p = placeOfSoundPage(ps.page, sound().engine);
             return p == Place::Count ? Place::Excite : p;
         }
         case Mode::Fx: return Place::Fx;
@@ -368,16 +367,16 @@ int Ui::face() const {
     if (p == Place::Step) return stepMode_.sub() == 0 ? 0 : stepMode_.sub() == 2 ? 1 : 2;
     if (p == Place::World) return worldMode_.slot();   // its faces are the two slots, A and B
     if (p == Place::Excite || p == Place::Body || p == Place::Colour) {
-        const bool smp = isSamplerPart(curSound());
-        for (int i = 0, n = facesOf(p, smp); i < n; ++i)
-            if (faceOf(p, smp, i).page == ps.page) return i;
+        const UnitId e = sound().engine;
+        for (int i = 0, n = facesOf(p, e); i < n; ++i)
+            if (faceOf(p, e, i).page == ps.page) return i;
     }
     return 0;
 }
 
 int Ui::faces() const {
     const Place p = place();
-    return p == Place::Count ? 1 : facesOf(p, isSamplerPart(curSound()));
+    return p == Place::Count ? 1 : facesOf(p, sound().engine);
 }
 
 // The arrows move the faces of the page on screen (design 11.2). False: it has one face, and the arrows are the lanes there.
@@ -388,8 +387,8 @@ bool Ui::stepFace(int dir) {
     const Place p = place();
     soundMode_.endEdit();
     if (p == Place::Step) stepMode_.setFace(f);
-    else setMode(Mode::Sound, faceOf(p, isSamplerPart(curSound()), f).page);
-    say(faceOf(p, isSamplerPart(curSound()), f).name);
+    else setMode(Mode::Sound, faceOf(p, sound().engine, f).page);
+    say(faceOf(p, sound().engine, f).name);
     return true;
 }
 
@@ -409,7 +408,7 @@ void Ui::openPlace(const ViewRow& v) {
     }
     switch (v.place) {
         case Place::Excite: case Place::Body: case Place::Colour:
-            setMode(Mode::Sound, faceOf(v.place, isSamplerPart(curSound()), 0).page);
+            setMode(Mode::Sound, faceOf(v.place, sound().engine, 0).page);
             break;
         case Place::Fx: setMode(Mode::Fx); fxMode_.entered(); break;
         case Place::File: browseMode_.open(); setMode(Mode::Browse); break;

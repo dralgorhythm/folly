@@ -9,9 +9,9 @@ Do not edit by hand. The rule (design section 11): one key opens one page, the k
 | OSC 1 | WORLD | WORLD A, WORLD B | WORLD A, WORLD B | yes | yes |
 | OSC 2 | SOURCE | SOURCE | SOURCE | yes | not yet |
 | SUB | STEP | STEPS, TRACKER, CHORD | STEPS, TRACKER, SAMPLES | yes | yes |
-| FLT 1 | EXCITE | OSC 1, OSC 2, SUB | SAMPLE, SLICE, LOOP | yes | yes |
-| FLT 2 | BODY | FILTER 1, FILTER 2, GRIT | FILTER, AMP | yes | yes |
-| GRIT | COLOUR | AMP, MOD | GRIT, MOD | yes | yes |
+| FLT 1 | EXCITE | by engine, below | by engine, below | yes | yes |
+| FLT 2 | BODY | by engine, below | by engine, below | yes | yes |
+| GRIT | COLOUR | by engine, below | by engine, below | yes | yes |
 | AMP | LISTEN | LISTEN | LISTEN | yes | not yet |
 | MOD | FX | FX | FX | yes | yes |
 | GLOBAL | MIX | MIX | MIX | yes | yes |
@@ -23,4 +23,20 @@ Do not edit by hand. The rule (design section 11): one key opens one page, the k
 
 Held keys, not pages: SHIFT, FILL, the left block's TEMP (printed STEP) and HAND (the unmarked key), not built yet. SONG is UNDO.
 
-Screens: 30. Deepest key: 3 faces (soft ceiling 3).
+## The sound pages, by engine
+
+Built from each engine's C3 row (`EngineDesc::pages`, U02 #157): COLOUR opens on the host's shared page on every lane, then the row's
+own pages of that key in list order, then COLOUR+ where the ceiling leaves room. CATHODE's faces are today's pages one for one; the
+sampler has no row yet, so its faces are a table in Views.cpp.
+
+| Engine | EXCITE | BODY | COLOUR |
+|---|---|---|---|
+| CATHODE | OSC 1, OSC 2, SUB | FILTER 1, FILTER 2, GRIT | COLOUR, AMP ENV, MOD |
+| SAMPLER | SAMPLE, SLICE, LOOP | FILTER, AMP | COLOUR, MOD, GRIT |
+| DRUM | EXCITE, MORE | BODY | COLOUR, COLOUR+ |
+| METAL | EXCITE | BODY | COLOUR, COLOUR+ |
+| FM | EXCITE | BODY | COLOUR, COLOUR+ |
+| MODAL | EXCITE | BODY | COLOUR, COLOUR+ |
+| STRING | EXCITE | BODY | COLOUR, COLOUR+ |
+
+Screens: 32. Deepest key: 3 faces (soft ceiling 3).

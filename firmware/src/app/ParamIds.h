@@ -267,23 +267,65 @@ inline uint8_t lockKey(int page, int param) { return (uint8_t)(page * kParamsPer
 inline int lockPage(uint8_t key) { return key / kParamsPerPage; }
 inline int lockParam(uint8_t key) { return key % kParamsPerPage; }
 inline bool lockIsFx(uint8_t key) { return lockPage(key) >= PG_COUNT; }
-inline bool fxLockableParam(int page, int param) { return page == PG_FXSEND ? param >= 0 && param < 3 : page == PG_FXAMP && param != 0 && param != 6 && param >= 0 && param < 8; }
-// The lock key of a knob on the FX screen (-1: not lockable): SENDS view knobs 0-2, AMP view knobs except MODEL and CAB.
-inline int fxLockKey(int view, int param) {
-    if (view == FX_SENDS) return fxLockableParam(PG_FXSEND, param) ? lockKey(PG_FXSEND, param) : -1;
-    if (view == FX_AMP) return fxLockableParam(PG_FXAMP, param) ? lockKey(PG_FXAMP, param) : -1;
-    return -1;
-}
-// Where a lock of this parameter is stored (-1: the shared effects, which a step cannot lock). FX AMP's MODEL and CAB have a key but are not lockable.
-inline int paramKey(const ParamRow& r) {
-    if (!unitIsFx(r.id.unit)) return lockKey(r.page, r.slot);
-    if (r.page == FX_SENDS) return lockKey(PG_FXSEND, r.slot);
-    if (r.page == FX_AMP) return lockKey(PG_FXAMP, r.slot);
-    return -1;
+// A setup parameter (design 12.1a): set on its face and stored with the project, never under TEMP, a card or a lock. An effect's MODEL, and
+// the amp's MODEL and CAB (a new model or box is a fade; an amp that is off stays off).
+constexpr bool paramIsSetup(ParamId id) {
+    return ((id.unit == unit::FxDelay || id.unit == unit::FxReverb) && id.index == kFxModel) || (id.unit == unit::FxAmp && (id.index == 0 || id.index == 6));
 }
 
-// A setup parameter (design 12.1a): set on its face and stored with the project, never under TEMP, a card or a lock. An effect's MODEL.
-constexpr bool paramIsSetup(ParamId id) { return (id.unit == unit::FxDelay || id.unit == unit::FxReverb) && id.index == kFxModel; }
+// ---- effect locks (X10b part 1): a step locks an effect parameter by its ParamId. In RAM the lock's byte key is a row of kFxLocks, the table
+// below, built from the registry: kRtFxLock + row in the run-time key (the sequencer hands it to fxSet), v10::kLockFx + row in a Ground's
+// StepLock. The byte never leaves RAM: the file names the ParamId, so the table's order may change whenever a row is added.
+// Lockable: an FX parameter that is not setup, except FxSend DELAY and REVERB (retired: a sound's sends are its COLOUR, locked there) and, for
+// now, REVERB SIZE (since #296 a SIZE change re-lands the lean reverbs and cuts the tail: a lock would silence the default reverb on every
+// locked step; it waits for the SIZE taste call, #297).
+constexpr bool fxRowLockable(const ParamRow& r) {
+    if (!unitIsFx(r.id.unit) || paramIsSetup(r.id)) return false;
+    if (r.id.unit == unit::FxSend && r.id.index < 2) return false;
+    if (r.id.unit == unit::FxReverb && r.id.index == 0) return false;   // SIZE
+    return true;
+}
+struct FxLockTable {
+    int n;
+    ParamId id[kParamRowCount];
+    uint8_t view[kParamRowCount], index[kParamRowCount];   // what the resolver writes: fxValues(view, part)[index]
+};
+constexpr FxLockTable makeFxLocks() {
+    FxLockTable t{};
+    for (int i = 0; i < kParamRowCount; ++i) {
+        const ParamRow& r = kParamRows[i];
+        if (!fxRowLockable(r)) continue;
+        t.id[t.n] = r.id;
+        t.view[t.n] = r.page;
+        t.index[t.n] = r.slot;
+        ++t.n;
+    }
+    return t;
+}
+inline constexpr FxLockTable kFxLocks = makeFxLocks();
+constexpr int kFxLockRows = kFxLocks.n;
+constexpr int kRtFxLock = (PG_FXSEND + 1) * kParamsPerPage;   // run-time keys kRtFxLock .. + kFxLockRows - 1 (lockIsFx: past the sound pages)
+static_assert(kRtFxLock + kFxLockRows <= 256, "a run-time effect lock key is a byte");
+// The row of an effect parameter (-1: not lockable). Off the audio path: a search.
+constexpr int fxLockRow(ParamId id) {
+    for (int i = 0; i < kFxLockRows; ++i) if (kFxLocks.id[i] == id) return i;
+    return -1;
+}
+inline bool rtFxLock(uint8_t key) { return key >= kRtFxLock && key < kRtFxLock + kFxLockRows; }
+// The run-time lock key of value `param` of an FX view (-1: not lockable). SENDS DELAY and REVERB keep their page key (the sound's COLOUR).
+inline int fxLockKey(int view, int param) {
+    if (view == FX_SENDS && (param == 0 || param == 1)) return lockKey(PG_FXSEND, param);
+    const ParamRow* r = nullptr;
+    for (int i = 0; i < kParamRowCount; ++i)
+        if (unitIsFx(kParamRows[i].id.unit) && kParamRows[i].page == view && kParamRows[i].slot == param) r = &kParamRows[i];
+    const int row = r ? fxLockRow(r->id) : -1;
+    return row < 0 ? -1 : kRtFxLock + row;
+}
+// Where a lock of this parameter is stored in the run-time key (-1: not lockable).
+inline int paramKey(const ParamRow& r) {
+    if (!unitIsFx(r.id.unit)) return lockKey(r.page, r.slot);
+    return fxLockKey(r.page, r.slot);
+}
 
 // ---- lookup (off the audio path: linear)
 const ParamRow* findParam(ParamId id);                     // null: this build has no such parameter

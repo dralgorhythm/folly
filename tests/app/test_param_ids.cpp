@@ -81,18 +81,22 @@ static void coverage() {
     ok(owned == kParamRowCount, "every row belongs to its unit's pages");
 }
 
-// The key a row gives is the one lockKey(page, param) gave before the registry, and FX locks keep their two key pages.
+// The key a row gives is the one lockKey(page, param) gave before the registry; an effect parameter's is its kFxLocks row (X10b part 1).
 static void keys() {
+    int rows = 0;
     for (const ParamRow& r : kParamRows) {
         const int k = paramKey(r);
-        if (!unitIsFx(r.id.unit)) ok(k == r.page * 8 + r.slot && k == lockKey(r.page, r.slot), "sound key " + line(r));
-        else if (r.page == FX_SENDS || r.page == FX_AMP) {
-            ok(k == (r.page == FX_SENDS ? PG_FXSEND : PG_FXAMP) * 8 + r.slot, "fx key " + line(r));
-            const int fk = fxLockKey(r.page, r.slot);
-            ok(fk == -1 || fk == k, "fxLockKey agrees " + line(r));
-        } else ok(k == -1, "a shared effect has no lock key " + line(r));
+        if (!unitIsFx(r.id.unit)) { ok(k == r.page * 8 + r.slot && k == lockKey(r.page, r.slot), "sound key " + line(r)); continue; }
+        if (r.id.unit == unit::FxSend && r.id.index < 2) { ok(k == PG_FXSEND * 8 + r.slot, "a COLOUR send keeps its page key " + line(r)); continue; }
+        const int row = fxLockRow(r.id);
+        ok((row < 0) == !fxRowLockable(r), "lockable rows are in the table " + line(r));
+        ok(row < 0 ? k == -1 : (k == kRtFxLock + row && rtFxLock((uint8_t)k) && lockIsFx((uint8_t)k)), "fx key " + line(r));
+        if (row >= 0) { ++rows; ok(kFxLocks.view[row] == r.page && kFxLocks.index[row] == r.slot, "the table writes where the row lives " + line(r)); }
+        ok(!(paramIsSetup(r.id) && row >= 0), "setup never locks " + line(r));
     }
-    ok(lockKey(PG_SMP, 0) == 72 && lockKey(PG_SLC, SLC_SLICE) == 97 && lockKey(PG_FXAMP, 7) == 127, "legacy keys pinned");
+    ok(rows == kFxLockRows, "every table row is a registry row");
+    ok(fxLockRow(ParamId{unit::FxReverb, 0}) < 0 && fxLockRow(ParamId{unit::FxComp, kFxDuckDepth}) >= 0, "REVERB SIZE does not lock; DUCK DEPTH does");
+    ok(lockKey(PG_SMP, 0) == 72 && lockKey(PG_SLC, SLC_SLICE) == 97, "legacy keys pinned");
 }
 
 static void descriptors() {

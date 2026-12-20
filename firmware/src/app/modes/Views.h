@@ -4,11 +4,16 @@
 #include <stdint.h>
 
 #include "app/PanelState.h"
+#include "core/Id.h"
+
+namespace engines { struct PageDef; }
 
 // The panel map (U01 #156, design section 11.3): every key that opens a page is one row here, so a key cannot reach two pages by
 // construction. A page's extra faces move with the arrows and show as marks in the header; pressing the key again goes home.
 // docs/SCREENS.md is generated from this table (tests/app/screens_doc), and a host test checks it: one row per key, every page reachable.
 namespace app {
+
+using core::UnitId;
 
 // Places, append-only (the web state and docs/SCREENS.md name them by position).
 enum class Place : uint8_t { Home, World, Source, Step, Excite, Body, Colour, Listen, Fx, Mix, File, Deck, Memory, Info, Rec, Count };
@@ -24,19 +29,32 @@ struct ViewRow {
     bool built;         // false: its stream has not landed, so the key says so and stays put
 };
 
-// The faces of a place for the selected lane's engine: their names and, on a sound place, the page each one is.
+// The faces of a place for the selected lane's engine: their names and, on a sound place, the page each one is. A sound face's page is either one
+// of today's pages (PG_*, CATHODE's and the sampler's, which keep their own drawings and rules) or a descriptor face (U02 #157): the host's
+// shared COLOUR page, or a page of the engine's C3 row (EngineDesc::pages). Every page number is unique, so PanelState::page names it alone.
 struct Face {
     const char* name;
-    int8_t page;   // a sound page (PG_*), or -1
+    int16_t page;   // a sound page (PG_* or a descriptor face below), or -1
 };
-int facesOf(Place p, bool sampler);                  // 1 when the place has no extra faces
-Face faceOf(Place p, bool sampler, int face);        // face 0..facesOf-1
+constexpr int16_t kFaceColour = 64;       // the host's shared COLOUR page (engines::colour::kPage): face one of COLOUR on every lane
+constexpr int16_t kFaceColourDeep = 65;   // COLOUR's deeper knobs (colour::kDeepPage), the last face where the ceiling leaves room
+constexpr int16_t kFaceEmpty = 70;        // kFaceEmpty + group: EXCITE or BODY on an engine with no page there (a missing id): no knobs
+constexpr int16_t kFaceEngine = 80;       // kFaceEngine + group * 16 + i: the engine row's pages[i], in its group (so the page alone names its place)
+constexpr int kFacePagesMax = 16;         // pages a row may list for its faces to be numbered (engines/Engine.h: a handful each)
+inline bool isDescFace(int page) { return page >= kFaceColour; }
+inline int engineFace(int group, int i) { return kFaceEngine + group * kFacePagesMax + i; }
+inline int enginePageOf(int page) { return (page - kFaceEngine) % kFacePagesMax; }   // pages[] index of an engine face
+
+const engines::PageDef* enginePages(UnitId engine, int* count);   // the pages of an engine's row (kFaceEngine + i is pages[i]); null, 0 for none
+int facesOf(Place p, UnitId engine);                  // 1 when the place has no extra faces
+Face faceOf(Place p, UnitId engine, int face);        // face 0..facesOf-1
 
 extern const ViewRow kViews[];
 extern const int kViewCount;
 const ViewRow* viewOfKey(Key k);       // the page a key opens, or nullptr (a held key, or a key that is not a page)
 const ViewRow& viewOf(Place p);
-Place placeOfSoundPage(int page, bool sampler);   // the sound place a page belongs to (Excite, Body or Colour), Place::Count if none
+Place placeOfSoundPage(int page, UnitId engine);
+Place placeOfAnyPage(int page);                     // the same for whichever engine the page belongs to (a lane changed under it)   // the sound place a page belongs to (Excite, Body or Colour), Place::Count if none
 
 }  // namespace app
 

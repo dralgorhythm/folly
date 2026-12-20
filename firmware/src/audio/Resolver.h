@@ -102,7 +102,7 @@ class Resolver {
     }
 
     // ---- the effects overlay (the audio interrupt: the sequencer hands the sets over from inside the block)
-    // A step's effects locks on `lane` (sends and amp knobs of `part`), held until fxRelease with the same token.
+    // A step's effects locks on `lane` (its sound `part`'s sends, and app::kFxLocks rows: an amp row is `part`'s), held until fxRelease with the same token.
     void fxLock(int lane, int part, const app::Lock* locks, int n, uint32_t token) {
         if (lane < 0 || lane >= app::kLanes || part < 0 || part >= kSounds) return;
         FxSet& o = fxSet_[lane];
@@ -111,7 +111,6 @@ class Resolver {
         o.part = (uint8_t)part;
         o.n = (uint8_t)(n < app::kLocksPerStep ? n : app::kLocksPerStep);
         o.token = token;
-        o.order = ++fxOrder_;
         for (int i = 0; i < o.n; ++i) o.locks[i] = locks[i];
         fxMoved_ = true;
     }
@@ -126,13 +125,13 @@ class Resolver {
         fxMoved_ = true;
     }
     bool fxHeld() const { return fxHeld_ > 0; }
+    static int16_t clampFx(int v, int hi) { return (int16_t)(v < 0 ? 0 : v > hi ? hi : v); }
     // May an overlay (a step's lock, TEMP, a card) lay a value on this effects parameter? Never on a setup parameter (app::paramIsSetup, an
-    // effect's MODEL: a model change fades and clears the effect over many blocks). The ParamId-keyed overlays ask this first; today's legacy
-    // lock keys (page * 8 + slot) cannot name a shared effect at all (paramKey is -1 for them), and slots 8 and 9 alias under that formula,
-    // so effects locks key on ParamId from the cutover on.
+    // effect's MODEL: a model change fades and clears the effect over many blocks). The ParamId-keyed overlays ask this first; a step's lock
+    // can name only app::kFxLocks rows, which leave setup out (and REVERB SIZE, for now).
     static constexpr bool fxLockable(core::ParamId id) { return app::unitIsFx(id.unit) && !app::paramIsSetup(id); }
     // The effects as they play this block: base with each sound's DELAY and REVERB sends from its COLOUR (eff: they move with recompose),
-    // and the held sets laid on (oldest first, so the latest set wins). Composed again only when a set, a send or base moved.
+    // and the held sets laid on (lane order: the higher lane wins). Composed again only when a set, a send or base moved.
     const app::FxSettings& fx() {
         if (!fxMoved_ && memcmp(&fxSeen_, fxBase_, sizeof(app::FxSettings)) == 0) return fxEff_;
         fxMoved_ = false;
@@ -143,23 +142,22 @@ class Resolver {
             fxEff_.send[s][1] = app::sendFromColour(eff_[s].colour[engines::colour::REVERB]);
         }
         if (!fxHeld_) return fxEff_;
-        int idx[app::kLanes], n = 0;
-        for (int l = 0; l < app::kLanes; ++l) if (fxSet_[l].on) idx[n++] = l;
-        for (int a = 1; a < n; ++a) {
-            const int v = idx[a];
-            int b = a;
-            while (b > 0 && fxSet_[idx[b - 1]].order > fxSet_[v].order) { idx[b] = idx[b - 1]; --b; }
-            idx[b] = v;
-        }
-        for (int a = 0; a < n; ++a) {
-            const FxSet& o = fxSet_[idx[a]];
+        // the held sets in lane order, so where two lanes lock the same parameter the higher lane wins; when it lets go, the lower lane's lock
+        // (if it still holds) or the knob comes back, since this is composed from base each time
+        for (int l = 0; l < app::kLanes; ++l) {
+            const FxSet& o = fxSet_[l];
+            if (!o.on) continue;
             for (int i = 0; i < o.n; ++i) {
-                const int pg = app::lockPage(o.locks[i].key), pr = app::lockParam(o.locks[i].key);
-                if (!app::fxLockableParam(pg, pr)) continue;   // (sends and amp knobs only: no legacy key reaches a setup parameter, see fxLockable)
-                const int hi = app::fxMax(app::fxDef(pg == app::PG_FXSEND ? app::FX_SENDS : app::FX_AMP, pr));
-                const int v = o.locks[i].value < 0 ? 0 : o.locks[i].value > hi ? hi : o.locks[i].value;
-                if (pg == app::PG_FXSEND) fxEff_.send[o.part][pr] = (int16_t)v;
-                else fxEff_.amp[o.part][pr] = (int16_t)v;
+                const uint8_t key = o.locks[i].key;
+                if (app::lockPage(key) == app::PG_FXSEND) {   // a sound's DELAY or REVERB send
+                    const int pr = app::lockParam(key);
+                    if (pr < 2) fxEff_.send[o.part][pr] = clampFx(o.locks[i].value, 127);   // count-ok: the two sends; their scale's top
+                    continue;
+                }
+                if (!app::rtFxLock(key)) continue;
+                const int row = key - app::kRtFxLock, view = app::kFxLocks.view[row], idx = app::kFxLocks.index[row];
+                // (held to the row's range; X10b part 2: when CHARACTER is stops per model, PITCH INTERVAL, clamp to the model in force)
+                app::fxValues(fxEff_, view, o.part)[idx] = clampFx(o.locks[i].value, app::fxMax(app::fxDef(view, idx)));
             }
         }
         return fxEff_;
@@ -189,11 +187,10 @@ class Resolver {
     alignas(4) sounds::Table eff_[kSounds];
     uint64_t dirty_[kSounds] = {};
     volatile uint32_t gen_[kSounds] = {};
-    // the effects overlay: a set of locks per lane, in the order they came
-    struct FxSet { bool on = false; uint8_t part = 0, n = 0; uint32_t token = 0, order = 0; app::Lock locks[app::kLocksPerStep]; };
+    // the effects overlay: a set of locks per lane (fx(): the higher lane wins)
+    struct FxSet { bool on = false; uint8_t part = 0, n = 0; uint32_t token = 0; app::Lock locks[app::kLocksPerStep]; };
     const app::FxSettings* fxBase_ = nullptr;
     FxSet fxSet_[app::kLanes];
-    uint32_t fxOrder_ = 0;
     int fxHeld_ = 0;
     bool fxMoved_ = true;        // a set came or went, or a send moved, since fx() last composed
     app::FxSettings fxSeen_;     // base as fx() last composed it

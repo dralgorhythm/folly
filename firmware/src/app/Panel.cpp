@@ -87,7 +87,9 @@ int Panel::pageValue(int page, int param) const {
 
 int Panel::lockKeyFor(int page, int param) const {
     if (page == PG_FXSEND) return param == 0 ? kLockColour + engines::colour::DELAY : param == 1 ? kLockColour + engines::colour::REVERB : -1;
-    if (page >= PG_COUNT) return -1;   // (the amp's knobs: an insert slot's, not the sound's)
+    const int rk = page * kParamsPerPage + param;
+    if (app::rtFxLock((uint8_t)rk)) return kLockFx + (rk - app::kRtFxLock);   // an effect parameter (app::kFxLocks)
+    if (page >= PG_COUNT) return -1;
     if (isSamplerPart(curSound())) {
         const int li = lanePageIndex(page);
         return li < 0 ? -1 : li * kParamsPerPage + param;

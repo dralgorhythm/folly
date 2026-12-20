@@ -1,6 +1,9 @@
 #include "app/modes/Views.h"
 
 #include "app/Params.h"
+#include "core/Capacity.h"
+#include "engines/Cathode.h"
+#include "engines/Registry.h"
 
 namespace app {
 
@@ -27,41 +30,77 @@ const int kViewCount = (int)(sizeof(kViews) / sizeof(kViews[0]));
 static_assert(sizeof(kViews) / sizeof(kViews[0]) == (int)Place::Count, "one row per place, in Place order");
 
 namespace {
-// The sound places until U02 builds them from the engine descriptors: today's pages, grouped as design 11.3 has them. COLOUR's shared
-// host face comes first when U02 lands; until then a sampler's GRIT sits on COLOUR, its AMP on BODY.
-constexpr Face kSynthExcite[] = {{"OSC 1", PG_OSC1}, {"OSC 2", PG_OSC2}, {"SUB", PG_SUB}};
-constexpr Face kSynthBody[] = {{"FILTER 1", PG_FLT1}, {"FILTER 2", PG_FLT2}, {"GRIT", PG_GRIT}};
-constexpr Face kSynthColour[] = {{"AMP", PG_AMP}, {"MOD", PG_MOD}};
+// The faces of STEP, and the sampler's sound pages (it has no C3 row yet: X04 gives it one, and then it is built like the rest). The sampler's
+// GRIT stays reachable as COLOUR's last face until its tape character moves onto COLOUR's own knobs (design 11.3 lists COLOUR, MOD).
 constexpr Face kSampleExcite[] = {{"SAMPLE", PG_SMP}, {"SLICE", PG_SLC}, {"LOOP", PG_LOOP}};
 constexpr Face kSampleBody[] = {{"FILTER", PG_SFLT}, {"AMP", PG_SAMP}};
-constexpr Face kSampleColour[] = {{"GRIT", PG_GRIT}, {"MOD", PG_MOD}};
+constexpr Face kSampleColour[] = {{"COLOUR", kFaceColour}, {"MOD", PG_MOD}, {"GRIT", PG_GRIT}};
 constexpr Face kWorld[] = {{"WORLD A", -1}, {"WORLD B", -1}};   // the two world slots (U04): the arrows show the other
 constexpr Face kStep[] = {{"STEPS", -1}, {"TRACKER", -1}, {"CHORD", -1}};
 constexpr Face kStepSampler[] = {{"STEPS", -1}, {"TRACKER", -1}, {"SAMPLES", -1}};
 
+constexpr int kFaceSlots = 4;   // room for a key's faces as built; the soft ceiling (kFacesPerKey) is what trims them, it sizes nothing
+static_assert(kFaceSlots >= kFacesPerKey, "the ceiling fits the list");
 struct Faces {
-    const Face* f;
+    Face f[kFaceSlots];
     int n;
 };
-template <int N> constexpr Faces faces(const Face (&f)[N]) { return Faces{f, N}; }
+template <int N> Faces table(const Face (&f)[N]) {
+    Faces o{};
+    for (int i = 0; i < N && i < kFacesPerKey; ++i) o.f[o.n++] = f[i];
+    return o;
+}
 
-Faces facesFor(Place p, bool smp) {
+}  // namespace
+
+// The pages an engine's row lists. CATHODE's row is the host's (audio/HostRows.h), its table data here; the rest are the kernel registry's.
+const engines::PageDef* enginePages(UnitId engine, int* count) {
+    if (engine == core::unit::Cathode) { *count = engines::cathode::kPageCount; return engines::cathode::kPages; }
+    const engines::EngineDesc* d = engines::find(engine);
+    *count = d ? d->nPages : 0;
+    return d ? d->pages : nullptr;
+}
+
+namespace {
+engines::Group groupOf(Place p) { return p == Place::Excite ? engines::Group::Excite : p == Place::Body ? engines::Group::Body : engines::Group::Colour; }
+
+// A sound place from the engine's row (design 11.2, L7): COLOUR opens on the host's shared page, then the row's pages of that group in list order,
+// then COLOUR's deeper knobs if there is room under the ceiling. CATHODE's pages are today's pages one for one (index = page * 8 + knob), so its
+// faces keep their drawings and rules. A face past the ceiling is not shown (CATHODE's GLOBAL: its settings are INFO rows; the engines test
+// reports any such page). An engine with no row has nothing to play: it shows the COLOUR page alone.
+Faces fromRow(Place p, UnitId engine) {
+    Faces o{};
+    const engines::Group g = groupOf(p);
+    if (g == engines::Group::Colour) o.f[o.n++] = Face{"COLOUR", kFaceColour};
+    int n = 0;
+    const engines::PageDef* pages = enginePages(engine, &n);
+    for (int i = 0; i < n && i < kFacePagesMax && o.n < kFacesPerKey; ++i) {
+            const engines::PageDef& pg = pages[i];
+            if (pg.group != g) continue;
+            o.f[o.n++] = Face{pg.name, (int16_t)(engine == core::unit::Cathode ? pg.knob[0] / kParamsPerPage : engineFace((int)g, i))};
+        }
+    if (g == engines::Group::Colour && o.n < kFacesPerKey) o.f[o.n++] = Face{"COLOUR+", kFaceColourDeep};
+    if (o.n == 0) o.f[o.n++] = Face{viewOf(p).name, (int16_t)(kFaceEmpty + (int)g)};   // (no page there: the place still opens, on nothing to turn)
+    return o;
+}
+
+Faces facesFor(Place p, UnitId engine) {
+    const bool smp = engine == core::unit::Sampler;
     switch (p) {
-        case Place::Excite: return smp ? faces(kSampleExcite) : faces(kSynthExcite);
-        case Place::Body: return smp ? faces(kSampleBody) : faces(kSynthBody);
-        case Place::Colour: return smp ? faces(kSampleColour) : faces(kSynthColour);
-        case Place::Step: return smp ? faces(kStepSampler) : faces(kStep);
-        case Place::World: return faces(kWorld);
-        default: return Faces{nullptr, 1};
+        case Place::Excite: return smp ? table(kSampleExcite) : fromRow(p, engine);
+        case Place::Body: return smp ? table(kSampleBody) : fromRow(p, engine);
+        case Place::Colour: return smp ? table(kSampleColour) : fromRow(p, engine);
+        case Place::Step: return smp ? table(kStepSampler) : table(kStep);
+        case Place::World: return table(kWorld);
+        default: return Faces{{{viewOf(p).name, -1}}, 1};
     }
 }
 }  // namespace
 
-int facesOf(Place p, bool sampler) { return facesFor(p, sampler).n; }
+int facesOf(Place p, UnitId engine) { return facesFor(p, engine).n; }
 
-Face faceOf(Place p, bool sampler, int face) {
-    const Faces f = facesFor(p, sampler);
-    if (!f.f) return Face{viewOf(p).name, -1};
+Face faceOf(Place p, UnitId engine, int face) {
+    const Faces f = facesFor(p, engine);
     return f.f[face < 0 ? 0 : face >= f.n ? f.n - 1 : face];
 }
 
@@ -73,11 +112,27 @@ const ViewRow* viewOfKey(Key k) {
 
 const ViewRow& viewOf(Place p) { return kViews[(int)p < kViewCount ? (int)p : 0]; }
 
-Place placeOfSoundPage(int page, bool sampler) {
+Place placeOfSoundPage(int page, UnitId engine) {
     static constexpr Place kSound[] = {Place::Excite, Place::Body, Place::Colour};
-    for (Place p : kSound)
-        for (int i = 0, n = facesOf(p, sampler); i < n; ++i)
-            if (faceOf(p, sampler, i).page == page) return p;
+    for (Place p : kSound) {
+        const Faces f = facesFor(p, engine);
+        for (int i = 0; i < f.n; ++i)
+            if (f.f[i].page == page && page >= 0) return p;
+    }
+    return Place::Count;
+}
+
+// A page on screen when the lane changes under it: which place it was, whatever engine it belonged to (the place stays, the face goes to one).
+Place placeOfAnyPage(int page) {
+    if (page == kFaceColour || page == kFaceColourDeep) return Place::Colour;
+    static constexpr Place kByGroup[] = {Place::Excite, Place::Body, Place::Colour};   // engines::Group order
+    if (page >= kFaceEngine) return kByGroup[((page - kFaceEngine) / kFacePagesMax) % 3];
+    if (page >= kFaceEmpty) return kByGroup[(page - kFaceEmpty) % 3];
+    static constexpr UnitId kOld[] = {core::unit::Cathode, core::unit::Sampler};   // today's pages: CATHODE's or the sampler's
+    for (UnitId e : kOld) {
+        const Place p = placeOfSoundPage(page, e);
+        if (p != Place::Count) return p;
+    }
     return Place::Count;
 }
 
