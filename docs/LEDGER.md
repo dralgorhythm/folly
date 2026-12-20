@@ -25,7 +25,7 @@ For each region, `delta` is the PR's used bytes minus its base's, and `free` is 
    in flash are reported, not gated: whether engines belong in ITCM at all is K3's question (K0: cached flash was as fast
    for the hot kernel); if K3 says it matters, their placed bytes get a line of their own.
 
-ITCM hot bytes placed: 21116 B
+ITCM hot bytes placed: 21164 B
 
 The numbers are bytes. Today's free space and the design's spending plan: `research/sequencing-plan.md` §7 in the
 project files. SDRAM is not a link-time region; its 256 KB floor is checked on the host later (S01c and on).
