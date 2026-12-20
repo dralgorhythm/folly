@@ -518,6 +518,11 @@ void Ui::pressKey(Key k) {
         case Key::SongK: undo(); break;                // UNDO (SHIFT + CLEAR stays)
         case Key::Spare: say("NO HAND YET"); break;   // HAND: a held key whose stream has not landed
         case Key::Left: case Key::Right:   // the faces of the page; on a page of one face, the lanes
+            if (ps.shift && ps.mode == Mode::Play) {   // SHIFT + ◁ ▷ on HOME: the Ground before or after (until DECK holds them: design L9)
+                const int from = tp_.nextPat >= 0 ? tp_.nextPat : tp_.pat;
+                selectPattern(clampi(from + (k == Key::Right ? 1 : -1), 0, kGrounds - 1));
+                break;
+            }
             if (!stepFace(k == Key::Right ? 1 : -1)) selectLane((ps.sel + (k == Key::Right ? 1 : kLanes - 1)) % kLanes);
             break;
         // on a screen with a list (SONG rows, BROWSE, FX views, PROJECT card slots) the mode takes up/down; elsewhere they pick a lane
@@ -971,7 +976,11 @@ void Ui::undo() {
 // the bottom keys
 
 void Ui::pressLayer(int i) {
-    if (ps.shift && ps.mode == Mode::Play) { selectPattern(i); return; }   // SHIFT + key 1-10: pattern 1-10
+    if (ps.mode == Mode::Play) {   // HOME (design L9): a lane key plays its sound and selects the lane; SHIFT + key selects it silently
+        if (!ps.shift) playLane(i);
+        selectLane(i);
+        return;
+    }
     if (ps.mode == Mode::Step) {
         const LaneHead& ln = lane();
         if (i == 8) { ps.stepPage = ps.stepPage > 0 ? ps.stepPage - 1 : 0; ps.cursor = ps.stepPage * 8; dirty(); return; }
@@ -988,6 +997,19 @@ void Ui::pressLayer(int i) {
         step(ps.sel, idx).flags ^= kStepOn;
         dirty();
     } else selectLane(i);
+}
+
+void Ui::playLane(int i) {
+    // fixed velocity (L9), the accent while FILL is held; on the sample the press was stamped (Input::drain via layerDown's block/frame)
+    tp_.live.push(LiveHit{(uint8_t)i, (uint8_t)(tp_.fill ? kLiveAccent : kLiveVel), keyFrame_, keyBlock_});
+}
+
+void Ui::layerDown(int i, uint32_t block, uint16_t frame) {
+    keyBlock_ = block;
+    keyFrame_ = frame;
+    layerDown(i);
+    keyBlock_ = 0;
+    keyFrame_ = 0;
 }
 
 void Ui::layerDown(int i) {
