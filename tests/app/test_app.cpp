@@ -129,7 +129,36 @@ struct Rig {
     ~Rig() { delete seq; delete ui; delete lib; delete pj; }
     void key(Key k) { ui->keyDown(k); ui->keyUp(k); }
     void shiftKey(Key k) { ui->keyDown(Key::Shift); key(k); ui->keyUp(Key::Shift); }
-    void home() { shiftKey(Key::Lane); }
+    void home() { key(Key::Lane); }
+    // the panel map (Views.h): a place's key, then the arrows to the face. Bounded: a face that never comes is a failed check, not a hang
+    void step(int face = 0) { if (ui->mode() != Mode::Step) key(Key::Sub); for (int i = 0; i < kFacesPerKey && ui->face() != face; ++i) key(Key::Right); }
+    void page(int pg) {
+        const Place p = placeOfSoundPage(pg, ui->isSamplerPart(ui->sel()));
+        if (p == Place::Count) return;
+        if (ui->place() != p) key(viewOf(p).key);
+        for (int i = 0; i < kFacesPerKey && ui->page() != pg; ++i) key(Key::Right);
+    }
+    void fx() { if (ui->mode() != Mode::Fx) key(Key::ModK); }
+    void mix() { if (ui->mode() != Mode::Mixer) key(Key::Glob); }
+    void memory() { if (ui->mode() != Mode::ProjectM) key(Key::Mixer); }
+    void info() { if (ui->mode() != Mode::Info) key(Key::Info); }
+    void file() { key(Key::File); }
+    // the keys as tests written before the panel map pressed them: FX's key cycled its views, STEP's its faces (in the old order), a sound key opened its page
+    void fxNext() { if (ui->mode() != Mode::Fx) key(Key::ModK); else key(Key::Down); }
+    void stepNext() { if (ui->mode() != Mode::Step) key(Key::Sub); else key(Key::Left); }   // (the old cycle STEPS, CHORD, TRACKER is the arrows backwards)
+    void soundKey(Key k) {
+        static const struct { Key k; int8_t synth, sampler; } kOld[] = {
+            {Key::Osc1, PG_OSC1, PG_SMP}, {Key::Osc2, PG_OSC2, PG_SLC}, {Key::Sub, PG_SUB, PG_LOOP}, {Key::Flt1, PG_FLT1, PG_SFLT},
+            {Key::Flt2, PG_FLT2, -1}, {Key::Grit, PG_GRIT, PG_GRIT}, {Key::Amp, PG_AMP, PG_SAMP}, {Key::ModK, PG_MOD, PG_MOD}};
+        for (const auto& o : kOld) {
+            if (o.k != k) continue;
+            const int pg = ui->isSamplerPart(ui->sel()) ? o.sampler : o.synth;
+            if (pg < 0) return;
+            if (ui->mode() == Mode::Sound && ui->page() == pg) key(viewOf(ui->place()).key);   // the key again: home (back, with a lock open)
+            else page(pg);
+        }
+    }
+    void cursorBy(int n) { for (int i = 0; i < (n > 0 ? n : -n); ++i) shiftKey(n > 0 ? Key::Right : Key::Left); }
     void tap(int i) { ui->layerDown(i); ui->layerUp(i); }
     void hold(int i, uint32_t ms) { ui->layerDown(i); sv.now += ms; ui->tick(); ui->layerUp(i); }
     void turn(int e, int n) { for (int k = 0; k < (n > 0 ? n : -n); ++k) ui->turn(e, n > 0 ? 1 : -1); }
@@ -208,9 +237,9 @@ static void testBasics() {
     r.turn(6, 3);
     r.tap(4); ok(r.ui->sel() == 4 && r.ui->part() == 4, "layer key 5 selects lane 5 and its sound");
     r.key(Key::Mute); ok(r.ln().mute, "mute"); r.key(Key::Mute);
-    r.key(Key::PartK); ok(r.ui->part() == 4 && r.ui->sel() == 4, "PART does nothing since the L11 cut: the selected lane is the only context");
+    r.key(Key::PartK); ok(r.ui->part() == 4 && r.ui->sel() == 4 && r.ui->mode() == Mode::Play, "DECK is not built yet: the selected lane stays, so does the screen");
     // STEP
-    r.tap(0); r.key(Key::StepK); ok(r.ui->mode() == Mode::Step, "STEP mode");
+    r.tap(0); r.step(); ok(r.ui->mode() == Mode::Step, "STEP mode");
     auto L = r.ln();
     const uint8_t before = L.st[2].ov;
     r.tap(2); ok(L.st[2].ov != before && r.ui->cursor() == 2, "tap toggles step 3 and moves the cursor");
@@ -223,7 +252,7 @@ static void testBasics() {
     r.hold(3, 450);
     ok(r.ui->lockOpen() && r.ui->lockIdx() == 3 && r.ui->lockLane() == r.ui->sel(), "long press latches the lock on step 4");
     const int base0 = partEd(*r.pj, r.ui->part()).pages[PG_FLT1][1];
-    r.key(Key::Flt1); ok(r.ui->mode() == Mode::Sound && r.ui->lockOpen(), "a sound page keeps the lock");
+    r.page(PG_FLT1); ok(r.ui->mode() == Mode::Sound && r.ui->lockOpen(), "a sound page keeps the lock");
     r.turn(1, 6);
     ok(L.st[3].lockValue(lockKey(PG_FLT1, 1), -1) == base0 + 6, "cutoff lock stored on the step");
     ok(partEd(*r.pj, r.ui->part()).pages[PG_FLT1][1] == base0, "the part's own cutoff untouched");
@@ -231,8 +260,8 @@ static void testBasics() {
     { Text t; formatParam(t, PG_FLT1, 1, base0 + 6, nullptr); ok(r.val(1) == t.c_str(), "locked value displayed in Hz: " + r.val(1)); }
     r.tap(4); ok(r.ui->lockOpen() && r.ui->lockIdx() == 4, "a tap moves the lock to step 5");
     r.turn(2, -4); ok(L.st[4].hasLock(lockKey(PG_FLT1, 2)), "reso lock on step 5");
-    r.key(Key::Glob); ok(r.ui->mode() == Mode::Sound && r.ui->page() == PG_FLT1, "GLOBAL does nothing since the L11 cut");
-    r.key(Key::Amp); r.turn(7, 1); ok(L.st[4].hasLock(lockKey(PG_AMP, 7)), "AMP B4 (VEL>ATK) is lockable");
+    r.shiftKey(Key::Right); ok(r.ui->page() == PG_FLT2 && r.ui->lockOpen(), "the arrows move BODY's faces and keep the lock"); r.shiftKey(Key::Left);
+    r.page(PG_AMP); r.turn(7, 1); ok(L.st[4].hasLock(lockKey(PG_AMP, 7)), "AMP B4 (VEL>ATK) is lockable");
     r.key(Key::Clear); ok(L.st[4].nLocks == 0, "CLEAR removes the step's locks");
     r.tap(4); ok(!r.ui->lockOpen(), "tapping the locked step leaves lock mode");
     ok(r.ui->mode() == Mode::Sound, "still on the sound page");
@@ -247,21 +276,21 @@ static void testSampler() {
     ok(r.val(4) == "Kick 808" && r.label(4) == "KICK" && r.cell(4).tag == "1/2", "PLAY B1 is the sample on a sampler lane, with its folder and its place in it");
     r.turn(4, 1); ok(std::string(r.lib->items[r.lane(7).sample()].name) == "Kick Punch" && r.sv.auditions.size() == 1, "B1 changes (and auditions) the lane's sample");
     r.turn(4, -1);
-    r.key(Key::Osc1); ok(r.ui->mode() == Mode::Sound && r.ui->page() == PG_SMP, "OSC 1 opens the SAMPLE page on a sampler part");
+    r.key(Key::Flt1); ok(r.ui->mode() == Mode::Sound && r.ui->page() == PG_SMP, "EXCITE opens the SAMPLE face on a sampler lane");
     const int st0 = r.lane(7).smpParam(PG_SMP, 1);
     r.turn(1, 10); ok(r.lane(7).smpParam(PG_SMP, 1) == st0 + 10, "START moves the lane's own start point");
     ok(partEd(*r.pj, 2).pages[PG_OSC1][1] == 40, "the part-level CATHODE pages are not touched");
-    r.key(Key::Osc1); ok(r.ui->mode() == Mode::Play, "pressing the page key again goes back");
-    r.key(Key::Osc1); r.key(Key::Flt1); ok(r.ui->page() == PG_SFLT, "moving between sound pages");
+    r.key(Key::Flt1); ok(r.ui->mode() == Mode::Play, "pressing the key again goes home");
+    r.key(Key::Flt1); r.key(Key::Flt2); ok(r.ui->page() == PG_SFLT, "moving between sound places");
     r.key(Key::Lane); ok(r.ui->mode() == Mode::Play, "L from a sound page");
-    r.key(Key::Flt2); ok(r.ui->mode() == Mode::Play && has(r.toast(), "FLT 2: NOT ON A SAMPLER LANE"), "FLT 2 says so on a sampler lane and stays put");
-    r.key(Key::Amp); r.turn(7, 1); ok(r.lane(7).smpParam(PG_SAMP, 7) == 1, "AMP page works for a sampler lane (choke group)"); r.home();
-    r.key(Key::StepK); r.hold(2, 450); ok(r.ui->lockOpen(), "latched a lock from STEP on the sampler lane");
-    r.key(Key::Osc1); r.turn(1, 5); ok(r.lane(7).st[2].hasLock(lockKey(PG_SMP, 1)), "sample START can be p-locked");
-    r.key(Key::Osc1); ok(r.ui->mode() == Mode::Step && r.ui->lockOpen(), "back from the page returns to STEP with the lock open");
+    r.key(Key::Osc1); ok(r.ui->mode() == Mode::Play && has(r.toast(), "NO WORLD YET"), "WORLD is not built yet: it says so and stays put");
+    r.page(PG_SAMP); r.turn(7, 1); ok(r.lane(7).smpParam(PG_SAMP, 7) == 1, "AMP page works for a sampler lane (choke group)"); r.home();
+    r.step(); r.hold(2, 450); ok(r.ui->lockOpen(), "latched a lock from STEP on the sampler lane");
+    r.page(PG_SMP); r.turn(1, 5); ok(r.lane(7).st[2].hasLock(lockKey(PG_SMP, 1)), "sample START can be p-locked");
+    r.key(Key::Flt1); ok(r.ui->mode() == Mode::Step && r.ui->lockOpen(), "the key again with a lock open goes back to STEP, the lock open");
     r.home();
     // browser
-    r.tap(7); r.key(Key::StepK); r.key(Key::File);
+    r.tap(7); r.step(); r.key(Key::File);
     ok(r.ui->mode() == Mode::Browse && r.ui->browseCount() == 2 && r.ui->browseItem(r.ui->browseIdx()) == 0, "the browser lists samples for a sampler part, in the folder of the lane's sample");
     r.turn(1, -1);
     ok(r.ui->browseCat() == 0 && r.ui->browseCount() == r.lib->count, "CATEGORY still has ALL");
@@ -274,15 +303,16 @@ static void testSampler() {
     ok(partEd(*r.pj, 7).type == PT_SAMPLER && has(r.toast(), "HOLD SHIFT"), "INSTRUMENT needs SHIFT");
     r.shiftTurn(3, -1);
     ok(partEd(*r.pj, 7).type == PT_CATHODE && r.ui->browseCount() == presetCount(), "INSTRUMENT turns the lane's sound into a CATHODE");
-    r.key(Key::Osc1); ok(r.ui->page() == PG_OSC1, "and OSC 1 now opens the oscillator page");
+    r.key(Key::Flt1); ok(r.ui->page() == PG_OSC1, "and EXCITE now opens the oscillator face");
     r.home(); r.key(Key::File); r.shiftTurn(3, 1); ok(partEd(*r.pj, 7).type == PT_SAMPLER, "and back"); r.home();
     // copy/paste: the rhythm and steps, never the sound (a lane owns its sound)
     r.tap(7); const int st8 = r.lane(8).smpParam(PG_SMP, 1); r.lane(7).smpParam(PG_SMP, 1) = 33; r.lane(7).st[5].ov = 1; r.key(Key::Copy); r.tap(8); r.key(Key::Paste);
     ok(r.lane(8).smpParam(PG_SMP, 1) == st8 && r.lane(8).st[5].ov && isSampler(*r.pj, 8), "paste copies the steps and keeps the lane's own sound");
     // drum lane: sample per step
-    r.home(); r.tap(7); r.key(Key::StepK); while (r.ui->cursor() != 2) r.key(Key::Right);
-    r.key(Key::StepK);
-    ok(r.ui->stepSub() == 1 && has(r.toast(), "SAMPLE PER STEP"), "on a drum lane STEP view 2 is SAMPLE PER STEP");
+    r.home(); r.tap(7); r.step(); for (int i = 0; i < 64 && r.ui->cursor() != 2; ++i) r.shiftKey(Key::Right);
+    ok(r.ui->cursor() == 2, "SHIFT + an arrow moves STEP's cursor");
+    r.step(2);
+    ok(r.ui->stepSub() == 1 && has(r.toast(), "SAMPLES"), "on a drum lane STEP's third face is SAMPLES (the sample per step)");
     ok(r.label(4) == "STEP SAMPLE" && r.val(4) == "LANE", "B1 STEP SAMPLE, the step plays the lane's sample");
     const int s0 = r.lane(7).sample();   // (the engine swap above put the lane back on its default sample)
     r.turn(4, 1); ok(r.lane(7).st[2].lockValue(lockKey(PG_SMP, 0), -1) == s0 + 1 && r.lane(7).sample() == s0, "turning B1 gives step 3 its own sample: the one after the lane's, in its folder");
@@ -528,19 +558,19 @@ static void testEmptyPattern() {
     r.ui->keyDown(Key::Clear); r.tap(3); r.sv.now += 2000; r.ui->tick(); r.ui->keyUp(Key::Clear);
     ok(r.lane(5).eu, "and a step key");
 
-    for (Key k : {Key::Mixer, Key::File, Key::Osc1}) {
+    for (Key k : {Key::Mixer, Key::File, Key::Glob}) {
         Rig s;
         s.key(k);
         holdClear(s, 1000);
         ok(s.lane(5).eu, std::string("the hold does nothing on a screen without the lanes: ") + s.toast());
     }
     Rig st;
-    st.key(Key::StepK);
+    st.step();
     holdClear(st, 1000);
     ok(!st.lane(5).eu, "it works from STEP");
 
     Rig kh;
-    kh.key(Key::StepK);
+    kh.step();
     kh.ui->layerDown(2); kh.sv.now += 400; kh.ui->tick();
     holdClear(kh, 1000);
     kh.ui->layerUp(2);
@@ -604,12 +634,11 @@ static void testUndoFillNav() {
     auto hits = [&](bool f) { int h = 0; for (int i = 0; i < L0.n; ++i) h += baseHit(L0, i, f); return h; };
     r.ui->keyDown(Key::Fill); ok(r.tp.fill && hits(r.tp.fill) == 8, "FILL held: twice the hits"); r.ui->keyUp(Key::Fill);
     ok(!r.tp.fill && hits(r.tp.fill) == 4, "FILL released: back to the pattern");
-    // L = back one level; again home; SHIFT + L home
-    r.key(Key::StepK); r.key(Key::Osc1); ok(r.ui->mode() == Mode::Sound, "STEP then OSC 1");
-    r.key(Key::Lane); ok(r.ui->mode() == Mode::Step, "L goes back one level (to STEP)");
-    r.key(Key::Lane); ok(r.ui->mode() == Mode::Play, "L again goes home");
-    r.key(Key::StepK); r.key(Key::Osc1); r.home(); ok(r.ui->mode() == Mode::Play, "SHIFT + L goes straight home");
-    r.key(Key::Lane); ok(r.ui->mode() == Mode::Play, "L on PLAY stays home (the mockup has no toast there)");
+    // one key, one page (design 11): a place's key again goes home, HOME goes home from anywhere
+    r.step(); r.key(Key::Flt1); ok(r.ui->mode() == Mode::Sound, "STEP then EXCITE");
+    r.key(Key::Flt1); ok(r.ui->mode() == Mode::Play, "EXCITE again goes home: there is no back stack");
+    r.step(); r.key(Key::Flt1); r.home(); ok(r.ui->mode() == Mode::Play, "HOME goes straight home");
+    r.key(Key::Lane); ok(r.ui->mode() == Mode::Play, "HOME on HOME stays home");
     // preview on scroll: after a short delay, with the part unchanged
     r.key(Key::File);
     int16_t before[kSynthPages][kParamsPerPage]; memcpy(before, partEd(*r.pj, 0).pages, sizeof(before));
@@ -622,7 +651,7 @@ static void testUndoFillNav() {
     r.key(Key::Left); ok(r.ui->browseCat() == 0, "left: the previous one");
     r.home();
     // the NOTE knob shows the destination
-    r.key(Key::StepK); L0.root = 48; L0.st[0].note = 0; r.tap(0); r.tap(0);
+    r.step(); L0.root = 48; L0.st[0].note = 0; r.tap(0); r.tap(0);
     r.turn(4, 7); ok(L0.st[0].note == 7 && r.val(4) == "+7 G3", "NOTE +7 on C3 shows +7 G3: " + r.val(4));
     r.pj->scale = 1; r.turn(4, -1); ok(r.val(4) == "+6 F3", "with C major, +6 lands on F3: " + r.val(4));
     r.pj->scale = 0;
@@ -641,8 +670,8 @@ static void testUndoFillNav() {
     r.shiftTurn(2, smp0 ? 1 : -1); ok(isSampler(*r.pj, 0) == smp0, "and back");
     // labels
     r.home(); ok(r.labels(4) == "ROOT,LEVEL,LENGTH,HITS", "PLAY bottom row: " + r.labels(4));
-    r.key(Key::StepK); ok(r.labels(0) == "ROOT,LENGTH,HITS,ROTATE" && r.label(4) == "NOTE", "STEP: same names for the same parameters");
-    r.key(Key::StepK); ok(r.label(0) == "ARP" && r.label(4) == "CHORD", "view 2 on a synth lane: ARP above, CHORD below");
+    r.step(); ok(r.labels(0) == "ROOT,LENGTH,HITS,ROTATE" && r.label(4) == "NOTE", "STEP: same names for the same parameters");
+    r.step(2); ok(r.label(0) == "ARP" && r.label(4) == "CHORD", "the third face on a synth lane: ARP above, CHORD below");
     r.tap(0); r.tap(0);
     r.turn(4, 3); ok(L0.st[r.ui->cursor()].chord == 3, "B1 sets the chord");
     r.turn(5, 1); ok(L0.st[r.ui->cursor()].inv == 1, "B2 the inversion");
@@ -702,16 +731,16 @@ static void testCost() {
     // (on the full engine's table seven one-voice synth lanes are over its 5: the firmware builds the lean table, where the default fits; see the lean run)
     ok(fabsf(voiceTotal(*r.pj) - 8.5f) < 1e-4f, "default cost 7 x 1 + 3 x 2 x 0.25 = 8.5, the sounds no lane plays not counted: " + std::to_string(voiceTotal(*r.pj)));
     partEd(*r.pj, 7).voices = 8; ok(voiceTotal(*r.pj) > 8.5f + 1.0f, "8 voices on a sampler lane cost more"); partEd(*r.pj, 7).voices = 2;
-    r.key(Key::Mixer); ok(r.ui->mode() == Mode::Mixer && r.label(0) == "LEVEL 1" && r.label(7) == "MASTER", "MIXER: one view, the levels and the master: " + r.labels(0) + "," + r.labels(4));
-    r.key(Key::Mixer); ok(r.ui->mode() == Mode::Play, "MIXER again goes back");
+    r.key(Key::Glob); ok(r.ui->mode() == Mode::Mixer && r.label(0) == "LEVEL 1" && r.label(7) == "MASTER", "MIX: one page, the levels and the master: " + r.labels(0) + "," + r.labels(4));
+    r.key(Key::Glob); ok(r.ui->mode() == Mode::Play, "MIX again goes home");
     // heavy rule through the knobs
     auto A = partEd(*r.pj, 0);
     A.pages[PG_FLT1][0] = 0; A.pages[PG_FLT2][0] = 1; A.pages[PG_FLT2][5] = 0;
-    r.key(Key::Flt1); r.turn(0, 7);
+    r.page(PG_FLT1); r.turn(0, 7);
     ok(A.pages[PG_FLT1][0] == 7 && cost::heavyCount(descOf(*r.pj, 0)) == 1, "F1 can be a heavy filter");
     ok(has(r.cell(0).tag.c_str(), "HEAVY"), "the heavy model cell shows HEAVY: " + std::string(r.cell(0).tag.c_str()));
     A.pages[PG_FLT2][5] = 1; A.pages[PG_FLT2][0] = 4; A.pages[PG_FLT1][0] = 5;
-    r.key(Key::Flt2); r.turn(0, 3);
+    r.page(PG_FLT2); r.turn(0, 3);
     ok(cost::heavyCount(descOf(*r.pj, 0)) == 1 && A.pages[PG_FLT2][0] == 7 && A.pages[PG_FLT1][0] == 4, "choosing CLASSIC on F2 sends ACID on F1 to LADDER");
     ok(has(r.toast(), "ONE HEAVY FILTER"), "a toast explains it");
     ok(menuHeavy(5) && menuHeavy(7) && !menuHeavy(4) && !menuHeavy(0) && !menuHeavy(6), "ACID and CLASSIC are heavy; LADDER, LP, SOVIET are not");
@@ -745,9 +774,10 @@ static void testCost() {
 
 static void testProjectFile() {
     Rig r;
-    r.key(Key::Info); ok(r.ui->mode() == Mode::ProjectM && r.label(0) == "KEY" && r.label(1) == "SCALE", "PROJECT: T1 KEY, T2 SCALE");
+    r.info(); ok(r.ui->mode() == Mode::Info && r.label(0) == "KEY" && r.label(1) == "SCALE", "INFO's first row: T1 KEY, T2 SCALE");
     r.turn(0, 9); r.turn(1, 2); ok(r.pj->key == 9 && std::string(kScales[r.pj->scale].name) == "MINOR", "A minor");
     r.turn(0, -9); r.turn(1, -2);
+    r.memory(); ok(r.ui->mode() == Mode::ProjectM && r.label(4) == "CARD SLOT", "MEMORY: B1 picks the row");
     r.turn(4, 2); ok(r.ui->slot() == 2 && r.val(4) == "3 EMPTY", "B1 picks card slot 3: " + r.val(4));
     r.key(Key::Ok); ok(has(r.toast(), "SLOT 3 IS EMPTY"), "loading an empty slot says so");
     r.shiftKey(Key::Ok); ok(!r.sv.card[2].empty() && has(r.toast(), "SAVED TO SLOT 3"), "SHIFT + OK saves the whole project to slot 3");
@@ -779,14 +809,15 @@ static void testProjectFile() {
 static void testSilentKnobs() {
     // every knob that is neither disabled nor read-only changes something when turned
     Rig r;
-    struct M { Key k; int presses; const char* name; };
-    const M modes[] = {{Key::Lane, 0, "PLAY"}, {Key::StepK, 1, "STEP 1"}, {Key::StepK, 2, "STEP 2"},
-                       {Key::Mixer, 1, "MIXER"}, {Key::Info, 1, "PROJECT"}};
+    struct M { Key k; int presses; const char* name; int faces = 0; };
+    const M modes[] = {{Key::Lane, 0, "PLAY"}, {Key::Sub, 1, "STEPS"}, {Key::Sub, 1, "CHORD", 2},
+                       {Key::Glob, 1, "MIX"}, {Key::Info, 1, "INFO"}, {Key::Mixer, 1, "MEMORY"}};
     std::string silent;
     for (const M& m : modes)
         for (int k = 0; k < 8; ++k) {
             Rig q;
             for (int i = 0; i < m.presses; ++i) q.key(m.k);
+            for (int i = 0; i < m.faces; ++i) q.shiftKey(Key::Right);
             Cell c = q.cell(k);
             if (c.dis || c.ro) continue;
             auto snap = [&]() {
@@ -854,7 +885,7 @@ static void testReviewFindings() {
     }
     {   // a lock does not follow into the next pattern
         Rig r;
-        r.key(Key::StepK); r.hold(1, 450);
+        r.step(); r.hold(1, 450);
         ok(r.ui->lockOpen(), "lock open");
         r.tp.pat = 1;
         ok(!r.ui->lockOpen(), "after a pattern switch the lock is closed at once (before tick)");
@@ -944,7 +975,7 @@ static void testSamplePaths() {
         Rig r;
         r.sv.lib = &a;
         laneEd(*r.pj, 0, 7).smp[0][0] = (int16_t)bravoA;
-        r.key(Key::Info);
+        r.memory();
         r.shiftKey(Key::Ok);
         r.sv.lib = &c;
         r.key(Key::Ok);
@@ -1010,27 +1041,26 @@ static void testMidiMap() {
     }
     delete pj;
 
-    // the PROJECT screen, view 2
+    // INFO (one list page): the project's row, then a row for each lane's MIDI; UP and DOWN pick the row, the knobs are its
     Rig r2;
-    r2.key(Key::Info);
-    ok(r2.ui->projSub() == 0, "PROJECT opens on key and card");
-    r2.key(Key::Info);
-    ok(r2.ui->projSub() == 1 && has(r2.toast(), "MIDI"), "INFO again: the MIDI view");
-    ok(r2.labels(0) == "LANE,MIDI CH,BASE NOTE,ON CHANNEL" || r2.labels(0) == "LANE,MIDI CH,TRIG NOTE,ON CHANNEL", "MIDI view knobs: " + r2.labels(0));
-    ok(r2.val(0) == "LANE 1" && r2.val(1) == "CH 1" && r2.val(3) == "ALONE", "lane 1: " + r2.val(1) + " " + r2.val(3));
-    r2.turn(0, 8);
-    ok(r2.val(0) == "LANE 9" && r2.label(2) == "TRIG NOTE" && r2.val(2) == "38 D2" && r2.val(3) == "3 LANES", "lane 9: " + r2.val(2) + " " + r2.val(3));
-    ok(r2.cell(3).ro, "ON CHANNEL is read-only");
-    r2.turn(2, 2);
-    ok(r2.pj->sounds[8].midiNote == 40, "T3 sets the trigger note");
-    r2.turn(1, -10);
-    ok(r2.pj->sounds[8].midiCh == 0 && r2.val(1) == "OFF" && r2.cell(2).dis, "MIDI CH down to OFF; the note is then unused");
-    r2.turn(1, 30);
+    r2.info();
+    ok(r2.ui->projSub() == 1 && r2.ui->infoRow() == 0, "INFO opens on the project's row");
+    r2.key(Key::Down);
+    ok(r2.ui->infoRow() == 1 && r2.ui->midiLane() == 0, "DOWN: lane 1's MIDI");
+    ok(r2.labels(0) == "MIDI CH,BASE NOTE,ON CHANNEL," || r2.labels(0) == "MIDI CH,TRIG NOTE,ON CHANNEL,", "a lane row's knobs: " + r2.labels(0));
+    ok(r2.val(0) == "CH 1" && r2.val(2) == "ALONE", "lane 1: " + r2.val(0) + " " + r2.val(2));
+    for (int i = 0; i < 8; ++i) r2.key(Key::Down);
+    ok(r2.ui->midiLane() == 8 && r2.label(1) == "TRIG NOTE" && r2.val(1) == "38 D2" && r2.val(2) == "3 LANES", "lane 9: " + r2.val(1) + " " + r2.val(2));
+    ok(r2.cell(2).ro, "ON CHANNEL is read-only");
+    r2.turn(1, 2);
+    ok(r2.pj->sounds[8].midiNote == 40, "T2 sets the trigger note");
+    r2.turn(0, -10);
+    ok(r2.pj->sounds[8].midiCh == 0 && r2.val(0) == "OFF" && r2.cell(1).dis, "MIDI CH down to OFF; the note is then unused");
+    r2.turn(0, 30);
     ok(r2.pj->sounds[8].midiCh == 16, "MIDI CH stops at 16");
     r2.key(Key::Up);
-    ok(r2.ui->midiLane() == 7, "the list keys move the lane");
-    r2.key(Key::Info);
-    r2.key(Key::Info); ok(r2.ui->projSub() == 0, "INFO again and again: back to key and card");
+    ok(r2.ui->midiLane() == 7, "UP moves the row");
+    r2.key(Key::Info); ok(r2.ui->mode() == Mode::Play, "INFO again goes home");
 }
 
 // The end-to-end stress's findings: UI state that pointed past the model after the model changed under it.
@@ -1049,20 +1079,20 @@ static void testSettle() {
     {   // a sound page the new lane's part does not have
         Rig r;
         r.tap(0);
-        r.key(Key::Flt1);
+        r.page(PG_FLT1);
         r.tap(7);
         ok(r.ui->page() == PG_SFLT, "FLT1 on a synth lane, then a sampler lane: its FILTER page");
-        r.key(Key::Osc1);
+        r.key(Key::Flt1);
         r.tap(0);
         ok(r.ui->page() == PG_OSC1, "SMP on a sampler lane, then a synth lane: OSC1");
     }
     {   // paste of a shorter lane: the cursor comes back inside it
         Rig r;
-        r.key(Key::StepK);
+        r.step();
         r.ln().n = 16;
         r.key(Key::Copy);
         r.ln().n = 24;
-        r.key(Key::Left);
+        r.shiftKey(Key::Left);
         ok(r.ui->cursor() == 23, "cursor on step 24");
         r.key(Key::Paste);
         r.cell(0);
@@ -1070,7 +1100,7 @@ static void testSettle() {
     }
     {   // a step held while its lane gets shorter: no lock opens past the end
         Rig r;
-        r.key(Key::StepK);
+        r.step();
         r.ln().n = 16;
         r.ui->layerDown(7);
         r.ln().n = 4;
@@ -1081,11 +1111,11 @@ static void testSettle() {
     }
     {   // hold + turn with a lock open: the held step is edited (the lock moves to it)
         Rig r;
-        r.key(Key::StepK);
+        r.step();
         auto L = r.ln();
         r.hold(4, 450);
         ok(r.ui->lockOpen() && r.ui->lockIdx() == 4, "lock on step 5");
-        r.key(Key::Flt1);
+        r.page(PG_FLT1);
         r.ui->layerDown(6);
         r.sv.now += 400;
         r.ui->tick();
@@ -1094,7 +1124,7 @@ static void testSettle() {
         ok(L.st[6].hasLock(lockKey(PG_FLT1, 1)) && !L.st[4].hasLock(lockKey(PG_FLT1, 1)), "hold step 7 + turn: step 7's lock, not step 5's");
         ok(r.ui->lockOpen() && r.ui->lockIdx() == 6, "the lock stays on step 7");
         // in STEP: hold another step and turn NOTE
-        r.key(Key::StepK);
+        r.step();
         int noteKnob = -1;
         for (int i = 0; i < 8; ++i) if (r.label(i) == "NOTE") noteKnob = i;
         if (noteKnob >= 0) {
@@ -1153,11 +1183,11 @@ static void testFx() {
     ok(pj->fx.delay[0] == 7 && pj->fx.reverb[1] == 0 && pj->fx.amp[1][6] == 3 && pj->fx.send[0][1] == 127 && pj->fx.send[2][3] == 0, "sanitize clamps lists and values, the spare send is 0");
     delete pj;
 
-    // the FX screen: the bottom-left key, its six views, the knobs
+    // the FX screen: one list page of six views, the knobs
     {
         Rig r;
-        r.key(Key::Spare);
-        ok(r.ui->mode() == Mode::Fx && r.ui->fxView() == FX_DELAY && has(r.toast(), "FX 1/6: DELAY"), "the bottom-left key opens FX on DELAY");
+        r.key(Key::ModK);
+        ok(r.ui->mode() == Mode::Fx && r.ui->fxView() == FX_DELAY && has(r.toast(), "FX 1/6: DELAY"), "the FX key opens FX on DELAY");
         ok(r.labels(0) == "MODE,TIME,FEEDBACK,TONE" && r.labels(4) == "SPREAD,MOD,HPF,RETURN", "DELAY knobs: " + r.labels(0) + " / " + r.labels(4));
         ok(r.val(0) == "1/8" && r.val(1) == "254 ms" && r.cell(1).dis, "MODE 1/8 at the default 118 BPM sets the time from the tempo; TIME is greyed out (" + r.val(1) + ")");
         r.turn(1, 1);
@@ -1170,8 +1200,8 @@ static void testFx() {
         ok(r.pj->fx.delay[2] == fxDefault(FX_DELAY, 2) + 10, "FEEDBACK");
         r.shiftTurn(2, 2);
         ok(r.pj->fx.delay[2] == fxDefault(FX_DELAY, 2) + 10 + 12, "SHIFT turns six times faster");
-        r.key(Key::Spare);
-        ok(r.ui->fxView() == FX_REVERB && r.labels(0) == "SIZE,DECAY,DAMP,PRE-DLY", "FX again: REVERB");
+        r.key(Key::Down);
+        ok(r.ui->fxView() == FX_REVERB && r.labels(0) == "SIZE,DECAY,DAMP,PRE-DLY", "DOWN: REVERB");
         r.key(Key::Down);
         ok(r.ui->fxView() == FX_CHORUS, "the list keys move through the views");
         r.key(Key::Down); r.key(Key::Down);
@@ -1188,8 +1218,10 @@ static void testFx() {
         ok(r.ui->sel() == 7 && r.ui->part() == 7 && r.val(2) == "0%", "T1 picks the lane, and so its sound");
         r.key(Key::Down);
         ok(r.ui->fxView() == FX_SENDS, "the last view is the last");
-        r.key(Key::Spare);
-        ok(r.ui->fxView() == FX_DELAY && r.ui->mode() == Mode::Fx, "the key from the last view wraps to the first");
+        r.key(Key::ModK);
+        ok(r.ui->mode() == Mode::Play, "the FX key again goes home: nothing cycles");
+        r.fx();
+        ok(r.ui->fxView() == FX_SENDS && r.ui->mode() == Mode::Fx, "and FX opens on the view it was on");
         r.key(Key::Down); r.key(Key::Down); r.key(Key::Down); r.key(Key::Down); r.key(Key::Down);
         // CLEAR: the view back to defaults, undone by SHIFT + CLEAR
         r.turn(1, 20);
@@ -1226,7 +1258,7 @@ static void testFx() {
         r.key(Key::Ok); r.key(Key::Add); r.key(Key::Copy); r.key(Key::Paste);
         ok(r.lane(0).st[0].ov == ov && r.ui->mode() == Mode::Fx, "OK, +, copy and paste do nothing on FX");
         r.key(Key::Lane);
-        ok(r.ui->mode() == Mode::Play, "LANE goes back");
+        ok(r.ui->mode() == Mode::Play, "HOME goes home");
     }
 
 }
@@ -1284,7 +1316,7 @@ static void testWaves() {
     ws.present[4] = ws.present[21] = ws.present[95] = true;
     Rig r;
     r.tap(0);
-    r.key(Key::Osc1);
+    r.soundKey(Key::Osc1);
     ok(r.label(0) == "WAVE" && r.label(1) == "PD SHAPE", "OSC 1: WAVE, PD SHAPE");
     const int start = partEd(*r.pj, r.ui->part()).pages[PG_OSC1][0];
     r.turn(0, 3);
@@ -1310,9 +1342,9 @@ static void testWaves() {
     ok(r.cell(0).warn && has(r.val(0), "?"), "a bank whose file is missing is flagged: " + r.val(0));
     // WAVE cannot be p-locked (a table is loaded for a part, not for a step); POSITION can
     partEd(*r.pj, r.ui->part()).pages[PG_OSC1][0] = kBasicWaves + 4;
-    r.key(Key::StepK);
+    r.stepNext();
     r.hold(2, 450);
-    r.key(Key::Osc1);
+    r.soundKey(Key::Osc1);
     r.turn(0, 1);
     ok(has(r.toast(), "NOT LOCKABLE"), "the WAVE knob is not lockable: " + r.toast());
     r.turn(1, 5);
@@ -1362,7 +1394,7 @@ static void testParts() {
         for (int i = 0; i < kSounds; ++i) { static_cast<Panel&>(*r.ui).selectLane(i); each = each && r.ui->part() == i; }
         ok(each, "selecting a lane shows its own sound");
         static_cast<Panel&>(*r.ui).selectLane(6);
-        r.key(Key::Mixer);
+        r.key(Key::Glob);
         const int16_t was = r.pj->sounds[6].colour[engines::colour::LEVEL];
         r.turn(0, -3);
         ok(r.pj->sounds[6].colour[engines::colour::LEVEL] < was && r.pj->sounds[5].colour[engines::colour::LEVEL] == r.pj->sounds[0].colour[engines::colour::LEVEL],
@@ -1684,7 +1716,7 @@ static void testSlices() {
     {   // the panel
         Rig r;
         r.tap(7);
-        r.key(Key::Osc2);
+        r.soundKey(Key::Osc2);
         ok(r.ui->mode() == Mode::Sound && r.ui->page() == PG_SLC, "OSC 2 on a sampler lane opens SLICE");
         ok(r.label(0) == "MODE" && r.label(7) == "GRID", "with its eight knobs");
         r.turn(7, 3);   // GRID 16
@@ -1693,8 +1725,8 @@ static void testSlices() {
         const int smp = r.lane(7).sample();
         const SliceMap* m = findSlices(*r.pj, smp);
         ok(m && m->count == 16 && r.lane(7).smpParam(PG_SLC, SLC_MODE) == SLICE_SYNC, "turning MODE on cuts the sample: " + std::to_string(m ? m->count : -1));
-        r.key(Key::Osc2);
-        ok(r.ui->page() == PG_SLC && r.ui->sliceEdit() && r.label(0) == "SLICE" && r.label(7) == "MERGE", "the key again: one slice at a time");
+        r.key(Key::Ok);
+        ok(r.ui->page() == PG_SLC && r.ui->sliceEdit() && r.label(0) == "SLICE" && r.label(7) == "MERGE", "OK on the SLICE face: one slice at a time");
         r.turn(0, 3);
         ok(r.ui->sliceSel() == 3 && r.val(0) == "4/16" && r.sv.sliceAuditions.back() == 3, "SLICE walks through them, and plays each");
         const uint32_t s3 = m->s[3].start;
@@ -1714,13 +1746,13 @@ static void testSlices() {
         full->count = kSlices;
         r.turn(6, 1);
         ok(full->count == kSlices && has(r.toast(), "32 SLICES"), "SPLIT at the 32-slice limit is disabled and says why: " + r.toast());
-        r.key(Key::Osc2);
-        ok(r.ui->mode() != Mode::Sound || r.ui->page() != PG_SLC, "and the key a third time leaves");
+        r.key(Key::Ok);
+        ok(r.ui->page() == PG_SLC && !r.ui->sliceEdit(), "and OK again: the whole sample");
         r.home();
         // a step's slice
-        r.key(Key::StepK);
+        r.stepNext();
         r.tap(7);
-        r.key(Key::StepK);
+        r.stepNext();
         ok(r.ui->stepSub() == 1 && r.label(1) == "STEP SLICE" && r.val(1) == "AUTO", "the step's second view has its slice");
         r.turn(1, 3);
         auto st = r.lane(7).st[r.ui->cursor()];
@@ -1732,16 +1764,15 @@ static void testSlices() {
     {   // undo keeps what was there
         Rig r;
         r.tap(7);
-        r.key(Key::Osc2);
+        r.soundKey(Key::Osc2);
         r.turn(7, 1);
         r.turn(0, 1);
         const int smp = r.lane(7).sample();
         const SliceMap* m = findSlices(*r.pj, smp);
         ok(m && m->count == 4, "GRID 4 and STEP cut four");
-        r.key(Key::Osc2);
+        r.key(Key::Ok);
         r.turn(2, 5);
-        r.key(Key::Osc2);        // leaves SLICE EDIT
-        r.key(Key::Osc2);        // and back on the page
+        r.key(Key::Ok);          // leaves SLICE EDIT
         r.turn(7, 1);            // GRID 8
         r.ui->tick();
         ok(m->count == 4, "the cut waits for the knob to stop");
@@ -1895,7 +1926,7 @@ static void testLoops() {
     {   // the panel
         Rig r;
         r.tap(7);
-        r.key(Key::Sub);
+        r.soundKey(Key::Sub);
         ok(r.ui->mode() == Mode::Sound && r.ui->page() == PG_LOOP && r.label(0) == "AUTO" && r.label(1) == "XFADE" && r.label(3) == "CURVE", "SUB on a sampler lane opens LOOP");
         ok(r.val(1) == "OFF", "with no fade");
         r.turn(1, 64);
@@ -1929,7 +1960,7 @@ static void testLoops() {
         ok(findLoopFit(*r.pj, smp, sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(lp)), "SEARCH looks again");
         r.home();
         r.tap(7);
-        r.key(Key::Sub);
+        r.soundKey(Key::Sub);
         r.turn(1, 5);
         r.home();
         Project* out = new Project; Project* scratch = new Project;
@@ -1988,9 +2019,9 @@ static void testRecord() {
         ok(g.ui->mode() == Mode::Play && !g.sv.recListening, "the LANE key leaves the REC screen properly: no take runs on out of sight");
         g.key(Key::Rec);
         ok(g.sv.recListening, "REC opens it again");
-        g.key(Key::Mixer);
+        g.key(Key::Glob);
         ok(g.ui->mode() == Mode::Mixer && !g.sv.recListening, "another screen closes the input");
-        g.key(Key::Lane);
+        g.key(Key::Rec);
         ok(g.ui->mode() == Mode::Record && g.sv.recListening, "and back on the REC screen the input is open again");
     }
     ok(r.label(0) == "SOURCE" && r.label(3) == "THRESHOLD" && r.label(6) == "AUTO STOP", "with its knobs");
@@ -2128,7 +2159,7 @@ static void testSampleBrowser() {
     {   // it remembers
         Card r;
         r.toFolder(4, "TOM");
-        r.key(Key::Osc1);
+        r.soundKey(Key::Osc1);
         ok(r.label(0) == "TOM" && r.lane(7).sample() == 0, "the folder stays when the screen changes: the SAMPLE page's T1 is the same picker");
         r.home();
         r.tap(8);
@@ -2172,7 +2203,7 @@ static void testSampleBrowser() {
 
     {   // a step's sample lock
         Card r;
-        r.key(Key::StepK); r.key(Key::StepK);
+        r.stepNext(); r.stepNext();
         r.ui->layerDown(2); r.ui->layerUp(2);
         const int key = lockKey(PG_SMP, 0);
         auto st = r.lane(7).st[2];
@@ -2241,12 +2272,12 @@ static void testSampleBrowser() {
 
     {   // the folder of a step's pick is where the lane's next step starts, also when the folder knob never moved
         Card r;
-        r.key(Key::StepK); r.key(Key::StepK);
+        r.stepNext(); r.stepNext();
         r.lane(7).st[2].setLock(lockKey(PG_SMP, 0), (int16_t)r.nth("TOM", 3));
-        r.key(Key::Right); r.key(Key::Right);
+        r.shiftKey(Key::Right); r.shiftKey(Key::Right);
         r.turn(4, 1);
         ok(r.lane(7).st[2].lockValue(lockKey(PG_SMP, 0), -1) == r.nth("TOM", 4), "(a turn inside the lock's folder)");
-        r.key(Key::Right);
+        r.shiftKey(Key::Right);
         ok(r.val(4) == "LANE" && r.cell(4).tag == "TOM", "the next step with no lock starts there");
     }
 
@@ -2257,8 +2288,8 @@ static void testSampleBrowser() {
         a.mute = 0; a.eu = 0; a.n = 8;
         for (auto s : a.st) { s.ov = 0; s.clearLocks(); }
         a.st[2].ov = 1;
-        r.key(Key::StepK); r.key(Key::StepK);
-        r.key(Key::Right); r.key(Key::Right);
+        r.stepNext(); r.stepNext();
+        r.shiftKey(Key::Right); r.shiftKey(Key::Right);
         r.toFolder(4, "CYMBAL");
         r.turn(4, 1); r.turn(4, 4);
         const int want = r.nth("CYMBAL", 4);
@@ -2271,27 +2302,27 @@ static void testSampleBrowser() {
             for (int i = 0; i < o.nLocks; ++i) played = played || (o.locks[i].key == lockKey(PG_SMP, 0) && o.locks[i].value == want);
         ok(played, "the note carries the sample lock picked in the folder");
         r.home();
-        r.key(Key::Info);
+        r.memory();
         r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift);
         a.st[2].clearLocks();
         r.key(Key::Ok);
         ok(r.lane(7).st[2].lockValue(lockKey(PG_SMP, 0), -1) == want, "saved and loaded by its path, the same sample");
-        r.key(Key::StepK);
+        r.stepNext();
         ok(r.ui->stepSub() == 1 && r.ui->cursor() == 2 && r.label(4) == "STEP CYMBAL", "and the knob on it starts in its folder");
     }
 
     {   // the SAMPLE page, and a lock opened on it
         Card r;
-        r.key(Key::Osc1);
+        r.soundKey(Key::Osc1);
         ok(r.label(0) == "KICK" && r.val(0) == "Kick 808", "T1 on the SAMPLE page");
         r.toFolder(0, "SYNTH");
         ok(r.lane(7).sample() == 0, "SHIFT + T1 is the folder knob here too");
         r.turn(0, 1);
         ok(r.lane(7).sample() == r.nth("SYNTH", 0), "T1 picks");
         r.home();
-        r.key(Key::StepK); r.hold(2, 450);
+        r.stepNext(); r.hold(2, 450);
         ok(r.ui->lockOpen(), "(a lock is open)");
-        r.key(Key::Osc1);
+        r.soundKey(Key::Osc1);
         const uint8_t key = lockKey(PG_SMP, 0);
         ok(r.val(0) == "LANE" && r.label(0) == "STEP SAMPLE", "on an open lock T1 is the step's sample");
         r.turn(0, 1);
@@ -2341,7 +2372,7 @@ static void testSampleBrowser() {
         knobTo(4, 0.5f);
         ok(fabsf(r.ui->knobPlace(4) - 0.5f) < 2.0f / vin && r.lib->items[r.lane(7).sample()].cat == r.cat("VINYL"), "and a drag from there picks in it");
         // STEP SAMPLE: LANE, then the folder
-        r.key(Key::StepK); r.key(Key::StepK);
+        r.stepNext(); r.stepNext();
         r.ui->layerDown(2); r.ui->layerUp(2);
         const float lane = r.ui->knobPlace(4);
         r.turn(4, 1);
@@ -2451,8 +2482,8 @@ static void testSampleBrowser() {
         ok(e.label(4) == "SAMPLE" && e.val(4) == "?", "no samples at all: nothing to show");
         e.ui->turn(4, 1);
         e.shiftTurn(4, 1);
-        e.key(Key::Osc1); e.ui->turn(0, 1); e.shiftTurn(0, 1); e.home();
-        e.key(Key::StepK); e.key(Key::StepK); e.ui->turn(4, 1); e.shiftTurn(4, 1);
+        e.soundKey(Key::Osc1); e.ui->turn(0, 1); e.shiftTurn(0, 1); e.home();
+        e.stepNext(); e.stepNext(); e.ui->turn(4, 1); e.shiftTurn(4, 1);
         ok(!e.lane(7).st[0].hasLock(lockKey(PG_SMP, 0)), "and the knobs do nothing");
         ok(e.ui->knobPlace(4) < 0.0f || e.ui->knobPlace(4) == 0.0f, "no place to show");
         e.home();
@@ -2565,8 +2596,8 @@ static void testNames() {
     r.ui->keyDown(Key::Shift); r.ui->turn(2, 1); r.ui->keyUp(Key::Shift);
     r.ui->keyDown(Key::Shift); r.ui->turn(2, -1); r.ui->keyUp(Key::Shift);
     ok(!has(r.toast(), "CATHODE") && has(r.toast(), "A SYNTH"), "SOUND's toast: " + r.toast());
-    r.key(Key::Spare);
-    for (int i = 0; i < 5; ++i) r.key(Key::Spare);
+    r.fxNext();
+    for (int i = 0; i < 5; ++i) r.fxNext();
     ok(!has(r.val(0), "CATHODE") && r.val(0) == "LANE 2", "the FX screen's LANE: " + r.val(0));
 }
 
@@ -2582,7 +2613,7 @@ static void testKnobStops() {
     r.ui->knobPlace(5, &stop);
     ok(stop == 0.0f, "LEVEL: too fine to matter");
     r.tap(9);
-    r.key(Key::Osc2);
+    r.soundKey(Key::Osc2);
     ok(r.ui->mode() == Mode::Sound && r.ui->page() == PG_SLC, "the SLICE page");
     r.ui->knobPlace(0, &stop);
     ok(fabs(stop - 0.5f) < 1e-6f, "MODE is a list of three");
@@ -2590,16 +2621,16 @@ static void testKnobStops() {
     ok(fabs(stop - 0.25f) < 1e-6f, "GRID is a list of five");
     r.turn(0, 1);
     r.ui->tick();
-    r.key(Key::StepK);
-    r.key(Key::StepK);
+    r.stepNext();
+    r.stepNext();
     ok(r.ui->mode() == Mode::Step && r.ui->stepSub() == 1, "a sliced lane's second step view");
     ok(r.ui->knobPlace(1, &stop) == 0.0f && stop > 0.0f, "STEP SLICE has a place: no lock, at the bottom");
-    r.key(Key::Osc1);
+    r.soundKey(Key::Osc1);
     ok(r.ui->page() == PG_SMP, "the SAMPLE page");
     r.ui->knobPlace(3, &stop);
     ok(fabs(stop - 0.5f) < 1e-6f, "PLAY is a list of three");
-    r.key(Key::Spare);
-    for (int i = 0; i < FX_VIEWS && r.ui->fxView() != FX_AMP; ++i) r.key(Key::Spare);
+    r.fxNext();
+    for (int i = 0; i < FX_VIEWS && r.ui->fxView() != FX_AMP; ++i) r.fxNext();
     r.ui->knobPlace(0, &stop);
     ok(stop > 0.1f, "the amp's MODEL is a short list: " + std::to_string(stop));
     r.ui->knobPlace(1, &stop);
@@ -2608,8 +2639,8 @@ static void testKnobStops() {
     ok(stop == 0.0f, "no such knob, no stops");
     // the knobs of two values
     Rig t;
-    t.key(Key::StepK);
-    t.key(Key::StepK);
+    t.stepNext();
+    t.stepNext();
     t.ui->knobPlace(6, &stop);
     ok(stop == 1.0f, "VOICING is one of two");
 }
@@ -2712,12 +2743,12 @@ static void testFxLocks() {
     }
     {   // the UI: hold a step, press FX, turn
         Rig r;
-        r.key(Key::StepK);
+        r.stepNext();
         auto a = r.ln();
         a.eu = 0; a.n = 8;
         r.ui->layerDown(2); r.sv.now += 400; r.ui->tick(); r.ui->layerUp(2);
         ok(r.ui->lockOpen(), "a held step opens its lock");
-        r.key(Key::Spare);
+        r.fxNext();
         ok(r.ui->mode() == Mode::Fx && r.ui->fxView() == FX_SENDS && r.ui->lockOpen(), "FX keeps the lock open on the SENDS view");
         ok(r.cell(0).dis && r.label(1) == "DELAY", "the lane knob is off; DELAY, REVERB and CHORUS are the locks");
         r.turn(2, 6);
@@ -2727,7 +2758,7 @@ static void testFxLocks() {
         ok(has(r.toast(), "LOCKED TO ITS LANE"), "the lane knob explains itself: " + r.toast());
         r.key(Key::PartK);
         ok(r.ui->lockOpen() && r.ui->part() == a.part, "PART does nothing (L11): the lock stays");
-        r.key(Key::Spare);
+        r.fxNext();
         ok(r.ui->fxView() == FX_AMP, "FX again: the amp (only the two views the lock can use)");
         r.turn(1, 3);
         ok(has(r.toast(), "AMP IS OFF") && !a.st[2].hasLock(lockKey(PG_FXAMP, 1)), "an amp that is off cannot be locked");
@@ -2739,17 +2770,17 @@ static void testFxLocks() {
         ok(!a.st[2].hasLock(lockKey(PG_FXAMP, 0)), "MODEL is not lockable");
         r.turn(6, 1);
         ok(!a.st[2].hasLock(lockKey(PG_FXAMP, 6)), "nor is CAB");
-        r.key(Key::Lane);
-        ok(r.ui->mode() == Mode::Step && r.ui->lockOpen(), "L goes back to the step with its lock still open");
-        r.key(Key::Spare);
+        r.key(Key::ModK);
+        ok(r.ui->mode() == Mode::Step && r.ui->lockOpen(), "the FX key again with a lock open goes back to the step, the lock still open");
+        r.fxNext();
         r.key(Key::Clear);
         ok(a.st[2].nLocks == 0, "CLEAR clears the step's locks, effects included");
         r.key(Key::Lane);
         r.tap(2);   // the same step again: the lock closes
         ok(!r.ui->lockOpen(), "tapping the step closes the lock");
-        r.key(Key::Spare);
+        r.fxNext();
         ok(r.ui->mode() == Mode::Fx && !r.ui->lockOpen() && r.ui->fxView() == FX_AMP, "without a lock the FX screen is as before (it stays on the view it was on)");
-        r.key(Key::Spare);
+        r.fxNext();
         ok(r.ui->fxView() == FX_SENDS, "and FX goes through all six views again");
         r.turn(1, 3);
         ok(r.pj->fx.send[r.ui->part()][0] == 3 && !a.st[2].hasLock(lockKey(PG_FXSEND, 0)), "and a knob there sets the part's own send");
@@ -2786,13 +2817,13 @@ static void testFxLocks() {
     }
     {   // the state follows the lock: back from a view that cannot lock, and PART cannot move away from the lane
         Rig r;
-        r.key(Key::Spare); r.key(Key::Spare); r.key(Key::Spare); r.key(Key::Spare);   // the COMP view
-        r.key(Key::StepK);
+        r.fxNext(); r.fxNext(); r.fxNext(); r.fxNext();   // the COMP view
+        r.stepNext();
         r.ui->layerDown(3); r.sv.now += 400; r.ui->tick(); r.ui->layerUp(3);
-        r.key(Key::Lane);
+        r.fx();
         r.ui->settle();
         ok(!(r.ui->mode() == Mode::Fx && r.ui->lockOpen()) || (r.ui->fxView() == FX_SENDS || r.ui->fxView() == FX_AMP), "an open lock never sits on a view that cannot lock it");
-        r.key(Key::Spare);
+        r.fxNext();
         r.ui->settle();
         ok(r.ui->mode() == Mode::Fx && r.ui->lockOpen() && (r.ui->fxView() == FX_SENDS || r.ui->fxView() == FX_AMP) && r.ui->part() == r.ln().part, "FX with a lock: the lane's part, SENDS or AMP");
     }
@@ -3005,15 +3036,15 @@ static void testMidiExport() {
 // CLOCK is the project's (on PROJECT since the GLOBAL page was cut, L11), and a sampler lane's LFO has three places to go
 static void testGlobalAndMod() {
     Rig r;
-    r.key(Key::Info);
-    ok(r.label(5) == "CLOCK", "PROJECT has CLOCK on T6: " + r.label(5));
-    r.turn(5, 1);
+    r.info();
+    ok(r.label(2) == "CLOCK", "INFO's project row has CLOCK on T3: " + r.label(2));
+    r.turn(2, 1);
     bool all = true;
     for (int si = 0; si < kSounds; ++si) all = all && partEd(*r.pj, si).pages[PG_GLOB][4] == 1;
-    ok(all && r.val(5) == "MIDI", "it is set for the project, on every part: " + r.val(5));
-    r.turn(5, 5);
-    ok(partEd(*r.pj, 3).pages[PG_GLOB][4] == 2 && r.val(5) == "SYNC", "and stops at SYNC");
-    r.turn(5, -5);
+    ok(all && r.val(2) == "MIDI", "it is set for the project, on every part: " + r.val(2));
+    r.turn(2, 5);
+    ok(partEd(*r.pj, 3).pages[PG_GLOB][4] == 2 && r.val(2) == "SYNC", "and stops at SYNC");
+    r.turn(2, -5);
     r.home();
     r.tp.clockExt = 1;
     partEd(*r.pj, 0).pages[PG_GLOB][4] = 1;
@@ -3024,8 +3055,8 @@ static void testGlobalAndMod() {
     partEd(*r.pj, 0).pages[PG_GLOB][4] = 0;
     {   // CLOCK is the project's: a preset leaves it, an undo keeps it, and a file from before it worked means nothing by it
         Rig u;
-        u.key(Key::Info);
-        u.turn(5, 1);
+        u.info();
+        u.turn(2, 1);
         u.home();
         const int id = presetIdAt(4);
         ok(presetLoad(id), "a preset from the card");
@@ -3039,7 +3070,7 @@ static void testGlobalAndMod() {
         ok(same, "and so does an undo");
     }
     r.tap(7);
-    r.key(Key::ModK);
+    r.page(PG_MOD);
     ok(r.ui->mode() == Mode::Sound && r.label(2) == "LFO DEST", "a sampler lane has MOD");
     r.turn(2, 8);
     ok(r.val(2) == "AMP", "its LFO stops at AMP: " + r.val(2));
@@ -3047,15 +3078,15 @@ static void testGlobalAndMod() {
 
 static void testExportScreen() {
     Rig r;
-    r.key(Key::Info); r.key(Key::Info); r.key(Key::Info);
-    ok(r.ui->projSub() == 2 && has(r.toast(), "PROJECT 3/3") && r.label(4) == "PATTERN" && r.label(5) == "EXPORT", "INFO goes on to EXPORT: " + r.toast());
-    ok(r.val(5) == "WAV", "a pattern to one WAV first: " + r.val(5));
-    r.turn(5, 1); ok(r.val(5) == "STEMS", "then stems");
-    r.turn(5, 1); ok(r.val(5) == "MIDI FILE", "then a MIDI file");
-    r.turn(5, 5); ok(r.ui->exportKind() == EXPORT_MIDI, "and stops there");
+    r.memory(); r.turn(4, kFactoryProjects + kCardSlots);
+    ok(r.ui->projSub() == 2 && r.val(4) == "EXPORT" && r.label(5) == "PATTERN" && r.label(6) == "EXPORT", "MEMORY's last row is EXPORT: " + r.labels(4));
+    ok(r.val(6) == "WAV", "a pattern to one WAV first: " + r.val(6));
+    r.turn(6, 1); ok(r.val(6) == "STEMS", "then stems");
+    r.turn(6, 1); ok(r.val(6) == "MIDI FILE", "then a MIDI file");
+    r.turn(6, 5); ok(r.ui->exportKind() == EXPORT_MIDI, "and stops there");
+    r.turn(6, -2);
+    r.turn(5, 2); ok(r.val(5) == "P3", "B1 picks the pattern: " + r.val(5));
     r.turn(5, -2);
-    r.turn(4, 2); ok(r.val(4) == "P3", "B1 picks the pattern: " + r.val(4));
-    r.turn(4, -2);
     r.sv.exportRefuses = true;
     r.key(Key::Ok); ok(has(r.toast(), "NOT EXPORTED") && !r.ui->exporting(), "a card that refuses says so: " + r.toast());
     r.sv.exportRefuses = false;
@@ -3080,11 +3111,11 @@ static void testExportScreen() {
     ok(has(r.toast(), "2 SAMPLES MISSING"), "samples that did not load are told: " + r.toast());
     r.sv.exportMissing = 0;
     r.sv.exportResult = EXPORT_RUNNING;
-    r.turn(5, 2); r.tp.playing = 1; r.key(Key::Ok);
+    r.turn(6, 2); r.tp.playing = 1; r.key(Key::Ok);
     ok(r.ui->exporting() && r.tp.playing, "a MIDI file leaves what plays alone");
-    r.sv.exportResult = EXPORT_DONE; r.ui->tick(); r.tp.playing = 0; r.turn(5, -2);
+    r.sv.exportResult = EXPORT_DONE; r.ui->tick(); r.tp.playing = 0; r.turn(6, -2);
     r.sv.exportResult = EXPORT_RUNNING;
-    r.key(Key::Clear); ok(has(r.toast(), "DELETING IS IN PROJECT 1/3") && !r.sv.card[0].size(), "the small ring deletes nothing here: " + r.toast());
+    r.key(Key::Clear); ok(r.ui->deleteAsked() == -1 && !r.sv.card[0].size(), "the small ring deletes nothing on EXPORT: " + r.toast());
 }
 
 // A new project has nothing to play. The factory's come ahead of the card on PROJECT, and loading one gives a copy to change
@@ -3165,7 +3196,7 @@ static void testFactoryProjects() {
         const int used = partEd(*p, 0).voices + partEd(*p, 1).voices;
         ok(used <= 4 && partEd(*p, 2).type == PT_SAMPLER, name + " stays on the voices the board carries");
         // it plays: a run through every pattern, at once and with nothing refused
-        r.key(Key::Info);
+        r.memory();
         r.turn(4, i - kFactoryProjects);
         r.key(Key::Ok);
         ok(std::string(r.pj->name) == name && r.ui->loadedSlot() == i - kFactoryProjects, name + " loads from the list");
@@ -3183,7 +3214,7 @@ static void testFactoryProjects() {
     }
 
     Rig r;
-    r.key(Key::Info);
+    r.memory();
     r.turn(4, -1); ok(r.ui->slot() == -1 && r.val(4) == "F3" && r.label(4) == "FACTORY", "B1 goes on past slot 1 to the factory: " + r.val(4));
     r.turn(4, -5); ok(r.ui->slot() == -kFactoryProjects && r.val(4) == "F1", "and stops at F1");
     r.key(Key::Up); ok(r.ui->slot() == -kFactoryProjects, "so does the up key");
@@ -3199,7 +3230,7 @@ static void testFactoryProjects() {
     r.turn(4, 2); ok(r.ui->slot() == 0, "the card's slots come next");
     r.shiftKey(Key::Ok);
     { SlotInfo si; ok(r.sv.slotInfo(0, si) && std::string(si.name) == "TECHNO" && si.bpm == 140 && r.ui->loadedSlot() == 0, "a changed copy goes to a slot under its own name"); }
-    r.turn(4, kCardSlots); ok(r.ui->slot() == kCardSlots - 1 && r.val(4) == "30 EMPTY", "thirty slots: " + r.val(4));
+    r.turn(4, kCardSlots - 1); ok(r.ui->slot() == kCardSlots - 1 && r.val(4) == "30 EMPTY", "thirty slots: " + r.val(4));
     r.sv.slotReads = 0;
     r.shiftKey(Key::Ok); ok(!r.sv.card[kCardSlots - 1].empty() && r.sv.slotReads <= 2, "a save reads its own slot again, not all thirty: " + std::to_string(r.sv.slotReads));
     r.sv.slotReads = 0;
@@ -3211,7 +3242,7 @@ static void testFactoryProjects() {
 // CLEAR on a PROJECT slot asks, and again deletes; one undo writes it back
 static void testDeleteSlot() {
     Rig r;
-    r.key(Key::Info);
+    r.memory();
     r.turn(4, 2);
     r.key(Key::Clear); ok(has(r.toast(), "SLOT 3 IS EMPTY") && r.ui->deleteAsked() == -1, "an empty slot has nothing to delete: " + r.toast());
     const int bpm = r.pj->bpm;
@@ -3304,7 +3335,7 @@ static void testDeleteSlot() {
     delete back;
     {   // a card that has gone: nothing was deleted, whatever it took to find out
         Rig c;
-        c.key(Key::Info);
+        c.memory();
         c.shiftKey(Key::Ok);
         c.sv.pulled = true;
         c.key(Key::Clear); c.sv.now += 400; c.key(Key::Clear); c.sv.now += 400; c.key(Key::Clear);
@@ -3316,7 +3347,7 @@ static void testDeleteSlot() {
     {   // an undo never leaves LOADED on a slot that has gone
         Project* b = new Project;
         Rig c;
-        c.key(Key::Info);
+        c.memory();
         c.pj->bpm = 100; c.shiftKey(Key::Ok);
         c.key(Key::Down); c.pj->bpm = 110; c.shiftKey(Key::Ok); c.key(Key::Up);
         c.key(Key::Clear); c.sv.now += 400; c.key(Key::Clear); c.sv.now += 400;            // slot 1 goes, and slot 2 is the loaded one
@@ -3340,10 +3371,10 @@ static void testDeleteSlot() {
         delete b;
     }
 
-    // the MIDI view has no slots, and CLEAR takes nothing from the lanes behind this screen
+    // INFO has no slots, and CLEAR takes nothing from the lanes behind these screens
     const Ground before = r.pj->grounds[0];
-    r.key(Key::Clear); ok(memcmp(&before, &r.pj->grounds[0], sizeof before) == 0, "CLEAR on PROJECT leaves the lane");
-    r.key(Key::Info); r.key(Key::Clear); ok(has(r.toast(), "DELETING IS IN PROJECT 1/3") && r.ui->deleteAsked() == -1, "the MIDI view says where: " + r.toast());
+    r.key(Key::Clear); ok(memcmp(&before, &r.pj->grounds[0], sizeof before) == 0, "CLEAR on MEMORY leaves the lane");
+    r.info(); r.key(Key::Clear); ok(memcmp(&before, &r.pj->grounds[0], sizeof before) == 0 && r.ui->deleteAsked() == -1, "and on INFO deletes nothing");
 }
 
 static void testSavePreset() {
@@ -3355,7 +3386,7 @@ static void testSavePreset() {
     const int part = r.ui->part();
     ok(partEd(*r.pj, part).preset == 10, "a library preset is on the part");
     partEd(*r.pj, part).pages[PG_FLT1][1] = 33;   // the sound is edited after the load
-    r.key(Key::Flt1);
+    r.soundKey(Key::Flt1);
     ok(r.ui->mode() == Mode::Sound, "on the FILTER 1 page");
     r.shiftKey(Key::Ok);
     ok(r.ui->mode() == Mode::Save, "SHIFT + OK on a sound page opens SAVE PRESET");
@@ -3363,7 +3394,7 @@ static void testSavePreset() {
     ok(r.label(0) == "CURSOR" && r.label(1) == "CHARACTER" && r.val(1) == "A" && r.val(2) == "BASS" && r.val(3) == "NEW" && r.val(4) == "1000", "the knobs: cursor, character, category, mode, id: " + r.val(4));
     r.turn(1, 1);
     ok(r.val(1) == "B", "knob 2 changes the character");
-    r.key(Key::Right);
+    r.shiftKey(Key::Right);
     r.turn(2, 1);
     ok(r.val(0) == "2/20" && r.val(2) == "LEAD", "the arrow moves the cursor, knob 3 the category: " + r.val(0) + " " + r.val(2));
     r.turn(2, -1);
@@ -3435,10 +3466,10 @@ static void testSavePreset() {
     r.key(Key::Lane);
     // an open step lock: not now
     {
-        r.key(Key::Flt1);
-        r.key(Key::StepK);
+        r.soundKey(Key::Flt1);
+        r.stepNext();
         r.ui->layerDown(2); r.sv.now += 400; r.ui->tick(); r.ui->layerUp(2);   // hold a step: its lock opens
-        r.key(Key::Flt1);
+        r.soundKey(Key::Flt1);
         if (r.ui->lockOpen()) {
             r.shiftKey(Key::Ok);
             ok(r.ui->mode() != Mode::Save && has(r.toast(), "CLOSE THE STEP LOCK"), "a step lock that is open: " + r.toast());
@@ -3447,7 +3478,7 @@ static void testSavePreset() {
     }
     // a factory preset can only be saved as new
     loadInBrowse(r, 2);
-    if (r.ui->mode() != Mode::Sound) r.key(Key::Flt1);
+    if (r.ui->mode() != Mode::Sound) r.soundKey(Key::Flt1);
     r.shiftKey(Key::Ok);
     ok(r.ui->mode() == Mode::Save && r.ui->saveSource() == -1 && r.cell(3).dis && std::string(r.ui->saveName(), 17) == "Dimension Bloom 2", "a factory preset: the mode is NEW only: '" + std::string(r.ui->saveName()) + "'");
     r.turn(3, 1);
@@ -3479,7 +3510,7 @@ static void testSavePreset() {
         ok(b.ui->mode() == Mode::Browse && b.ui->browseItem(b.ui->browseIdx()) == partEd(b.ui->project(), b.ui->part()).preset, "saved from BROWSE: the cursor is on the saved preset");
     }
     // a sampler part has nothing to save
-    r.key(Key::Spare);   // (leave any page)
+    r.fxNext();   // (leave any page)
     r.home();
     r.tap(8);
     r.key(Key::File);
@@ -3642,7 +3673,7 @@ static int tilesChanged(const std::vector<uint16_t>& a, const std::vector<uint16
         }
     return n;
 }
-static void toTracker(Rig& r) { for (int i = 0; i < 3 && !r.ui->tracker(); ++i) r.key(Key::StepK); }
+static void toTracker(Rig& r) { for (int i = 0; i < 3 && !r.ui->tracker(); ++i) r.stepNext(); }
 // an empty pattern on screen: every lane 16 steps with no rhythm, so a test says what is on it
 static void emptied(Rig& r) { for (int i = 0; i < kLanes; ++i) { auto l = r.lane(i); l.eu = 0; l.n = 16; l.k = 0; l.r = 0; for (auto s : l.st) s.ov = 0; } }
 static void okHold(Rig& r, Key k, int n = 1) { r.ui->keyDown(Key::Ok); for (int i = 0; i < n; ++i) r.key(k); r.ui->keyUp(Key::Ok); }
@@ -3651,35 +3682,35 @@ static bool stepOn(Rig& r, int lane, int i) { return trig(r.lane(lane), i, false
 static void testTrackerViews() {
     {   // STEP: the third press, and the other two as they were
         Rig r;
-        r.key(Key::StepK);
+        r.stepNext();
         ok(r.ui->mode() == Mode::Step && r.ui->stepSub() == 0 && !r.ui->tracker(), "STEP once: the step editor");
         ok(r.labels(4) == "NOTE,VELOCITY,GATE,PROB", "and its knobs: " + r.labels(4));
-        r.key(Key::StepK);
-        ok(r.ui->stepSub() == 1 && has(r.toast(), "2/3") && r.labels(4) == "CHORD,INVERSION,VOICING,STRUM", "again: the second view: " + r.toast());
+        r.stepNext();
+        ok(r.ui->stepSub() == 1 && has(r.toast(), "CHORD") && r.labels(4) == "CHORD,INVERSION,VOICING,STRUM", "again: the second view: " + r.toast());
         ok(r.label(0) == "ARP", "with the arp on top");
-        r.key(Key::StepK);
+        r.stepNext();
         ok(r.ui->tracker() && has(r.toast(), "TRACKER"), "again: the tracker: " + r.toast());
         ok(r.labels(4) == "NOTE,OCTAVE,CHORD,INVERSION" && r.labels(0) == "VELOCITY,GATE,PROB,IN SCALE", "its knobs: " + r.labels(4) + " " + r.labels(0));
-        r.key(Key::StepK);
-        ok(r.ui->stepSub() == 0 && !r.ui->tracker() && has(r.toast(), "1/3"), "and round to the editor");
-        r.key(Key::StepK);
-        r.key(Key::StepK);
+        r.stepNext();
+        ok(r.ui->stepSub() == 0 && !r.ui->tracker() && has(r.toast(), "STEPS"), "and round to the editor");
+        r.stepNext();
+        r.stepNext();
         r.key(Key::Lane);
         ok(r.ui->mode() == Mode::Play, "L goes back from the tracker");
-        r.key(Key::StepK);
+        r.stepNext();
         ok(r.ui->tracker(), "and STEP comes back to the view it was on, as it does to the second");
         Rig d;
         d.tap(7);
-        d.key(Key::StepK);
-        d.key(Key::StepK);
-        ok(d.ui->stepSub() == 1 && has(d.toast(), "SAMPLE PER STEP"), "a sampler lane's second view is still there");
+        d.stepNext();
+        d.stepNext();
+        ok(d.ui->stepSub() == 1 && has(d.toast(), "SAMPLES"), "a sampler lane's second view is still there");
     }
     {   // only a view: nothing in the project moves until a step is edited
         Rig r;
         Project* before = new Project;
         *before = *r.pj;
         toTracker(r);
-        for (int i = 0; i < 40; ++i) { r.key(Key::Down); r.key(Key::Right); }
+        for (int i = 0; i < 40; ++i) { r.key(Key::Down); r.shiftKey(Key::Right); }
         r.shiftKey(Key::Down);
         r.tap(4);
         ok(!memcmp(before, r.pj, sizeof(Project)), "looking around changes nothing in the project");
@@ -3688,13 +3719,13 @@ static void testTrackerViews() {
     {   // the cursor's step is the editor's: the views stay on one step
         Rig r;
         emptied(r);
-        r.key(Key::StepK);
-        for (int i = 0; i < 10; ++i) r.key(Key::Right);
-        r.key(Key::StepK);
-        r.key(Key::StepK);
+        r.stepNext();
+        for (int i = 0; i < 10; ++i) r.shiftKey(Key::Right);
+        r.stepNext();
+        r.stepNext();
         ok(r.ui->trackerRow() == 10 && r.ui->cursor() == 10, "the tracker opens on the editor's step");
         r.key(Key::Down);
-        r.key(Key::StepK);
+        r.stepNext();
         ok(r.ui->cursor() == 11 && r.ui->stepPage() == 1, "and the editor comes back on the tracker's, on its page");
     }
     {   // the layer keys are lanes, all ten: 9 and 10 are not pages here
@@ -3766,9 +3797,9 @@ static void testTrackerCursor() {
         Rig r;
         emptied(r);
         toTracker(r);
-        r.key(Key::Left);
+        r.shiftKey(Key::Left);
         ok(r.ui->sel() == 9, "left from lane 1 goes round to lane 10");
-        r.key(Key::Right);
+        r.shiftKey(Key::Right);
         ok(r.ui->sel() == 0, "right from lane 10 goes round to lane 1");
     }
     {   // every lane one step: one row, and a key that moves nothing is harmless
@@ -3788,12 +3819,12 @@ static void testTrackerCursor() {
         r.lane(1).n = 1;
         r.lane(0).n = 32;
         toTracker(r);
-        r.key(Key::Right);
+        r.shiftKey(Key::Right);
         for (int i = 0; i < 9; ++i) r.key(Key::Down);
         ok(r.ui->trackerRow() == 9 && r.ui->cursor() == 0, "row 10 of a 1-step lane is its step");
         r.key(Key::Ok);
         ok(stepOn(r, 1, 0) && r.lane(1).st[0].ov == 1, "a note on the repeat is on the step");
-        r.key(Key::Left);
+        r.shiftKey(Key::Left);
         ok(r.ui->cursor() == 9, "the long lane's own step at that row");
     }
     {   // the lane under the cursor gets shorter, the pattern switches under it: the cursor stays on what exists
@@ -3829,10 +3860,10 @@ static void testTrackerEntry() {
         r.key(Key::Down);
         r.key(Key::Ok);
         ok(stepOn(r, 0, 1) && r.lane(0).st[1].note == 3, "the next step gets the last note");
-        r.key(Key::Right);
+        r.shiftKey(Key::Right);
         r.key(Key::Ok);
         ok(r.lane(1).st[1].note == 0, "each lane has its own: a root of its own makes a last note of its own");
-        r.key(Key::Left);
+        r.shiftKey(Key::Left);
         r.key(Key::Up);
         r.key(Key::Ok);
         ok(r.ui->popover() && stepOn(r, 0, 0) && r.lane(0).st[0].note == 3, "OK on a step that has a note: the popover, and nothing changes");
@@ -3891,7 +3922,7 @@ static void testTrackerEntry() {
         auto s = r.lane(1);
         s.n = 5; s.eu = 1; s.k = 2;
         toTracker(r);
-        r.key(Key::Right);
+        r.shiftKey(Key::Right);
         for (int i = 0; i < 12; ++i) r.key(Key::Down);
         ok(r.ui->trackerRow() == 12 && r.ui->cursor() == 2, "row 13 of a five-step lane is its step 3");
         const bool was = trig(s, 2, false);
@@ -4102,13 +4133,13 @@ static void testTrackerPopover() {
         r.turn(6, 1);
         r.turn(7, 1);
         ok(r.ui->popover() && r.lane(0).st[r.ui->cursor()].inv == 1, "B4 on a chord opens it and sets the inversion");
-        r.key(Key::Right); ok(!r.ui->popover(), "a lane to the side closes it");
+        r.shiftKey(Key::Right); ok(!r.ui->popover(), "a lane to the side closes it");
         r.key(Key::Ok); r.tap(3); ok(!r.ui->popover(), "a layer key closes it");
-        r.key(Key::Ok); r.key(Key::StepK); ok(!r.ui->popover(), "the next view closes it");
-        r.key(Key::StepK); r.key(Key::StepK); ok(!r.ui->popover(), "and it does not come back with the view");
+        r.key(Key::Ok); r.stepNext(); ok(!r.ui->popover(), "the next view closes it");
+        r.stepNext(); r.stepNext(); ok(!r.ui->popover(), "and it does not come back with the view");
         r.key(Key::Ok); r.key(Key::Ok); r.key(Key::Ok); ok(r.ui->popover(), "OK brings it back");
-        r.key(Key::Flt1); r.ui->tick(); ok(!r.ui->popover(), "another screen closes it");
-        r.key(Key::Flt1); r.ui->settle(); ok(!r.ui->popover(), "and it is still shut on coming back");
+        r.soundKey(Key::Flt1); r.ui->tick(); ok(!r.ui->popover(), "another screen closes it");
+        r.key(Key::Sub); r.ui->settle(); ok(!r.ui->popover(), "and it is still shut on coming back");
         r.key(Key::Ok);
         ok(r.ui->popover(), "open");
         r.tp.pat = 2;
@@ -4287,7 +4318,7 @@ static void testTrackerUndoLocks() {
         Rig r;
         emptied(r);
         toTracker(r);
-        r.key(Key::Right);
+        r.shiftKey(Key::Right);
         r.key(Key::Ok);
         okHold(r, Key::Up);
         r.tp.pat = 4;
@@ -4366,15 +4397,15 @@ static void testTrackerUndoLocks() {
         emptied(r);
         toTracker(r);
         r.ui->layerDown(1);
-        r.key(Key::Info);
+        r.memory();
         r.ui->layerUp(1);
         ok(r.ui->mode() == Mode::ProjectM && !stepOn(r, 1, 0) && !r.ui->lockOpen(), "held into PROJECT and let go: no step changes");
         Rig b;
         emptied(b);
         toTracker(b);
         b.ui->layerDown(1);
-        b.key(Key::Info);
-        b.key(Key::Lane);
+        b.memory();
+        b.key(Key::Sub);
         ok(b.ui->tracker(), "back in the view with the key still down");
         b.turn(0, -1);
         b.turn(0, -1);
@@ -4384,10 +4415,10 @@ static void testTrackerUndoLocks() {
     {   // the undo of something bigger is there until an edit takes its place, as a sample pick does elsewhere
         Rig r;
         toTracker(r);
-        r.key(Key::StepK);
+        r.stepNext();
         r.key(Key::Clear); r.key(Key::Clear);
         ok(!r.ln().eu, "the lane emptied in the editor");
-        r.key(Key::StepK); r.key(Key::StepK);
+        r.stepNext(); r.stepNext();
         r.key(Key::Down); r.key(Key::Down);
         ok(r.ui->tracker(), "back in the tracker");
         r.shiftKey(Key::Clear);
@@ -4404,10 +4435,10 @@ static void testTrackerUndoLocks() {
         r.hold(2, 500);
         ok(r.ui->lockOpen() && r.ui->lockLane() == 2 && r.ui->lockIdx() == 3, "held: the lock of that lane's step at this row (row 12 of 8 is step 4)");
         ok(r.ui->tracker() && has(r.toast(), "LOCK STEP 4"), "the view stays, and it says so: " + r.toast());
-        r.key(Key::Flt1);
+        r.soundKey(Key::Flt1);
         r.turn(1, 7);
         ok(r.lane(2).st[3].nLocks == 1, "a sound page: the turn is the step's lock");
-        r.key(Key::Flt1);
+        r.soundKey(Key::Flt1);
         ok(r.ui->tracker() && r.ui->lockOpen(), "back in the tracker with it open");
         r.key(Key::Clear);
         ok(r.lane(2).st[3].nLocks == 0 && stepOn(r, 2, 3), "CLEAR with a lock open clears the locks, the note stays");
@@ -4426,24 +4457,24 @@ static void testTrackerUndoLocks() {
         ok(stepOn(r, 0, 1) && r.ui->lockIdx() == 0, "a note goes in beside it");
         r.tap(0);
         ok(r.ui->lockOpen() && r.ui->lockIdx() == 1, "a tap moves the lock to the row's step");
-        r.key(Key::Right);
+        r.shiftKey(Key::Right);
         ok(!r.ui->lockOpen(), "another lane closes it");
     }
     {   // a lock opened in the editor is there in the tracker
         Rig r;
         emptied(r);
-        r.key(Key::StepK);
+        r.stepNext();
         r.hold(4, 500);
         ok(r.ui->lockOpen() && r.ui->lockIdx() == 4, "the editor's lock");
-        r.key(Key::StepK);
-        r.key(Key::StepK);
+        r.stepNext();
+        r.stepNext();
         ok(r.ui->tracker() && r.ui->lockOpen() && r.ui->trackerRow() == 4, "still open, the cursor on its step");
         const std::vector<uint16_t> a = frameOf(r);
         size_t lime = 0;
         const gfx::Box c = gfx::trackerCell(0, 4);
         for (int y = c.y; y < c.y + c.h; ++y) for (int x = c.x; x < c.x + c.w; ++x) lime += a[(size_t)y * gfx::kWidth + x] == gfx::rgb565(0xd7ff3c);
         ok(lime > 20, "and drawn on the cell: " + std::to_string(lime));
-        r.key(Key::StepK);
+        r.stepNext();
         ok(r.ui->lockOpen(), "and on into the editor");
     }
     {   // held and turned: the held step, no lock left open
@@ -4612,7 +4643,7 @@ static void testTrackerEveryKey() {
         {"popover", [](Rig& r) { toTracker(r); r.key(Key::Ok); }},
         {"note moved", [](Rig& r) { emptied(r); toTracker(r); okHold(r, Key::Up, 2); }},
         {"OK held", [](Rig& r) { toTracker(r); r.ui->keyDown(Key::Ok); }},
-        {"OK held, moved", [](Rig& r) { toTracker(r); r.ui->keyDown(Key::Ok); r.key(Key::Right); }},
+        {"OK held, moved", [](Rig& r) { toTracker(r); r.ui->keyDown(Key::Ok); r.shiftKey(Key::Right); }},
         {"SHIFT held", [](Rig& r) { toTracker(r); r.ui->keyDown(Key::Shift); }},
         {"FILL held", [](Rig& r) { toTracker(r); r.ui->keyDown(Key::Fill); }},
         {"layer held", [](Rig& r) { toTracker(r); r.ui->layerDown(3); }},
@@ -4623,7 +4654,7 @@ static void testTrackerEveryKey() {
         {"page 2 of 32", [](Rig& r) { r.lane(0).n = 32; toTracker(r); for (int i = 0; i < 20; ++i) r.key(Key::Down); }},
         {"last row", [](Rig& r) { r.lane(0).n = 32; toTracker(r); for (int i = 0; i < 31; ++i) r.key(Key::Down); }},
         {"one step", [](Rig& r) { for (int i = 0; i < kLanes; ++i) { r.lane(i).n = 1; r.lane(i).k = 0; r.lane(i).r = 0; } toTracker(r); }},
-        {"repeat", [](Rig& r) { r.lane(1).n = 3; r.lane(1).k = 1; r.lane(1).r = 0; toTracker(r); r.key(Key::Right); for (int i = 0; i < 7; ++i) r.key(Key::Down); }},
+        {"repeat", [](Rig& r) { r.lane(1).n = 3; r.lane(1).k = 1; r.lane(1).r = 0; toTracker(r); r.shiftKey(Key::Right); for (int i = 0; i < 7; ++i) r.key(Key::Down); }},
         {"scale", [](Rig& r) { r.pj->scale = 2; toTracker(r); r.turn(3, 1); r.key(Key::Ok); }},
     };
     for (const State& s : kStates) {
@@ -4665,24 +4696,24 @@ static void testTrackerEveryKey() {
         r.key(Key::Stop); ok(!r.tp.playing && r.ui->tracker(), "STOP");
         r.ui->keyDown(Key::Fill); ok(r.tp.fill == 1, "FILL"); r.ui->keyUp(Key::Fill);
         r.key(Key::Copy); ok(has(r.toast(), "LANE 1 COPIED"), "COPY is the lane's: " + r.toast());
-        r.key(Key::Right);
+        r.shiftKey(Key::Right);
         r.key(Key::Paste); ok(has(r.toast(), "PASTED TO LANE 2"), "PASTE too: " + r.toast());
         r.shiftKey(Key::Clear); ok(has(r.toast(), "UNDONE"), "and undoes");
         r.key(Key::Add); ok(has(r.toast(), "EUCLID"), "ADD: a new rhythm on the lane");
         r.key(Key::PartK); ok(r.ui->tracker(), "PART does nothing (L11)");
         r.key(Key::File); ok(r.ui->mode() == Mode::Browse, "FILE");
         r.key(Key::File); ok(r.ui->tracker(), "and back");
-        r.key(Key::Mixer); ok(r.ui->mode() == Mode::Mixer, "MIXER");
-        r.key(Key::Lane); ok(r.ui->tracker(), "L back to the tracker");
-        r.key(Key::Spare); ok(r.ui->mode() == Mode::Fx, "FX");
-        r.key(Key::Lane);
-        r.key(Key::Info); ok(r.ui->mode() == Mode::ProjectM, "PROJECT");
-        r.key(Key::Lane);
-        r.key(Key::SongK); ok(r.ui->tracker(), "SONG does nothing (L11)");
-        r.key(Key::Glob); ok(r.ui->tracker(), "nor does GLOBAL");
-        r.key(Key::Osc1); ok(r.ui->mode() == Mode::Sound, "a sound page");
-        r.key(Key::Osc1); ok(r.ui->tracker(), "and back");
-        r.key(Key::StepK); ok(r.ui->stepSub() == 0, "STEP: the next view");
+        r.key(Key::Glob); ok(r.ui->mode() == Mode::Mixer, "MIX");
+        r.key(Key::Sub); ok(r.ui->tracker(), "STEP's key: back on the tracker, the face it was on");
+        r.fxNext(); ok(r.ui->mode() == Mode::Fx, "FX");
+        r.key(Key::Sub);
+        r.memory(); ok(r.ui->mode() == Mode::ProjectM, "MEMORY");
+        r.key(Key::Sub);
+        r.key(Key::SongK); ok(r.ui->tracker(), "UNDO, and the view stays");
+        r.key(Key::Osc1); ok(r.ui->tracker(), "WORLD is not built yet: the view stays");
+        r.soundKey(Key::Osc1); ok(r.ui->mode() == Mode::Sound, "a sound page");
+        r.key(Key::Sub); ok(r.ui->tracker(), "and STEP's key brings the tracker back");
+        r.stepNext(); ok(r.ui->stepSub() == 0, "STEP: the next view");
         // knobs while OK is down: whatever they do, OK coming up is no tap
         {
             Rig q;
@@ -4733,16 +4764,16 @@ static void testTrackerEveryKey() {
         emptied(h);
         toTracker(h);
         h.ui->keyDown(Key::Ok);
-        h.key(Key::StepK);
+        h.key(Key::Glob);
         h.ui->keyUp(Key::Ok);
         ok(!h.ui->tracker() && !stepOn(h, 0, 0), "OK let go in another view adds nothing");
         // OK down in another view, up in this one: no tap, and no note
         Rig v;
         emptied(v);
-        v.key(Key::StepK);
-        v.key(Key::StepK);
+        v.stepNext();
+        v.stepNext();
         v.ui->keyDown(Key::Ok);
-        v.key(Key::StepK);
+        v.stepNext();
         v.ui->keyUp(Key::Ok);
         ok(v.ui->tracker() && !v.ui->popover() && v.lane(0).st[0].ov == 1, "OK pressed in the second view did its toggle there, and is no tap here");
         // OK on the SAVE and other screens is theirs
@@ -4786,7 +4817,7 @@ static void testTrackerTiles() {
     r.key(Key::Down);
     std::vector<uint16_t> c = settled();
     const int down = tilesChanged(a, c);
-    r.key(Key::Right);
+    r.shiftKey(Key::Right);
     std::vector<uint16_t> d = settled();
     const int right = tilesChanged(c, d);
     r.key(Key::Ok);
@@ -4885,14 +4916,14 @@ static void testPartClosesLock() {
     Rig r;
     r.home();
     r.tap(0);
-    r.key(Key::StepK);
+    r.stepNext();
     r.hold(2, 500);
     ok(r.ui->lockOpen() && r.ui->lockLane() == 0, "holding step 3 opens its lock on lane 1");
-    r.key(Key::Osc1);
+    r.soundKey(Key::Osc1);
     r.key(Key::Down);
     ok(r.ui->part() == r.lane(r.ui->sel()).part && r.ui->sel() == 1, "DOWN selects the next lane, and its sound");
     ok(!r.ui->lockOpen(), "another lane closes the lock");
-    r.key(Key::Flt1);
+    r.soundKey(Key::Flt1);
     const int before = r.lane(0).st[2].nLocks;
     r.turn(0, 3);
     ok(r.lane(0).st[2].nLocks == before, "a turn after it writes no lock into the old lane's step");
