@@ -388,6 +388,13 @@ target_compile_options(pool_peaks_test PRIVATE -Wall -Wextra -Wno-unused-paramet
 target_link_libraries(pool_peaks_test PRIVATE fw_dsp)
 add_test(NAME pool_peaks COMMAND pool_peaks_test)
 
+# The instrument's C3 host (firmware/src/audio/EngineLanes.h, X04 #138): ten lanes on the registered engines, one shared voice pool, COLOUR after.
+add_executable(engine_lanes_test audio/test_engine_lanes.cpp ../firmware/src/audio/EngineLanes.cpp ${_engine_srcs})
+target_include_directories(engine_lanes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(engine_lanes_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(engine_lanes_test PRIVATE fw_dsp)
+add_test(NAME engine_lanes COMMAND engine_lanes_test)
+
 include(kernels.cmake)   # firmware/src/core, worlds, engines: one test per tests/<folder>/test_*.cpp, also built for WASM
 # The append-only id check (tests/core/check_ids.py): its rules on built-in cases, then every committed id list held to main's.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
