@@ -4,7 +4,7 @@
     tools/itcm_cover.py ELF [--check] [--ledger PATH]
         prints the HOT_FIRST bytes placed in ITCM, their share, and the biggest hot functions running from flash (voice
         path and engines apart); --check fails when the placed bytes are more than 512 B under docs/LEDGER.md's
-        "ITCM hot bytes placed" line (--ledger: another copy of the ledger, to test the gate)
+        "ITCM hot bytes placed" line, or more than 512 B over it (the line must sit at the real level; --ledger: another copy of the ledger, to test the gate)
 
 QEMU counts instructions, not where they run, and the memory ratchet only holds ITCM to its budget, so a refactor that moves
 the voice's work into a function itcm_functions.ld doesn't name (a renamed lambda: #285 on v10) ran from flash with nothing red.
@@ -82,8 +82,9 @@ def main(argv):
         print(f"FAIL {want - placed} B of hot code left ITCM ({placed} B placed, ledger {want} B, slack {SLACK} B). Re-point "
               "firmware/platform/itcm_functions.ld (tools/gen_itcm.py), or lower the line with a docs/CHANGE_MANIFEST.md line")
         return 1
-    if placed > want + SLACK:
-        print(f"ITCM hot bytes placed rose from {want} B to {placed} B: raise the ledger line")
+    if placed > want + SLACK:   # a line that lags lets the next PR lose the gain unseen: raising it is a tightening, no manifest line
+        print(f"FAIL ITCM hot bytes placed rose from {want} B to {placed} B: raise the ledger line to {placed} B in this PR")
+        return 1
     return bad
 
 
