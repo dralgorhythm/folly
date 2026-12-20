@@ -58,7 +58,7 @@ struct PresetRecord {
     uint16_t id;
     UnitId engine;
     uint8_t role, voices;
-    uint8_t bank[2];
+    uint8_t bank[kPresetBanks];
     char name[kPresetNameMax + 2];
     int16_t v[cap::kSoundParams];          // the engine's values by ParamDef index, as a Sound holds them (CATHODE: WAVE is 4 + a bank); past its count: 0
     int16_t colour[cap::kColourParams];    // COLOUR's, by its ParamDef index (loading keeps the lane's LEVEL and PAN: those are the mix's)
