@@ -301,7 +301,7 @@ void Sequencer::step(uint32_t nowMs) {
             playedEarly = (early_ & bit) != 0;
             early_ &= (uint16_t)~bit;
         }
-        if (gr.lanes[li].source == SRC_FOLLOW) continue;   // model: its hits are its target's (followNote, hit)
+        if (gr.lanes[li].source == SRC_FOLLOW) continue;   // model: its hits are its target's (echoNote, hit)
         if (laneMuted(li) || len == 0) {
             if (syncing) sink_.sliceCut(part, li);
             else if (len > 0 && stepPlays(li, ps % len, fill)) probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Muted);
@@ -349,7 +349,7 @@ void Sequencer::findFollowers() {
     }
 }
 
-void Sequencer::followNote(const Ev& src, int target, int raw) {
+void Sequencer::echoNote(const Ev& src, int target, int raw) {
     for (int f = 0; f < kLanes; ++f) {
         if (!(followers_[target] >> f & 1) || laneMuted(f)) continue;
         Ev e = src;   // same place, gate and velocity: the target's hit, on f's sound, from f's root (its own scale step as the target's note)
@@ -460,7 +460,7 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
         e.gate = gate;
         e.at = timeOf(e);
         push(e);
-        if (followers_[li]) followNote(e, li, raw);
+        if (followers_[li]) echoNote(e, li, raw);
     };
     const Arp& arp = laneArp(li);
     if (arp.mode > 0) {
@@ -799,7 +799,8 @@ void Sequencer::tapHit(int s, int gi, int ps, const worlds::TimedHit& h, core::T
         e.note.part = laneSound(li);
         e.note.pattern = (uint8_t)gi;
         e.note.lane = (uint8_t)li;
-        e.note.pitch = (int8_t)(smp ? 0 : clampi(scaled(lh.root), 0, 127));   // a world hit plays the lane's root (a sampler: the sample as it is)
+        int notch = 0;
+        e.note.pitch = (int8_t)(smp ? 0 : clampi(worldPitch(li, gi, lh, h.value, at, fill, notch), 0, 127));   // (a sampler: the sample as it is)
         e.note.sampler = smp ? 1 : 0;
         e.note.vel01 = (float)(h.vel / 127.0);
         e.note.slice = -1;
@@ -807,10 +808,35 @@ void Sequencer::tapHit(int s, int gi, int ps, const worlds::TimedHit& h, core::T
         e.note.rank = h.rank;
         e.at = timeOf(e);
         push(e);
-        if (followers_[li]) { e.ghost = 0; followNote(e, li, rootOf(li)); }
-        // PRINT keeps the root and no step to copy locks from
-        hit(li, HitInfo{at, h.vel, h.rank, h.value, kWorldOrigin, (uint8_t)s, (uint8_t)gi, 0, lh.gate, kNoStep}, nowMs);
+        if (followers_[li]) { e.ghost = 0; echoNote(e, li, smp ? 0 : e.note.pitch); }   // (its pitch is already in the key: followers move it by the roots)
+        // PRINT keeps the notch over BASE (a FREE lane: the root), no step to copy locks from
+        hit(li, HitInfo{at, h.vel, h.rank, h.value, kWorldOrigin, (uint8_t)s, (uint8_t)gi, (int8_t)notch, lh.gate, kNoStep}, nowMs);
     }
+}
+
+// The chord the band hears on Ground `gi`, for the lanes that follow it: its degree, and the scale its quality comes from (the parallel one when
+// the slot is borrowed). Until the progression moves on the bar (H03, #302), it is the Ground's first slot.
+void Sequencer::chordNow(int gi, int& degree, int& scale) const {
+    const ChordSlot& c = pj_.grounds[gi].prog.slots[0];
+    degree = c.degree;
+    scale = c.flags & kSlotBorrow ? parallelScale(pj_.scale) : pj_.scale;
+}
+
+// The note a world hit plays on lane `li` (design section 14.4). FREE (and AUTO, while no sound carries a role): the lane's root in the project
+// scale, as before. KEY and CHORD: the hit's value picks a notch within RANGE of BASE (wider by REACH while FILL is held), a scale degree or a
+// chord tone of chordNow(), and STRAY may move it one notch off, dealt from the run seed on the hit's own tick. `notch` gets what PRINT keeps.
+int Sequencer::worldPitch(int li, int gi, const LaneHead& lh, int value, core::Tick at, bool fill, int& notch) const {
+    const Follow f = (Follow)lh.pitch;
+    if (f != Follow::Key && f != Follow::Chord) { notch = 0; return scaled(lh.root); }
+    notch = hitNotch(value, lh.base, lh.range + (fill ? lh.reach : 0)) - lh.base;
+    int degree, chordScale;
+    chordNow(gi, degree, chordScale);
+    int note = followNote(f, lh.base + notch, laneTonic(lh.root, pj_.key), f == Follow::Chord ? chordScale : pj_.scale, degree, kTriad);
+    if (lh.stray) {
+        const uint32_t r = core::rnd(runSeed_, (uint8_t)li, at, core::purpose::Stray);
+        if ((int)core::below(r, 100) < lh.stray) note = stray(note, f, pj_.key, pj_.scale, degree, core::nth(r, 1) & 1 ? 1 : -1);
+    }
+    return note;
 }
 
 // Keep a lane's hit for the slots that follow it. Only lanes some slot hears are kept, so the ring holds a few steps of two lanes at most.

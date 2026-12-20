@@ -16,7 +16,10 @@ constexpr int kFxParams = 8;   // the knobs of an effect's view
 // fx/FxModels.h) and CHARACTER (the model's own knob, 0..127, or its stops). They have no knob on today's eight-knob view: the desk and
 // SLOTS faces place them. MODEL is setup: never TEMP, a card or a lock (app/ParamIds.h paramIsSetup)
 constexpr int kFxModel = 8, kFxCharacter = 9;   // count-ok: the value indices after the eight knobs
-constexpr int kFxValues = 10;                   // count-ok: eight knobs + MODEL + CHARACTER (DELAY and REVERB)
+constexpr int kFxValues = 10;                   // count-ok: eight knobs + two (DELAY, REVERB: MODEL, CHARACTER; COMP: DUCK DEPTH, RELEASE)
+// COMP stores two values more too (N09): DUCK DEPTH and DUCK RELEASE, the master of fx/Duck (each sound's COLOUR DUCK is its amount).
+// No knob on today's COMP view; they are ordinary ids, so a lock, a card, a Ground or TEMP can move them.
+constexpr int kFxDuckDepth = 8, kFxDuckRelease = 9;   // count-ok: COMP's value indices after the eight knobs
 constexpr int kSends = 4;        // DELAY, REVERB, CHORUS, and one kept for later (always 0)
 constexpr int kSendsUsed = 3;
 constexpr int kFxParts = cap::kSounds;   // a row per sound
@@ -39,7 +42,7 @@ struct FxParamDef {
 const char* fxViewName(int view);
 const FxParamDef& fxDef(int view, int i);   // view 0..4 (FX_SENDS: i 0..2 are DELAY, REVERB, CHORUS)
 int fxCount(int view);                      // knobs in the view that hold a value
-int fxValueCount(int view);                 // values the view stores: fxCount, plus MODEL and CHARACTER for DELAY and REVERB
+int fxValueCount(int view);                 // values the view stores: fxCount, plus MODEL and CHARACTER for DELAY and REVERB, DUCK DEPTH and RELEASE for COMP
 inline int fxMax(const FxParamDef& d) { return d.list ? d.nList - 1 : 127; }
 int fxDefault(int view, int i);             // the default as the stored number
 double fxReal(const FxParamDef& d, int v);  // the value in real units (a list: the index)
@@ -50,7 +53,7 @@ constexpr int kDelayModes = 8;
 double delayMs(int mode, int timeValue, int bpm);
 
 struct FxSettings {
-    int16_t delay[kFxValues], reverb[kFxValues], chorus[kFxParams], comp[kFxParams];
+    int16_t delay[kFxValues], reverb[kFxValues], chorus[kFxParams], comp[kFxValues];
     int16_t amp[kFxParts][kFxParams];
     // The sends as FxSection reads them (0..127). In a project only the chorus column is stored (FxSend's last live one): DELAY and REVERB
     // are each sound's COLOUR (app::sendOf), and the resolver fills them in for the section (audio/Resolver.h fx()).

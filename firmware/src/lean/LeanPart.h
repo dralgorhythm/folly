@@ -132,6 +132,9 @@ bool held(const void* voice);
 uint32_t gen(const void* voice);
 void start(void* voice, const Params& p, uint32_t gen, uint32_t bankGen, int note, float vel01, float sr, uint32_t order, uint32_t& rng);
 void release(void* voice);
+// Build what every voice shares (the PD tables), at boot: a pool voice has no prepare() of its own, so without this the first note ever
+// rendered builds them in the audio interrupt (K3: one block of 36 u after the first PLAY).
+void warm();
 // t: the shared tables (null: none to follow); a voice re-points its banks when their bankGen has moved since it last looked
 void render(void* voice, const Params& p, uint32_t gen, const audio::SharedTables* t, const Part::VoiceEnv& e, float* l, float* r, int n);
 }  // namespace c3

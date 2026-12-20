@@ -5,6 +5,7 @@
 #include "app/Fmt.h"
 #include "app/MidiMap.h"
 #include "app/Panel.h"
+#include "app/Roles.h"
 #include "app/Theory.h"
 #include "engines/ColourParams.h"
 #include "app/WaveLib.h"
@@ -1131,8 +1132,9 @@ static void drawBrowse(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t
         } else {
             for (int k = 0; k < kSounds; ++k)
                 if (ui.browseLoaded(k) == it && !samplerOf(pj, k)) { if (!tag.empty()) tag.ch(' '); tag.ch('L').num(k + 1); }
-            r.c = kPresetCats[presetCat(it)];
+            r.c = roleDesc((uint8_t)presetRole(it)).name;
             r.name = presetName(it);
+            if (presetEngine(it) != core::unit::Cathode) small.add(engineName(presetEngine(it)));   // (the list is every engine's: CATHODE's go unmarked)
         }
         r.small = small.c_str();
         r.tag = tag.c_str();
@@ -1517,7 +1519,7 @@ static void drawSave(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     if (ui.saveReplaces()) a.add("REPLACES  ").add(presetName(ui.saveSource())).add("  (ID ").num(ui.saveSource()).add(")");
     else if (id >= 0) a.add("NEW PRESET  ID ").num(id);
     else a.add("NO ROOM FOR A NEW PRESET");
-    b.add("CATEGORY ").add(kPresetCats[ui.saveCategory()]).add("   VOICES ").num(pj.sounds[part].voices).add("   LANE ").num(part + 1);
+    b.add("ROLE ").add(roleDesc((uint8_t)ui.saveCategory()).name).add("   VOICES ").num(pj.sounds[part].voices).add("   LANE ").num(part + 1);
     c.add("EFFECTS");
     bool any = false;
     static const char* const kSendName[3] = {"DELAY", "REVERB", "CHORUS"};

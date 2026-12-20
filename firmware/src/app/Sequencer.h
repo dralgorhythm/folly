@@ -213,7 +213,7 @@ class Sequencer {
     // ---- FOLLOW (L1): a lane whose SOURCE is FOLLOW plays every hit its target lane sounds, on its own sound. followers_[t]: the lanes that
     // follow lane t, a chain of FOLLOWs resolved to the lane at its end (a loop of FOLLOWs plays nothing). Worked out at each step line.
     void findFollowers();
-    void followNote(const Ev& e, int target, int raw);   // the note `e` lane `target` queued (its pitch before the scale: raw), on each follower
+    void echoNote(const Ev& e, int target, int raw);    // the note `e` lane `target` queued (its pitch before the scale: raw), on each follower
     // One hit of lane li sounds: the trace, the LED flash, PRINT's ring and the input bus, for li and each lane that follows it
     struct HitInfo {
         core::Tick t;
@@ -262,6 +262,8 @@ class Sequencer {
     void tickWorld(int s, uint32_t nowMs);
     void placeOf(uint32_t gstep, int& gi, int& ps) const;
     void tapHit(int s, int gi, int ps, const worlds::TimedHit& h, core::Tick at, uint32_t nowMs);
+    void chordNow(int gi, int& degree, int& scale) const;
+    int worldPitch(int li, int gi, const LaneHead& lh, int value, core::Tick at, bool fill, int& notch) const;
     void hear(int li, core::Tick t, int vel, int value, int rank, uint8_t from);
     int heardBy(int s, int li, core::Tick w, worlds::WorldHit* out, int cap);
     void syncLane(int li, uint32_t nowMs, int laneStep);

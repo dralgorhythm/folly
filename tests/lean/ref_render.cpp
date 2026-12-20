@@ -27,6 +27,7 @@
 #include "PresetHost.h"
 #include "app/CostBridge.h"
 #include "app/Model.h"
+#include "app/Roles.h"
 #include "app/SampleLib.h"
 #include "app/WaveLib.h"
 #include "audio/Instrument.h"
@@ -329,13 +330,13 @@ int listLibrary() {
     shippedPresets();
     for (int k = 0; k < presetCount(); ++k) {
         const int id = presetIdAt(k);
+        if (presetEngine(id) != core::unit::Cathode) continue;   // (the engines' own presets are not CATHODE pages)
         int b[2];
         presetBanks(id, b);
         std::string bs;
         for (int s = 0; s < 2; ++s) if (b[s] >= 0) bs += (bs.empty() ? "" : ",") + std::to_string(b[s]);
         if (bs.empty()) bs = "-";
-        const int c = presetCat(id);
-        printf("%d\t%s\t%d\t%s\t%s\n", id, presetName(id), presetVoices(id), c >= 0 && c < kPresetCatCount ? kPresetCats[c] : "?", bs.c_str());
+        printf("%d\t%s\t%d\t%s\t%s\n", id, presetName(id), presetVoices(id), roleDesc((uint8_t)presetRole(id)).name, bs.c_str());
     }
     return 0;
 }
@@ -446,8 +447,7 @@ int main(int argc, char** argv) {
     const double usP50 = res.blockUs.empty() ? usMean : res.blockUs[res.blockUs.size() / 2];
     const double usP95 = res.blockUs.empty() ? usMean : res.blockUs[(size_t)((double)res.blockUs.size() * 0.95)];
     const double usMax = res.blockUs.empty() ? usMean : res.blockUs.back();
-    const int c = presetCat(id);
-    printf("{\"preset\": %d, \"name\": %s, \"category\": %s, \"note\": ", id, jsonStr(presetName(id)).c_str(), jsonStr(c >= 0 && c < kPresetCatCount ? kPresetCats[c] : "?").c_str());
+    printf("{\"preset\": %d, \"name\": %s, \"role\": %s, \"note\": ", id, jsonStr(presetName(id)).c_str(), jsonStr(roleDesc((uint8_t)presetRole(id)).name).c_str());
     if (notes.size() == 1) printf("%d", notes[0]);
     else { printf("["); for (size_t k = 0; k < notes.size(); ++k) printf("%s%d", k ? "," : "", notes[k]); printf("]"); }
     printf(", \"vel\": %d, \"hold\": %.3f, \"tail\": %.3f, \"frames\": %zu, \"peak\": %.6f, \"rms\": %.6f, \"rms_hold\": %.6f, "
