@@ -133,6 +133,45 @@ engine.MODAL TUNE.lo c87bf5b01439fa38
 engine.MODAL VEL HARD.hi 8893280b6ba10cc4
 engine.MODAL VEL HARD.lo c90fa270552bf64b
 engine.MODAL default 4b139a9529932cbb
+engine.PRISM ATTACK.hi e55caa2d876bdf65
+engine.PRISM ATTACK.lo 58e5c03f89b309c4
+engine.PRISM CUTOFF.hi 168f84ea72aede18
+engine.PRISM CUTOFF.lo acdc6f130a426ff9
+engine.PRISM DECAY.hi 1b6f83b7a94c28d3
+engine.PRISM DECAY.lo 30c09ee353476553
+engine.PRISM DRIVE.hi a37cbde3a770a3bc
+engine.PRISM F DECAY.hi fa972df99ab872a5
+engine.PRISM F DECAY.lo 25613732f7c2f729
+engine.PRISM F ENV.hi d94da20f815e5456
+engine.PRISM F ENV.lo 0be641f9799ea2b2
+engine.PRISM FTYPE.hi 89427125871b1693
+engine.PRISM KEYTRK.hi aea2b4c52db275a5
+engine.PRISM KEYTRK.lo aea2b4c52db275a5
+engine.PRISM LFO DEPTH.hi 2456e6924ecfb61e
+engine.PRISM LFO DEST.hi aea2b4c52db275a5
+engine.PRISM LFO RATE.hi aea2b4c52db275a5
+engine.PRISM LFO RATE.lo aea2b4c52db275a5
+engine.PRISM LFO SHAPE.hi aea2b4c52db275a5
+engine.PRISM MODEL.hi 75e41d5986a0f26a
+engine.PRISM MORPH.hi bf24eaaec62bb7e5
+engine.PRISM NOISE.hi 49cb0740bbd9ab81
+engine.PRISM RELEASE.hi aea2b4c52db275a5
+engine.PRISM RELEASE.lo aea2b4c52db275a5
+engine.PRISM RESO.hi ca9b8cc11f2b992e
+engine.PRISM RESO.lo 1cba2ae3fd33ea97
+engine.PRISM SHAPE.hi b8cfa98ffdaa80a7
+engine.PRISM SHAPE.lo 8fc29379d0c073cc
+engine.PRISM SUB.hi 880cdf233a95407f
+engine.PRISM SUSTAIN.hi aea2b4c52db275a5
+engine.PRISM SUSTAIN.lo aea2b4c52db275a5
+engine.PRISM TIMBRE.hi 02d0326a5033e1af
+engine.PRISM TIMBRE.lo dd02a53304e5a328
+engine.PRISM TUNE.hi 337a10d9d2203cac
+engine.PRISM TUNE.lo 0748597328da9979
+engine.PRISM VEL CUT.hi 15c5d9bda1e6a0a4
+engine.PRISM VEL CUT.lo 40b68fcb140a4845
+engine.PRISM VEL TIMB.hi 8702981823b633e2
+engine.PRISM default aea2b4c52db275a5
 engine.STRING BURST.hi 363433b5d7f4686c
 engine.STRING BURST.lo e9db336f694aea99
 engine.STRING DAMP.hi bd3d910cd9db488f
