@@ -194,7 +194,25 @@ static void testFollow() {
        "CHORD counts chord tones, wrapping up an octave");
 }
 
+static void testStray() {
+    const int minor = scaleIndex("MINOR"), pent = scaleIndex("MIN PENT");
+    // A minor: from C (a chord tone of i), a CHORD lane strays to the scale neighbours B and D; a KEY lane to B and C#
+    ok(stray(60, Follow::Chord, 9, minor, 0, 1) == 62 && stray(60, Follow::Chord, 9, minor, 0, -1) == 59, "CHORD strays by scale step");
+    ok(stray(60, Follow::Key, 9, minor, 0, 1) == 61 && stray(60, Follow::Key, 9, minor, 0, -1) == 59, "KEY strays by semitone");
+    ok(stray(60, Follow::Free, 9, minor, 0, 1) == 60 && stray(60, Follow::Chord, 9, minor, 0, 0) == 60, "FREE, or no direction: no stray");
+    ok(stray(61, Follow::Chord, 9, minor, 0, 1) == 62, "off the scale: the next scale note that way");
+    ok(stray(60, Follow::Chord, 9, pent, 0, 1) == 62 && stray(62, Follow::Chord, 9, pent, 0, 1) == 64, "pentatonic steps");
+    ok(stray(60, Follow::Chord, 9, 0, 0, -1) == 59, "OFF: a semitone");
+    // a CHORD stray always lands in key
+    bool inKey = true;
+    for (int s = 1; s < kScaleCount; ++s)
+        for (int m = 40; m < 90; ++m)
+            for (int d = -1; d <= 1; d += 2) if (!scaleHas(s, mod(stray(m, Follow::Chord, 2, s, 0, d) - 2, 12))) inKey = false;
+    ok(inKey, "a CHORD lane's stray stays in key");
+}
+
 int main() {
+    testStray();
     testFollow();
     testTonalAgrees();
     testDegrees();

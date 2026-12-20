@@ -204,6 +204,20 @@ inline int followNote(Follow f, int value, int tonic, int scale, int chordDegree
     return tonic + value;
 }
 
+// A stray note: the neighbour a lane may step to off the harmony it follows, a happy mistake by one notch (design section 14,
+// STRAY; how often a lane strays is the lane's, not this function's). A CHORD lane strays to the next scale note above or below
+// (`direction` > 0 up, < 0 down), a passing tone still in key; a KEY lane to the next semitone, out of key; a FREE lane does not
+// stray. `chordDegree` is the current chord: unused by these rules, kept so a later rule (avoid landing on a chord tone) needs no
+// new signature.
+inline int stray(int note, Follow f, int key, int scale, int chordDegree, int direction) {
+    (void)chordDegree;
+    const int d = signOf(direction);
+    if (f == Follow::Free || d == 0) return note;
+    if (f == Follow::Key || scaleSteps(scale) == 12) return note + d;
+    for (int m = note + d;; m += d)   // a scale holds a note in every octave, so this ends within 12 steps
+        if (scaleHas(scale, mod(m - key, 12))) return m;
+}
+
 // The pitch classes of a chord (`iv`: semitones above its root, in any order or inversion; bit i = i semitones), as kChordTypes
 // keys them.
 inline uint16_t chordPcs(const int* iv, int n) {
