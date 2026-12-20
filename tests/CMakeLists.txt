@@ -281,6 +281,16 @@ target_compile_definitions(views_test PRIVATE DBOY_SCREENS_DOC="${CMAKE_CURRENT_
 target_compile_options(views_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME views COMMAND views_test)
 
+# The key map (app/KeyMap.h + the panel map, design section 17): docs/KEYMAP.md and the printable docs/keymap.html are generated from them
+# and diffed here, so the page cannot go stale (DBOY_UPDATE_GOLDEN=1 tests/build/keymap_test rewrites both).
+add_executable(keymap_test app/test_keymap.cpp ../firmware/src/app/modes/Views.cpp)
+target_include_directories(keymap_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_definitions(keymap_test PRIVATE DBOY_KEYMAP_DOC="${CMAKE_CURRENT_SOURCE_DIR}/../docs/KEYMAP.md"
+    DBOY_KEYMAP_PAGE="${CMAKE_CURRENT_SOURCE_DIR}/../docs/keymap.html")
+target_compile_options(keymap_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+with_engines(keymap_test)
+add_test(NAME keymap COMMAND keymap_test)
+
 # Screen budgets: tiles changed per frame while playing, per view, against docs/LEDGER.md "Screens" (test_screen_budget.cpp).
 add_executable(screen_budget_test app/test_screen_budget.cpp board/FakeLcdBus.cpp ../firmware/src/board/Lcd.cpp
     ../firmware/src/app/Sequencer.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)

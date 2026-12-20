@@ -331,6 +331,8 @@ void Instrument::syncParts() {
             mix(d.voice.drive > 0); mix(d.voice.ring > 0); mix(d.voice.sync > 0); mix(d.voice.width > 0); mix(d.voice.companding > 0);
             mix(d.voice.pd1); mix(d.voice.pd2); mix(d.voice.sub); mix(d.voice.noise); mix(d.voice.hpf); mix(d.voice.clip);
             mix(d.amp);
+            mix(d.row); mix(d.details);
+            for (int k = 0; k <= d.details; ++k) { uint32_t a, b; memcpy(&a, &d.voiceAt[k], 4); memcpy(&b, &d.laneAt[k], 4); mix(a); mix(b); }
         }
         mix(fxMask);
         mix(snd::idle(*pj_));
@@ -363,7 +365,10 @@ void Instrument::syncParts() {
         const bool redo = changed[i] || ladderMoved;
         if (redo) {
             actions_[i] = actionsAt(ladder_.steps, ladder_.count, level_, i);
-            cap_[i] = cost::degraded(desc_[i], i, ladder_.steps, ladder_.count, level_).voices;
+            const cost::PartDesc dg = cost::degraded(desc_[i], i, ladder_.steps, ladder_.count, level_);
+            cap_[i] = dg.voices;
+            shedColour_[i] = dg.colourMask[dg.detail];   // the lane's detail rungs the governor has taken (COLOUR's, then an engine row's)
+            shedEngine_[i] = dg.engineMask[dg.detail];
         }
         if (kind == core::unit::Cathode) {
             // the engine's voice pool is the part's VOICES: release tails then share the same voices (the CPU budget counts them), and
@@ -398,7 +403,7 @@ void Instrument::syncParts() {
             if (res_.dirty(i) & Resolver::kColourWords) ++laneGen_[i];   // COLOUR moved: the lane compiles it again
             if (lean_) {
                 lanes_->bind(i, &engines::cathode::kDesc, res_.eff(i).params, res_.eff(i).colour, cap_[i] < 1 ? 1 : cap_[i], laneGen_[i]);
-                lanes_->shed(i, actions_[i], 0);   // the governor's rungs on this sound (cost::Action bits: CATHODE's shed reads them)
+                lanes_->shed(i, actions_[i], shedColour_[i]);   // the governor's rungs on this sound (cost::Action bits: CATHODE's shed reads them)
             }
 #endif
             while (redo && heldNotes(i) > cap_[i]) {   // fewer voices: the oldest note goes (its release still sounds)
@@ -419,7 +424,7 @@ void Instrument::syncParts() {
                 if ((moved >> i) & 1) ++laneGen_[i];
                 lanes_->bind(i, row, res_.eff(i).params, res_.eff(i).colour, voices < 1 ? 1 : voices, laneGen_[i]);   // (moved covers COLOUR)
             } else lanes_->bind(i, kind, nullptr, nullptr, 1, laneGen_[i]);   // an id this build lacks: silent
-            // (no shed yet: an engine's rungs are its own, not cost::Action bits; its governor row arrives with the ten-lane governor)
+            lanes_->shed(i, shedEngine_[i], shedColour_[i]);   // the governor's detail rungs (CostBridge laneDetails: COLOUR's, then the row's own)
         }
 #endif
 #if DBOY_OLD_ENGINE
