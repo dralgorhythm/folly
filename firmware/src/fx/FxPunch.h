@@ -29,6 +29,7 @@ class FxPunch {
     void process(float* l, float* r, int n);
     void reset();
     // FILTER: filtering, or gliding back to the centre. REPEAT: a slice loops (its ring records whenever the slot holds it)
+    const FxRepeat& repeat() const { return repeat_; }   // (tests)
     bool running() const { return model_ == REPEAT ? repeat_.looping() : on_ || amt_ != 0.0f; }
 
    private:

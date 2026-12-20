@@ -30,7 +30,10 @@ void FxRepeat::reset() {
     len_ = 0;
 }
 
+bool FxRepeat::tripletOf(int amount) { return amount < -kDead; }
+
 int FxRepeat::stopOf(int amount) {
+    if (amount < 0) amount = -amount;
     if (amount <= kDead) return OFF;
     const int s = QUARTER + (amount - kDead - 1) * (STOPS - QUARTER) / (kFull - kDead);
     return s >= STOPS ? STOPS - 1 : s;
@@ -38,11 +41,12 @@ int FxRepeat::stopOf(int amount) {
 
 void FxRepeat::set(int amount, int bpm) {
     want_ = stopOf(amount);
+    wantT_ = tripletOf(amount);
     bpm_ = bpm < kBpmLo ? kBpmLo : bpm > kBpmHi ? kBpmHi : bpm;
 }
 
-int FxRepeat::sliceFor(int stop) const {
-    const float quarter = sr_ * 60.0f / (float)bpm_;
+int FxRepeat::sliceFor(int stop, bool triplet) const {
+    const float quarter = sr_ * 60.0f / (float)bpm_ * (triplet ? 2.0f / 3.0f : 1.0f);
     const int len = (int)(quarter / (float)(1 << (stop - QUARTER)));
     const int most = size_ - 2 * kFade - 1;
     return len > most ? most : len < 2 * kFade ? 2 * kFade : len;
@@ -51,7 +55,7 @@ int FxRepeat::sliceFor(int stop) const {
 void FxRepeat::process(float* l, float* r, int n) {
     // block rate: the knob's stop and the tempo (a seam starts a crossfade from wherever the sound is now)
     if (stop_ == OFF && want_ != OFF) {   // grab the slice that just played
-        len_ = sliceFor(want_);
+        len_ = sliceFor(want_, wantT_);
         g_ = at(w_ - len_);
         p_ = 0;
         xf_ = kFade;
@@ -61,7 +65,7 @@ void FxRepeat::process(float* l, float* r, int n) {
         xf_ = kFade;
         oldDry_ = false;
     } else if (stop_ != OFF) {
-        const int len = sliceFor(want_);
+        const int len = sliceFor(want_, wantT_);
         if (len != len_) {
             int held = w_ - g_;   // what was recorded from the grab point to where recording stopped
             if (held <= 0) held += size_;
