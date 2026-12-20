@@ -44,7 +44,7 @@ them, read them, and ship. Canonical process doc: `docs/WORKFLOW.md`.
   a "main is red" issue, and merges wait. Run `web/test/site.mjs` locally when you touch `web/`. Don't push just to re-run CI: minutes are paid for.
 - **A check on `main` compares against a fixed base**: the pushed commit's own parent
   (`github.event.before` / `HEAD^1`), never the moving `origin/main`, or a later merge makes an
-  earlier commit's run falsely red (d5cd663 read N07's new ids as removed). PRs use their base.
+  earlier commit's run falsely red (d5cd663 read N07's new ids as removed). PRs use the base commit their merge ref was built on (`pull_request.base.sha`).
 - **Goldens of every kind** (screens, LCD stream, audio renders within stored tolerance, hit
   lists `(tick, lane, vel, rank)`) follow the rule below: unchanged, or regenerated on purpose
   with a line in `docs/CHANGE_MANIFEST.md` (what, why, who asked). CI fails a golden change

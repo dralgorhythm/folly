@@ -5,7 +5,7 @@
   - enums that files and scripts store by value (app::Key, core::InputKind, core::Origin, core::ProbeKind, core::Why): main's list is a prefix
   - tests/core/ids/*.ids, one `<key> <name>` line per id: main's lines are a prefix; keys unique
 Run from anywhere: check_ids.py <repo root>. `--self-test` runs the rules on built-in cases.
-"Main" is the base branch (base_branch(): the PR's base, so v10 PRs are held to v10); on CI (GITHUB_ACTIONS) it is fetched, and a missing base fails; a push to main is held to github.event.before (pushed_before()), a fixed base. Locally origin/main is used if present, else the check is skipped."""
+"Main" is the base branch (base_branch(): the PR's base, so v10 PRs are held to v10); on CI (GITHUB_ACTIONS) it is fetched, and a missing base fails; a run is held to a fixed base (pushed_before(): a push's event.before, a PR's base.sha). Locally origin/main is used if present, else the check is skipped."""
 import json
 import os, re, subprocess, sys
 
@@ -83,15 +83,15 @@ def base_branch():
 
 
 def pushed_before():
-    """On a push event, the commit the branch pointed at before the push (github.event.before); None for PRs and new branches."""
-    if os.environ.get("GITHUB_EVENT_NAME") != "push":
-        return None
+    """The fixed base this CI run is held to: on a push, the commit before the push (github.event.before); on a pull request,
+    the base commit its merge ref was built on (pull_request.base.sha). None for new branches or outside an event."""
     try:
         with open(os.environ.get("GITHUB_EVENT_PATH", "")) as f:
-            before = json.load(f).get("before") or ""
+            ev = json.load(f)
     except (OSError, ValueError):
         return None
-    return before if before.strip("0") else None
+    sha = ev.get("before") if os.environ.get("GITHUB_EVENT_NAME") == "push" else (ev.get("pull_request") or {}).get("base", {}).get("sha")
+    return sha if sha and sha.strip("0") else None
 
 
 def git_main(root):
@@ -101,8 +101,8 @@ def git_main(root):
                               capture_output=True).returncode == 0
     if os.environ.get("GITHUB_ACTIONS"):
         before = pushed_before()
-        # A push to main is held to its own parent (the tip before the push), never the moving branch: a later merge's new
-        # ids would read as "removed" in the earlier commit's run (d5cd663 vs N07). Pull requests keep the base branch.
+        # Held to a fixed base, never the moving branch: a later merge's new ids would read as "removed" in an earlier
+        # run (d5cd663 vs N07 on main; PR 362 vs DUCK's colour ids). Falls back to the branch tip without an event.
         subprocess.run(["git", "-C", root, "fetch", "-q", "--no-tags", "--depth=1", "origin", before or branch], capture_output=True)
         if ok("FETCH_HEAD"):
             return "FETCH_HEAD"
