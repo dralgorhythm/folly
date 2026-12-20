@@ -40,9 +40,14 @@ class EngineLanes {
     void bind(int lane, const engines::EngineDesc* d, const int16_t* values, const int16_t* colour, int voices, uint32_t gen);
     const engines::EngineDesc* engine(int lane) const { return lanes_[lane].d; }
 
-    // A note on `lane`. `locked`: the values with this note's locks laid over (nullptr: the base patch). Returns a handle for release(), or
-    // kNoVoice when the lane is silent or no voice could be had.
-    int32_t start(int lane, const core::NoteEvent& ev, const int16_t* locked = nullptr);
+    // A note on `lane`. `locked`: the values with this note's locks laid over (nullptr: the base patch); `spare`: the note plays the patch
+    // compileSpare made (the caller has checked it is this note's), copied, not compiled. Returns a handle for release(), or kNoVoice when the
+    // lane is silent or no voice could be had.
+    int32_t start(int lane, const core::NoteEvent& ev, const int16_t* locked = nullptr, bool spare = false);
+    // The main loop (P11 #235): the lane's spare patch, compiled from `values` a step ahead, so a locked note copies it in the interrupt
+    // instead of compiling it there. Only the spare is written; the caller makes sure the interrupt is not using it meanwhile and that the
+    // values it read still hold (audio/Instrument: prebuild).
+    void compileSpare(int lane, const int16_t* values);
     void release(int lane, int32_t handle);     // a handle whose voice was taken since does nothing
     void releaseAll(int lane);                  // every held voice of the lane goes to its release
     void stopAll(int lane);                     // every voice back to the pool now (a new project, a changed engine)
@@ -105,6 +110,7 @@ class EngineLanes {
     uint32_t order_ = 0;
     Lane lanes_[cap::kLanes];
     Locked locked_[cap::kVoices];
+    PatchBuf spare_[cap::kLanes];   // compileSpare's, one a lane
 };
 
 }  // namespace audio

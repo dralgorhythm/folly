@@ -104,6 +104,14 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void requestLean(bool on) { push({ReqLean, 0, (int16_t)(on ? 1 : 0)}); }
 #endif
 
+    // ---- the main loop: locked patches a step ahead (P11 #235)
+    // Call every main-loop pass. For each lane whose next step starts locked notes, resolves and compiles their patch now, outside the audio
+    // interrupt, which then copies it at the note's start instead of building it there. A patch is used only if the note's locks and the
+    // sound's generation (Resolver) are still what it was built from; anything else builds in the interrupt as before and counts as late.
+    void prebuild();
+    struct AheadCounts { uint32_t used = 0, late = 0; };   // locked starts that took a prebuilt patch / built their own in the interrupt
+    const AheadCounts& aheadCounts() const { return ahead_; }
+
     // ---- status for the UI (any thread; a word each)
     int activeVoices(int part) const { return active_[part]; }
     // Where the audio block's cycles go, for the CPU meter and the debug mailbox. The board hands in the cycle counter; the host leaves it null and
@@ -260,6 +268,13 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     Patch base_[app::kSounds];       // the part's own patch (its pages, the degrade bypasses), as its unlocked voices have it
     Patch scratch_;
     sounds::Table locked_;           // makeLocked's resolved sound
+    // prebuild's patch per lane is EngineLanes' spare; what it was built from is here. state: 0 none, 1 the main loop is writing it, 2 ready.
+    // The interrupt reads it only when ready (the main loop cannot run inside the interrupt, so a ready one holds still while it is read).
+    struct Ahead { volatile uint8_t state = 0; uint8_t n = 0; uint32_t gen = 0; app::Lock locks[app::kLocksPerStep]; };
+    Ahead aheadOf_[app::kSounds];
+    AheadCounts ahead_;
+    sounds::Table aheadTable_;       // prebuild's resolved sound (main loop)
+    bool aheadFits(int p, const app::Lock* locks, int n) const;
     VoiceState voices_[app::kSounds][CathodePart::kVoices];
     core::UnitId type_[app::kSounds];   // the engine each sound's voices were started on (kTypeUnset: not yet)
     static constexpr core::UnitId kTypeUnset = 0xFFFF;
