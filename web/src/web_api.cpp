@@ -19,6 +19,7 @@
 #include "HostServices.h"
 #include "app/Model.h"
 #include "app/Params.h"
+#include "app/Roles.h"
 #include "app/SampleLib.h"
 #include "app/MidiExport.h"
 #include "audio/Recorder.h"
@@ -383,9 +384,10 @@ EMSCRIPTEN_KEEPALIVE int wb_bank_have(int bank) { return W->waves.banks.count(ba
 EMSCRIPTEN_KEEPALIVE int wb_preset_count() { return presetCount(); }
 EMSCRIPTEN_KEEPALIVE int wb_preset_id(int k) { return presetIdAt(k); }
 EMSCRIPTEN_KEEPALIVE const char* wb_preset_name(int id) { return presetName(id); }
-EMSCRIPTEN_KEEPALIVE int wb_preset_cat(int id) { return presetCat(id); }
+EMSCRIPTEN_KEEPALIVE int wb_preset_role(int id) { return presetRole(id); }
+EMSCRIPTEN_KEEPALIVE const char* wb_preset_engine(int id) { return engineName(presetEngine(id)); }
 EMSCRIPTEN_KEEPALIVE int wb_preset_voices(int id) { return presetVoices(id); }
-EMSCRIPTEN_KEEPALIVE const char* wb_cat_name(int c) { return c >= 0 && c < kPresetCatCount ? kPresetCats[c] : "?"; }
+EMSCRIPTEN_KEEPALIVE const char* wb_role_name(int r) { return roleDesc((uint8_t)r).name; }
 EMSCRIPTEN_KEEPALIVE void wb_preset_banks(int id, int* out) { presetBanks(id, out); }
 
 // Puts the preset on part A as the panel's BROWSE does: its sound, voices and effects (which also asks for its banks).

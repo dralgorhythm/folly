@@ -16,6 +16,9 @@
 #include "app/CostBridge.h"
 #include "app/MidiMap.h"
 #include "app/Model.h"
+#include "app/Roles.h"
+#include "engines/ColourParams.h"
+#include "engines/Drum.h"
 #include "app/ProjectFile.h"
 #include "app/Looper.h"
 #include "app/SampleLib.h"
@@ -72,6 +75,15 @@ static int checks = 0, fails = 0;
 static void ok(bool c, const std::string& m) {
     ++checks;
     if (!c) { ++fails; printf("FAIL %s\n", m.c_str()); }
+}
+// the presets on the card's list (the built-in ones left out: the factory three, the engines' own)
+static int cardPresets() {
+    int n = 0;
+    for (int k = 0; k < presetCount(); ++k) {
+        const int id = presetIdAt(k);
+        n += id >= kPresetIdMin && (id < kPresetBuiltinFirst || id >= kPresetFirstUser);
+    }
+    return n;
 }
 
 // ---- a recording note sink
@@ -303,7 +315,9 @@ static void testSampler() {
     r.tap(7); r.key(Key::File); r.turn(3, -1);
     ok(partEd(*r.pj, 7).type == PT_SAMPLER && has(r.toast(), "HOLD SHIFT"), "INSTRUMENT needs SHIFT");
     r.shiftTurn(3, -1);
-    ok(partEd(*r.pj, 7).type == PT_CATHODE && r.ui->browseCount() == presetCount(), "INSTRUMENT turns the lane's sound into a CATHODE");
+    int cathodes = 0;   // (BROWSE opens on the lane's own engine's presets)
+    for (int k = 0; k < presetCount(); ++k) cathodes += presetEngine(presetIdAt(k)) == core::unit::Cathode;
+    ok(partEd(*r.pj, 7).type == PT_CATHODE && r.ui->browseCount() == cathodes, "INSTRUMENT turns the lane's sound into a CATHODE");
     r.key(Key::Flt1); ok(r.ui->page() == PG_OSC1, "and EXCITE now opens the oscillator face");
     r.home(); r.key(Key::File); r.shiftTurn(3, 1); ok(partEd(*r.pj, 7).type == PT_SAMPLER, "and back"); r.home();
     // copy/paste: the rhythm and steps, never the sound (a lane owns its sound)
@@ -648,7 +662,7 @@ static void testUndoFillNav() {
     ok(memcmp(before, partEd(*r.pj, 0).pages, sizeof(before)) == 0, "the part is not changed by a preview");
     for (int k = 0, n = r.ui->browseCount() + 5; k < n; ++k) r.key(Key::Down);   // (the whole list, however many presets the library holds)
     ok(r.ui->browseIdx() == r.ui->browseCount() - 1, "down stops at the end of the list");
-    r.key(Key::Right); ok(r.ui->browseCat() == 1 && r.ui->browseIdx() == 0 && has(r.toast(), "CATEGORY"), "right: the next category, list at its top");
+    r.key(Key::Right); ok(r.ui->browseCat() == 1 && r.ui->browseIdx() == 0 && has(r.toast(), "ROLE"), "right: the next role, list at its top");
     r.key(Key::Left); ok(r.ui->browseCat() == 0, "left: the previous one");
     r.home();
     // the NOTE knob shows the destination
@@ -3392,13 +3406,13 @@ static void testSavePreset() {
     ok(r.ui->mode() == Mode::Sound, "on the FILTER 1 page");
     r.shiftKey(Key::Ok);
     ok(r.ui->mode() == Mode::Save, "SHIFT + OK on a sound page opens SAVE PRESET");
-    ok(std::string(r.ui->saveName(), 11) == "Acid Roll 2" && r.ui->saveCategory() == 1, std::string("the name starts from the loaded preset's: '") + r.ui->saveName() + "'");
+    ok(std::string(r.ui->saveName(), 11) == "Acid Roll 2" && r.ui->saveCategory() == (int)Role::Bass, std::string("the name starts from the loaded preset's: '") + r.ui->saveName() + "'");
     ok(r.label(0) == "CURSOR" && r.label(1) == "CHARACTER" && r.val(1) == "A" && r.val(2) == "BASS" && r.val(3) == "NEW" && r.val(4) == "1000", "the knobs: cursor, character, category, mode, id: " + r.val(4));
     r.turn(1, 1);
     ok(r.val(1) == "B", "knob 2 changes the character");
     r.shiftKey(Key::Right);
     r.turn(2, 1);
-    ok(r.val(0) == "2/20" && r.val(2) == "LEAD", "the arrow moves the cursor, knob 3 the category: " + r.val(0) + " " + r.val(2));
+    ok(r.val(0) == "2/20" && r.val(2) == "CHORD", "the arrow moves the cursor, knob 3 the role: " + r.val(0) + " " + r.val(2));
     r.turn(2, -1);
     // nothing else reaches the project while the editor is open
     const Project snap = *r.pj;
@@ -3420,7 +3434,7 @@ static void testSavePreset() {
     {   // the next start finds it without reading the files (the index was brought up to date)
         const int reads = dp.fileReads;
         const PresetOpen o = presetsOpen(dp);
-        ok(!o.rebuilt && o.count == presetCount() - kBasePresets && dp.fileReads == reads && presetExists(1000), "the index already has it: the next start reads no preset file");
+        ok(!o.rebuilt && o.count == cardPresets() && dp.fileReads == reads && presetExists(1000), "the index already has it: the next start reads no preset file");
     }
     // replace it
     r.shiftKey(Key::Ok);
@@ -3517,7 +3531,7 @@ static void testSavePreset() {
     r.tap(8);
     r.key(Key::File);
     r.shiftKey(Key::Ok);
-    ok(r.ui->mode() == Mode::Browse && has(r.toast(), "SYNTH LANES"), "a sampler lane: " + r.toast());
+    ok(r.ui->mode() == Mode::Browse && has(r.toast(), "ENGINE LANES"), "a sampler lane: " + r.toast());
 }
 
 // A preset's effects: its sends and amp, the shared settings, load and undo.
@@ -3527,6 +3541,7 @@ static void testPresetFx() {
     FxSettings probe;
     for (int k = kBasePresets; k < presetCount(); ++k) {
         const int i = presetIdAt(k);
+        if (presetEngine(i) != core::unit::Cathode) continue;   // (the engines' own presets are not CATHODE pages)
         presetLoad(i);
         defaultFx(probe);
         applyPresetFx(probe, 0, i);
@@ -3586,6 +3601,7 @@ static void testPresetFx() {
         int offDefaults = 0, offTotal = 0, ranges = 0;
         for (int k = kBasePresets; k < presetCount(); ++k) {
             const int i = presetIdAt(k);
+            if (presetEngine(i) != core::unit::Cathode) continue;   // (the engines' own presets are not CATHODE pages)
             presetLoad(i);
             FxSettings x;
             defaultFx(x);
@@ -4999,8 +5015,41 @@ static void testPasteHoldsAudio() {
     ok(r.sv.held == 0, "the outer release lets go");
 }
 
+// C06 #334: BROWSE lists every engine's presets by ENGINE and ROLE; one of another engine makes the lane that engine, and one undo brings it back
+static void testBrowseEngines() {
+    Rig r;
+    r.home();
+    r.tap(0);
+    Sound& so = r.pj->sounds[0];
+    const Sound before = so;
+    ok(before.engine == core::unit::Cathode, "lane 1 starts as a CATHODE");
+    r.key(Key::File);
+    int cathodes = 0;
+    for (int k = 0; k < presetCount(); ++k) cathodes += presetEngine(presetIdAt(k)) == core::unit::Cathode;
+    ok(r.ui->mode() == Mode::Browse && r.label(0) == "ENGINE" && r.val(0) == "CATHODE" && r.label(1) == "ROLE" && r.val(1) == "ALL" && r.ui->browseCount() == cathodes,
+       "BROWSE opens on the lane's own engine, every role: " + r.val(0) + " " + std::to_string(r.ui->browseCount()));
+    r.turn(0, -1);
+    ok(r.val(0) == "ALL" && r.ui->browseCount() == presetCount(), "ENGINE ALL: every preset");
+    r.turn(0, 2);
+    ok(r.val(0) == "DRUM" && r.ui->browseCount() == 4, "ENGINE DRUM: its four");
+    r.turn(1, 1);
+    ok(r.val(1) == "KICK" && r.ui->browseCount() == 1 && r.ui->browseItem(0) == kPresetBuiltinFirst, "ROLE KICK: the one kick");
+    r.key(Key::Ok);
+    bool values = true;
+    for (int i = 0; i < engines::drum::kDesc.nParams; ++i) values = values && so.params[i] == engines::drum::kPresets[0].v[i];
+    ok(so.engine == core::unit::Drum && so.preset == kPresetBuiltinFirst && values && so.colour[engines::colour::LEVEL] == before.colour[engines::colour::LEVEL] &&
+           has(r.toast(), "KICK") && has(r.toast(), "DRUM"),
+       "OK: the lane is a DRUM playing KICK, its LEVEL kept: " + r.toast());
+    r.shiftKey(Key::Clear);
+    ok(so.engine == core::unit::Cathode && memcmp(so.params, before.params, sizeof(so.params)) == 0 && so.preset == before.preset, "one undo: the CATHODE sound as it was");
+    r.key(Key::File);
+    ok(r.val(0) == "CATHODE", "and BROWSE opens on CATHODE again");
+    r.key(Key::File);
+}
+
 int main() {
     shippedPresets();   // the library, as the card would give it
+    testBrowseEngines();
     testTheory();
     testStressProject();
     testBasics();

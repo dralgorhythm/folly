@@ -304,6 +304,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // own buffer pair, which the section amps, sends and mixes.
     static constexpr int kFxFrames = 128;
     fx::FxSection fx_;
+    int duckSource_ = 0;            // DUCK's source sound (X10b's DUCK row makes it a setting; lane 1, the kick, until then)
     float partL_[app::kSounds][kFxFrames], partR_[app::kSounds][kFxFrames];
     float* outL_[app::kSounds] = {};
     float* outR_[app::kSounds] = {};

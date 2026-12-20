@@ -724,8 +724,8 @@ const char kIndexPath[] = "CATHODE/PRESETS/INDEX.PIX";
 const char kJournalPath[] = "CATHODE/PRESET.JNL";
 struct PresetJournal {
     char name[kPresetFileMax + 1];
-    uint32_t size;
-    uint8_t body[kPresetBodySize];
+    uint32_t size;                    // the old file's: either version's (a version 1 preset replaced is written as version 2)
+    uint8_t body[kPresetMaxBytes];
     uint32_t crc;      // of everything before it
 };
 struct CardPresets : PresetStorage {
@@ -801,14 +801,14 @@ struct CardPresets : PresetStorage {
             if (!ok) f_unlink(path);
             return ok;
         }
-        if (n != (size_t)kPresetBodySize || fi.fsize != n) return false;
+        if (n > (size_t)kPresetMaxBytes || fi.fsize > (FSIZE_t)kPresetMaxBytes) return false;
         static PresetJournal j;
         memset(&j, 0, sizeof(j));
         strncpy(j.name, name, kPresetFileMax);
-        j.size = (uint32_t)n;
+        j.size = (uint32_t)fi.fsize;
         UINT got = 0;
         if (f_open(&gFile, path, FA_READ) != FR_OK) return false;
-        const bool have = f_read(&gFile, j.body, (UINT)n, &got) == FR_OK && got == n;
+        const bool have = f_read(&gFile, j.body, (UINT)j.size, &got) == FR_OK && got == j.size;
         f_close(&gFile);
         if (!have) return false;
         j.crc = crc32(&j, offsetof(PresetJournal, crc));
@@ -820,7 +820,7 @@ struct CardPresets : PresetStorage {
             return false;
         }
         if (f_open(&gFile, path, FA_OPEN_EXISTING | FA_WRITE) != FR_OK) return false;
-        ok = f_write(&gFile, buf, (UINT)n, &put) == FR_OK && put == n;
+        ok = f_write(&gFile, buf, (UINT)n, &put) == FR_OK && put == n && f_truncate(&gFile) == FR_OK;   // (a shorter file than the old one ends here)
         ok = (f_close(&gFile) == FR_OK) && ok && fileIs(path, (uint32_t)n, crc);
         if (ok) return f_unlink(kJournalPath) == FR_OK;
         return false;   // the journal stays: the next start puts the old preset back
@@ -857,7 +857,8 @@ void Card::finishPresetReplace() {
     UINT got = 0;
     bool whole = fi.fsize == sizeof(j) && f_open(&gFile, kJournalPath, FA_READ) == FR_OK;
     if (whole) {
-        whole = f_read(&gFile, &j, sizeof(j), &got) == FR_OK && got == sizeof(j) && j.crc == crc32(&j, offsetof(PresetJournal, crc)) && j.size == kPresetBodySize;
+        whole = f_read(&gFile, &j, sizeof(j), &got) == FR_OK && got == sizeof(j) && j.crc == crc32(&j, offsetof(PresetJournal, crc)) &&
+                (j.size == (uint32_t)kPresetV1Size || j.size == (uint32_t)kPresetSize);
         f_close(&gFile);
     }
     if (!beginWrite()) return;
@@ -865,18 +866,18 @@ void Card::finishPresetReplace() {
         j.name[kPresetFileMax] = 0;
         char path[64];
         CardPresets::pathOf(path, j.name);
-        static uint8_t now[kPresetBodySize];
+        static uint8_t now[kPresetMaxBytes + 1];
         static PresetRecord r;
         bool newOk = f_open(&gFile, path, FA_READ) == FR_OK;
         if (newOk) {
-            newOk = f_read(&gFile, now, sizeof(now), &got) == FR_OK && got == sizeof(now);
+            newOk = f_read(&gFile, now, sizeof(now), &got) == FR_OK && got <= (UINT)kPresetMaxBytes;
             f_close(&gFile);
         }
-        if (!newOk || parsePresetFile(now, sizeof(now), r) != PresetParse::Ok) {
+        if (!newOk || parsePresetFile(now, got, r) != PresetParse::Ok) {
             UINT put = 0;
             if (f_open(&gFile, path, FA_OPEN_ALWAYS | FA_WRITE) != FR_OK) return;
-            const bool wrote = f_write(&gFile, j.body, sizeof(j.body), &put) == FR_OK && put == sizeof(j.body);
-            if (f_close(&gFile) != FR_OK || !wrote || !fileIs(path, sizeof(j.body), crc32(j.body, sizeof(j.body)))) return;
+            const bool wrote = f_write(&gFile, j.body, (UINT)j.size, &put) == FR_OK && put == j.size && f_truncate(&gFile) == FR_OK;
+            if (f_close(&gFile) != FR_OK || !wrote || !fileIs(path, j.size, crc32(j.body, j.size))) return;
         }
     }
     f_unlink(kJournalPath);

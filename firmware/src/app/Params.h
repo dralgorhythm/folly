@@ -6,6 +6,8 @@
 
 #include "app/Fmt.h"
 #include "app/FxParams.h"
+#include "core/Capacity.h"
+#include "core/Id.h"
 
 // The sound pages: eight labelled parameters each, as in the mockup's soundPages() and samplerPages(). A CATHODE part has the nine
 // synth pages; a sampler part has seven pages per lane (each lane is its own sample) plus the part's GLOBAL page.
@@ -113,21 +115,31 @@ constexpr int kPresetCatCount = 12;   // ALL BASS LEAD PAD PLUCK STAB (the facto
 // Writes a preset's values into a part's nine synth pages.
 void applyPreset(int16_t pages[kSynthPages][kParamsPerPage], const Preset& pr);
 
-// The presets as one numbered list: the three factory presets (built in), then the library on the card (/CATHODE/PRESETS, app/PresetFile.h: 131 converted
-// from the original CATHODE and rated on the listening page, and whatever else was put there). A preset's NUMBER is its id: the factory's are 0..2, the
-// library's start at 10, a project stores it (Part::preset), and a number never changes meaning. The numbers are not contiguous, so walk the list with
-// presetCount() / presetIdAt(k). The names, categories, voices and banks come from the index and cost nothing to ask for; a preset's sound is read from its
-// file by presetLoad() (main loop; it may take a few milliseconds), after which applyPresetIndex / applyPresetFx can use it (also from the audio interrupt).
+// The presets as one numbered list, for every engine (C06 #334): the three factory CATHODE presets (built in, ids 0..2), the library on the card
+// (/CATHODE/PRESETS, app/PresetFile.h: ids 10..899 and from 1000, any engine), and the engines' own presets (built in, ids 900..999: Drum's KICK,
+// Metal's CLOSED HAT ...). A preset's NUMBER is its id: a project stores it (Sound::preset), and a number never changes meaning. The numbers are
+// not contiguous, so walk the list with presetCount() / presetIdAt(k). The names, engines, roles, voices and banks cost nothing to ask for; a
+// card preset's sound is read from its file by presetLoad() (main loop; it may take a few milliseconds), after which applyPresetSound /
+// applyPresetIndex / applyPresetFx can use it (also from the audio interrupt).
 int presetCount();
 int presetIdAt(int k);                         // the k-th preset of the list, in id order
 bool presetExists(int id);
 const char* presetName(int id);                // "" for a number that is not on the list
-int presetCat(int id);
-int presetVoices(int id);                      // 0: leave the part's voices as they are (the factory's three)
+core::UnitId presetEngine(int id);                   // the engine it is for; kNoUnit for a number that is not on the list
+int presetRole(int id);                        // app::Role (Role::None: none, or not on the list)
+int presetVoices(int id);                      // 0: leave the sound's voices as they are (the built-in presets)
 void presetBanks(int id, int out[2]);          // the banks it plays, -1 none
 bool presetLoad(int id);                       // makes the preset's sound ready (false: its file is missing or damaged). Main loop only.
-bool presetReady(int id);                      // true when applyPresetIndex / applyPresetFx will find it
-// false (nothing changed): the preset is not ready.
+bool presetReady(int id);                      // true when applyPresetSound / applyPresetIndex / applyPresetFx will find it
+// The engines the built-in presets are for, CATHODE first (BROWSE's ENGINE knob walks these).
+int presetEngineCount();
+core::UnitId presetEngineAt(int i);
+const char* engineName(core::UnitId engine);         // "CATHODE", "DRUM" ...; "?" for an id this build lacks
+// A preset's sound on a sound's values and COLOUR: the sound's engine must be the preset's (presetEngine; changing the engine is the caller's,
+// app::v10::setEngine). COLOUR's LEVEL and PAN stay (the mix's, not the sound's). CATHODE's clock stays (the project's). false (nothing
+// changed): the preset is not ready, or is for another engine.
+bool applyPresetSound(core::UnitId engine, int16_t params[cap::kSoundParams], int16_t colour[cap::kColourParams], int id);
+// ... the CATHODE half of that on a sound's nine pages (the preview's copy, the tests); false for a preset of another engine.
 bool applyPresetIndex(int16_t pages[kSynthPages][kParamsPerPage], int id);
 void migratePages(int16_t pages[kSynthPages][kParamsPerPage]);   // a file's pages in today's layout (a retired knob's value moves to the knob that took it over)
 // A preset's effects: how much of its part goes to the delay, reverb and chorus (the sends), its amp, and the character of the shared effects it
@@ -178,7 +190,7 @@ void presetsForget();                          // the library off the list (no c
 
 // Saves a sound as a preset: `rec` is the sound (everything but the id). overwriteId < 0: a new preset, the next id from 1000; >= 10: the library
 // preset with that id is replaced (its file is rewritten under the same file name). The preset goes on the list at once and the index is
-// updated. Main loop only. The factory three (ids 0-2) cannot be replaced.
+// updated. Main loop only. The built-in presets (ids 0-2, 900-999) cannot be replaced.
 struct PresetRecord;
 enum class PresetSave : uint8_t { Ok, NoCard, Full, BadPreset, Missing, Exists, WriteFailed };
 PresetSave presetSave(PresetRecord& rec, int overwriteId, int& idOut);
