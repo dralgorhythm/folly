@@ -85,6 +85,7 @@ static int cardPresets() {
     }
     return n;
 }
+static uint8_t fxk(int view, int i) { return (uint8_t)fxLockKey(view, i); }   // an effect knob's run-time lock key (255: none)
 
 // ---- a recording note sink
 struct Rec : NoteSink {
@@ -2853,18 +2854,22 @@ static void testFxLocks() {
         ok(has(r.toast(), "LOCKED TO ITS LANE"), "the lane knob explains itself: " + r.toast());
         r.key(Key::PartK);
         ok(r.ui->lockOpen() && r.ui->part() == a.part, "PART does nothing (L11): the lock stays");
-        r.fxNext();
-        ok(r.ui->fxView() == FX_AMP, "FX again: the amp (only the two views the lock can use)");
+        r.key(Key::Up);
+        ok(r.ui->fxView() == FX_AMP && r.ui->lockOpen(), "UP: the amp, the lock still open (every view locks, X10b)");
         r.turn(1, 3);
-        ok(has(r.toast(), "AMP IS OFF") && !a.st[2].hasLock(lockKey(PG_FXAMP, 1)), "an amp that is off cannot be locked");
+        ok(has(r.toast(), "AMP IS OFF") && !a.st[2].hasLock(fxk(FX_AMP, 1)), "an amp that is off cannot be locked");
         r.pj->fx.amp[a.part][0] = 2;
         r.pj->fx.amp[a.part][1] = 50;
         r.turn(1, 4);
-        ok(!a.st[2].hasLock(lockKey(PG_FXAMP, 1)) && has(r.toast(), "ONLY DELAY AND REVERB SENDS LOCK"), "with an amp on, its knobs still do not lock (COLOUR's sends do): " + r.toast());
+        ok(a.st[2].lockValue(fxk(FX_AMP, 1), -1) == 54 && r.cell(1).lock && r.pj->fx.amp[a.part][1] == 50, "with the amp on, DRIVE locks on the step; the part's own is not touched");
         r.turn(0, 1);
-        ok(!a.st[2].hasLock(lockKey(PG_FXAMP, 0)), "MODEL is not lockable");
+        ok(fxLockKey(FX_AMP, 0) < 0 && has(r.toast() + std::string(r.cell(0).disabledMsg ? r.cell(0).disabledMsg : ""), "SETUP"), "MODEL is setup: not lockable");
         r.turn(6, 1);
-        ok(!a.st[2].hasLock(lockKey(PG_FXAMP, 6)), "nor is CAB");
+        ok(fxLockKey(FX_AMP, 6) < 0, "nor is CAB");
+        r.key(Key::Up);
+        ok(r.ui->fxView() == FX_COMP && r.ui->lockOpen(), "UP again: COMP, a shared effect, locks too");
+        r.turn(1, -2);
+        ok(a.st[2].lockValue(fxk(FX_COMP, 1), -1) == r.pj->fx.comp[1] - 2, "COMP THRESH locks on the step");
         r.key(Key::ModK);
         ok(r.ui->mode() == Mode::Step && r.ui->lockOpen(), "the FX key again with a lock open goes back to the step, the lock still open");
         r.fxNext();
@@ -2874,11 +2879,11 @@ static void testFxLocks() {
         r.tap(2);   // the same step again: the lock closes
         ok(!r.ui->lockOpen(), "tapping the step closes the lock");
         r.fxNext();
-        ok(r.ui->mode() == Mode::Fx && !r.ui->lockOpen() && r.ui->fxView() == FX_AMP, "without a lock the FX screen is as before (it stays on the view it was on)");
-        r.fxNext();
-        ok(r.ui->fxView() == FX_SENDS, "and FX goes through all six views again");
+        ok(r.ui->mode() == Mode::Fx && !r.ui->lockOpen() && r.ui->fxView() == FX_SENDS, "without a lock the FX screen stays on the view it was on (SENDS, where the lock opened)");
         r.turn(1, 3);
         ok(sendOf(*r.pj, r.ui->part(), 0) == 3 && !a.st[2].hasLock(lockKey(PG_FXSEND, 0)), "and a knob there sets the part's own send");
+        r.key(Key::Up);
+        ok(r.ui->fxView() == FX_AMP, "and UP walks the views as ever");
     }
     {   // the project file keeps them, and refuses what is not lockable
         Project* v = new Project;
@@ -2887,40 +2892,38 @@ static void testFxLocks() {
         makeDefaultProject(*v);
         auto s = laneEd(*v, 0, 0).st[3];
         s.clearLocks();
-        s.setLock(lockKey(PG_FXSEND, 2), 90);
-        s.setLock(lockKey(PG_FXAMP, 5), 33);
-        s.setLock(lockKey(PG_FXAMP, 0), 2);        // MODEL: not lockable
+        s.setLock(fxk(FX_SENDS, 2), 90);           // CHORUS send
+        s.setLock(fxk(FX_AMP, 5), 33);
+        ok(!s.setLock(fxk(FX_AMP, 0), 2), "MODEL has no lock key");
         s.setLock(lockKey(PG_FXSEND, 3), 5);       // the spare send
-        s.setLock(lockKey(PG_FXAMP, 6), 1);        // CAB
+        s.setLock(fxk(FX_COMP, kFxDuckDepth), 40); // DUCK DEPTH, a shared effect
         s.setLock(lockKey(PG_FXSEND, 1), 127);
         auto s2 = laneEd(*v, 0, 0).st[4];
         s2.clearLocks();
         s2.setLock(lockKey(PG_FXSEND, 0), 300);     // too much
-        s2.setLock(lockKey(PG_FXAMP, 7), 999);
-        s2.setLock(lockKey(PG_FXAMP, 2), -5);
+        s2.setLock(fxk(FX_AMP, 7), 999);
+        s2.setLock(fxk(FX_AMP, 2), -5);
         MemSink sink;
         writeProject(*v, sink);
         MemSource src(sink.bytes);
         ok(readProject(src, *scratch, *out), "a project with effects locks reads back");
         auto g = laneEd(*out, 0, 0).st[3];
         ok(g.lockValue(lockKey(PG_FXSEND, 1), -1) == 127, "the reverb send is kept");
-        ok(!g.hasLock(lockKey(PG_FXSEND, 2)) && !g.hasLock(lockKey(PG_FXAMP, 5)) && !g.hasLock(lockKey(PG_FXAMP, 0)) && !g.hasLock(lockKey(PG_FXSEND, 3)) && g.nLocks == 1,
-           "chorus, the amp and the spare send have no lock since the flip: " + std::to_string(g.nLocks));
+        ok(g.lockValue(fxk(FX_SENDS, 2), -1) == 90 && g.lockValue(fxk(FX_AMP, 5), -1) == 33 && g.lockValue(fxk(FX_COMP, kFxDuckDepth), -1) == 40 &&
+           !g.hasLock(lockKey(PG_FXSEND, 3)) && g.nLocks == 4,
+           "the chorus send, an amp knob and DUCK DEPTH are kept by their ParamId; the spare send has none: " + std::to_string(g.nLocks));
         auto g2 = laneEd(*out, 0, 0).st[4];
         ok(g2.lockValue(lockKey(PG_FXSEND, 0), -1) == 127, "a value past the knob's range is held to it: " + std::to_string(g2.lockValue(lockKey(PG_FXSEND, 0), -1)));
         delete v; delete out; delete scratch;
     }
-    {   // the state follows the lock: back from a view that cannot lock, and PART cannot move away from the lane
+    {   // the state follows the lock: FX with a lock opens on SENDS, and PART cannot move away from the lane
         Rig r;
         r.fxNext(); r.fxNext(); r.fxNext(); r.fxNext();   // the COMP view
         r.stepNext();
         r.ui->layerDown(3); r.sv.now += 400; r.ui->tick(); r.ui->layerUp(3);
         r.fx();
         r.ui->settle();
-        ok(!(r.ui->mode() == Mode::Fx && r.ui->lockOpen()) || (r.ui->fxView() == FX_SENDS || r.ui->fxView() == FX_AMP), "an open lock never sits on a view that cannot lock it");
-        r.fxNext();
-        r.ui->settle();
-        ok(r.ui->mode() == Mode::Fx && r.ui->lockOpen() && (r.ui->fxView() == FX_SENDS || r.ui->fxView() == FX_AMP) && r.ui->part() == r.ln().part, "FX with a lock: the lane's part, SENDS or AMP");
+        ok(r.ui->mode() == Mode::Fx && r.ui->lockOpen() && r.ui->fxView() == FX_SENDS && r.ui->part() == r.ln().part, "FX with a lock: the lane's part, on SENDS");
     }
 }
 
@@ -3278,7 +3281,7 @@ static void testFactoryProjects() {
                 ++locks;
                 kinds += !seen[key];
                 seen[key] = true;
-                if (page >= PG_COUNT) { ++onFx; legal = legal && fxLockableParam(page, param); continue; }
+                if (page >= PG_COUNT) { ++onFx; legal = legal && (page == PG_FXSEND ? param < 2 : rtFxLock((uint8_t)key)); continue; }
                 const ParamDef& d = pageDef(page).p[param];
                 const int lo = d.min, hi = d.unit == Unit::Sample ? 11 : d.max;
                 legal = legal && v >= lo && v <= hi && page != PG_GLOB;
