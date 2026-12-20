@@ -11,7 +11,7 @@ namespace app {
 class FxMode final : public ModeController {
    public:
     // this mode's own knobs (Bind::id): its vocabulary, read by nobody else. They start at B::Mode, past the shared tags (Binding.h)
-    enum Tag : int16_t { FxParam = B::Mode, FxPart };
+    enum Tag : int16_t { FxParam = B::Mode, FxLane };
 
     explicit FxMode(Panel& p) : p_(p) {}
 

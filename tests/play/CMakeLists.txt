@@ -14,7 +14,7 @@ get_filename_component(FW "${CMAKE_CURRENT_SOURCE_DIR}/../../firmware/src" ABSOL
 # the app core, the sequencer and the screen: what a play-through runs (no DSP: the hit list is the sequencer's)
 set(PLAY_SRCS ${FW}/app/Model.cpp ${FW}/app/FactoryProjects.cpp ${FW}/app/Params.cpp ${FW}/app/SampleLib.cpp ${FW}/app/CostBridge.cpp ${FW}/app/Ui.cpp
     ${FW}/app/Panel.cpp ${FW}/app/Bindings.cpp ${FW}/app/modes/StepTracker.cpp ${FW}/app/modes/StepMode.cpp ${FW}/app/modes/SoundMode.cpp ${FW}/app/modes/MixerMode.cpp
-    ${FW}/app/modes/PlayMode.cpp ${FW}/app/modes/SongMode.cpp ${FW}/app/modes/ProjectMode.cpp ${FW}/app/modes/BrowseMode.cpp ${FW}/app/modes/SaveMode.cpp
+    ${FW}/app/modes/PlayMode.cpp ${FW}/app/modes/ProjectMode.cpp ${FW}/app/modes/BrowseMode.cpp ${FW}/app/modes/SaveMode.cpp
     ${FW}/app/modes/FxMode.cpp ${FW}/app/modes/RecordMode.cpp ${FW}/app/Sequencer.cpp ${FW}/app/MidiExport.cpp ${FW}/app/Slicer.cpp ${FW}/app/Looper.cpp
     ${FW}/app/ProjectFile.cpp ${FW}/app/MidiMap.cpp ${FW}/app/FxParams.cpp ${FW}/app/WaveLib.cpp ${FW}/gfx/Canvas.cpp ${FW}/gfx/Screen.cpp ${FW}/gfx/fonts/Fonts.cpp)
 add_library(play_core STATIC ${PLAY_SRCS})
