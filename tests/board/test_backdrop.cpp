@@ -18,7 +18,6 @@
 #include "FakeLcdBus.h"
 #include "board/Lcd.h"
 #include "gfx/Backdrop.h"
-#include "gfx/BootImage.h"
 #include "gfx/Canvas.h"
 
 static int checks = 0, fails = 0;

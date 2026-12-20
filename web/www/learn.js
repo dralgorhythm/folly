@@ -7,7 +7,7 @@ const emptyLane = (s) => s.steps === 0;
 // A lesson's `project`: what it starts from, pressed on the panel before it opens. A key's name, or [a knob's name, detents], or [a knob's name, detents, "SHIFT"].
 const muted = (lanes) => lanes.flatMap((n) => [`LAYER ${n}`, "MUTE"]);
 // Lane 10 boots on Hat Closed. SHIFT and the sample knob go from folder to folder, and the sample knob's first turn takes the sample on show.
-const laneTenSample = (folders, samples) => ["LAYER 10", "OSC 1", ["T1", folders, "SHIFT"], ["T1", samples], "OSC 1"];
+const laneTenSample = (folders, samples) => ["LAYER 10", "EXCITE", ["T1", folders, "SHIFT"], ["T1", samples], "EXCITE"];
 // A knob's values read as zero off their own page and a step's as another lane's on another lane, so a `done` says where it is looking.
 const onPage = (s, page) => s.mode === MODE.Sound && s.page === page && !s.sliceEdit;
 const inEditor = (s, view) => s.mode === MODE.Step && s.stepView === view;
@@ -20,7 +20,7 @@ const inEditor = (s, view) => s.mode === MODE.Step && s.stepView === view;
 // the first time a lesson uses it (panel.js KEYS; web/test/site.mjs checks this). Knobs here have stops: never ask for "more turns" of a knob, ask for a value or a direction.
 const LESSONS = [
   { title: "First sound", minutes: 2,
-    intro: "Nemesis is a groovebox: a drum machine and a synthesizer in one box, built to make loops. The panel on the right is the real Nemesis firmware running in your browser, so what you learn here works the same on the hardware. The control to use always flashes, so you never have to hunt for it. These lessons start from a demo project. A Drumboy starts with an empty one. To follow along there, before each lesson press the I key, press + until F1 DEMO is marked, press the three bars, then the L key to go home, and press key 1.",
+    intro: "Nemesis is a groovebox: a drum machine and a synthesizer in one box, built to make loops. The panel on the right is the real Nemesis firmware running in your browser, so what you learn here works the same on the hardware. The control to use always flashes, so you never have to hunt for it. These lessons start from a demo project. A Drumboy starts with an empty one. To follow along there, before each lesson press the R key, press + until F1 DEMO is marked, press the three bars, then the L key to go home, and press key 1.",
     outro: "You started a pattern, picked out two of its instruments and reshaped a sound while it played. That is most of what using Nemesis feels like. On the hardware the knobs turn without an end and the screen shows the value. Nearly everything else works as it does here.",
     steps: [
       { say: "Press PLAY (the triangle).", why: "Everything Nemesis plays is a pattern: a short loop that repeats. Click the flashing key, or press the space bar on your computer.",
@@ -29,8 +29,8 @@ const LESSONS = [
         target: "LAYER 8", done: (s) => s.lane === 7 },
       { say: "Press key 1.", why: "Lane 1 is the bass line, played by a synthesizer. Choosing a lane doesn't change the music, it only chooses what the knobs and keys work on.",
         target: "LAYER 1", done: (s) => s.lane === 0 },
-      { say: "Press FILTER 1 (the first of the two keys with a curve).", why: "Each key in this group opens one page of settings for the sound. The filter decides how bright or dark it is, and the screen will show its page.",
-        target: "FILTER 1", done: (s) => s.mode === MODE.Sound && s.page === PAGE.FLT1 },
+      { say: "Press BODY (the second key with a curve).", why: "Each key in this group opens one part of the sound, and the screen will show it. BODY holds the filters, which decide how bright or dark it is.",
+        target: "BODY", done: (s) => s.mode === MODE.Sound && s.page === PAGE.FLT1 },
       { say: "Turn the flashing knob down, and listen to the bass.", why: "This knob is CUTOFF. It moves the filter you see on the screen, and turning it down makes the sound darker. To turn a knob here, drag it up or down: the line on the knob shows the value, and a drag of 160 pixels covers its whole range. The mouse wheel moves it one step at a time, and so do the arrow keys once you've clicked the knob.",
         target: "T2", turn: -24, done: (s, at) => s.cutoff <= at.cutoff - 12 },
       { say: "Press STOP (the square).", why: "This stops the pattern. Your change stays until you change it again.",
@@ -61,7 +61,7 @@ const LESSONS = [
     outro: "You wrote a beat from nothing. Every lane works this way, and a lane can be up to 32 steps long.",
     steps: [
       { say: "Press key 8.", why: "We'll start with the kick drum.", target: "LAYER 8", done: (s) => s.lane === 7 },
-      { say: "Press STEP (the S key on the left).", why: "This opens the step editor. Keys 1 to 8 on the row will become steps instead of lanes, and a light shows each step that plays.", target: "STEP", done: (s) => s.mode === MODE.Step },
+      { say: "Press STEP (the ring with two dots, at the top right).", why: "This opens the step editor. Keys 1 to 8 on the row will become steps instead of lanes, and a light shows each step that plays.", target: "STEP", done: (s) => s.mode === MODE.Step },
       { say: "Press CLEAR (the small ring) twice, quickly.", why: "The first press removes your edits and the second empties the lane, so you start from nothing. Holding CLEAR for a second empties every lane in the pattern.", target: "CLEAR", twice: true, done: emptyLane },
       { say: "Press key 1.", why: "Step 1 is the start of the bar, and most beats have a kick here.", target: "LAYER 1", done: (s) => stepOn(s, 0) },
       { say: "Press key 5.", why: "Each group of four steps is one beat, so step 5 is the second beat.", target: "LAYER 5", done: (s) => stepOn(s, 4) },
@@ -82,7 +82,7 @@ const LESSONS = [
 
   { title: "Choosing sounds", minutes: 3,
     intro: "Nemesis comes with 200 synth presets, sorted by type. A preset is a ready-made sound for a part. In this lesson you'll find a new bass, load it, undo it, and then change a drum sample.",
-    outro: "FILE opens the list for whatever part you're on: presets on a synth part, samples on a sampler lane. Samples are sorted into folders, and LEFT and RIGHT change the folder there too. On a drum lane OSC 1 opens the SAMPLE page, where you don't need the list: its first knob picks the sample, and with SHIFT held it picks the folder. SHIFT with the small ring undoes the last big change.",
+    outro: "FILE opens the list for whatever part you're on: presets on a synth part, samples on a sampler lane. Samples are sorted into folders, and LEFT and RIGHT change the folder there too. On a drum lane EXCITE opens the SAMPLE page, where you don't need the list: its first knob picks the sample, and with SHIFT held it picks the folder. SHIFT with the small ring undoes the last big change.",
     steps: [
       { say: "Press PLAY.", why: "Keep the music running, because then you hear each preset in the pattern. Lane 1 is selected and it belongs to part A, so a preset you load will change part A.", target: "PLAY", done: (s) => s.playing },
       { say: "Press FILE (the F key at the top right).", why: "This opens the sound browser, and the screen will list the presets.", target: "FILE", done: (s) => s.mode === MODE.Browse },
@@ -98,27 +98,27 @@ const LESSONS = [
     ] },
 
   { title: "Shaping a sound", minutes: 4,
-    intro: "A synth sound moves through stages: oscillators make the raw tone, a filter shapes it, and an envelope decides how it starts and fades. The sound keys open one page for each stage, and the eight knobs always match the eight boxes on the screen.",
+    intro: "A synth sound moves through stages: oscillators make the raw tone, a filter shapes it, and an envelope decides how it starts and fades. The sound keys open a page for each stage, the triangles move between its faces, and the eight knobs always match the eight boxes on the screen.",
     outro: "The same path makes every sound here: oscillator, filter, envelope, then movement. Turn any knob and the screen tells you what it does, so exploring is safe.",
     steps: [
       { say: "Press PLAY.", why: "You learn sound by listening, so keep it running. Lane 1 is selected, so you'll be reshaping the bass, which is part A.", target: "PLAY", done: (s) => s.playing },
-      { say: "Press OSC 1 (the sine wave key).", why: "The oscillator makes the raw tone. Look at the top row of boxes on the screen: each box belongs to the knob above it.", target: "OSC 1", done: (s) => s.mode === MODE.Sound && s.page === PAGE.OSC1 },
+      { say: "Press EXCITE (the first key with a curve).", why: "EXCITE makes the raw tone, and its first face is the first oscillator. Look at the top row of boxes on the screen: each box belongs to the knob above it.", target: "EXCITE", done: (s) => s.mode === MODE.Sound && s.page === PAGE.OSC1 },
       { say: "Turn the flashing knob up a little.", why: "This is WAVE, the basic shape of the tone. Sine is pure, triangle is soft, saw is bright and square is hollow. On the hardware, wavetables from the SD card come after those.", target: "T1", turn: 1, done: (s, at) => s.knob[0] !== at.knob[0] },
-      { say: "Press FILTER 1 (the first of the two keys with a curve).", why: "The filter takes away part of the tone. You met CUTOFF in lesson 1.", target: "FILTER 1", done: (s) => s.mode === MODE.Sound && s.page === PAGE.FLT1 },
+      { say: "Press BODY (the second key with a curve).", why: "The filter takes away part of the tone. You met CUTOFF in lesson 1.", target: "BODY", done: (s) => s.mode === MODE.Sound && s.page === PAGE.FLT1 },
       { say: "Turn the flashing knob up.", why: "This is RESO, resonance. It boosts the sound right around the cutoff, which gives it a sharp, vocal edge.", target: "T3", turn: 30, done: (s, at) => s.knob[2] >= at.knob[2] + 20 },
-      { say: "Press AMP (the first of the two target keys).", why: "The amp envelope sets the volume over time: how fast a note starts and how it fades. The screen draws its shape.", target: "AMP", done: (s) => s.mode === MODE.Sound && s.page === PAGE.AMP },
+      { say: "Press COLOUR (the two sliders).", why: "Its first face is the amp envelope, which sets the volume over time: how fast a note starts and how it fades. The screen draws its shape.", target: "COLOUR", done: (s) => s.mode === MODE.Sound && s.page === PAGE.AMP },
       { say: "Turn the flashing knob up.", why: "This is RELEASE: how long a note rings after it ends. Listen for the notes running into each other.", target: "T4", turn: 30, done: (s, at) => s.knob[3] >= at.knob[3] + 20 },
-      { say: "Press MOD (the second target key).", why: "Modulation makes a sound move by itself. An LFO is a slow wave that pushes a setting up and down.", target: "MOD", done: (s) => s.mode === MODE.Sound && s.page === PAGE.MOD },
+      { say: "Press RIGHT (the triangle pointing right).", why: "The triangles move between a page's faces, and the dots at the top left show which one you're on. COLOUR's second face is MOD. Modulation makes a sound move by itself: an LFO is a slow wave that pushes a setting up and down.", target: "RIGHT", done: (s) => s.mode === MODE.Sound && s.page === PAGE.MOD },
       { say: "Turn the flashing knob up.", why: "This is LFO DEPTH: how far the LFO moves the sound. Here it moves the cutoff, so the bass starts to sway.", target: "T2", turn: 40, done: (s, at) => s.knob[1] >= at.knob[1] + 25 },
-      { say: "Press the L key.", why: "L takes you back. Hold it down for a second and it takes you home from any screen, which is good to remember if you ever get lost.", target: "LANE", hold: 800, done: (s) => s.mode === MODE.Play },
+      { say: "Press HOME (the L key).", why: "HOME takes you back to the lanes from any screen, which is good to remember if you ever get lost. Pressing a page's own key again does the same.", target: "HOME", done: (s) => s.mode === MODE.Play },
       { say: "Press STOP.", why: "Your new sound stays in this project.", target: "STOP", done: (s) => !s.playing },
     ] },
 
   { title: "Melody", minutes: 4,
     intro: "Drums only need on and off, but a melody needs notes. In the step editor every step has its own pitch, loudness and length. You'll write a short bass line and change how long the loop is.",
-    outro: "Each step carries its own note, velocity (how hard it's played), gate and chance of playing. Lanes can have different lengths, so a short lane falls across the others until the longest one ends, and then they all start again. On the PROJECT screen (the I key) you can set a key and a scale, and every synth note then stays inside it.",
+    outro: "Each step carries its own note, velocity (how hard it's played), gate and chance of playing. Lanes can have different lengths, so a short lane falls across the others until the longest one ends, and then they all start again. On the INFO screen (the I key) you can set a key and a scale, and every synth note then stays inside it.",
     steps: [
-      { say: "Press STEP (the S key on the left).", why: "The step editor again, on lane 1, the bass line. The bottom row of boxes on the screen shows the step you last touched.", target: "STEP", done: (s) => s.mode === MODE.Step },
+      { say: "Press STEP (the ring with two dots, at the top right).", why: "The step editor again, on lane 1, the bass line. The bottom row of boxes on the screen shows the step you last touched.", target: "STEP", done: (s) => s.mode === MODE.Step },
       { say: "Press CLEAR (the small ring) twice, quickly.", why: "Start from an empty lane.", target: "CLEAR", twice: true, done: emptyLane },
       { say: "Press key 1.", why: "A note on step 1. It plays the lane's ROOT, its home note, shown at the top left of the screen.", target: "LAYER 1", done: (s) => stepOn(s, 0) },
       { say: "Press key 3.", why: "A second note.", target: "LAYER 3", done: (s) => stepOn(s, 2) },
@@ -136,9 +136,9 @@ const LESSONS = [
     outro: "Hold a step, let go, pick a page and turn: that locks a setting to that step, up to eight per step. Most sound settings can be locked, and so can a part's effect sends and its amp. In the editor, a locked step is marked on the grid. The factory projects TECHNO and MASCHINE are built on locks, and the Projects lesson opens one.",
     steps: [
       { say: "Press PLAY.", why: "You'll hear the lock happen. Lane 1, the bass, is selected.", target: "PLAY", done: (s) => s.playing },
-      { say: "Press STEP (the S key on the left).", why: "Locks belong to steps, so they start in the step editor.", target: "STEP", done: (s) => s.mode === MODE.Step },
+      { say: "Press STEP (the ring with two dots, at the top right).", why: "Locks belong to steps, so they start in the step editor.", target: "STEP", done: (s) => s.mode === MODE.Step },
       { say: "Hold key 5 for a second, then let go.", why: "Holding a step opens its lock. The screen will tell you that you're locking step 5, and everything you turn then applies only to that step.", target: "LAYER 5", hold: 800, done: (s) => s.lockOpen },
-      { say: "Press FILTER 1 (the first of the two keys with a curve).", why: "With a lock open, you choose a page as usual.", target: "FILTER 1", done: (s) => s.mode === MODE.Sound && s.page === PAGE.FLT1 },
+      { say: "Press BODY (the second key with a curve).", why: "With a lock open, you choose a page as usual.", target: "BODY", done: (s) => s.mode === MODE.Sound && s.page === PAGE.FLT1 },
       { say: "Turn the flashing knob up, well past where it was.", why: "That's CUTOFF again, but only for step 5. Listen: one note in the bar becomes brighter than the others.", target: "T2", turn: 30, done: (s, at) => s.locks > 0 && s.knob[1] >= at.knob[1] + 20 },
       { say: "Press key 5.", why: "Tapping the same step closes the lock. The change stays on step 5, and your knob moves go back to changing the whole sound.", target: "LAYER 5", done: (s) => !s.lockOpen },
       { say: "Press STOP.", why: "With a lock open, the small ring removes that step's locks, so you can always take one back.", target: "STOP", done: (s) => !s.playing },
@@ -146,12 +146,11 @@ const LESSONS = [
 
   { title: "Tracker", minutes: 4,
     intro: "A tracker shows the steps as text, with all ten lanes side by side, so you see the whole pattern at once and can write notes quickly. It isn't a second sequencer: it shows the same steps as the step editor, so what you write here is there too. In this lesson you'll enter notes on lane 1, the bass line.",
-    outro: "Plus, minus and the two triangles move, OK writes the last note, the bottom knobs change it and the small ring takes it away. The top knobs set the step's velocity, gate and chance of playing. With a key and a scale set on PROJECT, T4 turns IN SCALE on, and NOTE then walks only the notes of the scale. Keys 1 to 10 jump to a lane, and holding one opens the lock of the step on that row, as in the step editor. A lane shorter than the longest one repeats, dimmed, so the rows always line up with what you hear. With 32 steps there are two pages, and SHIFT with plus or minus turns the page.",
+    outro: "Plus and minus move, SHIFT with a triangle changes lane, OK writes the last note, the bottom knobs change it and the small ring takes it away. The top knobs set the step's velocity, gate and chance of playing. With a key and a scale set on INFO, T4 turns IN SCALE on, and NOTE then walks only the notes of the scale. Keys 1 to 10 jump to a lane, and holding one opens the lock of the step on that row, as in the step editor. A lane shorter than the longest one repeats, dimmed, so the rows always line up with what you hear. With 32 steps there are two pages, and SHIFT with plus or minus turns the page.",
     steps: [
-      { say: "Press STEP (the S key on the left).", why: "The step editor, as before.", target: "STEP", done: (s) => inEditor(s, 0) },
-      { say: "Press STEP again.", why: "Its second view, for chords and the arpeggio.", target: "STEP", done: (s) => inEditor(s, 1) },
-      { say: "Press STEP once more.", why: "The third view is the tracker. Each row is a step and each column a lane, and a cell shows a step's note and how hard it plays, like C-2 100. Dashes are an empty step.", target: "STEP", done: (s) => inEditor(s, 2) },
-      { say: "Press DOWN (the minus key).", why: "Plus, minus and the two triangles move the white box. One row down is step 2 of lane 1, which is empty.", target: "DOWN", done: (s) => inEditor(s, 2) && s.row === 1 },
+      { say: "Press STEP (the ring with two dots, at the top right).", why: "The step editor, as before.", target: "STEP", done: (s) => inEditor(s, 0) },
+      { say: "Press RIGHT (the triangle pointing right).", why: "The triangles move between STEP's faces, and the second is the tracker. Each row is a step and each column a lane, and a cell shows a step's note and how hard it plays, like C-2 100. Dashes are an empty step.", target: "RIGHT", done: (s) => inEditor(s, 2) },
+      { say: "Press DOWN (the minus key).", why: "Plus and minus move the white box. One row down is step 2 of lane 1, which is empty.", target: "DOWN", done: (s) => inEditor(s, 2) && s.row === 1 },
       { say: "Press OK (the three bars).", why: "On an empty step, OK writes the last note you entered. This lane has none yet, so you get its root note. A box opens beside the cell to show what's on the step.", target: "OK", cursor: 1, done: (s) => stepOn(s, 1) && s.popover },
       { say: "Turn the flashing knob up a little, a few notes at most.", why: "B1 is NOTE. Each click is a semitone, and the box shows the note and how far it is from the root.", target: "B1", cursor: 1, turn: 3, done: (s) => s.popover && s.note > 0 && s.note <= 12 },
       { say: "Turn the flashing knob up.", why: "B2 is OCTAVE, twelve semitones at a time. A note can only be two octaves from the root, so near the limit the knob stops and the box says so.", target: "B2", cursor: 1, turn: 1, done: (s, at) => s.note >= at.note + 12 },
@@ -162,7 +161,7 @@ const LESSONS = [
       { say: "Press CLEAR (the small ring).", why: "This takes the step away, all of it.", target: "CLEAR", cursor: 2, done: (s) => !stepOn(s, 2) },
       { say: "Click SHIFT (the nine dots at the bottom right), then the small ring.", why: "SHIFT and the small ring is undo, here as everywhere. The step comes back.", target: ["SHIFT", "CLEAR"], chord: true, done: (s) => stepOn(s, 2) && !s.shift },
       { say: "Read how the hardware moves a note, then press Next.", why: "On the Drumboy you can also hold OK and press the keys around it: the triangles move the note a semitone, plus and minus an octave. One mouse can't hold two keys, but your computer can: hold Enter and press the arrow keys. In the tracker the letter keys are a piano as well, and each note you type goes in and moves down a row.", next: true },
-      { say: "Press RIGHT (the triangle pointing right).", why: "Left and right move between lanes, on the same row.", target: "RIGHT", done: (s) => s.lane === 1 },
+      { say: "Click SHIFT, then RIGHT (the triangle pointing right).", why: "SHIFT with a triangle moves between lanes, on the same row. A triangle alone moves to STEP's next face.", target: ["SHIFT", "RIGHT"], chord: true, done: (s) => s.lane === 1 && inEditor(s, 2) },
       { say: "Press PLAY.", why: "A bright row runs down the page and shows the step that's playing. Only that row moves: the page stays still, and the display has little to redraw.", target: "PLAY", done: (s) => s.playing },
       { say: "Press STOP.", why: "Everything you wrote is in the step editor too, because it's the same steps. Use whichever view suits the job.", target: "STOP", done: (s) => !s.playing },
     ] },
@@ -170,25 +169,27 @@ const LESSONS = [
   { title: "Slices", minutes: 5,
     lane: 9, project: [...muted([1, 2, 3, 4, 5, 6, 7, 9]), ...laneTenSample(3, 1), ["B3", -8], ["B4", -6]],   // (one hit a turn of the lane: lane 10 is in a choke group, so a second hit would cut the sweep short)
     intro: "A slice is one piece of a recording. Cut a loop into slices and the sequencer can play them in any order, so one recording becomes a new rhythm. This web version has twelve short built-in sounds and no SD card, so this lesson has no drum loop to cut. You'll cut FX Sweep, a noise sweep just over a second long. On the hardware you'd do the same with a loop from the card. This lesson's project puts FX Sweep on lane 10, keeps the kick, and mutes the rest. On the Drumboy, set that up yourself.",
-    outro: "You cut a sample, played its slices by step, locked one to a step, gave a step a chance of playing, and let SYNC keep it in time at a new tempo. With a drum loop from the card, leave GRID on AUTO and the cuts land on the hits. Press OSC 2 again on the SLICE page for SLICE EDIT, where each slice has its own pitch, level and direction. A take you record yourself cuts up the same way, and that's coming up two lessons from now.",
+    outro: "You cut a sample, played its slices by step, locked one to a step, gave a step a chance of playing, and let SYNC keep it in time at a new tempo. With a drum loop from the card, leave GRID on AUTO and the cuts land on the hits. Press OK on the SLICE face for SLICE EDIT, where each slice has its own pitch, level and direction. A take you record yourself cuts up the same way, and that's coming up two lessons from now.",
     steps: [
       { say: "Press PLAY.", why: "Lane 10 plays the whole sweep once every two beats, over the kick. Listen to it rise and fall before you cut it.", target: "PLAY", done: (s) => s.playing && s.mode === MODE.Play },
-      { say: "Press OSC 2 (the fork key).", why: "On a synth lane this key opens the second oscillator. On a sampler lane it opens the SLICE page. The screen will say that slicing is off, until you turn it on.", target: "OSC 2", done: (s) => onPage(s, PAGE.SLC) },
+      { say: "Press EXCITE (the first key with a curve).", why: "On a sampler lane EXCITE's first face is SAMPLE, where the sample starts and ends.", target: "EXCITE", done: (s) => onPage(s, PAGE.SMP) },
+      { say: "Press RIGHT (the triangle pointing right).", why: "The next face is SLICE. The screen will say that slicing is off, until you turn it on.", target: "RIGHT", done: (s) => onPage(s, PAGE.SLC) },
       { say: "Turn the flashing knob up to STEP.", why: "This is MODE. At STEP, a step that plays gets one slice instead of the whole sample. Nemesis draws the sample as a wave, cuts it at the sudden hits it finds, and marks each cut with a line. FX Sweep fades in and out, so it finds no hit and there is one slice: the whole sample.", target: "T1", turn: 1, aim: (s) => s.knob[0] - 1, done: (s) => onPage(s, PAGE.SLC) && s.knob[0] === 1 && s.sliceCount >= 1 },
       { say: "Turn the flashing knob up to 8.", why: "This is GRID. It cuts the sample into equal parts, for when there are no hits to find. The screen will show eight lines and 8 SLICES, and the hit on step 1 will shrink to slice 1, the quiet start of the sweep. On a drum loop you'd leave GRID on AUTO.", target: "B4", turn: 2, aim: (s) => s.knob[7] - 2, done: (s) => onPage(s, PAGE.SLC) && s.knob[7] === 2 && s.sliceCount === 8 },
-      { say: "Press STEP (the S key on the left).", why: "The step editor. This lane has eight steps and the sample has eight slices, so each key plays its own slice: step 3 plays slice 3.", target: "STEP", done: (s) => inEditor(s, 0) },
+      { say: "Press STEP (the ring with two dots, at the top right).", why: "The step editor. This lane has eight steps and the sample has eight slices, so each key plays its own slice: step 3 plays slice 3.", target: "STEP", done: (s) => inEditor(s, 0) },
       { say: "Press CLEAR (the small ring) twice, quickly.", why: "Empty the lane, so you hear one slice at a time.", target: "CLEAR", twice: true, done: (s) => inEditor(s, 0) && emptyLane(s) },
       { say: "Press key 4.", why: "Step 4 plays slice 4, from the loud middle of the sweep: one short burst each time round.", target: "LAYER 4", done: (s) => inEditor(s, 0) && stepOn(s, 3) },
       { say: "Press key 3.", why: "Step 3 plays slice 3, from earlier in the sweep, so it is darker and quieter.", target: "LAYER 3", done: (s) => inEditor(s, 0) && stepOn(s, 2) },
       { say: "Press key 6.", why: "Step 6 plays slice 6, from the far side of the sweep. Which steps you switch on picks where the sample is chopped.", target: "LAYER 6", done: (s) => inEditor(s, 0) && stepOn(s, 5) },
-      { say: "Press STEP again.", why: "The step editor's second view. On a sliced lane its STEP SLICE knob locks a slice to the step you last pressed, here step 6. That is a p-lock, as in lesson 7.", target: "STEP", cursor: 5, done: (s) => inEditor(s, 1) },
+      { say: "Press LEFT (the triangle pointing left).", why: "The triangles go round STEP's faces, so LEFT from the first is the last: SAMPLES. On a sliced lane its STEP SLICE knob locks a slice to the step you last pressed, here step 6. That is a p-lock, as in lesson 7.", target: "LEFT", cursor: 5, done: (s) => inEditor(s, 1) },
       { say: "Turn the flashing knob up to 4.", why: "Step 6 will now play slice 4 instead of slice 6. Each click plays you the slice you landed on, so you can choose by ear.", target: "T2", turn: 4, cursor: 5, aim: (s) => s.stepSlice - 4, done: (s) => inEditor(s, 1) && s.cursor === 5 && s.stepSlice === 4 },
       { say: "Turn the flashing knob down to about 50%.", why: "This is PROB, the chance that the step plays at all. At 50%, step 6 plays about every second time, so the lane keeps changing.", target: "B4", turn: -50, cursor: 5, aim: (s) => s.prob - 50, done: (s) => inEditor(s, 1) && s.cursor === 5 && s.prob <= 50 && s.prob >= 30 },
-      { say: "Press OSC 2.", why: "Back to the SLICE page.", target: "OSC 2", done: (s) => onPage(s, PAGE.SLC) },
+      { say: "Press EXCITE.", why: "Back to the sound, on its first face.", target: "EXCITE", done: (s) => onPage(s, PAGE.SMP) },
+      { say: "Press RIGHT.", why: "And SLICE again.", target: "RIGHT", done: (s) => onPage(s, PAGE.SLC) },
       { say: "Turn the flashing knob up.", why: "This is RANDOM: the chance that a hit plays any slice instead of its own. The lane starts to wander through the sweep.", target: "T3", turn: 60, done: (s) => onPage(s, PAGE.SLC) && s.knob[2] >= 50 },
       { say: "Turn the flashing knob all the way down.", why: "Back to 0%, so that the next change is easy to hear.", target: "T3", turn: -70, done: (s) => onPage(s, PAGE.SLC) && s.knob[2] === 0 },
       { say: "Turn the flashing knob up to SYNC.", why: "This is MODE again. At SYNC the sample plays straight through by itself, each slice at its own place in the beat, whichever steps are on. BEATS says how long that takes, here 2 beats. Your locked step keeps its slice and its chance of playing.", target: "T1", turn: 1, aim: (s) => s.knob[0] - 2, done: (s) => onPage(s, PAGE.SLC) && s.knob[0] === 2 },
-      { say: "Hold the L key for a second, then let go.", why: "A short press goes back one screen. Held, it goes home, where the tempo is.", target: "LANE", hold: 800, done: (s) => s.mode === MODE.Play },
+      { say: "Press HOME (the L key).", why: "Home, where the tempo is.", target: "HOME", done: (s) => s.mode === MODE.Play },
       { say: "Turn the flashing knob up.", why: "This is TEMPO. In SYNC the sweep stays with the beat at any tempo: it comes round sooner and the slices keep their pitch.", target: "T1", turn: 30, done: (s, at) => s.mode === MODE.Play && s.bpm >= at.bpm + 20 },
       { say: "Press STOP.", why: "That ends a SYNC loop too, and MUTE does the same for its lane.", target: "STOP", done: (s) => !s.playing },
     ] },
@@ -196,14 +197,14 @@ const LESSONS = [
   { title: "Sample loops", minutes: 4,
     lane: 9, project: [...muted([1, 2, 3, 4, 5, 6, 7, 8, 9]), ...laneTenSample(1, 3), ["B4", -3]],
     intro: "A loop plays a stretch of a sample round and round, so a short sound can last as long as its note. You choose where the stretch starts and ends, and then how its end joins its start, because a bad join clicks. The twelve built-in samples are all short hits with no held sound, so you'll loop Tom Low, a drum with a clear pitch that fades. This lesson's project puts it on lane 10, on every beat, and mutes the rest so that you can hear the join. On the Drumboy, set that up yourself.",
-    outro: "START and END pick the stretch, LOOP goes round it, XFADE melts the join and AUTO looks for a better one. A sound with a pitch mostly wants EQ AMP and no fade. A sound without one, like noise, wants a fade of 50 ms or more. On the LOOP page, CURVE sets the shape of the fade.",
+    outro: "START and END pick the stretch, LOOP goes round it, XFADE melts the join and AUTO looks for a better one. A sound with a pitch mostly wants EQ AMP and no fade. A sound without one, like noise, wants a fade of 50 ms or more. On the LOOP face, CURVE sets the shape of the fade.",
     steps: [
       { say: "Press PLAY.", why: "Lane 10 plays Tom Low on every beat, and each hit fades away by itself.", target: "PLAY", done: (s) => s.playing && s.mode === MODE.Play },
-      { say: "Press OSC 1 (the sine wave key).", why: "On a sampler lane this key opens the SAMPLE page: where the sample starts and ends, and how it plays. The screen draws the wave.", target: "OSC 1", done: (s) => onPage(s, PAGE.SMP) },
+      { say: "Press EXCITE (the first key with a curve).", why: "On a sampler lane EXCITE opens on SAMPLE: where the sample starts and ends, and how it plays. The screen draws the wave.", target: "EXCITE", done: (s) => onPage(s, PAGE.SMP) },
       { say: "Turn the flashing knob up to about 10%.", why: "This is START, where playing begins. Moving it in skips the hit at the front and leaves the ringing tone.", target: "T2", turn: 13, aim: (s) => s.knob[1] - 13, done: (s) => onPage(s, PAGE.SMP) && s.knob[1] >= 13 && s.knob[1] <= 40 },
       { say: "Turn the flashing knob down to about 50%.", why: "This is END, where playing stops. Each note gets much shorter, and there is a gap after it.", target: "T3", turn: -63, aim: (s) => s.knob[2] - 64, done: (s) => onPage(s, PAGE.SMP) && s.knob[2] <= 64 && s.knob[2] >= 40 },
       { say: "Turn the flashing knob up to LOOP.", why: "This is PLAY. At LOOP, a note that reaches END jumps back to START and goes round until the note is over, so the short stretch fills the gap. Listen for a tick each time it goes round: that's the join.", target: "T4", turn: 2, aim: (s) => s.knob[3] - 2, done: (s) => onPage(s, PAGE.SMP) && s.knob[3] === 2 },
-      { say: "Press SUB (the ring with two dots).", why: "On a sampler lane this key opens the LOOP page, which says how the end joins the start. It lights up only when PLAY is LOOP. The line under the wave gives the time of one lap, once round.", target: "SUB", done: (s) => onPage(s, PAGE.LOOP) },
+      { say: "Press LEFT (the triangle pointing left).", why: "The triangles go round EXCITE's faces, and LEFT from SAMPLE is LOOP, which says how the end joins the start. It lights up only when PLAY is LOOP. The line under the wave gives the time of one lap, once round.", target: "LEFT", done: (s) => onPage(s, PAGE.LOOP) },
       { say: "Turn the flashing knob up.", why: "This is XFADE. The end of the stretch melts into the sound just before START, so the tick goes away.", target: "T2", turn: 30, done: (s) => onPage(s, PAGE.LOOP) && s.knob[1] >= 20 },
       { say: "Turn the flashing knob all the way down.", why: "Back to OFF, and the tick comes back. Now let Nemesis fix the join by moving the points instead.", target: "T2", turn: -40, done: (s) => onPage(s, PAGE.LOOP) && s.knob[1] === 0 },
       { say: "Turn the flashing knob up to EQ AMP.", why: "This is AUTO. It looks near START and END for better points. EQ AMP looks for two places where the wave matches, and the screen will say LOOP FOUND when it has them. The tick goes, with no fade. AUTO also sets CURVE, the shape of a fade, to MATCH, which suits the points it found.", target: "T1", turn: 1, aim: (s) => s.knob[0] - 1, done: (s) => onPage(s, PAGE.LOOP) && s.knob[0] === 1 && s.loopFound && s.knob[3] === 3 },
@@ -234,14 +235,15 @@ const LESSONS = [
 
   { title: "Effects", minutes: 3,
     intro: "Effects put your sounds in a space. The reverb, delay and chorus are shared: each part decides how much of itself to send to them. Each part also has its own amp simulator, for warmth or dirt.",
-    outro: "Sends decide how much of a part reaches a shared effect. The FX key steps through six views: delay, reverb, chorus, compressor, amp and sends. Effects are also where a lot of the processing power goes, which comes up in the next lesson.",
+    outro: "Sends decide how much of a part reaches a shared effect. UP and DOWN walk FX's six views: delay, reverb, chorus, compressor, amp and sends. Effects are also where a lot of the processing power goes, which comes up in the next lesson.",
     steps: [
       { say: "Press PLAY.", why: "Effects are easiest to hear with music running. Lane 1 is selected, so you'll be working on part A, the bass.", target: "PLAY", done: (s) => s.playing },
-      { say: "Press the flashing key until SENDS is highlighted on the screen.", why: "This is the FX key at the bottom left, a ring with a line. Each press moves to the next effects view, shown at the top right of the screen.", target: "FX", repeat: true, done: (s) => s.mode === MODE.Fx && s.fxView === 5 },
+      { say: "Press FX (the second of the two target keys).", why: "The effects. They have six views, named at the top right of the screen, and it opens on DELAY.", target: "FX", done: (s) => s.mode === MODE.Fx },
+      { say: "Press DOWN (the minus key) until SENDS is highlighted on the screen.", why: "UP and DOWN walk the views.", target: "DOWN", repeat: true, done: (s) => s.mode === MODE.Fx && s.fxView === 5 },
       { say: "Turn the flashing knob up.", why: "This is the REVERB send: how much of part A goes into the reverb. The bass will sit in a room.", target: "T3", turn: 50, done: (s, at) => s.sends[1] >= at.sends[1] + 25 },
       { say: "Turn the flashing knob up.", why: "This is the DELAY send: echoes of the bass, in time with the music.", target: "T2", turn: 40, done: (s, at) => s.sends[0] >= at.sends[0] + 20 },
-      { say: "Press the FX key until DELAY is highlighted.", why: "This view sets the delay itself. These settings are shared by every part that sends to it.", target: "FX", repeat: true, done: (s) => s.mode === MODE.Fx && s.fxView === 0 },
-      { say: "Press the FX key until AMP SIM is highlighted.", why: "Each part has its own amp, so this one belongs to part A alone.", target: "FX", repeat: true, done: (s) => s.mode === MODE.Fx && s.fxView === 4 },
+      { say: "Press UP (the + key) until DELAY is highlighted.", why: "This view sets the delay itself. These settings are shared by every part that sends to it.", target: "UP", repeat: true, done: (s) => s.mode === MODE.Fx && s.fxView === 0 },
+      { say: "Press DOWN until AMP SIM is highlighted.", why: "Each part has its own amp, so this one belongs to part A alone.", target: "DOWN", repeat: true, done: (s) => s.mode === MODE.Fx && s.fxView === 4 },
       { say: "Turn the flashing knob up.", why: "This is MODEL. It switches the amp on and picks its character, and the bass will get thicker and dirtier.", target: "T1", turn: 2, done: (s) => s.amp > 0 },
       { say: "Press STOP.", why: "The reverb and delay ring out for a moment after the music stops.", target: "STOP", done: (s) => !s.playing },
     ] },
@@ -251,7 +253,7 @@ const LESSONS = [
     outro: "If Nemesis runs short of CPU it gives things up in a fixed order: first a voice, then costly extras like effects and unison, starting with the part that matters least. Nothing is deleted, and it all comes back when the load drops.",
     steps: [
       { say: "Press PLAY.", why: "Mix with your ears, while the music plays.", target: "PLAY", done: (s) => s.playing },
-      { say: "Press MIXER (the R key).", why: "The mixer shows the selected lane's sound: its level, its voices and its priority. The last knob is the master.", target: "MIXER", done: (s) => s.mode === MODE.Mixer },
+      { say: "Press MIX (the double ring).", why: "The mixer shows the selected lane's sound: its level, its voices and its priority. The last knob is the master.", target: "MIX", done: (s) => s.mode === MODE.Mixer },
       { say: "Turn the flashing knob down.", why: "This is lane 1's level, the bass. Balancing the bass against the drums is most of what mixing is.", target: "T1", turn: -30, done: (s, at) => s.soundLevel[0] <= at.soundLevel[0] - 20 },
       { say: "Turn the flashing knob up.", why: "This is VOICES: how many notes lane 1's sound can play at once. Every voice costs CPU, so give voices only where you hear them.", target: "T2", turn: 1, done: (s, at) => s.voices[0] > at.voices[0] },
       { say: "Press STOP.", why: "That's the mix. A good habit is to set levels first and add voices only where you can hear them.", target: "STOP", done: (s) => !s.playing },
@@ -267,18 +269,18 @@ const LESSONS = [
       { say: "Press STOP.", why: "One thing left: how a project is kept.", target: "STOP", done: (s) => !s.playing },
     ] },
 
-  { title: "Projects", minutes: 4, projSub: 0,
+  { title: "Projects", minutes: 4,
     intro: "A project holds everything: the patterns, the songs, the sounds and the effects. A Drumboy starts with an empty project, and three factory projects are built into it, ready to play or to take apart. In this lesson you'll load one, save your own copy, delete it and bring it back.",
     outro: "That's Nemesis: patterns of lanes, parts that make the sound, effects, and songs to arrange it all, in projects you keep on the card. On the Drumboy a save stays when the power goes. Here the card is a pretend one, and it's gone when another lesson starts or you close the page.",
     steps: [
-      { say: "Press PROJECT (the I key).", why: "This list starts with F1, F2 and F3, the factory projects, and then come thirty slots on the SD card. The B1 knob walks the list too.", target: "PROJECT", done: (s) => s.mode === MODE.Project && s.slot === 0 },
+      { say: "Press MEMORY (the R key).", why: "This list starts with F1, F2 and F3, the factory projects, and then come thirty slots on the SD card. The B1 knob walks the list too.", target: "MEMORY", done: (s) => s.mode === MODE.Project && s.slot === 0 },
       { say: "Press UP (the + key).", why: "One row up is F3, MASCHINE: a straight, robotic electro pattern.", target: "UP", done: (s) => s.slot === -1 },
       { say: "Press OK (the three bars).", why: "OK loads the row. A factory project loads as a copy, so you can change anything and the original stays safe in the firmware. If you load one by mistake, SHIFT and the small ring brings back what you had.", target: "OK", done: (s) => s.loaded === -1 },
       { say: "Press PLAY.", why: "Listen to the first pattern: a bass and drums, with the bass filter stepping up on every note. Nobody turned a knob. Those are p-locks, from lesson 7.", target: "PLAY", done: (s) => s.playing },
-      { say: "Press the L key.", why: "L takes you back to the home screen. The small marks on the steps show where the locks are.", target: "LANE", done: (s) => s.mode === MODE.Play },
+      { say: "Press HOME (the L key).", why: "HOME takes you to the lanes. The small marks on the steps show where the locks are.", target: "HOME", done: (s) => s.mode === MODE.Play },
       { say: "Click SHIFT (the nine dots at the bottom right), then key 3.", why: "Pattern 3 adds a clean lead and short bleeps that jump from left to right. Both come from the same part. The bleeps are the lead's sound, made short and panned by locks alone.", target: ["SHIFT", "LAYER 3"], chord: true, done: (s) => s.pattern === 2 },
       { say: "Press STOP.", why: "Now keep a copy of your own.", target: "STOP", done: (s) => !s.playing },
-      { say: "Press PROJECT.", why: "Back to the list, on F3.", target: "PROJECT", done: (s) => s.mode === MODE.Project },
+      { say: "Press MEMORY.", why: "Back to the list, on F3.", target: "MEMORY", done: (s) => s.mode === MODE.Project },
       { say: "Press DOWN (the minus key).", why: "Slot 1, the first on the card. A factory project can't be saved over, so a change you want to keep goes in a slot.", target: "DOWN", done: (s) => s.slot === 0 },
       { say: "Click SHIFT, then OK.", why: "SHIFT and OK saves the whole project to the slot. The row will show its name, and LOADED, because this is now the project you're working on.", target: ["SHIFT", "OK"], chord: true, done: (s) => s.slotUsed && s.loaded === 0 },
       { say: "Press CLEAR (the small ring).", why: "On this screen the small ring deletes. The first press only asks: the row says so for four seconds, and any other key or knob takes the question back.", target: "CLEAR", done: (s) => s.deleteAsked === 0 },
@@ -290,13 +292,12 @@ const LESSONS = [
     intro: "A finished song can leave Nemesis, to go into a computer's music software or out into the world. You can render it to a WAV, a sound file. You can render stems, one file for each lane, so that the kick and the snare can be mixed apart. Or you can export the notes as a MIDI file, to play with another instrument. In this last lesson you'll make all three.",
     outro: "On the Drumboy the files go to the card, in Export, in a folder with the project's name. Rendering is silent and can take a while, and the screen shows how far it has come. STOP gives up. A render never drops a voice, so it can hold more than live playing can. On the librarian page of this website you can also fetch a song's MIDI file from a Drumboy over a MIDI cable.",
     steps: [
-      { say: "Press PROJECT (the I key).", why: "This is the project screen, with its list of projects.", target: "PROJECT", done: (s) => s.mode === MODE.Project && s.projSub === 0 },
-      { say: "Press PROJECT again.", why: "The key steps through three views. This second one sets the MIDI channel and note of each lane, which the MIDI file will use.", target: "PROJECT", done: (s) => s.mode === MODE.Project && s.projSub === 1 },
-      { say: "Press PROJECT once more.", why: "The third view is EXPORT. B1 picks the song and B2 picks what to make. It starts on SONG 1 and SONG WAV.", target: "PROJECT", done: (s) => s.mode === MODE.Project && s.projSub === 2 },
+      { say: "Press MEMORY (the R key).", why: "This is the list of projects, and its last row is EXPORT.", target: "MEMORY", done: (s) => s.mode === MODE.Project },
+      { say: "Turn the flashing knob up until the row says EXPORT.", why: "B1 walks the list. On EXPORT, B2 picks the pattern and B3 what to make. It starts on P1 and WAV. The MIDI channel and note of each lane, which the MIDI file uses, are on INFO (the I key).", target: "B1", turn: 40, done: (s) => s.mode === MODE.Project && s.projSub === 2 },
       { say: "Press OK (the three bars).", why: "OK starts. Nemesis plays the song through once, in silence and as fast as it can, and writes every sample to a file. The screen shows how far it has come. On the Drumboy the file goes to the card. Here it comes to your browser as a download.", target: "OK", done: (s, at) => s.exportsDone > at.exportsDone },
-      { say: "Turn the flashing knob up to STEMS.", why: "Stems are one WAV for each lane that plays. Each keeps its own effects, and they all start at the same moment, so they line up in any music software.", target: "B2", turn: 1, aim: (s) => s.exportKind - 1, done: (s) => s.exportKind === 1 },
+      { say: "Turn the flashing knob up to STEMS.", why: "Stems are one WAV for each lane that plays. Each keeps its own effects, and they all start at the same moment, so they line up in any music software.", target: "B3", turn: 1, aim: (s) => s.exportKind - 1, done: (s) => s.exportKind === 1 },
       { say: "Press OK.", why: "The song plays through once per lane, so this takes longer. Here the files arrive together in one zip.", target: "OK", done: (s, at) => s.exportsDone > at.exportsDone },
-      { say: "Turn the flashing knob up to MIDI FILE.", why: "A MIDI file holds the notes and no sound. Every lane gets a track, with your rhythms, chords and swing as they play.", target: "B2", turn: 1, aim: (s) => s.exportKind - 2, done: (s) => s.exportKind === 2 },
+      { say: "Turn the flashing knob up to MIDI FILE.", why: "A MIDI file holds the notes and no sound. Every lane gets a track, with your rhythms, chords and swing as they play.", target: "B3", turn: 1, aim: (s) => s.exportKind - 2, done: (s) => s.exportKind === 2 },
       { say: "Press OK.", why: "This one takes no time at all, because no sound is made.", target: "OK", done: (s, at) => s.exportsDone > at.exportsDone },
       { say: "Read this, then press Next.", why: "You've finished the course. Online Nemesis is the same panel with nothing flashing, and FILE opens all 200 sounds: it's yours now.", next: true },
     ] },
@@ -309,8 +310,12 @@ window.Learn = (() => {
   // what was finished, by title: a lesson's number moves when one is added. (A list from before holds numbers, of the ten lessons there were then.)
   const ADDED = ["Tracker", "Slices", "Sample loops", "Recording", "Projects", "Exporting"], ten = LESSONS.filter((l) => !ADDED.includes(l.title));
   const finished = new Set((() => { try { return (JSON.parse(localStorage.getItem(STORE)) || []).map((f) => (typeof f === "number" ? ten[f]?.title : f)); } catch (e) { return []; } })());
-  const SOUND_KEY = ["OSC 1", "OSC 2", "SUB", "FILTER 1", "FILTER 2", "GRIT", "AMP", "MOD", "GLOB", "OSC 1", "FILTER 1", "AMP", "OSC 2", "SUB"];   // (by page: the synth's, then a sampler lane's)
-  const MODE_KEY = { [MODE.Step]: "STEP", [MODE.Mixer]: "MIXER", [MODE.Browse]: "FILE", [MODE.Song]: "SONG", [MODE.Fx]: "FX", [MODE.Project]: "PROJECT", [MODE.Record]: "REC" };
+  // the panel map (firmware app/modes/Views.cpp): a sound page's place, and its face there, by page (the synth's pages, then a sampler lane's); a mode's key
+  const PLACE = { EXCITE: [[PAGE.OSC1, PAGE.OSC2, PAGE.SUB], [PAGE.SMP, PAGE.SLC, PAGE.LOOP]], BODY: [[PAGE.FLT1, PAGE.FLT2, PAGE.GRIT], [PAGE.SFLT, PAGE.SAMP]], COLOUR: [[PAGE.AMP, PAGE.MOD], [PAGE.GRIT, PAGE.MOD]] };
+  const placeOf = (page, smp) => Object.keys(PLACE).find((k) => PLACE[k][smp ? 1 : 0].includes(page));
+  const faceOf = (page, smp) => PLACE[placeOf(page, smp)][smp ? 1 : 0].indexOf(page);
+  const STEP_FACE = [0, 2, 1];         // stepView (the firmware's STEP sub-view) -> its face: STEPS, TRACKER, CHORD
+  const MODE_KEY = { [MODE.Step]: "STEP", [MODE.Mixer]: "MIX", [MODE.Browse]: "FILE", [MODE.Fx]: "FX", [MODE.Project]: "MEMORY", [MODE.Info]: "INFO", [MODE.Record]: "REC" };
   const skipped = [];                  // steps that passed by themselves: a lesson bug, the test reports them
   let lesson = null, index = 0, at = null, last = null, started = false, checked = false, hintTimer = 0, gen = 0, run = 0, showing = false, leftLesson = null, away = "", steady = 0;
 
@@ -332,7 +337,7 @@ window.Learn = (() => {
 
   function menu() {
     lesson = null; started = false; away = ""; quiet();
-    if (last && last.mode === MODE.Record) { const l = key("LANE"); l.send(true); l.send(false); }   // (the loop that stands in for the cable must not play on over the list)
+    if (last && last.mode === MODE.Record) { const l = key("HOME"); l.send(true); l.send(false); }   // (the loop that stands in for the cable must not play on over the list)
     box().innerHTML = "<div class='kicker'>Learn Nemesis</div><h2>Level select</h2><p class='why'>Short lessons, one step at a time, on the real panel. Sound helps, so turn your volume up a little. Each lesson starts from a fresh Nemesis with its own project, which clears anything you made before.</p><ol></ol>";
     if (leftLesson !== null) { const n = document.createElement("p"); n.className = "note"; n.textContent = `You left lesson ${leftLesson + 1}. Pick it again to start over.`; box().querySelector("ol").before(n); leftLesson = null; }
     const ol = box().querySelector("ol");
@@ -407,11 +412,12 @@ window.Learn = (() => {
     index++;
     if (index >= LESSONS[lesson].steps.length) finish(); else view();
   }
-  // the arrow that goes to `lane` the shorter way round: up and down, in the tracker left and right
+  // the key that goes to `lane`: up and down the shorter way round, in the tracker the lane's own key
   const laneKey = (n, lane) => {
     const forward = (lane - n.lane + 10) % 10 <= 5, tracker = n.mode === MODE.Step && n.stepView === 2;
-    return key(tracker ? (forward ? "RIGHT" : "LEFT") : forward ? "DOWN" : "UP");
+    return key(tracker ? "LAYER " + (lane + 1) : forward ? "DOWN" : "UP");
   };
+  const shifted = async (k) => { const sh = key("SHIFT"); sh.send(true); await press(k, 140); sh.send(false); };
   // what stands between the panel and the step, when a wrong press moved it: [kind, how to fix it]. Each step started from a known place (`at`), so the way back needs no list per step.
   function detour() {
     const s = step(), n = last;
@@ -421,26 +427,29 @@ window.Learn = (() => {
     // the lane comes before the page: a sampler lane's pages do not exist on a synth lane. In the editor the layer keys are steps, and a pattern is picked from the home screen
     if (!onLane(n)) {
       const lane = LESSONS[lesson].lane;
-      if (n.pattern !== 0 && n.mode !== MODE.Play) return ["away", () => press(key("LANE"), 800)];
+      if (n.pattern !== 0 && n.mode !== MODE.Play) return ["away", () => press(key("HOME"), 140)];
       if (n.pattern !== 0) return ["away", async () => { const sh = key("SHIFT"); sh.send(true); await press(key("LAYER 1"), 140); sh.send(false); }];
       if (n.mode === MODE.Step) return ["away", () => press(laneKey(n, lane), 140)];
       if (n.mode === MODE.Play || n.mode === MODE.Sound) return ["away", () => press(key("LAYER " + (lane + 1)), 140)];
     }
-    if ((s.repeat && n.mode === MODE.Fx) || s.target === "LANE") return null;   // (the key this step asks for moves the screen itself)
-    if (n.mode !== at.mode || (n.mode === MODE.Sound && n.page !== at.page)) {
-      if (at.mode === MODE.Play) return ["away", () => press(key("LANE"), 800)];
-      return ["away", () => press(key(at.mode === MODE.Sound ? SOUND_KEY[at.page] : MODE_KEY[at.mode]), 140)];
+    if ((s.repeat && n.mode === MODE.Fx) || s.target === "HOME") return null;   // (the key this step asks for moves the screen itself)
+    const nPlace = n.mode === MODE.Sound ? placeOf(n.page, n.laneSampler) : null, atPlace = at.mode === MODE.Sound ? placeOf(at.page, at.laneSampler) : null;
+    if (n.mode !== at.mode || nPlace !== atPlace) {
+      if (at.mode === MODE.Play) return ["away", () => press(key("HOME"), 140)];
+      return ["away", () => press(key(at.mode === MODE.Sound ? atPlace : MODE_KEY[at.mode]), 140)];
     }
-    if (n.mode === MODE.Sound && n.sliceEdit !== at.sliceEdit) return ["away", () => press(key("OSC 2"), 140)];
-    if (n.mode === MODE.Step && n.stepView !== at.stepView) return ["away", async () => { for (let i = (at.stepView - n.stepView + 3) % 3; i > 0; i--) await press(key("STEP"), 140); }];
+    if (n.mode === MODE.Sound && n.page !== at.page) {   // (the same place, another face: the triangles, the shorter way round)
+      const faces = PLACE[atPlace][at.laneSampler ? 1 : 0].length, d = (faceOf(at.page, at.laneSampler) - faceOf(n.page, n.laneSampler) + faces) % faces;
+      return ["away", () => press(key(d <= faces / 2 ? "RIGHT" : "LEFT"), 140)];
+    }
+    if (n.mode === MODE.Sound && n.sliceEdit !== at.sliceEdit) return ["away", () => press(key("OK"), 140)];
+    if (n.mode === MODE.Step && n.stepView !== at.stepView) return ["away", () => press(key((STEP_FACE[at.stepView] - STEP_FACE[n.stepView] + 3) % 3 === 1 ? "RIGHT" : "LEFT"), 140)];
     if (s.cursor !== undefined && n.mode === MODE.Step && n.cursor !== s.cursor) {   // (they move the cursor without touching a step, and go round)
       const forward = (s.cursor - n.cursor + n.length) % n.length <= n.length / 2;
-      return ["away", () => press(key(n.stepView === 2 ? (forward ? "DOWN" : "UP") : forward ? "RIGHT" : "LEFT"), 140)];
+      if (n.stepView === 2) return ["away", () => press(key(forward ? "DOWN" : "UP"), 140)];
+      return ["away", () => shifted(key(forward ? "RIGHT" : "LEFT"))];
     }
-    if (n.mode === MODE.Mixer && n.mixView !== at.mixView) return ["away", () => press(key("MIXER"), 140)];
-    const view = LESSONS[lesson].projSub !== undefined ? LESSONS[lesson].projSub : at.projSub;   // (a lesson on one view says which, as a quick double press can start a step on another)
-    if (n.mode === MODE.Project && n.projSub !== view) return ["away", () => press(key("PROJECT"), 140)];
-    if (n.mode === MODE.Fx && n.fxView !== at.fxView && !s.repeat) return ["away", () => press(key("FX"), 140)];
+    if (n.mode === MODE.Fx && n.fxView !== at.fxView && !s.repeat) return ["away", () => press(key(n.fxView > at.fxView ? "UP" : "DOWN"), 140)];
     const picksLane = [].concat(s.target)[0].startsWith("LAYER") && at.mode !== MODE.Step;
     if (n.lane !== at.lane && !picksLane && n.mode !== MODE.Browse && n.mode !== MODE.Song) return ["away", () => press(laneKey(n, at.lane), 140)];
     return null;

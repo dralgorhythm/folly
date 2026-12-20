@@ -141,14 +141,6 @@ onmessage = async (e) => {
       case "knob": M._wb_knob_to(m.enc, m.to); break;
       case "trackerNote": M._wb_tracker_note(m.offset); break;
       case "stats": postMessage({ ev: "stats", peakL: M._wb_peak(0), peakR: M._wb_peak(1), voices: M._wb_voices(), engine: M._wb_engine() }); M._wb_clear_peaks(); break;
-      case "bootImage": {
-        const p = M._malloc(960 * 540 * 4);
-        M._wb_boot_image(p);
-        const px = new Uint8ClampedArray(mem(), p, 960 * 540 * 4).slice();
-        M._free(p);
-        postMessage({ ev: "bootImage", px: px.buffer }, [px.buffer]);
-        break;
-      }
       case "frame": {
         if (M._wb_export_count() > 0) {
           const files = [];

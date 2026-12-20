@@ -32,29 +32,36 @@ const G = {
 const glyph = (name) => `<svg viewBox="0 0 100 100" aria-hidden="true">${G[name]}</svg>`;
 const letter = (t, small) => `<span class="ch${small ? " small" : ""}">${t}</span>`;
 
-// [key index (app::Key), column x, row y (photo pixels), face, what it is]
+// [key index (app::Key), column x, row y (photo pixels), face, what it is]. The name is the page the key opens (the panel map, firmware app/modes/Views.cpp and
+// docs/SCREENS.md): the cap still prints the stock glyph or letter.
 const KEYS = [
   [0, 310, 210, glyph("stop"), "STOP"], [1, 413, 210, glyph("play"), "PLAY"], [2, 516, 210, glyph("ring"), "REC"],
   [4, 310, 369, glyph("rec"), "ADD"], [3, 413, 369, glyph("plus"), "UP"], [10, 516, 369, glyph("ringS"), "CLEAR"],
   [6, 310, 470, glyph("left"), "LEFT"], [7, 413, 470, glyph("bars"), "OK"], [8, 516, 470, glyph("right"), "RIGHT"],
   [9, 310, 571, letter("C", true), "COPY"], [5, 413, 571, glyph("minus"), "DOWN"], [11, 516, 571, letter("P", true), "PASTE"],
-  [12, 310, 732, letter("M"), "MUTE"], [13, 413, 732, letter("F"), "FILL"], [14, 516, 732, letter("S"), "STEP"],
-  [15, 1420, 213, letter("F"), "FILE"], [16, 1521, 213, letter("D"), "PART"], [17, 1623, 213, letter("R"), "MIXER"],
-  [18, 1420, 369, glyph("sine"), "OSC 1"], [19, 1521, 369, glyph("fork"), "OSC 2"], [20, 1623, 369, glyph("sub"), "SUB"],
-  [21, 1420, 470, glyph("lp"), "FILTER 1"], [22, 1521, 470, glyph("lp"), "FILTER 2"], [23, 1623, 470, glyph("sliders"), "GRIT"],
-  [24, 1420, 571, glyph("tgt1"), "AMP"], [25, 1521, 571, glyph("tgt1"), "MOD"], [26, 1623, 571, glyph("tgt2"), "GLOB"],
-  [27, 1420, 732, letter("L"), "LANE"], [28, 1521, 732, letter("I"), "PROJECT"], [29, 1623, 732, letter("S"), "SONG"],
+  [12, 310, 732, letter("M"), "MUTE"], [13, 413, 732, letter("F"), "FILL"], [14, 516, 732, letter("S"), "TEMP"],
+  [15, 1420, 213, letter("F"), "FILE"], [16, 1521, 213, letter("D"), "DECK"], [17, 1623, 213, letter("R"), "MEMORY"],
+  [18, 1420, 369, glyph("sine"), "WORLD"], [19, 1521, 369, glyph("fork"), "SOURCE"], [20, 1623, 369, glyph("sub"), "STEP"],
+  [21, 1420, 470, glyph("lp"), "EXCITE"], [22, 1521, 470, glyph("lp"), "BODY"], [23, 1623, 470, glyph("sliders"), "COLOUR"],
+  [24, 1420, 571, glyph("tgt1"), "LISTEN"], [25, 1521, 571, glyph("tgt1"), "FX"], [26, 1623, 571, glyph("tgt2"), "MIX"],
+  [27, 1420, 732, letter("L"), "HOME"], [28, 1521, 732, letter("I"), "INFO"], [29, 1623, 732, letter("S"), "UNDO"],
   [30, 1624, 891, glyph("grid"), "SHIFT"],
 ];
-// what a few keys do, beyond their name (the hover line)
-const TIPS = { SHIFT: "SHIFT (the nine dots): click it, and the next key you click is pressed with SHIFT held (or hold Shift on your keyboard)", LANE: "LANE (the L key): back one level; hold it for HOME", PROJECT: "PROJECT (the I key): key, scale and card; again for the MIDI view",
-  STEP: "STEP (the S key on the left): the step editor; again for the second view, and again for the tracker", PART: "PART (the D key): the next part", MIXER: "MIXER (the R key): levels; again for voices, priority and the CPU", FX: "FX (the bottom-left key): the effects; again for the next of six views",
-  REC: "REC (the large ring): the recording screen, then start and stop a take. In a browser a drum loop stands in for the line input", FILE: "FILE (the F key on the right): browse and load presets or samples (OK loads)", SONG: "SONG (the S key on the right): the song rows; again to go back",
+// what the keys do, beyond their name (the hover line). One key opens one page, the key again goes home, the arrows move a page's faces.
+const TIPS = { SHIFT: "SHIFT (the nine dots): click it, and the next key you click is pressed with SHIFT held (or hold Shift on your keyboard)", HOME: "HOME (the L key): the lanes, from any screen",
+  INFO: "INFO (the I key): one list, the project's key, scale and clock, then each lane's MIDI; up and down pick the row", UNDO: "UNDO (the S key on the right): takes back the last change",
+  STEP: "STEP (the ring with two dots): the lane's steps; the arrows move to the tracker and to chords (a sampler lane: the sample per step)", DECK: "DECK (the D key): the cards, not built yet",
+  MEMORY: "MEMORY (the R key): the projects, factory and card, then EXPORT; OK loads, SHIFT + OK saves", FX: "FX (the second target): the effects; up and down pick the view",
+  TEMP: "TEMP (the S key on the left): not built yet", HAND: "HAND (the bottom-left key): not built yet",
+  REC: "REC (the large ring): the recording screen, then start and stop a take. In a browser a drum loop stands in for the line input", FILE: "FILE (the F key on the right): browse and load presets or samples (OK loads)",
   MUTE: "MUTE (the M key): silences the lane", FILL: "FILL (the F key on the left): a fill while held", COPY: "COPY (the C key): the lane; with SHIFT the pattern", PASTE: "PASTE (the P key): the lane; with SHIFT the pattern",
-  ADD: "ADD (the dot): a new rhythm, or a song row", CLEAR: "CLEAR (the small ring): twice empties the lane, held for a second it empties the pattern, on PROJECT twice deletes the slot; with SHIFT it undoes",
+  ADD: "ADD (the dot): a new rhythm", CLEAR: "CLEAR (the small ring): twice empties the lane, held for a second it empties the pattern, on MEMORY twice deletes the slot; with SHIFT it undoes",
   UP: "UP (the + key): the lane above, or up a list", DOWN: "DOWN (the minus key): the lane below, or down a list", OK: "OK (the three bars)",
-  "OSC 1": "OSC 1 (the sine wave): oscillator 1; on a sampler lane the SAMPLE page", "OSC 2": "OSC 2 (the fork): oscillator 2; on a sampler lane the SLICE page, again for SLICE EDIT", SUB: "SUB (the ring with two dots): the sub; on a sampler lane the LOOP page",
-  "FILTER 1": "FILTER 1 (the first curve)", "FILTER 2": "FILTER 2 (the second curve): not on a sampler lane", GRIT: "GRIT (the two sliders)", AMP: "AMP (the first target): the amp envelope", MOD: "MOD (the second target): the LFO", GLOB: "GLOB (the double ring): the part's global page" };
+  LEFT: "LEFT: the page's previous face, or the lane before; with SHIFT the step cursor", RIGHT: "RIGHT: the page's next face, or the next lane; with SHIFT the step cursor",
+  WORLD: "WORLD (the sine wave): not built yet", SOURCE: "SOURCE (the fork): not built yet", LISTEN: "LISTEN (the first target): not built yet",
+  EXCITE: "EXCITE (the first curve): the oscillators (a sampler lane: SAMPLE, SLICE, LOOP); the arrows move between them",
+  BODY: "BODY (the second curve): the filters and GRIT (a sampler lane: FILTER, AMP)", COLOUR: "COLOUR (the two sliders): AMP and MOD (a sampler lane: GRIT, MOD)",
+  MIX: "MIX (the double ring): the lane's level, voices and priority, and the master" };
 const ENC_X = [728, 886, 1044, 1202];
 const LAYER_X = [512, 614, 715, 815, 916, 1016, 1115, 1215, 1316, 1417];
 const SCREWS = [[218, 145], [1714, 145], [212, 955], [1713, 957], [625, 213], [1306, 213], [625, 731], [1307, 731]];
@@ -141,12 +148,12 @@ function buildPlate(h) {
     b.addEventListener("pointerenter", () => (hint.textContent = "LAYER " + (i + 1) + ": lane " + (i + 1) + " in PLAY, step " + (i + 1) + " in STEP"));
     press(b, (d) => h.send({ cmd: "layer", i, down: d }));
   });
-  // the bottom-left key (the matrix's 16th left-keypad key, Key::Spare): the effects. The device's cap carries a ring with a line from its centre down; the web bench is always on
+  // the bottom-left key (the matrix's 16th left-keypad key, Key::Spare): HAND, a held key not built yet. The device's cap carries a ring with a line from its centre down
   const pw = el("key power", glyph("power"), 309, 890, 92, 92, "button");
-  pw.title = "FX (the bottom-left key: effects; again for the next view)"; pw.setAttribute("aria-label", "FX");
-  pw.addEventListener("pointerenter", () => (hint.textContent = "FX: the effects pages (the bottom-left key); again for the next of six views"));
+  pw.title = TIPS.HAND; pw.setAttribute("aria-label", "HAND");
+  pw.addEventListener("pointerenter", () => (hint.textContent = TIPS.HAND));
   press(pw, (d) => h.send({ cmd: "key", k: 31, down: d }));
-  byName["FX"] = { el: pw, send: (d) => h.send({ cmd: "key", k: 31, down: d }) };
+  byName["HAND"] = { el: pw, send: (d) => h.send({ cmd: "key", k: 31, down: d }) };
 
   // encoders: T1..T4 above the screen, B1..B4 below. On the device they turn for ever and the screen shows the value, which is hard work with a mouse. Here a
   // knob has stops: its pointer shows the value, a drag covers the whole range whatever its steps, and the wheel and the arrow keys go one detent at a time.
@@ -225,12 +232,12 @@ function plateBars(l, r) {
 // The computer keyboard on the Drumboy tab: the layer keys on 1 2 3 .. 9 0, the transport and the arrows where they are, a letter for each key that has one
 // on its cap. (On the presets tab the keyboard is the piano.) A held key is a held key: SHIFT, FILL and the lock's long press work.
 const KEYMAP = { " ": "PLAY", Escape: "STOP", Enter: "OK", ArrowUp: "UP", ArrowDown: "DOWN", ArrowLeft: "LEFT", ArrowRight: "RIGHT", Shift: "SHIFT", Backspace: "CLEAR",
-  r: "REC", m: "MUTE", f: "FILL", s: "STEP", c: "COPY", p: "PASTE", l: "LANE", i: "PROJECT", o: "SONG", x: "FX", b: "FILE", n: "PART", e: "MIXER",
-  q: "OSC 1", w: "OSC 2", t: "SUB", a: "FILTER 1", d: "FILTER 2", g: "GRIT", h: "AMP", j: "MOD", k: "GLOB",
+  r: "REC", m: "MUTE", f: "FILL", s: "STEP", c: "COPY", p: "PASTE", l: "HOME", i: "INFO", o: "UNDO", x: "FX", b: "FILE", n: "DECK", e: "MEMORY",
+  q: "WORLD", w: "SOURCE", t: "TEMP", a: "EXCITE", d: "BODY", g: "COLOUR", h: "LISTEN", k: "MIX",
   "+": "UP", "=": "UP", "-": "DOWN", "_": "DOWN", ".": "ADD", 1: "LAYER 1", 2: "LAYER 2", 3: "LAYER 3", 4: "LAYER 4", 5: "LAYER 5", 6: "LAYER 6", 7: "LAYER 7", 8: "LAYER 8", 9: "LAYER 9", 0: "LAYER 10" };
 const KEYBOARD_HELP = "<b>Keyboard</b>: <kbd>1</kbd>..<kbd>0</kbd> layer keys, <kbd>Space</kbd> play, <kbd>Esc</kbd> stop, <kbd>Enter</kbd> OK, arrows, <kbd>Shift</kbd>, <kbd>Backspace</kbd> clear, <kbd>.</kbd> add, <kbd>+</kbd> (<kbd>=</kbd> on a US keyboard) and <kbd>-</kbd> up and down; " +
-  "<kbd>R</kbd> rec <kbd>M</kbd> mute <kbd>F</kbd> fill <kbd>S</kbd> step <kbd>C</kbd> copy <kbd>P</kbd> paste <kbd>L</kbd> lane <kbd>I</kbd> project <kbd>O</kbd> song <kbd>X</kbd> fx <kbd>B</kbd> file <kbd>N</kbd> part <kbd>E</kbd> mixer; " +
-  "sound pages <kbd>Q</kbd> osc1 <kbd>W</kbd> osc2 <kbd>T</kbd> sub <kbd>A</kbd> flt1 <kbd>D</kbd> flt2 <kbd>G</kbd> grit <kbd>H</kbd> amp <kbd>J</kbd> mod <kbd>K</kbd> glob. " +
+  "<kbd>R</kbd> rec <kbd>M</kbd> mute <kbd>F</kbd> fill <kbd>S</kbd> step <kbd>C</kbd> copy <kbd>P</kbd> paste <kbd>L</kbd> home <kbd>I</kbd> info <kbd>O</kbd> undo <kbd>X</kbd> fx <kbd>B</kbd> file <kbd>N</kbd> deck <kbd>E</kbd> memory <kbd>K</kbd> mix; " +
+  "the sound <kbd>A</kbd> excite <kbd>D</kbd> body <kbd>G</kbd> colour (the arrows move between a page's faces). " +
   "<b>In the tracker</b> the letters are a piano: <kbd>A</kbd> to <kbd>K</kbd> with <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> for the black keys write a note and go down a row, <kbd>Z</kbd> <kbd>X</kbd> an octave; hold <kbd>Enter</kbd> and use the arrows to move a note; <kbd>L</kbd> leaves";
 // The tracker on a computer keyboard: the bench's piano (app-bench.js PIANO), a key a note on the cursor's step and then a row down. It goes in through the firmware's own OK and NOTE knob
 // (wb_tracker_note), so this is only a faster way of pressing them. C is the C of the lane's root; a sampler lane's is its pitch 0.

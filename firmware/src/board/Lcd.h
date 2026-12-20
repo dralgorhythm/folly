@@ -25,7 +25,6 @@ class Lcd {
     void start(const gfx::Canvas& frame);
     bool resume(uint32_t budgetUs);
     bool busy() const { return frame_ != nullptr; }
-    void showBootImage();                         // once, at power-on: the picture in flash (gfx/BootImage.h). The panel keeps it until the next present()
     void backlight(bool on);
     // Screen saver: the panel's own display-off command (DISPOFF 0x2800 / DISPON 0x2900) and the backlight. Waking forces the whole next frame out again.
     void sleep(bool off);
