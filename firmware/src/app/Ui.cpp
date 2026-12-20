@@ -471,16 +471,31 @@ void Ui::keyDown(Key k) {
         case Key::Fill: tp_.fill = 1; say("FILL"); return;   // momentary: a fill while held
         case Key::StepK: temp_.press(); say("TEMP"); dirty(); return;   // TEMP (design L12): held, the knobs' turns go home when it is let go
         case Key::Rec:
-            if (!recorder_.recAvailable()) { say("RECORDING IS ON THE DRUMBOY ITSELF"); return; }
-            if (ps.mode != Mode::Record) { setMode(Mode::Record); recSess_.open(); say("REC STARTS, OK KEEPS, " GLYPH_RING " DROPS"); return; }
-            recordMode_.key(k);
+            if (ps.mode == Mode::Record) { recordMode_.key(k); return; }
+            // design L9: held, REC writes what the lane keys play; REC + PLAY latches it; a tap with nothing played opens the recorder (keyUp)
+            if (recLatched_) { recLatched_ = false; say("REC OFF"); dirty(); return; }
+            recHeld_ = true;
+            recUsed_ = false;
+            dirty();
             return;
         case Key::Count: return;
         default: pressKey(k); return;
     }
 }
 
+void Ui::openRecorder() {
+    if (!recorder_.recAvailable()) { say("RECORDING IS ON THE DRUMBOY ITSELF"); return; }
+    setMode(Mode::Record);
+    recSess_.open();
+    say("REC STARTS, OK KEEPS, " GLYPH_RING " DROPS");
+}
+
 void Ui::keyUp(Key k) {
+    if (k == Key::Rec && recHeld_) {
+        recHeld_ = false;
+        dirty();
+        if (!recUsed_) openRecorder();
+    }
     if (k == Key::Lane) laneDown_ = false;
     if (k == Key::Ok) stepMode_.okUp();
     if (k == Key::Clear) clearDown_ = false;
@@ -506,6 +521,13 @@ void Ui::pressKey(Key k) {
     if (controller().key(k)) return;   // the mode's own keys; the rest do the same in every mode
     switch (k) {
         case Key::Play: {
+            if (recHeld_) {   // REC + PLAY: recording stays on until REC again (both hands free for the lane keys)
+                recUsed_ = true;
+                recLatched_ = true;
+                say("REC ON");
+                if (!tp_.playing) start();
+                break;
+            }
             if (tp_.playing) { stop(); break; }
             start();
             bool any = false;
@@ -1001,7 +1023,27 @@ void Ui::pressLayer(int i) {
 
 void Ui::playLane(int i) {
     // fixed velocity (L9), the accent while FILL is held; on the sample the press was stamped (Input::drain via layerDown's block/frame)
-    tp_.live.push(LiveHit{(uint8_t)i, (uint8_t)(tp_.fill ? kLiveAccent : kLiveVel), keyFrame_, keyBlock_});
+    const bool rec = stepRecording();
+    if (recHeld_) recUsed_ = true;
+    tp_.live.push(LiveHit{(uint8_t)i, (uint8_t)(tp_.fill ? kLiveAccent : kLiveVel), keyFrame_, keyBlock_, (uint8_t)(rec ? 1 : 0)});
+}
+
+void Ui::writeRecorded() {
+    // what the sequencer placed: the lane's step on, at the tap's velocity and timing offset (its note stays: a tap says when, not what)
+    RecHit h;
+    bool any = false, other = false;
+    while (tp_.recorded.pop(h)) {
+        if (h.lane >= kLanes) continue;
+        LaneHead& ln = pattern().lanes[h.lane];
+        if (ln.source != SRC_STEPS || ln.len == 0) { other = true; continue; }
+        StepCore& st = step(h.lane, h.place % ln.len);
+        st.flags |= kStepOn;
+        st.vel = h.vel;
+        st.micro = (int8_t)clampi(h.micro, lim::kMicro.lo, lim::kMicro.hi);
+        any = true;
+    }
+    if (other) say("REC WRITES STEP LANES");
+    if (any) dirty();
 }
 
 void Ui::layerDown(int i, uint32_t block, uint16_t frame) {
@@ -1062,6 +1104,7 @@ void Ui::layerUp(int i) {
 
 void Ui::tick() {
     settle();
+    writeRecorded();
     const uint32_t now = clock_.nowMs();
     tp_.startRow = -1;
     switch (exportSess_.pump()) {

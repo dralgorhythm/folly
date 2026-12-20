@@ -215,6 +215,16 @@ __attribute__((noinline)) void Sequencer::playLive(int frames) {   // (out of li
         tp_.hitAtMs[li] = lastMs_;
         probe(ProbeKind::Hit, e.note.tick, li, (uint8_t)core::Origin::Live, h.vel);
         push(e);
+        if (h.rec && running_ && tp_.gstep >= 0) {
+            // where it fell: in ticks from the last step played, on that step's own length (swing and tempo as they are now)
+            const uint32_t g = (uint32_t)tp_.gstep;
+            const double s0 = ticks_.sampleOfStep(g), s1 = ticks_.sampleOfStep(g + 1);
+            const double into = s1 > s0 ? ((double)e.at - s0) / (s1 - s0) : 0.0;
+            const int64_t t = (int64_t)g * cap::kTicksPerStep + (int64_t)(into * cap::kTicksPerStep + (into >= 0 ? 0.5 : -0.5));
+            const int64_t slot = (t + cap::kTicksPerStep / 2) / cap::kTicksPerStep;   // the nearest step
+            const int64_t ps = (int64_t)tp_.pstep - 1 + (slot - (int64_t)g);           // (pstep is one past the step played)
+            if (ps >= 0) tp_.recorded.push(RecHit{(uint8_t)li, h.vel, (int8_t)(t - slot * cap::kTicksPerStep), (uint16_t)ps});
+        }
     }
 }
 
