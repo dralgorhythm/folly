@@ -368,6 +368,29 @@ void clearLaneLocks(Ground& g, int lane) {
     eraseLocks(g, a, b - a);
 }
 
+void clearLaneEngineLocks(Ground& g, int lane) {
+    const int a = lowerBound(g, stepPos(lane, 0), 0), b = lowerBound(g, stepPos(lane + 1, 0), 0);
+    int n = a;
+    for (int i = a; i < b; ++i)
+        if (g.locks[i].key >= kLockColour) g.locks[n++] = g.locks[i];
+    eraseLocks(g, n, b - n);
+}
+
+// ---- lock keys <-> what they name
+bool lockParam(uint8_t key, UnitId engine, core::ParamId* out) {
+    if (key < kLockColour) { *out = {engine, key}; return true; }
+    if (key < kLockStep) { *out = {core::unit::Colour, (uint8_t)(key - kLockColour)}; return true; }
+    return false;
+}
+
+int lockStep(uint8_t key) { return key >= kLockStep && key < kLockStep + kLockSteps ? key - kLockStep : -1; }
+
+int lockKeyOf(core::ParamId p, UnitId engine) {
+    if (p.unit == core::unit::Colour) return p.index < cap::kColourParams ? kLockColour + p.index : -1;
+    if (p.unit == engine && engine != core::kNoUnit) return p.index < cap::kSoundParams ? p.index : -1;
+    return -1;
+}
+
 // ---- builders
 void makeGround(Ground& g) {
     memset(&g, 0, sizeof(g));
@@ -413,6 +436,14 @@ void makeProject(Project& pj, ParamsOf paramsOf) {
     for (Ground& g : pj.grounds) makeGround(g);
     for (SliceMap& m : pj.slices) m.sample = -1;
     for (LoopFit& f : pj.loops) f.sample = -1;
+}
+
+void setEngine(Project& pj, int lane, UnitId engine, ParamsOf paramsOf) {
+    Sound& s = pj.sounds[lane];
+    s.engine = engine;
+    s.preset = -1;
+    defaultValues(s.params, cap::kSoundParams, engine, paramsOf);
+    for (Ground& g : pj.grounds) clearLaneEngineLocks(g, lane);
 }
 
 // ---- sanitize

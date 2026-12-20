@@ -236,7 +236,44 @@ static void testLockPool() {
     ok(setLock(g, 0, 0, 7) && lockValue(g, 0, 0, 0) == 7, "... but changes one it has");
 }
 
+// Lock keys are memory-only: they convert to ParamId given the lane's engine, and an engine change clears the engine-range locks.
+static void testLockKeys() {
+    core::ParamId p{};
+    ok(lockParam(5, kFake, &p) && p.unit == kFake && p.index == 5, "an engine-range key is {engine, index}");
+    ok(lockParam((uint8_t)(kLockColour + 2), kFake, &p) && p.unit == core::unit::Colour && p.index == 2, "a COLOUR key is {Colour, index}");
+    ok(!lockParam(lockKeyOfStep(LS_STRUM), kFake, &p) && lockStep(lockKeyOfStep(LS_STRUM)) == LS_STRUM && lockStep(3) == -1, "step extras");
+    ok(lockKeyOf({kFake, 5}, kFake) == 5 && lockKeyOf({core::unit::Colour, 2}, kFake) == kLockColour + 2, "and back");
+    ok(lockKeyOf({kMissing, 5}, kFake) == -1 && lockKeyOf({kFake, 5}, core::kNoUnit) == -1, "another engine's lock is refused");
+    ok(lockKeyOf({kFake, cap::kSoundParams}, kFake) == -1 && lockKeyOf({core::unit::Colour, cap::kColourParams}, kFake) == -1, "past a sound's room");
+    for (int k = 0; k < kLockStep + kLockSteps; ++k) {   // round trip for every key a sound can hold
+        if (lockStep((uint8_t)k) >= 0) continue;
+        core::ParamId q{};
+        if (!lockParam((uint8_t)k, kFake, &q) || lockKeyOf(q, kFake) != k) { ok(false, "key round trip"); break; }
+    }
+
+    makeProject(a, fakeParams);
+    makeSound(a.sounds[2], kFake, fakeParams);
+    for (int gi = 0; gi < 2; ++gi) {
+        Ground& g = a.grounds[gi];
+        setLock(g, stepPos(2, 1), 1, -7);                                // engine range: goes
+        setLock(g, stepPos(2, 1), (uint8_t)(kLockColour + 4), 30);       // COLOUR: stays
+        setLock(g, stepPos(2, 3), lockKeyOfStep(LS_CHORD), 2);           // step extra: stays
+        setLock(g, stepPos(3, 1), 1, 9);                                 // another lane: stays
+    }
+    a.sounds[2].params[0] = 77;
+    setEngine(a, 2, kMissing, fakeParams);
+    bool kept = true;
+    for (int gi = 0; gi < 2; ++gi) {
+        const Ground& g = a.grounds[gi];
+        kept = kept && g.nLocks == 3 && lockValue(g, stepPos(2, 1), 1, 0) == 0 && lockValue(g, stepPos(2, 1), (uint8_t)(kLockColour + 4), 0) == 30 &&
+               lockValue(g, stepPos(2, 3), lockKeyOfStep(LS_CHORD), 0) == 2 && lockValue(g, stepPos(3, 1), 1, 0) == 9;
+    }
+    ok(kept, "an engine change clears only that lane's engine-range locks, in every Ground");
+    ok(a.sounds[2].engine == kMissing && a.sounds[2].params[0] == 0, "... and resets its parameters");
+}
+
 int main() {
+    testLockKeys();
     testBuilders();
     testRandomBytes();
     testEdges();

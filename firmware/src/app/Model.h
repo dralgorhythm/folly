@@ -9,6 +9,7 @@
 #include "app/Theory.h"
 #include "core/Capacity.h"
 #include "core/Id.h"
+#include "core/ParamId.h"
 #include "cost/LeanCostTable.h"
 
 // Everything that makes a project: the mockup's S.patterns, S.parts and S.songs as plain data. Every field holds a valid value at all
@@ -285,6 +286,12 @@ enum LockStep : uint8_t { LS_CHORD, LS_INV, LS_SPREAD, LS_STRUM, kLockSteps };  
 constexpr int kLockColour = cap::kSoundParams;                       // key kLockColour + i: COLOUR parameter i
 constexpr int kLockStep = kLockColour + cap::kColourParams;          // key kLockStep + i: LockStep i
 static_assert(kLockStep + kLockSteps <= 256, "a lock key is a byte");
+// StepLock::key is an IN-MEMORY encoding only: never written to a file, a card, a MIDI map or the web schema. Its boundaries are capacity
+// constants (raising cap::kSoundParams moves every key above it) and it does not say whose engine it is. What is stored is the ParamId
+// {unit, index} from lockParam(), or the LockStep value for a step extra; on load, lockKeyOf() maps it back and refuses (drop the lock) a
+// unit that is neither the lane's engine nor COLOUR. Changing a sound's engine goes through setEngine(), which clears that lane's
+// engine-range locks in every Ground so they never retarget onto the new engine's same index (COLOUR and step-extra locks stay).
+// For X02, which has the registries: check cap::kSoundParams >= every registered engine's nParams (and colour::kParams <= kColourParams).
 struct StepLock {
     uint16_t pos;      // the step's pool position (lane * cap::kMaxSteps + step)
     uint8_t key;
@@ -353,6 +360,13 @@ inline StepCore& stepAt(Ground& g, int lane, int step) { return g.steps[stepPos(
 inline const StepCore& stepAt(const Ground& g, int lane, int step) { return g.steps[stepPos(lane, step)]; }
 inline bool followsProject(const Ground& g) { return g.bpm == kFollowBpm; }
 
+// Key <-> what it names, given the lane's engine. lockParam: false for a step extra (lockStep gives it, else -1). lockKeyOf: -1 when the
+// unit is neither `engine` nor COLOUR, or the index is past what a sound holds.
+bool lockParam(uint8_t key, UnitId engine, core::ParamId* out);
+int lockStep(uint8_t key);
+int lockKeyOf(core::ParamId p, UnitId engine);
+constexpr uint8_t lockKeyOfStep(LockStep e) { return (uint8_t)(kLockStep + e); }
+
 // The lock pool. Positions are pool positions (stepPos).
 int findLocks(const Ground& g, int pos, int* first);                      // how many locks the step has; *first: where they start
 int16_t lockValue(const Ground& g, int pos, uint8_t key, int16_t otherwise);
@@ -360,6 +374,7 @@ bool setLock(Ground& g, int pos, uint8_t key, int16_t value);             // fal
 void removeLock(Ground& g, int pos, uint8_t key);
 void clearLocks(Ground& g, int pos);
 void clearLaneLocks(Ground& g, int lane);
+void clearLaneEngineLocks(Ground& g, int lane);                           // only its engine-range locks (key < kLockColour)
 
 // ---- LISTEN (L8): a sound's four columns. The source is a kind plus indexes, never a position in a list that grows with the slots
 enum ListenSource : uint8_t { LSRC_OFF, LSRC_WORLD, LSRC_ZERO, LSRC_VEL, LSRC_VALUE, kListenSources };   // append-only
@@ -413,7 +428,9 @@ using ParamsOf = const core::ParamDef* (*)(UnitId unit, int* count);
 
 void makeGround(Ground& g);                                          // one bar, follows the project, ten empty step lanes, empty world slots
 void makeSound(Sound& s, UnitId engine, ParamsOf paramsOf);          // the engine's defaults and COLOUR's (paramsOf may be null: all 0)
-void makeProject(Project& pj, ParamsOf paramsOf);                    // silent sounds, empty Grounds: the stub every cutover stream starts on
+void makeProject(Project& pj, ParamsOf paramsOf);
+// Give lane `lane` another engine: its parameters go to the engine's defaults and its engine-range locks are cleared in every Ground.
+void setEngine(Project& pj, int lane, UnitId engine, ParamsOf paramsOf);                    // silent sounds, empty Grounds: the stub every cutover stream starts on
 // Clamp everything to a valid value: a loaded file, a fuzzer's bytes. Idempotent; a valid project comes out byte-identical. With paramsOf,
 // each known unit's values are clamped to its table and zeroed past its count; an unknown id's values are kept as they are.
 void sanitize(Project& pj, ParamsOf paramsOf);
