@@ -114,7 +114,8 @@ green **with no change to the references**.
    or rerun because `main` moved: only a conflict needs a merge of `main`. It refuses while `main`
    is red: one owner (the integrator, unless the "main is red" issue names another) lands the fix
    in one PR with `--fix`; don't copy the fix into your own PR, just retry once main is green. If your PR is reverted on `main` (a bot comment says so),
-   fix it and open a new PR. One commit per PR on `main`. Never push to `main` directly.
+   fix it and open a new PR. Merge `main` in only on a conflict or a changed contract you depend
+   on, never "to be safe". One commit per PR on `main`. Never push to `main` directly.
 
 ## Feedback loop
 

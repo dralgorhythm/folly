@@ -48,9 +48,20 @@ def main(argv):
     if pr.get("mergeable") is False:
         sys.exit(f"#{n} conflicts with {base}: merge {base} into the branch, push, and merge after its CI is green")
     checks = api(f"repos/{REPO}/commits/{head}/check-runs?per_page=100")["check_runs"]
-    bad = [c["name"] for c in checks if c["status"] != "completed" or c["conclusion"] not in GREEN]
-    if not checks or bad:
-        sys.exit(f"#{n}: checks not green on {head[:7]}: {', '.join(bad) or 'none ran'}")
+    bad = [(c["name"], c["conclusion"] if c["status"] == "completed" else c["status"]) for c in checks
+           if c["status"] != "completed" or c["conclusion"] not in GREEN]
+    if not checks:
+        sys.exit(f"#{n}: no checks ran on {head[:7]} (a PR that conflicts with {base} gets no CI: merge {base} in)")
+    if bad:
+        red = [f"{name} ({why})" for name, why in bad if why not in ("cancelled", "queued", "in_progress", "pending", "waiting")]
+        wait = [f"{name} ({why})" for name, why in bad if why in ("queued", "in_progress", "pending", "waiting")]
+        if red:
+            sys.exit(f"#{n}: RED on {head[:7]}: {', '.join(red)}")
+        if wait:
+            sys.exit(f"#{n}: still running on {head[:7]}: {', '.join(wait)}: retry when they finish (nothing to fix, no merge of {base} needed)")
+        sys.exit(f"#{n}: CANCELLED, not red, on {head[:7]}: {', '.join(n_ for n_, _ in bad)}: a newer push superseded the run, or rerun "
+                 f"just those jobs (gh api -X POST repos/{REPO}/actions/runs/RUN/rerun-failed-jobs). No merge of "
+                 f"{base} needed.")
     main_head = api(f"repos/{REPO}/git/ref/heads/{base}")["object"]["sha"]
     red = main_red() if base == "main" else None
     if red and not fix:
