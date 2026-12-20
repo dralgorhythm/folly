@@ -362,6 +362,9 @@ const Kernel kKernels[] = {
      [] { comp.process(outL, outR, kBlock); }},
     {"fx.amp", [] { amp.prepare(kRate); fx::AmpSettings a; a.model = 2; a.drive = 0.5f; amp.set(a); },
      [] { amp.process(outL, outR, kBlock); }},
+    /* the amp's first block after a reset or a model change: every row pushed at once (FIREFORK B16), then a block */
+    {"fx.amp.first", [] { amp.prepare(kRate); fx::AmpSettings a; a.model = 2; a.drive = 0.5f; amp.set(a); },
+     [] { amp.reset(); amp.process(outL, outR, kBlock); }},
     {"lean.voice1", [] { synthPrepare(1); }, [] { synth.render(outL, outR, kBlock); }},
     {"lean.voices5", [] { synthPrepare(lean::kMaxVoices); }, [] { synth.render(outL, outR, kBlock); }},
     {"lean.steal", stealPrepare, stealRun},
