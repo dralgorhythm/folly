@@ -2,6 +2,8 @@
 
 A card holds about 2,500 samples in about 20 folders. A sample is reached in two moves: a folder, then a sample in it.
 
+To put your own samples on a card (any WAV, trimmed, 48 kHz mono, named to fit, tagged by role, a drum machine kept as one folder): `tools/sample_prep.py` (its docstring is the how-to).
+
 Every knob that picks a sample works the same way. **Turn it** and it moves one sample inside the folder. **Hold SHIFT and turn it** and it moves one folder. SHIFT is the panel's big step on any knob; on a sample knob the big step is a folder.
 
 | Where | Knob |
