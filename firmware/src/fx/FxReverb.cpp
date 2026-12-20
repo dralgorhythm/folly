@@ -3,6 +3,7 @@
 namespace fx {
 
 static const float kLineMs[8] = {24.7f, 31.3f, 39.1f, 46.9f, 56.3f, 65.5f, 74.9f, 89.1f};   // upstream's Hall voicing
+static constexpr int kHallLines = (int)(sizeof(kLineMs) / sizeof(kLineMs[0]));
 static const float kDiffMs[4] = {4.8f, 7.3f, 10.0f, 12.7f};
 static const float kSizeMin = 0.7f, kSizeMax = 1.5f;
 static const float kDuckMs = 30.0f;   // the dip around a size change: ~43 dB down at the bottom (3 ms time constant)
@@ -46,7 +47,7 @@ bool FxReverb::live(int m) const { return m == model_ || m == pending_; }
 void FxReverb::applyLines() {
     if (live(HALL)) {
         const float s = (kSizeMin + (kSizeMax - kSizeMin) * size_) * (probe_ ? kProbeShort : 1.0f);
-        for (int i = 0; i < 8; ++i) core_.setLineDelayMs(i, kLineMs[i] * s);
+        for (int i = 0; i < kHallLines; ++i) core_.setLineDelayMs(i, kLineMs[i] * s);
     }
     if (live(PLATE) || live(ROOM)) plate_.applySize();
     if (live(SPRING)) spring_.applySize();
