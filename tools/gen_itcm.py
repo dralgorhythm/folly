@@ -31,7 +31,9 @@ ROOTS = ["_ZN5audio10Instrument6renderEPfS1_i", "_ZN15CathodeRenderer6renderEPfS
 def per_sample(elf, objdump, nm, roots=None):
     """What can run per sample: the functions reachable from the render over direct calls, less the cold ones (by name).
     Returns (hot, first, size, addr, reachable): hot = every per-sample function, first = those HOT_FIRST names (the voice loop's passes and
-    the per-sample DSP), size and addr by mangled name, reachable = everything the walk reached (cold too). tools/itcm_cover.py reads the same walk (one home for these rules)."""
+    the per-sample DSP), size and addr by mangled name, reachable = everything the walk reached (cold too). tools/itcm_cover.py reads the same walk (one home for these rules).
+    Follows direct calls only (bl, b, b.w, ld's veneers): a call or tail call through a register (blx, bx) or a table of function
+    pointers is not followed, so code reached that way is missing unless it is a root. Full coverage is not proof."""
     dis = subprocess.run([objdump, "-d", "--no-show-raw-insn", elf], capture_output=True, text=True, check=True).stdout
     calls, cur = {}, None
     call = re.compile(r"\b(?:bl|b\.w|b)\s+[0-9a-f]+ <([^>+]+)")

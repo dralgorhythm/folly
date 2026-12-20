@@ -58,8 +58,9 @@ decision-relevant subset:
 - **Memory ledger** (`docs/LEDGER.md`): budget per owner per region from the ARM `.map`.
   Floors (RAM_D1 24 KB, DTCM 8 KB, flash 100 KB, SDRAM heap 256 KB) are ratchets until met.
   ITCM has no free-bytes floor: it is filled to `gen_itcm.py`'s budget by design; its gate is
-  that the list fits and that the hot code stays in it (`tools/itcm_cover.py`, a LEDGER line, -5
-  points fails: a renamed function leaves the voice in flash with every count unchanged), plus the
+  that the list fits and that the hot code stays in it (`tools/itcm_cover.py`: HOT_FIRST bytes placed,
+  a LEDGER line, 512 B under fails: a renamed function leaves the voice in flash with every count
+  unchanged), plus the
   share of profile samples running from flash on the board.
 - **RAM_D1 order:** the shared voice-pool work frees RAM_D1 before anything spends it.
 - Board truth (measured vs estimated numbers): `board/board-budgets.md` in the project files;

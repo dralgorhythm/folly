@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""How much of the audio path's hot code runs from ITCM, held to docs/LEDGER.md (issue #289).
+"""A layout tripwire: the audio path's hot code stays in ITCM unless someone decides otherwise (issue #289).
 
-    tools/itcm_cover.py ELF [--check] [--ledger PATH]     print the coverage and the biggest hot functions running from flash
-                                          --check: fail when it is more than 5 points under the ledger's "ITCM coverage" line
+    tools/itcm_cover.py ELF [--check] [--ledger PATH]
+        prints the HOT_FIRST bytes placed in ITCM, their share, and the biggest hot functions running from flash (voice
+        path and engines apart); --check fails when the placed bytes are more than 512 B under docs/LEDGER.md's
+        "ITCM hot bytes placed" line (--ledger: another copy of the ledger, to test the gate)
 
-QEMU counts instructions, not where they run, and the memory ratchet only holds ITCM to its budget, so a refactor that moves the
-voice's work into a function itcm_functions.ld doesn't name (a renamed lambda; #285 on v10) ran from flash with nothing red.
-This walks the render's call graph with tools/gen_itcm.py's own walk and rules and measures, over the HOT_FIRST functions (the
-voice loop's passes and the per-sample DSP: what gen_itcm places first), the share of bytes placed at ITCM addresses.
-Bytes, not time: a board profile weighs by samples; this only has to notice when the hot code leaves ITCM.
+QEMU counts instructions, not where they run, and the memory ratchet only holds ITCM to its budget, so a refactor that moves
+the voice's work into a function itcm_functions.ld doesn't name (a renamed lambda: #285 on v10) ran from flash with nothing red.
+This walks the call graph with tools/gen_itcm.py's own walk and rules from the render and from every per-segment entry the host
+reaches through a pointer (engine rows, COLOUR's run table), and sums the HOT_FIRST bytes (the voice loop's passes and the
+per-sample DSP: what gen_itcm places first) that sit at ITCM addresses. Only the placed bytes are gated: hot code added in flash
+on purpose is a placement decision (K0: cached flash is as fast for the hot kernel), so the share is reported, not held.
 """
 import os, re, subprocess, sys
 
@@ -17,61 +20,71 @@ import gen_itcm  # noqa: E402  (the walk and the hot/cold rules have one home)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LEDGER = os.path.join(ROOT, "docs/LEDGER.md")
+REGISTRY = os.path.join(ROOT, "firmware/src/engines/Registry.cpp")
 ITCM_END = 0x10000   # ITCMRAM is 0x100..0xFFFF (the null page below it traps: #80)
-SLACK = 5.0          # points under the ledger line that fail
+SLACK = 512          # bytes under the ledger line that fail: code-size drift passes, one lambda leaving does not
 
-
-# Engines are called through their registry rows (one indirect call per lane per segment), which a direct-call walk can't follow:
-# every engine's render is a root too, so a new engine's hot code counts without a list here.
-ENGINE_RENDER = re.compile(r"^_ZN7engines\w*?6renderE")
+# Entries the host calls per segment through a pointer, which a direct-call walk can't follow. Every C3 engine row's render
+# (engines::<name>::(anon)::render, clones included) and COLOUR (C5 later): any C3/C5 entry called per segment belongs here.
+PER_SEGMENT = re.compile(r"^_ZN7engines\w*?6renderE|^_ZN7engines6colour7processE|^_ZN7engines6colour12_GLOBAL__N_19runEither")
 
 
 def roots(elf):
-    syms = subprocess.run(["arm-none-eabi-nm", elf], capture_output=True, text=True, check=True).stdout.split()
-    return gen_itcm.ROOTS + sorted({s for s in syms if ENGINE_RENDER.match(s)})
+    syms = set(subprocess.run(["arm-none-eabi-nm", elf], capture_output=True, text=True, check=True).stdout.split())
+    found = sorted(s for s in syms if PER_SEGMENT.match(s))
+    # every linked engine row needs a render the walk starts from, or its hot code is invisible
+    rows = re.findall(r"&(\w+)::kDesc", open(REGISTRY).read()) if os.path.exists(REGISTRY) else []
+    blind = [n for n in rows if f"_ZN7engines{len(n)}{n}5kDescE" in syms
+             and not any(s.startswith(f"_ZN7engines{len(n)}{n}") and "6renderE" in s for s in found)]
+    return gen_itcm.ROOTS + found, blind
 
 
-def coverage(elf):
-    hot, first, size, addr, _ = gen_itcm.per_sample(elf, "arm-none-eabi-objdump", "arm-none-eabi-nm", roots(elf))
+def measure(elf):
+    rts, blind = roots(elf)
+    hot, first, size, addr, _ = gen_itcm.per_sample(elf, "arm-none-eabi-objdump", "arm-none-eabi-nm", rts)
     total = sum(size[f] for f in first)
     flash = sorted((f for f in first if addr[f] >= ITCM_END), key=lambda f: -size[f])
-    placed = total - sum(size[f] for f in flash)
-    return 100.0 * placed / total if total else 0.0, total, flash, size
+    return total - sum(size[f] for f in flash), total, flash, size, blind
 
 
 def ledger_line(text=None):
-    """The ledger's 'ITCM coverage: N%' line (check_manifest.py reads it too: lowering it is a loosening)."""
-    m = re.search(r"^ITCM coverage: ([0-9.]+)%", open(LEDGER).read() if text is None else text, re.M)
-    return float(m[1]) if m else None
+    """The ledger's 'ITCM hot bytes placed: N B' line (check_manifest.py reads it too: lowering it is a loosening)."""
+    m = re.search(r"^ITCM hot bytes placed: (\d+) B", open(LEDGER).read() if text is None else text, re.M)
+    return int(m[1]) if m else None
 
 
 def main(argv):
     check = "--check" in argv
     args = [a for a in argv if a != "--check"]
     ledger = None
-    if "--ledger" in args:   # another copy of the ledger (a test of the gate)
+    if "--ledger" in args:
         i = args.index("--ledger")
         ledger = open(args[i + 1]).read()
         del args[i:i + 2]
     if len(args) != 1:
         sys.exit(__doc__)
-    pct, total, flash, size = coverage(args[0])
-    print(f"ITCM coverage: {pct:.1f}% of {total} hot per-sample bytes (gen_itcm HOT_FIRST, reachable from the render and every engine's render)")
-    for f in flash[:8]:
-        print(f"  from flash: {size[f]:6d} B  {f}")
+    placed, total, flash, size, blind = measure(args[0])
+    print(f"ITCM hot bytes placed: {placed} B of {total} hot per-sample bytes ({100.0 * placed / max(total, 1):.1f}%; share reported, not gated)")
+    for label, keep in (("voice path", lambda f: not f.startswith("_ZN7engines")), ("engines", lambda f: f.startswith("_ZN7engines"))):
+        for f in [f for f in flash if keep(f)][:5]:
+            print(f"  from flash ({label}): {size[f]:6d} B  {f}")
+    bad = 0
+    for n in blind:
+        print(f"FAIL engine row {n} has no render symbol the walk starts from: add its per-segment entry to PER_SEGMENT in tools/itcm_cover.py")
+        bad = 1
     if not check:
-        return 0
+        return bad
     want = ledger_line(ledger)
     if want is None:
-        print("FAIL docs/LEDGER.md has no 'ITCM coverage: N%' line: add one with this figure")
+        print("FAIL docs/LEDGER.md has no 'ITCM hot bytes placed: N B' line: add one with this figure")
         return 1
-    if pct < want - SLACK:
-        print(f"FAIL ITCM coverage {pct:.1f}% is more than {SLACK:.0f} points under the ledger's {want:.1f}%: hot code left ITCM. "
-              "Re-point firmware/platform/itcm_functions.ld (tools/gen_itcm.py), or re-seed the line with a docs/CHANGE_MANIFEST.md line")
+    if placed < want - SLACK:
+        print(f"FAIL {want - placed} B of hot code left ITCM ({placed} B placed, ledger {want} B, slack {SLACK} B). Re-point "
+              "firmware/platform/itcm_functions.ld (tools/gen_itcm.py), or lower the line with a docs/CHANGE_MANIFEST.md line")
         return 1
-    if pct > want + SLACK:
-        print(f"ITCM coverage rose from {want:.1f}% to {pct:.1f}%: raise the ledger line")
-    return 0
+    if placed > want + SLACK:
+        print(f"ITCM hot bytes placed rose from {want} B to {placed} B: raise the ledger line")
+    return bad
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@
                                  HEAD is the merge commit and HEAD^1 is the base branch's tip)
 
 Fails when a file under a golden/ folder changed, or the ledger got looser (a row removed, a floor lowered or dropped,
-a growth raised or dropped, a screen or kernel budget raised, the ITCM coverage line lowered), and docs/CHANGE_MANIFEST.md gained no filled-in row. Also fails when a manifest row was
+a growth raised or dropped, a screen or kernel budget raised, the ITCM placed-bytes line lowered), and docs/CHANGE_MANIFEST.md gained no filled-in row. Also fails when a manifest row was
 edited or removed: it is append-only.
 """
 import os
@@ -14,7 +14,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import itcm_cover  # noqa: E402  (the ITCM coverage line's reader)
+import itcm_cover  # noqa: E402  (the ITCM placed-bytes line's reader)
 import mem_ratchet  # noqa: E402  (its ledger reader is the one home of the table's format)
 
 MANIFEST, LEDGER = "docs/CHANGE_MANIFEST.md", "docs/LEDGER.md"
@@ -75,7 +75,7 @@ def budgets_loosened(before, after):
                 found.append(f"{sec} {name}: {n} -> {a[name]}")
     cb, ca = itcm_cover.ledger_line(before), itcm_cover.ledger_line(after)
     if cb is not None and (ca is None or ca < cb):
-        found.append(f"ITCM coverage: {cb}% -> {ca if ca is not None else '-'}")
+        found.append(f"ITCM hot bytes placed: {cb} -> {ca if ca is not None else '-'}")
     return found
 
 

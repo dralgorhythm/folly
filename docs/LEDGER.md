@@ -17,12 +17,14 @@ For each region, `delta` is the PR's used bytes minus its base's, and `free` is 
    the base (`delta <= 0`), so the region only gets better until a merge lifts it over the floor.
 4. **ITCM has no free-bytes floor.** `tools/gen_itcm.py` fills ITCM up to its `--budget` by design, so free
    ITCM says nothing. Its gate is that the ITCM region's used bytes fit that budget (the default in
-   `gen_itcm.py`, read from there), and that the hot code stays in it: `tools/itcm_cover.py` walks the render's
-   call graph (and every engine's render) with gen_itcm's own rules and measures the share of HOT_FIRST bytes placed in
-   ITCM. More than 5 points under the line below fails (a rename that leaves the voice in flash, #285 on v10: 70% to 25%);
-   re-seed it with a CHANGE_MANIFEST line. Bytes, not time: whether ITCM beats cached flash is a board-profile question.
+   `gen_itcm.py`, read from there), and a layout tripwire: `tools/itcm_cover.py` walks the call graph from the render
+   and every per-segment entry reached through a pointer (engine rows, COLOUR) with gen_itcm's own rules, and holds the
+   HOT_FIRST bytes placed in ITCM to the line below: more than 512 B under fails (a rename that left the voice in flash,
+   #285 on v10: 23.7 KB to 8.3 KB). A real shrink lowers the line with a CHANGE_MANIFEST line. The share and the hot code
+   in flash are reported, not gated: whether engines belong in ITCM at all is K3's question (K0: cached flash was as fast
+   for the hot kernel); if K3 says it matters, their placed bytes get a line of their own.
 
-ITCM coverage: 91.8%
+ITCM hot bytes placed: 21116 B
 
 The numbers are bytes. Today's free space and the design's spending plan: `research/sequencing-plan.md` §7 in the
 project files. SDRAM is not a link-time region; its 256 KB floor is checked on the host later (S01c and on).
