@@ -15,9 +15,9 @@
 //
 // A step's locks resolve through it (resolve): eff with the locks laid on, as makePatch did with the part's pages.
 //
-// The effects are the first overlay. Their base is the project's effects (sends and amps per sound, the shared effects); a step's effects locks
-// are an overlay per lane, held for the step's length, the latest set winning where two lanes lock the same knob. fx() is base when no set
-// is held, else base with the sets laid on, composed again only when a set comes or goes or base moves. TEMP and cards are the same shape.
+// The effects are the first overlay. Their base is the project's effects (amps per sound, the shared effects) with each sound's DELAY and
+// REVERB sends read from its COLOUR; a step's effects locks are an overlay per lane, held for the step's length, the latest set winning where
+// two lanes lock the same knob. fx() composes again only when a set comes or goes, a send moves or base moves. TEMP and cards are the same shape.
 //
 // Keyed by parameter id: a sound's values sit at page * kParamsPerPage + slot, which is what today's lock keys already are; slotOf() maps
 // a ParamId (app/ParamIds.h) to that place, so callers that name parameters by id (cards, TEMP, MIDI maps) need not know the layout.
@@ -36,6 +36,7 @@
 #include "app/Model.h"
 #include "app/ParamIds.h"
 #include "audio/Sounds.h"
+#include "engines/ColourParams.h"
 
 namespace audio {
 
@@ -45,10 +46,14 @@ class Resolver {
     static constexpr int kWords = (int)(sizeof(sounds::Table) / 4);   // a sound's table, in the words recompose compares
     static_assert(sizeof(sounds::Table) % 4 == 0, "a sound is whole words");
     static_assert(kWords <= 64, "a sound's dirty bits fit one uint64_t");
-    // What recompose watches: the head (engine, preset, voices...) and the engine's params, the words makePatch reads. COLOUR and the listen
-    // points are read from the project where they are used until the C3 host takes them through here (X04 phase 2), which adds their words.
-    static constexpr int kWatched = (int)(offsetof(sounds::Table, colour) / 4);
-    static_assert(offsetof(sounds::Table, colour) % 4 == 0 && offsetof(sounds::Table, params) < offsetof(sounds::Table, colour), "the watched words are the head and params");
+    // What recompose watches: the head (engine, preset, voices...), the engine's params (the words makePatch reads) and COLOUR (the sends
+    // fx() hands the effects; X04 #138). The listen points are read from the project where they are used until worlds drive them through here.
+    static constexpr int kWatched = (int)(offsetof(sounds::Table, listens) / 4);
+    static constexpr int kColourWord = (int)(offsetof(sounds::Table, colour) / 4);
+    static_assert(offsetof(sounds::Table, colour) % 4 == 0 && offsetof(sounds::Table, listens) % 4 == 0 &&
+                      offsetof(sounds::Table, params) < offsetof(sounds::Table, colour) && offsetof(sounds::Table, colour) < offsetof(sounds::Table, listens),
+                  "the watched words are the head, params and COLOUR");
+    static constexpr uint64_t kColourWords = (~0ull >> (64 - kWatched)) & ~(~0ull >> (64 - kColourWord));   // dirty bits of COLOUR's words
     static constexpr int kNoSlot = -1;
 
     void bind(const app::Project& pj) {
@@ -74,6 +79,7 @@ class Resolver {
             for (int w = 0; w < kWatched; ++w)
                 if (b[w] != e[w]) { e[w] = b[w]; d |= 1ull << w; }
             dirty_[s] = d;
+            if (d & kColourWords) fxMoved_ = true;   // a send may have moved: fx() composes again
             gen_[s] = gen_[s] + 1;
             changed |= 1u << s;
         }
@@ -125,13 +131,18 @@ class Resolver {
     // lock keys (page * 8 + slot) cannot name a shared effect at all (paramKey is -1 for them), and slots 8 and 9 alias under that formula,
     // so effects locks key on ParamId from the cutover on.
     static constexpr bool fxLockable(core::ParamId id) { return app::unitIsFx(id.unit) && !app::paramIsSetup(id); }
-    // The effects as they play this block: base, or base with the held sets laid on (oldest first, so the latest set wins).
+    // The effects as they play this block: base with each sound's DELAY and REVERB sends from its COLOUR (eff: they move with recompose),
+    // and the held sets laid on (oldest first, so the latest set wins). Composed again only when a set, a send or base moved.
     const app::FxSettings& fx() {
-        if (!fxHeld_) return *fxBase_;
         if (!fxMoved_ && memcmp(&fxSeen_, fxBase_, sizeof(app::FxSettings)) == 0) return fxEff_;
         fxMoved_ = false;
         fxSeen_ = *fxBase_;
         fxEff_ = fxSeen_;
+        for (int s = 0; s < kSounds && s < app::kFxParts; ++s) {
+            fxEff_.send[s][0] = app::sendFromColour(eff_[s].colour[engines::colour::DELAY]);
+            fxEff_.send[s][1] = app::sendFromColour(eff_[s].colour[engines::colour::REVERB]);
+        }
+        if (!fxHeld_) return fxEff_;
         int idx[app::kLanes], n = 0;
         for (int l = 0; l < app::kLanes; ++l) if (fxSet_[l].on) idx[n++] = l;
         for (int a = 1; a < n; ++a) {
@@ -184,7 +195,7 @@ class Resolver {
     FxSet fxSet_[app::kLanes];
     uint32_t fxOrder_ = 0;
     int fxHeld_ = 0;
-    bool fxMoved_ = true;        // a set came or went since fx() last composed
+    bool fxMoved_ = true;        // a set came or went, or a send moved, since fx() last composed
     app::FxSettings fxSeen_;     // base as fx() last composed it
     app::FxSettings fxEff_;
 };

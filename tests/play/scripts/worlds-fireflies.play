@@ -1,0 +1,7 @@
+# Lanes on a world (W00, #144): Fireflies in slot A with its own knobs, four flies on lanes 1-4 (world only), fly 5 on lane 6 through COMBINE
+# AGREE with steps 4 and 12 (half its flashes), fly 6 on lane 7 with STEPS SILENCE against the beat, fly 7 on lane 8 with BOTH and a backbeat of its own; lane 5 is a
+# plain kick. Ranks come from the world. QUANTIZE off, so every hit lands on the tick the world proposed it.
+project worlds-fireflies
+seed 1
+bars 8
+1.1.0 key Play tap

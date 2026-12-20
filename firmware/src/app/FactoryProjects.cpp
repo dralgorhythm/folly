@@ -64,9 +64,7 @@ void put(Project& pj, int lane, const Patch& p, int voices, int level) {
     so.midiNote = note;
     so.voices = (uint8_t)voices;
     so.colour[col::LEVEL] = (int16_t)level;
-    so.colour[col::DELAY] = sendToColour(p.send[DELAY]);
-    so.colour[col::REVERB] = sendToColour(p.send[REVERB]);
-    memcpy(pj.fx.send[lane], p.send, sizeof p.send);
+    for (int e = 0; e < kSendsUsed; ++e) setSend(pj, lane, e, p.send[e]);   // DELAY and REVERB into COLOUR, the chorus its own column
     memcpy(pj.fx.amp[lane], p.amp, sizeof p.amp);
 }
 void put(Project& pj, std::initializer_list<int> lanes, const Patch& p, int voices, int level) {

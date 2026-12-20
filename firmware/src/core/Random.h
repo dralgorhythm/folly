@@ -38,6 +38,9 @@ constexpr uint8_t Arp         = 2;   // an arpeggio's RANDOM order (Theory.h arp
 constexpr uint8_t SliceRandom = 3;   // a sampler step plays another slice (SLC RANDOM chance)
 constexpr uint8_t SliceChoice = 4;   // which slice it plays then
 constexpr uint8_t SliceRev    = 5;   // it plays the slice backwards (SLC RND REV chance)
+constexpr uint8_t DriftLevel  = 6;   // a hit's DRIFT level offset (COLOUR, design L22; audio/EngineLanes)
+constexpr uint8_t DriftPitch  = 7;   // its DRIFT pitch offset (NoteEvent::detune)
+constexpr uint8_t DriftTone   = 8;   // its DRIFT tone offset (COLOUR's filter)
 }  // namespace purpose
 
 // r mapped onto 0..n-1 without division (Lemire). For a probability: below(r, 100) < percent.

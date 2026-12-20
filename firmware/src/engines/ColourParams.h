@@ -9,7 +9,7 @@ namespace engines {
 namespace colour {
 
 // Append-only, as every parameter table.
-enum Param : uint8_t { FILTER, RESO, ENV, DRIVE, LEVEL, PAN, REVERB, DELAY, ENV_DECAY, BITS, RATE, kParams };
+enum Param : uint8_t { FILTER, RESO, ENV, DRIVE, LEVEL, PAN, REVERB, DELAY, ENV_DECAY, BITS, RATE, DRIFT, kParams };
 
 }  // namespace colour
 }  // namespace engines

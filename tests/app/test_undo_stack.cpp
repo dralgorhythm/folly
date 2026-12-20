@@ -10,6 +10,7 @@
 #include "app/Model.h"
 
 #include "app/UndoStack.h"
+#include "engines/ColourParams.h"
 
 using namespace app::v10;   // (the flip: `using namespace app;` once the v10 types take the app names)
 using app::AudioHold;
@@ -194,17 +195,17 @@ static void soundPagesTests() {
     s.preset = 17;
     s.params[1] = 11;
     s.colour[0] = 5;
-    pj.fx.send[li][0] = 10;
+    pj.fx.send[li][2] = 10;   // (the chorus: the column FxSend still stores)
     pj.fx.amp[li][1] = 20;
     pj.fx.delay[0] = 30;
     pj.fx.reverb[0] = 40;
     pj.fx.chorus[0] = 50;
-    pj.fx.send[li + 1][0] = 60;
+    pj.fx.send[li + 1][2] = 60;
     const Sound before = s;
     const FxSettings fxBefore = pj.fx;
     // the load changes the sound, its sends and amp, and the shared effects
     FxSettings after = pj.fx;
-    after.send[li][0] = 1;
+    after.send[li][2] = 1;
     after.amp[li][1] = 2;
     after.delay[0] = 3;
     after.reverb[0] = 4;
@@ -218,16 +219,16 @@ static void soundPagesTests() {
     pj.fx = after;
     pj.fx.reverb[0] = 44;          // an edit made after the load: it stays
     pj.fx.comp[0] = 7;             // the compressor is not touched by the load nor by the undo
-    pj.fx.send[li + 1][0] = 61;    // nor the other lanes' sends
+    pj.fx.send[li + 1][2] = 61;    // nor the other lanes' sends
 
     UndoStack::Result res = r.undo();
     ok(res.entry.kind == Kind::SoundPages && res.entry.lane == li && res.entry.i16b == 9, "a preset load is undone, and the BROWSE tag is for the panel");
     ok(s.params[1] == 11 && s.colour[0] == 5 && s.preset == 17 && s.voices == 4, "the sound's parameters, COLOUR, preset and voices are back");
     ok(s.midiCh == 3, "its MIDI channel, set since, stays");
-    ok(pj.fx.send[li][0] == 10 && pj.fx.amp[li][1] == 20, "its sends and amp");
+    ok(pj.fx.send[li][2] == 10 && pj.fx.amp[li][1] == 20, "its sends and amp");
     ok(pj.fx.delay[0] == 30 && pj.fx.chorus[0] == 50, "a shared effect still as the load left it goes back");
     ok(pj.fx.reverb[0] == 44, "one edited since stays");
-    ok(pj.fx.comp[0] == 7 && pj.fx.send[li + 1][0] == 61, "the compressor and the other lanes' sends are not touched");
+    ok(pj.fx.comp[0] == 7 && pj.fx.send[li + 1][2] == 61, "the compressor and the other lanes' sends are not touched");
     ok(r.sv.waves == 1 && r.sv.holds == 1, "the waves are told, the sound and effects are changed under the hold");
 
     // a lane past the effects' per-part rows: its sound comes back, no row is touched
@@ -391,15 +392,17 @@ static void fxTests() {
         r.undo();
         ok(fx.amp[3][1] == 12 && fx.amp[4][1] == 50, "the row's amp is back, another row's is not touched");
     }
-    {   // the sends of a row: only the three that are used
+    {   // the sends of a row: only the three that are used (DELAY and REVERB go back into the sound's COLOUR)
         Rig r;
-        FxSettings& fx = r.pj->fx;
-        for (int k = 0; k < kSends; ++k) fx.send[1][k] = (int16_t)(5 + k);
-        r.u.fxSnap("SENDS RESET", FX_SENDS, 1, fx.send[1], kSendsUsed);
-        for (int k = 0; k < kSends; ++k) fx.send[1][k] = 0;
-        fx.send[1][kSends - 1] = 9;
+        Project& pj = *r.pj;
+        const int16_t was[kSendsUsed] = {5, 6, 7};
+        r.u.fxSnap("SENDS RESET", FX_SENDS, 1, was, kSendsUsed);
+        for (int k = 0; k < kSendsUsed; ++k) setSend(pj, 1, k, 0);
+        pj.fx.send[1][kSends - 1] = 9;
         r.undo();
-        ok(fx.send[1][0] == 5 && fx.send[1][1] == 6 && fx.send[1][2] == 7 && fx.send[1][kSends - 1] == 9, "the used sends are back, the unused one is not touched");
+        ok(sendOf(pj, 1, 0) == 5 && sendOf(pj, 1, 1) == 6 && sendOf(pj, 1, 2) == 7 && pj.fx.send[1][kSends - 1] == 9 &&
+               pj.sounds[1].colour[engines::colour::DELAY] == sendToColour(5),
+           "the used sends are back, the unused one is not touched");
     }
 }
 

@@ -73,7 +73,7 @@ uint32_t increment(uint64_t rq16, uint32_t c, uint32_t w) {
     return (uint32_t)((((uint64_t)(c + 1) * rq16) << 16) / w - (((uint64_t)c * rq16) << 16) / w);
 }
 
-int32_t signedTurn(uint32_t ph) { return ph < 0x80000000u ? (int32_t)ph : -(int32_t)(0u - ph); }
+int32_t signedTurn(uint32_t ph) { return ph < 0x80000000u ? (int32_t)ph : -(int32_t)(0u - ph - 1u) - 1; }   // (a half turn is INT32_MIN: no signed overflow)
 
 uint8_t clamp7(int32_t v) { return (uint8_t)(v < 0 ? 0 : v > 127 ? 127 : v); }
 

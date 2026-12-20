@@ -8,10 +8,12 @@
 // Every engine and world in the registries is listed at the end; --check fails while one has no row.
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "app/Model.h"
 #include "app/Sequencer.h"
 #include "app/Transport.h"
+#include "core/Random.h"
 #include "app/SampleLib.h"
 #include "audio/Instrument.h"
 #include "audio/Resolver.h"
@@ -127,6 +129,30 @@ void drumRun() {
 // COLOUR on a busy mono lane: filter with its envelope, drive
 engines::colour::Patch colourPatch;
 engines::colour::State colourState;
+float laneSum[kBlock];
+int colourBlock = 0;
+void colourBusy(int16_t drift) {
+    int16_t v[engines::colour::kParams];
+    for (int i = 0; i < engines::colour::kParams; ++i) v[i] = engines::colour::kParamDefs[i].def;
+    v[engines::colour::FILTER] = -300; v[engines::colour::RESO] = 500; v[engines::colour::ENV] = 600; v[engines::colour::DRIVE] = 400;
+    v[engines::colour::DRIFT] = drift;
+    engines::colour::compile(v, kRate, colourPatch);
+    engines::colour::reset(colourState);
+    colourBlock = 0;
+}
+// the same with DRIFT at full (design L22): a hit every 8 blocks draws its three offsets (as audio/EngineLanes does), its level ramps on
+// the lane sum and its tone moves the cutoff
+void colourDrift() {
+    namespace col = engines::colour;
+    if (colourBlock++ % 8 == 0) {
+        const core::Tick t = (core::Tick)colourBlock * 24;
+        col::hit(colourState, colourPatch, 1.0f, col::drift(colourPatch, core::rnd(7, 0, t, core::purpose::DriftLevel),
+                                                            core::rnd(7, 0, t, core::purpose::DriftPitch), core::rnd(7, 0, t, core::purpose::DriftTone)));
+    }
+    for (int i = 0; i < kBlock; ++i) laneSum[i] = inL[i];   // the lane's voice sum, scaled in place
+    col::level(colourState, laneSum, nullptr, kBlock);
+    col::process(colourState, colourPatch, kRate, laneSum, nullptr, outL, outR, kBlock);
+}
 
 // Aftershock's worst case: a shock every beat keeps all its rolls live
 const worlds::WorldHit kShock{0, 127, 64, 0};
@@ -255,6 +281,34 @@ void seqFillPrepare() {
 }
 constexpr int kSeqFillRuns = 3 * kSeqRuns;   // eighteen steps: past the first bar's last step
 
+// Worlds driving lanes (W00): DEMO's steps with Fireflies (FLAMS) on A and Sandpile (SCREE) on B, four lanes on each through every COMBINE, B
+// hearing a fly lane. seq.worlds is the mean (a world tick every ~8 blocks); seq.worlds.worst the run's dearest block, Sandpile's release alone in
+// its block (worlds/WorldHost.h: one of a step's notes, slot A's tick, slot B's tick per block).
+app::Sequencer* worldSeq = nullptr;
+void worldsPrepare() {
+    static app::Project pj __attribute__((section(".sdram")));
+    static app::Sequencer s(pj, seqTransport, seqSink);
+    app::makeDefaultProject(pj);
+    app::Ground& g = pj.grounds[0];
+    g.worlds[0].type = worlds::fireflies::kDesc.id;
+    memcpy(g.worlds[0].knobs, worlds::fireflies::kPreset[worlds::fireflies::kFlams].knobs, sizeof(g.worlds[0].knobs));
+    g.worlds[1].type = worlds::sandpile::kDesc.id;
+    memcpy(g.worlds[1].knobs, worlds::sandpile::kPreset[worlds::sandpile::kScree].knobs, sizeof(g.worlds[1].knobs));
+    g.worlds[1].hear = 0;
+    for (int l = 0; l < 8; ++l) {
+        g.lanes[l].source = app::SRC_WORLD;
+        g.lanes[l].world = (uint8_t)(l / 4);
+        g.lanes[l].channel = (uint8_t)(l % 4);
+        g.lanes[l].combine = (uint8_t)(l % 4);   // every COMBINE
+    }
+    worldSeq = &s;
+    worldSeq->setSampleRate(kRate);
+    seqTransport.playing = 0;
+    worldSeq->process(kBlock, 0);
+    seqTransport.playing = 1;
+    seqTransport.playGen = seqTransport.playGen + 1;
+}
+constexpr int kWorldRuns = 8192;   // ~3 bars at DEMO's tempo: Sandpile (SCREE) releases every 2 bars
 // The same scene through the whole instrument (P11 #235): stress.step is the run's worst block, the step where ten notes start (their
 // sampler hits, their locked patches, the voices, the effects). The main loop's prebuild (the next step's locked patches) runs before every
 // block, as the board's main loop runs between blocks; its own cost lands in a quiet block, not the step's.
@@ -312,15 +366,8 @@ const Kernel kKernels[] = {
     {"resolver.note", resolverPrepare, resolverNote},
     {"engine.drum.snare", [] { drumPrepare("SNARE"); }, drumRun},
     {"engine.drum.kick", [] { drumPrepare("KICK"); }, drumRun},
-    {"colour.busy",
-     [] {
-         int16_t v[engines::colour::kParams];
-         for (int i = 0; i < engines::colour::kParams; ++i) v[i] = engines::colour::kParamDefs[i].def;
-         v[engines::colour::FILTER] = -300; v[engines::colour::RESO] = 500; v[engines::colour::ENV] = 600; v[engines::colour::DRIVE] = 400;
-         engines::colour::compile(v, kRate, colourPatch);
-         engines::colour::reset(colourState);
-     },
-     [] { engines::colour::process(colourState, colourPatch, kRate, inL, nullptr, outL, outR, kBlock); }},
+    {"colour.busy", [] { colourBusy(0); }, [] { engines::colour::process(colourState, colourPatch, kRate, inL, nullptr, outL, outR, kBlock); }},
+    {"colour.drift", [] { colourBusy(1000); }, colourDrift},
     {"world.fireflies", [] { worldPrepare(&worlds::fireflies::kDesc, worlds::fireflies::kPreset[worlds::fireflies::kFlams].knobs); },
      [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
     {"world.transport", [] { static const uint8_t knobs[4] = {64, 0, 0, 0}; worldPrepare(&worlds::transport::kDesc, knobs); },
@@ -332,6 +379,8 @@ const Kernel kKernels[] = {
     {"seq.block", seqPrepare, [] { seq->process(kBlock, 0); }, kSeqRuns},
     {"seq.step", seqPrepare, [] { seq->process(kBlock, 0); }, kSeqRuns, true},
     {"seq.step.fill", seqFillPrepare, [] { seq->process(kBlock, 0); }, kSeqFillRuns, true},
+    {"seq.worlds", worldsPrepare, [] { worldSeq->process(kBlock, 0); }, kWorldRuns},
+    {"seq.worlds.worst", worldsPrepare, [] { worldSeq->process(kBlock, 0); }, kWorldRuns, true},
     {"stress.step", [] { if (!stress) stress = stressInstrument(stressTp); }, stressBlock, kStressRuns, true},
     {"stress.step.late", [] { if (!late) late = stressInstrument(lateTp); }, stressLateBlock, kStressRuns, true},
     {"engine.metal", [] { lane.prepare(engines::metal::kDesc, engines::metal::findPreset("CYMBAL")->v); }, [] { lane.block(); }},

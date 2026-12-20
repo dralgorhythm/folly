@@ -153,11 +153,11 @@ Scene sampler() {
 // The default project (drums and part A) with one effect engaged. Its effects rows go by sound (lane = sound): today's part A is lanes 1-3,
 // its drums lanes 8-10.
 constexpr int kPartA[] = {0, 1, 2}, kDrums[] = {7, 8, 9};
-Scene effect(const char* name, std::function<void(FxSettings&)> set) {
+Scene effect(const char* name, std::function<void(Project&)> set) {
     return {std::string("fx-") + name, [set](Render& o) {
                 static Project pj;
                 makeDefaultProject(pj);
-                set(pj.fx);
+                set(pj);
                 playProject(pj, 3.0, o);
             }};
 }
@@ -208,7 +208,7 @@ Scene presetLibrary() {
                     s.colour[engines::colour::LEVEL] = 0;
                     s.voices = 2;   // what a preset with no voices of its own keeps (the factory's three): the old model's part A had two
                     if (!presetLoad(id)) { printf("FAIL presets-library: preset %d does not load\n", id); return; }
-                    applyPresetFx(pj.fx, 0, id);
+                    applyPresetFx(pj, 0, id);
                     applyPresetIndex(audio::sounds::pagesOf(s), id);
                     if (presetVoices(id) > 0) {
                         s.voices = (uint8_t)presetVoices(id);
@@ -268,11 +268,11 @@ std::vector<Scene> scenes() {
     }
     s.push_back(exactScene());
     s.push_back(sampler());
-    s.push_back(effect("delay", [](FxSettings& f) { for (int i : kPartA) f.send[i][0] = 90; for (int i : kDrums) f.send[i][0] = 70; }));
-    s.push_back(effect("reverb", [](FxSettings& f) { for (int i : kPartA) f.send[i][1] = 100; for (int i : kDrums) f.send[i][1] = 80; }));
-    s.push_back(effect("chorus", [](FxSettings& f) { for (int i : kPartA) f.send[i][2] = 110; }));
-    s.push_back(effect("comp", [](FxSettings& f) { f.comp[0] = 1; f.comp[1] = 50; f.comp[2] = 6; }));
-    s.push_back(effect("amp", [](FxSettings& f) { f.amp[0][0] = 2; f.amp[0][1] = 100; f.amp[7][0] = 4; f.amp[7][1] = 70; }));   // (two amp slots: the first lane of each)
+    s.push_back(effect("delay", [](Project& p) { for (int i : kPartA) setSend(p, i, 0, 90); for (int i : kDrums) setSend(p, i, 0, 70); }));
+    s.push_back(effect("reverb", [](Project& p) { for (int i : kPartA) setSend(p, i, 1, 100); for (int i : kDrums) setSend(p, i, 1, 80); }));
+    s.push_back(effect("chorus", [](Project& p) { for (int i : kPartA) setSend(p, i, 2, 110); }));
+    s.push_back(effect("comp", [](Project& p) { p.fx.comp[0] = 1; p.fx.comp[1] = 50; p.fx.comp[2] = 6; }));
+    s.push_back(effect("amp", [](Project& p) { p.fx.amp[0][0] = 2; p.fx.amp[0][1] = 100; p.fx.amp[7][0] = 4; p.fx.amp[7][1] = 70; }));   // (two amp slots: the first lane of each)
     for (int id : {10, 22, 34, 52, 62, 77, 91, 119}) s.push_back(leanPreset(id));
     s.push_back(presetLibrary());
     for (const auto& p : render_ref::patches()) s.push_back(cathode(p));
