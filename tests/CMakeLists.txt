@@ -178,6 +178,13 @@ target_compile_definitions(param_ids_test PRIVATE DBOY_PARAM_IDS="${CMAKE_CURREN
 target_compile_options(param_ids_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME param_ids COMMAND param_ids_test)
 
+# The role table (firmware/src/app/Roles.h, design 16.2, C04): header only, held to tests/core/ids/roles.ids.
+add_executable(roles_test app/test_roles.cpp)
+target_include_directories(roles_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/core)
+target_compile_definitions(roles_test PRIVATE DBOY_ROLE_IDS="${CMAKE_CURRENT_SOURCE_DIR}/core/ids/roles.ids")
+target_compile_options(roles_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME roles COMMAND roles_test)
+
 # The SD card's slot cache (firmware/src/app/CardSlots.h), split out of app::Ui: header only, a host unit test against a fake Services.
 add_executable(card_slots_test app/test_card_slots.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp
     ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp)
@@ -203,6 +210,7 @@ set(_v10_file_srcs ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/Model
 add_executable(project_file_v10_test storage/test_project_file_v10.cpp ${_v10_file_srcs})
 target_include_directories(project_file_v10_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(project_file_v10_test PRIVATE fw_dsp_config)
+target_compile_definitions(project_file_v10_test PRIVATE DBOY_STORAGE_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/storage/fixtures")
 target_compile_options(project_file_v10_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME project_file_v10 COMMAND project_file_v10_test)
 add_executable(fuzz_project fuzz/fuzz_project.cpp ${_v10_file_srcs})

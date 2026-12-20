@@ -15,9 +15,14 @@ enum Channel : uint8_t { kGrain, kSlip, kSlide, kSlump, kChannels };   // trickl
 constexpr int kSide = 8;                    // the largest pile is kSide x kSide (SIZE 4..8)
 constexpr int kCells = kSide * kSide;
 constexpr int kMaxHits = 16;                // a release sounds at most this many hits (waves group to fit)
+constexpr int kCellMax = 15;                // a cell is a nibble: a grain on a full cell rolls off
+constexpr int kPlanWaves = 4;               // waves a tick the release's plan counts ahead (its per-tick cost bound)
+
+enum PlanStage : uint8_t { kPlanNone, kPlanCount, kPlanBusiest, kPlanReady };
 
 struct State {
-    uint8_t  cell[kCells];   // grains per cell, row-major; only the SIZE x SIZE corner is live
+    uint32_t row[kSide];     // grains per cell, a nibble each (cell x of row r is bits 4x..4x+3); only the SIZE x SIZE corner is live
+    uint32_t copy[kSide];    // the dammed pile being counted ahead, a few waves a tick, for the release's plan
     uint32_t steps;          // steps since reset: the pour's clock (restored by CYCLE with the rest)
     uint16_t acc;            // grains owed, Q8
     uint16_t grains;         // grains on the live square
@@ -35,8 +40,17 @@ struct State {
     uint8_t  lastDrop;       // cell of the last grain, for the face
     uint8_t  dust;           // ticks since the last wave toppled (saturates), for the face
     uint8_t  load;           // grains fallen since the dam last opened (saturates), for TENSION
+    uint16_t planWaves;      // the plan: waves counted on the copy so far
+    uint16_t planTotal;      // cells they toppled (saturates)
+    uint8_t  planStage;      // PlanStage
+    uint8_t  planPeak;       // the busiest wave, then (grouped releases) the busiest group (saturates)
+    uint8_t  planSum;        // busiest pass: cells in the group so far (saturates)
+    uint8_t  planIn;         // busiest pass: waves in the group so far
 };
 static_assert(sizeof(State) <= cap::kWorldBytes, "Sandpile state over the world cap");
+
+inline int cellAt(const State& s, int r, int x) { return (int)(s.row[r] >> (4 * x) & 15); }
+inline void setCell(State& s, int r, int x, int v) { s.row[r] = (s.row[r] & ~(15u << (4 * x))) | (uint32_t)(v & 15) << (4 * x); }
 
 extern const WorldDesc kDesc;
 
