@@ -142,6 +142,7 @@ ring (`fx/FxPlate.h`, Mutable fx_engine style). Reverb alone (`FX_COST_SENDS=2`,
 | HALL model (default) | 657 | 852 | QEMU M7 count | DIFFUSE (the network's diffusers) |
 | PLATE model | 389 | 584 | QEMU M7 count | DIFFUSION (the input allpasses) |
 | ROOM model | 439 | 634 | QEMU M7 count | EARLY (early reflections' level) |
+| SPRING model (P18) | 420 | 616 | QEMU M7 count | TENSION (the stretched allpasses' coefficient: how long the falling chirp is) |
 
 Compressor (P14, #239): COMP ACTIVE at its defaults on the stress scene (`FX_COST_SENDS=0 FX_COST_COMP=1`; the mix stage, 195, subtracted).
 The gain computer runs every 8 samples (FIREFORK B15: detector and sidechain filter still per sample, a^8 for the ballistics, the gain a

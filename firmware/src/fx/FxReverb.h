@@ -4,6 +4,7 @@
 #include <nemesis/dsp/ReverbCore.h>
 
 #include "fx/FxPlate.h"
+#include "fx/FxSpring.h"
 #include "fx/FxUtil.h"
 
 // The reverb: upstream's 8-line Hall network (ReverbCore, Hadamard mixing, four diffusers, per-line damping and a slow modulation), run
@@ -19,6 +20,7 @@ inline constexpr ModelDef kReverbModels[] = {
     {"HALL", "DIFFUSE", 0.6f},     // 0: the 8-line network (CHARACTER: its diffusers, 0.4..0.9; untouched until turned, so the default is today's)
     {"PLATE", "DIFFUSION", 0.7f},  // 1: Dattorro's plate on one full-rate ring (CHARACTER: the input allpasses)
     {"ROOM", "EARLY", 0.5f},       // 2: the same figure at a third of the size, plus early reflections (CHARACTER: their level)
+    {"SPRING", "TENSION", 0.5f},   // 3: two springs, each a delay loop through a chain of dispersing allpasses (CHARACTER: how tight the chirp is)
 };
 inline constexpr int kReverbModelCount = (int)(sizeof(kReverbModels) / sizeof(kReverbModels[0]));
 
@@ -29,7 +31,7 @@ class FxReverb {
     float process(const float* inL, const float* inR, float* outL, float* outR, int n);
     void reset();
     void wake();   // idle for a while: any pending size change lands now, not as a dip
-    enum Model { HALL = 0, PLATE = 1, ROOM = 2 };   // = the rows of kReverbModels
+    enum Model { HALL = 0, PLATE = 1, ROOM = 2, SPRING = 3 };   // = the rows of kReverbModels
     // control rate. A model change is setup, not performance (design T28): the return fades out, the new model's memory is silenced a slice
     // per block (no old tail is ever heard through it), and the return fades back in. The character goes to the new model's default.
     void setModel(int model);
@@ -39,18 +41,24 @@ class FxReverb {
     // cycle difference against 0 is what the cache misses cost. Set between runs (the lines jump, no dip). 0 = normal, bit for bit.
     void setProbe(int probe);
     static constexpr int kClearSlice = 4096;   // samples of a model's memory silenced per block while models change (16 KB: about 23 ms for the Hall)
-    // test probe (fx_switch): the most PLATE/ROOM ring samples one clear call wrote since the last reset (never more than kClearSlice)
-    int clearWritePeak() const { return plate_.writePeak(); }
-    void resetClearWritePeak() { plate_.resetWritePeak(); }
+    // test probe (fx_switch): the most PLATE/ROOM/SPRING line samples one clear call wrote since the last reset (never more than kClearSlice)
+    int clearWritePeak() const { return plate_.writePeak() > spring_.writePeak() ? plate_.writePeak() : spring_.writePeak(); }
+    void resetClearWritePeak() {
+        plate_.resetWritePeak();
+        spring_.resetWritePeak();
+    }
 
    private:
     static constexpr float kHallDiffusion = 0.7f;   // the Hall's diffusers as it has always booted
     // CHARACTER at its default gives the boot value exactly (0.4f + 0.5f * 0.6f is not 0.7f in float), so HALL after a round trip is HALL
     float hallDiffusion() const { return character_ == kReverbModels[HALL].characterDef ? kHallDiffusion : 0.4f + 0.5f * character_; }
     void applyLines();
-    float lean(const float* inL, const float* inR, float* outL, float* outR, int n, bool steady);   // PLATE and ROOM
+    bool live(int m) const;   // running, or the one a change is heading to: the only models set at control rate
+    void voice(int m);        // the shared knobs into model m's engine
+    float lean(const float* inL, const float* inR, float* outL, float* outR, int n, bool steady);   // PLATE, ROOM and SPRING
     nemesis::dsp::ReverbCore core_;
     FxPlate plate_;
+    FxSpring spring_;
     int model_ = HALL, pending_ = HALL;
     bool clearing_ = false;   // the new model's memory is being silenced, a slice per block
     float character_ = 0.6f;
@@ -66,9 +74,9 @@ class FxReverb {
 #endif
 };
 
-static_assert(kReverbModelCount == FxReverb::ROOM + 1, "FxReverb::Model and kReverbModels must list the same models");
+static_assert(kReverbModelCount == FxReverb::SPRING + 1, "FxReverb::Model and kReverbModels must list the same models");
 static_assert(detail::sameName(kReverbModels[FxReverb::HALL].name, "HALL") && detail::sameName(kReverbModels[FxReverb::PLATE].name, "PLATE") &&
-                  detail::sameName(kReverbModels[FxReverb::ROOM].name, "ROOM"),
+                  detail::sameName(kReverbModels[FxReverb::ROOM].name, "ROOM") && detail::sameName(kReverbModels[FxReverb::SPRING].name, "SPRING"),
               "each FxReverb::Model names its own kReverbModels row");
 
 }  // namespace fx

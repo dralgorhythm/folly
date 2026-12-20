@@ -3,6 +3,7 @@
 namespace fx {
 
 static const float kLineMs[8] = {24.7f, 31.3f, 39.1f, 46.9f, 56.3f, 65.5f, 74.9f, 89.1f};   // upstream's Hall voicing
+static constexpr int kHallLines = (int)(sizeof(kLineMs) / sizeof(kLineMs[0]));
 static const float kDiffMs[4] = {4.8f, 7.3f, 10.0f, 12.7f};
 static const float kSizeMin = 0.7f, kSizeMax = 1.5f;
 static const float kDuckMs = 30.0f;   // the dip around a size change: ~43 dB down at the bottom (3 ms time constant)
@@ -33,36 +34,54 @@ void FxReverb::prepare(float sr) {
     width_.setTime(20.0f, sr);
     width_.snap(1.0f);
     plate_.prepare(sr);
+    spring_.prepare(sr);
     appliedSize_ = -1.0f;
     applyLines();
     core_.reset();
 }
 
+// A model that is not sounding costs nothing, at control rate too: only the running model and the one a change is heading to are set. The
+// incoming model is set in full when its memory has been cleared (process), so nothing it missed while idle is lost.
+bool FxReverb::live(int m) const { return m == model_ || m == pending_; }
+
 void FxReverb::applyLines() {
-    const float s = (kSizeMin + (kSizeMax - kSizeMin) * size_) * (probe_ ? kProbeShort : 1.0f);
-    for (int i = 0; i < 8; ++i) core_.setLineDelayMs(i, kLineMs[i] * s);
-    plate_.applySize();
+    if (live(HALL)) {
+        const float s = (kSizeMin + (kSizeMax - kSizeMin) * size_) * (probe_ ? kProbeShort : 1.0f);
+        for (int i = 0; i < kHallLines; ++i) core_.setLineDelayMs(i, kLineMs[i] * s);
+    }
+    if (live(PLATE) || live(ROOM)) plate_.applySize();
+    if (live(SPRING)) spring_.applySize();
     appliedSize_ = size_;
+}
+
+void FxReverb::voice(int m) {
+    if (m == HALL) {
+        core_.setRt60Seconds(decay_);
+        core_.setDampingHz(damp_);
+        core_.setPreDelayMs(pre_);
+#if FX_HALF_RATE
+        core_.setModDepthSamples(mod_ * 3.0f);   // (samples of the half-rate lines)
+#else
+        core_.setModDepthSamples(mod_ * 6.0f);
+#endif
+        core_.setInputHpHz(lowCut_);
+    } else if (m == SPRING) {
+        spring_.set(size_, decay_, damp_, pre_, mod_, lowCut_, character_);
+    } else {
+        plate_.set(size_, decay_, damp_, pre_, mod_, lowCut_, character_);
+    }
 }
 
 void FxReverb::set(float size01, float decaySec, float dampHz, float preMs, float width01, float mod01, float lowCutHz, float returnLin) {
     size_ = size01;
     decay_ = decaySec;
     width_.set(width01);
-    core_.setRt60Seconds(decaySec);
-    core_.setDampingHz(dampHz);
-    core_.setPreDelayMs(preMs);
-    #if FX_HALF_RATE
-    core_.setModDepthSamples(mod01 * 3.0f);   // (samples of the half-rate lines)
-#else
-    core_.setModDepthSamples(mod01 * 6.0f);
-#endif
-    core_.setInputHpHz(lowCutHz);
     damp_ = dampHz;
     pre_ = preMs;
     mod_ = mod01;
     lowCut_ = lowCutHz;
-    plate_.set(size01, decaySec, dampHz, preMs, mod01, lowCutHz, character_);
+    voice(model_);
+    if (pending_ != model_) voice(pending_);
     ret_.set(returnLin);
     if (fabsf(size_ - appliedSize_) > 0.004f && duck_ == 0) duck_ = (int)(kDuckMs * 0.001f * sr_);   // dip, then move the lines at the bottom
 }
@@ -81,6 +100,7 @@ void FxReverb::setModel(int model) {
 void FxReverb::setCharacter(float c01) {
     character_ = c01 < 0.0f ? 0.0f : c01 > 1.0f ? 1.0f : c01;
     if (model_ == HALL && pending_ == HALL) core_.setDiffusion(hallDiffusion());
+    else if (pending_ == SPRING) spring_.set(size_, decay_, damp_, pre_, mod_, lowCut_, character_);
     else plate_.set(size_, decay_, damp_, pre_, mod_, lowCut_, character_);
 }
 
@@ -105,17 +125,15 @@ float FxReverb::process(const float* inL, const float* inR, float* outL, float* 
         clearing_ = true;
     }
     if (clearing_) {
-        const bool done = model_ == HALL ? core_.resetSome(kClearSlice) : plate_.clearSome(kClearSlice);
+        const bool done = model_ == HALL ? core_.resetSome(kClearSlice) : model_ == SPRING ? spring_.clearSome(kClearSlice) : plate_.clearSome(kClearSlice);
         for (int i = 0; i < n; ++i) outL[i] = outR[i] = 0.0f;
         if (done) {
             clearing_ = false;
-            if (model_ == HALL) {
-                core_.setDiffusion(hallDiffusion());
-            } else {
-                plate_.setLayout(model_ == ROOM ? FxPlate::ROOM : FxPlate::PLATE);
-                plate_.set(size_, decay_, damp_, pre_, mod_, lowCut_, character_);
-                plate_.applySize();   // the ring is already silent and clearSome's last call reset the state: nothing more to write here
-            }
+            // the incoming model, set in full (it was not set while idle); its memory is silent and its state reset by the last clear
+            if (model_ == HALL) core_.setDiffusion(hallDiffusion());
+            if (model_ == PLATE || model_ == ROOM) plate_.setLayout(model_ == ROOM ? FxPlate::ROOM : FxPlate::PLATE);
+            voice(model_);
+            applyLines();
         }
         return 0.0f;
     }
@@ -172,7 +190,8 @@ float FxReverb::lean(const float* inL, const float* inR, float* outL, float* out
     for (int o = 0; o < n; o += kBlock) {
         const int m = n - o < kBlock ? n - o : kBlock;
         for (int i = 0; i < m; ++i) mono[i] = 0.5f * (inL[o + i] + inR[o + i]);
-        plate_.process(mono, wl, wr, m);
+        if (model_ == SPRING) spring_.process(mono, wl, wr, m);
+        else plate_.process(mono, wl, wr, m);
         for (int i = 0; i < m; ++i) {
             float g, wd;
             if (steady) {
