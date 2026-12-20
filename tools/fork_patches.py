@@ -482,6 +482,26 @@ def apply(P):
          "    }\n\n"
          "    //--------------------------------------------------------------------------\n    // Control rate\n")])
 
+    # B16 (found by the K3 first-block scan): every GampEffect setter ends in refresh(), which re-resolves the whole voicing (tens of filter
+    # corners, the tone network). FxAmp pushes all eight rows on its first block and on each model change: eight refreshes, about 3.5x a
+    # steady block on M7. setVoicing assigns the eight rows and refreshes once. The single setters are untouched.
+    P.edit(f"{INC}/GampEffect.h", "B16 GampEffect setVoicing", [(
+        "        void setMono (bool on) noexcept { mono_ = on; }\n",
+        "        void setMono (bool on) noexcept { mono_ = on; }\n"
+        "        // FIREFORK B16: the eight voicing rows at once, one refresh (each single setter refreshes)\n"
+        "        void setVoicing (int model, float gainDb, float bassPct, float midPct, float treblePct, float presencePct, int cab, float levelDb) noexcept\n"
+        "        {\n"
+        "            model_ = static_cast<Model> (model < 0 ? 0 : (model >= kNumModels ? kNumModels - 1 : model));\n"
+        "            gainDb_ = static_cast<Real> (gainDb);\n"
+        "            bassPercent_ = static_cast<Real> (bassPct);\n"
+        "            midPercent_ = static_cast<Real> (midPct);\n"
+        "            treblePercent_ = static_cast<Real> (treblePct);\n"
+        "            presencePercent_ = static_cast<Real> (presencePct);\n"
+        "            cab_ = static_cast<Cabinet> (cab < 0 ? 0 : (cab >= kNumCabs ? kNumCabs - 1 : cab));\n"
+        "            levelDb_ = static_cast<Real> (levelDb);\n"
+        "            refresh();\n"
+        "        }\n")])
+
     # W1 (wavetables on the device): the mip pyramid stores every band-limited level at full length (11 x 2048 floats per frame: 2.9 MB for a
     # 32-frame table). A level that keeps harmonics 1..top needs only 2 x top samples, 4 x top for clean linear interpolation: with
     # `decimate` the pyramid stores level j at max(L >> (j - 2), 128) samples (levels 0-2 at L): 8,576 samples a frame instead of 22,528, so a

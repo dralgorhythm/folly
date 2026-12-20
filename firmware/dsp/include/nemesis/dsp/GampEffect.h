@@ -479,6 +479,19 @@ namespace nemesis::dsp
         void setMixPercent (float percent) noexcept;
         // FIREFORK F1: process only the left channel and copy it to the right (the caller feeds the mono sum): half the cost
         void setMono (bool on) noexcept { mono_ = on; }
+        // FIREFORK B16: the eight voicing rows at once, one refresh (each single setter refreshes)
+        void setVoicing (int model, float gainDb, float bassPct, float midPct, float treblePct, float presencePct, int cab, float levelDb) noexcept
+        {
+            model_ = static_cast<Model> (model < 0 ? 0 : (model >= kNumModels ? kNumModels - 1 : model));
+            gainDb_ = static_cast<Real> (gainDb);
+            bassPercent_ = static_cast<Real> (bassPct);
+            midPercent_ = static_cast<Real> (midPct);
+            treblePercent_ = static_cast<Real> (treblePct);
+            presencePercent_ = static_cast<Real> (presencePct);
+            cab_ = static_cast<Cabinet> (cab < 0 ? 0 : (cab >= kNumCabs ? kNumCabs - 1 : cab));
+            levelDb_ = static_cast<Real> (levelDb);
+            refresh();
+        }
         // [D-M-0304] THE A/B SEAM — render/test only, no host param. `false` forces that colour's
         // per-model amount to 0, i.e. the power amp as it was before D-M-0304, bit for bit.
         // Both default ON: the shipped models carry their `kVoicing` amounts.

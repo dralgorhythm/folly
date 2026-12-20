@@ -1064,7 +1064,9 @@ void Ui::tick() {
         say("END OF SONG");
     }
     if (previewPending_ >= 0 && (int32_t)(now - previewAt_) >= 0) {
-        if (!isSamplerPart(curSound())) preview_.previewPreset(curSound(), previewPending_);
+        // (the preview plays CATHODE patches only: another engine's preset, or a lane of another engine, is heard when it is loaded)
+        if (presetEngine(previewPending_) == core::unit::Cathode && pj_.sounds[curSound()].engine == core::unit::Cathode)
+            preview_.previewPreset(curSound(), previewPending_);
         previewPending_ = -1;
     }
     if (const char* why = browser_.pump(now)) say(why);

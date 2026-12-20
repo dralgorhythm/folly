@@ -1,6 +1,7 @@
 #ifndef __APP_MODES_SAVEMODE_H
 #define __APP_MODES_SAVEMODE_H
 
+#include "app/Roles.h"
 #include "app/modes/ModeController.h"
 #include "app/PresetFile.h"
 
@@ -26,7 +27,7 @@ class SaveMode final : public ModeController {
     void touch() { touched_ = true; }              // a knob turned
     const char* name() const { return name_; }     // 20 characters, padded with spaces
     int cursor() const { return cur_; }
-    int category() const { return cat_; }
+    int category() const { return (int)soundRoleAt(cat_); }   // the ROLE it is saved with (app::Role)
     int source() const { return src_; }
     bool replaces() const { return over_ && canReplace(); }
     int targetId() const { return replaces() ? src_ : presetNextId(); }   // -1: no room or no card
@@ -40,7 +41,7 @@ class SaveMode final : public ModeController {
 
     Panel& p_;
     char name_[kPresetNameMax + 1] = {};
-    int cur_ = 0, cat_ = 1, src_ = -1;
+    int cur_ = 0, cat_ = 0, src_ = -1;   // cat_: ROLE, an index into the sound roles (soundRoleAt)
     bool over_ = false, edited_ = false, touched_ = false;
     uint32_t armUntil_ = 0, openedAt_ = 0;         // a replace asks for OK twice, within a few seconds
 };
