@@ -112,7 +112,8 @@ green **with no change to the references**.
 5. If the issue names a reviewer, get that review; otherwise green CI is the review.
 6. Merge with `tools/merge_pr.py N` only, as soon as the PR's own checks are green. Don't rebase
    or rerun because `main` moved: only a conflict needs a merge of `main`. It refuses while `main`
-   is red (a fix merges with `--fix`). If your PR is reverted on `main` (a bot comment says so),
+   is red: one owner (the integrator, unless the "main is red" issue names another) lands the fix
+   in one PR with `--fix`; don't copy the fix into your own PR, just retry once main is green. If your PR is reverted on `main` (a bot comment says so),
    fix it and open a new PR. One commit per PR on `main`. Never push to `main` directly.
 
 ## Feedback loop

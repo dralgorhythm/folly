@@ -244,7 +244,7 @@ int main() {
 
         // a frame given up half way (a new start() over it): the next is sent whole
         Rig r2;
-        r2.key(Key::StepK);
+        r2.stepNext();
         gfx::Canvas cv2(gArena, sizeof(gArena));
         drawScene(cv2, "step", r2);
         p.lcd.start(cv2);

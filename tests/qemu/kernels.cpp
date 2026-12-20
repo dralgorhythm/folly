@@ -12,6 +12,8 @@
 #include "app/Model.h"
 #include "app/Sequencer.h"
 #include "app/Transport.h"
+#include "app/SampleLib.h"
+#include "audio/Instrument.h"
 #include "audio/Resolver.h"
 #include "engines/Cathode.h"
 #include "engines/Colour.h"
@@ -242,6 +244,37 @@ void seqPrepare() {
 }
 constexpr int kSeqRuns = 1024;   // blocks counted: six steps at 140 BPM
 
+// The same scene through the whole instrument (P11 #235): stress.step is the run's worst block, the step where ten notes start (their
+// sampler hits, their locked patches, the voices, the effects). The main loop's prebuild (the next step's locked patches) runs before every
+// block, as the board's main loop runs between blocks; its own cost lands in a quiet block, not the step's.
+app::Transport stressTp, lateTp;
+audio::Instrument* stress = nullptr;
+audio::Instrument* late = nullptr;
+audio::Instrument* stressInstrument(app::Transport& tp) {   // the scene from the top on its own instrument
+    static app::SampleLib lib;
+    static app::Project pj __attribute__((section(".sdram")));
+    static int16_t store[app::kFactoryFrames] __attribute__((section(".sdram")));
+    static bool built = false;
+    if (!built) { app::buildFactorySamples(lib, store, app::kFactoryFrames); app::makeStressProject(pj); built = true; }
+    auto* inst = new audio::Instrument;
+    inst->init(44100.0, pj, tp, lib);   // (the board's rate)
+    tp.playing = 1;
+    tp.playGen = 1;
+    return inst;
+}
+void stressBlock() {
+    stress->prebuild();
+    stress->beginBlock();
+    stress->render(outL, outR, kBlock);
+}
+// stress.step.late: the same with no prebuild, every locked patch built in the interrupt: the bound when the main loop is late (a redraw is
+// 52-80 ms, a 16th at 174 BPM 86 ms), so the one the governor must assume
+void stressLateBlock() {
+    late->beginBlock();
+    late->render(outL, outR, kBlock);
+}
+constexpr int kStressRuns = 600;   // four steps at 140 BPM, two of them locked
+
 struct Kernel {
     const char* name;
     void (*prepare)();
@@ -287,6 +320,8 @@ const Kernel kKernels[] = {
     {"world.sandpile.release", sandpilePrepare, sandpileRelease},
     {"seq.block", seqPrepare, [] { seq->process(kBlock, 0); }, kSeqRuns},
     {"seq.step", seqPrepare, [] { seq->process(kBlock, 0); }, kSeqRuns, true},
+    {"stress.step", [] { if (!stress) stress = stressInstrument(stressTp); }, stressBlock, kStressRuns, true},
+    {"stress.step.late", [] { if (!late) late = stressInstrument(lateTp); }, stressLateBlock, kStressRuns, true},
     {"engine.metal", [] { lane.prepare(engines::metal::kDesc, engines::metal::findPreset("CYMBAL")->v); }, [] { lane.block(); }},
     {"engine.fm", [] { lane.prepare(engines::fm::kDesc, engines::fm::findPreset("BELL")->v); }, [] { lane.block(); }},
     {"engine.fm.chord", [] { lane.prepare(engines::fm::kDesc, engines::fm::findPreset("CHORD")->v); }, [] { lane.block(); }},

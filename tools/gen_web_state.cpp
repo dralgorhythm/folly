@@ -14,8 +14,8 @@ int main() {
     // the names learn.js uses for the modes and pages, each tied to the firmware's own value (a mode or page added there must be named here)
     static const struct { const char* name; Mode m; } kModes[] = {
         {"Play", Mode::Play}, {"Step", Mode::Step}, {"Sound", Mode::Sound}, {"Mixer", Mode::Mixer}, {"Browse", Mode::Browse},
-        {"Project", Mode::ProjectM}, {"Song", Mode::Song}, {"Fx", Mode::Fx}, {"Save", Mode::Save}, {"Record", Mode::Record}};
-    static_assert(sizeof(kModes) / sizeof(kModes[0]) == (size_t)Mode::Record + 1, "every Mode has a name for the page");
+        {"Project", Mode::ProjectM}, {"Song", Mode::Song}, {"Fx", Mode::Fx}, {"Save", Mode::Save}, {"Record", Mode::Record}, {"Info", Mode::Info}};
+    static_assert(sizeof(kModes) / sizeof(kModes[0]) == (size_t)Mode::Info + 1, "every Mode has a name for the page");
     static const struct { const char* name; int pg; } kPages[] = {
         {"OSC1", PG_OSC1}, {"OSC2", PG_OSC2}, {"SUB", PG_SUB}, {"FLT1", PG_FLT1}, {"FLT2", PG_FLT2}, {"GRIT", PG_GRIT}, {"AMP", PG_AMP},
         {"MOD", PG_MOD}, {"GLOB", PG_GLOB}, {"SMP", PG_SMP}, {"SFLT", PG_SFLT}, {"SAMP", PG_SAMP}, {"SLC", PG_SLC}, {"LOOP", PG_LOOP}};

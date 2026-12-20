@@ -59,7 +59,7 @@ void Ui::settle() {
 ModeController& Ui::controller() {
     switch (ps.mode) {
         case Mode::Play: return playMode_;
-        case Mode::ProjectM: return projectMode_;
+        case Mode::ProjectM: case Mode::Info: return projectMode_;
         case Mode::Step: return stepMode_;
         case Mode::Sound: return soundMode_;
         case Mode::Mixer: return mixerMode_;
@@ -327,20 +327,83 @@ void Ui::fixPage() {
     if (ps.cursor > l.len - 1) ps.cursor = l.len - 1;
 }
 
-void Ui::ensurePage() {
-    if (ps.mode != Mode::Sound || pageExists(ps.page)) return;
-    if (isSamplerPart(curSound())) {
-        switch (ps.page) {
-            case PG_OSC1: case PG_OSC2: case PG_SUB: ps.page = PG_SMP; break;
-            case PG_FLT1: case PG_FLT2: ps.page = PG_SFLT; break;
-            default: ps.page = PG_SAMP; break;
+void Ui::ensurePage() {   // a sound page the lane's engine has not got: the same place's first face
+    if (ps.mode != Mode::Sound) return;
+    const bool smp = isSamplerPart(curSound());
+    if (placeOfSoundPage(ps.page, smp) != Place::Count) return;
+    Place p = placeOfSoundPage(ps.page, !smp);
+    if (p == Place::Count) p = Place::Excite;
+    ps.page = faceOf(p, smp, 0).page;
+}
+
+Place Ui::place() const {
+    switch (ps.mode) {
+        case Mode::Play: return Place::Home;
+        case Mode::Step: return Place::Step;
+        case Mode::Sound: {
+            const Place p = placeOfSoundPage(ps.page, isSamplerPart(curSound()));
+            return p == Place::Count ? Place::Excite : p;
         }
-    } else {
-        switch (ps.page) {
-            case PG_SMP: ps.page = PG_OSC1; break;
-            case PG_SFLT: ps.page = PG_FLT1; break;
-            default: ps.page = PG_AMP; break;
-        }
+        case Mode::Fx: return Place::Fx;
+        case Mode::Mixer: return Place::Mix;
+        case Mode::Browse: return Place::File;
+        case Mode::ProjectM: return Place::Memory;
+        case Mode::Info: return Place::Info;
+        case Mode::Record: return Place::Rec;
+        default: return Place::Count;   // SAVE: no key opens it
+    }
+}
+
+int Ui::face() const {
+    const Place p = place();
+    if (p == Place::Step) return stepMode_.sub() == 0 ? 0 : stepMode_.sub() == 2 ? 1 : 2;
+    if (p == Place::Excite || p == Place::Body || p == Place::Colour) {
+        const bool smp = isSamplerPart(curSound());
+        for (int i = 0, n = facesOf(p, smp); i < n; ++i)
+            if (faceOf(p, smp, i).page == ps.page) return i;
+    }
+    return 0;
+}
+
+int Ui::faces() const {
+    const Place p = place();
+    return p == Place::Count ? 1 : facesOf(p, isSamplerPart(curSound()));
+}
+
+// The arrows move the faces of the page on screen (design 11.2). False: it has one face, and the arrows are the lanes there.
+bool Ui::stepFace(int dir) {
+    const int n = faces();
+    if (n < 2) return false;
+    const int f = (face() + dir + n) % n;
+    const Place p = place();
+    soundMode_.endEdit();
+    if (p == Place::Step) stepMode_.setFace(f);
+    else setMode(Mode::Sound, faceOf(p, isSamplerPart(curSound()), f).page);
+    say(faceOf(p, isSamplerPart(curSound()), f).name);
+    return true;
+}
+
+// A key of the panel map: its page, or home when it is the page on screen (back to the page that holds an open step lock).
+void Ui::openPlace(const ViewRow& v) {
+    if (!v.built) {
+        Text t;
+        t.add("NO ").add(v.name).add(" YET");
+        say(t.c_str());
+        return;
+    }
+    soundMode_.endEdit();
+    if (place() == v.place) {
+        if (ps.lockOn && v.place != Place::Step) goBack();
+        else setMode(Mode::Play);
+        return;
+    }
+    switch (v.place) {
+        case Place::Excite: case Place::Body: case Place::Colour:
+            setMode(Mode::Sound, faceOf(v.place, isSamplerPart(curSound()), 0).page);
+            break;
+        case Place::Fx: setMode(Mode::Fx); fxMode_.entered(); break;
+        case Place::File: browseMode_.open(); setMode(Mode::Browse); break;
+        default: setMode(v.mode); break;
     }
 }
 
@@ -435,40 +498,13 @@ void Ui::pressKey(Key k) {
             break;
         }
         case Key::Stop: stop(); tp_.shownStep = -1; dirty(); break;
-        case Key::StepK: setMode(Mode::Step); break;   // (in STEP: StepMode::key)
-        case Key::Lane: if (ps.shift) setMode(Mode::Play); else goBack(); break;
-        case Key::File:
-            browseMode_.open();   // (in BROWSE: BrowseMode::key goes back)
-            setMode(Mode::Browse);
+        case Key::Lane: setMode(Mode::Play); break;   // HOME (design 11.3)
+        case Key::SongK: undo(); break;                // UNDO (SHIFT + CLEAR stays)
+        case Key::StepK: say("NO TEMP YET"); break;    // TEMP and HAND: held keys whose streams have not landed
+        case Key::Spare: say("NO HAND YET"); break;
+        case Key::Left: case Key::Right:   // the faces of the page; on a page of one face, the lanes
+            if (!stepFace(k == Key::Right ? 1 : -1)) selectLane((ps.sel + (k == Key::Right ? 1 : kLanes - 1)) % kLanes);
             break;
-        case Key::Mixer: setMode(Mode::Mixer); break;   // (in MIXER: MixerMode::key)
-        case Key::Info: setMode(Mode::ProjectM); break;   // (in PROJECT: ProjectMode::key)
-        case Key::Spare:   // the bottom-left key: the effects (in FX: FxMode::key cycles the views)
-            setMode(Mode::Fx);
-            fxMode_.entered();
-            break;
-        // (PART, GLOBAL and SONG have no job since the L11 cut: the selected lane is the only context, CLOCK moved to PROJECT; U01 reassigns the keys)
-        case Key::Osc1: case Key::Osc2: case Key::Sub: case Key::Flt1: case Key::Flt2: case Key::Grit: case Key::Amp: case Key::ModK: {
-            static const struct { Key k; int8_t synth, sampler; const char* name; } kSoundKeys[] = {
-                {Key::Osc1, PG_OSC1, PG_SMP, "OSC 1"}, {Key::Osc2, PG_OSC2, PG_SLC, "OSC 2"}, {Key::Sub, PG_SUB, PG_LOOP, "SUB"},
-                {Key::Flt1, PG_FLT1, PG_SFLT, "FLT 1"}, {Key::Flt2, PG_FLT2, -1, "FLT 2"}, {Key::Grit, PG_GRIT, PG_GRIT, "GRIT"},
-                {Key::Amp, PG_AMP, PG_SAMP, "AMP"}, {Key::ModK, PG_MOD, PG_MOD, "MOD"}};
-            for (const auto& sk : kSoundKeys) {
-                if (sk.k != k) continue;
-                const int target = isSamplerPart(curSound()) ? sk.sampler : sk.synth;
-                if (target < 0) {
-                    Text t;
-                    t.add(sk.name).add(": NOT ON A SAMPLER LANE");
-                    say(t.c_str());
-                    break;
-                }
-                if (soundMode_.pageKey(target)) break;   // the SLICE key again: the slices one by one
-                if (ps.mode == Mode::Sound && ps.page == target) { goBack(); break; }   // pressing the page you are on goes back
-                setMode(Mode::Sound, target);
-                break;
-            }
-            break;
-        }
         // on a screen with a list (SONG rows, BROWSE, FX views, PROJECT card slots) the mode takes up/down; elsewhere they pick a lane
         case Key::Up: selectLane((ps.sel + 9) % kLanes); break;
         case Key::Down: selectLane((ps.sel + 1) % kLanes); break;
@@ -477,7 +513,9 @@ void Ui::pressKey(Key k) {
         case Key::Copy: copyKey(); break;
         case Key::Paste: pasteKey(); break;
         case Key::Clear: clearKey(); break;
-        default: break;
+        default:
+            if (const ViewRow* v = viewOfKey(k)) openPlace(*v);
+            break;
     }
 }
 
@@ -790,7 +828,7 @@ void Ui::saveSlot() {
 // CLEAR on a slot asks, and again deletes. What was there stays in memory for one undo: the card keeps no copy, because a rename is the two directory writes the
 // saves stay away from. The copy takes the undo's place only once the slot has gone, so a refused delete leaves the undo that was waiting.
 void Ui::deleteSlot() {
-    if (projectMode_.sub() != 0) { say("DELETING IS IN PROJECT 1/3: PRESS INFO"); return; }
+    if (projectMode_.sub() != 0) { say("PICK A SLOT FIRST"); return; }
     const int i = slot_;
     if (i < 0) { say("A FACTORY PROJECT CANNOT BE DELETED"); return; }
     SlotInfo si;

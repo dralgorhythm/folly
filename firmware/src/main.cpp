@@ -619,8 +619,9 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
     audio::Instrument::SectionCycles& sec0 = gS->sec0;
     char* tourText = gS->tourText;
     constexpr int kTourText = (int)sizeof(SessionState::tourText);
-    static const app::Key kTour[] = {app::Key::StepK, app::Key::Osc1, app::Key::Flt1, app::Key::Mixer, app::Key::Spare, app::Key::SongK, app::Key::Info, app::Key::File};
-    static const char* const kTourName[] = {"STEP", "SOUND_OSC1", "SOUND_FLT1", "MIXER", "FX", "SONG", "PROJECT", "BROWSE"};
+    // the panel map's pages (app/modes/Views.cpp), one each: each key opens its page from the last (UNDO stands where SONG was: a screen that stays)
+    static const app::Key kTour[] = {app::Key::Sub, app::Key::Flt1, app::Key::Flt2, app::Key::Glob, app::Key::ModK, app::Key::SongK, app::Key::Mixer, app::Key::File};
+    static const char* const kTourName[] = {"STEP", "SOUND_OSC1", "SOUND_FLT1", "MIXER", "FX", "SONG", "PROJECT", "BROWSE"};   // (names kept: the board logs compare by them)
     constexpr int kTourSteps = (int)(sizeof(kTour) / sizeof(kTour[0]));
     if (gRunDone) {
         if (now - lastSay >= 3000) { lastSay = now; { app::Str<48> d; d.add(board::sessionId()).add(" DONE: POWER OFF, CARD TO THE COMPUTER"); ui->say(d.c_str()); } }
@@ -659,7 +660,7 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
             board::card.loadForAudition(*samples, firstCardSample + browse++ % (samples->count - firstCardSample));
         }
     }
-    if ((gRun->load & board::LoadBrowse) && now - lastTurn >= 1000) { lastTurn = now; sessionKey(app::Key::StepK); }   // screens and LEDs change
+    if ((gRun->load & board::LoadBrowse) && now - lastTurn >= 1000) { lastTurn = now; sessionKey(app::Key::Sub); }   // screens and LEDs change (STEP, then home)
     if ((gRun->load & board::LoadTour) && now - lastTour >= 8000 && tour < kTourSteps) {
         const board::Lcd::Split& sp = lcd.split;
         if (tour > 0 && tourLen < kTourText - 96)
@@ -903,6 +904,7 @@ int main() {
         }
         ui->tick();
         instrument.setLivePart(ui->part());   // a MIDI channel no lane uses plays the part on screen
+        instrument.prebuild();   // the next step's locked patches, out of the audio interrupt (P11 #235)
         if (instrument.fxFault()) instrument.clearFx();   // an effect went non-finite: empty its lines
         if (wavesDirtyAt && (int32_t)(now - wavesDirtyAt) >= 0) { wavesDirtyAt = 0; loadNeededWaves(); }
         if (now - lastSamples >= 200 && !rendering) { lastSamples = now; loadNeededWaves(); loadNeededSamples(); }   // (a render has what it can have, and must not lose a sample midway)

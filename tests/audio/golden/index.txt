@@ -25,7 +25,7 @@ cathode-pd-statelp 22050 5e53a1b3ffe75bc3 exact
 exact-v10 176384 58f3c22e90de1a1a exact
 factory-demo 176384 013c383da58a129f exact
 factory-maschine 176384 88a6d76ef07be1e1 exact
-factory-techno 176384 2af5f85830b92d95 exact
+factory-techno 176384 cf2abd65999d5194 exact
 fx-amp 132288 4d730ec1cc3caf37 exact
 fx-chorus 132288 b26822ee8239d45b exact
 fx-comp 132288 46c0e02909d60733 exact
