@@ -116,12 +116,12 @@ void debugHookInit();
 // `setGovernor` switches the degrade governor (a function pointer, so this header stays free of the DSP headers, which want their own compile flags).
 using DebugGovernorFn = void (*)(bool on);
 using DebugLeanFn = void (*)(bool on);   // null when the lean voice is not built in
-void debugHookService(app::Ui& ui, DebugGovernorFn setGovernor, DebugLeanFn setLean, const gfx::Canvas& canvas);
+void debugHookService(app::Ui& ui, app::Project& pj, DebugGovernorFn setGovernor, DebugLeanFn setLean, const gfx::Canvas& canvas);
 #else
 inline void debugHookInit() {}
 using DebugGovernorFn = void (*)(bool);
 using DebugLeanFn = void (*)(bool);
-inline void debugHookService(app::Ui&, DebugGovernorFn, DebugLeanFn, const gfx::Canvas&) {}
+inline void debugHookService(app::Ui&, app::Project&, DebugGovernorFn, DebugLeanFn, const gfx::Canvas&) {}
 #endif
 
 }  // namespace board

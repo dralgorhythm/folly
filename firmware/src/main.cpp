@@ -825,9 +825,9 @@ int main() {
         board::input.poll(*ui);   // = collect() + drain(): every pass, also while a frame is going out over several (the events play at once)
 #if DBOY_DEBUG_HOOK
 #if DBOY_LEAN
-        board::debugHookService(*ui, [](bool on) { instrument.setAutoDegrade(on); }, [](bool on) { instrument.requestLean(on); }, *canvas);   // events from the script on the computer (tools/board_script.py)
+        board::debugHookService(*ui, *project, [](bool on) { instrument.setAutoDegrade(on); }, [](bool on) { instrument.requestLean(on); }, *canvas);   // events from the script on the computer (tools/board_script.py)
 #else
-        board::debugHookService(*ui, [](bool on) { instrument.setAutoDegrade(on); }, nullptr, *canvas);
+        board::debugHookService(*ui, *project, [](bool on) { instrument.setAutoDegrade(on); }, nullptr, *canvas);
 #endif
 #endif
 #if DBOY_DEBUG_HOOK
