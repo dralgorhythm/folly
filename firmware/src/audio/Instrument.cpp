@@ -424,7 +424,7 @@ void Instrument::syncParts() {
 #endif
         // the sound's level (COLOUR LEVEL), and CATHODE's own GLOBAL MASTER (another engine's value at that index is its own)
         partGain_[i] = snd::level01(*pj_, i) * (kind == core::unit::Cathode ? pages[PG_GLOB][0] / 127.0f : 1.0f);
-        fx_.setDuckAmount(i, i == duckSource_ ? 0.0f : (float)pj_->sounds[i].colour[engines::colour::DUCK] * 0.001f);   // (the source never ducks itself)
+        fx_.setDuckAmount(i, i == duckSource_ ? 0.0f : (float)res_.eff(i).colour[engines::colour::DUCK] * 0.001f);   // (what plays, overlays on; the source never ducks itself)
     }
     tablesSeen_ = tables_->bankGen;
 }
