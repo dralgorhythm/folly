@@ -9,8 +9,6 @@
 #include <stdio.h>
 
 #include "audio/Resolver.h"
-#include "app/Sequencer.h"
-#include "app/Transport.h"
 #include "engines/Cathode.h"
 #include "engines/Colour.h"
 #include "engines/Drum.h"
@@ -213,35 +211,6 @@ void cathodePrepare() {
     lane.prepare(engines::cathode::kDesc, s.params);
 }
 
-
-// The sequencer (app/Sequencer.cpp, audio interrupt): one call is one step of the DEMO factory project, everything it queues delivered, so a
-// row is the block that holds a step (the interrupt's step peak, less the instrument's note starts: the sink does nothing). seq.step.landing:
-// the same with a landing on every step (P01, core/Landing.h).
-struct NullSink : app::NoteSink {
-    int32_t h = 0;
-    int32_t noteOn(const app::NoteStart&, int) override { return h++ & 0xffff; }
-    void noteOff(int, int32_t, int) override {}
-};
-app::Project seqPj;
-app::Transport seqTp;
-NullSink seqSink;
-app::Sequencer* seqp;
-int seqFrames;
-uint8_t seqFlips = 0;
-void seqPrepare() {
-    app::makeFactoryProject(0, seqPj);
-    static app::Sequencer s(seqPj, seqTp, seqSink);
-    seqp = &s;
-    s.setSampleRate(kRate);
-    seqFrames = (int)(kRate * 60.0 / seqPj.bpm / 4.0) + 1;   // one call = one step
-    seqTp.gstep = -1; seqTp.pstep = 0; seqTp.playGen = 1; seqTp.playing = 1;
-}
-void seqStep() { seqp->process(seqFrames, 0); }
-void seqStepLand() {
-    seqTp.landings.push(core::Landing{core::LandKind::MuteFlip, core::LandGrid::Step, 5, 0, ++seqFlips});
-    seqp->process(seqFrames, 0);
-}
-
 struct Kernel {
     const char* name;
     void (*prepare)();
@@ -249,8 +218,6 @@ struct Kernel {
 };
 
 const Kernel kKernels[] = {
-    {"seq.step", seqPrepare, seqStep},
-    {"seq.step.landing", seqPrepare, seqStepLand},
     {"fx.reverb", [] { reverb.prepare(kRate); reverb.set(0.7f, 2.5f, 6000, 20, 1, 0.3f, 120, 0.5f); },
      [] { reverb.process(inL, inR, outL, outR, kBlock); }},
     {"fx.delay", [] { delay.prepare(kRate); delay.set(375, 0.45f, 5000, 0.5f, 0.2f, 120, 0.5f); },
