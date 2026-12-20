@@ -117,7 +117,7 @@ class Sequencer {
         return StepRead{s.note, s.vel, s.gate, s.prob, s.chord, s.inv, s.spread, s.strum};
     }
     int stepLockCount(int li, int i) const { const int n = laneAt(li).st[i].nLocks; return n < kLocksPerStep ? n : kLocksPerStep; }
-    const Lock& stepLock(int li, int i, int k) const { return laneAt(li).st[i].locks[k]; }
+    Lock stepLock(int li, int i, int k) const { return laneAt(li).st[i].locks[k]; }
     int16_t stepLockValue(int li, int i, uint8_t key, int16_t otherwise) const { return laneAt(li).st[i].lockValue(key, otherwise); }
     int groundLen() const { return patLen(pj_.patterns[tp_.pat]); }   // steps before the playing pattern wraps
     int bpm() const { return pj_.bpm; }
