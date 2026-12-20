@@ -5,6 +5,7 @@
 
 #include "fx/FxPlate.h"
 #include "fx/FxSpring.h"
+#include "fx/FxModels.h"
 #include "fx/FxUtil.h"
 
 // The reverb: upstream's 8-line Hall network (ReverbCore, Hadamard mixing, four diffusers, per-line damping and a slow modulation), run
@@ -15,17 +16,6 @@
 // loop goes lossless (gain 1, damping off; CLOUD stops climbing), so what is in it holds until DECAY comes back down.
 namespace fx {
 
-// The reverb models, a registry with stable ids: append a row, never renumber or remove one (a project will store the id). The committed list
-// tests/core/ids/reverb_models.ids holds it (tests/fx/fx_models.cpp, check_ids.py); the Model enum in FxReverb is tied to the rows below. One runs at a time
-// (research/effects-models.md, design section 12.1a); the shared eight knobs mean the same in every model, CHARACTER is the model's own.
-inline constexpr ModelDef kReverbModels[] = {
-    {"HALL", "DIFFUSE", 0.6f},     // 0: the 8-line network (CHARACTER: its diffusers, 0.4..0.9; untouched until turned, so the default is today's)
-    {"PLATE", "DIFFUSION", 0.7f},  // 1: Dattorro's plate on one full-rate ring (CHARACTER: the input allpasses)
-    {"ROOM", "EARLY", 0.5f},       // 2: the same figure at a third of the size, plus early reflections (CHARACTER: their level)
-    {"SPRING", "TENSION", 0.5f},   // 3: two springs, each a delay loop through a chain of dispersing allpasses (CHARACTER: how tight the chirp is)
-    {"CLOUD", "SHIMMER", 0.5f},    // 4: the plate a little larger, an octave-up shifter in its loop (CHARACTER: how much of the loop climbs)
-};
-inline constexpr int kReverbModelCount = (int)(sizeof(kReverbModels) / sizeof(kReverbModels[0]));
 
 class FxReverb {
    public:

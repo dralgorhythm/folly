@@ -1124,8 +1124,11 @@ static void testFx() {
         formatFx(t2, fxDef(FX_AMP, 2), fxDefault(FX_AMP, 2)); formatFx(t3, fxDef(FX_AMP, 4), 127);
         ok(t0 == "-60 dB" && t1 == "-18 dB" && t2 == "0 dB" && t3 == "+12 dB", std::string("dB formats: ") + t0.c_str() + " " + t1.c_str() + " " + t2.c_str() + " " + t3.c_str());
         Text u0, u1, u2;
-        formatFx(u0, fxDef(FX_REVERB, 1), 127); formatFx(u1, fxDef(FX_DELAY, 3), 127); formatFx(u2, fxDef(FX_COMP, 3), 70);
+        formatFx(u0, fxDef(FX_REVERB, 1), 126); formatFx(u1, fxDef(FX_DELAY, 3), 127); formatFx(u2, fxDef(FX_COMP, 3), 70);
         ok(u0 == "12 s" && u1 == "12 kHz", std::string("units do not round into the next: ") + u0.c_str() + " " + u1.c_str());
+        Text fz;
+        formatFx(fz, fxDef(FX_REVERB, 1), 127);
+        ok(fz == "FREEZE", std::string("REVERB DECAY's top stop reads FREEZE: ") + fz.c_str());   // (127 holds: fx/FxReverb.h kFreezeSec)
     }
     ok(fabs(delayMs(5, 0, 120) - 125.0) < 1e-9 && fabs(delayMs(6, 0, 120) - 500.0 / 3) < 1e-9 && fabs(delayMs(7, 0, 120) - 250.0 / 3) < 1e-9 && fabs(delayMs(4, 0, 120) - 187.5) < 1e-9,
        "1/16, triplet and dotted 1/16 delay times");
