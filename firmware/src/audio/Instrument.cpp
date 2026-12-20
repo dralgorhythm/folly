@@ -419,6 +419,11 @@ void Instrument::syncParts() {
             }
         }
 #if DBOY_LEAN
+        else if (lean_ && kind == core::unit::Sampler) {   // its voices are the SamplerPool's; the lane's COLOUR is the host's (renderSamplers)
+            if (res_.dirty(i) & Resolver::kColourWords) ++laneGen_[i];
+            lanes_->bind(i, kind, nullptr, res_.eff(i).colour, 1, laneGen_[i]);
+            lanes_->shed(i, 0, shedColour_[i]);
+        }
         else if (lean_ && kind != core::unit::Sampler) {   // an engine row (DRUM, METAL, FM, MODAL, STRING...): its lane plays it through the C3 host
             if (const engines::EngineDesc* row = audio::rowOf(kind)) {
                 if ((moved >> i) & 1) ++laneGen_[i];
@@ -519,6 +524,9 @@ void Instrument::midiNoteOn(int ch, int note, int vel) {
         }
         const int32_t sh = sampler_[part].start(hit, cap_[part], 0);
         if (sh < 0) return;
+#if DBOY_LEAN
+        if (lean_) lanes_->hit(part, (float)vel / 127.0f);
+#endif
         m = MidiHeld{true, (uint8_t)ch, (uint8_t)note, (uint8_t)part, false, sh, 0};
         return;
     }
@@ -851,6 +859,9 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
         }
         if (played)
             h = sampler_[p].start(hit, cap_[p], offset);
+#if DBOY_LEAN
+        if (lean_ && h >= 0) lanes_->hit(p, ns.vel01);   // COLOUR's filter envelope follows the lane's latest hit
+#endif
         if (h < 0) return sent ? (sentBits | kNoInternal) : -1;
         return (h & ((1 << kSentShift) - 1)) | sentBits;
     }
@@ -1172,10 +1183,20 @@ void Instrument::render(float* left, float* right, int frames) {
         for (int off = 0; off < frames; off += 64) {
             const int n = frames - off < 64 ? frames - off : 64;
             for (int i = 0; i < n; ++i) tl[i] = tr[i] = 0.0f;
+            const bool sounded = sampler_[p].busy();
             sampler_[p].render(tl, tr, n);
             const float g = useFx_ ? 1.0f : snd::synthPages(*pj_, p)[PG_GLOB][0] / 127.0f;   // the part's LEVEL is in the hit already
             float* ol = outL_[p] + off;
             float* orr = outR_[p] + off;
+#if DBOY_LEAN
+            if (lean_ && type_[p] == core::unit::Sampler) {   // through the lane's COLOUR (a neutral one is this same gain)
+                lanes_->setGain(p, g);
+                const bool in = sounded || sampler_[p].busy();
+                lanes_->renderInput(p, in ? tl : nullptr, in ? tr : nullptr, ol, orr, n);
+                continue;
+            }
+#endif
+            (void)sounded;
             for (int i = 0; i < n; ++i) { ol[i] += tl[i] * g; orr[i] += tr[i] * g; }
         }
     }
