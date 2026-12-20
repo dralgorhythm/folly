@@ -209,10 +209,16 @@ class Sequencer {
     int scaled(int pitch) const { return scaleNote(pitch, pj_.key, pj_.scale); }   // the project scale (synth lanes only)
 
     void step(uint32_t nowMs);
-    void playStep(int li, int i, int mode, core::TickPos line, int micro, uint32_t place, uint32_t nowMs);
+    void playStep(int li, int i, int mode, core::TickPos line, int micro, uint32_t nowMs);
+    // Step condition `cond` at step line `place` of lane li passes (FIRST, A of B); a step it holds back is traced `micro` ticks off `line`.
+    // (inline: most steps' condition is none of these, one compare in the step block)
+    bool passes(int li, uint8_t cond, uint32_t place, core::TickPos line, int micro) {
+        return (cond != COND_FIRST && cond < kCondAofB) || condPasses(li, cond, place, line, micro);
+    }
+    bool condPasses(int li, uint8_t cond, uint32_t place, core::TickPos line, int micro);
     // ---- FOLLOW (L1): a lane whose SOURCE is FOLLOW plays every hit its target lane sounds, on its own sound. followers_[t]: the lanes that
     // follow lane t, a chain of FOLLOWs resolved to the lane at its end (a loop of FOLLOWs plays nothing). Worked out at each step line.
-    void findFollowers();
+    void findFollowers(uint32_t lanes);   // lanes: a bit per FOLLOW lane
     void echoNote(const Ev& e, int target, int raw);    // the note `e` lane `target` queued (its pitch before the scale: raw), on each follower
     // One hit of lane li sounds: the trace, the LED flash, PRINT's ring and the input bus, for li and each lane that follows it
     struct HitInfo {
@@ -225,7 +231,16 @@ class Sequencer {
         uint8_t gate;
         uint8_t step;     // the lane step it came from, kNoStep none (a follower's is none: its own steps are not read)
     };
-    void hit(int li, const HitInfo& h, uint32_t nowMs);
+    // (inline: the lane's own hit stays in the step block; its followers, most lanes none, are hitFollowers)
+    __attribute__((always_inline)) void hit(int li, const HitInfo& h, uint32_t nowMs) {
+        probe(core::ProbeKind::Hit, h.t, li, h.origin, h.vel);
+        tp_.hitAtMs[li] = nowMs;
+        if (ring_) ring_->keep(li, h.t, h.ground, h.note, h.vel, h.gate, h.step);   // what PRINT keeps (app/Print.h)
+        if (heardLanes_ >> li & 1) hear(li, h.t, h.vel, h.value, h.rank, h.from);   // (a slot that follows this lane hears it once, on its tick)
+        if (followers_[li]) hitFollowers(li, h, nowMs);
+    }
+    void hitFollowers(int li, const HitInfo& h, uint32_t nowMs);
+    bool makeRoom(const Ev& in);   // a full queue: room for `in` (false: it is dropped), C1 rule 4 (cold, out of push)
     void removeAt(int i);         // takes heap position i off the heap and gives its slot back
     void land(core::Tick t, uint32_t place, bool all) { if (landings_.waiting()) landDue(t, place, all); }   // (inline: a step with none stays in ITCM)
     void landDue(core::Tick t, uint32_t place, bool all);   // the landings due on this step line (all: every one, now)
@@ -327,6 +342,7 @@ class Sequencer {
     uint32_t dice_ = 0;           // the step whose dice are drawn: the one being read (a step read early for its negative offset keeps its own)
     uint16_t early_ = 0;          // a bit per lane: its next step started before its line, in the step before, so its line skips it
     uint16_t followers_[kLanes] = {};   // FOLLOW: a bit per lane following lane i (findFollowers)
+    uint32_t followLanes_ = 0;   // the lanes whose SOURCE was FOLLOW at the last step line (none: followers_ is all clear)
     uint32_t groundPass_ = 0;     // passes of the playing Ground since it landed or PLAY (lanePass)
     static_assert(kLanes <= 16, "early_ has a bit per lane");
 };

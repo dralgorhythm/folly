@@ -106,23 +106,26 @@ void Sequencer::removeAt(int i) {
     give(slot);
 }
 
-void Sequencer::push(const Ev& in) {
-    if (count_ >= kQueue) {
-        // full (C1 rule 4): an end that cannot wait is delivered now (an early release, never a hanging note); a start makes room by dropping
-        // the queued start with the highest rank number above its own (Energy's order: the least essential goes), else it is dropped itself.
-        // A dropped start is never silent: the trace says why.
-        if (in.fx != 0) return;
-        if (!in.start) { sink_.noteOff(in.note.part, in.handle, 0); return; }
-        int worst = -1;
-        for (int i = 0; i < count_; ++i) {
-            const Ev& q = ev_[heap_[i]];
-            if (q.fx == 0 && q.start && q.note.rank > in.note.rank && (worst < 0 || q.note.rank > ev_[heap_[worst]].note.rank)) worst = i;
-        }
-        const Ev& gone = worst < 0 ? in : ev_[heap_[worst]];
-        probe(ProbeKind::Silenced, gone.note.tick, gone.note.lane, gone.ghost ? kWorldOrigin : kStepOrigin, (int)Why::QueueFull);
-        if (worst < 0) return;
-        removeAt(worst);
+// A full queue (C1 rule 4): an end that cannot wait is delivered now (an early release, never a hanging note); a start makes room by dropping the
+// queued start with the highest rank number above its own (Energy's order: the least essential goes), else it is dropped itself. A dropped
+// start is never silent: the trace says why.
+__attribute__((noinline, cold)) bool Sequencer::makeRoom(const Ev& in) {
+    if (in.fx != 0) return false;
+    if (!in.start) { sink_.noteOff(in.note.part, in.handle, 0); return false; }
+    int worst = -1;
+    for (int i = 0; i < count_; ++i) {
+        const Ev& q = ev_[heap_[i]];
+        if (q.fx == 0 && q.start && q.note.rank > in.note.rank && (worst < 0 || q.note.rank > ev_[heap_[worst]].note.rank)) worst = i;
     }
+    const Ev& gone = worst < 0 ? in : ev_[heap_[worst]];
+    probe(ProbeKind::Silenced, gone.note.tick, gone.note.lane, gone.ghost ? kWorldOrigin : kStepOrigin, (int)Why::QueueFull);
+    if (worst < 0) return false;
+    removeAt(worst);
+    return true;
+}
+
+void Sequencer::push(const Ev& in) {
+    if (count_ >= kQueue && !makeRoom(in)) return;
     const uint8_t slot = take();
     ev_[slot] = in;
     enter(slot);
@@ -337,11 +340,13 @@ void Sequencer::step(uint32_t nowMs) {
     heardLanes_ = 0;   // the lanes some slot hears this step (most steps: none, and no lane pays for hear())
     static_assert(kLanes <= 32, "heardLanes_ is a lane mask");
     for (int s = 0; s < cap::kWorldSlots; ++s) if (ground().worlds[s].hear < kLanes) heardLanes_ |= 1u << ground().worlds[s].hear;
-    findFollowers();
     // The step after this one, read now when it starts before its line (a negative timing offset) so it can sound there; on a wrap only when
     // the same Ground plays on (a queued Ground's first step plays on its line).
     const int nextPs = ps + 1 < groundLen() ? ps + 1 : tp_.nextPat < 0 ? 0 : -1;
     const Ground& gr = ground();   // model: the playing Ground, read once a step (its lanes' lengths, the offsets)
+    uint32_t follow = 0;
+    for (int li = 0; li < kLanes; ++li) follow |= (uint32_t)(gr.lanes[li].source == SRC_FOLLOW) << li;   // model:
+    if (follow | followLanes_) findFollowers(follow);   // (most Grounds: no FOLLOW lane, and followers_ stays clear)
     dice_ = g;
     for (int li = 0; li < kLanes; ++li) {
         const int len = gr.lanes[li].len;   // model:
@@ -354,7 +359,7 @@ void Sequencer::step(uint32_t nowMs) {
             playedEarly = (early_ & bit) != 0;
             early_ &= (uint16_t)~bit;
         }
-        if (gr.lanes[li].source == SRC_FOLLOW) continue;   // model: its hits are its target's (echoNote, hit)
+        if (gr.lanes[li].source == SRC_FOLLOW) continue;   // model: its hits are its target's (echoNote, hitFollowers)
         if (laneMuted(li) || len == 0) {
             if (syncing) sink_.sliceCut(part, li);
             else if (len > 0 && stepPlays(li, ps % len, fill)) probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Muted);
@@ -366,15 +371,18 @@ void Sequencer::step(uint32_t nowMs) {
         if (h.source == SRC_WORLD && h.combine != COMB_BOTH) continue;   // its steps only gate the world's hits (tapHit)
         if (syncing) { syncLane(li, nowMs, i); continue; }
         if (!playedEarly && stepPlays(li, i, fill)) {
-            const int micro = stepAt(gr, li, i).micro;
-            playStep(li, i, mode, at, micro > 0 ? micro : 0, (uint32_t)ps, nowMs);   // (a negative offset not read a step ahead, at PLAY or a Ground change: on the line)
+            const StepCore& sc = stepAt(gr, li, i);
+            const int micro = sc.micro > 0 ? sc.micro : 0;
+            if (passes(li, sc.cond, (uint32_t)ps, at, micro)) playStep(li, i, mode, at, micro, nowMs);   // (a negative offset not read a step ahead, at PLAY or a Ground change: on the line)
         }
         if (nextPs < 0) continue;
         const int j = nextPs == 0 || i + 1 >= len ? 0 : i + 1;   // ((ps + 1) % len)
-        const int early = stepAt(gr, li, j).micro;
+        const StepCore& sj = stepAt(gr, li, j);
+        const int early = sj.micro;
         if (early >= 0 || !stepPlays(li, j, fill)) continue;
+        if (!passes(li, sj.cond, (uint32_t)ps + 1, at + kPosPerStep, early)) continue;
         dice_ = g + 1;   // its own step's dice, as if read on its line
-        playStep(li, j, mode, at + kPosPerStep, early, (uint32_t)ps + 1, nowMs);
+        playStep(li, j, mode, at + kPosPerStep, early, nowMs);
         dice_ = g;
         early_ |= (uint16_t)(1u << li);
     }
@@ -391,11 +399,12 @@ static bool passPlays(uint8_t cond, uint32_t pass) {
     return pass % b == (uint32_t)(condA(cond) - 1);
 }
 
-void Sequencer::findFollowers() {
-    memset(followers_, 0, sizeof(followers_));
+void Sequencer::findFollowers(uint32_t lanes) {
     const Ground& g = ground();
-    for (int f = 0; f < kLanes; ++f) {
-        if (g.lanes[f].source != SRC_FOLLOW) continue;   // model:
+    followLanes_ = lanes;
+    memset(followers_, 0, sizeof(followers_));
+    for (uint32_t fl = lanes; fl; fl &= fl - 1) {
+        const int f = __builtin_ctz(fl);
         int t = g.lanes[f].follow;
         for (int hop = 0; hop < kLanes && t < kLanes && g.lanes[t].source == SRC_FOLLOW; ++hop) t = g.lanes[t].follow;   // to the chain's end
         if (t < kLanes && t != f && g.lanes[t].source != SRC_FOLLOW) followers_[t] |= (uint16_t)(1u << f);
@@ -403,8 +412,9 @@ void Sequencer::findFollowers() {
 }
 
 void Sequencer::echoNote(const Ev& src, int target, int raw) {
-    for (int f = 0; f < kLanes; ++f) {
-        if (!(followers_[target] >> f & 1) || laneMuted(f)) continue;
+    for (uint32_t fl = followers_[target]; fl; fl &= fl - 1) {
+        const int f = __builtin_ctz(fl);
+        if (laneMuted(f)) continue;
         Ev e = src;   // same place, gate and velocity: the target's hit, on f's sound, from f's root (its own scale step as the target's note)
         const bool smp = laneSampler(f);
         int pitch = raw - rootOf(target) + rootOf(f);
@@ -421,32 +431,31 @@ void Sequencer::echoNote(const Ev& src, int target, int raw) {
     }
 }
 
-void Sequencer::hit(int li, const HitInfo& h, uint32_t nowMs) {
-    uint32_t lanes = (1u << li) | followers_[li];
-    for (int l = 0; lanes; ++l, lanes >>= 1) {
-        if (!(lanes & 1)) continue;
-        const bool follower = l != li;
-        if (follower && laneMuted(l)) { probe(ProbeKind::Silenced, h.t, l, kFollowOrigin, (int)Why::Muted); continue; }
-        probe(ProbeKind::Hit, h.t, l, follower ? kFollowOrigin : h.origin, h.vel);
+void Sequencer::hitFollowers(int li, const HitInfo& h, uint32_t nowMs) {
+    for (uint32_t fl = followers_[li]; fl; fl &= fl - 1) {
+        const int l = __builtin_ctz(fl);
+        if (laneMuted(l)) { probe(ProbeKind::Silenced, h.t, l, kFollowOrigin, (int)Why::Muted); continue; }
+        probe(ProbeKind::Hit, h.t, l, kFollowOrigin, h.vel);
         tp_.hitAtMs[l] = nowMs;
-        if (ring_) ring_->keep(l, h.t, h.ground, h.note, h.vel, h.gate, follower ? kNoStep : h.step);   // what PRINT keeps (app/Print.h)
-        if (heardLanes_ >> l & 1) hear(l, h.t, h.vel, h.value, h.rank, h.from);   // (a slot that follows this lane hears the hit once, on its tick)
+        if (ring_) ring_->keep(l, h.t, h.ground, h.note, h.vel, h.gate, kNoStep);   // (no step of its own to copy locks from)
+        if (heardLanes_ >> l & 1) hear(l, h.t, h.vel, h.value, h.rank, h.from);
     }
 }
 
-// Step i of lane li (its slice mode `mode`), whose line is `line` (step line `place` of the playing Ground), sounding `micro` ticks off it: its
-// conditions, chance, slice, notes and effects locks. Its dice are step dice_'s.
-void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro, uint32_t place, uint32_t nowMs) {
+bool Sequencer::condPasses(int li, uint8_t cond, uint32_t place, core::TickPos line, int micro) {
+    if (passPlays(cond, lanePass(li, place))) return true;
+    probe(ProbeKind::Silenced, core::tickAt(line + (core::TickPos)((int64_t)micro * (int64_t)core::kPosPerTick)), li, kStepOrigin, (int)Why::Condition);
+    return false;
+}
+
+// Step i of lane li (its slice mode `mode`), whose line is `line`, sounding `micro` ticks off it (its conditions passed): its chance, slice,
+// notes and effects locks. Its dice are step dice_'s.
+void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro, uint32_t nowMs) {
     const core::TickPos at = micro ? line + (core::TickPos)((int64_t)micro * (int64_t)core::kPosPerTick) : line;
     const core::Tick tick = core::tickAt(at);
     const int pat = tp_.pat;
     const uint8_t part = laneSound(li);
     const bool sliced = mode != SLICE_OFF;
-    const uint8_t cond = stepAt(ground(), li, i).cond;
-    if ((cond == COND_FIRST || cond >= kCondAofB) && !passPlays(cond, lanePass(li, place))) {
-        probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Condition);
-        return;
-    }
     Lock all[kLocksPerStep];
     int nAll = 0;
     const StepRead st = stepRead(li, i, all, &nAll);
@@ -465,14 +474,20 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
             if (m->s[slice].flags & SLICE_MUTED) { probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Muted); return; }
         }
     }
+    tp_.hitAtMs[li] = nowMs;
+    if (ring_) ring_->keep(li, tick, pat < kGrounds ? pat : 0, st.note, st.vel, st.gate, i);   // what PRINT keeps (app/Print.h)
     const bool smp = laneSampler(li);
     // one step becomes one or more notes: a single note, a chord (all at once, or strummed), or an arpeggio spread over the step
     const int base = (smp ? 0 : laneRoot(li)) + st.note;   // a sampler lane reads the note as a pitch offset in semitones
     int notes[kMaxChordNotes];
     const int nn = chordNotes(base, clampi(st.chord, 0, kChordCount - 1), st.inv, st.spread, notes);
     const float vel01 = (float)(st.vel * laneLevel(li) / 127.0);
-    hit(li, HitInfo{tick, (uint8_t)clampi((int)(vel01 * 127.0f + 0.5f), 1, 127), 0, 0, kStepOrigin, kFromSteps, (uint8_t)(pat < kGrounds ? pat : 0),
-                    (int8_t)st.note, (uint8_t)st.gate, (uint8_t)i}, nowMs);
+    if (heardLanes_ >> li & 1) hear(li, tick, st.vel, 0, 0, kFromSteps);   // (a slot that follows this lane hears the step once, on its tick)
+    const int hv = clampi((int)(vel01 * 127.0f + 0.5f), 1, 127);
+    probe(ProbeKind::Hit, tick, li, kStepOrigin, hv);
+    const bool followed = followers_[li] != 0;
+    if (followed) hitFollowers(li, HitInfo{tick, (uint8_t)hv, 0, 0, kStepOrigin, kFromSteps, (uint8_t)(pat < kGrounds ? pat : 0), (int8_t)st.note,
+                                           (uint8_t)st.gate, (uint8_t)i}, nowMs);   // (hit(), with the lane's own part spelled out: the step block's)
     Ev e;
     e.lag = 0;
     e.minAt = 0;
@@ -503,7 +518,6 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
     if (nf) pushFxLocks(li, part, fxl, nf, at < line ? at : line, line + kPosPerStep);
     // a note at `pos` (plus `lagSec`, a strum's), `gate` long; both in musical time, so the tick clock places them, swing and all
     auto emit = [&](core::TickPos pos, double lagSec, int pitch, uint32_t gate) {
-        const int raw = pitch;
         if (!smp) pitch = scaled(pitch);   // the project scale: synth lanes only
         e.note.pitch = (int8_t)clampi(pitch, smp ? -48 : 0, smp ? 48 : 127);
         e.note.sampler = smp ? 1 : 0;
@@ -513,7 +527,6 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
         e.gate = gate;
         e.at = timeOf(e);
         push(e);
-        if (followers_[li]) echoNote(e, li, raw);
     };
     const Arp& arp = laneArp(li);
     if (arp.mode > 0) {
@@ -522,9 +535,15 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
         int seq[kMaxArpNotes];
         uint32_t k = 0;
         arpSeq(notes, nn, arp.mode, clampi(arp.oct, 1, 4), count, [&]() { return draw(li, core::purpose::Arp, k++) / 4294967296.0; }, seq);
-        for (int n = 0; n < count; ++n) emit(at + n * sub, 0.0, seq[n], (uint32_t)(sub * arp.gate / 100));
+        for (int n = 0; n < count; ++n) {
+            emit(at + n * sub, 0.0, seq[n], (uint32_t)(sub * arp.gate / 100));
+            if (followed) echoNote(e, li, seq[n]);   // (its pitch before the scale)
+        }
     } else {
-        for (int k = 0; k < nn; ++k) emit(at, k * st.strum / 1000.0, notes[k], (uint32_t)(kPosPerStep * st.gate / 32));
+        for (int k = 0; k < nn; ++k) {
+            emit(at, k * st.strum / 1000.0, notes[k], (uint32_t)(kPosPerStep * st.gate / 32));
+            if (followed) echoNote(e, li, notes[k]);
+        }
     }
 }
 
