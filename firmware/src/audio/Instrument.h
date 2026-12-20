@@ -23,6 +23,7 @@
 #endif
 #if DBOY_LEAN
 #include "lean/LeanPart.h"
+#include "audio/EngineLanes.h"
 #endif
 #ifndef DBOY_OLD_ENGINE
 #define DBOY_OLD_ENGINE 1   // 0: only the lean voice is built in (the board: seven of the CATHODE engine would not fit the SDRAM)
@@ -243,10 +244,11 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     CathodePart cathode_[app::kSounds];
 #endif
 #if DBOY_LEAN
-    lean::VoicePool leanPool_;              // the synth voices the parts share (cap::kVoices)
-    lean::Part leanPart_[app::kSounds];
+    lean::VoicePool leanPool_;              // the synth voices the lanes share (cap::kVoices)
+    EngineLanes* lanes_ = nullptr;          // the C3 host (made in init: SDRAM heap on the board, ~9 KB): each CATHODE sound plays its engine row on its lane
+    engines::ModIn mod_[app::kSounds] = {}; // each sound's bend, wheel and pressure, as its lane reads them
+    uint32_t laneGen_[app::kSounds] = {};   // moves when a CATHODE sound's values or the tables move: its lane recompiles
     bool lean_ = DBOY_LEAN_DEFAULT != 0;
-    lean::Params leanBase_[app::kSounds];   // the parts' patches in the lean voice's units (made when a patch changes, not at every note)
 #endif
     void ctlBend(int p, float v);
     void ctlWheel(int p, float v);

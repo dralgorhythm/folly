@@ -20,13 +20,15 @@ struct Lane {
     const engines::EngineDesc& d;
     alignas(16) unsigned char patch[cap::kPatchBytes];
     alignas(16) unsigned char voice[cap::kVoiceBytes];
+    std::vector<unsigned char> arena;   // the lane's SDRAM (arenaBytes of it), as the host hands it over
     engines::HitCtx ctx{kSr, nullptr, nullptr, nullptr};
     engines::ModIn mod{};
     uint8_t lane = 0;
-    explicit Lane(const engines::EngineDesc& desc, const int16_t* values, uint8_t laneNo = 0) : d(desc), lane(laneNo) {
+    explicit Lane(const engines::EngineDesc& desc, const int16_t* values, uint8_t laneNo = 0) : d(desc), arena(desc.arenaBytes), lane(laneNo) {
         std::memset(patch, 0, sizeof patch);
         std::memset(voice, 0, sizeof voice);
-        d.init(nullptr, ctx);
+        ctx.arena = arena.empty() ? nullptr : arena.data();
+        d.init(ctx.arena, ctx);
         d.compile(values, ctx, patch);
     }
     void strike(uint8_t vel, int8_t note = 60) {

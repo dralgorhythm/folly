@@ -1,0 +1,10 @@
+# engines/String.cpp parameters: <unit>.<index> <name>. Append only.
+string.0 HARDNESS
+string.1 NOISE
+string.2 BURST
+string.3 VEL_HARD
+string.4 TUNE
+string.5 DECAY
+string.6 DAMP
+string.7 POSITION
+string.8 TUBE

@@ -342,7 +342,7 @@ target_include_directories(audio_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../fir
 target_link_libraries(audio_test PRIVATE fw_dsp)
 target_compile_options(audio_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME audio COMMAND audio_test)
-add_executable(audio_test_lean $<TARGET_PROPERTY:audio_test,SOURCES> ../firmware/src/lean/LeanPart.cpp)
+add_executable(audio_test_lean $<TARGET_PROPERTY:audio_test,SOURCES> ../firmware/src/lean/LeanPart.cpp ../firmware/src/audio/EngineLanes.cpp ../firmware/src/audio/HostRows.cpp ../firmware/src/lean/LeanEngine.cpp)
 target_include_directories(audio_test_lean PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_definitions(audio_test_lean PRIVATE DBOY_COST_LEAN=1 DBOY_LEAN=1 DBOY_LEAN_DEFAULT=1 DBOY_OLD_ENGINE=0)
 target_link_libraries(audio_test_lean PRIVATE fw_dsp)
@@ -383,7 +383,7 @@ target_compile_options(preset_accept PRIVATE -Wall -Wextra -Wno-unused-parameter
 set(AUDIO_GOLDEN_SRCS audio/test_audio_golden.cpp ${_engine_srcs} ../firmware/src/lean/LeanPart.cpp
     ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp
     ../firmware/src/app/Sequencer.cpp ../firmware/src/app/MidiExport.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp
-    ../firmware/src/audio/PatchMap.cpp ../firmware/src/audio/WaveStore.cpp ../firmware/src/audio/Sampler.cpp ../firmware/src/audio/Instrument.cpp
+    ../firmware/src/audio/PatchMap.cpp ../firmware/src/audio/WaveStore.cpp ../firmware/src/audio/Sampler.cpp ../firmware/src/audio/Instrument.cpp ../firmware/src/audio/EngineLanes.cpp ../firmware/src/audio/HostRows.cpp ../firmware/src/lean/LeanEngine.cpp
     ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp)
 add_library(fw_dsp_exact STATIC ${FW_DSP_SRCS} ${FW_DSP_PLAITS})
 target_link_libraries(fw_dsp_exact PUBLIC fw_dsp_config)
