@@ -22,7 +22,7 @@ class FxPlate {
     // SHIMMER, how much of the loop is shifted up). decaySec <= 0 freezes.
     void set(float size01, float decaySec, float dampHz, float preMs, float mod01, float lowCutHz, float character01);
     void applySize();                 // the line lengths go to the set size (the caller dips the return around it)
-    void process(const float* in, float* outL, float* outR, int n);
+    void process(const float* in, float* outL, float* outR, int n, float scale = 1.0f);   // scale: on the input (FxReverb's share of its bus)
     // silences up to `samples` more of the ring per call; true once it is all silent and the state is clear (the audio interrupt cannot
     // write the whole ring at once: 256 KB)
     bool clearSome(int samples);
@@ -49,7 +49,7 @@ class FxPlate {
     float modCentre_ = 0.0f;
     void voice();   // the coefficients from the stored knobs and the current lengths
     template <bool kShift>
-    void run(const float* in, float* outL, float* outR, int n);   // process, with CLOUD's shifter or without
+    void run(const float* in, float* outL, float* outR, int n, float inGain);   // process, with CLOUD's shifter or without
 };
 
 }  // namespace fx

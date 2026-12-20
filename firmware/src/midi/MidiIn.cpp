@@ -15,7 +15,6 @@ SpscQueue<64> rxQueue;
 Stats stats;
 
 static Parser parser;
-SysexIn sysexIn;
 
 void setChannel(uint8_t ch) { parser.setChannel(ch); }
 
@@ -28,7 +27,6 @@ void onByteReceived() {
     const uint8_t b = midiRxData;
     HAL_UART_Receive_IT(&huart1, &midiRxData, 1);   // re-arm first: never lose the next byte to our own processing
     ++stats.bytes;
-    sysexIn.feed(b);
     Event e;
     if (parser.feed(b, e)) {
         if (e.type < Type::Clock) ++stats.messages;   // (a clock is not somebody playing: it does not keep the screen awake)
@@ -40,7 +38,6 @@ void onReceiveError() {
     ++stats.errors;
     __HAL_UART_CLEAR_FLAG(&huart1, UART_CLEAR_OREF | UART_CLEAR_FEF | UART_CLEAR_NEF | UART_CLEAR_PEF);
     parser.reset();   // a corrupted byte may sit in the middle of a message
-    sysexIn.reset();
     HAL_UART_Receive_IT(&huart1, &midiRxData, 1);
 }
 

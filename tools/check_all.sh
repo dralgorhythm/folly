@@ -30,13 +30,6 @@ mkdir -p content/data/wtp
 if [ ! -f content/data/wtp/wt004.wtp ]; then echo "making the wavetable pyramids (the audio test reads six of them)"; runf "converted" tests/build/wt_pyramid content/data/wavetables content/data/wtp; fi
 runf "tests passed|tests failed|Failed|FAIL" ctest --test-dir tests/build --output-on-failure -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
 
-step "the preset editor's data (web/www/preset-schema.js is what the firmware's tables make)"
-tmp=$(mktemp -d)
-if tests/build/preset_schema content/data/wavetables > "$tmp/schema.js"; then
-    if cmp -s "$tmp/schema.js" web/www/preset-schema.js; then echo "web/www/preset-schema.js matches the firmware"; else echo "FAILED: web/www/preset-schema.js differs from the firmware's tables: tests/build/preset_schema content/data/wavetables > web/www/preset-schema.js"; fail=1; fi
-else echo "FAILED: tests/build/preset_schema"; fail=1; fi
-rm -rf "$tmp"
-
 step "the page's reading of wb_state (web/www/web-state.js is what web/src/WebState.def makes)"
 tmp=$(mktemp -d)
 if tests/build/web_state > "$tmp/ws.js"; then
@@ -89,10 +82,7 @@ if base=$(git merge-base origin/main HEAD 2>/dev/null); then run python3 tools/c
 if [ $quick = 0 ]; then
     step "DSP fork against upstream"
     if [ -d ref/upstream ]; then runt 3 tools/check_fork.sh --no-sync; else skip "ref/upstream is not here (the private upstream sources)"; fi
-    step "the website (web/test: the librarian's protocol, the preset editor's bytes against the firmware and prs.py, the pages with real pointer events, then every lesson on the real firmware, all in headless Chrome)"
-    runt 2 node web/test/sysex.mjs
-    runt 2 node web/test/link.mjs
-    runt 3 node web/test/preset-edit.mjs
+    step "the website (web/test: the WASM play-through and kernels, then the pages with real pointer events in headless Chrome)"
     if command -v emcmake >/dev/null; then   # the play-through in WASM against the host's hit-list goldens (tests/play)
         [ -d build-play ] || run emcmake cmake -S tests/play -B build-play >/dev/null
         runf "error" cmake --build build-play --target play_run -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
@@ -105,13 +95,12 @@ if [ $quick = 0 ]; then
     else skip "no emcmake (Emscripten) for the WASM kernels (tests/kernels.cmake)"; fi
     [ -d build-web ] && run cmake --build build-web -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"   # (else these test the last engine built, not this code)
     if [ -f web/www/drumboy.wasm ]; then
-        [ -f web/www/data/prs.bin ] || runf "." python3 web/tools/make_data.py   # (a fresh clone has no data/: the simulated device starts from it)
+        [ -f web/www/data/prs.bin ] || runf "." python3 web/tools/make_data.py   # (a fresh clone has no data/)
         python3 web/serve.py 8799 >/dev/null 2>&1 &
         srv=$!
         sleep 1
         if kill -0 $srv 2>/dev/null; then
             runt 6 node web/test/site.mjs http://localhost:8799/
-            runt 4 node web/test/learn.mjs http://localhost:8799/
             kill $srv
         else echo "FAILED: web/serve.py did not start: is port 8799 taken?"; fail=1; fi
     else skip "no web/www/drumboy.wasm (the web build: see web/CMakeLists.txt)"; fi

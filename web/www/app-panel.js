@@ -1,8 +1,8 @@
 // The panel on the page: the level meter, the screen's pictures and the plate's keys, knobs and LEDs (panel.js draws and handles the plate; this feeds it what the engine says).
 import { $ } from "./app-dom.js";
 
-// engine: {send, ready, requestFrame()}   startAudio(): the first key press starts the sound   onState(state): each frame's firmware state (the tutorial's lessons read it)
-export function createPanel({ engine, startAudio, onState }) {
+// engine: {send, ready, requestFrame()}   startAudio(): the first key press starts the sound
+export function createPanel({ engine, startAudio }) {
   const mctx = $("#meter").getContext("2d");
   let peakHold = 0;
 
@@ -27,7 +27,6 @@ export function createPanel({ engine, startAudio, onState }) {
       plateLeds(m.leds);
       plateKnobs(m.knobs);
       plateState(m.state);
-      onState(m.state);
     },
     buildKeys() { buildPlate({ send: (m) => engine.send(m), startAudio, master: () => $("#master") }); },
     tick() {

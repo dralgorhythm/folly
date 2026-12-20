@@ -1,6 +1,6 @@
 // What wb_state (web_api.cpp) hands the page, in order: one line each, WS(name, how many values). The one list: web_api.cpp fills it by
 // these names, and tools/gen_web_state.cpp writes web/www/web-state.js from it (the count, the reader, the Mode and page numbers), which
-// engine-worker.js and learn.js read. A new value is one line here and one assignment in wb_state; tools/check_all.sh fails if
+// engine-worker.js and web/test read. A new value is one line here and one assignment in wb_state; tools/check_all.sh fails if
 // web-state.js has not been made again. Counts are the firmware's constants: a per-sound value has one entry per lane (v10: lane i plays
 // sound i).
 WS(mode, 1) WS(part, 1) WS(lane, 1) WS(page, 1) WS(playing, 1) WS(step, 1) WS(pattern, 1) WS(shift, 1) WS(fxView, 1) WS(stepPage, 1)

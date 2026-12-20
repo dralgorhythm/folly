@@ -8,11 +8,10 @@ one-hour review from an open-source lawyer before the first public binary.
 ## Verdict
 
 A renamed release is fine and stays **GPL-3.0-or-later**, however much we rewrite. The code is still about 80%
-Nemesis by line (section d), so "based on Nemesis" is the true credit today. Four things block a public release
+Nemesis by line (section d), so "based on Nemesis" is the true credit today. Three things block a public release
 now: the repository is private and the shipped notices point at Ulf Sandfrost's source, not ours (b1); nothing
-says the work was modified, or when (b3); the preset protocol uses SysEx ID `0x7D`, which may not ship in a
-public product (c4); and the Nemesis name is on the splash, the site, the firmware file and the SysEx identity
-(c1). None needs a code rewrite.
+says the work was modified, or when (b3); and the Nemesis name is on the splash, the site and the firmware file
+(c1). The fourth, the preset protocol's SysEx ID `0x7D` (c4), went with the protocol (WB01 #342). None needs a code rewrite.
 
 ## What each inherited part obliges
 
@@ -69,9 +68,8 @@ that talk to it over MIDI or files. What it forbids: shipping a binary without t
 
 1. **Remove "Nemesis" from everything a user sees**: splash (`content/art/Nemesis.png` via
    `tools/gen_boot_image.py`, golden `tests/app/boot_image_ref.pgm`), firmware file name
-   (`Drumboy_Pro_Fw_Nemesis_*.bin`, `make_install_zip.sh`), the SysEx IDENTIFY string `"NEMESIS"`
-   (`midi/PresetLink.cpp`, change with the web librarian in the same PR), the diagnostics text in `main.cpp`,
-   the site (index 21 mentions, manual 45, learn.js 21), and package names (`nemesis-*-install.zip`).
+   (`Drumboy_Pro_Fw_Nemesis_*.bin`, `make_install_zip.sh`), the diagnostics text in `main.cpp`,
+   the site (index and manual), and package names (`nemesis-*-install.zip`).
    Internal identifiers (`nemesis::` namespace, `NEMDIAG.TXT`, `CATHODE/` card folder) carry no legal weight:
    rename only when a screen or file the user sees shows them (KISS).
 2. **Allowed (nominative) wording**: "firmware for the Randomwaves Drumboy Pro", "runs on the Drumboy Pro",
@@ -80,11 +78,10 @@ that talk to it over MIDI or files. What it forbids: shipping a binary without t
 3. **Not allowed**: a name that contains or echoes Drumboy, Randomwaves, Nemesis, Plaits or Mutable; "official";
    their logos; and CATHODE as a product name (it is the private upstream engine's name, owner unconfirmed).
    The `Drumboy_Pro_Fw_` file prefix stays: the stock bootloader needs it, which is functional use.
-4. **SysEx ID**: the preset protocol's header is `F0 7D 4E 50` (`midi/PresetLink.cpp`, `midi/SysexIn.h`, `web/www/sysex.js`). The MIDI Association says 0x7D "is not to be used on any
-   product released to the public"; the free 0x7C ID excludes custom SysEx formats. A public release needs a
+4. **SysEx ID**: closed by WB01 #342, which retired the preset protocol (header `F0 7D 4E 50`) with the web librarian. Kept for the record: the MIDI Association says 0x7D "is not to be used on any
+   product released to the public"; the free 0x7C ID excludes custom SysEx formats. Any future SysEx would need a
    paid ID ($240 one-time) or corporate membership (from $600/yr):
-   https://midi.org/new-midi-association-sysex-id-policies-as-of-oct-15-2025. Rebrand and new ID change the same
-   bytes, so do them in one PR.
+   https://midi.org/new-midi-association-sysex-id-policies-as-of-oct-15-2025.
 5. Before picking the name (R01): a USPTO/EUIPO search in class 9 (software, musical instruments) and 15, and a
    check that the GitHub org and domain are free.
 
@@ -113,7 +110,7 @@ new engines) the figure drops sharply, because it is half the firmware.
 | 1 | No §5a modification notice | yes, `THIRD_PARTY_NOTICES.md` | LICENSES.txt + manual at the rename (R02-R05) |
 | 2 | Notices did not list the Bright Sky pack, the DSP fork's origin, the CATHODE content or the boot image | yes | |
 | 3 | Source URL points at Ulf's repo; our repo is private | no | release step: public repo or source zip (b1) |
-| 4 | SysEx `0x7D` in a public product | no | rebrand PR with a paid ID |
+| 4 | SysEx `0x7D` in a public product | yes: the protocol is gone | WB01 #342 |
 | 5 | Codec files (`codec/Dac.*`, `SGTL5000.h`, 98% Randomwaves) have no header naming MIT | no: firmware edit, costs a CI run for a comment | next PR that touches `codec/` |
 | 6 | Stock MIT row says "the set-up code ... that follows it": vague | no | list files after diffing against Randomwaves' published source |
 | 7 | `PROVENANCE.md` points at `THIRD_PARTY_LICENSES` (no such file) | yes | |
