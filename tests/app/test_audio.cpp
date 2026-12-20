@@ -1,6 +1,7 @@
 // The sound side on the host: the sampler (a port of the mockup's playSample checks), the patch map and the instrument (p-locks reach
 // the voice, a note's end releases that note only, the degrade governor caps voices).
 #include <math.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -237,6 +238,43 @@ static void testPatch() {
     delete pj;
 }
 
+// The resolver (audio/Resolver.h, S12): eff follows base a block later, word by word, with the words that moved as dirty bits; a note's
+// locks resolve over eff exactly as makePatch laid them over the part's pages; parameter ids find their place
+static void testResolver() {
+    Project* pj = new Project;
+    makeDefaultProject(*pj);
+    audio::Resolver res;
+    res.bind(*pj);
+    ok(res.recompose() == 0, "bound: eff is base, nothing moved");
+    pj->parts[2].pages[PG_FLT1][1] = 17;
+    pj->parts[5].level = 3;
+    ok(res.eff(2).pages[PG_FLT1][1] != 17, "eff waits for the block");
+    const uint32_t moved = res.recompose();
+    ok(moved == ((1u << 2) | (1u << 5)), "the two parts that moved, and no other");
+    ok(memcmp(&res.eff(2), &pj->parts[2], sizeof(Part)) == 0 && memcmp(&res.eff(5), &pj->parts[5], sizeof(Part)) == 0, "eff is base again");
+    const int w = (int)((offsetof(Part, pages) + (PG_FLT1 * kParamsPerPage + 1) * sizeof(int16_t)) / 4);
+    ok(res.dirty(2) == (1ull << w) && res.dirty(5) == 1ull && res.dirty(0) == 0, "dirty bits: the one word each that moved");
+    ok(res.recompose() == 0 && res.dirty(2) == 0, "and the next block, none");
+    // a note's locks: the same patch as makePatch over the part's pages
+    const Lock locks[3] = {{lockKey(PG_FLT1, 1), 0, 90}, {lockKey(PG_GLOB, 0), 0, 1}, {lockKey(PG_AMP, 3), 0, 40}};
+    Part locked;
+    res.resolve(2, locks, 3, locked);
+    audio::Patch a, b;
+    makePatch(locked, nullptr, 0, 0, a);
+    makePatch(pj->parts[2], locks, 3, 0, b);
+    ok(memcmp(&a, &b, sizeof(a)) == 0, "a note's locks resolve to makePatch's patch, GLOBAL left out");
+    // ids
+    ok(audio::Resolver::slotOf(ParamId{unit::Cathode, 24}) == PG_FLT1 * kParamsPerPage + 1, "FLT1.CUTOFF's place");
+    ok(audio::Resolver::slotOf(ParamId{unit::SoundGlobal, 0}) == PG_GLOB * kParamsPerPage + 0, "GLOB.MASTER's place");
+    ok(audio::Resolver::slotOf(ParamId{unit::Sampler, 0}) == audio::Resolver::kNoSlot, "a sampler lane's parameter is not a sound's");
+    ok(res.eff(2, ParamId{unit::Cathode, 24}) == 17, "eff by id");
+    int rows = 0, matched = 0;   // every Cathode and SoundGlobal row has the place its lock key names
+    for (const ParamRow& r : kParamRows)
+        if (r.id.unit == unit::Cathode || r.id.unit == unit::SoundGlobal) { ++rows; matched += audio::Resolver::slotOf(r.id) == lockKey(r.page, r.slot); }
+    ok(rows > 0 && matched == rows, "every row of a sound finds the place its lock key names: " + std::to_string(matched) + " of " + std::to_string(rows));
+    delete pj;
+}
+
 // MIDI in and out on the lanes' channels (app/MidiMap.h)
 struct Sent { uint8_t st, d1, d2; int block; };
 static int gBlock = 0;   // the block being rendered (InstRig::run)
@@ -295,6 +333,25 @@ struct InstRig {
         }
     }
 };
+
+// The block clock (S12): an input stamped with the cycle counter finds the block it fell in and the sample inside it
+static uint32_t gCycles = 0;
+static void testBlockClock(SampleLib* lib) {
+    InstRig r(lib);
+    uint16_t f = 9;
+    ok(r.inst->blockAt(123, &f) == 0 && f == 0, "no block yet: block 0, frame 0");
+    r.inst->setCycleCounter([] { return gCycles; });
+    gCycles = 0xFFFFF000u;   // the counter wraps inside block 4
+    float l[32], rr[32];
+    for (int b = 0; b < 6; ++b) { r.inst->beginBlock(); r.inst->render(l, rr, 32); gCycles += 1280; }   // 1280 cycles a block: 40 a sample
+    const uint32_t start6 = gCycles - 1280;   // block 6 began here
+    ok(r.inst->blocks() == 6, "six blocks begun");
+    ok(r.inst->blockAt(start6, &f) == 6 && f == 0, "the last block's first sample");
+    ok(r.inst->blockAt(start6 + 40 * 31, &f) == 6 && f == 31, "its last sample");
+    ok(r.inst->blockAt(start6 + 1280 + 80, &f) == 7 && f == 2, "a stamp after it: the block running now");
+    ok(r.inst->blockAt(start6 - 1, &f) == 5 && f == 31, "the block before, its last sample");
+    ok(r.inst->blockAt(start6 - 1280 * 3 + 400, &f) == 3 && f == 10, "three blocks back, across the wrap");
+}
 
 static void testInstrument(SampleLib* lib) {
     {   // one long synth note per beat; voices never exceed the part's VOICES
@@ -2898,7 +2955,9 @@ int main() {
     testSampler(lib);
     testSamplerPool(lib);
     testPatch();
+    testResolver();
     testInstrument(&lib);
+    testBlockClock(&lib);
     testWavetablePhase();
     testWavetablePyramid();
     testReviewFindings(&lib);
