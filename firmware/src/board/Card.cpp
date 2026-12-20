@@ -899,6 +899,43 @@ int Card::scanWaves() {
     return n;
 }
 
+int Card::loadBackdrops(gfx::BackdropShelf& shelf) {
+    shelf = gfx::BackdropShelf{};
+    if (!mounted()) return 0;
+    static DIR dir;
+    if (f_opendir(&dir, "CATHODE/BD") != FR_OK) return 0;
+    FILINFO fi;
+    while (shelf.count < cap::kBackdrops && f_readdir(&dir, &fi) == FR_OK && fi.fname[0]) {
+        const char* f = fi.fname;
+        if ((fi.fattrib & AM_DIR) || strlen(f) != 9 || (f[0] | 32) != 'b' || (f[1] | 32) != 'd' || f[5] != '.' || (f[6] | 32) != 'n' || (f[7] | 32) != 'b' || (f[8] | 32) != 'd') continue;
+        if (f[2] < '0' || f[2] > '9' || f[3] < '0' || f[3] > '9' || f[4] < '0' || f[4] > '9') continue;
+        const core::UnitId id = (core::UnitId)((f[2] - '0') * 100 + (f[3] - '0') * 10 + (f[4] - '0'));
+        if (id == core::kNoUnit || shelf.find(id) || fi.fsize < gfx::kBackdropHeader || fi.fsize > gfx::kBackdropFileMax) continue;
+        char path[24] = "CATHODE/BD/";
+        strcat(path, f);
+        if (f_open(&gFile, path, FA_READ) != FR_OK) continue;
+        // SDRAM is a bump heap (nothing given back), so a file is looked at before memory is taken for it: its first chunk must say a
+        // backdrop of exactly this size
+        const size_t n = (size_t)fi.fsize;
+        UINT first = (UINT)(n > sizeof(gBuf) ? sizeof(gBuf) : n), got = 0;
+        bool ok = f_read(&gFile, gBuf, first, &got) == FR_OK && got == first && memcmp(gBuf, "NBD1", 4) == 0 && gBuf[4] &&
+                  n == gfx::kBackdropHeader + (size_t)(gBuf[8] | gBuf[9] << 8) * (gBuf[10] | gBuf[11] << 8) / 2;
+        uint8_t* bytes = ok ? new uint8_t[n] : nullptr;   // kept until the board restarts
+        if (ok) memcpy(bytes, gBuf, first);
+        for (size_t at = first; ok && at < n;) {   // through the internal buffer (the SD DMA and the D-cache)
+            const UINT want = (UINT)(n - at > sizeof(gBuf) ? sizeof(gBuf) : n - at);
+            ok = f_read(&gFile, gBuf, want, &got) == FR_OK && got == want;
+            if (ok) memcpy(bytes + at, gBuf, got);
+            at += want;
+        }
+        f_close(&gFile);
+        if (ok && gfx::Backdrop::parse(bytes, n, shelf.bd[shelf.count])) shelf.world[shelf.count++] = id;
+        else delete[] bytes;   // (a no-op on the board's SDRAM)
+    }
+    f_closedir(&dir);
+    return shelf.count;
+}
+
 // ---- project slots: two files taken in turn, /CATHODE/PROJn.DBP and PROJn.BAK. A save writes over the older one, reads it back, and only then counts: the
 // newest whole file is the project, and the one before it is what SHIFT + CLEAR goes back to. Nothing is renamed: FatFs's rename is two directory writes, and a power
 // cut between them leaves two names on one chain. A mark at the end of the file (after what readProject reads) counts the saves; a file without one is from

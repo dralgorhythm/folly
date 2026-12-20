@@ -42,12 +42,12 @@ add_test(NAME midi COMMAND midi_test)
 enable_language(C)
 set(FF ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/platform/FatFs)
 set(FW ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
-add_executable(storage_test storage/test_storage.cpp storage/test_card.cpp storage/SdModel.cpp ${FW}/storage/CardCheck.cpp ${FW}/board/Card.cpp ${FW}/board/CardSoak.cpp
+add_executable(storage_test storage/test_storage.cpp storage/test_card.cpp storage/SdModel.cpp ${FW}/storage/CardCheck.cpp ${FW}/board/Card.cpp ${FW}/board/CardSoak.cpp ${FW}/gfx/Backdrop.cpp
     ${FW}/app/Params.cpp ${FW}/app/FxParams.cpp ${FW}/app/WaveLib.cpp ${FW}/app/SampleLib.cpp ${FW}/app/Model.cpp ${FW}/app/FactoryProjects.cpp ${FW}/app/CostBridge.cpp ${FW}/app/ProjectFile.cpp
     ${FW}/app/MidiMap.cpp ${FF}/App/fatfs.c ${FF}/Target/sd_diskio.c ${FF}/Target/bsp_driver_sd.c
     ${FF}/src/ff.c ${FF}/src/ff_gen_drv.c ${FF}/src/diskio.c ${FF}/src/ffunicode.c)
 target_include_directories(storage_test PRIVATE storage storage/hal ${FW} ${FF}/App ${FF}/Target ${FF}/src)
-target_compile_definitions(storage_test PRIVATE ENABLE_DCACHE=1 SD_DMA_REACHES=sd_model_reaches DBOY_COST_LEAN=1)
+target_compile_definitions(storage_test PRIVATE ENABLE_DCACHE=1 SD_DMA_REACHES=sd_model_reaches DBOY_COST_LEAN=1 DBOY_BACKDROP_DIR="${CMAKE_CURRENT_SOURCE_DIR}/board/backdrops")
 set_source_files_properties(${FF}/App/fatfs.c ${FF}/Target/sd_diskio.c ${FF}/Target/bsp_driver_sd.c ${FF}/src/ff.c ${FF}/src/ff_gen_drv.c ${FF}/src/diskio.c
     ${FF}/src/ffunicode.c PROPERTIES COMPILE_OPTIONS -w)
 add_test(NAME storage COMMAND storage_test)
@@ -195,6 +195,15 @@ target_include_directories(lcd_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmw
 target_compile_definitions(lcd_test PRIVATE DBOY_LCD_FAKE_BUS=1)
 target_compile_options(lcd_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME lcd COMMAND lcd_test)
+
+# World backdrops (gfx/Backdrop.h, V01): bit-identical to the visual package's PNGs, a moving mark over one sends only the tiles it changed,
+# damaged files refused; prints the SDRAM a full shelf takes (the slice report). The bake tool's refusals: bake_backdrop_rules, below.
+add_executable(backdrop_test board/test_backdrop.cpp board/FakeLcdBus.cpp ../firmware/src/board/Lcd.cpp ../firmware/src/gfx/BootImage.cpp
+    ../firmware/src/gfx/Backdrop.cpp ../firmware/src/gfx/Canvas.cpp)
+target_include_directories(backdrop_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_definitions(backdrop_test PRIVATE DBOY_LCD_FAKE_BUS=1 DBOY_BACKDROP_DIR="${CMAKE_CURRENT_SOURCE_DIR}/board/backdrops")
+target_compile_options(backdrop_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME backdrop COMMAND backdrop_test)
 
 # Screen budgets: tiles changed per frame while playing, per view, against docs/LEDGER.md "Screens" (test_screen_budget.cpp).
 add_executable(screen_budget_test app/test_screen_budget.cpp board/FakeLcdBus.cpp ../firmware/src/board/Lcd.cpp ../firmware/src/gfx/BootImage.cpp
@@ -357,6 +366,7 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 # CI's docs rule (tools/ci_changes.py): the ledger and manifest count as host inputs, other docs don't.
 add_test(NAME ci_changes_rules COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../tools/ci_changes.py --self-test)
 add_test(NAME core_id_rules COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/core/check_ids.py --self-test)
+add_test(NAME bake_backdrop_rules COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../tools/bake_backdrop.py --self-test)
 add_test(NAME core_id_lists COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/core/check_ids.py ${CMAKE_CURRENT_SOURCE_DIR}/..)
 
 # The key path's lock-free queue and interrupt stamp (firmware/src/board/Input.h), interleaved across two threads; again under the thread sanitizer.
