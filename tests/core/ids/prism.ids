@@ -1,0 +1,25 @@
+# engines/Prism.cpp parameters: <unit>.<index> <name>. Append only.
+prism.0 MODEL
+prism.1 SHAPE
+prism.2 TIMBRE
+prism.3 MORPH
+prism.4 SUB
+prism.5 NOISE
+prism.6 TUNE
+prism.7 VEL_TIMB
+prism.8 CUTOFF
+prism.9 RESO
+prism.10 FTYPE
+prism.11 F_ENV
+prism.12 F_DECAY
+prism.13 KEYTRK
+prism.14 DRIVE
+prism.15 VEL_CUT
+prism.16 ATTACK
+prism.17 DECAY
+prism.18 SUSTAIN
+prism.19 RELEASE
+prism.20 LFO_RATE
+prism.21 LFO_DEPTH
+prism.22 LFO_DEST
+prism.23 LFO_SHAPE

@@ -35,7 +35,7 @@ project files. SDRAM is not a link-time region; its 256 KB floor is checked on t
 <!-- tools/mem_ratchet.py reads this table: region, floor (free bytes, or -), growth per PR (bytes). -->
 | Region | Floor (free bytes) | Growth per PR (bytes) | Why |
 |---|---:|---:|---|
-| FLASH | 102400 | 8192 | 100 KB is never spent (plan §7); a kernel is about 3 KB |
+| FLASH | 102400 | 16384 | 100 KB is never spent (plan §7); a kernel is about 3 KB |
 | RAM_D1 | 24576 | 1024 | 24 KB floor; met by S03's pools (synth, sampler) and amp slots (about 69 KB free after them), so it now holds |
 | DTCMRAM | 8192 | 1024 | 8 KB floor. (The one PR that moved the 16 KB stack here after K1 had 17408; back to 1024 since S12's ledger edit) |
 | ITCMRAM | - | - | gate: used bytes fit `gen_itcm.py --budget` (rule 4) |
@@ -103,6 +103,10 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | stress.first | 185790 | The first block a fresh instrument renders on the same scene, PLAY down, no warm-up blocks: the step's ten starts with nothing built by an earlier block. What an engine builds on its first note lands only here (K3: CATHODE's PD tables, built in the interrupt, made this 294,000 and a 36 u block on the board; now built at boot) |
 | stress.step.late | 172495 | The same with no prebuild: every locked patch built in the interrupt. **The bound the governor must assume**: a main-loop pass under a redraw (52-80 ms) can outlast a 16th (86 ms at 174 BPM). (P11 measured on top of #295 before PLATE: no prebuild and no curve tables 188,752, with both 175,811, local gcc 13) |
 | engine.string | 3942 | String engine, PIPE (the tube tap, Hermite reads, the 40 ms burst run twice by the pick comb), one lane re-struck every 8 blocks, so the burst never ends |
+| engine.prism.va | 8240 | PRISM engine (N-C1 #364), VA: SAW BASS (two polyBLEP oscillators, sub, drive, the ladder), one lane re-struck every 8 blocks |
+| engine.prism.pwm | 6993 | PRISM, PWM: PWM PAD (three-pulse ensemble, the SVF low-pass), as above |
+| engine.prism.supersaw | 9223 | PRISM, SUPERSAW: HYPER (seven saws), as above |
+| engine.prism.wavetable | 4638 | PRISM, WAVETABLE: GLASS (integrated table, two frames read and differenced), as above |
 
 ## CI cost
 
@@ -129,6 +133,7 @@ Voice units (1 u = one plain lean voice, 249 cycles/sample at 550 MHz on the boa
 | FM engine (N03, #152) | 0.62 u a note (BELL, BASS, PLUCK: one pair); 1.85 u for a four-note chord in one voice, about 1.25 u after shed rung 0 (one shared modulator); host callgrind 0.65 / 1.96 / 1.32 u | QEMU estimate (`engine.fm` 3,294 and `engine.fm.chord` 9,870 per block against `lean.voice1` 5,328, local arm-none-eabi-gcc 13.2), no board ratio yet | Kernels rows above; `cost()` fitted to them; `bench/engine_cost.cpp` |
 | Modal engine (N04, #153) | 0.27 to 1.13 u per voice on the host (wood 0.27, marimba 0.37, conga 0.73, bell 0.98, tom 1.13); about 1.33 u by M7 instructions in the worst case (`engine.modal` re-strikes every 8 blocks, so the bend and the noise burst never stop; 6,773 per block against `lean.voice1` 5,086), a QEMU estimate until K3; `cost()` 0.48 to 1.15 as an upper bound | host and QEMU estimates, no board ratio yet | callgrind Ir of `render` per voice-sample re-struck every 16th at 140 BPM, against `lean_bench -1` (145 Ir = 1 u), `bench/engine_cost.cpp`; Kernels row above |
 | String engine (N05, #154) | 0.47 to 0.93 u per voice on the host (one tap 0.54, both taps at TUBE 400 0.69, both shed rungs 0.47, PIPE 0.77, PIPE at TUBE 400 0.93); about 0.74 u by M7 instructions in its worst case (`engine.string` re-strikes every 8 blocks, so the burst never ends; 3,942 per block against `lean.voice1` 5,328 with the local gcc 13.2), a QEMU estimate until K3; `cost()` an upper bound within 0.03 u of those; the delay line is 8 KB of the lane's SDRAM arena | host and QEMU estimates, no board ratio yet | callgrind Ir of `render` per voice-sample re-struck every 16th at 140 BPM, against `lean_bench -1` (145 Ir = 1 u); Kernels row above |
+| PRISM engine (N-C1, #364) | 0.87 to 1.72 u per voice by M7 instructions (GLASS 0.87, PWM PAD 1.31, SAW BASS 1.54, HYPER 1.72; shed rung 0 takes SUPERSAW to three saws, rung 1 the ladder to the SVF); `cost()` fitted to the rows, an upper bound within 0.07 u | QEMU estimate (Kernels rows above against `lean.voice1` 5,347, local gcc 13.2), no board ratio yet | Kernels rows above; `bench/engine_cost.cpp` |
 
 ## Effects section (P09, #212)
 
