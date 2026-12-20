@@ -88,8 +88,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | seq.worlds | 1097 | Sequencer::process on DEMO's steps with Fireflies (FLAMS) on A and Sandpile (SCREE) on B, four lanes on each through every COMBINE, B hearing a fly lane: the mean (a world tick every ~8 blocks; the worlds' own ticks included) |
 | seq.worlds.worst | 6781 | that run's dearest block: one slot's tick and its taps, alone in its block (one of a step, slot A, slot B per block) |
 | engine.metal | 5336 | Metal engine, CYMBAL (the 808 cluster, both bands, high-pass), one lane re-struck every 8 blocks |
-| resolver.idle | 1903 | Resolver (S12): one block's recompose, ten sounds (X04), nothing moved (the check it replaced, a memcmp per part, was 2,571) |
-| resolver.note | 2637 | Resolver: a recompose with one knob moved, then a note's eight locks resolved over eff |
+| resolver.idle | 2278 | Resolver (S12): one block's recompose, ten sounds (X04), nothing moved: head, params and COLOUR (#350) compared (the check it replaced, a memcmp per part, was 2,571) |
+| resolver.note | 3126 | Resolver: a recompose with one knob moved, then a note's eight locks resolved over eff |
 | engine.fm | 3300 | FM engine, BELL (one carrier + modulator pair), one lane re-struck every 8 blocks |
 | engine.fm.chord | 9870 | FM engine, CHORD (MIN7: four pairs in one voice), as above |
 | engine.modal | 6773 | Modal engine, TOM (twelve membrane modes, the bend always moving), one lane re-struck every 8 blocks |
@@ -109,6 +109,8 @@ to a minute). Reported, not gated; the integrator weighs streams by cost per use
 |---|---:|---|
 | Before the tiers (#195) | 49.5 | #102 to #109; a docs-only PR cost 46 |
 | Tiers, before the merge queue | 89 | #190 #196 #198 #204 #206 #208 #209 #210 #211: docs-only #209 cost 2, small PRs 19 to 31; the C++ PRs 89 to 164, each run 6 to 9 times while rebasing to keep base = head |
+| Serial queue + per-tier stale rule | 49.5 | last 20 merged before #314 (#270 to #280); worst 118 to 171 from 5 to 8 reruns; PR wall ~16 min |
+| Smoke gate, main per batch (#314) | 45 | 13 PRs merged 20:22-21:20Z 2026-12-20, runs after #314 only: PR side median 39 (2-5 pushes each, ~13 a run), main batch runs 5.7 per PR; green PR run wall median 5.4 min (was ~16), no rebase reruns |
 
 ## CPU estimates per unit (not gated)
 

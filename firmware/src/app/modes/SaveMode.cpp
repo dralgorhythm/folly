@@ -136,7 +136,7 @@ void SaveMode::record(PresetRecord& rec) const {
     }
     const FxSettings& fx = p_.project().fx;
     const int part = p_.curSound();
-    for (int e = 0; e < 3; ++e) rec.send[e] = (uint8_t)clampi(fx.send[part][e], 0, 127);
+    for (int e = 0; e < kSendsUsed; ++e) rec.send[e] = (uint8_t)sendOf(p_.project(), part, e);   // (DELAY and REVERB: the sound's COLOUR)
     if (fx.amp[part][0] != 0) {
         rec.mask |= PM_AMP;
         for (int k = 0; k < kFxParams; ++k) rec.amp[k] = (uint8_t)clampi(fx.amp[part][k], 0, 127);
