@@ -174,6 +174,24 @@ target_link_libraries(model_v10_test PRIVATE fw_dsp_config)
 target_compile_options(model_v10_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME model_v10 COMMAND model_v10_test)
 
+# NMPJ, the v10 project file (firmware/src/app/ProjectFile.*, app::v10; cutover X02 #136) on the real registries, and its loader fuzzer: a
+# deterministic mutation run sized for CI, under the address and undefined-behaviour sanitizers (tests/fuzz/fuzz_project.cpp; DBOY_FUZZ_ITERS).
+file(GLOB _v10_file_engines CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/core/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/engines/*.cpp)
+set(_v10_file_srcs ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Params.cpp
+    ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp ${_v10_file_engines})
+add_executable(project_file_v10_test storage/test_project_file_v10.cpp ${_v10_file_srcs})
+target_include_directories(project_file_v10_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_link_libraries(project_file_v10_test PRIVATE fw_dsp_config)
+target_compile_options(project_file_v10_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME project_file_v10 COMMAND project_file_v10_test)
+add_executable(fuzz_project fuzz/fuzz_project.cpp ${_v10_file_srcs})
+target_include_directories(fuzz_project PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_link_libraries(fuzz_project PRIVATE fw_dsp_config)
+# (GCC's null checks make app/ParamIds.h's constexpr table asserts non-constant: those three stay off)
+target_compile_options(fuzz_project PRIVATE -Wall -Wextra -Wno-unused-parameter -fsanitize=address,undefined -fno-sanitize=null,nonnull-attribute,returns-nonnull-attribute -fno-sanitize-recover=all -fno-omit-frame-pointer)
+target_link_options(fuzz_project PRIVATE -fsanitize=address,undefined)
+add_test(NAME fuzz_project COMMAND fuzz_project)
+
 # The mode controllers (firmware/src/app/modes/) over the app::Panel boundary, with no app::Ui: a host unit test proving each is constructible from
 # PanelState + the Project/Transport/samples + the collaborators + the roles, and driving its bindings/cells and the typed lock transitions (issue #33).
 add_executable(panel_modes_test app/test_panel_modes.cpp ../firmware/src/app/Panel.cpp ../firmware/src/app/Bindings.cpp
