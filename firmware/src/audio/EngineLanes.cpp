@@ -9,16 +9,17 @@ namespace audio {
 using engines::EngineDesc;
 namespace colour = engines::colour;
 
-void EngineLanes::init(float sampleRate, VoicePool* pool, const SharedTables* tables, const app::SampleLib* samples) {
+void EngineLanes::init(float sampleRate, VoicePool* pool, const SharedTables* tables, const app::SampleLib* samples, uint32_t arenaBytes) {
     sr_ = sampleRate;
     pool_ = pool;
-    uint32_t arena = 0;   // SDRAM per lane (C3: taken in init only), the most any registered engine asks for
+    uint32_t arena = arenaBytes;   // SDRAM per lane (C3: taken in init only), the most any registered engine asks for
     for (int i = 0; i < engines::count(); ++i) if (engines::at(i)->arenaBytes > arena) arena = engines::at(i)->arenaBytes;
     for (int i = 0; i < cap::kLanes; ++i) {
         Lane& L = lanes_[i];
         L.host = this;
         L.index = i;
         L.arena = arena ? new unsigned char[arena] : nullptr;
+        arenaBytes_ = arena;
         L.ctx = engines::HitCtx{sampleRate, tables, samples, L.arena};
         colour::reset(L.cs);
     }
@@ -27,19 +28,21 @@ void EngineLanes::init(float sampleRate, VoicePool* pool, const SharedTables* ta
 
 void EngineLanes::bind(int lane, core::UnitId engine, const int16_t* values, const int16_t* colourValues, int voices, uint32_t gen) {
     const EngineDesc* d = engines::find(engine);
-    if (!d) {   // silent; the id is kept so a later bind of the same id changes nothing
-        Lane& L = lanes_[lane];
-        if (L.id != engine) { stopAll(lane); L.id = engine; L.d = nullptr; }
-        L.values = values;
-        L.colourValues = colourValues;
-        if (L.gen != gen || !L.compiled) { L.gen = gen; compile(L); }
-        return;
-    }
+    if (!d) { bindSilent(lane, engine, values, colourValues, gen); return; }
     bind(lane, d, values, colourValues, voices, gen);
+}
+
+void EngineLanes::bindSilent(int lane, core::UnitId engine, const int16_t* values, const int16_t* colourValues, uint32_t gen) {
+    Lane& L = lanes_[lane];   // the id is kept so a later bind of the same id changes nothing; COLOUR still compiles (a tail may ring)
+    if (L.id != engine || L.d) { stopAll(lane); L.id = engine; L.d = nullptr; }
+    L.values = values;
+    L.colourValues = colourValues;
+    if (L.gen != gen || !L.compiled) { L.gen = gen; compile(L); }
 }
 
 void EngineLanes::bind(int lane, const EngineDesc* d, const int16_t* values, const int16_t* colourValues, int voices, uint32_t gen) {
     Lane& L = lanes_[lane];
+    if (d->arenaBytes > arenaBytes_) { bindSilent(lane, d->id, values, colourValues, gen); return; }   // more arena than init took: never a write past it
     const core::UnitId engine = d->id;
     if (engine != L.id || L.d != d || !L.compiled) {
         if (engine != L.id || L.d != d) stopAll(lane);

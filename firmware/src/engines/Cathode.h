@@ -15,6 +15,7 @@ constexpr int kParams = 9 * kPageKnobs;   // OSC 1, OSC 2, SUB, FILTER 1, FILTER
 extern const ParamDef kParamDefs[kParams];
 extern const PageDef kPages[];
 extern const uint8_t kPageCount;
+extern const EngineDesc kDesc;   // defined by the host (lean/LeanEngine.cpp): a kernel build that names it does not link
 
 }  // namespace cathode
 }  // namespace engines

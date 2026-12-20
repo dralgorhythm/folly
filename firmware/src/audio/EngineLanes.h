@@ -27,8 +27,9 @@ class EngineLanes {
     static constexpr int kSeg = 16;               // the contract's longest segment
     static constexpr int32_t kNoVoice = -1;
 
-    // `pool`: the shared voices (the instrument's). Arenas for engines that ask for one are taken here, sized to the largest registered engine's.
-    void init(float sampleRate, VoicePool* pool, const SharedTables* tables, const app::SampleLib* samples);
+    // `pool`: the shared voices (the instrument's). Arenas for engines that ask for one are taken here, sized to the largest registered engine's
+    // or `arenaBytes` if more (the host's own rows: audio/HostRows.h). A row asking for more than that binds silent.
+    void init(float sampleRate, VoicePool* pool, const SharedTables* tables, const app::SampleLib* samples, uint32_t arenaBytes = 0);
 
     // The sound a lane plays: its engine id (an id this build lacks, or kNoUnit, plays silent), its values (the engine's own, by ParamDef index)
     // and COLOUR's, its VOICES, and the generation of those values. A changed engine lets go of the old one's voices at once (their state means
@@ -57,6 +58,7 @@ class EngineLanes {
     void shed(int lane, uint16_t engineMask, uint16_t colourMask);   // the governor's rungs; held until the next shed() (recompiles re-apply them)
 
    private:
+    void bindSilent(int lane, core::UnitId engine, const int16_t* values, const int16_t* colourValues, uint32_t gen);
     struct alignas(16) PatchBuf { unsigned char b[cap::kPatchBytes]; };
     struct Locked { PatchBuf p; int8_t lane = -1; uint32_t gen = 0; };
     struct Slot { void* v = nullptr; int8_t patch = -1; bool held = false; uint32_t order = 0; };   // patch: -1 the base, else a Locked index
@@ -93,6 +95,7 @@ class EngineLanes {
     void renderVoices(Lane& L, float* l, float* r, int n);
 
     float sr_ = 44100.0f;
+    uint32_t arenaBytes_ = 0;
     VoicePool* pool_ = nullptr;
     uint32_t order_ = 0;
     Lane lanes_[cap::kLanes];
