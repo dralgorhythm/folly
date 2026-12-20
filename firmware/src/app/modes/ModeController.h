@@ -50,9 +50,7 @@ class ModeController {
     // A key pressed while this mode is on screen, before Ui's own handling. True: done. False: falls through to Ui (the keys that do the same everywhere,
     // and this mode's keys where it has nothing of its own to do).
     virtual bool key(Key k) { (void)k; return false; }
-
-    // The mode's own key pressed again while it is on screen: the next of its views, with the toast that names it. A mode with one view has nothing to do.
-    virtual void cycleView() {}
+    // (no cycleView: a key opens one page and again goes home, design 11; a page's faces are the arrows', Ui::stepFace)
 };
 
 }  // namespace app

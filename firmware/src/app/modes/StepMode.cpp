@@ -131,22 +131,28 @@ float StepMode::bar(const Bind& bd) const {
     return bd.id == B::StepSample ? p_.browser().bar(p_.pickFor(Panel::PickStep)) : -1.0f;
 }
 
-// the tracker's keys first (there a key is a row or a lane); then the view key again, and the cursor along the lane's steps
+// the tracker's keys first (there UP and DOWN are rows); then OK toggles the cursor's step, SHIFT + an arrow moves the cursor. The arrows alone are the faces (Ui::stepFace)
 bool StepMode::key(Key k) {
     if (trackerOn() && trackerKey(k)) return true;
     switch (k) {
-        case Key::StepK: cycleView(); return true;
         case Key::Ok: p_.step(p_.ps.sel, p_.ps.cursor).flags ^= kStepOn; p_.dirty(); return true;   // (the tracker's OK is trackerKey's)
-        case Key::Left: p_.ps.cursor = (p_.ps.cursor + p_.lane().len - 1) % p_.lane().len; p_.ps.stepPage = p_.ps.cursor / 8; p_.dirty(); return true;
-        case Key::Right: p_.ps.cursor = (p_.ps.cursor + 1) % p_.lane().len; p_.ps.stepPage = p_.ps.cursor / 8; p_.dirty(); return true;
+        case Key::Left: case Key::Right: {   // SHIFT + an arrow: the cursor along the lane's steps (the arrows alone are the faces)
+            if (!p_.ps.shift) return false;
+            const int n = p_.lane().len;
+            p_.ps.cursor = (p_.ps.cursor + (k == Key::Right ? 1 : n - 1)) % n;
+            p_.ps.stepPage = p_.ps.cursor / 8;
+            p_.dirty();
+            return true;
+        }
         default: return false;
     }
 }
 
-void StepMode::cycleView() {
-    sub_ = (sub_ + 1) % 3;
+// The faces in the panel map's order (Views.cpp): STEPS, TRACKER, CHORD (a sampler lane: SAMPLES). sub_ keeps its old numbers (the web state reads them).
+void StepMode::setFace(int f) {
+    sub_ = f == 0 ? 0 : f == 1 ? 2 : 1;
     if (sub_ == 2) enter();
-    p_.say(sub_ == 2 ? "STEP 3/3: TRACKER" : sub_ ? (p_.isSamplerPart(p_.ps.sel) ? "STEP 2/3: SAMPLE PER STEP" : "STEP 2/3: CHORD AND ARP") : "STEP 1/3: NOTE DATA");
+    p_.dirty();
 }
 
 }  // namespace app

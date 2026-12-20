@@ -7,7 +7,7 @@ namespace app {
 
 // SOUND: the part's pages (OSC 1 ... GLOBAL), eight knobs a page; or, on a sampler's SLICE page, the slices one by one (SLICE EDIT). The page itself (PanelState::page)
 // is the panel's: BROWSE and the back key share it. The slice being edited, and whether the slice knobs are on, are its view-state.
-// The page keys open SOUND from any mode, so they stay in Ui::pressKey; the one thing in them that is SOUND's own, the SLICE key again, comes here (pageKey).
+// The panel map's keys and the arrows open its pages (Ui::openPlace, Ui::stepFace); OK on the SLICE face turns the slice knobs on.
 // ROOT and the sample knobs' FOLDER (shared with PLAY and STEP) stay in Ui's switches.
 class SoundMode final : public ModeController {
    public:
@@ -25,8 +25,7 @@ class SoundMode final : public ModeController {
 
     int sliceSel() const { return sel_; }
     bool editing() const { return edit_; }   // the slice knobs asked for (they are on when no step lock is open: Ui::sliceEdit)
-    // A page key was pressed towards `target`. True: it was the SLICE key again on the SLICE page, and it has turned the slice knobs on. False: it leaves them off.
-    bool pageKey(int target);
+    void endEdit() { edit_ = false; }   // a page key or an arrow left the face: the slice knobs are off when SLICE comes back
     void fixSel(int count);                                                           // an undo of the cut: the slice inside the table as it is now
     void resetSel() { sel_ = 0; }                                                     // a sample cut anew
 
