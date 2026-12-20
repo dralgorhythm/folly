@@ -4,8 +4,8 @@ World backdrops are pictures, so "the tests pass" says nothing about whether the
 cheap and checkable: **source → art grid → bake → firmware preview → checks → review → next round.**
 
 1. **Source.** Either a painter here (`fireflies.py`, `sandpile.py`: deterministic, built on `pk.py`, a 16-colour indexed
-   painter on the 320x180 art grid), or any outside image (Gemini, a sketch) reduced to the art grid by hand or by a
-   prep step (v2). Every painter keeps the world's anchors where its face draws (`worlds/<World>Face.cpp`).
+   painter on the 320x180 art grid), or any outside image (Gemini, a sketch) reduced by
+   `prep.py SRC OUT.png` (16:9 crop, area-average to the grid, ≤16 colours or a `--palette` of hex codes, lone pixels cleaned). Every painter keeps the world's anchors where its face draws (`worlds/<World>Face.cpp`).
 2. **Bake.** `tools/bake_backdrop.py` is the format's gate: 960x540, ≤16 exact RGB565 colours, ≤40 KB stored.
 3. **Preview.** `preview.py WORLD SRC.png OUT` draws the WORLD page with the firmware's own raster (`render_screens`,
    live marks and frame included): judge that, never the bare backdrop.
