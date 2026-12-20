@@ -163,8 +163,10 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // a CATHODE note event waiting for its sample inside the block
     struct Ev {
         uint8_t on, part, note;   // note: index into notes_[part]
+        uint8_t live;             // 1: a key, MIDI or a preview (no musical tick: DRIFT draws from the lane's clock)
         uint16_t gen;
         int16_t offset;
+        core::Tick tick;          // a step's hit: its tick (DRIFT's dice)
         float vel;
         uint8_t nLocks;
         app::Lock locks[app::kLocksPerStep];

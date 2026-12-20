@@ -1,0 +1,280 @@
+// Worlds driving lanes (W00, #144): the sequencer's host side of C2, on the sequencer alone (no UI, no audio). What the hit-list gate
+// (scripts/worlds-*.play) pins byte for byte, this holds to properties: taps play exactly the world's channel, COMBINE is the set algebra it
+// names, every world candidate ends as one Hit or one Silenced, the hits in ticks do not depend on the audio block size, QUANTIZE lands on its
+// grid, CYCLE loops, a slot never hears itself, ghost steps show the latest pass, world zero publishes its readings.
+//   ctest --test-dir tests/build -R world_lanes
+#include <stdio.h>
+
+#include <algorithm>
+#include <map>
+#include <tuple>
+#include <vector>
+
+#include "WorldProjects.h"
+#include "app/Sequencer.h"
+#include "app/Transport.h"
+#include "core/NoteEvent.h"
+#include "worlds/WorldHost.h"
+
+namespace {
+
+int fails = 0;
+#define CHECK(c, ...) do { if (!(c)) { ++fails; printf("FAIL %s:%d: %s: ", __FILE__, __LINE__, #c); printf(__VA_ARGS__); printf("\n"); } } while (0)
+
+constexpr uint32_t kRate = 44100;
+constexpr int kBar = core::kTicksPerBar;
+
+struct Hit {
+    uint32_t tick;
+    int lane, vel, rank;
+    bool operator==(const Hit& o) const { return tick == o.tick && lane == o.lane && vel == o.vel && rank == o.rank; }
+    bool operator<(const Hit& o) const { return std::tie(tick, lane, vel, rank) < std::tie(o.tick, o.lane, o.vel, o.rank); }
+};
+
+struct Sink : app::NoteSink {
+    std::vector<Hit> hits;
+    std::vector<core::ProbeEvent> probes;
+    int32_t n = 0;
+    int32_t noteOn(const app::NoteStart& s, int) override {
+        hits.push_back({s.tick, s.lane, (int)(s.vel01 * 127.0f + 0.5f), s.rank});
+        return n++;
+    }
+    void noteOff(int, int32_t, int) override {}
+    static void probe(void* ctx, const core::ProbeEvent& e) { static_cast<Sink*>(ctx)->probes.push_back(e); }
+};
+
+struct Run {
+    app::Project* pj = new app::Project;
+    app::Transport tp;
+    Sink sink;
+    app::Sequencer* seq;
+    std::vector<uint64_t> ghostAtEnd;
+    explicit Run(void (*build)(app::Project&)) {
+        build(*pj);
+        seq = new app::Sequencer(*pj, tp, sink);
+        seq->setSampleRate(kRate);
+        seq->setProbe(Sink::probe, &sink);
+    }
+    ~Run() { delete seq; delete pj; }
+    // PLAY, then `bars` bars in blocks of `block` frames; `each` runs before every block
+    template <class F> void play(int bars, int block, F each) {
+        tp.playing = 1;
+        tp.playGen = tp.playGen + 1;
+        const uint64_t frames = (uint64_t)bars * 16 * kRate * 60 / pj->bpm / 4;
+        for (uint64_t f = 0; f < frames; f += block) { each(*this); seq->process(block, (uint32_t)(f * 1000 / kRate)); }
+        for (int l = 0; l < app::kLanes; ++l) ghostAtEnd.push_back(seq->ghostSteps(l));
+    }
+    void play(int bars, int block = 32) { play(bars, block, [](Run&) {}); }
+    std::vector<Hit> lane(int l) const {
+        std::vector<Hit> v;
+        for (const Hit& h : sink.hits) if (h.lane == l) v.push_back(h);
+        return v;
+    }
+};
+
+// The world on its own, as the host would run it with QUANTIZE off: its hits on channel `ch`, in ticks.
+std::vector<worlds::TimedHit> worldHits(const app::WorldSetup& ws, int ch, uint32_t ticks) {
+    worlds::Slot s;
+    worlds::start(s, worlds::find(ws.type), ws.seed, ws.knobs);
+    s.mischief = ws.mischief;
+    std::vector<worlds::TimedHit> v;
+    worlds::TimedHit h[cap::kWorldChannels * cap::kHitsPerChannelPerStep];
+    for (uint32_t t = 0; t < ticks; ++t) {
+        const int n = worlds::merge(h, worlds::tick(s, t, h, (int)(sizeof h / sizeof h[0])));
+        for (int k = 0; k < n; ++k) if (h[k].channel == ch) v.push_back(h[k]);
+    }
+    return v;
+}
+
+int count(const Sink& s, core::ProbeKind k, int lane, int why = -1) {
+    int n = 0;
+    for (const core::ProbeEvent& e : s.probes)
+        if (e.kind == k && e.a == lane && e.b == (uint8_t)core::Origin::World && (why < 0 || e.c == why)) ++n;
+    return n;
+}
+
+void testTapsAndCombine() {
+    Run r(play::makeWorldsFireflies);
+    const int bars = 8;
+    r.play(bars);
+    const app::Ground& g = r.pj->grounds[0];
+    const uint32_t played = r.sink.hits.empty() ? 0 : r.sink.hits.back().tick + 1;
+    auto inRun = [&](const std::vector<worlds::TimedHit>& w) { std::vector<worlds::TimedHit> v; for (auto& h : w) if (h.tick < played) v.push_back(h); return v; };
+    // a world-only tap plays exactly its channel: same ticks, velocities and ranks
+    for (int l = 0; l < 4; ++l) {
+        const auto want = inRun(worldHits(g.worlds[0], l, bars * kBar));
+        const auto have = r.lane(l);
+        CHECK(have.size() == want.size() && !want.empty(), "lane %d: %zu hits, the world's channel has %zu", l, have.size(), want.size());
+        for (size_t k = 0; k < have.size() && k < want.size(); ++k)
+            CHECK(have[k].tick == want[k].tick && have[k].vel == want[k].vel && have[k].rank == want[k].rank, "lane %d hit %zu: tick %u vs %u", l, k, have[k].tick, want[k].tick);
+    }
+    // COMBINE, against the lane's own steps where each hit falls (Ground 0 is the only Ground here: its step = tick / step % lane length)
+    auto stepOn = [&](int l, uint32_t t) { const int ps = (int)(t / cap::kTicksPerStep) % (g.bars * cap::kStepsPerBar); return app::stepPlays(g, l, ps % g.lanes[l].len, false); };
+    for (int l = 5; l <= 7; ++l) {
+        const auto world = inRun(worldHits(g.worlds[0], g.lanes[l].channel, bars * kBar));
+        std::vector<uint32_t> want, have;
+        for (auto& h : world) {
+            const bool on = stepOn(l, h.tick);
+            if (g.lanes[l].combine == app::COMB_AGREE ? on : g.lanes[l].combine == app::COMB_STEPS_SILENCE ? !on : true) want.push_back(h.tick);
+        }
+        for (const core::ProbeEvent& e : r.sink.probes)   // the lane's world hits, as the trace names them (BOTH also plays steps, origin Step)
+            if (e.kind == core::ProbeKind::Hit && e.a == l && e.b == (uint8_t)core::Origin::World) have.push_back(e.tick);
+        if (g.lanes[l].combine == app::COMB_BOTH) CHECK(r.lane(l).size() > have.size(), "lane %d (BOTH) plays its own steps too", l);
+        CHECK(have == want && !want.empty(), "lane %d (combine %d): %zu world hits through COMBINE, %zu expected", l, g.lanes[l].combine, have.size(), want.size());
+        // every candidate is accounted for: a Hit or a Silenced (Combine), one each
+        CHECK(count(r.sink, core::ProbeKind::Hit, l) + count(r.sink, core::ProbeKind::Silenced, l, (int)core::Why::Combine) == (int)world.size(),
+              "lane %d: %d hits + %d silenced for %zu candidates", l, count(r.sink, core::ProbeKind::Hit, l), count(r.sink, core::ProbeKind::Silenced, l), world.size());
+    }
+    // the kick lane (steps) is untouched: no world candidates on it
+    CHECK(count(r.sink, core::ProbeKind::Hit, 4) == 0 && !r.lane(4).empty(), "the step lane plays its own steps only");
+}
+
+void testBlockSizeInvariance() {
+    void (*const builds[])(app::Project&) = {play::makeWorldsFireflies, play::makeWorldsSandpile, play::makeWorldsCoupled};
+    for (auto build : builds) {
+        std::vector<Hit> ref;
+        for (int block : {32, 7, 256}) {
+            Run r(build);
+            r.tp.nextPat = 1;   // (the coupled project lands Ground 1 after Ground 0's first pass; the others play Ground 1's empty bar)
+            if (build != play::makeWorldsCoupled) r.tp.nextPat = -1;
+            r.play(8, block);
+            std::vector<Hit> h = r.sink.hits;
+            std::sort(h.begin(), h.end());
+            // the last few hits may fall either side of the run's last block: compare the first 7 bars
+            h.erase(std::remove_if(h.begin(), h.end(), [](const Hit& x) { return x.tick >= 7u * kBar; }), h.end());
+            if (ref.empty()) ref = h;
+            CHECK(!h.empty() && h == ref, "block %d: %zu hits, %zu at block 32", block, h.size(), ref.size());
+        }
+    }
+}
+
+void testQuantizeAndCoupling() {
+    Run r(play::makeWorldsCoupled);
+    r.play(2);
+    const auto a = r.lane(0);
+    CHECK(!a.empty(), "fly 1 plays");
+    for (const Hit& h : a) CHECK(h.tick % (2 * cap::kTicksPerStep) == 0, "QUANTIZE 100 to 8ths: tick %u", h.tick);
+    // Aftershock on B hears lane 1 (fly 1): its first shock comes on or after fly 1's first flash, not before
+    std::vector<Hit> b;
+    for (int l = 2; l <= 4; ++l) for (const Hit& h : r.lane(l)) b.push_back(h);
+    std::sort(b.begin(), b.end());
+    CHECK(!b.empty() && b.front().tick >= a.front().tick, "B's first hit %u, A's first flash %u", b.empty() ? 0 : b.front().tick, a.front().tick);
+    // with nothing to hear, Aftershock is quiet or different: the input bus is what drives it
+    Run q(play::makeWorldsCoupled);
+    q.pj->grounds[0].worlds[1].hear = app::kHearNone;
+    q.play(2);
+    std::vector<Hit> bq;
+    for (int l = 2; l <= 4; ++l) for (const Hit& h : q.lane(l)) bq.push_back(h);
+    std::sort(bq.begin(), bq.end());
+    CHECK(bq != b, "B hearing lane 1 plays otherwise than B hearing nothing");
+}
+
+// B's world hits (lanes 3-5), as the trace names them
+std::vector<std::pair<uint32_t, int>> worldHitsOf(const Run& r, int from, int to) {
+    std::vector<std::pair<uint32_t, int>> v;
+    for (const core::ProbeEvent& e : r.sink.probes)
+        if (e.kind == core::ProbeKind::Hit && e.b == (uint8_t)core::Origin::World && e.a >= from && e.a <= to) v.push_back({e.tick, e.a});
+    return v;
+}
+
+void testNeverHearsItself() {
+    // sanitize keeps `hear` off a lane that plays the slot itself; the host holds anyway. Aftershock on B hears lane 3, which taps B's FIRST and
+    // (BOTH) plays a step on each beat: B must hear the steps only, exactly as when the same steps sit on a lane of their own (lane 10).
+    auto setup = [](app::Project& pj, bool own) {
+        app::Ground& g = pj.grounds[0];
+        g.worlds[0].type = core::kNoUnit;   // (A off: B hears steps only)
+        for (int l = 0; l < 2; ++l) g.lanes[l].source = app::SRC_STEPS;
+        app::Ground& h = pj.grounds[1];
+        h = g;
+        const int stepsLane = own ? 2 : 9;
+        g.lanes[2].combine = own ? app::COMB_BOTH : app::COMB_WORLD;
+        g.lanes[stepsLane].len = 16;
+        for (int i = 0; i < 16; ++i) app::stepAt(g, stepsLane, i).flags = i % 4 == 0 ? app::kStepOn : 0;
+        g.worlds[1].hear = (uint8_t)stepsLane;
+    };
+    Run own(play::makeWorldsCoupled), apart(play::makeWorldsCoupled);
+    setup(*own.pj, true);
+    setup(*apart.pj, false);
+    own.play(2);
+    apart.play(2);
+    const auto a = worldHitsOf(own, 2, 4), b = worldHitsOf(apart, 2, 4);
+    CHECK(a == b && !b.empty(), "B hearing a lane it plays hears only that lane's steps (%zu vs %zu world hits)", a.size(), b.size());
+}
+
+void testCycle() {
+    Run r(play::makeWorldsSandpile);   // CYCLE 4 bars, Mischief 0, hearing nothing: the world loops every 4 bars, QUANTIZE and lead included
+    r.play(13);
+    std::map<uint32_t, std::vector<Hit>> byCycle;
+    for (const Hit& h : r.sink.hits) if (h.lane < 4 && h.tick < 12u * kBar) byCycle[h.tick / (4 * kBar)].push_back({h.tick % (4 * kBar), h.lane, h.vel, h.rank});
+    CHECK(byCycle.size() == 3 && !byCycle[0].empty(), "three cycles with hits (%zu)", byCycle.size());
+    for (auto& c : byCycle) CHECK(c.second == byCycle[0], "cycle %u repeats the first (%zu vs %zu hits)", c.first, c.second.size(), byCycle[0].size());
+}
+
+void testMuteAndEnergy() {
+    Run r(play::makeWorldsFireflies);
+    r.pj->sounds[0].mute = 1;
+    r.play(2);
+    CHECK(r.lane(0).empty() && count(r.sink, core::ProbeKind::Silenced, 0, (int)core::Why::Muted) > 0, "a muted lane's world candidates end as Silenced (Muted)");
+    CHECK(!r.lane(1).empty(), "the other lanes play on");
+    static_assert(app::Sequencer::energyLevel() == cap::kRanks - 1, "until Energy lands every rank sounds");
+}
+
+void testGhostSteps() {
+    Run r(play::makeWorldsFireflies);
+    r.play(4);
+    const app::Ground& g = r.pj->grounds[0];
+    const uint32_t lastStep = (uint32_t)r.tp.gstep;
+    for (int l = 0; l < 8; ++l) {
+        const int len = g.lanes[l].len;
+        uint64_t want = 0;
+        for (const Hit& h : r.lane(l))   // the world hits delivered in the lane's latest pass (its last `len` steps)
+            if (h.tick / cap::kTicksPerStep + len > lastStep && (l != 7 || h.rank || h.tick % cap::kTicksPerStep)) want |= 1ull << ((h.tick / cap::kTicksPerStep) % (g.bars * cap::kStepsPerBar) % len);
+        if (l == 4) want = 0;   // (steps are never ghosts)
+        if (l == 7) continue;   // (BOTH: a world hit on one of its own steps is a ghost too; the filter above cannot tell them apart)
+        CHECK(r.ghostAtEnd[l] == want, "lane %d ghost row %llx, want %llx", l, (unsigned long long)r.ghostAtEnd[l], (unsigned long long)want);
+    }
+}
+
+void testWorldZero() {
+    Run r(play::makeWorldsFireflies);
+    std::vector<uint16_t> bar;
+    r.play(1, 32, [&](Run& x) { bar.push_back(x.seq->zeroReading(0)); });
+    CHECK(r.seq->zeroReading(2) == 65535, "world zero's ENERGY reads the full level (%u)", r.seq->zeroReading(2));
+    int rises = 0;
+    for (size_t k = 1; k < bar.size(); ++k) rises += bar[k] > bar[k - 1];
+    CHECK(rises > 300, "BAR rises through the bar (%d rises)", rises);
+    CHECK(r.seq->reading(0, 0) != 0 || r.seq->reading(0, 1) != 0, "slot A publishes Fireflies' readings");
+}
+
+void testOneDearThingPerBlock() {
+    // worlds/WorldHost.h: at most one of {a step's notes, slot A's tick, slot B's tick} per block (both slots busy, a step every ~190 blocks)
+    Run r(play::makeWorldsCoupled);
+    int both = 0, blocks = 0, worldBlocks = 0;
+    uint32_t a = 0, b = 0;
+    int32_t g = -1;
+    r.play(4, 32, [&](Run& x) {
+        const uint32_t na = x.seq->worldTicks(0), nb = x.seq->worldTicks(1);
+        const int spent = (na != a) + (nb != b) + (x.tp.gstep != g);
+        both += spent > 1;
+        worldBlocks += na != a || nb != b;
+        ++blocks;
+        a = na; b = nb; g = x.tp.gstep;
+    });
+    CHECK(worldBlocks > 100 && both == 0, "%d of %d blocks ran more than one of step, A, B (%d with a world tick)", both, blocks, worldBlocks);
+}
+
+}   // namespace
+
+int main() {
+    testTapsAndCombine();
+    testBlockSizeInvariance();
+    testQuantizeAndCoupling();
+    testNeverHearsItself();
+    testCycle();
+    testMuteAndEnergy();
+    testGhostSteps();
+    testWorldZero();
+    testOneDearThingPerBlock();
+    printf("world lanes: %d failed\n", fails);
+    return fails ? 1 : 0;
+}

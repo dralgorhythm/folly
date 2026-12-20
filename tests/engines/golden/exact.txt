@@ -1,6 +1,7 @@
 # tests/engines/exact_engines.cpp: case, FNV-1a 64 of the float output bits (-ffp-contract=off, CI's host runner)
 colour BITS.hi 20d8e5989b216143
 colour DELAY.hi ced2bffe85b8797f
+colour DRIFT.hi 05d99733f49e2dfb
 colour DRIVE.hi 416a2aebe2043717
 colour DUCK.hi ced2bffe85b8797f
 colour ENV DECAY.hi ced2bffe85b8797f
@@ -17,6 +18,7 @@ colour RATE.hi 5fd8edcd32b46623
 colour RESO.hi ced2bffe85b8797f
 colour REVERB.hi ced2bffe85b8797f
 colour busy 3ceb3877e0704b63
+colour busy DRIFT.hi e9878585d69e5d47
 colour default ced2bffe85b8797f
 engine.DRUM ATTACK A.hi d68432b1115e9b83
 engine.DRUM ATTACK B.hi 8f5fe4ad95a97520

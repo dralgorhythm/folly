@@ -17,10 +17,11 @@ const ParamDef kParamDefs[kParams] = {
     {"LEVEL", -600, 60, 0, Display::TenthDb, kLv, nullptr},     {"PAN", -1000, 1000, 0, Display::Bipolar, kLv, nullptr},
     {"REVERB", 0, 1000, 0, Display::Permille, kLv, nullptr},    {"DELAY", 0, 1000, 0, Display::Permille, kLv, nullptr},
     {"ENV DECAY", 10, 2000, 200, Display::Ms, 0, nullptr},    {"BITS", 0, 1000, 0, Display::Permille, 0, nullptr},
-    {"RATE", 0, 1000, 0, Display::Permille, 0, nullptr},     {"DUCK", 0, 1000, 0, Display::Permille, 0, nullptr},
+    {"RATE", 0, 1000, 0, Display::Permille, 0, nullptr},       {"DRIFT", 0, 1000, 0, Display::Permille, 0, nullptr},
+    {"DUCK", 0, 1000, 0, Display::Permille, 0, nullptr},
 };
 const PageDef kPage = {"COLOUR", Group::Colour, {FILTER, RESO, ENV, DRIVE, LEVEL, PAN, REVERB, DELAY}};
-const PageDef kDeepPage = {"COLOUR+", Group::Colour, {ENV_DECAY, BITS, RATE, DUCK, kNoParam, kNoParam, kNoParam, kNoParam}};
+const PageDef kDeepPage = {"COLOUR+", Group::Colour, {ENV_DECAY, BITS, RATE, DRIFT, DUCK, kNoParam, kNoParam, kNoParam}};
 
 namespace {
 constexpr int16_t kDeadZone = 10;   // FILTER within +-10 of the centre is off: an endless encoder needs somewhere to rest
@@ -51,6 +52,7 @@ void compile(const int16_t* v, float sr, Patch& p) {
     p.gainR = g * (pan < 0.0f ? 1.0f + pan : 1.0f);
     p.sendReverb = (float)v[REVERB] * 0.001f;
     p.sendDelay = (float)v[DELAY] * 0.001f;
+    p.drift = (float)v[DRIFT] * 0.001f;
 }
 
 float cost(const Patch& p) {
@@ -71,6 +73,47 @@ void hit(State& s, const Patch& p, float vel) {
     if (!(p.parts & kFilterEnv)) return;
     s.env = vel;
     s.ctl = 0;   // new coefficients on the next sample
+}
+
+namespace {
+// A draw as a triangular value in -1..1: the sum of its two 16-bit halves (most hits near the centre, none past the bounds).
+inline float tri(uint32_t r) { return (float)((int32_t)(r & 0xFFFFu) + (int32_t)(r >> 16) - 65535) * (1.0f / 65535.0f); }
+}  // namespace
+
+Drift drift(const Patch& p, uint32_t rLevel, uint32_t rPitch, uint32_t rTone) {
+    Drift d;
+    if (p.drift <= 0.0f) return d;
+    d.gain = lean::fastExp2(p.drift * kDriftDb * tri(rLevel) * (3.3219281f / 20.0f));   // dB -> gain: 2^(dB log2(10) / 20)
+    d.cents = (int8_t)lean::floorInt(p.drift * (float)kDriftCents * tri(rPitch) + 0.5f);
+    d.oct = p.drift * kDriftOct * tri(rTone);
+    return d;
+}
+
+void hit(State& s, const Patch& p, float vel, const Drift& d) {
+    hit(s, p, vel);
+    if (d.gain != s.gTo || s.gLeft) {   // DRIFT 0 with the level at rest: nothing moves, so the stage is exactly as without DRIFT
+        s.gTo = d.gain;
+        s.gStep = (d.gain - s.g) * (1.0f / (float)kDriftRamp);
+        s.gLeft = kDriftRamp;
+    }
+    if (d.oct != s.tone) {
+        s.tone = d.oct;
+        if (p.parts & kFilter) s.ctl = 0;   // the new cutoff on the next sample
+    }
+}
+
+void level(State& s, float* inL, float* inR, int n) {
+    if (s.g == 1.0f && !s.gLeft) return;
+    int i = 0;
+    for (; i < n && s.gLeft; ++i, --s.gLeft) {
+        s.g += s.gStep;
+        if (s.gLeft == 1) s.g = s.gTo;   // lands exactly (DRIFT back at 0 lands on 1, and the test above stops it costing)
+        inL[i] *= s.g;
+        if (inR) inR[i] *= s.g;
+    }
+    const float g = s.g;
+    if (g == 1.0f) return;
+    for (; i < n; ++i) { inL[i] *= g; if (inR) inR[i] *= g; }
 }
 
 namespace {
@@ -138,7 +181,9 @@ void process(State& s, const Patch& p, float sr, const float* inL, const float* 
     while (i < n) {
         if (s.ctl <= 0) {
             if (parts & kFilter) {
-                const float hz = (p.parts & kFilterEnv) ? p.cutoffHz * lean::fastExp2(p.envOct * s.env) : p.cutoffHz;
+                const bool env = (p.parts & kFilterEnv) != 0;
+                float hz = env ? p.cutoffHz * lean::fastExp2(p.envOct * s.env) : p.cutoffHz;
+                if (s.tone != 0.0f) hz = p.cutoffHz * lean::fastExp2((env ? p.envOct * s.env : 0.0f) + s.tone);   // DRIFT's tone (0: as before, bit for bit)
                 s.c = lean::svfCoef(hz, p.q, sr);
                 s.env *= p.envK;
                 if (s.env < 1e-4f) s.env = 0.0f;
