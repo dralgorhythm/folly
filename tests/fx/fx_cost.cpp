@@ -57,7 +57,7 @@ double snrDb(const std::vector<float>& ref, const std::vector<float>& got) {
     return sig == 0 ? -INFINITY : 10 * log10(sig / err);
 }
 
-int check(const std::vector<float>& lr, int model) {
+int check(const std::vector<float>& lr, int model, int rmodel) {
     const size_t frames = lr.size() / 2;
     std::vector<float> w;
     for (double at : {0.1, 0.5, 0.9}) {
@@ -66,7 +66,9 @@ int check(const std::vector<float>& lr, int model) {
     }
     for (float v : lr) if (!std::isfinite(v)) { std::printf("FAIL fx_render: a non-finite sample\n"); return 1; }
     // one golden per delay model: the default (model 0) keeps the original name
-    const std::string path = std::string(DBOY_FX_GOLDEN_DIR) + (model ? "/stress_delay" + std::to_string(model) + ".f32" : "/stress.f32");
+    const std::string path = std::string(DBOY_FX_GOLDEN_DIR) + (model    ? "/stress_delay" + std::to_string(model) + ".f32"
+                                                                : rmodel ? "/stress_reverb" + std::to_string(rmodel) + ".f32"
+                                                                         : "/stress.f32");
     if (std::getenv("DBOY_UPDATE_GOLDEN")) {
         FILE* f = std::fopen(path.c_str(), "wb");
         if (!f) return 1;
@@ -99,11 +101,17 @@ int main(int argc, char** argv) {
 #define FX_COST_DELAY_MODEL 0
 #endif
     const int model = FX_COST_DELAY_MODEL;   // fx_cost_arm.sh FX_COST_DELAY_MODEL=1 PINGPONG, 2 TAPE
+#ifndef FX_COST_REVERB_MODEL
+#define FX_COST_REVERB_MODEL 0
+#endif
+    const int rmodel = FX_COST_REVERB_MODEL;   // FX_COST_REVERB_MODEL=1 PLATE, 2 ROOM
 #else
     const bool checking = argc > 1 && std::strcmp(argv[1], "--check") == 0;
     const double seconds = checking ? 3.0 : argc > 1 ? atof(argv[1]) : 10.0;
     const char* outPath = !checking && argc > 2 ? argv[2] : nullptr;
-    const int model = checking ? (argc > 2 ? atoi(argv[2]) : 0) : argc > 3 ? atoi(argv[3]) : 0;   // --check MODEL or SECONDS OUT MODEL: that delay model
+    // --check [DELAY [REVERB]] or SECONDS OUT [DELAY [REVERB]]: the models (fx/FxDelay.h kDelayModels, fx/FxReverb.h kReverbModels)
+    const int at = checking ? 2 : 3;
+    const int model = argc > at ? atoi(argv[at]) : 0, rmodel = argc > at + 1 ? atoi(argv[at + 1]) : 0;
 #endif
     static fx::FxSection fxs;
 #if FX_COST_ARM
@@ -118,6 +126,7 @@ int main(int argc, char** argv) {
     for (int p = 0; p < P; ++p) { s.send[p][0] = (FX_COST_SENDS & 1) ? 40 : 0; s.send[p][1] = (FX_COST_SENDS & 2) ? 40 : 0; }
     fxs.apply(s, 140);
     fxs.setDelayModel(model);   // picked before any sound: lands at once, no dip
+    fxs.setReverbModel(rmodel);
 #ifdef FX_COST_PROBE
     fxs.setReverbProbe(FX_COST_PROBE);   // the board's K2 short-lines row, counted here first (fx_cost_arm.sh, FX_COST_PROBE=1)
 #endif
@@ -155,7 +164,7 @@ int main(int argc, char** argv) {
     }
     std::printf("fx_cost half_rate=%d %.1f s: %.2f %s/sample  delay %s reverb %s\n", FX_HALF_RATE, seconds, ns / ((double)blocks * kBlock), FX_COST_ARM ? "M7 instructions" : "ns",
                 fxs.asleep(fx::FxSection::DELAY) ? "asleep" : "awake", fxs.asleep(fx::FxSection::REVERB) ? "asleep" : "awake");
-    if (checking) return check(out, model);
+    if (checking) return check(out, model, rmodel);
     if (outPath) {
         FILE* f = std::fopen(outPath, "wb");
         if (!f) return 1;

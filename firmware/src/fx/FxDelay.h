@@ -13,12 +13,7 @@ namespace fx {
 
 // The delay models, a registry with stable ids: append a row, never renumber or remove one (a project will store the id). The committed list
 // tests/core/ids/delay_models.ids holds it (tests/fx/fx_models.cpp, check_ids.py); the Model enum in FxDelay is tied to the rows below.
-struct DelayModelDef {
-    const char* name;
-    const char* character;   // the CHARACTER knob's label in this model
-    float characterDef;      // where CHARACTER lands when the model is picked (0..1)
-};
-inline constexpr DelayModelDef kDelayModels[] = {
+inline constexpr ModelDef kDelayModels[] = {
     {"DIGITAL", "SMEAR", 0.0f},    // 0: clean repeats; SMEAR diffuses each pass through a short allpass
     {"PINGPONG", "CROSS", 1.0f},   // 1: CROSS 0 is two straight lines, 1 bounces every repeat to the other side
     {"TAPE", "AGE", 0.4f},         // 2: wow and flutter, saturation and darkening, all growing with AGE
@@ -61,9 +56,6 @@ class FxDelay {
     Smooth ret_, duckG_;
 };
 
-namespace detail {
-constexpr bool sameName(const char* a, const char* b) { return *a == *b && (*a == 0 || sameName(a + 1, b + 1)); }
-}  // namespace detail
 static_assert(kDelayModelCount == FxDelay::TAPE + 1, "FxDelay::Model and kDelayModels must list the same models");
 static_assert(detail::sameName(kDelayModels[FxDelay::DIGITAL].name, "DIGITAL") && detail::sameName(kDelayModels[FxDelay::PINGPONG].name, "PINGPONG") &&
                   detail::sameName(kDelayModels[FxDelay::TAPE].name, "TAPE"),

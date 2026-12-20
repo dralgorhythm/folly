@@ -39,7 +39,11 @@ class FxSection {
     // until X10 #213 gives them a place on the SLOTS face and in the project.
     void setDelayModel(int model) { delay_.setModel(model); }
     void setDelayCharacter(float c01) { delay_.setCharacter(c01); }
-    int delayModel() const { return delay_.model(); }   // board K2 only: FxReverb::setProbe
+    int delayModel() const { return delay_.model(); }
+    void setReverbModel(int model) { reverb_.setModel(model); }   // fx/FxReverb.h kReverbModels, the same way
+    void setReverbCharacter(float c01) { reverb_.setCharacter(c01); }
+    int reverbModel() const { return reverb_.model(); }
+    FxReverb& reverb() { return reverb_; }   // tests (fx_switch's clear probe)
     void clear();                  // empties every line and tail: the audio must not run (the instrument holds it)
 
     float tailPeak(int e) const { return peak_[e]; }
