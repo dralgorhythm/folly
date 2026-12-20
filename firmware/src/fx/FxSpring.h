@@ -14,7 +14,7 @@ class FxSpring {
    public:
     void prepare(float sampleRate);   // allocates the lines: boot only
     // control rate, the same knobs as FxPlate. size01 0..1 (the springs' length: land it with applySize, under a dip), decay in seconds,
-    // damp in Hz, pre-delay in ms, mod01 (unused: a spring's wobble is TENSION's), low cut in Hz, character01 0..1 (TENSION)
+    // damp in Hz, pre-delay in ms, mod01 (unused: a spring's wobble is TENSION's), low cut in Hz, character01 0..1 (TENSION). decaySec <= 0 freezes
     void set(float size01, float decaySec, float dampHz, float preMs, float mod01, float lowCutHz, float character01);
     void applySize();
     void process(const float* in, float* outL, float* outR, int n);
@@ -35,6 +35,7 @@ class FxSpring {
     float* pre_ = nullptr;
     float* spring_[kSprings] = {};
     float* ap_[kSprings] = {};
+    bool freeze_ = false;
     int wPre_ = 0, wSpring_ = 0, wAp_ = 0, preLen_ = 1, len_[kSprings] = {}, clearPos_ = 0, writePeak_ = 0;
     float sr_ = 44100.0f, size01_ = 0.5f, decay_ = 2.5f, a_ = 0.6f, kLp_ = 0.5f, kHp_ = 0.01f, g_[kSprings] = {};
     float lp_[kSprings] = {}, lp2_[kSprings] = {}, hp_ = 0.0f;

@@ -82,6 +82,13 @@ int main() {
         std::printf("delay %s under a tempo sweep: largest sample step %.4f\n", fx::kDelayModels[m].name, jump);
         if (jump > kSweepStep) { std::printf("FAIL fx_switch: %s jumps while TIME moves (a zipper)\n", fx::kDelayModels[m].name); ++fails; }
     }
+    // FREEZE is DECAY's top stop, through the settings as the instrument sets them (FxParams' curve and FxReverb::kFreezeSec must agree)
+    s.reverb[1] = 127;
+    fxs.apply(s, 120);
+    const bool topFrozen = fxs.reverb().frozen();
+    s.reverb[1] = 126;
+    fxs.apply(s, 120);
+    if (!topFrozen || fxs.reverb().frozen()) { std::printf("FAIL fx_switch: DECAY 127 must freeze and 126 must not\n"); ++fails; }
     std::printf("returns peak %.3f, largest sample step %.3f\n", peak, worstJump);
     if (peak > 4.0f) { std::printf("FAIL fx_switch: a return ran away\n"); ++fails; }
     const int clearPeak = fxs.reverb().clearWritePeak();
