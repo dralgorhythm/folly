@@ -269,7 +269,8 @@ static void drawKeyStrip(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
     cv.fill(x0, y0, kW, kH, 0x11171b, 255, kH / 2);
     cv.stroke(x0, y0, kW, kH, 1, kLine, false, 255, kH / 2);
     const Place pl = ui.place();
-    cv.text(F::kDisplay600_16, x0 + 14, y0 + 5, pl != Place::Count ? viewOf(pl).name : "HOME", acc);
+    if (ui.stepRecording()) cv.text(F::kDisplay600_16, x0 + 14, y0 + 5, "REC", kWarn);   // the lane keys write steps (L9): the strip says so
+    else cv.text(F::kDisplay600_16, x0 + 14, y0 + 5, pl != Place::Count ? viewOf(pl).name : "HOME", acc);
     for (int li = 0; li < kLanes; ++li) {
         const int cx = x0 + kNameW + kPitch / 2 + li * kPitch, cy = y0 + kH / 2;
         if (li == ui.sel()) cv.fill(cx - kPitch / 2 + 2, y0 + 3, kPitch - 4, kH - 6, mix(kPartHex[li], 0x070a0c, 41), 255, 4);

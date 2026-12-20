@@ -524,6 +524,48 @@ static void testLaneKeysPlay() {   // design L9 (U03 #158): on HOME a lane key p
     ok(r.rec.ons.size() == n2, "on STEP a lane key toggles a step and plays nothing");
 }
 
+static void testStepRecord() {   // design L9 (U03 #158): held REC writes what the lane keys play, with each tap's timing offset
+    Rig r;
+    r.pj->swing = 0;
+    Ground& g = r.pj->grounds[0];
+    LaneHead& ln = g.lanes[9];
+    ln.source = SRC_STEPS;
+    for (int i = 0; i < ln.len; ++i) stepAt(g, 9, i).flags = 0;
+    const double stepS = 44100.0 * 60 / r.pj->bpm / 4;
+    r.key(Key::Play);
+    const uint64_t s0 = r.seq->sampleClock();   // PLAY: step 0 falls on the start of the next block
+    auto tapAt = [&](double steps) {             // a lane-10 tap stamped on that sample (its block is the one before it plays)
+        const uint64_t target = s0 + (uint64_t)(steps * stepS + 0.5);
+        while (r.seq->sampleClock() + 32 <= target) { r.ui->tick(); r.run(1); }
+        r.ui->layerDown(9, 0, (uint16_t)(target - r.seq->sampleClock()));
+        r.ui->layerUp(9);
+        r.run(1);
+    };
+    r.ui->keyDown(Key::Rec);
+    ok(r.ui->stepRecording(), "REC held while playing: the lane keys write");
+    tapAt(5.25);   // a quarter of a step late: step 6, +6 ticks
+    tapAt(6.9);    // a tenth early of step 8: -2 ticks
+    r.ui->keyUp(Key::Rec);
+    ok(r.ui->mode() == Mode::Play, "REC let go after playing: the recorder stays shut");
+    r.ui->tick();
+    ok(stepOn(stepAt(g, 9, 5)) && stepAt(g, 9, 5).micro == 6, "the late tap is step 6, 6 ticks late: " + std::to_string(stepAt(g, 9, 5).micro));
+    ok(stepOn(stepAt(g, 9, 7)) && stepAt(g, 9, 7).micro == -2, "the early tap is step 8, 2 ticks early: " + std::to_string(stepAt(g, 9, 7).micro));
+    int on = 0;
+    for (int i = 0; i < ln.len; ++i) on += stepOn(stepAt(g, 9, i));
+    ok(on == 2, "two taps, two steps: " + std::to_string(on));
+    tapAt(9.0);   // REC up: plays, writes nothing
+    r.ui->tick();
+    ok(!stepOn(stepAt(g, 9, 9)), "without REC a tap only plays");
+    // REC + PLAY latches until REC again
+    r.ui->keyDown(Key::Rec); r.key(Key::Play); r.ui->keyUp(Key::Rec);
+    ok(r.tp.playing && r.ui->stepRecording(), "REC + PLAY: recording stays on with both hands free (and it does not stop the run)");
+    r.key(Key::Rec);
+    ok(!r.ui->stepRecording() && has(r.ui->toast() ? r.ui->toast() : "", "REC OFF"), "REC again: off");
+    // a tap of REC alone, nothing played: the recorder, as ever
+    r.key(Key::Rec);
+    ok(r.ui->mode() == Mode::Record || has(r.ui->toast() ? r.ui->toast() : "", "DRUMBOY ITSELF"), "REC tapped alone opens the recorder");
+}
+
 static void testPatterns() {   // (the SONG screen is cut, L11)
     Rig r;
     ok(usedPatterns(*r.pj) == 4, "P1-P4 have content, P5-P16 start empty");
@@ -5095,6 +5137,7 @@ int main() {
     testChordsArpSequencer();
     testCounterDiceAndTicks();
     testLaneKeysPlay();
+    testStepRecord();
     testPatterns();
     testUndoFillNav();
     testEmptyPattern();
