@@ -13,6 +13,7 @@ namespace core {
 // Append-only (tests/core/check_ids.py): a probe record stores it.
 enum class LandKind : uint8_t {
     MuteFlip,   // lane `a` mutes or unmutes; `v` = the lane's flip count with this flip (Transport::muteFlips), so the UI can tell it is pending
+    TempRelease,   // TEMP let go (app/Temp.h): every value it moved goes home; `v` = the release count (Transport::temp.posted), `a` = 1 for GLIDE
 };
 // Where a change lands: the first step at or after the next one whose place in the Ground is on this grid. A Ground is whole bars,
 // so its place gives the bar and the beat lines however long it is.

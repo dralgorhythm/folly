@@ -28,6 +28,7 @@ play 484cdd9ba7bdf463
 play_sel 52c255f010c4a26f
 project dce1aea0cb923c11
 project-export bc8a04b219b0cc7e
+project-info 9db74c8a82232d01
 project-midi 86a81b64d728fda1
 rec 1e334392ddb052a1
 save-new 2bb73afaa97aa63c

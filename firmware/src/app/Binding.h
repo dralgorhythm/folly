@@ -39,6 +39,7 @@ enum class BD : uint8_t {
     Key, Scale, MidiCh, MidiNote,
     PartPrio, PartLevel, Master, PartVoices,
     RecGain, RecCapture, RecThreshold, RecChannel, RecMonitor, RecStop,
+    TempRelease, TempLand,
     Count
 };
 

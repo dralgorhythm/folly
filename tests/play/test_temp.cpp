@@ -1,0 +1,235 @@
+// TEMP (P02 #167, design L12): feel test 3, "TEMP is free: hold, wreck something, let go, and the groove is exactly where it would have been".
+// Each case plays the same script twice, once with a TEMP hold and once untouched, and holds the run with the hold to: the hits from the landing on
+// equal the untouched run's (a shadowed world hands its lanes back to the home copy), and the values TEMP moved are home from the first block after
+// the landing (PUNCH) or once the glide is over (GLIDE: the listen points glide over a beat, the rest jump). Cases: PUNCH and GLIDE at the 16th,
+// PUNCH at the bar, a second press before the landing (the hold goes on), TEMP + PRINT (the tweak stays), and a release while stopped.
+// Prints "feel 3 pass|fail" for the slice report's demo score (tools/slice_report.py).
+//   ctest --test-dir tests/build -R temp
+#include <stdio.h>
+
+#include <string>
+#include <vector>
+
+#include "PlayRun.h"
+#include "app/Temp.h"
+#include "engines/ColourParams.h"
+
+namespace {
+
+int fails = 0;
+#define CHECK(c, ...) do { if (!(c)) { ++fails; printf("FAIL %s:%d: %s: ", __FILE__, __LINE__, #c); printf(__VA_ARGS__); printf("\n"); } } while (0)
+
+constexpr int kSlotA = 0;
+
+uint64_t scopeHash(const app::Project& pj) {
+    const uint8_t* p = reinterpret_cast<const uint8_t*>(&pj);
+    uint64_t h = 1469598103934665603ull;
+    app::tempRanges(0, [&](size_t off, size_t len, int, bool) { for (size_t i = 0; i < len; ++i) { h ^= p[off + i]; h *= 1099511628211ull; } },
+                    [](size_t, size_t) {});
+    return h;
+}
+
+struct Case {
+    const char* name;
+    uint8_t release, land;
+    bool rePress = false;   // TEMP pressed again before the release lands, let go a beat later
+    bool keep = false;      // ● while held: TEMP + PRINT keeps the tweak
+};
+
+struct Result {
+    std::vector<play::Hit> hits;
+    std::vector<uint64_t> scope;   // the scope's hash at the start of each block, before its audio
+    std::vector<int> listen;       // the glided value at the start of each block
+    uint32_t landTick = ~0u;
+    uint32_t pressBlock = 0;
+    int listenHome = 0, listenTweak = 0;
+    int bpm = 120;
+    uint32_t landBlock = ~0u;
+    int landStep = -1;
+    app::Project end;
+};
+
+// The script: worlds-coupled (Fireflies on A snapped to 8ths, Aftershock on B hearing A's lane), PLAY in bar 1, TEMP held from bar 2 to the
+// middle of bar 3's second beat. The INFO page is open, so a turn of encoder 0 is KEY (TEMP's) and encoder 4 is TEMP RELEASE (setup: it stays).
+std::string script(bool temp, const Case& c) {
+    std::string s = "project worlds-coupled\nbars 8\n0.2.0 key Info tap\n1.1.0 key Play down\n1.1.0 key Play up\n";
+    if (!temp) return s;
+    s += "2.1.0 key Step down\n2.1.8 turn 0 3\n";
+    s += c.release == app::TEMP_PUNCH ? "2.1.16 turn 4 -1\n" : "2.1.16 turn 4 1\n";   // TEMP RELEASE from the other value to the case's: a setup turn
+    if (c.keep) s += "3.1.0 key Add tap\n";
+    s += "3.2.50 key Step up\n";
+    if (c.rePress) s += "3.2.60 key Step down\n3.3.50 key Step up\n";
+    return s;
+}
+
+Result run(bool temp, const Case& c) {
+    std::string err;
+    play::Script s;
+    const bool ok = play::parseScript(script(temp, c), c.name, s, err);
+    CHECK(ok, "%s", err.c_str());
+    play::Runner r(s);
+    r.pj->tempRelease = temp ? (uint8_t)(1 - c.release) : c.release;   // (the script's setup turn makes it the case's)
+    r.pj->tempLand = c.land;
+    constexpr int lane = 3;   // a lane on B, with a LISTEN column reading world A
+    app::Listen& col = r.pj->sounds[lane].listens[0];
+    col.source = app::LSRC_WORLD;
+    col.slot = 0;
+    col.depth = 200;
+    Result out;
+    out.listenHome = col.depth;
+    const uint32_t press = play::blockAt(2 * play::kTicksPerBar, 0, 0, r.pj->bpm) + 2;   // (a few blocks into the hold)
+    out.pressBlock = press;
+    uint32_t b = 0;
+    r.around = [&](play::Runner& rr, const std::function<void()>& work) {
+        work();
+        if (temp && b == press) {   // what a world page and the sound pages would turn: a world knob of A, MISCHIEF, a LISTEN depth, COLOUR LEVEL
+            const app::Temp::Edit e = rr.ui->temp().edit(*rr.pj, 0, [&] {
+                app::WorldSetup& w = rr.pj->grounds[0].worlds[kSlotA];
+                w.knobs[0] = (uint8_t)(w.knobs[0] < 64 ? 120 : 10);
+                w.mischief = 90;
+                rr.pj->sounds[lane].listens[0].depth = -800;
+                rr.pj->sounds[3].colour[engines::colour::LEVEL] = -300;
+            });
+            CHECK(e == app::Temp::Taken, "%s: the edit is TEMP's (%d)", c.name, (int)e);
+            out.listenTweak = rr.pj->sounds[lane].listens[0].depth;
+        }
+        if (temp && out.landBlock == ~0u && rr.tp.temp.landed == rr.tp.temp.posted && rr.tp.temp.posted && !rr.tp.temp.held) {
+            out.landBlock = b;                    // the release landed in the block before this one: its values are home here
+            out.landStep = (int)rr.tp.gstep;      // the step that block read last (the landing's, when it landed on the line's own block)
+        }
+        out.scope.push_back(scopeHash(*rr.pj));
+        out.listen.push_back(rr.pj->sounds[lane].listens[0].depth);
+        ++b;
+    };
+    r.run(s);
+    out.end = *r.pj;
+    out.bpm = r.pj->bpm;
+    for (const std::string& e : r.errors) CHECK(false, "%s: %s", c.name, e.c_str());
+    for (const std::string& p : r.rec.problems) CHECK(false, "%s: %s", c.name, p.c_str());
+    out.hits = r.rec.hits;
+    for (const core::ProbeEvent& e : r.rec.lands)
+        if (e.a == (uint8_t)core::LandKind::TempRelease) out.landTick = e.tick;
+    return out;
+}
+
+std::vector<play::Hit> from(const std::vector<play::Hit>& v, uint32_t t0, uint32_t t1 = ~0u) {
+    std::vector<play::Hit> o;
+    for (const play::Hit& h : v) if (h.tick >= t0 && h.tick < t1) o.push_back(h);
+    return o;
+}
+bool same(const std::vector<play::Hit>& a, const std::vector<play::Hit>& b) {
+    if (a.size() != b.size()) return false;
+    for (size_t i = 0; i < a.size(); ++i)
+        if (a[i].tick != b[i].tick || a[i].lane != b[i].lane || a[i].vel != b[i].vel || a[i].rank != b[i].rank) return false;
+    return true;
+}
+
+bool feelThree(const Case& c, uint32_t wantLand) {
+    const int before = fails;
+    const Result a = run(true, c), u = run(false, c);
+    CHECK(a.landTick != ~0u, "%s: the release landed", c.name);
+    if (a.landTick == ~0u) return false;
+    CHECK(a.landTick == wantLand, "%s: lands on tick %u, wanted %u", c.name, a.landTick, wantLand);
+    // the hits: the same up to the hold, different under it (the world was wrecked), the same from the landing on
+    const uint32_t press = play::kTicksPerBar;   // bar 2, in ticks since PLAY
+    CHECK(same(from(a.hits, 0, press), from(u.hits, 0, press)), "%s: hits before the hold", c.name);
+    CHECK(!same(from(a.hits, press, a.landTick), from(u.hits, press, a.landTick)), "%s: the hold changed what played (the test has teeth)", c.name);
+    if (!same(from(a.hits, a.landTick), from(u.hits, a.landTick))) {   // (show where they part)
+        const auto x = from(a.hits, a.landTick), y = from(u.hits, a.landTick);
+        size_t i = 0;
+        while (i < x.size() && i < y.size() && x[i].tick == y[i].tick && x[i].lane == y[i].lane && x[i].vel == y[i].vel) ++i;
+        for (size_t k = i; k < i + 4; ++k)
+            printf("  %s: #%zu  temp %u/%u/%u  untouched %u/%u/%u\n", c.name, k, k < x.size() ? x[k].tick : 0, k < x.size() ? x[k].lane : 0, k < x.size() ? x[k].vel : 0,
+                   k < y.size() ? y[k].tick : 0, k < y.size() ? y[k].lane : 0, k < y.size() ? y[k].vel : 0);
+    }
+    CHECK(same(from(a.hits, a.landTick), from(u.hits, a.landTick)), "%s: hits from the landing on equal the untouched run (%zu vs %zu)", c.name,
+          from(a.hits, a.landTick).size(), from(u.hits, a.landTick).size());
+    // the values: home from the first block after the landing (PUNCH), the listen point gliding over a beat (GLIDE)
+    const int bpm = a.bpm;
+    const uint32_t lb = a.landBlock;
+    CHECK(lb < a.scope.size(), "%s: the landing was seen", c.name);
+    if (lb >= a.scope.size()) return false;
+    CHECK(a.landStep == (int)(a.landTick / play::kTicksPerStep), "%s: the values went home in the block of the landing's own step (%d, wanted %u)", c.name, a.landStep,
+          a.landTick / play::kTicksPerStep);
+    const uint32_t beat = (uint32_t)(play::kRate * 60 / bpm / play::kBlock) + 2;
+    CHECK(a.scope.size() == u.scope.size(), "%s: same run length", c.name);
+    {   // (which scope bytes differ at the end, if any)
+        const uint8_t* pa = reinterpret_cast<const uint8_t*>(&a.end);
+        const uint8_t* pu = reinterpret_cast<const uint8_t*>(&u.end);
+        int shown = 0;
+        app::tempRanges(0, [&](size_t off, size_t len, int, bool) {
+            for (size_t i = 0; i < len; ++i) if (pa[off + i] != pu[off + i] && shown++ < 4) printf("  %s: scope byte %zu differs: %u vs %u\n", c.name, off + i, pa[off + i], pu[off + i]);
+        }, [](size_t, size_t) {});
+    }
+    if (c.release == app::TEMP_PUNCH) {
+        for (size_t i = lb; i < a.scope.size() && i < u.scope.size(); ++i)
+            if (a.scope[i] != u.scope[i]) {
+                size_t j = i;
+                while (j < a.scope.size() && a.scope[j] != u.scope[j]) ++j;
+                CHECK(false, "%s: values not home at block %zu (landing block %u), home from %zu", c.name, i, lb, j);
+                break;
+            }
+    } else {
+        const int mid = a.listen[lb + beat / 2];
+        CHECK(mid != a.listenHome && mid != a.listenTweak && (mid - a.listenHome) * (a.listenTweak - a.listenHome) > 0, "%s: the listen depth glides (%d between %d and %d)",
+              c.name, mid, a.listenTweak, a.listenHome);
+        CHECK(a.end.sounds[3].colour[engines::colour::LEVEL] == u.end.sounds[3].colour[engines::colour::LEVEL], "%s: LEVEL jumped home", c.name);
+        for (size_t i = lb + beat; i < a.scope.size() && i < u.scope.size(); ++i)
+            if (a.scope[i] != u.scope[i]) { CHECK(false, "%s: values not home a beat after the landing, block %zu", c.name, i); break; }
+    }
+    // the setup turn under TEMP (TEMP RELEASE on the INFO page) stayed; KEY (TEMP's) went home
+    CHECK(a.end.tempRelease == c.release, "%s: a setup turn under TEMP stays", c.name);
+    CHECK(a.end.key == u.end.key, "%s: KEY went home", c.name);
+    return fails == before;
+}
+
+void keepCase() {
+    Case c{"keep", app::TEMP_PUNCH, app::TEMP_LAND_16TH, false, true};
+    const Result a = run(true, c), u = run(false, c);
+    CHECK(a.landTick == ~0u, "keep: nothing lands (the log was kept)");
+    CHECK(a.end.sounds[3].colour[engines::colour::LEVEL] == -300, "keep: the tweak stayed");
+    CHECK(a.end.grounds[0].worlds[kSlotA].mischief == 90, "keep: the world knob stayed");
+    CHECK(!same(from(a.hits, 3 * play::kTicksPerBar), from(u.hits, 3 * play::kTicksPerBar)), "keep: the tweaked world plays on");
+}
+
+// Stopped: the release puts everything home at once, in the main loop.
+void stoppedCase() {
+    play::Script s;
+    std::string err;
+    play::parseScript("project new\nbars 1\n", "stopped", s, err);
+    play::Runner r(s);
+    const int16_t was = r.pj->sounds[2].colour[engines::colour::LEVEL];
+    r.ui->keyDown(app::Key::StepK);
+    CHECK(r.ui->tempHeld(), "stopped: TEMP held");
+    r.ui->temp().edit(*r.pj, 0, [&] { r.pj->sounds[2].colour[engines::colour::LEVEL] = (int16_t)(was - 100); });
+    CHECK(r.pj->sounds[2].colour[engines::colour::LEVEL] == was - 100, "stopped: the tweak plays at once");
+    r.ui->keyUp(app::Key::StepK);
+    CHECK(r.pj->sounds[2].colour[engines::colour::LEVEL] == was, "stopped: home at once on release");
+    CHECK(!app::tempPending(r.tp.temp), "stopped: nothing waits");
+    // a full log refuses the turn and leaves the project as it was
+    r.ui->keyDown(app::Key::StepK);
+    for (int i = 0; i < cap::kTempEdits; ++i) r.ui->temp().edit(*r.pj, 0, [&] { r.pj->sounds[i % app::kLanes].params[i / app::kLanes] ^= 1; });
+    const int16_t before = r.pj->sounds[9].colour[0];
+    CHECK(r.ui->temp().edit(*r.pj, 0, [&] { r.pj->sounds[9].colour[0] = (int16_t)(before + 7); }) == app::Temp::Full, "a full log refuses");
+    CHECK(r.pj->sounds[9].colour[0] == before, "a refused turn is undone");
+    r.ui->keyUp(app::Key::StepK);
+}
+
+}  // namespace
+
+int main() {
+    // land ticks, since PLAY (bar 1 of the script)
+    const uint32_t release = 2 * play::kTicksPerBar + play::kTicksPerBeat + 50;   // 3.2.50, less the pre-roll bar
+    const uint32_t next16 = (release / play::kTicksPerStep + 1) * play::kTicksPerStep, nextBar = (release / play::kTicksPerBar + 1) * play::kTicksPerBar;
+    bool ok = true;
+    ok &= feelThree(Case{"punch-16th", app::TEMP_PUNCH, app::TEMP_LAND_16TH}, next16);
+    ok &= feelThree(Case{"glide-16th", app::TEMP_GLIDE, app::TEMP_LAND_16TH}, next16);
+    ok &= feelThree(Case{"punch-bar", app::TEMP_PUNCH, app::TEMP_LAND_BAR}, nextBar);
+    // pressed again before the landing: the hold goes on, and only the second release lands (a beat later)
+    ok &= feelThree(Case{"re-press", app::TEMP_PUNCH, app::TEMP_LAND_16TH, true}, ((release + play::kTicksPerBeat) / play::kTicksPerStep + 1) * play::kTicksPerStep);
+    keepCase();
+    stoppedCase();
+    printf("feel 3 %s\n", ok ? "pass" : "fail");
+    printf("%s\n", fails ? "FAILED" : "all temp tests passed");
+    return fails ? 1 : 0;
+}

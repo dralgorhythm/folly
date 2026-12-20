@@ -288,7 +288,8 @@ void Ui::turn(int enc, int detents) {
         ps.held.markEdited();
     }
     if (tracker()) stepMode_.touch(b[enc]);
-    apply(b[enc], detents * coarse);
+    // held TEMP keeps what the turn moved, to put it back on release (a setup move, tempo or a MODEL, is not TEMP's: it stays)
+    if (temp_.edit(pj_, tp_.pat < kGrounds ? tp_.pat : 0, [&] { apply(b[enc], detents * coarse); }) == Temp::Full) say("TEMP IS FULL");
     dirty();
 }
 
@@ -468,6 +469,7 @@ void Ui::keyDown(Key k) {
     switch (k) {
         case Key::Shift: ps.shift = true; dirty(); return;
         case Key::Fill: tp_.fill = 1; say("FILL"); return;   // momentary: a fill while held
+        case Key::StepK: temp_.press(); say("TEMP"); dirty(); return;   // TEMP (design L12): held, the knobs' turns go home when it is let go
         case Key::Rec:
             if (!recorder_.recAvailable()) { say("RECORDING IS ON THE DRUMBOY ITSELF"); return; }
             if (ps.mode != Mode::Record) { setMode(Mode::Record); recSess_.open(); say("REC STARTS, OK KEEPS, " GLYPH_RING " DROPS"); return; }
@@ -484,6 +486,20 @@ void Ui::keyUp(Key k) {
     if (k == Key::Clear) clearDown_ = false;
     if (k == Key::Shift) { ps.shift = false; dirty(); }
     if (k == Key::Fill && tp_.fill) { tp_.fill = 0; dirty(); }
+    if (k == Key::StepK && temp_.held()) tempUp();
+}
+
+// TEMP let go: everything it moved goes home on the project's TEMP LAND line (the audio interrupt lands it, app/Temp.h). Stopped, or with the
+// landing queue full, it goes home here and now.
+void Ui::tempUp() {
+    core::Landing l;
+    if (!temp_.release(pj_, l)) { dirty(); return; }
+    if (!tp_.playing || !tp_.landings.push(l)) {
+        const AudioHold hold(engine_);   // (the interrupt sees all of it home, or none)
+        tp_.temp.landed = tp_.temp.posted;   // (posted, and spent here: nothing waits)
+        temp_.home(pj_);
+    }
+    dirty();
 }
 
 void Ui::pressKey(Key k) {
@@ -500,8 +516,7 @@ void Ui::pressKey(Key k) {
         case Key::Stop: stop(); tp_.shownStep = -1; dirty(); break;
         case Key::Lane: setMode(Mode::Play); break;   // HOME (design 11.3)
         case Key::SongK: undo(); break;                // UNDO (SHIFT + CLEAR stays)
-        case Key::StepK: say("NO TEMP YET"); break;    // TEMP and HAND: held keys whose streams have not landed
-        case Key::Spare: say("NO HAND YET"); break;
+        case Key::Spare: say("NO HAND YET"); break;   // HAND: a held key whose stream has not landed
         case Key::Left: case Key::Right:   // the faces of the page; on a page of one face, the lanes
             if (!stepFace(k == Key::Right ? 1 : -1)) selectLane((ps.sel + (k == Key::Right ? 1 : kLanes - 1)) % kLanes);
             break;
@@ -576,6 +591,10 @@ void Ui::muteKey() {
 
 // ● is PRINT ("keep", design L14): the selected lane's last pass, as the hit ring kept it, becomes its steps. One undo.
 void Ui::addKey() {
+    if (temp_.held()) {   // TEMP + PRINT keeps the tweak only (design section 6): what TEMP moved stays when it is let go
+        say(temp_.keep() ? "TWEAK KEPT" : "NOTHING TO KEEP");
+        return;
+    }
     const HitRing* ring = status_.hitRing();
     const int gi = tp_.pat < kGrounds ? tp_.pat : 0, li = ps.sel;
     Ground& g = pj_.grounds[gi];
@@ -788,6 +807,7 @@ void Ui::exportSong() {
 
 // What a project that has just arrived needs
 void Ui::loaded() {
+    temp_.drop();   // (its log named the old project's values)
     syncLoaded();
     browser_.forget();
     engine_.stopAllSound();
@@ -800,6 +820,13 @@ void Ui::loaded() {
 void Ui::saveSlot() {
     const int i = slot_;
     if (i < 0) { say("A FACTORY PROJECT STAYS AS IT IS" GLYPH_DOT "PICK A CARD SLOT"); return; }
+    if (temp_.held() || tempPending(tp_.temp)) {   // a save never keeps a held TEMP (design L17): it goes home first, and the hold ends
+        const AudioHold hold(engine_);
+        if (tempPending(tp_.temp)) tp_.temp.cancelled = tp_.temp.posted;   // (the landing that waits finds nothing to do)
+        tp_.temp.landed = tp_.temp.posted;
+        temp_.home(pj_);
+        tp_.temp.held = 0;
+    }
     SlotInfo prev;
     const bool had = cardSlots_.info(i, prev);
     Str<16> name;

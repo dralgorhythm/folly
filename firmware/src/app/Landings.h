@@ -28,6 +28,20 @@ class Landings {
         }
         n_ = k;
     }
+    // The same for the changes `want(landing)` picks; the others wait as they were.
+    template <class Want, class Fn>
+    void landIf(uint32_t place, bool all, Want&& want, Fn&& fn) {
+        int k = 0;
+        for (int i = 0; i < n_; ++i) {
+            if (want(due_[i]) && (all || core::onGrid(place, due_[i].grid))) fn(due_[i]);
+            else due_[k++] = due_[i];
+        }
+        n_ = k;
+    }
+    bool has(core::LandKind kind) const {
+        for (int i = 0; i < n_; ++i) if (due_[i].kind == kind) return true;
+        return false;
+    }
     int waiting() const { return n_; }
 
    private:
@@ -43,6 +57,7 @@ inline bool applyLanding(Project& pj, Transport& tp, const core::Landing& l) {
             pj.sounds[l.a].mute = pj.sounds[l.a].mute ? 0 : 1;
             tp.muteLanded[l.a] = (uint8_t)l.v;
             return true;
+        case core::LandKind::TempRelease: return false;   // the sequencer's own (Sequencer::tempLand): it glides and hands worlds back
     }
     return false;
 }

@@ -37,6 +37,7 @@ constexpr int kSoundParams    = 72;    // an engine's own parameters held per so
 constexpr int kColourParams   = 16;    // the shared COLOUR stage's parameters held per sound (11 today; DRIFT and later appends fit)
 constexpr int kEventQueue     = 256;   // note events in flight
 constexpr int kLandings       = 16;    // changes waiting for their step line (core/Landing.h); a power of two
+constexpr int kTempEdits      = 32;    // values one TEMP hold can move (app/Temp.h): a knob is one, a 16-bit knob counts once
 constexpr int kInputEvents    = 32;    // key/knob InputEvents waiting for the main loop (S07's queue)
 constexpr int kHitRing        = 256;   // per lane
 constexpr int kViewStateBytes = 512;

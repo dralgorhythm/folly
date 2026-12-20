@@ -454,6 +454,10 @@ struct Sound {
     Listen listens[cap::kListenPoints];  // column i drives the engine's listen point i
 };
 
+// TEMP (design L12): on release everything it moved jumps home (PUNCH), or the listen points glide home and the rest jumps (GLIDE). Append-only.
+enum TempRelease : uint8_t { TEMP_PUNCH, TEMP_GLIDE, kTempReleases };
+// Where the release lands: the next 16th, beat or bar of the global grid, never a lane's own step. Append-only.
+enum TempLand : uint8_t { TEMP_LAND_16TH, TEMP_LAND_BEAT, TEMP_LAND_BAR, kTempLands };
 struct Project {
     char name[16];
     uint16_t bpm;      // lim::kBpm
@@ -461,7 +465,8 @@ struct Project {
     uint8_t key;       // lim::kKey
     uint8_t scale;     // kScales
     uint8_t master;    // lim::kLevel
-    uint8_t pad[2];   // count-ok: padding bytes, not a count
+    uint8_t tempRelease;   // TempRelease: what TEMP's release does (design L12), per project, an INFO row
+    uint8_t tempLand;      // TempLand: the global grid line it lands on
     // Runtime, never stored (the file writes fields by name): a bit per sound nothing plays and that is not sounding (refreshIdle, main loop;
     // the voice budget and the degrade ladder skip it), and a bit per sound holding an amp slot (FxSection's, copied in by the instrument
     // for the cost model). One home each, as today's Project had them.

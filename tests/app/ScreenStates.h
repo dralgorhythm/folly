@@ -162,6 +162,7 @@ inline const ScreenStateList& screenStates() {
         {"fx-comp", [](Rig& r) { for (int i = 0; i < 4; ++i) r.fxNext(); r.ui->turn(0, 1); r.ui->turn(1, 8); }},
         {"fx-amp", [](Rig& r) { for (int i = 0; i < 5; ++i) r.fxNext(); for (int i = 0; i < 2; ++i) r.ui->turn(0, 1); r.ui->turn(2, 6); r.ui->turn(4, 8); }},
         {"fx-sends", [](Rig& r) { for (int i = 0; i < 6; ++i) r.fxNext(); r.ui->turn(1, 40); r.ui->turn(2, 20); for (int i = 0; i < 3; ++i) r.ui->turn(0, 1); r.ui->turn(3, 60); }},   // T1 to lane 4
+        {"project-info", [](Rig& r) { r.pj->tempLand = app::TEMP_LAND_BAR; r.key(Key::Info); r.ui->tick(); }},   // INFO's project row: KEY, SCALE, CLOCK, TEMP RELEASE and LAND
         {"project-midi", [](Rig& r) { r.pj->key = 9; r.pj->scale = 2; r.key(Key::Info); for (int i = 0; i < 9; ++i) r.key(Key::Down); r.ui->tick(); }},   // INFO, on lane 9
         {"save-new", [](Rig& r) {
              r.key(Key::File);
