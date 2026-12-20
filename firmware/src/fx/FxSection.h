@@ -35,8 +35,8 @@ class FxSection {
     // `sounding`: a bit per part whose buffers hold anything (the others are all zeros and cost nothing here)
     void process(float* const partL[kSounds], float* const partR[kSounds], const float gain[kSounds], uint32_t sounding, float* outL, float* outR, int n);
     void setReverbProbe(int probe) { reverb_.setProbe(probe); }   // board K2 only: FxReverb::setProbe
-    // The delay slot's model (fx/FxDelay.h kDelayModels) and its CHARACTER knob, control rate. Reached from the browser's A/B and the debug hook
-    // until X10 #213 gives them a place on the SLOTS face and in the project.
+    // The slots' models (fx/FxModels.h) and CHARACTER, control rate, straight to the engines: the browser's A/B, the debug hook and tests. The
+    // project's own MODEL and CHARACTER (FxSettings values 8 and 9, X10) arrive through apply(), which sets them only when they move.
     void setDelayModel(int model) { delay_.setModel(model); }
     void setDelayCharacter(float c01) { delay_.setCharacter(c01); }
     int delayModel() const { return delay_.model(); }

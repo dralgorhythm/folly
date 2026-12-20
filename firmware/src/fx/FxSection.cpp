@@ -42,6 +42,12 @@ void FxSection::apply(const FxSettings& fx, int bpm) {
         return;
     }
     degDirty_ = false;
+    // each slot's MODEL and CHARACTER (X10), set only when the stored value moves (after the shared knobs, which CHARACTER's voicing reads):
+    // the engine fades and clears on a model change, and the browser's A/B (setDelayModel...) holds until the project's own value changes
+    const bool dModel = !haveApplied_ || fx.delay[kFxModel] != applied_.delay[kFxModel];
+    const bool dChar = dModel || fx.delay[kFxCharacter] != applied_.delay[kFxCharacter];
+    const bool rModel = !haveApplied_ || fx.reverb[kFxModel] != applied_.reverb[kFxModel];
+    const bool rChar = rModel || fx.reverb[kFxCharacter] != applied_.reverb[kFxCharacter];
     applied_ = fx;
     bpm_ = bpm;
     haveApplied_ = true;
@@ -57,6 +63,12 @@ void FxSection::apply(const FxSettings& fx, int bpm) {
     const int16_t* r = fx.reverb;
     reverb_.set(R(FX_REVERB, r, 0) / 100.0f, R(FX_REVERB, r, 1), R(FX_REVERB, r, 2), R(FX_REVERB, r, 3), R(FX_REVERB, r, 4) / 100.0f,
                 R(FX_REVERB, r, 5) / 100.0f, R(FX_REVERB, r, 6), R(FX_REVERB, r, 7) / 100.0f * kReverbTrim);
+    const int dm = fx.delay[kFxModel] < 0 ? 0 : fx.delay[kFxModel] >= kDelayModelCount ? kDelayModelCount - 1 : fx.delay[kFxModel];
+    const int rm = fx.reverb[kFxModel] < 0 ? 0 : fx.reverb[kFxModel] >= kReverbModelCount ? kReverbModelCount - 1 : fx.reverb[kFxModel];
+    if (dModel) delay_.setModel(dm);
+    if (dChar) delay_.setCharacter(fxCharacter01(FX_DELAY, dm, fx.delay[kFxCharacter]));
+    if (rModel) reverb_.setModel(rm);
+    if (rChar) reverb_.setCharacter(fxCharacter01(FX_REVERB, rm, fx.reverb[kFxCharacter]));
     const int16_t* c = fx.chorus;
     chorus_.set(R(FX_CHORUS, c, 0), R(FX_CHORUS, c, 1) / 100.0f, R(FX_CHORUS, c, 2), R(FX_CHORUS, c, 3) / 100.0f, R(FX_CHORUS, c, 4) / 100.0f,
                 R(FX_CHORUS, c, 5), R(FX_CHORUS, c, 6), R(FX_CHORUS, c, 7) / 100.0f);
