@@ -6,8 +6,12 @@ seed 1
 bars 8
 1.1.0 key Play tap
 5.1.0 key Mute down
+5.1.0 key Shift down        # (SHIFT: select the lane without playing it, design L9)
 5.1.0 lane 1 tap
+5.1.0 key Shift up
 5.1.0 key Mute up
 7.1.0 key Mute down
+7.1.0 key Shift down        # (SHIFT: select the lane without playing it, design L9)
 7.1.0 lane 1 tap
+7.1.0 key Shift up
 7.1.0 key Mute up
