@@ -392,3 +392,5 @@ target_compile_definitions(fx_cost PRIVATE FX_HALF_RATE=1 DBOY_FX_GOLDEN_DIR="${
 target_compile_options(fx_cost PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(fx_cost PRIVATE fw_dsp_float)
 add_test(NAME fx_render COMMAND fx_cost --check)
+add_test(NAME fx_render_pingpong COMMAND fx_cost --check 1)   # the other delay models (fx/FxDelay.h kDelayModels), one golden each
+add_test(NAME fx_render_tape COMMAND fx_cost --check 2)
