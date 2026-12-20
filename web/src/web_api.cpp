@@ -531,7 +531,7 @@ EMSCRIPTEN_KEEPALIVE void wb_state(int32_t* out) {
     const bool smp = so.engine == core::unit::Sampler;
     const int sample = smp ? ui.laneSample(pi) : 0;
     uint32_t steps = 0, muted = 0;
-    for (int i = 0; i < kMaxSteps && i < 32; ++i) if (i < ln.len && stepPlays(g, pi, i, false)) steps |= 1u << i;
+    for (int i = 0; i < kMaxSteps && i < 32; ++i) if (i < ln.len && stepPlays(g, pi, i, false)) steps |= 1u << i;   // count-ok: WS_steps is a 32-bit mask
     for (int i = 0; i < kLanes; ++i) if (pj.sounds[i].mute) muted |= 1u << i;
     int32_t v[WS_COUNT] = {};
     v[WS_mode] = (int32_t)ui.mode();
@@ -554,7 +554,7 @@ EMSCRIPTEN_KEEPALIVE void wb_state(int32_t* out) {
     v[WS_length] = ln.len;
     v[WS_euclid] = ln.source == SRC_EUCLID;
     v[WS_hits] = ln.euK;
-    for (int i = 0; i < 3; ++i) {   // sounds A..C (X07 re-sizes these per sound)
+    for (int i = 0; i < 3; ++i) {   // count-ok: WebState.def has three per-sound slots, sounds A..C (X07 re-sizes them per sound)
         v[WS_preset + i] = pj.sounds[i].preset;
         v[WS_partLevel + i] = pj.sounds[i].colour[engines::colour::LEVEL];
         v[WS_voices + i] = pj.sounds[i].voices;

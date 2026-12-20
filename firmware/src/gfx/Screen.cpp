@@ -1042,7 +1042,7 @@ static void drawMixer(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
                 const float ec = cost::partCost(e, kFwCost);
                 if (fabsf(ec - pc2) > 0.004f) b.add(" " GLYPH_ARROW).fixed(ec, 2);
             }
-            Run runs[2] = {{&F::kMono400_16, a.c_str(), kDim, 0}, {&F::kMono600_16, b.c_str(), kWarn, 0}};
+            Run runs[2] = {{&F::kMono400_16, a.c_str(), kDim, 0}, {&F::kMono600_16, b.c_str(), kWarn, 0}};   // count-ok: the two text runs of this line
             drawRuns(cv, x, 392, kInW, 19, runs, 2);
         }
     }
