@@ -63,6 +63,7 @@ class FxDelay {
     float holdPh_ = 0.0f, holdL_ = 0.0f, holdR_ = 0.0f;               // LORES: the sample-and-hold
     float fade_ = 0.5f;   // REVERSE: the heads' fade, a share of a slice
     float psStep_ = 0.0f, psPh_ = 0.0f;   // PITCH: how far the shifter's heads move through their window per sample, and where they are
+    float psLast_ = 0.0f;                 // PITCH: the last moving step (INTERVAL 0 lets the heads run on with it to their wrap, then parks them)
     int psW_ = 0;                         // PITCH: the shifter lines' write position
     RevSide revL_, revR_;
     int model_ = DIGITAL, pending_ = DIGITAL;
