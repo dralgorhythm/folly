@@ -64,14 +64,14 @@ namespace v10 {
 namespace {
 
 static_assert(cap::kLanes <= 255 && cap::kMaxSteps <= 256 && cap::kWorldSlots <= 255 && cap::kGrounds <= 255, "a lane, a step, a slot and a Ground are a byte each");
-static_assert(cap::kSoundParams <= 255 && cap::kColourParams <= 255 && cap::kListenPoints <= 255 && cap::kWorldKnobs <= 255, "counts stored as bytes");
+static_assert(cap::kSoundParams <= 255 && cap::kColourParams <= 255 && cap::kListenPoints <= 255 && cap::kWorldKnobs <= 255 && cap::kChordSlots <= 255, "counts stored as bytes");
 static_assert(cap::kGroundSteps <= 65535 && cap::kGroundLocks <= 65535, "a Ground's step and lock counts are 16 bits");
 static_assert(kSliceMaps <= 255 && kLoopFits <= 255 && kSlices <= 255, "slice and loop tables are counted in bytes");
 
 // Section versions. A section's payload changes meaning: its version moves and an older reader skips it. Appending a field does not.
 constexpr uint16_t kSectionVersion = 1;
 // The size of one table record as written now (a reader takes what it knows of a longer one and defaults what a shorter one lacks).
-constexpr int kStepBytes = 10, kLockBytes = 8, kListenBytes = 6, kSliceBytes = 7;
+constexpr int kStepBytes = 10, kLockBytes = 8, kListenBytes = 6, kSliceBytes = 7, kChordSlotBytes = 1;
 enum LockKind : uint8_t { LK_PARAM, LK_STEP };   // append-only: a lock names a ParamId, or a step extra (LockStep)
 constexpr int kSkipChunk = 64;
 
@@ -335,6 +335,11 @@ void putGround(Out& o, const Ground& g, int index, const Project& pj) {
         r.u16(g.bpm);
         r.u8(g.rampBars);
         r.u32(g.seed);
+        const Progression& p = g.prog;   // H02: the progression, appended (an older file's Ground loads a new one's drone)
+        r.u8(p.length); r.u8(p.rate); r.u8(p.wander); r.u8(p.advance); r.u8(p.world); r.u8(p.channel); r.u8(p.turnaround);
+        r.u8(cap::kChordSlots);
+        r.u8(kChordSlotBytes);
+        for (const ChordSlot& s : p.slots) r.u8(s.degree);
         r.u8(g.rest);   // (appended: a file without it rests at a new Ground's level)
     });
     o.u8(cap::kLanes);
@@ -343,6 +348,7 @@ void putGround(Out& o, const Ground& g, int index, const Project& pj) {
             r.u8(h.source); r.u8(h.world); r.u8(h.follow); r.u8(h.channel); r.u8(h.combine); r.u8(h.energy);
             r.u8(h.len); r.u8(h.euK); r.u8(h.euR); r.u8(h.root); r.u8(h.gate);
             r.u8(h.arp.mode); r.u8(h.arp.rate); r.u8(h.arp.oct); r.u8(h.arp.gate);
+            r.u8(h.pitch); r.u8((uint8_t)h.base); r.u8(h.range); r.u8(h.stray); r.u8(h.reach);   // H02, appended
         });
     o.u8(cap::kWorldSlots);
     for (const WorldSetup& w : g.worlds)
@@ -386,6 +392,17 @@ void getGround(Cur& c, Project& pj) {
         g.bpm = (uint16_t)r.u16(g.bpm);
         g.rampBars = (uint8_t)r.u8(g.rampBars);
         g.seed = r.u32(g.seed);
+        Progression& p = g.prog;
+        p.length = (uint8_t)r.u8(p.length); p.rate = (uint8_t)r.u8(p.rate); p.wander = (uint8_t)r.u8(p.wander);
+        p.advance = (uint8_t)r.u8(p.advance); p.world = (uint8_t)r.u8(p.world); p.channel = (uint8_t)r.u8(p.channel);
+        p.turnaround = (uint8_t)r.u8(p.turnaround);
+        const int slots = r.u8(0), slotBytes = r.u8(0);
+        for (int i = 0; i < slots && slotBytes > 0; ++i) {
+            Cur s = r.sub((uint32_t)slotBytes);
+            const int d = s.u8(i < cap::kChordSlots ? p.slots[i].degree : 0);
+            if (i < cap::kChordSlots) p.slots[i].degree = (uint8_t)d;
+            s.skip();
+        }
         g.rest = (uint8_t)r.u8(g.rest);
         r.skip();
     }
@@ -400,6 +417,8 @@ void getGround(Cur& c, Project& pj) {
             h.root = (uint8_t)r.u8(h.root); h.gate = (uint8_t)r.u8(h.gate);
             h.arp.mode = (uint8_t)r.u8(h.arp.mode); h.arp.rate = (uint8_t)r.u8(h.arp.rate);
             h.arp.oct = (uint8_t)r.u8(h.arp.oct); h.arp.gate = (uint8_t)r.u8(h.arp.gate);
+            h.pitch = (uint8_t)r.u8(h.pitch); h.base = (int8_t)r.u8((uint8_t)h.base); h.range = (uint8_t)r.u8(h.range);
+            h.stray = (uint8_t)r.u8(h.stray); h.reach = (uint8_t)r.u8(h.reach);
         }
         r.skip();
     }

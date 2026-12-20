@@ -15,6 +15,12 @@ WAV/stems/MIDI export. Independent project; not made or supported by Randomwaves
   DTCM, 64 KB ITCM, 320 KB AXI SRAM, 16 MB SDRAM on FMC, SGTL5000 codec).
 - **Display:** 5.0" 540×960 IPS, Novatek NT35510-class controller (exact IC unconfirmed), driven
   over a 16-bit **parallel GPIO** bus with no TE line (not FMC, which only the SDRAM uses).
+- **I/O, the hardware reality:** data reaches the device by exactly two paths: the **SD card**
+  (offline: carried to a computer by hand) and **MIDI in/out** (the jacks, USART1/USART6; a
+  computer needs a MIDI interface). **USB-C is power only**: no data, no flashing, no debug.
+  Everything else is signal or controls: audio out, line in, sync out (PA11/PA12, a clock
+  pulse), keys, encoders, screen. SWD (J3) is a development probe, not a user path.
+  Canonical: `docs/HARDWARE_AUDIT.md` (Misc row), `docs/BOARD_TESTING.md`.
 - **Layout:** `firmware/src` (app / audio / dsp / gfx / fx / storage / board),
   `web/` (WASM shell + browser tests), `tests/` (host suites + golden gate),
   `content/` (presets, wavetables), `docs/` (the design record), `tools/`.
@@ -26,6 +32,13 @@ to WASM — never a reimplementation. Param knowledge lives in C++ tables and is
 *generated* into `web/www/preset-schema.js` (the check fails if it drifts). When you
 add or change behaviour, it must hold on **both** targets. Prototype visual/logic
 ideas in the browser (seconds), then confirm on ARM.
+
+**The browser runs the engine; it does not reach the device.** A feature that moves data
+between a computer and the board must name its path (SD card or MIDI) and work over it: a
+web page that "loads into", "syncs with" or "edits" the device assumes a link that does not
+exist. Web-only features (the simulated device, lessons) are fine, but say so, and never
+count toward the finish line, which is the board. Every design section, issue and PR that
+touches I/O states its path (the PR template asks).
 
 ## Non-negotiables (what "done" means)
 

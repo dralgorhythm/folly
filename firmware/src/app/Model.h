@@ -34,6 +34,10 @@ constexpr Range kArpOct{1, 4}, kArpGate{5, 100};
 constexpr Range kSongRep{1, 16}, kMidiCh{0, 16}, kMidiNote{0, 127};
 constexpr Range kMicro{-cap::kTicksPerStep / 2, cap::kTicksPerStep / 2 - 1};   // a step's timing offset, ticks
 constexpr Range kWorldKnob{0, 127}, kQuantize{0, 100}, kDepth{-1000, 1000};
+// harmony (design section 14), in degrees of the project scale: a lane's BASE, how far a hit's value reaches (RANGE) and how much further at
+// raised Energy (REACH); STRAY and WANDER are chances in %; a progression's chord is a degree, I..VII
+constexpr Range kBase{-21, 21}, kRange{0, 14}, kReach{0, 14}, kStray{0, 100}, kWander{0, 100}, kChordDegree{0, 6};
+constexpr Range kChordRate{1, cap::kGroundBars};     // bars per chord
 constexpr int voicesMax(bool sampler) { return sampler ? 8 : 5; }   // a part's VOICES, from 1
 }
 
@@ -333,6 +337,13 @@ struct LaneHead {
     uint8_t gate;      // the gate new steps get
     uint8_t pad;
     Arp arp;
+    // harmony (design section 14; appended, all 0 in a new lane: FREE plays its notes as semitones, as before)
+    uint8_t pitch;     // app::Follow: FREE, KEY (a step's note is a scale degree), CHORD (a chord tone of the Ground's chord), AUTO (by the sound's role,
+                       // resolved by the sequencer, H03). A new lane and a file without the field are FREE: stored notes stay semitones
+    int8_t base;       // lim::kBase: the degree a KEY or CHORD lane sits on, from its root
+    uint8_t range;     // lim::kRange: degrees a world hit's value spreads over, either side of BASE (0: every hit plays BASE); step lanes ignore it
+    uint8_t stray;     // lim::kStray: the chance a note lands one notch off (app::stray), dealt from the Ground's seed
+    uint8_t reach;     // lim::kReach: degrees RANGE widens by while Energy is raised
 };
 
 // ---- a world slot's setup: what a Ground stores, not the running state (worlds/WorldHost.h Slot)
@@ -355,6 +366,24 @@ struct WorldSetup {
     uint32_t seed;
 };
 
+// ---- a Ground's progression (design section 14.3): the chord the whole band hears, as degrees of the project's key and scale
+enum Advance : uint8_t { ADV_BAR, ADV_WORLD, kAdvances };   // append-only: what moves it on, every RATE bars or a world channel's hit
+struct ChordSlot {
+    uint8_t degree;    // lim::kChordDegree, I..VII; its quality comes from the scale
+    uint8_t pad;       // 0: kept for an alteration (a borrowed chord) without moving the layout
+};
+struct Progression {
+    ChordSlot slots[cap::kChordSlots];
+    uint8_t length;    // slots in use, 1..cap::kChordSlots
+    uint8_t rate;      // lim::kChordRate
+    uint8_t wander;    // lim::kWander: the chance a slot plays a close relative instead, dealt from the Ground's seed
+    uint8_t advance;   // Advance
+    uint8_t world;     // ADV_WORLD: the slot, 0..cap::kWorldSlots-1
+    uint8_t channel;   // ADV_WORLD: its channel, 0..cap::kWorldChannels-1 (a change still lands on the beat or bar)
+    uint8_t turnaround;   // 0 or 1: a held FILL's last bar plays V and resolves on I
+    uint8_t pad;
+};
+
 // ---- the Ground (L3): steps, lane heads, world types, seeds and knobs. Tempo and swing follow the project unless the Ground has its own
 constexpr uint32_t kDefaultSeed = 0x9e3779b9u;   // Sequencer::kSeed's value: a new Ground plays today's dice
 constexpr uint16_t kFollowBpm = 0;
@@ -369,6 +398,7 @@ struct Ground {
     uint32_t seed;     // the run seed every PLAY starts from (L25); the reseed action writes it
     LaneHead lanes[cap::kLanes];
     WorldSetup worlds[cap::kWorldSlots];
+    Progression prog;  // a new Ground's is one slot on I: a drone
     StepCore steps[cap::kGroundSteps];   // lane i's steps at i * cap::kMaxSteps
     StepLock locks[cap::kGroundLocks];   // the first nLocks, sorted by (pos, key)
 };
@@ -449,9 +479,9 @@ struct Project {
     LoopFit loops[kLoopFits];
 };
 // Pinned so growth is deliberate (the same on ARM, host and WASM). Lives where today's Project does: main.cpp news two (live and scratch) on
-// the SDRAM heap, 2 x 242,572 B today. Grow either: change the number here and say so in the PR.
-static_assert(sizeof(Ground) == 8404, "v10 Ground size moved: 5,120 B steps + 3,072 B locks + heads and worlds");
-static_assert(sizeof(Project) == 141916, "v10 Project size moved");   // X04: +72 B FxSettings by sound (10 rows, was 7), +4 B the runtime idle and ampHeld bits; X10: +8 B DELAY and REVERB MODEL, CHARACTER
+// the SDRAM heap, 2 x 143,132 B today. Grow either: change the number here and say so in the PR.
+static_assert(sizeof(Ground) == 8480, "v10 Ground size moved: 5,120 B steps + 3,072 B locks + heads and worlds");   // H02: +50 B harmony in the lane heads, +24 B the progression, +2 B alignment
+static_assert(sizeof(Project) == 143132, "v10 Project size moved");   // H02: +1,216 B (16 Grounds x 76 B harmony); X04: +72 B FxSettings by sound (10 rows, was 7), +4 B the runtime idle and ampHeld bits; X10: +8 B DELAY and REVERB MODEL, CHARACTER
 
 // What a unit's parameters are, for sanitize and the builders: the registry's table for `unit` (an engine, or core::unit::Colour) and its
 // count, or nullptr for an id this build lacks. Passed in so the model links no engine code (X02 hands it the registries).
