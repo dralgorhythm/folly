@@ -195,7 +195,7 @@ inline const ScreenStateList& screenStates() {
              r.stepNext();
              r.pj->fx.amp[r.ui->part()][0] = 2;
              r.ui->layerDown(2); r.sv.now += 400; r.ui->tick(); r.ui->layerUp(2);
-             r.fxNext(); r.fxNext();
+             r.fxNext(); r.key(Key::Up);
              r.ui->turn(1, 30);
          }},
         {"picker-play", [](Rig& r) { r.card(); r.folder(4, 1); r.pick(4, 12); }},

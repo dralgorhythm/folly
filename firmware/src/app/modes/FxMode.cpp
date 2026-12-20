@@ -17,17 +17,13 @@ void FxMode::bindings(Bind b[8]) const {
     for (int i = 0; i < kFxParams; ++i) setBind(b, i, FxParam, i);
 }
 
-void FxMode::fix() {
-    if (!(p_.ps.lockOn && p_.ps.mode == Mode::Fx)) return;
-    if (view_ != FX_SENDS && view_ != FX_AMP) view_ = FX_SENDS;
-}
-
 // whether any part sends to effect `e` (0 delay, 1 reverb, 2 chorus) in the project's own settings
 bool FxMode::sendUsedElsewhere(int e) const {
     return (sendsInUse(p_.project()) >> e) & 1;
 }
 
-// A knob's key in the Ground's lock pool: only the DELAY and REVERB sends lock (as the sound's COLOUR); -1 for the rest
+// A knob's key in the Ground's lock pool: the DELAY and REVERB sends (as the sound's COLOUR) and every effect parameter that is not setup
+// (app/ParamIds.h kFxLocks); -1 for the rest
 int FxMode::lockKey(int arg) const {
     const int k = fxLockKey(view_, arg);
     return k < 0 ? -1 : p_.lockKeyFor(app::lockPage((uint8_t)k), app::lockParam((uint8_t)k));
@@ -53,7 +49,7 @@ bool FxMode::describe(const Bind& bd, int, Cell& c) const {
             c.bar = d.list ? (d.nList > 1 ? (float)v / (float)(d.nList - 1) : 0.0f) : v / 127.0f;
             if (view_ == FX_AMP) c.col = kPartHex[fp];
             c.lock = locked;
-            if (lk && lkey < 0) { c.dis = true; c.disabledMsg = "ONLY DELAY AND REVERB SENDS LOCK" GLYPH_DOT "THE REST IS SHARED"; }   // a lock holds only a sound's DELAY and REVERB (COLOUR)
+            if (lk && lkey < 0) { c.dis = true; c.disabledMsg = "A SETUP KNOB" GLYPH_DOT "SET IT ON THE FX PAGE, NOT A STEP"; }   // setup (MODEL, CAB) and REVERB SIZE do not lock
             if (lk && view_ == FX_AMP && valueOf(pj, view_, fp, 0) == 0) { c.dis = true; c.disabledMsg = "THE AMP IS OFF" GLYPH_DOT "SET ITS MODEL FIRST"; }    // an amp that is off has nothing to lock
             // the delay's TIME only counts when MODE is FREE: otherwise the tempo sets it (turning it says why nothing happens)
             if (view_ == FX_DELAY && bd.arg == 1 && pj.fx.delay[0] != 0) {
@@ -130,8 +126,7 @@ float FxMode::bar(const Bind& bd) const {
 bool FxMode::key(Key k) {
     switch (k) {
         case Key::Up: case Key::Down: {
-            if (p_.ps.lockOn) view_ = view_ == FX_SENDS ? FX_AMP : FX_SENDS;   // a lock: only SENDS and AMP
-            else view_ = clampi(view_ + (k == Key::Up ? -1 : 1), 0, FX_VIEWS - 1);
+            view_ = clampi(view_ + (k == Key::Up ? -1 : 1), 0, FX_VIEWS - 1);
             p_.dirty();
             return true;
         }
@@ -170,14 +165,10 @@ void FxMode::reset() {
     p_.say(t.c_str());
 }
 
-// a step's lock: the views of the lane's own part, SENDS and AMP
-void FxMode::lockView() {
-    if (view_ != FX_SENDS && view_ != FX_AMP) view_ = FX_SENDS;
-}
 
 
 void FxMode::entered() {
-    if (p_.ps.lockOn) lockView();
+    if (p_.ps.lockOn) view_ = FX_SENDS;   // a step's lock opens on its lane's sends; UP and DOWN reach every view (each locks, X10b)
     announce();
 }
 

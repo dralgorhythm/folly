@@ -6,8 +6,8 @@ fx-amp 39c517a5faab4d0c
 fx-chorus 64b60678730282a8
 fx-comp f9bc785732d3f2b9
 fx-delay 23b9893886c8c211
-fx-lock e3512a5fdb7b9c23
-fx-lock-amp 8dffe2c73a44afb1
+fx-lock 14d16f900a2e7e4f
+fx-lock-amp 0c019674b73af6d9
 fx-reverb 88e306885d857a08
 fx-sends a78c8f077edc125c
 lock 5ef34ce49ebd4975
