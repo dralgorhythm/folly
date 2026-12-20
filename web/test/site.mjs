@@ -547,7 +547,7 @@ async function lessonByHand(i, how) {
   await click(`#lesson ol li:nth-child(${i + 1}) button`);
   await until(`!!document.querySelector("#go")`, 15000, name + " to open");
   const project = await ev(`JSON.parse(JSON.stringify(LESSONS[${i}].project || null))`);
-  if (title === "Slices") ok(await ev(`Learn.state().sample === 11 && Learn.state().lane === 9 && Learn.state().length === 8 && Learn.state().hits === 1 && Learn.state().mode === 0 && Learn.state().part === 2`), name + ": its project: lane 10, FX Sweep, eight steps, one hit: " + JSON.stringify(await ev(`Learn.state()`)));
+  if (title === "Slices") ok(await ev(`Learn.state().sample === 11 && Learn.state().lane === 9 && Learn.state().length === 8 && Learn.state().hits === 1 && Learn.state().mode === 0 && Learn.state().laneSampler === 1`), name + ": its project: lane 10, FX Sweep, eight steps, one hit: " + JSON.stringify(await ev(`Learn.state()`)));
   if (title === "Sample loops") ok(await ev(`Learn.state().sample === 9 && Learn.state().lane === 9 && Learn.state().hits === 4 && Learn.state().mode === 0`), name + ": its project: lane 10, Tom Low, on every beat: " + JSON.stringify(await ev(`Learn.state()`)));
   if (title === "Recording") ok(await ev(`Learn.state().lane === 9 && Learn.state().hits === 1 && Learn.state().laneSampler === 1 && Learn.state().mode === 0`), name + ": its project: lane 10, on the sampler, one hit a bar: " + JSON.stringify(await ev(`Learn.state()`)));
   ok(!!project === (title === "Slices" || title === "Sample loops" || title === "Recording"), name + ": a starting project where it needs one");

@@ -36,7 +36,7 @@ void Instrument::init(double sampleRate, Project& pj, Transport& tp, const Sampl
     leanPool_.init(cap::kVoices);   // the voices every synth part draws from (DTCM on the board)
 #endif
     for (int i = 0; i < kSounds; ++i) {
-        type_[i] = 0xFF;
+        type_[i] = kTypeUnset;
         cap_[i] = 5;
         seenAmp_[i] = 0xFF;   // nothing seen yet: the first sync works everything out
 #if DBOY_OLD_ENGINE
@@ -159,7 +159,7 @@ void Instrument::takeRequests() {
                 const int p = r.part;
                 if (p >= kSounds || snd::sampler(*pj_, p) || !presetReady(r.a)) break;   // its file was read by presetLoad (main loop) before the request
                 snd::Table copy = snd::tables(*pj_)[p];
-                applyPresetIndex(copy.pages, r.a);
+                applyPresetIndex(snd::pagesOf(copy), r.a);
                 previewFx_ = pj_->fx;                       // the preset's effects too: what loading it will sound like
                 applyPresetFx(previewFx_, p, r.a);
                 // ... unless the CPU is already busy: the degrade ladder is built from the project, so a preview's effects cannot be shed (a dry preview)
@@ -338,13 +338,13 @@ void Instrument::syncParts() {
     }
     const bool tablesMoved = tables_->bankGen != tablesSeen_;   // a bank came or went: each voice sets its waves again
     for (int i = 0; i < kSounds; ++i) {
-        const uint8_t kind = snd::kind(*pj_, i);
+        const core::UnitId kind = snd::kind(*pj_, i);
         const int voices = snd::voices(*pj_, i);
         const snd::Pages* pages = snd::synthPages(*pj_, i);
         // a part that changed instrument lets go of what the old one was playing (a CATHODE engine renders its tails out)
         if (type_[i] != kind) {
-            if (type_[i] == PT_CATHODE) for (int k = 0; k < kNotes; ++k) endCathode(i, k);
-            if (type_[i] == PT_SAMPLER) sampler_[i].stopAll();
+            if (type_[i] == core::unit::Cathode) for (int k = 0; k < kNotes; ++k) endCathode(i, k);
+            if (type_[i] == core::unit::Sampler) sampler_[i].stopAll();
             if (previewPart_ == i) endPreview();
             type_[i] = kind;
         }
@@ -354,7 +354,7 @@ void Instrument::syncParts() {
             actions_[i] = actionsAt(ladder_.steps, ladder_.count, level_, i);
             cap_[i] = cost::degraded(desc_[i], i, ladder_.steps, ladder_.count, level_).voices;
         }
-        if (kind == PT_CATHODE) {
+        if (kind == core::unit::Cathode) {
             // the engine's voice pool is the part's VOICES: release tails then share the same voices (the CPU budget counts them), and
             // the engine steals with its fade when they run out. A change resets the engine (the MIXER's VOICES knob: a rare move).
             if (engineVoices_[i] != voices) {
@@ -710,18 +710,6 @@ void Instrument::takeMidi() {
                 tp_->pstep = 0;
                 tp_->gstep = -1;
                 tp_->nextPat = -1;
-                if (tp_->startRow >= 0 && tp_->startRow < pj_->songs[tp_->songIdx].nRows) {   // on the SONG screen: the song, as PLAY does there
-                    const SongRow& row = pj_->songs[tp_->songIdx].rows[tp_->startRow];
-                    tp_->playRow = (uint8_t)tp_->startRow;
-                    tp_->repLeft = row.rep;
-                    tp_->pat = row.pat;
-                    tp_->songPlaying = 1;
-                } else if (tp_->songPlaying) {
-                    const SongRow& row = pj_->songs[tp_->songIdx].rows[0];
-                    tp_->playRow = 0;
-                    tp_->repLeft = row.rep;
-                    tp_->pat = row.pat;
-                }
                 tp_->playGen = tp_->playGen + 1;
                 tp_->playing = 1;
                 break;
@@ -989,27 +977,12 @@ void Instrument::renderCathode(int from, int to) {
 
 void Instrument::fxSet(int lane, int part, const app::Lock* locks, int n, uint32_t token, int) {
     if (onlyLane_ >= 0 && lane != onlyLane_) return;
-    if (lane < 0 || lane >= app::kLanes || part < 0 || part >= kSounds) return;
-    FxOverride& o = fxOv_[lane];
-    if (!o.on) ++fxOvOn_;
-    o.on = true;
-    o.part = (uint8_t)part;
-    o.n = (uint8_t)(n < app::kLocksPerStep ? n : app::kLocksPerStep);
-    o.token = token;
-    o.order = ++fxOvOrder_;
-    for (int i = 0; i < o.n; ++i) o.locks[i] = locks[i];
+    res_.fxLock(lane, part, locks, n, token);
 }
 
-void Instrument::fxRelease(int lane, uint32_t token, int) {
-    if (lane < 0 || lane >= app::kLanes) return;
-    FxOverride& o = fxOv_[lane];
-    if (o.on && o.token == token) { o.on = false; --fxOvOn_; }   // (a later step's set has another token: its start came first)
-}
+void Instrument::fxRelease(int lane, uint32_t token, int) { res_.fxRelease(lane, token); }
 
-void Instrument::fxReleaseAll() {
-    for (FxOverride& o : fxOv_) o.on = false;
-    fxOvOn_ = 0;
-}
+void Instrument::fxReleaseAll() { res_.fxReleaseAll(); }
 
 void Instrument::render(float* left, float* right, int frames) {
     blockFrames_ = (uint32_t)frames;
@@ -1027,30 +1000,8 @@ void Instrument::render(float* left, float* right, int frames) {
     if (!fxHoldReq_) {
         if (previewPart_ >= 0 || clock_ < previewFxUntil_) {
             fx_.apply(previewFx_, pj_->bpm);
-        } else if (fxOvOn_ > 0) {
-            fxEff_ = pj_->fx;
-            int idx[app::kLanes], n = 0;
-            for (int l = 0; l < app::kLanes; ++l) if (fxOv_[l].on) idx[n++] = l;
-            for (int a = 1; a < n; ++a) {   // oldest first, so the latest set wins
-                const int v = idx[a];
-                int b = a;
-                while (b > 0 && fxOv_[idx[b - 1]].order > fxOv_[v].order) { idx[b] = idx[b - 1]; --b; }
-                idx[b] = v;
-            }
-            for (int a = 0; a < n; ++a) {
-                const FxOverride& o = fxOv_[idx[a]];
-                for (int i = 0; i < o.n; ++i) {
-                    const int pg = app::lockPage(o.locks[i].key), pr = app::lockParam(o.locks[i].key);
-                    if (!app::fxLockableParam(pg, pr)) continue;
-                    const int hi = app::fxMax(app::fxDef(pg == app::PG_FXSEND ? app::FX_SENDS : app::FX_AMP, pr));
-                    const int v = o.locks[i].value < 0 ? 0 : o.locks[i].value > hi ? hi : o.locks[i].value;
-                    if (pg == app::PG_FXSEND) fxEff_.send[o.part][pr] = (int16_t)v;
-                    else fxEff_.amp[o.part][pr] = (int16_t)v;
-                }
-            }
-            fx_.apply(fxEff_, pj_->bpm);
         } else {
-            fx_.apply(pj_->fx, pj_->bpm);
+            fx_.apply(res_.fx(), pj_->bpm);   // the project's effects, with the steps' effects locks laid on (audio/Resolver.h)
         }
         useFx = fx_.active();
     }
@@ -1124,7 +1075,7 @@ void Instrument::render(float* left, float* right, int frames) {
     const uint32_t cSmp = cyclesFn_ ? cyclesFn_() : 0;
     float tl[64], tr[64];
     for (int p = 0; p < kSounds; ++p) {
-        if (type_[p] != PT_SAMPLER && !sampler_[p].busy()) continue;
+        if (type_[p] != core::unit::Sampler && !sampler_[p].busy()) continue;
         if (sampler_[p].busy()) sounding_ |= 1u << p;
         for (int off = 0; off < frames; off += 64) {
             const int n = frames - off < 64 ? frames - off : 64;
@@ -1140,7 +1091,7 @@ void Instrument::render(float* left, float* right, int frames) {
     const uint32_t cFx = cyclesFn_ ? cyclesFn_() : 0;
     if (useFx) {
         float gain[app::kSounds];
-        for (int p = 0; p < app::kSounds; ++p) gain[p] = type_[p] == PT_SAMPLER ? snd::synthPages(*pj_, p)[PG_GLOB][0] / 127.0f : partGain_[p];
+        for (int p = 0; p < app::kSounds; ++p) gain[p] = type_[p] == core::unit::Sampler ? snd::synthPages(*pj_, p)[PG_GLOB][0] / 127.0f : partGain_[p];
         fx_.process(outL_, outR_, gain, sounding_, left, right, frames);
     }
     if (cyclesFn_) sec_.fx += (uint32_t)(cyclesFn_() - cFx);
@@ -1157,7 +1108,7 @@ void Instrument::render(float* left, float* right, int frames) {
     }
     peak_[0] = pl;
     peak_[1] = pr;
-    for (int p = 0; p < kSounds; ++p) active_[p] = type_[p] == PT_SAMPLER ? sampler_[p].active() :
+    for (int p = 0; p < kSounds; ++p) active_[p] = type_[p] == core::unit::Sampler ? sampler_[p].active() :
 #if DBOY_LEAN
                                                                 lean_ ? leanPart_[p].activeVoices() :
 #endif

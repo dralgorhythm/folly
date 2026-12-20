@@ -5,7 +5,9 @@
 namespace app {
 
 void MixerMode::bindings(Bind b[8]) const {
-    for (int i = 0; i < kSounds; ++i) setBind(b, i, BD::PartLevel, i);   // a knob for each sound's level, A on T1
+    // ten sounds and eight knobs: the selected lane's sound (UP/DOWN and the lane keys pick it), and the master
+    const int s = p_.curSound();
+    setBind(b, 0, BD::PartLevel, s); setBind(b, 1, BD::PartVoices, s); setBind(b, 2, BD::PartPrio, s);
     setBind(b, 7, BD::Master);
 }
 

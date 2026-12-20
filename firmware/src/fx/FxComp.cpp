@@ -4,6 +4,8 @@
 
 namespace fx {
 
+static constexpr int kControlStep = 8;   // count-ok: samples per gain-computer step (B15)
+
 void FxComp::prepare(float sr) {
     comp_.prepare(sr, 32);
     comp_.setType(3);                    // Bus
@@ -11,6 +13,7 @@ void FxComp::prepare(float sr) {
     comp_.setMixPercent(100.0f);         // the dry blend is ours (smoothed)
     comp_.setMakeupDb(0.0f);
     comp_.setKneeDb(6.0f);
+    comp_.setControlStep(kControlStep);   // the gain computer every 8 samples (FIREFORK B15): the detector stays per sample
     on_.setTime(10.0f, sr);
     makeup_.setTime(10.0f, sr);
     mix_.setTime(10.0f, sr);
@@ -33,6 +36,14 @@ void FxComp::set(bool active, float threshDb, float ratio, float attackMs, float
 void FxComp::process(float* l, float* r, int n) {
     if (!running()) return;
     if (n > 64) n = 64;
+    if (on_.held() && mix_.held() && makeup_.held() && on_.tgt == 1.0f && mix_.tgt == 1.0f) {
+        // on, fully wet, nothing gliding: the blend is l * makeup (the smoothers park a rounding step short of 1: the dry share they would
+        // leave is under -130 dB), so no dry copy and no blend
+        comp_.process(l, r, n);
+        const float g = makeup_.cur;
+        for (int i = 0; i < n; ++i) { l[i] *= g; r[i] *= g; }
+        return;
+    }
     memcpy(dry_[0], l, sizeof(float) * (size_t)n);
     memcpy(dry_[1], r, sizeof(float) * (size_t)n);
     comp_.process(l, r, n);

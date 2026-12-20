@@ -35,7 +35,7 @@ void debugHookInit() {
     m.magic = kDebugMagic;   // last: the script waits for it
 }
 
-static void apply(app::Ui& ui, DebugGovernorFn setGovernor, DebugLeanFn setLean, uint32_t w) {
+static void apply(app::Ui& ui, app::Project& pj, DebugGovernorFn setGovernor, DebugLeanFn setLean, uint32_t w) {
     const uint8_t type = (uint8_t)(w & 0xFF), a = (uint8_t)((w >> 8) & 0xFF);
     const int b = (int16_t)(w >> 16);
     switch (type) {
@@ -44,9 +44,9 @@ static void apply(app::Ui& ui, DebugGovernorFn setGovernor, DebugLeanFn setLean,
         case DbgLayerDown: if (a < 10) ui.layerDown(a); break;
         case DbgLayerUp: if (a < 10) ui.layerUp(a); break;
         case DbgTurn: if (a < 8 && b != 0) ui.turn(a, b); break;
-        case DbgMuteLane: if (a < app::kLanes) ui.pattern().lanes[a].mute = b != 0; break;
+        case DbgMuteLane: if (a < app::kLanes) pj.sounds[a].mute = b != 0; break;
         case DbgSoloPart:
-            for (int l = 0; l < app::kLanes; ++l) ui.pattern().lanes[l].mute = a != 255 && ui.pattern().lanes[l].part != a;
+            for (int l = 0; l < app::kLanes; ++l) pj.sounds[l].mute = a != 255 && l != a;   // lane = sound since v10
             break;
         case DbgLoadPreset: ui.debugLoadPreset(a, b); break;
         case DbgMidiNote: {
@@ -62,18 +62,18 @@ static void apply(app::Ui& ui, DebugGovernorFn setGovernor, DebugLeanFn setLean,
         case DbgGovernor: if (setGovernor) setGovernor(b != 0); break;
         case DbgSoak: soakStart((uint32_t)b); break;
         case DbgLean: if (setLean) setLean(b != 0); break;
-        case DbgLanePart: if (a < app::kLanes && b >= 0 && b < app::kSounds) ui.pattern().lanes[a].part = (uint8_t)b; break;
+        case DbgLanePart: break;   // retired in v10 (a lane owns its sound); the id stays so old scripts don't misparse
         default: break;
     }
 }
 
-void debugHookService(app::Ui& ui, DebugGovernorFn setGovernor, DebugLeanFn setLean, const gfx::Canvas& canvas) {
+void debugHookService(app::Ui& ui, app::Project& pj, DebugGovernorFn setGovernor, DebugLeanFn setLean, const gfx::Canvas& canvas) {
     DebugMailbox& m = debugMail;
     if (m.head - m.tail > (uint32_t)kDebugEvents) m.tail = m.head - kDebugEvents;   // the script overran the ring: drop the oldest
     while (m.tail != m.head) {
         const uint32_t w = m.ev[m.tail % kDebugEvents];
         m.tail = m.tail + 1;
-        apply(ui, setGovernor, setLean, w);
+        apply(ui, pj, setGovernor, setLean, w);
     }
     const uint32_t req = m.capRequest;
     if (req) {

@@ -17,8 +17,8 @@ constexpr cost::Settings kFwCost = {2, 2, true};
 cost::Filter modelFilter(int menu);
 int menuOf(cost::Filter f);            // a light fallback that is not on the menu (Ladder12) shows as LADDER
 
-// A part's voice as the cost model sees it; `step` (may be null) supplies p-locked values.
-cost::VoiceDesc descOf(const Project& pj, int part, const Step* step = nullptr);
+// A part's voice as the cost model sees it; `locks` (n of them, may be none) supply a step's p-locked values.
+cost::VoiceDesc descOf(const Project& pj, int part, const Lock* locks = nullptr, int nLocks = 0);
 cost::PartDesc partDesc(const Project& pj, int part, uint8_t priorityOverride = 0xFF);
 cost::PartDesc fxDesc(const Project& pj);   // the shared effects, the ladder's last part (index kSounds)
 float fxCostOf(const Project& pj);
@@ -49,7 +49,8 @@ bool menuHeavy(int menu);
 // text) if the other filter was changed.
 bool enforceHeavy(Project& pj, int part, int page, int param, Text& toast);
 // The same rule for a p-lock: a locked value that would make a second heavy filter becomes its light fallback.
-int lockedValue(const Project& pj, int part, uint8_t key, int value, const Step& step, Text& toast);
+// `locks`: the step's locks as they are (n of them).
+int lockedValue(const Project& pj, int part, uint8_t key, int value, const Lock* locks, int nLocks, Text& toast);
 
 }  // namespace app
 

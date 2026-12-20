@@ -1,0 +1,4 @@
+# fx/FxDelay.h kDelayModels: <index> <name>. Append only (a project stores the index).
+0 DIGITAL
+1 PINGPONG
+2 TAPE

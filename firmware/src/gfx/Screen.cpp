@@ -4,6 +4,9 @@
 
 #include "app/Fmt.h"
 #include "app/MidiMap.h"
+#include "app/Panel.h"
+#include "app/Theory.h"
+#include "engines/ColourParams.h"
 #include "app/WaveLib.h"
 #include "gfx/TrackerLayout.h"
 #include "gfx/fonts/Fonts.h"
@@ -12,6 +15,48 @@ namespace gfx {
 
 using namespace app;
 namespace F = fonts;
+
+// ---- a lane's steps as the screens read them (v10: the step core, its locks in the Ground's pool, the Euclid rhythm in the lane head)
+namespace {
+struct StepView {
+    StepCore c;
+    bool on, eu, ov;    // it plays (rhythm and tap together), the rhythm has a hit here, the tap flag is set
+    int nLocks;         // its parameter locks (the chord's extras are not counted: they show as the chord)
+    int chord, inv, spread, strum;
+    int smpOwn;         // a sampler step's own sample (-1: the lane's)
+    int slice;          // a sampler step's own slice (0: AUTO)
+};
+StepView stepView(const Ground& g, int lane, int i, bool fill, bool smp) {
+    StepView v;
+    const LaneHead& h = g.lanes[lane];
+    const int pos = stepPos(lane, i);
+    v.c = stepAt(g, lane, i);
+    v.ov = stepOn(v.c);
+    const int k = fill ? (h.euK * 2 < h.len ? h.euK * 2 : h.len) : h.euK;
+    v.eu = h.source == SRC_EUCLID && h.len && euclidHit(h.len, k, h.euR, i % h.len);
+    v.on = v.eu != v.ov;
+    int first = 0;
+    const int n = findLocks(g, pos, &first);
+    v.nLocks = 0;
+    for (int j = 0; j < n; ++j) if (g.locks[first + j].key < kLockStep) ++v.nLocks;
+    v.chord = clampi(lockValue(g, pos, lockKeyOfStep(LS_CHORD), 0), 0, kChordCount - 1);
+    v.inv = lockValue(g, pos, lockKeyOfStep(LS_INV), 0);
+    v.spread = lockValue(g, pos, lockKeyOfStep(LS_SPREAD), 0);
+    v.strum = lockValue(g, pos, lockKeyOfStep(LS_STRUM), 0);
+    v.smpOwn = smp ? lockValue(g, pos, Panel::kSampleKey, -1) : -1;
+    v.slice = smp ? lockValue(g, pos, (uint8_t)(lanePageIndex(PG_SLC) * kParamsPerPage + SLC_SLICE), 0) : 0;
+    return v;
+}
+bool samplerOf(const Project& pj, int lane) { return pj.sounds[lane].engine == core::unit::Sampler; }
+int sampleOf(const Project& pj, int lane) { return pj.sounds[lane].params[Panel::kSampleKey]; }
+int slcMode(const Project& pj, int lane) { return pj.sounds[lane].params[lanePageIndex(PG_SLC) * kParamsPerPage + SLC_MODE]; }
+// the notes a step plays: its chord on the lane's root, in the project's scale (a sampler: semitones), as the sequencer works them out
+int stepPitches(const Project& pj, const LaneHead& l, bool smp, const StepView& st, int* out) {
+    const int n = chordNotes((smp ? 0 : l.root) + st.c.note, st.chord, st.inv, st.spread, out);
+    for (int i = 0; i < n; ++i) out[i] = smp ? clampi(out[i], -48, 48) : clampi(scaleNote(out[i], pj.key, pj.scale), 0, 127);
+    return n;
+}
+}  // namespace
 
 // ---- the mockup's colours (CSS :root and the rules that use them)
 constexpr uint32_t kScreenBg = 0x000000, kInk = 0xe8eef2, kDim = 0x6c7882, kLine = 0x20282e, kLock = 0xd7ff3c, kWarn = 0xff5d5d;
@@ -194,13 +239,14 @@ static void drawFrame(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
 // PLAY: the ten lanes
 
 static void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
-    const Pattern& pat = ui.pattern();
+    const Ground& pat = ui.pattern();
     const Project& pj = ui.project();
     const TransportView& tp = f.tp;
     const SampleLib& lib = ui.samples();
     for (int li = 0; li < kLanes; ++li) {
-        const Lane& ln = pat.lanes[li];
-        const uint32_t lc = kPartHex[ln.part];
+        const LaneHead& ln = pat.lanes[li];
+        const bool mute = pj.sounds[li].mute;
+        const uint32_t lc = kPartHex[li];
         const bool sel = li == ui.sel();
         const int top = jr(kMainTop + 36.6 * li), bot = jr(kMainTop + 36.6 * (li + 1)) - 1;
         const int h = bot - top;
@@ -227,29 +273,30 @@ static void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
             cv.text(F::kMono400_16, 32, ty, no.c_str(), kDim, Align::Right, 0, 0, kOpacity70);
         }
         cv.fill(40, top + 6, 36, 23, lc, 255, 3);
-        cv.text(F::kDisplay700_16, 58, top + 7, kPartName[ln.part], kDark, Align::Center);
-        if (ln.mute) cv.text(F::kMono600_16, 95, ty, "M", kWarn, Align::Center);
+        cv.text(F::kDisplay700_16, 58, top + 7, kPartName[li], kDark, Align::Center);
+        if (mute) cv.text(F::kMono600_16, 95, ty, "M", kWarn, Align::Center);
         else if (ln.arp.mode) cv.text(F::kMono600_16, 95, ty, "A", acc, Align::Center);
         Text nt;
-        if (isSampler(pj, ln.part)) nt.add(lib.count ? lib.items[clampi(ln.sample(), 0, lib.count - 1)].name : "?");
+        if (samplerOf(pj, li)) nt.add(lib.count ? lib.items[clampi(sampleOf(pj, li), 0, lib.count - 1)].name : "?");
         else noteName(nt, ln.root);
         cv.text(F::kMono400_16, 106, ty, nt.c_str(), sel ? kWhite : kRoVal, Align::Left, 0, 120, sel ? 255 : kOpacity70);
         // the steps
-        const int n = ln.n;
+        const int n = ln.len;
         const float cw = (714.0f - 3.0f * (n - 1)) / n;
         const int ph = tp.playing && tp.shownStep >= 0 ? tp.shownStep % n : -1;
         const int ga = sel ? 255 : kOpacity62;   // unselected lanes: the whole step row at .62
-        const bool smp = isSampler(pj, ln.part);
+        const bool smp = samplerOf(pj, li);
         for (int i = 0; i < n; ++i) {
             const int x = jr(232 + i * (cw + 3.0f)), x2 = jr(232 + i * (cw + 3.0f) + cw), w = x2 - x;
             const int y = top + 8, sh = 20;
-            const bool b4 = i % 4 == 0, eu = baseHit(ln, i, tp.fill), on = trig(ln, i, tp.fill), ov = ln.st[i].ov;
+            const StepView sv = stepView(pat, li, i, tp.fill, smp);
+            const bool b4 = i % 4 == 0, eu = sv.eu, on = sv.on, ov = sv.ov;
             const uint32_t idle = sel ? (b4 ? mix(lc, kStepB4, 71) : mix(lc, kStepOff, 51)) : (b4 ? kStepB4 : kStepOff);
             if (on && ov) {
-                cv.fill(x, y, w, sh, ln.mute ? 0x3a444b : lc, ga, 2);   // a step tapped on over the rhythm: filled, with a white underline (the playhead is an outline)
+                cv.fill(x, y, w, sh, mute ? 0x3a444b : lc, ga, 2);   // a step tapped on over the rhythm: filled, with a white underline (the playhead is an outline)
                 cv.fill(x, y + sh - 3, w, 3, kWhite, ga);
             } else if (on) {
-                cv.fill(x, y, w, sh, ln.mute ? 0x3a444b : lc, ga, 2);
+                cv.fill(x, y, w, sh, mute ? 0x3a444b : lc, ga, 2);
             } else if (ov && eu) {
                 // a Euclid hit tapped off: crossed
                 cv.fill(x, y, w, sh, 0x0b0f12, ga, 2);
@@ -262,9 +309,9 @@ static void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
             } else {
                 cv.fill(x, y, w, sh, idle, ga, 2);
             }
-            if (ln.st[i].nLocks) cv.fill(x + w / 4, y + 3, w / 2, 3, kLock, ga, 2);
-            if (ln.st[i].chord) cv.fill(x, y + sh - 4, w, 4, kWhite, 204 * ga / 255);
-            if (smp && ln.st[i].hasLock(lockKey(PG_SMP, 0))) cv.fill(x + w / 2 - 3, y + sh / 2 - 3, 6, 6, kWhite, ga, 3);
+            if (sv.nLocks) cv.fill(x + w / 4, y + 3, w / 2, 3, kLock, ga, 2);
+            if (sv.chord) cv.fill(x, y + sh - 4, w, 4, kWhite, 204 * ga / 255);
+            if (smp && sv.smpOwn >= 0) cv.fill(x + w / 2 - 3, y + sh / 2 - 3, 6, 6, kWhite, ga, 3);
             if (i == ph) cv.stroke(x, y - 4, w, sh + 8, 1, kWhite, false, ga, 3);
         }
     }
@@ -308,20 +355,22 @@ static int itemH(const Item& it) {
 }
 
 static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
-    const Lane& ln = ui.lane();
+    const LaneHead& ln = ui.lane();
+    const Ground& g = ui.pattern();
+    const int li = ui.sel();
     const Project& pj = ui.project();
     const TransportView& tp = f.tp;
     const SampleLib& lib = ui.samples();
-    const uint32_t lc = kPartHex[ln.part];
-    const bool smp = isSampler(pj, ln.part);
-    const int pages = (ln.n + 7) / 8, s0 = ui.stepPage() * 8, ph = tp.playing && tp.shownStep >= 0 ? tp.shownStep % ln.n : -1;
-    const Step& cur = ln.st[ui.cursor()];
+    const uint32_t lc = kPartHex[li];
+    const bool smp = samplerOf(pj, li);
+    const int pages = (ln.len + 7) / 8, s0 = ui.stepPage() * 8, ph = tp.playing && tp.shownStep >= 0 ? tp.shownStep % ln.len : -1;
+    const StepView cur = stepView(g, li, ui.cursor(), false, smp);
     // header
     Str<16> lane;
     lane.add("LANE ").num(ui.sel() + 1);
     int x = 24 + cv.text(F::kDisplay700_20, 24, 101, lane.c_str(), acc, Align::Left, 13) + 14;
     Str<16> part;
-    part.add("PART ").add(kPartName[ln.part]);
+    part.add("PART ").add(kPartName[li]);
     x += cv.text(F::kDisplay600_16, x, 105, part.c_str(), kDim, Align::Left, kLs04) + 14;
     Text t;
     if (smp) { if (ui.stepSub() == 1) t.add("EDITING STEP ").num(ui.cursor() + 1); }
@@ -335,7 +384,7 @@ static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     pg.add("PAGE ").num(ui.stepPage() + 1).ch('/').num(pages);
     const int pageX = 936 - tabsWidth(tabs, 3) - 14;
     if (!smp) {
-        const int need = ln.arp.mode ? 1 : kChords[cur.chord].count, have = pj.parts[ln.part].voices;
+        const int need = ln.arp.mode ? 1 : kChords[cur.chord].count, have = pj.sounds[li].voices;
         if (need > have) {
             Text w;
             w.add("CHORD ").num(need).add(" NOTES > ").num(have).add(" VOICES");
@@ -363,18 +412,20 @@ static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         bool tall = false;
         for (int c = 0; c < 8; ++c) {
             const int i = s0 + c;
-            if (i < ln.n && trig(ln, i, tp.fill) && !(!ln.st[i].chord && (rows[r] == RInv || rows[r] == RVoicing))) tall = true;
+            if (i >= ln.len) continue;
+            const StepView sv = stepView(g, li, i, tp.fill, smp);
+            if (sv.on && !(!sv.chord && (rows[r] == RInv || rows[r] == RVoicing))) tall = true;
         }
         const int rowH = tall ? 56 : 48;
         cv.text(F::kDisplay600_16, 24, ry + (rowH - 21) / 2, rows[r] == RNote && smp ? "PITCH" : kRowNames[rows[r]], kDim, Align::Left, kLs02);
         for (int c = 0; c < 8; ++c) {
             const int i = s0 + c, cx = 110 + c * 104;
-            const bool exists = i < ln.n;
-            const Step& st = ln.st[exists ? i : 0];
-            const bool on0 = exists && trig(ln, i, tp.fill), ov0 = exists && st.ov;
+            const bool exists = i < ln.len;
+            const StepView st = stepView(g, li, exists ? i : 0, tp.fill, smp);
+            const bool on0 = exists && st.on, ov0 = exists && st.ov;
             const bool na = exists && !st.chord && (rows[r] == RInv || rows[r] == RVoicing);
             const bool sm = rows[r] == RSample || rows[r] == RChord || rows[r] == RVoicing;
-            const int smpOwn = exists ? st.lockValue(lockKey(PG_SMP, 0), -1) : -1;
+            const int smpOwn = exists ? st.smpOwn : -1;
             const bool own = rows[r] == RSample && smpOwn >= 0;
             const int h = on0 && !na ? 56 : 48, y = ry + (rowH - h) / 2;
             uint32_t bg = na ? 0x0b0f12 : on0 ? lc : kStepOff;
@@ -410,22 +461,22 @@ static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
                     break;
                 case RNote:
                     if (!exists) break;
-                    it[ni].kind = Item::Big; it[ni].text.sgn(st.note); ++ni;
-                    if (!smp) { it[ni].kind = Item::Note; noteName(it[ni].text, scaleNote(ln.root + st.note, pj.key, pj.scale)); ++ni; }
+                    it[ni].kind = Item::Big; it[ni].text.sgn(st.c.note); ++ni;
+                    if (!smp) { it[ni].kind = Item::Note; noteName(it[ni].text, scaleNote(ln.root + st.c.note, pj.key, pj.scale)); ++ni; }
                     break;
                 case RVel:
                     if (!exists) break;
-                    it[ni].kind = Item::Big; it[ni].text.num(st.vel); ++ni;
-                    it[ni].kind = Item::Bar; it[ni].bar = st.vel / 127.0f; ++ni;
+                    it[ni].kind = Item::Big; it[ni].text.num(st.c.vel); ++ni;
+                    it[ni].kind = Item::Bar; it[ni].bar = st.c.vel / 127.0f; ++ni;
                     break;
                 case RGate:
                     if (!exists) break;
-                    it[ni].kind = Item::Big; it[ni].text.fixed(st.gate / 32.0, 2); ++ni;
-                    it[ni].kind = Item::Bar; it[ni].bar = st.gate / 127.0f; ++ni;
+                    it[ni].kind = Item::Big; it[ni].text.fixed(st.c.gate / 32.0, 2); ++ni;
+                    it[ni].kind = Item::Bar; it[ni].bar = st.c.gate / 127.0f; ++ni;
                     break;
                 case RProb:
                     if (!exists) break;
-                    it[ni].kind = Item::Big; it[ni].text.num(st.prob); ++ni;
+                    it[ni].kind = Item::Big; it[ni].text.num(st.c.prob); ++ni;
                     break;
                 case RSample:
                     if (!exists) break;
@@ -532,10 +583,10 @@ static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     // it to nothing otherwise)
     const int stripY = ry - 6 + 8 + 4, room = kMainTop + kMainH - 14 - stripY;
     if (room >= 14) {
-        const float sw = (912.0f - 2.0f * (ln.n - 1)) / ln.n;
-        for (int i = 0; i < ln.n; ++i) {
+        const float sw = (912.0f - 2.0f * (ln.len - 1)) / ln.len;
+        for (int i = 0; i < ln.len; ++i) {
             const int x = jr(24 + i * (sw + 2)), w = jr(24 + i * (sw + 2) + sw) - x;
-            const bool on = trig(ln, i, tp.fill), pg = i >= s0 && i < s0 + 8;
+            const bool on = stepPlays(g, li, i, tp.fill), pg = i >= s0 && i < s0 + 8;
             cv.fill(x, stripY, w, 14, i == ph ? kWhite : on ? lc : 0x12181c, on && i != ph ? 204 : 255, 1);
             if (pg) cv.fill(x, stripY - 3, w, 3, acc);
         }
@@ -558,11 +609,13 @@ struct PopRow {
 
 // What the knobs and the sequencer have: nothing is worked out twice. The notes come from stepPitches().
 static void drawPopover(Canvas& cv, const Ui& ui, uint32_t acc, const Box& b) {
-    const Lane& ln = ui.lane();
+    const LaneHead& ln = ui.lane();
     const Project& pj = ui.project();
-    Step st = ln.st[ui.cursor()];
-    const bool on = trig(ln, ui.cursor(), false), smp = isSampler(pj, ln.part);
-    st.note = (int8_t)ui.trackerNote();
+    const int li = ui.sel();
+    const bool smp = samplerOf(pj, li);
+    StepView st = stepView(ui.pattern(), li, ui.cursor(), false, smp);
+    const bool on = st.on;
+    st.c.note = (int8_t)ui.trackerNote();
     cv.fill(b.x, b.y, b.w, b.h, 0x0b0f12, 255, 6);
     cv.stroke(b.x, b.y, b.w, b.h, 2, acc, false, 255, 6);
     Text head;
@@ -570,7 +623,7 @@ static void drawPopover(Canvas& cv, const Ui& ui, uint32_t acc, const Box& b) {
     cv.text(F::kDisplay700_16, b.x + 12, b.y + 6, head.c_str(), acc, Align::Left, kLs04);
     Text side;
     if (!on) side.add("EMPTY");
-    else if (ui.trackerRow() >= ln.n) side.add("REPEAT");
+    else if (ui.trackerRow() >= ln.len) side.add("REPEAT");
     if (st.nLocks) { if (!side.empty()) side.ch(' '); side.add("LK").num(st.nLocks); }
     cv.text(F::kDisplay700_16, b.x + b.w - 12, b.y + 6, side.c_str(), st.nLocks ? kLock : kDim, Align::Right, kLs04);
     const PopRow pr{cv, b.x, b.y};
@@ -582,26 +635,26 @@ static void drawPopover(Canvas& cv, const Ui& ui, uint32_t acc, const Box& b) {
         Text name, folder;
         bool pending = false;
         ui.trackerSample(name, folder, pending);
-        const int slice = st.lockValue(lockKey(PG_SLC, SLC_SLICE), 0);
+        const int slice = st.slice;
         pr.line(0, "SAMPLE", name.c_str(), pending ? kAmber : kInk, "B3");
         pr.line(1, "FOLDER", folder.c_str(), kRoVal, nullptr);
-        v.sgn(st.note).add(" st");
+        v.sgn(st.c.note).add(" st");
         pr.line(2, "PITCH", v.c_str(), kInk, "B1");
         v.clear();
-        v.sgn(st.note / 12);
+        v.sgn(st.c.note / 12);
         pr.line(3, "OCTAVE", v.c_str(), kInk, "B2");
         v.clear();
-        if (ln.smpParam(PG_SLC, SLC_MODE) == SLICE_OFF) v.add("-");
+        if (slcMode(pj, li) == SLICE_OFF) v.add("-");
         else if (slice > 0) v.num(slice);
         else v.add("AUTO");
         pr.line(4, "SLICE", v.c_str(), slice > 0 ? kLock : kRoVal, "B4");
         if (foot.empty()) { if (st.chord) foot.add("PLAYS A CHORD: ").add(kChords[st.chord].name); else foot.add("SHIFT + B3: ANOTHER FOLDER"); }
     } else {
         int notes[kMaxChordNotes];
-        const int n = stepPitches(pj, ln, st, notes);
-        const int played = clampi(scaleNote(ln.root + st.note, pj.key, pj.scale), 0, 127);
+        const int n = stepPitches(pj, ln, smp, st, notes);
+        const int played = clampi(scaleNote(ln.root + st.c.note, pj.key, pj.scale), 0, 127);
         trackerNoteName(v, played);
-        v.add("  ").sgn(st.note);
+        v.add("  ").sgn(st.c.note);
         pr.line(0, "NOTE", v.c_str(), kInk, "B1");
         v.clear();
         v.num(floorDiv(played, 12) - 1);
@@ -613,7 +666,7 @@ static void drawPopover(Canvas& cv, const Ui& ui, uint32_t acc, const Box& b) {
         v.clear();
         for (int i = 0; i < n; ++i) { if (i) v.ch(' '); noteName(v, notes[i]); }
         pr.line(4, "NOTES", v.c_str(), acc, nullptr);
-        const int need = ln.arp.mode ? 1 : n, have = pj.parts[ln.part].voices;
+        const int need = ln.arp.mode ? 1 : n, have = pj.sounds[li].voices;
         if (foot.empty() && need > have) { foot.add("CHORD ").num(need).add(" NOTES > ").num(have).add(" VOICES"); footCol = kWarn; }
         if (foot.empty() && ln.arp.mode) foot.add("ARP ").add(kArpModes[ln.arp.mode]).add(" x").num(kArpRates[ln.arp.rate]).add(" OCT").num(ln.arp.oct);
         if (foot.empty() && ui.inScale()) foot.add("STAYS IN ").add(kNoteNames[pj.key]).ch(' ').add(kScales[pj.scale].name);
@@ -622,7 +675,7 @@ static void drawPopover(Canvas& cv, const Ui& ui, uint32_t acc, const Box& b) {
 }
 
 static void drawTracker(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
-    const Pattern& pat = ui.pattern();
+    const Ground& pat = ui.pattern();
     const Project& pj = ui.project();
     const TransportView& tp = f.tp;
     const SampleLib& lib = ui.samples();
@@ -631,21 +684,22 @@ static void drawTracker(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
     const int ty = (kTrackRowH - F::kMono400_16.lineHeight()) / 2;
     // the lanes' heads: as on PLAY, number, part, root or sample
     for (int li = 0; li < kLanes; ++li) {
-        const Lane& ln = pat.lanes[li];
-        const uint32_t lc = kPartHex[ln.part];
+        const LaneHead& ln = pat.lanes[li];
+        const bool mute = pj.sounds[li].mute;
+        const uint32_t lc = kPartHex[li];
         const bool sel = li == ui.sel();
         const int x = kTrackX + li * kTrackColW;
         Str<4> no;
         no.num(li + 1);
         cv.text(sel ? F::kMono600_16 : F::kMono400_16, x + 4, 92, no.c_str(), sel ? kWhite : kDim);
         const int bx = x + (li == 9 ? 26 : 16);
-        cv.fill(bx, 93, 20, 20, lc, ln.mute ? 90 : 255, 3);
-        cv.text(F::kDisplay700_16, bx + 10, 93, kPartName[ln.part], kDark, Align::Center);
+        cv.fill(bx, 93, 20, 20, lc, mute ? 90 : 255, 3);
+        cv.text(F::kDisplay700_16, bx + 10, 93, kPartName[li], kDark, Align::Center);
         Text nt;
-        if (ln.mute) nt.ch('M');
-        else if (isSampler(pj, ln.part)) nt.add(lib.count ? lib.items[clampi(ln.sample(), 0, lib.count - 1)].name : "?");
+        if (mute) nt.ch('M');
+        else if (samplerOf(pj, li)) nt.add(lib.count ? lib.items[clampi(sampleOf(pj, li), 0, lib.count - 1)].name : "?");
         else noteName(nt, ln.root);
-        cv.text(F::kMono400_16, bx + 24, 92, nt.c_str(), ln.mute ? kWarn : sel ? kWhite : kRoVal, Align::Left, 0, x + kTrackColW - bx - 26);
+        cv.text(F::kMono400_16, bx + 24, 92, nt.c_str(), mute ? kWarn : sel ? kWhite : kRoVal, Align::Left, 0, x + kTrackColW - bx - 26);
         if (sel) cv.fill(x + 2, 116, kTrackColW - 4, 2, acc);
     }
     if (rows > kTrackerRows) {
@@ -663,26 +717,27 @@ static void drawTracker(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
         no.num(row + 1);
         cv.text(F::kMono400_16, kTrackX - 6, y + ty, no.c_str(), row == ph ? kWhite : r % 4 == 0 ? kRoVal : kDim, Align::Right);
         for (int li = 0; li < kLanes; ++li) {
-            const Lane& ln = pat.lanes[li];
-            if (!ln.n) continue;
-            const int i = row % ln.n, x = kTrackX + li * kTrackColW;
-            const Step& st = ln.st[i];
-            const bool rep = row >= ln.n, smp = isSampler(pj, ln.part), on = trig(ln, i, tp.fill);
-            const int a = rep ? 100 : ln.mute ? kOpacity60 : 255;
+            const LaneHead& ln = pat.lanes[li];
+            if (!ln.len) continue;
+            const int i = row % ln.len, x = kTrackX + li * kTrackColW;
+            const bool rep = row >= ln.len, smp = samplerOf(pj, li);
+            const StepView st = stepView(pat, li, i, tp.fill, smp);
+            const bool on = st.on;
+            const int a = rep ? 100 : pj.sounds[li].mute ? kOpacity60 : 255;
             if (!on) {
                 cv.text(F::kMono400_16, x + 6, y + ty, "---  --", kOffText, Align::Left, 0, 0, rep ? 150 : 255);
                 continue;
             }
             Str<8> note;
-            if (smp) { note.ch(st.note < 0 ? '-' : '+'); note.pad(st.note < 0 ? -st.note : st.note, 2); }
-            else trackerNoteName(note, clampi(scaleNote(ln.root + st.note, pj.key, pj.scale), 0, 127));
-            cv.text(F::kMono400_16, x + 6, y + ty, note.c_str(), mix(kPartHex[ln.part], kWhite, 200), Align::Left, 0, 0, a);
+            if (smp) { note.ch(st.c.note < 0 ? '-' : '+'); note.pad(st.c.note < 0 ? -st.c.note : st.c.note, 2); }
+            else trackerNoteName(note, clampi(scaleNote(ln.root + st.c.note, pj.key, pj.scale), 0, 127));
+            cv.text(F::kMono400_16, x + 6, y + ty, note.c_str(), mix(kPartHex[li], kWhite, 200), Align::Left, 0, 0, a);
             Str<4> vel;
-            vel.num(st.vel);
+            vel.num(st.c.vel);
             cv.text(F::kMono400_16, x + 74, y + ty, vel.c_str(), kCellText, Align::Right, 0, 0, a);
             // the marks: locks in the lock's colour, as PLAY has them; under them a chord, or a sample or slice of the step's own
             if (st.nLocks) cv.fill(x + 78, y + 4, 6, 5, kLock, a, 1);
-            const bool own = smp ? st.hasLock(lockKey(PG_SMP, 0)) || st.hasLock(lockKey(PG_SLC, SLC_SLICE)) : st.chord != 0;
+            const bool own = smp ? st.smpOwn >= 0 || st.slice > 0 : st.chord != 0;
             if (own) cv.fill(x + 78, y + 11, 6, 5, kWhite, a, 1);
         }
     }
@@ -690,9 +745,9 @@ static void drawTracker(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
     const Box cur = trackerCell(ui.sel(), ui.trackerRow() - r0);
     cv.stroke(cur.x, cur.y, cur.w, cur.h, 2, kWhite, false, 255, 3);
     if (ui.lockOpen()) {
-        const Lane& ln = pat.lanes[ui.lockLane()];
+        const LaneHead& ln = pat.lanes[ui.lockLane()];
         for (int r = 0; r < shown; ++r)
-            if (ln.n && (r0 + r) % ln.n == ui.lockIdx()) { const Box b = trackerCell(ui.lockLane(), r); cv.stroke(b.x + 1, b.y + 1, b.w - 2, b.h - 2, 2, kLock, true, 255, 3); }
+            if (ln.len && (r0 + r) % ln.len == ui.lockIdx()) { const Box b = trackerCell(ui.lockLane(), r); cv.stroke(b.x + 1, b.y + 1, b.w - 2, b.h - 2, 2, kLock, true, 255, 3); }
     }
     // two pages: which one this is, and where the playhead is when it is on the other
     if (rows > kTrackerRows)
@@ -932,8 +987,8 @@ static void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
     x += cv.text(F::kDisplay700_16, x, 95, kPartName[ui.part()], acc, Align::Left, kLs06);
     Text v;
     v.add(GLYPH_DOT);
-    if (isSampler(pj, ui.part())) { v.add("SAMPLER"); v.add(GLYPH_DOT "LANE ").num(ui.curLaneIndex() + 1); }
-    else if (pj.parts[ui.part()].preset >= 0) v.add(presetName(pj.parts[ui.part()].preset));
+    if (samplerOf(pj, ui.part())) { v.add("SAMPLER"); v.add(GLYPH_DOT "LANE ").num(ui.curLaneIndex() + 1); }
+    else if (pj.sounds[ui.part()].preset >= 0) v.add(presetName(pj.sounds[ui.part()].preset));
     upper(v);
     cv.text(F::kDisplay600_16, x, 95, v.c_str(), kDim, Align::Left, kLs06);
 }
@@ -949,26 +1004,28 @@ static void drawMixer(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
     {   // one view since L11: the sounds' levels, voices and cost (the voices, priority and CPU views left the device)
         constexpr int kColW = kWidth / kSounds, kInW = kColW - 20;
         for (int i = 0; i < kSounds; ++i) {
-            const Part& p = pj.parts[i];
-            const bool idle = isIdlePart(pj, i);
+            const Sound& p = pj.sounds[i];
+            const bool smp = samplerOf(pj, i);
+            const bool idle = (pj.idle >> i) & 1;
+            const int level = p.colour[engines::colour::LEVEL];   // COLOUR LEVEL, 0.1 dB (-60 dB is off)
             const uint32_t pc = kPartHex[i];
             const int x0 = i * kColW, x = x0 + 11;
             if (i) cv.fill(x0, kMainTop, 1, kMainH, kLine);
             if (i == ui.part()) cv.fill(x0 + 1, kMainTop, kColW - 1, 4, pc);
             const int hw = cv.text(F::kDisplay700_22, x, 135, kPartName[i], pc, Align::Left, 35);
-            cv.text(F::kDisplay700_16, x + hw + 6, 140, p.type == PT_SAMPLER ? "SAMPLER" : "SYNTH", kDim, Align::Left, kLs04);
-            cv.text(F::kMono400_16, x, 173, idle ? "no lanes" : p.type == PT_SAMPLER ? "samples" : (p.preset >= 0 ? presetName(p.preset) : ""), kDim, Align::Left, 0, kInW);
+            cv.text(F::kDisplay700_16, x + hw + 6, 140, smp ? "SMP" : "SYN", kDim, Align::Left, kLs04);
+            cv.text(F::kMono400_16, x, 173, idle ? "silent" : smp ? "samples" : (p.preset >= 0 ? presetName(p.preset) : ""), kDim, Align::Left, 0, kInW);
             cv.fill(x, 208, 22, 145, kStepOff, 255, 3);
-            const int fh = jr(p.level / 127.0 * 145);
+            const int fh = jr((level + 600) / 660.0 * 145);
             cv.fill(x, 353 - fh, 22, fh, pc, 255, 3);
-            {   // the level as a number beside the fader, the priority under it
+            {   // the level in dB beside the fader, the priority under it
                 Str<8> n;
-                n.num(p.level);
+                if (level <= -600) n.add("OFF"); else n.fixed(level / 10.0, 1);
                 cv.text(F::kMono600_16, x + 32, 208, n.c_str(), kInk);
                 cv.text(F::kMono400_16, x + 32, 232, kPrioLow[p.priority], kDim);
             }
             const int act = f.voices[i];
-            const int slots = p.type == PT_SAMPLER ? 8 : 5, vw = kInW / slots;
+            const int slots = smp ? 8 : 5, vw = kInW / slots;
             for (int v = 0; v < slots; ++v) {
                 const int vx = x + v * vw;
                 if (v < p.voices) cv.fill(vx, 365, vw - 3, 16, v < act ? kWhite : pc, 255, 3);
@@ -985,10 +1042,8 @@ static void drawMixer(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
                 const float ec = cost::partCost(e, kFwCost);
                 if (fabsf(ec - pc2) > 0.004f) b.add(" " GLYPH_ARROW).fixed(ec, 2);
             }
-            Text c;
-            for (int l = 0; l < kLanes; ++l) if (ui.pattern().lanes[l].part == i) { if (c.empty()) c.add(" lanes"); c.ch(' ').num(l + 1); }
-            Run runs[3] = {{&F::kMono400_16, a.c_str(), kDim, 0}, {&F::kMono600_16, b.c_str(), kWarn, 0}, {&F::kMono400_16, c.c_str(), kDim, 0}};
-            drawRuns(cv, x, 392, kInW, 19, runs, 3);
+            Run runs[2] = {{&F::kMono400_16, a.c_str(), kDim, 0}, {&F::kMono600_16, b.c_str(), kWarn, 0}};   // count-ok: the two text runs of this line
+            drawRuns(cv, x, 392, kInW, 19, runs, 2);
         }
     }
 }
@@ -1031,13 +1086,13 @@ static void drawBrowse(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t
         ListRow r{};
         if (sm) {
             for (int k = 0; k < kLanes; ++k)
-                if (isSampler(pj, ui.pattern().lanes[k].part) && ui.pattern().lanes[k].sample() == it) { if (!tag.empty()) tag.ch(' '); tag.ch('L').num(k + 1); }
+                if (samplerOf(pj, k) && sampleOf(pj, k) == it) { if (!tag.empty()) tag.ch(' '); tag.ch('L').num(k + 1); }
             if (lib.items[it].length) small.fixed(lib.seconds(it), 2).add(" s");   // known once the sample has been loaded
             r.c = lib.cats[lib.items[it].cat];
             r.name = lib.items[it].name;
         } else {
             for (int k = 0; k < kSounds; ++k)
-                if (ui.browseLoaded(k) == it && !isSampler(pj, k)) { if (!tag.empty()) tag.ch(' '); tag.add("PART ").add(kPartName[k]); }
+                if (ui.browseLoaded(k) == it && !samplerOf(pj, k)) { if (!tag.empty()) tag.ch(' '); tag.ch('L').num(k + 1); }
             r.c = kPresetCats[presetCat(it)];
             r.name = presetName(it);
         }
@@ -1059,10 +1114,10 @@ static void drawMidi(Canvas& cv, const Ui& ui, uint32_t acc) {
     cv.text(F::kDisplay600_16, 420, 108, "CHANNEL", kDim, Align::Left, kLs04);
     cv.text(F::kDisplay600_16, 560, 108, "NOTE", kDim, Align::Left, kLs04);
     for (int i = 0; i < kLanes; ++i) {
-        const Lane& l = ui.pattern().lanes[i];
-        const LaneMidi& m = pj.midi[i];
+        const LaneHead& l = ui.pattern().lanes[i];
+        const Sound& m = pj.sounds[i];
         const int y = y0 + i * rowH;
-        const bool sel = i == ui.midiLane(), smp = isSampler(pj, l.part);
+        const bool sel = i == ui.midiLane(), smp = samplerOf(pj, i);
         const uint32_t fg = sel ? kDark : kInk;
         if (sel) cv.fill(0, y, kWidth, rowH - 1, acc);
         cv.fill(0, y + rowH - 1, kWidth, 1, kListLine);
@@ -1070,29 +1125,29 @@ static void drawMidi(Canvas& cv, const Ui& ui, uint32_t acc) {
         Str<4> no;
         no.num(i + 1);
         cv.text(F::kMono600_17, 46, ty, no.c_str(), fg, Align::Right);
-        cv.fill(60, y + 4, 30, rowH - 9, kPartHex[l.part], 255, 3);
-        cv.text(F::kDisplay700_16, 75, y + 4, kPartName[l.part], kDark, Align::Center);
+        cv.fill(60, y + 4, 30, rowH - 9, kPartHex[i], 255, 3);
+        cv.text(F::kDisplay700_16, 75, y + 4, kPartName[i], kDark, Align::Center);
         Text what;
-        if (smp) what.add(lib.count ? lib.items[clampi(l.sample(), 0, lib.count - 1)].name : "?");
+        if (smp) what.add(lib.count ? lib.items[clampi(sampleOf(pj, i), 0, lib.count - 1)].name : "?");
         else { what.add("synth, root "); noteName(what, l.root); }
         cv.text(F::kMono400_17, 120, ty, what.c_str(), fg, Align::Left, 0, 290);
         Text ch;
-        if (m.ch) ch.add("CH ").num(m.ch); else ch.add("OFF");
-        cv.text(sel ? F::kMono600_17 : F::kMono400_17, 420, ty, ch.c_str(), m.ch ? fg : (sel ? kDark : kDim));
-        if (!m.ch) continue;
-        const int shared = lanesOnChannel(pj, m.ch);
+        if (m.midiCh) ch.add("CH ").num(m.midiCh); else ch.add("OFF");
+        cv.text(sel ? F::kMono600_17 : F::kMono400_17, 420, ty, ch.c_str(), m.midiCh ? fg : (sel ? kDark : kDim));
+        if (!m.midiCh) continue;
+        const int shared = lanesOnChannel(pj, m.midiCh);
         Text note, hint;
-        if (shared > 1 || smp) { note.num(m.note).ch(' '); noteName(note, m.note); }
+        if (shared > 1 || smp) { note.num(m.midiNote).ch(' '); noteName(note, m.midiNote); }
         else note.add("all");
         cv.text(sel ? F::kMono600_17 : F::kMono400_17, 560, ty, note.c_str(), fg);
         int same = -1;   // two lanes on one channel with one note: MIDI in only reaches the first
         if (shared > 1)
-            for (int k = 0; k < kLanes && same < 0; ++k) if (k != i && pj.midi[k].ch == m.ch && pj.midi[k].note == m.note) same = k;
+            for (int k = 0; k < kLanes && same < 0; ++k) if (k != i && pj.sounds[k].midiCh == m.midiCh && pj.sounds[k].midiNote == m.midiNote) same = k;
         if (same >= 0) {
             hint.add("same note as lane ").num(same + 1);
         } else if (shared > 1) {
             hint.add("shares with");
-            for (int k = 0; k < kLanes; ++k) if (k != i && pj.midi[k].ch == m.ch) hint.ch(' ').num(k + 1);
+            for (int k = 0; k < kLanes; ++k) if (k != i && pj.sounds[k].midiCh == m.midiCh) hint.ch(' ').num(k + 1);
         } else {
             hint.add(smp ? "notes transpose the sample" : "plays every note");
         }
@@ -1103,15 +1158,14 @@ static void drawMidi(Canvas& cv, const Ui& ui, uint32_t acc) {
 // PROJECT view 3: a song to files
 static void drawExport(Canvas& cv, const Ui& ui, uint32_t acc) {
     const Project& pj = ui.project();
-    const Song& so = pj.songs[ui.exportSongIndex()];
+    const Ground& g = pj.grounds[ui.exportSongIndex()];
     Text t;
-    t.add("SONG ").num(ui.exportSongIndex() + 1);
+    t.add("PATTERN P").num(ui.exportSongIndex() + 1);
     cv.text(F::kDisplay700_22, 32, 150, t.c_str(), acc);
     t.clear();
-    if (so.nRows) t.num(so.nRows).add(so.nRows == 1 ? " row" GLYPH_DOT : " rows" GLYPH_DOT).num((int)ui.songBars(so)).add(" bars" GLYPH_DOT).num(pj.bpm).add(" BPM");
-    else t.add("no rows yet: SONG adds them");
+    t.num(g.bars).add(g.bars == 1 ? " bar" GLYPH_DOT : " bars" GLYPH_DOT).num(followsProject(g) ? pj.bpm : g.bpm).add(" BPM");
     cv.text(F::kMono400_17, 224, 153, t.c_str(), kInk);
-    static const char* const kAbout[kExportKinds] = {"The whole song, stereo, 16-bit, 44.1 kHz, effects and all.", "A WAV for each lane that plays. They keep their effects, and line up from the start.",
+    static const char* const kAbout[kExportKinds] = {"The pattern once through, stereo, 16-bit, 44.1 kHz, effects and all.", "A WAV for each lane that plays. They keep their effects, and line up from the start.",
                                                      "A MIDI file: a track for each lane, with the notes as they play."};
     cv.text(F::kMono400_17, 32, 198, kAbout[ui.exportKind()], kInk);
     cv.text(F::kMono400_17, 32, 226, ui.exportPlace(), kDim);
@@ -1419,7 +1473,7 @@ static void drawSave(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     if (ui.saveReplaces()) a.add("REPLACES  ").add(presetName(ui.saveSource())).add("  (ID ").num(ui.saveSource()).add(")");
     else if (id >= 0) a.add("NEW PRESET  ID ").num(id);
     else a.add("NO ROOM FOR A NEW PRESET");
-    b.add("CATEGORY ").add(kPresetCats[ui.saveCategory()]).add("   VOICES ").num(pj.parts[part].voices).add("   PART ").add(kPartName[part]);
+    b.add("CATEGORY ").add(kPresetCats[ui.saveCategory()]).add("   VOICES ").num(pj.sounds[part].voices).add("   PART ").add(kPartName[part]);
     c.add("EFFECTS");
     bool any = false;
     static const char* const kSendName[3] = {"DELAY", "REVERB", "CHORUS"};

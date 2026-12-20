@@ -67,7 +67,7 @@ class Ui : public Panel {
     bool popover() const { return stepMode_.popover() && tracker(); }
     int trackerStop() const { return stepMode_.stop(); }              // the last move would have left +-24 semitones: +1 above, -1 below, else 0
     int trackerNote() const { return stepMode_.note(); }              // the cursor's note, or the one an empty step would get
-    bool inScale() const { return stepMode_.scale() && pj_.scale > 0 && !isSamplerPart(lane().part); }
+    bool inScale() const { return stepMode_.scale() && pj_.scale > 0 && !isSamplerPart(ps.sel); }
     void trackerSample(Text& name, Text& folder, bool& pending) const { stepMode_.sample(name, folder, pending); }   // a sampler lane's popover: the sample of the cursor's step
     int sliceSel() const { return soundMode_.sliceSel(); }
     bool sliceEdit() const { return soundMode_.editing() && !ps.lockOn; }
@@ -113,7 +113,7 @@ class Ui : public Panel {
 
     void refreshLoops();    // the lanes on an AUTO loop have its points (one search a call, when the knobs have stopped)
     void refreshSlices() override;   // the lanes that want slices have them, for the sample as it is; one cut a call
-    bool cutSlices(Lane& l, int smp, bool asked);
+    bool cutSlices(int lane, int smp, bool asked);
     // BROWSE: the list on screen (presets for a synth part, samples for a sampler part)
     int browseCount() const { return browseMode_.count(); }
     int browseItem(int i) const { return browseMode_.item(i); }         // preset or sample index of list row i
@@ -130,6 +130,7 @@ class Ui : public Panel {
     void finishCell(int i, Cell& c) const;
     void bindings(Bind out[8]) const;
     BindCtx bindCtx(const Bind& b) const;   // what a field binding (Binding.h) reaches
+    mutable StepEx ex_;                     // the cursor step's extras as bindCtx loaded them (apply writes them back)
     void describe(const Bind& b, int i, Cell& c) const;
     float knobBar(const Bind& b);   // the knob's bar 0..1 for knobPlace, without building the whole cell (hit on every web knob-drag). < 0: none
     void apply(const Bind& b, int d);

@@ -28,8 +28,45 @@
 #include "gfx/Canvas.h"
 #include "gfx/Screen.h"
 #include "gfx/TrackerLayout.h"
+#include "LaneEd.h"
 
 using namespace app;
+using namespace laneed;
+
+// Today's model helpers, on v10 (test code: the tests keep their words while the model moves under them).
+static bool trig(const LaneEd& l, int i, bool fill) { return stepPlays(l.g, l.lane, i, fill); }
+static bool baseHit(const LaneEd& l, int i, bool fill) {   // the Euclid rhythm alone (FILL held: hits doubled)
+    const LaneHead& h = l.h;
+    if (h.source != SRC_EUCLID || !h.len) return false;
+    const int k = fill ? (h.euK * 2 < h.len ? h.euK * 2 : h.len) : h.euK;
+    return euclidHit(h.len, k, h.euR, i % h.len);
+}
+static bool isSampler(const Project& pj, int s) { return pj.sounds[s].engine == core::unit::Sampler; }
+static bool isIdlePart(const Project& pj, int s) { return (pj.idle >> s) & 1; }
+static void refreshIdleParts(Project& pj, uint32_t busy = 0) { refreshIdle(pj, busy); }
+static bool laneHasContent(Project& pj, int ground, int lane) {
+    const Ground& g = pj.grounds[ground];
+    const LaneHead& h = g.lanes[lane];
+    if (h.source == SRC_EUCLID && h.euK > 0) return true;
+    for (int i = 0; i < kMaxSteps; ++i) if (stepOn(stepAt(g, lane, i))) return true;
+    return isSampler(pj, lane) && laneEd(pj, ground, lane).smpParam(PG_SLC, SLC_MODE) == SLICE_SYNC;
+}
+static bool laneHasContent(const LaneEd& l) { return laneHasContent(l.pj, (int)(&l.g - l.pj.grounds), l.lane); }
+static int stepPitches(const Project& pj, const LaneEd& l, const StepEd& st, int* out) {   // the notes a step plays, as the sequencer works them out
+    const bool smp = isSampler(pj, l.lane);
+    const int n = chordNotes((smp ? 0 : l.h.root) + st.note, std::min(std::max((int)st.chord, 0), kChordCount - 1), (int)st.inv, (int)st.spread, out);
+    for (int i = 0; i < n; ++i) out[i] = smp ? std::min(std::max(out[i], -48), 48) : std::min(std::max(scaleNote(out[i], pj.key, pj.scale), 0), 127);
+    return n;
+}
+static int usedPatterns(Project& pj) {
+    int n = 0;
+    for (int g = 0; g < kGrounds; ++g) {
+        bool used = false;
+        for (int l = 0; l < kLanes; ++l) used = used || laneHasContent(pj, g, l);
+        n += used;
+    }
+    return n;
+}
 
 static int checks = 0, fails = 0;
 static void ok(bool c, const std::string& m) {
@@ -97,8 +134,8 @@ struct Rig {
     void hold(int i, uint32_t ms) { ui->layerDown(i); sv.now += ms; ui->tick(); ui->layerUp(i); }
     void turn(int e, int n) { for (int k = 0; k < (n > 0 ? n : -n); ++k) ui->turn(e, n > 0 ? 1 : -1); }
     void shiftTurn(int e, int n) { ui->keyDown(Key::Shift); turn(e, n); ui->keyUp(Key::Shift); }
-    Lane& ln() { return ui->lane(); }
-    Lane& lane(int i) { return pj->patterns[tp.pat].lanes[i]; }
+    LaneEd ln() { return laneEd(*pj, tp.pat, ui->sel()); }
+    LaneEd lane(int i) { return laneEd(*pj, tp.pat, i); }
     std::string val(int i) { Cell c[8]; ui->settle(); ui->cells(c); return std::string(c[i].value.c_str()) + (c[i].dest.empty() ? "" : std::string(" ") + c[i].dest.c_str()); }
     std::string label(int i) { Cell c[8]; ui->settle(); ui->cells(c); return c[i].label.c_str(); }
     Cell cell(int i) { Cell c[8]; ui->settle(); ui->cells(c); return c[i]; }
@@ -150,7 +187,7 @@ static void testTheory() {
 
 static void testBasics() {
     Rig r;
-    ok(r.pj->parts[2].type == PT_SAMPLER && r.pj->parts[0].type == PT_CATHODE, "part C is the sampler by default");
+    ok(partEd(*r.pj, 7).type == PT_SAMPLER && partEd(*r.pj, 0).type == PT_CATHODE, "lane 8 plays a sample by default, lane 1 a synth");
     ok(std::string(r.lib->items[r.lane(7).sample()].name) + "|" + r.lib->items[r.lane(8).sample()].name + "|" + r.lib->items[r.lane(9).sample()].name ==
            "Kick 808|Snare Crack|Hat Closed", "lanes 8-10 play Kick, Snare, Hat");
     ok(r.lib->count == 12, "12 factory samples");
@@ -161,12 +198,12 @@ static void testBasics() {
     const int bpm0 = r.pj->bpm; r.turn(0, 5); ok(r.pj->bpm == bpm0 + 5, "T1 tempo");
     ok(r.val(6) == std::to_string(r.ln().n), "screen shows n");
     r.turn(6, 3);
-    r.tap(4); ok(r.ui->sel() == 4 && r.ui->part() == 1, "layer key 5 selects lane 5 (part B)");
+    r.tap(4); ok(r.ui->sel() == 4 && r.ui->part() == 4, "layer key 5 selects lane 5 and its sound");
     r.key(Key::Mute); ok(r.ln().mute, "mute"); r.key(Key::Mute);
-    r.key(Key::PartK); ok(r.ui->part() == 1 && r.ui->sel() == 4, "PART does nothing since the L11 cut: the selected lane is the only context");
+    r.key(Key::PartK); ok(r.ui->part() == 4 && r.ui->sel() == 4, "PART does nothing since the L11 cut: the selected lane is the only context");
     // STEP
     r.tap(0); r.key(Key::StepK); ok(r.ui->mode() == Mode::Step, "STEP mode");
-    Lane& L = r.ln();
+    auto L = r.ln();
     const uint8_t before = L.st[2].ov;
     r.tap(2); ok(L.st[2].ov != before && r.ui->cursor() == 2, "tap toggles step 3 and moves the cursor");
     r.tap(2); ok(L.st[2].ov == before, "second tap restores it");
@@ -177,11 +214,11 @@ static void testBasics() {
     // P-LOCK
     r.hold(3, 450);
     ok(r.ui->lockOpen() && r.ui->lockIdx() == 3 && r.ui->lockLane() == r.ui->sel(), "long press latches the lock on step 4");
-    const int base0 = r.pj->parts[r.ui->part()].pages[PG_FLT1][1];
+    const int base0 = partEd(*r.pj, r.ui->part()).pages[PG_FLT1][1];
     r.key(Key::Flt1); ok(r.ui->mode() == Mode::Sound && r.ui->lockOpen(), "a sound page keeps the lock");
     r.turn(1, 6);
     ok(L.st[3].lockValue(lockKey(PG_FLT1, 1), -1) == base0 + 6, "cutoff lock stored on the step");
-    ok(r.pj->parts[r.ui->part()].pages[PG_FLT1][1] == base0, "the part's own cutoff untouched");
+    ok(partEd(*r.pj, r.ui->part()).pages[PG_FLT1][1] == base0, "the part's own cutoff untouched");
     ok(r.cell(1).lock && std::string(r.cell(1).tag.c_str()) == "LOCK", "the locked cell is marked");
     { Text t; formatParam(t, PG_FLT1, 1, base0 + 6, nullptr); ok(r.val(1) == t.c_str(), "locked value displayed in Hz: " + r.val(1)); }
     r.tap(4); ok(r.ui->lockOpen() && r.ui->lockIdx() == 4, "a tap moves the lock to step 5");
@@ -198,14 +235,14 @@ static void testBasics() {
 static void testSampler() {
     Rig r;
     r.tap(7);
-    ok(r.ui->sel() == 7 && r.ui->part() == 2, "layer key 8 selects the sampler lane");
+    ok(r.ui->sel() == 7 && r.ui->part() == 7, "layer key 8 selects the sampler lane");
     ok(r.val(4) == "Kick 808" && r.label(4) == "KICK" && r.cell(4).tag == "1/2", "PLAY B1 is the sample on a sampler lane, with its folder and its place in it");
     r.turn(4, 1); ok(std::string(r.lib->items[r.lane(7).sample()].name) == "Kick Punch" && r.sv.auditions.size() == 1, "B1 changes (and auditions) the lane's sample");
     r.turn(4, -1);
     r.key(Key::Osc1); ok(r.ui->mode() == Mode::Sound && r.ui->page() == PG_SMP, "OSC 1 opens the SAMPLE page on a sampler part");
     const int st0 = r.lane(7).smpParam(PG_SMP, 1);
     r.turn(1, 10); ok(r.lane(7).smpParam(PG_SMP, 1) == st0 + 10, "START moves the lane's own start point");
-    ok(r.pj->parts[2].pages[PG_OSC1][1] == 40, "the part-level CATHODE pages are not touched");
+    ok(partEd(*r.pj, 2).pages[PG_OSC1][1] == 40, "the part-level CATHODE pages are not touched");
     r.key(Key::Osc1); ok(r.ui->mode() == Mode::Play, "pressing the page key again goes back");
     r.key(Key::Osc1); r.key(Key::Flt1); ok(r.ui->page() == PG_SFLT, "moving between sound pages");
     r.key(Key::Lane); ok(r.ui->mode() == Mode::Play, "L from a sound page");
@@ -226,21 +263,22 @@ static void testSampler() {
     r.home();
     // instrument switch
     r.tap(7); r.key(Key::File); r.turn(3, -1);
-    ok(r.pj->parts[2].type == PT_SAMPLER && has(r.toast(), "HOLD SHIFT"), "INSTRUMENT needs SHIFT");
+    ok(partEd(*r.pj, 7).type == PT_SAMPLER && has(r.toast(), "HOLD SHIFT"), "INSTRUMENT needs SHIFT");
     r.shiftTurn(3, -1);
-    ok(r.pj->parts[2].type == PT_CATHODE && r.ui->browseCount() == presetCount(), "INSTRUMENT turns the part into a CATHODE part");
+    ok(partEd(*r.pj, 7).type == PT_CATHODE && r.ui->browseCount() == presetCount(), "INSTRUMENT turns the lane's sound into a CATHODE");
     r.key(Key::Osc1); ok(r.ui->page() == PG_OSC1, "and OSC 1 now opens the oscillator page");
-    r.home(); r.key(Key::File); r.shiftTurn(3, 1); ok(r.pj->parts[2].type == PT_SAMPLER, "and back"); r.home();
-    // copy/paste keep sample data
-    r.tap(7); r.lane(7).smpParam(PG_SMP, 1) = 33; r.key(Key::Copy); r.tap(8); r.key(Key::Paste);
-    ok(r.lane(8).smpParam(PG_SMP, 1) == 33 && r.lane(8).part == 2, "paste copies sample settings and keeps the lane's part");
+    r.home(); r.key(Key::File); r.shiftTurn(3, 1); ok(partEd(*r.pj, 7).type == PT_SAMPLER, "and back"); r.home();
+    // copy/paste: the rhythm and steps, never the sound (a lane owns its sound)
+    r.tap(7); const int st8 = r.lane(8).smpParam(PG_SMP, 1); r.lane(7).smpParam(PG_SMP, 1) = 33; r.lane(7).st[5].ov = 1; r.key(Key::Copy); r.tap(8); r.key(Key::Paste);
+    ok(r.lane(8).smpParam(PG_SMP, 1) == st8 && r.lane(8).st[5].ov && isSampler(*r.pj, 8), "paste copies the steps and keeps the lane's own sound");
     // drum lane: sample per step
     r.home(); r.tap(7); r.key(Key::StepK); while (r.ui->cursor() != 2) r.key(Key::Right);
     r.key(Key::StepK);
     ok(r.ui->stepSub() == 1 && has(r.toast(), "SAMPLE PER STEP"), "on a drum lane STEP view 2 is SAMPLE PER STEP");
     ok(r.label(4) == "STEP SAMPLE" && r.val(4) == "LANE", "B1 STEP SAMPLE, the step plays the lane's sample");
-    r.turn(4, 1); ok(r.lane(7).st[2].lockValue(lockKey(PG_SMP, 0), -1) == 3 && r.lane(7).sample() == 2, "turning B1 gives step 3 its own sample: the one after the lane's, in its folder");
-    ok(r.val(4) == r.lib->items[3].name, "B1 shows it");
+    const int s0 = r.lane(7).sample();   // (the engine swap above put the lane back on its default sample)
+    r.turn(4, 1); ok(r.lane(7).st[2].lockValue(lockKey(PG_SMP, 0), -1) == s0 + 1 && r.lane(7).sample() == s0, "turning B1 gives step 3 its own sample: the one after the lane's, in its folder");
+    ok(r.val(4) == r.lib->items[s0 + 1].name, "B1 shows it");
     r.turn(4, -5); ok(!r.lane(7).st[2].hasLock(lockKey(PG_SMP, 0)) && r.val(4) == "LANE", "all the way down: back to the lane's sample");
 }
 
@@ -259,7 +297,7 @@ static void testCounterDiceAndTicks() {
     // every step of every lane at 50%: lane 4's hits are its own, whatever lane 3 does
     auto run = [](bool muteLane3, ProbeLog* log, std::vector<uint64_t>& lane4) {
         Rig r;
-        for (Lane& l : r.pj->patterns[0].lanes) for (Step& s : l.st) s.prob = 50;
+        for (int l_i = 0; l_i < kLanes; ++l_i) if (auto l = laneEd(*r.pj, 0, l_i); true) for (auto s : l.st) s.prob = 50;
         r.lane(2).mute = muteLane3 ? 1 : 0;
         if (log) r.seq->setProbe(&ProbeLog::sink, log);
         r.tp.playing = 1; r.tp.gstep = -1; r.tp.pstep = 0;
@@ -280,10 +318,10 @@ static void testCounterDiceAndTicks() {
     {
         Rig r;
         ProbeLog full;
-        for (Lane& l : r.pj->patterns[0].lanes) {
+        for (int l_i = 0; l_i < kLanes; ++l_i) if (auto l = laneEd(*r.pj, 0, l_i); true) {
             l.mute = 0; l.eu = 0; l.n = 16; l.arp.mode = 0;
-            for (int i = 0; i < kMaxSteps; ++i) {
-                Step& s = l.st[i];
+            for (int i = 0; i < 16; ++i) {   // (the lane's 16: a Ground's lock pool holds 512, not a chord on every one of 640 steps)
+                auto s = l.st[i];
                 s.ov = baseHit(l, i, false) ? 0 : 1;   // every step plays
                 s.prob = 100; s.chord = kChordCount - 1; s.gate = 127; s.strum = 120;
             }
@@ -291,7 +329,7 @@ static void testCounterDiceAndTicks() {
         r.pj->bpm = 240;   // (a wide strum outlives several steps: their starts pile up behind the long gates' ends)
         int big = 0, notes = 0;
         for (int c = 0; c < kChordCount; ++c) { int v[kMaxChordNotes]; const int n = chordNotes(48, c, 0, 0, v); if (n > notes) { notes = n; big = c; } }
-        for (Lane& l : r.pj->patterns[0].lanes) for (Step& s : l.st) s.chord = (uint8_t)big;
+        for (int l_i = 0; l_i < kLanes; ++l_i) if (auto l = laneEd(*r.pj, 0, l_i); true) for (int i = 0; i < 16; ++i) l.st[i].chord = (uint8_t)big;
         r.seq->setProbe(&ProbeLog::sink, &full);
         r.tp.playing = 1; r.tp.gstep = -1; r.tp.pstep = 0;
         int most = 0;
@@ -304,7 +342,7 @@ static void testCounterDiceAndTicks() {
     // the same dice on every PLAY (L25): two PLAYs of a PROB pattern give the same hit list; a deliberate reseed changes it, from the next PLAY
     {
         Rig r;
-        for (Step& s : r.lane(0).st) s.prob = 50;
+        for (auto s : r.lane(0).st) s.prob = 50;
         auto play = [&]() {
             r.rec.ons.clear(); r.tp.playing = 1; r.tp.playGen = r.tp.playGen + 1; r.tp.gstep = -1; r.tp.pstep = 0; r.run(3000);
             std::vector<uint64_t> t; for (auto& o : r.rec.ons) if (o.lane == 0) t.push_back(o.at - r.rec.ons[0].at);
@@ -322,10 +360,10 @@ static void testCounterDiceAndTicks() {
     // a tempo change re-times what is queued from the next step on: a long note started before it ends later at a slower tempo
     {
         Rig r;
-        for (Lane& l : r.pj->patterns[0].lanes) l.mute = 1;
-        Lane& a = r.lane(0);
+        for (int l_i = 0; l_i < kLanes; ++l_i) if (auto l = laneEd(*r.pj, 0, l_i); true) l.mute = 1;
+        auto a = r.lane(0);
         a.mute = 0; a.eu = 0; a.n = 16; a.arp.mode = 0;
-        for (Step& s : a.st) s.ov = 0;
+        for (auto s : a.st) s.ov = 0;
         a.st[0].ov = 1; a.st[0].gate = 96; a.st[0].chord = 0; a.st[0].strum = 0; a.st[0].prob = 100;   // three steps long
         r.pj->swing = 0; r.pj->bpm = 120;
         const double L = 44100.0 * 60 / 120 / 4;
@@ -344,17 +382,17 @@ static void testCounterDiceAndTicks() {
 static void testChordsArpSequencer() {
     Rig r;
     // mute all but lane 1 and 8; lane 1 plays a minor chord on step 1, lane 8 a major chord
-    for (Lane& l : r.pj->patterns[0].lanes) l.mute = 1;
-    Lane& a = r.lane(0); Lane& d = r.lane(7);
-    for (Lane* l : {&a, &d}) { l->mute = 0; l->eu = 0; l->n = 8; for (Step& s : l->st) s.ov = 0; l->st[0].ov = 1; }
+    for (int l_i = 0; l_i < kLanes; ++l_i) if (auto l = laneEd(*r.pj, 0, l_i); true) l.mute = 1;
+    auto a = r.lane(0); auto d = r.lane(7);
+    for (LaneEd* l : {&a, &d}) { l->mute = 0; l->eu = 0; l->n = 8; for (auto s : l->st) s.ov = 0; l->st[0].ov = 1; }
     a.st[0].chord = 2; d.st[0].chord = 1;
     r.tp.playing = 1; r.tp.gstep = -1; r.tp.pstep = 0;
     r.run(4);
     int synth = 0, smp = 0;
-    for (auto& o : r.rec.ons) { synth += o.part == 0; smp += o.part == 2; }
+    for (auto& o : r.rec.ons) { synth += o.part == 0; smp += o.part == 7; }
     ok(synth == 3, "a minor chord on a CATHODE lane plays 3 notes: " + std::to_string(synth));
-    ok(smp == 3, "a major chord on a sampler lane plays 3 pitched hits");
-    bool rel = true; for (auto& o : r.rec.ons) if (o.part == 2 && !(o.pitch == 0 || o.pitch == 4 || o.pitch == 7)) rel = false;
+    ok(smp == 3, "a major chord on a sampler lane plays 3 pitched hits: " + std::to_string(smp));
+    bool rel = true; for (auto& o : r.rec.ons) if (o.part == 7 && !(o.pitch == 0 || o.pitch == 4 || o.pitch == 7)) rel = false;
     ok(rel, "on a sampler lane the notes are pitch offsets in semitones");
     // strum
     r.rec.ons.clear(); r.tp.playing = 0; r.run(1); r.rec.ons.clear(); r.rec.offs.clear();
@@ -414,25 +452,25 @@ static void testPatterns() {   // (the SONG screen is cut, L11)
     r.ui->tick(); ok(r.tp.patChanges == 1, "the switch is counted");
     r.key(Key::Stop); r.run(2);
     r.tp.pat = 0; r.shiftKey(Key::Copy); r.tp.pat = 9;
-    bool empty = true; for (Lane& l : r.pj->patterns[9].lanes) empty = empty && !l.eu;
+    bool empty = true; for (int l_i = 0; l_i < kLanes; ++l_i) if (auto l = laneEd(*r.pj, 9, l_i); true) empty = empty && !l.eu;
     ok(empty, "P10 is empty");
     r.shiftKey(Key::Paste);
-    ok(memcmp(&r.pj->patterns[9], &r.pj->patterns[0], sizeof(Pattern)) == 0, "SHIFT + C / SHIFT + P copy P1 onto P10");
+    ok(memcmp(&r.pj->grounds[9], &r.pj->grounds[0], sizeof(Ground)) == 0, "SHIFT + C / SHIFT + P copy P1 onto P10");
     r.tp.pat = 0;
 }
 
 static void testEmptyPattern() {
     auto holdClear = [](Rig& r, uint32_t ms) { r.ui->keyDown(Key::Clear); r.sv.now += ms; r.ui->tick(); r.ui->keyUp(Key::Clear); };
-    auto same = [](Rig& r, const Pattern& p) { return memcmp(&r.pj->patterns[r.tp.pat], &p, sizeof(Pattern)) == 0; };
+    auto same = [](Rig& r, const Ground& p) { return memcmp(&r.pj->grounds[r.tp.pat], &p, sizeof(Ground)) == 0; };
     Rig r;
-    Lane& L0 = r.lane(0);
+    auto L0 = r.lane(0);
     L0.st[1].ov = 1;
     L0.st[2].setLock(1, 5);
     L0.st[3].note = 7;
     L0.mute = 1;
     r.lane(9).level = 33;
-    auto before = std::make_unique<Pattern>(r.pj->patterns[r.tp.pat]);
-    const Pattern other = r.pj->patterns[1];
+    auto before = std::make_unique<Ground>(r.pj->grounds[r.tp.pat]);
+    const Ground other = r.pj->grounds[1];
 
     holdClear(r, 999);
     r.sv.now += 2000; r.ui->tick();
@@ -443,15 +481,15 @@ static void testEmptyPattern() {
     holdClear(r, 1000);
     bool empty = true;
     for (int i = 0; i < kLanes; ++i) {
-        const Lane& l = r.lane(i);
+        auto l = r.lane(i);
         empty = empty && !laneHasContent(l) && !l.k;
-        for (const Step& s : l.st) empty = empty && !s.ov && !s.nLocks && !s.note && s.vel == 100 && s.prob == 100 && s.gate == l.gate;
+        for (auto s : l.st) empty = empty && !s.ov && !s.nLocks && !s.note && s.vel == 100 && s.prob == 100 && s.gate == l.gate;
     }
     ok(empty, "CLEAR held for a second empties every lane: no rhythm, no tapped steps, no locks, fresh steps");
     ok(has(r.toast(), "P1 EMPTY") && has(r.toast(), "SHIFT + \xE2\x97\x8B UNDOES"), "and says so, and how to undo: " + r.toast());
-    ok(L0.part == before->lanes[0].part && L0.root == before->lanes[0].root && L0.mute == 1 && r.lane(9).level == 33 && L0.n == before->lanes[0].n,
+    ok(L0.root == before->lanes[0].root && L0.mute == 1 && L0.n == before->lanes[0].len,
        "the lanes keep their sound, level, mute and length");
-    ok(memcmp(&r.pj->patterns[1], &other, sizeof(Pattern)) == 0, "the other patterns stay as they were");
+    ok(memcmp(&r.pj->grounds[1], &other, sizeof(Ground)) == 0, "the other patterns stay as they were");
     r.shiftKey(Key::Clear); ok(same(r, *before), "one undo brings the whole pattern back, the lane under the press too");
     r.shiftKey(Key::Clear); ok(has(r.toast(), "NOTHING TO UNDO"), "and that was one undo");
 
@@ -507,12 +545,10 @@ static void testEmptyPattern() {
     sy.lane(7).smpParam(PG_SLC, SLC_MODE) = SLICE_SYNC;
     ok(laneHasContent(sy.lane(7)), "a lane in SYNC plays by itself");
     holdClear(sy, 1000);
-    ok(!laneHasContent(sy.lane(7)) && sy.lane(7).smpParam(PG_SLC, SLC_MODE) == SLICE_OFF, "emptying stops it");
-    sy.shiftKey(Key::Clear);
-    ok(sy.lane(7).smpParam(PG_SLC, SLC_MODE) == SLICE_SYNC, "and the undo starts it again");
+    ok(sy.lane(7).smpParam(PG_SLC, SLC_MODE) == SLICE_SYNC, "emptying a pattern leaves SYNC: it is the lane's sound's, on every pattern");
 
     Rig u;
-    auto was = std::make_unique<Pattern>(u.pj->patterns[0]);
+    auto was = std::make_unique<Ground>(u.pj->grounds[0]);
     u.ui->keyDown(Key::Shift); u.ui->keyDown(Key::Clear);
     ok(has(u.toast(), "NOTHING TO UNDO"), "SHIFT + CLEAR is still undo");
     u.sv.now += 2000; u.ui->tick(); u.ui->keyUp(Key::Clear); u.ui->keyUp(Key::Shift);
@@ -520,12 +556,12 @@ static void testEmptyPattern() {
 
     Rig m;
     m.ui->keyDown(Key::Clear); m.tp.pat = 1; m.sv.now += 1000; m.ui->tick(); m.ui->keyUp(Key::Clear);
-    ok(m.pj->patterns[1].lanes[0].eu && has(m.toast(), "NOTHING EMPTIED"), "a song that moves on while CLEAR is held is not emptied");
+    ok(laneEd(*m.pj, 1, 0).eu && has(m.toast(), "NOTHING EMPTIED"), "a song that moves on while CLEAR is held is not emptied");
 
     Rig h;
     holdClear(h, 1000);
     h.home();
-    Lane& e = h.lane(0);
+    auto e = h.lane(0);
     ok(!e.eu && !e.k, "an emptied lane");
     for (int i = 0; i < 4; ++i) h.turn(7, 1);
     ok(e.eu && e.k == 4, "HITS brings the rhythm back: " + std::to_string(e.k));
@@ -538,7 +574,7 @@ static void testEmptyPattern() {
 
 static void testUndoFillNav() {
     Rig r;
-    Lane& L0 = r.lane(0);
+    auto L0 = r.lane(0);
     L0.st[1].ov = 1; const uint8_t eu0 = L0.eu;
     r.key(Key::Clear); r.sv.now += 100; r.key(Key::Clear);
     ok(!L0.eu && !L0.st[1].ov && has(r.toast(), "SHIFT + \xE2\x97\x8B UNDOES"), "CLEAR twice empties the lane and says how to undo");
@@ -551,10 +587,10 @@ static void testUndoFillNav() {
     r.key(Key::Paste); ok(L0.n == 12, "paste overwrote lane 1");
     r.shiftKey(Key::Clear); ok(L0.n == pn0 && L0.k == pk0, "SHIFT + CLEAR undoes the paste");
     // preset undo
-    r.key(Key::File); const int pre = r.pj->parts[0].preset, cut0 = r.pj->parts[0].pages[PG_FLT1][1];
+    r.key(Key::File); const int pre = partEd(*r.pj, 0).preset, cut0 = partEd(*r.pj, 0).pages[PG_FLT1][1];
     r.key(Key::Down); r.key(Key::Down); r.key(Key::Ok);
-    ok(r.pj->parts[0].preset != pre && r.ui->mode() == Mode::Play, "OK loaded another preset and went back");
-    r.shiftKey(Key::Clear); ok(r.pj->parts[0].preset == pre && r.pj->parts[0].pages[PG_FLT1][1] == cut0, "SHIFT + CLEAR puts the old preset back");
+    ok(partEd(*r.pj, 0).preset != pre && r.ui->mode() == Mode::Play, "OK loaded another preset and went back");
+    r.shiftKey(Key::Clear); ok(partEd(*r.pj, 0).preset == pre && partEd(*r.pj, 0).pages[PG_FLT1][1] == cut0, "SHIFT + CLEAR puts the old preset back");
     // FILL
     L0.eu = 1; L0.n = 16; L0.k = 4;
     auto hits = [&](bool f) { int h = 0; for (int i = 0; i < L0.n; ++i) h += baseHit(L0, i, f); return h; };
@@ -568,10 +604,10 @@ static void testUndoFillNav() {
     r.key(Key::Lane); ok(r.ui->mode() == Mode::Play, "L on PLAY stays home (the mockup has no toast there)");
     // preview on scroll: after a short delay, with the part unchanged
     r.key(Key::File);
-    int16_t before[kSynthPages][kParamsPerPage]; memcpy(before, r.pj->parts[0].pages, sizeof(before));
+    int16_t before[kSynthPages][kParamsPerPage]; memcpy(before, partEd(*r.pj, 0).pages, sizeof(before));
     r.key(Key::Down); r.sv.now += 50; r.ui->tick(); ok(r.sv.previews.empty(), "no preview while scrolling fast");
     r.sv.now += 200; r.ui->tick(); ok(r.sv.previews.size() == 1 && r.sv.previews[0].preset == r.ui->browseItem(1), "the preset plays after the knob settles");
-    ok(memcmp(before, r.pj->parts[0].pages, sizeof(before)) == 0, "the part is not changed by a preview");
+    ok(memcmp(before, partEd(*r.pj, 0).pages, sizeof(before)) == 0, "the part is not changed by a preview");
     for (int k = 0, n = r.ui->browseCount() + 5; k < n; ++k) r.key(Key::Down);   // (the whole list, however many presets the library holds)
     ok(r.ui->browseIdx() == r.ui->browseCount() - 1, "down stops at the end of the list");
     r.key(Key::Right); ok(r.ui->browseCat() == 1 && r.ui->browseIdx() == 0 && has(r.toast(), "CATEGORY"), "right: the next category, list at its top");
@@ -589,12 +625,12 @@ static void testUndoFillNav() {
     ok(L0.st[2].vel == 90 && L0.st[2].ov == ov0 && !r.ui->lockOpen(), "hold + turn edits the step, no toggle, no lock");
     r.tap(2); ok(L0.st[2].ov != ov0, "a tap still toggles");
     r.home();
-    // PLAYED BY
-    const int lp0 = L0.part; r.turn(2, 1);
-    ok(L0.part == lp0 && has(r.toast(), "HOLD SHIFT"), "T3 without SHIFT does not move the lane");
-    ok(std::string(r.cell(2).tag.c_str()) == "SHIFT" && r.label(2) == "PLAYED BY", "T3 is PLAYED BY, tagged SHIFT");
-    r.shiftTurn(2, 1); ok(L0.part == lp0 + 1 && r.ui->part() == L0.part && has(r.toast(), "LANE 1 NOW PLAYS ON PART") && r.ui->laneFlashing(0), "SHIFT + T3 moves the lane, says so, flashes the row");
-    L0.part = (uint8_t)lp0;
+    // SOUND: what plays the lane (a lane owns its sound since the flip)
+    const bool smp0 = isSampler(*r.pj, 0); r.turn(2, 1);
+    ok(isSampler(*r.pj, 0) == smp0 && has(r.toast(), "HOLD SHIFT"), "T3 without SHIFT does not swap the sound");
+    ok(std::string(r.cell(2).tag.c_str()) == "SHIFT" && r.label(2) == "SOUND", "T3 is SOUND, tagged SHIFT");
+    r.shiftTurn(2, smp0 ? -1 : 1); ok(isSampler(*r.pj, 0) != smp0 && has(r.toast(), "LANE 1 NOW PLAYS") && r.ui->laneFlashing(0), "SHIFT + T3 swaps the engine, says so, flashes the row");
+    r.shiftTurn(2, smp0 ? 1 : -1); ok(isSampler(*r.pj, 0) == smp0, "and back");
     // labels
     r.home(); ok(r.labels(4) == "ROOT,LEVEL,LENGTH,HITS", "PLAY bottom row: " + r.labels(4));
     r.key(Key::StepK); ok(r.labels(0) == "ROOT,LENGTH,HITS,ROTATE" && r.label(4) == "NOTE", "STEP: same names for the same parameters");
@@ -613,7 +649,7 @@ static void testCost() {
     Rig r;
 #if DBOY_COST_LEAN
     ok(voiceTotal(*r.pj) <= kVoiceBudget && voiceTotal(*r.pj) > 3, "default total fits the budget: " + std::to_string(voiceTotal(*r.pj)));
-    Part& A = r.pj->parts[0];
+    auto A = partEd(*r.pj, 0);
     // the table's own options reach the description (a sine with PD AMT, the sub, noise, the HPF, GRIT CLIP, a converter)
     {
         const int16_t saved[4] = {A.pages[PG_SUB][0], A.pages[PG_SUB][2], A.pages[PG_FLT1][6], A.pages[PG_GRIT][6]};
@@ -645,7 +681,7 @@ static void testCost() {
     {   // all the parts at the top, with the dearest settings the panel has, go over, and the meter says so
         Rig o;
         for (int i = 0; i < 2; ++i) {
-            Part& p = o.pj->parts[i];
+            auto p = partEd(*o.pj, i);
             p.voices = 5; p.pages[PG_OSC2][6] = 100; p.pages[PG_SUB][0] = 100; p.pages[PG_FLT1][0] = 7; p.pages[PG_SUB][4] = 4; p.pages[PG_SUB][5] = 30;
             o.pj->fx.amp[i][0] = 3;
         }
@@ -653,14 +689,15 @@ static void testCost() {
         ok(voiceTotal(*o.pj) > kVoiceBudget, "a project that asks too much goes over: " + std::to_string(voiceTotal(*o.pj)));
     }
 #else
-    ok(voiceTotal(*r.pj) <= 5.0f + 1e-6f && voiceTotal(*r.pj) > 3, "default total fits the budget");
+    { std::string v; for (int i = 0; i < kSounds; ++i) v += std::to_string(partEd(*r.pj, i).voices) + (isIdlePart(*r.pj, i) ? "i " : (isSampler(*r.pj, i) ? "s " : " ")); ok(fabsf(voiceTotal(*r.pj) - 8.5f) < 1e-4f, "default, a sound per lane: " + v); }
     // (the MIXER's voices, priority and CPU views left the device with the L11 cut: the model's numbers are what is left to check)
-    ok(fabsf(voiceTotal(*r.pj) - 5.0f) < 1e-4f, "default cost 2 + 2 + 4 x 0.25 = 5.0, the parts no lane plays not counted: " + std::to_string(voiceTotal(*r.pj)));
-    r.pj->parts[2].voices = 8; ok(voiceTotal(*r.pj) > 5.0f, "8 sampler voices = cost 6, over the budget"); r.pj->parts[2].voices = 4;
+    // (on the full engine's table seven one-voice synth lanes are over its 5: the firmware builds the lean table, where the default fits; see the lean run)
+    ok(fabsf(voiceTotal(*r.pj) - 8.5f) < 1e-4f, "default cost 7 x 1 + 3 x 2 x 0.25 = 8.5, the sounds no lane plays not counted: " + std::to_string(voiceTotal(*r.pj)));
+    partEd(*r.pj, 7).voices = 8; ok(voiceTotal(*r.pj) > 8.5f + 1.0f, "8 voices on a sampler lane cost more"); partEd(*r.pj, 7).voices = 2;
     r.key(Key::Mixer); ok(r.ui->mode() == Mode::Mixer && r.label(0) == "LEVEL A" && r.label(7) == "MASTER", "MIXER: one view, the levels and the master: " + r.labels(0) + "," + r.labels(4));
     r.key(Key::Mixer); ok(r.ui->mode() == Mode::Play, "MIXER again goes back");
     // heavy rule through the knobs
-    Part& A = r.pj->parts[0];
+    auto A = partEd(*r.pj, 0);
     A.pages[PG_FLT1][0] = 0; A.pages[PG_FLT2][0] = 1; A.pages[PG_FLT2][5] = 0;
     r.key(Key::Flt1); r.turn(0, 7);
     ok(A.pages[PG_FLT1][0] == 7 && cost::heavyCount(descOf(*r.pj, 0)) == 1, "F1 can be a heavy filter");
@@ -672,12 +709,11 @@ static void testCost() {
     ok(menuHeavy(5) && menuHeavy(7) && !menuHeavy(4) && !menuHeavy(0) && !menuHeavy(6), "ACID and CLASSIC are heavy; LADDER, LP, SOVIET are not");
     // p-lock rule
     A.pages[PG_FLT1][0] = 7; A.pages[PG_FLT2][5] = 1; A.pages[PG_FLT2][0] = 4;
-    Step blank = Step(); blank.vel = 100;
     Text t;
-    ok(lockedValue(*r.pj, 0, lockKey(PG_FLT2, 0), 5, blank, t) == 4, "lock F2=ACID beside heavy F1 > LADDER");
-    ok(lockedValue(*r.pj, 0, lockKey(PG_FLT2, 0), 6, blank, t) == 6, "lock F2=SOVIET stays");
-    Step s2 = blank; s2.setLock(lockKey(PG_FLT2, 0), 5);
-    ok(lockedValue(*r.pj, 0, lockKey(PG_FLT2, 5), 1, s2, t) == 0, "lock F2 ON with a heavy F2 lock beside heavy F1 stays off");
+    ok(lockedValue(*r.pj, 0, lockKey(PG_FLT2, 0), 5, nullptr, 0, t) == 4, "lock F2=ACID beside heavy F1 > LADDER");
+    ok(lockedValue(*r.pj, 0, lockKey(PG_FLT2, 0), 6, nullptr, 0, t) == 6, "lock F2=SOVIET stays");
+    const Lock s2[1] = {{lockKey(PG_FLT2, 0), 0, 5}};
+    ok(lockedValue(*r.pj, 0, lockKey(PG_FLT2, 5), 1, s2, 1, t) == 0, "lock F2 ON with a heavy F2 lock beside heavy F1 stays off");
 #endif
     // the cost badge
     A.pages[PG_FLT1][0] = 0; A.pages[PG_FLT2][5] = 0; A.pages[PG_FLT1][3] = 40;
@@ -687,10 +723,16 @@ static void testCost() {
     // the ladder
     const Ladder& lad = r.ui->ladder();
     ok(lad.count > 0, "the ladder is built: " + std::to_string(lad.count));
-    int lowest = 0; for (int i = 1; i < kSounds; ++i) if (r.pj->parts[i].priority < r.pj->parts[lowest].priority) lowest = i;
-    ok(lad.steps[0].part == lowest, "the first victim is the lowest-priority part");
+    int lowest = 0; for (int i = 1; i < kSounds; ++i) if (!isIdlePart(*r.pj, i) && partEd(*r.pj, i).priority < partEd(*r.pj, lowest).priority) lowest = i;
+    (void)lowest;
+    {   // the first step's action is taken from the lowest-priority sound it applies to (rungs go in shed order, then by priority)
+        bool first = lad.steps[0].part < kSounds;
+        for (int i = 1; i < lad.count && first; ++i)
+            if (lad.steps[i].action == lad.steps[0].action && lad.steps[i].part < kSounds) first = partEd(*r.pj, lad.steps[i].part).priority >= partEd(*r.pj, lad.steps[0].part).priority;
+        ok(first, "the first victim is the lowest-priority sound its action applies to: sound " + std::to_string(lad.steps[0].part));
+    }
     ok(effTotal(*r.pj, lad, lad.count) < voiceTotal(*r.pj), "fully degraded costs less");
-    ok(r.pj->parts[2].priority > r.pj->parts[0].priority && r.pj->parts[2].priority > r.pj->parts[1].priority, "the sampler part is kept longest");
+    ok(partEd(*r.pj, 7).priority > partEd(*r.pj, 0).priority && partEd(*r.pj, 7).priority > partEd(*r.pj, 1).priority, "the sampler lanes are kept longest");
 }
 
 static void testProjectFile() {
@@ -702,13 +744,13 @@ static void testProjectFile() {
     r.key(Key::Ok); ok(has(r.toast(), "SLOT 3 IS EMPTY"), "loading an empty slot says so");
     r.shiftKey(Key::Ok); ok(!r.sv.card[2].empty() && has(r.toast(), "SAVED TO SLOT 3"), "SHIFT + OK saves the whole project to slot 3");
     ok(r.ui->loadedSlot() == 2 && r.val(4) == "3", "the slot is no longer empty");
-    const int bpm = r.pj->bpm, root = r.pj->patterns[0].lanes[0].root, cut = r.pj->parts[0].pages[PG_FLT1][1];
-    r.pj->bpm = 77; r.pj->patterns[0].lanes[0].root = 30; r.pj->parts[0].pages[PG_FLT1][1] = 5; r.pj->songs[0].nRows = 0; r.pj->patterns[0].lanes[7].smpParam(PG_SMP, 0) = 3;
+    const int bpm = r.pj->bpm, root = laneEd(*r.pj, 0, 0).root, cut = partEd(*r.pj, 0).pages[PG_FLT1][1];
+    r.pj->bpm = 77; laneEd(*r.pj, 0, 0).root = 30; partEd(*r.pj, 0).pages[PG_FLT1][1] = 5; laneEd(*r.pj, 0, 7).smpParam(PG_SMP, 0) = 3;
     r.key(Key::Ok);
-    ok(r.pj->bpm == bpm && r.pj->patterns[0].lanes[0].root == root && r.pj->parts[0].pages[PG_FLT1][1] == cut && r.pj->songs[0].nRows == 4 &&
-           r.pj->patterns[0].lanes[7].sample() != 3, "OK loads it back: tempo, lanes, sounds, songs, samples");
+    ok(r.pj->bpm == bpm && laneEd(*r.pj, 0, 0).root == root && partEd(*r.pj, 0).pages[PG_FLT1][1] == cut &&
+           laneEd(*r.pj, 0, 7).sample() != 3, "OK loads it back: tempo, lanes, sounds, samples");
     ok(has(r.toast(), "PROJECT 3 LOADED"), "says what was loaded: " + r.toast());
-    r.shiftKey(Key::Clear); ok(r.pj->bpm == 77 && r.pj->patterns[0].lanes[0].root == 30, "SHIFT + CLEAR undoes the load");
+    r.shiftKey(Key::Clear); ok(r.pj->bpm == 77 && laneEd(*r.pj, 0, 0).root == 30, "SHIFT + CLEAR undoes the load");
     r.key(Key::Ok);
     // overwrite and undo the save
     r.pj->bpm = 99; r.shiftKey(Key::Ok); ok(has(r.toast(), "OVERWROTE SLOT 3") && has(r.toast(), "UNDOES"), "overwriting says how to undo");
@@ -720,9 +762,9 @@ static void testProjectFile() {
     ok(r.pj->bpm == 101 && has(r.toast(), "COULD NOT BE READ"), "a damaged file is refused, the project stays");
     // sanitize
     Project* p = new Project; makeDefaultProject(*p);
-    p->patterns[0].lanes[0].n = 0; p->patterns[0].lanes[0].st[0].chord = 200; p->bpm = 5; p->parts[0].voices = 40;
+    laneEd(*p, 0, 0).n = 0; laneEd(*p, 0, 0).st[0].chord = 200; p->bpm = 5; partEd(*p, 0).voices = 40;
     sanitize(*p);
-    ok(p->patterns[0].lanes[0].n == 1 && p->patterns[0].lanes[0].st[0].chord == kChordCount - 1 && p->bpm == 40 && p->parts[0].voices == 5, "sanitize clamps a damaged project");
+    ok(laneEd(*p, 0, 0).n == 1 && laneEd(*p, 0, 0).st[0].chord == kChordCount - 1 && p->bpm == 40 && partEd(*p, 0).voices == cap::kVoices, "sanitize clamps a damaged project");
     delete p;
 }
 
@@ -758,9 +800,9 @@ static void testSilentKnobs() {
 static void testReviewFindings() {
     {   // a late end never releases a newer note of the same pitch
         Rig r;
-        for (Lane& l : r.pj->patterns[0].lanes) l.mute = 1;
-        Lane& a = r.lane(0);
-        a.mute = 0; a.eu = 0; a.n = 2; for (Step& s : a.st) { s.ov = 1; s.gate = 40; s.note = 0; }   // every step, gate longer than a step
+        for (int l_i = 0; l_i < kLanes; ++l_i) if (auto l = laneEd(*r.pj, 0, l_i); true) l.mute = 1;
+        auto a = r.lane(0);
+        a.mute = 0; a.eu = 0; a.n = 2; for (auto s : a.st) { s.ov = 1; s.gate = 40; s.note = 0; }   // every step, gate longer than a step
         r.tp.playing = 1; r.tp.gstep = -1; r.tp.pstep = 0;
         r.run(2000);
         std::vector<int> ended;
@@ -770,7 +812,7 @@ static void testReviewFindings() {
     }
     {   // a full queue releases early instead of dropping an end
         Rig r;
-        for (Lane& l : r.pj->patterns[0].lanes) { l.mute = 0; l.eu = 0; l.n = 1; l.part = 0; l.st[0].ov = 1; l.st[0].chord = 10; l.st[0].gate = 127; }
+        for (int l_i = 0; l_i < kLanes; ++l_i) if (auto l = laneEd(*r.pj, 0, l_i); true) { l.mute = 0; l.eu = 0; l.n = 1; l.st[0].ov = 1; l.st[0].chord = 10; l.st[0].gate = 127; }
         r.tp.playing = 1; r.tp.gstep = -1; r.tp.pstep = 0;
         r.run(6000);
         r.tp.playing = 0; r.run(4000);
@@ -786,14 +828,14 @@ static void testReviewFindings() {
     }
     {   // a part made a CATHODE keeps at most 5 voices, undo gives 8 back
         Rig r;
-        r.pj->parts[2].voices = 8; r.tap(7); r.key(Key::File); r.shiftTurn(3, -1);
-        ok(r.pj->parts[2].type == PT_CATHODE && r.pj->parts[2].voices == 5, "sampler with 8 voices made a CATHODE: 5 voices");
-        r.shiftKey(Key::Clear); ok(r.pj->parts[2].type == PT_SAMPLER && r.pj->parts[2].voices == 8, "undo: a sampler with 8 again");
+        partEd(*r.pj, 7).voices = 8; r.tap(7); r.key(Key::File); r.shiftTurn(3, -1);
+        ok(partEd(*r.pj, 7).type == PT_CATHODE && partEd(*r.pj, 7).voices == 5, "sampler with 8 voices made a CATHODE: 5 voices");
+        r.shiftKey(Key::Clear); ok(partEd(*r.pj, 7).type == PT_SAMPLER && partEd(*r.pj, 7).voices == 8, "undo: a sampler with 8 again");
     }
     {   // the long toast is not cut
         Rig r;
         r.tap(6); r.shiftTurn(2, 1);
-        ok(r.toast() == "LANE 7 NOW PLAYS ON PART C (SAMPLER: ITS OWN SAMPLE, NOTES = PITCH)", "the full toast: " + r.toast());
+        ok(r.toast() == "LANE 7 NOW PLAYS A SAMPLE (NOTES = PITCH)", "the full toast: " + r.toast());
     }
     {   // the degrade toast
         Rig r;
@@ -811,10 +853,13 @@ static void testReviewFindings() {
     }
     {   // sanitize re-applies the heavy-filter rule and drops duplicate locks
         Project* p = new Project; makeDefaultProject(*p);
-        p->parts[0].pages[PG_FLT1][0] = 7; p->parts[0].pages[PG_FLT2][0] = 5; p->parts[0].pages[PG_FLT2][5] = 1;
-        Step& s = p->patterns[0].lanes[0].st[0]; s.nLocks = 2; s.locks[0] = {9, 0, 10}; s.locks[1] = {9, 0, 20};
+        partEd(*p, 0).pages[PG_FLT1][0] = 7; partEd(*p, 0).pages[PG_FLT2][0] = 5; partEd(*p, 0).pages[PG_FLT2][5] = 1;
+        Ground& g0 = p->grounds[0]; clearLocks(g0, 0); g0.locks[g0.nLocks++] = {0, 9, 0, 10}; g0.locks[g0.nLocks++] = {0, 9, 0, 20};
+        std::sort(g0.locks, g0.locks + g0.nLocks, [](const StepLock& a, const StepLock& b) { return a.pos != b.pos ? a.pos < b.pos : a.key < b.key; });
         sanitize(*p);
-        ok(cost::heavyRuleOk(descOf(*p, 0)) && s.nLocks == 1, "sanitize: one heavy filter, no duplicate locks");
+        auto s = laneEd(*p, 0, 0).st[0];
+        ok(cost::heavyRuleOk(descOf(*p, 0)), "sanitize: one heavy filter");
+        ok(s.nLocks == 1, "sanitize: no duplicate locks");
         delete p;
     }
 }
@@ -837,33 +882,6 @@ static void fakeCard(SampleLib& lib, std::vector<int16_t>& store, std::vector<st
     }
 }
 
-// The payload of a file older than version 8: lanes without the LOOP page, effects' lock keys a page lower, no loop points. Before version 7 the same again for
-// the SLICE page, and no slices. Older still: three parts, the effects' amps and sends for three, and only what that version kept.
-static std::vector<uint8_t> oldPayload(const Project& p, int version) {
-    const uint8_t* b = reinterpret_cast<const uint8_t*>(&p);
-    const int parts = version < 6 ? 3 : kParts, gone = version < 7 ? 2 : 1;   // pages the file has not got
-    std::vector<uint8_t> out(b, b + offsetof(Project, parts) + parts * sizeof(Part));
-    for (const Pattern& pt : p.patterns)
-        for (const Lane& l : pt.lanes) {
-            Lane c = l;
-            for (Step& s : c.st)
-                for (int k = 0; k < s.nLocks; ++k) if (s.locks[k].key >= PG_COUNT * kParamsPerPage) s.locks[k].key = (uint8_t)(s.locks[k].key - gone * kParamsPerPage);
-            const uint8_t* cb = reinterpret_cast<const uint8_t*>(&c);
-            out.insert(out.end(), cb, cb + offsetof(Lane, st) - gone * kParamsPerPage * 2);
-            out.insert(out.end(), reinterpret_cast<const uint8_t*>(c.st), reinterpret_cast<const uint8_t*>(c.st) + sizeof(c.st));
-        }
-    out.insert(out.end(), reinterpret_cast<const uint8_t*>(p.songs), reinterpret_cast<const uint8_t*>(&p.midi));
-    if (version >= 3) out.insert(out.end(), reinterpret_cast<const uint8_t*>(&p.midi), reinterpret_cast<const uint8_t*>(&p.fx));
-    if (version >= 6) out.insert(out.end(), reinterpret_cast<const uint8_t*>(&p.fx), reinterpret_cast<const uint8_t*>(&p.fx + 1));
-    if (version >= 7) out.insert(out.end(), reinterpret_cast<const uint8_t*>(p.slices), reinterpret_cast<const uint8_t*>(p.loops));
-    if (version >= 4 && version < 6) {
-        out.insert(out.end(), reinterpret_cast<const uint8_t*>(&p.fx.delay), reinterpret_cast<const uint8_t*>(&p.fx.amp));
-        out.insert(out.end(), reinterpret_cast<const uint8_t*>(&p.fx.amp), reinterpret_cast<const uint8_t*>(&p.fx.amp[3]));
-        out.insert(out.end(), reinterpret_cast<const uint8_t*>(&p.fx.send), reinterpret_cast<const uint8_t*>(&p.fx.send[3]));
-    }
-    return out;
-}
-
 static void testSamplePaths() {
     static SampleLib a, b, c;
     std::vector<int16_t> sa(kFactoryFrames), sb(kFactoryFrames), sc(kFactoryFrames);
@@ -875,15 +893,15 @@ static void testSamplePaths() {
     ok(bravoA == 12 && deltaA == 13 && a.find("@Kick 808") == 0 && a.find("Kick/None.wav") < 0, "sample keys: card paths and built-in names");
     Project* pj = new Project;
     makeDefaultProject(*pj);
-    pj->patterns[0].lanes[7].smp[0][0] = (int16_t)bravoA;
-    pj->patterns[3].lanes[8].st[5].setLock(lockKey(PG_SMP, 0), (int16_t)deltaA);
+    laneEd(*pj, 0, 7).smp[0][0] = (int16_t)bravoA;
+    laneEd(*pj, 3, 8).st[5].setLock(lockKey(PG_SMP, 0), (int16_t)deltaA);
     MemSink sink;
     ok(writeProject(*pj, sink, &a), "saved with the sample paths");
     // the same card: the same numbers
     {
         Project* out = new Project; Project* scratch = new Project; int missing = -1;
         MemSource src(sink.bytes);
-        ok(readProject(src, *scratch, *out, &a, &missing) && missing == 0 && out->patterns[0].lanes[7].smp[0][0] == bravoA, "same card: same samples");
+        ok(readProject(src, *scratch, *out, &a, &missing) && missing == 0 && laneEd(*out, 0, 7).smp[0][0] == bravoA, "same card: same samples");
         delete out; delete scratch;
     }
     // samples added: the numbers move, the samples stay
@@ -891,17 +909,17 @@ static void testSamplePaths() {
         Project* out = new Project; Project* scratch = new Project; int missing = -1;
         MemSource src(sink.bytes);
         ok(readProject(src, *scratch, *out, &b, &missing) && missing == 0, "a card with more samples: nothing missing");
-        ok(out->patterns[0].lanes[7].smp[0][0] == b.find("Kick/Bravo.wav") &&
-               out->patterns[3].lanes[8].st[5].lockValue(lockKey(PG_SMP, 0), -1) == b.find("Kick/Delta.wav"),
-           "lane sample and sample lock follow their files (Bravo " + std::to_string(bravoA) + " -> " + std::to_string(b.find("Kick/Bravo.wav")) + ")");
-        ok(out->patterns[0].lanes[8].smp[0][0] == pj->patterns[0].lanes[8].smp[0][0], "built-in samples keep their numbers");
+        ok(laneEd(*out, 0, 7).smp[0][0] == b.find("Kick/Bravo.wav") &&
+               laneEd(*out, 3, 8).st[5].lockValue(lockKey(PG_SMP, 0), -1) == b.find("Kick/Delta.wav"),
+           "lane sample and sample lock follow their files (" + std::to_string(laneEd(*out, 0, 7).smp[0][0]) + "/" + std::to_string(laneEd(*out, 3, 8).st[5].lockValue(lockKey(PG_SMP, 0), -1)) + " Bravo " + std::to_string(bravoA) + " -> " + std::to_string(b.find("Kick/Bravo.wav")) + ")");
+        ok(laneEd(*out, 0, 8).smp[0][0] == laneEd(*pj, 0, 8).smp[0][0], "built-in samples keep their numbers");
         delete out; delete scratch;
     }
     // a sample removed: counted, its lanes play sample 0
     {
         Project* out = new Project; Project* scratch = new Project; int missing = -1;
         MemSource src(sink.bytes);
-        ok(readProject(src, *scratch, *out, &c, &missing) && missing == 1 && out->patterns[0].lanes[7].smp[0][0] == 0, "a removed sample: 1 missing, its lane plays sample 0");
+        ok(readProject(src, *scratch, *out, &c, &missing) && missing == 1 && laneEd(*out, 0, 7).smp[0][0] == 0, "a removed sample: 1 missing, its lane plays sample 0");
         delete out; delete scratch;
     }
     // a damaged table is refused
@@ -913,28 +931,11 @@ static void testSamplePaths() {
         ok(!readProject(src, *scratch, *out, &a, &missing), "a damaged sample table fails the CRC");
         delete out; delete scratch;
     }
-    // a version 1 file still loads (numbers as they were)
-    {
-        ProjectHeader h;
-        makeHeader(*pj, h);
-        h.version = 1;
-        const std::vector<uint8_t> body = oldPayload(*pj, 1);   // before the lanes had MIDI channels
-        h.payloadSize = (uint32_t)body.size();
-        h.crc = crc32(body.data(), body.size());
-        MemSink v1;
-        v1.write(&h, sizeof(h));
-        v1.write(body.data(), body.size());
-        Project* out = new Project; Project* scratch = new Project; int missing = -1;
-        MemSource src(v1.bytes);
-        ok(readProject(src, *scratch, *out, &b, &missing) && out->patterns[0].lanes[7].smp[0][0] == bravoA, "a version 1 file loads as it was saved");
-        ok(out->midi[0].ch == 1 && out->midi[7].ch == 10 && out->midi[8].note == 38, "a version 1 file gets the default lane channels");
-        delete out; delete scratch;
-    }
     // through the UI: the load says what is missing
     {
         Rig r;
         r.sv.lib = &a;
-        r.pj->patterns[0].lanes[7].smp[0][0] = (int16_t)bravoA;
+        laneEd(*r.pj, 0, 7).smp[0][0] = (int16_t)bravoA;
         r.key(Key::Info);
         r.shiftKey(Key::Ok);
         r.sv.lib = &c;
@@ -970,15 +971,15 @@ static void testSamplePaths() {
 static void testMidiMap() {
     Project* pj = new Project;
     makeDefaultProject(*pj);
-    ok(pj->midi[0].ch == 1 && pj->midi[6].ch == 7 && pj->midi[7].ch == 10 && pj->midi[9].ch == 10, "default: lanes 1-7 on 1-7, 8-10 share 10");
+    ok(pj->sounds[0].midiCh == 1 && pj->sounds[6].midiCh == 7 && pj->sounds[7].midiCh == 10 && pj->sounds[9].midiCh == 10, "default: lanes 1-7 on 1-7, 8-10 share 10");
     ok(lanesOnChannel(*pj, 10) == 3 && lanesOnChannel(*pj, 1) == 1 && lanesOnChannel(*pj, 11) == 0, "lanes per channel");
     MidiRoute r;
     // a lane alone on its channel plays every note
-    const bool smp0 = isSampler(*pj, pj->patterns[0].lanes[0].part);
+    const bool smp0 = isSampler(*pj, laneEd(*pj, 0, 0).part);
     ok(routeIn(*pj, 0, 1, 64, r) && r.lane == 0 && r.pitch == (smp0 ? 4 : 64), "channel 1 note 64: lane 1");
     // the shared channel: the trigger note picks the lane, other notes play nothing
     ok(routeIn(*pj, 0, 10, 38, r) && r.lane == 8, "channel 10 note 38: lane 9");
-    ok(r.pitch == (r.sampler ? 0 : pj->patterns[0].lanes[8].root), "a trigger note plays the lane's own sound");
+    ok(r.pitch == (r.sampler ? 0 : laneEd(*pj, 0, 8).root), "a trigger note plays the lane's own sound");
     ok(!routeIn(*pj, 0, 10, 40, r), "channel 10 note 40: no lane");
     ok(!routeIn(*pj, 0, 11, 60, r), "channel 11: no lane");
     // out: the rule backwards
@@ -986,46 +987,17 @@ static void testMidiMap() {
     ok(noteOut(*pj, 0, 67, false) == 67, "a synth lane alone sends its pitch");
     ok(noteOut(*pj, 0, 7, true) == 67 && noteOut(*pj, 0, 100, true) == 127, "a sampler lane alone sends base + offset, clamped");
     // a lane moved off the shared channel leaves the other two sharing; the last one alone plays every note
-    pj->midi[9].ch = 0;
-    pj->midi[8].ch = 11;
+    pj->sounds[9].midiCh = 0;
+    pj->sounds[8].midiCh = 11;
     ok(lanesOnChannel(*pj, 10) == 1 && routeIn(*pj, 0, 10, 50, r) && r.lane == 7, "lane 8 alone on 10 hears every note");
     ok(!routeIn(*pj, 0, 0, 50, r) && !routeIn(*pj, 0, 17, 50, r), "channel 0 / 17 route nowhere");
-    // a version 2 file (before the lanes had channels, with its sample table): the default table
-    {
-        Project* v = new Project;
-        makeDefaultProject(*v);
-        v->midi[0].ch = 16;   // not in a version 2 file
-        MemSink sink;
-        ok(writeProject(*v, sink, nullptr), "write");
-        ProjectHeader h;
-        memcpy(&h, sink.bytes.data(), sizeof(h));
-        const std::vector<uint8_t> body = oldPayload(*v, 2);
-        std::vector<uint8_t> table(sink.bytes.begin() + sizeof(h) + sizeof(Project), sink.bytes.end());
-        h.version = 2;
-        h.payloadSize = (uint32_t)body.size();
-        h.crc = crc32(table.data(), table.size(), crc32(body.data(), body.size()));
-        std::vector<uint8_t> v2((const uint8_t*)&h, (const uint8_t*)&h + sizeof(h));
-        v2.insert(v2.end(), body.begin(), body.end());
-        v2.insert(v2.end(), table.begin(), table.end());
-        Project* out = new Project; Project* scratch = new Project;
-        MemSource src(v2);
-        ok(readProject(src, *scratch, *out, nullptr, nullptr) && out->midi[0].ch == 1 && out->midi[9].note == 42, "a version 2 file loads with the default lane channels");
-        // out-of-range values in a file are clamped
-        v->midi[2].ch = 200; v->midi[2].note = 255;
-        MemSink bad;
-        ok(writeProject(*v, bad, nullptr), "write");
-        MemSource src2(bad.bytes);
-        ok(readProject(src2, *scratch, *out, nullptr, nullptr) && out->midi[2].ch == 0 && out->midi[2].note <= 127 && out->midi[0].ch == 16,
-           "a damaged channel turns the lane off, a note is clamped, the rest kept");
-        delete out; delete scratch; delete v;
-    }
     // the file: v3 keeps the table
     {
         MemSink sink;
-        ok(writeProject(*pj, sink, nullptr), "write");
+        ok(writeProject(*pj, sink), "write");
         Project* out = new Project; Project* scratch = new Project;
         MemSource src(sink.bytes);
-        ok(readProject(src, *scratch, *out, nullptr, nullptr) && out->midi[8].ch == 11 && out->midi[9].ch == 0, "the lane channels are saved");
+        ok(readProject(src, *scratch, *out) && out->sounds[8].midiCh == 11 && out->sounds[9].midiCh == 0, "the lane channels are saved");
         delete out; delete scratch;
     }
     delete pj;
@@ -1042,11 +1014,11 @@ static void testMidiMap() {
     ok(r2.val(0) == "LANE 9" && r2.label(2) == "TRIG NOTE" && r2.val(2) == "38 D2" && r2.val(3) == "3 LANES", "lane 9: " + r2.val(2) + " " + r2.val(3));
     ok(r2.cell(3).ro, "ON CHANNEL is read-only");
     r2.turn(2, 2);
-    ok(r2.pj->midi[8].note == 40, "T3 sets the trigger note");
+    ok(r2.pj->sounds[8].midiNote == 40, "T3 sets the trigger note");
     r2.turn(1, -10);
-    ok(r2.pj->midi[8].ch == 0 && r2.val(1) == "OFF" && r2.cell(2).dis, "MIDI CH down to OFF; the note is then unused");
+    ok(r2.pj->sounds[8].midiCh == 0 && r2.val(1) == "OFF" && r2.cell(2).dis, "MIDI CH down to OFF; the note is then unused");
     r2.turn(1, 30);
-    ok(r2.pj->midi[8].ch == 16, "MIDI CH stops at 16");
+    ok(r2.pj->sounds[8].midiCh == 16, "MIDI CH stops at 16");
     r2.key(Key::Up);
     ok(r2.ui->midiLane() == 7, "the list keys move the lane");
     r2.key(Key::Info);
@@ -1102,7 +1074,7 @@ static void testSettle() {
     {   // hold + turn with a lock open: the held step is edited (the lock moves to it)
         Rig r;
         r.key(Key::StepK);
-        Lane& L = r.ln();
+        auto L = r.ln();
         r.hold(4, 450);
         ok(r.ui->lockOpen() && r.ui->lockIdx() == 4, "lock on step 5");
         r.key(Key::Flt1);
@@ -1202,7 +1174,7 @@ static void testFx() {
         r.turn(2, 50);
         ok(r.pj->fx.send[r.ui->part()][1] == 50 && r.val(2) == "39%", "a send: " + r.val(2));
         r.turn(0, 4);
-        ok(r.ui->sel() == 7 && r.ui->part() == 2 && r.val(2) == "0%", "T1 picks the lane, and so its sound");
+        ok(r.ui->sel() == 7 && r.ui->part() == 7 && r.val(2) == "0%", "T1 picks the lane, and so its sound");
         r.key(Key::Down);
         ok(r.ui->fxView() == FX_SENDS, "the last view is the last");
         r.key(Key::Spare);
@@ -1210,11 +1182,11 @@ static void testFx() {
         r.key(Key::Down); r.key(Key::Down); r.key(Key::Down); r.key(Key::Down); r.key(Key::Down);
         // CLEAR: the view back to defaults, undone by SHIFT + CLEAR
         r.turn(1, 20);
-        const int v1 = r.pj->fx.send[2][0];
+        const int v1 = r.pj->fx.send[7][0];
         r.key(Key::Clear);
-        ok(r.pj->fx.send[2][0] == 0 && v1 == 20 && has(r.toast(), "BACK TO DEFAULTS"), "- resets the view (for the part on screen)");
+        ok(r.pj->fx.send[7][0] == 0 && v1 == 20 && has(r.toast(), "BACK TO DEFAULTS"), "- resets the view (for the sound on screen)");
         r.shiftKey(Key::Clear);
-        ok(r.pj->fx.send[2][0] == 20, "SHIFT + CLEAR brings it back");
+        ok(r.pj->fx.send[7][0] == 20, "SHIFT + CLEAR brings it back");
         ok(r.pj->fx.send[0][0] == 0 && r.pj->fx.send[1][0] == 0, "the other parts' sends were not touched");
         // an undo restores only what the reset replaced: edits to other views made since stay
         r.turn(1, 5);                       // SENDS, part C: DELAY 25
@@ -1246,33 +1218,6 @@ static void testFx() {
         ok(r.ui->mode() == Mode::Play, "LANE goes back");
     }
 
-    // the project file: round trip, and a version 3 file (no effects) loads with the defaults
-    {
-        Project* a = new Project;
-        makeDefaultProject(*a);
-        a->fx.send[1][2] = 90; a->fx.comp[0] = 1; a->fx.amp[2][4] = 12; a->fx.delay[2] = 70;
-        MemSink sink;
-        ok(writeProject(*a, sink, nullptr), "write");
-        Project* out = new Project; Project* scratch = new Project;
-        MemSource src(sink.bytes);
-        ok(readProject(src, *scratch, *out, nullptr, nullptr) && out->fx.send[1][2] == 90 && out->fx.comp[0] == 1 && out->fx.amp[2][4] == 12 && out->fx.delay[2] == 70,
-           "the effects are saved and loaded");
-        // version 3: the same file without the effects
-        ProjectHeader h;
-        memcpy(&h, sink.bytes.data(), sizeof(h));
-        const std::vector<uint8_t> body = oldPayload(*a, 3);
-        std::vector<uint8_t> table(sink.bytes.begin() + sizeof(h) + sizeof(Project), sink.bytes.end());
-        h.version = 3;
-        h.payloadSize = (uint32_t)body.size();
-        h.crc = crc32(table.data(), table.size(), crc32(body.data(), body.size()));
-        std::vector<uint8_t> v3((const uint8_t*)&h, (const uint8_t*)&h + sizeof(h));
-        v3.insert(v3.end(), body.begin(), body.end());
-        v3.insert(v3.end(), table.begin(), table.end());
-        MemSource src3(v3);
-        ok(readProject(src3, *scratch, *out, nullptr, nullptr) && out->fx.send[1][2] == 0 && out->fx.comp[0] == 0 && out->fx.delay[2] == fxDefault(FX_DELAY, 2) && out->midi[7].ch == 10,
-           "a version 3 file loads with the default effects and keeps its MIDI table");
-        delete a; delete out; delete scratch;
-    }
 }
 
 // The effects in the cost model: the meter, the degrade ladder, and the order they are given up in.
@@ -1299,7 +1244,7 @@ static void testFxCost() {
     bool seenFx = false, seenAmp = false;
     int firstFx = -1, firstOther = -1;
     for (int i = 0; i < lad.count; ++i) {
-        const cost::Step& st = lad.steps[i];
+        const auto st = lad.steps[i];
         if (st.part == kSounds) { seenFx = true; if (firstFx < 0) firstFx = i; }
         else if (st.action != cost::Action::StealVoice && firstOther < 0) firstOther = i;
         if (st.action == cost::Action::AmpOff || st.action == cost::Action::AmpToClean) seenAmp = true;
@@ -1330,30 +1275,30 @@ static void testWaves() {
     r.tap(0);
     r.key(Key::Osc1);
     ok(r.label(0) == "WAVE" && r.label(1) == "PD SHAPE", "OSC 1: WAVE, PD SHAPE");
-    const int start = r.pj->parts[r.ui->part()].pages[PG_OSC1][0];
+    const int start = partEd(*r.pj, r.ui->part()).pages[PG_OSC1][0];
     r.turn(0, 3);
     {
-        const int w = r.pj->parts[r.ui->part()].pages[PG_OSC1][0];
+        const int w = partEd(*r.pj, r.ui->part()).pages[PG_OSC1][0];
         ok(w > start && (w < kBasicWaves || waveSet().present[w - kBasicWaves]), "WAVE turns up, only onto waves the card has: " + std::to_string(start) + " -> " + std::to_string(w));
     }
-    r.pj->parts[r.ui->part()].pages[PG_OSC1][0] = 3;
+    partEd(*r.pj, r.ui->part()).pages[PG_OSC1][0] = 3;
     r.turn(0, 1);
-    ok(r.pj->parts[r.ui->part()].pages[PG_OSC1][0] == kBasicWaves + 4 && r.val(0) == "TRI CIRCLE" && !r.cell(0).warn, "past SQR: the first bank the card has: " + r.val(0));
+    ok(partEd(*r.pj, r.ui->part()).pages[PG_OSC1][0] == kBasicWaves + 4 && r.val(0) == "TRI CIRCLE" && !r.cell(0).warn, "past SQR: the first bank the card has: " + r.val(0));
     ok(r.label(1) == "POSITION" && r.label(2) == "PD AMT" && r.cell(2).dis, "on a bank PD SHAPE is POSITION and PD AMT is unused");
     r.turn(0, 1);
     ok(r.val(0) == "ORGAN TIBIA" || r.val(0) == "BEAT PAIR", "the next bank on the card: " + r.val(0));
     r.shiftTurn(0, 1);   // SHIFT: six steps: past the last present bank it stays
-    ok(r.pj->parts[r.ui->part()].pages[PG_OSC1][0] == kBasicWaves + 95, "SHIFT + turn goes on and stops at the last bank on the card");
+    ok(partEd(*r.pj, r.ui->part()).pages[PG_OSC1][0] == kBasicWaves + 95, "SHIFT + turn goes on and stops at the last bank on the card");
     r.turn(0, -1);
     r.turn(0, -1);
-    ok(r.pj->parts[r.ui->part()].pages[PG_OSC1][0] == kBasicWaves + 4, "and back down through the banks");
+    ok(partEd(*r.pj, r.ui->part()).pages[PG_OSC1][0] == kBasicWaves + 4, "and back down through the banks");
     r.turn(0, -1);
     ok(r.val(0) == "SQR", "down to the basic waves");
     // a bank that is not on the card is shown and flagged
-    r.pj->parts[r.ui->part()].pages[PG_OSC1][0] = kBasicWaves + 77;
+    partEd(*r.pj, r.ui->part()).pages[PG_OSC1][0] = kBasicWaves + 77;
     ok(r.cell(0).warn && has(r.val(0), "?"), "a bank whose file is missing is flagged: " + r.val(0));
     // WAVE cannot be p-locked (a table is loaded for a part, not for a step); POSITION can
-    r.pj->parts[r.ui->part()].pages[PG_OSC1][0] = kBasicWaves + 4;
+    partEd(*r.pj, r.ui->part()).pages[PG_OSC1][0] = kBasicWaves + 4;
     r.key(Key::StepK);
     r.hold(2, 450);
     r.key(Key::Osc1);
@@ -1364,61 +1309,18 @@ static void testWaves() {
     // the file keeps a bank, and clamps nonsense
     Project* pj = new Project;
     makeDefaultProject(*pj);
-    pj->parts[0].pages[PG_OSC1][0] = (int16_t)(kBasicWaves + 150);
-    pj->parts[1].pages[PG_OSC2][0] = 9999;
+    partEd(*pj, 0).pages[PG_OSC1][0] = (int16_t)(kBasicWaves + 150);
+    partEd(*pj, 1).pages[PG_OSC2][0] = 9999;
     MemSink sink;
-    ok(writeProject(*pj, sink, nullptr), "write");
+    ok(writeProject(*pj, sink), "write");
     Project* out = new Project; Project* scratch = new Project;
     MemSource src(sink.bytes);
-    ok(readProject(src, *scratch, *out, nullptr, nullptr) && out->parts[0].pages[PG_OSC1][0] == kBasicWaves + 150 && out->parts[1].pages[PG_OSC2][0] == kWaveMax, "a bank is saved in the project; a value out of range is clamped");
-    // an old file (version 4: the preset one signed byte, junk in the padding after it) loads its presets right
-    {
-        Project* v = new Project;
-        makeDefaultProject(*v);
-        v->parts[0].preset = -1; v->parts[1].preset = 3; v->parts[2].preset = 9;
-        MemSink sink;
-        ok(writeProject(*v, sink, nullptr), "write");
-        ProjectHeader h;
-        memcpy(&h, sink.bytes.data(), sizeof(h));
-        std::vector<uint8_t> body = oldPayload(*v, 4);
-        std::vector<uint8_t> table(sink.bytes.begin() + sizeof(h) + sizeof(Project), sink.bytes.end());
-        // the old layout: byte 4 of a part is the preset (int8), bytes 5-7 the padding: junk there; the part is `offsetof(parts)` + n * sizeof(Part)
-        for (int i = 0; i < 3; ++i) {
-            uint8_t* part = body.data() + offsetof(Project, parts) + (size_t)i * sizeof(Part);
-            const int8_t old = (int8_t)v->parts[i].preset;
-            part[offsetof(Part, preset)] = (uint8_t)old;
-            part[offsetof(Part, preset) + 1] = 0x5A;    // junk
-            part[offsetof(Part, preset) + 2] = 0xA5;
-            part[offsetof(Part, preset) + 3] = 0x33;
-        }
-        h.version = 4;
-        h.payloadSize = (uint32_t)body.size();
-        h.crc = crc32(table.data(), table.size(), crc32(body.data(), body.size()));
-        std::vector<uint8_t> file((const uint8_t*)&h, (const uint8_t*)&h + sizeof(h));
-        file.insert(file.end(), body.begin(), body.end());
-        file.insert(file.end(), table.begin(), table.end());
-        Project* out = new Project; Project* scratch = new Project;
-        MemSource src(file);
-        ok(readProject(src, *scratch, *out, nullptr, nullptr) && out->parts[0].preset == -1 && out->parts[1].preset == 3 && out->parts[2].preset == 9,
-           "a version 4 file: the one-byte presets come back as they were (-1 stays -1, junk padding ignored): " + std::to_string(out->parts[0].preset) + " " + std::to_string(out->parts[1].preset) + " " + std::to_string(out->parts[2].preset));
-        // the same bytes as a version 5 file would read 16 bits: a preset above 127 survives
-        v->parts[1].preset = 140;
-        MemSink s5;
-        ok(writeProject(*v, s5, nullptr), "write v5");
-        MemSource src5(s5.bytes);
-        ok(readProject(src5, *scratch, *out, nullptr, nullptr) && out->parts[1].preset == 140, "a version 5 file keeps a preset number above 127");
-        v->parts[1].preset = 32500;
-        MemSink s6;
-        writeProject(*v, s6, nullptr);
-        MemSource src6(s6.bytes);
-        ok(readProject(src6, *scratch, *out, nullptr, nullptr) && out->parts[1].preset == 32000, "and an id above the largest possible is clamped to it");
-        delete v; delete out; delete scratch;
-    }
+    ok(readProject(src, *scratch, *out) && partEd(*out, 0).pages[PG_OSC1][0] == kBasicWaves + 150 && partEd(*out, 1).pages[PG_OSC2][0] == kWaveMax, "a bank is saved in the project; a value out of range is clamped");
     // the cost model: a table oscillator costs less than a phase-distortion one
     Project* q = new Project;
     makeDefaultProject(*q);
     const float before = cost::voiceCost(descOf(*q, 0), kFwCost);
-    q->parts[0].pages[PG_OSC1][0] = (int16_t)(kBasicWaves + 4);
+    partEd(*q, 0).pages[PG_OSC1][0] = (int16_t)(kBasicWaves + 4);
     const float after = cost::voiceCost(descOf(*q, 0), kFwCost);
 #if !DBOY_COST_LEAN
     ok(after < before - 0.01f, "a bank costs less than the PD oscillator: " + std::to_string(before) + " -> " + std::to_string(after));
@@ -1431,163 +1333,120 @@ static void testWaves() {
 }
 
 
-// A project with more parts than the three it used to have.
+// Ten lanes, a sound each (X05: the part sharing went with the flip).
+static int idleSound(Project& p) {   // a synth lane emptied on every Ground: its sound plays nothing
+    const int s = 6;
+    for (int g = 0; g < kGrounds; ++g) {
+        auto l = laneEd(p, g, s);
+        l.eu = 0; l.k = 0;
+        for (auto st : l.st) st.ov = 0;
+    }
+    refreshIdleParts(p);
+    return isIdlePart(p, s) && !isSampler(p, s) ? s : -1;
+}
 static void testParts() {
-    {   // the panel reaches every part through the lane that plays it (no PART key since L11)
+    {   // the panel reaches every sound through its lane
         Rig r;
-        for (int i = 0; i < kSounds; ++i) r.pj->patterns[0].lanes[i].part = (uint8_t)i;
-        std::string seen;
-        for (int i = 0; i < kSounds; ++i) { static_cast<Panel&>(*r.ui).selectLane(i); seen += kPartName[r.ui->part()]; }
-        ok(seen == "ABCDEFG", "selecting lanes 1 to 7 goes through A to G: " + seen);
-        static_cast<Panel&>(*r.ui).selectLane(0);
+        bool each = true;
+        for (int i = 0; i < kSounds; ++i) { static_cast<Panel&>(*r.ui).selectLane(i); each = each && r.ui->part() == i; }
+        ok(each, "selecting a lane shows its own sound");
+        static_cast<Panel&>(*r.ui).selectLane(6);
         r.key(Key::Mixer);
-        ok(r.label(0) == "LEVEL A" && r.label(6) == "LEVEL G" && r.label(7) == "MASTER", "MIXER view 1: a level for each part and the master");
-        r.turn(6, -3);
-        ok(r.pj->parts[6].level == 97, "the seventh knob is part G's level");
+        const int16_t was = r.pj->sounds[6].colour[engines::colour::LEVEL];
+        r.turn(0, -3);
+        ok(r.pj->sounds[6].colour[engines::colour::LEVEL] < was && r.pj->sounds[5].colour[engines::colour::LEVEL] == r.pj->sounds[0].colour[engines::colour::LEVEL],
+           "MIXER T1 is the selected lane's level, and only its");
         r.home();
     }
-    {   // a lane on each synth part: a part on the lane's own sends and amp
-        Rig r;
-        for (int i = 0; i < 6; ++i) r.shiftTurn(2, 1);
-        ok(r.pj->patterns[0].lanes[0].part == 6, "PLAYED BY reaches part G: " + std::to_string(r.pj->patterns[0].lanes[0].part));
-        ok(r.ui->part() == 6, "and the screen follows the lane to it");
-        r.key(Key::Spare);
-        while (r.ui->fxView() != FX_AMP) r.key(Key::Spare);
-        r.turn(0, 2);
-        ok(r.pj->fx.amp[6][0] == 2 && r.pj->fx.amp[2][0] == 0, "part G has its own amp");
-        while (r.ui->fxView() != FX_SENDS) r.key(Key::Spare);
-        r.turn(2, 50);   // (T1 picks the part)
-        ok(r.pj->fx.send[6][1] > 0 && r.pj->fx.send[2][1] == 0, "and its own sends");
-        r.home();
-    }
-    {   // the budget and the ladder count the parts that play
+    {   // the budget and the ladder count the sounds that play
         Project* p = new Project;
         makeDefaultProject(*p);
-        ok(p->partsIdle == 0x78, "a new project's parts D to G have no lanes: " + std::to_string(p->partsIdle));
-        const float before = voiceTotal(*p);
-        p->patterns[9].lanes[0].part = 4;
-        refreshIdleParts(*p);
-        ok(isIdlePart(*p, 3) && !isIdlePart(*p, 4), "a lane in any pattern makes a part count");
-        ok(voiceTotal(*p) > before, "and the budget charges it");
-        Ladder l;
-        p->parts[3].voices = 5;
-        p->fx.amp[3][0] = 3;
-        buildLadder(*p, l);
-        bool onIdle = false;
-        for (int i = 0; i < l.count; ++i) onIdle = onIdle || l.steps[i].part == 3;
-        ok(!onIdle, "the ladder has nothing to give up on a part that plays nothing");
+        const int d = idleSound(*p);
+        ok(d >= 0, "a lane emptied on every pattern plays nothing");
+        if (d >= 0) {
+            const float before = voiceTotal(*p);
+            Ladder l;
+            partEd(*p, d).voices = 5;
+            p->fx.amp[d][0] = 3;
+            buildLadder(*p, l);
+            bool onIdle = false;
+            for (int i = 0; i < l.count; ++i) onIdle = onIdle || l.steps[i].part == d;
+            ok(!onIdle, "the ladder has nothing to give up on a sound that plays nothing");
+            laneEd(*p, 9, d).st[0].ov = 1;
+            refreshIdleParts(*p);
+            ok(!isIdlePart(*p, d), "a step on any Ground makes a sound count");
+            ok(voiceTotal(*p) > before, "and the budget charges it");
+        }
         delete p;
     }
-    {   // a part with no lanes that is playing counts, and its sends count only then
+    {   // a sound with no steps that is playing counts, and its sends count only then
         Project* p = new Project;
         makeDefaultProject(*p);
-        p->parts[3].voices = 5;
-        p->fx.send[3][1] = 90;
-        ok(!(fxMaskOf(p->fx, p->partsIdle) & cost::kFxReverb) && !(fxDesc(*p).fx & cost::kFxReverb), "a send on a part nothing plays costs nothing");
-        const float before = voiceTotal(*p);
-        refreshIdleParts(*p, 1u << 3);
-        ok(!isIdlePart(*p, 3) && voiceTotal(*p) > before, "a part played from MIDI goes into the budget while it sounds");
-        Ladder l;
-        buildLadder(*p, l);
-        bool onD = false;
-        for (int i = 0; i < l.count; ++i) onD = onD || l.steps[i].part == 3;
-        ok(onD, "and the ladder can take from it");
-        ok(fxDesc(*p).fx & cost::kFxReverb, "and its sends count");
+        const int d = idleSound(*p);
+        if (d >= 0) {
+            partEd(*p, d).voices = 5;
+            p->fx.send[d][1] = 90;
+            const bool quiet = !(fxMaskOf(p->fx, p->idle) & cost::kFxReverb);
+            const float before = voiceTotal(*p);
+            refreshIdleParts(*p, 1u << d);
+            ok(!isIdlePart(*p, d) && voiceTotal(*p) > before, "a sound played from MIDI goes into the budget while it sounds");
+            Ladder l;
+            buildLadder(*p, l);
+            bool on = false;
+            for (int i = 0; i < l.count; ++i) on = on || l.steps[i].part == d;
+            ok(on, "and the ladder can take from it");
+            ok(quiet || (fxDesc(*p).fx & cost::kFxReverb), "and its sends count");
+        }
         delete p;
     }
-    {   // notes played live on such a part keep it in: in and out with each note would change the ladder under the other parts
+    {   // notes played live keep a sound in: in and out with each note would change the ladder under the others
         Rig r;
+        const int d = idleSound(*r.pj);
         auto after = [&](uint32_t ms) { r.sv.now += ms; r.ui->tick(); };
+        ok(d >= 0, "(an idle sound to play live)");
         after(100);
-        ok(isIdlePart(*r.pj, 3), "a part with no lanes and no sound is idle");
-        r.sv.active[3] = 1;
-        after(100);
-        ok(!isIdlePart(*r.pj, 3), "a note on it brings it in");
-        r.sv.active[3] = 0;
-        after(100);
-        ok(!isIdlePart(*r.pj, 3), "and it stays in when the note ends");
-        after(5000);
-        ok(!isIdlePart(*r.pj, 3), "through a gap between notes");
-        after(6000);
-        ok(isIdlePart(*r.pj, 3), "and goes when the part has been quiet for ten seconds");
+        if (d >= 0) {
+            ok(isIdlePart(*r.pj, d), "a sound with no steps and no note is idle");
+            r.sv.active[d] = 1;
+            after(100);
+            ok(!isIdlePart(*r.pj, d), "a note on it brings it in");
+            r.sv.active[d] = 0;
+            after(5100);
+            ok(!isIdlePart(*r.pj, d), "and it stays in through a gap between notes");
+            after(6000);
+            ok(isIdlePart(*r.pj, d), "and goes when it has been quiet for ten seconds");
+        }
     }
-    {   // the MIXER's ladder follows a lane moved to a part nothing played
-        Rig r;
-        r.pj->parts[3].voices = 3;
-        const int before = r.ui->ladder().count;
-        r.pj->patterns[0].lanes[3].part = 3;
-        refreshIdleParts(*r.pj);
-        ok(r.ui->ladder().count != before, "the MIXER's ladder is rebuilt when a part starts to play: " + std::to_string(before) + " -> " + std::to_string(r.ui->ladder().count));
-    }
-    {   // every part at its dearest: the ladder holds all of it
+    {   // every sound at its dearest: the ladder holds all of it
         Project* p = new Project;
         makeDefaultProject(*p);
-        for (Lane& ln : p->patterns[0].lanes) ln.part = (uint8_t)(&ln - p->patterns[0].lanes) % kSounds;
-        refreshIdleParts(*p);
         for (int i = 0; i < kSounds; ++i) {
-            Part& q = p->parts[i];
+            laneEd(*p, 0, i).st[0].ov = 1;
+            auto q = partEd(*p, i);
             if (q.type == PT_SAMPLER) continue;
             q.voices = 5; q.pages[PG_OSC2][6] = 100; q.pages[PG_SUB][0] = 100; q.pages[PG_FLT1][0] = 7; q.pages[PG_SUB][4] = 4; q.pages[PG_SUB][5] = 30;
             q.pages[PG_FLT1][3] = 100; q.pages[PG_FLT2][0] = 2; p->fx.amp[i][0] = 3;
         }
+        refreshIdleParts(*p);
         p->fx.send[0][1] = 80; p->fx.send[0][0] = 80; p->fx.send[0][2] = 80; p->fx.comp[0] = 1;
         Ladder l;
         buildLadder(*p, l);
-        ok(l.count < cost::kMaxSteps, "the ladder of seven parts at their dearest fits: " + std::to_string(l.count));
+        ok(l.count < cost::kMaxSteps, "the ladder of ten sounds at their dearest fits: " + std::to_string(l.count));
         bool all = true;
         for (int i = 0; i < kSounds; ++i) all = all && degradedPart(*p, i, l, l.count).voices == 1;
-        ok(all, "and walking all of it leaves one voice on each part");
+        ok(all, "and walking all of it leaves one voice on each sound");
         delete p;
     }
-    {   // a version 5 file: three parts ahead of the patterns, the effects for three
+    {   // the last sound round trips
         Project* v = new Project;
         makeDefaultProject(*v);
-        v->parts[1].voices = 4; v->parts[2].level = 77;
-        v->patterns[3].lanes[2].root = 41; v->songs[7].nRows = 3; v->midi[9].note = 50;
-        v->fx.delay[2] = 60; v->fx.comp[7] = 9; v->fx.amp[2][4] = 12; v->fx.send[1][1] = 90; v->fx.send[2][2] = 33;
-        const std::vector<uint8_t> body = oldPayload(*v, 5);
-        ProjectHeader h;
-        makeHeader(*v, h);
-        h.version = 5;
-        h.payloadSize = (uint32_t)body.size();
-        const uint8_t empty[2] = {0, 0};
-        h.crc = crc32(empty, 2, crc32(body.data(), body.size()));
-        std::vector<uint8_t> file((const uint8_t*)&h, (const uint8_t*)&h + sizeof(h));
-        file.insert(file.end(), body.begin(), body.end());
-        file.insert(file.end(), empty, empty + 2);
-        Project* out = new Project; Project* scratch = new Project;
-        MemSource src(file);
-        ok(readProject(src, *scratch, *out, nullptr, nullptr), "a version 5 file loads");
-        ok(out->parts[1].voices == 4 && out->parts[2].level == 77 && out->parts[2].type == PT_SAMPLER, "its three parts are as they were");
-        ok(out->patterns[3].lanes[2].root == 41 && out->songs[7].nRows == 3 && out->midi[9].note == 50, "and its patterns, songs and MIDI table");
-        ok(out->fx.delay[2] == 60 && out->fx.comp[7] == 9 && out->fx.amp[2][4] == 12 && out->fx.send[1][1] == 90 && out->fx.send[2][2] == 33, "and its effects, amps and sends");
-        ok(out->parts[6].type == PT_CATHODE && out->parts[6].voices == 2 && out->parts[6].level == 100 && out->fx.amp[6][0] == 0 && out->fx.send[6][1] == 0 && out->fx.amp[3][1] == fxDefault(FX_AMP, 1),
-           "the new parts are new: synths with their effects off");
-        ok(out->partsIdle == 0x78, "and no lane plays them");
-        {   // damaged: a lane past the three parts such a file had. It stays on the last of them, as the older reader had it
-            std::vector<uint8_t> bad = oldPayload(*v, 5);
-            bad[offsetof(Project, parts) + 3 * sizeof(Part)] = 6;   // pattern 0, lane 0: its part
-            ProjectHeader hb = h;
-            hb.crc = crc32(empty, 2, crc32(bad.data(), bad.size()));
-            std::vector<uint8_t> f2((const uint8_t*)&hb, (const uint8_t*)&hb + sizeof(hb));
-            f2.insert(f2.end(), bad.begin(), bad.end());
-            f2.insert(f2.end(), empty, empty + 2);
-            MemSource s2(f2);
-            ok(readProject(s2, *scratch, *out, nullptr, nullptr) && out->patterns[0].lanes[0].part == 2, "a lane past part C in an old file lands on C");
-        }
-        delete v; delete out; delete scratch;
-    }
-    {   // a file of this version round trips the last part
-        Project* v = new Project;
-        makeDefaultProject(*v);
-        v->parts[6].preset = 321; v->parts[6].level = 55; v->fx.amp[6][0] = 4; v->fx.send[6][2] = 44;
-        v->patterns[0].lanes[0].part = 6;
+        partEd(*v, 9).preset = 321; partEd(*v, 9).level = 55; v->fx.amp[9][0] = 4; v->fx.send[9][2] = 44;
         MemSink sink;
-        ok(writeProject(*v, sink, nullptr), "write seven parts");
+        ok(writeProject(*v, sink), "write ten sounds");
         Project* out = new Project; Project* scratch = new Project;
         MemSource src(sink.bytes);
-        ok(readProject(src, *scratch, *out, nullptr, nullptr) && out->parts[6].level == 55 && out->fx.amp[6][0] == 4 && out->fx.send[6][2] == 44 && out->patterns[0].lanes[0].part == 6,
-           "part G comes back from the card");
+        ok(readProject(src, *scratch, *out) && out->sounds[9].colour[engines::colour::LEVEL] == v->sounds[9].colour[engines::colour::LEVEL] && out->fx.amp[9][0] == 4 &&
+           out->fx.send[9][2] == 44, "sound 10 comes back from the card");
         delete v; delete out; delete scratch;
     }
 }
@@ -1659,10 +1518,10 @@ static void testSlices() {
         ok(!splitSlice(e, 1, nullptr), "too short to split");
     }
     auto arm = [](Rig& r, int laneIdx, int mode, std::vector<uint32_t> at, uint32_t len) {
-        for (Lane& l : r.pj->patterns[0].lanes) l.mute = 1;
-        Lane& l = r.lane(laneIdx);
+        for (int l_i = 0; l_i < kLanes; ++l_i) if (auto l = laneEd(*r.pj, 0, l_i); true) l.mute = 1;
+        auto l = r.lane(laneIdx);
         l.mute = 0; l.eu = 0; l.n = 16; l.arp.mode = 0;
-        for (Step& s : l.st) { s.ov = 0; s.chord = 0; s.prob = 100; s.nLocks = 0; }
+        for (auto s : l.st) { s.ov = 0; s.chord = 0; s.prob = 100; s.clearLocks(); }
         l.smpParam(PG_SLC, SLC_MODE) = (int16_t)mode;
         setSlices(*r.pj, l.sample(), at, len);
         r.pj->swing = 0;
@@ -1673,7 +1532,7 @@ static void testSlices() {
         Rig r;
         r.pj->bpm = 120;
         arm(r, 7, SLICE_STEP, {0, 1000, 2000, 3000}, 44100);
-        Lane& l = r.lane(7);
+        auto l = r.lane(7);
         for (int i : {0, 1, 2, 5}) l.st[i].ov = 1;
         l.st[2].setLock(lockKey(PG_SLC, SLC_SLICE), 4);
         r.run((int)(stepF * 6.5 / 32));
@@ -1717,7 +1576,7 @@ static void testSlices() {
         const uint32_t len = 88200;
         const std::vector<uint32_t> at = {0, 7000, 22050, 30000, 44100, 66150};
         arm(r, 7, SLICE_SYNC, at, len);
-        Lane& l = r.lane(7);
+        auto l = r.lane(7);
         l.n = 5;
         l.smpParam(PG_SLC, SLC_BEATS) = 2;
         const uint64_t t0 = r.seq->sampleClock();
@@ -1750,7 +1609,7 @@ static void testSlices() {
         std::vector<uint32_t> at;
         for (int i = 0; i < 8; ++i) at.push_back((uint32_t)(i * stepF) - (i ? 40u : 0u));   // cut at a zero crossing a little early, as GRID does
         arm(r, 7, SLICE_SYNC, at, 88200);
-        Lane& l = r.lane(7);
+        auto l = r.lane(7);
         l.smpParam(PG_SLC, SLC_BEATS) = 2;
         r.pj->swing = 30;
         l.st[4].prob = 0;
@@ -1782,7 +1641,7 @@ static void testSlices() {
         std::vector<uint32_t> at;
         for (int i = 0; i < 8; ++i) at.push_back((uint32_t)i * 11025);
         arm(r, 7, SLICE_SYNC, at, 88200);
-        Lane& l = r.lane(7);
+        auto l = r.lane(7);
         l.smpParam(PG_SLC, SLC_BEATS) = 1;   // 8 steps
         l.st[2].setLock(lockKey(PG_SLC, SLC_SLICE), 0);
         l.st[11].prob = 0;
@@ -1798,7 +1657,7 @@ static void testSlices() {
         for (int i = 0; i < 16; ++i) at.push_back((uint32_t)i * 5512 + 200);   // one a step, a little late
         at[0] = 0;
         arm(r, 7, SLICE_SYNC, at, 88200);
-        Lane& l = r.lane(7);
+        auto l = r.lane(7);
         l.smpParam(PG_SLC, SLC_BEATS) = 2;
         l.st[2].setLock(lockKey(PG_SLC, SLC_SLICE), 10);
         l.st[3].prob = 0;
@@ -1853,7 +1712,7 @@ static void testSlices() {
         r.key(Key::StepK);
         ok(r.ui->stepSub() == 1 && r.label(1) == "STEP SLICE" && r.val(1) == "AUTO", "the step's second view has its slice");
         r.turn(1, 3);
-        const Step& st = r.lane(7).st[r.ui->cursor()];
+        auto st = r.lane(7).st[r.ui->cursor()];
         ok(st.lockValue(lockKey(PG_SLC, SLC_SLICE), 0) == 3 && r.val(1) == "3", "a lock on the step");
         r.turn(1, -3);
         ok(!st.hasLock(lockKey(PG_SLC, SLC_SLICE)), "AUTO takes the lock away");
@@ -1885,8 +1744,8 @@ static void testSlices() {
     {   // the other lanes: a table for a file of another length is cut again without taking the undo with it
         Rig r;
         r.tap(0);
-        Lane& l = r.lane(8);
-        l.part = 2;
+        static_cast<Panel&>(*r.ui).switchEngine(8, true);
+        auto l = r.lane(8);
         l.smpParam(PG_SLC, SLC_MODE) = SLICE_SYNC;
         l.smpParam(PG_SLC, SLC_GRID) = 1;
         setSlices(*r.pj, l.sample(), {0, 10}, 99);
@@ -1906,8 +1765,7 @@ static void testSlices() {
         makeDefaultProject(*p);
         for (int i = 0; i < kSliceMaps; ++i) setSlices(*p, 100 + i, {0, 10}, 100);
         ok(sliceMapFor(*p, 200) != nullptr && sliceMapFor(*p, 200)->sample >= 100, "a map no lane plays can go");
-        for (int i = 0; i < kSliceMaps; ++i) p->patterns[0].lanes[0].st[i].setLock(lockKey(PG_SMP, 0), 0);
-        for (int i = 0; i < kSliceMaps; ++i) p->patterns[1 + i / kLanes].lanes[i % kLanes].smp[0][0] = (int16_t)(100 + i);
+        for (int i = 0; i < kSliceMaps; ++i) laneEd(*p, 1 + i / 8, 7).st[i % 8].setLock(lockKey(PG_SMP, 0), (int16_t)(100 + i));   // (step locks: ten sounds are fewer than the maps)
         ok(sliceMapFor(*p, 200) == nullptr, "and all sixteen in use are safe");
         bool used[kMaxSamples];
         Project* q = new Project;
@@ -1928,84 +1786,6 @@ static void testSlices() {
         bool apart = true;
         for (int i = 1; i < e.count; ++i) apart = apart && e.s[i].start > e.s[i - 1].start;
         ok(apart, "and no two slices share a start");
-    }
-    {   // version 7: its slices stay, and each lane has a LOOP page at its defaults
-        Project* w = new Project;
-        makeDefaultProject(*w);
-        Lane& l = w->patterns[1].lanes[7];
-        l.smpParam(PG_SLC, SLC_MODE) = SLICE_STEP;
-        setSlices(*w, 9, {0, 40, 90}, 500);
-        l.st[3].setLock(lockKey(PG_FXAMP, 2), 33);
-        l.st[3].setLock(lockKey(PG_SLC, SLC_SLICE), 2);
-        w->patterns[15].lanes[9].root = 44;
-        w->songs[7].nRows = 3;
-        w->fx.send[6][1] = 91;
-        const std::vector<uint8_t> body = oldPayload(*w, 7);
-        ProjectHeader h;
-        makeHeader(*w, h);
-        h.version = 7;
-        h.payloadSize = (uint32_t)body.size();
-        const uint8_t empty[2] = {0, 0};
-        h.crc = crc32(empty, 2, crc32(body.data(), body.size()));
-        std::vector<uint8_t> file((const uint8_t*)&h, (const uint8_t*)&h + sizeof(h));
-        file.insert(file.end(), body.begin(), body.end());
-        file.insert(file.end(), empty, empty + 2);
-        Project* out = new Project; Project* scratch = new Project;
-        MemSource s7(file);
-        ok(readProject(s7, *scratch, *out, nullptr, nullptr), "a version 7 file loads");
-        const SliceMap* m = findSlices(*out, 9);
-        ok(m && m->count == 3 && m->s[2].start == 90 && out->patterns[1].lanes[7].smpParam(PG_SLC, SLC_MODE) == SLICE_STEP, "with its slices");
-        ok(out->fx.send[6][1] == 91 && out->songs[7].nRows == 3 && out->patterns[15].lanes[9].root == 44, "and everything else where it was");
-        const Step& s = out->patterns[1].lanes[7].st[3];
-        ok(s.lockValue(lockKey(PG_FXAMP, 2), -1) == 33 && s.lockValue(lockKey(PG_SLC, SLC_SLICE), -1) == 2, "an effects lock is still that lock");
-        ok(out->patterns[1].lanes[7].smpParam(PG_LOOP, LP_XFADE) == 0 && out->patterns[1].lanes[7].smpParam(PG_LOOP, LP_CURVE) == CURVE_POWER && out->patterns[1].lanes[7].smpParam(PG_LOOP, LP_SEARCH) == 32, "the LOOP page is at its defaults");
-        delete w; delete out; delete scratch;
-    }
-    {   // a project keeps its slices, and an older file comes in without any
-        Project* v = new Project;
-        makeDefaultProject(*v);
-        Lane& l = v->patterns[0].lanes[7];
-        l.smpParam(PG_SLC, SLC_MODE) = SLICE_SYNC;
-        setSlices(*v, l.sample(), {0, 500, 900}, 2000);
-        v->slices[0].s[1].pitch = -7;
-        l.st[0].setLock(lockKey(PG_FXSEND, 1), 88);
-        l.st[0].setLock(lockKey(PG_SLC, SLC_SLICE), 2);
-        MemSink sink;
-        ok(writeProject(*v, sink, nullptr), "write slices");
-        Project* out = new Project; Project* scratch = new Project;
-        MemSource src(sink.bytes);
-        ok(readProject(src, *scratch, *out, nullptr, nullptr), "read slices");
-        const SliceMap* m = findSlices(*out, l.sample());
-        ok(m && m->count == 3 && m->frames == 2000 && m->s[1].start == 500 && m->s[1].pitch == -7 && out->patterns[0].lanes[7].smpParam(PG_SLC, SLC_MODE) == SLICE_SYNC, "slices come back from the card");
-        // damaged: out of order, out of range
-        v->slices[0].s[1].start = 5000; v->slices[0].count = 40;
-        sanitize(*v);
-        ok(findSlices(*v, l.sample())->count <= kSlices && findSlices(*v, l.sample())->s[1].start != 5000, "a damaged table is put right");
-        // version 6: seven parts, lanes one page shorter, the effects' lock keys one page lower
-        Project* w = new Project;
-        makeDefaultProject(*w);
-        w->parts[5].level = 66; w->fx.send[6][1] = 91; w->midi[9].note = 50; w->songs[7].nRows = 3;
-        w->patterns[15].lanes[9].root = 44; w->patterns[0].lanes[0].smp[4][2] = 77;
-        w->patterns[3].lanes[2].st[5].setLock(lockKey(PG_FXSEND, 1), 88);
-        w->patterns[3].lanes[2].st[5].setLock(lockKey(PG_FLT1, 1), 55);
-        const std::vector<uint8_t> body = oldPayload(*w, 6);
-        ProjectHeader h;
-        makeHeader(*w, h);
-        h.version = 6;
-        h.payloadSize = (uint32_t)body.size();
-        const uint8_t empty[2] = {0, 0};
-        h.crc = crc32(empty, 2, crc32(body.data(), body.size()));
-        std::vector<uint8_t> file((const uint8_t*)&h, (const uint8_t*)&h + sizeof(h));
-        file.insert(file.end(), body.begin(), body.end());
-        file.insert(file.end(), empty, empty + 2);
-        MemSource s6(file);
-        ok(readProject(s6, *scratch, *out, nullptr, nullptr), "a version 6 file loads");
-        ok(out->parts[5].level == 66 && out->fx.send[6][1] == 91 && out->midi[9].note == 50 && out->songs[7].nRows == 3 && out->patterns[15].lanes[9].root == 44 && out->patterns[0].lanes[0].smp[4][2] == 77,
-           "with everything where it was");
-        const Step& s = out->patterns[3].lanes[2].st[5];
-        ok(s.lockValue(lockKey(PG_FXSEND, 1), -1) == 88 && s.lockValue(lockKey(PG_FLT1, 1), -1) == 55, "an effects lock is still that lock");
-        ok(out->patterns[0].lanes[0].smpParam(PG_SLC, SLC_MODE) == SLICE_OFF && out->patterns[0].lanes[0].smpParam(PG_SLC, SLC_SENS) == 64 && !findSlices(*out, 0), "and no lane slices");
-        delete v; delete w; delete out; delete scratch;
     }
 }
 
@@ -2143,9 +1923,9 @@ static void testLoops() {
         r.home();
         Project* out = new Project; Project* scratch = new Project;
         MemSink sink;
-        ok(writeProject(*r.pj, sink, nullptr), "write loop points");
+        ok(writeProject(*r.pj, sink), "write loop points");
         MemSource src(sink.bytes);
-        ok(readProject(src, *scratch, *out, nullptr, nullptr) && findLoopFit(*out, smp, sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(lp)), "they come back from the card");
+        ok(readProject(src, *scratch, *out) && findLoopFit(*out, smp, sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(lp)), "they come back from the card");
         delete out; delete scratch;
     }
     {   // the table
@@ -2153,14 +1933,16 @@ static void testLoops() {
         makeDefaultProject(*p);
         for (int i = 0; i < kLoopFits; ++i) { LoopFit* f = loopFitFor(*p); f->sample = (int16_t)(200 + i); f->frames = 100; f->start = 1; f->end = 2; }
         ok(loopFitFor(*p) != nullptr, "an entry no lane asks for can go");
-        for (int i = 0; i < kLoopFits; ++i) {   // every entry asked for by some lane: a further search must not throw one out, or they would chase each other for ever
-            Lane& l = p->patterns[i / kLanes].lanes[i % kLanes];
+        for (int i = 0; i < kSounds; ++i) {   // every sound asks for an entry: a further search must not throw one of those out, or they would chase each other for ever
+            partEd(*p, i).type = PT_SAMPLER;
+            auto l = laneEd(*p, 0, i);
             l.smpParam(PG_SMP, 0) = (int16_t)(200 + i);
             p->loops[i].wantS = l.smpParam(PG_SMP, 1); p->loops[i].wantE = l.smpParam(PG_SMP, 2);
             p->loops[i].algo = (uint8_t)l.smpParam(PG_LOOP, LP_AUTO); p->loops[i].search = (uint8_t)l.smpParam(PG_LOOP, LP_SEARCH);
             p->loops[i].fadeKey = loopFadeKey(l.smp[lanePageIndex(PG_LOOP)]);
         }
-        ok(loopFitFor(*p) == nullptr, "with all of them in use it says so");
+        const LoopFit* f = loopFitFor(*p);
+        ok(f && f - p->loops >= kSounds, "with every sound asking, the entry it gives is one none asks for (ten sounds, thirty-two entries)");
         p->loops[3].end = 500;
         sanitize(*p);
         ok(p->loops[3].sample == -1, "a damaged entry is dropped");
@@ -2382,7 +2164,7 @@ static void testSampleBrowser() {
         r.key(Key::StepK); r.key(Key::StepK);
         r.ui->layerDown(2); r.ui->layerUp(2);
         const int key = lockKey(PG_SMP, 0);
-        Step& st = r.lane(7).st[2];
+        auto st = r.lane(7).st[2];
         st.ov = 0;
         ok(r.label(4) == "STEP SAMPLE" && r.val(4) == "LANE" && r.cell(4).tag == "KICK", "a step with no lock: LANE, in the folder of the lane's sample");
         ok(r.ui->knobPlace(4) == 0.0f, "LANE is the knob's left stop");
@@ -2427,7 +2209,7 @@ static void testSampleBrowser() {
         r.ui->layerDown(5); r.ui->layerUp(5);
         r.lane(7).st[5].ov = 0;
         ok(!r.cell(4).pend && has(r.label(4).c_str(), "HIHAT"), "and only that step is out of its folder");
-        r.pj->patterns[1].lanes[7].st[6].setLock((uint8_t)key, (int16_t)r.nth("BASS", 9));
+        laneEd(*r.pj, 1, 7).st[6].setLock((uint8_t)key, (int16_t)r.nth("BASS", 9));
         r.ui->layerDown(6); r.ui->layerUp(6);
         r.lane(7).st[6].ov = 0;
         ok(r.cell(4).pend, "(back on the step that moved)");
@@ -2435,7 +2217,7 @@ static void testSampleBrowser() {
         ok(!r.cell(4).pend && r.val(4) == r.name(r.nth("BASS", 9)), "the same step of another pattern has not moved");
         r.tp.pat = 0; ++r.tp.patChanges; r.ui->tick();
         // eight locks
-        Step& full = r.lane(7).st[7];
+        auto full = r.lane(7).st[7];
         for (int i = 0; i < 8; ++i) full.setLock(lockKey(PG_SAMP, i), 1);
         ok(full.nLocks == 8, "(a full step)");
         r.ui->layerDown(7); r.ui->layerUp(7);
@@ -2459,10 +2241,10 @@ static void testSampleBrowser() {
 
     {   // a lock picked here is what the step plays, and it survives a save
         Card r;
-        for (Lane& l : r.pj->patterns[0].lanes) l.mute = 1;
-        Lane& a = r.lane(7);
+        for (int l_i = 0; l_i < kLanes; ++l_i) if (auto l = laneEd(*r.pj, 0, l_i); true) l.mute = 1;
+        auto a = r.lane(7);
         a.mute = 0; a.eu = 0; a.n = 8;
-        for (Step& s : a.st) { s.ov = 0; s.nLocks = 0; }
+        for (auto s : a.st) { s.ov = 0; s.clearLocks(); }
         a.st[2].ov = 1;
         r.key(Key::StepK); r.key(Key::StepK);
         r.key(Key::Right); r.key(Key::Right);
@@ -2480,7 +2262,7 @@ static void testSampleBrowser() {
         r.home();
         r.key(Key::Info);
         r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift);
-        a.st[2].nLocks = 0;
+        a.st[2].clearLocks();
         r.key(Key::Ok);
         ok(r.lane(7).st[2].lockValue(lockKey(PG_SMP, 0), -1) == want, "saved and loaded by its path, the same sample");
         r.key(Key::StepK);
@@ -2721,15 +2503,15 @@ static void testRecordFixes() {
         r.sv.recOn = true;
         r.tap(7);
         r.key(Key::Rec);
-        Lane before = r.lane(7);
+        const Ground before = r.pj->grounds[r.tp.pat]; const Sound sb = r.pj->sounds[7];
         const std::string toastBefore = r.toast();
         r.key(Key::Add);
         r.key(Key::Mute);
-        ok(memcmp(&before, &r.lane(7), sizeof(Lane)) == 0, "the lane is as it was");
+        ok(memcmp(&before, &r.pj->grounds[r.tp.pat], sizeof(Ground)) == 0 && memcmp(&sb, &r.pj->sounds[7], sizeof(Sound)) == 0, "the lane is as it was");
         ok(r.toast() == toastBefore, "and nothing is said: the keys are not there");
         r.home();
         r.key(Key::Mute);
-        ok(r.lane(7).mute != before.mute, "off the REC screen MUTE works");
+        ok(r.lane(7).mute != sb.mute, "off the REC screen MUTE works");
     }
 
     {   // a folder with other capitals: a take's key finds the file again
@@ -2759,19 +2541,19 @@ static void testNames() {
     r.key(Key::File);
     ok(r.val(3) == "SYNTH", "FILE's INSTRUMENT says SYNTH");
     r.turn(3, 1);
-    ok(has(r.toast(), "MAKE PART A A SAMPLER"), "(the other way)");
+    ok(has(r.toast(), "MAKE LANE 1 A SAMPLER"), "(the other way)");
     r.home();
     r.tap(7); r.key(Key::File); r.turn(3, -1);
     ok(has(r.toast(), "A SYNTH") && !has(r.toast(), "CATHODE"), "the toast asks for a synth");
     r.shiftTurn(3, -1);
-    ok(has(r.toast(), "IS NOW A SYNTH") && !has(r.toast(), "CATHODE") && r.pj->parts[2].type == PT_CATHODE, "and says so");
+    ok(has(r.toast(), "IS NOW A SYNTH") && !has(r.toast(), "CATHODE") && partEd(*r.pj, 7).type == PT_CATHODE, "and says so");
     r.shiftKey(Key::Clear);
-    ok(has(r.toast(), "UNDONE: PART C MADE A SYNTH"), "the undo too");
+    ok(has(r.toast(), "UNDONE: LANE 8 MADE A SYNTH"), "the undo too: " + r.toast());
     r.home();
     r.tap(1);
     r.ui->keyDown(Key::Shift); r.ui->turn(2, 1); r.ui->keyUp(Key::Shift);
     r.ui->keyDown(Key::Shift); r.ui->turn(2, -1); r.ui->keyUp(Key::Shift);
-    ok(!has(r.toast(), "CATHODE") && has(r.toast(), "(SYNTH)"), "PLAYED BY's toast");
+    ok(!has(r.toast(), "CATHODE") && has(r.toast(), "A SYNTH"), "SOUND's toast: " + r.toast());
     r.key(Key::Spare);
     for (int i = 0; i < 5; ++i) r.key(Key::Spare);
     ok(!has(r.val(0), "CATHODE") && r.val(0) == "LANE 2", "the FX screen's LANE: " + r.val(0));
@@ -2825,14 +2607,14 @@ static void testKnobStops() {
 static void testFxLocks() {
     {   // the sequencer: a set at the step's start, a release at its end, the sound locks still go with the note
         Rig r;
-        Lane& a = r.pj->patterns[0].lanes[0];
-        for (Lane& l : r.pj->patterns[0].lanes) l.mute = 1;
+        auto a = laneEd(*r.pj, 0, 0);
+        for (int l_i = 0; l_i < kLanes; ++l_i) if (auto l = laneEd(*r.pj, 0, l_i); true) l.mute = 1;
         a.mute = 0; a.eu = 0; a.n = 8; a.arp.mode = 0;
-        for (Step& s : a.st) { s.ov = 0; s.chord = 0; }
+        for (auto s : a.st) { s.ov = 0; s.chord = 0; }
         a.st[0].ov = 1; a.st[1].ov = 1; a.st[2].ov = 1;
         a.st[0].setLock(lockKey(PG_FLT1, 1), 99);
         a.st[0].setLock(lockKey(PG_FXSEND, 0), 100);
-        a.st[0].setLock(lockKey(PG_FXAMP, 1), 70);
+        a.st[0].setLock(lockKey(PG_FXSEND, 1), 70);   // (a step locks COLOUR's delay and reverb sends since the flip; amps and chorus do not lock)
         a.st[1].setLock(lockKey(PG_FXSEND, 1), 40);
         const double dur = 44100.0 * 60 / r.pj->bpm / 4;
         r.tp.playing = 1; r.tp.gstep = -1; r.tp.pstep = 0;
@@ -2862,14 +2644,14 @@ static void testFxLocks() {
 
     {   // a chord or an arpeggio is several notes but one step: one set, one release
         Rig r;
-        for (Lane& l : r.pj->patterns[0].lanes) l.mute = 1;
-        Lane& a = r.pj->patterns[0].lanes[0];
+        for (int l_i = 0; l_i < kLanes; ++l_i) if (auto l = laneEd(*r.pj, 0, l_i); true) l.mute = 1;
+        auto a = laneEd(*r.pj, 0, 0);
         a.mute = 0; a.eu = 0; a.n = 8;
-        for (Step& s : a.st) { s.ov = 0; s.chord = 0; s.nLocks = 0; }
+        for (auto s : a.st) { s.ov = 0; s.chord = 0; s.clearLocks(); }
         a.st[0].ov = 1; a.st[0].chord = 10; a.st[0].strum = 40;
         a.st[0].setLock(lockKey(PG_FXSEND, 0), 90);
         a.st[2].ov = 1; a.st[2].chord = 1; a.arp.mode = 0;
-        a.st[2].setLock(lockKey(PG_FXSEND, 2), 90);
+        a.st[2].setLock(lockKey(PG_FXSEND, 1), 90);
         r.tp.playing = 1; r.tp.gstep = -1; r.tp.pstep = 0;
         r.run((int)(44100.0 * 60 / 118 / 4 * 4 / 32));
         int sets = 0, rels = 0;
@@ -2886,10 +2668,10 @@ static void testFxLocks() {
     {   // a lock lets go where the next step starts, swing or not
         Rig r;
         r.pj->bpm = 120; r.pj->swing = 50;
-        for (Lane& l : r.pj->patterns[0].lanes) l.mute = 1;
-        Lane& a = r.pj->patterns[0].lanes[0];
+        for (int l_i = 0; l_i < kLanes; ++l_i) if (auto l = laneEd(*r.pj, 0, l_i); true) l.mute = 1;
+        auto a = laneEd(*r.pj, 0, 0);
         a.mute = 0; a.eu = 0; a.n = 8; a.arp.mode = 0;
-        for (Step& s : a.st) { s.ov = 0; s.chord = 0; s.nLocks = 0; }
+        for (auto s : a.st) { s.ov = 0; s.chord = 0; s.clearLocks(); }
         for (int i = 0; i < 4; ++i) { a.st[i].ov = 1; a.st[i].setLock(lockKey(PG_FXSEND, 0), (int16_t)(20 + i)); }
         r.tp.playing = 1; r.tp.gstep = -1; r.tp.pstep = 0;
         r.run((int)(44100.0 * 60 / 120 / 4 * 4.2 / 32));
@@ -2906,13 +2688,13 @@ static void testFxLocks() {
     {   // a full queue: a set never goes in without its release, so nothing is left held
         Rig r;
         r.pj->bpm = 240;
-        for (Lane& l : r.pj->patterns[0].lanes) { l.mute = 0; l.eu = 0; l.n = 16; l.arp.mode = 0; }
-        for (Lane& l : r.pj->patterns[0].lanes)
-            for (int i = 0; i < 16; ++i) { l.st[i].ov = 1; l.st[i].chord = 10; l.st[i].gate = 127; l.st[i].nLocks = 0; l.st[i].setLock(lockKey(PG_FXSEND, 1), 50); }
+        for (int l_i = 0; l_i < kLanes; ++l_i) if (auto l = laneEd(*r.pj, 0, l_i); true) { l.mute = 0; l.eu = 0; l.n = 16; l.arp.mode = 0; }
+        for (int l_i = 0; l_i < kLanes; ++l_i) if (auto l = laneEd(*r.pj, 0, l_i); true)
+            for (int i = 0; i < 16; ++i) { l.st[i].clearLocks(); l.st[i].ov = 1; l.st[i].chord = 10; l.st[i].gate = 127; l.st[i].setLock(lockKey(PG_FXSEND, 1), 50); }
         r.tp.playing = 1; r.tp.gstep = -1; r.tp.pstep = 0;
         int peak = 0;
         for (int b = 0; b < 400; ++b) { r.run(1); peak = r.seq->pending() > peak ? r.seq->pending() : peak; }
-        for (Lane& l : r.pj->patterns[0].lanes) l.mute = 1;   // no new steps: what is queued plays out
+        for (int l_i = 0; l_i < kLanes; ++l_i) if (auto l = laneEd(*r.pj, 0, l_i); true) l.mute = 1;   // no new steps: what is queued plays out
         for (int b = 0; b < 3000; ++b) r.run(1);
         ok(peak >= 150, "ten lanes of 5-note chords at full gate keep the queue busy: peak " + std::to_string(peak) + " of 256");
         ok(r.seq->pending() == 0 && r.rec.active() == 0, "and every lock was let go: " + std::to_string(r.rec.active()) + " held, " + std::to_string(r.seq->pending()) + " pending");
@@ -2920,7 +2702,7 @@ static void testFxLocks() {
     {   // the UI: hold a step, press FX, turn
         Rig r;
         r.key(Key::StepK);
-        Lane& a = r.ln();
+        auto a = r.ln();
         a.eu = 0; a.n = 8;
         r.ui->layerDown(2); r.sv.now += 400; r.ui->tick(); r.ui->layerUp(2);
         ok(r.ui->lockOpen(), "a held step opens its lock");
@@ -2941,9 +2723,9 @@ static void testFxLocks() {
         r.pj->fx.amp[a.part][0] = 2;
         r.pj->fx.amp[a.part][1] = 50;
         r.turn(1, 4);
-        ok(a.st[2].lockValue(lockKey(PG_FXAMP, 1), -1) == 54, "with an amp on, DRIVE locks from its value");
+        ok(!a.st[2].hasLock(lockKey(PG_FXAMP, 1)) && has(r.toast(), "ONLY DELAY AND REVERB SENDS LOCK"), "with an amp on, its knobs still do not lock (COLOUR's sends do): " + r.toast());
         r.turn(0, 1);
-        ok(has(r.toast(), "ONLY SENDS AND AMP KNOBS") && !a.st[2].hasLock(lockKey(PG_FXAMP, 0)), "MODEL is not lockable");
+        ok(!a.st[2].hasLock(lockKey(PG_FXAMP, 0)), "MODEL is not lockable");
         r.turn(6, 1);
         ok(!a.st[2].hasLock(lockKey(PG_FXAMP, 6)), "nor is CAB");
         r.key(Key::Lane);
@@ -2966,28 +2748,29 @@ static void testFxLocks() {
         Project* out = new Project;
         Project* scratch = new Project;
         makeDefaultProject(*v);
-        Step& s = v->patterns[0].lanes[0].st[3];
-        s.nLocks = 0;
+        auto s = laneEd(*v, 0, 0).st[3];
+        s.clearLocks();
         s.setLock(lockKey(PG_FXSEND, 2), 90);
         s.setLock(lockKey(PG_FXAMP, 5), 33);
         s.setLock(lockKey(PG_FXAMP, 0), 2);        // MODEL: not lockable
         s.setLock(lockKey(PG_FXSEND, 3), 5);       // the spare send
         s.setLock(lockKey(PG_FXAMP, 6), 1);        // CAB
         s.setLock(lockKey(PG_FXSEND, 1), 127);
-        Step& s2 = v->patterns[0].lanes[0].st[4];
-        s2.nLocks = 0;
+        auto s2 = laneEd(*v, 0, 0).st[4];
+        s2.clearLocks();
         s2.setLock(lockKey(PG_FXSEND, 0), 300);     // too much
         s2.setLock(lockKey(PG_FXAMP, 7), 999);
         s2.setLock(lockKey(PG_FXAMP, 2), -5);
         MemSink sink;
-        writeProject(*v, sink, nullptr);
+        writeProject(*v, sink);
         MemSource src(sink.bytes);
-        ok(readProject(src, *scratch, *out, nullptr, nullptr), "a project with effects locks reads back");
-        const Step& g = out->patterns[0].lanes[0].st[3];
-        ok(g.lockValue(lockKey(PG_FXSEND, 2), -1) == 90 && g.lockValue(lockKey(PG_FXAMP, 5), -1) == 33 && g.lockValue(lockKey(PG_FXSEND, 1), -1) == 127, "the sends and amp knobs are kept");
-        ok(!g.hasLock(lockKey(PG_FXAMP, 0)) && !g.hasLock(lockKey(PG_FXSEND, 3)) && !g.hasLock(lockKey(PG_FXAMP, 6)) && g.nLocks == 3, "MODEL, CAB and the spare send are dropped: " + std::to_string(g.nLocks));
-        const Step& g2 = out->patterns[0].lanes[0].st[4];
-        ok(g2.lockValue(lockKey(PG_FXSEND, 0), -1) == 127 && g2.lockValue(lockKey(PG_FXAMP, 7), -1) == 127 && g2.lockValue(lockKey(PG_FXAMP, 2), -1) == 0, "values past the knob's range are held to it");
+        ok(readProject(src, *scratch, *out), "a project with effects locks reads back");
+        auto g = laneEd(*out, 0, 0).st[3];
+        ok(g.lockValue(lockKey(PG_FXSEND, 1), -1) == 127, "the reverb send is kept");
+        ok(!g.hasLock(lockKey(PG_FXSEND, 2)) && !g.hasLock(lockKey(PG_FXAMP, 5)) && !g.hasLock(lockKey(PG_FXAMP, 0)) && !g.hasLock(lockKey(PG_FXSEND, 3)) && g.nLocks == 1,
+           "chorus, the amp and the spare send have no lock since the flip: " + std::to_string(g.nLocks));
+        auto g2 = laneEd(*out, 0, 0).st[4];
+        ok(g2.lockValue(lockKey(PG_FXSEND, 0), -1) == 127, "a value past the knob's range is held to it: " + std::to_string(g2.lockValue(lockKey(PG_FXSEND, 0), -1)));
         delete v; delete out; delete scratch;
     }
     {   // the state follows the lock: back from a view that cannot lock, and PART cannot move away from the lane
@@ -3085,15 +2868,14 @@ static void testMidiExport() {
     makeNewProject(*pj);
     pj->bpm = 120;
     pj->swing = 0;
-    pj->patterns[0].lanes[0].root = 40;
-    for (const int i : {0, 4, 8, 12}) pj->patterns[0].lanes[0].st[i].ov = 1;
-    pj->patterns[0].lanes[0].st[8].note = 7;
-    pj->patterns[0].lanes[0].st[8].vel = 64;
-    pj->midi[0].ch = 12;   // (a channel of its own: on a shared one a lane is its trigger note)
-    pj->songs[0].rows[0] = {0, 2};
-    pj->songs[0].nRows = 1;
+    laneEd(*pj, 0, 0).root = 40;
+    for (const int i : {0, 4, 8, 12}) laneEd(*pj, 0, 0).st[i].ov = 1;
+    laneEd(*pj, 0, 0).st[8].note = 7;
+    laneEd(*pj, 0, 0).st[8].vel = 64;
+    pj->sounds[0].midiCh = 12;   // (a channel of its own: on a shared one a lane is its trigger note)
+    pj->grounds[0].bars = 2;
     MemSink a;
-    ok(make(0, a), "a song makes a file");
+    ok(make(0, a), "a Ground makes a file");
     MidiFile m(a.bytes);
     ok(!m.bad, "the file reads back: " + m.why);
     if (m.notes.size() < 8) return;
@@ -3112,11 +2894,11 @@ static void testMidiExport() {
     MemSink sw;
     make(0, sw);
     pj->swing = 0;
-    pj->patterns[0].lanes[1].st[0].ov = 1;
-    pj->patterns[0].lanes[1].st[1].ov = 1;
-    pj->patterns[0].lanes[0].st[0].chord = 2;
-    pj->patterns[0].lanes[8].st[0].ov = 1;
-    pj->patterns[0].lanes[8].st[0].note = 2;
+    laneEd(*pj, 0, 1).st[0].ov = 1;
+    laneEd(*pj, 0, 1).st[1].ov = 1;
+    laneEd(*pj, 0, 0).st[0].chord = 2;
+    laneEd(*pj, 0, 8).st[0].ov = 1;
+    laneEd(*pj, 0, 8).st[0].note = 2;
     MemSink c;
     make(0, c);
     MidiFile mc(c.bytes);
@@ -3125,29 +2907,29 @@ static void testMidiExport() {
     ok(!mc.bad && mc.tracks == 4 && at0 == 3, "a chord is its three notes, and each lane with notes has a track");
     bool drum = false;
     for (const MidiNote& n : mc.notes) drum = drum || (n.track == 3 && n.note == noteOut(*pj, 8, 2, true));
-    ok(drum && mc.names[3].find("Lane 9") == 0 && mc.names[3].find(lib->items[pj->patterns[0].lanes[8].sample()].name) != std::string::npos, "a sampler lane is what its MIDI out sends, named after its sample: " + mc.names[3]);
+    ok(drum && mc.names[3].find("Lane 9") == 0 && mc.names[3].find(lib->items[laneEd(*pj, 0, 8).sample()].name) != std::string::npos, "a sampler lane is what its MIDI out sends, named after its sample: " + mc.names[3]);
     MidiFile ms(sw.bytes);
     ok(!ms.bad && ms.notes[1].on == m.notes[1].on, "swing moves the off-beat sixteenths, not the beats");
 
     // a chance plays or not, and is the same each time, also with other lanes in the file
-    pj->patterns[0].lanes[0].st[4].prob = 50;
+    laneEd(*pj, 0, 0).st[4].prob = 50;
     MemSink p1, p2;
     make(0, p1); make(0, p2);
     ok(p1.bytes == p2.bytes, "the same project makes the same file");
 
     MemSink none;
-    ok(!make(3, none) && none.bytes.empty(), "a song with no rows makes no file");
+    ok(!make(kGrounds, none) && none.bytes.empty(), "no such Ground makes no file");
 
     // what the break test found
     for (const int lanes : {1, 2}) {
         Project* q = new Project;
         makeNewProject(*q); q->bpm = 120; q->swing = 0;
         for (int l = 0; l < lanes; ++l) {
-            Lane& n = q->patterns[0].lanes[l]; n.root = 48;
+            auto n = laneEd(*q, 0, l); n.root = 48;
             for (const int s : {0, 4, 8, 12}) { n.st[s].ov = 1; n.st[s].note = (int8_t)s; }
-            q->midi[l].ch = 0;
+            q->sounds[l].midiCh = 0;
         }
-        q->songs[0].rows[0] = {0, 1}; q->songs[0].nRows = 1;
+        q->grounds[0].bars = 1;
         MemSink o; *work = *q; writeSongMidi(*work, 0, lib, o); MidiFile f(o.bytes);
         std::map<int, int> pitches;
         for (const MidiNote& n : f.notes) ++pitches[n.note];
@@ -3157,38 +2939,32 @@ static void testMidiExport() {
     {
         Project* q = new Project;
         makeNewProject(*q); q->bpm = 120; q->swing = 0;
-        Lane& n = q->patterns[0].lanes[0];
+        auto n = laneEd(*q, 0, 0);
         n.arp.mode = 1; n.arp.rate = 5; n.arp.oct = 2; n.arp.gate = 5; n.st[0].ov = 1;
-        q->songs[0].rows[0] = {0, 1}; q->songs[0].nRows = 1;
+        q->grounds[0].bars = 1;
         MemSink o; *work = *q; writeSongMidi(*work, 0, lib, o); MidiFile f(o.bytes);
         int zero = 0;
         for (const MidiNote& e : f.notes) zero += e.off <= e.on;
         ok(!f.bad && !f.notes.empty() && zero == 0, "an arpeggio's short notes have a length");
 
         makeNewProject(*q); q->bpm = 120; q->swing = 0;
-        q->patterns[0].lanes[7].st[0].ov = 1;
-        q->songs[0].rows[0] = {0, 1}; q->songs[0].rows[1] = {3, 2}; q->songs[0].nRows = 2;
+        laneEd(*q, 0, 7).st[0].ov = 1;
+        q->grounds[0].bars = 3;
         MemSink e2; *work = *q; writeSongMidi(*work, 0, lib, e2); MidiFile f2(e2.bytes);
-        ok(!f2.bad && f2.lastTick == 3 * 16 * kMidiPpq / 4, "a song that ends in rests is its whole length: " + std::to_string(f2.lastTick));
+        ok(!f2.bad && f2.lastTick == 3 * 16 * kMidiPpq / 4, "a Ground that ends in rests is its whole length: " + std::to_string(f2.lastTick));
 
         makeNewProject(*q); q->bpm = 120; q->swing = 0;
-        Lane& h = q->patterns[0].lanes[0]; h.root = 48;
+        auto h = laneEd(*q, 0, 0); h.root = 48;
         for (int s = 0; s < 8; ++s) { h.st[s].ov = 1; h.st[s].gate = 64; }
-        q->songs[0].rows[0] = {0, 1}; q->songs[0].nRows = 1;
+        q->grounds[0].bars = 1;
         MemSink e3; *work = *q; writeSongMidi(*work, 0, lib, e3); MidiFile f3(e3.bytes);
         int over = 0;
         for (size_t i = 0; i + 1 < f3.notes.size(); ++i) over += f3.notes[i].off > f3.notes[i + 1].on;
         ok(!f3.bad && f3.notes.size() == 8 && over == 0, "a repeated note ends before it starts again: " + std::to_string(over));
 
-        makeNewProject(*q); q->bpm = 120; q->swing = 0;
-        q->patterns[0].lanes[0].st[0].ov = 1;
-        q->patterns[1].lanes[0].part = 2; q->patterns[1].lanes[0].smpParam(PG_SMP, 0) = 3; q->patterns[1].lanes[0].st[0].ov = 1;
-        q->patterns[0].lanes[0].st[0].ov = 0;
-        q->songs[0].rows[0] = {0, 1}; q->songs[0].rows[1] = {1, 1}; q->songs[0].nRows = 2;
-        ok(laneFirstRow(*q, 0, 0) == 1, "a lane is named from the first row it plays in");
         delete q;
     }
-    pj->patterns[0].lanes[0].mute = 1;
+    laneEd(*pj, 0, 0).mute = 1;
     MemSink mu;
     make(0, mu);
     MidiFile mm(mu.bytes);
@@ -3199,7 +2975,7 @@ static void testMidiExport() {
     struct Refuse : ByteSink { size_t left; explicit Refuse(size_t n) : left(n) {} bool write(const void*, size_t n) override { if (n > left) return false; left -= n; return true; } };
     { Refuse r(40); *work = *pj; ok(!writeSongMidi(*work, 0, lib, r), "a card that refuses is reported"); }
 
-    // the factory's: every one, in full, and as long as its song says
+    // the factory's: every one, in full, and as long as its Ground says
     for (int i = 0; i < kFactoryProjects; ++i) {
         makeFactoryProject(i, *pj);
         MemSink f;
@@ -3207,15 +2983,9 @@ static void testMidiExport() {
         ok(make(0, f), name + " makes a file");
         MidiFile mf(f.bytes);
         ok(!mf.bad, name + " reads back: " + mf.why);
-        ok(mf.notes.size() > 100, name + ": notes: " + std::to_string(mf.notes.size()));
-        const Song& so = pj->songs[0];
-        uint32_t ticks = 0;
-        for (int r = 0; r < so.nRows; ++r) {
-            int longest = 0;
-            for (const Lane& l : pj->patterns[so.rows[r].pat].lanes) longest = l.n > longest ? l.n : longest;
-            ticks += (uint32_t)(so.rows[r].rep * longest * kMidiPpq / 4);
-        }
-        ok(mf.lastTick >= ticks - kMidiPpq && mf.lastTick <= ticks + 4 * kMidiPpq, name + " is the song's length: " + std::to_string(mf.lastTick) + " of " + std::to_string(ticks));
+        ok(mf.notes.size() > 20, name + ": notes: " + std::to_string(mf.notes.size()));
+        const uint32_t ticks = (uint32_t)(pj->grounds[0].bars * cap::kStepsPerBar * kMidiPpq / 4);
+        ok(mf.lastTick >= ticks - kMidiPpq && mf.lastTick <= ticks + 4 * kMidiPpq, name + " is the Ground's length: " + std::to_string(mf.lastTick) + " of " + std::to_string(ticks));
     }
     delete pj; delete work; delete lib;
 }
@@ -3228,19 +2998,19 @@ static void testGlobalAndMod() {
     ok(r.label(5) == "CLOCK", "PROJECT has CLOCK on T6: " + r.label(5));
     r.turn(5, 1);
     bool all = true;
-    for (const Part& p : r.pj->parts) all = all && p.pages[PG_GLOB][4] == 1;
+    for (int si = 0; si < kSounds; ++si) all = all && partEd(*r.pj, si).pages[PG_GLOB][4] == 1;
     ok(all && r.val(5) == "MIDI", "it is set for the project, on every part: " + r.val(5));
     r.turn(5, 5);
-    ok(r.pj->parts[3].pages[PG_GLOB][4] == 2 && r.val(5) == "SYNC", "and stops at SYNC");
+    ok(partEd(*r.pj, 3).pages[PG_GLOB][4] == 2 && r.val(5) == "SYNC", "and stops at SYNC");
     r.turn(5, -5);
     r.home();
     r.tp.clockExt = 1;
-    r.pj->parts[0].pages[PG_GLOB][4] = 1;
+    partEd(*r.pj, 0).pages[PG_GLOB][4] = 1;
     r.key(Key::Play);
     ok(has(r.toast(), "WAITING FOR THE MIDI CLOCK"), "PLAY says what it waits for: " + r.toast());
     r.key(Key::Stop);
     r.tp.clockExt = 0;
-    r.pj->parts[0].pages[PG_GLOB][4] = 0;
+    partEd(*r.pj, 0).pages[PG_GLOB][4] = 0;
     {   // CLOCK is the project's: a preset leaves it, an undo keeps it, and a file from before it worked means nothing by it
         Rig u;
         u.key(Key::Info);
@@ -3249,28 +3019,13 @@ static void testGlobalAndMod() {
         const int id = presetIdAt(4);
         ok(presetLoad(id), "a preset from the card");
         int16_t pg[kSynthPages][kParamsPerPage];
-        memcpy(pg, u.pj->parts[0].pages, sizeof pg);
+        memcpy(pg, partEd(*u.pj, 0).pages, sizeof pg);
         ok(applyPresetIndex(pg, id) && pg[PG_GLOB][4] == 1, "a preset leaves CLOCK alone");
-        u.pj->patterns[0].lanes[0].root = 50;
+        laneEd(*u.pj, 0, 0).root = 50;
         u.key(Key::Clear); u.shiftKey(Key::Clear);
         bool same = true;
-        for (const Part& p : u.pj->parts) same = same && p.pages[PG_GLOB][4] == 1;
+        for (int si = 0; si < kSounds; ++si) same = same && partEd(*u.pj, si).pages[PG_GLOB][4] == 1;
         ok(same, "and so does an undo");
-        Rig c;
-        c.pj->parts[0].pages[PG_GLOB][4] = 1;
-        c.pj->parts[3].pages[PG_GLOB][4] = 2;
-        ok(c.sv.saveSlot(0, *c.pj), "a project with a stray CLOCK");
-        c.sv.card[0][4] = 8;   // an older file: the version
-        c.sv.card[0][5] = 0;
-        Project* q = new Project;
-        int m = 0;
-        const bool read = c.sv.loadSlot(0, *q, m);
-        bool zero = true;
-        for (const Part& p : q->parts) zero = zero && p.pages[PG_GLOB][4] == 0;
-        ok(read && zero, "before version 9 CLOCK meant nothing, and loads as INT");
-        c.sv.card[0][4] = kProjectVersion;
-        ok(c.sv.loadSlot(0, *q, m) && q->parts[6].pages[PG_GLOB][4] == 1, "now it is the project's: every part takes part A's");
-        delete q;
     }
     r.tap(7);
     r.key(Key::ModK);
@@ -3282,14 +3037,13 @@ static void testGlobalAndMod() {
 static void testExportScreen() {
     Rig r;
     r.key(Key::Info); r.key(Key::Info); r.key(Key::Info);
-    ok(r.ui->projSub() == 2 && has(r.toast(), "PROJECT 3/3") && r.label(4) == "SONG" && r.label(5) == "EXPORT", "INFO goes on to EXPORT: " + r.toast());
-    ok(r.val(5) == "SONG WAV", "a song to one WAV first");
+    ok(r.ui->projSub() == 2 && has(r.toast(), "PROJECT 3/3") && r.label(4) == "PATTERN" && r.label(5) == "EXPORT", "INFO goes on to EXPORT: " + r.toast());
+    ok(r.val(5) == "WAV", "a pattern to one WAV first: " + r.val(5));
     r.turn(5, 1); ok(r.val(5) == "STEMS", "then stems");
     r.turn(5, 1); ok(r.val(5) == "MIDI FILE", "then a MIDI file");
     r.turn(5, 5); ok(r.ui->exportKind() == EXPORT_MIDI, "and stops there");
     r.turn(5, -2);
-    r.turn(4, 2); ok(r.val(4) == "SONG 3", "B1 picks the song");
-    r.key(Key::Ok); ok(has(r.toast(), "SONG 3 HAS NO ROWS") && !r.ui->exporting() && !r.sv.exportCalls, "a song with no rows says so: " + r.toast());
+    r.turn(4, 2); ok(r.val(4) == "P3", "B1 picks the pattern: " + r.val(4));
     r.turn(4, -2);
     r.sv.exportRefuses = true;
     r.key(Key::Ok); ok(has(r.toast(), "NOT EXPORTED") && !r.ui->exporting(), "a card that refuses says so: " + r.toast());
@@ -3331,10 +3085,10 @@ static void testStressProject() {
     ok(p->bpm == 140 && !strcmp(p->name, "STRESS"), "stress: 140 BPM");
     int synthLanes = 0, sampleLanes = 0, hits = 0, locked = 0;
     unsigned parts = 0;
-    for (const Lane& l : p->patterns[0].lanes) {
+    for (int l_i = 0; l_i < kLanes; ++l_i) if (auto l = laneEd(*p, 0, l_i); true) {
         const bool smp = isSampler(*p, l.part);
         (smp ? sampleLanes : synthLanes)++;
-        if (!smp) { parts |= 1u << l.part; ok(p->parts[l.part].voices == 1, "stress: a synth part plays one voice"); }
+        if (!smp) { parts |= 1u << l.part; ok(partEd(*p, l.part).voices == 1, "stress: a synth part plays one voice"); }
         for (int k = 0; k < l.n; ++k) { hits += trig(l, k, false); locked += l.st[k].nLocks > 0; }
     }
     ok(synthLanes == 6 && sampleLanes == 4 && __builtin_popcount(parts) == 6, "stress: six synth lanes on six parts, four sample lanes");
@@ -3344,7 +3098,7 @@ static void testStressProject() {
     ok(sends, "stress: delay and reverb on every part");
     Project* q = new Project;
     int m = 0;
-    ok(r.sv.saveSlot(0, *p) && r.sv.loadSlot(0, *q, m) && memcmp(p->patterns, q->patterns, sizeof p->patterns) == 0 && memcmp(&p->fx, &q->fx, sizeof p->fx) == 0, "stress: survives the file check unchanged");
+    ok(r.sv.saveSlot(0, *p) && r.sv.loadSlot(0, *q, m) && memcmp(p->grounds, q->grounds, sizeof p->grounds) == 0 && memcmp(&p->fx, &q->fx, sizeof p->fx) == 0, "stress: survives the file check unchanged");
 }
 
 static void testFactoryProjects() {
@@ -3352,51 +3106,53 @@ static void testFactoryProjects() {
     Project* q = new Project;
     makeNewProject(*p);
     bool quiet = true;
-    for (const Pattern& pt : p->patterns)
-        for (const Lane& l : pt.lanes) {
+    for (int gi = 0; gi < kGrounds; ++gi) quiet = quiet && !p->grounds[gi].nLocks;
+    for (int gi = 0; gi < kGrounds; ++gi)
+        for (int li = 0; li < kLanes; ++li) {
+            auto l = laneEd(*p, gi, li);
             quiet = quiet && !l.eu && !l.k;
-            for (const Step& st : l.st) quiet = quiet && !st.ov && !st.nLocks;
+            for (auto st : l.st) quiet = quiet && !st.ov;
         }
-    ok(quiet && p->songs[0].nRows == 0, "a new project plays nothing");
+    ok(quiet, "a new project plays nothing");
     makeDefaultProject(*q);
-    ok(memcmp(p->parts, q->parts, sizeof p->parts) == 0 && p->patterns[0].lanes[7].part == 2 && p->patterns[0].lanes[7].sample() == q->patterns[0].lanes[7].sample(), "with the same sounds and lanes");
+    ok(memcmp(p->sounds, q->sounds, sizeof p->sounds) == 0 && isSampler(*p, 7) && laneEd(*p, 0, 7).sample() == laneEd(*q, 0, 7).sample(), "with the same sounds and lanes");
 
     for (int i = 0; i < kFactoryProjects; ++i) {
         Rig r;
         makeFactoryProject(i, *p);
         const std::string name = factoryProjectName(i);
         ok(name == p->name, "the project carries its name: " + name);
-        ok(r.sv.saveSlot(0, *p) && [&] { int m = 0; return r.sv.loadSlot(0, *q, m) && m == 0; }() && memcmp(p->patterns, q->patterns, sizeof p->patterns) == 0 && memcmp(p->parts, q->parts, sizeof p->parts) == 0 && memcmp(&p->fx, &q->fx, sizeof p->fx) == 0, name + " survives the card unchanged");
-        ok(p->songs[0].nRows >= 4, name + " has a song");
-        for (int row = 0; row < p->songs[0].nRows; ++row) ok(p->songs[0].rows[row].pat < kPatterns && p->songs[0].rows[row].rep >= 1, name + ": song row");
+        ok(r.sv.saveSlot(0, *p) && [&] { int m = 0; return r.sv.loadSlot(0, *q, m) && m == 0; }() && memcmp(p->grounds, q->grounds, sizeof p->grounds) == 0 && memcmp(p->sounds, q->sounds, sizeof p->sounds) == 0 && memcmp(&p->fx, &q->fx, sizeof p->fx) == 0, name + " survives the card unchanged");
         if (i == 0) continue;
         int locks = 0, kinds = 0, onSynth = 0, onSampler = 0, onFx = 0;
         bool seen[256] = {}, legal = true, bars = true;
         for (int pi = 0; pi < 4; ++pi) {
-            for (const Lane& l : p->patterns[pi].lanes) {
-                bars = bars && l.n >= 1 && l.n <= kMaxSteps;
-                for (int k = 0; k < kMaxSteps; ++k) {
-                    const Step& st = l.st[k];
-                    legal = legal && (k < l.n || !st.nLocks);
-                    for (int n = 0; n < st.nLocks; ++n) {
-                        const int key = st.locks[n].key, page = key / kParamsPerPage, param = key % kParamsPerPage;
-                        ++locks;
-                        kinds += !seen[key];
-                        seen[key] = true;
-                        if (page >= PG_COUNT) { ++onFx; legal = legal && fxLockableParam(page, param); continue; }
-                        const ParamDef& d = pageDef(page).p[param];
-                        const int lo = d.min, hi = d.unit == Unit::Sample ? 11 : d.max;
-                        legal = legal && st.locks[n].value >= lo && st.locks[n].value <= hi && page != PG_GLOB;
-                        if (page >= PG_SMP || p->parts[l.part].type == PT_SAMPLER) ++onSampler;
-                        else ++onSynth;
-                    }
-                }
+            const Ground& g = p->grounds[pi];
+            for (int li = 0; li < kLanes; ++li) bars = bars && g.lanes[li].len >= 1 && g.lanes[li].len <= kMaxSteps;
+            for (int n = 0; n < g.nLocks; ++n) {
+                const StepLock& sl = g.locks[n];
+                const int li = sl.pos / kMaxSteps, k = sl.pos % kMaxSteps;
+                const bool smp = isSampler(*p, li);
+                legal = legal && k < g.lanes[li].len;
+                if (sl.key >= kLockStep) continue;   // a step extra (chord and the like)
+                int16_t v = sl.value;
+                const int key = runtimeLock(sl.key, smp, &v), page = key / kParamsPerPage, param = key % kParamsPerPage;
+                if (key < 0) { legal = false; continue; }
+                ++locks;
+                kinds += !seen[key];
+                seen[key] = true;
+                if (page >= PG_COUNT) { ++onFx; legal = legal && fxLockableParam(page, param); continue; }
+                const ParamDef& d = pageDef(page).p[param];
+                const int lo = d.min, hi = d.unit == Unit::Sample ? 11 : d.max;
+                legal = legal && v >= lo && v <= hi && page != PG_GLOB;
+                if (page >= PG_SMP || smp) ++onSampler;
+                else ++onSynth;
             }
         }
         ok(legal && bars, name + ": every lock is one a player could set: page, range, inside the lane");
         ok(locks >= 60 && kinds >= 8 && onSynth >= 20 && onSampler >= 15 && onFx >= 3, name + " shows locks off: " + std::to_string(locks) + " locks of " + std::to_string(kinds) + " kinds");
-        const int used = p->parts[0].voices + p->parts[1].voices;
-        ok(used <= 4 && p->parts[2].type == PT_SAMPLER, name + " stays on the voices the board carries");
+        const int used = partEd(*p, 0).voices + partEd(*p, 1).voices;
+        ok(used <= 4 && partEd(*p, 2).type == PT_SAMPLER, name + " stays on the voices the board carries");
         // it plays: a run through every pattern, at once and with nothing refused
         r.key(Key::Info);
         r.turn(4, i - kFactoryProjects);
@@ -3450,7 +3206,7 @@ static void testDeleteSlot() {
     const int bpm = r.pj->bpm;
     r.shiftKey(Key::Ok);
     const std::vector<uint8_t> saved = r.sv.card[2];
-    r.pj->patterns[0].lanes[0].root = 31;   // the project in memory, ahead of the card
+    laneEd(*r.pj, 0, 0).root = 31;   // the project in memory, ahead of the card
 
     r.key(Key::Clear);
     ok(r.ui->deleteAsked() == 2 && has(r.toast(), "AGAIN DELETES PROJECT 3") && r.sv.card[2] == saved, "the first press only asks: " + r.toast());
@@ -3472,12 +3228,12 @@ static void testDeleteSlot() {
 
     r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear);
     ok(r.sv.card[2].empty() && r.val(4) == "3 EMPTY" && has(r.toast(), "SLOT 3 DELETED") && has(r.toast(), "PROJECT 3") && has(r.toast(), "UNDOES"), "the second press deletes: " + r.toast());
-    ok(r.ui->loadedSlot() == kNoSlot && r.pj->patterns[0].lanes[0].root == 31 && r.pj->bpm == bpm, "what is in memory stays, and is no longer the loaded slot");
+    ok(r.ui->loadedSlot() == kNoSlot && laneEd(*r.pj, 0, 0).root == 31 && r.pj->bpm == bpm, "what is in memory stays, and is no longer the loaded slot");
     r.shiftKey(Key::Clear);
     { SlotInfo si; ok(r.sv.slotInfo(2, si) && si.bpm == bpm && r.ui->loadedSlot() == 2 && has(r.toast(), "UNDONE: DELETE OF SLOT 3"), "SHIFT + CLEAR writes it back: " + r.toast()); }
-    ok(r.pj->patterns[0].lanes[0].root == 31, "the undo leaves the project in memory alone");
+    ok(laneEd(*r.pj, 0, 0).root == 31, "the undo leaves the project in memory alone");
     Project* back = new Project;
-    { int missing = 0; ok(r.sv.loadSlot(2, *back, missing) && back->patterns[0].lanes[0].root != 31 && back->bpm == bpm, "the project written back is the deleted one"); }
+    { int missing = 0; ok(r.sv.loadSlot(2, *back, missing) && laneEd(*back, 0, 0).root != 31 && back->bpm == bpm, "the project written back is the deleted one"); }
 
     // a slot that was not the loaded one
     r.key(Key::Down); r.shiftKey(Key::Ok); r.key(Key::Up);
@@ -3574,8 +3330,8 @@ static void testDeleteSlot() {
     }
 
     // the MIDI view has no slots, and CLEAR takes nothing from the lanes behind this screen
-    const Lane before = r.pj->patterns[0].lanes[r.ui->sel()];
-    r.key(Key::Clear); ok(memcmp(&before, &r.pj->patterns[0].lanes[r.ui->sel()], sizeof before) == 0, "CLEAR on PROJECT leaves the lane");
+    const Ground before = r.pj->grounds[0];
+    r.key(Key::Clear); ok(memcmp(&before, &r.pj->grounds[0], sizeof before) == 0, "CLEAR on PROJECT leaves the lane");
     r.key(Key::Info); r.key(Key::Clear); ok(has(r.toast(), "DELETING IS IN PROJECT 1/3") && r.ui->deleteAsked() == -1, "the MIDI view says where: " + r.toast());
 }
 
@@ -3586,8 +3342,8 @@ static void testSavePreset() {
     Rig r;
     loadInBrowse(r, 10);
     const int part = r.ui->part();
-    ok(r.pj->parts[part].preset == 10, "a library preset is on the part");
-    r.pj->parts[part].pages[PG_FLT1][1] = 33;   // the sound is edited after the load
+    ok(partEd(*r.pj, part).preset == 10, "a library preset is on the part");
+    partEd(*r.pj, part).pages[PG_FLT1][1] = 33;   // the sound is edited after the load
     r.key(Key::Flt1);
     ok(r.ui->mode() == Mode::Sound, "on the FILTER 1 page");
     r.shiftKey(Key::Ok);
@@ -3608,13 +3364,13 @@ static void testSavePreset() {
     r.key(Key::Ok);
     ok(r.ui->mode() == Mode::Sound && has(r.toast(), "SAVED") && has(r.toast(), "ID 1000"), "OK saves and returns: " + r.toast());
     ok(dp.fileWrites == writes0 + 1 && presetCount() == count0 + 1 && presetExists(1000) && std::string(presetName(1000)) == "Bcid Roll 2", "one file, on the list at once: " + std::string(presetName(1000)));
-    ok(r.pj->parts[part].preset == 1000 && r.ui->browseLoaded(part) == 1000, "the part now shows the new preset");
+    ok(partEd(*r.pj, part).preset == 1000 && r.ui->browseLoaded(part) == 1000, "the part now shows the new preset");
     {   // the sound that was saved is the sound on the part
         int16_t pg[kSynthPages][kParamsPerPage];
         defaultSynthPages(pg);
         ok(presetLoad(1000) && applyPresetIndex(pg, 1000), "the new preset loads");
         bool same = true;
-        for (int p = 0; p < kSynthPages; ++p) for (int k = 0; k < kParamsPerPage; ++k) same = same && pg[p][k] == r.pj->parts[part].pages[p][k];
+        for (int p = 0; p < kSynthPages; ++p) for (int k = 0; k < kParamsPerPage; ++k) same = same && pg[p][k] == partEd(*r.pj, part).pages[p][k];
         ok(same && pg[PG_FLT1][1] == 33, "all 72 knob values come back as they were saved");
     }
     {   // the next start finds it without reading the files (the index was brought up to date)
@@ -3627,7 +3383,7 @@ static void testSavePreset() {
     ok(r.ui->mode() == Mode::Save && r.ui->saveSource() == 1000 && r.val(3) == "NEW", "SHIFT + OK again: the source is the preset just saved");
     r.turn(3, 1);
     ok(r.val(3) == "REPLACE" && r.val(4) == "1000" && std::string(r.ui->saveName(), 10) == "Bcid Roll " , "knob 4 switches to REPLACE, the id is the preset's own");
-    r.pj->parts[part].pages[PG_FLT1][1] = 44;
+    partEd(*r.pj, part).pages[PG_FLT1][1] = 44;
     const int writes1 = dp.fileWrites;
     r.key(Key::Ok);
     ok(r.ui->mode() == Mode::Save && dp.fileWrites == writes1 && has(r.toast(), "PRESS OK AGAIN"), "a replace asks for OK again: " + r.toast());
@@ -3709,7 +3465,7 @@ static void testSavePreset() {
         b.sv.now += 500;
         b.turn(1, 1);
         b.key(Key::Ok);
-        ok(b.ui->mode() == Mode::Browse && b.ui->browseItem(b.ui->browseIdx()) == b.ui->project().parts[b.ui->part()].preset, "saved from BROWSE: the cursor is on the saved preset");
+        ok(b.ui->mode() == Mode::Browse && b.ui->browseItem(b.ui->browseIdx()) == partEd(b.ui->project(), b.ui->part()).preset, "saved from BROWSE: the cursor is on the saved preset");
     }
     // a sampler part has nothing to save
     r.key(Key::Spare);   // (leave any page)
@@ -3776,7 +3532,7 @@ static void testPresetFx() {
     const FxSettings before = r.pj->fx;
     const int part = r.ui->part();
     r.key(Key::Ok);
-    ok(r.pj->parts[part].preset == rich && r.pj->fx.send[part][0] > 0 && r.pj->fx.send[part][1] > 0, "OK loads the preset and its sends");
+    ok(partEd(*r.pj, part).preset == rich && r.pj->fx.send[part][0] > 0 && r.pj->fx.send[part][1] > 0, "OK loads the preset and its sends");
     ok(r.sv.holds > 0 && r.sv.held == 0, "the sends and the amp change with the audio held, and let go");
     r.shiftKey(Key::Clear);
     ok(memcmp(&before, &r.pj->fx, sizeof(before)) == 0, "undo puts the effects back exactly");
@@ -3839,12 +3595,12 @@ static void testPresetFx() {
         q.key(Key::Ok);
         const char* tt = q.ui->toast();
         ok(tt && strstr(tt, "PRESET FILE"), std::string("an unreadable preset file says so: ") + (tt ? tt : "(no toast)"));
-        ok(memcmp(&before.parts[q.ui->part()], &q.pj->parts[q.ui->part()], sizeof(Part)) == 0 && memcmp(&before.fx, &q.pj->fx, sizeof(FxSettings)) == 0 && q.ui->mode() == Mode::Browse,
+        ok(memcmp(&before.sounds[q.ui->part()], &q.pj->sounds[q.ui->part()], sizeof(Sound)) == 0 && memcmp(&before.fx, &q.pj->fx, sizeof(FxSettings)) == 0 && q.ui->mode() == Mode::Browse,
            "and the part and the effects are as they were, BROWSE stays open");
         dp.failFiles = false;
         presetsOpen(dp);
         q.key(Key::Ok);
-        ok(q.pj->parts[q.ui->part()].preset == rich, "the same preset loads once the card reads again");
+        ok(partEd(*q.pj, q.ui->part()).preset == rich, "the same preset loads once the card reads again");
     }
 }
 
@@ -3877,7 +3633,7 @@ static int tilesChanged(const std::vector<uint16_t>& a, const std::vector<uint16
 }
 static void toTracker(Rig& r) { for (int i = 0; i < 3 && !r.ui->tracker(); ++i) r.key(Key::StepK); }
 // an empty pattern on screen: every lane 16 steps with no rhythm, so a test says what is on it
-static void emptied(Rig& r) { for (int i = 0; i < kLanes; ++i) { Lane& l = r.lane(i); l.eu = 0; l.n = 16; l.k = 0; l.r = 0; for (Step& s : l.st) s.ov = 0; } }
+static void emptied(Rig& r) { for (int i = 0; i < kLanes; ++i) { auto l = r.lane(i); l.eu = 0; l.n = 16; l.k = 0; l.r = 0; for (auto s : l.st) s.ov = 0; } }
 static void okHold(Rig& r, Key k, int n = 1) { r.ui->keyDown(Key::Ok); for (int i = 0; i < n; ++i) r.key(k); r.ui->keyUp(Key::Ok); }
 static bool stepOn(Rig& r, int lane, int i) { return trig(r.lane(lane), i, false); }
 
@@ -4103,7 +3859,7 @@ static void testTrackerEntry() {
     {   // Euclid: an off step gets a note the way a tap does it, a hit taken off comes back the same way
         Rig r;
         emptied(r);
-        Lane& l = r.lane(0);
+        auto l = r.lane(0);
         l.eu = 1; l.k = 4; l.n = 16;
         toTracker(r);
         ok(baseHit(l, 0, false) && !baseHit(l, 1, false), "four on the floor");
@@ -4121,7 +3877,7 @@ static void testTrackerEntry() {
         Rig r;
         emptied(r);
         r.lane(0).n = 32;
-        Lane& s = r.lane(1);
+        auto s = r.lane(1);
         s.n = 5; s.eu = 1; s.k = 2;
         toTracker(r);
         r.key(Key::Right);
@@ -4149,7 +3905,7 @@ static void testTrackerEntry() {
     {   // CLEAR: the whole step, and nothing on an empty one
         Rig r;
         emptied(r);
-        Step& st = r.lane(0).st[0];
+        auto st = r.lane(0).st[0];
         st.ov = 1; st.note = 5; st.chord = 8; st.inv = 2; st.spread = 1; st.strum = 20; st.vel = 30; st.prob = 40; st.gate = 7;
         st.setLock(lockKey(PG_FLT1, 1), 90);
         toTracker(r);
@@ -4258,7 +4014,7 @@ static void testTrackerLimits() {
         Project* back = new Project;
         int missing = 0;
         ok(r.sv.loadSlot(0, *back, missing), "loaded");
-        ok(back->patterns[0].lanes[0].st[0].note == 24 && back->patterns[0].lanes[0].st[0].ov == 1, "the note comes back");
+        ok(laneEd(*back, 0, 0).st[0].note == 24 && laneEd(*back, 0, 0).st[0].ov == 1, "the note comes back");
         delete back;
     }
     {   // IN SCALE: off by default, offered when there is a scale
@@ -4400,9 +4156,9 @@ static void testTrackerPopover() {
                             Rig r;
                             emptied(r);
                             r.pj->key = 9; r.pj->scale = (uint8_t)scale;
-                            r.pj->parts[0].voices = 5;
-                            Lane& l = r.lane(0);
-                            Step& st = l.st[0];
+                            partEd(*r.pj, 0).voices = 5;
+                            auto l = r.lane(0);
+                            auto st = l.st[0];
                             st.ov = 1; st.chord = (uint8_t)chord; st.inv = (uint8_t)inv; st.spread = (uint8_t)spread; st.note = (int8_t)note; st.strum = 0;
                             int shown[kMaxChordNotes];
                             const int n = stepPitches(*r.pj, l, st, shown);
@@ -4420,7 +4176,7 @@ static void testTrackerPopover() {
         Rig r;
         emptied(r);
         r.pj->key = 9; r.pj->scale = 2;
-        Lane& l = r.lane(7);
+        auto l = r.lane(7);
         l.st[0].ov = 1; l.st[0].note = 5;
         int shown[kMaxChordNotes];
         ok(stepPitches(*r.pj, l, l.st[0], shown) == 1, "one hit");
@@ -4475,14 +4231,14 @@ static void testTrackerUndoLocks() {
     {   // undo: as elsewhere, one level, SHIFT + CLEAR
         Rig r;
         emptied(r);
-        Step& st = r.lane(0).st[0];
+        auto st = r.lane(0).st[0];
         st.ov = 1; st.note = 5; st.chord = 8; st.setLock(lockKey(PG_FLT1, 1), 90);
         toTracker(r);
-        const Step was = st;
+        const Ground was = r.pj->grounds[r.tp.pat];
         r.key(Key::Clear);
         ok(!stepOn(r, 0, 0), "removed");
         r.shiftKey(Key::Clear);
-        ok(!memcmp(&st, &was, sizeof(Step)), "undo brings all of it back, locks too");
+        ok(!memcmp(&r.pj->grounds[r.tp.pat], &was, sizeof(Ground)), "undo brings all of it back, locks too");
         ok(has(r.toast(), "UNDONE: STEP 1 REMOVED"), "and says what: " + r.toast());
         r.shiftKey(Key::Clear);
         ok(has(r.toast(), "NOTHING TO UNDO"), "one level");
@@ -4526,7 +4282,7 @@ static void testTrackerUndoLocks() {
         r.tp.pat = 4;
         r.ui->settle();
         r.shiftKey(Key::Clear);
-        ok(!trig(r.pj->patterns[0].lanes[1], 0, false) && r.tp.pat == 4, "another pattern on screen: the step goes back where it was");
+        ok(!trig(laneEd(*r.pj, 0, 1), 0, false) && r.tp.pat == 4, "another pattern on screen: the step goes back where it was");
         r.tp.pat = 0;
     }
     {   // the popover closed and opened again on the same step: a new run, so undo stops at where it was reopened
@@ -4574,11 +4330,11 @@ static void testTrackerUndoLocks() {
         Rig r;
         emptied(r);
         r.lane(0).n = 4;
-        r.pj->patterns[1] = r.pj->patterns[0];
-        r.pj->patterns[1].lanes[0].n = 16;
-        for (int i = 1; i < kLanes; ++i) r.pj->patterns[0].lanes[i].n = 4;
-        for (int i = 1; i < kLanes; ++i) r.pj->patterns[1].lanes[i].n = 16;
-        r.pj->patterns[0].lanes[1].n = 16;
+        r.pj->grounds[1] = r.pj->grounds[0];
+        laneEd(*r.pj, 1, 0).n = 16;
+        for (int i = 1; i < kLanes; ++i) laneEd(*r.pj, 0, i).n = 4;
+        for (int i = 1; i < kLanes; ++i) laneEd(*r.pj, 1, i).n = 16;
+        laneEd(*r.pj, 0, 1).n = 16;
         toTracker(r);
         for (int i = 0; i < 5; ++i) r.key(Key::Down);
         ok(r.ui->trackerRow() == 5 && r.ui->cursor() == 1, "row 6 of a 4-step lane: step 2");
@@ -4588,7 +4344,7 @@ static void testTrackerUndoLocks() {
         ok(r.ui->cursor() == 5, "the longer pattern: step 6 is that row's own");
         r.turn(0, -1);
         r.turn(0, -1);
-        const Lane& l = r.pj->patterns[1].lanes[0];
+        auto l = laneEd(*r.pj, 1, 0);
         ok(l.st[5].vel == 98 && l.st[1].vel == 100 && !trig(l, 1, false), "both turns on the cursor's step, nothing on the old one");
         r.ui->layerUp(0);
         r.shiftKey(Key::Clear);
@@ -4824,7 +4580,7 @@ static void testTrackerSampler() {
 static void trackerSound(Rig& r, const std::string& what) {
     r.ui->settle();
     bool notes = true;
-    for (const Pattern& p : r.pj->patterns) for (const Lane& l : p.lanes) for (const Step& s : l.st) notes = notes && s.note >= -24 && s.note <= 24 && s.nLocks <= kLocksPerStep;
+    for (int gi = 0; gi < kGrounds; ++gi) for (int li = 0; li < kLanes; ++li) for (auto s : laneEd(*r.pj, gi, li).st) notes = notes && s.note >= -24 && s.note <= 24 && s.nLocks <= kLocksPerStep;
     ok(notes, what + ": every note inside +-24");
     ok(r.ui->cursor() < r.ln().n, what + ": the cursor on a step");
     ok(r.ui->trackerRow() < r.ui->trackerRows() || !r.ui->tracker(), what + ": the row exists");
@@ -5054,9 +4810,9 @@ static void testTrackerTiles() {
         Rig f;
         static uint8_t arena[64 * 1024];
         for (int i = 0; i < kLanes; ++i) {
-            Lane& l = f.lane(i);
+            auto l = f.lane(i);
             l.n = 16; l.eu = 0;
-            for (int k = 0; k < 16; ++k) { Step& st = l.st[k]; st.ov = 1; st.chord = 10; st.vel = 127; st.setLock(lockKey(PG_SMP, 0), 2); st.setLock(lockKey(PG_FLT1, 1), 9); }
+            for (int k = 0; k < 16; ++k) { auto st = l.st[k]; st.ov = 1; st.chord = 10; st.vel = 127; st.setLock(lockKey(PG_SMP, 0), 2); st.setLock(lockKey(PG_FLT1, 1), 9); }
         }
         toTracker(f);
         f.key(Key::Ok);

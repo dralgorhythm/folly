@@ -92,6 +92,18 @@
           <button data-f="half" class="on">Half rate <kbd>X</kbd></button>
         </div>
         <p class="muted small">Half rate is how the firmware runs them now (about 15 points less CPU on the board, a little darker above 4 kHz); full rate is the old sound.</p>
+        <div class="seg" id="delaySeg">
+          <button data-m="0" class="on">Digital</button>
+          <button data-m="1">Ping-pong</button>
+          <button data-m="2">Tape</button>
+        </div>
+        <p class="muted small">The delay's model. One runs at a time, at full rate whatever the setting above; changing it cuts the old echoes.</p>
+        <div class="seg" id="reverbSeg">
+          <button data-m="0" class="on">Hall</button>
+          <button data-m="1">Plate</button>
+          <button data-m="2">Room</button>
+        </div>
+        <p class="muted small">The reverb's model. Hall follows the rate setting above; Plate and Room always run at full rate.</p>
       </div>
 
     </div>

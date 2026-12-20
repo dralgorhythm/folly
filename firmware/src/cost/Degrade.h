@@ -18,8 +18,8 @@ enum class Action : uint8_t { StealVoice, WidthOff, UnisonOff, DriveOff, XmodOff
                               AmpToClean, AmpOff, DelayOff, ReverbOff, ChorusOff, CompOff, Count };
 static_assert(static_cast<int>(Action::Count) <= 16, "an action mask is 16 bits");
 
-constexpr int kMaxRows = 8;     // the ladder's rows: one per sound (app::kSounds) and one for the shared effects
-constexpr int kMaxSteps = 96;
+constexpr int kMaxRows = 11;    // the ladder's rows: one per sound (app::kSounds, ten lanes) and one for the shared effects
+constexpr int kMaxSteps = 176;  // ten sounds at most 8 voices and the rest of the shed order each, and the effects' (a full ladder stops here)
 
 struct PartDesc {
     VoiceDesc voice;

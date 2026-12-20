@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "app/Fmt.h"
+#include "core/Capacity.h"
 
 // The effects' knobs (docs/FX_ANALYSIS.md): DELAY, REVERB and CHORUS are shared effects with a send level per part; AMP is an insert per
 // part; COMP is on the master bus. Every parameter is a number 0..127 (a list: its index) that this file turns into real units, the same
@@ -13,7 +14,7 @@ namespace app {
 constexpr int kFxParams = 8;
 constexpr int kSends = 4;        // DELAY, REVERB, CHORUS, and one kept for later (always 0)
 constexpr int kSendsUsed = 3;
-constexpr int kFxParts = 7;      // = kSounds (checked in Model.h)
+constexpr int kFxParts = cap::kSounds;   // a row per sound
 
 enum FxView : uint8_t { FX_DELAY, FX_REVERB, FX_CHORUS, FX_COMP, FX_AMP, FX_SENDS, FX_VIEWS };
 

@@ -27,7 +27,10 @@
 #include "fx/FxSection.h"
 #include "midi/MidiOutRing.h"
 
+#include "LaneEd.h"
+
 using namespace app;
+using namespace laneed;
 using audio::SampleHit;
 using audio::makeHit;
 
@@ -45,8 +48,8 @@ static double rms(const std::vector<float>& x, size_t a, size_t b) {
 }
 
 static void testHits(const SampleLib& lib) {
-    Lane ln;
-    makeLane(ln, 2, 60, 16, 4, 0, 127);
+    legacy::Lane ln;
+    legacy::makeLane(ln, 2, 60, 16, 4, 0, 127);
     ln.smpParam(PG_SMP, 0) = 0;
     SampleHit h;
     const double dur = lib.items[0].length;
@@ -85,8 +88,8 @@ static void testHits(const SampleLib& lib) {
 // The shared sampler voice pool (audio::SamplerPool, S03 #130): a sampler sharing it sounds bit for bit as one with voices of its own, it never
 // hands out more than it has, a hit with none free takes the quietest fading voice (across the samplers) before a sounding one, and voices come back.
 static void testSamplerPool(const SampleLib& lib) {
-    Lane ln;
-    makeLane(ln, 2, 60, 16, 4, 0, 127);
+    legacy::Lane ln;
+    legacy::makeLane(ln, 2, 60, 16, 4, 0, 127);
     SampleHit h;
     makeHit(ln.smp, nullptr, 0, 0, 120, 1.0f, lib, 44100.0, h);   // a one-shot kick, about a second
     audio::Sampler alone, a, b;
@@ -155,8 +158,8 @@ static void testSamplerPool(const SampleLib& lib) {
 }
 
 static void testSampler(const SampleLib& lib) {
-    Lane ln;
-    makeLane(ln, 2, 60, 16, 4, 0, 127);
+    legacy::Lane ln;
+    legacy::makeLane(ln, 2, 60, 16, 4, 0, 127);
     SampleHit h;
     makeHit(ln.smp, nullptr, 0, 0, 120, 1.0f, lib, 44100.0, h);   // Kick 808, one-shot
     audio::Sampler s;
@@ -214,23 +217,23 @@ static void testPatch() {
     Project* pj = new Project;
     makeDefaultProject(*pj);
     audio::Patch p;
-    makePatch(pj->parts[0], nullptr, 0, 0, p);
-    ok(memcmp(p.p, pj->parts[0].pages, sizeof(p.p)) == 0, "no locks, no degrade: the part's own pages");
+    makePatch(pj->sounds[0], nullptr, 0, 0, p);
+    ok(memcmp(p.p, partEd(*pj, 0).pages, sizeof(p.p)) == 0, "no locks, no degrade: the part's own pages");
     Lock l{lockKey(PG_FLT1, 1), 0, 33};
-    makePatch(pj->parts[0], &l, 1, 0, p);
+    makePatch(pj->sounds[0], &l, 1, 0, p);
     ok(p.p[PG_FLT1][1] == 33, "a lock overrides one value");
     Lock g{lockKey(PG_GLOB, 0), 0, 1};
-    makePatch(pj->parts[0], &g, 1, 0, p);
-    ok(p.p[PG_GLOB][0] == pj->parts[0].pages[PG_GLOB][0], "GLOBAL is never locked");
-    pj->parts[0].pages[PG_FLT1][0] = 7; pj->parts[0].pages[PG_FLT2][0] = 1; pj->parts[0].pages[PG_FLT2][5] = 1;
+    makePatch(pj->sounds[0], &g, 1, 0, p);
+    ok(p.p[PG_GLOB][0] == partEd(*pj, 0).pages[PG_GLOB][0], "GLOBAL is never locked");
+    partEd(*pj, 0).pages[PG_FLT1][0] = 7; partEd(*pj, 0).pages[PG_FLT2][0] = 1; partEd(*pj, 0).pages[PG_FLT2][5] = 1;
     Lock heavy{lockKey(PG_FLT2, 0), 0, 5};
-    makePatch(pj->parts[0], &heavy, 1, 0, p);
+    makePatch(pj->sounds[0], &heavy, 1, 0, p);
     ok(!(cost::isHeavy((cost::Filter)p.f1) && cost::isHeavy((cost::Filter)p.f2)), "a lock never makes a second heavy filter");
-    pj->parts[0].pages[PG_FLT1][3] = 50; pj->parts[0].pages[PG_SUB][4] = 3;
-    makePatch(pj->parts[0], nullptr, 0, (1u << (int)cost::Action::HeavyToLight) | (1u << (int)cost::Action::UnisonOff), p);
+    partEd(*pj, 0).pages[PG_FLT1][3] = 50; partEd(*pj, 0).pages[PG_SUB][4] = 3;
+    makePatch(pj->sounds[0], nullptr, 0, (1u << (int)cost::Action::HeavyToLight) | (1u << (int)cost::Action::UnisonOff), p);
 #if DBOY_COST_LEAN
     ok(p.p[PG_FLT1][3] == 50 && p.p[PG_SUB][4] == 1, "degrade: no model is heavy on the lean voice, so the drive stays; unison off");
-    makePatch(pj->parts[0], nullptr, 0, 1u << (int)cost::Action::CompandOff, p);
+    makePatch(pj->sounds[0], nullptr, 0, 1u << (int)cost::Action::CompandOff, p);
     ok(p.p[PG_GRIT][1] == 0 && p.p[PG_GRIT][7] == 0, "degrade: the converter's bypass takes all of it out, the cost it saves");
 #else
     ok(!cost::isHeavy((cost::Filter)p.f1) && p.p[PG_FLT1][3] == 0 && p.p[PG_SUB][4] == 1, "degrade: heavy to light (and its drive), unison off");
@@ -246,28 +249,48 @@ static void testResolver() {
     audio::Resolver res;
     res.bind(*pj);
     ok(res.recompose() == 0, "bound: eff is base, nothing moved");
-    pj->parts[2].pages[PG_FLT1][1] = 17;
-    pj->parts[5].level = 3;
-    ok(res.eff(2).pages[PG_FLT1][1] != 17, "eff waits for the block");
+    partEd(*pj, 2).pages[PG_FLT1][1] = 17;
+    pj->sounds[5].voices = 3;   // a head word (COLOUR and the listen points are not watched yet: Resolver::kWatched)
+    ok(audio::sounds::pagesOf(res.eff(2))[PG_FLT1][1] != 17, "eff waits for the block");
+    const uint32_t g2 = res.generation(2), g0 = res.generation(0);
     const uint32_t moved = res.recompose();
-    ok(moved == ((1u << 2) | (1u << 5)), "the two parts that moved, and no other");
-    ok(memcmp(&res.eff(2), &pj->parts[2], sizeof(Part)) == 0 && memcmp(&res.eff(5), &pj->parts[5], sizeof(Part)) == 0, "eff is base again");
-    const int w = (int)((offsetof(Part, pages) + (PG_FLT1 * kParamsPerPage + 1) * sizeof(int16_t)) / 4);
-    ok(res.dirty(2) == (1ull << w) && res.dirty(5) == 1ull && res.dirty(0) == 0, "dirty bits: the one word each that moved");
+    ok(moved == ((1u << 2) | (1u << 5)), "the two sounds that moved, and no other");
+    ok(res.generation(2) == g2 + 1 && res.generation(0) == g0, "a generation moves with its sound's eff, and only then");
+    ok(memcmp(&res.eff(2), &pj->sounds[2], 4 * audio::Resolver::kWatched) == 0 && memcmp(&res.eff(5), &pj->sounds[5], 4 * audio::Resolver::kWatched) == 0, "eff is base again");
+    const int w = (int)((offsetof(Sound, params) + (PG_FLT1 * kParamsPerPage + 1) * sizeof(int16_t)) / 4);
+    const int wv = (int)(offsetof(Sound, voices) / 4);
+    ok(res.dirty(2) == (1ull << w) && res.dirty(5) == (1ull << wv) && res.dirty(0) == 0, "dirty bits: the one word each that moved");
     ok(res.recompose() == 0 && res.dirty(2) == 0, "and the next block, none");
     // a note's locks: the same patch as makePatch over the part's pages
     const Lock locks[3] = {{lockKey(PG_FLT1, 1), 0, 90}, {lockKey(PG_GLOB, 0), 0, 1}, {lockKey(PG_AMP, 3), 0, 40}};
-    Part locked;
+    Sound locked;
     res.resolve(2, locks, 3, locked);
     audio::Patch a, b;
     makePatch(locked, nullptr, 0, 0, a);
-    makePatch(pj->parts[2], locks, 3, 0, b);
+    makePatch(pj->sounds[2], locks, 3, 0, b);
     ok(memcmp(&a, &b, sizeof(a)) == 0, "a note's locks resolve to makePatch's patch, GLOBAL left out");
     // ids
     ok(audio::Resolver::slotOf(ParamId{unit::Cathode, 24}) == PG_FLT1 * kParamsPerPage + 1, "FLT1.CUTOFF's place");
     ok(audio::Resolver::slotOf(ParamId{unit::SoundGlobal, 0}) == PG_GLOB * kParamsPerPage + 0, "GLOB.MASTER's place");
     ok(audio::Resolver::slotOf(ParamId{unit::Sampler, 0}) == audio::Resolver::kNoSlot, "a sampler lane's parameter is not a sound's");
     ok(res.eff(2, ParamId{unit::Cathode, 24}) == 17, "eff by id");
+    // the effects overlay: base when nothing is held; the latest set wins; a release lets go of only its own set; base moving under a set shows
+    ok(&res.fx() == &pj->fx && !res.fxHeld(), "no effects lock held: the project's effects");
+    const Lock s1{lockKey(PG_FXSEND, 0), 0, 90}, s2{lockKey(PG_FXSEND, 0), 0, 20}, junk{lockKey(PG_FXSEND, 0), 0, 999};
+    res.fxLock(3, 1, &s1, 1, 7);
+    ok(res.fx().send[1][0] == 90 && res.fx().send[0][0] == pj->fx.send[0][0], "a lane's set over its part's send");
+    res.fxLock(4, 1, &s2, 1, 8);
+    ok(res.fx().send[1][0] == 20, "a later set on the same knob wins");
+    res.fxRelease(4, 99);
+    ok(res.fx().send[1][0] == 20, "a release with another token lets go of nothing");
+    res.fxRelease(4, 8);
+    ok(res.fx().send[1][0] == 90, "its own token: the earlier set shows again");
+    pj->fx.send[2][1] = 55;
+    ok(res.fx().send[2][1] == 55 && res.fx().send[1][0] == 90, "base moving under a held set");
+    res.fxLock(3, 1, &junk, 1, 9);
+    ok(res.fx().send[1][0] == 127, "a lock is held to its knob's range");
+    res.fxReleaseAll();
+    ok(&res.fx() == &pj->fx, "all let go: the project's effects again");
     int rows = 0, matched = 0;   // every Cathode and SoundGlobal row has the place its lock key names
     for (const ParamRow& r : kParamRows)
         if (r.id.unit == unit::Cathode || r.id.unit == unit::SoundGlobal) { ++rows; matched += audio::Resolver::slotOf(r.id) == lockKey(r.page, r.slot); }
@@ -319,7 +342,7 @@ struct InstRig {
     std::vector<float> L, R;
     explicit InstRig(SampleLib* l) : lib(l) {
         makeDefaultProject(*pj);
-        for (Pattern& p : pj->patterns) for (Lane& ln : p.lanes) ln.mute = 1;
+        for (Sound& s_ : pj->sounds) s_.mute = 1;
         inst->init(44100.0, *pj, tp, *lib);
     }
     void run(int blocks) {
@@ -356,12 +379,12 @@ static void testBlockClock(SampleLib* lib) {
 static void testInstrument(SampleLib* lib) {
     {   // one long synth note per beat; voices never exceed the part's VOICES
         InstRig r(lib);
-        Lane& a = r.pj->patterns[0].lanes[0];
+        auto a = laneEd(*r.pj, 0, 0);
         a.mute = 0; a.eu = 0; a.n = 2;
-        for (Step& s : a.st) { s.ov = 1; s.gate = 127; }
-        r.pj->parts[0].voices = 2;
-        r.pj->parts[0].pages[PG_AMP][3] = 0;   // the shortest release, so only held notes sound
-        r.pj->parts[0].pages[PG_AMP][2] = 127;
+        for (auto s : a.st) { s.ov = 1; s.gate = 127; }
+        partEd(*r.pj, 0).voices = 2;
+        partEd(*r.pj, 0).pages[PG_AMP][3] = 0;   // the shortest release, so only held notes sound
+        partEd(*r.pj, 0).pages[PG_AMP][2] = 127;
         r.tp.playing = 1; r.tp.playGen = 1;
         int most = 0;
         for (int k = 0; k < 400; ++k) { r.run(1); most = std::max(most, r.inst->activeVoices(0)); }
@@ -370,7 +393,7 @@ static void testInstrument(SampleLib* lib) {
     }
     {   // the drums play
         InstRig r(lib);
-        Lane& k = r.pj->patterns[0].lanes[7];
+        auto k = laneEd(*r.pj, 0, 7);
         k.mute = 0;
         r.tp.playing = 1; r.tp.playGen = 1;
         r.run(400);
@@ -379,20 +402,20 @@ static void testInstrument(SampleLib* lib) {
     {   // the preview of a preset plays three notes and leaves the part as it was
         InstRig r(lib);
         int16_t before[kSynthPages][kParamsPerPage];
-        memcpy(before, r.pj->parts[0].pages, sizeof(before));
+        memcpy(before, partEd(*r.pj, 0).pages, sizeof(before));
         r.inst->previewPreset(0, 2);   // Dimension Bloom: a pad
         r.run(1200);
-        ok(rms(r.L, 0, r.L.size()) > 0.002 && memcmp(before, r.pj->parts[0].pages, sizeof(before)) == 0, "a preset preview sounds, the part is unchanged");
+        ok(rms(r.L, 0, r.L.size()) > 0.002 && memcmp(before, partEd(*r.pj, 0).pages, sizeof(before)) == 0, "a preset preview sounds, the part is unchanged");
         r.run(200);
         ok(r.inst->activeVoices(0) == 0 || rms(r.L, r.L.size() - 3000, r.L.size()) < 0.01, "and stops");
     }
     {   // FILTER 2's CUTOFF and RESO reach the sound (they did not once: the voice stage's own write was overwritten by the modulated voice's push of its defaults)
         auto render = [&](int cutoff, int reso) {
             InstRig r(lib);
-            Lane& a = r.pj->patterns[0].lanes[0];
+            auto a = laneEd(*r.pj, 0, 0);
             a.mute = 0; a.eu = 0; a.n = 2;
-            for (Step& s : a.st) { s.ov = 1; s.gate = 127; }
-            Part& part = r.pj->parts[0];
+            for (auto s : a.st) { s.ov = 1; s.gate = 127; }
+            auto part = partEd(*r.pj, 0);
             part.pages[PG_AMP][2] = 127;
             part.pages[PG_FLT1][0] = 0; part.pages[PG_FLT1][1] = 127; part.pages[PG_FLT1][4] = 0; part.pages[PG_FLT1][5] = 0;   // LP wide open, no tracking, no envelope
             part.pages[PG_FLT2][0] = 1; part.pages[PG_FLT2][1] = cutoff; part.pages[PG_FLT2][2] = reso; part.pages[PG_FLT2][4] = 0; part.pages[PG_FLT2][5] = 1;   // BP in series
@@ -418,9 +441,9 @@ static void testInstrument(SampleLib* lib) {
     }
     {   // stop all: everything fades
         InstRig r(lib);
-        Lane& a = r.pj->patterns[0].lanes[3];
+        auto a = laneEd(*r.pj, 0, 3);
         a.mute = 0; a.eu = 0; a.n = 1; a.st[0].ov = 1; a.st[0].gate = 127;
-        r.pj->parts[1].pages[PG_AMP][2] = 127;
+        partEd(*r.pj, 1).pages[PG_AMP][2] = 127;
         r.tp.playing = 1; r.tp.playGen = 1;
         r.run(200);
         r.tp.playing = 0;
@@ -525,7 +548,7 @@ static void testWavetablePhase() {
 static void testReviewFindings(SampleLib* lib) {
     {   // a second preview while the first still sounds: nothing hangs
         InstRig r(lib);
-        r.pj->parts[0].pages[PG_AMP][3] = 0;
+        partEd(*r.pj, 0).pages[PG_AMP][3] = 0;
         r.inst->previewPreset(0, 2);
         r.run(100);
         r.inst->previewPreset(0, 2);
@@ -536,10 +559,10 @@ static void testReviewFindings(SampleLib* lib) {
     }
     {   // a live note on and off in the same block, then the sequencer: no voice is left held
         InstRig r(lib);
-        r.pj->parts[0].pages[PG_AMP][3] = 0;
-        r.pj->parts[0].pages[PG_AMP][2] = 127;
-        Lane& a = r.pj->patterns[0].lanes[0];
-        a.mute = 0; a.eu = 0; a.n = 4; for (Step& st : a.st) { st.ov = 0; st.gate = 8; } a.st[0].ov = 1;
+        partEd(*r.pj, 0).pages[PG_AMP][3] = 0;
+        partEd(*r.pj, 0).pages[PG_AMP][2] = 127;
+        auto a = laneEd(*r.pj, 0, 0);
+        a.mute = 0; a.eu = 0; a.n = 4; for (auto st : a.st) { st.ov = 0; st.gate = 8; } a.st[0].ov = 1;
         r.tp.playing = 1; r.tp.playGen = 1;
         r.inst->setMidi(&gIn, nullptr);
         for (int k = 0; k < 50; ++k) { midiIn(2, 1, 60 + k % 5, 100); midiIn(1, 1, 60 + k % 5, 0); r.run(7); }
@@ -549,21 +572,21 @@ static void testReviewFindings(SampleLib* lib) {
     }
     {   // a part turned into a sampler while its synth notes ring: the tails fade out, nothing freezes or comes back
         InstRig r(lib);
-        r.pj->parts[1].pages[PG_AMP][2] = 127;
-        Lane& a = r.pj->patterns[0].lanes[3];
+        partEd(*r.pj, 1).pages[PG_AMP][2] = 127;
+        auto a = laneEd(*r.pj, 0, 3);
         a.mute = 0; a.eu = 0; a.n = 1; a.st[0].ov = 1; a.st[0].gate = 127;
         r.tp.playing = 1; r.tp.playGen = 1;
         r.run(100);
         r.tp.playing = 0;
-        r.pj->parts[1].type = PT_SAMPLER;
+        partEd(*r.pj, 1).type = PT_SAMPLER;
         r.run(4000);
-        r.pj->parts[1].type = PT_CATHODE;
+        partEd(*r.pj, 1).type = PT_CATHODE;
         r.run(50);
         ok(r.inst->activeVoices(1) == 0 && rms(r.L, r.L.size() - 1000, r.L.size()) < 1e-4, "after a type change and back: silence (no ghost notes)");
     }
     {   // the sampler with START past END, looped, reversed: finite, and short one-shots are heard
-        Lane ln;
-        makeLane(ln, 2, 60, 16, 4, 0, 127);
+        legacy::Lane ln;
+        legacy::makeLane(ln, 2, 60, 16, 4, 0, 127);
         ln.smpParam(PG_SMP, 1) = 127; ln.smpParam(PG_SMP, 2) = 0; ln.smpParam(PG_SMP, 3) = 2;
         SampleHit h;
         ok(makeHit(ln.smp, nullptr, 0, 24, 120, 1.0f, *lib, 44100.0, h) && h.end > h.start, "START past END: a region of at least 4 ms at the end");
@@ -598,8 +621,8 @@ static void testMidi(SampleLib* lib) {
     {   // in: channel 1 plays lane 1's part; the note-off ends it
         InstRig r(lib);
         r.inst->setMidi(&in, recordOut);
-        r.pj->parts[0].pages[PG_AMP][3] = 0;
-        r.pj->parts[0].pages[PG_AMP][2] = 127;
+        partEd(*r.pj, 0).pages[PG_AMP][3] = 0;
+        partEd(*r.pj, 0).pages[PG_AMP][2] = 127;
         send(On, 1, 60, 100);
         r.run(200);
         ok(rms(r.L, 0, r.L.size()) > 0.005 && r.inst->activeVoices(0) == 1, "MIDI ch 1: lane 1's part plays");
@@ -628,7 +651,7 @@ static void testMidi(SampleLib* lib) {
         InstRig r(lib);
         r.inst->setMidi(&in, recordOut);
         r.inst->setLivePart(1);
-        r.pj->parts[1].pages[PG_AMP][2] = 127;
+        partEd(*r.pj, 1).pages[PG_AMP][2] = 127;
         send(On, 12, 60, 100);
         r.run(200);
         ok(r.inst->activeVoices(1) == 1 && r.inst->activeVoices(0) == 0, "ch 12 (no lane): the part on screen plays");
@@ -641,12 +664,12 @@ static void testMidi(SampleLib* lib) {
         InstRig r(lib);
         gSent.clear();
         r.inst->setMidi(&in, recordOut);
-        Lane& a = r.pj->patterns[0].lanes[0];
-        a.mute = 0; a.eu = 0; a.n = 4; for (Step& st : a.st) { st.ov = 1; st.gate = 16; }   // a note on every step, half its length (32 = one step)
+        auto a = laneEd(*r.pj, 0, 0);
+        a.mute = 0; a.eu = 0; a.n = 4; for (auto st : a.st) { st.ov = 1; st.gate = 16; }   // a note on every step, half its length (32 = one step)
         r.pj->swing = 0;   // every step as long as the next
-        r.pj->patterns[0].lanes[7].mute = 0;   // the kick, on 10
-        r.pj->patterns[0].lanes[3].mute = 0;
-        r.pj->midi[3].ch = 0;                   // a lane with MIDI off sends nothing
+        laneEd(*r.pj, 0, 7).mute = 0;   // the kick, on 10
+        laneEd(*r.pj, 0, 3).mute = 0;
+        r.pj->sounds[3].midiCh = 0;                   // a lane with MIDI off sends nothing
         r.tp.playing = 1; r.tp.playGen = 1;
         r.run(3000);
         // stop while lane 1's note is held: 10 blocks after one starts
@@ -694,7 +717,7 @@ static void testMidi(SampleLib* lib) {
         InstRig r(&none);
         gSent.clear();
         r.inst->setMidi(&in, recordOut);
-        r.pj->patterns[0].lanes[7].mute = 0;
+        laneEd(*r.pj, 0, 7).mute = 0;
         r.tp.playing = 1; r.tp.playGen = 1;
         r.run(3000);
         r.tp.playing = 0;
@@ -706,9 +729,9 @@ static void testMidi(SampleLib* lib) {
         InstRig r(lib);
         gSent.clear();
         r.inst->setMidi(&in, recordOut);
-        r.pj->midi[0].ch = 10; r.pj->midi[0].note = 50;   // lane 1 joins the drums on 10
-        Lane& a = r.pj->patterns[0].lanes[0];
-        a.mute = 0; a.eu = 0; a.n = 4; for (Step& st : a.st) { st.ov = 0; st.gate = 100; } a.st[0].ov = 1; a.st[0].chord = 2;
+        r.pj->sounds[0].midiCh = 10; r.pj->sounds[0].midiNote = 50;   // lane 1 joins the drums on 10
+        auto a = laneEd(*r.pj, 0, 0);
+        a.mute = 0; a.eu = 0; a.n = 4; for (auto st : a.st) { st.ov = 0; st.gate = 100; } a.st[0].ov = 1; a.st[0].chord = 2;
         r.tp.playing = 1; r.tp.playGen = 1;
         r.run(3000);
         r.tp.playing = 0;
@@ -731,7 +754,7 @@ static void testMidi(SampleLib* lib) {
             return recordOut(b, n);
         });
         budget = 3;
-        r.pj->patterns[0].lanes[7].mute = 0;
+        laneEd(*r.pj, 0, 7).mute = 0;
         r.tp.playing = 1; r.tp.playGen = 1;
         r.run(3000);
         r.tp.playing = 0;
@@ -760,7 +783,7 @@ static void testMidi(SampleLib* lib) {
     {   // MIDI in on a sampler lane alone on its channel: transposed from the base note
         InstRig r(lib);
         r.inst->setMidi(&in, recordOut);
-        for (int i = 8; i < 10; ++i) r.pj->midi[i].ch = 0;   // the kick alone on 10
+        for (int i = 8; i < 10; ++i) r.pj->sounds[i].midiCh = 0;   // the kick alone on 10
         send(On, 10, 36, 100);
         r.run(400);
         const double base = rms(r.L, 0, r.L.size());
@@ -1220,7 +1243,7 @@ static void testFxInstrument(SampleLib* lib) {
         r.inst->setLoadSource([]() { return load; });
         r.inst->setAutoDegrade(true);
         for (int p = 0; p < 3; ++p) r.pj->fx.send[p][1] = 100;
-        Lane& k = r.pj->patterns[0].lanes[7];
+        auto k = laneEd(*r.pj, 0, 7);
         k.mute = 0;
         r.tp.playing = 1; r.tp.playGen = 1;
         r.run(2000);
@@ -1235,14 +1258,14 @@ static void testFxInstrument(SampleLib* lib) {
         // same bit for bit: the parts are summed straight into the output as before
         InstRig a(lib), b(lib);
         for (InstRig* r : {&a, &b}) {
-            for (int l : {0, 3, 7}) r->pj->patterns[0].lanes[l].mute = 0;
+            for (int l : {0, 3, 7}) laneEd(*r->pj, 0, l).mute = 0;
             r->tp.playing = 1; r->tp.playGen = 1;
         }
         b.pj->fx.delay[7] = 10; b.pj->fx.delay[3] = 99; b.pj->fx.reverb[1] = 100; b.pj->fx.reverb[7] = 3; b.pj->fx.chorus[2] = 90;
         b.pj->fx.comp[1] = 10; b.pj->fx.comp[5] = 120; b.pj->fx.amp[0][1] = 120; b.pj->fx.amp[1][4] = 5; b.pj->fx.send[0][3] = 77;
         a.run(900); b.run(900);
         ok(a.L == b.L && a.R == b.R && maxAbs(a.L, 0, a.L.size()) > 0.01 && !b.inst->effects().ampRunning(0), "effects idle but set: the output is identical, bit for bit");
-        b.pj->fx.send[2][1] = 60;   // a send: now the section runs, and the output differs
+        b.pj->fx.send[7][1] = 60;   // a send (the drum lane's sound): now the section runs, and the output differs
         b.run(900); a.run(900);
         double d = 0;
         for (size_t i = 900 * 32; i < a.L.size(); ++i) d = std::max(d, (double)fabsf(a.L[i] - b.L[i]));
@@ -1251,18 +1274,18 @@ static void testFxInstrument(SampleLib* lib) {
     {   // a send to the reverb adds a tail the dry render does not have
         InstRig dry(lib), wet(lib);
         for (InstRig* r : {&dry, &wet}) {
-            Lane& k = r->pj->patterns[0].lanes[7];
+            auto k = laneEd(*r->pj, 0, 7);
             k.mute = 0; k.eu = 0; k.n = 16; k.st[0].ov = 1;
             r->tp.playing = 1; r->tp.playGen = 1;
         }
-        wet.pj->fx.send[2][1] = 100;   // the drum part's reverb send
+        wet.pj->fx.send[7][1] = 100;   // the drum lane's reverb send
         wet.pj->fx.reverb[1] = (int16_t)fxDefault(FX_REVERB, 1);
         dry.run(1500); wet.run(1500);
         double dd = 0, ww = 0, df = 0;
         for (size_t i = 24000; i < 48000; ++i) { dd += (double)dry.L[i] * dry.L[i]; ww += (double)wet.L[i] * wet.L[i]; const double x = wet.L[i] - dry.L[i]; df += x * x; }
         ok(df > 0.1 * dd && df > 1e-4, "a reverb send adds a tail after the drum (the part itself is untouched): added energy " + std::to_string(df) + " vs " + std::to_string(dd));
         // clearing the effects after a "project load" leaves them silent
-        wet.pj->fx.send[2][1] = 0;
+        wet.pj->fx.send[7][1] = 0;
         wet.tp.playing = 0;
         wet.inst->stopAllSound();
         wet.inst->clearFx();
@@ -1273,8 +1296,8 @@ static void testFxInstrument(SampleLib* lib) {
     {   // an amp on a part changes its sound and still leaves the others alone
         InstRig a(lib), b(lib);
         for (InstRig* r : {&a, &b}) {
-            Lane& n = r->pj->patterns[0].lanes[0];
-            n.mute = 0; n.eu = 0; n.n = 4; for (Step& st : n.st) { st.ov = 1; st.gate = 100; }
+            auto n = laneEd(*r->pj, 0, 0);
+            n.mute = 0; n.eu = 0; n.n = 4; for (auto st : n.st) { st.ov = 1; st.gate = 100; }
             r->tp.playing = 1; r->tp.playGen = 1;
         }
         b.pj->fx.amp[0][0] = 2; b.pj->fx.amp[0][1] = 110;
@@ -1309,9 +1332,9 @@ static void bit(uint8_t* b, int bank) { b[bank >> 3] = (uint8_t)(b[bank >> 3] | 
 static void testSevenParts(SampleLib* lib) {
     static const int kSynths[6] = {0, 1, 3, 4, 5, 6};
     auto arm = [](InstRig& r, int lane, int part) {
-        Lane& l = r.pj->patterns[0].lanes[lane];
+        auto l = laneEd(*r.pj, 0, lane);
         l.part = (uint8_t)part; l.mute = 0; l.eu = 0; l.n = 16; l.arp.mode = 0;
-        for (Step& s : l.st) { s.ov = 0; s.chord = 0; }
+        for (auto s : l.st) { s.ov = 0; s.chord = 0; }
         l.st[0].ov = 1; l.st[0].gate = 127;
     };
     auto rms = [](const std::vector<float>& v, size_t from, size_t to) {
@@ -1322,7 +1345,7 @@ static void testSevenParts(SampleLib* lib) {
     {   // all six at once
         InstRig r(lib);
         for (int i = 0; i < 6; ++i) arm(r, i, kSynths[i]);
-        refreshIdleParts(*r.pj);
+        refreshIdle(*r.pj);
         r.tp.playing = 1; r.tp.gstep = -1; r.tp.pstep = 0;
         int most[kSounds] = {};
         for (int b = 0; b < 300; ++b) {
@@ -1330,22 +1353,22 @@ static void testSevenParts(SampleLib* lib) {
             for (int p = 0; p < kSounds; ++p) most[p] = std::max(most[p], r.inst->activeVoices(p));
         }
         bool all = true;
-        for (int p : kSynths) all = all && most[p] >= 1;
+        for (int i = 0; i < 6; ++i) all = all && most[i] >= 1;   // lane = sound: lane i holds a copy of synth kSynths[i]
         ok(all, "six synths on six lanes all sound at once");
-        ok(most[2] == 0, "and the sampler part stays out of it");
+        ok(most[7] == 0 && most[8] == 0 && most[9] == 0, "and the sampler lanes stay out of it");
         ok(rms(r.L, 0, r.L.size()) > 1e-3, "and the output has them: " + std::to_string(rms(r.L, 0, r.L.size())));
         delete r.inst;
     }
     for (int p : kSynths) {   // each part on its own, its own fader
         InstRig r(lib);
         arm(r, 0, p);
-        refreshIdleParts(*r.pj);
+        refreshIdle(*r.pj);
         r.tp.playing = 1; r.tp.gstep = -1; r.tp.pstep = 0;
         r.run(300);
         const double on = rms(r.L, 0, r.L.size());
         InstRig q(lib);
         arm(q, 0, p);
-        q.pj->parts[p].level = 0;
+        partEd(*q.pj, 0).level = 0;   // lane 0's own sound
         q.tp.playing = 1; q.tp.gstep = -1; q.tp.pstep = 0;
         q.run(300);
         ok(on > 1e-3 && rms(q.L, 0, q.L.size()) < on * 1e-3, std::string("part ") + kPartName[p] + " sounds, and its fader is its own");
@@ -1355,17 +1378,17 @@ static void testSevenParts(SampleLib* lib) {
         InstRig r(lib), q(lib);
         for (InstRig* x : {&r, &q}) {
             arm(*x, 0, 6);
-            x->pj->fx.send[6][1] = 127;
+            x->pj->fx.send[0][1] = 127;   // lane 0 holds G's copy
             x->tp.playing = 1; x->tp.gstep = -1; x->tp.pstep = 0;
         }
-        q.pj->fx.send[6][1] = 0;
+        q.pj->fx.send[0][1] = 0;
         r.run(1400); q.run(1400);
         ok(rms(r.L, 40000, 44000) > rms(q.L, 40000, 44000) * 3.0, "part G's send reaches the reverb");
         delete r.inst; delete q.inst;
     }
     {   // a looped hit that has decayed to nothing must still end when it is stopped (its fade step is too small to reach 0)
-        Lane ln;
-        makeLane(ln, 2, 60, 16, 4, 0, 127);
+        legacy::Lane ln;
+        legacy::makeLane(ln, 2, 60, 16, 4, 0, 127);
         ln.smpParam(PG_SMP, 3) = 2;
         ln.smpParam(PG_SAMP, 1) = 0;
         ln.smpParam(PG_SAMP, 2) = 0;
@@ -1420,9 +1443,9 @@ static void testSliceAudio(SampleLib* lib) {
     };
     auto peakOf = [](const std::vector<float>& v, size_t from, size_t to) { float p = 0; for (size_t i = from; i < to && i < v.size(); ++i) p = std::max(p, fabsf(v[i])); return p; };
     auto setup = [&](InstRig& r, int mode, int bpm) {
-        Lane& l = r.pj->patterns[0].lanes[7];
+        auto l = laneEd(*r.pj, 0, 7);
         l.mute = 0; l.eu = 0; l.n = 16; l.arp.mode = 0;
-        for (Step& s : l.st) { s.ov = 0; s.chord = 0; s.nLocks = 0; }
+        for (auto s : l.st) { s.ov = 0; s.chord = 0; s.nLocks = 0; }
         l.smpParam(PG_SMP, 0) = 0;
         l.smpParam(PG_SLC, SLC_MODE) = (int16_t)mode;
         l.smpParam(PG_SLC, SLC_BEATS) = 1;   // 2 beats
@@ -1455,7 +1478,7 @@ static void testSliceAudio(SampleLib* lib) {
         auto render = [&](int mode) {
             InstRig r(lib);
             setup(r, mode, 120);
-            Lane& l = r.pj->patterns[0].lanes[7];
+            auto l = laneEd(*r.pj, 0, 7);
             l.smpParam(PG_SFLT, 1) = 127;
             if (mode == SLICE_OFF) { l.st[0].ov = 1; }
             SliceMap* m = sliceMapFor(*r.pj, 0);
@@ -1475,7 +1498,7 @@ static void testSliceAudio(SampleLib* lib) {
     {   // FIT PITCH: half the tempo, an octave down, and still the whole loop
         InstRig r(lib);
         setup(r, SLICE_SYNC, 60);
-        r.pj->patterns[0].lanes[7].smpParam(PG_SLC, SLC_FIT) = FIT_PITCH;
+        laneEd(*r.pj, 0, 7).smpParam(PG_SLC, SLC_FIT) = FIT_PITCH;
         r.run(2800);
         const double f = freq(r.L, 3000, 15000);
         ok(fabs(f - hz[0] / 2) < hz[0] * 0.03, "FIT PITCH at half tempo: an octave down: " + std::to_string(f));
@@ -1495,7 +1518,7 @@ static void testSliceAudio(SampleLib* lib) {
         InstRig r(lib);
         setup(r, SLICE_SYNC, 240);
         int most = 0;
-        for (int b = 0; b < 1200; ++b) { r.run(1); most = std::max(most, r.inst->activeVoices(2)); }
+        for (int b = 0; b < 1200; ++b) { r.run(1); most = std::max(most, r.inst->activeVoices(7)); }
         ok(most <= 2, "a lane's slices cut each other (one fading): " + std::to_string(most));
         float jump = 0, top = 0;
         for (size_t i = 1; i < r.L.size(); ++i) { jump = std::max(jump, fabsf(r.L[i] - r.L[i - 1])); top = std::max(top, fabsf(r.L[i])); }
@@ -1505,7 +1528,7 @@ static void testSliceAudio(SampleLib* lib) {
     {   // a slice's own settings
         InstRig r(lib);
         setup(r, SLICE_STEP, 120);
-        Lane& l = r.pj->patterns[0].lanes[7];
+        auto l = laneEd(*r.pj, 0, 7);
         l.st[0].ov = 1;
         l.st[0].setLock(lockKey(PG_SLC, SLC_SLICE), 2);
         sliceMapFor(*r.pj, 0)->s[1].pitch = 12;
@@ -1517,7 +1540,7 @@ static void testSliceAudio(SampleLib* lib) {
     {   // a sample that is not the file it was cut from: a slice number means nothing in it, so nothing plays until it is cut again
         InstRig r(lib);
         setup(r, SLICE_STEP, 120);
-        Lane& l = r.pj->patterns[0].lanes[7];
+        auto l = laneEd(*r.pj, 0, 7);
         l.st[0].ov = 1;
         sliceMapFor(*r.pj, 0)->frames = 12345;
         r.run(200);
@@ -1527,27 +1550,27 @@ static void testSliceAudio(SampleLib* lib) {
     {   // STOP and mute end a loop playing by itself
         InstRig r(lib);
         setup(r, SLICE_SYNC, 120);
-        Lane& l = r.pj->patterns[0].lanes[7];
+        auto l = laneEd(*r.pj, 0, 7);
         r.run(200);
-        ok(r.inst->activeVoices(2) >= 1, "the loop is playing");
+        ok(r.inst->activeVoices(7) >= 1, "the loop is playing");
         r.tp.playing = 0;
         r.run(30);
-        ok(r.inst->activeVoices(2) == 0, "STOP ends it");
+        ok(r.inst->activeVoices(7) == 0, "STOP ends it");
         r.tp.playing = 1; r.tp.gstep = -1; r.tp.pstep = 0; r.tp.playGen = r.tp.playGen + 1;
         r.run(200);
         l.mute = 1;
         r.run(250);
-        ok(r.inst->activeVoices(2) == 0, "and so does MUTE, at the next step");
+        ok(r.inst->activeVoices(7) == 0, "and so does MUTE, at the next step");
         delete r.inst;
     }
     {   // two slices in one block, and a chord: each plays
         InstRig r(lib);
         setup(r, SLICE_STEP, 120);
-        Lane& l = r.pj->patterns[0].lanes[7];
+        auto l = laneEd(*r.pj, 0, 7);
         l.st[0].ov = 1;
         l.st[0].chord = 1;
         int most = 0;
-        for (int b = 0; b < 100; ++b) { r.run(1); most = std::max(most, r.inst->activeVoices(2)); }
+        for (int b = 0; b < 100; ++b) { r.run(1); most = std::max(most, r.inst->activeVoices(7)); }
         ok(most >= 2, "a chord on a sliced lane plays all its notes: " + std::to_string(most));
         delete r.inst;
     }
@@ -1563,8 +1586,8 @@ static void testLoopAudio(SampleLib* lib) {
     it.length = 44100;
     it.rate = 44100;
     auto play = [&](int fadeVal, int curve, bool reverse, int blocks = 2000, int startKnob = 0) {
-        Lane ln;
-        makeLane(ln, 2, 60, 16, 4, 0, 127);
+        legacy::Lane ln;
+        legacy::makeLane(ln, 2, 60, 16, 4, 0, 127);
         ln.smpParam(PG_SMP, 0) = 0;
         ln.smpParam(PG_SMP, 3) = 2;
         ln.smpParam(PG_SMP, 6) = reverse ? 1 : 0;
@@ -1633,8 +1656,8 @@ static void testLoopAudio(SampleLib* lib) {
         for (int i = 0; i < 44100; ++i) d[i] = (int16_t)(16000.0 * sin(2 * M_PI * 100.0 * i / 44100.0));
     }
     {   // MATCH on two ends in step: it knows they are alike, and holds the level where equal power would swell
-        Lane ln;
-        makeLane(ln, 2, 60, 16, 4, 0, 127);
+        legacy::Lane ln;
+        legacy::makeLane(ln, 2, 60, 16, 4, 0, 127);
         ln.smpParam(PG_SMP, 3) = 2; ln.smpParam(PG_SFLT, 1) = 127; ln.smpParam(PG_SAMP, 2) = 127;
         ln.smpParam(PG_LOOP, LP_UNIT) = LOOP_PCT; ln.smpParam(PG_LOOP, LP_XFADE) = 60; ln.smpParam(PG_LOOP, LP_CURVE) = CURVE_MATCH;
         auto range = [&](float corr) {
@@ -1656,8 +1679,8 @@ static void testLoopAudio(SampleLib* lib) {
         ok(assumed > 2.0, "told they are not, it would swell: " + std::to_string(assumed) + " dB");
     }
     {   // % is a share of the loop that plays, not of the knobs' loop
-        Lane ln;
-        makeLane(ln, 2, 60, 16, 4, 0, 127);
+        legacy::Lane ln;
+        legacy::makeLane(ln, 2, 60, 16, 4, 0, 127);
         ln.smpParam(PG_SMP, 3) = 2;
         ln.smpParam(PG_LOOP, LP_UNIT) = LOOP_PCT; ln.smpParam(PG_LOOP, LP_XFADE) = 25; ln.smpParam(PG_LOOP, LP_AUTO) = AUTO_AMP;
         InstRig r(lib);
@@ -1689,9 +1712,9 @@ static void testLoopAudio(SampleLib* lib) {
     }
     {   // AUTO through the instrument: the found points are the ones played, with a fade, and no click
         InstRig r(lib);
-        Lane& l = r.pj->patterns[0].lanes[7];
+        auto l = laneEd(*r.pj, 0, 7);
         l.mute = 0; l.eu = 0; l.n = 16; l.arp.mode = 0;
-        for (Step& s : l.st) { s.ov = 0; s.chord = 0; s.nLocks = 0; }
+        for (auto s : l.st) { s.ov = 0; s.chord = 0; s.nLocks = 0; }
         l.st[0].ov = 1; l.st[0].gate = 127;
         l.smpParam(PG_SMP, 0) = 0; l.smpParam(PG_SMP, 3) = 2;
         l.smpParam(PG_LOOP, LP_AUTO) = AUTO_AMP;
@@ -1926,11 +1949,11 @@ static void testWaveStore(SampleLib* lib) {
         std::vector<nemesis::dsp::Real> arena2(slotN * 3);
         st2.init(arena2.data(), 3, staging.data(), &r.inst->sharedTables(), &files);
         for (InstRig* q : {&r, &base}) {
-            Lane& a = q->pj->patterns[0].lanes[0];
-            a.mute = 0; a.eu = 0; a.n = 4; for (Step& stp : a.st) { stp.ov = 1; stp.gate = 100; }
-            q->pj->parts[0].pages[PG_AMP][3] = 0; q->pj->parts[0].pages[PG_AMP][2] = 127;
-            q->pj->parts[0].pages[PG_OSC1][0] = (int16_t)(kBasicWaves + 4);
-            q->pj->parts[0].pages[PG_OSC1][1] = 90;   // table position
+            auto a = laneEd(*q->pj, 0, 0);
+            a.mute = 0; a.eu = 0; a.n = 4; for (auto stp : a.st) { stp.ov = 1; stp.gate = 100; }
+            partEd(*q->pj, 0).pages[PG_AMP][3] = 0; partEd(*q->pj, 0).pages[PG_AMP][2] = 127;
+            partEd(*q->pj, 0).pages[PG_OSC1][0] = (int16_t)(kBasicWaves + 4);
+            partEd(*q->pj, 0).pages[PG_OSC1][1] = 90;   // table position
             q->tp.playing = 1; q->tp.playGen = 1;
         }
         base.run(1200);                                // no bank in memory: the nearest basic wave (tri circle: TRI)
@@ -2043,16 +2066,16 @@ static void testWaveStore(SampleLib* lib) {
         audio::WaveStore st5;
         std::vector<nemesis::dsp::Real> arena5(slotN);
         st5.init(arena5.data(), 1, staging.data(), &r.inst->sharedTables(), &files);
-        Lane& a = r.pj->patterns[0].lanes[0];
-        a.mute = 0; a.eu = 0; a.n = 4; for (Step& stp : a.st) { stp.ov = 0; stp.gate = 100; } a.st[0].ov = 1;
-        r.pj->parts[0].pages[PG_OSC1][0] = (int16_t)(kBasicWaves + 4);
-        r.pj->parts[0].pages[PG_AMP][3] = 100;   // a long release
+        auto a = laneEd(*r.pj, 0, 0);
+        a.mute = 0; a.eu = 0; a.n = 4; for (auto stp : a.st) { stp.ov = 0; stp.gate = 100; } a.st[0].ov = 1;
+        partEd(*r.pj, 0).pages[PG_OSC1][0] = (int16_t)(kBasicWaves + 4);
+        partEd(*r.pj, 0).pages[PG_AMP][3] = 100;   // a long release
         r.tp.playing = 1; r.tp.playGen = 1;
         uint8_t w10[(kWaveBanks + 7) / 8] = {};
         audio::neededBanks(*r.pj, w10);
         st5.want(w10, 1000);
         r.run(200);
-        r.pj->parts[0].type = PT_SAMPLER;       // the part is a sampler now; the engine keeps rendering its tails
+        partEd(*r.pj, 0).type = PT_SAMPLER;       // the part is a sampler now; the engine keeps rendering its tails
         audio::neededBanks(*r.pj, w10);         // (nothing needed)
         r.tp.playing = 0;
         r.run(4);
@@ -2146,16 +2169,14 @@ static void testSongExport(SampleLib* lib) {
     pj.bpm = 120;
     pj.swing = 0;
     inst.init(44100.0, pj, tp, *lib);
-    Lane& kick = pj.patterns[0].lanes[7];
-    Lane& hat = pj.patterns[0].lanes[9];
-    Lane& bass = pj.patterns[0].lanes[0];
+    auto kick = laneEd(pj, 0, 7);
+    auto hat = laneEd(pj, 0, 9);
+    auto bass = laneEd(pj, 0, 0);
     for (const int i : {0, 8}) kick.st[i].ov = 1;
     for (const int i : {4, 12}) hat.st[i].ov = 1;
     hat.st[12].prob = 50;
     bass.st[2].ov = 1;
-    pj.songs[0].rows[0] = {0, 2};
-    pj.songs[0].nRows = 1;
-    pj.songs[0].loop = 1;
+    pj.grounds[0].bars = 2;   // the export plays a Ground once through (songs went with the SONG key, L11)
     const auto run = [&](int kind, MemFiles& f, int stopAfter = -1) {
         audio::SongExport e(pj, tp, inst, *lib, scratch, f);
         if (!e.start(kind, 0)) return (int)-1;
@@ -2174,19 +2195,16 @@ static void testSongExport(SampleLib* lib) {
     const double seconds = (w.size() - 44) / 4 / 44100.0;
     ok(seconds >= 4.0 && seconds < 15.0, "two bars at 120 and a tail: " + std::to_string(seconds));
     ok(wavPeak(w) > 0.02 && wavPeak(w) <= 1.0, "it holds sound");
-    ok(pj.songs[0].loop == 1 && !tp.playing && !tp.songPlaying, "the song's loop and the transport are as they were");
+    ok(!tp.playing && !tp.songPlaying, "the transport is as it was");
 
     // everything else as it was, with the screen somewhere else than the song
     {
-        pj.patterns[2] = pj.patterns[0];
-        pj.songs[1].rows[0] = {2, 1};
-        pj.songs[1].rows[1] = {0, 1};
-        pj.songs[1].nRows = 2;
+        pj.grounds[2] = pj.grounds[0];
         tp.pat = 5; tp.songIdx = 3; tp.playRow = 2; tp.repLeft = 4; tp.nextPat = 7; tp.fill = 1;
         inst.setAutoDegrade(false);
         MemFiles f;
         audio::SongExport e(pj, tp, inst, *lib, scratch, f);
-        ok(e.start(EXPORT_WAV, 1), "another song starts");
+        ok(e.start(EXPORT_WAV, 2), "another Ground starts");
         ok(tp.fill == 0, "a FILL held as it starts is not in the render");
         ExportStatus st;
         int lastPercent = 0;
@@ -2202,7 +2220,7 @@ static void testSongExport(SampleLib* lib) {
     // what was ringing is not in the file
     {
         MemFiles f;
-        pj.parts[0].pages[PG_AMP][3] = 100;
+        partEd(pj, 0).pages[PG_AMP][3] = 100;
         tp.pat = 0; tp.songPlaying = 0; tp.playGen = tp.playGen + 1; tp.playing = 1;
         float dl[32], dr[32];
         for (int i = 0; i < 400; ++i) { inst.beginBlock(); inst.render(dl, dr, 32); }
@@ -2213,7 +2231,7 @@ static void testSongExport(SampleLib* lib) {
         bool silentFirst = true;
         for (size_t i = 44; i < 44 + 40 * 4 && i + 1 < b.size(); i += 2) { int v = (int16_t)(b[i] | b[i + 1] << 8); silentFirst = silentFirst && v > -3000 && v < 3000; at += 1; }
         ok(silentFirst, "it starts on the song, not on what was ringing");
-        pj.parts[0].pages[PG_AMP][3] = 40;
+        partEd(pj, 0).pages[PG_AMP][3] = 40;
     }
 
     // a delay's echoes are not cut off at the first gap
@@ -2222,9 +2240,9 @@ static void testSongExport(SampleLib* lib) {
         const int16_t time = pj.fx.delay[1];
         pj.fx.delay[0] = 0;
         pj.fx.delay[1] = 126;              // close to a second
-        pj.fx.send[2][0] = 100;
+        pj.fx.send[7][0] = 100;   // the kick's
         ok(run(EXPORT_WAV, f) == EXPORT_DONE, "with a long delay");
-        pj.fx.send[2][0] = 0;
+        pj.fx.send[7][0] = 0;
         ok(run(EXPORT_WAV, none) == EXPORT_DONE, "without");
         ok(f.kept[0].bytes.size() > none.kept[0].bytes.size() + 44100, "the echoes are in the file: " + std::to_string(f.kept[0].bytes.size()) + " against " + std::to_string(none.kept[0].bytes.size()));
         pj.fx.delay[1] = time;
@@ -2236,7 +2254,7 @@ static void testSongExport(SampleLib* lib) {
         sent = 0;
         static midi::SpscQueue<64> in;
         inst.setMidi(&in, [](const uint8_t*, int) { ++sent; return true; });
-        for (int l = 0; l < kLanes; ++l) pj.midi[l].ch = (uint8_t)(l + 1);
+        for (int l = 0; l < kLanes; ++l) pj.sounds[l].midiCh = (uint8_t)(l + 1);
         MemFiles quiet;
         ok(run(EXPORT_WAV, quiet) == EXPORT_DONE, "with lanes on MIDI channels");
         ok(sent == 0, "a render plays nothing out of the MIDI socket: " + std::to_string(sent));
@@ -2251,7 +2269,9 @@ static void testSongExport(SampleLib* lib) {
         e.cancel();
         while (e.step(st)) {}
         inst.setMidi(nullptr, nullptr);
-        defaultMidi(pj.midi);
+        LaneMidi m[kLanes];
+        defaultMidi(m);
+        for (int l = 0; l < kLanes; ++l) { pj.sounds[l].midiCh = m[l].ch; pj.sounds[l].midiNote = m[l].note; }
     }
 
     MemFiles stems;
@@ -2279,34 +2299,18 @@ static void testSongExport(SampleLib* lib) {
 
     // a muted lane has no stem, and the song keeps its place
     {
-        pj.patterns[0].lanes[9].mute = 1;
+        laneEd(pj, 0, 9).mute = 1;
         MemFiles m;
         ok(run(EXPORT_STEMS, m) == EXPORT_DONE && m.kept.size() == 2, "a muted lane has no stem: " + std::to_string(m.kept.size()));
-        pj.patterns[0].lanes[9].mute = 0;
+        laneEd(pj, 0, 9).mute = 0;
     }
-    // a song with nothing to play
-    {
-        const uint8_t pat = pj.songs[0].rows[0].pat;
-        pj.songs[0].rows[0].pat = 4;
-        for (const int kind : {EXPORT_WAV, EXPORT_STEMS, EXPORT_MIDI}) {
-            MemFiles f;
-            audio::SongExport e(pj, tp, inst, *lib, scratch, f);
-            ok(!e.start(kind, 0) && e.why() && f.kept.empty(), "nothing to play makes no file, and says so");
-        }
-        pj.songs[0].rows[0].pat = pat;
-    }
-    // too many notes says why
-    {
-        static Project dense;
-        makeNewProject(dense); dense.bpm = 140;
-        for (Lane& l : dense.patterns[0].lanes) for (int i = 0; i < 16; ++i) l.st[i].ov = 1;
-        int n = 0;
-        for (int left = 180; left > 0; left -= 16) dense.songs[0].rows[n++] = {0, (uint8_t)(left > 16 ? 16 : left)};
-        dense.songs[0].nRows = (uint8_t)n;
+    // a Ground with nothing to play
+    for (const int kind : {EXPORT_WAV, EXPORT_STEMS, EXPORT_MIDI}) {
         MemFiles f;
-        audio::SongExport e(dense, tp, inst, *lib, scratch, f);
-        ok(!e.start(EXPORT_MIDI, 0) && e.why() && std::string(e.why()).find("TOO MANY NOTES") == 0 && f.kept.empty() && f.removed == 1, "a song too dense for a MIDI file says why");
+        audio::SongExport e(pj, tp, inst, *lib, scratch, f);
+        ok(!e.start(kind, 4) && e.why() && f.kept.empty(), "nothing to play makes no file, and says so");
     }
+    // (too many notes for a MIDI file needs a song: one Ground of 16 bars holds far fewer than kMidiMostNotes. It comes back with SONG.)
     // a header that cannot be put right fails, and the file goes
     {
         struct NoRewrite : MemFiles { bool rewrite(uint32_t, const void*, size_t) override { return false; } } f;
@@ -2316,26 +2320,26 @@ static void testSongExport(SampleLib* lib) {
     // what goes wrong
     MemFiles st;
     ok(run(EXPORT_WAV, st, 3) == EXPORT_STOPPED && st.kept.empty() && st.removed == 1, "STOP takes the unfinished file away");
-    ok(!tp.playing && pj.songs[0].loop == 1, "and leaves everything as it was");
+    ok(!tp.playing, "and leaves everything as it was");
     {   // and nothing of it is heard when the instrument comes back
         MemFiles f;
-        pj.fx.send[2][1] = 120;
+        pj.fx.send[7][1] = 120;
         run(EXPORT_WAV, f, 3);
         float tl[32], tr[32], left = 0;
         for (int i = 0; i < 40; ++i) { inst.beginBlock(); inst.render(tl, tr, 32); for (int k = 0; k < 32; ++k) left = fabsf(tl[k]) > left ? fabsf(tl[k]) : left; }
         ok(left < 0.001f, "the reverb of a render given up is gone: " + std::to_string(left));
-        pj.fx.send[2][1] = 0;
+        pj.fx.send[7][1] = 0;
     }
     MemFiles st2;
     ok(run(EXPORT_STEMS, st2, 60) == EXPORT_STOPPED && st2.removed == 1, "STOP among the stems takes away the one it was on");
     MemFiles full;
     full.refuseAfter = 200000;
     ok(run(EXPORT_WAV, full) == EXPORT_FAILED && full.kept.empty() && full.removed == 1, "a card that fills up fails, and leaves no half a file");
-    ok(!tp.playing && pj.songs[0].loop == 1, "as it was after that too");
+    ok(!tp.playing, "as it was after that too");
     MemFiles no;
     no.refuseOpen = true;
-    ok(run(EXPORT_WAV, no) == -1 && !tp.playing && pj.songs[0].loop == 1, "a file that cannot be made stops it at once, and changes nothing");
-    { audio::SongExport e(pj, tp, inst, *lib, scratch, no); ok(!e.start(EXPORT_WAV, 5), "a song with no rows does not start"); }
+    ok(run(EXPORT_WAV, no) == -1 && !tp.playing, "a file that cannot be made stops it at once, and changes nothing");
+    { audio::SongExport e(pj, tp, inst, *lib, scratch, no); ok(!e.start(EXPORT_WAV, kGrounds), "no such Ground does not start"); }
 
     // it sounds again afterwards
     tp.pat = 0; tp.playGen = tp.playGen + 1; tp.playing = 1; tp.songPlaying = 0;
@@ -2353,9 +2357,9 @@ static std::vector<float> oneNote(const std::function<void(Project&)>& set, Samp
     makeNewProject(*pj);
     pj->bpm = 120;
     pj->swing = 0;
-    pj->patterns[0].lanes[lane].st[0].ov = 1;
-    if (notes > 1) pj->patterns[0].lanes[lane].st[8].ov = 1;
-    pj->patterns[0].lanes[lane].st[0].gate = 127;
+    laneEd(*pj, 0, lane).st[0].ov = 1;
+    if (notes > 1) laneEd(*pj, 0, lane).st[8].ov = 1;
+    laneEd(*pj, 0, lane).st[0].gate = 127;
     set(*pj);
     inst->init(44100.0, *pj, *tp, *lib);
     tp->playGen = 1;
@@ -2382,13 +2386,13 @@ static double rmsOf(const std::vector<float>& a) {
 
 static void testLiveControls(SampleLib* lib) {
     const auto synth = [](Project& p) {
-        Part& a = p.parts[0];
+        auto a = partEd(p, 0);
         a.pages[PG_OSC1][0] = 2;
         a.pages[PG_AMP][1] = 90;
         a.pages[PG_AMP][2] = 127;
         a.pages[PG_FLT2][5] = 1;       // filter 2 on
         a.pages[PG_FLT2][1] = 50;
-        p.patterns[0].lanes[0].root = 69;
+        laneEd(p, 0, 0).root = 69;
     };
     const std::vector<float> base = oneNote(synth, lib);
     ok(rmsOf(base) > 0.002, "a synth note sounds");
@@ -2397,15 +2401,15 @@ static void testLiveControls(SampleLib* lib) {
         ok(difference(a, from) > 0.0003, std::string(name) + " changes the sound: " + std::to_string(difference(a, from)));
     };
 #if DBOY_LEAN && DBOY_LEAN_DEFAULT   // (the lean voice is the one a Drumboy plays)
-    changes("FILTER 2 KEYTRK", [](Project& p) { p.parts[0].pages[PG_FLT2][6] = 127; }, base, synth);
-    changes("FILTER 2 ENV AMT", [](Project& p) { p.parts[0].pages[PG_FLT2][7] = 127; }, base, synth);
-    changes("GRIT WOW", [](Project& p) { p.parts[0].pages[PG_GRIT][5] = 127; }, base, synth);
-    changes("GRIT LOOP ERR", [](Project& p) { p.parts[0].pages[PG_GRIT][4] = 127; }, base, synth);
+    changes("FILTER 2 KEYTRK", [](Project& p) { partEd(p, 0).pages[PG_FLT2][6] = 127; }, base, synth);
+    changes("FILTER 2 ENV AMT", [](Project& p) { partEd(p, 0).pages[PG_FLT2][7] = 127; }, base, synth);
+    changes("GRIT WOW", [](Project& p) { partEd(p, 0).pages[PG_GRIT][5] = 127; }, base, synth);
+    changes("GRIT LOOP ERR", [](Project& p) { partEd(p, 0).pages[PG_GRIT][4] = 127; }, base, synth);
 #endif
     ok(difference(oneNote(synth, lib), base) == 0.0, "and the same project sounds the same");
 
     const auto drum = [](Project& p) {
-        Lane& l = p.patterns[0].lanes[7];
+        auto l = laneEd(p, 0, 7);
         l.smpParam(PG_SMP, 0) = 10;    // Bass Stab, the longest with a pitch
         l.smpParam(PG_SFLT, 1) = 90;
     };
@@ -2413,27 +2417,27 @@ static void testLiveControls(SampleLib* lib) {
     ok(rmsOf(dry) > 0.002, "a sampler lane sounds");
     for (int dest = 0; dest < 3; ++dest) {
         const char* const names[3] = {"MOD to CUTOFF", "MOD to PITCH", "MOD to AMP"};
-        changes(names[dest], [dest](Project& p) { Lane& l = p.patterns[0].lanes[7]; l.smpParam(PG_MOD, 0) = 60; l.smpParam(PG_MOD, 1) = 127; l.smpParam(PG_MOD, 2) = (int16_t)dest; }, dry, drum, 7);
+        changes(names[dest], [dest](Project& p) { auto l = laneEd(p, 0, 7); l.smpParam(PG_MOD, 0) = 60; l.smpParam(PG_MOD, 1) = 127; l.smpParam(PG_MOD, 2) = (int16_t)dest; }, dry, drum, 7);
     }
-    changes("MOD ENV AMT+", [](Project& p) { p.patterns[0].lanes[7].smpParam(PG_MOD, 5) = 127; }, dry, drum, 7);
-    changes("sampler GRIT DRIFT", [](Project& p) { p.patterns[0].lanes[7].smpParam(PG_GRIT, 3) = 127; }, dry, drum, 7);
-    changes("sampler GRIT WOW", [](Project& p) { p.patterns[0].lanes[7].smpParam(PG_GRIT, 5) = 127; }, dry, drum, 7);
-    changes("sampler GRIT CLIP", [](Project& p) { p.patterns[0].lanes[7].smpParam(PG_GRIT, 6) = 127; }, dry, drum, 7);
-    changes("sampler GRIT COMPAND", [](Project& p) { Lane& l = p.patterns[0].lanes[7]; l.smpParam(PG_GRIT, 0) = 6; l.smpParam(PG_GRIT, 1) = 127; }, oneNote([&](Project& p) { drum(p); p.patterns[0].lanes[7].smpParam(PG_GRIT, 0) = 6; }, lib, 7), drum, 7);
+    changes("MOD ENV AMT+", [](Project& p) { laneEd(p, 0, 7).smpParam(PG_MOD, 5) = 127; }, dry, drum, 7);
+    changes("sampler GRIT DRIFT", [](Project& p) { laneEd(p, 0, 7).smpParam(PG_GRIT, 3) = 127; }, dry, drum, 7);
+    changes("sampler GRIT WOW", [](Project& p) { laneEd(p, 0, 7).smpParam(PG_GRIT, 5) = 127; }, dry, drum, 7);
+    changes("sampler GRIT CLIP", [](Project& p) { laneEd(p, 0, 7).smpParam(PG_GRIT, 6) = 127; }, dry, drum, 7);
+    changes("sampler GRIT COMPAND", [](Project& p) { auto l = laneEd(p, 0, 7); l.smpParam(PG_GRIT, 0) = 6; l.smpParam(PG_GRIT, 1) = 127; }, oneNote([&](Project& p) { drum(p); laneEd(p, 0, 7).smpParam(PG_GRIT, 0) = 6; }, lib, 7), drum, 7);
     {   // each shape is its own, and a reversed hit moves too
         std::vector<float> shape[4];
-        for (int w = 0; w < 4; ++w) shape[w] = oneNote([&](Project& p) { drum(p); Lane& l = p.patterns[0].lanes[7]; l.smpParam(PG_MOD, 0) = 40; l.smpParam(PG_MOD, 1) = 127; l.smpParam(PG_MOD, 2) = 1; l.smpParam(PG_MOD, 3) = (int16_t)w; }, lib, 7);
+        for (int w = 0; w < 4; ++w) shape[w] = oneNote([&](Project& p) { drum(p); auto l = laneEd(p, 0, 7); l.smpParam(PG_MOD, 0) = 40; l.smpParam(PG_MOD, 1) = 127; l.smpParam(PG_MOD, 2) = 1; l.smpParam(PG_MOD, 3) = (int16_t)w; }, lib, 7);
         for (int a = 0; a < 4; ++a) for (int b = a + 1; b < 4; ++b) ok(difference(shape[a], shape[b]) > 0.0003, "the four LFO shapes differ");
-        const auto backward = [&](Project& p) { drum(p); p.patterns[0].lanes[7].smpParam(PG_SMP, 6) = 1; };
-        changes("MOD to PITCH on a reversed hit", [](Project& p) { Lane& l = p.patterns[0].lanes[7]; l.smpParam(PG_MOD, 0) = 60; l.smpParam(PG_MOD, 1) = 127; l.smpParam(PG_MOD, 2) = 1; }, oneNote(backward, lib, 7), backward, 7);
+        const auto backward = [&](Project& p) { drum(p); laneEd(p, 0, 7).smpParam(PG_SMP, 6) = 1; };
+        changes("MOD to PITCH on a reversed hit", [](Project& p) { auto l = laneEd(p, 0, 7); l.smpParam(PG_MOD, 0) = 60; l.smpParam(PG_MOD, 1) = 127; l.smpParam(PG_MOD, 2) = 1; }, oneNote(backward, lib, 7), backward, 7);
     }
-    const auto looped = [&](Project& p) { drum(p); Lane& l = p.patterns[0].lanes[7]; l.smpParam(PG_SMP, 3) = 2; l.smpParam(PG_SMP, 1) = 20; l.smpParam(PG_SMP, 2) = 60; };
-    changes("sampler GRIT LOOP ERR", [](Project& p) { p.patterns[0].lanes[7].smpParam(PG_GRIT, 4) = 127; }, oneNote(looped, lib, 7), looped, 7);
-    const auto backLoop = [&](Project& p) { looped(p); p.patterns[0].lanes[7].smpParam(PG_SMP, 6) = 1; };
-    changes("sampler GRIT LOOP ERR in reverse", [](Project& p) { p.patterns[0].lanes[7].smpParam(PG_GRIT, 4) = 127; }, oneNote(backLoop, lib, 7), backLoop, 7);
-    ok(difference(oneNote([&](Project& p) { looped(p); Lane& l = p.patterns[0].lanes[7]; l.smpParam(PG_GRIT, 4) = 127; l.smpParam(PG_GRIT, 3) = 127; l.smpParam(PG_GRIT, 5) = 127; l.smpParam(PG_GRIT, 7) = 0; }, lib, 7), oneNote(looped, lib, 7)) == 0.0, "with GRIT's MIX at 0 a sample is dry");
+    const auto looped = [&](Project& p) { drum(p); auto l = laneEd(p, 0, 7); l.smpParam(PG_SMP, 3) = 2; l.smpParam(PG_SMP, 1) = 20; l.smpParam(PG_SMP, 2) = 60; };
+    changes("sampler GRIT LOOP ERR", [](Project& p) { laneEd(p, 0, 7).smpParam(PG_GRIT, 4) = 127; }, oneNote(looped, lib, 7), looped, 7);
+    const auto backLoop = [&](Project& p) { looped(p); laneEd(p, 0, 7).smpParam(PG_SMP, 6) = 1; };
+    changes("sampler GRIT LOOP ERR in reverse", [](Project& p) { laneEd(p, 0, 7).smpParam(PG_GRIT, 4) = 127; }, oneNote(backLoop, lib, 7), backLoop, 7);
+    ok(difference(oneNote([&](Project& p) { looped(p); auto l = laneEd(p, 0, 7); l.smpParam(PG_GRIT, 4) = 127; l.smpParam(PG_GRIT, 3) = 127; l.smpParam(PG_GRIT, 5) = 127; l.smpParam(PG_GRIT, 7) = 0; }, lib, 7), oneNote(looped, lib, 7)) == 0.0, "with GRIT's MIX at 0 a sample is dry");
 #if DBOY_LEAN && DBOY_LEAN_DEFAULT
-    ok(difference(oneNote([&](Project& p) { synth(p); p.parts[0].pages[PG_GRIT][4] = 127; p.parts[0].pages[PG_GRIT][7] = 0; }, lib), base) == 0.0, "and so is a voice");
+    ok(difference(oneNote([&](Project& p) { synth(p); partEd(p, 0).pages[PG_GRIT][4] = 127; partEd(p, 0).pages[PG_GRIT][7] = 0; }, lib), base) == 0.0, "and so is a voice");
 #endif
 
     {   // the cost model costs the amps that hold a slot, the ones FxSection runs, at every block (S03 #130: one home for the binding)
@@ -2473,14 +2477,14 @@ static void testLiveControls(SampleLib* lib) {
     static audio::Instrument inst;
     makeNewProject(pj);
     pj.bpm = 90;                       // (so that following it shows)
-    pj.patterns[0].lanes[7].st[0].ov = 1;
+    laneEd(pj, 0, 7).st[0].ov = 1;
     inst.init(44100.0, pj, tp, *lib);
     inst.setClockInput(true);
     inst.setMidi(&in, [](const uint8_t* b, int n) { sent.insert(sent.end(), b, b + n); return true; });
     float l[32], r[32];
     const auto blocks = [&](int n) { for (int i = 0; i < n; ++i) { inst.beginBlock(); inst.render(l, r, 32); } };
     const auto real = [&](midi::Type t) { midi::Event e; e.type = t; in.push(e); };
-    for (Part& p : pj.parts) p.pages[PG_GLOB][4] = 1;
+    for (Sound& p : pj.sounds) audio::sounds::pagesOf(p)[PG_GLOB][4] = 1;
     blocks(2);
     ok(tp.clockExt == 1 && !tp.playing, "CLOCK MIDI: nothing has started");
     real(midi::Type::Start);
@@ -2523,21 +2527,13 @@ static void testLiveControls(SampleLib* lib) {
         for (int i = 0; i < 30; ++i) { real(midi::Type::Clock); blocks(29); }
         ok(abs((int)pj.bpm - was) <= 2, "a gap in the ticks leaves the tempo: " + std::to_string((int)pj.bpm));
         real(midi::Type::Stop); blocks(2);
-        pj.songs[0].rows[0] = {0, 1};
-        pj.songs[0].nRows = 1;
-        tp.songPlaying = 1;
         tp.nextPat = 2;
         real(midi::Type::Start); blocks(2);
+        ok(tp.nextPat == -1, "a START from outside drops a queued Ground (songs went with the SONG key)");
         real(midi::Type::Stop); blocks(2);
-        ok(!tp.songPlaying && tp.nextPat == -1, "a STOP from outside ends a song as the panel does");
-        tp.startRow = 0;
-        real(midi::Type::Start); blocks(2);
-        ok(tp.songPlaying && tp.playRow == 0 && tp.pat == 0, "START on the SONG screen plays the song");
-        real(midi::Type::Stop); blocks(2);
-        tp.startRow = -1;
     }
     // inside
-    for (Part& p : pj.parts) p.pages[PG_GLOB][4] = 0;
+    for (Sound& p : pj.sounds) audio::sounds::pagesOf(p)[PG_GLOB][4] = 0;
     pj.bpm = 120;
     sent.clear();
     real(midi::Type::Start); real(midi::Type::Clock); blocks(4);
@@ -2583,7 +2579,7 @@ static void testLiveControls(SampleLib* lib) {
     tp.playing = 0;
     blocks(2);
     ok(!gateNow && risen >= 3 && risen <= 5, "and two pulses to a beat: " + std::to_string(risen));
-    for (Part& p : pj.parts) p.pages[PG_GLOB][4] = 2;
+    for (Sound& p : pj.sounds) audio::sounds::pagesOf(p)[PG_GLOB][4] = 2;
     tp.gstep = -1; tp.pstep = 0; tp.playGen = tp.playGen + 1;
     tp.playing = 1;
     blocks(2);
@@ -2598,10 +2594,10 @@ static void testLiveControls(SampleLib* lib) {
     tp.playing = 0;
     blocks(2);
     inst.setSyncPins(nullptr, nullptr);
-    for (Part& p : pj.parts) p.pages[PG_GLOB][4] = 0;
+    for (Sound& p : pj.sounds) audio::sounds::pagesOf(p)[PG_GLOB][4] = 0;
     pj.bpm = 120;
     // a render pays no attention to any of this
-    for (Part& p : pj.parts) p.pages[PG_GLOB][4] = 1;
+    for (Sound& p : pj.sounds) audio::sounds::pagesOf(p)[PG_GLOB][4] = 1;
     inst.setRendering(true);
     blocks(2);
     ok(tp.clockExt == 0, "a render keeps its own time");
@@ -2615,14 +2611,14 @@ static void testLiveControls(SampleLib* lib) {
     blocks(2);
     ok(tp.clockExt == 0, "with nothing that could send a clock, CLOCK stays inside: PLAY must not wait for nothing");
     inst.setClockInput(true);
-    for (Part& p : pj.parts) p.pages[PG_GLOB][4] = 0;
+    for (Sound& p : pj.sounds) audio::sounds::pagesOf(p)[PG_GLOB][4] = 0;
     blocks(2);
 
     // ---- the pedal
     const auto noteEvent = [&](midi::Type t, int ch, int note, int vel) { midi::Event e; e.type = t; e.channel = (uint8_t)ch; e.data1 = (uint8_t)note; e.data2 = (uint8_t)vel; in.push(e); };
-    for (LaneMidi& m : pj.midi) m.ch = 0;
-    pj.parts[0].pages[PG_AMP][2] = 127;
-    pj.parts[0].pages[PG_AMP][3] = 5;
+    for (Sound& m : pj.sounds) m.midiCh = 0;
+    partEd(pj, 0).pages[PG_AMP][2] = 127;
+    partEd(pj, 0).pages[PG_AMP][3] = 5;
     inst.setLivePart(0);
     noteEvent(midi::Type::ControlChange, 0, 64, 127);
     noteEvent(midi::Type::NoteOn, 0, 60, 100); blocks(100);
@@ -2670,21 +2666,21 @@ static void testPresetLibrary(SampleLib* lib) {
         presetLoad(i);
         if (presetCat(i) < 1 || presetCat(i) >= kPresetCatCount) { ++badCat; continue; }
         InstRig r(lib);
-        Part& part = r.pj->parts[0];
+        auto part = partEd(*r.pj, 0);
         applyPresetIndex(part.pages, i);
         if (presetVoices(i) > 0) part.voices = (uint8_t)presetVoices(i);
         // the knob ranges: what the file loader would leave unchanged
         Project* chk = new Project;
         makeDefaultProject(*chk);
-        memcpy(chk->parts[0].pages, part.pages, sizeof(part.pages));
+        memcpy(partEd(*chk, 0).pages, part.pages, sizeof(part.pages));
         Project* copy = new Project;
         memcpy(copy, chk, sizeof(Project));
         sanitize(*chk);
-        if (memcmp(chk->parts[0].pages, copy->parts[0].pages, sizeof(part.pages)) != 0) { ++outOfRange; if (firstRange.empty()) firstRange = presetName(i); }
+        if (memcmp(partEd(*chk, 0).pages, partEd(*copy, 0).pages, sizeof(part.pages)) != 0) { ++outOfRange; if (firstRange.empty()) firstRange = presetName(i); }
         delete chk; delete copy;
         if (cost::partCost(partDesc(*r.pj, 0), kFwCost) > kVoiceBudget + 0.001f) { ++overBudget; if (firstBudget.empty()) firstBudget = presetName(i); }
-        Lane& a = r.pj->patterns[0].lanes[0];
-        a.mute = 0; a.eu = 0; a.n = 4; for (Step& st : a.st) { st.ov = 0; st.gate = 80; } a.st[0].ov = 1; a.st[2].ov = 1;
+        auto a = laneEd(*r.pj, 0, 0);
+        a.mute = 0; a.eu = 0; a.n = 4; for (auto st : a.st) { st.ov = 0; st.gate = 80; } a.st[0].ov = 1; a.st[2].ov = 1;
         r.tp.playing = 1; r.tp.playGen = 1;
         r.run(800);
         bool fin = true;
@@ -2708,7 +2704,7 @@ static void testPresetLibrary(SampleLib* lib) {
             const int i = presetIdAt(k);
             presetLoad(i);
             InstRig r(lib);
-            Part& part = r.pj->parts[0];
+            auto part = partEd(*r.pj, 0);
             applyPresetIndex(part.pages, i);
             if (presetVoices(i) > 0) part.voices = (uint8_t)presetVoices(i);
             applyPresetFx(r.pj->fx, 0, i);
@@ -2719,8 +2715,8 @@ static void testPresetLibrary(SampleLib* lib) {
             const double total = partCost(*r.pj, 0) + fxCostOf(*r.pj);   // the preset's part with its amp, and the shared effects it sends to
             worstTotal = std::max(worstTotal, total);
             if (total > kVoiceBudget + 0.001) ++fxOverBudget;
-            Lane& a = r.pj->patterns[0].lanes[0];
-            a.mute = 0; a.eu = 0; a.n = 4; for (Step& st : a.st) { st.ov = 0; st.gate = 80; } a.st[0].ov = 1; a.st[2].ov = 1;
+            auto a = laneEd(*r.pj, 0, 0);
+            a.mute = 0; a.eu = 0; a.n = 4; for (auto st : a.st) { st.ov = 0; st.gate = 80; } a.st[0].ov = 1; a.st[2].ov = 1;
             r.tp.playing = 1; r.tp.playGen = 1;
             r.run(900);
             r.tp.playing = 0;
@@ -2814,11 +2810,11 @@ static void testPresetLibrary(SampleLib* lib) {
 // A step's effects locks reach the sound: the reverb send of one step, the amp's drive of another; and they let go.
 static void testFxLocks(SampleLib* lib) {
     auto rig = [&](InstRig& r, bool lockSend, bool lockAmp) {
-        Lane& a = r.pj->patterns[0].lanes[0];
+        auto a = laneEd(*r.pj, 0, 0);
         a.mute = 0; a.eu = 0; a.n = 16;
-        for (Step& st : a.st) { st.ov = 0; st.gate = 24; st.nLocks = 0; }
+        for (auto st : a.st) { st.ov = 0; st.gate = 24; st.nLocks = 0; }
         a.st[0].ov = 1; a.st[8].ov = 1;
-        r.pj->parts[0].voices = 2;
+        partEd(*r.pj, 0).voices = 2;
         if (lockSend) a.st[0].setLock(lockKey(PG_FXSEND, 1), 127);   // REVERB send, 0 in the part
         if (lockAmp) a.st[0].setLock(lockKey(PG_FXAMP, 1), 127);     // amp DRIVE, 0 in the part
         r.pj->fx.send[0][1] = 0;
@@ -2843,34 +2839,20 @@ static void testFxLocks(SampleLib* lib) {
         lock.run(5000);   // 3.6 s
         ok(lock.inst->effects().asleep(fx::FxSection::REVERB), "the send let go: the reverb is asleep again once its tail is out");
     }
-    {   // the amp
-        InstRig lock(lib), plain(lib);
-        for (InstRig* r : {&lock, &plain}) { r->pj->fx.amp[0][0] = 2; r->pj->fx.amp[0][1] = 10; }   // CRUNCH, a little drive
-        rig(lock, false, true);
-        rig(plain, false, false);
-        lock.pj->fx.amp[0][0] = 2; plain.pj->fx.amp[0][0] = 2;
-        lock.pj->fx.amp[0][1] = 10; plain.pj->fx.amp[0][1] = 10;
-        lock.run(1500); plain.run(1500);   // the first step and the second note (step 9 at 1.02 s)
-        const double d0 = energy(lock.L, 0.0, 0.12) - energy(plain.L, 0.0, 0.12);
-        double diff0 = 0, diff9 = 0;
-        for (size_t i = 0; i < (size_t)(0.12 * 44100); ++i) diff0 += (double)(lock.L[i] - plain.L[i]) * (lock.L[i] - plain.L[i]);
-        for (size_t i = (size_t)(1.03 * 44100); i < (size_t)(1.12 * 44100) && i < lock.L.size(); ++i) diff9 += (double)(lock.L[i] - plain.L[i]) * (lock.L[i] - plain.L[i]);
-        (void)d0;
-        ok(diff0 > 1e-4, "the locked step's note is played through the amp at DRIVE 127: " + std::to_string(diff0));
-        ok(diff9 < 0.02 * diff0 + 1e-9, "the next note is as the part's own: " + std::to_string(diff9) + " vs " + std::to_string(diff0));
-    }
-    for (int order = 0; order < 2; ++order) {   // two lanes of a part lock the same send in the same step: the lane that sets last (the higher one) wins
+    // (the amp DRIVE step lock is gone with the flip: v10 locks are a sound's own params, and the amp is an effect slot; X10 #213 binds
+    //  slot params to locks again)
+    for (int order = 0; order < 2; ++order) {   // two lanes lock their reverb sends in the same step: since v10 each is its own sound, so the 127 wakes it either way
         InstRig r(lib);
-        Lane& l0 = r.pj->patterns[0].lanes[0];
-        Lane& l1 = r.pj->patterns[0].lanes[1];
+        auto l0 = laneEd(*r.pj, 0, 0);
+        auto l1 = laneEd(*r.pj, 0, 1);
         rig(r, false, false);
         l1.part = 0; l1.mute = 0; l1.eu = 0; l1.n = 16;
-        for (Step& st : l1.st) { st.ov = 0; st.gate = 24; st.nLocks = 0; }
+        for (auto st : l1.st) { st.ov = 0; st.gate = 24; st.nLocks = 0; }
         l1.st[0].ov = 1;
         l0.st[0].setLock(lockKey(PG_FXSEND, 1), order == 0 ? 127 : 0);
         l1.st[0].setLock(lockKey(PG_FXSEND, 1), order == 0 ? 0 : 127);
         r.run(40);
-        ok(r.inst->effects().asleep(fx::FxSection::REVERB) == (order == 0), order == 0 ? "the higher lane's 0 wins: the reverb stays asleep" : "the higher lane's 127 wins: the reverb wakes");
+        ok(!r.inst->effects().asleep(fx::FxSection::REVERB), order == 0 ? "the lower lane's 127 wakes the reverb" : "the higher lane's 127 wakes the reverb");
     }
     {   // the tokens: a release for another set does nothing; the right one lets go; junk is ignored
         InstRig r(lib);
@@ -2910,7 +2892,7 @@ static void testMonoPhrase(SampleLib* lib) {
         for (int preset : {-1, 10 /* Acid Roll */, 12}) {
             InstRig r(lib);
             midi::SpscQueue<64> q;   // this run's own queue
-            Part& part = r.pj->parts[0];
+            auto part = partEd(*r.pj, 0);
             if (preset >= 0) { presetLoad(preset); applyPresetIndex(part.pages, preset); }
             part.voices = (uint8_t)voices;
             r.run(1);

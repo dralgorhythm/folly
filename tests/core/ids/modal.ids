@@ -1,0 +1,13 @@
+# engines/Modal.cpp parameters: <unit>.<index> <name>. Append only.
+modal.0 HARDNESS
+modal.1 NOISE
+modal.2 BURST
+modal.3 VEL_HARD
+modal.4 MATERIAL
+modal.5 TUNE
+modal.6 STRETCH
+modal.7 DECAY
+modal.8 DAMP
+modal.9 POSITION
+modal.10 BEND
+modal.11 BEND_TIME

@@ -36,10 +36,10 @@ int main(int argc, char** argv) {
     const double seconds = atof(argv[3]);
     static audio::SharedTables tables;
     tables.build();
-    static app::Part part;
+    static app::Sound part;
     memset(&part, 0, sizeof part);
-    app::defaultSynthPages(part.pages);
-    if (id >= 0) { if (!app::presetLoad(id) || !app::applyPresetIndex(part.pages, id)) { fprintf(stderr, "no preset %d\n", id); return 1; } }
+    app::defaultSynthPages(audio::sounds::pagesOf(part));
+    if (id >= 0) { if (!app::presetLoad(id) || !app::applyPresetIndex(audio::sounds::pagesOf(part), id)) { fprintf(stderr, "no preset %d\n", id); return 1; } }
     audio::Patch patch;
     audio::makePatch(part, nullptr, 0, 0, patch);
     lean::Params prm;
