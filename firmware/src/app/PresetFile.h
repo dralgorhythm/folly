@@ -36,6 +36,7 @@ constexpr int kPresetFirstUser = 1000;     // a preset saved on the Drumboy gets
 constexpr int kPresetIdMax = 32000;        // a project stores the id in an int16
 constexpr int kPresetNameMax = 20;
 constexpr int kPresetFileMax = 31;         // the file name, with its .PRS
+constexpr int kPresetSampleMax = 63;       // the lasting name of the card sample a preset plays ("ATTIC RIDE/Cymbal Bell.wav")
 constexpr int kPresetVoicesMax = 5;        // a sound's voices a preset may ask for: 1..5
 constexpr int kPresetSends = 3;            // DELAY, REVERB, CHORUS
 constexpr int kPresetBanks = 2;            // CATHODE's oscillators that can play a wavetable bank: OSC 1, OSC 2
@@ -60,6 +61,8 @@ struct PresetRecord {
     uint8_t bank[kPresetBanks];
     char name[kPresetNameMax + 2];
     int16_t v[cap::kSoundParams];          // the engine's values by ParamDef index, as a Sound holds them (CATHODE: WAVE is 4 + a bank); past its count: 0
+    char sample[kPresetSampleMax + 1];     // an engine that plays a sample (playsSample): the lasting name of a card sample (SampleLib::keyOf), "" = v[0] is a built-in one's number
+    int16_t sampleAt;                      // ... its number on this card (presetLoad finds it), -1 none: v[0] plays. Not in the file
     int16_t colour[cap::kColourParams];    // COLOUR's, by its ParamDef index (loading keeps the lane's PAN, and its LEVEL unless mask has PM_LEVEL)
     uint8_t send[kPresetSends];            // DELAY, REVERB, CHORUS sends (loading sets COLOUR's DELAY and REVERB from these)
     uint8_t mask;                          // PM_*: which of the effect settings below the preset carries, and PM_LEVEL
@@ -182,7 +185,9 @@ inline void presetColourDefaults(PresetRecord& r) {
 
 // ---- version 2: magic "DBPR", 2, id, engine, role, voices, value count, COLOUR count, tags (0: C11's), name[24], sends[3], mask, amp[8], delay[8],
 // reverb[8], chorus[8], COLOUR int16[16], values int16[72], CRC-32. A value or COLOUR entry past its count (a file older than an appended
-// parameter) takes its default; every value is brought into its ParamDef's range.
+// parameter) takes its default; every value is brought into its ParamDef's range. An engine that plays a sample (playsSample) keeps the lasting
+// name of a card sample after its values, zero-ended: another card numbers its samples its own way. Its value 0 is then the built-in sample
+// that plays where the card lacks it.
 constexpr int kPresetOffName = 16, kPresetOffSends = 40, kPresetOffFx = 44, kPresetOffColour = 76;
 constexpr int kPresetOffValues = kPresetOffColour + 2 * cap::kColourParams;
 static_assert(kPresetOffValues + 2 * cap::kSoundParams + 4 == kPresetSize, "the version 2 layout fills its 256 bytes");
@@ -196,6 +201,7 @@ inline PresetParse parsePresetV2(const uint8_t* d, size_t n, PresetRecord& out) 
     r.engine = presetRd16(d + 8);
     r.role = d[10];
     r.voices = d[11];
+    r.sampleAt = -1;
     const int nv = d[12], nc = d[13];
     memcpy(r.name, d + kPresetOffName, kPresetNameMax + 2);
     const uint8_t none[kPresetBanks] = {255, 255};
@@ -208,6 +214,11 @@ inline PresetParse parsePresetV2(const uint8_t* d, size_t n, PresetRecord& out) 
     auto clampDef = [](int v, const core::ParamDef& p) { return (int16_t)(v < p.lo ? p.lo : v > p.hi ? p.hi : v); };
     for (int i = 0; i < count; ++i)
         r.v[i] = i < nv ? clampDef((int16_t)presetRd16(d + kPresetOffValues + 2 * i), defs[i]) : defs[i].def;
+    if (core::playsSample(r.engine)) {
+        const int room = 2 * (cap::kSoundParams - nv) < kPresetSampleMax ? 2 * (cap::kSoundParams - nv) : kPresetSampleMax;
+        memcpy(r.sample, d + kPresetOffValues + 2 * nv, (size_t)room);   // (r is zeroed and one longer: it ends)
+        for (const char* c = r.sample; *c; ++c) if (*c < 0x20) return PresetParse::Field;   // (a signed char: past ASCII is refused too)
+    }
     for (int i = 0; i < colours && i < cap::kColourParams; ++i)
         r.colour[i] = i < nc ? clampDef((int16_t)presetRd16(d + kPresetOffColour + 2 * i), cd[i]) : cd[i].def;
     for (int i = 0; i < kPresetSends; ++i) r.send[i] = d[kPresetOffSends + i] > 127 ? 127 : d[kPresetOffSends + i];
@@ -250,6 +261,10 @@ inline void encodePresetFile(const PresetRecord& r, uint8_t out[kPresetSize]) {
     memcpy(out + kPresetOffFx + 3 * kFxParams, r.chorus, kFxParams);
     for (int i = 0; i < out[13]; ++i) presetWr16(out + kPresetOffColour + 2 * i, (uint16_t)r.colour[i]);
     for (int i = 0; i < count; ++i) presetWr16(out + kPresetOffValues + 2 * i, (uint16_t)r.v[i]);
+    if (core::playsSample(r.engine) && r.sample[0]) {
+        memcpy(out + kPresetOffValues + 2 * count, r.sample, sizeof r.sample);
+        static_assert(2 * (cap::kSoundParams - 40) >= kPresetSampleMax + 1, "the name fits after 40 values");
+    }
     presetWr32(out + kPresetSize - 4, presetCrc(out, kPresetSize - 4));
 }
 

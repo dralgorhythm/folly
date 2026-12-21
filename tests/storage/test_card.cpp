@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "../app/HeapSeal.h"
 #include "FatAudit.h"
 #include "SdModel.h"
 #include "Smf.h"
@@ -14,6 +15,7 @@
 #include "app/PresetFile.h"
 #include "app/Roles.h"
 #include "app/Kit.h"
+#include "app/MidiPhrase.h"
 #include "app/ProjectFile.h"
 #include "board/Card.h"
 #include "board/CardSoak.h"
@@ -34,7 +36,7 @@ size_t sdramHeapBytesUsed() { return 0; }
 bool inSdram(const void*) { return false; }
 }
 
-constexpr int kCardPresets = 40 + 22;   // and the ones built into the firmware: the engines' 22 (count-ok: a test expectation)
+constexpr int kCardPresets = 40 + 26;   // and the ones built into the firmware: the engines' 26 (count-ok: a test expectation)
 
 static SampleLib* lib;
 static Project* pj;
@@ -1224,7 +1226,7 @@ static void testTakes() {
 static long gBigBlocks = 0;
 static long gFirmwareBytes = -1;   // counted while >= 0: every byte taken, given back or not, as the board's bump heap sees it
 void* operator new(size_t n) {
-    if (gFirmwareBytes >= 0) gFirmwareBytes += (long)n;
+    if (gFirmwareBytes >= 0 && !gHeapOpen) gFirmwareBytes += (long)n;
     void* p = malloc(n ? n : 1);
     if (!p) throw std::bad_alloc();
     return p;
@@ -1232,7 +1234,7 @@ void* operator new(size_t n) {
 void operator delete(void* p) noexcept { free(p); }
 void operator delete(void* p, size_t) noexcept { free(p); }
 void* operator new[](size_t n) {
-    if (gFirmwareBytes >= 0) gFirmwareBytes += (long)n;
+    if (gFirmwareBytes >= 0 && !gHeapOpen) gFirmwareBytes += (long)n;
     if (n >= gfx::kBackdropHeader + 1000 && n <= gfx::kBackdropFileMax) ++gBigBlocks;
     void* p = malloc(n ? n : 1);
     if (!p) throw std::bad_alloc();
@@ -1449,6 +1451,41 @@ static void testPhrases() {
     printf("  card: phrases read at boot by path (.MID by folder role or drum split, .PHR), damaged and other files skipped, nothing written\n");
 }
 
+// Everything the main loop asks of a card after start-up takes no memory: the board's heap is sealed by then (memory/SdramHeap.h). The start is main()'s,
+// with the card out, so what a card needs has to be there before the card is.
+static void testSealedHeap() {
+    static app::Phrase mem[cap::kPhraseBank];
+    app::PhraseBank bank;
+    bank.init(mem, cap::kPhraseBank);
+    baseCard();
+    pin(false);
+    CHECK(!boot());
+    projectFileInit();
+    midiPhrasesInit();
+    project(1);
+    int missing = 0, id = -1;
+    SlotInfo info;
+    const PresetRecord r = preset("Sealed", 3);
+    PresetRecord rec = r;
+    gFirmwareBytes = 0;
+    pin(true);
+    CHECK(loopFor(200) == 1);
+    presetsOpen(board::card.presets());
+    CHECK(board::card.saveSlot(0, *pj, *lib) && board::card.saveSlot(0, *pj, *lib) && board::card.slotInfo(0, info));
+    CHECK(board::card.loadSlot(0, *pj, *scratch, *lib, missing));
+    CHECK(board::card.keepWork(*pj, {0, 0, true}, *lib));
+    board::card.loadPhrases(bank, *scratch, *lib, 0, 0);
+    CHECK(presetSave(rec, -1, id) == PresetSave::Ok);
+    sd::faults.writeRejected = 2;
+    CHECK(!board::card.saveSlot(0, *pj, *lib));
+    sd::faults.writeRejected = -1;
+    CHECK(board::card.saveSlot(0, *pj, *lib) && board::card.deleteSlot(0));
+    CHECK(board::card.exportOpen("Export/A", "B.wav") && board::card.exportWrite(mem, 100) && board::card.exportRewrite(0, mem, 44) && board::card.exportClose(true));
+    CHECK(gFirmwareBytes == 0);
+    gFirmwareBytes = -1;
+    printf("  card: a session with a late card, a fault, saves, loads and an export takes no memory\n");
+}
+
 void testCard() {
     lib = new SampleLib;
     pj = new Project;
@@ -1460,6 +1497,7 @@ void testCard() {
     testWriteErrors();
     testCardComesBack();
     testPackSurvives();
+    testSealedHeap();
     testReviewCases();
     testAttackCases();
     testFolderGrowth();

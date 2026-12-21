@@ -243,6 +243,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void dropSurplusStarts();
     void endLaneNote(int part, int note, int gen = -1);
     void endPreview();
+    void stopSamples();
     void renderLanes(int from, int to);
     void trimNotes(int part, int most);
     void countStart(uint32_t onCycles, uint32_t patchCycles, bool built);   // a note start's cycles into sec_ (board sessions)

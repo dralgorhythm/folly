@@ -60,6 +60,10 @@ runf "sky:|FAILED" python3 tools/bake_sky.py check   # the Constellation world's
 step "generated tables (PRISM wavetables: firmware/src/engines/PrismTables.inc is what tools/gen_prism_tables.py makes)"
 runf "FAILED|differs" python3 tools/gen_prism_tables.py --check
 
+step "the manual (web/www/manual.html and credits.html are what web/manual and the firmware's own tables make; every key, knob and page it names exists)"
+runf "FAILED|manual:" python3 web/tools/make_manual_page.py --check
+runf "reported|FAILED" python3 web/tools/make_manual_page.py --self-test
+
 step "preset files"
 runf "." python3 tools/prs.py check content/presets
 # The CATHODE originals (tests/ref/content, what tools/cathode_migrate.py translates) are still what the generators make from content/data:
