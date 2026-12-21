@@ -22,6 +22,9 @@
 //                                             A preset passes when both notes grade A or B with one release window let off (PR 524's rule).
 //                                             The rule's gain match is kept as the file's COLOUR LEVEL (PM_LEVEL) when it is 0.5 dB or more.
 // Output: one TSV row per preset and note, then a summary on stderr. The gaps column names what the rules dropped (see kGapNames).
+// Tuning a rule (env): PT_SET="4=300,14=0" overrides PRISM values after translate(); PT_LEAN=1 prints each preset's lean values; PT_BANDS=1 the
+// signed PRISM - CATHODE difference per third-octave band; PT_DUMP=1 both voices' bands at the loudest frame; PT_BANDS_TO=N grades the bands
+// under N only (diagnostic: what a PRISM change would win). kx("PT_...") marks a factor fitted over the library; set it to sweep.
 #include <dirent.h>
 #include <math.h>
 #include <stdio.h>
@@ -363,16 +366,29 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     v[pr::TIMBRE] = (int16_t)clampTo(pr::TIMBRE, permille(timbre));
     v[pr::MORPH] = (int16_t)clampTo(pr::MORPH, permille(morph));
     v[pr::TUNE] = (int16_t)clampTo(pr::TUNE, 600.0f + 10.0f * pitch);
-    // the sub (the lean voice's is a sine too), relative to the oscillator's level; noise likewise
-    const float oscLev = std::max(P.level[d], 0.05f);
+    // the sub (the lean voice's is a sine too), relative to the oscillator's level; noise likewise. PRISM scales its oscillators down
+    // when it plays more than one (Prism.cpp setBlock: VA's pair by 1 / (1 + 0.6 B), SUPERSAW's saws to unit power) and adds the sub and
+    // noise after that, so they follow it down; the rule once left them 4 dB hot beside a twin. Fitted over the whole library (sum of p95,
+    // passes): the sub sits at the lean sub's own ratio (both sines), the noise at 1.2 times (was 1.25 and 2: 2 and 4.4 dB hot).
+    float oscGain = 1.0f;
+    if (model == pr::kVa) {
+        const float bLev = v[pr::O2_LEVEL] != 0 ? fabsf((float)v[pr::O2_LEVEL]) * 0.001f : std::min(1.0f, std::max(0.0f, timbre * 20.0f));
+        oscGain = 1.0f / (1.0f + 0.6f * bLev);
+    } else if (model == pr::kSupersaw) {
+        const float t = std::min(1.0f, timbre), m = std::min(1.0f, morph);
+        float pw = (1.0f - 0.6f * m) * (1.0f - 0.6f * m);
+        for (int pair = 1; pair <= 3; ++pair) { const float l = std::min(1.0f, std::max(0.0f, t * 3.0f - (float)(pair - 1))) * (0.5f + 0.5f * m); pw += 2.0f * l * l; }
+        oscGain = 1.0f / sqrtf(pw);
+    }
+    const float oscLev = std::max(P.level[d], 0.05f) / oscGain;
     // PRISM's sub sits an octave under the oscillator; the lean voice's under the NOTE (SUB OCT), whatever the oscillator's octave
-    v[pr::SUB] = (int16_t)clampTo(pr::SUB, permille(P.subLevel / oscLev * 1.25f));
+    v[pr::SUB] = (int16_t)clampTo(pr::SUB, permille(P.subLevel / oscLev * kx("PT_SUB")));
     if (P.subLevel > 0.0f) {   // SUB OCT: octaves under the oscillator less one; the lean sub sits 12 SUB OCT under the note
         const float rel = (12.0f * (float)P.subOct - pitch) / 12.0f, so = -1.0f - rel;
         v[pr::SUB_OCT] = (int16_t)clampTo(pr::SUB_OCT, so);
         if (fabsf(so - lroundf(so)) > 0.04f || so < -1.0f || so > 2.0f) gaps |= kGapSubPitch;
     }
-    v[pr::NOISE] = (int16_t)clampTo(pr::NOISE, permille(P.noise / oscLev * 2.0f));
+    v[pr::NOISE] = (int16_t)clampTo(pr::NOISE, permille(P.noise / oscLev * 1.2f * kx("PT_NOISE")));
     v[pr::VEL_TIMB] = 0;
     // the filter
     // SOVIET is the lean voice's SVF low-pass (LeanPart.cpp runFilter), its Q bent to 1 / (2 (1 - r) + 0.02 r) for r = reso01(q): PRISM's
@@ -383,13 +399,13 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     v[pr::FTYPE] = (int16_t)(acid ? pr::kAcid : ladder ? pr::kLadder : (P.model == lean::M_BP ? pr::kBp : (P.model == lean::M_HP ? pr::kHp : pr::kLp)));
     if (P.model == lean::M_NOTCH) gaps |= kGapNotch;
     // PRISM tracks the oscillator's pitch (TUNE included), the lean voice the note's: take TUNE's share back off the cutoff
-    const float cutOct = log2f(P.cutoff) - 0.8f * P.keyTrack * pitch / 12.0f + kx("PT_CUT", 0.0f);
+    const float cutOct = log2f(P.cutoff) - 0.8f * P.keyTrack * pitch / 12.0f;
     v[pr::CUTOFF] = (int16_t)clampTo(pr::CUTOFF, (cutOct - 4.321928f) / 9.965784f * 1000.0f);
     float q = std::max(0.5f, std::min(20.0f, P.q));
     if (soviet) { const float r = (2.0f - 1.0f / q) / 1.95f; q = std::min(20.0f, 1.0f / (2.0f * (1.0f - r) + 0.02f * r)); }
     v[pr::RESO] = (int16_t)clampTo(pr::RESO, permille(ladder ? (P.model == lean::M_CLASSIC ? kx("PT_RC", 0.2f) : 1.0f) * (2.0f - 1.0f / q) / 1.95f : (2.0f - 1.0f / q) / 1.96f));
-    v[pr::FENV] = (int16_t)clampTo(pr::FENV, P.envAmt * 4.0f / 7.0f * 1000.0f * kx("PT_FENV"));   // matrix units are 4 octaves; F ENV 1000 is 7
-    v[pr::FDECAY] = (int16_t)clampTo(pr::FDECAY, (P.decMs * 0.8f + 20.0f) * kx("PT_FDEC"));           // the lean voice's Env2 falls 60 dB over this
+    v[pr::FENV] = (int16_t)clampTo(pr::FENV, P.envAmt * 4.0f / 7.0f * 1000.0f);   // matrix units are 4 octaves; F ENV 1000 is 7
+    v[pr::FDECAY] = (int16_t)clampTo(pr::FDECAY, P.decMs * 0.8f + 20.0f);           // the lean voice's Env2 falls 60 dB over this
     v[pr::KEYTRK] = (int16_t)clampTo(pr::KEYTRK, permille(0.8f * P.keyTrack));     // 4 octaves over 5 octaves of pitch
     v[pr::DRIVE] = (int16_t)clampTo(pr::DRIVE, permille(P.drive));
     v[pr::CLIP] = (int16_t)clampTo(pr::CLIP, permille(P.clip));   // CATHODE's GRIT CLIP: the same stage, after the envelope
@@ -403,11 +419,11 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
         if (P.gritCompand > 0.0f || P.gritDrift > 0.0f || P.gritWow > 0.0f || P.gritLoopErr > 0.0f) gaps |= kGapGrit;
     }
     // the amplitude envelope (both fall 60 dB over DECAY and RELEASE)
-    v[pr::ATTACK] = (int16_t)clampTo(pr::ATTACK, P.atkMs * kx("PT_ATK"));   // the lean attack is an RC curve toward 1.3, as ATK CURVE RC
+    v[pr::ATTACK] = (int16_t)clampTo(pr::ATTACK, P.atkMs);   // the lean attack is an RC curve toward 1.3, as ATK CURVE RC
     v[pr::ATK_CURVE] = 1;
-    v[pr::DECAY] = (int16_t)clampTo(pr::DECAY, P.decMs * kx("PT_DEC"));
+    v[pr::DECAY] = (int16_t)clampTo(pr::DECAY, P.decMs);
     v[pr::SUSTAIN] = (int16_t)clampTo(pr::SUSTAIN, permille(P.sustain));
-    v[pr::RELEASE] = (int16_t)clampTo(pr::RELEASE, P.relMs * kx("PT_REL"));
+    v[pr::RELEASE] = (int16_t)clampTo(pr::RELEASE, P.relMs);
     // the LFO: lean dest 0 cutoff (1 octave at full), 1 pitch (about 1 semitone at full), 2 level, 3 PD/position
     v[pr::LFO_RATE] = (int16_t)clampTo(pr::LFO_RATE, P.lfoRate * 100.0f);
     v[pr::LFO_FREE] = 1;   // the lean LFO runs on the lane's clock
