@@ -1,6 +1,8 @@
 // Plays a project through the whole instrument on the host (the sequencer, the CATHODE parts, the sampler, the mix) and writes a
 // 16-bit stereo WAV. Prints the level, the voices each part used, and how long a 32-sample block took to render here.
 //   render_song <out.wav> [seconds] [solo part 0..2] [project.dbp]
+// FACTORY=n plays factory project n; STARTER=n deals Starter card n onto a new project (app/Starters.h); KEY and SCALE (0..11, a kScales
+// index) set the project's key first, as a Starter leaves it (H06 gives each its own).
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,6 +19,7 @@
 #include "engines/ColourParams.h"
 #include "app/ProjectFile.h"
 #include "app/SampleLib.h"
+#include "app/Starters.h"
 #include "audio/Instrument.h"
 
 using namespace app;
@@ -56,6 +59,12 @@ int main(int argc, char** argv) {
     static Project pj;
     makeDefaultProject(pj);
     if (getenv("FACTORY")) makeFactoryProject(atoi(getenv("FACTORY")), pj);
+    if (getenv("STARTER")) {
+        makeNewProject(pj);
+        if (!dealStarter(pj, (uint16_t)atoi(getenv("STARTER")), 0, true)) { fprintf(stderr, "not a Starter card\n"); return 2; }
+    }
+    if (getenv("KEY")) pj.key = (uint8_t)atoi(getenv("KEY"));
+    if (getenv("SCALE")) pj.scale = (uint8_t)atoi(getenv("SCALE"));
     if (getenv("NOLOCKS")) {   // the same project with every step's locks taken off: what they do
         for (Ground& g : pj.grounds) g.nLocks = 0;
     }
