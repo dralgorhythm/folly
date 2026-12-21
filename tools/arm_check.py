@@ -67,9 +67,10 @@ def toolchain():
         os.symlink("newlib", lib + "/lib")
         os.symlink("../../include/newlib", lib + "/include")
         os.rename(tmp, home)
-    except BaseException:
+    except (OSError, tarfile.TarError) as e:
+        sys.exit(f"Could not fetch CI's compiler ({e}): read the numbers from CI's ARM job. If a package is gone, update DEBS")
+    finally:
         shutil.rmtree(tmp, ignore_errors=True)
-        raise
     return home + "/usr"
 
 
@@ -121,25 +122,29 @@ COUNT = re.compile(r"^([a-z][\w.]*) +(\d+) +(\d+|-) +\S+$", re.M)   # qemu_kerne
 
 
 def seed(text, base):
-    """Writes the measured figure into each ledger line this tree moved. New rows are printed: they need a description.
-    A row that main left inside the gate and this tree didn't touch stays: it isn't this PR's to explain."""
-    before = {k: n for k, n, _ in COUNT.findall(open(base[:-4] + ".counts").read())}
+    """Writes the measured figure into each ledger line this tree moved: a Kernels row it moved past DRIFT against the base's own count,
+    or one the gate refuses. Smaller drift that main left stays, and drift that is written says whose it is. New rows are printed: they
+    need a description."""
+    before = {k: int(n) for k, n, _ in COUNT.findall(open(base[:-4] + ".counts").read())}
     s = open(LEDGER).read()
-    done = []
+    at = s.index("\n## Kernels\n")
+    end = s.index("\n## ", at + 1)
+    rows, done = s[at:end], []
     for name, n, old in COUNT.findall(text):
-        if old != "-" and n == before.get(name) and abs(int(n) - int(old)) <= int(old) * qemu_kernels.GROWTH:
-            continue
         if old == "-":
             print(f"New row for docs/LEDGER.md Kernels (say what runs):  | {name} | {n} | ... |")
-        elif abs(int(n) - int(old)) > int(old) * qemu_kernels.DRIFT:
-            s, hit = re.subn(rf"^\| {re.escape(name)} \| {old} \|", f"| {name} | {n} |", s, flags=re.M)
-            done += [f"{name} {old} -> {n}"] * hit
+            continue
+        n, old, was = int(n), int(old), before.get(name, int(old))
+        if abs(n - was) > was * qemu_kernels.DRIFT or abs(n - old) > old * qemu_kernels.GROWTH:
+            rows, hit = re.subn(rf"^\| {re.escape(name)} \| {old} \|", f"| {name} | {n} |", rows, flags=re.M)
+            done += [f"{name} {old} -> {n} (main left it at {was / old - 1:+.1%}, this tree adds {n / was - 1:+.1%})"] * hit
+    s = s[:at] + rows + s[end:]
     placed, line = re.search(r"^ITCM hot bytes placed: (\d+) B of", text, re.M), itcm_cover.ledger_line(s)
     if placed and line and abs(int(placed[1]) - line) > itcm_cover.SLACK:
         s = s.replace(f"ITCM hot bytes placed: {line} B", f"ITCM hot bytes placed: {placed[1]} B")
         done.append(f"ITCM hot bytes placed {line} -> {placed[1]}")
     open(LEDGER, "w").write(s)
-    print("Ledger: " + ("; ".join(done) or "no line moved"))
+    print("Ledger: " + ("\n        ".join(done) or "no line moved"))
     return done
 
 

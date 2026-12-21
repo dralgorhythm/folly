@@ -23,7 +23,7 @@ them, read them, and ship. Canonical process doc: `docs/WORKFLOW.md`.
    ```sh
    tools/check_all.sh --quick     # host tests + preset files + schema-drift check
    ```
-4. **ARM gate** (any firmware code; 1 min the first time, then seconds plus the compile):
+4. **ARM gate** (any firmware code; a fresh container fetches 600 MB and builds twice, about 1 min, then seconds plus the compile):
    ```sh
    tools/arm_check.py --seed      # CI's ARM job with CI's gcc: memory, QEMU counts, ITCM; re-seeds your ledger rows
    ```
