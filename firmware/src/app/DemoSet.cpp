@@ -28,7 +28,11 @@ static_assert(kDemoLanes == cap::kLanes, "the set has a sound on every lane");
 enum DemoGround { G_LOOSE, G_BUILD, G_BREAK, G_TIGHT, kDemoGrounds };
 constexpr int kDemoBars = 4;                 // PRINT needs a phrase: 64-step lanes
 constexpr int kDemoSteps = kDemoBars * cap::kStepsPerBar;
-constexpr uint32_t kFirefliesSeed = 0x0F12E5;   // D04 picks it for the seeded Mischief in bar 22
+// Fireflies' seed and Ground 1's MISCHIEF (1 of 127, a 0.2% chance per flash): with the set's script, Mischief fires once in 88 bars, in bar 21,
+// inside the bars PRINT keeps at 24.4 (feel test 11). From a scan of seeds 1 to 320 with MISCHIEF 1 to 8 (D04, 2026-12-21): of the seeds that fire
+// once inside bars 21 to 24, the first that keeps every PRINT and feel check green.
+constexpr uint32_t kFirefliesSeed = 156;
+constexpr uint8_t kLooseMischief = 1;
 // Sandpile's seed: with "Fill writer" from PLAY, the 16 phrases of a 64-bar run release (cells) 12 11 11 2 10 2 19 9 21 16 3 2 3 1 7 78. The
 // first avalanche the set lets you hear (bars 25 to 28) is a real one, the break loads quietly, and the phrase ending bar 64 is the set's
 // biggest by 3.7 times (a scan of seeds 1 to 20,000 with the demo deputy's bounds, 2026-12-20). Holds while the world runs on from PLAY.
@@ -112,6 +116,7 @@ void demoGround(Ground& g, int which) {
     static_assert(sizeof kScattered == sizeof a.knobs, "a world's knobs");
     memcpy(a.knobs, kScattered, sizeof a.knobs);
     a.seed = kFirefliesSeed;
+    a.mischief = which == G_LOOSE ? kLooseMischief : 0;   // the one surprise, in Ground 1
     WorldSetup& b = g.worlds[1];
     b.type = core::unit::Sandpile;
     static const uint8_t kFillWriter[] = {40, 96, 127, 80};   // Sandpile's "Fill writer" (worlds/Sandpile.cpp)
