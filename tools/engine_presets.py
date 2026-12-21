@@ -22,7 +22,7 @@ tool never parses C++. A preset (each a dict in "presets"):
 The lints (design 16.8), each over every preset:
     E1 role coverage   every role in "bar" has at least that many presets, from at least two engines (the launch bar of 12 is the full C08)
     E4 level           loudness at rest within +-3 dB of the role's target ("targets", dB, preset_lab's loudness: COLOUR LEVEL at 0 dB)
-    E6 range           at rest: sound, no NaN, no peak over 0 dBFS. Each knob on the EXCITE and BODY faces, alone at positions 0 32 64 96
+    E6 range           (the sweep at "sweep_targets", the louder level the rule was set at, so a quieter trim hides no fault) at rest: sound, no NaN, no peak over 0 dBFS. Each knob on the EXCITE and BODY faces, alone at positions 0 32 64 96
                        127: sound (peak over -60 dBFS), no NaN, and no peak over +3 dBFS (the lane's headroom into the mix); a level knob is
                        exempt (mute at 0, louder up top, by meaning). "waivers" names an engine's own dead or hot spot ("MODAL TUNE 127": why), found here and
                        owed to the engine; a waiver that waives nothing fails, so the list only shrinks
@@ -183,6 +183,17 @@ def measure(items, ms, wav_dir=None):
     return res
 
 
+def sweep_colour(s, r, data, colour):
+    """The COLOUR an E6 sweep renders with: the preset's, its LEVEL raised by how far its role's target sits under "sweep_targets" (the louder
+    level the headroom rule was set at: the engines are judged as if turned up, so a trim never hides an engine's hot spot)."""
+    c = list(r["colour"])
+    up = (data.get("sweep_targets") or {}).get(s["role"])
+    if up is not None:
+        i = next(i for i, p in enumerate(colour) if p["name"] == "LEVEL")
+        c[i] = min(colour[i]["hi"], c[i] + int(round((up - data["targets"][s["role"]]) * 10)))   # tenths of a dB, inside COLOUR's range
+    return c
+
+
 def lint(data, engs, colour, errs, notes):
     presets = data.get("presets", [])
     # E1
@@ -217,7 +228,7 @@ def lint(data, engs, colour, errs, notes):
             for pos in POSITIONS:
                 v = list(r["v"])
                 v[k] = p["lo"] + (pos * (p["hi"] - p["lo"]) + 63) // 127
-                items.append(("%d:%s:%d" % (s["id"], p["name"].replace(" ", "_"), pos), r["engine"], v, r["colour"]))
+                items.append(("%d:%s:%d" % (s["id"], p["name"].replace(" ", "_"), pos), r["engine"], v, sweep_colour(s, r, data, colour)))
     sweep = measure(items, SWEEP_MS)
     waivers, used = data.get("waivers") or {}, set()
     eng_of = {str(s["id"]): s["sound"].split("/")[0].upper() for s in presets}
