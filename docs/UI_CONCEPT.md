@@ -230,7 +230,7 @@ the next step plays the part's normal sound again.
 | 1 | One name per parameter: ROOT, LENGTH, HITS, ROTATE everywhere; NOTE only for the step's note offset. |
 | 2 | Lock colour lime and dashed; cursor solid white; playhead a white underline. |
 | 3 | Pressing a step key selects it; hold + turn edits that step; tap toggles; hold + release without turning opens its lock. |
-| 4 | One-level undo: SHIFT + ○. Undoable: clearing edits, emptying a lane (○ twice; one undo restores what was there before the first press), paste, loading a preset or a sample. Switching a part between synth and sampler (BROWSE T4) needs SHIFT. |
+| 4 | Undo, eight deep (design L20): UNDO, or SHIFT + ○, takes back the last undoable action, again and again; a ninth lets the oldest go. Undoable: clearing edits, emptying a lane (○ twice; one undo restores what was there before the first press), paste, loading a preset or a sample. Switching a part between synth and sampler (BROWSE T4) needs SHIFT. |
 | 5 | The printed legends stay. FILL is a real fill: hold it and every Euclid lane plays twice its hits; ● keeps the re-roll. |
 | 6 | Units everywhere: Hz for cutoff and HPF, ms / s for envelopes, % for amounts and levels, L/C/R for pan, st / ct / oct for pitch, kHz for the converter rate, Hz for the LFO rate, bit for bit depth. |
 | 7 | Graph captions at the top right, clear of the PART label. |
