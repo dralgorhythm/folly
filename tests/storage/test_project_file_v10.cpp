@@ -50,6 +50,12 @@ static void testRoundTrip() {
     ok(save(b) == f1, "typical project: save-load-save is byte-identical");
     ok(f1.size() < 40 * 1024, "a typical project is under 40 KB");
     printf("  typical project: %zu bytes (in memory %zu)\n", f1.size(), sizeof(Project));
+    a.sounds[2].role = (uint8_t)app::Role::Lead;   // role scroll: a sound's role and the project's factory kit id are saved
+    a.kit = 7;
+    ok(load(save(a), b) && b.sounds[2].role == (uint8_t)app::Role::Lead && b.kit == 7 && !memcmp(&a, &b, sizeof(a)), "a sound's role and the kit id load back");
+    a.sounds[2].role = (uint8_t)app::Role::Arp;   // a phrase KIND, never a sound's role: reads as NONE
+    ok(load(save(a), b) && b.sounds[2].role == 0, "a role no sound may carry loads as NONE");
+    makeTypical(a);
 
     // every Ground full: the cap
     for (Ground& g : a.grounds) {
@@ -448,7 +454,7 @@ static void testOldFile() {
 // effects and keeps the Grounds, the lanes' MIDI and mutes, and every lock but a changed engine's.
 static Kit ka, kb;
 static void testKits() {
-    static_assert(sizeof(Kit) == 2464, "a kit moved: the bank is cap::kKitBank of them in SDRAM (core/Capacity.h says the size)");
+    static_assert(sizeof(Kit) == 2466, "a kit moved: the bank is cap::kKitBank of them in SDRAM (core/Capacity.h says the size)");
     makeTypical(a);
     a.sounds[4].colour[engines::colour::PAN] = -300;
     a.fx.reverb[0] = 99;
