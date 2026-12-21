@@ -43,6 +43,7 @@ constexpr int kCardFx         = 3;     // effects on one card (app/Cards.h): the
 constexpr int kCardMoves      = 24;    // values one card on the table has moved (a lane or a world slot each): two effects on all ten lanes, and room
 constexpr int kHandSlots      = 10;    // cards in the hand: one per lane key (design L15)
 constexpr int kInputEvents    = 32;    // key/knob InputEvents waiting for the main loop (S07's queue)
+constexpr int kUndoLevels     = 8;     // undos waiting (app/UndoStack.h, design L20); the oldest goes when a ninth is recorded
 constexpr int kHitRing        = 256;   // per lane
 constexpr int kViewStateBytes = 512;
 constexpr int kRanks          = 4;     // NoteEvent::rank 0..kRanks-1 (design L4)

@@ -1,8 +1,8 @@
-# Nemesis
+# Folly
 
-Free firmware for the Randomwaves Drumboy Pro, with a web version that runs the same code in a browser. Beta 2.
+Free firmware for the Randomwaves Drumboy Pro, based on Nemesis by Ulf Sandfrost, with a web version that runs the same code in a browser. Beta 2.
 
-Nemesis is an independent project, not made or supported by Randomwaves.
+Folly is an independent project, not made or supported by Randomwaves.
 
 It plays up to seven parts of CATHODE synth voices, sampler lanes and drums, with a step sequencer, a tracker, song mode, line-in recording, slicing, and export of a song to WAV, stems and MIDI.
 

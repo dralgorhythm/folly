@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The Nemesis manual as a PDF: web/www/downloads/nemesis-manual.pdf, made from web/www/manual.html.
+# The Folly manual as a PDF: web/www/downloads/folly-manual.pdf, made from web/www/manual.html.
 #   tools/make_manual.sh [--no-shots]     --no-shots keeps the screens already in web/www/manual
 # It first gathers the screens into web/www/manual: tests/build/render_screens_lean draws most of them with the firmware's own code, and the rest come from Online Nemesis, driven with
 # real key events. Then headless Chrome prints the page twice: once to find what page each chapter falls on, and again with those numbers in the contents.
@@ -21,4 +21,4 @@ trap 'kill "$server" 2>/dev/null || true; pkill -f "user-data-dir=.*nemesis-manu
 for _ in $(seq 1 50); do curl -s -o /dev/null "http://localhost:$port/manual.html" && break; sleep 0.1; done
 
 node tools/make_manual.mjs "http://localhost:$port/" "$@"
-ls -l web/www/downloads/nemesis-manual.pdf
+ls -l web/www/downloads/folly-manual.pdf

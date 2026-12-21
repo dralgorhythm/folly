@@ -94,9 +94,9 @@ class Sequencer {
     // Where a block's sequencer cycles go (board sessions, K3): built only with DBOY_SEQ_CYCLES (a CMake option, on for board-session builds
     // only), so a release, the host, WASM and the QEMU kernel rows run the code without a single extra instruction. The split of the costliest process() since resetWorstCycles().
     struct Cycles {
-        uint32_t total = 0, step = 0, place = 0, queue = 0, onSynth = 0, onSampler = 0, off = 0;   // place: timeOf; queue: heap enter + pop.
+        uint32_t total = 0, step = 0, place = 0, queue = 0, onSynth = 0, onSampler = 0, off = 0, read = 0;   // place: timeOf; queue: heap enter + pop; read: stepRead (K6)
         // step holds the places and queue entries it makes; the sink calls (noteOn by lane kind, noteOff) are deliver()'s
-        uint16_t nStep = 0, nPlace = 0, nQueue = 0, nOnSynth = 0, nOnSampler = 0, nOff = 0;
+        uint16_t nStep = 0, nPlace = 0, nQueue = 0, nOnSynth = 0, nOnSampler = 0, nOff = 0, nRead = 0;
     };
     void setCycleCounter(uint32_t (*fn)()) { cyc_ = fn; }
     const Cycles& worstCycles() const { return worst_; }
@@ -264,7 +264,15 @@ class Sequencer {
     }
     void hitFollowers(int li, const HitInfo& h, uint32_t nowMs);
     bool makeRoom(const Ev& in);   // a full queue: room for `in` (false: it is dropped), C1 rule 4 (cold, out of push)
-    void removeAt(int i);         // takes heap position i off the heap and gives its slot back
+    void removeAt(int i);
+    // A start's sound locks go to the sink at the read (NoteSink::reserveAhead) and the start names them by handle: the queue carries none. No
+    // room there: the start carries them itself, as before. `ns`: the locks in e.note.locks
+    void reserve(Ev& e, int ns) {
+        e.note.ahead = sink_.reserveAhead(e.note.lane, e.note.locks, ns);
+        e.note.nLocks = e.note.ahead == NoteStart::kNoAhead ? (uint8_t)ns : 0;
+    }
+    // A reserved start that will never reach noteOn (dropped by a full queue, STOP, a shadow's wrong side) lets its locks go
+    void forget(const Ev& e) { if (e.start && e.fx == 0 && e.note.ahead != NoteStart::kNoAhead) sink_.releaseAhead(e.note.ahead); }         // takes heap position i off the heap and gives its slot back
     void land(core::Tick t, uint32_t place, bool all) { if (landings_.waiting()) landDue(t, place, all); }   // (inline: a step with none stays in ITCM)
     void landDue(core::Tick t, uint32_t place, bool all);   // the landings due on this step line (all: every one, now)
     void energize(core::Tick t, uint32_t place);   // this step line's Energy, from the landed FILL hold and the Ground's rest
