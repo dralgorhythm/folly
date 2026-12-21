@@ -30,6 +30,7 @@ struct NoteStart {
     uint8_t sliceRev;      // 1: this hit plays its slice the other way round (RND REV)
     core::Tick tick;       // when it falls in musical time, ticks since PLAY (C1): what the hit list pins. A strum's notes share their step's
     uint8_t rank;          // 0 a step's; a world hit's rank (design L4), what Energy cuts on
+    uint8_t value;         // a world hit's value, 0..127 (design L4): what LISTEN's VALUE reads (audio/Listens.h); 0 for every other hit
     uint8_t nLocks;
     Lock locks[kLocksPerStep];
     // The step's locks as the sink holds them from the read (NoteSink::reserveAhead), or kNoAhead: `locks` above. The sink lets go of it at noteOn;

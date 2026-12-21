@@ -872,9 +872,9 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
     const int k = nev_ < 63 ? allocNote(p, ns.pitch, false, false) : -1;   // (room is kept for an end)
     if (k < 0) return sent ? (sentBits | kNoInternal) : -1;
 #if DBOY_LEAN
-    {   // LISTEN's VEL and PER HIT read the lane's latest hit (hit value: 0 until NoteStart carries the world hit's value)
+    {   // LISTEN's VEL, VALUE and PER HIT read the lane's latest hit
         const int v127 = (int)(ns.vel01 * 127.0f + 0.5f);
-        listens_.hit(p, (uint8_t)(v127 < 1 ? 1 : v127 > 127 ? 127 : v127), 0);
+        listens_.hit(p, (uint8_t)(v127 < 1 ? 1 : v127 > 127 ? 127 : v127), ns.value);
     }
 #endif
     Ev e{};
