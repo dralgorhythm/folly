@@ -1,0 +1,1 @@
+| 2026-12-21 | PR | Golden world_sandpile: the dunes shaded warm to cool (sunlit clay on the windward side, a dusk-violet slip face and outline) in place of one orange family | The dunes read flat and uniform against the desert; a temperature split gives each mound form under the low sun | Jordan (fresh visuals audit, play faces) |
