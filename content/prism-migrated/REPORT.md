@@ -2,7 +2,7 @@
 
 Made by `tools/cathode_migrate.py` (prism_translate `--migrate`). A preset passes when both notes (40, 64) grade A or B with one release window let off (PR 524). `strict` is without the let-off; `wide` is the 512-sample envelope the PRISM thread proposed (reported, not counted).
 
-**Gate: 135 of 297 presets pass (45%)**, card files and built-in presets together. Strict: 132. Wide envelope: 155. Factory lanes: 29 of 42.
+**Gate: 136 of 297 presets pass (46%)**, card files and built-in presets together. Strict: 132. Wide envelope: 155. Factory lanes: 40 of 42. Waived by a listening call: 12.
 
 | source | presets | pass | strict | wide |
 |---|---|---|---|---|
@@ -17,16 +17,16 @@ Made by `tools/cathode_migrate.py` (prism_translate `--migrate`). A preset passe
 | delerium | 12 | 9 | 9 | 10 |
 | voice | 2 | 0 | 0 | 0 |
 | candidates | 97 | 28 | 26 | 34 |
-| builtin | 3 | 2 | 2 | 3 |
-| factory | 42 | 29 | 29 | 40 |
+| builtin | 3 | 3 | 2 | 3 |
+| factory | 42 | 40 | 29 | 40 |
 
-## What blocks the 162 failing presets
+## What blocks the 161 failing presets
 
 A preset counts under every cause it has; `alone` counts those where it is the only one (fixing it alone would pass them, if the other note holds). A gap is a CATHODE feature the rules could not map; the measures are where a mapped preset still misses B.
 
 | cause | presets | alone |
 |---|---|---|
-| envelope (note 40) | 61 | 25 |
+| envelope (note 40) | 60 | 24 |
 | spectrum p95 (note 64) | 53 | 6 |
 | spectrum mean (note 64) | 44 | 0 |
 | spectrum mean (note 40) | 42 | 2 |
