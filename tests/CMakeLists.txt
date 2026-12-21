@@ -266,6 +266,8 @@ add_executable(panel_modes_test app/test_panel_modes.cpp ../firmware/src/app/Pan
     ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp)
 target_include_directories(panel_modes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(panel_modes_test)
+# The card is present in these tests: all 64 factory phrases, as the card files load them (F04b).
+target_compile_definitions(panel_modes_test PRIVATE DBOY_ALL_PHRASES=1)
 target_compile_options(panel_modes_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME panel_modes COMMAND panel_modes_test)
 
@@ -277,7 +279,7 @@ add_executable(screens_golden_test app/test_screens_golden.cpp ../firmware/src/a
     ../firmware/src/gfx/Canvas.cpp ../firmware/src/gfx/Screen.cpp ../firmware/src/gfx/Splash.cpp ../firmware/src/gfx/SplashArt.cpp ../firmware/src/app/Sequencer.cpp ../firmware/src/app/Harmony.cpp ../firmware/src/app/WorldSlots.cpp ../firmware/src/app/DemoSet.cpp ../firmware/src/views/WorldView.cpp ../firmware/src/gfx/Backdrop.cpp ../firmware/src/gfx/fonts/Fonts.cpp)
 target_include_directories(screens_golden_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(screens_golden_test)
-target_compile_definitions(screens_golden_test PRIVATE DBOY_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/app/golden")
+target_compile_definitions(screens_golden_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/app/golden")
 target_compile_options(screens_golden_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME screens_golden COMMAND screens_golden_test)
 
