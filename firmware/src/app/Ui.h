@@ -42,7 +42,7 @@ class Ui : public Panel, public ViewSource {
     Ui(Project& pj, Transport& tp, const SampleLib& lib, Services& sv)
         : Panel(pj, tp, lib, sv),
           playMode_(*this), projectMode_(*this), stepMode_(*this), soundMode_(*this),
-          mixerMode_(*this, fxMode_), browseMode_(*this), saveMode_(*this), fxMode_(*this), recordMode_(*this), worldMode_(*this), listenMode_(*this), harmonyMode_(*this), sourceMode_(*this), temp_(tp.temp) { syncLoaded(); }
+          mixerMode_(*this, fxMode_), browseMode_(*this), saveMode_(*this), fxMode_(*this), recordMode_(*this), worldMode_(*this), listenMode_(*this), harmonyMode_(*this), sourceMode_(*this), temp_(tp.temp, tp.cards, sv) { syncLoaded(); }
 
     // ---- input (main loop)
     // For the debug hook (board/DebugHook.h): put `part` on screen, find preset `id` in the BROWSE list and load it, as OK does. False if there is
@@ -256,7 +256,6 @@ class Ui : public Panel, public ViewSource {
     uint32_t askAt_ = 0;
     bool confirmed(Ask what, int on, Toast question, const char* name = nullptr);
     void letAskGo();
-    const Project& clean();             // the song without the cards on the table and what TEMP holds (app/Performers.h)
     void markSaved() { saveMark_ = projectMark(clean()); saveMarked_ = true; }
     uint32_t saveMark_ = 0;             // projectMark as last loaded, dealt or saved
     bool saveMarked_ = false;
@@ -289,6 +288,7 @@ class Ui : public Panel, public ViewSource {
     ListenMode listenMode_;     //   the selected lane's four listen columns
     HarmonyMode harmonyMode_;   //   INFO's face, the progression's slot cursor
     SourceMode sourceMode_;     //   (none: the lane's head is the state)
+    uint8_t voided_ = 0;        // TempLog::voided, as last said
     Temp temp_;                 // TEMP's main-loop side (app/Temp.h): its log is the transport's
 
     mutable Ladder ladder_;   // a cache: ladder() rebuilds it when the signature moves

@@ -529,7 +529,6 @@ void Ui::keyDown(Key k) {
             say(ps.shift ? Toast::Drain : Toast::Fill);
             return;
         case Key::StepK:
-            if (kitPending(tp_.kit)) { say(Toast::KitLanding); return; }   // (TEMP's home values would be the old kit's)
             temp_.press(); say(Toast::Temp); dirty(); return;   // TEMP (design L12): held, the knobs' turns go home when it is let go
         case Key::Rec:
             if (ps.mode == Mode::Record) { recordMode_.key(k); return; }
@@ -623,8 +622,9 @@ void Ui::handKey(int slot) {
         bool done;
         {
             const AudioHold hold(engine_);   // (the interrupt sees the card down, or not yet)
-            const CardCtx ctx{(uint8_t)(tp_.pat < kGrounds ? tp_.pat : 0), (uint8_t)ps.sel, none};
-            done = lift ? tp_.cards.lift(pj_, d->slot, CardCtx{ctx.ground, tp_.cards.slot(d->slot).coveredSel, none})
+            TempOverlay over(pj_, tp_.temp, tp_.pat);
+            const CardCtx ctx{(uint8_t)(tp_.pat < kGrounds ? tp_.pat : 0), (uint8_t)ps.sel, none, &over};
+            done = lift ? tp_.cards.lift(pj_, d->slot, CardCtx{ctx.ground, tp_.cards.slot(d->slot).coveredSel, none, &over})
                         : tp_.cards.land(pj_, id, ctx);
         }
         say(!done ? Toast::NameDoesNothing : lift ? Toast::NameLifted : Toast::NameDown, d->name);
@@ -1059,7 +1059,7 @@ void Ui::startedOn(const WorkPlace& at) {
     if (at.edited) saveMark_ = ~saveMark_;   // (what the slot holds is not this)
 }
 
-const Project& Ui::clean() {
+const Project& Panel::clean() {
     if (!tp_.playing && !performing(tp_)) return pj_;
     copyClean(pj_, tp_, engine_, card_.draft());
     return card_.draft();
@@ -1192,8 +1192,15 @@ void Ui::undo() {
     }
     Str<40> left;
     left.add("LEAVING ").add(pj_.name);
+    const bool kit = undo_.kind() == UndoStack::Kind::KitSnap;
+    if (kit) engine_.holdAudio(true);
     const UndoStack::Result r = lost && song ? undo_.swapProject(pj_, engine_, left.c_str(), loadedSlot_, loadedStarter_, saveMark_)
                                              : undo_.undo(pj_, engine_, card_);
+    if (kit) {   // as a kit's landing: the cards add to the sounds that came back, and TEMP lets go of the ones that went
+        tempVoid(tp_.temp);
+        tp_.cards.rebase(pj_);
+        engine_.holdAudio(false);
+    }
     const UndoStack::Entry& u = r.entry;
     if (u.kind == UndoStack::Kind::None) { say(Toast::NothingToUndo); return; }
     // what the panel keeps beside the project goes back with it
@@ -1386,6 +1393,7 @@ void Ui::layerUp(int i) {
 // ---------------------------------------------------------------------------------------------------------------------------------
 
 void Ui::tick() {
+    if (voided_ != tp_.temp.voided) { voided_ = tp_.temp.voided; say(Toast::KitTookTweak); }
     settleKitSwap(pj_, tp_, engine_);   // a kit that landed: its engine locks in the Grounds that were not playing (app/KitSwap.h)
     settle();
     writeRecorded();

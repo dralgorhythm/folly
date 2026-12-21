@@ -178,15 +178,24 @@ void refusals() {
     CHECK(memcmp(&r.pj->fx, &kit.fx, sizeof kit.fx) == 0, "stopped: the effects are the kit's");
     CHECK(!lanes || engineLocks(r.pj->grounds[kFarGround], changed) == 0, "stopped: every Ground's engine locks go");
     CHECK(r.tp.kit.posted == 0 && !app::kitPending(r.tp.kit), "stopped: nothing posted");
-    // TEMP held, or its release waiting: refused, nothing changes
+    // TEMP held: the kit lands, TEMP lets go of the sounds and the effects, and keeps what else it holds
     r.tp.playing = 1;
-    r.tp.temp.held = 1;
-    CHECK(app::postKitSwap(*r.pj, r.tp, r.sv, kit) == app::KitPost::Temp, "refused while TEMP is held");
-    r.tp.temp.held = 0;
-    r.tp.temp.posted = 1;
-    CHECK(app::postKitSwap(*r.pj, r.tp, r.sv, kit) == app::KitPost::Temp, "refused while TEMP's release waits");
-    r.tp.temp.posted = r.tp.temp.landed;
-    CHECK(!app::kitPending(r.tp.kit), "a refusal posts nothing");
+    app::TempLog& t = r.tp.temp;
+    const uint32_t level = (uint32_t)((const uint8_t*)&r.pj->sounds[1].colour[engines::colour::LEVEL] - (const uint8_t*)r.pj.get());
+    t.e[0] = app::TempEdit{level, -900, 2, 0};
+    t.e[1] = app::TempEdit{(uint32_t)offsetof(app::Project, key), 3, 1, 0};
+    t.n = 2;
+    t.held = 1;
+    CHECK(app::postKitSwap(*r.pj, r.tp, r.sv, kit) == app::KitPost::Posted, "a kit is taken while TEMP is held");
+    app::landKit(*r.pj, r.tp, *r.tp.kit.staged);
+    r.tp.kit.landed = r.tp.kit.posted;
+    app::tempHome(*r.pj, t);
+    CHECK(r.pj->sounds[1].colour[engines::colour::LEVEL] == kit.sounds[1].colour[engines::colour::LEVEL] && t.voided == 1, "the kit's level stays when TEMP goes home");
+    CHECK(r.pj->key == 3, "and the key goes home");
+    t.held = 0;
+    t.n = 0;
+    core::Landing spent;
+    while (r.tp.landings.pop(spent)) {}
     // a full queue: refused, the count taken back
     int pushed = 0;
     while (r.tp.landings.push(core::Landing{core::LandKind::Fill, core::LandGrid::Step, 0, 0, 0})) ++pushed;

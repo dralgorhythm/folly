@@ -11,6 +11,10 @@
 // back. Masks, rates and repeats change no stored value: the sequencer reads them from the table (mask, rate, repeat), made again from the
 // moves at every land and lift.
 //
+// What a card added is measured at HOME: the song's own value plus the cards, without what TEMP holds over it. So home less the cards' moves is
+// always the song's own, and TEMP (app/Temp.h), which goes back to home, never takes a card along. A card that finds TEMP on its value moves it
+// through CardCtx::over.
+//
 // Roles are resolved once, when the card lands, against what plays: a lane plays when its sound has an engine and is not muted. Ties go to
 // the lower lane. busiest: most hits in the last bar (the sequencer counts them); quietest: lowest COLOUR LEVEL; lowest and highest: the
 // lane's root note; world A and B: the lanes a world slot drives (or the slot itself, for a world's knobs, seed and CYCLE).
@@ -111,11 +115,32 @@ struct CardOnTable {
     CardMove moves[cap::kCardMoves];
 };
 
+inline int clampTo(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+inline int addTo(void* at, int wide, int d, int lo, int hi) {   // adds `d` to a value of 1 or 2 bytes, clamped; what was really added
+    const int v = wide == 2 ? *(int16_t*)at : *(uint8_t*)at, nv = clampTo(v + d, lo, hi);
+    if (wide == 2) *(int16_t*)at = (int16_t)nv;
+    else *(uint8_t*)at = (uint8_t)nv;
+    return nv - v;
+}
+
+// What may lie over the cards (TEMP). add: moves the value at `at` where it is at home, what plays by the same step, and returns what home
+// moved. swapWorlds: Ground g's two worlds trade places.
+class Overlay {
+   public:
+    virtual int add(void* at, int wide, int d, int lo, int hi) = 0;
+    virtual void swapWorlds(Ground& g) = 0;
+
+   protected:
+    ~Overlay() = default;
+};
+inline void swapWorlds(Ground& g) { const WorldSetup a = g.worlds[0]; g.worlds[0] = g.worlds[1]; g.worlds[1] = a; }
+
 // What a card is resolved against when it lands. `hits`: each lane's hits in the last bar (null: none counted).
 struct CardCtx {
     uint8_t ground;
     uint8_t sel;
     const uint16_t* hits;
+    Overlay* over = nullptr;   // null: nothing lies over the song
 };
 
 class CardTable {
@@ -125,6 +150,8 @@ class CardTable {
     int8_t rate[cap::kLanes] = {};      // 0 as written, +1 twice as fast, -1 half
     uint8_t repeat[cap::kLanes] = {};   // 0 as written; n: each step plays n hits
     uint32_t carded = 0;                // a bit per lane any of the three is set on (most steps: none, one test for all ten lanes)
+    volatile uint8_t moved = 0;         // counted at every change a card makes to the song: the main loop sees that one came while it worked
+    volatile uint8_t swapped = 0;       // the same, when two worlds traded places
     bool any() const { return t_[0].id | t_[1].id | t_[2].id; }   // count-ok: the three table slots
 
     const CardOnTable& slot(CardSlot s) const { return t_[(int)s]; }
@@ -137,7 +164,7 @@ class CardTable {
         CardOnTable& t = t_[(int)d->slot];
         const uint16_t under = t.id;
         const uint8_t underSel = t.sel;
-        if (under) undo(pj, t);
+        if (under) undo(pj, t, c.over);
         put(pj, t, *d, c);
         t.covered = under;
         t.coveredSel = underSel;
@@ -150,7 +177,7 @@ class CardTable {
         if (!t.id) return false;
         const uint16_t back = t.covered;
         const uint8_t backSel = t.coveredSel;
-        undo(pj, t);
+        undo(pj, t, c.over);
         t = CardOnTable{};
         if (const CardDef* d = cardById(back)) {
             CardCtx cc = c;
@@ -177,7 +204,7 @@ class CardTable {
             }
             for (int i = 0; i < t.n; ++i) {
                 const CardMove& m = t.moves[i];
-                if (d->fx(m.fx).ramp && rampsIn(m.what)) ramp(pj, t, t.moves[i], d->fx(m.fx));
+                if (d->fx(m.fx).ramp && rampsIn(m.what)) ramp(pj, t, t.moves[i], d->fx(m.fx), c.over);
             }
         }
         return lifted;
@@ -192,19 +219,30 @@ class CardTable {
                 if (m.what != CardDo::Offset && m.what != CardDo::Duck) continue;
                 const int d = m.did;
                 m.did = 0;
-                add(pj, pj.grounds[t.ground], m, d);
+                add(pj, pj.grounds[t.ground], m, d, nullptr);
             }
+        moved = (uint8_t)(moved + 1);
     }
-    // Every card off, as a lift, and nothing comes back: `pj` has its own values again (app/Performers.h). The resting Energy is the one value
-    // two slots move (tests/app/test_performers.cpp): theirs goes back as one sum, so a clamp on the way cannot leave part of it behind.
+    // How much the cards have added to the value at `at`
+    int added(Project& pj, const void* at) const {
+        int d = 0;
+        for (const CardOnTable& t : t_)
+            for (int i = 0; i < t.n; ++i) if (continuous(t.moves[i].what) && spotOf(pj, pj.grounds[t.ground], t.moves[i]).at == at) d += t.moves[i].did;
+        return d;
+    }
+    // fn(at, wide) for every value a card has added to
+    template <class Fn>
+    void eachAdded(Project& pj, Fn&& fn) const {
+        for (const CardOnTable& t : t_)
+            for (int i = 0; i < t.n; ++i) if (continuous(t.moves[i].what)) { const Spot p = spotOf(pj, pj.grounds[t.ground], t.moves[i]); fn(p.at, p.wide); }
+    }
+    // Every card off, as a lift, and nothing comes back: `pj` has its own values again (app/Performers.h: TEMP has gone home before).
     DBOY_COLD void home(Project& pj) {
-        int rest[cap::kGrounds] = {};
-        for (CardOnTable& t : t_) {
-            for (int i = 0; i < t.n; ++i) if (t.moves[i].what == CardDo::Rest) { rest[t.ground] += t.moves[i].did; t.moves[i].did = 0; }
-            undo(pj, t);
-        }
-        for (int g = 0; g < cap::kGrounds; ++g) if (rest[g]) pj.grounds[g].rest = (uint8_t)clampTo(pj.grounds[g].rest - rest[g], EN_BREAK, EN_PEAK);
+        for (CardOnTable& t : t_) if (t.id) undo(pj, t, nullptr);
+        const uint8_t m = (uint8_t)(moved + 1), s = swapped;
         *this = CardTable{};
+        moved = m;
+        swapped = s;
     }
 
    private:
@@ -254,45 +292,49 @@ class CardTable {
     }
     static bool worldKind(CardDo w) { return w == CardDo::WorldKnob || w == CardDo::Reseed || w == CardDo::Cycle; }
 
-    // A continuous value and its range, for a move: a COLOUR knob (16 bits), or a Ground byte (a world knob, the resting Energy).
-    static int16_t* value(Project& pj, const CardMove& m, int* lo, int* hi) {
-        if (m.what == CardDo::Duck) { *lo = 0; *hi = fxMax(fxDef(FX_COMP, kFxDuckDepth)); return &pj.fx.comp[kFxDuckDepth]; }
-        if (m.what != CardDo::Offset) return nullptr;
-        const core::ParamDef& p = engines::colour::kParamDefs[m.index];
-        *lo = p.lo; *hi = p.hi;
-        return &pj.sounds[m.at].colour[m.index];
-    }
-    static uint8_t* byteValue(Ground& g, const CardMove& m, int* lo, int* hi) {
-        if (m.what == CardDo::Rest) { *lo = EN_BREAK; *hi = EN_PEAK; return &g.rest; }
-        if (m.what == CardDo::Pitch) { *lo = lim::kRoot.lo; *hi = lim::kRoot.hi; return &g.lanes[m.at].root; }
+    // A continuous value and its range, for a move: a COLOUR knob or the DUCK depth (16 bits), or a Ground byte (a world knob, a root, the resting Energy).
+    struct Spot { void* at; int wide, lo, hi; };
+    static Spot spotOf(Project& pj, Ground& g, const CardMove& m) {
+        if (m.what == CardDo::Duck) return {&pj.fx.comp[kFxDuckDepth], 2, 0, fxMax(fxDef(FX_COMP, kFxDuckDepth))};
+        if (m.what == CardDo::Offset) { const core::ParamDef& p = engines::colour::kParamDefs[m.index]; return {&pj.sounds[m.at].colour[m.index], 2, p.lo, p.hi}; }
+        if (m.what == CardDo::Rest) return {&g.rest, 1, EN_BREAK, EN_PEAK};
+        if (m.what == CardDo::Pitch) return {&g.lanes[m.at].root, 1, lim::kRoot.lo, lim::kRoot.hi};
         WorldSetup& w = g.worlds[m.at];
-        if (m.index == kKnobQuantize) { *lo = lim::kQuantize.lo; *hi = lim::kQuantize.hi; return &w.quantize; }
-        *lo = lim::kWorldKnob.lo; *hi = lim::kWorldKnob.hi;
-        return m.index == kKnobMischief ? &w.mischief : &w.knobs[m.index];
+        if (m.index == kKnobQuantize) return {&w.quantize, 1, lim::kQuantize.lo, lim::kQuantize.hi};
+        return {m.index == kKnobMischief ? &w.mischief : &w.knobs[m.index], 1, lim::kWorldKnob.lo, lim::kWorldKnob.hi};
     }
     // Adds `d` to a continuous move's value, clamped; keeps what was really added.
-    static void add(Project& pj, Ground& g, CardMove& m, int d) {
-        int lo = 0, hi = 0;
-        if (int16_t* v = value(pj, m, &lo, &hi)) {
-            const int nv = clampTo(*v + d, lo, hi);
-            m.did = (int16_t)(m.did + nv - *v);
-            *v = (int16_t)nv;
-        } else if (uint8_t* b = byteValue(g, m, &lo, &hi)) {
-            const int nv = clampTo(*b + d, lo, hi);
-            m.did = (int16_t)(m.did + nv - *b);
-            *b = (uint8_t)nv;
+    static void add(Project& pj, Ground& g, CardMove& m, int d, Overlay* over) {
+        const Spot p = spotOf(pj, g, m);
+        m.did = (int16_t)(m.did + (over ? over->add(p.at, p.wide, d, p.lo, p.hi) : addTo(p.at, p.wide, d, p.lo, p.hi)));
+    }
+    // The resting Energy is the one value cards on two slots move (tests/app/test_performers.cpp), so a clamp may have held one of them back: all of them
+    // come off as one sum, and the others go on again from there.
+    void restOff(Project& pj, CardOnTable& t) {
+        Ground& g = pj.grounds[t.ground];
+        int all = 0;
+        for (CardOnTable& u : t_) {
+            if (u.ground != t.ground) continue;
+            for (int i = 0; i < u.n; ++i) if (u.moves[i].what == CardDo::Rest) { all += u.moves[i].did; u.moves[i].did = 0; }
+        }
+        addTo(&g.rest, 1, -all, EN_BREAK, EN_PEAK);
+        for (CardOnTable& u : t_) {
+            if (&u == &t || u.ground != t.ground) continue;
+            const CardDef* d = cardById(u.id);
+            for (int i = 0; d && i < u.n; ++i) if (u.moves[i].what == CardDo::Rest) add(pj, g, u.moves[i], want(d->fx(u.moves[i].fx), u.steps), nullptr);
         }
     }
-    static int clampTo(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
     static int want(const CardFx& f, uint32_t steps) {   // a ramped offset `steps` after its landing
         const uint32_t n = (uint32_t)f.ramp * cap::kStepsPerBar;
         if (!f.ramp || steps >= n) return f.by;
         return (int)((int64_t)f.by * (int64_t)steps / (int64_t)n);
     }
     // One more step of a ramped move: what the ramp owes since the last step (a clamp that held it back is not owed again).
-    static void ramp(Project& pj, CardOnTable& t, CardMove& m, const CardFx& f) {
+    void ramp(Project& pj, CardOnTable& t, CardMove& m, const CardFx& f, Overlay* over) {
         const int owed = want(f, t.steps) - want(f, t.steps - 1);
-        if (owed) add(pj, pj.grounds[t.ground], m, owed);
+        if (!owed) return;
+        add(pj, pj.grounds[t.ground], m, owed, over);
+        moved = (uint8_t)(moved + 1);
     }
 
     void push(CardOnTable& t, CardMove m) {
@@ -309,15 +351,13 @@ class CardTable {
             const CardFx& f = d.fx(i);
             if (f.what == CardDo::Swap) {
                 if (g.worlds[0].type == core::kNoUnit && g.worlds[1].type == core::kNoUnit) continue;
-                const WorldSetup a = g.worlds[0];
-                g.worlds[0] = g.worlds[1];
-                g.worlds[1] = a;
+                tradeWorlds(g, c.over);
                 push(t, CardMove{f.what, 0, 0, (uint8_t)i, 0, 0});
                 continue;
             }
             if (f.what == CardDo::Rest || f.what == CardDo::Duck) {   // one value, not a lane's or a world's
                 CardMove m{f.what, 0, 0, (uint8_t)i, 0, 0};
-                add(pj, g, m, want(f, 0));
+                add(pj, g, m, want(f, 0), c.over);
                 push(t, m);
                 continue;
             }
@@ -327,7 +367,7 @@ class CardTable {
                 const int x = __builtin_ctz(b);
                 CardMove m{f.what, (uint8_t)x, f.index, (uint8_t)i, 0, 0};
                 switch (f.what) {
-                    case CardDo::Offset: case CardDo::WorldKnob: case CardDo::Pitch: add(pj, g, m, want(f, 0)); break;
+                    case CardDo::Offset: case CardDo::WorldKnob: case CardDo::Pitch: add(pj, g, m, want(f, 0), c.over); break;
                     case CardDo::Length: {   // (Euclid's hits and rotation stay inside the new length; all three come back on the lift)
                         LaneHead& h = g.lanes[x];
                         m.old = (int16_t)(h.len | h.euK << 8);
@@ -353,13 +393,20 @@ class CardTable {
                 push(t, m);
             }
         }
+        moved = (uint8_t)(moved + 1);
     }
-    DBOY_COLD void undo(Project& pj, CardOnTable& t) {
+    void tradeWorlds(Ground& g, Overlay* over) {
+        if (over) over->swapWorlds(g);
+        else swapWorlds(g);
+        swapped = (uint8_t)(swapped + 1);
+    }
+    DBOY_COLD void undo(Project& pj, CardOnTable& t, Overlay* over) {
         Ground& g = pj.grounds[t.ground];
         for (int i = t.n - 1; i >= 0; --i) {   // last first: a value two effects moved comes back as it was
             CardMove& m = t.moves[i];
             switch (m.what) {
-                case CardDo::Offset: case CardDo::WorldKnob: case CardDo::Rest: case CardDo::Pitch: case CardDo::Duck: add(pj, g, m, -m.did); break;
+                case CardDo::Offset: case CardDo::WorldKnob: case CardDo::Pitch: case CardDo::Duck: add(pj, g, m, -m.did, over); break;
+                case CardDo::Rest: restOff(pj, t); break;
                 case CardDo::Length: {
                     LaneHead& h = g.lanes[m.at];
                     h.len = (uint8_t)(m.old & 0xff);
@@ -370,11 +417,12 @@ class CardTable {
                 case CardDo::Mute: pj.sounds[m.at].mute = (uint8_t)m.old; break;
                 case CardDo::Cycle: g.worlds[m.at].cycle = (uint8_t)m.old; break;
                 case CardDo::Reseed: g.worlds[m.at].seed ^= (uint32_t)(uint16_t)m.did | ((uint32_t)(uint16_t)m.old << 16); break;
-                case CardDo::Swap: { const WorldSetup a = g.worlds[0]; g.worlds[0] = g.worlds[1]; g.worlds[1] = a; break; }
+                case CardDo::Swap: tradeWorlds(g, over); break;
                 default: break;
             }
         }
         t.n = 0;
+        moved = (uint8_t)(moved + 1);
     }
     static uint32_t mixOf(uint32_t a, uint32_t b) {   // never 0, so a reseed always moves the seed
         uint32_t x = a * 0x9E3779B9u ^ b;

@@ -4,8 +4,8 @@
 //                    does not move, and the cards stay down.
 //   performersHome   a load, a new song and the undo of a load: here TEMP and the cards go home in memory, the table is cleared and no change
 //                    waits for a bar line any more, so nothing of the old song reaches the next one.
-// TEMP goes home before the cards: a value a card had moved when TEMP took it goes back to the card's, then to the song's own. The other way
-// round (a card landing on a value TEMP holds) is not right yet: X4's one owner of temporary changes.
+// For any value: own is the song's; home is own plus the cards; what plays is home, or what TEMP turned it to. Cards measure what they add at home
+// (Cards.h), and TEMP's log holds home (Temp.h, TempOverlay), whichever came first. So TEMP goes home first, then the cards.
 #pragma once
 #include <string.h>
 
@@ -63,9 +63,9 @@ DBOY_COLD inline void performersHome(Project& pj, Transport& tp, EngineControl& 
 }
 
 // ---- the audio interrupt's side: what the sequencer lands and steps
-class Performers {
+class Performers final : public TempOverlay {
    public:
-    Performers(Project& pj, Transport& tp) : pj_(pj), tp_(tp) {}
+    Performers(Project& pj, Transport& tp) : TempOverlay(pj, tp.temp, tp.pat), tp_(tp) {}
     void setProbe(core::ProbeSink sink, void* ctx) { probe_ = sink; probeCtx_ = ctx; }
 
     // A card lands and lifts on its step line, like any change; a ramp steps and a spent LIFE lifts at each step line, before that line's
@@ -143,15 +143,14 @@ class Performers {
         }
         drop();
     }
-    void drop() { nGlide_ = 0; tp_.temp.gliding = 0; }   // (they were another song's)
+    void drop() { nGlide_ = 0; tp_.temp.gliding = 0; }   // (they were another song's, or another kit's)
 
    private:
-    CardCtx ctx(uint8_t sel, const uint16_t* hits) const { return CardCtx{(uint8_t)(tp_.pat < kGrounds ? tp_.pat : 0), sel, hits}; }
+    CardCtx ctx(uint8_t sel, const uint16_t* hits) { return CardCtx{(uint8_t)(tp_.pat < kGrounds ? tp_.pat : 0), sel, hits, this}; }
     void probe(core::ProbeKind kind, core::Tick t, int a, int b, int c) const {
         if (probe_) probe_(probeCtx_, core::ProbeEvent{t, kind, (uint8_t)a, (uint8_t)b, (uint8_t)c});
     }
 
-    Project& pj_;
     Transport& tp_;
     core::ProbeSink probe_ = nullptr;
     void* probeCtx_ = nullptr;

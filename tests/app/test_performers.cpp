@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "ScreenStates.h"
+#include "app/FactoryKits.h"
 #include "app/Performers.h"
 
 static int checks = 0, fails = 0;
@@ -70,8 +71,11 @@ void deal(Rig& r, int factory) {
     save(r);
 }
 
-// One slot's cards never move a value another slot's do, but for the resting Energy: that is what lets CardTable::home take them off in any order.
+// A card adds to a value once, and never to one that a card of another slot moves, but for the resting Energy: that is what the arithmetic of a lift
+// (CardTable) and of a turn a card came into (Temp::cardsCame) stands on.
 void slotsAreApart() {
+    for (const CardDef* a : tableCards()) for (int i = 0; i < a->nFx; ++i) for (int j = 0; j < i; ++j)
+        ok(!(a->fx(i).what == a->fx(j).what && a->fx(i).index == a->fx(j).index), std::string(a->name) + " adds to one value twice");
     for (const CardDef* a : tableCards()) for (const CardDef* b : tableCards()) {
         if (a->slot >= b->slot) continue;
         for (int i = 0; i < a->nFx; ++i) for (int j = 0; j < b->nFx; ++j) {
@@ -192,14 +196,64 @@ void savedMidGlide() {
     ok(!t.gliding && differs(*r.pj, *song).empty(), "a load mid-glide lets it go," + differs(*r.pj, *song));
 }
 
-// Random sets. Cards and TEMP each with saves and loads; together only once one owner keeps both (X4, second part).
+// A card lands, lifts or trades the worlds in the interrupt while a knob turns: after the turn read the value and before it wrote it, or after.
+void cardDuringATurn() {
+    static const char* const keys[] = {"D07", "D06", "M04"};
+    for (int held = 0; held < 2; ++held) for (const char* k : keys) for (int lift = 0; lift < 2; ++lift) for (int late = 0; late < 2; ++late) {
+        Rig r;
+        makeFactoryRow(0, *r.pj);
+        Ground& g = r.pj->grounds[0];
+        if (g.worlds[1].type == core::kNoUnit) { g.worlds[1] = g.worlds[0]; g.worlds[1].seed ^= 77; }
+        for (int i = 0; i <= cap::kWorldKnobs; ++i) { g.worlds[0].knobs[i] = 30; g.worlds[1].knobs[i] = 60; }   // (MISCHIEF too, Gremlins')
+        r.pj->sounds[0].colour[engines::colour::FILTER] = 0;
+        const auto song = copyOf(*r.pj);
+        TempOverlay over(*r.pj, r.tp.temp, r.tp.pat);
+        const CardCtx c{0, 0, nullptr, &over};
+        const uint16_t id = cardId(k);
+        const CardSlot slot = cardById(id)->slot;
+        if (lift) r.tp.cards.land(*r.pj, id, c);
+        const auto interrupt = [&] { if (lift) r.tp.cards.lift(*r.pj, slot, c); else r.tp.cards.land(*r.pj, id, c); };
+        Temp& t = r.ui->temp();
+        if (held) t.press();
+        const auto turn = [&] {   // FILTER and a world knob, each read, then written
+            int16_t& f = r.pj->sounds[0].colour[engines::colour::FILTER];
+            uint8_t& w = g.worlds[0].knobs[CardFx(cardById(cardId("D06"))->fx(0)).index];
+            const int a = f, b = w;
+            if (!late) interrupt();
+            f = (int16_t)(a + 20);
+            w = (uint8_t)(b + 3);
+            if (late) interrupt();
+        };
+        t.edit(*r.pj, 0, turn);
+        Project out;
+        copyClean(*r.pj, r.tp, r.sv, out);
+        const std::string n = std::string(k) + (lift ? " lifts" : " lands") + (late ? " after" : " inside") + (held ? " a TEMP turn" : " a turn");
+        const std::string d = differs(out, *song);
+        if (held) ok(d.empty(), n + ": the song is as it was," + d);
+        else {
+            ok(out.sounds[0].colour[engines::colour::FILTER] == 20, n + ": the turn is 20, and is " + std::to_string(out.sounds[0].colour[engines::colour::FILTER]));
+            const int knob = cardById(cardId("D06"))->fx(0).index;
+            if (std::string(k) != "M04") ok(out.grounds[0].worlds[0].knobs[knob] == 33, n + ": the world knob is 33, and is " + std::to_string(out.grounds[0].worlds[0].knobs[knob]));
+        }
+        if (held) { t.home(*r.pj); r.tp.temp.held = 0; }
+    }
+}
+
+Kit kitOfRow(int row) {
+    Kit k{};
+    ok(factoryKitInto(kFactoryKits[row].id, k), "a factory kit");
+    return k;
+}
+
+// Random sets: cards, TEMP, both, and both with kits, with saves and loads all along. At the end every card is lifted by hand and TEMP let go.
 void randomSets() {
     const auto cards = tableCards();
-    for (int kind = 0; kind < 2; ++kind) for (uint32_t n = 0; n < 40; ++n) {
+    for (int kind = 0; kind < 4; ++kind) for (uint32_t n = 0; n < 40; ++n) {
         uint32_t x = n * 7919u + (uint32_t)kind * 104729u + 1;
         auto rnd = [&](int m) { x ^= x << 13; x ^= x >> 17; x ^= x << 5; return (int)(x % (uint32_t)m); };
-        const bool temps = kind == 1;
-        const std::string who = std::string(temps ? "TEMP" : "cards") + ", seed " + std::to_string(n);
+        const bool temps = kind != 0, hands = kind != 1, kits = kind == 3;
+        static const char* const kKinds[] = {"cards", "TEMP", "cards and TEMP", "cards, TEMP and kits"};
+        const std::string who = std::string(kKinds[kind]) + ", seed " + std::to_string(n);
         Rig r;
         makeFactoryRow(1, *r.pj);
         projects(r, 1);
@@ -210,6 +264,8 @@ void randomSets() {
         projects(r, 0);
         save(r);
         const auto song = inSlot(r, 0);
+        Kit staged{};
+        r.tp.kit.staged = &staged;
         run(r, 1);
         key(r, Key::Play);
         bool held = false;
@@ -230,8 +286,19 @@ void randomSets() {
                 ok(differs(*r.pj, *song).empty(), who + ": back after " + std::to_string(s) + " moves:" + differs(*r.pj, *song));
                 key(r, Key::Lane);
                 key(r, Key::Play);
-            } else if (!temps) hand(r, rnd(10));
-            else if (what < 4) { if (held) r.ui->keyUp(Key::StepK); else r.ui->keyDown(Key::StepK); held = !held; }
+            } else if (hands && (!temps || what < 4)) {
+                if (rnd(2)) r.ui->keyDown(Key::Shift);
+                hand(r, rnd(10));
+                r.ui->keyUp(Key::Shift);
+            } else if (kits && what == 7) {
+                Kit k = kitOfRow(rnd(kFactoryKitCount));
+                if (postKitSwap(*r.pj, r.tp, r.sv, k, core::LandGrid::Step) == KitPost::Posted) {
+                    for (int b = 0; b < 200 && kitPending(r.tp.kit); ++b) run(r, 1);
+                    run(r, 8);
+                    ok(!kitPending(r.tp.kit), who + ": the kit lands");
+                    applyKit(*song, k);
+                }
+            } else if (temps && what < 6) { if (held) r.ui->keyUp(Key::StepK); else r.ui->keyDown(Key::StepK); held = !held; }
             else if (held) {   // only turns TEMP keeps: a setup move stays by design
                 const auto was = copyOf(*r.pj);
                 const int edits = r.tp.temp.n;
@@ -251,6 +318,18 @@ void randomSets() {
         projects(r, 0);
         save(r);
         ok(differs(*inSlot(r, 0), *song).empty(), who + ": the song ends as it began:" + differs(*inSlot(r, 0), *song));
+        // the same in memory, played home: what still waits lands, a glide ends, and the hand lifts the cards in any order
+        run(r, 1600);
+        key(r, Key::Stop);
+        run(r, 4);
+        const int first = rnd(kTableSlots);
+        for (int i = 0; i < 8 && r.tp.cards.any(); ++i) {
+            const CardSlot s = (CardSlot)((first + i) % kTableSlots);
+            if (!r.tp.cards.idAt(s)) continue;
+            r.pj->hand[0] = r.tp.cards.idAt(s);
+            hand(r, 0);
+        }
+        ok(!r.tp.cards.any() && differs(*r.pj, *song).empty(), who + ": and in memory once every card is lifted by hand:" + differs(*r.pj, *song));
     }
 }
 
@@ -262,6 +341,7 @@ int main() {
     everyCard();
     nothingWaitsForTheNextSong();
     savedMidGlide();
+    cardDuringATurn();
     randomSets();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;

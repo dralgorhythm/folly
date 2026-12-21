@@ -252,7 +252,7 @@
     X(CannotSaveThat, "CANNOT SAVE THAT") \
     X(PresetUnreadable, "PRESET UNREADABLE") \
     X(ShiftChangesInstrument, GLYPH_SHIFT " + TURN CHANGES TYPE") \
-    X(LetGoOfTemp, "LET GO OF TEMP FIRST: LEFT S") \
+    X(KitTookTweak, "THE NEW SOUNDS LET YOUR TWEAK GO") \
     X(NotExported, "NOT EXPORTED") \
     X(ExportFailed, "EXPORT FAILED") \
     X(CardFull, "THE CARD IS FULL") \

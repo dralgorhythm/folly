@@ -7,8 +7,8 @@
 // loses its engine-range locks (they named the old engine's values). The interrupt clears them in the Ground playing and the one queued
 // next, one pass over each pool; the main loop clears the other Grounds on its next tick (settleKitSwap), under an AudioHold.
 //
-// TEMP: a swap is refused while TEMP is held or its release has not landed (its log holds the old kit's values as home, and a release would
-// put them back over the new kit). The caller refuses TEMP while a swap waits (kitPending), for the same reason.
+// TEMP held over a landing keeps nothing of the sounds and the effects (app/Temp.h, tempVoid): the kit is the news, and what TEMP had moved
+// there was the old kit's. The world knobs, the master and the key it holds still go home. The main loop says it when it was so.
 //
 // Header-only, as app/Landings.h: the landing half inlines into the sequencer.
 #pragma once
@@ -30,6 +30,7 @@ DBOY_COLD inline uint16_t landKit(Project& pj, Transport& tp, const Kit& k) {
     for (int l = 0; l < cap::kLanes; ++l) putKitSound(pj.sounds[l], k.sounds[l]);
     pj.fx = k.fx;
     pj.kit = k.kit;
+    tempVoid(tp.temp);
     tp.cards.rebase(pj);
     if (lanes) {
         const int pat = tp.pat < kGrounds ? tp.pat : 0, next = tp.nextPat;
@@ -57,7 +58,6 @@ enum class KitPost : uint8_t {
     Landed,    // stopped: the kit is on now
     Posted,    // it lands on the grid's next line
     Waiting,   // another swap has not landed yet
-    Temp,      // TEMP is held or its release has not landed
     Full,      // the landing queue is full
 };
 
@@ -66,11 +66,11 @@ enum class KitPost : uint8_t {
 inline KitPost postKitSwap(Project& pj, Transport& tp, EngineControl& engine, const Kit& k, core::LandGrid grid = core::LandGrid::Bar) {
     KitSwapLog& ks = tp.kit;
     if (kitPending(ks)) return KitPost::Waiting;
-    if (tp.temp.held || tempPending(tp.temp)) return KitPost::Temp;
     settleKitSwap(pj, tp, engine);
     if (!tp.playing || !ks.staged) {
         const AudioHold hold(engine);
         applyKit(pj, k);   // (every Ground's engine locks, here and now)
+        tempVoid(tp.temp);
         tp.cards.rebase(pj);
         return KitPost::Landed;
     }
