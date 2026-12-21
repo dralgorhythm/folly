@@ -9,7 +9,9 @@ The line is visible, not enforced: CI checks that it exists, not that it is righ
 line at wave close, and a reason that does not hold up becomes a blocking finding. So say what moved and by how
 much (for audio, the SNRs the gate printed), why, and who asked for it.
 
-<!-- tools/check_manifest.py: a line is a table row below with every cell filled in. Add rows at the end. -->
+**New lines go in [manifest/](manifest/README.md), one file per PR (2026-12-21); this table is frozen.**
+
+<!-- tools/check_manifest.py: a line is a table row below with every cell filled in. No new rows here. -->
 | Date | PR | What changed | Why | Who asked |
 |---|---|---|---|---|
 | 2026-12-19 | S01a (#119) | Added the audio render goldens (`tests/audio/golden`: 39 scenes, exact with contraction off, and `golden/fw` at 60 dB with the production flags) and the ledger (`docs/LEDGER.md`) | The proof gate for behaviour-preserving phase A (audit B1, B3, B4) | Audit deputy, via the build-order deputy |
