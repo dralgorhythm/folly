@@ -211,7 +211,7 @@ static void testTurnKeepsPlace() {
     const uint16_t before = s.readings[1];
     s.knobs[cn::kSpeed] = 127;   // a 16th a sector: 12 steps
     worlds::tick(s, half, h, 64);
-    CHECK(stateOf(s).at == 6 && std::abs((int)s.readings[1] - (int)before) < 656, "SPEED turn moved the line: step %u, phase %u -> %u", stateOf(s).at, before, s.readings[1]);
+    CHECK(stateOf(s).at == 6 && abs((int)s.readings[1] - (int)before) < 656, "SPEED turn moved the line: step %u, phase %u -> %u", stateOf(s).at, before, s.readings[1]);
 }
 
 static void testCycleLoops() {
