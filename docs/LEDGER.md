@@ -66,6 +66,11 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | PRISM filter 2 | 127 | two curves move while the envelope falls (L19 aim ~60: over) |
 | PRISM mod | 7 | a bead on the LFO's wave |
 | PRISM grit | 85 | as PRISM osc |
+| DRUM excite | 32 | a lit head runs along the hit; every struck engine's page works alike (gfx/HitFace.cpp) |
+| DRUM body | 28 | as DRUM excite |
+| MODAL body | 19 | as DRUM excite |
+| FM excite | 31 | as DRUM excite |
+| STRING body | 50 | the string swings while DECAY rings |
 | WORLD fireflies | 21 | U05: the BAR capsule's beat; U04: the clusters' glows step as they near a flash (4 sizes), the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
 | WORLD sandpile | 43 | U04: a grain changes one dune; a toppling throws a dust puff; the hopper moves to the grain's site |
 | WORLD ringing | 26 | S03 Bell Tower: a row moves the row mark on the pinned lead and the struck bell swings mouth up with sound rings beside it; the lead itself is static |

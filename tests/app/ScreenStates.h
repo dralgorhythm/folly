@@ -141,6 +141,14 @@ struct Rig {
         for (int i = 0; i < face; ++i) key(Key::Right);
         sv.now += 1500;   // past the page name's toast
     }
+    // lane 4 on an engine at its defaults, opened on a sound key's face
+    void engine(core::UnitId id, Key k, int face) {
+        makeSound(sound(3), id, engines::paramsOf);
+        ui->layerDown(3); ui->layerUp(3);
+        key(k);
+        for (int i = 0; i < face; ++i) key(Key::Right);
+        sv.now += 1500;   // past the page name's toast
+    }
     // playing, `ms` after lane `lane` sounded
     void struckLane(int lane, uint32_t ms) { tp.playing = 1; tp.hitAtMs[lane] = sv.now; sv.now += ms; }
     void key(Key k) { ui->keyDown(k); ui->keyUp(k); }
@@ -418,6 +426,17 @@ inline const ScreenStateList& screenStates() {
         {"prism_amp_play", [](Rig& r) { r.prism(Key::Flt2, 1, {{px::DECAY, 400}, {px::SUSTAIN, 0}}); r.struckLane(3, 100); }},
         {"prism_mod_play", [](Rig& r) { r.prism(Key::Grit, 1, {{px::LFO_DEPTH, 600}, {px::LFO_DEST, px::kToTimbre}}); r.struckLane(3, 1300); }},
         {"prism_needs", [](Rig& r) { r.prism(Key::Flt1, 0, {}); r.ui->turn(4, 1); }},
+        // the struck engines' pages (gfx/HitFace.cpp), each at its defaults; drum_excite and fm_body are above
+        {"drum_body", [](Rig& r) { r.engine(core::unit::Drum, Key::Flt2, 0); }},
+        {"drum_more", [](Rig& r) { r.engine(core::unit::Drum, Key::Flt1, 1); }},
+        {"metal_excite", [](Rig& r) { r.engine(core::unit::Metal, Key::Flt1, 0); }},
+        {"metal_body", [](Rig& r) { r.engine(core::unit::Metal, Key::Flt2, 0); }},
+        {"modal_excite", [](Rig& r) { r.engine(core::unit::Modal, Key::Flt1, 0); }},
+        {"modal_body", [](Rig& r) { r.engine(core::unit::Modal, Key::Flt2, 0); }},
+        {"fm_excite", [](Rig& r) { r.engine(core::unit::Fm, Key::Flt1, 0); }},
+        {"string_body", [](Rig& r) { r.engine(core::unit::String, Key::Flt2, 0); }},
+        {"drum_body_play", [](Rig& r) { r.engine(core::unit::Drum, Key::Flt2, 0); r.struckLane(3, 80); }},
+        {"string_body_play", [](Rig& r) { r.engine(core::unit::String, Key::Flt2, 0); r.struckLane(3, 80); }},
         // WORLD (U04): the demo set's Ground 1, Fireflies in slot A and Sandpile in B, played a few bars; the lane that taps each world selected
         {"world_fireflies", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(3); r.ui->layerUp(3); r.play(4 * 375); r.key(Key::Osc1); }},
         {"world_sandpile", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(4); r.ui->layerUp(4); r.play(6 * 375); r.key(Key::Osc1); }},
@@ -477,7 +496,7 @@ inline size_t renderScreen(const std::string& name, const ScreenSetup& setup, st
     fb.assign((size_t)gfx::kWidth * gfx::kHeight, 0);
     Rig r;
     setup(r);
-    if (name.rfind("picker", 0) != 0 && name != "tracker_toast" && name.rfind("prism", 0) != 0) r.sv.now += 1500;   // past the toasts the setup raised (the "toast" state raises its own last; the picker's are part of the picture, PRISM's faces read a note's age)
+    if (name.rfind("picker", 0) != 0 && name != "tracker_toast" && name.rfind("prism", 0) != 0 && name.rfind("_body_play") == std::string::npos) r.sv.now += 1500;   // past the toasts the setup raised (the "toast" state raises its own last; the picker's are part of the picture, PRISM's and the struck engines' faces read a note's age)
     if (name == "toast") r.ui->say(Toast::LaneMuted, 1);
     gfx::Canvas cv(arena, sizeof(arena));
     r.ui->settle();

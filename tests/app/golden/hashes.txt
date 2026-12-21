@@ -4,9 +4,13 @@ browse-alts f866c14e1a8d4ad8
 browse-kits 772e74864bdc288e
 colour d75d04ea6a64d252
 drum2 4436da778ecae88f
-drum_excite 1bce9656a5850f13
+drum_body 2fc9493e0f121ffc
+drum_body_play c54bf7768d8b9c7e
+drum_excite a335a4be5e1fa08f
+drum_more 59ded4b60981f0d8
 flt1 add38300a0ea97d4
-fm_body 9bb28df4c9880e6b
+fm_body 0e6b05095aae9aec
+fm_excite daf16d5e6ab5c633
 fx-amp c50d0339abd86959
 fx-chorus 822fb6cd2e6b8ff9
 fx-comp 715d45c342b692a6
@@ -27,7 +31,11 @@ mark 1895b16c00d577b8
 mark_new_moon 0d3d3d641799c481
 mark_nocard c315fc120d89f491
 mark_ready 62babbd3ed98c968
+metal_body 9a3604e6d7c11bdd
+metal_excite 6110442c2a58002a
 mix1 8eb34f42f5404c01
+modal_body ba00614ec80207d7
+modal_excite e07fd2f9c1149adb
 osc-bank add38300a0ea97d4
 osc-bank-missing add38300a0ea97d4
 osc1 add38300a0ea97d4
@@ -78,6 +86,8 @@ step1 9b2994fab691d5c1
 step2 a000f6586e56446b
 step_empty bff7fbe6d60b45e1
 step_tabs 5857874b0e7b208d
+string_body 5cf0918827c98892
+string_body_play 55f1d2375b6b456f
 toast d443affd8ffbf8be
 tracker 6941f6a8a4dc303c
 tracker_32 b0973c824e22a5ca

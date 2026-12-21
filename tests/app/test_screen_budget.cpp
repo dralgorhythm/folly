@@ -51,6 +51,12 @@ const std::vector<View>& budgetViews() {
         {"PRISM filter 2", [](Rig& r) { r.prism(Key::Flt2, 2, {{px::CUTOFF, 400}, {px::RESO, 600}, {px::FENV, 500}, {px::F2_TYPE, 2}, {px::F2_RESO, 600}}); }, nullptr},
         {"PRISM mod", [](Rig& r) { r.prism(Key::Grit, 1, {{px::LFO_DEPTH, 600}}); }, nullptr},
         {"PRISM grit", [](Rig& r) { r.prism(Key::Grit, 2, {{px::BITS, 4}, {px::RATE, 60}, {px::DECAY, 400}, {px::SUSTAIN, 0}}); }, nullptr},
+        // the struck engines' pages: a head runs along the hit; STRING's string swings
+        {"DRUM excite", [](Rig& r) { r.engine(core::unit::Drum, Key::Flt1, 0); }, nullptr},
+        {"DRUM body", [](Rig& r) { r.engine(core::unit::Drum, Key::Flt2, 0); }, nullptr},
+        {"MODAL body", [](Rig& r) { r.engine(core::unit::Modal, Key::Flt2, 0); }, nullptr},
+        {"FM excite", [](Rig& r) { r.engine(core::unit::Fm, Key::Flt1, 0); }, nullptr},
+        {"STRING body", [](Rig& r) { r.engine(core::unit::String, Key::Flt2, 0); }, nullptr},
         // WORLD (U04): the demo set's Ground 1, from a lane that taps Fireflies (slot A) and one that taps Sandpile (B); the scene over its backdrop
         {"WORLD fireflies", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(3); r.ui->layerUp(3); r.key(Key::Osc1); }, nullptr},
         {"WORLD sandpile", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(4); r.ui->layerUp(4); r.key(Key::Osc1); }, nullptr},
