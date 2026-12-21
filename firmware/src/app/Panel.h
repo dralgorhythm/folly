@@ -134,7 +134,7 @@ class Panel {
     int paramMax(int page, int param) const;
     int paramMin(int page, int param) const;
 
-    double stepDur() const { return 60.0 / pj_.bpm / 4.0; }
+    double stepDur() const { return 60.0 / bpmOf(pj_, pattern()) / 4.0; }
 
     // ---- the sample knobs: a folder, then a sample in it (docs/SAMPLE_BROWSER.md)
     using Pick = SampleBrowser::Pick;

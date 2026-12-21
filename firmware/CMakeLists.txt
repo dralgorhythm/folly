@@ -179,6 +179,17 @@ if(DBOY_CODEC_MCLK_FIRST)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_CODEC_MCLK_FIRST=1)
 endif()
 
+# Staged for the board (docs/BOARD_TESTING.md): the board gets itself back from a stuck I2C bus (#74) or a stopped I2S transfer (#73) instead of
+# staying frozen or silent until the next power-on. The drill causes those faults on a timer: test builds only. See board/Recovery.h.
+option(DBOY_I2C_RECOVERY "Free a stuck keypad/codec or LED bus and set its chips up again (staged: not yet verified on the board)" OFF)
+option(DBOY_I2S_RECOVERY "Restart the audio transfer after a DMA or I2S error (staged: not yet verified on the board)" OFF)
+option(DBOY_RECOVERY_DRILL "TEST BUILDS ONLY: cause a bus or audio fault every 10 s" OFF)
+foreach(_opt DBOY_I2C_RECOVERY DBOY_I2S_RECOVERY DBOY_RECOVERY_DRILL)
+    if(${_opt})
+        target_compile_definitions(dboy_cathode.elf PRIVATE ${_opt}=1)
+    endif()
+endforeach()
+
 # Core at 520 MHz, the in-spec ceiling without the CPUFREQ_BOOST option bit (#66). Units read cpufreq_boost=0, so 550 MHz runs ~6% over
 # spec with TCM ECC on. Default since the K0 board session (docs/BOARD_TESTING.md log, 2026-12-19). See board.cpp and docs/HARDWARE_AUDIT.md.
 option(DBOY_CPU_520 "Run the core at 520 MHz instead of 550 (OFF = 550 MHz, out of spec without CPUFREQ_BOOST)" ON)

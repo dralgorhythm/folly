@@ -1786,7 +1786,7 @@ static void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
 // amp's tone, PUNCH's swing off the centre).
 
 // One effect's graph in the box. `title` (the desk, the setup row): a heading over one line of numbers; otherwise two lines of numbers.
-static void drawFxGraph(Canvas& cv, const Project& pj, int view, int part, int gx, int gy, int gw, int gh, uint32_t acc, const char* title) {
+static void drawFxGraph(Canvas& cv, const Project& pj, int bpm, int view, int part, int gx, int gy, int gw, int gh, uint32_t acc, const char* title) {
     const int16_t* v = fxValues(pj.fx, view, part);
     auto real = [&](int i) { return fxReal(fxDef(view, i), v[i]); };
     cv.fill(gx, gy, gw, gh, 0x18140f, 255, 6);
@@ -1795,7 +1795,7 @@ static void drawFxGraph(Canvas& cv, const Project& pj, int view, int part, int g
     int16_t ys[kWidth + 1];
     switch (view) {
         case FX_DELAY: {
-            const double ms = delayMs(v[0], v[1], pj.bpm), fb = real(2) / 100.0;
+            const double ms = delayMs(v[0], v[1], bpm), fb = real(2) / 100.0;
             const int base = gy + gh - 28, hmax = gh - 90, sp = (gw - 104) / 8;   // count-ok: eight echoes after the dry tap
             cv.fill(gx + 20, base, gw - 40, 1, kLine);
             for (int k = 0; k <= 8; ++k) {   // count-ok: the same eight
@@ -1806,7 +1806,7 @@ static void drawFxGraph(Canvas& cv, const Project& pj, int view, int part, int g
                 cv.fill(x - 8, base - hh, 16, hh, k == 0 ? kInk : acc, k == 0 ? 255 : (right ? 150 : 230), 3);
             }
             a.add("TIME ").fixed(ms, 0).add(" ms");
-            if (v[0] > 0) a.add("  (").add(fxDef(FX_DELAY, 0).list[clampi(v[0], 0, kDelayModes - 1)]).add(" at ").num(pj.bpm).add(" BPM)");
+            if (v[0] > 0) a.add("  (").add(fxDef(FX_DELAY, 0).list[clampi(v[0], 0, kDelayModes - 1)]).add(" at ").num(bpm).add(" BPM)");
             b.add("FEEDBACK ").num(jr(real(2))).add("%  TONE ");
             formatFx(b, fxDef(FX_DELAY, 3), v[3]);
             break;
@@ -1933,7 +1933,7 @@ static void drawFxDesk(Canvas& cv, const Ui& ui, uint32_t acc) {
     for (int s = 0; s < cap::kSendSlots; ++s) {
         Text t;
         slotTitle(t, pj, s);
-        drawFxGraph(cv, pj, clampi(pj.fx.slots[s], 0, SLOT_EFFECTS - 1), 0, 32 + s * (gw + 12), gy, gw, gh, s ? kInk : acc, t.c_str());
+        drawFxGraph(cv, pj, bpmOf(pj, ui.pattern()), clampi(pj.fx.slots[s], 0, SLOT_EFFECTS - 1), 0, 32 + s * (gw + 12), gy, gw, gh, s ? kInk : acc, t.c_str());
     }
     // every lane's two sends (its COLOUR), the lane on screen lit; a thrown lane's bar is full and outlined
     const int ly = gy + gh + 12, lh = 438 - ly, cw = 716 / kLanes;
@@ -1951,7 +1951,7 @@ static void drawFxDesk(Canvas& cv, const Ui& ui, uint32_t acc) {
             if (th) cv.stroke(bx - 2, by - 2, 16, bh + 4, 2, kWarn, false, 255, 4);
         }
     }
-    drawFxGraph(cv, pj, FX_PUNCH, 0, 760, ly, 168, lh, acc, "PUNCH");
+    drawFxGraph(cv, pj, bpmOf(pj, ui.pattern()), FX_PUNCH, 0, 760, ly, 168, lh, acc, "PUNCH");
 }
 
 static void drawFxSlots(Canvas& cv, const Ui& ui, uint32_t acc) {
@@ -1979,15 +1979,15 @@ static void drawFxSlots(Canvas& cv, const Ui& ui, uint32_t acc) {
             for (int s = 0; s < cap::kSendSlots; ++s) {
                 Text t;
                 slotTitle(t, pj, s);
-                drawFxGraph(cv, pj, clampi(pj.fx.slots[s], 0, SLOT_EFFECTS - 1), 0, gx, gy + s * (gh / 2 + 2), gw, gh / 2 - 2, s ? kInk : acc, t.c_str());
+                drawFxGraph(cv, pj, bpmOf(pj, ui.pattern()), clampi(pj.fx.slots[s], 0, SLOT_EFFECTS - 1), 0, gx, gy + s * (gh / 2 + 2), gw, gh / 2 - 2, s ? kInk : acc, t.c_str());
             }
             break;
         case FxMode::ROW_SEND_A: case FxMode::ROW_SEND_B:
-            drawFxGraph(cv, pj, clampi(pj.fx.slots[row == FxMode::ROW_SEND_B], 0, SLOT_EFFECTS - 1), 0, gx, gy, gw, gh, acc, nullptr);
+            drawFxGraph(cv, pj, bpmOf(pj, ui.pattern()), clampi(pj.fx.slots[row == FxMode::ROW_SEND_B], 0, SLOT_EFFECTS - 1), 0, gx, gy, gw, gh, acc, nullptr);
             break;
-        case FxMode::ROW_INSERT: drawFxGraph(cv, pj, FX_AMP, part, gx, gy, gw, gh, acc, nullptr); break;
-        case FxMode::ROW_MIX: drawFxGraph(cv, pj, FX_PUNCH, 0, gx, gy, gw, gh, acc, nullptr); break;
-        default: drawFxGraph(cv, pj, FX_COMP, 0, gx, gy, gw, gh, acc, nullptr); break;
+        case FxMode::ROW_INSERT: drawFxGraph(cv, pj, bpmOf(pj, ui.pattern()), FX_AMP, part, gx, gy, gw, gh, acc, nullptr); break;
+        case FxMode::ROW_MIX: drawFxGraph(cv, pj, bpmOf(pj, ui.pattern()), FX_PUNCH, 0, gx, gy, gw, gh, acc, nullptr); break;
+        default: drawFxGraph(cv, pj, bpmOf(pj, ui.pattern()), FX_COMP, 0, gx, gy, gw, gh, acc, nullptr); break;
     }
 }
 

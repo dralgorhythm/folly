@@ -3329,6 +3329,18 @@ static void testMidiExport() {
     ok(times, "each on its beat, on the lane's MIDI channel");
     ok(m.notes[0].note == 40 && m.notes[2].note == 47 && m.notes[2].vel < m.notes[0].vel, "the root, a step's own note and its velocity");
     ok(m.notes[0].off > m.notes[0].on && m.notes[0].off < m.notes[1].on, "a note ends at its gate");
+    {   // a Ground with its own tempo exports at it (app::bpmOf), not at the project's: the same ticks, its own microseconds a beat
+        pj->grounds[0].bpm = 90;
+        MemSink o;
+        ok(make(0, o), "a Ground with its own tempo makes a file");
+        MidiFile f(o.bytes);
+        ok(!f.bad && f.tempo == 666667, "its own 90 BPM is 666,667 microseconds a beat: " + std::to_string(f.tempo));
+        bool same = f.notes.size() == m.notes.size();
+        for (size_t i = 0; same && i < f.notes.size(); ++i) same = f.notes[i].on == m.notes[i].on && f.notes[i].off == m.notes[i].off;
+        ok(same, "every note on the tick it had at the project's tempo (the loop's true length): " + std::to_string(f.notes.size()));
+        ok(f.lastTick == m.lastTick, "the file ends on the same tick: " + std::to_string(f.lastTick));
+        pj->grounds[0].bpm = kFollowBpm;
+    }
     ok(m.names[1] == "Lane 1 Part A", "the track says what it is: " + m.names[1]);
 
     // what the sequencer does is in the file

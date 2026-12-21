@@ -45,7 +45,7 @@ struct FileSink : ByteSink {
 };
 
 // The Ground once through (`song` names it: songs went with the SONG key, L11)
-uint32_t songLength(const Project& pj, int song) { return (uint32_t)(pj.grounds[song].bars * cap::kStepsPerBar * 60.0 / pj.bpm / 4.0 * kRate); }
+uint32_t songLength(const Project& pj, int song) { return (uint32_t)(pj.grounds[song].bars * cap::kStepsPerBar * 60.0 / app::bpmOf(pj, pj.grounds[song]) / 4.0 * kRate); }
 
 }  // namespace
 

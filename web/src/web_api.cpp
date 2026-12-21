@@ -566,7 +566,7 @@ EMSCRIPTEN_KEEPALIVE void wb_state(int32_t* out) {
     }
     for (int i = 0; i < kSendsUsed; ++i) v[WS_sends + i] = snd.send[i];
     v[WS_master] = pj.master;
-    v[WS_bpm] = pj.bpm;
+    v[WS_bpm] = bpmOf(pj, ui.pattern());   // the tempo heard: the Ground's own, or the project's
     v[WS_lockOpen] = ui.lockOpen() ? 1 : 0;
     v[WS_lockStep] = ui.lockIdx();
     v[WS_locks] = st.locks;
