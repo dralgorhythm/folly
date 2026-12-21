@@ -18,6 +18,7 @@ The device's messages say what happened; this page says how. Every page key open
 | + | press | HARMONY | the slot's chord a degree up |
 | + | press | FX | SLOTS: the row above (the desk: the lane before) |
 | dot | press | anywhere | PRINT: what the lane played becomes its steps |
+| dot | press | anywhere | TEMP held: keep the turns made in this hold |
 | − | press | anywhere | the lane after |
 | − | press | a list | the row below |
 | − | press | HARMONY | the slot's chord a degree down |
@@ -29,6 +30,8 @@ The device's messages say what happened; this page says how. Every page key open
 | three bars | press | STEP | the step under the cursor on or off |
 | three bars | press | HARMONY | BORROW the slot's chord from the parallel scale, or put it back in key |
 | three bars | press | a list | pick the row |
+| three bars | SHIFT + | PROJECTS | save the song on the row (NEW or a factory song: into the first empty slot) |
+| three bars | SHIFT + | SOUNDS | save the lane's sound as a preset; on a kit or an alternate, swap now instead of on the bar |
 | three bars | press | FX | the desk: open the SLOTS row of the knob turned last; SLOTS: back to the desk |
 | ▷ | press | anywhere | the page's face after (a page of one face: the lane after) |
 | ▷ | SHIFT + | HOME | the Ground after |
@@ -39,6 +42,7 @@ The device's messages say what happened; this page says how. Every page key open
 | small ring | press | anywhere | clear the lane's edits (a step lock open: its locks) |
 | small ring | twice | anywhere | empty the lane |
 | small ring | hold | HOME | empty the Ground (the sounds stay) |
+| small ring | twice | PROJECTS | delete the song on the row from the card |
 | small ring | SHIFT + | anywhere | undo |
 | P | press | anywhere | paste onto the lane |
 | P | SHIFT + | anywhere | paste the whole Ground |
@@ -46,7 +50,7 @@ The device's messages say what happened; this page says how. Every page key open
 | M (left) | SHIFT + | anywhere | mute or unmute on the next step |
 | F (left) | hold | anywhere | a fill while held; lane keys accent |
 | F (left) | SHIFT + | anywhere | drain Energy to the bar line while held |
-| S (left) | hold | anywhere | TEMP (not built yet) |
+| S (left) | hold | anywhere | TEMP: knobs turned while held go home when it is let go |
 | ring with a line | hold | anywhere | HAND: the table and the hand on screen; + a lane key, that card lands on the bar line (on the table: lifts) |
 | ring with a line | SHIFT + | anywhere | HAND + SHIFT + a lane key: the card lands or lifts on the next step |
 
@@ -75,5 +79,6 @@ The device's messages say what happened; this page says how. Every page key open
 | lane keys 1-10 | press | HOME | play the lane's sound and select the lane |
 | lane keys 1-10 | SHIFT + | HOME | select the lane without playing it |
 | lane keys 1-10 | press | STEP | a KEY or CHORD lane: ten notes from BASE (stopped: written at the cursor, which moves on; REC: written where played); a FREE lane: steps 1-8 of the page on or off, 9 and 10 page back and on |
+| lane keys 1-10 | hold | STEP | a FREE lane: turn a knob to change that step alone; let go without turning and the step's lock opens (tap the step again to close it) |
 | lane keys 1-10 | SHIFT + | STEP | select the lane |
 | lane keys 1-10 | press | anywhere | select the lane |

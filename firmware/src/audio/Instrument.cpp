@@ -1026,7 +1026,16 @@ void Instrument::render(float* left, float* right, int frames) {
     fx::FxSection::Cycles f0;
     if (cyclesFn_) { s0 = sec_; f0 = fx_.cycles(); }
     for (int i = 0; i < frames; ++i) left[i] = right[i] = 0.0f;
-    // effects in use (an amp, a send, the compressor, a tail still ringing): every part renders into its own buffers, which the section
+    const uint32_t ms = msFn_ ? msFn_() : 0;
+    // the sequencer: engine-lane notes come back as events with their offsets; sampler hits are scheduled inside the sampler
+    const uint32_t cSeq = cyclesFn_ ? cyclesFn_() : 0;
+    seq_->process(frames, ms);
+    recolour();
+    if (lanes_) lanes_->setSeed(seq_->runSeed());   // DRIFT's dice follow the run's (a reseed holds from the next PLAY, as the steps' do)
+    if (lanes_) updateListens();            // after the block's hits are in: PER HIT columns take this block's
+    if (cyclesFn_) sec_.seq += (uint32_t)(cyclesFn_() - cSeq);
+    // after the sequencer, so a step's effects locks are on for its own hits (a DUCK DEPTH locked on the kick's step is that kick's depth).
+    // Effects in use (an amp, DUCK, a send, the compressor, a tail still ringing): every part renders into its own buffers, which the section
     // mixes; otherwise the parts add straight into the output, as they always did
     bool useFx = false;
     for (int sl = 0; sl < cap::kSendSlots; ++sl) {   // THROW: the panel's holds, laid on the section's sends
@@ -1056,14 +1065,6 @@ void Instrument::render(float* left, float* right, int frames) {
             outR_[p] = right;
         }
     }
-    const uint32_t ms = msFn_ ? msFn_() : 0;
-    // the sequencer: engine-lane notes come back as events with their offsets; sampler hits are scheduled inside the sampler
-    const uint32_t cSeq = cyclesFn_ ? cyclesFn_() : 0;
-    seq_->process(frames, ms);
-    recolour();
-    if (lanes_) lanes_->setSeed(seq_->runSeed());   // DRIFT's dice follow the run's (a reseed holds from the next PLAY, as the steps' do)
-    if (lanes_) updateListens();            // after the block's hits are in: PER HIT columns take this block's
-    if (cyclesFn_) sec_.seq += (uint32_t)(cyclesFn_() - cSeq);
     // a preset preview's three notes
     if (previewPart_ >= 0) {
         const uint64_t end = clock_ + (uint64_t)frames;
@@ -1146,7 +1147,7 @@ void Instrument::render(float* left, float* right, int frames) {
         float gain[app::kSounds];
         for (int p = 0; p < app::kSounds; ++p) gain[p] = type_[p] == core::unit::Sampler ? snd::synthPages(*pj_, p)[PG_GLOB][0] / 127.0f : partGain_[p];
         fx_.process(outL_, outR_, gain, sounding_, left, right, frames);
-    }
+    } else fx_.skipDuckHits();
     if (cyclesFn_) sec_.fx += (uint32_t)(cyclesFn_() - cFx);
     audition_.render(left, right, frames);
     // the master, a gentle limiter, the meters

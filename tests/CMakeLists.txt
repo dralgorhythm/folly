@@ -319,6 +319,15 @@ target_compile_options(keymap_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 with_engines(keymap_test)
 add_test(NAME keymap COMMAND keymap_test)
 
+# What the manual fills its key names and tables from: web/manual/facts.json, generated from the firmware's tables and diffed here
+# (DBOY_UPDATE_GOLDEN=1 tests/build/manual_facts_test rewrites it; web/tools/make_manual_page.py makes the page).
+add_executable(manual_facts_test app/test_manual_facts.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(manual_facts_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_definitions(manual_facts_test PRIVATE DBOY_MANUAL_FACTS="${CMAKE_CURRENT_SOURCE_DIR}/../web/manual/facts.json")
+target_compile_options(manual_facts_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+with_engines(manual_facts_test)
+add_test(NAME manual_facts COMMAND manual_facts_test)
+
 # Screen budgets: tiles changed per frame while playing, per view, against docs/LEDGER.md "Screens" (test_screen_budget.cpp).
 add_executable(screen_budget_test app/test_screen_budget.cpp board/FakeLcdBus.cpp ../firmware/src/board/Lcd.cpp
     $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
@@ -348,7 +357,7 @@ target_compile_options(render_song PRIVATE -Wall -Wextra -Wno-unused-parameter)
 # board does, from render_song's sources.
 get_target_property(_render_srcs render_song SOURCES)
 list(REMOVE_ITEM _render_srcs app/render_song.cpp)
-add_executable(demo_listen_test app/test_demo_listen.cpp ${_render_srcs})
+add_executable(demo_listen_test app/test_demo_listen.cpp app/test_audible.cpp ${_render_srcs})
 target_include_directories(demo_listen_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
 target_compile_definitions(demo_listen_test PRIVATE DBOY_COST_LEAN=1)
 target_link_libraries(demo_listen_test PRIVATE fw_dsp)
