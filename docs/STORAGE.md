@@ -14,7 +14,7 @@ That is what the design aims at and what the tests below check. It is not a guar
 
 **Starting up writes nothing.** The firmware mounts the card, lists what is on it and reads what it needs. A card that is only ever played from stays exactly as it came. The folders it needs are made at the first save. The preset index is rebuilt in memory and goes to the card with the next save of a project or a preset. The one exception: a preset replace that a power cut stopped half way is finished at the next start, after the check below. A card that has never been saved to has an empty library.
 
-**The whole file system is checked before the first write after a start** (`firmware/src/storage/CardCheck.cpp`). FatFs believes the FAT: a cluster marked free is free, whatever a folder says. So a damaged card gets more damaged by healthy firmware. The check reads every FAT entry, every folder and every chain, shares no code with FatFs, and writes nothing.
+**The whole file system is checked before the first write after a start**, and again after a fault or a card put back (`firmware/src/storage/CardCheck.cpp`). FatFs believes the FAT: a cluster marked free is free, whatever a folder says. So a damaged card gets more damaged by healthy firmware. The check reads every FAT entry, every folder and every chain, shares no code with FatFs, and writes nothing.
 
 - Refused: a FAT entry outside the volume, a file running through a free cluster, two files sharing a cluster, a file cut short, a backup boot sector that describes a different volume, a volume bigger than the card, the hard-error flag.
 - Also refused, because the check only reads FAT32: FAT12 and FAT16, which is how cards of 2 GB and less can come. They still play, and saves ask for FAT32.
@@ -24,7 +24,9 @@ One thing is cleared rather than refused: old data after a folder's end mark. Re
 
 A refused card keeps playing. Saves fail with the reason on the screen, and it needs a disk check on a computer. **The firmware never repairs or formats anything.**
 
-**A fault stops all writing until the next start** (`sd_diskio.c`). A failed or timed-out transfer is aborted so it cannot land late. A write the card turned down, which only shows in the status after it, counts as failed. FatFs is told the card is write-protected, and it is mounted again so it holds nothing it cannot write. Reading goes on.
+**A fault stops all writing until the card has been started again** (`sd_diskio.c`, `Card::beginWrite`). A failed or timed-out transfer is aborted so it cannot land late. A write the card turned down, which only shows in the status after it, counts as failed. FatFs is told the card is write-protected, and it is mounted again so it holds nothing it cannot write. Reading goes on. The next save, or the next keep of the work, starts the card again as at power-on: the card itself, the volume, and the whole-file-system check before anything is written. So one fault costs one save, and trying again takes as long as the check does. A card that gives a fault three starts in a row, with nothing written whole in between, is left alone, and the screen says to check it on a computer.
+
+**A card can be taken out and put back.** The detect switch is believed once it has said the same for 50 ms, so a knock does nothing. A card put in, the same one or another, is started again within a second: saves, songs and presets work, and samples are read by their names. New samples on it are listed at the next power-on.
 
 **Every save is read back from the card before it counts.**
 
@@ -47,7 +49,7 @@ Deleting a project removes both files, the older one first: a power cut between 
 `tests/storage` (in `tools/check_all.sh`) runs the real `sd_diskio.c`, `bsp_driver_sd.c`, FatFs and `Card.cpp` on a modelled card, DMA and cache, and an independent reader of the image judges the result.
 
 - The cache rules: dirty lines evicted during transfers, lines fetched ahead. Each rule is also taken away, and that run has to fail. The old driver, run by hand on the same workload, fails every time.
-- Failed, hung, rejected and late transfers: reported, and nothing is written after one.
+- Failed, hung, rejected and late transfers: reported, and nothing is written until the card is started again. After each of 60 refused writes across a save, the next save works without a restart.
 - A start writes nothing, byte for byte.
 - A power cut across each kind of save, with the sector at the cut torn at a random byte, or the last acknowledged sector lost, and a second cut during the repair: no save lost, and the card goes on saving. A naive save goes through the same sweep and has to lose projects, so the sweep is known to see them.
 - A wider attack on an earlier state of this code, 1.2 million cuts with every sector, 22 ways of tearing and second cuts: with the sector at the cut landing or not, and up to 8 acknowledged sectors lost, nothing was lost. It found the folder fault above. A tear inside a sector can cost a refusal: the card then needs a computer's disk check, though no save was lost. Tearing a whole sector or flash page of a folder or the FAT does lose saves, as the promise above says.

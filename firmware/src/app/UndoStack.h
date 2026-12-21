@@ -187,14 +187,15 @@ public:
         remember(Kind::KitSnap, label);
         return true;
     }
-    void projectSnap(const char* label, int loadedSlot, uint32_t saved = 0) {
+    void projectSnap(const char* label, int loadedSlot, uint32_t saved = 0, int ground = 0) {
         Entry& e = remember(Kind::ProjectSnap, label).e;
         e.i8a = (int8_t)loadedSlot;
         e.saved = saved;
+        e.ground = (uint8_t)ground;
     }
     // The undo of a ProjectSnap when the song it leaves has been worked on: the two change places, so the next undo comes back to it (nothing
     // else holds that song). `label`, `loadedSlot`, `saved`: the song being left's, as projectSnap has them.
-    Result swapProject(Project& pj, EngineControl& engine, const char* label, int loadedSlot, uint32_t saved) {
+    Result swapProject(Project& pj, EngineControl& engine, const char* label, int loadedSlot, uint32_t saved, int ground) {
         Result r;
         r.entry = entry();
         r.done = true;
@@ -210,7 +211,7 @@ public:
             }
         }
         --n_;
-        projectSnap(label, loadedSlot, saved);   // (the same level: it is the first free one)
+        projectSnap(label, loadedSlot, saved, ground);   // (the same level: it is the first free one)
         return r;
     }
     // A slot deleted: its project, kept for the undo, and the slot loaded at the time. The undo writes it back to a slot that is still empty:

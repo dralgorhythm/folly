@@ -235,7 +235,8 @@
     X(SlotUnreadable, "SLOT # UNREADABLE") \
     X(SlotNotDeleted, "SLOT # NOT DELETED") \
     X(PickASlotFirst, "TURN ROW TO A SAVED SONG FIRST") \
-    X(CardError, "CARD ERROR: RESTART") \
+    X(CardError, "CARD ERROR: CHECK IT ON A COMPUTER") \
+    X(CardRetry, "CARD ERROR, NOT SAVED: TRY AGAIN") \
     X(CardErrorNum, "CARD ERROR #") \
     X(CardWriteFailed, "CARD WRITE FAILED: NOT SAVED") \
     X(NoCard, "NO CARD IN THE SLOT") \
