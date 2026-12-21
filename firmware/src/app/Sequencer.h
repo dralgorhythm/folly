@@ -53,7 +53,7 @@ class NoteSink {
 class Sequencer {
    public:
     Sequencer(Project& pj, Transport& tp, NoteSink& sink) : pj_(pj), tp_(tp), sink_(sink) {}
-    void setSampleRate(double sr) { sr_ = sr; }
+    void setSampleRate(double sr) { sr_ = sr; clockBpm_ = -1; }   // (a run's tick clock takes the new step length at its next step)
 
     // The block [now, now + frames). `nowMs` stamps the lane hit flashes for the LEDs.
     void process(int frames, uint32_t nowMs);
@@ -357,6 +357,7 @@ class Sequencer {
     uint32_t groundPass_ = 0;     // passes of the playing Ground since it landed or PLAY (lanePass)
     uint16_t groundBpm_ = kFollowBpm;     // the playing Ground's own tempo and swing (bpm, swing), as readTempo last read them
     uint8_t groundSwing_ = kFollowSwing;
+    int clockBpm_ = -1, clockSwing_ = -1;   // the tempo and swing the tick clock runs at (process: a new one takes hold at the next step)
     void readTempo() { const Ground& g = ground(); groundBpm_ = g.bpm; groundSwing_ = g.swing; }
     static_assert(kLanes <= 16, "early_ has a bit per lane");
 };
