@@ -582,7 +582,11 @@ static int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) 
 }
 
 static void writeDiagFile(uint32_t now, uint32_t presentMaxUs) {
+#if DBOY_I2C_RECOVERY || DBOY_I2S_RECOVERY || DBOY_RECOVERY_DRILL
+    static char t[1280 + 384];   // (recoveryReport's lines)
+#else
     static char t[1280];
+#endif
     const int n = formatDiag(t, sizeof(t), now, presentMaxUs);
     if (n > 0) board::card.rewriteIfPresent("NEMDIAG.TXT", t, (size_t)n);
 }
