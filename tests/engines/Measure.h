@@ -195,7 +195,7 @@ inline void checkHit(const engines::EngineDesc& d, const int16_t* v, const std::
         L.strike(127);
         std::vector<float> buf((size_t)ms(3000), 0.0f);
         int idleAt = -1;
-        for (int i = 0; i < (int)buf.size(); i += enginehost::kSeg)
+        for (int i = 0; i + enginehost::kSeg <= (int)buf.size(); i += enginehost::kSeg)   // whole segments only: a hit that never idles stops here
             if (!L.render(buf.data() + i, enginehost::kSeg)) { idleAt = i + enginehost::kSeg; break; }
         CHECK(idleAt > 0);
         CHECK_IN(idleAt / (double)kSr, 0, 1.5 * dec, "idle seconds (1.5 x decay)");
