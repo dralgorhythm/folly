@@ -36,7 +36,7 @@ export function createBench({ engine, player, library, verdicts, setMaster }) {
     verdicts.show();
     $("#dLoad").textContent = "loading…";
     seq++;
-    player.cancel();       // an A/B pattern still running must not carry on into the new preset
+    player.cancel();       // a pattern about to start must not carry on into the new preset
     player.stopAll(true);  // release every note of the old pattern (its note-offs are cancelled with the timers)
     engine.send({ cmd: "load", id: p.id, seq });
     autoPending = !!(doPlay && $("#autoplay").checked); playAt = performance.now() + 120;   // play once the preset has loaded (the delay lets arrow-key repeats pass)
@@ -71,11 +71,6 @@ export function createBench({ engine, player, library, verdicts, setMaster }) {
     $$((slot ? "#reverbSeg" : "#delaySeg") + " button").forEach((x) => x.classList.toggle("on", +x.dataset.m === model));
     engine.send({ cmd: "fxModel", slot, model });
   }
-  function setEngine(e) {
-    settings.engine = e;
-    $$("#engineSeg button").forEach((x) => x.classList.toggle("on", x.dataset.e === e));
-    $("#engineHelp").textContent = { full: "The full engine: the reference the lean voice is compared with.", lean: "The lean voice: the same knobs, a fraction of the CPU. Grades in the list say how close it is to the full engine.", ab: "Plays the pattern twice: A = full engine, then B = lean voice." }[e];
-  }
   const setReg = (r) => { settings.reg = r; $("#reg").value = r; $("#regV").textContent = r || "auto"; };
   function onKey(e) {
     if (e.target.matches("textarea, select")) return;
@@ -88,9 +83,7 @@ export function createBench({ engine, player, library, verdicts, setMaster }) {
       if (id !== undefined) selectId(id, true);
     } else if (e.key === " ") { e.preventDefault(); if (!e.repeat) player.play(); }
     else if (e.key === "Escape") { player.cancel(); player.stopAll(); }
-    else if (e.key === "1" || e.key === "2" || e.key === "3") { e.preventDefault(); if (!e.repeat) { setEngine({ 1: "full", 2: "lean", 3: "ab" }[e.key]); player.play(); } }   // pick the engine and play it at once
     else if (e.key.toLowerCase() === "x") { if (!e.repeat) setFxHalf(!engine.fxHalf); }
-    else if (e.key === "Tab") { e.preventDefault(); setEngine({ full: "lean", lean: "ab", ab: "full" }[settings.engine]); }
     else if (e.key === "[") setReg(Math.max(-24, settings.reg - 12));
     else if (e.key === "]") setReg(Math.min(24, settings.reg + 12));
     else if (e.key.toLowerCase() === "v") $("#vOk").click();
@@ -103,11 +96,10 @@ export function createBench({ engine, player, library, verdicts, setMaster }) {
   // the page's controls (the verdicts' are wired by verdicts.wire)
   function wire() {
     library.buildCats(); buildKeyboard({ press: player.pressNote, release: player.releaseNote }); verdicts.wire(); verdicts.load();
-    $("#search").oninput = library.buildList; $("#onlyA").onchange = library.buildList;
+    $("#search").oninput = library.buildList;
     $("#play").onclick = player.play; $("#stop").onclick = () => { player.cancel(); player.stopAll(); };
     $("#vel").oninput = (e) => (settings.vel = +e.target.value);
     $("#reg").oninput = (e) => { settings.reg = +e.target.value; $("#regV").textContent = settings.reg ? (settings.reg > 0 ? "+" : "") + settings.reg : "auto"; };
-    $$("#engineSeg button").forEach((b) => (b.onclick = () => setEngine(b.dataset.e)));
     $$("#fxSeg button").forEach((b) => (b.onclick = () => setFxHalf(b.dataset.f === "half")));
     $$("#delaySeg button").forEach((b) => (b.onclick = () => setModel(0, +b.dataset.m)));
     $$("#reverbSeg button").forEach((b) => (b.onclick = () => setModel(1, +b.dataset.m)));

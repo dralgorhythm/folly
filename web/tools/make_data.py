@@ -3,13 +3,13 @@
      prs.bin    the preset library: for each file  u8 name length, name, u16 size, bytes  (little endian)
      banks/     PRISM's card banks (the card's BANKS.NPK, tools/bake_banks.cpp), cut so the page fetches only what a sound plays: index.bin is the pack's
                 header, section table and every section's 48-byte head; NNN.bin is bank NNN's section
-     info.json  per preset: tags (what it uses) and, if a grade file is given, how closely the lean voice matches the full engine
-usage: make_data.py [--grades scores2.csv] [--census census.json]"""
-import csv, glob, json, os, struct, subprocess, sys, tempfile
+     info.json  per preset: tags (what it uses), when a census is given
+usage: make_data.py [--census census.json]"""
+import glob, json, os, struct, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 OUT = os.path.join(ROOT, "web", "www", "data")
-FOLDERS = ("presets", "presets2", "prism", "engines", "synthwave", "techno", "synthpop", "trance", "ebm", "royksopp", "delerium", "voice")
+FOLDERS = ("presets", "presets2", "engines", "synthwave", "techno", "synthpop", "trance", "ebm", "royksopp", "delerium", "voice", "prism")
 args = sys.argv[1:]
 def opt(name):
     return args[args.index(name) + 1] if name in args else None
@@ -71,12 +71,5 @@ if cen:
         if p["grit"]["any_on"]: t.append("GRIT")
         if p["f1"]["hpf"]: t.append("HPF")
         info[str(p["id"])] = {"tags": t}
-g = opt("--grades")
-if g:
-    for r in csv.DictReader(open(g)):
-        pid, note = r["file"].replace(".f32", "").split("_")
-        e = info.setdefault(pid, {"tags": []})
-        e.setdefault("grade", {})[note] = r["verdict"]
-        e.setdefault("spec", {})[note] = [float(r["level_db"]), float(r["spec_mean"]), float(r["spec_p95"])]
 json.dump(info, open(os.path.join(OUT, "info.json"), "w"))
 print("info.json:", len(info), "presets")

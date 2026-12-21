@@ -14,7 +14,7 @@ If you do not accept this, do not install Folly.
 
 WHAT YOU NEED
 
-- A Drumboy Pro and its SD card. Your card already holds the samples. Folly uses them where they are, and this package does not change them.
+- A Drumboy Pro and its SD card. Your card already holds the samples. Folly uses them where they are. This package adds some of its own and does not change yours.
 - A computer with Windows or macOS, and a way to put the card in it.
 - About 10 minutes.
 
@@ -24,7 +24,9 @@ Using a different card? It must be formatted FAT32, so 32 GB or smaller is simpl
 WHAT IS IN THIS PACKAGE
 
 - Drumboy_Pro_Fw_Folly_@SHORT@.bin    the firmware
-- CATHODE                                 a folder with the presets and wavetables (CATHODE is the engine's name)
+- CATHODE                                 a folder with the presets, the wavetables and the kits
+- PHRASES                                 a folder with the factory phrases
+- Sample                                  extra samples, to add to the ones on your card
 - INSTALL.txt                             this text
 - LICENSES.txt                            the disclaimer and the licences
 - COPYING.txt                             the GNU General Public License
@@ -35,7 +37,7 @@ INSTALLING ON WINDOWS
 1. Switch the Drumboy off and take out the card. Put the card in your computer. If Windows offers to scan, fix or format the card, say no.
 2. Make a backup. Open the card in File Explorer, select everything, and copy it to a new folder on your computer. Do not skip this.
 3. Right-click the Folly zip file and choose Extract All. Work from the extracted folder, not from inside the zip.
-4. Copy the .bin file and the CATHODE folder to the top level of the card, next to the Sample and System folders. Do not put them inside another folder.
+4. Copy the .bin file, the CATHODE folder and the PHRASES folder to the top level of the card, next to the Sample and System folders. Do not put them inside another folder. Then open the package's Sample folder and copy the folders inside it into the card's own Sample folder. Do not copy the Sample folder itself: that could replace the samples you have.
 5. If Windows says files already exist, this is not a first install: see UPDATING below.
 6. In File Explorer, right-click the card and choose Eject. Wait until it says it is safe, then take the card out.
 
@@ -45,7 +47,7 @@ INSTALLING ON macOS
 1. Switch the Drumboy off and take out the card. Put the card in your Mac. If macOS offers to repair or initialize the card, say no.
 2. Make a backup. Open the card in Finder, select everything, and copy it to a new folder on your Mac. Do not skip this.
 3. Double-click the Folly zip file to unpack it.
-4. Copy the .bin file and the CATHODE folder to the top level of the card, next to the Sample and System folders. Do not put them inside another folder.
+4. Copy the .bin file, the CATHODE folder and the PHRASES folder to the top level of the card, next to the Sample and System folders. Do not put them inside another folder. Then open the package's Sample folder and copy the folders inside it into the card's own Sample folder. Do not copy the Sample folder itself: that could replace the samples you have.
 5. If Finder says CATHODE already exists, press Stop. This is not a first install: see UPDATING below. Choosing Replace would delete your saved projects.
 6. In Finder, click the eject button next to the card. Wait until the card disappears from the sidebar, then take it out.
 
@@ -71,7 +73,7 @@ UPDATING TO A NEW VERSION
 
 Copy only the new .bin file to the top level of the card, then eject and switch on as above. Your projects and presets stay as they are.
 
-To get new presets or wavetables as well, copy the files inside the package's CATHODE/PRESETS and CATHODE/WT into the same folders on the card. Copy the files, not the CATHODE folder itself.
+To get new presets or wavetables as well, copy the files inside the package's CATHODE/PRESETS into the same folder on the card, and the folders inside CATHODE/PACKS into the card's CATHODE/PACKS (make that folder if it is not there). Copy what is inside, not the CATHODE folder itself. If your card has a CATHODE/WT folder from an earlier version, you can delete it.
 
 
 GOING BACK TO THE ORIGINAL FIRMWARE
@@ -85,6 +87,6 @@ IF SOMETHING GOES WRONG
 
 - Nothing changes when you switch on: check that the .bin file is at the top level of the card, and that its name still starts with Drumboy_Pro_Fw and ends with .bin. Windows can hide the .bin ending, so do not rename the file. The installer does not see a name of more than 31 characters.
 - A red box says FIRMWARE ERROR: the install failed, and the installer has deleted the .bin file from the card. Copy it to the card again from the package and switch on. If it happens again, go back to the original firmware, as above.
-- No presets or wavetables: check that CATHODE is at the top level, with PRESETS and WT inside it.
+- No presets or wavetables: check that CATHODE is at the top level, with PRESETS and PACKS inside it.
 - The card is not read at all: check it is FAT32, using your computer's disk properties or Disk Utility.
 - Anything else: put your backup back on the card and go back to the original firmware, as above.
