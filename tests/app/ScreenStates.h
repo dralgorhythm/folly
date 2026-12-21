@@ -222,6 +222,19 @@ inline const ScreenStateList& screenStates() {
         {"fx-setup", [](Rig& r) { r.fxRow(FxMode::ROW_SETUP); r.ui->turn(1, 2); }},
         {"fx-mix", [](Rig& r) { r.fxRow(FxMode::ROW_MIX); r.ui->turn(1, 30); r.ui->turn(0, 25); }},
         {"project-info", [](Rig& r) { r.pj->tempLand = app::TEMP_LAND_BAR; r.key(Key::Info); r.key(Key::Right); r.ui->tick(); }},   // INFO's SETUP face, project row: KEY, SCALE, CLOCK, TEMP RELEASE and LAND
+        {"step-notes", [](Rig& r) {   // STEP on a KEY lane (H04c): lane keys wrote III and V, the cursor on III, NOTE shows the degree
+            int li = 0;
+            while (li < app::kLanes && r.pj->sounds[li].engine == core::unit::Sampler) ++li;
+            r.ui->keyDown(Key::Shift); r.ui->layerDown(li); r.ui->layerUp(li); r.ui->keyUp(Key::Shift);
+            app::Ground& g = r.pj->grounds[r.tp.pat];
+            g.lanes[li].pitch = (uint8_t)app::Follow::Key; g.lanes[li].base = 0; g.lanes[li].source = app::SRC_STEPS;
+            r.pj->key = 9; r.pj->scale = 2;
+            r.key(Key::Sub);
+            r.ui->ps.cursor = 0;
+            r.ui->layerDown(2); r.ui->layerUp(2); r.ui->layerDown(4); r.ui->layerUp(4);
+            r.ui->ps.cursor = 0;
+            r.ui->tick();
+        }},
         {"harmony", [](Rig& r) {   // INFO's face one (H04a): A minor, four chords, the third borrowed; the second sounding, the third dealt next
             r.pj->key = 9; r.pj->scale = 2;
             app::Progression& pg = r.pj->grounds[r.tp.pat].prog;

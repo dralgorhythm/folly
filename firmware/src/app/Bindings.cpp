@@ -5,6 +5,7 @@
 #include "app/CostBridge.h"
 #include "app/Fmt.h"
 #include "app/MidiMap.h"
+#include "app/StepNote.h"
 #include "engines/ColourParams.h"
 
 // The field bindings: the knobs that turn one number of the project, a lane or a step between two limits (Binding.h). Each row says the label, where the
@@ -45,6 +46,11 @@ constexpr bool fldMatches(Fld f) {
 static void showNote(const BindCtx& x, int v, Cell& c) {
     const bool smp = x.pj.sounds[x.lane].engine == core::unit::Sampler;
     c.label.add(smp ? "PITCH" : "NOTE");
+    if (!smp && stepDegree(x.pj, x.ln, v, c.value)) {   // a KEY or CHORD lane (H04c): the degree or chord tone, and on KEY what plays
+        const int m = stepPitch(x.pj, x.ln, v);
+        if (m >= 0) noteName(c.dest, m);
+        return;
+    }
     c.value.sgn(v);
     if (smp) c.value.add(" st");
     else noteName(c.dest, clampi(scaleNote(x.ln.root + v, x.pj.key, x.pj.scale), 0, 127));   // what plays: a high root and +24 run out of notes (as StepMode::TrNote)

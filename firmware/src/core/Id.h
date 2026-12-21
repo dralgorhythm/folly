@@ -31,6 +31,7 @@ constexpr UnitId Metal  = 15;  // engines/Metal.cpp (S11)
 constexpr UnitId Sandpile = 16;   // world (W04)
 constexpr UnitId Fm     = 17;  // engines/Fm.cpp (N03; 16 is Sandpile W04, 18 Modal N04)
 constexpr UnitId Modal  = 18;  // engines/Modal.cpp (N04)
+constexpr UnitId Ringing = 19;  // world (W03), the first of the ids held for the backdrop worlds
 constexpr UnitId Loom   = 20;  // world (W06; 19, 21..23 held for Ringing, Constellation, Tombola, Traffic)
 constexpr UnitId Constellation = 21;   // world (W05; 19, 22, 23 stay held for Ringing, Tombola, Traffic)
 constexpr UnitId Traffic = 23;  // world (W08)
