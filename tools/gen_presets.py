@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Writes the library presets as files (content/presets/*.PRS, format in tools/prs.py and firmware/src/app/PresetFile.h) from the preset cut
-(content/data/cut.json, made by content/tools/cut_presets.py from the user's listening-page ratings) and their effects (content/data/fxmap.json).
+(content/data/cut.json, cut from the user's listening-page ratings) and their effects (content/data/fxmap.json).
 Each preset: name, category, the recommended voices, the wavetable bank of OSC 1 and OSC 2 (a catalogue number, 255 = none: the oscillator keeps
 its basic wave), the 72 knob values (9 pages x 8; the table position in place of PD SHAPE where an oscillator plays a bank) and the effects. The id is
 10 + the position in the sorted cut, as the numbers were when the presets were compiled in, so projects keep pointing at the same sounds.
@@ -40,7 +40,7 @@ def main():
         cut = json.load(open(f"{data}/cut.json"))["presets"]
         cut = sorted(cut, key=lambda p: (CATS.index(p["category"]) if p["category"] in CATS else 99, -p["rating"], p["name"]))
     fxfile = f"{data}/fxmap.json"
-    assert os.path.exists(fxfile), f"{fxfile} is missing (content/tools/map_fx.py makes it)"
+    assert os.path.exists(fxfile), f"{fxfile} is missing"
     raw = json.load(open(fxfile))
     fxmap = {r["name"]: r for r in (raw["presets"] if isinstance(raw, dict) else raw)}
     missing = [p["name"] for p in cut if p["name"] not in fxmap]

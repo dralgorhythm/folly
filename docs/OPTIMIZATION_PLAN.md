@@ -1,5 +1,7 @@
 # Drumboy Pro / CATHODE: optimization plan
 
+> The tools this file names under `bench/` (all but `engine_cost.cpp`), `fx_bench/` and `content/tools/` were deleted after CATHODE left the firmware (#368); they are in git history at `f91b0c7`.
+
 Target: CATHODE synth (from upstream `dsp/`) running on the Drumboy Pro (STM32H723, Cortex-M7 @ 550 MHz,
 FPv5 double-precision FPU, 128 KB DTCM, 64 KB ITCM, 320 KB AXI SRAM, 16 MB SDRAM, SGTL5000 codec).
 

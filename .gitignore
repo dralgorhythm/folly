@@ -5,8 +5,6 @@ build_*/
 .DS_Store
 __pycache__/
 # benchmark outputs and generated content (rebuilt by the scripts that make them)
-/bench/out/
-/bench/out_*/
 /content/out/sdcard/
 /content/out/listen.html
 /content/data/wtp/
