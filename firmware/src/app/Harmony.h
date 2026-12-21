@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "app/Model.h"
+#include "app/Roles.h"
 #include "app/Theory.h"
 #include "app/Transport.h"
 #include "core/Landing.h"
@@ -48,7 +49,11 @@ class Harmony {
         if (pg.advance == ADV_WORLD && pg.world == s && pg.channel == channel && at >= advanceSpent_ && at < advanceAt_) advanceAt_ = at;
     }
 
-    static Follow followOf(const LaneHead& h) { const Follow f = (Follow)h.pitch; return f == Follow::Key || f == Follow::Chord ? f : Follow::Free; }   // AUTO: FREE until sounds carry roles
+    // What a lane follows: its PITCH, with AUTO taken from the role of the sound on it (design 14.2, app/Roles.h; a sound with no role: FREE)
+    static Follow followOf(const LaneHead& h, uint8_t role) {
+        const Follow f = (Follow)h.pitch == Follow::Auto ? roleDesc(role).autoFollow : (Follow)h.pitch;
+        return f == Follow::Key || f == Follow::Chord ? f : Follow::Free;
+    }
     // The chord sounding at tick t, its tones worked out (once per chord and SCALE: a Ground of FREE lanes never pays for them)
     const HeardChord& chordAt(core::Tick t) {
         HeardChord& c = queued_.at > chord_.at && t >= queued_.at ? queued_ : chord_;
