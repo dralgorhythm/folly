@@ -354,6 +354,45 @@ static void testIdList() {
     CHECK(e.empty());
 }
 
+// The OSC 2 face: VA's second oscillator at its own interval and shape, the sub's octave, the low cut.
+static void testOsc2() {
+    std::vector<int16_t> v = plain(prism::kVa);
+    v[prism::SHAPE] = 0; v[prism::TIMBRE] = 0; v[prism::MORPH] = 0;           // a triangle alone: its own peak is the fundamental
+    v[prism::O2_LEVEL] = 1000; v[prism::O2_SHAPE] = 0; v[prism::O2_TUNE] = 70; // a second triangle a fifth up
+    const double f0 = tunedHz(v.data());
+    enginehost::Lane L(prism::kDesc, v.data());
+    const std::vector<float> x = enginehost::play(L, {{0, 127, 60}}, ms(500));
+    CHECK_IN(std::fabs(cents(strongestHz(x, ms(500), f0 * 1.3, f0 * 1.7), f0 * 1.4983)), 0, 15, "O2 TUNE +7: a fifth up");
+    CHECK_IN(std::fabs(cents(strongestHz(x, ms(500), f0 * 0.8, f0 * 1.2), f0)), 0, 15, "the first oscillator stays");
+    // beside another model (FOLD's sine): the added VA oscillator a fifth up
+    std::vector<int16_t> fv = plain(prism::kFold);
+    fv[prism::SHAPE] = 0; fv[prism::TIMBRE] = 0; fv[prism::MORPH] = 0;
+    fv[prism::O2_LEVEL] = 1000; fv[prism::O2_SHAPE] = 0; fv[prism::O2_TUNE] = 70;
+    enginehost::Lane F(prism::kDesc, fv.data());
+    CHECK_IN(std::fabs(cents(strongestHz(enginehost::play(F, {{0, 127, 60}}, ms(500)), ms(500), f0 * 1.3, f0 * 1.7), f0 * 1.4983)), 0, 15,
+             "O2 beside FOLD: a fifth up");
+    // SUB OCT 1: two octaves under the oscillator
+    std::vector<int16_t> s = plain(prism::kVa);
+    s[prism::SHAPE] = 0; s[prism::TIMBRE] = 0; s[prism::MORPH] = 0; s[prism::SUB] = 1000; s[prism::SUB_OCT] = 1;
+    enginehost::Lane S(prism::kDesc, s.data());
+    CHECK_IN(std::fabs(cents(strongestHz(enginehost::play(S, {{0, 127, 60}}, ms(500)), ms(500), f0 * 0.15, f0 * 0.35), f0 * 0.25)), 0, 15,
+             "SUB OCT 1: two octaves under");
+    // LOW CUT 1000 Hz: the fundamental of a low saw drops by far more than its tenth harmonic
+    std::vector<int16_t> c = plain(prism::kVa);
+    c[prism::TUNE] = 360; c[prism::SHAPE] = 333; c[prism::TIMBRE] = 0; c[prism::MORPH] = 0;
+    enginehost::Lane A(prism::kDesc, c.data());
+    const std::vector<float> open = enginehost::play(A, {{0, 127, 60}}, ms(500));
+    c[prism::LOW_CUT] = 1000;
+    enginehost::Lane B(prism::kDesc, c.data());
+    const std::vector<float> cut = enginehost::play(B, {{0, 127, 60}}, ms(500));
+    const double fl = tunedHz(c.data());
+    const Spectrum so = spectrum(open, ms(500)), sc = spectrum(cut, ms(500));
+    auto at = [](const Spectrum& sp, double hz) { return sp.mag[(size_t)std::lround(hz / sp.hzPerBin)]; };
+    const double dropLow = 20.0 * std::log10(at(sc, fl) / at(so, fl)), dropHigh = 20.0 * std::log10(at(sc, 20 * fl) / at(so, 20 * fl));
+    CHECK_IN(dropLow, -80.0, -20.0, "LOW CUT: the fundamental of a 65 Hz saw, dB");
+    CHECK_IN(dropHigh, -3.0, 1.0, "LOW CUT: its twentieth harmonic, dB");
+}
+
 int main() {
     const char* u = std::getenv("DBOY_UPDATE_GOLDEN");
     const bool update = u && *u && *u != '0';
@@ -369,6 +408,7 @@ int main() {
     testGate();
     testChord();
     testCostAndShed();
+    testOsc2();
     std::printf("prism: %d checks, %d failed\n", gChecks, gFail);
     return gFail ? 1 : 0;
 }
