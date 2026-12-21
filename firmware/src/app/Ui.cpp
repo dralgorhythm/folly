@@ -106,14 +106,14 @@ void Ui::describe(const Bind& bd, int i, Cell& c) const {
     const bool smp = isSamplerPart(ps.sel);
     const int arg = bd.arg;
     switch (bd.id) {
-        case B::None: c.dis = true; break;
+        case B::None: c.dis = true; c.disabledMsg = "NOTHING ON THIS KNOB"; break;
         case B::Root:
             if (smp) browser_.cell(pickFor(PickLane), c);
             else { c.label.add(arg ? "LANE SMP" : "ROOT"); noteName(c.value, ln.root); }
             break;
         case B::Folder: {
             c.label.add("FOLDER");
-            if (!lib_.count) { c.value.add("?"); c.dis = true; break; }
+            if (!lib_.count) { c.value.add("?"); c.dis = true; c.disabledMsg = "NO SAMPLES ON THE CARD"; break; }
             const int cat = browser_.folder(pickFor(arg));
             int at = 0;
             const int n = lib_.catsInUse(cat, at);
