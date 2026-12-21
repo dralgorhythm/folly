@@ -50,6 +50,7 @@ class Ui : public Panel, public ViewSource {
     void keyDown(Key k);
     void keyUp(Key k);
     bool stepRecording() const { return (recHeld_ || recLatched_) && tp_.playing; }   // the lane keys write steps (L9)
+    bool noteLane() const;    // STEP: the selected lane follows the harmony (KEY or CHORD), so its lane keys are notes (H04c)
     bool harmonyHeld() const { return infoDown_; }   // INFO held: the lane keys are chords (H04b)
     bool handHeld() const { return handDown_; }   // HAND held: the lane keys are the hand's cards (design L15)
     void layerDown(int i);
@@ -217,7 +218,6 @@ class Ui : public Panel, public ViewSource {
     uint32_t throwHeld_[cap::kSendSlots] = {}, throwLatch_[cap::kSendSlots] = {}, throwTapped_[cap::kSendSlots] = {};
     void throwKey(int lane);
     void chordKey(int key);   // INFO held + a lane key (H04b)
-    bool noteLane() const;    // STEP: the selected lane follows the harmony (KEY or CHORD), so its lane keys are notes (H04c)
     void noteKey(int key);
     void throwSet(int lane, int slot, bool on);
     uint32_t laneDownAt_ = 0;
