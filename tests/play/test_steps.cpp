@@ -50,9 +50,6 @@ struct Sink : app::NoteSink {
             ++byHandle;
             if (s.ahead < slots && held[s.ahead].refs) for (int k = 0; k < held[s.ahead].n; ++k) v.push_back(held[s.ahead].l[k].value);
             releaseAhead(s.ahead);
-        } else {
-            if (s.nLocks) ++inline_;
-            for (int k = 0; k < s.nLocks; ++k) v.push_back(s.locks[k].value);
         }
         got.push_back(v);
         hits.push_back({s.tick, s.lane, (int)(s.vel01 * 127.0f + 0.5f), s.pitch, s.rank});
@@ -63,8 +60,8 @@ struct Sink : app::NoteSink {
     // reserveAhead (X03b): a ring of `slots` lock sets, shared by a lane's starts with the same locks; a start's locks as noteOn got them
     struct Held { int refs = 0, lane = 0, n = 0; app::Lock l[app::kLocksPerStep]; };
     Held held[8];
-    int slots = 0, byHandle = 0, inline_ = 0;
-    std::vector<std::vector<int16_t>> got;   // per note-on: the lock values it carried, by handle or inline
+    int slots = 0, byHandle = 0;
+    std::vector<std::vector<int16_t>> got;   // per note-on: the lock values it named by handle
     uint8_t reserveAhead(int lane, const app::Lock* l, int n) override {
         int free = -1;
         for (int i = 0; i < slots; ++i) {
@@ -325,18 +322,20 @@ void aheadTests() {
         Run r(build);
         r.sink.slots = slots;
         r.play(2);
-        int wrong = 0;
+        int wrong = 0, bare = 0;
         for (size_t k = 0; k < r.sink.got.size(); ++k) {
             const Hit& h = r.sink.hits[k];
             const int want = 10 + (int)(h.tick / kStep % 16) + h.lane * 100;
             bool found = false;
             for (int16_t v : r.sink.got[k]) found |= v == want;
-            if (!found) ++wrong;
+            if (r.sink.got[k].empty()) ++bare;
+            else if (!found) ++wrong;
         }
-        CHECK(wrong == 0, "slots %d: every start carries its step's lock (%d of %zu wrong)", slots, wrong, r.sink.got.size());
+        CHECK(wrong == 0, "slots %d: a start that names locks names its step's (%d of %zu wrong)", slots, wrong, r.sink.got.size());
         CHECK(r.sink.byHandle > 0, "slots %d: starts name their locks by handle", slots);
-        if (slots == 1) CHECK(r.sink.inline_ > 0, "a full ring: the start carries its locks itself");
-        else CHECK(r.sink.inline_ == 0, "room for every set: no start carries locks (%d did)", r.sink.inline_);
+        // X03c: a queued start carries no Lock[]; a set the sink has no room for plays unlocked, and the sequencer counts each one
+        if (slots == 1) CHECK(bare > 0 && (uint32_t)bare == r.seq->locksUnkept(), "a full ring: starts play unlocked, counted (%d bare, %u counted)", bare, r.seq->locksUnkept());
+        else CHECK(bare == 0 && r.seq->locksUnkept() == 0, "room for every set: every start names its locks (%d bare)", bare);
         CHECK(r.sink.heldRefs() == 0, "slots %d: every reserve met its release (%d held)", slots, r.sink.heldRefs());
     }
     {   // STOP with starts queued (a strum's late notes): they are dropped, and their sets let go

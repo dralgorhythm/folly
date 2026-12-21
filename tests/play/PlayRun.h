@@ -211,14 +211,15 @@ struct HitRecorder : app::NoteSink {
         if (n.pattern >= app::kGrounds) problem("note from pattern " + std::to_string(n.pattern));
         if (!(n.vel01 >= 0.0f && n.vel01 <= 1.0f)) problem("velocity " + std::to_string(n.vel01));
         if (n.sampler ? (n.pitch < -48 || n.pitch > 48) : n.pitch < 0) problem("pitch " + std::to_string(n.pitch));
-        if (n.nLocks > app::kLocksPerStep) problem("a note with " + std::to_string(n.nLocks) + " locks");
+        if (n.ahead != app::NoteStart::kNoAhead && n.ahead >= kept.size()) problem("a note naming lock set " + std::to_string(n.ahead) + ", never kept");
         if (probing) {   // (no end is queued for it: the probe's sequencer is thrown away)
             ++probeOns;
             char l[160];
             snprintf(l, sizeof l, "%u on tick %u lane %u @%d part %u pat %u pitch %d smp %u vel %a slice %d rev %u locks", probeBlock, (unsigned)n.tick, n.lane, offset, n.part, n.pattern,
                      n.pitch, n.sampler, (double)n.vel01, n.slice, n.sliceRev);
             probeLog += l;
-            logLocks(n.locks, n.nLocks);
+            if (n.ahead < kept.size()) logLocks(kept[n.ahead].l, kept[n.ahead].n);
+            else logLocks(nullptr, 0);
             return -1;
         }
         const int vel = (int)lroundf(n.vel01 * 127.0f);   // (no a*b+c for a compiler to fuse: host builds with FMA, WASM has none)
@@ -249,6 +250,24 @@ struct HitRecorder : app::NoteSink {
     }
     void sliceCut(int part, int lane) override {
         if (probing) probeLog += std::to_string(probeBlock) + " cut " + std::to_string(part) + " " + std::to_string(lane) + "\n";
+    }
+    // The sound locks a start names (NoteSink::reserveAhead, X03c): kept by what they are, never let go, so a race probe's copy of the sequencer
+    // and the real run read the same set for a handle whatever order they reserved in. 254 distinct sets are far more than a play script makes.
+    struct Kept { uint8_t lane, n; app::Lock l[app::kLocksPerStep]; };
+    std::vector<Kept> kept;
+    uint8_t reserveAhead(int lane, const app::Lock* locks, int n) override {
+        if (n <= 0 || n > app::kLocksPerStep) return app::NoteStart::kNoAhead;
+        for (size_t i = 0; i < kept.size(); ++i) {
+            const Kept& k = kept[i];
+            bool same = k.lane == lane && k.n == n;
+            for (int j = 0; same && j < n; ++j) same = k.l[j].key == locks[j].key && k.l[j].value == locks[j].value;
+            if (same) return (uint8_t)i;
+        }
+        if (kept.size() >= app::NoteStart::kNoAhead) { problem("more than 254 distinct lock sets"); return app::NoteStart::kNoAhead; }
+        Kept k{(uint8_t)lane, (uint8_t)n, {}};
+        for (int j = 0; j < n; ++j) k.l[j] = locks[j];
+        kept.push_back(k);
+        return (uint8_t)(kept.size() - 1);
     }
     void logLocks(const app::Lock* l, int n) {
         for (int i = 0; i < n && i < app::kLocksPerStep; ++i) probeLog += " " + std::to_string(l[i].key) + "=" + std::to_string(l[i].value);

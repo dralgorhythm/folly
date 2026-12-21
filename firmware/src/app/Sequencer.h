@@ -6,6 +6,7 @@
 #include "app/EventQueue.h"
 #include "app/Harmony.h"
 #include "app/HitRing.h"
+#include "app/LockShelf.h"
 #include "app/Landings.h"
 #include "app/Model.h"
 #include "app/Transport.h"
@@ -35,10 +36,9 @@ struct NoteStart {
     uint8_t sliceRev;      // 1: this hit plays its slice the other way round (RND REV)
     core::Tick tick;       // when it falls in musical time, ticks since PLAY (C1): what the hit list pins. A strum's notes share their step's
     uint8_t rank;          // 0 a step's; a world hit's rank (design L4), what Energy cuts on
-    uint8_t nLocks;
-    Lock locks[kLocksPerStep];
-    // The step's locks as the sink holds them from the read (NoteSink::reserveAhead), or kNoAhead: `locks` above. The sink lets go of it at noteOn;
-    // a reserved start that never gets there (dropped, stopped, silenced) is released by the sequencer (releaseAhead).
+    // The step's sound locks as the sink holds them from the read (NoteSink::reserveAhead), or kNoAhead: none (X03c: a queued start carries no
+    // Lock[]). The sink lets go of it at noteOn; a reserved start that never gets there (dropped, stopped, silenced) is released by the sequencer
+    // (releaseAhead). On an effects lock event (Ev::fx 1) it names the sequencer's own set (Sequencer::fxShelf_).
     static constexpr uint8_t kNoAhead = 0xFF;
     uint8_t ahead = kNoAhead;
 };
@@ -59,7 +59,7 @@ class NoteSink {
     virtual void fxReleaseAll() {}
     // A step's locks, read ahead of its line (X03b): the sink keeps them, a start names them by the handle (NoteStart::ahead), so a queued start
     // carries no Lock[]. Starts on one lane with the same locks share a handle (one reserve each, one release each). kNoAhead: nothing kept
-    // (no room, or a sink that keeps none): the start carries its locks itself.
+    // (no room, or a sink that keeps none): the start plays unlocked (Sequencer::locksUnkept counts them). app/LockShelf.h keeps them.
     virtual uint8_t reserveAhead(int lane, const Lock* locks, int n) { return NoteStart::kNoAhead; }
     virtual void releaseAhead(uint8_t handle) {}
 };
@@ -120,6 +120,9 @@ class Sequencer {
     uint32_t worldTicks(int slot) const { return worlds_.ticks(slot); }
     // Hits a slot heard after their own tick (known later than its lead: the diagnostics, and X03b's test of the step lookahead)
     uint32_t heardLate() const { return worlds_.heardLate(); }
+    // Step lock sets that had no room (the sink's for sound locks, the sequencer's for effects locks) and played without them; a sink that keeps
+    // none (a test's, a MIDI export's) counts every locked start
+    uint32_t locksUnkept() const { return locksUnkept_; }
     // The playing Ground's tempo and swing, or the project's where it follows them (kFollowBpm, kFollowSwing). The Ground's own are read at each
     // step line, at PLAY and while stopped (readTempo), so a Ground that lands with its own takes hold at its first step (process: the tick
     // clock's next step); an outside clock sets the time.
@@ -271,13 +274,18 @@ class Sequencer {
     bool makeRoom(const Ev& in);   // a full queue: room for `in` (false: it is dropped), C1 rule 4 (cold, out of push)
     void removeAt(int i);          // takes heap position i off the queue and gives its slot back
     // A start's sound locks go to the sink at the read (NoteSink::reserveAhead) and the start names them by handle: the queue carries none. No
-    // room there: the start carries them itself, as before. `ns`: the locks in e.note.locks
-    void reserve(Ev& e, int ns) {
-        e.note.ahead = sink_.reserveAhead(e.note.lane, e.note.locks, ns);
-        e.note.nLocks = e.note.ahead == NoteStart::kNoAhead ? (uint8_t)ns : 0;
+    // room there (or a sink that keeps none): the start plays unlocked, counted
+    void reserve(Ev& e, const Lock* locks, int ns) {
+        e.note.ahead = sink_.reserveAhead(e.note.lane, locks, ns);
+        if (e.note.ahead == NoteStart::kNoAhead) ++locksUnkept_;
     }
-    // A reserved start that will never reach noteOn (dropped by a full queue, STOP, a shadow's wrong side) lets its locks go
-    void forget(const Ev& e) { if (e.start && e.fx == 0 && e.note.ahead != NoteStart::kNoAhead) sink_.releaseAhead(e.note.ahead); }
+    // A reserved start that will never reach noteOn (dropped by a full queue, STOP, a shadow's wrong side) lets its locks go; so does an effects
+    // lock set that will never take hold
+    void forget(const Ev& e) {
+        if (e.note.ahead == NoteStart::kNoAhead) return;
+        if (e.start && e.fx == 0) sink_.releaseAhead(e.note.ahead);
+        else if (e.fx == 1) fxShelf_.release(e.note.ahead);
+    }
     void land(core::Tick t, uint32_t place, bool all) { if (landings_.waiting()) landDue(t, place, all); }   // (inline: a step with none stays in ITCM)
     void landDue(core::Tick t, uint32_t place, bool all);   // the landings due on this step line (all: every one, now)
     // ---- cards (app/Cards.h, design L15, L16, L26): the table lives in the transport; roles are resolved against these counts
@@ -342,6 +350,8 @@ class Sequencer {
     bool ending_ = false;         // the last step of a song that stops has played; stop where the next would start
     uint32_t gen_ = 0;            // Transport::playGen when this run started
     uint32_t fxToken_ = 0;
+    LockShelf<kLanes * 2> fxShelf_;   // the effects lock sets queued (Ev::fx 1 names one by NoteStart::ahead): a step's and the next's per lane
+    uint32_t locksUnkept_ = 0;
     EventQueue<Ev, kQueue> q_;    // what is to come, earliest first; equal times in the order they were pushed
     static constexpr uint32_t kSeed = 0x9e3779b9u;
     uint32_t seed_ = kSeed;       // the seed every PLAY starts from

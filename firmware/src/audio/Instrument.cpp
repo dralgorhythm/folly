@@ -855,10 +855,8 @@ int Instrument::heldNotes(int part) const {
 }
 
 int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
-    app::Lock held[app::kLocksPerStep];   // (a start that names its locks by handle: let go of them first, whatever happens to the note)
-    const app::Lock* locks = ns.locks;
-    int nLocks = ns.nLocks;
-    if (ns.ahead != NoteStart::kNoAhead) { nLocks = takeAhead(ns.ahead, held); locks = held; }
+    app::Lock locks[app::kLocksPerStep];   // (the start names its locks by handle: let go of them first, whatever happens to the note)
+    const int nLocks = reserved_.take(ns.ahead, locks);
     if (onlyLane_ >= 0 && ns.lane != onlyLane_) return -1;
     const int p = ns.part;
     if (p >= kSounds) return -1;
@@ -931,40 +929,9 @@ static bool sameLocks(const app::Lock* a, const app::Lock* b, int n) {
     return true;
 }
 
-uint8_t Instrument::reserveAhead(int lane, const app::Lock* locks, int n) {
-    if (n <= 0 || n > app::kLocksPerStep) return NoteStart::kNoAhead;
-    int free = -1;
-    for (int i = 0; i < kReserved; ++i) {
-        Reserved& r = reserved_[i];
-        if (!r.refs) { if (free < 0) free = i; continue; }
-        if (r.lane == lane && r.n == n && r.refs < 0xFF && sameLocks(r.locks, locks, n)) { ++r.refs; return (uint8_t)i; }   // a chord's notes: one set
-    }
-    if (free < 0) return NoteStart::kNoAhead;
-    Reserved& r = reserved_[free];
-    r.refs = 1;
-    r.lane = (uint8_t)lane;
-    r.n = (uint8_t)n;
-    for (int i = 0; i < n; ++i) r.locks[i] = locks[i];
-    return (uint8_t)free;
-}
-
-void Instrument::releaseAhead(uint8_t handle) {
-    if (handle < kReserved && reserved_[handle].refs) --reserved_[handle].refs;
-}
-
-int Instrument::takeAhead(uint8_t handle, app::Lock* out) {
-    if (handle >= kReserved || !reserved_[handle].refs) return 0;   // (never reserved, or released twice: plays unlocked rather than with stale locks)
-    const Reserved& r = reserved_[handle];
-    for (int i = 0; i < r.n; ++i) out[i] = r.locks[i];
-    releaseAhead(handle);
-    return r.n;
-}
-
-int Instrument::aheadHeld() const {
-    int k = 0;
-    for (const Reserved& r : reserved_) k += r.refs ? 1 : 0;
-    return k;
-}
+uint8_t Instrument::reserveAhead(int lane, const app::Lock* locks, int n) { return reserved_.reserve(lane, locks, n); }
+void Instrument::releaseAhead(uint8_t handle) { reserved_.release(handle); }
+int Instrument::aheadHeld() const { return reserved_.held(); }
 
 bool Instrument::aheadFits(int p, const app::Lock* locks, int n) const {
 #if DBOY_LEAN
