@@ -18,6 +18,7 @@ enum class LandKind : uint8_t {
     CardLand,      // card `v` lands on its table slot (app/Cards.h); `a` = the selected lane it was played with (role Selected)
     CardLift,      // the card on table slot `a` (CardSlot) lifts; the one it covered comes back
     Chord,         // a tapped chord (H04b, HARMONY held + a lane key): `a` = degree 0..6, | kChordTapBorrow; `v` bit 0 = REC: write it into the slot
+    KitSwap,       // the staged kit lands (app/KitSwap.h): every lane's sound and the effects; `v` = the swap's count (Transport::kit.posted)
 };
 constexpr uint8_t kChordTapBorrow = 8;   // Chord's `a`: the chord borrows from the parallel scale
 // Where a change lands: the first step at or after the next one whose place in the Ground is on this grid. A Ground is whole bars,

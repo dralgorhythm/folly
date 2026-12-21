@@ -1,0 +1,227 @@
+// A kit swap on the bar (C07b, app/KitSwap.h). Plays the worlds-coupled script twice, once with a kit posted mid-bar and once untouched,
+// and holds the swapped run to: the kit lands on the next bar line and not before; every sound and the effects are the kit's from there on,
+// with each lane's MIDI and mute kept; the hits are the untouched run's (a kit is sounds, never rhythm); a lane whose engine changed loses its
+// engine locks in the playing Ground at the landing and in every other Ground once the main loop settles it, and keeps its COLOUR locks;
+// a card's COLOUR offset goes on again over the new sound, and its lift takes back only what it added. Also: a second post while one waits,
+// a post while TEMP is held, and a post while stopped (it lands at once).
+//   ctest --test-dir tests/build -R kit_swap
+#include <stdio.h>
+#include <string.h>
+
+#include <string>
+#include <vector>
+
+#include "PlayRun.h"
+#include "app/KitSwap.h"
+#include "engines/ColourParams.h"
+#include "engines/Registry.h"
+
+namespace {
+
+int fails = 0;
+#define CHECK(c, ...) do { if (!(c)) { ++fails; printf("FAIL %s:%d: %s: ", __FILE__, __LINE__, #c); printf(__VA_ARGS__); printf("\n"); } } while (0)
+
+namespace colour = engines::colour;
+constexpr int kFarGround = 5;              // a Ground that never plays in the script
+constexpr uint16_t kUnderwater = 19;       // the deck's FILTER offset on every lane
+constexpr int kMuted = 2;                  // a lane muted before the swap: it stays muted
+
+// A kit unlike the project: its own sounds with two lanes on another engine (FM or MODAL) and new COLOUR levels.
+app::Kit kitFor(const app::Project& pj, int variant) {
+    app::Kit k{};
+    app::kitOf(pj, "TEST", k);
+    for (int l : {variant, variant + 3}) {
+        const core::UnitId e = pj.sounds[l].engine == core::unit::Fm ? core::unit::Modal : core::unit::Fm;
+        app::makeSound(k.sounds[l], e, engines::paramsOf);
+    }
+    for (int l = 0; l < cap::kLanes; ++l) k.sounds[l].colour[colour::LEVEL] = (int16_t)(-100 - 10 * l - variant);
+    return k;
+}
+
+const char* kScript = "project worlds-coupled\nbars 5\n1.1.0 key Play down\n1.1.0 key Play up\n";
+
+bool soundIs(const app::Sound& got, const app::Sound& want, const app::Sound& before) {
+    app::Sound w = want;
+    w.midiCh = before.midiCh;
+    w.midiNote = before.midiNote;
+    w.mute = before.mute;
+    return memcmp(&got, &w, sizeof w) == 0;
+}
+
+int engineLocks(const app::Ground& g, int lane) {
+    int n = 0;
+    for (int i = 0; i < g.nLocks; ++i) n += g.locks[i].pos / cap::kMaxSteps == lane && g.locks[i].key < app::kLockColour;
+    return n;
+}
+int colourLocks(const app::Ground& g, int lane) {
+    int n = 0;
+    for (int i = 0; i < g.nLocks; ++i) n += g.locks[i].pos / cap::kMaxSteps == lane && g.locks[i].key >= app::kLockColour;
+    return n;
+}
+
+struct Result {
+    std::vector<play::Hit> hits;
+    uint32_t landTick = ~0u, postTick = 0;
+};
+
+Result run(bool swap) {
+    std::string err;
+    play::Script s;
+    CHECK(play::parseScript(kScript, "kit swap", s, err), "%s", err.c_str());
+    play::Runner r(s);
+    app::Kit staged{};
+    app::Kit kit = kitFor(*r.pj, 0);
+    r.tp.kit.staged = &staged;
+    kit.fx.comp[app::kFxDuckDepth] = (int16_t)(r.pj->fx.comp[app::kFxDuckDepth] == 300 ? 400 : 300);   // (effects the project does not have)
+    const uint16_t lanes = app::kitEngineLanes(*r.pj, kit);
+    CHECK(lanes != 0, "the kit changes some lane's engine");
+    const int changed = lanes ? __builtin_ctz(lanes) : 0;
+    // an engine lock and a COLOUR lock on the changed lane, in the playing Ground and in one that never plays
+    for (int g : {0, kFarGround}) {
+        CHECK(app::setLock(r.pj->grounds[g], app::stepPos(changed, 0), 0, 123), "engine lock set");
+        CHECK(app::setLock(r.pj->grounds[g], app::stepPos(changed, 0), (uint8_t)(app::kLockColour + colour::PAN), 200), "COLOUR lock set");
+    }
+    r.pj->sounds[kMuted].mute = 1;
+    app::Sound before[cap::kLanes];
+    memcpy(before, r.pj->sounds, sizeof before);
+
+    // in bar 2: a card, then the swap a few blocks later; the card lifts in bar 4
+    const uint32_t cardAt = play::blockAt(1 * play::kTicksPerBar + play::kTicksPerBar / 4, 0, 0, r.pj->bpm);
+    const uint32_t postAt = play::blockAt(1 * play::kTicksPerBar + play::kTicksPerBar / 2, 0, 0, r.pj->bpm);
+    const uint32_t liftAt = play::blockAt(3 * play::kTicksPerBar + play::kTicksPerBar / 2, 0, 0, r.pj->bpm);
+    int16_t filterWas = 0, cardDid = 0;
+    bool landedSeen = false, settledChecked = false;
+    Result out;
+    uint32_t b = 0;
+    r.around = [&](play::Runner& rr, const std::function<void()>& work) {
+        work();
+        app::Transport& tp = rr.tp;
+        if (b == cardAt) {
+            filterWas = rr.pj->sounds[changed].colour[colour::FILTER];
+            CHECK(tp.cards.land(*rr.pj, kUnderwater, app::CardCtx{0, 0, nullptr}), "Underwater lands");
+            cardDid = (int16_t)(rr.pj->sounds[changed].colour[colour::FILTER] - filterWas);
+            CHECK(cardDid < 0, "the card moved FILTER down (%d)", cardDid);
+        }
+        if (swap && b == postAt) {
+            out.postTick = (uint32_t)((tp.gstep + 1) * (int32_t)play::kTicksPerStep);
+            CHECK(app::postKitSwap(*rr.pj, tp, rr.sv, kit) == app::KitPost::Posted, "posted while playing");
+            CHECK(app::postKitSwap(*rr.pj, tp, rr.sv, kit) == app::KitPost::Waiting, "a second swap waits for the first");
+            CHECK(rr.pj->sounds[changed].engine == before[changed].engine && memcmp(&rr.pj->fx, &kit.fx, sizeof kit.fx) != 0, "nothing lands before the line");
+        }
+        if (swap && !landedSeen && tp.kit.landed == tp.kit.posted && tp.kit.posted) {
+            landedSeen = true;   // landed in the block before; the main loop has not settled yet (this is its tick)
+            for (int l = 0; l < cap::kLanes; ++l) {   // (every lane carries the card's FILTER offset: checked below on one)
+                app::Sound want = kit.sounds[l];
+                want.colour[colour::FILTER] = rr.pj->sounds[l].colour[colour::FILTER];
+                CHECK(soundIs(rr.pj->sounds[l], want, before[l]), "lane %d is the kit's sound", l + 1);
+            }
+            CHECK(memcmp(&rr.pj->fx, &kit.fx, sizeof kit.fx) == 0, "the effects are the kit's");
+            CHECK(rr.pj->sounds[kMuted].mute == 1, "a muted lane stays muted");
+            const int lo = colour::kParamDefs[colour::FILTER].lo, hi = colour::kParamDefs[colour::FILTER].hi;
+            int want = kit.sounds[changed].colour[colour::FILTER] + cardDid;
+            want = want < lo ? lo : want > hi ? hi : want;
+            CHECK(rr.pj->sounds[changed].colour[colour::FILTER] == want, "the card's offset is on the new sound (%d, want %d)",
+                  rr.pj->sounds[changed].colour[colour::FILTER], want);
+            CHECK(tp.kit.engineLanes == lanes, "the landing names the lanes whose engine changed");
+            CHECK(engineLocks(rr.pj->grounds[0], changed) == 0, "the playing Ground's engine locks went at the landing");
+            CHECK(engineLocks(rr.pj->grounds[kFarGround], changed) == 1, "another Ground's wait for the main loop");
+            CHECK(colourLocks(rr.pj->grounds[0], changed) == 1, "COLOUR locks stay");
+            app::settleKitSwap(*rr.pj, tp, rr.sv);
+            CHECK(engineLocks(rr.pj->grounds[kFarGround], changed) == 0 && colourLocks(rr.pj->grounds[kFarGround], changed) == 1,
+                  "settled: every Ground's engine locks of that lane are gone, its COLOUR locks stay");
+            CHECK(tp.kit.settled == tp.kit.landed, "settled once");
+            settledChecked = true;
+        }
+        if (b == liftAt) {
+            CHECK(tp.cards.lift(*rr.pj, app::CardSlot::What, app::CardCtx{0, 0, nullptr}), "Underwater lifts");
+            const int16_t home = swap ? kit.sounds[changed].colour[colour::FILTER] : filterWas;
+            CHECK(rr.pj->sounds[changed].colour[colour::FILTER] == home, "the lift takes back only what the card added (%d, want %d)",
+                  rr.pj->sounds[changed].colour[colour::FILTER], home);
+        }
+        ++b;
+    };
+    r.run(s);
+    if (swap) CHECK(settledChecked, "the swap landed");
+    for (const std::string& e : r.errors) CHECK(false, "%s", e.c_str());
+    for (const std::string& p : r.rec.problems) CHECK(false, "%s", p.c_str());
+    for (const core::ProbeEvent& e : r.rec.lands)
+        if (e.a == (uint8_t)core::LandKind::KitSwap) out.landTick = e.tick;
+    out.hits = r.rec.hits;
+    return out;
+}
+
+bool same(const std::vector<play::Hit>& a, const std::vector<play::Hit>& b) {
+    if (a.size() != b.size()) return false;
+    for (size_t i = 0; i < a.size(); ++i)
+        if (a[i].tick != b[i].tick || a[i].lane != b[i].lane || a[i].vel != b[i].vel || a[i].rank != b[i].rank) return false;
+    return true;
+}
+
+void refusals() {
+    std::string err;
+    play::Script s;
+    CHECK(play::parseScript(kScript, "kit swap refusals", s, err), "%s", err.c_str());
+    play::Runner r(s);
+    app::Kit staged{};
+    app::Kit kit = kitFor(*r.pj, 1);
+    r.tp.kit.staged = &staged;
+    // stopped: on at once, every Ground's engine locks with it
+    const uint16_t lanes = app::kitEngineLanes(*r.pj, kit);
+    const int changed = lanes ? __builtin_ctz(lanes) : 0;
+    CHECK(app::setLock(r.pj->grounds[kFarGround], app::stepPos(changed, 1), 0, 5), "engine lock set");
+    CHECK(app::postKitSwap(*r.pj, r.tp, r.sv, kit) == app::KitPost::Landed, "stopped: it lands at once");
+    CHECK(memcmp(&r.pj->fx, &kit.fx, sizeof kit.fx) == 0, "stopped: the effects are the kit's");
+    CHECK(!lanes || engineLocks(r.pj->grounds[kFarGround], changed) == 0, "stopped: every Ground's engine locks go");
+    CHECK(r.tp.kit.posted == 0 && !app::kitPending(r.tp.kit), "stopped: nothing posted");
+    // TEMP held, or its release waiting: refused, nothing changes
+    r.tp.playing = 1;
+    r.tp.temp.held = 1;
+    CHECK(app::postKitSwap(*r.pj, r.tp, r.sv, kit) == app::KitPost::Temp, "refused while TEMP is held");
+    r.tp.temp.held = 0;
+    r.tp.temp.posted = 1;
+    CHECK(app::postKitSwap(*r.pj, r.tp, r.sv, kit) == app::KitPost::Temp, "refused while TEMP's release waits");
+    r.tp.temp.posted = r.tp.temp.landed;
+    CHECK(!app::kitPending(r.tp.kit), "a refusal posts nothing");
+    // a full queue: refused, the count taken back
+    int pushed = 0;
+    while (r.tp.landings.push(core::Landing{core::LandKind::Fill, core::LandGrid::Step, 0, 0, 0})) ++pushed;
+    CHECK(app::postKitSwap(*r.pj, r.tp, r.sv, kit) == app::KitPost::Full && !app::kitPending(r.tp.kit), "a full queue refuses, nothing half-posted");
+}
+
+void clearPass() {   // clearEngineLocks: one pass, only the named lanes' engine-range locks, the tail zeroed, the locked bits exact
+    app::Ground g{};
+    app::makeGround(g);
+    for (int l = 0; l < 4; ++l)
+        for (int st = 0; st < 3; ++st) {
+            app::setLock(g, app::stepPos(l, st), 1, (int16_t)(l * 10 + st));
+            app::setLock(g, app::stepPos(l, st), (uint8_t)(app::kLockColour + colour::LEVEL), -50);
+        }
+    const int n0 = g.nLocks;
+    app::clearEngineLocks(g, (uint16_t)((1u << 1) | (1u << 3)));
+    CHECK(g.nLocks == n0 - 6, "six engine locks went (%d of %d left)", g.nLocks, n0);
+    CHECK(engineLocks(g, 0) == 3 && engineLocks(g, 2) == 3 && engineLocks(g, 1) == 0 && engineLocks(g, 3) == 0, "only lanes 2 and 4's");
+    CHECK(colourLocks(g, 1) == 3 && colourLocks(g, 3) == 3, "their COLOUR locks stay");
+    bool zero = true;
+    for (int i = g.nLocks; i < cap::kGroundLocks; ++i) zero = zero && g.locks[i].pos == 0 && g.locks[i].key == 0 && g.locks[i].value == 0;
+    CHECK(zero, "the tail is zero (a saved Ground is the same bytes every time)");
+    CHECK(app::lockValue(g, app::stepPos(2, 1), 1, 0) == 21, "the pool is still sorted: a kept lock is found");
+    CHECK(g.locked[1] == 0x7 && g.locked[3] == 0x7, "the locked bits are exact (COLOUR locks still there)");
+    app::Ground e{};
+    app::makeGround(e);
+    app::clearEngineLocks(e, 0x3ff);
+    CHECK(e.nLocks == 0, "an empty pool stays empty");
+}
+
+}  // namespace
+
+int main() {
+    clearPass();
+    refusals();
+    const Result a = run(true), u = run(false);
+    CHECK(a.landTick != ~0u, "the swap landed");
+    CHECK(a.landTick % play::kTicksPerBar == 0 && a.landTick > a.postTick && a.landTick - a.postTick <= play::kTicksPerBar,
+          "it landed on the next bar line (tick %u, posted for %u)", a.landTick, a.postTick);
+    CHECK(same(a.hits, u.hits), "the hits are the untouched run's: a kit is sounds, never rhythm (%zu vs %zu)", a.hits.size(), u.hits.size());
+    printf("kit swap %s\n", fails ? "fail" : "pass");
+    return fails ? 1 : 0;
+}

@@ -1,4 +1,5 @@
 #include "app/Sequencer.h"
+#include "app/KitSwap.h"
 
 #include <string.h>
 
@@ -692,8 +693,20 @@ void Sequencer::landDue(core::Tick t, uint32_t place, bool all) {
         if (l.kind == core::LandKind::TempRelease) tempLand(t, l);
         else if (l.kind == core::LandKind::CardLand || l.kind == core::LandKind::CardLift) cardLand(t, l);
         else if (l.kind == core::LandKind::Chord) chordLand(t, l);
+        else if (l.kind == core::LandKind::KitSwap) kitLand(t, l);
         else if (applyLanding(pj_, tp_, l)) probe(ProbeKind::Landing, t, (int)l.kind, l.a, l.v & 0xff);
     });
+}
+
+// ---- a kit swap (app/KitSwap.h): every sound and the effects at once, on its step line. A landing whose count is not the last posted one
+// is spent (its kit was never staged), but still counted, so the main loop is not held waiting.
+void Sequencer::kitLand(core::Tick t, const core::Landing& l) {
+    KitSwapLog& k = tp_.kit;
+    if (k.staged && (uint8_t)l.v == k.posted) {
+        k.engineLanes = landKit(pj_, tp_, *k.staged);
+        probe(ProbeKind::Landing, t, (int)l.kind, l.a, l.v & 0xff);
+    } else k.engineLanes = 0;
+    k.landed = (uint8_t)l.v;   // (after engineLanes: settleKitSwap reads it once it sees this)
 }
 
 // ---- cards (app/Cards.h). A card lands and lifts on its step line, like any change; a ramp steps and a spent LIFE lifts at each step line,
