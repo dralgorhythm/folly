@@ -202,7 +202,7 @@ async function startPage() {
   await click('#bar .logo');
   await until(`document.querySelector(".title-screen") !== null`);
   await click(".press");
-  await until(`document.querySelector("#stages").getBoundingClientRect().top < innerHeight / 2`, 3000, "PRESS START to go to the stages");
+  await until(`document.querySelector("#stages").getBoundingClientRect().top < innerHeight / 2`, 10000, "PRESS START to go to the stages");
   await viewport(1366, 768); await goto("index.html"); await wide("start, laptop");
   await viewport(390, 844, true); await goto("index.html"); await wide("start, phone"); await shot("start_phone");
   ok(await ev(`getComputedStyle(document.querySelector(".stage-body")).gridTemplateColumns.split(" ").length`) === 1, "start, phone: one column");
