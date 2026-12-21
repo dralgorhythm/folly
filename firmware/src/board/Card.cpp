@@ -29,7 +29,8 @@ Card card;
 
 using namespace app;
 
-constexpr size_t kReserveBytes = 1536u * 1024u;    // SDRAM left for the engines' lazy blocks (a Plaits slot is ~27 KB) and the rest
+constexpr size_t kReserveBytes = 1536u * 1024u;    // SDRAM left for what is taken after start-up, each block once: the undo levels' projects, the card soak's, the slicer
+static_assert((cap::kUndoLevels + 1) * sizeof(app::Project) + 64u * 1024u <= kReserveBytes, "the undo levels and the soak's project no longer fit what the sample cache leaves");
 // each of the two audition buffers: 3 s at 48 kHz. A longer sample previews its first 3 s (perf audit W15: 2 x 512k frames held 2 MB of SDRAM
 // the cache could not use; at 3 s the cache gains ~1.5 MB). Loading it for keeps reads the whole file again.
 constexpr size_t kAuditionFrames = 3u * 48000u;
@@ -1052,6 +1053,19 @@ PhraseFileKind phraseFile(const char* name) {
     return !strcmp(e, "MID") || !strcmp(e, "MIDI") ? PF_MIDI : !strcmp(e, "PHR") ? PF_NATIVE : PF_NONE;
 }
 int byText(const void* a, const void* b) { return strcmp(static_cast<const char*>(a), static_cast<const char*>(b)); }
+
+// What reading /PHRASES needs (~31 KB), taken at the first read and kept: it runs at every project load and SDRAM is a bump heap, so taking
+// it each time ran the board out of memory at the 12th load
+struct PhraseRead {
+    char paths[cap::kPhraseBank][kPhrasePathMax];
+    uint8_t file[cap::kPhraseFileBytes];
+    app::Phrase got[app::kMidiPhrasesMax];
+};
+PhraseRead& phraseRead() {
+    static PhraseRead* kept = nullptr;
+    if (!kept) kept = new PhraseRead;
+    return *kept;
+}
 }  // namespace
 
 int Card::loadPhrases(app::PhraseBank& bank, app::Project& scratch, const app::SampleLib& lib, int key, int scale, int* skipped) {
@@ -1060,11 +1074,14 @@ int Card::loadPhrases(app::PhraseBank& bank, app::Project& scratch, const app::S
     if (!mounted()) return 0;
     // the paths first, sorted: a card's phrases get the same ids at every start
     constexpr int kMaxFiles = cap::kPhraseBank;
-    char (*paths)[kPhrasePathMax] = new char[kMaxFiles][kPhrasePathMax];   // for the read only: no lasting RAM
+    PhraseRead& mem = phraseRead();
+    char (*paths)[kPhrasePathMax] = mem.paths;
+    uint8_t* buf = mem.file;
+    app::Phrase* got = mem.got;
     int n = 0;
     static DIR dir, sub;
     FILINFO fi;
-    if (paths && f_opendir(&dir, "PHRASES") == FR_OK) {
+    if (f_opendir(&dir, "PHRASES") == FR_OK) {
         while (f_readdir(&dir, &fi) == FR_OK && fi.fname[0]) {
             char at[kPhrasePathMax];
             if (strlen(fi.fname) + sizeof("PHRASES/") >= sizeof at) { ++skip; continue; }
@@ -1089,10 +1106,8 @@ int Card::loadPhrases(app::PhraseBank& bank, app::Project& scratch, const app::S
         f_closedir(&dir);
     }
     qsort(paths, (size_t)n, sizeof paths[0], byText);
-    uint8_t* buf = n ? new uint8_t[cap::kPhraseFileBytes] : nullptr;
-    app::Phrase* got = n ? new app::Phrase[app::kMidiPhrasesMax] : nullptr;
     uint16_t id = app::kCardPhraseId0;
-    for (int i = 0; i < n && buf && got; ++i) {
+    for (int i = 0; i < n; ++i) {
         const char* path = paths[i];
         const char* name = strrchr(path, '/') + 1;
         char folder[kPhrasePathMax] = {};
@@ -1128,9 +1143,6 @@ int Card::loadPhrases(app::PhraseBank& bank, app::Project& scratch, const app::S
         }
         id = (uint16_t)(id + made);
     }
-    delete[] got;
-    delete[] buf;
-    delete[] paths;
     if (skipped) *skipped = skip;
     return added;
 }

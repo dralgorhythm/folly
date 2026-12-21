@@ -1092,7 +1092,17 @@ static void testTakes() {
 // World backdrops (V01): read at boot from CATHODE/BD/bdNNNNN.nbd into memory, in ascending id order, the bad ones skipped, nothing written,
 // at most cap::kBackdrops. Blocks of backdrop size taken from the heap are counted (the board's SDRAM never gives one back).
 static long gBigBlocks = 0;
+static long gFirmwareBytes = -1;   // counted while >= 0: every byte taken, given back or not, as the board's bump heap sees it
+void* operator new(size_t n) {
+    if (gFirmwareBytes >= 0) gFirmwareBytes += (long)n;
+    void* p = malloc(n ? n : 1);
+    if (!p) throw std::bad_alloc();
+    return p;
+}
+void operator delete(void* p) noexcept { free(p); }
+void operator delete(void* p, size_t) noexcept { free(p); }
 void* operator new[](size_t n) {
+    if (gFirmwareBytes >= 0) gFirmwareBytes += (long)n;
     if (n >= gfx::kBackdropHeader + 1000 && n <= gfx::kBackdropFileMax) ++gBigBlocks;
     void* p = malloc(n ? n : 1);
     if (!p) throw std::bad_alloc();
@@ -1287,6 +1297,14 @@ static void testPhrases() {
     CHECK(bank.at(4).id == 7 && bank.at(4).kind == (uint8_t)app::Role::Arp && !strcmp(bank.at(4).name, "KEPT") && bank.at(4).steps[7].note == 7);
     CHECK(sd::stats.sectorsWritten == 0);
     CHECK(memcmp(before.data(), sd::image(), before.size()) == 0);
+    // it runs at every project load, and the board's SDRAM heap gives nothing back: once the first read has its memory, no load takes more
+    gFirmwareBytes = 0;
+    for (int load = 0; load < 100; ++load) {
+        bank.clear();
+        CHECK(board::card.loadPhrases(bank, *scratch, *lib, load % 12, 2, &skipped) == 5);
+    }
+    CHECK(gFirmwareBytes == 0);
+    gFirmwareBytes = -1;
     // a .PHR phrase whose id the bank holds already gets a card id
     bank.clear();
     app::Phrase seven = kept;
