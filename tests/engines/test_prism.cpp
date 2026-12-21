@@ -59,6 +59,8 @@ static const Bound kBounds[] = {
     {"GLASS",    -12, -1,  600, 5000, 250,  600},
     {"FOLD PLUCK", -12, -1, 300, 4000, 400,  900},
     {"CHIP ARP", -12, -1,  400, 6000, 450, 1000},
+    {"DRAWBAR",  -12, -1,  200, 4000, 600, 1300},
+    {"CHOIR",    -16, -1,  200, 3000, 1300, 2400},
 };
 // Eight models share the engine's WAV budget (kGoldenBytesPerEngine, 170 KiB): each golden keeps its first 0.2 s, the attack and the body.
 // The exact tier (exact_engines.cpp) still hashes every preset's whole hit bit for bit.
@@ -136,7 +138,12 @@ static void testPreset(const Bound& b, bool update) {
 }
 
 // Every model plays the pitch it is given: the strongest peak of a plain voice sits on the tuned pitch, note +12 an octave up, and the detune
-// moves it by its cents. (SUPERSAW at the centre only; WAVETABLE on the GLASS bank's sine frame.)
+// moves it by its cents. (SUPERSAW at the centre only; WAVETABLE on the GLASS bank's sine frame; FORMANT's strongest peak is the harmonic
+// nearest its first formant, so it is held to the nearest harmonic of the pitch.)
+static double offPitch(int model, double f, double f0) {
+    const double k = model == prism::kFormant ? std::fmax(1.0, std::round(f / f0)) : 1.0;
+    return cents(f, k * f0);
+}
 static void testTuning() {
     for (int m = 0; m < prism::kModelCount; ++m) {
         std::vector<int16_t> v = plain(m);
@@ -144,14 +151,15 @@ static void testTuning() {
         for (int note : {48, 60, 72}) {
             enginehost::Lane L(prism::kDesc, v.data());
             const double f = strongestHz(enginehost::play(L, {{0, 127, (int8_t)note}}, ms(500)), ms(500), 30, 20000);
-            if (std::fabs(cents(f, tunedHz(v.data(), note))) > 25) std::printf("  model %d note %d: strongest %.1f Hz\n", m, note, f);
-            CHECK_IN(std::fabs(cents(f, tunedHz(v.data(), note))), 0, 25, "cents off the tuned pitch");
+            const double off = offPitch(m, f, tunedHz(v.data(), note));
+            if (std::fabs(off) > 25) std::printf("  model %d note %d: strongest %.1f Hz\n", m, note, f);
+            CHECK_IN(std::fabs(off), 0, 25, "cents off the tuned pitch");
         }
         enginehost::Lane up(prism::kDesc, v.data());
         strikeEv(up, 127, 60, 0, 50);
         std::vector<float> ux((size_t)ms(500), 0.0f);
         up.render(ux.data(), (int)ux.size());
-        CHECK_IN(std::fabs(cents(strongestHz(ux, ms(500), 30, 20000), tunedHz(v.data())) - 50), 0, 15, "detune +50 cents");
+        CHECK_IN(std::fabs(offPitch(m, strongestHz(ux, ms(500), 30, 20000), tunedHz(v.data())) - 50), 0, 15, "detune +50 cents");
     }
 }
 
@@ -163,6 +171,7 @@ static void testBandLimit() {
         {prism::kPwm, 600, 0, 0, 0.99, "PWM pulse"}, {prism::kWavetable, 900, 1000, 0, 0.97, "WAVETABLE DIGI"},
         {prism::kFold, 0, 1000, 0, 0.97, "FOLD sine folded"}, {prism::kFold, 1000, 1000, 500, 0.97, "FOLD triangle"},
         {prism::kChip, 100, 0, 0, 0.99, "CHIP 12.5% pulse"}, {prism::kChip, 1000, 0, 0, 0.97, "CHIP 4-bit tri"},
+        {prism::kAdditive, 1000, 1000, 500, 0.99, "ADDITIVE all partials"}, {prism::kFormant, 500, 1000, 0, 0.97, "FORMANT I, shifted up"},
     };
     for (const Case& c : cases) {
         std::vector<int16_t> v = plain(c.model);
@@ -195,7 +204,8 @@ static void testMacros() {
         {prism::kVa, prism::SHAPE, 0, 600, "VA triangle to square brightens"},   {prism::kVa, prism::MORPH, 0, 800, "VA sync brightens"},
         {prism::kPwm, prism::SHAPE, 0, 900, "PWM narrowing brightens"},          {prism::kSupersaw, prism::SHAPE, 0, 1000, "SUPERSAW spread"},
         {prism::kWavetable, prism::TIMBRE, 0, 1000, "WAVETABLE position brightens"}, {prism::kFold, prism::TIMBRE, 0, 800, "FOLD folding brightens"},
-        {prism::kChip, prism::SHAPE, 600, 100, "CHIP narrowing brightens"},
+        {prism::kChip, prism::SHAPE, 600, 100, "CHIP narrowing brightens"},       {prism::kAdditive, prism::TIMBRE, 0, 1000, "ADDITIVE tilt brightens"},
+        {prism::kFormant, prism::TIMBRE, 0, 1000, "FORMANT shift brightens"},
     };
     for (const Move& mv : moves) {
         std::vector<int16_t> v = plain(mv.model);
