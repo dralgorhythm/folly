@@ -789,22 +789,6 @@ int main(int argc, char** argv) {
             if (rep) fprintf(rep, "%s\t%d\t%s\t%s\tno\t-\t-\t-\t-\t-\t-\t-\t-\tsilent at notes 40 and 64: not graded, not written\t-\t-\n", it.src.c_str(), id, itemName, describe(P).c_str());
             continue;
         }
-        // The self-control (integrator, 2026-12-21): CATHODE against itself five notes on, its noise and drift drawn afresh. A preset that fails
-        // that strict is one the grade cannot measure (a noise-led sound: the envelope of noise is random); it is graded on level and spectrum,
-        // its envelope held to what CATHODE itself varies by (never looser than B's 5 dB). Every other preset is graded as before.
-        float selfEnv[2] = {0.0f, 0.0f};
-        bool selfFails = false;
-        if (rep) {
-            std::vector<float> again[2];
-            gEarlier = 5;
-            for (int n = 0; n < 2; ++n) again[n] = render(engines::cathode::kDesc, cv, kNotes[n]);
-            gEarlier = 0;
-            for (int n = 0; n < 2; ++n) {
-                const Score c = grade(ref[n], again[n]);
-                selfEnv[n] = c.envTol;
-                selfFails = selfFails || c.gradeTol == 'C';
-            }
-        }
         if (const int k = (int)kx("PT_CONTROL", 0.0f)) {   // CATHODE against itself, the lane k notes on: what its own randomness costs in the grade
             std::vector<float> again[2];
             gEarlier = k;
@@ -852,16 +836,7 @@ int main(int argc, char** argv) {
         std::string vs;
         for (int i = 0; i < pr::kParams; ++i) vs += (i ? " " : "") + std::to_string(rule.v[i]);
         if (rep) {   // the migration: the file, and its row
-            bool pass = rule.s[0].gradeTol != 'C' && rule.s[1].gradeTol != 'C';
-            bool bySelf = false;
-            if (!pass && selfFails && !getenv("PT_NO_SELF")) {   // the self-control rule (above): level and spectrum as B, the envelope within CATHODE's own spread
-                bySelf = true;
-                for (int n = 0; n < 2; ++n) {
-                    const Score& sc = rule.s[n];
-                    bySelf = bySelf && fabsf(sc.level) <= 2.5f && sc.specMean <= 3.0f && sc.specP95 <= 8.0f && sc.envTol <= std::max(5.0f, selfEnv[n]);
-                }
-                pass = bySelf;
-            }
+            const bool pass = rule.s[0].gradeTol != 'C' && rule.s[1].gradeTol != 'C';
             std::string why;
             for (int n = 0; n < 2; ++n) {   // what is over B, per note
                 const Score& sc = rule.s[n];
@@ -897,12 +872,10 @@ int main(int argc, char** argv) {
                 if (FILE* f = fopen((dir + "/" + it.file).c_str(), "wb")) { fwrite(bytes, 1, sizeof bytes, f); fclose(f); }
             }
             std::string gsr = gs.empty() ? "-" : gs;
-            if (bySelf) why = "self-control rule: envelope within CATHODE's own spread (" + std::to_string((int)lroundf(std::max(selfEnv[0], selfEnv[1]))) + " dB)";
-            else if (pass) why = "";
-            if (why.empty()) why = "-";
+            if (!pass && why.empty()) why = "-";
             fprintf(rep, "%s\t%d\t%s\t%s\t%s\t%c\t%c\t%c\t%c\t%c\t%c\t%.1f\t%s\t%s\t%s\t%s\n", it.src.c_str(), id, itemName, src.c_str(), pass ? "yes" : "no",
                     rule.s[0].gradeTol, rule.s[1].gradeTol, rule.s[0].grade, rule.s[1].grade, rule.s[0].gradeWide, rule.s[1].gradeWide, rule.trimDb,
-                    setLevel ? std::to_string(level).c_str() : "-", why.c_str(), gsr.c_str(), vs.c_str());
+                    setLevel ? std::to_string(level).c_str() : "-", pass ? "-" : why.c_str(), gsr.c_str(), vs.c_str());
             fflush(rep);
         }
         for (int n = 0; n < 2; ++n) {
