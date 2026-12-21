@@ -87,6 +87,25 @@ void EngineLanes::compile(Lane& L) {
     L.compiled = true;
 }
 
+void EngineLanes::recolour(int lane, const int16_t* colourValues, uint32_t moved) {
+    Lane& L = lanes_[lane];
+    L.colourValues = colourValues;
+    if (!L.compiled || !colourValues || !moved) return;
+    if (faderOutside_) {   // (as compile: COLOUR at 0 dB, the lane's gain on its pan)
+        int16_t v[colour::kParams];
+        for (int i = 0; i < colour::kParams; ++i) v[i] = colourValues[i];
+        v[colour::LEVEL] = 0;
+        L.cp.gainL = L.panL;
+        L.cp.gainR = L.panR;
+        colour::lay(v, moved, sr_, L.cp);
+        L.panL = L.cp.gainL;
+        L.panR = L.cp.gainR;
+        L.cp.gainL = L.panL * L.gain;
+        L.cp.gainR = L.panR * L.gain;
+    } else colour::lay(colourValues, moved, sr_, L.cp);
+    if (L.shedColour) colour::shed(L.cp, L.shedColour);
+}
+
 void EngineLanes::shed(int lane, uint16_t engineMask, uint16_t colourMask) {
     Lane& L = lanes_[lane];
     if (engineMask == L.shedEngine && colourMask == L.shedColour) return;

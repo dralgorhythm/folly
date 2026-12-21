@@ -1,5 +1,5 @@
-// C3 level() (W13 B, architecture 2026-12-21): what each engine's voice says its loudness is, against what it renders. One test for the six
-// engines, over every engine's own presets, at three notes and two velocities, struck as a one-shot and held 400 ms:
+// C3 level() (W13 B, architecture 2026-12-21): what each engine's voice says its loudness is, against what it renders. One test for every
+// engine, over every engine's own presets, at three notes and two velocities, struck as a one-shot and held 400 ms:
 //   - once its first bucket has filled, level() lies between the voice's peak over the last dsp::Level::kBucket samples and its peak over
 //     the last 2 x kBucket (the window it reads: 23 to 46 ms, longer than the lowest note's period). Exact, no tolerance: the engine hands
 //     on the peak of what it writes. Checked wherever the voice is above the tail's end (-60 dB of the hit's peak);
@@ -17,6 +17,7 @@
 #include "engines/Drum.h"
 #include "engines/EngineDsp.h"
 #include "engines/Fm.h"
+#include "engines/Grain.h"
 #include "engines/Metal.h"
 #include "engines/Modal.h"
 #include "engines/Prism.h"
@@ -29,7 +30,7 @@ namespace {
 
 struct Table { const EngineDesc* d; const char* name; int n; const char* (*name_at)(int); const int16_t* (*v_at)(int); };
 #define TABLE(ns) {&ns::kDesc, #ns, ns::kPresetCount, [](int i) { return ns::kPresets[i].name; }, [](int i) { return (const int16_t*)ns::kPresets[i].v; }}
-const Table kTables[] = {TABLE(drum), TABLE(metal), TABLE(fm), TABLE(modal), TABLE(string), TABLE(prism)};
+const Table kTables[] = {TABLE(drum), TABLE(metal), TABLE(fm), TABLE(modal), TABLE(string), TABLE(prism), TABLE(grain)};
 #undef TABLE
 
 
