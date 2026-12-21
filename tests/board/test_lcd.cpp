@@ -217,7 +217,7 @@ int main() {
     Pair p;
     {   // power-on: the mark is the panel's first frame, and all of it goes
         gfx::Canvas cv(gArena, sizeof(gArena));
-        gfx::drawMark(cv);
+        gfx::drawSplash(cv, gfx::SplashState{});
         p.present(cv, "the start-up mark");
         ok(p.lcd.tilesSent == board::Lcd::kStrips * board::Lcd::kTilesX, "the start-up mark: every tile");
     }

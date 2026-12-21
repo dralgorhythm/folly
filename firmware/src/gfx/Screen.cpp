@@ -1834,12 +1834,4 @@ void drawScreen(Canvas& cv, const Ui& ui) {
     }
 }
 
-// The start-up mark: the product's name (R01 #317, R03 #319).
-constexpr const char kMark[] = "FOLLY";
-
-void drawMark(Canvas& cv) {
-    cv.begin(kScreenBg);
-    cv.text(F::kDisplay600_18, kWidth / 2, (kHeight - F::kDisplay600_18.lineHeight()) / 2, kMark, kDim, Align::Center, kLs10);
-}
-
 }  // namespace gfx
