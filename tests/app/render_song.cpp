@@ -11,9 +11,6 @@
 #include <chrono>
 #include <vector>
 
-#include <nemesis/dsp/CathodeOscCore.h>
-#include <nemesis/dsp/ForkConfig.h>
-
 #include "PresetHost.h"
 #include "app/Model.h"
 #include "engines/ColourParams.h"
@@ -41,24 +38,11 @@ static void writeWav(const char* path, const std::vector<float>& l, const std::v
 
 int main(int argc, char** argv) {
     shippedPresets();   // the library, as the card would give it
-#if !(DBOY_LEAN && DBOY_LEAN_DEFAULT)   // the board voice = both options on (firmware/CMakeLists.txt); Instrument.h defaults them to 0
-    // Shared renders were once judged as if board-true: this build plays the CATHODE fork (engines fall back to its default sine).
-    fprintf(stderr, "render_song: NOT the board's voice (plain build, CATHODE fork). For listening use render_song_lean / demo_listen.\n");
-#endif
     if (argc < 2) { fprintf(stderr, "usage: render_song <out.wav> [seconds] [solo part] [project.dbp]\n"); return 2; }
     const double seconds = argc > 2 ? atof(argv[2]) : 8.0;
     const int solo = argc > 3 ? atoi(argv[3]) : -1;
     const double sr = 44100.0;
     // the firmware's DSP settings (main.cpp)
-    nemesis::dsp::CathodeOscCore::setLazyMacro(true);
-    nemesis::dsp::fork::Config::idleMatrixSkip = true;
-    nemesis::dsp::fork::Config::skipSilentSlots = true;
-    nemesis::dsp::fork::Config::filterOversample = 2;
-    nemesis::dsp::fork::Config::pdOversample = 4;
-    nemesis::dsp::fork::Config::driveOversample = 2;
-    nemesis::dsp::fork::Config::classicOversample = 0;
-    nemesis::dsp::fork::Config::stereoTwin = true;
-    nemesis::dsp::fork::Config::lanes = false;
 
     static Project pj;
     makeDefaultProject(pj);
