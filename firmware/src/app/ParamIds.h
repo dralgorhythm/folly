@@ -11,8 +11,8 @@
 // A row says where the parameter lives today (page and slot, free to move) and its identity name (frozen). The descriptor, its label, range, unit and
 // default, is NOT copied here: paramDesc() reads it from the page tables in Params.cpp and FxParams.cpp, so each fact has one home.
 //
-// Phase A: locks are still stored by the legacy key page * 8 + slot (lockKey below), so sampler lanes' MOD and GRIT rows share their key with Cathode's:
-// the storage (a lane's pages, a part's pages) says whose value it is. Included by app/Params.h after its page enums; include either.
+// Phase A: locks are still stored by the legacy key page * 8 + slot (lockKey below), so sampler lanes' MOD and GRIT rows share their key with the
+// retired Cathode rows: the storage (a lane's pages, a part's pages) says whose value it is. Included by app/Params.h after its page enums; include either.
 #include "app/Params.h"
 #include "core/ParamId.h"
 
@@ -55,7 +55,8 @@ struct ParamRow {
 #define R(u, i, pg, s, name) ParamRow{ParamId{u, i}, pg, s, name}
 #define RS(u, i, pg, s, name) ParamRow{ParamId{u, i}, pg, s, name, kRowSetup}
 inline constexpr ParamRow kParamRows[] = {
-    // unit::Cathode
+    // unit::Cathode: retired with the engine (N-C5 #368). The ids are kept and never reused (append only): a file from before names them, and
+    // its CATHODE lanes load as PRISM inits, so nothing reads these values any more
     R(unit::Cathode, 0, PG_OSC1, 0, "OSC1.WAVE"),
     R(unit::Cathode, 1, PG_OSC1, 1, "OSC1.PD_SHAPE"),
     R(unit::Cathode, 2, PG_OSC1, 2, "OSC1.PD_AMT"),

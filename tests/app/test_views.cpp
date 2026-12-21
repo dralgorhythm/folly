@@ -34,9 +34,9 @@ static const char* capOf(Key k) {
     }
 }
 
-// the kinds of lane the faces are built for: today's two (CATHODE, the sampler), then every engine row in the registry
+// the kinds of lane the faces are built for: the sampler (today's pages), then every engine row in the registry
 static std::vector<std::pair<UnitId, std::string>> engineKinds() {
-    std::vector<std::pair<UnitId, std::string>> k = {{core::unit::Cathode, "CATHODE"}, {core::unit::Sampler, "SAMPLER"}};
+    std::vector<std::pair<UnitId, std::string>> k = {{core::unit::Sampler, "SAMPLER"}};
     for (int i = 0; i < engines::count(); ++i) k.push_back({engines::at(i)->id, engines::at(i)->name});
     return k;
 }
@@ -68,15 +68,15 @@ static std::string screensDoc() {
             for (int k = 0; k < n; ++k) screens.insert(std::string(v.name) + "/" + faceOf(v.place, e.first, k).name);
         }
         const bool snd = soundPlace(v.place);
-        o << "| " << capOf(v.key) << " | " << v.name << " | " << (snd ? "by engine, below" : facesText(v.place, core::unit::Cathode)) << " | "
+        o << "| " << capOf(v.key) << " | " << v.name << " | " << (snd ? "by engine, below" : facesText(v.place, core::unit::Prism)) << " | "
           << (snd ? "by engine, below" : facesText(v.place, core::unit::Sampler)) << " | " << (v.performs ? "yes" : "no") << " | "
           << (v.built ? "yes" : "not yet") << " |\n";
     }
     o << "\nHeld keys, not pages: SHIFT, FILL, the left block's TEMP (printed STEP) and HAND (the unmarked key), not built yet. SONG is UNDO.\n"
          "\n## The sound pages, by engine\n\n"
          "Built from each engine's C3 row (`EngineDesc::pages`, U02 #157): COLOUR opens on the host's shared page on every lane, then the row's\n"
-         "own pages of that key in list order, then COLOUR+ where the ceiling leaves room. CATHODE's faces are today's pages one for one; the\n"
-         "sampler has no row yet, so its faces are a table in Views.cpp.\n\n"
+         "own pages of that key in list order, then COLOUR+ where the ceiling leaves room. The sampler has no row yet, so its faces are a\n"
+         "table in Views.cpp.\n\n"
          "| Engine | EXCITE | BODY | COLOUR |\n|---|---|---|---|\n";
     for (const auto& e : kinds)
         o << "| " << e.second << " | " << facesText(Place::Excite, e.first) << " | " << facesText(Place::Body, e.first) << " | " << facesText(Place::Colour, e.first) << " |\n";
@@ -111,8 +111,8 @@ int main() {
 
     // through a real Ui, on a synth lane, a sampler lane and a lane of every engine row: the key opens its page on face one, the arrows walk
     // the faces and come round, the key again goes home; a page not built yet says so and leaves the screen alone
-    std::vector<std::pair<int, UnitId>> lanes = {{0, core::unit::Cathode}, {7, core::unit::Sampler}};
-    for (int i = 0; i < engines::count(); ++i) lanes.push_back({2, engines::at(i)->id});
+    std::vector<std::pair<int, UnitId>> lanes = {{0, core::unit::Prism}, {7, core::unit::Sampler}};   // (lane 1: a new lane's PRISM)
+    for (int i = 0; i < engines::count(); ++i) if (engines::at(i)->id != core::unit::Prism) lanes.push_back({2, engines::at(i)->id});
     for (const auto& le : lanes) {
         const int lane = le.first;
         for (int i = 0; i < kViewCount; ++i) {

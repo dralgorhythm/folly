@@ -153,11 +153,9 @@ names the hot files it touches.
   knob by its on-screen label, never by a number (`ctest -R knob_names`). Every key behaviour has a `KeyMap.h` row.
   A label cut with an ellipsis says nothing: `tests/app/text_cuts.txt` holds each screen state's cut texts and only shrinks
   (`screens_golden`).
-- **Audio for ears comes from the board's voice.** Any render shared for listening or judgement
-  (a Starter, a world, a preset, the demo) is built the way the board is (`DBOY_LEAN`: the lean
-  voice, `render_song_lean`, `demo_listen`, `lean_bench`). The plain `render_song` plays the
-  CATHODE fork, where engines fall back to its default sine; it is a regression and null-test tool,
-  and it says so on every run. Label every shared WAV with the binary and commit that made it.
+- **Audio for ears comes from the board's build.** Since CATHODE went (N-C5 #368) the host
+  renders (`render_song`, `demo_listen`) play the board's engine lanes; label every shared WAV
+  with the binary and commit that made it.
 - **Token and minute discipline** (paid on every turn and every push). One canonical home per
   fact: point, don't restate. Read by range (`grep -n`, then `sed -n a,bp`), never a whole big or
   generated file (LEDGER, HARDWARE_AUDIT, CHANGE_MANIFEST, Fonts.cpp, goldens). **One push per
