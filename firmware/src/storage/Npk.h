@@ -37,7 +37,7 @@ inline void npkWr32(uint8_t* p, uint32_t v) { npkWr16(p, v); npkWr16(p + 2, v >>
 inline uint32_t npkCrcUpdate(uint32_t c, const uint8_t* d, size_t n) {
     for (size_t i = 0; i < n; ++i) {
         c ^= d[i];
-        for (int k = 0; k < 8; ++k) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
+        for (int k = 0; k < 8; ++k) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));   // count-ok: bits in a byte
     }
     return c;
 }

@@ -42,7 +42,7 @@ int WaveBanks::attach(storage::NpkSource* src) {
     int found = 0;
     for (int i = 0; i < n; ++i) {
         storage::NpkSection sec;
-        uint8_t h[8];
+        uint8_t h[8];   // count-ok: the head fields attach() reads (id, frames, length)
         if (!storage::npkSection(*src, n, i, sec) || memcmp(sec.tag, "BANK", 4) != 0) continue;
         if (sec.bytes != kSectionBytes || !src->readAt(sec.offset, h, sizeof h)) continue;
         const uint32_t id = storage::npkRd16(h);
