@@ -146,6 +146,10 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     uint32_t blocks() const { return bc_.n; }   // blocks begun since init
     float cpuLoad() const { return governor_.smoothedLoad(); }
     int degradeLevel() const { return level_; }
+    // K6 board sessions (DBOY_SEQ_CYCLES builds only): how often the governor changed level, and the blocks spent at each level
+    struct LevelTrace { uint32_t changes = 0; uint32_t blocks[8] = {}; };
+    const LevelTrace& levelTrace() const { return trace_; }
+    void resetLevelTrace() { trace_ = LevelTrace{}; }
     float peak(int ch) const { return peak_[ch]; }   // the output's peak since the last clearPeaks (the level LEDs)
     void clearPeaks() { peak_[0] = peak_[1] = 0.0f; }
 
@@ -330,6 +334,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     uint8_t seenFx_ = 0xFF, seenIdle_ = 0xFF;
     int seenLevel_ = -1;
     bool autoDegrade_ = true;
+    LevelTrace trace_;
 
     // a preset preview: three notes on the part with the preset's patch
     Patch previewPatch_;

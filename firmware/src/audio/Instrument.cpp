@@ -822,8 +822,15 @@ void Instrument::beginBlock() {
     takeMidi();
     runClock();
     // the governor judges the block that just finished: quick to give things up, slow to take them back
+#if defined(DBOY_SEQ_CYCLES) && DBOY_SEQ_CYCLES
+    const int was = level_;
+#endif
     if (autoDegrade_ && loadFn_) level_ = governor_.update(loadFn_(), ladder_.count);
     else if (!autoDegrade_) { governor_.reset(); level_ = 0; }
+#if defined(DBOY_SEQ_CYCLES) && DBOY_SEQ_CYCLES
+    if (level_ != was) ++trace_.changes;
+    ++trace_.blocks[level_ < 7 ? level_ : 7];
+#endif
     syncParts();
 }
 

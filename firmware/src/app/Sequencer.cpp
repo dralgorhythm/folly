@@ -519,7 +519,11 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
     }
     Lock all[kLocksPerStep];
     int nAll = 0;
-    StepRead st = stepRead(li, i, all, &nAll);
+    StepRead st;
+    {
+        SEQ_SPAN(read, nRead);   // K6: the step's fields and its locks (the lock pool search), inside step
+        st = stepRead(li, i, all, &nAll);
+    }
     int ratchets = ratchet(sc);
     if (lifted_) {
         const uint8_t resp = gr_->lanes[li].energy;
