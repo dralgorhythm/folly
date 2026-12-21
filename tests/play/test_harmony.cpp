@@ -1,0 +1,337 @@
+// Harmony on the sequencer (H03, #302; design 14.3 and feel test 7's three checks): the progression moves on bar lines (every RATE bars, or after a
+// world hit), WANDER swaps a slot for its relative on the Ground's dice, a Ground that lands starts its progression, step notes on KEY and CHORD
+// lanes resolve against the chord sounding at their line, chord lanes are led by step, STACK and SPREAD shape them, strays are marked, and
+// the HARMONY page's chord fields on Transport follow it all. Properties on the sequencer alone (no UI, no audio).
+//   ctest --test-dir tests/build -R harmony
+#include <stdio.h>
+#include <stdlib.h>
+
+#include <algorithm>
+#include <vector>
+
+#include "WorldProjects.h"
+#include "app/Sequencer.h"
+#include "app/Theory.h"
+#include "app/Transport.h"
+
+namespace {
+
+int fails = 0;
+#define CHECK(c, ...) do { if (!(c)) { ++fails; printf("FAIL %s:%d: %s: ", __FILE__, __LINE__, #c); printf(__VA_ARGS__); printf("\n"); } } while (0)
+
+constexpr uint32_t kRate = 44100;
+constexpr int kBar = core::kTicksPerBar;
+constexpr int kKeyA = 9, kMinor = 2;
+constexpr int kBass = 0, kPad = 1, kLead = 2, kFree = 3;
+constexpr int kBassRoot = 45, kPadRoot = 57, kLeadRoot = 69;   // A2, A3, A4
+const uint8_t kLoop[4] = {0, 5, 2, 6};   // i VI III VII in A minor: Am F C G
+
+struct Note { uint32_t tick; int lane, pitch; };
+struct Sink : app::NoteSink {
+    std::vector<Note> notes;
+    std::vector<core::ProbeEvent> probes;
+    int32_t n = 0;
+    int32_t noteOn(const app::NoteStart& s, int) override { notes.push_back({s.tick, s.lane, s.pitch}); return n++; }
+    void noteOff(int, int32_t, int) override {}
+    static void probe(void* ctx, const core::ProbeEvent& e) { static_cast<Sink*>(ctx)->probes.push_back(e); }
+};
+
+struct Opts { int rate = 1, wander = 0, stack = 0, spread = 0, stray = 0, advance = app::ADV_BAR, borrow = -1; bool early = false; };
+Opts g_opts;
+
+void clearSteps(app::Ground& g) {
+    for (int l = 0; l < app::kLanes; ++l)
+        for (int i = 0; i < cap::kMaxSteps; ++i) app::stepAt(g, l, i).flags &= (uint8_t)~app::kStepOn;
+}
+void on(app::Ground& g, int lane, int i, int note = 0) { app::StepCore& s = app::stepAt(g, lane, i); s.flags |= app::kStepOn; s.note = (int8_t)note; s.micro = 0; }
+
+void makeBand(app::Project& pj) {
+    app::makeNewProject(pj);
+    pj.key = kKeyA;
+    pj.scale = kMinor;
+    app::Ground& g = pj.grounds[0];
+    g.bars = 4;
+    clearSteps(g);
+    app::Progression& p = g.prog;
+    for (int i = 0; i < 4; ++i) { p.slots[i].degree = kLoop[i]; p.slots[i].flags = i == g_opts.borrow ? app::kSlotBorrow : 0; }
+    p.length = 4;
+    p.rate = (uint8_t)g_opts.rate;
+    p.wander = (uint8_t)g_opts.wander;
+    p.stack = (uint8_t)g_opts.stack;
+    p.spread = (uint8_t)g_opts.spread;
+    p.advance = (uint8_t)g_opts.advance;
+    const int roots[4] = {kBassRoot, kPadRoot, kLeadRoot, 60};
+    const app::Follow f[4] = {app::Follow::Chord, app::Follow::Chord, app::Follow::Key, app::Follow::Free};
+    for (int l = 0; l < 4; ++l) {
+        app::LaneHead& h = g.lanes[l];
+        h.source = app::SRC_STEPS;
+        h.len = (uint8_t)(g.bars * cap::kStepsPerBar);
+        h.root = (uint8_t)roots[l];
+        h.pitch = (uint8_t)f[l];
+        h.base = 0;
+        h.stray = l == kFree ? 0 : (uint8_t)g_opts.stray;
+        h.arp.mode = 0;
+        if (l != kFree && pj.sounds[l].engine == core::unit::Sampler) pj.sounds[l].engine = core::unit::Fm;   // (the sequencer asks only "a sampler?")
+    }
+    for (int i = 0; i < g.lanes[kBass].len; i += 4) on(g, kBass, i);                                   // a root-follower on the beat
+    for (int i = 0; i < g.lanes[kPad].len; i += 8) {                                                  // a chord on each half bar
+        on(g, kPad, i);
+        app::setLock(g, app::stepPos(kPad, i), (uint8_t)(app::kLockStep + app::LS_CHORD), 1);
+    }
+    for (int i = 0; i < g.lanes[kLead].len; i += 2) on(g, kLead, i, (i / 2) % 8);                     // a scale run
+    for (int i = 0; i < g.lanes[kFree].len; i += 4) on(g, kFree, i, 7);
+    if (g_opts.early)   // the bass's bar-line notes pushed a little early: read in the step before, they must still play the new root
+        for (int i = 0; i < g.lanes[kBass].len; i += cap::kStepsPerBar) app::stepAt(g, kBass, i).micro = -6;
+}
+
+struct Run {
+    app::Project* pj = new app::Project;
+    app::Transport tp;
+    Sink sink;
+    app::Sequencer* seq;
+    std::vector<int> slotAtBar;   // Transport's chordSlot as each bar's first block ends
+    explicit Run(void (*build)(app::Project&)) {
+        build(*pj);
+        seq = new app::Sequencer(*pj, tp, sink);
+        seq->setSampleRate(kRate);
+        seq->setProbe(Sink::probe, &sink);
+    }
+    ~Run() { delete seq; delete pj; }
+    template <class F> void play(int bars, int block, F each) {
+        tp.playing = 1;
+        tp.playGen = tp.playGen + 1;
+        const uint64_t frames = (uint64_t)bars * 16 * kRate * 60 / pj->bpm / 4;
+        int lastBar = -1;
+        for (uint64_t f = 0; f < frames; f += block) {
+            each(*this);
+            seq->process(block, (uint32_t)(f * 1000 / kRate));
+            const int bar = tp.gstep >= 0 ? tp.gstep / cap::kStepsPerBar : -1;
+            if (bar != lastBar && bar >= 0) { slotAtBar.push_back(tp.chordSlot); lastBar = bar; }
+        }
+    }
+    void play(int bars, int block = 32) { play(bars, block, [](Run&) {}); }
+    std::vector<Note> lane(int l) const {
+        std::vector<Note> v;
+        for (const Note& n : sink.notes) if (n.lane == l) v.push_back(n);
+        return v;
+    }
+};
+
+// The chord (pitch classes) a bar plays in this run: degree from the loop, the scale its quality comes from.
+uint16_t chordPcs(int degree, int scale, int stack = app::kTriad) {
+    int iv[app::kMaxChordNotes];
+    const int n = app::diatonicChord(scale, degree, stack, iv);
+    const int root = app::degreeNote(kKeyA, scale, degree);
+    uint16_t m = 0;
+    for (int i = 0; i < n; ++i) m |= (uint16_t)(1u << app::mod(root + iv[i], 12));
+    return m;
+}
+int rootPc(int degree, int scale) { return app::mod(app::degreeNote(kKeyA, scale, degree), 12); }
+bool inChord(int pitch, uint16_t pcs) { return (pcs >> app::mod(pitch, 12)) & 1; }
+bool inKey(int pitch) { return app::scaleHas(kMinor, app::mod(pitch - kKeyA, 12)); }
+
+void testProgression() {
+    g_opts = Opts{};
+    Run r(makeBand);
+    r.play(8);
+    // feel test 7, check 2: the bass's first hit of every bar is the new root (and every bass note is the bar's root, a root-follower)
+    int wrongRoot = 0, bassN = 0;
+    for (const Note& n : r.lane(kBass)) { ++bassN; wrongRoot += app::mod(n.pitch, 12) != rootPc(kLoop[(n.tick / kBar) % 4], kMinor); }
+    CHECK(bassN >= 32 && wrongRoot == 0, "bass: %d of %d notes off the bar's root", wrongRoot, bassN);
+    // check 1: a CHORD lane's notes are tones of the chord sounding; a KEY lane's are in the scale
+    int off = 0, padN = 0;
+    for (const Note& n : r.lane(kPad)) { ++padN; off += !inChord(n.pitch, chordPcs(kLoop[(n.tick / kBar) % 4], kMinor)); }
+    CHECK(padN >= 8 * 2 * 3 && off == 0, "pad: %d of %d notes off the chord", off, padN);
+    off = 0;
+    for (const Note& n : r.lane(kLead)) off += !inKey(n.pitch);
+    CHECK(!r.lane(kLead).empty() && off == 0, "lead: %d notes out of key", off);
+    CHECK(r.lane(kLead)[1].pitch == app::degreeNote(kLeadRoot, kMinor, 1), "the lead's note 1 is degree II (%d)", r.lane(kLead)[1].pitch);
+    // check 3: the pad's top voice moves at most 2 semitones on a change (every chord here is major or minor)
+    int leap = 0, last = -1;
+    std::vector<Note> pad = r.lane(kPad);
+    for (size_t k = 0; k + 2 < pad.size(); k += 3) {
+        const int top = std::max(pad[k].pitch, std::max(pad[k + 1].pitch, pad[k + 2].pitch));
+        if (last >= 0 && abs(top - last) > 2) ++leap;
+        last = top;
+    }
+    CHECK(leap == 0, "pad top line leapt %d times", leap);
+    // FREE stays as it was: the root plus its note in the project scale
+    for (const Note& n : r.lane(kFree)) off += n.pitch != app::scaleNote(60 + 7, kKeyA, kMinor);
+    CHECK(off == 0, "FREE lane moved");
+    // Transport's slot follows the bars
+    bool slots = r.slotAtBar.size() >= 8;
+    for (size_t b = 0; b < r.slotAtBar.size(); ++b) slots = slots && r.slotAtBar[b] == (int)(b % 4);
+    CHECK(slots, "Transport chordSlot follows the bars");
+    CHECK(r.tp.queuedSlot == (r.tp.chordSlot + 1) % 4 || r.tp.queuedSlot == r.tp.chordSlot, "a queued slot is shown");
+
+    Run live(makeBand);   // a lane key played on the bass in bar 2 plays BASE in that bar's chord: F, the VI
+    size_t before = 0;
+    live.play(2, 32, [&](Run& x) {
+        if (x.tp.gstep == cap::kStepsPerBar + 2 && !before) { before = x.sink.notes.size() + 1; x.tp.live.push(app::LiveHit{kBass, 100, 0, 0, 0}); }
+    });
+    int livePitch = -1;
+    for (const Note& n : live.lane(kBass)) if (n.tick == (uint32_t)(cap::kStepsPerBar + 2) * cap::kTicksPerStep) livePitch = n.pitch;
+    CHECK(app::mod(livePitch, 12) == rootPc(kLoop[1], kMinor), "a live hit on the bass plays the chord's root (%d)", livePitch);
+
+    g_opts.rate = 2;   // RATE 2: a chord every two bars
+    Run two(makeBand);
+    two.play(8);
+    wrongRoot = 0;
+    for (const Note& n : two.lane(kBass)) wrongRoot += app::mod(n.pitch, 12) != rootPc(kLoop[(n.tick / kBar / 2) % 4], kMinor);
+    CHECK(wrongRoot == 0, "RATE 2: %d bass notes off", wrongRoot);
+
+    g_opts = Opts{};
+    g_opts.early = true;   // a step pushed ahead of a bar line hears the chord of the bar it belongs to
+    Run early(makeBand);
+    early.play(8);
+    wrongRoot = 0;
+    for (const Note& n : early.lane(kBass)) wrongRoot += app::mod(n.pitch, 12) != rootPc(kLoop[((n.tick + 6) / kBar) % 4], kMinor);
+    CHECK(wrongRoot == 0, "early bass: %d notes off the root of their bar", wrongRoot);
+}
+
+void testStackSpreadBorrow() {
+    g_opts = Opts{};
+    g_opts.stack = 1;   // sevenths: four notes, all tones of the bar's seventh chord
+    Run s(makeBand);
+    s.play(4);
+    int off = 0;
+    for (const Note& n : s.lane(kPad)) off += !inChord(n.pitch, chordPcs(kLoop[(n.tick / kBar) % 4], kMinor, app::kSeventh));
+    CHECK(s.lane(kPad).size() % 4 == 0 && s.lane(kPad).size() >= 4u * 2 * 4 && off == 0, "STACK seventh: %zu notes, %d off", s.lane(kPad).size(), off);
+
+    g_opts = Opts{};
+    g_opts.spread = 2;   // wide: the same pitch classes, over more than an octave and a half
+    Run w(makeBand);
+    w.play(4);
+    off = 0;
+    int span = 0;
+    std::vector<Note> pad = w.lane(kPad);
+    for (const Note& n : pad) off += !inChord(n.pitch, chordPcs(kLoop[(n.tick / kBar) % 4], kMinor));
+    for (size_t k = 0; k + 2 < pad.size(); k += 3) {
+        const int lo = std::min(pad[k].pitch, std::min(pad[k + 1].pitch, pad[k + 2].pitch));
+        const int hi = std::max(pad[k].pitch, std::max(pad[k + 1].pitch, pad[k + 2].pitch));
+        span = std::max(span, hi - lo);
+    }
+    CHECK(off == 0 && span > 19, "SPREAD wide: %d off, widest %d", off, span);
+
+    g_opts = Opts{};
+    g_opts.borrow = 1;   // VI borrowed from A major: F# minor (F# A C#) where F major was
+    Run b(makeBand);
+    b.play(4);
+    off = 0;
+    for (const Note& n : b.lane(kPad)) {
+        const int slot = (n.tick / kBar) % 4;
+        off += !inChord(n.pitch, slot == 1 ? chordPcs(5, app::parallelScale(kMinor)) : chordPcs(kLoop[slot], kMinor));
+    }
+    CHECK(off == 0, "borrowed VI: %d off", off);
+}
+
+void testWander() {
+    g_opts = Opts{};
+    g_opts.wander = 100;   // every slot plays its relative, a third down (i -> VI, VI -> iv, III -> i, VII -> v)
+    Run r(makeBand);
+    r.play(8);
+    int wrong = 0;
+    for (const Note& n : r.lane(kBass)) wrong += app::mod(n.pitch, 12) != rootPc(app::wanderDegree(kLoop[(n.tick / kBar) % 4]), kMinor);
+    CHECK(wrong == 0 && (r.tp.chordFlags & app::kChordWandered), "WANDER 100: %d bass notes off the relative", wrong);
+    g_opts.wander = 40;   // some slots swap, and the same ones on every block size
+    Run a(makeBand), c(makeBand);
+    a.play(8, 32);
+    c.play(8, 128);
+    int swapped = 0;
+    for (const Note& n : a.lane(kBass)) swapped += app::mod(n.pitch, 12) != rootPc(kLoop[(n.tick / kBar) % 4], kMinor);
+    bool same = a.lane(kBass).size() == c.lane(kBass).size();
+    for (size_t k = 0; same && k < a.lane(kBass).size(); ++k) same = a.lane(kBass)[k].pitch == c.lane(kBass)[k].pitch;
+    CHECK(swapped > 0 && swapped < 32 && same, "WANDER 40: %d swapped, block sizes agree %d", swapped, same);
+    int changesInSlot = 0;   // a swap holds for its whole slot (RATE 2: both bars of a slot agree)
+    g_opts.rate = 2;
+    Run d(makeBand);
+    d.play(8);
+    std::vector<Note> bass = d.lane(kBass);
+    for (size_t k = 1; k < bass.size(); ++k)
+        if (bass[k].tick / (2 * kBar) == bass[k - 1].tick / (2 * kBar) && bass[k].pitch != bass[k - 1].pitch) ++changesInSlot;
+    CHECK(changesInSlot == 0, "WANDER changed %d times inside a slot", changesInSlot);
+}
+
+void testStray() {
+    g_opts = Opts{};
+    g_opts.stray = 100;   // every note strays one notch, marked, never further
+    Run r(makeBand);
+    r.play(4);
+    int marks = 0, bad = 0;
+    for (const core::ProbeEvent& e : r.sink.probes) {
+        if (e.kind != core::ProbeKind::Stray) continue;
+        ++marks;
+        const int moved = (int8_t)e.b;
+        if (e.a == kLead) bad += abs(moved) != 1 || !inKey(e.c);
+        else bad += moved == 0 || abs(moved) > 2 || !inChord(e.c, chordPcs(kLoop[(e.tick / kBar) % 4], kMinor)) || !inKey(e.c + moved);
+    }
+    const size_t pitched = r.lane(kBass).size() + r.lane(kPad).size() + r.lane(kLead).size();
+    CHECK(marks == (int)pitched && bad == 0, "stray marks %d for %zu notes, %d wrong", marks, pitched, bad);
+}
+
+// Ground 1 lands after Ground 0's first pass: its own progression starts there, on its slot 0.
+void makeTwoGrounds(app::Project& pj) {
+    makeBand(pj);
+    app::Ground& h = pj.grounds[1];
+    h = pj.grounds[0];
+    h.prog.slots[0].degree = 3;   // iv, then v
+    h.prog.slots[1].degree = 4;
+    h.prog.length = 2;
+}
+void testGroundLanding() {
+    g_opts = Opts{};
+    Run r(makeTwoGrounds);
+    r.play(8, 32, [](Run& x) { if (x.tp.gstep == 20) x.tp.nextPat = 1; });
+    int wrong = 0;
+    for (const Note& n : r.lane(kBass)) {
+        const int bar = n.tick / kBar;
+        const int deg = bar < 4 ? kLoop[bar] : (bar - 4) % 2 ? 4 : 3;
+        wrong += app::mod(n.pitch, 12) != rootPc(deg, kMinor);
+    }
+    CHECK(wrong == 0 && r.tp.pat == 1, "Ground landing: %d bass notes off", wrong);
+}
+
+// ADVANCE WORLD: Sandpile on A, the progression moves on the bar line after a hit on its channel 1 (a sparse one), never between bar lines. Lane 4
+// taps the same channel, so its notes show when the hits fell.
+constexpr int kTap = 4;
+void makeWorldAdvance(app::Project& pj) {
+    makeBand(pj);
+    app::Ground& g = pj.grounds[0];
+    play::setWorld(g, 0, core::unit::Sandpile);
+    g.prog.advance = app::ADV_WORLD;
+    g.prog.world = 0;
+    g.prog.channel = 1;
+    play::tap(g, kTap, 0, 1);
+}
+void testWorldAdvance() {
+    g_opts = Opts{};
+    Run r(makeWorldAdvance);
+    r.play(16);
+    std::vector<Note> bass = r.lane(kBass), taps = r.lane(kTap);
+    int midBar = 0, changes = 0, unearned = 0;
+    uint32_t since = 0;
+    for (size_t k = 1; k < bass.size(); ++k) {
+        if (bass[k].pitch == bass[k - 1].pitch) continue;
+        ++changes;
+        midBar += bass[k].tick % kBar != 0;
+        bool hit = false;   // a hit since the last change, at least a step before this bar line (a hit in a bar's last step changes the bar after)
+        for (const Note& t : taps) hit |= t.tick + cap::kTicksPerStep > since && t.tick + cap::kTicksPerStep <= bass[k].tick;
+        unearned += !hit;
+        since = bass[k].tick;
+    }
+    CHECK(changes > 0 && changes <= (int)taps.size() && midBar == 0 && unearned == 0, "ADVANCE WORLD: %d changes for %zu hits, %d off a bar line, %d with no hit",
+          changes, taps.size(), midBar, unearned);
+}
+
+}   // namespace
+
+int main() {
+    testProgression();
+    testStackSpreadBorrow();
+    testWander();
+    testStray();
+    testGroundLanding();
+    testWorldAdvance();
+    printf("harmony: %d failed\n", fails);
+    return fails ? 1 : 0;
+}

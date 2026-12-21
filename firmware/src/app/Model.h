@@ -39,6 +39,7 @@ constexpr Range kWorldKnob{0, 127}, kQuantize{0, 100}, kDepth{-1000, 1000};
 // raised Energy (REACH); STRAY and WANDER are chances in %; a progression's chord is a degree, I..VII
 constexpr Range kBase{-21, 21}, kRange{0, 14}, kReach{0, 14}, kStray{0, 100}, kWander{0, 100}, kChordDegree{0, 6};
 constexpr Range kChordRate{1, cap::kGroundBars};     // bars per chord
+constexpr Range kStack{0, 2}, kSpread{0, 2};         // every chord lane's chord: STACK triad, seventh, ninth; SPREAD close, open, wide (app::Stack)
 constexpr int voicesMax(bool sampler) { return sampler ? 8 : 5; }   // a part's VOICES, from 1
 }
 
@@ -388,7 +389,8 @@ struct Progression {
     uint8_t world;     // ADV_WORLD: the slot, 0..cap::kWorldSlots-1
     uint8_t channel;   // ADV_WORLD: its channel, 0..cap::kWorldChannels-1 (a change still lands on the beat or bar)
     uint8_t turnaround;   // 0 or 1: a held FILL's last bar plays V and resolves on I
-    uint8_t pad;
+    uint8_t stack;     // lim::kStack: how a CHORD lane's chord stacks thirds, 0 triad, 1 seventh, 2 ninth (H03; appended)
+    uint8_t spread;    // lim::kSpread: how it is voiced, 0 close, 1 open (every other note up an octave), 2 wide (open, the bass an octave down)
 };
 
 // ---- the Ground (L3): steps, lane heads, world types, seeds and knobs. Tempo and swing follow the project unless the Ground has its own
@@ -502,8 +504,8 @@ struct Project {
 };
 // Pinned so growth is deliberate (the same on ARM, host and WASM). Lives where today's Project does: main.cpp news two (live and scratch) on
 // the SDRAM heap, 2 x 143,136 B today. Grow either: change the number here and say so in the PR.
-static_assert(sizeof(Ground) == 8560, "v10 Ground size moved: 5,120 B steps + 3,072 B locks + heads and worlds");   // P11: +80 B the locked bits   // H02: +50 B harmony in the lane heads, +24 B the progression, +2 B alignment
-static_assert(sizeof(Project) == 144416, "v10 Project size moved");   // P11: +1,280 B (16 Grounds x 80 B locked bits)   // H02: +1,216 B (16 Grounds x 76 B harmony); X04: +72 B FxSettings by sound (10 rows, was 7), +4 B the runtime idle and ampHeld bits; X10: +8 B DELAY and REVERB MODEL, CHARACTER; N09: +4 B COMP DUCK DEPTH, RELEASE
+static_assert(sizeof(Ground) == 8568, "v10 Ground size moved: 5,120 B steps + 3,072 B locks + heads and worlds");   // P11: +80 B the locked bits, +4 B alignment   // H02: +50 B harmony in the lane heads, +24 B the progression, +2 B alignment; H03: +1 B STACK/SPREAD, +3 B alignment
+static_assert(sizeof(Project) == 144544, "v10 Project size moved");   // P11: +1,344 B (16 Grounds x 84 B locked bits and alignment)   // H02: +1,216 B (16 Grounds x 76 B harmony); H03: +64 B (16 Grounds x 4 B); X04: +72 B FxSettings by sound (10 rows, was 7), +4 B the runtime idle and ampHeld bits; X10: +8 B DELAY and REVERB MODEL, CHARACTER; N09: +4 B COMP DUCK DEPTH, RELEASE
 
 // What a unit's parameters are, for sanitize and the builders: the registry's table for `unit` (an engine, or core::unit::Colour) and its
 // count, or nullptr for an id this build lacks. Passed in so the model links no engine code (X02 hands it the registries).

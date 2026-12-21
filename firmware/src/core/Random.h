@@ -42,6 +42,7 @@ constexpr uint8_t DriftLevel  = 6;   // a hit's DRIFT level offset (COLOUR, desi
 constexpr uint8_t DriftPitch  = 7;   // its DRIFT pitch offset (NoteEvent::detune)
 constexpr uint8_t DriftTone   = 8;   // its DRIFT tone offset (COLOUR's filter)
 constexpr uint8_t Stray       = 9;   // a note lands one notch off the harmony (lane STRAY, design 14.2); nth(.., 1) picks up or down
+constexpr uint8_t Wander      = 10;  // a progression slot plays its close relative instead (Ground WANDER, design 14.3); drawn on lane cap::kLanes
 }  // namespace purpose
 
 // r mapped onto 0..n-1 without division (Lemire). For a probability: below(r, 100) < percent.
