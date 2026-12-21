@@ -37,7 +37,6 @@ namespace {
 
 enum Purpose : uint8_t { kPurposePlace = 1, kPurposeBrake };
 constexpr uint8_t kRankOf[cap::kRanks] = {0, 2, 1, 3};   // car i's rank is kRankOf[i % kRanks]: rank 0 is every fourth car
-constexpr int kMaxPasses = kChannels * kMaxLimit;       // a flag is passed at most LIMIT times a step (one car a cell behind it)
 
 uint8_t speedOf(const State& s, int i) { return (uint8_t)(s.vel[i] & kSpeedMask); }
 
@@ -154,6 +153,14 @@ void reset(void* p, uint32_t seed, const uint8_t* knobs) {
     readings(s);
 }
 
+// Insertion sort by sub, stable (a handful of passes).
+__attribute__((noinline)) void sortBySub(Pass* p, int n) {
+    for (int a = 1; a < n; ++a)
+        for (int b = a; b > 0 && p[b].sub < p[b - 1].sub; --b) {
+            const Pass t = p[b]; p[b] = p[b - 1]; p[b - 1] = t;
+        }
+}
+
 // One model step: the four rules for every car at once, then the step's flag passes, in tick order.
 void step(State& s, const WorldIn& in, WorldOut& out) {
     const uint8_t* k = in.knobs;
@@ -178,41 +185,29 @@ void step(State& s, const WorldIn& in, WorldOut& out) {
     }
     if (s.sheepAge < 0xFF) ++s.sheepAge;
 
-    // Passes: car i moving nv cells crosses the flag d cells ahead (d < nv) at tick 24 d / nv of the step.
-    Pass pass[kMaxPasses];
-    int np = 0;
+    // Passes: car i moving nv cells crosses the flag d cells ahead (d < nv) at tick 24 d / nv of the step. Rule 7: one flag's
+    // passes at least kMinHitGap apart, counting from its last wave (which may be in the step before): a pass too close is held
+    // back, and one held past the step is not sounded (the flag cannot ring that fast).
+    s.nEv = 0;
     for (int j = 0; j < flags; ++j) {
         const int cell = flagCell(j, flags, L);
-        for (int i = 0; i < n && np < kMaxPasses; ++i) {
+        Pass pass[kMaxLimit];
+        int np = 0;
+        for (int i = 0; i < n && np < kMaxLimit; ++i) {
             const int nv = next[i] & kSpeedMask;
             const int d = (cell - s.pos[i] - 1 + 2 * L) % L;
             if (d < nv) pass[np++] = Pass{(uint8_t)(cap::kTicksPerStep * d / nv), (uint8_t)(j << kFlagShift | i)};
         }
+        sortBySub(pass, np);
+        int earliest = s.wave[j] < kMinHitGap ? kMinHitGap - s.wave[j] : 0;
+        for (int a = 0; a < np; ++a) {
+            const int sub = pass[a].sub > earliest ? pass[a].sub : earliest;
+            if (sub >= cap::kTicksPerStep || s.nEv >= kMaxEvents) continue;
+            s.ev[s.nEv++] = Pass{(uint8_t)sub, pass[a].who};
+            earliest = sub + kMinHitGap;
+        }
     }
-    // Rule 7: one flag's passes at least kMinHitGap apart, counting from its last wave (which may be in the step before):
-    // a pass too close is held back, and one held past the step is not sounded (the flag cannot ring that fast).
-    for (int a = 1; a < np; ++a)   // by flag, then by tick
-        for (int b = a; b > 0 && (pass[b].who >> kFlagShift < pass[b - 1].who >> kFlagShift ||
-                                  (pass[b].who >> kFlagShift == pass[b - 1].who >> kFlagShift && pass[b].sub < pass[b - 1].sub)); --b) {
-            const Pass t = pass[b]; pass[b] = pass[b - 1]; pass[b - 1] = t;
-        }
-    s.nEv = 0;
-    int earliest = 0, flag = -1;
-    for (int a = 0; a < np; ++a) {
-        const int j = pass[a].who >> kFlagShift;
-        if (j != flag) {
-            flag = j;
-            earliest = s.wave[j] < kMinHitGap ? kMinHitGap - s.wave[j] : 0;
-        }
-        const int sub = pass[a].sub > earliest ? pass[a].sub : earliest;
-        if (sub >= cap::kTicksPerStep || s.nEv >= kMaxEvents) continue;
-        s.ev[s.nEv++] = Pass{(uint8_t)sub, pass[a].who};
-        earliest = sub + kMinHitGap;
-    }
-    for (int a = 1; a < s.nEv; ++a)   // then by tick, for sounding
-        for (int b = a; b > 0 && s.ev[b].sub < s.ev[b - 1].sub; --b) {
-            const Pass t = s.ev[b]; s.ev[b] = s.ev[b - 1]; s.ev[b - 1] = t;
-        }
+    sortBySub(s.ev, s.nEv);   // by tick, for sounding (stable: flag order within a tick)
     s.nextEv = 0;
 
     for (int i = 0; i < n; ++i) {

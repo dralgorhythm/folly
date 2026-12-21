@@ -99,26 +99,32 @@ void spot(int s, int& x, int& y, int& dir) {
     else { x = kRx1 - (s - kStraight); y = kBotY; dir = -1; }
 }
 
-// A die-cut magnet car, top down, 21 x 13 art px: shadow, cream border, body with lit and shaded edges, roof, glass, lights.
+// The kit's pixel disc, out of line: four calls share one copy (FLASH).
+__attribute__((noinline)) void disc(gfx::Canvas& c, int x, int y, int r, uint32_t col, int alpha = 255) { A::disc(c, x, y, r, col, alpha); }
+
+// A sprite as a table of rects in screen px from its top-left, drawn facing right and mirrored across kSpriteW facing left; a colour
+// is a slot of the sprite's palette (one table walk, not a call per rect: the scene's code is FLASH, and FLASH is tight).
+struct Part { int8_t x, y, w, h; uint8_t colour, alpha, radius, still; };   // still: not mirrored (the shadow falls down-right either way)
+constexpr int kSpriteW = 63;
+void sprite(gfx::Canvas& c, int x0, int y0, int dir, const Part* p, int n, const uint32_t* pal) {
+    for (int i = 0; i < n; ++i) {
+        const int x = dir > 0 || p[i].still ? p[i].x : kSpriteW - p[i].x - p[i].w;
+        c.fill(x0 + x, y0 + p[i].y, p[i].w, p[i].h, pal[p[i].colour], p[i].alpha, p[i].radius);
+    }
+}
+
+// A die-cut magnet car, top down, 21 x 13 art px: shadow, tyres, cream border, body with lit and shaded edges, roof, glass, lights.
+enum CarInk : uint8_t { kShadowInk, kTyre, kDie, kBody, kLit, kShade, kGlassInk, kHead, kTail };
+constexpr Part kCar[] = {
+    {6, 9, 60, 33, kShadowInk, 100, 0, 1}, {9, 0, 12, 39, kTyre, 255, 0, 0}, {39, 0, 12, 39, kTyre, 255, 0, 0},
+    {0, 6, 63, 27, kDie, 255, 3, 0}, {3, 6, 57, 27, kBody, 255, 0, 0}, {6, 6, 51, 3, kLit, 80, 0, 0}, {6, 30, 51, 3, kShade, 70, 0, 0},
+    {21, 12, 18, 15, kLit, 40, 0, 0}, {42, 9, 6, 21, kGlassInk, 255, 0, 0}, {12, 12, 6, 15, kGlassInk, 255, 0, 0},
+    {57, 9, 3, 3, kHead, 255, 0, 0}, {57, 27, 3, 3, kHead, 255, 0, 0}, {3, 9, 3, 3, kTail, 255, 0, 0}, {3, 27, 3, 3, kTail, 255, 0, 0},
+};
 void car(gfx::Canvas& c, int x, int y, int dir, uint32_t col, bool braking) {
-    const int x0 = A::snap(x) - 30, y0 = A::snap(y) - 18;
-    c.fill(x0 + 6, y0 + 9, 60, 33, 0x1a1a14, 100);
-    if (braking) A::disc(c, x - dir * 33, y, 21, 0xff3020, 60);
-    c.fill(x0 + 9, y0, 12, 39, kInk);                 // tyres
-    c.fill(x0 + 39, y0, 12, 39, kInk);
-    c.fill(x0, y0 + 6, 63, 27, kCream, 255, 3);       // the die-cut
-    c.fill(x0 + 3, y0 + 6, 57, 27, col);
-    c.fill(x0 + 6, y0 + 6, 51, 3, 0xffffff, 80);      // lit top edge
-    c.fill(x0 + 6, y0 + 30, 51, 3, 0x000000, 70);     // shaded bottom edge
-    c.fill(x0 + 21, y0 + 12, 18, 15, 0xffffff, 40);   // roof
-    const int front = dir > 0 ? x0 + 42 : x0 + 15, rear = dir > 0 ? x0 + 12 : x0 + 45;
-    c.fill(front, y0 + 9, 6, 21, kGlass);
-    c.fill(rear, y0 + 12, 6, 15, kGlass);
-    const int head = dir > 0 ? x0 + 57 : x0 + 3, tail = dir > 0 ? x0 + 3 : x0 + 57;
-    c.fill(head, y0 + 9, 3, 3, 0xfff0c0);
-    c.fill(head, y0 + 27, 3, 3, 0xfff0c0);
-    c.fill(tail, y0 + 9, 3, 3, braking ? 0xff4030 : 0x7a2a22);
-    c.fill(tail, y0 + 27, 3, 3, braking ? 0xff4030 : 0x7a2a22);
+    if (braking) disc(c, x - dir * 33, y, 21, 0xff3020, 60);
+    const uint32_t pal[] = {0x1a1a14, kInk, kCream, col, 0xffffff, 0x000000, kGlass, 0xfff0c0, braking ? 0xff4030u : 0x7a2a22u};
+    sprite(c, A::snap(x) - 30, A::snap(y) - 18, dir, kCar, sizeof kCar / sizeof kCar[0], pal);
 }
 
 // A felt flag on pole p: flat at rest; rippled, with two dotted chime arcs, for a 16th after a car passes it.
@@ -146,9 +152,9 @@ void flag(gfx::Canvas& c, int p, bool wave) {
 // LIMIT: the felt speed sign, a 3 px chevron per cell a step.
 void sign(gfx::Canvas& c, int lim) {
     constexpr int x = 600, y = kTopY + kRoadHalf + 21;
-    A::disc(c, x + 4, y + 4, 18, 0x1a1a14, 80);
-    A::disc(c, x + 1, y + 1, 18, 0xc8402e);
-    A::disc(c, x + 1, y + 1, 12, kCream);
+    disc(c, x + 4, y + 4, 18, 0x1a1a14, 80);
+    disc(c, x + 1, y + 1, 18, 0xc8402e);
+    disc(c, x + 1, y + 1, 12, kCream);
     for (int k = 0; k < lim; ++k) {
         const int cx = A::snap(x - (lim - 1) * 9 / 2 + k * 9);
         c.fill(cx - 3, A::snap(y) - 6, 6, 3, 0x2a2a2a);
@@ -166,18 +172,13 @@ void stitches(gfx::Canvas& c, int L, int flags) {
     }
 }
 
-// The Mischief sheep in front of the car that braked for it: wool, shade, head, legs.
-void sheep(gfx::Canvas& c, int x, int y, int dir) {
-    const int x0 = A::snap(x) - 33, y0 = A::snap(y) - 21;
-    c.fill(x0 + 9, y0 + 9, 60, 33, 0x1a1a14, 90);
-    c.fill(x0 + 3, y0 + 3, 45, 24, kCream, 255, 6);
-    c.fill(x0 + 6, y0 + 3, 39, 21, 0xf6f0e2, 255, 6);
-    c.fill(x0 + 9, y0 + 21, 33, 6, 0xd8ccb4);
-    const int hx = dir > 0 ? x0 + 48 : x0 - 9;
-    c.fill(hx, y0 + 9, 15, 12, 0x2a2420, 255, 3);
-    c.fill(x0 + 12, y0 + 27, 6, 9, 0x2a2420);
-    c.fill(x0 + 36, y0 + 27, 6, 9, 0x2a2420);
-}
+// The Mischief sheep in front of the car that braked for it: shadow, wool, its shade, head, legs.
+constexpr Part kSheep[] = {
+    {9, 9, 60, 33, 0, 90, 0, 1}, {3, 3, 45, 24, 1, 255, 6, 0}, {6, 3, 39, 21, 2, 255, 6, 0}, {9, 21, 33, 6, 3, 255, 0, 0},
+    {48, 9, 15, 12, 4, 255, 3, 0}, {12, 27, 6, 9, 4, 255, 0, 0}, {36, 27, 6, 9, 4, 255, 0, 0},
+};
+constexpr uint32_t kSheepPal[] = {0x1a1a14, kCream, 0xf6f0e2, 0xd8ccb4, 0x2a2420};
+void sheep(gfx::Canvas& c, int x, int y, int dir) { sprite(c, A::snap(x) - 33, A::snap(y) - 21, dir, kSheep, sizeof kSheep / sizeof kSheep[0], kSheepPal); }
 }   // namespace
 
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
