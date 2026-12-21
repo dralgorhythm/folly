@@ -27,6 +27,8 @@ enum Param : uint8_t {
     LFO_RATE, LFO_DEPTH, LFO_DEST, LFO_SHAPE,                                // COLOUR face 2: the LFO (per voice, restarted at the note)
     O2_LEVEL, O2_SHAPE, O2_TUNE, SUB_OCT, LOW_CUT,                           // EXCITE face 2: VA's second oscillator, the sub's octave, a low cut
     ATK_CURVE, LFO_FREE, BITS, RATE, GRIT_MIX,                               // the attack's curve, a free-running LFO, the converter (GRIT)
+    CLIP,                                                                    // the output drive after the envelope (CATHODE's GRIT CLIP)
+    BANK,                                                                    // WAVETABLE's card bank: the catalogue index 0..199, -1 built-in
     kParams
 };
 
@@ -34,7 +36,7 @@ enum Param : uint8_t {
 // semitone (600 = C4, the pitch note 60 plays). CUTOFF 0..1000 = 20 Hz .. 20 kHz on a log scale. FENV -1000..1000 = -7..+7 octaves at the
 // envelope's top. FDECAY, ATTACK, DECAY, RELEASE: ms (DECAY and RELEASE to -60 dB; the filter envelope falls 60 dB over FDECAY).
 // LFO RATE: hundredths of a Hz (5 .. 2000 = 0.05 .. 20 Hz).
-// O2 LEVEL 0..1000: a second oscillator of its own, with O2 SHAPE (VA's SHAPE travel; under 0 the triangle fades to a pure sine at -1000) and O2 TUNE (tenths of a semitone, -24 .. +24). On VA it
+// O2 LEVEL 0..1000 (under 0: the same, inverted): a second oscillator of its own, with O2 SHAPE (VA's SHAPE travel; under 0 the triangle fades to a pure sine at -1000) and O2 TUNE (tenths of a semitone, -24 .. +24). On VA it
 // is the second oscillator (0: TIMBRE's detuned twin, as before; TIMBRE still detunes the pair); beside any other model, a VA oscillator added. SUB OCT: octaves under the oscillator, -1 .. +2
 // read as 0 .. -3 (0 = one octave under, the default). LOW CUT: Hz of a 12 dB/octave high-pass after the filter (0: off, the DC blocker).
 // ATK CURVE: LINE (the default) or RC (an analog-style charge: fast, then slow, toward 1.3, as CATHODE's). LFO FREE: OFF (the LFO restarts
@@ -42,7 +44,7 @@ enum Param : uint8_t {
 // before the filter: sample-and-hold at RATE, then BITS of resolution; GRIT MIX 0..1000 its wet share. BITS 0 or 16 and RATE 0 or 441: off.
 enum Model : uint8_t { kVa, kPwm, kSupersaw, kWavetable, kFold, kChip, kAdditive, kFormant, kModelCount };
 enum FilterType : uint8_t { kLp, kBp, kHp, kLadder, kAcid, kFilterTypes };   // append only: presets store the index
-enum LfoDest : uint8_t { kToPitch, kToTimbre, kToCutoff, kToMorph, kLfoDests };
+enum LfoDest : uint8_t { kToPitch, kToTimbre, kToCutoff, kToMorph, kToLevel, kLfoDests };   // append only
 enum LfoShape : uint8_t { kSine, kTri, kSaw, kHold, kLfoShapes };
 
 constexpr int kSaws = 7;               // SUPERSAW's most saws
