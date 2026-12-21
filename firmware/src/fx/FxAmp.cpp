@@ -56,7 +56,10 @@ void FxAmp::apply() {
     primed_ = true;
 }
 
-void FxAmp::set(const AmpSettings& s) { want_ = s; }
+void FxAmp::set(const AmpSettings& s) {
+    want_ = s;
+    if (liteProbe_) want_.lite = true;   // (out of the ITCM'd apply: the probe costs the ledger nothing)
+}
 
 bool FxAmp::running() const { return want_.model > 0 || fade_.cur > 1e-4f; }
 

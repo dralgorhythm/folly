@@ -37,7 +37,7 @@ class FxSection {
     // `sounding`: a bit per part whose buffers hold anything (the others are all zeros and cost nothing here)
     void process(float* const partL[kSounds], float* const partR[kSounds], const float gain[kSounds], uint32_t sounding, float* outL, float* outR, int n);
     void setReverbProbe(int probe) { reverb_.setProbe(probe); }   // board K2 only: FxReverb::setProbe
-    void setAmpLiteProbe(bool on) { if (on != ampLiteProbe_) { ampLiteProbe_ = on; degDirty_ = true; } }   // board K6 only: every amp held at LITE (its cost)
+    void setAmpLiteProbe(bool on) { FxAmp::setLiteProbe(on); degDirty_ = true; }   // board K6 only: every amp held at LITE (its cost)
     // DUCK (fx/Duck.h): a start of the source lane `offset` samples into the coming process(); each part's amount (its COLOUR DUCK, 0..1);
     // RELEASE and master DEPTH (control rate)
     void duckHit(int offset) { duck_.hit(offset); }
@@ -117,7 +117,6 @@ class FxSection {
     void pushSends(const app::FxSettings& fx);   // each effect's send target from the column of the slot that holds it
     int8_t slotEff_[cap::kSendSlots] = {DELAY, REVERB};
     uint32_t throw_[cap::kSendSlots] = {};       // a bit per part
-    bool ampLiteProbe_ = false;
     uint32_t slotOff_ = 0, insertOff_ = 0;       // MIDI's switches: a bit per send slot, a bit per part
     Smooth send_[kSounds][EFFECTS];
     bool sleeping_[EFFECTS] = {true, true, true};
