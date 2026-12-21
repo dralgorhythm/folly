@@ -38,6 +38,7 @@
 #include "worlds/Fireflies.h"
 #include "worlds/Registry.h"
 #include "worlds/Sandpile.h"
+#include "worlds/Constellation.h"
 #include "worlds/Transport.h"
 #include "worlds/WorldHost.h"
 
@@ -398,6 +399,10 @@ const Kernel kKernels[] = {
     {"world.sandpile", [] { worldPrepare(&worlds::sandpile::kDesc, worlds::sandpile::kPreset[worlds::sandpile::kScree].knobs); },
      [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
     {"world.sandpile.release", sandpilePrepare, sandpileRelease, kRuns, true},
+    {"world.constellation", [] { worldPrepare(&worlds::constellation::kDesc, worlds::constellation::kPreset[worlds::constellation::kZodiac].knobs); },
+     [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
+    {"world.constellation.step", [] { static const uint8_t knobs[4] = {64, 0, 64, 127}; worldPrepare(&worlds::constellation::kDesc, knobs); },
+     [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }, kRuns, true},
     {"seq.block", seqPrepare, [] { seq->process(kBlock, 0); }, kSeqRuns},
     {"seq.step", seqPrepare, [] { seq->process(kBlock, 0); }, kSeqRuns, true},
     {"seq.step.fill", seqFillPrepare, [] { seq->process(kBlock, 0); }, kSeqFillRuns, true},

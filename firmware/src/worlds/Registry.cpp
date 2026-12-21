@@ -2,13 +2,14 @@
 
 #include "core/Registry.h"
 #include "worlds/Aftershock.h"
+#include "worlds/Constellation.h"
 #include "worlds/Fireflies.h"
 #include "worlds/Sandpile.h"
 #include "worlds/Transport.h"
 
 namespace worlds {
 namespace {
-const WorldDesc* const kRows[] = {&transport::kDesc, &fireflies::kDesc, &aftershock::kDesc, &sandpile::kDesc};
+const WorldDesc* const kRows[] = {&transport::kDesc, &fireflies::kDesc, &aftershock::kDesc, &sandpile::kDesc, &constellation::kDesc};
 constexpr int kRowCount = sizeof(kRows) / sizeof(kRows[0]);
 }
 
