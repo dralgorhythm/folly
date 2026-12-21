@@ -23,7 +23,6 @@ namespace app {
 // both straighten in Ground 3, where BASS, STAB and AIR pump under the kick (DUCK). The lanes the set brings in later start muted. Cathode and sampler sounds come from DEMO V0 (lanes 1, 2, 4, 5 there) until those engines are registry rows (X04 phase 2).
 // Boot loads it when there is no project (L17). D03 and D04 grow it; the script is tests/play/scripts/demo.play.
 namespace {
-constexpr int16_t kChordMin = 2;   // the chord list's minor triad (Theory.h kChords)
 enum DemoLane { D_KICK, D_CLAP, D_HAT, D_RIDE, D_PERC, D_TOM, D_BASS, D_STAB, D_BELL, D_AIR, kDemoLanes };
 static_assert(kDemoLanes == cap::kLanes, "the set has a sound on every lane");
 enum DemoGround { G_LOOSE, G_BUILD, G_BREAK, G_TIGHT, kDemoGrounds };
@@ -40,7 +39,7 @@ constexpr int kSwing58 = 16, kSwing54 = 8;
 constexpr int16_t kLevel[kDemoLanes] = {-60, -83, -143, -151, 60, -70, 60, -157, -100, 58};
 constexpr int16_t kDrift = 250;     // KICK, CLAP and HAT while the set is loose (COLOUR DRIFT, per mille); Ground 3 locks it off but on CLAP
 constexpr int16_t kDuck[kDemoLanes] = {0, 0, 0, 0, 0, 0, 700, 750, 0, 800};   // COLOUR DUCK under the kick; Ground 3's kicks raise the depth
-constexpr int kClapLate = 5;        // ticks: the clap sits behind the beat   // TickClock: an odd 16th starts late by this % of a step (58% and 54% in MPC terms)
+constexpr int kClapLate = 5;        // ticks: the clap sits behind the beat
 
 // An engine's own preset (a built-in one: app/Params.h) on a sound, its id the sound's preset.
 void engineSound(Sound& s, UnitId engine, const char* name) {
@@ -75,16 +74,31 @@ void onWorld(Ground& g, int lane, int slot, int channel, uint8_t combine = COMB_
     h.len = kDemoSteps;
 }
 
-// Bass and chords: one root a bar (semitones from the lane's root, inside the project's scale), the hits on `hits`.
-void harmony(Ground& g, int lane, const char* hits, const int8_t* roots, bool chords) {
+// Bass and chords follow the Ground's chord (design section 14, PITCH = CHORD): a step's note is a chord tone counted from the root (0 the
+// root, 2 the fifth), so the progression moves them and nobody re-enters notes. `tones` repeats over the hits; `wholeChord` sounds the chord.
+void chordLane(Ground& g, int lane, const char* hits, const int8_t* tones, int nTones, bool wholeChord = false) {
     steps(g, lane, hits);
+    LaneHead& h = g.lanes[lane];
+    h.pitch = (uint8_t)Follow::Chord;
+    int k = 0;
     for (int i = 0; i < kDemoSteps; ++i) {
         StepCore& st = stepAt(g, lane, i);
         if (!stepOn(st)) continue;
-        st.note = roots[i / cap::kStepsPerBar];
-        st.gate = g.lanes[lane].gate;
-        if (chords) setLock(g, stepPos(lane, i), lockKeyOfStep(LS_CHORD), (int16_t)kChordMin);
+        st.note = tones[(k++) % nTones];
+        st.gate = h.gate;
+        // a chord step on a CHORD lane plays the Ground's whole chord, STACK deep and voice-led (Sequencer::pitchedNotes); the type is a flag
+        if (wholeChord) setLock(g, stepPos(lane, i), lockKeyOfStep(LS_CHORD), 1);
     }
+}
+
+// The Ground's progression: four chords a bar each, as degrees of A minor (0 is I). BORROW takes the chord from A major (Jordan, T33 as
+// amended 2026-12-20: Ground 1 Am D Am G, 1b Am G F G, the break F G Am G (F Lydian's float on A minor's notes), Ground 3 Am F C G).
+void progression(Ground& g, const uint8_t (&degrees)[kDemoBars], int borrowSlot = -1) {
+    Progression& p = g.prog;
+    for (int i = 0; i < kDemoBars; ++i) p.slots[i] = {degrees[i], (uint8_t)(i == borrowSlot ? kSlotBorrow : 0)};
+    p.length = kDemoBars;
+    p.rate = 1;
+    p.advance = ADV_BAR;
 }
 
 void demoGround(Ground& g, int which) {
@@ -104,9 +118,10 @@ void demoGround(Ground& g, int which) {
     memcpy(b.knobs, kFillWriter, sizeof b.knobs);
     b.seed = kSandpileSeed;
 
-    static const int8_t kMinor[kDemoBars] = {0, 0, -4, -2};    // i, i, VI, VII
-    static const int8_t kMajor[kDemoBars] = {3, -2, 0, -4};    // the relative major: I, V, vi, IV
-    const int8_t* roots = which == G_BREAK ? kMajor : kMinor;
+    static const uint8_t kLoose[kDemoBars] = {0, 3, 0, 6}, kBuild[kDemoBars] = {0, 6, 5, 6}, kBreak[kDemoBars] = {5, 6, 0, 6},
+                         kTight[kDemoBars] = {0, 5, 2, 6};
+    if (which == G_LOOSE) progression(g, kLoose, 1);   // IV borrowed: D major in A minor
+    else progression(g, which == G_BUILD ? kBuild : which == G_BREAK ? kBreak : kTight);
     if (which != G_BREAK) steps(g, D_KICK, "X...x...x...x...");
     if (which == G_BUILD || which == G_TIGHT) {   // Ground 1's are played by hand, then recorded
         steps(g, D_CLAP, "....x.......x...");
@@ -121,12 +136,24 @@ void demoGround(Ground& g, int which) {
     onWorld(g, D_BELL, 0, 2);
     g.lanes[D_BASS].root = 33;   // A1
     g.lanes[D_BASS].gate = 12;
-    harmony(g, D_BASS, which == G_BREAK ? "x.......x......." : "x..x..x.x..x..x.", roots, false);
+    static const int8_t kBassTones[] = {0, 0, 0, 2, 0, 0};   // the root, with a fifth on the bar's fourth hit
+    chordLane(g, D_BASS, which == G_BREAK ? "x.......x......." : "x..x..x.x..x..x.", kBassTones, 6);
     g.lanes[D_STAB].root = 57;   // A3
     g.lanes[D_STAB].gate = which == G_BREAK ? 90 : 10;
-    if (which == G_BUILD) harmony(g, D_STAB, "......x.........", roots, true);
-    if (which == G_BREAK) harmony(g, D_STAB, "x...............", roots, true);
-    if (which == G_TIGHT) harmony(g, D_STAB, "..x...x...x..x..", roots, true);
+    static const int8_t kRoot[] = {0};
+    if (which == G_BUILD) chordLane(g, D_STAB, "......x.........", kRoot, 1, true);
+    if (which == G_BREAK) chordLane(g, D_STAB, "x...............", kRoot, 1, true);
+    if (which == G_TIGHT) chordLane(g, D_STAB, "..x...x...x..x..", kRoot, 1, true);
+    LaneHead& bell = g.lanes[D_BELL];   // the Fireflies arpeggio: chord tones either side of the root, a slip now and then (STRAY)
+    bell.pitch = (uint8_t)Follow::Chord;
+    bell.root = 57;   // A3, sitting an octave up (BASE 3 chord tones): the hits walk A4 to a ninth either side
+    bell.base = 3;
+    bell.range = 4;
+    bell.stray = 10;
+    LaneHead& tom = g.lanes[D_TOM];     // the contrast: avalanches walk the scale and never chase the chords
+    tom.pitch = (uint8_t)Follow::Key;
+    tom.root = 57;    // A3
+    tom.range = 3;
     steps(g, D_AIR, "x...............................................................");
     if (which == G_TIGHT) {   // tight: no drift on the machine half, and the kick drives the pump
         const int duck = lockKeyOf(core::ParamId{core::unit::FxComp, (uint8_t)kFxDuckDepth}, core::unit::Drum);
@@ -174,8 +201,12 @@ void makeDemo(Project& pj) {
         pj.sounds[l].colour[engines::colour::DUCK] = kDuck[l];
     }
     for (const int l : {(int)D_KICK, (int)D_CLAP, (int)D_HAT}) pj.sounds[l].colour[engines::colour::DRIFT] = kDrift;
-    pj.sounds[D_PERC].colour[engines::colour::BITS] = 300;   // digital grit in the organic groove (the glitch pole, as a thread)
-    pj.fx.comp[kFxDuckDepth] = 0;   // no pump until Ground 3's kicks lock it up
+    pj.sounds[D_PERC].colour[engines::colour::BITS] = 550;   // about 8 bits: grit you hear, not silence at the trickle's level   // digital grit in the organic groove (the glitch pole, as a thread)
+    pj.fx.comp[kFxDuckDepth] = 0;
+    // The set's audible listen (D03): BELL's FM INDEX follows Fireflies' SPREAD, so the bell is bright while the swarm is scattered and
+    // turns pure as it locks. (STAB's cutoff on Sandpile TENSION waits for CATHODE's listen points.)
+    Listen& index = pj.sounds[D_BELL].listens[0];
+    index = Listen{LSRC_WORLD, 0, 2, LM_SMOOTH, 600};   // no pump until Ground 3's kicks lock it up
     strcpy(pj.name, "DEMO");
     pj.bpm = 100;
     pj.swing = kSwing58;
