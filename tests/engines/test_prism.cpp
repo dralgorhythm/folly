@@ -403,6 +403,18 @@ static void testOsc2() {
     const double dropLow = 20.0 * std::log10(at(sc, fl) / at(so, fl)), dropHigh = 20.0 * std::log10(at(sc, 20 * fl) / at(so, 20 * fl));
     CHECK_IN(dropLow, -80.0, -20.0, "LOW CUT: the fundamental of a 65 Hz saw, dB");
     CHECK_IN(dropHigh, -3.0, 1.0, "LOW CUT: its twentieth harmonic, dB");
+    // HI CUT 10 kHz: an open saw keeps its third harmonic and loses the one nearest 15 kHz
+    std::vector<int16_t> hc = plain(prism::kVa);
+    hc[prism::CUTOFF] = 1000; hc[prism::TUNE] = 750;   // 622 Hz
+    enginehost::Lane H0(prism::kDesc, hc.data());
+    const Spectrum h0 = spectrum(enginehost::play(H0, {{0, 127, 60}}, ms(300)), ms(300));
+    hc[prism::HI_CUT] = 10000;
+    enginehost::Lane H1(prism::kDesc, hc.data());
+    const Spectrum h1 = spectrum(enginehost::play(H1, {{0, 127, 60}}, ms(300)), ms(300));
+    const double fh = tunedHz(hc.data());
+    CHECK_IN(20.0 * std::log10(at(h1, 3 * fh) / at(h0, 3 * fh)), -1.0, 0.5, "HI CUT: the third harmonic, dB");
+    const double top = std::round(15000.0 / fh) * fh;
+    CHECK_IN(20.0 * std::log10(at(h1, top) / at(h0, top)), -200.0, -30.0, "HI CUT: the harmonic nearest 15 kHz, dB");
 }
 
 // Phase 2 of the CATHODE superset: the RC attack, the free-running LFO and the converter (GRIT).

@@ -418,6 +418,9 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     const bool acid = P.model == lean::M_ACID;   // PRISM's ACID is CATHODE's: three poles a sixth under the cutoff, twice the feedback
     const bool soviet = P.model == lean::M_SOVIET;   // CATHODE's SOVIET is its SVF low-pass with its own Q curve
     v[pr::FTYPE] = (int16_t)(acid ? pr::kAcid : P.model == lean::M_CLASSIC ? pr::kClassic : soviet ? pr::kLp : ladder ? pr::kLadder : (P.model == lean::M_BP ? pr::kBp : (P.model == lean::M_HP ? pr::kHp : pr::kLp)));
+    // HI CUT: CATHODE's tables carry nothing past about sr/4 (LeanDsp.h kMipGuard), where PRISM's oscillators run on; a band-pass or a
+    // high-pass lets that top through, a low-pass mostly doesn't (and the cut costs 0.15 u), so only those get it
+    if (v[pr::FTYPE] == pr::kBp || v[pr::FTYPE] == pr::kHp || kx("PT_HC_ALL", 0) > 0) v[pr::HI_CUT] = (int16_t)clampTo(pr::HI_CUT, kx("PT_HC", 9500.0f));
     if (P.model == lean::M_NOTCH) gaps |= kGapNotch;
     // PRISM tracks the oscillator's pitch (TUNE included), the lean voice the note's: take TUNE's share back off the cutoff
     const float cutOct = log2f(P.cutoff) - 0.8f * P.keyTrack * pitch / 12.0f;

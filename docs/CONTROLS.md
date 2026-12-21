@@ -77,10 +77,10 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | EXCITE | OSC | PRISM | MODEL · SHAPE · TIMBRE · MORPH | SUB · NOISE · TUNE · VEL TIMB |
 | EXCITE | OSC 2 | PRISM | O2 LEVEL · O2 SHAPE · O2 TUNE · SUB OCT | BANK · LOW CUT · BITS · RATE |
 | BODY | FILTER | PRISM | CUTOFF · RESO · FTYPE · F ENV | F DECAY · KEYTRK · DRIVE · VEL CUT |
-| BODY | AMP | PRISM | ATTACK · DECAY · SUSTAIN · RELEASE | ATK CURVE · CLIP · GRIT MIX · — |
+| BODY | AMP | PRISM | ATTACK · DECAY · SUSTAIN · RELEASE | ATK CURVE · CLIP · GRIT MIX · HI CUT |
 | COLOUR | COLOUR | PRISM | FILTER · RESO · ENV · DRIVE | LEVEL · PAN · REVERB · DELAY |
 | COLOUR | LFO | PRISM | LFO RATE · LFO DEPTH · LFO DEST · LFO SHAPE | LFO FREE · — · — · — |
 | COLOUR | COLOUR+ | PRISM | ENV DECAY · BITS · RATE · DRIFT | DUCK · — · — · — |
 | LISTEN | LISTEN | PRISM | TIMBRE · MORPH · CUTOFF · DECAY | FROM · FROM · FROM · FROM |
 
-Screens: 75. Knobs that do nothing: 73. Pages not built yet: DECK (1).
+Screens: 75. Knobs that do nothing: 72. Pages not built yet: DECK (1).
