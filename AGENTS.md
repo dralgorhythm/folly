@@ -165,6 +165,8 @@ redesign roadmap") holds the map and hands out turns; the issue names the hot fi
   greyed without saying why when turned, can only be one already listed in `tests/app/golden/controls_blank.txt`, which
   only shrinks (`ctest -R controls`, which also generates `docs/CONTROLS.md`). Device text, docs and board sheets name a
   knob by its on-screen label, never by a number (`ctest -R knob_names`). Every key behaviour has a `KeyMap.h` row.
+  A label cut with an ellipsis says nothing: `tests/app/text_cuts.txt` holds each screen state's cut texts and only shrinks
+  (`screens_golden`).
 - **Audio for ears comes from the board's voice.** Any render shared for listening or judgement
   (a Starter, a world, a preset, the demo) is built the way the board is (`DBOY_LEAN`: the lean
   voice, `render_song_lean`, `demo_listen`, `lean_bench`). The plain `render_song` plays the

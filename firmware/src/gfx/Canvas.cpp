@@ -42,6 +42,7 @@ Canvas::Canvas(uint8_t* arena, size_t size) {
 void Canvas::begin(uint32_t background) {
     len_ = 0;
     overflow_ = false;
+    cuts_ = 0;
     bg_ = rgb565(background);
     bd_ = nullptr;
     clipDepth_ = 0;
@@ -128,6 +129,7 @@ int Canvas::text(const Font& f, int x, int y, const char* s, uint32_t col, Align
     memcpy(copy, s, n);
     copy[n] = 0;
     if (clipW > 0 && w > clipW) {
+        ++cuts_;
         // cut on a character boundary so the text plus an ellipsis fits
         static const char kEll[] = "\xE2\x80\xA6";
         const int ell = measure(f, kEll, spacing16);
