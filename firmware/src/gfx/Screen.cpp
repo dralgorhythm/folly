@@ -2000,7 +2000,7 @@ static void suitPip(Canvas& cv, int x, int y, CardSuit s, uint32_t c) {
         cv.fill(x - P, y + 2 * P, 2 * P, 2 * P, c);
     } else if (s == CardSuit::Move) {
         cv.fill(x - 4 * P, y - P / 2 - P / 2, 6 * P, 2 * P, c);
-        for (int k = 0; k < 4; ++k) cv.fill(x + P - k * P, y - k * P - P, P, (2 * k + 2) * P - P + P, c);
+        for (int k = 0; k < 4; ++k) cv.fill(x + P - k * P, y - k * P - P, P, (2 * k + 2) * P - P + P, c);   // count-ok: the arrow head's four steps
     } else {
         cv.fill(x - 2 * P, y - 2 * P, 4 * P, 4 * P, c, 255, 3);
         cv.fill(x - P / 2, y - 4 * P, P, P, c); cv.fill(x - P / 2, y + 3 * P, P, P, c);
@@ -2010,12 +2010,12 @@ static void suitPip(Canvas& cv, int x, int y, CardSuit s, uint32_t c) {
 // The card's sigil: a 7 x 5 pattern mirrored left to right, from its id (each card its own picture), in pixels of `px`, centred on x.
 static void sigil(Canvas& cv, int x, int y, int px, uint16_t id, uint32_t c, uint32_t frame) {
     uint32_t h = 2166136261u ^ id;
-    for (int k = 0; k < 4; ++k) h = (h ^ (h >> 13)) * 16777619u;
+    for (int k = 0; k < 4; ++k) h = (h ^ (h >> 13)) * 16777619u;   // count-ok: hash mixing rounds
     const int w = 7 * px, x0 = x - w / 2;
     cv.fill(x0 - px, y - px, w + 2 * px, 5 * px + 2 * px, frame, 255, 2);
     int bit = 0;
-    for (int r = 0; r < 5; ++r)
-        for (int col = 0; col < 4; ++col, ++bit)
+    for (int r = 0; r < 5; ++r)   // count-ok: the sigil's five rows
+        for (int col = 0; col < 4; ++col, ++bit)   // count-ok: half of the seven columns, mirrored
             if ((h >> bit) & 1 || (col == 3 && r == 2)) {   // the middle always has a heart
                 cv.fill(x0 + col * px, y + r * px, px, px, c);
                 if (col < 3) cv.fill(x0 + (6 - col) * px, y + r * px, px, px, c);
