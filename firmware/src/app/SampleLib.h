@@ -22,6 +22,8 @@ struct SampleItem {
     const int16_t* data;         // nullptr: not loaded (yet)
     const char* path;            // the file on the card (nullptr: built in)
     uint8_t bad;                 // the file could not be read: not tried again until the card is indexed again
+    uint8_t role;                // app::Role, from the folder's TAGS.TXT or else the folder's name (0: none)
+    uint8_t root;                // the MIDI note a pitched sample sounds at, from TAGS.TXT (0: none)
 };
 
 struct SampleLib {
@@ -45,6 +47,15 @@ struct SampleLib {
     // Makes room in a sample cache (one block, filled from `base`, `used` frames so far): the samples kept (keep[i]) move down to close
     // the gaps, the others are dropped (data = nullptr). Returns the frames now used. Nothing may be playing from the cache meanwhile.
     size_t compactCache(int16_t* base, size_t used, const bool* keep);
+    // Tags (research/instrument-design.md 16.5, C11). A folder's TAGS.TXT (tools/sample_prep.py, tools/sample_pack.py) has a line a
+    // file: name, role, root (MIDI or -), then columns read elsewhere, tab-separated, # comments. Tags samples first..end-1 (one
+    // folder's) by file name, capitals not counted; returns how many. `text` need not end on a whole line: the rest is left over.
+    // A sample no line names keeps the role its folder's name gives (roleOfFolder).
+    int applyTags(int first, int end, const char* text, size_t n, size_t* used = nullptr);
+    static uint8_t roleOfFolder(const char* folder);   // the folder name's last word as a role ("ATTIC KICK", "Hats": KICK, HAT), or 0
+    // Semitones that put sample i's root on the project's key (0..11): a pitched Harmony or Air sample is tuned so its degree 0
+    // is the key (16.6), the nearer way (-5..+6). 0 for anything else: drums and untagged samples play as they are.
+    int keyShift(int i, int key) const;
     float seconds(int i) const { return items[i].rate ? (float)items[i].length / (float)items[i].rate : 0.0f; }
 };
 

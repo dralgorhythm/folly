@@ -13,7 +13,7 @@ namespace app {
 
 
 // A synth lane's list: every engine's presets, filtered by ENGINE (0 ALL, then presetEngineAt) and ROLE (the category knob: 0 ALL, then the
-// sound roles); a sampler lane's: its samples by folder.
+// sound roles); a sampler lane's: its samples by ROLE (the ENGINE knob's place: the card's tags, or the folder's name) and folder.
 int BrowseMode::catCount() const { return p_.isSamplerPart(p_.curSound()) ? (p_.samples().catCount > 0 ? p_.samples().catCount : 1) : 1 + soundRoleCount(); }
 
 const char* BrowseMode::catName(int c) const {
@@ -26,6 +26,20 @@ UnitId BrowseMode::engineFilter() const { return eng_ <= 0 ? core::kNoUnit : pre
 bool BrowseMode::listed(int id) const {
     const UnitId e = engineFilter();
     return (e == core::kNoUnit || presetEngine(id) == e) && (cat_ == 0 || presetRole(id) == (int)soundRoleAt(cat_ - 1));
+}
+
+bool BrowseMode::sampleListed(int i) const {
+    const SampleItem& it = p_.samples().items[i];
+    return (cat_ == 0 || it.cat == cat_) && (srole_ <= 0 || it.role == (uint8_t)soundRoleAt(srole_ - 1));
+}
+
+int BrowseMode::sampleRow(int i) const {
+    if (i < 0) return 0;
+    if (srole_ <= 0) return cat_ == 0 ? i : p_.samples().catPlace(i);
+    int n = 0;
+    for (int k = 0; k < p_.samples().count; ++k)
+        if (sampleListed(k)) { if (k == i) return n; ++n; }
+    return 0;
 }
 
 // ---- KITS: the factory's (flash), then the card's (the bank read at start-up)
@@ -74,7 +88,11 @@ void BrowseMode::loadKit(bool now) {
 int BrowseMode::count() const {
     int n = 0;
     if (kits_) { const KitBank* b = bank(); return factoryKits() + (b ? b->count() : 0); }
-    if (p_.isSamplerPart(p_.curSound())) return p_.samples().catSize(cat_);
+    if (p_.isSamplerPart(p_.curSound())) {
+        if (srole_ <= 0) return p_.samples().catSize(cat_);
+        for (int i = 0; i < p_.samples().count; ++i) n += sampleListed(i);
+        return n;
+    }
     for (int k = 0; k < presetCount(); ++k) n += listed(presetIdAt(k));
     return n;
 }
@@ -84,7 +102,7 @@ int BrowseMode::item(int row) const {
     if (kits_) return row >= 0 && row < count() ? row : -1;
     if (p_.isSamplerPart(p_.curSound())) {
         for (int i = 0; i < p_.samples().count; ++i)
-            if (cat_ == 0 || p_.samples().items[i].cat == cat_) { if (n == row) return i; ++n; }
+            if (sampleListed(i)) { if (n == row) return i; ++n; }
     } else {
         for (int k = 0; k < presetCount(); ++k) {
             const int id = presetIdAt(k);
@@ -109,6 +127,7 @@ void BrowseMode::open() {
     cat_ = 0;
     idx_ = 0;
     eng_ = 0;
+    srole_ = 0;
     kits_ = false;
     if (!smp_) {
         const UnitId own = p_.project().sounds[p_.curSound()].engine;
@@ -119,7 +138,7 @@ void BrowseMode::open() {
     if (!p_.samples().count) return;
     const Panel::Pick p = p_.pickAt(p_.curLaneIndex(), -1);
     cat_ = p_.browser().folder(p);
-    idx_ = p_.samples().catPlace(p_.browser().moved(p) ? p_.browser().shown(p) : p.own);
+    idx_ = sampleRow(p_.browser().moved(p) ? p_.browser().shown(p) : p.own);
 }
 
 void BrowseMode::catMove(int dir) {
@@ -133,9 +152,9 @@ void BrowseMode::catMove(int dir) {
     if (!p_.samples().count) return;
     Panel::Pick p = p_.pickAt(p_.curLaneIndex(), -1);
     const int now = p.own;
-    if (cat_ == 0) { p_.browser().clearLaneFolder(p.lane); idx_ = now; return; }
+    if (cat_ == 0) { p_.browser().clearLaneFolder(p.lane); idx_ = sampleRow(now); return; }
     p_.browser().setLaneFolder(p.lane, cat_, now);   // the same memory as the sample knobs' folder knob
-    idx_ = p_.samples().catPlace(p_.browser().moved(p) ? p_.browser().shown(p) : now);
+    idx_ = sampleRow(p_.browser().moved(p) ? p_.browser().shown(p) : now);
 }
 
 void BrowseMode::catStep(int dir) {
@@ -221,7 +240,7 @@ void BrowseMode::bindings(Bind b[8]) const {
 bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
     const int part = p_.curSound();
     if (kits_) switch (bd.id) {
-        case Bank: c.label.add(p_.isSamplerPart(part) ? "BANK" : "ENGINE"); c.value.add("KITS"); return true;
+        case Bank: c.label.add(p_.isSamplerPart(part) ? "ROLE" : "ENGINE"); c.value.add("KITS"); return true;
         case Category: c.label.add("KITS"); c.value.add("EVERY LANE"); c.ro = true; return true;
         case BrowseLane: c.label.add("LANE"); c.value.add("ALL"); c.ro = true; return true;
         case Instrument: c.label.add("SHIFT + OK"); c.value.add("SWAPS NOW"); c.ro = true; return true;
@@ -231,7 +250,7 @@ bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
     }
     switch (bd.id) {
         case Bank:
-            if (p_.isSamplerPart(part)) { c.label.add("BANK"); c.value.add("SAMPLES"); return true; }
+            if (p_.isSamplerPart(part)) { c.label.add("ROLE"); c.value.add(srole_ <= 0 ? "ALL" : roleDesc((uint8_t)soundRoleAt(srole_ - 1)).name); return true; }
             c.label.add("ENGINE"); c.value.add(eng_ <= 0 ? "ALL" : engineName(engineFilter()));
             return true;
         case Category: c.label.add(p_.isSamplerPart(part) ? "CATEGORY" : "ROLE"); c.value.add(catName(cat_)); return true;
@@ -251,13 +270,15 @@ bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
 bool BrowseMode::apply(const Bind& bd, int d) {
     const int sg = signOf(d);
     switch (bd.id) {
-        case Bank: {   // KITS, then (a synth lane) ALL and each engine, or (a sampler lane) SAMPLES
-            const int was = kits_ ? -1 : eng_;
-            const int to = clampi(was + sg, -1, p_.isSamplerPart(p_.curSound()) ? 0 : presetEngineCount());
+        case Bank: {   // KITS, then ALL and (a synth lane) each engine or (a sampler lane) each role
+            const bool smp = p_.isSamplerPart(p_.curSound());
+            int& at = smp ? srole_ : eng_;
+            const int was = kits_ ? -1 : at;
+            const int to = clampi(was + sg, -1, smp ? soundRoleCount() : presetEngineCount());
             if (to == was) return true;
             kits_ = to < 0;
             if (kits_) { idx_ = kitOn_ >= 0 && kitOn_ < count() ? kitOn_ : 0; return true; }
-            eng_ = to;   // (back from KITS: ALL, or the lane's samples)
+            at = to;   // (back from KITS: ALL)
             idx_ = 0;
             return true;
         }
@@ -296,7 +317,7 @@ bool BrowseMode::apply(const Bind& bd, int d) {
 bool BrowseMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     switch (bd.id) {
         case Bank:
-            value = kits_ ? -1 : p_.isSamplerPart(p_.curSound()) ? 0 : eng_; lo = -1; hi = p_.isSamplerPart(p_.curSound()) ? 0 : presetEngineCount(); return true;
+            value = kits_ ? -1 : p_.isSamplerPart(p_.curSound()) ? srole_ : eng_; lo = -1; hi = p_.isSamplerPart(p_.curSound()) ? soundRoleCount() : presetEngineCount(); return true;
         case Category: if (kits_) return false; value = cat_; lo = 0; hi = catCount() - 1; return true;
         case BrowseLane: if (kits_) return false; value = p_.ps.sel; lo = 0; hi = kLanes - 1; return true;
         case Scroll: case Scroll3: value = idx_; lo = 0; hi = count() > 0 ? count() - 1 : 0; return true;

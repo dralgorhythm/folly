@@ -14,8 +14,10 @@ audio after all that) are written once. Out:
                                       (a drum machine kept together as a kit; at most 11 characters, the board's category name). The
                                       board's folder is its category today, so this works with no firmware change (route 2). Names are at most 23 printable ASCII characters
                                       (app/SampleLib.h kSampleNameLen 24 with its NUL), unique in their folder.
-    CARD/Sample/TAGS.TXT              one line a file, tab-separated: path under /Sample, role, root note (MIDI, or -), loudness (RMS dBFS),
-                                      tempo (BPM from the name, or -), seconds. The device reads it in C11 (#339); until then it is notes.
+    CARD/Sample/<FOLDER>/TAGS.TXT     one line a file, tab-separated: file name, role, root note (MIDI, or -), loudness (RMS dBFS),
+                                      tempo (BPM from the name, or -), seconds. One per folder, so packs and your own never collide. The
+                                      device reads name, role and root at boot (app/SampleLib.h applyTags): BROWSE's ROLE, and a pitched
+                                      BASS/CHORD/LEAD/PAD sample tuned to the project's key.
     CARD/Sample/REPORT.TXT            counts and sizes per folder, what was skipped and why, and the RAM rule (16.5): Floor and Motion
                                       samples at most 1.5 s each; a kit's samples at most 1.5 MB.
 The card's 3,072-file and 48-folder limits (SampleLib.h) and --max-mb (default 2048) stop the scan with a message. Licences are yours to
@@ -292,10 +294,13 @@ def scan(srcs, card, listfile=None, max_mb=2048, log=print):
         rms = db(float(np.sqrt(np.mean(x * x))))
         rows.append(dict(path=f"{folder}/{name}.wav", role=role, folder=folder, root=root, rms=rms, bpm=bpm.group(1) if bpm else None,
                          sec=seconds, bytes=len(pcm16) + 44, src=rel, why=why))
-    with open(os.path.join(out_dir, "TAGS.TXT"), "w", encoding="ascii") as f:
-        f.write("# path\trole\troot\trms_db\tbpm\tseconds  (tools/sample_prep.py)\n")
-        for r in rows:
-            f.write(f"{r['path']}\t{r['role']}\t{r['root'] if r['root'] is not None else '-'}\t{r['rms']:.1f}\t{r['bpm'] or '-'}\t{r['sec']:.3f}\n")
+    for folder in sorted({r["folder"] for r in rows}):
+        with open(os.path.join(out_dir, folder, "TAGS.TXT"), "w", encoding="ascii") as f:
+            f.write("# name\trole\troot\trms_db\tbpm\tseconds  (tools/sample_prep.py)\n")
+            for r in rows:
+                if r["folder"] == folder:
+                    name = r["path"].split("/", 1)[1]
+                    f.write(f"{name}\t{r['role']}\t{r['root'] if r['root'] is not None else '-'}\t{r['rms']:.1f}\t{r['bpm'] or '-'}\t{r['sec']:.3f}\n")
     report = make_report(rows, skipped, total)
     with open(os.path.join(out_dir, "REPORT.TXT"), "w", encoding="utf-8") as f:
         f.write(report)
@@ -371,8 +376,8 @@ def self_test():
         check(any(w == "silent" for _, w in skipped) and any("RIFF" in w or "chunk" in w for _, w in skipped), "silent and broken skipped")
         x, rate = read_wav(os.path.join(card, "Sample", k["path"]))
         check(rate == RATE and abs(db(np.max(np.abs(x))) - PEAK_DB) < 0.1, "written at 48 kHz, peak -1 dBFS")
-        tags = open(os.path.join(card, "Sample", "TAGS.TXT")).read().splitlines()
-        check(len(tags) == 4 and all(len(l.split("\t")) == 6 for l in tags[1:]), "TAGS.TXT: header + 3 rows of 6 fields")
+        tags = [l for r in sorted({r["folder"] for r in rows}) for l in open(os.path.join(card, "Sample", r, "TAGS.TXT")).read().splitlines()[1:]]
+        check(len(tags) == 3 and all(len(l.split("\t")) == 6 and "/" not in l.split("\t")[0] for l in tags), "TAGS.TXT per folder: 3 rows of 6 fields, names only")
         taken = set()
         check(card_name("A" * 30, taken) == "A" * 23 and card_name("A" * 30, taken) == "A" * 21 + "_2", "names cut and made unique")
         rows2, _ = scan([os.path.join(tmp, "lib") + "=my machine kit"], os.path.join(tmp, "card2"), log=lambda s: None)
