@@ -70,6 +70,7 @@ constexpr int kPoleS[kChannels] = {250 - kRx0, 640 - kRx0, kStraight + (kRx1 - 7
 constexpr uint32_t kFlagCol[kChannels] = {0xe0b040, 0xd8604a, 0x8a5aaa, 0x4a8ac0};
 constexpr uint32_t kCarCol[] = {0xd8604a, 0x4a7ab0, 0xe0b040, 0x5aa08a, 0xe08a3a, 0xece0c8, 0x8a5aaa, 0x6a8a4a, 0xc84a6a};
 constexpr int kCarCols = sizeof(kCarCol) / sizeof(kCarCol[0]);
+constexpr int kChimeArcs = 2;   // dotted arcs a waving flag rings
 constexpr uint32_t kCream = 0xf2e6ca, kInk = 0x1c1816, kGlass = 0x2a3040;
 
 // The pole flag j of `flags` hangs on: spread over the four, in ring order.
@@ -131,7 +132,7 @@ void flag(gfx::Canvas& c, int p, bool wave) {
         static constexpr uint8_t kRow[] = {3, 6, 9, 8, 6};   // render.py's rippled rows, art px wide
         for (int r = 0; r < (int)sizeof kRow; ++r) c.fill(fx, fy + r * A::kPx, kRow[r] * A::kPx, A::kPx, col);
         c.fill(fx, fy, 9, 3, 0xffffff, 80);
-        for (int k = 0; k < 2; ++k) {   // the chime: two dotted arcs to the right
+        for (int k = 0; k < kChimeArcs; ++k) {   // the chime: dotted arcs to the right
             const int rr = 15 + 9 * k;
             static constexpr int8_t kArc[][2] = {{-7, -5}, {-4, -3}, {0, 0}, {4, 3}, {7, 5}};   // cos, sin of -0.7..0.7 rad, Q3 of the radius: (cos ~ 1)
             for (const auto& q : kArc) c.fill(A::snap(x + 30 + rr - (q[0] < 0 ? -q[0] : q[0]) / 3), A::snap(fy + 6 + rr * q[1] / 8), 3, 3, kCream, 220 - 70 * k);
