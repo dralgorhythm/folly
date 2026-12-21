@@ -71,7 +71,7 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
             return true;
         case MidiShared: {
             const int ch = pj.sounds[midiLane()].midiCh, n = ch ? lanesOnChannel(pj, ch) : 0;
-            c.label.add("ON CHANNEL");
+            c.label.add("SHARING");
             if (!ch) c.value.add(GLYPH_ENDASH);
             else if (n == 1) c.value.add("ALONE");
             else c.value.num(n).add(" LANES");

@@ -1875,10 +1875,42 @@ static void drawRoll(Canvas& cv, const Phrase& ph, int x, int y, int w, int h, u
     if (playing >= 0 && playing < n) cv.fill(x + playing * cw, y - 4, cw, 3, kInk);
 }
 
+// SOURCE on a step lane (EUCLID or STEPS): the lane's bar as a ring, step 1 at the top and clockwise, each hit a dot in the lane's colour
+// (what the sequencer plays: a Euclid rhythm with its tapped steps flipped, doubled under FILL), rests dim, every beat's rest a little
+// brighter, the step playing now ringed. The source's name sits in the middle; HITS, ROTATE and LENGTH turn the ring.
+static void drawStepRing(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
+    const Ground& g = ui.pattern();
+    const int li = ui.sel();
+    const LaneHead& ln = g.lanes[li];
+    const int n = ln.len;
+    constexpr int kCx = kWidth / 2, kCy = kMainTop + kMainH / 2, kR = 140;
+    cv.text(F::kDisplay700_22, kCx, kCy - 14, SourceMode::sourceName(SourceMode::sourcePlace(ln)), acc, Align::Center, kLs04);
+    if (n <= 0) return;
+    const bool smp = samplerOf(ui.project(), li);
+    const int playing = f.tp.playing && f.tp.shownStep >= 0 ? f.tp.shownStep % n : -1;
+    int hits = 0;
+    const int step = (int)(2 * 3.14159265f * kR / n);                       // px between neighbours on the ring
+    const int dot = step * 7 / 10 < 22 ? (step * 7 / 10 > 6 ? step * 7 / 10 : 6) : 22;
+    for (int i = 0; i < n; ++i) {
+        const float a = 2 * 3.14159265f * i / n;
+        const int x = kCx + (int)lroundf(kR * sinf(a)), y = kCy - (int)lroundf(kR * cosf(a));
+        const bool on = stepView(g, li, i, f.tp.fill, smp).on;
+        hits += on;
+        const int d = on ? dot : dot / 2 > 4 ? dot / 2 : 4;
+        const uint32_t c = on ? kPartHex[li] : i % cap::kStepsPerBeat == 0 ? kOffText : kTabLine;
+        cv.fill(x - d / 2, y - d / 2, d, d, c, 255, d / 2);
+        if (i == playing) cv.stroke(x - dot / 2 - 5, y - dot / 2 - 5, dot + 10, dot + 10, 2, kInk, false, 255, dot / 2 + 5);
+    }
+    Str<16> line;
+    line.num(hits).add(" IN ").num(n);
+    cv.text(F::kMono400_16, kCx, kCy + 14, line.c_str(), kDim, Align::Center);
+}
+
 static void drawSource(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Project& pj = ui.project();
     const LaneHead& ln = ui.pattern().lanes[ui.sel()];
     const int place = SourceMode::sourcePlace(ln);
+    if (ln.source == SRC_EUCLID || ln.source == SRC_STEPS) { drawStepRing(cv, ui, f, acc); return; }
     if (ln.source != SRC_PHRASE) {
         cv.text(F::kDisplay700_22, kWidth / 2, kMainTop + kMainH / 2 - 12, SourceMode::sourceName(place), acc, Align::Center, kLs04);
         return;

@@ -113,6 +113,7 @@ target_compile_options(render_screens PRIVATE -Wall -Wextra -Wno-unused-paramete
 add_executable(render_screens_lean $<TARGET_PROPERTY:render_screens,SOURCES>)
 target_include_directories(render_screens_lean PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(render_screens_lean)
+target_compile_definitions(render_screens PRIVATE DBOY_ALL_PHRASES=1)   # the same phrase set as screens_golden_test, so its pictures match the goldens
 target_compile_definitions(render_screens_lean PRIVATE DBOY_COST_LEAN=1)
 target_compile_options(render_screens_lean PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
