@@ -123,23 +123,40 @@ const engines::EngineDesc* EngineLanes::compileSpare(int lane, const int16_t* va
     return d;
 }
 
-int32_t EngineLanes::start(int lane, const core::NoteEvent& ev, const int16_t* locked, bool spare) {
-    Lane& L = lanes_[lane];
-    if (!L.d) return kNoVoice;
-    // the slot: a kOneObject engine re-strikes the one it has; at the lane's VOICES the first in StealRank's order (audio/VoicePool.h: the
-    // quietest falling voice, else the oldest held one) is taken in place
-    int pick = -1, n = 0;
+// The slot the lane gives up first, by StealRank (audio/VoicePool.h: the quietest falling voice, else the oldest held one), or -1 with nothing
+// sounding; n: how many sound.
+int EngineLanes::firstToLose(const Lane& L, int& n) const {
+    int pick = -1;
+    n = 0;
     StealRank best{};
     const bool falls = (L.d->flags & engines::kDecaysHeld) != 0;
     for (int j = 0; j < cap::kVoices; ++j) {
         const Slot& s = L.slots[j];
         if (!s.v) continue;
         ++n;
-        if (L.d->flags & engines::kOneObject) { pick = j; break; }   // (one voice: nothing to rank)
+        if (L.d->flags & engines::kOneObject) return j;   // (one voice: nothing to rank)
         const bool ranked = !s.held || falls;
         const StealRank k = StealRank::of(s.held, falls, ranked && L.d->level ? L.d->level(s.v) : 1.0f, s.order);
         if (pick < 0 || k.before(best)) { pick = j; best = k; }
     }
+    return pick;
+}
+
+bool EngineLanes::trimOne() {
+    for (Lane& L : lanes_) {
+        if (!L.d) continue;
+        int n = 0;
+        const int pick = firstToLose(L, n);
+        if (n > L.cap) return pool_->end(L.slots[pick].v);
+    }
+    return false;
+}
+
+int32_t EngineLanes::start(int lane, const core::NoteEvent& ev, const int16_t* locked, bool spare) {
+    Lane& L = lanes_[lane];
+    if (!L.d) return kNoVoice;
+    // the slot: a kOneObject engine re-strikes the one it has; at the lane's VOICES the first to lose is taken in place
+    int n = 0, pick = firstToLose(L, n);
     const bool restrike = pick >= 0 && ((L.d->flags & engines::kOneObject) || n >= L.cap);
     if (!restrike) {
         pick = -1;

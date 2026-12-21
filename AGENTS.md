@@ -46,9 +46,8 @@ Inherited is not chosen.
 ## Non-negotiables (what "done" means)
 
 1. **`tools/check_all.sh` passes.** `--quick` = host tests + preset data (~1 min); the full run
-   adds the DSP fork, WASM/headless Chrome and the ARM build, and fails on a skipped step
-   (`--allow-skip` accepts a partial run). CI runs the tiers in `verify-and-ship`; only the DSP fork
-   check (private `ref/upstream`) stays local.
+   adds WASM/headless Chrome and the ARM build, and fails on a skipped step (`--allow-skip` accepts
+   a partial run). CI runs the tiers in `verify-and-ship`.
 2. **Golden screen gate stays green.** Any `Ui` change is pinned by
    `tests/app/golden/*.pgm`. A change that *means* to change pixels says so and
    regenerates them (`DBOY_UPDATE_GOLDEN=1`); otherwise references never move.

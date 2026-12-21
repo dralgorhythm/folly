@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The package a user puts on their own card: a release build (no debug mailbox), every preset and wavetable, the instructions and the licences. Not the samples:
-# every Drumboy's card has them, and the install leaves them where they are.
+# The package a user puts on their own card: a release build (no debug mailbox), every preset, the wavetable bank pack, the kits, the phrases, our own sample
+# packs (Sample/), the instructions and the licences. Not the stock samples: every Drumboy's card has them, and the install leaves them where they are.
 #   tools/make_install_zip.sh VERSION [out.zip]     VERSION like Beta2. Needs ARM_GNU_ROOT, as the firmware build does
 set -eu
 cd "$(dirname "$0")/.."
@@ -12,7 +12,7 @@ cmake -S firmware -B "$build" -DDBOY_DEBUG_HOOK=OFF >/dev/null
 cmake --build "$build" -j8 >/dev/null
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-python3 tools/make_sd_content.py "$tmp" --all >/dev/null
+python3 tools/make_sd_content.py "$tmp" >/dev/null
 short=${version/Beta/B}   # (the file name has a limit: see make_sd_firmware.py)
 python3 tools/make_sd_firmware.py "$build/dboy_cathode.bin" "$tmp/Drumboy_Pro_Fw_Folly_$short.bin"
 # Notepad and every other text reader take CRLF

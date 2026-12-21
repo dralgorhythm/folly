@@ -18,9 +18,9 @@ says the work was modified, or when (b3); and the Nemesis name is on the splash,
 | Part | Licence | A release must |
 |---|---|---|
 | Nemesis beta 2 (Ulf Sandfrost), imported as `0920a03` on 2026-12-15 | GPL-3.0+ | stay GPL-3.0+; keep his copyright line; ship the GPL text; offer our full source (b) |
-| CATHODE DSP fork, `firmware/dsp` (came inside Nemesis, generated there from a private upstream) | GPL-3.0+, as part of Nemesis | as Nemesis. `firmware/dsp` itself is the source we ship: we already edit it directly (4 files since the import), and `ref/upstream` is not needed to build |
+| CATHODE DSP fork (came inside Nemesis, generated there from a private upstream): `firmware/dsp` keeps the amp, compressor, reverb and delay cores; the rest is the host-only reference in `tests/ref`, in no build we ship (#368) | GPL-3.0+, as part of Nemesis | as Nemesis. `firmware/dsp` itself is the source we ship: we already edit it directly (4 files since the import), and `ref/upstream` is not needed to build |
 | Randomwaves stock firmware parts (board start-up, panel init, SGTL5000 codec driver, `fx_bench/stock_fx.h`) | MIT | keep the copyright and permission text in the release notices (done: `firmware/LICENSE.stock-mit`, LICENSES.txt) |
-| Plaits + stmlib (Emilie Gillet) | MIT | same; keep the per-file headers. Never vendor `plaits/test` or `stmlib/test` (GPL upstream; see `firmware/dsp/thirdparty/plaits/PROVENANCE.md`) |
+| Plaits + stmlib (Emilie Gillet) | MIT | same; keep the per-file headers. Never vendor `plaits/test` or `stmlib/test` (GPL upstream; host-only since #368; see `tests/ref/dsp/thirdparty/plaits/PROVENANCE.md`) |
 | STM32 HAL, CubeMX output, device headers, CMSIS | BSD-3 / Apache-2.0 | keep `LICENSE.txt` files and headers; ship the Apache text (done by `make_install_zip.sh`) |
 | FatFs (ChaN) | FatFs BSD-style | keep the notice in source; binary-only redistribution needs no notice, we ship it anyway |
 | Chakra Petch, IBM Plex Mono (screen bitmaps), Jersey 10 (site) | OFL-1.1 | ship the OFL texts. "Plex" is a Reserved Font Name: our bitmaps are a converted (modified) font, so never call them Plex in UI or files. Today they are `kMono*`/`kDisplay*`: compliant |

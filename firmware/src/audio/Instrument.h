@@ -16,6 +16,7 @@
 #include "cost/Governor.h"
 #include "fx/FxSection.h"
 #include "audio/VoicePool.h"
+#include "audio/ChordCap.h"
 #include "audio/EngineLanes.h"
 #include "audio/Listens.h"
 namespace engines { struct EngineDesc; }
@@ -165,7 +166,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     int degradeLevel() const { return level_; }
     // K6 board sessions (DBOY_SEQ_CYCLES builds only): how often the governor changed level, and the blocks spent at each level
     static constexpr int kTraceLevels = 8;   // the ladder's rungs a trace keeps apart (the last also counts any deeper)
-    struct LevelTrace { uint32_t changes = 0; uint32_t blocks[kTraceLevels] = {}; };
+    struct LevelTrace { uint32_t changes = 0; int deepest = 0; uint32_t blocks[kTraceLevels] = {}; };
     const LevelTrace& levelTrace() const { return trace_; }
     void resetLevelTrace() { trace_ = LevelTrace{}; }
     float peak(int ch) const { return peak_[ch]; }   // the output's peak since the last clearPeaks (the level LEDs)
@@ -239,12 +240,12 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     int allocNote(int part, int midi, bool live, bool preview);   // a slot, or -1
     bool queue(const Ev& e);
     void startLaneNote(const Ev& e);
+    void dropSurplusStarts();
     void endLaneNote(int part, int note, int gen = -1);
     void endPreview();
     void renderLanes(int from, int to);
-    int heldNotes(int part) const;
-    void applyVoicePatch(int part, int v, float vel01);
-    void countStart(uint32_t onCycles, uint32_t patchCycles, bool built);   // a note start's cycles into sec_ (board sessions)   // brings voice v to the patch its note plays with
+    void trimNotes(int part, int most);
+    void countStart(uint32_t onCycles, uint32_t patchCycles, bool built);   // a note start's cycles into sec_ (board sessions)
     bool push(const Req& r);
 
     app::Project* pj_ = nullptr;
@@ -307,7 +308,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     static constexpr core::UnitId kTypeUnset = 0xFFFF;
     Note notes_[app::kSounds][kNotes];
     uint32_t noteOrder_ = 0;
-    Ev ev_[64];
+    Ev ev_[kChordNotes];
     int nev_ = 0;
 
     // The effects: with none in use the parts are summed straight into the output as before (bit for bit); otherwise each part has its

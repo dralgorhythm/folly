@@ -47,6 +47,9 @@ class EngineLanes {
     // A note on `lane`. `locked`: the values with this note's locks laid over (nullptr: the base patch); `spare`: the note plays the patch
     // compileSpare made (the caller has checked it is this note's), copied, not compiled. Returns a handle for release(), or kNoVoice when the
     // lane is silent or no voice could be had.
+    // Under load: ends one voice, through the pool's steal fade, of the first lane that sounds more than its VOICES (a tail its last cap left
+    // ringing). One a call, because a fade renders 64 frames at once. False when no lane is over.
+    bool trimOne();
     int32_t start(int lane, const core::NoteEvent& ev, const int16_t* locked = nullptr, bool spare = false);
     // The main loop (P11 #235): the lane's spare patch, compiled from `values` a step ahead, so a locked note copies it in the interrupt
     // instead of compiling it there. Only the spare is written; the caller makes sure the interrupt is not using it meanwhile and that the
@@ -64,8 +67,10 @@ class EngineLanes {
     // The lane's output gain. A lane bound with no COLOUR values plays through this plain gain. With COLOUR and faderOutside(true) (the
     // instrument: the sound's LEVEL is its fader after the amp, so the amp is driven as hard whatever the level), COLOUR runs at 0 dB and
     // this gain scales its pan; without, COLOUR's own LEVEL and pan apply and this gain is not used.
-    void setGain(int lane, float g) {
+    // `after`: what the caller multiplies the lane by later (the effects section applies LEVEL there), so how loud a voice is heard counts it.
+    void setGain(int lane, float g, float after = 1.0f) {
         Lane& L = lanes_[lane];
+        L.after = after;
         L.gain = g;
         if (!L.colourValues) L.cp.gainL = L.cp.gainR = g;
         else if (faderOutside_) { L.cp.gainL = L.panL * g; L.cp.gainR = L.panR * g; }
@@ -112,6 +117,7 @@ class EngineLanes {
         uint32_t gen = 0;
         uint32_t clock = 0;                       // the lane's sample clock (ModIn::t)
         float gain = 1.0f;                        // setGain
+        float after = 1.0f;                       // setGain: applied past the lane, only counted here (voiceLevel)
         float panL = 1.0f, panR = 1.0f;           // COLOUR's gains at 0 dB (faderOutside: setGain scales them)
         bool compiled = false;
         int cap = 1;
@@ -132,13 +138,14 @@ class EngineLanes {
         float voiceLevel(const void* voice) const override;   // C3 level() times the lane's output gain (W13 B: -40 dB is after it)
         bool voiceFalls(const void*) const override { return d && (d->flags & engines::kDecaysHeld); }
         float voiceCost(const void*) const override { return d ? d->cost(base.b) : 0.0f; }
-        float outGain() const { return cp.gainL > cp.gainR ? cp.gainL : cp.gainR; }
+        float outGain() const { return (cp.gainL > cp.gainR ? cp.gainL : cp.gainR) * after; }
     };
 
     const void* patchOf(const Lane& L, const Slot& s) const { return s.patch < 0 ? L.base.b : locked_[s.patch].p.b; }
     void compile(Lane& L);
     void drop(int lane, int slot, bool giveBack);
     int freeLocked() const;
+    int firstToLose(const Lane& L, int& n) const;
     void renderVoices(Lane& L, float* l, float* r, int n);
 
     float sr_ = 44100.0f;

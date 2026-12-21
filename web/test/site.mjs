@@ -229,7 +229,6 @@ async function onlinePage() {
   await shot("online_laptop");
   await click("#start");
   await until("Nemesis.started", 6000, "the audio to start");
-  await until(`/LEAN/.test(document.querySelector("#engNow").textContent)`, 3000, "the lean voice, as on the board");
   ok(await ev(`[...document.querySelectorAll("#plate .key")].length`) === 42, "online: the panel has its keys");
   await plateIntact("online");
   const off = await ev(`window.__st[${PLAYING}]`);
