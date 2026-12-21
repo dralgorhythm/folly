@@ -27,6 +27,7 @@
 #include "app/Model.h"
 #include "app/Params.h"
 #include "core/Capacity.h"
+#include "core/Cold.h"
 #include "core/Landing.h"
 
 namespace app {
@@ -47,12 +48,14 @@ struct TempLog {
     volatile uint16_t cancelled = 0xffff;   // the release the UI took back by pressing again before it landed: skipped when it comes
     volatile uint8_t worlds = 0;       // a bit per world slot of the playing Ground TEMP moved (UI): the sequencer shadows it
     volatile uint8_t n = 0;            // edits in use
+    volatile uint8_t gliding = 0;      // a landed GLIDE is still on its way (interrupt)
     TempEdit e[cap::kTempEdits];
     uint8_t worldHome[cap::kWorldSlots][cap::kWorldKnobs + 1];   // a shadowed slot's home knobs, then MISCHIEF (written before its bit)
 };
 static_assert(cap::kWorldSlots <= 8, "TempLog::worlds is a bit per slot");
 static_assert(cap::kTempEdits <= 255, "TempLog::n is a byte");
 inline bool tempPending(const TempLog& t) { return t.posted != t.landed; }
+inline bool tempAway(const TempLog& t) { return t.n && (t.held || tempPending(t)); }   // values are not at home
 
 constexpr core::LandGrid tempGrid(uint8_t land) {
     return land == TEMP_LAND_BAR ? core::LandGrid::Bar : land == TEMP_LAND_BEAT ? core::LandGrid::Beat : core::LandGrid::Step;
@@ -68,6 +71,13 @@ inline int tempGet(const Project& pj, const TempEdit& e) {
     const uint8_t* at = reinterpret_cast<const uint8_t*>(&pj) + e.off;
     if (e.wide == 2) { int16_t x; memcpy(&x, at, 2); return x; }
     return *at;
+}
+
+// What is away goes home in `pj`: all of it, or once a GLIDE has landed what still glides. The log stays as it is.
+DBOY_COLD inline void tempHome(Project& pj, const TempLog& t) {
+    const bool all = tempAway(t);
+    if (!all && !t.gliding) return;
+    for (int i = 0; i < t.n; ++i) if (all || t.e[i].glide) tempPut(pj, t.e[i], t.e[i].home);
 }
 
 // The scope and the guard, as byte ranges of the Project. `gi`: the playing Ground (its world knobs are in scope, the rest of it is guarded).
@@ -210,7 +220,7 @@ class Temp {
         out = core::Landing{core::LandKind::TempRelease, tempGrid(pj.tempLand), (uint8_t)(pj.tempRelease == TEMP_GLIDE), 0, log_.posted};
         return true;
     }
-    // Every logged value home, here and now (stopped, a refused post, a save). The log is spent.
+    // Every logged value home, here and now (stopped, a refused post). The log is spent.
     void home(Project& pj) {
         for (int i = 0; i < log_.n; ++i) tempPut(pj, log_.e[i], log_.e[i].home);
         log_.n = 0;
@@ -223,8 +233,6 @@ class Temp {
         log_.worlds = 0;   // (a shadow already running finishes at its next look: the home copy is dropped, the tweaked one plays on)
         return true;
     }
-    // A project loaded over this one: the log names values of the old one. Nothing goes home.
-    void drop() { log_.n = 0; log_.worlds = 0; log_.held = 0; }
 
    private:
     bool logged(uint32_t off) const {

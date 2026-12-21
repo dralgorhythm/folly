@@ -294,6 +294,7 @@ class BoardServices : public app::Services {
         gKeep.inPass = true;
         return ok;
     }
+    app::Project& draft() override { return *scratchProject; }
     void takePeek(app::Project& pj) override {
         beforeLoad();
         pj = *scratchProject;

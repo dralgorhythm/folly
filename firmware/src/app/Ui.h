@@ -128,7 +128,7 @@ class Ui : public Panel, public ViewSource {
     // Is the row on show the song in memory? (NEW: only while it shows the Starter that was dealt)
     bool rowLoaded(int slot) const { return loadedSlot_ == slot && (slot != kNewSlot || starter_ == loadedStarter_); }
     bool asking() const { return ask_ != Ask::None; }   // a press that would lose work waits for its second
-    bool edited() const { return saveMarked_ && projectMark(pj_) != saveMark_; }   // since it was loaded, dealt or saved (it reads the whole project: on a press, not a frame)
+    bool edited() { return saveMarked_ && projectMark(clean()) != saveMark_; }   // since it was loaded, dealt or saved (it reads the whole project: on a press, not a frame)
     bool exporting() const { return exportSess_.running(); }
     const char* exportNote() const { return exportSess_.noteText(); }   // how the last one ended, on EXPORT until the next
     const char* exportPlace() const { return exportSess_.place(); }
@@ -256,7 +256,8 @@ class Ui : public Panel, public ViewSource {
     uint32_t askAt_ = 0;
     bool confirmed(Ask what, int on, Toast question, const char* name = nullptr);
     void letAskGo();
-    void markSaved() { saveMark_ = projectMark(pj_); saveMarked_ = true; }
+    const Project& clean();             // the song without the cards on the table and what TEMP holds (app/Performers.h)
+    void markSaved() { saveMark_ = projectMark(clean()); saveMarked_ = true; }
     uint32_t saveMark_ = 0;             // projectMark as last loaded, dealt or saved
     bool saveMarked_ = false;
     // Work is kept for the next start once playing has stopped and the hands have rested (design L17): never while playing, never a held TEMP.
