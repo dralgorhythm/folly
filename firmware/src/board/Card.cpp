@@ -1,5 +1,8 @@
 #include "board/Card.h"
 
+#include "app/FactoryPhrases.h"
+#include "app/MidiPhrase.h"
+
 #include <initializer_list>
 #include <stdlib.h>
 #include <string.h>
@@ -98,7 +101,32 @@ bool Card::mounted() {
 }
 
 namespace {
+#if defined(DBOY_SEQ_CYCLES) && DBOY_SEQ_CYCLES
+constexpr bool kIoTiming = true;   // board sessions only: the host tests' SD model counts HAL_GetTick calls
+#else
+constexpr bool kIoTiming = false;
+#endif
+Card::IoStats gIo;
+uint32_t ioNow() { return kIoTiming ? HAL_GetTick() : 0; }
+void ioWav(uint32_t t0, uint32_t frames) {
+    if (!kIoTiming) return;
+    ++gIo.wavs;
+    gIo.wavFrames += frames;
+    gIo.wavMs += HAL_GetTick() - t0;
+}
+storage::CardFault readWholeCardTimed(storage::CardReport& report);
 storage::CardFault readWholeCard(storage::CardReport& report) {
+    const uint32_t t0 = ioNow();
+    const storage::CardFault f = readWholeCardTimed(report);
+    if (kIoTiming) {
+        const uint32_t ms = HAL_GetTick() - t0;
+        ++gIo.checks;
+        gIo.checkMsLast = ms;
+        if (ms > gIo.checkMsMax) gIo.checkMsMax = ms;
+    }
+    return f;
+}
+storage::CardFault readWholeCardTimed(storage::CardReport& report) {
     static uint8_t* map = nullptr;
     static uint32_t* folders = nullptr;
     if (!map) {
@@ -111,6 +139,8 @@ storage::CardFault readWholeCard(storage::CardReport& report) {
     return storage::checkCard(disk, sectors, (uint32_t)SDFatFS.volbase, gBuf, map, kClusterMapBytes, folders, report);
 }
 }  // namespace
+
+const Card::IoStats& Card::io() { return gIo; }
 
 const char* Card::checkAgain() {
     storage::CardReport report;
@@ -175,6 +205,33 @@ static int byPath(const void* a, const void* b) {
     return strcmp(static_cast<const SampleItem*>(a)->path, static_cast<const SampleItem*>(b)->path);   // folder, then name
 }
 
+// A folder's TAGS.TXT (SampleLib::applyTags), read a piece at a time: a card's folder of a few hundred files has a few kilobytes of it.
+static void readTags(SampleLib& lib, int first, const char* dirPath) {
+    if (first >= lib.count) return;
+    char path[96];
+    strncpy(path, dirPath, sizeof(path) - 1);
+    path[sizeof(path) - 1] = 0;
+    strncat(path, "/TAGS.TXT", sizeof(path) - strlen(path) - 1);
+    if (f_open(&gFile, path, FA_READ) != FR_OK) return;   // (nothing else is open while the card is indexed)
+    constexpr size_t kBuf = 1024;
+    char* buf = new char[kBuf];   // for the read only: no lasting RAM
+    size_t have = 0;
+    while (buf) {
+        UINT got = 0;
+        if (f_read(&gFile, buf + have, (UINT)(kBuf - have), &got) != FR_OK) break;
+        have += got;
+        const bool last = got == 0 || have < kBuf;
+        size_t used = 0;
+        lib.applyTags(first, lib.count, buf, have, last ? nullptr : &used);
+        if (last) break;
+        if (used == 0) used = have;   // a line longer than the buffer: passed over
+        memmove(buf, buf + used, have - used);
+        have -= used;
+    }
+    delete[] buf;
+    f_close(&gFile);
+}
+
 int Card::indexSamples(SampleLib& lib) {
     if (!mounted()) return 0;
     if (!paths_) { paths_ = new char[kPathPool]; pathsCap_ = kPathPool; }
@@ -196,6 +253,7 @@ int Card::indexSamples(SampleLib& lib) {
         char dirPath[80] = "Sample/";
         strncat(dirPath, folder, sizeof(dirPath) - strlen(dirPath) - 1);
         if (f_opendir(&sub, dirPath) != FR_OK) continue;
+        const int first = lib.count;
         while (f_readdir(&sub, &fi) == FR_OK && fi.fname[0]) {
             if (!isWav(fi) || lib.count >= kMaxSamples) continue;
             const size_t need = strlen(folder) + 1 + strlen(fi.fname) + 1;
@@ -215,6 +273,9 @@ int Card::indexSamples(SampleLib& lib) {
             it.path = path;
         }
         f_closedir(&sub);
+        const uint8_t role = SampleLib::roleOfFolder(folder);   // (a folder's TAGS.TXT says better, file by file)
+        for (int i = first; i < lib.count; ++i) lib.items[i].role = role;
+        readTags(lib, first, dirPath);
     }
     f_closedir(&top);
     // sorted by folder and name, so the numbers a project stores mean the same samples while the card is the same
@@ -457,7 +518,9 @@ Card::Load Card::ensureLoaded(SampleLib& lib, int i) {
         return Load::Ok;
     }
     uint32_t frames = 0, rate = 0;
+    const uint32_t t0 = ioNow();
     const Load r = readWav(it, cache_ + cacheUsed_, pool_.room(), frames, rate);
+    if (r == Load::Ok) ioWav(t0, frames);
     if (r == Load::Bad) it.bad = 1;
     if (r != Load::Ok) return r;
     publish(it, cache_ + cacheUsed_, frames, rate);
@@ -480,7 +543,9 @@ Card::Load Card::loadForAudition(SampleLib& lib, int i) {
     for (int k = firstCardSample_; k < lib.count; ++k)   // whatever lived in this half is gone now
         if (lib.items[k].data >= buf && lib.items[k].data < buf + auditionFrames_) { lib.items[k].data = nullptr; __atomic_signal_fence(__ATOMIC_SEQ_CST); }
     uint32_t frames = 0, rate = 0;
+    const uint32_t t0 = ioNow();
     const Load r = readWav(it, buf, auditionFrames_, frames, rate);
+    if (r == Load::Ok) ioWav(t0, frames);
     if (r == Load::Bad) it.bad = 1;
     if (r != Load::Ok) return r;
     publish(it, buf, frames, rate);
@@ -642,11 +707,11 @@ bool Card::exportOpen(const char* folder, const char* name) {
     return false;
 }
 
-const char* Card::exportProblem() const {
-    if (saveError_ == 100 || saveError_ == FR_DENIED) return "THE CARD IS FULL";   // (a new folder on a full card is refused with DENIED)
-    if (saveError_ == 102) return "TOO MANY FILES OF THAT NAME";
-    if (saveError_ == FR_NO_PATH || saveError_ == FR_EXIST) return "A FILE ON THE CARD HAS THE FOLDER'S NAME";
-    return nullptr;
+app::Toast Card::exportProblem() const {
+    if (saveError_ == 100 || saveError_ == FR_DENIED) return app::Toast::CardFull;   // (a new folder on a full card is refused with DENIED)
+    if (saveError_ == 102) return app::Toast::TooManyFiles;                           // (of that name)
+    if (saveError_ == FR_NO_PATH || saveError_ == FR_EXIST) return app::Toast::FolderNameTaken;   // (a file on the card has the folder's name)
+    return app::Toast::None;
 }
 
 int Card::ensureProjectSamples(SampleLib& lib, const Project& pj) {
@@ -963,6 +1028,139 @@ int Card::loadKits(app::KitBank& bank, app::Project& scratch, const app::SampleL
     return bank.count();
 }
 
+namespace {
+constexpr int kPhrasePathMax = 96;   // "PHRASES/<folder>/<file>": a longer path is skipped
+enum PhraseFileKind { PF_NONE, PF_MIDI, PF_NATIVE };
+PhraseFileKind phraseFile(const char* name) {
+    const char* dot = strrchr(name, '.');
+    if (!dot) return PF_NONE;
+    char e[6] = {};
+    for (int i = 0; i < 5 && dot[1 + i]; ++i) e[i] = (char)(dot[1 + i] & ~0x20);   // count-ok: an extension's few letters
+    return !strcmp(e, "MID") || !strcmp(e, "MIDI") ? PF_MIDI : !strcmp(e, "PHR") ? PF_NATIVE : PF_NONE;
+}
+int byText(const void* a, const void* b) { return strcmp(static_cast<const char*>(a), static_cast<const char*>(b)); }
+}  // namespace
+
+int Card::loadPhrases(app::PhraseBank& bank, app::Project& scratch, const app::SampleLib& lib, int key, int scale, int* skipped) {
+    int skip = 0, added = 0;
+    if (skipped) *skipped = 0;
+    if (!mounted()) return 0;
+    // the paths first, sorted: a card's phrases get the same ids at every start
+    constexpr int kMaxFiles = cap::kPhraseBank;
+    char (*paths)[kPhrasePathMax] = new char[kMaxFiles][kPhrasePathMax];   // for the read only: no lasting RAM
+    int n = 0;
+    static DIR dir, sub;
+    FILINFO fi;
+    if (paths && f_opendir(&dir, "PHRASES") == FR_OK) {
+        while (f_readdir(&dir, &fi) == FR_OK && fi.fname[0]) {
+            char at[kPhrasePathMax];
+            if (strlen(fi.fname) + sizeof("PHRASES/") >= sizeof at) { ++skip; continue; }
+            strcpy(at, "PHRASES/");
+            strcat(at, fi.fname);
+            if (!(fi.fattrib & AM_DIR)) {
+                if (!phraseFile(fi.fname)) continue;
+                if (n < kMaxFiles) strcpy(paths[n++], at); else ++skip;
+                continue;
+            }
+            if (f_opendir(&sub, at) != FR_OK) continue;
+            FILINFO fj;
+            while (f_readdir(&sub, &fj) == FR_OK && fj.fname[0]) {
+                if ((fj.fattrib & AM_DIR) || !phraseFile(fj.fname)) continue;
+                if (n == kMaxFiles || strlen(at) + 1 + strlen(fj.fname) >= (size_t)kPhrasePathMax) { ++skip; continue; }
+                strcpy(paths[n], at);
+                strcat(paths[n], "/");
+                strcat(paths[n++], fj.fname);
+            }
+            f_closedir(&sub);
+        }
+        f_closedir(&dir);
+    }
+    qsort(paths, (size_t)n, sizeof paths[0], byText);
+    uint8_t* buf = n ? new uint8_t[cap::kPhraseFileBytes] : nullptr;
+    app::Phrase* got = n ? new app::Phrase[app::kMidiPhrasesMax] : nullptr;
+    uint16_t id = app::kCardPhraseId0;
+    for (int i = 0; i < n && buf && got; ++i) {
+        const char* path = paths[i];
+        const char* name = strrchr(path, '/') + 1;
+        char folder[kPhrasePathMax] = {};
+        const char* slash = strchr(path + sizeof("PHRASES/") - 1, '/');
+        if (slash) memcpy(folder, path + sizeof("PHRASES/") - 1, (size_t)(slash - path) - (sizeof("PHRASES/") - 1));
+        int made = 0;
+        if (f_open(&gFile, path, FA_READ) != FR_OK) { ++skip; continue; }
+        if (phraseFile(name) == PF_MIDI) {
+            UINT len = 0;
+            const bool whole = f_size(&gFile) <= (FSIZE_t)cap::kPhraseFileBytes && f_read(&gFile, buf, cap::kPhraseFileBytes, &len) == FR_OK;
+            f_close(&gFile);
+            char stem[app::kPhraseName] = {};
+            for (int c = 0; c < app::kPhraseName - 1 && name[c] && name[c] != '.'; ++c) stem[c] = name[c];
+            app::MidiPhraseOpts o;
+            o.kind = (app::Role)SampleLib::roleOfFolder(folder);
+            o.key = key;
+            o.scale = scale;
+            o.id = id;
+            o.name = stem;
+            made = whole ? app::midiPhrases(buf, len, o, got) : 0;
+            if (!made) { ++skip; continue; }
+            for (int k = 0; k < made; ++k) added += bank.add(got[k]) ? 1 : (++skip, 0);
+        } else {
+            FileSource src(gFile);
+            const bool ok = app::readProject(src, scratch, scratch, &lib);
+            f_close(&gFile);
+            if (!ok) { ++skip; continue; }
+            for (app::Phrase& ph : scratch.phrases) {
+                if (!ph.id) continue;
+                ph.id = (uint16_t)(id + made++);
+                added += bank.add(ph) ? 1 : (++skip, 0);
+            }
+        }
+        id = (uint16_t)(id + made);
+    }
+    delete[] got;
+    delete[] buf;
+    delete[] paths;
+    if (skipped) *skipped = skip;
+    return added;
+}
+
+namespace {
+// One NBD1 file read whole into SDRAM and parsed into `bd`. SDRAM is a bump heap (nothing is given back), so memory is taken only for a file whose
+// first chunk says a backdrop of exactly its size, and the block of one that still fails is kept in `spare` for the next: at most one block a
+// size is ever lost
+bool readNbd(const char* path, gfx::Backdrop& bd, uint8_t*& spare, size_t& spareBytes) {
+    const bool opened = f_open(&gFile, path, FA_READ) == FR_OK;
+    bool ok = opened;
+    const size_t bytes = ok ? (size_t)f_size(&gFile) : 0;
+    UINT first = (UINT)(bytes > sizeof(gBuf) ? sizeof(gBuf) : bytes), got = 0;
+    ok = ok && bytes >= gfx::kBackdropHeader && bytes <= gfx::kBackdropFileMax && f_read(&gFile, gBuf, first, &got) == FR_OK && got == first;
+    if (ok) {
+        const int art = gBuf[4], w = gBuf[8] | gBuf[9] << 8, h = gBuf[10] | gBuf[11] << 8;
+        ok = memcmp(gBuf, "NBD1", 4) == 0 && art && w * art == gfx::kWidth && h * art == gfx::kHeight && bytes == gfx::kBackdropHeader + (size_t)w * h / 2;
+    }
+    uint8_t* block = nullptr;
+    if (ok) {
+        if (spare && spareBytes >= bytes) { block = spare; spare = nullptr; }
+        else block = new uint8_t[bytes];   // kept until the board restarts
+        memcpy(block, gBuf, first);
+    }
+    for (size_t at = first; ok && at < bytes;) {   // through the internal buffer (the SD DMA and the D-cache)
+        const UINT want = (UINT)(bytes - at > sizeof(gBuf) ? sizeof(gBuf) : bytes - at);
+        ok = f_read(&gFile, gBuf, want, &got) == FR_OK && got == want;
+        if (ok) memcpy(block + at, gBuf, got);
+        at += want;
+    }
+    if (opened) f_close(&gFile);
+    if (ok && gfx::Backdrop::parse(block, bytes, bd)) return true;
+    if (block && (!spare || bytes > spareBytes)) {   // the larger block is the one worth keeping
+        delete[] spare;   // (a no-op on the board's SDRAM)
+        spare = block;
+        spareBytes = bytes;
+    } else {
+        delete[] block;
+    }
+    return false;
+}
+}  // namespace
+
 int Card::loadBackdrops(gfx::BackdropShelf& shelf) {
     shelf = gfx::BackdropShelf{};
     if (!mounted()) return 0;
@@ -985,46 +1183,24 @@ int Card::loadBackdrops(gfx::BackdropShelf& shelf) {
         ++n;
     }
     f_closedir(&dir);
-    // SDRAM is a bump heap (nothing is given back), so memory is taken only for a file whose first chunk says a backdrop of exactly its size, and
-    // the block of one that still fails is reused for the next: at most one block a size is ever lost
     uint8_t* spare = nullptr;
     size_t spareBytes = 0;
     for (int k = 0; k < n; ++k) {
         char path[24] = "CATHODE/BD/bd00000.nbd";
         for (int i = 0, v = ids[k]; i < kIdDigits; ++i, v /= 10) path[12 + kIdDigits - i] = (char)('0' + v % 10);
-        bool ok = f_open(&gFile, path, FA_READ) == FR_OK;
-        const size_t bytes = ok ? (size_t)f_size(&gFile) : 0;
-        UINT first = (UINT)(bytes > sizeof(gBuf) ? sizeof(gBuf) : bytes), got = 0;
-        ok = ok && bytes >= gfx::kBackdropHeader && bytes <= gfx::kBackdropFileMax && f_read(&gFile, gBuf, first, &got) == FR_OK && got == first;
-        if (ok) {
-            const int art = gBuf[4], w = gBuf[8] | gBuf[9] << 8, h = gBuf[10] | gBuf[11] << 8;
-            ok = memcmp(gBuf, "NBD1", 4) == 0 && art && w * art == gfx::kWidth && h * art == gfx::kHeight && bytes == gfx::kBackdropHeader + (size_t)w * h / 2;
-        }
-        uint8_t* block = nullptr;
-        if (ok) {
-            if (spare && spareBytes >= bytes) { block = spare; spare = nullptr; }
-            else block = new uint8_t[bytes];   // kept until the board restarts
-            memcpy(block, gBuf, first);
-        }
-        for (size_t at = first; ok && at < bytes;) {   // through the internal buffer (the SD DMA and the D-cache)
-            const UINT want = (UINT)(bytes - at > sizeof(gBuf) ? sizeof(gBuf) : bytes - at);
-            ok = f_read(&gFile, gBuf, want, &got) == FR_OK && got == want;
-            if (ok) memcpy(block + at, gBuf, got);
-            at += want;
-        }
-        f_close(&gFile);
-        if (ok && gfx::Backdrop::parse(block, bytes, shelf.bd[shelf.count])) { shelf.world[shelf.count++] = ids[k]; continue; }
-        ++shelf.skipped;
-        if (block && (!spare || bytes > spareBytes)) {   // the larger block is the one worth keeping
-            delete[] spare;   // (a no-op on the board's SDRAM)
-            spare = block;
-            spareBytes = bytes;
-        } else {
-            delete[] block;
-        }
+        if (readNbd(path, shelf.bd[shelf.count], spare, spareBytes)) shelf.world[shelf.count++] = ids[k];
+        else ++shelf.skipped;
     }
     delete[] spare;
     return shelf.count;
+}
+
+bool Card::loadSplash(gfx::Backdrop& bd) {
+    uint8_t* spare = nullptr;
+    size_t spareBytes = 0;
+    const bool ok = mounted() && readNbd("CATHODE/BD/SPLASH.NBD", bd, spare, spareBytes);
+    delete[] spare;
+    return ok;
 }
 
 // ---- project slots: two files taken in turn, /CATHODE/PROJn.DBP and PROJn.BAK. A save writes over the older one, reads it back, and only then counts: the

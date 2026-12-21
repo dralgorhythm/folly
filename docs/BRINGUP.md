@@ -107,7 +107,7 @@ Check in this order; each step names what to change if it fails.
    boot with and without INDEX.PIX (a start after a change reads the 197 files, the next save writes the index, and the start after that should read only the folder listing and the index).
    Power-cycle once more and check that INDEX.PIX is not rewritten (its date stays). Scroll BROWSE and preview a preset: the first preview of a preset reads its file
    (should be a few ms; the audio must not glitch). Copy a new `.PRS` (tools/prs.py new) into the folder, restart: it appears last in its category. Put a damaged
-   file there (change one byte): the boot toast says "1 PRESET FILE IGNORED". Pull the card while BROWSE is open and press OK: PRESET FILE CANNOT BE READ.
+   file there (change one byte): the boot toast says "PRESETS IGNORED: 1". Pull the card while BROWSE is open and press OK: PRESET UNREADABLE.
    **Saving:** load a library preset, go to a sound page, change the cutoff, SHIFT + OK, edit the name, OK: the toast says SAVED, the file is in /CATHODE/PRESETS, BROWSE lists it, and
    after a restart it is still there with no rebuild (INDEX.PIX date changed at the save, not at boot). Time the save (the screen says SAVING PRESET... while the index is written, 25 small card writes for 197 presets; if it takes more than a second, write only the changed entry).
    SHIFT + OK again, SAVE AS to REPLACE, OK twice: the file is rewritten. Try a card with its write-protect on: THE CARD COULD NOT BE WRITTEN and nothing changes.

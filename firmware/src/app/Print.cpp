@@ -78,4 +78,33 @@ int applyPrint(Ground& g, int lane, const PrintPlan& p, const StepLock* oldLocks
     return want - put;
 }
 
+void planPhrasePrint(const Phrase& ph, const LaneHead& h, PrintPlan& out) {
+    out.len = h.len ? h.len : 1;
+    out.window = out.len;
+    out.hits = out.merged = out.cut = 0;
+    for (int j = 0; j < cap::kMaxSteps; ++j) {
+        freshStep(out.steps[j], h.gate);
+        out.src[j] = kNoStep;
+    }
+    if (!ph.len) return;
+    for (int i = 0; i < out.len; ++i) {
+        if (h.rate == PR_HALF && (i & 1)) continue;
+        const int k = h.rate == PR_HALF ? i / 2 : h.rate == PR_DOUBLE ? 2 * i : i;
+        const StepCore& a = ph.steps[(h.rotate + k) % ph.len];
+        StepCore s = a;
+        if (h.rate == PR_DOUBLE) {
+            const StepCore& b = ph.steps[(h.rotate + k + 1) % ph.len];
+            if (!stepOn(a)) s = b;
+            if (stepOn(a) && stepOn(b) && ratchet(a) == 1) s.energy = packEnergy(energyLo(a), energyHi(a), 2);
+            s.micro = (int8_t)(s.micro / 2);
+        } else if (h.rate == PR_HALF) {
+            s.gate = (uint8_t)clampi(s.gate * 2, lim::kGate.lo, lim::kGate.hi);
+            s.micro = (int8_t)clampi(s.micro * 2, lim::kMicro.lo, lim::kMicro.hi);
+        }
+        if (!stepOn(s)) continue;
+        out.steps[i] = s;
+        ++out.hits;
+    }
+}
+
 }  // namespace app

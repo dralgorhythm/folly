@@ -5,7 +5,7 @@
 #include <string.h>
 
 // The glyphs the screen text uses, as UTF-8 bytes. They are macros, not constants, so that they join adjacent string literals at
-// compile time ("SAVED" GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES"): many messages must be static strings (Cell::disabledMsg, say()).
+// compile time ("LOADING" GLYPH_ELLIPSIS): the toast table (app/Toasts.h) is static strings.
 #define GLYPH_DOT " \xC2\xB7 "         // " · ", the separator between the parts of a message
 #define GLYPH_MIDDOT "\xC2\xB7"        // "·" on its own
 #define GLYPH_RING "\xE2\x97\x8B"      // "○", the CLEAR key as it is printed
@@ -42,6 +42,10 @@ struct Str {
     Str& ch(char c) {
         if (n < N - 1) s[n++] = c;
         s[n] = 0;
+        return *this;
+    }
+    Str& upper(const char* t) {   // `t` in capitals, as the panel writes names (a card's "Porch Light" is PORCH LIGHT)
+        while (t && *t) ch(*t >= 'a' && *t <= 'z' ? (char)(*t++ - 32) : *t++);
         return *this;
     }
     // A signed integer in decimal.

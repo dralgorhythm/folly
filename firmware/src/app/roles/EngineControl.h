@@ -17,6 +17,10 @@ class EngineControl {
     // THROW (design 12.2): while on, lane `lane`'s send on send slot `slot` (0 A, 1 B) is full, whatever its knob; off, it glides back and the
     // echoes ring out. Any thread; the audio applies it at its next block.
     virtual void throwSend(int lane, int slot, bool on) {}
+    // MIDI DIN control (#400): send slot `slot` switched on or off (off: it hears nothing, its tail rings out), lane `lane`'s insert (its amp)
+    // likewise. The device's switches, not the project's. Any thread; the audio applies them at its next block.
+    virtual void slotOn(int slot, bool on) {}
+    virtual void insertOn(int lane, bool on) {}
 };
 
 // The audio held for the scope: `{ const AudioHold hold(engine); ...edit the sequencer must see whole... }`. The one way to hold it, so a hold

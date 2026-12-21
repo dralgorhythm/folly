@@ -133,7 +133,7 @@ static bool feelFive() {
     }
     ok(printed >= 3, "several lanes printed: " + std::to_string(printed));
     ok(frozen > 0, "printed steps play at every Energy");
-    ok(!toasts.empty() && has(toasts[0], "PRINTED") && has(toasts[0], "64 STEPS"), "the toast says so: " + (toasts.empty() ? std::string("none") : toasts[0]));
+    ok(!toasts.empty() && has(toasts[0], "LANE 1 PRINTED"), "the toast says so: " + (toasts.empty() ? std::string("none") : toasts[0]));
     // chance frozen: the demo has chance steps that dropped hits in the window, and none of those come back
     int chance = 0;
     for (int li = 0; li < kLanes; ++li)
@@ -332,7 +332,7 @@ static void edges() {
         play::Runner r(s);
         r.ui->keyDown(Key::Add);
         r.ui->keyUp(Key::Add);
-        ok(has(r.ui->toast(), "NOTHING PLAYED"), "stopped and never played: nothing to print: " + std::string(r.ui->toast() ? r.ui->toast() : ""));
+        ok(has(r.ui->toast(), "PLAYED NOTHING"), "stopped and never played: nothing to print: " + std::string(r.ui->toast() ? r.ui->toast() : ""));
         r.run(s);
         const Ground before = r.pj->grounds[r.tp.pat];
         r.ui->layerDown(0);

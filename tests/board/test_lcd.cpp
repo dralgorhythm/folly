@@ -102,7 +102,7 @@ struct Pair {
 
 static void drawScene(gfx::Canvas& cv, const std::string& name, Rig& r) {
     if (name.rfind("picker", 0) != 0 && name != "tracker_toast") r.sv.now += 1500;   // as renderScreen (ScreenStates.h)
-    if (name == "toast") r.ui->say("LANE 1 MUTED");
+    if (name == "toast") r.ui->say(app::Toast::LaneMuted, 1);
     r.ui->settle();
     gfx::drawScreen(cv, *r.ui);
 }

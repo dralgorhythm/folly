@@ -6,13 +6,14 @@
 namespace app {
 
 // MEMORY and INFO, two pages and two keys (U01, design 11.3), each one list: + and - pick the row and the knobs belong to it.
-// MEMORY (Mode::ProjectM): the factory's projects, the card's slots, then EXPORT; OK loads (EXPORT: starts it), SHIFT + OK saves, CLEAR deletes.
-// INFO (Mode::Info): PROJECT (key, scale, clock), then a MIDI row per lane. The slot on the card (Panel::slot_) is shared with the load, save
+// MEMORY (Mode::ProjectM): NEW (a song dealt from a Starter, which STARTER picks), the factory's projects, the card's slots, then EXPORT; OK
+// loads (NEW: deals it; EXPORT: starts it), SHIFT + OK saves, CLEAR deletes.
+// INFO's SETUP face (Mode::Info; HARMONY, face one, has the key and scale): PROJECT (clock, TEMP), then a MIDI row per lane. The slot on the card (Panel::slot_) is shared with the load, save
 // and delete the rest of the panel does, so Ui keeps it.
 class ProjectMode final : public ModeController {
    public:
     // this mode's own knobs (Bind::id): its vocabulary, read by nobody else. They start at B::Mode, past the shared tags (Binding.h)
-    enum Tag : int16_t { ExportSong = B::Mode, ExportKindB, CardSlot, MidiShared, ClockSrc };
+    enum Tag : int16_t { ExportSong = B::Mode, ExportKindB, CardSlot, MidiShared, ClockSrc, StarterPick };
     static constexpr int kGlobClock = 4;   // CLOCK's place on the GLOBAL page (Params.cpp)
 
     explicit ProjectMode(Panel& p) : p_(p) {}
@@ -30,6 +31,7 @@ class ProjectMode final : public ModeController {
    private:
     bool info() const;
     bool exportRow() const;
+    bool newRow() const;
     Panel& p_;
     int row_ = 0;
 };

@@ -12,8 +12,11 @@
 #include "CardLib.h"
 #include "PresetHost.h"
 #include "HostServices.h"
+#include "app/FactoryPhrases.h"
 #include "app/Model.h"
 #include "app/SampleLib.h"
+#include "app/Starters.h"
+#include "app/Cards.h"
 #include "app/Ui.h"
 #include "app/WaveLib.h"
 #include "engines/ColourParams.h"
@@ -28,13 +31,18 @@ using namespace app;
 // The world backdrops the card holds, preloaded for the host (V01's baked test files, tests/board/backdrops): the WORLD page draws over them.
 inline const gfx::BackdropShelf& testBackdrops() {
     static gfx::BackdropShelf shelf;
-    static std::vector<uint8_t> bytes[2];
+    static const struct { const char* file; core::UnitId id; } kFiles[] = {
+        {"fireflies.nbd", core::unit::Fireflies}, {"sandpile.nbd", core::unit::Sandpile}, {"ringing.nbd", core::unit::Ringing},
+        {"loom.nbd", core::unit::Loom}, {"constellation.nbd", core::unit::Constellation}, {"tombola.nbd", core::unit::Tombola},
+        {"traffic.nbd", core::unit::Traffic}};
+    constexpr int kN = sizeof kFiles / sizeof kFiles[0];
+    static_assert(kN <= cap::kBackdrops, "the test shelf holds every world's backdrop");
+    static std::vector<uint8_t> bytes[kN];
     static bool loaded = false;
     if (loaded) return shelf;
     loaded = true;
     const std::string here = __FILE__, dir = here.substr(0, here.rfind('/')) + "/../board/backdrops/";
-    static const struct { const char* file; core::UnitId id; } kFiles[] = {{"fireflies.nbd", core::unit::Fireflies}, {"sandpile.nbd", core::unit::Sandpile}};
-    for (int i = 0; i < 2; ++i)
+    for (int i = 0; i < kN; ++i)
         if (FILE* f = fopen((dir + kFiles[i].file).c_str(), "rb")) {
             uint8_t buf[4096];
             size_t n;
@@ -45,11 +53,31 @@ inline const gfx::BackdropShelf& testBackdrops() {
     return shelf;
 }
 
+// The start-up picture's scenery, as the card holds it (CATHODE/BD/SPLASH.NBD; tools/art/splash.py writes content/art/splash.nbd)
+inline const gfx::Backdrop* splashScenery() {
+    static gfx::Backdrop bd;
+    static std::vector<uint8_t> bytes;
+    static bool ok = false, loaded = false;
+    if (loaded) return ok ? &bd : nullptr;
+    loaded = true;
+    const std::string here = __FILE__, path = here.substr(0, here.rfind('/')) + "/../../content/art/splash.nbd";
+    if (FILE* f = fopen(path.c_str(), "rb")) {
+        uint8_t buf[4096];
+        size_t n;
+        while ((n = fread(buf, 1, sizeof buf, f)) > 0) bytes.insert(bytes.end(), buf, buf + n);
+        fclose(f);
+        ok = gfx::Backdrop::parse(bytes.data(), bytes.size(), bd);
+    }
+    return ok ? &bd : nullptr;
+}
+
 struct QuietSink : app::NoteSink {
     int32_t noteOn(const app::NoteStart&, int) override { return 0; }
     void noteOff(int, int32_t, int) override {}
 };
 
+struct Rig;
+inline void phraseLane(Rig& r, uint16_t id);
 struct Rig {
     Project* pj = new Project;
     Transport tp;
@@ -70,6 +98,13 @@ struct Rig {
         if (!seq) { seq = new Sequencer(*pj, tp, sink); seq->setSampleRate(48000); sv.seq = seq; }
         if (!tp.playing) key(Key::Play);
         for (int b = 0; b < blocks; ++b) { seq->process(128, sv.now); if (b % 8 == 7) { sv.now += 21; ui->tick(); } }
+    }
+    // Starter `key` (C03) dealt with its kit, played `blocks` (0: not started), its world on the page from lane `lane` (one that taps slot A)
+    void starter(const char* key, int lane, int blocks) {
+        dealStarter(*pj, cardId(key), 0, true);
+        ui->layerDown(lane); ui->layerUp(lane);
+        if (blocks > 0) play(blocks);
+        this->key(Key::Osc1);
     }
     void key(Key k) { ui->keyDown(k); ui->keyUp(k); }
     void shiftKey(Key k) { ui->keyDown(Key::Shift); key(k); ui->keyUp(Key::Shift); }
@@ -103,6 +138,15 @@ struct Rig {
     void folder(int enc, int n) { ui->keyDown(Key::Shift); for (int i = 0; i < n; ++i) ui->turn(enc, 1); }   // (SHIFT stays down)
     void pick(int enc, int n) { ui->keyUp(Key::Shift); for (int i = 0; i < n; ++i) ui->turn(enc, 1); }
 };
+// Lane 1 plays factory phrase `id` (F03's SOURCE states): kept in the project, the lane on it, as the SOURCE page's PHRASE knob leaves it
+inline void phraseLane(Rig& r, uint16_t id) {
+    for (int i = 0; i < factoryPhraseCount(); ++i) {
+        Phrase ph;
+        if (!factoryPhrase(i, ph) || ph.id != id) continue;
+        r.ui->takePhrase(0, ph);
+        r.pj->grounds[r.tp.pat].lanes[0].source = SRC_PHRASE;
+    }
+}
 
 // the demo's hand plus two more, a Where card and a Starter (which only the DECK page plays), on lane keys 1-5
 inline void handDeal(Rig& r) {
@@ -222,6 +266,19 @@ inline const ScreenStateList& screenStates() {
         {"fx-setup", [](Rig& r) { r.fxRow(FxMode::ROW_SETUP); r.ui->turn(1, 2); }},
         {"fx-mix", [](Rig& r) { r.fxRow(FxMode::ROW_MIX); r.ui->turn(1, 30); r.ui->turn(0, 25); }},
         {"project-info", [](Rig& r) { r.pj->tempLand = app::TEMP_LAND_BAR; r.key(Key::Info); r.key(Key::Right); r.ui->tick(); }},   // INFO's SETUP face, project row: KEY, SCALE, CLOCK, TEMP RELEASE and LAND
+        {"step-notes", [](Rig& r) {   // STEP on a KEY lane (H04c): lane keys wrote III and V, the cursor on III, NOTE shows the degree
+            int li = 0;
+            while (li < app::kLanes && r.pj->sounds[li].engine == core::unit::Sampler) ++li;
+            r.ui->keyDown(Key::Shift); r.ui->layerDown(li); r.ui->layerUp(li); r.ui->keyUp(Key::Shift);
+            app::Ground& g = r.pj->grounds[r.tp.pat];
+            g.lanes[li].pitch = (uint8_t)app::Follow::Key; g.lanes[li].base = 0; g.lanes[li].source = app::SRC_STEPS;
+            r.pj->key = 9; r.pj->scale = 2;
+            r.key(Key::Sub);
+            r.ui->ps.cursor = 0;
+            r.ui->layerDown(2); r.ui->layerUp(2); r.ui->layerDown(4); r.ui->layerUp(4);
+            r.ui->ps.cursor = 0;
+            r.ui->tick();
+        }},
         {"harmony", [](Rig& r) {   // INFO's face one (H04a): A minor, four chords, the third borrowed; the second sounding, the third dealt next
             r.pj->key = 9; r.pj->scale = 2;
             app::Progression& pg = r.pj->grounds[r.tp.pat].prog;
@@ -285,7 +342,9 @@ inline const ScreenStateList& screenStates() {
              r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.folder(0, 1); r.pick(0, 4);
          }},
         {"picker-file", [](Rig& r) { r.card(); r.folder(4, 2); r.pick(4, 12); r.key(Key::File); }},
-        {"toast", [](Rig& r) { r.key(Key::Mute); r.key(Key::Mute); r.ui->say("LANE 1 MUTED"); }},
+        // C07: BROWSE's ENGINE knob turned left past ALL lists KITS; the third one swapped in while stopped (on at once: its row says ON)
+        {"browse-kits", [](Rig& r) { r.key(Key::File); for (int i = 0; i < 30; ++i) r.ui->turn(0, -1); r.key(Key::Down); r.key(Key::Down); r.key(Key::Ok); }},
+        {"toast", [](Rig& r) { r.key(Key::Mute); r.key(Key::Mute); r.ui->say(Toast::LaneMuted, 1); }},
         {"step_empty", [](Rig& r) { r.stepNext(); r.lane(0).source = SRC_STEPS; r.shiftKey(Key::Right); }},
         {"slice", setupSlice},
         {"slice_edit", [](Rig& r) { setupSlice(r); r.key(Key::Ok); r.ui->turn(0, 1); r.ui->turn(1, 1); }},   // OK on the SLICE face: the slices one by one, the second one chosen and moved
@@ -304,6 +363,12 @@ inline const ScreenStateList& screenStates() {
         {"world_fireflies", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(3); r.ui->layerUp(3); r.play(4 * 375); r.key(Key::Osc1); }},
         {"world_sandpile", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(4); r.ui->layerUp(4); r.play(6 * 375); r.key(Key::Osc1); }},
         {"world_empty", [](Rig& r) { r.key(Key::Osc1); }},
+        // The five worlds after the demo's two (W03, W05-W08), each from the Starter that plays it, a few bars in, the lane on its first channel selected
+        {"world_ringing", [](Rig& r) { r.starter("S03", 2, 8 * 375); }},
+        {"world_loom", [](Rig& r) { r.starter("S05", 2, 8 * 375); }},
+        {"world_constellation", [](Rig& r) { r.starter("S06", 3, 8 * 375); }},
+        {"world_tombola", [](Rig& r) { r.starter("S07", 2, 8 * 375); }},
+        {"world_traffic", [](Rig& r) { r.starter("S08", 1, 8 * 375); }},
         // LISTEN (U05): the demo's kick (DRUM) with PITCH on the bar and DECAY on velocity (one turned down), the points getting something now;
         // and a sound with no listen points
         {"listen_drum", [](Rig& r) {
@@ -316,6 +381,10 @@ inline const ScreenStateList& screenStates() {
              r.key(Key::Amp);
          }},
         {"listen_none", [](Rig& r) { r.key(Key::Amp); }},
+        // SOURCE (F03): the default lane (EUCLID); a lane on MUSIC BOX (a lead: notes) playing, its neighbours in the scroll above and below; one on TRAP ROLL (a hat: hits as tall as loud)
+        {"source_euclid", [](Rig& r) { r.key(Key::Osc2); }},
+        {"source_phrase", [](Rig& r) { phraseLane(r, 18); r.play(20 * 8); r.key(Key::Osc2); }},
+        {"source_rhythm", [](Rig& r) { phraseLane(r, 49); r.key(Key::Osc2); }},
         // SHIFT held alone (C2): the panel map, on HOME and on STEP (their own SHIFT rows); SHIFT + a turn: no map, the knobs say FAST
         {"shift_map", [](Rig& r) { r.ui->keyDown(Key::Shift); r.sv.now += 400; r.ui->tick(); }},
         {"shift_map_step", [](Rig& r) { r.stepNext(); r.ui->keyDown(Key::Shift); r.sv.now += 400; r.ui->tick(); }},
@@ -334,6 +403,7 @@ inline const ScreenStateList& screenStates() {
         {"mark", [](Rig&) {}},
         {"mark_ready", [](Rig&) {}},
         {"mark_new_moon", [](Rig&) {}},
+        {"mark_nocard", [](Rig&) {}},
     };
     return states;
 }
@@ -347,12 +417,14 @@ inline size_t renderScreen(const std::string& name, const ScreenSetup& setup, st
     Rig r;
     setup(r);
     if (name.rfind("picker", 0) != 0 && name != "tracker_toast") r.sv.now += 1500;   // past the toasts the setup raised (the "toast" state raises its own last; the picker's are part of the picture)
-    if (name == "toast") r.ui->say("LANE 1 MUTED");
+    if (name == "toast") r.ui->say(Toast::LaneMuted, 1);
     gfx::Canvas cv(arena, sizeof(arena));
     r.ui->settle();
+    if (name.rfind("mark", 0) == 0) gfx::setSplashScenery(name == "mark_nocard" ? nullptr : splashScenery());   // before the card, or none
     if (name == "mark") gfx::drawSplash(cv, gfx::SplashState{});
     else if (name == "mark_ready") gfx::drawSplash(cv, gfx::SplashState{200, gfx::splash::kStoneCount});
     else if (name == "mark_new_moon") gfx::drawSplash(cv, gfx::SplashState{0, 3});
+    else if (name == "mark_nocard") gfx::drawSplash(cv, gfx::SplashState{72, 2});
     else gfx::drawScreen(cv, *r.ui);
     for (int y = 0; y < gfx::kHeight; y += 20) {   // strip by strip, as on the board
         const int rows = gfx::kHeight - y < 20 ? gfx::kHeight - y : 20;

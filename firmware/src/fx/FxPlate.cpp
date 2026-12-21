@@ -100,41 +100,186 @@ void FxPlate::voice() {
     stream_[n++] = base_[9] + (int)(modCentre_ - depth_);   // arm A's modulated read: both ends of its swing
     stream_[n++] = base_[9] + (int)(modCentre_ + depth_) + 1;
     nStreams_ = n;
+    cross_ = (int)(modCentre_ - depth_) - 2;   // arm A's lowest read of line 9, back from its head (two spare: the LFO may drift a hair past 1)
+    flatLeft_ = 0;   // the streams moved: scan again
 }
 
 void FxPlate::prefetch(const float* r, int wp, int n) const {
-    // the block reads wp - n + off .. wp - 1 + off for each stream: one hint per 32-byte line (8 floats) the block will touch
+    // the NEXT block's lines (assumed as long as this one), asked for now so they arrive while this block computes: each stream reads
+    // wp - 2n + off .. wp - n - 1 + off then, and each head writes there too (the SDRAM is write-allocate: a store that misses fills its line
+    // first). One hint per 32-byte line (8 floats), stepping down the line from the stream's first; a hint past the ring's end is harmless
     constexpr int kLine = 8;   // count-ok: floats in the M7's D-cache line
-    for (int k = 0; k < nStreams_; ++k)
-        for (int d = 1; d <= n + kLine - 1; d += kLine) {
-            const float* p = &r[(wp - d + stream_[k]) & mask_];
+    auto hint = [&](int off) {
+        const float* p = &r[(wp - n - 1 + off) & mask_];
+        for (int d = 0; d < n + kLine - 1; d += kLine, p -= kLine) {
 #if defined(__arm__)
             __asm__ volatile("pld [%0]" : : "r"(p));   // (gcc emits no PLD for __builtin_prefetch on an M profile)
 #else
             __builtin_prefetch(p);
 #endif
         }
+    };
+    for (int k = 0; k < nStreams_; ++k) hint(stream_[k]);
+    for (int i = 0; i < kLines; ++i) hint(head_[i]);
 }
 
-bool FxPlate::flat(int n) const {
-    if (!flatOn_) return false;
+int FxPlate::flatScan() const {
     const int w1 = wp_ - 1;
-    // the block touches (w1 - s + off) & mask for s = 0..n-1: no wrap when its lowest index plus n - 1 stays inside the ring
-    auto fits = [&](int off, int span) { return ((w1 - (n - 1) + off) & mask_) + (n - 1) + span <= mask_; };
-    for (int k = 0; k < nStreams_ - 2; ++k) if (!fits(stream_[k], 0)) return false;
-    for (int i = 0; i < kLines; ++i) if (!fits(head_[i], 0)) return false;
+    // the block reads (w1 + off) & mask - s for s = 0..n-1 (plus up to span above, for arm A's swing): it stays inside the ring while that
+    // first index is at least n - 1 and the span fits above it. So a stream has its first index + 1 samples left, if its span fits
+    int left = mask_ + 1;
+    auto room = [&](int off, int span) { const int a = (w1 + off) & mask_; if (a + span > mask_) left = 0; else if (a + 1 < left) left = a + 1; };
+    for (int k = 0; k < nStreams_ - 2; ++k) room(stream_[k], 0);
+    for (int i = 0; i < kLines; ++i) room(head_[i], 0);
     // arm A's swing, read whole: no wrap between its ends either (two samples spare each side: the LFO's rotation may drift a hair past 1)
     const int lo = stream_[nStreams_ - 2] - 2, hi = stream_[nStreams_ - 1] + 2;
-    return fits(lo, hi - lo);
+    room(lo, hi - lo);
+    return left;
+}
+
+bool FxPlate::flat(int n) {
+    if (!flatOn_) return false;
+    if (flatLeft_ < n) flatLeft_ = flatScan();   // (near the end: a scan a block until every stream is past it)
+    return flatLeft_ >= n;
 }
 
 void FxPlate::process(const float* in, float* outL, float* outR, int n, float scale) {
-    if (shimmer_ > 0.0f) run<true, false>(in, outL, outR, n, kInGain * scale);
-    else if (flat(n)) run<false, true>(in, outL, outR, n, kInGain * scale);
-    else run<false, false>(in, outL, outR, n, kInGain * scale);
+    const bool shift = shimmer_ > 0.0f;
+    if (n <= kStageMax && n <= cross_ && flat(n)) {
+        if (shift) staged<true>(in, outL, outR, n, kInGain * scale);
+        else staged<false>(in, outL, outR, n, kInGain * scale);
+    } else if (shift) run<true>(in, outL, outR, n, kInGain * scale);
+    else run<false>(in, outL, outR, n, kInGain * scale);
+    flatLeft_ -= n;   // every stream moved n down
 }
 
-template <bool kShift, bool kFlat>
+template <bool kShift>
+void FxPlate::staged(const float* in, float* outL, float* outR, int n, float inGain) {
+    float* const r = ring_.data();
+    const int mask = mask_, w1 = wp_ - 1;
+    // each stream's address at sample 0; sample s is s below it (the write head moves down one a sample and nothing wraps: flat())
+    auto P = [&](int off) { return r + ((w1 + off) & mask); };
+#if defined(DBOY_PLATE_PREFETCH) && DBOY_PLATE_PREFETCH
+    prefetch(r, wp_, n);
+#endif
+    float xs[kStageMax];
+    {   // the input: low cut, the pre-delay
+        const float kHp = kHp_;
+        float hp = hp_;
+        float* const pw = P(head_[kLines - 1]);
+        const float* const pr = P(head_[kLines - 1] + pre_);
+        for (int s = 0; s < n; ++s) {
+            float x = inGain * in[s];
+            hp += kHp * (x - hp);
+            x -= hp;
+            pw[-s] = x;
+            xs[s] = pr[-s];
+        }
+        hp_ = hp;
+    }
+    {   // the input allpasses: lines 0-1 at kIn, 2-3 at kIn2
+        static_assert(kInputAps == 4, "the input allpasses below are written out for four");   // count-ok: Dattorro's four
+        const float kIn = kIn_, kIn2 = 0.833f * kIn_;
+        float *const h0 = P(head_[0]), *const h1 = P(head_[1]), *const h2 = P(head_[2]), *const h3 = P(head_[3]);
+        const float *const t0 = P(tail_[0]), *const t1 = P(tail_[1]), *const t2 = P(tail_[2]), *const t3 = P(tail_[3]);
+        for (int s = 0; s < n; ++s) {
+            float x = xs[s];
+            { const float t = t0[-s]; const float v = x + kIn * t; h0[-s] = v; x = t - kIn * v; }
+            { const float t = t1[-s]; const float v = x + kIn * t; h1[-s] = v; x = t - kIn * v; }
+            { const float t = t2[-s]; const float v = x + kIn2 * t; h2[-s] = v; x = t - kIn2 * v; }
+            { const float t = t3[-s]; const float v = x + kIn2 * t; h3[-s] = v; x = t - kIn2 * v; }
+            xs[s] = x;
+        }
+    }
+    const float kRt = kRt_, kLp = kLp_;
+    {   // arm A: from arm B's end (modulated), damped, two allpasses, its delay
+        const float depth = depth_, centre = modCentre_, lfoC = lfoC_, lfoS = lfoS_;
+        float lp1 = lp1_, lfoU = lfoU_, lfoV = lfoV_;
+        int step = lfoStep_;
+        // arm A's swing on line 9, from its lowest read (flat() checked the swing as one piece, not against the line's head)
+        const int rLo = stream_[nStreams_ - 2] - base_[9];
+        const float* const m = P(base_[9] + rLo) - rLo;
+        float *const h4 = P(head_[4]), *const h5 = P(head_[5]), *const h6 = P(head_[6]);
+        const float *const t4 = P(tail_[4]), *const t5 = P(tail_[5]);
+        for (int s = 0; s < n; ++s) {
+            if (++step >= 32) {
+                step = 0;
+                const float u = lfoU;
+                lfoU = lfoC * u - lfoS * lfoV;
+                lfoV = lfoS * u + lfoC * lfoV;
+            }
+            const float rp = centre + depth * lfoU;
+            const int ri = (int)rp;
+            const float rf = rp - (float)ri;
+            const float m0 = m[ri - s], m1 = m[ri + 1 - s];
+            float a = xs[s] + kRt * (m0 + rf * (m1 - m0));
+            lp1 += kLp * (a - lp1);
+            a = lp1;
+            { const float t = t4[-s]; const float v = a - kArmAp * t; h4[-s] = v; a = t + kArmAp * v; }
+            { const float t = t5[-s]; const float v = a + kArmAp * t; h5[-s] = v; a = t - kArmAp * v; }
+            h6[-s] = a;
+        }
+        lp1_ = lp1; lfoU_ = lfoU; lfoV_ = lfoV; lfoStep_ = step;
+    }
+    {   // arm B: from arm A's end; CLOUD swaps part of it for the same signal an octave up (its own window, masked: it may wrap)
+        float lp2 = lp2_;
+        const float shimmer = shimmer_;
+        const int shiftBase = shiftBase_;
+        int ph = shiftPh_;
+        const float* const t6 = P(tail_[6]);
+        float *const h7 = P(head_[7]), *const h8 = P(head_[8]), *const h9 = P(head_[9]);
+        const float *const t7 = P(tail_[7]), *const t8 = P(tail_[8]);
+        for (int s = 0; s < n; ++s) {
+            float fb = t6[-s];
+            if (kShift) {
+                const int wp = (w1 - s) & mask;
+                auto at = [&](int off) -> float& { return r[(wp + off) & mask]; };
+                at(shiftBase) = fb;
+                ph = (ph + 1) & (kShiftWindow - 1);
+                const int phB = (ph + kShiftWindow / 2) & (kShiftWindow - 1);
+                const float fa = (float)ph * (2.0f / kShiftWindow), gA = fa < 1.0f ? fa : 2.0f - fa;
+                const float up = gA * at(shiftBase + kShiftWindow - ph) + (1.0f - gA) * at(shiftBase + kShiftWindow - phB);
+                fb += shimmer * (up - fb);
+            }
+            float b = xs[s] + kRt * fb;
+            lp2 += kLp * (b - lp2);
+            b = lp2;
+            { const float t = t7[-s]; const float v = b + kArmAp * t; h7[-s] = v; b = t - kArmAp * v; }
+            { const float t = t8[-s]; const float v = b - kArmAp * t; h8[-s] = v; b = t + kArmAp * v; }
+            h9[-s] = b;
+        }
+        lp2_ = lp2; shiftPh_ = ph;
+    }
+    {   // the output taps, and ROOM's early reflections off the pre-delay
+        const float og = out_, early = early_;
+        const float *const l0 = P(tapL_[0]), *const l1 = P(tapL_[1]), *const l2 = P(tapL_[2]), *const l3 = P(tapL_[3]);
+        const float *const r0 = P(tapR_[0]), *const r1 = P(tapR_[1]), *const r2 = P(tapR_[2]), *const r3 = P(tapR_[3]);
+        if (early > 0.0f) {
+            const float* el[kEarly];
+            const float* er[kEarly];
+            for (int k = 0; k < kEarly; ++k) { el[k] = P(earlyL_[k]); er[k] = P(earlyR_[k]); }
+            for (int s = 0; s < n; ++s) {
+                float eL = 0.0f, eR = 0.0f;
+                for (int k = 0; k < kEarly; ++k) {
+                    eL += kEarlyGain[k] * el[k][-s];
+                    eR += kEarlyGain[k] * er[k][-s];
+                }
+                eL *= early;
+                eR *= early;
+                outL[s] = og * (l0[-s] + l1[-s] - l2[-s] + l3[-s]) + eL;
+                outR[s] = og * (r0[-s] + r1[-s] - r2[-s] + r3[-s]) + eR;
+            }
+        } else {
+            for (int s = 0; s < n; ++s) {
+                outL[s] = og * (l0[-s] + l1[-s] - l2[-s] + l3[-s]) + 0.0f;
+                outR[s] = og * (r0[-s] + r1[-s] - r2[-s] + r3[-s]) + 0.0f;
+            }
+        }
+    }
+    wp_ = (wp_ - n) & mask;
+}
+
+template <bool kShift>
 void FxPlate::run(const float* in, float* outL, float* outR, int n, float inGain) {
     float* const r = ring_.data();
     const int mask = mask_;
@@ -147,24 +292,19 @@ void FxPlate::run(const float* in, float* outL, float* outR, int n, float inGain
     const float shimmer = shimmer_, og = out_;
     int ph = shiftPh_;
     auto at = [&](int off) -> float& { return r[(wp + off) & mask]; };
-    // every offset the loop reads or writes, as A() takes it: masked, the offset itself; flat, the block's index for sample 0
-    const int w1 = wp - 1;
-    auto Q = [&](int off) { return kFlat ? (w1 + off) & mask : off; };
-    int qh[kLines], qt[kLines], qtl[kTaps], qtr[kTaps], qel[kEarly], qer[kEarly];
-    for (int i = 0; i < kLines; ++i) { qh[i] = Q(head_[i]); qt[i] = Q(tail_[i]); }
-    for (int k = 0; k < kTaps; ++k) { qtl[k] = Q(tapL_[k]); qtr[k] = Q(tapR_[k]); }
-    for (int k = 0; k < kEarly; ++k) { qel[k] = Q(earlyL_[k]); qer[k] = Q(earlyR_[k]); }
-    const int qPre = Q(pre), qPreHead = Q(preHead);
-    const int rLo = nStreams_ >= 2 ? stream_[nStreams_ - 2] - arm9 : 0;   // arm A's lowest read (from voice())
-    const int q9 = kFlat ? Q(arm9 + rLo) - rLo : arm9;
-    float* rs = r;   // flat: r - s
-    auto A = [&](int q) -> float& { return kFlat ? rs[q] : r[(wp + q) & mask]; };
+    const int* const qh = head_;
+    const int* const qt = tail_;
+    const int* const qtl = tapL_;
+    const int* const qtr = tapR_;
+    const int* const qel = earlyL_;
+    const int* const qer = earlyR_;
+    const int qPre = pre, qPreHead = preHead, q9 = arm9;
+    auto A = at;
 #if defined(DBOY_PLATE_PREFETCH) && DBOY_PLATE_PREFETCH
     prefetch(r, wp, n);
 #endif
     for (int s = 0; s < n; ++s) {
         wp = (wp - 1) & mask;
-        rs = r - s;
         if (++step >= 32) {
             step = 0;
             const float u = lfoU;
@@ -236,6 +376,7 @@ bool FxPlate::clearSome(int samples) {
     if (end < total) return false;
     clearPos_ = 0;
     wp_ = 0;
+    flatLeft_ = 0;
     lp1_ = lp2_ = hp_ = 0.0f;
     lfoU_ = 1.0f;
     lfoV_ = 0.0f;

@@ -64,8 +64,8 @@ class HostServices : public app::Services {
         return seed;
     }
     void auditionSample(int s) override { auditions.push_back(s); }
-    const char* auditionWhy = nullptr;   // what the card would say about the sample auditioned
-    const char* auditionProblem() override { return auditionWhy; }
+    app::Toast auditionWhy = app::Toast::None;   // what the card would say about the sample auditioned
+    app::Toast auditionProblem() override { return auditionWhy; }
     void auditionSlice(int s, int k) override { sliceAuditions.push_back(k); }
     // a recorder that does what the test says
     bool recOn = false, recListening = false, recRoom = true;
@@ -153,6 +153,9 @@ class HostServices : public app::Services {
         thrown[slot] = on ? (thrown[slot] | (1u << lane)) : (thrown[slot] & ~(1u << lane));
     }
     uint32_t thrown[2] = {};   // count-ok: slots A and B
+    uint32_t slotOff = 0, insertOff = 0;   // MIDI's switches (#400): a bit per send slot, per lane, that is off
+    void slotOn(int slot, bool on) override { slotOff = on ? slotOff & ~(1u << slot) : slotOff | (1u << slot); }
+    void insertOn(int lane, bool on) override { insertOff = on ? insertOff & ~(1u << lane) : insertOff | (1u << lane); }
     void stopAllSound() override { ++stops; }
     int held = 0, holds = 0;   // holdAudio: open now, and how many times
     void holdAudio(bool h) override { held += h ? 1 : -1; holds += h; }

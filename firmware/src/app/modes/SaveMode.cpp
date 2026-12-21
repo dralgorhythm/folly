@@ -26,7 +26,7 @@ bool SaveMode::describe(const Bind& bd, int, Cell& c) const {
             c.label.add("SAVE AS");
             c.value.add(replaces() ? "REPLACE" : "NEW");
             c.dis = !canReplace();
-            if (c.dis) c.disabledMsg = "NOTHING TO REPLACE" GLYPH_DOT "THIS SOUND WAS NOT LOADED FROM THE CARD";
+            if (c.dis) c.why = Toast::NothingToReplace;
             return true;
         case SvTarget: {
             c.label.add("PRESET ID");
@@ -72,7 +72,7 @@ bool SaveMode::key(Key k) {
         case Key::Up: stepChar(1); return true;
         case Key::Down: stepChar(-1); return true;
         case Key::Ok: commit(); return true;
-        case Key::Lane: p_.say("PRESET NOT SAVED"); p_.goBack(); return true;   // (back to the sound: SAVE is no page of the panel map, and its cut is due)
+        case Key::Lane: p_.say(Toast::PresetNotSaved); p_.goBack(); return true;   // (back to the sound: SAVE is no page of the panel map, and its cut is due)
         case Key::Play: case Key::Stop: return false;
         default: return true;
     }
@@ -91,8 +91,8 @@ void SaveMode::initName() {
 
 void SaveMode::open() {
     int n = 0;
-    if (p_.isSamplerPart(p_.curSound()) || !presetDefs(p_.sound().engine, n)) { p_.say("SAVING A PRESET IS FOR SYNTH AND ENGINE LANES"); return; }
-    if (p_.ps.lockOn) { p_.say("CLOSE THE STEP LOCK FIRST" GLYPH_DOT "A PRESET IS THE LANE'S OWN SOUND"); return; }
+    if (p_.isSamplerPart(p_.curSound()) || !presetDefs(p_.sound().engine, n)) { p_.say(Toast::NoPresetsHere); return; }
+    if (p_.ps.lockOn) { p_.say(Toast::CloseLockFirst); return; }
     p_.previewPending_ = -1;   // a browse preview that was about to play does not
     const int src = p_.sound().preset;
     src_ = presetIdOk(src) && presetExists(src) ? src : -1;   // (a built-in preset cannot be replaced)
@@ -108,7 +108,7 @@ void SaveMode::open() {
     openedAt_ = p_.clock().nowMs();
     touched_ = false;
     p_.setMode(Mode::Save);
-    p_.say("SAVE PRESET" GLYPH_DOT "OK SAVES" GLYPH_DOT "L CANCELS");
+    p_.say(Toast::SavePreset);
 }
 
 void SaveMode::stepChar(int d) {
@@ -155,17 +155,15 @@ void SaveMode::commit() {
     if (!touched_ && (int32_t)(p_.clock().nowMs() - openedAt_) < 400) return;   // the same press that opened the editor, or a bounce, does not save
     int len = kPresetNameMax;
     while (len > 0 && name_[len - 1] == ' ') --len;
-    if (len == 0 || name_[0] == ' ') { p_.say("A NAME MUST START WITH A CHARACTER"); return; }
-    if (over_ && !canReplace()) { p_.say("THE PRESET TO REPLACE IS GONE"); over_ = false; armUntil_ = 0; p_.dirty(); return; }
+    if (len == 0 || name_[0] == ' ') { p_.say(Toast::NameNeedsALetter); return; }
+    if (over_ && !canReplace()) { p_.say(Toast::PresetGone); over_ = false; armUntil_ = 0; p_.dirty(); return; }
     const bool replace = replaces();
     if (replace) {   // replacing asks twice: OK again within four seconds
         const bool armed = armUntil_ != 0 && (int32_t)(p_.clock().nowMs() - armUntil_) < 0;
         if (!armed) {
             armUntil_ = p_.clock().nowMs() + 4000;
             if (armUntil_ == 0) armUntil_ = 1;
-            Text t;
-            t.add("REPLACE ").add(presetName(src_)).add("? PRESS OK AGAIN");
-            p_.say(t.c_str());
+            p_.say(Toast::ReplaceAgain, presetName(src_));
             p_.dirty();
             return;
         }
@@ -174,7 +172,7 @@ void SaveMode::commit() {
     record(rec);
     memcpy(rec.name, name_, (size_t)len);
     int id = -1;
-    p_.card().busy("SAVING PRESET" GLYPH_ELLIPSIS);
+    p_.card().busy(Toast::SavingPreset);
     const PresetSave r = presetSave(rec, replace ? src_ : -1, id);
     armUntil_ = 0;
     switch (r) {
@@ -182,24 +180,19 @@ void SaveMode::commit() {
             const int part = p_.curSound();
             p_.project().sounds[part].preset = (int16_t)id;
             p_.loaded_[part] = (int16_t)id;
-            Text t;
-            t.add("SAVED ").add(rec.name).add(replace ? " OVER ID " : " AS ID ").num(id);
             p_.goBack();
             if (p_.ps.mode == Mode::Browse) p_.browseReselect(id);   // BROWSE comes back on the preset just saved (a stray OK then loads what it just saved)
-            p_.say(t.c_str());
+            p_.say(Toast::PresetSaved, rec.name);
             p_.dirty();
             return;
         }
-        case PresetSave::NoCard: p_.say("NO PRESET FOLDER ON THE CARD"); break;
-        case PresetSave::Full: p_.say("THE PRESET LIST IS FULL"); break;
-        case PresetSave::WriteFailed: {
-            const char* why = p_.card().cardProblem();
-            p_.say(why ? why : "THE CARD COULD NOT BE WRITTEN");
-            break;
-        }
-        case PresetSave::Exists: p_.say("A FILE WITH THAT NAME IS ALREADY THERE"); break;
-        case PresetSave::Missing: p_.say("THE PRESET TO REPLACE IS GONE"); break;
-        case PresetSave::BadPreset: p_.say("THAT NAME OR SOUND CANNOT BE SAVED"); break;
+        case PresetSave::NoCard: p_.say(Toast::NoPresetFolder); break;
+        case PresetSave::Full: p_.say(Toast::PresetListFull); break;
+        case PresetSave::WriteFailed: p_.say(p_.cardFailure()); break;
+
+        case PresetSave::Exists: p_.say(Toast::NameTaken); break;
+        case PresetSave::Missing: p_.say(Toast::PresetGone); break;
+        case PresetSave::BadPreset: p_.say(Toast::CannotSaveThat); break;
     }
     p_.dirty();
 }

@@ -104,13 +104,13 @@ bool FxMode::describe(const Bind& bd, int i, Cell& c) const {
     c.lock = locked;
     if (lk && lkey < 0) {   // setup (the slots, MODEL, CAB) and REVERB SIZE do not lock
         c.dis = true;
-        c.disabledMsg = view == FX_REVERB && idx == 0 ? "SIZE RESTARTS THE REVERB" GLYPH_DOT "NOT ON A STEP" : "A SETUP KNOB" GLYPH_DOT "SET IT ON THE FX PAGE, NOT A STEP";
+        c.why = view == FX_REVERB && idx == 0 ? Toast::SizeNotLockable : Toast::SetupNotLockable;
     }
-    if (lk && view == FX_AMP && fxValues(pj.fx, view, fp)[0] == 0) { c.dis = true; c.disabledMsg = "THE AMP IS OFF" GLYPH_DOT "SET ITS MODEL FIRST"; }   // an amp that is off has nothing to lock
+    if (lk && view == FX_AMP && fxValues(pj.fx, view, fp)[0] == 0) { c.dis = true; c.why = Toast::AmpIsOff; }   // an amp that is off has nothing to lock
     // the delay's TIME only counts when MODE is FREE: otherwise the tempo sets it (turning it says why nothing happens)
     if (view == FX_DELAY && idx == 1 && pj.fx.delay[0] != 0) {
         c.dis = true;
-        c.disabledMsg = "TIME FOLLOWS THE TEMPO" GLYPH_DOT "SET MODE TO FREE TO USE IT";
+        c.why = Toast::TimeFollowsTempo;
         c.value.clear();
         c.value.fixed(delayMs(pj.fx.delay[0], pj.fx.delay[1], pj.bpm), 0).add(" ms");
     }
@@ -186,18 +186,18 @@ bool FxMode::key(Key k) {
         case Key::Up: case Key::Down:
             if (face_ != SLOTS) return false;
             row_ = (uint8_t)clampi(row_ + (k == Key::Up ? -1 : 1), 0, ROWS - 1);
-            p_.say(rowName(row_));
+            p_.say(Toast::Name, rowName(row_));
             p_.dirty();
             return true;
         case Key::Ok:   // the desk opens the row of the knob turned last (B4); SLOTS goes back to the desk
-            if (face_ == DESK) { row_ = lastRow_; face_ = SLOTS; p_.say(rowName(row_)); }
-            else { face_ = DESK; p_.say("DESK"); }
+            if (face_ == DESK) { row_ = lastRow_; face_ = SLOTS; p_.say(Toast::Name, rowName(row_)); }
+            else { face_ = DESK; p_.say(Toast::Desk); }
             p_.dirty();
             return true;
         case Key::Add: case Key::Copy: case Key::Paste: return true;
         case Key::Clear:
             if (p_.ps.shift || p_.ps.lockOn) return false;   // (SHIFT + CLEAR is the undo; a lock clears its own)
-            if (face_ == DESK) { p_.say("CLEAR RESETS A ROW ON SLOTS"); return true; }
+            if (face_ == DESK) { p_.say(Toast::ClearWorksOnSlots); return true; }
             reset();
             return true;
         default: return false;
@@ -206,7 +206,7 @@ bool FxMode::key(Key k) {
 
 // CLEAR on SLOTS puts the row's effect (the lane's amp, for INSERT) back to its defaults (undoable). The setup row is never reset at once.
 void FxMode::reset() {
-    if (row_ == ROW_SETUP) { p_.say("SET EACH SLOT BY ITS KNOB"); return; }
+    if (row_ == ROW_SETUP) { p_.say(Toast::NothingToClear); return; }
     Project& pj = p_.project();
     const int view = row_ == ROW_SEND_A ? slotView(pj, 0) : row_ == ROW_SEND_B ? slotView(pj, 1) : row_ == ROW_INSERT ? FX_AMP : row_ == ROW_MIX ? FX_PUNCH : FX_COMP;
     FxSettings def;
@@ -216,7 +216,7 @@ void FxMode::reset() {
     const int16_t* d = fxValues(def, view, part);
     bool same = true;
     for (int i = 0; i < n; ++i) same = same && v[i] == d[i];
-    if (same) { p_.say("ALREADY AT THE DEFAULTS"); return; }
+    if (same) { p_.say(Toast::AlreadyDefaults); return; }
     Str<40> lab;
     lab.add(fxViewName(view)).add(" RESET");
     p_.undoStack().fxSnap(lab.c_str(), view, part, v, n);   // only what the reset replaced comes back: edits made after it stay
@@ -224,11 +224,8 @@ void FxMode::reset() {
         const AudioHold hold(p_.engine());
         for (int i = 0; i < n; ++i) v[i] = d[i];
     }
-    Text t;
-    t.add(fxViewName(view));
-    if (view == FX_AMP) t.add(" LANE ").num(p_.ps.sel + 1);
-    t.add(" BACK TO DEFAULTS" GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
-    p_.say(t.c_str());
+    if (view == FX_AMP) p_.say(Toast::AmpReset, p_.ps.sel + 1);
+    else p_.say(Toast::FxReset, fxViewName(view));
 }
 
 void FxMode::entered() {
@@ -237,9 +234,9 @@ void FxMode::entered() {
 }
 
 void FxMode::announce() {
-    Text t;
-    t.add("FX: ").add(face_ == DESK ? "DESK" : rowName(row_));
-    p_.say(t.c_str());
+    if (face_ == DESK) p_.say(Toast::Desk);
+    else p_.say(Toast::Name, rowName(row_));
+
     p_.dirty();
 }
 

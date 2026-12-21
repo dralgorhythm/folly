@@ -12,7 +12,7 @@ namespace app {
 const ViewRow kViews[] = {
     {Place::Home, Key::Lane, "HOME", Mode::Play, true, true},
     {Place::World, Key::Osc1, "WORLD", Mode::World, true, true},
-    {Place::Source, Key::Osc2, "SOURCE", Mode::Play, true, false},
+    {Place::Source, Key::Osc2, "SOURCE", Mode::Source, true, true},
     {Place::Step, Key::Sub, "STEP", Mode::Step, true, true},
     {Place::Excite, Key::Flt1, "EXCITE", Mode::Sound, true, true},
     {Place::Body, Key::Flt2, "BODY", Mode::Sound, true, true},

@@ -28,6 +28,8 @@
 // stub Panel and fakes, with no full Ui (mirror tests/app/test_record_session).
 namespace app {
 
+struct CardDef;
+
 class Panel {
    public:
     Panel(Project& pj, Transport& tp, const SampleLib& lib, Services& sv)
@@ -66,7 +68,12 @@ class Panel {
    public:
     // ---- the rest of the shared panel state (not nav/edit, but read and written across the shell and more than one mode)
     int16_t loaded_[kSounds] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};   // the preset each sound last loaded in BROWSE (the list's tags)
-    int slot_ = 0;                     // the card slot the load/save/delete act on (PROJECT)
+    int slot_ = 0;                     // the card slot the load/save/delete act on (PROJECT); kNewSlot: a new song
+    int starter_ = 0;                  // the Starter MEMORY's NEW row deals next, 0..starterCount()-1 (it moves on after each deal, as a deck does)
+    // The Starters by position, for the NEW row: the deck's Starter cards in deck order (tools/starters.py bakes a row for each).
+    // Out of line (modes/ProjectMode.cpp) so the Starter table never links in beside the one dealStarter reads.
+    static int starterCount();
+    static const CardDef& starterCard(int i);
     bool autoDegrade_ = true;          // the CPU governor is on (MIXER; the engine reads it)
     int previewPending_ = -1;          // a synth preset about to audition (BROWSE), after the knob settles
     uint32_t previewAt_ = 0;
@@ -95,6 +102,11 @@ class Panel {
     int trackerRows() const;           // the longest lane on show
     bool laneHasContent(int ln) const; // a rhythm or a tapped step, on the Ground on show
     void switchEngine(int ln, bool sampler);   // lane ln's sound to CATHODE or the sampler, at its defaults (one undo; its engine locks go)
+    // Lane ln (the Ground on show) plays phrase `ph` from its next bar line: kept in the project's table (keepPhrase), LENGTH the phrase's (up to
+    // LENGTH's top), ROTATE inside it. False: the table is full of phrases lanes play (nothing changes). Holds the audio: the sequencer reads both.
+    bool takePhrase(int ln, const Phrase& ph);
+    // The phrases PHRASE scrolls through: the card store's bank (the board's: factory and card), else the factory's alone, unpacked the first time
+    const PhraseBank& phrases() const;
     void emptyLane(int ln);            // no rhythm, fresh steps, no locks on the Ground on show; its sound (SYNC too: it is the sound's, on every Ground) stays (the caller holds the audio)
     bool lockOpen() const { return ps.lockedHere(tp_.pat); }
 
@@ -110,7 +122,7 @@ class Panel {
     static int fromLock(int key, int16_t v);
     int lockPos() const;                         // the open lock's step, as a pool position (-1: none, or not on the Ground now)
     // Why a lock did not go in at pool position `pos`: the step is full, or the Ground's pool is
-    static const char* lockRefusal(const Ground& g, int pos) { return findLocks(g, pos, nullptr) >= kLocksPerStep ? "A STEP HOLDS 8 LOCKS" : "THIS PATTERN'S LOCKS ARE FULL"; }
+    static Toast lockRefusal(const Ground& g, int pos) { return findLocks(g, pos, nullptr) >= kLocksPerStep ? Toast::StepLocksFull : Toast::PatternLocksFull; }
     bool lockHas(int key) const;                 // the open lock's step holds `key`
     int engineLocks(int pos, Lock* out) const;   // a step's engine-range locks as the cost model reads them (CATHODE's key is page*8+slot, as lockKey's)
     StepEx stepEx(int ln, int i) const;          // a step's chord, inversion, voicing and strum (LS_* locks)
@@ -142,7 +154,11 @@ class Panel {
     void rememberSlices(const SliceMap& m, bool fresh);
 
     // ---- the panel's own small helpers a mode leans on
-    void say(const char* msg);              // a toast (and a redraw)
+    // A toast (and a redraw): an entry of the toast table (app/Toasts.h), its numbers `a`, `b` and its `name`
+    void say(const ToastMsg& m);
+    void say(Toast t, int a = 0, int b = 0) { say(ToastMsg{t, a, b, nullptr}); }
+    void say(Toast t, const char* name, int a = 0) { say(ToastMsg{t, a, 0, name}); }
+    Toast cardFailure() { const Toast why = card_.cardProblem(); return why != Toast::None ? why : Toast::CardWriteFailed; }   // why a card write failed
     void dirty() { ++rev_; }
     void syncLoaded() { for (int i = 0; i < kSounds; ++i) loaded_[i] = pj_.sounds[i].preset; }   // the BROWSE list's tags
 

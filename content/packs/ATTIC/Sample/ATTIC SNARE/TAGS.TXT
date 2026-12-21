@@ -1,0 +1,27 @@
+Frame Slap.wav	SNARE	-	-21.7	-	0.500
+Frame Slap Muted.wav	SNARE	-	-23.5	-	0.417
+Cajon Slap.wav	SNARE	-	-20.2	-	0.500
+Cajon Slap Soft.wav	SNARE	-	-16.5	-	0.314
+Cajon Edge.wav	SNARE	-	-19.4	-	0.500
+Cajon Edge Soft.wav	SNARE	-	-17.6	-	0.453
+Snare Snappy.wav	SNARE	-	-20.2	-	0.500
+Snare Snappy Soft.wav	SNARE	-	-19.4	-	0.186
+Snare Loose.wav	SNARE	-	-17.5	-	0.500
+Snare Dry.wav	SNARE	-	-19.9	-	0.500
+Snare Wires Off.wav	SNARE	-	-17.3	-	0.500
+Snare Tight.wav	SNARE	-	-22.7	-	0.500
+Snare Rimshot.wav	SNARE	-	-23.3	-	0.500
+Snare Taps.wav	SNARE	-	-26.4	-	0.500
+Snare Stick.wav	SNARE	-	-22.5	-	0.165
+Snare Cross Stick.wav	SNARE	-	-23.7	-	0.291
+Cross Stick Tight.wav	SNARE	-	-22.0	-	0.163
+Rope Snare High.wav	SNARE	-	-20.4	-	0.500
+Rope Snare Low.wav	SNARE	-	-20.1	-	0.500
+Rope Snare Loose.wav	SNARE	-	-19.1	-	0.500
+Rope Side Stick.wav	SNARE	-	-26.7	-	0.350
+Rope Stick.wav	SNARE	-	-20.5	-	0.202
+Hand Clap.wav	SNARE	-	-26.0	-	0.500
+Hand Clap Two.wav	SNARE	-	-25.6	-	0.500
+Solo Clap.wav	SNARE	-	-26.8	-	0.157
+Slapstick.wav	SNARE	-	-26.6	-	0.326
+Slapstick Soft.wav	SNARE	-	-27.2	-	0.153

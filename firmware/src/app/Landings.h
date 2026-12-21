@@ -63,6 +63,8 @@ inline bool applyLanding(Project& pj, Transport& tp, const core::Landing& l) {
             return true;
         case core::LandKind::TempRelease: return false;   // the sequencer's own (Sequencer::tempLand): it glides and hands worlds back
         case core::LandKind::CardLand: case core::LandKind::CardLift: return false;   // the sequencer's own (Sequencer::cardLand): roles need its hit counts
+        case core::LandKind::Chord: return false;   // the sequencer's own (Sequencer::chordLand): it replaces the chord it dealt
+        case core::LandKind::KitSwap: return false;   // the sequencer's own (Sequencer::kitLand): it reads which Grounds can play
     }
     return false;
 }

@@ -179,7 +179,7 @@ static void testFormat() {
         {"engine 13 (COLOUR)", 8, 13}, {"role ARP (a phrase KIND, no sound's role)", 10, (uint8_t)Role::Arp}, {"role 200", 10, 200},
         {"0 voices", 11, 0}, {"6 voices", 11, 6}, {"73 values", 12, 73}, {"17 COLOUR values", 13, 17},
         {"an empty name", 16, 0}, {"a name starting with a space", 16, ' '}, {"a name with a control character", 18, 7}, {"a name with a high byte", 18, 0xC3},
-        {"a 21 character name", 36, 'x'}, {"stray bytes after the name's end", 16 + 11, 'z'}, {"a byte in the last two name bytes", 38, 1}, {"an unknown effect flag", 43, 16},
+        {"a 21 character name", 36, 'x'}, {"stray bytes after the name's end", 16 + 11, 'z'}, {"a byte in the last two name bytes", 38, 1}, {"an unknown mask flag", 43, 32},
     };
     for (const Bad& x : bad) {
         std::vector<uint8_t> b = good;
@@ -802,6 +802,31 @@ static void testEngines() {
     ok(presetLoad(40) && applyPresetSound(core::unit::Cathode, params, colour, 40) && params[PG_FLT1 * kParamsPerPage + 1] == 99 &&
            params[PG_GLOB * kParamsPerPage + 4] == 2 && colour[engines::colour::DRIVE] == 444 && colour[engines::colour::LEVEL] == -55,
        "a card preset: its values (the project's clock kept) and its COLOUR (the lane's LEVEL kept)");
+    {   // a factory engine preset carries its level (PM_LEVEL, design 16.8 E4): loading takes its LEVEL, still keeps the lane's PAN
+        PresetRecord t = makeRec(720, "Trimmed");
+        t.engine = core::unit::Drum;
+        t.role = (uint8_t)Role::Kick;
+        memset(t.v, 0, sizeof(t.v));
+        memcpy(t.v, engines::drum::kPresets[0].v, sizeof(engines::drum::kPresets[0].v));
+        t.colour[engines::colour::LEVEL] = -120;
+        t.colour[engines::colour::PAN] = -700;
+        t.mask = PM_LEVEL;
+        std::vector<uint8_t> b(kPresetSize);
+        encodePresetFile(t, b.data());
+        PresetRecord back;
+        ok(parseBytes(b, &back) == PresetParse::Ok && back.mask == PM_LEVEL, "PM_LEVEL reads back from a version 2 file");
+        b[kPresetOffSends + kPresetSends] = 32; refix(b);
+        ok(parseBytes(b) == PresetParse::Field, "a mask bit past PM_LEVEL is refused");
+        st.put(t, fname(720, "Trimmed"));
+        freshLibrary();
+        presetsOpen(st);
+        colour[engines::colour::LEVEL] = -55;
+        colour[engines::colour::PAN] = 300;
+        ok(presetLoad(720) && applyPresetSound(core::unit::Drum, params, colour, 720) && colour[engines::colour::LEVEL] == -120 &&
+               colour[engines::colour::PAN] == 300,
+           "a preset with PM_LEVEL: its LEVEL replaces the lane's, the lane's PAN stays");
+        colour[engines::colour::LEVEL] = -55;
+    }
     // a DRUM sound saved and read back
     PresetRecord d = makeRec(0, "My Kick");
     d.engine = core::unit::Drum;

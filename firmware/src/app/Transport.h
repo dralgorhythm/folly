@@ -7,6 +7,7 @@
 
 #include "app/Model.h"   // kLanes
 #include "app/Cards.h"
+#include "app/Kit.h"
 #include "app/Temp.h"
 #include "core/Landing.h"
 
@@ -14,17 +15,20 @@ namespace app {
 
 // A lane key played on HOME (design L9): the main loop posts it with the audio block and sample its press was stamped in (S07), the
 // sequencer plays it in the audio interrupt at that sample of a block, so taps keep their spacing however late the main loop reads them.
+constexpr int8_t kLiveBase = -128;   // LiveHit/RecHit::notch: the lane's BASE (a HOME tap), no note of its own
 struct LiveHit {
     uint8_t lane, vel;
     uint16_t frame;
     uint32_t block;
     uint8_t rec;   // REC is held or latched: the sequencer also says where in the Ground it fell (RecHit)
+    int8_t notch = kLiveBase;   // a note key on STEP (H04c): notches over BASE (KEY: scale degrees, CHORD: chord tones)
 };
 // Where a recorded tap fell (the sequencer's answer, for the main loop to write): the step of the Ground's lane and its timing offset.
 struct RecHit {
     uint8_t lane, vel;
     int8_t micro;    // ticks from the step's start, lim::kMicro
     uint16_t place;  // steps from the Ground's start (the lane's step is place % its length)
+    int8_t notch = kLiveBase;   // the note key's notch: the step's note (kLiveBase: the step keeps its note)
 };
 // One producer, one consumer (the main loop and the audio interrupt, either way round). A full ring refuses: the tap is counted as
 // dropped, never half-posted.
@@ -94,6 +98,7 @@ struct Transport {
     volatile uint8_t energy = 1;       // and the Energy level playing now (EnergyLevel), written by the sequencer at each step line
     TempLog temp;   // TEMP's edit log (app/Temp.h): the main loop writes it while held, the sequencer lands it
     CardTable cards;   // the cards on the table (app/Cards.h): the sequencer writes it (landings, LIFE, ramps); the main loop only reads it
+    KitSwapLog kit;    // a kit swap on the bar (app/KitSwap.h): the main loop stages and posts, the sequencer lands
 };
 
 // A mute flip (or an odd number of them) on lane `lane` is posted and has not landed: the lane will change at its step line.

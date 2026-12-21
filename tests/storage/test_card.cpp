@@ -9,6 +9,7 @@
 
 #include "FatAudit.h"
 #include "SdModel.h"
+#include "Smf.h"
 #include "app/Params.h"
 #include "app/PresetFile.h"
 #include "app/Roles.h"
@@ -987,6 +988,39 @@ static void testTakes() {
     CHECK(strcmp(lib->cats[lib->items[found].cat], "REC") == 0);
     printf("  takes: a key with other capitals finds %s\n", real);
 
+    {   // C11: a folder's TAGS.TXT, read a kilobyte at a time (a line cut at the edge waits for the rest); a sample it does not name keeps the folder's role
+        baseCard();
+        CHECK(boot());
+        CHECK(f_mkdir("Sample/Keys") == FR_OK);
+        FIL f;
+        UINT n = 0;
+        auto put = [&](const char* path, const std::string& body) {
+            CHECK(f_open(&f, path, FA_CREATE_ALWAYS | FA_WRITE) == FR_OK && f_write(&f, body.data(), (UINT)body.size(), &n) == FR_OK && f_close(&f) == FR_OK);
+        };
+        put("Sample/Keys/Rhodes.wav", "RIFF");
+        put("Sample/Keys/Pad.wav", "RIFF");
+        put("Sample/Keys/Other.wav", "RIFF");
+        std::string tags = "# name\trole\troot\n";
+        while (tags.size() < 1000) tags += "Not here.wav\tLEAD\t60\t-20.0\t-\t1.000\n";
+        tags += "Rhodes.wav\tCHORD\t48\t-20.0\t-\t1.000\nPAD.WAV\tPAD\t57\n";
+        put("Sample/Keys/TAGS.TXT", tags);
+        new (lib) SampleLib;
+        const int indexed = board::card.indexSamples(*lib);
+        int tagsTxt = 0;
+        for (int i = 0; i < lib->count; ++i) tagsTxt += lib->items[i].path && strstr(lib->items[i].path, "TAGS") != nullptr;
+        CHECK(indexed >= 3 && tagsTxt == 0);   // (TAGS.TXT is no sample)
+        int rh = -1, pd = -1, ot = -1;
+        for (int i = 0; i < lib->count; ++i) {
+            if (!strcmp(lib->items[i].name, "Rhodes")) rh = i;
+            if (!strcmp(lib->items[i].name, "Pad")) pd = i;
+            if (!strcmp(lib->items[i].name, "Other")) ot = i;
+        }
+        CHECK(rh >= 0 && lib->items[rh].role == (uint8_t)app::Role::Chord && lib->items[rh].root == 48);
+        CHECK(pd >= 0 && lib->items[pd].role == (uint8_t)app::Role::Pad && lib->items[pd].root == 57);
+        CHECK(ot >= 0 && lib->items[ot].role == (uint8_t)app::Role::Chord && lib->items[ot].root == 0);
+        printf("  tags: TAGS.TXT across the read buffer's edge, the folder's role for the rest\n");
+    }
+
     // a card that is refused: the take stays in memory, and the card is not touched
     baseCard();
     uint8_t* img = sd::image();
@@ -1154,6 +1188,63 @@ static void testKits() {
     printf("  card: kits read at boot in name order (%zu bytes each), damaged, foreign and extra files skipped, nothing written\n", zed.size());
 }
 
+// Phrases (F05 #311): /PHRASES and one folder down, .MID by the folder's role (none: a drum split or a lead) and .PHR (a project file's
+// phrases), sorted by path, ids from kCardPhraseId0 in that order; a damaged file and other files skipped; nothing written.
+static void testPhrases() {
+    static app::Phrase mem[cap::kPhraseBank];
+    app::PhraseBank bank;
+    bank.init(mem, cap::kPhraseBank);
+    constexpr int kDiv = 96, kStep = kDiv / 4;
+    const std::vector<uint8_t> lead = smf::file(kDiv, {{{0, kStep, 69, 100, 0}, {(uint32_t)kStep * 4, kStep, 72, 90, 0}}});
+    std::vector<smf::Note> beat;
+    for (uint32_t s = 0; s < 16; s += 4) beat.push_back({s * kStep, kStep, 36, 110, 9});
+    beat.push_back({(uint32_t)kStep * 2, kStep, 42, 60, 9});
+    const std::vector<uint8_t> drums = smf::file(kDiv, {beat});
+    struct : ByteSink {
+        std::vector<uint8_t> b;
+        bool write(const void* d, size_t n) override { b.insert(b.end(), (const uint8_t*)d, (const uint8_t*)d + n); return true; }
+    } sink;
+    makeNewProject(*scratch);
+    app::Phrase kept;
+    memset(&kept, 0, sizeof kept);
+    kept.id = 7;
+    kept.kind = (uint8_t)app::Role::Arp;
+    kept.len = 8;
+    memcpy(kept.name, "KEPT", 5);
+    for (int i = 0; i < kept.len; ++i) { app::freshStep(kept.steps[i], 20); kept.steps[i].flags = app::kStepOn; kept.steps[i].note = (int8_t)i; }
+    CHECK(app::keepPhrase(*scratch, kept) == 0);
+    CHECK(writeProject(*scratch, sink));
+    baseCard();
+    static FATFS fs;
+    CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
+    CHECK(f_mkdir("PHRASES") == FR_OK && f_mkdir("PHRASES/BASS") == FR_OK && f_mkdir("PHRASES/DRUMS") == FR_OK);
+    putFile("PHRASES/B.MID", lead);
+    putFile("PHRASES/BAD.MID", std::vector<uint8_t>(lead.begin(), lead.begin() + 10));
+    putFile("PHRASES/BASS/LOW.mid", lead);
+    putFile("PHRASES/DRUMS/BEAT.MID", drums);
+    putFile("PHRASES/KEEP.PHR", sink.b);
+    putFile("PHRASES/NOTES.TXT", lead);
+    f_mount(nullptr, SDPath, 0);
+    std::vector<uint8_t> before(sd::image(), sd::image() + (size_t)sd::sectors() * 512);
+    CHECK(boot());
+    sd::resetCounts();
+    int skipped = -1;
+    CHECK(board::card.loadPhrases(bank, *scratch, *lib, 9, 2, &skipped) == 5);
+    CHECK(skipped == 1);
+    CHECK(bank.at(0).id == 1000 && bank.at(0).kind == (uint8_t)app::Role::Lead && !strcmp(bank.at(0).name, "B") && bank.at(0).steps[4].note == 2);
+    CHECK(bank.at(1).id == 1001 && bank.at(1).kind == (uint8_t)app::Role::Bass && !strcmp(bank.at(1).name, "LOW"));
+    CHECK(bank.at(2).id == 1002 && bank.at(2).kind == (uint8_t)app::Role::Kick && bank.at(3).kind == (uint8_t)app::Role::Hat);
+    CHECK(bank.at(4).id == 1004 && bank.at(4).kind == (uint8_t)app::Role::Arp && !strcmp(bank.at(4).name, "KEPT") && bank.at(4).steps[7].note == 7);
+    CHECK(sd::stats.sectorsWritten == 0);
+    CHECK(memcmp(before.data(), sd::image(), before.size()) == 0);
+    // no folder: nothing added
+    baseCard();
+    CHECK(boot());
+    bank.clear();
+    CHECK(board::card.loadPhrases(bank, *scratch, *lib, 0, 0, &skipped) == 0 && skipped == 0);
+    printf("  card: phrases read at boot by path (.MID by folder role or drum split, .PHR), damaged and other files skipped, nothing written\n");
+}
+
 void testCard() {
     lib = new SampleLib;
     pj = new Project;
@@ -1175,4 +1266,5 @@ void testCard() {
     testExport();
     testBackdrops();
     testKits();
+    testPhrases();
 }

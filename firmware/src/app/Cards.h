@@ -181,6 +181,19 @@ class CardTable {
         }
         return lifted;
     }
+    // A kit landed (app/KitSwap.h): the COLOUR values and the DUCK depth under the cards' offsets are the kit's now. Each offset goes on
+    // again from the new value, clamped, keeping what it really added, so its lift takes back only that. (Mute keeps its own: a kit keeps
+    // the lanes' mutes.)
+    void rebase(Project& pj) {
+        for (CardOnTable& t : t_)
+            for (int i = 0; i < t.n; ++i) {
+                CardMove& m = t.moves[i];
+                if (m.what != CardDo::Offset && m.what != CardDo::Duck) continue;
+                const int d = m.did;
+                m.did = 0;
+                add(pj, pj.grounds[t.ground], m, d);
+            }
+    }
     void clear() { *this = CardTable{}; }   // a new project: nothing on the table (its values are the project's own)
 
    private:

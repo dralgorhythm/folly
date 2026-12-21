@@ -9,6 +9,7 @@
 #include <atomic>
 
 #include "app/MidiMap.h"
+#include "midi/ControlMap.h"
 #include "audio/Sounds.h"
 
 namespace audio {
@@ -515,7 +516,7 @@ void Instrument::midiNoteOn(int ch, int note, int vel) {
         SampleHit hit;
         const SliceMap* sm = snd::smp(smp, PG_SLC, SLC_MODE) != SLICE_OFF ? findSlices(*pj_, snd::smp(smp, PG_SMP, 0)) : nullptr;
         // a sliced lane: the keys play the slices (the note the lane sits on is the first), not the sample at other pitches
-        if (!makeHit(smp, nullptr, 0, sm ? 0 : pitch, (float)vel, snd::level01(*pj_, part), *lib_, sr_, hit)) return;
+        if (!makeHit(smp, nullptr, 0, sm ? 0 : pitch, (float)vel, snd::level01(*pj_, part), *lib_, sr_, hit, pj_->key)) return;
         if (sm) {
             const int k = ((pitch % sm->count) + sm->count) % sm->count;
             if ((sm->s[k].flags & SLICE_MUTED) || !applySlice(hit, smp, *sm, k, false, pj_->bpm, r.lane)) return;
@@ -693,6 +694,10 @@ void Instrument::takeMidi() {
     midi::Event e;
     while (midiIn_->pop(e)) {
         if (rendering_) continue;
+        if (midi::ControlMap::is(e)) {   // a switcher's or controller's message (midi/ControlMap.h): the main loop acts on it
+            if (ctlOut_) ctlOut_->push(e);
+            continue;
+        }
         const int ch = e.channel + 1;
         // the synth parts the message is for: those of the lanes on its channel, or the part on screen
         auto forParts = [&](auto fn) {
@@ -850,10 +855,8 @@ int Instrument::heldNotes(int part) const {
 }
 
 int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
-    app::Lock held[app::kLocksPerStep];   // (a start that names its locks by handle: let go of them first, whatever happens to the note)
-    const app::Lock* locks = ns.locks;
-    int nLocks = ns.nLocks;
-    if (ns.ahead != NoteStart::kNoAhead) { nLocks = takeAhead(ns.ahead, held); locks = held; }
+    app::Lock locks[app::kLocksPerStep];   // (the start names its locks by handle: let go of them first, whatever happens to the note)
+    const int nLocks = reserved_.take(ns.ahead, locks);
     if (onlyLane_ >= 0 && ns.lane != onlyLane_) return -1;
     const int p = ns.part;
     if (p >= kSounds) return -1;
@@ -867,7 +870,7 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
         const snd::Pages* ln = snd::samplerPages(*pj_, ns.pattern, ns.lane);
         SampleHit hit;
         int32_t h = -1;
-        bool played = makeHit(ln, locks, nLocks, ns.pitch, ns.vel01 * 127.0f, snd::level01(*pj_, p), *lib_, sr_, hit);
+        bool played = makeHit(ln, locks, nLocks, ns.pitch, ns.vel01 * 127.0f, snd::level01(*pj_, p), *lib_, sr_, hit, pj_->key);
         if (played && ns.slice >= 0) {   // (the table may have changed since the note was queued: then nothing, not the whole sample)
             const SliceMap* sm = findSlices(*pj_, (int)(hit.smp - lib_->items));
             played = sm && applySlice(hit, ln, *sm, ns.slice, ns.sliceRev != 0, pj_->bpm, ns.lane);
@@ -926,40 +929,9 @@ static bool sameLocks(const app::Lock* a, const app::Lock* b, int n) {
     return true;
 }
 
-uint8_t Instrument::reserveAhead(int lane, const app::Lock* locks, int n) {
-    if (n <= 0 || n > app::kLocksPerStep) return NoteStart::kNoAhead;
-    int free = -1;
-    for (int i = 0; i < kReserved; ++i) {
-        Reserved& r = reserved_[i];
-        if (!r.refs) { if (free < 0) free = i; continue; }
-        if (r.lane == lane && r.n == n && r.refs < 0xFF && sameLocks(r.locks, locks, n)) { ++r.refs; return (uint8_t)i; }   // a chord's notes: one set
-    }
-    if (free < 0) return NoteStart::kNoAhead;
-    Reserved& r = reserved_[free];
-    r.refs = 1;
-    r.lane = (uint8_t)lane;
-    r.n = (uint8_t)n;
-    for (int i = 0; i < n; ++i) r.locks[i] = locks[i];
-    return (uint8_t)free;
-}
-
-void Instrument::releaseAhead(uint8_t handle) {
-    if (handle < kReserved && reserved_[handle].refs) --reserved_[handle].refs;
-}
-
-int Instrument::takeAhead(uint8_t handle, app::Lock* out) {
-    if (handle >= kReserved || !reserved_[handle].refs) return 0;   // (never reserved, or released twice: plays unlocked rather than with stale locks)
-    const Reserved& r = reserved_[handle];
-    for (int i = 0; i < r.n; ++i) out[i] = r.locks[i];
-    releaseAhead(handle);
-    return r.n;
-}
-
-int Instrument::aheadHeld() const {
-    int k = 0;
-    for (const Reserved& r : reserved_) k += r.refs ? 1 : 0;
-    return k;
-}
+uint8_t Instrument::reserveAhead(int lane, const app::Lock* locks, int n) { return reserved_.reserve(lane, locks, n); }
+void Instrument::releaseAhead(uint8_t handle) { reserved_.release(handle); }
+int Instrument::aheadHeld() const { return reserved_.held(); }
 
 bool Instrument::aheadFits(int p, const app::Lock* locks, int n) const {
 #if DBOY_LEAN
@@ -1169,6 +1141,15 @@ void Instrument::updateListens() {
 }
 #endif
 
+// MIDI's slot and insert switches onto the section (rare: kept out of render, and out of ITCM)
+__attribute__((noinline)) void Instrument::laySwitches() {
+    const uint32_t so = slotOffWant_, io = insertOffWant_;
+    for (int sl = 0; sl < cap::kSendSlots; ++sl) fx_.setSlotOn(sl, !((so >> sl) & 1u));
+    for (int p = 0; p < kSounds; ++p) fx_.setInsertOn(p, !((io >> p) & 1u));
+    slotOffOn_ = so;
+    insertOffOn_ = io;
+}
+
 void Instrument::render(float* left, float* right, int frames) {
     blockFrames_ = (uint32_t)frames;
     if (frames > kFxFrames) {   // (the board renders 32; a longer block goes in pieces so the effects see all of it)
@@ -1188,6 +1169,7 @@ void Instrument::render(float* left, float* right, int frames) {
             if ((diff >> p) & 1u) fx_.setThrow(p, sl, (want >> p) & 1u);
         throwOn_[sl] = want;
     }
+    if (slotOffWant_ != slotOffOn_ || insertOffWant_ != insertOffOn_) laySwitches();   // MIDI's switches (#400)
     if (!fxHoldReq_) {
         if (previewPart_ >= 0 || clock_ < previewFxUntil_) {
             fx_.apply(previewFx_, pj_->bpm);

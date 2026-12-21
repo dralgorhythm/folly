@@ -5,6 +5,7 @@
 #include "app/CostBridge.h"
 #include "app/Fmt.h"
 #include "app/MidiMap.h"
+#include "app/StepNote.h"
 #include "engines/ColourParams.h"
 
 // The field bindings: the knobs that turn one number of the project, a lane or a step between two limits (Binding.h). Each row says the label, where the
@@ -44,7 +45,13 @@ constexpr bool fldMatches(Fld f) {
 // ---- the rows' own words, for a value a number does not say
 static void showNote(const BindCtx& x, int v, Cell& c) {
     const bool smp = x.pj.sounds[x.lane].engine == core::unit::Sampler;
-    c.label.add(smp ? "PITCH" : "NOTE");
+    const bool follows = stepFollow(x.ln) != Follow::Free;
+    c.label.add(smp && !follows ? "PITCH" : "NOTE");
+    if (stepDegree(x.pj, x.ln, v, c.value)) {   // a KEY or CHORD lane (H04c): the degree or chord tone, and on a synth KEY lane what plays
+        const int m = smp ? -1 : stepPitch(x.pj, x.ln, v);   // (a sampler's pitch is its sample's root, tuned to the key: no note to name)
+        if (m >= 0) noteName(c.dest, m);
+        return;
+    }
     c.value.sgn(v);
     if (smp) c.value.add(" st");
     else noteName(c.dest, clampi(scaleNote(x.ln.root + v, x.pj.key, x.pj.scale), 0, 127));   // what plays: a high root and +24 run out of notes (as StepMode::TrNote)
@@ -94,16 +101,16 @@ static void showAdvance(const BindCtx&, int v, Cell& c) { c.value.add(v == ADV_W
 static void showRecStop(const BindCtx&, int v, Cell& c) { if (v == 0) c.value.add("OFF"); else c.value.fixed(kRecStops[v], 1).add(" s"); }
 
 // ---- what a cell says besides its value
-static void dimWithoutArp(const BindCtx& x, int, Cell& c) { c.dis = x.ln.arp.mode == 0; if (c.dis) c.disabledMsg = "SET AN ARP MODE FIRST"; }
-static void dimWithoutChord(const BindCtx& x, int, Cell& c) { c.dis = x.ex.chord == 0; if (c.dis) c.disabledMsg = "SET A CHORD FIRST"; }
+static void dimWithoutArp(const BindCtx& x, int, Cell& c) { c.dis = x.ln.arp.mode == 0; if (c.dis) c.why = Toast::NeedsArpMode; }
+static void dimWithoutChord(const BindCtx& x, int, Cell& c) { c.dis = x.ex.chord == 0; if (c.dis) c.why = Toast::NeedsChord; }
 static void dimStrum(const BindCtx& x, int, Cell& c) {
     c.dis = x.ex.chord == 0 || x.ln.arp.mode > 0;
-    if (c.dis) c.disabledMsg = x.ex.chord == 0 ? "SET A CHORD FIRST" : "THE ARP PLAYS THIS CHORD";
+    if (c.dis) c.why = x.ex.chord == 0 ? Toast::NeedsChord : Toast::ArpPlaysChord;
 }
-static void dimMidiNote(const BindCtx& x, int, Cell& c) { c.dis = !x.pj.sounds[x.midiLane].midiCh; if (c.dis) c.disabledMsg = "SET A MIDI CHANNEL FIRST"; }
+static void dimMidiNote(const BindCtx& x, int, Cell& c) { c.dis = !x.pj.sounds[x.midiLane].midiCh; if (c.dis) c.why = Toast::NeedsMidiChannel; }
 static void warnVoices(const BindCtx& x, int, Cell& c) { c.warn = voiceTotal(x.pj) > kVoiceBudget; }
-static void dimLineIn(const BindCtx& x, int, Cell& c) { c.dis = x.rec.source != 0; if (c.dis) c.disabledMsg = "FOR LINE IN ONLY"; }
-static void dimRate(const BindCtx& x, int, Cell& c) { c.dis = x.g.prog.advance == ADV_WORLD; if (c.dis) c.disabledMsg = "A WORLD MOVES THE CHORDS"; }
+static void dimLineIn(const BindCtx& x, int, Cell& c) { c.dis = x.rec.source != 0; if (c.dis) c.why = Toast::LineInOnly; }
+static void dimRate(const BindCtx& x, int, Cell& c) { c.dis = x.g.prog.advance == ADV_WORLD; if (c.dis) c.why = Toast::WorldMovesChords; }
 static void idleThreshold(const BindCtx& x, int, Cell& c) { c.idle = !x.rec.autoCapture && x.rec.stop == 0; }
 
 static int hiRotate(const BindCtx& x) { return x.ln.len - 1; }
@@ -202,7 +209,7 @@ void bindDescribe(const BindDesc& e, const BindCtx& x, Cell& c) {
         if (e.flags & BF_PART) { c.label.num(x.arg + 1); c.col = kPartHex[x.arg]; }   // the lane's number: a lane owns its sound
     }
     const void* p = e.ref(x);
-    if (!p) { c.value.add(GLYPH_ENDASH); c.dis = true; c.disabledMsg = "NOTHING TO TURN HERE"; return; }   // (nothing to turn)
+    if (!p) { c.value.add(GLYPH_ENDASH); c.dis = true; c.why = Toast::NothingToTurn; return; }   // (nothing to turn)
     const int v = load(e.type, p);
     if (e.show) e.show(x, v, c);
     else if (e.flags & BF_SGN) c.value.sgn(v);

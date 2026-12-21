@@ -3,10 +3,14 @@
 
 #include <stdint.h>
 
+#include "app/EventQueue.h"
+#include "app/Harmony.h"
 #include "app/HitRing.h"
+#include "app/LockShelf.h"
 #include "app/Landings.h"
 #include "app/Model.h"
 #include "app/Transport.h"
+#include "app/WorldSlots.h"
 #include "core/Probe.h"
 #include "core/Random.h"
 #include "core/TickClock.h"
@@ -32,10 +36,9 @@ struct NoteStart {
     uint8_t sliceRev;      // 1: this hit plays its slice the other way round (RND REV)
     core::Tick tick;       // when it falls in musical time, ticks since PLAY (C1): what the hit list pins. A strum's notes share their step's
     uint8_t rank;          // 0 a step's; a world hit's rank (design L4), what Energy cuts on
-    uint8_t nLocks;
-    Lock locks[kLocksPerStep];
-    // The step's locks as the sink holds them from the read (NoteSink::reserveAhead), or kNoAhead: `locks` above. The sink lets go of it at noteOn;
-    // a reserved start that never gets there (dropped, stopped, silenced) is released by the sequencer (releaseAhead).
+    // The step's sound locks as the sink holds them from the read (NoteSink::reserveAhead), or kNoAhead: none (X03c: a queued start carries no
+    // Lock[]). The sink lets go of it at noteOn; a reserved start that never gets there (dropped, stopped, silenced) is released by the sequencer
+    // (releaseAhead). On an effects lock event (Ev::fx 1) it names the sequencer's own set (Sequencer::fxShelf_).
     static constexpr uint8_t kNoAhead = 0xFF;
     uint8_t ahead = kNoAhead;
 };
@@ -56,14 +59,14 @@ class NoteSink {
     virtual void fxReleaseAll() {}
     // A step's locks, read ahead of its line (X03b): the sink keeps them, a start names them by the handle (NoteStart::ahead), so a queued start
     // carries no Lock[]. Starts on one lane with the same locks share a handle (one reserve each, one release each). kNoAhead: nothing kept
-    // (no room, or a sink that keeps none): the start carries its locks itself.
+    // (no room, or a sink that keeps none): the start plays unlocked (Sequencer::locksUnkept counts them). app/LockShelf.h keeps them.
     virtual uint8_t reserveAhead(int lane, const Lock* locks, int n) { return NoteStart::kNoAhead; }
     virtual void releaseAhead(uint8_t handle) {}
 };
 
 class Sequencer {
    public:
-    Sequencer(Project& pj, Transport& tp, NoteSink& sink) : pj_(pj), tp_(tp), sink_(sink) {}
+    Sequencer(Project& pj, Transport& tp, NoteSink& sink) : pj_(pj), tp_(tp), sink_(sink), worlds_(pj, tp, ticks_), harm_(pj, tp) {}
     void setSampleRate(double sr) { sr_ = sr; clockBpm_ = -1; }   // (a run's tick clock takes the new step length at its next step)
 
     // The block [now, now + frames). `nowMs` stamps the lane hit flashes for the LEDs.
@@ -76,7 +79,7 @@ class Sequencer {
     // X01/X02) and takes hold at the next PLAY.
     void reseed(uint32_t seed = kSeed) { seed_ = seed; }
     uint32_t runSeed() const { return runSeed_; }   // this run's (audio/EngineLanes: DRIFT draws from it too)
-    int pending() const { return count_; }
+    int pending() const { return q_.count(); }
     int landingsWaiting() const { return landings_.waiting(); }   // taken from Transport::landings, not landed yet
     // The Energy level (app/Energy.h) this step plays at: what a world hit's rank and a step's window are cut against. Set at each step line.
     int energyLevel() const { return energy_; }
@@ -86,7 +89,7 @@ class Sequencer {
     // locks turns into a build in the interrupt, as without it.
     int locksAhead(int li, Lock* out) const;
     // The probe trace (core/Probe.h): each candidate hit ends as one Hit or one Silenced with its reason. Null: no trace (the board's default).
-    void setProbe(core::ProbeSink sink, void* ctx) { probe_ = sink; probeCtx_ = ctx; }
+    void setProbe(core::ProbeSink sink, void* ctx) { probe_ = sink; probeCtx_ = ctx; harm_.setProbe(sink, ctx); worlds_.setProbe(sink, ctx); }
     // The per-lane hit ring PRINT keeps from (app/HitRing.h): every step hit as decided, its timing offset included. Null: none kept (a MIDI export's
     // sequencer, a test that does not print). Owned by the caller; restarted on every PLAY.
     void setHitRing(HitRing* ring) { ring_ = ring; }
@@ -104,7 +107,7 @@ class Sequencer {
 
     // ---- The world slots (W00, C2 host rules): world A and B as the playing Ground sets them up, and world zero (the transport).
     // Readings (L6) for LISTEN: latched every world tick, 0..65535 read as 0..1. World zero's are bar position, beat pulse and Energy.
-    uint16_t reading(int slot, int i) const { return worlds_[slot].slot.readings[i]; }
+    uint16_t reading(int slot, int i) const { return worlds_.reading(slot, i); }
     // World zero's are worked out when read (once a block by a LISTEN, L6), at the transport's tick at the start of the block: a pure function of
     // that tick and Energy, so nothing runs for it while nobody listens.
     uint16_t zeroReading(int i) const;
@@ -112,11 +115,14 @@ class Sequencer {
     // latest pass. Written in the interrupt, read by the screen: a torn read only draws one step a frame late.
     uint64_t ghostSteps(int li) const { return ghost_[li]; }
     // A world slot as the WORLD page draws it (U04): its state and the rest of a face's input, copied whole. Call under an AudioHold.
-    void worldView(int slot, worlds::SlotView& out) const { worlds::view(worlds_[slot].slot, worlds_[slot].next, out); }
+    void worldView(int slot, worlds::SlotView& out) const { worlds_.view(slot, out); }
     // World ticks a slot has run since PLAY (the diagnostics, and the test of the one-dear-thing-per-block rule)
-    uint32_t worldTicks(int slot) const { return worlds_[slot].ticks; }
+    uint32_t worldTicks(int slot) const { return worlds_.ticks(slot); }
     // Hits a slot heard after their own tick (known later than its lead: the diagnostics, and X03b's test of the step lookahead)
-    uint32_t heardLate() const { return heardLate_; }
+    uint32_t heardLate() const { return worlds_.heardLate(); }
+    // Step lock sets that had no room (the sink's for sound locks, the sequencer's for effects locks) and played without them; a sink that keeps
+    // none (a test's, a MIDI export's) counts every locked start
+    uint32_t locksUnkept() const { return locksUnkept_; }
     // The playing Ground's tempo and swing, or the project's where it follows them (kFollowBpm, kFollowSwing). The Ground's own are read at each
     // step line, at PLAY and while stopped (readTempo), so a Ground that lands with its own takes hold at its first step (process: the tick
     // clock's next step); an outside clock sets the time.
@@ -156,10 +162,7 @@ class Sequencer {
         bool start;
         NoteStart note;
     };
-    // A binary heap, so push and pop are O(log n) and a busy block stays cheap in the interrupt. The heap orders slot numbers, a byte each,
-    // and the events stay where they were put (ev_): a sift moves bytes, not 128-byte events (K2: the copies were a third of a step block).
-    static constexpr int kQueue = 256;
-    static_assert(kQueue <= 256, "a queue slot is named by a byte");
+    static constexpr int kQueue = 256;   // (the queue itself, a slot heap, is app/EventQueue.h: here only what the events mean)
 
     // ---- The model, read only through these (cutover X03 phase 1). The v10 flip rewrites this block and the few lines in Sequencer.cpp
     // marked "model:"; the timing, dice and queue code above and below never name a model type. A lane is the playing pattern's lane li.
@@ -223,6 +226,10 @@ class Sequencer {
     int groundLen() const { return groundLen(tp_.pat < kGrounds ? tp_.pat : 0); }   // steps before the playing Ground wraps
     int groundLen(int gi) const { return pj_.grounds[gi].bars * cap::kStepsPerBar; }
     int rootOf(int li) const { return laneSampler(li) ? 0 : laneRoot(li); }   // what a step's note is counted from (a sampler: semitones)
+    // A KEY or CHORD sampler lane (C11b) plays the harmony's notes as semitones over the lane's tonic; the instrument tunes a sample tagged with
+    // a root to the key (SampleLib::keyShift), so degree 0 sounds the key. An untagged sample plays the same intervals from its own pitch.
+    int smpTonic(int li) const { return laneTonic(laneRoot(li), pj_.key); }
+    void toTonic(int li, int* notes, int n) const;   // (out of line: the step block pays one flag test)
     // Which pass of lane li step line `place` of the playing Ground is in, counted since the Ground landed (or PLAY): what COND_FIRST and A of B
     // read. A lane shorter than its Ground passes several times in each of the Ground's; `place` may be groundLen() (the next pass's first line).
     uint32_t lanePass(int li, uint32_t place) const {
@@ -237,6 +244,8 @@ class Sequencer {
     void readEarly(int li, int j, int mode, core::TickPos line, int micro, uint32_t place, uint32_t g, bool fill, bool carded, uint32_t nowMs);
     void rereadNext(uint32_t nowMs);   // lanes in tp_.reread: their next step, read again
     void playStep(int li, int i, int mode, core::TickPos line, int micro, uint32_t place, uint32_t nowMs);   // place: the step's place in the Ground
+    template <bool kPhrase>
+    void play(int li, int i, const StepCore& sc, int mode, core::TickPos line, int micro, uint32_t place, core::TickPos span, int chord, uint32_t nowMs);
     // Step condition `cond` at step line `place` of lane li passes (FIRST, A of B); a step it holds back is traced `micro` ticks off `line`.
     // (inline: most steps' condition is none of these, one compare in the step block)
     bool passes(int li, uint8_t cond, uint32_t place, core::TickPos line, int micro) {
@@ -252,7 +261,7 @@ class Sequencer {
         core::Tick t;
         uint8_t vel, rank, value;
         uint8_t origin;   // core::Origin of li's own hit (a follower's is Follow)
-        uint8_t from;     // for the input bus: the world slot that proposed it, or kFromSteps
+        uint8_t from;     // for the input bus: the world slot that proposed it, or WorldSlots::kFromSteps
         uint8_t ground;   // the Ground it plays in (PRINT's ring)
         int8_t note;      // what PRINT keeps: the step's note (a world hit's: 0, the root)
         uint8_t gate;
@@ -269,26 +278,32 @@ class Sequencer {
     }
     void hitFollowers(int li, const HitInfo& h, uint32_t nowMs);
     bool makeRoom(const Ev& in);   // a full queue: room for `in` (false: it is dropped), C1 rule 4 (cold, out of push)
-    void removeAt(int i);
+    void removeAt(int i);          // takes heap position i off the queue and gives its slot back
     // A start's sound locks go to the sink at the read (NoteSink::reserveAhead) and the start names them by handle: the queue carries none. No
-    // room there: the start carries them itself, as before. `ns`: the locks in e.note.locks
-    void reserve(Ev& e, int ns) {
-        e.note.ahead = sink_.reserveAhead(e.note.lane, e.note.locks, ns);
-        e.note.nLocks = e.note.ahead == NoteStart::kNoAhead ? (uint8_t)ns : 0;
+    // room there (or a sink that keeps none): the start plays unlocked, counted
+    void reserve(Ev& e, const Lock* locks, int ns) {
+        e.note.ahead = sink_.reserveAhead(e.note.lane, locks, ns);
+        if (e.note.ahead == NoteStart::kNoAhead) ++locksUnkept_;
     }
-    // A reserved start that will never reach noteOn (dropped by a full queue, STOP, a shadow's wrong side) lets its locks go
-    void forget(const Ev& e) { if (e.start && e.fx == 0 && e.note.ahead != NoteStart::kNoAhead) sink_.releaseAhead(e.note.ahead); }         // takes heap position i off the heap and gives its slot back
+    // A reserved start that will never reach noteOn (dropped by a full queue, STOP, a shadow's wrong side) lets its locks go; so does an effects
+    // lock set that will never take hold
+    void forget(const Ev& e) {
+        if (e.note.ahead == NoteStart::kNoAhead) return;
+        if (e.start && e.fx == 0) sink_.releaseAhead(e.note.ahead);
+        else if (e.fx == 1) fxShelf_.release(e.note.ahead);
+    }
     void land(core::Tick t, uint32_t place, bool all) { if (landings_.waiting()) landDue(t, place, all); }   // (inline: a step with none stays in ITCM)
     void landDue(core::Tick t, uint32_t place, bool all);   // the landings due on this step line (all: every one, now)
     // ---- cards (app/Cards.h, design L15, L16, L26): the table lives in the transport; roles are resolved against these counts
     void cardLand(core::Tick t, const core::Landing& l);   // a CardLand or CardLift lands
+    void kitLand(core::Tick t, const core::Landing& l);    // the staged kit lands (app/KitSwap.h)
     void cardsStep(core::Tick t, uint32_t place) {         // a step line: the bar's hit counts roll over; ramps, a spent LIFE lifts on the bar line
         if (place % cap::kStepsPerBar == 0) for (int l = 0; l < kLanes; ++l) { lastBarHits_[l] = barHits_[l]; barHits_[l] = 0; }
         if (tp_.cards.any()) cardsMove(t, place);           // (most steps: an empty table)
     }
     void cardsMove(core::Tick t, uint32_t place);
     CardCtx cardCtx(uint8_t sel) const { return CardCtx{(uint8_t)(tp_.pat < kGrounds ? tp_.pat : 0), sel, lastBarHits_}; }
-    void counted(int li) { ++barHits_[li]; }   // a lane's hit sounded (busiest: most hits in the last bar)
+    __attribute__((always_inline)) void counted(int li) { ++barHits_[li]; }   // a lane's hit sounded (busiest: most hits in the last bar)
     void ratedStep(int li, int len, int mode, core::TickPos at, uint32_t place, bool fill, uint32_t nowMs);   // a lane a card halves or doubles
     bool cardMasked(int li, uint32_t place, core::Tick t) const {   // a card masks this step of the bar on lane li (probed)
         if (!(tp_.cards.mask[li] >> (place % cap::kStepsPerBar) & 1)) return false;
@@ -302,94 +317,20 @@ class Sequencer {
     void tempEarly(uint64_t end);   // a release whose line falls in this block lands at its start, so the block's recompose plays home on the line
     void glide();                   // the gliding values, one more block of their way home
     void glidesEnd();               // every glide at home now (STOP, a new TEMP)
-    void shadows(int s);            // slot s's shadow: started when TEMP moved its knobs, kept or handed back (runWorlds, before the slot runs)
-    static uint8_t sideTag(int s, int par, bool home) { return (uint8_t)(1 + s * 4 + par * 2 + (home ? 1 : 0)); }
-    bool sidePlays(const Ev& e) const {   // a tagged hit sounds from its side of the landing: the tweaked copy before it, the home copy from it
-        const int t = e.side - 1;
-        const core::Tick land = shadowLand_[t >> 2][(t >> 1) & 1];
-        return (t & 1) ? e.note.tick >= land : e.note.tick < land;
-    }
-    // ---- world slots (Sequencer.cpp, "worlds"). A slot runs `lead` ticks ahead of the transport (worlds::lead, C2), one tick as it falls due.
-    struct WorldRun {
-        worlds::Slot slot;
-        core::Tick next = 0;          // the world tick it runs next (world time: the musical tick of what it proposes)
-        core::Tick lead = 0;
-        core::UnitId type = core::kNoUnit;  // the setup it was started from (an id this build lacks runs as an empty slot)
-        uint8_t ground = 0;           // the Ground it was started from
-        uint32_t seed = 0;            // ... and the seed (a reseed, a card's, restarts it on the bar line)
-        core::Tick lastAt[cap::kWorldChannels] = {};   // where each channel's last hit was placed: a later one QUANTIZE pulls there merges away
-        bool placed[cap::kWorldChannels] = {};
-        uint32_t ticks = 0;
-        bool waited = false;          // its tick was due in a block another slot's world ran in, and waited for this one
-    };
-    // Where a slot's next tick falls in samples, kept until the tick or the tick clock's anchors change (clockGen_), so a block with no tick
-    // due costs a compare, not a trip through the tick clock.
-    struct Due { core::Tick tick = ~0u; uint32_t gen = 0; uint64_t at = 0; };   // (at: the sample, floored: at < end the same for a whole end, with no double compare per block)
-    // A hit a slot may hear (C2 input bus): the followed lane's hits as it played them, kept until every slot that hears that lane took it.
-    struct HeardHit {
-        core::Tick t;
-        uint8_t lane, vel, value, rank;
-        uint8_t from;    // the world slot that proposed it, kFromSteps for a step
-        uint8_t taken;   // a bit per slot that has heard it (or may never); a shadow's home copy of slot s is bit kWorldSlots + s
-        uint8_t side;    // a shadowed slot's proposal: its sideTag (TEMP); 0 an ordinary hit
-    };
-    static constexpr uint8_t kFromSteps = 0xff;
-    static constexpr int kHeard = 32;   // a ring: two heard lanes' hits for the few steps a slot runs ahead
-    void startWorlds();
-    void startWorld(WorldRun& r, int s, int gi, core::Tick at);
-    void setLeads(int gi);
-    void runWorlds(uint64_t end, uint32_t nowMs, bool stepped);
-    void nextWorldStep();
-    bool due(core::Tick transportTick, uint64_t end, Due& d) const;
-    void tickWorld(int s, bool home, uint32_t nowMs);   // home: the shadow's home copy of slot s (TEMP), silent until the landing
-    void placeOf(uint32_t gstep, int& gi, int& ps) const;
+    // ---- world slots (app/WorldSlots.h): what a placed world hit does to the lanes that tap its slot
+    static void worldTap(void* ctx, int s, const WorldSlots::Placed& p, uint8_t side, uint32_t nowMs);   // WorldSlots::run: one placed hit
     void tapHit(int s, int gi, int ps, const worlds::TimedHit& h, core::Tick at, uint32_t nowMs, uint8_t side);
-    int worldPitch(int li, int gi, const LaneHead& lh, int value, core::Tick at, bool raised, int& notch);
-    // ---- harmony (Sequencer.cpp, "harmony"; H03, design 14.3): the chord the band hears and the one dealt for the next bar line, each with its
-    // tones worked out once when it is dealt, so a note reads a table and a lane's voicing is led once per chord.
-    struct HeardChord {
-        core::Tick at = 0;         // the bar line it sounds from (PLAY's step, for the first)
-        core::Tick wanderAt = 0;   // the bar line its slot began on: WANDER's dice hold for the whole slot
-        uint16_t bar = 0;          // bars into its Ground's progression
-        uint16_t serial = 0;       // counts deals: a lane's led voicing is good while its chord's serial holds
-        uint8_t ground = 0, slot = 0, degree = 0, flags = 0;   // flags: ChordFlag (Transport.h)
-        uint8_t scale = 0;         // the scale its quality comes from: the project's, or its parallel when the slot borrows
-        uint8_t pscale = 0xff;     // the project scale its tones were worked out under; 0xff: not yet (worked out on a pitched lane's first note)
-        int root = 0;              // its root, semitones above the tonic
-        int iv[kMaxChordNotes] = {};   // its tones above the root, stacked to a ninth (a triad reads the first three)
-    };
-    static constexpr core::Tick kNoAdvance = 0xffffffffu;
-    static Follow laneFollowOf(const LaneHead& h) { const Follow f = (Follow)h.pitch; return f == Follow::Key || f == Follow::Chord ? f : Follow::Free; }   // AUTO: FREE until sounds carry roles
-    // The chord sounding at tick t, its tones worked out (once per chord and SCALE: a Ground of FREE lanes never pays for them)
-    const HeardChord& chordAt(core::Tick t) {
-        HeardChord& c = queued_.at > chord_.at && t >= queued_.at ? queued_ : chord_;
-        if (c.pscale != pj_.scale) dealTones(c);
-        return c;
-    }
-    void startHarmony(core::Tick at);
-    void stepHarmony(core::Tick tick, int ps);
-    void deal(HeardChord& c, int gi, core::Tick at, const HeardChord* from, int startBar);
-    void dealTones(HeardChord& c);
-    void dealQueued(core::Tick at, int gi);
-    void publishChords();
-    int harmonyNote(int root, Follow f, int notch, const HeardChord& c) const;
-    int pitchedNotes(int li, Follow f, const StepRead& st, const HeardChord& c, int* out);
-    int chordVoicing(int li, const HeardChord& c, int tonic, int notch, int* out);
-    int strayed(int li, int pct, Follow f, int note, core::Tick t, uint32_t k) const;
     void hearAhead(int li, int j, uint32_t place, core::TickPos pos, uint32_t dice, bool fill);
-    void hear(int li, core::Tick t, int vel, int value, int rank, uint8_t from, uint8_t side = 0);   // side: a shadowed slot's sideTag, else 0
-    int heardBy(int s, bool home, int li, core::Tick w, worlds::WorldHit* out, int cap);
+    __attribute__((always_inline)) void hear(int li, core::Tick t, int vel, int value, int rank, uint8_t from, uint8_t side = 0) { worlds_.hear(running_, li, t, vel, value, rank, from, side); }   // side: a shadowed slot's sideTag, else 0
     void syncLane(int li, uint32_t nowMs, int laneStep);
+    // ---- phrases (F02): a SRC_PHRASE lane
+    const Phrase* phraseFor(int li, uint32_t place);   // its phrase (taken on a bar line), or nullptr: silence
+    void phraseLane(int li, int len, uint32_t place, int nextPs, core::TickPos line, int mode, bool playedEarly, uint32_t nowMs);
+    void phraseHits(int li, const Phrase& ph, int i, uint32_t place, core::TickPos line, int mode, int early, uint32_t nowMs);
     int pickSlice(const SliceMap& m, int li, int stepIx, int pos, uint32_t k, uint8_t& rev);
     void pushFxLocks(int li, int part, const Lock* locks, int n, core::TickPos here, core::TickPos until);
-    static bool before(const Ev& a, const Ev& b) { return a.at < b.at || (a.at == b.at && a.seq < b.seq); }
-    bool before(uint8_t a, uint8_t b) const { return before(ev_[a], ev_[b]); }
-    const Ev& top() const { return ev_[heap_[0]]; }
-    uint8_t take() { return nFree_ > 0 ? free_[--nFree_] : (uint8_t)used_++; }   // a free slot (the caller has checked count_ < kQueue)
-    void give(uint8_t slot) { free_[nFree_++] = slot; }
-    uint8_t pop();                // takes the earliest event off the heap; its slot is still the caller's (give it back, or enter it again)
-    void enter(uint8_t slot);     // puts ev_[slot] on the heap, numbered as the newest
-    void sink(int i, uint8_t slot);   // sifts `slot` down from heap position i
+    uint8_t pop();                // q_'s pop, enter and removeAt, each under the K3 counter (Cycles::queue)
+    void enter(uint8_t slot);
     bool patternEnd();            // false: a song that stops has ended
     void push(const Ev& e);
     void dropStarts();
@@ -418,12 +359,10 @@ class Sequencer {
     bool running_ = false;
     bool ending_ = false;         // the last step of a song that stops has played; stop where the next would start
     uint32_t gen_ = 0;            // Transport::playGen when this run started
-    uint32_t seq_ = 0;
     uint32_t fxToken_ = 0;
-    Ev ev_[kQueue];               // the events, each in the slot it was given
-    uint8_t heap_[kQueue];        // the slots in use, as a heap by (at, seq)
-    uint8_t free_[kQueue];        // slots handed back
-    int count_ = 0, nFree_ = 0, used_ = 0;   // events queued; slots in free_; slots ever handed out (the rest are fresh)
+    LockShelf<kLanes * 2> fxShelf_;   // the effects lock sets queued (Ev::fx 1 names one by NoteStart::ahead): a step's and the next's per lane
+    uint32_t locksUnkept_ = 0;
+    EventQueue<Ev, kQueue> q_;    // what is to come, earliest first; equal times in the order they were pushed
     static constexpr uint32_t kSeed = 0x9e3779b9u;
     uint32_t seed_ = kSeed;       // the seed every PLAY starts from
     uint32_t runSeed_ = kSeed;    // this run's
@@ -434,26 +373,8 @@ class Sequencer {
     uint8_t energy_ = EN_GROUND;
     bool lifted_ = false;         // this step: Energy at Peak above the Ground's rest (the lanes' Energy response)
     const Ground* gr_ = nullptr;  // this step's Ground (step() reads the volatile pattern once)
-    WorldRun worlds_[cap::kWorldSlots];
-    Due due_[cap::kWorldSlots];
     uint32_t heardLanes_ = 0;     // the lanes a slot hears, set at each step line (step())
     uint32_t heardEarly_ = 0, heardNow_ = 0;   // heard lanes whose next step was heard a step ahead (hearAhead); this line's
-    uint32_t heardLate_ = 0;
-    uint32_t worldStep_ = 0;      // the first step any slot's next tick can fall due in: before it, a block skips the world section (seq.block)
-    uint32_t clockGen_ = 0;       // counts the tick clock's new anchors (PLAY, a tempo or swing edit, an outside clock's step)
-    // TEMP's shadow worlds (app/Temp.h): a slot whose knobs TEMP moved runs a home copy beside it, on the home knobs, until the landing hands
-    // the lanes back to it. Each queued shadow hit names its slot and the shadow's parity, so a new shadow never judges an old one's hits.
-    struct Shadow {
-        bool on = false;
-        bool landed = false;     // the release landed at shadowLand_: the copies run on until the tweaked one has proposed all before it
-        uint8_t par = 0;         // which of the slot's two landing ticks this shadow's hits read
-        uint8_t home[cap::kWorldKnobs + 1] = {};   // the home copy's knobs and MISCHIEF (TempLog::worldHome when it started)
-    };
-    WorldRun home_[cap::kWorldSlots];
-    Due dueHome_[cap::kWorldSlots];
-    Shadow shadow_[cap::kWorldSlots];
-    core::Tick shadowLand_[cap::kWorldSlots][2] = {};   // per slot and parity: the landing tick (~0: not landed, the tweaked copy plays)
-    static_assert(cap::kWorldSlots * 2 <= 8, "HeardHit::taken holds the home copies' bits too");
     // GLIDE: the listen points on their way home, over a beat from the landing
     struct Glide { uint32_t off; int16_t from, to, last; };
     Glide glides_[cap::kTempEdits];
@@ -461,13 +382,12 @@ class Sequencer {
     uint64_t glideFrom_ = 0;
     uint32_t glideLen_ = 1;   // samples
     uint64_t earlyAt_ = ~0ull;   // the block tempEarly last looked at (process() calls it once a block)
-    HeardHit heard_[kHeard] = {};
-    uint8_t heardAt_ = 0;
     uint64_t ghost_[kLanes] = {};
     static_assert(cap::kMaxSteps <= 64, "a lane's ghost steps are one 64-bit row");
-    static_assert(cap::kWorldSlots <= 8, "HeardHit::taken is a bit per slot");
     HitRing* ring_ = nullptr;
     uint32_t dice_ = 0;           // the step whose dice are drawn: the one being read (a step read early for its negative offset keeps its own)
+    uint16_t phraseId_[kLanes] = {};   // a phrase lane's phrase, taken on its last bar line (phraseFor), and its slot in pj_.phrases (-1 none)
+    int8_t phraseSlot_[kLanes] = {};
     uint16_t early_ = 0;          // a bit per lane: its next step started before its line, in the step before, so its line skips it
     uint16_t followers_[kLanes] = {};   // FOLLOW: a bit per lane following lane i (findFollowers)
     uint32_t followLanes_ = 0;   // the lanes whose SOURCE was FOLLOW at the last step line (none: followers_ is all clear)
@@ -476,13 +396,8 @@ class Sequencer {
     uint8_t groundSwing_ = kFollowSwing;
     int clockBpm_ = -1, clockSwing_ = -1;   // the tempo and swing the tick clock runs at (process: a new one takes hold at the next step)
     void readTempo() { const Ground& g = ground(); groundBpm_ = g.bpm; groundSwing_ = g.swing; }
-    HeardChord chord_, queued_;   // sounding, and dealt for the next bar line (queued_.at > chord_.at while one waits)
-    core::Tick advanceAt_ = kNoAdvance;   // ADV_WORLD: the earliest hit on the progression's channel not yet spent on a change
-    core::Tick advanceSpent_ = 0;         // the bar line of the last world-driven change: a hit before it (one burst) is spent
-    uint16_t chordSerial_ = 0;
-    int voice_[kLanes][kMaxChordNotes] = {};   // each CHORD lane's last led voicing, before SPREAD (voiceLead's prev)
-    uint8_t voiceN_[kLanes] = {};
-    uint16_t voiceSerial_[kLanes] = {}, voiceKey_[kLanes] = {};   // the chord and (notch, stack, spread) it was led for
+    WorldSlots worlds_;   // the world slots, their shadows and the input bus (app/WorldSlots.h)
+    Harmony harm_;   // the progression and what KEY and CHORD lanes play in it (app/Harmony.h)
     static_assert(kLanes <= 16, "early_ has a bit per lane");
     uint16_t barHits_[kLanes] = {};       // hits each lane sounded in this bar so far
     uint16_t lastBarHits_[kLanes] = {};   // ... and in the last whole bar (a card's busiest)

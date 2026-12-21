@@ -47,7 +47,7 @@ class FxPlate {
     float shimmer_ = 0.0f, out_ = 0.6f;   // CLOUD: the shifted share of arm B's feedback (0 in the other layouts, and frozen)
     int head_[kLines] = {}, tail_[kLines] = {}, tapL_[kTaps] = {}, tapR_[kTaps] = {}, earlyL_[kEarly] = {}, earlyR_[kEarly] = {};
     // DBOY_PLATE_PREFETCH (#361, staged for a board A/B): the read streams' offsets from the write head, so a block can ask for every cache line
-    // it will read before the loop (the ring is 256 KB in SDRAM; each stream moves one float a sample)
+    // the next block will read or write (the ring is 256 KB in SDRAM; each stream moves one float a sample)
     static constexpr int kStreams = kLines + 2 * kTaps + 2 * kEarly + 2;   // count-ok: tails, pre-delay, taps, early, arm A's two reads
     int stream_[kStreams] = {}, nStreams_ = 0;
     void prefetch(const float* r, int wp, int n) const;
@@ -55,16 +55,28 @@ class FxPlate {
     // Board probe (#361, like FxReverb's K2 probe): 1 folds the whole ring into its first kProbeFloats, so every stream reads from the D-cache.
     // It sounds wrong (the lines overlap); the cost against probe 0 is what the SDRAM misses take. 0 is the ring as built.
     static constexpr int kProbeFloats = 4096;   // count-ok: 16 KB, half the D-cache
-    void setProbe(int probe) { mask_ = probe && (int)ring_.size() > kProbeFloats ? kProbeFloats - 1 : (int)ring_.size() - 1; wp_ &= mask_; }
+    void setProbe(int probe) { mask_ = probe && (int)ring_.size() > kProbeFloats ? kProbeFloats - 1 : (int)ring_.size() - 1; wp_ &= mask_; flatLeft_ = 0; }
 
    private:
     float modCentre_ = 0.0f;
     void voice();   // the coefficients from the stored knobs and the current lengths
-    // process, with CLOUD's shifter or without. kFlat: no stream wraps the ring in this block, so each read is a block-constant index minus
-    // the sample (two instructions, not four); the same loads and stores in the same order, so the output is bit for bit the masked loop's
-    template <bool kShift, bool kFlat>
+    // process, with CLOUD's shifter or without: a sample at a time, every index masked (a block where some stream wraps the ring's end)
+    template <bool kShift>
     void run(const float* in, float* outL, float* outR, int n, float inGain);
-    bool flat(int n) const;   // no stream, head or arm A's swing crosses the ring's end in the next n samples
+    // #361: a flat block (no stream wraps the ring in it: flat()) a stage at a time (input, input allpasses, arm A, arm B, taps), each a
+    // short loop over the block with its few streams in registers as plain pointers, where a per-sample loop holds some 25 indices on the
+    // stack and reloads them every sample. The arms only meet across their long lines (arm A reads arm B's end at least cross_ samples
+    // back; arm B reads arm A's end after A has run), so a block no longer than cross_ computes the same values in the same order: bit for
+    // bit run()
+    template <bool kShift>
+    void staged(const float* in, float* outL, float* outR, int n, float inGain);
+    static constexpr int kStageMax = 64;   // count-ok: the staged path's scratch block (FxReverb hands in at most 64)
+    int cross_ = 0;   // the nearest arm A reads arm B's line back (voice())
+    bool flat(int n);   // no stream, head or arm A's swing crosses the ring's end in the next n samples
+    // the samples the streams can still move before the first of them reaches the ring's end (0: one is across it, or not yet scanned).
+    // Every stream moves one a sample, so one scan answers flat() for the blocks until then: a scan is ~30 streams, a block a subtraction
+    int flatLeft_ = 0;
+    int flatScan() const;
   public:
     void setFlat(bool on) { flatOn_ = on; }   // tests: off forces the masked loop (fx_plate_flat compares the two)
   private:

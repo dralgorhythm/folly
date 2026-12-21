@@ -1,0 +1,21 @@
+Hat Open.wav	RIDE	-	-18.7	-	0.900
+Cymbal Bell.wav	RIDE	-	-22.0	-	0.900
+Cymbal Bell Hard.wav	RIDE	-	-24.5	-	0.900
+Cymbal Bell Two.wav	RIDE	-	-26.2	-	0.900
+Cymbal Stick.wav	RIDE	-	-22.2	-	0.900
+Cymbal Mallet.wav	RIDE	-	-13.8	-	0.900
+Cymbal Scrape.wav	RIDE	-	-19.8	-	0.900
+Crash Short.wav	RIDE	-	-21.2	-	0.900
+Crash Choked.wav	RIDE	-	-22.4	-	0.900
+Crash Big.wav	RIDE	-	-18.5	-	0.900
+Finger Cymbal.wav	RIDE	-	-24.7	-	0.900
+Tambourine Hit.wav	RIDE	-	-18.1	-	0.386
+Tambourine Tap.wav	RIDE	-	-18.2	-	0.240
+Sleigh Bells.wav	RIDE	-	-22.1	-	0.900
+Sleigh Bells Loud.wav	RIDE	-	-20.8	-	0.830
+Bell Tree.wav	RIDE	-	-17.9	-	0.516
+Triangle.wav	RIDE	-	-22.5	-	0.900
+Triangle Muted.wav	RIDE	-	-20.5	-	0.192
+Triangle Small.wav	RIDE	-	-23.8	-	0.812
+Triangle Tink.wav	RIDE	-	-22.7	-	0.169
+Wind Chimes.wav	RIDE	-	-17.2	-	0.900

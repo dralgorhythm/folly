@@ -20,6 +20,10 @@ on:
   schedule:
     - cron: "17 9 * * *"
   workflow_dispatch:
+    inputs:
+      confirm:   # set by tools/main_red.py: the tiers a red main failed in, run again before anyone is reverted
+        type: string
+        default: ""
 
 concurrency:
   group: ci-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
@@ -30,9 +34,7 @@ permissions:
   actions: read         # tools/ci_minutes.py reads past runs' job timings for the slice report
   pull-requests: read   # ... and the merged PRs it sums them for
 
-env:
-  # Caches are written by main (push and nightly) only; PRs and the v10 integration branch read main's, so streams don't evict each other.
-  SAVE_CACHE: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+# Compile caches are written by warm.yml on each push to main, so a PR restores main's newest; PRs never write one, so streams don't evict each other.
 
 jobs:
   changes:
@@ -152,11 +154,6 @@ jobs:
         if: always()
         run: python3 tools/slice_report.py host
 
-      - uses: actions/cache/save@v4
-        if: always() && env.SAVE_CACHE == 'true'
-        with:
-          path: .ccache
-          key: ccache-host-${{ github.sha }}
       - name: Pass marker
         run: mkdir -p .ci-pass && echo "IMAGE=${ImageOS}-${ImageVersion}" >> "$GITHUB_ENV" && echo "${{ github.sha }}" > .ci-pass/host
       - uses: actions/cache/save@v4
@@ -256,11 +253,6 @@ jobs:
       - uses: actions/cache/save@v4
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with: { path: main-link.log, key: "arm-main-link-${{ github.sha }}" }
-      - uses: actions/cache/save@v4
-        if: always() && env.SAVE_CACHE == 'true'
-        with:
-          path: .ccache
-          key: ccache-arm-${{ github.sha }}
       - name: Pass marker
         run: mkdir -p .ci-pass && echo "IMAGE=${ImageOS}-${ImageVersion}" >> "$GITHUB_ENV" && echo "${{ github.sha }}" > .ci-pass/arm
       - uses: actions/cache/save@v4
@@ -329,7 +321,7 @@ jobs:
         with: { path: .ci-pass, key: "pass-browser-${{ needs.changes.outputs.browser_key }}-${{ env.IMAGE }}" }
 
   # Main went red: revert the one PR in the range since the last green main that touched a failing tier, or open an issue naming them
-  # (tools/main_red.py). A runner that died (shutdown signal, cancelled) is rerun instead of blamed.
+  # (tools/main_red.py), but only after a confirm run fails the same tier again. A runner that died is rerun instead of blamed.
   main-red:
     name: revert on red main
     needs: [changes, quick, arm, web]
@@ -348,9 +340,10 @@ jobs:
       - name: Find the culprit, revert or report
         env:
           GH_TOKEN: ${{ github.token }}
+          CONFIRM: ${{ inputs.confirm }}   # empty on a push or the nightly: a first red only starts the confirm run
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          python3 tools/main_red.py ${{ github.run_id }}
+          python3 tools/main_red.py ${{ github.run_id }} "$CONFIRM"
 
   # Not in CI: the DSP-fork check, which needs ref/upstream (the private upstream sources, not in this repository).

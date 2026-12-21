@@ -40,7 +40,7 @@ function(with_engines t)
 endfunction()
 add_compile_definitions(DBOY_LOCKED_CHECK=1)   # every host test that plays checks the sequencer's skipped lock searches against the pool (Sequencer.h stepRead)
 add_compile_definitions(DBOY_PRESET_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../content/presets"
-    DBOY_PRESET_MORE="${CMAKE_CURRENT_SOURCE_DIR}/../content/presets2:${CMAKE_CURRENT_SOURCE_DIR}/../content/synthwave:${CMAKE_CURRENT_SOURCE_DIR}/../content/techno:${CMAKE_CURRENT_SOURCE_DIR}/../content/synthpop:${CMAKE_CURRENT_SOURCE_DIR}/../content/trance:${CMAKE_CURRENT_SOURCE_DIR}/../content/ebm:${CMAKE_CURRENT_SOURCE_DIR}/../content/royksopp:${CMAKE_CURRENT_SOURCE_DIR}/../content/delerium:${CMAKE_CURRENT_SOURCE_DIR}/../content/voice")   # the library the tests load: content/presets and the folders the card is also given (tests/app/PresetHost.h)
+    DBOY_PRESET_MORE="${CMAKE_CURRENT_SOURCE_DIR}/../content/presets2:${CMAKE_CURRENT_SOURCE_DIR}/../content/synthwave:${CMAKE_CURRENT_SOURCE_DIR}/../content/techno:${CMAKE_CURRENT_SOURCE_DIR}/../content/synthpop:${CMAKE_CURRENT_SOURCE_DIR}/../content/trance:${CMAKE_CURRENT_SOURCE_DIR}/../content/ebm:${CMAKE_CURRENT_SOURCE_DIR}/../content/royksopp:${CMAKE_CURRENT_SOURCE_DIR}/../content/delerium:${CMAKE_CURRENT_SOURCE_DIR}/../content/voice:${CMAKE_CURRENT_SOURCE_DIR}/../content/prism")   # the library the tests load: content/presets and the folders the card is also given (tests/app/PresetHost.h)
 add_executable(midi_test midi/test_midi.cpp)
 target_include_directories(midi_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 find_package(Threads REQUIRED)
@@ -62,8 +62,8 @@ set_source_files_properties(${FW_ENGINES} PROPERTIES ${FW_ENGINES_PROPS})
 file(GLOB FW_WORLDS CONFIGURE_DEPENDS ${FW}/worlds/*.cpp)
 list(APPEND FW_ENGINES ${FW_WORLDS} ${FW}/gfx/Canvas.cpp ${FW}/gfx/fonts/Fonts.cpp)
 add_executable(storage_test storage/test_storage.cpp storage/test_card.cpp storage/SdModel.cpp ${FW}/storage/CardCheck.cpp ${FW}/board/Card.cpp ${FW}/board/CardSoak.cpp ${FW}/gfx/Backdrop.cpp
-    ${FW}/app/Params.cpp ${FW}/app/FxParams.cpp ${FW}/app/WaveLib.cpp ${FW}/app/SampleLib.cpp ${FW}/app/Model.cpp ${FW}/app/FactoryProjects.cpp ${FW_ENGINES} ${FW}/app/CostBridge.cpp ${FW}/app/ProjectFile.cpp
-    ${FW}/app/MidiMap.cpp ${FF}/App/fatfs.c ${FF}/Target/sd_diskio.c ${FF}/Target/bsp_driver_sd.c
+    ${FW}/app/Params.cpp ${FW}/app/FxParams.cpp ${FW}/app/WaveLib.cpp ${FW}/app/SampleLib.cpp ${FW}/app/Model.cpp ${FW}/app/FactoryProjects.cpp ${FW}/app/Starters.cpp ${FW}/app/FactoryKits.cpp ${FW_ENGINES} ${FW}/app/CostBridge.cpp ${FW}/app/ProjectFile.cpp
+    ${FW}/app/MidiMap.cpp ${FW}/app/MidiPhrase.cpp ${FW}/app/FactoryPhrases.cpp ${FF}/App/fatfs.c ${FF}/Target/sd_diskio.c ${FF}/Target/bsp_driver_sd.c
     ${FF}/src/ff.c ${FF}/src/ff_gen_drv.c ${FF}/src/diskio.c ${FF}/src/ffunicode.c)
 target_include_directories(storage_test PRIVATE storage storage/hal ${FW} ${FF}/App ${FF}/Target ${FF}/src)
 target_compile_definitions(storage_test PRIVATE ENABLE_DCACHE=1 SD_DMA_REACHES=sd_model_reaches DBOY_COST_LEAN=1 DBOY_BACKDROP_DIR="${CMAKE_CURRENT_SOURCE_DIR}/board/backdrops")
@@ -87,8 +87,8 @@ target_include_directories(dump_cost PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firm
 
 # The panel's app core (firmware/src/app): UI state machine, sequencer, project file. A port of the mockup's test suite.
 add_executable(app_test app/test_app.cpp ../firmware/src/gfx/Canvas.cpp ../firmware/src/gfx/Screen.cpp ../firmware/src/gfx/Splash.cpp ../firmware/src/gfx/SplashArt.cpp ../firmware/src/app/DemoSet.cpp ../firmware/src/views/WorldView.cpp ../firmware/src/gfx/Backdrop.cpp ../firmware/src/gfx/fonts/Fonts.cpp
-    ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp
-    ../firmware/src/app/Ui.cpp ../firmware/src/app/Print.cpp ../firmware/src/app/Panel.cpp ../firmware/src/app/Bindings.cpp ../firmware/src/app/modes/StepTracker.cpp ../firmware/src/app/modes/StepMode.cpp ../firmware/src/app/modes/SoundMode.cpp ../firmware/src/app/modes/MixerMode.cpp ../firmware/src/app/modes/PlayMode.cpp ../firmware/src/app/modes/ProjectMode.cpp ../firmware/src/app/modes/Views.cpp ../firmware/src/app/modes/BrowseMode.cpp ../firmware/src/app/modes/SaveMode.cpp ../firmware/src/app/modes/FxMode.cpp ../firmware/src/app/modes/HarmonyMode.cpp ../firmware/src/app/modes/RecordMode.cpp ../firmware/src/app/modes/WorldMode.cpp ../firmware/src/app/modes/ListenMode.cpp ../firmware/src/app/Sequencer.cpp ../firmware/src/app/MidiExport.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp)
+    ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Starters.cpp ../firmware/src/app/FactoryKits.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp
+    ../firmware/src/app/Ui.cpp ../firmware/src/app/UiMidi.cpp ../firmware/src/app/Print.cpp ../firmware/src/app/Panel.cpp ../firmware/src/app/Bindings.cpp ../firmware/src/app/modes/StepTracker.cpp ../firmware/src/app/modes/StepMode.cpp ../firmware/src/app/modes/SoundMode.cpp ../firmware/src/app/modes/MixerMode.cpp ../firmware/src/app/modes/PlayMode.cpp ../firmware/src/app/modes/ProjectMode.cpp ../firmware/src/app/modes/Views.cpp ../firmware/src/app/modes/BrowseMode.cpp ../firmware/src/app/modes/SaveMode.cpp ../firmware/src/app/modes/FxMode.cpp ../firmware/src/app/modes/HarmonyMode.cpp ../firmware/src/app/modes/RecordMode.cpp ../firmware/src/app/modes/WorldMode.cpp ../firmware/src/app/modes/ListenMode.cpp ../firmware/src/app/modes/SourceMode.cpp ../firmware/src/app/FactoryPhrases.cpp ../firmware/src/app/Sequencer.cpp ../firmware/src/app/Harmony.cpp ../firmware/src/app/WorldSlots.cpp ../firmware/src/app/MidiExport.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp)
 target_include_directories(app_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(app_test)
 target_compile_options(app_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
@@ -103,9 +103,9 @@ add_test(NAME app_lean COMMAND app_test_lean)
 
 # The firmware's screen drawn on the host (PPM files), to compare with the mockup's reference shots.
 add_executable(render_screens app/render_screens.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp
-    ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp
-    ../firmware/src/app/Ui.cpp ../firmware/src/app/Print.cpp ../firmware/src/app/Panel.cpp ../firmware/src/app/Bindings.cpp ../firmware/src/app/modes/StepTracker.cpp ../firmware/src/app/modes/StepMode.cpp ../firmware/src/app/modes/SoundMode.cpp ../firmware/src/app/modes/MixerMode.cpp ../firmware/src/app/modes/PlayMode.cpp ../firmware/src/app/modes/ProjectMode.cpp ../firmware/src/app/modes/Views.cpp ../firmware/src/app/modes/BrowseMode.cpp ../firmware/src/app/modes/SaveMode.cpp ../firmware/src/app/modes/FxMode.cpp ../firmware/src/app/modes/HarmonyMode.cpp ../firmware/src/app/modes/RecordMode.cpp ../firmware/src/app/modes/WorldMode.cpp ../firmware/src/app/modes/ListenMode.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp
-    ../firmware/src/gfx/Canvas.cpp ../firmware/src/gfx/Screen.cpp ../firmware/src/gfx/Splash.cpp ../firmware/src/gfx/SplashArt.cpp ../firmware/src/app/Sequencer.cpp ../firmware/src/app/DemoSet.cpp ../firmware/src/views/WorldView.cpp ../firmware/src/gfx/Backdrop.cpp ../firmware/src/gfx/fonts/Fonts.cpp)
+    ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Starters.cpp ../firmware/src/app/FactoryKits.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp
+    ../firmware/src/app/Ui.cpp ../firmware/src/app/UiMidi.cpp ../firmware/src/app/Print.cpp ../firmware/src/app/Panel.cpp ../firmware/src/app/Bindings.cpp ../firmware/src/app/modes/StepTracker.cpp ../firmware/src/app/modes/StepMode.cpp ../firmware/src/app/modes/SoundMode.cpp ../firmware/src/app/modes/MixerMode.cpp ../firmware/src/app/modes/PlayMode.cpp ../firmware/src/app/modes/ProjectMode.cpp ../firmware/src/app/modes/Views.cpp ../firmware/src/app/modes/BrowseMode.cpp ../firmware/src/app/modes/SaveMode.cpp ../firmware/src/app/modes/FxMode.cpp ../firmware/src/app/modes/HarmonyMode.cpp ../firmware/src/app/modes/RecordMode.cpp ../firmware/src/app/modes/WorldMode.cpp ../firmware/src/app/modes/ListenMode.cpp ../firmware/src/app/modes/SourceMode.cpp ../firmware/src/app/FactoryPhrases.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp
+    ../firmware/src/gfx/Canvas.cpp ../firmware/src/gfx/Screen.cpp ../firmware/src/gfx/Splash.cpp ../firmware/src/gfx/SplashArt.cpp ../firmware/src/app/Sequencer.cpp ../firmware/src/app/Harmony.cpp ../firmware/src/app/WorldSlots.cpp ../firmware/src/app/DemoSet.cpp ../firmware/src/views/WorldView.cpp ../firmware/src/gfx/Backdrop.cpp ../firmware/src/gfx/fonts/Fonts.cpp)
 target_include_directories(render_screens PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(render_screens)
 target_compile_options(render_screens PRIVATE -Wall -Wextra -Wno-unused-parameter)
@@ -124,7 +124,7 @@ add_test(NAME toast_center COMMAND toast_center_test)
 
 # DEMO V0, the factory project the scripted play-through runs on until the cutover (tests/demo/, issue #175): its arc, FILL and determinism, on the
 # sequencer alone (no audio, a few milliseconds).
-add_executable(demo_v0_test demo/test_demo_v0.cpp ../firmware/src/app/Sequencer.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ${FW_ENGINES}
+add_executable(demo_v0_test demo/test_demo_v0.cpp ../firmware/src/app/Sequencer.cpp ../firmware/src/app/Harmony.cpp ../firmware/src/app/WorldSlots.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Starters.cpp ../firmware/src/app/FactoryKits.cpp ${FW_ENGINES}
     ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp)
 target_include_directories(demo_v0_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(demo_v0_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
@@ -136,14 +136,14 @@ target_include_directories(energy_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../fi
 target_compile_options(energy_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME energy COMMAND energy_test)
 
-add_executable(undo_stack_test app/test_undo_stack.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp
+add_executable(undo_stack_test app/test_undo_stack.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Starters.cpp ../firmware/src/app/FactoryKits.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp
     ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp)
 target_include_directories(undo_stack_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(undo_stack_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME undo_stack COMMAND undo_stack_test)
 
 # The lane / pattern / song clipboard (firmware/src/app/Clipboard.h), split out of app::Ui: header only, a host unit test of its storage.
-add_executable(clipboard_test app/test_clipboard.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp
+add_executable(clipboard_test app/test_clipboard.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Starters.cpp ../firmware/src/app/FactoryKits.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp
     ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp)
 target_include_directories(clipboard_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(clipboard_test)
@@ -152,27 +152,27 @@ add_test(NAME clipboard COMMAND clipboard_test)
 
 # The REC screen's session (firmware/src/app/RecordSession.h) and the song export's (ExportSession.h), split out of app::Ui: header only, host unit
 # tests against a fake Services.
-add_executable(record_session_test app/test_record_session.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp
+add_executable(record_session_test app/test_record_session.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Starters.cpp ../firmware/src/app/FactoryKits.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp
     ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp)
 target_include_directories(record_session_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(record_session_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME record_session COMMAND record_session_test)
 
-add_executable(export_session_test app/test_export_session.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp
+add_executable(export_session_test app/test_export_session.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Starters.cpp ../firmware/src/app/FactoryKits.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp
     ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp)
 target_include_directories(export_session_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(export_session_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME export_session COMMAND export_session_test)
 
 # The sample knobs' folder -> sample pick subsystem (firmware/src/app/SampleBrowser.h), split out of app::Ui: header only, a host unit test against a fake Services.
-add_executable(sample_browser_test app/test_sample_browser.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp
+add_executable(sample_browser_test app/test_sample_browser.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Starters.cpp ../firmware/src/app/FactoryKits.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp
     ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp)
 target_include_directories(sample_browser_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(sample_browser_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME sample_browser COMMAND sample_browser_test)
 
 # The field-binding descriptor table (firmware/src/app/Binding.h, Bindings.cpp): a host unit test driving every row's load / clamp-edit.
-add_executable(bindings_test app/test_bindings.cpp ../firmware/src/app/Bindings.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ${FW_ENGINES}
+add_executable(bindings_test app/test_bindings.cpp ../firmware/src/app/Bindings.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Starters.cpp ../firmware/src/app/FactoryKits.cpp ${FW_ENGINES}
     ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp)
 target_include_directories(bindings_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(bindings_test)
@@ -195,7 +195,7 @@ target_compile_options(roles_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME roles COMMAND roles_test)
 
 # The SD card's slot cache (firmware/src/app/CardSlots.h), split out of app::Ui: header only, a host unit test against a fake Services.
-add_executable(card_slots_test app/test_card_slots.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp
+add_executable(card_slots_test app/test_card_slots.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Starters.cpp ../firmware/src/app/FactoryKits.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp
     ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp)
 target_include_directories(card_slots_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(card_slots_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
@@ -203,7 +203,7 @@ add_test(NAME card_slots COMMAND card_slots_test)
 
 # The v10 model (firmware/src/app/Model.h, app::v10; cutover X01 #135): sanitize's properties and the lock pool. COLOUR's table is the one
 # real registry row it reads; the rest is a fake engine (the registries link only for the factory builders, X04).
-add_executable(model_v10_test app/test_model_v10.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Params.cpp
+add_executable(model_v10_test app/test_model_v10.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Starters.cpp ../firmware/src/app/FactoryKits.cpp ../firmware/src/app/Params.cpp
     ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp
     ${FW_ENGINES})
 target_include_directories(model_v10_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/core)
@@ -212,7 +212,7 @@ target_compile_options(model_v10_test PRIVATE -Wall -Wextra -Wno-unused-paramete
 add_test(NAME model_v10 COMMAND model_v10_test)
 
 # Cards on the table (firmware/src/app/Cards.h, P05 #170): each kind lands and lifts exactly, covering, ramps, LIFE; the deck table it bakes.
-add_executable(cards_test app/test_cards.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Params.cpp
+add_executable(cards_test app/test_cards.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Starters.cpp ../firmware/src/app/FactoryKits.cpp ../firmware/src/app/Params.cpp
     ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp
     ${FW_ENGINES})
 target_include_directories(cards_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/core)
@@ -223,7 +223,7 @@ add_test(NAME cards COMMAND cards_test)
 # NMPJ, the v10 project file (firmware/src/app/ProjectFile.*, app::v10; cutover X02 #136) on the real registries, and its loader fuzzer: a
 # deterministic mutation run sized for CI, under the address and undefined-behaviour sanitizers (tests/fuzz/fuzz_project.cpp; DBOY_FUZZ_ITERS).
 file(GLOB _v10_file_engines CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/core/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/engines/*.cpp)
-set(_v10_file_srcs ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Params.cpp
+set(_v10_file_srcs ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/FactoryPhrases.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Starters.cpp ../firmware/src/app/FactoryKits.cpp ../firmware/src/app/Params.cpp
     ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp ${_v10_file_engines})
 add_executable(project_file_v10_test storage/test_project_file_v10.cpp ${_v10_file_srcs})
 target_include_directories(project_file_v10_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
@@ -231,6 +231,17 @@ target_link_libraries(project_file_v10_test PRIVATE fw_dsp_config)
 target_compile_definitions(project_file_v10_test PRIVATE DBOY_STORAGE_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/storage/fixtures")
 target_compile_options(project_file_v10_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME project_file_v10 COMMAND project_file_v10_test)
+# Phrases from Standard MIDI Files (F05 #311, app/MidiPhrase.*) and their fuzzer (tests/fuzz/fuzz_midi.cpp, under ASan and UBSan).
+add_executable(midi_phrase_test app/test_midi_phrase.cpp ../firmware/src/app/MidiPhrase.cpp ${_v10_file_srcs})
+target_include_directories(midi_phrase_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_link_libraries(midi_phrase_test PRIVATE fw_dsp_config)
+add_test(NAME midi_phrase COMMAND midi_phrase_test)
+add_executable(fuzz_midi fuzz/fuzz_midi.cpp ../firmware/src/app/MidiPhrase.cpp ${_v10_file_srcs})
+target_include_directories(fuzz_midi PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_link_libraries(fuzz_midi PRIVATE fw_dsp_config)
+target_compile_options(fuzz_midi PRIVATE -Wall -Wextra -Wno-unused-parameter -fsanitize=address,undefined -fno-sanitize=null,nonnull-attribute,returns-nonnull-attribute -fno-sanitize-recover=all -fno-omit-frame-pointer)
+target_link_options(fuzz_midi PRIVATE -fsanitize=address,undefined)
+add_test(NAME fuzz_midi COMMAND fuzz_midi)
 add_executable(fuzz_project fuzz/fuzz_project.cpp ${_v10_file_srcs})
 target_include_directories(fuzz_project PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(fuzz_project PRIVATE fw_dsp_config)
@@ -243,9 +254,9 @@ add_test(NAME fuzz_project COMMAND fuzz_project)
 # PanelState + the Project/Transport/samples + the collaborators + the roles, and driving its bindings/cells and the typed lock transitions (issue #33).
 add_executable(panel_modes_test app/test_panel_modes.cpp ../firmware/src/app/Panel.cpp ../firmware/src/app/Bindings.cpp
     ../firmware/src/app/modes/PlayMode.cpp ../firmware/src/app/modes/StepMode.cpp ../firmware/src/app/modes/StepTracker.cpp
-    ../firmware/src/app/modes/MixerMode.cpp ../firmware/src/app/modes/RecordMode.cpp ../firmware/src/app/modes/WorldMode.cpp ../firmware/src/app/modes/ListenMode.cpp
+    ../firmware/src/app/modes/MixerMode.cpp ../firmware/src/app/modes/RecordMode.cpp ../firmware/src/app/modes/WorldMode.cpp ../firmware/src/app/modes/ListenMode.cpp ../firmware/src/app/modes/SourceMode.cpp ../firmware/src/app/FactoryPhrases.cpp
     ../firmware/src/app/modes/SoundMode.cpp ../firmware/src/app/modes/BrowseMode.cpp ../firmware/src/app/modes/SaveMode.cpp ../firmware/src/app/modes/FxMode.cpp ../firmware/src/app/modes/HarmonyMode.cpp ../firmware/src/app/modes/ProjectMode.cpp ../firmware/src/app/modes/Views.cpp
-    ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp
+    ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Starters.cpp ../firmware/src/app/FactoryKits.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp
     ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp)
 target_include_directories(panel_modes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(panel_modes_test)
@@ -255,9 +266,9 @@ add_test(NAME panel_modes COMMAND panel_modes_test)
 # The golden-image gate: every screen state of tests/app/ScreenStates.h against the reference pictures committed in tests/app/golden (see test_screens_golden.cpp:
 # DBOY_UPDATE_GOLDEN=1 tests/build/screens_golden_test rewrites them). The extractions out of app::Ui must keep it green with no change to the references.
 add_executable(screens_golden_test app/test_screens_golden.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp
-    ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp
-    ../firmware/src/app/Ui.cpp ../firmware/src/app/Print.cpp ../firmware/src/app/Panel.cpp ../firmware/src/app/Bindings.cpp ../firmware/src/app/modes/StepTracker.cpp ../firmware/src/app/modes/StepMode.cpp ../firmware/src/app/modes/SoundMode.cpp ../firmware/src/app/modes/MixerMode.cpp ../firmware/src/app/modes/PlayMode.cpp ../firmware/src/app/modes/ProjectMode.cpp ../firmware/src/app/modes/Views.cpp ../firmware/src/app/modes/BrowseMode.cpp ../firmware/src/app/modes/SaveMode.cpp ../firmware/src/app/modes/FxMode.cpp ../firmware/src/app/modes/HarmonyMode.cpp ../firmware/src/app/modes/RecordMode.cpp ../firmware/src/app/modes/WorldMode.cpp ../firmware/src/app/modes/ListenMode.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp
-    ../firmware/src/gfx/Canvas.cpp ../firmware/src/gfx/Screen.cpp ../firmware/src/gfx/Splash.cpp ../firmware/src/gfx/SplashArt.cpp ../firmware/src/app/Sequencer.cpp ../firmware/src/app/DemoSet.cpp ../firmware/src/views/WorldView.cpp ../firmware/src/gfx/Backdrop.cpp ../firmware/src/gfx/fonts/Fonts.cpp)
+    ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Starters.cpp ../firmware/src/app/FactoryKits.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp
+    ../firmware/src/app/Ui.cpp ../firmware/src/app/UiMidi.cpp ../firmware/src/app/Print.cpp ../firmware/src/app/Panel.cpp ../firmware/src/app/Bindings.cpp ../firmware/src/app/modes/StepTracker.cpp ../firmware/src/app/modes/StepMode.cpp ../firmware/src/app/modes/SoundMode.cpp ../firmware/src/app/modes/MixerMode.cpp ../firmware/src/app/modes/PlayMode.cpp ../firmware/src/app/modes/ProjectMode.cpp ../firmware/src/app/modes/Views.cpp ../firmware/src/app/modes/BrowseMode.cpp ../firmware/src/app/modes/SaveMode.cpp ../firmware/src/app/modes/FxMode.cpp ../firmware/src/app/modes/HarmonyMode.cpp ../firmware/src/app/modes/RecordMode.cpp ../firmware/src/app/modes/WorldMode.cpp ../firmware/src/app/modes/ListenMode.cpp ../firmware/src/app/modes/SourceMode.cpp ../firmware/src/app/FactoryPhrases.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp
+    ../firmware/src/gfx/Canvas.cpp ../firmware/src/gfx/Screen.cpp ../firmware/src/gfx/Splash.cpp ../firmware/src/gfx/SplashArt.cpp ../firmware/src/app/Sequencer.cpp ../firmware/src/app/Harmony.cpp ../firmware/src/app/WorldSlots.cpp ../firmware/src/app/DemoSet.cpp ../firmware/src/views/WorldView.cpp ../firmware/src/gfx/Backdrop.cpp ../firmware/src/gfx/fonts/Fonts.cpp)
 target_include_directories(screens_golden_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(screens_golden_test)
 target_compile_definitions(screens_golden_test PRIVATE DBOY_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/app/golden")
@@ -320,7 +331,7 @@ add_test(NAME keymap COMMAND keymap_test)
 
 # Screen budgets: tiles changed per frame while playing, per view, against docs/LEDGER.md "Screens" (test_screen_budget.cpp).
 add_executable(screen_budget_test app/test_screen_budget.cpp board/FakeLcdBus.cpp ../firmware/src/board/Lcd.cpp
-    ../firmware/src/app/Sequencer.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+    ../firmware/src/app/Sequencer.cpp ../firmware/src/app/Harmony.cpp ../firmware/src/app/WorldSlots.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(screen_budget_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(screen_budget_test)
 target_compile_definitions(screen_budget_test PRIVATE DBOY_LCD_FAKE_BUS=1 DBOY_LEDGER="${CMAKE_CURRENT_SOURCE_DIR}/../docs/LEDGER.md")
@@ -336,8 +347,8 @@ target_link_libraries(fw_dsp PUBLIC fw_dsp_config)
 set_source_files_properties(${FW_DSP_PLAITS} PROPERTIES COMPILE_OPTIONS -w)
 
 add_executable(render_song app/render_song.cpp
-    ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Starters.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp
-    ../firmware/src/app/Ui.cpp ../firmware/src/app/Print.cpp ../firmware/src/app/Panel.cpp ../firmware/src/app/Bindings.cpp ../firmware/src/app/modes/StepTracker.cpp ../firmware/src/app/modes/StepMode.cpp ../firmware/src/app/modes/SoundMode.cpp ../firmware/src/app/modes/MixerMode.cpp ../firmware/src/app/modes/PlayMode.cpp ../firmware/src/app/modes/ProjectMode.cpp ../firmware/src/app/modes/Views.cpp ../firmware/src/app/modes/BrowseMode.cpp ../firmware/src/app/modes/SaveMode.cpp ../firmware/src/app/modes/FxMode.cpp ../firmware/src/app/modes/HarmonyMode.cpp ../firmware/src/app/modes/RecordMode.cpp ../firmware/src/app/modes/WorldMode.cpp ../firmware/src/app/modes/ListenMode.cpp ../firmware/src/app/Sequencer.cpp ../firmware/src/app/MidiExport.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp
+    ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Starters.cpp ../firmware/src/app/FactoryKits.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp
+    ../firmware/src/app/Ui.cpp ../firmware/src/app/UiMidi.cpp ../firmware/src/app/Print.cpp ../firmware/src/app/Panel.cpp ../firmware/src/app/Bindings.cpp ../firmware/src/app/modes/StepTracker.cpp ../firmware/src/app/modes/StepMode.cpp ../firmware/src/app/modes/SoundMode.cpp ../firmware/src/app/modes/MixerMode.cpp ../firmware/src/app/modes/PlayMode.cpp ../firmware/src/app/modes/ProjectMode.cpp ../firmware/src/app/modes/Views.cpp ../firmware/src/app/modes/BrowseMode.cpp ../firmware/src/app/modes/SaveMode.cpp ../firmware/src/app/modes/FxMode.cpp ../firmware/src/app/modes/HarmonyMode.cpp ../firmware/src/app/modes/RecordMode.cpp ../firmware/src/app/modes/WorldMode.cpp ../firmware/src/app/modes/ListenMode.cpp ../firmware/src/app/modes/SourceMode.cpp ../firmware/src/app/FactoryPhrases.cpp ../firmware/src/app/Sequencer.cpp ../firmware/src/app/Harmony.cpp ../firmware/src/app/WorldSlots.cpp ../firmware/src/app/MidiExport.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp
     ../firmware/src/audio/PatchMap.cpp ../firmware/src/audio/WaveStore.cpp ../firmware/src/audio/Sampler.cpp ../firmware/src/audio/Instrument.cpp
     ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxRepeat.cpp)
 target_include_directories(render_song PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
@@ -358,17 +369,24 @@ target_compile_definitions(demo_listen_test PRIVATE DBOY_COST_LEAN=1 DBOY_LEAN=1
 target_link_libraries(demo_listen_test PRIVATE fw_dsp)
 target_compile_options(demo_listen_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME demo_listen COMMAND demo_listen_test)
+# ... as the board plays it (the lean voice and the C3 host's engine rows: DRUM, METAL, FM, MODAL, STRING, PRISM). The plain build plays an engine
+# row as CATHODE's default patch, so listening renders of kits and Starters come from this one.
+add_executable(render_song_lean $<TARGET_PROPERTY:render_song,SOURCES> ../firmware/src/lean/LeanPart.cpp ../firmware/src/audio/EngineLanes.cpp ../firmware/src/audio/HostRows.cpp ../firmware/src/lean/LeanEngine.cpp)
+target_include_directories(render_song_lean PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_definitions(render_song_lean PRIVATE DBOY_COST_LEAN=1 DBOY_LEAN=1 DBOY_LEAN_DEFAULT=1 DBOY_OLD_ENGINE=0)
+target_link_libraries(render_song_lean PRIVATE fw_dsp)
+target_compile_options(render_song_lean PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
 # The lean voice (firmware/src/lean, docs/LEAN_VOICE.md) on the host: a library preset through lean::Part, timed per voice-sample, written as a WAV.
 add_executable(lean_bench lean/lean_bench.cpp ../firmware/src/lean/LeanPart.cpp ../firmware/src/audio/PatchMap.cpp
-    ../firmware/src/app/Params.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ${FW_ENGINES})
+    ../firmware/src/app/Params.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Starters.cpp ../firmware/src/app/FactoryKits.cpp ${FW_ENGINES})
 target_include_directories(lean_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
 target_link_libraries(lean_bench PRIVATE fw_dsp)
 target_compile_options(lean_bench PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
 # The shared synth voice pool (lean::VoicePool, S03 #130): a part sounds the same sharing it; the steal order when it is empty.
 add_executable(voice_pool_test lean/test_voice_pool.cpp ../firmware/src/lean/LeanPart.cpp ../firmware/src/audio/PatchMap.cpp
-    ../firmware/src/app/Params.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ${FW_ENGINES})
+    ../firmware/src/app/Params.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Starters.cpp ../firmware/src/app/FactoryKits.cpp ${FW_ENGINES})
 target_include_directories(voice_pool_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(voice_pool_test PRIVATE fw_dsp)
 target_compile_options(voice_pool_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
@@ -376,7 +394,7 @@ add_test(NAME voice_pool COMMAND voice_pool_test)
 
 # The CATHODE engine row (firmware/src/lean/LeanEngine.cpp, X04 #138): the lean voice through C3, bit for bit lean::Part's in sixteens.
 add_executable(cathode_row_test lean/test_cathode_row.cpp ../firmware/src/lean/LeanPart.cpp ../firmware/src/lean/LeanEngine.cpp ../firmware/src/audio/HostRows.cpp ../firmware/src/audio/PatchMap.cpp
-    ../firmware/src/app/Params.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ${FW_ENGINES})
+    ../firmware/src/app/Params.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Starters.cpp ../firmware/src/app/FactoryKits.cpp ${FW_ENGINES})
 target_include_directories(cathode_row_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(cathode_row_test PRIVATE fw_dsp)
 target_compile_definitions(cathode_row_test PRIVATE DBOY_COST_LEAN=1)
@@ -389,13 +407,21 @@ target_link_libraries(fastmath_check PRIVATE fw_dsp)
 target_compile_options(fastmath_check PRIVATE -Wall -Wextra)
 add_test(NAME lean_fastmath COMMAND fastmath_check)
 
+# The CATHODE -> PRISM translator and its grade (#366, N-C3): offline, not a test (tools/prism_translate.cpp says how to run it).
+add_executable(prism_translate ../tools/prism_translate.cpp ../firmware/src/lean/LeanPart.cpp ../firmware/src/lean/LeanEngine.cpp ../firmware/src/audio/HostRows.cpp ../firmware/src/audio/PatchMap.cpp
+    ../firmware/src/audio/WaveStore.cpp ../firmware/src/app/Params.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ${FW_ENGINES})
+target_include_directories(prism_translate PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_link_libraries(prism_translate PRIVATE fw_dsp)
+target_compile_definitions(prism_translate PRIVATE DBOY_COST_LEAN=1 DBOY_WTP_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../content/data/wtp")
+target_compile_options(prism_translate PRIVATE -Wall -Wextra -Wno-unused-parameter)
+
 add_executable(wt_pyramid ../tools/wt_pyramid.cpp)
 target_link_libraries(wt_pyramid PRIVATE fw_dsp)
 target_compile_options(wt_pyramid PRIVATE -Wall -Wextra)
 
 add_executable(audio_test app/test_audio.cpp ../firmware/src/audio/Recorder.cpp ../firmware/src/audio/SongExport.cpp
-    ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp
-    ../firmware/src/app/Ui.cpp ../firmware/src/app/Print.cpp ../firmware/src/app/Panel.cpp ../firmware/src/app/Bindings.cpp ../firmware/src/app/modes/StepTracker.cpp ../firmware/src/app/modes/StepMode.cpp ../firmware/src/app/modes/SoundMode.cpp ../firmware/src/app/modes/MixerMode.cpp ../firmware/src/app/modes/PlayMode.cpp ../firmware/src/app/modes/ProjectMode.cpp ../firmware/src/app/modes/Views.cpp ../firmware/src/app/modes/BrowseMode.cpp ../firmware/src/app/modes/SaveMode.cpp ../firmware/src/app/modes/FxMode.cpp ../firmware/src/app/modes/HarmonyMode.cpp ../firmware/src/app/modes/RecordMode.cpp ../firmware/src/app/modes/WorldMode.cpp ../firmware/src/app/modes/ListenMode.cpp ../firmware/src/app/Sequencer.cpp ../firmware/src/app/MidiExport.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp
+    ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Starters.cpp ../firmware/src/app/FactoryKits.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp
+    ../firmware/src/app/Ui.cpp ../firmware/src/app/UiMidi.cpp ../firmware/src/app/Print.cpp ../firmware/src/app/Panel.cpp ../firmware/src/app/Bindings.cpp ../firmware/src/app/modes/StepTracker.cpp ../firmware/src/app/modes/StepMode.cpp ../firmware/src/app/modes/SoundMode.cpp ../firmware/src/app/modes/MixerMode.cpp ../firmware/src/app/modes/PlayMode.cpp ../firmware/src/app/modes/ProjectMode.cpp ../firmware/src/app/modes/Views.cpp ../firmware/src/app/modes/BrowseMode.cpp ../firmware/src/app/modes/SaveMode.cpp ../firmware/src/app/modes/FxMode.cpp ../firmware/src/app/modes/HarmonyMode.cpp ../firmware/src/app/modes/RecordMode.cpp ../firmware/src/app/modes/WorldMode.cpp ../firmware/src/app/modes/ListenMode.cpp ../firmware/src/app/modes/SourceMode.cpp ../firmware/src/app/FactoryPhrases.cpp ../firmware/src/app/Sequencer.cpp ../firmware/src/app/Harmony.cpp ../firmware/src/app/WorldSlots.cpp ../firmware/src/app/MidiExport.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp
     ../firmware/src/audio/PatchMap.cpp ../firmware/src/audio/WaveStore.cpp ../firmware/src/audio/Sampler.cpp ../firmware/src/audio/Instrument.cpp
     ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxRepeat.cpp)
 target_include_directories(audio_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
@@ -417,6 +443,7 @@ target_compile_options(preset_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME preset COMMAND preset_test)
 add_test(NAME sound_ids COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/sound_ids.sh)   # S02: nothing outside the model and file code is keyed by kParts
 add_test(NAME knob_names COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/knob_names.sh)   # control clarity: knobs are named by label, never numbered (ceiling only goes down)
+add_test(NAME toasts COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/toasts.sh)   # design 11.5: every toast is a row of app/Toasts.h (4 words, 24 characters)
 # web/www/web-state.js: the page's reading of wb_state, made from web/src/WebState.def (tools/gen_web_state.cpp; check_all.sh checks it)
 add_executable(web_state ../tools/gen_web_state.cpp)
 target_include_directories(web_state PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/../web/src)
@@ -432,8 +459,8 @@ target_compile_options(web_state PRIVATE -Wall -Wextra -Wno-unused-parameter)
 # Only these targets get -ffp-contract=off: the screen goldens and the fastmath limits assume FMA contraction. DBOY_UPDATE_GOLDEN=1 rewrites
 # the goldens (and needs a line in docs/CHANGE_MANIFEST.md).
 set(AUDIO_GOLDEN_SRCS audio/test_audio_golden.cpp ${_engine_srcs} ../firmware/src/lean/LeanPart.cpp
-    ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp
-    ../firmware/src/app/Sequencer.cpp ../firmware/src/app/MidiExport.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp
+    ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Starters.cpp ../firmware/src/app/FactoryKits.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp
+    ../firmware/src/app/Sequencer.cpp ../firmware/src/app/Harmony.cpp ../firmware/src/app/WorldSlots.cpp ../firmware/src/app/MidiExport.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp
     ../firmware/src/audio/PatchMap.cpp ../firmware/src/audio/WaveStore.cpp ../firmware/src/audio/Sampler.cpp ../firmware/src/audio/Instrument.cpp ../firmware/src/audio/EngineLanes.cpp ../firmware/src/audio/HostRows.cpp ../firmware/src/lean/LeanEngine.cpp
     ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxRepeat.cpp)
 add_library(fw_dsp_exact STATIC ${FW_DSP_SRCS} ${FW_DSP_PLAITS})
@@ -459,6 +486,10 @@ target_include_directories(engine_exact_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}
 target_compile_options(engine_exact_test PRIVATE -O2 -ffp-contract=off -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(engine_exact_test PRIVATE fw_dsp_exact)
 add_test(NAME engine_exact COMMAND engine_exact_test)
+# The factory presets' bench (C08 #336): tools/engine_presets.py reads the engines through it (dump) and renders its lints with it. Not a test.
+add_executable(preset_lab engines/preset_lab.cpp ${_engine_srcs})
+target_include_directories(preset_lab PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engines ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_link_libraries(preset_lab PRIVATE fw_dsp_config)
 
 # What the real content asks of the shared voice pools (S03 #130): every factory project, DEMO V0 and the stress project, 32 bars each; fails on a steal.
 set(_pool_srcs ${AUDIO_GOLDEN_SRCS})
@@ -591,14 +622,15 @@ target_compile_options(listens_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(listens_test PRIVATE fw_dsp)
 add_test(NAME listens COMMAND listens_test)
 
-# Compile each shared firmware source once per set of flags, not once per test binary (CI's host tier was ~1,300 compiles a run on two
-# cores; a header change missed ccache in every copy). Must stay last: it rewrites the executables defined above. A firmware .cpp that
-# several executables list with the same flags (definitions, options, include directories, linked libraries) becomes one object
-# library they all take $<TARGET_OBJECTS> from, so every binary links exactly the objects it did before. Test-only path definitions
-# (*_DIR, *_REF, *_FIXTURES, DBOY_LEDGER, DBOY_PARAM_IDS: no firmware source reads them), warning flags, include directories
-# under tests/ (none shadows a firmware header) and the fork's fw_dsp/fw_dsp_config (its defines are read only behind its own headers)
-# don't split the sets. Proof that this changes no object: the objects compare identical against a build without it (see the PR). A target whose SOURCES name
-# another's through a generator expression this can't expand keeps its own compiles.
+# Compile each shared firmware source once per set of flags it can see, not once per test binary (CI's host tier was ~1,300
+# compiles a run on two cores; a header change missed ccache in every copy). Must stay last: it rewrites the executables defined
+# above. A firmware .cpp that several executables list with the same effective flags becomes one object library they all take
+# $<TARGET_OBJECTS> from, so every binary links exactly the objects it did before. Effective flags: compile options (warnings
+# aside), include directories (tests/ shadows no firmware header), linked libraries (fw_dsp and fw_dsp_config alike), and only the
+# definitions whose name the source or a header it includes can read (tests/share_reach.py; a target's DBOY_COST_LEAN does not split
+# an engine that never reads it). Proof that this changes no object: the objects compare identical against a build without it
+# (PR #314 and its follow-up). Any firmware edit reconfigures (CMAKE_CONFIGURE_DEPENDS), so the reach never goes stale. A target
+# whose SOURCES name another's through a generator expression this can't expand keeps its own compiles.
 function(share_firmware_objects)
     get_property(_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
     set(_exes "")
@@ -633,21 +665,22 @@ function(share_firmware_objects)
         endforeach()
         set(_lit_${_t} "${_out}")
     endforeach()
-    # 2. the flags that can change an object: one key per executable
+    # 2. per executable: its definitions, and the rest of the flags that can change an object
+    set(_all_macros "")
+    set(_all_srcs "")
+    set(_all_incs "")
     foreach(_t ${_exes})
-        set(_defs "")
         foreach(_p d o i l)
             set(_${_p} "")
         endforeach()
         get_target_property(_d ${_t} COMPILE_DEFINITIONS)
-        foreach(_x ${_d})
-            if(NOT _x MATCHES "^DBOY_([A-Z_]*_DIR|[A-Z_]*_REF|[A-Z_]*_FIXTURES|LEDGER|PARAM_IDS)=|-NOTFOUND$")
-                list(APPEND _defs ${_x})
-            endif()
-        endforeach()
+        list(FILTER _d EXCLUDE REGEX "-NOTFOUND$")
         get_target_property(_o ${_t} COMPILE_OPTIONS)
         list(FILTER _o EXCLUDE REGEX "^-W")                                  # warnings don't change the object
         get_target_property(_i ${_t} INCLUDE_DIRECTORIES)
+        if(_i)
+            list(APPEND _all_incs ${_i})
+        endif()
         list(FILTER _i EXCLUDE REGEX "^${CMAKE_CURRENT_SOURCE_DIR}(/|$)")     # tests/ shadows no firmware header
         get_target_property(_l ${_t} LINK_LIBRARIES)
         list(FILTER _l EXCLUDE REGEX "^(fw_dsp|fw_dsp_config|Threads::Threads)$")   # the fork's headers and defines change no object outside it
@@ -656,10 +689,56 @@ function(share_firmware_objects)
                 set(_${_p} "")
             endif()
         endforeach()
-        string(SHA1 _key "${_defs}|${_o}|${_i}|${_l}")
-        string(SUBSTRING ${_key} 0 10 _key)
-        set(_key_${_t} ${_key})
+        set(_defs_${_t} "${_d}")
+        set(_rest_${_t} "${_o}|${_i}|${_l}")
+        foreach(_x ${_d})
+            string(REGEX REPLACE "=.*" "" _x "${_x}")
+            list(APPEND _all_macros ${_x})
+        endforeach()
+        if(NOT _t IN_LIST _frozen)
+            foreach(_s ${_lit_${_t}})
+                get_filename_component(_a ${_s} ABSOLUTE BASE_DIR ${CMAKE_CURRENT_SOURCE_DIR})
+                if(_a MATCHES "/firmware/src/.*\\.(cpp|c)$")
+                    list(APPEND _all_srcs ${_a})
+                endif()
+            endforeach()
+        endif()
     endforeach()
+    # which of those definitions each source can read
+    list(REMOVE_DUPLICATES _all_macros)
+    list(REMOVE_DUPLICATES _all_srcs)
+    string(REPLACE ";" "\n" _m "${_all_macros}")
+    string(REPLACE ";" "\n" _s "${_all_srcs}")
+    file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/share_macros.txt "${_m}\n")
+    file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/share_sources.txt "${_s}\n")
+    list(REMOVE_DUPLICATES _all_incs)
+    list(FILTER _all_incs EXCLUDE REGEX "^\\$<")   # generator expressions: none today
+    string(REPLACE ";" "\n" _inc "${_all_incs}")
+    file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/share_incdirs.txt "${_inc}\n")
+    execute_process(COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/share_reach.py ${CMAKE_CURRENT_BINARY_DIR}/share_reach.cmake
+        ${CMAKE_CURRENT_SOURCE_DIR}/.. ${CMAKE_CURRENT_BINARY_DIR}/share_macros.txt ${CMAKE_CURRENT_BINARY_DIR}/share_sources.txt
+        ${CMAKE_CURRENT_BINARY_DIR}/share_incdirs.txt RESULT_VARIABLE _rc)
+    if(NOT _rc EQUAL 0)
+        message(FATAL_ERROR "tests/share_reach.py failed")
+    endif()
+    include(${CMAKE_CURRENT_BINARY_DIR}/share_reach.cmake)
+    file(GLOB_RECURSE _fw_all CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/*.h ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/*.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/dsp/include/*.h)   # an edit can change what reaches what: reconfigure
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_fw_all} ${CMAKE_CURRENT_SOURCE_DIR}/share_reach.py)
+    # the key of (executable, source): the definitions that reach the source, and the rest of the executable's flags
+    function(_share_key _t _a _outvar)
+        string(MAKE_C_IDENTIFIER "${_a}" _sid)
+        set(_k "")
+        foreach(_x ${_defs_${_t}})
+            string(REGEX REPLACE "=.*" "" _n "${_x}")
+            if(_n IN_LIST _reach_${_sid})
+                list(APPEND _k ${_x})
+            endif()
+        endforeach()
+        string(SHA1 _h "${_k}|${_rest_${_t}}|${_a}")
+        string(SUBSTRING ${_h} 0 16 _h)
+        set(${_outvar} ${_h} PARENT_SCOPE)
+    endfunction()
     # 3. count each (firmware source, key) pair over the executables
     foreach(_t ${_exes})
         if(_t IN_LIST _frozen)
@@ -668,7 +747,7 @@ function(share_firmware_objects)
         foreach(_s ${_lit_${_t}})
             get_filename_component(_a ${_s} ABSOLUTE BASE_DIR ${CMAKE_CURRENT_SOURCE_DIR})
             if(_a MATCHES "/firmware/src/.*\\.(cpp|c)$")
-                string(MAKE_C_IDENTIFIER "${_key_${_t}}_${_a}" _id)
+                _share_key(${_t} ${_a} _id)
                 if(NOT DEFINED _n_${_id})
                     set(_n_${_id} 0)
                 endif()
@@ -685,10 +764,12 @@ function(share_firmware_objects)
         set(_out "")
         foreach(_s ${_lit_${_t}})
             get_filename_component(_a ${_s} ABSOLUTE BASE_DIR ${CMAKE_CURRENT_SOURCE_DIR})
-            string(MAKE_C_IDENTIFIER "${_key_${_t}}_${_a}" _id)
+            set(_id none)
+            if(_a MATCHES "/firmware/src/.*\\.(cpp|c)$")
+                _share_key(${_t} ${_a} _id)
+            endif()
             if(_a MATCHES "/firmware/src/.*\\.(cpp|c)$" AND _n_${_id} GREATER 1)
-                string(MD5 _h "${_id}")
-                string(SUBSTRING ${_h} 0 12 _h)
+                string(SUBSTRING ${_id} 0 12 _h)
                 set(_lib fwobj_${_h})
                 if(NOT TARGET ${_lib})
                     add_library(${_lib} OBJECT ${_a})
@@ -715,4 +796,6 @@ function(share_firmware_objects)
     endforeach()
     message(STATUS "shared firmware objects: ${_made} object libraries")
 endfunction()
-share_firmware_objects()
+if(NOT DBOY_NO_SHARE)   # -DDBOY_NO_SHARE=ON: every target compiles its own copy (the baseline the identity proof compares with)
+    share_firmware_objects()
+endif()

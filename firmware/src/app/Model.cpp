@@ -518,6 +518,8 @@ void sanitize(Ground& g) {
         clampTo(h.range, lim::kRange.lo, lim::kRange.hi);
         clampTo(h.stray, lim::kStray.lo, lim::kStray.hi);
         clampTo(h.reach, lim::kReach.lo, lim::kReach.hi);
+        clampTo(h.rotate, 0, cap::kPhraseSteps - 1);
+        if (h.rate >= kPhraseRates) h.rate = PR_NORMAL;
     }
     Progression& p = g.prog;
     for (ChordSlot& c : p.slots) {
@@ -586,6 +588,46 @@ void sanitize(Ground& g) {
     for (int lane = 0; lane < cap::kLanes; ++lane) markLocks(g, lane);   // derived: a loaded or copied Ground's bits are never trusted
 }
 
+// ---- phrases
+int findPhrase(const Project& pj, uint16_t id) {
+    if (!id) return -1;
+    for (int i = 0; i < cap::kProjectPhrases; ++i)
+        if (pj.phrases[i].id == id) return i;
+    return -1;
+}
+
+bool phraseInUse(const Project& pj, uint16_t id) {
+    for (const Ground& g : pj.grounds)
+        for (const LaneHead& h : g.lanes)
+            if (h.source == SRC_PHRASE && h.phrase == id) return true;
+    return false;
+}
+
+int keepPhrase(Project& pj, const Phrase& ph) {
+    if (!ph.id) return -1;
+    int at = findPhrase(pj, ph.id);
+    for (int i = 0; i < cap::kProjectPhrases && at < 0; ++i)
+        if (!pj.phrases[i].id) at = i;
+    for (int i = 0; i < cap::kProjectPhrases && at < 0; ++i)
+        if (!phraseInUse(pj, pj.phrases[i].id)) at = i;
+    if (at < 0) return -1;
+    pj.phrases[at] = ph;
+    sanitize(pj.phrases[at]);
+    return at;
+}
+
+void sanitize(Phrase& ph) {
+    if (!ph.id) { memset(&ph, 0, sizeof(ph)); return; }
+    if (!isPhraseKind(ph.kind)) ph.kind = (uint8_t)Role::None;
+    clampTo(ph.len, 1, cap::kPhraseSteps);
+    ph.name[kPhraseName - 1] = 0;
+    const size_t n = strlen(ph.name);
+    memset(ph.name + n, 0, (size_t)kPhraseName - n);   // the same bytes every time
+    for (int i = 0; i < ph.len; ++i) sanitizeStep(ph.steps[i]);
+    constexpr int kNewGate = 20;   // a new lane's (freshLane)
+    for (int i = ph.len; i < cap::kPhraseSteps; ++i) freshStep(ph.steps[i], kNewGate);
+}
+
 void sanitize(Project& pj, ParamsOf paramsOf) {
     pj.name[sizeof(pj.name) - 1] = 0;
     clampTo(pj.bpm, lim::kBpm.lo, lim::kBpm.hi);
@@ -616,6 +658,11 @@ void sanitize(Project& pj, ParamsOf paramsOf) {
         }
     }
     sanitizeFx(pj.fx);
+    for (int i = 0; i < cap::kProjectPhrases; ++i) {   // one slot per id: a second copy goes
+        Phrase& ph = pj.phrases[i];
+        if (ph.id && findPhrase(pj, ph.id) != i) ph.id = 0;
+        sanitize(ph);
+    }
     for (Ground& g : pj.grounds) {
         sanitize(g);
         for (int i = 0; i < g.nLocks; ++i) {   // a sound parameter's lock, against the lane's sound
@@ -897,17 +944,43 @@ void kitOf(const Project& pj, const char* name, Kit& out) {
     out.fx = pj.fx;
 }
 
-void applyKit(Project& pj, const Kit& k) {
-    for (int l = 0; l < cap::kLanes; ++l) {
-        Sound& s = pj.sounds[l];
-        const uint8_t ch = s.midiCh, note = s.midiNote, mute = s.mute;
-        if (s.engine != k.sounds[l].engine)
-            for (Ground& g : pj.grounds) clearLaneEngineLocks(g, l);
-        s = k.sounds[l];
-        s.midiCh = ch;
-        s.midiNote = note;
-        s.mute = mute;
+void putKitSound(Sound& s, const Sound& in) {
+    const uint8_t ch = s.midiCh, note = s.midiNote, mute = s.mute;
+    s = in;
+    s.midiCh = ch;
+    s.midiNote = note;
+    s.mute = mute;
+}
+
+void applyKitSound(Project& pj, int lane, const Sound& in) {
+    if (pj.sounds[lane].engine != in.engine)
+        for (Ground& g : pj.grounds) clearLaneEngineLocks(g, lane);
+    putKitSound(pj.sounds[lane], in);
+}
+
+uint16_t kitEngineLanes(const Project& pj, const Kit& k) {
+    uint16_t m = 0;
+    for (int l = 0; l < cap::kLanes; ++l)
+        if (pj.sounds[l].engine != k.sounds[l].engine) m |= (uint16_t)(1u << l);
+    return m;
+}
+
+void clearEngineLocks(Ground& g, uint16_t lanes) {
+    uint16_t hit = 0;   // the lanes that had one: only their Ground::locked bits change
+    for (uint32_t m = lanes; m; m &= m - 1) if (g.locked[__builtin_ctz(m)]) hit |= (uint16_t)(1u << __builtin_ctz(m));
+    if (!hit) return;
+    int n = 0;
+    for (int i = 0; i < g.nLocks; ++i) {
+        const StepLock& k = g.locks[i];
+        if (k.key < kLockColour && ((hit >> (k.pos / cap::kMaxSteps)) & 1)) continue;
+        g.locks[n++] = k;
     }
+    eraseLocks(g, n, g.nLocks - n);   // (the dropped ones are the tail now: zeroed, as every erase leaves it)
+    for (uint32_t m = hit; m; m &= m - 1) markLocks(g, __builtin_ctz(m));
+}
+
+void applyKit(Project& pj, const Kit& k) {
+    for (int l = 0; l < cap::kLanes; ++l) applyKitSound(pj, l, k.sounds[l]);
     pj.fx = k.fx;
 }
 

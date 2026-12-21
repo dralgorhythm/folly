@@ -22,7 +22,9 @@
 #include "app/modes/StepMode.h"
 #include "app/modes/Views.h"
 #include "app/modes/ListenMode.h"
+#include "app/modes/SourceMode.h"
 #include "app/modes/WorldMode.h"
+#include "midi/ControlMap.h"
 
 // The panel's behaviour: modes, the eight knob bindings, the keys, p-locks, undo, toasts. A port of the mockup's S object, bindings(),
 // pressKey(), layerDown()/layerUp() and their helpers; the toasts say the same words. It edits the Project in place and talks to the
@@ -39,7 +41,7 @@ class Ui : public Panel, public ViewSource {
     Ui(Project& pj, Transport& tp, const SampleLib& lib, Services& sv)
         : Panel(pj, tp, lib, sv),
           playMode_(*this), projectMode_(*this), stepMode_(*this), soundMode_(*this),
-          mixerMode_(*this, fxMode_), browseMode_(*this), saveMode_(*this), fxMode_(*this), recordMode_(*this), worldMode_(*this), listenMode_(*this), harmonyMode_(*this), temp_(tp.temp) { syncLoaded(); }
+          mixerMode_(*this, fxMode_), browseMode_(*this), saveMode_(*this), fxMode_(*this), recordMode_(*this), worldMode_(*this), listenMode_(*this), harmonyMode_(*this), sourceMode_(*this), temp_(tp.temp) { syncLoaded(); }
 
     // ---- input (main loop)
     // For the debug hook (board/DebugHook.h): put `part` on screen, find preset `id` in the BROWSE list and load it, as OK does. False if there is
@@ -50,11 +52,14 @@ class Ui : public Panel, public ViewSource {
     void keyDown(Key k);
     void keyUp(Key k);
     bool stepRecording() const { return (recHeld_ || recLatched_) && tp_.playing; }   // the lane keys write steps (L9)
+    bool noteLane() const;    // STEP: the selected lane follows the harmony (KEY or CHORD), so its lane keys are notes (H04c)
+    bool harmonyHeld() const { return infoDown_; }   // INFO held: the lane keys are chords (H04b)
     bool handHeld() const { return handDown_; }   // HAND held: the lane keys are the hand's cards (design L15)
     void layerDown(int i);
     void layerDown(int i, uint32_t block, uint16_t frame);   // as stamped in the key interrupt (S07): a lane key that plays plays on that sample
     void layerUp(int i);
     void turn(int encoder, int detents);
+    void midiControl(const midi::Control& c);   // MIDI DIN control (#400, midi/ControlMap.h), from the main loop; the body is app/UiMidi.cpp
     void tick();                         // timers: the long press, transport events from the sequencer
 
     // ---- what the screen and the LEDs read
@@ -75,6 +80,7 @@ class Ui : public Panel, public ViewSource {
     int stepSub() const { return stepMode_.sub(); }
     // ---- the tracker: STEP's third view, the same steps as rows (modes/StepTracker.cpp, docs/TRACKER.md)
     bool tracker() const { return ps.mode == Mode::Step && stepMode_.sub() == 2; }
+    const SourceMode& source() const { return sourceMode_; }   // the SOURCE page's phrase walk (gfx/Screen.cpp)
     const ListenMode& listen() const { return listenMode_; }   // the LISTEN page's points and source names (gfx/Screen.cpp)
     int trackerRow() const { return stepMode_.row(); }                // the cursor's row. Its step is cursor(): a lane shorter than the row repeats
     bool popover() const { return stepMode_.popover() && tracker(); }
@@ -115,8 +121,9 @@ class Ui : public Panel, public ViewSource {
     int lockIdx() const { return ps.lockIdx; }
     int slot() const { return slot_; }
     int loadedSlot() const { return loadedSlot_; }
+    int starter() const { return starter_; }   // the Starter MEMORY's NEW row deals next
     bool exporting() const { return exportSess_.running(); }
-    const char* exportNote() const { return exportSess_.note(); }   // how the last one ended, on EXPORT until the next
+    const char* exportNote() const { return exportSess_.noteText(); }   // how the last one ended, on EXPORT until the next
     const char* exportPlace() const { return exportSess_.place(); }
     const ExportStatus& exportStatus() const { return exportSess_.status(); }
     int exportSongIndex() const { return exportSess_.song(); }
@@ -126,6 +133,11 @@ class Ui : public Panel, public ViewSource {
     void browseReselect(int id) override { for (int i = 0; i < browseMode_.count(); ++i) if (browseMode_.item(i) == id) browseMode_.setIdx(i); }
     int browseIdx() const { return browseMode_.idx(); }
     int browseLoaded(int part) const { return loaded_[part]; }
+    bool browseKits() const { return browseMode_.kits(); }                             // BROWSE lists KITS
+    const char* browseKitName(int row) const { return browseMode_.kitName(row); }
+    bool browseKitOnCard(int row) const { return browseMode_.kitOnCard(row); }
+    int browseKitOn() const { return browseMode_.kitOn(); }                             // the KITS row last swapped in (-1: none)
+    bool browseKitWaiting() const { return browseMode_.kitWaiting(); }                 // ... and it has not landed yet
     int songRow() const { return 0; }   // no SONG screen since L11 (the web state still reads it until X07)
     bool autoDegrade() const { return autoDegrade_; }
     const char* toast() const { return toasts_.toast(clock_.nowMs()); }   // null when no toast is showing
@@ -209,9 +221,13 @@ class Ui : public Panel, public ViewSource {
     // slot A (SHIFT: B) until let go; pressed again in the same hold it latches, and a press on a latched lane lets it go.
     bool fxDown_ = false, fxThrew_ = false;
     bool handDown_ = false;
+    bool infoDown_ = false, infoUsed_ = false;   // INFO held / a lane key played a chord while held (its release then opens nothing)
+    uint8_t lastChord_ = 0;                      // the last tapped chord's degree: lane key 8 plays it again
     void handKey(int slot);   // HAND + a lane key: that card lands on the table, or lifts if it is there (design L15: on the bar, SHIFT now)
     uint32_t throwHeld_[cap::kSendSlots] = {}, throwLatch_[cap::kSendSlots] = {}, throwTapped_[cap::kSendSlots] = {};
     void throwKey(int lane);
+    void chordKey(int key);   // INFO held + a lane key (H04b)
+    void noteKey(int key);
     void throwSet(int lane, int slot, bool on);
     uint32_t laneDownAt_ = 0;
     uint8_t fillHold_ = FH_NONE;   // what the FILL key holds, as posted (app/Energy.h)
@@ -241,6 +257,7 @@ class Ui : public Panel, public ViewSource {
     WorldMode worldMode_;       //   the world slot on show
     ListenMode listenMode_;     //   the selected lane's four listen columns
     HarmonyMode harmonyMode_;   //   INFO's face, the progression's slot cursor
+    SourceMode sourceMode_;     //   (none: the lane's head is the state)
     Temp temp_;                 // TEMP's main-loop side (app/Temp.h): its log is the transport's
 
     mutable Ladder ladder_;   // a cache: ladder() rebuilds it when the signature moves

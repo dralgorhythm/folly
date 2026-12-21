@@ -10,6 +10,7 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | HOME | HOME | any | TEMPO · SWING · ENERGY · MAIN | ROOT · LEVEL · LENGTH · HITS |
 | WORLD | WORLD A | any | — · — · — · — | CYCLE · MISCHIEF · QUANTIZE · *CHANNEL* |
 | WORLD | WORLD B | any | — · — · — · — | CYCLE · MISCHIEF · QUANTIZE · *CHANNEL* |
+| SOURCE | SOURCE | any | SOURCE · HITS · ROTATE · — | — · LENGTH · PITCH · *BASE* |
 | STEP | STEPS | any | ROOT · LENGTH · HITS · ROTATE | NOTE · VELOCITY · GATE · PROB |
 | STEP | TRACKER | any | VELOCITY · GATE · PROB · *IN SCALE* | NOTE · OCTAVE · CHORD · *INVERSION* |
 | STEP | CHORD | any | ARP · *ARP RATE* · *ARP OCT* · *ARP GATE* | CHORD · *INVERSION* · *VOICING* · *STRUM* |
@@ -34,7 +35,7 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | FILE | FILE | any | ENGINE · ROLE · LANE · INSTRUMENT (SHIFT: more) | SCROLL · SCROLL x3 · OK · SCROLLING |
 | MEMORY | MEMORY | any | — · — · — · — | ROW · — · — · — |
 | INFO | HARMONY | any | KEY · SCALE · STACK · SPREAD | RATE · LENGTH · WANDER · ADVANCE |
-| INFO | SETUP | any | KEY · SCALE · CLOCK · — | TEMP RELEASE · TEMP LAND · — · — |
+| INFO | SETUP | any | CLOCK · — · — · — | TEMP RELEASE · TEMP LAND · — · — |
 | HOME | HOME | SAMPLER | TEMPO · SWING · ENERGY · MAIN | KICK · LEVEL · LENGTH · HITS |
 | STEP | STEPS | SAMPLER | KICK · LENGTH · HITS · ROTATE | PITCH · VELOCITY · GATE · PROB |
 | STEP | TRACKER | SAMPLER | VELOCITY · GATE · PROB · — | PITCH · OCTAVE · STEP SAMPLE · — |
@@ -47,7 +48,7 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | COLOUR | COLOUR | SAMPLER | FILTER · RESO · ENV · DRIVE | LEVEL · PAN · REVERB · DELAY |
 | COLOUR | MOD | SAMPLER | LFO RATE · LFO DEPTH · LFO DEST · LFO SHAPE | ENV>PD · ENV AMT+ · MOD WHL · AFTERT |
 | COLOUR | GRIT | SAMPLER | BITS · COMPAND · RATE · DRIFT | LOOP ERR · WOW · CLIP · MIX |
-| FILE | FILE | SAMPLER | BANK · CATEGORY · LANE · INSTRUMENT (SHIFT: more) | SCROLL · SCROLL x3 · OK · SCROLLING |
+| FILE | FILE | SAMPLER | ROLE · CATEGORY · LANE · INSTRUMENT (SHIFT: more) | SCROLL · SCROLL x3 · OK · SCROLLING |
 | EXCITE | EXCITE | DRUM | SRC A · TUNE A · BEND A · TIME A | SRC B · TUNE B · BEND B · TIME B |
 | EXCITE | MORE | DRUM | MOD A · RES A · PHASE A · SPACE A | MOD B · RES B · PHASE B · SPACE B |
 | BODY | BODY | DRUM | SHAPE A · ATTACK A · DECAY A · LEVEL A | SHAPE B · ATTACK B · DECAY B · LEVEL B |
@@ -81,4 +82,4 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | COLOUR | COLOUR+ | PRISM | ENV DECAY · BITS · RATE · DRIFT | DUCK · — · — · — |
 | LISTEN | LISTEN | PRISM | TIMBRE · MORPH · CUTOFF · DECAY | FROM · FROM · FROM · FROM |
 
-Screens: 73. Knobs that do nothing: 73. Pages not built yet: SOURCE DECK (2).
+Screens: 74. Knobs that do nothing: 77. Pages not built yet: DECK (1).

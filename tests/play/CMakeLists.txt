@@ -20,10 +20,10 @@ if(NOT FW_ENGINES_PROPS)   # on its own (the WASM side): the same properties tes
 endif()
 set_source_files_properties(${FW_ENGINES} PROPERTIES ${FW_ENGINES_PROPS})
 file(GLOB FW_WORLDS CONFIGURE_DEPENDS ${FW}/worlds/*.cpp)   # the world registry the sequencer runs (W00)
-set(PLAY_SRCS ${FW}/app/Model.cpp ${FW}/app/FactoryProjects.cpp ${FW}/app/DemoSet.cpp ${FW_ENGINES} ${FW}/app/Params.cpp ${FW}/app/SampleLib.cpp ${FW}/app/CostBridge.cpp ${FW}/app/Ui.cpp ${FW}/app/Print.cpp
+set(PLAY_SRCS ${FW}/app/Model.cpp ${FW}/app/FactoryProjects.cpp ${FW}/app/Starters.cpp ${FW}/app/FactoryKits.cpp ${FW}/app/DemoSet.cpp ${FW_ENGINES} ${FW}/app/Params.cpp ${FW}/app/SampleLib.cpp ${FW}/app/CostBridge.cpp ${FW}/app/Ui.cpp ${FW}/app/Print.cpp
     ${FW}/app/Panel.cpp ${FW}/app/Bindings.cpp ${FW}/app/modes/StepTracker.cpp ${FW}/app/modes/StepMode.cpp ${FW}/app/modes/SoundMode.cpp ${FW}/app/modes/MixerMode.cpp
     ${FW}/app/modes/PlayMode.cpp ${FW}/app/modes/ProjectMode.cpp ${FW}/app/modes/Views.cpp ${FW}/app/modes/BrowseMode.cpp ${FW}/app/modes/SaveMode.cpp
-    ${FW}/app/modes/FxMode.cpp ${FW}/app/modes/HarmonyMode.cpp ${FW}/app/modes/RecordMode.cpp ${FW}/app/modes/WorldMode.cpp ${FW}/app/modes/ListenMode.cpp ${FW}/app/Sequencer.cpp ${FW_WORLDS} ${FW}/app/MidiExport.cpp ${FW}/app/Slicer.cpp ${FW}/app/Looper.cpp
+    ${FW}/app/modes/FxMode.cpp ${FW}/app/modes/HarmonyMode.cpp ${FW}/app/modes/RecordMode.cpp ${FW}/app/modes/WorldMode.cpp ${FW}/app/modes/ListenMode.cpp ${FW}/app/modes/SourceMode.cpp ${FW}/app/FactoryPhrases.cpp ${FW}/app/Sequencer.cpp ${FW}/app/Harmony.cpp ${FW}/app/WorldSlots.cpp ${FW_WORLDS} ${FW}/app/MidiExport.cpp ${FW}/app/Slicer.cpp ${FW}/app/Looper.cpp
     ${FW}/app/ProjectFile.cpp ${FW}/app/MidiMap.cpp ${FW}/app/FxParams.cpp ${FW}/app/WaveLib.cpp ${FW}/gfx/Canvas.cpp ${FW}/gfx/Screen.cpp ${FW}/views/WorldView.cpp ${FW}/gfx/Backdrop.cpp ${FW}/gfx/fonts/Fonts.cpp)
 add_library(play_core STATIC ${PLAY_SRCS})
 target_include_directories(play_core PUBLIC ${FW} ${CMAKE_CURRENT_SOURCE_DIR}/../app)
@@ -44,6 +44,9 @@ else()
     add_executable(harmony_test test_harmony.cpp)   # harmony on the sequencer (H03): progressions, degrees, voicing, WANDER, STRAY marks
     target_link_libraries(harmony_test PRIVATE play_core)
     add_test(NAME harmony COMMAND harmony_test)
+    add_executable(phrases_test test_phrases.cpp)   # phrases on the sequencer (F02): ROTATE, RATE, landing on the bar, Energy thinning
+    target_link_libraries(phrases_test PRIVATE play_core)
+    add_test(NAME phrases COMMAND phrases_test)
     add_executable(demo_harmony_test test_demo_harmony.cpp)   # the demo set's progressions (D03): feel test 7's harmony checks
     target_link_libraries(demo_harmony_test PRIVATE play_core)
     add_test(NAME demo_harmony COMMAND demo_harmony_test)
@@ -61,12 +64,16 @@ else()
     add_executable(temp_test test_temp.cpp)
     target_link_libraries(temp_test PRIVATE play_core)
     add_test(NAME temp COMMAND temp_test)
+    # a kit swap on the bar (C07b): lands on the line, sounds only, locks and card offsets follow (app/KitSwap.h)
+    add_executable(kit_swap_test test_kit_swap.cpp)
+    target_link_libraries(kit_swap_test PRIVATE play_core)
+    add_test(NAME kit_swap COMMAND kit_swap_test)
     # cards (issue #170): each card kind lands and lifts exactly on the demo set; ramps reach full N bars on; LIFE lifts on the bar line
     add_executable(cards_play_test test_cards.cpp)
     target_link_libraries(cards_play_test PRIVATE play_core)
     add_test(NAME cards_play COMMAND cards_play_test)
     # the twelve Starters (issue #164): each deals a valid project whose lanes all sound, at its tempo, inside the voice budget (design 16 E7)
-    add_executable(starters_test test_starters.cpp ${FW}/app/Starters.cpp)
+    add_executable(starters_test test_starters.cpp)
     target_link_libraries(starters_test PRIVATE play_core)
     add_test(NAME starters COMMAND starters_test)
     # the race harness under the sanitizers (its own copy of the sources, so the gate above stays at full speed)

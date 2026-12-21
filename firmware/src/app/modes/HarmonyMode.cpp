@@ -14,6 +14,15 @@ int HarmonyMode::slot() const {
     return slot_ < len ? slot_ : len - 1;
 }
 
+void HarmonyMode::writeSlot(int degree) {
+    Progression& pg = p_.pattern().prog;
+    const int len = clampi(pg.length, 1, cap::kChordSlots), s = slot();
+    pg.slots[s].degree = (uint8_t)clampi(degree, lim::kChordDegree.lo, lim::kChordDegree.hi);
+    pg.slots[s].flags &= (uint8_t)~kSlotBorrow;
+    slot_ = (uint8_t)((s + 1) % len);
+    p_.dirty();
+}
+
 void HarmonyMode::setFace(int f) {
     face_ = (uint8_t)(f == LIST ? LIST : HARMONY);
     p_.dirty();
@@ -37,7 +46,7 @@ bool HarmonyMode::key(Key k) {
         }
         case Key::Ok:
             pg.slots[slot()].flags ^= kSlotBorrow;
-            p_.say(pg.slots[slot()].flags & kSlotBorrow ? "BORROWED" : "IN KEY");
+            p_.say(pg.slots[slot()].flags & kSlotBorrow ? Toast::Borrowed : Toast::InKey);
             return true;
         default: return false;
     }

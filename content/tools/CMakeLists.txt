@@ -22,7 +22,7 @@ target_compile_definitions(fw_dsp PUBLIC NEMESIS_FORK_EXACT=1 NEMESIS_FORK_APPRO
 set_source_files_properties(${FW_DSP_PLAITS} PROPERTIES COMPILE_OPTIONS -w)
 
 set(APP_SRCS ${FW}/src/app/Model.cpp ${FW}/src/app/Params.cpp ${FW}/src/app/SampleLib.cpp ${FW}/src/app/CostBridge.cpp
-    ${FW}/src/app/Ui.cpp ${FW}/src/app/Print.cpp ${FW}/src/app/Sequencer.cpp ${FW}/src/app/ProjectFile.cpp ${FW}/src/app/MidiMap.cpp ${FW}/src/app/FxParams.cpp ${FW}/src/app/WaveLib.cpp)
+    ${FW}/src/app/Ui.cpp ${FW}/src/app/Print.cpp ${FW}/src/app/Sequencer.cpp ${FW}/src/app/Harmony.cpp ${FW}/src/app/WorldSlots.cpp ${FW}/src/app/ProjectFile.cpp ${FW}/src/app/MidiMap.cpp ${FW}/src/app/FxParams.cpp ${FW}/src/app/WaveLib.cpp)
 
 # panel facts and the cost model, no audio: ranges, per-voice cost, sanitiser check
 add_executable(panel_tool panel_tool.cpp ${APP_SRCS})

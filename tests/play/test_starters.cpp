@@ -76,8 +76,18 @@ int main() {
         CHECK(pj.key == s.key && pj.scale == s.scale, "%s: a song started from it is in its key and scale (H06)", name);
         CHECK(g.prog.length == s.nChords && g.prog.rate == s.rate && memcmp(g.prog.slots, s.prog, sizeof(ChordSlot) * s.nChords) == 0,
               "%s: the Ground carries its progression", name);
-        for (int l = 0; l < cap::kLanes; ++l)
-            CHECK((pj.sounds[l].engine != core::kNoUnit) == (l < s.nLanes), "%s: lane %d has a sound only if the Starter fills it", name, l + 1);
+        const FactoryKitDef* kit = factoryKit(s.kit);
+        CHECK(kit && s.nLanes <= kit->nSounds, "%s: its kit %d exists and has a sound for every lane it plays", name, s.kit);
+        if (!kit) continue;
+        static Kit k;
+        CHECK(factoryKitInto(s.kit, k) && !strcmp(k.name, kit->name), "%s: its kit builds whole", name);
+        for (int l = 0; l < cap::kLanes; ++l) {
+            CHECK((pj.sounds[l].engine != core::kNoUnit) == (l < kit->nSounds), "%s: lane %d has a sound only if the kit fills it", name, l + 1);
+            CHECK(!memcmp(pj.sounds[l].params, k.sounds[l].params, sizeof k.sounds[l].params) &&
+                      !memcmp(pj.sounds[l].colour, k.sounds[l].colour, sizeof k.sounds[l].colour) && pj.sounds[l].voices == k.sounds[l].voices,
+                  "%s: lane %d plays its kit's sound", name, l + 1);
+        }
+        CHECK(!memcmp(&pj.fx, &k.fx, sizeof k.fx), "%s: the effects are the kit's", name);
 
         // dealt into Ground 3 of a project that has its own kit: only that Ground changes
         static Project other;
@@ -91,7 +101,7 @@ int main() {
         // it plays: every lane it fills sounds within eight bars, the rest stay silent
         const Sink sink = play(pj, s.bpm);
         for (int l = 0; l < cap::kLanes; ++l) {
-            if (l < s.nLanes) CHECK(sink.hits[l] > 0, "%s: lane %d (%s) sounds within %d bars", name, l + 1, kStarterLanes[s.lane0 + l].preset, kBars);
+            if (l < s.nLanes) CHECK(sink.hits[l] > 0, "%s: lane %d (%s) sounds within %d bars", name, l + 1, kKitSounds[factoryKit(s.kit)->sound0 + l].preset, kBars);
             else CHECK(sink.hits[l] == 0, "%s: empty lane %d is silent", name, l + 1);
         }
 

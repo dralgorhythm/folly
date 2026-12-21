@@ -1514,7 +1514,7 @@ def apply(P):
         "        if (!copied)\n        {\n            fastTable = table;\n            copied = true;\n        }\n"
         "        return fastTable.data();\n#else\n        return table.data();\n#endif\n")])
 
-    # ==== 13. firmware API (docs/FIRMWARE_UI_PLAN.md): additive methods, nothing upstream calls them ==================
+    # ==== 13. firmware API (docs/archive/FIRMWARE_UI_PLAN.md): additive methods, nothing upstream calls them ==================
     # The firmware's sequencer ends ONE note: when two notes of the same pitch overlap (a long gate, swing), the engine's
     # noteOff(pitch) releases the newest, cutting the note that should go on. noteOffVoice releases the group the given voice
     # belongs to, only if it is still the group that was started then (not stolen and reused since).

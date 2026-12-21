@@ -98,10 +98,13 @@ const SessionRun kK6[] = {
     {"stress split", 520, 0, SessionScene::Stress, 0, LoadNone, 60, 4000},
     {"demo full gov", 520, 0, SessionScene::DemoFull, 1, LoadNone, 60, 4000},
     {"demo set gov", 520, 0, SessionScene::Demo, 1, LoadNone, 60, 4000},
+    {"card browse", 520, 0, SessionScene::Demo, 1, LoadBrowse, 40, 4000},   // audit fix 4: a card WAV every 2 s, timed (storage row)
     {"checks by hand", 520, 0, SessionScene::Demo, 1, LoadByHand, 900, 4000},   // the run sheet's look-and-listen checks, ended at STOP
 };
-// K6B: the same build with -DDBOY_PLATE_PREFETCH=ON
+// K6B: the same build with -DDBOY_PLATE_PREFETCH=ON and the SD clock at 24 MHz (-DDBOY_SD_CLKDIV=5 -DDBOY_SD_FLOW=ON, #98): both A/Bs at once,
+// as they touch nothing in common (the reverb's cache, the card's bus)
 const SessionRun kK6B[] = {
+    {"card browse", 520, 0, SessionScene::Demo, 1, LoadBrowse, 40, 4000},
     {"plate only prefetch", 520, 0, SessionScene::Stress, 0, LoadNone, 60, 4000, FxReverbOnly},
     {"full mix gov prefetch", 520, 0, SessionScene::Stress, 1, LoadNone, 60, 4000, FxFull},
     {"demo full prefetch", 520, 0, SessionScene::DemoFull, 1, LoadNone, 60, 4000},

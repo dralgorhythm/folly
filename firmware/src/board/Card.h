@@ -5,10 +5,12 @@
 #include <stdint.h>
 
 #include "app/Kit.h"
+#include "app/PhraseBank.h"
 #include "app/Model.h"
 #include "app/SampleLib.h"
 #include "app/Params.h"
 #include "app/Services.h"
+#include "app/Toasts.h"
 #include "app/WaveLib.h"
 #include "audio/MemoryPool.h"
 #include "audio/WaveFile.h"
@@ -70,11 +72,21 @@ class Card {
     // writes it). At boot, before openPool: the lowest cap::kBackdrops ids are read whole into SDRAM, in ascending order, and stay there; a damaged
     // file, or one past the shelf, is counted in shelf.skipped. Returns how many are on the shelf. Never during play.
     int loadBackdrops(gfx::BackdropShelf& shelf);
+    // The start-up picture's scenery, /CATHODE/BD/SPLASH.NBD (gfx/Splash.h; tools/art/splash.py writes it): read whole into SDRAM, kept for good.
+    // false: no card, no file, or a damaged one, and the start-up shows the plain mark.
+    bool loadSplash(gfx::Backdrop& bd);
 
     // ---- kits: /CATHODE/KITS/*.KIT (app/Kit.h, C07 #335). At start-up, never during play: the first cap::kKitBank files by name are read
     // into the bank (a project file renamed .KIT reads as a kit too); a damaged one, or one past the bank, is counted in `skipped`. Returns
     // how many are in the bank. `scratch`: a whole project, which every read goes through.
     int loadKits(app::KitBank& bank, app::Project& scratch, const app::SampleLib& lib, int* skipped = nullptr);
+
+    // ---- phrases: /PHRASES (F05 #311, design section 15). At start-up, never during play: each .MID file (app/MidiPhrase.h: its first
+    // track with notes, as KIND its folder's name says, roleOfFolder; none: a drum split or a lead) and each .PHR file (a project file: the
+    // phrases it holds), in the folder and one folder down, sorted by path, into `bank` after what it holds, with ids from kCardPhraseId0 in
+    // that order. Melodic files read as degrees of `key` and `scale` (the project's). A file it cannot read, or one past the bank, is counted in
+    // `skipped`. Returns how many phrases it added. `scratch`: a whole project, which a .PHR file is read through.
+    int loadPhrases(app::PhraseBank& bank, app::Project& scratch, const app::SampleLib& lib, int key, int scale, int* skipped = nullptr);
 
     // ---- the preset library: /CATHODE/PRESETS/*.PRS and INDEX.PIX (app::presetsOpen reads them through this)
     app::PresetStorage& presets();
@@ -99,9 +111,12 @@ class Card {
     // A one-shot request file (docs/BOARD_TESTING.md): if `path` exists, reads up to cap-1 bytes of it into `text` (zero-terminated), removes it and
     // returns true. Removed so that the request runs once, not at every boot.
     bool takeIfPresent(const char* path, char* text, size_t cap);
-    const char* exportProblem() const;  // why the last of these failed, when it was not the card as a whole
+    app::Toast exportProblem() const;   // why the last of these failed, when it was not the card as a whole (None: unknown)
     int ensureProjectSamples(app::SampleLib& lib, const app::Project& pj);   // what a render needs, loaded without dropping anything: how many could not be
-    bool loadFellBack() const { return fellBack_; }   // the last load's newest save did not hold up, and the one before it was loaded
+    bool loadFellBack() const { return fellBack_; }
+    // Storage timing (board-session builds, DBOY_SEQ_CYCLES; audit fix 4): whole-card checks and WAV reads, in ms (HAL_GetTick)
+    struct IoStats { uint32_t checks = 0, checkMsLast = 0, checkMsMax = 0, wavs = 0, wavFrames = 0, wavMs = 0; };
+    static const IoStats& io();   // the last load's newest save did not hold up, and the one before it was loaded
 
    private:
     void allocate();

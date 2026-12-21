@@ -40,9 +40,10 @@ constexpr uint8_t kLooseMischief = 1;
 constexpr uint32_t kSandpileSeed = 4865;
 constexpr int kSwing58 = 16, kSwing54 = 8;
 constexpr int16_t kStabCutoff = 300, kStabListen = 1000;   // STAB's resting cutoff (of 1000) and how far Sandpile TENSION opens it
-// The mix, peak-balanced from solo renders of Ground 3 on main (2026-12-20): COLOUR LEVEL in 0.1 dB per lane. The engine presets peak near
-// full scale and DEMO V0's Cathode bass far under it, so everything else comes down to the bass at the top of its range.
-constexpr int16_t kLevel[kDemoLanes] = {-60, -83, -143, -151, 60, -70, 60, -157, -100, 58};
+// The mix, peak-balanced from solo renders of Grounds 1 and 3 on the lean voice, the board's (2026-12-21; the 2026-12-20 numbers came from the
+// plain host render_song, which plays every engine row as a sine and left HAT, RIDE and TOM about 7 dB too quiet): COLOUR LEVEL in 0.1 dB per
+// lane. KICK peaks near -6 dBFS; HAT, RIDE and TOM sit 12 to 14 dB under it, BASS 5 dB, BELL and STAB about 10 dB.
+constexpr int16_t kLevel[kDemoLanes] = {-60, -83, -73, -111, 60, 10, 60, -157, -100, 58};
 constexpr int16_t kDrift = 250;     // KICK, CLAP and HAT while the set is loose (COLOUR DRIFT, per mille); Ground 3 locks it off but on CLAP
 constexpr int16_t kDuck[kDemoLanes] = {0, 0, 0, 0, 0, 0, 700, 750, 0, 800};   // COLOUR DUCK under the kick; Ground 3's kicks raise the depth
 constexpr int kClapLate = 5;        // ticks: the clap sits behind the beat
@@ -92,7 +93,7 @@ void chordLane(Ground& g, int lane, const char* hits, const int8_t* tones, int n
         if (!stepOn(st)) continue;
         st.note = tones[(k++) % nTones];
         st.gate = h.gate;
-        // a chord step on a CHORD lane plays the Ground's whole chord, STACK deep and voice-led (Sequencer::pitchedNotes); the type is a flag
+        // a chord step on a CHORD lane plays the Ground's whole chord, STACK deep and voice-led (Harmony::stepNotes); the type is a flag
         if (wholeChord) setLock(g, stepPos(lane, i), lockKeyOfStep(LS_CHORD), 1);
     }
 }

@@ -1,6 +1,8 @@
 #include "app/Panel.h"
 
+#include "app/FactoryPhrases.h"
 #include "app/Looper.h"
+#include "app/PhraseBank.h"
 #include "app/MidiMap.h"
 #include "app/Slicer.h"
 #include "app/WaveLib.h"
@@ -12,8 +14,8 @@
 // the shell (the active mode or the mode controllers), which is why it can be a mode's whole world.
 namespace app {
 
-void Panel::say(const char* msg) {
-    toasts_.say(msg, clock_.nowMs());
+void Panel::say(const ToastMsg& m) {
+    toasts_.say(m, clock_.nowMs());
     dirty();
 }
 
@@ -56,6 +58,26 @@ void Panel::switchEngine(int ln, bool sampler) {
     so.voices = (uint8_t)clampi(so.voices, 1, lim::voicesMax(sampler));
     for (Ground& g : pj_.grounds) clearLaneEngineLocks(g, ln);
     loaded_[ln] = -1;
+}
+
+const PhraseBank& Panel::phrases() const {
+    if (const PhraseBank* b = card_.phrases()) return *b;
+    static PhraseBank factory;   // (a host without a card: built on first use, on the heap, never on the board)
+    if (!factory.count()) {
+        factory.init(new Phrase[cap::kPhraseBank], cap::kPhraseBank);
+        addFactoryPhrases(factory);
+    }
+    return factory;
+}
+
+bool Panel::takePhrase(int ln, const Phrase& ph) {
+    const AudioHold hold(engine_);
+    if (keepPhrase(pj_, ph) < 0) return false;
+    LaneHead& h = pattern().lanes[ln];
+    h.phrase = ph.id;
+    h.len = (uint8_t)clampi(ph.len, 1, kLenMax);
+    h.rotate = (uint8_t)(ph.len ? h.rotate % ph.len : 0);
+    return true;
 }
 
 void Panel::emptyLane(int ln) {
@@ -192,7 +214,7 @@ void Panel::pickTurn(const Pick& p, int dir) {
 }
 
 void Panel::pickFolderTurn(const Pick& p, int dir) {
-    if (const char* msg = browser_.folderTurn(p, dir)) say(msg);
+    if (const ToastMsg msg = browser_.folderTurn(p, dir)) say(msg);
 }
 
 void Panel::setLaneSample(int li, int sample, bool run) {
@@ -209,7 +231,7 @@ void Panel::setLaneSample(int li, int sample, bool run) {
 
 // `sample` < 0: a step with no lock of its own
 void Panel::pickPut(const Pick& p, int sample) {
-    const char* note;
+    ToastMsg note;
     if (p.step < 0) {
         setLaneSample(p.lane, sample, true);
         note = browser_.note(p, sample);
@@ -229,7 +251,7 @@ void Panel::pickPut(const Pick& p, int sample) {
     }
     say(note);
     if (sample < 0) return;
-    if (const char* why = browser_.auditionSoon(sample)) say(why);
+    if (const ToastMsg why = browser_.auditionSoon(sample)) say(why);
 }
 
 const SliceMap* Panel::shownSlices() const {

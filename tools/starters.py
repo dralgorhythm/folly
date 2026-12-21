@@ -1,10 +1,19 @@
 #!/usr/bin/env python3
-"""The twelve Starters as data (issue C03 #164; design L15, 14.3, 16.11): each Starter card's `brief` in content/deck/cards.json
-says the Ground it makes and the kit it deals, and this tool checks it and bakes it into the table the firmware deals from.
+"""The twelve Starters and their factory kits as data (issues C03 #164, C09 #337; design L15, 14.3, 16.3, 16.11): each Starter
+card's `brief` in content/deck/cards.json says the Ground it makes and names the kit it deals; content/kits/factory.json holds the
+kits. This tool checks both and bakes them into the tables the firmware deals from.
 
-    tools/starters.py check       exit 1 on a finding (and when firmware/src/app/StarterTable.inc is stale)
-    tools/starters.py gen         writes firmware/src/app/StarterTable.inc (app/Starters.h)
+    tools/starters.py check       exit 1 on a finding (and when StarterTable.inc or KitTable.inc is stale)
+    tools/starters.py gen         writes firmware/src/app/StarterTable.inc (app/Starters.h) and KitTable.inc (app/FactoryKits.h)
     tools/starters.py --self-test planted faults are each reported
+
+A kit (content/kits/factory.json): id (stable, 1..255), name (the device's, at most 15 characters, capitals), poles, about, and sounds
+in lane order (at most ten), each:
+    role           a sound role (app/Roles.h): what PITCH follows on the lane that plays it (KEY, CHORD or FREE by the role)
+    sound          "ENGINE/PRESET", an engine's own preset by name; `set` its values by ParamDef name, `colour` COLOUR's
+    voices         most it takes from the shared pool (the kit's sum at most the pool)
+A sound whose role follows the key or the chord (tom, bass, chord, lead, pad) has its TUNE on a C (a multiple of 120 tenths; 600 plays the
+lane's notes as written), or the lane's notes land off the key: TUNE adds to every note.
 
 A brief (the words stay tools/deck.py's: name, line, plain, bpm, worlds):
     bpm, swing (none|light|medium|heavy), energy (low|mid|high: the resting Energy), poles ("Dust + Haunt", design 16.11; "none")
@@ -13,24 +22,24 @@ A brief (the words stay tools/deck.py's: name, line, plain, bpm, worlds):
     key, scale         the key's note (app/Theory.h kNoteNames, sharps) and a kScales name: the project's, when the Starter starts one (H06)
     progression        {chords, rate, stack, spread, wander}: up to 8 degrees as numerals I..VII (case is ignored: the scale gives each
                        its quality; a trailing * borrows it from the parallel major or minor), bars per chord, STACK, SPREAD, WANDER
-    lanes              in lane order (lane 1 first), at most ten; the rest stay empty. Each:
-        role           a sound role (app/Roles.h): what PITCH follows (KEY, CHORD or FREE by the role) unless `pitch` says
-        sound          "ENGINE/PRESET", an engine's own preset by name; `set` its values by ParamDef name, `colour` COLOUR's
+    lanes              in lane order (lane 1 first), at most the kit's sounds; the rest play nothing. Each (its sound is the kit's):
+        pitch          free|key|chord: what PITCH follows, when not what the kit's sound's role says
         hits           X accent, x hit, o ghost, 2 3 4 a ratchet of that many, . rest; repeated over `len` steps (default the Ground's)
         notes          one per hit, repeated: scale degrees on a KEY lane, chord tones on a CHORD lane, semitones on a FREE one
-        root gate micro prob voices mute base range  as the lane head and steps name them (app/Model.h lim::)
+        root gate micro prob mute base range  as the lane head and steps name them (app/Model.h lim::)
         chord          a chord name (app/Theory.h kChords) on every hit: a CHORD lane then plays the Ground's chord voiced, a KEY lane
                        the diatonic chord of that size on its note
         world, channel, combine   "A" or "B", the world's channel by name (or 1-based number), world|both|agree|silence. A world
                        this build lacks leaves its slot empty and the lane plays `hits` until the world lands (gen again then)
-Values are in ParamDef units, as the firmware stores them. Kits are named engine presets until C09 gives kit ids; the
-Starters carry their key and progression since H06 (#305).
+Values are in ParamDef units, as the firmware stores them. The Starters carry their key and progression since H06 (#305).
 """
 import copy, json, os, re, sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DECK = os.path.join(REPO, "content", "deck", "cards.json")
+KITS = os.path.join(REPO, "content", "kits", "factory.json")
 TABLE = os.path.join(REPO, "firmware", "src", "app", "StarterTable.inc")
+KIT_TABLE = os.path.join(REPO, "firmware", "src", "app", "KitTable.inc")
 SRC = os.path.join(REPO, "firmware", "src")
 
 ENGINES = {"Drum": ("Drum.cpp", "Drum"), "Metal": ("Metal.cpp", "Metal"), "FM": ("Fm.cpp", "Fm"), "Modal": ("Modal.cpp", "Modal"),
@@ -84,8 +93,9 @@ def firmware():
     fw = {"engines": {}, "worlds": {}, "roles": {}}
     for name, (src, _) in ENGINES.items():
         text = open(os.path.join(SRC, "engines", src)).read()
-        presets = re.findall(r'\{"([A-Z0-9 ]+)",\s*\{', block(text, "const Preset kPresets[]"))
-        fw["engines"][name] = {"params": param_defs(text), "presets": presets}
+        rows = re.findall(r'\{"([A-Z0-9 ]+)",\s*\{([^}]*)\}', block(text, "const Preset kPresets[]"))
+        fw["engines"][name] = {"params": param_defs(text), "presets": [n for n, _ in rows],
+                               "values": {n: [num(v) for v in vals.split(",")] for n, vals in rows}}   # None where the source names a constant
     fw["colour"] = param_defs(open(os.path.join(SRC, "engines", "Colour.cpp")).read())
     for w in WORLDS:
         p = os.path.join(SRC, "worlds", w + ".cpp")
@@ -101,8 +111,8 @@ def firmware():
         fw["worlds"][w] = {"knobs": knobs[:KNOBS], "channels": chans[:CHANNELS], "presets": presets}
     theory = open(os.path.join(SRC, "app", "Theory.h")).read()
     fw["notes"] = re.findall(r'"([A-G]#?)"', block(theory, "kNoteNames[12]"))
-    fw["scales"] = re.findall(r'\{"([A-Z ]+)",\s*\d+,', block(theory, "static const Scale kScales[]"))
-    fw["chords"] = re.findall(r'\{"([A-Z0-9]+)",\s*\d+,\s*\{', block(theory, "static const Chord kChords[]"))
+    fw["scales"] = re.findall(r'\{"([A-Z ]+)",\s*\d+,', block(theory, "Scale kScales[]"))
+    fw["chords"] = re.findall(r'\{"([A-Z0-9]+)",\s*\d+,\s*\{', block(theory, "Chord kChords[]"))
     roles = open(os.path.join(SRC, "app", "Roles.h")).read()
     for m in re.finditer(r"\{Role::(\w+), \"(\w+)\", RoleGroup::(\w+), Follow::(\w+),", roles):
         if m.group(3) != "None":
@@ -141,8 +151,72 @@ def channel_of(world, ch):
     return None
 
 
-def check(deck, fw):
-    errs, waiting = [], []
+SOUND_KEYS = ("role", "sound", "set", "colour", "voices")
+NAME_MAX = 15   # app/Kit.h Kit::name, less its zero
+
+
+def check_kits(kits, fw):
+    errs, ids = [], set()
+    for k in kits.get("kits", []):
+        tag = "kit %s %s" % (k.get("id"), k.get("name"))
+        kid = k.get("id")
+        if not isinstance(kid, int) or not 1 <= kid <= 255 or kid in ids:
+            errs.append("%s: id is a whole number 1..255, each once" % tag)
+        ids.add(kid)
+        name = k.get("name")
+        if not isinstance(name, str) or not name or len(name) > NAME_MAX or name != name.upper() or not name.isascii():
+            errs.append("%s: name is 1..%d ASCII capitals" % (tag, NAME_MAX))
+        poles = k.get("poles")
+        if poles != "none" and (not isinstance(poles, str) or not all(p.strip() in POLES for p in poles.replace(",", "+").split("+"))):
+            errs.append("%s: poles names its pair from %s (design 16.11), or none" % (tag, ", ".join(POLES)))
+        sounds = k.get("sounds")
+        if not isinstance(sounds, list) or not 1 <= len(sounds) <= LANES:
+            errs.append("%s: sounds is a list of 1..%d" % (tag, LANES)); continue
+        voices = 0
+        for i, snd in enumerate(sounds):
+            st = "%s sound %d" % (tag, i + 1)
+            if snd.get("role") not in fw["roles"]:
+                errs.append("%s: role %r is not a sound role (%s)" % (st, snd.get("role"), ", ".join(fw["roles"])))
+            eng, _, preset = (snd.get("sound") or "").partition("/")
+            e = fw["engines"].get(eng)
+            if not e:
+                errs.append("%s: sound %r: engine is one of %s" % (st, snd.get("sound"), ", ".join(ENGINES))); continue
+            if preset not in e["presets"]:
+                errs.append("%s: %s has no preset %r (it has %s)" % (st, eng, preset, ", ".join(e["presets"])))
+            check_values(st, eng, snd.get("set"), e["params"], errs)
+            check_values(st, "COLOUR", snd.get("colour"), fw["colour"], errs)
+            tune = tune_of(e, preset, snd.get("set") or {})
+            if fw["roles"].get(snd.get("role"), (None, "free"))[1] != "free" and tune is not None and tune % 120:
+                errs.append("%s: TUNE %d is not a C (a multiple of 120): a %s sound plays the lane's notes TUNE - 600 tenths away, "
+                            "off the key" % (st, tune, snd.get("role")))
+            v = snd.get("voices", 1)
+            in_range(st, "voices", v, (1, VOICES), errs)
+            voices += v if isinstance(v, int) else 0
+            for key in set(snd) - set(SOUND_KEYS):
+                errs.append("%s: %r is not a sound's (a sound has %s)" % (st, key, ", ".join(SOUND_KEYS)))
+        if voices > VOICES:
+            errs.append("%s: the kit asks for %d voices, the pool has %d" % (tag, voices, VOICES))
+    return errs
+
+
+def tune_of(e, preset, sets):
+    """The sound's pitch parameter (TUNE, or a Drum's TUNE A: tenths of a semitone, 600 = C4, the note it plays for MIDI 60), or None."""
+    names = [p[0] for p in e["params"]]
+    name = "TUNE" if "TUNE" in names else "TUNE A" if "TUNE A" in names else None
+    if name is None:
+        return None
+    if name in sets:
+        return sets[name]
+    row = e["values"].get(preset)
+    return row[names.index(name)] if row and names.index(name) < len(row) else None
+
+
+def kit_by_id(kits, kid):
+    return next((k for k in kits.get("kits", []) if k.get("id") == kid), None)
+
+
+def check(deck, kits, fw):
+    errs, waiting = check_kits(kits, fw), []
     for c in starters(deck):
         tag = "%s %s" % (c.get("key"), c.get("name"))
         b = c.get("brief") or {}
@@ -196,26 +270,19 @@ def check(deck, fw):
                     in_range(tag, k, setup[k], KNOB, errs)
             if "cycle" in setup:
                 in_range(tag, "cycle", setup["cycle"], (0, 16), errs)
+        kit = kit_by_id(kits, b.get("kit"))
+        if not kit:
+            errs.append("%s: kit is a factory kit's id (content/kits/factory.json)" % tag); continue
         lanes = b.get("lanes")
         if not isinstance(lanes, list) or not 1 <= len(lanes) <= LANES:
             errs.append("%s: lanes is a list of 1..%d" % (tag, LANES)); continue
-        voices = 0
+        if len(lanes) > len(kit.get("sounds") or []):
+            errs.append("%s: %d lanes, but kit %s has %d sounds (lane i plays sound i)" % (tag, len(lanes), kit["id"], len(kit.get("sounds") or [])))
         for i, ln in enumerate(lanes):
             lt = "%s lane %d" % (tag, i + 1)
-            role = ln.get("role")
-            if role not in fw["roles"]:
-                errs.append("%s: role %r is not a sound role (%s)" % (lt, role, ", ".join(fw["roles"])))
-            eng, _, preset = (ln.get("sound") or "").partition("/")
-            e = fw["engines"].get(eng)
-            if not e:
-                errs.append("%s: sound %r: engine is one of %s" % (lt, ln.get("sound"), ", ".join(ENGINES))); continue
-            if preset not in e["presets"]:
-                errs.append("%s: %s has no preset %r (it has %s)" % (lt, eng, preset, ", ".join(e["presets"])))
-            check_values(lt, eng, ln.get("set"), e["params"], errs)
-            check_values(lt, "COLOUR", ln.get("colour"), fw["colour"], errs)
-            v = ln.get("voices", 1)
-            in_range(lt, "voices", v, (1, VOICES), errs)
-            voices += v if isinstance(v, int) else 0
+            for key in SOUND_KEYS:
+                if key in ln:
+                    errs.append("%s: %r belongs to the kit's sound, not the lane" % (lt, key))
             if ln.get("pitch") is not None and ln["pitch"] not in FOLLOW:
                 errs.append("%s: pitch is one of %s" % (lt, ", ".join(FOLLOW)))
             n = ln.get("len", bars * STEPS_PER_BAR)
@@ -250,8 +317,6 @@ def check(deck, fw):
                 errs.append("%s: combine is one of %s" % (lt, ", ".join(COMBINE)))
             if (not built or ln.get("combine", "world") != "world") and not hits.strip("."):
                 errs.append("%s: needs hits (%s)" % (lt, "its steps until %s lands" % name if not built else "COMBINE uses them"))
-        if voices > VOICES:
-            errs.append("%s: the kit asks for %d voices, the pool has %d" % (tag, voices, VOICES))
         for s in ("a", "b"):
             hear = (b.get(s) or {}).get("hear")
             if hear is None:
@@ -268,11 +333,12 @@ def cstr(t):
     return '"' + t.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def table(deck, fw):
+def table(deck, kits, fw):
     """The C++ of firmware/src/app/StarterTable.inc."""
-    defs, lanes, sets, notes, nsets = [], [], [], [], 0
+    defs, lanes, notes = [], [], []
     for c in starters(deck):
         b = c["brief"]
+        kit = kit_by_id(kits, b["kit"])
         bars = b["bars"]
         worlds = []
         for s in ("a", "b"):
@@ -289,20 +355,11 @@ def table(deck, fw):
                 w, ", ".join(map(str, knobs)), setup.get("mischief", 0), setup.get("quantize", 0), setup.get("cycle", 0),
                 kHear(hear), "0x%xu" % setup["seed"] if "seed" in setup else "kDefaultSeed"))
         lane0 = len(lanes)
-        for ln in b["lanes"]:
-            eng, _, preset = ln["sound"].partition("/")
-            e = fw["engines"][eng]
-            set0 = nsets
-            pnames = [p[0] for p in e["params"]]
-            cnames = [p[0] for p in fw["colour"]]
-            row = ["{%d, %d}" % (pnames.index(k), v) for k, v in (ln.get("set") or {}).items()]
-            row += ["{kSetColour + %d, %d}" % (cnames.index(k), v) for k, v in (ln.get("colour") or {}).items()]
-            if row:
-                sets.append(", ".join(row) + ",   // %s %s" % (c["key"], ln["sound"]))
-            nsets += len(row)
+        for i, ln in enumerate(b["lanes"]):
+            snd = kit["sounds"][i]
             note0 = len(notes)
             notes += ln.get("notes", [])
-            role, autof = fw["roles"][ln["role"]]
+            role, autof = fw["roles"][snd["role"]]
             pitch = FOLLOW[ln.get("pitch", autof)]
             w = ln.get("world")
             name = b.get("world_" + w.lower()) if w else None
@@ -315,25 +372,50 @@ def table(deck, fw):
             hits = ln.get("hits", "")
             if on_world and comb == "COMB_WORLD":
                 hits = ""   # the world plays it alone: no steps
-            lanes.append("{core::unit::%s, %s, Role::%s, %d, %d, %s, %d, %d, %s, %d, %d, %d, %d, %d, %d, %d, %d, %d, %s, %d, %d, %d, %d},%s" % (
-                ENGINES[eng][1], cstr(preset), role, ln.get("voices", 1), 1 if ln.get("mute") else 0, src, slot, ch, comb,
+            lanes.append("{Role::%s, %d, %s, %d, %d, %s, %d, %d, %d, %d, %d, %d, %d, %d, %d, %s, %d, %d},   // %s" % (
+                role, 1 if ln.get("mute") else 0, src, slot, ch, comb,
                 ln.get("len", bars * STEPS_PER_BAR), ln.get("root", 60), ln.get("gate", 16), pitch, ln.get("base", 0), ln.get("range", 0),
                 ln.get("micro", 0), ln.get("prob", 100), fw["chords"].index(ln["chord"]) if "chord" in ln else 0,
-                cstr(hits), note0, len(ln.get("notes", [])), set0, nsets - set0,
-                "   // %s" % name + (" (not built: its steps)" if w and not on_world else "") if w else ""))
+                cstr(hits), note0, len(ln.get("notes", [])),
+                snd["sound"] + (" on %s" % name + (" (not built: its steps)" if not on_world else "") if w else "")))
         pr = b["progression"]
         slots = ["{%d, %s}" % (d, "kSlotBorrow" if bor else "0") for d, bor in map(degree, pr["chords"])]
-        defs.append("    {%d, %d, %d, %s, %d, %d, %d, {%s}, %d, %d, {%s}, %d, %d, %d, %d, %d},   // %s %s, %s; %s %s %s" % (
-            c["id"], b["bpm"], SWING[b["swing"]], REST[b["energy"]], bars, lane0, len(b["lanes"]), ", ".join(worlds),
+        defs.append("    {%d, %d, %d, %d, %s, %d, %d, %d, {%s}, %d, %d, {%s}, %d, %d, %d, %d, %d},   // %s %s, %s; %s %s %s" % (
+            c["id"], b["kit"], b["bpm"], SWING[b["swing"]], REST[b["energy"]], bars, lane0, len(b["lanes"]), ", ".join(worlds),
             fw["notes"].index(b["key"]), fw["scales"].index(b["scale"]), ", ".join(slots), len(slots), pr.get("rate", 1),
             pr.get("stack", 0), pr.get("spread", 0), pr.get("wander", 0),
             c["key"], c["name"], b["poles"], b["key"], b["scale"], " ".join(pr["chords"])))
     out = ["// Generated by tools/starters.py gen from content/deck/cards.json (each Starter's brief): never edit by hand (tools/starters.py check",
            "// fails when they drift). The twelve Starters (app/Starters.h): the Ground each makes and the kit it deals.",
-           "constexpr StarterSet kStarterSets[] = {"] + ["    " + s for s in sets or ["{0, 0},"]] + ["};",
-           "constexpr int8_t kStarterNotes[] = {%s};" % ", ".join(map(str, notes or [0])),
-           "constexpr StarterLane kStarterLanes[] = {"] + ["    " + l for l in lanes] + ["};",
-           "constexpr StarterDef kStarters[] = {"] + defs + ["};"]
+           "inline constexpr int8_t kStarterNotes[] = {%s};" % ", ".join(map(str, notes or [0])),
+           "inline constexpr StarterLane kStarterLanes[] = {"] + ["    " + l for l in lanes] + ["};",
+           "inline constexpr StarterDef kStarters[] = {"] + defs + ["};"]
+    return "\n".join(out) + "\n"
+
+
+def kit_table(kits, fw):
+    """The C++ of firmware/src/app/KitTable.inc."""
+    sets, sounds, defs, nsets = [], [], [], 0
+    for k in kits["kits"]:
+        sound0 = len(sounds)
+        for snd in k["sounds"]:
+            eng, _, preset = snd["sound"].partition("/")
+            e = fw["engines"][eng]
+            pnames = [p[0] for p in e["params"]]
+            cnames = [p[0] for p in fw["colour"]]
+            row = ["{%d, %d}" % (pnames.index(n), v) for n, v in (snd.get("set") or {}).items()]
+            row += ["{kSetColour + %d, %d}" % (cnames.index(n), v) for n, v in (snd.get("colour") or {}).items()]
+            if row:
+                sets.append(", ".join(row) + ",   // %s %s" % (k["name"], snd["sound"]))
+            sounds.append("{core::unit::%s, %s, Role::%s, %d, %d, %d},   // %s" % (
+                ENGINES[eng][1], cstr(preset), fw["roles"][snd["role"]][0], snd.get("voices", 1), nsets, len(row), k["name"]))
+            nsets += len(row)
+        defs.append("    {%d, %s, %d, %d},   // %s" % (k["id"], cstr(k["name"]), sound0, len(k["sounds"]), k["poles"]))
+    out = ["// Generated by tools/starters.py gen from content/kits/factory.json: never edit by hand (tools/starters.py check fails when they",
+           "// drift). The factory kits (app/FactoryKits.h): one sound world per Starter.",
+           "inline constexpr KitSet kKitSets[] = {"] + ["    " + x for x in sets or ["{0, 0},"]] + ["};",
+           "inline constexpr KitSoundDef kKitSounds[] = {"] + ["    " + x for x in sounds] + ["};",
+           "inline constexpr FactoryKitDef kFactoryKits[] = {"] + defs + ["};"]
     return "\n".join(out) + "\n"
 
 
@@ -341,42 +423,53 @@ def kHear(h):
     return "kHearNone" if h is None else str(h - 1)
 
 
-def self_test(deck, fw):
-    assert not check(deck, fw)[0], "the real deck must be clean for the self-test"
+def self_test(deck, kits, fw):
+    assert not check(deck, kits, fw)[0], "the real deck and kits must be clean for the self-test"
     def lane(d, key, i):
         return next(c for c in starters(d) if c["key"] == key)["brief"]["lanes"][i]
     def brief(d, key):
         return next(c for c in starters(d) if c["key"] == key)["brief"]
+    def sound(k, kid, i):
+        return kit_by_id(k, kid)["sounds"][i]
     plants = {
-        "unknown preset": lambda d: lane(d, "S01", 0).__setitem__("sound", "Drum/BOOM"),
-        "unknown engine": lambda d: lane(d, "S01", 0).__setitem__("sound", "Cathode/KICK"),
-        "unknown param": lambda d: lane(d, "S01", 0).__setitem__("set", {"SPARKLE": 1}),
-        "colour out of range": lambda d: lane(d, "S01", 0).__setitem__("colour", {"LEVEL": 500}),
-        "bad hit": lambda d: lane(d, "S01", 0).__setitem__("hits", "x..y"),
-        "long lane": lambda d: lane(d, "S01", 0).__setitem__("len", 65),
-        "note out of range": lambda d: lane(d, "S01", 0).__setitem__("notes", [40]),
-        "bad role": lambda d: lane(d, "S01", 0).__setitem__("role", "cowbell"),
-        "empty steps lane": lambda d: lane(d, "S09", 0).__setitem__("hits", "...."),
-        "wrong channel": lambda d: next(l for l in brief(d, "S01")["lanes"] if l.get("world")).__setitem__("channel", "NOPE"),
-        "no world on slot": lambda d: brief(d, "S09")["lanes"][0].__setitem__("world", "A"),
-        "eleven lanes": lambda d: brief(d, "S01").__setitem__("lanes", brief(d, "S01")["lanes"] * 2),
-        "bars": lambda d: brief(d, "S01").__setitem__("bars", 5),
-        "poles": lambda d: brief(d, "S01").__setitem__("poles", "Dust + Sparkle"),
-        "world preset": lambda d: brief(d, "S02")["a"].__setitem__("preset", "Nope"),
-        "hears its own lane": lambda d: brief(d, "S02")["a"].__setitem__("hear", next(
+        "unknown preset": lambda d, k: sound(k, 1, 0).__setitem__("sound", "Drum/BOOM"),
+        "unknown engine": lambda d, k: sound(k, 1, 0).__setitem__("sound", "Cathode/KICK"),
+        "unknown param": lambda d, k: sound(k, 1, 0).__setitem__("set", {"SPARKLE": 1}),
+        "colour out of range": lambda d, k: sound(k, 1, 0).__setitem__("colour", {"LEVEL": 500}),
+        "bad role": lambda d, k: sound(k, 1, 0).__setitem__("role", "cowbell"),
+        "too many voices": lambda d, k: sound(k, 1, 0).__setitem__("voices", 16),
+        "an off-key bass": lambda d, k: sound(k, 1, 5).__setitem__("set", {"TUNE": 400}),
+        "a lane field on a sound": lambda d, k: sound(k, 1, 0).__setitem__("hits", "x..."),
+        "kit id twice": lambda d, k: kit_by_id(k, 2).__setitem__("id", 1),
+        "kit name too long": lambda d, k: kit_by_id(k, 1).__setitem__("name", "PORCH LIGHT AT NIGHT"),
+        "kit name lower case": lambda d, k: kit_by_id(k, 1).__setitem__("name", "Porch Light"),
+        "eleven sounds": lambda d, k: kit_by_id(k, 1).__setitem__("sounds", kit_by_id(k, 1)["sounds"] * 2),
+        "no such kit": lambda d, k: brief(d, "S01").__setitem__("kit", 99),
+        "more lanes than sounds": lambda d, k: kit_by_id(k, 9).__setitem__("sounds", kit_by_id(k, 9)["sounds"][:2]),
+        "a sound field on a lane": lambda d, k: lane(d, "S01", 0).__setitem__("sound", "Drum/KICK"),
+        "bad hit": lambda d, k: lane(d, "S01", 0).__setitem__("hits", "x..y"),
+        "long lane": lambda d, k: lane(d, "S01", 0).__setitem__("len", 65),
+        "note out of range": lambda d, k: lane(d, "S01", 0).__setitem__("notes", [40]),
+        "empty steps lane": lambda d, k: lane(d, "S09", 0).__setitem__("hits", "...."),
+        "wrong channel": lambda d, k: next(l for l in brief(d, "S01")["lanes"] if l.get("world")).__setitem__("channel", "NOPE"),
+        "no world on slot": lambda d, k: brief(d, "S09")["lanes"][0].__setitem__("world", "A"),
+        "eleven lanes": lambda d, k: brief(d, "S01").__setitem__("lanes", brief(d, "S01")["lanes"] * 2),
+        "bars": lambda d, k: brief(d, "S01").__setitem__("bars", 5),
+        "poles": lambda d, k: brief(d, "S01").__setitem__("poles", "Dust + Sparkle"),
+        "world preset": lambda d, k: brief(d, "S02")["a"].__setitem__("preset", "Nope"),
+        "hears its own lane": lambda d, k: brief(d, "S02")["a"].__setitem__("hear", next(
             i + 1 for i, l in enumerate(brief(d, "S02")["lanes"]) if l.get("world") == "A")),
-        "too many voices": lambda d: lane(d, "S01", 0).__setitem__("voices", 16),
-        "unknown key": lambda d: brief(d, "S01").__setitem__("key", "H"),
-        "unknown scale": lambda d: brief(d, "S01").__setitem__("scale", "BEBOP"),
-        "bad numeral": lambda d: brief(d, "S01")["progression"].__setitem__("chords", ["I", "VIII"]),
-        "nine chords": lambda d: brief(d, "S01")["progression"].__setitem__("chords", ["I"] * 9),
-        "unknown chord": lambda d: lane(d, "S01", 0).__setitem__("chord", "MAJ13"),
+        "unknown key": lambda d, k: brief(d, "S01").__setitem__("key", "H"),
+        "unknown scale": lambda d, k: brief(d, "S01").__setitem__("scale", "BEBOP"),
+        "bad numeral": lambda d, k: brief(d, "S01")["progression"].__setitem__("chords", ["I", "VIII"]),
+        "nine chords": lambda d, k: brief(d, "S01")["progression"].__setitem__("chords", ["I"] * 9),
+        "unknown chord": lambda d, k: lane(d, "S01", 0).__setitem__("chord", "MAJ13"),
     }
     bad = 0
     for name, plant in plants.items():
-        d = copy.deepcopy(deck)
-        plant(d)
-        if check(d, fw)[0]:
+        d, k = copy.deepcopy(deck), copy.deepcopy(kits)
+        plant(d, k)
+        if check(d, k, fw)[0]:
             print("reported: %s" % name)
         else:
             print("FAILED: not reported: %s" % name); bad += 1
@@ -386,20 +479,25 @@ def self_test(deck, fw):
 def main(argv):
     if len(argv) < 2 or argv[1] not in ("check", "gen", "--self-test"):
         print(__doc__); return 2
-    deck, fw = json.load(open(DECK)), firmware()
+    deck, kits, fw = json.load(open(DECK)), json.load(open(KITS)), firmware()
     if argv[1] == "--self-test":
-        return 1 if self_test(deck, fw) else 0
-    errs, waiting = check(deck, fw)
+        return 1 if self_test(deck, kits, fw) else 0
+    errs, waiting = check(deck, kits, fw)
+    outs = ((TABLE, lambda: table(deck, kits, fw)), (KIT_TABLE, lambda: kit_table(kits, fw)))
     if argv[1] == "gen" and not errs:
-        open(TABLE, "w").write(table(deck, fw))
-        print("wrote %s (%d Starters)" % (os.path.relpath(TABLE, REPO), len(starters(deck))))
+        for path, make in outs:
+            open(path, "w").write(make())
+            print("wrote %s" % os.path.relpath(path, REPO))
         return 0
-    if argv[1] == "check" and not errs and (not os.path.exists(TABLE) or open(TABLE).read() != table(deck, fw)):
-        errs.append("firmware/src/app/StarterTable.inc is stale: run tools/starters.py gen")
+    if argv[1] == "check" and not errs:
+        for path, make in outs:
+            if not os.path.exists(path) or open(path).read() != make():
+                errs.append("%s is stale: run tools/starters.py gen" % os.path.relpath(path, REPO))
     for e in errs:
         print("FAILED: " + e)
     if not errs:
-        print("starters: %d pass (%d lanes)" % (len(starters(deck)), sum(len(c["brief"]["lanes"]) for c in starters(deck))))
+        print("starters: %d pass (%d lanes), %d kits (%d sounds)" % (len(starters(deck)), sum(len(c["brief"]["lanes"]) for c in starters(deck)),
+              len(kits["kits"]), sum(len(k["sounds"]) for k in kits["kits"])))
         for w in waiting:
             print("  " + w)
     return 1 if errs else 0

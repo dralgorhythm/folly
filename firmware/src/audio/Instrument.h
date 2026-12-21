@@ -6,6 +6,7 @@
 #include "app/CostBridge.h"
 #include "app/Model.h"
 #include "app/SampleLib.h"
+#include "app/LockShelf.h"
 #include "app/Sequencer.h"
 #include "app/Transport.h"
 #include "audio/AudioRenderer.h"
@@ -52,6 +53,9 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // `out` queues whole 3-byte messages, all or none, and returns false when it did not (the socket is behind: a note-on is dropped,
     // and its note-off is then never sent). It must always take a note-off while fewer than 64 notes are out (midi/MidiOutRing.h).
     void setMidi(midi::SpscQueue<64>* in, bool (*out)(const uint8_t* bytes, int n)) { midiIn_ = in; midiOut_ = out; }
+    // MIDI DIN control (#400): the messages midi::ControlMap names (PC, CC69 and the effects' CCs) go on to this queue for the main loop
+    // (Ui::midiControl) instead of the lanes. None set: they are dropped.
+    void setControlOut(midi::SpscQueue<64>* q) { ctlOut_ = q; }
     // The effects (fx/FxSection.h): main loop. Empties every delay line and reverb tail after a project load (they hold the old project's
     // sound). The audio interrupt skips the effects for the moment this takes (a few ms); it returns when they are empty.
     void clearFx();
@@ -100,6 +104,15 @@ class Instrument : public AudioRenderer, public app::NoteSink {
         if (lane < 0 || lane >= app::kSounds || slot < 0 || slot >= cap::kSendSlots) return;
         const uint32_t bit = 1u << lane;
         throwWant_[slot] = on ? (throwWant_[slot] | bit) : (throwWant_[slot] & ~bit);
+    }
+    // MIDI's switches (app::EngineControl::slotOn, insertOn): a bit per send slot or lane that is OFF, laid on the section at the next block
+    void slotOn(int slot, bool on) {
+        if (slot < 0 || slot >= cap::kSendSlots) return;
+        slotOffWant_ = on ? (slotOffWant_ & ~(1u << slot)) : (slotOffWant_ | (1u << slot));
+    }
+    void insertOn(int lane, bool on) {
+        if (lane < 0 || lane >= app::kSounds) return;
+        insertOffWant_ = on ? (insertOffWant_ & ~(1u << lane)) : (insertOffWant_ | (1u << lane));
     }
     // A render (SongExport): only this lane's notes and effects locks get through, -1 all of them. The sequencer still plays every lane, so its chances fall the same.
     // The SYNC sockets. `in`: the input's level; `out`: the output's pulse and gate. Read and written from the audio block, so they must be quick
@@ -317,10 +330,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     Ahead aheadOf_[app::kSounds];
     AheadCounts ahead_;
     // reserveAhead's locks: two steps in flight per lane (the one sounding, the one read ahead). The audio interrupt alone touches it.
-    struct Reserved { uint8_t refs = 0, lane = 0, n = 0; app::Lock locks[app::kLocksPerStep]; };
-    static constexpr int kReserved = cap::kLanes * 2;
-    Reserved reserved_[kReserved];
-    int takeAhead(uint8_t handle, app::Lock* out);   // the handle's locks into out (their count), and one release
+    app::LockShelf<cap::kLanes * 2> reserved_;
     sounds::Table aheadTable_;       // prebuild's resolved sound (main loop)
     bool aheadFits(int p, const app::Lock* locks, int n) const;
     VoiceState voices_[app::kSounds][CathodePart::kVoices];
@@ -342,6 +352,10 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     float* outR_[app::kSounds] = {};
     volatile uint8_t fxHoldReq_ = 0, fxHoldAck_ = 0;
     volatile uint32_t throwWant_[cap::kSendSlots] = {};   // THROW: the panel's (one writer)
+    volatile uint32_t slotOffWant_ = 0, insertOffWant_ = 0;   // MIDI's switches: the main loop's (one writer)
+    uint32_t slotOffOn_ = 0, insertOffOn_ = 0;                // what the section has
+    void laySwitches();
+    midi::SpscQueue<64>* ctlOut_ = nullptr;
     uint32_t throwOn_[cap::kSendSlots] = {};               // what the section has (the audio's)
     bool useFx_ = false;            // this block's parts go through the effects section
     uint32_t sounding_ = 0;         // a bit per part that rendered anything into its buffers this block

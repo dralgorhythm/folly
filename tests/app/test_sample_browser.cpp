@@ -8,6 +8,7 @@
 #include <memory>
 #include <string>
 
+#include "app/Roles.h"
 #include "app/SampleBrowser.h"
 
 using namespace app;
@@ -20,14 +21,15 @@ static void ok(bool c, const std::string& m) {
     if (!c) { ++fails; printf("FAIL %s\n", m.c_str()); }
 }
 static bool same(const char* a, const char* b) { return a && b && strcmp(a, b) == 0; }
+static std::string txt(const ToastMsg& m) { Str<96> s; toastText(s, m); return s.c_str(); }   // what the toast reads
 
 struct FakeSv : Clock, SamplePreview {
     uint32_t now = 1000;
-    std::string problem;
+    Toast problem = Toast::None;
     int auditions = 0, lastSample = -1;
     uint32_t nowMs() override { return now; }
     void auditionSample(int s) override { ++auditions; lastSample = s; }
-    const char* auditionProblem() override { return problem.empty() ? nullptr : problem.c_str(); }
+    Toast auditionProblem() override { return problem; }
 };
 
 // Folders: KICK (1) has samples 0,1,2; EMPTY (2) has none; SNARE (3) has 3,4; HAT (4) has 5,6,7.
@@ -63,20 +65,20 @@ static void sampleKnobTests() {
     Turn t = r.b->turn(p, 1);
     ok(t.kind == Turn::Put && t.sample == 2, "a turn right takes the next sample in the folder");
     t = r.b->turn(r.lane(0, 0), -1);
-    ok(t.kind == Turn::Say && same(t.msg, "FIRST IN KICK \xC2\xB7 SHIFT + TURN: ANOTHER FOLDER"), "a lane's knob stops at the folder's first and says so");
+    ok(t.kind == Turn::Say && txt(t.msg) == "FIRST IN KICK", "a lane's knob stops at the folder's first and says so");
     t = r.b->turn(r.lane(0, 2), 1);
-    ok(t.kind == Turn::Say && same(t.msg, "LAST IN KICK \xC2\xB7 SHIFT + TURN: ANOTHER FOLDER"), "and at its last");
+    ok(t.kind == Turn::Say && txt(t.msg) == "LAST IN KICK", "and at its last");
     ok(r.b->turn(r.lane(0, 2), -1).sample == 1, "a turn left goes back one");
 
     r.lib->count = 0;
-    ok(r.b->turn(p, 1).kind == Turn::None && r.b->folderTurn(p, 1) == nullptr, "with no samples at all the knobs do nothing");
+    ok(r.b->turn(p, 1).kind == Turn::None && r.b->folderTurn(p, 1).id == Toast::None, "with no samples at all the knobs do nothing");
 }
 
 static void folderKnobTests() {
     Rig r;
     Pick p = r.lane(0, 1);
-    const char* m = r.b->folderTurn(p, 1);
-    ok(same(m, "SNARE \xC2\xB7 2 SAMPLES \xC2\xB7 LET GO OF SHIFT AND TURN TO PICK"), "the folder knob says the folder, its size and how to pick");
+    const ToastMsg m = r.b->folderTurn(p, 1);
+    ok(txt(m) == "SNARE: 2 SAMPLES", "the folder knob says the folder and its size: " + txt(m));
     ok(r.b->folder(p) == r.snare, "the folder knob went past the folder with no samples to SNARE");
     ok(r.b->moved(p), "the knob has left the sample's folder");
     ok(r.b->shown(p) == 3, "it shows the folder's first sample when none was picked there");
@@ -92,16 +94,16 @@ static void folderKnobTests() {
     ok(r.b->turn(q, 1).sample == 4, "and each turn moves one sample");
 
     // the end of the folders
-    ok(r.b->folderTurn(q, 1) != nullptr && r.b->folder(r.lane(0, 3)) == r.hat, "the folder knob goes on to HAT");
-    ok(r.b->folderTurn(r.lane(0, 3), 1) == nullptr, "at the last folder it stops, nothing changes");
+    ok(r.b->folderTurn(q, 1).id != Toast::None && r.b->folder(r.lane(0, 3)) == r.hat, "the folder knob goes on to HAT");
+    ok(r.b->folderTurn(r.lane(0, 3), 1).id == Toast::None, "at the last folder it stops, nothing changes");
     // back through the empty folder
     r.b->folderTurn(r.lane(0, 3), -1);
     r.b->folderTurn(r.lane(0, 3), -1);
     ok(r.b->folder(r.lane(0, 3)) == r.kick, "going back passes over the folder with no samples");
-    ok(r.b->folderTurn(r.lane(0, 3), -1) == nullptr, "and stops at the first");
+    ok(r.b->folderTurn(r.lane(0, 3), -1).id == Toast::None, "and stops at the first");
     // turning back to the sample's own folder: not moved any more, the lane plays on
     ok(r.b->moved(r.lane(0, 3)), "KICK is not SNARE, where the lane's sample is");
-    ok(r.b->folderTurn(r.lane(0, 3), 1) != nullptr && !r.b->moved(r.lane(0, 3)), "back in the sample's folder: nothing to pick");
+    ok(r.b->folderTurn(r.lane(0, 3), 1).id != Toast::None && !r.b->moved(r.lane(0, 3)), "back in the sample's folder: nothing to pick");
     ok(r.b->folder(r.lane(0, 3)) == r.snare, "...and the memory is cleared");
 
     // a lane's folder knob does not leak onto another lane
@@ -156,23 +158,23 @@ static void stepLockTests() {
     t = r.b->turn(r.step(0, 3, 0, 4, 100), -1);
     ok(t.kind == Turn::Put && t.sample == -1, "turned left past the folder's first, the step goes back to the lane's sample");
     t = r.b->turn(r.step(0, 3, 2, 4, 100), 1);
-    ok(t.kind == Turn::Say && same(t.msg, "LAST IN KICK \xC2\xB7 SHIFT + TURN: ANOTHER FOLDER"), "at the folder's last it says so");
+    ok(t.kind == Turn::Say && txt(t.msg) == "LAST IN KICK", "at the folder's last it says so");
 
     // what a step pick leaves behind
-    const char* m = r.b->stepPicked(r.step(0, 3, -1, 4, 100), 6);
-    ok(same(m, "HAT 2/3 \xC2\xB7 S6"), "a step pick says folder, place and name");
+    ToastMsg m = r.b->stepPicked(r.step(0, 3, -1, 4, 100), 6);
+    ok(txt(m) == "2/3 S6", "a step pick says its place in the folder and its name: " + txt(m));
     ok(r.b->folder(r.step(0, 4, -1, 1, 101)) == r.hat, "an unlocked step starts in the folder the lane's steps were last picked in");
     ok(r.b->folder(r.step(1, 4, -1, 1, 201)) == r.kick, "...for that lane only");
     ok(r.b->shown(r.step(0, 4, -1, 1, 101)) == 6, "...and shows the sample last used in that folder");
     m = r.b->stepPicked(r.step(0, 3, 6, 1, 100), -1);
-    ok(same(m, "STEP 4 PLAYS THE LANE'S SAMPLE"), "taking the lock off says the step plays the lane's sample");
+    ok(txt(m) == "STEP 4 FOLLOWS LANE", "taking the lock off says the step plays the lane's sample");
     ok(r.b->folder(r.step(0, 4, -1, 1, 101)) == r.hat, "(and the lane's steps still start where they were)");
 
     // the folder knob on a locked step takes it out of the lock's folder: that step only
     Rig r2;
     Pick a = r2.step(0, 2, 4, 0, 50), other = r2.step(0, 5, 4, 0, 53);
     ok(r2.b->folder(a) == r2.snare, "a locked step starts in the lock's folder");
-    ok(r2.b->folderTurn(a, 1) != nullptr, "the folder knob moves");
+    ok(r2.b->folderTurn(a, 1).id != Toast::None, "the folder knob moves");
     ok(r2.b->folder(a) == r2.hat && r2.b->moved(a), "that step's knob is in HAT, nothing picked");
     ok(r2.b->folder(other) == r2.snare && !r2.b->moved(other), "another locked step is not moved");
     ok(r2.b->shown(a) == 5 && r2.b->turn(a, 1).sample == 5, "its next turn takes the sample on show");
@@ -222,7 +224,7 @@ static void auditionTests() {
     Rig r;
     FakeSv& sv = r.sv;
     sv.now = 1000;
-    ok(r.b->auditionSoon(1) == nullptr && sv.auditions == 1 && sv.lastSample == 1, "the first detent is heard at once");
+    ok(r.b->auditionSoon(1).id == Toast::None && sv.auditions == 1 && sv.lastSample == 1, "the first detent is heard at once");
     ok(r.b->auditionWaiting() == -1, "...and nothing waits");
     sv.now = 1050;
     r.b->auditionSoon(2);
@@ -230,11 +232,11 @@ static void auditionTests() {
     sv.now = 1080;
     r.b->auditionSoon(3);
     ok(sv.auditions == 1 && r.b->auditionWaiting() == 3, "the next one replaces it");
-    ok(r.b->pump(1080 + 139) == nullptr && sv.auditions == 1, "before the knob has rested 140 ms nothing is heard");
-    sv.problem = "TOO LONG TO PREVIEW";
-    ok(same(r.b->pump(1080 + 140), "TOO LONG TO PREVIEW") && sv.auditions == 2 && sv.lastSample == 3, "where it stops it is heard, and why not if it cannot be");
-    ok(r.b->auditionWaiting() == -1 && r.b->pump(5000) == nullptr && sv.auditions == 2, "once");
-    sv.problem.clear();
+    ok(r.b->pump(1080 + 139).id == Toast::None && sv.auditions == 1, "before the knob has rested 140 ms nothing is heard");
+    sv.problem = Toast::TooLongToPreview;
+    ok(r.b->pump(1080 + 140).id == Toast::TooLongToPreview && sv.auditions == 2 && sv.lastSample == 3, "where it stops it is heard, and why not if it cannot be");
+    ok(r.b->auditionWaiting() == -1 && r.b->pump(5000).id == Toast::None && sv.auditions == 2, "once");
+    sv.problem = Toast::None;
     // a slow turn is heard at every detent
     sv.now = 1220 + 140;
     r.b->auditionSoon(4);
@@ -243,17 +245,57 @@ static void auditionTests() {
     sv.now = 3000;
     r.b->folderTurn(r.lane(0, 1), 1);
     ok(r.b->auditionWaiting() == 3, "the folder knob lines up the sample on show");
-    ok(r.b->pump(3139) == nullptr && sv.auditions == 3, "not yet");
-    ok(r.b->pump(3140) == nullptr && sv.auditions == 4 && sv.lastSample == 3, "heard when the knob stops");
+    ok(r.b->pump(3139).id == Toast::None && sv.auditions == 3, "not yet");
+    ok(r.b->pump(3140).id == Toast::None && sv.auditions == 4 && sv.lastSample == 3, "heard when the knob stops");
     // the clock wraps: differences are signed
     sv.now = 0xFFFFFFF0u;
     r.b->auditionSoon(5);
     sv.now = 0xFFFFFFF8u;
     r.b->auditionSoon(6);
-    ok(r.b->auditionWaiting() == 6 && r.b->pump(0xFFFFFFF8u + 140u) == nullptr && sv.lastSample == 6, "the debounce survives the millisecond clock wrapping");
+    ok(r.b->auditionWaiting() == 6 && r.b->pump(0xFFFFFFF8u + 140u).id == Toast::None && sv.lastSample == 6, "the debounce survives the millisecond clock wrapping");
+}
+
+// C11: a folder's TAGS.TXT, the folder name as a role, the key a pitched sample is tuned to
+static void tagTests() {
+    ok(SampleLib::roleOfFolder("KICK") == (uint8_t)Role::Kick && SampleLib::roleOfFolder("Hats") == (uint8_t)Role::Hat &&
+           SampleLib::roleOfFolder("ATTIC SNARE") == (uint8_t)Role::Snare && SampleLib::roleOfFolder("Hihat") == (uint8_t)Role::Hat &&
+           SampleLib::roleOfFolder("Cymbal") == (uint8_t)Role::Ride && SampleLib::roleOfFolder("my_pads") == (uint8_t)Role::Pad,
+       "a folder's last word is its role, plurals and sample_prep's words too");
+    ok(SampleLib::roleOfFolder("FOLEY") == 0 && SampleLib::roleOfFolder("") == 0 && SampleLib::roleOfFolder("S") == 0 && SampleLib::roleOfFolder("ARP") == 0,
+       "a folder with no role word, or a KIND that is no sound's role, has none");
+    std::unique_ptr<SampleLib> lib{new SampleLib};
+    const char* paths[4] = {"KEYS/Rhodes C3.wav", "KEYS/Bell.wav", "KEYS/kick one.wav", "KEYS/Long Pad.wav"};
+    for (int i = 0; i < 4; ++i) {
+        SampleItem& it = lib->items[i];
+        memset(&it, 0, sizeof it);
+        it.path = paths[i];
+    }
+    lib->count = 4;
+    const char text[] = "# path\trole\troot\trms_db\tbpm\tseconds\nRhodes C3.wav\tCHORD\t48\t-20.0\t-\t1.2\r\nbell.WAV\tLEAD\t-\t-18\t-\t0.4\n"
+                        "KICK ONE.wav\tKICK\t36\nnot here.wav\tLEAD\t60\nLong Pad.wav\tBREAK\t200\t-30";
+    ok(lib->applyTags(0, 4, text, sizeof text - 1) == 4, "four lines name a sample (one names none)");
+    ok(lib->items[0].role == (uint8_t)Role::Chord && lib->items[0].root == 48, "role and root, CRLF and all");
+    ok(lib->items[1].role == (uint8_t)Role::Lead && lib->items[1].root == 0, "capitals do not count; - is no root");
+    ok(lib->items[2].role == (uint8_t)Role::Kick && lib->items[2].root == 36, "a root on a drum is kept");
+    ok(lib->items[3].role == 0 && lib->items[3].root == 0, "the last line with no newline is read; BREAK is no role here, 200 no note");
+    // read a piece at a time, as Card does: a cut line waits for the rest
+    std::unique_ptr<SampleLib> two{new SampleLib};
+    for (int i = 0; i < 4; ++i) two->items[i] = lib->items[i], two->items[i].role = two->items[i].root = 0;
+    two->count = 4;
+    size_t used = 0;
+    const size_t cut = 60;   // inside the Rhodes line
+    ok(two->applyTags(0, 4, text, cut, &used) == 0 && used > 0 && used < cut, "a cut line is left over");
+    std::string rest = std::string(text + used, sizeof text - 1 - used);
+    ok(two->applyTags(0, 4, rest.c_str(), rest.size()) == 4 && two->items[0].root == 48 && two->items[3].role == 0, "then read whole");
+    // the key: a pitched Harmony or Air sample's root goes to the project's key, the nearer way; drums stay
+    ok(lib->keyShift(0, 0) == 0 && lib->keyShift(0, 2) == 2 && lib->keyShift(0, 9) == -3 && lib->keyShift(0, 6) == 6 && lib->keyShift(0, 7) == -5,
+       "C3 to D is up 2, to A down 3, to F# up 6, to G down 5");
+    ok(lib->keyShift(1, 5) == 0 && lib->keyShift(2, 5) == 0 && lib->keyShift(-1, 5) == 0 && lib->keyShift(9, 5) == 0,
+       "no root, a drum, no such sample: as it is");
 }
 
 int main() {
+    tagTests();
     sampleKnobTests();
     folderKnobTests();
     rememberTests();

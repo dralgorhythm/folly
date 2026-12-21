@@ -41,7 +41,7 @@ struct Scale {
     uint8_t count;
     uint8_t deg[7];
 };
-static const Scale kScales[] = {
+inline constexpr Scale kScales[] = {   // (inline: one copy in the image, not one per translation unit)
     {"OFF", 0, {}},
     {"MAJOR", 7, {0, 2, 4, 5, 7, 9, 11}},
     {"MINOR", 7, {0, 2, 3, 5, 7, 8, 10}},
@@ -85,7 +85,7 @@ struct Chord {
     uint8_t count;
     uint8_t iv[5];
 };
-static const Chord kChords[] = {
+inline constexpr Chord kChords[] = {
     {"OFF", 1, {0}},          {"MAJ", 3, {0, 4, 7}},     {"MIN", 3, {0, 3, 7}},         {"SUS2", 3, {0, 2, 7}},
     {"SUS4", 3, {0, 5, 7}},   {"DIM", 3, {0, 3, 6}},     {"AUG", 3, {0, 4, 8}},         {"MAJ7", 4, {0, 4, 7, 11}},
     {"MIN7", 4, {0, 3, 7, 10}}, {"DOM7", 4, {0, 4, 7, 10}}, {"MIN9", 5, {0, 3, 7, 10, 14}}, {"5TH", 2, {0, 7}},
@@ -141,7 +141,7 @@ inline int chordNotes(int root, int chord, int inv, int spread, int* out) {
 
 // `count` notes of the arpeggio over `notes` across `oct` octaves. `rnd` returns [0, 1).
 template <class Rnd>
-inline void arpSeq(const int* notes, int n, int mode, int oct, int count, Rnd&& rnd, int* out) {
+__attribute__((always_inline)) inline void arpSeq(const int* notes, int n, int mode, int oct, int count, Rnd&& rnd, int* out) {
     int pool[kMaxChordNotes * 4];
     int pn = 0;
     for (int o = 0; o < oct; ++o)

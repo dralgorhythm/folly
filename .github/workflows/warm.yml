@@ -1,0 +1,43 @@
+# Warm the compile caches the moment main moves. A PR's T1 and T2 restore the newest ccache-host-/ccache-arm- entry, which only main
+# may write. ci.yml's main run queues behind the batch (up to ~15 min), so a PR that starts after a merge used to miss on every file
+# the merged PRs touched: 11 of 16 PR runs on 2026-12-21 restored a cache older than their main, costing 2-6 minutes each.
+# Build only, no tests (ci.yml judges main); one runs, the newest push waits, like ci.yml's main runs.
+name: warm caches
+on:
+  push:
+    branches: [main]
+concurrency:
+  group: warm-main
+  cancel-in-progress: false
+permissions:
+  contents: read
+env:
+  CCACHE_DIR: ${{ github.workspace }}/.ccache
+  CCACHE_MAXSIZE: 400M
+  CMAKE_C_COMPILER_LAUNCHER: ccache
+  CMAKE_CXX_COMPILER_LAUNCHER: ccache
+jobs:
+  host:
+    runs-on: ubuntu-26.04   # T1's image: ccache keys on the compiler
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends cmake g++ make ccache
+      - uses: actions/cache/restore@v4
+        with: { path: .ccache, key: "ccache-host-${{ github.sha }}", restore-keys: ccache-host- }
+      - run: cmake -S tests -B tests/build >/dev/null && cmake --build tests/build -j"$(nproc)" >/dev/null && ccache -s
+      - uses: actions/cache/save@v4
+        with: { path: .ccache, key: "ccache-host-${{ github.sha }}" }
+  arm:
+    runs-on: ubuntu-latest  # T2's image
+    timeout-minutes: 20
+    env:
+      ARM_GNU_ROOT: /usr
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends cmake make ccache gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
+      - uses: actions/cache/restore@v4
+        with: { path: .ccache, key: "ccache-arm-${{ github.sha }}", restore-keys: ccache-arm- }
+      - run: cmake -S firmware -B firmware/build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON >/dev/null && cmake --build firmware/build -j"$(nproc)" >/dev/null && ccache -s
+      - uses: actions/cache/save@v4
+        with: { path: .ccache, key: "ccache-arm-${{ github.sha }}" }

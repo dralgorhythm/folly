@@ -8,6 +8,7 @@
 #include "app/Fmt.h"
 #include "app/Model.h"
 #include "app/SampleLib.h"
+#include "app/Toasts.h"
 #include "app/roles/Clock.h"
 #include "app/roles/SamplePreview.h"
 
@@ -17,6 +18,8 @@
 // (the lane's sample, a step's lock, undo) and the toast stay with Ui, which describes the knob in a Pick, carries out a Turn::Put and says
 // each message. Main loop only. Header only.
 namespace app {
+
+static_assert(kSampleNameLen - 1 <= kToastNameMax, "a sample's toast shows all of its name (docs/SAMPLE_BROWSER.md)");
 
 
 class SampleBrowser {
@@ -35,7 +38,7 @@ public:
     struct Turn {
         enum Kind : uint8_t { None, Put, Say } kind = None;
         int sample = -1;            // Put: the sample to pick (-1: a step goes back to the lane's)
-        const char* msg = nullptr;  // Say: what to say (valid until the next call)
+        ToastMsg msg;               // Say: what to say
     };
 
     SampleBrowser(const SampleLib& lib, Clock& clock, SamplePreview& preview) : lib_(lib), clock_(clock), preview_(preview) { for (int16_t& s : catLast_) s = -1; }
@@ -77,19 +80,17 @@ public:
         const int to = lib_.catNext(now, dir);
         if (to >= 0) return put(to);
         if (p.step >= 0 && dir < 0) return put(-1);                        // past the folder's first: the step goes back to the lane's sample
-        msg_.clear();
-        msg_.add(dir > 0 ? "LAST IN " : "FIRST IN ").add(lib_.cats[lib_.items[now].cat]).add(GLYPH_DOT "SHIFT + TURN: ANOTHER FOLDER");
         t.kind = Turn::Say;
-        t.msg = msg_.c_str();
+        t.msg = ToastMsg{dir > 0 ? Toast::LastIn : Toast::FirstIn, 0, 0, lib_.cats[lib_.items[now].cat]};
         return t;
     }
 
     // The folder knob moves the knob's place only: nothing is picked, the lane and the step play on. The sample on show is heard when the knob
-    // stops. Returns what to say, null: the knob is at the end of the folders, nothing changed.
-    const char* folderTurn(const Pick& p, int dir) {
-        if (!lib_.count) return nullptr;
+    // stops. Returns what to say (None: the knob is at the end of the folders, nothing changed).
+    ToastMsg folderTurn(const Pick& p, int dir) {
+        if (!lib_.count) return ToastMsg{};
         const int was = folder(p), cat = lib_.catStep(was, dir, false);
-        if (cat == was) return nullptr;
+        if (cat == was) return ToastMsg{};
         const int own = p.own;
         if (p.step < 0) laneFolder_[p.lane] = lib_.items[own].cat == cat ? 0 : (uint8_t)cat;
         else {
@@ -98,10 +99,7 @@ public:
         }
         auditionWait_ = shown(p);
         auditionAt_ = clock_.nowMs() + kPreviewDelayMs;
-        msg_.clear();
-        const int n = lib_.catSize(cat);
-        msg_.add(lib_.cats[cat]).add(GLYPH_DOT).num(n).add(n == 1 ? " SAMPLE" GLYPH_DOT : " SAMPLES" GLYPH_DOT).add("LET GO OF SHIFT AND TURN TO PICK");
-        return msg_.c_str();
+        return ToastMsg{Toast::FolderSamples, lib_.catSize(cat), 0, lib_.cats[cat]};
     }
 
     // ---- what a pick leaves behind (Ui has put the sample on the lane or the step, and calls these)
@@ -111,19 +109,17 @@ public:
         remember(sample);
     }
     // A step's lock has been set to `sample`, or taken off (< 0). Returns what to say.
-    const char* stepPicked(const Pick& p, int sample) {
+    ToastMsg stepPicked(const Pick& p, int sample) {
         stepMoved_ = -1;
         if (sample >= 0) stepFolder_[p.lane] = lib_.items[sample].cat;
         return note(p, sample);
     }
     // What to say about a pick that has been made (the lane's or the step's).
-    const char* note(const Pick& p, int sample) {
-        msg_.clear();
-        if (sample < 0) { msg_.add("STEP ").num(p.step + 1).add(" PLAYS THE LANE'S SAMPLE"); return msg_.c_str(); }
+    ToastMsg note(const Pick& p, int sample) {
+        if (sample < 0) return ToastMsg{Toast::StepFollowsLane, p.step + 1};
         const SampleItem& it = lib_.items[sample];
         remember(sample);
-        msg_.add(lib_.cats[it.cat]).ch(' ').num(lib_.catPlace(sample) + 1).ch('/').num(lib_.catSize(it.cat)).add(GLYPH_DOT).add(it.name);
-        return msg_.c_str();
+        return ToastMsg{Toast::PickedSample, lib_.catPlace(sample) + 1, lib_.catSize(it.cat), it.name};   // its place in its folder, and its name
     }
     void remember(int sample) { if (sample >= 0 && sample < lib_.count) catLast_[lib_.items[sample].cat] = (int16_t)sample; }
 
@@ -172,18 +168,18 @@ public:
     }
 
     // ---- the audition debounce. A knob on the samples: the first detent is heard at once, a fast turn only where it stops. Each audition can
-    // read the card, and the main loop waits for that. Both return why the audition stayed silent, null: nothing to say.
-    const char* auditionSoon(int sample) {
+    // read the card, and the main loop waits for that. Both return why the audition stayed silent (None: nothing to say).
+    ToastMsg auditionSoon(int sample) {
         const uint32_t now = clock_.nowMs();
         if (auditionWait_ < 0 && (int32_t)(now - auditionLast_) >= (int32_t)kPreviewDelayMs) return auditionGo(sample);
         auditionWait_ = sample;
         auditionAt_ = now + kPreviewDelayMs;
-        return nullptr;
+        return ToastMsg{};
     }
     // From the main loop: a waiting audition whose time has come is heard.
-    const char* pump(uint32_t now) {
+    ToastMsg pump(uint32_t now) {
         if (auditionWait_ >= 0 && (int32_t)(now - auditionAt_) >= 0) return auditionGo(auditionWait_);
-        return nullptr;
+        return ToastMsg{};
     }
     int auditionWaiting() const { return auditionWait_; }   // the sample waiting to be heard, -1: none
 
@@ -194,11 +190,11 @@ private:
         t.sample = sample;
         return t;
     }
-    const char* auditionGo(int sample) {
+    ToastMsg auditionGo(int sample) {
         auditionWait_ = -1;
         auditionLast_ = clock_.nowMs();
         preview_.auditionSample(sample);
-        return preview_.auditionProblem();
+        return ToastMsg{preview_.auditionProblem()};
     }
 
     const SampleLib& lib_;
@@ -210,7 +206,7 @@ private:
     uint8_t stepFolder_[kLanes] = {};          // the folder the lane's steps were last picked in, 0: none yet, they start in the lane's
     int stepMoved_ = -1;                       // the locked step the folder knob has taken out of its lock's folder (Pick::place), -1: none
     int16_t catLast_[kMaxSampleCats];          // the sample last picked in each folder, -1: none yet
-    Text msg_;
+
 };
 
 
