@@ -373,6 +373,7 @@ inline const ScreenStateList& screenStates() {
         {"step_empty", [](Rig& r) { r.stepNext(); r.lane(0).source = SRC_STEPS; r.shiftKey(Key::Right); }},
         {"slice", setupSlice},
         {"slice_edit", [](Rig& r) { setupSlice(r); r.key(Key::Ok); r.ui->turn(0, 1); r.ui->turn(1, 1); }},   // OK on the SLICE face: the slices one by one, the second one chosen and moved
+        {"project-factory", [](Rig& r) { r.key(Key::Mixer); r.ui->turn(4, -3); }},   // MEMORY on a factory song: its tape out
         {"project-export", [](Rig& r) { r.key(Key::Mixer); r.ui->turn(4, kFactoryProjects + kCardSlots); }},   // MEMORY's last row
         // U02 #157: the descriptor faces. COLOUR opens on the shared page (here a low pass with some resonance, a level trim and a reverb send);
         // an engine lane's EXCITE and BODY are its C3 row's pages
