@@ -536,8 +536,10 @@ static void testInstrument(SampleLib* lib) {
         r.inst->previewPreset(0, pad);
         r.run(1200);
         ok(rms(r.L, 0, r.L.size()) > 0.002 && memcmp(&before, &r.pj->sounds[0], sizeof(before)) == 0, "a preset preview sounds, the sound is unchanged");
-        r.run(200);
-        ok(r.inst->activeVoices(0) == 0 || rms(r.L, r.L.size() - 3000, r.L.size()) < 0.01, "and stops");
+        int16_t v[cap::kSoundParams] = {}, colour[cap::kColourParams] = {};
+        ok(applyPresetSound(core::unit::Prism, v, colour, pad), "(the pad's values)");
+        r.run(200 + (int)((float)v[engines::prism::RELEASE] * 0.001f * 44100.0f / 32.0f));   // its own release: whichever pad comes first may ring for seconds
+        ok(r.inst->activeVoices(0) == 0, "and stops");
     }
     {   // the filter's CUTOFF and RESO reach the sound
         auto render = [&](int cutoff, int reso) {
