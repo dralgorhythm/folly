@@ -38,6 +38,7 @@
 #include "worlds/Fireflies.h"
 #include "worlds/Registry.h"
 #include "worlds/Sandpile.h"
+#include "worlds/Traffic.h"
 #include "worlds/Transport.h"
 #include "worlds/WorldHost.h"
 
@@ -192,6 +193,13 @@ void sandpilePrepare() {
 void sandpileRelease() {
     if (worldTick == sandpileTo) { world = sandpileHeld; worldTick = sandpileFrom; }
     worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels);
+}
+// Traffic's step, worst tick: the most cars (24) at LIMIT 5 on a 64-cell road past four flags, Mischief braking: the tick a step's
+// four rules, its passes and its readings run (the other 23 ticks only sound passes)
+void trafficPrepare() {
+    static const uint8_t k[cap::kWorldKnobs] = {127, 127, 127, 127};
+    worldPrepare(&worlds::traffic::kDesc, k);
+    world.mischief = 64;
 }
 // one engine lane (C3): one compiled preset, one voice, rendered in segments of at most 16 samples as the host does, re-struck every
 // eighth block so the count covers start() and a sounding hit, never an idle voice
@@ -398,6 +406,9 @@ const Kernel kKernels[] = {
     {"world.sandpile", [] { worldPrepare(&worlds::sandpile::kDesc, worlds::sandpile::kPreset[worlds::sandpile::kScree].knobs); },
      [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
     {"world.sandpile.release", sandpilePrepare, sandpileRelease, kRuns, true},
+    {"world.traffic", [] { worldPrepare(&worlds::traffic::kDesc, worlds::traffic::kPreset[worlds::traffic::kRushHour].knobs); },
+     [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
+    {"world.traffic.step", trafficPrepare, [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }, kRuns, true},
     {"seq.block", seqPrepare, [] { seq->process(kBlock, 0); }, kSeqRuns},
     {"seq.step", seqPrepare, [] { seq->process(kBlock, 0); }, kSeqRuns, true},
     {"seq.step.fill", seqFillPrepare, [] { seq->process(kBlock, 0); }, kSeqFillRuns, true},

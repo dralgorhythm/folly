@@ -1,5 +1,5 @@
 // World backdrops (gfx/Backdrop.h, issue V01): the stored format, the Canvas drawing live marks over one, and board::Lcd on the fake bus.
-//   - Fireflies' and Sandpile's backdrops, baked by tools/bake_backdrop.py, rasterise bit-identical to the visual package's PNGs: the frame
+//   - Fireflies', Sandpile's and Traffic's backdrops, baked by tools/bake_backdrop.py, rasterise bit-identical to the visual package's PNGs: the frame
 //     hashes in backdrops/frames.txt come from the PNGs themselves, not from the stored files. Checked whole, and as the panel receives it
 //     (32-px tiles across 3-px art pixels).
 //   - A backdrop plus a moving mark sends exactly the tiles whose pixels changed, and only those are rastered; an unchanged frame sends
@@ -165,11 +165,12 @@ static void testRefusals(const std::vector<uint8_t>& good) {
 }
 
 int main() {
-    gfx::Backdrop fireflies, sandpile;
-    std::vector<uint8_t> fFile, sFile;
+    gfx::Backdrop fireflies, sandpile, traffic;
+    std::vector<uint8_t> fFile, sFile, tFile;
     testPackage("fireflies", fireflies, fFile);
     testPackage("sandpile", sandpile, sFile);
-    ok(fireflies.hash != sandpile.hash, "two pictures, two hashes");
+    testPackage("traffic", traffic, tFile);
+    ok(fireflies.hash != sandpile.hash && traffic.hash != sandpile.hash && traffic.hash != fireflies.hash, "three pictures, three hashes");
     testMovingMark(fireflies, sandpile);
     testRefusals(fFile);
     const size_t each = gfx::kBackdropHeader + (size_t)(gfx::kWidth / 3) * (gfx::kHeight / 3) / 2;

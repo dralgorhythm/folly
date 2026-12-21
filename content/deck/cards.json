@@ -97,10 +97,10 @@
     {"id": 8, "key": "S08", "suit": "starter", "name": "Rush Hour",
      "line": "Everyone's late. Nobody stops.",
      "plain": "Traffic on A drives hats and claps. 132 BPM, straight.",
-     "brief": {"bpm": 132, "swing": "none", "world_a": "Traffic", "world_b": null, "energy": "high", "poles": "Glitch + Haunt", "kit": "hats and claps on Traffic, kick and bass on steps", "key": "D#", "scale": "MINOR", "progression": {"chords": ["VI", "iv", "i", "v"], "rate": 1}, "bars": 2,
+     "brief": {"bpm": 132, "swing": "none", "world_a": "Traffic", "a": {"preset": "Rush Hour", "mischief": 40}, "world_b": null, "energy": "high", "poles": "Glitch + Haunt", "kit": "hats and claps on Traffic, kick and bass on steps", "key": "D#", "scale": "MINOR", "progression": {"chords": ["VI", "iv", "i", "v"], "rate": 1}, "bars": 2,
                "lanes": [
                  {"role": "kick", "sound": "Drum/KICK", "hits": "X.....x...X.....", "set": {"DECAY A": 1500}, "colour": {"LEVEL": -110, "DRIVE": 450}},
-                 {"role": "snare", "sound": "Drum/CLAP", "hits": "....x.......4...", "world": "A", "channel": 1, "combine": "both", "colour": {"LEVEL": -135, "BITS": 250}},
+                 {"role": "snare", "sound": "Drum/CLAP", "hits": "....x.......4...", "world": "A", "channel": 1, "combine": "agree", "colour": {"LEVEL": -135, "BITS": 250}},
                  {"role": "hat", "sound": "Metal/CLOSED HAT", "hits": "x.x.x.x.x.3.x.x.x.x.x.x.4.x.x2x.", "len": 32, "world": "A", "channel": 2, "combine": "both", "colour": {"LEVEL": -200, "BITS": 300}},
                  {"role": "chord", "sound": "Prism/HYPER", "hits": "x.......x.......x.......x.....x.", "len": 32, "root": 60, "gate": 48, "chord": "MIN", "voices": 3, "colour": {"LEVEL": -250, "DUCK": 700}},
                  {"role": "bass", "sound": "Prism/SAW BASS", "hits": "x.....x...x.....", "root": 40, "gate": 40, "notes": [0], "colour": {"LEVEL": -120, "DRIVE": 300}},
