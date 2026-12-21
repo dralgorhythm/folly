@@ -200,6 +200,31 @@ def encode(p):
     return bytes(b)
 
 
+def encode_v2(p):
+    """p: dict(id, name, engine, role, voices, v (int16 values by ParamDef index), colour (int16, may be empty: COLOUR's defaults), sends [3],
+    mask, amp, delay, reverb, chorus (8 ints each, as version 1)) -> 256 bytes (PresetFile.h parsePresetV2)"""
+    check_name(p["name"])
+    if not (ID_MIN <= p["id"] <= ID_MAX) or 900 <= p["id"] < FIRST_USER_ID:
+        raise PresetError(f"id {p['id']} is not a card preset's (10..899, 1000..32000)")
+    if p["engine"] not in ENGINES or not (0 < p["role"] < len(ROLES)) or ROLES[p["role"]] == "ARP" or not (1 <= p["voices"] <= VOICES_MAX):
+        raise PresetError("engine, role or voices out of range")
+    if len(p["v"]) > 72 or len(p["colour"]) > 16 or any(not (-32768 <= x <= 32767) for x in p["v"] + p["colour"]):
+        raise PresetError("at most 72 values and 16 COLOUR values, each int16")
+    b = bytearray(BODY2)
+    b[0:4] = b"DBPR"
+    b[4] = 2
+    struct.pack_into("<HH", b, 6, p["id"], p["engine"])
+    b[10], b[11], b[12], b[13] = p["role"], p["voices"], len(p["v"]), len(p["colour"])
+    b[16:16 + len(p["name"])] = p["name"].encode("ascii")
+    b[40:43] = bytes(p["sends"])
+    b[43] = p["mask"]
+    b[44:76] = bytes(p["amp"] + p["delay"] + p["reverb"] + p["chorus"])
+    struct.pack_into(f"<{len(p['colour'])}h", b, 76, *p["colour"])
+    struct.pack_into(f"<{len(p['v'])}h", b, 108, *p["v"])
+    struct.pack_into("<I", b, BODY2 - 4, zlib.crc32(bytes(b[:BODY2 - 4])) & 0xFFFFFFFF)
+    return bytes(b)
+
+
 def decode_v2(b):
     """A version 2 file (any engine): dict(id, name, engine, role, voices, v (its value count of int16), colour, sends, mask, amp, delay, reverb, chorus)."""
     if zlib.crc32(b[:BODY2 - 4]) & 0xFFFFFFFF != struct.unpack_from("<I", b, BODY2 - 4)[0]:

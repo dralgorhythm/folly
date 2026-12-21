@@ -10,7 +10,8 @@ content/engines/*.PRS what it bakes to (version 2 card files, app/PresetFile.h: 
 
 The engines are read through tests/build/preset_lab (tests/engines/preset_lab.cpp: `cmake --build tests/build --target preset_lab`), so the
 tool never parses C++. A preset (each a dict in "presets"):
-    id      stable, in the factory engine block 720..899 (card ids stop at 899; 900..999 are the built-in rows, 1000+ the player's saves)
+    id      stable, in the factory engine block 720..799 (800..899 are PRISM's; card ids stop at 899; 900..999 are the built-in rows, 1000+
+            the player's saves)
     name    1..20 printable ASCII, unique among all the card's presets (prs.py check over the card set catches a clash)
     role    a sound role (app/Roles.h); pole: Dust, Haunt, Glitch or none (design 16.11: what the PRISM translation and the kits judge it by)
     sound   "ENGINE/PRESET": the engine's own preset it starts from; `set` its values by ParamDef name, `colour` COLOUR's; voices 1..5 (default 1)
@@ -34,7 +35,7 @@ import prs  # noqa: E402
 DATA = os.path.join(REPO, "content", "engines", "presets.json")
 OUT = os.path.join(REPO, "content", "engines")
 LAB = os.environ.get("PRESET_LAB", os.path.join(REPO, "tests", "build", "preset_lab"))
-ID_LO, ID_HI = 720, 899
+ID_LO, ID_HI = 720, 799   # 800..899: PRISM's own (content/prism, tools/prism_presets.py)
 POLES = ("Dust", "Haunt", "Glitch", "none")
 FOLLOW = {"kick": "free", "snare": "free", "hat": "free", "ride": "free", "perc": "free", "tom": "key", "bass": "chord", "chord": "chord",
           "lead": "key", "pad": "chord"}   # = app/Roles.h kRoles' Follow (a role's AUTO)
