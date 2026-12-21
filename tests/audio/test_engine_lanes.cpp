@@ -337,6 +337,33 @@ int main() {
         CHECK(none.gain == 1.0f && none.cents == 0 && none.oct == 0.0f);
     }
 
+    {   // lay(): the patch after some values moved equals compile() of the new values, bit for bit, whatever moved (a step's COLOUR locks)
+        uint32_t q = 99;
+        auto rnd = [&]() { q = q * 1664525u + 1013904223u; return q >> 8; };
+        bool same = true;
+        for (int n = 0; n < 4000 && same; ++n) {
+            int16_t a[cap::kColourParams] = {}, b[cap::kColourParams] = {};
+            for (int i = 0; i < colour::kParams; ++i) {
+                const core::ParamDef& d = colour::kParamDefs[i];
+                a[i] = (int16_t)(rnd() % 3 == 0 ? d.def : d.lo + (int)(rnd() % (uint32_t)(d.hi - d.lo + 1)));
+                b[i] = a[i];
+            }
+            uint32_t moved = 0;
+            for (int k = 0, m = 1 + (int)(rnd() % 4); k < m; ++k) {
+                const int i = (int)(rnd() % colour::kParams);
+                const core::ParamDef& d = colour::kParamDefs[i];
+                b[i] = (int16_t)(rnd() % 4 == 0 ? d.def : d.lo + (int)(rnd() % (uint32_t)(d.hi - d.lo + 1)));
+                moved |= 1u << i;
+            }
+            colour::Patch laid, whole;
+            colour::compile(a, kSr, laid);
+            colour::lay(b, moved, kSr, laid);
+            colour::compile(b, kSr, whole);
+            same = memcmp(&laid, &whole, sizeof whole) == 0;
+        }
+        CHECK(same);
+    }
+
     {   // DRIFT's tone moves the cutoff only while FILTER runs
         int16_t v[cap::kColourParams] = {};
         for (int i = 0; i < colour::kParams; ++i) v[i] = colour::kParamDefs[i].def;
