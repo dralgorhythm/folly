@@ -17,8 +17,8 @@ fx-mix d4e236173ab3f55e
 fx-reverb 15d2110fc386fee4
 fx-sends 027f6752172ff63c
 fx-setup 893bea7b659daed9
-hand ec3732c4d982a37a
-hand_table 72391e5f24e5838c
+hand 0eac51b87aa1813d
+hand_table 16d1f6eae1991acc
 harmony b2c8c66103fc6599
 listen_drum 2767b235867e301f
 listen_none ae2bda3cb14945ce

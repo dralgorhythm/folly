@@ -1,0 +1,1 @@
+| 2026-12-21 | HAND as cards | Goldens hand, hand_table: the HAND peek draws real cards (cream stock, inked edge, band in the slot's colour, suit pip, a per-card sigil, LIFE pips; table cards big with the card's line, the hand fanned under it, one per lane key) instead of a text table | Jordan: "cards - why aren't they cards?"; play faces should be engaging, not lists | Jordan |
