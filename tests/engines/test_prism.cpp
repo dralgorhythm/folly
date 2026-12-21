@@ -13,6 +13,7 @@
 #include "audio/WaveBanks.h"
 #include "Measure.h"
 #include "engines/Prism.h"
+#include "engines/PrismGrit.h"
 #include "engines/Registry.h"
 
 using namespace engines;
@@ -337,6 +338,26 @@ static void testStack() {
     v[prism::SHAPE] = 300;   // 30 cents across the stack
     CHECK_IN(swing(v).first, 1.5, 100.0, "STACK detuned: the members beat, dB per 20 ms");
 }
+// STACK on WAVETABLE (STACK DET, STACK MIX): undetuned it holds still, detuned its reads of the table beat.
+static void testTableStack() {
+    std::vector<int16_t> v = plain(prism::kWavetable);
+    v[prism::STACK] = 4; v[prism::STACK_MIX] = 1000; v[prism::STACK_DET] = 0; v[prism::SUSTAIN] = 1000; v[prism::CUTOFF] = 1000;
+    auto swing = [&](const std::vector<int16_t>& p) {
+        enginehost::Lane L(prism::kDesc, p.data());
+        const std::vector<float> x = enginehost::play(L, {{0, 127, 60}}, ms(1000));
+        double prev = 0, most = 0;
+        for (int at = ms(200); at + ms(20) <= ms(1000); at += ms(20)) {
+            double a = 0; for (int i = at; i < at + ms(20); ++i) a += (double)x[(size_t)i] * x[(size_t)i];
+            const double db = 10.0 * std::log10(a + 1e-20);
+            if (at > ms(200)) most = std::fmax(most, std::fabs(db - prev));
+            prev = db;
+        }
+        return most;
+    };
+    CHECK_IN(swing(v), 0.0, 0.5, "table STACK undetuned: the level holds, dB per 20 ms");
+    v[prism::STACK_DET] = 300;
+    CHECK_IN(swing(v), 1.0, 100.0, "table STACK detuned: the members beat, dB per 20 ms");
+}
 
 // LFO SHAPE, as CATHODE's: TRI starts at 0 rising (as the sine does), SQR holds its top for the first half cycle.
 static void testLfoShapes() {
@@ -428,6 +449,21 @@ static void testSubTune() {
     for (size_t i = 0; i < a.size(); ++i) { ab = std::fmax(ab, std::fabs((double)a[i] - b[i])); ac = std::fmax(ac, std::fabs((double)a[i] - c[i])); }
     CHECK_IN(ab, 0.0, 1e-3, "SUB TUNE +12 st under SUB OCT 1 = SUB OCT 0");
     CHECK(ac > 1e-2);   // SUB TUNE a fifth moves the sub
+}
+
+// SUB INV: the sub alone is the same sound turned over.
+static void testSubInv() {
+    auto run = [](int inv) {
+        std::vector<int16_t> v = plain(prism::kVa);
+        v[prism::OSC_LEVEL] = -600; v[prism::SUB] = 1000; v[prism::SUB_INV] = (int16_t)inv;
+        enginehost::Lane L(prism::kDesc, v.data());
+        return enginehost::play(L, {{0, 127, 60}}, ms(200));
+    };
+    const std::vector<float> a = run(0), b = run(1);
+    double sum = 0, top = 0;
+    for (size_t i = 0; i < a.size(); ++i) { sum = std::fmax(sum, std::fabs((double)a[i] + b[i])); top = std::fmax(top, std::fabs((double)a[i])); }
+    CHECK(top > 1e-2);
+    CHECK_IN(sum / top, 0.0, 1e-3, "SUB INV: the sub upside down, share left when added to itself");
 }
 
 // FILTER 2: an LP two octaves under filter 1 in series darkens the voice; beside it (PARALLEL) with BAL 1000 the voice is filter 2's
@@ -539,6 +575,18 @@ static void testOsc2() {
     auto atO = [&](double hz) { return spo.mag[(size_t)std::lround(hz / spo.hzPerBin)]; };
     CHECK_IN(20.0 * std::log10(atO(2 * f0) / atO(f0)), -12.0, 0.0, "O2 sine an octave up: its level, dB");
     CHECK_IN(20.0 * std::log10(atO(3 * f0) / atO(f0)), -200.0, -50.0, "O2 sine: no third harmonic, dB");
+    // OSC 2's level is CATHODE's sum: at O2 LEVEL 1000 as loud as ADDITIVE's lone partial (0.8), and at full level beside WAVETABLE
+    auto fifth = [&](int model) {   // the O2 sine a fifth up, and the lead's fundamental, dB
+        std::vector<int16_t> p = plain(model);
+        p[prism::SHAPE] = 0; p[prism::O2_LEVEL] = 1000; p[prism::O2_SHAPE] = -1000; p[prism::O2_TUNE] = 70;
+        enginehost::Lane L(prism::kDesc, p.data());
+        const Spectrum sp = spectrum(enginehost::play(L, {{0, 127, 60}}, ms(500)), ms(500));
+        auto near = [&](double hz) { const size_t k = (size_t)std::lround(hz / sp.hzPerBin); return 20.0 * std::log10(std::max({sp.mag[k - 1], sp.mag[k], sp.mag[k + 1]})); };
+        return std::make_pair(near(f0 * std::pow(2.0, 7.0 / 12.0)), near(f0));
+    };
+    const auto add = fifth(prism::kAdditive), tab = fifth(prism::kWavetable);
+    CHECK_IN(add.first - add.second, -0.7, 0.7, "O2 LEVEL 1000 beside ADDITIVE: level with its partial, dB");
+    CHECK_IN(tab.first - add.first, 1.4, 2.5, "O2 LEVEL 1000 beside WAVETABLE: at 1, against 0.8 beside ADDITIVE, dB");
     // LOW CUT 1000 Hz: the fundamental of a low saw drops by far more than its tenth harmonic
     std::vector<int16_t> c = plain(prism::kVa);
     c[prism::TUNE] = 360; c[prism::SHAPE] = 333; c[prism::TIMBRE] = 0; c[prism::MORPH] = 0;
@@ -719,6 +767,93 @@ static void testBank() {
     delete &w;
 }
 
+// GRIT (engines/PrismGrit.h): CATHODE's COMPAND, DRIFT, LOOP ERR and WOW, measured against lean's maths (tests/ref/src/lean/LeanPart.cpp).
+static void testGrit() {
+    using namespace prism::grit;
+    const float sr = 48000.0f;
+    // COMPAND: the converter against lean's libm mu-law (logf / expm1f, roundf), on a decaying sine at full rate
+    for (int bits : {8, 16}) {
+        Coef c; compile(c, bits == 16 ? 0 : bits, 0, 1.0f, 1.0f, 0, 0, 0, sr);
+        State st; start(st, 1, sr);
+        const float mu = 255.0f, lmu = logf(1.0f + mu), lh = std::pow(2.0f, (float)bits - 1.0f);
+        double err = 0, sig = 0; int flips = 0;
+        for (int blk = 0; blk < 300; ++blk) {
+            float buf[16], ref[16];
+            for (int j = 0; j < 16; ++j) {
+                const int i = blk * 16 + j;
+                buf[j] = 0.9f * std::exp(-i / 2000.0f) * std::sin(0.031f * (float)i);
+                const float x = buf[j], a = logf(1.0f + mu * fabsf(x)) / lmu;
+                const float q = roundf((x < 0 ? -a : a) * lh) / lh;
+                ref[j] = (q < 0 ? -1.0f : 1.0f) * expm1f(fabsf(q) * lmu) / mu;
+                sig += (double)ref[j] * ref[j];
+            }
+            block(st, c, buf, 16);
+            for (int j = 0; j < 16; ++j) { const double d = buf[j] - ref[j]; err += d * d; if (fabs(d) > 1e-6) ++flips; }
+        }
+        CHECK_IN(10.0 * std::log10(sig / (err + 1e-30)), bits == 8 ? 40.0 : 90.0, 400.0, "COMPAND vs lean's libm mu-law, dB signal over the difference");
+        CHECK_IN((double)flips / 4800.0, 0.0, 0.02, "COMPAND: share of samples a quantiser step off lean's");
+    }
+    // DRIFT and WOW: lean's wander, sample for sample (the same SlowNoise draws and formula), seeded per hit
+    {
+        Coef c; compile(c, 0, 0, 1.0f, 0, 1.0f, 0, 1.0f, sr);
+        State a, b, o; start(a, 7, sr); start(b, 7, sr); start(o, 8, sr);
+        lean::SlowNoise w, f, l;
+        const uint32_t sd = 0x13579BDFu + 7u * 2654435761u;
+        w.seed(sd, (int)(sr / 2.7f)); f.seed(sd ^ 0x9E3779B9u, (int)(sr / 11.0f)); l.seed(sd + 0x6D2B79F5u, (int)(sr / 1.3f));
+        float prev = 0.7f * w.at() + 0.3f * f.at(), worst = 0, lo = 1e9f, hi = -1e9f, apart = 0;
+        for (int k = 0; k < 3000; ++k) {   // one second of control blocks
+            const float st = control(a, c, 16, sr);
+            const float wn = w.advance(16), mp = 0.7f * wn + 0.3f * f.advance(16);
+            const float ref = 0.8f * wn + 17.312340f * (-(0.0012f * sr) * (mp - prev) / 16.0f);
+            prev = mp; l.advance(16);
+            worst = fmaxf(worst, fabsf(st - ref));
+            lo = fminf(lo, st); hi = fmaxf(hi, st);
+            CHECK(control(b, c, 16, sr) == st);
+            apart = fmaxf(apart, fabsf(control(o, c, 16, sr) - st));
+        }
+        CHECK_IN(worst, 0.0, 1e-5, "DRIFT and WOW: semitones off lean's");
+        CHECK_IN(hi - lo, 0.2, 3.0, "DRIFT and WOW at 1000: the pitch's swing over a second, semitones");
+        CHECK_IN(apart, 0.05, 10.0, "another hit wanders another way, semitones apart at most");
+        Coef none; compile(none, 0, 0, 1.0f, 0, 0, 0, 0, sr);
+        CHECK(!none.on && control(a, none, 16, sr) == 0.0f);
+    }
+    // LOOP ERR: lean's seam on a sine at the note (one cycle a 48 samples): the same output
+    {
+        Coef c; compile(c, 0, 0, 1.0f, 0, 0, 1.0f, 0, sr);
+        State st; start(st, 1, sr); st.cyc = 1.0f / 48.0f;
+        float seam = 0, prev = 0, worst = 0;
+        for (int blk = 0; blk < 100; ++blk) {
+            float buf[16];
+            for (int j = 0; j < 16; ++j) buf[j] = std::sin(6.2831853f * (float)(blk * 16 + j) / 48.0f);
+            float ref[16];
+            for (int j = 0; j < 16; ++j) { const float x = buf[j]; ref[j] = x + seam * (prev - x); prev = x; seam += 1.0f / 48.0f; if (seam >= 1.0f) seam -= 1.0f; }
+            block(st, c, buf, 16);
+            for (int j = 0; j < 16; ++j) worst = fmaxf(worst, fabsf(buf[j] - ref[j]));
+        }
+        CHECK_IN(worst, 0.0, 1e-6, "LOOP ERR vs lean's seam");
+    }
+    // In the engine: GRIT MIX 0 turns every one of them off (bit-identical), and each changes the sound when on
+    auto run = [](int param, int value, int mix) {
+        std::vector<int16_t> v = plain(prism::kVa);
+        v[prism::GRIT_MIX] = (int16_t)mix; v[(size_t)param] = (int16_t)value;
+        enginehost::Lane L(prism::kDesc, v.data());
+        return enginehost::play(L, {{0, 127, 60}}, ms(400));
+    };
+    const std::vector<float> dry = run(prism::COMPAND, 0, 1000);
+    for (int p : {(int)prism::COMPAND, (int)prism::DRIFT, (int)prism::LOOP_ERR, (int)prism::WOW}) {
+        CHECK(run(p, 1000, 0) == dry);
+        const std::vector<float> wet = run(p, 1000, 1000);
+        double d = 0, e = 0;
+        for (size_t i = 0; i < dry.size(); ++i) { d += (wet[i] - dry[i]) * (wet[i] - dry[i]); e += dry[i] * dry[i]; }
+        CHECK_IN(10.0 * std::log10(e / (d + 1e-30)), -10.0, p == prism::COMPAND ? 100.0 : 60.0, prism::kDesc.params[p].name);   // COMPAND alone: 16 bits, near transparent (as lean's)
+    }
+    // WOW moves the pitch: the strongest peak over a late window sits within a semitone of the note, and is not exactly the dry one
+    const double f0 = tunedHz(plain(prism::kVa).data());
+    const std::vector<float> wow = run(prism::WOW, 1000, 1000);
+    std::vector<float> late(wow.begin() + ms(200), wow.end());
+    CHECK_IN(std::fabs(cents(strongestHz(late, (int)late.size(), f0 * 0.8, f0 * 1.25), f0)), 0.0, 100.0, "WOW: cents off the note");
+}
+
 int main() {
     const char* u = std::getenv("DBOY_UPDATE_GOLDEN");
     const bool update = u && *u && *u != '0';
@@ -738,13 +873,16 @@ int main() {
     testCharacter();
     testBank();
     testStack();
+    testTableStack();
     testLfoShapes();
     testGain();
     testO2Fine();
     testOscLevel();
     testRing();
     testSubTune();
+    testSubInv();
     testFilter2();
+    testGrit();
     std::printf("prism: %d checks, %d failed\n", gChecks, gFail);
     return gFail ? 1 : 0;
 }

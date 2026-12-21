@@ -98,7 +98,7 @@ inline DirPresets& shippedPresets() {
         // a copy of the repo's folder: tests that save presets write there, never into the repo
         const std::string root = t ? t : "/tmp", lib = root + "/lib";
         mkdir(lib.c_str(), 0755);
-        // DBOY_PRESET_SRC: another folder of .PRS files in place of the repo's (content/tools/render_listen renders a new batch from it). Otherwise the library
+        // DBOY_PRESET_SRC: another folder of .PRS files in place of the repo's. Otherwise the library
         // is everything the card is given: content/presets and the folders in DBOY_PRESET_MORE (tests/CMakeLists.txt)
         std::vector<std::string> srcs;
         if (getenv("DBOY_PRESET_SRC")) srcs.push_back(getenv("DBOY_PRESET_SRC"));

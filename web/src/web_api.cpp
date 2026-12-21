@@ -26,7 +26,9 @@
 #include "WebModel.h"
 #include "WebState.h"
 #include "app/WaveLib.h"
+#include "audio/CardBanks.h"
 #include "audio/Instrument.h"
+#include "audio/WaveBanks.h"
 #include "gfx/Canvas.h"
 #include "gfx/Screen.h"
 #include "views/WorldView.h"
@@ -73,6 +75,60 @@ struct MemPresets : PresetStorage {
     bool fileExists(const char* name) override { return files.count(name) != 0; }
     bool removeFile(const char* name) override { return files.erase(name) != 0; }
 };
+
+// PRISM's card bank pack (BANKS.NPK), a piece at a time (web/tools/make_data.py cuts it): the index is the pack's header, its section table and every
+// section's head (a few KB: which banks there are, and their names); a bank's section comes when a sound names it. audio::WaveBanks reads this as
+// it reads the board's card file; a read of samples that have not come fails, so only banks that have() are asked of it.
+struct WebBankPack : storage::NpkSource {
+    static constexpr uint32_t kHead = audio::WaveBanks::kHeadBytes, kSection = audio::WaveBanks::kSectionBytes;
+    std::vector<uint8_t> index;
+    uint32_t table = 0, sections = 0;
+    std::map<uint32_t, std::vector<uint8_t>> arrived;   // by section offset
+    std::map<int, uint32_t> at;                         // bank id -> section offset
+    // false: not an index (the file's own numbers are checked before any is used)
+    bool open(const uint8_t* d, size_t n) {
+        if (n < storage::kNpkHeader) return false;
+        const uint32_t k = storage::npkRd16(d + 6), t = storage::kNpkHeader + k * storage::kNpkEntry;
+        if (n != (size_t)t + (size_t)k * kHead) return false;
+        index.assign(d, d + n);
+        table = t;
+        sections = k;
+        arrived.clear();
+        at.clear();
+        for (uint32_t i = 0; i < k; ++i) at.emplace((int)storage::npkRd16(head(i)), offsetOf(i));
+        return true;
+    }
+    const uint8_t* head(uint32_t i) const { return index.data() + table + i * kHead; }
+    uint32_t offsetOf(uint32_t i) const { return storage::npkRd32(index.data() + storage::kNpkHeader + i * storage::kNpkEntry + 4); }
+    uint32_t size() override { return index.size() < storage::kNpkHeader ? 0u : storage::npkRd32(index.data() + 8); }
+    bool readAt(uint32_t offset, void* dst, uint32_t bytes) override {
+        if (offset <= table && bytes <= table - offset) { memcpy(dst, index.data() + offset, bytes); return true; }
+        for (uint32_t i = 0; i < sections; ++i) {
+            const uint32_t o = offsetOf(i);
+            if (offset < o || offset - o > kSection || bytes > kSection - (offset - o)) continue;
+            const auto it = arrived.find(o);
+            if (it != arrived.end()) { memcpy(dst, it->second.data() + (offset - o), bytes); return true; }
+            if (offset - o > kHead || bytes > kHead - (offset - o)) return false;
+            memcpy(dst, head(i) + (offset - o), bytes);
+            return true;
+        }
+        return false;
+    }
+    bool have(int id) const { const auto it = at.find(id); return it != at.end() && arrived.count(it->second) != 0; }
+    bool add(int id, const uint8_t* d, size_t n) {
+        const auto it = at.find(id);
+        if (it == at.end() || n != kSection || (int)storage::npkRd16(d) != id) return false;
+        arrived[it->second].assign(d, d + n);
+        return true;
+    }
+};
+
+// The card banks a preset plays , from its BANK and O2 BANK values; returns how many.
+int cardBanksOfPreset(int id, int16_t ids[audio::kBanksPerSound]) {
+    if (presetEngine(id) != core::unit::Prism || !presetLoad(id)) return 0;
+    int16_t v[cap::kSoundParams] = {}, colour[cap::kColourParams] = {};
+    return applyPresetSound(core::unit::Prism, v, colour, id) ? audio::addCardBanks(v, ids, 0) : 0;
+}
 
 struct Web;
 Web* W = nullptr;
@@ -230,11 +286,30 @@ struct Web {
     gfx::Canvas* canvas = nullptr;
     uint64_t samples = 0;
     int libraryCount = 0;
+    WebBankPack bankPack;
+    audio::WaveBanks* cardBanks = new audio::WaveBanks;
+    int16_t previewBanks[audio::kBanksPerSound] = {};   // the banks of the preset being browsed, wanted until previewUntil (as firmware/src/main.cpp)
+    int previewBankCount = 0;
+    uint32_t previewUntil = 0;
     Kit staged;             // the kit waiting for its bar line (app/KitSwap.h)
 
     Web() { tp.kit.staged = &staged; }
 
     uint32_t nowMs() const { return (uint32_t)(samples * 1000ull / (uint64_t)kSr) + 1000u; }
+
+    // The banks the project and a preview play, as the board's main loop lists them
+    int wantedBanks(int16_t ids[audio::kCardBanksWanted]) const {
+        int n = audio::cardBanksOf(*pj, ids);
+        if ((int32_t)(previewUntil - nowMs()) > 0) for (int i = 0; i < previewBankCount; ++i) ids[n++] = previewBanks[i];
+        return n;
+    }
+    // Puts those that have come in the store; one still on its way plays the built-in wave until it lands
+    void loadBanks() {
+        int16_t ids[audio::kCardBanksWanted];
+        int n = 0;
+        for (int i = 0, all = wantedBanks(ids); i < all; ++i) if (bankPack.have(ids[i])) ids[n++] = ids[i];
+        for (int i = 0; i < n && !cardBanks->want(ids, n); ++i) {}
+    }
 
 };
 
@@ -242,6 +317,9 @@ void WebServices::throwSend(int lane, int slot, bool on) { W->inst->throwSend(la
 
 void WebServices::previewPreset(int part, int preset) {
     if (!presetLoad(preset)) return;
+    W->previewBankCount = cardBanksOfPreset(preset, W->previewBanks);
+    W->previewUntil = W->nowMs() + 4000;
+    W->loadBanks();
     W->inst->previewPreset(part, preset);
 }
 
@@ -321,9 +399,17 @@ EMSCRIPTEN_KEEPALIVE int wb_presets_ready() {
     W->libraryCount = r.count;
     return r.count;
 }
-// (the page's wavetable banks were CATHODE's: none are needed now; PRISM's built-in tables play, the card's bank pack is the board's)
-EMSCRIPTEN_KEEPALIVE void wb_bank_add(int, const uint8_t*, int) {}
-EMSCRIPTEN_KEEPALIVE int wb_bank_have(int) { return 0; }
+// PRISM's card banks: the index once (how many banks it lists; 0: not an index), then each bank wb_missing_banks names (1: taken)
+EMSCRIPTEN_KEEPALIVE int wb_banks_index(const uint8_t* data, int n) {
+    if (n < 0 || !W->bankPack.open(data, (size_t)n)) return 0;
+    const int found = W->cardBanks->attach(&W->bankPack);
+    if (found > 0) {
+        W->inst->setBanks(W->cardBanks);
+        setBankNames([](int id) { return W->cardBanks->name(id); });
+    }
+    return found;
+}
+EMSCRIPTEN_KEEPALIVE int wb_bank_add(int id, const uint8_t* data, int n) { return n >= 0 && W->bankPack.add(id, data, (size_t)n) ? 1 : 0; }
 
 // ---- the library
 EMSCRIPTEN_KEEPALIVE int wb_preset_count() { return presetCount(); }
@@ -333,7 +419,11 @@ EMSCRIPTEN_KEEPALIVE int wb_preset_role(int id) { return presetRole(id); }
 EMSCRIPTEN_KEEPALIVE const char* wb_preset_engine(int id) { return engineName(presetEngine(id)); }
 EMSCRIPTEN_KEEPALIVE int wb_preset_voices(int id) { return presetVoices(id); }
 EMSCRIPTEN_KEEPALIVE const char* wb_role_name(int r) { return roleDesc((uint8_t)r).name; }
-EMSCRIPTEN_KEEPALIVE void wb_preset_banks(int id, int* out) { presetBanks(id, out); }
+EMSCRIPTEN_KEEPALIVE void wb_preset_banks(int id, int* out) {
+    int16_t ids[audio::kBanksPerSound];
+    const int n = cardBanksOfPreset(id, ids);
+    for (int i = 0; i < audio::kBanksPerSound; ++i) out[i] = i < n ? ids[i] : -1;
+}
 
 // Puts the preset on part A as the panel's BROWSE does: its sound, voices and effects.
 EMSCRIPTEN_KEEPALIVE int wb_load_preset(int id) {
@@ -342,8 +432,6 @@ EMSCRIPTEN_KEEPALIVE int wb_load_preset(int id) {
     if (!W->ui->debugLoadPreset(0, id)) return 0;
     return 1;
 }
-// 1: ready to play (there are no banks to wait for)
-EMSCRIPTEN_KEEPALIVE int wb_ready() { return 1; }
 // The three notes the panel plays when a row is picked in BROWSE
 EMSCRIPTEN_KEEPALIVE void wb_device_preview(int id) { if (!W->ui->exporting()) W->sv.previewPreset(0, id); }
 
@@ -521,8 +609,14 @@ EMSCRIPTEN_KEEPALIVE void wb_state(int32_t* out) {
     memcpy(out, v, sizeof(v));
 }
 
-// A wavetable bank for the page to fetch: never (-1), see wb_bank_add.
-EMSCRIPTEN_KEEPALIVE int wb_missing_bank() { return -1; }
+// The card banks for the page to fetch: those a sound or a preview plays, that the pack has and that have not come. Up to wb_banks_most() ids; returns how many.
+EMSCRIPTEN_KEEPALIVE int wb_banks_most() { return audio::kCardBanksWanted; }
+EMSCRIPTEN_KEEPALIVE int wb_missing_banks(int* out) {
+    int16_t ids[audio::kCardBanksWanted];
+    int k = 0;
+    for (int i = 0, n = W->wantedBanks(ids); i < n; ++i) if (W->cardBanks->has(ids[i]) && !W->bankPack.have(ids[i])) out[k++] = ids[i];
+    return k;
+}
 
 // ---- what EXPORT made, for the page to hand to the browser; wb_export_clear when it has them
 EMSCRIPTEN_KEEPALIVE int wb_export_count() { return W->ui->exporting() ? 0 : (int)W->sv.exported.done.size(); }
@@ -536,6 +630,7 @@ EMSCRIPTEN_KEEPALIVE void wb_render(float* left, float* right, int frames) {
     Web& w = *W;
     w.sv.now = w.nowMs();
     w.ui->tick();
+    w.loadBanks();
     if (w.ui->exporting()) {   // the instrument is taken: silence, and the clock goes on
         memset(left, 0, sizeof(float) * (size_t)frames);
         memset(right, 0, sizeof(float) * (size_t)frames);

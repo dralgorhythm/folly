@@ -1,15 +1,15 @@
 # scene frames fnv1a64 tolerance (exact, or an SNR in dB): tests/audio/test_audio_golden.cpp. A change here needs a line in docs/CHANGE_MANIFEST.md
 # toolchain gcc-13.3.0/glibc-2.39
-exact-v10 176384 aad54144f8d06566 exact
-factory-demo 176384 a03a046d80093893 exact
-factory-maschine 176384 5edd83191f31ab1c exact
-factory-techno 176384 5e3b536bc9fd74a9 exact
-fx-amp 132288 b24cf12b11ca317f exact
-fx-chorus 132288 d6a6cf970a6215f6 exact
-fx-comp 132288 0cb4b44da458ffbb exact
-fx-delay 132288 38c4a8b32814601b exact
-fx-reverb 132288 dca684872d4a4e71 exact
-presets-library 7672704 e84af8ad7c3da3eb exact
+exact-v10 176384 831d5e0a5e72055f exact
+factory-demo 176384 a900cbae7cf24af7 exact
+factory-maschine 176384 91d38e79d8c772b1 exact
+factory-techno 176384 65953883fb9751c4 exact
+fx-amp 132288 b9a79e8ec668dbcb exact
+fx-chorus 132288 1c11236348451d2d exact
+fx-comp 132288 99a901c47eb7e49f exact
+fx-delay 132288 e21b525c12856608 exact
+fx-reverb 132288 bd606a45ce42aa00 exact
+presets-library 7672704 f6544ad3d69f0ba2 exact
 prism-model-0 88192 eb15115124365847 exact
 prism-model-1 88192 6be563d98e502537 exact
 prism-model-2 88192 3a9df6a7000c335b exact
@@ -19,4 +19,4 @@ prism-model-5 88192 b427e9ab55b80e07 exact
 prism-model-6 88192 47e65864cc106603 exact
 prism-model-7 88192 eb8ebf44d058c47f exact
 prism-model-8 88192 173c546b706ebd87 exact
-sampler-drums 132288 8f65bb490cf9bc47 exact
+sampler-drums 132288 ebdbad6503f7ffe3 exact

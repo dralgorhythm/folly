@@ -344,7 +344,7 @@ target_compile_options(screen_budget_test PRIVATE -Wall -Wextra -Wno-unused-para
 add_test(NAME screen_budget COMMAND screen_budget_test)
 
 # The whole instrument on the host: the CATHODE fork with the firmware's optimizations and 8-voice pool, in double (clang cannot build the
-# float variant; bench/ checks float with GCC), the sampler, the sequencer. render_song plays a project into a WAV file.
+# float variant), the sampler, the sequencer. render_song plays a project into a WAV file.
 # What is left of the CATHODE fork: the AMP, COMP and REVERB effects' cores (firmware/CMakeLists.txt DSP_FX_SRCS)
 set(FW_DSP_SRCS ${FORK_DSP}/src/GampEffect.cpp ${FORK_DSP}/src/CompEffect.cpp ${FORK_DSP}/src/ReverbCore.cpp ${FORK_DSP}/src/EnvelopeFollower.cpp
     ${FORK_DSP}/src/Oversampler.cpp ${FORK_DSP}/src/Svf.cpp)
@@ -390,10 +390,20 @@ target_include_directories(wave_banks_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/.
 target_compile_options(wave_banks_test PRIVATE -Wall -Wextra)
 add_test(NAME wave_banks COMMAND wave_banks_test)
 set(_wt_dir ${CMAKE_CURRENT_SOURCE_DIR}/../content/data/wavetables)
-add_test(NAME wave_banks_bake COMMAND bake_banks ${_wt_dir} ${CMAKE_CURRENT_BINARY_DIR}/banks_small.npk 0 1 37 77 135 196)   # a bank from each category
+add_test(NAME wave_banks_bake COMMAND bake_banks ${_wt_dir} ${CMAKE_CURRENT_BINARY_DIR}/banks_small.npk 0 1 16 37 77 100 135 196)   # a bank from each category, and bank_preset's two
 set_tests_properties(wave_banks_bake PROPERTIES FIXTURES_SETUP banks_small)
 add_test(NAME wave_banks_baked COMMAND wave_banks_test ${CMAKE_CURRENT_BINARY_DIR}/banks_small.npk ${_wt_dir})
 set_tests_properties(wave_banks_baked PROPERTIES FIXTURES_REQUIRED banks_small)
+# A preset on two card banks as the board plays it; web/test/banks.cjs holds the WASM build to the same golden. FX_HALF_RATE: the board's build, and drumboy_hr
+get_target_property(_bank_srcs render_song SOURCES)
+list(REMOVE_ITEM _bank_srcs app/render_song.cpp)
+add_executable(bank_preset app/bank_preset.cpp ${_bank_srcs} ../firmware/src/audio/WaveBanks.cpp)
+target_include_directories(bank_preset PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
+target_compile_definitions(bank_preset PRIVATE DBOY_COST_LEAN=1 FX_HALF_RATE=1)
+target_link_libraries(bank_preset PRIVATE fw_dsp)
+target_compile_options(bank_preset PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME bank_preset COMMAND bank_preset ${CMAKE_CURRENT_BINARY_DIR}/banks_small.npk ${CMAKE_CURRENT_SOURCE_DIR}/app/golden/bank_preset.i16)
+set_tests_properties(bank_preset PROPERTIES FIXTURES_REQUIRED banks_small)
 
 add_executable(audio_test app/test_audio.cpp ../firmware/src/audio/Recorder.cpp ../firmware/src/audio/SongExport.cpp
     ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Starters.cpp ../firmware/src/app/FactoryKits.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp
@@ -431,7 +441,7 @@ target_compile_options(web_state PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
 
 # The audio render goldens (tests/audio/test_audio_golden.cpp): the factory projects, the sampler, each effect, library presets through the
-# lean voice and bench/render_ref's CATHODE patches, in the firmware's audio configuration. Two builds of the same scenes:
+# lean voice, in the firmware's audio configuration. Two builds of the same scenes:
 #   audio_golden     the DSP, lean and fx sources built again with -ffp-contract=off, so no inlining context can change the arithmetic:
 #                    gated bit for bit (tests/audio/golden). A behaviour-preserving change leaves it identical. Host x86-64 and one glibc only.
 #   audio_golden_fw  the production flags (contraction on, as the board): a 60 dB sanity gate that prints every scene that moved

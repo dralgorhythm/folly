@@ -25,6 +25,8 @@ What is in this website and whose it is
 
 Plaits and stmlib, by Emilie Gillet, are part of the sound engine in drumboy.wasm and drumboy_hr.wasm, under the MIT licence, below.
 
+The wavetable banks in data/banks are by Ulf Sandfrost, with changes since, under the GNU General Public License version 3 or later: COPYING.txt
+
 Jersey 10 is the font, under the SIL Open Font License 1.1: fonts/OFL-Jersey10.txt
 
 

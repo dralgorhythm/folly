@@ -20,7 +20,9 @@ const FOLDERS = ["presets", "presets2", "synthwave", "techno", "synthpop", "tran
   const rootNote = parseInt(process.env.ROOT || "52"), NOTES = (process.env.CHORD ? [0, 3, 7, 10] : [0]).map((i) => rootNote + i);   // ROOT=note, CHORD=1 plays the bench's chord
   const bk = M._malloc(8); M._wb_preset_banks(id, bk);
   const h32 = new Int32Array(M.HEAPU8.buffer, bk, 2); const banks = [h32[0], h32[1]].filter((b) => b >= 0);
-  for (const b of banks) { const f = fs.readFileSync(path.join(root, "content/data/wtp", "wt" + String(b).padStart(3, "0") + ".wtp")); const p = put(f); M._wb_bank_add(b, p, f.length); M._free(p); }
+  const give = (fn, f, ...before) => { const p = put(f); fn(...before, p, f.length); M._free(p); };   // (web/tools/make_data.py writes data/banks)
+  if (banks.length) give(M._wb_banks_index, fs.readFileSync(path.join(www, "data/banks/index.bin")));
+  for (const b of banks) give(M._wb_bank_add, fs.readFileSync(path.join(www, "data/banks", String(b).padStart(3, "0") + ".bin")), b);
   const name = M.UTF8ToString(M._wb_preset_name(id));
   console.log("preset", id, name, "banks", banks, "load", M._wb_load_preset(id));
   const L = M._malloc(128 * 4), R = M._malloc(128 * 4);
