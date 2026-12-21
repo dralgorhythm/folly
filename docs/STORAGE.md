@@ -26,7 +26,7 @@ A refused card keeps playing. Saves fail with the reason on the screen, and it n
 
 **A fault stops all writing until the card has been started again** (`sd_diskio.c`, `Card::beginWrite`). A failed or timed-out transfer is aborted so it cannot land late. A write the card turned down, which only shows in the status after it, counts as failed. FatFs is told the card is write-protected, and it is mounted again so it holds nothing it cannot write. Reading goes on. The next save, or the next keep of the work, starts the card again as at power-on: the card itself, the volume, and the whole-file-system check before anything is written. So one fault costs one save, and trying again takes as long as the check does. A card that gives a fault three starts in a row, with nothing written whole in between, is left alone, and the screen says to check it on a computer.
 
-**A card can be taken out and put back.** The detect switch is believed once it has said the same for 50 ms, so a knock does nothing. A card put in, the same one or another, is started again within a second: saves, songs and presets work, and samples are read by their names. New samples on it are listed at the next power-on. SHIFT + ○ does not take back a save made before the card was out.
+**A card can be taken out and put back.** The detect switch is believed once it has said the same for 50 ms, so a knock does nothing. A card put in, the same one or another, is started again within a second: saves, songs and presets work, and samples are read by their names. New samples on it are listed at the next power-on.
 
 **Every save is read back from the card before it counts.**
 

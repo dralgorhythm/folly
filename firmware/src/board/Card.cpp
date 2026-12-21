@@ -156,7 +156,6 @@ bool Card::mounted() {
         away_ = true;
         gFaultStarts = 0;
         gFault = storage::CardFault::None;
-        memset(savedGeneration_, 0, sizeof(savedGeneration_));   // (the card that comes back may be another: there is no save of ours on it to undo)
         f_mount(nullptr, SDPath, 0);
     }
     if (mounted_ && !readOnly_ && SD_WritesBlocked()) {

@@ -706,14 +706,13 @@ static void testCardComesBack() {
     CHECK(board::card.saveSlot(0, *pj, *lib));
     CHECK(board::card.restarts() == 0);
 
-    // pulled: no save, no undo of one; put back: both the list and the saves are there again, and the main loop hears of it once
+    // pulled: no save; put back: both the list and the saves are there again, and the main loop hears of it once
     pin(false);
     CHECK(loopFor(200) == 0 && !board::card.mounted());
     CHECK(!board::card.saveSlot(0, *pj, *lib) && loaded(0) == -1);
     CHECK(board::card.writeProblem() == nullptr);
     pin(true);
     CHECK(loopFor(200) == 1 && board::card.mounted());
-    CHECK(!board::card.undoSave(0));   // (it may be another card)
     CHECK(loaded(0) == 2);
     project(3);
     CHECK(board::card.saveSlot(0, *pj, *lib) && loaded(0) == 3);
