@@ -63,7 +63,7 @@
      "line": "Over, under, over, under.",
      "plain": "Loom on A weaves hats and perc over a steady kick. 110 BPM.",
      "brief": {"bpm": 110, "swing": "none", "world_a": "Loom", "world_b": null, "energy": "mid", "poles": "Dust + Haunt", "kit": 5, "key": "F", "scale": "MAJOR", "progression": {"chords": ["I", "iv*", "V"], "rate": 1}, "bars": 3, "a": {"preset": "Herringbone"},
-               "hand": ["M05", "D09", "M10", "M17", "M08"],
+               "hand": ["M05", "M09", "M10", "M17", "M08"],
                "lanes": [
                  {"hits": "x...x...x...x..."},
                  {"hits": "....o...o...", "len": 12},
