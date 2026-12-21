@@ -599,7 +599,7 @@ static void writeDiagFile(uint32_t now, uint32_t presentMaxUs) {
     static char t[1280];
 #endif
     const int n = formatDiag(t, sizeof(t), now, presentMaxUs);
-    if (n > 0) board::card.rewriteIfPresent("NEMDIAG.TXT", t, (size_t)n);
+    if (n > 0) board::card.rewriteIfPresent("NEMDIAG.TXT", t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1);   // (snprintf says what it wanted, not what fitted)
 }
 
 // ---- a board session (board/Session.h): plays its run with no one at the keys, then appends a block to NEMDIAG.TXT and restarts
