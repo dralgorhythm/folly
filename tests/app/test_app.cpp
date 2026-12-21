@@ -203,6 +203,67 @@ static std::string euStr(int n, int k, int r) { std::string s; for (int i = 0; i
 
 // HAND (P05, design L15): held, a lane key lands that slot's card on the table, or lifts it if it is there. Stopped: at once. Playing: on the
 // bar line, SHIFT on the next step. An empty slot and a Starter say so; let go, the lane keys are lanes again (the LEDs: test_leds).
+// app/EventQueue.h on its own (the Sequencer's queue, cut out of it): against a plain sorted list, through every move the Sequencer makes
+static void testEventQueue() {
+    struct E { uint64_t at; uint32_t seq; int id; };
+    static EventQueue<E, 16> q;
+    std::vector<E> ref;   // what is queued, in the order it must come out
+    auto place = [&](const E& e) { ref.insert(std::upper_bound(ref.begin(), ref.end(), e, [](const E& a, const E& b) { return EventQueue<E, 16>::before(a, b); }), e); };
+    uint32_t r = 12345, seq = 0;
+    int id = 0;
+    bool same = true, bounded = true;
+    for (int n = 0; n < 20000; ++n) {
+        r = r * 1664525u + 1013904223u;
+        const int op = (int)(r >> 28);
+        if (op < 7 && !q.full()) {   // push; times collide often, so the tie order is worked
+            const uint8_t slot = q.take();
+            q[slot] = E{(r >> 8) % 12, 0, id++};
+            q.enter(slot);
+            place(E{q[slot].at, seq++, q[slot].id});
+        } else if (op < 11 && q.count() > 0) {   // pop: the earliest, the oldest of equals
+            same = same && q.top().id == ref.front().id;
+            const uint8_t slot = q.pop();
+            same = same && q[slot].id == ref.front().id;
+            ref.erase(ref.begin());
+            if (op == 10) {   // a start becoming its own end: the same slot, entered again later, as the newest
+                q[slot].at += 3;
+                q.enter(slot);
+                place(E{q[slot].at, seq++, q[slot].id});
+            } else {
+                q.give(slot);
+            }
+        } else if (op < 13 && q.count() > 0) {   // a full queue's drop: any heap position
+            const int i = (int)((r >> 4) % (uint32_t)q.count());
+            const int gone = q.at(i).id;
+            q.removeAt(i);
+            ref.erase(std::find_if(ref.begin(), ref.end(), [&](const E& e) { return e.id == gone; }));
+        } else if (op == 13) {   // a tempo change: times move in place, seq stays
+            for (int i = 0; i < q.count(); ++i) q.at(i).at = (q.at(i).at * 7 + (uint64_t)q.at(i).id) % 12;
+            q.reorder();
+            std::vector<E> old;
+            old.swap(ref);
+            for (E e : old) { e.at = (e.at * 7 + (uint64_t)e.id) % 12; place(e); }
+        } else if (op == 14) {   // STOP: some kept, renumbered in the order they lay on the heap
+            uint8_t keep[16];
+            int k = 0;
+            std::vector<E> old;
+            old.swap(ref);
+            for (int i = 0, c = q.count(); i < c; ++i) {
+                const uint8_t slot = q.slotAt(i);
+                if (q[slot].id & 1) keep[k++] = slot;
+                else q.give(slot);
+            }
+            q.unheap();
+            for (int i = 0; i < k; ++i) { q.enter(keep[i]); place(E{q[keep[i]].at, seq++, q[keep[i]].id}); }
+        }
+        same = same && q.count() == (int)ref.size() && (ref.empty() || q.top().id == ref.front().id);
+        bounded = bounded && q.count() <= 16;
+    }
+    while (q.count() > 0) { const uint8_t slot = q.pop(); same = same && q[slot].id == ref.front().id; ref.erase(ref.begin()); q.give(slot); }
+    ok(same && ref.empty(), "the event queue gives events back by time, equal times in the order they went in, through pushes, drops, retimes and STOP");
+    ok(bounded && id > 16 * 100, "its slots are reused: far more events went through than it holds");
+}
+
 static void testHand() {
     Rig r;
     const uint16_t d01 = cardId("D01"), m13 = cardId("M13");
@@ -5420,6 +5481,7 @@ int main() {
     testChordsArpSequencer();
     testCounterDiceAndTicks();
     testLaneKeysPlay();
+    testEventQueue();
     testHand();
     testStepRecord();
     testPatterns();

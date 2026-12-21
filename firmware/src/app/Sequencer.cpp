@@ -64,52 +64,25 @@ uint64_t Sequencer::timeOf(const Ev& e) const {
     return at < e.minAt ? e.minAt : at;
 }
 
-void Sequencer::sink(int i, uint8_t slot) {
-    for (;;) {
-        int c = 2 * i + 1;
-        if (c >= count_) break;
-        if (c + 1 < count_ && before(heap_[c + 1], heap_[c])) ++c;
-        if (!before(heap_[c], slot)) break;
-        heap_[i] = heap_[c];
-        i = c;
-    }
-    heap_[i] = slot;
-}
-
 void Sequencer::retime(core::TickPos from) {
     ++clockGen_;   // (every new anchor comes through here, so the worlds' due times follow it)
     bool moved = false;
-    for (int i = 0; i < count_; ++i) {
-        Ev& e = ev_[heap_[i]];
+    for (int i = 0, n = q_.count(); i < n; ++i) {
+        Ev& e = q_.at(i);
         if (e.pos >= from) { e.at = timeOf(e); moved = true; }
     }
-    if (!moved) return;
-    for (int i = count_ / 2 - 1; i >= 0; --i) sink(i, heap_[i]);   // heapify (seq is kept, so equal times keep their order)
+    if (moved) q_.reorder();
 }
 
+// (the queue's three moves, each under the K3 counter)
 void Sequencer::enter(uint8_t slot) {
     SEQ_SPAN(queue, nQueue);
-    ev_[slot].seq = seq_++;
-    int i = count_++;
-    while (i > 0) {   // sift up
-        const int p = (i - 1) / 2;
-        if (!before(slot, heap_[p])) break;
-        heap_[i] = heap_[p];
-        i = p;
-    }
-    heap_[i] = slot;
+    q_.enter(slot);
 }
 
 void Sequencer::removeAt(int i) {
     SEQ_SPAN(queue, nQueue);
-    const uint8_t slot = heap_[i], last = heap_[--count_];
-    if (i < count_) {   // the last one fills the hole: up if it is earlier than the hole's parent, else down
-        int j = i;
-        while (j > 0 && before(last, heap_[(j - 1) / 2])) { heap_[j] = heap_[(j - 1) / 2]; j = (j - 1) / 2; }
-        if (j == i) sink(i, last);
-        else heap_[j] = last;
-    }
-    give(slot);
+    q_.removeAt(i);
 }
 
 // A full queue (C1 rule 4): an end that cannot wait is delivered now (an early release, never a hanging note); a start makes room by dropping the
@@ -119,42 +92,40 @@ __attribute__((noinline, cold)) bool Sequencer::makeRoom(const Ev& in) {
     if (in.fx != 0) return false;
     if (!in.start) { sink_.noteOff(in.note.part, in.handle, 0); return false; }
     int worst = -1;
-    for (int i = 0; i < count_; ++i) {
-        const Ev& q = ev_[heap_[i]];
-        if (q.fx == 0 && q.start && q.note.rank > in.note.rank && (worst < 0 || q.note.rank > ev_[heap_[worst]].note.rank)) worst = i;
+    for (int i = 0, n = q_.count(); i < n; ++i) {
+        const Ev& q = q_.at(i);
+        if (q.fx == 0 && q.start && q.note.rank > in.note.rank && (worst < 0 || q.note.rank > q_.at(worst).note.rank)) worst = i;
     }
-    const Ev& gone = worst < 0 ? in : ev_[heap_[worst]];
+    const Ev& gone = worst < 0 ? in : q_.at(worst);
     probe(ProbeKind::Silenced, gone.note.tick, gone.note.lane, gone.ghost ? kWorldOrigin : kStepOrigin, (int)Why::QueueFull);
     if (worst < 0) { forget(in); return false; }
-    forget(ev_[heap_[worst]]);
+    forget(q_.at(worst));
     removeAt(worst);
     return true;
 }
 
 void Sequencer::push(const Ev& in) {
-    if (count_ >= kQueue && !makeRoom(in)) return;
-    const uint8_t slot = take();
-    ev_[slot] = in;
+    if (q_.full() && !makeRoom(in)) return;
+    const uint8_t slot = q_.take();
+    q_[slot] = in;
     enter(slot);
 }
 
 uint8_t Sequencer::pop() {
     SEQ_SPAN(queue, nQueue);
-    const uint8_t first = heap_[0], last = heap_[--count_];
-    if (count_ > 0) sink(0, last);   // the last one, sifted down from the root
-    return first;
+    return q_.pop();
 }
 
 void Sequencer::dropStarts() {
     // STOP: notes not yet started are dropped; the ends of the ones sounding still come at their time, so every gate completes
     uint8_t keep[kQueue];
     int n = 0;
-    for (int i = 0; i < count_; ++i) {
-        const uint8_t slot = heap_[i];
-        if (!ev_[slot].start && ev_[slot].fx == 0) { ev_[slot].rule = Fixed; keep[n++] = slot; }   // (the effects locks go with it: below)
-        else { forget(ev_[slot]); give(slot); }
+    for (int i = 0, c = q_.count(); i < c; ++i) {
+        const uint8_t slot = q_.slotAt(i);
+        if (!q_[slot].start && q_[slot].fx == 0) { q_[slot].rule = Fixed; keep[n++] = slot; }   // (the effects locks go with it: below)
+        else { forget(q_[slot]); q_.give(slot); }
     }
-    count_ = 0;
+    q_.unheap();
     for (int i = 0; i < n; ++i) enter(keep[i]);   // rebuild the heap (renumbered in the order they lay in it, as ever)
     sink_.fxReleaseAll();
     for (int li = 0; li < kLanes; ++li)
@@ -163,9 +134,9 @@ void Sequencer::dropStarts() {
 
 void Sequencer::deliver(uint64_t end, uint32_t nowMs) {
     // everything due in this block, in time order (a start that is due now may queue an end that is also due now)
-    while (count_ > 0 && top().at < end) {
+    while (q_.count() > 0 && q_.top().at < end) {
         const uint8_t slot = pop();
-        Ev& e = ev_[slot];   // (nothing takes a slot until this one is given back or entered again, so it stays whole)
+        Ev& e = q_[slot];   // (nothing takes a slot until this one is given back or entered again, so it stays whole)
         const int off = e.at > clock_ ? (int)(e.at - clock_) : 0;
         if (e.fx == 1) {
             sink_.fxSet(e.note.lane, e.note.part, e.note.locks, e.note.nLocks, e.token, off);
@@ -173,7 +144,7 @@ void Sequencer::deliver(uint64_t end, uint32_t nowMs) {
             sink_.fxRelease(e.note.lane, e.token, off);
         } else if (e.start) {
             if (e.side) {   // a shadowed world's hit (TEMP): it sounds only from its side of the landing, and is counted when it does
-                if (!sidePlays(e)) { forget(e); give(slot); continue; }
+                if (!sidePlays(e)) { forget(e); q_.give(slot); continue; }
                 const int li = e.note.lane;
                 probe(ProbeKind::Hit, e.note.tick, li, kWorldOrigin, clampi((int)(e.note.vel01 * 127.0f + 0.5f), 1, 127));
                 if (ring_) ring_->keep(li, e.note.tick, e.note.pattern, e.notch, (int)(e.note.vel01 * 127.0f + 0.5f), pj_.grounds[e.note.pattern].lanes[li].gate, kNoStep);
@@ -209,7 +180,7 @@ void Sequencer::deliver(uint64_t end, uint32_t nowMs) {
             SEQ_SPAN(off, nOff);
             sink_.noteOff(e.note.part, e.handle, off);
         }
-        give(slot);
+        q_.give(slot);
     }
 }
 
@@ -342,7 +313,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
                 tp_.songEnds = tp_.songEnds + 1;
                 running_ = false;   // not a STOP: what is queued (a strum's last notes) still plays, where it was placed
                 ending_ = false;
-                for (int i = 0; i < count_; ++i) ev_[heap_[i]].rule = Fixed;
+                for (int i = 0, n = q_.count(); i < n; ++i) q_.at(i).rule = Fixed;
             }
             break;
         }
@@ -844,7 +815,7 @@ int Sequencer::locksAhead(int li, Lock* out) const {
 }
 
 void Sequencer::pushFxLocks(int li, int part, const Lock* locks, int n, core::TickPos here, core::TickPos until) {
-    if (n <= 0 || count_ + 2 > kQueue) return;   // (the pair or neither: a set without its release would hold on)
+    if (n <= 0 || !q_.room(2)) return;   // (the pair or neither: a set without its release would hold on)
     // it takes hold at `here` (its step's line, or its note when that is earlier) and lets go at `until`, where the next step starts (the tick
     // clock swings both)
     Ev f;
