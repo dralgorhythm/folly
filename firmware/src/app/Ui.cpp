@@ -1065,8 +1065,19 @@ const Project& Ui::clean() {
     return card_.draft();
 }
 
+void Ui::keepPlaying(uint32_t now) {
+    if (!card_.keepsPlaying() || now - touchedAt_ < kKeepMs || now - playKeepAt_ < kKeepPlayingMs) return;
+    playKeepAt_ = now;
+    const Project& song = clean();
+    const uint32_t mark = projectMark(song);
+    if (mark == playMark_ || mark == keptMark_) return;
+    if (card_.keepPlaying(song, {(int16_t)loadedSlot_, (int16_t)loadedStarter_, mark != saveMark_})) playMark_ = mark;
+}
+
 void Ui::keepWork(uint32_t now) {
-    if (tp_.playing || temp_.held() || tempPending(tp_.temp) || kitPending(tp_.kit) || recSess_.status().state != REC_IDLE) {
+    const bool open = temp_.held() || tempPending(tp_.temp) || kitPending(tp_.kit) || recSess_.status().state != REC_IDLE;
+    if (tp_.playing || open) {
+        if (!open) keepPlaying(now);
         keepDue_ = true;
         keepAt_ = now;
         return;

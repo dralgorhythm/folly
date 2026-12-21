@@ -1451,6 +1451,100 @@ static void testPhrases() {
     printf("  card: phrases read at boot by path (.MID by folder role or drum split, .PHR), damaged and other files skipped, nothing written\n");
 }
 
+// The song kept while it plays, a piece a pass (release review A10). The power cut after each sector of it: the next start has it or the keep before
+// it, whole. The other work of the card goes on between the pieces, and whoever needs the kept work's files gets them.
+static void testKeepWhilePlaying() {
+    using Keep = board::Card::Keep;
+    const auto resumed = [](WorkPlace& at) {
+        int missing = 0;
+        return board::card.loadWork(*pj, *scratch, *lib, at, missing) == board::Card::Work::Loaded ? pj->bpm - 60 : -1;
+    };
+    long worst = 0;
+    const auto finish = [&](auto between) {
+        Keep k;
+        do {
+            const long was = sd::stats.sectorsRead + sd::stats.sectorsWritten;
+            k = board::card.keepSome();
+            const long took = sd::stats.sectorsRead + sd::stats.sectorsWritten - was;
+            if (took > worst) worst = took;
+            if (k == Keep::More) between();
+        } while (k == Keep::More);
+        return k;
+    };
+    const auto keep = [&](int m, auto between) {
+        project(m);
+        return board::card.beginKeep(*pj, {(int16_t)m, 3, true}, *lib) ? finish(between) : Keep::Failed;
+    };
+    WorkPlace p;
+    baseCard();
+    CHECK(boot());
+    board::card.checkCard();   // as the start does
+    CHECK(board::card.keepSome() == Keep::Idle);
+    CHECK(keep(1, [] {}) == Keep::Done && resumed(p) == 1 && p.slot == 1);
+    CHECK(keep(2, [] {}) == Keep::Done && resumed(p) == 2 && p.slot == 2 && p.edited);
+    project(9);
+    CHECK(board::card.saveSlot(4, *pj, *lib));
+    CHECK(worst < 40);   // a piece and what FatFs reads around it
+    const long largest = worst;
+    const sd::Image base = sd::copy();
+
+    long older = 0, newer = 0, lost = 0, wrong = 0, unclean = 0, slotLost = 0;
+    const long runs = sweep(base, [&] { board::card.checkCard(); keep(3, [] {}); }, [&](long, int) {
+        if (problems(false)) ++unclean;
+        if (!boot()) { ++lost; return; }
+        WorkPlace q;
+        const int m = resumed(q);
+        if (m == 3) ++newer; else if (m == 2) ++older; else ++lost;
+        if (m > 0 && q.slot != m) ++wrong;
+        if (loaded(4) != 9) ++slotLost;
+    });
+    printf("  power cuts, a keep while playing: %ld cuts, %ld it, %ld the one before, %ld lost, %ld wrong place, %ld slots touched, %ld unclean; largest piece %ld sectors\n", runs, newer, older, lost, wrong, slotLost, unclean, largest);
+    CHECK(older > 0 && newer > 0 && lost == 0 && wrong == 0 && slotLost == 0 && unclean == 0);
+
+    // saves and looks at slots in between; the song edited meanwhile: what is kept is what was handed over
+    sd::restore(base);
+    CHECK(boot());
+    board::card.checkCard();
+    int n = 0;
+    CHECK(keep(5, [&] {
+        SlotInfo info;
+        project(8);
+        if (++n % 8 == 0) CHECK(board::card.saveSlot(6, *pj, *lib));
+        else CHECK(board::card.slotInfo(4, info));
+    }) == Keep::Done && n > 16 && resumed(p) == 5 && loaded(6) == 8);
+
+    // let go at every point, by a STOP's own keep and by a load of the work: never a half file, never the older song for the newer
+    for (int at = 0; at <= n; ++at) {
+        project(6);
+        CHECK(board::card.beginKeep(*pj, {6, 3, true}, *lib));
+        for (int i = 0; i < at; ++i) board::card.keepSome();
+        if (at & 1) {
+            project(7);
+            CHECK(board::card.keepWork(*pj, {7, 3, true}, *lib) && resumed(p) == 7);
+        } else {
+            const int m = resumed(p);
+            CHECK(m == 5 || m == 6 || m == 7);
+        }
+        CHECK(board::card.keepSome() == Keep::Idle);
+    }
+
+    // a refused write, and the card pulled: it ends there, what was kept stays, and the next one works
+    for (int fault = 0; fault < 2; ++fault) {
+        CHECK(keep(1, [] {}) == Keep::Done);
+        project(2);
+        CHECK(board::card.beginKeep(*pj, {2, 3, true}, *lib));
+        for (int i = 0; i < n / 2; ++i) CHECK(board::card.keepSome() == Keep::More);
+        if (fault) { pin(false); loopFor(200); } else sd::faults.writeRejected = 1;
+        CHECK(finish([] {}) == Keep::Failed);
+        sd::faults = sd::Faults{};
+        pin(true);
+        loopFor(200);
+        project(3);
+        CHECK(board::card.keepWork(*pj, {3, 3, true}, *lib) && resumed(p) == 3);
+    }
+    CHECK(problems(false) == 0);
+}
+
 // A sample read while someone plays comes in pieces, a few ms a call, and the keys are polled between them (release review A8). It is the same audio as one
 // read whole, whatever else the main loop does with the card meanwhile, and nothing is half published when the read is let go.
 static void testReadsInPieces() {
@@ -1609,6 +1703,7 @@ void testCard() {
     testTakes();
     testPowerCuts();
     testWorkCuts();
+    testKeepWhilePlaying();
     testDeleteCuts();
     testDeleteDamaged();
     testExport();

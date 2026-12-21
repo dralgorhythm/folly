@@ -284,7 +284,7 @@
 */
 
 
-#define FF_FS_LOCK		4	/* FIREFORK (dboy): the bank pack, an export, a sample being read in pieces, and one file more, all open at once */
+#define FF_FS_LOCK		5	/* FIREFORK (dboy): the bank pack, an export, a sample and the kept work in pieces, and one file more, all open at once */
 /* The option FF_FS_LOCK switches file lock function to control duplicated file open
 /  and illegal operation to open objects. This option must be 0 when FF_FS_READONLY
 /  is 1.
