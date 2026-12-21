@@ -599,14 +599,15 @@ target_compile_options(listens_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(listens_test PRIVATE fw_dsp)
 add_test(NAME listens COMMAND listens_test)
 
-# Compile each shared firmware source once per set of flags, not once per test binary (CI's host tier was ~1,300 compiles a run on two
-# cores; a header change missed ccache in every copy). Must stay last: it rewrites the executables defined above. A firmware .cpp that
-# several executables list with the same flags (definitions, options, include directories, linked libraries) becomes one object
-# library they all take $<TARGET_OBJECTS> from, so every binary links exactly the objects it did before. Test-only path definitions
-# (*_DIR, *_REF, *_FIXTURES, DBOY_LEDGER, DBOY_PARAM_IDS: no firmware source reads them), warning flags, include directories
-# under tests/ (none shadows a firmware header) and the fork's fw_dsp/fw_dsp_config (its defines are read only behind its own headers)
-# don't split the sets. Proof that this changes no object: the objects compare identical against a build without it (see the PR). A target whose SOURCES name
-# another's through a generator expression this can't expand keeps its own compiles.
+# Compile each shared firmware source once per set of flags it can see, not once per test binary (CI's host tier was ~1,300
+# compiles a run on two cores; a header change missed ccache in every copy). Must stay last: it rewrites the executables defined
+# above. A firmware .cpp that several executables list with the same effective flags becomes one object library they all take
+# $<TARGET_OBJECTS> from, so every binary links exactly the objects it did before. Effective flags: compile options (warnings
+# aside), include directories (tests/ shadows no firmware header), linked libraries (fw_dsp and fw_dsp_config alike), and only the
+# definitions whose name the source or a header it includes can read (tests/share_reach.py; a target's DBOY_COST_LEAN does not split
+# an engine that never reads it). Proof that this changes no object: the objects compare identical against a build without it
+# (PR #314 and its follow-up). Any firmware edit reconfigures (CMAKE_CONFIGURE_DEPENDS), so the reach never goes stale. A target
+# whose SOURCES name another's through a generator expression this can't expand keeps its own compiles.
 function(share_firmware_objects)
     get_property(_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
     set(_exes "")
@@ -641,21 +642,22 @@ function(share_firmware_objects)
         endforeach()
         set(_lit_${_t} "${_out}")
     endforeach()
-    # 2. the flags that can change an object: one key per executable
+    # 2. per executable: its definitions, and the rest of the flags that can change an object
+    set(_all_macros "")
+    set(_all_srcs "")
+    set(_all_incs "")
     foreach(_t ${_exes})
-        set(_defs "")
         foreach(_p d o i l)
             set(_${_p} "")
         endforeach()
         get_target_property(_d ${_t} COMPILE_DEFINITIONS)
-        foreach(_x ${_d})
-            if(NOT _x MATCHES "^DBOY_([A-Z_]*_DIR|[A-Z_]*_REF|[A-Z_]*_FIXTURES|LEDGER|PARAM_IDS)=|-NOTFOUND$")
-                list(APPEND _defs ${_x})
-            endif()
-        endforeach()
+        list(FILTER _d EXCLUDE REGEX "-NOTFOUND$")
         get_target_property(_o ${_t} COMPILE_OPTIONS)
         list(FILTER _o EXCLUDE REGEX "^-W")                                  # warnings don't change the object
         get_target_property(_i ${_t} INCLUDE_DIRECTORIES)
+        if(_i)
+            list(APPEND _all_incs ${_i})
+        endif()
         list(FILTER _i EXCLUDE REGEX "^${CMAKE_CURRENT_SOURCE_DIR}(/|$)")     # tests/ shadows no firmware header
         get_target_property(_l ${_t} LINK_LIBRARIES)
         list(FILTER _l EXCLUDE REGEX "^(fw_dsp|fw_dsp_config|Threads::Threads)$")   # the fork's headers and defines change no object outside it
@@ -664,10 +666,56 @@ function(share_firmware_objects)
                 set(_${_p} "")
             endif()
         endforeach()
-        string(SHA1 _key "${_defs}|${_o}|${_i}|${_l}")
-        string(SUBSTRING ${_key} 0 10 _key)
-        set(_key_${_t} ${_key})
+        set(_defs_${_t} "${_d}")
+        set(_rest_${_t} "${_o}|${_i}|${_l}")
+        foreach(_x ${_d})
+            string(REGEX REPLACE "=.*" "" _x "${_x}")
+            list(APPEND _all_macros ${_x})
+        endforeach()
+        if(NOT _t IN_LIST _frozen)
+            foreach(_s ${_lit_${_t}})
+                get_filename_component(_a ${_s} ABSOLUTE BASE_DIR ${CMAKE_CURRENT_SOURCE_DIR})
+                if(_a MATCHES "/firmware/src/.*\\.(cpp|c)$")
+                    list(APPEND _all_srcs ${_a})
+                endif()
+            endforeach()
+        endif()
     endforeach()
+    # which of those definitions each source can read
+    list(REMOVE_DUPLICATES _all_macros)
+    list(REMOVE_DUPLICATES _all_srcs)
+    string(REPLACE ";" "\n" _m "${_all_macros}")
+    string(REPLACE ";" "\n" _s "${_all_srcs}")
+    file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/share_macros.txt "${_m}\n")
+    file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/share_sources.txt "${_s}\n")
+    list(REMOVE_DUPLICATES _all_incs)
+    list(FILTER _all_incs EXCLUDE REGEX "^\\$<")   # generator expressions: none today
+    string(REPLACE ";" "\n" _inc "${_all_incs}")
+    file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/share_incdirs.txt "${_inc}\n")
+    execute_process(COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/share_reach.py ${CMAKE_CURRENT_BINARY_DIR}/share_reach.cmake
+        ${CMAKE_CURRENT_SOURCE_DIR}/.. ${CMAKE_CURRENT_BINARY_DIR}/share_macros.txt ${CMAKE_CURRENT_BINARY_DIR}/share_sources.txt
+        ${CMAKE_CURRENT_BINARY_DIR}/share_incdirs.txt RESULT_VARIABLE _rc)
+    if(NOT _rc EQUAL 0)
+        message(FATAL_ERROR "tests/share_reach.py failed")
+    endif()
+    include(${CMAKE_CURRENT_BINARY_DIR}/share_reach.cmake)
+    file(GLOB_RECURSE _fw_all CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/*.h ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/*.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/dsp/include/*.h)   # an edit can change what reaches what: reconfigure
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_fw_all} ${CMAKE_CURRENT_SOURCE_DIR}/share_reach.py)
+    # the key of (executable, source): the definitions that reach the source, and the rest of the executable's flags
+    function(_share_key _t _a _outvar)
+        string(MAKE_C_IDENTIFIER "${_a}" _sid)
+        set(_k "")
+        foreach(_x ${_defs_${_t}})
+            string(REGEX REPLACE "=.*" "" _n "${_x}")
+            if(_n IN_LIST _reach_${_sid})
+                list(APPEND _k ${_x})
+            endif()
+        endforeach()
+        string(SHA1 _h "${_k}|${_rest_${_t}}|${_a}")
+        string(SUBSTRING ${_h} 0 16 _h)
+        set(${_outvar} ${_h} PARENT_SCOPE)
+    endfunction()
     # 3. count each (firmware source, key) pair over the executables
     foreach(_t ${_exes})
         if(_t IN_LIST _frozen)
@@ -676,7 +724,7 @@ function(share_firmware_objects)
         foreach(_s ${_lit_${_t}})
             get_filename_component(_a ${_s} ABSOLUTE BASE_DIR ${CMAKE_CURRENT_SOURCE_DIR})
             if(_a MATCHES "/firmware/src/.*\\.(cpp|c)$")
-                string(MAKE_C_IDENTIFIER "${_key_${_t}}_${_a}" _id)
+                _share_key(${_t} ${_a} _id)
                 if(NOT DEFINED _n_${_id})
                     set(_n_${_id} 0)
                 endif()
@@ -693,10 +741,12 @@ function(share_firmware_objects)
         set(_out "")
         foreach(_s ${_lit_${_t}})
             get_filename_component(_a ${_s} ABSOLUTE BASE_DIR ${CMAKE_CURRENT_SOURCE_DIR})
-            string(MAKE_C_IDENTIFIER "${_key_${_t}}_${_a}" _id)
+            set(_id none)
+            if(_a MATCHES "/firmware/src/.*\\.(cpp|c)$")
+                _share_key(${_t} ${_a} _id)
+            endif()
             if(_a MATCHES "/firmware/src/.*\\.(cpp|c)$" AND _n_${_id} GREATER 1)
-                string(MD5 _h "${_id}")
-                string(SUBSTRING ${_h} 0 12 _h)
+                string(SUBSTRING ${_id} 0 12 _h)
                 set(_lib fwobj_${_h})
                 if(NOT TARGET ${_lib})
                     add_library(${_lib} OBJECT ${_a})
@@ -723,4 +773,6 @@ function(share_firmware_objects)
     endforeach()
     message(STATUS "shared firmware objects: ${_made} object libraries")
 endfunction()
-share_firmware_objects()
+if(NOT DBOY_NO_SHARE)   # -DDBOY_NO_SHARE=ON: every target compiles its own copy (the baseline the identity proof compares with)
+    share_firmware_objects()
+endif()
