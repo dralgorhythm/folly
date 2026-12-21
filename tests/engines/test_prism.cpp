@@ -337,6 +337,26 @@ static void testStack() {
     v[prism::SHAPE] = 300;   // 30 cents across the stack
     CHECK_IN(swing(v).first, 1.5, 100.0, "STACK detuned: the members beat, dB per 20 ms");
 }
+// STACK on WAVETABLE (STACK DET, STACK MIX): undetuned it holds still, detuned its reads of the table beat.
+static void testTableStack() {
+    std::vector<int16_t> v = plain(prism::kWavetable);
+    v[prism::STACK] = 4; v[prism::STACK_MIX] = 1000; v[prism::STACK_DET] = 0; v[prism::SUSTAIN] = 1000; v[prism::CUTOFF] = 1000;
+    auto swing = [&](const std::vector<int16_t>& p) {
+        enginehost::Lane L(prism::kDesc, p.data());
+        const std::vector<float> x = enginehost::play(L, {{0, 127, 60}}, ms(1000));
+        double prev = 0, most = 0;
+        for (int at = ms(200); at + ms(20) <= ms(1000); at += ms(20)) {
+            double a = 0; for (int i = at; i < at + ms(20); ++i) a += (double)x[(size_t)i] * x[(size_t)i];
+            const double db = 10.0 * std::log10(a + 1e-20);
+            if (at > ms(200)) most = std::fmax(most, std::fabs(db - prev));
+            prev = db;
+        }
+        return most;
+    };
+    CHECK_IN(swing(v), 0.0, 0.5, "table STACK undetuned: the level holds, dB per 20 ms");
+    v[prism::STACK_DET] = 300;
+    CHECK_IN(swing(v), 1.0, 100.0, "table STACK detuned: the members beat, dB per 20 ms");
+}
 
 // LFO SHAPE, as CATHODE's: TRI starts at 0 rising (as the sine does), SQR holds its top for the first half cycle.
 static void testLfoShapes() {
@@ -728,6 +748,7 @@ int main() {
     testCharacter();
     testBank();
     testStack();
+    testTableStack();
     testLfoShapes();
     testGain();
     testO2Fine();
