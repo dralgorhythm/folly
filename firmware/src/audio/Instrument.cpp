@@ -837,6 +837,10 @@ int Instrument::heldNotes(int part) const {
 }
 
 int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
+    app::Lock held[app::kLocksPerStep];   // (a start that names its locks by handle: let go of them first, whatever happens to the note)
+    const app::Lock* locks = ns.locks;
+    int nLocks = ns.nLocks;
+    if (ns.ahead != NoteStart::kNoAhead) { nLocks = takeAhead(ns.ahead, held); locks = held; }
     if (onlyLane_ >= 0 && ns.lane != onlyLane_) return -1;
     const int p = ns.part;
     if (p >= kSounds) return -1;
@@ -850,7 +854,7 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
         const snd::Pages* ln = snd::samplerPages(*pj_, ns.pattern, ns.lane);
         SampleHit hit;
         int32_t h = -1;
-        bool played = makeHit(ln, ns.locks, ns.nLocks, ns.pitch, ns.vel01 * 127.0f, snd::level01(*pj_, p), *lib_, sr_, hit);
+        bool played = makeHit(ln, locks, nLocks, ns.pitch, ns.vel01 * 127.0f, snd::level01(*pj_, p), *lib_, sr_, hit);
         if (played && ns.slice >= 0) {   // (the table may have changed since the note was queued: then nothing, not the whole sample)
             const SliceMap* sm = findSlices(*pj_, (int)(hit.smp - lib_->items));
             played = sm && applySlice(hit, ln, *sm, ns.slice, ns.sliceRev != 0, pj_->bpm, ns.lane);
@@ -875,8 +879,8 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
     e.offset = (int16_t)offset;
     e.vel = ns.vel01;
     e.tick = ns.tick;
-    e.nLocks = ns.nLocks;
-    for (int i = 0; i < ns.nLocks; ++i) e.locks[i] = ns.locks[i];
+    e.nLocks = (uint8_t)nLocks;
+    for (int i = 0; i < nLocks; ++i) e.locks[i] = locks[i];
     queue(e);
     return kCathodeTag | sentBits | (int32_t)(notes_[p][k].gen << 5) | k;
 }
@@ -901,6 +905,41 @@ void Instrument::noteOff(int part, int32_t handle, int offset) {
 static bool sameLocks(const app::Lock* a, const app::Lock* b, int n) {
     for (int i = 0; i < n; ++i) if (a[i].key != b[i].key || a[i].value != b[i].value) return false;
     return true;
+}
+
+uint8_t Instrument::reserveAhead(int lane, const app::Lock* locks, int n) {
+    if (n <= 0 || n > app::kLocksPerStep) return NoteStart::kNoAhead;
+    int free = -1;
+    for (int i = 0; i < kReserved; ++i) {
+        Reserved& r = reserved_[i];
+        if (!r.refs) { if (free < 0) free = i; continue; }
+        if (r.lane == lane && r.n == n && r.refs < 0xFF && sameLocks(r.locks, locks, n)) { ++r.refs; return (uint8_t)i; }   // a chord's notes: one set
+    }
+    if (free < 0) return NoteStart::kNoAhead;
+    Reserved& r = reserved_[free];
+    r.refs = 1;
+    r.lane = (uint8_t)lane;
+    r.n = (uint8_t)n;
+    for (int i = 0; i < n; ++i) r.locks[i] = locks[i];
+    return (uint8_t)free;
+}
+
+void Instrument::releaseAhead(uint8_t handle) {
+    if (handle < kReserved && reserved_[handle].refs) --reserved_[handle].refs;
+}
+
+int Instrument::takeAhead(uint8_t handle, app::Lock* out) {
+    if (handle >= kReserved || !reserved_[handle].refs) return 0;   // (never reserved, or released twice: plays unlocked rather than with stale locks)
+    const Reserved& r = reserved_[handle];
+    for (int i = 0; i < r.n; ++i) out[i] = r.locks[i];
+    releaseAhead(handle);
+    return r.n;
+}
+
+int Instrument::aheadHeld() const {
+    int k = 0;
+    for (const Reserved& r : reserved_) k += r.refs ? 1 : 0;
+    return k;
 }
 
 bool Instrument::aheadFits(int p, const app::Lock* locks, int n) const {
