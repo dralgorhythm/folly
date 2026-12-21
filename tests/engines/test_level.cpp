@@ -1,0 +1,99 @@
+// C3 level() (W13 B, architecture 2026-12-21): what each engine's voice says its loudness is, against what it renders. One test for the six
+// engines, over every engine's own presets, at three notes and two velocities, held 400 ms:
+//   - once its first bucket has filled, level() lies between the voice's peak over the last dsp::Level::kBucket samples and its peak over
+//     the last 2 x kBucket (the window it reads: 23 to 46 ms, longer than the lowest note's period). Exact, no tolerance: the engine hands
+//     on the peak of what it writes. Checked wherever the voice is above the tail's end (-60 dB of the hit's peak);
+//   - before that it is never under the peak so far (a new note reads at least its velocity: never taken for a quiet one);
+//   - once render() has let the voice go, level() is 0, and an all-zero voice reads 0.
+// Reported: the largest gap between level() and the peak of the 2 x kBucket samples after it on a falling voice (what the lag costs).
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <vector>
+
+#include "EngineHost.h"
+#include "Measure.h"
+#include "engines/Drum.h"
+#include "engines/EngineDsp.h"
+#include "engines/Fm.h"
+#include "engines/Metal.h"
+#include "engines/Modal.h"
+#include "engines/Prism.h"
+#include "engines/String.h"
+
+using namespace engines;
+using namespace enginehost;
+
+namespace {
+
+struct Table { const EngineDesc* d; const char* name; int n; const char* (*name_at)(int); const int16_t* (*v_at)(int); };
+#define TABLE(ns) {&ns::kDesc, #ns, ns::kPresetCount, [](int i) { return ns::kPresets[i].name; }, [](int i) { return (const int16_t*)ns::kPresets[i].v; }}
+const Table kTables[] = {TABLE(drum), TABLE(metal), TABLE(fm), TABLE(modal), TABLE(string), TABLE(prism)};
+#undef TABLE
+
+
+struct Worst { double db = 0.0; const char* what = ""; int at = 0; };
+
+// One hit, held for holdS then released, rendered in kSeg pieces; level() read at the end of each piece.
+void one(const Table& t, int p, int note, uint8_t vel, Worst& worst, int& over, int& readings) {
+    Lane L(*t.d, t.v_at(p));
+    L.strike(vel, (int8_t)note);
+    const int maxN = ms(8000), holdN = ms(400);
+    std::vector<float> out;
+    std::vector<float> lv;
+    uint32_t alive = 1;
+    for (int i = 0; i < maxN && alive; i += kSeg) {
+        if (i == holdN) t.d->release(L.voice);
+        out.resize((size_t)i + kSeg, 0.0f);
+        alive = L.render(out.data() + i, kSeg);
+        lv.push_back(alive ? t.d->level(L.voice) : -1.0f);
+    }
+    // gone: 0 from then on
+    CHECK(!alive);
+    CHECK(t.d->level(L.voice) == 0.0f);
+    const double hitPk = peakOf(out);
+    if (hitPk <= 0.0) return;
+    const int B = dsp::Level::kBucket;
+    auto peak = [&](int lo, int hi) {
+        double pk = 0.0;
+        for (int i = lo < 0 ? 0 : lo; i < hi && i < (int)out.size(); ++i) pk = std::fmax(pk, std::fabs(out[(size_t)i]));
+        return pk;
+    };
+    for (size_t b = 0; b < lv.size(); ++b) {
+        if (lv[b] < 0.0f) break;
+        const int at = (int)(b + 1) * kSeg;
+        const double l = lv[b], near = peak(at - B, at), far = peak(at - 2 * B, at);
+        if (far < dsp::kTailEnd * hitPk) continue;   // past the tail's end
+        ++readings;
+        const bool bad = at < B ? l < peak(0, at) * 0.9999 : (l < near * 0.9999 || l > far * 1.0001);
+        if (bad) {
+            ++over;
+            if (getenv("LV_DEBUG") && over < 6) std::printf("  %s note %d vel %d at %d: level %.6f, last bucket %.6f, two %.6f\n", t.name_at(p), note, vel, at, l, near, far);
+        }
+        const double ahead = peak(at, at + 2 * B);
+        if (ahead > dsp::kTailEnd * hitPk && ahead < far && at >= B) {   // falling: how far over what comes next it reads
+            const double db = 20.0 * std::log10(std::fmax(l, 1e-12) / ahead);
+            if (std::fabs(db) > std::fabs(worst.db)) { worst.db = db; worst.what = t.name_at(p); worst.at = at; }
+        }
+    }
+}
+
+}  // namespace
+
+int main() {
+    alignas(16) unsigned char zero[cap::kVoiceBytes] = {};
+    for (const Table& t : kTables) {
+        CHECK(t.d->level != nullptr);
+        CHECK(t.d->level(zero) == 0.0f);
+        Worst w;
+        int over = 0, readings = 0;
+        for (int p = 0; p < t.n; ++p)
+            for (int note : {36, 60, 84})
+                for (uint8_t vel : {(uint8_t)127, (uint8_t)50}) one(t, p, note, vel, w, over, readings);
+        std::printf("%-6s level(): %d of %d readings outside its window; falling, the most it reads off what follows %+.1f dB (%s, %.0f ms)\n", t.name, over, readings,
+                    w.db, w.what, w.at * 1000.0 / kSr);
+        CHECK(over == 0);
+    }
+    std::printf("level: %d checks, %d failed\n", gChecks, gFail);
+    return gFail ? 1 : 0;
+}

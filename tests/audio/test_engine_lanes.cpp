@@ -62,7 +62,7 @@ float cost(const void*) { return 1.0f; }
 void shed(void*, uint16_t) {}
 float tail(const void*) { return 1.0f; }
 const engines::EngineDesc kDesc = {(core::UnitId)59999, "POLY", kParams, 1, kPages, 1, sizeof(Patch), sizeof(Voice), 0, 0,
-                                   {}, init, compile, start, release, render, cost, shed, tail};
+                                   {}, init, compile, start, release, render, cost, shed, tail, nullptr};
 }  // namespace fake
 
 core::NoteEvent hit(int lane, uint8_t vel = 110) {

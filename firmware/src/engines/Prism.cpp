@@ -167,6 +167,7 @@ struct Voice {
     float last;
     uint32_t seed;
     int32_t ctl;
+    dsp::Level lv;                     // level() (W13 B)
     uint8_t stage, active, fresh, oneShot, arp;   // arp: CHIP's arpeggio step
 };
 static_assert(sizeof(Patch) <= (size_t)cap::kPatchBytes, "PRISM patch over the cap");
@@ -273,12 +274,15 @@ PRISM_COLD void start(void* voice, const void* patch, const NoteEvent& ev, const
     v.ctl = 0;
     v.active = 1;
     v.fresh = 1;
+    v.lv = dsp::Level{};
 }
 
 void release(void* voice) {
     Voice& v = *static_cast<Voice*>(voice);
     if (v.active && !v.oneShot && v.stage != kIdleStage) v.stage = kRelease;
 }
+
+PRISM_COLD float level(const void* voice) { const Voice& v = *static_cast<const Voice*>(voice); return v.active ? v.lv.value(v.vel) : 0.0f; }
 
 // m samples of the amplitude envelope into e (m <= kCtl).
 void envBlock(Voice& v, const Patch& P, float* e, int m) {
@@ -1050,10 +1054,11 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
             }
             const float g = P.outG * v.vel * (1.0f + v.ampDev);
             if (P.clipG > 0.0f) clipBlock(v, P, e, buf, m);   // CLIP: after the envelope and velocity, as CATHODE's; e now unity
-            float off = v.off, y = v.last;
+            float off = v.off, y = v.last, pk = 0.0f;
             int32_t offN = v.offN;
             for (int j = 0; j < m; ++j) {
                 y = g * e[j] * buf[j] + off;
+                pk = fmaxf(pk, fabsf(y));
                 if (offN > 0) { off -= v.offStep; if (--offN == 0) off = 0.0f; }
                 buf[j] = y;
                 l[i + j] += y;
@@ -1061,10 +1066,11 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
             if (r) for (int j = 0; j < m; ++j) r[i + j] += buf[j];   // a stereo caller gets the same signal (PRISM is kMono)
             v.off = off; v.offN = offN; v.last = y;
             v.ctl -= m;
+            v.lv.add(pk, m);
             i += m;
         }
         v.active = v.stage != kIdleStage || v.offN > 0;
-        if (!v.active) v.last = 0.0f;
+        if (!v.active) { v.last = 0.0f; v.lv = dsp::Level{}; }
         else alive |= 1u << vi;
     }
     return alive;
@@ -1147,7 +1153,7 @@ const EngineDesc kDesc = {
     sizeof(Patch), sizeof(Voice), 0,
     kChords | kMono,
     {{"TIMBRE", kSmooth | kPerHit | kPerBar}, {"MORPH", kSmooth | kPerHit | kPerBar}, {"CUTOFF", kSmooth | kPerHit | kPerBar}, {"DECAY", kPerHit | kPerBar}},
-    init, compile, start, release, render, cost, shed, tail,
+    init, compile, start, release, render, cost, shed, tail, level,
 };
 
 // The presets the kernel bounds pin (research/kernel-bounds.md, "PRISM engine (N-C1)"): one per model.

@@ -38,7 +38,9 @@ struct ModIn  { float listen[cap::kListenPoints]; float bend, wheel, pressure; u
 // patch per block, playing its built-in table when the Ref is dead (architecture ruling 2026-12-21: generations, not reference counts).
 struct HitCtx { float sampleRate; const audio::SharedTables* tables; const app::SampleLib* samples; void* arena; const audio::WaveBanks* banks = nullptr; };
 
-enum EngineFlag : uint8_t { kChords = 1, kOneObject = 2, kNeedsSamples = 4, kMono = 8 };
+// kDecaysHeld: the sound falls away while its key is down (a struck or plucked body), so a held voice of it is ranked by level() like a
+// released one when a voice must be taken (W13 B); an engine without it sustains under a held gate.
+enum EngineFlag : uint8_t { kChords = 1, kOneObject = 2, kNeedsSamples = 4, kMono = 8, kDecaysHeld = 16 };
 
 struct EngineDesc {
     UnitId          id;
@@ -63,6 +65,11 @@ struct EngineDesc {
     float (*cost   )(const void* patch);        // voice units, for the governor and the meter
     void  (*shed   )(void* patch, uint16_t mask);   // the degrade rungs this engine honours
     float (*tail   )(const void* patch);        // seconds from note-on to -60 dB at full velocity: the descriptor's decay (kernel bounds +-10%)
+    // The voice's loudness now, linear 0..1 before the lane's gain: its amplitude envelope times velocity, scaled to what it renders. A load
+    // and at most a multiply (render keeps it on the control grid); all-zero voice bytes give 0. The kernel tests hold it within 6 dB of the
+    // voice's measured peak and at 0 once render() has let the voice go. Read only when a voice must be taken or the governor ends quiet tails
+    // (audio/VoicePool.h), never per sample. Last member, so a row that leaves it out is null: unknown, which the host takes as 1.
+    float (*level  )(const void* voice);
 };
 
 static_assert(cap::kVoices <= 32, "render() returns one bit per voice in a uint32_t");
@@ -83,6 +90,7 @@ constexpr bool fitsCaps(const EngineDesc& d) {
 // 7. HitCtx carries the lane's arena (architecture review: init alone could not hand it on). The zero-voice rule above is contract.
 // 6. Ids come from core/Id.h's unit:: list (core::unit::Drum, core::unit::Colour). engines/Registry.cpp is a table of pointers to the
 //    extern const descriptors (one .cpp per unit rules out constexpr value rows), the same shape as worlds/Registry.cpp (C2).
+// 9. level() and kDecaysHeld (W13 B, architecture 2026-12-21): appended, so older rows are unchanged (null = unknown = 1).
 //
 // Contract diff (S11 Metal, the freeze):
 // 8. ParamDef moved to core/ParamDef.h, one shape for every kind that needs it (the S10 review asked for one core ParamDef). C2 froze with
