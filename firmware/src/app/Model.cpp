@@ -786,6 +786,7 @@ int lockFromRuntime(uint8_t key, bool sampler) {
     const int page = app::lockPage(key), slot = app::lockParam(key);
     if (page == PG_FXSEND) return slot == 0 ? kLockColour + engines::colour::DELAY : slot == 1 ? kLockColour + engines::colour::REVERB : -1;
     if (app::rtFxLock(key)) return kLockFx + (key - app::kRtFxLock);
+    if (rtColourLock(key)) return kLockColour + (key - kRtColourLock);
     if (page >= PG_COUNT) return -1;
     if (sampler) {
         const int li = lanePageIndex(page);
@@ -800,6 +801,7 @@ int runtimeLock(uint8_t key, bool sampler, int16_t* value) {
         return app::lockKey(PG_FXSEND, key == kLockColour + engines::colour::DELAY ? 0 : 1);
     }
     if (key >= kLockFx && key < kLockFx + app::kFxLockRows) return app::kRtFxLock + (key - kLockFx);
+    if (key >= kLockColour && key < kLockColour + cap::kColourParams) return kRtColourLock + (key - kLockColour);   // the lane's COLOUR for the step
     if (key >= kLockColour) return -1;
     if (!sampler) return key < kSynthPages * kParamsPerPage ? key : -1;
     static const uint8_t kLanePage[kLanePages] = {PG_SMP, PG_SFLT, PG_SAMP, PG_MOD, PG_GRIT, PG_SLC, PG_LOOP};   // lanePageIndex's inverse

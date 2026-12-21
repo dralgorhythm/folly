@@ -155,6 +155,28 @@ void colourBusy(int16_t drift) {
     engines::colour::reset(colourState);
     colourBlock = 0;
 }
+// colour.locks: a step's COLOUR locks taking hold on ten lanes in one block (release review A12): each lane's FILTER and PAN move, so
+// colour::lay works out one cutoff (one powf) and the gains again, not the whole patch (five powf and an expf)
+engines::colour::Patch lockPatch[app::kLanes];
+int16_t lockValues[app::kLanes][engines::colour::kParams];
+int lockFlip = 0;
+void colourLocksPrepare() {
+    namespace col = engines::colour;
+    for (int l = 0; l < app::kLanes; ++l) {
+        for (int i = 0; i < col::kParams; ++i) lockValues[l][i] = col::kParamDefs[i].def;
+        lockValues[l][col::FILTER] = -300; lockValues[l][col::RESO] = 500;
+        col::compile(lockValues[l], kRate, lockPatch[l]);
+    }
+}
+void colourLocks() {
+    namespace col = engines::colour;
+    lockFlip ^= 1;
+    for (int l = 0; l < app::kLanes; ++l) {
+        lockValues[l][col::FILTER] = (int16_t)(lockFlip ? -700 - l : -300);
+        lockValues[l][col::PAN] = (int16_t)(lockFlip ? -1000 : 0);
+        col::lay(lockValues[l], 1u << col::FILTER | 1u << col::PAN, kRate, lockPatch[l]);
+    }
+}
 // the same with DRIFT at full (design L22): a hit every 8 blocks draws its three offsets (as audio/EngineLanes does), its level ramps on
 // the lane sum and its tone moves the cutoff
 void colourDrift() {
@@ -562,6 +584,7 @@ const Kernel kKernels[] = {
     {"engine.drum.kick", [] { drumPrepare("KICK"); }, drumRun},
     {"colour.busy", [] { colourBusy(0); }, [] { engines::colour::process(colourState, colourPatch, kRate, inL, nullptr, outL, outR, kBlock); }},
     {"colour.drift", [] { colourBusy(1000); }, colourDrift},
+    {"colour.locks", colourLocksPrepare, colourLocks},
     {"world.fireflies", [] { worldPrepare(&worlds::fireflies::kDesc, worlds::fireflies::kPreset[worlds::fireflies::kFlams].knobs); },
      [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
     {"world.transport", [] { static const uint8_t knobs[4] = {64, 0, 0, 0}; worldPrepare(&worlds::transport::kDesc, knobs); },
