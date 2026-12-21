@@ -1,5 +1,6 @@
-// FxPlate's flat loop (no stream wraps the ring in the block) against the masked loop: bit for bit the same output, for PLATE and ROOM
-// with modulation and early reflections, over block sizes that make many blocks straddle the ring's end, and how often it is taken.
+// FxPlate's flat path (no stream wraps the ring in the block: the block a stage at a time, #361) against the masked per-sample loop: bit
+// for bit the same output, for PLATE, ROOM and CLOUD with modulation and early reflections, at the largest lines the test reaches and the
+// smallest, over block sizes that make many blocks straddle the ring's end.
 #include <cstdio>
 #include <cstring>
 
@@ -15,12 +16,15 @@ int main() {
     constexpr float kSr = 44100.0f;
     constexpr int kMax = 64;   // count-ok: the section's chunk
     const int sizes[] = {32, 7, 64, 1, 33};   // count-ok: block lengths, cycled
-    for (int layout = 0; layout < 2; ++layout) {   // count-ok: PLATE, ROOM (CLOUD always takes the masked loop)
+    const char* const names[] = {"PLATE", "ROOM", "CLOUD"};
+    const fx::FxPlate::Layout layouts[] = {fx::FxPlate::PLATE, fx::FxPlate::ROOM, fx::FxPlate::CLOUD};
+    for (int layout = 0; layout < 3; ++layout)   // count-ok: the layouts above
+      for (float size : {0.8f, 0.0f}) {   // count-ok: large lines, and the smallest (ROOM's shortest)
         static fx::FxPlate a, b;
         for (fx::FxPlate* p : {&a, &b}) {
             p->prepare(kSr);
-            p->setLayout(layout == 0 ? fx::FxPlate::PLATE : fx::FxPlate::ROOM);
-            p->set(0.8f, 3.0f, 6000.0f, 40.0f, 1.0f, 120.0f, 0.7f);
+            p->setLayout(layouts[layout]);
+            p->set(size, 3.0f, 6000.0f, 40.0f, 1.0f, 120.0f, 0.7f);
             p->applySize();
         }
         b.setFlat(false);
@@ -39,8 +43,10 @@ int main() {
             same = same && std::memcmp(al, bl, sizeof(float) * len) == 0 && std::memcmp(ar, br, sizeof(float) * len) == 0;
             n += len;
         }
-        ok(same, layout == 0 ? "PLATE: the flat loop is the masked loop, bit for bit" : "ROOM: the flat loop is the masked loop, bit for bit", 0.0);
-    }
+        char what[80];
+        std::snprintf(what, sizeof what, "%s size %.1f: the staged loop is the masked loop, bit for bit", names[layout], size);
+        ok(same, what, 0.0);
+      }
     std::printf("%s fx_plate_flat\n", fails ? "FAIL" : "ok");
     return fails ? 1 : 0;
 }
