@@ -5,6 +5,7 @@
                                     add your own with prs.py)
     CATHODE/WT/wtNNN.wtp            the wavetable banks the presets use (content/data/wtp, made by wt_pyramid)
     CATHODE/PACKS/NAME/             the data packs, PACK.NPK + CREDITS.TXT each (content/packs, made by bake_pack.py); a sample pack's CREDITS.TXT
+    PHRASES/FACTORY/*.PHR           the factory phrases not compiled in (content/phrases/card, made by phrases.py card)
     Sample/<FOLDER>/*.wav           the factory sample packs' one-shots and their TAGS.TXT (content/packs/NAME/Sample, made by sample_pack.py)
     CATHODE/BD/SPLASH.NBD           the start-up picture's scenery (content/art/splash.nbd, made by tools/art/splash.py); without it the board shows the plain mark
 The samples (/Sample) and the projects (/CATHODE/PROJn.DBP) are the card's own. Usage: make_sd_content.py <out dir> [--all]
@@ -50,6 +51,10 @@ for f in sorted(os.listdir(f"{ROOT}/content/data/wtp")):
         shutil.copy(f"{ROOT}/content/data/wtp/{f}", f"{out}/CATHODE/WT/{f}")
         n += 1
         size += os.path.getsize(f"{ROOT}/content/data/wtp/{f}")
+os.makedirs(f"{out}/PHRASES/FACTORY", exist_ok=True)
+for f in sorted(os.listdir(f"{ROOT}/content/phrases/card")):
+    if f.upper().endswith(".PHR"):
+        shutil.copy(f"{ROOT}/content/phrases/card/{f}", f"{out}/PHRASES/FACTORY/{f}")
 npacks = nsamples = 0
 for p in sorted(os.listdir(f"{ROOT}/content/packs")):
     if os.path.isdir(f"{ROOT}/content/packs/{p}/Sample"):   # a sample pack (tools/sample_pack.py): its folders into /Sample, its credits beside the rest
