@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <vector>
 
+#include "audio/ChordCap.h"
 #include "audio/EngineLanes.h"
 #include "core/Id.h"
 #include "core/Random.h"
@@ -172,6 +173,13 @@ int main() {
         CHECK(h.busy(0) && run(h, 0, 64) > 0.0f);   // it fades on its lane
         h.setGain(2, 1.0f, 0.003f);   // a fader past the lane counts the same
         CHECK(pool.endQuiet(0.01f, 100.0f) > 0.0f && h.sounding(2) == 0);
+    }
+
+    {   // a chord wider than what is left keeps its top note, then its lowest; one that fits keeps every note
+        const uint8_t up[4] = {48, 51, 55, 60}, down[3] = {67, 63, 60};
+        CHECK(audio::chordKept(up, 4, 1) == 0x8 && audio::chordKept(up, 4, 2) == 0x9 && audio::chordKept(up, 4, 3) == 0xB);
+        CHECK(audio::chordKept(down, 3, 1) == 0x1 && audio::chordKept(down, 3, 2) == 0x3);
+        CHECK((audio::chordKept(up, 4, 4) & 0xF) == 0xF && (audio::chordKept(up, 1, 4) & 1));
     }
 
     {   // a cap lowered under sounding voices: trimOne ends the surplus one a call, through the fade, and leaves a lane at its cap alone

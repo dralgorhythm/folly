@@ -165,7 +165,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     int degradeLevel() const { return level_; }
     // K6 board sessions (DBOY_SEQ_CYCLES builds only): how often the governor changed level, and the blocks spent at each level
     static constexpr int kTraceLevels = 8;   // the ladder's rungs a trace keeps apart (the last also counts any deeper)
-    struct LevelTrace { uint32_t changes = 0; uint32_t blocks[kTraceLevels] = {}; };
+    struct LevelTrace { uint32_t changes = 0; int deepest = 0; uint32_t blocks[kTraceLevels] = {}; };
     const LevelTrace& levelTrace() const { return trace_; }
     void resetLevelTrace() { trace_ = LevelTrace{}; }
     float peak(int ch) const { return peak_[ch]; }   // the output's peak since the last clearPeaks (the level LEDs)
@@ -239,6 +239,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     int allocNote(int part, int midi, bool live, bool preview);   // a slot, or -1
     bool queue(const Ev& e);
     void startLaneNote(const Ev& e);
+    void dropSurplusStarts();
     void endLaneNote(int part, int note, int gen = -1);
     void endPreview();
     void renderLanes(int from, int to);
@@ -348,7 +349,6 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     int seenLevel_ = -1;
     bool syncAll_ = true;           // the next syncParts runs every sound's pass, moved or not (the first block)
     bool autoDegrade_ = true;
-    uint8_t startsNow_[app::kSounds] = {};   // notes each part has started in this block (a chord under a lowered cap)
     LevelTrace trace_;
 
     // a preset preview: three notes on the part with the preset's patch

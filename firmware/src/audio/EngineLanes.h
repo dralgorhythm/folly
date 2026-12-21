@@ -69,8 +69,8 @@ class EngineLanes {
     // this gain scales its pan; without, COLOUR's own LEVEL and pan apply and this gain is not used.
     // `after`: what the caller multiplies the lane by later (the effects section applies LEVEL there), so how loud a voice is heard counts it.
     void setGain(int lane, float g, float after = 1.0f) {
-        lanes_[lane].after = after;
         Lane& L = lanes_[lane];
+        L.after = after;
         L.gain = g;
         if (!L.colourValues) L.cp.gainL = L.cp.gainR = g;
         else if (faderOutside_) { L.cp.gainL = L.panL * g; L.cp.gainR = L.panR * g; }

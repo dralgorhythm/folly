@@ -801,7 +801,7 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
     }
     {   // K6 (#408): the governor's level changes from 1 s on, and the blocks at each level (0 = everything on)
         const audio::Instrument::LevelTrace& lt = instrument.levelTrace();
-        n += snprintf(t + n, kText - n, "governor changes=%lu blocks_at", (unsigned long)lt.changes);
+        n += snprintf(t + n, kText - n, "governor changes=%lu deepest=%d blocks_at", (unsigned long)lt.changes, lt.deepest);
         for (int i = 0; i < audio::Instrument::kTraceLevels; ++i) n += snprintf(t + n, kText - n, " %d%s=%lu", i, i == audio::Instrument::kTraceLevels - 1 ? "+" : "", (unsigned long)lt.blocks[i]);   // (the last also counts deeper)
         n += snprintf(t + n, kText - n, "\r\n");
     }

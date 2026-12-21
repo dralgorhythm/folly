@@ -1347,6 +1347,24 @@ static void testVoiceAdmission(SampleLib* lib) {
         for (int b = 0; b < 600; ++b) { r.run(1); most = std::max(most, pool.inUse()); }   // four steps, their chords and tails with them
         ok(most <= 6, "at the bottom of the ladder the six synth lanes sound one voice each: " + std::to_string(most));
     }
+    {   // a load that follows the voices sounding, as the board's does. The voices a panic takes end one a block; if they still rang when the next
+        // panic is judged they would be counted twice, and one spike would take more than it needs
+        VoicesRig r(lib, [](Project& pj) {
+            makeVoiceStressProject(pj);
+            for (int i = 4; i < 6; ++i) { pj.sounds[i].voices = 1; pj.sounds[i].mute = 1; }   // four lanes of four: every voice taken is one that sounds
+        });
+        const audio::VoicePool& pool = r.inst->voicePool();
+        auto loadOf = [](int voices) { return 0.775f + 0.025f * (float)voices; };   // (a voice unit's share of a block; 5 fit under peakExit)
+        ok(pool.inUse() == 16, "four lanes hold the pool: " + std::to_string(pool.inUse()));
+        int first = 0;
+        for (int b = 0; b < 40; ++b) {   // (inside one step: nothing starts)
+            VoicesRig::load = loadOf(pool.inUse());
+            r.run(1);
+            if (first == 0) first = r.inst->degradeLevel();
+        }
+        ok(first > 1, "a panic takes what the overshoot needs at once: " + std::to_string(first) + " rungs");
+        ok(loadOf(pool.inUse()) < 0.97f && pool.inUse() >= 5, "and leaves every voice that fits: " + std::to_string(pool.inUse()));
+    }
     {   // the tail rung's wiring (W13 B; the pool's side is in tests/audio/test_engine_lanes.cpp): a block over the governor's line reaches it
         VoicesRig r(lib, makeStressProject, -550);   // short gates, every synth under -40 dB: a tail as soon as its note ends
         ok(r.inst->voicePool().tailsEnded() == 0, "under the line no tail is ended");
