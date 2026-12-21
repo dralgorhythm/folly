@@ -44,7 +44,7 @@ static bool ringWhole(const traffic::State& st) {
 
 struct Run {
     Hits hits;
-    std::vector<uint16_t> tension, phase;   // per step
+    std::vector<uint16_t> tension, phase, spread;   // per step
     int mischiefTicks = 0;
     uint32_t dropped = 0;
     bool whole = true;
@@ -63,6 +63,7 @@ static Run run(const uint8_t* knobs, uint32_t seed, int bars, uint8_t mischief =
         if (t % cap::kTicksPerStep == 0) {
             r.tension.push_back(s.readings[0]);
             r.phase.push_back(s.readings[1]);
+            r.spread.push_back(s.readings[2]);
             r.whole = r.whole && ringWhole(stateOf(s));
         }
         r.mischiefTicks += s.mischiefFired;
@@ -236,6 +237,57 @@ static void testCycleLoops() {
     CHECK(a != b, "Mischief 64 with CYCLE 2: loops identical");
 }
 
+// The demo deputy's additions (kernel-bounds.md, 2026-12-21).
+static int span(const std::vector<uint16_t>& v, size_t a, size_t b) {
+    const auto lo = std::min_element(v.begin() + a, v.begin() + b), hi = std::max_element(v.begin() + a, v.begin() + b);
+    return (int)*hi - (int)*lo;
+}
+
+static void testDeputyAdditions() {
+    constexpr size_t kWin = bounds::kReadingWindowBars * cap::kStepsPerBar;
+    constexpr int kMove = bounds::kReadingMovePct * 65535 / 100;
+    for (uint32_t seed : kSeeds) {
+        // Energy subset, exact: the hits at rank <= r are those at rank <= r + 1 less the rank r + 1 ones, same ticks and channels.
+        const Run e = run(preset(traffic::kRushHour), seed, bounds::kBars, bounds::kJamMischief);
+        for (int r = 0; r + 1 < cap::kRanks; ++r) {
+            Hits lo, hi;
+            for (const groove::Hit& h : e.hits) {
+                if (sounds(h.rank, (uint8_t)r)) lo.push_back(h);
+                if (sounds(h.rank, (uint8_t)(r + 1))) hi.push_back(h);
+            }
+            size_t j = 0;
+            for (const groove::Hit& h : hi)
+                if (j < lo.size() && lo[j].tick == h.tick && lo[j].channel == h.channel) ++j;
+            CHECK(j == lo.size() && lo.size() <= hi.size(), "seed %u: Energy %d is not a subset of %d", seed, r, r + 1);
+        }
+        // Each reading moves >= 15% over 8 bars (Rush Hour with Mischief); SPREAD in every 8 bars.
+        for (size_t w = 0; w + kWin <= e.tension.size(); w += kWin) {
+            CHECK(span(e.spread, w, w + kWin) >= kMove, "Rush Hour seed %u: SPREAD moved %d in bars %zu..", seed, span(e.spread, w, w + kWin), w / 16);
+            CHECK(span(e.tension, w, w + kWin) >= kMove, "Rush Hour seed %u: TENSION moved %d in bars %zu..", seed, span(e.tension, w, w + kWin), w / 16);
+            CHECK(span(e.phase, w, w + kWin) >= kMove, "Rush Hour seed %u: PHASE moved %d in bars %zu..", seed, span(e.phase, w, w + kWin), w / 16);
+        }
+        // Free flow at Mischief 0: TENSION exactly 0.
+        for (int p : {(int)traffic::kLane, (int)traffic::kRingRoad}) {
+            const Run f = run(preset(p), seed, bounds::kBars);
+            CHECK(*std::max_element(f.tension.begin(), f.tension.end()) == 0, "%s seed %u: a car stopped in free flow", name(p), seed);
+        }
+        // Velocity carries speed.
+        uint8_t k[kKnobs];
+        memcpy(k, preset(traffic::kRushHour), kKnobs);
+        int mean[2] = {};
+        for (int i = 0; i < 2; ++i) {
+            k[traffic::kLimit] = i ? 127 : 0;
+            const Run v = run(k, seed, bounds::kBars);
+            long sum = 0;
+            for (const groove::Hit& h : v.hits) sum += h.vel;
+            mean[i] = v.hits.empty() ? 0 : (int)(sum / (long)v.hits.size());
+        }
+        CHECK(mean[1] >= mean[0] + bounds::kLimitVelGap, "seed %u: mean velocity at LIMIT 5 %d vs LIMIT 1 %d", seed, mean[1], mean[0]);
+        if (seed == kSeeds[0]) printf("  readings over 8 bars (Rush Hour, Mischief %d): TENSION %d, PHASE %d, SPREAD %d of 65535; velocity LIMIT 1 %d, LIMIT 5 %d\n",
+                                      bounds::kJamMischief, span(e.tension, 0, kWin), span(e.phase, 0, kWin), span(e.spread, 0, kWin), mean[0], mean[1]);
+    }
+}
+
 static void testRegistry() {
     CHECK(find(core::unit::Traffic) == &traffic::kDesc, "registry row");
     const core::UnitId kCommitted[] = {core::unit::Transport, core::unit::Fireflies, core::unit::Aftershock, core::unit::Sandpile, core::unit::Traffic};
@@ -354,6 +406,7 @@ int main() {
     testEnergySubset();
     testRingSilence();
     testCycleLoops();
+    testDeputyAdditions();
     testRegistry();
     testFace();
     testGoldens(golden.c_str());
