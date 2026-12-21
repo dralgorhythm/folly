@@ -18,7 +18,9 @@ fx-setup 4661d9d470cc4a76
 listen_drum fa9c8003fef8fa76
 listen_none 6b92794bfdb7b58e
 lock 90d6a30a004b6777
-mark 27f5194420b506cd
+mark 1895b16c00d577b8
+mark_new_moon 0d3d3d641799c481
+mark_ready 62babbd3ed98c968
 mix1 45b27808b33a5d18
 osc-bank aa7aad2862a4f357
 osc-bank-missing 0b9b9319acc40187
