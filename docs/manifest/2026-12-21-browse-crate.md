@@ -1,0 +1,1 @@
+- 2026-12-21 BROWSE as a crate of record sleeves (Jordan: play faces engaging, no text lists): the item under the cursor stands big with its record half out (it turns while that sound plays), three neighbours each side, its name and role/engine under it, and the whole list as a row of tabs in role colours. Goldens moved: browse, browse-alts, browse-kits, picker-file.
