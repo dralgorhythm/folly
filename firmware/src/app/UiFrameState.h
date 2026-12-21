@@ -27,6 +27,7 @@ struct UiFrameState {
     int degradeLevel = 0;       // ladder steps the CPU governor has applied (0 while it is off)
     int active = -1;            // the knob being turned (its capsule lights: design 5), -1 none
     bool shiftMap = false;      // SHIFT held alone: the panel map over the page (C2)
+    bool hand = false;          // HAND held: the hand over the page (gfx drawHand)
 };
 
 }  // namespace app
