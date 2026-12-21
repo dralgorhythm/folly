@@ -78,7 +78,7 @@ world_aftershock 9cb5deacc6a673f3
 world_constellation cf5a0d140308ca9b
 world_empty b12afadf0f834b68
 world_fireflies 1ed87c634d42de30
-world_loom 259f68705d3b4d7f
+world_loom 10711d2a4d25f6cc
 world_ringing f34bb45f58f59310
 world_sandpile e83d7f092badf5aa
 world_tombola 30e245302d338190
