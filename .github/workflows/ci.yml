@@ -179,7 +179,7 @@ jobs:
         with: { path: .ci-pass, key: "pass-host-${{ needs.changes.outputs.host_key }}-${{ env.IMAGE }}" }
       - uses: actions/upload-artifact@v4   # main reads it (tools/ci_proven.py): this PR's tree may be main's next
         if: github.event_name == 'pull_request'
-        with: { name: "pass-host-${{ needs.changes.outputs.host_key }}-${{ env.IMAGE }}", path: .ci-pass, retention-days: 3 }
+        with: { name: "pass-host-${{ needs.changes.outputs.host_key }}-${{ env.IMAGE }}", path: .ci-pass, retention-days: 3, include-hidden-files: true }
 
       # When the audio goldens fail, the renders this runner makes, to take into the PR (with a manifest line) if the change is meant.
       - name: Regenerate the audio goldens on this toolchain
@@ -326,7 +326,7 @@ jobs:
         with: { path: .ci-pass, key: "pass-wasm-${{ needs.changes.outputs.wasm_key }}-${{ env.IMAGE }}" }
       - uses: actions/upload-artifact@v4   # main reads it (tools/ci_proven.py)
         if: needs.changes.outputs.wasm == 'true' && github.event_name == 'pull_request'
-        with: { name: "pass-wasm-${{ needs.changes.outputs.wasm_key }}-${{ env.IMAGE }}", path: .ci-pass, retention-days: 3 }
+        with: { name: "pass-wasm-${{ needs.changes.outputs.wasm_key }}-${{ env.IMAGE }}", path: .ci-pass, retention-days: 3, include-hidden-files: true }
       - name: Site in headless Chrome
         if: needs.changes.outputs.browser == 'true'
         env:
