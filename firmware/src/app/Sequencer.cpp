@@ -312,6 +312,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         startWorlds();
         startHarmony(core::tickOf((uint32_t)(tp_.gstep + 1), 0));
         early_ = 0;
+        heardEarly_ = heardNow_ = 0;
         groundPass_ = 0;
         if (ring_) ring_->restart();
     }
@@ -375,6 +376,8 @@ void Sequencer::step(uint32_t nowMs) {
     heardLanes_ = 0;   // the lanes some slot hears this step (most steps: none, and no lane pays for hear())
     static_assert(kLanes <= 32, "heardLanes_ is a lane mask");
     for (int s = 0; s < cap::kWorldSlots; ++s) if (ground().worlds[s].hear < kLanes) heardLanes_ |= 1u << ground().worlds[s].hear;
+    heardNow_ = heardEarly_;   // the heard lanes whose step on this line was heard a step ahead (hearAhead)
+    heardEarly_ = 0;
     // The step after this one, read now when it starts before its line (a negative timing offset) so it can sound there; on a wrap only when
     // the same Ground plays on (a queued Ground's first step plays on its line).
     const int nextPs = ps + 1 < groundLen() ? ps + 1 : tp_.nextPat < 0 ? 0 : -1;
@@ -413,11 +416,16 @@ void Sequencer::step(uint32_t nowMs) {
             const int micro = sc.micro > 0 ? sc.micro : 0;
             if (passes(li, sc.cond, (uint32_t)ps, at, micro)) playStep(li, i, mode, at, micro, (uint32_t)ps, nowMs);   // (a negative offset not read a step ahead, at PLAY or a Ground change: on the line)
         }
+        if (heardNow_) heardNow_ &= ~(1u << li);   // (spent on this line's step: one read early below hears as it is read)
         if (nextPs < 0) continue;
         const int j = nextPs == 0 || i + 1 >= len ? 0 : i + 1;   // ((ps + 1) % len)
         const StepCore& sj = stepAt(gr, li, j);
         const int early = sj.micro;
-        if (early >= 0 || !stepPlays(li, j, fill)) continue;
+        if (early >= 0) {
+            if (heardLanes_ >> li & 1) hearAhead(li, j, (uint32_t)ps + 1, at + kPosPerStep + (core::TickPos)early * core::kPosPerTick, g + 1, fill);
+            continue;
+        }
+        if (!stepPlays(li, j, fill)) continue;
         if (!passes(li, sj.cond, (uint32_t)ps + 1, at + kPosPerStep, early)) continue;
         dice_ = g + 1;   // its own step's dice, as if read on its line
         playStep(li, j, mode, at + kPosPerStep, early, (uint32_t)ps + 1, nowMs);
@@ -567,7 +575,7 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
     const bool scale = !smp && f == Follow::Free;   // the project scale: FREE synth lanes only
     const float vel01 = (float)(st.vel * laneLevel(li) / 127.0);
     const int hitVel = clampi((int)(vel01 * 127.0f + 0.5f), 1, 127);
-    if (heardLanes_ >> li & 1) hear(li, tick, st.vel, 0, 0, kFromSteps);   // (a slot that follows this lane hears the step once, on its tick)
+    if ((heardLanes_ & ~heardNow_) >> li & 1) hear(li, tick, st.vel, 0, 0, kFromSteps);   // (a slot that follows this lane hears the step once, on its tick; heardNow_: it heard it a step ahead, hearAhead)
     const bool followed = followers_[li] != 0;
     const HitInfo hi{tick, (uint8_t)hitVel, 0, 0, kStepOrigin, kFromSteps, (uint8_t)(pat < kGrounds ? pat : 0), (int8_t)st.note, (uint8_t)st.gate, (uint8_t)i};   // (hitFollowers' view of this step's hit)
     Ev e;
@@ -1136,6 +1144,24 @@ int Sequencer::worldPitch(int li, int gi, const LaneHead& lh, int value, core::T
 
 // Keep a lane's hit for the slots that follow it. Only lanes some slot hears are kept, so the ring holds a few steps of two lanes at most.
 // `side`: a shadowed slot's proposal (its sideTag): which copy of a listener hears it is decided when it is heard (heardBy).
+// A heard lane's next step, a step ahead of its line (X03b; W00: a slot running `lead` ticks ahead hears a step on its own tick, not late, for leads
+// up to a step): if it will play by what is known now (its conditions, this line's Energy, its chance on its own dice), the slots hear it now
+// and its line does not hear it again. A FILL or a landing on that line can still change what plays: the slot heard it as it stood a step before.
+void Sequencer::hearAhead(int li, int j, uint32_t place, core::TickPos pos, uint32_t dice, bool fill) {
+    if (!stepPlays(li, j, fill)) return;
+    const StepCore& sc = stepAt(*gr_, li, j);
+    if ((sc.cond == COND_FIRST || sc.cond >= kCondAofB) && !passPlays(sc.cond, lanePass(li, place))) return;
+    if (!playsAtAnyEnergy(sc) && (belowWindow(sc, energy_) || aboveWindow(sc, energy_) || !condPlays(sc.cond, energy_))) return;
+    const StepRead st = stepRead(li, j);
+    const uint32_t keep = dice_;
+    dice_ = dice;
+    const bool plays = st.prob >= 100 || chance(li, core::purpose::Probability, 0, st.prob, 100);
+    dice_ = keep;
+    if (!plays) return;
+    hear(li, core::tickAt(pos), st.vel, 0, 0, kFromSteps);
+    heardEarly_ |= 1u << li;
+}
+
 void Sequencer::hear(int li, core::Tick t, int vel, int value, int rank, uint8_t from, uint8_t side) {
     if (!running_) return;
     const Ground& g = ground();
@@ -1161,6 +1187,7 @@ int Sequencer::heardBy(int s, bool home, int li, core::Tick w, worlds::WorldHit*
     for (HeardHit& h : heard_) {
         if (!h.vel || h.lane != li || (h.taken & bit) || h.t > w) continue;
         h.taken |= bit;
+        if (h.t < w) ++heardLate_;
         if (h.side) {   // a shadowed slot's proposal: a home copy hears the home side, a tweaked copy the tweaked side, a slot with no shadow what plays
             const int tg = h.side - 1;
             const bool fromHome = (tg & 1) != 0;

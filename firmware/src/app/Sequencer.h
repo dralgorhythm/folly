@@ -113,6 +113,8 @@ class Sequencer {
     void worldView(int slot, worlds::SlotView& out) const { worlds::view(worlds_[slot].slot, worlds_[slot].next, out); }
     // World ticks a slot has run since PLAY (the diagnostics, and the test of the one-dear-thing-per-block rule)
     uint32_t worldTicks(int slot) const { return worlds_[slot].ticks; }
+    // Hits a slot heard after their own tick (known later than its lead: the diagnostics, and X03b's test of the step lookahead)
+    uint32_t heardLate() const { return heardLate_; }
     // The playing Ground's tempo and swing, or the project's where it follows them (kFollowBpm, kFollowSwing). The Ground's own are read at each
     // step line, at PLAY and while stopped (readTempo), so a Ground that lands with its own takes hold at its first step (process: the tick
     // clock's next step); an outside clock sets the time.
@@ -345,6 +347,7 @@ class Sequencer {
     int pitchedNotes(int li, Follow f, const StepRead& st, const HeardChord& c, int* out);
     int chordVoicing(int li, const HeardChord& c, int tonic, int notch, int* out);
     int strayed(int li, int pct, Follow f, int note, core::Tick t, uint32_t k) const;
+    void hearAhead(int li, int j, uint32_t place, core::TickPos pos, uint32_t dice, bool fill);
     void hear(int li, core::Tick t, int vel, int value, int rank, uint8_t from, uint8_t side = 0);   // side: a shadowed slot's sideTag, else 0
     int heardBy(int s, bool home, int li, core::Tick w, worlds::WorldHit* out, int cap);
     void syncLane(int li, uint32_t nowMs, int laneStep);
@@ -405,6 +408,8 @@ class Sequencer {
     WorldRun worlds_[cap::kWorldSlots];
     Due due_[cap::kWorldSlots];
     uint32_t heardLanes_ = 0;     // the lanes a slot hears, set at each step line (step())
+    uint32_t heardEarly_ = 0, heardNow_ = 0;   // heard lanes whose next step was heard a step ahead (hearAhead); this line's
+    uint32_t heardLate_ = 0;
     uint32_t worldStep_ = 0;      // the first step any slot's next tick can fall due in: before it, a block skips the world section (seq.block)
     uint32_t clockGen_ = 0;       // counts the tick clock's new anchors (PLAY, a tempo or swing edit, an outside clock's step)
     // TEMP's shadow worlds (app/Temp.h): a slot whose knobs TEMP moved runs a home copy beside it, on the home knobs, until the landing hands
