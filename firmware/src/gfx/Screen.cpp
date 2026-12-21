@@ -390,7 +390,8 @@ static void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         else if (ln.arp.mode) cv.text(F::kMono600_18, 95, ty, "A", acc, Align::Center);
         Text nt;
         if (samplerOf(pj, li)) nt.add(lib.count ? lib.items[clampi(sampleOf(pj, li), 0, lib.count - 1)].name : "?");
-        else noteName(nt, ln.root);
+        else if (pj.sounds[li].preset >= 0 && *presetName(pj.sounds[li].preset)) nt.add(presetName(pj.sounds[li].preset));   // the sound's name, as a sampler lane's
+        else noteName(nt, ln.root);   // a sound made by hand: its root (ROOT turns it)
         cv.text(F::kMono400_16, 106, ty, nt.c_str(), sel ? kWhite : kRoVal, Align::Left, 0, 120, sel ? 255 : kOpacity70);
         // the steps
         const int n = ln.len;

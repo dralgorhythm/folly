@@ -206,6 +206,7 @@ using ScreenStateList = std::vector<std::pair<std::string, ScreenSetup>>;
 inline const ScreenStateList& screenStates() {
     static const ScreenStateList states = {
         {"play", [](Rig&) {}},
+        {"play_demo", [](Rig& r) { makeDemo(*r.pj); }},   // HOME on the demo: every lane names its sound (a preset's name; a sampler's sample)
         {"play_sel", [](Rig& r) {
              r.ui->layerDown(3); r.ui->layerUp(3);
              r.st(3, 2).flags = kStepOn; r.lock(3, 1, lockKey(PG_FLT1, 1), 90); r.chord(3, 4, 2); r.sound(1).mute = 1;
