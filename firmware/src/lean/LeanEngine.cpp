@@ -101,7 +101,7 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
     static uint32_t looseRng = 0x2545F491u, looseOrder = 0;   // no arena: one shared order and seed (the host always gives one)
     uint32_t& rng = p.st ? p.st->rng : looseRng;
     uint32_t& order = p.st ? p.st->order : looseOrder;
-    lean::c3::start(voice, p.P, p.gen, p.st && p.st->tables ? (uint32_t)p.st->tables->bankGen : 0u, ev.note, (float)ev.vel / 127.0f, p.sr, ++order, rng);
+    lean::c3::start(voice, p.P, p.gen, p.st && p.st->tables ? (uint32_t)p.st->tables->bankGen : 0u, ev.note, (float)ev.vel / 127.0f, p.sr, ++order, rng, ev.detune);
 }
 
 void release(void* voice) { lean::c3::release(voice); }
