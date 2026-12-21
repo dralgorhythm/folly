@@ -121,6 +121,11 @@ int main() {
     lands("D05", Values, true, u);   // Short Memory: CYCLE 1
     lands("M05", Values, true, u);   // Lock It In: QUANTIZE on both worlds
     lands("M07", Values, false, u);  // Lift: the resting Energy, ramped over 4 bars
+    lands("M14", Lane, true, u);     // Stutter: the busiest lane at double rate, LIFE 1 (T58, #443)
+    lands("M15", Lane, false, u);    // Chipmunk: the highest lane an octave up (the same hits, higher notes)
+    lands("M16", Lane, false, u);    // Pump: DUCK under the kick (gain only)
+    lands("M17", Lane, true, u);     // Music Box: only the highest lane, Energy down, LIFE 2
+    lands("D13", Lane, true, u);     // Wrong Foot: the selected lane 7 steps long
 
     // Fireflies Wake: COUPLING +60 over 8 bars reaches its full offset exactly 8 bars after its landing (and not a step before)
     {

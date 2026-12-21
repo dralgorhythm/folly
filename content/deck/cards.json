@@ -1,6 +1,6 @@
 {
   "about": "The factory deck (design section 6, L15, L16; issue C02). Text and effects; each Starter's brief is the Ground it makes and the kit it deals (C03, tools/starters.py). Ids are stable and append-only. Checked by tools/deck.py.",
-  "suits": {"starter": 12, "dare": 12, "move": 13},
+  "suits": {"starter": 12, "dare": 13, "move": 17},
   "cards": [
     {"id": 1, "key": "S01", "suit": "starter", "name": "Porch Light",
      "line": "Something blinks out in the yard.",
@@ -257,6 +257,29 @@
      "line": "Cut it up and spit it back.",
      "plain": "Chops the busiest lane in fours and crushes its BITS, 2 bars.",
      "effects": [{"do": "repeat", "target": "busiest", "hits": 4},
-                 {"do": "offset", "target": "busiest", "param": "COLOUR.BITS", "by": 500}]}
+                 {"do": "offset", "target": "busiest", "param": "COLOUR.BITS", "by": 500}]},
+    {"id": 38, "key": "M14", "suit": "move", "slot": "when", "life_bars": 1, "name": "Stutter",
+     "line": "S-s-s-say that again.",
+     "plain": "Doubles the rate of the busiest lane for one bar.",
+     "effects": [{"do": "rate", "target": "busiest", "times": 2}]},
+    {"id": 39, "key": "M15", "suit": "move", "slot": "what", "name": "Chipmunk",
+     "line": "Someone breathed the balloon.",
+     "plain": "Raises the highest lane's pitch an octave.",
+     "effects": [{"do": "pitch", "target": "highest", "semitones": 12}]},
+    {"id": 40, "key": "M16", "suit": "move", "slot": "what", "name": "Pump",
+     "line": "Let the floor breathe in.",
+     "plain": "Raises DUCK on all lanes, so the kick pumps the mix.",
+     "effects": [{"do": "offset", "target": "all", "param": "COLOUR.DUCK", "by": 700},
+                 {"do": "duck", "by": 127}]},
+    {"id": 41, "key": "M17", "suit": "move", "slot": "where", "life_bars": 2, "name": "Music Box",
+     "line": "Wind it up, watch it turn.",
+     "plain": "Mutes all but highest lane, lowers Energy, raises its REVERB.",
+     "effects": [{"do": "mute", "target": "all but highest"},
+                 {"do": "resting_energy", "by": -1},
+                 {"do": "offset", "target": "highest", "param": "COLOUR.REVERB", "by": 500}]},
+    {"id": 42, "key": "D13", "suit": "dare", "slot": "when", "name": "Wrong Foot",
+     "line": "Seven steps to a four-step dance.",
+     "plain": "Sets the selected lane's LENGTH to 7 steps.",
+     "effects": [{"do": "length", "target": "selected", "steps": 7}]}
   ]
 }

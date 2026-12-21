@@ -22,7 +22,7 @@ PREFIX = {"starter": "S", "dare": "D", "move": "M"}
 WORLDS = ("Aftershock", "Fireflies", "Ringing", "Sandpile", "Loom", "Constellation", "Tombola", "Traffic")   # design T9
 HOST_KNOBS = ("CYCLE", "MISCHIEF", "QUANTIZE")   # the host's world knobs (core/Capacity.h kWorldKnobs comment, L5)
 PENDING = {"COLOUR.DRIFT": "L22 appends DRIFT to COLOUR"}   # named by design, not in the firmware yet
-LANE_ROLES = ("selected", "busiest", "quietest", "lowest", "highest", "world A", "world B", "all")   # L16
+LANE_ROLES = ("selected", "busiest", "quietest", "lowest", "highest", "world A", "world B", "all", "all but highest")   # L16 (+ T58's Music Box)
 WORLD_TARGETS = ("world A", "world B", "all")
 WHERE_PARAMS = ("LEVEL", "PAN", "REVERB", "DELAY")   # MIX and FX; the rest of COLOUR is a What
 # kind -> (fields it needs, its slot, the verbs its plain line may use)
@@ -38,6 +38,9 @@ KINDS = {
     "swap_worlds":    (("target",), "when", ("swaps",)),
     "resting_energy": (("by",), "when", ("raises", "lowers")),
     "repeat":         (("target", "hits"), None, ("chops",)),
+    "pitch":          (("target", "semitones"), "what", ("raises", "lowers")),
+    "length":         (("target", "steps"), "when", ("sets", "shortens", "lengthens")),
+    "duck":           (("by",), None, ("raises", "lowers", "pumps", "deepens")),
 }
 TABLE = os.path.join(REPO, "firmware", "src", "app", "DeckTable.inc")
 
@@ -171,6 +174,12 @@ def check(deck, params, knobs):
             if t is not None:
                 if not says(c["plain"], t):
                     errs.append("%s: plain line does not name the target %r" % (tag, t))
+            if kind == "pitch" and (not isinstance(e.get("semitones"), int) or not -24 <= e["semitones"] <= 24):
+                errs.append("%s: pitch moves -24..24 semitones" % tag)
+            if kind == "length" and (not isinstance(e.get("steps"), int) or not 1 <= e["steps"] <= 64):
+                errs.append("%s: length is 1..64 steps" % tag)
+            if kind == "duck" and not says(c["plain"], "DUCK"):
+                errs.append("%s: plain line does not name DUCK" % tag)
             if kind == "repeat" and e.get("hits") not in (2, 3, 4):
                 errs.append("%s: repeat splits each step into 2, 3 or 4 hits" % tag)
             if kind == "rate" and e.get("times") not in (0.5, 2):
@@ -180,7 +189,7 @@ def check(deck, params, knobs):
             r = e.get("ramp_bars", 0)
             if not isinstance(r, int) or r < 0:
                 errs.append("%s: ramp_bars is a whole number of bars" % tag)
-            if kslot and slot != kslot:
+            if kslot and slot != kslot and e is effects[0]:   # a card is filed by its first effect; the rest ride along (Music Box)
                 errs.append("%s: %s belongs on the %s slot, card is %s" % (tag, kind, kslot, slot))
     for s, n in suits.items():
         if len(seen.get(s, [])) != n:
@@ -201,9 +210,9 @@ def cstr(t):
 
 
 TARGETS = {"selected": "Selected", "busiest": "Busiest", "quietest": "Quietest", "lowest": "Lowest", "highest": "Highest",
-           "world A": "WorldA", "world B": "WorldB", "all": "All", None: "None"}
+           "world A": "WorldA", "world B": "WorldB", "all": "All", "all but highest": "AllButHighest", None: "None"}
 DO = {"offset": "Offset", "mute": "Mute", "world_knob": "WorldKnob", "reseed": "Reseed", "cycle": "Cycle", "rate": "Rate",
-      "mask": "Mask", "swap_worlds": "Swap", "resting_energy": "Rest", "repeat": "Repeat"}
+      "mask": "Mask", "swap_worlds": "Swap", "resting_energy": "Rest", "repeat": "Repeat", "pitch": "Pitch", "length": "Length", "duck": "Duck"}
 
 
 def table(deck, knobs):
@@ -234,6 +243,10 @@ def table(deck, knobs):
                 by = 1 if e["times"] == 2 else -1
             elif kind == "repeat":
                 by = e["hits"]
+            elif kind == "pitch":
+                by = e["semitones"]
+            elif kind == "length":
+                by = e["steps"]
             elif kind == "mask":
                 arg = "0x%04x" % sum(1 << ((s - 1) % 16) for s in e["steps"])
             elif kind == "energy_response":
