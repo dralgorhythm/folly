@@ -10,7 +10,8 @@ namespace constellation {
 namespace {
 namespace A = gfx::art;
 constexpr Tick kFlashTicks = kTicksPerBeat / 2;   // how long a sounded star glows
-constexpr int kGlowSteps = 3;                    // the glow fades in this many steps (each a frame that redraws the star)
+constexpr int kGlowSteps = 3;
+constexpr int kTrail = 5;                        // a shooting star's dashes, its head last                    // the glow fades in this many steps (each a frame that redraws the star)
 constexpr uint32_t kStarC = 0xd8dce8, kCream = 0xf2ecd2, kRust = 0xd0603c, kEmber = 0xe88a50, kLineC = 0xf0e0b0, kRule = 0x8890c0, kInk = 0x1c2444;
 constexpr uint8_t kBright = 60, kMid = 85;   // magnitude bytes: V 1 and V 2.25
 
@@ -122,7 +123,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect area) {
         const int ch = clampi(s.meteorFrom, 0, cap::kWorldChannels - 1);
         const int y = A::snap(l.y0 + ch * l.h / cap::kWorldChannels), x = A::snap(clampi(lx - 120, l.x0, l.x0 + l.w - 90));
         const int fade = 255 - s.meteorAge * 2;
-        for (int k = 0; k < 5; ++k) c.fill(x + 18 * k, y + 9 * k, 12, 3, k == 4 ? kCream : kLineC, fade * (k + 1) / 5);
+        for (int k = 0; k < kTrail; ++k) c.fill(x + 18 * k, y + 9 * k, 12, 3, k == kTrail - 1 ? kCream : kLineC, fade * (k + 1) / kTrail);
     }
     if (in.cycle >= 0xC000) {   // the farmhouse windows (the backdrop's warm panes) go dark late in the cycle
         c.fill(117, 357, 27, 24, 0x2a2c44, 200);
