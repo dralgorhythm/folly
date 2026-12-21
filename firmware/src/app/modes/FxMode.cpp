@@ -112,7 +112,7 @@ bool FxMode::describe(const Bind& bd, int i, Cell& c) const {
         c.dis = true;
         c.why = Toast::TimeFollowsTempo;
         c.value.clear();
-        c.value.fixed(delayMs(pj.fx.delay[0], pj.fx.delay[1], pj.bpm), 0).add(" ms");
+        c.value.fixed(delayMs(pj.fx.delay[0], pj.fx.delay[1], bpmOf(pj, p_.pattern())), 0).add(" ms");
     }
     return true;
 }
