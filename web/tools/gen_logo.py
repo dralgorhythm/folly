@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The NEMESIS logo of the website: web/www/img/logo-*.png and icon.png. It is drawn here from scratch, for the title screen, where it moves over a moving background. Each size is rendered at
+"""The website's icon: web/www/img/icon.png (the title screen is the start-up picture now: web/tools/make_splash.py). It is drawn here from scratch. Each size is rendered at
 its own resolution, not scaled: polygons with no anti-aliasing, a palette of a few colours, and an alpha that is 0 or 255, so there is no edge to fringe. The page draws it 1:1 on a canvas it
 scales up by a whole number. The PNGs are committed, so nothing here runs in a normal build. Only this script needs Pillow and numpy:
     python3 -m venv /tmp/v && /tmp/v/bin/pip install pillow numpy && /tmp/v/bin/python web/tools/gen_logo.py"""
@@ -145,6 +145,4 @@ def save(a, name):
     Image.fromarray(a, "RGBA").save(f"{OUT}/{name}", optimize=True)
     print(name, a.shape[1], "x", a.shape[0], len(colours), "colours", os.path.getsize(f"{OUT}/{name}"), "bytes")
 
-for w in (260, 340, 440):
-    save(render("NEMESIS", w), f"logo-{w}.png")
 save(render("N", 44, pad=2), "icon.png")

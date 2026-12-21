@@ -1,118 +1,93 @@
 "use strict";
-// The start page's title screen: one canvas of a few hundred pixels across, scaled up by a whole number: stars, copper bars, the grid, a chrome logo that bounces (web/tools/gen_logo.py, drawn 1:1) and a
-// sine scroller in the site's bitmap font. It only runs while it can be seen, at most 30 times a second, and it holds one still frame for people who ask for less motion.
+// The start page's title screen is the board's start-up picture (design doc section 18; drawn by the firmware's own code, web/tools/make_splash.py):
+// the stone word by the pond, a moon at a phase picked at random, and the arch of the eight world emblems lighting one stone at a time, as the
+// board lights them while it starts. Once the arch is closed it rests, then the stones go dark and it starts again under another moon. The
+// picture is 320 x 180 art pixels on a canvas scaled up by a whole number; past its edges the night and the grass carry on. It only runs while it can be
+// seen, at most 30 times a second, and it holds the finished picture for people who ask for less motion.
 (() => {
   const cv = document.getElementById("demo");
   if (!cv) return;
   const g = cv.getContext("2d", { alpha: false });
   const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
-  const COPPER = ["#1a1058", "#6a1e9c", "#c23a24", "#ff8a30", "#fffaf0", "#ff8a30", "#c23a24", "#6a1e9c", "#1a1058"];
-  const STAR = ["#4f78b0", "#b6cce4", "#fffaf0", "#ff8a30", "#30c0e0"];
   const load = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
-  const rnd = (seed) => () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
-  let W = 480, H = 270, hor = 170, stars = [], floor = null, logo = null, logos = [], strip = null, stripW = 0;
+  const DARK = 0.8, REST = 7, DIM = 0.7;   // seconds: before the first stone, with the arch closed, to go dark
+  const pic = document.createElement("canvas"), p = pic.getContext("2d");
+  let PW = 320, PH = 180, W = 320, H = 180, ox = 0, oy = 0, info = null, atlas = null, phase = -1, lit = 0, at = [], t0 = 0;
 
   function size() {
-    const r = cv.parentElement.getBoundingClientRect(), zoom = Math.max(1, Math.round(r.width / 470));   // a whole number, so every pixel of the art is the same size
+    const r = cv.parentElement.getBoundingClientRect();
+    // a whole number, so every art pixel is the same size: as big as fits, trimming at most a tenth off each side
+    const zoom = Math.max(1, Math.floor(Math.min(r.width / (PW * 0.8), r.height / PH)));
     W = Math.ceil(r.width / zoom); H = Math.ceil(r.height / zoom);
     cv.width = W; cv.height = H;
     cv.style.width = W * zoom + "px"; cv.style.height = H * zoom + "px";
     g.imageSmoothingEnabled = false;
-    logo = logos.find((l) => l.width <= W - 12) || logos[logos.length - 1] || null;
-    hor = Math.round(H * 0.68);
-    const n = rnd(11);
-    stars = Array.from({ length: 80 }, (_, i) => ({ x: n() * W, y: n() * hor, v: 2 + (i % 3) * 5, c: STAR[Math.floor(n() * STAR.length)] }));
-    // the lines to the vanishing point never move, so they are plotted once. Pixel by pixel: a canvas line would be smoothed
-    floor = document.createElement("canvas");
-    floor.width = W; floor.height = H - hor;
-    const f = floor.getContext("2d");
-    f.fillStyle = "#30c0e0";
-    for (let k = -14; k <= 14; ++k) for (let y = 2; y < H - hor; y += 2) f.fillRect(Math.round(W / 2 + k * 12 * (y / 12)), y, 1, 1);
+    ox = Math.round((W - PW) / 2); oy = Math.round((H - PH) * 0.4);   // on a tall screen, a little above the middle: PRESS START sits below it
   }
 
-  // The scroller's text as one long strip, thresholded to hard pixels and coloured by rows: the copper again
-  function makeStrip(text) {
-    const m = document.createElement("canvas").getContext("2d");
-    const font = '18.667px "Jersey 10", monospace';
-    m.font = font;
-    const w = Math.ceil(m.measureText(text).width) + 16, h = 20;
-    const s = document.createElement("canvas");
-    s.width = w; s.height = h;
-    const c = s.getContext("2d", { willReadFrequently: true });
-    c.font = font; c.textBaseline = "top"; c.fillStyle = "#fff";
-    c.fillText(text, 0, 1);
-    const im = c.getImageData(0, 0, w, h), d = im.data;
-    const rows = [[255, 250, 240], [255, 250, 240], [182, 204, 228], [182, 204, 228], [48, 192, 224], [48, 192, 224], [255, 250, 240], [255, 138, 48], [255, 138, 48], [255, 138, 48], [194, 58, 36], [194, 58, 36], [194, 58, 36], [106, 30, 156], [106, 30, 156], [106, 30, 156], [106, 30, 156], [106, 30, 156], [106, 30, 156], [106, 30, 156]];
-    for (let y = 0; y < h; ++y) for (let x = 0; x < w; ++x) {
-      const i = (y * w + x) * 4;
-      const on = d[i + 3] > 110;
-      d[i] = rows[y][0]; d[i + 1] = rows[y][1]; d[i + 2] = rows[y][2]; d[i + 3] = on ? 255 : 0;
-    }
-    c.putImageData(im, 0, 0);
-    strip = s; stripW = w;
+  // when each stone lights: as on the board, the start-up's stages are not evenly spaced
+  function schedule() {
+    let s = DARK;
+    at = Array.from({ length: info.stones }, () => (s += 0.25 + Math.random() * 0.45));
+  }
+  async function begin() {
+    const others = info.phases.filter((_, i) => i !== phase);
+    const next = others[Math.floor(Math.random() * others.length)];
+    phase = info.phases.indexOf(next);
+    atlas = null; at = [];
+    p.fillStyle = "#000"; p.fillRect(0, 0, PW, PH);   // dark until the next moon is here
+    atlas = await load(next.src);
+    if (!atlas) return;
+    p.drawImage(atlas, 0, 0, PW, PH, 0, 0, PW, PH);
+    lit = 0;
+    schedule();
+  }
+  function light(k) {
+    for (const [ax, ay, w, h, x, y] of info.phases[phase].steps[k]) p.drawImage(atlas, ax, ay, w, h, x, y, w, h);
   }
 
   function frame(t) {
-    g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
-    for (const s of stars) {
-      g.fillStyle = s.c;
-      g.fillRect(Math.round(((s.x - t * s.v) % W + W) % W), Math.round(s.y), s.v > 8 ? 2 : 1, 1);
+    if (atlas) {
+      while (lit < at.length && t - t0 >= at[lit]) light(lit++);
+      if (lit === at.length && t - t0 >= at[lit - 1] + REST) { t0 = t; begin(); }
     }
-    // copper bars, on sines of their own
-    for (let b = 0; b < 3; ++b) {
-      const y = Math.round(hor * 0.46 + Math.sin(t * 1.1 + b * 2.1) * hor * 0.36);
-      COPPER.forEach((col, i) => { g.fillStyle = col; g.fillRect(0, y + i * 2, W, 2); });
-    }
-    // the horizon and the grid. Its rows close up towards the horizon and run towards you
-    g.fillStyle = "#6a1e9c"; g.fillRect(0, hor - 3, W, 1); g.fillRect(0, hor + 2, W, 1);
-    g.fillStyle = "#ff8a30"; g.fillRect(0, hor - 1, W, 1);
-    g.fillStyle = "#fffaf0"; g.fillRect(0, hor, W, 1);
-    g.fillStyle = "#c23a24"; g.fillRect(0, hor + 1, W, 1);
-    if (floor) g.drawImage(floor, 0, hor);
-    g.fillStyle = "#4f78b0";
-    const fl = H - hor;
-    for (let k = 0; k < 7; ++k) g.fillRect(0, hor + 3 + Math.round((((k + ((t * 0.7) % 1)) / 7) ** 2.4) * fl), W, 1);
-    // the logo: a bounce, and a ripple through its rows
-    if (logo) {
-      const lw = logo.width, lh = logo.height;
-      // it bounces in the space above PRESS START, and its spikes never leave the canvas
-      const room = Math.max(4, Math.round(H * 0.53) - lh - 8), amp = Math.min(room, 22), top = Math.round(4 + (room - amp) / 2);
-      const x0 = Math.round((W - lw) / 2), y0 = top + amp - Math.round(Math.abs(Math.sin(t * 1.9)) * amp);
-      for (let r = 0; r < lh; ++r) g.drawImage(logo, 0, r, lw, 1, x0 + Math.round(Math.sin(t * 2.6 + r * 0.09) * 3), y0 + r, lw, 1);
-    }
-    // the sine scroller
-    if (strip) {
-      const base = H - 34, off = Math.round(t * 42) % stripW;
-      for (let x = 0; x < W; x += 2) {
-        const sx = (x + off) % stripW;
-        g.drawImage(strip, sx, 0, 2, 20, x, Math.round(base + Math.sin(t * 2.2 + x * 0.018) * 8), 2, 20);
-      }
-    }
+    g.drawImage(pic, ox, oy);
+    // past the picture's edges: each row carries on to the sides; the night above, the grass below
+    if (ox > 0) { g.drawImage(pic, 0, 0, 1, PH, 0, oy, ox, PH); g.drawImage(pic, PW - 1, 0, 1, PH, ox + PW, oy, W - ox - PW, PH); }
+    if (oy > 0) { g.drawImage(pic, 0, 0, 1, 1, 0, 0, W, oy); g.drawImage(pic, 0, PH - 1, 1, 1, 0, oy + PH, W, H - oy - PH); }   // the night above, the grass below
+    // the stones going dark before the next moon
+    const left = at.length && lit === at.length ? t - t0 - at[lit - 1] - (REST - DIM) : -1;
+    if (left > 0) { g.globalAlpha = Math.min(1, left / DIM); g.fillStyle = "#000"; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
+    cv.dataset.lit = String(lit);
     cv.dataset.frames = String(+(cv.dataset.frames || 0) + 1);
   }
 
-  let seen = true, running = false, last = 0;
+  let seen = true, running = false, last = 0, clock = 0;
   function tick(ms) {
     if (!seen || document.hidden) { running = false; return; }
     requestAnimationFrame(tick);
     if (ms - last < 32) return;
+    clock += Math.min(ms - last, 100) / 1000;   // the clock stops while the picture is hidden, so no stone lights unseen
     last = ms;
-    frame(ms / 1000);
+    frame(clock);
   }
-  const go = () => { if (still) { frame(0.62); return; } if (!running && seen && !document.hidden) { running = true; requestAnimationFrame(tick); } };
+  const go = () => {
+    if (still) { while (atlas && lit < info.stones) light(lit++); frame(0); return; }
+    if (!running && seen && !document.hidden) { running = true; requestAnimationFrame((ms) => { last = ms; tick(ms); }); }
+  };
   new IntersectionObserver((e) => { seen = e[e.length - 1].isIntersecting; go(); }).observe(cv);
   document.addEventListener("visibilitychange", go);
   let resizing = 0;
-  addEventListener("resize", () => { clearTimeout(resizing); resizing = setTimeout(() => { size(); if (still) frame(0.62); }, 120); });
+  addEventListener("resize", () => { clearTimeout(resizing); resizing = setTimeout(() => { size(); if (still) frame(0); }, 120); });
 
-  size();
-  const words = document.querySelector(".scroll-text").textContent.trim().replace(/\s+/g, " ");
-  Promise.all([load("img/logo-440.png"), load("img/logo-340.png"), load("img/logo-260.png"), document.fonts.load('18.667px "Jersey 10"').catch(() => null)]).then(([a, b, c]) => {
-    logos = [a, b, c].filter(Boolean);
-    logo = logos.find((l) => l.width <= W - 12) || logos[logos.length - 1] || null;
-    makeStrip(words.toUpperCase() + "        ");
+  fetch("img/folly/splash.json").then((r) => r.json()).then(async (j) => {
+    info = j; PW = j.w; PH = j.h;
+    pic.width = PW; pic.height = PH;
+    size();
+    await begin();
     go();
-  });
+  }).catch(() => null);
+  size();
   // Enter, as on a title screen, while nothing else has the keyboard
   addEventListener("keydown", (e) => { if (e.key === "Enter" && seen && document.activeElement === document.body) document.getElementById("stages").scrollIntoView(); });
 })();
