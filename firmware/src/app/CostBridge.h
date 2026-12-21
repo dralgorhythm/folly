@@ -6,7 +6,7 @@
 #include "app/Toasts.h"
 #include "cost/Degrade.h"
 
-// The cost model (firmware/src/cost) read from a part's pages, as the mockup's descOf/partDesc/costBadge/enforceHeavy/lockedValue do.
+// The cost model (firmware/src/cost) read from a project's sounds: each synth lane's engine row (compile + cost), a sampler's voices, COLOUR.
 // The UI uses it for the MIXER's cost meter and the knob badges; the instrument builds its degrade ladder from the same descriptions, so
 // the ladder the MIXER shows is the one the governor walks.
 namespace app {
@@ -14,13 +14,6 @@ namespace app {
 // What the firmware runs (FW_COST in the mockup): cores and drives at x2, silent slots skipped.
 constexpr cost::Settings kFwCost = {2, 2, true};
 
-// The MODEL knob in order, as cost filters.
-cost::Filter modelFilter(int menu);
-int menuOf(cost::Filter f);            // a light fallback that is not on the menu (Ladder12) shows as LADDER
-
-// A part's voice as the cost model sees it; `locks` (n of them, may be none) supply a step's p-locked values.
-cost::VoiceDesc descOf(const Project& pj, int part, const Lock* locks = nullptr, int nLocks = 0);
-cost::VoiceDesc descOfPages(const int16_t (*pages)[kParamsPerPage], const Lock* locks = nullptr, int nLocks = 0);   // the same from a sound's values (the CATHODE row's compile)
 cost::PartDesc partDesc(const Project& pj, int part, uint8_t priorityOverride = 0xFF);
 cost::PartDesc fxDesc(const Project& pj);   // the shared effects, the ladder's last part (index kSounds)
 float fxCostOf(const Project& pj);
@@ -43,16 +36,6 @@ float effTotal(const Project& pj, const Ladder& l, int level);
 void describeStep(Text& out, const cost::Step& s);   // "A: unison off (-0.23)"
 extern const char* const kActionNames[];
 
-// The knob badge: what this setting adds to the voice while it is on ("+.27"), empty otherwise.
-void costBadge(Str<16>& out, const Project& pj, int part, int page, int param);
-bool menuHeavy(int menu);
-
-// The one-heavy-filter rule on the knobs: the filter just chosen wins, the other falls back to its light twin. Returns true (and the toast
-// says how) if the other filter was changed.
-bool enforceHeavy(Project& pj, int part, int page, int param, ToastMsg& toast);
-// The same rule for a p-lock: a locked value that would make a second heavy filter becomes its light fallback.
-// `locks`: the step's locks as they are (n of them).
-int lockedValue(const Project& pj, int part, uint8_t key, int value, const Lock* locks, int nLocks, ToastMsg& toast);
 
 }  // namespace app
 

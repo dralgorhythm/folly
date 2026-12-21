@@ -159,7 +159,7 @@ struct Block {
 // All-zero bytes are an idle voice: the pool zeroes a voice once when it binds it to a lane.
 struct Voice {
     uint32_t ph[kOscs];
-    float f2s[4];                      // FILTER 2's SVF state (LP24: two stages)
+    float f2s[kPoles];                 // FILTER 2's SVF state (LP24: two stages)
     lean::PdState pdS;                 // PD: the half-band's history (two steps a sample)
     uint32_t subPh, lfoPh, wobPh;      // the sub (an octave down), the LFO, PWM's and WAVETABLE's own slow LFO
     float subX, subY;                  // the sub's rotation (cos, sin), resynced to subPh on the control grid so no drift builds up
@@ -184,6 +184,7 @@ struct Voice {
     float last;
     uint32_t seed;
     int32_t ctl;
+    dsp::Level lv;                     // level() (W13 B)
     uint8_t stage, active, fresh, oneShot, arp;   // arp: CHIP's arpeggio step
 };
 static_assert(sizeof(Patch) <= (size_t)cap::kPatchBytes, "PRISM patch over the cap");
@@ -305,12 +306,15 @@ PRISM_COLD void start(void* voice, const void* patch, const NoteEvent& ev, const
     v.ctl = 0;
     v.active = 1;
     v.fresh = 1;
+    v.lv = dsp::Level{};
 }
 
 void release(void* voice) {
     Voice& v = *static_cast<Voice*>(voice);
     if (v.active && !v.oneShot && v.stage != kIdleStage) v.stage = kRelease;
 }
+
+PRISM_COLD float level(const void* voice) { const Voice& v = *static_cast<const Voice*>(voice); return v.active ? v.lv.value(v.vel) : 0.0f; }
 
 // m samples of the amplitude envelope into e (m <= kCtl).
 void envBlock(Voice& v, const Patch& P, float* e, int m) {
@@ -905,17 +909,36 @@ PRISM_COLD void setBlock(Voice& v, const Patch& P, const ModIn& mod, bool card, 
     v.fenv *= P.fdecBlk;
 }
 
-// The voice after its oscillator: sub, noise, drive, the filter.
+// The sub and the noise into buf ahead of bodyBlock, and a copy in pre: FILTER 2 in parallel, where both filters take the same input
+// (CATHODE drives each on its own). A pass of its own, so a voice without it pays nothing.
+__attribute__((noinline)) void mixBlock(Voice& v, const Patch& P, float* buf, float* pre, int m) {
+    const float sc = v.b.subC, ss = v.b.subS, sub = P.lowCut > 0.0f ? 0.0f : P.sub, noise = P.noise;   // LOW CUT took the sub already (subBlock)
+    float sy = v.subY, sx = v.subX;
+    uint32_t seed = v.seed;
+    for (int j = 0; j < m; ++j) {
+        float x = buf[j];
+        if (sub > 0.0f) {
+            const float nx = sx * sc - sy * ss;
+            sy = sy * sc + sx * ss; sx = nx;
+            x += sub * sy;
+        }
+        if (noise > 0.0f) x += noise * dsp::white(seed);
+        buf[j] = pre[j] = x;
+    }
+    v.subX = sx; v.subY = sy; v.seed = seed;
+}
+
+// The voice after its oscillator: sub, noise, drive, the filter. mixed: the sub and the noise are in buf already (mixBlock).
 // kType: kLadder, kAcid, or kLp for the whole SVF family (mode picks its output: one branch a sample, half the code of one copy per output).
 template <int kType>
-__attribute__((noinline)) void bodyBlock(Voice& v, const Patch& P, int mode, float* buf, int m, float* pre = nullptr) {
+__attribute__((noinline)) void bodyBlock(Voice& v, const Patch& P, int mode, float* buf, int m, bool mixed) {
     const Block& b = v.b;
     float s0 = v.s[0], s1 = v.s[1], s2 = v.s[2], s3 = v.s[3], dcx = v.dcx, dcy = v.dcy;
     uint32_t seed = v.seed;
     // the sub is a pure sine: a rotation stepped by a multiply
     float sy = v.subY, sx = v.subX;
     const float sc = b.subC, ss = b.subS;
-    const float sub = P.lowCut > 0.0f ? 0.0f : P.sub, noise = P.noise, drive = b.drive, driveNorm = b.driveNorm, dcR = b.dcR;   // locals: buf is a float*, so the
+    const float sub = mixed || P.lowCut > 0.0f ? 0.0f : P.sub, noise = mixed ? 0.0f : P.noise, drive = b.drive, driveNorm = b.driveNorm, dcR = b.dcR;   // locals: buf is a float*, so the
     const float G = b.G, G2 = b.G2, G3 = b.G3, k = b.k, a1 = b.a1, a2 = b.a2, a3 = b.a3, norm = b.norm;   // compiler would reload fields
     const bool driven = P.drive > 0.0f;
     for (int j = 0; j < m; ++j) {
@@ -926,7 +949,6 @@ __attribute__((noinline)) void bodyBlock(Voice& v, const Patch& P, int mode, flo
             x += sub * sy;
         }
         if (noise > 0.0f) x += noise * dsp::white(seed);
-        if (pre) pre[j] = x;   // FILTER 2 in parallel: the input both filters see (CATHODE drives each filter on its own)
         if (driven) x = lean::tanhFast(x * drive) * driveNorm;
         float y;
         if (kType == kLadder) {
@@ -1182,22 +1204,24 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                 float ref[kCtl];
                 if (P.ceil) for (int j = 0; j < m; ++j) ref[j] = fabsf(buf[j]);
                 float pre[kCtl];
-                float* pp = P.f2Type && P.f2Par ? pre : nullptr;
-                if (ftype == kLadder) bodyBlock<kLadder>(v, P, ftype, buf, m, pp);
-                else if (ftype == kAcid) bodyBlock<kAcid>(v, P, ftype, buf, m, pp);
-                else if (ftype == kClassic) bodyBlock<kClassic>(v, P, ftype, buf, m, pp);
-                else bodyBlock<kLp>(v, P, ftype, buf, m, pp);
-                if (P.f2Type) f2Block(v, P, buf, pp, m);
+                const bool par = P.f2Type && P.f2Par;
+                if (par) mixBlock(v, P, buf, pre, m);
+                if (ftype == kLadder) bodyBlock<kLadder>(v, P, ftype, buf, m, par);
+                else if (ftype == kAcid) bodyBlock<kAcid>(v, P, ftype, buf, m, par);
+                else if (ftype == kClassic) bodyBlock<kClassic>(v, P, ftype, buf, m, par);
+                else bodyBlock<kLp>(v, P, ftype, buf, m, par);
+                if (P.f2Type) f2Block(v, P, buf, par ? pre : nullptr, m);
                 if (P.ceil) ceilBlock(v, P, ref, buf, m);
             } else {
                 for (int j = 0; j < m; ++j) { buf[j] = 0.0f; e[j] = 0.0f; }
             }
             const float g = P.outG * v.vel * (1.0f + v.ampDev);
             if (P.clipG > 0.0f) clipBlock(v, P, e, buf, m);   // CLIP: after the envelope and velocity, as CATHODE's; e now unity
-            float off = v.off, y = v.last;
+            float off = v.off, y = v.last, pk = 0.0f;
             int32_t offN = v.offN;
             for (int j = 0; j < m; ++j) {
                 y = g * e[j] * buf[j] + off;
+                pk = fmaxf(pk, fabsf(y));
                 if (offN > 0) { off -= v.offStep; if (--offN == 0) off = 0.0f; }
                 buf[j] = y;
                 l[i + j] += y;
@@ -1205,10 +1229,11 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
             if (r) for (int j = 0; j < m; ++j) r[i + j] += buf[j];   // a stereo caller gets the same signal (PRISM is kMono)
             v.off = off; v.offN = offN; v.last = y;
             v.ctl -= m;
+            v.lv.add(pk, m);
             i += m;
         }
         v.active = v.stage != kIdleStage || v.offN > 0;
-        if (!v.active) v.last = 0.0f;
+        if (!v.active) { v.last = 0.0f; v.lv = dsp::Level{}; }
         else alive |= 1u << vi;
     }
     return alive;
@@ -1285,7 +1310,7 @@ constexpr ParamDef kParamDefs[kParams] = {
     {"F2 ROUTE", 0, 1, 0, Display::List, 0, kRouteNames},
     {"F2 BAL", 0, 1000, 0, Display::Permille, 0, nullptr},   // PARALLEL: filter 1 turned down by this
     {"F2 ENV", -1000, 1000, 0, Display::Bipolar, 0, nullptr},   // the filter envelope on filter 2 alone (1000: 7 octaves), on top of filter 1's
-    {"F2 KEYT", 0, 1000, 0, Display::Permille, 0, nullptr},   // filter 2's own key track, on top of filter 1's// the sub past SUB OCT: CATHODE's sub sits under the note, whatever the oscillator's interval
+    {"F2 KEYT", 0, 1000, 0, Display::Permille, 0, nullptr},   // filter 2's own key track, on top of filter 1's
 };
 constexpr PageDef kPages[] = {
     {"OSC",    Group::Excite, {MODEL, SHAPE, TIMBRE, MORPH, SUB, NOISE, TUNE, VEL_TIMB}},
@@ -1306,7 +1331,7 @@ const EngineDesc kDesc = {
     sizeof(Patch), sizeof(Voice), 0,
     kChords | kMono,
     {{"TIMBRE", kSmooth | kPerHit | kPerBar}, {"MORPH", kSmooth | kPerHit | kPerBar}, {"CUTOFF", kSmooth | kPerHit | kPerBar}, {"DECAY", kPerHit | kPerBar}},
-    init, compile, start, release, render, cost, shed, tail,
+    init, compile, start, release, render, cost, shed, tail, level,
 };
 
 // The presets the kernel bounds pin (research/kernel-bounds.md, "PRISM engine (N-C1)"): one per model.

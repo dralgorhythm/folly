@@ -65,6 +65,7 @@ class Governor {
     void holdFor(int blocks) { if (blocks > settle_) settle_ = blocks; }
 
     int level() const { return level_; }
+    const GovernorConfig& config() const { return c_; }
     float smoothedLoad() const { return ema_; }
     float recentPeak() const { return peak_; }
     void reset() { level_ = 0; ema_ = peak_ = 0.0f; high_ = low_ = settle_ = panicHold_ = backoff_ = 0; sinceDescend_ = c_.exitBlocks; }

@@ -5,7 +5,7 @@ import argparse, re, subprocess, collections
 
 ap = argparse.ArgumentParser()
 ap.add_argument("elf"); ap.add_argument("--objdump", required=True)
-ap.add_argument("--root", default="_ZN15CathodeRenderer6renderEPfS0_i")
+ap.add_argument("--root", default="_ZN5audio10Instrument6renderEPfS1_i")
 a = ap.parse_args()
 dis = subprocess.run([a.objdump, "-d", "--no-show-raw-insn", a.elf], capture_output=True, text=True, check=True).stdout
 funcs, cur = {}, None

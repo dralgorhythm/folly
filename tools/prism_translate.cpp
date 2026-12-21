@@ -96,6 +96,8 @@ bool loadBanks(const int b[2]) {
     return true;
 }
 
+int gEarlier = 0;   // notes the lane played before this one (PT_CONTROL)
+
 // ---- one C3 lane: a voice, its patch, its arena; mono out (a stereo engine's two sides averaged)
 std::vector<float> render(const engines::EngineDesc& d, const int16_t* values, int note) {
     alignas(16) static unsigned char patch[cap::kPatchBytes], voice[cap::kVoiceBytes];
@@ -111,6 +113,10 @@ std::vector<float> render(const engines::EngineDesc& d, const int16_t* values, i
     d.compile(values, ctx, patch);
     core::NoteEvent ev{};
     ev.step = core::kNoStep; ev.note = (int8_t)note; ev.vel = kVel; ev.ratchet = 1; ev.gate = 0xFFFF;   // held until release()
+    if (gEarlier > 0) {   // a later note of a running lane: the lane's note count and generator moved on (the drift's seed and beat phase)
+        alignas(16) static unsigned char scratch[cap::kVoiceBytes];
+        for (int k = 0; k < gEarlier; ++k) { memset(scratch, 0, sizeof scratch); d.start(scratch, patch, ev, ctx); }
+    }
     d.start(voice, patch, ev, ctx);
     engines::ModIn mod{};
     std::vector<float> out(kLen, 0.0f);
@@ -378,6 +384,9 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
             // read that as each way and set half the spread
             const float cents = fabsf(dSemis) * 100.0f;
             timbre = cents <= 3.0f ? 0.05f : sqrtf(std::min(1.0f, (cents - 3.0f) / 45.0f));
+            // the twin sits either side of TUNE, CATHODE's pair either side of their mean (-8/+8 cents is TUNE 0, not the louder's -8):
+            // off centre, the note-40 period drifts against the 256-sample envelope window and the frames swing 3-7 dB (Pop Saw Chords C -> B)
+            pitch = 0.5f * (P.semis[d] + P.semis[o]);
         } else if ((model != pr::kSupersaw || stack) && ko != kBank) {   // OSC 2: its own shape, interval and level (beside any model but SUPERSAW's own spread)
             // CATHODE's saw rises, PRISM's falls (its other shapes match): with one saw in the pair, OSC 2 plays inverted
             const float o2sign = (kd == kSaw) != (ko == kSaw) ? -1.0f : 1.0f;
@@ -445,7 +454,9 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     v[pr::FTYPE] = (int16_t)(acid ? pr::kAcid : P.model == lean::M_CLASSIC ? pr::kClassic : soviet ? pr::kLp : ladder ? pr::kLadder : (P.model == lean::M_BP ? pr::kBp : (P.model == lean::M_HP ? pr::kHp : pr::kLp)));
     // HI CUT: CATHODE's tables carry nothing past about sr/4 (LeanDsp.h kMipGuard), where PRISM's oscillators run on; a band-pass or a
     // high-pass lets that top through, a low-pass mostly doesn't (and the cut costs 0.15 u), so only those get it
-    if (v[pr::FTYPE] == pr::kBp || v[pr::FTYPE] == pr::kHp || kx("PT_HC_ALL", 0) > 0) v[pr::HI_CUT] = (int16_t)clampTo(pr::HI_CUT, kx("PT_HC", 9500.0f));
+    // an open low-pass (4 kHz and up) lets the top through as well; CLASSIC's stage clips make their own top, and read closer without
+    const bool openLp = P.cutoff >= kx("PT_HC_OPEN", 4000.0f) && P.model != lean::M_CLASSIC;
+    if (v[pr::FTYPE] == pr::kBp || v[pr::FTYPE] == pr::kHp || openLp || kx("PT_HC_ALL", 0) > 0) v[pr::HI_CUT] = (int16_t)clampTo(pr::HI_CUT, kx("PT_HC", 9500.0f));
     if (P.model == lean::M_NOTCH) gaps |= kGapNotch;
     // PRISM tracks the oscillator's pitch (TUNE included), the lean voice the note's: take TUNE's share back off the cutoff
     const float cutOct = log2f(P.cutoff) - 0.8f * P.keyTrack * pitch / 12.0f;
@@ -482,6 +493,9 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
         v[pr::RATE] = (int16_t)clampTo(pr::RATE, std::round(P.gritRate * 0.01f));
         v[pr::GRIT_MIX] = (int16_t)clampTo(pr::GRIT_MIX, permille(P.gritMix));
         if (P.gritCompand > 0.0f || P.gritDrift > 0.0f || P.gritWow > 0.0f || P.gritLoopErr > 0.0f) gaps |= kGapGrit;
+        // a converter below the voice's rate folds everything over its half-rate down into the band: CATHODE's tables carry nothing past
+        // about sr/4, PRISM's oscillators run on, so the fold brings back a top CATHODE never had (Sampler Drift n64: +6..13 dB under 1 kHz)
+        if (P.gritRate < 44000.0f && P.gritMix > 0.0f) v[pr::HI_CUT] = (int16_t)clampTo(pr::HI_CUT, kx("PT_HC", 9500.0f));
     }
     // the amplitude envelope (both fall 60 dB over DECAY and RELEASE)
     v[pr::ATTACK] = (int16_t)clampTo(pr::ATTACK, P.atkMs);   // the lean attack is an RC curve toward 1.3, as ATK CURVE RC
@@ -811,6 +825,15 @@ int main(int argc, char** argv) {
         if (energy(ref[0]) + energy(ref[1]) < 1e-9) {   // silent at these notes (a preset that needs a sequencer lock)
             if (rep) fprintf(rep, "%s\t%d\t%s\t%s\tno\t-\t-\t-\t-\t-\t-\t-\t-\tsilent at notes 40 and 64: not graded, not written\t-\t-\n", it.src.c_str(), id, itemName, describe(P).c_str());
             continue;
+        }
+        if (const int k = (int)kx("PT_CONTROL", 0.0f)) {   // CATHODE against itself, the lane k notes on: what its own randomness costs in the grade
+            std::vector<float> again[2];
+            gEarlier = k;
+            for (int n = 0; n < 2; ++n) again[n] = render(engines::cathode::kDesc, cv, kNotes[n]);
+            gEarlier = 0;
+            const Score c0 = grade(ref[0], again[0]), c1 = grade(ref[1], again[1]);
+            fprintf(stderr, "control\t%s\t%d\t%.2f\t%.2f\t%c\t%c\t%.1f\t%c\t%c\t%.1f\t%.1f %.1f %.1f\t%.1f %.1f %.1f\n", it.src.c_str(), id, P.gritOn ? P.gritDrift : 0.0f, P.gritOn ? P.gritWow : 0.0f,
+                    c0.grade, c0.gradeTol, c0.envTol, c1.grade, c1.gradeTol, c1.envTol, c0.level, c0.specMean, c0.specP95, c1.level, c1.specMean, c1.specP95);
         }
         judge(ref, rule);
         Trial twin = rule;

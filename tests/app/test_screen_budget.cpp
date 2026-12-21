@@ -1,6 +1,7 @@
 // Screen budgets (design L19, audit-plan §1.1): how many tiles each view sends to the panel per frame WHILE PLAYING, against the
-// budgets in docs/LEDGER.md ("Screens"). Counted by the board's own presenter (board::Lcd on the host's fake bus, S06): tilesSent is
-// the bus cost of a frame, tilesRastered the CPU cost (tiles whose display-list signature moved). The sequencer runs for real (two bars at the project's tempo, frames at kFps); the frame right after a key press
+// budgets in docs/LEDGER.md ("Screens"). Counted by the board's own presenter (board::Lcd on the host's fake bus, S06): busTiles() is
+// the bus cost of a frame in whole tiles (pixels sent, W16), tilesRastered the CPU cost (tiles whose display-list signature moved), tilesSent
+// the tiles that changed (column "changed"). The sequencer runs for real (two bars at the project's tempo, frames at kFps); the frame right after a key press
 // is exempt (a mode change redraws the screen by design). The knob-turn rows turn an encoder every frame, which is not exempt.
 //
 //   ctest --test-dir tests/build -R screen_budget     the gate: a view over its budget fails; one under it says to lower it
@@ -44,7 +45,8 @@ const std::vector<View>& budgetViews() {
         // WORLD (U04): the demo set's Ground 1, from a lane that taps Fireflies (slot A) and one that taps Sandpile (B); the scene over its backdrop
         {"WORLD fireflies", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(3); r.ui->layerUp(3); r.key(Key::Osc1); }, nullptr},
         {"WORLD sandpile", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(4); r.ui->layerUp(4); r.key(Key::Osc1); }, nullptr},
-        // the five worlds after the demo's two (W03, W05-W08), each from the Starter that plays it (C03), the lane on its first channel selected
+        // the six worlds after the demo's two (W02-W03, W05-W08), each from the Starter that plays it (C03), the lane on its first channel selected
+        {"WORLD aftershock", [](Rig& r) { r.starter("S02", 1, 0); }, nullptr},
         {"WORLD ringing", [](Rig& r) { r.starter("S03", 2, 0); }, nullptr},
         {"WORLD loom", [](Rig& r) { r.starter("S05", 2, 0); }, nullptr},
         {"WORLD constellation", [](Rig& r) { r.starter("S06", 3, 0); }, nullptr},
@@ -54,12 +56,21 @@ const std::vector<View>& budgetViews() {
     return v;
 }
 
-struct Result { int maxTiles = 0, maxRastered = 0; double meanTiles = 0; };
+struct Result { int maxTiles = 0, maxRastered = 0, maxWindows = 0; double meanTiles = 0; };
 
 size_t gMostUsed = 0;   // the largest display list of any frame measured (SIZE_MAX: one overflowed even the test's arena)
 
-// one frame through the board's presenter; returns {tiles sent, tiles rastered}
-std::pair<int, int> frame(Rig& r, board::Lcd& lcd) {
+// A frame's bus cost in tiles: since W16 a changed tile goes as the window around what changed, so the cost is the pixels sent plus each
+// window's set-up (9 commands and 8 data words, about as many bus stores as 24 pixels), over a whole tile's (640 + 24), rounded up: a whole
+// tile still counts 1, as before W16.
+constexpr int kWindowPx = 24;
+int busTiles(const board::Lcd& lcd) {
+    const int tile = board::Lcd::kTileW * board::Lcd::kStripRows + kWindowPx;
+    return (int)((lcd.pixelsSent + (uint32_t)kWindowPx * lcd.tilesSent + (uint32_t)tile - 1) / (uint32_t)tile);
+}
+
+// one frame through the board's presenter; returns {bus cost in tiles, tiles rastered}; windows: the changed tiles
+std::pair<int, int> frame(Rig& r, board::Lcd& lcd, int* windows = nullptr) {
     static uint8_t arena[192 * 1024];
     gfx::Canvas cv(arena, sizeof(arena));
     r.ui->settle();
@@ -67,7 +78,8 @@ std::pair<int, int> frame(Rig& r, board::Lcd& lcd) {
     gMostUsed = cv.overflowed() ? (size_t)-1 : cv.used() > gMostUsed ? cv.used() : gMostUsed;   // the board's frame arena must hold every frame
     lcd.present(cv);
     gLcdBus.writes.clear();
-    return {(int)lcd.tilesSent, (int)lcd.tilesRastered};
+    if (windows) *windows = (int)lcd.tilesSent;
+    return {busTiles(lcd), (int)lcd.tilesRastered};
 }
 
 Result measure(const View& v) {
@@ -89,8 +101,10 @@ Result measure(const View& v) {
         r.sv.now += 1000 / kFps;
         if (v.each) v.each(r, f);
         r.ui->tick();
-        const auto [tiles, rastered] = frame(r, lcd);
+        int windows = 0;
+        const auto [tiles, rastered] = frame(r, lcd, &windows);
         res.maxTiles = std::max(res.maxTiles, tiles);
+        res.maxWindows = std::max(res.maxWindows, windows);
         res.maxRastered = std::max(res.maxRastered, rastered);
         sum += tiles;
     }
@@ -120,12 +134,12 @@ int main(int argc, char** argv) {
     shippedPresets();
     const auto b = budgets();
     int fails = 0;
-    printf("%-20s %6s %6s %8s %6s\n", "view", "tiles", "mean", "rastered", "budget");
+    printf("%-20s %6s %6s %8s %7s %6s\n", "view", "tiles", "mean", "rastered", "changed", "budget");
     for (const View& v : budgetViews()) {
         const Result r = measure(v);
         const auto it = b.find(v.name);
         const int budget = it == b.end() ? -1 : it->second;
-        printf("%-20s %6d %6.1f %8d %6d\n", v.name, r.maxTiles, r.meanTiles, r.maxRastered, budget);
+        printf("%-20s %6d %6.1f %8d %7d %6d\n", v.name, r.maxTiles, r.meanTiles, r.maxRastered, r.maxWindows, budget);
         if (print) continue;
         if (budget < 0) { printf("FAIL %s: no budget row in docs/LEDGER.md (## Screens)\n", v.name); ++fails; }
         else if (r.maxTiles > budget) { printf("FAIL %s: %d tiles in a frame, budget %d\n", v.name, r.maxTiles, budget); ++fails; }
