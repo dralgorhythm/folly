@@ -924,7 +924,7 @@ void Card::finishPresetReplace() {
     bool whole = fi.fsize == sizeof(j) && f_open(&gFile, kJournalPath, FA_READ) == FR_OK;
     if (whole) {
         whole = f_read(&gFile, &j, sizeof(j), &got) == FR_OK && got == sizeof(j) && j.crc == crc32(&j, offsetof(PresetJournal, crc)) &&
-                (j.size == (uint32_t)kPresetV1Size || j.size == (uint32_t)kPresetSize);
+                j.size == (uint32_t)kPresetSize;
         f_close(&gFile);
     }
     if (!beginWrite()) return;

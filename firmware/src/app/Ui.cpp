@@ -1,4 +1,5 @@
 #include "app/Ui.h"
+#include "app/ProjectFile.h"
 
 #include "app/Harmony.h"
 #include "app/Roles.h"
@@ -978,6 +979,7 @@ void Ui::loadSlot() {
     loaded();
     if (card_.loadFellBack()) say(Toast::OlderSaveLoaded);   // (the latest save was damaged: the one before it)
     else if (missing) say(Toast::SamplesMissing, missing);
+    else if (cathodeSoundsReset()) say(Toast::CathodeSoundsReset, cathodeSoundsReset());   // (a project from before N-C5: its CATHODE lanes are PRISM inits)
     else say(Toast::Loaded, pj_.name);
 
 }
