@@ -8,6 +8,7 @@
 #include "app/FactoryPhrases.h"
 #include "app/Fmt.h"
 #include "app/Model.h"
+#include "app/MidiPhrase.h"
 #include "app/PhraseBank.h"
 #include "app/SampleLib.h"
 #include "app/Services.h"
@@ -558,7 +559,7 @@ static int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) 
         "fpdscr=0x%08lx fz=%lu dn=%lu\r\nisr_fpscr=0x%08lx fz=%lu dn=%lu\r\n"
         "audio_blocks=%lu load_last=%lu.%lu%% load_avg_since_boot=%lu.%lu%% load_max=%lu.%lu%% overruns=%lu i2s_overruns=%lu i2s_underruns=%lu degrade=%d\r\n"
         "lcd_present_us_last=%lu lcd_present_us_max=%lu lcd_tiles_last=%lu\r\n"
-        "sdram_free_kb=%lu\r\n"
+        "sdram_free_kb=%lu late_allocs=%lu late_bytes=%lu\r\n"
         "stack_at=0x%08lx stack_free_min=%lu\r\n"
         "codec_readback=0x%04x\r\n"
         "backdrops=%d skipped=%d kb=%lu load_ms=%lu\r\n"
@@ -575,7 +576,7 @@ static int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) 
         (unsigned long)audioEngine.stats.overruns, (unsigned long)audioEngine.i2sOverruns, (unsigned long)audioEngine.i2sUnderruns,
         instrument.degradeLevel(),
         (unsigned long)lcd.lastPresentUs, (unsigned long)presentMaxUs, (unsigned long)lcd.tilesSent,
-        (unsigned long)(memory::sdramHeapBytesFree() / 1024u),
+        (unsigned long)(memory::sdramHeapBytesFree() / 1024u), (unsigned long)memory::sdramHeapLate().count, (unsigned long)memory::sdramHeapLate().bytes,
         (unsigned long)(uintptr_t)_estack, (unsigned long)stackFreeBytes(),
         (unsigned)dac.initReadbackMismatch,
         gBackdrops ? gBackdrops->count : 0, gBackdrops ? gBackdrops->skipped : 0, (unsigned long)(gBackdrops ? gBackdrops->bytes() / 1024u : 0), (unsigned long)gBackdropMs,
@@ -623,6 +624,7 @@ struct SessionState {
     uint32_t firstWorst = 0, firstMax = 0, firstOverruns = 0;
     uint32_t stopDownAt = 0, stoppedAt = 0;   // by hand: when STOP went down, and when the playing last stopped (0: neither)
     int voicesMax = 0;   // the most voices sounding at once over the run, all lanes (main-loop samples)
+    char report[4096];
     char tourText[768];
 };
 static SessionState* gS = nullptr;
@@ -678,7 +680,6 @@ static void sessionCard() {
 }
 
 static void sessionService(uint32_t now, uint32_t presentMaxUs) {
-    if (!gS) gS = new SessionState;
     uint32_t &startAt = gS->startAt, &lastSay = gS->lastSay, &lastBrowse = gS->lastBrowse, &lastTurn = gS->lastTurn, &lastTour = gS->lastTour;
     int &phase = gS->phase, &browse = gS->browse, &tour = gS->tour, &tourLen = gS->tourLen;
     audio::Instrument::SectionCycles& sec0 = gS->sec0;
@@ -784,8 +785,8 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
     const audio::Instrument::SectionCycles sec = instrument.sectionCycles();   // before STOP: the playing part only
     if ((gRun->load & board::LoadFill) && transport.fill) ui->keyUp(app::Key::Fill);
     sessionKey(app::Key::Stop);
-    constexpr int kText = 4096;
-    char* t = new char[kText];   // SDRAM; the board restarts right after
+    constexpr int kText = (int)sizeof(SessionState::report);
+    char* t = gS->report;
     int n = snprintf(t, kText, "\r\n=== %s run %d/%d \"%s\" mhz=%u nvic_alone=%u scene=%s governor=%u load=%u secs=%u pass_us=%u fx=%u\r\n",
                      board::sessionId(), gRunIndex + 1, gRunCount, gRun->name, (unsigned)gRun->mhz, (unsigned)gRun->nvicAlone,
                      gRun->scene == board::SessionScene::Stress ? "stress" : gRun->scene == board::SessionScene::Demo ? "demoset" : gRun->scene == board::SessionScene::DemoV0 ? "demov0" : gRun->scene == board::SessionScene::DemoFull ? "demofull" : gRun->scene == board::SessionScene::StressVoices ? "voices" : "demo", (unsigned)gRun->governor, (unsigned)gRun->load, (unsigned)gRun->secs,
@@ -947,6 +948,12 @@ int main() {
     scratchProject = new app::Project;
     exporter = new audio::SongExport(*project, transport, instrument, *samples, *scratchProject, exportFiles);
     app::midiExportInit();
+    app::projectFileInit();
+    app::midiPhrasesInit();
+    app::slicerInit();
+#if DBOY_DEBUG_HOOK
+    board::soakInit();
+#endif
     const bool cardOk = board::card.mount();
     // the start-up picture's scenery is on the card: from here the plain mark becomes the whole picture (gfx/Splash.h)
     static gfx::Backdrop splashScenery;
@@ -1006,7 +1013,7 @@ int main() {
         gKeep.checkMs = HAL_GetTick() - checkFrom;
         splashStep();
     }
-    if (gRun) sessionCard();
+    if (gRun) { gS = new SessionState; sessionCard(); }
     gCardOk = cardOk;
     gPhrases.init(new app::Phrase[cap::kPhraseBank], cap::kPhraseBank);
     fillPhrases(*project);
@@ -1079,6 +1086,7 @@ int main() {
     }
     bool wasSoaking = false;
 #endif
+    memory::sdramHeapSeal();   // from here on nothing takes memory
     gReadyMs = HAL_GetTick();   // boot to the main loop (storage row, audit fix 4)
     while (true) {
         const uint32_t now = HAL_GetTick();

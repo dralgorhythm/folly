@@ -160,8 +160,8 @@ struct Cur {
     }
 };
 
-// What a fresh Ground is, for "is this Ground worth a section" and "is this step worth a record". Made on the first save (the SDRAM heap on
-// the board, as the old format's sample table): exactly makeGround's bytes, so the reader, which starts every Ground from makeGround, agrees.
+// What a fresh Ground is, for "is this Ground worth a section" and "is this step worth a record". Made by projectFileInit (the SDRAM heap on
+// the board): exactly makeGround's bytes, so the reader, which starts every Ground from makeGround, agrees.
 Ground* gBlank = nullptr;
 const Ground& blank() {
     if (!gBlank) {
@@ -929,5 +929,7 @@ void headerInfo(const FileHeader& h, SlotInfo& out) {
 }
 
 }  // namespace v10
+
+void projectFileInit() { blank(); }
 
 }  // namespace app

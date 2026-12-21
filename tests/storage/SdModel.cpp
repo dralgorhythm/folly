@@ -1,5 +1,7 @@
 #include "SdModel.h"
 
+#include "../app/HeapSeal.h"   // (the model's own vectors are not the firmware's allocations)
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -241,14 +243,14 @@ void format(uint32_t spc) {
 using namespace sd;
 
 extern "C" {
-uint32_t HAL_GetTick(void) { step(); return tick; }
+uint32_t HAL_GetTick(void) { const HeapOpen own; step(); return tick; }
 HAL_StatusTypeDef HAL_SD_Init(SD_HandleTypeDef*) { return powerOff ? HAL_ERROR : HAL_OK; }
 HAL_StatusTypeDef HAL_SD_ConfigWideBusOperation(SD_HandleTypeDef*, uint32_t) { return HAL_OK; }
 HAL_StatusTypeDef HAL_SD_ReadBlocks(SD_HandleTypeDef*, uint8_t*, uint32_t, uint32_t, uint32_t) { return HAL_ERROR; }
 HAL_StatusTypeDef HAL_SD_WriteBlocks(SD_HandleTypeDef*, const uint8_t*, uint32_t, uint32_t, uint32_t) { return HAL_ERROR; }
 HAL_StatusTypeDef HAL_SD_Erase(SD_HandleTypeDef*, uint32_t, uint32_t) { return HAL_ERROR; }
-HAL_StatusTypeDef HAL_SD_ReadBlocks_DMA(SD_HandleTypeDef*, uint8_t* d, uint32_t add, uint32_t n) { return start(d, add, n, false); }
-HAL_StatusTypeDef HAL_SD_WriteBlocks_DMA(SD_HandleTypeDef*, const uint8_t* d, uint32_t add, uint32_t n) { return start((uint8_t*)d, add, n, true); }
+HAL_StatusTypeDef HAL_SD_ReadBlocks_DMA(SD_HandleTypeDef*, uint8_t* d, uint32_t add, uint32_t n) { const HeapOpen own; return start(d, add, n, false); }
+HAL_StatusTypeDef HAL_SD_WriteBlocks_DMA(SD_HandleTypeDef*, const uint8_t* d, uint32_t add, uint32_t n) { const HeapOpen own; return start((uint8_t*)d, add, n, true); }
 void BSP_SD_Abort(void) { xfer.active = false; }   // (the real one is register work; the model has only the transfer to stop)
 HAL_SD_CardStateTypeDef HAL_SD_GetCardState(SD_HandleTypeDef*) {
     if (powerOff) { errorCode |= 8; return HAL_SD_CARD_PROGRAMMING; }
@@ -265,16 +267,19 @@ SD_HandleTypeDef hsd2;
 GpioStub gDetectPort;
 
 void SCB_CleanDCache_by_Addr(volatile void* p, int32_t n) {
+    const HeapOpen own;
     if (faults.noClean) return;
     forLines((uintptr_t)p, (size_t)n, [](uintptr_t l) { if (checkLine(l)) evict(l); });
     if ((uintptr_t)p & (kLine - 1)) stats.misaligned++;
 }
 void SCB_InvalidateDCache_by_Addr(volatile void* p, int32_t n) {
+    const HeapOpen own;
     if ((uintptr_t)p & (kLine - 1)) stats.misaligned++;
     if (faults.noInvalidateAfter) return;
     forLines((uintptr_t)p, (size_t)n, [](uintptr_t l) { memcpy((void*)l, lineAt(l).ram, kLine); });
 }
 void SCB_CleanInvalidateDCache_by_Addr(volatile void* p, int32_t n) {
+    const HeapOpen own;
     if ((uintptr_t)p & (kLine - 1)) stats.misaligned++;
     if (faults.noInvalidateBefore) return;
     forLines((uintptr_t)p, (size_t)n, [](uintptr_t l) { evict(l); });
