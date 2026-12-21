@@ -19,7 +19,6 @@ static void ok(bool c, const std::string& m) {
 struct FakeRec : Recorder, CardStore {
     bool slotInfo(int, SlotInfo&) override { return false; }
     bool saveSlot(int, const Project&) override { return false; }
-    bool undoSave(int) override { return false; }
     const Project* peekSlot(int, int&) override { return nullptr; }
     void takePeek(Project&) override {}
     bool deleteSlot(int) override { return false; }
