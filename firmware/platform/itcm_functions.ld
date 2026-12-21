@@ -46,6 +46,7 @@
 *(.text._ZNK5audio7Sampler6activeEv)
 *(.text._ZN5audio7Sampler11renderVoiceERNS0_5VoiceEPfS3_i)
 *(.text._ZN5audio7Sampler8renderAsILi0EEEvRNS0_5VoiceEPfS4_i)
+*(.text._ZN5audio7Sampler8renderAsILi1EEEvRNS0_5VoiceEPfS4_i)
 *(.text._ZNK5audio9WaveStore13residentCountEv)
 *(.text._ZNK7nemesis3dsp11Oversampler8decimateEv)
 *(.text._ZZN4lean4Part10renderWithERNS0_5VoiceERKNS0_8VoiceEnvEPfS6_iENKUlRNS1_5ChainES6_E_clES8_S6_)
