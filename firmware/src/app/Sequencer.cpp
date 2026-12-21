@@ -717,11 +717,13 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
 // bar line finds it again. Lane step i plays phrase step ROTATE + i (HALF: every other lane step, each twice as long; DOUBLE: two in a lane
 // step, the second on its half), up to the phrase's length and round. Energy thins it as it thins a world: a hit sounds when its metric rank
 // (its place in the bar; DOUBLE's in-between hits the finest) is at or under the Energy now. A chord phrase's hits are the lane's chord.
+void Sequencer::latchPhrase(int li) {
+    phraseId_[li] = head(li).phrase;
+    phraseSlot_[li] = (int8_t)findPhrase(pj_, phraseId_[li]);
+}
+
 const Phrase* Sequencer::phraseFor(int li, uint32_t place) {
-    if (place % cap::kStepsPerBar == 0) {
-        phraseId_[li] = head(li).phrase;
-        phraseSlot_[li] = (int8_t)findPhrase(pj_, phraseId_[li]);
-    }
+    if (place % cap::kStepsPerBar == 0) latchPhrase(li);
     const int k = phraseSlot_[li];
     if (k < 0 || pj_.phrases[k].id != phraseId_[li] || !phraseId_[li] || !pj_.phrases[k].len) return nullptr;
     return &pj_.phrases[k];
@@ -777,6 +779,7 @@ void Sequencer::landDue(core::Tick t, uint32_t place, bool all) {
         else if (l.kind == core::LandKind::CardLand || l.kind == core::LandKind::CardLift) cardLand(t, l);
         else if (l.kind == core::LandKind::Chord) harm_.tap(t, l);
         else if (l.kind == core::LandKind::KitSwap) kitLand(t, l);
+        else if (l.kind == core::LandKind::PhraseNow) { if (l.a < kLanes) { latchPhrase(l.a); probe(ProbeKind::Landing, t, (int)l.kind, l.a, 0); } }
         else if (applyLanding(pj_, tp_, l)) probe(ProbeKind::Landing, t, (int)l.kind, l.a, l.v & 0xff);
     });
 }

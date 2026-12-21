@@ -200,9 +200,10 @@ if(DBOY_FLOAT_DSP)
     set_source_files_properties(${FLOAT_CONST_SRCS} PROPERTIES COMPILE_OPTIONS "-fsingle-precision-constant")
 endif()
 # main.cpp is cold too (start-up, the main loop, BoardServices; the I2S callbacks only call AudioEngine::onBlock), but the line above
-# replaces its options, so -Os goes back on here. ~5 KB.
+# replaces its options, so -Os goes back on here. ~5 KB. SongExport.cpp too: it drives an export in main-loop slices (the instrument it
+# runs keeps -O2).
 if(DBOY_COLD_OS)
-    set_property(SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp APPEND PROPERTY COMPILE_OPTIONS -Os)
+    set_property(SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/audio/SongExport.cpp APPEND PROPERTY COMPILE_OPTIONS -Os)
 endif()
 
 target_compile_options(dboy_cathode.elf PRIVATE ${CPU_FLAGS}
