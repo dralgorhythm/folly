@@ -203,7 +203,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     struct MidiHeld {
         bool used = false;
         uint8_t ch = 0, note = 0, part = 0;
-        bool cathode = false;
+        bool engine = false;
         int32_t handle = -1;      // a sampler hit's handle, or an engine-lane note's slot
         uint16_t gen = 0;
         bool sustained = false;   // its key is up, and the pedal holds it
@@ -242,7 +242,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void endLaneNote(int part, int note, int gen = -1);
     void endPreview();
     void renderLanes(int from, int to);
-    void trimNotes(int part, int most);
+    bool trimNotes(int part, int most);
     void countStart(uint32_t onCycles, uint32_t patchCycles, bool built);   // a note start's cycles into sec_ (board sessions)
     bool push(const Req& r);
 

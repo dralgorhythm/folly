@@ -3,6 +3,8 @@
 #include "audio/WaveBanks.h"
 #include "audio/HostRows.h"
 #include "engines/ColourParams.h"
+#include "engines/Fm.h"
+#include "engines/Prism.h"
 
 #include <string.h>
 
@@ -230,6 +232,13 @@ void Instrument::ctlPressure(int p, float v) {
 }
 
 
+// How long a lane's let-go note takes to fade. A struck body's falls on its own and the governor's tail rung ends it: 0
+static int releaseMs(core::UnitId kind, const int16_t* v) {
+    if (kind == core::unit::Prism) return v[engines::prism::RELEASE];
+    if (kind == core::unit::Fm) return v[engines::fm::RELEASE];
+    return 0;
+}
+
 void Instrument::syncParts() {
     // the degrade ladder is rebuilt when what it is made of changes; the governor keeps its level (held to the new ladder), so a
     // knob turned under load does not hand the CPU back all at once
@@ -314,7 +323,9 @@ void Instrument::syncParts() {
                 if (((moved >> i) & 1) || (banksMoved && kind == core::unit::Prism)) ++laneGen_[i];
                 lanes_->bind(i, row, res_.eff(i).params, res_.eff(i).colour, voices < 1 ? 1 : voices, laneGen_[i]);   // (moved covers COLOUR)
             } else lanes_->bind(i, kind, nullptr, nullptr, 1, laneGen_[i]);   // an id this build lacks: silent
-            if (redo) trimNotes(i, cap_[i]);   // fewer voices (the knob, the governor's voice rung): held notes go now, not at the next start
+            // fewer voices (the knob, the governor's voice rung): held notes go now, not at the next start. A note let go keeps costing until
+            // its release has faded, so the governor judges its new level after that
+            if (redo && trimNotes(i, cap_[i])) governor_.holdFor((int)((float)releaseMs(kind, res_.eff(i).params) * 0.001f * sr_ / 32.0f) + 1);
             lanes_->shed(i, shedEngine_[i], shedColour_[i]);   // the governor's detail rungs (CostBridge laneDetails: COLOUR's, then the row's own)
         }
         partGain_[i] = snd::level01(*pj_, i);   // the sound's level (COLOUR LEVEL)
@@ -439,7 +450,7 @@ void Instrument::midiNoteOff(int ch, int note) {
 void Instrument::releaseHeld(MidiHeld& m) {
     m.used = false;
     m.sustained = false;
-    if (!m.cathode) { sampler_[m.part].release(m.handle, 0); return; }
+    if (!m.engine) { sampler_[m.part].release(m.handle, 0); return; }
     Ev e{};
     e.on = 0;
     e.part = m.part;
@@ -839,9 +850,9 @@ void Instrument::prebuild() {
     }
 }
 
-// No more than `most` of a lane's notes held (its voices, or what the governor left it): the oldest go first, their releases still sound
-void Instrument::trimNotes(int p, int most) {
-    for (;;) {
+// No more than `most` of a lane's notes held (its voices, or what the governor left it): the oldest go first, their releases still sound. true: some went
+bool Instrument::trimNotes(int p, int most) {
+    for (bool ended = false;; ended = true) {
         int sounding = 0, oldest = -1;
         for (int k = 0; k < kNotes; ++k) {
             const Note& o = notes_[p][k];
@@ -849,7 +860,7 @@ void Instrument::trimNotes(int p, int most) {
             ++sounding;
             if (oldest < 0 || o.order < notes_[p][oldest].order) oldest = k;
         }
-        if (sounding <= most || oldest < 0) return;
+        if (sounding <= most || oldest < 0) return ended;
         endLaneNote(p, oldest);
     }
 }
