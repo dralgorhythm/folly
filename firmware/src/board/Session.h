@@ -9,7 +9,7 @@
 // nothing here runs and the build is the build.
 namespace board {
 
-enum class SessionScene : uint8_t { Boot, Stress, Demo, DemoV0, DemoFull };   // Boot: factory project 0 (DEMO's pattern); Stress: design §8.1; Demo: the demo set; DemoFull: the demo set with every lane in (K4)
+enum class SessionScene : uint8_t { Boot, Stress, Demo, DemoV0, DemoFull, StressVoices };   // Boot: factory project 0 (DEMO's pattern); Stress: design §8.1; Demo: the demo set; DemoFull: the demo set with every lane in (K4); StressVoices: the stress scene asking for more voices than the pool has (K6)
                                                                   // (D02); DemoV0: the demo play-through's project
 enum SessionLoad : uint8_t { LoadNone = 0, LoadBrowse = 1, LoadTour = 2, LoadTaps = 4,   // what the runner does while it plays (taps: a person
                                                                                        // taps keys, as the screen asks; the runner presses nothing)
@@ -19,7 +19,8 @@ enum SessionLoad : uint8_t { LoadNone = 0, LoadBrowse = 1, LoadTour = 2, LoadTap
                              LoadByHand = 64 }; // a person plays: the runner waits for their PLAY, presses nothing, and the run ends at their STOP (K5)
 // the stress scene's effects: as built, + bus comp, + chorus sends, + an amp; K2: all three at once; the reverb alone (no delay send),
 // and the reverb alone with its lines cut to a cache-resident length (FxSection::setReverbProbe: the cycle gap is the cache misses)
-enum SessionFx : uint8_t { FxPlain = 0, FxComp = 1, FxChorus = 2, FxAmp = 3, FxFull = 4, FxReverbOnly = 5, FxReverbShort = 6 };
+enum SessionFx : uint8_t { FxPlain = 0, FxComp = 1, FxChorus = 2, FxAmp = 3, FxFull = 4, FxReverbOnly = 5, FxReverbShort = 6,
+                          FxFullLite = 7 };   // K6: the full mix with the amp held at LITE (FxSection::setAmpLiteProbe), for LITE's cost beside the full amp's
 
 struct SessionRun {
     const char* name;
