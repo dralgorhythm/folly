@@ -1306,13 +1306,16 @@ static void roleGlyph(Canvas& cv, int cx, int cy, int p, int role, uint32_t c, u
             if ((Role)role == Role::Tom) A::disc(cv, cx, cy - 6 * p, 2 * p, c);
             break;
         case Role::Bass: case Role::Lead: case Role::Arp: {   // a wave: bass slow and thick, lead a saw, arp a stair
+            int prev = (Role)role == Role::Bass ? 0 : (Role)role == Role::Lead ? 3 : 2;
             for (int x = -6; x < 6; ++x) {   // count-ok: twelve art pixels across
                 int y = 0;
                 static constexpr int8_t kSine[12] = {0, -2, -3, -3, -3, -2, 0, 2, 3, 3, 3, 2};   // count-ok: one cycle over twelve art pixels
                 if ((Role)role == Role::Bass) y = kSine[x + 6];
                 else if ((Role)role == Role::Lead) y = 3 - ((x + 6) % 6);
                 else y = 2 - ((x + 6) / 3) % 4;
-                cv.fill(cx + x * p, cy + y * p - p, p, (Role)role == Role::Bass ? 3 * p : 2 * p, c);
+                const int t = 1, top = (y < prev ? y : prev) - t, bot = (y > prev ? y : prev) + t;   // joined to the last column
+                cv.fill(cx + x * p, cy + top * p, p, (bot - top) * p, c);
+                prev = y;
             }
             break;
         }
@@ -2016,29 +2019,46 @@ static void drawRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t
 // ------------------------------------------------------------------------------------------------------------------------------------
 // SAVE PRESET: the name with its cursor, and what will be written
 
+// SAVE PRESET: the sleeve it is about to press (its role's colour and picture; the print follows the name as it is typed, so each name its
+// own sleeve, as BROWSE will show it) and its label: what it saves as, the name in type, the role, voices, lane and effects.
 static void drawSave(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
+    (void)f;
     const Project& pj = ui.project();
     const int part = ui.part();
     cv.text(F::kDisplay700_22, 32, 99, "SAVE PRESET", acc, Align::Left, 35);
-    const int gx = 32, gy = 148, gw = 896, gh = 290;
-    cv.fill(gx, gy, gw, gh, 0x18140f, 255, 6);
-    cv.stroke(gx, gy, gw, gh, 1, kLine, false, 255, 6);
-    // the name: twenty places, the cursor one drawn as a block
     const char* name = ui.saveName();
-    const int cw = Canvas::measure(F::kMono600_18, "M", 0) + 6, nx = gx + 36, ny = gy + 34;
-    for (int i = 0; i < 20; ++i) {
+    Sleeve s;
+    s.role = ui.saveCategory();
+    s.col = roleColour(s.role);
+    uint32_t h = 2166136261u;
+    for (int i = 0; i < 20 && name[i]; ++i) h = (h ^ (uint8_t)name[i]) * 16777619u;   // count-ok: the name's twenty places
+    s.seed = (uint16_t)(h ^ (h >> 16));
+    constexpr int kSw = 220, kSx = 44, kSy = 146;
+    drawDisc(cv, kSx + kSw + 4, kSy + kSw / 2, 100, s.col, -1);
+    drawSleeve(cv, kSx, kSy, kSw, s, 255);
+    // the label
+    const int lx = 404, ly = 146, lw = 524, lh = 214;
+    cv.fill(lx + 4, ly + 5, lw, lh, 0x000000, 110, 4);
+    cv.fill(lx, ly, lw, lh, kCardInk, 255, 4);
+    cv.fill(lx + 3, ly + 3, lw - 6, lh - 6, kCardStock, 255, 2);
+    cv.fill(lx + 6, ly + 6, lw - 12, 30, s.col, 255, 1);
+    Text a, b, c;
+    const int id = ui.saveTargetId();
+    if (ui.saveReplaces()) a.add("REPLACES ").add(presetName(ui.saveSource())).add(" ID ").num(ui.saveSource());
+    else if (id >= 0) a.add("NEW PRESET" GLYPH_DOT "ID ").num(id);
+    else a.add("NO ROOM FOR A NEW PRESET");
+    cv.text(F::kDisplay600_16, lx + 18, ly + 12, a.c_str(), kCardInk, Align::Left, kLs06);
+    // the name: twenty places in type, the cursor's a block
+    const int cw = Canvas::measure(F::kMono600_18, "M", 0) + 6, nx = lx + (lw - 20 * cw) / 2, ny = ly + 62;
+    for (int i = 0; i < 20; ++i) {   // count-ok: the name's twenty places
         const int x = nx + i * cw;
         const bool cur = i == ui.saveCursor();
         if (cur) cv.fill(x - 2, ny - 6, cw, 36, acc, 255, 3);
-        else cv.fill(x + 2, ny + 27, cw - 8, 2, kLine);
+        else cv.fill(x + 2, ny + 27, cw - 8, 2, kCardShade);
         char ch[2] = {name[i] ? name[i] : ' ', 0};
-        if (ch[0] != ' ') cv.text(F::kMono600_18, x + 1, ny, ch, cur ? kDark : kInk, Align::Left, 0);
+        if (ch[0] != ' ') cv.text(F::kMono600_18, x + 1, ny, ch, cur ? kDark : kCardInk, Align::Left, 0);
     }
-    Text a, b, c;
-    const int id = ui.saveTargetId();
-    if (ui.saveReplaces()) a.add("REPLACES  ").add(presetName(ui.saveSource())).add("  (ID ").num(ui.saveSource()).add(")");
-    else if (id >= 0) a.add("NEW PRESET  ID ").num(id);
-    else a.add("NO ROOM FOR A NEW PRESET");
+    cv.fill(lx + lw / 2 - 30, ly + 116, 60, 2, kCardLine);
     b.add("ROLE ").add(roleDesc((uint8_t)ui.saveCategory()).name).add("   VOICES ").num(pj.sounds[part].voices).add("   LANE ").num(part + 1);
     c.add("EFFECTS");
     bool any = false;
@@ -2047,10 +2067,9 @@ static void drawSave(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         if (app::sendOf(pj, part, e) > 0) { c.ch(' ').add(kSendName[e]); any = true; }
     if (pj.fx.amp[part][0] != 0) { c.add(" AMP"); any = true; }
     if (!any) c.add(" NONE");
-    cv.text(F::kMono400_16, gx + 36, gy + 112, a.c_str(), kInk, Align::Left, 0, gw - 72);
-    cv.text(F::kMono400_16, gx + 36, gy + 150, b.c_str(), kDim, Align::Left, 0, gw - 72);
-    cv.text(F::kMono400_16, gx + 36, gy + 178, c.c_str(), kDim, Align::Left, 0, gw - 72);
-    cv.text(F::kMono400_16, gx + 36, gy + 236, "CURSOR AND CHARACTER EDIT THE NAME (KEYS AROUND OK TOO)   OK SAVES   L CANCELS", kDim, Align::Left, 0, gw - 72);
+    cv.text(F::kMono400_16, lx + lw / 2, ly + 134, b.c_str(), kCardLine, Align::Center, 0, lw - 40);
+    cv.text(F::kMono400_16, lx + lw / 2, ly + 160, c.c_str(), kCardLine, Align::Center, 0, lw - 40);
+    cv.text(F::kMono400_16, 56, 404, "CURSOR AND CHARACTER EDIT THE NAME (KEYS AROUND OK TOO)   OK SAVES   L CANCELS", kDim, Align::Left, 0, 848);
 }
 
 // WORLD (U04): the scene is drawn full-bleed by views::kWorld under the frame (drawScreen); over it, the key strip, as on HOME.
