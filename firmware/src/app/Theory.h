@@ -114,7 +114,18 @@ inline void invertUp(int* v, int n, int inv) {
     }
 }
 
-// The notes of a chord on `root`, lowest first. Inversion lifts the lowest note an octave; open voicing lifts every other note.
+// The notes of the chord `iv` (n semitones above its root, rising) on `root`, lowest first. Inversion lifts the lowest note an octave;
+// open voicing lifts every other note.
+inline int voiceChord(int root, const int* iv, int n, int inv, int spread, int* out) {
+    int v[kMaxChordNotes];
+    for (int i = 0; i < n; ++i) v[i] = iv[i];
+    invertUp(v, n, inv);
+    if (spread)
+        for (int i = 0; i < n; ++i) if (i % 2) v[i] += 12;
+    sortUp(v, n);
+    for (int i = 0; i < n; ++i) out[i] = root + v[i];
+    return n;
+}
 inline int chordNotes(int root, int chord, int inv, int spread, int* out) {
     const Chord& c = kChords[chord];
     int n = c.count;
@@ -227,6 +238,19 @@ inline int laneTonic(int root, int key) { return root - mod(root - key, 12); }
 inline int hitNotch(int value, int base, int range) {
     const int v = clampi(value, 0, 127), r = range > 0 ? range : 0;
     return base + ((v * (2 * r + 1)) >> 7) - r;
+}
+
+// WANDER's close relative of the chord on `degree` (design 14.3): the chord a third below, which shares two of its three notes (vi for I,
+// ii for IV, iii for V). Degrees of a seven-note scale, as a progression's slots hold them.
+inline int wanderDegree(int degree) { return mod(degree - 2, 7); }
+
+// SPREAD on a voiced chord (rising, n notes): 0 close as it is; 1 open, every other note from the second up an octave; 2 wide, open with the
+// bass an octave down. Rising again after.
+inline void spreadVoicing(int* v, int n, int spread) {
+    if (spread <= 0) return;
+    for (int i = 1; i < n; i += 2) v[i] += 12;
+    if (spread >= 2) v[0] -= 12;
+    sortUp(v, n);
 }
 
 // A stray note: the neighbour a lane may step to off the harmony it follows, a happy mistake by one notch (design section 14,

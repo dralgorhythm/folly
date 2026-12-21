@@ -42,6 +42,11 @@ struct Span {
 #define SEQ_SPAN(sum, count) (void)0
 #endif
 
+uint64_t Sequencer::lineSample(core::TickPos line) {
+    if (line != lineKey_) { lineKey_ = line; lineAt_ = down(ticks_.sampleOf(line)); }   // (every change to ticks_ clears the key)
+    return lineAt_;
+}
+
 uint64_t Sequencer::timeOf(const Ev& e) const {
     SEQ_SPAN(place, nPlace);
     const double s = ticks_.sampleOf(e.pos);
@@ -236,7 +241,8 @@ __attribute__((noinline)) void Sequencer::playLive(int frames) {   // (out of li
         e.note.vel01 = (float)(h.vel / 127.0 * laneLevel(li));
         e.note.slice = -1;
         e.note.sampler = smp ? 1 : 0;
-        e.note.pitch = (int8_t)(smp ? 0 : clampi(scaled(laneRoot(li)), 0, 127));
+        const Follow f = smp ? Follow::Free : laneFollowOf(head(li));   // a KEY or CHORD lane plays its BASE in the chord sounding now
+        e.note.pitch = (int8_t)(smp ? 0 : clampi(f == Follow::Free ? scaled(laneRoot(li)) : harmonyNote(laneRoot(li), f, head(li).base, chordAt(chord_.at)), 0, 127));
         e.note.tick = core::tickOf(tp_.gstep >= 0 ? (uint32_t)tp_.gstep : 0u, 0);
         e.note.nLocks = 0;
         tp_.hitAtMs[li] = lastMs_;
@@ -299,10 +305,12 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         ramp_.reset();
         energy_ = ground().rest;   // (a run starts at rest: the first step reports no change)
         ticks_.start((uint32_t)(tp_.gstep + 1), (double)clock_, stepSamples(), swing());   // (gstep is -1 after a PLAY from the UI)
+        lineKey_ = kNoLine;
         clockBpm_ = bpm();
         clockSwing_ = swing();
         ++clockGen_;
         startWorlds();
+        startHarmony(core::tickOf((uint32_t)(tp_.gstep + 1), 0));
         early_ = 0;
         groundPass_ = 0;
         if (ring_) ring_->restart();
@@ -313,6 +321,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         if (!tp_.clockExt && (clockBpm_ != bpm() || clockSwing_ != swing()) && next >= ticks_.anchorStep()) {
             // a tempo or swing edit takes hold at the next step; what is queued from there on moves with it
             ticks_.setTempoAt(next, stepSamples(), swing());
+            lineKey_ = kNoLine;
             clockBpm_ = bpm();
             clockSwing_ = swing();
             retime(posOf(core::tickOf(next, 0)));
@@ -336,6 +345,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
             if (tp_.extSteps == 0) break;
             tp_.extSteps = (uint16_t)(tp_.extSteps - 1);
             ticks_.start(next, (double)clock_, stepSamples(), 0);
+            lineKey_ = kNoLine;
             clockBpm_ = bpm();
             clockSwing_ = 0;
             retime(posOf(core::tickOf(next, 0)));
@@ -359,6 +369,7 @@ void Sequencer::step(uint32_t nowMs) {
     const int ps = tp_.pstep;
     land(tick, (uint32_t)ps, false);   // before the step is read: a change on this line plays from it
     energize(tick, (uint32_t)ps);
+    stepHarmony(tick, ps);   // (after land(): a Ground that landed on this line starts its progression)
     tp_.shownStep = (int16_t)ps;
     if (ring_) ring_->mark(tp_.gstep, ps);
     heardLanes_ = 0;   // the lanes some slot hears this step (most steps: none, and no lane pays for hear())
@@ -545,9 +556,11 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
     if (ring_) ring_->keep(li, tick, pat < kGrounds ? pat : 0, st.note, st.vel, st.gate, i);   // what PRINT keeps (app/Print.h)
     const bool smp = laneSampler(li);
     // one step becomes one or more notes: a single note, a chord (all at once, or strummed), or an arpeggio spread over the step
-    const int base = (smp ? 0 : laneRoot(li)) + st.note;   // a sampler lane reads the note as a pitch offset in semitones
+    const Follow f = smp ? Follow::Free : laneFollowOf(head(li));   // a sampler lane reads the note as a pitch offset in semitones
     int notes[kMaxChordNotes];
-    const int nn = chordNotes(base, clampi(st.chord, 0, kChordCount - 1), st.inv, st.spread, notes);
+    const int nn = f == Follow::Free ? chordNotes((smp ? 0 : laneRoot(li)) + st.note, clampi(st.chord, 0, kChordCount - 1), st.inv, st.spread, notes)
+                                     : pitchedNotes(li, f, st, chordAt(core::tickAt(line)), notes);   // KEY, CHORD: in key already, never scaled
+    const bool scale = !smp && f == Follow::Free;   // the project scale: FREE synth lanes only
     const float vel01 = (float)(st.vel * laneLevel(li) / 127.0);
     const int hitVel = clampi((int)(vel01 * 127.0f + 0.5f), 1, 127);
     if (heardLanes_ >> li & 1) hear(li, tick, st.vel, 0, 0, kFromSteps);   // (a slot that follows this lane hears the step once, on its tick)
@@ -583,16 +596,17 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
     }
     e.note.nLocks = (uint8_t)ns;
     if (nf) pushFxLocks(li, part, fxl, nf, at < line ? at : line, line + kPosPerStep);
+    const uint64_t lineAt = lineSample(line);   // (the line's sample, read from the clock once per step for every lane: K4, step is memory-bound)
     // a note at `pos` (plus `lagSec`, a strum's), `gate` long; both in musical time, so the tick clock places them, swing and all
     auto emit = [&](core::TickPos pos, double lagSec, int pitch, uint32_t gate) {
-        if (!smp) pitch = scaled(pitch);   // the project scale: synth lanes only
+        if (scale) pitch = scaled(pitch);
         e.note.pitch = (int8_t)clampi(pitch, smp ? -48 : 0, smp ? 48 : 127);
         e.note.sampler = smp ? 1 : 0;
         e.note.tick = core::tickAt(pos);
         e.pos = pos;
         e.lag = (uint32_t)(lagSec * sr_ + 0.5);
         e.gate = gate;
-        e.at = timeOf(e);
+        e.at = pos == line ? lineAt + e.lag : timeOf(e);   // (on the line: timeOf's OnStep rule is down(b) + down(0.5) + lag, and minAt is 0)
         push(e);
     };
     const Arp& arp = laneArp(li);
@@ -602,14 +616,18 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
         int seq[kMaxArpNotes];
         uint32_t k = 0;
         arpSeq(notes, nn, arp.mode, clampi(arp.oct, 1, 4), count, [&]() { return draw(li, core::purpose::Arp, k++) / 4294967296.0; }, seq);
+        if (f != Follow::Free && head(li).stray)   // STRAY, each arpeggio note on its own tick
+            for (int n = 0; n < count; ++n) seq[n] = strayed(li, head(li).stray, f, seq[n], core::tickAt(at + n * sub), 0);
         probe(ProbeKind::Hit, tick, li, kStepOrigin, hitVel);   // (an arpeggio already splits its step: a ratchet does not)
         if (followed) hitFollowers(li, hi, nowMs);
         for (int n = 0; n < count; ++n) {
             emit(at + n * sub, 0.0, seq[n], (uint32_t)(sub * arp.gate / 100));
-            if (followed) echoNote(e, li, seq[n]);   // (its pitch before the scale)
+            if (followed) echoNote(e, li, seq[n]);   // (its pitch before the scale; a KEY or CHORD lane's as it plays)
         }
     } else {
         uint32_t gate = (uint32_t)(kPosPerStep * st.gate / 32);
+        if (f != Follow::Free && head(li).stray)   // STRAY, note k of the step on its k-th dice (a ratchet repeats the step's notes as they fell)
+            for (int k = 0; k < nn; ++k) notes[k] = strayed(li, head(li).stray, f, notes[k], tick, (uint32_t)k);
         if (ratchets == 1) {
             probe(ProbeKind::Hit, tick, li, kStepOrigin, hitVel);
             if (followed) hitFollowers(li, hi, nowMs);
@@ -1044,6 +1062,8 @@ void Sequencer::tickWorld(int s, bool home, uint32_t nowMs) {
         if (r.placed[h.channel] && r.lastAt[h.channel] == at) continue;   // QUANTIZE pulled two of a channel onto one tick: they merge (the first stands)
         r.placed[h.channel] = true;
         r.lastAt[h.channel] = at;
+        const Progression& pg = pj_.grounds[gi].prog;   // ADV_WORLD: the progression moves on the bar line after this hit
+        if (pg.advance == ADV_WORLD && pg.world == s && pg.channel == h.channel && at >= advanceSpent_ && at < advanceAt_) advanceAt_ = at;
         int hgi = gi, hps = ps;
         if (at / cap::kTicksPerStep != w / cap::kTicksPerStep) placeOf(at / cap::kTicksPerStep, hgi, hps);
         tapHit(s, hgi, hps, h, at, nowMs, side);
@@ -1078,7 +1098,7 @@ void Sequencer::tapHit(int s, int gi, int ps, const worlds::TimedHit& h, core::T
         e.note.pattern = (uint8_t)gi;
         e.note.lane = (uint8_t)li;
         int notch = 0;
-        e.note.pitch = (int8_t)(smp ? 0 : clampi(worldPitch(li, gi, lh, h.value, at, fill, notch), 0, 127));   // (a sampler: the sample as it is)
+        e.note.pitch = (int8_t)(smp ? 0 : clampi(worldPitch(li, gi, lh, h.value, at, energy_ > g.rest, notch), 0, 127));   // (a sampler: the sample as it is)
         e.note.sampler = smp ? 1 : 0;
         e.note.vel01 = (float)(h.vel / 127.0);
         e.note.slice = -1;
@@ -1098,33 +1118,16 @@ void Sequencer::tapHit(int s, int gi, int ps, const worlds::TimedHit& h, core::T
     }
 }
 
-// The chord the band hears on Ground `gi`, for the lanes that follow it: its degree, and the scale its quality comes from (the parallel one when
-// the slot is borrowed). Until the progression moves on the bar (H03, #302), it is the Ground's first slot.
-void Sequencer::chordNow(int gi, int& degree, int& scale) const {
-    const ChordSlot& c = pj_.grounds[gi].prog.slots[0];
-    degree = c.degree;
-    scale = c.flags & kSlotBorrow ? parallelScale(pj_.scale) : pj_.scale;
-}
-
 // The note a world hit plays on lane `li` (design section 14.4). FREE (and AUTO, while no sound carries a role): the lane's root in the project
-// scale, as before. KEY and CHORD: the hit's value picks a notch within RANGE of BASE (wider by REACH while FILL is held), a scale degree or a
-// chord tone of chordNow(), and STRAY may move it one notch off, dealt from the run seed on the hit's own tick. `notch` gets what PRINT keeps.
-int Sequencer::worldPitch(int li, int gi, const LaneHead& lh, int value, core::Tick at, bool fill, int& notch) const {
-    const Follow f = (Follow)lh.pitch;
-    if (f != Follow::Key && f != Follow::Chord) { notch = 0; return scaled(lh.root); }
-    notch = hitNotch(value, lh.base, lh.range + (fill ? lh.reach : 0)) - lh.base;
-    int degree, chordScale;
-    chordNow(gi, degree, chordScale);
-    int note = followNote(f, lh.base + notch, laneTonic(lh.root, pj_.key), f == Follow::Chord ? chordScale : pj_.scale, degree, kTriad);
-    if (lh.stray) {
-        const uint32_t r = core::rnd(runSeed_, (uint8_t)li, at, core::purpose::Stray);
-        if ((int)core::below(r, 100) < lh.stray) {
-            const int off = stray(note, f, pj_.key, pj_.scale, degree, core::nth(r, 1) & 1 ? 1 : -1);
-            probe(ProbeKind::Stray, at, li, (int8_t)(off - note), clampi(note, 0, 127));   // (feel test 7: a stray sits one notch from an allowed note)
-            note = off;
-        }
-    }
-    return note;
+// scale, as before. KEY and CHORD: the hit's value picks a notch within RANGE of BASE (wider by REACH while Energy is above the Ground's rest), a scale degree or a
+// chord tone of the chord sounding at its tick, and STRAY may move it one notch off. `notch` gets what PRINT keeps.
+int Sequencer::worldPitch(int li, int gi, const LaneHead& lh, int value, core::Tick at, bool raised, int& notch) {
+    const Follow f = laneFollowOf(lh);
+    if (f == Follow::Free) { notch = 0; return scaled(lh.root); }
+    notch = hitNotch(value, lh.base, lh.range + (raised ? lh.reach : 0)) - lh.base;
+    const core::Tick bar = at - at % core::kTicksPerBar;
+    if (bar > chord_.at && queued_.at < bar) dealQueued(bar, gi);   // a hit run ahead past the bar line, before its step dealt the chord there
+    return strayed(li, lh.stray, f, harmonyNote(lh.root, f, lh.base + notch, chordAt(at)), at, 0);
 }
 
 // Keep a lane's hit for the slots that follow it. Only lanes some slot hears are kept, so the ring holds a few steps of two lanes at most.
@@ -1163,6 +1166,148 @@ int Sequencer::heardBy(int s, bool home, int li, core::Tick w, worlds::WorldHit*
         if (n < cap) out[n++] = worlds::WorldHit{0, h.vel, h.value, h.rank};
     }
     return n;
+}
+
+// ---- harmony (H03, design 14.3). The progression moves on bar lines: every RATE bars (ADVANCE BAR), or on the first bar line after a hit on its
+// world channel (ADVANCE WORLD). The next bar's chord is dealt a step before its line, so a step read early and the HARMONY page see it coming.
+// A Ground that lands (or PLAY) starts its progression; WANDER swaps a slot for its close relative on the Ground's dice, once per slot.
+
+void Sequencer::startHarmony(core::Tick at) {
+    const int gi = tp_.pat < kGrounds ? tp_.pat : 0;
+    advanceAt_ = kNoAdvance;
+    advanceSpent_ = 0;
+    deal(chord_, gi, at, nullptr, tp_.pstep / cap::kStepsPerBar);
+    queued_ = chord_;
+    memset(voiceN_, 0, sizeof(voiceN_));
+    memset(voiceSerial_, 0, sizeof(voiceSerial_));
+    publishChords();
+}
+
+void Sequencer::stepHarmony(core::Tick tick, int ps) {
+    const int gi = tp_.pat < kGrounds ? tp_.pat : 0;
+    if (ps % cap::kStepsPerBar == 0 && tick != chord_.at) {   // a bar line: the queued chord sounds (dealt now if no step dealt it: a Ground landing)
+        if (queued_.at == tick && queued_.ground == gi) chord_ = queued_;
+        else deal(chord_, gi, tick, chord_.ground == gi ? &chord_ : nullptr, 0);
+        queued_ = chord_;
+        publishChords();
+    }
+    if ((ps + 1) % cap::kStepsPerBar == 0) {   // the next step starts a bar: deal its chord (on the queued Ground when this one wraps into it)
+        const int next = ps + 1 >= groundLen() && tp_.nextPat >= 0 && tp_.nextPat < kGrounds ? tp_.nextPat : gi;
+        dealQueued(tick + (core::Tick)cap::kTicksPerStep, next);
+    }
+}
+
+// Deal into `c` the chord for the bar line at `at` on Ground `gi`, following `from` (the chord before it on the same Ground), or starting the
+// progression `startBar` bars in (PLAY part way through a Ground).
+void Sequencer::deal(HeardChord& c, int gi, core::Tick at, const HeardChord* from, int startBar) {
+    const Progression& p = pj_.grounds[gi].prog;
+    const int len = clampi(p.length, 1, cap::kChordSlots), rate = p.rate > 0 ? p.rate : 1;
+    const int bar = from ? from->bar + 1 : startBar;
+    int slot;
+    core::Tick start;
+    if (p.advance == ADV_WORLD) {
+        const bool go = from && advanceAt_ != kNoAdvance && advanceAt_ + (core::Tick)cap::kTicksPerStep <= at;   // (a hit in a bar's last step: the bar after)
+        if (go) { advanceAt_ = kNoAdvance; advanceSpent_ = at; }   // one change per burst: every hit before this bar line is spent
+        slot = from ? (from->slot + (go ? 1 : 0)) % len : 0;
+        start = from && !go ? from->wanderAt : at;
+    } else {
+        slot = (bar / rate) % len;
+        start = at - (core::Tick)((bar % rate) * core::kTicksPerBar);
+    }
+    const ChordSlot& s = p.slots[slot];
+    c.flags = (s.flags & kSlotBorrow) ? kChordBorrow : 0;
+    c.degree = s.degree;
+    if (p.wander && (int)core::below(core::rnd(runSeed_, (uint8_t)kLanes, start, core::purpose::Wander), 100) < p.wander) {
+        c.degree = (uint8_t)wanderDegree(c.degree);
+        c.flags |= kChordWandered;
+    }
+    c.at = at;
+    c.wanderAt = start;
+    c.bar = (uint16_t)bar;
+    c.ground = (uint8_t)gi;
+    c.slot = (uint8_t)slot;
+    c.pscale = 0xff;   // (its tones: on the first note that needs them, chordAt)
+    c.serial = ++chordSerial_ ? chordSerial_ : ++chordSerial_;   // (0 is no chord: a lane's voicing starts unled)
+}
+
+void Sequencer::dealTones(HeardChord& c) {
+    c.pscale = pj_.scale;
+    c.scale = (uint8_t)((c.flags & kChordBorrow) ? parallelScale(pj_.scale) : pj_.scale);
+    const int sc = scaleSteps(c.scale) == 12 ? kScaleMajor : c.scale;   // (OFF stacks MAJOR's chords: diatonicChord)
+    c.root = degreeNote(0, sc, c.degree);
+    diatonicChord(c.scale, c.degree, kMaxChordNotes, c.iv);
+    c.serial = ++chordSerial_ ? chordSerial_ : ++chordSerial_;   // (new tones: a lane's led voicing is led again)
+}
+
+void Sequencer::dealQueued(core::Tick at, int gi) {
+    if (queued_.at == at && queued_.ground == gi) return;   // (a world hit run ahead dealt it already)
+    deal(queued_, gi, at, chord_.ground == gi ? &chord_ : nullptr, 0);
+    publishChords();
+}
+
+void Sequencer::publishChords() {
+    tp_.chordSlot = chord_.slot;
+    tp_.chordDegree = chord_.degree;
+    tp_.chordFlags = chord_.flags;
+    tp_.queuedSlot = queued_.slot;
+    tp_.queuedDegree = queued_.degree;
+    tp_.queuedFlags = queued_.flags;
+}
+
+// A KEY or CHORD lane's note for `notch`: KEY counts the project scale from the lane's tonic (laneTonic), CHORD counts tones of `c`'s triad,
+// past the top an octave up. Table reads and 32-bit integer maths only.
+int Sequencer::harmonyNote(int root, Follow f, int notch, const HeardChord& c) const {
+    const int tonic = laneTonic(root, pj_.key);
+    return f == Follow::Key ? degreeNote(tonic, pj_.scale, notch) : tonic + c.root + chordTone(c.iv, kTriad, notch);
+}
+
+// A step on a KEY or CHORD lane (its note counts notches over BASE). KEY: the degree, or for a chord step the scale's own chord on that degree
+// (as many notes as the step's chord type, its inversion and spread), so a chord step stays in key. CHORD: a chord tone; a chord step, or any
+// step with the arp on, plays the whole chord, STACK deep, led from the lane's last voicing and SPREAD.
+int Sequencer::pitchedNotes(int li, Follow f, const StepRead& st, const HeardChord& c, int* out) {
+    const int notch = head(li).base + st.note;
+    const int ct = clampi(st.chord, 0, kChordCount - 1);
+    if (f == Follow::Chord) {
+        if (ct == 0 && laneArp(li).mode == 0) { out[0] = harmonyNote(laneRoot(li), f, notch, c); return 1; }
+        return chordVoicing(li, c, laneTonic(laneRoot(li), pj_.key), notch, out);
+    }
+    const int root = harmonyNote(laneRoot(li), f, notch, c);
+    const int n = kChords[ct].count;
+    if (n < kTriad) return chordNotes(root, ct, st.inv, st.spread, out);   // a single note, a fifth, an octave
+    int iv[kMaxChordNotes];
+    return voiceChord(root, iv, diatonicChord(pj_.scale, notch, n, iv), st.inv, st.spread, out);
+}
+
+// A CHORD lane's chord: `c` stacked to the Ground's STACK, led to the inversion nearest the lane's last one (its top line moves by step), inside a
+// window from the lane's tonic in BASE's octave so a loop never drifts, then SPREAD. Led once per chord and notch; later steps read it back.
+int Sequencer::chordVoicing(int li, const HeardChord& c, int tonic, int notch, int* out) {
+    const Progression& p = pj_.grounds[c.ground].prog;
+    const int n = kTriad + clampi(p.stack, lim::kStack.lo, lim::kStack.hi);
+    const int oct = 12 * floorDiv(notch, n);
+    const uint16_t key = (uint16_t)((notch & 0xff) | n << 8 | (p.spread & 0xf) << 12);
+    if (voiceSerial_[li] != c.serial || voiceKey_[li] != key) {
+        int v[kMaxChordNotes];
+        const int lo = tonic + oct;
+        voiceN_[li] = (uint8_t)voiceLead(voice_[li], voiceN_[li], tonic + c.root + oct, c.iv, n, lo, lo + 19, v);   // (19: a ninth fits any inversion)
+        memcpy(voice_[li], v, sizeof(v));
+        voiceSerial_[li] = c.serial;
+        voiceKey_[li] = key;
+    }
+    memcpy(out, voice_[li], sizeof(int) * (size_t)voiceN_[li]);
+    spreadVoicing(out, voiceN_[li], p.spread);
+    return voiceN_[li];
+}
+
+// STRAY (design 14.2): with chance `pct` the note moves one notch off the harmony, a scale step on CHORD, a semitone on KEY (app::stray). The dice
+// are the run seed's on the note's tick; the k-th note of one step (a chord) draws nth(.., 2k) and its direction nth(.., 2k + 1). Every stray is
+// marked in the probe trace with the note it left.
+__attribute__((noinline)) int Sequencer::strayed(int li, int pct, Follow f, int note, core::Tick t, uint32_t k) const {
+    if (!pct) return note;
+    const uint32_t r0 = core::rnd(runSeed_, (uint8_t)li, t, core::purpose::Stray);
+    if ((int)core::below(core::nth(r0, 2 * k), 100) >= pct) return note;
+    const int off = stray(note, f, pj_.key, pj_.scale, 0, core::nth(r0, 2 * k + 1) & 1 ? 1 : -1);
+    probe(ProbeKind::Stray, t, li, (int8_t)(off - note), clampi(note, 0, 127));   // (feel test 7: a stray sits one notch from an allowed note)
+    return off;
 }
 
 }  // namespace app

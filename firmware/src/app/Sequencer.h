@@ -163,7 +163,7 @@ class Sequencer {
     bool laneMuted(int li) const { return pj_.sounds[li].mute != 0; }
     uint8_t laneSound(int li) const { return (uint8_t)li; }   // what NoteStart::part and the sink's calls name
     bool laneSampler(int li) const { return pj_.sounds[li].engine == core::unit::Sampler; }
-    int laneRoot(int li) const { return head(li).root; }
+    __attribute__((always_inline)) int laneRoot(int li) const { return head(li).root; }   // (inline: -Os outlines it once it has enough callers, and the step block pays a call per lane)
     double laneLevel(int) const { return 1.0; }   // a sound's level is COLOUR LEVEL, the instrument's gain (the converter folds today's lane level in)
     const Arp& laneArp(int li) const { return head(li).arp; }
     int laneSample(int li) const { return pj_.sounds[li].params[0]; }
@@ -171,14 +171,19 @@ class Sequencer {
     int sliceMode(int li) const { return laneSampler(li) ? laneSlice(li, SLC_MODE) : (int)SLICE_OFF; }
     bool stepPlays(int li, int i, bool fill) const { return app::stepPlays(ground(), li, i, fill); }
     // One step, read once: what it asks for, and (locks given) the locks the instrument plays, in today's keys (a step extra or a value the
-    // instrument has no place for is left out). One search of the Ground's pool finds the step's locks; both come from that run.
+    // instrument has no place for is left out). One search of the Ground's pool finds the step's locks; both come from that run. A step whose
+    // Ground::locked bit is clear holds none: no search.
     StepRead stepRead(int li, int i, Lock* locks = nullptr, int* nLocks = nullptr) const {
         const StepCore& s = core(li, i);
         const Ground& g = ground();
         StepRead r{s.note, s.vel, s.gate, s.prob, 0, 0, 0, 0};
         const bool smp = laneSampler(li);
         int first = 0, m = 0;
-        for (int k = 0, n = findLocks(g, stepPos(li, i), &first); k < n; ++k) {
+        const int n = mayHaveLocks(g, li, i) ? findLocks(g, stepPos(li, i), &first) : 0;   // (most steps hold none: no search of the cold pool)
+#if DBOY_LOCKED_CHECK
+        if (n == 0 && findLocks(g, stepPos(li, i), &first) != 0) __builtin_trap();   // host builds: a writer went round Ground::locked's keepers (Model.h)
+#endif
+        for (int k = 0; k < n; ++k) {
             const StepLock& sl = g.locks[first + k];
             if (sl.key == lockKeyOfStep(LS_CHORD)) r.chord = sl.value;
             else if (sl.key == lockKeyOfStep(LS_INV)) r.inv = sl.value;
@@ -299,8 +304,38 @@ class Sequencer {
     void tickWorld(int s, bool home, uint32_t nowMs);   // home: the shadow's home copy of slot s (TEMP), silent until the landing
     void placeOf(uint32_t gstep, int& gi, int& ps) const;
     void tapHit(int s, int gi, int ps, const worlds::TimedHit& h, core::Tick at, uint32_t nowMs, uint8_t side);
-    void chordNow(int gi, int& degree, int& scale) const;
-    int worldPitch(int li, int gi, const LaneHead& lh, int value, core::Tick at, bool fill, int& notch) const;
+    int worldPitch(int li, int gi, const LaneHead& lh, int value, core::Tick at, bool raised, int& notch);
+    // ---- harmony (Sequencer.cpp, "harmony"; H03, design 14.3): the chord the band hears and the one dealt for the next bar line, each with its
+    // tones worked out once when it is dealt, so a note reads a table and a lane's voicing is led once per chord.
+    struct HeardChord {
+        core::Tick at = 0;         // the bar line it sounds from (PLAY's step, for the first)
+        core::Tick wanderAt = 0;   // the bar line its slot began on: WANDER's dice hold for the whole slot
+        uint16_t bar = 0;          // bars into its Ground's progression
+        uint16_t serial = 0;       // counts deals: a lane's led voicing is good while its chord's serial holds
+        uint8_t ground = 0, slot = 0, degree = 0, flags = 0;   // flags: ChordFlag (Transport.h)
+        uint8_t scale = 0;         // the scale its quality comes from: the project's, or its parallel when the slot borrows
+        uint8_t pscale = 0xff;     // the project scale its tones were worked out under; 0xff: not yet (worked out on a pitched lane's first note)
+        int root = 0;              // its root, semitones above the tonic
+        int iv[kMaxChordNotes] = {};   // its tones above the root, stacked to a ninth (a triad reads the first three)
+    };
+    static constexpr core::Tick kNoAdvance = 0xffffffffu;
+    static Follow laneFollowOf(const LaneHead& h) { const Follow f = (Follow)h.pitch; return f == Follow::Key || f == Follow::Chord ? f : Follow::Free; }   // AUTO: FREE until sounds carry roles
+    // The chord sounding at tick t, its tones worked out (once per chord and SCALE: a Ground of FREE lanes never pays for them)
+    const HeardChord& chordAt(core::Tick t) {
+        HeardChord& c = queued_.at > chord_.at && t >= queued_.at ? queued_ : chord_;
+        if (c.pscale != pj_.scale) dealTones(c);
+        return c;
+    }
+    void startHarmony(core::Tick at);
+    void stepHarmony(core::Tick tick, int ps);
+    void deal(HeardChord& c, int gi, core::Tick at, const HeardChord* from, int startBar);
+    void dealTones(HeardChord& c);
+    void dealQueued(core::Tick at, int gi);
+    void publishChords();
+    int harmonyNote(int root, Follow f, int notch, const HeardChord& c) const;
+    int pitchedNotes(int li, Follow f, const StepRead& st, const HeardChord& c, int* out);
+    int chordVoicing(int li, const HeardChord& c, int tonic, int notch, int* out);
+    int strayed(int li, int pct, Follow f, int note, core::Tick t, uint32_t k) const;
     void hear(int li, core::Tick t, int vel, int value, int rank, uint8_t from, uint8_t side = 0);   // side: a shadowed slot's sideTag, else 0
     int heardBy(int s, bool home, int li, core::Tick w, worlds::WorldHit* out, int cap);
     void syncLane(int li, uint32_t nowMs, int laneStep);
@@ -319,6 +354,7 @@ class Sequencer {
     void dropStarts();
     void deliver(uint64_t end, uint32_t nowMs);
     uint64_t timeOf(const Ev& e) const;
+    uint64_t lineSample(core::TickPos line);   // down(ticks_.sampleOf(line)), kept for the step being read (lineKey_)
     void playLive(int frames);   // the lane keys played on HOME since the last block (Transport::live), each on its own sample
     void retime(core::TickPos from);   // a new anchor: what is queued at or after `from` moves with it
     double stepSamples() const { return sr_ * 60.0 / bpm() / 4.0; }
@@ -335,6 +371,9 @@ class Sequencer {
     uint64_t clock_ = 0;
     uint32_t lastMs_ = 0;   // the block's time in ms (the lane LED flash of a key played)
     core::TickClock ticks_;       // where each step and each position inside one falls (samples), from PLAY
+    static constexpr core::TickPos kNoLine = ~core::TickPos(0);
+    core::TickPos lineKey_ = kNoLine;   // lineSample's memo: cleared wherever ticks_ changes
+    uint64_t lineAt_ = 0;
     bool running_ = false;
     bool ending_ = false;         // the last step of a song that stops has played; stop where the next would start
     uint32_t gen_ = 0;            // Transport::playGen when this run started
@@ -394,6 +433,13 @@ class Sequencer {
     uint8_t groundSwing_ = kFollowSwing;
     int clockBpm_ = -1, clockSwing_ = -1;   // the tempo and swing the tick clock runs at (process: a new one takes hold at the next step)
     void readTempo() { const Ground& g = ground(); groundBpm_ = g.bpm; groundSwing_ = g.swing; }
+    HeardChord chord_, queued_;   // sounding, and dealt for the next bar line (queued_.at > chord_.at while one waits)
+    core::Tick advanceAt_ = kNoAdvance;   // ADV_WORLD: the earliest hit on the progression's channel not yet spent on a change
+    core::Tick advanceSpent_ = 0;         // the bar line of the last world-driven change: a hit before it (one burst) is spent
+    uint16_t chordSerial_ = 0;
+    int voice_[kLanes][kMaxChordNotes] = {};   // each CHORD lane's last led voicing, before SPREAD (voiceLead's prev)
+    uint8_t voiceN_[kLanes] = {};
+    uint16_t voiceSerial_[kLanes] = {}, voiceKey_[kLanes] = {};   // the chord and (notch, stack, spread) it was led for
     static_assert(kLanes <= 16, "early_ has a bit per lane");
 };
 
