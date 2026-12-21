@@ -160,7 +160,7 @@ std::string facts() {
         Section s(o, "numbers", '{');   // what the prose may count: {{n:lanes}}
         const struct { const char* name; int v; } kRows[] = {
             {"lanes", cap::kLanes}, {"steps", cap::kMaxSteps}, {"grounds", cap::kGrounds}, {"ground bars", cap::kGroundBars}, {"voices", cap::kVoices},
-            {"sampler voices", cap::kSamplerVoices}, {"locks per step", cap::kLocksPerStep}, {"chord slots", cap::kChordSlots}, {"undos", cap::kUndoLevels},
+            {"sampler voices", cap::kSamplerVoices}, {"locks per step", cap::kLocksPerStep}, {"chord slots", cap::kChordSlots}, {"undos", cap::kUndoGestures},
             {"amps", cap::kAmpSlots}, {"song slots", kCardSlots}, {"factory songs", kFactoryProjects}, {"hand", cap::kHandSlots},
         };
         for (const auto& r : kRows) s.row() << q(r.name) << ": " << r.v;

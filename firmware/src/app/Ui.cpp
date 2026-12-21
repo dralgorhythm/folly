@@ -831,15 +831,14 @@ void Ui::addKey() {
     Str<40> lab;
     lab.add("PRINT LANE ").num(li + 1);
     undo_.name(lab.c_str());
-    static StepLock old[cap::kGroundLocks];   // the lane's locks as they are (not on the stack)
-    int nOld = 0;
+    int nOld = 0;   // the lane's locks as they are
     for (int i = 0; i < g.nLocks; ++i)
-        if (g.locks[i].pos >= stepPos(li, 0) && g.locks[i].pos < stepPos(li + 1, 0)) old[nOld++] = g.locks[i];
+        if (g.locks[i].pos >= stepPos(li, 0) && g.locks[i].pos < stepPos(li + 1, 0)) printed_[nOld++] = g.locks[i];
     int lost;
     {
         const AudioHold hold(engine_);   // the sequencer reads the lane's steps and locks: it sees all of it, or none
         const bool chords = ph && ph->kind == (uint8_t)Role::Chord;   // (read before the print: it turns the lane to steps)
-        lost = applyPrint(g, li, plan, old, nOld);
+        lost = applyPrint(g, li, plan, printed_, nOld);
         for (int j = 0; chords && j < plan.len; ++j)   // a chord phrase's hits are chords (F02 plays them so): printed as a chord lock each
             if (stepOn(plan.steps[j]) && !setLock(g, stepPos(li, j), (uint8_t)(kLockStep + LS_CHORD), 1)) ++lost;
         tp_.reread = (uint16_t)(tp_.reread | 1u << li);   // (the step before read its next step as it was, #456)
@@ -1050,6 +1049,8 @@ void Ui::exportSong() {
 // What a project that has just arrived needs
 // The song in memory goes for another (UNDO brings it back as it is, with its Ground): the cards and TEMP leave it first, so none of it reaches the next.
 void Ui::leaveSong() {
+    settleKitSwap(pj_, tp_, engine_);
+    tempEnds(pj_, tp_, engine_);
     undo_.leaves(tp_.pat);
     performersHome(pj_, tp_, engine_);
 }

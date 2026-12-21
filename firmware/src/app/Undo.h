@@ -152,10 +152,17 @@ public:
     }
     const Project& gone() const { return *gone_; }
 
-    // The song in memory is about to go for another: the Ground it is left on goes back with it.
+    // The song in memory is about to go for another (nothing is away any more): what a TEMP hold left is a gesture of its own, before the one
+    // that takes the song, and the Ground it is left on goes back with it.
     void leaves(int ground) {
+        landIf();
+        wide_ = true;
+        at_ = 0;
+        finish();
         beside.ground = ground;
         settled();
+        open(0);
+        at_ = 0;
     }
 
     // ---- undo, redo. ready() first (it may read all of the project), then the caller holds the audio, and if nothing came in between (still)

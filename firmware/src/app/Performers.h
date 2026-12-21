@@ -43,14 +43,24 @@ DBOY_COLD inline void copyClean(const Project& pj, const Transport& tp, EngineCo
     t.home(out);
 }
 
-// Another song is in memory, or about to be: no change waits for its bar line any more, and TEMP has nothing to take home. Audio held.
-DBOY_COLD inline void landingsGone(Transport& tp) {
-    TempLog& t = tp.temp;
+inline void tempOver(TempLog& t) {   // nothing held, nothing to take home
     t.n = 0;
     t.worlds = 0;
     t.held = 0;
     t.gliding = 0;
     t.landed = t.posted;
+}
+
+// A TEMP hold ends here and now, everything it moved at home. Stopped only.
+DBOY_COLD inline void tempEnds(Project& pj, Transport& tp, EngineControl& engine) {
+    const AudioHold hold(engine);
+    tempHome(pj, tp.temp);
+    tempOver(tp.temp);
+}
+
+// Another song is in memory, or about to be: no change waits for its bar line any more, and TEMP has nothing to take home. Audio held.
+DBOY_COLD inline void landingsGone(Transport& tp) {
+    tempOver(tp.temp);
     tp.kit.engineLanes = 0;
     tp.kit.landed = tp.kit.posted;
     tp.kit.settled = tp.kit.posted;

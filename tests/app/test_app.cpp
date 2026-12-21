@@ -5493,6 +5493,7 @@ static void testPasteHoldsAudio() {
     Rig r;
     r.home();
     r.key(Key::Copy);
+    r.ui->keyDown(Key::Shift); r.ui->layerDown(1); r.ui->layerUp(1); r.ui->keyUp(Key::Shift);
     int h = r.sv.holds;
     r.key(Key::Paste);
     ok(r.sv.holds == h + 1 && r.sv.held == 0, "a pasted lane is copied under the audio hold, and let go");
@@ -5500,6 +5501,7 @@ static void testPasteHoldsAudio() {
     r.key(Key::SongK);
     ok(r.sv.holds == h + 1 && r.sv.held == 0, "its undo restores the lane under the hold");
     r.shiftKey(Key::Copy);
+    r.shiftKey(Key::Right);
     h = r.sv.holds;
     r.shiftKey(Key::Paste);
     ok(r.sv.holds == h + 1 && r.sv.held == 0, "a pasted pattern is copied under the audio hold");

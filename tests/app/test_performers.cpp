@@ -122,6 +122,7 @@ void everyCard() {
         projects(r, 0);
         save(r);
         const auto song = inSlot(r, 0);
+        r.ui->undoing().start();   // (the song was written here, not played)
         hand(r, 0);
         for (uint32_t s = 1; s < (d->life ? d->life * 16u : 60u); ++s) r.tp.cards.step(*r.pj, s, CardCtx{0, 0, nullptr});   // ramps under way
         const bool down = r.tp.cards.any();
@@ -149,7 +150,8 @@ void everyCard() {
         const auto next = copyOf(*r.pj);
         ok(!r.tp.cards.any() && differs(*next, *other).empty(), n + ": the next song starts with an empty table," + differs(*next, *other));
         undo(r);
-        ok(!r.tp.cards.any() && differs(*r.pj, *song).empty(), n + ": UNDO of the load brings the song back without it," + differs(*r.pj, *song));
+        ok(r.tp.cards.any() && differs(*playing, *r.pj).empty(), n + ": UNDO of the load brings the song back with the card on it," + differs(*playing, *r.pj));
+        ok(differs(r.ui->clean(), *song).empty(), n + ": and under the card it is the song's own," + differs(r.ui->clean(), *song));
     }
 }
 
@@ -328,6 +330,7 @@ void randomSets() {
         projects(r, 0);
         save(r);
         const auto song = inSlot(r, 0);
+        r.ui->undoing().start();   // (the songs were written here, not played)
         Kit staged{};
         r.tp.kit.staged = &staged;
         run(r, 1);
@@ -347,7 +350,7 @@ void randomSets() {
                 r.ui->keyUp(Key::StepK);
                 run(r, rnd(8));
                 undo(r);
-                ok(differs(*r.pj, *song).empty(), who + ": back after " + std::to_string(s) + " moves:" + differs(*r.pj, *song));
+                ok(differs(r.ui->clean(), *song).empty(), who + ": back after " + std::to_string(s) + " moves:" + differs(r.ui->clean(), *song));
                 key(r, Key::Lane);
                 key(r, Key::Play);
             } else if (hands && (!temps || what < 4)) {
