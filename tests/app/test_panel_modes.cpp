@@ -90,17 +90,14 @@ int main() {
     FxMode fx(panel);
     ProjectMode project(panel);
 
-    // PLAY's eight knobs are what the mockup has: PLAYED BY on T3, PATTERN on T4 (proves bindings() runs with no shell)
-    ok(bindAt(play, 2).id == PlayMode::PlayedBy, "PLAY T3 is PLAYED BY");
-    ok(bindAt(play, 3).id == PlayMode::PatternSel, "PLAY T4 is PATTERN");
+    // HOME's top row is the band (design 5): ENERGY on T3, MAIN on T4 (proves bindings() runs with no shell)
+    ok(bindAt(play, 2).bd == BD::Energy, "PLAY T3 is ENERGY");
+    ok(bindAt(play, 3).bd == BD::Master, "PLAY T4 is MAIN");
 
     // PLAY's arrows pick a lane through the panel, not a friend write into Ui::sel_
     play.key(Key::Down);
     ok(panel.lanePicked == (0 + 1) % kLanes, "PLAY DOWN selects the next lane through Panel::selectLane");
 
-    // PATTERN turns ask the panel to switch pattern
-    play.apply(Bind::of(PlayMode::PatternSel), +1);
-    ok(panel.patternPicked == 1, "PLAY PATTERN +1 asks Panel::selectPattern(1)");
 
     // MIX is one page: no keys of its own (its key again is the panel map's: home)
     ok(bindAt(mix, 0).bd == BD::PartLevel && bindAt(mix, 7).bd == BD::Master, "MIX: the sounds' levels and the master");

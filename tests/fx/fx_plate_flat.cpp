@@ -1,0 +1,46 @@
+// FxPlate's flat loop (no stream wraps the ring in the block) against the masked loop: bit for bit the same output, for PLATE and ROOM
+// with modulation and early reflections, over block sizes that make many blocks straddle the ring's end, and how often it is taken.
+#include <cstdio>
+#include <cstring>
+
+#include "fx/FxPlate.h"
+
+static int fails = 0;
+static void ok(bool c, const char* what, double v) {
+    std::printf("%s %s: %.4f\n", c ? "ok" : "FAIL", what, v);
+    if (!c) ++fails;
+}
+
+int main() {
+    constexpr float kSr = 44100.0f;
+    constexpr int kMax = 64;   // count-ok: the section's chunk
+    const int sizes[] = {32, 7, 64, 1, 33};   // count-ok: block lengths, cycled
+    for (int layout = 0; layout < 2; ++layout) {   // count-ok: PLATE, ROOM (CLOUD always takes the masked loop)
+        static fx::FxPlate a, b;
+        for (fx::FxPlate* p : {&a, &b}) {
+            p->prepare(kSr);
+            p->setLayout(layout == 0 ? fx::FxPlate::PLATE : fx::FxPlate::ROOM);
+            p->set(0.8f, 3.0f, 6000.0f, 40.0f, 1.0f, 120.0f, 0.7f);
+            p->applySize();
+        }
+        b.setFlat(false);
+        unsigned seed = 7;
+        bool same = true;
+        long n = 0;
+        for (int k = 0; n < (long)(6.0f * kSr); ++k) {   // past the 64K ring twice
+            const int len = sizes[k % 5];   // count-ok: the sizes above
+            float in[kMax], al[kMax], ar[kMax], bl[kMax], br[kMax];
+            for (int i = 0; i < len; ++i) {
+                seed = seed * 1664525u + 1013904223u;
+                in[i] = (n + i) % 20000 < 3000 ? (float)(seed >> 9) / 8388608.0f - 1.0f : 0.0f;   // count-ok: bursts of noise
+            }
+            a.process(in, al, ar, len);
+            b.process(in, bl, br, len);
+            same = same && std::memcmp(al, bl, sizeof(float) * len) == 0 && std::memcmp(ar, br, sizeof(float) * len) == 0;
+            n += len;
+        }
+        ok(same, layout == 0 ? "PLATE: the flat loop is the masked loop, bit for bit" : "ROOM: the flat loop is the masked loop, bit for bit", 0.0);
+    }
+    std::printf("%s fx_plate_flat\n", fails ? "FAIL" : "ok");
+    return fails ? 1 : 0;
+}

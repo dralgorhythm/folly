@@ -8,11 +8,17 @@ seed 1
 bars 16
 1.1.0 key Play tap          # Ground 1 plays: kick, hats and the bass on the first step
 1.2.0 shot opening
-4.1.0 turn 3 1              # Ground 1b next
+4.1.0 key Shift down              # Ground 1b next
+4.1.0 key Right tap          # (SHIFT + the arrow: the Ground, design L9; was the T4 PATTERN knob)
+4.1.0 key Shift up
 5.2.0 shot build
-8.1.0 turn 3 1              # Ground 2 next
+8.1.0 key Shift down              # Ground 2 next
+8.1.0 key Right tap          # (SHIFT + the arrow: the Ground, design L9; was the T4 PATTERN knob)
+8.1.0 key Shift up
 9.2.0 shot break
-12.1.0 turn 3 1             # Ground 3 next
+12.1.0 key Shift down             # Ground 3 next
+12.1.0 key Right tap          # (SHIFT + the arrow: the Ground, design L9; was the T4 PATTERN knob)
+12.1.0 key Shift up
 12.1.0 key Fill down        # FILL through the break's last bar ...
 12.2.0 shot fill
 13.1.10 key Fill up         # ... let go on the drop: 13.1 drops (the bar line, not the hand)
