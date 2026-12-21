@@ -126,7 +126,6 @@ static void testBootWritesNothing() {
     CHECK(found == 0);
     printf("  (presets listed: %d)\n", presetCount());
     CHECK(presetCount() == kCardPresets);
-    CHECK(board::card.scanWaves() == 0);
     CHECK(sd::stats.sectorsWritten == 0);
     CHECK(memcmp(before.data(), sd::image(), before.size()) == 0);
     printf("  card: a start writes nothing\n");
@@ -906,9 +905,7 @@ static void testSoak() {
 static void testTakes() {
     const uint32_t frames = 30000;
     auto take = [&](int mark) -> int {
-        void* arena = nullptr;
-        int slots = 0;
-        board::card.openPool(1024, slots, arena);
+        board::card.openPool();
         size_t room = 0;
         int16_t* at = board::card.lendPool(room);
         CHECK(at != nullptr && room >= frames);

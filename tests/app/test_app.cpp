@@ -47,6 +47,12 @@ static bool baseHit(const LaneEd& l, int i, bool fill) {   // the Euclid rhythm 
     const int k = fill ? (h.euK * 2 < h.len ? h.euK * 2 : h.len) : h.euK;
     return euclidHit(h.len, k, h.euR, i % h.len);
 }
+// a card preset laid on a sound's values as pages (the preset's own engine), its COLOUR thrown away
+static bool applyPresetIndex(int16_t pg[kSynthPages][kParamsPerPage], int id) {
+    static_assert(kSynthPages * kParamsPerPage == cap::kSoundParams, "pages are a sound's values");
+    int16_t colour[cap::kColourParams] = {};
+    return applyPresetSound(presetEngine(id), &pg[0][0], colour, id);
+}
 static bool isSampler(const Project& pj, int s) { return pj.sounds[s].engine == core::unit::Sampler; }
 static bool isIdlePart(const Project& pj, int s) { return (pj.idle >> s) & 1; }
 static void refreshIdleParts(Project& pj, uint32_t busy = 0) { refreshIdle(pj, busy); }
@@ -4027,7 +4033,7 @@ static void testPresetFx() {
     // find presets: one with a delay and a reverb send, one with nothing
     int rich = -1, plain = -1;
     FxSettings probe;
-    for (int k = kBasePresets; k < presetCount(); ++k) {
+    for (int k = 0; k < presetCount(); ++k) {
         const int i = presetIdAt(k);
         if (presetEngine(i) != core::unit::Cathode) continue;   // (the engines' own presets are not CATHODE pages)
         presetLoad(i);
@@ -4087,7 +4093,7 @@ static void testPresetFx() {
     // a preset without an amp leaves the AMP view at its real defaults; every preset's effects are inside the knob ranges
     {
         int offDefaults = 0, offTotal = 0, ranges = 0;
-        for (int k = kBasePresets; k < presetCount(); ++k) {
+        for (int k = 0; k < presetCount(); ++k) {
             const int i = presetIdAt(k);
             if (presetEngine(i) != core::unit::Cathode) continue;   // (the engines' own presets are not CATHODE pages)
             presetLoad(i);
