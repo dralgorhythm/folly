@@ -89,7 +89,7 @@ void Sequencer::removeAt(int i) {
 // queued start with the highest rank number above its own (Energy's order: the least essential goes), else it is dropped itself. A dropped
 // start is never silent: the trace says why.
 __attribute__((noinline, cold)) bool Sequencer::makeRoom(const Ev& in) {
-    if (in.fx != 0) return false;
+    if (in.fx != 0) { forget(in); return false; }
     if (!in.start) { sink_.noteOff(in.note.part, in.handle, 0); return false; }
     int worst = -1;
     for (int i = 0, n = q_.count(); i < n; ++i) {
@@ -139,7 +139,8 @@ void Sequencer::deliver(uint64_t end, uint32_t nowMs) {
         Ev& e = q_[slot];   // (nothing takes a slot until this one is given back or entered again, so it stays whole)
         const int off = e.at > clock_ ? (int)(e.at - clock_) : 0;
         if (e.fx == 1) {
-            sink_.fxSet(e.note.lane, e.note.part, e.note.locks, e.note.nLocks, e.token, off);
+            sink_.fxSet(e.note.lane, e.note.part, fxShelf_.locks(e.note.ahead), fxShelf_.count(e.note.ahead), e.token, off);
+            fxShelf_.release(e.note.ahead);
         } else if (e.fx == 2) {
             sink_.fxRelease(e.note.lane, e.token, off);
         } else if (e.start) {
@@ -218,7 +219,6 @@ __attribute__((noinline)) void Sequencer::playLive(int frames) {   // (out of li
         const int notch = head(li).base + (h.notch == kLiveBase ? 0 : h.notch);   // a note key (H04c): notches over BASE
         e.note.pitch = (int8_t)(smp ? 0 : clampi(f == Follow::Free ? scaled(laneRoot(li)) : harm_.note(laneRoot(li), f, notch, harm_.sounding()), 0, 127));
         e.note.tick = core::tickOf(tp_.gstep >= 0 ? (uint32_t)tp_.gstep : 0u, 0);
-        e.note.nLocks = 0;
         tp_.hitAtMs[li] = lastMs_;
         probe(ProbeKind::Hit, e.note.tick, li, (uint8_t)core::Origin::Live, h.vel);
         push(e);
@@ -470,8 +470,7 @@ void Sequencer::echoNote(const Ev& src, int target, int raw) {
         e.note.sampler = smp ? 1 : 0;
         e.note.slice = -1;
         e.note.sliceRev = 0;
-        e.note.nLocks = 0;   // (the target's locks name its engine's parameters, not f's)
-        e.note.ahead = NoteStart::kNoAhead;
+        e.note.ahead = NoteStart::kNoAhead;   // (the target's locks name its engine's parameters, not f's)
         e.ghost = 0;
         push(e);
     }
@@ -623,14 +622,13 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
     e.notch = 0;
     e.token = 0;
     // the sound locks go with each note; the effects locks (sends, amp) are the step's own: set at its start, let go at its end
-    Lock fxl[kLocksPerStep];
+    Lock fxl[kLocksPerStep], sl[kLocksPerStep];
     int nf = 0, ns = 0;
     for (int k = 0; k < nAll; ++k) {
         const Lock& lk = all[k];
         if (lockIsFx(lk.key)) fxl[nf++] = lk;
-        else e.note.locks[ns++] = lk;
+        else sl[ns++] = lk;
     }
-    e.note.nLocks = (uint8_t)ns;
     if (nf) pushFxLocks(li, part, fxl, nf, at < line ? at : line, line + kPosPerStep);
     const uint64_t lineAt = lineSample(line);   // (the line's sample, read from the clock once per step for every lane: K4, step is memory-bound)
     // a note at `pos` (plus `lagSec`, a strum's), `gate` long; both in musical time, so the tick clock places them, swing and all
@@ -643,7 +641,7 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
         e.lag = (uint32_t)(lagSec * sr_ + 0.5);
         e.gate = gate;
         e.at = pos == line ? lineAt + e.lag : timeOf(e);   // (on the line: timeOf's OnStep rule is down(b) + down(0.5) + lag, and minAt is 0)
-        if (ns) reserve(e, ns);
+        if (ns) reserve(e, sl, ns);
         push(e);
     };
     const Arp& arp = laneArp(li);
@@ -835,15 +833,15 @@ void Sequencer::pushFxLocks(int li, int part, const Lock* locks, int n, core::Ti
     f.token = ++fxToken_ ? fxToken_ : ++fxToken_;
     f.note.part = (uint8_t)part;
     f.note.lane = (uint8_t)li;
-    f.note.nLocks = (uint8_t)n;
-    for (int k = 0; k < n; ++k) f.note.locks[k] = locks[k];
+    f.note.ahead = fxShelf_.reserve(li, locks, n);
+    if (f.note.ahead == NoteStart::kNoAhead) { ++locksUnkept_; return; }   // (no room for the set: the step plays without its effects locks)
     push(f);
     f.fx = 2;
     f.pos = until;
     f.rule = Near;
     f.minAt = f.at + 1;
     f.at = timeOf(f);
-    f.note.nLocks = 0;
+    f.note.ahead = NoteStart::kNoAhead;
     push(f);
 }
 
@@ -901,14 +899,13 @@ void Sequencer::syncLane(int li, uint32_t nowMs, int laneStep) {
         e.note.pitch = (int8_t)clampi(st.note, -48, 48);
         e.note.vel01 = (float)(st.vel * laneLevel(li) / 127.0);
         int ns = 0;
-        Lock all[kLocksPerStep];
+        Lock all[kLocksPerStep], sl[kLocksPerStep];
         for (int i = 0, n = stepLocks(li, si, all); i < n; ++i) {   // (the loop is the lane's: a step cannot play another sample's slices)
             const Lock& lk = all[i];
-            if (!lockIsFx(lk.key) && lk.key != lockKey(PG_SMP, 0)) e.note.locks[ns++] = lk;
+            if (!lockIsFx(lk.key) && lk.key != lockKey(PG_SMP, 0)) sl[ns++] = lk;
         }
-        e.note.nLocks = 0;
         e.note.ahead = NoteStart::kNoAhead;
-        if (ns) reserve(e, ns);
+        if (ns) reserve(e, sl, ns);
         e.note.slice = (int8_t)k;
         e.note.sliceRev = rev;
         e.pos = stepAt + (core::TickPos)(at * (double)kPosPerStep + 0.5);
@@ -1008,6 +1005,7 @@ void Sequencer::tapHit(int s, int gi, int ps, const worlds::TimedHit& h, core::T
         const bool smp = laneSampler(li);
         Ev e;
         memset(&e, 0, sizeof(e));
+        e.note.ahead = NoteStart::kNoAhead;   // (0 would name the sink's first lock set: a world hit carries none)
         e.pos = e.from = posOf(at);
         e.rule = Near;
         e.start = true;

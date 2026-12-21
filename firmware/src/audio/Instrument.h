@@ -6,6 +6,7 @@
 #include "app/CostBridge.h"
 #include "app/Model.h"
 #include "app/SampleLib.h"
+#include "app/LockShelf.h"
 #include "app/Sequencer.h"
 #include "app/Transport.h"
 #include "audio/AudioRenderer.h"
@@ -329,10 +330,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     Ahead aheadOf_[app::kSounds];
     AheadCounts ahead_;
     // reserveAhead's locks: two steps in flight per lane (the one sounding, the one read ahead). The audio interrupt alone touches it.
-    struct Reserved { uint8_t refs = 0, lane = 0, n = 0; app::Lock locks[app::kLocksPerStep]; };
-    static constexpr int kReserved = cap::kLanes * 2;
-    Reserved reserved_[kReserved];
-    int takeAhead(uint8_t handle, app::Lock* out);   // the handle's locks into out (their count), and one release
+    app::LockShelf<cap::kLanes * 2> reserved_;
     sounds::Table aheadTable_;       // prebuild's resolved sound (main loop)
     bool aheadFits(int p, const app::Lock* locks, int n) const;
     VoiceState voices_[app::kSounds][CathodePart::kVoices];

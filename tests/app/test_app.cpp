@@ -97,9 +97,12 @@ struct Rec : NoteSink {
     std::vector<Off> offs;
     const Sequencer* seq = nullptr;
     std::vector<int> pitchOf;   // handle -> pitch: every note gets its own handle
+    LockShelf<kLanes * 4> shelf;   // the starts' sound locks, as the instrument keeps them (X03c)
+    uint8_t reserveAhead(int lane, const Lock* locks, int n) override { return shelf.reserve(lane, locks, n); }
+    void releaseAhead(uint8_t h) override { shelf.release(h); }
     int32_t noteOn(const NoteStart& n, int offset) override {
-        On o{n.part, n.pattern, n.lane, n.pitch, n.vel01, n.nLocks, {}, seq->sampleClock() + offset};
-        for (int i = 0; i < n.nLocks; ++i) o.locks[i] = n.locks[i];
+        On o{n.part, n.pattern, n.lane, n.pitch, n.vel01, 0, {}, seq->sampleClock() + offset};
+        o.nLocks = shelf.take(n.ahead, o.locks);   // (the start names its locks by handle, X03c)
         o.slice = n.slice;
         o.sliceRev = n.sliceRev;
         ons.push_back(o);
