@@ -323,9 +323,34 @@ void testWorldAdvance() {
           changes, taps.size(), midBar, unearned);
 }
 
+// C11b: a sampler lane on KEY or CHORD plays the same harmony as a synth lane would, as semitones over the lane's tonic (the instrument tunes a
+// sample tagged with a root to the key, so degree 0 sounds the key); a FREE sampler lane still reads its note as plain semitones.
+void makeSamplerBand(app::Project& pj) {
+    makeBand(pj);
+    for (int l : {kBass, kPad, kLead, kFree}) pj.sounds[l].engine = core::unit::Sampler;
+}
+void testSamplerFollows() {
+    g_opts = Opts{};
+    Run synth(makeBand), smp(makeSamplerBand);
+    synth.play(8);
+    smp.play(8);
+    for (int l : {kBass, kPad, kLead}) {
+        const std::vector<Note> a = synth.lane(l), b = smp.lane(l);
+        const int tonic = app::laneTonic(smp.pj->grounds[0].lanes[l].root, kKeyA);
+        int off = 0;
+        for (size_t k = 0; k < a.size() && k < b.size(); ++k) off += b[k].tick != a[k].tick || b[k].pitch != a[k].pitch - tonic;
+        CHECK(a.size() == b.size() && !a.empty() && off == 0, "sampler lane %d: %zu notes vs %zu, %d not the synth's less the tonic %d", l, b.size(), a.size(), off, tonic);
+    }
+    int notSeven = 0;
+    const std::vector<Note> f = smp.lane(kFree);
+    for (const Note& n : f) notSeven += n.pitch != 7;
+    CHECK(!f.empty() && notSeven == 0, "FREE sampler lane: %d of %zu notes not +7 semitones", notSeven, f.size());
+}
+
 }   // namespace
 
 int main() {
+    testSamplerFollows();
     testProgression();
     testStackSpreadBorrow();
     testWander();

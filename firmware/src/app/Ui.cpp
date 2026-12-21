@@ -1157,8 +1157,7 @@ void Ui::pressLayer(int i) {
 // STEP on a KEY or CHORD lane (H04c, design 14.5): the lane keys are ten notes, BASE and up (KEY: scale degrees, CHORD: chord tones); a FREE
 // lane keeps the step grid (SHIFT + a key selects that lane either way: layerDown). Stopped, a note is written at the cursor, which moves on; playing, it sounds,
 // and with REC it is written where it fell (writeRecorded).
-bool Ui::noteLane() const {
-    if (sound().engine == core::unit::Sampler) return false;
+bool Ui::noteLane() const {   // (a sampler lane too: KEY or CHORD plays its sample over the lane's tonic, C11b)
     const Follow f = (Follow)lane().pitch;
     return f == Follow::Key || f == Follow::Chord;
 }

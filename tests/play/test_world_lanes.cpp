@@ -285,7 +285,7 @@ void testOneDearThingPerBlock() {
 // chord, within RANGE of BASE; RANGE 0 plays BASE; FREE stays the root; a borrowed slot changes the chord; STRAY moves a note one notch, never
 // further; REACH widens RANGE while FILL is held; the notes do not depend on the audio block size.
 constexpr int kKeyA = 9, kMinor = 2, kRootA3 = 57;
-int g_stray = 0, g_reach = 0, g_borrow = 0;
+int g_stray = 0, g_reach = 0, g_borrow = 0, g_sampler = 0;
 void makePitched(app::Project& pj) {
     play::makeWorldsSandpile(pj);
     pj.key = kKeyA;
@@ -305,6 +305,7 @@ void makePitched(app::Project& pj) {
         h.range = (uint8_t)range[l];
         h.stray = (uint8_t)g_stray;
         h.reach = (uint8_t)g_reach;
+        if (g_sampler) pj.sounds[l].engine = core::unit::Sampler;
     }
 }
 bool inSet(int note, const std::vector<int>& allowed) { return std::find(allowed.begin(), allowed.end(), note) != allowed.end(); }
@@ -345,6 +346,16 @@ void testWorldPitch() {
     Run b(makePitched);   // the same run in blocks of 128: the same notes
     b.play(8, 128);
     CHECK(b.pitches(0) == key && b.pitches(1) == chord, "notes depend on the block size");
+
+    g_sampler = 1;   // C11b: on sampler lanes the same hits play the same notes as semitones over the tonic (A3); FREE plays the sample as it is
+    Run smp(makePitched);
+    smp.play(8, 32);
+    std::vector<int> keyS = key, chordS = chord;
+    for (int& n : keyS) n -= kRootA3;
+    for (int& n : chordS) n -= kRootA3;
+    CHECK(smp.pitches(0) == keyS && smp.pitches(1) == chordS && distinct(smp.pitches(2)) == 1 && smp.pitches(2)[0] == 0,
+          "sampler lanes: KEY %zu, CHORD %zu notes not the synth's less the tonic, or FREE not 0", smp.pitches(0).size(), smp.pitches(1).size());
+    g_sampler = 0;
 
     g_borrow = 1;   // a borrowed iv in A minor is D major: F# where F was
     Run m(makePitched);

@@ -45,9 +45,10 @@ constexpr bool fldMatches(Fld f) {
 // ---- the rows' own words, for a value a number does not say
 static void showNote(const BindCtx& x, int v, Cell& c) {
     const bool smp = x.pj.sounds[x.lane].engine == core::unit::Sampler;
-    c.label.add(smp ? "PITCH" : "NOTE");
-    if (!smp && stepDegree(x.pj, x.ln, v, c.value)) {   // a KEY or CHORD lane (H04c): the degree or chord tone, and on KEY what plays
-        const int m = stepPitch(x.pj, x.ln, v);
+    const bool follows = stepFollow(x.ln) != Follow::Free;
+    c.label.add(smp && !follows ? "PITCH" : "NOTE");
+    if (stepDegree(x.pj, x.ln, v, c.value)) {   // a KEY or CHORD lane (H04c): the degree or chord tone, and on a synth KEY lane what plays
+        const int m = smp ? -1 : stepPitch(x.pj, x.ln, v);   // (a sampler's pitch is its sample's root, tuned to the key: no note to name)
         if (m >= 0) noteName(c.dest, m);
         return;
     }
