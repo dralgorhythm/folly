@@ -40,6 +40,9 @@ rm -rf "$tmp"
 step "the factory deck (content/deck/cards.json: ids, face lengths, slots, firmware names, plain lines)"
 runf "." python3 tools/deck.py check
 runf "reported|FAILED" python3 tools/deck.py --self-test
+step "the twelve Starters (each Starter's brief: sounds, worlds, lanes against the firmware; StarterTable.inc is what it bakes)"
+runf "starters:|FAILED" python3 tools/starters.py check
+runf "reported|FAILED" python3 tools/starters.py --self-test
 
 step "data packs (content/packs/*: PACK.NPK is what src bakes to and reads back; damaged packs refused)"
 runf "." python3 tools/bake_pack.py check
