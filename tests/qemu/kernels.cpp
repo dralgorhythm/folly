@@ -41,6 +41,7 @@
 #include "worlds/Loom.h"
 #include "worlds/Sandpile.h"
 #include "worlds/Constellation.h"
+#include "worlds/Tombola.h"
 #include "worlds/Traffic.h"
 #include "worlds/Transport.h"
 #include "worlds/WorldHost.h"
@@ -215,6 +216,14 @@ void ringingPrepare() {
     worlds::start(world, &worlds::ringing::kDesc, 7, worlds::ringing::kPreset[worlds::ringing::kWedding].knobs);
     world.mischief = 127;
     for (worldTick = 0; worldTick < 2 * core::kTicksPerBar;) ringingTick();   // settle
+}
+// Tombola's dearest: Rattle's knobs with all eight beads (every pair checked every tick, none settling)
+void tombolaPrepare() {
+    uint8_t k[cap::kWorldKnobs];
+    for (int i = 0; i < cap::kWorldKnobs; ++i) k[i] = worlds::tombola::kPreset[worlds::tombola::kRattle].knobs[i];
+    k[worlds::tombola::kBalls] = 127;
+    world.mischief = 0;   // the shared slot keeps the row before's Mischief (Ringing sets 127): this row is Mischief 0
+    worldPrepare(&worlds::tombola::kDesc, k);
 }
 // Traffic's step, worst tick: the most cars (24) at LIMIT 5 on a 64-cell road past four flags, Mischief braking: the tick a step's
 // four rules, its passes and its readings run (the other 23 ticks only sound passes)
@@ -435,7 +444,9 @@ const Kernel kKernels[] = {
     {"world.constellation.step", [] { static const uint8_t knobs[4] = {64, 0, 64, 127}; worldPrepare(&worlds::constellation::kDesc, knobs); },
      [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }, kRuns, true},
     {"world.ringing", ringingPrepare, ringingTick},
-    {"world.traffic", [] { worldPrepare(&worlds::traffic::kDesc, worlds::traffic::kPreset[worlds::traffic::kRushHour].knobs); },
+    {"world.tombola", tombolaPrepare, [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
+    {"world.tombola.worst", tombolaPrepare, [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }, kRuns, true},
+    {"world.traffic", [] { world.mischief = 0; worldPrepare(&worlds::traffic::kDesc, worlds::traffic::kPreset[worlds::traffic::kRushHour].knobs); },
      [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
     {"world.traffic.step", trafficPrepare, [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }, kRuns, true},
     {"seq.block", seqPrepare, [] { seq->process(kBlock, 0); }, kSeqRuns},
