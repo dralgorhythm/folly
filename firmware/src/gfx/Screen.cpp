@@ -3,6 +3,7 @@
 #include <math.h>
 
 #include "app/Fmt.h"
+#include "app/KeyMap.h"
 #include "app/MidiMap.h"
 #include "app/Panel.h"
 #include "app/Roles.h"
@@ -252,10 +253,13 @@ static void drawFrame(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
         sideCap(cv, kSideL, kSideLW, kCapTopY, tag.c_str(), kLock, at.c_str(), kLock, kLock);
     } else {
         capsule(cv, kSideL, kCapTopY, kSideLW, kCapH);
-        cv.text(F::kDisplay700_16, kSideL + kSideLW / 2, kCapTopY + 6, tag.c_str(), acc, Align::Center, kLs02, kSideLW - 6);
+        cv.text(F::kDisplay700_16, kSideL + kSideLW / 2, kCapTopY + 4, tag.c_str(), acc, Align::Center, kLs02, kSideLW - 6);
+        // under it, the key's printed cap when the page isn't named for it (EXCITE opens from FLT 1): the panel says which key you pressed
+        const char* cap = pl != Place::Count ? app::keymap::capOf(viewOf(pl).key) : nullptr;
+        if (cap && strcmp(cap, viewOf(pl).name) != 0) cv.text(F::kDisplay600_16, kSideL + kSideLW / 2, kCapTopY + 20, cap, kCapMute, Align::Center, kLs02, kSideLW - 6);
         const int n = ui.faces();
         for (int k = 0; n > 1 && k < n; ++k) {
-            const int cx = kSideL + kSideLW / 2 + (2 * k - (n - 1)) * 6, cy = kCapTopY + 35;
+            const int cx = kSideL + kSideLW / 2 + (2 * k - (n - 1)) * 6, cy = kCapTopY + 41;
             if (k == ui.face()) cv.fill(cx - 4, cy - 4, 8, 8, kCapInk, 255, 4);
             else cv.stroke(cx - 4, cy - 4, 8, 8, 1, kCapMute, false, 255, 4);
         }
@@ -716,33 +720,33 @@ static void drawPopover(Canvas& cv, const Ui& ui, uint32_t acc, const Box& b) {
         bool pending = false;
         ui.trackerSample(name, folder, pending);
         const int slice = st.slice;
-        pr.line(0, "SAMPLE", name.c_str(), pending ? kAmber : kInk, "B3");
+        pr.line(0, "SAMPLE", name.c_str(), pending ? kAmber : kInk, nullptr);
         pr.line(1, "FOLDER", folder.c_str(), kRoVal, nullptr);
         v.sgn(st.c.note).add(" st");
-        pr.line(2, "PITCH", v.c_str(), kInk, "B1");
+        pr.line(2, "PITCH", v.c_str(), kInk, nullptr);
         v.clear();
         v.sgn(st.c.note / 12);
-        pr.line(3, "OCTAVE", v.c_str(), kInk, "B2");
+        pr.line(3, "OCTAVE", v.c_str(), kInk, nullptr);
         v.clear();
         if (slcMode(pj, li) == SLICE_OFF) v.add("-");
         else if (slice > 0) v.num(slice);
         else v.add("AUTO");
-        pr.line(4, "SLICE", v.c_str(), slice > 0 ? kLock : kRoVal, "B4");
-        if (foot.empty()) { if (st.chord) foot.add("PLAYS A CHORD: ").add(kChords[st.chord].name); else foot.add("SHIFT + B3: ANOTHER FOLDER"); }
+        pr.line(4, "SLICE", v.c_str(), slice > 0 ? kLock : kRoVal, nullptr);
+        if (foot.empty()) { if (st.chord) foot.add("PLAYS A CHORD: ").add(kChords[st.chord].name); else foot.add("SHIFT + STEP SAMPLE: ANOTHER FOLDER"); }
     } else {
         int notes[kMaxChordNotes];
         const int n = stepPitches(pj, ln, smp, st, notes);
         const int played = clampi(scaleNote(ln.root + st.c.note, pj.key, pj.scale), 0, 127);
         trackerNoteName(v, played);
         v.add("  ").sgn(st.c.note);
-        pr.line(0, "NOTE", v.c_str(), kInk, "B1");
+        pr.line(0, "NOTE", v.c_str(), kInk, nullptr);
         v.clear();
         v.num(floorDiv(played, 12) - 1);
-        pr.line(1, "OCTAVE", v.c_str(), kInk, "B2");
-        pr.line(2, "CHORD", kChords[st.chord].name, kInk, "B3");
+        pr.line(1, "OCTAVE", v.c_str(), kInk, nullptr);
+        pr.line(2, "CHORD", kChords[st.chord].name, kInk, nullptr);
         v.clear();
         if (st.chord) v.num(st.inv); else v.add("-");
-        pr.line(3, "INVERT", v.c_str(), st.chord ? kInk : kRoVal, "B4");
+        pr.line(3, "INVERT", v.c_str(), st.chord ? kInk : kRoVal, nullptr);
         v.clear();
         for (int i = 0; i < n; ++i) { if (i) v.ch(' '); noteName(v, notes[i]); }
         pr.line(4, "NOTES", v.c_str(), acc, nullptr);
@@ -1359,7 +1363,7 @@ static void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
     (void)f;
     if (ui.projSub() == 2) { drawExport(cv, ui, acc); return; }
     cv.text(F::kDisplay600_16, 32, 102, "PROJECTS", kDim, Align::Left, kLs04);
-    const Run runs[] = {{&F::kMono400_17, "B1 picks a row" GLYPH_DOT, kInk, 0}, {&F::kMono600_17, "OK", kInk, 0}, {&F::kMono400_17, " loads" GLYPH_DOT, kInk, 0},
+    const Run runs[] = {{&F::kMono400_17, "ROW picks a project" GLYPH_DOT, kInk, 0}, {&F::kMono600_17, "OK", kInk, 0}, {&F::kMono400_17, " loads" GLYPH_DOT, kInk, 0},
                          {&F::kMono600_17, "SHIFT + OK", kInk, 0}, {&F::kMono400_17, " saves" GLYPH_DOT, kInk, 0},
                          {&F::kMono600_17, GLYPH_RING, kInk, 0}, {&F::kMono400_17, " deletes", kInk, 0}};
     drawRuns(cv, 224, 101, 704, 22, runs, int(sizeof(runs) / sizeof(runs[0])));
@@ -1632,7 +1636,7 @@ static void drawSave(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     cv.text(F::kMono400_20, gx + 36, gy + 112, a.c_str(), kInk, Align::Left, 0, gw - 72);
     cv.text(F::kMono400_17, gx + 36, gy + 150, b.c_str(), kDim, Align::Left, 0, gw - 72);
     cv.text(F::kMono400_17, gx + 36, gy + 178, c.c_str(), kDim, Align::Left, 0, gw - 72);
-    cv.text(F::kMono400_16, gx + 36, gy + 236, "KNOB 1 CURSOR, KNOB 2 CHARACTER (KEYS AROUND OK TOO)   OK SAVES   L CANCELS", kDim, Align::Left, 0, gw - 72);
+    cv.text(F::kMono400_16, gx + 36, gy + 236, "CURSOR AND CHARACTER EDIT THE NAME (KEYS AROUND OK TOO)   OK SAVES   L CANCELS", kDim, Align::Left, 0, gw - 72);
 }
 
 // WORLD (U04): the scene is drawn full-bleed by views::kWorld under the frame (drawScreen); over it, the key strip, as on HOME.
