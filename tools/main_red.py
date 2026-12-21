@@ -10,6 +10,8 @@ the range that changed one of those tiers' inputs (tools/ci_changes.py, the same
                    count, so a flake (a T4 site test reverted the innocent #464) ends in a green main, not a revert.
   one suspect      (confirm run) git revert it on main, tell its PR, and start CI on main (a push by the Actions token starts no workflow)
   none or several  open (or add to) the "main is red" issue with the run and the suspects; a fix merges with merge_pr.py --fix
+  batches          main keeps one pending run: a push that lands while the confirm run waits replaces it, and that push's own
+                   red run starts a new confirm. It converges because merge_pr.py refuses merges while main is red.
   runner died      (shutdown signal, cancelled step) start CI on main again instead of blaming a PR; twice in a row is an issue
 """
 import json, os, re, subprocess, sys, time

@@ -645,6 +645,7 @@ function(share_firmware_objects)
     # 2. per executable: its definitions, and the rest of the flags that can change an object
     set(_all_macros "")
     set(_all_srcs "")
+    set(_all_incs "")
     foreach(_t ${_exes})
         foreach(_p d o i l)
             set(_${_p} "")
@@ -654,6 +655,9 @@ function(share_firmware_objects)
         get_target_property(_o ${_t} COMPILE_OPTIONS)
         list(FILTER _o EXCLUDE REGEX "^-W")                                  # warnings don't change the object
         get_target_property(_i ${_t} INCLUDE_DIRECTORIES)
+        if(_i)
+            list(APPEND _all_incs ${_i})
+        endif()
         list(FILTER _i EXCLUDE REGEX "^${CMAKE_CURRENT_SOURCE_DIR}(/|$)")     # tests/ shadows no firmware header
         get_target_property(_l ${_t} LINK_LIBRARIES)
         list(FILTER _l EXCLUDE REGEX "^(fw_dsp|fw_dsp_config|Threads::Threads)$")   # the fork's headers and defines change no object outside it
@@ -684,9 +688,13 @@ function(share_firmware_objects)
     string(REPLACE ";" "\n" _s "${_all_srcs}")
     file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/share_macros.txt "${_m}\n")
     file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/share_sources.txt "${_s}\n")
+    list(REMOVE_DUPLICATES _all_incs)
+    list(FILTER _all_incs EXCLUDE REGEX "^\\$<")   # generator expressions: none today
+    string(REPLACE ";" "\n" _inc "${_all_incs}")
+    file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/share_incdirs.txt "${_inc}\n")
     execute_process(COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/share_reach.py ${CMAKE_CURRENT_BINARY_DIR}/share_reach.cmake
         ${CMAKE_CURRENT_SOURCE_DIR}/.. ${CMAKE_CURRENT_BINARY_DIR}/share_macros.txt ${CMAKE_CURRENT_BINARY_DIR}/share_sources.txt
-        RESULT_VARIABLE _rc)
+        ${CMAKE_CURRENT_BINARY_DIR}/share_incdirs.txt RESULT_VARIABLE _rc)
     if(NOT _rc EQUAL 0)
         message(FATAL_ERROR "tests/share_reach.py failed")
     endif()
