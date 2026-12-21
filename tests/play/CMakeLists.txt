@@ -11,6 +11,7 @@ if(NOT CMAKE_PROJECT_NAME)
     endif()
 endif()
 get_filename_component(FW "${CMAKE_CURRENT_SOURCE_DIR}/../../firmware/src" ABSOLUTE)
+include(${FW}/sources.cmake)
 # the app core, the sequencer and the screen: what a play-through runs (no DSP: the hit list is the sequencer's)
 file(GLOB FW_ENGINES CONFIGURE_DEPENDS ${FW}/engines/*.cpp)   # the registries the factory builders hand the model (X04)
 if(NOT FW_ENGINES_PROPS)   # on its own (the WASM side): the same properties tests/CMakeLists.txt gives the engine sources
@@ -19,11 +20,7 @@ if(NOT FW_ENGINES_PROPS)   # on its own (the WASM side): the same properties tes
 endif()
 set_source_files_properties(${FW_ENGINES} PROPERTIES ${FW_ENGINES_PROPS})
 file(GLOB FW_WORLDS CONFIGURE_DEPENDS ${FW}/worlds/*.cpp)   # the world registry the sequencer runs (W00)
-set(PLAY_SRCS ${FW}/app/Model.cpp ${FW}/app/FactoryProjects.cpp ${FW}/app/Starters.cpp ${FW}/app/FactoryKits.cpp ${FW}/app/DemoSet.cpp ${FW_ENGINES} ${FW}/app/Params.cpp ${FW}/app/SampleLib.cpp ${FW}/app/CostBridge.cpp ${FW}/app/Ui.cpp ${FW}/app/Print.cpp
-    ${FW}/app/Panel.cpp ${FW}/app/Bindings.cpp ${FW}/app/modes/StepTracker.cpp ${FW}/app/modes/StepMode.cpp ${FW}/app/modes/SoundMode.cpp ${FW}/app/modes/MixerMode.cpp
-    ${FW}/app/modes/PlayMode.cpp ${FW}/app/modes/ProjectMode.cpp ${FW}/app/modes/Views.cpp ${FW}/app/modes/BrowseMode.cpp ${FW}/app/modes/SaveMode.cpp
-    ${FW}/app/modes/FxMode.cpp ${FW}/app/modes/HarmonyMode.cpp ${FW}/app/modes/RecordMode.cpp ${FW}/app/modes/WorldMode.cpp ${FW}/app/modes/ListenMode.cpp ${FW}/app/modes/SourceMode.cpp ${FW}/app/FactoryPhrases.cpp ${FW}/app/Sequencer.cpp ${FW}/app/Harmony.cpp ${FW}/app/WorldSlots.cpp ${FW_WORLDS} ${FW}/app/MidiExport.cpp ${FW}/app/Slicer.cpp ${FW}/app/Looper.cpp
-    ${FW}/app/ProjectFile.cpp ${FW}/app/MidiMap.cpp ${FW}/app/FxParams.cpp ${FW}/app/WaveLib.cpp ${FW}/gfx/Canvas.cpp ${FW}/gfx/Screen.cpp ${FW}/gfx/PrismFace.cpp ${FW}/views/WorldView.cpp ${FW}/gfx/Backdrop.cpp ${FW}/gfx/fonts/Fonts.cpp)
+set(PLAY_SRCS ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES} ${FW_WORLDS})
 add_library(play_core STATIC ${PLAY_SRCS})
 target_include_directories(play_core PUBLIC ${FW} ${CMAKE_CURRENT_SOURCE_DIR}/../app)
 target_compile_definitions(play_core PUBLIC DBOY_COST_LEAN=1 DBOY_PLAY_DIR="${CMAKE_CURRENT_SOURCE_DIR}")   # the firmware's cost table, as the board and the web build run
