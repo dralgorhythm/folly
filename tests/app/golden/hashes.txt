@@ -27,7 +27,7 @@ mark 1895b16c00d577b8
 mark_new_moon 0d3d3d641799c481
 mark_nocard c315fc120d89f491
 mark_ready 62babbd3ed98c968
-mix1 5c8d8a127b628c88
+mix1 8d6e01271bdc8cdc
 osc-bank c14654802e7c8b0c
 osc-bank-missing c14654802e7c8b0c
 osc1 c14654802e7c8b0c
@@ -51,8 +51,8 @@ project-midi e1fce028d8069de1
 rec b42ecf82039458b7
 save-new 71f67d895ce88dc9
 save-replace 7800eb77fb0adf9c
-shift_map 83ea892aabdab20a
-shift_map_step 3cbe05b97add6e64
+shift_map 6e91f73e62ffd4d2
+shift_map_step 74d2c34434d09514
 shift_turn a3216be348a483dc
 slice 84ea2430877eefde
 slice_edit ec05e30f1d16eb65

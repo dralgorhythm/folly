@@ -123,7 +123,7 @@ int main() {
         ok(mixWidth(pj.fx.punch[kPunchWidth]) == 0.0f, "WIDTH down: mono");
     }
     const int backsBefore = panel.backs;
-    ok(!mix.key(Key::File) && !mix.key(Key::Glob) && mix.sub() == 0 && panel.backs == backsBefore, "MIX takes no key: the panel map answers for it");
+    ok(!mix.key(Key::File) && !mix.key(Key::Mixer) && mix.sub() == 0 && panel.backs == backsBefore, "MIX takes no key: the panel map answers for it");
 
     // RecordMode reads the panel's real RecordSession (over the fake Recorder): SOURCE is LINE IN by default
     Cell c;

@@ -40,17 +40,17 @@ const KEYS = [
   [6, 310, 470, glyph("left"), "LEFT"], [7, 413, 470, glyph("bars"), "OK"], [8, 516, 470, glyph("right"), "RIGHT"],
   [9, 310, 571, letter("C", true), "COPY"], [5, 413, 571, glyph("minus"), "DOWN"], [11, 516, 571, letter("P", true), "PASTE"],
   [12, 310, 732, letter("M"), "MUTE"], [13, 413, 732, letter("F"), "FILL"], [14, 516, 732, letter("S"), "TEMP"],
-  [15, 1420, 213, letter("F"), "PROJECTS"], [16, 1521, 213, letter("D"), "SOUNDS"], [17, 1623, 213, letter("M"), "DECK"],
+  [15, 1420, 213, letter("F"), "PROJECTS"], [16, 1521, 213, letter("D"), "SOUNDS"], [17, 1623, 213, letter("M"), "MIX"],
   [18, 1420, 369, glyph("sine"), "WORLD"], [19, 1521, 369, glyph("fork"), "SOURCE"], [20, 1623, 369, glyph("sub"), "STEP"],
   [21, 1420, 470, glyph("lp"), "EXCITE"], [22, 1521, 470, glyph("lp"), "BODY"], [23, 1623, 470, glyph("sliders"), "COLOUR"],
-  [24, 1420, 571, glyph("tgt1"), "LISTEN"], [25, 1521, 571, glyph("tgt1"), "FX"], [26, 1623, 571, glyph("tgt2"), "MIX"],
+  [24, 1420, 571, glyph("tgt1"), "LISTEN"], [25, 1521, 571, glyph("tgt1"), "FX"], [26, 1623, 571, glyph("tgt2"), "DECK"],
   [27, 1420, 732, letter("L"), "HOME"], [28, 1521, 732, letter("I"), "INFO"], [29, 1623, 732, letter("S"), "UNDO"],
   [30, 1624, 891, glyph("grid"), "SHIFT"],
 ];
 // what the keys do, beyond their name (the hover line). One key opens one page, the key again goes home, the arrows move a page's faces.
 const TIPS = { SHIFT: "SHIFT (the nine dots): click it, and the next key you click is pressed with SHIFT held (or hold Shift on your keyboard)", HOME: "HOME (the L key): the lanes, from any screen",
   INFO: "INFO (the I key): one list, the project's key, scale and clock, then each lane's MIDI; up and down pick the row", UNDO: "UNDO (the S key on the right): takes back the last change",
-  STEP: "STEP (the ring with two dots): the lane's steps; the arrows move to the tracker and to chords (a sampler lane: the sample per step)", DECK: "DECK (the M key, top right): the cards, not built yet",
+  STEP: "STEP (the ring with two dots): the lane's steps; the arrows move to the tracker and to chords (a sampler lane: the sample per step)", DECK: "DECK (the double ring): the cards, not built yet",
   PROJECTS: "PROJECTS (the F key on the right): new, factory and saved songs, then EXPORT; OK (the three bars) loads, SHIFT + OK saves", FX: "FX (the second target): the effects; up and down pick the view",
   TEMP: "TEMP (the S key on the left): not built yet", HAND: "HAND (the bottom-left key): not built yet",
   REC: "REC (the large ring): the recording screen, then start and stop a take. In a browser a drum loop stands in for the line input", SOUNDS: "SOUNDS (the D key): browse and load presets or samples (OK, the three bars, loads)",
@@ -61,7 +61,7 @@ const TIPS = { SHIFT: "SHIFT (the nine dots): click it, and the next key you cli
   WORLD: "WORLD (the sine wave): not built yet", SOURCE: "SOURCE (the fork): not built yet", LISTEN: "LISTEN (the first target): not built yet",
   EXCITE: "EXCITE (the first curve): what starts the sound, the lane's engine's own pages; the arrows move between them",
   BODY: "BODY (the second curve): what shapes it, the engine's own pages", COLOUR: "COLOUR (the two sliders): the same filter, drive, level, pan and sends on every lane, then the engine's deeper pages",
-  MIX: "MIX (the double ring): the lane's level, voices and priority, and the master" };
+  MIX: "MIX (the M key, top right): the lane's level, voices and priority, and the master" };
 const ENC_X = [728, 886, 1044, 1202];
 const LAYER_X = [512, 614, 715, 815, 916, 1016, 1115, 1215, 1316, 1417];
 const SCREWS = [[218, 145], [1714, 145], [212, 955], [1713, 957], [625, 213], [1306, 213], [625, 731], [1307, 731]];
