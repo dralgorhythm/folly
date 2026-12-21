@@ -127,6 +127,7 @@ class Ui : public Panel, public ViewSource {
     bool rowLoaded(int slot) const { return loadedSlot_ == slot; }   // is that row's song the one in memory?
     bool asking() const { return ask_ != Ask::None; }   // a press that would lose work waits for its second
     bool edited() { return saveMarked_ && projectMark(clean()) != saveMark_; }   // since it was loaded, dealt or saved (it reads the whole project: on a press, not a frame)
+    bool unsaved() const { return unsaved_; }   // edited(), as the screen shows it: looked at when the hands rest
     bool exporting() const { return exportSess_.running(); }
     const char* exportNote() const { return exportSess_.noteText(); }   // how the last one ended, on EXPORT until the next
     const char* exportPlace() const { return exportSess_.place(); }
@@ -255,12 +256,15 @@ class Ui : public Panel, public ViewSource {
     bool confirmed(Ask what, int on, Toast question, const char* name = nullptr);
     void letAskGo();
     const Project& clean();             // the song without the cards on the table and what TEMP holds (app/Performers.h)
-    void markSaved() { saveMark_ = projectMark(clean()); saveMarked_ = true; }
+    void markSaved() { saveMark_ = projectMark(clean()); saveMarked_ = true; unsaved_ = unsavedDue_ = false; }
     uint32_t saveMark_ = 0;             // projectMark as last loaded, dealt or saved
     bool saveMarked_ = false;
     // Work is kept for the next start once playing has stopped and the hands have rested (design L17): never while playing, never a held TEMP.
     static constexpr uint32_t kKeepMs = 800;
-    void touched() { keepDue_ = true; keepAt_ = clock_.nowMs(); }
+    void touched() { keepDue_ = unsavedDue_ = true; keepAt_ = touchedAt_ = clock_.nowMs(); }
+    void lookUnsaved(uint32_t now);      // edited(), once the hands have rested: playing or not
+    bool unsaved_ = false, unsavedDue_ = false;
+    uint32_t touchedAt_ = 0;             // the last input itself
     void keepWork(uint32_t now);
     bool keepDue_ = false, keepFailed_ = false, keptEdited_ = false;
     uint32_t keepAt_ = 0, keptMark_ = 0;   // the last input; projectMark as last kept
