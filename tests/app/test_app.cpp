@@ -199,6 +199,47 @@ struct Rig {
 static bool has(const std::string& s, const char* t) { return s.find(t) != std::string::npos; }
 static std::string euStr(int n, int k, int r) { std::string s; for (int i = 0; i < n; ++i) s += euclidHit(n, k, r, i) ? 'x' : '.'; return s; }
 
+// HAND (P05, design L15): held, a lane key lands that slot's card on the table, or lifts it if it is there. Stopped: at once. Playing: on the
+// bar line, SHIFT on the next step. An empty slot and a Starter say so; let go, the lane keys are lanes again (the LEDs: test_leds).
+static void testHand() {
+    Rig r;
+    const uint16_t d01 = cardId("D01"), m13 = cardId("M13");
+    r.pj->hand[0] = d01;
+    r.pj->hand[1] = m13;
+    r.pj->hand[2] = cardId("S04");
+    r.ui->keyDown(Key::Spare);
+    ok(r.ui->handHeld(), "HAND held");
+    r.tap(0);
+    ok(r.tp.cards.idAt(CardSlot::When) == d01, "stopped, HAND + key 1 puts Nothing on the One down at once (" + r.toast() + ")");
+    ok(has(r.toast(), "DOWN"), "and says so: " + r.toast());
+    ok(r.tp.cards.mask[0] & 1u, "it masks beat one");
+    r.tap(0);
+    ok(!r.tp.cards.idAt(CardSlot::When) && !r.tp.cards.mask[0], "the key again lifts it (" + r.toast() + ")");
+    r.tap(2);
+    ok(has(r.toast(), "STARTERS MAKE GROUNDS"), "a Starter is not a table card: " + r.toast());
+    r.tap(5);
+    ok(has(r.toast(), "NO CARD ON KEY 6"), "an empty slot says so: " + r.toast());
+    r.ui->keyUp(Key::Spare);
+    ok(!r.ui->handHeld(), "HAND let go");
+    r.tap(1);
+    ok(r.ui->sel() == 1 && !r.tp.cards.idAt(CardSlot::What), "let go, a lane key is a lane again");
+    // playing: through the landing queue
+    r.key(Key::Play);
+    r.run(4);
+    r.ui->keyDown(Key::Spare);
+    r.ui->keyDown(Key::Shift);
+    r.tap(1);
+    r.ui->keyUp(Key::Shift);
+    ok(has(r.toast(), "NOW") && !r.tp.cards.idAt(CardSlot::What), "playing, SHIFT: it waits for the next step (" + r.toast() + ")");
+    r.run(400);
+    ok(r.tp.cards.idAt(CardSlot::What) == m13, "and lands on it");
+    r.tap(1);
+    ok(has(r.toast(), "LIFTS AT THE BAR") && r.tp.cards.idAt(CardSlot::What) == m13, "the key again lifts it at the bar: " + r.toast());
+    r.run(6000);
+    ok(!r.tp.cards.idAt(CardSlot::What), "and it is lifted by the bar line");
+    r.ui->keyUp(Key::Spare);
+}
+
 static void testTheory() {
     ok(euStr(8, 3, 0) == "x..x..x.", "E(3,8) = " + euStr(8, 3, 0));
     ok(euStr(16, 4, 0) == "x...x...x...x...", "E(4,16)");
@@ -5248,6 +5289,7 @@ int main() {
     testChordsArpSequencer();
     testCounterDiceAndTicks();
     testLaneKeysPlay();
+    testHand();
     testStepRecord();
     testPatterns();
     testUndoFillNav();

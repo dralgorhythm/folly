@@ -7,8 +7,10 @@
 //   - which steps?          STEP's grid: a step that plays is on, the cursor blinks slowly, an open lock blinks fast; keys 9 and 10 say a
 //                           page before / after
 //   - which step is locked? a lock open on a sound or FX page (keys 1-8 pick the locked step there): steps on, the locked one blinks fast
+//   - which cards?          HAND held: a lane key with a card in that slot of the hand is on, and blinks slowly while that card is on the
+//                           table (the key lifts it); an empty slot is dark
 //   - which lane, and did it play?  everywhere else (the tracker's keys are lanes): the selected lane is on; a lane that plays flips for a moment
-// A held key with a question of its own (HAND, MUTE once they are hold gestures) is a new row above these.
+// A held key with a question of its own is a row above the page's (HAND is; MUTE would be, as a hold).
 //
 // Bars. Left is the master peak (the louder side), for gain and clipping. Right is the bar clock: it fills across the bar, three segments a
 // beat, so you see the one coming; Energy is how solid the fill is, the "brightness" one-colour segments can show:
@@ -20,6 +22,7 @@
 #pragma once
 #include <stdint.h>
 
+#include "app/Cards.h"   // kTableSlots
 #include "app/Model.h"   // Ground
 #include "core/Capacity.h"
 
@@ -55,6 +58,10 @@ struct LedView {
     // the clock bar
     int shownStep = -1;                      // the step sounding now, from the Ground's start (Transport::shownStep), -1: stopped
     uint8_t energy = 1;                      // the Energy level playing (EnergyLevel)
+    // the hand
+    bool hand = false;                       // HAND held
+    const uint16_t* cards = nullptr;         // the hand's card ids (Project::hand), cap::kHandSlots of them, 0 an empty slot
+    uint16_t table[kTableSlots] = {};        // the table's When, What and Where cards (Transport::cards), 0 none
 };
 
 LedView ledView(const Ui& ui, uint32_t ms);   // LedRules.cpp

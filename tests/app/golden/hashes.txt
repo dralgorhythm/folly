@@ -15,6 +15,8 @@ fx-mix d010884af146e36b
 fx-reverb 606cd025b69b1fe1
 fx-sends f81b9eb5f43c08e5
 fx-setup 4661d9d470cc4a76
+hand a70006120f51f29b
+hand_table c2b8e1ab49f11026
 listen_drum fa9c8003fef8fa76
 listen_none 6b92794bfdb7b58e
 lock 90d6a30a004b6777
@@ -42,8 +44,8 @@ project-midi 3285f5131cb58fbe
 rec fab9d63afc377b33
 save-new 4dce5d8a467b375e
 save-replace 767e093077b8b6bd
-shift_map eb7e1b72e8644052
-shift_map_step decc0120e44198b7
+shift_map 11cc2d3138aa2240
+shift_map_step d4ffd4793fe427a1
 shift_turn 53b31f5c6b8da03a
 slice e0765b80eca9f0f4
 slice_edit 517a1febc4396528

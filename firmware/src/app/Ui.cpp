@@ -178,6 +178,7 @@ void Ui::frame(UiFrameState& f) const {
     f.degradeLevel = degradeLevel();
     f.active = turnEnc_ >= 0 && clock_.nowMs() - turnAt_ < kTurnLitMs ? turnEnc_ : -1;
     f.shiftMap = shiftMap();
+    f.hand = handDown_;
 }
 
 bool Ui::shiftMap() const { return ps.shift && !shiftUsed_ && clock_.nowMs() - shiftAt_ >= kShiftMapMs; }
@@ -516,6 +517,7 @@ void Ui::keyDown(Key k) {
             recUsed_ = false;
             dirty();
             return;
+        case Key::Spare: handDown_ = true; dirty(); return;   // HAND: held, the lane keys are the hand's cards (handKey)
         case Key::ModK:   // FX: opens on its release, unless it threw a lane while held
             fxDown_ = true;
             fxThrew_ = false;
@@ -544,6 +546,7 @@ void Ui::keyUp(Key k) {
     if (k == Key::Shift) { ps.shift = false; dirty(); }
     if (k == Key::Fill && fillHold_ != FH_NONE) { tp_.fill = 0; postFill(FH_NONE); dirty(); }
     if (k == Key::StepK && temp_.held()) tempUp();
+    if (k == Key::Spare && handDown_) { handDown_ = false; dirty(); }
     if (k == Key::ModK && fxDown_) {
         fxDown_ = false;
         for (uint32_t& t : throwTapped_) t = 0;
@@ -573,6 +576,39 @@ void Ui::throwKey(int lane) {
         throwSet(lane, s, true);
         t.add(" THROWN TO ").ch(s ? 'B' : 'A');
     }
+    say(t.c_str());
+}
+
+// HAND + a lane key (design L15): the card in that slot of the hand lands on the table, covering the card of its type (When, What, Where), or
+// lifts if it is the one there, bringing back what it covered. Playing, it goes through the landing queue: on the bar line, SHIFT on the next
+// step (Sequencer::cardLand, which latches its roles against the last bar's hits). Stopped, it lands here and now, roles against no hits.
+void Ui::handKey(int slot) {
+    const uint16_t id = pj_.hand[slot];
+    const CardDef* d = cardById(id);
+    Text t;
+    if (!d) { say(t.add("NO CARD ON KEY ").num(slot + 1).c_str()); return; }
+    if (d->slot == CardSlot::None) { say("STARTERS MAKE GROUNDS"); return; }   // (a Starter is not a table card: the DECK page plays it)
+    const bool lift = tp_.cards.idAt(d->slot) == id;
+    t.add(d->name);
+    if (!tp_.playing) {
+        const uint16_t none[kLanes] = {};
+        bool done;
+        {
+            const AudioHold hold(engine_);   // (the interrupt sees the card down, or not yet)
+            const CardCtx ctx{(uint8_t)(tp_.pat < kGrounds ? tp_.pat : 0), (uint8_t)ps.sel, none};
+            done = lift ? tp_.cards.lift(pj_, d->slot, CardCtx{ctx.ground, tp_.cards.slot(d->slot).coveredSel, none})
+                        : tp_.cards.land(pj_, id, ctx);
+        }
+        say(t.add(!done ? " DOES NOTHING HERE" : lift ? " LIFTED" : " DOWN").c_str());
+        dirty();
+        return;
+    }
+    const core::LandGrid grid = ps.shift ? core::LandGrid::Step : core::LandGrid::Bar;
+    const core::Landing l = lift ? core::Landing{core::LandKind::CardLift, grid, (uint8_t)d->slot, 0, 0}
+                                 : core::Landing{core::LandKind::CardLand, grid, (uint8_t)ps.sel, 0, id};
+    if (!tp_.landings.push(l)) { say("TOO MANY CHANGES WAITING"); return; }
+    if (grid == core::LandGrid::Step) t.add(lift ? " LIFTS NOW" : " NOW");
+    else t.add(lift ? " LIFTS AT THE BAR" : " AT THE BAR");
     say(t.c_str());
 }
 
@@ -615,7 +651,6 @@ void Ui::pressKey(Key k) {
         case Key::Stop: stop(); tp_.shownStep = -1; dirty(); break;
         case Key::Lane: setMode(Mode::Play); break;   // HOME (design 11.3)
         case Key::SongK: undo(); break;                // UNDO (SHIFT + CLEAR stays)
-        case Key::Spare: say("NO HAND YET"); break;   // HAND: a held key whose stream has not landed
         case Key::Left: case Key::Right:   // the faces of the page; on a page of one face, the lanes
             if (ps.shift && ps.mode == Mode::Play) {   // SHIFT + ◁ ▷ on HOME: the Ground before or after (until DECK holds them: design L9)
                 const int from = tp_.nextPat >= 0 ? tp_.nextPat : tp_.pat;
@@ -1145,6 +1180,7 @@ void Ui::layerDown(int i) {
     clearDown_ = false;
     deleteAsked_ = -1;
     if (ps.mode == Mode::Save) return;
+    if (handDown_ && i < cap::kHandSlots) { handKey(i); return; }   // HAND held: the hand's cards
     if (fxDown_ && i < kLanes) { throwKey(i); return; }   // FX held: THROW
     if (tracker()) { stepMode_.layerDown(i); return; }
     const bool lockedSound = ps.lockOn && PanelState::modeLocksOnPages(ps.mode) && i < 8;

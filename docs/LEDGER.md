@@ -5,7 +5,7 @@ in CI's ARM job (the PR's link against its base's, same runner, same toolchain).
 
 Who owns what: the board deputy owns the measured numbers, the build-order deputy owns the budgets, the audit
 deputy owns the floors and the ratchet rules. **Loosening a number here (a larger growth, a smaller floor, a row
-removed) needs a line in [CHANGE_MANIFEST.md](CHANGE_MANIFEST.md)**; CI checks that (`tools/check_manifest.py`).
+removed) needs a manifest file in [docs/manifest/](manifest/README.md)**; CI checks that (`tools/check_manifest.py`).
 
 ## Rules
 
@@ -21,7 +21,7 @@ For each region, `delta` is the PR's used bytes minus its base's, and `free` is 
    and every per-segment entry reached through a pointer (engine rows, COLOUR) with gen_itcm's own rules, and holds the
    HOT_FIRST bytes placed in ITCM to the line below: more than 512 B under fails (a rename that left the voice in flash,
    #285 on v10: 23.7 KB to 8.3 KB), and so does more than 512 B over: raise the line in the same PR (a tightening).
-   A real shrink lowers the line with a CHANGE_MANIFEST line. The share and the hot code
+   A real shrink lowers the line with a manifest file. The share and the hot code
    in flash are reported, not gated: whether engines belong in ITCM at all is K3's question (K0: cached flash was as fast
    for the hot kernel); if K3 says it matters, their placed bytes get a line of their own.
 
@@ -35,7 +35,7 @@ project files. SDRAM is not a link-time region; its 256 KB floor is checked on t
 <!-- tools/mem_ratchet.py reads this table: region, floor (free bytes, or -), growth per PR (bytes). -->
 | Region | Floor (free bytes) | Growth per PR (bytes) | Why |
 |---|---:|---:|---|
-| FLASH | 102400 | 32768 | 100 KB is never spent (plan §7); a kernel is about 3 KB. (The splash PR, design §18, has 32768 for its 28.8 KB baked scenery: +32,140 B; the next ledger edit restores 8192) |
+| FLASH | 102400 | 8192 | 100 KB is never spent (plan §7); a kernel is about 3 KB. (The Folly splash, PR 429, had 32768 once for its baked scenery) |
 | RAM_D1 | 24576 | 1024 | 24 KB floor; met by S03's pools (synth, sampler) and amp slots (about 69 KB free after them), so it now holds |
 | DTCMRAM | 8192 | 1024 | 8 KB floor. (The one PR that moved the 16 KB stack here after K1 had 17408; back to 1024 since S12's ledger edit) |
 | ITCMRAM | - | - | gate: used bytes fit `gen_itcm.py --budget` (rule 4) |
@@ -46,7 +46,7 @@ Tiles (32 x 20 px, what the board's `Lcd::present()` sends) changed in the worst
 counted by the board's own presenter on the host's fake bus (`tests/app/test_screen_budget.cpp`: two bars at 30 frames a second; the frame of a key press is exempt; the
 FILTER row turns an encoder every frame). Design L19 sets the direction: about 60 tiles a frame during play, no idle
 animation. **Budgets ratchet down only**: lower a row when a change beats it (the test prints the new number); raising
-one needs a line in [CHANGE_MANIFEST.md](CHANGE_MANIFEST.md).
+one needs a manifest file in [docs/manifest/](manifest/README.md).
 
 <!-- tests/app/test_screen_budget.cpp reads this table: view, budget (tiles in the worst frame). -->
 | View | Budget (tiles) | Today |
@@ -119,7 +119,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 Absolute limits on peak rows. The +3% per-PR band lets a peak creep: `seq.step` went 15,514 to 17,500 in four PRs,
 each inside the band, and 26.1k to 30.5k cycles on the board (K4). `tools/qemu_kernels.py --check` fails a kernel over its
 ceiling, whatever its row says. Raising a ceiling is a loosening: a note to the integrator first (who owns this table) and a
-line in `docs/CHANGE_MANIFEST.md`.
+manifest file in `docs/manifest/`.
 
 | Kernel | Ceiling | Why |
 |---|---|---|
