@@ -62,19 +62,21 @@ struct CardDef {
     CardSlot slot;
     uint8_t life;    // bars before it lifts itself (L26); 0 stays
     uint8_t nFx;
-    const char* key;
+    uint8_t fx0;     // its first effect in kDeckFx (the next nFx are its own)
     const char* name;
     const char* line;
     const char* plain;
-    CardFx fx[cap::kCardFx];
+    const CardFx& fx(int i) const;
 };
 
 #include "app/DeckTable.inc"   // constexpr CardDef kDeck[]: generated, never edited by hand
 
 constexpr int kDeckCards = (int)(sizeof(kDeck) / sizeof(kDeck[0]));
+static_assert(sizeof(kDeckKeys) / sizeof(kDeckKeys[0]) == kDeckCards, "a key per card");
+inline const CardFx& CardDef::fx(int i) const { return kDeckFx[fx0 + i]; }
 constexpr bool sameKey(const char* a, const char* b) { return *a == *b && (!*a || sameKey(a + 1, b + 1)); }
 constexpr uint16_t cardId(const char* key, int i = 0) {   // a card's id by its deck key ("M01"); kNoCard if there is none
-    return i >= kDeckCards ? kNoCard : sameKey(kDeck[i].key, key) ? kDeck[i].id : cardId(key, i + 1);
+    return i >= kDeckCards ? kNoCard : sameKey(kDeckKeys[i], key) ? kDeck[i].id : cardId(key, i + 1);
 }
 inline const CardDef* cardById(uint16_t id) {
     return id >= 1 && id <= kDeckCards && kDeck[id - 1].id == id ? &kDeck[id - 1] : nullptr;   // ids run 1..N (deck.py checks)
@@ -169,7 +171,7 @@ class CardTable {
             }
             for (int i = 0; i < t.n; ++i) {
                 const CardMove& m = t.moves[i];
-                if (d->fx[m.fx].ramp && rampsIn(m.what)) ramp(pj, t, t.moves[i], d->fx[m.fx]);
+                if (d->fx(m.fx).ramp && rampsIn(m.what)) ramp(pj, t, t.moves[i], d->fx(m.fx));
             }
         }
         return lifted;
@@ -268,7 +270,7 @@ class CardTable {
         t.steps = 0;
         Ground& g = pj.grounds[t.ground];
         for (int i = 0; i < d.nFx; ++i) {
-            const CardFx& f = d.fx[i];
+            const CardFx& f = d.fx(i);
             if (f.what == CardDo::Swap) {
                 if (g.worlds[0].type == core::kNoUnit && g.worlds[1].type == core::kNoUnit) continue;
                 const WorldSetup a = g.worlds[0];

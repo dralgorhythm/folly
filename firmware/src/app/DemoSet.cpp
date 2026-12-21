@@ -185,10 +185,9 @@ void makeDemo(Project& pj) {
     for (int i = 0; i < kDemoGrounds; ++i) demoGround(pj.grounds[i], i);
     for (Ground& g : pj.grounds) g.lanes[D_KICK].energy = defaultResponse(Role::Kick);   // the kick holds the floor under FILL
     // the hand (demo-plan 1a): a World Move (organic to locked), a Dare (awkward), a glitch Move, on the first three lane keys
-    static_assert(cardId("M01") && cardId("D01") && cardId("M13"), "the demo's cards are in the deck");
-    pj.hand[0] = cardId("M01");   // Fireflies Wake
-    pj.hand[1] = cardId("D01");   // Nothing on the One
-    pj.hand[2] = cardId("M13");   // Chop It Up
+    constexpr uint16_t kHand[] = {cardId("M01"), cardId("D01"), cardId("M13")};   // Fireflies Wake, Nothing on the One, Chop It Up (at compile time: no keys in flash)
+    static_assert(kHand[0] && kHand[1] && kHand[2], "the demo's cards are in the deck");
+    for (int i = 0; i < (int)(sizeof kHand / sizeof kHand[0]); ++i) pj.hand[i] = kHand[i];
     refreshIdle(pj);
 }
 

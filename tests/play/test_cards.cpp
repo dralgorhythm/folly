@@ -31,7 +31,7 @@ struct Result {
 };
 
 uint16_t idOf(const char* key) {
-    for (const app::CardDef& d : app::kDeck) if (!strcmp(d.key, key)) return d.id;
+    for (int i = 0; i < app::kDeckCards; ++i) if (!strcmp(app::kDeckKeys[i], key)) return app::kDeck[i].id;
     CHECK(false, "no card %s", key);
     return 0;
 }
