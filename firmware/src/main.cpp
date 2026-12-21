@@ -423,6 +423,7 @@ static void cardStartedAgain() {
     if (!app::presetLibraryOpen()) app::presetsOpen(board::card.presets());
     for (int i = firstCardSample; i < samples->count; ++i) samples->items[i].bad = 0;
     if (cardBanks) cardBanks->retry();
+    ui->refreshCard();   // (it may be another card: PROJECTS shows what this one holds)
 }
 
 static void loadNeededSamples() {
