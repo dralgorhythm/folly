@@ -278,6 +278,7 @@ class BoardServices : public app::Services {
     const app::KitBank* kits() const override { return &gKits; }
     const app::HotSet* hotSet() const override { return &gHot; }
     const app::PhraseBank* phrases() const override { return &gPhrases; }
+    const audio::WaveBanks* waveBanks() override { return cardBanks; }
     void wavesChanged() override { wavesDirtyAt = HAL_GetTick() + 120; if (wavesDirtyAt == 0) wavesDirtyAt = 1; }
     bool slotInfo(int slot, app::SlotInfo& out) override { return board::card.slotInfo(slot, out); }
     bool saveSlot(int slot, const app::Project& pj) override {

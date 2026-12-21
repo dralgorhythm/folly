@@ -3,6 +3,8 @@
 
 #include "worlds/WorldHost.h"
 
+namespace audio { class WaveBanks; }
+
 namespace app {
 
 class HitRing;
@@ -17,6 +19,7 @@ class EngineStatus {
     virtual const HitRing* hitRing() { return nullptr; } // the sequencer's per-lane hit ring, for PRINT (read under an AudioHold); null: none
     virtual bool worldView(int slot, worlds::SlotView& out) { (void)slot; (void)out; return false; }   // a world slot, copied (under an AudioHold): the WORLD page
     virtual float listenOut(int lane, int point) { (void)lane; (void)point; return 0.0f; }   // what a lane's listen point gets now, -1..1 (the LISTEN page)
+    virtual const audio::WaveBanks* waveBanks() { return nullptr; }   // PRISM's card banks, for the pictures that draw a sound's wave; null: none
 };
 
 }  // namespace app

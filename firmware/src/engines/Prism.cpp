@@ -1263,49 +1263,51 @@ constexpr ParamDef kParamDefs[kParams] = {
     {"MODEL", 0, kModelCount - 1, kVa, Display::List, kLv, kModelNames},     {"SHAPE", 0, 1000, 400, Display::Permille, kLv, nullptr},
     {"TIMBRE", 0, 1000, 300, Display::Permille, kLv, nullptr},              {"MORPH", 0, 1000, 0, Display::Permille, kLv, nullptr},
     {"SUB", 0, 1000, 0, Display::Permille, kLv, nullptr},                   {"NOISE", 0, 1000, 0, Display::Permille, kLv, nullptr},
-    {"TUNE", 240, 1080, 600, Display::Pitch, kLv, nullptr},                 {"VEL TIMB", 0, 1000, 0, Display::Permille, kLv, nullptr},
+    {"TUNE", 240, 1080, 600, Display::Pitch, kLv, nullptr},                 {"VEL>TIMBRE", 0, 1000, 0, Display::Permille, kLv, nullptr},
     {"CUTOFF", 0, 1000, 700, Display::Permille, kLv, nullptr},              {"RESO", 0, 1000, 200, Display::Permille, kLv, nullptr},
-    {"FTYPE", 0, kFilterTypes - 1, kLp, Display::List, kLv, kFilterNames},  {"F ENV", -1000, 1000, 300, Display::Bipolar, kLv, nullptr},
-    {"F DECAY", 5, 8000, 400, Display::Ms, kLv, nullptr},                   {"KEYTRK", 0, 1000, 500, Display::Permille, kLv, nullptr},
-    {"DRIVE", 0, 1000, 0, Display::Permille, kLv, nullptr},                 {"VEL CUT", 0, 1000, 300, Display::Permille, kLv, nullptr},
+    {"TYPE", 0, kFilterTypes - 1, kLp, Display::List, kLv, kFilterNames},  {"ENV", -1000, 1000, 300, Display::Bipolar, kLv, nullptr},
+    {"DECAY", 5, 8000, 400, Display::Ms, kLv, nullptr},                   {"KEY TRACK", 0, 1000, 500, Display::Permille, kLv, nullptr},
+    {"DRIVE", 0, 1000, 0, Display::Permille, kLv, nullptr},                 {"VEL>CUT", 0, 1000, 300, Display::Permille, kLv, nullptr},
     {"ATTACK", 0, 4000, 2, Display::Ms, 0, nullptr},                        {"DECAY", 5, 8000, 800, Display::Ms, 0, nullptr},
     {"SUSTAIN", 0, 1000, 700, Display::Permille, 0, nullptr},               {"RELEASE", 5, 8000, 300, Display::Ms, 0, nullptr},
-    {"LFO RATE", 5, 2000, 500, Display::Plain, 0, nullptr},                 {"LFO DEPTH", 0, 1000, 0, Display::Permille, 0, nullptr},
+    {"LFO RATE", 5, 2000, 500, Display::CentiHz, 0, nullptr},                 {"LFO DEPTH", 0, 1000, 0, Display::Permille, 0, nullptr},
     {"LFO DEST", 0, kLfoDests - 1, kToPitch, Display::List, 0, kDestNames}, {"LFO SHAPE", 0, kLfoShapes - 1, kSine, Display::List, 0, kShapeNames},
-    {"O2 LEVEL", -1000, 1000, 0, Display::Bipolar, 0, nullptr},                {"O2 SHAPE", -1000, 1000, 333, Display::Bipolar, 0, nullptr},
-    {"O2 TUNE", -240, 240, 0, Display::Semis, 0, nullptr},                  {"SUB OCT", -1, 2, 0, Display::Plain, 0, nullptr},
-    {"LOW CUT", 0, 2000, 0, Display::Plain, 0, nullptr},                   {"ATK CURVE", 0, 1, 0, Display::List, 0, kCurveNames},
+    {"OSC2 LEVEL", -1000, 1000, 0, Display::Bipolar, 0, nullptr},                {"OSC2 SHAPE", -1000, 1000, 333, Display::Bipolar, 0, nullptr},
+    {"OSC2 TUNE", -240, 240, 0, Display::Semis, 0, nullptr},                  {"SUB OCT", -1, 2, 0, Display::Plain, 0, nullptr},
+    {"LOW CUT", 0, 2000, 0, Display::Hz, 0, nullptr},                   {"ATK CURVE", 0, 1, 0, Display::List, 0, kCurveNames},
     {"LFO FREE", 0, 1, 0, Display::List, 0, kOffOn},                        {"BITS", 0, 16, 16, Display::Plain, 0, nullptr},
-    {"RATE", 0, 441, 441, Display::Plain, 0, nullptr},                     {"GRIT MIX", 0, 1000, 1000, Display::Permille, 0, nullptr},
+    {"RATE", 0, 441, 441, Display::HectoHz, 0, nullptr},                     {"GRIT MIX", 0, 1000, 1000, Display::Permille, 0, nullptr},
     {"CLIP", 0, 1000, 0, Display::Permille, 0, nullptr},
     {"BANK", -1, 199, -1, Display::Bank, 0, nullptr},   // WAVETABLE's card bank (the catalogue id); -1: the built-in tables
-    {"HI CUT", 0, 20000, 0, Display::Plain, 0, nullptr},   // Hz; 0 off
+    {"HI CUT", 0, 20000, 0, Display::Hz, 0, nullptr},   // Hz; 0 off
     {"GATE", 0, 1, 0, Display::List, 0, kGateNames},
     {"STACK", 0, 4, 0, Display::Plain, 0, nullptr},   // 0, 1: PRISM's spread
     {"GAIN", 0, 120, 0, Display::TenthDb, 0, nullptr},   // make-up after CLIP (a translated CATHODE patch can sit up to 13.5 dB over PRISM's)
-    {"O2 FINE", -50, 50, 0, Display::Plain, 0, nullptr},   // cents: CATHODE's intervals (+7.06, -11.94) and 6-cent twins of two shapes
-    {"O2 BANK", -1, 199, -1, Display::Bank, 0, nullptr},   // OSC 2's card bank beside a model other than VA (CATHODE's bank + bank); -1: VA's wave
-    {"OSC LEVEL", -600, 0, 0, Display::TenthDb, 0, nullptr},   // -60 dB: off, the noise and sub alone (CATHODE's noise-only patches)
+    {"OSC2 FINE", -50, 50, 0, Display::Plain, 0, nullptr},   // cents: CATHODE's intervals (+7.06, -11.94) and 6-cent twins of two shapes
+    {"OSC2 BANK", -1, 199, -1, Display::Bank, 0, nullptr},   // OSC 2's card bank beside a model other than VA (CATHODE's bank + bank); -1: VA's wave
+    {"OSC1 LEVEL", -600, 0, 0, Display::TenthDb, 0, nullptr},   // -60 dB: off, the noise and sub alone (CATHODE's noise-only patches)
     {"RING", 0, 1000, 0, Display::Permille, 0, nullptr},   // OSC 2 rings osc 1, as CATHODE's RING (osc 1's share given to the product)
     {"SUB TUNE", -240, 240, 0, Display::Semis, 0, nullptr},   // the sub past SUB OCT: CATHODE's sub sits under the note, whatever the oscillator's interval
-    {"ENV TIMB", -1000, 1000, 0, Display::Bipolar, 0, nullptr},   // the filter envelope onto TIMBRE (CATHODE's ENV > PD, and its wavetable position)
+    {"ENV>TIMBRE", -1000, 1000, 0, Display::Bipolar, 0, nullptr},   // the filter envelope onto TIMBRE (CATHODE's ENV > PD, and its wavetable position)
     {"FINE", -50, 50, 0, Display::Plain, 0, nullptr},   // cents past TUNE's tenths: off centre, a low note's period drifts against CATHODE's (Dark Warehouse Pad)
-    {"F2 TYPE", 0, 4, 0, Display::List, 0, kF2Names},   // LP24: two of the SVF's low-passes (CATHODE's ladders as filter 2)
-    {"F2 CUT", -1200, 1200, 0, Display::Semis, 0, nullptr},   // over filter 1's cutoff, tenths of a semitone
-    {"F2 RESO", 0, 1000, 0, Display::Permille, 0, nullptr},
-    {"F2 ROUTE", 0, 1, 0, Display::List, 0, kRouteNames},
-    {"F2 BAL", 0, 1000, 0, Display::Permille, 0, nullptr},   // PARALLEL: filter 1 turned down by this
-    {"F2 ENV", -1000, 1000, 0, Display::Bipolar, 0, nullptr},   // the filter envelope on filter 2 alone (1000: 7 octaves), on top of filter 1's
-    {"F2 KEYT", 0, 1000, 0, Display::Permille, 0, nullptr},   // filter 2's own key track, on top of filter 1's// the sub past SUB OCT: CATHODE's sub sits under the note, whatever the oscillator's interval
+    {"TYPE", 0, 4, 0, Display::List, 0, kF2Names},   // LP24: two of the SVF's low-passes (CATHODE's ladders as filter 2)
+    {"CUTOFF", -1200, 1200, 0, Display::Semis, 0, nullptr},   // over filter 1's cutoff, tenths of a semitone
+    {"RESO", 0, 1000, 0, Display::Permille, 0, nullptr},
+    {"ROUTE", 0, 1, 0, Display::List, 0, kRouteNames},
+    {"BALANCE", 0, 1000, 0, Display::Permille, 0, nullptr},   // PARALLEL: filter 1 turned down by this
+    {"ENV", -1000, 1000, 0, Display::Bipolar, 0, nullptr},   // the filter envelope on filter 2 alone (1000: 7 octaves), on top of filter 1's
+    {"KEY TRACK", 0, 1000, 0, Display::Permille, 0, nullptr},   // filter 2's own key track, on top of filter 1's// the sub past SUB OCT: CATHODE's sub sits under the note, whatever the oscillator's interval
 };
+// One home per knob (the map: docs/CONTROLS.md). The top row is played, the bottom row is set and left; a page's name says what its knobs belong to.
 constexpr PageDef kPages[] = {
-    {"OSC",    Group::Excite, {MODEL, SHAPE, TIMBRE, MORPH, SUB, NOISE, TUNE, VEL_TIMB}},
-    {"FILTER", Group::Body,   {CUTOFF, RESO, FTYPE, FENV, FDECAY, KEYTRK, DRIVE, VEL_CUT}},
-    {"AMP",    Group::Body,   {ATTACK, DECAY, SUSTAIN, RELEASE, ATK_CURVE, CLIP, GRIT_MIX, GATE}},   // CLIP and GRIT MIX: CATHODE's GRIT stage
-    {"LFO",    Group::Colour, {LFO_RATE, LFO_DEPTH, LFO_DEST, LFO_SHAPE, LFO_FREE, STACK, FINE, kNoParam}},   // FINE here provisionally (design places it)
-    {"OSC 2",  Group::Excite, {O2_LEVEL, O2_SHAPE, O2_TUNE, O2_FINE, SUB_OCT, BANK, O2_BANK, OSC_LEVEL}},   // the CATHODE-compatible depth
-    {"FILTER 2", Group::Body, {F2_TYPE, F2_CUT, F2_RESO, F2_ROUTE, F2_BAL, F2_ENV, F2_KEYT, kNoParam}},   // CATHODE's second filter
-    {"LO-FI",  Group::Colour, {BITS, RATE, LOW_CUT, HI_CUT, GAIN, RING, SUB_TUNE, ENV_TIMB}},   // the band, the crush and the make-up
+    {"OSC",      Group::Excite, {MODEL, SHAPE, TIMBRE, MORPH, BANK, O2_LEVEL, SUB, NOISE}},   // the tone and what is mixed into it
+    {"OSC 2",    Group::Excite, {O2_SHAPE, O2_BANK, O2_TUNE, O2_FINE, RING, OSC_LEVEL, SUB_OCT, SUB_TUNE}},
+    {"VOICE",    Group::Excite, {TUNE, FINE, STACK, kNoParam, kNoParam, kNoParam, GAIN, kNoParam}},
+    {"FILTER",   Group::Body,   {CUTOFF, RESO, FENV, FDECAY, FTYPE, DRIVE, KEYTRK, VEL_CUT}},
+    {"AMP",      Group::Body,   {ATTACK, DECAY, SUSTAIN, RELEASE, ATK_CURVE, GATE, LOW_CUT, HI_CUT}},
+    {"FILTER 2", Group::Body,   {F2_TYPE, F2_CUT, F2_RESO, F2_ENV, F2_ROUTE, F2_BAL, F2_KEYT, kNoParam}},
+    {"MOD",      Group::Colour, {LFO_RATE, LFO_DEPTH, LFO_DEST, LFO_SHAPE, LFO_FREE, ENV_TIMB, VEL_TIMB, kNoParam}},
+    {"GRIT",     Group::Colour, {BITS, RATE, kNoParam, CLIP, kNoParam, kNoParam, kNoParam, GRIT_MIX}},
 };
 
 }  // namespace
@@ -1319,6 +1321,36 @@ const EngineDesc kDesc = {
     {{"TIMBRE", kSmooth | kPerHit | kPerBar}, {"MORPH", kSmooth | kPerHit | kPerBar}, {"CUTOFF", kSmooth | kPerHit | kPerBar}, {"DECAY", kPerHit | kPerBar}},
     init, compile, start, release, render, cost, shed, tail, level,
 };
+
+// Kept beside the render's own conditions: a knob greys exactly when compile or setBlock ignores it.
+PRISM_COLD const char* needs(const int16_t* v, int p) {
+    const bool o2 = v[O2_LEVEL] != 0, stacks = v[MODEL] == kSupersaw;
+    switch (p) {
+        case BANK: return v[MODEL] == kWavetable ? nullptr : "NEEDS WAVETABLE MODEL";
+        case O2_BANK: return !o2 ? "NEEDS OSC2 LEVEL" : v[MODEL] == kVa ? "NEEDS ANOTHER MODEL" : nullptr;
+        case RING: return !o2 ? "NEEDS OSC2 LEVEL" : v[MODEL] == kVa && v[MORPH] > 0 ? "NEEDS MORPH AT 0" : nullptr;
+        case O2_SHAPE: case O2_TUNE: case O2_FINE: return o2 ? nullptr : "NEEDS OSC2 LEVEL";
+        case SUB_OCT: case SUB_TUNE: return v[SUB] > 0 ? nullptr : "NEEDS SUB";
+        case STACK: return stacks ? nullptr : "NEEDS SUPERSAW MODEL";
+        case FDECAY: return v[FENV] || v[ENV_TIMB] || (v[F2_TYPE] && v[F2_ENV]) ? nullptr : "NEEDS ENV";
+        case ATK_CURVE: return v[ATTACK] > 0 ? nullptr : "NEEDS ATTACK";
+        case GATE: return v[SUSTAIN] <= 0 ? nullptr : "NEEDS SUSTAIN AT 0";
+        case F2_CUT: case F2_RESO: case F2_ENV: case F2_ROUTE: case F2_KEYT: return v[F2_TYPE] ? nullptr : "NEEDS FILTER 2 TYPE";
+        case F2_BAL: return !v[F2_TYPE] ? "NEEDS FILTER 2 TYPE" : v[F2_ROUTE] > 0 ? nullptr : "NEEDS PARALLEL ROUTE";
+        case LFO_RATE: case LFO_DEST: case LFO_SHAPE: case LFO_FREE: return v[LFO_DEPTH] > 0 ? nullptr : "NEEDS LFO DEPTH";
+        case GRIT_MIX: return (v[BITS] > 0 && v[BITS] < 16) || (v[RATE] > 0 && v[RATE] < 441) ? nullptr : "NEEDS BITS OR RATE";
+        default: return nullptr;
+    }
+}
+
+PRISM_COLD const char* nameNow(const int16_t* v, int p) {
+    if (v[MODEL] == kSupersaw && v[STACK] >= 2) {
+        if (p == SHAPE) return "DETUNE";
+        if (p == TIMBRE) return "WAVE";
+        if (p == MORPH) return "SIDES";
+    }
+    return kParamDefs[p].name;
+}
 
 // The presets the kernel bounds pin (research/kernel-bounds.md, "PRISM engine (N-C1)"): one per model.
 //                MODEL       SHAPE TIMB MORPH SUB NOISE TUNE VELT | CUT  RESO FTYPE    FENV FDEC KEYT DRIVE VELC | ATK DEC  SUS  REL | RATE DEP DEST       SHAPE

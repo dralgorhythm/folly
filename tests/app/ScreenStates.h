@@ -21,6 +21,7 @@
 #include "app/Ui.h"
 #include "app/WaveLib.h"
 #include "engines/ColourParams.h"
+#include "engines/Prism.h"
 #include "engines/Registry.h"
 #include "gfx/Canvas.h"
 #include "gfx/Screen.h"
@@ -28,6 +29,7 @@
 #include "views/WorldView.h"
 
 using namespace app;
+namespace px = engines::prism;
 
 // The world backdrops the card holds, preloaded for the host (V01's baked test files, tests/board/backdrops): the WORLD page draws over them.
 inline const gfx::BackdropShelf& testBackdrops() {
@@ -129,6 +131,17 @@ struct Rig {
         this->key(Key::File);
         for (int i = 0; i < 30 && !ui->browseAlts(); ++i) ui->turn(0, -1);
     }
+    // lane 4 on PRISM's default patch with these values over it, opened on a sound key's face
+    void prism(Key k, int face, std::initializer_list<std::pair<int, int>> values) {
+        makeSound(sound(3), core::unit::Prism, engines::paramsOf);
+        for (const auto& [p, v] : values) sound(3).params[p] = (int16_t)v;
+        ui->layerDown(3); ui->layerUp(3);
+        key(k);
+        for (int i = 0; i < face; ++i) key(Key::Right);
+        sv.now += 1500;   // past the page name's toast
+    }
+    // playing, `ms` after lane `lane` sounded
+    void struckLane(int lane, uint32_t ms) { tp.playing = 1; tp.hitAtMs[lane] = sv.now; sv.now += ms; }
     void key(Key k) { ui->keyDown(k); ui->keyUp(k); }
     void shiftKey(Key k) { ui->keyDown(Key::Shift); key(k); ui->keyUp(Key::Shift); }
     // the keys as the states were first written: FX's key cycled its views, STEP's its faces (STEPS, CHORD, TRACKER), a sound key opened its page
@@ -385,6 +398,21 @@ inline const ScreenStateList& screenStates() {
          }},
         {"drum_excite", [](Rig& r) { makeSound(r.sound(2), core::unit::Drum, engines::paramsOf); r.ui->layerDown(2); r.ui->layerUp(2); r.key(Key::Flt1); }},
         {"fm_body", [](Rig& r) { makeSound(r.sound(3), core::unit::Fm, engines::paramsOf); r.ui->layerDown(3); r.ui->layerUp(3); r.key(Key::Flt2); }},
+        // PRISM's pages, one set (gfx/PrismFace.cpp): each on a sound that uses it, stopped
+        {"prism_osc", [](Rig& r) { r.prism(Key::Flt1, 0, {{px::MODEL, px::kFold}, {px::TIMBRE, 520}, {px::SHAPE, 300}, {px::O2_LEVEL, 500}, {px::SUB, 400}}); }},
+        {"prism_osc2", [](Rig& r) { r.prism(Key::Flt1, 1, {{px::MODEL, px::kPwm}, {px::O2_LEVEL, 600}, {px::O2_SHAPE, 500}, {px::O2_TUNE, 70}, {px::SUB, 300}}); }},
+        {"prism_voice", [](Rig& r) { r.prism(Key::Flt1, 2, {{px::MODEL, px::kSupersaw}, {px::STACK, 4}, {px::SHAPE, 300}, {px::MORPH, 600}, {px::O2_LEVEL, 400}, {px::O2_TUNE, 190}, {px::SUB, 500}}); }},
+        {"prism_filter", [](Rig& r) { r.prism(Key::Flt2, 0, {{px::CUTOFF, 560}, {px::RESO, 600}, {px::FTYPE, px::kLadder}}); }},
+        {"prism_amp", [](Rig& r) { r.prism(Key::Flt2, 1, {{px::ATTACK, 120}, {px::DECAY, 900}, {px::SUSTAIN, 450}, {px::RELEASE, 700}, {px::LOW_CUT, 120}, {px::HI_CUT, 9500}}); }},
+        {"prism_filter2", [](Rig& r) { r.prism(Key::Flt2, 2, {{px::CUTOFF, 480}, {px::RESO, 500}, {px::F2_TYPE, 2}, {px::F2_CUT, 240}, {px::F2_RESO, 700}, {px::F2_ROUTE, 1}}); }},
+        {"prism_mod", [](Rig& r) { r.prism(Key::Grit, 1, {{px::LFO_RATE, 220}, {px::LFO_DEPTH, 600}, {px::LFO_DEST, px::kToCutoff}, {px::LFO_SHAPE, px::kTri}}); }},
+        {"prism_grit", [](Rig& r) { r.prism(Key::Grit, 2, {{px::BITS, 4}, {px::RATE, 60}, {px::MODEL, px::kFold}, {px::TIMBRE, 200}}); }},
+        // the same while its lane plays, a tenth of a second after a note; and a knob that waits for another, turned
+        {"prism_osc_play", [](Rig& r) { r.prism(Key::Flt1, 0, {{px::O2_LEVEL, 500}, {px::DECAY, 400}, {px::SUSTAIN, 0}}); r.struckLane(3, 100); }},
+        {"prism_filter_play", [](Rig& r) { r.prism(Key::Flt2, 0, {{px::CUTOFF, 400}, {px::RESO, 600}, {px::FENV, 500}}); r.struckLane(3, 100); }},
+        {"prism_amp_play", [](Rig& r) { r.prism(Key::Flt2, 1, {{px::DECAY, 400}, {px::SUSTAIN, 0}}); r.struckLane(3, 100); }},
+        {"prism_mod_play", [](Rig& r) { r.prism(Key::Grit, 1, {{px::LFO_DEPTH, 600}, {px::LFO_DEST, px::kToTimbre}}); r.struckLane(3, 1300); }},
+        {"prism_needs", [](Rig& r) { r.prism(Key::Flt1, 0, {}); r.ui->turn(4, 1); }},
         // WORLD (U04): the demo set's Ground 1, Fireflies in slot A and Sandpile in B, played a few bars; the lane that taps each world selected
         {"world_fireflies", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(3); r.ui->layerUp(3); r.play(4 * 375); r.key(Key::Osc1); }},
         {"world_sandpile", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(4); r.ui->layerUp(4); r.play(6 * 375); r.key(Key::Osc1); }},
@@ -444,7 +472,7 @@ inline size_t renderScreen(const std::string& name, const ScreenSetup& setup, st
     fb.assign((size_t)gfx::kWidth * gfx::kHeight, 0);
     Rig r;
     setup(r);
-    if (name.rfind("picker", 0) != 0 && name != "tracker_toast") r.sv.now += 1500;   // past the toasts the setup raised (the "toast" state raises its own last; the picker's are part of the picture)
+    if (name.rfind("picker", 0) != 0 && name != "tracker_toast" && name.rfind("prism", 0) != 0) r.sv.now += 1500;   // past the toasts the setup raised (the "toast" state raises its own last; the picker's are part of the picture, PRISM's faces read a note's age)
     if (name == "toast") r.ui->say(Toast::LaneMuted, 1);
     gfx::Canvas cv(arena, sizeof(arena));
     r.ui->settle();
