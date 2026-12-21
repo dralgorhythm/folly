@@ -97,10 +97,10 @@
     {"id": 8, "key": "S08", "suit": "starter", "name": "Rush Hour",
      "line": "Everyone's late. Nobody stops.",
      "plain": "Traffic on A drives hats and claps. 132 BPM, straight.",
-     "brief": {"bpm": 132, "swing": "none", "world_a": "Traffic", "world_b": null, "energy": "high", "poles": "Glitch + Haunt", "kit": 8, "key": "D#", "scale": "MINOR", "progression": {"chords": ["VI", "iv", "i", "v"], "rate": 1}, "bars": 2,
+     "brief": {"bpm": 132, "swing": "none", "world_a": "Traffic", "a": {"preset": "Rush Hour", "mischief": 40}, "world_b": null, "energy": "high", "poles": "Glitch + Haunt", "kit": 8, "key": "D#", "scale": "MINOR", "progression": {"chords": ["VI", "iv", "i", "v"], "rate": 1}, "bars": 2,
                "lanes": [
                  {"hits": "X.....x...X....."},
-                 {"hits": "....x.......4...", "world": "A", "channel": 1, "combine": "both"},
+                 {"hits": "....x.......4...", "world": "A", "channel": 1, "combine": "agree"},
                  {"hits": "x.x.x.x.x.3.x.x.x.x.x.x.4.x.x2x.", "len": 32, "world": "A", "channel": 2, "combine": "both"},
                  {"hits": "x.......x.......x.......x.....x.", "len": 32, "root": 60, "gate": 48, "chord": "MIN"},
                  {"hits": "x.....x...x.....", "root": 40, "gate": 40, "notes": [0]},

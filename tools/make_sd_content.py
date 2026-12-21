@@ -5,6 +5,7 @@
                                     add your own with prs.py)
     CATHODE/WT/wtNNN.wtp            the wavetable banks the presets use (content/data/wtp, made by wt_pyramid)
     CATHODE/PACKS/NAME/             the data packs, PACK.NPK + CREDITS.TXT each (content/packs, made by bake_pack.py)
+    CATHODE/BD/SPLASH.NBD           the start-up picture's scenery (content/art/splash.nbd, made by tools/art/splash.py); without it the board shows the plain mark
 The samples (/Sample) and the projects (/CATHODE/PROJn.DBP) are the card's own. Usage: make_sd_content.py <out dir> [--all]
 (--all: every converted bank; by default only the banks the shipped presets use)"""
 import json, os, shutil, sys
@@ -14,6 +15,8 @@ out = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith("-") else 
 everything = "--all" in sys.argv
 os.makedirs(f"{out}/CATHODE/WT", exist_ok=True)
 os.makedirs(f"{out}/CATHODE/PRESETS", exist_ok=True)
+os.makedirs(f"{out}/CATHODE/BD", exist_ok=True)
+shutil.copy(f"{ROOT}/content/art/splash.nbd", f"{out}/CATHODE/BD/SPLASH.NBD")
 nprs = 0
 banks_in_files = set()
 sys.path.insert(0, HERE)

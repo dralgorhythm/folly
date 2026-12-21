@@ -848,6 +848,9 @@ int main() {
     exporter = new audio::SongExport(*project, transport, instrument, *samples, *scratchProject, exportFiles);
     app::midiExportInit();
     const bool cardOk = board::card.mount();
+    // the start-up picture's scenery is on the card: from here the plain mark becomes the whole picture (gfx/Splash.h)
+    static gfx::Backdrop splashScenery;
+    if (cardOk && board::card.loadSplash(splashScenery)) gfx::setSplashScenery(&splashScenery);
     splashStep();
     if (cardOk) board::card.indexSamples(*samples);
     splashStep();

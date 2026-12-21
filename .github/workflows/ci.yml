@@ -20,6 +20,10 @@ on:
   schedule:
     - cron: "17 9 * * *"
   workflow_dispatch:
+    inputs:
+      confirm:   # set by tools/main_red.py: the tiers a red main failed in, run again before anyone is reverted
+        type: string
+        default: ""
 
 concurrency:
   group: ci-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
@@ -329,7 +333,7 @@ jobs:
         with: { path: .ci-pass, key: "pass-browser-${{ needs.changes.outputs.browser_key }}-${{ env.IMAGE }}" }
 
   # Main went red: revert the one PR in the range since the last green main that touched a failing tier, or open an issue naming them
-  # (tools/main_red.py). A runner that died (shutdown signal, cancelled) is rerun instead of blamed.
+  # (tools/main_red.py), but only after a confirm run fails the same tier again. A runner that died is rerun instead of blamed.
   main-red:
     name: revert on red main
     needs: [changes, quick, arm, web]
@@ -348,9 +352,10 @@ jobs:
       - name: Find the culprit, revert or report
         env:
           GH_TOKEN: ${{ github.token }}
+          CONFIRM: ${{ inputs.confirm }}   # empty on a push or the nightly: a first red only starts the confirm run
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          python3 tools/main_red.py ${{ github.run_id }}
+          python3 tools/main_red.py ${{ github.run_id }} "$CONFIRM"
 
   # Not in CI: the DSP-fork check, which needs ref/upstream (the private upstream sources, not in this repository).

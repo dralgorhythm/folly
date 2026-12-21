@@ -963,6 +963,45 @@ int Card::loadKits(app::KitBank& bank, app::Project& scratch, const app::SampleL
     return bank.count();
 }
 
+namespace {
+// One NBD1 file read whole into SDRAM and parsed into `bd`. SDRAM is a bump heap (nothing is given back), so memory is taken only for a file whose
+// first chunk says a backdrop of exactly its size, and the block of one that still fails is kept in `spare` for the next: at most one block a
+// size is ever lost
+bool readNbd(const char* path, gfx::Backdrop& bd, uint8_t*& spare, size_t& spareBytes) {
+    const bool opened = f_open(&gFile, path, FA_READ) == FR_OK;
+    bool ok = opened;
+    const size_t bytes = ok ? (size_t)f_size(&gFile) : 0;
+    UINT first = (UINT)(bytes > sizeof(gBuf) ? sizeof(gBuf) : bytes), got = 0;
+    ok = ok && bytes >= gfx::kBackdropHeader && bytes <= gfx::kBackdropFileMax && f_read(&gFile, gBuf, first, &got) == FR_OK && got == first;
+    if (ok) {
+        const int art = gBuf[4], w = gBuf[8] | gBuf[9] << 8, h = gBuf[10] | gBuf[11] << 8;
+        ok = memcmp(gBuf, "NBD1", 4) == 0 && art && w * art == gfx::kWidth && h * art == gfx::kHeight && bytes == gfx::kBackdropHeader + (size_t)w * h / 2;
+    }
+    uint8_t* block = nullptr;
+    if (ok) {
+        if (spare && spareBytes >= bytes) { block = spare; spare = nullptr; }
+        else block = new uint8_t[bytes];   // kept until the board restarts
+        memcpy(block, gBuf, first);
+    }
+    for (size_t at = first; ok && at < bytes;) {   // through the internal buffer (the SD DMA and the D-cache)
+        const UINT want = (UINT)(bytes - at > sizeof(gBuf) ? sizeof(gBuf) : bytes - at);
+        ok = f_read(&gFile, gBuf, want, &got) == FR_OK && got == want;
+        if (ok) memcpy(block + at, gBuf, got);
+        at += want;
+    }
+    if (opened) f_close(&gFile);
+    if (ok && gfx::Backdrop::parse(block, bytes, bd)) return true;
+    if (block && (!spare || bytes > spareBytes)) {   // the larger block is the one worth keeping
+        delete[] spare;   // (a no-op on the board's SDRAM)
+        spare = block;
+        spareBytes = bytes;
+    } else {
+        delete[] block;
+    }
+    return false;
+}
+}  // namespace
+
 int Card::loadBackdrops(gfx::BackdropShelf& shelf) {
     shelf = gfx::BackdropShelf{};
     if (!mounted()) return 0;
@@ -985,46 +1024,24 @@ int Card::loadBackdrops(gfx::BackdropShelf& shelf) {
         ++n;
     }
     f_closedir(&dir);
-    // SDRAM is a bump heap (nothing is given back), so memory is taken only for a file whose first chunk says a backdrop of exactly its size, and
-    // the block of one that still fails is reused for the next: at most one block a size is ever lost
     uint8_t* spare = nullptr;
     size_t spareBytes = 0;
     for (int k = 0; k < n; ++k) {
         char path[24] = "CATHODE/BD/bd00000.nbd";
         for (int i = 0, v = ids[k]; i < kIdDigits; ++i, v /= 10) path[12 + kIdDigits - i] = (char)('0' + v % 10);
-        bool ok = f_open(&gFile, path, FA_READ) == FR_OK;
-        const size_t bytes = ok ? (size_t)f_size(&gFile) : 0;
-        UINT first = (UINT)(bytes > sizeof(gBuf) ? sizeof(gBuf) : bytes), got = 0;
-        ok = ok && bytes >= gfx::kBackdropHeader && bytes <= gfx::kBackdropFileMax && f_read(&gFile, gBuf, first, &got) == FR_OK && got == first;
-        if (ok) {
-            const int art = gBuf[4], w = gBuf[8] | gBuf[9] << 8, h = gBuf[10] | gBuf[11] << 8;
-            ok = memcmp(gBuf, "NBD1", 4) == 0 && art && w * art == gfx::kWidth && h * art == gfx::kHeight && bytes == gfx::kBackdropHeader + (size_t)w * h / 2;
-        }
-        uint8_t* block = nullptr;
-        if (ok) {
-            if (spare && spareBytes >= bytes) { block = spare; spare = nullptr; }
-            else block = new uint8_t[bytes];   // kept until the board restarts
-            memcpy(block, gBuf, first);
-        }
-        for (size_t at = first; ok && at < bytes;) {   // through the internal buffer (the SD DMA and the D-cache)
-            const UINT want = (UINT)(bytes - at > sizeof(gBuf) ? sizeof(gBuf) : bytes - at);
-            ok = f_read(&gFile, gBuf, want, &got) == FR_OK && got == want;
-            if (ok) memcpy(block + at, gBuf, got);
-            at += want;
-        }
-        f_close(&gFile);
-        if (ok && gfx::Backdrop::parse(block, bytes, shelf.bd[shelf.count])) { shelf.world[shelf.count++] = ids[k]; continue; }
-        ++shelf.skipped;
-        if (block && (!spare || bytes > spareBytes)) {   // the larger block is the one worth keeping
-            delete[] spare;   // (a no-op on the board's SDRAM)
-            spare = block;
-            spareBytes = bytes;
-        } else {
-            delete[] block;
-        }
+        if (readNbd(path, shelf.bd[shelf.count], spare, spareBytes)) shelf.world[shelf.count++] = ids[k];
+        else ++shelf.skipped;
     }
     delete[] spare;
     return shelf.count;
+}
+
+bool Card::loadSplash(gfx::Backdrop& bd) {
+    uint8_t* spare = nullptr;
+    size_t spareBytes = 0;
+    const bool ok = mounted() && readNbd("CATHODE/BD/SPLASH.NBD", bd, spare, spareBytes);
+    delete[] spare;
+    return ok;
 }
 
 // ---- project slots: two files taken in turn, /CATHODE/PROJn.DBP and PROJn.BAK. A save writes over the older one, reads it back, and only then counts: the
