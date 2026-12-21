@@ -22,7 +22,7 @@ void FxChorus::reset() {
     memset(ring_, 0, sizeof(ring_));
     for (int c = 0; c < 2; ++c) hpState_[c] = lp_[c] = 0.0f;
     w_ = 0;
-    ret_.cur = 0.0f;
+    ret_.jump(0.0f);   // (its target stands: the return comes back in from silence)
 }
 
 void FxChorus::set(float rateHz, float depth, float delayMs, float feedback, float width, float toneHz, float hpfHz, float returnLin) {
@@ -54,36 +54,52 @@ float FxChorus::process(const float* inL, const float* inR, float* outL, float* 
     const float* in[2] = {inL, inR};
     float* out[2] = {outL, outR};
     float peak = 0.0f;
-    const float fb = fb_;
-    const float msToS = sr_ * 0.001f;
-    for (int i = 0; i < n; ++i) {
-        const float g = ret_.next();
-        delayMs_ = delayS_.next();
-        depthMs_ = depthS_.next();
-        toneA_ = toneS_.next();
-        phase_ += inc_;
+    float* const ring[2] = {ring_[0], ring_[1]};
+    const float fb = fb_, hpA = hpA_, msToS = sr_ * 0.001f, lag = 0.5f * width_, inc = inc_;
+    float hp[2] = {hpState_[0], hpState_[1]}, lp[2] = {lp_[0], lp_[1]};
+    int w = w_;
+    for (int i0 = 0; i0 < n; i0 += kCtl) {
+        // a control block: the glides and the LFO at its two ends, the read point and the return a straight line between them
+        const int m = n - i0 < kCtl ? n - i0 : kCtl;
+        const float del0 = delayS_.cur, dep0 = depthS_.cur, ph0 = phase_;
+        const float del1 = delayS_.advance(m), dep1 = depthS_.advance(m), toneA = toneS_.advance(m);
+        ret_.advance(m);
+        const float g0 = ret_.from, gStep = ret_.step;   // (locals: the ring stores could alias the members)
+        phase_ += inc * (float)m;
         if (phase_ >= 1.0f) phase_ -= 1.0f;
+        const float invM = 1.0f / (float)m;
         for (int c = 0; c < 2; ++c) {
             // the high-pass on the input keeps the lows out of the chorus; the right LFO trails by width * half a cycle
-            const float x = in[c][i];
-            hpState_[c] += hpA_ * (x - hpState_[c]);
-            const float hx = x - hpState_[c];
-            const float d = (delayMs_ + depthMs_ * lfo(phase_ + (c ? 0.5f * width_ : 0.0f))) * msToS;
-            float rp = (float)w_ - d;
-            if (rp < 0) rp += (float)kRing;
-            const int i0 = (int)rp;
-            const float f = rp - (float)i0;
-            const float a = ring_[c][i0 & (kRing - 1)], b = ring_[c][(i0 + 1) & (kRing - 1)];
-            float wet = a + (b - a) * f;
-            lp_[c] += toneA_ * (wet - lp_[c]);
-            wet = lp_[c];
-            ring_[c][w_] = hx + fb * wet;
-            out[c][i] = wet * g;
-            const float ay = wet < 0 ? -wet : wet;   // (the tail detector looks before the return)
-            if (ay > peak) peak = ay;
+            const float off = c ? lag : 0.0f;
+            const float d0 = (del0 + dep0 * lfo(ph0 + off)) * msToS, d1 = (del1 + dep1 * lfo(phase_ + off)) * msToS;
+            const float dStep = (d1 - d0) * invM;
+            const float* x = in[c] + i0;
+            float* y = out[c] + i0;
+            float* r = ring[c];
+            float h = hp[c], l = lp[c];
+            int wc = w;
+            for (int j = 0; j < m; ++j) {
+                h += hpA * (x[j] - h);
+                const float hx = x[j] - h;
+                float rp = (float)wc - (d0 + dStep * (float)(j + 1));
+                if (rp < 0) rp += (float)kRing;
+                const int k = (int)rp;
+                const float f = rp - (float)k;
+                const float a = r[k & (kRing - 1)], b = r[(k + 1) & (kRing - 1)];
+                l += toneA * (a + (b - a) * f - l);
+                r[wc] = hx + fb * l;
+                y[j] = l * (g0 + gStep * (float)(j + 1));
+                const float ay = l < 0 ? -l : l;   // (the tail detector looks before the return)
+                if (ay > peak) peak = ay;
+                wc = (wc + 1) & (kRing - 1);
+            }
+            hp[c] = h;
+            lp[c] = l;
         }
-        w_ = (w_ + 1) & (kRing - 1);
+        w = (w + m) & (kRing - 1);
     }
+    hpState_[0] = hp[0], hpState_[1] = hp[1], lp_[0] = lp[0], lp_[1] = lp[1];
+    w_ = w;
     return peak;
 }
 
