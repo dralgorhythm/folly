@@ -119,9 +119,30 @@ const SessionRun kK6C[] = {
     {"plate only itcm", 520, 0, SessionScene::Stress, 0, LoadNone, 60, 4000, FxReverbOnly},
     {"full mix no gov itcm", 520, 0, SessionScene::Stress, 0, LoadNone, 60, 4000, FxFull},
 };
+// K7 (D05): the first card without CATHODE, built with the SD clock at 24 MHz (-DDBOY_SD_CLKDIV=5 -DDBOY_SD_FLOW=ON). The person first, while they
+// are at the board: Jordan plays the demo (D05), then the run sheet's checks. Then by itself: the pool asked for more than it has on PRISM (K6: 91
+// overruns), the full mix, the stress step, the demo, a project saved by K2 with CATHODE sounds, and last the card soak, which writes
+const SessionRun kK7[] = {
+    {"D05 by hand", 520, 0, SessionScene::Demo, 1, LoadByHand, 3600, 4000},
+    {"checks by hand", 520, 0, SessionScene::Demo, 1, LoadByHand, 3600, 4000},
+    {"voices gov", 520, 0, SessionScene::StressVoices, 1, LoadNone, 60, 4000},
+    {"full mix gov", 520, 0, SessionScene::Stress, 1, LoadNone, 60, 4000, FxFull},
+    {"full mix no gov", 520, 0, SessionScene::Stress, 0, LoadNone, 60, 4000, FxFull},
+    {"stress split", 520, 0, SessionScene::Stress, 0, LoadNone, 60, 4000},
+    {"demo full gov", 520, 0, SessionScene::DemoFull, 1, LoadNone, 60, 4000},
+    {"demo set gov", 520, 0, SessionScene::Demo, 1, LoadNone, 60, 4000},
+    {"old project", 520, 0, SessionScene::Demo, 1, LoadOldProject, 30, 4000},
+    {"card soak", 520, 0, SessionScene::Demo, 1, LoadSoak, 900, 4000},
+};
+// K7B: K7's commit and options with another ITCM list (the build dir's itcm_functions.ld, the K3B pattern; perf audit W12): the runs K7 compares by
+const SessionRun kK7B[] = {
+    {"stress split", 520, 0, SessionScene::Stress, 0, LoadNone, 60, 4000},
+    {"full mix no gov", 520, 0, SessionScene::Stress, 0, LoadNone, 60, 4000, FxFull},
+    {"demo full gov", 520, 0, SessionScene::DemoFull, 1, LoadNone, 60, 4000},
+};
 struct Table { const char* id; const SessionRun* runs; int count; };
 #define DBOY_TABLE(id, t) {id, t, (int)(sizeof(t) / sizeof(t[0]))}
-const Table kTables[] = {DBOY_TABLE("K6B", kK6B), DBOY_TABLE("K6C", kK6C), DBOY_TABLE("K3B", kK3B), DBOY_TABLE("K6", kK6), DBOY_TABLE("K4", kK4), DBOY_TABLE("K5", kK5), DBOY_TABLE("K3", kK3), DBOY_TABLE("K2B", kK2B), DBOY_TABLE("K2", kK2), DBOY_TABLE("K1B", kK1B), DBOY_TABLE("K1", kK1),
+const Table kTables[] = {DBOY_TABLE("K7B", kK7B), DBOY_TABLE("K7", kK7), DBOY_TABLE("K6B", kK6B), DBOY_TABLE("K6C", kK6C), DBOY_TABLE("K3B", kK3B), DBOY_TABLE("K6", kK6), DBOY_TABLE("K4", kK4), DBOY_TABLE("K5", kK5), DBOY_TABLE("K3", kK3), DBOY_TABLE("K2B", kK2B), DBOY_TABLE("K2", kK2), DBOY_TABLE("K1B", kK1B), DBOY_TABLE("K1", kK1),
                          DBOY_TABLE("K0", kK0)};   // longest id first: "K1B" starts with "K1"
 const Table* gTable = &kTables[(int)(sizeof(kTables) / sizeof(kTables[0])) - 1];   // K0
 bool gPoweredOn = false, gAwaitPower = false;
@@ -149,8 +170,8 @@ bool readRunFile(char* t, size_t cap) {   // NEMRUN.TXT: "K0" to start, "K0 next
 #if defined(DBOY_SEQ_WARM) && DBOY_SEQ_WARM
     if (strncmp(t, "K6 done", 7) == 0) { snprintf(t, cap, "K6B"); }   // the W5/W9a/SD build follows K6 on the same card
 #endif
-#if defined(DBOY_SESSION_K6C) && DBOY_SESSION_K6C
-    if (strncmp(t, "K6B done", 8) == 0) { snprintf(t, cap, "K6C"); }   // then the PLATE-in-ITCM build
+#if defined(DBOY_SESSION_K7B) && DBOY_SESSION_K7B
+    if (strncmp(t, "K7 done", 7) == 0) { snprintf(t, cap, "K7B"); }   // the other ITCM list follows K7 on the same card
 #endif
 #if defined(DBOY_SESSION_K3B) && DBOY_SESSION_K3B
     if (strncmp(t, "K3 done", 7) == 0) { snprintf(t, cap, "K3B"); }   // the K3B build follows K3 on the same card
@@ -233,7 +254,9 @@ const SessionRun* sessionBegin(int& index, int& count, bool& done) {
         card.append("NEMDIAG.TXT", h, (size_t)n);
     }
     char w[40];
-    const int n = snprintf(w, sizeof(w), "%s next=%d running=%d\r\n", gTable->id, index + 1, index);
+    const int n = (r.load & LoadByHand)   // a person's run comes back after a power cut, until they end it: it is never skipped as a hang
+                      ? snprintf(w, sizeof(w), "%s next=%d\r\n", gTable->id, index)
+                      : snprintf(w, sizeof(w), "%s next=%d running=%d\r\n", gTable->id, index + 1, index);
     card.rewriteIfPresent("NEMRUN.TXT", w, (size_t)n);
     return &r;
 }
