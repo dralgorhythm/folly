@@ -1,5 +1,5 @@
 // CardSlots on the host, against a fake CardStore with an in-memory card: the lazy first read, the slot listing (empty slots, names, tempo), reading
-// one slot again after a save, an undo of it, a delete, and a load (which reads nothing), the card read afresh after a change outside the UI, and that
+// one slot again after a save, a delete, and a load (which reads nothing), the card read afresh after a change outside the UI, and that
 // a query never reads the card again. Run: ctest --test-dir tests/build
 #include <stdio.h>
 #include <string.h>
@@ -16,10 +16,10 @@ static void ok(bool c, const std::string& m) {
     if (!c) { ++fails; printf("FAIL %s\n", m.c_str()); }
 }
 
-// A card of kCardSlots slots, each empty or holding (name, bpm); a save keeps what was there for undoSave. Counts every slotInfo read.
+// A card of kCardSlots slots, each empty or holding (name, bpm). Counts every slotInfo read.
 struct FakeSv : CardStore {
-    bool has[kCardSlots] = {}, hadBackup[kCardSlots] = {}, backupHas[kCardSlots] = {};
-    SlotInfo info[kCardSlots] = {}, backup[kCardSlots] = {};
+    bool has[kCardSlots] = {};
+    SlotInfo info[kCardSlots] = {};
     int reads = 0;
     bool slotInfo(int slot, SlotInfo& out) override {
         ++reads;
@@ -35,13 +35,7 @@ struct FakeSv : CardStore {
     }
     bool saveSlot(int slot, const Project& pj) override { return false; }
     bool saveSlot(int slot, const char* name, int bpm) {   // what a save does to the card
-        backup[slot] = info[slot]; backupHas[slot] = has[slot]; hadBackup[slot] = true;
         put(slot, name, bpm);
-        return true;
-    }
-    bool undoSave(int slot) override {
-        if (!hadBackup[slot]) return false;
-        info[slot] = backup[slot]; has[slot] = backupHas[slot]; hadBackup[slot] = false;
         return true;
     }
     const Project* peekSlot(int, int&) override { return nullptr; }
@@ -88,14 +82,6 @@ static void refreshTests() {
     c.refresh(2);
     ok(c.info(2, si) && std::string(si.name) == "OVER" && si.bpm == 90, "a save over a full slot lists the new project");
     ok(sv.reads == base + 2, "...and again only that slot was read");
-
-    // undo of the save: the old file is back, and of the save into the empty slot, the slot is empty again
-    sv.undoSave(2);
-    c.refresh(2);
-    ok(c.info(2, si) && std::string(si.name) == "OLD" && si.bpm == 100, "undo puts the old project back in the list");
-    sv.undoSave(4);
-    c.refresh(4);
-    ok(!c.info(4, si) && !c.has(4), "undo of a save into an empty slot empties it");
 
     // delete
     sv.deleteSlot(2);

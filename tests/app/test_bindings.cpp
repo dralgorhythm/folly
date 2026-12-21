@@ -126,6 +126,25 @@ static void fineVsSingleStep() {
     bindApply(tempo, x, -3);
     ok(readVal(tempo, x) == 97, "fine: -3 detents is -3");
 
+    {   // TEMPO and SWING turn what is heard: a Ground with its own is turned itself and the project's is left; one that follows turns the project's
+        Project& pj = *s.pj;
+        Ground& g = pj.grounds[0];
+        const BindDesc& swing = bindDesc(BD::Swing);
+        pj.bpm = 100; pj.swing = 10;
+        g.bpm = 130; g.swing = 20;
+        bindApply(tempo, x, +4);
+        bindApply(swing, x, +3);
+        ok(g.bpm == 134 && pj.bpm == 100 && readVal(tempo, x) == 134, "TEMPO on a Ground with its own tempo turns the Ground's");
+        ok(g.swing == 23 && pj.swing == 10 && readVal(swing, x) == 23, "SWING on a Ground with its own swing turns the Ground's");
+        g.bpm = kFollowBpm; g.swing = kFollowSwing;
+        bindApply(tempo, x, +4);
+        bindApply(swing, x, +3);
+        ok(g.bpm == kFollowBpm && pj.bpm == 104, "TEMPO on a Ground that follows turns the project's");
+        ok(g.swing == kFollowSwing && pj.swing == 13, "SWING on a Ground that follows turns the project's");
+        bindApply(tempo, x, -1000);
+        ok(pj.bpm == lim::kBpm.lo && g.bpm == kFollowBpm, "the clamp holds: a turn never makes a Ground follow or stop following");
+    }
+
     // Pitch is a single-step knob (mul 1): any size of turn is one step.
     const BindDesc& pitch = bindDesc(BD::Pitch);
     ok(!(pitch.flags & BF_FINE), "Pitch is a single-step knob");

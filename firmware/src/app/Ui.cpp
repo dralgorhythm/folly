@@ -1097,6 +1097,7 @@ void Ui::saveSlot() {
         temp_.home(pj_);
         tp_.temp.held = 0;
     }
+    const bool asLeft = undo_.marked() && !undo_.changedSince(projectMark(pj_));
     SlotInfo prev;
     const bool had = cardSlots_.info(i, prev);
     Str<16> name;
@@ -1112,10 +1113,9 @@ void Ui::saveSlot() {
     }
     loadedSlot_ = i;
     cardSlots_.refresh(i);
-    Str<40> lab;
-    lab.add("SAVE TO SLOT ").num(i + 1);
-    undo_.cardSave(lab.c_str(), i, saveMark_);
+    undo_.slotFilled(i);
     markSaved();
+    if (asLeft) undo_.note(saveMark_);   // (the save gave it a name: that is no edit since the last action)
     say(had ? Toast::OverwroteSlot : Toast::SavedToSlot, i + 1);
 }
 
@@ -1168,8 +1168,6 @@ void Ui::deleteSlot() {
         Str<40> lab;
         lab.add("DELETE OF SLOT ").num(i + 1);
         undo_.slotDelete(lab.c_str(), i, *copy, wasLoaded);
-    } else if (undo_.cardSaveOf(i)) {
-        undo_.clear();   // what that undo would take back has gone
     }
     if (missing) say(Toast::UndoLosesSamples, missing);   // what the undo cannot bring back is the news, not the delete
     else if (fellBack) say(Toast::UndoBringsOlderSave);
@@ -1183,7 +1181,7 @@ void Ui::undo() {
     if (undo_.kind() == UndoStack::Kind::KitSnap && kitPending(tp_.kit)) { say(Toast::KitLanding); return; }   // (it would land over the undo)
     const bool lost = undo_.changedSince(projectMark(pj_)), song = undo_.kind() == UndoStack::Kind::ProjectSnap;
     if (lost) {   // edits since would go too, and UNDO was most likely meant for those: it says what it would really do
-        const Toast q = song ? Toast::AgainLeavesSong : undo_.kind() == UndoStack::Kind::CardSave ? Toast::AgainUndoesSave : Toast::AgainUndoes;
+        const Toast q = song ? Toast::AgainLeavesSong : Toast::AgainUndoes;
         if (!confirmed(Ask::Undo, undo_.depth(), q, undo_.entry().label.c_str())) return;
     }
     if (song && tp_.playing) stop();   // (as a load does)
@@ -1218,9 +1216,6 @@ void Ui::undo() {
             ensurePage();
             fixPage();
             break;
-        case UndoStack::Kind::CardSave:
-            if (r.done) saveMark_ = u.saved;
-            break;
         case UndoStack::Kind::SlotDelete:
             if (r.done) loadedSlot_ = u.i8a;
             break;
@@ -1230,7 +1225,7 @@ void Ui::undo() {
             break;
         default: break;
     }
-    if (u.kind == UndoStack::Kind::CardSave || u.kind == UndoStack::Kind::SlotDelete) cardSlots_.refresh(u.idx);
+    if (u.kind == UndoStack::Kind::SlotDelete) cardSlots_.refresh(u.idx);
     if (loadedSlot_ >= 0 && !cardSlots_.has(loadedSlot_)) loadedSlot_ = kNoSlot;   // an undo can lead to a slot that has since gone
     if (r.done && r.lostLocks) say(Toast::UndoneLocksLost, r.lostLocks);
     else if (r.done) say(Toast::Undone, u.label.c_str());
