@@ -128,19 +128,19 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | sampler.grit | 7663 | The same with GRIT: 8 bits, 11,025 Hz, compand 0.5, clip 0.4, drift and wow 0.3, an LFO on the cutoff (the moving path) |
 | sampler.noteon | 6246 | The four sampled lanes' note-ons in one block: makeHit (pages + a locked DECAY into a SampleHit) and start, as a step striking them all does in the interrupt (W8 #569: no voice temporary, libm results kept per sampler; 7,967 before) |
 | engine.string | 3942 | String engine, PIPE (the tube tap, Hermite reads, the 40 ms burst run twice by the pick comb), one lane re-struck every 8 blocks, so the burst never ends |
-| engine.prism.va | 7852 | PRISM engine (N-C1 #364), VA: SAW BASS (two polyBLEP oscillators, sub, drive, the ladder), one lane re-struck every 8 blocks |
-| engine.prism.va.hicut | 9234 | PRISM, VA: SAW BASS with HI CUT 9500 Hz (three Butterworth SVF stages over the oscillators, 0.25 u), as above |
-| engine.prism.pwm | 6672 | PRISM, PWM: PWM PAD (three-pulse ensemble, the SVF low-pass), as above |
-| engine.prism.supersaw | 8749 | PRISM, SUPERSAW: HYPER (seven saws), as above |
-| engine.prism.supersaw.stack | 9225 | PRISM, SUPERSAW with STACK 4 on the square (CATHODE's unison, VA's mixed-wave loop, 0.31 u a member), as above |
-| engine.prism.wavetable | 4250 | PRISM, WAVETABLE: GLASS (integrated table, two frames read and differenced), as above |
-| engine.prism.wavetable.card | 4532 | PRISM, WAVETABLE on a card bank: GLASS with BANK 0, its 64 frames of 256 in the SDRAM store (audio/WaveBanks.h; an integrated saw), as above |
-| engine.prism.wavetable.card2 | 6088 | PRISM, WAVETABLE with O2 BANK: the card row plus OSC 2 on the same bank (O2 LEVEL 790, frame 0.8, a fifth up): CATHODE's bank + bank |
-| engine.prism.fold | 5056 | PRISM, FOLD: FOLD PLUCK (sine-to-triangle source through a sine folder, gain capped by pitch), as above |
-| engine.prism.chip | 4279 | PRISM, CHIP: CHIP ARP (25% pulse, a four-step arpeggio at about 24 steps a second), as above |
-| engine.prism.additive | 7451 | PRISM, ADDITIVE: DRAWBAR (eight sine partials by the Chebyshev recurrence, 0.06 u a partial), as above |
-| engine.prism.formant | 6247 | PRISM, FORMANT: CHOIR (three windowed formant sines restarted each pitch period, breath), as above |
-| engine.prism.pd | 7817 | PRISM, PD: PD KEYS (CATHODE's phase distortion, lean pdTick: two steps and a 19-tap half-band a sample), as above |
+| engine.prism.va | 8102 | PRISM engine (N-C1 #364), VA: SAW BASS (two polyBLEP oscillators, sub, drive, the ladder), one lane re-struck every 8 blocks |
+| engine.prism.va.hicut | 9456 | PRISM, VA: SAW BASS with HI CUT 9500 Hz (three Butterworth SVF stages over the oscillators, 0.25 u), as above |
+| engine.prism.pwm | 6836 | PRISM, PWM: PWM PAD (three-pulse ensemble, the SVF low-pass), as above |
+| engine.prism.supersaw | 8918 | PRISM, SUPERSAW: HYPER (seven saws), as above |
+| engine.prism.supersaw.stack | 9393 | PRISM, SUPERSAW with STACK 4 on the square (CATHODE's unison, VA's mixed-wave loop, 0.31 u a member), as above |
+| engine.prism.wavetable | 4313 | PRISM, WAVETABLE: GLASS (integrated table, two frames read and differenced), as above |
+| engine.prism.wavetable.card | 4569 | PRISM, WAVETABLE on a card bank: GLASS with BANK 0, its 64 frames of 256 in the SDRAM store (audio/WaveBanks.h; an integrated saw), as above |
+| engine.prism.wavetable.card2 | 6186 | PRISM, WAVETABLE with O2 BANK: the card row plus OSC 2 on the same bank (O2 LEVEL 790, frame 0.8, a fifth up): CATHODE's bank + bank |
+| engine.prism.fold | 5115 | PRISM, FOLD: FOLD PLUCK (sine-to-triangle source through a sine folder, gain capped by pitch), as above |
+| engine.prism.chip | 4324 | PRISM, CHIP: CHIP ARP (25% pulse, a four-step arpeggio at about 24 steps a second), as above |
+| engine.prism.additive | 7701 | PRISM, ADDITIVE: DRAWBAR (eight sine partials by the Chebyshev recurrence, 0.06 u a partial), as above |
+| engine.prism.formant | 6358 | PRISM, FORMANT: CHOIR (three windowed formant sines restarted each pitch period, breath), as above |
+| engine.prism.pd | 7913 | PRISM, PD: PD KEYS (CATHODE's phase distortion, lean pdTick: two steps and a 19-tap half-band a sample), as above |
 
 ## Kernel ceilings
 
