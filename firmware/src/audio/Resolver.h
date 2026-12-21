@@ -96,8 +96,7 @@ class Resolver {
     void resolve(int sound, const app::Lock* locks, int n, sounds::Table& out) const {
         out = eff_[sound];
         for (int i = 0; i < n; ++i) {
-            const int pg = app::lockPage(locks[i].key);
-            if (pg < app::kSynthPages && pg != app::PG_GLOB) out.params[locks[i].key] = locks[i].value;   // (an engine key is the value's index)
+            if (locks[i].key < cap::kSoundParams) out.params[locks[i].key] = locks[i].value;   // (an engine key is the value's index: all of them, 64 to 71 too. Only a sampler has a GLOBAL page there, and its locks go to makeHit)
         }
     }
 
@@ -113,18 +112,40 @@ class Resolver {
         o.token = token;
         for (int i = 0; i < o.n; ++i) o.locks[i] = locks[i];
         fxMoved_ = true;
+        colourTouched_ |= colourBits(o) ? 1u << part : 0u;
     }
     void fxRelease(int lane, uint32_t token) {
         if (lane < 0 || lane >= app::kLanes) return;
         FxSet& o = fxSet_[lane];
-        if (o.on && o.token == token) { o.on = false; --fxHeld_; fxMoved_ = true; }   // (a later step's set has another token: its start came first)
+        if (o.on && o.token == token) { o.on = false; --fxHeld_; fxMoved_ = true; colourTouched_ |= colourBits(o) ? 1u << o.part : 0u; }   // (a later step's set has another token: its start came first)
     }
     void fxReleaseAll() {
-        for (FxSet& o : fxSet_) o.on = false;
+        for (FxSet& o : fxSet_) { if (o.on && colourBits(o)) colourTouched_ |= 1u << o.part; o.on = false; }
         fxHeld_ = 0;
         fxMoved_ = true;
     }
     bool fxHeld() const { return fxHeld_ > 0; }
+    // ---- a step's COLOUR locks (run-time keys kRtColourLock + colour::Param; they ride the effects set, so they hold as long)
+    // The sounds whose COLOUR a set took hold of or let go of since the last call (bit = sound): the host recolours those lanes.
+    uint32_t takeColourTouched() { const uint32_t t = colourTouched_; colourTouched_ = 0; return t; }
+    // A sound's COLOUR as it plays: eff with the held sets' COLOUR locks laid on (lane = sound, so one set at most). `laid`: the parameters
+    // a lock holds now (bit i: colour::Param i). With none, this is eff's own row.
+    const int16_t* colour(int sound, uint32_t* laid = nullptr) {
+        uint32_t bits = 0;
+        for (int l = 0; l < app::kLanes; ++l) {
+            const FxSet& o = fxSet_[l];
+            if (!o.on || o.part != sound) continue;
+            for (int i = 0; i < o.n; ++i) {
+                if (!app::v10::rtColourLock(o.locks[i].key)) continue;
+                const int q = o.locks[i].key - app::v10::kRtColourLock;
+                if (!bits) memcpy(colourEff_[sound], eff_[sound].colour, sizeof colourEff_[sound]);
+                colourEff_[sound][q] = o.locks[i].value;
+                bits |= 1u << q;
+            }
+        }
+        if (laid) *laid = bits;
+        return bits ? colourEff_[sound] : eff_[sound].colour;
+    }
     static int16_t clampFx(int v, int hi) { return (int16_t)(v < 0 ? 0 : v > hi ? hi : v); }
     // May an overlay (a step's lock, TEMP, a card) lay a value on this effects parameter? Never on a setup parameter (app::paramIsSetup, an
     // effect's MODEL: a model change fades and clears the effect over many blocks). The ParamId-keyed overlays ask this first; a step's lock
@@ -191,6 +212,12 @@ class Resolver {
     struct FxSet { bool on = false; uint8_t part = 0, n = 0; uint32_t token = 0; app::Lock locks[app::kLocksPerStep]; };
     const app::FxSettings* fxBase_ = nullptr;
     FxSet fxSet_[app::kLanes];
+    static bool colourBits(const FxSet& o) {
+        for (int i = 0; i < o.n; ++i) if (app::v10::rtColourLock(o.locks[i].key)) return true;
+        return false;
+    }
+    int16_t colourEff_[kSounds][cap::kColourParams];   // colour(): a sound's COLOUR with its step's locks laid on
+    uint32_t colourTouched_ = 0;
     int fxHeld_ = 0;
     bool fxMoved_ = true;        // a set came or went, or a send moved, since fx() last composed
     app::FxSettings fxSeen_;     // base as fx() last composed it

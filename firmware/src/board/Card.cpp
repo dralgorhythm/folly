@@ -43,7 +43,23 @@ static FIL gExport;                       // an export stays open while the main
 static FIL gPack;                         // PRISM's card banks (BANKS.NPK): open from boot, read a bank at a time
 alignas(32) static uint8_t gBuf[4096];    // read buffer for sample conversion
 
-static bool cardPresent() { return !(SDMMC2_DETECT_GPIO_Port->IDR & SDMMC2_DETECT_Pin); }   // the detect line is low with a card in
+static bool pinSaysCard() { return !(SDMMC2_DETECT_GPIO_Port->IDR & SDMMC2_DETECT_Pin); }   // the detect line is low with a card in
+
+// The detect switch, believed once it has said the same for kPinSettleMs: a knock opens it for a moment, and a card going in bounces.
+constexpr uint32_t kPinSettleMs = 50;
+constexpr uint32_t kReturnRetryMs = 1000;   // a card back in the slot that does not start (half way in, dirty contacts) is tried again this often,
+constexpr int kReturnTries = 5;             // this many times
+constexpr int kFaultTries = 3;              // how often in a row a card that gives faults is started again before only taking it out helps
+static struct { bool in = false, raw = false; uint32_t since = 0; } gPin;
+
+static bool cardPresent() {
+    const bool raw = pinSaysCard();
+    if (raw == gPin.in) { gPin.raw = raw; return raw; }
+    const uint32_t now = HAL_GetTick();
+    if (raw != gPin.raw) { gPin.raw = raw; gPin.since = now; }
+    if (now - gPin.since >= kPinSettleMs) gPin.in = raw;
+    return gPin.in;
+}
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 
@@ -52,6 +68,14 @@ struct CardSectors : storage::SectorReader {
     bool read(uint32_t lba, uint8_t* buf, uint32_t count) override { return disk_read(0, buf, lba, count) == RES_OK; }
 };
 storage::CardFault gFault = storage::CardFault::None;
+uint32_t gVolume = 0;   // counts the mounts: a file left open over one (PRISM's banks) has to be opened again
+int gFaultStarts = 0;   // times the card was started again after a fault, since something last reached it whole
+
+bool mountVolume() {
+    if (f_mount(&SDFatFS, SDPath, 1) != FR_OK) return false;
+    ++gVolume;
+    return true;
+}
 
 // FSInfo goes stale from the first write now that FatFs leaves it alone: unknown is the honest value, and a computer works it out again
 void forgetFsInfo(uint32_t sector) {
@@ -65,7 +89,15 @@ void forgetFsInfo(uint32_t sector) {
 }  // namespace
 
 bool Card::mount() {
-    mounted_ = readOnly_ = checked_ = false;
+    allocateCheck();
+    gPin.in = gPin.raw = pinSaysCard();   // (the card has been where it is since before the power came)
+    away_ = !gPin.in;
+    gFaultStarts = 0;
+    return start();
+}
+
+bool Card::start() {
+    mounted_ = readOnly_ = checked_ = looked_ = false;
     gFault = storage::CardFault::None;
     if (!cardPresent()) return false;
     // the stock settings (MX_SDMMC2_SD_Init without its Error_Handler: no card or a bad card must not stop the instrument)
@@ -82,24 +114,55 @@ bool Card::mount() {
     hsd2.Init.HardwareFlowControl = SDMMC_HARDWARE_FLOW_CONTROL_DISABLE;
 #endif
     hsd2.Init.ClockDiv = DBOY_SD_CLKDIV;
-    static bool linked = false;
-    if (!linked) { MX_FATFS_Init(); linked = true; }
-    if (f_mount(&SDFatFS, SDPath, 1) != FR_OK) return false;
+    if (FATFS_GetAttachedDriversNbr()) { f_mount(nullptr, SDPath, 0); FATFS_UnLinkDriver(SDPath); }   // linked anew, the driver starts the card itself again
+    MX_FATFS_Init();
+    if (!mountVolume()) return false;
     mounted_ = true;
+    starting_ = true;
     finishPresetReplace();
+    starting_ = false;
+    return mounted_;
+}
+
+// After a fault nobody knows what the card holds, so it is started as at power-on: the card itself, the volume, and before the first write the whole-card check.
+bool Card::startAfterFault() {
+    if (starting_ || !canRetry()) return false;
+    ++gFaultStarts;
+    ++restarts_;
+    if (!start()) { away_ = true; returnTries_ = 0; return false; }   // (not even that: poll() goes on trying)
+    restarted_ = true;
     return true;
 }
 
+bool Card::poll() {
+    if (!mounted() && away_ && cardPresent()) {
+        const uint32_t now = HAL_GetTick();
+        if (returnTries_ < kReturnTries && (returnTries_ == 0 || now - triedAt_ >= kReturnRetryMs)) {
+            ++returnTries_;
+            triedAt_ = now;
+            if (start()) { away_ = false; restarted_ = true; ++restarts_; }
+        }
+    }
+    const bool again = restarted_;
+    restarted_ = false;
+    return again;
+}
+
 bool Card::mounted() {
-    if (mounted_ && !cardPresent()) {   // pulled: every later call fails at once instead of waiting on the bus
-        mounted_ = false;
+    const bool in = cardPresent();
+    if (!in) returnTries_ = 0;
+    if (!in && !away_) {   // pulled: every later call fails at once instead of waiting on the bus, until poll() finds a card again
+        mounted_ = readOnly_ = false;
+        away_ = true;
+        gFaultStarts = 0;
+        gFault = storage::CardFault::None;
         f_mount(nullptr, SDPath, 0);
     }
     if (mounted_ && !readOnly_ && SD_WritesBlocked()) {
         // a fault: FatFs may hold a dirty sector it can no longer write, and it would not read past that. Mounted again it has only what the card has.
         readOnly_ = true;
         f_mount(nullptr, SDPath, 0);
-        mounted_ = f_mount(&SDFatFS, SDPath, 1) == FR_OK;
+        mounted_ = mountVolume();
     }
     return mounted_;
 }
@@ -119,6 +182,8 @@ void ioWav(uint32_t t0, uint32_t frames) {
     gIo.wavMs += HAL_GetTick() - t0;
 }
 storage::CardReport gReport;   // of the last whole read (Card::checkCard)
+uint8_t* gCheckMap = nullptr;   // the check's memory, taken at start-up: a card may come later, and there would be no room for it then
+uint32_t* gCheckFolders = nullptr;
 storage::CardFault readWholeCardTimed(storage::CardReport& report);
 storage::CardFault readWholeCard(storage::CardReport& report) {
     const uint32_t t0 = ioNow();
@@ -132,20 +197,20 @@ storage::CardFault readWholeCard(storage::CardReport& report) {
     return f;
 }
 storage::CardFault readWholeCardTimed(storage::CardReport& report) {
-    static uint8_t* map = nullptr;
-    static uint32_t* folders = nullptr;
-    if (!map) {
-        map = new uint8_t[kClusterMapBytes];
-        folders = new uint32_t[storage::kCardCheckFolders];
-    }
     DWORD sectors = 0;
-    if (!map || !folders || disk_ioctl(0, GET_SECTOR_COUNT, &sectors) != RES_OK) return storage::CardFault::ReadFailed;
+    if (!gCheckMap || !gCheckFolders || disk_ioctl(0, GET_SECTOR_COUNT, &sectors) != RES_OK) return storage::CardFault::ReadFailed;
     CardSectors disk;
-    return storage::checkCard(disk, sectors, (uint32_t)SDFatFS.volbase, gBuf, map, kClusterMapBytes, folders, report);
+    return storage::checkCard(disk, sectors, (uint32_t)SDFatFS.volbase, gBuf, gCheckMap, kClusterMapBytes, gCheckFolders, report);
 }
 }  // namespace
 
 const Card::IoStats& Card::io() { return gIo; }
+
+void Card::allocateCheck() {
+    if (gCheckMap) return;
+    gCheckMap = new uint8_t[kClusterMapBytes];
+    gCheckFolders = new uint32_t[storage::kCardCheckFolders];
+}
 
 const char* Card::checkAgain() {
     storage::CardReport report;
@@ -161,7 +226,8 @@ void Card::checkCard() {
 }
 
 bool Card::beginWrite() {
-    if (!mounted() || readOnly_) return false;
+    for (const uint32_t from = HAL_GetTick(); !pinSaysCard() && HAL_GetTick() - from <= kPinSettleMs;) {}   // a knock is waited out, a pull is noticed
+    if (!mounted() || (readOnly_ && !startAfterFault())) return false;
     if (checked_) return true;
     checkCard();
     const storage::CardReport& report = gReport;
@@ -183,7 +249,7 @@ bool Card::beginWrite() {
     }
     if (report.tailCount) {   // FatFs may have a sector of a folder in its window
         f_mount(nullptr, SDPath, 0);
-        if (f_mount(&SDFatFS, SDPath, 1) != FR_OK) { mounted_ = false; return false; }
+        if (!mountVolume()) { mounted_ = false; return false; }
     }
     // (created here, not at the start: a card only ever read stays as it came)
     static const char* const kFolders[] = {"CATHODE", "CATHODE/PRESETS"};
@@ -198,7 +264,12 @@ bool Card::beginWrite() {
 const char* Card::writeProblem() {
     mounted();
     if (gFault != storage::CardFault::None) return storage::cardFaultName(gFault);
-    return readOnly_ ? "WRITE ERROR, RESTART TO RETRY" : nullptr;
+    return !readOnly_ ? nullptr : canRetry() ? "WRITE ERROR, TRY AGAIN" : "WRITE ERROR, AGAIN AND AGAIN";
+}
+
+// A damaged file system needs a computer, and so does a card that has failed every time; a fault may be a moment's bad contact.
+bool Card::canRetry() const {
+    return (gFault == storage::CardFault::None || gFault == storage::CardFault::ReadFailed) && gFaultStarts < kFaultTries;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -651,7 +722,7 @@ bool fileHolds(const char* path, uint32_t size, uint32_t crc, uint32_t covered) 
 
 // What a write is judged by: the file as it now reads back from the card. A card that takes a write and hands back something else is not written to again.
 bool fileIs(const char* path, uint32_t size, uint32_t crc) {
-    if (fileHolds(path, size, crc, size)) return true;
+    if (fileHolds(path, size, crc, size)) { gFaultStarts = 0; return true; }
     SD_BlockWrites();
     return false;
 }
@@ -662,9 +733,21 @@ namespace {
 // The bank pack, read by offset through the bounce buffer (the SD DMA does not reach SDRAM, where the banks go).
 struct CardPack : storage::NpkSource {
     bool open = false;
-    uint32_t size() override { return open ? (uint32_t)f_size(&gPack) : 0u; }
+    uint32_t volume = 0, bytes = 0;   // the mount it was opened on, and its size then
+    bool openFile() {
+        volume = gVolume;
+        open = f_open(&gPack, "CATHODE/PACKS/PRISM/BANKS.NPK", FA_READ) == FR_OK;
+        return open;
+    }
+    // The card was mounted again since: so is the file opened again. One of another size is another pack, whose banks lie elsewhere.
+    bool follow() {
+        if (volume == gVolume || !bytes) return open;
+        if (openFile() && (uint32_t)f_size(&gPack) != bytes) { f_close(&gPack); open = false; }
+        return open;
+    }
+    uint32_t size() override { return open ? bytes : 0u; }
     bool readAt(uint32_t at, void* dst, uint32_t n) override {
-        if (!open || f_lseek(&gPack, at) != FR_OK) return false;
+        if (!card.mounted() || !follow() || f_lseek(&gPack, at) != FR_OK) return false;
         uint8_t* d = static_cast<uint8_t*>(dst);
         while (n) {
             const UINT want = (UINT)(n > sizeof(gBuf) ? sizeof(gBuf) : n);
@@ -682,8 +765,9 @@ struct CardPack : storage::NpkSource {
 storage::NpkSource* Card::openBanks() {
     if (gPackSource.open) { f_close(&gPack); gPackSource.open = false; }
     if (!mounted()) return nullptr;
-    gPackSource.open = f_open(&gPack, "CATHODE/PACKS/PRISM/BANKS.NPK", FA_READ) == FR_OK;
-    return gPackSource.open ? &gPackSource : nullptr;
+    if (!gPackSource.openFile()) return nullptr;
+    gPackSource.bytes = (uint32_t)f_size(&gPack);
+    return &gPackSource;
 }
 
 // ---- exports: Export/<project>/...
@@ -792,7 +876,7 @@ bool Card::exportClose(bool keep) {
         at += want;
     }
     f_close(&gFile);
-    if (ok && crc == gExportCrc) return true;
+    if (ok && crc == gExportCrc) { gFaultStarts = 0; return true; }
     saveError_ = 101;   // what came back is not what went in
     f_unlink(gExportPath);
     SD_BlockWrites();
@@ -1320,7 +1404,6 @@ bool Card::writeSlot(int slot, const Project& pj, const SampleLib& lib, const Wo
     const uint32_t latest = f[0].generation > f[1].generation ? f[0].generation : f[1].generation;
     current = newest(f);
     slotPath(path, slot, kSlotExt[current == 0 ? 1 : 0]);
-    savedGeneration_[slot] = 0;
     if (f_open(&gFile, path, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return false;
     FileSink sink(gFile);
     bool ok = writeProject(pj, sink, &lib);
@@ -1340,7 +1423,6 @@ bool Card::writeSlot(int slot, const Project& pj, const SampleLib& lib, const Wo
         f_unlink(path);   // what was the project is still the project
         return false;
     }
-    savedGeneration_[slot] = m.generation;
     return true;
 }
 
@@ -1385,25 +1467,6 @@ bool Card::readSlot(int slot, Project& pj, Project& scratch, const SampleLib& li
     return false;
 }
 
-bool Card::undoSave(int slot) {
-    if (!beginWrite()) return false;
-    SlotFile f[2];
-    if (!lookAt(slot, 0, f[0]) || !lookAt(slot, 1, f[1])) return false;
-    const int current = newest(f);
-    // only the save that was made here: after one that failed, the newest file is the only copy there is
-    if (current < 0 || savedGeneration_[slot] == 0 || f[current].generation != savedGeneration_[slot]) return false;
-    char path[32];
-    // and not onto a file that has gone bad: the one being taken back would be the last good copy
-    const int before = current == 0 ? 1 : 0;
-    if (f[before].marked) {
-        slotPath(path, slot, kSlotExt[before]);
-        if (!fileHolds(path, f[before].projectBytes + sizeof(SlotMark), f[before].crc, f[before].projectBytes)) return false;
-    }
-    slotPath(path, slot, kSlotExt[current]);
-    savedGeneration_[slot] = 0;
-    return f_unlink(path) == FR_OK;   // the one before it is the project again, or the slot is empty if the save made it
-}
-
 // The older file goes first: a power cut between the two leaves the project as it was, not the save before it in its place.
 bool Card::deleteSlot(int slot) {
     if (!beginWrite()) return false;
@@ -1425,7 +1488,6 @@ bool Card::deleteSlot(int slot) {
             // a write can fail with the name already off the card. A card that has gone says nothing either way, and then the project is taken to be there
             return mounted() && lookAt(slot, 0, f[0]) && lookAt(slot, 1, f[1]) && newest(f) < 0;
         }
-        savedGeneration_[slot] = 0;   // a save's undo would take the last file now; after a refusal it still has what it had
     }
     return true;
 }

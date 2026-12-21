@@ -2,6 +2,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <vector>
+
 // The hardware under the real SD driver and FatFs: a card in memory, the SDMMC's DMA, and the Cortex-M7 data cache, built to be as unhelpful as the real ones
 // are allowed to be.
 //
@@ -39,13 +41,20 @@ struct Stats {
 extern Stats stats;
 
 void open(uint32_t sectors);       // an empty card, everything reset
-uint8_t* image();
+uint8_t* image();                  // to write to: the next restore() copies everything back. To read, view()
+const uint8_t* view();
 uint32_t sectors();
 void powerCycle();                 // RAM and cache gone, the card stays
 bool poweredOff();
 void resetCounts();
 void saveImage(const char* path);
-void loadImage(const void* data, size_t bytes);
+
+// The card as it is now, to go back to. restore() of the image it last held copies back only the sectors written since: a power-cut sweep restores a 44 MB card
+// thousands of times to undo a few sectors each.
+struct Image { std::vector<uint8_t> bytes; long id = 0; };
+Image copy();
+void restore(const Image& to);
+bool same(const Image& as);        // the whole card, byte by byte
 
 // A blank FAT32 volume on the card, in a partition, the way a card is sold. Nothing of FatFs is used for it.
 void format(uint32_t sectorsPerCluster);

@@ -8,6 +8,7 @@
 #include "app/PresetFile.h"
 #include "engines/Drum.h"
 #include "engines/Fm.h"
+#include "engines/Grain.h"
 #include "engines/Metal.h"
 #include "engines/Modal.h"
 #include "engines/Prism.h"
@@ -27,6 +28,7 @@ const int16_t* presetValues(core::UnitId engine, const char* name) {
         case core::unit::Modal: { const modal::Preset* p = modal::findPreset(name); return p ? p->v : nullptr; }
         case core::unit::String: { const string::Preset* p = string::findPreset(name); return p ? p->v : nullptr; }
         case core::unit::Prism: { const prism::Preset* p = prism::findPreset(name); return p ? p->v : nullptr; }
+        case core::unit::Grain: { const grain::Preset* p = grain::findPreset(name); return p ? p->v : nullptr; }
         default: return nullptr;
     }
 }
@@ -46,10 +48,10 @@ const FactoryKitDef* factoryKit(int id) {
     return nullptr;
 }
 
-void factoryKitSound(const FactoryKitDef& k, int lane, Sound& s) {
+bool factoryKitSound(const FactoryKitDef& k, int lane, Sound& s) {
     if (lane >= k.nSounds) {
         makeSound(s, core::kNoUnit, engines::paramsOf);
-        return;
+        return true;
     }
     const KitSoundDef& d = kKitSounds[k.sound0 + lane];
     makeSound(s, d.engine, engines::paramsOf);
@@ -57,13 +59,15 @@ void factoryKitSound(const FactoryKitDef& k, int lane, Sound& s) {
     s.role = (uint8_t)d.role;
     int n = 0;
     engines::paramsOf(d.engine, &n);
-    if (const int16_t* v = presetValues(d.engine, d.preset)) memcpy(s.params, v, sizeof(int16_t) * (size_t)n);
+    const int16_t* v = presetValues(d.engine, d.preset);
+    if (v) memcpy(s.params, v, sizeof(int16_t) * (size_t)n);
     s.preset = builtinId(d.engine, d.preset);
     for (int i = 0; i < d.nSets; ++i) {
         const KitSet& set = kKitSets[d.set0 + i];
         if (set.key >= kSetColour) s.colour[set.key - kSetColour] = set.value;
         else s.params[set.key] = set.value;
     }
+    return v != nullptr;
 }
 
 bool factoryKitInto(int id, Kit& out) {

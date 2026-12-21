@@ -19,6 +19,7 @@
 #include "board/CardSoak.h"
 #include "engines/ColourParams.h"
 #include "fatfs.h"
+#include "main.h"
 #include "memory/SdramHeap.h"
 
 using namespace app;
@@ -71,7 +72,7 @@ static int loaded(int slot) {   // the mark of what the slot loads, -1 if nothin
     return pj->bpm - 60;
 }
 static size_t problems(bool print) {
-    FatAudit a(sd::image());
+    FatAudit a(sd::view());
     if (print) for (size_t i = 0; i < a.problems.size() && i < 5; ++i) printf("    %s\n", a.problems[i].c_str());
     size_t bad = a.problems.size();
     for (const auto& p : a.longer) if (p != "/CATHODE/PRESETS/INDEX.PIX") { ++bad; if (print) printf("    chain longer than the file: %s\n", p.c_str()); }
@@ -143,25 +144,16 @@ static void testSaves() {
     SlotInfo info;
     CHECK(board::card.slotInfo(2, info));
     CHECK(info.bpm == 65);
-    CHECK(board::card.undoSave(2));     // the save before it comes back
-    CHECK(loaded(2) == 4);
-    CHECK(boot());                      // and stays back
-    CHECK(loaded(2) == 4);
     project(6);
     CHECK(board::card.saveSlot(2, *pj, *lib));
     CHECK(loaded(2) == 6);
-    project(9);                         // a slot that was empty, undone, is empty again
-    CHECK(board::card.saveSlot(3, *pj, *lib));
-    CHECK(board::card.undoSave(3));
-    CHECK(!board::card.slotInfo(3, info));
     CHECK(problems(true) == 0);
-    printf("  card: saves count, undo goes back one\n");
+    printf("  card: saves count\n");
 
-    // both files go, and with them what undo could take back; the slot is as good as new
+    // both files go, and the slot is as good as new
     CHECK(board::card.deleteSlot(2));
     CHECK(!board::card.slotInfo(2, info));
     CHECK(loaded(2) == -1);
-    CHECK(!board::card.undoSave(2));
     CHECK(problems(true) == 0);
     CHECK(boot());
     CHECK(!board::card.slotInfo(2, info));
@@ -175,9 +167,9 @@ static void testSaves() {
     CHECK(board::card.saveSlot(4, *pj, *lib));
     project(2);
     CHECK(board::card.saveSlot(4, *pj, *lib));
-    std::vector<uint8_t> two(sd::image(), sd::image() + (size_t)sd::sectors() * 512);
+    const sd::Image two = sd::copy();
     for (long n = 0; n < 12; ++n) {     // the n-th write refused: the project or an empty slot, and never the save before it
-        sd::loadImage(two.data(), two.size());
+        sd::restore(two);
         CHECK(boot());
         sd::faults.writeRejected = n;
         const bool said = board::card.deleteSlot(4);
@@ -186,7 +178,11 @@ static void testSaves() {
         const int was = loaded(4);
         CHECK(was == 2 || was == -1);
         CHECK(said == (was == -1));     // it says what is so
-        if (hit && !said) CHECK(!board::card.deleteSlot(4));   // writes stay off until the next start
+        if (hit && !said) {                                    // asked for again, it is done: no restart
+            CHECK(board::card.deleteSlot(4));
+            CHECK(loaded(4) == -1);
+            continue;
+        }
         CHECK(boot());
         CHECK(loaded(4) == was);
         CHECK(board::card.deleteSlot(4));
@@ -214,10 +210,8 @@ static void testSaves() {
     CHECK(board::card.saveSlot(1, *pj, *lib));
     CHECK(!board::card.deleteSlot(1));
     CHECK(loaded(1) == 3);
-    CHECK(board::card.undoSave(1));
-    CHECK(loaded(1) == 2);
 
-    // and the newest that cannot go, once the older has: the undo of its save must not take the last file
+    // and the newest that cannot go, once the older has
     project(4);
     CHECK(board::card.saveSlot(2, *pj, *lib));
     project(5);
@@ -233,7 +227,6 @@ static void testSaves() {
     }
     CHECK(!board::card.deleteSlot(2));
     CHECK(loaded(2) == 5);
-    CHECK(!board::card.undoSave(2));
     CHECK(loaded(2) == 5);
     printf("  card: a delete empties the slot\n");
 
@@ -257,8 +250,8 @@ static void testSaves() {
 
 // One sweep: an operation run with the power cut after each of its sectors in turn. judge() looks at what the next start finds.
 template <class Op, class Judge>
-static long sweep(const std::vector<uint8_t>& base, Op op, Judge judge) {
-    sd::loadImage(base.data(), base.size());
+static long sweep(const sd::Image& base, Op op, Judge judge) {
+    sd::restore(base);
     sd::faults = sd::Faults{};
     CHECK(boot());
     sd::resetCounts();
@@ -267,7 +260,7 @@ static long sweep(const std::vector<uint8_t>& base, Op op, Judge judge) {
     long runs = 0;
     for (long cut = 0; cut <= sectors; cut += (cut < 60 || cut > sectors - 60) ? 1 : 37) {
         for (int kind = 0; kind < 3; ++kind) {
-            sd::loadImage(base.data(), base.size());
+            sd::restore(base);
             sd::Faults f;
             f.seed = (uint32_t)(cut * 3 + kind + 1);
             f.cutAfterSectors = cut;
@@ -280,6 +273,8 @@ static long sweep(const std::vector<uint8_t>& base, Op op, Judge judge) {
             ++runs;
         }
     }
+    sd::restore(base);
+    CHECK(sd::same(base));   // the sectors written are the sectors put back
     return runs;
 }
 
@@ -295,7 +290,7 @@ static void testWorkCuts() {
     baseCard();
     CHECK(boot());
     CHECK(board::card.loadWork(*pj, *scratch, *lib, at, missing) == board::Card::Work::None);   // nothing kept yet
-    std::vector<uint8_t> none(sd::image(), sd::image() + (size_t)sd::sectors() * 512);
+    const sd::Image none = sd::copy();
     long lost = 0, wrong = 0, unclean = 0, slotLost = 0;
     long runs = sweep(none, [] { project(1); board::card.keepWork(*pj, {4, 0, true}, *lib); }, [&](long, int) {
         if (problems(false)) ++unclean;
@@ -314,7 +309,7 @@ static void testWorkCuts() {
     project(9);
     CHECK(board::card.saveSlot(4, *pj, *lib));
     for (int m = 1; m <= 2; ++m) { project(m); CHECK(board::card.keepWork(*pj, {(int16_t)m, 3, m == 1}, *lib)); }
-    std::vector<uint8_t> base(sd::image(), sd::image() + (size_t)sd::sectors() * 512);
+    const sd::Image base = sd::copy();
     long older = 0, newer = 0;
     lost = wrong = unclean = 0;
     runs = sweep(base, [] { project(3); board::card.keepWork(*pj, {3, 3, true}, *lib); }, [&](long, int) {
@@ -330,7 +325,7 @@ static void testWorkCuts() {
     CHECK(older > 0 && newer > 0 && lost == 0 && wrong == 0 && slotLost == 0 && unclean == 0);
 
     // both files damaged: said, not guessed
-    sd::loadImage(base.data(), base.size());
+    sd::restore(base);
     CHECK(boot());
     static FIL f;
     for (const char* p : {"CATHODE/WORK.DBP", "CATHODE/WORK.BAK"}) {
@@ -359,7 +354,7 @@ static void testDeleteCuts() {
             project(m);
             CHECK(board::card.saveSlot(0, *pj, *lib));
         }
-        std::vector<uint8_t> base(sd::image(), sd::image() + (size_t)sd::sectors() * 512);
+        const sd::Image base = sd::copy();
         long old = 0, broken = 0, gone = 0, stayed = 0;
         const long runs = sweep(base, [] { board::card.deleteSlot(0); }, [&](long, int) {
             if (!boot()) { ++broken; return; }
@@ -394,7 +389,7 @@ static void testDeleteDamaged() {
     CHECK(f_close(&f) == FR_OK);
     CHECK(boot());
     CHECK(loaded(0) == 1 && board::card.loadFellBack());
-    std::vector<uint8_t> base(sd::image(), sd::image() + (size_t)sd::sectors() * 512);
+    const sd::Image base = sd::copy();
     long lost = 0, kept = 0, gone = 0;
     sweep(base, [] { board::card.deleteSlot(0); }, [&](long, int) {
         SlotInfo si;
@@ -462,7 +457,9 @@ static void testExport() {
         CHECK(!board::card.exportClose(true));
         CHECK(board::card.lastSaveError() == 101);
         project(4);
-        CHECK(!board::card.saveSlot(2, *pj, *lib));       // writes stop until a restart
+        CHECK(board::card.writeProblem() != nullptr);
+        CHECK(board::card.saveSlot(2, *pj, *lib));        // the card is started again and checked whole, then written
+        CHECK(loaded(2) == 4 && problems(true) == 0);
         CHECK(boot());
         char path[64];
         snprintf(path, sizeof path, "Export/MY SONG/%s", name);
@@ -512,7 +509,7 @@ static void testExport() {
     CHECK(boot());
     project(3);
     CHECK(board::card.saveSlot(1, *pj, *lib));
-    std::vector<uint8_t> base(sd::image(), sd::image() + (size_t)sd::sectors() * 512);
+    const sd::Image base = sd::copy();
     long lost = 0, broken = 0;
     const long runs = sweep(base, [&] { file("Song 1.wav", 12); }, [&](long, int) {
         if (!boot()) { ++broken; return; }
@@ -532,7 +529,7 @@ static void testPowerCuts() {
     CHECK(board::card.saveSlot(0, *pj, *lib));
     project(2);
     CHECK(board::card.saveSlot(0, *pj, *lib));
-    std::vector<uint8_t> base(sd::image(), sd::image() + (size_t)sd::sectors() * 512);
+    sd::Image base = sd::copy();
     long lost = 0, unclean = 0, refused = 0, newer = 0, older = 0;
     long runs = sweep(base, [] { project(3); board::card.saveSlot(0, *pj, *lib); }, [&](long, int) {
         if (problems(false)) ++unclean;
@@ -551,7 +548,7 @@ static void testPowerCuts() {
 
     // ---- the first save into a slot: nothing to lose but the card
     baseCard();
-    base.assign(sd::image(), sd::image() + (size_t)sd::sectors() * 512);
+    base = sd::copy();
     unclean = refused = 0;
     runs = sweep(base, [] { project(1); board::card.saveSlot(1, *pj, *lib); }, [&](long, int) {
         if (problems(false)) ++unclean;
@@ -565,7 +562,7 @@ static void testPowerCuts() {
 
     // ---- a preset replaced, and a second cut during the repair at the next start
     baseCard();
-    base.assign(sd::image(), sd::image() + (size_t)sd::sectors() * 512);
+    base = sd::copy();
     int id = -1;
     auto replace = [&] {
         PresetRecord r = preset("Replaced", 77);
@@ -588,11 +585,13 @@ static void testPowerCuts() {
     unclean = 0;
     runs = sweep(base, replace, [&](long cut, int kind) {
         if (problems(false)) ++(kind == 1 ? tornInside : unclean);
-        std::vector<uint8_t> crashed(sd::image(), sd::image() + (size_t)sd::sectors() * 512);
+        const bool again = kind == 0 && cut < 40;
+        sd::Image crashed;
+        if (again) crashed = sd::copy();
         if (!presetWhole()) ++badPreset;
         if (problems(false)) ++(kind == 1 ? tornInside : unclean);
-        for (long c2 = 0; c2 < 6 && kind == 0 && cut < 40; ++c2) {
-            sd::loadImage(crashed.data(), crashed.size());
+        for (long c2 = 0; c2 < 6 && again; ++c2) {
+            sd::restore(crashed);
             sd::faults = sd::Faults{};
             sd::faults.cutAfterSectors = c2;
             boot();
@@ -611,7 +610,7 @@ static void testPowerCuts() {
     CHECK(boot());
     project(1);
     CHECK(board::card.saveSlot(0, *pj, *lib));
-    base.assign(sd::image(), sd::image() + (size_t)sd::sectors() * 512);
+    base = sd::copy();
     lost = 0;
     sweep(base, [] {
         static FIL f;
@@ -654,10 +653,10 @@ static void testWriteErrors() {
     CHECK(boot());
     project(1);
     CHECK(board::card.saveSlot(0, *pj, *lib));
-    std::vector<uint8_t> base(sd::image(), sd::image() + (size_t)sd::sectors() * 512);
+    const sd::Image base = sd::copy();
     long bad = 0, runs = 0;
     for (long n = 0; n < 60; ++n) {
-        sd::loadImage(base.data(), base.size());
+        sd::restore(base);
         sd::faults = sd::Faults{};
         CHECK(boot());
         sd::faults.writeRejected = n;
@@ -669,12 +668,146 @@ static void testWriteErrors() {
         if (hit && !board::card.writeProblem()) ++bad;
         const int m = loaded(0);
         if (saved ? m != 2 : m != 1) ++bad;          // what the save said is what the card holds, without a restart
+        project(3);
+        if (!board::card.saveSlot(0, *pj, *lib) || loaded(0) != 3) ++bad;   // one fault costs one save: the next one works, without a restart (A4)
+        if (board::card.writeProblem()) ++bad;
+        if (hit && !board::card.poll()) ++bad;       // and the main loop hears that the card was started again, once
+        if (board::card.poll()) ++bad;
+        if (problems(false) != 0) ++bad;
         CHECK(boot());
-        if (loaded(0) != (saved ? 2 : 1)) ++bad;
+        if (loaded(0) != 3) ++bad;
         ++runs;
     }
     printf("  card: %ld writes failed in a save, %ld wrong\n", runs, bad);
     CHECK(bad == 0);
+}
+
+static void pin(bool in) { gDetectPort.IDR = in ? 0 : SDMMC2_DETECT_Pin; }
+// the main loop for `ms`: how often the card was said to have started again
+static int loopFor(uint32_t ms) {
+    int again = 0;
+    for (const uint32_t t0 = HAL_GetTick(); HAL_GetTick() - t0 < ms;) again += board::card.poll();
+    return again;
+}
+
+// Every way a card can be away for a moment, or for good: what still saves, without switching off
+static void testCardComesBack() {
+    baseCard();
+    CHECK(boot());
+    project(1);
+    CHECK(board::card.saveSlot(0, *pj, *lib));
+
+    // the detect switch open for one look, and for less than it is given: nothing happened
+    pin(false);
+    CHECK(board::card.mounted());
+    pin(true);
+    CHECK(loaded(0) == 1);
+    pin(false);
+    CHECK(loopFor(20) == 0 && board::card.mounted());
+    pin(true);
+    CHECK(loopFor(200) == 0);
+    project(2);
+    CHECK(board::card.saveSlot(0, *pj, *lib));
+    CHECK(board::card.restarts() == 0);
+
+    // pulled: no save; put back: both the list and the saves are there again, and the main loop hears of it once
+    pin(false);
+    CHECK(loopFor(200) == 0 && !board::card.mounted());
+    CHECK(!board::card.saveSlot(0, *pj, *lib) && loaded(0) == -1);
+    CHECK(board::card.writeProblem() == nullptr);
+    pin(true);
+    CHECK(loopFor(200) == 1 && board::card.mounted());
+    CHECK(loaded(0) == 2);
+    project(3);
+    CHECK(board::card.saveSlot(0, *pj, *lib) && loaded(0) == 3);
+    CHECK(problems(true) == 0);
+
+    // no card at the start, one put in later: songs save to it
+    pin(false);
+    CHECK(!boot());
+    CHECK(loopFor(200) == 0 && !board::card.saveSlot(1, *pj, *lib));
+    pin(true);
+    CHECK(loopFor(200) == 1);
+    CHECK(board::card.saveSlot(1, *pj, *lib) && loaded(1) == 3);
+
+    // a card that gives a fault every time is tried a few times, then left alone, and says so; taken out and put back it is tried again
+    CHECK(boot());
+    for (int k = 0; k < 4; ++k) {   // (the first fault, and the three starts after it)
+        CHECK(board::card.writeProblem() == nullptr || board::card.canRetry());
+        sd::faults.writeRejected = 0;
+        CHECK(!board::card.saveSlot(0, *pj, *lib));
+        CHECK(sd::faults.writeRejected < 0);
+    }
+    sd::faults = sd::Faults{};
+    CHECK(board::card.writeProblem() != nullptr && !board::card.canRetry());
+    long sent = sd::stats.sectorsWritten;
+    CHECK(!board::card.saveSlot(0, *pj, *lib) && sd::stats.sectorsWritten == sent);
+    CHECK(loaded(0) == 3);              // it still reads
+    pin(false);
+    loopFor(200);
+    pin(true);
+    CHECK(loopFor(200) >= 1 && board::card.saveSlot(0, *pj, *lib));
+
+    // a read that failed twice blocks writes as well: the same way back
+    sd::faults.transferFails = 0;
+    sd::faults.transferHangs = 1;
+    loaded(0);
+    sd::faults = sd::Faults{};
+    CHECK(board::card.writeProblem() != nullptr && board::card.canRetry());
+    project(5);
+    CHECK(board::card.saveSlot(0, *pj, *lib) && loaded(0) == 5);
+    CHECK(problems(true) == 0);
+    printf("  card: a knock is ignored, a card put back or put in late saves, a fault costs one save, a dead card is left alone\n");
+}
+
+// PRISM's bank pack stays open from the start: a card started again takes the file with it, and the reads go on
+static void testPackSurvives() {
+    baseCard();
+    static FATFS fs;
+    static FIL f;
+    UINT n;
+    CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
+    std::vector<uint8_t> pack(20000);
+    for (size_t i = 0; i < pack.size(); ++i) pack[i] = (uint8_t)(i * 31 + (i >> 8));
+    const auto putPack = [&](size_t bytes) {
+        CHECK(f_open(&f, "CATHODE/PACKS/PRISM/BANKS.NPK", FA_CREATE_ALWAYS | FA_WRITE) == FR_OK);
+        CHECK(f_write(&f, pack.data(), (UINT)bytes, &n) == FR_OK && n == bytes);
+        CHECK(f_close(&f) == FR_OK);
+    };
+    CHECK(f_mkdir("CATHODE/PACKS") == FR_OK && f_mkdir("CATHODE/PACKS/PRISM") == FR_OK);
+    putPack(pack.size());
+    f_mount(nullptr, SDPath, 0);
+    CHECK(boot());
+    storage::NpkSource* src = board::card.openBanks();
+    CHECK(src && src->size() == pack.size());
+    if (!src) return;
+    std::vector<uint8_t> got(5000);
+    const auto reads = [&] { std::fill(got.begin(), got.end(), 0); return src->readAt(7001, got.data(), (uint32_t)got.size()) && memcmp(got.data(), pack.data() + 7001, got.size()) == 0; };
+    CHECK(reads());
+    project(1);
+    sd::faults.writeRejected = 2;
+    CHECK(!board::card.saveSlot(0, *pj, *lib));
+    sd::faults = sd::Faults{};
+    CHECK(reads());                                       // the volume was mounted again to read only
+    CHECK(board::card.saveSlot(0, *pj, *lib) && reads()); // and once more to write
+    pin(false);
+    loopFor(200);
+    CHECK(!reads());
+    pin(true);
+    loopFor(200);
+    CHECK(reads());
+    // a card with another pack: its banks lie elsewhere, so nothing is read from it
+    pin(false);
+    loopFor(200);
+    sd::powerCycle();
+    disk.is_initialized[0] = 0;
+    CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
+    putPack(15000);
+    f_mount(nullptr, SDPath, 0);
+    pin(true);
+    loopFor(200);
+    CHECK(!reads());
+    printf("  card: the open bank pack reads on after a fault and after a pull, and not from another card's pack\n");
 }
 
 // From the review: each of these lost something or refused a healthy card
@@ -690,11 +823,9 @@ static void testReviewCases() {
     project(3);
     CHECK(!board::card.saveSlot(0, *pj, *lib));
     sd::faults = sd::Faults{};
-    CHECK(!board::card.undoSave(0));
     CHECK(loaded(0) == 2);
     CHECK(boot());
     CHECK(loaded(0) == 2);
-    CHECK(!board::card.undoSave(0));   // nothing saved since this start: nothing to undo
     CHECK(loaded(0) == 2);
 
     // a fresh card: nothing has made the folder, and a preset can still be saved
@@ -759,10 +890,10 @@ static void testReviewCases() {
     CHECK(boot());
     CHECK(loaded(0) == 1);
     CHECK(board::card.loadFellBack());
-    std::vector<uint8_t> rotten(sd::image(), sd::image() + (size_t)sd::sectors() * 512);
+    const sd::Image rotten = sd::copy();
     long lost = 0;
     for (long cut = 0; cut < 400; cut += 3) {
-        sd::loadImage(rotten.data(), rotten.size());
+        sd::restore(rotten);
         sd::faults = sd::Faults{};
         CHECK(boot());
         sd::faults.cutAfterSectors = cut;
@@ -804,10 +935,10 @@ static void testFolderGrowth() {
     int made = 0;
     auto add = [&](int n) { char name[24]; snprintf(name, sizeof name, "Preset number %d", n); PresetRecord r = preset(name, n % 100); return presetSave(r, -1, id); };
     while (made < 41) { CHECK(add(made) == PresetSave::Ok); ++made; }   // just short of the folder's first cluster filling up
-    std::vector<uint8_t> base(sd::image(), sd::image() + (size_t)sd::sectors() * 512);
+    const sd::Image base = sd::copy();
     long refused = 0, failed = 0, unclean = 0, runs = 0;
     for (long cut = 0; cut < 70; ++cut) {
-        sd::loadImage(base.data(), base.size());
+        sd::restore(base);
         sd::faults = sd::Faults{};
         CHECK(boot());
         sd::faults.cutAfterSectors = cut;
@@ -858,7 +989,7 @@ static void testFolderTail() {
         f_close(&f);
     }
     CHECK(problems(true) == 0);
-    FatAudit a(sd::image());
+    FatAudit a(sd::view());
     CHECK(a.files.count("/GHOST.BIN") == 0);
     printf("  card: old data behind a folder's end is cleared before it can come back\n");
 }
@@ -924,7 +1055,6 @@ static void testAttackCases() {
         CHECK(f_write(&f, "x", 1, &n) == FR_OK);
         CHECK(f_close(&f) == FR_OK);
     }
-    CHECK(!board::card.undoSave(0));
     CHECK(loaded(0) == 2);
 
     // the index a start could not write goes with a project save
@@ -1002,7 +1132,7 @@ static void testTakes() {
     bool there = false;
     CHECK(whole("Sample/REC/REC0001.wav", 1, there) && there);
     CHECK(problems(true) == 0);
-    std::vector<uint8_t> base(sd::image(), sd::image() + (size_t)sd::sectors() * 512);
+    const sd::Image base = sd::copy();
     long bad = 0, unclean = 0, kept = 0, none = 0, stuck = 0;
     const long runs = sweep(base, [&] { new (lib) SampleLib; take(2); }, [&](long, int kind) {
         if (kind != 1 && problems(false)) ++unclean;
@@ -1328,6 +1458,8 @@ void testCard() {
     testSaves();
     testDamagedCard();
     testWriteErrors();
+    testCardComesBack();
+    testPackSurvives();
     testReviewCases();
     testAttackCases();
     testFolderGrowth();

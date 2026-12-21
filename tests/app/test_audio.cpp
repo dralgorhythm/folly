@@ -47,9 +47,15 @@ static double rms(const std::vector<float>& x, size_t a, size_t b) {
     return sqrt(s / (double)(b > a ? b - a : 1));
 }
 
+// A sampler sound's pages at their defaults, as makeHit reads them.
+struct SamplerPages {
+    int16_t smp[kLanePages][kParamsPerPage];
+    SamplerPages() { defaultLanePages(smp); }
+    int16_t& smpParam(int page, int i) { return smp[lanePageIndex(page)][i]; }
+};
+
 static void testHits(const SampleLib& lib) {
-    legacy::Lane ln;
-    legacy::makeLane(ln, 2, 60, 16, 4, 0, 127);
+    SamplerPages ln;
     ln.smpParam(PG_SMP, 0) = 0;
     SampleHit h;
     const double dur = lib.items[0].length;
@@ -88,8 +94,7 @@ static void testHits(const SampleLib& lib) {
 // The shared sampler voice pool (audio::SamplerPool, S03 #130): a sampler sharing it sounds bit for bit as one with voices of its own, it never
 // hands out more than it has, a hit with none free takes the quietest fading voice (across the samplers) before a sounding one, and voices come back.
 static void testSamplerPool(const SampleLib& lib) {
-    legacy::Lane ln;
-    legacy::makeLane(ln, 2, 60, 16, 4, 0, 127);
+    SamplerPages ln;
     SampleHit h;
     makeHit(ln.smp, nullptr, 0, 0, 120, 1.0f, lib, 44100.0, h);   // a one-shot kick, about a second
     audio::Sampler alone, a, b;
@@ -158,8 +163,7 @@ static void testSamplerPool(const SampleLib& lib) {
 }
 
 static void testSampler(const SampleLib& lib) {
-    legacy::Lane ln;
-    legacy::makeLane(ln, 2, 60, 16, 4, 0, 127);
+    SamplerPages ln;
     SampleHit h;
     makeHit(ln.smp, nullptr, 0, 0, 120, 1.0f, lib, 44100.0, h);   // Kick 808, one-shot
     audio::Sampler s;
@@ -238,8 +242,18 @@ static void testResolver() {
     const Lock locks[3] = {{lockKey(PG_FLT1, 1), 0, 90}, {lockKey(PG_GLOB, 0), 0, 1}, {lockKey(PG_AMP, 3), 0, 40}};
     Sound locked;
     res.resolve(2, locks, 3, locked);
-    ok(locked.params[lockKey(PG_FLT1, 1)] == 90 && locked.params[lockKey(PG_AMP, 3)] == 40 && locked.params[lockKey(PG_GLOB, 0)] == res.eff(2).params[lockKey(PG_GLOB, 0)],
-       "a note's locks lay on eff, GLOBAL left out");
+    ok(locked.params[lockKey(PG_FLT1, 1)] == 90 && locked.params[lockKey(PG_AMP, 3)] == 40 && locked.params[lockKey(PG_GLOB, 0)] == 1,
+       "a note's locks lay on eff: every engine parameter, 64 to 71 too (release review A18; only a sampler has a GLOBAL page there)");
+    {   // each of an engine's cap::kSoundParams values can be locked: none is silently dropped
+        bool all = true;
+        for (int k = 0; k < cap::kSoundParams; ++k) {
+            const Lock one{(uint8_t)k, 0, 77};
+            Sound o;
+            res.resolve(2, &one, 1, o);
+            all = all && o.params[k] == 77;
+        }
+        ok(all, "a lock on any engine parameter index reaches the note's patch");
+    }
     // ids
     ok(audio::Resolver::slotOf(ParamId{unit::Cathode, 24}) == PG_FLT1 * kParamsPerPage + 1, "FLT1.CUTOFF's place");
     ok(audio::Resolver::slotOf(ParamId{unit::SoundGlobal, 0}) == PG_GLOB * kParamsPerPage + 0, "GLOB.MASTER's place");
@@ -627,8 +641,7 @@ static void testReviewFindings(SampleLib* lib) {
         ok(r.inst->activeVoices(1) == 0 && rms(r.L, r.L.size() - 1000, r.L.size()) < 1e-4, "after a type change and back: silence (no ghost notes)");
     }
     {   // the sampler with START past END, looped, reversed: finite, and short one-shots are heard
-        legacy::Lane ln;
-        legacy::makeLane(ln, 2, 60, 16, 4, 0, 127);
+        SamplerPages ln;
         ln.smpParam(PG_SMP, 1) = 127; ln.smpParam(PG_SMP, 2) = 0; ln.smpParam(PG_SMP, 3) = 2;
         SampleHit h;
         ok(makeHit(ln.smp, nullptr, 0, 24, 120, 1.0f, *lib, 44100.0, h) && h.end > h.start, "START past END: a region of at least 4 ms at the end");
@@ -1559,8 +1572,7 @@ static void testSevenParts(SampleLib* lib) {
         ok(rms(r.L, 40000, 44000) > rms(q.L, 40000, 44000) * 3.0, "part G's send reaches the reverb");
     }
     {   // a looped hit that has decayed to nothing must still end when it is stopped (its fade step is too small to reach 0)
-        legacy::Lane ln;
-        legacy::makeLane(ln, 2, 60, 16, 4, 0, 127);
+        SamplerPages ln;
         ln.smpParam(PG_SMP, 3) = 2;
         ln.smpParam(PG_SAMP, 1) = 0;
         ln.smpParam(PG_SAMP, 2) = 0;
@@ -1749,8 +1761,7 @@ static void testLoopAudio(SampleLib* lib) {
     it.length = 44100;
     it.rate = 44100;
     auto play = [&](int fadeVal, int curve, bool reverse, int blocks = 2000, int startKnob = 0) {
-        legacy::Lane ln;
-        legacy::makeLane(ln, 2, 60, 16, 4, 0, 127);
+        SamplerPages ln;
         ln.smpParam(PG_SMP, 0) = 0;
         ln.smpParam(PG_SMP, 3) = 2;
         ln.smpParam(PG_SMP, 6) = reverse ? 1 : 0;
@@ -1819,8 +1830,7 @@ static void testLoopAudio(SampleLib* lib) {
         for (int i = 0; i < 44100; ++i) d[i] = (int16_t)(16000.0 * sin(2 * M_PI * 100.0 * i / 44100.0));
     }
     {   // MATCH on two ends in step: it knows they are alike, and holds the level where equal power would swell
-        legacy::Lane ln;
-        legacy::makeLane(ln, 2, 60, 16, 4, 0, 127);
+        SamplerPages ln;
         ln.smpParam(PG_SMP, 3) = 2; ln.smpParam(PG_SFLT, 1) = 127; ln.smpParam(PG_SAMP, 2) = 127;
         ln.smpParam(PG_LOOP, LP_UNIT) = LOOP_PCT; ln.smpParam(PG_LOOP, LP_XFADE) = 60; ln.smpParam(PG_LOOP, LP_CURVE) = CURVE_MATCH;
         auto range = [&](float corr) {
@@ -1842,8 +1852,7 @@ static void testLoopAudio(SampleLib* lib) {
         ok(assumed > 2.0, "told they are not, it would swell: " + std::to_string(assumed) + " dB");
     }
     {   // % is a share of the loop that plays, not of the knobs' loop
-        legacy::Lane ln;
-        legacy::makeLane(ln, 2, 60, 16, 4, 0, 127);
+        SamplerPages ln;
         ln.smpParam(PG_SMP, 3) = 2;
         ln.smpParam(PG_LOOP, LP_UNIT) = LOOP_PCT; ln.smpParam(PG_LOOP, LP_XFADE) = 25; ln.smpParam(PG_LOOP, LP_AUTO) = AUTO_AMP;
         InstRig r(lib);
@@ -2601,6 +2610,40 @@ static void testLiveControls(SampleLib* lib) {
 }
 
 
+// A step's COLOUR locks reach the sound (release review A12: they were stored and shown, and only REVERB and DELAY played). Every COLOUR
+// parameter a step can lock is heard on its step and has let go by the lane's next hit. "This setting is audible" (X4) for COLOUR's locks.
+static void testColourLocks(SampleLib* lib) {
+    namespace col = engines::colour;
+    auto rig = [&](InstRig& r, int param, int value) {
+        auto a = laneEd(*r.pj, 0, 0);
+        a.mute = 0; a.eu = 0; a.n = 16;
+        for (auto st : a.st) { st.ov = 0; st.gate = 24; st.nLocks = 0; }
+        a.st[0].ov = 1; a.st[8].ov = 1;
+        if (param >= 0) a.st[0].setLock((uint8_t)(kRtColourLock + param), (int16_t)value);
+        r.tp.playing = 1; r.tp.playGen = 1;
+        r.run(1650);   // 1.2 s: step 0 and, at 1.02 s (118 BPM), step 8
+    };
+    auto energy = [&](const std::vector<float>& x, double t0, double t1) { double s = 0; for (size_t i = (size_t)(t0 * 44100); i < (size_t)(t1 * 44100) && i < x.size(); ++i) s += (double)x[i] * x[i]; return s; };
+    InstRig plain(lib);
+    rig(plain, -1, 0);
+    const double l0 = energy(plain.L, 0.0, 0.12), r0 = energy(plain.R, 0.0, 0.12), l8 = energy(plain.L, 1.02, 1.14), r8 = energy(plain.R, 1.02, 1.14);
+    ok(l0 > 1e-4 && r0 > 1e-4 && l8 > 1e-4, "the plain lane sounds on both steps: " + std::to_string(l0) + " " + std::to_string(l8));
+    struct Case { int param, value; const char* name; };
+    const Case cases[] = {{col::FILTER, -700, "FILTER"}, {col::DRIVE, 1000, "DRIVE"}, {col::LEVEL, -600, "LEVEL"}, {col::PAN, -1000, "PAN"},
+                          {col::BITS, 1000, "BITS"}, {col::RATE, 1000, "RATE"}};
+    for (const Case& c : cases) {
+        InstRig lock(lib);
+        rig(lock, c.param, c.value);
+        double diff = 0, after = 0;
+        for (size_t i = 0; i < (size_t)(0.12 * 44100); ++i) diff += (double)(lock.L[i] - plain.L[i]) * (lock.L[i] - plain.L[i]) + (double)(lock.R[i] - plain.R[i]) * (lock.R[i] - plain.R[i]);
+        for (size_t i = (size_t)(1.02 * 44100); i < (size_t)(1.14 * 44100); ++i) after += (double)(lock.L[i] - plain.L[i]) * (lock.L[i] - plain.L[i]) + (double)(lock.R[i] - plain.R[i]) * (lock.R[i] - plain.R[i]);
+        ok(diff > 0.01 * (l0 + r0), std::string("a step's ") + c.name + " lock is heard on its step: " + std::to_string(diff / (l0 + r0)));
+        ok(after < 1e-6 * (l8 + r8), std::string("and has let go by the lane's next hit (") + c.name + "): " + std::to_string(after / (l8 + r8)));
+        if (c.param == col::PAN) ok(energy(lock.R, 0.0, 0.12) < 1e-6 * r0 && energy(lock.L, 0.0, 0.12) > 0.5 * l0, "PAN hard left: nothing on the right for that step");
+        if (c.param == col::LEVEL) ok(energy(lock.L, 0.0, 0.12) < 1e-6 * l0, "LEVEL at its floor: the step is silent");
+    }
+}
+
 // A step's effects locks reach the sound: the reverb send of one step, the amp's drive of another; and they let go.
 static void testFxLocks(SampleLib* lib) {
     auto rig = [&](InstRig& r, bool lockSend, bool lockAmp) {
@@ -2741,6 +2784,7 @@ int main() {
     testLoopAudio(&lib);
     testMonoPhrase(&lib);
     testFxLocks(&lib);
+    testColourLocks(&lib);
     testSongExport(&lib);
     testLiveControls(&lib);
     printf("%d checks, %d failed\n", checks, fails);

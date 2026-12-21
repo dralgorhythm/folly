@@ -313,19 +313,19 @@ void Instrument::syncParts() {
         }
         if (kind == core::unit::Sampler) {   // its voices are the SamplerPool's; the lane's COLOUR is the host's (renderSamplers)
             if (res_.dirty(i) & Resolver::kColourWords) ++laneGen_[i];
-            lanes_->bind(i, kind, nullptr, res_.eff(i).colour, 1, laneGen_[i]);
+            lanes_->bind(i, kind, nullptr, res_.colour(i), 1, laneGen_[i]);
             lanes_->shed(i, 0, shedColour_[i]);
         }
         else {   // an engine row (DRUM, METAL, FM, MODAL, STRING...): its lane plays it through the C3 host
             if (const engines::EngineDesc* row = audio::rowOf(kind)) {
                 if (((moved >> i) & 1) || (banksMoved && kind == core::unit::Prism)) ++laneGen_[i];
-                lanes_->bind(i, row, res_.eff(i).params, res_.eff(i).colour, cap_[i], laneGen_[i]);   // (moved covers COLOUR; the cap is what the governor left of VOICES)
+                lanes_->bind(i, row, res_.eff(i).params, res_.colour(i), cap_[i], laneGen_[i]);   // (moved covers COLOUR; the cap is what the governor left of VOICES)
             } else lanes_->bind(i, kind, nullptr, nullptr, 1, laneGen_[i]);   // an id this build lacks: silent
             if (redo) trimNotes(i, cap_[i]);   // fewer voices (the knob, the governor's voice rung): held notes go now, not at the next start
             lanes_->shed(i, shedEngine_[i], shedColour_[i]);   // the governor's detail rungs (CostBridge laneDetails: COLOUR's, then the row's own)
         }
-        partGain_[i] = snd::level01(*pj_, i);   // the sound's level (COLOUR LEVEL)
-        fx_.setDuckAmount(i, i == duckSource_ ? 0.0f : (float)res_.eff(i).colour[engines::colour::DUCK] * 0.001f);   // (what plays, overlays on; the source never ducks itself)
+        partGain_[i] = (colourLaid_[i] >> engines::colour::LEVEL) & 1 ? snd::levelOf(res_.colour(i)[engines::colour::LEVEL]) : snd::level01(*pj_, i);   // the sound's level (COLOUR LEVEL; a step's lock on it holds)
+        fx_.setDuckAmount(i, i == duckSource_ ? 0.0f : (float)res_.colour(i)[engines::colour::DUCK] * 0.001f);   // (what plays, overlays on; the source never ducks itself)
     }
     banksSeen_ = banksGen;
 }
@@ -964,6 +964,22 @@ void Instrument::renderLanes(int from, int to) {
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 
+// A step's COLOUR locks took hold or let go in this block (they ride the effects set): the lanes they touch follow, once a block however
+// many sets came and went. Only what the locked values make is worked out again (colour::lay: PAN and LEVEL cost no libm call).
+void Instrument::recolour() {
+    for (uint32_t t = res_.takeColourTouched(); t; t &= t - 1) {
+        const int p = __builtin_ctz(t);
+        if (p >= kSounds) continue;
+        uint32_t laid = 0;
+        const int16_t* c = res_.colour(p, &laid);
+        const uint32_t moved = laid | colourLaid_[p];   // what a lock holds now, and what one held until now (those go home)
+        colourLaid_[p] = laid;
+        lanes_->recolour(p, c, moved);
+        if ((moved >> engines::colour::LEVEL) & 1) partGain_[p] = (laid >> engines::colour::LEVEL) & 1 ? snd::levelOf(c[engines::colour::LEVEL]) : snd::level01(*pj_, p);
+        if ((moved >> engines::colour::DUCK) & 1) fx_.setDuckAmount(p, p == duckSource_ ? 0.0f : (float)c[engines::colour::DUCK] * 0.001f);
+    }
+}
+
 void Instrument::fxSet(int lane, int part, const app::Lock* locks, int n, uint32_t token, int) {
     if (onlyLane_ >= 0 && lane != onlyLane_) return;
     res_.fxLock(lane, part, locks, n, token);
@@ -1052,6 +1068,7 @@ void Instrument::render(float* left, float* right, int frames) {
     // the sequencer: engine-lane notes come back as events with their offsets; sampler hits are scheduled inside the sampler
     const uint32_t cSeq = cyclesFn_ ? cyclesFn_() : 0;
     seq_->process(frames, ms);
+    recolour();
     if (lanes_) lanes_->setSeed(seq_->runSeed());   // DRIFT's dice follow the run's (a reseed holds from the next PLAY, as the steps' do)
     if (lanes_) updateListens();            // after the block's hits are in: PER HIT columns take this block's
     if (cyclesFn_) sec_.seq += (uint32_t)(cyclesFn_() - cSeq);

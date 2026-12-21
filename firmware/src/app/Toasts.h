@@ -218,7 +218,6 @@
 // named by what is printed on it (app/KeyMap.h kCaps). A row belongs here only if it stays true until the player does something.
 #define FOLLY_ERRORS(X) \
     X(AgainLeavesSong, "UNDO WOULD LEAVE THIS SONG: AGAIN TO DO IT") \
-    X(AgainUndoesSave, "UNDO WOULD UNDO THE SAVE: AGAIN TO DO IT") \
     X(AgainUndoes, "EDITED SINCE: AGAIN UNDOES @") \
     X(UnsavedAgainLoads, "UNSAVED EDITS: " GLYPH_OK " AGAIN LOADS OVER THEM") \
     X(AgainReplaces, GLYPH_SHIFT " + " GLYPH_OK " AGAIN REPLACES @") \
@@ -238,7 +237,8 @@
     X(SlotNotDeleted, "SLOT # NOT DELETED") \
     X(FactoryCantDelete, "FACTORY CAN'T BE DELETED") \
     X(PickASlotFirst, "TURN ROW TO A SAVED SONG FIRST") \
-    X(CardError, "CARD ERROR: RESTART") \
+    X(CardError, "CARD ERROR: CHECK IT ON A COMPUTER") \
+    X(CardRetry, "CARD ERROR, NOT SAVED: TRY AGAIN") \
     X(CardErrorNum, "CARD ERROR #") \
     X(CardWriteFailed, "CARD WRITE FAILED: NOT SAVED") \
     X(NoCard, "NO CARD IN THE SLOT") \

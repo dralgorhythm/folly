@@ -285,7 +285,7 @@ bool SoundMode::apply(const Bind& bd, int d) {
             const bool lk = pos >= 0;
             const int key = p_.lockKeyFor(page, arg);
             if (lk) {
-                const bool lockable = !(page == PG_GLOB || p.unit == Unit::Wave || (p.name[0] == '-' && p.name[1] == 0) || (page == PG_SLC && arg != SLC_SLICE && arg != SLC_RANDOM && arg != SLC_REVRND) || (page == PG_LOOP && arg != LP_XFADE));
+                const bool lockable = !((page == PG_GLOB && p_.isSamplerPart(p_.curSound())) || p.unit == Unit::Wave || (p.name[0] == '-' && p.name[1] == 0) || (page == PG_SLC && arg != SLC_SLICE && arg != SLC_RANDOM && arg != SLC_REVRND) || (page == PG_LOOP && arg != LP_XFADE));
                 if (!lockable || key < 0) { p_.say(Toast::NotLockable); return true; }
                 const int val = p_.shownValue(page, arg);
                 const int nv = stepClamp(val, d, lo, hi, flags, 1);
