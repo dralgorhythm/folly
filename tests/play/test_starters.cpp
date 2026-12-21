@@ -25,10 +25,24 @@ constexpr int kBars = 8;
 
 struct Sink : app::NoteSink {
     int hits[app::kLanes] = {};
+    std::vector<int> pitches;   // every hit's lane * 128 + pitch, in order
     int32_t n = 0;
-    int32_t noteOn(const app::NoteStart& s, int) override { ++hits[s.lane]; return n++; }
+    int32_t noteOn(const app::NoteStart& s, int) override { ++hits[s.lane]; pitches.push_back(s.lane * 128 + s.pitch); return n++; }
     void noteOff(int, int32_t, int) override {}
 };
+
+// Eight bars of `pj` from PLAY.
+Sink play(app::Project& pj, int bpm) {
+    app::Transport tp;
+    Sink sink;
+    app::Sequencer seq(pj, tp, sink);
+    seq.setSampleRate(kRate);
+    tp.playing = 1;
+    tp.playGen = 1;
+    const uint64_t frames = (uint64_t)kBars * 16 * kRate * 60 / bpm / 4;
+    for (uint64_t f = 0; f < frames; f += 32) seq.process(32, (uint32_t)(f * 1000 / kRate));
+    return sink;
+}
 
 }  // namespace
 
@@ -59,6 +73,9 @@ int main() {
         CHECK(memcmp(&pj, &before, sizeof pj) == 0, "%s: a dealt project is valid (sanitize changes nothing)", name);
         const Ground& g = pj.grounds[0];
         CHECK(g.bpm == s.bpm && g.swing == s.swing && g.bars == s.bars && g.rest == s.rest, "%s: the Ground carries its tempo, swing, length, rest", name);
+        CHECK(pj.key == s.key && pj.scale == s.scale, "%s: a song started from it is in its key and scale (H06)", name);
+        CHECK(g.prog.length == s.nChords && g.prog.rate == s.rate && memcmp(g.prog.slots, s.prog, sizeof(ChordSlot) * s.nChords) == 0,
+              "%s: the Ground carries its progression", name);
         for (int l = 0; l < cap::kLanes; ++l)
             CHECK((pj.sounds[l].engine != core::kNoUnit) == (l < s.nLanes), "%s: lane %d has a sound only if the Starter fills it", name, l + 1);
 
@@ -67,22 +84,25 @@ int main() {
         makeNewProject(other);
         before = other;
         dealStarter(other, s.card, 3, false);
-        CHECK(memcmp(other.sounds, before.sounds, sizeof other.sounds) == 0 && memcmp(&other.grounds[0], &before.grounds[0], sizeof(Ground)) == 0,
-              "%s without its kit touches no sound and no other Ground", name);
+        CHECK(memcmp(other.sounds, before.sounds, sizeof other.sounds) == 0 && memcmp(&other.grounds[0], &before.grounds[0], sizeof(Ground)) == 0 &&
+              other.key == before.key && other.scale == before.scale, "%s without its kit touches no sound, no other Ground, not the key", name);
         CHECK(memcmp(&other.grounds[3], &pj.grounds[0], sizeof(Ground)) == 0, "%s makes the same Ground wherever it is dealt", name);
 
         // it plays: every lane it fills sounds within eight bars, the rest stay silent
-        Transport tp;
-        Sink sink;
-        Sequencer seq(pj, tp, sink);
-        seq.setSampleRate(kRate);
-        tp.playing = 1;
-        tp.playGen = 1;
-        const uint64_t frames = (uint64_t)kBars * 16 * kRate * 60 / s.bpm / 4;
-        for (uint64_t f = 0; f < frames; f += 32) seq.process(32, (uint32_t)(f * 1000 / kRate));
+        const Sink sink = play(pj, s.bpm);
         for (int l = 0; l < cap::kLanes; ++l) {
             if (l < s.nLanes) CHECK(sink.hits[l] > 0, "%s: lane %d (%s) sounds within %d bars", name, l + 1, kStarterLanes[s.lane0 + l].preset, kBars);
             else CHECK(sink.hits[l] == 0, "%s: empty lane %d is silent", name, l + 1);
+        }
+
+        // the progression reaches the notes: the same eight bars over a drone on I play other pitches
+        if (s.nChords > 1) {
+            before = pj;
+            pj.grounds[0].prog.length = 1;
+            pj.grounds[0].prog.slots[0] = ChordSlot{0, 0};
+            const Sink drone = play(pj, s.bpm);
+            CHECK(drone.pitches != sink.pitches, "%s: its chords move the pitched lanes", name);
+            pj = before;
         }
 
         // design 16 E7: the kit playing its Starter fits the voice budget

@@ -10,6 +10,9 @@ A brief (the words stay tools/deck.py's: name, line, plain, bpm, worlds):
     bpm, swing (none|light|medium|heavy), energy (low|mid|high: the resting Energy), poles ("Dust + Haunt", design 16.11; "none")
     world_a, world_b   a world's name (design T9) or null; a = {preset, knobs, hear, seed, mischief, quantize, cycle} sets slot A up
     bars               the Ground's length, 1..4 (a lane holds 64 steps)
+    key, scale         the key's note (app/Theory.h kNoteNames, sharps) and a kScales name: the project's, when the Starter starts one (H06)
+    progression        {chords, rate, stack, spread, wander}: up to 8 degrees as numerals I..VII (case is ignored: the scale gives each
+                       its quality; a trailing * borrows it from the parallel major or minor), bars per chord, STACK, SPREAD, WANDER
     lanes              in lane order (lane 1 first), at most ten; the rest stay empty. Each:
         role           a sound role (app/Roles.h): what PITCH follows (KEY, CHORD or FREE by the role) unless `pitch` says
         sound          "ENGINE/PRESET", an engine's own preset by name; `set` its values by ParamDef name, `colour` COLOUR's
@@ -21,7 +24,7 @@ A brief (the words stay tools/deck.py's: name, line, plain, bpm, worlds):
         world, channel, combine   "A" or "B", the world's channel by name (or 1-based number), world|both|agree|silence. A world
                        this build lacks leaves its slot empty and the lane plays `hits` until the world lands (gen again then)
 Values are in ParamDef units, as the firmware stores them. Kits are named engine presets until C09 gives kit ids; the
-key, scale and progression are H06's (#305).
+Starters carry their key and progression since H06 (#305).
 """
 import copy, json, os, re, sys
 
@@ -42,6 +45,16 @@ HITS = set("Xxo.234")
 LANES, MAX_STEPS, STEPS_PER_BAR, VOICES, KNOBS, CHANNELS = 10, 64, 16, 16, 4, 8   # core/Capacity.h
 NOTE, ROOT, GATE, MICRO, PROB, BASE, RANGE, KNOB = (-24, 24), (12, 108), (1, 127), (-12, 11), (0, 100), (-21, 21), (0, 14), (0, 127)
 SET_COLOUR = 0x80   # app/Starters.h kSetColour
+CHORD_SLOTS = 8     # core/Capacity.h kChordSlots
+NUMERALS = ("I", "II", "III", "IV", "V", "VI", "VII")
+
+
+def degree(ch):
+    """(degree 0..6, borrowed) for a numeral such as "iv" or "VI*", or None."""
+    if not isinstance(ch, str):
+        return None
+    n = ch.rstrip("*").upper()
+    return (NUMERALS.index(n), ch.endswith("*")) if n in NUMERALS else None
 
 
 def block(text, start):
@@ -87,6 +100,8 @@ def firmware():
                    for m in re.finditer(r'\{"([^"]+)",\s*\{([\d,\s]+)\}\}', block(text, "const WorldPreset kPreset"))}
         fw["worlds"][w] = {"knobs": knobs[:KNOBS], "channels": chans[:CHANNELS], "presets": presets}
     theory = open(os.path.join(SRC, "app", "Theory.h")).read()
+    fw["notes"] = re.findall(r'"([A-G]#?)"', block(theory, "kNoteNames[12]"))
+    fw["scales"] = re.findall(r'\{"([A-Z ]+)",\s*\d+,', block(theory, "static const Scale kScales[]"))
     fw["chords"] = re.findall(r'\{"([A-Z0-9]+)",\s*\d+,\s*\{', block(theory, "static const Chord kChords[]"))
     roles = open(os.path.join(SRC, "app", "Roles.h")).read()
     for m in re.finditer(r"\{Role::(\w+), \"(\w+)\", RoleGroup::(\w+), Follow::(\w+),", roles):
@@ -138,6 +153,21 @@ def check(deck, fw):
         poles = b.get("poles")
         if poles != "none" and (not isinstance(poles, str) or not all(p.strip() in POLES for p in poles.replace(",", "+").split("+"))):
             errs.append("%s: poles names its pair from %s (design 16.11), or none" % (tag, ", ".join(POLES)))
+        if b.get("key") not in fw["notes"]:
+            errs.append("%s: key is one of %s" % (tag, " ".join(fw["notes"])))
+        if b.get("scale") not in fw["scales"][1:]:
+            errs.append("%s: scale is one of %s" % (tag, ", ".join(fw["scales"][1:])))
+        pr = b.get("progression")
+        if not isinstance(pr, dict) or not isinstance(pr.get("chords"), list) or not 1 <= len(pr["chords"]) <= CHORD_SLOTS:
+            errs.append("%s: progression is {chords: 1..%d numerals, rate, stack, spread, wander}" % (tag, CHORD_SLOTS))
+        else:
+            for ch in pr["chords"]:
+                if degree(ch) is None:
+                    errs.append("%s: chord %r is not a numeral I..VII (with * to borrow)" % (tag, ch))
+            in_range(tag, "progression rate", pr.get("rate", 1), (1, 16), errs)
+            in_range(tag, "progression stack", pr.get("stack", 0), (0, 2), errs)
+            in_range(tag, "progression spread", pr.get("spread", 0), (0, 2), errs)
+            in_range(tag, "progression wander", pr.get("wander", 0), (0, 100), errs)
         bars = b.get("bars")
         if not isinstance(bars, int) or not 1 <= bars <= MAX_STEPS // STEPS_PER_BAR:
             errs.append("%s: bars is 1..%d" % (tag, MAX_STEPS // STEPS_PER_BAR)); bars = 1
@@ -291,8 +321,13 @@ def table(deck, fw):
                 ln.get("micro", 0), ln.get("prob", 100), fw["chords"].index(ln["chord"]) if "chord" in ln else 0,
                 cstr(hits), note0, len(ln.get("notes", [])), set0, nsets - set0,
                 "   // %s" % name + (" (not built: its steps)" if w and not on_world else "") if w else ""))
-        defs.append("    {%d, %d, %d, %s, %d, %d, %d, {%s}},   // %s %s, %s" % (
-            c["id"], b["bpm"], SWING[b["swing"]], REST[b["energy"]], bars, lane0, len(b["lanes"]), ", ".join(worlds), c["key"], c["name"], b["poles"]))
+        pr = b["progression"]
+        slots = ["{%d, %s}" % (d, "kSlotBorrow" if bor else "0") for d, bor in map(degree, pr["chords"])]
+        defs.append("    {%d, %d, %d, %s, %d, %d, %d, {%s}, %d, %d, {%s}, %d, %d, %d, %d, %d},   // %s %s, %s; %s %s %s" % (
+            c["id"], b["bpm"], SWING[b["swing"]], REST[b["energy"]], bars, lane0, len(b["lanes"]), ", ".join(worlds),
+            fw["notes"].index(b["key"]), fw["scales"].index(b["scale"]), ", ".join(slots), len(slots), pr.get("rate", 1),
+            pr.get("stack", 0), pr.get("spread", 0), pr.get("wander", 0),
+            c["key"], c["name"], b["poles"], b["key"], b["scale"], " ".join(pr["chords"])))
     out = ["// Generated by tools/starters.py gen from content/deck/cards.json (each Starter's brief): never edit by hand (tools/starters.py check",
            "// fails when they drift). The twelve Starters (app/Starters.h): the Ground each makes and the kit it deals.",
            "constexpr StarterSet kStarterSets[] = {"] + ["    " + s for s in sets or ["{0, 0},"]] + ["};",
@@ -331,6 +366,10 @@ def self_test(deck, fw):
         "hears its own lane": lambda d: brief(d, "S02")["a"].__setitem__("hear", next(
             i + 1 for i, l in enumerate(brief(d, "S02")["lanes"]) if l.get("world") == "A")),
         "too many voices": lambda d: lane(d, "S01", 0).__setitem__("voices", 16),
+        "unknown key": lambda d: brief(d, "S01").__setitem__("key", "H"),
+        "unknown scale": lambda d: brief(d, "S01").__setitem__("scale", "BEBOP"),
+        "bad numeral": lambda d: brief(d, "S01")["progression"].__setitem__("chords", ["I", "VIII"]),
+        "nine chords": lambda d: brief(d, "S01")["progression"].__setitem__("chords", ["I"] * 9),
         "unknown chord": lambda d: lane(d, "S01", 0).__setitem__("chord", "MAJ13"),
     }
     bad = 0

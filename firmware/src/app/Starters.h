@@ -1,7 +1,7 @@
 #pragma once
 // The twelve Starters (issue C03 #164; design L15, 16.11): a Starter card makes a Ground and deals the kit it plays. The data is each
 // Starter's brief in content/deck/cards.json, checked and baked by tools/starters.py into StarterTable.inc; this file is its shape and
-// the one function that deals it. Kits are named engine presets until C09 gives kit ids; key, scale and progression are H06's (#305).
+// the one function that deals it. Kits are named engine presets until C09 gives kit ids. Each carries its key, scale and progression (H06).
 #include <stdint.h>
 
 #include "app/Model.h"
@@ -53,6 +53,9 @@ struct StarterDef {
     uint16_t lane0;       // its lanes in kStarterLanes (lane 1 first); the lanes after them stay empty
     uint8_t nLanes;
     StarterWorld worlds[cap::kWorldSlots];
+    uint8_t key, scale;   // the project's, when the Starter starts one (kit): a Ground has no key of its own (H06)
+    ChordSlot prog[cap::kChordSlots];
+    uint8_t nChords, rate, stack, spread, wander;
 };
 
 #include "app/StarterTable.inc"   // kStarterSets, kStarterNotes, kStarterLanes, kStarters: generated, never edited by hand
@@ -60,8 +63,8 @@ struct StarterDef {
 constexpr int kStarterCount = (int)(sizeof(kStarters) / sizeof(kStarters[0]));
 
 const StarterDef* starterByCard(uint16_t card);   // nullptr: not a Starter
-// Starter `card` makes Ground `ground` (its own tempo and swing, worlds, lane heads and steps) and, with `kit`, deals its sounds onto
-// the lanes (a lane it leaves empty is silent). False, and nothing changes, when `card` is not a Starter. Main loop only: the caller
+// Starter `card` makes Ground `ground` (its own tempo and swing, progression, worlds, lane heads and steps) and, with `kit`, deals its
+// sounds onto the lanes (a lane it leaves empty is silent) and sets the project's key and scale: a song started from it. False, and nothing changes, when `card` is not a Starter. Main loop only: the caller
 // holds the audio (AudioHold) when the project is playing, as for any load.
 bool dealStarter(Project& pj, uint16_t card, int ground, bool kit);
 
