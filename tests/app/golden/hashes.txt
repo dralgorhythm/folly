@@ -21,7 +21,7 @@ osc-bank-missing 0b9b9319acc40187
 osc1 fab83640e0605995
 picker-end ac0dc902c203f260
 picker-file a1cda7a6c80fafe8
-picker-folder 35e8bc8b47953dc4
+picker-folder d4a8ee1e4beb94d4
 picker-lock fa4a891e037d0012
 picker-moved 767655c4c5713e94
 picker-play c333576e074386c7
@@ -36,6 +36,9 @@ project-midi 73426e18bdef6870
 rec fab9d63afc377b33
 save-new 4dce5d8a467b375e
 save-replace 767e093077b8b6bd
+shift_map 3718ee02d922fa85
+shift_map_step 795fd60700139b40
+shift_turn 53b31f5c6b8da03a
 slice e0765b80eca9f0f4
 slice_edit 517a1febc4396528
 smp 49cd896208dca935
