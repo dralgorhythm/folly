@@ -78,7 +78,7 @@ namespace A = gfx::art;
 // Where the backdrop puts things, in page pixels (its art pixels times 3).
 constexpr int kSheetX = 660, kSheetW = 226, kSheetY = 132, kSheetH = 312;   // inside the pinned parchment (art 213..301 x 32..151)
 constexpr int kTitleY = 108;
-constexpr int kBayX = 192, kBayW = 126, kBeamY = 210, kTierH = 48;         // the belfry opening (art 63..106 x 68..100): two tiers of the frame
+constexpr int kBayX = 192, kBayW = 126, kBeamY = 210, kTierH = 48, kTiers = 2;        // the belfry opening (art 63..106 x 68..100): two tiers of the frame
 constexpr int kClockX = 255, kClockY = 345, kHand = 18;                     // the clock face (art 85, 115, radius 8)
 constexpr int kBubbleX = 336, kBubbleY = 141;
 constexpr uint32_t kInk = 0x4a3a2a, kRed = 0xb83a32, kBlue = 0x3a5aa0, kMark = 0xe8d0a0, kRope = 0xd070a8;
@@ -134,7 +134,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
     // The bells in the belfry, hung in two tiers of the frame as towers hang a ring: the lighter half above, treble on the left.
     // The one that just struck swings up.
     const int upper = (d.n + 1) / 2;
-    for (int tier = 0; tier < 2; ++tier) {
+    for (int tier = 0; tier < kTiers; ++tier) {
         const int beamY = kBeamY + tier * kTierH, first = tier ? upper : 0, count = tier ? d.n - upper : upper;
         if (count <= 0) continue;
         c.fill(kBayX, beamY, kBayW, A::kPx, kBeam);
