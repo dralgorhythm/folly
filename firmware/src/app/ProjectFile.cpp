@@ -366,6 +366,7 @@ void putGround(Out& o, const Ground& g, int index, const Project& pj) {
             r.u8(h.len); r.u8(h.euK); r.u8(h.euR); r.u8(h.root); r.u8(h.gate);
             r.u8(h.arp.mode); r.u8(h.arp.rate); r.u8(h.arp.oct); r.u8(h.arp.gate);
             r.u8(h.pitch); r.u8((uint8_t)h.base); r.u8(h.range); r.u8(h.stray); r.u8(h.reach);   // H02, appended
+            r.u16(h.phrase); r.u8(h.rotate); r.u8(h.rate);   // F01, appended
         });
     o.u8(cap::kWorldSlots);
     for (const WorldSetup& w : g.worlds)
@@ -438,6 +439,7 @@ void getGround(Cur& c, Project& pj) {
             h.arp.oct = (uint8_t)r.u8(h.arp.oct); h.arp.gate = (uint8_t)r.u8(h.arp.gate);
             h.pitch = (uint8_t)r.u8(h.pitch); h.base = (int8_t)r.u8((uint8_t)h.base); h.range = (uint8_t)r.u8(h.range);
             h.stray = (uint8_t)r.u8(h.stray); h.reach = (uint8_t)r.u8(h.reach);
+            h.phrase = (uint16_t)r.u16(h.phrase); h.rotate = (uint8_t)r.u8(h.rotate); h.rate = (uint8_t)r.u8(h.rate);
         }
         r.skip();
     }
@@ -487,6 +489,62 @@ void getGround(Cur& c, Project& pj) {
 }
 
 // ---- SLIC, LOOP: the used entries, each with its place in the table
+// PHRS (F01): the project's phrases, each a record: its slot, id, KIND, length, name, then its steps (only the `len` in use), field by field
+void putPhrases(Out& o, const Project& pj) {
+    int n = 0;
+    for (const Phrase& ph : pj.phrases) n += ph.id != 0;
+    o.u8(n);
+    for (int k = 0; k < cap::kProjectPhrases; ++k) {
+        const Phrase& ph = pj.phrases[k];
+        if (!ph.id) continue;
+        record(o, [&](Out& r) {
+            r.u8(k);
+            r.u16(ph.id);
+            r.u8(ph.kind);
+            const int len = ph.len < cap::kPhraseSteps ? ph.len : cap::kPhraseSteps;
+            r.u8(len);
+            const int name = textLen(ph.name, kPhraseName - 1);
+            r.u8(name);
+            r.raw(ph.name, (size_t)name);
+            r.u8(kStepBytes - 2);   // (a Ground's step record less its lane and step)
+            for (int i = 0; i < len; ++i) {
+                const StepCore& st = ph.steps[i];
+                r.u8(st.flags); r.u8(st.note); r.u8(st.vel); r.u8(st.gate); r.u8(st.prob); r.u8(st.micro); r.u8(st.energy); r.u8(st.cond);
+            }
+        });
+    }
+}
+void getPhrases(Cur& c, Project& pj) {
+    const int n = c.u8(0);
+    for (int e = 0; e < n && c.in->ok; ++e) {
+        Cur r = c.sub16();
+        const int at = r.u8(-1);
+        if (at >= 0 && at < cap::kProjectPhrases) {
+            Phrase& ph = pj.phrases[at];
+            memset(&ph, 0, sizeof(ph));
+            ph.id = (uint16_t)r.u16(0);
+            ph.kind = (uint8_t)r.u8(0);
+            const int len = r.u8(0);
+            ph.len = (uint8_t)len;
+            const int name = r.u8(0);
+            for (int i = 0; i < name; ++i) {
+                const int ch = r.u8(0);
+                if (i < kPhraseName - 1) ph.name[i] = (char)ch;
+            }
+            const int bytes = r.u8(0);
+            for (int i = 0; i < len && r.in->ok; ++i) {
+                Cur q = r.sub((uint32_t)bytes);
+                if (i < cap::kPhraseSteps) {
+                    StepCore& st = ph.steps[i];
+                    st.flags = (uint8_t)q.u8(0); st.note = (int8_t)q.u8(0); st.vel = (uint8_t)q.u8(0); st.gate = (uint8_t)q.u8(0);
+                    st.prob = (uint8_t)q.u8(0); st.micro = (int8_t)q.u8(0); st.energy = (uint8_t)q.u8(0); st.cond = (uint8_t)q.u8(0);
+                }
+                q.skip();
+            }
+        }
+        r.skip();
+    }
+}
 void putSlices(Out& o, const Project& pj) {
     int n = 0;
     for (const SliceMap& m : pj.slices) n += m.sample >= 0;
@@ -686,6 +744,9 @@ void putBody(Out& o, const Project& pj, ParamsOf paramsOf, const SampleLib* lib,
     section(o, kTagSlices, sections, [&](Out& s) { putSlices(s, pj); });
     section(o, kTagLoops, sections, [&](Out& s) { putLoops(s, pj); });
     section(o, kTagSamples, sections, [&](Out& s) { putSamples(s, pj, lib); });
+    bool phrases = false;
+    for (const Phrase& ph : pj.phrases) phrases = phrases || ph.id;
+    if (phrases) section(o, kTagPhrases, sections, [&](Out& s) { putPhrases(s, pj); });
 }
 
 }  // namespace
@@ -784,6 +845,7 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
             else if (t == kTagSlices) getSlices(s, scratch);
             else if (t == kTagLoops) getLoops(s, scratch);
             else if (t == kTagSamples) { getSamples(s, lib, missing); samples = true; }
+            else if (t == kTagPhrases) getPhrases(s, scratch);
         }
         s.skip();   // the rest of a known section, or all of one this build does not know
     }

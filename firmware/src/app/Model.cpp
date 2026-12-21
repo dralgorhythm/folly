@@ -518,6 +518,8 @@ void sanitize(Ground& g) {
         clampTo(h.range, lim::kRange.lo, lim::kRange.hi);
         clampTo(h.stray, lim::kStray.lo, lim::kStray.hi);
         clampTo(h.reach, lim::kReach.lo, lim::kReach.hi);
+        clampTo(h.rotate, 0, cap::kPhraseSteps - 1);
+        if (h.rate >= kPhraseRates) h.rate = PR_NORMAL;
     }
     Progression& p = g.prog;
     for (ChordSlot& c : p.slots) {
@@ -586,6 +588,46 @@ void sanitize(Ground& g) {
     for (int lane = 0; lane < cap::kLanes; ++lane) markLocks(g, lane);   // derived: a loaded or copied Ground's bits are never trusted
 }
 
+// ---- phrases
+int findPhrase(const Project& pj, uint16_t id) {
+    if (!id) return -1;
+    for (int i = 0; i < cap::kProjectPhrases; ++i)
+        if (pj.phrases[i].id == id) return i;
+    return -1;
+}
+
+bool phraseInUse(const Project& pj, uint16_t id) {
+    for (const Ground& g : pj.grounds)
+        for (const LaneHead& h : g.lanes)
+            if (h.source == SRC_PHRASE && h.phrase == id) return true;
+    return false;
+}
+
+int keepPhrase(Project& pj, const Phrase& ph) {
+    if (!ph.id) return -1;
+    int at = findPhrase(pj, ph.id);
+    for (int i = 0; i < cap::kProjectPhrases && at < 0; ++i)
+        if (!pj.phrases[i].id) at = i;
+    for (int i = 0; i < cap::kProjectPhrases && at < 0; ++i)
+        if (!phraseInUse(pj, pj.phrases[i].id)) at = i;
+    if (at < 0) return -1;
+    pj.phrases[at] = ph;
+    sanitize(pj.phrases[at]);
+    return at;
+}
+
+void sanitize(Phrase& ph) {
+    if (!ph.id) { memset(&ph, 0, sizeof(ph)); return; }
+    if (!isPhraseKind(ph.kind)) ph.kind = (uint8_t)Role::None;
+    clampTo(ph.len, 1, cap::kPhraseSteps);
+    ph.name[kPhraseName - 1] = 0;
+    const size_t n = strlen(ph.name);
+    memset(ph.name + n, 0, (size_t)kPhraseName - n);   // the same bytes every time
+    for (int i = 0; i < ph.len; ++i) sanitizeStep(ph.steps[i]);
+    constexpr int kNewGate = 20;   // a new lane's (freshLane)
+    for (int i = ph.len; i < cap::kPhraseSteps; ++i) freshStep(ph.steps[i], kNewGate);
+}
+
 void sanitize(Project& pj, ParamsOf paramsOf) {
     pj.name[sizeof(pj.name) - 1] = 0;
     clampTo(pj.bpm, lim::kBpm.lo, lim::kBpm.hi);
@@ -616,6 +658,11 @@ void sanitize(Project& pj, ParamsOf paramsOf) {
         }
     }
     sanitizeFx(pj.fx);
+    for (int i = 0; i < cap::kProjectPhrases; ++i) {   // one slot per id: a second copy goes
+        Phrase& ph = pj.phrases[i];
+        if (ph.id && findPhrase(pj, ph.id) != i) ph.id = 0;
+        sanitize(ph);
+    }
     for (Ground& g : pj.grounds) {
         sanitize(g);
         for (int i = 0; i < g.nLocks; ++i) {   // a sound parameter's lock, against the lane's sound

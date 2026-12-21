@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "app/Kit.h"
+#include "app/PhraseBank.h"
 #include "fx/FxModels.h"
 #include "../core/Check.h"
 #include "V10File.h"
@@ -276,6 +277,77 @@ static void testHarmony() {
        "the progression clamps");
 }
 
+// F01: phrases. A new project holds none and writes no PHRS; a lane on SRC_PHRASE names one by id, with ROTATE and RATE; the project's
+// phrases round-trip (only their steps in use are stored); a load clamps; keepPhrase fills, replaces and reuses a slot no lane plays.
+static void testPhrases() {
+    makeProject(a, registryParams);
+    sanitize(a, registryParams);
+    ok(findSection(save(a), kTagPhrases) < 0, "a project with no phrase writes no PHRS");
+    for (const LaneHead& h : a.grounds[0].lanes) ok(!h.phrase && !h.rotate && h.rate == PR_NORMAL, "a new lane names no phrase");
+    app::Phrase ph;
+    memset(&ph, 0, sizeof ph);
+    ph.id = 7; ph.kind = (uint8_t)app::Role::Hat; ph.len = 12;
+    memcpy(ph.name, "DRUNK HATS", 11);
+    for (int i = 0; i < ph.len; ++i) { freshStep(ph.steps[i], 20); ph.steps[i].flags = (i % 3) ? kStepOn : 0; ph.steps[i].micro = (int8_t)(i % 4 - 2); }
+    ok(keepPhrase(a, ph) == 0 && phraseAt(a, 7) == &a.phrases[0] && !phraseAt(a, 8), "keepPhrase takes the first free slot; phraseAt finds it by id");
+    app::Phrase bass = ph;
+    bass.id = 300; bass.kind = (uint8_t)app::Role::Bass; bass.len = 64; memcpy(bass.name, "LONG BASS\0", 11);
+    for (int i = 0; i < 64; ++i) bass.steps[i].note = (int8_t)(i % 7);
+    ok(keepPhrase(a, bass) == 1, "a second one, the next slot");
+    LaneHead& l = a.grounds[2].lanes[4];
+    l.source = SRC_PHRASE; l.phrase = 7; l.rotate = 3; l.rate = PR_HALF; l.len = 12;
+    a.grounds[2].lanes[7].source = SRC_PHRASE; a.grounds[2].lanes[7].phrase = 300; a.grounds[2].lanes[7].rate = PR_DOUBLE;
+    sanitize(a, registryParams);
+    std::vector<uint8_t> f1 = save(a);
+    ok(findSection(f1, kTagPhrases) >= 0, "PHRS written");
+    ok(load(f1, b) && !memcmp(&a, &b, sizeof(a)) && save(b) == f1, "phrases and the lanes that play them round-trip byte for byte");
+    printf("  phrases: a 12-step and a 64-step phrase, %zu bytes\n", f1.size());
+
+    // keepPhrase: the same id is replaced in place; a full table reuses a slot no lane plays, never one a lane plays
+    ph.len = 5;
+    ok(keepPhrase(a, ph) == 0 && a.phrases[0].len == 5, "the same id replaces its own slot");
+    for (int i = 2; i < cap::kProjectPhrases; ++i) { app::Phrase q = ph; q.id = (uint16_t)(1000 + i); ok(keepPhrase(a, q) == i, "filling"); }
+    app::Phrase more = ph; more.id = 2000;
+    const int got = keepPhrase(a, more);
+    ok(got >= 2 && a.phrases[got].id == 2000 && phraseAt(a, 7) && phraseAt(a, 300), "full: a slot no lane plays is reused, the two played stay");
+    for (int g = 0; g < cap::kGrounds; ++g)
+        for (int i = 0; i < cap::kProjectPhrases; ++i) { a.grounds[g].lanes[i % cap::kLanes].source = SRC_PHRASE; }
+    for (int i = 0; i < cap::kProjectPhrases; ++i) a.grounds[i].lanes[0].phrase = a.phrases[i].id;
+    more.id = 2001;
+    ok(keepPhrase(a, more) < 0 && !phraseAt(a, 2001), "every slot played: nothing changes");
+
+    // what a load clamps
+    makeProject(a, registryParams);
+    a.phrases[3] = bass; a.phrases[3].len = 200; a.phrases[3].kind = 99; memset(a.phrases[3].name, 'X', kPhraseName);
+    a.phrases[3].steps[0].vel = 0; a.phrases[3].steps[1].prob = 250;
+    a.phrases[5] = bass;   // a second copy of id 300
+    a.phrases[6].len = 9;  // an empty slot with junk
+    a.grounds[0].lanes[0].rotate = 200; a.grounds[0].lanes[0].rate = 9; a.grounds[0].lanes[0].source = 77;
+    sanitize(a, registryParams);
+    const app::Phrase& p3 = a.phrases[3];
+    ok(p3.len == cap::kPhraseSteps && p3.kind == (uint8_t)app::Role::None && p3.name[kPhraseName - 1] == 0 && p3.steps[0].vel >= 1 && p3.steps[1].prob <= 100,
+       "a phrase clamps: length, an unknown KIND, the name, its steps");
+    app::Phrase zero;
+    memset(&zero, 0, sizeof zero);
+    ok(!a.phrases[5].id && !memcmp(&a.phrases[5], &zero, sizeof zero) && !memcmp(&a.phrases[6], &zero, sizeof zero), "a second copy of an id goes; an empty slot is all zero");
+    ok(a.grounds[0].lanes[0].rotate == cap::kPhraseSteps - 1 && a.grounds[0].lanes[0].rate == PR_NORMAL && a.grounds[0].lanes[0].source == SRC_STEPS,
+       "ROTATE and RATE clamp; an unknown source plays steps");
+    ok(app::metricRank(0) == 0 && app::metricRank(8) == 1 && app::metricRank(2) == 2 && app::metricRank(15) == 3, "metric rank: bar, beat, eighth, sixteenth");
+
+    // the bank a lane scrolls: first copy of an id wins, the scroll walks one KIND
+    static app::Phrase store[4];
+    app::PhraseBank bank;
+    bank.init(store, 4);
+    app::Phrase k = ph; k.id = 1; k.kind = (uint8_t)app::Role::Kick;
+    app::Phrase h2 = ph; h2.id = 2;
+    app::Phrase k3 = k; k3.id = 3;
+    ok(bank.add(k) && bank.add(h2) && !bank.add(h2) && bank.add(k3) && bank.count() == 3, "the bank adds, refusing an id it holds");
+    ok(bank.next(0, 1, (uint8_t)app::Role::Kick) == 2 && bank.next(2, 1, (uint8_t)app::Role::Kick) < 0 && bank.next(2, -1, (uint8_t)app::Role::None) == 1,
+       "the scroll walks one KIND, or all");
+    app::Phrase k4 = k; k4.id = 4; app::Phrase k5 = k; k5.id = 5;
+    ok(bank.add(k4) && !bank.add(k5), "and stops at its capacity");
+}
+
 // An NMPJ written before the harmony fields existed (makeTypical, saved on main at cf978aa, before H02): it loads into today's typical project
 // byte for byte, every Ground a drone on I and every lane FREE. Real old bytes, so every later append is held to the same proof.
 static void testOldFile() {
@@ -363,6 +435,7 @@ static void testRegistryFits() {
 }
 
 int main() {
+    testPhrases();
     testHarmony();
     testOldFile();
     testRoundTrip();
