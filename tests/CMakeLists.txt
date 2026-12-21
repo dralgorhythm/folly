@@ -63,7 +63,7 @@ file(GLOB FW_WORLDS CONFIGURE_DEPENDS ${FW}/worlds/*.cpp)
 list(APPEND FW_ENGINES ${FW_WORLDS} ${FW}/gfx/Canvas.cpp ${FW}/gfx/fonts/Fonts.cpp)
 add_executable(storage_test storage/test_storage.cpp storage/test_card.cpp storage/SdModel.cpp ${FW}/storage/CardCheck.cpp ${FW}/board/Card.cpp ${FW}/board/CardSoak.cpp ${FW}/gfx/Backdrop.cpp
     ${FW}/app/Params.cpp ${FW}/app/FxParams.cpp ${FW}/app/WaveLib.cpp ${FW}/app/SampleLib.cpp ${FW}/app/Model.cpp ${FW}/app/FactoryProjects.cpp ${FW}/app/Starters.cpp ${FW}/app/FactoryKits.cpp ${FW_ENGINES} ${FW}/app/CostBridge.cpp ${FW}/app/ProjectFile.cpp
-    ${FW}/app/MidiMap.cpp ${FF}/App/fatfs.c ${FF}/Target/sd_diskio.c ${FF}/Target/bsp_driver_sd.c
+    ${FW}/app/MidiMap.cpp ${FW}/app/MidiPhrase.cpp ${FW}/app/FactoryPhrases.cpp ${FF}/App/fatfs.c ${FF}/Target/sd_diskio.c ${FF}/Target/bsp_driver_sd.c
     ${FF}/src/ff.c ${FF}/src/ff_gen_drv.c ${FF}/src/diskio.c ${FF}/src/ffunicode.c)
 target_include_directories(storage_test PRIVATE storage storage/hal ${FW} ${FF}/App ${FF}/Target ${FF}/src)
 target_compile_definitions(storage_test PRIVATE ENABLE_DCACHE=1 SD_DMA_REACHES=sd_model_reaches DBOY_COST_LEAN=1 DBOY_BACKDROP_DIR="${CMAKE_CURRENT_SOURCE_DIR}/board/backdrops")
@@ -231,6 +231,17 @@ target_link_libraries(project_file_v10_test PRIVATE fw_dsp_config)
 target_compile_definitions(project_file_v10_test PRIVATE DBOY_STORAGE_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/storage/fixtures")
 target_compile_options(project_file_v10_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME project_file_v10 COMMAND project_file_v10_test)
+# Phrases from Standard MIDI Files (F05 #311, app/MidiPhrase.*) and their fuzzer (tests/fuzz/fuzz_midi.cpp, under ASan and UBSan).
+add_executable(midi_phrase_test app/test_midi_phrase.cpp ../firmware/src/app/MidiPhrase.cpp ${_v10_file_srcs})
+target_include_directories(midi_phrase_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_link_libraries(midi_phrase_test PRIVATE fw_dsp_config)
+add_test(NAME midi_phrase COMMAND midi_phrase_test)
+add_executable(fuzz_midi fuzz/fuzz_midi.cpp ../firmware/src/app/MidiPhrase.cpp ${_v10_file_srcs})
+target_include_directories(fuzz_midi PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_link_libraries(fuzz_midi PRIVATE fw_dsp_config)
+target_compile_options(fuzz_midi PRIVATE -Wall -Wextra -Wno-unused-parameter -fsanitize=address,undefined -fno-sanitize=null,nonnull-attribute,returns-nonnull-attribute -fno-sanitize-recover=all -fno-omit-frame-pointer)
+target_link_options(fuzz_midi PRIVATE -fsanitize=address,undefined)
+add_test(NAME fuzz_midi COMMAND fuzz_midi)
 add_executable(fuzz_project fuzz/fuzz_project.cpp ${_v10_file_srcs})
 target_include_directories(fuzz_project PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(fuzz_project PRIVATE fw_dsp_config)
