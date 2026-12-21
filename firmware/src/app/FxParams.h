@@ -28,12 +28,14 @@ constexpr int kFxParts = cap::kSounds;   // a row per sound
 // send slot holds (fx::FxSection::setSlot; setup). SENDS is retired from the panel (a sound's sends are its COLOUR; the chorus is a slot's), its
 // ids and file column kept.
 enum FxView : uint8_t { FX_DELAY, FX_REVERB, FX_CHORUS, FX_COMP, FX_AMP, FX_SENDS, FX_PUNCH, FX_SLOTS, FX_VIEWS };
-constexpr int kPunchValues = 3;   // count-ok: MODEL, AMOUNT, RESO
-constexpr int kPunchModel = 0, kPunchAmount = 1, kPunchReso = 2;   // count-ok: FX_PUNCH's value indices
+constexpr int kPunchValues = 4;   // count-ok: MODEL, AMOUNT, RESO, WIDTH
+constexpr int kPunchModel = 0, kPunchAmount = 1, kPunchReso = 2, kPunchWidth = 3;   // count-ok: FX_PUNCH's value indices (WIDTH: the master's, on the MIX row)
 constexpr int kSlotValues = 2;    // count-ok: slot A, slot B (cap::kSendSlots)
 enum SlotEffect : uint8_t { SLOT_DELAY, SLOT_REVERB, SLOT_CHORUS, SLOT_EFFECTS };   // = fx::FxSection::Eff
 // PUNCH's AMOUNT as the engine's -1000..1000 (fx::FxPunch::set): the stored 0..127 has no exact centre, so 63 and 64 both read as 0 (off)
 int punchAmount(int stored);
+// The master WIDTH (mid/side on the bus after COMP) as a side gain, 0 mono .. 2: the two stored centre stops read exactly 1 (no stage at all)
+float mixWidth(int stored);
 
 enum class FxUnit : uint8_t { Pct, Ms, Sec, Hz, Db, List };
 

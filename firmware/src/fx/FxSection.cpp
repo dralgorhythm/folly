@@ -28,6 +28,7 @@ void FxSection::init(float sr) {
         }
     }
     for (int e = 0; e < EFFECTS; ++e) { sleeping_[e] = true; quiet_[e] = 0; peak_[e] = 0.0f; byp_[e].setTime(10.0f, sr); byp_[e].snap(1.0f); }
+    width_.setTime(20.0f, sr); width_.snap(1.0f);
     inited_ = true;
     haveApplied_ = false;
 }
@@ -63,6 +64,7 @@ void FxSection::apply(const FxSettings& fx, int bpm) {
     // PUNCH: its MODEL is setup (a change starts it clean), AMOUNT and RESO the knobs
     punch_.setModel(fx.punch[kPunchModel]);
     punch_.set(punchAmount(fx.punch[kPunchAmount]), (int)(fxReal(fxDef(FX_PUNCH, kPunchReso), fx.punch[kPunchReso]) * 10.0));
+    width_.set(mixWidth(fx.punch[kPunchWidth]));   // the master WIDTH, after COMP
     applied_ = fx;
     bpm_ = bpm;
     punch_.setBpm(bpm);   // REPEAT's slices
@@ -146,6 +148,7 @@ bool FxSection::active() const {
     }
     // PUNCH: filtering or looping; REPEAT in the slot records the mix all the time (it grabs what just played)
     if (punch_.running() || punch_.model() == FxPunch::REPEAT) return true;
+    if (!(width_.held() && width_.cur == 1.0f) || width_.tgt != 1.0f) return true;   // the master WIDTH off its centre (or gliding home)
     return comp_.running();
 }
 
@@ -329,6 +332,13 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
     const uint32_t tC = cyc_ ? cyc_() : 0;
     comp_.process(outL, outR, n);
     if (cyc_) cycles_->comp += cyc_() - tC;
+    // the master WIDTH: mid/side, the side scaled (0 mono, 1 untouched, 2 twice as wide). At 1 and settled, nothing runs (bit-exact)
+    if (!(width_.held() && width_.cur == 1.0f))
+        for (int i = 0; i < n; ++i) {
+            const float w = width_.next(), m = 0.5f * (outL[i] + outR[i]), s = 0.5f * (outL[i] - outR[i]) * w;
+            outL[i] = m + s;
+            outR[i] = m - s;
+        }
 }
 
 void FxSection::clear() {

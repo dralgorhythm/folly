@@ -120,7 +120,8 @@ class FxSection {
     bool haveApplied_ = false;
     uint16_t degFx_ = 0, degAmp_[kSounds] = {};
     bool degDirty_ = false;
-    Smooth byp_[EFFECTS];       // 1: in use, 0: bypassed by the degrade ladder
+    Smooth byp_[EFFECTS];
+    Smooth width_;              // the master WIDTH's side gain (app::mixWidth): 1 is no stage at all       // 1: in use, 0: bypassed by the degrade ladder
     bool wasByp_[EFFECTS] = {};
     float busL_[kChunk], busR_[kChunk], retL_[kChunk], retR_[kChunk];
     Duck duck_;
