@@ -56,8 +56,14 @@ void cluster(gfx::Canvas& c, int i, int x, int y, int swell, bool flash) {
     const int top = kSwellSteps - 1;
     const int g = 9 + A::snap(7 * swell / top) + (flash ? 6 : 0);
     const int k = flash ? 256 : 115 + 141 * swell / top;   // 0.45 + 0.55 swell, Q8
-    A::disc(c, x, y, g + 6, kMid, 46 * k >> 8);
-    A::disc(c, x, y, g - 3 > 6 ? g - 3 : 6, kCore, (flash ? 160 : 80) * k >> 8);
+    // a small warm heart and a scatter of faint glints round it (a whole disc of glow read as a bubble): points of light, as fireflies are
+    A::disc(c, x, y, flash ? 9 : 6, kCore, (flash ? 200 : 110) * k >> 8);
+    static constexpr int8_t kGlint[8][2] = {{0, -1}, {1, -1}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}};   // count-ok: eight compass points
+    const int gr = A::snap(g + 3), gd = A::snap((g + 3) * 7 / 10);
+    for (int j = (i + swell) & 1; j < 8; j += 2) {   // count-ok: every other compass point, alternating as the glow swells
+        const int gx = kGlint[j][0] * (kGlint[j][1] ? gd : gr), gy = kGlint[j][1] * (kGlint[j][0] ? gd : gr);
+        c.fill(x + gx, y + gy, A::kPx, A::kPx, kMid, (flash ? 220 : 90) * k >> 8);
+    }
     for (int j = 0; j < kLightsPer; ++j) {
         const int dx = kLights[i][j][0], dy = kLights[i][j][1];
         if (flash && j < 4) {
