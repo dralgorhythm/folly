@@ -178,7 +178,7 @@ void voiceFace(Canvas& cv, const PrismFaceIn& in) {
     const float note = (float)v[px::TUNE] * 0.1f + (float)v[px::FINE] * 0.01f;
     const bool ringing = in.playing && swellOf(in) > kSwell / 2;
     const int lit = iround(note) - kKeysLo;
-    for (int black = 0; black < 2; ++black)   // the white keys, then the black over them
+    for (int black = 0; black < 2; ++black)   // count-ok: two colours of key, the black over the white
         for (int k = 0; k <= 12 * kKeysOct; ++k) {
             if (blackKey(k % 12) != (black == 1)) continue;
             const int w = black ? 12 : kKeyW - 1;
