@@ -280,6 +280,13 @@ target_compile_definitions(first_time_test PRIVATE DBOY_ALL_PHRASES=1)
 target_compile_options(first_time_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME first_time COMMAND first_time_test)
 
+# The song must end as it began: cards, TEMP, saves, loads and UNDO, every table card and random sets (tests/app/test_performers.cpp)
+add_executable(performers_test app/test_performers.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(performers_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(performers_test)
+target_compile_options(performers_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME performers COMMAND performers_test)
+
 # board/Lcd.cpp's presenter on a fake bus (tests/board): the tiles it sends against the plain presenter's, for every screen state, animations, the
 # forced full resends, frames over several passes and random display lists. Prints the host time per frame.
 add_executable(lcd_test board/test_lcd.cpp board/FakeLcdBus.cpp ../firmware/src/board/Lcd.cpp

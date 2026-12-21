@@ -49,8 +49,8 @@ int cathodeSoundsReset();
 //   the rest the model's defaults (missing) or skips them (newer). Values past a capacity are dropped, then sanitize clamps everything.
 // - Ids, never positions: a sound names its engine by UnitId and its values by ParamDef index; a lock is stored as a ParamId {unit, index}
 //   (or a LockStep for a step extra), never StepLock::key, and a step by (lane, step), never a pool position.
-// - The file is the Project as stored. Nothing held (a TEMP tweak, L17) is in the Project, so a save cannot catch one; the table and the
-//   hand join as sections with the cards (E8).
+// - The file is the Project it is given. A card on the table and a held TEMP (L17) are in the Project that plays, so a save gives it a copy
+//   without them (app/Performers.h).
 // No importer for DBPJ files (sequencing-plan decision 5).
 namespace v10 {
 

@@ -195,7 +195,17 @@ class CardTable {
                 add(pj, pj.grounds[t.ground], m, d);
             }
     }
-    void clear() { *this = CardTable{}; }   // a new project: nothing on the table (its values are the project's own)
+    // Every card off, as a lift, and nothing comes back: `pj` has its own values again (app/Performers.h). The resting Energy is the one value
+    // two slots move (tests/app/test_performers.cpp): theirs goes back as one sum, so a clamp on the way cannot leave part of it behind.
+    DBOY_COLD void home(Project& pj) {
+        int rest[cap::kGrounds] = {};
+        for (CardOnTable& t : t_) {
+            for (int i = 0; i < t.n; ++i) if (t.moves[i].what == CardDo::Rest) { rest[t.ground] += t.moves[i].did; t.moves[i].did = 0; }
+            undo(pj, t);
+        }
+        for (int g = 0; g < cap::kGrounds; ++g) if (rest[g]) pj.grounds[g].rest = (uint8_t)clampTo(pj.grounds[g].rest - rest[g], EN_BREAK, EN_PEAK);
+        *this = CardTable{};
+    }
 
    private:
     CardOnTable t_[kTableSlots];
