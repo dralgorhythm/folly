@@ -1055,7 +1055,7 @@ static void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
     int16_t pg[8];
     for (int i = 0; i < 8; ++i) pg[i] = (int16_t)ui.shownValue(page, i);   // an open step lock shows in the picture too
     // grid
-    for (int i = 1; i < 6; ++i) cv.fill(0, T + H * i / 6, W, 1, 0x241e19);
+    for (int i = 1; i < 6; ++i) cv.fill(0, T + H * i / 6, W, 1, 0x241e19);   // count-ok: the curve view's six grid bands
     const int mid = H / 2 + 10;
     const double amp = 120;
     int16_t ys[kWidth + 1];
