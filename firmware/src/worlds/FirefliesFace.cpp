@@ -42,7 +42,7 @@ constexpr int8_t kLights[cap::kWorldChannels][kLightsPer][2] = {   // each clust
     {{0, 9}, {-3, -9}, {-6, -6}, {6, 0}, {-9, 9}, {-6, -6}},  {{-9, 3}, {9, 0}, {9, 0}, {-6, 3}, {0, 0}, {-3, -9}},
 };
 constexpr uint8_t kPairs[][2] = {{0, 1}, {1, 2}, {2, 4}, {3, 4}, {4, 5}, {5, 6}, {6, 7}, {2, 3}};   // the threads COUPLING draws
-constexpr uint32_t kGlow = 0xb09a18, kMid = 0xe8d838, kCore = 0xfff07a, kDot = 0xfffbe0, kDim = 0x6a6a38, kWarm = 0xe8d870;
+constexpr uint32_t kMid = 0xe8d838, kCore = 0xfff07a, kDot = 0xfffbe0, kDim = 0x6a6a38, kWarm = 0xe8d870;
 constexpr int kSwellSteps = 4;       // glow sizes between flashes (each is a frame that redraws the cluster)
 constexpr int kMoonSteps = 16;       // moon phases over a cycle
 constexpr int kMoonX = 717, kMoonY = 123, kMoonR = 36;
@@ -50,13 +50,12 @@ constexpr Tick kFlashTicks = kTicksPerBeat / 2;   // how long a flash shows
 
 int absi(int v) { return v < 0 ? -v : v; }
 
-// The cluster's glow: three stepped pixel discs, then its six lights (a flash puts a '+' on four of them). swell 0..kSwellSteps-1.
+// The cluster's glow: two stepped pixel discs (no wide halo: its hard rim read as a bubble, and on a flash it doubled the tiles), then its six lights (a flash puts a '+' on four of them). swell 0..kSwellSteps-1.
 void cluster(gfx::Canvas& c, int i, int x, int y, int swell, bool flash) {
     x = A::snap(x); y = A::snap(y);
     const int top = kSwellSteps - 1;
     const int g = 9 + A::snap(7 * swell / top) + (flash ? 6 : 0);
     const int k = flash ? 256 : 115 + 141 * swell / top;   // 0.45 + 0.55 swell, Q8
-    A::disc(c, x, y, g + 18, kGlow, 24 * k >> 8);
     A::disc(c, x, y, g + 6, kMid, 46 * k >> 8);
     A::disc(c, x, y, g - 3 > 6 ? g - 3 : 6, kCore, (flash ? 160 : 80) * k >> 8);
     for (int j = 0; j < kLightsPer; ++j) {
@@ -149,7 +148,10 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
         const int x = kHome[i][0], y = kHome[i][1];
         const bool flash = s.lastFlash[i] < kFlashTicks;
         const int swell = (int)(s.phase[i] >> 24) * kSwellSteps >> 8;
-        if (i == in.channel) A::disc(c, x, y, 54, 0xfff0c0, 28);   // the lane's own cluster: a faint ring of moonlight under it
+        if (i == in.channel) {   // the lane's own cluster: a dotted ring of moonlight round it (a filled disc read as a bubble)
+            static constexpr int8_t kRing[16][2] = {{42, 0}, {39, 16}, {30, 30}, {16, 39}, {0, 42}, {-16, 39}, {-30, 30}, {-39, 16}, {-42, 0}, {-39, -16}, {-30, -30}, {-16, -39}, {0, -42}, {16, -39}, {30, -30}, {39, -16}};
+            for (const auto& d : kRing) c.fill(A::snap(x + d[0]), A::snap(y + d[1]), A::kPx, A::kPx, 0xfff0c0, 150);
+        }
         cluster(c, i, x, y, swell, flash);
         if (flash) reflect(c, x, y, 256);
         else if (swell == kSwellSteps - 1) reflect(c, x, y, 64);
