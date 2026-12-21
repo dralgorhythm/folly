@@ -26,6 +26,7 @@
 #include "board/Input.h"
 #include "board/Lcd.h"
 #include "board/Leds.h"
+#include "board/Recovery.h"
 #include "board/Session.h"
 #include "app/ProjectFile.h"
 #include "app/roles/CardStore.h"
@@ -575,11 +576,18 @@ static int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) 
         (unsigned long)board::soakStatus.errorRound, (unsigned long)board::soakStatus.errorDetail,
         DBOY_STACK_DTCM, DBOY_NVIC_AUDIO_ALONE, DBOY_CODEC_MCLK_FIRST, DBOY_SD_CLKDIV, DBOY_SD_FLOW, DBOY_CPU_520, FX_HALF_RATE,
         (unsigned long)gLcdPassUs);
+#if DBOY_I2C_RECOVERY || DBOY_I2S_RECOVERY || DBOY_RECOVERY_DRILL
+    if (n > 0 && n < (int)cap) return n + board::recoveryReport(t + n, cap - n);
+#endif
     return n < 0 ? 0 : n < (int)cap ? n : (int)cap - 1;
 }
 
 static void writeDiagFile(uint32_t now, uint32_t presentMaxUs) {
+#if DBOY_I2C_RECOVERY || DBOY_I2S_RECOVERY || DBOY_RECOVERY_DRILL
+    static char t[1280 + 384];   // (recoveryReport's lines)
+#else
     static char t[1280];
+#endif
     const int n = formatDiag(t, sizeof(t), now, presentMaxUs);
     if (n > 0) board::card.rewriteIfPresent("NEMDIAG.TXT", t, (size_t)n);
 }
@@ -860,6 +868,28 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
     board::sessionFinish(gRunIndex, t, (size_t)n);   // restarts the board
 }
 
+#if DBOY_I2C_RECOVERY || DBOY_I2S_RECOVERY || DBOY_RECOVERY_DRILL
+// Faults that would otherwise last until the next power-on (board/Recovery.h; staged, docs/BOARD_TESTING.md). The keys and LEDs look after
+// their own chips when they are next used; the codec and the audio transfer have no such moment, so they are looked at here, every pass.
+static void recoveryService(uint32_t now) {
+#if DBOY_RECOVERY_DRILL
+    board::recoveryDrill(now);
+#endif
+#if DBOY_I2C_RECOVERY
+    static uint32_t codecAt = 0;
+    if (dac.initReadbackMismatch == 0xFFFF && now - codecAt >= 1000) {   // its set-up did not get through at start-up
+        codecAt = now;
+        dac.initialize();
+        if (dac.initReadbackMismatch != 0xFFFF) ++board::recoveryStats.codec;
+    }
+#endif
+#if DBOY_I2S_RECOVERY
+    static board::AudioWatch watch;
+    if (watch.restartDue(now, audioEngine.stats.count, audioEngine.i2sOverruns + audioEngine.i2sUnderruns, board::audioOutputRuns())) board::restartAudio();
+#endif
+}
+#endif
+
 int main() {
     __disable_irq();
     paintStack();
@@ -1053,6 +1083,9 @@ int main() {
         memcpy(board::debugMail.soak, &board::soakStatus, sizeof(board::soakStatus));
         if (wasSoaking && !board::soakStatus.running) writeDiagFile(now, presentMaxUs);   // the card test ended: its result in NEMDIAG.TXT
         wasSoaking = board::soakStatus.running != 0;
+#endif
+#if DBOY_I2C_RECOVERY || DBOY_I2S_RECOVERY || DBOY_RECOVERY_DRILL
+        recoveryService(now);
 #endif
         if (app::presetLibraryOpen() && !board::card.mounted()) app::presetsForget();   // pulled: nothing to offer any more
         for (midi::Event e; midiControlQueue.pop(e);) {   // MIDI DIN control (#400): a switcher's PC, a controller's CCs
