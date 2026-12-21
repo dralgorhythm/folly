@@ -70,7 +70,7 @@ EXCITER_COLD inline float pulseGainSampled(float w, float f) {
     if (n < 2) return 0.0f;                              // t = 0 only: sin(0), no pulse at all
     float re = 0.0f, im = 0.0f;
     const float half = 0.5f / w;                         // the half-sine's frequency, cycles per sample
-    for (int side = 0; side < 2; ++side) {
+    for (int side = 0; side < 2; ++side) {   // count-ok: the two sines a sampled sine is the difference of
         const float th = side == 0 ? half - f : -half - f;   // cycles per sample
         const float den = lean::fastSinCycles(0.5f * th);
         const float d = den < 1e-6f && den > -1e-6f ? (float)n : lean::fastSinCycles(0.5f * (float)n * th) / den;
