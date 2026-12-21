@@ -8,6 +8,7 @@
 #include "app/FactoryPhrases.h"
 #include "app/Fmt.h"
 #include "app/Model.h"
+#include "app/MidiPhrase.h"
 #include "app/PhraseBank.h"
 #include "app/SampleLib.h"
 #include "app/Services.h"
