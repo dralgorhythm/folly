@@ -2,95 +2,95 @@
 // drift). The factory kits (app/FactoryKits.h): one sound world per Starter.
 inline constexpr KitSet kKitSets[] = {
     {6, 330}, {2, 220}, {15, 90}, {kSetColour + 4, -110}, {kSetColour + 0, -250}, {kSetColour + 11, 300}, {kSetColour + 9, 150},   // PORCH LIGHT Drum/KICK
-    {1, 500}, {6, 110}, {7, 300}, {8, 2}, {9, 940}, {14, 210}, {15, 800}, {kSetColour + 4, -140}, {kSetColour + 0, -150}, {kSetColour + 11, 250}, {kSetColour + 6, 150},   // PORCH LIGHT Drum/SNARE
-    {5, 300}, {6, 950}, {11, 1120}, {13, 45}, {kSetColour + 4, -200}, {kSetColour + 11, 300}, {kSetColour + 9, 200},   // PORCH LIGHT Metal/CLOSED HAT
-    {4, 0}, {5, 1000}, {6, 1040}, {10, 0}, {11, 1180}, {12, 100}, {13, 70}, {14, 700}, {kSetColour + 4, -220}, {kSetColour + 5, -400}, {kSetColour + 11, 400},   // PORCH LIGHT Metal/CLOSED HAT
-    {0, 600}, {5, 720}, {7, 150}, {8, 600}, {kSetColour + 4, -190}, {kSetColour + 5, 400}, {kSetColour + 6, 200}, {kSetColour + 11, 300},   // PORCH LIGHT Modal/WOOD
-    {0, 320}, {5, 1100}, {6, 760}, {4, 600}, {kSetColour + 4, -110},   // PORCH LIGHT String/BASS
-    {0, 1}, {2, 320}, {3, 450}, {4, 60}, {5, 700}, {7, 2}, {8, 2600}, {9, 180}, {10, 450}, {11, 0}, {kSetColour + 4, -225}, {kSetColour + 6, 250}, {kSetColour + 11, 150}, {kSetColour + 9, 100},   // PORCH LIGHT FM/CHORD
-    {0, 1}, {1, 3}, {2, 160}, {3, 8000}, {4, 480}, {5, 300}, {7, 35}, {8, 3000}, {9, 850}, {10, 160}, {11, 0}, {kSetColour + 4, -175}, {kSetColour + 0, -200}, {kSetColour + 6, 400}, {kSetColour + 7, 200}, {kSetColour + 11, 200},   // PORCH LIGHT FM/CHORD
-    {0, 650}, {4, 2}, {6, 560}, {7, 750}, {8, 500}, {9, 300}, {kSetColour + 4, -195}, {kSetColour + 6, 350},   // PORCH LIGHT Modal/MARIMBA
-    {1, 320}, {2, 360}, {3, 34}, {6, 320}, {15, 420}, {kSetColour + 4, -200}, {kSetColour + 3, 450},   // FAULT LINE Drum/KICK
-    {kSetColour + 4, -130}, {kSetColour + 3, 250}, {kSetColour + 9, 400}, {kSetColour + 12, 300},   // FAULT LINE Drum/CLAP
+    {1, 500}, {6, 110}, {7, 300}, {8, 2}, {9, 940}, {14, 210}, {15, 800}, {kSetColour + 4, -150}, {kSetColour + 0, -150}, {kSetColour + 11, 250}, {kSetColour + 6, 150},   // PORCH LIGHT Drum/SNARE
+    {5, 300}, {6, 950}, {11, 1120}, {13, 45}, {kSetColour + 4, -230}, {kSetColour + 11, 300}, {kSetColour + 9, 200},   // PORCH LIGHT Metal/CLOSED HAT
+    {4, 0}, {5, 1000}, {6, 1040}, {10, 0}, {11, 1180}, {12, 100}, {13, 70}, {14, 700}, {kSetColour + 4, -185}, {kSetColour + 5, -400}, {kSetColour + 11, 400},   // PORCH LIGHT Metal/CLOSED HAT
+    {0, 600}, {5, 720}, {7, 150}, {8, 600}, {kSetColour + 4, -215}, {kSetColour + 5, 400}, {kSetColour + 6, 200}, {kSetColour + 11, 300},   // PORCH LIGHT Modal/WOOD
+    {0, 320}, {5, 1100}, {6, 900}, {4, 600}, {kSetColour + 4, -80}, {kSetColour + 0, -600},   // PORCH LIGHT String/BASS
+    {0, 1}, {2, 320}, {3, 450}, {4, 60}, {5, 700}, {7, 2}, {8, 550}, {9, 180}, {10, 300}, {11, 0}, {kSetColour + 4, -220}, {kSetColour + 6, 250}, {kSetColour + 11, 150}, {kSetColour + 9, 100},   // PORCH LIGHT FM/CHORD
+    {0, 1}, {1, 3}, {2, 160}, {3, 8000}, {4, 480}, {5, 300}, {7, 35}, {8, 3000}, {9, 850}, {10, 160}, {11, 0}, {kSetColour + 4, -225}, {kSetColour + 0, -200}, {kSetColour + 6, 400}, {kSetColour + 7, 200}, {kSetColour + 11, 200},   // PORCH LIGHT FM/CHORD
+    {0, 650}, {4, 2}, {6, 560}, {7, 750}, {8, 500}, {9, 300}, {kSetColour + 4, -190}, {kSetColour + 6, 350},   // PORCH LIGHT Modal/MARIMBA
+    {1, 320}, {2, 360}, {3, 34}, {6, 320}, {15, 420}, {kSetColour + 4, -190}, {kSetColour + 3, 450}, {kSetColour + 0, -450},   // FAULT LINE Drum/KICK
+    {kSetColour + 4, -220}, {kSetColour + 3, 250}, {kSetColour + 9, 400}, {kSetColour + 12, 300},   // FAULT LINE Drum/CLAP
     {13, 35}, {kSetColour + 4, -190}, {kSetColour + 9, 650}, {kSetColour + 12, 500},   // FAULT LINE Metal/CLOSED HAT
-    {1, 480}, {kSetColour + 4, -140}, {kSetColour + 9, 350}, {kSetColour + 3, 200},   // FAULT LINE Drum/TOM
-    {kSetColour + 4, -180}, {kSetColour + 5, 300}, {kSetColour + 9, 300},   // FAULT LINE Modal/WOOD
-    {8, 380}, {9, 600}, {11, 650}, {12, 160}, {14, 600}, {6, 600}, {kSetColour + 4, -190}, {kSetColour + 3, 450}, {kSetColour + 12, 800},   // FAULT LINE Prism/SAW BASS
-    {8, 330}, {9, 450}, {11, 650}, {12, 140}, {17, 300}, {18, 0}, {kSetColour + 4, -110}, {kSetColour + 12, 650}, {kSetColour + 7, 150},   // FAULT LINE Prism/HYPER
-    {0, 1}, {2, 60}, {3, 3000}, {7, 60}, {8, 4000}, {9, 750}, {10, 1100}, {6, 600}, {kSetColour + 4, -190}, {kSetColour + 6, 550},   // FAULT LINE FM/BELL
-    {6, 600}, {2, 120}, {15, 40}, {kSetColour + 4, -140}, {kSetColour + 0, -450}, {kSetColour + 6, 200},   // BELL TOWER Drum/KICK
-    {1, 760}, {9, 800}, {6, 200}, {kSetColour + 4, -165}, {kSetColour + 0, -300}, {kSetColour + 6, 600},   // BELL TOWER Drum/CLAP
-    {0, 700}, {7, 2600}, {8, 200}, {5, 600}, {kSetColour + 4, -160}, {kSetColour + 6, 500},   // BELL TOWER Modal/BELL
-    {0, 550}, {6, 540}, {7, 3200}, {8, 150}, {5, 600}, {kSetColour + 4, -172}, {kSetColour + 6, 500}, {kSetColour + 5, -300},   // BELL TOWER Modal/BELL
-    {0, 300}, {8, 750}, {5, 480}, {kSetColour + 4, -145}, {kSetColour + 6, 350}, {kSetColour + 0, -200},   // BELL TOWER Modal/TOM
-    {0, 200}, {1, 700}, {2, 500}, {5, 8000}, {6, 300}, {8, 350}, {kSetColour + 4, -165}, {kSetColour + 6, 350},   // BELL TOWER String/PIPE
-    {16, 1400}, {19, 2600}, {5, 150}, {kSetColour + 4, -190}, {kSetColour + 6, 550},   // BELL TOWER Prism/CHOIR
+    {1, 720}, {kSetColour + 4, -200}, {kSetColour + 9, 350}, {kSetColour + 3, 200},   // FAULT LINE Drum/TOM
+    {kSetColour + 4, -200}, {kSetColour + 5, 300}, {kSetColour + 9, 300},   // FAULT LINE Modal/WOOD
+    {8, 380}, {9, 600}, {11, 650}, {12, 160}, {14, 600}, {6, 600}, {kSetColour + 4, -280}, {kSetColour + 3, 450}, {kSetColour + 12, 800},   // FAULT LINE Prism/SAW BASS
+    {8, 330}, {9, 450}, {11, 650}, {12, 140}, {17, 300}, {18, 0}, {kSetColour + 4, -150}, {kSetColour + 12, 650}, {kSetColour + 7, 150},   // FAULT LINE Prism/HYPER
+    {0, 1}, {2, 60}, {3, 3000}, {7, 60}, {8, 4000}, {9, 750}, {10, 1100}, {6, 600}, {kSetColour + 4, -225}, {kSetColour + 6, 550},   // FAULT LINE FM/BELL
+    {6, 600}, {2, 120}, {15, 40}, {kSetColour + 4, -110}, {kSetColour + 0, -450}, {kSetColour + 6, 200},   // BELL TOWER Drum/KICK
+    {1, 760}, {9, 800}, {6, 200}, {kSetColour + 4, -110}, {kSetColour + 0, -300}, {kSetColour + 6, 600},   // BELL TOWER Drum/CLAP
+    {0, 700}, {7, 2600}, {8, 200}, {5, 600}, {kSetColour + 4, -140}, {kSetColour + 6, 500},   // BELL TOWER Modal/BELL
+    {0, 550}, {6, 540}, {7, 3200}, {8, 150}, {5, 600}, {kSetColour + 4, -155}, {kSetColour + 6, 500}, {kSetColour + 5, -300},   // BELL TOWER Modal/BELL
+    {0, 300}, {8, 750}, {5, 480}, {kSetColour + 4, -35}, {kSetColour + 6, 350}, {kSetColour + 0, -200},   // BELL TOWER Modal/TOM
+    {0, 200}, {1, 700}, {2, 500}, {5, 8000}, {6, 300}, {8, 350}, {kSetColour + 4, -145}, {kSetColour + 6, 350},   // BELL TOWER String/PIPE
+    {16, 1400}, {19, 2600}, {5, 150}, {kSetColour + 4, -205}, {kSetColour + 6, 550},   // BELL TOWER Prism/CHOIR
     {6, 260}, {15, 150}, {kSetColour + 4, -110}, {kSetColour + 11, 250}, {kSetColour + 9, 150},   // HOURGLASS Drum/KICK
-    {6, 90}, {14, 140}, {9, 1080}, {kSetColour + 4, -150}, {kSetColour + 11, 250}, {kSetColour + 9, 250},   // HOURGLASS Drum/SNARE
-    {13, 30}, {kSetColour + 4, -200}, {kSetColour + 9, 500},   // HOURGLASS Metal/CLOSED HAT
+    {6, 90}, {14, 140}, {9, 1080}, {kSetColour + 4, -145}, {kSetColour + 11, 250}, {kSetColour + 9, 250},   // HOURGLASS Drum/SNARE
+    {13, 30}, {kSetColour + 4, -185}, {kSetColour + 9, 500},   // HOURGLASS Metal/CLOSED HAT
     {0, 950}, {5, 900}, {7, 70}, {kSetColour + 4, -185}, {kSetColour + 5, -300}, {kSetColour + 11, 300},   // HOURGLASS Modal/WOOD
-    {4, 1}, {10, 40}, {11, 60}, {kSetColour + 4, -170}, {kSetColour + 5, 300}, {kSetColour + 11, 350},   // HOURGLASS Modal/CONGA
-    {0, 2}, {4, 500}, {13, 20}, {9, 25}, {kSetColour + 4, -190}, {kSetColour + 9, 800}, {kSetColour + 3, 300},   // HOURGLASS Metal/CLOSED HAT
-    {0, 600}, {4, 2}, {6, 600}, {7, 650}, {8, 550}, {9, 250}, {kSetColour + 4, -160}, {kSetColour + 6, 150}, {kSetColour + 11, 200},   // HOURGLASS Modal/MARIMBA
-    {0, 900}, {5, 2400}, {6, 220}, {7, 130}, {4, 600}, {kSetColour + 4, -160}, {kSetColour + 5, -200}, {kSetColour + 7, 150},   // HOURGLASS String/PLUCK
-    {0, 350}, {6, 720}, {5, 1000}, {4, 600}, {kSetColour + 4, -120},   // HOURGLASS String/BASS
-    {6, 280}, {2, 180}, {15, 50}, {kSetColour + 4, -120}, {kSetColour + 0, -350},   // WARP AND WEFT Drum/KICK
-    {7, 120}, {8, 4}, {9, 1100}, {13, 60}, {12, 0}, {14, 300}, {15, 900}, {kSetColour + 4, -110}, {kSetColour + 0, -250},   // WARP AND WEFT Drum/SNARE
-    {4, 0}, {5, 1000}, {6, 1020}, {10, 0}, {13, 55}, {14, 600}, {kSetColour + 4, -215},   // WARP AND WEFT Metal/CLOSED HAT
+    {4, 1}, {10, 40}, {11, 60}, {kSetColour + 4, -165}, {kSetColour + 5, 300}, {kSetColour + 11, 350},   // HOURGLASS Modal/CONGA
+    {0, 2}, {4, 500}, {13, 20}, {9, 25}, {11, 700}, {6, 500}, {kSetColour + 4, -305}, {kSetColour + 9, 800}, {kSetColour + 3, 300},   // HOURGLASS Metal/CLOSED HAT
+    {0, 600}, {4, 2}, {6, 600}, {7, 650}, {8, 550}, {9, 250}, {kSetColour + 4, -195}, {kSetColour + 6, 150}, {kSetColour + 11, 200},   // HOURGLASS Modal/MARIMBA
+    {0, 900}, {5, 2400}, {6, 220}, {7, 130}, {4, 600}, {kSetColour + 4, -70}, {kSetColour + 5, -200}, {kSetColour + 7, 150},   // HOURGLASS String/PLUCK
+    {0, 350}, {6, 720}, {5, 1000}, {4, 600}, {kSetColour + 4, -100},   // HOURGLASS String/BASS
+    {6, 280}, {2, 180}, {15, 50}, {kSetColour + 4, -110}, {kSetColour + 0, -350},   // WARP AND WEFT Drum/KICK
+    {7, 120}, {8, 4}, {9, 1100}, {13, 60}, {12, 0}, {14, 300}, {15, 900}, {kSetColour + 4, -80}, {kSetColour + 0, -250},   // WARP AND WEFT Drum/SNARE
+    {4, 0}, {5, 1000}, {6, 1020}, {10, 0}, {13, 55}, {14, 600}, {kSetColour + 4, -280},   // WARP AND WEFT Metal/CLOSED HAT
     {5, 780}, {7, 130}, {kSetColour + 4, -190}, {kSetColour + 5, 300},   // WARP AND WEFT Modal/WOOD
-    {0, 1}, {1, 4}, {4, 520}, {2, 280}, {3, 8000}, {7, 40}, {9, 750}, {8, 2000}, {10, 200}, {11, 0}, {kSetColour + 4, -185}, {kSetColour + 0, -150}, {kSetColour + 11, 150},   // WARP AND WEFT FM/CHORD
-    {0, 300}, {6, 780}, {4, 600}, {kSetColour + 4, -112},   // WARP AND WEFT String/BASS
-    {0, 950}, {4, 2}, {6, 500}, {7, 1600}, {8, 150}, {9, 200}, {5, 600}, {kSetColour + 4, -182}, {kSetColour + 6, 300},   // WARP AND WEFT Modal/BELL
-    {0, 900}, {4, 2}, {6, 720}, {7, 500}, {8, 450}, {kSetColour + 4, -172}, {kSetColour + 11, 200},   // WARP AND WEFT Modal/MARIMBA
-    {6, 380}, {15, 60}, {kSetColour + 4, -130}, {kSetColour + 0, -350},   // NIGHT MAP Drum/KICK
-    {7, 150}, {8, 4}, {9, 1080}, {13, 80}, {12, 0}, {14, 380}, {15, 650}, {kSetColour + 4, -170}, {kSetColour + 0, -200}, {kSetColour + 11, 300},   // NIGHT MAP Drum/SNARE
-    {0, 700}, {7, 90}, {kSetColour + 4, -192}, {kSetColour + 6, 250},   // NIGHT MAP Modal/WOOD
-    {0, 7}, {2, 220}, {3, 2500}, {8, 3000}, {6, 600}, {kSetColour + 4, -182}, {kSetColour + 6, 550},   // NIGHT MAP FM/BELL
-    {16, 400}, {17, 2500}, {18, 600}, {19, 1500}, {kSetColour + 4, -240}, {kSetColour + 6, 450},   // NIGHT MAP Prism/GLASS
-    {1, 0}, {2, 0}, {4, 0}, {8, 800}, {9, 0}, {10, 0}, {11, 0}, {14, 0}, {16, 80}, {17, 4000}, {18, 850}, {19, 800}, {20, 560}, {21, 80}, {6, 600}, {kSetColour + 4, -200}, {kSetColour + 6, 500}, {kSetColour + 7, 250},   // NIGHT MAP Prism/SAW BASS
-    {6, 600}, {16, 1200}, {19, 2400}, {kSetColour + 4, -235}, {kSetColour + 0, -250}, {kSetColour + 6, 650}, {kSetColour + 5, -300},   // NIGHT MAP Prism/CHOIR
+    {0, 1}, {1, 4}, {4, 520}, {2, 280}, {3, 8000}, {7, 40}, {9, 750}, {8, 2000}, {10, 200}, {11, 0}, {kSetColour + 4, -230}, {kSetColour + 0, -150}, {kSetColour + 11, 150},   // WARP AND WEFT FM/CHORD
+    {0, 300}, {6, 900}, {4, 600}, {kSetColour + 4, -85}, {kSetColour + 0, -600},   // WARP AND WEFT String/BASS
+    {0, 950}, {4, 2}, {6, 500}, {7, 1600}, {8, 150}, {9, 200}, {5, 600}, {kSetColour + 4, -180}, {kSetColour + 6, 300},   // WARP AND WEFT Modal/BELL
+    {0, 900}, {4, 2}, {6, 720}, {7, 500}, {8, 450}, {kSetColour + 4, -190}, {kSetColour + 11, 200},   // WARP AND WEFT Modal/MARIMBA
+    {6, 380}, {15, 60}, {kSetColour + 4, -110}, {kSetColour + 0, -350},   // NIGHT MAP Drum/KICK
+    {7, 150}, {8, 4}, {9, 1080}, {13, 80}, {12, 0}, {14, 380}, {15, 650}, {kSetColour + 4, -100}, {kSetColour + 0, -200}, {kSetColour + 11, 300},   // NIGHT MAP Drum/SNARE
+    {0, 700}, {7, 90}, {kSetColour + 4, -215}, {kSetColour + 6, 250},   // NIGHT MAP Modal/WOOD
+    {0, 7}, {2, 600}, {3, 2500}, {8, 3000}, {6, 600}, {kSetColour + 4, -225}, {kSetColour + 6, 550},   // NIGHT MAP FM/BELL
+    {16, 400}, {17, 2500}, {18, 600}, {19, 1500}, {kSetColour + 4, -150}, {kSetColour + 6, 450}, {kSetColour + 0, 500},   // NIGHT MAP Prism/GLASS
+    {1, 0}, {2, 0}, {4, 0}, {8, 450}, {9, 0}, {10, 0}, {11, 0}, {14, 0}, {16, 80}, {17, 4000}, {18, 850}, {19, 800}, {20, 560}, {21, 80}, {6, 600}, {kSetColour + 4, -130}, {kSetColour + 6, 500}, {kSetColour + 7, 250}, {kSetColour + 0, 0},   // NIGHT MAP Prism/SAW BASS
+    {6, 600}, {16, 1200}, {19, 2400}, {kSetColour + 4, -205}, {kSetColour + 0, -250}, {kSetColour + 6, 650}, {kSetColour + 5, -300},   // NIGHT MAP Prism/CHOIR
     {0, 300}, {6, 760}, {4, 600}, {kSetColour + 4, -110},   // NIGHT MAP String/BASS
-    {6, 300}, {15, 380}, {kSetColour + 4, -185}, {kSetColour + 3, 300},   // RAFFLE Drum/KICK
-    {kSetColour + 4, -135}, {kSetColour + 9, 350},   // RAFFLE Drum/CLAP
-    {13, 28}, {kSetColour + 4, -200}, {kSetColour + 9, 550},   // RAFFLE Metal/CLOSED HAT
+    {6, 300}, {15, 380}, {kSetColour + 4, -185}, {kSetColour + 3, 300}, {kSetColour + 0, -450},   // RAFFLE Drum/KICK
+    {kSetColour + 4, -110}, {kSetColour + 9, 350},   // RAFFLE Drum/CLAP
+    {13, 28}, {kSetColour + 4, -185}, {kSetColour + 9, 550},   // RAFFLE Metal/CLOSED HAT
     {kSetColour + 4, -205}, {kSetColour + 5, 300}, {kSetColour + 9, 200},   // RAFFLE Metal/COWBELL
-    {kSetColour + 4, -180}, {kSetColour + 5, -300},   // RAFFLE Modal/CONGA
+    {kSetColour + 4, -165}, {kSetColour + 5, -300},   // RAFFLE Modal/CONGA
     {0, 1000}, {4, 2}, {6, 480}, {7, 1200}, {8, 100}, {9, 150}, {5, 600}, {kSetColour + 4, -180}, {kSetColour + 6, 300},   // RAFFLE Modal/BELL
-    {6, 720}, {16, 2}, {17, 160}, {18, 0}, {19, 60}, {21, 0}, {kSetColour + 4, -120}, {kSetColour + 9, 250},   // RAFFLE Prism/CHOIR
-    {0, 4}, {4, 0}, {2, 650}, {3, 120}, {5, 800}, {6, 600}, {kSetColour + 4, -110}, {kSetColour + 12, 500},   // RAFFLE FM/BASS
-    {6, 1500}, {2, 140}, {kSetColour + 4, -220}, {kSetColour + 3, 600},   // RUSH HOUR Drum/KICK
-    {22, 60}, {kSetColour + 4, -135}, {kSetColour + 9, 300}, {kSetColour + 3, 200},   // RUSH HOUR Drum/CLAP
-    {13, 25}, {kSetColour + 4, -200}, {kSetColour + 9, 450},   // RUSH HOUR Metal/CLOSED HAT
-    {kSetColour + 4, -190}, {kSetColour + 12, 800},   // RUSH HOUR Prism/HYPER
-    {14, 500}, {4, 700}, {6, 600}, {kSetColour + 4, -170}, {kSetColour + 3, 350}, {kSetColour + 12, 400},   // RUSH HOUR Prism/SAW BASS
-    {0, 2}, {2, 380}, {8, 2200}, {6, 600}, {kSetColour + 4, -172}, {kSetColour + 6, 400}, {kSetColour + 7, 200},   // RUSH HOUR FM/BELL
+    {6, 720}, {16, 2}, {17, 120}, {18, 0}, {19, 60}, {21, 0}, {kSetColour + 4, -110}, {kSetColour + 9, 250},   // RAFFLE Prism/CHOIR
+    {0, 4}, {4, 0}, {2, 650}, {3, 120}, {5, 800}, {6, 600}, {kSetColour + 4, -175}, {kSetColour + 12, 500},   // RAFFLE FM/BASS
+    {6, 1500}, {2, 140}, {kSetColour + 4, -195}, {kSetColour + 3, 600},   // RUSH HOUR Drum/KICK
+    {22, 60}, {kSetColour + 4, -205}, {kSetColour + 9, 300}, {kSetColour + 3, 200},   // RUSH HOUR Drum/CLAP
+    {13, 25}, {kSetColour + 4, -210}, {kSetColour + 9, 450},   // RUSH HOUR Metal/CLOSED HAT
+    {kSetColour + 4, -175}, {kSetColour + 12, 800},   // RUSH HOUR Prism/HYPER
+    {14, 500}, {4, 700}, {6, 600}, {kSetColour + 4, -270}, {kSetColour + 3, 350}, {kSetColour + 12, 400},   // RUSH HOUR Prism/SAW BASS
+    {0, 2}, {2, 380}, {8, 2200}, {6, 600}, {kSetColour + 4, -225}, {kSetColour + 6, 400}, {kSetColour + 7, 200},   // RUSH HOUR FM/BELL
     {kSetColour + 4, -110},   // BARE BONES Drum/KICK
-    {kSetColour + 4, -140},   // BARE BONES Drum/SNARE
+    {kSetColour + 4, -145},   // BARE BONES Drum/SNARE
     {kSetColour + 4, -200},   // BARE BONES Metal/CLOSED HAT
-    {6, 700}, {15, 120}, {kSetColour + 4, -105}, {kSetColour + 0, -200},   // SLOW BURN Drum/KICK
-    {1, 620}, {6, 60}, {7, 700}, {14, 120}, {15, 500}, {kSetColour + 4, -148}, {kSetColour + 6, 350}, {kSetColour + 7, 450}, {kSetColour + 11, 200},   // SLOW BURN Drum/SNARE
+    {6, 700}, {15, 120}, {kSetColour + 4, -110}, {kSetColour + 0, -200},   // SLOW BURN Drum/KICK
+    {1, 620}, {6, 60}, {7, 700}, {14, 120}, {15, 500}, {kSetColour + 4, -165}, {kSetColour + 6, 350}, {kSetColour + 7, 450}, {kSetColour + 11, 200},   // SLOW BURN Drum/SNARE
     {6, 980}, {13, 50}, {kSetColour + 4, -210}, {kSetColour + 11, 300}, {kSetColour + 9, 150},   // SLOW BURN Metal/CLOSED HAT
-    {kSetColour + 4, -190}, {kSetColour + 5, -300}, {kSetColour + 11, 250},   // SLOW BURN Modal/CONGA
-    {2, 300}, {6, 600}, {kSetColour + 4, -200}, {kSetColour + 0, -150}, {kSetColour + 6, 400}, {kSetColour + 7, 300},   // SLOW BURN FM/BELL
-    {16, 2}, {17, 180}, {18, 0}, {19, 120}, {21, 0}, {kSetColour + 4, -215}, {kSetColour + 7, 500}, {kSetColour + 6, 200},   // SLOW BURN Prism/DRAWBAR
-    {4, 0}, {2, 40}, {3, 300}, {8, 900}, {9, 600}, {6, 600}, {kSetColour + 4, -125},   // SLOW BURN FM/BASS
-    {0, 1}, {1, 3}, {2, 170}, {3, 8000}, {4, 480}, {5, 300}, {7, 35}, {8, 3000}, {9, 850}, {10, 200}, {11, 0}, {kSetColour + 4, -170}, {kSetColour + 0, -200}, {kSetColour + 7, 350}, {kSetColour + 6, 250}, {kSetColour + 11, 200},   // SLOW BURN FM/CHORD
-    {6, 300}, {15, 400}, {kSetColour + 4, -190}, {kSetColour + 5, -400}, {kSetColour + 9, 300}, {kSetColour + 3, 400},   // TWO WEATHERS Drum/KICK
-    {kSetColour + 4, -140}, {kSetColour + 5, -500}, {kSetColour + 9, 500}, {kSetColour + 3, 300},   // TWO WEATHERS Drum/SNARE
-    {1, 480}, {kSetColour + 4, -150}, {kSetColour + 5, -600}, {kSetColour + 9, 600}, {kSetColour + 3, 300},   // TWO WEATHERS Drum/TOM
+    {kSetColour + 4, -165}, {kSetColour + 5, -300}, {kSetColour + 11, 250},   // SLOW BURN Modal/CONGA
+    {2, 300}, {6, 600}, {kSetColour + 4, -220}, {kSetColour + 0, -150}, {kSetColour + 6, 400}, {kSetColour + 7, 300},   // SLOW BURN FM/BELL
+    {16, 2}, {17, 130}, {18, 0}, {19, 80}, {21, 0}, {kSetColour + 4, -180}, {kSetColour + 7, 500}, {kSetColour + 6, 200},   // SLOW BURN Prism/DRAWBAR
+    {4, 0}, {2, 40}, {3, 300}, {8, 900}, {9, 600}, {6, 600}, {kSetColour + 4, -175},   // SLOW BURN FM/BASS
+    {0, 1}, {1, 3}, {2, 170}, {3, 8000}, {4, 480}, {5, 300}, {7, 35}, {8, 3000}, {9, 850}, {10, 200}, {11, 0}, {kSetColour + 4, -225}, {kSetColour + 0, -200}, {kSetColour + 7, 350}, {kSetColour + 6, 250}, {kSetColour + 11, 200},   // SLOW BURN FM/CHORD
+    {6, 300}, {15, 400}, {kSetColour + 4, -190}, {kSetColour + 5, -400}, {kSetColour + 9, 300}, {kSetColour + 3, 400}, {kSetColour + 0, -450},   // TWO WEATHERS Drum/KICK
+    {kSetColour + 4, -240}, {kSetColour + 5, -500}, {kSetColour + 9, 500}, {kSetColour + 3, 300},   // TWO WEATHERS Drum/SNARE
+    {1, 480}, {kSetColour + 4, -220}, {kSetColour + 5, -600}, {kSetColour + 9, 600}, {kSetColour + 3, 300},   // TWO WEATHERS Drum/TOM
     {kSetColour + 4, -190}, {kSetColour + 5, -700}, {kSetColour + 9, 700},   // TWO WEATHERS Modal/WOOD
-    {13, 80}, {kSetColour + 4, -212}, {kSetColour + 5, 500}, {kSetColour + 6, 200},   // TWO WEATHERS Metal/CLOSED HAT
-    {kSetColour + 4, -222}, {kSetColour + 5, 700}, {kSetColour + 6, 450},   // TWO WEATHERS Metal/BELL
+    {13, 80}, {kSetColour + 4, -190}, {kSetColour + 5, 500}, {kSetColour + 6, 200},   // TWO WEATHERS Metal/CLOSED HAT
+    {kSetColour + 4, -125}, {kSetColour + 5, 700}, {kSetColour + 6, 450},   // TWO WEATHERS Metal/BELL
     {16, 1800}, {19, 3000}, {8, 520}, {kSetColour + 4, -250}, {kSetColour + 5, 600}, {kSetColour + 6, 550},   // TWO WEATHERS Prism/PWM PAD
-    {0, 7}, {2, 200}, {8, 2400}, {6, 600}, {kSetColour + 4, -192}, {kSetColour + 5, 500}, {kSetColour + 7, 300}, {kSetColour + 6, 300},   // TWO WEATHERS FM/BELL
+    {0, 7}, {2, 200}, {8, 2400}, {6, 600}, {kSetColour + 4, -225}, {kSetColour + 5, 500}, {kSetColour + 7, 300}, {kSetColour + 6, 300},   // TWO WEATHERS FM/BELL
     {6, 340}, {15, 150}, {kSetColour + 4, -110}, {kSetColour + 11, 300}, {kSetColour + 9, 150}, {kSetColour + 0, -150},   // HALL OF ECHOES Drum/KICK
-    {22, 140}, {kSetColour + 4, -135}, {kSetColour + 6, 500}, {kSetColour + 11, 250},   // HALL OF ECHOES Drum/CLAP
-    {8, 2}, {9, 960}, {14, 180}, {kSetColour + 4, -155}, {kSetColour + 11, 350}, {kSetColour + 9, 200},   // HALL OF ECHOES Drum/SNARE
+    {22, 140}, {kSetColour + 4, -110}, {kSetColour + 6, 500}, {kSetColour + 11, 250},   // HALL OF ECHOES Drum/CLAP
+    {8, 2}, {9, 960}, {14, 110}, {kSetColour + 4, -160}, {kSetColour + 11, 350}, {kSetColour + 9, 200},   // HALL OF ECHOES Drum/SNARE
     {6, 960}, {13, 50}, {kSetColour + 4, -210}, {kSetColour + 11, 350},   // HALL OF ECHOES Metal/CLOSED HAT
-    {kSetColour + 4, -190}, {kSetColour + 6, 450}, {kSetColour + 5, 300},   // HALL OF ECHOES Modal/WOOD
-    {22, 180}, {6, 400}, {kSetColour + 4, -172}, {kSetColour + 0, -250}, {kSetColour + 6, 700}, {kSetColour + 5, -300},   // HALL OF ECHOES Drum/CLAP
+    {kSetColour + 4, -200}, {kSetColour + 6, 450}, {kSetColour + 5, 300},   // HALL OF ECHOES Modal/WOOD
+    {22, 180}, {6, 900}, {kSetColour + 4, -110}, {kSetColour + 0, -250}, {kSetColour + 6, 700}, {kSetColour + 5, -300},   // HALL OF ECHOES Drum/CLAP
     {0, 320}, {6, 760}, {4, 600}, {kSetColour + 4, -105},   // HALL OF ECHOES String/BASS
-    {1, 0}, {2, 0}, {4, 0}, {8, 800}, {9, 0}, {10, 0}, {11, 0}, {14, 0}, {16, 60}, {17, 4000}, {18, 850}, {19, 700}, {20, 560}, {21, 70}, {6, 600}, {kSetColour + 4, -200}, {kSetColour + 6, 550}, {kSetColour + 7, 250},   // HALL OF ECHOES Prism/SAW BASS
+    {1, 0}, {2, 0}, {4, 0}, {8, 800}, {9, 0}, {10, 0}, {11, 0}, {14, 0}, {16, 60}, {17, 4000}, {18, 850}, {19, 700}, {20, 560}, {21, 70}, {6, 600}, {kSetColour + 4, -180}, {kSetColour + 6, 550}, {kSetColour + 7, 250},   // HALL OF ECHOES Prism/SAW BASS
 };
 inline constexpr KitSoundDef kKitSounds[] = {
     {core::unit::Drum, "KICK", Role::Kick, 1, 0, 7},   // PORCH LIGHT
@@ -98,91 +98,91 @@ inline constexpr KitSoundDef kKitSounds[] = {
     {core::unit::Metal, "CLOSED HAT", Role::Hat, 1, 18, 7},   // PORCH LIGHT
     {core::unit::Metal, "CLOSED HAT", Role::Perc, 1, 25, 11},   // PORCH LIGHT
     {core::unit::Modal, "WOOD", Role::Perc, 1, 36, 8},   // PORCH LIGHT
-    {core::unit::String, "BASS", Role::Bass, 1, 44, 5},   // PORCH LIGHT
-    {core::unit::Fm, "CHORD", Role::Chord, 4, 49, 14},   // PORCH LIGHT
-    {core::unit::Fm, "CHORD", Role::Lead, 1, 63, 16},   // PORCH LIGHT
-    {core::unit::Modal, "MARIMBA", Role::Lead, 2, 79, 8},   // PORCH LIGHT
-    {core::unit::Drum, "KICK", Role::Kick, 1, 87, 7},   // FAULT LINE
-    {core::unit::Drum, "CLAP", Role::Snare, 1, 94, 4},   // FAULT LINE
-    {core::unit::Metal, "CLOSED HAT", Role::Hat, 1, 98, 4},   // FAULT LINE
-    {core::unit::Drum, "TOM", Role::Tom, 1, 102, 4},   // FAULT LINE
-    {core::unit::Modal, "WOOD", Role::Perc, 1, 106, 3},   // FAULT LINE
-    {core::unit::Prism, "SAW BASS", Role::Bass, 1, 109, 9},   // FAULT LINE
-    {core::unit::Prism, "HYPER", Role::Chord, 3, 118, 9},   // FAULT LINE
-    {core::unit::Fm, "BELL", Role::Lead, 1, 127, 10},   // FAULT LINE
-    {core::unit::Drum, "KICK", Role::Kick, 1, 137, 6},   // BELL TOWER
-    {core::unit::Drum, "CLAP", Role::Snare, 1, 143, 6},   // BELL TOWER
-    {core::unit::Modal, "BELL", Role::Lead, 2, 149, 6},   // BELL TOWER
-    {core::unit::Modal, "BELL", Role::Lead, 2, 155, 8},   // BELL TOWER
-    {core::unit::Modal, "TOM", Role::Tom, 1, 163, 6},   // BELL TOWER
-    {core::unit::String, "PIPE", Role::Bass, 1, 169, 8},   // BELL TOWER
-    {core::unit::Prism, "CHOIR", Role::Pad, 3, 177, 5},   // BELL TOWER
-    {core::unit::Drum, "KICK", Role::Kick, 1, 182, 5},   // HOURGLASS
-    {core::unit::Drum, "SNARE", Role::Snare, 1, 187, 6},   // HOURGLASS
-    {core::unit::Metal, "CLOSED HAT", Role::Hat, 1, 193, 3},   // HOURGLASS
-    {core::unit::Modal, "WOOD", Role::Perc, 1, 196, 6},   // HOURGLASS
-    {core::unit::Modal, "CONGA", Role::Perc, 1, 202, 6},   // HOURGLASS
-    {core::unit::Metal, "CLOSED HAT", Role::Perc, 1, 208, 7},   // HOURGLASS
-    {core::unit::Modal, "MARIMBA", Role::Lead, 2, 215, 9},   // HOURGLASS
-    {core::unit::String, "PLUCK", Role::Lead, 2, 224, 8},   // HOURGLASS
-    {core::unit::String, "BASS", Role::Bass, 1, 232, 5},   // HOURGLASS
-    {core::unit::Drum, "KICK", Role::Kick, 1, 237, 5},   // WARP AND WEFT
-    {core::unit::Drum, "SNARE", Role::Snare, 1, 242, 9},   // WARP AND WEFT
-    {core::unit::Metal, "CLOSED HAT", Role::Hat, 1, 251, 7},   // WARP AND WEFT
-    {core::unit::Modal, "WOOD", Role::Perc, 1, 258, 4},   // WARP AND WEFT
-    {core::unit::Fm, "CHORD", Role::Chord, 3, 262, 13},   // WARP AND WEFT
-    {core::unit::String, "BASS", Role::Bass, 1, 275, 4},   // WARP AND WEFT
-    {core::unit::Modal, "BELL", Role::Lead, 2, 279, 9},   // WARP AND WEFT
-    {core::unit::Modal, "MARIMBA", Role::Lead, 2, 288, 7},   // WARP AND WEFT
-    {core::unit::Drum, "KICK", Role::Kick, 1, 295, 4},   // NIGHT MAP
-    {core::unit::Drum, "SNARE", Role::Snare, 1, 299, 10},   // NIGHT MAP
-    {core::unit::Modal, "WOOD", Role::Perc, 1, 309, 4},   // NIGHT MAP
-    {core::unit::Fm, "BELL", Role::Lead, 2, 313, 7},   // NIGHT MAP
-    {core::unit::Prism, "GLASS", Role::Chord, 3, 320, 6},   // NIGHT MAP
-    {core::unit::Prism, "SAW BASS", Role::Lead, 1, 326, 18},   // NIGHT MAP
-    {core::unit::Prism, "CHOIR", Role::Pad, 3, 344, 7},   // NIGHT MAP
-    {core::unit::String, "BASS", Role::Bass, 1, 351, 4},   // NIGHT MAP
-    {core::unit::Drum, "KICK", Role::Kick, 1, 355, 4},   // RAFFLE
-    {core::unit::Drum, "CLAP", Role::Snare, 1, 359, 2},   // RAFFLE
-    {core::unit::Metal, "CLOSED HAT", Role::Hat, 1, 361, 3},   // RAFFLE
-    {core::unit::Metal, "COWBELL", Role::Perc, 1, 364, 3},   // RAFFLE
-    {core::unit::Modal, "CONGA", Role::Perc, 1, 367, 2},   // RAFFLE
-    {core::unit::Modal, "BELL", Role::Lead, 2, 369, 9},   // RAFFLE
-    {core::unit::Prism, "CHOIR", Role::Lead, 2, 378, 8},   // RAFFLE
-    {core::unit::Fm, "BASS", Role::Bass, 1, 386, 8},   // RAFFLE
-    {core::unit::Drum, "KICK", Role::Kick, 1, 394, 4},   // RUSH HOUR
-    {core::unit::Drum, "CLAP", Role::Snare, 1, 398, 4},   // RUSH HOUR
-    {core::unit::Metal, "CLOSED HAT", Role::Hat, 1, 402, 3},   // RUSH HOUR
-    {core::unit::Prism, "HYPER", Role::Chord, 3, 405, 2},   // RUSH HOUR
-    {core::unit::Prism, "SAW BASS", Role::Bass, 1, 407, 6},   // RUSH HOUR
-    {core::unit::Fm, "BELL", Role::Lead, 2, 413, 7},   // RUSH HOUR
-    {core::unit::Drum, "KICK", Role::Kick, 1, 420, 1},   // BARE BONES
-    {core::unit::Drum, "SNARE", Role::Snare, 1, 421, 1},   // BARE BONES
-    {core::unit::Metal, "CLOSED HAT", Role::Hat, 1, 422, 1},   // BARE BONES
-    {core::unit::Drum, "KICK", Role::Kick, 1, 423, 4},   // SLOW BURN
-    {core::unit::Drum, "SNARE", Role::Snare, 1, 427, 9},   // SLOW BURN
-    {core::unit::Metal, "CLOSED HAT", Role::Hat, 1, 436, 5},   // SLOW BURN
-    {core::unit::Modal, "CONGA", Role::Perc, 1, 441, 3},   // SLOW BURN
-    {core::unit::Fm, "BELL", Role::Lead, 2, 444, 6},   // SLOW BURN
-    {core::unit::Prism, "DRAWBAR", Role::Chord, 3, 450, 8},   // SLOW BURN
-    {core::unit::Fm, "BASS", Role::Bass, 1, 458, 7},   // SLOW BURN
-    {core::unit::Fm, "CHORD", Role::Lead, 1, 465, 16},   // SLOW BURN
-    {core::unit::Drum, "KICK", Role::Kick, 1, 481, 6},   // TWO WEATHERS
-    {core::unit::Drum, "SNARE", Role::Snare, 1, 487, 4},   // TWO WEATHERS
-    {core::unit::Drum, "TOM", Role::Tom, 1, 491, 5},   // TWO WEATHERS
-    {core::unit::Modal, "WOOD", Role::Perc, 1, 496, 3},   // TWO WEATHERS
-    {core::unit::Metal, "CLOSED HAT", Role::Hat, 1, 499, 4},   // TWO WEATHERS
-    {core::unit::Metal, "BELL", Role::Perc, 1, 503, 3},   // TWO WEATHERS
-    {core::unit::Prism, "PWM PAD", Role::Pad, 3, 506, 6},   // TWO WEATHERS
-    {core::unit::Fm, "BELL", Role::Chord, 2, 512, 8},   // TWO WEATHERS
-    {core::unit::Drum, "KICK", Role::Kick, 1, 520, 6},   // HALL OF ECHOES
-    {core::unit::Drum, "CLAP", Role::Snare, 1, 526, 4},   // HALL OF ECHOES
-    {core::unit::Drum, "SNARE", Role::Snare, 1, 530, 6},   // HALL OF ECHOES
-    {core::unit::Metal, "CLOSED HAT", Role::Hat, 1, 536, 4},   // HALL OF ECHOES
-    {core::unit::Modal, "WOOD", Role::Perc, 1, 540, 3},   // HALL OF ECHOES
-    {core::unit::Drum, "CLAP", Role::Snare, 1, 543, 6},   // HALL OF ECHOES
-    {core::unit::String, "BASS", Role::Bass, 1, 549, 4},   // HALL OF ECHOES
-    {core::unit::Prism, "SAW BASS", Role::Lead, 1, 553, 18},   // HALL OF ECHOES
+    {core::unit::String, "BASS", Role::Bass, 1, 44, 6},   // PORCH LIGHT
+    {core::unit::Fm, "CHORD", Role::Chord, 4, 50, 14},   // PORCH LIGHT
+    {core::unit::Fm, "CHORD", Role::Lead, 1, 64, 16},   // PORCH LIGHT
+    {core::unit::Modal, "MARIMBA", Role::Lead, 2, 80, 8},   // PORCH LIGHT
+    {core::unit::Drum, "KICK", Role::Kick, 1, 88, 8},   // FAULT LINE
+    {core::unit::Drum, "CLAP", Role::Snare, 1, 96, 4},   // FAULT LINE
+    {core::unit::Metal, "CLOSED HAT", Role::Hat, 1, 100, 4},   // FAULT LINE
+    {core::unit::Drum, "TOM", Role::Tom, 1, 104, 4},   // FAULT LINE
+    {core::unit::Modal, "WOOD", Role::Perc, 1, 108, 3},   // FAULT LINE
+    {core::unit::Prism, "SAW BASS", Role::Bass, 1, 111, 9},   // FAULT LINE
+    {core::unit::Prism, "HYPER", Role::Chord, 3, 120, 9},   // FAULT LINE
+    {core::unit::Fm, "BELL", Role::Lead, 1, 129, 10},   // FAULT LINE
+    {core::unit::Drum, "KICK", Role::Kick, 1, 139, 6},   // BELL TOWER
+    {core::unit::Drum, "CLAP", Role::Snare, 1, 145, 6},   // BELL TOWER
+    {core::unit::Modal, "BELL", Role::Lead, 2, 151, 6},   // BELL TOWER
+    {core::unit::Modal, "BELL", Role::Lead, 2, 157, 8},   // BELL TOWER
+    {core::unit::Modal, "TOM", Role::Tom, 1, 165, 6},   // BELL TOWER
+    {core::unit::String, "PIPE", Role::Bass, 1, 171, 8},   // BELL TOWER
+    {core::unit::Prism, "CHOIR", Role::Pad, 3, 179, 5},   // BELL TOWER
+    {core::unit::Drum, "KICK", Role::Kick, 1, 184, 5},   // HOURGLASS
+    {core::unit::Drum, "SNARE", Role::Snare, 1, 189, 6},   // HOURGLASS
+    {core::unit::Metal, "CLOSED HAT", Role::Hat, 1, 195, 3},   // HOURGLASS
+    {core::unit::Modal, "WOOD", Role::Perc, 1, 198, 6},   // HOURGLASS
+    {core::unit::Modal, "CONGA", Role::Perc, 1, 204, 6},   // HOURGLASS
+    {core::unit::Metal, "CLOSED HAT", Role::Perc, 1, 210, 9},   // HOURGLASS
+    {core::unit::Modal, "MARIMBA", Role::Lead, 2, 219, 9},   // HOURGLASS
+    {core::unit::String, "PLUCK", Role::Lead, 2, 228, 8},   // HOURGLASS
+    {core::unit::String, "BASS", Role::Bass, 1, 236, 5},   // HOURGLASS
+    {core::unit::Drum, "KICK", Role::Kick, 1, 241, 5},   // WARP AND WEFT
+    {core::unit::Drum, "SNARE", Role::Snare, 1, 246, 9},   // WARP AND WEFT
+    {core::unit::Metal, "CLOSED HAT", Role::Hat, 1, 255, 7},   // WARP AND WEFT
+    {core::unit::Modal, "WOOD", Role::Perc, 1, 262, 4},   // WARP AND WEFT
+    {core::unit::Fm, "CHORD", Role::Chord, 3, 266, 13},   // WARP AND WEFT
+    {core::unit::String, "BASS", Role::Bass, 1, 279, 5},   // WARP AND WEFT
+    {core::unit::Modal, "BELL", Role::Lead, 2, 284, 9},   // WARP AND WEFT
+    {core::unit::Modal, "MARIMBA", Role::Lead, 2, 293, 7},   // WARP AND WEFT
+    {core::unit::Drum, "KICK", Role::Kick, 1, 300, 4},   // NIGHT MAP
+    {core::unit::Drum, "SNARE", Role::Snare, 1, 304, 10},   // NIGHT MAP
+    {core::unit::Modal, "WOOD", Role::Perc, 1, 314, 4},   // NIGHT MAP
+    {core::unit::Fm, "BELL", Role::Lead, 2, 318, 7},   // NIGHT MAP
+    {core::unit::Prism, "GLASS", Role::Chord, 3, 325, 7},   // NIGHT MAP
+    {core::unit::Prism, "SAW BASS", Role::Lead, 1, 332, 19},   // NIGHT MAP
+    {core::unit::Prism, "CHOIR", Role::Pad, 3, 351, 7},   // NIGHT MAP
+    {core::unit::String, "BASS", Role::Bass, 1, 358, 4},   // NIGHT MAP
+    {core::unit::Drum, "KICK", Role::Kick, 1, 362, 5},   // RAFFLE
+    {core::unit::Drum, "CLAP", Role::Snare, 1, 367, 2},   // RAFFLE
+    {core::unit::Metal, "CLOSED HAT", Role::Hat, 1, 369, 3},   // RAFFLE
+    {core::unit::Metal, "COWBELL", Role::Perc, 1, 372, 3},   // RAFFLE
+    {core::unit::Modal, "CONGA", Role::Perc, 1, 375, 2},   // RAFFLE
+    {core::unit::Modal, "BELL", Role::Lead, 2, 377, 9},   // RAFFLE
+    {core::unit::Prism, "CHOIR", Role::Lead, 2, 386, 8},   // RAFFLE
+    {core::unit::Fm, "BASS", Role::Bass, 1, 394, 8},   // RAFFLE
+    {core::unit::Drum, "KICK", Role::Kick, 1, 402, 4},   // RUSH HOUR
+    {core::unit::Drum, "CLAP", Role::Snare, 1, 406, 4},   // RUSH HOUR
+    {core::unit::Metal, "CLOSED HAT", Role::Hat, 1, 410, 3},   // RUSH HOUR
+    {core::unit::Prism, "HYPER", Role::Chord, 3, 413, 2},   // RUSH HOUR
+    {core::unit::Prism, "SAW BASS", Role::Bass, 1, 415, 6},   // RUSH HOUR
+    {core::unit::Fm, "BELL", Role::Lead, 2, 421, 7},   // RUSH HOUR
+    {core::unit::Drum, "KICK", Role::Kick, 1, 428, 1},   // BARE BONES
+    {core::unit::Drum, "SNARE", Role::Snare, 1, 429, 1},   // BARE BONES
+    {core::unit::Metal, "CLOSED HAT", Role::Hat, 1, 430, 1},   // BARE BONES
+    {core::unit::Drum, "KICK", Role::Kick, 1, 431, 4},   // SLOW BURN
+    {core::unit::Drum, "SNARE", Role::Snare, 1, 435, 9},   // SLOW BURN
+    {core::unit::Metal, "CLOSED HAT", Role::Hat, 1, 444, 5},   // SLOW BURN
+    {core::unit::Modal, "CONGA", Role::Perc, 1, 449, 3},   // SLOW BURN
+    {core::unit::Fm, "BELL", Role::Lead, 2, 452, 6},   // SLOW BURN
+    {core::unit::Prism, "DRAWBAR", Role::Chord, 3, 458, 8},   // SLOW BURN
+    {core::unit::Fm, "BASS", Role::Bass, 1, 466, 7},   // SLOW BURN
+    {core::unit::Fm, "CHORD", Role::Lead, 1, 473, 16},   // SLOW BURN
+    {core::unit::Drum, "KICK", Role::Kick, 1, 489, 7},   // TWO WEATHERS
+    {core::unit::Drum, "SNARE", Role::Snare, 1, 496, 4},   // TWO WEATHERS
+    {core::unit::Drum, "TOM", Role::Tom, 1, 500, 5},   // TWO WEATHERS
+    {core::unit::Modal, "WOOD", Role::Perc, 1, 505, 3},   // TWO WEATHERS
+    {core::unit::Metal, "CLOSED HAT", Role::Hat, 1, 508, 4},   // TWO WEATHERS
+    {core::unit::Metal, "BELL", Role::Perc, 1, 512, 3},   // TWO WEATHERS
+    {core::unit::Prism, "PWM PAD", Role::Pad, 3, 515, 6},   // TWO WEATHERS
+    {core::unit::Fm, "BELL", Role::Chord, 2, 521, 8},   // TWO WEATHERS
+    {core::unit::Drum, "KICK", Role::Kick, 1, 529, 6},   // HALL OF ECHOES
+    {core::unit::Drum, "CLAP", Role::Snare, 1, 535, 4},   // HALL OF ECHOES
+    {core::unit::Drum, "SNARE", Role::Snare, 1, 539, 6},   // HALL OF ECHOES
+    {core::unit::Metal, "CLOSED HAT", Role::Hat, 1, 545, 4},   // HALL OF ECHOES
+    {core::unit::Modal, "WOOD", Role::Perc, 1, 549, 3},   // HALL OF ECHOES
+    {core::unit::Drum, "CLAP", Role::Snare, 1, 552, 6},   // HALL OF ECHOES
+    {core::unit::String, "BASS", Role::Bass, 1, 558, 4},   // HALL OF ECHOES
+    {core::unit::Prism, "SAW BASS", Role::Lead, 1, 562, 18},   // HALL OF ECHOES
 };
 inline constexpr FactoryKitDef kFactoryKits[] = {
     {1, "PORCH LIGHT", 0, 9},   // Dust + Haunt

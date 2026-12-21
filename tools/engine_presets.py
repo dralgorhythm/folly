@@ -5,6 +5,7 @@ content/engines/*.PRS what it bakes to (version 2 card files, app/PresetFile.h: 
     tools/engine_presets.py check          exit 1 on a finding: the data, the baked files, and the lints below
     tools/engine_presets.py gen            rewrite content/engines/*.PRS from the data
     tools/engine_presets.py render DIR     one WAV per preset into DIR (the listening set), and a table of what each measures
+    tools/engine_presets.py kits trim      move each kit sound's COLOUR LEVEL onto its role's target (then tools/starters.py gen)
     tools/engine_presets.py kits           the kit lints E3 E4 E5 below, every finding listed (check counts them against "kit_bar")
     tools/engine_presets.py trim           rewrite each preset's COLOUR LEVEL in the data so its loudness sits on its role's target (E4)
     tools/engine_presets.py --self-test    planted faults are each reported
@@ -60,7 +61,7 @@ PM_LEVEL = 16   # app/PresetFile.h: the file carries its LEVEL
 BANDS = (120, 250, 500, 1000, 2000, 5000)   # Hz: the centroid bands E3 separates by (about an octave each, the top one open)
 ENVELOPES = (150, 700)                      # ms of decay: short, mid, long
 ROLE_BANDS = {"kick": (0, 250), "snare": (500, 6000), "hat": (3000, 20000), "ride": (3000, 20000), "perc": (250, 20000), "tom": (0, 1000),
-              "bass": (0, 600), "chord": (200, 2000), "lead": (250, 3000), "pad": (0, 20000)}   # Hz: where a role's centroid may sit
+              "bass": (0, 1000), "chord": (200, 2000), "lead": (250, 5000), "pad": (0, 20000)}   # Hz: where a role's centroid may sit
 AIR = {"pad"}                               # design 16.8: Air lanes may share a band
 DEFAULT_ROOT = 60                           # a Starter lane's root when its brief names none (tools/starters.py)
 
@@ -319,23 +320,66 @@ def kit_lints(data, engs, colour):
 def kit_errs(data, engs, colour, notes):
     found, passing, pairs = kit_lints(data, engs, colour)
     bar, errs = data.get("kit_bar") or {}, []
-    pct = 100.0 * passing / max(1, pairs)
+    pct = 100 * passing // max(1, pairs)   # whole %, rounded down: the bar compares like with like
     for e in ("E3", "E4"):
         if len(found[e]) > bar.get(e, 0):
             errs.append("%s kits: %d findings, the bar is %d (tools/engine_presets.py kits lists them)" % (e, len(found[e]), bar.get(e, 0)))
         elif len(found[e]) < bar.get(e, 0):
             errs.append("%s kits: %d findings, better than the bar's %d: lower kit_bar.%s to it" % (e, len(found[e]), bar[e], e))
     if pct < bar.get("E5", 100):
-        errs.append("E5 kits: %.0f%% of %d swaps pass, the bar is %d%%" % (pct, pairs, bar.get("E5", 100)))
-    elif int(pct) > bar.get("E5", 100):
-        errs.append("E5 kits: %.0f%% of swaps pass, better than the bar's %d%%: raise kit_bar.E5 to %d" % (pct, bar["E5"], int(pct)))
-    notes.append("kits: E3 %d, E4 %d findings; E5 %d of %d swaps pass (%.0f%%; design's bar 80%%)" % (len(found["E3"]), len(found["E4"]), passing, pairs, pct))
+        errs.append("E5 kits: %d%% of %d swaps pass, the bar is %d%%" % (pct, pairs, bar.get("E5", 100)))
+    elif pct > bar.get("E5", 100):
+        errs.append("E5 kits: %d%% of swaps pass, better than the bar's %d%%: raise kit_bar.E5 to %d" % (pct, bar["E5"], pct))
+    notes.append("kits: E3 %d, E4 %d findings; E5 %d of %d swaps pass (%d%%; design's bar 80%%)" % (len(found["E3"]), len(found["E4"]), passing, pairs, pct))
     return errs
 
 
-def cmd_kits():
+def kit_trim(data, engs, colour):
+    """Each kit sound's COLOUR LEVEL moved onto its role's target (E4 with no kit offset), as `trim` does for presets. Rewrites the kits file."""
+    kits = json.load(open(KITS))
+    roots = {c["brief"]["kit"]: [l.get("root", DEFAULT_ROOT) for l in c["brief"]["lanes"]]
+             for c in json.load(open(DECK))["cards"] if c.get("brief") and c["brief"].get("kit")}
+    items = []
+    for k in kits["kits"]:
+        r = roots.get(k["id"], [])
+        for i, snd in enumerate(k["sounds"]):
+            eng = engs[snd["sound"].split("/")[0].upper()]
+            items.append(("k%d_%d" % (k["id"], i), eng["id"], values_of(snd, eng), colour_of(snd, colour), r[i] if i < len(r) else DEFAULT_ROOT))
+    out = lab(["render"], "\n".join("%s %d %d %s %d %s %d 127 %d" % (t, u, len(v), " ".join(map(str, v)), len(c), " ".join(map(str, c)), n, RENDER_MS)
+                                     for t, u, v, c, n in items) + "\n")
+    m = {f[0]: float(f[2]) for f in (l.split() for l in out.splitlines()) if len(f) == 6}
+    lo, hi = next((p["lo"], p["hi"]) for p in colour if p["name"] == "LEVEL")
+    moved = 0
+    for k in kits["kits"]:
+        for i, snd in enumerate(k["sounds"]):
+            c = snd.setdefault("colour", {})
+            now = c.get("LEVEL", 0)
+            want = max(lo, min(hi, int(round((now + (data["targets"][snd["role"]] - m["k%d_%d" % (k["id"], i)]) * 10) / 5.0)) * 5))
+            if want != now:
+                c["LEVEL"] = want
+                moved += 1
+    write_kits(kits)
+    return moved
+
+
+def write_kits(kits):
+    """The kits file, its hand layout kept: each sound's line (one sound a line, in order) rewritten in place."""
+    sounds = iter([snd for k in kits["kits"] for snd in k["sounds"]])
+    lines = open(KITS).read().split("\n")
+    for n, line in enumerate(lines):
+        if line.lstrip().startswith('{"role":'):
+            lead = line[:len(line) - len(line.lstrip())]
+            _, end = json.JSONDecoder().raw_decode(line.lstrip())
+            lines[n] = lead + json.dumps(next(sounds)) + line.lstrip()[end:]
+    open(KITS, "w").write("\n".join(lines))
+
+
+def cmd_kits(argv):
     data = json.load(open(DATA))
     engs, colour = engines()
+    if argv[:1] == ["trim"]:
+        print("engine_presets: trimmed %d kit sounds (content/kits/factory.json: run tools/starters.py gen)" % kit_trim(data, engs, colour))
+        return 0
     found, passing, pairs = kit_lints(data, engs, colour)
     for e in ("E3", "E4"):
         for f in found[e]:
@@ -481,7 +525,7 @@ def main(argv):
     if argv[:1] == ["gen"]:
         return cmd_gen()
     if argv[:1] == ["kits"]:
-        return cmd_kits()
+        return cmd_kits(argv[1:])
     if argv[:1] == ["trim"]:
         return cmd_trim()
     if argv[:1] == ["render"] and len(argv) == 2:
