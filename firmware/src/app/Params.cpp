@@ -11,6 +11,7 @@
 #include "engines/Drum.h"
 #include "engines/Registry.h"
 #include "engines/Fm.h"
+#include "engines/Grain.h"
 #include "engines/Metal.h"
 #include "engines/Modal.h"
 #include "engines/String.h"
@@ -146,6 +147,7 @@ const EnginePreset kEnginePresets[] = {
     ROW(modal, Modal, 0, Tom), ROW(modal, Modal, 1, Perc), ROW(modal, Modal, 2, Perc), ROW(modal, Modal, 3, Lead),               // TOM CONGA WOOD MARIMBA
     ROW(modal, Modal, 4, Lead),                                                                                                  // BELL
     ROW(string, String, 0, Lead), ROW(string, String, 1, Bass), ROW(string, String, 2, Lead), ROW(string, String, 3, Lead),     // PLUCK BASS PIPE MUTE
+    ROW(grain, Grain, 0, Pad), ROW(grain, Grain, 1, Pad), ROW(grain, Grain, 2, Perc), ROW(grain, Grain, 3, Perc),               // FROST HAZE STUTTER GRAVEL
 };
 #undef ROW
 constexpr int kEngineRows = (int)(sizeof kEnginePresets / sizeof kEnginePresets[0]);
@@ -302,10 +304,16 @@ const char* soundName(UnitId engine, int preset, int role) {
 
 bool presetReady(int id) { return builtin(id) || (id >= 0 && cacheFind(id) != nullptr); }
 
+// A preset that plays a card sample names it by its lasting name: found again at each load, because a take kept or a card put back moves the numbers.
+static void findSample(PresetRecord& rec) {
+    const SampleLib* lib = rec.sample[0] ? sampleLib() : nullptr;
+    rec.sampleAt = (int16_t)(lib ? lib->find(rec.sample) : -1);
+}
+
 bool presetLoad(int id) {
     if (id < 0) return false;
     if (builtin(id)) return true;
-    if (CacheSlot* hit = cacheFind(id)) { hit->used = ++gCacheTick; return true; }
+    if (CacheSlot* hit = cacheFind(id)) { hit->used = ++gCacheTick; findSample(hit->rec); return true; }
     const int k = listFind(id);
     if (k < 0 || !gStorage) return false;
     uint8_t buf[kPresetMaxBytes + 1];
@@ -319,6 +327,7 @@ bool presetLoad(int id) {
     gList[k].bank[0] = rec.bank[0];
     gList[k].bank[1] = rec.bank[1];
     memcpy(gList[k].name, rec.name, sizeof(gList[k].name));
+    findSample(rec);
     cacheStore(rec);
     return true;
 }
@@ -610,6 +619,7 @@ bool applyPresetSound(UnitId engine, int16_t params[cap::kSoundParams], int16_t 
     } else {
         if (!s || s->rec.engine != engine) return false;
         memcpy(params, s->rec.v, sizeof(s->rec.v));
+        if (s->rec.sampleAt >= 0) params[0] = s->rec.sampleAt;
     }
     // COLOUR: the preset's (the built-in presets: its defaults), but the lane's PAN, and the lane's LEVEL unless the preset carries its own (PM_LEVEL)
     const int16_t pan = colour[engines::colour::PAN];

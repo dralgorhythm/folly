@@ -379,6 +379,7 @@ EMSCRIPTEN_KEEPALIVE void wb_init() {
     W = new Web;
     makeDefaultProject(*W->pj);
     buildFactorySamples(*W->lib, W->factory.data(), W->factory.size());
+    setSampleLib(W->lib);
     W->sv.makeLine(*W->lib);
     presetsInit(new PresetInfo[kPresetCap], kPresetCap);
     W->ui = new Ui(*W->pj, W->tp, *W->lib, W->sv);

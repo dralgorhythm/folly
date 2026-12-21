@@ -27,6 +27,8 @@ class Duck {
     void endCall();    // the call's starts are used up
     void reset();
     float level() const { return env_.cur; }
+    float depth() const { return depth_; }
+    bool atRest() const { return env_.held() && env_.cur == 0.0f; }
 
    private:
     void aim(float t);   // a new target: the envelope's time follows its direction

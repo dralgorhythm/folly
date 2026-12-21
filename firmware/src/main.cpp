@@ -22,6 +22,7 @@
 #include "audio/WaveBanks.h"
 #include "bdma.h"
 #include "board/Card.h"
+#include "board/CrashGuard.h"
 #include "board/CardSoak.h"
 #include "board/DebugHook.h"
 #include "board/Input.h"
@@ -76,6 +77,7 @@ static app::Project* scratchProject = nullptr;
 static int firstCardSample = 0;
 static const board::SessionRun* gRun = nullptr;
 static uint32_t gReadyMs = 0;   // HAL_GetTick when the main loop started
+static board::CrashRecord gCrash;   // how the last run ended (board/CrashGuard.h)
 // Keeping the work at a stop (BoardServices::keepWork), for NEMDIAG.TXT: how long a write took, and the longest main-loop pass with one in it
 struct KeepStats { uint32_t checkMs = 0, kept = 0, lastMs = 0, maxMs = 0, maxPassMs = 0, playing = 0, playingFailed = 0, pieceMaxMs = 0; bool inPass = false; };
 static KeepStats gKeep;
@@ -123,6 +125,7 @@ static void splashBegin() {
     lcd.present(*canvas);
 }
 static void splashStep() {
+    crashAlive();
     if (gSplash.lit >= gfx::splash::kStoneCount) return;
     ++gSplash.lit;
     gfx::drawSplash(*canvas, gSplash);
@@ -149,6 +152,7 @@ static int previewCardBankCount = 0;
 static void loadNeededWaves();
 static audio::Recorder recorder;
 static bool lineInOn = false;
+static bool need(int i);   // sample i into the cache (below)
 static bool recording() { return recorder.state() != audio::Recorder::Idle; }
 
 bool CardExport::close(bool keep) {
@@ -287,6 +291,10 @@ class BoardServices : public app::Services {
         if (app::presetEngine(preset) == core::unit::Prism) {
             int16_t v[cap::kSoundParams] = {}, colour[cap::kColourParams] = {};
             if (app::applyPresetSound(core::unit::Prism, v, colour, preset)) previewCardBankCount = audio::addCardBanks(v, previewCardBanks, 0);
+        }
+        else if (core::playsSample(app::presetEngine(preset))) {   // ... and so must the sample a GRAIN preset plays
+            int16_t v[cap::kSoundParams] = {}, colour[cap::kColourParams] = {};
+            if (app::applyPresetSound(app::presetEngine(preset), v, colour, preset) && !recording()) need(v[0]);
         }
         loadNeededWaves();
         instrument.previewPreset(part, preset);
@@ -485,9 +493,9 @@ static void loadNeededSamples() {
         if (pi < 0) continue;
         const app::Ground& g = project->grounds[pi];
         for (int l = 0; l < app::kLanes; ++l) {
-            if (project->sounds[l].engine != core::unit::Sampler) continue;
+            if (!core::playsSample(project->sounds[l].engine)) continue;
             if (!need(project->sounds[l].params[0])) return;
-            for (int k = 0; k < g.nLocks; ++k) {   // a step's sample lock (a sampler's value 0)
+            for (int k = 0; k < g.nLocks; ++k) {   // a step's sample lock (value 0)
                 const app::StepLock& sl = g.locks[k];
                 if (sl.pos / app::kMaxSteps == l && sl.key == 0 && !need(sl.value)) return;
             }
@@ -971,6 +979,7 @@ int main() {
     SystemClock_Config();   // (a board session may ask for another clock: board/Session.h)
     PeriphCommonClock_Config();
 
+    gCrash = board::crashBegin();   // how the last run ended; from here the watchdog is on, if this build has it
     board::sessionEarly();   // ... and NVIC layout, before the peripherals take their priorities
     System_Initialize();
     Sdram_Initialize();
@@ -1022,6 +1031,8 @@ int main() {
     views::setBackdrops(gBackdrops);   // the WORLD page's scenes (U04)
     splashStep();
 
+    app::setSampleLib(samples);   // SAMPLE knobs show names, and presets find the samples they name
+
     // the kit bank: before the sample cache is sized from what SDRAM has left (each read goes through the scratch project)
     gKits.init(new app::Kit[cap::kKitBank], cap::kKitBank);
     transport.kit.staged = new app::Kit;   // the kit waiting for its bar line (app/KitSwap.h)
@@ -1054,7 +1065,9 @@ int main() {
     else if (gRun) app::makeFactoryProject(0, *project);   // DEMO, on the built-in drums: the same scene on every card
     else {   // L17: the last song, as it was at the last stop; with none, or SHIFT held at power-on, the demo set
         board::input.collect();
-        if (cardOk && !board::input.shiftHeld()) work = board::card.loadWork(*project, *scratchProject, *samples, workAt, workMissing);
+        const bool spared = board::crashSparesSong(gCrash);
+        if (cardOk && !spared) board::card.copyWorkAside();
+        if (cardOk && spared && !board::input.shiftHeld()) work = board::card.loadWork(*project, *scratchProject, *samples, workAt, workMissing);
         if (work != board::Card::Work::Loaded) {
             app::makeDemo(*project);
             workAt = {-app::kFactoryProjects, 0, false};
@@ -1063,6 +1076,11 @@ int main() {
         if (cardOk) board::card.checkCard();   // (now, behind the start-up picture: the first keep must not stall a set)
         gKeep.checkMs = HAL_GetTick() - checkFrom;
         splashStep();
+    }
+    if (cardOk && gCrash.kind != board::Crash::None) {
+        char line[192];
+        const size_t n = board::crashLine(gCrash, line, sizeof(line));
+        board::card.append("/CATHODE/CRASH.TXT", line, n);
     }
     if (gRun) { gS = new SessionState; sessionCard(); }
     gCardOk = cardOk;
@@ -1074,7 +1092,9 @@ int main() {
     gHot.fill(*project, gAlts);
     ui = new app::Ui(*project, transport, *samples, services);
     ui->startedOn(workAt);
-    if (work == board::Card::Work::Damaged) ui->say(app::Toast::WorkUnreadable);
+    if (!board::crashSparesSong(gCrash)) ui->say(app::Toast::CrashDemo);
+    else if (gCrash.kind != board::Crash::None && work == board::Card::Work::Loaded) ui->say(app::Toast::CrashSongBack);
+    else if (work == board::Card::Work::Damaged) ui->say(app::Toast::WorkUnreadable);
     else if (work == board::Card::Work::Loaded && workMissing) ui->say(app::Toast::SamplesMissing, workMissing);
     else if (work == board::Card::Work::Loaded) ui->say(app::Toast::Resumed, project->name);
     splashStep();
@@ -1144,6 +1164,7 @@ int main() {
         if (gKeep.inPass && now - passFrom > gKeep.maxPassMs) gKeep.maxPassMs = now - passFrom;
         gKeep.inPass = false;
         passFrom = now;
+        board::crashService();
         board::input.poll(*ui);   // = collect() + drain(): every pass, also while a frame is going out over several (the events play at once)
 #if DBOY_DEBUG_HOOK
         board::debugHookService(*ui, *project, [](bool on) { instrument.setAutoDegrade(on); }, *canvas);   // events from the script on the computer (tools/board_script.py)

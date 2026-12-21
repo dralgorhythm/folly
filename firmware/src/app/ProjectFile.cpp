@@ -565,6 +565,46 @@ void getPhrases(Cur& c, Project& pj) {
         r.skip();
     }
 }
+// ROW: the song row. `loop`, then the slots (count, record size, records) and the changes (count, record size, records). A change's kind
+// and grid are core::LandKind and core::LandGrid by value (append-only); a kind this build lacks is kept (app/Row.h).
+constexpr int kRowSlotBytes = 3, kRowEventBytes = 8;
+void putRow(Out& o, const Project& pj) {
+    o.u8(pj.rowLoop);
+    o.u8(pj.rowLen);
+    o.u8(kRowSlotBytes);
+    for (int i = 0; i < pj.rowLen; ++i) { o.u8(pj.row[i].ground); o.u8(pj.row[i].times); o.u8(pj.row[i].flags); }
+    o.u16(pj.nRowEvents);
+    o.u8(kRowEventBytes);
+    for (int i = 0; i < pj.nRowEvents; ++i) {
+        const RowEvent& e = pj.rowEvents[i];
+        o.u8(e.slot); o.u16(e.step); o.u8((int)e.what.kind); o.u8((int)e.what.grid); o.u8(e.what.a); o.u16(e.what.v);
+    }
+}
+void getRow(Cur& c, Project& pj) {
+    pj.rowLoop = (uint8_t)c.u8(0);
+    const int slots = c.u8(0), slotBytes = c.u8(0);
+    pj.rowLen = 0;
+    for (int i = 0; i < slots && c.in->ok; ++i) {
+        Cur q = c.sub((uint32_t)slotBytes);
+        if (i < cap::kRowSlots) {
+            RowSlot& r = pj.row[pj.rowLen++];
+            r.ground = (uint8_t)q.u8(0); r.times = (uint8_t)q.u8(1); r.flags = (uint8_t)q.u8(0); r.pad = 0;
+        }
+        q.skip();
+    }
+    const int events = c.u16(0), eventBytes = c.u8(0);
+    pj.nRowEvents = 0;
+    for (int i = 0; i < events && c.in->ok; ++i) {
+        Cur q = c.sub((uint32_t)eventBytes);
+        if (pj.nRowEvents < cap::kRowEvents) {
+            RowEvent& e = pj.rowEvents[pj.nRowEvents++];
+            e.slot = (uint8_t)q.u8(0); e.pad = 0; e.step = (uint16_t)q.u16(0);
+            e.what.kind = (core::LandKind)q.u8(0); e.what.grid = (core::LandGrid)q.u8(0); e.what.a = (uint8_t)q.u8(0); e.what.pad = 0;
+            e.what.v = (uint16_t)q.u16(0);
+        }
+        q.skip();
+    }
+}
 void putSlices(Out& o, const Project& pj) {
     int n = 0;
     for (const SliceMap& m : pj.slices) n += m.sample >= 0;
@@ -647,7 +687,7 @@ void getLoops(Cur& c, Project& pj) {
 }
 
 // ---- SMPL: the lasting name (SampleLib::keyOf) of every sample number the project uses, so another card's numbering finds them.
-// Slices, loop points, and a sampler sound's sample with its sample locks (value 0 and lock key 0 while the sampler's pages are today's, X04).
+// Slices, loop points, and the sample of a sound that plays one with its sample locks (playsSample: value 0 and lock key 0).
 void markSamples(const Project& pj, int count) {
     samplesUsed(pj, gUsed, count);
     for (const SliceMap& m : pj.slices) if (m.sample >= 0 && m.sample < count) gUsed[m.sample] = true;
@@ -678,11 +718,11 @@ void putSamples(Out& o, const Project& pj, const SampleLib* lib) {
     markSamples(pj, sampleCount(lib));
     putMarked(o, lib, sampleCount(lib));
 }
-void putKitSamples(Out& o, const Sound* sounds, const SampleLib* lib) {   // a kit's: its sampler sounds' own samples
+void putKitSamples(Out& o, const Sound* sounds, const SampleLib* lib) {   // a kit's: the samples its sounds play
     const int count = sampleCount(lib);
     for (int i = 0; i < count; ++i) gUsed[i] = false;
     for (int l = 0; l < cap::kLanes; ++l)
-        if (sounds[l].engine == core::unit::Sampler && sounds[l].params[0] >= 0 && sounds[l].params[0] < count) gUsed[sounds[l].params[0]] = true;
+        if (core::playsSample(sounds[l].engine) && sounds[l].params[0] >= 0 && sounds[l].params[0] < count) gUsed[sounds[l].params[0]] = true;
     putMarked(o, lib, count);
 }
 void getSamples(Cur& c, const SampleLib* lib, int* missing) {
@@ -708,9 +748,9 @@ void remap(Project& pj) {   // a number SMPL did not name, or one this card lack
         if (m.sample >= 0 && (m.sample = to(m.sample)) < 0) m.count = 0;
     for (LoopFit& f : pj.loops)
         if (f.sample >= 0) f.sample = to(f.sample);
-    for (int l = 0; l < kLanes; ++l) {   // a sampler sound whose sample this card lacks plays sample 0; a lock to one plays the sound's own
+    for (int l = 0; l < kLanes; ++l) {   // a sound whose sample this card lacks plays sample 0; a lock to one plays the sound's own
         Sound& so = pj.sounds[l];
-        if (so.engine != core::unit::Sampler) continue;
+        if (!core::playsSample(so.engine)) continue;
         if (so.params[0] >= 0) { const int16_t t = to(so.params[0]); so.params[0] = t < 0 ? 0 : t; }
         for (Ground& g : pj.grounds)
             for (int i = 0; i < g.nLocks; ++i) {
@@ -767,6 +807,7 @@ void putBody(Out& o, const Project& pj, ParamsOf paramsOf, const SampleLib* lib,
     bool phrases = false;
     for (const Phrase& ph : pj.phrases) phrases = phrases || ph.id;
     if (phrases) section(o, kTagPhrases, sections, [&](Out& s) { putPhrases(s, pj); });
+    if (pj.rowLen) section(o, kTagRow, sections, [&](Out& s) { putRow(s, pj); });   // (a project with no row writes none: its file is as before)
 }
 
 }  // namespace
@@ -866,6 +907,7 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
             else if (t == kTagLoops) getLoops(s, scratch);
             else if (t == kTagSamples) { getSamples(s, lib, missing); samples = true; }
             else if (t == kTagPhrases) getPhrases(s, scratch);
+            else if (t == kTagRow) getRow(s, scratch);
         }
         s.skip();   // the rest of a known section, or all of one this build does not know
     }

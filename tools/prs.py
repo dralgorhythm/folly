@@ -23,10 +23,12 @@ PAGES = ["OSC1", "OSC2", "SUB", "FLT1", "FLT2", "GRIT", "AMP", "MOD", "GLOB"]
 BODY = 148
 BODY2 = 256   # version 2: any engine (PresetFile.h)
 ROLES = ["NONE", "KICK", "SNARE", "HAT", "RIDE", "PERC", "TOM", "BASS", "CHORD", "LEAD", "PAD", "ARP"]   # = app/Roles.h kRoles
-ENGINES = {1: "CATHODE", 12: "DRUM", 15: "METAL", 17: "FM", 18: "MODAL", 24: "STRING", 25: "PRISM"}   # = core/Id.h (the engines with presets)
+ENGINES = {1: "CATHODE", 12: "DRUM", 15: "METAL", 17: "FM", 18: "MODAL", 24: "STRING", 25: "PRISM", 28: "GRAIN"}   # = core/Id.h (the engines with presets)
 ID_MIN, ID_MAX = 10, 32000
 NAME_MAX = 20
 BANKS = 200
+SAMPLE_ENGINES = (28,)   # = core/Id.h playsSample, of ENGINES: value 0 is a sample, a card one by its lasting name after the values
+SAMPLE_MAX = 63          # = PresetFile.h kPresetSampleMax
 VOICES_MAX = 5
 FIRST_USER_ID = 1000
 
@@ -243,12 +245,15 @@ def decode_v2(b):
         raise PresetError(f"role {p['role']} is no sound's")
     if not (1 <= p["voices"] <= VOICES_MAX) or nv > 72 or nc > 16 or p["mask"] & ~31:
         raise PresetError("a field is out of range")
+    if p["engine"] in SAMPLE_ENGINES:
+        at = 108 + 2 * nv
+        p["sample"] = bytes(b[at:min(at + SAMPLE_MAX, BODY2 - 4)]).split(b"\0")[0].decode("ascii", "replace")
     return p
 
 
 def encode_v2(p):
     """A version 2 file from dict(id, name, engine, role, voices, v, colour, sends, mask) (app::encodePresetFile's layout; no effect settings,
-    so mask is 0 or PM_LEVEL 16: loading takes the preset's COLOUR LEVEL)."""
+    so mask is 0 or PM_LEVEL 16: loading takes the preset's COLOUR LEVEL). "sample": the card sample a GRAIN preset plays, by its path under /Sample."""
     b = bytearray(BODY2)
     b[0:4] = b"DBPR"
     b[4] = 2
@@ -260,6 +265,12 @@ def encode_v2(p):
     b[43] = p.get("mask", 0)
     struct.pack_into(f"<{len(p['colour'])}h", b, 76, *p["colour"])
     struct.pack_into(f"<{len(p['v'])}h", b, 108, *p["v"])
+    if p.get("sample"):
+        sb = p["sample"].encode("ascii")
+        if p["engine"] not in SAMPLE_ENGINES or len(sb) > SAMPLE_MAX or 108 + 2 * len(p["v"]) + len(sb) > BODY2 - 5:
+            raise PresetError("a sample's name goes with an engine that plays one, at most %d characters" % SAMPLE_MAX)
+        at = 108 + 2 * len(p["v"])
+        b[at:at + len(sb)] = sb
     struct.pack_into("<I", b, BODY2 - 4, zlib.crc32(bytes(b[:BODY2 - 4])) & 0xFFFFFFFF)
     return bytes(b)
 
