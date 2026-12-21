@@ -145,9 +145,9 @@ constexpr StarterLane kStarterLanes[] = {
     {core::unit::String, "BASS", Role::Bass, 1, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 40, 16, 2, 0, 0, 0, 100, 0, "x.........x.....", 61, 2, 173, 2},
     {core::unit::Drum, "KICK", Role::Kick, 1, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "X...x...X...x...", 63, 0, 175, 2},
     {core::unit::Drum, "CLAP", Role::Snare, 1, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "....x.......x..x", 63, 0, 177, 2},
-    {core::unit::Metal, "CLOSED HAT", Role::Hat, 1, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "x.x.x2x.x.x.x3x.", 63, 0, 179, 2},   // Tombola (not built: its steps)
-    {core::unit::Metal, "COWBELL", Role::Perc, 1, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "..x.....x..x....", 63, 0, 181, 2},   // Tombola (not built: its steps)
-    {core::unit::Modal, "CONGA", Role::Perc, 1, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "x..x..x...x..x..", 63, 0, 183, 2},   // Tombola (not built: its steps)
+    {core::unit::Metal, "CLOSED HAT", Role::Hat, 1, 0, SRC_WORLD, 0, 0, COMB_BOTH, 32, 60, 16, 0, 0, 0, 0, 100, 0, "x.x.x2x.x.x.x3x.", 63, 0, 179, 2},   // Tombola
+    {core::unit::Metal, "COWBELL", Role::Perc, 1, 0, SRC_WORLD, 0, 1, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "", 63, 0, 181, 2},   // Tombola
+    {core::unit::Modal, "CONGA", Role::Perc, 1, 0, SRC_WORLD, 0, 2, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "", 63, 0, 183, 2},   // Tombola
     {core::unit::Modal, "BELL", Role::Lead, 2, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 84, 16, 1, 0, 0, 0, 100, 0, "x.x.x...x.x.x...x.x.x.x.x...x...", 63, 13, 185, 4},
     {core::unit::Prism, "GLASS", Role::Lead, 2, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 84, 6, 1, 0, 0, 0, 100, 0, "x.xx...x.x..xx..", 76, 6, 189, 6},
     {core::unit::Fm, "BASS", Role::Bass, 1, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 40, 10, 2, 0, 0, 0, 100, 0, "x..x..x...x.x...", 82, 4, 195, 2},
@@ -192,7 +192,7 @@ constexpr StarterDef kStarters[] = {
     {4, 116, 8, EN_GROUND, 2, 24, 9, {{core::unit::Sandpile, {64, 127, 100, 60}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::unit::Fireflies, {64, 44, 42, 127}, 0, 0, 0, kHearNone, kDefaultSeed}}, 11, 2, {{0, 0}, {6, 0}, {5, 0}, {6, 0}}, 4, 1, 0, 0, 15},   // S04 Hourglass, Dust + Glitch; B MINOR i VII VI VII
     {5, 110, 0, EN_GROUND, 3, 33, 8, {{core::unit::Loom, {56, 24, 35, 64}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 5, 1, {{0, 0}, {3, kSlotBorrow}, {4, 0}}, 3, 1, 0, 0, 0},   // S05 Warp and Weft, Dust + Haunt; F MAJOR I iv* V
     {6, 84, 24, EN_BREAK, 2, 41, 8, {{core::unit::Constellation, {0, 48, 64, 70}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 0, 2, {{0, 0}, {5, 0}, {3, 0}, {4, kSlotBorrow}}, 4, 1, 1, 1, 0},   // S06 Night Map, Haunt + Dust; C MINOR i VI iv V*
-    {7, 120, 8, EN_GROUND, 2, 49, 8, {{core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}   /* Tombola: not built */, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 9, 1, {{0, 0}, {5, 0}, {1, 0}, {4, 0}}, 4, 1, 0, 0, 15},   // S07 Raffle, Dust + Glitch; A MAJOR I vi ii V
+    {7, 120, 8, EN_GROUND, 2, 49, 8, {{core::unit::Tombola, {88, 72, 40, 48}, 12, 0, 2, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 9, 1, {{0, 0}, {5, 0}, {1, 0}, {4, 0}}, 4, 1, 0, 0, 15},   // S07 Raffle, Dust + Glitch; A MAJOR I vi ii V
     {8, 132, 0, EN_LIFT, 2, 57, 6, {{core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}   /* Traffic: not built */, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 3, 2, {{5, 0}, {3, 0}, {0, 0}, {4, 0}}, 4, 1, 0, 0, 0},   // S08 Rush Hour, Glitch + Haunt; D# MINOR VI iv i v
     {9, 120, 0, EN_GROUND, 1, 63, 3, {{core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 0, 1, {{0, 0}}, 1, 1, 0, 0, 0},   // S09 Bare Bones, none; C MAJOR I
     {10, 90, 8, EN_BREAK, 2, 66, 8, {{core::unit::Fireflies, {64, 44, 0, 127}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::unit::Sandpile, {36, 48, 127, 0}, 0, 0, 0, kHearNone, kDefaultSeed}}, 6, 2, {{0, 0}, {6, 0}}, 2, 2, 1, 0, 0},   // S10 Slow Burn, Dust + Haunt; F# MINOR i VII

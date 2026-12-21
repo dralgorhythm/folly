@@ -173,6 +173,10 @@ int main() {
     gfx::Backdrop loom;
     std::vector<uint8_t> lFile;
     testPackage("loom", loom, lFile);
+    gfx::Backdrop tombola;
+    std::vector<uint8_t> tFile;
+    testPackage("tombola", tombola, tFile);   // W07: the browser embeds every file here, as the board loads bd00022.nbd
+    ok(tombola.hash != fireflies.hash && tombola.hash != sandpile.hash && tombola.hash != loom.hash, "Tombola's picture is its own");
     testMovingMark(fireflies, sandpile);
     testRefusals(fFile);
     const size_t each = gfx::kBackdropHeader + (size_t)(gfx::kWidth / 3) * (gfx::kHeight / 3) / 2;

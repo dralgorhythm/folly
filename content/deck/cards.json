@@ -84,7 +84,7 @@
     {"id": 7, "key": "S07", "suit": "starter", "name": "Raffle",
      "line": "Round and round it goes.",
      "plain": "Tombola on A tumbles perc; steps hold the kick. 120 BPM.",
-     "brief": {"bpm": 120, "swing": "light", "world_a": "Tombola", "world_b": null, "energy": "mid", "poles": "Dust + Glitch", "kit": "perc and cowbell on Tombola, kick and bass on steps", "key": "A", "scale": "MAJOR", "progression": {"chords": ["I", "vi", "ii", "V"], "rate": 1, "wander": 15}, "bars": 2,
+     "brief": {"bpm": 120, "swing": "light", "world_a": "Tombola", "a": {"preset": "Cartwheel", "cycle": 2, "mischief": 12}, "world_b": null, "energy": "mid", "poles": "Dust + Glitch", "kit": "perc and cowbell on Tombola, kick and bass on steps", "key": "A", "scale": "MAJOR", "progression": {"chords": ["I", "vi", "ii", "V"], "rate": 1, "wander": 15}, "bars": 2,
                "lanes": [
                  {"role": "kick", "sound": "Drum/KICK", "hits": "X...x...X...x...", "colour": {"LEVEL": -105, "DRIVE": 200}},
                  {"role": "snare", "sound": "Drum/CLAP", "hits": "....x.......x..x", "colour": {"LEVEL": -135, "BITS": 200}},

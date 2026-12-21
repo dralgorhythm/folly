@@ -9,7 +9,7 @@ namespace wmath {
 inline int64_t shrFloor(int64_t x, int s) { return x >= 0 ? x >> s : -((-x + ((int64_t)1 << s) - 1) >> s); }
 
 // sin(2*pi*i/256) in Q15, i = 0..256 (the extra entry closes the interpolation).
-constexpr int16_t kSine[257] = {
+inline constexpr int16_t kSine[257] = {   // inline: one copy in the image, not one per file that reads it
          0,    804,   1608,   2410,   3212,   4011,   4808,   5602,   6393,   7179,   7962,   8739,   9512,  10278,  11039,  11793,
      12539,  13279,  14010,  14732,  15446,  16151,  16846,  17530,  18204,  18868,  19519,  20159,  20787,  21403,  22005,  22594,
      23170,  23731,  24279,  24811,  25329,  25832,  26319,  26790,  27245,  27683,  28105,  28510,  28898,  29268,  29621,  29956,
