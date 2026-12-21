@@ -382,10 +382,20 @@ target_include_directories(wave_banks_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/.
 target_compile_options(wave_banks_test PRIVATE -Wall -Wextra)
 add_test(NAME wave_banks COMMAND wave_banks_test)
 set(_wt_dir ${CMAKE_CURRENT_SOURCE_DIR}/../content/data/wavetables)
-add_test(NAME wave_banks_bake COMMAND bake_banks ${_wt_dir} ${CMAKE_CURRENT_BINARY_DIR}/banks_small.npk 0 1 37 77 135 196)   # a bank from each category
+add_test(NAME wave_banks_bake COMMAND bake_banks ${_wt_dir} ${CMAKE_CURRENT_BINARY_DIR}/banks_small.npk 0 1 16 37 77 100 135 196)   # a bank from each category, and bank_preset's two
 set_tests_properties(wave_banks_bake PROPERTIES FIXTURES_SETUP banks_small)
 add_test(NAME wave_banks_baked COMMAND wave_banks_test ${CMAKE_CURRENT_BINARY_DIR}/banks_small.npk ${_wt_dir})
 set_tests_properties(wave_banks_baked PROPERTIES FIXTURES_REQUIRED banks_small)
+# A preset on two card banks as the board plays it; web/test/banks.cjs holds the WASM build to the same golden. FX_HALF_RATE: the board's build, and drumboy_hr
+get_target_property(_bank_srcs render_song SOURCES)
+list(REMOVE_ITEM _bank_srcs app/render_song.cpp)
+add_executable(bank_preset app/bank_preset.cpp ${_bank_srcs} ../firmware/src/audio/WaveBanks.cpp)
+target_include_directories(bank_preset PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
+target_compile_definitions(bank_preset PRIVATE DBOY_COST_LEAN=1 FX_HALF_RATE=1)
+target_link_libraries(bank_preset PRIVATE fw_dsp)
+target_compile_options(bank_preset PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME bank_preset COMMAND bank_preset ${CMAKE_CURRENT_BINARY_DIR}/banks_small.npk ${CMAKE_CURRENT_SOURCE_DIR}/app/golden/bank_preset.i16)
+set_tests_properties(bank_preset PROPERTIES FIXTURES_REQUIRED banks_small)
 
 add_executable(audio_test app/test_audio.cpp ../firmware/src/audio/Recorder.cpp ../firmware/src/audio/SongExport.cpp
     ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Starters.cpp ../firmware/src/app/FactoryKits.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp
