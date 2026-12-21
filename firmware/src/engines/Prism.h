@@ -35,6 +35,8 @@ enum Param : uint8_t {
     GAIN,                                                                    // output make-up, tenths of a dB (0..+12 dB): past COLOUR LEVEL's +6
     O2_FINE,                                                                 // OSC 2's pitch in cents (-50..+50), on top of O2 TUNE's tenths of a semitone
     O2_BANK,                                                                 // OSC 2 beside a model other than VA reads this card bank (-1: VA's wave); O2 SHAPE its frame
+    OSC_LEVEL,                                                               // the oscillators' level before the sub and noise, tenths of a dB (-600: off, CATHODE's noise-only)
+    RING,                                                                    // OSC 2 rings the first oscillator: CATHODE's RING (0..1000, the product's share)
     kParams
 };
 

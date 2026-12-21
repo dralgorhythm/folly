@@ -15,9 +15,9 @@ static const Filter kModelCost[kModelCount] = {Filter::LowPass, Filter::BandPass
 
 const char* const kActionNames[] = {"release oldest voice", "unison width off", "unison off", "filter drive off", "cross-mod off",
 #if DBOY_COST_LEAN
-                                    "fold off", "converter off", "heavy filter to light", "filter 2 off", "amp to clean", "amp off",
+                                    "fold off", "converter off", "heavy filter to light", "filter 2 off", "amp to lite", "amp off",
 #else
-                                    "fold off", "companding off", "heavy filter to light", "filter 2 off", "amp to clean", "amp off",
+                                    "fold off", "companding off", "heavy filter to light", "filter 2 off", "amp to lite", "amp off",
 #endif
                                     "delay off", "reverb off", "chorus off", "compressor off", "less detail"};
 
