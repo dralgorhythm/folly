@@ -620,7 +620,7 @@ int main(int argc, char** argv) {
     int count[4][3] = {}, presets = 0;
     uint32_t gapCount[kGapCount] = {};
     printf("id\tname\tcathode\tnote\tmodel\trule\trule_1win\tlevel\tenv\tspec_mean\tspec_p95\ttrim_db\ttwin\ttwin_env\ttwin_spec%s\tgaps\tprism_values\n", search ? "\tsearched\tbest_model" : "");
-    struct Item { int id; std::string name; int16_t cv[cap::kSoundParams]; int b[2]; std::string src, file; app::PresetRecord rec; };
+    struct Item { int id; std::string name; int16_t cv[cap::kSoundParams]; int b[2]; std::string src, file; app::PresetRecord rec; std::vector<std::pair<int, int>> locks; };
     std::vector<Item> items;
     auto addFactory = [&]() {   // every CATHODE lane the firmware builds itself
         struct Src { const char* name; void (*make)(app::Project&); };
@@ -633,8 +633,15 @@ int main(int argc, char** argv) {
             for (int l = 0; l < app::kLanes; ++l) {
                 const app::Sound& so = pj.sounds[l];
                 if (so.engine != core::unit::Cathode) continue;
-                Item it{pi * 100 + l, std::string(srcs[pi].name) + " L" + std::to_string(l + 1), {}, {-1, -1}, "factory", "", {}};
+                Item it{pi * 100 + l, std::string(srcs[pi].name) + " L" + std::to_string(l + 1), {}, {-1, -1}, "factory", "", {}, {}};
                 memcpy(it.cv, so.params, sizeof it.cv);
+                for (const app::Ground& g : pj.grounds)   // the lane's CATHODE value locks, each (key, value) once: tools/factory_prism.py maps them
+                    for (int k = 0; k < g.nLocks; ++k) {
+                        const app::StepLock& lk = g.locks[k];
+                        if (lk.pos / cap::kMaxSteps != l || lk.key >= engines::cathode::kParams) continue;
+                        const std::pair<int, int> kv{lk.key, lk.value};
+                        if (std::find(it.locks.begin(), it.locks.end(), kv) == it.locks.end()) it.locks.push_back(kv);
+                    }
                 for (int o = 0; o < 2; ++o) {   // OSC1/OSC2 WAVE past the basic shapes is a bank
                     const int w = so.params[o * app::kParamsPerPage];
                     if (w >= app::kBasicWaves) it.b[o] = app::waveBankOf(w);
@@ -644,6 +651,7 @@ int main(int argc, char** argv) {
         }
     };
     FILE* rep = nullptr;
+    FILE* lockRep = nullptr;   // --migrate: factory_locks.tsv, each factory lane's CATHODE locks as PRISM locks
     if (migrateDir) {   // the card folders, read as the firmware reads them; then the built-in presets and the factory lanes
         for (const std::string& dir : srcDirs) {
             const std::string base = dir.substr(dir.find_last_of('/') + 1);
@@ -684,6 +692,9 @@ int main(int argc, char** argv) {
         addFactory();
         rep = fopen((std::string(migrateDir) + "/report.tsv").c_str(), "w");
         if (!rep) { fprintf(stderr, "can't write %s/report.tsv\n", migrateDir); return 1; }
+        lockRep = fopen((std::string(migrateDir) + "/factory_locks.tsv").c_str(), "w");
+        if (!lockRep) { fprintf(stderr, "can't write %s/factory_locks.tsv\n", migrateDir); return 1; }
+        fprintf(lockRep, "id\tcathode_key\tcathode_value\tprism_key\tprism_value\n");
         fprintf(rep, "source\tid\tname\tcathode\tpass\tgrade_40\tgrade_64\tstrict_40\tstrict_64\twide_40\twide_64\ttrim_db\tlevel\treason\tgaps\tprism_values\n");
     } else if (factory) addFactory();
     else {
@@ -727,6 +738,20 @@ int main(int argc, char** argv) {
         gWho = it.src + " " + std::to_string(id);
         Trial rule{};
         uint32_t gaps = translate(P, rule.v);
+        if (lockRep)   // a lock is the same sound with one value moved: what the rules make of that, where it differs from the lane's own translation
+            for (const std::pair<int, int>& kv : it.locks) {
+                app::Sound sl{};
+                memcpy(sl.params, cv, sizeof(int16_t) * engines::cathode::kParams);
+                sl.params[kv.first] = (int16_t)kv.second;
+                audio::Patch apl;
+                audio::makePatch(sl, nullptr, 0, 0, apl);
+                lean::Params Pl;
+                lean::makeParams(apl, *gTables, Pl);
+                int16_t vl[pr::kParams];
+                translate(Pl, vl);
+                for (int k = 0; k < pr::kParams; ++k)
+                    if (vl[k] != rule.v[k]) fprintf(lockRep, "%d\t%d\t%d\t%d\t%d\n", id, kv.first, kv.second, k, vl[k]);
+            }
         if (const char* set = getenv("PT_SET"))   // debugging a rule: PT_SET="4=300,14=0" overrides PRISM values after translate()
             for (const char* c = set; *c;) {
                 char* e;
