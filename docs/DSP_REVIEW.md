@@ -1,5 +1,7 @@
 # DSP review: improvements for the M7 (2026-10-26)
 
+> The tools this file names under `bench/` (all but `engine_cost.cpp`), `fx_bench/` and `content/tools/` were deleted after CATHODE left the firmware (#368); they are in git history at `f91b0c7`.
+
 ## Status: implemented (2026-10-26)
 
 Everything below is implemented except where the table says otherwise. All DSP changes are patches in `tools/fork_patches.py`

@@ -6,7 +6,7 @@
                                                 rated. A note in the rating that names a panel category files the preset there. Nothing is touched unless every
                                                 patch is valid. Only .PRS files in the set\'s id window (synthwave 141-299, techno 300-349, synthpop 350-399, trance 400-449, ebm 450-499, royksopp 600-649, delerium 650-699, voice 700-749) are replaced; others in DIR stay.
   genre_presets.py build --pending -d DIR           the patches that wait for a rating (new, or changed since they were rated and rated 3+ before): a scratch folder
-                                                for a listening page (content/tools/run_batch.sh DIR out.html)
+                                                to listen to
   genre_presets.py build --all -d DIR               every patch, whatever its rating
   genre_presets.py check [BATCH.py ...]             validate the batches (and their ids and names against the library), count accepted / pending / left out
   genre_presets.py banks                            the wavetable banks that have a converted file (the only ones a patch may use), with their names

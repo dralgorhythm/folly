@@ -1,5 +1,7 @@
 # FX mapping: the original upstream chain -> the Drumboy effects section
 
+> The tools this file names under `bench/` (all but `engine_cost.cpp`), `fx_bench/` and `content/tools/` were deleted after CATHODE left the firmware (#368); they are in git history at `f91b0c7`.
+
 Data: `content/data/fxmap.json` (131 records, Drumboy stored units: 0..127, or a list index). Generator: `content/tools/map_fx.py`.
 Checks: `content/tools/test_fxmap.py`. Level/RT60 render calibration: `content/tools/fxcal/` (`fx_cal.cpp`, `analyse_cal.py`, `cal_result.json`).
 

@@ -6,7 +6,7 @@
 #include "cost/LeanCostTable.h"
 
 // What the effects cost, in the cost model's own unit (one plain voice = 1.0). For the CATHODE engine, measured on the host as ratios against a voice in the same build
-// (fx_bench/results/bench_float*.txt, docs/FX_ANALYSIS.md section 3); for the lean voice, on the board (LeanCostTable.h). The governor reads real cycles, so a wrong
+// (docs/FX_ANALYSIS.md section 3); for the lean voice, on the board (LeanCostTable.h). The governor reads real cycles, so a wrong
 // figure only mis-orders the degrade ladder. The amp is a mono insert with no oversampling (its models other than Crunch are scaled from the Crunch measurement).
 namespace cost {
 
