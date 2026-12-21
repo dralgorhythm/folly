@@ -201,7 +201,7 @@ async function startPage() {
   await click('#bar nav a[href="online.html"]');
   await landed("online.html");
   await click('#bar .logo');
-  await until(`document.querySelector(".title-screen") !== null`);
+  await landed("index.html");   // not just the title in the DOM: a click before the load finishes loses its scroll to the page's own load (twice on main)
   await click(".press");
   await until(`document.querySelector("#stages").getBoundingClientRect().top < innerHeight / 2`, 10000, "PRESS START to go to the stages");
   await viewport(1366, 768); await goto("index.html"); await wide("start, laptop");
