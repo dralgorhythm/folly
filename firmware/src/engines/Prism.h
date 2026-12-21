@@ -48,7 +48,7 @@ enum Param : uint8_t {
 enum Model : uint8_t { kVa, kPwm, kSupersaw, kWavetable, kFold, kChip, kAdditive, kFormant, kModelCount };
 enum FilterType : uint8_t { kLp, kBp, kHp, kLadder, kAcid, kClassic, kFilterTypes };   // append only: presets store the index
 enum LfoDest : uint8_t { kToPitch, kToTimbre, kToCutoff, kToMorph, kToLevel, kLfoDests };   // append only
-enum LfoShape : uint8_t { kSine, kTri, kSaw, kHold, kLfoShapes };
+enum LfoShape : uint8_t { kSine, kTri, kSaw, kHold, kSquare, kLfoShapes };
 
 constexpr int kSaws = 7;               // SUPERSAW's most saws
 constexpr int kEnsemble = 3;           // PWM's pulses at full MORPH

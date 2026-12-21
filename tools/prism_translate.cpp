@@ -460,7 +460,7 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     // the LFO: lean dest 0 cutoff (1 octave at full), 1 pitch (about 1 semitone at full), 2 level, 3 PD/position
     v[pr::LFO_RATE] = (int16_t)clampTo(pr::LFO_RATE, P.lfoRate * 100.0f);
     v[pr::LFO_FREE] = 1;   // the lean LFO runs on the lane's clock
-    v[pr::LFO_SHAPE] = (int16_t)(P.lfoShape == 0 ? pr::kSine : (P.lfoShape == 1 ? pr::kTri : (P.lfoShape == 2 ? pr::kSaw : pr::kTri)));
+    v[pr::LFO_SHAPE] = (int16_t)(P.lfoShape == 0 ? pr::kSine : (P.lfoShape == 1 ? pr::kTri : (P.lfoShape == 2 ? pr::kSaw : pr::kSquare)));
     if (P.lfoShape == 3 && P.lfoDepth > 0.0f) gaps |= kGapLfoSquare;
     float depth = 0;
     switch (P.lfoDest) {
