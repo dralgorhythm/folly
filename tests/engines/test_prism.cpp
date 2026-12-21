@@ -377,6 +377,15 @@ static void testOsc2() {
     enginehost::Lane S(prism::kDesc, s.data());
     CHECK_IN(std::fabs(cents(strongestHz(enginehost::play(S, {{0, 127, 60}}, ms(500)), ms(500), f0 * 0.15, f0 * 0.35), f0 * 0.25)), 0, 15,
              "SUB OCT 1: two octaves under");
+    // O2 SHAPE -1000: a pure sine an octave up beside ADDITIVE's lone fundamental: nothing at the third harmonic
+    std::vector<int16_t> o = plain(prism::kAdditive);
+    o[prism::SHAPE] = 0; o[prism::O2_LEVEL] = 500; o[prism::O2_SHAPE] = -1000; o[prism::O2_TUNE] = 120;
+    enginehost::Lane O(prism::kDesc, o.data());
+    const std::vector<float> xo = enginehost::play(O, {{0, 127, 60}}, ms(500));
+    const Spectrum spo = spectrum(xo, ms(500));
+    auto atO = [&](double hz) { return spo.mag[(size_t)std::lround(hz / spo.hzPerBin)]; };
+    CHECK_IN(20.0 * std::log10(atO(2 * f0) / atO(f0)), -12.0, 0.0, "O2 sine an octave up: its level, dB");
+    CHECK_IN(20.0 * std::log10(atO(3 * f0) / atO(f0)), -200.0, -50.0, "O2 sine: no third harmonic, dB");
     // LOW CUT 1000 Hz: the fundamental of a low saw drops by far more than its tenth harmonic
     std::vector<int16_t> c = plain(prism::kVa);
     c[prism::TUNE] = 360; c[prism::SHAPE] = 333; c[prism::TIMBRE] = 0; c[prism::MORPH] = 0;
