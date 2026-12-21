@@ -155,7 +155,7 @@ the next step plays the part's normal sound again.
 
 ## 6d. Sampler instrument and navigation
 
-- **A part is either CATHODE or SAMPLER** (set with the INSTRUMENT knob in the browser). A sampler part is drum-style: each of its lanes plays
+- **A part is either CATHODE or SAMPLER** (set with the TYPE knob in the browser). A sampler part is drum-style: each of its lanes plays
   its own sample, with its own sample page (sample, start, end, play mode one-shot / gated / loop, pitch, fine, reverse, level), filter,
   amp envelope and choke group. A CATHODE part keeps its patch per part.
 - **Sampler pages reuse the right-hand keys**: OSC 1 opens SAMPLE, FILTER 1 / AMP / MOD / GRIT / GLOBAL work as on a synth, OSC 2 opens SLICE, SUB opens LOOP, and the key
@@ -246,7 +246,7 @@ the next step plays the part's normal sound again.
 | 17 | VOICES lives only in the MIXER (a part setting); AMP B4 is now VEL>ATK (a harder hit attacks faster). |
 | 18 | On a sampler part FLT 2 is dark and says "NOT ON A SAMPLER PART". OSC 2 opens SLICE and SUB opens LOOP. |
 | 19 | PLAY: Euclid hits filled, tapped-on steps hollow, tapped-off hits crossed. |
-| 20 | SHIFT stays where it is; on value knobs it means coarse, on setup knobs (T3 PLAYED BY, T4 INSTRUMENT) "really do it", and those knobs are marked SHIFT. |
+| 20 | SHIFT stays where it is; on value knobs it means coarse, on setup knobs (T3 PLAYED BY, T4 TYPE) "really do it", and those knobs are marked SHIFT. |
 
 **Wording:** PATTERN means only the P1-P4 container (all 10 lanes and their steps). The rhythm a lane's LENGTH, HITS and ROTATE produce is
 the **Euclid rhythm**. The view that edits one lane's steps is STEP (there is no "pattern mode").
