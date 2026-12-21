@@ -11,6 +11,7 @@
 #include "app/Theory.h"
 #include "core/Capacity.h"
 #include "core/Id.h"
+#include "core/Landing.h"
 #include "core/ParamId.h"
 #include "cost/LeanCostTable.h"
 
@@ -32,7 +33,7 @@ constexpr Range kRoot{12, 108};                      // a lane's root, a MIDI no
 constexpr Range kNote{-24, 24};                      // a step's note against the root (a sampler lane: semitones); a slice's pitch too
 constexpr Range kVel{1, 127}, kGate{1, 127}, kProb{0, 100}, kInv{0, 3}, kStrum{0, 120};
 constexpr Range kArpOct{1, 4}, kArpGate{5, 100};
-constexpr Range kSongRep{1, 16}, kMidiCh{0, 16}, kMidiNote{0, 127};
+constexpr Range kSongRep{1, 16}, kRowTimes{1, 16}, kMidiCh{0, 16}, kMidiNote{0, 127};
 constexpr Range kClock{0, 2};                       // INT, MIDI, SYNC
 constexpr Range kMicro{-cap::kTicksPerStep / 2, cap::kTicksPerStep / 2 - 1};   // a step's timing offset, ticks
 constexpr Range kWorldKnob{0, 127}, kQuantize{0, 100}, kDepth{-1000, 1000};
@@ -110,151 +111,8 @@ inline constexpr const char* kPartName[kSounds] = {"A", "B", "C", "D", "E", "F",
 inline constexpr uint32_t kPartHex[kSounds] = {0xd9773f, 0x5cb8b0, 0xd0607e, 0xddb24a, 0x8db45a, 0x9a87c8, 0x5f86bf, 0x6fc2a2, 0xc9564a, 0xdda3b4};
 using SoundId = uint8_t;
 constexpr int kVoiceBudget = DBOY_COST_LEAN ? cost::lean_table::kVoiceBudget : 5;   // in plain voices of the engine the cost model describes
-constexpr int kMaxSteps = cap::kMaxSteps;   // a lane's steps (today's model had 32: legacy::kMaxSteps)
+constexpr int kMaxSteps = cap::kMaxSteps;   // a lane's steps
 constexpr int kGrounds = cap::kGrounds;
-
-// ---- The model before the cutover, kept for the tests that still write it (fromLegacy() turns it into a v10 project). Nothing in the firmware
-// reads it any more: not the instrument, the panel or the files (the type flip, X04), nor the factory content (X06). It goes with X09.
-namespace legacy {
-
-constexpr int kMaxSteps = 32;
-constexpr int kPatterns = 16;
-constexpr int kParts = 7;      // A to G. C is the sampler a new project plays its drums on; the others are synths
-constexpr int kSongs = 8;
-constexpr int kSongRows = 64;
-constexpr int kLocksPerStep = cap::kLocksPerStep;
-
-static_assert(kParts <= 8, "Project::partsIdle has a bit per part");
-
-enum PartType : uint8_t { PT_CATHODE = 0, PT_SAMPLER = 1 };
-
-struct Step {
-    uint8_t ov;      // tapped on top of the Euclid rhythm (toggles the step)
-    int8_t note;     // offset from the lane's root (a sampler lane: pitch in semitones)
-    uint8_t vel;     // 1..127
-    uint8_t gate;    // 1..127, in 32nds of a step
-    uint8_t prob;    // 0..100 %
-    uint8_t chord, inv, spread, strum;   // chord type, inversion 0..3, open voicing, strum ms 0..120
-    uint8_t nLocks;
-    Lock locks[kLocksPerStep];
-
-    int findLock(uint8_t key) const {
-        for (int i = 0; i < nLocks; ++i) if (locks[i].key == key) return i;
-        return -1;
-    }
-    bool hasLock(uint8_t key) const { return findLock(key) >= 0; }
-    int16_t lockValue(uint8_t key, int16_t otherwise) const {
-        const int i = findLock(key);
-        return i < 0 ? otherwise : locks[i].value;
-    }
-    // false when the step already has kLocksPerStep other locks
-    bool setLock(uint8_t key, int16_t value);
-    void removeLock(uint8_t key);
-    void clearLocks() { nLocks = 0; }
-};
-
-struct Lane {
-    uint8_t part;    // 0..kParts-1 (A..G)
-    uint8_t root;    // MIDI note, 12..108
-    uint8_t n, k, r; // Euclid length 1..32, hits 0..n, rotation 0..n-1
-    uint8_t eu;      // the Euclid rhythm is on
-    uint8_t level;   // 0..127
-    uint8_t mute;
-    uint8_t gate;    // the gate new steps get
-    Arp arp;
-    int16_t smp[kLanePages][kParamsPerPage];   // a sampler lane's own pages (SMP, FILTER, AMP, MOD, GRIT, SLICE, LOOP)
-    Step st[kMaxSteps];
-
-    int16_t& smpParam(int page, int i) { return smp[lanePageIndex(page)][i]; }
-    int16_t smpParam(int page, int i) const { return smp[lanePageIndex(page)][i]; }
-    int sample() const { return smp[0][0]; }
-};
-inline SoundId soundOf(const Lane& l) { return l.part; }   // the sound a lane plays
-
-struct Pattern {
-    Lane lanes[kLanes];
-};
-
-struct Part {
-    uint8_t type;      // PartType
-    uint8_t voices;    // CATHODE 1..5, sampler 1..8
-    uint8_t level;     // 0..127
-    uint8_t priority;  // 0 LOW .. 3 KEEP (what the degrade ladder gives up last)
-    int16_t preset;    // the preset list's number (app/Params.h presetName), -1 none. (An int8 before project version 5.)
-    uint8_t pad[2];
-    int16_t pages[kSynthPages][kParamsPerPage];
-};
-
-struct SongRow {
-    uint8_t pat;
-    uint8_t rep;       // 1..16
-};
-
-struct Song {
-    uint8_t nRows;
-    uint8_t loop;      // at the end: 1 loop, 0 stop
-    SongRow rows[kSongRows];
-};
-
-struct Project {
-    char name[16];
-    uint16_t bpm;      // 40..240
-    uint8_t swing;     // 0..50 %
-    uint8_t key;       // 0..11
-    uint8_t scale;     // kScales
-    uint8_t master;    // 0..127
-    uint8_t partsIdle; // a bit per part no lane of any pattern plays and that is not sounding: not in the voice budget or the degrade ladder (refreshIdleParts)
-    uint8_t ampHeld;   // a bit per part holding an amp slot: FxSection's binding, copied in by the Instrument (syncParts); the cost model
-                       // costs only these amps. Not the project's choice: a saved value is stale until the next sync
-    Part parts[kParts];
-    Pattern patterns[kPatterns];
-    Song songs[kSongs];
-    LaneMidi midi[kLanes];   // a version 1/2 file is this struct without it and the effects (ProjectFile)
-    FxSettings fx;           // a version 3 file is this struct without it
-    SliceMap slices[kSliceMaps];   // a version 6 file is this struct without it, and with shorter lanes
-    LoopFit loops[kLoopFits];      // last: a version 7 file is this struct without it, and with shorter lanes
-};
-
-
-// ---- builders (the mockup's mkLane, mkPattern, emptyPattern and the boot state)
-void makeLane(Lane& l, int part, int root, int n, int k, int r, int gate);
-void emptyLane(Lane& l);                         // no rhythm, no SYNC, fresh steps; its sound, level and mute stay
-void makePattern(Pattern& p, int seed);          // seed 0..3: the mockup's P1-P4
-void makeEmptyPattern(Pattern& p);               // P1's lanes, parts and roots, no rhythm
-void makeDefaultProject(Project& pj);            // the mockup's boot state (the factory's builders are v10 ones since X06: FactoryProjects.cpp)
-void makeNewPart(Part& p, int part);             // a synth part as a new project has it
-
-// ---- queries
-inline bool isSampler(const Project& pj, int part) { return pj.parts[part].type == PT_SAMPLER; }
-inline bool isIdlePart(const Project& pj, int part) { return (pj.partsIdle >> part) & 1; }
-void refreshIdleParts(Project& pj, uint32_t busy = 0);   // partsIdle from the lanes (`busy`: a bit per part sounding now, played from MIDI, say). Main loop
-inline bool baseHit(const Lane& l, int i, bool fill) {   // the Euclid rhythm (FILL held: hits doubled)
-    if (!l.eu) return false;
-    const int k = fill ? (l.k * 2 < l.n ? l.k * 2 : l.n) : l.k;
-    return euclidHit(l.n, k, l.r, i % l.n);
-}
-inline bool trig(const Lane& l, int i, bool fill) { return baseHit(l, i, fill) != (l.st[i].ov != 0); }
-// The pitches a step plays, worked out as the sequencer does (Sequencer::step): the chord on its note, each note in the project scale, inside what the voices play. An arpeggio walks these.
-inline int stepPitches(const Project& pj, const Lane& l, const Step& st, int* out) {
-    const bool smp = isSampler(pj, l.part);
-    const int n = chordNotes((smp ? 0 : l.root) + st.note, clampi(st.chord, 0, kChordCount - 1), st.inv, st.spread, out);
-    for (int i = 0; i < n; ++i) out[i] = smp ? clampi(out[i], -48, 48) : clampi(scaleNote(out[i], pj.key, pj.scale), 0, 127);
-    return n;
-}
-const SliceMap* findSlices(const Project& pj, int sample);   // the sample's slices, or nullptr
-SliceMap* sliceMapFor(Project& pj, int sample);              // ... a map for it: its own, a free one, or one of a sample nothing plays (nullptr: all in use)
-const LoopFit* findLoopFit(const Project& pj, int sample, int wantS, int wantE, int algo, int search, int fadeKey);
-LoopFit* loopFitFor(Project& pj);                            // an entry to fill: a free one, or one no lane asks for (nullptr: all in use)
-int patLen(const Pattern& p);                    // a pattern lasts as long as its longest lane
-bool laneHasContent(const Lane& l);              // a rhythm or a tapped step
-int usedPatterns(const Project& pj);
-// Every sample number the project refers to (a lane's sample, a step's sample lock), whatever part the lane plays on: used[i] for
-// i < count.
-void samplesUsed(const Project& pj, bool* used, int count);
-// Rewrites every sample reference through map[old] (old < count; a map entry < 0 leaves the reference as it is).
-void remapSamples(Project& pj, const int16_t* map, int count);
-
-}  // namespace legacy
 
 }  // namespace app
 
@@ -506,6 +364,22 @@ struct Phrase {
 };
 static_assert(sizeof(Phrase) == 528, "a phrase is 16 B of head and 512 B of steps");
 
+// The song row (DECK's ROW face; research/timed-events-decision.md): Grounds in the order a song plays them, and the changes that land
+// along the way. A change is the landing a hand posts (core/Landing.h), placed in a slot, so a slot that moves takes its changes with it.
+struct RowSlot {
+    uint8_t ground;    // 0..cap::kGrounds-1
+    uint8_t times;     // lim::kRowTimes: how many times it plays before the next slot
+    uint8_t flags;     // none yet
+    uint8_t pad;       // count-ok: padding byte, not a count
+};
+struct RowEvent {
+    uint8_t slot;      // the slot it is in
+    uint8_t pad;       // count-ok: padding byte, not a count
+    uint16_t step;     // steps from the slot's first step line, counted through its repeats
+    core::Landing what;   // grid unused (the step says when); a kind app::rowStores (app/Row.h), or a later build's, kept and not played
+};
+static_assert(sizeof(RowSlot) == 4 && sizeof(RowEvent) == 10, "the song row's records: 4 B a slot, 10 B a change");
+
 struct Project {
     char name[16];
     uint16_t bpm;      // lim::kBpm
@@ -528,6 +402,11 @@ struct Project {
     SliceMap slices[kSliceMaps];         // these go with the sample, as today
     LoopFit loops[kLoopFits];
     Phrase phrases[cap::kProjectPhrases];   // the phrases its lanes play (F01), copied in when a lane takes one: the project plays without the card
+    RowSlot row[cap::kRowSlots];            // the song row: slots 0..rowLen-1 play in order (0: no row, PLAY loops the Ground on show)
+    RowEvent rowEvents[cap::kRowEvents];    // its changes, 0..nRowEvents-1, in (slot, step) order; equal ones in the order they were added
+    uint16_t nRowEvents;
+    uint8_t rowLen;
+    uint8_t rowLoop;   // at the end: 1 back to the first slot, 0 stop
     uint8_t kit;       // the factory kit its sounds came from (a Starter's, or one swapped in), 0 none: whose role alternates it scrolls (16.7a)
     uint8_t clock;     // CLOCK, what the sequencer follows: 0 INT, 1 MIDI, 2 SYNC (lim::kClock). In the kit id's alignment: no growth
 };
@@ -542,9 +421,9 @@ inline int swingOf(const Project& pj, const Ground& g) { return swingOf(pj, g.sw
 inline uint16_t& bpmHome(Project& pj, Ground& g) { return g.bpm == kFollowBpm ? pj.bpm : g.bpm; }
 inline uint8_t& swingHome(Project& pj, Ground& g) { return g.swing == kFollowSwing ? pj.swing : g.swing; }
 // Pinned so growth is deliberate (the same on ARM, host and WASM). Lives where today's Project does: main.cpp news two (live and scratch) on
-// the SDRAM heap, 2 x 153,800 B today. Grow either: change the number here and say so in the PR.
+// the SDRAM heap, 2 x 155,208 B today. Grow either: change the number here and say so in the PR.
 static_assert(sizeof(Ground) == 8616, "v10 Ground size moved: 5,120 B steps + 3,072 B locks + heads and worlds");   // F01: +48 B phrase, ROTATE, RATE in the lane heads (+5 B each, less 2 B of alignment)   // P11: +80 B the locked bits, +4 B alignment   // H02: +50 B harmony in the lane heads, +24 B the progression, +2 B alignment; H03: +1 B STACK/SPREAD, +3 B alignment
-static_assert(sizeof(Project) == 153800, "v10 Project size moved");   // role scroll: +8 B the kit id (1 B and the 8-byte alignment), at the end   // F01: +9,216 B (16 phrases x 528 B, 16 Grounds x 48 B)   // P05: +16 B the hand (ten card ids, 20 B, into X10b's alignment); P11: +1,344 B (16 Grounds x 84 B locked bits and alignment)   // H02: +1,216 B (16 Grounds x 76 B harmony); H03: +64 B (16 Grounds x 4 B); X04: +72 B FxSettings by sound (10 rows, was 7), +4 B the runtime idle and ampHeld bits; X10: +8 B DELAY and REVERB MODEL, CHARACTER; N09: +4 B COMP DUCK DEPTH, RELEASE; X10b: +10 B PUNCH (3) and SLOTS (2), +6 B alignment
+static_assert(sizeof(Project) == 155208, "v10 Project size moved");   // song row: +1,408 B (32 slots x 4 B, 128 changes x 10 B, 4 B of counts, into the kit id's alignment)   // role scroll: +8 B the kit id (1 B and the 8-byte alignment), at the end   // F01: +9,216 B (16 phrases x 528 B, 16 Grounds x 48 B)   // P05: +16 B the hand (ten card ids, 20 B, into X10b's alignment); P11: +1,344 B (16 Grounds x 84 B locked bits and alignment)   // H02: +1,216 B (16 Grounds x 76 B harmony); H03: +64 B (16 Grounds x 4 B); X04: +72 B FxSettings by sound (10 rows, was 7), +4 B the runtime idle and ampHeld bits; X10: +8 B DELAY and REVERB MODEL, CHARACTER; N09: +4 B COMP DUCK DEPTH, RELEASE; X10b: +10 B PUNCH (3) and SLOTS (2), +6 B alignment
 
 // What a unit's parameters are, for sanitize and the builders: the registry's table for `unit` (an engine, or core::unit::Colour) and its
 // count, or nullptr for an id this build lacks. Passed in so the model links no engine code (X02 hands it the registries).
@@ -586,10 +465,7 @@ LoopFit* loopFitFor(Project& pj);                            // an entry to fill
 void samplesUsed(const Project& pj, bool* used, int count);  // every sample a sampler sound or a step's sample lock names: used[i] for i < count
 void remapSamples(Project& pj, const int16_t* map, int count);   // every sample reference through map[old] (an entry < 0 leaves it)
 
-// ---- the cutover's bridge (X04): the old model, which some tests still write, as a v10 project. Lane i's part in
-// the first pattern becomes sound i (lanes that shared a part get a copy each); each pattern becomes a Ground (a Euclid lane stays one, its taps
-// as steps: stepPlays); the part level times the lane level goes into COLOUR LEVEL; the effects' rows go by sound, the DELAY and REVERB sends into COLOUR. Goes with X06.
-void fromLegacy(const legacy::Project& old, Project& pj, ParamsOf paramsOf);
+// ---- sends and levels, by sound
 int16_t sendToColour(int send);               // an effects send (0..127) as COLOUR's REVERB or DELAY (0..1000)
 inline int16_t sendFromColour(int v) { return (int16_t)((v * 127 + 500) / 1000); }   // ... and back (exact for every send value; inline: the resolver's interrupt code)
 // A sound's effect sends on FxSection's scale (0..127). DELAY and REVERB live in its COLOUR (design L7: level, pan and the sends have one
@@ -612,7 +488,7 @@ void refreshIdle(Project& pj, uint32_t busy = 0);
 }  // namespace v10
 
 // The cutover's type flip (X04): the project everything runs on is the v10 one. (The namespace goes when the last stream has moved, X09.)
-using namespace v10;   // the flip: v10 is the model (the namespace goes when the last stream drops legacy)
+using namespace v10;   // v10 is the model
 
 // The factory's projects (DEMO first), the boot and NEW projects, the demo play-through's and the board's stress scene, written on the v10 model
 // (FactoryProjects.cpp, X06).

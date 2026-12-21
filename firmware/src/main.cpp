@@ -318,6 +318,7 @@ class BoardServices : public app::Services {
         gKeep.inPass = true;
         return ok;
     }
+    app::Project& draft() override { return *scratchProject; }
     void takePeek(app::Project& pj) override {
         beforeLoad();
         pj = *scratchProject;
@@ -1038,8 +1039,9 @@ int main() {
     else if (gRun) app::makeFactoryProject(0, *project);   // DEMO, on the built-in drums: the same scene on every card
     else {   // L17: the last song, as it was at the last stop; with none, or SHIFT held at power-on, the demo set
         board::input.collect();
-        if (cardOk && !board::crashSparesSong(gCrash)) board::card.setWorkAside();
-        if (cardOk && !board::input.shiftHeld()) work = board::card.loadWork(*project, *scratchProject, *samples, workAt, workMissing);
+        const bool spared = board::crashSparesSong(gCrash);
+        if (cardOk && !spared) board::card.copyWorkAside();
+        if (cardOk && spared && !board::input.shiftHeld()) work = board::card.loadWork(*project, *scratchProject, *samples, workAt, workMissing);
         if (work != board::Card::Work::Loaded) {
             app::makeDemo(*project);
             workAt = {-app::kFactoryProjects, 0, false};

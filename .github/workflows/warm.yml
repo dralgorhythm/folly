@@ -6,6 +6,7 @@ name: warm caches
 on:
   push:
     branches: [main]
+    paths: ["firmware/**", "tests/**", "tools/**.cpp", .github/workflows/warm.yml]   # nothing else is compiled into these caches
 concurrency:
   group: warm-main
   cancel-in-progress: false

@@ -20,10 +20,14 @@ enum class LandKind : uint8_t {
     Chord,         // a tapped chord (H04b, HARMONY held + a lane key): `a` = degree 0..6, | kChordTapBorrow; `v` bit 0 = REC: write it into the slot
     KitSwap,       // the staged kit lands (app/KitSwap.h): every lane's sound and the effects; `v` = the swap's count (Transport::kit.posted)
     PhraseNow,     // lane `a` takes its phrase (LaneHead::phrase) at this step line, not the next bar line (SHIFT + PHRASE or KIND on SOURCE)
+    MuteSet,       // lane `a` is muted (`v` 1) or sounds (`v` 0): the song row's mute (app/Row.h). A state, not a flip, so a row plays the same
+                   // whatever the hand did to that lane before it
 };
+constexpr int kLandKinds = (int)LandKind::MuteSet + 1;   // the kinds this build knows; a stored kind at or past it is a later build's
 constexpr uint8_t kChordTapBorrow = 8;   // Chord's `a`: the chord borrows from the parallel scale
 // Where a change lands: the first step at or after the next one whose place in the Ground is on this grid. A Ground is whole bars,
 // so its place gives the bar and the beat lines however long it is.
+// Append-only (tests/core/check_ids.py): the song row stores it.
 enum class LandGrid : uint8_t { Step, Beat, Bar };
 
 struct Landing {

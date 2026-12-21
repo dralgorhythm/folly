@@ -229,6 +229,32 @@ void demoIsOnTheShelf() {
     ok(projectMark(*r.pj) == projectMark(*demo), "DEMO loads the demo set: " + name(r));
 }
 
+// The demo ends on its last Ground, and the next thing is another song: it starts on its first, whatever Ground was playing, so PLAY plays.
+// UNDO goes back to the song and the Ground it was left on.
+void loadsStartAtTheTop() {
+    for (int row = kNewSlot; row <= 0; ++row) for (int ground = 1; ground < 4; ++ground) {
+        Rig r;
+        dealStarter(*r.pj, cardId("S01"), 0, true);
+        r.sv.saveSlot(0, *r.pj);
+        makeDemo(*r.pj);
+        wait(r, 10);
+        for (int i = 0; i < ground; ++i) shifted(r, Key::Right);
+        ok(r.tp.pat == ground, "on Ground " + std::to_string(ground + 1));
+        press(r, Key::File);
+        for (int i = 0; i < 40 && r.ui->slot() != row; ++i) r.ui->turn(4, r.ui->slot() < row ? 1 : -1);
+        press(r, Key::Ok);
+        if (r.ui->asking()) press(r, Key::Ok);
+        const std::string what = name(r) + " loaded from Ground " + std::to_string(ground + 1);
+        ok(r.tp.pat == 0, what + " starts on its first");
+        press(r, Key::Play);
+        ok(r.tp.playing && !has(toast(r), "NOTHING TO PLAY"), what + " plays: " + toast(r));
+        press(r, Key::Stop);
+        press(r, Key::SongK);
+        if (r.ui->asking()) press(r, Key::SongK);
+        ok(r.tp.pat == ground, what + ", and UNDO goes back to where the other was left");
+    }
+}
+
 // Every key on every page, once, with and without SHIFT, stopped and playing: the song in memory and the one on the card are still there
 void noSinglePressLosesASong() {
     int presses = 0;
@@ -270,6 +296,7 @@ int main() {
     powerOff();
     demoIsOnTheShelf();
     playingIsNotEditing();
+    loadsStartAtTheTop();
     noSinglePressLosesASong();
     ok(gLateAllocs == 0, "a press took memory after start-up: " + std::to_string(gLateAllocs) + " times, " + std::to_string(gLateBytes) + " bytes");
     printf("%d checks, %d failed\n", checks, fails);

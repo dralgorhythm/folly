@@ -1451,25 +1451,38 @@ static void testPhrases() {
     printf("  card: phrases read at boot by path (.MID by folder role or drum split, .PHR), damaged and other files skipped, nothing written\n");
 }
 
-// Two crashes in a row: the kept song is set aside, whole, where the next keep does not reach it (release review A9)
+// Two crashes in a row: the kept song is copied where the next keep does not reach it (release review A9), whatever the power does meanwhile
 static void testWorkSetAside() {
     baseCard();
     CHECK(boot());
-    project(7);
-    const app::WorkPlace at{0, 0, true};
-    CHECK(board::card.keepWork(*pj, at, *lib) && board::card.keepWork(*pj, at, *lib));
-    app::WorkPlace was;
-    int missing = 0;
-    CHECK(board::card.loadWork(*pj, *scratch, *lib, was, missing) == board::Card::Work::Loaded);
-    char before[8], after[8];
-    CHECK(board::card.readIfPresent("CATHODE/WORK.DBP", before, sizeof before));
-    for (int again = 0; again < 2; ++again) {   // over the ones from before
-        board::card.setWorkAside();
-        CHECK(board::card.loadWork(*pj, *scratch, *lib, was, missing) == board::Card::Work::None);
-        CHECK(board::card.readIfPresent("CATHODE/CRASH.DBP", after, sizeof after) && board::card.readIfPresent("CATHODE/CRASH.BAK", after, sizeof after));
-        CHECK(!memcmp(before, after, 4));
-        CHECK(board::card.keepWork(*pj, at, *lib) && board::card.keepWork(*pj, at, *lib));
-    }
+    CHECK(!board::card.copyWorkAside());   // nothing kept yet
+    for (int m = 1; m <= 2; ++m) { project(m); CHECK(board::card.keepWork(*pj, {0, 0, true}, *lib)); }
+    const auto bpmOf = [](const char* path) {   // CRASH.DBP put in a slot on a computer
+        FIL f;
+        if (f_open(&f, path, FA_READ) != FR_OK) return -1;
+        std::vector<uint8_t> all(f_size(&f));
+        UINT got = 0;
+        const bool read = f_read(&f, all.data(), (UINT)all.size(), &got) == FR_OK;
+        f_close(&f);
+        if (!read || f_open(&f, "CATHODE/PROJ7.DBP", FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return -1;
+        f_write(&f, all.data(), (UINT)all.size(), &got);
+        f_close(&f);
+        return loaded(6);
+    };
+    CHECK(board::card.copyWorkAside());
+    for (int m = 3; m <= 4; ++m) { project(m); CHECK(board::card.keepWork(*pj, {0, 0, true}, *lib)); }
+    CHECK(bpmOf("CATHODE/CRASH.DBP") == 2);
+    CHECK(board::card.copyWorkAside() && bpmOf("CATHODE/CRASH.DBP") == 4);   // over the one from before
+    const sd::Image base = sd::copy();
+    long lost = 0, unclean = 0;
+    const long runs = sweep(base, [] { board::card.copyWorkAside(); }, [&](long, int) {
+        if (problems(false)) ++unclean;
+        WorkPlace at;
+        int missing = 0;
+        if (!boot() || board::card.loadWork(*pj, *scratch, *lib, at, missing) != board::Card::Work::Loaded || pj->bpm != 64) ++lost;
+    });
+    printf("  power cuts, the song set aside: %ld cuts, %ld lost, %ld unclean\n", runs, lost, unclean);
+    CHECK(runs > 0 && lost == 0 && unclean == 0);
 }
 
 // A sample read while someone plays comes in pieces, a few ms a call, and the keys are polled between them (release review A8). It is the same audio as one

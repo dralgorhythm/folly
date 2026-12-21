@@ -134,6 +134,7 @@ class HostServices : public app::Services {
         return ok ? &scratch : nullptr;
     }
     void takePeek(app::Project& pj) override { pj = scratch; }
+    app::Project& draft() override { return scratch; }
     bool loadFellBack() override { return fellBack; }
     bool exportStart(int kind, int song) override {
         ++exportCalls;

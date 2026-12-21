@@ -372,6 +372,7 @@ class Sequencer {
     core::ProbeSink probe_ = nullptr;
     void* probeCtx_ = nullptr;
     Landings landings_;
+    uint8_t drops_ = 0;   // Transport::drops, as last seen
     EnergyRamp ramp_;
     uint8_t energy_ = EN_GROUND;
     bool lifted_ = false;         // this step: Energy at Peak above the Ground's rest (the lanes' Energy response)

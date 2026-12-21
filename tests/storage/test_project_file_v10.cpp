@@ -7,6 +7,8 @@
 #include "app/Harmony.h"
 #include "app/Kit.h"
 #include "app/PhraseBank.h"
+#include "app/Landings.h"
+#include "app/Row.h"
 #include "fx/FxModels.h"
 #include "../core/Check.h"
 #include "V10File.h"
@@ -356,6 +358,115 @@ static void testPhrases() {
     ok(bank.add(k4) && !bank.add(k5), "and stops at its capacity");
 }
 
+// The song row (app/Row.h, section ROW): a project with no row writes no section; slots and their changes round-trip; an edit keeps the
+// changes with their slot and in order; a load clamps; the cursor plays each change once, on its step, and walks the slots.
+static void testRow() {
+    using core::Landing; using core::LandKind; using core::LandGrid;
+    makeTypical(a);
+    ok(!a.rowLen && findSection(save(a), kTagRow) < 0, "a project with no row writes no ROW");
+    const size_t plain = save(a).size();
+    a.grounds[1].bars = 2; a.grounds[2].bars = 1;
+    ok(app::rowSlotInsert(a, 0, 1) && app::rowSlotInsert(a, 1, 2) && a.rowLen == 2, "two slots");
+    a.row[0].times = 2;
+    ok(app::rowSlotSteps(a, 0) == 64 && app::rowSlotSteps(a, 1) == 16, "a slot lasts its Ground's length, times over");
+    const Landing mute{LandKind::MuteSet, LandGrid::Bar, 3, 0, 1}, card{LandKind::CardLand, LandGrid::Bar, 2, 0, 41},
+        chord{LandKind::Chord, LandGrid::Beat, 4, 0, 1}, fill{LandKind::Fill, LandGrid::Step, 1, 0, 0};
+    ok(app::rowEventAdd(a, 1, 8, fill) && app::rowEventAdd(a, 0, 32, card) && app::rowEventAdd(a, 0, 0, mute) && app::rowEventAdd(a, 0, 32, chord),
+       "four changes, added out of order");
+    ok(a.nRowEvents == 4 && a.rowEvents[0].what.kind == LandKind::MuteSet && a.rowEvents[1].what.kind == LandKind::CardLand &&
+       a.rowEvents[2].what.kind == LandKind::Chord && a.rowEvents[3].slot == 1, "they sit in (slot, step) order; two on a step in the order added");
+    ok(a.rowEvents[0].what.grid == LandGrid::Step && a.rowEvents[2].what.v == 0, "stored without a grid, and a chord without REC");
+    ok(!app::rowEventAdd(a, 0, 64, fill) && !app::rowEventAdd(a, 2, 0, fill), "none past a slot's end or in a slot that is not there");
+    for (LandKind k : {LandKind::MuteFlip, LandKind::TempRelease, LandKind::KitSwap})
+        ok(!app::rowEventAdd(a, 0, 0, Landing{k, LandGrid::Step, 0, 0, 0}), "a kind that points at RAM or flips is refused");
+    a.rowLoop = 1;
+    memcpy(&b, &a, sizeof a);
+    sanitize(a, registryParams);
+    ok(!memcmp(&a, &b, sizeof a), "a valid row comes out of sanitize byte for byte");
+    std::vector<uint8_t> f = save(a);
+    ok(findSection(f, kTagRow) >= 0 && f.size() - plain == 12 + 3 + 2 * 3 + 3 + 4 * 8, "ROW: 12 B of frame, 3 B a slot, 8 B a change");
+    ok(load(f, b) && !memcmp(&a, &b, sizeof a) && save(b) == f, "the row round-trips byte for byte");
+
+    // the cursor: slot 0 is Ground 1 (two bars) twice, then slot 1, then round again
+    app::RowCursor cur;
+    app::rowSeek(a, cur, 0);
+    std::vector<int> got;
+    auto play = [&](uint32_t pstep) { app::rowDue(a, cur, pstep, [&](const Landing& l) { got.push_back((int)l.kind * 1000 + (int)pstep); }); };
+    for (uint32_t s = 0; s < 32; ++s) play(s);
+    ok(got == std::vector<int>{(int)LandKind::MuteSet * 1000}, "first pass: the mute on its first step, nothing else");
+    ok(app::rowWrap(a, cur) == 1 && cur.slot == 0 && cur.pass == 1, "the wrap: the same Ground again");
+    got.clear();
+    for (uint32_t s = 0; s < 32; ++s) play(s);
+    ok(got == (std::vector<int>{(int)LandKind::CardLand * 1000, (int)LandKind::Chord * 1000}), "second pass: step 32 of the slot is its step 0, both changes in order");
+    ok(app::rowWrap(a, cur) == 2 && cur.slot == 1 && cur.pass == 0, "then the next slot's Ground");
+    got.clear();
+    for (uint32_t s = 4; s < 16; ++s) play(s);
+    ok(got == std::vector<int>{(int)LandKind::Fill * 1000 + 8}, "a slot joined part way plays what is still to come");
+    ok(app::rowWrap(a, cur) == 1 && cur.slot == 0 && cur.next == 0, "a row that loops goes back to its first slot");
+    app::rowSeek(a, cur, 0);
+    play(5);
+    got.clear();
+    play(6);
+    ok(got.empty() && cur.next == 1, "a change whose step has gone by is passed over, not played late");
+    a.rowLoop = 0;
+    app::rowSeek(a, cur, 1);
+    ok(app::rowWrap(a, cur) == -1, "a row that stops ends after its last slot");
+
+    // edits move a slot's changes with it
+    ok(app::rowSlotInsert(a, 0, 5) && a.rowLen == 3 && a.row[1].ground == 1 && a.row[1].times == 2 && a.rowEvents[0].slot == 1 && a.rowEvents[3].slot == 2,
+       "a slot put in front moves the others, and their changes, up one");
+    app::rowSlotRemove(a, 1);
+    ok(a.rowLen == 2 && a.row[1].ground == 2 && a.nRowEvents == 1 && a.rowEvents[0].slot == 1 && a.rowEvents[0].what.kind == LandKind::Fill,
+       "a slot taken out takes its changes; the rest move down");
+    app::rowEventRemove(a, 0);
+    ok(a.nRowEvents == 0 && a.rowEvents[0].what.kind == LandKind::MuteFlip && a.rowEvents[0].slot == 0, "a change removed leaves zeroes behind");
+    while (app::rowSlotInsert(a, a.rowLen, 0)) {}
+    ok(a.rowLen == cap::kRowSlots, "the row fills to its capacity and then refuses");
+    int n = 0;
+    while (app::rowEventAdd(a, n % 3, (uint32_t)(n % 16), fill)) ++n;
+    ok(n == cap::kRowEvents, "and so do its changes");
+    ok(load(save(a), b) && !memcmp(&a, &b, sizeof a), "a full row round-trips");
+    printf("  a full row: %zu bytes more\n", save(a).size() - plain);
+
+    // a load clamps: a slot's Ground and times, a change in no slot, a kind a row cannot hold; a later build's kind is kept and not played
+    makeTypical(a);
+    app::rowSlotInsert(a, 0, 1); app::rowSlotInsert(a, 1, 2);
+    a.row[0].ground = 200; a.row[0].times = 0; a.row[1].times = 99; a.row[5].ground = 9; a.rowLoop = 7;
+    a.nRowEvents = 5;
+    a.rowEvents[0] = app::RowEvent{1, 9, 4, Landing{LandKind::Fill, LandGrid::Bar, 1, 9, 0}};
+    a.rowEvents[1] = app::RowEvent{0, 0, 2, Landing{(LandKind)200, LandGrid::Bar, 7, 0, 77}};
+    a.rowEvents[2] = app::RowEvent{4, 0, 0, fill};
+    a.rowEvents[3] = app::RowEvent{0, 0, 2, Landing{LandKind::KitSwap, LandGrid::Step, 0, 0, 0}};
+    a.rowEvents[4] = app::RowEvent{0, 0, 1, mute};
+    sanitize(a, registryParams);
+    ok(a.row[0].ground == 0 && a.row[0].times == 1 && a.row[1].times == 16 && a.row[5].ground == 0 && a.rowLoop == 1, "slots clamp; a slot past the row is zeroed");
+    ok(a.nRowEvents == 3 && a.rowEvents[0].what.kind == LandKind::MuteSet && (int)a.rowEvents[1].what.kind == 200 && a.rowEvents[1].what.v == 77 &&
+       a.rowEvents[2].slot == 1 && a.rowEvents[2].what.grid == LandGrid::Step && a.rowEvents[2].pad == 0 && a.rowEvents[2].what.pad == 0,
+       "changes: out-of-row and unstorable go, order comes back, a later build's kind is kept as it is");
+    memcpy(&b, &a, sizeof a);
+    sanitize(a, registryParams);
+    ok(!memcmp(&a, &b, sizeof a), "sanitize is idempotent on the row");
+    ok(load(save(a), b) && !memcmp(&a, &b, sizeof a), "and the kept kind survives a save and a load");
+    app::rowSeek(a, cur, 0);
+    got.clear();
+    for (uint32_t s = 0; s < 16; ++s) play(s);
+    ok(got == std::vector<int>{(int)LandKind::MuteSet * 1000 + 1}, "the kind this build lacks plays nothing");
+
+    // the record sizes are in the file, so a later build can append fields
+    f = save(a);
+    const long at = findSection(f, kTagRow);
+    ok(at >= 0 && f[at + 12 + 2] == 3 && f[at + 12 + 3 + 2 * 3 + 2] == 8, "the slot's and the change's record sizes are stored");
+
+    // MuteSet lands as a state (app/Landings.h)
+    makeTypical(a);
+    Project& pjx = a;
+    app::Transport tp;
+    pjx.sounds[3].mute = 0; tp.muteFlips[3] = 5; tp.muteLanded[3] = 4;   // (a hand's flip still waiting)
+    ok(app::applyLanding(pjx, tp, mute) && pjx.sounds[3].mute == 1 && app::mutePending(tp, 3), "MuteSet mutes and leaves a hand's waiting flip pending");
+    ok(app::applyLanding(pjx, tp, mute) && pjx.sounds[3].mute == 1, "again: still muted (a state, not a flip)");
+    ok(!app::applyLanding(pjx, tp, Landing{LandKind::MuteSet, LandGrid::Step, 99, 0, 1}), "a lane that is not there: dropped");
+}
+
 // The factory phrases (F04 #310, app/FactoryPhrases.h): each unpacks valid and whole, a held note and a ratchet read as written, all of
 // them fit the bank, and a project that keeps one saves and loads it byte for byte.
 static void testFactoryPhrases() {
@@ -521,6 +632,7 @@ static void testRegistryFits() {
 
 int main() {
     testPhrases();
+    testRow();
     testFactoryPhrases();
     testHarmony();
     testOldFile();

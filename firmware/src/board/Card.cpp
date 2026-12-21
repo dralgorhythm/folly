@@ -1488,17 +1488,31 @@ Card::Work Card::loadWork(Project& pj, Project& scratch, const SampleLib& lib, W
     return Work::None;
 }
 
-void Card::setWorkAside() {
-    if (!mounted() || !beginWrite()) return;
-    for (const char* ext : kSlotExt) {
-        char from[32], to[32] = "CATHODE/CRASH";
-        slotPath(from, kWorkSlot, ext);
-        strcat(to, ext);
-        FILINFO fi;
-        if (f_stat(from, &fi) != FR_OK) continue;
-        f_unlink(to);
-        f_rename(from, to);
+bool Card::copyWorkAside() {
+    if (!mounted() || !beginWrite()) return false;
+    SlotFile f[2];   // count-ok: WORK.DBP and WORK.BAK, taken in turn
+    if (!lookAt(kWorkSlot, 0, f[0]) || !lookAt(kWorkSlot, 1, f[1])) return false;
+    const int which = newest(f);
+    if (which < 0) return false;
+    char from[32];
+    slotPath(from, kWorkSlot, kSlotExt[which]);
+    constexpr const char* kTo = "CATHODE/CRASH.DBP";
+    dropRead();   // (its file is the second one here)
+    if (f_open(&gSample, from, FA_READ) != FR_OK) return false;
+    bool ok = f_open(&gFile, kTo, FA_CREATE_ALWAYS | FA_WRITE) == FR_OK;
+    uint32_t bytes = 0, crc = 0;
+    if (ok) {
+        while (ok && !f_eof(&gSample)) {
+            UINT got = 0, put = 0;
+            ok = f_read(&gSample, gBuf, sizeof(gBuf), &got) == FR_OK && f_write(&gFile, gBuf, got, &put) == FR_OK && put == got;
+            crc = crc32(gBuf, got, crc);
+            bytes += got;
+        }
+        ok = f_close(&gFile) == FR_OK && ok;
     }
+    f_close(&gSample);
+    if (!ok) return false;
+    return fileIs(kTo, bytes, crc);
 }
 
 bool Card::readSlot(int slot, Project& pj, Project& scratch, const SampleLib& lib, int& missing, WorkPlace* at) {

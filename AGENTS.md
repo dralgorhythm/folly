@@ -94,8 +94,10 @@ follows, on top of the non-negotiables:
   row as a new file `docs/manifest/<date>-<topic>.md` (what, why, who asked; format in its
   README; `docs/CHANGE_MANIFEST.md` is the frozen history); CI fails without it. Budgets per
   owner per region are in `docs/LEDGER.md`; a floor not yet met is a ratchet. A PR that moves
-  any LEDGER Kernels row by more than 1% re-seeds that row from CI's figure, either way; a
-  manifest entry only when the row goes up. The drift never lands on the next PR.
+  any LEDGER Kernels row by more than 1% re-seeds it, either way; a manifest entry only when the
+  row goes up. **Run `tools/arm_check.py --seed` before pushing firmware code:** CI's compiler and
+  counts on your machine, so nobody pushes to learn a number
+  (Linux x86-64; elsewhere read CI's ARM job).
 - **Every PR states its slice-report delta** (memory per region, instructions per audio block,
   goldens, demo score).
 - **The finish line is the demo project** and its scripted play-through, a CI test: a change
@@ -120,7 +122,8 @@ names the hot files it touches.
 - **Several PRs per thread are fine** on `claude/<thread>-<topic>` branches; the hot-file rule is per file.
 - **Never rebase; merge main in.** Generated files are regenerated after the merge, never
   hand-merged (screen and hit goldens with `DBOY_UPDATE_GOLDEN=1`, `web-state.js` via
-  `tools/gen_web_state`). A ledger row in conflict takes main's value plus your own delta.
+  `tools/gen_web_state`, the manual with `DBOY_UPDATE_GOLDEN=1 tests/build/manual_facts_test`
+  then `web/tools/make_manual_page.py`). A ledger row in conflict takes main's value plus your own delta.
 - **A one-off ledger raise** needs a note to the integrator before the PR goes up; the
   integrator restores the budget after it lands.
 
@@ -188,5 +191,6 @@ names the hot files it touches.
 | Redesign contracts, ledger, change manifest | the contract headers (above), `docs/LEDGER.md`, `docs/manifest/` (history: `docs/CHANGE_MANIFEST.md`) |
 | UI concept & plan (pre-redesign: **superseded for modes, keys and layout** by the redesign issues) | `docs/UI_CONCEPT.md`; history in `docs/archive/` (`FIRMWARE_UI_PLAN.md`, `UX_REVIEW*.md`) |
 | Outside influences (logue SDK, Mutable Instruments, Anyma Phi, Phazerville, Hydrasynth…) and what each teaches | `docs/INSPIRATION.md` |
+| The player's manual and credits page: prose in `web/manual/`, tables from the code | `web/tools/make_manual_page.py` (its header says how) |
 | MIDI DIN control (PC, CCs) for players | `docs/MIDI.md` |
 | Storage / presets / slices / FX | `docs/STORAGE.md`, `docs/PRESETS_AND_WAVETABLES.md`, `docs/SLICES.md`, `docs/FX_ANALYSIS.md` |

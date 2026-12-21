@@ -4,12 +4,12 @@
 #include "app/Harmony.h"
 #include "app/Roles.h"
 
-#include "app/KitSwap.h"
 
 #include "app/Cards.h"
 #include "app/Fmt.h"
 #include "app/KitSwap.h"
 #include "app/Looper.h"
+#include "app/Performers.h"
 #include "app/Print.h"
 #include "app/MidiMap.h"
 #include "app/Slicer.h"
@@ -53,7 +53,7 @@ const Ladder& Ui::ladder() const {
 // reads past what exists.
 void Ui::settle() {
     if (!saveMarked_) startedOn({(int16_t)loadedSlot_, 0, false});   // (the project the device started with)
-    if (undo_.needsMark() && !kitPending(tp_.kit)) undo_.note(projectMark(pj_));   // the last action is done: what comes after it is new work
+    if (undo_.needsMark() && !kitPending(tp_.kit)) undo_.note(projectMark(clean()));   // the last action is done: what comes after it is new work
     browseMode_.fix();
     ensurePage();
     fixPage();
@@ -975,10 +975,11 @@ void Ui::loadNow() {
     int missing = 0;
     if (i == kNewSlot) {                      // a new song, dealt from the Starter STARTER shows
         const CardDef& c = starterCard(starter_);
+        performersHome(pj_, tp_, engine_);
         *keep = pj_;
         Str<40> lab;
         lab.add("NEW SONG FROM ").add(c.name);
-        undo_.projectSnap(lab.c_str(), loadedSlot_, loadedStarter_, saveMark_);
+        undo_.projectSnap(lab.c_str(), loadedSlot_, loadedStarter_, saveMark_, tp_.pat);
         card_.loadStarter(c.id, pj_);
         Str<sizeof(pj_.name)> name;   // the song is called after its Starter until it is renamed (a saved copy keeps it)
         name.upper(c.name);
@@ -991,10 +992,11 @@ void Ui::loadNow() {
         return;
     }
     if (i < 0) {                              // (the firmware's own: nothing can go wrong with it)
+        performersHome(pj_, tp_, engine_);
         *keep = pj_;
         Str<40> lab;
         lab.add("LOAD OF ").add(factoryProjectName(i + kFactoryProjects));
-        undo_.projectSnap(lab.c_str(), loadedSlot_, loadedStarter_, saveMark_);
+        undo_.projectSnap(lab.c_str(), loadedSlot_, loadedStarter_, saveMark_, tp_.pat);
         card_.loadFactory(i + kFactoryProjects, pj_);
         loadedSlot_ = i;
         loaded();
@@ -1007,11 +1009,12 @@ void Ui::loadNow() {
         say(Toast::SlotUnreadable, i + 1);
         return;
     }
+    performersHome(pj_, tp_, engine_);   // (on this song and its samples, before the next arrives)
     *keep = pj_;
     card_.takePeek(pj_);
     Str<40> lab;
     lab.add("LOAD OF SLOT ").num(i + 1);
-    undo_.projectSnap(lab.c_str(), loadedSlot_, loadedStarter_, saveMark_);
+    undo_.projectSnap(lab.c_str(), loadedSlot_, loadedStarter_, saveMark_, tp_.pat);
     loadedSlot_ = i;
     loaded();
     const int reset = cathodeSoundsReset();   // (a project from before N-C5: its CATHODE lanes are PRISM inits)
@@ -1034,10 +1037,10 @@ void Ui::exportSong() {
 
 // What a project that has just arrived needs
 void Ui::loaded() {
-    temp_.drop();   // (its log named the old project's values)
     syncLoaded();
     browser_.forget();
     engine_.stopAllSound();
+    tp_.pat = 0;   // (a song begins on its first Ground, wherever the last one was left)
     tp_.nextPat = -1;
     ps.closeLock();
     ensurePage();
@@ -1057,6 +1060,12 @@ void Ui::startedOn(const WorkPlace& at) {
     if (at.edited) saveMark_ = ~saveMark_;   // (what the slot holds is not this)
 }
 
+const Project& Ui::clean() {
+    if (!tp_.playing && !performing(tp_)) return pj_;
+    copyClean(pj_, tp_, engine_, card_.draft());
+    return card_.draft();
+}
+
 void Ui::keepWork(uint32_t now) {
     if (tp_.playing || temp_.held() || tempPending(tp_.temp) || kitPending(tp_.kit) || recSess_.status().state != REC_IDLE) {
         keepDue_ = true;
@@ -1065,10 +1074,11 @@ void Ui::keepWork(uint32_t now) {
     }
     if (!keepDue_ || now - keepAt_ < kKeepMs) return;
     keepDue_ = false;
-    const uint32_t mark = projectMark(pj_);
+    const Project& song = clean();
+    const uint32_t mark = projectMark(song);
     const bool is = mark != saveMark_;
     if (mark == keptMark_ && loadedSlot_ == keptSlot_ && is == keptEdited_) return;
-    if (card_.keepWork(pj_, {(int16_t)loadedSlot_, (int16_t)loadedStarter_, is})) {
+    if (card_.keepWork(song, {(int16_t)loadedSlot_, (int16_t)loadedStarter_, is})) {
         keptMark_ = mark;
         keptSlot_ = loadedSlot_;
         keptEdited_ = is;
@@ -1090,14 +1100,7 @@ void Ui::saveSlot() {
     SlotInfo there;
     const bool other = i != loadedSlot_ && cardSlots_.info(i, there);   // another song is in that slot
     if (other && !confirmed(Ask::Save, i, Toast::AgainReplaces, there.name)) return;
-    if (temp_.held() || tempPending(tp_.temp)) {   // a save never keeps a held TEMP (design L17): it goes home first, and the hold ends
-        const AudioHold hold(engine_);
-        if (tempPending(tp_.temp)) tp_.temp.cancelled = tp_.temp.posted;   // (the landing that waits finds nothing to do)
-        tp_.temp.landed = tp_.temp.posted;
-        temp_.home(pj_);
-        tp_.temp.held = 0;
-    }
-    const bool asLeft = undo_.marked() && !undo_.changedSince(projectMark(pj_));
+    const bool asLeft = undo_.marked() && !undo_.changedSince(projectMark(clean()));
     SlotInfo prev;
     const bool had = cardSlots_.info(i, prev);
     Str<16> name;
@@ -1107,7 +1110,7 @@ void Ui::saveSlot() {
     else name.add("PROJECT ").num(i + 1);
     memset(pj_.name, 0, sizeof(pj_.name));
     memcpy(pj_.name, name.c_str(), name.size() < (int)sizeof(pj_.name) - 1 ? (size_t)name.size() : sizeof(pj_.name) - 1);
-    if (!card_.saveSlot(i, pj_)) {
+    if (!card_.saveSlot(i, clean())) {
         say(cardFailure());
         return;
     }
@@ -1179,15 +1182,18 @@ void Ui::deleteSlot() {
 
 void Ui::undo() {
     if (undo_.kind() == UndoStack::Kind::KitSnap && kitPending(tp_.kit)) { say(Toast::KitLanding); return; }   // (it would land over the undo)
-    const bool lost = undo_.changedSince(projectMark(pj_)), song = undo_.kind() == UndoStack::Kind::ProjectSnap;
+    const bool lost = undo_.changedSince(projectMark(clean())), song = undo_.kind() == UndoStack::Kind::ProjectSnap;
     if (lost) {   // edits since would go too, and UNDO was most likely meant for those: it says what it would really do
         const Toast q = song ? Toast::AgainLeavesSong : Toast::AgainUndoes;
         if (!confirmed(Ask::Undo, undo_.depth(), q, undo_.entry().label.c_str())) return;
     }
-    if (song && tp_.playing) stop();   // (as a load does)
+    if (song) {   // (as a load does)
+        if (tp_.playing) stop();
+        performersHome(pj_, tp_, engine_);
+    }
     Str<40> left;
     left.add("LEAVING ").add(pj_.name);
-    const UndoStack::Result r = lost && song ? undo_.swapProject(pj_, engine_, left.c_str(), loadedSlot_, loadedStarter_, saveMark_)
+    const UndoStack::Result r = lost && song ? undo_.swapProject(pj_, engine_, left.c_str(), loadedSlot_, loadedStarter_, saveMark_, tp_.pat)
                                              : undo_.undo(pj_, engine_, card_);
     const UndoStack::Entry& u = r.entry;
     if (u.kind == UndoStack::Kind::None) { say(Toast::NothingToUndo); return; }
@@ -1204,13 +1210,13 @@ void Ui::undo() {
             ensurePage();
             break;
         case UndoStack::Kind::ProjectSnap:
-            temp_.drop();
             syncLoaded();
             browser_.forget();
             engine_.stopAllSound();
             loadedSlot_ = u.i8a;
             starter_ = loadedStarter_ = u.starter;
             saveMark_ = u.saved;
+            tp_.pat = u.ground;   // (where it was left)
             tp_.nextPat = -1;
             ps.closeLock();
             ensurePage();

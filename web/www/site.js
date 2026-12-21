@@ -1,7 +1,7 @@
 "use strict";
 // What the pages share: the status line at the top, the pixel sprites, and the labels on the real screens. Nothing here animates: the start page's title screen is demo.js, the rest stays still.
 (() => {
-  const PAGES = [["index.html", "Start"], ["online.html", "Online Folly"], ["install.html", "Install"], ["manual.html", "Manual"]];
+  const PAGES = [["index.html", "Start"], ["online.html", "Online Folly"], ["install.html", "Install"], ["manual.html", "Manual"], ["credits.html", "Credits"]];
   const stem = (name) => name.replace(/\.(html|php)$/, "");   // (some hosts drop the .html, and the PHP version of the site has .php)
   const here = stem(location.pathname.split("/").pop() || "index");
   const bar = document.getElementById("bar");
