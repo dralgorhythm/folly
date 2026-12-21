@@ -108,6 +108,9 @@
     X(PatternEmptied, "P# EMPTIED")                         \
     X(NothingToUndo, "NOTHING TO UNDO")                     \
     X(Undone, "UNDONE: @")                                  \
+    X(AgainLeavesSong, "AGAIN LEAVES THIS SONG")            \
+    X(AgainUndoesSave, "AGAIN UNDOES THE SAVE")             \
+    X(AgainUndoes, "AGAIN UNDOES @")                        \
     X(UndoneLocksLost, "UNDONE, # LOCKS LOST")              \
     X(NotUndone, "NOT UNDONE")                              \
     X(NoMemoryForUndo, "NO MEMORY FOR UNDO")                \
@@ -127,8 +130,9 @@
     X(CathodeSoundsReset, "# CATHODE SOUNDS RESET")         \
     X(SavedToSlot, "SAVED TO SLOT #")                       \
     X(OverwroteSlot, "OVERWROTE SLOT #")                    \
-    X(NewDealsASong, "NEW DEALS A SONG")                    \
-    X(FactoryStays, "FACTORY STAYS AS IS")                  \
+    X(UnsavedAgainLoads, "UNSAVED: AGAIN LOADS")            \
+    X(AgainReplaces, "AGAIN REPLACES @")                    \
+    X(NoEmptySlot, "NO EMPTY SLOT")                         \
     X(FactoryCantDelete, "FACTORY CAN'T BE DELETED")        \
     X(PickASlotFirst, "PICK A SLOT FIRST")                  \
     X(CardError, "CARD ERROR: RESTART")                     \

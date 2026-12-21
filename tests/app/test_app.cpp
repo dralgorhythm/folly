@@ -172,7 +172,12 @@ struct Rig {
     }
     void fx() { if (ui->mode() != Mode::Fx) key(Key::ModK); }
     void mix() { if (ui->mode() != Mode::Mixer) key(Key::Glob); }
-    void memory() { if (ui->mode() != Mode::ProjectM) key(Key::Mixer); }
+    // MEMORY on a row (it opens on the song in memory). okLoad, undoes: the press and, where it asks because work would go, its second
+    void memory(int slot = 0) { if (ui->mode() != Mode::ProjectM) key(Key::Mixer); turn(4, slot - ui->slot()); }
+    void again(Key k, bool shift) { if (!ui->asking()) return; sv.now += 400; if (shift) shiftKey(k); else key(k); }
+    void okLoad() { const int s = ui->slot(); memory(s); key(Key::Ok); again(Key::Ok, false); memory(s); }
+    void undoes() { shiftKey(Key::Clear); again(Key::Clear, true); }
+    void saves() { shiftKey(Key::Ok); again(Key::Ok, true); }
     // INFO's SETUP list (its face two; HARMONY is face one, H04a)
     void info() { if (ui->mode() != Mode::Info) key(Key::Info); if (ui->face() == 0) key(Key::Right); }
     void harmony() { if (ui->mode() != Mode::Info) key(Key::Info); if (ui->face() != 0) key(Key::Left); }
@@ -1079,19 +1084,19 @@ static void testProjectFile() {
     ok(r.ui->loadedSlot() == 2 && r.val(4) == "3", "the slot is no longer empty");
     const int bpm = r.pj->bpm, root = laneEd(*r.pj, 0, 0).root, cut = partEd(*r.pj, 0).pages[PG_FLT1][1];
     r.pj->bpm = 77; laneEd(*r.pj, 0, 0).root = 30; partEd(*r.pj, 0).pages[PG_FLT1][1] = 5; laneEd(*r.pj, 0, 7).smpParam(PG_SMP, 0) = 3;
-    r.key(Key::Ok);
+    r.okLoad();
     ok(r.pj->bpm == bpm && laneEd(*r.pj, 0, 0).root == root && partEd(*r.pj, 0).pages[PG_FLT1][1] == cut &&
            laneEd(*r.pj, 0, 7).sample() != 3, "OK loads it back: tempo, lanes, sounds, samples");
     ok(has(r.toast(), "PROJECT 3 LOADED"), "says what was loaded: " + r.toast());
     r.shiftKey(Key::Clear); ok(r.pj->bpm == 77 && laneEd(*r.pj, 0, 0).root == 30, "SHIFT + CLEAR undoes the load");
-    r.key(Key::Ok);
+    r.okLoad();
     // overwrite and undo the save
     r.pj->bpm = 99; r.shiftKey(Key::Ok); ok(has(r.toast(), "OVERWROTE SLOT 3"), "overwriting says how to undo");
     r.shiftKey(Key::Clear);
     { SlotInfo si; r.sv.slotInfo(2, si); ok(si.bpm == bpm, "undo puts the old file back"); }
     // a damaged file is refused
     std::vector<uint8_t> bad = r.sv.card[2]; bad[200] ^= 0xFF; r.sv.card[3] = bad; r.ui->refreshCard();   // a card changed outside the UI is re-read
-    r.key(Key::Down); r.pj->bpm = 101; r.key(Key::Ok);
+    r.key(Key::Down); r.pj->bpm = 101; r.okLoad();
     ok(r.pj->bpm == 101 && has(r.toast(), "SLOT 4 UNREADABLE"), "a damaged file is refused, the project stays");
     // sanitize
     Project* p = new Project; makeDefaultProject(*p);
@@ -1118,7 +1123,7 @@ static void testSilentKnobs() {
             auto snap = [&]() {
                 std::vector<uint8_t> s((const uint8_t*)q.pj, (const uint8_t*)q.pj + sizeof(Project));
                 s.push_back((uint8_t)q.tp.pat); s.push_back((uint8_t)q.tp.nextPat); s.push_back((uint8_t)q.tp.songIdx);
-                s.push_back((uint8_t)q.ui->slot()); s.push_back((uint8_t)q.ui->songRow()); s.push_back((uint8_t)q.ui->autoDegrade());
+                s.push_back((uint8_t)q.ui->slot()); s.push_back((uint8_t)q.ui->songRow()); s.push_back((uint8_t)q.ui->autoDegrade()); s.push_back((uint8_t)q.ui->starter());
                 return s;
             };
             const auto s0 = snap();
@@ -2664,7 +2669,7 @@ static void testSampleBrowser() {
         r.memory();
         r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift);
         a.st[2].clearLocks();
-        r.key(Key::Ok);
+        r.okLoad();
         ok(r.lane(7).st[2].lockValue(lockKey(PG_SMP, 0), -1) == want, "saved and loaded by its path, the same sample");
         r.stepNext();
         ok(r.ui->stepSub() == 1 && r.ui->cursor() == 2 && r.label(4) == "STEP CYMBAL", "and the knob on it starts in its folder");
@@ -3600,7 +3605,7 @@ static void testFactoryProjects() {
         // it plays: a run through every pattern, at once and with nothing refused
         r.memory();
         r.turn(4, i - kFactoryProjects);
-        r.key(Key::Ok);
+        r.okLoad();
         ok(std::string(r.pj->name) == name && r.ui->loadedSlot() == i - kFactoryProjects, name + " loads from the list");
     }
 
@@ -3626,29 +3631,27 @@ static void testFactoryProjects() {
     r.turn(5, 1); ok(r.ui->starter() == 1 && r.val(5) != "PORCH LIGHT", "and turns to the next: " + r.val(5));
     r.turn(5, -1);
     r.pj->bpm = 77;
-    r.key(Key::Ok);
+    r.okLoad();
     ok(std::string(r.pj->name) == "PORCH LIGHT" && r.pj->key == 2 && r.pj->bpm != 77 && has(r.toast(), "PORCH LIGHT DEALT"), "OK deals it, in its own key: " + r.toast());
-    ok(r.ui->starter() == 1 && r.ui->loadedSlot() == kNewSlot, "and the knob moves on to the next Starter");
-    r.shiftKey(Key::Ok); ok(has(r.toast(), "NEW DEALS A SONG") && std::string(r.pj->name) == "PORCH LIGHT", "saving over NEW is refused and says where: " + r.toast());
+    ok(r.ui->starter() == 0 && r.ui->rowLoaded(kNewSlot), "and NEW goes on showing it, as the song loaded");
+    r.turn(5, 1); ok(!r.ui->rowLoaded(kNewSlot), "another Starter on NEW's row is not the song loaded"); r.turn(5, -1);
     r.key(Key::Clear); ok(has(r.toast(), "PICK A SLOT FIRST") && r.ui->deleteAsked() == -1, "and so is a delete: " + r.toast());
-    r.shiftKey(Key::Clear); ok(r.pj->bpm == 77, "SHIFT + CLEAR takes the deal back");
+    r.undoes(); ok(r.pj->bpm == 77, "SHIFT + CLEAR takes the deal back");
     r.key(Key::Down); ok(r.ui->slot() == -kFactoryProjects, "F1 comes next");
-    r.key(Key::Ok); ok(r.pj->bpm == 118 && std::string(r.pj->name) == "DEMO" && has(r.toast(), "DEMO LOADED"), "OK loads it: " + r.toast());
-    r.shiftKey(Key::Clear); ok(r.pj->bpm == 77 && r.ui->loadedSlot() == kNoSlot, "SHIFT + CLEAR goes back to what was there");
-    r.key(Key::Down); r.key(Key::Ok); ok(r.pj->bpm == 132, "F2");
-    r.pj->bpm = 140; r.key(Key::Ok);
+    r.okLoad(); ok(r.pj->bpm == 118 && std::string(r.pj->name) == "DEMO" && has(r.toast(), "DEMO LOADED"), "OK loads it: " + r.toast());
+    r.undoes(); ok(r.pj->bpm == 77 && r.ui->loadedSlot() == kNoSlot, "SHIFT + CLEAR goes back to what was there");
+    r.key(Key::Down); r.okLoad(); ok(r.pj->bpm == 132, "F2");
+    r.pj->bpm = 140; r.okLoad();
     ok(r.pj->bpm == 132, "it can be changed, and loading it again gives the original");
-    r.shiftKey(Key::Ok); ok(has(r.toast(), "FACTORY STAYS AS IS"), "saving over it is refused and says where: " + r.toast());
     r.key(Key::Clear); ok(has(r.toast(), "FACTORY CAN'T BE DELETED") && r.ui->deleteAsked() == -1, "and it cannot be deleted: " + r.toast());
     r.pj->bpm = 140;
-    r.turn(4, 2); ok(r.ui->slot() == 0, "the card's slots come next");
-    r.shiftKey(Key::Ok);
+    r.saves(); ok(r.ui->slot() == 0 && has(r.toast(), "SAVED TO SLOT 1"), "a save on a factory row goes to the first empty slot: " + r.toast());
     { SlotInfo si; ok(r.sv.slotInfo(0, si) && std::string(si.name) == "TECHNO" && si.bpm == 140 && r.ui->loadedSlot() == 0, "a changed copy goes to a slot under its own name"); }
     r.turn(4, kCardSlots - 1); ok(r.ui->slot() == kCardSlots - 1 && r.val(4) == "30 EMPTY", "thirty slots: " + r.val(4));
     r.sv.slotReads = 0;
-    r.shiftKey(Key::Ok); ok(!r.sv.card[kCardSlots - 1].empty() && r.sv.slotReads <= 2, "a save reads its own slot again, not all thirty: " + std::to_string(r.sv.slotReads));
+    r.saves(); ok(!r.sv.card[kCardSlots - 1].empty() && r.sv.slotReads <= 2, "a save reads its own slot again, not all thirty: " + std::to_string(r.sv.slotReads));
     r.sv.slotReads = 0;
-    r.shiftKey(Key::Clear); ok(r.sv.slotReads <= 2, "and so does its undo");
+    r.undoes(); ok(r.sv.slotReads <= 2, "and so does its undo");
     delete p;
     delete q;
 }
@@ -3660,7 +3663,7 @@ static void testDeleteSlot() {
     r.turn(4, 2);
     r.key(Key::Clear); ok(has(r.toast(), "SLOT 3 IS EMPTY") && r.ui->deleteAsked() == -1, "an empty slot has nothing to delete: " + r.toast());
     const int bpm = r.pj->bpm;
-    r.shiftKey(Key::Ok);
+    r.saves();
     const std::vector<uint8_t> saved = r.sv.card[2];
     laneEd(*r.pj, 0, 0).root = 31;   // the project in memory, ahead of the card
 
@@ -3685,37 +3688,37 @@ static void testDeleteSlot() {
     r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear);
     ok(r.sv.card[2].empty() && r.val(4) == "3 EMPTY" && has(r.toast(), "SLOT 3 DELETED"), "the second press deletes: " + r.toast());
     ok(r.ui->loadedSlot() == kNoSlot && laneEd(*r.pj, 0, 0).root == 31 && r.pj->bpm == bpm, "what is in memory stays, and is no longer the loaded slot");
-    r.shiftKey(Key::Clear);
+    r.undoes();
     { SlotInfo si; ok(r.sv.slotInfo(2, si) && si.bpm == bpm && r.ui->loadedSlot() == 2 && has(r.toast(), "UNDONE: DELETE OF SLOT 3"), "SHIFT + CLEAR writes it back: " + r.toast()); }
     ok(laneEd(*r.pj, 0, 0).root == 31, "the undo leaves the project in memory alone");
     Project* back = new Project;
     { int missing = 0; ok(r.sv.loadSlot(2, *back, missing) && laneEd(*back, 0, 0).root != 31 && back->bpm == bpm, "the project written back is the deleted one"); }
 
     // a slot that was not the loaded one
-    r.key(Key::Down); r.shiftKey(Key::Ok); r.key(Key::Up);
+    r.key(Key::Down); r.saves(); r.key(Key::Up);
     r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear); ok(r.ui->loadedSlot() == 3, "deleting another slot leaves the loaded one");
-    r.shiftKey(Key::Clear); ok(r.ui->loadedSlot() == 3, "and so does its undo");
+    r.undoes(); ok(r.ui->loadedSlot() == 3, "and so does its undo");
 
     // the undo fails: it stays
     r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear);
-    r.sv.saveFails = true; r.shiftKey(Key::Clear); ok(r.sv.card[2].empty() && has(r.toast(), "NOT UNDONE"), "an undo the card refuses says so: " + r.toast());
-    r.sv.saveFails = false; r.shiftKey(Key::Clear); ok(!r.sv.card[2].empty() && has(r.toast(), "UNDONE: DELETE"), "and can be tried again: " + r.toast());
+    r.sv.saveFails = true; r.undoes(); ok(r.sv.card[2].empty() && has(r.toast(), "NOT UNDONE"), "an undo the card refuses says so: " + r.toast());
+    r.sv.saveFails = false; r.undoes(); ok(!r.sv.card[2].empty() && has(r.toast(), "UNDONE: DELETE"), "and can be tried again: " + r.toast());
 
     // a refused delete leaves the undo that was waiting: slot 4's project must not land in slot 3
     const std::vector<uint8_t> three = r.sv.card[2], four = r.sv.card[3];
-    r.pj->bpm = 141; r.key(Key::Down); r.shiftKey(Key::Ok); r.key(Key::Up); r.pj->bpm = bpm;
+    r.pj->bpm = 141; r.key(Key::Down); r.saves(); r.key(Key::Up); r.pj->bpm = bpm;
     const std::vector<uint8_t> four2 = r.sv.card[3];
     r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear);
     r.key(Key::Down); r.sv.deleteFails = true; r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear); r.sv.deleteFails = false;
     ok(r.sv.card[3] == four2 && has(r.toast(), "NOT DELETED"), "a second delete is refused");
-    r.shiftKey(Key::Clear);
+    r.undoes();
     { int missing = 0; ok(r.sv.loadSlot(2, *back, missing) && back->bpm == bpm && has(r.toast(), "DELETE OF SLOT 3"), "the undo still writes slot 3's own project back: " + r.toast()); }
 
     // a slot that fails to load leaves a deleted project's copy
     r.key(Key::Up); r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear);
     std::vector<uint8_t> bad = four2; bad[200] ^= 0xFF; r.sv.card[3] = bad; r.ui->refreshCard();
-    r.key(Key::Down); r.key(Key::Ok); ok(has(r.toast(), "UNREADABLE"), "a slot that cannot be read says so");
-    r.shiftKey(Key::Clear);
+    r.key(Key::Down); r.okLoad(); ok(has(r.toast(), "UNREADABLE"), "a slot that cannot be read says so");
+    r.undoes();
     { int missing = 0; ok(r.sv.loadSlot(2, *back, missing) && back->bpm == bpm, "and the undo still has the deleted project"); }
 
     // a slot that cannot be read: one press more, then it goes for good, and the undo waiting from before stays
@@ -3724,33 +3727,33 @@ static void testDeleteSlot() {
     ok(r.sv.card[3] == bad && has(r.toast(), "UNREADABLE: "), "it says there is no way back first: " + r.toast());
     r.sv.now += 400; r.key(Key::Clear);
     ok(r.sv.card[3].empty() && has(r.toast(), "SLOT 4 DELETED"), "and goes on the next press: " + r.toast());
-    r.shiftKey(Key::Clear);
+    r.undoes();
     { int missing = 0; ok(r.sv.loadSlot(2, *back, missing) && back->bpm == bpm, "the undo from before it still works"); }
 
     // an undo of a save to the slot that went cannot be left waiting
-    r.sv.card[3] = four; r.shiftKey(Key::Ok); r.sv.card[3][200] ^= 0xFF; r.ui->refreshCard();
+    r.sv.card[3] = four; r.saves(); r.sv.card[3][200] ^= 0xFF; r.ui->refreshCard();
     r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear);
-    r.shiftKey(Key::Clear); ok(has(r.toast(), "NOTHING TO UNDO"), "the save to that slot is no longer undone: " + r.toast());
+    r.undoes(); ok(has(r.toast(), "NOTHING TO UNDO"), "the save to that slot is no longer undone: " + r.toast());
 
     // what the toast has to say
     r.key(Key::Up); r.sv.peekMissing = 2; r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear); r.sv.peekMissing = 0;
     ok(has(r.toast(), "UNDO LOSES 2 SAMPLES"), "an undo that loses samples says so first: " + r.toast());
-    r.shiftKey(Key::Clear);
+    r.undoes();
     r.sv.fellBack = true; r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear); r.sv.fellBack = false;
     ok(has(r.toast(), "UNDO BRINGS OLDER SAVE"), "so does one that brings the save before: " + r.toast());
-    r.shiftKey(Key::Clear);
+    r.undoes();
 
     // both, with the longest name a slot can have: the way back still fits on the screen
     { memset(r.pj->name, 0, sizeof r.pj->name); strcpy(r.pj->name, "ABCDEFGHIJKLMNO"); r.sv.saveSlot(2, *r.pj); r.ui->refreshCard(); }
     r.sv.fellBack = true; r.sv.peekMissing = 12; r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear); r.sv.fellBack = false; r.sv.peekMissing = 0;
     ok(has(r.toast(), "UNDO LOSES 12 SAMPLES"), "and both together: " + r.toast());
     r.sv.now += 5; r.key(Key::Clear); ok(has(r.toast(), "UNDO LOSES 12 SAMPLES"), "a bounce of that press leaves the message");
-    r.shiftKey(Key::Clear);
+    r.undoes();
     delete back;
     {   // a card that has gone: nothing was deleted, whatever it took to find out
         Rig c;
         c.memory();
-        c.shiftKey(Key::Ok);
+        c.saves();
         c.sv.pulled = true;
         c.key(Key::Clear); c.sv.now += 400; c.key(Key::Clear); c.sv.now += 400; c.key(Key::Clear);
         ok(!has(c.toast(), "SLOT 1 DELETED") && has(c.toast(), "NOT DELETED") && c.ui->loadedSlot() == 0, "a pulled card is not a delete: " + c.toast());
@@ -3762,25 +3765,25 @@ static void testDeleteSlot() {
         Project* b = new Project;
         Rig c;
         c.memory();
-        c.pj->bpm = 100; c.shiftKey(Key::Ok);
-        c.key(Key::Down); c.pj->bpm = 110; c.shiftKey(Key::Ok); c.key(Key::Up);
+        c.pj->bpm = 100; c.saves();
+        c.key(Key::Down); c.pj->bpm = 110; c.saves(); c.key(Key::Up);
         c.key(Key::Clear); c.sv.now += 400; c.key(Key::Clear); c.sv.now += 400;            // slot 1 goes, and slot 2 is the loaded one
         c.key(Key::Down); c.sv.card[1][200] ^= 0xFF; c.ui->refreshCard();
         c.key(Key::Clear); c.sv.now += 400; c.key(Key::Clear); c.sv.now += 400; c.key(Key::Clear); c.sv.now += 400;   // and slot 2, unreadable
-        c.shiftKey(Key::Clear);
+        c.undoes();
         ok(c.sv.card[1].empty() && c.ui->loadedSlot() == kNoSlot, "the undo of slot 1 leaves no LOADED on slot 2");
-        c.shiftKey(Key::Ok); c.shiftKey(Key::Clear); ok(c.sv.card[1].empty() && c.ui->loadedSlot() == kNoSlot, "nor does the undo of a save to an empty slot");
+        c.saves(); c.undoes(); ok(c.sv.card[1].empty() && c.ui->loadedSlot() == kNoSlot, "nor does the undo of a save to an empty slot");
         // a load that fails costs nothing, whichever undo is waiting
-        c.key(Key::Up); c.pj->bpm = 120; c.shiftKey(Key::Ok);
-        c.pj->bpm = 77; c.key(Key::Ok); ok(c.pj->bpm == 120, "loaded");
-        c.sv.readFails = true; c.key(Key::Ok); c.sv.readFails = false; ok(has(c.toast(), "UNREADABLE") && c.pj->bpm == 120, "a read that fails leaves memory");
-        c.shiftKey(Key::Clear); ok(c.pj->bpm == 77, "and the load's undo");
+        c.key(Key::Up); c.pj->bpm = 120; c.saves();
+        c.pj->bpm = 77; c.okLoad(); ok(c.pj->bpm == 120, "loaded");
+        c.sv.readFails = true; c.okLoad(); c.sv.readFails = false; ok(has(c.toast(), "UNREADABLE") && c.pj->bpm == 120, "a read that fails leaves memory");
+        c.undoes(); ok(c.pj->bpm == 77, "and the load's undo");
         c.key(Key::Clear); c.sv.now += 400; c.key(Key::Clear); c.sv.now += 400;            // slot 1 goes, its copy waiting
         c.sv.saveSlot(2, *c.pj); c.ui->refreshCard();
         c.pj->bpm = 133;
-        c.key(Key::Down); c.key(Key::Down); c.sv.readFails = true; c.key(Key::Ok); c.sv.readFails = false;
+        c.key(Key::Down); c.key(Key::Down); c.sv.readFails = true; c.okLoad(); c.sv.readFails = false;
         ok(has(c.toast(), "UNREADABLE"), "a slot that cannot be read says so");
-        c.shiftKey(Key::Clear);
+        c.undoes();
         { int m = 0; ok(c.sv.loadSlot(0, *b, m) && b->bpm == 120, "and the deleted project's copy is still the deleted project"); }
         delete b;
     }

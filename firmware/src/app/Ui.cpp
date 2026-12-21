@@ -21,7 +21,7 @@ namespace app {
 
 constexpr uint32_t kTurnLitMs = 600;   // a knob's capsule stays lit this long after its last detent
 constexpr uint32_t kShiftMapMs = 350;  // SHIFT held this long alone draws the panel map (a quick SHIFT + gesture never flashes it)
-constexpr uint32_t kHomeHoldMs = 600, kHoldMs = 350, kDoubleClearMs = 650, kClearHoldMs = 1000, kDeleteAskMs = 4000, kBusyHoldMs = 10000;
+constexpr uint32_t kHomeHoldMs = 600, kHoldMs = 350, kDoubleClearMs = 650, kClearHoldMs = 1000, kDeleteAskMs = 4000, kAskMs = 6000, kBounceMs = 400, kBusyHoldMs = 10000;
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // small helpers
@@ -52,6 +52,8 @@ const Ladder& Ui::ladder() const {
 // switched under it (a queued switch), a lane may have got shorter. Called before every input and every frame, so no handler and no drawing ever
 // reads past what exists.
 void Ui::settle() {
+    if (!saveMarked_) markSaved();   // (the project the device started with)
+    if (undo_.needsMark() && !kitPending(tp_.kit)) undo_.note(projectMark(pj_));   // the last action is done: what comes after it is new work
     browseMode_.fix();
     ensurePage();
     fixPage();
@@ -299,6 +301,7 @@ void Ui::turn(int enc, int detents) {
     stepMode_.noTap();
     clearDown_ = false;
     deleteAsked_ = -1;
+    letAskGo();
     Bind b[8];
     bindings(b);
     Cell c;
@@ -446,6 +449,7 @@ void Ui::openPlace(const ViewRow& v) {
             break;
         case Place::Fx: setMode(Mode::Fx); fxMode_.entered(); break;
         case Place::File: browseMode_.open(); setMode(Mode::Browse); break;
+        case Place::Memory: slot_ = loadedSlot_ == kNoSlot ? kNewSlot : loadedSlot_; setMode(Mode::ProjectM); break;   // on the song in memory; none: NEW
         case Place::World: worldMode_.entered(); setMode(Mode::World); break;
         case Place::Info: harmonyMode_.setFace(HarmonyMode::HARMONY); setMode(Mode::Info); break;   // face one first (design 11.2)
         default: setMode(v.mode); break;
@@ -508,6 +512,7 @@ void Ui::keyDown(Key k) {
     stepMode_.noTap();
     clearDown_ = false;
     if (k != Key::Clear) deleteAsked_ = -1;
+    if (k != Key::Shift && !(ask_ == Ask::Undo ? k == Key::SongK || k == Key::Clear : k == Key::Ok)) letAskGo();
     if (k == Key::Lane) { laneDown_ = true; laneDownAt_ = clock_.nowMs(); }
     if (k != Key::Shift) shiftUse();
     switch (k) {
@@ -924,7 +929,33 @@ void Ui::emptyPattern() {
 // ---------------------------------------------------------------------------------------------------------------------------------
 // the card
 
+void Ui::letAskGo() {
+    if (ask_ == Ask::None) return;
+    ask_ = Ask::None;
+    toasts_.drop();
+    dirty();
+}
+
+// True on the second press; the first says `question` and waits.
+bool Ui::confirmed(Ask what, int on, Toast question, const char* name) {
+    const uint32_t now = clock_.nowMs();
+    const bool open = ask_ == what && askOn_ == on && now - askAt_ < kAskMs;
+    if (open && now - askAt_ < kBounceMs) return false;   // a bounce of the press that asked
+    if (open) { ask_ = Ask::None; return true; }
+    ask_ = what;
+    askOn_ = on;
+    askAt_ = now;
+    say(question, name);
+    toasts_.hold(now + kAskMs);
+    return false;
+}
+
 void Ui::loadSlot() {
+    if ((slot_ < 0 || cardSlots_.has(slot_)) && edited() && !confirmed(Ask::Load, slot_, Toast::UnsavedAgainLoads)) return;
+    loadNow();
+}
+
+void Ui::loadNow() {
     const int i = slot_;
     SlotInfo si;
     Text t;
@@ -936,19 +967,19 @@ void Ui::loadSlot() {
     Project* keep = undo_.projectBuffer();
     if (!keep) { say(Toast::NoMemoryForUndo); return; }
     int missing = 0;
-    if (i == kNewSlot) {                      // a new song, dealt from the Starter STARTER shows; the next NEW deals the one after it
+    if (i == kNewSlot) {                      // a new song, dealt from the Starter STARTER shows
         const CardDef& c = starterCard(starter_);
         *keep = pj_;
         Str<40> lab;
         lab.add("NEW SONG FROM ").add(c.name);
-        undo_.projectSnap(lab.c_str(), loadedSlot_);
+        undo_.projectSnap(lab.c_str(), loadedSlot_, loadedStarter_, saveMark_);
         card_.loadStarter(c.id, pj_);
         Str<sizeof(pj_.name)> name;   // the song is called after its Starter until it is renamed (a saved copy keeps it)
         name.upper(c.name);
         memset(pj_.name, 0, sizeof(pj_.name));
         memcpy(pj_.name, name.c_str(), (size_t)name.size());
         loadedSlot_ = kNewSlot;
-        starter_ = (starter_ + 1) % starterCount();
+        loadedStarter_ = starter_;
         loaded();
         say(Toast::Dealt, pj_.name);
         return;
@@ -957,7 +988,7 @@ void Ui::loadSlot() {
         *keep = pj_;
         Str<40> lab;
         lab.add("LOAD OF ").add(factoryProjectName(i + kFactoryProjects));
-        undo_.projectSnap(lab.c_str(), loadedSlot_);
+        undo_.projectSnap(lab.c_str(), loadedSlot_, loadedStarter_, saveMark_);
         card_.loadFactory(i + kFactoryProjects, pj_);
         loadedSlot_ = i;
         loaded();
@@ -974,7 +1005,7 @@ void Ui::loadSlot() {
     card_.takePeek(pj_);
     Str<40> lab;
     lab.add("LOAD OF SLOT ").num(i + 1);
-    undo_.projectSnap(lab.c_str(), loadedSlot_);
+    undo_.projectSnap(lab.c_str(), loadedSlot_, loadedStarter_, saveMark_);
     loadedSlot_ = i;
     loaded();
     if (card_.loadFellBack()) say(Toast::OlderSaveLoaded);   // (the latest save was damaged: the one before it)
@@ -1004,12 +1035,21 @@ void Ui::loaded() {
     ps.closeLock();
     ensurePage();
     fixPage();
+    markSaved();
+    if (ps.mode == Mode::ProjectM) setMode(Mode::Play);   // the song is what comes next: HOME, where PLAY is the next press
 }
 
 void Ui::saveSlot() {
+    if (slot_ < 0) {   // on NEW or a factory song: a song goes to the first empty slot
+        int to = 0;
+        while (to < kCardSlots && cardSlots_.has(to)) ++to;
+        if (to == kCardSlots) { say(Toast::NoEmptySlot); return; }
+        slot_ = to;
+    }
     const int i = slot_;
-    if (i == kNewSlot) { say(Toast::NewDealsASong); return; }
-    if (i < 0) { say(Toast::FactoryStays); return; }
+    SlotInfo there;
+    const bool other = i != loadedSlot_ && cardSlots_.info(i, there);   // another song is in that slot
+    if (other && !confirmed(Ask::Save, i, Toast::AgainReplaces, there.name)) return;
     if (temp_.held() || tempPending(tp_.temp)) {   // a save never keeps a held TEMP (design L17): it goes home first, and the hold ends
         const AudioHold hold(engine_);
         if (tempPending(tp_.temp)) tp_.temp.cancelled = tp_.temp.posted;   // (the landing that waits finds nothing to do)
@@ -1020,7 +1060,8 @@ void Ui::saveSlot() {
     SlotInfo prev;
     const bool had = cardSlots_.info(i, prev);
     Str<16> name;
-    if (had) name.add(prev.name);
+    if (had && !(other && pj_.name[0])) name.add(prev.name);
+    else if (other) name.add(pj_.name);   // (a song that replaces another keeps its own name)
     else if (loadedSlot_ < 0 && loadedSlot_ != kNoSlot) name.add(pj_.name);   // a factory project keeps its name in its first slot
     else name.add("PROJECT ").num(i + 1);
     memset(pj_.name, 0, sizeof(pj_.name));
@@ -1033,7 +1074,8 @@ void Ui::saveSlot() {
     cardSlots_.refresh(i);
     Str<40> lab;
     lab.add("SAVE TO SLOT ").num(i + 1);
-    undo_.cardSave(lab.c_str(), i);
+    undo_.cardSave(lab.c_str(), i, saveMark_);
+    markSaved();
     say(had ? Toast::OverwroteSlot : Toast::SavedToSlot, i + 1);
 }
 
@@ -1098,7 +1140,16 @@ void Ui::deleteSlot() {
 
 void Ui::undo() {
     if (undo_.kind() == UndoStack::Kind::KitSnap && kitPending(tp_.kit)) { say(Toast::KitLanding); return; }   // (it would land over the undo)
-    const UndoStack::Result r = undo_.undo(pj_, engine_, card_);
+    const bool lost = undo_.changedSince(projectMark(pj_)), song = undo_.kind() == UndoStack::Kind::ProjectSnap;
+    if (lost) {   // edits since would go too, and UNDO was most likely meant for those: it says what it would really do
+        const Toast q = song ? Toast::AgainLeavesSong : undo_.kind() == UndoStack::Kind::CardSave ? Toast::AgainUndoesSave : Toast::AgainUndoes;
+        if (!confirmed(Ask::Undo, undo_.depth(), q, undo_.entry().label.c_str())) return;
+    }
+    if (song && tp_.playing) stop();   // (as a load does)
+    Str<40> left;
+    left.add("LEAVING ").add(pj_.name);
+    const UndoStack::Result r = lost && song ? undo_.swapProject(pj_, engine_, left.c_str(), loadedSlot_, loadedStarter_, saveMark_)
+                                             : undo_.undo(pj_, engine_, card_);
     const UndoStack::Entry& u = r.entry;
     if (u.kind == UndoStack::Kind::None) { say(Toast::NothingToUndo); return; }
     // what the panel keeps beside the project goes back with it
@@ -1114,12 +1165,20 @@ void Ui::undo() {
             ensurePage();
             break;
         case UndoStack::Kind::ProjectSnap:
+            temp_.drop();
+            syncLoaded();
             browser_.forget();
+            engine_.stopAllSound();
             loadedSlot_ = u.i8a;
+            starter_ = loadedStarter_ = u.starter;
+            saveMark_ = u.saved;
             tp_.nextPat = -1;
             ps.closeLock();
             ensurePage();
             fixPage();
+            break;
+        case UndoStack::Kind::CardSave:
+            if (r.done) saveMark_ = u.saved;
             break;
         case UndoStack::Kind::SlotDelete:
             if (r.done) loadedSlot_ = u.i8a;
@@ -1231,6 +1290,7 @@ void Ui::layerDown(int i) {
     shiftUse();
     clearDown_ = false;
     deleteAsked_ = -1;
+    letAskGo();
     if (ps.mode == Mode::Save) return;
     if (handDown_ && i < cap::kHandSlots) { handKey(i); return; }   // HAND held: the hand's cards
     if (fxDown_ && i < kLanes) { throwKey(i); return; }   // FX held: THROW
@@ -1436,12 +1496,14 @@ bool Ui::cutSlices(int l, int smp, bool asked) {
     if (sliceCutFor_ == smp) sliceCutFor_ = -1;
     SliceMap* to = sliceMapFor(pj_, smp);
     if (!to) { say(Toast::MostSamplesCut, kSliceMaps); return false; }
+    const bool clean = !asked && !edited();   // (a cut the device makes by itself is not the player's edit)
     const int n = detectSlices(it.data, it.length, it.rate, slc[SLC_SENS], kSliceGrid[clampi(slc[SLC_GRID], 0, kSliceGridChoices - 1)], fresh);
     if (asked && to->sample == smp) rememberSlices(*to, true);   // what the knob replaces comes back with undo. (A tick's own cut is not yours to undo.)
     {
         const AudioHold hold(engine_);
         *to = fresh;
     }
+    if (clean) markSaved();
     soundMode_.resetSel();
     if (l != curLaneIndex()) return true;
     say(Toast::Slices, n, kSliceBeats[clampi(slc[SLC_BEATS], 0, kSliceBeatChoices - 1)]);

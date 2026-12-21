@@ -1749,7 +1749,7 @@ static void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
     const int sel = ui.slot();
     Place cur;
     placeOf(sel, cur);
-    const bool loaded = ui.loadedSlot() == sel;
+    const bool loaded = ui.rowLoaded(sel);
     constexpr int kTapeW = 460, kTapeH = 212, kTapeX = (kWidth - kTapeW) / 2, kTapeY = 132;
     drawTape(cv, kTapeX, kTapeY, kTapeW, kTapeH, cur.col, cur.kind.c_str(), cur.name.c_str(), cur.line.c_str(), cur.lineC, !cur.has,
              loaded && f.tp.playing && f.tp.shownStep >= 0 ? f.tp.shownStep / 2 : -1);
@@ -1760,7 +1760,7 @@ static void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
     }
     // the shelf
     const int total = -kNewSlot + kCardSlots;
-    constexpr int kShelfX = 40, kShelfW = kWidth - 2 * kShelfX, kSpineY = 366, kSpineH = 56, kGroupGap = 10;
+    constexpr int kShelfX = 40, kShelfW = kWidth - 2 * kShelfX, kSpineY = 366, kSpineH = 56, kGroupGap = 24;
     const int pitch = (kShelfW - 2 * kGroupGap) / total, sw = pitch - 4;
     cv.fill(kShelfX - 8, kSpineY + kSpineH, kShelfW + 16, 4, 0x3a2a1e);   // the shelf's board
     for (int j = 0; j < total; ++j) {
@@ -1785,6 +1785,10 @@ static void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
         }
         if (on) cv.stroke(x - 3, y - 3, sw + 6, kSpineH + 6, 2, kInk, false, 255, 4);
         if (ui.loadedSlot() == i) cv.fill(x + sw / 2 - 3, kSpineY + kSpineH + 8, 6, 6, kGood, 255, 3);
+        // the shelf's three parts, each named over its first spine; the one the row is in is lit
+        const char* part = i == kNewSlot ? "NEW" : i == -kFactoryProjects ? "FACTORY" : i == 0 ? "YOURS" : nullptr;
+        const bool here = i == kNewSlot ? sel == kNewSlot : i < 0 ? sel < 0 && sel != kNewSlot : sel >= 0;
+        if (part) cv.text(F::kDisplay600_16, x, kSpineY - 40, part, here ? kInk : kDim, Align::Left, kLs04);
     }
 }
 

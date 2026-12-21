@@ -21,6 +21,9 @@ public:
         toastText(toast_, m);
         toastUntil_ = now + kToastMs;
     }
+    // The toast showing stays until `until` (a question, as long as it can be answered); `drop` takes it off (answered, or let go).
+    void hold(uint32_t until) { toastUntil_ = until; }
+    void drop() { toast_.clear(); }
     // The toast showing, null when there is none (never said, or it has run out).
     const char* toast(uint32_t now) const { return toast_.empty() || (int32_t)(now - toastUntil_) >= 0 ? nullptr : toast_.c_str(); }
 
