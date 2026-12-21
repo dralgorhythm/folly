@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Main's CI went red: revert the PR that broke it, or say who might have (ci.yml's main-red job).
 
-    tools/main_red.py RUN_ID        in a full clone of main (fetch-depth 0), with GH_TOKEN allowed to push, comment and dispatch
+    tools/main_red.py RUN_ID [CONFIRM]   in a full clone of main (fetch-depth 0), with GH_TOKEN allowed to push, comment and dispatch
 
 PRs merge on a smoke gate without rebasing (tools/merge_pr.py), and main runs every tier once per batch, so a red main run covers
 every commit since the last green one. The failing tiers (host, arm, wasm, browser) are read off the failed jobs; the commits in
 the range that changed one of those tiers' inputs (tools/ci_changes.py, the same hashes CI skips by) are the suspects.
-  one suspect      git revert it on main, tell its PR, and start CI on main (a push by the Actions token starts no workflow)
+  first red        nobody is named yet: start a confirm run on main (CONFIRM = the failing tiers). Only the tiers that fail again there
+                   count, so a flake (a T4 site test reverted the innocent #464) ends in a green main, not a revert.
+  one suspect      (confirm run) git revert it on main, tell its PR, and start CI on main (a push by the Actions token starts no workflow)
   none or several  open (or add to) the "main is red" issue with the run and the suspects; a fix merges with merge_pr.py --fix
   runner died      (shutdown signal, cancelled step) start CI on main again instead of blaming a PR; twice in a row is an issue
 """
@@ -73,8 +75,8 @@ def suspects(green, head, tiers):
     return out
 
 
-def dispatch():
-    gh("-X", "POST", f"repos/{REPO}/actions/workflows/ci.yml/dispatches", "-f", "ref=main")
+def dispatch(confirm=""):
+    gh("-X", "POST", f"repos/{REPO}/actions/workflows/ci.yml/dispatches", "-f", "ref=main", "-f", f"inputs[confirm]={confirm}")
 
 
 def issue(body):
@@ -112,18 +114,27 @@ def revert(c, tiers, url):
 
 
 def main(argv):
-    if len(argv) != 1:
+    if len(argv) not in (1, 2):
         sys.exit(__doc__)
+    confirm = set(filter(None, (argv[1] if len(argv) > 1 else "").split(",")))
     run = gh(f"repos/{REPO}/actions/runs/{argv[0]}")
     url, head = run["html_url"], run["head_sha"]
     tiers, infra = failed_tiers(gh(f"repos/{REPO}/actions/runs/{argv[0]}/jobs?per_page=100")["jobs"])
     if infra:
-        if run["event"] == "workflow_dispatch":
+        if confirm:
             return issue(f"Main's CI died on runner trouble twice in a row at {head[:7]}: {url}")
-        print("the runner died: starting CI on main again"); return dispatch()
-    if git("rev-parse", "origin/main") != head:
-        print("main moved since this run: its own run will judge the newer commits")   # (and the range it covers includes this one)
-        return
+        print("the runner died: starting CI on main again"); return dispatch("infra")
+    if not confirm:
+        if git("rev-parse", "origin/main") != head:
+            print("main moved since this run: its own run will judge the newer commits")   # (and the range it covers includes this one)
+            return
+        print(f"red in {', '.join(sorted(tiers))}: confirming with a second run before naming a PR")
+        return dispatch(",".join(sorted(tiers)))
+    if "infra" not in confirm:
+        tiers &= confirm   # only a failure seen twice names anyone
+    if not tiers:
+        return issue(f"Main's CI failed again at {head[:7]}, but not in the tier(s) that failed first ({', '.join(sorted(confirm))}): "
+                     f"{url}\n\nTwo different failures: a flake on top of a real break? Owner: the integrator thread.")
     green = last_green(head)
     found = suspects(green, head, tiers) if green else []
     if len(found) == 1 and revert(found[0], tiers, url):
