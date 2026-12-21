@@ -9,7 +9,7 @@ namespace app {
 using core::posOf;
 using core::ProbeKind;
 
-void WorldSlots::start(core::Tick at) {
+DBOY_COLD void WorldSlots::start(core::Tick at) {
     const int gi = tp_.pat < kGrounds ? tp_.pat : 0;
     for (int s = 0; s < cap::kWorldSlots; ++s) {
         startSlot(slots_[s], s, gi, at);
@@ -20,7 +20,7 @@ void WorldSlots::start(core::Tick at) {
     memset(heard_, 0, sizeof(heard_));
 }
 
-void WorldSlots::startSlot(Run& r, int s, int gi, core::Tick at) {
+DBOY_COLD void WorldSlots::startSlot(Run& r, int s, int gi, core::Tick at) {
     const WorldSetup& ws = pj_.grounds[gi].worlds[s];
     worlds::start(r.slot, worlds::find(ws.type), ws.seed, ws.knobs);
     r.slot.mischief = ws.mischief;
@@ -35,7 +35,7 @@ void WorldSlots::startSlot(Run& r, int s, int gi, core::Tick at) {
 
 // Each slot's lead from its QUANTIZE; then a slot another slot hears (through a lane it plays) runs at least as far ahead as its listener (C2 host
 // rule), so what the listener hears is already proposed. A higher slot never feeds a lower one (sanitize keeps `hear` to lower slots' lanes).
-void WorldSlots::setLeads(int gi) {
+DBOY_COLD void WorldSlots::setLeads(int gi) {
     const Ground& g = pj_.grounds[gi];
     for (int s = 0; s < cap::kWorldSlots; ++s) slots_[s].lead = worlds::lead(g.worlds[s].quantize, (core::Tick)qGridTicks(g.worlds[s].grid));
     for (int s = cap::kWorldSlots - 1; s > 0; --s) {
@@ -71,7 +71,7 @@ void WorldSlots::run(uint64_t end, bool stepped, bool running, Tap tap, void* ct
 // TEMP's shadow of slot s (app/Temp.h). Started when TEMP holds and the main loop has marked the slot (before the slot latches the moved knobs at
 // its next step: the copy is the world as it stood); handed back once the release has landed and the tweaked copy has proposed everything that can
 // fall before the landing (QUANTIZE pulls a hit up to its lead early); dropped, the tweaked copy playing on, when TEMP + PRINT kept the tweak.
-void WorldSlots::shadows(int s, bool running) {
+DBOY_COLD void WorldSlots::shadows(int s, bool running) {
     Shadow& sh = shadow_[s];
     const TempLog& lg = tp_.temp;
     const bool marked = (lg.worlds >> s & 1) != 0;
@@ -101,7 +101,7 @@ void WorldSlots::shadows(int s, bool running) {
     for (HeardHit& h : heard_) h.taken = (uint8_t)((h.taken & ~bit) | ((h.taken & homeBit) ? bit : 0));   // it has heard what the home copy has
 }
 
-void WorldSlots::landShadows(core::Tick t) {
+DBOY_COLD void WorldSlots::landShadows(core::Tick t) {
     for (int s = 0; s < cap::kWorldSlots; ++s) {
         Shadow& sh = shadow_[s];
         if (!sh.on || sh.landed) continue;
