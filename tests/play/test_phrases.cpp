@@ -7,6 +7,7 @@
 
 #include <vector>
 
+#include "app/FactoryPhrases.h"
 #include "app/Roles.h"
 #include "app/Sequencer.h"
 #include "app/Transport.h"
@@ -21,12 +22,15 @@ constexpr int kStep = cap::kTicksPerStep, kBar = core::kTicksPerBar;
 constexpr int kLane = 0, kOther = 1;
 constexpr uint16_t kA = 101, kB = 102, kChordId = 103;
 
-struct Note { uint32_t tick; int lane, pitch; };
+struct Note { uint32_t tick; int lane, pitch; uint64_t on, off; };
 struct Sink : app::NoteSink {
     std::vector<Note> notes;
-    int32_t n = 0;
-    int32_t noteOn(const app::NoteStart& s, int) override { notes.push_back({s.tick, s.lane, s.pitch}); return n++; }
-    void noteOff(int, int32_t, int) override {}
+    uint64_t block = 0;   // the sample the block being rendered starts on
+    int32_t noteOn(const app::NoteStart& s, int offset) override {
+        notes.push_back({s.tick, s.lane, s.pitch, block + (uint64_t)offset, 0});
+        return (int32_t)notes.size() - 1;
+    }
+    void noteOff(int, int32_t h, int offset) override { if (h >= 0 && h < (int32_t)notes.size()) notes[h].off = block + (uint64_t)offset; }
 };
 
 // Phrase A: 16 steps, on at 0 3 6 9 12 15 (notes 0..5); B: on at 1 and 9; the chord phrase: on at 0 and 8, kind CHORD.
@@ -50,6 +54,7 @@ app::Phrase phrase(uint16_t id, std::initializer_list<int> on, uint8_t kind = 0,
     return p;
 }
 
+uint16_t g_factory = 0;   // a factory phrase's id to keep in the table too
 struct Opts { uint16_t id = kA; uint8_t rotate = 0, rate = app::PR_NORMAL, rest = app::EN_PEAK, pitch = 0; int len = 16; int8_t micro = 0; };
 Opts g;
 
@@ -68,6 +73,10 @@ void build(app::Project& pj) {
     app::keepPhrase(pj, a);
     app::keepPhrase(pj, phrase(kB, {1, 9}));
     app::keepPhrase(pj, phrase(kChordId, {0, 8}, (uint8_t)app::Role::Chord));
+    for (int i = 0; g_factory && i < app::factoryPhraseCount(); ++i) {
+        app::Phrase f;
+        if (app::factoryPhrase(i, f) && f.id == g_factory) app::keepPhrase(pj, f);
+    }
     app::LaneHead& h = gr.lanes[kLane];
     for (int i = 0; i < 16; ++i) app::stepAt(gr, kLane, i).flags |= app::kStepOn;   // the lane's own steps: never heard while it plays a phrase
     h.source = app::SRC_PHRASE;
@@ -96,6 +105,7 @@ struct Run {
         const uint64_t frames = (uint64_t)bars * 16 * kRate * 60 / pj->bpm / 4;
         for (uint64_t f = 0; f < frames; f += 32) {
             each(*this);
+            sink.block = f;
             seq->process(32, (uint32_t)(f * 1000 / kRate));
         }
     }
@@ -210,9 +220,42 @@ void testChordPhrase() {
     CHECK(at0 >= 3 && at8 >= 3, "a chord phrase on a CHORD lane plays the chord (%d and %d notes)", at0, at8);
 }
 
+// Two of F04's factory phrases: LONG NOTE (lead, 32 steps, three hits held four steps at gate 120) and BURST ROLL (hat: a 4-hit ratchet on step 8)
+uint16_t factoryId(const char* name) {
+    for (int i = 0; i < app::factoryPhraseCount(); ++i) {
+        app::Phrase f;
+        if (app::factoryPhrase(i, f) && !strcmp(f.name, name)) return f.id;
+    }
+    return 0;
+}
+void testFactoryPhrases() {
+    g = Opts{};
+    g_factory = g.id = factoryId("LONG NOTE");
+    g.len = 32;
+    CHECK(g.id != 0, "LONG NOTE in the factory bank");
+    Run l;
+    l.play(2);
+    const std::vector<uint32_t> want = {0, 16 * kStep, 24 * kStep};
+    CHECK(same("long note", l.ticks(kLane, 2 * kBar), want), "LONG NOTE's hits");
+    const double stepSamples = kRate * 60.0 / l.pj->bpm / 4;
+    int held = 0;
+    for (const Note& n : l.sink.notes) held += n.lane == kLane && n.off > n.on && (n.off - n.on) / stepSamples > 3.5;
+    CHECK(held >= 3, "LONG NOTE's notes held past three and a half steps (%d)", held);
+    g = Opts{};
+    g_factory = g.id = factoryId("BURST ROLL");
+    CHECK(g.id != 0, "BURST ROLL in the factory bank");
+    Run b;
+    b.play(1);
+    int roll = 0;
+    for (uint32_t t : b.ticks(kLane, kBar)) roll += t >= 8u * kStep && t < 9u * kStep;
+    CHECK(roll == 4, "BURST ROLL: step 8 ratchets four times (%d)", roll);
+    g_factory = 0;
+}
+
 }   // namespace
 
 int main() {
+    testFactoryPhrases();
     testPlays();
     testRotate();
     testLengthAndRate();
