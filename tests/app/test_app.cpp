@@ -992,6 +992,54 @@ static void testHarmonyHold() {
     ok(r.ui->mode() != Mode::Record, "and REC's release does not open the recorder");
 }
 
+// STEP on a KEY or CHORD lane (H04c): the lane keys are its notes. Stopped they write at the cursor and move it on; with REC they write where
+// they fell; SHIFT + a key selects a lane; a FREE lane keeps the step grid. The NOTE knob shows the degree.
+static void testNoteKeys() {
+    Rig r;
+    int li = 0;
+    while (li < kLanes && r.pj->sounds[li].engine == core::unit::Sampler) ++li;
+    ok(li < kLanes, "a synth lane to play");
+    r.ui->keyDown(Key::Shift); r.tap(li); r.ui->keyUp(Key::Shift);
+    Ground& g = r.pj->grounds[r.tp.pat];
+    LaneHead& h = g.lanes[li];
+    h.pitch = (uint8_t)Follow::Key; h.base = 0; h.source = SRC_STEPS;
+    r.pj->key = 0; r.pj->scale = kScaleMajor;
+    for (int i = 0; i < h.len; ++i) { stepAt(g, li, i).flags &= (uint8_t)~kStepOn; stepAt(g, li, i).note = 0; }
+    r.step();
+    r.ui->ps.cursor = 0;
+    r.tap(2);
+    ok(stepOn(stepAt(g, li, 0)) && stepAt(g, li, 0).note == 2 && r.ui->ps.cursor == 1, "stopped: lane key 3 writes degree III at the cursor, which moves on");
+    r.ui->ps.cursor = 0;
+    ok(r.label(4) == "NOTE" && has(r.val(4), "III"), "NOTE shows the degree: " + r.val(4));
+    r.ui->ps.cursor = 1;
+    r.tap(9);
+    r.ui->ps.cursor = 1;
+    ok(stepAt(g, li, 1).note == 9 && has(r.val(4), "III +1"), "lane key 10: degree III an octave up: " + r.val(4));
+    h.pitch = (uint8_t)Follow::Chord;
+    ok(has(r.val(4), "ROOT +3"), "on a CHORD lane NOTE is a chord tone (ten tones up: the root three octaves up): " + r.val(4));
+    const int other = (li + 1) % kLanes;
+    r.ui->keyDown(Key::Shift); r.tap(other); r.ui->keyUp(Key::Shift);
+    ok(r.ui->sel() == other, "SHIFT + a lane key selects that lane");
+    r.ui->keyDown(Key::Shift); r.tap(li); r.ui->keyUp(Key::Shift);
+    h.pitch = (uint8_t)Follow::Free;
+    r.ui->ps.stepPage = 0;
+    const bool was = stepOn(stepAt(g, li, 3));
+    r.tap(3);
+    ok(stepOn(stepAt(g, li, 3)) != was && stepAt(g, li, 3).note == 0, "a FREE lane: lane key 4 toggles step 4");
+    h.pitch = (uint8_t)Follow::Key;
+    for (int i = 0; i < h.len; ++i) stepAt(g, li, i).flags &= (uint8_t)~kStepOn;
+    r.key(Key::Play);
+    r.run(300);
+    r.ui->keyDown(Key::Rec);
+    r.tap(4);
+    r.run(2);
+    r.ui->keyUp(Key::Rec);
+    r.ui->tick();
+    int on = 0, note = -1;
+    for (int i = 0; i < h.len; ++i) if (stepOn(stepAt(g, li, i))) { ++on; note = stepAt(g, li, i).note; }
+    ok(on == 1 && note == 4, "playing with REC: the note is written where it fell (" + std::to_string(on) + " steps, note " + std::to_string(note) + ")");
+}
+
 static void testProjectFile() {
     Rig r;
     r.info(); ok(r.ui->mode() == Mode::Info && r.label(0) == "KEY" && r.label(1) == "SCALE", "INFO's first row: T1 KEY, T2 SCALE");
@@ -5368,6 +5416,7 @@ int main() {
     testCost();
     testHarmony();
     testHarmonyHold();
+    testNoteKeys();
     testProjectFile();
     testDeleteSlot();
     testFactoryProjects();

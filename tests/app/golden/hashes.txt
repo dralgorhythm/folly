@@ -51,6 +51,7 @@ shift_turn c78d2f79232ecc21
 slice 6278de05e5adf4d0
 slice_edit 39fbeb3852dcaeb4
 smp 1e4a967ce9426458
+step-notes d67c49b7ab53b1e4
 step1 facea48261da912b
 step2 c004facb1c28cb5e
 step_empty 813fbac0a1cc2d3e

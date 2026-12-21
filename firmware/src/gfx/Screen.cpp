@@ -7,6 +7,7 @@
 #include "app/MidiMap.h"
 #include "app/Panel.h"
 #include "app/Roles.h"
+#include "app/StepNote.h"
 #include "app/Theory.h"
 #include "app/ListenFrom.h"
 #include "app/modes/ListenMode.h"
@@ -560,8 +561,10 @@ static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
                     break;
                 case RNote:
                     if (!exists) break;
-                    it[ni].kind = Item::Big; it[ni].text.sgn(st.c.note); ++ni;
-                    if (!smp) { it[ni].kind = Item::Note; noteName(it[ni].text, scaleNote(ln.root + st.c.note, pj.key, pj.scale)); ++ni; }
+                    it[ni].kind = Item::Big;
+                    if (smp || !stepDegree(pj, ln, st.c.note, it[ni].text)) it[ni].text.sgn(st.c.note);   // a KEY or CHORD lane: its degree (H04c)
+                    ++ni;
+                    if (!smp && stepPitch(pj, ln, st.c.note) >= 0) { it[ni].kind = Item::Note; noteName(it[ni].text, stepPitch(pj, ln, st.c.note)); ++ni; }
                     break;
                 case RVel:
                     if (!exists) break;
@@ -751,12 +754,12 @@ static void drawPopover(Canvas& cv, const Ui& ui, uint32_t acc, const Box& b) {
     } else {
         int notes[kMaxChordNotes];
         const int n = stepPitches(pj, ln, smp, st, notes);
-        const int played = clampi(scaleNote(ln.root + st.c.note, pj.key, pj.scale), 0, 127);
-        trackerNoteName(v, played);
+        const int played = stepPitch(pj, ln, st.c.note);   // (-1: a CHORD lane, it follows the chord)
+        if (played >= 0) trackerNoteName(v, played);
         v.add("  ").sgn(st.c.note);
         pr.line(0, "NOTE", v.c_str(), kInk, nullptr);
         v.clear();
-        v.num(floorDiv(played, 12) - 1);
+        if (played >= 0) v.num(floorDiv(played, 12) - 1); else v.add("-");
         pr.line(1, "OCTAVE", v.c_str(), kInk, nullptr);
         pr.line(2, "CHORD", kChords[st.chord].name, kInk, nullptr);
         v.clear();
@@ -828,7 +831,8 @@ static void drawTracker(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
             }
             Str<8> note;
             if (smp) { note.ch(st.c.note < 0 ? '-' : '+'); note.pad(st.c.note < 0 ? -st.c.note : st.c.note, 2); }
-            else trackerNoteName(note, clampi(scaleNote(ln.root + st.c.note, pj.key, pj.scale), 0, 127));
+            else if (stepPitch(pj, ln, st.c.note) >= 0) trackerNoteName(note, stepPitch(pj, ln, st.c.note));
+            else stepDegree(pj, ln, st.c.note, note);   // a CHORD lane: the tone
             cv.text(F::kMono400_16, x + 6, y + ty, note.c_str(), mix(kPartHex[li], kWhite, 200), Align::Left, 0, 0, a);
             Str<4> vel;
             vel.num(st.c.vel);

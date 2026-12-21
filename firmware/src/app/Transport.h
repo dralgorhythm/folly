@@ -14,17 +14,20 @@ namespace app {
 
 // A lane key played on HOME (design L9): the main loop posts it with the audio block and sample its press was stamped in (S07), the
 // sequencer plays it in the audio interrupt at that sample of a block, so taps keep their spacing however late the main loop reads them.
+constexpr int8_t kLiveBase = -128;   // LiveHit/RecHit::notch: the lane's BASE (a HOME tap), no note of its own
 struct LiveHit {
     uint8_t lane, vel;
     uint16_t frame;
     uint32_t block;
     uint8_t rec;   // REC is held or latched: the sequencer also says where in the Ground it fell (RecHit)
+    int8_t notch = kLiveBase;   // a note key on STEP (H04c): notches over BASE (KEY: scale degrees, CHORD: chord tones)
 };
 // Where a recorded tap fell (the sequencer's answer, for the main loop to write): the step of the Ground's lane and its timing offset.
 struct RecHit {
     uint8_t lane, vel;
     int8_t micro;    // ticks from the step's start, lim::kMicro
     uint16_t place;  // steps from the Ground's start (the lane's step is place % its length)
+    int8_t notch = kLiveBase;   // the note key's notch: the step's note (kLiveBase: the step keeps its note)
 };
 // One producer, one consumer (the main loop and the audio interrupt, either way round). A full ring refuses: the tap is counted as
 // dropped, never half-posted.

@@ -244,7 +244,8 @@ __attribute__((noinline)) void Sequencer::playLive(int frames) {   // (out of li
         e.note.slice = -1;
         e.note.sampler = smp ? 1 : 0;
         const Follow f = smp ? Follow::Free : laneFollowOf(head(li));   // a KEY or CHORD lane plays its BASE in the chord sounding now
-        e.note.pitch = (int8_t)(smp ? 0 : clampi(f == Follow::Free ? scaled(laneRoot(li)) : harmonyNote(laneRoot(li), f, head(li).base, chordAt(chord_.at)), 0, 127));
+        const int notch = head(li).base + (h.notch == kLiveBase ? 0 : h.notch);   // a note key (H04c): notches over BASE
+        e.note.pitch = (int8_t)(smp ? 0 : clampi(f == Follow::Free ? scaled(laneRoot(li)) : harmonyNote(laneRoot(li), f, notch, chordAt(chord_.at)), 0, 127));
         e.note.tick = core::tickOf(tp_.gstep >= 0 ? (uint32_t)tp_.gstep : 0u, 0);
         e.note.nLocks = 0;
         tp_.hitAtMs[li] = lastMs_;
@@ -258,7 +259,7 @@ __attribute__((noinline)) void Sequencer::playLive(int frames) {   // (out of li
             const int64_t t = (int64_t)g * cap::kTicksPerStep + (int64_t)(into * cap::kTicksPerStep + (into >= 0 ? 0.5 : -0.5));
             const int64_t slot = (t + cap::kTicksPerStep / 2) / cap::kTicksPerStep;   // the nearest step
             const int64_t ps = (int64_t)tp_.pstep - 1 + (slot - (int64_t)g);           // (pstep is one past the step played)
-            if (ps >= 0) tp_.recorded.push(RecHit{(uint8_t)li, h.vel, (int8_t)(t - slot * cap::kTicksPerStep), (uint16_t)ps});
+            if (ps >= 0) tp_.recorded.push(RecHit{(uint8_t)li, h.vel, (int8_t)(t - slot * cap::kTicksPerStep), (uint16_t)ps, h.notch});
         }
     }
 }
