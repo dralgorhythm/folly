@@ -34,7 +34,7 @@ class SongExport {
         : pj_(pj), tp_(tp), inst_(inst), lib_(lib), scratch_(scratch), files_(files) {}
 
     bool start(int kind, int song);
-    const char* why() const { return why_; }     // why it did not start, when that is not the card's doing
+    app::Toast why() const { return why_; }      // why it did not start, when that is not the card's doing (None: it is)
     void setMissing(int samples) { missing_ = samples; }   // samples the project uses that could not be loaded: it renders without them, and says so at the end
     bool step(app::ExportStatus& s, int blocks = 120);   // some more of it. False: it is over, and s.result says how
     void cancel() { cancel_ = true; }
@@ -62,7 +62,7 @@ class SongExport {
     bool savedDegrade_ = true, drain_ = false;
     uint32_t drained_ = 0;
     int missing_ = 0;
-    const char* why_ = nullptr;
+    app::Toast why_ = app::Toast::None;
     bool cancel_ = false, open_ = false, tail_ = false;
     uint8_t result_ = app::EXPORT_RUNNING;
     uint32_t frames_ = 0, songFrames_ = 0, quiet_ = 0, tailFrames_ = 0;

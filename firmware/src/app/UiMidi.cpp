@@ -10,7 +10,6 @@ static_assert(midi::ControlMap::kSlots == kCardSlots, "PC reaches every card slo
 
 void Ui::midiControl(const midi::Control& c) {
     if (exportSess_.running()) return;   // the whole instrument is busy (as for the keys)
-    Text t;
     switch (c.what) {
         case midi::Ctl::LoadSlot:
             slot_ = c.index;
@@ -31,16 +30,16 @@ void Ui::midiControl(const midi::Control& c) {
             else { throwLatch_[0] &= ~bit; throwHeld_[0] &= ~bit; }
             if (was == (c.value != 0)) return;   // (a controller repeats itself: say it once)
             throwSet(c.index, 0, c.value != 0);
-            say(t.add("LANE ").num(c.index + 1).add(c.value ? " THROWN TO A" : " THROW OFF").c_str());
+            say(c.value ? Toast::ThrownA : Toast::ThrowOff, c.index + 1);
             return;
         }
         case midi::Ctl::SlotOn:
             engine_.slotOn(c.index, c.value != 0);
-            say(t.add("SEND ").ch(c.index ? 'B' : 'A').add(c.value ? " ON" : " OFF").c_str());
+            say(c.value ? Toast::SendOn : Toast::SendOff, c.index ? "B" : "A");
             return;
         case midi::Ctl::InsertOn:
             engine_.insertOn(c.index, c.value != 0);
-            say(t.add("LANE ").num(c.index + 1).add(c.value ? " INSERT ON" : " INSERT OFF").c_str());
+            say(c.value ? Toast::InsertOn : Toast::InsertOff, c.index + 1);
             return;
         case midi::Ctl::None: return;
     }

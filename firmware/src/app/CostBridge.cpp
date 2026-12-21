@@ -244,33 +244,31 @@ void costBadge(Str<16>& out, const Project& pj, int part, int page, int param) {
     }
 }
 
-bool enforceHeavy(Project& pj, int part, int page, int param, Text& toast) {
+bool enforceHeavy(Project& pj, int part, int page, int param, ToastMsg& toast) {
     snd::Pages* pg = snd::synthPages(pj, part);
     const cost::VoiceDesc d = descOf(pj, part);
     if (cost::heavyRuleOk(d)) return false;
-    toast.clear();
     if (page == PG_FLT1 || !(page == PG_FLT2 && param == 0)) {
         // FILTER 1 chosen (or FILTER 2 switched on): FILTER 2 falls back
         pg[PG_FLT2][0] = (int16_t)menuOf(cost::lightFallback(d.f2));
-        toast.add("ONE HEAVY FILTER PER LANE: FILTER 2 > ").add(kModels[pg[PG_FLT2][0]]);
+        toast = ToastMsg{Toast::FilterNow, 2, 0, kModels[pg[PG_FLT2][0]]};
     } else {
         pg[PG_FLT1][0] = (int16_t)menuOf(cost::lightFallback(d.f1));
-        toast.add("ONE HEAVY FILTER PER LANE: FILTER 1 > ").add(kModels[pg[PG_FLT1][0]]);
+        toast = ToastMsg{Toast::FilterNow, 1, 0, kModels[pg[PG_FLT1][0]]};
     }
     return true;
 }
 
-int lockedValue(const Project& pj, int part, uint8_t key, int value, const Lock* locks, int nLocks, Text& toast) {
+int lockedValue(const Project& pj, int part, uint8_t key, int value, const Lock* locks, int nLocks, ToastMsg& toast) {
     if (key != lockKey(PG_FLT1, 0) && key != lockKey(PG_FLT2, 0) && key != lockKey(PG_FLT2, 5)) return value;
     Lock t[kLocksPerStep + 1];
     int n = 0;
     for (int k = 0; k < nLocks && n < kLocksPerStep; ++k) if (locks[k].key != key) t[n++] = locks[k];
     t[n++] = Lock{key, 0, (int16_t)value};
     if (cost::heavyRuleOk(descOf(pj, part, t, n))) return value;
-    toast.clear();
-    if (key == lockKey(PG_FLT2, 5)) { toast.add("ONE HEAVY FILTER PER LANE: LOCK STAYS OFF"); return 0; }
+    if (key == lockKey(PG_FLT2, 5)) { toast = ToastMsg{Toast::OneHeavyFilter}; return 0; }
     const int fb = menuOf(cost::lightFallback(modelFilter(value)));
-    toast.add("ONE HEAVY FILTER PER LANE: LOCK > ").add(kModels[fb]);
+    toast = ToastMsg{Toast::LockNow, 0, 0, kModels[fb]};
     return fb;
 }
 

@@ -152,7 +152,7 @@ struct WebServices : HostServices {
         if (c.autoCapture) linePos = (int)line.size() + kLineGap - (int)(kSr * 0.8);   // armed: the loop comes round in a moment and is taken whole
         return true;
     }
-    const char* recNoRoom() override { return "THIS PAGE IS FULL OF TAKES: RELOAD IT"; }
+    app::Toast recNoRoom() override { return app::Toast::NoRoomForTakes; }   // (the page is full of takes: a reload empties it)
     void recStop() override { recorder.stop(); }
     void recStatus(RecStatus& o) override {
         o.state = (uint8_t)recorder.state();
@@ -170,7 +170,7 @@ struct WebServices : HostServices {
     bool exportStart(int kind, int song) override;
     bool exportStep(ExportStatus& out) override;
     void exportCancel() override { if (exporter) exporter->cancel(); }
-    const char* exportWhy() override { return exporter && exporter->why() ? exporter->why() : "TOO LONG FOR THIS PAGE"; }
+    app::Toast exportWhy() override { return exporter && exporter->why() != app::Toast::None ? exporter->why() : app::Toast::TooLongForWeb; }
     const char* exportWhere() override { return "YOUR DOWNLOADS"; }
     const char* exportPlace() override { return "It comes to your browser as a download, several files as a zip."; }
     audio::SongExport* exporter = nullptr;

@@ -3,7 +3,7 @@
 //   - generates docs/CONTROLS.md: each face's knobs by their on-screen label, top row then bottom row (the reference sheets cite: a knob is
 //     named by its label, never by a number);
 //   - holds a ratchet (tests/app/golden/controls_blank.txt): a knob with no label, or a greyed knob that says nothing when turned
-//     (Cell::disabledMsg), may only be one already listed there. Fixing one shrinks the list; adding one needs DBOY_CONTROLS_ADD=1 and a
+//     (Cell::why), may only be one already listed there. Fixing one shrinks the list; adding one needs DBOY_CONTROLS_ADD=1 and a
 //     manifest reason.
 //   tests/build/controls_test                           check, diff docs/CONTROLS.md
 //   DBOY_UPDATE_GOLDEN=1 tests/build/controls_test      rewrite docs/CONTROLS.md, drop fixed entries from the list (never adds)
@@ -74,7 +74,7 @@ int main() {
                     std::string l = label(c);
                     const size_t sp = l.find_last_of(' ');
                     if (sp != std::string::npos && l.find_first_not_of("0123456789", sp + 1) == std::string::npos) l.erase(sp);
-                    sig += l + (c.dis ? "*" : "") + (c.dis && !c.disabledMsg ? "!" : "") + "|";
+                    sig += l + (c.dis ? "*" : "") + (c.dis && c.why == app::Toast::None ? "!" : "") + "|";
                 }
                 if (soundPlace(row.place)) s.engine = k.name;
                 else if (!seen.insert(s.place + "/" + s.face + "#" + sig).second) continue;     // the same knobs as a lane already walked
@@ -103,7 +103,7 @@ int main() {
             if (!c.tag.n || c.lock) {} else if (std::string(c.tag.c_str()) == "SHIFT") shown += " (SHIFT: more)";
             rows[i / 4] += (i % 4 ? " · " : "") + shown;
             if (l.empty()) { blanks.insert("blank " + at); ++nBlank; }
-            else if (c.dis && !c.disabledMsg) blanks.insert("silent " + at);
+            else if (c.dis && c.why == app::Toast::None) blanks.insert("silent " + at);
         }
         o << "| " << s.place << " | " << s.face << " | " << (s.engine.empty() ? "any" : s.engine) << " | " << rows[0] << " | " << rows[1] << " |\n";
     }
@@ -129,9 +129,9 @@ int main() {
                "# Fix one, then DBOY_UPDATE_GOLDEN=1 tests/build/controls_test. A new entry needs DBOY_CONTROLS_ADD=1 and a manifest reason.\n";
         for (const auto& b : blanks) if (allowed.count(b) || add) out << b << "\n";
         printf("wrote %s and %s (%zu fixed entries dropped)\n", DBOY_CONTROLS_DOC, listPath.c_str(), fixed.size());
-        if (!add) for (const auto& a : added) { printf("FAIL new %s: label it, give it a disabledMsg, or DBOY_CONTROLS_ADD=1 with a manifest reason\n", a.c_str()); ++fails; }
+        if (!add) for (const auto& a : added) { printf("FAIL new %s: label it, give it a why (app/Toasts.h), or DBOY_CONTROLS_ADD=1 with a manifest reason\n", a.c_str()); ++fails; }
     } else {
-        for (const auto& a : added) { printf("FAIL new %s: label it, give it a disabledMsg, or DBOY_CONTROLS_ADD=1 with a manifest reason\n", a.c_str()); ++fails; }
+        for (const auto& a : added) { printf("FAIL new %s: label it, give it a why (app/Toasts.h), or DBOY_CONTROLS_ADD=1 with a manifest reason\n", a.c_str()); ++fails; }
         for (const auto& f : fixed) { printf("FAIL fixed %s: drop it from the list (DBOY_UPDATE_GOLDEN=1 tests/build/controls_test)\n", f.c_str()); ++fails; }
         std::ifstream in(DBOY_CONTROLS_DOC);
         std::stringstream have;

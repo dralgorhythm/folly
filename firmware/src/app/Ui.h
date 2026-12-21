@@ -121,7 +121,7 @@ class Ui : public Panel, public ViewSource {
     int loadedSlot() const { return loadedSlot_; }
     int starter() const { return starter_; }   // the Starter MEMORY's NEW row deals next
     bool exporting() const { return exportSess_.running(); }
-    const char* exportNote() const { return exportSess_.note(); }   // how the last one ended, on EXPORT until the next
+    const char* exportNote() const { return exportSess_.noteText(); }   // how the last one ended, on EXPORT until the next
     const char* exportPlace() const { return exportSess_.place(); }
     const ExportStatus& exportStatus() const { return exportSess_.status(); }
     int exportSongIndex() const { return exportSess_.song(); }

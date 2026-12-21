@@ -3,6 +3,8 @@
 
 #include <stdint.h>
 
+#include "app/Toasts.h"
+
 namespace app {
 
 // Recording: what the REC screen's knobs say, and how it is going. (audio/Recorder.h does the work on the board.)
@@ -33,7 +35,7 @@ class Recorder {
     virtual bool recAvailable() { return false; }
     virtual void recListen(const RecSettings& s, bool on) {}   // the screen is open: the meter runs, the line input is on with this gain and monitor
     virtual bool recStart(const RecSettings& s) { return false; }   // false: no memory free
-    virtual const char* recNoRoom() { return "NO MEMORY FREE: SAVE, AND LOAD THE PROJECT AGAIN"; }   // what a refused recStart means here
+    virtual Toast recNoRoom() { return Toast::NoRoomForTakes; }   // what a refused recStart means here
     virtual void recStop() {}                            // waiting: gives up. Taking: the take ends
     virtual void recStatus(RecStatus& out) {}
     virtual int recKeep() { return -1; }                 // the take becomes a sample (saved to the card if there is one): its number, or -1

@@ -5,6 +5,7 @@
 
 #include "app/Fmt.h"
 #include "app/SampleLib.h"
+#include "app/Toasts.h"
 #include "app/roles/CardStore.h"
 #include "app/roles/Recorder.h"
 
@@ -33,24 +34,20 @@ public:
     void listen(bool on) { recorder_.recListen(set_, on); }       // the meter and the line input on (with these settings) or off
     void open() { listen(true); refresh(); }               // the REC screen has come up
 
-    // REC on the screen: start, arm, stop, give up, or (on a finished take) ask first and then start over. Returns what to say, null: nothing.
-    const char* key(int sampleCount) {
+    // REC on the screen: start, arm, stop, give up, or (on a finished take) ask first and then start over. Returns what to say (None: nothing).
+    Toast key(int sampleCount) {
         recorder_.recStatus(rec_);
-        if (rec_.state == REC_ARMED) { recorder_.recStop(); return "NOT WAITING ANY MORE"; }
-        if (rec_.state == REC_TAKING) { recorder_.recStop(); return nullptr; }
+        if (rec_.state == REC_ARMED) { recorder_.recStop(); return Toast::RecDisarmed; }
+        if (rec_.state == REC_TAKING) { recorder_.recStop(); return Toast::None; }
         if (rec_.state == REC_DONE) {   // AUTO STOP may have ended it unnoticed: the press that was meant to stop it must not lose it
-            if (!dropAsked_) { dropAsked_ = true; return "REC AGAIN DROPS THE TAKE" GLYPH_DOT "OK KEEPS IT"; }
+            if (!dropAsked_) { dropAsked_ = true; return Toast::RecAgainDrops; }
             recorder_.recDiscard();
         }
         dropAsked_ = false;
-        if (sampleCount >= kMaxSamples) {   // at REC, not at OK: a take that cannot be kept is not recorded at all
-            msg_.clear();
-            msg_.add("THE SAMPLE LIST IS FULL: ").num(kMaxSamples).add(" SAMPLES" GLYPH_DOT "NO ROOM FOR A TAKE");
-            return msg_.c_str();
-        }
+        if (sampleCount >= kMaxSamples) return Toast::SampleListFull;   // at REC, not at OK: a take that cannot be kept is not recorded at all
         if (!recorder_.recStart(set_)) return recorder_.recNoRoom();
         seen_ = set_.autoCapture ? REC_ARMED : REC_TAKING;
-        return set_.autoCapture ? "WAITING FOR SOUND" : "RECORDING";
+        return set_.autoCapture ? Toast::WaitingForSound : Toast::Recording;
     }
 
     // OK (or walking off): false when there is no finished take. Otherwise the take becomes a sample, `sample` its number, or -1 if it
@@ -62,15 +59,13 @@ public:
         sample = recorder_.recKeep();
         return true;
     }
-    // What a kept take's card save added to the message: nothing when it was saved.
-    void saveNote(Text& t) {
+    // Why a kept take is not on the card (None: it was saved).
+    ToastMsg saveNote() {
         const int err = recorder_.recSaveError();
-        if (err < 0) {
-            const char* why = card_.cardProblem();
-            t.add(GLYPH_DOT).add(why ? why : "NO CARD").add(": NOT SAVED");
-        } else if (err > 0) {
-            t.add(GLYPH_DOT "CARD ERROR ").num(err).add(": NOT SAVED");
-        }
+        if (err > 0) return ToastMsg{Toast::CardErrorNum, err};
+        if (err == 0) return ToastMsg{};
+        const Toast why = card_.cardProblem();
+        return ToastMsg{why != Toast::None ? why : Toast::NoCard};
     }
 
     // CLEAR: drops a finished take (true), or does nothing.
@@ -91,16 +86,17 @@ public:
     }
 
     // From the main loop while the REC screen shows: every kPollMs, the take's state and the meter. False: not yet. True: the screen is
-    // to be redrawn, and `msg` is what to say about a change of state, null: nothing.
-    bool poll(uint32_t now, const char*& msg) {
-        msg = nullptr;
+    // to be redrawn, and `msg` is what to say about a change of state (None: nothing).
+    bool poll(uint32_t now, Toast& msg) {
+        msg = Toast::None;
         if (now - last_ < kPollMs) return false;
         last_ = now;
         recorder_.recStatus(rec_);
         level_ = rec_.peak > level_ ? rec_.peak : level_ * 0.8f;
         if (rec_.state != seen_) {
-            if (rec_.state == REC_TAKING && seen_ == REC_ARMED) msg = "SOUND: RECORDING";
-            if (rec_.state == REC_DONE) msg = rec_.clipped ? "TAKE CLIPPED: LOWER THE GAIN" GLYPH_DOT "OK KEEPS, " GLYPH_RING " DROPS" : "OK KEEPS, " GLYPH_RING " DROPS, REC AGAIN";
+            if (rec_.state == REC_TAKING && seen_ == REC_ARMED) msg = Toast::Recording;
+            if (rec_.state == REC_DONE) msg = rec_.clipped ? Toast::TakeClipped : Toast::TakeDone;
+
             seen_ = rec_.state;
         }
         return true;
@@ -115,7 +111,6 @@ private:
     uint8_t seen_ = REC_IDLE;
     bool dropAsked_ = false;    // REC on a finished take has said it would drop it
     uint32_t last_ = 0;
-    Text msg_;
 };
 
 

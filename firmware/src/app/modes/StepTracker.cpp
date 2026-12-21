@@ -157,10 +157,8 @@ void StepMode::okUp() {
 void StepMode::clear() {
     const LaneHead& l = p_.lane();
     StepCore& st = p_.step(p_.ps.sel, p_.ps.cursor);
-    Text t;
     if (!stepPlays(p_.pattern(), p_.ps.sel, p_.ps.cursor, false)) {
-        t.add("STEP ").num(p_.ps.cursor + 1).add(" IS EMPTY");
-        p_.say(t.c_str());
+        p_.say(Toast::StepEmpty, p_.ps.cursor + 1);
         return;
     }
     Str<40> lab;
@@ -176,8 +174,8 @@ void StepMode::clear() {
         clearLocks(p_.pattern(), stepPos(p_.ps.sel, p_.ps.cursor));
     }
     close();
-    t.add("STEP ").num(p_.ps.cursor + 1).add(" REMOVED" GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
-    p_.say(t.c_str());
+    p_.say(Toast::StepRemoved, p_.ps.cursor + 1);
+
 }
 
 // A layer key is a lane here. Held, it is still what it is in the editor: a knob edits the step, and letting go after a while opens its lock (Panel::layerUp).

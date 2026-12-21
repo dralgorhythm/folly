@@ -6,6 +6,7 @@
 #include <string>
 
 #include "app/ToastCenter.h"
+#include "app/Toasts.h"
 
 using namespace app;
 
@@ -24,32 +25,32 @@ static void toastTests() {
     ok(says(t, 0, nullptr), "nothing said, no toast");
     ok(says(t, 5000, nullptr), "nothing said, no toast later either");
 
-    t.say("HELLO", 1000);
-    ok(says(t, 1000, "HELLO"), "shows at once");
-    ok(says(t, 1000 + ToastCenter::kToastMs - 1, "HELLO"), "still showing the last ms");
+    t.say(ToastMsg{Toast::Home}, 1000);
+    ok(says(t, 1000, "HOME"), "shows at once");
+    ok(says(t, 1000 + ToastCenter::kToastMs - 1, "HOME"), "still showing the last ms");
     ok(says(t, 1000 + ToastCenter::kToastMs, nullptr), "gone at the deadline");
     ok(says(t, 1000 + ToastCenter::kToastMs + 5000, nullptr), "stays gone");
 
-    t.say("FIRST", 2000);
-    t.say("SECOND", 2500);
-    ok(says(t, 2500, "SECOND"), "a new toast replaces the one showing");
-    ok(says(t, 2000 + ToastCenter::kToastMs, "SECOND"), "the replacement's time runs from when it was said");
+    t.say(ToastMsg{Toast::Temp}, 2000);
+    t.say(ToastMsg{Toast::Desk}, 2500);
+    ok(says(t, 2500, "DESK"), "a new toast replaces the one showing");
+    ok(says(t, 2000 + ToastCenter::kToastMs, "DESK"), "the replacement's time runs from when it was said");
     ok(says(t, 2500 + ToastCenter::kToastMs, nullptr), "and ends at its own deadline");
 
-    t.say("", 3000);
+    t.say(ToastMsg{}, 3000);
     ok(says(t, 3000, nullptr), "an empty message shows nothing");
 
-    // too long for the 96 bytes: cut, never overflowing
-    std::string longMsg(300, 'x');
-    t.say(longMsg.c_str(), 4000);
-    ok(t.toast(4000) && strlen(t.toast(4000)) == 95, "a long message is cut to the buffer");
+    // a long name is cut at kToastNameMax, the words after it stay
+    std::string longName(300, 'x');
+    t.say(ToastMsg{Toast::Loaded, 0, 0, longName.c_str()}, 4000);
+    ok(t.toast(4000) && strlen(t.toast(4000)) == (size_t)kToastNameMax + 7 && !strcmp(t.toast(4000) + kToastNameMax, " LOADED"), "a long name is cut, the words after it stay");
 
     // the clock wraps at 2^32: a toast across the wrap still lasts its time
     ToastCenter w;
     const uint32_t near = 0xFFFFFFFFu - 100;
-    w.say("WRAP", near);
-    ok(says(w, near + 50, "WRAP"), "shows before the wrap");
-    ok(says(w, near + 200, "WRAP"), "shows after the wrap");
+    w.say(ToastMsg{Toast::RecOn}, near);
+    ok(says(w, near + 50, "REC ON"), "shows before the wrap");
+    ok(says(w, near + 200, "REC ON"), "shows after the wrap");
     ok(says(w, near + ToastCenter::kToastMs, nullptr), "ends after the wrap");
 }
 
@@ -89,18 +90,18 @@ static void flashTests() {
 
     // the toast and the flash are independent
     ToastCenter b;
-    b.say("MSG", 100);
+    b.say(ToastMsg{Toast::RecOff}, 100);
     ok(!b.anyFlashing(100), "a toast starts no flash");
     b.flash(0, 100);
-    ok(says(b, 100, "MSG") && b.laneFlashing(0, 100), "both at once");
-    ok(says(b, 100 + ToastCenter::kFlashMs, "MSG") && !b.laneFlashing(0, 100 + ToastCenter::kFlashMs), "the flash ends first");
+    ok(says(b, 100, "REC OFF") && b.laneFlashing(0, 100), "both at once");
+    ok(says(b, 100 + ToastCenter::kFlashMs, "REC OFF") && !b.laneFlashing(0, 100 + ToastCenter::kFlashMs), "the flash ends first");
 }
 
 // changed(): true once for each start and each end, so the screen is redrawn then and not on every pass
 static void changedTests() {
     ToastCenter t;
     ok(!t.changed(0), "nothing happened, nothing to redraw");
-    t.say("A", 100);
+    t.say(ToastMsg{Toast::Home}, 100);
     ok(t.changed(100), "a toast starting redraws");
     ok(!t.changed(101), "once");
     ok(!t.changed(100 + ToastCenter::kToastMs - 1), "not while it shows");
@@ -114,14 +115,14 @@ static void changedTests() {
     ok(!t.changed(2000 + ToastCenter::kFlashMs + 1), "once");
 
     // replaced while showing: the screen is already showing a toast, the text is the Ui's own dirty()
-    t.say("B", 5000);
+    t.say(ToastMsg{Toast::Temp}, 5000);
     ok(t.changed(5000), "a toast after another has ended redraws");
-    t.say("C", 5200);
+    t.say(ToastMsg{Toast::Desk}, 5200);
     ok(!t.changed(5200), "a toast replaced while showing is no new change here (say() is dirtied by its caller)");
 
     // a toast and a flash that both start and end between two calls are not seen at all
     ToastCenter q;
-    q.say("X", 100);
+    q.say(ToastMsg{Toast::Home}, 100);
     q.flash(0, 100);
     ok(q.changed(100), "both starting redraws");
     ok(!q.changed(150), "and then once");
@@ -129,7 +130,23 @@ static void changedTests() {
     ok(!q.changed(100 + ToastCenter::kToastMs + 10), "and then once");
 }
 
+// The table (app/Toasts.h): its length rule holds by static_assert; here, what a message reads as once its numbers and name are in.
+static void tableTests() {
+    Str<96> t;
+    toastText(t, ToastMsg{Toast::LaneMuted, 3});
+    ok(!strcmp(t.c_str(), "LANE 3 MUTED"), "a number in its place: " + std::string(t.c_str()));
+    toastText(t, ToastMsg{Toast::PatternNext, 2, 1});
+    ok(!strcmp(t.c_str(), "P2 AFTER P1"), "two numbers in order: " + std::string(t.c_str()));
+    toastText(t, ToastMsg{Toast::ToLane, 4, 0, "KICK 909"});
+    ok(!strcmp(t.c_str(), "KICK 909 > LANE 4"), "a name and a number: " + std::string(t.c_str()));
+    toastText(t, ToastMsg{Toast::Name, 0, 0, nullptr});
+    ok(t.empty(), "no name: nothing");
+    ok(toastChars(GLYPH_RING " AGAIN DELETES @") == 16 + kToastNameMin, "a glyph counts as one character");
+    for (int i = 1; i < kToasts; ++i) ok(toastFits(kToastText[i]) && kToastText[i][0], "entry " + std::to_string(i) + " is a toast: " + kToastText[i]);
+}
+
 int main() {
+    tableTests();
     toastTests();
     flashTests();
     changedTests();

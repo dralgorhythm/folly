@@ -2478,7 +2478,7 @@ static void testSongExport(SampleLib* lib) {
     for (const int kind : {EXPORT_WAV, EXPORT_STEMS, EXPORT_MIDI}) {
         MemFiles f;
         audio::SongExport e(pj, tp, inst, *lib, scratch, f);
-        ok(!e.start(kind, 4) && e.why() && f.kept.empty(), "nothing to play makes no file, and says so");
+        ok(!e.start(kind, 4) && e.why() == app::Toast::NothingPlaysHere && f.kept.empty(), "nothing to play makes no file, and says so");
     }
     // (too many notes for a MIDI file needs a song: one Ground of 16 bars holds far fewer than kMidiMostNotes. It comes back with SONG.)
     // a header that cannot be put right fails, and the file goes
