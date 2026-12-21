@@ -16,6 +16,10 @@ int SampleLib::addCategory(const char* name) {
     return catCount++;
 }
 
+static const SampleLib* gLib = nullptr;
+void setSampleLib(const SampleLib* lib) { gLib = lib; }
+const SampleLib* sampleLib() { return gLib; }
+
 void SampleLib::keyOf(int i, char* out, int size) const {
     if (size <= 0) return;
     out[0] = 0;
