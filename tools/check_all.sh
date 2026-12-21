@@ -43,6 +43,9 @@ runf "reported|FAILED" python3 tools/deck.py --self-test
 step "the twelve Starters (each Starter's brief: sounds, worlds, lanes against the firmware; StarterTable.inc is what it bakes)"
 runf "starters:|FAILED" python3 tools/starters.py check
 runf "reported|FAILED" python3 tools/starters.py --self-test
+step "the factory phrases (content/phrases: KINDs, hits, notes, the palette's thirds, a phrase per Starter; PhraseTable.inc is what it bakes)"
+runf "phrases:|FAILED" python3 tools/phrases.py check
+runf "reported|FAILED" python3 tools/phrases.py --self-test
 
 step "factory engine presets (content/engines: the data against the engines, the files it bakes, the E1 E4 E6 render lints)"
 runf "engine_presets:.*(ok|FAILED|E[0-9]|not)|FAILED" python3 tools/engine_presets.py check
