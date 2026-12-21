@@ -163,7 +163,7 @@ class Sequencer {
     bool laneMuted(int li) const { return pj_.sounds[li].mute != 0; }
     uint8_t laneSound(int li) const { return (uint8_t)li; }   // what NoteStart::part and the sink's calls name
     bool laneSampler(int li) const { return pj_.sounds[li].engine == core::unit::Sampler; }
-    int laneRoot(int li) const { return head(li).root; }
+    __attribute__((always_inline)) int laneRoot(int li) const { return head(li).root; }   // (inline: -Os outlines it once it has enough callers, and the step block pays a call per lane)
     double laneLevel(int) const { return 1.0; }   // a sound's level is COLOUR LEVEL, the instrument's gain (the converter folds today's lane level in)
     const Arp& laneArp(int li) const { return head(li).arp; }
     int laneSample(int li) const { return pj_.sounds[li].params[0]; }
@@ -309,13 +309,18 @@ class Sequencer {
         uint16_t serial = 0;       // counts deals: a lane's led voicing is good while its chord's serial holds
         uint8_t ground = 0, slot = 0, degree = 0, flags = 0;   // flags: ChordFlag (Transport.h)
         uint8_t scale = 0;         // the scale its quality comes from: the project's, or its parallel when the slot borrows
-        uint8_t pscale = 0;        // the project scale it was dealt under (an edit re-deals its tones)
+        uint8_t pscale = 0xff;     // the project scale its tones were worked out under; 0xff: not yet (worked out on a pitched lane's first note)
         int root = 0;              // its root, semitones above the tonic
         int iv[kMaxChordNotes] = {};   // its tones above the root, stacked to a ninth (a triad reads the first three)
     };
     static constexpr core::Tick kNoAdvance = 0xffffffffu;
     static Follow laneFollowOf(const LaneHead& h) { const Follow f = (Follow)h.pitch; return f == Follow::Key || f == Follow::Chord ? f : Follow::Free; }   // AUTO: FREE until sounds carry roles
-    const HeardChord& chordAt(core::Tick t) const { return queued_.at > chord_.at && t >= queued_.at ? queued_ : chord_; }
+    // The chord sounding at tick t, its tones worked out (once per chord and SCALE: a Ground of FREE lanes never pays for them)
+    const HeardChord& chordAt(core::Tick t) {
+        HeardChord& c = queued_.at > chord_.at && t >= queued_.at ? queued_ : chord_;
+        if (c.pscale != pj_.scale) dealTones(c);
+        return c;
+    }
     void startHarmony(core::Tick at);
     void stepHarmony(core::Tick tick, int ps);
     void deal(HeardChord& c, int gi, core::Tick at, const HeardChord* from, int startBar);
@@ -415,6 +420,10 @@ class Sequencer {
     uint16_t followers_[kLanes] = {};   // FOLLOW: a bit per lane following lane i (findFollowers)
     uint32_t followLanes_ = 0;   // the lanes whose SOURCE was FOLLOW at the last step line (none: followers_ is all clear)
     uint32_t groundPass_ = 0;     // passes of the playing Ground since it landed or PLAY (lanePass)
+    uint16_t groundBpm_ = kFollowBpm;     // the playing Ground's own tempo and swing (bpm, swing), as readTempo last read them
+    uint8_t groundSwing_ = kFollowSwing;
+    int clockBpm_ = -1, clockSwing_ = -1;   // the tempo and swing the tick clock runs at (process: a new one takes hold at the next step)
+    void readTempo() { const Ground& g = ground(); groundBpm_ = g.bpm; groundSwing_ = g.swing; }
     HeardChord chord_, queued_;   // sounding, and dealt for the next bar line (queued_.at > chord_.at while one waits)
     core::Tick advanceAt_ = kNoAdvance;   // ADV_WORLD: the earliest hit on the progression's channel not yet spent on a change
     core::Tick advanceSpent_ = 0;         // the bar line of the last world-driven change: a hit before it (one burst) is spent
@@ -422,10 +431,6 @@ class Sequencer {
     int voice_[kLanes][kMaxChordNotes] = {};   // each CHORD lane's last led voicing, before SPREAD (voiceLead's prev)
     uint8_t voiceN_[kLanes] = {};
     uint16_t voiceSerial_[kLanes] = {}, voiceKey_[kLanes] = {};   // the chord and (notch, stack, spread) it was led for
-    uint16_t groundBpm_ = kFollowBpm;     // the playing Ground's own tempo and swing (bpm, swing), as readTempo last read them
-    uint8_t groundSwing_ = kFollowSwing;
-    int clockBpm_ = -1, clockSwing_ = -1;   // the tempo and swing the tick clock runs at (process: a new one takes hold at the next step)
-    void readTempo() { const Ground& g = ground(); groundBpm_ = g.bpm; groundSwing_ = g.swing; }
     static_assert(kLanes <= 16, "early_ has a bit per lane");
 };
 

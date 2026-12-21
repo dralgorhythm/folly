@@ -237,7 +237,7 @@ __attribute__((noinline)) void Sequencer::playLive(int frames) {   // (out of li
         e.note.slice = -1;
         e.note.sampler = smp ? 1 : 0;
         const Follow f = smp ? Follow::Free : laneFollowOf(head(li));   // a KEY or CHORD lane plays its BASE in the chord sounding now
-        e.note.pitch = (int8_t)(smp ? 0 : clampi(f == Follow::Free ? scaled(laneRoot(li)) : harmonyNote(laneRoot(li), f, head(li).base, chord_), 0, 127));
+        e.note.pitch = (int8_t)(smp ? 0 : clampi(f == Follow::Free ? scaled(laneRoot(li)) : harmonyNote(laneRoot(li), f, head(li).base, chordAt(chord_.at)), 0, 127));
         e.note.tick = core::tickOf(tp_.gstep >= 0 ? (uint32_t)tp_.gstep : 0u, 0);
         e.note.nLocks = 0;
         tp_.hitAtMs[li] = lastMs_;
@@ -549,10 +549,10 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
     const bool smp = laneSampler(li);
     // one step becomes one or more notes: a single note, a chord (all at once, or strummed), or an arpeggio spread over the step
     const Follow f = smp ? Follow::Free : laneFollowOf(head(li));   // a sampler lane reads the note as a pitch offset in semitones
-    const int pct = f == Follow::Free ? 0 : head(li).stray;
     int notes[kMaxChordNotes];
     const int nn = f == Follow::Free ? chordNotes((smp ? 0 : laneRoot(li)) + st.note, clampi(st.chord, 0, kChordCount - 1), st.inv, st.spread, notes)
                                      : pitchedNotes(li, f, st, chordAt(core::tickAt(line)), notes);   // KEY, CHORD: in key already, never scaled
+    const bool scale = !smp && f == Follow::Free;   // the project scale: FREE synth lanes only
     const float vel01 = (float)(st.vel * laneLevel(li) / 127.0);
     const int hitVel = clampi((int)(vel01 * 127.0f + 0.5f), 1, 127);
     if (heardLanes_ >> li & 1) hear(li, tick, st.vel, 0, 0, kFromSteps);   // (a slot that follows this lane hears the step once, on its tick)
@@ -589,9 +589,8 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
     e.note.nLocks = (uint8_t)ns;
     if (nf) pushFxLocks(li, part, fxl, nf, at < line ? at : line, line + kPosPerStep);
     // a note at `pos` (plus `lagSec`, a strum's), `gate` long; both in musical time, so the tick clock places them, swing and all
-    auto emit = [&](core::TickPos pos, double lagSec, int pitch, uint32_t gate, uint32_t k) {
-        if (f != Follow::Free) pitch = strayed(li, pct, f, pitch, core::tickAt(pos), k);
-        else if (!smp) pitch = scaled(pitch);   // the project scale: synth lanes only
+    auto emit = [&](core::TickPos pos, double lagSec, int pitch, uint32_t gate) {
+        if (scale) pitch = scaled(pitch);
         e.note.pitch = (int8_t)clampi(pitch, smp ? -48 : 0, smp ? 48 : 127);
         e.note.sampler = smp ? 1 : 0;
         e.note.tick = core::tickAt(pos);
@@ -600,7 +599,6 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
         e.gate = gate;
         e.at = timeOf(e);
         push(e);
-        return pitch;
     };
     const Arp& arp = laneArp(li);
     if (arp.mode > 0) {
@@ -609,20 +607,24 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
         int seq[kMaxArpNotes];
         uint32_t k = 0;
         arpSeq(notes, nn, arp.mode, clampi(arp.oct, 1, 4), count, [&]() { return draw(li, core::purpose::Arp, k++) / 4294967296.0; }, seq);
+        if (f != Follow::Free && head(li).stray)   // STRAY, each arpeggio note on its own tick
+            for (int n = 0; n < count; ++n) seq[n] = strayed(li, head(li).stray, f, seq[n], core::tickAt(at + n * sub), 0);
         probe(ProbeKind::Hit, tick, li, kStepOrigin, hitVel);   // (an arpeggio already splits its step: a ratchet does not)
         if (followed) hitFollowers(li, hi, nowMs);
         for (int n = 0; n < count; ++n) {
-            const int p = emit(at + n * sub, 0.0, seq[n], (uint32_t)(sub * arp.gate / 100), 0);
-            if (followed) echoNote(e, li, f == Follow::Free ? seq[n] : p);   // (its pitch before the scale; a KEY or CHORD lane's as it played)
+            emit(at + n * sub, 0.0, seq[n], (uint32_t)(sub * arp.gate / 100));
+            if (followed) echoNote(e, li, seq[n]);   // (its pitch before the scale; a KEY or CHORD lane's as it plays)
         }
     } else {
         uint32_t gate = (uint32_t)(kPosPerStep * st.gate / 32);
+        if (f != Follow::Free && head(li).stray)   // STRAY, note k of the step on its k-th dice (a ratchet repeats the step's notes as they fell)
+            for (int k = 0; k < nn; ++k) notes[k] = strayed(li, head(li).stray, f, notes[k], tick, (uint32_t)k);
         if (ratchets == 1) {
             probe(ProbeKind::Hit, tick, li, kStepOrigin, hitVel);
             if (followed) hitFollowers(li, hi, nowMs);
             for (int k = 0; k < nn; ++k) {
-                const int p = emit(at, k * st.strum / 1000.0, notes[k], gate, (uint32_t)k);
-                if (followed) echoNote(e, li, f == Follow::Free ? notes[k] : p);
+                emit(at, k * st.strum / 1000.0, notes[k], gate);
+                if (followed) echoNote(e, li, notes[k]);
             }
         } else {   // a ratchet splits the step into even hits, each the step's notes, none longer than its share (32-bit: no division call)
             const uint32_t sub = (uint32_t)kPosPerStep / (uint32_t)ratchets;
@@ -632,8 +634,8 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
                 if (probe_) probe(ProbeKind::Hit, core::tickAt(pos), li, kStepOrigin, hitVel);
                 if (followed) { HitInfo hr = hi; hr.t = core::tickAt(pos); hitFollowers(li, hr, nowMs); }
                 for (int k = 0; k < nn; ++k) {
-                    const int p = emit(pos, k * st.strum / 1000.0, notes[k], gate, (uint32_t)k);
-                    if (followed) echoNote(e, li, f == Follow::Free ? notes[k] : p);
+                    emit(pos, k * st.strum / 1000.0, notes[k], gate);
+                    if (followed) echoNote(e, li, notes[k]);
                 }
             }
         }
@@ -1174,7 +1176,6 @@ void Sequencer::startHarmony(core::Tick at) {
 
 void Sequencer::stepHarmony(core::Tick tick, int ps) {
     const int gi = tp_.pat < kGrounds ? tp_.pat : 0;
-    if (chord_.pscale != pj_.scale) { dealTones(chord_); dealTones(queued_); }   // a SCALE edit: the same slots, their new tones
     if (ps % cap::kStepsPerBar == 0 && tick != chord_.at) {   // a bar line: the queued chord sounds (dealt now if no step dealt it: a Ground landing)
         if (queued_.at == tick && queued_.ground == gi) chord_ = queued_;
         else deal(chord_, gi, tick, chord_.ground == gi ? &chord_ : nullptr, 0);
@@ -1216,7 +1217,8 @@ void Sequencer::deal(HeardChord& c, int gi, core::Tick at, const HeardChord* fro
     c.bar = (uint16_t)bar;
     c.ground = (uint8_t)gi;
     c.slot = (uint8_t)slot;
-    dealTones(c);
+    c.pscale = 0xff;   // (its tones: on the first note that needs them, chordAt)
+    c.serial = ++chordSerial_ ? chordSerial_ : ++chordSerial_;   // (0 is no chord: a lane's voicing starts unled)
 }
 
 void Sequencer::dealTones(HeardChord& c) {
@@ -1225,7 +1227,7 @@ void Sequencer::dealTones(HeardChord& c) {
     const int sc = scaleSteps(c.scale) == 12 ? kScaleMajor : c.scale;   // (OFF stacks MAJOR's chords: diatonicChord)
     c.root = degreeNote(0, sc, c.degree);
     diatonicChord(c.scale, c.degree, kMaxChordNotes, c.iv);
-    c.serial = ++chordSerial_ ? chordSerial_ : ++chordSerial_;   // (0 is no chord: a lane's voicing starts unled)
+    c.serial = ++chordSerial_ ? chordSerial_ : ++chordSerial_;   // (new tones: a lane's led voicing is led again)
 }
 
 void Sequencer::dealQueued(core::Tick at, int gi) {
@@ -1290,7 +1292,7 @@ int Sequencer::chordVoicing(int li, const HeardChord& c, int tonic, int notch, i
 // STRAY (design 14.2): with chance `pct` the note moves one notch off the harmony, a scale step on CHORD, a semitone on KEY (app::stray). The dice
 // are the run seed's on the note's tick; the k-th note of one step (a chord) draws nth(.., 2k) and its direction nth(.., 2k + 1). Every stray is
 // marked in the probe trace with the note it left.
-int Sequencer::strayed(int li, int pct, Follow f, int note, core::Tick t, uint32_t k) const {
+__attribute__((noinline)) int Sequencer::strayed(int li, int pct, Follow f, int note, core::Tick t, uint32_t k) const {
     if (!pct) return note;
     const uint32_t r0 = core::rnd(runSeed_, (uint8_t)li, t, core::purpose::Stray);
     if ((int)core::below(core::nth(r0, 2 * k), 100) >= pct) return note;

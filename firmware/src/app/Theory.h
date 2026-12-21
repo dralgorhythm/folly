@@ -128,9 +128,15 @@ inline int voiceChord(int root, const int* iv, int n, int inv, int spread, int* 
 }
 inline int chordNotes(int root, int chord, int inv, int spread, int* out) {
     const Chord& c = kChords[chord];
-    int iv[kMaxChordNotes];
-    for (int i = 0; i < c.count; ++i) iv[i] = c.iv[i];
-    return voiceChord(root, iv, c.count, inv, spread, out);
+    int n = c.count;
+    int v[kMaxChordNotes];
+    for (int i = 0; i < n; ++i) v[i] = c.iv[i];
+    invertUp(v, n, inv);
+    if (spread)
+        for (int i = 0; i < n; ++i) if (i % 2) v[i] += 12;
+    sortUp(v, n);
+    for (int i = 0; i < n; ++i) out[i] = root + v[i];
+    return n;
 }
 
 // `count` notes of the arpeggio over `notes` across `oct` octaves. `rnd` returns [0, 1).
