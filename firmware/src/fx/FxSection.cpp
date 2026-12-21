@@ -55,11 +55,7 @@ void FxSection::apply(const FxSettings& fx, int bpm) {
     punch_.setBpm(bpm);   // REPEAT's slices
     haveApplied_ = true;
     auto R = [&](int view, const int16_t* v, int i) { return (float)fxReal(fxDef(view, i), v[i]); };
-    for (int p = 0; p < kSounds; ++p)
-        for (int e = 0; e < EFFECTS; ++e) {
-            const float s = fx.send[p][e] < 0 ? 0.0f : fx.send[p][e] > 127 ? 1.0f : fx.send[p][e] / 127.0f;
-            send_[p][e].set(s);
-        }
+    pushSends(fx);
     const int16_t* d = fx.delay;
     delay_.set((float)delayMs(d[0], d[1], bpm), R(FX_DELAY, d, 2) / 100.0f, R(FX_DELAY, d, 3), R(FX_DELAY, d, 4) / 100.0f, R(FX_DELAY, d, 5) / 100.0f,
                R(FX_DELAY, d, 6), R(FX_DELAY, d, 7) / 100.0f);
@@ -147,6 +143,32 @@ void FxSection::process(float* const partL[kSounds], float* const partR[kSounds]
         block(pl, pr, gain, sounding, outL + off, outR + off, m, off);
     }
     duck_.endCall();
+}
+
+void FxSection::pushSends(const FxSettings& fx) {
+    for (int e = 0; e < EFFECTS; ++e) {
+        int col = e == CHORUS ? kChorusColumn : -1;
+        uint32_t thrown = 0;
+        for (int s = 0; s < cap::kSendSlots; ++s) if (slotEff_[s] == e) { col = s; thrown = throw_[s]; }
+        for (int p = 0; p < kSounds; ++p) {
+            const int16_t v = (thrown >> p) & 1u ? 127 : col < 0 ? 0 : fx.send[p][col];
+            send_[p][e].set(v < 0 ? 0.0f : v > 127 ? 1.0f : v / 127.0f);
+        }
+    }
+}
+
+void FxSection::setSlot(int slot, int eff) {
+    if (slot < 0 || slot >= cap::kSendSlots || eff < 0 || eff >= EFFECTS || slotEff_[slot] == eff) return;
+    for (int s = 0; s < cap::kSendSlots; ++s) if (slotEff_[s] == eff) slotEff_[s] = slotEff_[slot];   // the other slot held it: they swap
+    slotEff_[slot] = (int8_t)eff;
+    if (haveApplied_) pushSends(applied_);   // (the sends glide to their new effects; a slot's old effect rings out)
+}
+
+void FxSection::setThrow(int part, int slot, bool on) {
+    if (part < 0 || part >= kSounds || slot < 0 || slot >= cap::kSendSlots) return;
+    const uint32_t bit = 1u << part, was = throw_[slot];
+    throw_[slot] = on ? was | bit : was & ~bit;
+    if (throw_[slot] != was && haveApplied_) pushSends(applied_);
 }
 
 void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], const float gain[kSounds], uint32_t sounding, float* outL, float* outR, int n, int base) {

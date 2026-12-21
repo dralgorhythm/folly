@@ -509,6 +509,12 @@ target_compile_definitions(fx_switch PRIVATE FX_HALF_RATE=1)
 target_compile_options(fx_switch PRIVATE -fsingle-precision-constant)
 target_link_libraries(fx_switch PRIVATE fw_dsp_float)
 add_test(NAME fx_switch COMMAND fx_switch)
+add_executable(fx_slots fx/fx_slots.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # send slots A/B: routing, swap, ring-out, the chorus column
+target_include_directories(fx_slots PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_definitions(fx_slots PRIVATE FX_HALF_RATE=1)
+target_compile_options(fx_slots PRIVATE -fsingle-precision-constant)
+target_link_libraries(fx_slots PRIVATE fw_dsp_float)
+add_test(NAME fx_slots COMMAND fx_slots)
 add_executable(fx_duck fx/fx_duck.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # DUCK: the pump's shape, no click, amount 0 untouched
 target_include_directories(fx_duck PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_definitions(fx_duck PRIVATE FX_HALF_RATE=1)

@@ -2,6 +2,7 @@
 // knob glides, so a jump is no click; back at the centre the mix is untouched again. REPEAT: untouched at the centre while it records; right
 // loops the slice that just played (its length from the tempo and the knob's stop), rolls and lets go without a click.
 #include <math.h>
+#include <stdlib.h>
 #include <stdio.h>
 
 #include <vector>
@@ -39,7 +40,8 @@ static float sig(long t) { return 0.4f * sinf(0.0007f * (float)t) + 0.3f * sinf(
 
 static void repeat() {
     using R = fx::FxRepeat;
-    ok(R::stopOf(0) == R::OFF && R::stopOf(10) == R::OFF && R::stopOf(-800) == R::OFF, "REPEAT: the centre and the left are off", 0.0);
+    ok(R::stopOf(0) == R::OFF && R::stopOf(10) == R::OFF && R::stopOf(-10) == R::OFF && !R::tripletOf(-10), "REPEAT: the centre is off", 0.0);
+    ok(R::stopOf(-700) == R::SIXTEENTH && R::tripletOf(-700) && !R::tripletOf(700), "REPEAT: left is the same stops, as triplets", 0.0);
     ok(R::stopOf(11) == R::QUARTER && R::stopOf(400) == R::EIGHTH && R::stopOf(700) == R::SIXTEENTH && R::stopOf(1000) == R::THIRTYSECOND,
        "REPEAT: the stops run quarter to thirty-second to the right", 0.0);
     constexpr int kBpm = 120;
@@ -74,6 +76,16 @@ static void repeat() {
         per = fmax(per, fabs(out[(size_t)(grabAt + 2 * sixteenth + k)] - out[(size_t)(grabAt + sixteenth + k)]));
     ok(err < 1.0 / R::kStore, "REPEAT: it loops the sixteenth that just played (largest error against it)", err);
     ok(per == 0.0 && p.running(), "REPEAT: each pass of the slice is the same, seams included", per);
+    // left: the sixteenth triplet, two thirds as long, from the same grab point
+    p.set(-700, 0);
+    run(t + 4 * sixteenth);   // count-ok: a few passes
+    ok(p.running() && std::abs(p.repeat().sliceLen() - sixteenth * 2 / 3) <= 1, "REPEAT left: a sixteenth triplet (slice length)", (double)p.repeat().sliceLen());   // count-ok: a triplet is two thirds
+    {
+        const long a = t - 2 * p.repeat().sliceLen();
+        double tp = 0;
+        for (int k = 0; k < p.repeat().sliceLen(); ++k) tp = fmax(tp, fabs(out[(size_t)(a + k)] - out[(size_t)(a - p.repeat().sliceLen() + k)]));
+        ok(tp == 0.0, "REPEAT left: each pass of the triplet is the same", tp);
+    }
     // let go: after one fade the mix is back, bit for bit
     p.set(0, 0);
     const long back = t;
@@ -88,14 +100,14 @@ static void repeat() {
     q.setBpm(kBpm);
     float prev = 0.0f, maxStep = 0.0f;
     for (int b = 0; b < (int)(4.0f * kSr) / kBlock; ++b) {
-        const int at[] = {0, 1000, 1400, 1800, 2200, 3000};                        // count-ok: blocks where the knob moves
-        const int to[] = {0, 400, 700, 1000, 11, 0};                               // count-ok: centre, 1/8, 1/16, 1/32, 1/4, centre
-        for (int k = 0; k < 6; ++k) if (b == at[k]) q.set(to[k], 0);              // count-ok: the moves above
+        const int at[] = {0, 1000, 1400, 1800, 2200, 2600, 3000};                        // count-ok: blocks where the knob moves
+        const int to[] = {0, 400, 700, 1000, 11, -700, 0};                         // count-ok: centre, 1/8, 1/16, 1/32, 1/4, 1/16T, centre
+        for (int k = 0; k < 7; ++k) if (b == at[k]) q.set(to[k], 0);              // count-ok: the moves above
         for (int i = 0; i < kBlock; ++i) l[i] = r[i] = 0.5f * sinf(6.2831853f * 220.0f * (float)(b * kBlock + i) / kSr);
         q.process(l, r, kBlock);
         for (int i = 0; i < kBlock; ++i) { maxStep = fmaxf(maxStep, fabsf(l[i] - prev)); prev = l[i]; }
     }
-    ok(maxStep < 0.05f, "REPEAT: grab, rolls and release make no click (largest step; the sine moves 0.016)", maxStep);
+    ok(maxStep < 0.05f, "REPEAT: grab, rolls, a triplet and release make no click (largest step; the sine moves 0.016)", maxStep);
 }
 
 int main() {
