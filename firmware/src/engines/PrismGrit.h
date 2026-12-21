@@ -36,7 +36,7 @@ struct State {
     float wowPrev;
     float phase, held;        // the converter's clock and the value it holds
     float seam, seamPrev;     // LOOP ERR's position through the cycle and the last input
-    float cyc;                // the oscillator's cycles per sample this block (LOOP ERR's seam rate)
+    float cyc;                // the oscillator's cycles per sample this block, at most 0.5 (LOOP ERR's seam rate)
     float gain, gainStep;     // the drift's level, ramped across the control block
 };
 
@@ -80,13 +80,13 @@ inline float control(State& s, const Coef& c, int n, float sr) {
     return st;
 }
 
-inline float encode(float x, const Coef& c) {   // mu-law, sign kept
-    const float a = lean::fastLog2(1.0f + c.mu * fabsf(x)) / c.l2mu;
-    return x < 0.0f ? -a : a;
-}
-inline float decode(float q, const Coef& c) {
-    const float a = (lean::fastExp2(fabsf(q) * c.l2mu) - 1.0f) / c.mu;
-    return q < 0.0f ? -a : a;
+// One capture (out of line: it runs at RATE, not per sample): mu-law in (COMPAND), BITS, mu-law out. The sign rides along, so the curve and the rounding see the magnitude.
+__attribute__((noinline)) inline float capture(float x, const Coef& c) {
+    float a = fabsf(x);
+    if (c.mu > 0.0f) a = lean::fastLog2(1.0f + c.mu * a) / c.l2mu;
+    if (c.levels > 0.0f) a = (float)lrintf(a * c.levels) / c.levels;
+    if (c.mu > 0.0f) a = (lean::fastExp2(a * c.l2mu) - 1.0f) / c.mu;
+    return copysignf(a, x);
 }
 
 // The stage's share of a voice, in cost units (QEMU, engine.prism.va.grit and its parts, 2026-12-21): the converter 0.15, mu-law 0.29 a
@@ -96,32 +96,11 @@ inline float cost(const Coef& c) {
     return (c.conv ? 0.15f : 0.0f) + (c.mu > 0.0f ? 0.29f * c.inc : 0.0f) + (c.loop > 0.0f ? 0.06f : 0.0f) + (c.move ? 0.02f : 0.0f);
 }
 
-// The converter over m samples; G: the drift's level ramp rides along (else the gain is 1 and costs nothing).
-template <bool G>
-inline void convert(State& s, const Coef& c, float* buf, int m) {
-    const float inc = c.inc, lv = c.levels, mix = c.mix, dg = s.gainStep;
-    const bool comp = c.mu > 0.0f;
-    float ph = s.phase, held = s.held, g = s.gain;
-    for (int j = 0; j < m; ++j) {
-        const float x = buf[j];
-        ph += inc;
-        if (ph >= 1.0f) {
-            ph -= 1.0f;
-            float q = comp ? encode(x, c) : x;
-            if (lv > 0.0f) q = (float)lrintf(q * lv) / lv;
-            held = comp ? decode(q, c) : q;
-        }
-        const float y = x + mix * (held - x);
-        if (G) { buf[j] = y * g; g += dg; } else buf[j] = y;
-    }
-    s.phase = ph; s.held = held;
-    if (G) s.gain = g;
-}
-
-// m samples in place (m <= the control block). Only when c.on.
-inline void block(State& s, const Coef& c, float* buf, int m) {
+// m samples in place (m <= the control block). Only when c.on. Out of line, as PRISM's other optional blocks: a patch without GRIT doesn't
+// carry it in render(), and it takes its own line in the ITCM list.
+__attribute__((noinline)) inline void block(State& s, const Coef& c, float* buf, int m) {
     if (c.loop > 0.0f) {
-        const float inc = fminf(s.cyc, 0.5f), amt = c.loop;
+        const float inc = s.cyc, amt = c.loop;
         float seam = s.seam, prev = s.seamPrev;
         for (int j = 0; j < m; ++j) {
             const float x = buf[j];
@@ -133,11 +112,23 @@ inline void block(State& s, const Coef& c, float* buf, int m) {
         s.seam = seam; s.seamPrev = prev;
     }
     if (c.conv) {
-        if (c.drift > 0.0f) convert<true>(s, c, buf, m);
-        else convert<false>(s, c, buf, m);
-    } else if (c.drift > 0.0f) {
+        const float inc = c.inc, mix = c.mix;
+        float ph = s.phase, held = s.held;
+        for (int j = 0; j < m; ++j) {
+            const float x = buf[j];
+            ph += inc;
+            if (ph >= 1.0f) {
+                ph -= 1.0f;
+                held = capture(x, c);
+            }
+            buf[j] = x + mix * (held - x);
+        }
+        s.phase = ph; s.held = held;
+    }
+    if (c.drift > 0.0f) {   // the drift's level ramp
+        const float dg = s.gainStep;
         float g = s.gain;
-        for (int j = 0; j < m; ++j) { buf[j] *= g; g += s.gainStep; }
+        for (int j = 0; j < m; ++j) { buf[j] *= g; g += dg; }
         s.gain = g;
     }
 }

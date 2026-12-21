@@ -609,7 +609,7 @@ PRISM_COLD void setBlock(Voice& v, const Patch& P, const ModIn& mod, bool card, 
     const float shape = P.shape;
     const float semis = v.pitch + grit::control(v.grit, P.grit, kCtl, P.sr) + (P.dest == kToPitch ? 2.0f * lfo : 0.0f);   // GRIT's DRIFT and WOW
     const float cyc = hzOf(semis) * P.invSr;
-    v.grit.cyc = cyc;
+    v.grit.cyc = fminf(cyc, 0.5f);
     Block& b = v.b;
     b.card = 0;
     b.sync = 0;
