@@ -26,21 +26,24 @@ constexpr int kBars = 8;
 struct Sink : app::NoteSink {
     int hits[app::kLanes] = {};
     std::vector<int> pitches;   // every hit's lane * 128 + pitch, in order
+    std::vector<int> frames;    // and when it sounded: a card may move hits in time alone
+    int block = 0;
     int32_t n = 0;
-    int32_t noteOn(const app::NoteStart& s, int) override { ++hits[s.lane]; pitches.push_back(s.lane * 128 + s.pitch); return n++; }
+    int32_t noteOn(const app::NoteStart& s, int offset) override { ++hits[s.lane]; frames.push_back(block + offset); pitches.push_back(s.lane * 128 + s.pitch); return n++; }
     void noteOff(int, int32_t, int) override {}
 };
 
-// Eight bars of `pj` from PLAY.
-Sink play(app::Project& pj, int bpm) {
+// Eight bars of `pj` from PLAY; `card` lands on the first bar line (0: none).
+Sink play(app::Project& pj, int bpm, uint16_t card = app::kNoCard) {
     app::Transport tp;
     Sink sink;
     app::Sequencer seq(pj, tp, sink);
     seq.setSampleRate(kRate);
     tp.playing = 1;
     tp.playGen = 1;
+    if (card) tp.landings.push({core::LandKind::CardLand, core::LandGrid::Bar, 0, 0, card});
     const uint64_t frames = (uint64_t)kBars * 16 * kRate * 60 / bpm / 4;
-    for (uint64_t f = 0; f < frames; f += 32) seq.process(32, (uint32_t)(f * 1000 / kRate));
+    for (uint64_t f = 0; f < frames; f += 32) { sink.block = (int)f; seq.process(32, (uint32_t)(f * 1000 / kRate)); }
     return sink;
 }
 
@@ -64,6 +67,8 @@ int main() {
     CHECK(!dealStarter(pj, kStarters[0].card, cap::kGrounds, true) && memcmp(&pj, &before, sizeof pj) == 0, "no such Ground: nothing changes");
 
     float worst = 0;
+    uint64_t dealt = 0;   // a bit per card id some Starter deals
+    static_assert(kDeckCards < 64, "a bit per card");
     for (const StarterDef& s : kStarters) {
         const char* name = cardById(s.card)->name;
         makeNewProject(pj);
@@ -97,7 +102,7 @@ int main() {
         before = other;
         dealStarter(other, s.card, 3, false);
         CHECK(memcmp(other.sounds, before.sounds, sizeof other.sounds) == 0 && memcmp(&other.grounds[0], &before.grounds[0], sizeof(Ground)) == 0 &&
-              other.key == before.key && other.scale == before.scale, "%s without its kit touches no sound, no other Ground, not the key", name);
+              other.key == before.key && other.scale == before.scale && !memcmp(other.hand, before.hand, sizeof other.hand), "%s without its kit touches no sound, no other Ground, not the key, not the hand", name);
         CHECK(memcmp(&other.grounds[3], &pj.grounds[0], sizeof(Ground)) == 0, "%s makes the same Ground wherever it is dealt", name);
 
         // it plays: every lane it fills sounds within eight bars, the rest stay silent
@@ -106,6 +111,23 @@ int main() {
             if (l < s.nLanes) CHECK(sink.hits[l] > 0, "%s: lane %d (%s) sounds within %d bars", name, l + 1, kKitSounds[factoryKit(s.kit)->sound0 + l].preset, kBars);
             else CHECK(sink.hits[l] == 0, "%s: empty lane %d is silent", name, l + 1);
         }
+
+        // its hand (B2): each card is one that lands here: it changes what the lanes play, or how a lane sounds. A words-only Dare asks the player
+        before = pj;
+        for (uint16_t id : before.hand) {
+            const CardDef* c = cardById(id);
+            if (!id) continue;
+            CHECK(c && c->suit != CardSuit::Starter, "%s: hand card %d is a Dare or a Move", name, id);
+            if (!c) continue;
+            dealt |= 1ull << id;
+            pj = before;
+            const Sink with = play(pj, s.bpm, id);
+            bool moved = with.pitches != sink.pitches || with.frames != sink.frames || memcmp(&pj.fx, &before.fx, sizeof pj.fx) != 0;
+            for (int l = 0; l < s.nLanes; ++l) moved |= memcmp(pj.sounds[l].colour, before.sounds[l].colour, sizeof pj.sounds[l].colour) != 0;
+            CHECK(moved || !c->nFx, "%s: its card %s changes something here", name, c->name);
+        }
+        CHECK(before.hand[0] && before.hand[1] && before.hand[2], "%s deals a hand of at least three cards", name);
+        pj = before;
 
         // the progression reaches the notes: the same eight bars over a drone on I play other pitches
         if (s.nChords > 1) {
@@ -123,6 +145,9 @@ int main() {
         CHECK(cost <= kVoiceBudget, "%s: %.2f voice units, the budget is %d", name, cost, kVoiceBudget);
         printf("%-16s %3d BPM, %d lanes, %5.2f of %d voice units\n", name, s.bpm, s.nLanes, cost, kVoiceBudget);
     }
+    int reached = 0;
+    for (int i = 0; i < kDeckCards; ++i) reached += (int)(dealt >> kDeck[i].id & 1);
+    printf("starters: their hands reach %d of the deck's %d Dares and Moves\n", reached, kDeckCards - kStarterCount);
     printf("starters: worst kit %.2f of %d voice units\n", worst, kVoiceBudget);
     if (fails) printf("%d failure(s)\n", fails);
     else printf("starters: all pass\n");
