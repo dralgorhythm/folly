@@ -38,6 +38,7 @@ function(with_engines t)
     target_sources(${t} PRIVATE ${_engine_srcs})
     target_link_libraries(${t} PRIVATE fw_dsp)
 endfunction()
+add_compile_definitions(DBOY_SEQ_WARM=1)   # the sequencer's warm-ahead hints run in every host test that plays (staged OFF on the board; hints never change output)
 add_compile_definitions(DBOY_LOCKED_CHECK=1)   # every host test that plays checks the sequencer's skipped lock searches against the pool (Sequencer.h stepRead)
 add_compile_definitions(DBOY_PRESET_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../content/presets"
     DBOY_PRESET_MORE="${CMAKE_CURRENT_SOURCE_DIR}/../content/presets2:${CMAKE_CURRENT_SOURCE_DIR}/../content/synthwave:${CMAKE_CURRENT_SOURCE_DIR}/../content/techno:${CMAKE_CURRENT_SOURCE_DIR}/../content/synthpop:${CMAKE_CURRENT_SOURCE_DIR}/../content/trance:${CMAKE_CURRENT_SOURCE_DIR}/../content/ebm:${CMAKE_CURRENT_SOURCE_DIR}/../content/royksopp:${CMAKE_CURRENT_SOURCE_DIR}/../content/delerium:${CMAKE_CURRENT_SOURCE_DIR}/../content/voice:${CMAKE_CURRENT_SOURCE_DIR}/../content/prism")   # the library the tests load: content/presets and the folders the card is also given (tests/app/PresetHost.h)

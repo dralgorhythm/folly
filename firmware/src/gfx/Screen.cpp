@@ -1267,6 +1267,8 @@ struct Sleeve {
     uint32_t col = 0;
     uint16_t seed = 0;
     bool on = false;
+    const int16_t* data = nullptr;   // a sample's audio, when it is loaded: its picture is its own waveform
+    uint32_t len = 0;
 };
 static uint32_t roleColour(int role) {
     switch (roleDesc((uint8_t)role).group) {
@@ -1332,6 +1334,19 @@ static void roleGlyph(Canvas& cv, int cx, int cy, int p, int role, uint32_t c, u
 static void sleeveArt(Canvas& cv, const Sleeve& s, int cx, int cy, int p, uint32_t ink, uint32_t bg) {
     if (s.kind == 0) { roleGlyph(cv, cx, cy, p, s.role, ink, bg); return; }
     uint32_t h = seedHash(s.seed);
+    if (s.kind == 1 && s.data && s.len) {   // the waveform: each column's peak, from a few dozen frames of its stretch (cheap at any length)
+        constexpr int kTaps = 32;
+        const int kCols = p >= 6 ? 24 : 12, cw = 12 * p / kCols;   // a big sleeve: finer columns over the same width
+        for (int c = 0; c < kCols; ++c) {
+            const uint32_t a = (uint32_t)((uint64_t)s.len * c / kCols), b = (uint32_t)((uint64_t)s.len * (c + 1) / kCols);
+            const uint32_t step = b > a + kTaps ? (b - a) / kTaps : 1;
+            int pk = 0;
+            for (uint32_t i = a; i < b; i += step) { const int v = s.data[i] < 0 ? -s.data[i] : s.data[i]; if (v > pk) pk = v; }
+            const int amp = 1 + (int)(5.0f * sqrtf((float)pk / 32768.0f) + 0.5f);   // art pixels each way, 1..6, square-root scaled so a tail still shows
+            cv.fill(cx + (c - kCols / 2) * cw, cy - amp * p, cw - 1 > 0 ? cw - 1 : 1, 2 * amp * p, ink);
+        }
+        return;
+    }
     if (s.kind == 1) {
         for (int x = -6; x < 6; ++x, h = seedHash(h)) {   // count-ok: twelve art pixels across
             const int a = 1 + (int)(h % 5) * (6 - (x < 0 ? -x : x)) / 6;
@@ -1404,6 +1419,8 @@ static void drawBrowse(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t
             s.kind = 1;
             s.role = lib.items[it].cat;
             s.name = lib.items[it].name;
+            s.data = lib.items[it].data;
+            s.len = lib.items[it].length;
             s.sub.add(lib.cats[lib.items[it].cat]);
             if (lib.items[it].length) s.sub.add("  ").fixed(lib.seconds(it), 2).add(" s");   // known once the sample has been loaded
             for (int k = 0; k < kLanes; ++k)
