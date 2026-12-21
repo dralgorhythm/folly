@@ -42,6 +42,9 @@ constexpr int kShakeWithinTicks = 96;
 // Energy: at least two ranks in every preset (so Energy thins it), and hits at level e are a subset of hits at e + 1.
 constexpr int kRanksMin = 2;
 
+// Every world (kernel-bounds.md): each reading moves at least this % of full scale over kReadingBars in at least one preset.
+constexpr int kReadingMovePct = 15, kReadingBars = 8;
+
 // Contract rules: no channel under the 6-tick gap (the host drops nothing); velocity <= 127; state <= cap::kWorldBytes;
 // CYCLE with Mischief 0 loops exactly (1, 2 and 4 bars); Mischief changes a CYCLE's passes; the seed only moves where
 // the beads start (two seeds give the same density from bar 4 on, within kSeedHitsTolPct of the larger count).

@@ -201,6 +201,31 @@ static void testKnobMaps() {
     for (int e = 0; e < tombola::kEdges; ++e) CHECK(tombola::edgeValue(e) == e * 127 / 5, "edge value %d", e);
 }
 
+// Every world (research/kernel-bounds.md): each named reading moves at least kReadingMovePct of full scale over 8 bars in at
+// least one preset, or a LISTEN on it is dead.
+static void testReadingsMove() {
+    for (int r = 0; r < cap::kReadings; ++r) {
+        int best = 0;
+        const char* who = "";
+        for (int p = 0; p < tombola::kPresets; ++p) {
+            Slot s;
+            start(s, &tombola::kDesc, kSeeds[0], preset(p));
+            TimedHit h[64];
+            int lo = 65535, hi = 0;
+            for (Tick t = 0; t < (Tick)(bounds::kSettleBars + bounds::kReadingBars) * kTicksPerBar; ++t) {
+                worlds::tick(s, t, h, 64);
+                if (t < (Tick)bounds::kSettleBars * kTicksPerBar) continue;
+                lo = std::min(lo, (int)s.readings[r]);
+                hi = std::max(hi, (int)s.readings[r]);
+            }
+            const int pct = (hi - lo) * 100 / 65535;
+            if (pct > best) { best = pct; who = name(p); }
+        }
+        CHECK(best >= bounds::kReadingMovePct, "%s moves only %d%% in any preset", tombola::kDesc.readingName[r], best);
+        printf("  %-8s moves %d%% (%s)\n", tombola::kDesc.readingName[r], best, who);
+    }
+}
+
 static void testRegistry() {
     CHECK(find(core::unit::Tombola) == &tombola::kDesc, "registry row");
     CHECK(tombola::kDesc.stateBytes <= cap::kWorldBytes && tombola::kDesc.channels <= cap::kWorldChannels, "caps");
@@ -351,6 +376,7 @@ int main() {
     testCycleLoops();
     testEnergySubset();
     testSeed();
+    testReadingsMove();
     testRegistry();
     testFace();
     testGoldens(golden.c_str());
