@@ -1390,7 +1390,7 @@ static void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
         const int i = top + row + kNewSlot;
         const int y = 140 + row * 28;
         if (i == kNewSlot) {   // the Starter it deals next, and that card's plain line
-            const CardDef& c = *cardById(kStarters[ui.starter()].card);
+            const CardDef& c = Panel::starterCard(ui.starter());
             Str<24> n;
             n.upper(c.name);
             ListRow r{"NEW", n.c_str(), c.plain, "", i == ui.slot(), false};

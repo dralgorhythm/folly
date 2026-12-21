@@ -910,7 +910,7 @@ void Ui::loadSlot() {
     if (!keep) { say("NO MEMORY FOR UNDO" GLYPH_DOT "NOT LOADED"); return; }
     int missing = 0;
     if (i == kNewSlot) {                      // a new song, dealt from the Starter STARTER shows; the next NEW deals the one after it
-        const CardDef& c = *cardById(kStarters[starter_].card);
+        const CardDef& c = starterCard(starter_);
         *keep = pj_;
         Str<40> lab;
         lab.add("NEW SONG FROM ").add(c.name);
@@ -921,7 +921,7 @@ void Ui::loadSlot() {
         memset(pj_.name, 0, sizeof(pj_.name));
         memcpy(pj_.name, name.c_str(), (size_t)name.size());
         loadedSlot_ = kNewSlot;
-        starter_ = (starter_ + 1) % kStarterCount;
+        starter_ = (starter_ + 1) % starterCount();
         loaded();
         t.add(pj_.name).add(" DEALT" GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
         say(t.c_str());
