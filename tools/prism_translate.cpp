@@ -25,7 +25,9 @@
 // Output: one TSV row per preset and note, then a summary on stderr. The gaps column names what the rules dropped (see kGapNames).
 // Tuning a rule (env): PT_SET="4=300,14=0" overrides PRISM values after translate(); PT_LEAN=1 prints each preset's lean values; PT_BANDS=1 the
 // signed PRISM - CATHODE difference per third-octave band; PT_DUMP=1 both voices' bands at the loudest frame; PT_BANDS_TO=N grades the bands
-// under N only (diagnostic: what a PRISM change would win). kx("PT_...") marks a factor fitted over the library; set it to sweep.
+// under N only (diagnostic: what a PRISM change would win); PT_CSET="43=0" sets CATHODE values first (page * 8 + knob), to test whether a
+// gap is what fails a preset: zeroing GRIT DRIFT, COMPAND, LOOP ERR and WOW (43, 41, 44, 45) changed no pass (2026-12-21), so the grit gap
+// names an audible loss the grade does not see, not a blocker. kx("PT_...") marks a factor fitted over the library; set it to sweep.
 #include <dirent.h>
 #include <math.h>
 #include <stdio.h>
@@ -315,9 +317,14 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     uint32_t gaps = 0;
     for (int i = 0; i < pr::kParams; ++i) v[i] = pr::kDesc.params[i].def;
     // the oscillator: the louder one leads, the other is a detuned twin, a sync master, or dropped
-    const int d = P.level[1] > P.level[0] ? 1 : 0, o = 1 - d;
+    // A bank beside a basic shape leads whatever the levels: PRISM's OSC 2 plays VA's shapes and a sine but no bank, so the bank takes
+    // WAVETABLE (BANK) and the other plays as OSC 2. Before, the quieter bank was dropped (the osc2-interval gap). Only while the bank is at
+    // least half as loud: OSC 2 tops out at the lead's level, and a quieter bank was better dropped (Mask Chew passes that way).
+    const int louder = P.level[1] > P.level[0] ? 1 : 0, bk = P.bank[0] >= 0 ? 0 : 1;
+    const bool bankLeads = (P.bank[0] >= 0) != (P.bank[1] >= 0) && P.level[1 - bk] > 0.05f && P.level[bk] >= kx("PT_BANK_LEAD", 0.5f) * P.level[1 - bk];
+    const int d = bankLeads ? bk : louder, o = 1 - d;
     const Kind kd = kindOf(P, d), ko = kindOf(P, o);
-    const bool twin = P.level[o] > 0.15f * P.level[d] && P.level[o] > 0.05f;
+    const bool twin = bankLeads || (P.level[o] > 0.15f * P.level[d] && P.level[o] > 0.05f);
     const float dSemis = P.semis[d] - P.semis[o];
     if (P.level[0] < 0.02f && P.level[1] < 0.02f) gaps |= kGapNoiseOnly;
     float pitch = P.semis[d], timbre = 0, morph = 0, shape = 0;
@@ -692,6 +699,15 @@ int main(int argc, char** argv) {
     for (Item& it : items) {
         const int id = it.id;
         const char* const itemName = it.name.c_str();
+        if (const char* set = getenv("PT_CSET"))   // diagnostic: PT_CSET="43=0" overrides CATHODE values (page * 8 + knob: 43 GRIT DRIFT) before both renders
+            for (const char* c = set; *c;) {
+                char* e;
+                const long i = strtol(c, &e, 10);
+                if (*e != '=') break;
+                const long x = strtol(e + 1, &e, 10);
+                if (i >= 0 && i < engines::cathode::kParams) it.cv[i] = (int16_t)x;
+                c = *e == ',' ? e + 1 : e;
+            }
         const int16_t* const cv = it.cv;
         const bool banksOk = loadBanks(it.b);
         app::Sound s{};
@@ -701,9 +717,9 @@ int main(int argc, char** argv) {
         lean::Params P;
         lean::makeParams(ap, *gTables, P);
         if (getenv("PT_DUMP") || getenv("PT_LEAN"))   // PT_LEAN: this line alone, for every preset
-            fprintf(stderr, "lean: %s %d lev %.2f %.2f semis %.2f %.2f pos %.2f %.2f bank %d %d sine %d %d pd %d %d uni %d det %.2f ring %.2f sync %.2f sub %.2f/%d noise %.2f model %d cut %.0f q %.2f drive %.2f kt %.2f env %.2f atk %.0f dec %.0f sus %.2f rel %.0f lfo %.2f/%d/%d dep %.2f grit %d clip %.2f f2 %d hpf %.0f\n",
+            fprintf(stderr, "lean: %s %d lev %.2f %.2f semis %.2f %.2f pos %.2f %.2f bank %d %d sine %d %d pd %d %d uni %d det %.2f ring %.2f sync %.2f sub %.2f/%d noise %.2f model %d cut %.0f q %.2f drive %.2f kt %.2f env %.2f atk %.0f dec %.0f sus %.2f rel %.0f lfo %.2f/%d/%d dep %.2f grit %d bits %.1f rate %.0f mix %.2f comp %.2f drift %.2f wow %.2f loop %.2f clip %.2f f2 %d hpf %.0f\n",
                     it.src.c_str(), id, P.level[0], P.level[1], P.semis[0], P.semis[1], P.pos[0], P.pos[1], P.bank[0], P.bank[1], P.sine[0], P.sine[1], P.pd[0], P.pd[1], P.unison, P.uniDetune, P.ring, P.sync, P.subLevel, P.subOct,
-                    P.noise, P.model, P.cutoff, P.q, P.drive, P.keyTrack, P.envAmt, P.atkMs, P.decMs, P.sustain, P.relMs, P.lfoRate, P.lfoShape, P.lfoDest, P.lfoDepth, P.gritOn, P.clip, P.f2on, P.hpf);
+                    P.noise, P.model, P.cutoff, P.q, P.drive, P.keyTrack, P.envAmt, P.atkMs, P.decMs, P.sustain, P.relMs, P.lfoRate, P.lfoShape, P.lfoDest, P.lfoDepth, P.gritOn, P.gritBits, P.gritRate, P.gritMix, P.gritCompand, P.gritDrift, P.gritWow, P.gritLoopErr, P.clip, P.f2on, P.hpf);
         gWho = it.src + " " + std::to_string(id);
         Trial rule{};
         uint32_t gaps = translate(P, rule.v);
