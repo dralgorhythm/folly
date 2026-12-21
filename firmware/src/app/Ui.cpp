@@ -60,7 +60,8 @@ void Ui::settle() {
 ModeController& Ui::controller() {
     switch (ps.mode) {
         case Mode::Play: return playMode_;
-        case Mode::ProjectM: case Mode::Info: return projectMode_;
+        case Mode::ProjectM: return projectMode_;
+        case Mode::Info: return harmonyMode_.face() == HarmonyMode::LIST ? (ModeController&)projectMode_ : harmonyMode_;   // INFO: HARMONY, then the list
         case Mode::Step: return stepMode_;
         case Mode::Sound: return soundMode_;
         case Mode::Mixer: return mixerMode_;
@@ -390,6 +391,7 @@ int Ui::face() const {
     if (p == Place::Step) return stepMode_.sub() == 0 ? 0 : stepMode_.sub() == 2 ? 1 : 2;
     if (p == Place::World) return worldMode_.slot();   // its faces are the two slots, A and B
     if (p == Place::Fx) return fxMode_.face();         // DESK, SLOTS
+    if (p == Place::Info) return harmonyMode_.face();  // HARMONY, SETUP
     if (p == Place::Excite || p == Place::Body || p == Place::Colour) {
         const UnitId e = sound().engine;
         for (int i = 0, n = facesOf(p, e); i < n; ++i)
@@ -412,6 +414,7 @@ bool Ui::stepFace(int dir) {
     soundMode_.endEdit();
     if (p == Place::Step) stepMode_.setFace(f);
     else if (p == Place::Fx) fxMode_.setFace(f);
+    else if (p == Place::Info) harmonyMode_.setFace(f);
     else setMode(Mode::Sound, faceOf(p, sound().engine, f).page);
     say(faceOf(p, sound().engine, f).name);
     return true;
@@ -438,6 +441,7 @@ void Ui::openPlace(const ViewRow& v) {
         case Place::Fx: setMode(Mode::Fx); fxMode_.entered(); break;
         case Place::File: browseMode_.open(); setMode(Mode::Browse); break;
         case Place::World: worldMode_.entered(); setMode(Mode::World); break;
+        case Place::Info: harmonyMode_.setFace(HarmonyMode::HARMONY); setMode(Mode::Info); break;   // face one first (design 11.2)
         default: setMode(v.mode); break;
     }
 }

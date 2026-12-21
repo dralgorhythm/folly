@@ -156,7 +156,9 @@ struct Rig {
     void fx() { if (ui->mode() != Mode::Fx) key(Key::ModK); }
     void mix() { if (ui->mode() != Mode::Mixer) key(Key::Glob); }
     void memory() { if (ui->mode() != Mode::ProjectM) key(Key::Mixer); }
-    void info() { if (ui->mode() != Mode::Info) key(Key::Info); }
+    // INFO's SETUP list (its face two; HARMONY is face one, H04a)
+    void info() { if (ui->mode() != Mode::Info) key(Key::Info); if (ui->face() == 0) key(Key::Right); }
+    void harmony() { if (ui->mode() != Mode::Info) key(Key::Info); if (ui->face() != 0) key(Key::Left); }
     void file() { key(Key::File); }
     // the keys as tests written before the panel map pressed them: FX's key cycled its views, STEP's its faces (in the old order), a sound key opened its page
     void fxNext() { if (ui->mode() != Mode::Fx) key(Key::ModK); else key(Key::Down); }
@@ -919,6 +921,34 @@ static void testCost() {
     }
     ok(effTotal(*r.pj, lad, lad.count) < voiceTotal(*r.pj), "fully degraded costs less");
     ok(partEd(*r.pj, 7).priority > partEd(*r.pj, 0).priority && partEd(*r.pj, 7).priority > partEd(*r.pj, 1).priority, "the sampler lanes are kept longest");
+}
+
+// HARMONY (H04a): INFO's face one. Its knobs, the slot keys, and the arrows to SETUP.
+static void testHarmony() {
+    Rig r;
+    r.key(Key::Info);
+    ok(r.ui->mode() == Mode::Info && r.ui->face() == 0, "INFO opens on HARMONY");
+    static const char* const kLabels[] = {"KEY", "SCALE", "STACK", "SPREAD", "RATE", "LENGTH", "WANDER", "ADVANCE"};
+    bool labels = true;
+    for (int i = 0; i < 8; ++i) labels = labels && r.label(i) == kLabels[i];
+    ok(labels, "HARMONY's knobs: KEY SCALE STACK SPREAD / RATE LENGTH WANDER ADVANCE");
+    Progression& pg = r.pj->grounds[r.tp.pat].prog;
+    r.turn(5, 3 - pg.length); ok(pg.length == 3, "LENGTH sets the slots in use");
+    r.turn(2, 1); ok(pg.stack == 1, "STACK: a seventh");
+    r.turn(4, 1); ok(pg.rate == 2, "RATE: two bars a chord");
+    const int d0 = pg.slots[0].degree;
+    r.key(Key::Up); ok(pg.slots[0].degree == (d0 + 1) % 7, "+ steps the slot's chord");
+    r.shiftKey(Key::Right); ok(r.ui->harmonySlot() == 1 && r.ui->face() == 0, "SHIFT + ▷ moves the slot cursor, not the face");
+    const int d1 = pg.slots[1].degree;
+    r.key(Key::Down); ok(pg.slots[1].degree == (d1 + 6) % 7 && pg.slots[0].degree == (d0 + 1) % 7, "− steps the cursor's slot only");
+    r.key(Key::Ok); ok(pg.slots[1].flags & kSlotBorrow, "OK borrows the slot");
+    r.key(Key::Ok); ok(!(pg.slots[1].flags & kSlotBorrow), "and again puts it back in key");
+    r.shiftKey(Key::Left); r.shiftKey(Key::Left); ok(r.ui->harmonySlot() == 2, "the cursor goes round inside LENGTH");
+    r.turn(5, -2); ok(pg.length == 1 && r.ui->harmonySlot() == 0, "a shorter progression pulls the cursor in");
+    r.turn(6, 1); ok(pg.wander > 0, "WANDER");
+    r.turn(7, 1); ok(pg.advance == ADV_WORLD && r.cell(4).dis, "ADVANCE WORLD; RATE is then dimmed");
+    r.key(Key::Right); ok(r.ui->face() == 1 && r.label(2) == "CLOCK", "▷: the SETUP list");
+    r.key(Key::Info); r.key(Key::Info); ok(r.ui->face() == 0, "the INFO key opens face one again");
 }
 
 static void testProjectFile() {
@@ -5295,6 +5325,7 @@ int main() {
     testUndoFillNav();
     testEmptyPattern();
     testCost();
+    testHarmony();
     testProjectFile();
     testDeleteSlot();
     testFactoryProjects();

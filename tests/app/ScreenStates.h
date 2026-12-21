@@ -221,8 +221,19 @@ inline const ScreenStateList& screenStates() {
          }},
         {"fx-setup", [](Rig& r) { r.fxRow(FxMode::ROW_SETUP); r.ui->turn(1, 2); }},
         {"fx-mix", [](Rig& r) { r.fxRow(FxMode::ROW_MIX); r.ui->turn(1, 30); r.ui->turn(0, 25); }},
-        {"project-info", [](Rig& r) { r.pj->tempLand = app::TEMP_LAND_BAR; r.key(Key::Info); r.ui->tick(); }},   // INFO's project row: KEY, SCALE, CLOCK, TEMP RELEASE and LAND
-        {"project-midi", [](Rig& r) { r.pj->key = 9; r.pj->scale = 2; r.key(Key::Info); for (int i = 0; i < 9; ++i) r.key(Key::Down); r.ui->tick(); }},   // INFO, on lane 9
+        {"project-info", [](Rig& r) { r.pj->tempLand = app::TEMP_LAND_BAR; r.key(Key::Info); r.key(Key::Right); r.ui->tick(); }},   // INFO's SETUP face, project row: KEY, SCALE, CLOCK, TEMP RELEASE and LAND
+        {"harmony", [](Rig& r) {   // INFO's face one (H04a): A minor, four chords, the third borrowed; the second sounding, the third dealt next
+            r.pj->key = 9; r.pj->scale = 2;
+            app::Progression& pg = r.pj->grounds[r.tp.pat].prog;
+            pg.length = 4; pg.stack = 1;
+            const uint8_t deg[] = {0, 5, 2, 4};
+            for (int i = 0; i < 4; ++i) { pg.slots[i].degree = deg[i]; pg.slots[i].flags = 0; }
+            pg.slots[2].flags = app::kSlotBorrow;
+            r.key(Key::Info); r.shiftKey(Key::Right); r.shiftKey(Key::Right);
+            r.tp.playing = 1; r.tp.chordSlot = 1; r.tp.chordDegree = 5; r.tp.queuedSlot = 2; r.tp.queuedDegree = 2; r.tp.queuedFlags = app::kChordBorrow;
+            r.ui->tick();
+        }},
+        {"project-midi", [](Rig& r) { r.pj->key = 9; r.pj->scale = 2; r.key(Key::Info); r.key(Key::Right); for (int i = 0; i < 9; ++i) r.key(Key::Down); r.ui->tick(); }},   // INFO, on lane 9
         {"save-new", [](Rig& r) {
              r.key(Key::File);
              int row = 0;

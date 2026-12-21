@@ -42,6 +42,7 @@ enum class BD : uint8_t {
     Energy,
     TempRelease, TempLand,
     LanePan, SendA, SendB,
+    ProgStack, ProgSpread, ProgRate, ProgLength, ProgWander, ProgAdvance,
     Count
 };
 

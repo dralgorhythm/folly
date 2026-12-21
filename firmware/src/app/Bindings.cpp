@@ -86,6 +86,11 @@ static void showRecMonitor(const BindCtx&, int v, Cell& c) { c.value.num(v * 100
 static void showEnergy(const BindCtx&, int v, Cell& c) { static const char* const kLevels[] = {"BREAK", "GROUND", "LIFT", "PEAK"}; c.value.add(kLevels[v]); }
 static void showTempRelease(const BindCtx&, int v, Cell& c) { c.value.add(v == TEMP_GLIDE ? "GLIDE" : "PUNCH"); }
 static void showTempLand(const BindCtx&, int v, Cell& c) { c.value.add(v == TEMP_LAND_BAR ? "BAR" : v == TEMP_LAND_BEAT ? "BEAT" : "16TH"); }
+static void showStack(const BindCtx&, int v, Cell& c) { static const char* const k[] = {"TRIAD", "SEVENTH", "NINTH"}; c.value.add(k[v]); }
+static void showSpread(const BindCtx&, int v, Cell& c) { static const char* const k[] = {"CLOSE", "OPEN", "WIDE"}; c.value.add(k[v]); }
+static void showRate(const BindCtx&, int v, Cell& c) { c.value.num(v).add(v == 1 ? " BAR" : " BARS"); }
+static void showLength(const BindCtx&, int v, Cell& c) { c.value.num(v).add(v == 1 ? " CHORD" : " CHORDS"); }
+static void showAdvance(const BindCtx&, int v, Cell& c) { c.value.add(v == ADV_WORLD ? "WORLD" : "BAR"); }
 static void showRecStop(const BindCtx&, int v, Cell& c) { if (v == 0) c.value.add("OFF"); else c.value.fixed(kRecStops[v], 1).add(" s"); }
 
 // ---- what a cell says besides its value
@@ -98,6 +103,7 @@ static void dimStrum(const BindCtx& x, int, Cell& c) {
 static void dimMidiNote(const BindCtx& x, int, Cell& c) { c.dis = !x.pj.sounds[x.midiLane].midiCh; if (c.dis) c.disabledMsg = "SET A MIDI CHANNEL FIRST"; }
 static void warnVoices(const BindCtx& x, int, Cell& c) { c.warn = voiceTotal(x.pj) > kVoiceBudget; }
 static void dimLineIn(const BindCtx& x, int, Cell& c) { c.dis = x.rec.source != 0; if (c.dis) c.disabledMsg = "FOR LINE IN ONLY"; }
+static void dimRate(const BindCtx& x, int, Cell& c) { c.dis = x.g.prog.advance == ADV_WORLD; if (c.dis) c.disabledMsg = "A WORLD MOVES THE CHORDS"; }
 static void idleThreshold(const BindCtx& x, int, Cell& c) { c.idle = !x.rec.autoCapture && x.rec.stop == 0; }
 
 static int hiRotate(const BindCtx& x) { return x.ln.len - 1; }
@@ -151,6 +157,13 @@ static constexpr BindDesc kBindDescs[] = {
     {BD::LanePan, "PAN ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::PAN]), -1000, 1000, BF_FINE | BF_PART, 2000.0f, -1000, 20, nullptr, showPan},
     {BD::SendA, "SEND A ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::DELAY]), 0, 1000, BF_FINE | BF_PART, 1000.0f, 0, 10, nullptr, showSend},
     {BD::SendB, "SEND B ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::REVERB]), 0, 1000, BF_FINE | BF_PART, 1000.0f, 0, 10, nullptr, showSend},
+    // INFO, HARMONY (H04a, design 14.5): every chord lane's chord, then the Ground's progression
+    {BD::ProgStack, "STACK", REF(U8, x.g.prog.stack), lim::kStack.lo, lim::kStack.hi, BF_PLACE, 0.0f, 0, 1, nullptr, showStack},
+    {BD::ProgSpread, "SPREAD", REF(U8, x.g.prog.spread), lim::kSpread.lo, lim::kSpread.hi, BF_PLACE, 0.0f, 0, 1, nullptr, showSpread},
+    {BD::ProgRate, "RATE", REF(U8, x.g.prog.rate), lim::kChordRate.lo, lim::kChordRate.hi, BF_PLACE, 0.0f, 0, 1, nullptr, showRate, dimRate},
+    {BD::ProgLength, "LENGTH", REF(U8, x.g.prog.length), 1, cap::kChordSlots, BF_PLACE, 0.0f, 0, 1, nullptr, showLength},
+    {BD::ProgWander, "WANDER", REF(U8, x.g.prog.wander), lim::kWander.lo, lim::kWander.hi, BF_FINE | BF_PCT, 100.0f},
+    {BD::ProgAdvance, "ADVANCE", REF(U8, x.g.prog.advance), 0, kAdvances - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showAdvance},
 };
 
 constexpr bool tableInOrder() {

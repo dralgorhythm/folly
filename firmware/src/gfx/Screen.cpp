@@ -1345,8 +1345,67 @@ static void drawExport(Canvas& cv, const Ui& ui, uint32_t acc) {
     if (ui.exportNote()[0]) cv.text(F::kMono400_17, 32, 340, ui.exportNote(), acc);
 }
 
-// INFO (design 13): one list. Row 0 is the project's (key, scale, clock), rows 1-10 the lanes' MIDI; UP and DOWN pick the row, the knobs are its.
+// A chord of `scale` on `degree`, as HARMONY names it: its numeral ("IIm7") and its name in the key ("Dm7"). STACK sets how many thirds.
+static void chordLabels(const Project& pj, int scale, int degree, int stack, Str<12>& roman, Str<12>& name) {
+    int iv[kMaxChordNotes];
+    const int n = diatonicChord(scale, degree, kTriad + stack, iv), type = chordType(iv, n);
+    romanName(roman, degree, type);
+    chordName(name, degreeNote(pj.key, scale, degree), type);
+}
+
+// HARMONY (H04a, design 14.5): INFO's face one. The scale's seven chords in a row, the one sounding lit and the one dealt for the next bar line
+// outlined; under them the Ground's progression, a box per slot: the slot cursor outlined, a BORROW slot tinted, the slot sounding filled.
+static void drawHarmony(Canvas& cv, const Ui& ui, uint32_t acc) {
+    constexpr int kDegrees = lim::kChordDegree.hi + 1;
+    const Project& pj = ui.project();
+    const Progression& pg = ui.pattern().prog;
+    const Transport& tp = ui.transport();
+    const bool live = tp.playing;
+    const int len = clampi(pg.length, 1, cap::kChordSlots), cur = ui.harmonySlot();
+    Text t;
+    t.add(kNoteNames[pj.key]).ch(' ').add(kScales[pj.scale].name);
+    t.add(GLYPH_DOT).num(len).add(len == 1 ? " CHORD" : " CHORDS");
+    if (pg.advance == ADV_WORLD) t.add(GLYPH_DOT "A WORLD MOVES THEM");
+    else t.add(GLYPH_DOT "EVERY ").num(pg.rate).add(pg.rate == 1 ? " BAR" : " BARS");
+    cv.text(F::kDisplay600_16, 32, 102, "CHORDS", kDim, Align::Left, kLs04);
+    cv.text(F::kMono400_17, 224, 101, t.c_str(), kInk);
+    // the scale's seven chords
+    const int tw = 120, tg = 8, ty = 136, th = 92;
+    for (int d = 0; d < kDegrees; ++d) {
+        Str<12> roman, name;
+        chordLabels(pj, pj.scale, d, pg.stack, roman, name);
+        const int x = 32 + d * (tw + tg);
+        const bool lit = live && !(tp.chordFlags & kChordBorrow) && tp.chordDegree == d;
+        const bool next = live && !(tp.queuedFlags & kChordBorrow) && tp.queuedDegree == d && tp.queuedSlot != tp.chordSlot;
+        cv.fill(x, ty, tw, th, lit ? acc : 0x10161a, 255, 6);
+        if (next) cv.stroke(x, ty, tw, th, 2, acc, false, 255, 6);
+        cv.text(F::kDisplay700_22, x + tw / 2, ty + 18, roman.c_str(), lit ? kDark : kInk, Align::Center);
+        cv.text(F::kMono400_17, x + tw / 2, ty + 56, name.c_str(), lit ? kDark : kDim, Align::Center);
+    }
+    // the progression's slots
+    const int sw = 104, sg = 8, sy = 276, sh = 76;
+    cv.text(F::kDisplay600_16, 32, sy - 26, "PROGRESSION", kDim, Align::Left, kLs04);
+    for (int i = 0; i < len; ++i) {
+        const ChordSlot& sl = pg.slots[i];
+        const bool borrow = sl.flags & kSlotBorrow, on = live && tp.chordSlot == i;
+        Str<12> roman, name;
+        chordLabels(pj, borrow ? parallelScale(pj.scale) : pj.scale, sl.degree, pg.stack, roman, name);
+        const int x = 32 + i * (sw + sg);
+        cv.fill(x, sy, sw, sh, on ? acc : borrow ? 0x2a1f10 : 0x10161a, 255, 6);
+        if (i == cur) cv.stroke(x, sy, sw, sh, 2, on ? kInk : acc, false, 255, 6);
+        cv.text(F::kDisplay700_22, x + sw / 2, sy + 12, roman.c_str(), on ? kDark : borrow ? kAmber : kInk, Align::Center);
+        cv.text(F::kMono400_17, x + sw / 2, sy + 46, borrow ? "BORROW" : name.c_str(), on ? kDark : kDim, Align::Center);
+    }
+    t.clear();
+    t.add("SHIFT + ").add(app::keymap::capOf(Key::Left)).ch(' ').add(app::keymap::capOf(Key::Right)).add(" picks a slot" GLYPH_DOT);
+    t.add(app::keymap::capOf(Key::Up)).ch(' ').add(app::keymap::capOf(Key::Down)).add(" its chord" GLYPH_DOT).add(app::keymap::capOf(Key::Ok)).add(" borrows");
+    cv.text(F::kMono400_17, 32, 380, t.c_str(), kDim);
+}
+
+// INFO (design 13): face one is HARMONY; face two one list. Row 0 is the project's (key, scale, clock), rows 1-10 the lanes' MIDI; UP and DOWN
+// pick the row, the knobs are its.
 static void drawInfo(Canvas& cv, const Ui& ui, const UiFrameState&, uint32_t acc) {
+    if (ui.face() == 0) { drawHarmony(cv, ui, acc); return; }
     const Project& pj = ui.project();
     const bool scl = pj.scale > 0, sel = ui.infoRow() == 0;
     if (sel) cv.fill(0, 93, 5, 66, acc);
@@ -1781,7 +1840,7 @@ static void drawShiftMap(Canvas& cv, const Ui& ui, uint32_t acc) {
     static_assert(sizeof(kLeft) == sizeof(kRight), "two blocks of the same shape");
     constexpr int kCols = 3, kCellW = 124, kCellH = 56, kPitchX = 132, kPitchY = 62, kTop = 64;
     const Place pl = ui.place();
-    const Where here = pl == Place::Home ? Where::Home : pl == Place::Step ? Where::Step : Where::Any;
+    const Where here = pl == Place::Home ? Where::Home : pl == Place::Step ? Where::Step : pl == Place::Info && ui.face() == 0 ? Where::Harmony : Where::Any;
     cv.fill(0, kTop - 4, kWidth, kPillY - kTop, kScreenBg, 235);
     const Key* const blocks[] = {kLeft, kRight};
     const int x0s[] = {48, kWidth - 48 - (kCols - 1) * kPitchX - kCellW};
