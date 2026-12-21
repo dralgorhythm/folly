@@ -35,7 +35,7 @@ constexpr bool leftBlock(Key k) { return k <= Key::StepK || k == Key::Spare; }  
 constexpr Key kLaneKeys = Key::Count;   // a row for the ten lane keys (they are layer keys, not a Key)
 
 enum class How : uint8_t { Tap, Shift, Hold, Twice, WithRec };   // a press; SHIFT + it; held; pressed twice; with REC held
-enum class Where : uint8_t { Any, Home, Step, Lists, Fx };       // on every page; on HOME; on STEP; on a page with a list; on FX
+enum class Where : uint8_t { Any, Home, Step, Lists, Fx, Harmony };   // on every page; on HOME; on STEP; on a page with a list; on FX; on INFO's HARMONY
 
 struct Gesture {
     Key key;
@@ -57,15 +57,20 @@ inline constexpr Gesture kGestures[] = {
     {Key::Up, How::Tap, Where::Lists, "the row above", true},
     {Key::Down, How::Tap, Where::Any, "the lane after", true},
     {Key::Down, How::Tap, Where::Lists, "the row below", true},
+    {Key::Up, How::Tap, Where::Harmony, "the slot's chord a degree up", true},
+    {Key::Down, How::Tap, Where::Harmony, "the slot's chord a degree down", true},
     {Key::Up, How::Tap, Where::Fx, "SLOTS: the row above (the desk: the lane before)", true},
     {Key::Down, How::Tap, Where::Fx, "SLOTS: the row below (the desk: the lane after)", true},
     {Key::Left, How::Tap, Where::Any, "the page's face before (a page of one face: the lane before)", true},
     {Key::Left, How::Shift, Where::Home, "the Ground before", true, "GROUND BACK"},
     {Key::Left, How::Shift, Where::Step, "the cursor back one step", true, "STEP BACK"},
+    {Key::Left, How::Shift, Where::Harmony, "the slot cursor back one slot", true, "SLOT BACK"},
     {Key::Right, How::Tap, Where::Any, "the page's face after (a page of one face: the lane after)", true},
     {Key::Right, How::Shift, Where::Home, "the Ground after", true, "GROUND ON"},
     {Key::Right, How::Shift, Where::Step, "the cursor on one step", true, "STEP ON"},
+    {Key::Right, How::Shift, Where::Harmony, "the slot cursor on one slot", true, "SLOT ON"},
     {Key::Ok, How::Tap, Where::Step, "the step under the cursor on or off", true},
+    {Key::Ok, How::Tap, Where::Harmony, "BORROW the slot's chord from the parallel scale, or put it back in key", true},
     {Key::Ok, How::Tap, Where::Lists, "pick the row", true},
     {Key::Ok, How::Tap, Where::Fx, "the desk: open the SLOTS row of the knob turned last; SLOTS: back to the desk", true},
     {Key::Add, How::Tap, Where::Any, "PRINT: what the lane played becomes its steps", true},
@@ -128,7 +133,7 @@ constexpr const char* howOf(How h) {
 constexpr const char* whereOf(Where w) {
     switch (w) {
         case Where::Any: return "anywhere"; case Where::Home: return "HOME"; case Where::Step: return "STEP"; case Where::Lists: return "a list";
-        case Where::Fx: return "FX";
+        case Where::Fx: return "FX"; case Where::Harmony: return "HARMONY";
     }
     return "?";
 }

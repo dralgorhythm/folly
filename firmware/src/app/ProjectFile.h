@@ -12,6 +12,8 @@
 // before it replaces the project, so a damaged card cannot crash the sequencer.
 namespace app {
 
+struct Kit;   // app/Kit.h
+
 class ByteSink {
    public:
     virtual ~ByteSink() {}
@@ -29,6 +31,9 @@ uint32_t crc32(const void* data, size_t len, uint32_t crc = 0);
 bool writeProject(const Project& pj, ByteSink& out, const SampleLib* lib = nullptr);
 // Reads into `scratch` and only copies it to `out` when the file is good. `missing`: the samples the file names that `lib` lacks.
 bool readProject(ByteSource& in, Project& scratch, Project& out, const SampleLib* lib = nullptr, int* missing = nullptr);
+// A kit file (v10::writeKit below) with the registries; readKit reads through `scratch`.
+bool writeKit(const Kit& k, ByteSink& out, const SampleLib* lib = nullptr);
+bool readKit(ByteSource& in, Project& scratch, Kit& out, const SampleLib* lib = nullptr, int* missing = nullptr);
 // Clamp every field into its range, with the registries.
 void sanitize(Project& pj);
 
@@ -75,6 +80,10 @@ bool writeProject(const Project& pj, ByteSink& out, ParamsOf paramsOf, const Sam
 // take makeProject's defaults; everything is then sanitized. `lib`: the samples on this card, looked up by SMPL's names and renumbered;
 // `missing` counts the names this card lacks (their slices and loop points are dropped).
 bool readProject(ByteSource& in, Project& scratch, Project& out, ParamsOf paramsOf, const SampleLib* lib = nullptr, int* missing = nullptr);
+// A kit file (app/Kit.h, C07 #335): the same frame with META (the kit's name, nothing else), KIT, FX and SMPL (its sampler sounds'
+// samples), and no Ground. Any project file reads as a kit: its sounds and effects. readKit reads through `scratch` as readProject does.
+bool writeKit(const Kit& k, ByteSink& out, ParamsOf paramsOf, const SampleLib* lib = nullptr);
+bool readKit(ByteSource& in, Project& scratch, Kit& out, ParamsOf paramsOf, const SampleLib* lib = nullptr, int* missing = nullptr);
 bool readHeader(ByteSource& in, FileHeader& h);   // the 36 header bytes, checked (magic, version, size)
 void headerInfo(const FileHeader& h, SlotInfo& out);
 

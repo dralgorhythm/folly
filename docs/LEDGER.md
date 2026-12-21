@@ -93,6 +93,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | world.aftershock | 352 | Aftershock, Seismic preset, a shock every beat (all rolls live): one tick |
 | world.sandpile | 273 | Sandpile, Scree preset (7 x 7, scattered, a release every 2 bars): one tick, the mean (includes the release plan counted ahead, kPlanWaves waves a tick, W04b) |
 | world.sandpile.release | 1385 | Sandpile's release, worst tick: the 120-cell avalanche from its grain (one step before the window) to the downbeat: the plan counted ahead kPlanWaves waves a tick, then its nine hits (was 10,725 in one tick before W04b) |
+| world.loom | 416 | Loom, satin 8 three up, Mischief 64 (a thread-error draw a warp a pick): one tick, the mean |
+| world.loom.pick | 1311 | that run's worst tick: a pick's 16th (eight ranks of the draft, eight error draws, the float counters, the first warps the shuttle crosses) |
 | world.tombola | 4137 | Tombola, Rattle's knobs with all eight beads (every pair checked, none settling): one tick, the mean |
 | world.tombola.worst | 6070 | that run's dearest tick (W07) |
 | seq.worlds | 1202 | Sequencer::process on DEMO's steps with Fireflies (FLAMS) on A and Sandpile (SCREE) on B, four lanes on each through every COMBINE, B hearing a fly lane: the mean (a world tick every ~8 blocks; the worlds' own ticks included) |
@@ -117,6 +119,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | engine.prism.wavetable | 4638 | PRISM, WAVETABLE: GLASS (integrated table, two frames read and differenced), as above |
 | engine.prism.fold | 5489 | PRISM, FOLD: FOLD PLUCK (sine-to-triangle source through a sine folder, gain capped by pitch), as above |
 | engine.prism.chip | 4704 | PRISM, CHIP: CHIP ARP (25% pulse, a four-step arpeggio at about 24 steps a second), as above |
+| engine.prism.additive | 7926 | PRISM, ADDITIVE: DRAWBAR (eight sine partials by the Chebyshev recurrence, 0.06 u a partial), as above |
+| engine.prism.formant | 6624 | PRISM, FORMANT: CHOIR (three windowed formant sines restarted each pitch period, breath), as above |
 
 ## Kernel ceilings
 
@@ -156,7 +160,7 @@ Voice units (1 u = one plain lean voice, 249 cycles/sample at 550 MHz on the boa
 | FM engine (N03, #152) | 0.62 u a note (BELL, BASS, PLUCK: one pair); 1.85 u for a four-note chord in one voice, about 1.25 u after shed rung 0 (one shared modulator); host callgrind 0.65 / 1.96 / 1.32 u | QEMU estimate (`engine.fm` 3,294 and `engine.fm.chord` 9,870 per block against `lean.voice1` 5,328, local arm-none-eabi-gcc 13.2), no board ratio yet | Kernels rows above; `cost()` fitted to them; `bench/engine_cost.cpp` |
 | Modal engine (N04, #153) | 0.27 to 1.13 u per voice on the host (wood 0.27, marimba 0.37, conga 0.73, bell 0.98, tom 1.13); about 1.33 u by M7 instructions in the worst case (`engine.modal` re-strikes every 8 blocks, so the bend and the noise burst never stop; 6,773 per block against `lean.voice1` 5,086), a QEMU estimate until K3; `cost()` 0.48 to 1.15 as an upper bound | host and QEMU estimates, no board ratio yet | callgrind Ir of `render` per voice-sample re-struck every 16th at 140 BPM, against `lean_bench -1` (145 Ir = 1 u), `bench/engine_cost.cpp`; Kernels row above |
 | String engine (N05, #154) | 0.47 to 0.93 u per voice on the host (one tap 0.54, both taps at TUBE 400 0.69, both shed rungs 0.47, PIPE 0.77, PIPE at TUBE 400 0.93); about 0.74 u by M7 instructions in its worst case (`engine.string` re-strikes every 8 blocks, so the burst never ends; 3,942 per block against `lean.voice1` 5,328 with the local gcc 13.2), a QEMU estimate until K3; `cost()` an upper bound within 0.03 u of those; the delay line is 8 KB of the lane's SDRAM arena | host and QEMU estimates, no board ratio yet | callgrind Ir of `render` per voice-sample re-struck every 16th at 140 BPM, against `lean_bench -1` (145 Ir = 1 u); Kernels row above |
-| PRISM engine (N-C1 #364, N-C2 #365) | 0.87 to 1.72 u per voice by M7 instructions (GLASS 0.87, CHIP ARP 0.88, FOLD PLUCK 1.02, PWM PAD 1.31, SAW BASS 1.54, HYPER 1.72; shed rung 0 takes SUPERSAW to three saws, rung 1 the ladder to the SVF); `cost()` fitted to the rows, an upper bound within 0.07 u | QEMU estimate (Kernels rows above against `lean.voice1` 5,359, local gcc 13.2), no board ratio yet | Kernels rows above; `bench/engine_cost.cpp` |
+| PRISM engine (N-C1 #364, N-C2 #365) | 0.87 to 1.72 u per voice by M7 instructions (GLASS 0.87, CHIP ARP 0.88, FOLD PLUCK 1.02, CHOIR 1.24, PWM PAD 1.31, DRAWBAR 1.48, SAW BASS 1.54, HYPER 1.72; ADDITIVE is about 1.0 u plus 0.06 u a partial, so 24 partials reach about 2.4 u; shed rung 0 takes SUPERSAW to three saws, rung 1 the ladder to the SVF); `cost()` fitted to the rows, an upper bound within 0.07 u | QEMU estimate (Kernels rows above against `lean.voice1` 5,359, local gcc 13.2), no board ratio yet | Kernels rows above; `bench/engine_cost.cpp` |
 
 ## Effects section (P09, #212)
 
