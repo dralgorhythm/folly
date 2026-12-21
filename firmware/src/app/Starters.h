@@ -46,6 +46,7 @@ struct StarterDef {
     uint8_t key, scale;   // the project's, when the Starter starts one (kit): a Ground has no key of its own (H06)
     ChordSlot prog[cap::kChordSlots];
     uint8_t nChords, rate, stack, spread, wander;
+    uint16_t hand[cap::kHandSlots];   // the cards it deals (app/Cards.h ids), lane key 1 first; 0 an empty slot. With `kit` only: a hand is the project's
 };
 
 #include "app/StarterTable.inc"   // kStarterNotes, kStarterLanes, kStarters: generated, never edited by hand
@@ -54,7 +55,7 @@ constexpr int kStarterCount = (int)(sizeof(kStarters) / sizeof(kStarters[0]));
 
 const StarterDef* starterByCard(uint16_t card);   // nullptr: not a Starter
 // Starter `card` makes Ground `ground` (its own tempo and swing, progression, worlds, lane heads and steps) and, with `kit`, deals its
-// factory kit onto the lanes (sounds and effects, by applyKit's rules; the Starter's mutes) and sets the project's key and scale: a song started from it. False, and nothing changes, when `card` is not a Starter. Main loop only: the caller
+// factory kit onto the lanes (sounds and effects, by applyKit's rules; the Starter's mutes), its hand of cards, and the project's key and scale: a song started from it. False, and nothing changes, when `card` is not a Starter. Main loop only: the caller
 // holds the audio (AudioHold) when the project is playing, as for any load.
 bool dealStarter(Project& pj, uint16_t card, int ground, bool kit);
 

@@ -43,6 +43,7 @@ class CardStore {
     virtual void loadFactory(int i, Project& pj) { makeFactoryRow(i, pj); }
     virtual void loadStarter(uint16_t card, Project& pj) { makeNewProject(pj); dealStarter(pj, card, 0, true); }   // a new song from Starter `card`
     virtual const Project* peekSlot(int slot, int& missing) = 0;   // reads a slot, touching nothing that plays. nullptr: it cannot be read. missing: samples the project uses that this card does not have. Stays until the next read
+    virtual Project& draft() = 0;                        // a whole song's room to work in (a read's own: good until the next read)
     virtual void takePeek(Project& pj) = 0;              // that project becomes `pj`: what plays stops, its samples are loaded
     virtual bool deleteSlot(int slot) = 0;               // false: the project is still there
     virtual const KitBank* kits() const { return nullptr; }

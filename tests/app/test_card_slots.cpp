@@ -40,6 +40,7 @@ struct FakeSv : CardStore {
     }
     const Project* peekSlot(int, int&) override { return nullptr; }
     void takePeek(Project&) override {}
+    Project& draft() override { static Project p; return p; }
     bool deleteSlot(int slot) override { has[slot] = false; return true; }
 };
 

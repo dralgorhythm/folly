@@ -47,9 +47,15 @@ static double rms(const std::vector<float>& x, size_t a, size_t b) {
     return sqrt(s / (double)(b > a ? b - a : 1));
 }
 
+// A sampler sound's pages at their defaults, as makeHit reads them.
+struct SamplerPages {
+    int16_t smp[kLanePages][kParamsPerPage];
+    SamplerPages() { defaultLanePages(smp); }
+    int16_t& smpParam(int page, int i) { return smp[lanePageIndex(page)][i]; }
+};
+
 static void testHits(const SampleLib& lib) {
-    legacy::Lane ln;
-    legacy::makeLane(ln, 2, 60, 16, 4, 0, 127);
+    SamplerPages ln;
     ln.smpParam(PG_SMP, 0) = 0;
     SampleHit h;
     const double dur = lib.items[0].length;
@@ -88,8 +94,7 @@ static void testHits(const SampleLib& lib) {
 // The shared sampler voice pool (audio::SamplerPool, S03 #130): a sampler sharing it sounds bit for bit as one with voices of its own, it never
 // hands out more than it has, a hit with none free takes the quietest fading voice (across the samplers) before a sounding one, and voices come back.
 static void testSamplerPool(const SampleLib& lib) {
-    legacy::Lane ln;
-    legacy::makeLane(ln, 2, 60, 16, 4, 0, 127);
+    SamplerPages ln;
     SampleHit h;
     makeHit(ln.smp, nullptr, 0, 0, 120, 1.0f, lib, 44100.0, h);   // a one-shot kick, about a second
     audio::Sampler alone, a, b;
@@ -158,8 +163,7 @@ static void testSamplerPool(const SampleLib& lib) {
 }
 
 static void testSampler(const SampleLib& lib) {
-    legacy::Lane ln;
-    legacy::makeLane(ln, 2, 60, 16, 4, 0, 127);
+    SamplerPages ln;
     SampleHit h;
     makeHit(ln.smp, nullptr, 0, 0, 120, 1.0f, lib, 44100.0, h);   // Kick 808, one-shot
     audio::Sampler s;
@@ -238,8 +242,18 @@ static void testResolver() {
     const Lock locks[3] = {{lockKey(PG_FLT1, 1), 0, 90}, {lockKey(PG_GLOB, 0), 0, 1}, {lockKey(PG_AMP, 3), 0, 40}};
     Sound locked;
     res.resolve(2, locks, 3, locked);
-    ok(locked.params[lockKey(PG_FLT1, 1)] == 90 && locked.params[lockKey(PG_AMP, 3)] == 40 && locked.params[lockKey(PG_GLOB, 0)] == res.eff(2).params[lockKey(PG_GLOB, 0)],
-       "a note's locks lay on eff, GLOBAL left out");
+    ok(locked.params[lockKey(PG_FLT1, 1)] == 90 && locked.params[lockKey(PG_AMP, 3)] == 40 && locked.params[lockKey(PG_GLOB, 0)] == 1,
+       "a note's locks lay on eff: every engine parameter, 64 to 71 too (release review A18; only a sampler has a GLOBAL page there)");
+    {   // each of an engine's cap::kSoundParams values can be locked: none is silently dropped
+        bool all = true;
+        for (int k = 0; k < cap::kSoundParams; ++k) {
+            const Lock one{(uint8_t)k, 0, 77};
+            Sound o;
+            res.resolve(2, &one, 1, o);
+            all = all && o.params[k] == 77;
+        }
+        ok(all, "a lock on any engine parameter index reaches the note's patch");
+    }
     // ids
     ok(audio::Resolver::slotOf(ParamId{unit::Cathode, 24}) == PG_FLT1 * kParamsPerPage + 1, "FLT1.CUTOFF's place");
     ok(audio::Resolver::slotOf(ParamId{unit::SoundGlobal, 0}) == PG_GLOB * kParamsPerPage + 0, "GLOB.MASTER's place");
@@ -627,8 +641,7 @@ static void testReviewFindings(SampleLib* lib) {
         ok(r.inst->activeVoices(1) == 0 && rms(r.L, r.L.size() - 1000, r.L.size()) < 1e-4, "after a type change and back: silence (no ghost notes)");
     }
     {   // the sampler with START past END, looped, reversed: finite, and short one-shots are heard
-        legacy::Lane ln;
-        legacy::makeLane(ln, 2, 60, 16, 4, 0, 127);
+        SamplerPages ln;
         ln.smpParam(PG_SMP, 1) = 127; ln.smpParam(PG_SMP, 2) = 0; ln.smpParam(PG_SMP, 3) = 2;
         SampleHit h;
         ok(makeHit(ln.smp, nullptr, 0, 24, 120, 1.0f, *lib, 44100.0, h) && h.end > h.start, "START past END: a region of at least 4 ms at the end");
@@ -1559,8 +1572,7 @@ static void testSevenParts(SampleLib* lib) {
         ok(rms(r.L, 40000, 44000) > rms(q.L, 40000, 44000) * 3.0, "part G's send reaches the reverb");
     }
     {   // a looped hit that has decayed to nothing must still end when it is stopped (its fade step is too small to reach 0)
-        legacy::Lane ln;
-        legacy::makeLane(ln, 2, 60, 16, 4, 0, 127);
+        SamplerPages ln;
         ln.smpParam(PG_SMP, 3) = 2;
         ln.smpParam(PG_SAMP, 1) = 0;
         ln.smpParam(PG_SAMP, 2) = 0;
@@ -1749,8 +1761,7 @@ static void testLoopAudio(SampleLib* lib) {
     it.length = 44100;
     it.rate = 44100;
     auto play = [&](int fadeVal, int curve, bool reverse, int blocks = 2000, int startKnob = 0) {
-        legacy::Lane ln;
-        legacy::makeLane(ln, 2, 60, 16, 4, 0, 127);
+        SamplerPages ln;
         ln.smpParam(PG_SMP, 0) = 0;
         ln.smpParam(PG_SMP, 3) = 2;
         ln.smpParam(PG_SMP, 6) = reverse ? 1 : 0;
@@ -1819,8 +1830,7 @@ static void testLoopAudio(SampleLib* lib) {
         for (int i = 0; i < 44100; ++i) d[i] = (int16_t)(16000.0 * sin(2 * M_PI * 100.0 * i / 44100.0));
     }
     {   // MATCH on two ends in step: it knows they are alike, and holds the level where equal power would swell
-        legacy::Lane ln;
-        legacy::makeLane(ln, 2, 60, 16, 4, 0, 127);
+        SamplerPages ln;
         ln.smpParam(PG_SMP, 3) = 2; ln.smpParam(PG_SFLT, 1) = 127; ln.smpParam(PG_SAMP, 2) = 127;
         ln.smpParam(PG_LOOP, LP_UNIT) = LOOP_PCT; ln.smpParam(PG_LOOP, LP_XFADE) = 60; ln.smpParam(PG_LOOP, LP_CURVE) = CURVE_MATCH;
         auto range = [&](float corr) {
@@ -1842,8 +1852,7 @@ static void testLoopAudio(SampleLib* lib) {
         ok(assumed > 2.0, "told they are not, it would swell: " + std::to_string(assumed) + " dB");
     }
     {   // % is a share of the loop that plays, not of the knobs' loop
-        legacy::Lane ln;
-        legacy::makeLane(ln, 2, 60, 16, 4, 0, 127);
+        SamplerPages ln;
         ln.smpParam(PG_SMP, 3) = 2;
         ln.smpParam(PG_LOOP, LP_UNIT) = LOOP_PCT; ln.smpParam(PG_LOOP, LP_XFADE) = 25; ln.smpParam(PG_LOOP, LP_AUTO) = AUTO_AMP;
         InstRig r(lib);

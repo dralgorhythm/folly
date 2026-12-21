@@ -217,7 +217,41 @@ void stoppedCase() {
 
 }  // namespace
 
+// Release review A18: TEMP takes every one of an engine's parameters and brings each home, 64 to 71 too (they were guarded as a GLOBAL page
+// no engine has); a sampler's GLOBAL page (its level, bend range, tuning) stays a setup move that TEMP keeps nothing of.
+void everyParamCase() {
+    static app::Project pj;
+    app::makeDefaultProject(pj);
+    int engine = -1, sampler = -1;
+    for (int i = 0; i < cap::kLanes; ++i) {
+        if (pj.sounds[i].engine == core::unit::Sampler) { if (sampler < 0) sampler = i; }
+        else if (engine < 0) engine = i;
+    }
+    CHECK(engine >= 0 && sampler >= 0, "the default project has an engine sound and a sampler (%d, %d)", engine, sampler);
+    if (engine < 0 || sampler < 0) return;
+    for (int k = 0; k < cap::kSoundParams; ++k) {
+        static app::TempLog log;
+        log = app::TempLog{};
+        app::Temp temp(log);
+        temp.press();
+        const int16_t home = pj.sounds[engine].params[k];
+        const app::Temp::Edit e = temp.edit(pj, 0, [&] { pj.sounds[engine].params[k] = (int16_t)(home + 5); });
+        CHECK(e == app::Temp::Taken, "an engine's parameter %d is TEMP's to take (%d)", k, (int)e);
+        temp.home(pj);
+        CHECK(pj.sounds[engine].params[k] == home, "and parameter %d comes home (%d, wanted %d)", k, pj.sounds[engine].params[k], home);
+        pj.sounds[engine].params[k] = home;
+    }
+    static app::TempLog log;
+    log = app::TempLog{};
+    app::Temp temp(log);
+    temp.press();
+    const int glob = app::PG_GLOB * app::kParamsPerPage;
+    const app::Temp::Edit e = temp.edit(pj, 0, [&] { pj.sounds[sampler].params[glob] = (int16_t)(pj.sounds[sampler].params[glob] + 1); });
+    CHECK(e == app::Temp::Setup, "a sampler's GLOBAL page is setup: the move stays and TEMP keeps nothing of it (%d)", (int)e);
+}
+
 int main() {
+    everyParamCase();
     // land ticks, since PLAY (bar 1 of the script)
     const uint32_t release = 2 * play::kTicksPerBar + play::kTicksPerBeat + 50;   // 3.2.50, less the pre-roll bar
     const uint32_t next16 = (release / play::kTicksPerStep + 1) * play::kTicksPerStep, nextBar = (release / play::kTicksPerBar + 1) * play::kTicksPerBar;
