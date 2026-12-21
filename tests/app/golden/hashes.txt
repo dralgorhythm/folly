@@ -38,8 +38,8 @@ picker-sound b68661d4d9875659
 picker-step e67e31cd4933f171
 play fc939fdba1f456d9
 play_sel 0649dadef0df0ad8
-project 691804b36e4cb300
-project-export 21ff35ff34cd11b2
+project 09611ac8bf869d4e
+project-export 783e4cad89613fdc
 project-info 12546ed3204a5809
 project-midi 537b9a36e8ea2e91
 rec 972404fd09f1fda7
@@ -51,6 +51,7 @@ shift_turn c78d2f79232ecc21
 slice 6278de05e5adf4d0
 slice_edit 39fbeb3852dcaeb4
 smp 1e4a967ce9426458
+step-notes d67c49b7ab53b1e4
 step1 facea48261da912b
 step2 c004facb1c28cb5e
 step_empty 813fbac0a1cc2d3e

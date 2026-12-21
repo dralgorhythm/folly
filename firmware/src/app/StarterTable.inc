@@ -113,9 +113,9 @@ constexpr StarterLane kStarterLanes[] = {
     {core::unit::Fm, "BELL", Role::Lead, 1, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 72, 127, 1, 0, 0, 0, 100, 0, "x...............x...............", 12, 2, 68, 9},
     {core::unit::Drum, "KICK", Role::Kick, 1, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "x...............x.....x.........", 14, 0, 77, 2},
     {core::unit::Drum, "CLAP", Role::Snare, 1, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "....x.......x...", 14, 0, 79, 2},
-    {core::unit::Modal, "BELL", Role::Lead, 2, 0, SRC_STEPS, 0, 0, COMB_WORLD, 13, 72, 16, 1, 0, 0, 0, 100, 0, "x.....x..x..x", 14, 6, 81, 2},   // Ringing (not built: its steps)
-    {core::unit::Modal, "BELL", Role::Lead, 2, 0, SRC_STEPS, 0, 0, COMB_WORLD, 11, 60, 16, 1, 0, 0, 0, 100, 0, "x....x...x.", 20, 3, 83, 3},   // Ringing (not built: its steps)
-    {core::unit::Modal, "TOM", Role::Tom, 1, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 48, 16, 1, 0, 0, 0, 100, 0, "..........x.............x.o.....", 23, 3, 86, 2},   // Ringing (not built: its steps)
+    {core::unit::Modal, "BELL", Role::Lead, 2, 0, SRC_WORLD, 0, 0, COMB_WORLD, 13, 72, 16, 1, 0, 0, 0, 100, 0, "", 14, 6, 81, 2},   // Ringing
+    {core::unit::Modal, "BELL", Role::Lead, 2, 0, SRC_WORLD, 0, 1, COMB_WORLD, 11, 60, 16, 1, 0, 0, 0, 100, 0, "", 20, 3, 83, 3},   // Ringing
+    {core::unit::Modal, "TOM", Role::Tom, 1, 0, SRC_WORLD, 0, 2, COMB_WORLD, 32, 48, 16, 1, 0, 0, 0, 100, 0, "", 23, 3, 86, 2},   // Ringing
     {core::unit::String, "PIPE", Role::Bass, 1, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 45, 127, 2, 0, 0, 0, 100, 0, "x...............................", 26, 1, 88, 3},
     {core::unit::Prism, "PWM PAD", Role::Pad, 3, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 127, 2, 0, 0, 0, 100, 2, "x...............................", 27, 0, 91, 5},
     {core::unit::Drum, "KICK", Role::Kick, 1, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "X..x......x.....", 27, 0, 96, 2},
@@ -188,7 +188,7 @@ constexpr StarterLane kStarterLanes[] = {
 constexpr StarterDef kStarters[] = {
     {1, 100, 16, EN_GROUND, 2, 0, 9, {{core::unit::Fireflies, {64, 44, 0, 127}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::unit::Aftershock, {72, 64, 64, 64}, 0, 0, 0, 1, kDefaultSeed}}, 2, 3, {{0, 0}, {3, 0}}, 2, 2, 1, 0, 0},   // S01 Porch Light, Dust + Haunt; D DORIAN i IV
     {2, 128, 0, EN_LIFT, 2, 9, 8, {{core::unit::Aftershock, {120, 64, 24, 30}, 0, 0, 0, 0, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 7, 2, {{0, 0}, {5, 0}, {2, 0}, {6, 0}}, 4, 1, 0, 0, 0},   // S02 Fault Line, Glitch + Haunt; G MINOR i VI III VII
-    {3, 92, 0, EN_GROUND, 2, 17, 7, {{core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}   /* Ringing: not built */, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 4, 4, {{0, 0}, {1, 0}}, 2, 4, 0, 1, 0},   // S03 Bell Tower, Haunt + Dust; E PHRYGIAN i II
+    {3, 92, 0, EN_GROUND, 2, 17, 7, {{core::unit::Ringing, {40, 120, 100, 0}, 16, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 4, 4, {{0, 0}, {1, 0}}, 2, 4, 0, 1, 0},   // S03 Bell Tower, Haunt + Dust; E PHRYGIAN i II
     {4, 116, 8, EN_GROUND, 2, 24, 9, {{core::unit::Sandpile, {64, 127, 100, 60}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::unit::Fireflies, {64, 44, 42, 127}, 0, 0, 0, kHearNone, kDefaultSeed}}, 11, 2, {{0, 0}, {6, 0}, {5, 0}, {6, 0}}, 4, 1, 0, 0, 15},   // S04 Hourglass, Dust + Glitch; B MINOR i VII VI VII
     {5, 110, 0, EN_GROUND, 3, 33, 8, {{core::unit::Loom, {56, 24, 35, 64}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 5, 1, {{0, 0}, {3, kSlotBorrow}, {4, 0}}, 3, 1, 0, 0, 0},   // S05 Warp and Weft, Dust + Haunt; F MAJOR I iv* V
     {6, 84, 24, EN_BREAK, 2, 41, 8, {{core::unit::Constellation, {0, 48, 64, 70}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 0, 2, {{0, 0}, {5, 0}, {3, 0}, {4, kSlotBorrow}}, 4, 1, 1, 1, 0},   // S06 Night Map, Haunt + Dust; C MINOR i VI iv V*

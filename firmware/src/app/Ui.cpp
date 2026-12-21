@@ -1,5 +1,6 @@
 #include "app/Ui.h"
 
+#include "app/Cards.h"
 #include "app/Fmt.h"
 #include "app/Looper.h"
 #include "app/Print.h"
@@ -951,6 +952,24 @@ void Ui::loadSlot() {
     Project* keep = undo_.projectBuffer();
     if (!keep) { say("NO MEMORY FOR UNDO" GLYPH_DOT "NOT LOADED"); return; }
     int missing = 0;
+    if (i == kNewSlot) {                      // a new song, dealt from the Starter STARTER shows; the next NEW deals the one after it
+        const CardDef& c = starterCard(starter_);
+        *keep = pj_;
+        Str<40> lab;
+        lab.add("NEW SONG FROM ").add(c.name);
+        undo_.projectSnap(lab.c_str(), loadedSlot_);
+        card_.loadStarter(c.id, pj_);
+        Str<sizeof(pj_.name)> name;   // the song is called after its Starter until it is renamed (a saved copy keeps it)
+        name.upper(c.name);
+        memset(pj_.name, 0, sizeof(pj_.name));
+        memcpy(pj_.name, name.c_str(), (size_t)name.size());
+        loadedSlot_ = kNewSlot;
+        starter_ = (starter_ + 1) % starterCount();
+        loaded();
+        t.add(pj_.name).add(" DEALT" GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
+        say(t.c_str());
+        return;
+    }
     if (i < 0) {                              // (the firmware's own: nothing can go wrong with it)
         *keep = pj_;
         Str<40> lab;
@@ -1008,6 +1027,7 @@ void Ui::loaded() {
 
 void Ui::saveSlot() {
     const int i = slot_;
+    if (i == kNewSlot) { say("NEW DEALS A SONG" GLYPH_DOT "PICK A CARD SLOT TO SAVE IT"); return; }
     if (i < 0) { say("A FACTORY PROJECT STAYS AS IT IS" GLYPH_DOT "PICK A CARD SLOT"); return; }
     if (temp_.held() || tempPending(tp_.temp)) {   // a save never keeps a held TEMP (design L17): it goes home first, and the hold ends
         const AudioHold hold(engine_);
@@ -1046,6 +1066,7 @@ void Ui::saveSlot() {
 void Ui::deleteSlot() {
     if (projectMode_.sub() != 0) { say("PICK A SLOT FIRST"); return; }
     const int i = slot_;
+    if (i == kNewSlot) { say("PICK A CARD SLOT TO DELETE"); return; }
     if (i < 0) { say("A FACTORY PROJECT CANNOT BE DELETED"); return; }
     SlotInfo si;
     Text t;
@@ -1183,6 +1204,32 @@ void Ui::pressLayer(int i) {
     } else selectLane(i);
 }
 
+// STEP on a KEY or CHORD lane (H04c, design 14.5): the lane keys are ten notes, BASE and up (KEY: scale degrees, CHORD: chord tones); a FREE
+// lane keeps the step grid (SHIFT + a key selects that lane either way: layerDown). Stopped, a note is written at the cursor, which moves on; playing, it sounds,
+// and with REC it is written where it fell (writeRecorded).
+bool Ui::noteLane() const {
+    if (sound().engine == core::unit::Sampler) return false;
+    const Follow f = (Follow)lane().pitch;
+    return f == Follow::Key || f == Follow::Chord;
+}
+
+void Ui::noteKey(int i) {
+    const bool rec = stepRecording();
+    if (recHeld_) recUsed_ = true;
+    LiveHit h{(uint8_t)ps.sel, (uint8_t)(tp_.fill ? kLiveAccent : kLiveVel), keyFrame_, keyBlock_, (uint8_t)(rec ? 1 : 0)};
+    h.notch = (int8_t)i;
+    tp_.live.push(h);
+    if (tp_.playing) return;
+    const int len = lane().len;
+    if (len <= 0) return;
+    StepCore& st = step(ps.sel, ps.cursor % len);
+    st.note = (int8_t)i;
+    st.flags |= kStepOn;
+    ps.cursor = (ps.cursor + 1) % len;
+    ps.stepPage = ps.cursor / 8;
+    dirty();
+}
+
 void Ui::playLane(int i) {
     // fixed velocity (L9), the accent while FILL is held; on the sample the press was stamped (Input::drain via layerDown's block/frame)
     const bool rec = stepRecording();
@@ -1191,7 +1238,8 @@ void Ui::playLane(int i) {
 }
 
 void Ui::writeRecorded() {
-    // what the sequencer placed: the lane's step on, at the tap's velocity and timing offset (its note stays: a tap says when, not what)
+    // what the sequencer placed: the lane's step on, at the tap's velocity and timing offset (a HOME tap says when, not what: its note stays;
+    // a note key on STEP says which note too)
     RecHit h;
     bool any = false, other = false;
     while (tp_.recorded.pop(h)) {
@@ -1202,6 +1250,7 @@ void Ui::writeRecorded() {
         st.flags |= kStepOn;
         st.vel = h.vel;
         st.micro = (int8_t)clampi(h.micro, lim::kMicro.lo, lim::kMicro.hi);
+        if (h.notch != kLiveBase) st.note = (int8_t)clampi(h.notch, lim::kNote.lo, lim::kNote.hi);   // a note key's note (H04c)
         any = true;
     }
     if (other) say("REC WRITES STEP LANES");
@@ -1227,6 +1276,8 @@ void Ui::layerDown(int i) {
     if (fxDown_ && i < kLanes) { throwKey(i); return; }   // FX held: THROW
     if (infoDown_ && i < kLanes) { chordKey(i); return; }   // INFO held: chords
     if (tracker()) { stepMode_.layerDown(i); return; }
+    if (ps.mode == Mode::Step && !ps.lockOn && ps.shift && i < kLanes) { selectLane(i); return; }   // SHIFT + a lane key: that lane (H04c)
+    if (ps.mode == Mode::Step && !ps.lockOn && noteLane()) { noteKey(i); return; }   // a KEY or CHORD lane: the lane keys are its notes
     const bool lockedSound = ps.lockOn && PanelState::modeLocksOnPages(ps.mode) && i < 8;
     if (!lockedSound && (ps.mode != Mode::Step || i >= 8)) { pressLayer(i); return; }
     const int idx = ps.stepPage * 8 + i;

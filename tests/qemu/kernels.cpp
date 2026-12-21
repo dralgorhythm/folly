@@ -35,6 +35,7 @@
 #include "engines/String.h"
 #include "engines/Registry.h"
 #include "worlds/Aftershock.h"
+#include "worlds/Ringing.h"
 #include "worlds/Fireflies.h"
 #include "worlds/Registry.h"
 #include "worlds/Loom.h"
@@ -203,12 +204,24 @@ void sandpileRelease() {
     if (worldTick == sandpileTo) { world = sandpileHeld; worldTick = sandpileFrom; }
     worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels);
 }
+// Ringing's dearest: eight bells in 16th triplets (Stedman Triples, Wedding), Mischief at the top (calls and clips drawn), a heard
+// hit every beat (the lane conducting): one tick, the mean
+const worlds::WorldHit kConduct{0, 100, 64, 0};
+void ringingTick() {
+    const bool beat = worldTick % core::kTicksPerBeat == 0;
+    worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels, beat ? &kConduct : nullptr, beat);
+}
+void ringingPrepare() {
+    worlds::start(world, &worlds::ringing::kDesc, 7, worlds::ringing::kPreset[worlds::ringing::kWedding].knobs);
+    world.mischief = 127;
+    for (worldTick = 0; worldTick < 2 * core::kTicksPerBar;) ringingTick();   // settle
+}
 // Tombola's dearest: Rattle's knobs with all eight beads (every pair checked every tick, none settling)
 void tombolaPrepare() {
     uint8_t k[cap::kWorldKnobs];
     for (int i = 0; i < cap::kWorldKnobs; ++i) k[i] = worlds::tombola::kPreset[worlds::tombola::kRattle].knobs[i];
     k[worlds::tombola::kBalls] = 127;
-    world.mischief = 0;   // the shared slot keeps the row before's Mischief (Loom sets 64): this row is Mischief 0
+    world.mischief = 0;   // the shared slot keeps the row before's Mischief (Ringing sets 127): this row is Mischief 0
     worldPrepare(&worlds::tombola::kDesc, k);
 }
 // one engine lane (C3): one compiled preset, one voice, rendered in segments of at most 16 samples as the host does, re-struck every
@@ -422,6 +435,7 @@ const Kernel kKernels[] = {
      [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
     {"world.constellation.step", [] { static const uint8_t knobs[4] = {64, 0, 64, 127}; worldPrepare(&worlds::constellation::kDesc, knobs); },
      [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }, kRuns, true},
+    {"world.ringing", ringingPrepare, ringingTick},
     {"world.tombola", tombolaPrepare, [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
     {"world.tombola.worst", tombolaPrepare, [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }, kRuns, true},
     {"seq.block", seqPrepare, [] { seq->process(kBlock, 0); }, kSeqRuns},

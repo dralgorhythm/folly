@@ -32,7 +32,7 @@
     {"id": 3, "key": "S03", "suit": "starter", "name": "Bell Tower",
      "line": "Eight ropes, one tune, no hurry.",
      "plain": "Ringing on A plays bells and toms. 92 BPM, straight.",
-     "brief": {"bpm": 92, "swing": "none", "world_a": "Ringing", "world_b": null, "energy": "mid", "poles": "Haunt + Dust", "kit": "bells and toms on Ringing, a plain kick and clap on steps", "key": "E", "scale": "PHRYGIAN", "progression": {"chords": ["i", "II"], "rate": 4, "spread": 1}, "bars": 2,
+     "brief": {"bpm": 92, "swing": "none", "world_a": "Ringing", "world_b": null, "a": {"preset": "Evensong", "mischief": 16}, "energy": "mid", "poles": "Haunt + Dust", "kit": "bells and toms on Ringing, a plain kick and clap on steps", "key": "E", "scale": "PHRYGIAN", "progression": {"chords": ["i", "II"], "rate": 4, "spread": 1}, "bars": 2,
                "lanes": [
                  {"role": "kick", "sound": "Drum/KICK", "hits": "x...............x.....x.........", "len": 32, "colour": {"LEVEL": -140, "FILTER": -300}},
                  {"role": "snare", "sound": "Drum/CLAP", "hits": "....x.......x...", "colour": {"LEVEL": -160, "REVERB": 500}},
