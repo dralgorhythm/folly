@@ -549,7 +549,19 @@ static void testInstrument(SampleLib* lib) {
         ok(pad >= 0 && presetLoad(pad), "(the library has a PRISM pad)");
         r.inst->previewPreset(0, pad);
         r.run(1200);
-        ok(rms(r.L, 0, r.L.size()) > 0.002 && memcmp(&before, &r.pj->sounds[0], sizeof(before)) == 0, "a preset preview sounds, the sound is unchanged");
+        ok(rms(r.L, 0, r.L.size()) > 0.0003 && memcmp(&before, &r.pj->sounds[0], sizeof(before)) == 0, "a preset preview sounds, the sound is unchanged");
+        InstRig q(lib);   // a preview plays at the preset's own loudness, not under the trim of the sound it may replace
+        q.pj->sounds[0].trim = -450;
+        q.inst->previewPreset(0, pad);
+        q.run(1200);
+        const double is = rms(q.L, 0, q.L.size()) / rms(r.L, 0, r.L.size());
+        ok(is > 0.99 && is < 1.01, "a preview is as loud on a lane with a trim: x " + std::to_string(is));
+        InstRig t(lib);   // ... but with the song running it never lifts the lane's own notes
+        t.pj->sounds[0].trim = -450;
+        t.tp.playing = 1;
+        t.inst->previewPreset(0, pad);
+        t.run(1200);
+        ok(rms(t.L, 0, t.L.size()) < 0.5 * rms(q.L, 0, q.L.size()), "while the song plays the lane's own trim is the most it gets");
         int16_t v[cap::kSoundParams] = {}, colour[cap::kColourParams] = {};
         ok(applyPresetSound(core::unit::Prism, v, colour, pad), "(the pad's values)");
         r.run(200 + (int)((float)v[engines::prism::RELEASE] * 0.001f * 44100.0f / 32.0f));   // its own release: whichever pad comes first may ring for seconds

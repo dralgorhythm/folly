@@ -471,7 +471,7 @@ target_compile_options(engine_exact_test PRIVATE -O2 -ffp-contract=off -Wall -We
 target_link_libraries(engine_exact_test PRIVATE fw_dsp_exact)
 add_test(NAME engine_exact COMMAND engine_exact_test)
 # The factory presets' bench (C08 #336): tools/engine_presets.py reads the engines through it (dump) and renders its lints with it. Not a test.
-add_executable(preset_lab engines/preset_lab.cpp ../firmware/src/app/SampleLib.cpp ${_engine_srcs})
+add_executable(preset_lab engines/preset_lab.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/audio/WaveBanks.cpp ${_engine_srcs})
 target_include_directories(preset_lab PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engines ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(preset_lab PRIVATE fw_dsp_config)
 

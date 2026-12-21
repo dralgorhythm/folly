@@ -168,24 +168,27 @@ void testKickLocksItsPump() {
 }
 
 // LEVEL is a fader on a sampler lane too: the same sound, lower by what it says, also through a driven amp
-void testSamplerFader() {
+void testFader() {
     static Project base, turned;
-    for (const int amp : {0, 2}) {
-        scene(base, core::unit::Sampler);
-        base.sounds[kKick].mute = 1;
-        base.fx.amp[kTone][0] = (int16_t)amp;
-        base.sounds[kTone].colour[col::LEVEL] = -200;   // (under the limiter)
-        turned = base;
-        turned.sounds[kTone].colour[col::LEVEL] = -320;
-        const std::vector<float> x = render(base), y = render(turned);
-        double a = 0, b = 0;
-        for (size_t i = 0; i < x.size(); ++i) { a += x[i] * x[i]; b += y[i] * y[i]; }
-        const double db = 10 * log10((b + 1e-20) / (a + 1e-20));
-        ++checks;
-        if (fabs(db + 12) < 0.1) continue;
-        ++failures;
-        printf("  FAIL a sampler's LEVEL 12 dB down%s: %.1f dB\n", amp ? " through its amp" : "", db);
-    }
+    for (const core::UnitId unit : {core::unit::Sampler, core::unit::Prism})
+        for (const int amp : {0, 2})
+            for (const bool trim : {false, true}) {   // LEVEL, and the loudness match under it (Sound::trim)
+                scene(base, unit);
+                base.sounds[kKick].mute = 1;
+                base.fx.amp[kTone][0] = (int16_t)amp;
+                base.sounds[kTone].colour[col::LEVEL] = -200;   // (under the limiter)
+                turned = base;
+                if (trim) turned.sounds[kTone].trim = -120;
+                else turned.sounds[kTone].colour[col::LEVEL] = -320;
+                const std::vector<float> x = render(base), y = render(turned);
+                double a = 0, b = 0;
+                for (size_t i = 0; i < x.size(); ++i) { a += x[i] * x[i]; b += y[i] * y[i]; }
+                const double db = 10 * log10((b + 1e-20) / (a + 1e-20));
+                ++checks;
+                if (fabs(db + 12) < 0.1) continue;
+                ++failures;
+                printf("  FAIL %s %s 12 dB down%s: %.1f dB\n", unit == core::unit::Sampler ? "a sampler's" : "a synth's", trim ? "trim" : "LEVEL", amp ? " through its amp" : "", db);
+            }
 }
 }  // namespace
 
@@ -195,7 +198,7 @@ int audibleFailures() {
     if (changeDb(a, a) > -150) { printf("  FAIL the same song renders differently twice\n"); return 1; }
     testColour(core::unit::Prism, "COLOUR");
     testColour(core::unit::Sampler, "a sampler's COLOUR");
-    testSamplerFader();
+    testFader();
     testFx();
     testKickLocksItsPump();
     printf("audible: %d of %d settings change the sound\n", checks - failures, checks);
