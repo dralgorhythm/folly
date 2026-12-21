@@ -150,7 +150,16 @@ bool FxSection::active() const {
     // PUNCH: filtering or looping; REPEAT in the slot records the mix all the time (it grabs what just played)
     if (punch_.running() || punch_.model() == FxPunch::REPEAT) return true;
     if (!(width_.held() && width_.cur == 1.0f) || width_.tgt != 1.0f) return true;   // the master WIDTH off its centre (or gliding home)
+    if (ducking()) return true;
     return comp_.running();
+}
+
+// DUCK runs while a lane listens to it and it has a depth, or is still letting go of the last hit. (Between two hits too: a dry song that
+// went in and out of the section on every kick would change its lanes' gain path each time.)
+bool FxSection::ducking() const {
+    if (duck_.depth() <= 0.0f && duck_.atRest()) return false;
+    for (int p = 0; p < kSounds; ++p) if (duckAmt_[p] > 0.0f) return true;
+    return false;
 }
 
 void FxSection::process(float* const partL[kSounds], float* const partR[kSounds], const float gain[kSounds], uint32_t sounding, float* outL, float* outR, int n) {

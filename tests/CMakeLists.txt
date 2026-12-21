@@ -348,7 +348,7 @@ target_compile_options(render_song PRIVATE -Wall -Wextra -Wno-unused-parameter)
 # board does, from render_song's sources.
 get_target_property(_render_srcs render_song SOURCES)
 list(REMOVE_ITEM _render_srcs app/render_song.cpp)
-add_executable(demo_listen_test app/test_demo_listen.cpp ${_render_srcs})
+add_executable(demo_listen_test app/test_demo_listen.cpp app/test_audible.cpp ${_render_srcs})
 target_include_directories(demo_listen_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
 target_compile_definitions(demo_listen_test PRIVATE DBOY_COST_LEAN=1)
 target_link_libraries(demo_listen_test PRIVATE fw_dsp)
