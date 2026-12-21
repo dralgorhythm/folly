@@ -254,7 +254,11 @@ class Sequencer {
     void landDue(core::Tick t, uint32_t place, bool all);   // the landings due on this step line (all: every one, now)
     // ---- cards (app/Cards.h, design L15, L16, L26): the table lives in the transport; roles are resolved against these counts
     void cardLand(core::Tick t, const core::Landing& l);   // a CardLand or CardLift lands
-    void cardsStep(core::Tick t, uint32_t place);          // a step line: ramps, a spent LIFE lifts on the bar line, the bar's hit counts roll over
+    void cardsStep(core::Tick t, uint32_t place) {         // a step line: the bar's hit counts roll over; ramps, a spent LIFE lifts on the bar line
+        if (place % cap::kStepsPerBar == 0) for (int l = 0; l < kLanes; ++l) { lastBarHits_[l] = barHits_[l]; barHits_[l] = 0; }
+        if (tp_.cards.any()) cardsMove(t, place);           // (most steps: an empty table)
+    }
+    void cardsMove(core::Tick t, uint32_t place);
     CardCtx cardCtx(uint8_t sel) const { return CardCtx{(uint8_t)(tp_.pat < kGrounds ? tp_.pat : 0), sel, lastBarHits_}; }
     void counted(int li) { ++barHits_[li]; }   // a lane's hit sounded (busiest: most hits in the last bar)
     void ratedStep(int li, int len, int mode, core::TickPos at, uint32_t place, bool fill, uint32_t nowMs);   // a lane a card halves or doubles
@@ -347,8 +351,6 @@ class Sequencer {
     double sr_ = 44100.0;
     uint64_t clock_ = 0;
     uint32_t lastMs_ = 0;   // the block's time in ms (the lane LED flash of a key played)
-    uint16_t barHits_[kLanes] = {};       // hits each lane sounded in this bar so far
-    uint16_t lastBarHits_[kLanes] = {};   // ... and in the last whole bar (a card's busiest)
     core::TickClock ticks_;       // where each step and each position inside one falls (samples), from PLAY
     bool running_ = false;
     bool ending_ = false;         // the last step of a song that stops has played; stop where the next would start
@@ -410,6 +412,8 @@ class Sequencer {
     int clockBpm_ = -1, clockSwing_ = -1;   // the tempo and swing the tick clock runs at (process: a new one takes hold at the next step)
     void readTempo() { const Ground& g = ground(); groundBpm_ = g.bpm; groundSwing_ = g.swing; }
     static_assert(kLanes <= 16, "early_ has a bit per lane");
+    uint16_t barHits_[kLanes] = {};       // hits each lane sounded in this bar so far
+    uint16_t lastBarHits_[kLanes] = {};   // ... and in the last whole bar (a card's busiest)
 };
 
 }  // namespace app

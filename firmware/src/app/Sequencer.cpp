@@ -377,6 +377,7 @@ void Sequencer::step(uint32_t nowMs) {
     for (int li = 0; li < kLanes; ++li) follow |= (uint32_t)(gr.lanes[li].source == SRC_FOLLOW) << li;   // model:
     if (follow | followLanes_) findFollowers(follow);   // (most Grounds: no FOLLOW lane, and followers_ stays clear)
     dice_ = g;
+    const uint32_t cardLanes = tp_.cards.carded;
     for (int li = 0; li < kLanes; ++li) {
         const int len = gr.lanes[li].len;   // model:
         const int mode = sliceMode(li);
@@ -399,8 +400,9 @@ void Sequencer::step(uint32_t nowMs) {
         const LaneHead& h = head(li);
         if (h.source == SRC_WORLD && h.combine != COMB_BOTH) continue;   // its steps only gate the world's hits (tapHit)
         if (syncing) { syncLane(li, nowMs, i); continue; }
-        if (tp_.cards.rate[li]) { ratedStep(li, len, mode, at, (uint32_t)ps, fill, nowMs); continue; }   // (no early read on a halved or doubled lane)
-        if (!playedEarly && stepPlays(li, i, fill) && !cardMasked(li, (uint32_t)ps, tick)) {
+        const bool carded = cardLanes >> li & 1;   // a card masks, halves, doubles or chops this lane (most steps: none)
+        if (carded && tp_.cards.rate[li]) { ratedStep(li, len, mode, at, (uint32_t)ps, fill, nowMs); continue; }   // (no early read on a halved or doubled lane)
+        if (!playedEarly && stepPlays(li, i, fill) && !(carded && cardMasked(li, (uint32_t)ps, tick))) {
             const StepCore& sc = stepAt(gr, li, i);
             const int micro = sc.micro > 0 ? sc.micro : 0;
             if (passes(li, sc.cond, (uint32_t)ps, at, micro)) playStep(li, i, mode, at, micro, (uint32_t)ps, nowMs);   // (a negative offset not read a step ahead, at PLAY or a Ground change: on the line)
@@ -409,7 +411,7 @@ void Sequencer::step(uint32_t nowMs) {
         const int j = nextPs == 0 || i + 1 >= len ? 0 : i + 1;   // ((ps + 1) % len)
         const StepCore& sj = stepAt(gr, li, j);
         const int early = sj.micro;
-        if (early >= 0 || !stepPlays(li, j, fill) || cardMasked(li, (uint32_t)ps + 1, tick)) continue;
+        if (early >= 0 || !stepPlays(li, j, fill) || (carded && cardMasked(li, (uint32_t)ps + 1, tick))) continue;
         if (!passes(li, sj.cond, (uint32_t)ps + 1, at + kPosPerStep, early)) continue;
         dice_ = g + 1;   // its own step's dice, as if read on its line
         playStep(li, j, mode, at + kPosPerStep, early, (uint32_t)ps + 1, nowMs);
@@ -525,7 +527,7 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
     int nAll = 0;
     StepRead st = stepRead(li, i, all, &nAll);
     int ratchets = ratchet(sc);
-    if (tp_.cards.repeat[li] > ratchets) ratchets = tp_.cards.repeat[li];   // a card chops the lane (Chop It Up)
+    if ((tp_.cards.carded >> li & 1) && tp_.cards.repeat[li] > ratchets) ratchets = tp_.cards.repeat[li];   // a card chops the lane (Chop It Up)
     if (lifted_) {
         const uint8_t resp = gr_->lanes[li].energy;
         if (resp & ER_ACCENT) st.vel = st.vel * 5 / 4 < 127 ? st.vel * 5 / 4 : 127;   // accent: a quarter again (medium, Jordan's pick), to the top
@@ -662,13 +664,8 @@ void Sequencer::cardLand(core::Tick t, const core::Landing& l) {
     if (c.lift(pj_, (CardSlot)l.a, cardCtx(c.slot((CardSlot)l.a).coveredSel))) probe(ProbeKind::CardLift, t, l.a, id >> 8, id & 0xff);
 }
 
-void Sequencer::cardsStep(core::Tick t, uint32_t place) {
-    if (place % cap::kStepsPerBar == 0) {   // the bar's hit counts roll over (busiest is the last whole bar)
-        memcpy(lastBarHits_, barHits_, sizeof(barHits_));
-        memset(barHits_, 0, sizeof(barHits_));
-    }
+void Sequencer::cardsMove(core::Tick t, uint32_t place) {
     CardTable& c = tp_.cards;
-    if (!c.idAt(CardSlot::When) && !c.idAt(CardSlot::What) && !c.idAt(CardSlot::Where)) return;   // (most steps: an empty table)
     uint16_t was[kTableSlots];
     for (int s = 0; s < kTableSlots; ++s) was[s] = c.idAt((CardSlot)s);
     for (uint32_t b = c.step(pj_, place, cardCtx(0)); b; b &= b - 1) {
