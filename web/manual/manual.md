@@ -415,7 +415,7 @@ The demo comes with a hand of cards. The page that will let you deal your own, {
 
 {{knobs:PROJECTS}}
 
-- {{key:OK}} loads the tape. If you have changes that are not saved, it asks first.
+- {{key:OK}} loads the tape. If you have changes that are not saved, it asks first. While a song has unsaved changes, a small red dot sits beside the page name on every page, and its tape here says NOT SAVED.
 - {{key:SHIFT}} with {{key:OK}} saves. If another song is there, it asks first.
 - {{key:CLEAR}}, twice, deletes one of your songs from the card.
 
