@@ -14,13 +14,14 @@ namespace app {
 // One value a Starter sets on a sound after its preset: `key` below kSetColour is the engine's ParamDef index, above it COLOUR's.
 constexpr uint8_t kSetColour = 0x80;
 static_assert(cap::kSoundParams <= kSetColour && cap::kColourParams <= 0x100 - kSetColour, "a set's key holds either index");
-struct StarterSet {
+// Packed (both tables): read once per deal, never on the audio path, and 0.7 KB smaller on the board.
+struct __attribute__((packed)) StarterSet {
     uint8_t key;
     int16_t value;   // ParamDef units, as the sound stores them
 };
 
 // A lane of a Starter: its sound (an engine's own preset by name, then its sets) and the lane head and steps it plays.
-struct StarterLane {
+struct __attribute__((packed)) StarterLane {
     core::UnitId engine;
     const char* preset;   // the engine's own preset (engines/<Engine>.cpp kPresets)
     Role role;            // what PITCH follows (resolved by tools/starters.py into `pitch`)
