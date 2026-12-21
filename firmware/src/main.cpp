@@ -294,6 +294,7 @@ class BoardServices : public app::Services {
         gKeep.inPass = true;
         return ok;
     }
+    app::Project& draft() override { return *scratchProject; }
     void takePeek(app::Project& pj) override {
         beforeLoad();
         pj = *scratchProject;
@@ -340,7 +341,9 @@ class BoardServices : public app::Services {
         if (const app::Toast w = board::card.exportProblem(); w != app::Toast::None) return w;
         return cardProblem();
     }
-    app::Toast cardProblem() override { return board::card.writeProblem() ? app::Toast::CardError : app::Toast::None; }   // (the fault itself goes to NEMDIAG)
+    app::Toast cardProblem() override {   // (the fault itself goes to NEMDIAG)
+        return !board::card.writeProblem() ? app::Toast::None : board::card.canRetry() ? app::Toast::CardRetry : app::Toast::CardError;
+    }
     bool loadFellBack() override { return board::card.loadFellBack(); }
     int activeVoices(int part) override { return instrument.activeVoices(part); }
     float cpuLoad() override { return instrument.cpuLoad(); }
@@ -414,6 +417,15 @@ static void loadCardBanks(uint32_t now) {
 }
 
 static void loadNeededWaves() { loadCardBanks(HAL_GetTick()); }
+
+// The card is back after a pull or a fault (board/Card.h poll): what failed to read meanwhile was the card's trouble, not the file's, so it is tried again.
+static void cardStartedAgain() {
+    gCardOk = true;
+    if (!app::presetLibraryOpen()) app::presetsOpen(board::card.presets());
+    for (int i = firstCardSample; i < samples->count; ++i) samples->items[i].bad = 0;
+    if (cardBanks) cardBanks->retry();
+    ui->refreshCard();   // (it may be another card: PROJECTS shows what this one holds)
+}
 
 static void loadNeededSamples() {
     if (recording()) return;   // (a recording is in the free memory: nothing moves until it ends)
@@ -551,7 +563,7 @@ static int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) 
         "codec_readback=0x%04x\r\n"
         "backdrops=%d skipped=%d kb=%lu load_ms=%lu\r\n"
         "kits=%d kits_skipped=%d\r\n"
-        "boot_ms=%lu boot_card_check_ms=%lu keeps=%lu keep_ms_last=%lu keep_ms_max=%lu keep_pass_ms_max=%lu play_delay_us_max=%lu\r\n"
+        "boot_ms=%lu boot_card_check_ms=%lu keeps=%lu keep_ms_last=%lu keep_ms_max=%lu keep_pass_ms_max=%lu play_delay_us_max=%lu card_restarts=%lu\r\n"
         "soak running=%lu rounds=%lu/%lu megabytes=%lu card_checks=%lu error=%lu error_round=%lu error_detail=%lu\r\n"
         "staged stack_dtcm=%d nvic_audio_alone=%d codec_mclk_first=%d sd_clkdiv=%d sd_flow=%d cpu_520=%d fx_half_rate=%d lcd_pass_us=%lu\r\n",
         (unsigned long)now, (unsigned long)SystemCoreClock,
@@ -570,7 +582,7 @@ static int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) 
         gKits.count(), gKitsSkipped,
         (unsigned long)gReadyMs, (unsigned long)gKeep.checkMs, (unsigned long)gKeep.kept, (unsigned long)gKeep.lastMs, (unsigned long)gKeep.maxMs,
         (unsigned long)gKeep.maxPassMs, (unsigned long)(board::input.stats().maxPlayCycles / (SystemCoreClock / 1000000u)),
-        (unsigned long)board::soakStatus.running, (unsigned long)board::soakStatus.rounds, (unsigned long)board::soakStatus.target,
+        (unsigned long)board::card.restarts(), (unsigned long)board::soakStatus.running, (unsigned long)board::soakStatus.rounds, (unsigned long)board::soakStatus.target,
         (unsigned long)board::soakStatus.megabytes, (unsigned long)board::soakStatus.cardChecks, (unsigned long)board::soakStatus.error,
         (unsigned long)board::soakStatus.errorRound, (unsigned long)board::soakStatus.errorDetail,
         DBOY_STACK_DTCM, DBOY_NVIC_AUDIO_ALONE, DBOY_CODEC_MCLK_FIRST, DBOY_SD_CLKDIV, DBOY_SD_FLOW, DBOY_CPU_520, FX_HALF_RATE,
@@ -588,7 +600,7 @@ static void writeDiagFile(uint32_t now, uint32_t presentMaxUs) {
     static char t[1280];
 #endif
     const int n = formatDiag(t, sizeof(t), now, presentMaxUs);
-    if (n > 0) board::card.rewriteIfPresent("NEMDIAG.TXT", t, (size_t)n);
+    if (n > 0) board::card.rewriteIfPresent("NEMDIAG.TXT", t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1);   // (snprintf says what it wanted, not what fitted)
 }
 
 // ---- a board session (board/Session.h): plays its run with no one at the keys, then appends a block to NEMDIAG.TXT and restarts
@@ -1086,6 +1098,7 @@ int main() {
 #if DBOY_I2C_RECOVERY || DBOY_I2S_RECOVERY || DBOY_RECOVERY_DRILL
         recoveryService(now);
 #endif
+        if (board::card.poll()) cardStartedAgain();
         if (app::presetLibraryOpen() && !board::card.mounted()) app::presetsForget();   // pulled: nothing to offer any more
         for (midi::Event e; midiControlQueue.pop(e);) {   // MIDI DIN control (#400): a switcher's PC, a controller's CCs
             midi::Control c;

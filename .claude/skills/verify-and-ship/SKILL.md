@@ -19,14 +19,15 @@ them, read them, and ship. Canonical process doc: `docs/WORKFLOW.md`.
    cmake -S tests -B tests/build && cmake --build tests/build -j
    ctest --test-dir tests/build --output-on-failure
    ```
-3. **Quick gate** (`~1 min`; CI runs it plus the ARM build and WASM + headless-Chrome web tests):
+3. **Quick gate** (`~1 min`):
    ```sh
    tools/check_all.sh --quick     # host tests + preset files + schema-drift check
    ```
-4. **Full gate** (before a release / anything touching DSP, WASM, or ARM):
+4. **ARM gate** (any firmware code; a fresh container fetches 600 MB and builds twice, about 1 min, then seconds plus the compile):
    ```sh
-   tools/check_all.sh             # + WASM/headless-Chrome, ARM build
+   tools/arm_check.py --seed      # CI's ARM job with CI's gcc: memory, QEMU counts, ITCM; re-seeds your ledger rows
    ```
+   **Full gate** (before a release): `tools/check_all.sh`, which adds WASM and headless Chrome.
    A step whose toolchain/artifact is absent (no `ref/upstream`, no `web/www/drumboy.wasm`,
    no `firmware/build`) **fails** the run; `--allow-skip` accepts a partial run, which is not
    a pass for the target you skipped. Toolchains: `ARM_GNU_ROOT` (firmware; apt's
@@ -60,7 +61,7 @@ them, read them, and ship. Canonical process doc: `docs/WORKFLOW.md`.
   regression; lower or raise the line to the printed figure in the same PR (a tightening, no
   manifest line). Peak rows also have an absolute ceiling (`## Kernel ceilings`): several legal
   +3% PRs can't add up past it; raising one is a loosening. **Re-seed your own drift:** a PR
-  whose change moves any Kernels row by more than 1% re-seeds that row from CI's figure, either
+  whose change moves any Kernels row by more than 1% re-seeds that row (`tools/arm_check.py --seed`), either
   way; a `docs/manifest/` entry only when the row goes up. The drift never lands on the next PR.
 
 ## Golden screen gate
@@ -94,7 +95,6 @@ green **with no change to the references**.
 
 - Check it against the **Hard Hardware Contract** in `docs/HARDWARE_AUDIT.md` (DMA reach, cache
   alignment, NVIC levels, no I2C/LCD/FatFs in ISRs, flash ceiling) and say so in the PR.
-- State the ARM `--print-memory-usage` delta (flash, ITCM ≤ 61,440 B, DTCM, RAM_D1).
 - Prove it at the highest layer that can see it (`docs/BOARD_TESTING.md` § The line); add the board steps to
   its **Open board checks** table and the PR.
 - If only the board can prove it, **stage it**: a CMake option defaulting OFF, A/B on the board
@@ -110,10 +110,8 @@ green **with no change to the references**.
 1. Branch from fresh `main`: `git switch main && git pull && git switch -c <kind>/<name>`
    (`kind` ∈ feature|fix|docs|workflow).
 2. Commit in self-contained steps; first line summarizes; say *why*.
-3. Run the appropriate gate (above). **Note the memory delta** in the PR if it moved
-   (RAM_D1 ~96% is the tight one; flash is ~58%).
-4. `gh pr create --base main` — fill the template: **What and why / Checked / Not
-   checked (only on the board)**.
+3. Run the gates above; the PR states the memory and instruction delta `arm_check.py` prints.
+4. Open the PR and fill the template.
 5. If the issue names a reviewer, get that review; otherwise green CI is the review.
 6. Merge with `tools/merge_pr.py N` only, as soon as the PR's own checks are green. Don't rebase
    or rerun because `main` moved: only a conflict needs a merge of `main`. It refuses while `main`
