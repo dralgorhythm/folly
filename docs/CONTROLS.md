@@ -19,8 +19,8 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | BODY | FILTER | PRISM | CUTOFF · RESO · FTYPE · F ENV | F DECAY · KEYTRK · DRIVE · VEL CUT |
 | BODY | AMP | PRISM | ATTACK · DECAY · SUSTAIN · RELEASE | ATK CURVE · CLIP · GRIT MIX · GATE |
 | COLOUR | COLOUR | PRISM | FILTER · RESO · ENV · DRIVE | LEVEL · PAN · REVERB · DELAY |
-| COLOUR | LFO | PRISM | LFO RATE · LFO DEPTH · LFO DEST · LFO SHAPE | LFO FREE · STACK · — · — |
-| COLOUR | LO-FI | PRISM | BITS · RATE · LOW CUT · HI CUT | GAIN · RING · — · — |
+| COLOUR | LFO | PRISM | LFO RATE · LFO DEPTH · LFO DEST · LFO SHAPE | LFO FREE · STACK · FINE · — |
+| COLOUR | LO-FI | PRISM | BITS · RATE · LOW CUT · HI CUT | GAIN · RING · SUB TUNE · ENV TIMB |
 | LISTEN | LISTEN | any | TIMBRE · MORPH · CUTOFF · DECAY | FROM · FROM · FROM · FROM |
 | FX | DESK | any | MODE · FEEDBACK · TONE · CHARACTER | DECAY · DAMP · PRE-DLY · PUNCH |
 | FX | SLOTS SETUP | any | SLOT A · A MODEL · A CHARACTER · SLOT B | B MODEL · B CHARACTER · PUNCH MODEL · — |
@@ -74,4 +74,4 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | COLOUR | COLOUR | STRING | FILTER · RESO · ENV · DRIVE | LEVEL · PAN · REVERB · DELAY |
 | COLOUR | COLOUR+ | STRING | ENV DECAY · BITS · RATE · DRIFT | DUCK · — · — · — |
 
-Screens: 66. Knobs that do nothing: 69. Pages not built yet: DECK (1).
+Screens: 66. Knobs that do nothing: 66. Pages not built yet: DECK (1).

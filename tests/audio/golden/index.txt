@@ -9,7 +9,7 @@ fx-chorus 132288 1c11236348451d2d exact
 fx-comp 132288 99a901c47eb7e49f exact
 fx-delay 132288 e21b525c12856608 exact
 fx-reverb 132288 bd606a45ce42aa00 exact
-presets-library 6438016 fbbdbbb477aeaccc exact
+presets-library 7319936 1dbe7c846bbc577f exact
 prism-model-0 88192 eb15115124365847 exact
 prism-model-1 88192 6be563d98e502537 exact
 prism-model-2 88192 3a9df6a7000c335b exact
@@ -18,4 +18,5 @@ prism-model-4 88192 4eb89472484dc927 exact
 prism-model-5 88192 b427e9ab55b80e07 exact
 prism-model-6 88192 47e65864cc106603 exact
 prism-model-7 88192 eb8ebf44d058c47f exact
+prism-model-8 88192 173c546b706ebd87 exact
 sampler-drums 132288 ebdbad6503f7ffe3 exact

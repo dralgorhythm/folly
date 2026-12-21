@@ -1,5 +1,5 @@
 amp c14654802e7c8b0c
-browse ffb28a62ebf12e31
+browse d6d6d949201eab95
 browse-alts 9910cabc3c19c734
 browse-kits 7a4334dfc717c45e
 colour 3fe08b62f064c18a
@@ -79,7 +79,7 @@ world_constellation cf5a0d140308ca9b
 world_empty b12afadf0f834b68
 world_fireflies 1ed87c634d42de30
 world_loom 259f68705d3b4d7f
-world_ringing 91ff34f61076f9b8
+world_ringing f34bb45f58f59310
 world_sandpile e83d7f092badf5aa
 world_tombola 30e245302d338190
 world_traffic 1146f741572ad338

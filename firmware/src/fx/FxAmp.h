@@ -31,6 +31,7 @@ class FxAmp {
    public:
     void prepare(float sampleRate);
     void set(const AmpSettings& s);
+    static void setLiteProbe(bool on) { liteProbe_ = on; }   // board K6 only: every amp held at LITE (FxSection::setAmpLiteProbe)
     bool running() const;
     bool resting() const { return quiet_ >= rest_; }
     void process(float* l, float* r, int n);   // in place
@@ -43,6 +44,7 @@ class FxAmp {
     AmpSettings want_, have_;
     float a_[2][64] = {};
     Smooth fade_;
+    static inline bool liteProbe_ = false;
     bool primed_ = false;
     int quiet_ = 0, rest_ = 1;   // samples with nothing coming in; how many it takes to rest (the tail is long gone by then)
 };

@@ -13,6 +13,25 @@ constexpr float kLn1e3 = -6.907755f;   // ln(1e-3): -60 dB
 // a step of 1/1000 of the voice's level, under the mix's own noise of tails and effects; no end fade.
 constexpr float kTailEnd = 1e-3f;
 
+// What a voice's level() reads (C3, W13 B): the loudest sample it rendered over the last one to two buckets of kBucket samples (23-46 ms,
+// longer than the lowest note's period, about 22 Hz, so a low pluck's pulse never reads as silence between its passes). The engine passes each segment's peak (a max per sample in
+// the loop that writes the output); level() is a load. Before the first bucket has filled, a voice reads at least its velocity: a new note
+// is never taken for a quiet one. All-zero bytes read 0.
+struct Level {
+    static constexpr int32_t kBucket = 1024;
+    float cur, prev;
+    int32_t seen;
+    uint8_t full;
+    void add(float peak, int n) {
+        if (peak > cur) cur = peak;
+        if ((seen += n) >= kBucket) { prev = cur; cur = 0.0f; seen = 0; full = 1; }
+    }
+    float value(float vel) const {
+        const float v = cur > prev ? cur : prev;
+        return !full && v < vel ? vel : v;
+    }
+};
+
 inline uint32_t xorshift(uint32_t& s) { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return s; }
 inline float white(uint32_t& s) { return (float)(int32_t)xorshift(s) * (1.0f / 2147483648.0f); }   // [-1, 1)
 // Per-lane noise, the same on every hit of that lane (the default: Jordan 2026-12-19 wants analog-style per-hit variation as a later option

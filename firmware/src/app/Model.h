@@ -608,6 +608,7 @@ void makeNewProject(Project& pj);
 void makeDemoV0(Project& pj);
 void makeDemo(Project& pj);          // the demo set (D02): boot loads it when there is no project (L17)
 void makeStressProject(Project& pj);
+void makeVoiceStressProject(Project& pj);   // the stress scene asking for more voices than the pool has (board K6)
 void makeExactScene(Project& pj);   // the flip's proof (tests/audio exact-v10): renders bit-identically through the converter
 
 }  // namespace app

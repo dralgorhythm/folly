@@ -87,8 +87,9 @@ const char* const kMethodName[kMethods] = {"PLAIN HUNT", "PLAIN BOB", "GRANDSIRE
 const char* const kStage[kMaxBells + 1] = {"", "", "", "SINGLES", "MINIMUS", "DOUBLES", "MINOR", "TRIPLES", "MAJOR"};
 
 // A bell of `wa` art px wide in a slot centred on cx, hanging under the beam: crown, waist, flared lip. Up: it has just
-// struck and is swung mouth up (the lip on top), with the sound leaving it.
-void bell(gfx::Canvas& c, int cx, int beamY, int wa, bool up) {
+// struck and is swung mouth up (the lip on top), with the sound leaving it: rings of brackets, one more ring half a
+// step, each fainter than the last.
+void bell(gfx::Canvas& c, int cx, int beamY, int wa, bool up, int age) {
     const int x = A::snap(cx - wa * A::kPx / 2), y = beamY + A::kPx, h = (wa + 1) * A::kPx;
     const int crown = wa / 2 > 1 ? wa / 2 : 1, cxs = x + (wa - crown) / 2 * A::kPx;
     const int lipY = up ? y + A::kPx : y + h - A::kPx, crownY = up ? y + h - A::kPx : y + A::kPx;
@@ -99,6 +100,17 @@ void bell(gfx::Canvas& c, int cx, int beamY, int wa, bool up) {
     if (up) {
         c.fill(x - 2 * A::kPx, y + h / 2, A::kPx, A::kPx, kRope);
         c.fill(x + (wa + 1) * A::kPx, y + h / 2, A::kPx, A::kPx, kRope);
+        constexpr int kRings = 2;
+        const int rings = 1 + age * kRings / cap::kTicksPerStep, mid = y + h / 2;
+        for (int k = 0; k < rings && k < kRings; ++k) {
+            const int off = (3 + 2 * k) * A::kPx, alpha = 230 - 70 * k;
+            for (int side = -1; side <= 1; side += 2) {   // "(" on the left, ")" on the right
+                const int edge = side < 0 ? x - off : x + wa * A::kPx + off - A::kPx;
+                c.fill(edge, mid - A::kPx, A::kPx, 3 * A::kPx, kBronzeLit, alpha);
+                c.fill(edge - side * A::kPx, mid - 3 * A::kPx, A::kPx, 2 * A::kPx, kBronzeLit, alpha);
+                c.fill(edge - side * A::kPx, mid + 2 * A::kPx, A::kPx, 2 * A::kPx, kBronzeLit, alpha);
+            }
+        }
     }
 }
 }   // namespace
@@ -144,7 +156,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
         const int slot = kBayW / count;
         for (int i = 0; i < count; ++i) {
             const int b = first + i;
-            bell(c, kBayX + slot * i + slot / 2, beamY, 5 + b * 3 / (d.n - 1), b == s.lastBell && s.age < cap::kTicksPerStep);
+            bell(c, kBayX + slot * i + slot / 2, beamY, 5 + b * 3 / (d.n - 1), b == s.lastBell && s.age < cap::kTicksPerStep, s.age);
         }
     }
 
