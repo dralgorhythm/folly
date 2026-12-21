@@ -210,6 +210,29 @@ void tally(gfx::Canvas& c, int done, int total) {   // REPEAT and PHASE: chalk o
     }
 }
 
+// Jordan's two cats asleep in the yarn basket, peeking over its rim (backdrop: rim at y 401, x 753..888): the tuxedo,
+// black over its ears and one eye, and the long-haired ginger, eyes shut. When a thread error rolls a ball off the basket the
+// tuxedo's eyes follow it. Still otherwise (no idle motion), so they cost nothing between thread errors.
+void cats(gfx::Canvas& c, bool watching) {
+    static const char* const kTux[] = {
+        "...k.......k........", "..kBk.....kBk.......", ".kBBBkkkkkBBBk......", ".kBBBBBBBBBBBk......", "kBBBBBBBBBWWBBkkkk..",
+        "kBBgeBBBWgeWWBkBBBk.", "kBBBBBBWWWWWWBBBBBBk", "kBBBBBWWWpWWWWBBBBBk", ".kBBBWWWWWWWWBBBBBBk", "..kWWWWWWWWWWBBWWBBk",
+        ".kWWWWWWWWWWBBWWWWBk"};
+    static const char* const kTuxEyes[] = {"kBBgeBBBWgeWWBkBBBk.", "kBBegBBBWegWWBkBBBk."};   // row 5: ahead, or to the left
+    static const char* const kGinger[] = {
+        ".....k........k.......", "....kOk......kOk......", "...kOOOkkkkkkOOOk.....", "...kOcOOOoOoOOcOk.....",
+        "..kOOOOOoOoOOOOOOkkk..", ".kOOOOkkOOOOkkOOOOook.", "kcOOOOOOCCpCCOOOOOOoOk", "kCcOOOOCCCCCCCOOOOcOOk",
+        ".kCcOCCCCCCCCCCOcOoOok", "kCCCCCCCCCCCCCCcOOOOOk", ".kCCCCCCCCCCCCCCOOoOOk"};
+    static const Ink kFur[] = {{'k', 0x2a2018}, {'B', 0x2e2c34}, {'W', 0xf2eee4}, {'g', 0xa8c86a}, {'e', 0x1a1a1a}, {'p', 0xe89898},
+                               {'O', 0xe2a462}, {'o', 0xc08046}, {'c', 0xf0c890}, {'C', 0xf6e4c4}};
+    constexpr int kRimY = 399, kTuxRows = sizeof kTux / sizeof kTux[0], kGinRows = sizeof kGinger / sizeof kGinger[0];
+    const char* tux[kTuxRows];
+    for (int r = 0; r < kTuxRows; ++r) tux[r] = kTux[r];
+    tux[5] = kTuxEyes[watching ? 1 : 0];
+    sprite(c, 756, kRimY - kTuxRows * A::kPx, tux, kTuxRows, kFur, sizeof kFur / sizeof kFur[0]);
+    sprite(c, 819, kRimY - kGinRows * A::kPx, kGinger, kGinRows, kFur, sizeof kFur / sizeof kFur[0]);
+}
+
 void yarnBall(gfx::Canvas& c, int roll) {   // a thread error: a yarn ball rolls off the basket, trailing its thread
     const int x = A::snap(696 - roll * 3), y = 447;
     A::dots(c, x, y - 6, 777, 410, 6, kYarn);
@@ -240,7 +263,9 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
     const int per = period(d);
     const int total = per < kTallyMax ? per : kTallyMax;
     tally(c, s.begun ? (int)(s.pick % (uint32_t)per) % total + 1 : 0, total);
-    if (s.sinceSlip < kTicksPerBeat) yarnBall(c, s.sinceSlip / cap::kTicksPerStep);
+    const bool rolling = s.sinceSlip < kTicksPerBeat;
+    cats(c, rolling);
+    if (rolling) yarnBall(c, s.sinceSlip / cap::kTicksPerStep);
 }
 
 }   // namespace loom
