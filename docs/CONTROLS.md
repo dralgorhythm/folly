@@ -29,7 +29,7 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | FX | SLOTS INSERT | any | MODEL · DRIVE · BASS · MID | TREBLE · PRESENCE · CAB · LEVEL |
 | FX | SLOTS MIX | any | PUNCH · RESO · DUCK DEPTH · DUCK REL | — · — · — · — |
 | FX | SLOTS COMP | any | ACTIVE · THRESH · RATIO · ATTACK | RELEASE · MAKEUP · MIX · SC HPF |
-| MIX | MIX | any | LEVEL 1 · VOICES 1 · PRIO 1 · — | — · — · — · MAIN |
+| MIX | MIX | any | LEVEL 1 · PAN 1 · SEND A 1 · SEND B 1 | MAIN · COMP · PUNCH · *WIDTH* |
 | FILE | FILE | any | ENGINE · ROLE · LANE · INSTRUMENT (SHIFT: more) | SCROLL · SCROLL x3 · OK · SCROLLING |
 | MEMORY | MEMORY | any | — · — · — · — | ROW · — · — · — |
 | INFO | INFO | any | KEY · SCALE · CLOCK · — | TEMP RELEASE · TEMP LAND · — · — |
@@ -74,4 +74,4 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | COLOUR | LFO | PRISM | LFO RATE · LFO DEPTH · LFO DEST · LFO SHAPE | — · — · — · — |
 | COLOUR | COLOUR+ | PRISM | ENV DECAY · BITS · RATE · DRIFT | DUCK · — · — · — |
 
-Screens: 66. Knobs that do nothing: 78. Pages not built yet: SOURCE LISTEN DECK (3).
+Screens: 66. Knobs that do nothing: 74. Pages not built yet: SOURCE LISTEN DECK (3).

@@ -41,6 +41,7 @@ enum class BD : uint8_t {
     RecGain, RecCapture, RecThreshold, RecChannel, RecMonitor, RecStop,
     Energy,
     TempRelease, TempLand,
+    LanePan, SendA, SendB,
     Count
 };
 

@@ -82,12 +82,12 @@ int main() {
     // Every one of these builds from the narrow boundary alone — no Ui.
     PlayMode play(panel);
     StepMode step(panel);
-    MixerMode mix(panel);
+    FxMode fx(panel);
+    MixerMode mix(panel, fx);
     RecordMode rec(panel);
     SoundMode sound(panel);
     BrowseMode browse(panel);
     SaveMode save(panel);
-    FxMode fx(panel);
     ProjectMode project(panel);
 
     // HOME's top row is the band (design 5): ENERGY on T3, MAIN on T4 (proves bindings() runs with no shell)
@@ -100,7 +100,22 @@ int main() {
 
 
     // MIX is one page: no keys of its own (its key again is the panel map's: home)
-    ok(bindAt(mix, 0).bd == BD::PartLevel && bindAt(mix, 7).bd == BD::Master, "MIX: the sounds' levels and the master");
+    ok(bindAt(mix, 0).bd == BD::PartLevel && bindAt(mix, 1).bd == BD::LanePan && bindAt(mix, 2).bd == BD::SendA && bindAt(mix, 3).bd == BD::SendB,
+       "MIX top row (design 5): LEVEL PAN SEND A SEND B");
+    ok(bindAt(mix, 4).bd == BD::Master && bindAt(mix, 5).id == MixerMode::MixComp && bindAt(mix, 6).arg == FxMode::pack(FX_PUNCH, kPunchAmount) &&
+           bindAt(mix, 7).id == MixerMode::MixWidth,
+       "MIX bottom row: MAIN COMP PUNCH WIDTH (PUNCH is the FX desk's knob)");
+    {   // COMP is one amount: 0 is off, a turn up switches the compressor on at that MIX, down to 0 switches it off
+        pj.fx.comp[0] = 0;
+        Cell cc;
+        ok(mix.describe(bindAt(mix, 5), 5, cc) && std::string(cc.value.c_str()) == "OFF", "COMP reads OFF while the compressor is off");
+        mix.apply(bindAt(mix, 5), 10);
+        ok(pj.fx.comp[0] == 1 && pj.fx.comp[6] == 10, "COMP up: the compressor on, MIX 10");
+        mix.apply(bindAt(mix, 5), -20);
+        ok(pj.fx.comp[0] == 0, "COMP back to 0: off");
+        Cell cw;
+        ok(mix.describe(bindAt(mix, 7), 7, cw) && cw.dis && cw.disabledMsg, "WIDTH is off and says why");
+    }
     const int backsBefore = panel.backs;
     ok(!mix.key(Key::Mixer) && !mix.key(Key::Glob) && mix.sub() == 0 && panel.backs == backsBefore, "MIX takes no key: the panel map answers for it");
 
