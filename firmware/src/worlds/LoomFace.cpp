@@ -47,6 +47,8 @@ constexpr int kLx0 = 153, kLx1 = 633;   // render.py LX0, LX1: the cloth's edges
 constexpr int kBand = (kLx1 - kLx0) / kWarps;   // 60 px: every band edge on the 3 px grid
 constexpr int kBeamY = 432, kRowH = 9, kHedY = 129, kWarpTop = 105;
 constexpr int kDraftRows = 4;
+constexpr int kThreads = 3;              // unwoven threads drawn a band
+constexpr int kChannelBits = 24;        // a 0xRRGGBB colour's channels, 8 bits apart
 constexpr int kTallyMax = 30;           // chalk marks the post has room for (six groups of five)
 constexpr uint32_t kWarpC[kWarps] = {0xb04e3e, 0x4e6a9a, 0xc89a3e, 0x5e8450, 0x84608a, 0xc4744a, 0x4a8e8e, 0x6a5c50};   // madder, woad, weld, sage, heather, rust, teal, walnut
 constexpr uint32_t kCream = 0xf2e8d0, kCreamSh = 0xd2c29c, kSettle = 0xe8dcc0, kPencil = 0x3a2a1e, kDraftC = 0x4a3828;
@@ -56,7 +58,7 @@ constexpr uint32_t kChalk = 0xf6f0e0, kYarn = 0xb4483a, kYarnDk = 0x7a2a20, kYar
 // render.py shade(): k256 < 256 darkens toward black, > 256 lightens toward white by (k - 1).
 uint32_t shade(uint32_t c, int k256) {
     uint32_t o = 0;
-    for (int sh = 0; sh <= 16; sh += 8) {
+    for (int sh = 0; sh < kChannelBits; sh += 8) {
         const int v = (int)(c >> sh & 255);
         const int r = k256 < 256 ? v * k256 / 256 : v + (255 - v) * (k256 - 256) / 256;
         o |= (uint32_t)(r > 255 ? 255 : r) << sh;
@@ -66,7 +68,7 @@ uint32_t shade(uint32_t c, int k256) {
 // render.py mix(): c toward t by k256 / 256.
 uint32_t mix(uint32_t c, uint32_t t, int k256) {
     uint32_t o = 0;
-    for (int sh = 0; sh <= 16; sh += 8) {
+    for (int sh = 0; sh < kChannelBits; sh += 8) {
         const int a = (int)(c >> sh & 255), b = (int)(t >> sh & 255);
         o |= (uint32_t)(a + (b - a) * k256 / 256) << sh;
     }
@@ -104,7 +106,7 @@ void spools(gfx::Canvas& c) {   // eight spools on the shelf, one a band, wound 
 void warpThreads(gfx::Canvas& c, int fell) {   // unwoven warp above the fell: three threads a band, shaded away from the window
     if (fell <= kWarpTop) return;
     for (int w = 0; w < kWarps; ++w)
-        for (int t = 0; t < 3; ++t) {
+        for (int t = 0; t < kThreads; ++t) {
             const int x = kLx0 + w * kBand + kBand / 2 - 12 + t * 9;
             c.fill(x, kWarpTop, 3, fell - kWarpTop, shade(kWarpC[w], 184));
             c.fill(x + 3, kWarpTop, 3, fell - kWarpTop, kWarpC[w]);
