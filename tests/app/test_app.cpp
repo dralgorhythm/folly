@@ -5114,6 +5114,21 @@ static void testPartClosesLock() {
     ok(!r.cell(0).lock, "the cell is the part's own value, not a lock");
 }
 
+// FILL's response by role (L13, Jordan's pick 2026-12-20): kicks hold the floor (accent, no roll) on every factory project and the demo set;
+// the stress scene keeps every lane rolling, its worst case.
+static void testKickHoldsTheFloor() {
+    static Project pj;
+    makeDefaultProject(pj);
+    ok(pj.grounds[0].lanes[7].energy == ER_ACCENT && pj.grounds[0].lanes[8].energy == ER_BOTH, "the boot kit's kick accents, its snare rolls too");
+    makeDemo(pj);
+    ok(pj.grounds[0].lanes[0].energy == ER_ACCENT && pj.grounds[3].lanes[0].energy == ER_ACCENT, "the demo set's kick accents on every Ground");
+    ok(pj.grounds[0].lanes[1].energy == ER_BOTH, "the demo set's clap rolls");
+    makeStressProject(pj);
+    bool all = true;
+    for (const LaneHead& h : pj.grounds[0].lanes) all = all && h.energy == ER_BOTH;
+    ok(all, "the stress scene rolls every lane");
+}
+
 // Every copy the sequencer can read half of goes under the audio hold, and every hold is let go (#58): a pasted lane or pattern, and its undo.
 static void testPasteHoldsAudio() {
     Rig r;
@@ -5175,6 +5190,7 @@ static void testBrowseEngines() {
 int main() {
     shippedPresets();   // the library, as the card would give it
     testBrowseEngines();
+    testKickHoldsTheFloor();
     testTheory();
     testStressProject();
     testBasics();

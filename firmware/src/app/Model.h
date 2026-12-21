@@ -7,6 +7,7 @@
 #include "app/Energy.h"
 #include "app/FxParams.h"
 #include "app/Params.h"
+#include "app/Roles.h"
 #include "app/Theory.h"
 #include "core/Capacity.h"
 #include "core/Id.h"
@@ -325,6 +326,9 @@ struct StepLock {
 enum Source : uint8_t { SRC_STEPS, SRC_EUCLID, SRC_WORLD, SRC_FOLLOW, kSources };      // append-only
 enum Combine : uint8_t { COMB_WORLD, COMB_BOTH, COMB_AGREE, COMB_STEPS_SILENCE, kCombines };   // world only, both, only where both agree, steps silence it
 enum EnergyResponse : uint8_t { ER_OFF, ER_ACCENT, ER_RATCHET, ER_BOTH, kEnergyResponses };
+// A lane's FILL response by its sound's role (L13; Jordan's pick, 2026-12-20): kicks hold the floor (accent, no roll), every other lane accents
+// and rolls its last hit of the bar. Content sets it where it places a kick; once sounds carry a role, new lanes take it from there.
+constexpr EnergyResponse defaultResponse(Role r) { return r == Role::Kick ? ER_ACCENT : ER_BOTH; }
 struct LaneHead {
     uint8_t source;    // Source
     uint8_t world;     // SRC_WORLD: the world slot, 0..cap::kWorldSlots-1 (A, B)
@@ -465,6 +469,10 @@ struct Sound {
     Listen listens[cap::kListenPoints];  // column i drives the engine's listen point i
 };
 
+// TEMP (design L12): on release everything it moved jumps home (PUNCH), or the listen points glide home and the rest jumps (GLIDE). Append-only.
+enum TempRelease : uint8_t { TEMP_PUNCH, TEMP_GLIDE, kTempReleases };
+// Where the release lands: the next 16th, beat or bar of the global grid, never a lane's own step. Append-only.
+enum TempLand : uint8_t { TEMP_LAND_16TH, TEMP_LAND_BEAT, TEMP_LAND_BAR, kTempLands };
 struct Project {
     char name[16];
     uint16_t bpm;      // lim::kBpm
@@ -472,7 +480,8 @@ struct Project {
     uint8_t key;       // lim::kKey
     uint8_t scale;     // kScales
     uint8_t master;    // lim::kLevel
-    uint8_t pad[2];   // count-ok: padding bytes, not a count
+    uint8_t tempRelease;   // TempRelease: what TEMP's release does (design L12), per project, an INFO row
+    uint8_t tempLand;      // TempLand: the global grid line it lands on
     // Runtime, never stored (the file writes fields by name): a bit per sound nothing plays and that is not sounding (refreshIdle, main loop;
     // the voice budget and the degrade ladder skip it), and a bit per sound holding an amp slot (FxSection's, copied in by the instrument
     // for the cost model). One home each, as today's Project had them.

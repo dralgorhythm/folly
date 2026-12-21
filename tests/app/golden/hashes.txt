@@ -31,6 +31,7 @@ play bdf6caeba32ef41c
 play_sel 0246a7ed4ffa5fde
 project 6188f08fc94eb037
 project-export d739b753302649e9
+project-info d65645c6000dbf7e
 project-midi 94ec862ab72d74a0
 rec 48d97ff91c7a2e97
 save-new ab81ee0333857da9

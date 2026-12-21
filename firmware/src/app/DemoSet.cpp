@@ -182,6 +182,7 @@ void makeDemo(Project& pj) {
     pj.scale = 2;   // MINOR
     for (Ground& g : pj.grounds) makeGround(g);
     for (int i = 0; i < kDemoGrounds; ++i) demoGround(pj.grounds[i], i);
+    for (Ground& g : pj.grounds) g.lanes[D_KICK].energy = defaultResponse(Role::Kick);   // the kick holds the floor under FILL
     refreshIdle(pj);
 }
 
