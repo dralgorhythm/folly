@@ -1163,7 +1163,7 @@ static void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
     } else {
         static const char* const kLines[] = {"Master level, pitch-bend range, MIDI channel, fine tune,", "clock source and preview volume live here.", "",
                                              "Tempo, swing and pattern are on the PLAY view."};
-        for (int i = 0; i < 4; ++i) cv.text(F::kDisplay600_16, 40, T + textTopFromBaseline(F::kDisplay600_16, 80 + i * 34), kLines[i], kDim);
+        for (int i = 0; i < int(sizeof(kLines) / sizeof(kLines[0])); ++i) cv.text(F::kDisplay600_16, 40, T + textTopFromBaseline(F::kDisplay600_16, 80 + i * 34), kLines[i], kDim);
     }
     drawSoundLabel(cv, ui, acc);
 }
