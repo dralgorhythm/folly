@@ -21,7 +21,7 @@ static_assert((kLine & kMask) == 0, "the line wraps with a mask");
 constexpr float kLevel = 0.5f;          // the pulse's peak into the loop at velocity 127: room for a pluck onto a ringing string
 constexpr float kNoiseLevel = 0.25f;    // NOISE 1000: the burst's RMS into the loop, before the string builds it up
 constexpr float kNoiseYield = 0.3f;     // NOISE 1000 takes this share off the excitation (3 dB): the pulse and the burst peak together
-constexpr float kIdle = 1e-4f;          // a period whose every sample is under this (-74 dB under kLevel) ends the hit, short of denormals
+constexpr float kIdle = dsp::kTailEnd * kLevel;   // a period whose every sample is under this (-60 dB under kLevel, engines/EngineDsp.h) ends the hit
 constexpr float kGMax = 0.99995f;       // the loop's gain per pass at most: DECAY's top on a high note is held under a self-oscillating loop
 constexpr float kLog2Of1e3 = -9.96578428f;
 constexpr float kMinPeriod = 8.0f;      // samples: the tube's tap, half a period back, still has its interpolator's four points behind it

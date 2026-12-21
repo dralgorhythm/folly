@@ -20,51 +20,51 @@ colour REVERB.hi ced2bffe85b8797f
 colour busy 3ceb3877e0704b63
 colour busy DRIFT.hi e9878585d69e5d47
 colour default ced2bffe85b8797f
-engine.DRUM ATTACK A.hi d68432b1115e9b83
-engine.DRUM ATTACK B.hi 8f5fe4ad95a97520
-engine.DRUM BEND A.hi edfb171481f66a2b
-engine.DRUM BEND A.lo b93e85530cfa1b4b
-engine.DRUM BEND B.hi f0cd78717b5704e3
-engine.DRUM BEND B.lo e11356d9849cf531
-engine.DRUM DECAY A.hi 75e9554465aeaf33
-engine.DRUM DECAY A.lo c07ea2d1c1fb3a3f
+engine.DRUM ATTACK A.hi 452d152508018527
+engine.DRUM ATTACK B.hi 4d0e4015ae21db1d
+engine.DRUM BEND A.hi 6b79459563a7c897
+engine.DRUM BEND A.lo 9c1699374c415a3c
+engine.DRUM BEND B.hi 2fcc870c20993b09
+engine.DRUM BEND B.lo 5d8ae6160a0f886b
+engine.DRUM DECAY A.hi 7c23632bfbdbcfd1
+engine.DRUM DECAY A.lo 1bec3dd0ee6df928
 engine.DRUM DECAY B.hi 471b580e651ea41a
-engine.DRUM DECAY B.lo 22281800366f0db4
-engine.DRUM LEVEL A.hi ad79155d4f7c9ecc
-engine.DRUM LEVEL A.lo b4371283368df877
-engine.DRUM LEVEL B.hi e0ccde40b41c9a8f
+engine.DRUM DECAY B.lo e91f0d50d5f81b61
+engine.DRUM LEVEL A.hi 04681d0ab9053975
+engine.DRUM LEVEL A.lo 48d48f8ebc860423
+engine.DRUM LEVEL B.hi e3a20c1a320be4dd
 engine.DRUM LEVEL B.lo c64bb715289f871a
-engine.DRUM MOD A.hi 07bee8dcf05e8879
-engine.DRUM MOD B.hi f7033c6ca8c07053
-engine.DRUM PHASE A.hi cc88040e301eeb40
-engine.DRUM PHASE B.hi a40c387b6d6dc827
-engine.DRUM RES A.hi a40c387b6d6dc827
-engine.DRUM RES A.lo a40c387b6d6dc827
-engine.DRUM RES B.hi 614bd65204968971
-engine.DRUM RES B.lo e04ff72d43cf3f25
-engine.DRUM SHAPE A.hi b18e8f441a997ce7
-engine.DRUM SHAPE A.lo e29961365e344653
-engine.DRUM SHAPE B.hi ba5e67cb30527293
+engine.DRUM MOD A.hi 5190a67cccf49a19
+engine.DRUM MOD B.hi 057ca0f6876cf383
+engine.DRUM PHASE A.hi af83de9aec0e9f3a
+engine.DRUM PHASE B.hi a6ff3d2b31209563
+engine.DRUM RES A.hi a6ff3d2b31209563
+engine.DRUM RES A.lo a6ff3d2b31209563
+engine.DRUM RES B.hi 359205c3c3558583
+engine.DRUM RES B.lo b84c9645b94364f3
+engine.DRUM SHAPE A.hi 997782b641da6896
+engine.DRUM SHAPE A.lo c7319e577c579160
+engine.DRUM SHAPE B.hi 929fb0e25a1e3a9a
 engine.DRUM SHAPE B.lo 3a112f312815b288
-engine.DRUM SPACE A.hi a40c387b6d6dc827
-engine.DRUM SPACE A.lo a40c387b6d6dc827
-engine.DRUM SPACE B.hi a40c387b6d6dc827
-engine.DRUM SPACE B.lo a40c387b6d6dc827
-engine.DRUM SRC A.hi ad26e34a3f0c238d
-engine.DRUM SRC B.lo b3b15f54f67d3150
-engine.DRUM TIME A.hi 1b7127dc64dfd531
-engine.DRUM TIME A.lo 54bd1bc17a62b699
-engine.DRUM TIME B.hi a40c387b6d6dc827
-engine.DRUM TIME B.lo a40c387b6d6dc827
-engine.DRUM TUNE A.hi 67765f3f04f64462
-engine.DRUM TUNE A.lo 722b0e70378d4c3b
-engine.DRUM TUNE B.hi 902d7b80cd2fa942
-engine.DRUM TUNE B.lo c061f54fc0076b9c
-engine.DRUM default a40c387b6d6dc827
+engine.DRUM SPACE A.hi a6ff3d2b31209563
+engine.DRUM SPACE A.lo a6ff3d2b31209563
+engine.DRUM SPACE B.hi a6ff3d2b31209563
+engine.DRUM SPACE B.lo a6ff3d2b31209563
+engine.DRUM SRC A.hi efbb7992d6c322c0
+engine.DRUM SRC B.lo a17caa7e2db0807a
+engine.DRUM TIME A.hi 4b19cca8fef33351
+engine.DRUM TIME A.lo 1893aae8046f0f86
+engine.DRUM TIME B.hi a6ff3d2b31209563
+engine.DRUM TIME B.lo a6ff3d2b31209563
+engine.DRUM TUNE A.hi 7ea4dd993035caf0
+engine.DRUM TUNE A.lo 3c90c996f4ef52b5
+engine.DRUM TUNE B.hi 8b891d3238a18d8c
+engine.DRUM TUNE B.lo 9d1fd48c89bc30c7
+engine.DRUM default a6ff3d2b31209563
 engine.FM ATTACK.hi 5886c9753f86f1f1
 engine.FM CHORD.hi 9caf83992cef1af3
 engine.FM DECAY.hi 36804f01d9016e72
-engine.FM DECAY.lo 6c9fe72d06f04029
+engine.FM DECAY.lo dd32108ff147fba4
 engine.FM FEEDBACK.hi 6d43d25de216f872
 engine.FM FINE.hi 1a4f63357499a20c
 engine.FM FINE.lo a307163befae363f
@@ -82,34 +82,34 @@ engine.FM TUNE.lo d7ceb447bac327cb
 engine.FM VEL IDX.hi 2bba7100b8c76fc4
 engine.FM VEL IDX.lo 7f3d62731de12418
 engine.FM default 3c8cf1d73dd26fe5
-engine.METAL HI DECAY.hi 57b389a586981248
-engine.METAL HI DECAY.lo 07f5d0902050208d
-engine.METAL HI FREQ.hi 8c9827f3cd62ec7b
-engine.METAL HI FREQ.lo d4c75939fdbe4beb
-engine.METAL HI LEVEL.hi d4df538d28ba4cea
-engine.METAL HI LEVEL.lo d173c9cfc3565061
-engine.METAL HI RES.hi 6b2677fee4a62de8
-engine.METAL HI RES.lo f493acc6b97464b4
-engine.METAL HPF.hi 9ee178bfe1533063
-engine.METAL HPF.lo e26dec399b937e8b
-engine.METAL LO DECAY.hi 63fc344376f75e52
-engine.METAL LO DECAY.lo 5a82ca525b826014
-engine.METAL LO FREQ.hi 032e950386220df2
-engine.METAL LO FREQ.lo 980af870c2ae799a
-engine.METAL LO LEVEL.hi 25eda0f144e248e6
-engine.METAL LO LEVEL.lo 0a220de074029848
-engine.METAL LO RES.hi 3e8357a0c4fd4241
-engine.METAL LO RES.lo 93e881d2b3d56d8d
-engine.METAL NOISE.hi 3d76740adea70007
-engine.METAL NOISE.lo 376dc341e1d2c38d
-engine.METAL RING.hi 2b9c1e8f98833449
-engine.METAL SET.hi f1ca333216c4ead6
-engine.METAL SPREAD.hi d0b2852b90810f4c
-engine.METAL SPREAD.lo b10277c8c13d218e
-engine.METAL TUNE.hi 0d3adb1864a2f6fd
-engine.METAL TUNE.lo a8c5706fb775c4fe
-engine.METAL WAVE.hi deecb7d643ecfdde
-engine.METAL default 0c7c9f6a879622de
+engine.METAL HI DECAY.hi 797f0858e69b836a
+engine.METAL HI DECAY.lo 30e45d1951955e9c
+engine.METAL HI FREQ.hi 68349bbec5b6e7f9
+engine.METAL HI FREQ.lo 5200e747d2c7412b
+engine.METAL HI LEVEL.hi 3bc81042a116017c
+engine.METAL HI LEVEL.lo 37fe80fc2e1d8115
+engine.METAL HI RES.hi 522729cc3ae607be
+engine.METAL HI RES.lo 4f65d876d258031f
+engine.METAL HPF.hi 2a5b0f9e6bf71d40
+engine.METAL HPF.lo 27899d0e07b8860d
+engine.METAL LO DECAY.hi 8a1de854d36244a0
+engine.METAL LO DECAY.lo 603b8ec7a54b7089
+engine.METAL LO FREQ.hi 6fb6b9798ca8211e
+engine.METAL LO FREQ.lo 153bf793a0dd5f7f
+engine.METAL LO LEVEL.hi 83fdf9dd060aea80
+engine.METAL LO LEVEL.lo 1a99ce00cb2c864a
+engine.METAL LO RES.hi b58b3811b85331e1
+engine.METAL LO RES.lo 0daa4b480ab8b653
+engine.METAL NOISE.hi e361966d372cde14
+engine.METAL NOISE.lo ee31b4ff6bf871da
+engine.METAL RING.hi 2eb79401138f627c
+engine.METAL SET.hi 73cd97957f76dc90
+engine.METAL SPREAD.hi 93ab8e657a87c9ed
+engine.METAL SPREAD.lo 7bd6dd194bbe2a92
+engine.METAL TUNE.hi ab54601408d69cd4
+engine.METAL TUNE.lo 70bca36ac60ab4e8
+engine.METAL WAVE.hi 460504e1e11672ea
+engine.METAL default d3813b77428ad2e3
 engine.MODAL BEND TIME.hi 53688196a10d56db
 engine.MODAL BEND TIME.lo 53688196a10d56db
 engine.MODAL BEND.hi 031195df449a3fe0
@@ -143,7 +143,7 @@ engine.PRISM CLIP.hi 4620c5fd344e3011
 engine.PRISM CUTOFF.hi 8894ee373bb65e67
 engine.PRISM CUTOFF.lo 0993bd22ce2b560e
 engine.PRISM DECAY.hi 13949eec072dda4f
-engine.PRISM DECAY.lo f733c7492782a690
+engine.PRISM DECAY.lo 23af7f9d0e32c139
 engine.PRISM DRIVE.hi 58e52c356d5edb78
 engine.PRISM F DECAY.hi 7ad0be049c343703
 engine.PRISM F DECAY.lo 65c0fba90b0d7da7
@@ -200,7 +200,7 @@ engine.STRING BURST.lo 82338f1371c74be0
 engine.STRING DAMP.hi 7b2b94f3cdb37025
 engine.STRING DAMP.lo 9142986605df1bf7
 engine.STRING DECAY.hi 074cfbb2cd5edac9
-engine.STRING DECAY.lo 6e1f9ebf533f41f6
+engine.STRING DECAY.lo a5a99bee2e91a3c2
 engine.STRING HARDNESS.hi 9022b8937f31bbf2
 engine.STRING HARDNESS.lo fc91fdcc316e7c28
 engine.STRING NOISE.hi 2536c6668dceae42

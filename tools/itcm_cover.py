@@ -19,6 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen_itcm  # noqa: E402  (the walk and the hot/cold rules have one home)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ITCM_LD = os.path.join(ROOT, "firmware/platform/itcm_functions.ld")
 LEDGER = os.path.join(ROOT, "docs/LEDGER.md")
 REGISTRY = os.path.join(ROOT, "firmware/src/engines/Registry.cpp")
 ITCM_END = 0x10000   # ITCMRAM is 0x100..0xFFFF (the null page below it traps: #80)
@@ -47,6 +48,17 @@ def measure(elf):
     return total - sum(size[f] for f in flash), total, flash, size, blind
 
 
+def stale_names(elf, ld_text=None):
+    """The itcm_functions.ld entries that name no symbol in the ELF (#558). A renamed or re-signed function silently leaves ITCM, and a
+    name that matches nothing is a line that only looks like placement. A compiler clone (foo.isra.0, foo.part.0) counts as present when
+    any clone of the same function is linked, since which clones a gcc makes varies by version."""
+    syms = set(subprocess.run(["arm-none-eabi-nm", elf], capture_output=True, text=True, check=True).stdout.split())
+    stems = {s.split(".", 1)[0] for s in syms}
+    text = open(ITCM_LD).read() if ld_text is None else ld_text
+    names = re.findall(r"^\*\(\.text\.([^)\s*?]+)\)\s*$", text, re.M)
+    return [n for n in names if n not in syms and n.split(".", 1)[0] not in stems]
+
+
 def ledger_line(text=None):
     """The ledger's 'ITCM hot bytes placed: N B' line (check_manifest.py reads it too: lowering it is a loosening)."""
     m = re.search(r"^ITCM hot bytes placed: (\d+) B", open(LEDGER).read() if text is None else text, re.M)
@@ -72,6 +84,11 @@ def main(argv):
     for n in blind:
         print(f"FAIL engine row {n} has no render symbol the walk starts from: add its per-segment entry to PER_SEGMENT in tools/itcm_cover.py")
         bad = 1
+    stale = stale_names(args[0])
+    for n in stale:
+        print(f"FAIL firmware/platform/itcm_functions.ld names {n}, which is no symbol in this build: point it at the function's new name "
+              "(nm the ELF) or remove the line (tools/gen_itcm.py regenerates the list)")
+    bad = bad or (1 if stale else 0)
     if not check:
         return bad
     want = ledger_line(ledger)

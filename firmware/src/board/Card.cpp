@@ -30,7 +30,9 @@ Card card;
 using namespace app;
 
 constexpr size_t kReserveBytes = 1536u * 1024u;    // SDRAM left for the engines' lazy blocks (a Plaits slot is ~27 KB) and the rest
-constexpr size_t kAuditionFrames = 512u * 1024u;   // each of the two audition buffers: ~11 s at 48 kHz
+// each of the two audition buffers: 3 s at 48 kHz. A longer sample previews its first 3 s (perf audit W15: 2 x 512k frames held 2 MB of SDRAM
+// the cache could not use; at 3 s the cache gains ~1.5 MB). Loading it for keeps reads the whole file again.
+constexpr size_t kAuditionFrames = 3u * 48000u;
 constexpr size_t kPathPool = 160u * 1024u;
 constexpr size_t kSectorBytes = 512;
 constexpr size_t kClusterMapBytes = 256u * 1024u;  // the card check's map of the clusters: 2 M of them, 64 GB at the 32 KB a computer formats that size with
@@ -450,7 +452,7 @@ bool readWavHeader(FIL& f, WavFormat& w) {
 }
 }  // namespace
 
-Card::Load Card::readWav(const SampleItem& it, int16_t* out, size_t capacity, uint32_t& frames, uint32_t& rate) {
+Card::Load Card::readWav(const SampleItem& it, int16_t* out, size_t capacity, uint32_t& frames, uint32_t& rate, bool cut) {
     if (!mounted()) return Load::NoCard;
     char path[300] = "Sample/";
     strncat(path, it.path, sizeof(path) - strlen(path) - 1);
@@ -461,7 +463,7 @@ Card::Load Card::readWav(const SampleItem& it, int16_t* out, size_t capacity, ui
     frames = result == Load::Ok ? w.dataBytes / frameBytes : 0;
     if (frames > 120u * w.rate) frames = 120u * w.rate;   // at most 120 s of a sample: a long take fits, and more than the pool is no use
     if (result == Load::Ok && frames < 2) result = Load::Bad;
-    if (result == Load::Ok && frames > capacity) result = Load::Full;
+    if (result == Load::Ok && frames > capacity) { if (cut) frames = (uint32_t)capacity; else result = Load::Full; }
     const uint32_t perRead = (uint32_t)(sizeof(gBuf) / frameBytes);
     uint32_t done = 0;
     while (result == Load::Ok && done < frames) {
@@ -490,9 +492,10 @@ Card::Load Card::readWav(const SampleItem& it, int16_t* out, size_t capacity, ui
 }
 
 // the item's audio, published for the audio interrupt: the length and rate first, the pointer last
-static void publish(SampleItem& it, const int16_t* data, uint32_t frames, uint32_t rate) {
+static void publish(SampleItem& it, const int16_t* data, uint32_t frames, uint32_t rate, bool partial = false) {
     it.data = nullptr;
     __atomic_signal_fence(__ATOMIC_SEQ_CST);
+    it.partial = partial;
     it.length = frames;
     it.rate = rate;
     __atomic_signal_fence(__ATOMIC_SEQ_CST);
@@ -508,7 +511,7 @@ Card::Load Card::ensureLoaded(SampleLib& lib, int i) {
     if (it.bad) return Load::Bad;
     allocate();
     if (lent_) return Load::Full;   // (a recording is in the free memory)
-    if (inAudition) {   // auditioned before: copy it into the cache, the audition buffer is not for keeps
+    if (inAudition && !it.partial) {   // auditioned before: copy it into the cache, the audition buffer is not for keeps
         if (!pool_.fitsSample(it.length)) return Load::Full;
         int16_t* out = cache_ + cacheUsed_;
         memcpy(out, it.data, it.length * sizeof(int16_t));
@@ -545,11 +548,11 @@ Card::Load Card::loadForAudition(SampleLib& lib, int i) {
         if (lib.items[k].data >= buf && lib.items[k].data < buf + auditionFrames_) { lib.items[k].data = nullptr; __atomic_signal_fence(__ATOMIC_SEQ_CST); }
     uint32_t frames = 0, rate = 0;
     const uint32_t t0 = ioNow();
-    const Load r = readWav(it, buf, auditionFrames_, frames, rate);
+    const Load r = readWav(it, buf, auditionFrames_, frames, rate, true);
     if (r == Load::Ok) ioWav(t0, frames);
     if (r == Load::Bad) it.bad = 1;
     if (r != Load::Ok) return r;
-    publish(it, buf, frames, rate);
+    publish(it, buf, frames, rate, frames == auditionFrames_);   // (a sample exactly 3 s long counts as cut: it is read again, harmlessly)
     auditionItem_ = i;
     return Load::Ok;
 }
