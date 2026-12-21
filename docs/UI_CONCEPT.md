@@ -223,7 +223,7 @@ the next step plays the part's normal sound again.
   with the other locks. One drum lane can then carry several sounds (kick, rim and clap on one lane), which frees lanes for other parts.
 - **SHIFT + T3** moves a lane to another part. Without SHIFT the knob only says how to do it: a setup move must not happen by a stray turn.
 
-## 6f. Decisions from the usability review (docs/UX_REVIEW.md), mockup version 11
+## 6f. Decisions from the usability review (docs/archive/UX_REVIEW.md), mockup version 11
 
 | # | Decision |
 |---|---|

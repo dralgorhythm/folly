@@ -203,6 +203,67 @@ static std::string euStr(int n, int k, int r) { std::string s; for (int i = 0; i
 
 // HAND (P05, design L15): held, a lane key lands that slot's card on the table, or lifts it if it is there. Stopped: at once. Playing: on the
 // bar line, SHIFT on the next step. An empty slot and a Starter say so; let go, the lane keys are lanes again (the LEDs: test_leds).
+// app/EventQueue.h on its own (the Sequencer's queue, cut out of it): against a plain sorted list, through every move the Sequencer makes
+static void testEventQueue() {
+    struct E { uint64_t at; uint32_t seq; int id; };
+    static EventQueue<E, 16> q;
+    std::vector<E> ref;   // what is queued, in the order it must come out
+    auto place = [&](const E& e) { ref.insert(std::upper_bound(ref.begin(), ref.end(), e, [](const E& a, const E& b) { return EventQueue<E, 16>::before(a, b); }), e); };
+    uint32_t r = 12345, seq = 0;
+    int id = 0;
+    bool same = true, bounded = true;
+    for (int n = 0; n < 20000; ++n) {
+        r = r * 1664525u + 1013904223u;
+        const int op = (int)(r >> 28);
+        if (op < 7 && !q.full()) {   // push; times collide often, so the tie order is worked
+            const uint8_t slot = q.take();
+            q[slot] = E{(r >> 8) % 12, 0, id++};
+            q.enter(slot);
+            place(E{q[slot].at, seq++, q[slot].id});
+        } else if (op < 11 && q.count() > 0) {   // pop: the earliest, the oldest of equals
+            same = same && q.top().id == ref.front().id;
+            const uint8_t slot = q.pop();
+            same = same && q[slot].id == ref.front().id;
+            ref.erase(ref.begin());
+            if (op == 10) {   // a start becoming its own end: the same slot, entered again later, as the newest
+                q[slot].at += 3;
+                q.enter(slot);
+                place(E{q[slot].at, seq++, q[slot].id});
+            } else {
+                q.give(slot);
+            }
+        } else if (op < 13 && q.count() > 0) {   // a full queue's drop: any heap position
+            const int i = (int)((r >> 4) % (uint32_t)q.count());
+            const int gone = q.at(i).id;
+            q.removeAt(i);
+            ref.erase(std::find_if(ref.begin(), ref.end(), [&](const E& e) { return e.id == gone; }));
+        } else if (op == 13) {   // a tempo change: times move in place, seq stays
+            for (int i = 0; i < q.count(); ++i) q.at(i).at = (q.at(i).at * 7 + (uint64_t)q.at(i).id) % 12;
+            q.reorder();
+            std::vector<E> old;
+            old.swap(ref);
+            for (E e : old) { e.at = (e.at * 7 + (uint64_t)e.id) % 12; place(e); }
+        } else if (op == 14) {   // STOP: some kept, renumbered in the order they lay on the heap
+            uint8_t keep[16];
+            int k = 0;
+            std::vector<E> old;
+            old.swap(ref);
+            for (int i = 0, c = q.count(); i < c; ++i) {
+                const uint8_t slot = q.slotAt(i);
+                if (q[slot].id & 1) keep[k++] = slot;
+                else q.give(slot);
+            }
+            q.unheap();
+            for (int i = 0; i < k; ++i) { q.enter(keep[i]); place(E{q[keep[i]].at, seq++, q[keep[i]].id}); }
+        }
+        same = same && q.count() == (int)ref.size() && (ref.empty() || q.top().id == ref.front().id);
+        bounded = bounded && q.count() <= 16;
+    }
+    while (q.count() > 0) { const uint8_t slot = q.pop(); same = same && q[slot].id == ref.front().id; ref.erase(ref.begin()); q.give(slot); }
+    ok(same && ref.empty(), "the event queue gives events back by time, equal times in the order they went in, through pushes, drops, retimes and STOP");
+    ok(bounded && id > 16 * 100, "its slots are reused: far more events went through than it holds");
+}
+
 static void testHand() {
     Rig r;
     const uint16_t d01 = cardId("D01"), m13 = cardId("M13");
@@ -947,13 +1008,102 @@ static void testHarmony() {
     r.turn(5, -2); ok(pg.length == 1 && r.ui->harmonySlot() == 0, "a shorter progression pulls the cursor in");
     r.turn(6, 1); ok(pg.wander > 0, "WANDER");
     r.turn(7, 1); ok(pg.advance == ADV_WORLD && r.cell(4).dis, "ADVANCE WORLD; RATE is then dimmed");
-    r.key(Key::Right); ok(r.ui->face() == 1 && r.label(2) == "CLOCK", "▷: the SETUP list");
+    r.key(Key::Right); ok(r.ui->face() == 1 && r.label(0) == "CLOCK" && r.label(1) != "SCALE", "▷: the SETUP list, CLOCK first (KEY and SCALE are HARMONY's)");
     r.key(Key::Info); r.key(Key::Info); ok(r.ui->face() == 0, "the INFO key opens face one again");
+}
+
+// HARMONY held (H04b): the lane keys are chords. Stopped they write the slot at the cursor; playing they land on the bar (SHIFT: now), with REC
+// written into the slot they replaced; 9 and 10 move the key by fifths; INFO tapped alone still opens the page.
+static void testHarmonyHold() {
+    Rig r;
+    Progression& pg = r.pj->grounds[r.tp.pat].prog;
+    pg.length = 4;
+    for (int i = 0; i < 4; ++i) { pg.slots[i].degree = 0; pg.slots[i].flags = 0; }
+    r.ui->keyDown(Key::Info); r.tap(4); r.tap(3); r.ui->keyUp(Key::Info);
+    ok(pg.slots[0].degree == 4 && pg.slots[1].degree == 3 && r.ui->mode() == Mode::Play, "stopped: V then IV written at the cursor; the hold opens no page");
+    r.ui->keyDown(Key::Info); r.tap(7); r.ui->keyUp(Key::Info);
+    ok(pg.slots[2].degree == 3, "lane key 8: the last chord again");
+    const int k0 = r.pj->key;
+    r.ui->keyDown(Key::Info); r.tap(9); r.ui->keyUp(Key::Info);
+    ok(r.pj->key == (k0 + 7) % 12, "lane key 10: the key a fifth up");
+    r.ui->keyDown(Key::Info); r.tap(8); r.ui->keyUp(Key::Info);
+    ok(r.pj->key == k0, "lane key 9: a fifth down");
+    r.key(Key::Info); ok(r.ui->mode() == Mode::Info, "INFO tapped alone opens HARMONY");
+    r.key(Key::Info);
+    for (int i = 0; i < 4; ++i) pg.slots[i].degree = 0;
+    pg.rate = 4;   // one chord for the whole run: only a tap moves it
+    r.key(Key::Play);
+    r.run(200);
+    ok(r.tp.chordDegree == 0, "playing: I sounds");
+    r.ui->keyDown(Key::Info); r.tap(5); r.ui->keyUp(Key::Info);
+    ok(has(r.toast(), "AT THE BAR") && r.tp.chordDegree == 0, "a tapped VI waits for the bar line");
+    int blocks = 0;
+    while (r.tp.chordDegree != 5 && blocks < 4000) { r.run(1); ++blocks; }
+    ok(r.tp.chordDegree == 5 && pg.slots[0].degree == 0, "VI sounds from the bar line; the progression keeps its slot");
+    r.ui->keyDown(Key::Shift); r.ui->keyDown(Key::Info); r.tap(1); r.ui->keyUp(Key::Info); r.ui->keyUp(Key::Shift);
+    blocks = 0;
+    while (r.tp.chordDegree != 1 && blocks < 4000) { r.run(1); ++blocks; }
+    ok(r.tp.chordDegree == 1 && blocks <= 200, "SHIFT: II on the next step, not the bar (" + std::to_string(blocks) + " blocks)");
+    r.ui->keyDown(Key::Rec); r.ui->keyDown(Key::Info); r.tap(4); r.ui->keyUp(Key::Info);
+    const int slot = r.tp.chordSlot;
+    blocks = 0;
+    while (r.tp.chordDegree != 4 && blocks < 4000) { r.run(1); ++blocks; }
+    r.ui->keyUp(Key::Rec);
+    ok(r.tp.chordDegree == 4 && pg.slots[r.tp.chordSlot].degree == 4 && slot == r.tp.chordSlot, "REC held: V lands and is written into its slot");
+    ok(r.ui->mode() != Mode::Record, "and REC's release does not open the recorder");
+}
+
+// STEP on a KEY or CHORD lane (H04c): the lane keys are its notes. Stopped they write at the cursor and move it on; with REC they write where
+// they fell; SHIFT + a key selects a lane; a FREE lane keeps the step grid. The NOTE knob shows the degree.
+static void testNoteKeys() {
+    Rig r;
+    int li = 0;
+    while (li < kLanes && r.pj->sounds[li].engine == core::unit::Sampler) ++li;
+    ok(li < kLanes, "a synth lane to play");
+    r.ui->keyDown(Key::Shift); r.tap(li); r.ui->keyUp(Key::Shift);
+    Ground& g = r.pj->grounds[r.tp.pat];
+    LaneHead& h = g.lanes[li];
+    h.pitch = (uint8_t)Follow::Key; h.base = 0; h.source = SRC_STEPS;
+    r.pj->key = 0; r.pj->scale = kScaleMajor;
+    for (int i = 0; i < h.len; ++i) { stepAt(g, li, i).flags &= (uint8_t)~kStepOn; stepAt(g, li, i).note = 0; }
+    r.step();
+    r.ui->ps.cursor = 0;
+    r.tap(2);
+    ok(stepOn(stepAt(g, li, 0)) && stepAt(g, li, 0).note == 2 && r.ui->ps.cursor == 1, "stopped: lane key 3 writes degree III at the cursor, which moves on");
+    r.ui->ps.cursor = 0;
+    ok(r.label(4) == "NOTE" && has(r.val(4), "III"), "NOTE shows the degree: " + r.val(4));
+    r.ui->ps.cursor = 1;
+    r.tap(9);
+    r.ui->ps.cursor = 1;
+    ok(stepAt(g, li, 1).note == 9 && has(r.val(4), "III +1"), "lane key 10: degree III an octave up: " + r.val(4));
+    h.pitch = (uint8_t)Follow::Chord;
+    ok(has(r.val(4), "ROOT +3"), "on a CHORD lane NOTE is a chord tone (ten tones up: the root three octaves up): " + r.val(4));
+    const int other = (li + 1) % kLanes;
+    r.ui->keyDown(Key::Shift); r.tap(other); r.ui->keyUp(Key::Shift);
+    ok(r.ui->sel() == other, "SHIFT + a lane key selects that lane");
+    r.ui->keyDown(Key::Shift); r.tap(li); r.ui->keyUp(Key::Shift);
+    h.pitch = (uint8_t)Follow::Free;
+    r.ui->ps.stepPage = 0;
+    const bool was = stepOn(stepAt(g, li, 3));
+    r.tap(3);
+    ok(stepOn(stepAt(g, li, 3)) != was && stepAt(g, li, 3).note == 0, "a FREE lane: lane key 4 toggles step 4");
+    h.pitch = (uint8_t)Follow::Key;
+    for (int i = 0; i < h.len; ++i) stepAt(g, li, i).flags &= (uint8_t)~kStepOn;
+    r.key(Key::Play);
+    r.run(300);
+    r.ui->keyDown(Key::Rec);
+    r.tap(4);
+    r.run(2);
+    r.ui->keyUp(Key::Rec);
+    r.ui->tick();
+    int on = 0, note = -1;
+    for (int i = 0; i < h.len; ++i) if (stepOn(stepAt(g, li, i))) { ++on; note = stepAt(g, li, i).note; }
+    ok(on == 1 && note == 4, "playing with REC: the note is written where it fell (" + std::to_string(on) + " steps, note " + std::to_string(note) + ")");
 }
 
 static void testProjectFile() {
     Rig r;
-    r.info(); ok(r.ui->mode() == Mode::Info && r.label(0) == "KEY" && r.label(1) == "SCALE", "INFO's first row: T1 KEY, T2 SCALE");
+    r.harmony(); ok(r.ui->mode() == Mode::Info && r.label(0) == "KEY" && r.label(1) == "SCALE", "HARMONY: T1 KEY, T2 SCALE");
     r.turn(0, 9); r.turn(1, 2); ok(r.pj->key == 9 && std::string(kScales[r.pj->scale].name) == "MINOR", "A minor");
     r.turn(0, -9); r.turn(1, -2);
     r.memory(); ok(r.ui->mode() == Mode::ProjectM && r.label(4) == "ROW", "MEMORY: ROW picks the row");
@@ -3299,14 +3449,14 @@ static void testMidiExport() {
 static void testGlobalAndMod() {
     Rig r;
     r.info();
-    ok(r.label(2) == "CLOCK", "INFO's project row has CLOCK on T3: " + r.label(2));
-    r.turn(2, 1);
+    ok(r.label(0) == "CLOCK", "SETUP's project row has CLOCK on T1: " + r.label(0));
+    r.turn(0, 1);
     bool all = true;
     for (int si = 0; si < kSounds; ++si) all = all && partEd(*r.pj, si).pages[PG_GLOB][4] == 1;
-    ok(all && r.val(2) == "MIDI", "it is set for the project, on every part: " + r.val(2));
-    r.turn(2, 5);
-    ok(partEd(*r.pj, 3).pages[PG_GLOB][4] == 2 && r.val(2) == "SYNC", "and stops at SYNC");
-    r.turn(2, -5);
+    ok(all && r.val(0) == "MIDI", "it is set for the project, on every part: " + r.val(0));
+    r.turn(0, 5);
+    ok(partEd(*r.pj, 3).pages[PG_GLOB][4] == 2 && r.val(0) == "SYNC", "and stops at SYNC");
+    r.turn(0, -5);
     r.home();
     r.tp.clockExt = 1;
     partEd(*r.pj, 0).pages[PG_GLOB][4] = 1;
@@ -3318,7 +3468,7 @@ static void testGlobalAndMod() {
     {   // CLOCK is the project's: a preset leaves it, an undo keeps it, and a file from before it worked means nothing by it
         Rig u;
         u.info();
-        u.turn(2, 1);
+        u.turn(0, 1);
         u.home();
         const int id = presetIdAt(4);
         ok(presetLoad(id), "a preset from the card");
@@ -3478,9 +3628,21 @@ static void testFactoryProjects() {
     Rig r;
     r.memory();
     r.turn(4, -1); ok(r.ui->slot() == -1 && r.val(4) == "F3" && r.label(4) == "ROW", "ROW goes on past slot 1 to the factory: " + r.val(4));
-    r.turn(4, -5); ok(r.ui->slot() == -kFactoryProjects && r.val(4) == "F1", "and stops at F1");
-    r.key(Key::Up); ok(r.ui->slot() == -kFactoryProjects, "so does the up key");
+    r.turn(4, -2); ok(r.ui->slot() == -kFactoryProjects && r.val(4) == "F1", "F1 tops the factory");
+    r.turn(4, -5); ok(r.ui->slot() == kNewSlot && r.val(4) == "NEW", "and NEW tops the list: " + r.val(4));
+    r.key(Key::Up); ok(r.ui->slot() == kNewSlot, "so does the up key");
+    // NEW deals a song from a Starter (design 13, L15): the knob picks it, OK deals it, one undo takes it back
+    ok(r.label(5) == "STARTER" && r.val(5) == "PORCH LIGHT", "NEW's knob names the Starter it deals: " + r.val(5));
+    r.turn(5, 1); ok(r.ui->starter() == 1 && r.val(5) != "PORCH LIGHT", "and turns to the next: " + r.val(5));
+    r.turn(5, -1);
     r.pj->bpm = 77;
+    r.key(Key::Ok);
+    ok(std::string(r.pj->name) == "PORCH LIGHT" && r.pj->key == 2 && r.pj->bpm != 77 && has(r.toast(), "PORCH LIGHT DEALT") && has(r.toast(), "UNDOES"), "OK deals it, in its own key: " + r.toast());
+    ok(r.ui->starter() == 1 && r.ui->loadedSlot() == kNewSlot, "and the knob moves on to the next Starter");
+    r.shiftKey(Key::Ok); ok(has(r.toast(), "PICK A CARD SLOT") && std::string(r.pj->name) == "PORCH LIGHT", "saving over NEW is refused and says where: " + r.toast());
+    r.key(Key::Clear); ok(has(r.toast(), "PICK A CARD SLOT") && r.ui->deleteAsked() == -1, "and so is a delete: " + r.toast());
+    r.shiftKey(Key::Clear); ok(r.pj->bpm == 77, "SHIFT + CLEAR takes the deal back");
+    r.key(Key::Down); ok(r.ui->slot() == -kFactoryProjects, "F1 comes next");
     r.key(Key::Ok); ok(r.pj->bpm == 118 && std::string(r.pj->name) == "DEMO" && has(r.toast(), "DEMO LOADED") && has(r.toast(), "UNDOES"), "OK loads it: " + r.toast());
     r.shiftKey(Key::Clear); ok(r.pj->bpm == 77 && r.ui->loadedSlot() == kNoSlot, "SHIFT + CLEAR goes back to what was there");
     r.key(Key::Down); r.key(Key::Ok); ok(r.pj->bpm == 132, "F2");
@@ -5319,6 +5481,7 @@ int main() {
     testChordsArpSequencer();
     testCounterDiceAndTicks();
     testLaneKeysPlay();
+    testEventQueue();
     testHand();
     testStepRecord();
     testPatterns();
@@ -5326,6 +5489,8 @@ int main() {
     testEmptyPattern();
     testCost();
     testHarmony();
+    testHarmonyHold();
+    testNoteKeys();
     testProjectFile();
     testDeleteSlot();
     testFactoryProjects();

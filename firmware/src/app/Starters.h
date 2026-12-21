@@ -13,7 +13,7 @@
 namespace app {
 
 // A lane of a Starter: the lane head and steps it plays. Its sound is the kit's (app/FactoryKits.h): lane i plays the kit's sound i.
-struct StarterLane {
+struct __attribute__((packed)) StarterLane {
     Role role;            // the kit's sound's role: the lane's Energy response (PITCH is resolved from it by tools/starters.py into `pitch`)
     uint8_t mute;
     uint8_t source, world, channel, combine;   // Source; a world source's slot, channel and Combine

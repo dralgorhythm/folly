@@ -32,7 +32,7 @@
     {"id": 3, "key": "S03", "suit": "starter", "name": "Bell Tower",
      "line": "Eight ropes, one tune, no hurry.",
      "plain": "Ringing on A plays bells and toms. 92 BPM, straight.",
-     "brief": {"bpm": 92, "swing": "none", "world_a": "Ringing", "world_b": null, "energy": "mid", "poles": "Haunt + Dust", "kit": 3, "key": "E", "scale": "PHRYGIAN", "progression": {"chords": ["i", "II"], "rate": 4, "spread": 1}, "bars": 2,
+     "brief": {"bpm": 92, "swing": "none", "world_a": "Ringing", "world_b": null, "a": {"preset": "Evensong", "mischief": 16}, "energy": "mid", "poles": "Haunt + Dust", "kit": 3, "key": "E", "scale": "PHRYGIAN", "progression": {"chords": ["i", "II"], "rate": 4, "spread": 1}, "bars": 2,
                "lanes": [
                  {"hits": "x...............x.....x.........", "len": 32},
                  {"hits": "....x.......x..."},
@@ -71,12 +71,12 @@
     {"id": 6, "key": "S06", "suit": "starter", "name": "Night Map",
      "line": "Join the dots. Keep the time.",
      "plain": "Constellation on A plays bells and stabs. 84 BPM, swung.",
-     "brief": {"bpm": 84, "swing": "heavy", "world_a": "Constellation", "world_b": null, "energy": "low", "poles": "Haunt + Dust", "kit": 6, "key": "C", "scale": "MINOR", "progression": {"chords": ["i", "VI", "iv", "V*"], "rate": 1, "stack": 1, "spread": 1}, "bars": 2,
+     "brief": {"bpm": 84, "swing": "heavy", "world_a": "Constellation", "world_b": null, "energy": "low", "poles": "Haunt + Dust", "kit": 6, "key": "C", "scale": "MINOR", "progression": {"chords": ["i", "VI", "iv", "V*"], "rate": 1, "stack": 1, "spread": 1}, "bars": 2, "a": {"preset": "Zodiac"},
                "lanes": [
                  {"hits": "x.........x....."},
                  {"hits": "....o..o....x..o", "micro": 4},
                  {"hits": "......x.......x."},
-                 {"hits": "x.....x.........x.......x...x...", "len": 32, "world": "A", "channel": 1, "root": 72, "notes": [0, 4, 7, 2]},
+                 {"hits": "x.....x.........x.......x...x...", "len": 32, "world": "A", "channel": 6, "root": 72, "notes": [0, 4, 7, 2]},
                  {"hits": "..x.....x.x.....", "world": "A", "channel": 2, "root": 60, "gate": 24, "pitch": "key", "chord": "SUS2"},
                  {"hits": "x.......x.......x...........x...", "len": 32, "root": 72, "gate": 100, "notes": [0, 5, -2, 4]},
                  {"hits": "x...............................", "len": 32, "root": 60, "gate": 127, "chord": "MIN7"},
@@ -84,7 +84,7 @@
     {"id": 7, "key": "S07", "suit": "starter", "name": "Raffle",
      "line": "Round and round it goes.",
      "plain": "Tombola on A tumbles perc; steps hold the kick. 120 BPM.",
-     "brief": {"bpm": 120, "swing": "light", "world_a": "Tombola", "world_b": null, "energy": "mid", "poles": "Dust + Glitch", "kit": 7, "key": "A", "scale": "MAJOR", "progression": {"chords": ["I", "vi", "ii", "V"], "rate": 1, "wander": 15}, "bars": 2,
+     "brief": {"bpm": 120, "swing": "light", "world_a": "Tombola", "a": {"preset": "Cartwheel", "cycle": 2, "mischief": 12}, "world_b": null, "energy": "mid", "poles": "Dust + Glitch", "kit": 7, "key": "A", "scale": "MAJOR", "progression": {"chords": ["I", "vi", "ii", "V"], "rate": 1, "wander": 15}, "bars": 2,
                "lanes": [
                  {"hits": "X...x...X...x..."},
                  {"hits": "....x.......x..x"},

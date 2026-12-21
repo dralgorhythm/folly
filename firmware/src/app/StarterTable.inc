@@ -21,9 +21,9 @@ inline constexpr StarterLane kStarterLanes[] = {
     {Role::Lead, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 72, 127, 1, 0, 0, 0, 100, 0, "x...............x...............", 12, 2},   // FM/BELL
     {Role::Kick, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "x...............x.....x.........", 14, 0},   // Drum/KICK
     {Role::Snare, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "....x.......x...", 14, 0},   // Drum/CLAP
-    {Role::Lead, 0, SRC_STEPS, 0, 0, COMB_WORLD, 13, 72, 16, 1, 0, 0, 0, 100, 0, "x.....x..x..x", 14, 6},   // Modal/BELL on Ringing (not built: its steps)
-    {Role::Lead, 0, SRC_STEPS, 0, 0, COMB_WORLD, 11, 60, 16, 1, 0, 0, 0, 100, 0, "x....x...x.", 20, 3},   // Modal/BELL on Ringing (not built: its steps)
-    {Role::Tom, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 48, 16, 1, 0, 0, 0, 100, 0, "..........x.............x.o.....", 23, 3},   // Modal/TOM on Ringing (not built: its steps)
+    {Role::Lead, 0, SRC_WORLD, 0, 0, COMB_WORLD, 13, 72, 16, 1, 0, 0, 0, 100, 0, "", 14, 6},   // Modal/BELL on Ringing
+    {Role::Lead, 0, SRC_WORLD, 0, 1, COMB_WORLD, 11, 60, 16, 1, 0, 0, 0, 100, 0, "", 20, 3},   // Modal/BELL on Ringing
+    {Role::Tom, 0, SRC_WORLD, 0, 2, COMB_WORLD, 32, 48, 16, 1, 0, 0, 0, 100, 0, "", 23, 3},   // Modal/TOM on Ringing
     {Role::Bass, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 45, 127, 2, 0, 0, 0, 100, 0, "x...............................", 26, 1},   // String/PIPE
     {Role::Pad, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 127, 2, 0, 0, 0, 100, 2, "x...............................", 27, 0},   // Prism/CHOIR
     {Role::Kick, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "X..x......x.....", 27, 0},   // Drum/KICK
@@ -46,16 +46,16 @@ inline constexpr StarterLane kStarterLanes[] = {
     {Role::Kick, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "x.........x.....", 53, 0},   // Drum/KICK
     {Role::Snare, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 4, 100, 0, "....o..o....x..o", 53, 0},   // Drum/SNARE
     {Role::Perc, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "......x.......x.", 53, 0},   // Modal/WOOD
-    {Role::Lead, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 72, 16, 1, 0, 0, 0, 100, 0, "x.....x.........x.......x...x...", 53, 4},   // FM/BELL on Constellation (not built: its steps)
-    {Role::Chord, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 24, 1, 0, 0, 0, 100, 3, "..x.....x.x.....", 57, 0},   // Prism/GLASS on Constellation (not built: its steps)
+    {Role::Lead, 0, SRC_WORLD, 0, 5, COMB_WORLD, 32, 72, 16, 1, 0, 0, 0, 100, 0, "", 53, 4},   // FM/BELL on Constellation
+    {Role::Chord, 0, SRC_WORLD, 0, 1, COMB_WORLD, 32, 60, 24, 1, 0, 0, 0, 100, 3, "", 57, 0},   // Prism/GLASS on Constellation
     {Role::Lead, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 72, 100, 1, 0, 0, 0, 100, 0, "x.......x.......x...........x...", 57, 4},   // Prism/SAW BASS
     {Role::Pad, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 127, 2, 0, 0, 0, 100, 8, "x...............................", 61, 0},   // Prism/CHOIR
     {Role::Bass, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 40, 16, 2, 0, 0, 0, 100, 0, "x.........x.....", 61, 2},   // String/BASS
     {Role::Kick, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "X...x...X...x...", 63, 0},   // Drum/KICK
     {Role::Snare, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "....x.......x..x", 63, 0},   // Drum/CLAP
-    {Role::Hat, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "x.x.x2x.x.x.x3x.", 63, 0},   // Metal/CLOSED HAT on Tombola (not built: its steps)
-    {Role::Perc, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "..x.....x..x....", 63, 0},   // Metal/COWBELL on Tombola (not built: its steps)
-    {Role::Perc, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "x..x..x...x..x..", 63, 0},   // Modal/CONGA on Tombola (not built: its steps)
+    {Role::Hat, 0, SRC_WORLD, 0, 0, COMB_BOTH, 32, 60, 16, 0, 0, 0, 0, 100, 0, "x.x.x2x.x.x.x3x.", 63, 0},   // Metal/CLOSED HAT on Tombola
+    {Role::Perc, 0, SRC_WORLD, 0, 1, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "", 63, 0},   // Metal/COWBELL on Tombola
+    {Role::Perc, 0, SRC_WORLD, 0, 2, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "", 63, 0},   // Modal/CONGA on Tombola
     {Role::Lead, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 84, 16, 1, 0, 0, 0, 100, 0, "x.x.x...x.x.x...x.x.x.x.x...x...", 63, 13},   // Modal/BELL
     {Role::Lead, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 84, 6, 1, 0, 0, 0, 100, 0, "x.xx...x.x..xx..", 76, 6},   // Prism/CHOIR
     {Role::Bass, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 40, 10, 2, 0, 0, 0, 100, 0, "x..x..x...x.x...", 82, 4},   // FM/BASS
@@ -96,11 +96,11 @@ inline constexpr StarterLane kStarterLanes[] = {
 inline constexpr StarterDef kStarters[] = {
     {1, 1, 100, 16, EN_GROUND, 2, 0, 9, {{core::unit::Fireflies, {64, 44, 0, 127}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::unit::Aftershock, {72, 64, 64, 64}, 0, 0, 0, 1, kDefaultSeed}}, 2, 3, {{0, 0}, {3, 0}}, 2, 2, 1, 0, 0},   // S01 Porch Light, Dust + Haunt; D DORIAN i IV
     {2, 2, 128, 0, EN_LIFT, 2, 9, 8, {{core::unit::Aftershock, {120, 64, 24, 30}, 0, 0, 0, 0, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 7, 2, {{0, 0}, {5, 0}, {2, 0}, {6, 0}}, 4, 1, 0, 0, 0},   // S02 Fault Line, Glitch + Haunt; G MINOR i VI III VII
-    {3, 3, 92, 0, EN_GROUND, 2, 17, 7, {{core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}   /* Ringing: not built */, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 4, 4, {{0, 0}, {1, 0}}, 2, 4, 0, 1, 0},   // S03 Bell Tower, Haunt + Dust; E PHRYGIAN i II
+    {3, 3, 92, 0, EN_GROUND, 2, 17, 7, {{core::unit::Ringing, {40, 120, 100, 0}, 16, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 4, 4, {{0, 0}, {1, 0}}, 2, 4, 0, 1, 0},   // S03 Bell Tower, Haunt + Dust; E PHRYGIAN i II
     {4, 4, 116, 8, EN_GROUND, 2, 24, 9, {{core::unit::Sandpile, {64, 127, 100, 60}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::unit::Fireflies, {64, 44, 42, 127}, 0, 0, 0, kHearNone, kDefaultSeed}}, 11, 2, {{0, 0}, {6, 0}, {5, 0}, {6, 0}}, 4, 1, 0, 0, 15},   // S04 Hourglass, Dust + Glitch; B MINOR i VII VI VII
     {5, 5, 110, 0, EN_GROUND, 3, 33, 8, {{core::unit::Loom, {56, 24, 35, 64}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 5, 1, {{0, 0}, {3, kSlotBorrow}, {4, 0}}, 3, 1, 0, 0, 0},   // S05 Warp and Weft, Dust + Haunt; F MAJOR I iv* V
-    {6, 6, 84, 24, EN_BREAK, 2, 41, 8, {{core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}   /* Constellation: not built */, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 0, 2, {{0, 0}, {5, 0}, {3, 0}, {4, kSlotBorrow}}, 4, 1, 1, 1, 0},   // S06 Night Map, Haunt + Dust; C MINOR i VI iv V*
-    {7, 7, 120, 8, EN_GROUND, 2, 49, 8, {{core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}   /* Tombola: not built */, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 9, 1, {{0, 0}, {5, 0}, {1, 0}, {4, 0}}, 4, 1, 0, 0, 15},   // S07 Raffle, Dust + Glitch; A MAJOR I vi ii V
+    {6, 6, 84, 24, EN_BREAK, 2, 41, 8, {{core::unit::Constellation, {0, 48, 64, 70}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 0, 2, {{0, 0}, {5, 0}, {3, 0}, {4, kSlotBorrow}}, 4, 1, 1, 1, 0},   // S06 Night Map, Haunt + Dust; C MINOR i VI iv V*
+    {7, 7, 120, 8, EN_GROUND, 2, 49, 8, {{core::unit::Tombola, {88, 72, 40, 48}, 12, 0, 2, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 9, 1, {{0, 0}, {5, 0}, {1, 0}, {4, 0}}, 4, 1, 0, 0, 15},   // S07 Raffle, Dust + Glitch; A MAJOR I vi ii V
     {8, 8, 132, 0, EN_LIFT, 2, 57, 6, {{core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}   /* Traffic: not built */, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 3, 2, {{5, 0}, {3, 0}, {0, 0}, {4, 0}}, 4, 1, 0, 0, 0},   // S08 Rush Hour, Glitch + Haunt; D# MINOR VI iv i v
     {9, 9, 120, 0, EN_GROUND, 1, 63, 3, {{core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 0, 1, {{0, 0}}, 1, 1, 0, 0, 0},   // S09 Bare Bones, none; C MAJOR I
     {10, 10, 90, 8, EN_BREAK, 2, 66, 8, {{core::unit::Fireflies, {64, 44, 0, 127}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::unit::Sandpile, {36, 48, 127, 0}, 0, 0, 0, kHearNone, kDefaultSeed}}, 6, 2, {{0, 0}, {6, 0}}, 2, 2, 1, 0, 0},   // S10 Slow Burn, Dust + Haunt; F# MINOR i VII

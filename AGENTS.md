@@ -108,9 +108,10 @@ follows, on top of the non-negotiables:
   goldens, demo score) once the slice report lands (#121).
 - **The finish line is the demo project** and its scripted play-through, a CI test: a change
   that makes a feel test worse is wrong, whatever it saves.
-- **Contracts** C1 to C4 land as headers in `core/` and `worlds/`/`engines/`/`views/` with the
-  stream that first needs each, with `docs/REDESIGN.md` pointing at them. A contract change
-  goes through the architecture reviewer named in the issue.
+- **Contracts are headers** (the header is the contract): C1 tick + note event `core/Tick.h`,
+  `core/NoteEvent.h`; C2 world `worlds/World.h`; C3 engine `engines/Engine.h`, `core/ParamDef.h`;
+  C4 view `views/View.h` (draft, frozen by the second view); C5 effect models `fx/FxModels.h` (all under `firmware/src/`). A contract
+  change goes through the architecture reviewer named in the issue.
 
 ## Sequencing changes: no rebases, few conflicts
 
@@ -160,6 +161,11 @@ redesign roadmap") holds the map and hands out turns; the issue names the hot fi
   greyed without saying why when turned, can only be one already listed in `tests/app/golden/controls_blank.txt`, which
   only shrinks (`ctest -R controls`, which also generates `docs/CONTROLS.md`). Device text, docs and board sheets name a
   knob by its on-screen label, never by a number (`ctest -R knob_names`). Every key behaviour has a `KeyMap.h` row.
+- **Audio for ears comes from the board's voice.** Any render shared for listening or judgement
+  (a Starter, a world, a preset, the demo) is built the way the board is (`DBOY_LEAN`: the lean
+  voice, `render_song_lean`, `demo_listen`, `lean_bench`). The plain `render_song` plays the
+  CATHODE fork, where engines fall back to its default sine; it is a regression and null-test tool,
+  and it says so on every run. Label every shared WAV with the binary and commit that made it.
 - **Token discipline.** Keep docs and skills as routing with one canonical home per
   fact (point, don't restate). Prefer the smallest context that answers the task.
 
@@ -184,7 +190,7 @@ redesign roadmap") holds the map and hands out turns; the issue names the hot fi
 | What CI/WASM must prove vs the board; how to test on the board (SD-only, probe) | `docs/BOARD_TESTING.md` |
 | Per-feature board checks | `docs/BRINGUP.md` |
 | Every key and knob a player can reach (generated) | `docs/KEYMAP.md`, `docs/CONTROLS.md`, `docs/SCREENS.md` |
-| Redesign contracts, ledger, change manifest | `docs/REDESIGN.md`, `docs/LEDGER.md`, `docs/manifest/` (history: `docs/CHANGE_MANIFEST.md`) |
-| UI concept & plan (pre-redesign: **superseded for modes, keys and layout** by the redesign issues) | `docs/UI_CONCEPT.md`, `docs/FIRMWARE_UI_PLAN.md`, `docs/UX_REVIEW*.md` |
+| Redesign contracts, ledger, change manifest | the contract headers (above), `docs/LEDGER.md`, `docs/manifest/` (history: `docs/CHANGE_MANIFEST.md`) |
+| UI concept & plan (pre-redesign: **superseded for modes, keys and layout** by the redesign issues) | `docs/UI_CONCEPT.md`; history in `docs/archive/` (`FIRMWARE_UI_PLAN.md`, `UX_REVIEW*.md`) |
 | Outside influences (logue SDK, Mutable Instruments, Anyma Phi, Phazerville, Hydrasynth…) and what each teaches | `docs/INSPIRATION.md` |
 | Storage / presets / slices / FX | `docs/STORAGE.md`, `docs/PRESETS_AND_WAVETABLES.md`, `docs/SLICES.md`, `docs/FX_ANALYSIS.md` |

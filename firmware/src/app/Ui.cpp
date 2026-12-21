@@ -1,5 +1,6 @@
 #include "app/Ui.h"
 
+#include "app/Cards.h"
 #include "app/Fmt.h"
 #include "app/Looper.h"
 #include "app/Print.h"
@@ -522,6 +523,11 @@ void Ui::keyDown(Key k) {
             dirty();
             return;
         case Key::Spare: handDown_ = true; dirty(); return;   // HAND: held, the lane keys are the hand's cards (handKey)
+        case Key::Info:   // INFO: opens on its release, unless a lane key played a chord while held
+            infoDown_ = true;
+            infoUsed_ = false;
+            dirty();
+            return;
         case Key::ModK:   // FX: opens on its release, unless it threw a lane while held
             fxDown_ = true;
             fxThrew_ = false;
@@ -551,6 +557,11 @@ void Ui::keyUp(Key k) {
     if (k == Key::Fill && fillHold_ != FH_NONE) { tp_.fill = 0; postFill(FH_NONE); dirty(); }
     if (k == Key::StepK && temp_.held()) tempUp();
     if (k == Key::Spare && handDown_) { handDown_ = false; dirty(); }
+    if (k == Key::Info && infoDown_) {
+        infoDown_ = false;
+        dirty();
+        if (!infoUsed_) pressKey(Key::Info);
+    }
     if (k == Key::ModK && fxDown_) {
         fxDown_ = false;
         for (uint32_t& t : throwTapped_) t = 0;
@@ -614,6 +625,34 @@ void Ui::handKey(int slot) {
     if (grid == core::LandGrid::Step) t.add(lift ? " LIFTS NOW" : " NOW");
     else t.add(lift ? " LIFTS AT THE BAR" : " AT THE BAR");
     say(t.c_str());
+}
+
+// HARMONY held (H04b, design 14.5): lane keys 1-7 are the scale's chords I-VII, 8 the last one again, 9 and 10 the key a fifth down and up.
+// Playing, a chord lands on the next bar line (SHIFT: now) in place of the progression's, and with REC it is written into the slot it
+// replaced. Stopped, it is written at HARMONY's slot cursor, which moves on.
+void Ui::chordKey(int key) {
+    constexpr int kDegrees = lim::kChordDegree.hi + 1, kAgain = kDegrees, kFifthDown = kDegrees + 1, kFifth = 7;
+    infoUsed_ = true;
+    Text t;
+    if (key > kAgain) {
+        pj_.key = (uint8_t)mod(pj_.key + (key == kFifthDown ? -kFifth : kFifth), 12);
+        say(t.add("KEY ").add(kNoteNames[pj_.key]).c_str());
+        return;
+    }
+    const int degree = key < kDegrees ? key : lastChord_;
+    lastChord_ = (uint8_t)degree;
+    static const char* const kNumerals[kDegrees] = {"I", "II", "III", "IV", "V", "VI", "VII"};
+    t.add(kNumerals[degree]);
+    if (!tp_.playing) {
+        harmonyMode_.writeSlot(degree);
+        say(t.add(" WRITTEN").c_str());
+        return;
+    }
+    const bool rec = recHeld_ || recLatched_;
+    if (recHeld_) recUsed_ = true;
+    const core::LandGrid grid = ps.shift ? core::LandGrid::Step : core::LandGrid::Bar;
+    if (!tp_.landings.push(core::Landing{core::LandKind::Chord, grid, (uint8_t)degree, 0, (uint16_t)(rec ? 1 : 0)})) { say("TOO MANY CHANGES WAITING"); return; }
+    say(t.add(grid == core::LandGrid::Step ? " NOW" : " AT THE BAR").add(rec ? ", WRITTEN" : "").c_str());
 }
 
 void Ui::throwSet(int lane, int slot, bool on) {
@@ -769,6 +808,7 @@ void Ui::addKey() {
     {
         const AudioHold hold(engine_);   // the sequencer reads the lane's steps and locks: it sees all of it, or none
         lost = applyPrint(g, li, plan, old, nOld);
+        tp_.reread = (uint16_t)(tp_.reread | 1u << li);   // (the step before read its next step as it was, #456)
     }
     t.add("LANE ").num(li + 1).add(" PRINTED" GLYPH_DOT);
     if (plan.cut) t.add("FIRST ").num(plan.len).add(" OF ").num(plan.window).add(" STEPS");   // (a Ground longer than a lane: its first pass)
@@ -912,6 +952,24 @@ void Ui::loadSlot() {
     Project* keep = undo_.projectBuffer();
     if (!keep) { say("NO MEMORY FOR UNDO" GLYPH_DOT "NOT LOADED"); return; }
     int missing = 0;
+    if (i == kNewSlot) {                      // a new song, dealt from the Starter STARTER shows; the next NEW deals the one after it
+        const CardDef& c = starterCard(starter_);
+        *keep = pj_;
+        Str<40> lab;
+        lab.add("NEW SONG FROM ").add(c.name);
+        undo_.projectSnap(lab.c_str(), loadedSlot_);
+        card_.loadStarter(c.id, pj_);
+        Str<sizeof(pj_.name)> name;   // the song is called after its Starter until it is renamed (a saved copy keeps it)
+        name.upper(c.name);
+        memset(pj_.name, 0, sizeof(pj_.name));
+        memcpy(pj_.name, name.c_str(), (size_t)name.size());
+        loadedSlot_ = kNewSlot;
+        starter_ = (starter_ + 1) % starterCount();
+        loaded();
+        t.add(pj_.name).add(" DEALT" GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
+        say(t.c_str());
+        return;
+    }
     if (i < 0) {                              // (the firmware's own: nothing can go wrong with it)
         *keep = pj_;
         Str<40> lab;
@@ -969,6 +1027,7 @@ void Ui::loaded() {
 
 void Ui::saveSlot() {
     const int i = slot_;
+    if (i == kNewSlot) { say("NEW DEALS A SONG" GLYPH_DOT "PICK A CARD SLOT TO SAVE IT"); return; }
     if (i < 0) { say("A FACTORY PROJECT STAYS AS IT IS" GLYPH_DOT "PICK A CARD SLOT"); return; }
     if (temp_.held() || tempPending(tp_.temp)) {   // a save never keeps a held TEMP (design L17): it goes home first, and the hold ends
         const AudioHold hold(engine_);
@@ -1007,6 +1066,7 @@ void Ui::saveSlot() {
 void Ui::deleteSlot() {
     if (projectMode_.sub() != 0) { say("PICK A SLOT FIRST"); return; }
     const int i = slot_;
+    if (i == kNewSlot) { say("PICK A CARD SLOT TO DELETE"); return; }
     if (i < 0) { say("A FACTORY PROJECT CANNOT BE DELETED"); return; }
     SlotInfo si;
     Text t;
@@ -1144,6 +1204,32 @@ void Ui::pressLayer(int i) {
     } else selectLane(i);
 }
 
+// STEP on a KEY or CHORD lane (H04c, design 14.5): the lane keys are ten notes, BASE and up (KEY: scale degrees, CHORD: chord tones); a FREE
+// lane keeps the step grid (SHIFT + a key selects that lane either way: layerDown). Stopped, a note is written at the cursor, which moves on; playing, it sounds,
+// and with REC it is written where it fell (writeRecorded).
+bool Ui::noteLane() const {
+    if (sound().engine == core::unit::Sampler) return false;
+    const Follow f = (Follow)lane().pitch;
+    return f == Follow::Key || f == Follow::Chord;
+}
+
+void Ui::noteKey(int i) {
+    const bool rec = stepRecording();
+    if (recHeld_) recUsed_ = true;
+    LiveHit h{(uint8_t)ps.sel, (uint8_t)(tp_.fill ? kLiveAccent : kLiveVel), keyFrame_, keyBlock_, (uint8_t)(rec ? 1 : 0)};
+    h.notch = (int8_t)i;
+    tp_.live.push(h);
+    if (tp_.playing) return;
+    const int len = lane().len;
+    if (len <= 0) return;
+    StepCore& st = step(ps.sel, ps.cursor % len);
+    st.note = (int8_t)i;
+    st.flags |= kStepOn;
+    ps.cursor = (ps.cursor + 1) % len;
+    ps.stepPage = ps.cursor / 8;
+    dirty();
+}
+
 void Ui::playLane(int i) {
     // fixed velocity (L9), the accent while FILL is held; on the sample the press was stamped (Input::drain via layerDown's block/frame)
     const bool rec = stepRecording();
@@ -1152,7 +1238,8 @@ void Ui::playLane(int i) {
 }
 
 void Ui::writeRecorded() {
-    // what the sequencer placed: the lane's step on, at the tap's velocity and timing offset (its note stays: a tap says when, not what)
+    // what the sequencer placed: the lane's step on, at the tap's velocity and timing offset (a HOME tap says when, not what: its note stays;
+    // a note key on STEP says which note too)
     RecHit h;
     bool any = false, other = false;
     while (tp_.recorded.pop(h)) {
@@ -1163,6 +1250,7 @@ void Ui::writeRecorded() {
         st.flags |= kStepOn;
         st.vel = h.vel;
         st.micro = (int8_t)clampi(h.micro, lim::kMicro.lo, lim::kMicro.hi);
+        if (h.notch != kLiveBase) st.note = (int8_t)clampi(h.notch, lim::kNote.lo, lim::kNote.hi);   // a note key's note (H04c)
         any = true;
     }
     if (other) say("REC WRITES STEP LANES");
@@ -1186,7 +1274,10 @@ void Ui::layerDown(int i) {
     if (ps.mode == Mode::Save) return;
     if (handDown_ && i < cap::kHandSlots) { handKey(i); return; }   // HAND held: the hand's cards
     if (fxDown_ && i < kLanes) { throwKey(i); return; }   // FX held: THROW
+    if (infoDown_ && i < kLanes) { chordKey(i); return; }   // INFO held: chords
     if (tracker()) { stepMode_.layerDown(i); return; }
+    if (ps.mode == Mode::Step && !ps.lockOn && ps.shift && i < kLanes) { selectLane(i); return; }   // SHIFT + a lane key: that lane (H04c)
+    if (ps.mode == Mode::Step && !ps.lockOn && noteLane()) { noteKey(i); return; }   // a KEY or CHORD lane: the lane keys are its notes
     const bool lockedSound = ps.lockOn && PanelState::modeLocksOnPages(ps.mode) && i < 8;
     if (!lockedSound && (ps.mode != Mode::Step || i >= 8)) { pressLayer(i); return; }
     const int idx = ps.stepPage * 8 + i;

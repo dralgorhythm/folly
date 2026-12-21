@@ -15,13 +15,14 @@ namespace app {
 // One value a kit sets on a sound after its preset: `key` below kSetColour is the engine's ParamDef index, above it COLOUR's.
 constexpr uint8_t kSetColour = 0x80;
 static_assert(cap::kSoundParams <= kSetColour && cap::kColourParams <= 0x100 - kSetColour, "a set's key holds either index");
-struct KitSet {
+// Packed (the set, sound and Starter lane tables): read once per deal, never on the audio path, smaller on the board.
+struct __attribute__((packed)) KitSet {
     uint8_t key;
     int16_t value;   // ParamDef units, as the sound stores them
 };
 
 // A sound of a factory kit: an engine's own preset by name (engines/<Engine>.cpp kPresets), then its sets.
-struct KitSoundDef {
+struct __attribute__((packed)) KitSoundDef {
     core::UnitId engine;
     const char* preset;
     Role role;

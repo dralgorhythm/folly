@@ -2,11 +2,13 @@
 
 #include <math.h>
 
+#include "app/Cards.h"
 #include "app/Fmt.h"
 #include "app/KeyMap.h"
 #include "app/MidiMap.h"
 #include "app/Panel.h"
 #include "app/Roles.h"
+#include "app/StepNote.h"
 #include "app/Theory.h"
 #include "app/ListenFrom.h"
 #include "app/modes/ListenMode.h"
@@ -298,22 +300,26 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     const Ground& pat = ui.pattern();
     const Project& pj = ui.project();
     const Place pl = ui.place();
-    Str<24> name, cap;
+    Str<24> name, cap, keys;
     uint32_t nameC = acc;
     if (ui.stepRecording()) { name.add("REC"); nameC = kWarn; }   // the lane keys write steps (L9): the pill says so
     else if (ui.handHeld()) name.add("HAND");                       // the lane keys are the hand's cards
+    else if (ui.harmonyHeld()) name.add("CHORDS");                  // the lane keys are chords (H04b)
     else if (ui.lockOpen()) { name.add("LOCK L").num(ui.lockLane() + 1).add(" S").num(ui.lockIdx() + 1); nameC = kLock; }
     else if (pl != Place::Count) {
         name.add(viewOf(pl).name);
         const char* c = app::keymap::capOf(viewOf(pl).key);
         if (c && strcmp(c, viewOf(pl).name) != 0) cap.add(GLYPH_DOT).add(c);
+        // STEP: what the lane keys do here (H04c; K5: every control says what it is): a KEY or CHORD lane's notes, a FREE lane's steps, the tracker's lanes
+        if (pl == Place::Step) keys.add(GLYPH_DOT "KEYS: ").add(ui.tracker() ? "LANES" : ui.noteLane() ? "NOTES" : "STEPS");
     } else {
         name.add(kModeViews[(int)ui.mode()].name);
     }
     const int faces = ui.faces() > 1 ? ui.faces() : 0;
     constexpr int kPitch = 30, kPad = 14, kDot = 12;
     const int nameW = Canvas::measure(F::kDisplay600_16, name.c_str(), kLs02), capW = cap.n ? Canvas::measure(F::kDisplay600_16, cap.c_str(), kLs02) : 0;
-    const int headW = kPad + nameW + capW + faces * kDot + (faces ? 6 : 0) + 8;
+    const int keysW = keys.n ? Canvas::measure(F::kDisplay600_16, keys.c_str(), kLs02) : 0;
+    const int headW = kPad + nameW + capW + keysW + faces * kDot + (faces ? 6 : 0) + 8;
     const int w = headW + kLanes * kPitch + 8;
     x0 = (kWidth - w) / 2;
     x1 = x0 + w;
@@ -323,6 +329,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     cv.text(F::kDisplay600_16, x, y0 + 5, name.c_str(), nameC, Align::Left, kLs02);
     x += nameW;
     if (cap.n) { cv.text(F::kDisplay600_16, x, y0 + 5, cap.c_str(), kCapMute, Align::Left, kLs02); x += capW; }
+    if (keys.n) { cv.text(F::kDisplay600_16, x, y0 + 5, keys.c_str(), kCapInk, Align::Left, kLs02); x += keysW; }
     x += faces ? 6 : 0;
     for (int k = 0; k < faces; ++k) {
         const int cx = x + k * kDot + kDot / 2, cy = y0 + kPillH / 2;
@@ -559,8 +566,10 @@ static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
                     break;
                 case RNote:
                     if (!exists) break;
-                    it[ni].kind = Item::Big; it[ni].text.sgn(st.c.note); ++ni;
-                    if (!smp) { it[ni].kind = Item::Note; noteName(it[ni].text, scaleNote(ln.root + st.c.note, pj.key, pj.scale)); ++ni; }
+                    it[ni].kind = Item::Big;
+                    if (smp || !stepDegree(pj, ln, st.c.note, it[ni].text)) it[ni].text.sgn(st.c.note);   // a KEY or CHORD lane: its degree (H04c)
+                    ++ni;
+                    if (!smp && stepPitch(pj, ln, st.c.note) >= 0) { it[ni].kind = Item::Note; noteName(it[ni].text, stepPitch(pj, ln, st.c.note)); ++ni; }
                     break;
                 case RVel:
                     if (!exists) break;
@@ -750,12 +759,12 @@ static void drawPopover(Canvas& cv, const Ui& ui, uint32_t acc, const Box& b) {
     } else {
         int notes[kMaxChordNotes];
         const int n = stepPitches(pj, ln, smp, st, notes);
-        const int played = clampi(scaleNote(ln.root + st.c.note, pj.key, pj.scale), 0, 127);
-        trackerNoteName(v, played);
+        const int played = stepPitch(pj, ln, st.c.note);   // (-1: a CHORD lane, it follows the chord)
+        if (played >= 0) trackerNoteName(v, played);
         v.add("  ").sgn(st.c.note);
         pr.line(0, "NOTE", v.c_str(), kInk, nullptr);
         v.clear();
-        v.num(floorDiv(played, 12) - 1);
+        if (played >= 0) v.num(floorDiv(played, 12) - 1); else v.add("-");
         pr.line(1, "OCTAVE", v.c_str(), kInk, nullptr);
         pr.line(2, "CHORD", kChords[st.chord].name, kInk, nullptr);
         v.clear();
@@ -827,7 +836,8 @@ static void drawTracker(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
             }
             Str<8> note;
             if (smp) { note.ch(st.c.note < 0 ? '-' : '+'); note.pad(st.c.note < 0 ? -st.c.note : st.c.note, 2); }
-            else trackerNoteName(note, clampi(scaleNote(ln.root + st.c.note, pj.key, pj.scale), 0, 127));
+            else if (stepPitch(pj, ln, st.c.note) >= 0) trackerNoteName(note, stepPitch(pj, ln, st.c.note));
+            else stepDegree(pj, ln, st.c.note, note);   // a CHORD lane: the tone
             cv.text(F::kMono400_16, x + 6, y + ty, note.c_str(), mix(kPartHex[li], kWhite, 200), Align::Left, 0, 0, a);
             Str<4> vel;
             vel.num(st.c.vel);
@@ -1402,36 +1412,22 @@ static void drawHarmony(Canvas& cv, const Ui& ui, uint32_t acc) {
     cv.text(F::kMono400_17, 32, 380, t.c_str(), kDim);
 }
 
-// INFO (design 13): face one is HARMONY; face two one list. Row 0 is the project's (key, scale, clock), rows 1-10 the lanes' MIDI; UP and DOWN
-// pick the row, the knobs are its.
+// INFO (design 13): face one is HARMONY; face two, SETUP, one list. Row 0 is the project's (clock, TEMP; the key and scale are HARMONY's), rows
+// 1-10 the lanes' MIDI; UP and DOWN pick the row, the knobs are its.
 static void drawInfo(Canvas& cv, const Ui& ui, const UiFrameState&, uint32_t acc) {
     if (ui.face() == 0) { drawHarmony(cv, ui, acc); return; }
     const Project& pj = ui.project();
-    const bool scl = pj.scale > 0, sel = ui.infoRow() == 0;
+    const bool sel = ui.infoRow() == 0;
     if (sel) cv.fill(0, 93, 5, 66, acc);
     cv.text(F::kDisplay600_16, 32, 102, "PROJECT", sel ? acc : kDim, Align::Left, kLs04);
+    cv.text(F::kMono400_17, 224, 101, "CLOCK" GLYPH_DOT "TEMP RELEASE AND LAND", kInk);
     Text t;
-    if (scl) {
-        Str<16> sname;
-        sname.add(kScales[pj.scale].name);
-        for (int i = 0; i < sname.n; ++i) if (sname.s[i] >= 'A' && sname.s[i] <= 'Z') sname.s[i] = (char)(sname.s[i] + 32);
-        t.add(kNoteNames[pj.key]).ch(' ').add(sname.c_str()).add(GLYPH_DOT "synth notes snap to it; drum lanes do not");
-    } else {
-        t.add("no key" GLYPH_DOT "notes play as written");
-    }
-    cv.text(F::kMono400_17, 224, 101, t.c_str(), kInk);
-    // the twelve notes: in the scale lit, the root amber
-    for (int i = 0; i < 12; ++i) {
-        const int rel = mod(i - pj.key, 12);
-        const bool in = scl ? scaleHas(pj.scale, rel) : true, root = scl && rel == 0, blk = kNoteNames[i][1] == '#';
-        const int x = 224 + i * 52;
-        cv.fill(x, 128, 48, 27, root ? kAmber : in ? 0x1f2a30 : blk ? 0x070a0c : 0x0d1215, 255, 3);
-        cv.text(F::kDisplay600_16, x + 24, 131, kNoteNames[i], root ? kDark : in ? 0xe8eef1 : 0x4a555c, Align::Center);
-    }
+    t.add("KEY ").add(kNoteNames[pj.key]).ch(' ').add(kScales[pj.scale].name).add(GLYPH_DOT "SET ON HARMONY, ").add(app::keymap::capOf(Key::Left));
+    cv.text(F::kMono400_17, 224, 131, t.c_str(), kDim);
     drawMidi(cv, ui, acc);
 }
 
-// MEMORY (design 13): one list, the factory's projects, the card's slots, then EXPORT.
+// MEMORY (design 13): one list, NEW (a song dealt from a Starter), the factory's projects, the card's slots, then EXPORT.
 static void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     (void)f;
     if (ui.projSub() == 2) { drawExport(cv, ui, acc); return; }
@@ -1440,13 +1436,21 @@ static void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
                          {&F::kMono600_17, "SHIFT + OK", kInk, 0}, {&F::kMono400_17, " saves" GLYPH_DOT, kInk, 0},
                          {&F::kMono600_17, GLYPH_RING, kInk, 0}, {&F::kMono400_17, " deletes", kInk, 0}};
     drawRuns(cv, 224, 101, 704, 22, runs, int(sizeof(runs) / sizeof(runs[0])));
-    // the list: the factory's projects, then the card's slots, as many rows as fit, with the cursor kept off the edge
-    const int total = kFactoryProjects + kCardSlots, rows = 11, cursor = ui.slot() + kFactoryProjects;
+    // the list: NEW, the factory's projects, then the card's slots, as many rows as fit, with the cursor kept off the edge
+    const int total = -kNewSlot + kCardSlots, rows = 11, cursor = ui.slot() - kNewSlot;
     int top = cursor - rows / 2;
     top = top < 0 ? 0 : top > total - rows ? total - rows : top;
     for (int row = 0; row < rows; ++row) {
-        const int i = top + row - kFactoryProjects;
+        const int i = top + row + kNewSlot;
         const int y = 140 + row * 28;
+        if (i == kNewSlot) {   // the Starter it deals next, and that card's plain line
+            const CardDef& c = Panel::starterCard(ui.starter());
+            Str<24> n;
+            n.upper(c.name);
+            ListRow r{"NEW", n.c_str(), c.plain, "", i == ui.slot(), false};
+            drawListRow(cv, y, 28, r, acc, F::kMono400_17, F::kMono600_17, 3, 4);
+            continue;
+        }
         if (i < 0) {
             Str<4> f;
             f.ch('F').num(i + kFactoryProjects + 1);
