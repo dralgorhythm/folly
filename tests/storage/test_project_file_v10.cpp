@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "app/FactoryPhrases.h"
+#include "app/Harmony.h"
 #include "app/Kit.h"
 #include "app/PhraseBank.h"
 #include "fx/FxModels.h"
@@ -253,8 +254,8 @@ static void testHarmony() {
     const Ground& g0 = a.grounds[0];
     ok(g0.prog.length == 1 && g0.prog.slots[0].degree == 0 && g0.prog.rate == 1 && g0.prog.advance == ADV_BAR, "a new Ground is a drone on I");
     bool free = true;
-    for (const LaneHead& h : g0.lanes) free = free && h.pitch == (uint8_t)app::Follow::Free && !h.base && !h.range && !h.stray && !h.reach;
-    ok(free, "a new lane plays its notes as semitones (FREE), no STRAY");
+    for (const LaneHead& h : g0.lanes) free = free && h.pitch == (uint8_t)app::Follow::Auto && !h.base && !h.range && !h.stray && !h.reach;
+    ok(free, "a new lane is AUTO (its sound's role says; none: semitones, FREE), no STRAY");
 
     Ground& g = a.grounds[3];   // only the progression differs: the Ground is still worth a section
     static const uint8_t kLoop[] = {0, 4, 5, 3};   // I V vi IV
@@ -430,7 +431,7 @@ static void testFactoryPhrases() {
 }
 
 // An NMPJ written before the harmony fields existed (makeTypical, saved on main at cf978aa, before H02): it loads into today's typical project
-// byte for byte, every Ground a drone on I and every lane FREE. Real old bytes, so every later append is held to the same proof.
+// byte for byte, every Ground a drone on I and every lane playing FREE. Real old bytes, so every later append is held to the same proof.
 static void testOldFile() {
     std::vector<uint8_t> f;
     if (FILE* in = fopen(DBOY_STORAGE_FIXTURES "/typical_pre_h02.nmpj", "rb")) {
@@ -444,10 +445,13 @@ static void testOldFile() {
     bool drone = true, free = true;
     for (const Ground& g : b.grounds) {
         drone = drone && g.prog.length == 1 && g.prog.slots[0].degree == 0 && g.prog.rate == 1 && g.prog.advance == ADV_BAR && !g.prog.wander && !g.prog.turnaround;
-        for (const LaneHead& h : g.lanes) free = free && h.pitch == (uint8_t)app::Follow::Free && !h.stray && !h.range && !h.reach && !h.base;
+        for (int l = 0; l < app::kLanes; ++l) {   // a new lane's AUTO on a sound with no role (an old file has none): FREE, as it played
+            const LaneHead& h = g.lanes[l];
+            free = free && app::Harmony::followOf(h, b.sounds[l].role) == app::Follow::Free && !h.stray && !h.range && !h.reach && !h.base;
+        }
     }
     ok(drone, "... every Ground a drone on I");
-    ok(free, "... every lane FREE, no STRAY");
+    ok(free, "... every lane plays FREE, no STRAY");
 }
 
 // A kit file (app/Kit.h, C07 #335): the KIT, FX and a name, no Ground; any project file reads as a kit; applying one swaps the sounds and

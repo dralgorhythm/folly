@@ -53,9 +53,9 @@ shift_turn d1a4bc16df11105e
 slice 35d2ae3a39d72869
 slice_edit d50701369993e4e4
 smp a854cdfce74f68cd
-source_euclid 0679878beab0c2ec
-source_phrase f7c46e5054f6a3c6
-source_rhythm 9f126ac4e217853b
+source_euclid 9dc54f56aa2f4b76
+source_phrase de74b3e483151c68
+source_rhythm 1a64da7fb37bc9e5
 step-notes 36507f2ada66941f
 step1 eb80ec3f2d7addc9
 step2 2d0dd99d713bd86c

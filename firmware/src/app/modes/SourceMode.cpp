@@ -1,5 +1,6 @@
 #include "app/modes/SourceMode.h"
 
+#include "app/Harmony.h"
 #include "app/Panel.h"
 #include "app/PhraseBank.h"
 #include "app/Roles.h"
@@ -156,11 +157,12 @@ bool SourceMode::describe(const Bind& bd, int, Cell& c) const {
         case Pitch:
             c.label.add("PITCH");
             c.value.add(kFollowNames[h.pitch < kFollows ? h.pitch : 0]);
+            if ((Follow)h.pitch == Follow::Auto) c.tag.add(kFollowNames[(int)Harmony::followOf(h, p_.sound().role)]);   // what AUTO means on this sound
             c.bar = h.pitch / (float)(kFollows - 1);
             return true;
         case Base:
             c.label.add("BASE");
-            if ((Follow)h.pitch == Follow::Free) { c.value.add("-"); c.dis = true; c.why = Toast::BaseIsForKeyChord; return true; }
+            if (Harmony::followOf(h, p_.sound().role) == Follow::Free) { c.value.add("-"); c.dis = true; c.why = Toast::BaseIsForKeyChord; return true; }
             c.value.sgn(h.base);
             c.bar = (h.base - lim::kBase.lo) / (float)(lim::kBase.hi - lim::kBase.lo);
             return true;
@@ -242,7 +244,7 @@ bool SourceMode::apply(const Bind& bd, int d) {
             return true;
         }
         case Pitch: h.pitch = (uint8_t)clampi(h.pitch + sg, 0, kFollows - 1); return true;
-        case Base: if ((Follow)h.pitch != Follow::Free) h.base = (int8_t)clampi(h.base + d, lim::kBase.lo, lim::kBase.hi); return true;
+        case Base: if (Harmony::followOf(h, p_.sound().role) != Follow::Free) h.base = (int8_t)clampi(h.base + d, lim::kBase.lo, lim::kBase.hi); return true;
         default: return false;
     }
 }
