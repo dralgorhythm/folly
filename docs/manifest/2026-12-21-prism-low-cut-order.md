@@ -1,0 +1,1 @@
+| 2026-12-21 | PRISM LOW CUT in CATHODE's place (#366) | `exact.txt`: one line, `engine.PRISM LOW CUT.hi`; no WAV golden moves | LOW CUT ran after the filter and cut the noise; CATHODE's HPF takes the oscillators and the sub before the converter, the noise after (Gel Squelch lost 14 dB at 30-70 Hz). Gate 158 -> 160 | Jordan, 2026-12-21 13:29Z (PRISM a CATHODE superset) |
