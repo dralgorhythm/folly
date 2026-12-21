@@ -626,6 +626,12 @@ target_compile_definitions(fx_plate_flat PRIVATE FX_HALF_RATE=1)
 target_compile_options(fx_plate_flat PRIVATE -fsingle-precision-constant)
 target_link_libraries(fx_plate_flat PRIVATE fw_dsp_float)
 add_test(NAME fx_plate_flat COMMAND fx_plate_flat)
+add_executable(fx_amp_lite fx/fx_amp_lite.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # the amp's LITE voicing: the full model's loudness, and FxAmp's step to it and back
+target_include_directories(fx_amp_lite PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_definitions(fx_amp_lite PRIVATE FX_HALF_RATE=1)
+target_compile_options(fx_amp_lite PRIVATE -fsingle-precision-constant)
+target_link_libraries(fx_amp_lite PRIVATE fw_dsp_float)
+add_test(NAME fx_amp_lite COMMAND fx_amp_lite)
 add_executable(fx_duck fx/fx_duck.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # DUCK: the pump's shape, no click, amount 0 untouched
 target_include_directories(fx_duck PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_definitions(fx_duck PRIVATE FX_HALF_RATE=1)
