@@ -71,7 +71,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 <!-- tools/qemu_kernels.py reads the Toolchain line above and this table: kernel, instructions per block. -->
 | Kernel | Instructions per block | What runs |
 |---|---:|---|
-| fx.reverb | 9018 | FxReverb, size 0.7, 2.5 s (PLATE, the default since #296; mono bus since P20 #292) |
+| fx.reverb | 6549 | FxReverb, size 0.7, 2.5 s (PLATE, the default since #296; mono bus since P20 #292; flat loop + written-out input allpasses #361: 9018 -> 6549, bit for bit; local gcc 13 count 6545, scaled to CI) |
 | fx.duck | 1185 | Duck (N09): a start in every block and one ducked fader (local gcc 13 count 1188, scaled to CI) |
 | fx.punch | 2058 | PUNCH (X10b) on the mix: COLOUR's filter in stereo, a low pass half way down (about 0.4 u; 0 at the centre) |
 | fx.punch.rec | 759 | PUNCH holding REPEAT at the centre: it records the mix into its int16 ring (about 0.16 u; local gcc 13 count 761, scaled to CI) |
