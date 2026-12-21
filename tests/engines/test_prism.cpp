@@ -393,6 +393,67 @@ static void testOsc2() {
     CHECK_IN(dropHigh, -3.0, 1.0, "LOW CUT: its twentieth harmonic, dB");
 }
 
+// Phase 2 of the CATHODE superset: the RC attack, the free-running LFO and the converter (GRIT).
+static void testCharacter() {
+    auto rmsAt = [](const std::vector<float>& x, int at, int n) {
+        double a = 0; for (int i = at; i < at + n; ++i) a += (double)x[(size_t)i] * x[(size_t)i];
+        return std::sqrt(a / n);
+    };
+    // ATK CURVE RC: a quarter into a 400 ms attack the charge is well past the line's quarter, and both arrive together
+    std::vector<int16_t> v = plain(prism::kVa);
+    v[prism::ATTACK] = 400;
+    enginehost::Lane lin(prism::kDesc, v.data());
+    const std::vector<float> xl = enginehost::play(lin, {{0, 127, 60}}, ms(600));
+    v[prism::ATK_CURVE] = 1;
+    enginehost::Lane rc(prism::kDesc, v.data());
+    const std::vector<float> xr = enginehost::play(rc, {{0, 127, 60}}, ms(600));
+    const double ql = rmsAt(xl, ms(95), ms(10)), qr = rmsAt(xr, ms(95), ms(10)), el = rmsAt(xl, ms(450), ms(50)), er = rmsAt(xr, ms(450), ms(50));
+    CHECK_IN(qr / ql, 1.4, 2.0, "ATK CURVE RC: level a quarter into the attack over the line's");
+    CHECK_IN(er / el, 0.97, 1.03, "ATK CURVE RC: the same level once the attack is done");
+    // LFO FREE: the phase comes from the lane's clock, so the same hit at another time sounds different; OFF restarts it
+    for (int on = 0; on < 2; ++on) {
+        std::vector<int16_t> f = plain(prism::kVa);
+        f[prism::LFO_DEPTH] = 600; f[prism::LFO_RATE] = 300; f[prism::LFO_DEST] = prism::kToPitch; f[prism::LFO_FREE] = (int16_t)on;
+        enginehost::Lane A(prism::kDesc, f.data()), B(prism::kDesc, f.data());
+        B.mod.t = 7000;   // a sixth of the LFO's 3 Hz cycle later
+        const std::vector<float> xa = enginehost::play(A, {{0, 127, 60}}, ms(200)), xb = enginehost::play(B, {{0, 127, 60}}, ms(200));
+        double d = 0; for (size_t i = 0; i < xa.size(); ++i) d = std::fmax(d, std::fabs((double)xa[i] - xb[i]));
+        if (on) CHECK_IN(d, 0.05, 10.0, "LFO FREE ON: a later hit starts at another phase");
+        else CHECK_IN(d, 0.0, 1e-6, "LFO FREE OFF: every hit restarts the LFO");
+    }
+    // GRIT: RATE 20 (2 kHz) holds a sine at 262 Hz, so its image at 2000 - f0 appears; BITS 1 squares it into odd harmonics
+    std::vector<int16_t> g = plain(prism::kFold);
+    g[prism::SHAPE] = 0; g[prism::TIMBRE] = 0; g[prism::MORPH] = 0;
+    const double f0 = tunedHz(g.data());
+    enginehost::Lane G0(prism::kDesc, g.data());
+    const Spectrum s0 = spectrum(enginehost::play(G0, {{0, 127, 60}}, ms(500)), ms(500));
+    g[prism::RATE] = 20;
+    enginehost::Lane G1(prism::kDesc, g.data());
+    const std::vector<float> held = enginehost::play(G1, {{0, 127, 60}}, ms(500));
+    const Spectrum s1 = spectrum(held, ms(500));
+    auto at = [](const Spectrum& sp, double hz) { return sp.mag[(size_t)std::lround(hz / sp.hzPerBin)]; };
+    CHECK_IN(20.0 * std::log10(at(s1, 2000.0 - f0) / at(s0, 2000.0 - f0)), 20.0, 200.0, "RATE 2 kHz: the image at 2000 - f0 rises, dB");
+    CHECK_IN(std::fabs(cents(strongestHz(held, ms(500), f0 * 0.8, f0 * 1.2), f0)), 0, 15, "RATE 2 kHz: the note stays");
+    g[prism::RATE] = 441; g[prism::BITS] = 1;
+    enginehost::Lane G2(prism::kDesc, g.data());
+    const Spectrum s2 = spectrum(enginehost::play(G2, {{0, 127, 60}}, ms(500)), ms(500));
+    auto upper = [&](const Spectrum& sp) { double a = 0; for (int h = 5; h < 16; h += 2) a += at(sp, h * f0) * at(sp, h * f0); return a; };
+    CHECK_IN(10.0 * std::log10(upper(s2) / upper(s0)), 10.0, 200.0, "BITS 1: the odd harmonics from the fifth up rise, dB");
+    g[prism::GRIT_MIX] = 0;
+    enginehost::Lane G3(prism::kDesc, g.data());
+    const Spectrum s3 = spectrum(enginehost::play(G3, {{0, 127, 60}}, ms(500)), ms(500));
+    CHECK_IN(std::fabs(10.0 * std::log10(upper(s3) / upper(s0))), 0.0, 0.5, "GRIT MIX 0: the converter is off, dB");
+    // ACID (CATHODE's three-pole ladder, saturated feedback): full resonance on a loud saw stays bounded and rings near its own cutoff
+    std::vector<int16_t> a = plain(prism::kVa);
+    a[prism::FTYPE] = prism::kAcid; a[prism::RESO] = 1000; a[prism::CUTOFF] = 500; a[prism::TUNE] = 360;
+    enginehost::Lane AC(prism::kDesc, a.data());
+    const std::vector<float> xa = enginehost::play(AC, {{0, 127, 60}}, ms(500));
+    double pk = 0; for (float y : xa) pk = std::fmax(pk, std::fabs((double)y));
+    CHECK_IN(pk, 0.05, 1.0, "ACID at full resonance: peak");
+    const double fcHz = std::pow(2.0, 4.321928 + 9.965784 * 0.5) * 0.57735;
+    CHECK_IN(std::fabs(cents(strongestHz(xa, ms(500), fcHz * 0.7, fcHz * 1.4), fcHz)), 0, 400, "ACID rings within a third of its cutoff");
+}
+
 int main() {
     const char* u = std::getenv("DBOY_UPDATE_GOLDEN");
     const bool update = u && *u && *u != '0';
@@ -409,6 +470,7 @@ int main() {
     testChord();
     testCostAndShed();
     testOsc2();
+    testCharacter();
     std::printf("prism: %d checks, %d failed\n", gChecks, gFail);
     return gFail ? 1 : 0;
 }

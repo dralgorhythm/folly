@@ -39,9 +39,11 @@ constexpr int kO2 = kOscs - 1;        // OSC 2's phase beside a model other than
 #endif   // phases a voice keeps: SUPERSAW's saws, or VA's two oscillators and their two sync masters
 
 const char* const kModelNames[] = {"VA", "PWM", "SUPERSAW", "WAVETABLE", "FOLD", "CHIP", "ADDITIVE", "FORMANT"};
-const char* const kFilterNames[] = {"LP", "BP", "HP", "LADDER"};
+const char* const kFilterNames[] = {"LP", "BP", "HP", "LADDER", "ACID"};
 const char* const kDestNames[] = {"PITCH", "TIMBRE", "CUTOFF", "MORPH"};
 const char* const kShapeNames[] = {"SINE", "TRI", "SAW", "HOLD"};
+const char* const kCurveNames[] = {"LINE", "RC"};
+const char* const kOffOn[] = {"OFF", "ON"};
 static_assert(sizeof kModelNames / sizeof kModelNames[0] == kModelCount, "a name per model");
 static_assert(sizeof kFilterNames / sizeof kFilterNames[0] == kFilterTypes, "a name per filter type");
 static_assert(sizeof kDestNames / sizeof kDestNames[0] == kLfoDests, "a name per LFO destination");
@@ -82,6 +84,9 @@ struct Patch {
     float o2Level, o2Shape, o2Ratio;   // VA's second oscillator: level (0: the detuned twin), shape, pitch ratio
     float subRatio;                    // the sub's pitch over the oscillator's (0.5: an octave under)
     float lowCut;                      // the high-pass's g (tan(pi fc / sr)); 0: the DC blocker instead
+    float atkK;                        // ATK CURVE RC: the charge's per-sample step toward 1.3 (0: the line)
+    float gritInc, gritLevels, gritMix;   // the converter: captures per sample (1: no hold), quantiser levels (0: no quantiser), wet share
+    uint8_t lfoFree;
     float sr, invSr;
     float tail;
     int32_t declickN;
@@ -123,6 +128,7 @@ struct Voice {
     float s[kPoles];                   // filter state (SVF: two, ladder: four)
     float dcx, dcy;                    // the DC blocker after the filter
     float hp0, hp1;                    // LOW CUT's high-pass state
+    float cvPhase, cvHeld;             // the converter's clock and the value it holds
     float env, decayK, relK, fenv, lfoHold;
     int32_t attackN;
     float vel, pitch;                  // pitch: MIDI semitones of this note (TUNE, the note, its detune)
@@ -172,6 +178,14 @@ PRISM_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     P.o2Level = u01(v[O2_LEVEL]); P.o2Shape = u01(v[O2_SHAPE]);
     P.o2Ratio = powf(2.0f, (float)v[O2_TUNE] * (1.0f / 120.0f));
     P.subRatio = powf(2.0f, -1.0f - (float)v[SUB_OCT]);
+    if (v[ATK_CURVE] > 0 && P.attackN > 1) P.atkK = 1.0f - powf(1.0f - 1.0f / 1.3f, 1.0f / (float)P.attackN);
+    P.lfoFree = v[LFO_FREE] > 0;
+    const bool crush = v[BITS] > 0 && v[BITS] < 16, down = v[RATE] > 0 && v[RATE] < 441;   // 0 = off, so zero-filled presets stay clean
+    if (v[GRIT_MIX] > 0 && (crush || down)) {
+        P.gritInc = down ? 100.0f * (float)v[RATE] * P.invSr : 1.0f;
+        P.gritLevels = crush ? powf(2.0f, (float)v[BITS] - 1.0f) : 0.0f;
+        P.gritMix = u01(v[GRIT_MIX]);
+    }
     P.lowCut = v[LOW_CUT] > 0 ? tanf(3.14159265f * fminf((float)v[LOW_CUT], 0.45f * P.sr) * P.invSr) : 0.0f;
     // The one-shot ring (a gate-0 hit, what the host sends when the engine decides): the attack, then DECAY to -60 dB.
     P.tail = (float)P.attackN * P.invSr + (float)v[DECAY] * 0.001f;
@@ -219,7 +233,8 @@ void envBlock(Voice& v, const Patch& P, float* e, int m) {
             case kAttack: {
                 const int k = m - j < v.attackN ? m - j : v.attackN;
                 float x = v.env;
-                for (int i = 0; i < k; ++i) { x += P.attackStep; e[j++] = x; }
+                if (P.atkK > 0.0f) for (int i = 0; i < k; ++i) { x += (1.3f - x) * P.atkK; x = x > 1.0f ? 1.0f : x; e[j++] = x; }   // RC
+                else for (int i = 0; i < k; ++i) { x += P.attackStep; e[j++] = x; }
                 v.env = x;
                 if ((v.attackN -= k) <= 0) { v.env = 1.0f; v.stage = kDecay; }
                 break;
@@ -641,12 +656,21 @@ PRISM_COLD void setBlock(Voice& v, const Patch& P, const ModIn& mod) {
                       + (P.dest == kToCutoff ? 3.0f * lfo : 0.0f) + 5.0f * mod.listen[2];
     const float fc = fclamp(ex2(fclamp(oct, 4.0f, 15.0f)) * P.invSr, 0.0005f, 0.45f);
     const float g = tanPi(fc);
-    if (P.ftype == kLadder && !P.ladderOff) {
+    if (P.ftype == kAcid && !P.ladderOff) {   // ACID: CATHODE's three-pole ladder, a sixth under the cutoff, twice the feedback, saturated
+        const float ga = tanPi(fc * 0.57735027f);
+        b.G = ga / (1.0f + ga);
+        b.G2 = b.G * b.G;
+        b.G3 = b.G2 * b.G;
+        b.k = 7.8f * P.reso;
+        b.norm = 1.0f;
+        b.a1 = 1.0f / (1.0f + ga);
+        b.a2 = 1.0f / (1.0f + b.k * b.G3);
+    } else if (P.ftype == kLadder && !P.ladderOff) {
         b.G = g / (1.0f + g);
         b.G2 = b.G * b.G;
         b.G3 = b.G2 * b.G;
-        b.k = 3.9f * P.reso;
-        b.norm = 1.0f + 0.7f * b.k;
+        b.k = 3.99f * P.reso;
+        b.norm = P.drive > 0.0f ? 1.0f + 0.7f * b.k : 1.0f;   // clean: CATHODE's linear ladder (no input lift); driven: the lift into the tanh
         b.g = g;
         b.a1 = 1.0f / (1.0f + g);
         b.a2 = 1.0f / (1.0f + b.k * b.G3 * b.G);
@@ -672,7 +696,7 @@ PRISM_COLD void setBlock(Voice& v, const Patch& P, const ModIn& mod) {
 }
 
 // The voice after its oscillator: sub, noise, drive, the filter.
-// kType: kLadder, or kLp for the whole SVF family (mode picks its output: one branch a sample, half the code of one copy per output).
+// kType: kLadder, kAcid, or kLp for the whole SVF family (mode picks its output: one branch a sample, half the code of one copy per output).
 template <int kType>
 __attribute__((noinline)) void bodyBlock(Voice& v, const Patch& P, int mode, float* buf, int m) {
     const Block& b = v.b;
@@ -696,11 +720,20 @@ __attribute__((noinline)) void bodyBlock(Voice& v, const Patch& P, int mode, flo
         float y;
         if (kType == kLadder) {
             const float S = (G3 * s0 + G2 * s1 + G * s2 + s3) * a1;
-            const float u = lean::tanhFast((x * norm - k * S) * a2);
+            const float w = (x * norm - k * S) * a2;
+            const float u = driven ? lean::tanhFast(w) : w;   // the loop saturates only when DRIVE is up
             float t = (u - s0) * G; float y0 = t + s0; s0 = y0 + t;
             t = (y0 - s1) * G; float y1 = t + s1; s1 = y1 + t;
             t = (y1 - s2) * G; float y2 = t + s2; s2 = y2 + t;
             t = (y2 - s3) * G; y = t + s3; s3 = y + t;
+        } else if (kType == kAcid) {   // the clipped excess of the last output fed back a sample late (held inside +-4), as CATHODE's
+            const float yc = fclamp(s3, -4.0f, 4.0f);
+            const float S = (G2 * s0 + G * s1 + s2) * a1;
+            const float u = (x + k * (yc - lean::softClip(yc)) - k * S) * a2;
+            float t = (u - s0) * G; float y0 = t + s0; s0 = y0 + t;
+            t = (y0 - s1) * G; float y1 = t + s1; s1 = y1 + t;
+            t = (y1 - s2) * G; y = t + s2; s2 = y + t;
+            s3 = y;
         } else {
             const float v3 = x - s1;
             const float v1 = a1 * s0 + a2 * v3;
@@ -709,9 +742,11 @@ __attribute__((noinline)) void bodyBlock(Voice& v, const Patch& P, int mode, flo
             s1 = 2.0f * v2 - s1;
             y = mode == kLp ? v2 : (mode == kBp ? k * v1 : x - k * v1 - v2);   // the band-pass normalised: unity at its peak
         }
-        // a soft ceiling (a resonant, driven voice tops out at full scale before the envelope instead of running away), then a DC blocker:
-        // the ceiling bends an asymmetric wave (a narrow pulse) into an offset, and lanes sum
-        const float c = 1.5f * lean::softClip(y * (2.0f / 3.0f));   // unity for small signals, a ceiling of 1
+        // a ceiling (a resonant, driven voice tops out near full scale before the envelope instead of running away), then a DC blocker:
+        // the ceiling bends an asymmetric wave (a narrow pulse) into an offset, and lanes sum. Clean up to full scale, as CATHODE's (which
+        // only ever scales), then a soft knee to 1.5: no colour on an ordinary voice
+        const float ay = fabsf(y);
+        const float c = ay <= 1.0f ? y : copysignf(1.0f + 0.75f * lean::softClip((ay - 1.0f) * (2.0f / 3.0f)), y);
         const float h = c - dcx + dcR * dcy;
         dcx = c; dcy = h;
         buf[j] = h;
@@ -719,6 +754,22 @@ __attribute__((noinline)) void bodyBlock(Voice& v, const Patch& P, int mode, flo
     v.s[0] = s0; v.s[1] = s1; v.s[2] = s2; v.s[3] = s3; v.dcx = dcx; v.dcy = dcy;
     v.subX = sx; v.subY = sy; v.seed = seed;
 }
+// GRIT: the converter, before the filter: sample-and-hold at RATE, BITS of resolution at each capture, then the wet/dry mix.
+__attribute__((noinline)) void gritBlock(Voice& v, const Patch& P, float* buf, int m) {
+    const float inc = P.gritInc, lv = P.gritLevels, mix = P.gritMix;
+    float ph = v.cvPhase, held = v.cvHeld;
+    for (int j = 0; j < m; ++j) {
+        const float x = buf[j];
+        ph += inc;
+        if (ph >= 1.0f) {
+            ph -= 1.0f;
+            held = lv > 0.0f ? (float)lrintf(x * lv) / lv : x;
+        }
+        buf[j] = x + mix * (held - x);
+    }
+    v.cvPhase = ph; v.cvHeld = held;
+}
+
 // LOW CUT: the high-pass over the voice's block, in place (a pass of its own, so the body's loop is untouched when it is off).
 __attribute__((noinline)) void lowCutBlock(Voice& v, float* buf, int m) {
     const Block& b = v.b;
@@ -737,12 +788,13 @@ __attribute__((noinline)) void lowCutBlock(Voice& v, float* buf, int m) {
 
 uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod, float* l, float* r, int n) {
     const Patch& P = *static_cast<const Patch*>(patch);
-    const int ftype = P.ftype == kLadder && P.ladderOff ? (int)kLp : (int)P.ftype;
+    const int ftype = (P.ftype == kLadder || P.ftype == kAcid) && P.ladderOff ? (int)kLp : (int)P.ftype;
     uint32_t alive = 0;
     for (int vi = 0; vi < nv; ++vi) {
         Voice& v = *static_cast<Voice*>(voices[vi]);
         if (!v.active) continue;
         if (v.fresh) {   // the per-hit listen, latched at the note's first block: DECAY scales the times by 2^(-3 listen)
+            if (P.lfoFree) v.lfoPh = (uint32_t)(uint64_t)((double)mod.t * (double)(P.lfoInc * (1.0f / (float)kCtl)) * 4294967296.0);   // LFO FREE: the lane's clock
             const float d = mod.listen[3];
             if (d != 0.0f) {
                 const float s = lean::fastExp2(-3.0f * d);
@@ -780,7 +832,9 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                     if (b.o2.aTri != 0.0f) oscBlock<kMix, false>(v.ph[kO2], v.ph[kO2], b.inc[kO2], b.rinc[kO2], 0u, 0.0f, b.o2, b.gain[kO2], v.held[kO2], buf, m);
                     else oscBlock<kSawSq, false>(v.ph[kO2], v.ph[kO2], b.inc[kO2], b.rinc[kO2], 0u, 0.0f, b.o2, b.gain[kO2], v.held[kO2], buf, m);
                 }
+                if (P.gritMix > 0.0f) gritBlock(v, P, buf, m);
                 if (ftype == kLadder) bodyBlock<kLadder>(v, P, ftype, buf, m);
+                else if (ftype == kAcid) bodyBlock<kAcid>(v, P, ftype, buf, m);
                 else bodyBlock<kLp>(v, P, ftype, buf, m);
                 if (P.lowCut > 0.0f) lowCutBlock(v, buf, m);
             } else {
@@ -812,7 +866,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
 PRISM_COLD float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
     // fitted to the QEMU rows (M7 instructions against lean.voice1): the voice, envelopes and SVF 0.48, the ladder 0.2 more
-    float c = 0.48f + (P.ftype == kLadder && !P.ladderOff ? 0.2f : 0.0f) + (P.drive > 0.0f ? 0.05f : 0.0f) + (P.sub > 0.0f ? 0.17f : 0.0f) + (P.lowCut > 0.0f ? 0.04f : 0.0f) + (P.o2Level > 0.0f && P.model != kVa ? 0.25f : 0.0f);
+    float c = 0.48f + ((P.ftype == kLadder || P.ftype == kAcid) && !P.ladderOff ? 0.2f : 0.0f) + (P.drive > 0.0f ? 0.05f : 0.0f) + (P.sub > 0.0f ? 0.17f : 0.0f) + (P.lowCut > 0.0f ? 0.04f : 0.0f) + (P.o2Level > 0.0f && P.model != kVa ? 0.25f : 0.0f) + (P.gritMix > 0.0f ? 0.08f : 0.0f);
     switch (P.model) {
         case kVa: c += (P.timbre > 0.0f || P.o2Level > 0.0f ? 0.57f : 0.32f) * (P.morph > 0.001f ? 1.4f : 1.0f); break;
         case kPwm: c += 0.26f * (float)(P.morph > 0.0f ? P.ens : 1); break;
@@ -855,14 +909,16 @@ constexpr ParamDef kParamDefs[kParams] = {
     {"LFO DEST", 0, kLfoDests - 1, kToPitch, Display::List, 0, kDestNames}, {"LFO SHAPE", 0, kLfoShapes - 1, kSine, Display::List, 0, kShapeNames},
     {"O2 LEVEL", 0, 1000, 0, Display::Permille, 0, nullptr},                {"O2 SHAPE", 0, 1000, 333, Display::Permille, 0, nullptr},
     {"O2 TUNE", -240, 240, 0, Display::Semis, 0, nullptr},                  {"SUB OCT", -1, 2, 0, Display::Plain, 0, nullptr},
-    {"LOW CUT", 0, 2000, 0, Display::Plain, 0, nullptr},
+    {"LOW CUT", 0, 2000, 0, Display::Plain, 0, nullptr},                   {"ATK CURVE", 0, 1, 0, Display::List, 0, kCurveNames},
+    {"LFO FREE", 0, 1, 0, Display::List, 0, kOffOn},                        {"BITS", 0, 16, 16, Display::Plain, 0, nullptr},
+    {"RATE", 0, 441, 441, Display::Plain, 0, nullptr},                     {"GRIT MIX", 0, 1000, 1000, Display::Permille, 0, nullptr},
 };
 constexpr PageDef kPages[] = {
     {"OSC",    Group::Excite, {MODEL, SHAPE, TIMBRE, MORPH, SUB, NOISE, TUNE, VEL_TIMB}},
     {"FILTER", Group::Body,   {CUTOFF, RESO, FTYPE, FENV, FDECAY, KEYTRK, DRIVE, VEL_CUT}},
-    {"AMP",    Group::Body,   {ATTACK, DECAY, SUSTAIN, RELEASE, kNoParam, kNoParam, kNoParam, kNoParam}},
-    {"LFO",    Group::Colour, {LFO_RATE, LFO_DEPTH, LFO_DEST, LFO_SHAPE, kNoParam, kNoParam, kNoParam, kNoParam}},
-    {"OSC 2",  Group::Excite, {O2_LEVEL, O2_SHAPE, O2_TUNE, SUB_OCT, LOW_CUT, kNoParam, kNoParam, kNoParam}},
+    {"AMP",    Group::Body,   {ATTACK, DECAY, SUSTAIN, RELEASE, ATK_CURVE, kNoParam, kNoParam, kNoParam}},
+    {"LFO",    Group::Colour, {LFO_RATE, LFO_DEPTH, LFO_DEST, LFO_SHAPE, LFO_FREE, kNoParam, kNoParam, kNoParam}},
+    {"OSC 2",  Group::Excite, {O2_LEVEL, O2_SHAPE, O2_TUNE, SUB_OCT, LOW_CUT, BITS, RATE, GRIT_MIX}},
 };
 
 }  // namespace
