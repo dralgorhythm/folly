@@ -40,6 +40,24 @@ static void toastTests() {
     t.say(ToastMsg{}, 3000);
     ok(says(t, 3000, nullptr), "an empty message shows nothing");
 
+    // two things to tell: the second waits for the first to run out, then has its own full time
+    {
+        ToastCenter q;
+        const uint32_t end = 1000 + ToastCenter::kToastMs;
+        q.say(ToastMsg{Toast::Home}, 1000);
+        q.then(ToastMsg{Toast::Desk});
+        q.changed(1000);
+        ok(says(q, end - 1, "HOME") && !q.changed(end - 1), "the first toast keeps its time");
+        ok(q.changed(end) && says(q, end, "DESK"), "the waiting toast follows it, and asks for a redraw");
+        ok(says(q, end + ToastCenter::kToastMs - 1, "DESK") && q.changed(end + ToastCenter::kToastMs) && says(q, end + ToastCenter::kToastMs, nullptr), "then ends at its own deadline");
+        q.say(ToastMsg{Toast::Home}, 9000);
+        q.then(ToastMsg{Toast::Desk});
+        q.say(ToastMsg{Toast::Temp}, 9100);
+        q.changed(9100);
+        q.changed(9100 + ToastCenter::kToastMs);
+        ok(says(q, 9100 + ToastCenter::kToastMs, nullptr), "a new toast drops the one waiting");
+    }
+
     // a long name is cut at kToastNameMax, the words after it stay
     std::string longName(300, 'x');
     t.say(ToastMsg{Toast::Loaded, 0, 0, longName.c_str()}, 4000);
