@@ -301,6 +301,13 @@ target_compile_definitions(controls_test PRIVATE DBOY_CONTROLS_DOC="${CMAKE_CURR
 target_compile_options(controls_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME controls COMMAND controls_test)
 
+# The LED rules (app/LedRules.h, design L18): the lane keys on a real Ui as each page and held key asks, the bar clock and the peak bar.
+add_executable(leds_test app/test_leds.cpp ../firmware/src/app/LedRules.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(leds_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(leds_test)
+target_compile_options(leds_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME leds COMMAND leds_test)
+
 # The key map (app/KeyMap.h + the panel map, design section 17): docs/KEYMAP.md and the printable docs/keymap.html are generated from them
 # and diffed here, so the page cannot go stale (DBOY_UPDATE_GOLDEN=1 tests/build/keymap_test rewrites both).
 add_executable(keymap_test app/test_keymap.cpp ../firmware/src/app/modes/Views.cpp)
