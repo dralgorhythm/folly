@@ -1,0 +1,3 @@
+docs/CHANGE_MANIFEST.md merge=union
+# Screen goldens are raw bytes; a dark frame has no NUL, so git would diff it as text.
+*.pgm binary

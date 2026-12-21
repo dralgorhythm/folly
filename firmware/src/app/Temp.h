@@ -1,0 +1,269 @@
+// TEMP (design L12, P02 #167): hold, twist, let go, and everything the twists moved goes home together on one landing.
+//
+// How: a knob turned while TEMP is held writes the project as any turn does (so it plays and shows at once), and the value it moved from is
+// kept in an edit log, once per value. Letting go posts a landing (core/Landing.h, LandKind::TempRelease) on the project's TEMP LAND grid; the
+// audio interrupt writes the logged values back when it lands (Sequencer, before the block's recompose when the line falls in that block, so
+// the hits on the line already play home). PUNCH writes them all at once; GLIDE glides the listens home over a beat (each LISTEN column's
+// DEPTH: what drives a listen point) and writes the rest at once. Stopped, the main loop writes them back itself.
+//
+// What TEMP takes (its scope): a sound's engine values (but its GLOBAL page: part-wide settings), COLOUR (level, pan, sends, DRIFT) and LISTEN
+// depths (a column's source is setup), the shared effects (but a MODEL or an amp's MODEL and CAB: setup), the master level, the key, and the
+// playing Ground's world knobs and MISCHIEF.
+// Never tempo, never a model or source change, never a key press: a turn whose change reaches past the scope (its guard moved: tempo, swing,
+// scale, a sound's engine or voices, a MODEL, the Ground's steps and heads) is a setup move. It stays, and TEMP keeps nothing of it, so a
+// MODEL's side effect on CHARACTER is not a tweak to undo.
+//
+// Shadow worlds (lazy, C2): a world knob moved under TEMP sets the slot's bit; the sequencer then keeps a home copy of that world running beside
+// it on the home knobs, silent, and on the landing hands the lanes back to the home copy, so the groove is exactly where it would have been.
+//
+// Threads: the main loop owns the log while TEMP is held. Once a release is posted the log is the interrupt's to read until that release has
+// landed (posted == landed), or the UI takes it back by pressing TEMP again first (cancelled): the hold goes on with the same log.
+#pragma once
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
+
+#include "app/FxParams.h"
+#include "app/Model.h"
+#include "app/Params.h"
+#include "core/Capacity.h"
+#include "core/Landing.h"
+
+namespace app {
+
+// One value TEMP moved: where it sits in the Project (bytes from its start), the value it goes back to, 1 or 2 bytes wide, and whether GLIDE glides it.
+struct TempEdit {
+    uint32_t off;
+    int16_t home;
+    uint8_t wide;    // 1: a byte (uint8); 2: an int16
+    uint8_t glide;   // a LISTEN column's DEPTH (design L12: GLIDE glides the listens home, the rest jumps)
+};
+
+// What the main loop and the interrupt share (Transport::temp).
+struct TempLog {
+    volatile uint8_t held = 0;         // TEMP is down (UI)
+    volatile uint8_t posted = 0;       // releases posted (UI); a landing's `v`
+    volatile uint8_t landed = 0;       // releases landed or skipped (interrupt)
+    volatile uint16_t cancelled = 0xffff;   // the release the UI took back by pressing again before it landed: skipped when it comes
+    volatile uint8_t worlds = 0;       // a bit per world slot of the playing Ground TEMP moved (UI): the sequencer shadows it
+    volatile uint8_t n = 0;            // edits in use
+    TempEdit e[cap::kTempEdits];
+    uint8_t worldHome[cap::kWorldSlots][cap::kWorldKnobs + 1];   // a shadowed slot's home knobs, then MISCHIEF (written before its bit)
+};
+static_assert(cap::kWorldSlots <= 8, "TempLog::worlds is a bit per slot");
+static_assert(cap::kTempEdits <= 255, "TempLog::n is a byte");
+inline bool tempPending(const TempLog& t) { return t.posted != t.landed; }
+
+constexpr core::LandGrid tempGrid(uint8_t land) {
+    return land == TEMP_LAND_BAR ? core::LandGrid::Bar : land == TEMP_LAND_BEAT ? core::LandGrid::Beat : core::LandGrid::Step;
+}
+
+// Write edit `e`'s value `v` into the project (either thread: the interrupt on a landing, the main loop stopped).
+inline void tempPut(Project& pj, const TempEdit& e, int v) {
+    uint8_t* at = reinterpret_cast<uint8_t*>(&pj) + e.off;
+    if (e.wide == 2) { const int16_t x = (int16_t)v; memcpy(at, &x, 2); }
+    else *at = (uint8_t)v;
+}
+inline int tempGet(const Project& pj, const TempEdit& e) {
+    const uint8_t* at = reinterpret_cast<const uint8_t*>(&pj) + e.off;
+    if (e.wide == 2) { int16_t x; memcpy(&x, at, 2); return x; }
+    return *at;
+}
+
+// The scope and the guard, as byte ranges of the Project. `gi`: the playing Ground (its world knobs are in scope, the rest of it is guarded).
+// scope(off, len, wide, glide): a run of values TEMP may take (glide: GLIDE glides them); guard(off, len): bytes a TEMP move never changes.
+template <class Scope, class Guard>
+constexpr void tempRanges(int gi, Scope&& scope, Guard&& guard) {
+    constexpr size_t kSounds = offsetof(Project, sounds);
+    constexpr size_t kGlob = (size_t)PG_GLOB * kParamsPerPage;   // a sound's GLOBAL page: part-wide settings, never a tweak
+    static_assert(kGlob + kParamsPerPage <= (size_t)cap::kSoundParams, "GLOBAL is inside a sound's values");
+    scope(offsetof(Project, master), 1, 1, false);
+    scope(offsetof(Project, key), 1, 1, false);
+    guard(offsetof(Project, bpm), sizeof(uint16_t));
+    guard(offsetof(Project, swing), 1);
+    guard(offsetof(Project, scale), 1);
+    guard(offsetof(Project, tempRelease), 2);   // (tempRelease and tempLand)
+    for (int i = 0; i < cap::kLanes; ++i) {
+        const size_t s = kSounds + (size_t)i * sizeof(Sound);
+        scope(s + offsetof(Sound, params), kGlob * 2, 2, false);
+        guard(s + offsetof(Sound, params) + kGlob * 2, kParamsPerPage * 2);
+        scope(s + offsetof(Sound, params) + (kGlob + kParamsPerPage) * 2, (cap::kSoundParams - kGlob - kParamsPerPage) * 2, 2, false);
+        scope(s + offsetof(Sound, colour), sizeof(Sound::colour), 2, false);
+        for (int k = 0; k < cap::kListenPoints; ++k) {   // a column's source, slot, reading and mode are setup; its DEPTH is played
+            const size_t c = s + offsetof(Sound, listens) + (size_t)k * sizeof(Listen);
+            guard(c, offsetof(Listen, depth));
+            scope(c + offsetof(Listen, depth), 2, 2, true);
+            static_assert(offsetof(Listen, depth) + 2 == sizeof(Listen), "DEPTH ends a LISTEN column");
+        }
+        guard(s + offsetof(Sound, engine), offsetof(Sound, mute) - offsetof(Sound, engine));   // engine, preset, VOICES, PRIORITY (mute: a landing's)
+        guard(s + offsetof(Sound, midiCh), 2);
+    }
+    {   // the shared effects: every value but the setup ones
+        const size_t f = offsetof(Project, fx);
+        const size_t dm = f + offsetof(FxSettings, delay) + kFxModel * 2, rm = f + offsetof(FxSettings, reverb) + kFxModel * 2;
+        scope(f, dm - f, 2, false);
+        guard(dm, 2);
+        scope(dm + 2, rm - dm - 2, 2, false);
+        guard(rm, 2);
+        const size_t amp = f + offsetof(FxSettings, amp);
+        scope(rm + 2, amp - rm - 2, 2, false);
+        constexpr int kAmpModel = 0, kAmpCab = 6;   // FX AMP's MODEL and CAB (app/FxParams.cpp kAmp): a new model is a fade
+        for (int p = 0; p < kFxParts; ++p) {
+            const size_t row = amp + (size_t)p * kFxParams * 2;
+            guard(row + kAmpModel * 2, 2);
+            scope(row + (kAmpModel + 1) * 2, (kAmpCab - kAmpModel - 1) * 2, 2, false);
+            guard(row + kAmpCab * 2, 2);
+            scope(row + (kAmpCab + 1) * 2, (kFxParams - kAmpCab - 1) * 2, 2, false);
+        }
+        const size_t send = f + offsetof(FxSettings, send);
+        scope(send, sizeof(FxSettings::send), 2, false);
+    }
+    const size_t g = offsetof(Project, grounds) + (size_t)gi * sizeof(Ground);
+    const size_t w0 = g + offsetof(Ground, worlds);
+    guard(g, w0 - g);
+    for (int s = 0; s < cap::kWorldSlots; ++s) {
+        const size_t w = w0 + (size_t)s * sizeof(WorldSetup);
+        guard(w, offsetof(WorldSetup, knobs));
+        scope(w + offsetof(WorldSetup, knobs), cap::kWorldKnobs + 1, 1, false);   // the knobs, then MISCHIEF
+        static_assert(offsetof(WorldSetup, mischief) == offsetof(WorldSetup, knobs) + cap::kWorldKnobs, "MISCHIEF follows the knobs");
+        guard(w + offsetof(WorldSetup, mischief) + 1, sizeof(WorldSetup) - offsetof(WorldSetup, mischief) - 1);
+    }
+    const size_t wEnd = w0 + (size_t)cap::kWorldSlots * sizeof(WorldSetup);
+    guard(wEnd, g + sizeof(Ground) - wEnd);
+}
+
+// The bytes the scope covers (the main loop's copy before a turn).
+constexpr size_t tempScopeBytes() {
+    size_t n = 0;
+    tempRanges(0, [&](size_t, size_t len, int, bool) { n += len; }, [](size_t, size_t) {});
+    return n;
+}
+constexpr size_t kTempScopeBytes = tempScopeBytes();
+
+// The main loop's side: TEMP down, a turn while held, TEMP up, TEMP + PRINT.
+class Temp {
+   public:
+    enum Edit : uint8_t { Off, Taken, Setup, Full };
+
+    explicit Temp(TempLog& log) : log_(log) {}
+    TempLog& log() { return log_; }
+    bool held() const { return log_.held != 0; }
+
+    // TEMP down. A release still waiting is taken back (the hold goes on with its log); else a fresh log.
+    void press() {
+        if (tempPending(log_)) log_.cancelled = log_.posted;
+        else { log_.cancelled = 0xffff; log_.n = 0; log_.worlds = 0; }
+        log_.held = 1;
+    }
+
+    // A knob turn: `change()` makes it. Held, what it moved inside the scope is logged (the first time each value moves) unless the turn moved
+    // the guard too (a setup move: it stays and TEMP keeps nothing of it). Full: the log had no room, the turn is undone.
+    template <class Fn>
+    Edit edit(Project& pj, int gi, Fn&& change) {
+        if (!log_.held) { change(); return Off; }
+        uint8_t* p = reinterpret_cast<uint8_t*>(&pj);
+        size_t k = 0;
+        tempRanges(gi, [&](size_t off, size_t len, int, bool) { memcpy(before_ + k, p + off, len); k += len; }, [](size_t, size_t) {});
+        const uint32_t g0 = guardHash(pj, gi);
+        change();
+        if (guardHash(pj, gi) != g0) return Setup;
+        int need = 0;
+        k = 0;
+        tempRanges(gi, [&](size_t off, size_t len, int wide, bool) {
+            for (size_t b = 0; b < len; b += (size_t)wide)
+                if (memcmp(before_ + k + b, p + off + b, (size_t)wide) != 0 && !logged((uint32_t)(off + b))) ++need;
+            k += len;
+        }, [](size_t, size_t) {});
+        if (log_.n + need > cap::kTempEdits) {   // no room for all of it: the turn is undone (scope only: the guard did not move)
+            k = 0;
+            tempRanges(gi, [&](size_t off, size_t len, int, bool) { memcpy(p + off, before_ + k, len); k += len; }, [](size_t, size_t) {});
+            return Full;
+        }
+        const size_t worlds = offsetof(Project, grounds) + (size_t)gi * sizeof(Ground) + offsetof(Ground, worlds);
+        k = 0;
+        tempRanges(gi, [&](size_t off, size_t len, int wide, bool glide) {
+            for (size_t b = 0; b < len; b += (size_t)wide) {
+                const uint32_t at = (uint32_t)(off + b);
+                if (memcmp(before_ + k + b, p + at, (size_t)wide) == 0 || logged(at)) continue;
+                TempEdit e;
+                e.off = at;
+                e.wide = (uint8_t)wide;
+                if (wide == 2) { int16_t h; memcpy(&h, before_ + k + b, 2); e.home = h; }
+                else e.home = before_[k + b];
+                e.glide = glide;
+                if (at >= worlds && at < worlds + cap::kWorldSlots * sizeof(WorldSetup)) shadow(pj, gi, (int)((at - worlds) / sizeof(WorldSetup)), at, e.home);
+                log_.e[log_.n] = e;
+                __atomic_thread_fence(__ATOMIC_SEQ_CST);   // (the entry before the count)
+                log_.n = (uint8_t)(log_.n + 1);
+            }
+            k += len;
+        }, [](size_t, size_t) {});
+        return Taken;
+    }
+
+    // TEMP up. Returns the landing to post (playing), or false: nothing to land, or stopped (the caller writes home now with home()).
+    bool release(const Project& pj, core::Landing& out) {
+        log_.held = 0;
+        if (!log_.n) return false;
+        log_.posted = (uint8_t)(log_.posted + 1);
+        out = core::Landing{core::LandKind::TempRelease, tempGrid(pj.tempLand), (uint8_t)(pj.tempRelease == TEMP_GLIDE), 0, log_.posted};
+        return true;
+    }
+    // Every logged value home, here and now (stopped, a refused post, a save). The log is spent.
+    void home(Project& pj) {
+        for (int i = 0; i < log_.n; ++i) tempPut(pj, log_.e[i], log_.e[i].home);
+        log_.n = 0;
+        log_.worlds = 0;
+    }
+    // TEMP + PRINT: what TEMP moved stays (design 6: "TEMP + PRINT keeps the tweak only"). False: nothing was moved.
+    bool keep() {
+        if (!log_.n) return false;
+        log_.n = 0;
+        log_.worlds = 0;   // (a shadow already running finishes at its next look: the home copy is dropped, the tweaked one plays on)
+        return true;
+    }
+    // A project loaded over this one: the log names values of the old one. Nothing goes home.
+    void drop() { log_.n = 0; log_.worlds = 0; log_.held = 0; }
+
+   private:
+    bool logged(uint32_t off) const {
+        for (int i = 0; i < log_.n; ++i) if (log_.e[i].off == off) return true;
+        return false;
+    }
+    static uint32_t guardHash(const Project& pj, int gi) {
+        const uint8_t* p = reinterpret_cast<const uint8_t*>(&pj);
+        uint32_t h = 2166136261u;
+        tempRanges(gi, [](size_t, size_t, int, bool) {}, [&](size_t off, size_t len) {
+            for (size_t i = 0; i < len; ++i) h = (h ^ p[off + i]) * 16777619u;
+        });
+        return h;
+    }
+    // A world knob of slot `s` moved: its home copy plays the knobs as they were (the first time), and a slot that hears a lane of `s` is shadowed
+    // with it, so what it hears is the home copy's on the home side (C2 coupling order: only a later slot hears an earlier one).
+    void shadow(const Project& pj, int gi, int s, uint32_t at, int home) {
+        const Ground& g = pj.grounds[gi];
+        auto mark = [&](int slot) {
+            if (log_.worlds >> slot & 1) return false;
+            memcpy(log_.worldHome[slot], g.worlds[slot].knobs, cap::kWorldKnobs);
+            log_.worldHome[slot][cap::kWorldKnobs] = g.worlds[slot].mischief;
+            return true;
+        };
+        mark(s);
+        {   // this turn moved the knob: its home is the value before it (the first time it moves: the caller logs it once)
+            const size_t w = offsetof(Project, grounds) + (size_t)gi * sizeof(Ground) + offsetof(Ground, worlds) + (size_t)s * sizeof(WorldSetup) + offsetof(WorldSetup, knobs);
+            log_.worldHome[s][at - w] = (uint8_t)home;
+        }
+        uint8_t bits = (uint8_t)(1u << s);
+        for (int l = s + 1; l < cap::kWorldSlots; ++l) {
+            const uint8_t li = g.worlds[l].hear;
+            if (li < cap::kLanes && g.lanes[li].source == SRC_WORLD && g.lanes[li].world == s && mark(l)) bits |= (uint8_t)(1u << l);
+        }
+        __atomic_thread_fence(__ATOMIC_SEQ_CST);   // (the home knobs before the bits)
+        log_.worlds = (uint8_t)(log_.worlds | bits);
+    }
+
+    TempLog& log_;
+    uint8_t before_[kTempScopeBytes];
+};
+
+}  // namespace app

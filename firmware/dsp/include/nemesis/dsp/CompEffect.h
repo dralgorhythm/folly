@@ -368,6 +368,14 @@ namespace nemesis::dsp
         void prepare (Real sampleRate, int maxBlockSamples) override;
         void reset() noexcept override;
         void process (float* left, float* right, int numSamples) noexcept override;
+        // FIREFORK B15: the gain computer every `samples` samples (1: every sample, the original). See the .cpp.
+        void setControlStep (int samples) noexcept
+        {
+            controlStep_ = samples < 1 ? 1 : samples;
+            stepPos_ = 0;
+            gainPrimed_ = false;
+            stepBase_[0] = stepBase_[1] = stepBase_[2] = -1.0;
+        }
 
         void setAppliedUnit (std::string_view field, Real value) noexcept override;
         [[nodiscard]] std::optional<Real> appliedUnit (std::string_view field) const noexcept override;
@@ -692,6 +700,13 @@ namespace nemesis::dsp
         // §0.2's detector — ONE, because there is ONE control signal (§0.7). `Level` domain:
         // what it is handed is the linked, sidechain-filtered programme.
         EnvelopeFollower detector_;
+        // FIREFORK B15: the stepped gain computer's state
+        int controlStep_ = 1, stepPos_ = 0;
+        float gainNow_ = 1.0f, gainStep_ = 0.0f;
+        bool gainPrimed_ = false;
+        Real stepBase_[3] = {-1.0, -1.0, -1.0}, stepPow_[3] = {}; // attack, release, history coefficient and its controlStep_-th power
+        Real stepPow (int which, Real coef) noexcept;
+        void processStepped (float* left, float* right, int numSamples, bool sidechain) noexcept;
 
         Real sampleRate_ = 48000.0;
         bool prepared_ = false;

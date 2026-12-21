@@ -4,13 +4,19 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "app/HotSet.h"
+#include "app/Kit.h"
+#include "app/PhraseBank.h"
 #include "app/Model.h"
 #include "app/SampleLib.h"
 #include "app/Params.h"
 #include "app/Services.h"
+#include "app/Toasts.h"
 #include "app/WaveLib.h"
 #include "audio/MemoryPool.h"
 #include "audio/WaveFile.h"
+#include "storage/Npk.h"
+#include "gfx/Backdrop.h"
 
 // The SD card (SDMMC2 + FatFs, both as the stock firmware sets them up): the the project slots in /CATHODE, and the stock card's
 // samples in /Sample/<category>/*.wav. The samples are indexed at boot (name, folder: sorted, so a project's sample numbers stay the
@@ -46,6 +52,8 @@ class Card {
     // read from memory that moves). Returns true if room was made.
     bool evictUnused(app::SampleLib& lib, const app::Project& pj);
     bool canEvict(const app::SampleLib& lib, const app::Project& pj);   // the cache holds something the project no longer uses
+    size_t cacheBytes() const { return cacheFrames_ * sizeof(int16_t); }   // the sample cache's size (SDRAM), and what is filled (C05 #333)
+    size_t cacheUsedBytes() const { return cacheUsed_ * sizeof(int16_t); }
 
     // ---- the memory the samples and the wavetables share
     // Sizes the pool from what SDRAM has left. `arena`: where the wavetable slots go, the top of it, `slots` of them at most. Call once, before anything loads.
@@ -61,6 +69,32 @@ class Card {
     // ---- wavetable banks: /CATHODE/WT/wtNNN.wtp (tools/wt_pyramid writes them)
     int scanWaves();                      // marks app::waveSet().present for the banks the card has; returns how many
     audio::WaveFile& waves();             // the files, for audio::WaveStore (main loop only; it shares the card's one file object)
+    // PRISM's card banks, /CATHODE/PACKS/PRISM/BANKS.NPK, held open in a file object of its own for audio::WaveBanks (main loop only).
+    // nullptr: no card, or no pack on it.
+    storage::NpkSource* openBanks();
+
+    // ---- world backdrops: /CATHODE/BD/bdNNNNN.nbd, NNNNN the world's unit id (core/Id.h; gfx/Backdrop.h has the format, tools/bake_backdrop.py
+    // writes it). At boot, before openPool: the lowest cap::kBackdrops ids are read whole into SDRAM, in ascending order, and stay there; a damaged
+    // file, or one past the shelf, is counted in shelf.skipped. Returns how many are on the shelf. Never during play.
+    int loadBackdrops(gfx::BackdropShelf& shelf);
+    // The start-up picture's scenery, /CATHODE/BD/SPLASH.NBD (gfx/Splash.h; tools/art/splash.py writes it): read whole into SDRAM, kept for good.
+    // false: no card, no file, or a damaged one, and the start-up shows the plain mark.
+    bool loadSplash(gfx::Backdrop& bd);
+
+    // ---- kits: /CATHODE/KITS/*.KIT (app/Kit.h, C07 #335). At start-up, never during play: the first cap::kKitBank files by name are read
+    // into the bank (a project file renamed .KIT reads as a kit too); a damaged one, or one past the bank, is counted in `skipped`. Returns
+    // how many are in the bank. `scratch`: a whole project, which every read goes through.
+    int loadKits(app::KitBank& bank, app::Project& scratch, const app::SampleLib& lib, int* skipped = nullptr);
+    // /CATHODE/KITS/ALTS.TXT: each factory kit's role alternates (app/HotSet.h KitAlts), at start-up. Lines it cannot read are counted in
+    // `skipped`. Returns the rows read (0: no file).
+    int loadKitAlts(app::KitAlts& alts, int* skipped = nullptr);
+
+    // ---- phrases: /PHRASES (F05 #311, design section 15). At start-up, never during play: each .MID file (app/MidiPhrase.h: its first
+    // track with notes, as KIND its folder's name says, roleOfFolder; none: a drum split or a lead) and each .PHR file (a project file: the
+    // phrases it holds, each keeping its id unless the bank has it; the factory's are in /PHRASES/FACTORY), in the folder and one folder
+    // down, sorted by path, into `bank` after what it holds; a .MID's phrases, and a .PHR's whose id is taken, get ids from kCardPhraseId0. Melodic files read as degrees of `key` and `scale` (the project's). A file it cannot read, or one past the bank, is counted in
+    // `skipped`. Returns how many phrases it added. `scratch`: a whole project, which a .PHR file is read through.
+    int loadPhrases(app::PhraseBank& bank, app::Project& scratch, const app::SampleLib& lib, int key, int scale, int* skipped = nullptr);
 
     // ---- the preset library: /CATHODE/PRESETS/*.PRS and INDEX.PIX (app::presetsOpen reads them through this)
     app::PresetStorage& presets();
@@ -80,17 +114,23 @@ class Card {
     // Replace the text of `path` only if that file already exists (an opt-in the user makes on a computer: docs/BOARD_TESTING.md).
     // Main loop only; the first write after boot runs the card check (seconds on a big card).
     bool rewriteIfPresent(const char* path, const char* text, size_t n);
+    bool readIfPresent(const char* path, char* text, size_t cap);   // the file's start, NUL-terminated; false: no such file
+    bool append(const char* path, const char* text, size_t n);       // at the end, made if missing (a board session's results)
     // A one-shot request file (docs/BOARD_TESTING.md): if `path` exists, reads up to cap-1 bytes of it into `text` (zero-terminated), removes it and
     // returns true. Removed so that the request runs once, not at every boot.
     bool takeIfPresent(const char* path, char* text, size_t cap);
-    const char* exportProblem() const;  // why the last of these failed, when it was not the card as a whole
+    app::Toast exportProblem() const;   // why the last of these failed, when it was not the card as a whole (None: unknown)
     int ensureProjectSamples(app::SampleLib& lib, const app::Project& pj);   // what a render needs, loaded without dropping anything: how many could not be
-    bool loadFellBack() const { return fellBack_; }   // the last load's newest save did not hold up, and the one before it was loaded
+    bool loadFellBack() const { return fellBack_; }
+    // Storage timing (board-session builds, DBOY_SEQ_CYCLES; audit fix 4): whole-card checks and WAV reads, in ms (HAL_GetTick)
+    struct IoStats { uint32_t checks = 0, checkMsLast = 0, checkMsMax = 0, wavs = 0, wavFrames = 0, wavMs = 0; };
+    static const IoStats& io();   // the last load's newest save did not hold up, and the one before it was loaded
 
    private:
     void allocate();
     bool writeWav(const char* path, const int16_t* data, uint32_t frames, uint32_t rate);
-    Load readWav(const app::SampleItem& it, int16_t* out, size_t capacity, uint32_t& frames, uint32_t& rate);
+    // `cut`: a sample longer than `capacity` reads its first `capacity` frames (a preview) instead of failing Full
+    Load readWav(const app::SampleItem& it, int16_t* out, size_t capacity, uint32_t& frames, uint32_t& rate, bool cut = false);
     void resetCache(app::SampleLib& lib);
     void finishPresetReplace();
     bool mounted_ = false, readOnly_ = false, checked_ = false;

@@ -5,7 +5,7 @@ Cross-Origin-Embedder-Policy, or the browser refuses to start it. Usage: make_si
 import os, re, sys
 
 folder = sys.argv[1]
-PAGES = ["index", "online", "tutorial", "librarian", "install"]
+PAGES = ["index", "online", "install"]
 HEADERS = "header('Cross-Origin-Opener-Policy: same-origin'); header('Cross-Origin-Embedder-Policy: require-corp');"
 
 def links(text):
@@ -23,7 +23,7 @@ path = os.path.join(folder, "site.js")
 text = open(path, encoding="utf-8").read()
 open(path, "w", encoding="utf-8").write(links(text))
 
-for name in ("app-engine.js", "preset-hear.js"):
+for name in ("app-engine.js",):
     path = os.path.join(folder, name)
     text = open(path, encoding="utf-8").read()
     assert 'new Worker("engine-worker.js"' in text
@@ -33,12 +33,12 @@ with open(os.path.join(folder, "engine-worker.php"), "w", encoding="utf-8") as f
     f.write("<?php " + HEADERS + " header('Content-Type: text/javascript'); readfile(__DIR__ . '/engine-worker.js');\n")
 
 with open(os.path.join(folder, "HOSTING.txt"), "w", encoding="utf-8") as f:
-    f.write("""Nemesis website, PHP version. Upload every file in this folder, keeping the folders as they are.
+    f.write("""Folly website, PHP version. Upload every file in this folder, keeping the folders as they are.
 There is nothing to set up: no database, no settings, and no server program of your own.
 
 The host must run PHP (any version from 5.3) and serve the site over https.
 
-The .php pages send the two headers Online Nemesis, the Tutorial and the preset editor's Hear it button need:
+The .php pages send the two headers Online Folly, the Tutorial and the preset editor's Hear it button need:
     Cross-Origin-Opener-Policy: same-origin
     Cross-Origin-Embedder-Policy: require-corp
 If they say they cannot run on this server, something on the host removed the headers. Ask the host about that.

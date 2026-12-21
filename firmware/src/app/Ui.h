@@ -6,51 +6,67 @@
 #include "app/Binding.h"
 #include "app/Cell.h"
 #include "app/Panel.h"
+#include "app/Temp.h"
 #include "app/UiFrameState.h"
 #include "app/modes/ModeController.h"
+#include "app/roles/ViewSource.h"
 #include "app/modes/BrowseMode.h"
 #include "app/modes/FxMode.h"
 #include "app/modes/MixerMode.h"
 #include "app/modes/PlayMode.h"
+#include "app/modes/HarmonyMode.h"
 #include "app/modes/ProjectMode.h"
 #include "app/modes/RecordMode.h"
 #include "app/modes/SaveMode.h"
-#include "app/modes/SongMode.h"
 #include "app/modes/SoundMode.h"
 #include "app/modes/StepMode.h"
+#include "app/modes/Views.h"
+#include "app/modes/ListenMode.h"
+#include "app/modes/SourceMode.h"
+#include "app/modes/WorldMode.h"
+#include "midi/ControlMap.h"
 
 // The panel's behaviour: modes, the eight knob bindings, the keys, p-locks, undo, toasts. A port of the mockup's S object, bindings(),
 // pressKey(), layerDown()/layerUp() and their helpers; the toasts say the same words. It edits the Project in place and talks to the
 // sequencer through Transport. Main loop only.
 //
-// Ui is the shell: it owns the active mode and the ten mode controllers (modes/), and it IS-A Panel — the boundary each controller is built over
+// Ui is the shell: it owns the active mode and the nine mode controllers (modes/), and it IS-A Panel — the boundary each controller is built over
 // (app/Panel.h). The shared mutable state (cursor, sel, part, page, SHIFT, the lock, the held key), the Project/Transport, the collaborators and the
 // roles all live on the Panel base; Ui adds the mode controllers, the cost ladder and the main-loop bookkeeping, and implements the handful of
 // whole-panel operations a controller asks for (setMode, goBack, loadSlot, ...). The controllers are no longer friends (GitHub issue #33).
 namespace app {
 
-class Ui : public Panel {
+class Ui : public Panel, public ViewSource {
    public:
     Ui(Project& pj, Transport& tp, const SampleLib& lib, Services& sv)
         : Panel(pj, tp, lib, sv),
-          playMode_(*this), songMode_(*this), projectMode_(*this), stepMode_(*this), soundMode_(*this),
-          mixerMode_(*this), browseMode_(*this), saveMode_(*this), fxMode_(*this), recordMode_(*this) { syncLoaded(); }
+          playMode_(*this), projectMode_(*this), stepMode_(*this), soundMode_(*this),
+          mixerMode_(*this, fxMode_), browseMode_(*this), saveMode_(*this), fxMode_(*this), recordMode_(*this), worldMode_(*this), listenMode_(*this), harmonyMode_(*this), sourceMode_(*this), temp_(tp.temp) { syncLoaded(); }
 
     // ---- input (main loop)
     // For the debug hook (board/DebugHook.h): put `part` on screen, find preset `id` in the BROWSE list and load it, as OK does. False if there is
-    // no such synth part or preset.
+    // no such synth part, no lane plays it, or no such preset.
     bool debugLoadPreset(int part, int id);
     // For the debug hook: set a synth part's VOICES directly (the MIXER knob's setting), 1..8.
     void debugSetVoices(int part, int n);
     void keyDown(Key k);
     void keyUp(Key k);
+    bool stepRecording() const { return (recHeld_ || recLatched_) && tp_.playing; }   // the lane keys write steps (L9)
+    bool noteLane() const;    // STEP: the selected lane follows the harmony (KEY or CHORD), so its lane keys are notes (H04c)
+    bool harmonyHeld() const { return infoDown_; }   // INFO held: the lane keys are chords (H04b)
+    bool handHeld() const { return handDown_; }   // HAND held: the lane keys are the hand's cards (design L15)
     void layerDown(int i);
+    void layerDown(int i, uint32_t block, uint16_t frame);   // as stamped in the key interrupt (S07): a lane key that plays plays on that sample
     void layerUp(int i);
     void turn(int encoder, int detents);
+    void midiControl(const midi::Control& c);   // MIDI DIN control (#400, midi/ControlMap.h), from the main loop; the body is app/UiMidi.cpp
     void tick();                         // timers: the long press, transport events from the sequencer
 
     // ---- what the screen and the LEDs read
     void cells(Cell out[8]) const;
+    // What the C4 views copy (app/roles/ViewSource.h)
+    bool worldView(worlds::SlotView& out, int& slot, uint8_t& channel) const override;
+    const WorldSetup& worldSetup(int slot) const override;
     void frame(UiFrameState& f) const;   // the snapshot a frame is drawn from (after settle(); app/UiFrameState.h)
     // Where its value sits between its limits, 0..1, or below 0 if it has none. For a panel whose knobs have stops (the web version). `stop`: how far apart its values are on that
     // travel, 0 when they are too close to matter, so a drag between two values of a short list can go to the nearer one.
@@ -58,17 +74,19 @@ class Ui : public Panel {
     Mode mode() const { return ps.mode; }
     int page() const { return ps.page; }
     int sel() const { return ps.sel; }
-    int part() const { return ps.part; }
+    int part() const { return curSound(); }   // the selected lane's sound
     int stepPage() const { return ps.stepPage; }
     int cursor() const { return ps.cursor; }
     int stepSub() const { return stepMode_.sub(); }
     // ---- the tracker: STEP's third view, the same steps as rows (modes/StepTracker.cpp, docs/TRACKER.md)
     bool tracker() const { return ps.mode == Mode::Step && stepMode_.sub() == 2; }
+    const SourceMode& source() const { return sourceMode_; }   // the SOURCE page's phrase walk (gfx/Screen.cpp)
+    const ListenMode& listen() const { return listenMode_; }   // the LISTEN page's points and source names (gfx/Screen.cpp)
     int trackerRow() const { return stepMode_.row(); }                // the cursor's row. Its step is cursor(): a lane shorter than the row repeats
     bool popover() const { return stepMode_.popover() && tracker(); }
     int trackerStop() const { return stepMode_.stop(); }              // the last move would have left +-24 semitones: +1 above, -1 below, else 0
     int trackerNote() const { return stepMode_.note(); }              // the cursor's note, or the one an empty step would get
-    bool inScale() const { return stepMode_.scale() && pj_.scale > 0 && !isSamplerPart(lane().part); }
+    bool inScale() const { return stepMode_.scale() && pj_.scale > 0 && !isSamplerPart(ps.sel); }
     void trackerSample(Text& name, Text& folder, bool& pending) const { stepMode_.sample(name, folder, pending); }   // a sampler lane's popover: the sample of the cursor's step
     int sliceSel() const { return soundMode_.sliceSel(); }
     bool sliceEdit() const { return soundMode_.editing() && !ps.lockOn; }
@@ -77,7 +95,10 @@ class Ui : public Panel {
     float recLevel() const { return recSess_.level(); }   // the meter, 0..1
     int mixSub() const { return mixerMode_.sub(); }
     void settle() override;   // the UI's state made valid for the model as it is now (also before drawing)
-    int fxView() const { return fxMode_.view(); }     // FX: which of the six views (FxView)
+    int harmonySlot() const { return harmonyMode_.slot(); }   // HARMONY: the progression's slot cursor
+    int fxRow() const { return fxMode_.row(); }       // FX SLOTS: the row on show (FxMode::Row)
+    // THROW (design 12.2, T24): the lanes thrown into send slot `slot`, a bit per lane (held or latched)
+    uint32_t thrown(int slot) const { return slot >= 0 && slot < cap::kSendSlots ? throwHeld_[slot] | throwLatch_[slot] : 0; }
     // SAVE PRESET: the name being typed (20 characters, padded with spaces), the cursor in it, the category, whether it replaces the preset the part
     // was loaded from, and the id a new preset would get (-1: no room or no card)
     const char* saveName() const { return saveMode_.name(); }
@@ -86,16 +107,23 @@ class Ui : public Panel {
     bool saveReplaces() const { return saveMode_.replaces(); }
     int saveSource() const { return saveMode_.source(); }
     int saveTargetId() const { return saveMode_.targetId(); }
-    int projSub() const { return projectMode_.sub(); }   // PROJECT: 0 key, scale and card; 1 the lanes' MIDI
+    int projSub() const { return projectMode_.sub(); }   // 0 MEMORY's slot rows, 2 its EXPORT row; 1 INFO
+    int infoRow() const { return projectMode_.infoRow(); }   // INFO: 0 the project's row, 1..10 the lanes' MIDI
     int midiLane() const { return projectMode_.midiLane(); }
+    Place place() const;   // the panel map's page on screen (Views.h), Place::Count on SAVE
+    int face() const;      // its face, 0..faces()-1
+    int faces() const;
     bool shift() const { return ps.shift; }
     bool fill() const { return tp_.fill != 0; }
+    bool tempHeld() const { return temp_.held(); }
+    Temp& temp() { return temp_; }   // (tests: a world knob has no page yet, so a test moves one through temp().edit as a turn would)
     int lockLane() const { return ps.lockLane; }
     int lockIdx() const { return ps.lockIdx; }
     int slot() const { return slot_; }
     int loadedSlot() const { return loadedSlot_; }
+    int starter() const { return starter_; }   // the Starter MEMORY's NEW row deals next
     bool exporting() const { return exportSess_.running(); }
-    const char* exportNote() const { return exportSess_.note(); }   // how the last one ended, on EXPORT until the next
+    const char* exportNote() const { return exportSess_.noteText(); }   // how the last one ended, on EXPORT until the next
     const char* exportPlace() const { return exportSess_.place(); }
     const ExportStatus& exportStatus() const { return exportSess_.status(); }
     int exportSongIndex() const { return exportSess_.song(); }
@@ -105,7 +133,16 @@ class Ui : public Panel {
     void browseReselect(int id) override { for (int i = 0; i < browseMode_.count(); ++i) if (browseMode_.item(i) == id) browseMode_.setIdx(i); }
     int browseIdx() const { return browseMode_.idx(); }
     int browseLoaded(int part) const { return loaded_[part]; }
-    int songRow() const { return songMode_.row(); }
+    bool browseKits() const { return browseMode_.kits(); }                             // BROWSE lists KITS
+    const char* browseKitName(int row) const { return browseMode_.kitName(row); }
+    bool browseKitOnCard(int row) const { return browseMode_.kitOnCard(row); }
+    int browseKitOn() const { return browseMode_.kitOn(); }                             // the KITS row last swapped in (-1: none)
+    bool browseKitWaiting() const { return browseMode_.kitWaiting(); }                 // ... and it has not landed yet
+    bool browseAlts() const { return browseMode_.alts(); }                             // BROWSE lists the lane's ALTERNATES (role scroll)
+    int browseAltRole() const { return browseMode_.altRole(); }
+    const HotSound* browseAlt(int row) const { return browseMode_.alt(row); }
+    int browseAltOn() const { return browseMode_.altOn(); }                             // the row last put on the lane (-1: none)
+    int songRow() const { return 0; }   // no SONG screen since L11 (the web state still reads it until X07)
     bool autoDegrade() const { return autoDegrade_; }
     const char* toast() const { return toasts_.toast(clock_.nowMs()); }   // null when no toast is showing
     bool laneFlashing(int lane) const { return toasts_.laneFlashing(lane, clock_.nowMs()); }
@@ -114,7 +151,7 @@ class Ui : public Panel {
 
     void refreshLoops();    // the lanes on an AUTO loop have its points (one search a call, when the knobs have stopped)
     void refreshSlices() override;   // the lanes that want slices have them, for the sample as it is; one cut a call
-    bool cutSlices(Lane& l, int smp, bool asked);
+    bool cutSlices(int lane, int smp, bool asked);
     // BROWSE: the list on screen (presets for a synth part, samples for a sampler part)
     int browseCount() const { return browseMode_.count(); }
     int browseItem(int i) const { return browseMode_.item(i); }         // preset or sample index of list row i
@@ -124,6 +161,20 @@ class Ui : public Panel {
     int degradeLevel() const override { return autoDegrade_ ? status_.degradeLevel() : 0; }
 
    private:
+    static constexpr uint8_t kLiveVel = 100, kLiveAccent = 127;   // a lane key played on HOME: one velocity, the accent while FILL is held (L9)
+    uint32_t keyBlock_ = 0;   // the stamp of the lane key being handled (0: play at the next block's start)
+    uint16_t keyFrame_ = 0;
+    void playLane(int i);
+    void writeRecorded();   // the taps REC was on for, as the sequencer placed them (Transport::recorded)
+    void openRecorder();
+    bool recHeld_ = false, recUsed_ = false, recLatched_ = false;   // REC held / something played while held / REC + PLAY latched it
+    int8_t turnEnc_ = -1;   // the knob last turned and when (Ui::frame lights its capsule for kTurnLitMs)
+    uint32_t turnAt_ = 0;
+    // SHIFT held alone for kShiftMapMs draws the panel map (C2, control clarity); a key, knob or lane key while it is held was a SHIFT + gesture: no map
+    uint32_t shiftAt_ = 0;
+    bool shiftUsed_ = false, shiftMapShown_ = false;
+    bool shiftMap() const;
+    void shiftUse() { if (ps.shift && !shiftUsed_) { shiftUsed_ = true; dirty(); } }
     // ---- the binding table: what each knob does in this mode. Every mode has a controller (modes/) that answers for itself; the knobs several modes share
     // (ROOT, FOLDER, LENGTH, HITS) are the one switch left in Ui.cpp; the knobs that only turn a number are rows of a table (app/Binding.h, Bindings.cpp).
     ModeController& controller();
@@ -131,19 +182,21 @@ class Ui : public Panel {
     void finishCell(int i, Cell& c) const;
     void bindings(Bind out[8]) const;
     BindCtx bindCtx(const Bind& b) const;   // what a field binding (Binding.h) reaches
+    mutable StepEx ex_;                     // the cursor step's extras as bindCtx loaded them (apply writes them back)
     void describe(const Bind& b, int i, Cell& c) const;
     float knobBar(const Bind& b);   // the knob's bar 0..1 for knobPlace, without building the whole cell (hit on every web knob-drag). < 0: none
     void apply(const Bind& b, int d);
 
     // ---- actions (the mockup's functions of the same names)
     void pressKey(Key k) override;
+    bool stepFace(int dir);
+    void openPlace(const ViewRow& v);
     void setMode(Mode m, int page = -1) override;
     void goBack() override;
     void selectLane(int i) override;
     void selectPattern(int p) override;
     void pressLayer(int i);
     void fixPage();
-    void fixSongRow();
     void ensurePage() override;
     void openSaveMode() override;
     void start();
@@ -158,6 +211,9 @@ class Ui : public Panel {
     void copyKey();
     void pasteKey();
     void addKey();
+    void muteKey();
+    void postFill(uint8_t hold);   // FillHold
+    void tempUp();
 
     // ---- undo: one level, for the actions that throw work away (SHIFT + CLEAR); the engine is UndoStack, the panel's own state is put straight here
     void undo();
@@ -165,7 +221,21 @@ class Ui : public Panel {
     int loadedSlot_ = kNoSlot;   // below 0: a factory project (F1 is -kFactoryProjects)
 
     bool laneDown_ = false;     // the L key is held: a long hold goes home from wherever the player is
+    // THROW: the FX key held. A tap (nothing thrown while held) opens FX on its release; a lane key while it is held throws the lane into send
+    // slot A (SHIFT: B) until let go; pressed again in the same hold it latches, and a press on a latched lane lets it go.
+    bool fxDown_ = false, fxThrew_ = false;
+    bool handDown_ = false;
+    bool infoDown_ = false, infoUsed_ = false;   // INFO held / a lane key played a chord while held (its release then opens nothing)
+    uint8_t lastChord_ = 0;                      // the last tapped chord's degree: lane key 8 plays it again
+    void handKey(int slot);   // HAND + a lane key: that card lands on the table, or lifts if it is there (design L15: on the bar, SHIFT now)
+    uint32_t throwHeld_[cap::kSendSlots] = {}, throwLatch_[cap::kSendSlots] = {}, throwTapped_[cap::kSendSlots] = {};
+    void throwKey(int lane);
+    void chordKey(int key);   // INFO held + a lane key (H04b)
+    void noteKey(int key);
+    void throwSet(int lane, int slot, bool on);
     uint32_t laneDownAt_ = 0;
+    uint8_t fillHold_ = FH_NONE;   // what the FILL key holds, as posted (app/Energy.h)
+    bool fillRepost_ = false;      // the queue was full: post it again
     bool clearDown_ = false;    // CLEAR on a lane is held, nothing else has been touched: a long hold empties the pattern
     uint32_t clearDownAt_ = 0;
     UndoStack::Entry clearFrom_;           // what the press that started the hold took (kind None: nothing), and on which pattern
@@ -176,11 +246,10 @@ class Ui : public Panel {
     bool deleteUnread_ = false;         // it cannot be read, so it would go for good: that has been said
     uint32_t seenPatChanges_ = 0, seenSongEnds_ = 0;
     int lastShown_ = -1;
-    uint32_t lastLive_ = 0, lastIdle_ = 0, busyUntil_[kParts] = {};
+    uint32_t lastLive_ = 0, lastIdle_ = 0, busyUntil_[kSounds] = {};
     int lastDegrade_ = 0;
 
     PlayMode playMode_;         // the controllers (modes/): each owns its own view-state
-    SongMode songMode_;         //   the selected row
     ProjectMode projectMode_;   //   the view, the MIDI lane
     StepMode stepMode_;         //   the view, and the tracker (its cursor row, popover, IN SCALE)
     SoundMode soundMode_;       //   the slice on show, and whether the slice knobs are on
@@ -189,6 +258,11 @@ class Ui : public Panel {
     SaveMode saveMode_;         //   the name being typed, its cursor and category, the replace
     FxMode fxMode_;             //   the view
     RecordMode recordMode_;     //   (none: the session is the panel's, above)
+    WorldMode worldMode_;       //   the world slot on show
+    ListenMode listenMode_;     //   the selected lane's four listen columns
+    HarmonyMode harmonyMode_;   //   INFO's face, the progression's slot cursor
+    SourceMode sourceMode_;     //   (none: the lane's head is the state)
+    Temp temp_;                 // TEMP's main-loop side (app/Temp.h): its log is the transport's
 
     mutable Ladder ladder_;   // a cache: ladder() rebuilds it when the signature moves
     mutable uint32_t ladderSig_ = 0;

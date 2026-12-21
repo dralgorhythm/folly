@@ -58,7 +58,8 @@ Goal: 5 voices, no audio dropouts, display and controls responsive, with a CPU m
 - `tests/midi/test_midi.cpp` (2,068 checks incl. a 2-million-event two-thread ring test); three planted bugs (running status broken,
   real-time cancelling running status, sustain never releasing) are each caught. Run: `cmake -S tests -B tests/build && ctest`.
 - A demo chord plays for 1.5 s at boot (inside the audio context), then MIDI takes over.
-- Not done: MIDI out, program change, poly pressure, MIDI clock/transport, mapping CCs to patch parameters (needs the knob/UI work).
+- Program change and a fixed CC map (projects, Grounds, the effects' switches, PUNCH, THROW): `midi/ControlMap.h`, players' table in `docs/MIDI.md` (#400).
+- Not done: poly pressure, CC learn (borrow B7), a MORPH CC (borrow B6).
 - Known limitation: `-DDBOY_FLOAT_DSP=OFF` does not link (the engine's `std::atomic<double>` needs 8-byte atomics, which the M7 lacks).
 
 ## Status: fork re-synced to current upstream (origin/main a2a457d85, 2026-10-26)

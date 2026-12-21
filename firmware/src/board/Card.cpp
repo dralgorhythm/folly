@@ -1,5 +1,8 @@
 #include "board/Card.h"
 
+#include "app/FactoryPhrases.h"
+#include "app/MidiPhrase.h"
+
 #include <initializer_list>
 #include <stdlib.h>
 #include <string.h>
@@ -7,6 +10,7 @@
 #include "app/PresetFile.h"
 #include "app/ProjectFile.h"
 #include "fatfs.h"
+#include "gfx/Canvas.h"
 #include "main.h"
 #include "memory/SdramHeap.h"
 #include "sdmmc.h"
@@ -26,13 +30,16 @@ Card card;
 using namespace app;
 
 constexpr size_t kReserveBytes = 1536u * 1024u;    // SDRAM left for the engines' lazy blocks (a Plaits slot is ~27 KB) and the rest
-constexpr size_t kAuditionFrames = 512u * 1024u;   // each of the two audition buffers: ~11 s at 48 kHz
+// each of the two audition buffers: 3 s at 48 kHz. A longer sample previews its first 3 s (perf audit W15: 2 x 512k frames held 2 MB of SDRAM
+// the cache could not use; at 3 s the cache gains ~1.5 MB). Loading it for keeps reads the whole file again.
+constexpr size_t kAuditionFrames = 3u * 48000u;
 constexpr size_t kPathPool = 160u * 1024u;
 constexpr size_t kSectorBytes = 512;
 constexpr size_t kClusterMapBytes = 256u * 1024u;  // the card check's map of the clusters: 2 M of them, 64 GB at the 32 KB a computer formats that size with
 
 static FIL gFile;                         // one, static, in AXI RAM (the SD DMA reaches it)
 static FIL gExport;                       // an export stays open while the main loop goes on, and the card's other work with it
+static FIL gPack;                         // PRISM's card banks (BANKS.NPK): open from boot, read a bank at a time
 alignas(32) static uint8_t gBuf[4096];    // read buffer for sample conversion
 
 static bool cardPresent() { return !(SDMMC2_DETECT_GPIO_Port->IDR & SDMMC2_DETECT_Pin); }   // the detect line is low with a card in
@@ -97,7 +104,32 @@ bool Card::mounted() {
 }
 
 namespace {
+#if defined(DBOY_SEQ_CYCLES) && DBOY_SEQ_CYCLES
+constexpr bool kIoTiming = true;   // board sessions only: the host tests' SD model counts HAL_GetTick calls
+#else
+constexpr bool kIoTiming = false;
+#endif
+Card::IoStats gIo;
+uint32_t ioNow() { return kIoTiming ? HAL_GetTick() : 0; }
+void ioWav(uint32_t t0, uint32_t frames) {
+    if (!kIoTiming) return;
+    ++gIo.wavs;
+    gIo.wavFrames += frames;
+    gIo.wavMs += HAL_GetTick() - t0;
+}
+storage::CardFault readWholeCardTimed(storage::CardReport& report);
 storage::CardFault readWholeCard(storage::CardReport& report) {
+    const uint32_t t0 = ioNow();
+    const storage::CardFault f = readWholeCardTimed(report);
+    if (kIoTiming) {
+        const uint32_t ms = HAL_GetTick() - t0;
+        ++gIo.checks;
+        gIo.checkMsLast = ms;
+        if (ms > gIo.checkMsMax) gIo.checkMsMax = ms;
+    }
+    return f;
+}
+storage::CardFault readWholeCardTimed(storage::CardReport& report) {
     static uint8_t* map = nullptr;
     static uint32_t* folders = nullptr;
     if (!map) {
@@ -110,6 +142,8 @@ storage::CardFault readWholeCard(storage::CardReport& report) {
     return storage::checkCard(disk, sectors, (uint32_t)SDFatFS.volbase, gBuf, map, kClusterMapBytes, folders, report);
 }
 }  // namespace
+
+const Card::IoStats& Card::io() { return gIo; }
 
 const char* Card::checkAgain() {
     storage::CardReport report;
@@ -174,6 +208,33 @@ static int byPath(const void* a, const void* b) {
     return strcmp(static_cast<const SampleItem*>(a)->path, static_cast<const SampleItem*>(b)->path);   // folder, then name
 }
 
+// A folder's TAGS.TXT (SampleLib::applyTags), read a piece at a time: a card's folder of a few hundred files has a few kilobytes of it.
+static void readTags(SampleLib& lib, int first, const char* dirPath) {
+    if (first >= lib.count) return;
+    char path[96];
+    strncpy(path, dirPath, sizeof(path) - 1);
+    path[sizeof(path) - 1] = 0;
+    strncat(path, "/TAGS.TXT", sizeof(path) - strlen(path) - 1);
+    if (f_open(&gFile, path, FA_READ) != FR_OK) return;   // (nothing else is open while the card is indexed)
+    constexpr size_t kBuf = 1024;
+    char* buf = new char[kBuf];   // for the read only: no lasting RAM
+    size_t have = 0;
+    while (buf) {
+        UINT got = 0;
+        if (f_read(&gFile, buf + have, (UINT)(kBuf - have), &got) != FR_OK) break;
+        have += got;
+        const bool last = got == 0 || have < kBuf;
+        size_t used = 0;
+        lib.applyTags(first, lib.count, buf, have, last ? nullptr : &used);
+        if (last) break;
+        if (used == 0) used = have;   // a line longer than the buffer: passed over
+        memmove(buf, buf + used, have - used);
+        have -= used;
+    }
+    delete[] buf;
+    f_close(&gFile);
+}
+
 int Card::indexSamples(SampleLib& lib) {
     if (!mounted()) return 0;
     if (!paths_) { paths_ = new char[kPathPool]; pathsCap_ = kPathPool; }
@@ -195,6 +256,7 @@ int Card::indexSamples(SampleLib& lib) {
         char dirPath[80] = "Sample/";
         strncat(dirPath, folder, sizeof(dirPath) - strlen(dirPath) - 1);
         if (f_opendir(&sub, dirPath) != FR_OK) continue;
+        const int first = lib.count;
         while (f_readdir(&sub, &fi) == FR_OK && fi.fname[0]) {
             if (!isWav(fi) || lib.count >= kMaxSamples) continue;
             const size_t need = strlen(folder) + 1 + strlen(fi.fname) + 1;
@@ -214,6 +276,9 @@ int Card::indexSamples(SampleLib& lib) {
             it.path = path;
         }
         f_closedir(&sub);
+        const uint8_t role = SampleLib::roleOfFolder(folder);   // (a folder's TAGS.TXT says better, file by file)
+        for (int i = first; i < lib.count; ++i) lib.items[i].role = role;
+        readTags(lib, first, dirPath);
     }
     f_closedir(&top);
     // sorted by folder and name, so the numbers a project stores mean the same samples while the card is the same
@@ -387,7 +452,7 @@ bool readWavHeader(FIL& f, WavFormat& w) {
 }
 }  // namespace
 
-Card::Load Card::readWav(const SampleItem& it, int16_t* out, size_t capacity, uint32_t& frames, uint32_t& rate) {
+Card::Load Card::readWav(const SampleItem& it, int16_t* out, size_t capacity, uint32_t& frames, uint32_t& rate, bool cut) {
     if (!mounted()) return Load::NoCard;
     char path[300] = "Sample/";
     strncat(path, it.path, sizeof(path) - strlen(path) - 1);
@@ -398,7 +463,7 @@ Card::Load Card::readWav(const SampleItem& it, int16_t* out, size_t capacity, ui
     frames = result == Load::Ok ? w.dataBytes / frameBytes : 0;
     if (frames > 120u * w.rate) frames = 120u * w.rate;   // at most 120 s of a sample: a long take fits, and more than the pool is no use
     if (result == Load::Ok && frames < 2) result = Load::Bad;
-    if (result == Load::Ok && frames > capacity) result = Load::Full;
+    if (result == Load::Ok && frames > capacity) { if (cut) frames = (uint32_t)capacity; else result = Load::Full; }
     const uint32_t perRead = (uint32_t)(sizeof(gBuf) / frameBytes);
     uint32_t done = 0;
     while (result == Load::Ok && done < frames) {
@@ -427,9 +492,10 @@ Card::Load Card::readWav(const SampleItem& it, int16_t* out, size_t capacity, ui
 }
 
 // the item's audio, published for the audio interrupt: the length and rate first, the pointer last
-static void publish(SampleItem& it, const int16_t* data, uint32_t frames, uint32_t rate) {
+static void publish(SampleItem& it, const int16_t* data, uint32_t frames, uint32_t rate, bool partial = false) {
     it.data = nullptr;
     __atomic_signal_fence(__ATOMIC_SEQ_CST);
+    it.partial = partial;
     it.length = frames;
     it.rate = rate;
     __atomic_signal_fence(__ATOMIC_SEQ_CST);
@@ -445,7 +511,7 @@ Card::Load Card::ensureLoaded(SampleLib& lib, int i) {
     if (it.bad) return Load::Bad;
     allocate();
     if (lent_) return Load::Full;   // (a recording is in the free memory)
-    if (inAudition) {   // auditioned before: copy it into the cache, the audition buffer is not for keeps
+    if (inAudition && !it.partial) {   // auditioned before: copy it into the cache, the audition buffer is not for keeps
         if (!pool_.fitsSample(it.length)) return Load::Full;
         int16_t* out = cache_ + cacheUsed_;
         memcpy(out, it.data, it.length * sizeof(int16_t));
@@ -456,7 +522,9 @@ Card::Load Card::ensureLoaded(SampleLib& lib, int i) {
         return Load::Ok;
     }
     uint32_t frames = 0, rate = 0;
+    const uint32_t t0 = ioNow();
     const Load r = readWav(it, cache_ + cacheUsed_, pool_.room(), frames, rate);
+    if (r == Load::Ok) ioWav(t0, frames);
     if (r == Load::Bad) it.bad = 1;
     if (r != Load::Ok) return r;
     publish(it, cache_ + cacheUsed_, frames, rate);
@@ -479,10 +547,12 @@ Card::Load Card::loadForAudition(SampleLib& lib, int i) {
     for (int k = firstCardSample_; k < lib.count; ++k)   // whatever lived in this half is gone now
         if (lib.items[k].data >= buf && lib.items[k].data < buf + auditionFrames_) { lib.items[k].data = nullptr; __atomic_signal_fence(__ATOMIC_SEQ_CST); }
     uint32_t frames = 0, rate = 0;
-    const Load r = readWav(it, buf, auditionFrames_, frames, rate);
+    const uint32_t t0 = ioNow();
+    const Load r = readWav(it, buf, auditionFrames_, frames, rate, true);
+    if (r == Load::Ok) ioWav(t0, frames);
     if (r == Load::Bad) it.bad = 1;
     if (r != Load::Ok) return r;
-    publish(it, buf, frames, rate);
+    publish(it, buf, frames, rate, frames == auditionFrames_);   // (a sample exactly 3 s long counts as cut: it is read again, harmlessly)
     auditionItem_ = i;
     return Load::Ok;
 }
@@ -603,6 +673,34 @@ bool fileIs(const char* path, uint32_t size, uint32_t crc) {
 
 audio::WaveFile& Card::waves() { return gWaves; }
 
+namespace {
+// The bank pack, read by offset through the bounce buffer (the SD DMA does not reach SDRAM, where the banks go).
+struct CardPack : storage::NpkSource {
+    bool open = false;
+    uint32_t size() override { return open ? (uint32_t)f_size(&gPack) : 0u; }
+    bool readAt(uint32_t at, void* dst, uint32_t n) override {
+        if (!open || f_lseek(&gPack, at) != FR_OK) return false;
+        uint8_t* d = static_cast<uint8_t*>(dst);
+        while (n) {
+            const UINT want = (UINT)(n > sizeof(gBuf) ? sizeof(gBuf) : n);
+            UINT got;
+            if (f_read(&gPack, gBuf, want, &got) != FR_OK || got != want) return false;
+            memcpy(d, gBuf, got);
+            d += got;
+            n -= got;
+        }
+        return true;
+    }
+} gPackSource;
+}  // namespace
+
+storage::NpkSource* Card::openBanks() {
+    if (gPackSource.open) { f_close(&gPack); gPackSource.open = false; }
+    if (!mounted()) return nullptr;
+    gPackSource.open = f_open(&gPack, "CATHODE/PACKS/PRISM/BANKS.NPK", FA_READ) == FR_OK;
+    return gPackSource.open ? &gPackSource : nullptr;
+}
+
 // ---- exports: Export/<project>/...
 namespace {
 constexpr uint32_t kWavHeader = 44;
@@ -641,11 +739,11 @@ bool Card::exportOpen(const char* folder, const char* name) {
     return false;
 }
 
-const char* Card::exportProblem() const {
-    if (saveError_ == 100 || saveError_ == FR_DENIED) return "THE CARD IS FULL";   // (a new folder on a full card is refused with DENIED)
-    if (saveError_ == 102) return "TOO MANY FILES OF THAT NAME";
-    if (saveError_ == FR_NO_PATH || saveError_ == FR_EXIST) return "A FILE ON THE CARD HAS THE FOLDER'S NAME";
-    return nullptr;
+app::Toast Card::exportProblem() const {
+    if (saveError_ == 100 || saveError_ == FR_DENIED) return app::Toast::CardFull;   // (a new folder on a full card is refused with DENIED)
+    if (saveError_ == 102) return app::Toast::TooManyFiles;                           // (of that name)
+    if (saveError_ == FR_NO_PATH || saveError_ == FR_EXIST) return app::Toast::FolderNameTaken;   // (a file on the card has the folder's name)
+    return app::Toast::None;
 }
 
 int Card::ensureProjectSamples(SampleLib& lib, const Project& pj) {
@@ -723,8 +821,8 @@ const char kIndexPath[] = "CATHODE/PRESETS/INDEX.PIX";
 const char kJournalPath[] = "CATHODE/PRESET.JNL";
 struct PresetJournal {
     char name[kPresetFileMax + 1];
-    uint32_t size;
-    uint8_t body[kPresetBodySize];
+    uint32_t size;                    // the old file's: either version's (a version 1 preset replaced is written as version 2)
+    uint8_t body[kPresetMaxBytes];
     uint32_t crc;      // of everything before it
 };
 struct CardPresets : PresetStorage {
@@ -800,14 +898,14 @@ struct CardPresets : PresetStorage {
             if (!ok) f_unlink(path);
             return ok;
         }
-        if (n != (size_t)kPresetBodySize || fi.fsize != n) return false;
+        if (n > (size_t)kPresetMaxBytes || fi.fsize > (FSIZE_t)kPresetMaxBytes) return false;
         static PresetJournal j;
         memset(&j, 0, sizeof(j));
         strncpy(j.name, name, kPresetFileMax);
-        j.size = (uint32_t)n;
+        j.size = (uint32_t)fi.fsize;
         UINT got = 0;
         if (f_open(&gFile, path, FA_READ) != FR_OK) return false;
-        const bool have = f_read(&gFile, j.body, (UINT)n, &got) == FR_OK && got == n;
+        const bool have = f_read(&gFile, j.body, (UINT)j.size, &got) == FR_OK && got == j.size;
         f_close(&gFile);
         if (!have) return false;
         j.crc = crc32(&j, offsetof(PresetJournal, crc));
@@ -819,7 +917,7 @@ struct CardPresets : PresetStorage {
             return false;
         }
         if (f_open(&gFile, path, FA_OPEN_EXISTING | FA_WRITE) != FR_OK) return false;
-        ok = f_write(&gFile, buf, (UINT)n, &put) == FR_OK && put == n;
+        ok = f_write(&gFile, buf, (UINT)n, &put) == FR_OK && put == n && f_truncate(&gFile) == FR_OK;   // (a shorter file than the old one ends here)
         ok = (f_close(&gFile) == FR_OK) && ok && fileIs(path, (uint32_t)n, crc);
         if (ok) return f_unlink(kJournalPath) == FR_OK;
         return false;   // the journal stays: the next start puts the old preset back
@@ -856,7 +954,8 @@ void Card::finishPresetReplace() {
     UINT got = 0;
     bool whole = fi.fsize == sizeof(j) && f_open(&gFile, kJournalPath, FA_READ) == FR_OK;
     if (whole) {
-        whole = f_read(&gFile, &j, sizeof(j), &got) == FR_OK && got == sizeof(j) && j.crc == crc32(&j, offsetof(PresetJournal, crc)) && j.size == kPresetBodySize;
+        whole = f_read(&gFile, &j, sizeof(j), &got) == FR_OK && got == sizeof(j) && j.crc == crc32(&j, offsetof(PresetJournal, crc)) &&
+                (j.size == (uint32_t)kPresetV1Size || j.size == (uint32_t)kPresetSize);
         f_close(&gFile);
     }
     if (!beginWrite()) return;
@@ -864,18 +963,18 @@ void Card::finishPresetReplace() {
         j.name[kPresetFileMax] = 0;
         char path[64];
         CardPresets::pathOf(path, j.name);
-        static uint8_t now[kPresetBodySize];
+        static uint8_t now[kPresetMaxBytes + 1];
         static PresetRecord r;
         bool newOk = f_open(&gFile, path, FA_READ) == FR_OK;
         if (newOk) {
-            newOk = f_read(&gFile, now, sizeof(now), &got) == FR_OK && got == sizeof(now);
+            newOk = f_read(&gFile, now, sizeof(now), &got) == FR_OK && got <= (UINT)kPresetMaxBytes;
             f_close(&gFile);
         }
-        if (!newOk || parsePresetFile(now, sizeof(now), r) != PresetParse::Ok) {
+        if (!newOk || parsePresetFile(now, got, r) != PresetParse::Ok) {
             UINT put = 0;
             if (f_open(&gFile, path, FA_OPEN_ALWAYS | FA_WRITE) != FR_OK) return;
-            const bool wrote = f_write(&gFile, j.body, sizeof(j.body), &put) == FR_OK && put == sizeof(j.body);
-            if (f_close(&gFile) != FR_OK || !wrote || !fileIs(path, sizeof(j.body), crc32(j.body, sizeof(j.body)))) return;
+            const bool wrote = f_write(&gFile, j.body, (UINT)j.size, &put) == FR_OK && put == j.size && f_truncate(&gFile) == FR_OK;
+            if (f_close(&gFile) != FR_OK || !wrote || !fileIs(path, j.size, crc32(j.body, j.size))) return;
         }
     }
     f_unlink(kJournalPath);
@@ -897,6 +996,258 @@ int Card::scanWaves() {
     }
     f_closedir(&dir);
     return n;
+}
+
+// A backdrop's file name: bdNNNNN.nbd, NNNNN its world's unit id. 0 if the name is not one.
+constexpr int kIdDigits = 5;   // a 16-bit unit id, in decimal
+static core::UnitId backdropId(const char* f) {
+    if (strlen(f) != 11 || (f[0] | 32) != 'b' || (f[1] | 32) != 'd' || f[7] != '.' || (f[8] | 32) != 'n' || (f[9] | 32) != 'b' || (f[10] | 32) != 'd') return core::kNoUnit;
+    uint32_t id = 0;
+    for (int i = 2; i < 2 + kIdDigits; ++i) {
+        if (f[i] < '0' || f[i] > '9') return core::kNoUnit;
+        id = id * 10 + (uint32_t)(f[i] - '0');
+    }
+    return id > 0xFFFF ? core::kNoUnit : (core::UnitId)id;
+}
+
+namespace {
+constexpr int kKitNameMax = 40;   // longest file name a kit may have (FAT's are longer; such a file is skipped)
+bool kitFile(const FILINFO& fi) {
+    const size_t n = strlen(fi.fname);
+    if ((fi.fattrib & AM_DIR) || n < 5 || n >= (size_t)kKitNameMax) return false;
+    const char* e = fi.fname + n - 4;
+    return e[0] == '.' && (e[1] | 0x20) == 'k' && (e[2] | 0x20) == 'i' && (e[3] | 0x20) == 't';
+}
+}  // namespace
+
+int Card::loadKits(app::KitBank& bank, app::Project& scratch, const app::SampleLib& lib, int* skipped) {
+    bank.clear();
+    int skip = 0;
+    if (skipped) *skipped = 0;
+    if (!mounted()) return 0;
+    // the names first, sorted, keeping the first cap::kKitBank: which ones load never depends on the directory's order
+    static DIR dir;
+    if (f_opendir(&dir, "CATHODE/KITS") != FR_OK) return 0;
+    static char names[cap::kKitBank][kKitNameMax];
+    int n = 0;
+    FILINFO fi;
+    while (f_readdir(&dir, &fi) == FR_OK && fi.fname[0]) {
+        if (!kitFile(fi)) continue;
+        int at = 0;
+        while (at < n && strcmp(names[at], fi.fname) < 0) ++at;
+        if (at == cap::kKitBank) { ++skip; continue; }
+        if (n == cap::kKitBank) { --n; ++skip; }
+        memmove(names[at + 1], names[at], (size_t)(n - at) * sizeof names[0]);
+        strcpy(names[at], fi.fname);
+        ++n;
+    }
+    f_closedir(&dir);
+    for (int k = 0; k < n; ++k) {
+        char path[sizeof("CATHODE/KITS/") + kKitNameMax];
+        strcpy(path, "CATHODE/KITS/");
+        strcat(path, names[k]);
+        app::Kit* kit = bank.next();
+        bool ok = kit && f_open(&gFile, path, FA_READ) == FR_OK;
+        if (ok) {
+            FileSource src(gFile);
+            ok = app::readKit(src, scratch, *kit, &lib);
+            f_close(&gFile);
+        }
+        if (ok) bank.add();
+        else ++skip;
+    }
+    if (skipped) *skipped = skip;
+    return bank.count();
+}
+
+int Card::loadKitAlts(app::KitAlts& alts, int* skipped) {
+    if (skipped) *skipped = 0;
+    alts.parse("", 0);
+    if (!mounted() || f_open(&gFile, "CATHODE/KITS/ALTS.TXT", FA_READ) != FR_OK) return 0;
+    constexpr UINT kMax = 8192;   // (the factory's is about 2 KB)
+    const UINT size = f_size(&gFile) < kMax ? (UINT)f_size(&gFile) : kMax;
+    char* text = new char[size + 1];   // for the read only: no lasting RAM
+    UINT got = 0;
+    const bool ok = f_read(&gFile, text, size, &got) == FR_OK;
+    f_close(&gFile);
+    const int n = ok ? alts.parse(text, got, skipped) : 0;
+    delete[] text;
+    return n;
+}
+
+namespace {
+constexpr int kPhrasePathMax = 96;   // "PHRASES/<folder>/<file>": a longer path is skipped
+enum PhraseFileKind { PF_NONE, PF_MIDI, PF_NATIVE };
+PhraseFileKind phraseFile(const char* name) {
+    const char* dot = strrchr(name, '.');
+    if (!dot) return PF_NONE;
+    char e[6] = {};
+    for (int i = 0; i < 5 && dot[1 + i]; ++i) e[i] = (char)(dot[1 + i] & ~0x20);   // count-ok: an extension's few letters
+    return !strcmp(e, "MID") || !strcmp(e, "MIDI") ? PF_MIDI : !strcmp(e, "PHR") ? PF_NATIVE : PF_NONE;
+}
+int byText(const void* a, const void* b) { return strcmp(static_cast<const char*>(a), static_cast<const char*>(b)); }
+}  // namespace
+
+int Card::loadPhrases(app::PhraseBank& bank, app::Project& scratch, const app::SampleLib& lib, int key, int scale, int* skipped) {
+    int skip = 0, added = 0;
+    if (skipped) *skipped = 0;
+    if (!mounted()) return 0;
+    // the paths first, sorted: a card's phrases get the same ids at every start
+    constexpr int kMaxFiles = cap::kPhraseBank;
+    char (*paths)[kPhrasePathMax] = new char[kMaxFiles][kPhrasePathMax];   // for the read only: no lasting RAM
+    int n = 0;
+    static DIR dir, sub;
+    FILINFO fi;
+    if (paths && f_opendir(&dir, "PHRASES") == FR_OK) {
+        while (f_readdir(&dir, &fi) == FR_OK && fi.fname[0]) {
+            char at[kPhrasePathMax];
+            if (strlen(fi.fname) + sizeof("PHRASES/") >= sizeof at) { ++skip; continue; }
+            strcpy(at, "PHRASES/");
+            strcat(at, fi.fname);
+            if (!(fi.fattrib & AM_DIR)) {
+                if (!phraseFile(fi.fname)) continue;
+                if (n < kMaxFiles) strcpy(paths[n++], at); else ++skip;
+                continue;
+            }
+            if (f_opendir(&sub, at) != FR_OK) continue;
+            FILINFO fj;
+            while (f_readdir(&sub, &fj) == FR_OK && fj.fname[0]) {
+                if ((fj.fattrib & AM_DIR) || !phraseFile(fj.fname)) continue;
+                if (n == kMaxFiles || strlen(at) + 1 + strlen(fj.fname) >= (size_t)kPhrasePathMax) { ++skip; continue; }
+                strcpy(paths[n], at);
+                strcat(paths[n], "/");
+                strcat(paths[n++], fj.fname);
+            }
+            f_closedir(&sub);
+        }
+        f_closedir(&dir);
+    }
+    qsort(paths, (size_t)n, sizeof paths[0], byText);
+    uint8_t* buf = n ? new uint8_t[cap::kPhraseFileBytes] : nullptr;
+    app::Phrase* got = n ? new app::Phrase[app::kMidiPhrasesMax] : nullptr;
+    uint16_t id = app::kCardPhraseId0;
+    for (int i = 0; i < n && buf && got; ++i) {
+        const char* path = paths[i];
+        const char* name = strrchr(path, '/') + 1;
+        char folder[kPhrasePathMax] = {};
+        const char* slash = strchr(path + sizeof("PHRASES/") - 1, '/');
+        if (slash) memcpy(folder, path + sizeof("PHRASES/") - 1, (size_t)(slash - path) - (sizeof("PHRASES/") - 1));
+        int made = 0;
+        if (f_open(&gFile, path, FA_READ) != FR_OK) { ++skip; continue; }
+        if (phraseFile(name) == PF_MIDI) {
+            UINT len = 0;
+            const bool whole = f_size(&gFile) <= (FSIZE_t)cap::kPhraseFileBytes && f_read(&gFile, buf, cap::kPhraseFileBytes, &len) == FR_OK;
+            f_close(&gFile);
+            char stem[app::kPhraseName] = {};
+            for (int c = 0; c < app::kPhraseName - 1 && name[c] && name[c] != '.'; ++c) stem[c] = name[c];
+            app::MidiPhraseOpts o;
+            o.kind = (app::Role)SampleLib::roleOfFolder(folder);
+            o.key = key;
+            o.scale = scale;
+            o.id = id;
+            o.name = stem;
+            made = whole ? app::midiPhrases(buf, len, o, got) : 0;
+            if (!made) { ++skip; continue; }
+            for (int k = 0; k < made; ++k) added += bank.add(got[k]) ? 1 : (++skip, 0);
+        } else {
+            FileSource src(gFile);
+            const bool ok = app::readProject(src, scratch, scratch, &lib);
+            f_close(&gFile);
+            if (!ok) { ++skip; continue; }
+            for (app::Phrase& ph : scratch.phrases) {   // each keeps its id (the factory's card files) unless the bank holds it
+                if (!ph.id) continue;
+                if (bank.find(ph.id) >= 0) ph.id = (uint16_t)(id + made++);
+                added += bank.add(ph) ? 1 : (++skip, 0);
+            }
+        }
+        id = (uint16_t)(id + made);
+    }
+    delete[] got;
+    delete[] buf;
+    delete[] paths;
+    if (skipped) *skipped = skip;
+    return added;
+}
+
+namespace {
+// One NBD1 file read whole into SDRAM and parsed into `bd`. SDRAM is a bump heap (nothing is given back), so memory is taken only for a file whose
+// first chunk says a backdrop of exactly its size, and the block of one that still fails is kept in `spare` for the next: at most one block a
+// size is ever lost
+bool readNbd(const char* path, gfx::Backdrop& bd, uint8_t*& spare, size_t& spareBytes) {
+    const bool opened = f_open(&gFile, path, FA_READ) == FR_OK;
+    bool ok = opened;
+    const size_t bytes = ok ? (size_t)f_size(&gFile) : 0;
+    UINT first = (UINT)(bytes > sizeof(gBuf) ? sizeof(gBuf) : bytes), got = 0;
+    ok = ok && bytes >= gfx::kBackdropHeader && bytes <= gfx::kBackdropFileMax && f_read(&gFile, gBuf, first, &got) == FR_OK && got == first;
+    if (ok) {
+        const int art = gBuf[4], w = gBuf[8] | gBuf[9] << 8, h = gBuf[10] | gBuf[11] << 8;
+        ok = memcmp(gBuf, "NBD1", 4) == 0 && art && w * art == gfx::kWidth && h * art == gfx::kHeight && bytes == gfx::kBackdropHeader + (size_t)w * h / 2;
+    }
+    uint8_t* block = nullptr;
+    if (ok) {
+        if (spare && spareBytes >= bytes) { block = spare; spare = nullptr; }
+        else block = new uint8_t[bytes];   // kept until the board restarts
+        memcpy(block, gBuf, first);
+    }
+    for (size_t at = first; ok && at < bytes;) {   // through the internal buffer (the SD DMA and the D-cache)
+        const UINT want = (UINT)(bytes - at > sizeof(gBuf) ? sizeof(gBuf) : bytes - at);
+        ok = f_read(&gFile, gBuf, want, &got) == FR_OK && got == want;
+        if (ok) memcpy(block + at, gBuf, got);
+        at += want;
+    }
+    if (opened) f_close(&gFile);
+    if (ok && gfx::Backdrop::parse(block, bytes, bd)) return true;
+    if (block && (!spare || bytes > spareBytes)) {   // the larger block is the one worth keeping
+        delete[] spare;   // (a no-op on the board's SDRAM)
+        spare = block;
+        spareBytes = bytes;
+    } else {
+        delete[] block;
+    }
+    return false;
+}
+}  // namespace
+
+int Card::loadBackdrops(gfx::BackdropShelf& shelf) {
+    shelf = gfx::BackdropShelf{};
+    if (!mounted()) return 0;
+    // the ids first, then the files in ascending id order: which ones load never depends on the directory's order
+    static DIR dir;
+    if (f_opendir(&dir, "CATHODE/BD") != FR_OK) return 0;
+    core::UnitId ids[cap::kBackdrops];
+    int n = 0;
+    FILINFO fi;
+    while (f_readdir(&dir, &fi) == FR_OK && fi.fname[0]) {
+        const core::UnitId id = (fi.fattrib & AM_DIR) ? core::kNoUnit : backdropId(fi.fname);
+        if (id == core::kNoUnit) continue;
+        int at = 0;   // keep the lowest kBackdrops ids, sorted; the rest are counted as skipped
+        while (at < n && ids[at] < id) ++at;
+        if (at < n && ids[at] == id) continue;   // (one name, twice: cannot happen on FAT)
+        if (at == cap::kBackdrops) { ++shelf.skipped; continue; }
+        if (n == cap::kBackdrops) { --n; ++shelf.skipped; }
+        memmove(ids + at + 1, ids + at, (size_t)(n - at) * sizeof ids[0]);
+        ids[at] = id;
+        ++n;
+    }
+    f_closedir(&dir);
+    uint8_t* spare = nullptr;
+    size_t spareBytes = 0;
+    for (int k = 0; k < n; ++k) {
+        char path[24] = "CATHODE/BD/bd00000.nbd";
+        for (int i = 0, v = ids[k]; i < kIdDigits; ++i, v /= 10) path[12 + kIdDigits - i] = (char)('0' + v % 10);
+        if (readNbd(path, shelf.bd[shelf.count], spare, spareBytes)) shelf.world[shelf.count++] = ids[k];
+        else ++shelf.skipped;
+    }
+    delete[] spare;
+    return shelf.count;
+}
+
+bool Card::loadSplash(gfx::Backdrop& bd) {
+    uint8_t* spare = nullptr;
+    size_t spareBytes = 0;
+    const bool ok = mounted() && readNbd("CATHODE/BD/SPLASH.NBD", bd, spare, spareBytes);
+    delete[] spare;
+    return ok;
 }
 
 // ---- project slots: two files taken in turn, /CATHODE/PROJn.DBP and PROJn.BAK. A save writes over the older one, reads it back, and only then counts: the
@@ -1075,6 +1426,26 @@ bool Card::rewriteIfPresent(const char* path, const char* text, size_t n) {
     if (!mounted() || f_stat(path, &fi) != FR_OK) return false;
     if (!beginWrite()) return false;
     if (f_open(&gFile, path, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return false;
+    UINT put = 0;
+    bool ok = f_write(&gFile, text, (UINT)n, &put) == FR_OK && put == n;
+    ok = f_close(&gFile) == FR_OK && ok;
+    return ok;
+}
+
+bool Card::readIfPresent(const char* path, char* text, size_t cap) {
+    FILINFO fi;
+    if (cap == 0 || !mounted() || f_stat(path, &fi) != FR_OK) return false;
+    UINT got = 0;
+    if (f_open(&gFile, path, FA_READ) != FR_OK) return false;
+    if (f_read(&gFile, text, (UINT)(cap - 1), &got) != FR_OK) got = 0;
+    f_close(&gFile);
+    text[got] = 0;
+    return true;
+}
+
+bool Card::append(const char* path, const char* text, size_t n) {
+    if (!mounted() || !beginWrite()) return false;
+    if (f_open(&gFile, path, FA_OPEN_APPEND | FA_WRITE) != FR_OK) return false;
     UINT put = 0;
     bool ok = f_write(&gFile, text, (UINT)n, &put) == FR_OK && put == n;
     ok = f_close(&gFile) == FR_OK && ok;

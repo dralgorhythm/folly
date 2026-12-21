@@ -1,15 +1,21 @@
 #include "board/DebugHook.h"
 
+#include <string.h>
+
 #include "board/CardSoak.h"
 
 #include "midi/MidiIn.h"
 
 #if DBOY_DEBUG_HOOK
 
+#include "main.h"   // RCC (SRAM1/2 clocks)
+
 namespace board {
 
-// ~20 KB: it lives in DTCM (the same section as the LCD's strip buffer), which has room; AXI RAM does not.
-__attribute__((section(".dtcm_bss"))) alignas(8) DebugMailbox debugMail;
+// ~20 KB: it lives in SRAM1/2 (RAM_D2), which nothing else uses, so DTCM keeps its room for the audio's hot state. The MPU makes that RAM
+// non-cacheable (memory/Mpu.cpp region 6), so the probe's reads and writes see what the CPU sees; the ISR's ~26 stores a block cost under
+// 100 cycles. The section is NOLOAD and not zeroed at reset, and a soft reset keeps SRAM: debugHookEarly() clocks and clears it first.
+__attribute__((section(".RAM_D2"))) alignas(8) DebugMailbox debugMail;
 
 static_assert(offsetof(DebugMailbox, ev) == 4 * 4, "tools/board_script.py reads the mailbox by word index");
 static_assert(offsetof(DebugMailbox, loops) == 4 * 36, "tools/board_script.py reads the mailbox by word index");
@@ -27,6 +33,13 @@ static_assert(offsetof(DebugMailbox, optsr2) == 4 * 148, "tools/board_script.py 
 static_assert(offsetof(DebugMailbox, cap) == 4 * 152, "tools/board_script.py reads the mailbox by word index");
 static_assert(sizeof(DebugMailbox::soak) == sizeof(SoakStatus), "the mailbox holds the soak status");
 
+void debugHookEarly() {
+    // SRAM1/2's clocks are off after reset (RM0468 RCC_AHB2ENR); a stale mailbox from the last run (magic set) must not look ready
+    RCC->AHB2ENR |= RCC_AHB2ENR_D2SRAM1EN | RCC_AHB2ENR_D2SRAM2EN;
+    (void)RCC->AHB2ENR;   // (read back: the clock is on before the first access)
+    memset(&debugMail, 0, sizeof(debugMail));
+}
+
 void debugHookInit() {
     DebugMailbox& m = debugMail;
     m.head = m.tail = 0;
@@ -35,7 +48,7 @@ void debugHookInit() {
     m.magic = kDebugMagic;   // last: the script waits for it
 }
 
-static void apply(app::Ui& ui, DebugGovernorFn setGovernor, DebugLeanFn setLean, uint32_t w) {
+static void apply(app::Ui& ui, app::Project& pj, DebugGovernorFn setGovernor, DebugLeanFn setLean, uint32_t w) {
     const uint8_t type = (uint8_t)(w & 0xFF), a = (uint8_t)((w >> 8) & 0xFF);
     const int b = (int16_t)(w >> 16);
     switch (type) {
@@ -44,9 +57,9 @@ static void apply(app::Ui& ui, DebugGovernorFn setGovernor, DebugLeanFn setLean,
         case DbgLayerDown: if (a < 10) ui.layerDown(a); break;
         case DbgLayerUp: if (a < 10) ui.layerUp(a); break;
         case DbgTurn: if (a < 8 && b != 0) ui.turn(a, b); break;
-        case DbgMuteLane: if (a < app::kLanes) ui.pattern().lanes[a].mute = b != 0; break;
+        case DbgMuteLane: if (a < app::kLanes) pj.sounds[a].mute = b != 0; break;
         case DbgSoloPart:
-            for (int l = 0; l < app::kLanes; ++l) ui.pattern().lanes[l].mute = a != 255 && ui.pattern().lanes[l].part != a;
+            for (int l = 0; l < app::kLanes; ++l) pj.sounds[l].mute = a != 255 && l != a;   // lane = sound since v10
             break;
         case DbgLoadPreset: ui.debugLoadPreset(a, b); break;
         case DbgMidiNote: {
@@ -62,18 +75,18 @@ static void apply(app::Ui& ui, DebugGovernorFn setGovernor, DebugLeanFn setLean,
         case DbgGovernor: if (setGovernor) setGovernor(b != 0); break;
         case DbgSoak: soakStart((uint32_t)b); break;
         case DbgLean: if (setLean) setLean(b != 0); break;
-        case DbgLanePart: if (a < app::kLanes && b >= 0 && b < app::kParts) ui.pattern().lanes[a].part = (uint8_t)b; break;
+        case DbgLanePart: break;   // retired in v10 (a lane owns its sound); the id stays so old scripts don't misparse
         default: break;
     }
 }
 
-void debugHookService(app::Ui& ui, DebugGovernorFn setGovernor, DebugLeanFn setLean, const gfx::Canvas& canvas) {
+void debugHookService(app::Ui& ui, app::Project& pj, DebugGovernorFn setGovernor, DebugLeanFn setLean, const gfx::Canvas& canvas) {
     DebugMailbox& m = debugMail;
     if (m.head - m.tail > (uint32_t)kDebugEvents) m.tail = m.head - kDebugEvents;   // the script overran the ring: drop the oldest
     while (m.tail != m.head) {
         const uint32_t w = m.ev[m.tail % kDebugEvents];
         m.tail = m.tail + 1;
-        apply(ui, setGovernor, setLean, w);
+        apply(ui, pj, setGovernor, setLean, w);
     }
     const uint32_t req = m.capRequest;
     if (req) {

@@ -1,0 +1,130 @@
+// The twelve Starters (C03 #164): each deals onto a new project and plays. The table is tools/starters.py's (content/deck/cards.json); this
+// holds what the data alone cannot: a dealt project is a valid one (sanitize leaves it byte for byte), every lane the Starter fills sounds within
+// eight bars and the empty ones stay silent, the Ground runs at the Starter's tempo, and the kit fits the voice budget (design 16 E7: every
+// factory kit playing its Starter stays under the board line).
+//   ctest --test-dir tests/build -R starters
+#include <stdio.h>
+#include <string.h>
+
+#include <vector>
+
+#include "app/Cards.h"
+#include "app/CostBridge.h"
+#include "app/Sequencer.h"
+#include "app/Starters.h"
+#include "app/Transport.h"
+#include "engines/Registry.h"
+
+namespace {
+
+int fails = 0;
+#define CHECK(c, ...) do { if (!(c)) { ++fails; printf("FAIL %s:%d: %s: ", __FILE__, __LINE__, #c); printf(__VA_ARGS__); printf("\n"); } } while (0)
+
+constexpr uint32_t kRate = 44100;
+constexpr int kBars = 8;
+
+struct Sink : app::NoteSink {
+    int hits[app::kLanes] = {};
+    std::vector<int> pitches;   // every hit's lane * 128 + pitch, in order
+    int32_t n = 0;
+    int32_t noteOn(const app::NoteStart& s, int) override { ++hits[s.lane]; pitches.push_back(s.lane * 128 + s.pitch); return n++; }
+    void noteOff(int, int32_t, int) override {}
+};
+
+// Eight bars of `pj` from PLAY.
+Sink play(app::Project& pj, int bpm) {
+    app::Transport tp;
+    Sink sink;
+    app::Sequencer seq(pj, tp, sink);
+    seq.setSampleRate(kRate);
+    tp.playing = 1;
+    tp.playGen = 1;
+    const uint64_t frames = (uint64_t)kBars * 16 * kRate * 60 / bpm / 4;
+    for (uint64_t f = 0; f < frames; f += 32) seq.process(32, (uint32_t)(f * 1000 / kRate));
+    return sink;
+}
+
+}  // namespace
+
+int main() {
+    using namespace app;
+    // The table and the deck agree: one Starter per Starter card, in deck order
+    int cards = 0;
+    for (int i = 0; i < kDeckCards; ++i) cards += kDeck[i].suit == CardSuit::Starter;
+    CHECK(kStarterCount == cards && kStarterCount == 12, "%d Starters for %d Starter cards", kStarterCount, cards);
+    for (const StarterDef& s : kStarters) {
+        const CardDef* c = cardById(s.card);
+        CHECK(c && c->suit == CardSuit::Starter, "Starter row %d is a Starter card", s.card);
+    }
+
+    static Project pj, before;
+    makeNewProject(pj);
+    before = pj;
+    CHECK(!dealStarter(pj, cardId("D01"), 0, true) && memcmp(&pj, &before, sizeof pj) == 0, "a Dare is not a Starter: nothing changes");
+    CHECK(!dealStarter(pj, kStarters[0].card, cap::kGrounds, true) && memcmp(&pj, &before, sizeof pj) == 0, "no such Ground: nothing changes");
+
+    float worst = 0;
+    for (const StarterDef& s : kStarters) {
+        const char* name = cardById(s.card)->name;
+        makeNewProject(pj);
+        CHECK(dealStarter(pj, s.card, 0, true), "%s deals", name);
+        before = pj;
+        sanitize(pj, engines::paramsOf);
+        CHECK(memcmp(&pj, &before, sizeof pj) == 0, "%s: a dealt project is valid (sanitize changes nothing)", name);
+        const Ground& g = pj.grounds[0];
+        CHECK(g.bpm == s.bpm && g.swing == s.swing && g.bars == s.bars && g.rest == s.rest, "%s: the Ground carries its tempo, swing, length, rest", name);
+        CHECK(pj.key == s.key && pj.scale == s.scale, "%s: a song started from it is in its key and scale (H06)", name);
+        CHECK(g.prog.length == s.nChords && g.prog.rate == s.rate && memcmp(g.prog.slots, s.prog, sizeof(ChordSlot) * s.nChords) == 0,
+              "%s: the Ground carries its progression", name);
+        const FactoryKitDef* kit = factoryKit(s.kit);
+        CHECK(kit && s.nLanes <= kit->nSounds, "%s: its kit %d exists and has a sound for every lane it plays", name, s.kit);
+        if (!kit) continue;
+        static Kit k;
+        CHECK(factoryKitInto(s.kit, k) && !strcmp(k.name, kit->name), "%s: its kit builds whole", name);
+        for (int l = 0; l < cap::kLanes; ++l) {
+            CHECK((pj.sounds[l].engine != core::kNoUnit) == (l < kit->nSounds), "%s: lane %d has a sound only if the kit fills it", name, l + 1);
+            CHECK(!memcmp(pj.sounds[l].params, k.sounds[l].params, sizeof k.sounds[l].params) &&
+                      !memcmp(pj.sounds[l].colour, k.sounds[l].colour, sizeof k.sounds[l].colour) && pj.sounds[l].voices == k.sounds[l].voices,
+                  "%s: lane %d plays its kit's sound", name, l + 1);
+            CHECK(pj.sounds[l].role == (l < kit->nSounds ? (uint8_t)kKitSounds[kit->sound0 + l].role : 0), "%s: lane %d carries its kit sound's role", name, l + 1);
+        }
+        CHECK(pj.kit == s.kit && k.kit == s.kit, "%s: the project and the kit know the kit's id (%d)", name, pj.kit);
+        CHECK(!memcmp(&pj.fx, &k.fx, sizeof k.fx), "%s: the effects are the kit's", name);
+
+        // dealt into Ground 3 of a project that has its own kit: only that Ground changes
+        static Project other;
+        makeNewProject(other);
+        before = other;
+        dealStarter(other, s.card, 3, false);
+        CHECK(memcmp(other.sounds, before.sounds, sizeof other.sounds) == 0 && memcmp(&other.grounds[0], &before.grounds[0], sizeof(Ground)) == 0 &&
+              other.key == before.key && other.scale == before.scale, "%s without its kit touches no sound, no other Ground, not the key", name);
+        CHECK(memcmp(&other.grounds[3], &pj.grounds[0], sizeof(Ground)) == 0, "%s makes the same Ground wherever it is dealt", name);
+
+        // it plays: every lane it fills sounds within eight bars, the rest stay silent
+        const Sink sink = play(pj, s.bpm);
+        for (int l = 0; l < cap::kLanes; ++l) {
+            if (l < s.nLanes) CHECK(sink.hits[l] > 0, "%s: lane %d (%s) sounds within %d bars", name, l + 1, kKitSounds[factoryKit(s.kit)->sound0 + l].preset, kBars);
+            else CHECK(sink.hits[l] == 0, "%s: empty lane %d is silent", name, l + 1);
+        }
+
+        // the progression reaches the notes: the same eight bars over a drone on I play other pitches
+        if (s.nChords > 1) {
+            before = pj;
+            pj.grounds[0].prog.length = 1;
+            pj.grounds[0].prog.slots[0] = ChordSlot{0, 0};
+            const Sink drone = play(pj, s.bpm);
+            CHECK(drone.pitches != sink.pitches, "%s: its chords move the pitched lanes", name);
+            pj = before;
+        }
+
+        // design 16 E7: the kit playing its Starter fits the voice budget
+        const float cost = voiceTotal(pj);
+        worst = cost > worst ? cost : worst;
+        CHECK(cost <= kVoiceBudget, "%s: %.2f voice units, the budget is %d", name, cost, kVoiceBudget);
+        printf("%-16s %3d BPM, %d lanes, %5.2f of %d voice units\n", name, s.bpm, s.nLanes, cost, kVoiceBudget);
+    }
+    printf("starters: worst kit %.2f of %d voice units\n", worst, kVoiceBudget);
+    if (fails) printf("%d failure(s)\n", fails);
+    else printf("starters: all pass\n");
+    return fails ? 1 : 0;
+}

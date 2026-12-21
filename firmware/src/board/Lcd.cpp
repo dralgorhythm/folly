@@ -2,18 +2,28 @@
 
 #include <string.h>
 
+
+#ifndef DBOY_LCD_FAKE_BUS
 #include "main.h"
 #include "board/Nt35510Init.h"
-#include "gfx/BootImage.h"
 #include "perf/CycleCounter.h"
-
+#define LCD_DTCM __attribute__((section(".dtcm_bss")))
 extern uint32_t SystemCoreClock;
+#else
+#define LCD_DTCM
+#endif
 
 namespace board {
 
-// the strip being rasterised: 38 KB in DTCM (single-cycle, and the CPU is the only one touching it)
-alignas(8) __attribute__((section(".dtcm_bss"))) static uint16_t gStrip[gfx::kWidth * 20];
+// the strip being rasterised: 38 KB in DTCM (single-cycle, and the CPU is the only one touching it). start() also uses it, before the first
+// strip, to take the frame's tile signatures.
+alignas(8) LCD_DTCM static uint16_t gStrip[gfx::kWidth * 20];
+// each tile's signature, as last sent (3.2 KB, beside the strip)
+LCD_DTCM static uint32_t gSig[Lcd::kStrips * Lcd::kTilesX];
+static_assert(sizeof(gStrip) >= sizeof(gSig), "start() takes the new signatures in the strip");
 
+#ifndef DBOY_LCD_FAKE_BUS
+// ---- the bus (the host's is tests/board/FakeLcdBus.cpp)
 #define LCD_DATA_PORT GPIOB
 static inline void csLow() { LCD_CS_GPIO_Port->BSRR = (uint32_t)LCD_CS_Pin << 16U; }
 static inline void csHigh() { LCD_CS_GPIO_Port->BSRR = LCD_CS_Pin; }
@@ -24,27 +34,15 @@ static inline void strobe() {
     LCD_WR_GPIO_Port->BSRR = LCD_WR_Pin;                    // high: the panel latches
 }
 
+uint32_t Lcd::ticks() { return perf::cycles(); }
+uint32_t Lcd::ticksToUs(uint32_t t) { return (uint32_t)((uint64_t)t * 1000000u / SystemCoreClock); }
+
 void Lcd::command(uint16_t c) { rsCmd(); LCD_DATA_PORT->ODR = c; strobe(); }
 void Lcd::data(uint16_t d) { rsData(); LCD_DATA_PORT->ODR = d; strobe(); }
 
 void Lcd::backlight(bool on) {
     if (on) LCD_BL_GPIO_Port->BSRR = LCD_BL_Pin;
     else LCD_BL_GPIO_Port->BSRR = (uint32_t)LCD_BL_Pin << 16U;
-}
-
-void Lcd::sleep(bool off) {
-    if (off) {
-        backlight(false);
-        csLow();
-        command(0x2800);   // display off: a self-lit panel stops emitting, a backlit one stays black
-        csHigh();
-    } else {
-        csLow();
-        command(0x2900);   // display on
-        csHigh();
-        first_ = true;     // the panel kept its memory, but every tile is sent again so nothing stale can show
-        backlight(true);
-    }
 }
 
 void Lcd::init() {
@@ -79,21 +77,6 @@ void Lcd::init() {
     first_ = true;
 }
 
-void Lcd::window(int x0, int y0, int x1, int y1) {
-    csLow();
-    command(0x2A00); data((uint16_t)(x0 >> 8));
-    command(0x2A01); data((uint16_t)(x0 & 0xFF));
-    command(0x2A02); data((uint16_t)(x1 >> 8));
-    command(0x2A03); data((uint16_t)(x1 & 0xFF));
-    command(0x2B00); data((uint16_t)(y0 >> 8));
-    command(0x2B01); data((uint16_t)(y0 & 0xFF));
-    command(0x2B02); data((uint16_t)(y1 >> 8));
-    command(0x2B03); data((uint16_t)(y1 & 0xFF));
-    command(0x2C00);   // memory write
-    rsData();
-    csHigh();
-}
-
 void Lcd::sendTile(const uint16_t* strip, int tx, int rows) {
     csLow();
     rsData();
@@ -116,27 +99,85 @@ void Lcd::sendTile(const uint16_t* strip, int tx, int rows) {
     csHigh();
 }
 
-void Lcd::showBootImage() {
-    const uint32_t t0 = perf::cycles();
-    gfx::BootImage img;
-    for (int s = 0; s < kStrips; ++s) {
-        img.rows(gStrip, kStripRows);
-        for (int tx = 0; tx < kTilesX; ++tx) {
-            window(tx * kTileW, s * kStripRows, tx * kTileW + kTileW - 1, s * kStripRows + kStripRows - 1);
-            sendTile(gStrip, tx, kStripRows);
-        }
+// the display on or off (the screen saver): DISPON 0x2900 / DISPOFF 0x2800, and the backlight
+void Lcd::power(bool on) {
+    if (!on) {
+        backlight(false);
+        csLow();
+        command(0x2800);   // display off: a self-lit panel stops emitting, a backlit one stays black
+        csHigh();
+    } else {
+        csLow();
+        command(0x2900);   // display on
+        csHigh();
+        backlight(true);
     }
-    first_ = true;   // the tile hashes do not know this picture: the next present() sends every tile
-    lastPresentUs = (uint32_t)((uint64_t)(perf::cycles() - t0) * 1000000u / SystemCoreClock);
 }
 
-void Lcd::present(const gfx::Canvas& frame) {
-    const uint32_t t0 = perf::cycles();
-    tilesSent = 0;
+void Lcd::window(int x0, int y0, int x1, int y1) {
+    csLow();
+    command(0x2A00); data((uint16_t)(x0 >> 8));
+    command(0x2A01); data((uint16_t)(x0 & 0xFF));
+    command(0x2A02); data((uint16_t)(x1 >> 8));
+    command(0x2A03); data((uint16_t)(x1 & 0xFF));
+    command(0x2B00); data((uint16_t)(y0 >> 8));
+    command(0x2B01); data((uint16_t)(y0 & 0xFF));
+    command(0x2B02); data((uint16_t)(y1 >> 8));
+    command(0x2B03); data((uint16_t)(y1 & 0xFF));
+    command(0x2C00);   // memory write
+    rsData();
+    csHigh();
+}
+
+#endif  // DBOY_LCD_FAKE_BUS
+
+// ---- the presenter (the host builds this part too)
+
+void Lcd::sleep(bool off) {
+    power(!off);
+    if (off) return;
+    frame_ = nullptr;   // a frame in progress is given up: the next start() sends all of its successor
+    first_ = true;   // the panel kept its memory, but every tile is sent again so nothing stale can show
+}
+
+void Lcd::start(const gfx::Canvas& frame) {
+    const uint32_t t0 = ticks();
+    if (frame_) first_ = true;   // the last frame is not all out: what the panel shows is a mix, so all of this one goes
+    frame_ = &frame;
+    strip_ = 0;
+    sent_ = rastered_ = 0;
+    rasterT_ = sendT_ = 0;
+    // the new signatures in the strip (free until the first strip), against the last ones: the tiles to look at
+    uint32_t* sig = reinterpret_cast<uint32_t*>(gStrip);
+    frame.signatures(sig, kTileW, kStripRows, kTilesX, kStrips);
     for (int s = 0; s < kStrips; ++s) {
-        const int y0 = s * kStripRows;
-        frame.raster(gStrip, y0, kStripRows);
+        uint32_t bits = 0;
         for (int tx = 0; tx < kTilesX; ++tx) {
+            const int i = s * kTilesX + tx;
+            if (first_ || sig[i] != gSig[i]) bits |= 1u << tx;
+            gSig[i] = sig[i];
+        }
+        dirty_[s] = bits;
+    }
+    spent_ = ticks() - t0;
+}
+
+bool Lcd::resume(uint32_t budgetUs) {
+    if (!frame_) return true;
+    const uint32_t t0 = ticks();
+    do {
+        const int s = strip_++;
+        const uint32_t bits = dirty_[s];
+        if (!bits) continue;
+        // the columns from the first tile to look at to the last
+        const int txa = __builtin_ctz(bits), txb = 31 - __builtin_clz(bits);
+        const int y0 = s * kStripRows;
+        const uint32_t r0 = ticks();
+        frame_->raster(gStrip, y0, kStripRows, txa * kTileW, (txb + 1) * kTileW);
+        rasterT_ += ticks() - r0;
+        for (int tx = txa; tx <= txb; ++tx) {
+            if (!(bits >> tx & 1)) continue;
+            ++rastered_;
             // FNV-1a over the tile, a word (two pixels) at a time
             uint32_t h = 2166136261u;
             for (int r = 0; r < kStripRows; ++r) {
@@ -147,15 +188,31 @@ void Lcd::present(const gfx::Canvas& frame) {
                     h = (h ^ w) * 16777619u;
                 }
             }
-            if (!first_ && h == hash_[s][tx]) continue;
+            if (!first_ && h == hash_[s][tx]) continue;   // the commands moved, the pixels did not
             hash_[s][tx] = h;
+            const uint32_t w0 = ticks();
             window(tx * kTileW, y0, tx * kTileW + kTileW - 1, y0 + kStripRows - 1);
             sendTile(gStrip, tx, kStripRows);
-            ++tilesSent;
+            sendT_ += ticks() - w0;
+            ++sent_;
         }
-    }
+    } while (strip_ < kStrips && (budgetUs == 0 || ticksToUs(ticks() - t0) < budgetUs));
+    const uint32_t pass = ticks() - t0;
+    spent_ += pass;
+    if (pass > split.maxPass) split.maxPass = pass;
+    if (strip_ < kStrips) return false;
+    frame_ = nullptr;
     first_ = false;
-    lastPresentUs = (uint32_t)((uint64_t)(perf::cycles() - t0) * 1000000u / SystemCoreClock);
+    tilesSent = sent_;
+    tilesRastered = rastered_;
+    lastPresentUs = ticksToUs(spent_);
+    split.raster += rasterT_;
+    split.send += sendT_;
+    split.hash += spent_ - rasterT_ - sendT_;   // the rest: the signatures, hashing and comparing the tiles
+    split.tiles += sent_;
+    ++split.frames;
+    if (spent_ > split.maxFrame) split.maxFrame = spent_;
+    return true;
 }
 
 }  // namespace board

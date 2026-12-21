@@ -2,14 +2,17 @@
 #define __FX_SECTION_H
 
 #include "app/FxParams.h"
+#include "core/Capacity.h"
 #include "fx/FxAmp.h"
 #include "fx/FxChorus.h"
 #include "fx/FxComp.h"
+#include "fx/Duck.h"
 #include "fx/FxDelay.h"
+#include "fx/FxPunch.h"
 #include "fx/FxReverb.h"
 
 // The effects section (docs/FX_ANALYSIS.md section 5). The parts' signals come in on one buffer pair each:
-//   part -> [AMP insert, if on] -> dry bus
+//   part -> [AMP insert, if on and it holds an amp slot] -> dry bus
 //   part -> x send -> DELAY, REVERB, CHORUS (100% wet) -> x return -> bus
 //   bus -> [COMP] -> out
 // A part's send is smoothed, so a knob or a p-lock never clicks. An effect with nothing coming in and nothing left in its tail goes to sleep
@@ -19,7 +22,7 @@ namespace fx {
 
 class FxSection {
    public:
-    static constexpr int kParts = app::kFxParts;
+    static constexpr int kSounds = app::kFxParts;
     static constexpr int kChunk = 64;
     enum Eff { DELAY, REVERB, CHORUS, EFFECTS };
 
@@ -27,19 +30,67 @@ class FxSection {
     void apply(const app::FxSettings& fx, int bpm);   // control rate: only what changed is pushed on
     // What the CPU governor has taken from the effects (bit n = cost::Action n; cost/Degrade.h): the shared ones in `fxMask`, each part's amp in
     // `ampMask[p]`. The settings stay as they are; the effect is bypassed (faded out and not run) until the ladder gives it back.
-    void setDegrade(uint16_t fxMask, const uint16_t ampMask[kParts]);
+    void setDegrade(uint16_t fxMask, const uint16_t ampMask[kSounds]);
     bool active() const;
     // `out` is added to (it holds nothing of the parts yet)
     // `gain` is each part's level fader: applied AFTER the amp (the fader must not change how hard the amp is driven) and before the sends
     // `sounding`: a bit per part whose buffers hold anything (the others are all zeros and cost nothing here)
-    void process(float* const partL[kParts], float* const partR[kParts], const float gain[kParts], uint32_t sounding, float* outL, float* outR, int n);
+    void process(float* const partL[kSounds], float* const partR[kSounds], const float gain[kSounds], uint32_t sounding, float* outL, float* outR, int n);
+    void setReverbProbe(int probe) { reverb_.setProbe(probe); }   // board K2 only: FxReverb::setProbe
+    // DUCK (fx/Duck.h): a start of the source lane `offset` samples into the coming process(); each part's amount (its COLOUR DUCK, 0..1);
+    // RELEASE and master DEPTH (control rate)
+    void duckHit(int offset) { duck_.hit(offset); }
+    void setDuckAmount(int part, float a01) { duckAmt_[part] = a01; }
+    void setDuck(float releaseMs, float depth01) { duck_.set(releaseMs, depth01); }
+    float duckLevel() const { return duck_.level(); }
+    // PUNCH on the whole mix, after the returns and before COMP (fx/FxPunch.h): amount -1000..1000, 0 off; reso 0..1000
+    // (the project's PUNCH arrives through apply(): these are the direct hooks for tests and the browser, overwritten by the next apply)
+    void setPunch(int amount, int reso) { punch_.set(amount, reso); }
+    void setPunchModel(int model) { punch_.setModel(model); }   // FxPunch::Model (setup)
+    bool punchRunning() const { return punch_.running(); }
+    // The slots' models (fx/FxModels.h) and CHARACTER, control rate, straight to the engines: the browser's A/B, the debug hook and tests. The
+    // project's own MODEL and CHARACTER (FxSettings values 8 and 9, X10) arrive through apply(), which sets them only when they move.
+    void setDelayModel(int model) { delay_.setModel(model); }
+    void setDelayCharacter(float c01) { delay_.setCharacter(c01); }
+    int delayModel() const { return delay_.model(); }
+    void setReverbModel(int model) { reverb_.setModel(model); }   // fx/FxReverb.h kReverbModels, the same way
+    void setReverbCharacter(float c01) { reverb_.setCharacter(c01); }
+    int reverbModel() const { return reverb_.model(); }
+    FxReverb& reverb() { return reverb_; }   // tests (fx_switch's clear probe)
+    // The send slots (X10b, design 12.1): A and B each hold one shared effect, DELAY, REVERB or CHORUS (one instance each, so the two never
+    // hold the same: asking a slot for the other's effect swaps them). A part's send column s feeds the effect in slot s; an effect taken out
+    // of its slot hears nothing more and its tail rings out. Control rate. The project's own slots (FxSettings::slots, X10b) arrive through
+    // apply() whenever they move; this is the direct hook (tests, the browser). Defaults A = DELAY, B = REVERB.
+    void setSlot(int slot, int eff);
+    int slotEffect(int slot) const { return slotEff_[slot]; }
+    // THROW (design 12.2, T24): while held, part `part`'s send on slot `slot` is full whatever its knob says; let go, the send glides back to
+    // the knob and the echoes ring out. It plays no hit and never clears a line. Control rate; any number of parts and both slots at once.
+    void setThrow(int part, int slot, bool on);
+    bool thrown(int part, int slot) const { return (throw_[slot] >> part) & 1u; }
+    // MIDI DIN control (#400, midi/ControlMap.h): a send slot switched off hears nothing (a throw neither) and its tail rings out; a part's
+    // insert switched off fades its amp out as the ladder's AmpOff does (it keeps its amp slot). The device's switches, not the project's:
+    // control rate, both on at boot.
+    void setSlotOn(int slot, bool on);
+    void setInsertOn(int part, bool on);
+    bool slotOn(int slot) const { return !((slotOff_ >> slot) & 1u); }
+    bool insertOn(int part) const { return !((insertOff_ >> part) & 1u); }
     void clear();                  // empties every line and tail: the audio must not run (the instrument holds it)
 
     float tailPeak(int e) const { return peak_[e]; }
     bool asleep(int e) const { return sleeping_[e]; }
-    bool ampResting(int part) const { return amp_[part].resting(); }
+    bool ampResting(int part) const { return slotOf_[part] < 0 || amp_[slotOf_[part]].resting(); }
     float sendLevel(int part, int e) const { return send_[part][e].tgt; }
-    bool ampRunning(int p) const { return amp_[p].running(); }
+    bool ampRunning(int p) const { return slotOf_[p] >= 0 && amp_[slotOf_[p]].running(); }
+    // The amps are cap::kAmpSlots inserts, not one per part: a part whose amp is on takes a free slot (the lowest parts first) and keeps it
+    // until its amp is off and has faded out. A part with its amp on and no slot free plays dry until one frees. -1: no slot.
+    int ampSlot(int part) const { return slotOf_[part]; }
+    uint8_t ampHeld() const;   // a bit per part holding a slot (its amp sounding or fading): the one home of the binding, which the cost reads
+    // Where the section's cycles go (the board hands in the cycle counter; the host leaves it null and every number stays 0). Running sums
+    // written by the audio interrupt: mix = the faders and the dry sum, amp = the parts' amps, eff = each shared effect with its send bus.
+    struct Cycles { uint64_t mix = 0, amp = 0, eff[EFFECTS] = {}, comp = 0, punch = 0; };
+    // The sums live on the heap (SDRAM on the board), allocated with the counter: a build that never sets one spends no internal RAM.
+    void setCycleCounter(uint32_t (*fn)()) { if (fn && !cycles_) cycles_ = new Cycles; cyc_ = fn; }
+    const Cycles& cycles() const { static const Cycles kNone; return cycles_ ? *cycles_ : kNone; }
     // A non-finite or runaway sample was seen in a return: the effects hold garbage that only clear() removes (main loop).
     bool fault() const { return fault_; }
 
@@ -48,14 +99,25 @@ class FxSection {
     static constexpr float kReverbTrim = 1.4f;
 
    private:
-    void block(float* const partL[kParts], float* const partR[kParts], const float gain[kParts], uint32_t sounding, float* outL, float* outR, int n);
+    void block(float* const partL[kSounds], float* const partR[kSounds], const float gain[kSounds], uint32_t sounding, float* outL, float* outR, int n, int base);
     float sr_ = 44100.0f;
     FxDelay delay_;
     FxReverb reverb_;
     FxChorus chorus_;
     FxComp comp_;
-    FxAmp amp_[kParts];
-    Smooth send_[kParts][EFFECTS];
+    void bindAmps();   // frees the slots whose amp is off and faded, gives free slots to the parts that want one, pushes the settings
+    AmpSettings ampSet_[kSounds];   // each part's amp as the settings and the ladder ask for it
+    bool wantsAmp_[kSounds] = {};   // the project turns the part's amp on (whatever the ladder has bypassed)
+    FxAmp amp_[cap::kAmpSlots];
+    int8_t slotOf_[kSounds] = {};   // set to -1 (no slot) by init()
+    int8_t partOf_[cap::kAmpSlots] = {};
+    int8_t lastOf_[cap::kAmpSlots] = {};   // the part that last played through the slot: a slot that changes hands starts clean
+    bool ampWaiting_ = false;              // a part wants an amp and has no slot: a freed slot makes apply() bind again
+    void pushSends(const app::FxSettings& fx);   // each effect's send target from the column of the slot that holds it
+    int8_t slotEff_[cap::kSendSlots] = {DELAY, REVERB};
+    uint32_t throw_[cap::kSendSlots] = {};       // a bit per part
+    uint32_t slotOff_ = 0, insertOff_ = 0;       // MIDI's switches: a bit per send slot, a bit per part
+    Smooth send_[kSounds][EFFECTS];
     bool sleeping_[EFFECTS] = {true, true, true};
     int quiet_[EFFECTS] = {};
     volatile bool fault_ = false;
@@ -64,11 +126,17 @@ class FxSection {
     app::FxSettings applied_;
     int bpm_ = 0;
     bool haveApplied_ = false;
-    uint16_t degFx_ = 0, degAmp_[kParts] = {};
+    uint16_t degFx_ = 0, degAmp_[kSounds] = {};
     bool degDirty_ = false;
-    Smooth byp_[EFFECTS];       // 1: in use, 0: bypassed by the degrade ladder
+    Smooth byp_[EFFECTS];
+    Smooth width_;              // the master WIDTH's side gain (app::mixWidth): 1 is no stage at all       // 1: in use, 0: bypassed by the degrade ladder
     bool wasByp_[EFFECTS] = {};
     float busL_[kChunk], busR_[kChunk], retL_[kChunk], retR_[kChunk];
+    Duck duck_;
+    FxPunch punch_;
+    float duckAmt_[kSounds] = {};
+    uint32_t (*cyc_)() = nullptr;
+    Cycles* cycles_ = nullptr;
 };
 
 }  // namespace fx

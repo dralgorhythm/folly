@@ -5,7 +5,7 @@
 #include <string.h>
 
 // The glyphs the screen text uses, as UTF-8 bytes. They are macros, not constants, so that they join adjacent string literals at
-// compile time ("SAVED" GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES"): many messages must be static strings (Cell::disabledMsg, say()).
+// compile time ("LOADING" GLYPH_ELLIPSIS): the toast table (app/Toasts.h) is static strings.
 #define GLYPH_DOT " \xC2\xB7 "         // " · ", the separator between the parts of a message
 #define GLYPH_MIDDOT "\xC2\xB7"        // "·" on its own
 #define GLYPH_RING "\xE2\x97\x8B"      // "○", the CLEAR key as it is printed
@@ -22,6 +22,13 @@
 // overflows: appends past the end are cut off.
 namespace app {
 
+// One copy of each in the firmware, however many files write text: without noipa GCC makes a private, trimmed clone in every file that
+// calls add or num (ten of add on a 96-character Str alone), which the linker cannot merge.
+#if defined(__GNUC__) && !defined(__clang__)
+#define DBOY_STR_SHARED __attribute__((noipa))
+#else
+#define DBOY_STR_SHARED
+#endif
 template <int N>
 struct Str {
     char s[N];
@@ -34,7 +41,7 @@ struct Str {
     bool empty() const { return n == 0; }
     void clear() { n = 0; s[0] = 0; }
 
-    Str& add(const char* t) {
+    DBOY_STR_SHARED Str& add(const char* t) {
         while (t && *t && n < N - 1) s[n++] = *t++;
         s[n] = 0;
         return *this;
@@ -44,8 +51,12 @@ struct Str {
         s[n] = 0;
         return *this;
     }
+    Str& upper(const char* t) {   // `t` in capitals, as the panel writes names (a card's "Porch Light" is PORCH LIGHT)
+        while (t && *t) ch(*t >= 'a' && *t <= 'z' ? (char)(*t++ - 32) : *t++);
+        return *this;
+    }
     // A signed integer in decimal.
-    Str& num(long v) {
+    DBOY_STR_SHARED Str& num(long v) {
         char b[24];
         int k = 0;
         unsigned long u = v < 0 ? (unsigned long)(-(v + 1)) + 1u : (unsigned long)v;

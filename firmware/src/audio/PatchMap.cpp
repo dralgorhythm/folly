@@ -55,8 +55,8 @@ ActionMask actionsAt(const cost::Step* ladder, int steps, int level, int part) {
     return m;
 }
 
-void makePatch(const app::Part& part, const app::Lock* locks, int nLocks, ActionMask degraded, Patch& out) {
-    memcpy(out.p, part.pages, sizeof(out.p));
+void makePatch(const sounds::Table& part, const app::Lock* locks, int nLocks, ActionMask degraded, Patch& out) {
+    memcpy(out.p, sounds::pagesOf(part), sizeof(out.p));
     for (int i = 0; i < nLocks; ++i) {
         const int pg = app::lockPage(locks[i].key);
         if (pg < app::kSynthPages && pg != PG_GLOB) out.p[pg][app::lockParam(locks[i].key)] = locks[i].value;
@@ -94,9 +94,12 @@ void makePatch(const app::Part& part, const app::Lock* locks, int nLocks, Action
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 
+CathodePart::~CathodePart() { delete engine_; }
+
 void CathodePart::init(double sampleRate, const SharedTables& tables) {
     tables_ = &tables;
     for (int v = 0; v < kVoices; ++v) bound_[v][0] = bound_[v][1] = &tables.shapes;
+    delete engine_;   // a second init (a host test) replaces, not leaks
     engine_ = new CathodeVoiceEngine;   // SDRAM heap on the board
     engine_->prepare(sampleRate);
     engine_->setVoiceCount(kPoly);

@@ -291,6 +291,217 @@ def apply(P):
         "        lineStride_ = lineSize_ + 261; // FIREFORK B12: each line's write in a D-cache set of its own\n"
         "        lineBuf_.assign (static_cast<std::size_t> (numLines_) * static_cast<std::size_t> (lineStride_), 0.0);\n")])
 
+    # B13 (P09, effects cost): three things the Hall's per-sample path did that its output never needed: a zero-fill of all 16 line values
+    # (a 64-byte memset per sample, of which 8 are read), the Hadamard butterfly as a runtime-M triple loop (8 lines written out: the same
+    # additions in the same order), and the loop constants re-read for every line after each state store. Bit for bit the same output.
+    P.edit(f"{INC}/ReverbCore.h", "B13 ReverbCore 8-line butterfly", [(
+        "            // Unnormalised Hadamard butterfly, then the 1/sqrt(M) that makes it unitary.\n",
+        "            if (numLines == 8) // FIREFORK B13: the Hall's 8 written out — the loop below, the same operations in the same order\n"
+        "            {\n"
+        "                Real a0 = v[0], a1 = v[1], a2 = v[2], a3 = v[3], a4 = v[4], a5 = v[5], a6 = v[6], a7 = v[7], t;\n"
+        "                t = a0; a0 = t + a1; a1 = t - a1;\n"
+        "                t = a2; a2 = t + a3; a3 = t - a3;\n"
+        "                t = a4; a4 = t + a5; a5 = t - a5;\n"
+        "                t = a6; a6 = t + a7; a7 = t - a7;\n"
+        "                t = a0; a0 = t + a2; a2 = t - a2;\n"
+        "                t = a1; a1 = t + a3; a3 = t - a3;\n"
+        "                t = a4; a4 = t + a6; a6 = t - a6;\n"
+        "                t = a5; a5 = t + a7; a7 = t - a7;\n"
+        "                t = a0; a0 = t + a4; a4 = t - a4;\n"
+        "                t = a1; a1 = t + a5; a5 = t - a5;\n"
+        "                t = a2; a2 = t + a6; a6 = t - a6;\n"
+        "                t = a3; a3 = t + a7; a7 = t - a7;\n"
+        "                const Real s8 = 0.35355339059327376220042218105242; // 1/sqrt(8)\n"
+        "                v[0] = a0 * s8; v[1] = a1 * s8; v[2] = a2 * s8; v[3] = a3 * s8;\n"
+        "                v[4] = a4 * s8; v[5] = a5 * s8; v[6] = a6 * s8; v[7] = a7 * s8;\n"
+        "                return;\n"
+        "            }\n\n"
+        "            // Unnormalised Hadamard butterfly, then the 1/sqrt(M) that makes it unitary.\n")])
+    P.edit(f"{INC}/ReverbCore.h", "B13 ReverbCore per-sample path", [
+        ("            std::array<Real, kMaxLines> v {};\n",
+         "            Real v[kMaxLines]; // FIREFORK B13: lines past numLines_ are never read, so no zero-fill (a 64-byte memset per sample)\n"),
+        ("            Real r = 0.0;\n\n            for (int i = 0; i < numLines_; ++i)\n",
+         "            Real r = 0.0;\n\n"
+         "            // FIREFORK B13: the loop's constants read once (each store into the state arrays below would otherwise make the compiler\n"
+         "            // read them again per line); the same values in the same expressions.\n"
+         "            const Real lfoCos = lfoCos_, lfoSin = lfoSin_, modDepth = modDepth_, maxLineDelay = maxLineDelay_, dampCoef = dampCoef_;\n"
+         "            for (int i = 0; i < numLines_; ++i)\n"),
+        ("= lfoCos_ * u - lfoSin_ * w;", "= lfoCos * u - lfoSin * w;"),
+        ("= lfoSin_ * u + lfoCos_ * w;", "= lfoSin * u + lfoCos * w;"),
+        ("                    d += modDepth_ * w;\n", "                    d += modDepth * w;\n"),
+        ("                    else if (d > maxLineDelay_)\n                        d = maxLineDelay_;\n",
+         "                    else if (d > maxLineDelay)\n                        d = maxLineDelay;\n"),
+        ("+= dampCoef_ * (f - dampState_", "+= dampCoef * (f - dampState_"),
+        ("            mixInPlace (v.data(), numLines_, mixing_);\n", "            mixInPlace (v, numLines_, mixing_);\n"),
+        ("= inject + v[static_cast<std::size_t> (i)];", "= inject + v[i];")])
+
+    # B14 (P12, reverb models): reset() spread over calls. The reverb slot runs one model at a time; going back to the Hall must not play its old
+    # lines, and a whole reset() writes ~150 KB, too much for one audio interrupt. resetSome() silences a slice per call and the last call
+    # does the rest of reset(). reset() itself is the same code in the same order, so the double build stays bit-identical.
+    P.edit(f"{INC}/ReverbCore.h", "B14 ReverbCore resetSome declaration", [(
+        "        void reset() noexcept;\n\n        // --- control-rate setters",
+        "        void reset() noexcept;\n\n"
+        "        // FIREFORK B14: reset() spread over calls, for a caller that cannot write every line at once (the effects' audio interrupt,\n"
+        "        // between two reverb models). Each call silences up to maxSamples more of the lines and the pre-delay; the call that\n"
+        "        // finishes does the rest of reset() and returns true.\n"
+        "        bool resetSome (int maxSamples) noexcept;\n\n        // --- control-rate setters")])
+    P.edit(f"{INC}/ReverbCore.h", "B14 ReverbCore resetSome members", [(
+        "        std::vector<Real> preBuf_;\n",
+        "        std::vector<Real> preBuf_;\n"
+        "        std::size_t clearPos_ = 0; // FIREFORK B14: how far resetSome() has got\n"
+        "        void resetState() noexcept; // FIREFORK B14: reset() after the buffers\n")])
+    P.edit("src/ReverbCore.cpp", "B14 ReverbCore reset split", [(
+        "        for (Real& s : preBuf_)\n            s = 0.0;\n        for (auto& ap : diffusers_)\n",
+        "        for (Real& s : preBuf_)\n            s = 0.0;\n"
+        "        clearPos_ = 0; // FIREFORK B14: a whole reset() also ends any resetSome() under way\n"
+        "        resetState(); // FIREFORK B14: the rest of reset(), shared with resetSome()\n"
+        "    }\n\n"
+        "    bool ReverbCore::resetSome (int maxSamples) noexcept // FIREFORK B14\n"
+        "    {\n"
+        "        const std::size_t nl = lineBuf_.size(), total = nl + preBuf_.size();\n"
+        "        std::size_t end = clearPos_ + static_cast<std::size_t> (maxSamples > 0 ? maxSamples : 0);\n"
+        "        if (end > total)\n            end = total;\n"
+        "        for (std::size_t k = clearPos_; k < end; ++k)\n"
+        "            (k < nl ? lineBuf_[k] : preBuf_[k - nl]) = 0.0;\n"
+        "        clearPos_ = end;\n"
+        "        if (end < total)\n            return false;\n"
+        "        clearPos_ = 0;\n"
+        "        resetState();\n"
+        "        return true;\n"
+        "    }\n\n"
+        "    void ReverbCore::resetState() noexcept // FIREFORK B14\n"
+        "    {\n"
+        "        for (auto& ap : diffusers_)\n")])
+
+    # B15 (P14, compressor cost): the gain computer at a control rate. Per sample the compressor took a log2, the curve, the ballistics and an
+    # exp2 (311 M7 instructions a sample on the stress scene against a 0.5 u budget). setControlStep(K > 1) keeps the sidechain filter and the
+    # detector per sample and runs the level, the curve and K steps of the ballistics every K samples, the gain a straight line between two
+    # exp2s. Feedforward without the saturation only (a feedback detector needs each sample's own output); the default K = 1 is the
+    # original loop untouched, so the double build stays bit-identical.
+    P.edit(f"{INC}/CompEffect.h", "B15 CompEffect setControlStep declaration", [(
+        "        void process (float* left, float* right, int numSamples) noexcept override;\n",
+        "        void process (float* left, float* right, int numSamples) noexcept override;\n"
+        "        // FIREFORK B15: the gain computer every `samples` samples (1: every sample, the original). See the .cpp.\n"
+        "        void setControlStep (int samples) noexcept\n"
+        "        {\n"
+        "            controlStep_ = samples < 1 ? 1 : samples;\n"
+        "            stepPos_ = 0;\n"
+        "            gainPrimed_ = false;\n"
+        "            stepBase_[0] = stepBase_[1] = stepBase_[2] = -1.0;\n"
+        "        }\n")])
+    P.edit(f"{INC}/CompEffect.h", "B15 CompEffect stepped members", [(
+        "        EnvelopeFollower detector_;\n",
+        "        EnvelopeFollower detector_;\n"
+        "        // FIREFORK B15: the stepped gain computer's state\n"
+        "        int controlStep_ = 1, stepPos_ = 0;\n"
+        "        float gainNow_ = 1.0f, gainStep_ = 0.0f;\n"
+        "        bool gainPrimed_ = false;\n"
+        "        Real stepBase_[3] = {-1.0, -1.0, -1.0}, stepPow_[3] = {}; // attack, release, history coefficient and its controlStep_-th power\n"
+        "        Real stepPow (int which, Real coef) noexcept;\n"
+        "        void processStepped (float* left, float* right, int numSamples, bool sidechain) noexcept;\n")])
+    P.edit("src/CompEffect.cpp", "B15 CompEffect stepped reset", [(
+        "        lastWetL_ = 0.0f;\n        lastWetR_ = 0.0f;\n    }\n",
+        "        lastWetL_ = 0.0f;\n        lastWetR_ = 0.0f;\n"
+        "        stepPos_ = 0; // FIREFORK B15\n"
+        "        gainPrimed_ = false;\n"
+        "    }\n")])
+    P.edit("src/CompEffect.cpp", "B15 CompEffect stepped path", [(
+        "        const bool feedback = voicingFor (type_).topology == Topology::Feedback;\n",
+        "        const bool feedback = voicingFor (type_).topology == Topology::Feedback;\n"
+        "        if (controlStep_ > 1 && !feedback && !satActive_) // FIREFORK B15\n"
+        "        {\n"
+        "            processStepped (left, right, numSamples, sidechain);\n"
+        "            return;\n"
+        "        }\n"),
+        ("    //--------------------------------------------------------------------------\n    // Control rate\n",
+         "    // FIREFORK B15: process() with the gain computer every controlStep_ samples. The sidechain filters and the detector run per sample as in\n"
+         "    // the loop above; at each step the level, the curve and controlStep_ calls of the ballistics (each with that step's target: what the\n"
+         "    // per-sample loop does when the target holds still) give the gain at the end of the step, and the samples in between walk a straight\n"
+         "    // line to it. The detector's window (15 ms on Bus) is far longer than a step, so the target hardly moves inside one.\n"
+         "    void CompEffect::processStepped (float* left, float* right, const int numSamples, const bool sidechain) noexcept\n"
+         "    {\n"
+         "        for (int n = 0; n < numSamples; ++n)\n"
+         "        {\n"
+         "            const float xl = left[n];\n"
+         "            const float xr = right[n];\n"
+         "            const float dl = sidechain ? ch_[0].schp.processSample (xl).hp : xl;\n"
+         "            const float dr = sidechain ? ch_[1].schp.processSample (xr).hp : xr;\n"
+         "            const float al = dl < 0.0f ? -dl : dl;\n"
+         "            const float ar = dr < 0.0f ? -dr : dr;\n"
+         "            const float env = detector_.processSample (al > ar ? al : ar);\n"
+         "            if (stepPos_ == 0)\n"
+         "            {\n"
+         "                targetGainDb_ = gainDbFor (levelDbFor (static_cast<Real> (env)), threshDb_, ratio_, knee_);\n"
+         "                Real g = smoothedGainDb_;\n"
+         "                if (policy_ == Release::Exponential && attackCoefSlow_ == attackCoef_)\n"
+         "                {\n"
+         "                    // the one-pole stepped controlStep_ times toward a target that holds still, in one: a^K. Attack or release\n"
+         "                    // cannot change inside the step (the state only nears the target), the history follows the same way\n"
+         "                    const bool attacking = targetGainDb_ < smoothedGainDb_;\n"
+         "                    const Real aK = attacking ? stepPow (0, attackCoef_) : stepPow (1, releaseCoef_);\n"
+         "                    smoothedGainDb_ = aK * smoothedGainDb_ + (1.0 - aK) * targetGainDb_;\n"
+         "                    const Real hK = stepPow (2, autoHistCoef_);\n"
+         "                    autoHistoryDb_ = hK * autoHistoryDb_ + (1.0 - hK) * -smoothedGainDb_;\n"
+         "                    if (smoothedGainDb_ < kRestFloorDb && smoothedGainDb_ > -kRestFloorDb)\n"
+         "                        smoothedGainDb_ = 0.0;\n"
+         "                    g = smoothedGainDb_;\n"
+         "                }\n"
+         "                else\n"
+         "                {\n"
+         "                    for (int k = 0; k < controlStep_; ++k)\n"
+         "                        g = ballistics (targetGainDb_);\n"
+         "                }\n"
+         "                const auto next = static_cast<float> (std::exp2 ((g - restingGrDb_) * kLog2PerDb + makeupExponent_));\n"
+         "                if (!gainPrimed_)\n"
+         "                {\n"
+         "                    gainNow_ = next;\n"
+         "                    gainPrimed_ = true;\n"
+         "                }\n"
+         "                gainStep_ = (next - gainNow_) / static_cast<float> (controlStep_);\n"
+         "                stepPos_ = controlStep_;\n"
+         "            }\n"
+         "            gainNow_ += gainStep_;\n"
+         "            --stepPos_;\n"
+         "            const float wl = xl * gainNow_;\n"
+         "            const float wr = xr * gainNow_;\n"
+         "            lastWetL_ = wl;\n"
+         "            lastWetR_ = wr;\n"
+         "            left[n] = wetGain_ * wl + dryGain_ * xl;\n"
+         "            right[n] = wetGain_ * wr + dryGain_ * xr;\n"
+         "        }\n"
+         "        meterGrDb_.store (static_cast<float> (-smoothedGainDb_ + restingGrDb_), std::memory_order_relaxed);\n"
+         "    }\n\n"
+         "    Real CompEffect::stepPow (const int which, const Real coef) noexcept // FIREFORK B15: coef^controlStep_, worked out when coef changes\n"
+         "    {\n"
+         "        if (coef != stepBase_[which])\n"
+         "        {\n"
+         "            stepBase_[which] = coef;\n"
+         "            stepPow_[which] = std::pow (coef, static_cast<Real> (controlStep_));\n"
+         "        }\n"
+         "        return stepPow_[which];\n"
+         "    }\n\n"
+         "    //--------------------------------------------------------------------------\n    // Control rate\n")])
+
+    # B16 (found by the K3 first-block scan): every GampEffect setter ends in refresh(), which re-resolves the whole voicing (tens of filter
+    # corners, the tone network). FxAmp pushes all eight rows on its first block and on each model change: eight refreshes, about 3.5x a
+    # steady block on M7. setVoicing assigns the eight rows and refreshes once. The single setters are untouched.
+    P.edit(f"{INC}/GampEffect.h", "B16 GampEffect setVoicing", [(
+        "        void setMono (bool on) noexcept { mono_ = on; }\n",
+        "        void setMono (bool on) noexcept { mono_ = on; }\n"
+        "        // FIREFORK B16: the eight voicing rows at once, one refresh (each single setter refreshes)\n"
+        "        void setVoicing (int model, float gainDb, float bassPct, float midPct, float treblePct, float presencePct, int cab, float levelDb) noexcept\n"
+        "        {\n"
+        "            model_ = static_cast<Model> (model < 0 ? 0 : (model >= kNumModels ? kNumModels - 1 : model));\n"
+        "            gainDb_ = static_cast<Real> (gainDb);\n"
+        "            bassPercent_ = static_cast<Real> (bassPct);\n"
+        "            midPercent_ = static_cast<Real> (midPct);\n"
+        "            treblePercent_ = static_cast<Real> (treblePct);\n"
+        "            presencePercent_ = static_cast<Real> (presencePct);\n"
+        "            cab_ = static_cast<Cabinet> (cab < 0 ? 0 : (cab >= kNumCabs ? kNumCabs - 1 : cab));\n"
+        "            levelDb_ = static_cast<Real> (levelDb);\n"
+        "            refresh();\n"
+        "        }\n")])
+
     # W1 (wavetables on the device): the mip pyramid stores every band-limited level at full length (11 x 2048 floats per frame: 2.9 MB for a
     # 32-frame table). A level that keeps harmonics 1..top needs only 2 x top samples, 4 x top for clean linear interpolation: with
     # `decimate` the pyramid stores level j at max(L >> (j - 2), 128) samples (levels 0-2 at L): 8,576 samples a frame instead of 22,528, so a
@@ -1303,7 +1514,7 @@ def apply(P):
         "        if (!copied)\n        {\n            fastTable = table;\n            copied = true;\n        }\n"
         "        return fastTable.data();\n#else\n        return table.data();\n#endif\n")])
 
-    # ==== 13. firmware API (docs/FIRMWARE_UI_PLAN.md): additive methods, nothing upstream calls them ==================
+    # ==== 13. firmware API (docs/archive/FIRMWARE_UI_PLAN.md): additive methods, nothing upstream calls them ==================
     # The firmware's sequencer ends ONE note: when two notes of the same pitch overlap (a long gate, swing), the engine's
     # noteOff(pitch) releases the newest, cutting the note that should go on. noteOffVoice releases the group the given voice
     # belongs to, only if it is still the group that was started then (not stolen and reused since).

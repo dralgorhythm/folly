@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" type="image/png" href="img/icon.png">
-<title>Nemesis preset bench</title>
+<title>Folly preset bench</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
-  <div class="brand"><span class="dot"></span> <b>NEMESIS</b> <i>preset bench</i> <a href="index.html" class="muted small">the website</a></div>
+  <div class="brand"><span class="dot"></span> <b>FOLLY</b> <i>preset bench</i> <a href="index.html" class="muted small">the website</a></div>
   <nav>
     <button class="tab on" data-tab="presets">Presets</button>
     <button class="tab" data-tab="panel">Panel</button>
@@ -92,6 +92,23 @@
           <button data-f="half" class="on">Half rate <kbd>X</kbd></button>
         </div>
         <p class="muted small">Half rate is how the firmware runs them now (about 15 points less CPU on the board, a little darker above 4 kHz); full rate is the old sound.</p>
+        <div class="seg" id="delaySeg">
+          <button data-m="0" class="on">Digital</button>
+          <button data-m="1">Ping-pong</button>
+          <button data-m="2">Tape</button>
+          <button data-m="3">Lo-res</button>
+          <button data-m="4">Reverse</button>
+          <button data-m="5">Pitch</button>
+        </div>
+        <p class="muted small">The delay's model. One runs at a time, at full rate whatever the setting above; changing it cuts the old echoes.</p>
+        <div class="seg" id="reverbSeg">
+          <button data-m="0" class="on">Hall</button>
+          <button data-m="1">Plate</button>
+          <button data-m="2">Room</button>
+          <button data-m="3">Spring</button>
+          <button data-m="4">Cloud</button>
+        </div>
+        <p class="muted small">The reverb's model. Hall follows the rate setting above; the others always run at full rate.</p>
       </div>
 
     </div>
@@ -102,6 +119,7 @@
   </section>
 </main>
 <div id="toast"></div>
+<script src="web-state.js"></script>
 <script src="panel.js"></script>
 <script type="module" src="app.js"></script>
 </body>

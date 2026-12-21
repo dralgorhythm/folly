@@ -1,0 +1,236 @@
+# Memory ledger
+
+What each memory region of the board firmware may spend, checked on every pull request by `tools/mem_ratchet.py`
+in CI's ARM job (the PR's link against its base's, same runner, same toolchain).
+
+Who owns what: the board deputy owns the measured numbers, the build-order deputy owns the budgets, the audit
+deputy owns the floors and the ratchet rules. **Loosening a number here (a larger growth, a smaller floor, a row
+removed) needs a manifest file in [docs/manifest/](manifest/README.md)**; CI checks that (`tools/check_manifest.py`).
+
+## Rules
+
+For each region, `delta` is the PR's used bytes minus its base's, and `free` is region size minus used.
+
+1. **Growth.** `delta` may not exceed the region's growth per PR.
+2. **Floor, once met, holds.** If the base has at least `floor` bytes free, the PR must too.
+3. **Floor not yet met is a ratchet.** If the base has less than `floor` free, the PR may not use more than
+   the base (`delta <= 0`), so the region only gets better until a merge lifts it over the floor.
+4. **ITCM has no free-bytes floor.** `tools/gen_itcm.py` fills ITCM up to its `--budget` by design, so free
+   ITCM says nothing. Its gate is that the ITCM region's used bytes fit that budget (the default in
+   `gen_itcm.py`, read from there), and a layout tripwire: `tools/itcm_cover.py` walks the call graph from the render
+   and every per-segment entry reached through a pointer (engine rows, COLOUR) with gen_itcm's own rules, and holds the
+   HOT_FIRST bytes placed in ITCM to the line below: more than 512 B under fails (a rename that left the voice in flash,
+   #285 on v10: 23.7 KB to 8.3 KB), and so does more than 512 B over: raise the line in the same PR (a tightening).
+   A real shrink lowers the line with a manifest file. The share and the hot code
+   in flash are reported, not gated: whether engines belong in ITCM at all is K3's question (K0: cached flash was as fast
+   for the hot kernel); if K3 says it matters, their placed bytes get a line of their own.
+
+ITCM hot bytes placed: 25274 B
+
+The numbers are bytes. Today's free space and the design's spending plan: `research/sequencing-plan.md` §7 in the
+project files. SDRAM is not a link-time region; its 256 KB floor is checked on the host later (S01c and on).
+
+## Regions
+
+<!-- tools/mem_ratchet.py reads this table: region, floor (free bytes, or -), growth per PR (bytes). -->
+| Region | Floor (free bytes) | Growth per PR (bytes) | Why |
+|---|---:|---:|---|
+| FLASH | 102400 | 8192 | 100 KB is never spent (plan §7); a kernel is about 3 KB. (One-offs so far: the Folly splash, PR 429, 32768; F03 #309, PR 508, 16384 for the phrases, the card reader and the SOURCE page; W1, PR 557, 20480 for the sequencer, harmony and world slots at -O2, back to 8192 in W2's ledger edit, PR 564. While FLASH sits within 10 KB of the floor, a PR that adds flash trims the same in the PR unless the integrator signs off.) |
+| RAM_D1 | 24576 | 1024 | 24 KB floor; met by S03's pools (synth, sampler) and amp slots (about 69 KB free after them), so it now holds |
+| DTCMRAM | 8192 | 1024 | 8 KB floor. (The one PR that moved the 16 KB stack here after K1 had 17408; back to 1024 since S12's ledger edit) |
+| ITCMRAM | - | - | gate: used bytes fit `gen_itcm.py --budget` (rule 4) |
+
+SDRAM spends (not gated; the heap never frees, so each is taken once at boot): PRISM's card banks (audio::WaveBanks, #368): 24 slots × 32 KB (64 frames × 257 int16 = 32,896 B a slot), 789,504 B, plus its directory and names, 794,872 B in all (sizeof); taken only when the card has `/CATHODE/PACKS/PRISM/BANKS.NPK`, before the samples' share is sized. Audio reads a slot only through a live Ref (even generation, id set after the bank is fully written).
+
+## Screens
+
+Tiles (32 x 20 px, what the board's `Lcd::present()` sends) changed in the worst frame of each view **while playing**,
+counted by the board's own presenter on the host's fake bus (`tests/app/test_screen_budget.cpp`: two bars at 30 frames a second; the frame of a key press is exempt; the
+FILTER row turns an encoder every frame). Design L19 sets the direction: about 60 tiles a frame during play, no idle
+animation. **Budgets ratchet down only**: lower a row when a change beats it (the test prints the new number); raising
+one needs a manifest file in [docs/manifest/](manifest/README.md).
+
+<!-- tests/app/test_screen_budget.cpp reads this table: view, budget (tiles in the worst frame). -->
+| View | Budget (tiles) | Today |
+|---|---:|---|
+| PLAY playhead | 46 | one tick per lane on its own track (U01b, HOME C), the lane pill's lit lane marks and the BAR capsule's beat (U05) |
+| STEP playhead | 40 | the BAR capsule's beat (U05) |
+| tracker playhead | 61 | two full strips (the playing row moves), the BAR capsule's beat (U05) |
+| FILTER turn | 169 | the filter graph redraws on every detent; the turned knob's capsule lights (U05) |
+| WORLD fireflies | 44 | U05: the BAR capsule's beat; U04: the clusters' glows step as they near a flash (4 sizes), the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
+| WORLD sandpile | 60 | U04: a grain changes one dune; a toppling throws a dust puff; the hopper moves to the grain's site |
+| WORLD ringing | 31 | S03 Bell Tower: a row moves the row mark on the pinned lead and the struck bell swings mouth up; the lead itself is static |
+| WORLD loom | 172 | S05 Warp and Weft: a pick is ~70-90 (one cloth row, the eight heddles, the pencil draft, the shuttle); the worst is the bar's wind-on, which redraws the cloth (L19 aim ~60: over) |
+| WORLD constellation | 36 | S06 Night Map: the line moves across a fixed sky and lights the stars it crosses |
+| WORLD tombola | 34 | S07 Raffle: the beads, the gravity arrow (a click at a time), the struck wall's glow; the hexagon is fixed |
+| WORLD traffic | 157 | S08 Rush Hour: every car on both roads hops a cell each step (gliding cost more, W08); ~150 a step (L19 aim ~60: over) |
+
+## Kernels
+
+Instructions per audio block (`I2S_BLOCK_SIZE` frames) per kernel on the Cortex-M7 as QEMU runs it
+(`tools/qemu_kernels.py`: mps2-an500, `-icount`, the firmware's own objects and flags). Deterministic, so gated exactly:
+**more than +3% over a row fails** (audit-plan §1.1), and so does more than 3% under (lower the row in that PR: a row that lags stops gating); any change prints. Instructions, not cycles: the board deputy's
+DWT runs give the per-kernel ratio to cost units. A kernel without a row fails until its row is added, and so does an engine or world in the registries that no row measures. The rows are CI's
+numbers (the ARM job's apt toolchain on ubuntu-latest); another arm-none-eabi-gcc counts a few percent differently.
+
+Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
+
+<!-- tools/qemu_kernels.py reads the Toolchain line above and this table: kernel, instructions per block. -->
+| Kernel | Instructions per block | What runs |
+|---|---:|---|
+| fx.reverb | 4702 | FxReverb, size 0.7, 2.5 s (PLATE, the default since #296; mono bus since P20 #292; flat loop + written-out input allpasses #361: 9018 -> 6549; a stage at a time + one wrap scan per pass of the ring #361: 6549 -> 4789; bit for bit; local gcc 13 count 4786, scaled to CI) |
+| fx.duck | 753 | Duck (N09): a start in every block and one ducked fader (CI, after X10b: the section also asks PUNCH whether it runs; W2: the envelope in straight pieces of 16, local gcc 13 scaled) |
+| fx.punch | 2058 | PUNCH (X10b) on the mix: COLOUR's filter in stereo, a low pass half way down (about 0.4 u; 0 at the centre) |
+| fx.punch.rec | 833 | PUNCH holding REPEAT at the centre: it records the mix into its int16 ring (about 0.17 u; W4: fx::store16 rounds to nearest, local gcc 13 count 835, scaled to CI) |
+| fx.punch.repeat | 1152 | REPEAT looping a sixteenth: one int16 head plus the seam crossfade (about 0.25 u; local 1155) |
+| fx.delay | 3520 | FxDelay, 375 ms, feedback 0.45 (W2: the return and dip glides on fx::Ramp; W4: the line as int16, half the SDRAM lines a read and a write pull, about 18 instructions a sample dearer; local gcc 13 scaled) |
+| fx.chorus | 3829 | FxChorus (W2: LFO, glides and tone at control rate, 16 samples, local gcc 13 scaled) |
+| fx.comp | 5002 | FxComp, -18 dB, 4:1 |
+| fx.amp | 24987 | FxAmp, crunch, drive 0.5 |
+| fx.amp.first | 34750 | FxAmp's first block after a reset or model change (B16: one refresh, was ~89k local) |
+| lean.voice1 | 5086 | lean::Part, the default sound, one note |
+| lean.voices5 | 25162 | lean::Part, the default sound, five notes |
+| lean.steal | 19086 | two lean parts on a one-voice pool taking it from each other every block: one cross-part steal (its 64-frame fade, audio/StealFade.h), the new note, both renders (S03) |
+| engine.drum.snare | 5058 | Drum, SNARE (tone + band noise), one voice re-struck every 64 blocks, two 16-sample segments per block |
+| engine.drum.kick | 3786 | Drum, KICK (two tones), as above |
+| colour.busy | 1847 | COLOUR on a mono lane: filter + envelope + drive |
+| colour.drift | 2354 | COLOUR busy as above with DRIFT at full: a drifted hit every 8 blocks (three draws, the level ramp on the lane sum, the tone moving the cutoff) |
+| world.fireflies | 4710 | Fireflies, Flams preset, 8 flies: one tick (a tick falls in at most one block) |
+| world.transport | 112 | Transport (world zero, plain steps), ENERGY 64: one tick |
+| world.aftershock | 352 | Aftershock, Seismic preset, a shock every beat (all rolls live): one tick |
+| world.sandpile | 273 | Sandpile, Scree preset (7 x 7, scattered, a release every 2 bars): one tick, the mean (includes the release plan counted ahead, kPlanWaves waves a tick, W04b) |
+| world.sandpile.release | 1385 | Sandpile's release, worst tick: the 120-cell avalanche from its grain (one step before the window) to the downbeat: the plan counted ahead kPlanWaves waves a tick, then its nine hits (was 10,725 in one tick before W04b) |
+| world.loom | 416 | Loom, satin 8 three up, Mischief 64 (a thread-error draw a warp a pick): one tick, the mean |
+| world.loom.pick | 1311 | that run's worst tick: a pick's 16th (eight ranks of the draft, eight error draws, the float counters, the first warps the shuttle crosses) |
+| world.constellation | 204 | Constellation, Zodiac preset (a beat a sector): one tick, the mean (a step's stars are looked at on its first tick; local gcc 13 count 205) |
+| world.constellation.step | 911 | Constellation's worst tick: the lodges at two beats a sector and LIMIT full, the step start that reads the widest sector's stars and the next one's for TENSION (local 920 after Loom joined the build) |
+| world.ringing | 196 | Ringing, Wedding preset (Stedman Triples on eight, 16th triplets), Mischief 127 (calls and clips drawn), a conducting hit every beat: one tick, the mean |
+| world.tombola | 4137 | Tombola, Rattle's knobs with all eight beads (every pair checked, none settling): one tick, the mean |
+| world.tombola.worst | 6070 | that run's dearest tick (W07) |
+| world.traffic | 253 | Traffic, Rush Hour preset (14 cars, LIMIT 5, 64 cells, 4 flags), Mischief 0: one tick, the mean (a model step every 24th tick, passes sounded on theirs) |
+| world.traffic.step | 5360 | Traffic, worst tick: the step tick with the most cars (24, LIMIT 5, 64 cells, 4 flags) and Mischief 64 braking: the four rules, every flag pass placed and spaced, the readings |
+| seq.worlds | 1129 | Sequencer::process on DEMO's steps with Fireflies (FLAMS) on A and Sandpile (SCREE) on B, four lanes on each through every COMBINE, B hearing a fly lane: the mean (a world tick every ~8 blocks; the worlds' own ticks included) |
+| seq.worlds.worst | 6998 | that run's dearest block: one slot's tick and its taps, alone in its block (one of a step, slot A, slot B per block) |
+| engine.metal | 5336 | Metal engine, CYMBAL (the 808 cluster, both bands, high-pass), one lane re-struck every 8 blocks |
+| resolver.idle | 2278 | Resolver (S12): one block's recompose, ten sounds (X04), nothing moved: head, params and COLOUR (#350) compared (the check it replaced, a memcmp per part, was 2,571) |
+| resolver.note | 3126 | Resolver: a recompose with one knob moved, then a note's eight locks resolved over eff |
+| engine.fm | 3300 | FM engine, BELL (one carrier + modulator pair), one lane re-struck every 8 blocks |
+| engine.fm.chord | 9870 | FM engine, CHORD (MIN7: four pairs in one voice), as above |
+| engine.modal | 6773 | Modal engine, TOM (twelve membrane modes, the bend always moving), one lane re-struck every 8 blocks |
+| engine.cathode | 5398 | CATHODE as a C3 host row (lean/LeanEngine.cpp): the default sound through compile/start/render, the lane clock moving the LFO, one lane re-struck every 8 blocks (against `lean.voice1`, the same voice held) |
+| seq.block | 283 | Sequencer alone (null sink), the stress scene (`app::makeStressProject`) playing: the mean over 1,024 blocks. #456: +1 test a block (a lane PRINT rewrote, `Transport::reread`) |
+| seq.step | 15383 | Sequencer's worst block in the same run: a step boundary where ten lanes read their step, place and queue their notes (K2's 11.3 u block; about 36,600 on v10 before the 32-bit tick maths, the slot heap and one lock search per step). Skipping the search on unlocked steps (`Ground::locked`, #415) is invisible here by construction: this scene locks every even step and QEMU models no SDRAM misses. The board's seq_worst `stepRead` sub-row measures it. X03b B1 (#425): +705 for each start reserving its locks by handle (NoteSink::reserveAhead, a virtual call per start; the null sink keeps none). #456: the early read shared with the re-read (`readEarly`), +1.3% |
+| seq.step.fill | 22353 | The same scene with FILL held from PLAY (P03, app/Energy.h): the worst block is the bar's last step at Peak, where all ten lanes accent and roll (three hits each, thirty notes queued). CI's count scaled by the last change's local ratio (X03c #444: a queued start without its Lock[], CI 25,663) |
+| stress.step | 156510 | The whole instrument on the same scene: its worst block in 600, the step where ten notes start (sampler hits, locked patches, voices, effects), with the main loop's `prebuild` before every block (P11 #235): the best case |
+| stress.first | 179500 | The first block a fresh instrument renders on the same scene, PLAY down, no warm-up blocks: the step's ten starts with nothing built by an earlier block. What an engine builds on its first note lands only here (K3: CATHODE's PD tables, built in the interrupt, made this 294,000 and a 36 u block on the board; now built at boot) |
+| stress.step.late | 163910 | The same with no prebuild: every locked patch built in the interrupt. **The bound the governor must assume**: a main-loop pass under a redraw (52-80 ms) can outlast a 16th (86 ms at 174 BPM). (P11 measured on top of #295 before PLATE: no prebuild and no curve tables 188,752, with both 175,811, local gcc 13) |
+| sampler.voice | 5241 | Sampler (audio/Sampler.h), one hit of the stress scene's KICK_808 a fifth up (gated), the low pass sweeping 9000 -> 1200 Hz at Q 2, high-pass 60 Hz, drive 0.3; re-struck every 128 blocks on one voice so the sweep never settles (W7) |
+| sampler.grit | 7663 | The same with GRIT: 8 bits, 11,025 Hz, compand 0.5, clip 0.4, drift and wow 0.3, an LFO on the cutoff (the moving path) |
+| sampler.noteon | 6246 | The four sampled lanes' note-ons in one block: makeHit (pages + a locked DECAY into a SampleHit) and start, as a step striking them all does in the interrupt (W8 #569: no voice temporary, libm results kept per sampler; 7,967 before) |
+| engine.string | 3942 | String engine, PIPE (the tube tap, Hermite reads, the 40 ms burst run twice by the pick comb), one lane re-struck every 8 blocks, so the burst never ends |
+| engine.prism.va | 7750 | PRISM engine (N-C1 #364), VA: SAW BASS (two polyBLEP oscillators, sub, drive, the ladder), one lane re-struck every 8 blocks |
+| engine.prism.va.hicut | 9133 | PRISM, VA: SAW BASS with HI CUT 9500 Hz (three Butterworth SVF stages over the oscillators, 0.25 u), as above |
+| engine.prism.pwm | 6600 | PRISM, PWM: PWM PAD (three-pulse ensemble, the SVF low-pass), as above |
+| engine.prism.supersaw | 8749 | PRISM, SUPERSAW: HYPER (seven saws), as above |
+| engine.prism.supersaw.stack | 9225 | PRISM, SUPERSAW with STACK 4 on the square (CATHODE's unison, VA's mixed-wave loop, 0.31 u a member), as above |
+| engine.prism.wavetable | 4127 | PRISM, WAVETABLE: GLASS (integrated table, two frames read and differenced), as above |
+| engine.prism.wavetable.card | 4410 | PRISM, WAVETABLE on a card bank: GLASS with BANK 0, its 64 frames of 256 in the SDRAM store (audio/WaveBanks.h; an integrated saw), as above |
+| engine.prism.wavetable.card2 | 6019 | PRISM, WAVETABLE with O2 BANK: the card row plus OSC 2 on the same bank (O2 LEVEL 790, frame 0.8, a fifth up): CATHODE's bank + bank |
+| engine.prism.fold | 4933 | PRISM, FOLD: FOLD PLUCK (sine-to-triangle source through a sine folder, gain capped by pitch), as above |
+| engine.prism.chip | 4156 | PRISM, CHIP: CHIP ARP (25% pulse, a four-step arpeggio at about 24 steps a second), as above |
+| engine.prism.additive | 7451 | PRISM, ADDITIVE: DRAWBAR (eight sine partials by the Chebyshev recurrence, 0.06 u a partial), as above |
+| engine.prism.formant | 6178 | PRISM, FORMANT: CHOIR (three windowed formant sines restarted each pitch period, breath), as above |
+
+## Kernel ceilings
+
+Absolute limits on peak rows. The +3% per-PR band lets a peak creep: `seq.step` went 15,514 to 17,500 in four PRs,
+each inside the band, and 26.1k to 30.5k cycles on the board (K4). `tools/qemu_kernels.py --check` fails a kernel over its
+ceiling, whatever its row says. Raising a ceiling is a loosening: a note to the integrator first (who owns this table) and a
+manifest file in `docs/manifest/`.
+
+| Kernel | Ceiling | Why |
+|---|---|---|
+| seq.step | 16000 | The sequencer's worst block (K4: 8.9 u on the board at about 2.5 cycles per instruction). Architecture's proposal, 2026-12-21; levers: a "has locks" step flag, one event fill per step W1 (PR 557, -O2 on the interrupt's app files) took the row to 15,383 and the ceiling from 18,000 to 16,000. |
+| seq.step.fill | 23024 | The FILL peak (bar's last step at Peak, thirty notes queued): count at the ceiling's adoption plus 3% W1: CI's 22,353 plus 3% (was 27,738). |
+| stress.step | 170049 | The whole instrument at the step where ten notes start, prebuild on time: CI's count at adoption (170,481) plus 3% (perf audit W7; W8 and W10 must show here) W1: CI's 167,903 plus 3% (was 175,595). W-close (PR 577): CI's 165,096 plus 3% (was 172,940; W8 #569 and W11 #566 show here). |
+| stress.step.late | 177664 | The bound the governor must assume (no prebuild): count at adoption plus 3% W1: CI's 175,296 plus 3% (was 183,132). W-close (PR 577): CI's 172,489 plus 3% (was 180,555). |
+| fx.chorus | 3944 | W2 locked in (PR 564: control-rate LFO and glides, 7155 -> 3829): CI's 3,829 plus 3% |
+| fx.duck | 776 | W2 locked in (PR 564: the envelope in straight pieces of 16, 1220 -> 753): 753 plus 3% |
+
+## CI cost
+
+Runner-minutes per merged PR (`tools/ci_minutes.py`: every run of the PR plus its push run on main, each job rounded up
+to a minute). Reported, not gated; the integrator weighs streams by cost per useful signal.
+
+| When | Median per merged PR | Sample |
+|---|---:|---|
+| Before the tiers (#195) | 49.5 | #102 to #109; a docs-only PR cost 46 |
+| Tiers, before the merge queue | 89 | #190 #196 #198 #204 #206 #208 #209 #210 #211: docs-only #209 cost 2, small PRs 19 to 31; the C++ PRs 89 to 164, each run 6 to 9 times while rebasing to keep base = head |
+| Serial queue + per-tier stale rule | 49.5 | last 20 merged before #314 (#270 to #280); worst 118 to 171 from 5 to 8 reruns; PR wall ~16 min |
+| Smoke gate, main per batch (#314) | 45 | 13 PRs merged 20:22-21:20Z 2026-12-20, runs after #314 only: PR side median 39 (2-5 pushes each, ~13 a run), main batch runs 5.7 per PR; green PR run wall median 5.4 min (was ~16), no rebase reruns |
+
+## CPU estimates per unit (not gated)
+
+Voice units (1 u = one plain lean voice, 249 cycles/sample at 550 MHz on the board; the governor's line is 33 u at 550,
+~31 u at 520: `board/board-budgets.md` in the project files). Host estimates until K3 gives each kernel its board ratio.
+
+| Unit | Cost | Kind | Source |
+|---|---|---|---|
+| Drum engine (S10, #196) | 0.62 to 0.91 u per voice (kick 0.62, tom 0.69, clap 0.79, snare 0.91); `cost()` 0.78 to 1.06 as an upper bound | host estimate, no board ratio yet | callgrind Ir per voice-sample against `lean_bench -1`, `bench/engine_cost.cpp` |
+| COLOUR stage (S10, #196) | 0 neutral; filter 0.44, drive 0.15, bits 0.11, rate 0.13; filter + env + drive about 0.5 u per busy lane (ten busy lanes is up to about 5 to 6 u) | host estimate, no board ratio yet | host ns against the lean voice, `bench/engine_cost.cpp` |
+| Metal engine (S11, #132) | 0.55 to 0.88 u per voice on the host (cowbell 0.55, cymbal 0.84, closed hat 0.87, bell 0.88); about 1.0 u by M7 instructions, a QEMU estimate until K3 (`engine.metal` 5,336 per block against `lean.voice1` 5,295); `cost()` 0.70 to 1.06 as an upper bound | host and QEMU estimates, no board ratio yet | callgrind Ir of `render` per voice-sample against `lean_bench -1` (145 Ir = 1 u), `bench/engine_cost.cpp`; Kernels row above |
+| FM engine (N03, #152) | 0.62 u a note (BELL, BASS, PLUCK: one pair); 1.85 u for a four-note chord in one voice, about 1.25 u after shed rung 0 (one shared modulator); host callgrind 0.65 / 1.96 / 1.32 u | QEMU estimate (`engine.fm` 3,294 and `engine.fm.chord` 9,870 per block against `lean.voice1` 5,328, local arm-none-eabi-gcc 13.2), no board ratio yet | Kernels rows above; `cost()` fitted to them; `bench/engine_cost.cpp` |
+| Modal engine (N04, #153) | 0.27 to 1.13 u per voice on the host (wood 0.27, marimba 0.37, conga 0.73, bell 0.98, tom 1.13); about 1.33 u by M7 instructions in the worst case (`engine.modal` re-strikes every 8 blocks, so the bend and the noise burst never stop; 6,773 per block against `lean.voice1` 5,086), a QEMU estimate until K3; `cost()` 0.48 to 1.15 as an upper bound | host and QEMU estimates, no board ratio yet | callgrind Ir of `render` per voice-sample re-struck every 16th at 140 BPM, against `lean_bench -1` (145 Ir = 1 u), `bench/engine_cost.cpp`; Kernels row above |
+| String engine (N05, #154) | 0.47 to 0.93 u per voice on the host (one tap 0.54, both taps at TUBE 400 0.69, both shed rungs 0.47, PIPE 0.77, PIPE at TUBE 400 0.93); about 0.74 u by M7 instructions in its worst case (`engine.string` re-strikes every 8 blocks, so the burst never ends; 3,942 per block against `lean.voice1` 5,328 with the local gcc 13.2), a QEMU estimate until K3; `cost()` an upper bound within 0.03 u of those; the delay line is 8 KB of the lane's SDRAM arena | host and QEMU estimates, no board ratio yet | callgrind Ir of `render` per voice-sample re-struck every 16th at 140 BPM, against `lean_bench -1` (145 Ir = 1 u); Kernels row above |
+| PRISM engine (N-C1 #364, N-C2 #365) | 0.81 to 1.66 u per voice by M7 instructions (GLASS 0.81, CHIP ARP 0.81, FOLD PLUCK 0.96, CHOIR 1.19, PWM PAD 1.25, DRAWBAR 1.43, SAW BASS 1.45, HYPER 1.66; ADDITIVE is about 0.95 u plus 0.06 u a partial, so 24 partials reach about 2.4 u; shed rung 0 takes SUPERSAW to three saws, rung 1 the ladder to the SVF); `cost()` fitted to the rows, an upper bound within 0.07 u | QEMU estimate (Kernels rows above against `lean.voice1` 5,359, local gcc 13.2), no board ratio yet | Kernels rows above; `bench/engine_cost.cpp` |
+
+## Effects section (P09, #212)
+
+The stress scene (`app::makeStressProject`: seven parts sounding on every 16th, delay and reverb sends at 40) through
+`FxSection::process` in the board's effects configuration: Cortex-M7 instructions per sample under QEMU
+(`tests/fx/fx_cost_arm.sh`, `FX_COST_SENDS` splits it). Instructions, not cycles: K0 measured the whole section at
+10.2 u on the board at 1,969 here, so scaling is about 0.0052 u per instruction until a board run gives the new ratio.
+
+| Part | Before (main @b648eae) | After (P09) | Kind | What changed |
+|---|---:|---:|---|---|
+| Mix stage (faders, sanitise, sends' bookkeeping) | 271 | 198 | QEMU M7 count | part-outer passes, one compare per sanitise |
+| DELAY (send bus, half-rate wrapper, two cores, return) | 681 | 417 | QEMU M7 count | doubled halfband rings, taps written out, landed smoothers read once, VMAXNM peaks |
+| REVERB (send bus, half-rate wrapper, 8-line Hall, return) | 1,018 | 647 | QEMU M7 count | the same, plus FIREFORK B13 (8-line butterfly, no zero-fill, loop constants hoisted) |
+| Whole section | 1,969 | 1,262 | QEMU M7 count | about 6.5 u by the K0 ratio (estimate); the board number is the next card's |
+
+Delay models (P13, #240): one model per slot on one shared ring at full rate (`fx/FxDelay.h` kDelayModels), DIGITAL replacing
+the two half-rate DelayCores. Same scene, `FX_COST_DELAY_MODEL` picks the model; board DWT per model comes with the next K run.
+
+| Delay model | DELAY part (bus + model + return) | Whole section | Kind | CHARACTER |
+|---|---:|---:|---|---|
+| before: DelayCore pair, half rate | 417 | 1,262 | QEMU M7 count | - |
+| DIGITAL model (default) | 196 | 1,041 | QEMU M7 count | SMEAR (a short allpass in the loop) |
+| PINGPONG model | 213 | 1,058 | QEMU M7 count | CROSS (how far each repeat bounces) |
+| TAPE model | 226 | 1,071 | QEMU M7 count | AGE (wow, flutter, saturation, darkening) |
+| LORES model (P15) | 208 | 1,061 | QEMU M7 count | CRUSH (sample-and-hold rate and bit depth, in the loop); DIGITAL measured 198 / 1,051 in the same run |
+| REVERSE model (P16) | 289 | 1,141 | QEMU M7 count | SWELL (the two heads' fade: a cut at 0, a constant swell at 1); whole-sample heads that change length only at their wrap (was 263 with float phase, which zippered when TIME moved) |
+| PITCH model (P17) | 312 | 1,164 | QEMU M7 count | INTERVAL (the shifter's step per repeat: -12 -7 -5 0 +5 +7 +12 semitones; default +12); input written a window's mean delay ahead so repeats stay on TIME (was 286 without) |
+
+Reverb models (P12, #238): HALL stays the 8-line network at half rate; PLATE and ROOM are Dattorro's figure-eight on one full-rate
+ring (`fx/FxPlate.h`, Mutable fx_engine style). Reverb alone (`FX_COST_SENDS=2`, `FX_COST_REVERB_MODEL`), mix stage 195 included.
+
+| Reverb model | REVERB part (bus + model + return) | Reverb alone, whole section | Kind | CHARACTER |
+|---|---:|---:|---|---|
+| HALL model | 657 | 852 | QEMU M7 count | DIFFUSE (the network's diffusers) |
+| PLATE model (default since Jordan 2026-12-20) | 390 | 586 | QEMU M7 count | DIFFUSION (the input allpasses); 389 / 584 before P19 (the return gain became a member, for CLOUD) |
+| ROOM model | 439 | 634 | QEMU M7 count | EARLY (early reflections' level) |
+| SPRING model (P18) | 420 | 616 | QEMU M7 count | TENSION (the stretched allpasses' coefficient: how long the falling chirp is) |
+| CLOUD model (P19) | 424 | 619 | QEMU M7 count | SHIMMER (the share of arm B's feedback that goes through an octave-up shifter); HALL 657 / 852 unchanged by FREEZE's input fade |
+
+FREEZE (P19) is DECAY at its top stop (>= 11.9 s) in every model: the input fades out over 20 ms, the loop goes lossless (gain 1, damping,
+modulation and the Hall's DC blocker off, CLOUD's shifter out). No cost of its own: the fade is one gain per block folded into the input's
+0.5. `fx_freeze` holds each model within 1 dB over 4 s and finds no input leak above -60 dB.
+
+Compressor (P14, #239): COMP ACTIVE at its defaults on the stress scene (`FX_COST_SENDS=0 FX_COST_COMP=1`; the mix stage, 195, subtracted).
+The gain computer runs every 8 samples (FIREFORK B15: detector and sidechain filter still per sample, a^8 for the ballistics, the gain a
+line between two exp2s); fully wet and landed, the dry copy and blend are skipped. `fx-comp` moves at 74 dB (same sound by the 60 dB line).
+
+| Compressor | COMP part | Kind | What changed |
+|---|---:|---|---|
+| before: per-sample gain computer | 311 | QEMU M7 count | - |
+| after (P14) | 148 | QEMU M7 count | control-rate gain computer, closed-form ballistics, wet fast path |

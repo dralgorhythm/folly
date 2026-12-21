@@ -21,6 +21,7 @@
 #include <map>
 
 #include "ScreenStates.h"
+#include "views/WorldView.h"
 
 static int checks = 0, fails = 0;
 static void ok(bool c, const std::string& m) {
@@ -66,6 +67,19 @@ static bool readPgm(const std::string& path, std::vector<uint8_t>& g) {
     return good;
 }
 
+// tests/app/text_cuts.txt: "<state> <ceiling>" lines, # comments
+static std::map<std::string, int> readCuts(const std::string& path) {
+    std::map<std::string, int> m;
+    FILE* f = fopen(path.c_str(), "r");
+    if (!f) return m;
+    char line[256], name[128];
+    int n = 0;
+    while (fgets(line, sizeof line, f))
+        if (line[0] != '#' && sscanf(line, "%127s %d", name, &n) == 2) m[name] = n;
+    fclose(f);
+    return m;
+}
+
 static std::map<std::string, uint64_t> readHashes(const std::string& path) {
     std::map<std::string, uint64_t> m;
     FILE* f = fopen(path.c_str(), "r");
@@ -77,18 +91,60 @@ static std::map<std::string, uint64_t> readHashes(const std::string& path) {
     return m;
 }
 
+// C4 rule 1 (views/View.h): a view's draw is a pure function of its state's bytes. Take one frame's state, draw it, then draw a byte copy
+// at another address with the original scribbled over: the display lists and every tile signature must match.
+static void viewIsPureDraw(const std::string& name) {
+    alignas(8) static uint8_t arenaA[64 * 1024], arenaB[64 * 1024];
+    alignas(8) static uint8_t st[cap::kViewStateBytes], copy[cap::kViewStateBytes];
+    constexpr int kTile = 30, kTx = gfx::kWidth / kTile, kTy = gfx::kHeight / kTile;
+    static uint32_t sigA[kTx * kTy], sigB[kTx * kTy];
+    Rig r;
+    for (const auto& [n, setup] : screenStates())
+        if (n == name) setup(r);
+    r.ui->settle();
+    const views::ViewDesc& v = views::kWorld;
+    v.frame(*r.ui, st);
+    gfx::Canvas a(arenaA, sizeof(arenaA)), b(arenaB, sizeof(arenaB));
+    a.begin(0u);
+    v.draw(a, st, views::Rect{0, 0, gfx::kWidth, gfx::kHeight});
+    memcpy(copy, st, v.stateBytes);
+    memset(st, 0xA5, sizeof(st));
+    b.begin(0u);
+    v.draw(b, copy, views::Rect{0, 0, gfx::kWidth, gfx::kHeight});
+    a.signatures(sigA, kTile, kTile, kTx, kTy);
+    b.signatures(sigB, kTile, kTile, kTx, kTy);
+    ok(a.used() == b.used() && memcmp(arenaA, arenaB, a.used()) == 0, name + ": C4 rule 1, a byte copy of the view's state draws the same display list");
+    ok(memcmp(sigA, sigB, sizeof(sigA)) == 0, name + ": C4 rule 1, ... and the same tile signatures");
+}
+
 int main() {
     const std::string dir = DBOY_GOLDEN_DIR;
     const bool update = getenv("DBOY_UPDATE_GOLDEN") && *getenv("DBOY_UPDATE_GOLDEN") && *getenv("DBOY_UPDATE_GOLDEN") != '0';
     shippedPresets();   // the library, as the card would give it
 
+    for (const char* s : {"world_fireflies", "world_sandpile", "world_ringing", "world_loom", "world_constellation", "world_tombola", "world_traffic", "world_empty"}) viewIsPureDraw(s);
+
     const std::map<std::string, uint64_t> want = readHashes(dir + "/hashes.txt");
     std::map<std::string, uint64_t> have;
+    std::map<std::string, int> cutsHave;
+    const std::map<std::string, int> cutsMax = readCuts(dir + "/../text_cuts.txt");
     std::vector<uint16_t> fb;
+    size_t mostUsed = 0;
+    std::string mostName;
     for (const auto& [name, setup] : screenStates()) {
         ok(!have.count(name), name + ": the state's name is used once");
-        const size_t used = renderScreen(name, setup, fb);
+        int cuts = 0;
+        const size_t used = renderScreen(name, setup, fb, &cuts);
         ok(used != (size_t)-1, name + ": the display list fits");
+        cutsHave[name] = cuts;
+        if (!update || want.count(name)) {   // shrink-only, also when rewriting the references (a new state starts at its own count): a text cut with an ellipsis is a label that doesn't say what it is (AGENTS.md "Every control says what it is")
+            const auto c = cutsMax.find(name);
+            const int most = c == cutsMax.end() ? 0 : c->second;
+            ok(cuts <= most, name + ": " + std::to_string(cuts) + " texts cut with an ellipsis, the ceiling in tests/app/text_cuts.txt is " + std::to_string(most) + ": shorten the words");
+            if (cuts < most) printf("%s: %d texts cut, below its ceiling of %d: lower it in tests/app/text_cuts.txt (DBOY_UPDATE_GOLDEN=1)\n", name.c_str(), cuts, most);
+        }
+        ok(used <= gfx::kFrameArenaBytes, name + ": the display list fits the board's frame arena (gfx::kFrameArenaBytes, " + std::to_string(gfx::kFrameArenaBytes) + " B): " + std::to_string(used));
+        if (used != (size_t)-1 && used > mostUsed) { mostUsed = used; mostName = name; }
         const std::vector<uint8_t> g = grey(fb);
         have[name] = fnv1a(fb);
         if (update) { ok(writePgm(dir + "/" + name + ".pgm", g), name + ": reference written"); continue; }
@@ -121,11 +177,23 @@ int main() {
             fclose(f);
         }
         printf("references of %zu screens written to %s\n", have.size(), dir.c_str());
+        FILE* cf = fopen((dir + "/../text_cuts.txt").c_str(), "w");
+        ok(cf != nullptr, "text_cuts.txt written");
+        if (cf) {
+            fprintf(cf, "# texts cut with an ellipsis per screen state: a ceiling that only goes down (test_screens_golden.cpp). States not listed: 0.\n");
+            for (const auto& [name, n] : cutsHave) {
+                const auto c = cutsMax.find(name);
+                const int keep = want.count(name) && c != cutsMax.end() && c->second < n ? c->second : n;   // never raised by a rewrite
+                if (keep) fprintf(cf, "%s %d\n", name.c_str(), keep);
+            }
+            fclose(cf);
+        }
     } else {
         // no reference without a state (a renamed or removed state would leave its picture behind)
         for (const auto& [name, h] : want) ok(have.count(name), name + " is in golden/hashes.txt but is no state of ScreenStates.h: delete it (or DBOY_UPDATE_GOLDEN=1 rewrites the list)");
         for (const auto& [name, h] : have) ok(want.count(name), name + " has no line in golden/hashes.txt: DBOY_UPDATE_GOLDEN=1");
     }
+    printf("largest display list: %zu B (%s) of the %zu B frame arena\n", mostUsed, mostName.c_str(), gfx::kFrameArenaBytes);
     printf("%zu screens, %d of %d checks failed\n", have.size(), fails, checks);
     return fails ? 1 : 0;
 }

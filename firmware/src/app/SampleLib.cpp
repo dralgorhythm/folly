@@ -3,6 +3,8 @@
 #include <math.h>
 #include <string.h>
 
+#include "app/Roles.h"
+
 namespace app {
 
 int SampleLib::addCategory(const char* name) {
@@ -157,6 +159,9 @@ struct Gen {
         it.data = d;
         it.path = nullptr;
         it.bad = 0;
+        it.role = SampleLib::roleOfFolder(cat);   // (FX: none)
+        it.root = 0;
+        it.partial = 0;
         used += n;
     }
 };
@@ -195,6 +200,85 @@ void buildFactorySamples(SampleLib& lib, int16_t* storage, size_t capacity) {
         const double w = sin(3.141592653589793 * (t / 1.1 < 1 ? t / 1.1 : 1));
         return s.y * w * w;
     });
+}
+
+// ---- tags (C11)
+
+static char upc(char c) { return c >= 'a' && c <= 'z' ? (char)(c - 32) : c; }
+
+static bool sameWord(const char* a, size_t na, const char* b) {   // a[0..na) is b, capitals not counted
+    size_t i = 0;
+    for (; i < na && b[i]; ++i) if (upc(a[i]) != upc(b[i])) return false;
+    return i == na && !b[i];
+}
+
+static uint8_t roleOfWord(const char* w, size_t n) {
+    for (int i = 1; i < kRoleCount; ++i)
+        if (isSoundRole((uint8_t)i) && sameWord(w, n, kRoles[i].name)) return (uint8_t)i;
+    // what sample_prep.py's words file under a role, as a folder might be named
+    static const struct { const char* word; Role role; } kAlias[] = {
+        {"HIHAT", Role::Hat}, {"HH", Role::Hat}, {"CLAP", Role::Snare}, {"RIM", Role::Snare}, {"CYMBAL", Role::Ride},
+        {"CRASH", Role::Ride}, {"SUB", Role::Bass}, {"KEYS", Role::Chord}, {"STAB", Role::Chord}};
+    for (const auto& a : kAlias) if (sameWord(w, n, a.word)) return (uint8_t)a.role;
+    return 0;
+}
+
+uint8_t SampleLib::roleOfFolder(const char* folder) {
+    size_t end = strlen(folder);
+    while (end > 0 && folder[end - 1] == ' ') --end;
+    size_t at = end;
+    while (at > 0 && folder[at - 1] != ' ' && folder[at - 1] != '_' && folder[at - 1] != '-') --at;
+    const char* w = folder + at;
+    const size_t n = end - at;
+    if (const uint8_t r = roleOfWord(w, n)) return r;
+    return n > 1 && upc(w[n - 1]) == 'S' ? roleOfWord(w, n - 1) : 0;   // KICKS, Hats
+}
+
+constexpr int kTagFields = 3;   // the columns the device reads: name, role, root
+
+int SampleLib::applyTags(int first, int end, const char* text, size_t n, size_t* used) {
+    int tagged = 0;
+    size_t at = 0;
+    while (at < n) {
+        size_t eol = at;
+        while (eol < n && text[eol] != '\n') ++eol;
+        if (eol == n && used) break;   // a part line: the caller reads on
+        const char* f[kTagFields] = {text + at, nullptr, nullptr};
+        size_t len[kTagFields] = {0, 0, 0};
+        int k = 0;
+        for (size_t i = at; i <= eol && k < kTagFields; ++i) {
+            if (i == eol || text[i] == '\t' || text[i] == '\r') {
+                len[k] = (size_t)(text + i - f[k]);
+                if (i == eol || text[i] == '\r') { ++k; break; }
+                if (++k < kTagFields) f[k] = text + i + 1;
+            }
+        }
+        at = eol + 1;
+        if (k < 2 || len[0] == 0 || f[0][0] == '#') continue;
+        int hit = -1;
+        for (int i = first; i < end && hit < 0; ++i) {
+            const char* p = items[i].path;
+            if (!p) continue;
+            const char* slash = strrchr(p, '/');
+            if (sameWord(f[0], len[0], slash ? slash + 1 : p)) hit = i;
+        }
+        if (hit < 0) continue;
+        items[hit].role = roleOfWord(f[1], len[1]);   // (a role the device has no use for, BREAK or VOX: none)
+        int root = 0;
+        for (size_t i = 0; k == kTagFields && i < len[2] && f[2][i] >= '0' && f[2][i] <= '9'; ++i) root = root * 10 + (f[2][i] - '0');
+        items[hit].root = (uint8_t)(root > 0 && root < 128 ? root : 0);
+        ++tagged;
+    }
+    if (used) *used = at < n ? at : n;
+    return tagged;
+}
+
+int SampleLib::keyShift(int i, int key) const {
+    if (i < 0 || i >= count || !items[i].root) return 0;
+    const RoleGroup g = roleDesc(items[i].role).group;
+    if (g != RoleGroup::Harmony && g != RoleGroup::Air) return 0;
+    int s = ((key - items[i].root) % 12 + 12) % 12;
+    return s > 6 ? s - 12 : s;
 }
 
 }  // namespace app

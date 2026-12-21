@@ -4,6 +4,9 @@
 #include <stdint.h>
 
 #include "audio/PatchMap.h"
+#include "audio/StealFade.h"
+#include "audio/VoicePool.h"
+#include "core/Capacity.h"
 #include "lean/LeanDsp.h"
 
 // A synth part's voices in the lean engine (docs/LEAN_VOICE.md). It takes the same audio::Patch as audio::CathodePart (the panel's nine pages), so the
@@ -59,10 +62,16 @@ struct Params {
 };
 
 void makeParams(const audio::Patch& p, const audio::SharedTables& tables, Params& out);
+uint8_t modelOfFilter(int costFilter);   // the Model makeParams gives a cost::Filter (audio::Patch::f1/f2)
 
-class Part {
+// The voices the synth parts share: audio/VoicePool.h, with the C3 engine lanes as its other clients from the cutover.
+using VoicePool = audio::VoicePool;
+
+class Part final : public audio::VoiceClient {
    public:
-    void init(float sampleRate, const audio::SharedTables& tables);
+    // `pool`: the voices this part shares with the others (the instrument's). Without one the part gets a pool of its own, kMaxVoices deep (the
+    // host tools that play one part).
+    void init(float sampleRate, const audio::SharedTables& tables, VoicePool* pool = nullptr);
     // Starts a note on a free voice (the oldest is taken when all are busy). Returns the voice, or -1.
     int noteOn(int note, float vel01, const Params& p);
     void noteOff(int note);
@@ -77,13 +86,27 @@ class Part {
     void setWheel(float v) { wheel_ = v; }
     void setPressure(float v) { pressure_ = v; }
     int activeVoices() const;
+    bool busy() const;          // a voice sounds, or the fade-out of one the pool took to another part still plays: render() has work
     bool voiceUsed(int v) const;
     // Adds `frames` samples (a multiple of kCtl, at most 64) of every sounding voice, times gain, into left/right (not cleared).
     void render(float* left, float* right, int frames, float gain = 1.0f);
 
+    // audio::VoiceClient (the pool, when it steals)
+    Kind voiceKind() const override { return kLean; }
+    bool voiceHeld(const void* voice) const override;
+    void fadeVoice(void* voice, float* l, float* r, int frames) override;
+    void voiceTaken(int slot) override { drop(slot, false); }
+
+   public:
+    struct Voice;   // public for the CATHODE engine row (lean::c3), which holds one per pool slot
    private:
-    struct Voice;
+    // A slot holds a pool voice while its note sounds (nullptr: idle). What a voice carries from one note to the next on the same slot (the
+    // oscillators' phases: a fresh note does not reset them) stays with the slot, so which pool voice a note gets changes nothing audible.
+    struct Residue { uint32_t ph1 = 0, ph2 = 0, phSub = 0; };
     Voice* v_[kMaxVoices] = {};
+    Residue res_[kMaxVoices];
+    VoicePool* pool_ = nullptr;
+    void drop(int slot, bool giveBack = true);   // the slot's voice goes back to the pool (its phases stay with the slot); false: the pool took it
     const nemesis::dsp::Wavetable* shapes_ = nullptr;   // the basic shapes (the sub's sine)
     float sr_ = 44100.0f;
     int cap_ = kMaxVoices;
@@ -91,9 +114,30 @@ class Part {
     float bend_ = 0, wheel_ = 0, pressure_ = 0;   // bend -1..1 (times the patch's BEND RNG), wheel and pressure 0..1
     float lfoPhase_ = 0.0f, lfoRate_ = 1.0f;       // the LFO is free-running and shared by the part's voices
     void renderVoice(Voice& v, float* left, float* right, int frames);
+   public:
+    struct VoiceEnv { float sr, lfoPhase, lfoRate, bend, wheel, pressure, gain; };   // what a voice reads of its part
+    static void renderWith(Voice& v, const VoiceEnv& e, float* left, float* right, int frames);
+    static void startWith(Voice& v, const Params& p, int note, float vel01, float sr, bool fresh, uint32_t order, uint32_t& rng, int detune = 0);
+    static void applyWith(Voice& v, const Params& p, float sr);
+   private:
     float gain_ = 1.0f;
     friend struct VoiceAccess;
 };
+
+// The CATHODE engine row's view of a voice (engines/Cathode.cpp): a pool slot holding a part's Voice.
+namespace c3 {
+size_t voiceBytes();
+bool sounding(const void* voice);
+bool held(const void* voice);
+uint32_t gen(const void* voice);
+void start(void* voice, const Params& p, uint32_t gen, uint32_t bankGen, int note, float vel01, float sr, uint32_t order, uint32_t& rng, int detune = 0);   // detune: cents
+void release(void* voice);
+// Build what every voice shares (the PD tables), at boot: a pool voice has no prepare() of its own, so without this the first note ever
+// rendered builds them in the audio interrupt (K3: one block of 36 u after the first PLAY).
+void warm();
+// t: the shared tables (null: none to follow); a voice re-points its banks when their bankGen has moved since it last looked
+void render(void* voice, const Params& p, uint32_t gen, const audio::SharedTables* t, const Part::VoiceEnv& e, float* l, float* r, int n);
+}  // namespace c3
 
 }  // namespace lean
 

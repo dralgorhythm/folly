@@ -7,32 +7,58 @@
 
 // The 960 x 540 NT35510 panel on its 16-bit parallel bus (port B = data, RS/WR/CS/RD/RESET/BL on their own pins), driven the way the
 // stock firmware drives it: the start-up sequence and the bus strobes are the stock ones. On top: a presenter that rasterises a frame
-// strip by strip into internal RAM and sends only the 32 x 20 tiles whose contents changed since the last frame.
+// strip by strip into internal RAM and sends only the 32 x 20 tiles whose contents changed since the last frame. A tile whose display-list
+// signature (gfx::Canvas::signatures) did not move is neither rasterised nor hashed; the others are hashed by their pixels as before, so the
+// tiles sent are exactly those whose pixels changed.
+//
+// The host builds this file with DBOY_LCD_FAKE_BUS (tests/board/FakeLcdBus.cpp supplies the bus): the tests record what reaches the panel.
 namespace board {
 
 class Lcd {
    public:
     void init();                                  // reset, start-up sequence, landscape, black, backlight on
-    void present(const gfx::Canvas& frame);       // main loop
-    void showBootImage();                         // once, at power-on: the picture in flash (gfx/BootImage.h). The panel keeps it until the next present()
+    // A frame, in one go (start + resume to the end). The frame must not change until it is out.
+    void present(const gfx::Canvas& frame) { start(frame); while (!resume(0)) {} }
+    // A frame over several main-loop passes: start() takes its signatures, each resume() sends whole strips until budgetUs is spent (at
+    // least one strip a pass; 0 = no limit) and says whether the frame is out. The canvas must stay as it is until then. A start() over a
+    // frame not yet out sends every tile of the new one.
+    void start(const gfx::Canvas& frame);
+    bool resume(uint32_t budgetUs);
+    bool busy() const { return frame_ != nullptr; }
     void backlight(bool on);
     // Screen saver: the panel's own display-off command (DISPOFF 0x2800 / DISPON 0x2900) and the backlight. Waking forces the whole next frame out again.
     void sleep(bool off);
 
-    // what the last present() did, for the CPU meter and tuning
+    // what the last whole frame did, for the CPU meter and tuning (lastPresentUs: the time its passes took, added up)
     uint32_t tilesSent = 0;
     uint32_t lastPresentUs = 0;
+    uint32_t tilesRastered = 0;   // tiles whose signature moved (the rest were skipped unrasterised)
+    // Where present()'s time goes, in cycles, summed over frames since the last resetSplit() (docs/BOARD_TESTING.md, board session):
+    // rastering the strips, the rest (signatures, hashing the tiles), sending the changed tiles over the bus
+    struct Split { uint64_t raster = 0, hash = 0, send = 0; uint32_t frames = 0, tiles = 0, maxFrame = 0, maxPass = 0; };   // maxPass: the longest resume()
+    Split split;
+    void resetSplit() { split = Split{}; }
+
+    static constexpr int kStripRows = 20, kTileW = 32;
+    static constexpr int kTilesX = gfx::kWidth / kTileW, kStrips = gfx::kHeight / kStripRows;
 
    private:
     void command(uint16_t c);
     void data(uint16_t d);
+    void power(bool on);                          // DISPON / DISPOFF and the backlight
     void window(int x0, int y0, int x1, int y1);
     void sendTile(const uint16_t* strip, int tx, int rows);
-    static constexpr int kStripRows = 20, kTileW = 32;
-    static constexpr int kTilesX = gfx::kWidth / kTileW, kStrips = gfx::kHeight / kStripRows;
-    uint32_t hash_[kStrips][kTilesX];
-    bool first_ = true;
+    static uint32_t ticks();                      // a free-running clock (the DWT cycle counter on the board)
+    static uint32_t ticksToUs(uint32_t t);
+    uint32_t hash_[kStrips][kTilesX];             // each tile's pixels, as last sent
+    uint32_t dirty_[kStrips];                     // the frame in progress: the tiles (bit tx) whose signature moved
+    const gfx::Canvas* frame_ = nullptr;          // the frame in progress
+    int strip_ = 0;                               // its next strip
+    uint32_t sent_ = 0, rastered_ = 0, spent_ = 0, rasterT_ = 0, sendT_ = 0;   // the frame in progress so far (time in ticks)
+    bool first_ = true;                           // the panel shows something the hashes do not know: send every tile
 };
+
+static_assert(Lcd::kTilesX <= 32, "a strip's dirty tiles are the bits of one word");
 
 }  // namespace board
 

@@ -1,77 +1,64 @@
 #include "app/modes/MixerMode.h"
 
+#include "app/Fmt.h"
+#include "app/FxParams.h"
 #include "app/Panel.h"
+#include "app/modes/FxMode.h"
 
 namespace app {
 
+namespace {
+constexpr int kCompActive = 0, kCompMix = 6;   // count-ok: COMP's ACTIVE and MIX value indices (app/FxParams.cpp kComp)
+}  // namespace
+
 void MixerMode::bindings(Bind b[8]) const {
-    if (sub_ == 3) { setBind(b, 3, AutoDeg); setBind(b, 4, CpuLoad); setBind(b, 5, DegradeB); return; }
-    for (int i = 0; i < kParts; ++i) setBind(b, i, sub_ == 0 ? BD::PartLevel : sub_ == 1 ? BD::PartVoices : BD::PartPrio, i);   // a knob for each part, A on T1
-    if (sub_ == 0) setBind(b, 7, BD::Master);
-    if (sub_ == 1) setBind(b, 7, CostB);
+    // ten sounds and eight knobs: the selected lane's sound (UP/DOWN and the lane keys pick it) on top, the whole mix below
+    const int s = p_.curSound();
+    setBind(b, 0, BD::PartLevel, s); setBind(b, 1, BD::LanePan, s); setBind(b, 2, BD::SendA, s); setBind(b, 3, BD::SendB, s);
+    setBind(b, 4, BD::Master); setBind(b, 5, MixComp); setBind(b, 6, FxMode::FxParam, FxMode::pack(FX_PUNCH, kPunchAmount)); setBind(b, 7, FxMode::FxParam, FxMode::pack(FX_PUNCH, kPunchWidth));
 }
 
-bool MixerMode::describe(const Bind& bd, int, Cell& c) const {
-    const Project& pj = p_.project();
-    switch (bd.id) {
-        case AutoDeg: c.label.add("AUTO DEGRADE"); c.value.add(p_.autoDegrade_ ? "ON" : "OFF"); return true;
-        case CpuLoad: {
-            const float load = p_.autoDegrade_ ? p_.status().cpuLoad() : 0.0f;
-            c.label.add("CPU LOAD"); c.value.num(jsRound(load * 100)).ch('%'); c.ro = true;
-            c.bar = load < 1 ? load : 1; c.warn = load >= 0.85f;
-            return true;
-        }
-        case DegradeB: {
-            const int lvl = p_.degradeLevel();
-            c.label.add("DEGRADE"); c.value.num(lvl).ch('/').num(p_.ladder().count); c.ro = true; c.warn = lvl > 0;
-            return true;
-        }
-        case CostB: {
-            const float total = voiceTotal(pj);
-            const int lvl = p_.degradeLevel();
-            c.label.add("COST"); c.value.fixed(total, 1).ch('/').num(kVoiceBudget); c.ro = true;
-            c.warn = total > kVoiceBudget; c.bar = total / kVoiceBudget < 1 ? total / kVoiceBudget : 1;
-            if (lvl > 0) { c.tag.add("EFF ").fixed(effTotal(pj, p_.ladder(), lvl), 1); c.costTag = true; }
-            return true;
-        }
-        default: return false;
-    }
+int MixerMode::compAmount() const {
+    const FxSettings& fx = p_.project().fx;
+    return fx.comp[kCompActive] ? fx.comp[kCompMix] : 0;
 }
 
-bool MixerMode::apply(const Bind& bd, int d) {
-    switch (bd.id) {
-        case AutoDeg: p_.autoDegrade_ = d > 0; p_.engine().setAutoDegrade(p_.autoDegrade_); return true;
-        default: return false;
-    }
-}
-
-bool MixerMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
-    switch (bd.id) {
-        case AutoDeg: value = p_.autoDegrade_ ? 1 : 0; lo = 0; hi = 1; return true;
-        default: return false;
-    }
-}
-
-// The bar describe() sets on the CPU LOAD / COST read-outs, without building the cell (Ui::knobPlace). Must track describe() above.
-float MixerMode::bar(const Bind& bd) const {
-    switch (bd.id) {
-        case CpuLoad: { const float load = p_.autoDegrade_ ? p_.status().cpuLoad() : 0.0f; return load < 1 ? load : 1; }
-        case CostB: { const float total = voiceTotal(p_.project()); return total / kVoiceBudget < 1 ? total / kVoiceBudget : 1; }
-        default: return -1.0f;
-    }
-}
-
-// the MIXER key again is the next view; from another mode it only opens the mixer (Panel::pressKey)
-bool MixerMode::key(Key k) {
-    if (k != Key::Mixer) return false;
-    cycleView();
+bool MixerMode::describe(const Bind& b, int i, Cell& c) const {
+    if (b.id == FxMode::FxParam) return fx_.describe(b, i, c);
+    if (b.id != MixComp) return false;
+    const int v = compAmount();
+    c.label.add("COMP");
+    if (v == 0) c.value.add("OFF");
+    else c.value.num(v * 100 / 127).ch('%');
+    c.bar = (float)v / 127.0f;
     return true;
 }
 
-void MixerMode::cycleView() {
-    static const char* const kViews[4] = {"MIXER 1/4: LEVELS", "MIXER 2/4: VOICES", "MIXER 3/4: PRIORITY", "MIXER 4/4: CPU AND DEGRADE"};
-    sub_ = (sub_ + 1) % 4;
-    p_.say(kViews[sub_]);
+bool MixerMode::apply(const Bind& b, int d) {
+    if (b.id == FxMode::FxParam) return fx_.apply(b, d);
+    if (b.id != MixComp) return false;
+    FxSettings& fx = p_.project().fx;
+    const int v = clampi(compAmount() + d, 0, 127);
+    fx.comp[kCompActive] = v > 0;   // 0 turns the compressor off; any amount turns it on at that MIX
+    if (v > 0) fx.comp[kCompMix] = (int16_t)v;
+    return true;
 }
+
+bool MixerMode::place(const Bind& b, int& value, int& lo, int& hi) const {
+    if (b.id == FxMode::FxParam) return fx_.place(b, value, lo, hi);
+    if (b.id != MixComp) return false;
+    value = compAmount(); lo = 0; hi = 127;
+    return true;
+}
+
+bool MixerMode::gap(const Bind& b, float& g) const { return b.id == FxMode::FxParam && fx_.gap(b, g); }
+
+float MixerMode::bar(const Bind& b) const {
+    if (b.id == FxMode::FxParam) return fx_.bar(b);
+    return b.id == MixComp ? (float)compAmount() / 127.0f : -1.0f;
+}
+
+// MIX's key again goes home: the panel map's rule (Ui::openPlace), so MIX has no keys of its own
+bool MixerMode::key(Key) { return false; }
 
 }  // namespace app

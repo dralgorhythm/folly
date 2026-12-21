@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Everything that is checked before a change goes in, on this computer: the host tests, the preset files, the DSP fork, the ARM build. CI runs --quick plus the ARM and WASM builds (.github/workflows/ci.yml).
 #   tools/check_all.sh           all of it
-#   tools/check_all.sh --quick   the host tests and the preset files only (about a minute)
+#   tools/check_all.sh --quick   the host tests and the preset files only (a few minutes; ctest runs one test per core)
 #   --allow-skip                 a full run passes with a step skipped for a missing toolchain or source (without it, a skip fails the run)
 set -u
 cd "$(dirname "$0")/.."
@@ -28,14 +28,9 @@ run cmake -S tests -B tests/build >/dev/null
 runf "error|\*\*\*" cmake --build tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
 mkdir -p content/data/wtp
 if [ ! -f content/data/wtp/wt004.wtp ]; then echo "making the wavetable pyramids (the audio test reads six of them)"; runf "converted" tests/build/wt_pyramid content/data/wavetables content/data/wtp; fi
-runf "tests passed|tests failed|Failed|FAIL" ctest --test-dir tests/build --output-on-failure
-
-step "the preset editor's data (web/www/preset-schema.js is what the firmware's tables make)"
-tmp=$(mktemp -d)
-if tests/build/preset_schema content/data/wavetables > "$tmp/schema.js"; then
-    if cmp -s "$tmp/schema.js" web/www/preset-schema.js; then echo "web/www/preset-schema.js matches the firmware"; else echo "FAILED: web/www/preset-schema.js differs from the firmware's tables: tests/build/preset_schema content/data/wavetables > web/www/preset-schema.js"; fail=1; fi
-else echo "FAILED: tests/build/preset_schema"; fail=1; fi
-rm -rf "$tmp"
+mkdir -p content/data/banks
+if [ ! -f content/data/banks/BANKS.NPK ]; then echo "baking PRISM's card banks (content/data/banks/BANKS.NPK)"; runf "banks" tests/build/bake_banks content/data/wavetables content/data/banks/BANKS.NPK; fi
+runf "tests passed|tests failed|Failed|FAIL" ctest --test-dir tests/build --output-on-failure -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
 
 step "the page's reading of wb_state (web/www/web-state.js is what web/src/WebState.def makes)"
 tmp=$(mktemp -d)
@@ -43,6 +38,29 @@ if tests/build/web_state > "$tmp/ws.js"; then
     if cmp -s "$tmp/ws.js" web/www/web-state.js; then echo "web/www/web-state.js matches web/src/WebState.def"; else echo "FAILED: web/www/web-state.js differs from WebState.def: tests/build/web_state > web/www/web-state.js"; fail=1; fi
 else echo "FAILED: tests/build/web_state"; fail=1; fi
 rm -rf "$tmp"
+
+step "the factory deck (content/deck/cards.json: ids, face lengths, slots, firmware names, plain lines)"
+runf "." python3 tools/deck.py check
+runf "reported|FAILED" python3 tools/deck.py --self-test
+step "the twelve Starters (each Starter's brief: sounds, worlds, lanes against the firmware; StarterTable.inc is what it bakes)"
+runf "starters:|FAILED" python3 tools/starters.py check
+runf "reported|FAILED" python3 tools/starters.py --self-test
+step "the factory phrases (content/phrases: KINDs, hits, notes, the palette's thirds, a phrase per Starter; PhraseTable.inc is what it bakes)"
+runf "phrases:|FAILED" python3 tools/phrases.py check
+runf "reported|FAILED" python3 tools/phrases.py --self-test
+
+step "factory engine presets (content/engines: the data against the engines, the files it bakes, the E1 E4 E6 render lints)"
+runf "engine_presets:.*(ok|FAILED|E[0-9]|not)|FAILED" python3 tools/engine_presets.py check
+runf "reported|FAILED" python3 tools/engine_presets.py --self-test
+
+step "data packs (content/packs/*: PACK.NPK is what src bakes to and reads back; damaged packs refused)"
+runf "." python3 tools/bake_pack.py check
+runf "reported|FAILED" python3 tools/bake_pack.py --self-test
+runf "reported|FAILED" python3 tools/sample_pack.py --self-test   # the sample packs' rules (bake_pack.py check runs them on content/packs)
+runf "sky:|FAILED" python3 tools/bake_sky.py check   # the Constellation world's star table (firmware/src/worlds/ConstellationSky.inc)
+
+step "generated tables (PRISM wavetables: firmware/src/engines/PrismTables.inc is what tools/gen_prism_tables.py makes)"
+runf "FAILED|differs" python3 tools/gen_prism_tables.py --check
 
 step "preset files"
 runf "." python3 tools/prs.py check content/presets
@@ -54,9 +72,11 @@ rm -rf "$tmp"
 step "second round (content/candidates, content/presets2) and the genre sets (content/synthwave, techno, synthpop, trance, ebm, royksopp, delerium, voice)"
 tmp=$(mktemp -d); mkdir "$tmp/all" "$tmp/cut"
 cp content/presets/*.PRS "$tmp/all/"
-for d in content/presets2 content/synthwave content/techno content/synthpop content/trance content/ebm content/royksopp content/delerium content/voice; do ls "$d"/*.PRS >/dev/null 2>&1 && cp "$d"/*.PRS "$tmp/all/"; done
+for d in content/presets2 content/synthwave content/techno content/synthpop content/trance content/ebm content/royksopp content/delerium content/voice content/prism content/engines; do ls "$d"/*.PRS >/dev/null 2>&1 && cp "$d"/*.PRS "$tmp/all/"; done
 runf "." python3 tools/prs.py check "$tmp/all" --renamed   # everything the card is given together: no id twice (genre_presets.py and cut_more.py also keep the names apart)
 runf "." python3 tools/prs.py check content/candidates
+runf "FAILED" python3 tools/prism_presets.py --check   # PRISM's own presets (content/prism, N-C4)
+runf "FAIL" python3 tools/factory_prism.py --check   # the firmware's own lanes as PRISM (content/prism-migrated -> app/FactoryPrism.h, N-C5)
 before=$fail
 run python3 tools/cut_more.py --out "$tmp/cut" >/dev/null
 if diff -rq "$tmp/cut" content/presets2 >/dev/null; then echo "content/presets2 is what cut_more.py makes"; else echo "FAILED: content/presets2 differs from what tools/cut_more.py makes from the ratings"; fail=1; fi
@@ -72,22 +92,34 @@ done
 [ $fail = $before ] && echo "the genre sets are what genre_presets.py makes"
 rm -rf "$tmp"
 
+step "change manifest (a changed golden or a looser docs/LEDGER.md needs a new docs/manifest/ entry; committed changes only)"
+if base=$(git merge-base origin/main HEAD 2>/dev/null); then run python3 tools/check_manifest.py "$base"; else echo "no origin/main here: CI checks it on the pull request"; fi
+
+step "count lint (no literal count outside firmware/src/core/Capacity.h unless // count-ok: <reason>; committed changes only)"
+if base=$(git merge-base origin/main HEAD 2>/dev/null); then run python3 tools/count_lint.py "$base"; else echo "no origin/main here: CI checks it on the pull request"; fi
+
 if [ $quick = 0 ]; then
     step "DSP fork against upstream"
     if [ -d ref/upstream ]; then runt 3 tools/check_fork.sh --no-sync; else skip "ref/upstream is not here (the private upstream sources)"; fi
-    step "the website (web/test: the librarian's protocol, the preset editor's bytes against the firmware and prs.py, the pages with real pointer events, then every lesson on the real firmware, all in headless Chrome)"
-    runt 2 node web/test/sysex.mjs
-    runt 2 node web/test/link.mjs
-    runt 3 node web/test/preset-edit.mjs
+    step "the website (web/test: the WASM play-through and kernels, then the pages with real pointer events in headless Chrome)"
+    if command -v emcmake >/dev/null; then   # the play-through in WASM against the host's hit-list goldens (tests/play)
+        [ -d build-play ] || run emcmake cmake -S tests/play -B build-play >/dev/null
+        runf "error" cmake --build build-play --target play_run -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
+        runt 4 node web/test/play.mjs build-play/play_run.js
+    else skip "no emcmake (Emscripten) for the WASM play-through (tests/play)"; fi
+    if command -v emcmake >/dev/null; then   # the world and engine kernels in WASM against the host's goldens (tests/kernels.cmake)
+        [ -d build-kernels ] || run emcmake cmake -S tests -B build-kernels >/dev/null
+        runf "error" cmake --build build-kernels -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
+        runf "tests passed|tests failed|Failed|FAIL" ctest --test-dir build-kernels --output-on-failure
+    else skip "no emcmake (Emscripten) for the WASM kernels (tests/kernels.cmake)"; fi
     [ -d build-web ] && run cmake --build build-web -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"   # (else these test the last engine built, not this code)
     if [ -f web/www/drumboy.wasm ]; then
-        [ -f web/www/data/prs.bin ] || runf "." python3 web/tools/make_data.py   # (a fresh clone has no data/: the simulated device starts from it)
+        [ -f web/www/data/prs.bin ] || runf "." python3 web/tools/make_data.py   # (a fresh clone has no data/)
         python3 web/serve.py 8799 >/dev/null 2>&1 &
         srv=$!
         sleep 1
         if kill -0 $srv 2>/dev/null; then
             runt 6 node web/test/site.mjs http://localhost:8799/
-            runt 4 node web/test/learn.mjs http://localhost:8799/
             kill $srv
         else echo "FAILED: web/serve.py did not start: is port 8799 taken?"; fail=1; fi
     else skip "no web/www/drumboy.wasm (the web build: see web/CMakeLists.txt)"; fi

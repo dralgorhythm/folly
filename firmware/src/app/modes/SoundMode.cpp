@@ -3,9 +3,119 @@
 #include "app/Looper.h"
 #include "app/Slicer.h"
 #include "app/Panel.h"
+#include "audio/Sounds.h"
 #include "app/WaveLib.h"
+#include "app/modes/Views.h"
+#include "engines/ColourParams.h"
+#include "engines/Registry.h"
+
+#include <math.h>
 
 namespace app {
+
+namespace {
+const char* (*gBankName)(int) = nullptr;
+}
+void setBankNames(const char* (*name)(int id)) { gBankName = name; }
+
+void formatDisplay(Text& out, const core::ParamDef& d, int v) {
+    using core::Display;
+    switch (d.show) {
+        case Display::List: out.add(d.list && v >= d.lo && v <= d.hi ? d.list[v - d.lo] : "?"); break;
+        case Display::Permille: out.num((v + 5) / 10).ch('%'); break;
+        case Display::Bipolar: out.sgn(v / 10).ch('%'); break;
+        case Display::Pitch: {   // tenths of a MIDI semitone: the note and its frequency
+            static const char* const kNotes[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+            const int semi = (v + 5) / 10;
+            const double hz = 440.0 * pow(2.0, (v / 10.0 - 69.0) / 12.0);
+            out.add(kNotes[((semi % 12) + 12) % 12]).num(semi / 12 - 1).ch(' ');
+            if (hz < 1000.0) out.num((long)(hz + 0.5)); else out.fixed(hz / 1000.0, 1).ch('k');
+            out.add("Hz");
+            break;
+        }
+        case Display::Semis: if (v > 0) out.ch('+'); out.fixed(v / 10.0, 1).add(" st"); break;
+        case Display::Ms: if (v >= 1000) out.fixed(v / 1000.0, 2).add(" s"); else out.num(v).add(" ms"); break;
+        case Display::TenthMs: out.fixed(v / 10.0, 1).add(" ms"); break;
+        case Display::TenthDb:
+            if (v <= d.lo && d.lo <= -600) out.add("OFF");
+            else { if (v > 0) out.ch('+'); out.fixed(v / 10.0, 1).add(" dB"); }
+            break;
+        case Display::Cycle: out.num((v * 360 + 500) / 1000).add(" deg"); break;
+        case Display::Bank: {
+            const char* n = v >= 0 && gBankName ? gBankName(v) : nullptr;
+            if (v < 0) out.add("BUILT-IN");
+            else if (n && *n) out.add(n);
+            else out.num(v);
+            break;
+        }
+        default: out.num(v); break;
+    }
+}
+
+bool SoundMode::descKnob(int page, int arg, DescKnob& k) const {
+    if (arg < 0 || arg >= cap::kPageKnobs) return false;
+    Sound& so = const_cast<Panel&>(p_).sound();
+    if (page == kFaceColour || page == kFaceColourDeep) {
+        const uint8_t i = (page == kFaceColour ? engines::colour::kPage : engines::colour::kDeepPage).knob[arg];
+        if (i == engines::kNoParam || i >= engines::colour::kParams || i >= cap::kColourParams) return false;
+        k = DescKnob{&engines::colour::kParamDefs[i], &so.colour[i], kLockColour + i};
+        return true;
+    }
+    if (page < kFaceEngine) return false;
+    int np = 0, nd = 0;
+    const engines::PageDef* pages = enginePages(so.engine, &np);
+    const core::ParamDef* defs = engines::paramsOf(so.engine, &nd);
+    if (!pages || !defs || enginePageOf(page) >= np) return false;
+    const uint8_t i = pages[enginePageOf(page)].knob[arg];
+    if (i == engines::kNoParam || i >= nd || i >= cap::kSoundParams) return false;
+    k = DescKnob{&defs[i], &so.params[i], i};
+    return true;
+}
+
+int SoundMode::descShown(const DescKnob& k) const {
+    const int pos = p_.lockPos();
+    return pos >= 0 ? lockValue(p_.pattern(), pos, (uint8_t)k.key, *k.value) : *k.value;
+}
+
+// A descriptor face's knob (U02): the row says its name, range and how it reads; there is no per-engine rule here. Step locks work as on any
+// page (an engine's value under its index, COLOUR's under kLockColour + index); the instrument plays an engine's locks, and COLOUR's sends.
+bool SoundMode::describeDesc(int arg, Cell& c) const {
+    DescKnob k;
+    if (!descKnob(p_.ps.page, arg, k)) { c.dis = true; c.why = Toast::NotUsedByEngine; return true; }
+    const int v = descShown(k);
+    // COLOUR's two sends feed the send slots (X10b): each is named by the effect its slot holds (DELAY and REVERB by default)
+    const engines::colour::Param sendA = engines::colour::DELAY, sendB = engines::colour::REVERB;
+    if (k.def == &engines::colour::kParamDefs[sendA] || k.def == &engines::colour::kParamDefs[sendB]) {
+        const int s = k.def == &engines::colour::kParamDefs[sendA] ? 0 : 1;
+        c.label.add(fxViewName(clampi(p_.project().fx.slots[s], 0, SLOT_EFFECTS - 1)));
+    } else {
+        c.label.add(k.def->name);
+    }
+    formatDisplay(c.value, *k.def, v);
+    c.bar = k.def->hi > k.def->lo ? (float)(v - k.def->lo) / (float)(k.def->hi - k.def->lo) : 0.0f;
+    c.lock = p_.lockHas(k.key);
+    return true;
+}
+
+bool SoundMode::applyDesc(int arg, int d) {
+    DescKnob k;
+    if (!descKnob(p_.ps.page, arg, k) || k.def->hi == k.def->lo) return true;
+    const uint16_t flags = descMul(*k.def) > 1 ? BF_FINE : 0;
+    const int pos = p_.lockPos();
+    if (pos < 0) {
+        *k.value = (int16_t)stepClamp(*k.value, d, k.def->lo, k.def->hi, flags, descMul(*k.def));
+        return true;
+    }
+    const int nv = stepClamp(descShown(k), d, k.def->lo, k.def->hi, flags, descMul(*k.def));
+    bool ok;
+    {
+        const AudioHold hold(p_.engine());   // (the pool shifts under the sequencer)
+        ok = setLock(p_.pattern(), pos, (uint8_t)k.key, (int16_t)nv);
+    }
+    if (!ok) p_.say(Panel::lockRefusal(p_.pattern(), pos));
+    p_.ps.markLockEdited();
+    return true;
+}
 
 void SoundMode::bindings(Bind b[8]) const {
     if (p_.ps.page == PG_SLC && edit_ && !p_.ps.lockOn) {
@@ -16,15 +126,6 @@ void SoundMode::bindings(Bind b[8]) const {
     for (int i = 0; i < 8; ++i) setBind(b, i, B::Param, i);
 }
 
-bool SoundMode::pageKey(int target) {
-    if (target == PG_SLC && p_.ps.mode == Mode::Sound && p_.ps.page == PG_SLC && !edit_ && !p_.ps.lockOn) {   // the key again: the slices one by one
-        edit_ = true;
-        p_.say("SLICE EDIT: ONE SLICE AT A TIME");
-        return true;
-    }
-    edit_ = false;
-    return false;
-}
 
 void SoundMode::fixSel(int count) { sel_ = clampi(sel_, 0, count > 0 ? count - 1 : 0); }
 
@@ -38,7 +139,7 @@ bool SoundMode::describe(const Bind& bd, int, Cell& c) const {
             const Slice* s = m ? &m->s[k] : nullptr;
             static const char* const kNames[] = {"SLICE", "START", "PITCH", "LEVEL", "REVERSE", "PLAYS", "SPLIT", "MERGE"};
             c.label.add(kNames[bd.id - SliceSel]);
-            if (!s) { c.dis = true; c.value.add("-"); return true; }
+            if (!s) { c.dis = true; c.why = Toast::NoSampleToSlice; c.value.add("-"); return true; }
             switch (bd.id) {
                 case SliceSel: c.value.num(k + 1).ch('/').num(m->count); break;
                 case SliceMove: c.value.fixed(lib.seconds(m->sample) * (float)s->start / (float)m->frames, 3).add(" s"); break;
@@ -46,25 +147,27 @@ bool SoundMode::describe(const Bind& bd, int, Cell& c) const {
                 case SliceLevel: c.value.num(s->level * 100 / 127).ch('%'); c.bar = s->level / 127.0f; break;
                 case SliceRev: c.value.add(s->flags & SLICE_REVERSE ? "ON" : "OFF"); break;
                 case SliceOn: c.value.add(s->flags & SLICE_MUTED ? "MUTED" : "ON"); break;
-                case SliceSplit: c.value.add("TURN RIGHT"); c.dis = m->count >= kSlices; if (c.dis) c.disabledMsg = "A SAMPLE HOLDS 32 SLICES"; break;
-                default: c.value.add("TURN RIGHT"); c.dis = k == 0; if (c.dis) c.disabledMsg = "THE FIRST SLICE HAS NONE BEFORE IT TO MERGE"; break;
+                case SliceSplit: c.value.add("TURN RIGHT"); c.dis = m->count >= kSlices; if (c.dis) c.why = Toast::SlicesFull; break;
+                default: c.value.add("TURN RIGHT"); c.dis = k == 0; if (c.dis) c.why = Toast::NothingToMerge; break;
             }
             return true;
         }
         case B::Param: {
+            if (isDescFace(p_.ps.page)) return describeDesc(arg, c);
             const Project& pj = p_.project();
             const int page = p_.ps.page;
-            const bool smp = p_.isSamplerPart(p_.ps.part);
+            const bool smp = p_.isSamplerPart(p_.curSound());
             const ParamDef& p = pageDef(page).p[arg];
-            Step* lk = p_.lockStep();
-            const uint8_t key = lockKey(page, arg);
-            const bool locked = lk && lk->hasLock(key);
-            const int val = locked ? lk->lockValue(key, 0) : p_.pageValue(page, arg);
+            const bool lk = p_.lockPos() >= 0;
+            const int key = p_.lockKeyFor(page, arg);
+            const bool locked = p_.lockHas(key);
+            const int val = p_.shownValue(page, arg);
             const int lo = p_.paramMin(page, arg), hi = p_.paramMax(page, arg);
             c.label.add(p.name);
             formatParam(c.value, page, arg, val, &lib);
             c.bar = hi > lo ? (float)(val - lo) / (float)(hi - lo) : 0.0f;
             c.dis = p.name[0] == '-' && p.name[1] == 0;
+            if (c.dis) c.why = Toast::NotOnThisPage;
             c.lock = locked;
             if (p.unit == Unit::Sample) p_.browser().cell(p_.pickFor(Panel::PickPage), c);
             // an oscillator on a wavetable: PD SHAPE is where in the table it plays, PD AMT does nothing; a bank whose file is not on the card is flagged
@@ -72,7 +175,7 @@ bool SoundMode::describe(const Bind& bd, int, Cell& c) const {
                 const int w = p_.pageValue(page, 0);
                 if (arg == 0) c.warn = waveIsBank(w) && !waveSet().present[waveBankOf(w) < kWaveBanks ? waveBankOf(w) : 0];
                 if (waveIsBank(w) && arg == 1) { c.label.clear(); c.label.add("POSITION"); }
-                if (waveIsBank(w) && arg == 2) { c.dis = true; c.value.clear(); c.value.add("-"); c.bar = 0.0f; }
+                if (waveIsBank(w) && arg == 2) { c.dis = true; c.why = Toast::NotUsedByBanks; c.value.clear(); c.value.add("-"); c.bar = 0.0f; }
                 if (!waveIsBank(w) && w != 0 && (arg == 1 || arg == 2)) c.idle = true;   // phase distortion bends a sine only
             }
             if (!smp) {   // what has no effect in the patch as it stands is dimmed (c.idle: the value can still be turned, a lock too)
@@ -81,20 +184,20 @@ bool SoundMode::describe(const Bind& bd, int, Cell& c) const {
             }
             if (page == PG_MOD && (arg == 0 || arg == 2 || arg == 3) && p_.shownValue(PG_MOD, 1) == 0) c.idle = true;   // the LFO has no depth: its rate, destination and shape do nothing
             if (page == PG_LOOP) {
-                const Lane& ll = p_.pattern().lanes[p_.curLaneIndex()];
+                const int li = p_.curLaneIndex();
                 if (arg == LP_XFADE) {
                     uint32_t ls = 0, le = 0;
                     double fade = 0, lap = 0;
-                    const int ss = ll.sample();
+                    const int ss = p_.laneSample(li);
                     c.value.clear();
                     if (val == 0) c.value.add("OFF");
-                    else if (ll.smpParam(PG_LOOP, LP_UNIT) == LOOP_PCT) c.value.fixed(val / 127.0 * 50.0, 1).ch('%');
+                    else if (p_.soundValue(li, PG_LOOP, LP_UNIT) == LOOP_PCT) c.value.fixed(val / 127.0 * 50.0, 1).ch('%');
                     else if (p_.shownLoop(ls, le, fade, lap, val, ss) && lib.items[ss].rate) c.value.fixed(fade * 1000.0 / lib.items[ss].rate, 1).add(" ms");   // (at most half the loop)
                     else c.value.fixed(kLoopFadeMaxMs * (val / 127.0) * (val / 127.0), 1).add(" ms");
                 }
-                if (ll.smpParam(PG_SMP, 3) != 2 || ll.smpParam(PG_SLC, SLC_MODE) == SLICE_SYNC) c.idle = true;   // only a looping sample has a loop
-                if ((arg == LP_SFINE || arg == LP_EFINE) && ll.smpParam(PG_LOOP, LP_AUTO) != AUTO_OFF) c.idle = true;
-                if (arg == LP_SEARCH && ll.smpParam(PG_LOOP, LP_AUTO) == AUTO_OFF) c.idle = true;
+                if (p_.soundValue(li, PG_SMP, 3) != 2 || p_.soundValue(li, PG_SLC, SLC_MODE) == SLICE_SYNC) c.idle = true;   // only a looping sample has a loop
+                if ((arg == LP_SFINE || arg == LP_EFINE) && p_.soundValue(li, PG_LOOP, LP_AUTO) != AUTO_OFF) c.idle = true;
+                if (arg == LP_SEARCH && p_.soundValue(li, PG_LOOP, LP_AUTO) == AUTO_OFF) c.idle = true;
             }
             if (p.unit == Unit::MidiCh) {   // the lanes have the channels now (PROJECT, view 2); the part's own is kept in the file, unused
                 c.value.clear();
@@ -104,9 +207,9 @@ bool SoundMode::describe(const Bind& bd, int, Cell& c) const {
                 return true;
             }
             if (!smp) {
-                if ((page == PG_FLT1 || page == PG_FLT2) && arg == 0 && !locked && menuHeavy(val) && (page == PG_FLT1 || descOf(pj, p_.ps.part).f2On))
+                if ((page == PG_FLT1 || page == PG_FLT2) && arg == 0 && !locked && menuHeavy(val) && (page == PG_FLT1 || descOf(pj, p_.curSound()).f2On))
                     c.tag.add("HEAVY ");
-                if (!lk) costBadge(c.tag, pj, p_.ps.part, page, arg);
+                if (!lk) costBadge(c.tag, pj, p_.curSound(), page, arg);
                 c.costTag = !c.tag.empty();
             }
             return true;
@@ -145,7 +248,7 @@ bool SoundMode::apply(const Bind& bd, int d) {
                 case SliceOn: s.flags = (uint8_t)(d < 0 ? s.flags | SLICE_MUTED : s.flags & ~SLICE_MUTED); break;
                 case SliceSplit: {
                     const SampleItem* it = e.sample < p_.samples().count ? &p_.samples().items[e.sample] : nullptr;
-                    if (!splitSlice(e, sel_, it && it->data && it->length == e.frames ? it->data : nullptr)) { p_.say(e.count >= kSlices ? "A SAMPLE HOLDS 32 SLICES" : "THIS SLICE IS TOO SHORT TO SPLIT"); return true; }
+                    if (!splitSlice(e, sel_, it && it->data && it->length == e.frames ? it->data : nullptr)) { p_.say(e.count >= kSlices ? Toast::SlicesFull : Toast::SliceTooShort); return true; }
                     break;
                 }
                 default:
@@ -162,17 +265,19 @@ bool SoundMode::apply(const Bind& bd, int d) {
             return true;
         }
         case B::Param: {
+            if (isDescFace(p_.ps.page)) return applyDesc(arg, d);
             Project& pj = p_.project();
             const int page = p_.ps.page;
-            const int part = p_.ps.part;
+            const int part = p_.curSound();
             const ParamDef& p = pageDef(page).p[arg];
             if (p.unit == Unit::Sample) { p_.pickTurn(p_.pickFor(Panel::PickPage), sg); return true; }
             const int lo = p_.paramMin(page, arg), hi = p_.paramMax(page, arg);
             if (hi == lo || (p.name[0] == '-' && p.name[1] == 0)) return true;
             // fine-vs-coarse as the field table's BF_FINE: a list, a sample or a short range turns one step each way, else a detent each (stepClamp)
             const uint16_t flags = (p.list || p.unit == Unit::Sample || hi - lo <= 24) ? 0 : BF_FINE;
-            Step* lk = p_.lockStep();
-            const uint8_t key = lockKey(page, arg);
+            const int pos = p_.lockPos();
+            const bool lk = pos >= 0;
+            const int key = p_.lockKeyFor(page, arg);
             if (p.unit == Unit::Wave && !lk) {   // WAVE walks through the basic waves, then the banks the card has (a bank's file is loaded when it is picked)
                 int16_t& v = p_.pageValue(page, arg);
                 int nv = v;
@@ -183,34 +288,40 @@ bool SoundMode::apply(const Bind& bd, int d) {
             }
             if (lk) {
                 const bool lockable = !(page == PG_GLOB || p.unit == Unit::Wave || (p.name[0] == '-' && p.name[1] == 0) || (page == PG_SLC && arg != SLC_SLICE && arg != SLC_RANDOM && arg != SLC_REVRND) || (page == PG_LOOP && arg != LP_XFADE));
-                if (!lockable) { p_.say("NOT LOCKABLE"); return true; }
-                const int val = lk->lockValue(key, p_.pageValue(page, arg));
+                if (!lockable || key < 0) { p_.say(Toast::NotLockable); return true; }
+                const int val = p_.shownValue(page, arg);
                 int nv = stepClamp(val, d, lo, hi, flags, 1);
                 if (!p_.isSamplerPart(part)) {
-                    Text t;
-                    nv = lockedValue(pj, part, key, nv, *lk, t);
-                    if (!t.empty()) p_.say(t.c_str());
+                    ToastMsg t;
+                    Lock locks[kLocksPerStep];
+                    const int n = p_.engineLocks(pos, locks);
+                    nv = lockedValue(pj, part, (uint8_t)key, nv, locks, n, t);
+                    if (t) p_.say(t);
                 }
-                if (!lk->setLock(key, (int16_t)nv)) p_.say("A STEP HOLDS 8 LOCKS");
+                bool ok;
+                {
+                    const AudioHold hold(p_.engine());   // (the pool shifts under the sequencer)
+                    ok = setLock(p_.pattern(), pos, (uint8_t)key, Panel::toLock(key, nv));
+                }
+                if (!ok) p_.say(Panel::lockRefusal(p_.pattern(), pos));
                 p_.ps.markLockEdited();
             } else {
                 int16_t& v = p_.pageValue(page, arg);
                 const int before = v;
                 v = (int16_t)stepClamp(v, d, lo, hi, flags, 1);
-                if (page == PG_GLOB && arg == 4) for (Part& q : pj.parts) q.pages[PG_GLOB][4] = v;   // (the project's, shown on every part)
+                if (page == PG_GLOB && arg == 4) for (Sound& q : pj.sounds) audio::sounds::pagesOf(q)[PG_GLOB][4] = v;   // (the project's, shown on every sound)
                 if (page == PG_SMP || page == PG_LOOP) p_.loopKnobAt_ = p_.clock().nowMs();
                 if (page == PG_LOOP && arg == LP_AUTO && v != before && v != AUTO_OFF)   // a search measures how alike the ends are: the fade made to use that
-                    p_.pattern().lanes[p_.curLaneIndex()].smpParam(PG_LOOP, LP_CURVE) = CURVE_MATCH;
-                if (page == PG_SLC && (arg == SLC_SENS || arg == SLC_GRID)) { p_.sliceCutFor_ = p_.pattern().lanes[p_.curLaneIndex()].sample(); p_.sliceCutAt_ = p_.clock().nowMs(); }
+                    p_.pageValue(PG_LOOP, LP_CURVE) = CURVE_MATCH;
+                if (page == PG_SLC && (arg == SLC_SENS || arg == SLC_GRID)) { p_.sliceCutFor_ = p_.laneSample(p_.curLaneIndex()); p_.sliceCutAt_ = p_.clock().nowMs(); }
                 if (page == PG_SLC && arg == SLC_MODE) {
-                    Lane& sl = p_.pattern().lanes[p_.curLaneIndex()];
-                    const int si = sl.sample();
-                    if (si >= 0 && si < p_.samples().count && v != SLICE_OFF && before == SLICE_OFF) sl.smpParam(PG_SLC, SLC_BEATS) = (int16_t)guessBeats(p_.samples().items[si].length, p_.samples().items[si].rate, pj.bpm);   // turned on: how long is this loop?
+                    const int si = p_.laneSample(p_.curLaneIndex());
+                    if (si >= 0 && si < p_.samples().count && v != SLICE_OFF && before == SLICE_OFF) p_.pageValue(PG_SLC, SLC_BEATS) = (int16_t)guessBeats(p_.samples().items[si].length, p_.samples().items[si].rate, pj.bpm);   // turned on: how long is this loop?
                     p_.refreshSlices();
                 }
                 if (!p_.isSamplerPart(part) && (page == PG_FLT1 || page == PG_FLT2) && (arg == 0 || (page == PG_FLT2 && arg == 5))) {
-                    Text t;
-                    if (enforceHeavy(pj, part, page, arg, t)) p_.say(t.c_str());
+                    ToastMsg t;
+                    if (enforceHeavy(pj, part, page, arg, t)) p_.say(t);
                 }
             }
             return true;
@@ -219,15 +330,24 @@ bool SoundMode::apply(const Bind& bd, int d) {
     }
 }
 
+// SHIFT + OK saves the sound as a preset; OK on the SLICE face turns the slice knobs on and off (the slices one by one)
 bool SoundMode::key(Key k) {
-    if (k != Key::Ok || !p_.ps.shift) return false;
-    p_.openSaveMode();
+    if (k != Key::Ok) return false;
+    if (p_.ps.shift) { p_.openSaveMode(); return true; }
+    if (p_.ps.page != PG_SLC || p_.ps.lockOn) return false;
+    edit_ = !edit_;
+    p_.say(edit_ ? Toast::OneSliceAtATime : Toast::WholeSample);
     return true;
 }
 
 bool SoundMode::gap(const Bind& bd, float& g) const {
     if (bd.id != B::Param) return false;
     const int page = p_.ps.page, arg = bd.arg;
+    if (isDescFace(page)) {
+        DescKnob k;
+        g = descKnob(page, arg, k) && k.def->hi > k.def->lo ? (float)descMul(*k.def) / (float)(k.def->hi - k.def->lo) : 0.0f;
+        return true;
+    }
     if (pageDef(page).p[arg].unit == Unit::Sample) {
         const int s = p_.samples().catSize(p_.browser().folder(p_.pickFor(Panel::PickPage)));
         g = s > 1 ? 1.0f / (float)(s - 1) : 0.0f;
@@ -249,14 +369,17 @@ float SoundMode::bar(const Bind& bd) const {
         }
         case B::Param: {
             const int page = p_.ps.page, arg = bd.arg;
+            if (isDescFace(page)) {
+                DescKnob k;
+                if (!descKnob(page, arg, k)) return -1.0f;
+                return k.def->hi > k.def->lo ? (float)(descShown(k) - k.def->lo) / (float)(k.def->hi - k.def->lo) : 0.0f;
+            }
             const ParamDef& p = pageDef(page).p[arg];
             if (p.unit == Unit::Sample) return p_.browser().bar(p_.pickFor(Panel::PickPage));   // the folder knob's place
             if (p.unit == Unit::MidiCh) return 0.0f;                                           // held in the lanes now (PROJECT), read-only here
-            const bool smp = p_.isSamplerPart(p_.ps.part);
+            const bool smp = p_.isSamplerPart(p_.curSound());
             if (!smp && (page == PG_OSC1 || page == PG_OSC2) && arg == 2 && waveIsBank(p_.pageValue(page, 0))) return 0.0f;   // a wavetable's PD AMT does nothing
-            Step* lk = p_.lockStep();
-            const uint8_t key = lockKey(page, arg);
-            const int val = (lk && lk->hasLock(key)) ? lk->lockValue(key, 0) : p_.pageValue(page, arg);
+            const int val = p_.shownValue(page, arg);
             const int lo = p_.paramMin(page, arg), hi = p_.paramMax(page, arg);
             return hi > lo ? (float)(val - lo) / (float)(hi - lo) : 0.0f;
         }

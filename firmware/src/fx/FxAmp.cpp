@@ -29,14 +29,20 @@ void FxAmp::apply() {
     if (s.model <= 0) return;
     // every setter re-resolves a good part of the amp (about 5 us on the host: nearly a block's worth): only what moved is pushed
     const bool all = !primed_ || s.model != have_.model;
-    if (all) amp_.setModel(kModel[s.model > 4 ? 4 : s.model]);
-    if (all || s.drive != have_.drive) amp_.setGainDb(s.drive * 36.0f);
-    if (all || s.bassDb != have_.bassDb) amp_.setBassPercent(50.0f + s.bassDb / 12.0f * 50.0f);
-    if (all || s.midDb != have_.midDb) amp_.setMidPercent(50.0f + s.midDb / 12.0f * 50.0f);
-    if (all || s.trebleDb != have_.trebleDb) amp_.setTreblePercent(50.0f + s.trebleDb / 12.0f * 50.0f);
-    if (all || s.presence != have_.presence) amp_.setPresencePercent(s.presence * 100.0f);
-    if (all || s.cab != have_.cab) amp_.setCab(kCab[s.cab < 0 ? 0 : s.cab > 3 ? 3 : s.cab]);
-    if (all || s.levelDb != have_.levelDb) amp_.setLevelDb(s.levelDb);
+    if (all) {   // a new model moves every row: one refresh (FIREFORK B16), not eight (3.5x a steady block on M7)
+        amp_.setVoicing(kModel[s.model > 4 ? 4 : s.model], s.drive * 36.0f, 50.0f + s.bassDb / 12.0f * 50.0f, 50.0f + s.midDb / 12.0f * 50.0f,
+                        50.0f + s.trebleDb / 12.0f * 50.0f, s.presence * 100.0f, kCab[s.cab < 0 ? 0 : s.cab > 3 ? 3 : s.cab], s.levelDb);
+        have_ = s;
+        primed_ = true;
+        return;
+    }
+    if (s.drive != have_.drive) amp_.setGainDb(s.drive * 36.0f);
+    if (s.bassDb != have_.bassDb) amp_.setBassPercent(50.0f + s.bassDb / 12.0f * 50.0f);
+    if (s.midDb != have_.midDb) amp_.setMidPercent(50.0f + s.midDb / 12.0f * 50.0f);
+    if (s.trebleDb != have_.trebleDb) amp_.setTreblePercent(50.0f + s.trebleDb / 12.0f * 50.0f);
+    if (s.presence != have_.presence) amp_.setPresencePercent(s.presence * 100.0f);
+    if (s.cab != have_.cab) amp_.setCab(kCab[s.cab < 0 ? 0 : s.cab > 3 ? 3 : s.cab]);
+    if (s.levelDb != have_.levelDb) amp_.setLevelDb(s.levelDb);
     have_ = s;
     primed_ = true;
 }

@@ -96,7 +96,7 @@ The six synths need what three did not, so:
 
 - **Lean voice only on the board.** Seven CATHODE engines would not fit the SDRAM, so a build with `DBOY_LEAN_DEFAULT` leaves that engine out (`DBOY_OLD_ENGINE=0`). Flash went from 856 KB to 439 KB, and the board's `lean off` does nothing. The web build and the host tests keep the old engine for comparison.
 - **Six wavetables in memory**, up from three. 41% of the presets use one, and a table is about 1 MB. They come out of the SDRAM the old engines left free.
-- **Voices in two places.** A part's first three voices are in DTCM; the fourth and fifth in internal RAM, which shares the D-cache. A part takes its lowest free voice first, so this only touches a part playing four or five notes.
+- **One shared pool, all in DTCM.** The parts draw their voices from one pool of `cap::kVoices` (16, `lean::VoicePool`, S03 #130); a part holds a voice only while it sounds. With every voice sounding, a new note takes the oldest voice already in its release, across the parts, else the oldest held one. The oscillator phases a voice carries from note to note stay with the part's slot, so which pool voice a note gets changes nothing audible.
 - **Silent parts cost little.** The effects section skips a part with nothing in its buffers, and with no signal to protect a send lands at once.
 - **MIXER has four views:** LEVELS, VOICES, PRIORITY, CPU. In the first three each knob is one part, A on T1 to G on B3.
 

@@ -155,7 +155,7 @@ the next step plays the part's normal sound again.
 
 ## 6d. Sampler instrument and navigation
 
-- **A part is either CATHODE or SAMPLER** (set with the INSTRUMENT knob in the browser). A sampler part is drum-style: each of its lanes plays
+- **A part is either CATHODE or SAMPLER** (set with the TYPE knob in the browser). A sampler part is drum-style: each of its lanes plays
   its own sample, with its own sample page (sample, start, end, play mode one-shot / gated / loop, pitch, fine, reverse, level), filter,
   amp envelope and choke group. A CATHODE part keeps its patch per part.
 - **Sampler pages reuse the right-hand keys**: OSC 1 opens SAMPLE, FILTER 1 / AMP / MOD / GRIT / GLOBAL work as on a synth, OSC 2 opens SLICE, SUB opens LOOP, and the key
@@ -223,14 +223,14 @@ the next step plays the part's normal sound again.
   with the other locks. One drum lane can then carry several sounds (kick, rim and clap on one lane), which frees lanes for other parts.
 - **SHIFT + T3** moves a lane to another part. Without SHIFT the knob only says how to do it: a setup move must not happen by a stray turn.
 
-## 6f. Decisions from the usability review (docs/UX_REVIEW.md), mockup version 11
+## 6f. Decisions from the usability review (docs/archive/UX_REVIEW.md), mockup version 11
 
 | # | Decision |
 |---|---|
 | 1 | One name per parameter: ROOT, LENGTH, HITS, ROTATE everywhere; NOTE only for the step's note offset. |
 | 2 | Lock colour lime and dashed; cursor solid white; playhead a white underline. |
 | 3 | Pressing a step key selects it; hold + turn edits that step; tap toggles; hold + release without turning opens its lock. |
-| 4 | One-level undo: SHIFT + ○. Undoable: clearing edits, emptying a lane (○ twice; one undo restores what was there before the first press), paste, loading a preset or a sample. Switching a part between synth and sampler (BROWSE T4) needs SHIFT. |
+| 4 | Undo, eight deep (design L20): UNDO, or SHIFT + ○, takes back the last undoable action, again and again; a ninth lets the oldest go. Undoable: clearing edits, emptying a lane (○ twice; one undo restores what was there before the first press), paste, loading a preset or a sample. Switching a part between synth and sampler (BROWSE T4) needs SHIFT. |
 | 5 | The printed legends stay. FILL is a real fill: hold it and every Euclid lane plays twice its hits; ● keeps the re-roll. |
 | 6 | Units everywhere: Hz for cutoff and HPF, ms / s for envelopes, % for amounts and levels, L/C/R for pan, st / ct / oct for pitch, kHz for the converter rate, Hz for the LFO rate, bit for bit depth. |
 | 7 | Graph captions at the top right, clear of the PART label. |
@@ -246,7 +246,7 @@ the next step plays the part's normal sound again.
 | 17 | VOICES lives only in the MIXER (a part setting); AMP B4 is now VEL>ATK (a harder hit attacks faster). |
 | 18 | On a sampler part FLT 2 is dark and says "NOT ON A SAMPLER PART". OSC 2 opens SLICE and SUB opens LOOP. |
 | 19 | PLAY: Euclid hits filled, tapped-on steps hollow, tapped-off hits crossed. |
-| 20 | SHIFT stays where it is; on value knobs it means coarse, on setup knobs (T3 PLAYED BY, T4 INSTRUMENT) "really do it", and those knobs are marked SHIFT. |
+| 20 | SHIFT stays where it is; on value knobs it means coarse, on setup knobs (T3 PLAYED BY, T4 TYPE) "really do it", and those knobs are marked SHIFT. |
 
 **Wording:** PATTERN means only the P1-P4 container (all 10 lanes and their steps). The rhythm a lane's LENGTH, HITS and ROTATE produce is
 the **Euclid rhythm**. The view that edits one lane's steps is STEP (there is no "pattern mode").

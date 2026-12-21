@@ -1,0 +1,84 @@
+---
+name: add-a-kernel
+description: How to add a world (rhythm kernel) or an engine (sound kernel) to Nemesis as a registry row and one file, with its tests, bounds and cost. Use when writing or changing anything under firmware/src/worlds/ or firmware/src/engines/.
+---
+
+# add-a-kernel
+
+## Overview
+
+The redesign's content is mostly kernels: worlds propose hits, engines make sound. Both are
+**pure code** that never touch `Project`, `Ui` or `Instrument`, so they are built and proven
+on the host before anything is wired to them. Adding one is **a registry row and a file**.
+The contracts are the headers (`worlds/World.h` C2, `engines/Engine.h` C3, `core/*`); this
+skill is the checklist that keeps every kernel alike. If the header and this skill disagree,
+the header wins and this skill gets fixed.
+
+## Shape (both kinds)
+
+- **One `.cpp` per unit** (plus `<World>Face.cpp` for a world's drawing). Code added to a
+  shared file changed GCC's inlining and slowed the old path 2-14% on M7 code.
+- **A descriptor row** in the kind's `Registry.cpp`, keyed by a new **append-only `UnitId`**
+  (`core/Id.h`). Never reuse, renumber or remove an id; CI's id check fails if you do.
+  Parameters are `ParamId {unit, index}`; indices only grow.
+- **No counts.** Sizes come from `core/Capacity.h` (`cap::kWorldBytes`, `cap::kVoiceBytes`,
+  `cap::kListenPoints`, …). A named `constexpr` for a table inside your own file is fine; a
+  literal count in a loop bound or array size fails the lint.
+- **Declared budgets with `static_assert`s**: `stateBytes` / `patchBytes` / `voiceBytes` /
+  `arenaBytes` under their caps. SDRAM is taken in `init` only.
+- **Both targets.** Add sources to the folder's sources list (picked up by firmware, host
+  tests and web). Never `#ifdef` behaviour between board and browser.
+
+## Worlds (C2)
+
+- **Integer only, enforced:** the kernel file ends its includes with
+  `#pragma GCC poison float double`. Sines and curves come from committed literal tables.
+- **Randomness is counter-based** (`core/Random.h`, never one shared stream); the
+  `mischief` knob is the only noise term, and the world sets `mischiefFired` when it mattered.
+- **State ≤ `cap::kWorldBytes`, trivially copyable, no pointers** (CYCLE and TEMP shadows `memcpy` it).
+- The host does CYCLE, Energy/DENSITY thresholds on `rank`, quantize, merging and taps: don't
+  repeat them in the world. A world never sees samples, seconds, BPM or another world.
+- `draw` reads a published copy, clamps every index, and stays within design L19: a static
+  frame plus at most ~16 small moving marks.
+
+## Engines (C3)
+
+- `compile` is rare (a value changed, or a note with locks): continuous gestures arrive through
+  `ModIn`, never by recompiling per block.
+- `render` takes the lane's voices together; inside the loops, copy voice state to locals.
+- Name your listen points and which modes each allows; leave out `Smooth` where moving it is dear.
+- Honour `shed` masks so the governor's cuts stay cut.
+- `render` gets segments of 1 to 16 samples, because the host splits the block at event
+  offsets: never assume a fixed `n`, and keep no per-call state that depends on it.
+- Names are load-bearing: an engine's render is `engines::<name>::(anonymous)::render` and its row
+  `engines::<name>::kDesc` (in `engines/Registry.cpp`). `tools/itcm_cover.py` finds the hot code behind the
+  row's indirect call by those names, and fails a linked row whose render it can't find.
+- Re-strike declicks (1-2 ms); no NaN or denormals.
+
+## Done (tests a kernel PR carries)
+
+1. **Bounds first.** The demo deputy writes the bounds into the issue before you code: for a
+   world, groove proxies per preset (density per bar, onset histogram against the 16th grid,
+   repetition across bars, longest silence); for an engine, level window, spectral-centroid
+   band, decay within ±10% of the descriptor, max sample jump at re-strike. Commit them before
+   the kernel. A golden pinned outside its bounds fails.
+2. **Goldens.** Worlds: hit lists `(tick, channel, vel, value, rank)` per preset × 3 seeds
+   × 16 bars, exact (a world never knows lanes; those exist only after the host's taps). Engines: renders per preset, **toleranced, never hashed** (float moves with inlining).
+3. **Properties.** Worlds: Mischief 0 with CYCLE loops exactly; rank and value are a pure
+   function of the same inputs (the host's Energy threshold relies on it); same input hits give
+   the same output. Kernels never emit probes; tests that need to see why something was
+   silenced read the host's `core/Probe.h` trace. Engines: identical second run.
+4. **Parity.** The same hit list (world) or render within tolerance (engine) from the WASM build. Your `tests/<folder>/test_*.cpp` runs there
+   unchanged (`tests/kernels.cmake`; CI's T3 and `check_all.sh` run it): `emcmake cmake -S tests -B build-kernels && cmake --build build-kernels && ctest --test-dir build-kernels`.
+5. **Cost.** Instructions per tick or per block from the ARM build under QEMU, recorded in the
+   ledger; the unit estimate against the engine's cost gate (board DWT later, never a merge gate).
+6. **Contract diff** if you are the second implementation of a kind: what the contract lacked
+   and what you bent to fit it, in the PR, for the architecture reviewer.
+
+## Feedback loop
+
+1. Read the issue's bounds and the contract header.
+2. Write the property tests and bounds; then the kernel, one preset at a time.
+3. Host tests green → WASM parity → QEMU instruction count → slice-report delta in the PR.
+4. If a bound fails, the kernel is wrong, not the bound: bounds change only through the demo
+   deputy and a change-manifest line.

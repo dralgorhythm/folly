@@ -1,0 +1,34 @@
+// PRINT (design L14, T5; issue #169): retroactive capture. The lane's last pass, as the hit ring kept it, becomes the lane's steps: the window is
+// the Ground's length ending with the step just read, each hit lands on its nearest step with the rest as the step's timing offset (ticks, −12..+11),
+// chance and Energy are frozen to what played, and the lane becomes a step lane. It replaces the lane's steps (T5 (a)) and is one undo.
+// A Ground longer than a lane holds (cap::kMaxSteps) prints its first pass and says so (PrintPlan::cut). Main loop only; plan and apply each under an
+// AudioHold (the ring and the steps are the audio interrupt's), both bounded and short: one pass over the ring, one splice of the lock pool.
+#pragma once
+#include <stdint.h>
+
+#include "app/HitRing.h"
+#include "app/Model.h"
+
+namespace app {
+
+struct PrintPlan {
+    StepCore steps[cap::kMaxSteps];   // the lane's new steps (those past `len`, and the silent ones, are fresh and off)
+    uint8_t src[cap::kMaxSteps];      // the old step each printed step takes its locks from, or kNoStep (a world hit, or one from another Ground)
+    int len = 0;                      // the lane's new length: the Ground's steps, at most cap::kMaxSteps
+    int hits = 0;                     // hits printed. 0: nothing played in the window, and PRINT changes nothing
+    int merged = 0;                   // hits that fell on a step already printed (the first stands)
+    int cut = 0;                      // hits past the lane's length (a Ground longer than a lane)
+    int window = 0;                   // the window in steps (the Ground's length)
+};
+
+// What printing lane `lane` of Ground `ground` (its length `groundSteps` steps) from `ring` writes. `gate`: a fresh step's gate.
+void planPrint(const HitRing& ring, int ground, int lane, int groundSteps, int gate, PrintPlan& out);
+// Writes the plan: the lane's steps, its head (source STEPS, the new length) and its locks, each printed step taking the locks its source step had.
+// `oldLocks`: the lane's locks before the print, sorted (the undo's snapshot). Returns the locks that did not fit the Ground's pool.
+int applyPrint(Ground& g, int lane, const PrintPlan& p, const StepLock* oldLocks, int nOldLocks);
+// A phrase lane's PRINT (F03, design 15): the phrase as lane `h` plays it (ROTATE, RATE, LENGTH; every hit, whatever Energy thins), not the hits
+// the ring heard. HALF stretches each step over two (gate and offset doubled); DOUBLE keeps a step's first hit and makes both a ratchet of two.
+// No locks (a phrase holds none): every src is kNoStep.
+void planPhrasePrint(const Phrase& ph, const LaneHead& h, PrintPlan& out);
+
+}  // namespace app

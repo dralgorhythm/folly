@@ -1,0 +1,141 @@
+// Constellation face: the sky's stars that LIMIT lets through, in the strip TILT holds under the line, laid out as the cycle (one
+// sector after another, left to right) with the line moving across them: the sky never moves, only the line, so a frame changes
+// the line's column and the stars it lights (audit 04: "move the line, not the sky"). Every index from the copy is clamped.
+#include "gfx/ArtPixel.h"
+#include "gfx/Canvas.h"
+#include "worlds/Constellation.h"
+
+namespace worlds {
+namespace constellation {
+namespace {
+namespace A = gfx::art;
+constexpr Tick kFlashTicks = kTicksPerBeat / 2;   // how long a sounded star glows
+constexpr int kGlowSteps = 3;
+constexpr int kTrail = 5;                        // a shooting star's dashes, its head last                    // the glow fades in this many steps (each a frame that redraws the star)
+constexpr uint32_t kStarC = 0xd8dce8, kCream = 0xf2ecd2, kRust = 0xd0603c, kEmber = 0xe88a50, kLineC = 0xf0e0b0, kRule = 0x8890c0, kInk = 0x1c2444;
+constexpr uint8_t kBright = 60, kMid = 85;   // magnitude bytes: V 1 and V 2.25
+
+struct Layout { int x0, w, y0, h; };   // the sky's rect: sectors left to right, the strip's north edge at y0
+
+int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+// One sky as `area` draws it: where each heard star sits; f(x, y, star index, star) for each.
+template <class F>
+void eachStar(const State& s, const uint8_t* knobs, const Layout& l, F f) {
+    const int sky = s.sky < skies() ? s.sky : 0, n = skyRow(sky).sectors;
+    const int centre = tiltCentre(knobs[kTilt]);
+    const uint8_t limit = limitMag(knobs[kLimit]);
+    for (int sec = 0; sec < n; ++sec) {
+        int m, first;
+        const Star* st = sectorStars(sky, sec, m, &first);
+        for (int j = 0; j < m; ++j) {
+            if (st[j].mag > limit || channelOf(st[j].lat, centre) < 0) continue;
+            const int x = l.x0 + (int)((int64_t)(sec * 256 + st[j].place) * l.w / (n * 256));
+            const int y = l.y0 + (centre + 45 - st[j].lat) * l.h / 90;
+            f(x, y, first + j, st[j]);
+        }
+    }
+}
+
+// The line's column: the step it is on, over the cycle.
+int lineX(const State& s, const Layout& l) {
+    const int sky = s.sky < skies() ? s.sky : 0;
+    const int cycle = skyRow(sky).sectors * (s.sps < 1 ? 1 : s.sps > 8 ? 8 : s.sps);
+    return l.x0 + (int)((int64_t)(s.at % cycle) * l.w / cycle);
+}
+
+int litAge(const State& s, int index) {   // ticks since this star last sounded, or -1
+    for (int ch = 0; ch < cap::kWorldChannels; ++ch)
+        if (s.lit[ch] == index && s.age[ch] < kFlashTicks) return s.age[ch];
+    return -1;
+}
+}   // namespace
+
+void draw(const void* st, gfx::Canvas& c, WorldRect a, uint32_t accent) {   // the small face: the line's sector, its stars, the line crossing it
+    const State& s = *static_cast<const State*>(st);
+    constexpr int kPad = 8;
+    if (a.w < 4 * kPad || a.h < 4 * kPad) return;
+    const int sky = s.sky < skies() ? s.sky : 0, sps = s.sps < 1 ? 1 : s.sps > 8 ? 8 : s.sps;
+    const int at = s.at % (skyRow(sky).sectors * sps);
+    const Layout l{a.x + kPad, a.w - 2 * kPad, a.y + kPad, a.h - 2 * kPad};
+    int n, first;
+    const Star* stars = sectorStars(sky, at / sps, n, &first);
+    for (int j = 0; j < n; ++j) {
+        if (channelOf(stars[j].lat, 0) < 0) continue;   // the middle strip (the small face has no knobs)
+        const int x = l.x0 + stars[j].place * l.w / 256, y = l.y0 + (45 - stars[j].lat) * l.h / 90;
+        const int d = stars[j].mag <= kMid ? 4 : 2;
+        c.fill(x - d / 2, y - d / 2, d, d, accent, litAge(s, first + j) >= 0 ? 255 : 90);
+    }
+    c.fill(l.x0 + (at % sps) * l.w / sps, l.y0, 2, l.h, accent, 160);
+}
+
+// ---- the WORLD page's scene: the visual package's block-print night (worlds/constellation), over its backdrop. Sector ticks along the
+// top (the line's sector in rust), the strip's edges as dotted rules, the lane's strip between finer dotted rules, the stars by brightness, a sounded star
+// a rust glow that fades in steps, the line with its lantern, a shooting star when Mischief throws one, and the farmhouse windows going
+// dark in the last quarter of the cycle (the night wears on).
+void face(const FaceIn& in, gfx::Canvas& c, WorldRect area) {
+    const State& s = *static_cast<const State*>(in.st);
+    (void)area;   // the scene is laid out on the full screen, as its backdrop is
+    constexpr Layout l{48, 888, 84, 180};
+    const int sky = s.sky < skies() ? s.sky : 0, sectors = skyRow(sky).sectors;
+    const int sps = s.sps < 1 ? 1 : s.sps > 8 ? 8 : s.sps;
+    const int lx = A::snap(lineX(s, l));
+    const int here = (s.at % (sectors * sps)) / sps;
+
+    for (int k = 0; k <= sectors; ++k) {   // sector ticks
+        const int x = A::snap(l.x0 + k * l.w / sectors);
+        const bool on = k == here;
+        c.fill(x, on ? 60 : 63, 3, on ? 12 : 6, on ? kRust : kCream, on ? 255 : 110);
+    }
+    A::dots(c, l.x0, l.y0 - 6, l.x0 + l.w, l.y0 - 6, 18, kRule, 120);
+    A::dots(c, l.x0, l.y0 + l.h + 6, l.x0 + l.w, l.y0 + l.h + 6, 18, kRule, 120);
+    if (in.channel < cap::kWorldChannels) {   // the lane's strip (channel 0 = the north edge, at the top)
+        const int y = l.y0 + in.channel * l.h / cap::kWorldChannels, h = l.h / cap::kWorldChannels;   // its edges as dotted rules, a
+        A::dots(c, l.x0, y, l.x0 + l.w, y, 12, kCream, 90);                                                   // flat shaded band read as a glitch
+        A::dots(c, l.x0 + 6, y + h - 3, l.x0 + l.w, y + h - 3, 12, kCream, 90);
+    }
+    eachStar(s, in.knobs, l, [&](int x, int y, int i, const Star& st) {
+        x = A::snap(x); y = A::snap(y);
+        const int age = litAge(s, i);
+        if (age >= 0) {
+            const int step = age * kGlowSteps / (int)kFlashTicks;   // 0 .. kGlowSteps-1
+            const int k = 256 - step * 256 / kGlowSteps;
+            // a sparkle, not a disc (a disc read as a balloon): long arms that draw in as it fades, short diagonal glints, a cream heart
+            const int arm = (kGlowSteps - step) * A::kPx + 2 * A::kPx;
+            c.fill(x - arm, y, 2 * arm + A::kPx, A::kPx, kEmber, 230 * k >> 8);
+            c.fill(x, y - arm, A::kPx, 2 * arm + A::kPx, kEmber, 230 * k >> 8);
+            c.fill(x - 3, y - 3, 9, 9, kRust, 200 * k >> 8);
+            for (int q = 0; q < 4; ++q)   // count-ok: the four diagonal glints
+                c.fill(x + (q & 1 ? 6 : -6), y + (q & 2 ? 6 : -6), A::kPx, A::kPx, kEmber, 180 * k >> 8);
+            c.fill(x, y, 3, 3, kCream);
+        } else if (st.mag <= kBright) {   // a printed star: a cross of glints on a sky-ink pad
+            c.fill(x - 3, y - 3, 9, 9, kInk, 200);
+            c.fill(x - 6, y, 15, 3, kStarC, 170);
+            c.fill(x, y - 6, 3, 15, kStarC, 170);
+            c.fill(x, y, 3, 3, kCream);
+        } else if (st.mag <= kMid) {
+            c.fill(x - 3, y - 3, 9, 9, kInk, 160);
+            c.fill(x, y, 3, 3, kCream);
+        } else {
+            c.fill(x, y, 3, 3, kStarC, 200);
+        }
+    });
+    c.fill(lx, l.y0 - 12, 3, l.h + 36, kLineC, 110);   // the line, and its lantern at the foot
+    for (int q = 0; q < 4; ++q)   // count-ok: the lantern's four glints (a soft disc read as a bubble)
+        c.fill(lx + (q & 1 ? 12 : -12), l.y0 + l.h + 33 + (q & 2 ? 12 : -12), A::kPx, A::kPx, kEmber, 140);
+    c.fill(lx - 6, l.y0 + l.h + 27, 15, 15, 0x3a2a20);
+    c.fill(lx - 3, l.y0 + l.h + 30, 9, 9, 0xf0b060);
+    if (s.meteorAge < kTicksPerBeat) {   // a shooting star, falling across the strip it sounded
+        const int ch = clampi(s.meteorCh, 0, cap::kWorldChannels - 1);
+        const int y = A::snap(l.y0 + ch * l.h / cap::kWorldChannels), x = A::snap(clampi(lx - 120, l.x0, l.x0 + l.w - 90));
+        const int fade = 255 - s.meteorAge * 2;
+        for (int k = 0; k < kTrail; ++k) c.fill(x + 18 * k, y + 9 * k, 12, 3, k == kTrail - 1 ? kCream : kLineC, fade * (k + 1) / kTrail);
+    }
+    if (in.cycle >= 0xC000) {   // the farmhouse windows (the backdrop's warm panes) go dark late in the cycle
+        c.fill(117, 357, 27, 24, 0x2a2c44, 200);
+        c.fill(171, 357, 27, 24, 0x2a2c44, 200);
+    }
+}
+
+}   // namespace constellation
+}   // namespace worlds

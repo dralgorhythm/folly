@@ -7,49 +7,68 @@
 
 #include "app/FxParams.h"
 #include "app/Params.h"
+#include "app/Roles.h"
 #include "app/WaveLib.h"
+#include "core/Capacity.h"
+#include "engines/ColourParams.h"
+#include "engines/Registry.h"
 
-// The preset library on the card (docs/PRESETS_AND_WAVETABLES.md): one small file per preset in /CATHODE/PRESETS (*.PRS, 148 bytes) and an
-// INDEX.PIX that lists them (id, category, voices, banks, name, file name: 64 bytes each). The firmware keeps only the index in memory and reads
-// a preset's file when it is previewed or loaded. The index is a cache of the folder: it records a fingerprint of the folder's listing (names,
-// sizes, dates), and when that no longer matches (a file was added, replaced or removed) the firmware reads the files again and rewrites it.
-// tools/prs.py makes and reads the files. Every number is little endian. Everything read from the card is checked: a file that fails is skipped.
+// The preset library on the card (docs/PRESETS_AND_WAVETABLES.md): one small file per preset in /CATHODE/PRESETS (*.PRS) and an INDEX.PIX that
+// lists them (id, engine, role, voices, banks, name, file name: 64 bytes each). The firmware keeps only the index in memory and reads a preset's
+// file when it is previewed or loaded. The index is a cache of the folder: it records a fingerprint of the folder's listing (names, sizes, dates),
+// and when that no longer matches (a file was added, replaced or removed) the firmware reads the files again and rewrites it.
+// One format for every engine (C06 #334, design section 16.3): version 2, 256 bytes, the engine's id and its values by ParamDef index, COLOUR, a
+// role. Version 1 (148 bytes, CATHODE only, a category instead of a role) is still read, and converted as it is read: its id is kept, its
+// category gives the role (app/Roles.h), and COLOUR is at its defaults. The DELAY and REVERB sends are what plays until COLOUR's own take over
+// (X04 2b): loading a preset writes both (BrowseMode::load). The firmware
+// writes version 2 only. tools/prs.py makes and reads both. Every number is little endian. Everything read from the card is checked: a file
+// that fails is skipped.
 namespace app {
 
-constexpr int kPresetBodySize = 148;
+constexpr int kPresetV1Size = 148;         // a version 1 file (read only)
+constexpr int kPresetSize = 256;           // a version 2 file: what the firmware writes
+constexpr int kPresetMaxBytes = kPresetSize;   // the largest preset file of either version
 constexpr int kPresetIndexHeader = 16;
 constexpr int kPresetIndexEntry = 64;
 constexpr int kPresetCap = 1024;           // presets on the card the firmware lists (64 KB of the index)
 constexpr int kPresetIdMin = 10;           // 0..2 are the factory's, built in (3..9 stay unused)
-constexpr int kPresetIdMax = 32000;        // a project stores the id in an int16
+constexpr int kPresetBuiltinFirst = 900;   // 900..999: the engines' own presets, built in (app/Params.cpp kEnginePresets); never a card file's
 constexpr int kPresetFirstUser = 1000;     // a preset saved on the Drumboy gets the next id from here
+constexpr int kPresetIdMax = 32000;        // a project stores the id in an int16
 constexpr int kPresetNameMax = 20;
 constexpr int kPresetFileMax = 31;         // the file name, with its .PRS
-constexpr int kPresetVoicesMax = 5;        // CATHODE parts have 1..5 voices
+constexpr int kPresetVoicesMax = 5;        // a sound's voices a preset may ask for: 1..5
+constexpr int kPresetSends = 3;            // DELAY, REVERB, CHORUS
+constexpr int kPresetBanks = 2;            // CATHODE's oscillators that can play a wavetable bank: OSC 1, OSC 2
 constexpr const char* kPresetDir = "CATHODE/PRESETS";
 constexpr const char* kPresetIndexName = "INDEX.PIX";
 
 // What the list needs: BROWSE draws these without opening any file.
 struct PresetInfo {
     uint16_t id;
-    uint8_t cat, voices;
-    uint8_t bank[2];                       // the wavetable bank OSC 1 / OSC 2 plays (catalogue number), 255 none
+    UnitId engine;
+    uint8_t role, voices;                  // role: app::Role
+    uint8_t bank[kPresetBanks];            // CATHODE: the wavetable bank OSC 1 / OSC 2 plays (catalogue number), 255 none
     char name[kPresetNameMax + 2];
     char file[kPresetFileMax + 1];
 };
 
-// A preset in full, as the file holds it.
+// A preset in full, as the files hold it (a version 1 file converted).
 struct PresetRecord {
     uint16_t id;
-    uint8_t cat, voices;
-    uint8_t bank[2];
+    UnitId engine;
+    uint8_t role, voices;
+    uint8_t bank[kPresetBanks];
     char name[kPresetNameMax + 2];
-    int8_t v[kSynthPages * kParamsPerPage];   // the nine pages' values; a bank's position is in the PD SHAPE place
-    uint8_t send[3];                       // DELAY, REVERB, CHORUS sends
-    uint8_t mask;                          // PM_*: which of the effect settings below the preset carries
+    int16_t v[cap::kSoundParams];          // the engine's values by ParamDef index, as a Sound holds them (CATHODE: WAVE is 4 + a bank); past its count: 0
+    int16_t colour[cap::kColourParams];    // COLOUR's, by its ParamDef index (loading keeps the lane's PAN, and its LEVEL unless mask has PM_LEVEL)
+    uint8_t send[kPresetSends];            // DELAY, REVERB, CHORUS sends (loading sets COLOUR's DELAY and REVERB from these)
+    uint8_t mask;                          // PM_*: which of the effect settings below the preset carries, and PM_LEVEL
     uint8_t amp[kFxParams], delay[kFxParams], reverb[kFxParams], chorus[kFxParams];
 };
-enum : uint8_t { PM_DELAY = 1, PM_REVERB = 2, PM_CHORUS = 4, PM_AMP = 8, PM_ALL = 15 };
+enum : uint8_t { PM_DELAY = 1, PM_REVERB = 2, PM_CHORUS = 4, PM_AMP = 8, PM_ALL = 15,
+                 PM_LEVEL = 16 };   // version 2 only: loading takes the preset's COLOUR LEVEL (a factory preset's trim to its role's loudness,
+                                    // design 16.8 E4) instead of keeping the lane's. SAVE never sets it; PAN is always the lane's
 
 enum class PresetParse : uint8_t { Ok, Size, Magic, Version, Crc, Field };
 
@@ -111,47 +130,43 @@ inline void presetFileNameFor(int id, const char* name, char out[kPresetFileMax 
     memcpy(out + n, ".PRS", 5);
 }
 
+// The engines a preset may be for: one with a parameter table (CATHODE or a registry row; not COLOUR, not the sampler until its table lands).
+inline const core::ParamDef* presetDefs(UnitId engine, int& n) {
+    n = 0;
+    if (engine == core::kNoUnit || engine == core::unit::Colour) return nullptr;
+    const core::ParamDef* d = engines::paramsOf(engine, &n);
+    if (!d || n > cap::kSoundParams) { n = 0; return nullptr; }
+    return d;
+}
+inline bool presetIdOk(int id) { return id >= kPresetIdMin && id <= kPresetIdMax && (id < kPresetBuiltinFirst || id >= kPresetFirstUser); }
+inline bool presetRoleOk(int role) { return role == (int)Role::None || isSoundRole((uint8_t)role); }
+
 // The fields every file and index entry shares, checked.
-inline bool presetHeadOk(int id, int cat, int voices, const uint8_t bank[2], const char* name) {
-    return id >= kPresetIdMin && id <= kPresetIdMax && cat >= 1 && cat < kPresetCatCount && voices >= 1 && voices <= kPresetVoicesMax &&
+inline bool presetHeadOk(int id, UnitId engine, int role, int voices, const uint8_t bank[kPresetBanks], const char* name) {
+    int n = 0;
+    return presetIdOk(id) && presetDefs(engine, n) && presetRoleOk(role) && voices >= 1 && voices <= kPresetVoicesMax &&
            (bank[0] == 255 || bank[0] < kWaveBanks) && (bank[1] == 255 || bank[1] < kWaveBanks) && presetNameOk(name, kPresetNameMax + 2);
 }
 
-// ---- a preset file: magic "DBPR", version 1, id, category, voices, banks, name[24], 72 values, sends, mask, amp[8], delay[8], reverb[8], chorus[8], CRC-32
-// The values are brought into their knobs' ranges (a hand-made file may stray); the effects into their parameters'.
-inline PresetParse parsePresetFile(const uint8_t* d, size_t n, PresetRecord& out) {
-    if (n != (size_t)kPresetBodySize) return PresetParse::Size;
-    if (memcmp(d, "DBPR", 4) != 0) return PresetParse::Magic;
-    if (d[4] != 1 || d[5] != 0) return PresetParse::Version;
-    if (presetCrc(d, kPresetBodySize - 4) != presetRd32(d + kPresetBodySize - 4)) return PresetParse::Crc;
-    PresetRecord r;
-    memset(&r, 0, sizeof(r));
-    r.id = presetRd16(d + 6);
-    r.cat = d[8];
-    r.voices = d[9];
-    r.bank[0] = d[10];
-    r.bank[1] = d[11];
-    memcpy(r.name, d + 12, kPresetNameMax + 2);
-    if (!presetHeadOk(r.id, r.cat, r.voices, r.bank, r.name)) return PresetParse::Field;
-    if (d[34] != 0 || d[35] != 0) return PresetParse::Field;   // the name field is 24 bytes: the last two are zero
-    for (int i = 0; i < kSynthPages * kParamsPerPage; ++i) {
-        const int page = i / kParamsPerPage, k = i % kParamsPerPage;
-        const ParamDef& pd = pageDef(page).p[k];
-        int v = (int8_t)d[36 + i];
-        const int hi = (page == PG_OSC1 || page == PG_OSC2) && k == 0 ? kBasicWaves - 1 : pd.max;   // a bank is set by the bank field, not here
-        v = v < pd.min ? pd.min : v > hi ? hi : v;
-        r.v[i] = (int8_t)v;
+// CATHODE's banks from its WAVE values (WAVE = 4 + the bank); 255 for an oscillator on a basic wave, and for every other engine.
+inline void presetBanksOf(PresetRecord& r) {
+    for (int b = 0; b < kPresetBanks; ++b) {
+        r.bank[b] = 255;
+        if (r.engine != core::unit::Cathode) continue;
+        const int w = r.v[(b == 0 ? PG_OSC1 : PG_OSC2) * kParamsPerPage];
+        if (w >= kBasicWaves) r.bank[b] = (uint8_t)(w - kBasicWaves);
     }
-    for (int i = 0; i < 3; ++i) r.send[i] = d[108 + i] > 127 ? 127 : d[108 + i];
-    r.mask = d[111];
-    if (r.mask & ~PM_ALL) return PresetParse::Field;
+}
+
+// The effects bytes both versions carry (amp, delay, reverb, chorus: 8 each), brought into their parameters' ranges.
+inline void presetFxIn(const uint8_t* d, PresetRecord& r) {
     FxSettings fx;
     memset(&fx, 0, sizeof(fx));
     for (int i = 0; i < kFxParams; ++i) {
-        fx.amp[0][i] = d[112 + i];
-        fx.delay[i] = d[120 + i];
-        fx.reverb[i] = d[128 + i];
-        fx.chorus[i] = d[136 + i];
+        fx.amp[0][i] = d[i];
+        fx.delay[i] = d[kFxParams + i];
+        fx.reverb[i] = d[2 * kFxParams + i];
+        fx.chorus[i] = d[3 * kFxParams + i];
     }
     sanitizeFx(fx);
     for (int i = 0; i < kFxParams; ++i) {
@@ -160,44 +175,144 @@ inline PresetParse parsePresetFile(const uint8_t* d, size_t n, PresetRecord& out
         r.reverb[i] = (uint8_t)fx.reverb[i];
         r.chorus[i] = (uint8_t)fx.chorus[i];
     }
+}
+
+// COLOUR at its defaults (a version 1 file, and the built-in presets).
+inline void presetColourDefaults(PresetRecord& r) {
+    int n = 0;
+    const core::ParamDef* cd = engines::paramsOf(core::unit::Colour, &n);
+    for (int i = 0; i < cap::kColourParams; ++i) r.colour[i] = cd && i < n ? cd[i].def : 0;
+}
+
+// ---- version 1: magic "DBPR", 1, id, category, voices, banks, name[24], 72 int8 values, sends, mask, amp[8], delay[8], reverb[8], chorus[8], CRC-32.
+// CATHODE only. The values are brought into their knobs' ranges (a hand-made file may stray), then converted: a bank goes into its WAVE, the old
+// two-place unison detune into one (migratePages), the category into a role.
+inline PresetParse parsePresetV1(const uint8_t* d, size_t n, PresetRecord& out) {
+    if (n != (size_t)kPresetV1Size) return PresetParse::Size;
+    if (presetCrc(d, kPresetV1Size - 4) != presetRd32(d + kPresetV1Size - 4)) return PresetParse::Crc;
+    PresetRecord r;
+    memset(&r, 0, sizeof(r));
+    r.id = presetRd16(d + 6);
+    r.engine = core::unit::Cathode;
+    const int cat = d[8];
+    r.role = (uint8_t)roleOfPresetCat(cat);
+    r.voices = d[9];
+    const uint8_t bank[kPresetBanks] = {d[10], d[11]};
+    memcpy(r.name, d + 12, kPresetNameMax + 2);
+    if (cat < 1 || cat >= kPresetCatCount || !presetHeadOk(r.id, r.engine, r.role, r.voices, bank, r.name)) return PresetParse::Field;
+    if (d[34] != 0 || d[35] != 0) return PresetParse::Field;   // the name field is 24 bytes: the last two are zero
+    int16_t pg[kSynthPages][kParamsPerPage];
+    for (int i = 0; i < kSynthPages * kParamsPerPage; ++i) {
+        const int page = i / kParamsPerPage, k = i % kParamsPerPage;
+        const ParamDef& pd = pageDef(page).p[k];
+        int v = (int8_t)d[36 + i];
+        const int hi = (page == PG_OSC1 || page == PG_OSC2) && k == 0 ? kBasicWaves - 1 : pd.max;   // a bank is set by the bank field, not here
+        v = v < pd.min ? pd.min : v > hi ? hi : v;
+        pg[page][k] = (int16_t)v;
+    }
+    for (int b = 0; b < kPresetBanks; ++b)   // an oscillator on a bank: WAVE = 4 + the bank (a missing file plays the nearest basic wave: the part still sounds)
+        if (bank[b] != 255) pg[b == 0 ? PG_OSC1 : PG_OSC2][0] = (int16_t)(kBasicWaves + bank[b]);
+    migratePages(pg);
+    memcpy(r.v, pg, sizeof(pg));
+    for (int i = 0; i < kPresetSends; ++i) r.send[i] = d[108 + i] > 127 ? 127 : d[108 + i];
+    r.mask = d[111];
+    if (r.mask & ~PM_ALL) return PresetParse::Field;
+    presetFxIn(d + 112, r);
+    presetColourDefaults(r);
+    presetBanksOf(r);
     out = r;
     return PresetParse::Ok;
 }
 
-inline void encodePresetFile(const PresetRecord& r, uint8_t out[kPresetBodySize]) {
-    memset(out, 0, kPresetBodySize);
-    memcpy(out, "DBPR", 4);
-    out[4] = 1;
-    presetWr16(out + 6, r.id);
-    out[8] = r.cat;
-    out[9] = r.voices;
-    out[10] = r.bank[0];
-    out[11] = r.bank[1];
-    memcpy(out + 12, r.name, kPresetNameMax + 2);
-    for (size_t i = 0; i < sizeof(r.v); ++i) out[36 + i] = (uint8_t)r.v[i];
-    for (int i = 0; i < 3; ++i) out[108 + i] = r.send[i];
-    out[111] = r.mask;
-    memcpy(out + 112, r.amp, kFxParams);
-    memcpy(out + 120, r.delay, kFxParams);
-    memcpy(out + 128, r.reverb, kFxParams);
-    memcpy(out + 136, r.chorus, kFxParams);
-    presetWr32(out + kPresetBodySize - 4, presetCrc(out, kPresetBodySize - 4));
+// ---- version 2: magic "DBPR", 2, id, engine, role, voices, value count, COLOUR count, tags (0: C11's), name[24], sends[3], mask, amp[8], delay[8],
+// reverb[8], chorus[8], COLOUR int16[16], values int16[72], CRC-32. A value or COLOUR entry past its count (a file older than an appended
+// parameter) takes its default; every value is brought into its ParamDef's range.
+constexpr int kPresetOffName = 16, kPresetOffSends = 40, kPresetOffFx = 44, kPresetOffColour = 76;
+constexpr int kPresetOffValues = kPresetOffColour + 2 * cap::kColourParams;
+static_assert(kPresetOffValues + 2 * cap::kSoundParams + 4 == kPresetSize, "the version 2 layout fills its 256 bytes");
+
+inline PresetParse parsePresetV2(const uint8_t* d, size_t n, PresetRecord& out) {
+    if (n != (size_t)kPresetSize) return PresetParse::Size;
+    if (presetCrc(d, kPresetSize - 4) != presetRd32(d + kPresetSize - 4)) return PresetParse::Crc;
+    PresetRecord r;
+    memset(&r, 0, sizeof(r));
+    r.id = presetRd16(d + 6);
+    r.engine = presetRd16(d + 8);
+    r.role = d[10];
+    r.voices = d[11];
+    const int nv = d[12], nc = d[13];
+    memcpy(r.name, d + kPresetOffName, kPresetNameMax + 2);
+    const uint8_t none[kPresetBanks] = {255, 255};
+    if (!presetHeadOk(r.id, r.engine, r.role, r.voices, none, r.name)) return PresetParse::Field;
+    if (d[kPresetOffName + kPresetNameMax + 2] != 0 || d[kPresetOffName + kPresetNameMax + 3] != 0) return PresetParse::Field;
+    int count = 0, colours = 0;
+    const core::ParamDef* defs = presetDefs(r.engine, count);
+    const core::ParamDef* cd = engines::paramsOf(core::unit::Colour, &colours);
+    if (nv > cap::kSoundParams || nc > cap::kColourParams || !cd) return PresetParse::Field;
+    auto clampDef = [](int v, const core::ParamDef& p) { return (int16_t)(v < p.lo ? p.lo : v > p.hi ? p.hi : v); };
+    for (int i = 0; i < count; ++i)
+        r.v[i] = i < nv ? clampDef((int16_t)presetRd16(d + kPresetOffValues + 2 * i), defs[i]) : defs[i].def;
+    for (int i = 0; i < colours && i < cap::kColourParams; ++i)
+        r.colour[i] = i < nc ? clampDef((int16_t)presetRd16(d + kPresetOffColour + 2 * i), cd[i]) : cd[i].def;
+    for (int i = 0; i < kPresetSends; ++i) r.send[i] = d[kPresetOffSends + i] > 127 ? 127 : d[kPresetOffSends + i];
+    r.mask = d[kPresetOffSends + kPresetSends];
+    if (r.mask & ~(PM_ALL | PM_LEVEL)) return PresetParse::Field;
+    presetFxIn(d + kPresetOffFx, r);
+    presetBanksOf(r);
+    out = r;
+    return PresetParse::Ok;
 }
 
-// ---- the index: a header ("DBPX", version 1, count, the folder's fingerprint), the entries (id, category, voices, banks, name[22], file[32], 4 spare),
-// then the CRC-32 of all of it. Written and read one piece at a time, so the 64 KB it can reach never sits in memory.
+inline PresetParse parsePresetFile(const uint8_t* d, size_t n, PresetRecord& out) {
+    if (n != (size_t)kPresetV1Size && n != (size_t)kPresetSize) return PresetParse::Size;
+    if (memcmp(d, "DBPR", 4) != 0) return PresetParse::Magic;
+    if (d[5] != 0) return PresetParse::Version;
+    if (d[4] == 1) return parsePresetV1(d, n, out);
+    if (d[4] == 2) return parsePresetV2(d, n, out);
+    return PresetParse::Version;
+}
+
+// A record as a version 2 file. The value and COLOUR counts are the engine's own.
+inline void encodePresetFile(const PresetRecord& r, uint8_t out[kPresetSize]) {
+    memset(out, 0, kPresetSize);
+    memcpy(out, "DBPR", 4);
+    out[4] = 2;
+    int count = 0, colours = 0;
+    presetDefs(r.engine, count);
+    engines::paramsOf(core::unit::Colour, &colours);
+    presetWr16(out + 6, r.id);
+    presetWr16(out + 8, r.engine);
+    out[10] = r.role;
+    out[11] = r.voices;
+    out[12] = (uint8_t)count;
+    out[13] = (uint8_t)(colours < cap::kColourParams ? colours : cap::kColourParams);
+    memcpy(out + kPresetOffName, r.name, kPresetNameMax + 2);
+    memcpy(out + kPresetOffSends, r.send, kPresetSends);
+    out[kPresetOffSends + kPresetSends] = r.mask;
+    memcpy(out + kPresetOffFx, r.amp, kFxParams);
+    memcpy(out + kPresetOffFx + kFxParams, r.delay, kFxParams);
+    memcpy(out + kPresetOffFx + 2 * kFxParams, r.reverb, kFxParams);
+    memcpy(out + kPresetOffFx + 3 * kFxParams, r.chorus, kFxParams);
+    for (int i = 0; i < out[13]; ++i) presetWr16(out + kPresetOffColour + 2 * i, (uint16_t)r.colour[i]);
+    for (int i = 0; i < count; ++i) presetWr16(out + kPresetOffValues + 2 * i, (uint16_t)r.v[i]);
+    presetWr32(out + kPresetSize - 4, presetCrc(out, kPresetSize - 4));
+}
+
+// ---- the index: a header ("DBPX", version 2, count, the folder's fingerprint), the entries (id, role, voices, banks, name[22], file[32], engine,
+// 2 spare), then the CRC-32 of all of it. Written and read one piece at a time, so the 64 KB it can reach never sits in memory. A version 1
+// index (no engines) is not read: the files are, and the index is written again.
 inline size_t presetIndexSize(int count) { return (size_t)kPresetIndexHeader + (size_t)count * kPresetIndexEntry + 4; }
 
 inline void encodePresetIndexHeader(int count, uint32_t fingerprint, uint8_t out[kPresetIndexHeader]) {
     memset(out, 0, kPresetIndexHeader);
     memcpy(out, "DBPX", 4);
-    out[4] = 1;
+    out[4] = 2;
     presetWr16(out + 6, (uint32_t)count);
     presetWr32(out + 8, fingerprint);
 }
 // false: not an index this firmware reads, or a count that is too big
 inline bool decodePresetIndexHeader(const uint8_t* d, int& count, uint32_t& fingerprint) {
-    if (memcmp(d, "DBPX", 4) != 0 || d[4] != 1 || d[5] != 0) return false;
+    if (memcmp(d, "DBPX", 4) != 0 || d[4] != 2 || d[5] != 0) return false;
     const int c = presetRd16(d + 6);
     if (c > kPresetCap) return false;
     count = c;
@@ -207,25 +322,27 @@ inline bool decodePresetIndexHeader(const uint8_t* d, int& count, uint32_t& fing
 inline void encodePresetIndexEntry(const PresetInfo& e, uint8_t out[kPresetIndexEntry]) {
     memset(out, 0, kPresetIndexEntry);
     presetWr16(out, e.id);
-    out[2] = e.cat;
+    out[2] = e.role;
     out[3] = e.voices;
     out[4] = e.bank[0];
     out[5] = e.bank[1];
     memcpy(out + 6, e.name, kPresetNameMax + 2);
     memcpy(out + 28, e.file, kPresetFileMax + 1);
+    presetWr16(out + 60, e.engine);
 }
 // false: the fields are not valid
 inline bool decodePresetIndexEntry(const uint8_t* p, PresetInfo& x) {
     memset(&x, 0, sizeof(x));
     x.id = presetRd16(p);
-    x.cat = p[2];
+    x.role = p[2];
     x.voices = p[3];
     x.bank[0] = p[4];
     x.bank[1] = p[5];
     memcpy(x.name, p + 6, kPresetNameMax + 2);
     memcpy(x.file, p + 28, kPresetFileMax + 1);
     x.file[kPresetFileMax] = 0;
-    return presetHeadOk(x.id, x.cat, x.voices, x.bank, x.name) && presetFileNameOk(x.file);
+    x.engine = presetRd16(p + 60);
+    return presetHeadOk(x.id, x.engine, x.role, x.voices, x.bank, x.name) && presetFileNameOk(x.file);
 }
 
 // One file's share of the folder's fingerprint (FNV-1a over its name, size and date). The shares are added, so the order the folder lists does not matter.

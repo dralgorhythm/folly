@@ -2,6 +2,8 @@
 
 #include <math.h>
 
+#include "fx/FxModels.h"
+
 namespace app {
 
 static const char* const kOff[] = {"OFF", "ON"};
@@ -9,16 +11,19 @@ static const char* const kDelayMode[] = {"FREE", "1/4", "1/8.", "1/8", "1/16.", 
 static const char* const kRatio[] = {"1.5:1", "2:1", "3:1", "4:1", "6:1", "8:1", "12:1", "20:1", "INF"};
 static const char* const kAmpModel[] = {"OFF", "CLEAN", "CRUNCH", "LEAD", "BASS"};
 static const char* const kCab[] = {"OFF", "1X12", "2X12", "4X12"};
+static const char* const kPunchModelNames[] = {"FILTER", "REPEAT"};
+static const char* const kSlotEffectNames[] = {"DELAY", "REVERB", "CHORUS"};
 
 #define LIN(n, u, a, b, d) {n, FxUnit::u, false, a, b, d, nullptr, 0}
-#define EXP(n, u, a, b, d) {n, FxUnit::u, true, a, b, d, nullptr, 0}
+#define EXP(n, u, a, b, d, ...) {n, FxUnit::u, true, a, b, d, nullptr, 0, ##__VA_ARGS__}   // (a sixth argument: the top stop's word)
 #define LST(n, l, d) {n, FxUnit::List, false, 0, 0, d, l, (int8_t)(sizeof(l) / sizeof(l[0]))}
 
 static const FxParamDef kDelay[kFxParams] = {
     LST("MODE", kDelayMode, 3), EXP("TIME", Ms, 20, 1000, 300), LIN("FEEDBACK", Pct, 0, 95, 40), EXP("TONE", Hz, 500, 12000, 5000),
     LIN("SPREAD", Pct, 0, 100, 50), LIN("MOD", Pct, 0, 100, 10), EXP("HPF", Hz, 20, 1000, 150), LIN("RETURN", Pct, 0, 100, 100)};
 static const FxParamDef kReverb[kFxParams] = {
-    LIN("SIZE", Pct, 0, 100, 60), EXP("DECAY", Sec, 0.2, 12, 2.5), EXP("DAMP", Hz, 1000, 16000, 6000), LIN("PRE-DLY", Ms, 0, 200, 20),
+    // DECAY's top stop is FREEZE (fx/FxReverb.h kFreezeSec): the face shows the word there
+    LIN("SIZE", Pct, 0, 100, 60), EXP("DECAY", Sec, 0.2, 12, 2.5, "FREEZE"), EXP("DAMP", Hz, 1000, 16000, 6000), LIN("PRE-DLY", Ms, 0, 200, 20),
     LIN("WIDTH", Pct, 0, 100, 100), LIN("MOD", Pct, 0, 100, 30), EXP("LOW CUT", Hz, 20, 600, 120), LIN("RETURN", Pct, 0, 100, 100)};
 static const FxParamDef kChorus[kFxParams] = {
     EXP("RATE", Hz, 0.1, 8, 0.8), LIN("DEPTH", Pct, 0, 100, 50), LIN("DELAY", Ms, 5, 30, 12), LIN("FEEDBACK", Pct, 0, 70, 0),
@@ -26,27 +31,63 @@ static const FxParamDef kChorus[kFxParams] = {
 static const FxParamDef kComp[kFxParams] = {
     LST("ACTIVE", kOff, 0), LIN("THRESH", Db, -60, 0, -18), LST("RATIO", kRatio, 3), EXP("ATTACK", Ms, 0.1, 100, 10),
     EXP("RELEASE", Ms, 10, 1000, 150), LIN("MAKEUP", Db, 0, 24, 3), LIN("MIX", Pct, 0, 100, 100), EXP("SC HPF", Hz, 20, 300, 60)};
+// DUCK DEPTH and RELEASE (values 8 and 9 of COMP): DEPTH scales every sound's DUCK amount, RELEASE is the envelope's fall (fx/Duck.h)
+static const FxParamDef kCompDuck[2] = {LIN("DUCK DEPTH", Pct, 0, 100, 100), EXP("DUCK REL", Ms, 40, 1000, 160)};   // count-ok: DEPTH, RELEASE
 static const FxParamDef kAmp[kFxParams] = {
     LST("MODEL", kAmpModel, 0), LIN("DRIVE", Pct, 0, 100, 40), LIN("BASS", Db, -12, 12, 0), LIN("MID", Db, -12, 12, 0),
     LIN("TREBLE", Db, -12, 12, 0), LIN("PRESENCE", Pct, 0, 100, 40), LST("CAB", kCab, 2), LIN("LEVEL", Db, -24, 6, 0)};
+// MODEL and CHARACTER (values 8 and 9 of DELAY and REVERB): the model list is the registry's names; CHARACTER's default is the default model's
+template <int N>
+struct ModelNames {
+    const char* v[N];
+};
+template <int N>
+constexpr ModelNames<N> namesOf(const fx::ModelDef (&rows)[N]) {
+    ModelNames<N> n{};
+    for (int i = 0; i < N; ++i) n.v[i] = rows[i].name;
+    return n;
+}
+static constexpr auto kDelayNames = namesOf(fx::kDelayModels);
+static constexpr auto kReverbNames = namesOf(fx::kReverbModels);
+static constexpr int kReverbDefault = fx::kReverbDefaultModel;   // PLATE
+static const FxParamDef kDelayModel[2] = {   // count-ok: MODEL, CHARACTER
+    {"MODEL", FxUnit::List, false, 0, 0, 0, kDelayNames.v, (int8_t)fx::kDelayModelCount},
+    LIN("CHARACTER", Pct, 0, 100, 100.0 * fx::kDelayModels[0].characterDef)};
+static const FxParamDef kReverbModel[2] = {   // count-ok: MODEL, CHARACTER
+    {"MODEL", FxUnit::List, false, 0, 0, kReverbDefault, kReverbNames.v, (int8_t)fx::kReverbModelCount},
+    LIN("CHARACTER", Pct, 0, 100, 100.0 * fx::kReverbModels[kReverbDefault].characterDef)};
+static const FxParamDef kPunch[kPunchValues] = {LST("MODEL", kPunchModelNames, 0), LIN("PUNCH", Pct, -100, 100, 0), LIN("RESO", Pct, 0, 100, 20), LIN("WIDTH", Pct, 0, 200, 100)};
+static const FxParamDef kSlots[kSlotValues] = {LST("SLOT A", kSlotEffectNames, 0), LST("SLOT B", kSlotEffectNames, 1)};
 static const FxParamDef kSend[3] = {LIN("DELAY", Pct, 0, 100, 0), LIN("REVERB", Pct, 0, 100, 0), LIN("CHORUS", Pct, 0, 100, 0)};
 
 const char* fxViewName(int view) {
-    static const char* const n[FX_VIEWS] = {"DELAY", "REVERB", "CHORUS", "COMP", "AMP SIM", "SENDS"};
+    static const char* const n[FX_VIEWS] = {"DELAY", "REVERB", "CHORUS", "COMP", "AMP SIM", "SENDS", "PUNCH", "SLOTS"};
     return view >= 0 && view < FX_VIEWS ? n[view] : "";
 }
 const FxParamDef& fxDef(int view, int i) {
     if (i < 0) i = 0;
     switch (view) {
-        case FX_DELAY: return kDelay[i & 7];
-        case FX_REVERB: return kReverb[i & 7];
+        case FX_DELAY: return i >= kFxParams && i < kFxValues ? kDelayModel[i - kFxParams] : kDelay[i & 7];
+        case FX_REVERB: return i >= kFxParams && i < kFxValues ? kReverbModel[i - kFxParams] : kReverb[i & 7];
         case FX_CHORUS: return kChorus[i & 7];
-        case FX_COMP: return kComp[i & 7];
+        case FX_COMP: return i >= kFxParams && i < kFxValues ? kCompDuck[i - kFxParams] : kComp[i & 7];
         case FX_AMP: return kAmp[i & 7];
+        case FX_PUNCH: return kPunch[i < kPunchValues ? i : 0];
+        case FX_SLOTS: return kSlots[i < kSlotValues ? i : 0];
         default: return kSend[i % 3];
     }
 }
-int fxCount(int view) { return view == FX_SENDS ? kSendsUsed : kFxParams; }
+int fxCount(int view) { return view == FX_SENDS ? kSendsUsed : view == FX_PUNCH ? kPunchValues : view == FX_SLOTS ? kSlotValues : kFxParams; }
+float mixWidth(int stored) {
+    const double w = fxReal(kPunch[kPunchWidth], stored);
+    return w > 98.5 && w < 101.5 ? 1.0f : (float)(w / 100.0);   // (63 and 64 are 99.2 and 100.8; 62 and 65 are 97.6 and 102.4)
+}
+int punchAmount(int stored) {   // the two stored centre stops (63, 64: -8 and +8) are exactly off, so an idle PUNCH costs nothing (fx::FxPunch::running)
+    constexpr int kCentre = 10;   // count-ok: under one stored step (15.7) either side of 0
+    const int v = (int)floor(fxReal(kPunch[kPunchAmount], stored) * 10.0 + 0.5);
+    return v > -kCentre && v < kCentre ? 0 : v;
+}
+int fxValueCount(int view) { return view == FX_DELAY || view == FX_REVERB || view == FX_COMP ? kFxValues : fxCount(view); }
 
 double fxReal(const FxParamDef& d, int v) {
     if (d.list) return v;
@@ -66,6 +107,7 @@ int fxDefault(int view, int i) {
 void formatFx(Text& out, const FxParamDef& d, int v) {
     if (d.list) { out.add(d.list[v < 0 ? 0 : v >= d.nList ? d.nList - 1 : v]); return; }
     v = v < 0 ? 0 : v > 127 ? 127 : v;
+    if (d.top && v == 127) { out.add(d.top); return; }
     const double r = fxReal(d, v);
     switch (d.unit) {
         case FxUnit::Pct: out.num((int)floor(r + 0.5)).ch('%'); return;
@@ -113,34 +155,100 @@ int16_t* fxValues(FxSettings& fx, int view, int part) {
         case FX_CHORUS: return fx.chorus;
         case FX_COMP: return fx.comp;
         case FX_AMP: return fx.amp[part];
+        case FX_PUNCH: return fx.punch;
+        case FX_SLOTS: return fx.slots;
         default: return fx.send[part];
     }
 }
 const int16_t* fxValues(const FxSettings& fx, int view, int part) { return fxValues(const_cast<FxSettings&>(fx), view, part); }
 
 void defaultFx(FxSettings& fx) {
-    for (int v = 0; v < FX_SENDS; ++v) {
+    for (int v = 0; v < FX_VIEWS; ++v) {
+        if (v == FX_SENDS) continue;
         for (int p = 0; p < (v == FX_AMP ? kFxParts : 1); ++p) {
             int16_t* a = fxValues(fx, v, p);
-            for (int i = 0; i < kFxParams; ++i) a[i] = (int16_t)fxDefault(v, i);
+            for (int i = 0; i < fxValueCount(v); ++i) a[i] = (int16_t)fxDefault(v, i);
         }
     }
     for (int p = 0; p < kFxParts; ++p) for (int i = 0; i < kSends; ++i) fx.send[p][i] = 0;   // sends off: the sound is as it was without effects
 }
 
 void sanitizeFx(FxSettings& fx) {
-    for (int v = 0; v < FX_SENDS; ++v) {
+    for (int v = 0; v < FX_VIEWS; ++v) {
+        if (v == FX_SENDS) continue;
         for (int p = 0; p < (v == FX_AMP ? kFxParts : 1); ++p) {
             int16_t* a = fxValues(fx, v, p);
-            for (int i = 0; i < kFxParams; ++i) {
+            for (int i = 0; i < fxValueCount(v); ++i) {
                 const int hi = fxMax(fxDef(v, i));
                 a[i] = (int16_t)(a[i] < 0 ? 0 : a[i] > hi ? hi : a[i]);
             }
         }
     }
     for (int p = 0; p < kFxParts; ++p) {
-        for (int i = 0; i < kSends; ++i) fx.send[p][i] = (int16_t)(i >= kSendsUsed ? 0 : fx.send[p][i] < 0 ? 0 : fx.send[p][i] > 127 ? 127 : fx.send[p][i]);
+        // no column lives on in a project: the two sends are the sound's COLOUR (app::sendOf), the chorus is a slot's (X10b)
+        for (int i = 0; i < kSends; ++i) fx.send[p][i] = 0;
     }
+    if (fx.slots[0] == fx.slots[1]) fx.slots[1] = (int16_t)(fx.slots[0] == SLOT_REVERB ? SLOT_DELAY : SLOT_REVERB);   // one instance per effect
+}
+
+// ---- MODEL and CHARACTER (X10)
+static const fx::ModelDef* modelRows(int view, int& n) {
+    if (view == FX_DELAY) { n = fx::kDelayModelCount; return fx::kDelayModels; }
+    if (view == FX_REVERB) { n = fx::kReverbModelCount; return fx::kReverbModels; }
+    n = 0;
+    return nullptr;
+}
+static const fx::ModelDef* modelOf(const FxSettings& fx, int view) {
+    int n;
+    const fx::ModelDef* rows = modelRows(view, n);
+    if (!rows) return nullptr;
+    const int m = fxValues(fx, view, 0)[kFxModel];
+    return &rows[m < 0 ? 0 : m >= n ? n - 1 : m];
+}
+static int stopOf(const fx::ModelDef& m, int v) { return (int)floor((v < 0 ? 0 : v > 127 ? 127 : v) * (m.nStops - 1) / 127.0 + 0.5); }
+
+int fxCharacterDefault(int view, int model) {
+    int n;
+    const fx::ModelDef* rows = modelRows(view, n);
+    if (!rows || model < 0 || model >= n) return 0;
+    return (int)floor(rows[model].characterDef * 127.0 + 0.5);
+}
+
+float fxCharacter01(int view, int model, int v) {
+    int n;
+    const fx::ModelDef* rows = modelRows(view, n);
+    if (!rows || model < 0 || model >= n) return 0.0f;
+    const fx::ModelDef& m = rows[model];
+    if (v == fxCharacterDefault(view, model)) return m.characterDef;   // exactly the row's: the default sound is the engine's own default
+    if (m.nStops > 1) return (float)stopOf(m, v) / (float)(m.nStops - 1);
+    return (float)(v < 0 ? 0 : v > 127 ? 127 : v) / 127.0f;
+}
+
+void setFxModel(FxSettings& fx, int view, int model) {
+    int n;
+    if (!modelRows(view, n)) return;
+    model = model < 0 ? 0 : model >= n ? n - 1 : model;
+    int16_t* a = fxValues(fx, view, 0);
+    a[kFxModel] = (int16_t)model;
+    a[kFxCharacter] = (int16_t)fxCharacterDefault(view, model);
+}
+
+const char* fxLabel(const FxSettings& fx, int view, int i) {
+    const fx::ModelDef* m = modelOf(fx, view);
+    if (m && i == kFxCharacter) return m->character;
+    return fxDef(view, i).name;
+}
+
+void formatFxValue(Text& out, const FxSettings& fx, int view, int i, int part) {
+    const int v = fxValues(fx, view, part)[i];
+    const fx::ModelDef* m = modelOf(fx, view);
+    if (m && i == kFxCharacter && m->nStops > 1) { out.add(m->stops[stopOf(*m, v)]); return; }
+    formatFx(out, fxDef(view, i), v);
+}
+
+bool fxIgnored(const FxSettings& fx, int view, int i) {
+    const fx::ModelDef* m = modelOf(fx, view);
+    return m && i >= 0 && i < kFxParams && (m->ignores >> i & 1u);
 }
 
 }  // namespace app

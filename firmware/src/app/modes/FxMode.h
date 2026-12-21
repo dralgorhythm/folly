@@ -5,13 +5,23 @@
 
 namespace app {
 
-// FX: six views (SENDS, AMP, DELAY, ...), the FX key again cycles them. The view is its view-state; the part on screen (PanelState::part) is the panel's. With a step
-// lock open only SENDS and AMP are on offer, and only for the lane's own part. The FX key opens FX from any mode, so that half stays in Ui::pressKey (it
-// calls entered()); in FX it is key() -> cycleView().
+// FX (design 12.2, X10b): two faces on ◁ ▷, no tabs. DESK is the one to play: four knobs of the effect in send slot A, three of slot B's, PUNCH
+// on the last. SLOTS is the list to set up: ▲ ▼ pick a row (SETUP: what the slots hold; SEND A, SEND B, the lane's INSERT, the MIX's PUNCH and DUCK,
+// COMP) and the knobs are that row's. OK on the desk opens the row of the knob last turned; OK on SLOTS goes back to the desk. A step's lock opens
+// on the desk, and every knob locks that the registry lets (app/ParamIds.h kFxLocks). The FX key itself is Ui's: a tap opens the page, held
+// with a lane key it THROWS (Ui::layerDown).
 class FxMode final : public ModeController {
    public:
     // this mode's own knobs (Bind::id): its vocabulary, read by nobody else. They start at B::Mode, past the shared tags (Binding.h)
-    enum Tag : int16_t { FxParam = B::Mode, FxPart };
+    enum Tag : int16_t { FxParam = B::Mode };
+    enum Face : uint8_t { DESK, SLOTS };
+    enum Row : uint8_t { ROW_SETUP, ROW_SEND_A, ROW_SEND_B, ROW_INSERT, ROW_MIX, ROW_COMP, ROWS };
+    static constexpr int kKnobs = 8;   // count-ok: the panel's eight knobs
+    // A knob names one effect value: its FxView and index, packed into Bind::arg (view * kArgStride + index; the largest, 7 * 16 + 9, fits a byte)
+    static constexpr int kArgStride = 16;   // count-ok: past the largest value index (kFxValues - 1)
+    static int pack(int view, int i) { return view * kArgStride + i; }
+    static int viewOf(int arg) { return arg / kArgStride; }
+    static int indexOf(int arg) { return arg % kArgStride; }
 
     explicit FxMode(Panel& p) : p_(p) {}
 
@@ -22,20 +32,24 @@ class FxMode final : public ModeController {
     bool gap(const Bind& b, float& g) const override;
     float bar(const Bind& b) const override;
     bool key(Key k) override;
-    void cycleView() override;
 
-    int view() const { return view_; }   // FxView
-    void fix();                          // a lock on the FX screen is for its lane's part and the two views that can hold one (Panel::settle)
-    void entered();                      // the FX key from another mode: the lock's part and views, and the toast that names the view
+    int face() const { return face_; }
+    void setFace(int f);
+    int row() const { return row_; }
+    static const char* rowName(int row);
+    // The knobs of a SLOTS row, packed as above (-1: an empty knob, e.g. MODEL while the slot holds the chorus). Returns how many.
+    static int rowKnobs(const Project& pj, int row, int out[kKnobs]);
+    static int deskKnobs(const Project& pj, int out[kKnobs]);
+    void entered();   // the FX key from another mode: a step's lock opens on the desk; the toast names the face
 
    private:
-    void announce();
-    void lockView();
-    bool sendUsedElsewhere(int e) const;
+    int partOf(int view) const;   // the amp's row is the lane's (a step's lock: its lane's), every other view is shared
+    int lockKey(int arg) const;   // the knob's key in the Ground's lock pool (-1: it does not lock)
     void reset();
+    void announce();
 
     Panel& p_;
-    int view_ = 0;
+    uint8_t face_ = DESK, row_ = ROW_SEND_A, lastRow_ = ROW_SEND_A;
 };
 
 }  // namespace app

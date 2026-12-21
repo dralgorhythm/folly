@@ -1,0 +1,121 @@
+// C2: the world contract (research/architecture-contracts.md §2, drafted by S08 Fireflies, frozen by S09).
+//
+// A world is a small integer simulation that proposes hits on up to cap::kWorldChannels channels and
+// publishes cap::kReadings readings. It is a descriptor row plus one .cpp (the kernel, float-poisoned)
+// and one <World>Face.cpp (its drawing). Everything a world must NOT do lives in the host
+// (worlds/WorldHost.h): CYCLE snapshots, the Energy threshold on rank, QUANTIZE, merging two hits of
+// one channel on one tick, channel-to-lane taps, TEMP shadows and coupling order.
+//
+// Rules a world keeps (each one is a parity trap between ARM and WASM):
+//  1. Integer only. The kernel file ends its includes with `#pragma GCC poison float double`.
+//     Phases are unsigned and wrap by definition; no signed overflow; curves come from committed
+//     tables (worlds/Q15Sine.h), never from libm.
+//  2. One tick() per tick as it falls due, never a step's worth at once. Its test records the
+//     host time per tick.
+//  3. State is plain data, <= cap::kWorldBytes, trivially copyable, no pointers: CYCLE and TEMP
+//     copy it with memcpy. Everything that decides the future is in it.
+//  4. Mischief is the world's only noise term. With mischief 0 the output is a function of
+//     (state, knobs, tick, heard), so CYCLE loops exactly whenever its input loops. Noise is drawn
+//     from rnd(seed, ...) by tick (core/Random.h), never from a stream.
+//  5. A world never sees samples, seconds, BPM, Project, Energy or another world's state.
+//  6. draw() reads a copy the host published, never live state, and clamps every index it derives.
+//  7. A world that rolls keeps one channel's hits at least kMinHitGap apart: the host passes at most
+//     cap::kHitsPerChannelPerStep a step and drops the rest.
+//
+// The input bus (S09, the freeze). `heard` is this tick's hits of the one lane the slot follows, as
+// WorldHits (channel 0; vel, value and rank as the lane played them). The host never feeds a slot its
+// own proposals back, whatever lane they were tapped into: a world cannot hear itself. And a slot hears
+// another slot's proposals only from a lower-numbered slot (the coupling order), so two slots can never
+// loop through each other, for any cap::kWorldSlots.
+//
+// QUANTIZE lookahead. QUANTIZE may pull a hit earlier by at most half its grid, so the host runs a slot
+// lead(q, grid) = grid / 2 ticks ahead of the transport (0 with QUANTIZE off) and `tick` is world time.
+// `heard` is delivered in world time too: a hit the host knows `lead` ahead (steps, the other slot's
+// proposals) arrives on its own tick; a hit known only as it sounds (a key played live) arrives on the
+// next world tick, up to `lead` late, so its roll starts late by that and QUANTIZE pulls it back. A world
+// must not assume heard hits line up with the transport tick it is given.
+// Host rules that follow (the sequencer's, not a world's): a slot that another slot hears runs at least
+// as far ahead as its listener; and a change of lead lands on a bar line, never mid-bar.
+#pragma once
+#include <stdint.h>
+
+#include "core/Capacity.h"
+#include "core/Id.h"
+#include "core/Tick.h"
+
+namespace gfx { class Canvas; }
+
+namespace worlds {
+
+using core::Tick;
+using core::UnitId;
+
+using core::kTicksPerBar;
+using core::kTicksPerBeat;
+constexpr int kKnobs = cap::kWorldKnobs;   // knob order is append-only: at the freeze each becomes ParamId {unit, index}
+constexpr Tick kMinHitGap = cap::kTicksPerStep / cap::kHitsPerChannelPerStep;   // closest two hits of a channel that all pass
+
+// One proposed hit (design L4), on the tick the world was called for: the host stamps the tick.
+// Ranks: 0 is the most essential; Energy and DENSITY cut on it.
+struct WorldHit {
+    uint8_t channel;   // 0 .. channels-1
+    uint8_t vel;       // 1..127
+    uint8_t value;     // 0..127, the one per-hit value a LISTEN can route
+    uint8_t rank;      // 0 .. cap::kRanks-1
+};
+
+struct WorldIn {
+    Tick            tick;       // world time: the transport tick plus the slot's lead (bar-aligned: tick % kTicksPerBar == 0 on a bar line)
+    const uint8_t*  knobs;      // kKnobs values 0..127, latched at the step boundary
+    uint8_t         mischief;   // 0..127, the world's ONLY noise term
+    uint32_t        seed;
+    const WorldHit* heard;      // the input bus: this tick's hits of the followed lane, in world time (null if none)
+    uint8_t         nHeard;
+};
+
+struct WorldOut {
+    WorldHit* hits;
+    uint8_t   cap, n;                       // this tick's room: the world appends while n < cap
+    uint8_t   mischiefFired;                // set on a tick where the noise term changed the outcome
+    uint16_t  readings[cap::kReadings];     // 0..65535 read as 0..1 (L6); written every tick
+};
+
+struct WorldKnob { const char* name; uint8_t def; };   // frozen; a knob's ParamId is {unit, knob index}. Additions (a display format) are additive
+struct WorldRect { int16_t x, y, w, h; };              // C2's rect; C4 aliases it when views land
+
+// What a world's scene face draws from (U04, additive to C2): copies the host published once a frame, never live state.
+// Append-only from here: a field is added at the end, never moved, retyped or removed.
+struct FaceIn {
+    const void*    st;                        // the state copy
+    const uint8_t* knobs;                     // kKnobs, as the world ticks them
+    uint16_t       readings[cap::kReadings];  // the last tick's (L6)
+    uint16_t       cycle;                     // where the loop is, 0..65535: CYCLE's bars, or the 4-bar phrase while CYCLE is off
+    uint8_t        channel;                   // the selected lane's channel when it taps this world, else kNoChannel
+    uint8_t        mischiefFired;             // the last tick's
+    uint32_t       accent;
+};
+constexpr uint8_t kNoChannel = 0xFF;
+
+struct WorldDesc {
+    UnitId      id;                                     // append-only, never reused
+    const char* name;
+    WorldKnob   knob[kKnobs];
+    uint8_t     channels;                               // <= cap::kWorldChannels; 0 = readings only
+    const char* channelName[cap::kWorldChannels];
+    const char* readingName[cap::kReadings];            // null = flat
+    uint16_t    stateBytes;                             // <= cap::kWorldBytes
+    // Called by the host on a bar line (PLAY, a type change, a Ground landing). Knobs as tick() gets them.
+    void (*reset)(void* st, uint32_t seed, const uint8_t* knobs);
+    void (*tick )(void* st, const WorldIn&, WorldOut&);                            // audio interrupt
+    // Two drawings, two jobs (main loop, on a copy; either may be null):
+    //   draw: the small face, laid out in any `area` it is given: a lane-grid cell, the WORLD page's fallback, the kernel goldens.
+    //   face: the WORLD page's scene, over the world's backdrop and within its LEDGER Screens row. Laid out in page pixels like the
+    //         backdrop it sits on: `area` is the full page today and the scene ignores it. Null: the page draws `draw` instead.
+    void (*draw )(const void* st, gfx::Canvas&, WorldRect area, uint32_t accent);
+    void (*face )(const FaceIn&, gfx::Canvas&, WorldRect area);
+};
+
+// A preset is a name and the four knob values; the host owns CYCLE/MISCHIEF/QUANTIZE.
+struct WorldPreset { const char* name; uint8_t knobs[kKnobs]; };
+
+}   // namespace worlds

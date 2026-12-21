@@ -62,18 +62,19 @@ async function loadLibrary() {
   const list = [];
   for (let k = 0, n = M._wb_preset_count(); k < n; ++k) {
     const id = M._wb_preset_id(k);
-    list.push({ id, name: M.UTF8ToString(M._wb_preset_name(id)), cat: M.UTF8ToString(M._wb_cat_name(M._wb_preset_cat(id))), voices: M._wb_preset_voices(id), banks: presetBanks(id) });
+    list.push({ id, name: M.UTF8ToString(M._wb_preset_name(id)), cat: M.UTF8ToString(M._wb_role_name(M._wb_preset_role(id))), engine: M.UTF8ToString(M._wb_preset_engine(id)), voices: M._wb_preset_voices(id), banks: presetBanks(id) });
   }
   return list;
 }
 
-// A preset onto part A, its banks first. `missingOk`: a bank that cannot be fetched plays its nearest basic wave, as a bank that is not on the card does.
-async function loadPreset(m, missingOk) {
+// A preset onto part A, its banks first.
+async function loadPreset(m) {
   const banks = presetBanks(m.id);
   const bad = (await Promise.allSettled(banks.map(fetchBank))).find((r) => r.status === "rejected");
   if (bad) {
     postMessage({ ev: "error", msg: "wavetable bank: " + bad.reason });
-    if (!missingOk) { postMessage({ ev: "loaded", id: m.id, ok: 0, banks, ms: 0, seq: m.seq }); return; }
+    postMessage({ ev: "loaded", id: m.id, ok: 0, banks, ms: 0, seq: m.seq });
+    return;
   }
   const ok = M._wb_load_preset(m.id);
   let waited = 0;
@@ -117,21 +118,12 @@ onmessage = async (e) => {
         pump();
         break;
       }
-      case "load": await loadPreset(m, false); break;
-      case "audition": {   // the librarian's editor: a preset that is only on the page goes in as one more file, under one name that is overwritten each time
-        const np = cstr("EDITING.PRS"), dp = M._malloc(m.bytes.length);
-        M.HEAPU8.set(m.bytes, dp);
-        M._wb_preset_add(np, dp, m.bytes.length);
-        M._free(np); M._free(dp);
-        M._wb_presets_ready();
-        M._wb_load_preset(m.id);   // (the list has this file's banks once the file has been read)
-        await loadPreset(m, true);
-        break;
-      }
+      case "load": await loadPreset(m); break;
       case "noteOn": M._wb_note_on(m.note, m.vel); break;
       case "noteOff": M._wb_note_off(m.note); break;
       case "allOff": M._wb_all_off(); break;
       case "engine": M._wb_set_engine(m.lean ? 1 : 0); break;
+      case "fxModel": M._wb_fx_model(m.slot, m.model); break;
       case "preview": M._wb_device_preview(m.id); break;
       case "master": M._wb_master(m.v); break;
       case "key": M._wb_key(m.k, m.down ? 1 : 0); break;
@@ -140,14 +132,6 @@ onmessage = async (e) => {
       case "knob": M._wb_knob_to(m.enc, m.to); break;
       case "trackerNote": M._wb_tracker_note(m.offset); break;
       case "stats": postMessage({ ev: "stats", peakL: M._wb_peak(0), peakR: M._wb_peak(1), voices: M._wb_voices(), engine: M._wb_engine() }); M._wb_clear_peaks(); break;
-      case "bootImage": {
-        const p = M._malloc(960 * 540 * 4);
-        M._wb_boot_image(p);
-        const px = new Uint8ClampedArray(mem(), p, 960 * 540 * 4).slice();
-        M._free(p);
-        postMessage({ ev: "bootImage", px: px.buffer }, [px.buffer]);
-        break;
-      }
       case "frame": {
         if (M._wb_export_count() > 0) {
           const files = [];

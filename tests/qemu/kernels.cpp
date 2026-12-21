@@ -1,0 +1,609 @@
+// Instructions per audio block per kernel, on the Cortex-M7 as QEMU runs it (mps2-an500, -icount: deterministic, one count per
+// instruction). Built with the firmware's own compile flags and linked against the firmware build's own object files
+// (tools/qemu_kernels.py), so a change that slows a kernel on the M7 shows here even when the host gets faster.
+//
+// A kernel is a row of kKernels: a name, a prepare (boot-time setup, not counted) and one audio block of I2S_BLOCK_SIZE frames (the mean
+// of the run, or its worst block where the row says so). Add a
+// row when a new kernel lands (worlds, engines); the slice report and the +3% ratchet (docs/LEDGER.md "Kernels") pick it up.
+// Every engine and world in the registries is listed at the end; --check fails while one has no row.
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "app/Model.h"
+#include "app/Sequencer.h"
+#include "app/Transport.h"
+#include "core/Random.h"
+#include "app/SampleLib.h"
+#include "audio/Instrument.h"
+#include "audio/Resolver.h"
+#include "audio/Sampler.h"
+#include "audio/WaveBanks.h"
+#include "engines/Cathode.h"
+#include "engines/Colour.h"
+#include "engines/Drum.h"
+#include "engines/Fm.h"
+#include "fx/FxAmp.h"
+#include "fx/FxChorus.h"
+#include "fx/FxComp.h"
+#include "fx/FxDelay.h"
+#include "fx/FxReverb.h"
+#include "fx/Duck.h"
+#include "fx/FxPunch.h"
+#include "lean/LeanPart.h"
+#include "engines/Metal.h"
+#include "engines/Modal.h"
+#include "engines/Prism.h"
+#include "engines/String.h"
+#include "engines/Registry.h"
+#include "worlds/Aftershock.h"
+#include "worlds/Ringing.h"
+#include "worlds/Fireflies.h"
+#include "worlds/Registry.h"
+#include "worlds/Loom.h"
+#include "worlds/Sandpile.h"
+#include "worlds/Constellation.h"
+#include "worlds/Tombola.h"
+#include "worlds/Traffic.h"
+#include "worlds/Transport.h"
+#include "worlds/WorldHost.h"
+
+namespace {
+
+constexpr int kBlock = I2S_BLOCK_SIZE;       // the firmware's audio block (frames)
+constexpr float kRate = 48000.0f;
+constexpr int kWarm = 64, kRuns = 256;     // blocks before counting (lines fill, smoothers settle), then blocks counted
+
+float inL[kBlock], inR[kBlock], outL[kBlock], outR[kBlock];
+
+fx::FxReverb reverb;
+fx::FxDelay delay;
+fx::FxChorus chorus;
+fx::FxComp comp;
+fx::Duck duck;
+fx::FxPunch punch;
+fx::FxAmp amp;
+audio::SharedTables tables;
+lean::Part synth;
+
+// the lean synth (the default engine) on the default sound, playing `notes` notes
+void synthPrepare(int notes) {
+    static bool built = false;
+    if (!built) { tables.build(); built = true; }
+    static app::Sound part;
+    part = app::Sound{};
+    app::defaultSynthPages(audio::sounds::pagesOf(part));
+    static audio::Patch patch;
+    audio::makePatch(part, nullptr, 0, 0, patch);
+    static lean::Params prm;
+    lean::makeParams(patch, tables, prm);
+    synth.init(kRate, tables);
+    synth.setVoices(lean::kMaxVoices);
+    for (int n = 0; n < notes; ++n) synth.noteOn(48 + 7 * n, 0.8f, prm);
+}
+
+// A voice steal across parts (S03 #130, audit): two parts on a one-voice pool take it from each other on every block, so a block holds one
+// steal (the 64-frame fade of the voice taken, audio/StealFade.h), the new note's start, and both parts' render.
+lean::VoicePool stealPool;
+lean::Part stealA, stealB;
+lean::Params stealPrm;
+bool stealTurn = false;
+void stealPrepare() {
+    synthPrepare(0);
+    static app::Sound part;
+    part = app::Sound{};
+    app::defaultSynthPages(audio::sounds::pagesOf(part));
+    static audio::Patch patch;
+    audio::makePatch(part, nullptr, 0, 0, patch);
+    lean::makeParams(patch, tables, stealPrm);
+    stealPool.init(1);
+    stealA.init(kRate, tables, &stealPool);
+    stealB.init(kRate, tables, &stealPool);
+    stealA.noteOn(48, 0.8f, stealPrm);
+}
+void stealRun() {
+    stealTurn = !stealTurn;
+    (stealTurn ? stealB : stealA).noteOn(stealTurn ? 55 : 48, 0.8f, stealPrm);
+    stealA.render(outL, outR, kBlock);
+    stealB.render(outL, outR, kBlock);
+}
+
+// a world runs once per tick, and a tick (>= 115 samples at 240 BPM) falls in at most one block, so a world's block is one tick
+worlds::Slot world;
+worlds::TimedHit worldHits[cap::kWorldChannels * cap::kHitsPerChannelPerStep];
+core::Tick worldTick = 0;
+void worldPrepare(const worlds::WorldDesc* d, const uint8_t* knobs) {
+    worlds::start(world, d, 7, knobs);
+    for (worldTick = 0; worldTick < 8 * core::kTicksPerBar; ++worldTick) worlds::tick(world, worldTick, worldHits, cap::kWorldChannels);   // settle
+}
+
+// an engine voice on one lane, re-struck every 64 blocks so its layers keep sounding; a block is the host's two 16-sample segments
+alignas(16) unsigned char drumPatch[cap::kPatchBytes], drumVoice[cap::kVoiceBytes];
+engines::ModIn drumMod{};
+int drumBlock = 0;
+void drumPrepare(const char* preset) {
+    const engines::HitCtx ctx{kRate, nullptr, nullptr, nullptr};
+    engines::drum::kDesc.compile(engines::drum::findPreset(preset)->v, ctx, drumPatch);
+    for (unsigned char& b : drumVoice) b = 0;
+    drumBlock = 0;
+}
+void drumRun() {
+    if (drumBlock++ % 64 == 0) {
+        core::NoteEvent ev{};
+        ev.note = 60; ev.vel = 127; ev.step = core::kNoStep; ev.ratchet = 1;
+        const engines::HitCtx ctx{kRate, nullptr, nullptr, nullptr};
+        engines::drum::kDesc.start(drumVoice, drumPatch, ev, ctx);
+    }
+    void* vs[1] = {drumVoice};
+    for (int i = 0; i < kBlock; i += 16) engines::drum::kDesc.render(vs, 1, drumPatch, drumMod, outL + i, nullptr, kBlock - i < 16 ? kBlock - i : 16);
+}
+
+// COLOUR on a busy mono lane: filter with its envelope, drive
+engines::colour::Patch colourPatch;
+engines::colour::State colourState;
+float laneSum[kBlock];
+int colourBlock = 0;
+void colourBusy(int16_t drift) {
+    int16_t v[engines::colour::kParams];
+    for (int i = 0; i < engines::colour::kParams; ++i) v[i] = engines::colour::kParamDefs[i].def;
+    v[engines::colour::FILTER] = -300; v[engines::colour::RESO] = 500; v[engines::colour::ENV] = 600; v[engines::colour::DRIVE] = 400;
+    v[engines::colour::DRIFT] = drift;
+    engines::colour::compile(v, kRate, colourPatch);
+    engines::colour::reset(colourState);
+    colourBlock = 0;
+}
+// the same with DRIFT at full (design L22): a hit every 8 blocks draws its three offsets (as audio/EngineLanes does), its level ramps on
+// the lane sum and its tone moves the cutoff
+void colourDrift() {
+    namespace col = engines::colour;
+    if (colourBlock++ % 8 == 0) {
+        const core::Tick t = (core::Tick)colourBlock * 24;
+        col::hit(colourState, colourPatch, 1.0f, col::drift(colourPatch, core::rnd(7, 0, t, core::purpose::DriftLevel),
+                                                            core::rnd(7, 0, t, core::purpose::DriftPitch), core::rnd(7, 0, t, core::purpose::DriftTone)));
+    }
+    for (int i = 0; i < kBlock; ++i) laneSum[i] = inL[i];   // the lane's voice sum, scaled in place
+    col::level(colourState, laneSum, nullptr, kBlock);
+    col::process(colourState, colourPatch, kRate, laneSum, nullptr, outL, outR, kBlock);
+}
+
+// Aftershock's worst case: a shock every beat keeps all its rolls live
+const worlds::WorldHit kShock{0, 127, 64, 0};
+void aftershockTick() {
+    const bool beat = worldTick % core::kTicksPerBeat == 0;
+    worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels, beat ? &kShock : nullptr, beat);
+}
+void aftershockPrepare() {
+    worlds::start(world, &worlds::aftershock::kDesc, 7, worlds::aftershock::kPreset[worlds::aftershock::kSeismic].knobs);
+    for (worldTick = 0; worldTick < 8 * core::kTicksPerBar;) aftershockTick();   // settle
+}
+// Loom's dearest draft: a satin 8, three up, threads breaking (Mischief 64), so every pick draws eight thread errors and
+// works out all eight warps' ranks; the worst tick is a pick's 16th (the draft, the errors, the float counters).
+void loomPrepare() {
+    static const uint8_t knobs[cap::kWorldKnobs] = {120, 24, 127, 127};
+    worldPrepare(&worlds::loom::kDesc, knobs);
+    world.mischief = 64;
+}
+// Sandpile's release, worst tick: a full pour on the centre of a square primed at 3 drops its last grain one step
+// before the window, so the 120-cell avalanche (the largest a single grain starts on 8 x 8) is counted ahead in the
+// fewest ticks; the run ticks from that grain to the downbeat (the plan, kPlanWaves a tick, then its nine hits) and
+// restores the slot to go round again. The row is the worst of those ticks.
+worlds::Slot sandpileHeld;
+core::Tick sandpileFrom, sandpileTo;
+void sandpilePrepare() {
+    uint8_t k[cap::kWorldKnobs];
+    for (int i = 0; i < cap::kWorldKnobs; ++i) k[i] = worlds::sandpile::kPreset[worlds::sandpile::kFill].knobs[i];
+    k[worlds::sandpile::kPour] = 127;   // a grain every step
+    k[worlds::sandpile::kSite] = 0;     // on the centre
+    worlds::start(world, &worlds::sandpile::kDesc, 7, k);
+    auto& st = *reinterpret_cast<worlds::sandpile::State*>(world.state);
+    for (uint32_t& row : st.row) row = 0x33333333u;
+    st.acc = 2 << 8;   // two grains owed: the first step drops one for sure
+    sandpileTo = worlds::sandpile::holdBars(k[worlds::sandpile::kHold]) * core::kTicksPerBar;
+    sandpileFrom = sandpileTo - core::kTicksPerBeat - cap::kTicksPerStep;   // the last step the pour drops on
+    worldTick = sandpileFrom;
+    sandpileHeld = world;
+}
+void sandpileRelease() {
+    if (worldTick == sandpileTo) { world = sandpileHeld; worldTick = sandpileFrom; }
+    worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels);
+}
+// Ringing's dearest: eight bells in 16th triplets (Stedman Triples, Wedding), Mischief at the top (calls and clips drawn), a heard
+// hit every beat (the lane conducting): one tick, the mean
+const worlds::WorldHit kConduct{0, 100, 64, 0};
+void ringingTick() {
+    const bool beat = worldTick % core::kTicksPerBeat == 0;
+    worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels, beat ? &kConduct : nullptr, beat);
+}
+void ringingPrepare() {
+    worlds::start(world, &worlds::ringing::kDesc, 7, worlds::ringing::kPreset[worlds::ringing::kWedding].knobs);
+    world.mischief = 127;
+    for (worldTick = 0; worldTick < 2 * core::kTicksPerBar;) ringingTick();   // settle
+}
+// Tombola's dearest: Rattle's knobs with all eight beads (every pair checked every tick, none settling)
+void tombolaPrepare() {
+    uint8_t k[cap::kWorldKnobs];
+    for (int i = 0; i < cap::kWorldKnobs; ++i) k[i] = worlds::tombola::kPreset[worlds::tombola::kRattle].knobs[i];
+    k[worlds::tombola::kBalls] = 127;
+    world.mischief = 0;   // the shared slot keeps the row before's Mischief (Ringing sets 127): this row is Mischief 0
+    worldPrepare(&worlds::tombola::kDesc, k);
+}
+// Traffic's step, worst tick: the most cars (24) at LIMIT 5 on a 64-cell road past four flags, Mischief braking: the tick a step's
+// four rules, its passes and its readings run (the other 23 ticks only sound passes)
+void trafficPrepare() {
+    static const uint8_t k[cap::kWorldKnobs] = {127, 127, 127, 127};
+    worldPrepare(&worlds::traffic::kDesc, k);
+    world.mischief = 64;
+}
+// one engine lane (C3): one compiled preset, one voice, rendered in segments of at most 16 samples as the host does, re-struck every
+// eighth block so the count covers start() and a sounding hit, never an idle voice
+struct EngineLane {
+    const engines::EngineDesc* d = nullptr;
+    alignas(16) unsigned char patch[cap::kPatchBytes];
+    alignas(16) unsigned char voice[cap::kVoiceBytes];
+    alignas(16) unsigned char arena[engines::string::kArenaBytes > 64 ? engines::string::kArenaBytes : 64];   // the largest arena a registered engine or host row asks for
+    engines::HitCtx ctx{kRate, &tables, nullptr, nullptr};
+    engines::ModIn mod{};
+    int blocks = 0;
+    void prepare(const engines::EngineDesc& desc, const int16_t* v) {
+        d = &desc;
+        for (unsigned char& b : voice) b = 0;
+        ctx.arena = desc.arenaBytes == 0 ? nullptr : desc.arenaBytes <= sizeof arena ? arena : nullptr;   // too big: silent, and the count shows it
+        if (d->init) d->init(ctx.arena, ctx);
+        d->compile(v, ctx, patch);
+        blocks = 0;
+    }
+    void block() {
+        if (blocks++ % 8 == 0) {   // count-ok: the re-strike period, in blocks
+            core::NoteEvent ev{};
+            ev.note = 60; ev.vel = 127; ev.step = core::kNoStep; ev.ratchet = 1;
+            d->start(voice, patch, ev, ctx);
+        }
+        void* vs[1] = {voice};
+        float* r = (d->flags & engines::kMono) ? nullptr : outR;
+        for (int i = 0; i < kBlock; i += 16) {   // count-ok: C3's largest segment
+            const int n = kBlock - i < 16 ? kBlock - i : 16;   // count-ok: C3's largest segment
+            d->render(vs, 1, patch, mod, outL + i, r ? r + i : nullptr, n);
+            mod.t += (uint32_t)n;
+        }
+    }
+};
+EngineLane lane;
+
+// PRISM's WAVETABLE on a card bank (audio/WaveBanks.h): one bank loaded into the store in SDRAM, as the board holds it, from a pack built in
+// memory (an integrated saw in every frame: the cost is the read, not the wave)
+struct MemPack : storage::NpkSource {
+    uint8_t* b = nullptr;
+    uint32_t n = 0;
+    uint32_t size() override { return n; }
+    bool readAt(uint32_t at, void* dst, uint32_t len) override {
+        if (at > n || len > n - at) return false;
+        memcpy(dst, b + at, len);
+        return true;
+    }
+};
+audio::WaveBanks cardBanks __attribute__((section(".sdram")));
+uint8_t cardPack[storage::kNpkHeader + storage::kNpkEntry + audio::WaveBanks::kSectionBytes] __attribute__((section(".sdram")));
+void prismCardSetup(bool two) {
+    using audio::WaveBanks;
+    using namespace storage;
+    static MemPack m;
+    const uint32_t table = kNpkHeader + kNpkEntry;
+    memset(cardPack, 0, sizeof cardPack);
+    memcpy(cardPack, "NPK1", 4);
+    npkWr16(cardPack + 4, 1); npkWr16(cardPack + 6, 1); npkWr32(cardPack + 8, sizeof cardPack);
+    memcpy(cardPack + kNpkHeader, "BANK", 4); npkWr32(cardPack + kNpkHeader + 4, table); npkWr32(cardPack + kNpkHeader + 8, WaveBanks::kSectionBytes);
+    uint8_t* h = cardPack + table;
+    npkWr16(h, 0); h[2] = WaveBanks::kFrames; npkWr16(h + 4, WaveBanks::kLen);
+    const float un = 1.0f / 8192.0f;
+    uint32_t ub; memcpy(&ub, &un, 4); npkWr32(h + 8, ub);
+    uint8_t* q = h + WaveBanks::kHeadBytes;
+    for (int f = 0; f < WaveBanks::kFrames; ++f)
+        for (int k = 0; k < WaveBanks::kStride; ++k) {   // the integral of a saw: a parabola, 0 at both ends
+            const int x = k - WaveBanks::kLen / 2;
+            npkWr16(q + 2 * (f * WaveBanks::kStride + k), (uint32_t)(int16_t)((WaveBanks::kLen / 2) * (WaveBanks::kLen / 2) / 2 - x * x / 2));
+        }
+    npkWr32(h + 12, ~npkCrcUpdate(0xFFFFFFFFu, q, WaveBanks::kSampleBytes));
+    npkWr32(cardPack + 12, ~npkCrcUpdate(0xFFFFFFFFu, cardPack + 16, sizeof cardPack - 16));
+    m.b = cardPack;
+    m.n = sizeof cardPack;
+    cardBanks.attach(&m);
+    const int16_t ids[] = {0};
+    for (int i = 0; i < 4 && !cardBanks.want(ids, 1); ++i) {}   // count-ok: one bank loads in one call
+    static int16_t v[engines::prism::kParams];
+    memcpy(v, engines::prism::findPreset("GLASS")->v, sizeof v);
+    v[engines::prism::BANK] = 0;
+    if (two) {   // CATHODE's bank + bank: OSC 2 on the same bank, its own frame, a fifth up
+        v[engines::prism::O2_LEVEL] = 790; v[engines::prism::O2_SHAPE] = 800; v[engines::prism::O2_TUNE] = 70; v[engines::prism::O2_BANK] = 0;
+    }
+    lane.ctx.banks = &cardBanks;
+    lane.prepare(engines::prism::kDesc, v);
+    lane.ctx.banks = nullptr;
+}
+void prismCardPrepare() { prismCardSetup(false); }
+void prismCard2Prepare() { prismCardSetup(true); }
+
+// The resolver (S12): a block's recompose with nothing moved (ten sounds), and one with a knob turned plus a note's full set of locks
+// resolved over eff (what a p-locked note start costs before its patch is made)
+app::Project resolverProject;
+audio::Resolver resolver;
+app::Sound resolved;
+app::Lock resolverLocks[app::kLocksPerStep];
+int16_t resolverTurn = 0;
+void resolverPrepare() {
+    app::makeDefaultProject(resolverProject);
+    resolver.bind(resolverProject);
+    for (int i = 0; i < app::kLocksPerStep; ++i) resolverLocks[i] = {app::lockKey(app::PG_FLT1 + i % 3, i), 0, (int16_t)(10 * i)};
+}
+void resolverNote() {
+    audio::sounds::synthPages(resolverProject, 0)[app::PG_FLT1][1] = (int16_t)(resolverTurn++ & 127);
+    resolver.recompose();
+    resolver.resolve(0, resolverLocks, app::kLocksPerStep, resolved);
+}
+
+// CATHODE as a C3 row (host row, lean/LeanEngine.cpp): the lean.voice1 sound through compile/start/render, to set against lean.voice1
+void cathodePrepare() {
+    synthPrepare(0);   // builds the tables once
+    static app::Sound s;
+    app::defaultSynthPages(audio::sounds::pagesOf(s));
+    lane.prepare(engines::cathode::kDesc, s.params);
+}
+
+// The sequencer's step block (K2: the instrument's dearest block, and its mean hid it): Sequencer::process on the board's stress scene
+// (app::makeStressProject: ten lanes, each a note on every 16th, half the steps locked), with a sink that does nothing, so it is the
+// sequencer's own work. seq.step is the worst block of the run (a step's ten notes read, placed and queued, the last step's ten ended);
+// seq.block is the mean, the cost of a block where nothing falls due.
+struct NullSink : app::NoteSink {
+    int32_t n = 0;
+    int32_t noteOn(const app::NoteStart&, int) override { return n++ & 0xFFFF; }
+    void noteOff(int, int32_t, int) override {}
+};
+NullSink seqSink;
+app::Transport seqTransport;
+app::Sequencer* seq = nullptr;
+void seqPrepare() {
+    static app::Project pj __attribute__((section(".sdram")));   // (as the board holds it)
+    static app::Sequencer s(pj, seqTransport, seqSink);
+    app::makeStressProject(pj);
+    seq = &s;
+    seq->setSampleRate(kRate);
+    seqTransport.playing = 0;
+    seq->process(kBlock, 0);   // (a STOP between the two rows)
+    seqTransport.playing = 1;
+    seqTransport.playGen = seqTransport.playGen + 1;
+}
+constexpr int kSeqRuns = 1024;   // blocks counted: six steps at 140 BPM
+// FILL held from PLAY (P03, app/Energy.h): the same scene lifted to Peak on its last beat, where every lane accents and the bar's last step
+// rolls on all ten lanes (a ratchet of kFillRatchets: thirty notes placed and queued in one block). Long enough to reach that step.
+void seqFillPrepare() {
+    seqPrepare();
+    seqTransport.fillLanded = app::FH_FILL;
+}
+constexpr int kSeqFillRuns = 3 * kSeqRuns;   // eighteen steps: past the first bar's last step
+
+// Worlds driving lanes (W00): DEMO's steps with Fireflies (FLAMS) on A and Sandpile (SCREE) on B, four lanes on each through every COMBINE, B
+// hearing a fly lane. seq.worlds is the mean (a world tick every ~8 blocks); seq.worlds.worst the run's dearest block, Sandpile's release alone in
+// its block (worlds/WorldHost.h: one of a step's notes, slot A's tick, slot B's tick per block).
+app::Sequencer* worldSeq = nullptr;
+void worldsPrepare() {
+    static app::Project pj __attribute__((section(".sdram")));
+    static app::Sequencer s(pj, seqTransport, seqSink);
+    app::makeDefaultProject(pj);
+    app::Ground& g = pj.grounds[0];
+    g.worlds[0].type = worlds::fireflies::kDesc.id;
+    memcpy(g.worlds[0].knobs, worlds::fireflies::kPreset[worlds::fireflies::kFlams].knobs, sizeof(g.worlds[0].knobs));
+    g.worlds[1].type = worlds::sandpile::kDesc.id;
+    memcpy(g.worlds[1].knobs, worlds::sandpile::kPreset[worlds::sandpile::kScree].knobs, sizeof(g.worlds[1].knobs));
+    g.worlds[1].hear = 0;
+    for (int l = 0; l < 8; ++l) {
+        g.lanes[l].source = app::SRC_WORLD;
+        g.lanes[l].world = (uint8_t)(l / 4);
+        g.lanes[l].channel = (uint8_t)(l % 4);
+        g.lanes[l].combine = (uint8_t)(l % 4);   // every COMBINE
+    }
+    worldSeq = &s;
+    worldSeq->setSampleRate(kRate);
+    seqTransport.playing = 0;
+    worldSeq->process(kBlock, 0);
+    seqTransport.playing = 1;
+    seqTransport.playGen = seqTransport.playGen + 1;
+}
+constexpr int kWorldRuns = 8192;   // ~3 bars at DEMO's tempo: Sandpile (SCREE) releases every 2 bars
+// The same scene through the whole instrument (P11 #235): stress.step is the run's worst block, the step where ten notes start (their
+// sampler hits, their locked patches, the voices, the effects). The main loop's prebuild (the next step's locked patches) runs before every
+// block, as the board's main loop runs between blocks; its own cost lands in a quiet block, not the step's.
+app::Transport stressTp, lateTp;
+audio::Instrument* stress = nullptr;
+audio::Instrument* late = nullptr;
+// stress.first: the first block a fresh instrument ever renders, PLAY already down: the step's ten starts with nothing warmed by an
+// earlier block. Anything an engine builds on its first note (K3: CATHODE's PD tables, 36 u) lands here and nowhere else.
+app::Transport firstTp;
+audio::Instrument* first = nullptr;
+app::SampleLib stressLib;
+app::Project stressPj __attribute__((section(".sdram")));
+int16_t stressStore[app::kFactoryFrames] __attribute__((section(".sdram")));
+void stressScene() {   // the stress project and the factory samples, built once (the sampler rows below read them too)
+    static bool built = false;
+    if (!built) { app::buildFactorySamples(stressLib, stressStore, app::kFactoryFrames); app::makeStressProject(stressPj); built = true; }
+}
+audio::Instrument* stressInstrument(app::Transport& tp) {   // the scene from the top on its own instrument
+    stressScene();
+    auto* inst = new audio::Instrument;
+    inst->init(44100.0, stressPj, tp, stressLib);   // (the board's rate)
+    tp.playing = 1;
+    tp.playGen = 1;
+    return inst;
+}
+void stressBlock() {
+    stress->prebuild();
+    stress->beginBlock();
+    stress->render(outL, outR, kBlock);
+}
+// stress.step.late: the same with no prebuild, every locked patch built in the interrupt: the bound when the main loop is late (a redraw is
+// 52-80 ms, a 16th at 174 BPM 86 ms), so the one the governor must assume
+void stressLateBlock() {
+    late->beginBlock();
+    late->render(outL, outR, kBlock);
+}
+constexpr int kStressRuns = 600;   // four steps at 140 BPM, two of them locked
+
+// The sampler (audio/Sampler.h), the one sound source no engine row measured (perf audit W7, 2026-12-21). Its hits come from the stress
+// scene's sampled lanes (6-9: KICK_808, SNARE, HAT_CLOSED, CONGA), at the board's rate. sampler.voice and sampler.grit: one hit re-struck
+// every 128 blocks (93 ms, a 16th at 160 BPM) on one voice, so the cutoff sweep (120 ms) never settles; the old hit's 6 ms fade overlaps
+// the new one for 8 blocks in 128. sampler.noteon: the four lanes' note-on work in one block.
+audio::Sampler sampler;
+audio::SampleHit samplerHit;
+int samplerBlock = 0;
+void samplerPrepare(bool grit) {
+    stressScene();
+    sampler.init(44100.0);
+    audio::makeHit(audio::sounds::samplerPages(stressPj, 0, 6), nullptr, 0, 7, 100, 1.0f, stressLib, 44100.0, samplerHit);   // a fifth up: pitched
+    samplerHit.mode = 1;   // gated, so the hit lasts past its sample's one-shot length
+    samplerHit.cutoff = 1200; samplerHit.peak = 9000; samplerHit.q = 2.0f; samplerHit.hpf = 60; samplerHit.drive = 0.3f;   // filtered: LP sweeping down, HP, drive
+    if (grit) {   // GRIT: bits and rate down, companding, the clip, the pitch wandering both ways, an LFO on the cutoff
+        samplerHit.bits = 8; samplerHit.srHz = 11025; samplerHit.compand = 0.5f; samplerHit.clip = 0.4f;
+        samplerHit.drift = 0.3f; samplerHit.wow = 0.3f; samplerHit.lfoHz = 3; samplerHit.lfoDepth = 0.5f;
+    }
+    samplerBlock = 0;
+}
+void samplerRun() {
+    if (samplerBlock++ % 128 == 0) sampler.start(samplerHit, 1, 0);
+    sampler.render(outL, outR, kBlock);
+}
+// sampler.noteon: makeHit (the lane's pages and a locked DECAY into a SampleHit: expf, powf, sinf, cosf today) and start, for the four
+// sampled lanes, as a step that strikes them all does in the interrupt (K3: about 18.9k cycles for four). W8 moves makeHit a step ahead.
+void samplerNoteOnPrepare() { stressScene(); sampler.init(44100.0); }
+void samplerNoteOn() {
+    for (int j = 0; j < 4; ++j) {
+        const app::Lock decay{(uint8_t)(app::lanePageIndex(app::PG_SAMP) * app::kParamsPerPage + 1), 0, (int16_t)(20 + j * 8)};
+        audio::SampleHit h;
+        if (audio::makeHit(audio::sounds::samplerPages(stressPj, 0, 6 + j), &decay, 1, 0, 100, 1.0f, stressLib, 44100.0, h, stressPj.key))
+            sampler.start(h, 4, 0);
+    }
+}
+
+struct Kernel {
+    const char* name;
+    void (*prepare)();
+    void (*block)();
+    int runs = kRuns;      // blocks counted
+    bool worst = false;    // the row is the run's worst block, not its mean (a cost that falls in one block in many)
+    int warm = kWarm;      // blocks before counting; 0 counts the very first block (what a first note builds late shows only there)
+};
+
+const Kernel kKernels[] = {
+    {"fx.reverb", [] { reverb.prepare(kRate); reverb.set(0.7f, 2.5f, 6000, 20, 1, 0.3f, 120, 0.5f); },
+     [] { reverb.process(inL, outL, outR, kBlock); /* its bus is mono: L + R */ }},
+    // DUCK: the envelope with a start in every block (its dearest case) and one ducked fader (each ducked part costs that loop again)
+    {"fx.duck", [] { duck.prepare(kRate); },
+     [] { duck.hit(3); duck.render(outL, 0, kBlock); duck.endCall(); for (int i = 0; i < kBlock; ++i) outR[i] += inL[i] * (1.0f - 0.8f * outL[i]); }},
+    {"fx.punch", [] { punch.prepare(kRate); punch.setModel(fx::FxPunch::FILTER); punch.set(-600, 300); punch.reset(); },   /* PUNCH, a low pass half way down: the filter's steady cost */
+     [] { punch.process(outL, outR, kBlock); }},
+    {"fx.punch.rec", [] { punch.prepare(kRate); punch.setModel(fx::FxPunch::REPEAT); punch.setBpm(120); punch.set(0, 0); },   /* REPEAT at the centre: it only records */
+     [] { punch.process(outL, outR, kBlock); }},
+    {"fx.punch.repeat", [] { punch.prepare(kRate); punch.setModel(fx::FxPunch::REPEAT); punch.setBpm(120); punch.set(700, 0); punch.process(outL, outR, kBlock); },   /* REPEAT looping a sixteenth */
+     [] { punch.process(outL, outR, kBlock); }},
+    {"fx.delay", [] { delay.prepare(kRate); delay.set(375, 0.45f, 5000, 0.5f, 0.2f, 120, 0.5f); },
+     [] { delay.process(inL, inR, outL, outR, kBlock); }},
+    {"fx.chorus", [] { chorus.prepare(kRate); chorus.set(0.6f, 0.5f, 8, 0.2f, 1, 8000, 100, 0.5f); },
+     [] { chorus.process(inL, inR, outL, outR, kBlock); }},
+    {"fx.comp", [] { comp.prepare(kRate); comp.set(true, -18, 4, 5, 120, 6, 1, 80); },
+     [] { comp.process(outL, outR, kBlock); }},
+    {"fx.amp", [] { amp.prepare(kRate); fx::AmpSettings a; a.model = 2; a.drive = 0.5f; amp.set(a); },
+     [] { amp.process(outL, outR, kBlock); }},
+    /* the amp's first block after a reset or a model change: every row pushed at once (FIREFORK B16), then a block */
+    {"fx.amp.first", [] { amp.prepare(kRate); fx::AmpSettings a; a.model = 2; a.drive = 0.5f; amp.set(a); },
+     [] { amp.reset(); amp.process(outL, outR, kBlock); }},
+    {"lean.voice1", [] { synthPrepare(1); }, [] { synth.render(outL, outR, kBlock); }},
+    {"lean.voices5", [] { synthPrepare(lean::kMaxVoices); }, [] { synth.render(outL, outR, kBlock); }},
+    {"lean.steal", stealPrepare, stealRun},
+    {"resolver.idle", resolverPrepare, [] { resolver.recompose(); }},
+    {"resolver.note", resolverPrepare, resolverNote},
+    {"engine.drum.snare", [] { drumPrepare("SNARE"); }, drumRun},
+    {"engine.drum.kick", [] { drumPrepare("KICK"); }, drumRun},
+    {"colour.busy", [] { colourBusy(0); }, [] { engines::colour::process(colourState, colourPatch, kRate, inL, nullptr, outL, outR, kBlock); }},
+    {"colour.drift", [] { colourBusy(1000); }, colourDrift},
+    {"world.fireflies", [] { worldPrepare(&worlds::fireflies::kDesc, worlds::fireflies::kPreset[worlds::fireflies::kFlams].knobs); },
+     [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
+    {"world.transport", [] { static const uint8_t knobs[4] = {64, 0, 0, 0}; worldPrepare(&worlds::transport::kDesc, knobs); },
+     [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
+    {"world.aftershock", aftershockPrepare, aftershockTick},
+    {"world.sandpile", [] { worldPrepare(&worlds::sandpile::kDesc, worlds::sandpile::kPreset[worlds::sandpile::kScree].knobs); },
+     [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
+    {"world.sandpile.release", sandpilePrepare, sandpileRelease, kRuns, true},
+    {"world.loom", loomPrepare, [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
+    {"world.loom.pick", loomPrepare, [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }, kRuns, true},
+    {"world.constellation", [] { worldPrepare(&worlds::constellation::kDesc, worlds::constellation::kPreset[worlds::constellation::kZodiac].knobs); },
+     [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
+    {"world.constellation.step", [] { static const uint8_t knobs[4] = {64, 0, 64, 127}; worldPrepare(&worlds::constellation::kDesc, knobs); },
+     [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }, kRuns, true},
+    {"world.ringing", ringingPrepare, ringingTick},
+    {"world.tombola", tombolaPrepare, [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
+    {"world.tombola.worst", tombolaPrepare, [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }, kRuns, true},
+    {"world.traffic", [] { world.mischief = 0; worldPrepare(&worlds::traffic::kDesc, worlds::traffic::kPreset[worlds::traffic::kRushHour].knobs); },
+     [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
+    {"world.traffic.step", trafficPrepare, [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }, kRuns, true},
+    {"seq.block", seqPrepare, [] { seq->process(kBlock, 0); }, kSeqRuns},
+    {"seq.step", seqPrepare, [] { seq->process(kBlock, 0); }, kSeqRuns, true},
+    {"seq.step.fill", seqFillPrepare, [] { seq->process(kBlock, 0); }, kSeqFillRuns, true},
+    {"seq.worlds", worldsPrepare, [] { worldSeq->process(kBlock, 0); }, kWorldRuns},
+    {"seq.worlds.worst", worldsPrepare, [] { worldSeq->process(kBlock, 0); }, kWorldRuns, true},
+    {"stress.step", [] { if (!stress) stress = stressInstrument(stressTp); }, stressBlock, kStressRuns, true},
+    {"stress.first", [] { first = stressInstrument(firstTp); }, [] { first->beginBlock(); first->render(outL, outR, kBlock); }, 1, true, 0},
+    {"stress.step.late", [] { if (!late) late = stressInstrument(lateTp); }, stressLateBlock, kStressRuns, true},
+    {"sampler.voice", [] { samplerPrepare(false); }, samplerRun},
+    {"sampler.grit", [] { samplerPrepare(true); }, samplerRun},
+    {"sampler.noteon", samplerNoteOnPrepare, samplerNoteOn},
+    {"engine.metal", [] { lane.prepare(engines::metal::kDesc, engines::metal::findPreset("CYMBAL")->v); }, [] { lane.block(); }},
+    {"engine.fm", [] { lane.prepare(engines::fm::kDesc, engines::fm::findPreset("BELL")->v); }, [] { lane.block(); }},
+    {"engine.fm.chord", [] { lane.prepare(engines::fm::kDesc, engines::fm::findPreset("CHORD")->v); }, [] { lane.block(); }},
+    {"engine.modal", [] { lane.prepare(engines::modal::kDesc, engines::modal::findPreset("TOM")->v); }, [] { lane.block(); }},
+    {"engine.cathode", cathodePrepare, [] { lane.block(); }},
+    {"engine.string", [] { lane.prepare(engines::string::kDesc, engines::string::findPreset("PIPE")->v); }, [] { lane.block(); }},
+    {"engine.prism.va", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("SAW BASS")->v); }, [] { lane.block(); }},
+    {"engine.prism.va.hicut", [] { static int16_t v[engines::prism::kParams]; memcpy(v, engines::prism::findPreset("SAW BASS")->v, sizeof v); v[engines::prism::HI_CUT] = 9500; lane.prepare(engines::prism::kDesc, v); }, [] { lane.block(); }},
+    {"engine.prism.pwm", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("PWM PAD")->v); }, [] { lane.block(); }},
+    {"engine.prism.supersaw", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("HYPER")->v); }, [] { lane.block(); }},
+    {"engine.prism.supersaw.stack", [] { static int16_t v[engines::prism::kParams]; memcpy(v, engines::prism::findPreset("HYPER")->v, sizeof v); v[engines::prism::STACK] = 4; v[engines::prism::TIMBRE] = 667; lane.prepare(engines::prism::kDesc, v); }, [] { lane.block(); }},
+    {"engine.prism.wavetable", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("GLASS")->v); }, [] { lane.block(); }},
+    {"engine.prism.wavetable.card", prismCardPrepare, [] { lane.block(); }},
+    {"engine.prism.wavetable.card2", prismCard2Prepare, [] { lane.block(); }},
+    {"engine.prism.fold", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("FOLD PLUCK")->v); }, [] { lane.block(); }},
+    {"engine.prism.chip", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("CHIP ARP")->v); }, [] { lane.block(); }},
+    {"engine.prism.additive", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("DRAWBAR")->v); }, [] { lane.block(); }},
+    {"engine.prism.formant", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("CHOIR")->v); }, [] { lane.block(); }},
+};
+
+// SysTick runs from QEMU's virtual clock; under -icount shift=S an instruction is 2^S ns and the 25 MHz SysTick ticks every 40 ns
+volatile uint32_t& kSystCsr = *(volatile uint32_t*)0xE000E010;
+volatile uint32_t& kSystRvr = *(volatile uint32_t*)0xE000E014;
+volatile uint32_t& kSystCvr = *(volatile uint32_t*)0xE000E018;
+
+uint32_t noise = 22222;
+float next() { noise = noise * 1664525u + 1013904223u; return (int32_t)noise * (0.25f / 2147483648.0f); }
+
+}  // namespace
+
+int main() {
+    kSystRvr = 0xFFFFFF;
+    kSystCvr = 0;
+    kSystCsr = 5;   // on, the processor clock, no interrupt
+    for (const Kernel& k : kKernels) {
+        k.prepare();
+        uint64_t ticks = 0;
+        uint32_t most = 0;
+        for (int b = 0; b < k.warm + k.runs; ++b) {
+            for (int i = 0; i < kBlock; ++i) { inL[i] = next(); inR[i] = next(); outL[i] = inL[i]; outR[i] = inR[i]; }
+            const uint32_t t0 = kSystCvr;
+            k.block();
+            const uint32_t t1 = kSystCvr;
+            const uint32_t took = (t0 - t1) & 0xFFFFFF;
+            if (b >= k.warm) { ticks += took; if (took > most) most = took; }
+        }
+        // virtual ns per block: instructions << shift
+        printf("kernel %s %llu\n", k.name, (unsigned long long)(k.worst ? (uint64_t)most * 40 : ticks * 40 / (uint64_t)k.runs));
+    }
+    // every registered unit, so qemu_kernels.py --check fails while one has no Kernels row (engine.<name>* / world.<name>)
+    for (int i = 0; i < engines::count(); ++i) printf("unit engine %s\n", engines::at(i)->name);
+    for (int i = 0; i < worlds::count(); ++i) printf("unit world %s\n", worlds::at(i)->name);
+    return 0;
+}

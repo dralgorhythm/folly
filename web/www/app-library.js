@@ -2,7 +2,7 @@
 // It draws the list and the details and keeps which one is selected. What happens when one is chosen (loading it, playing it) is not here: a click is handed to `choose`.
 import { $, $$ } from "./app-dom.js";
 
-const CATS = ["ALL", "BASS", "LEAD", "PAD", "PLUCK", "STAB", "POLY", "KEYS", "FX", "SEQ", "TEXTURE", "BELL"];
+const CATS = ["ALL", "KICK", "SNARE", "HAT", "RIDE", "PERC", "TOM", "BASS", "CHORD", "LEAD", "PAD"];   // the sound roles (app/Roles.h)
 const GAP_TAGS = new Set(["PD", "RING", "SYNC", "FILTER2", "GRIT", "WIDTH"]);   // what the lean voice does not have yet
 
 // choose(id, play): a row was clicked.   verdicts: {verdictOf(id) -> "approved" | "rejected" | "none"..., markHtml(id)} for the filter and the mark in each row
@@ -68,7 +68,6 @@ export function createLibrary({ choose, verdicts }) {
     get selId() { return selId; },
     current: () => list[sel],
     at: (idx) => list[idx],
-    ensureSelection() { if (sel < 0) sel = 0; },
     // select the preset at index idx: false if there is none
     show(idx) {
       const p = list[idx];

@@ -3,14 +3,21 @@
 
 #include <stdint.h>
 
+#include "app/Toasts.h"
+
+#include "app/Kit.h"
 #include "app/Model.h"
+#include "app/Starters.h"
 
 namespace app {
 
+class PhraseBank;
+class HotSet;
+
 struct SlotInfo {
     char name[16];
-    uint8_t usedPatterns;
-    uint8_t songs;          // songs with at least one row
+    uint8_t usedPatterns;   // Grounds with a step on
+    uint8_t songs;          // 0: songs went with the SONG key (L11); kept so the PROJECT list's layout holds until X05 redraws it
     uint16_t bpm;
 };
 
@@ -22,14 +29,18 @@ class CardStore {
     virtual ~CardStore() {}
     virtual bool slotInfo(int slot, SlotInfo& out) = 0;  // false: the slot is empty
     virtual bool saveSlot(int slot, const Project& pj) = 0;   // keeps what was there, for undoSave
-    virtual const char* cardProblem() { return nullptr; }   // why the card is not being written to, for the screen
+    virtual Toast cardProblem() { return Toast::None; }   // why the card is not being written to, for the screen (None: it is)
     virtual bool loadFellBack() { return false; }        // the last load's newest save was damaged: this is the one before it
     virtual bool undoSave(int slot) = 0;                 // puts back what saveSlot overwrote (or empties the slot)
     virtual void loadFactory(int i, Project& pj) { makeFactoryProject(i, pj); }
+    virtual void loadStarter(uint16_t card, Project& pj) { makeNewProject(pj); dealStarter(pj, card, 0, true); }   // a new song from Starter `card`
     virtual const Project* peekSlot(int slot, int& missing) = 0;   // reads a slot, touching nothing that plays. nullptr: it cannot be read. missing: samples the project uses that this card does not have. Stays until the next read
     virtual void takePeek(Project& pj) = 0;              // that project becomes `pj`: what plays stops, its samples are loaded
     virtual bool deleteSlot(int slot) = 0;               // false: the project is still there
-    virtual void busy(const char* msg) {}                // before a slow card operation: the screen says so (nothing is drawn while it runs)
+    virtual const KitBank* kits() const { return nullptr; }
+    virtual const HotSet* hotSet() const { return nullptr; }   // the project's kit's alternates, built (app/HotSet.h); none: BROWSE's ALTERNATES list is empty
+    virtual const PhraseBank* phrases() const { return nullptr; }   // the phrases to scroll (app/PhraseBank.h): factory, then the card's, read at each load; none: the factory's only   // the card's kits, read when the device started (app/Kit.h); none: the factory's only
+    virtual void busy(Toast msg) {}                // before a slow card operation: the screen says so (nothing is drawn while it runs)
 };
 
 }  // namespace app

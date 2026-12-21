@@ -1,0 +1,77 @@
+// Landings (design: "everything lands on the bar line; SHIFT means now"; design-audit 05 section 2.2). The main loop draws 23 ms frames and
+// cannot hit a bar line, so it posts a change to this queue and the audio interrupt applies it itself, at the first step line on the
+// change's grid: the bar (the default), the beat, or the next step (SHIFT: now). The step a change lands on is exact in the hit list.
+// One producer (the main loop), one consumer (the sequencer, in the audio interrupt). Kinds are added by the streams that need them
+// (TEMP, FILL, cards): a kind is an id and one case in app/Landings.h.
+#pragma once
+#include <stdint.h>
+
+#include "core/Capacity.h"
+
+namespace core {
+
+// Append-only (tests/core/check_ids.py): a probe record stores it.
+enum class LandKind : uint8_t {
+    MuteFlip,   // lane `a` mutes or unmutes; `v` = the lane's flip count with this flip (Transport::muteFlips), so the UI can tell it is pending
+    Fill,       // the FILL key: `a` = app::FillHold (none, FILL, SHIFT + FILL). Posted on the Step grid: Energy's own ramp aims at the bar line
+    TempRelease,   // TEMP let go (app/Temp.h): every value it moved goes home; `v` = the release count (Transport::temp.posted), `a` = 1 for GLIDE
+    CardLand,      // card `v` lands on its table slot (app/Cards.h); `a` = the selected lane it was played with (role Selected)
+    CardLift,      // the card on table slot `a` (CardSlot) lifts; the one it covered comes back
+    Chord,         // a tapped chord (H04b, HARMONY held + a lane key): `a` = degree 0..6, | kChordTapBorrow; `v` bit 0 = REC: write it into the slot
+    KitSwap,       // the staged kit lands (app/KitSwap.h): every lane's sound and the effects; `v` = the swap's count (Transport::kit.posted)
+    PhraseNow,     // lane `a` takes its phrase (LaneHead::phrase) at this step line, not the next bar line (SHIFT + PHRASE or KIND on SOURCE)
+};
+constexpr uint8_t kChordTapBorrow = 8;   // Chord's `a`: the chord borrows from the parallel scale
+// Where a change lands: the first step at or after the next one whose place in the Ground is on this grid. A Ground is whole bars,
+// so its place gives the bar and the beat lines however long it is.
+enum class LandGrid : uint8_t { Step, Beat, Bar };
+
+struct Landing {
+    LandKind kind;
+    LandGrid grid;
+    uint8_t a;
+    uint8_t pad;   // count-ok: padding byte, not a count
+    uint16_t v;
+};
+static_assert(sizeof(Landing) == 6, "a landing is 6 bytes");
+
+constexpr int gridSteps(LandGrid g) { return g == LandGrid::Bar ? cap::kStepsPerBar : g == LandGrid::Beat ? cap::kStepsPerBeat : 1; }
+// Whether the step at `place` (steps from the Ground's start) is on grid g.
+constexpr bool onGrid(uint32_t place, LandGrid g) { return place % (uint32_t)gridSteps(g) == 0; }
+
+// The queue. A full queue refuses (push returns false): the caller says so, nothing is half-posted.
+class LandingRing {
+    static constexpr uint32_t N = cap::kLandings;
+    static_assert((N & (N - 1)) == 0 && N >= 2, "cap::kLandings must be a power of two");
+
+   public:
+    bool push(const Landing& l) {   // main loop
+        const uint32_t h = head_;
+        if (h - tail_ >= N) return false;
+        buf_[h & (N - 1)] = l;
+        barrier();   // the slot before the head
+        head_ = h + 1;
+        return true;
+    }
+    bool pop(Landing& l) {   // audio interrupt
+        const uint32_t t = tail_;
+        if (t == head_) return false;
+        barrier();
+        l = buf_[t & (N - 1)];
+        barrier();   // the slot read before it is handed back
+        tail_ = t + 1;
+        return true;
+    }
+    bool empty() const { return head_ == tail_; }
+
+   private:
+    static void barrier() {   // as midi::SpscQueue
+#if defined(__GNUC__)
+        __atomic_thread_fence(__ATOMIC_SEQ_CST);
+#endif
+    }
+    Landing buf_[N] = {};
+    volatile uint32_t head_ = 0, tail_ = 0;
+};
+
+}  // namespace core

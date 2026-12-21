@@ -106,16 +106,26 @@ set(DSP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/dsp)
 file(GLOB CATHODE_SRCS CONFIGURE_DEPENDS ${DSP_DIR}/src/*.cpp)
 file(GLOB_RECURSE PLAITS_SRCS CONFIGURE_DEPENDS ${DSP_DIR}/thirdparty/plaits/*.cc)
 file(GLOB APP_SRCS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/*/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/*/*/*.cpp)
+# The redesign's folders (src/core, src/worlds, src/engines) are in APP_SRCS by this glob: a new world or engine is a file in its folder.
+# Worlds are integer-only (#pragma GCC poison float double); engines are DSP and take the single-precision literals below.
 # FatFs (ChaN's R0.16 with patches 1 and 2, ff.c unmodified after them) and ST's SD glue (FATFS/App, FATFS/Target)
 file(GLOB FATFS_SRCS CONFIGURE_DEPENDS ${PLAT}/FatFs/src/*.c ${PLAT}/FatFs/App/*.c ${PLAT}/FatFs/Target/*.c)
 
 # DBOY_COLD_OS: -Os on the code that is never in the audio path (the UI, graphics, board drivers, MIDI, the codec setup, ST's HAL, FatFs). The app region is 99% full, and
 # this takes ~88 KB (10%) back without touching the engine's -O2. The audio functions and the ITCM list are unaffected (measured by T5, 2026-10-28).
 option(DBOY_COLD_OS "Optimise the cold directories for size" ON)
+# DBOY_ISR_APP: the files of app/ that the audio interrupt runs (the sequencer and what it drives). They keep -O2 like the engines; the glob
+# below had them at -Os from when app/ was only the UI (QEMU 2026-12-21: seq.step 18,011 -> 15,473 at -O2). What is cold inside them is marked
+# DBOY_COLD (core/Cold.h). A new app/ file the interrupt runs goes on this list.
+set(DBOY_ISR_APP Sequencer.cpp Harmony.cpp WorldSlots.cpp)
 if(DBOY_COLD_OS)
-    file(GLOB _cold CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/app/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/app/modes/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/gfx/*.cpp
+    file(GLOB _cold CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/app/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/app/modes/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/gfx/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/views/*.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/src/board/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/midi/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/codec/*.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/board.cpp)
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/board.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/worlds/*Face.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/storage/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/memory/*.cpp)
+    foreach(_isr ${DBOY_ISR_APP})
+        list(REMOVE_ITEM _cold ${CMAKE_CURRENT_SOURCE_DIR}/src/app/${_isr})
+    endforeach()
     set_property(SOURCE ${_cold} ${HAL_SRCS} ${PLAT_SRCS} ${FATFS_SRCS} APPEND PROPERTY COMPILE_OPTIONS -Os)
 endif()
 
@@ -134,8 +144,18 @@ target_include_directories(dboy_cathode.elf PRIVATE
     ${PLAT}/FatFs/App
     ${PLAT}/FatFs/Target)
 
+option(DBOY_SEQ_CYCLES "Time the sequencer's sections per block (board sessions; costs ~7% of the sequencer, so off in a release)" OFF)
+option(DBOY_SEQ_WARM "Sequencer: ask the cache for the next step's records a block early (perf audit W5; staged for a board A/B, output unchanged)" OFF)
+option(DBOY_PLATE_PREFETCH "PLATE reverb: hint every cache line the next block reads or writes (#361; staged for a board A/B, output unchanged)" OFF)
+option(DBOY_PLATE_FUSE "PLATE reverb: run the two arms in one loop so their FP chains overlap (perf audit W9a; staged for a board A/B, output unchanged)" OFF)
+option(DBOY_SESSION_K3B "Board K3B build: starts on 'K3 done' (link with the K3B itcm_functions.ld in the build dir)" OFF)
 target_compile_definitions(dboy_cathode.elf PRIVATE
     USE_HAL_DRIVER STM32H723xx $<$<CONFIG:Debug>:DEBUG>
+    DBOY_SEQ_CYCLES=$<BOOL:${DBOY_SEQ_CYCLES}>   # the sequencer's per-block split (app/Sequencer.h): board-session builds only (K3 on)
+    DBOY_SESSION_K3B=$<BOOL:${DBOY_SESSION_K3B}>   # board K3B: follows K3 on the card (board/Session.cpp)
+    DBOY_SEQ_WARM=$<BOOL:${DBOY_SEQ_WARM}>   # app/Sequencer.cpp warmNext (W5)
+    DBOY_PLATE_PREFETCH=$<BOOL:${DBOY_PLATE_PREFETCH}>   # fx/FxPlate.cpp prefetch hints (#361)
+    DBOY_PLATE_FUSE=$<BOOL:${DBOY_PLATE_FUSE}>   # fx/FxPlate.cpp arms in one loop (W9a)
     # Plaits keeps its RNG state in a thread_local. Bare metal has no thread pointer (__aeabi_read_tp), and
     # the RNG is only touched from the single audio context after init, so a plain static is equivalent.
     thread_local=
@@ -179,7 +199,7 @@ if(DBOY_FLOAT_DSP)
     # main.cpp is included too: it pulls the engine headers in through CathodeRenderer.h, and their inline code needs
     # the same literal typing as the .cpp files or it fails to compile (float vs double std::clamp).
     # The same for every file of ours that includes the engine (src/audio: the renderer, the instrument, the patch map).
-    file(GLOB _audio_srcs ${CMAKE_CURRENT_SOURCE_DIR}/src/audio/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/fx/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/lean/*.cpp)
+    file(GLOB _audio_srcs ${CMAKE_CURRENT_SOURCE_DIR}/src/audio/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/fx/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/lean/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/engines/*.cpp)
     set(FLOAT_CONST_SRCS ${_audio_srcs} ${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp)
     foreach(_f ${CATHODE_SRCS})
         file(READ ${_f} _txt)
@@ -190,6 +210,12 @@ if(DBOY_FLOAT_DSP)
     endforeach()
     set_source_files_properties(${FLOAT_CONST_SRCS} PROPERTIES COMPILE_OPTIONS "-fsingle-precision-constant")
 endif()
+# main.cpp is cold too (start-up, the main loop, BoardServices; the I2S callbacks only call AudioEngine::onBlock), but the line above
+# replaces its options, so -Os goes back on here. ~5 KB. SongExport.cpp too: it drives an export in main-loop slices (the instrument it
+# runs keeps -O2).
+if(DBOY_COLD_OS)
+    set_property(SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/audio/SongExport.cpp APPEND PROPERTY COMPILE_OPTIONS -Os)
+endif()
 
 target_compile_options(dboy_cathode.elf PRIVATE ${CPU_FLAGS}
     -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti -fno-threadsafe-statics
@@ -197,8 +223,8 @@ target_compile_options(dboy_cathode.elf PRIVATE ${CPU_FLAGS}
     -fno-math-errno
     -Wall -Wno-unused-parameter
     $<$<CONFIG:Release>:${DBOY_OPT_LEVEL}> $<$<CONFIG:Debug>:-Og -g3>)
-# Staged for the board (docs/BOARD_TESTING.md, open board checks): the 16 KB stack at the top of DTCM instead of the end of AXI SRAM (#68).
-option(DBOY_STACK_DTCM "Put the stack in DTCM (staged: not yet verified on the board)" OFF)
+# The 16 KB stack at the top of DTCM instead of the end of AXI SRAM (#68). Board-verified in K1 (docs/BOARD_TESTING.md).
+option(DBOY_STACK_DTCM "Put the stack in DTCM (verified on the board in K1)" ON)
 if(DBOY_STACK_DTCM)
     target_link_options(dboy_cathode.elf PRIVATE -Wl,--defsym=DBOY_STACK_DTCM=1)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_STACK_DTCM=1)
@@ -216,9 +242,9 @@ if(DBOY_CODEC_MCLK_FIRST)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_CODEC_MCLK_FIRST=1)
 endif()
 
-# Staged for the board (docs/BOARD_TESTING.md): core at 520 MHz, the in-spec ceiling without the CPUFREQ_BOOST option bit (#66).
-# Units read cpufreq_boost=0, so 550 MHz runs ~6% over spec with TCM ECC on. See board.cpp and docs/HARDWARE_AUDIT.md.
-option(DBOY_CPU_520 "Run the core at 520 MHz instead of 550 (staged: not yet verified on the board)" OFF)
+# Core at 520 MHz, the in-spec ceiling without the CPUFREQ_BOOST option bit (#66). Units read cpufreq_boost=0, so 550 MHz runs ~6% over
+# spec with TCM ECC on. Default since the K0 board session (docs/BOARD_TESTING.md log, 2026-12-19). See board.cpp and docs/HARDWARE_AUDIT.md.
+option(DBOY_CPU_520 "Run the core at 520 MHz instead of 550 (OFF = 550 MHz, out of spec without CPUFREQ_BOOST)" ON)
 if(DBOY_CPU_520)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_CPU_520=1)
 endif()

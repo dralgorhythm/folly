@@ -1,0 +1,14 @@
+# engines/Colour.cpp parameters: <unit>.<index> <name>. Append only.
+colour.0 FILTER
+colour.1 RESO
+colour.2 ENV
+colour.3 DRIVE
+colour.4 LEVEL
+colour.5 PAN
+colour.6 REVERB
+colour.7 DELAY
+colour.8 ENV_DECAY
+colour.9 BITS
+colour.10 RATE
+colour.11 DRIFT
+colour.12 DUCK

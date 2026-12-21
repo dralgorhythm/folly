@@ -9,6 +9,10 @@
 #include <string>
 
 #include "app/Panel.h"
+#include "app/ListenFrom.h"
+#include "app/modes/ListenMode.h"
+#include "app/modes/SourceMode.h"
+#include "worlds/Registry.h"
 #include "app/modes/MixerMode.h"
 #include "app/modes/PlayMode.h"
 #include "app/modes/RecordMode.h"
@@ -17,7 +21,6 @@
 #include "app/modes/SaveMode.h"
 #include "app/modes/FxMode.h"
 #include "app/modes/ProjectMode.h"
-#include "app/modes/SongMode.h"
 #include "app/modes/StepMode.h"
 
 using namespace app;
@@ -82,56 +85,60 @@ int main() {
 
     // Every one of these builds from the narrow boundary alone — no Ui.
     PlayMode play(panel);
-    SongMode songm(panel);
     StepMode step(panel);
-    MixerMode mix(panel);
+    FxMode fx(panel);
+    MixerMode mix(panel, fx);
     RecordMode rec(panel);
     SoundMode sound(panel);
     BrowseMode browse(panel);
     SaveMode save(panel);
-    FxMode fx(panel);
     ProjectMode project(panel);
 
-    // PLAY's eight knobs are what the mockup has: PLAYED BY on T3, PATTERN on T4 (proves bindings() runs with no shell)
-    ok(bindAt(play, 2).id == PlayMode::PlayedBy, "PLAY T3 is PLAYED BY");
-    ok(bindAt(play, 3).id == PlayMode::PatternSel, "PLAY T4 is PATTERN");
+    // HOME's top row is the band (design 5): ENERGY on T3, MAIN on T4 (proves bindings() runs with no shell)
+    ok(bindAt(play, 2).bd == BD::Energy, "PLAY T3 is ENERGY");
+    ok(bindAt(play, 3).bd == BD::Master, "PLAY T4 is MAIN");
 
     // PLAY's arrows pick a lane through the panel, not a friend write into Ui::sel_
     play.key(Key::Down);
     ok(panel.lanePicked == (0 + 1) % kLanes, "PLAY DOWN selects the next lane through Panel::selectLane");
 
-    // PATTERN turns ask the panel to switch pattern
-    play.apply(Bind::of(PlayMode::PatternSel), +1);
-    ok(panel.patternPicked == 1, "PLAY PATTERN +1 asks Panel::selectPattern(1)");
 
-    // MIXER cycles its four views on its own key, no Ui
-    ok(mix.sub() == 0, "MIXER starts on view 1/4");
-    mix.key(Key::Mixer);
-    ok(mix.sub() == 1, "MIXER key cycles to 2/4");
+    // MIX is one page: no keys of its own (its key again is the panel map's: home)
+    ok(bindAt(mix, 0).bd == BD::PartLevel && bindAt(mix, 1).bd == BD::LanePan && bindAt(mix, 2).bd == BD::SendA && bindAt(mix, 3).bd == BD::SendB,
+       "MIX top row (design 5): LEVEL PAN SEND A SEND B");
+    ok(bindAt(mix, 4).bd == BD::Master && bindAt(mix, 5).id == MixerMode::MixComp && bindAt(mix, 6).arg == FxMode::pack(FX_PUNCH, kPunchAmount) &&
+           bindAt(mix, 7).arg == FxMode::pack(FX_PUNCH, kPunchWidth),
+       "MIX bottom row: MAIN COMP PUNCH WIDTH (PUNCH and WIDTH are FX's knobs)");
+    {   // COMP is one amount: 0 is off, a turn up switches the compressor on at that MIX, down to 0 switches it off
+        pj.fx.comp[0] = 0;
+        Cell cc;
+        ok(mix.describe(bindAt(mix, 5), 5, cc) && std::string(cc.value.c_str()) == "OFF", "COMP reads OFF while the compressor is off");
+        mix.apply(bindAt(mix, 5), 10);
+        ok(pj.fx.comp[0] == 1 && pj.fx.comp[6] == 10, "COMP up: the compressor on, MIX 10");
+        mix.apply(bindAt(mix, 5), -20);
+        ok(pj.fx.comp[0] == 0, "COMP back to 0: off");
+        Cell cw;
+        ok(mix.describe(bindAt(mix, 7), 7, cw) && !cw.dis && std::string(cw.label.c_str()) == "WIDTH" && std::string(cw.value.c_str()) == "100%", "WIDTH is the master's, at 100%");
+        mix.apply(bindAt(mix, 7), -64);
+        ok(mixWidth(pj.fx.punch[kPunchWidth]) == 0.0f, "WIDTH down: mono");
+    }
+    const int backsBefore = panel.backs;
+    ok(!mix.key(Key::Mixer) && !mix.key(Key::Glob) && mix.sub() == 0 && panel.backs == backsBefore, "MIX takes no key: the panel map answers for it");
 
     // RecordMode reads the panel's real RecordSession (over the fake Recorder): SOURCE is LINE IN by default
     Cell c;
     ok(rec.describe(Bind::of(RecordMode::RecSource), 0, c) && std::string(c.value.c_str()) == "LINE IN", "REC SOURCE reads the session's settings");
 
-    // SONG OK: an empty song does nothing; with a row and nothing playing it drives the panel's PLAY key (not a direct Ui call)
-    pj.songs[tp.songIdx].nRows = 0;
-    panel.keyPressed = false;
-    ok(songm.key(Key::Ok) && !panel.keyPressed, "SONG OK on an empty song presses nothing");
-    pj.songs[tp.songIdx].nRows = 1;
-    pj.songs[tp.songIdx].rows[0].pat = 0;
-    pj.songs[tp.songIdx].rows[0].rep = 1;
-    ok(songm.key(Key::Ok) && panel.keyPressed, "SONG OK with a row presses PLAY through Panel::pressKey");
-    pj.songs[tp.songIdx].nRows = 0;
 
     // The tracker's field knobs all say BF_STEP_EDIT, so their first turn begins the step's edit (StepMode::touch): an unflagged row there would
     // edit an empty step with no undo snapshot
-    for (int v = 0; v < 2; ++v) step.cycleView();   // STEP 3/3
-    ok(step.sub() == 2, "STEP's third view is the tracker");
+    step.setFace(1);
+    ok(step.sub() == 2, "STEP's second face is the tracker");
     for (int i = 0; i < 8; ++i) {
         const Bind b = bindAt(step, i);
         if (b.id == B::Table) ok((bindDesc(b.bd).flags & BF_STEP_EDIT) != 0, "tracker knob " + std::to_string(i + 1) + " is a step edit");
     }
-    step.cycleView();
+    step.setFace(0);
 
     // SOUND: the page's eight parameters; SHIFT + OK asks the panel for SAVE PRESET, a plain OK is not its own
     for (int i = 0; i < 8; ++i) ok(bindAt(sound, i).id == B::Param && bindAt(sound, i).arg == i, "SOUND knob " + std::to_string(i + 1) + " is its page's parameter");
@@ -142,7 +149,7 @@ int main() {
 
     // BROWSE: its knobs, and FILE goes back through the panel
     ok(bindAt(browse, 0).id == BrowseMode::Bank && bindAt(browse, 6).id == BrowseMode::BrowseOk, "BROWSE T1 is BANK, B3 is OK");
-    ok(browse.key(Key::File) && panel.backs == 1, "BROWSE FILE goes back through Panel::goBack");
+    ok(browse.key(Key::File) && panel.backs == backsBefore + 1, "BROWSE FILE goes back through Panel::goBack");
 
     // SAVE: the arrows move the name cursor within the name; L is not its own (the panel goes back)
     ok(save.cursor() == 0, "SAVE starts at the first character");
@@ -150,23 +157,34 @@ int main() {
     ok(save.cursor() == 0, "SAVE LEFT stops at the first character");
     save.key(Key::Right);
     ok(save.cursor() == 1, "SAVE RIGHT moves the cursor");
-    ok(!save.key(Key::Lane), "SAVE L falls through to the panel");
+    ok(save.key(Key::Lane) && panel.backs == backsBefore + 2, "SAVE L cancels, back through the panel");
 
-    // FX: the SENDS view has the part knob first; the arrows walk the views and stop at the ends
-    ok(fx.view() == FX_DELAY, "FX starts on DELAY");
-    fx.key(Key::Up);
-    ok(fx.view() == FX_DELAY, "FX UP stops at the first view");
-    fx.key(Key::Down);
-    ok(fx.view() == FX_REVERB, "FX DOWN is the next view");
-    ok(bindAt(fx, 0).id == FxMode::FxParam && bindAt(fx, 0).arg == 0, "an effect view's T1 is its first parameter");
+    // FX: the desk first (slot A's MODE, slot B's DECAY, PUNCH last; UP and DOWN are the lanes there); OK opens the row of the knob turned last;
+    // on SLOTS the arrows walk the rows and stop at the ends
+    ok(fx.face() == FxMode::DESK && !fx.key(Key::Down), "FX starts on the desk, whose DOWN is the lane's");
+    ok(bindAt(fx, 0).id == FxMode::FxParam && bindAt(fx, 0).arg == FxMode::pack(FX_DELAY, 0), "the desk's T1 is slot A's first pick (DELAY MODE)");
+    ok(bindAt(fx, 4).arg == FxMode::pack(FX_REVERB, 1) && bindAt(fx, 7).arg == FxMode::pack(FX_PUNCH, kPunchAmount), "B1 is slot B's DECAY, B4 is PUNCH");
+    fx.apply(bindAt(fx, 7), 1);
+    fx.key(Key::Ok);
+    ok(fx.face() == FxMode::SLOTS && fx.row() == FxMode::ROW_MIX, "OK opens the row of the knob turned last (PUNCH: MIX)");
+    for (int i = 0; i < FxMode::ROWS; ++i) fx.key(Key::Down);
+    ok(fx.row() == FxMode::ROW_COMP, "SLOTS DOWN stops at the last row");
+    for (int i = 0; i < FxMode::ROWS; ++i) fx.key(Key::Up);
+    ok(fx.row() == FxMode::ROW_SETUP && bindAt(fx, 0).arg == FxMode::pack(FX_SLOTS, 0), "SLOTS UP stops at the setup row, whose T1 is slot A");
+    fx.key(Key::Ok);
+    ok(fx.face() == FxMode::DESK, "OK on SLOTS goes back to the desk");
 
-    // PROJECT: key, scale, tempo, swing are field rows; DOWN moves the card slot; INFO goes to the MIDI view
-    ok(bindAt(project, 0).id == B::Table && bindAt(project, 0).bd == BD::Key, "PROJECT T1 is KEY (a field row)");
+    // MEMORY: B1 and DOWN move the row; INFO (the same controller): row 0 the project's field rows, then a lane's MIDI
+    panel.ps.mode = Mode::ProjectM;
+    ok(bindAt(project, 4).id == ProjectMode::CardSlot, "MEMORY B1 is the row");
     const int slot = panel.slot_;
     project.key(Key::Down);
-    ok(panel.slot_ == slot + 1, "PROJECT DOWN moves to the next card slot");
-    project.key(Key::Info);
-    ok(project.sub() == 1 && bindAt(project, 0).id == ProjectMode::MidiLane, "PROJECT INFO opens the MIDI view");
+    ok(panel.slot_ == slot + 1, "MEMORY DOWN moves to the next row");
+    panel.ps.mode = Mode::Info;
+    ok(project.sub() == 1 && bindAt(project, 0).id == ProjectMode::ClockSrc, "SETUP T1 is CLOCK (KEY and SCALE are HARMONY's)");
+    project.key(Key::Down);
+    ok(project.infoRow() == 1 && bindAt(project, 0).bd == BD::MidiCh, "INFO DOWN: lane 1's MIDI");
+    panel.ps.mode = Mode::Play;
 
     // The lock state machine's typed transitions on PanelState (one owner now)
     PanelState& s = panel.ps;
@@ -200,6 +218,99 @@ int main() {
     ok(n.mode == Mode::Step && n.backMode == Mode::Play && n.lockOn, "BACK to STEP keeps the lock; behind it is PLAY");
     n.enterMode(Mode::Mixer, -1);
     ok(!n.lockOn, "a mode that does not carry the lock closes it");
+
+    // LISTEN (U05): DEPTH over FROM, named by the engine's points; SHIFT + FROM walks only the modes the point allows
+    {
+        ListenMode lm(panel);
+        panel.ps.sel = 0;
+        Sound& s = pj.sounds[panel.curSound()];
+        s.engine = core::unit::Modal;   // every point per hit or per bar: SMOOTH is never offered
+        for (Listen& l : s.listens) l = Listen{};
+        ok(bindAt(lm, 0).id == ListenMode::Depth && bindAt(lm, 4).id == ListenMode::From && bindAt(lm, 7).arg == 3, "LISTEN: DEPTH 1-4 over FROM 1-4");
+        Cell d;
+        lm.describe(bindAt(lm, 0), 0, d);
+        ok(std::string(d.label.c_str()) == "DECAY" && d.idle, "DEPTH 1 is named by MODAL's first point, idle while FROM is OFF");
+        lm.apply(bindAt(lm, 0), -25);
+        ok(s.listens[0].depth == -250, "a DEPTH detent is 10 of 1000");
+        lm.apply(bindAt(lm, 4), kListenZeroFrom);   // OFF + the zero entry's index: world zero's first reading
+        ok(s.listens[0].source == LSRC_ZERO && s.listens[0].index == 0, "FROM walks the list to BAR");
+        Cell f;
+        lm.describe(bindAt(lm, 4), 4, f);
+        ok(std::string(f.value.c_str()) == "BAR", "FROM shows BAR");
+        panel.ps.shift = true;
+        lm.apply(bindAt(lm, 4), 1);
+        const int m1 = s.listens[0].mode;
+        lm.apply(bindAt(lm, 4), 1);
+        const int m2 = s.listens[0].mode;
+        panel.ps.shift = false;
+        ok(m1 != LM_SMOOTH && m2 != LM_SMOOTH && m1 != m2 && s.listens[0].source == LSRC_ZERO, "SHIFT + FROM turns the mode, never to SMOOTH on a modal point, source kept");
+        s.engine = core::unit::Cathode;
+        Cell n;
+        lm.describe(bindAt(lm, 0), 0, n);
+        ok(n.dis, "a sound with no listen points: the knobs are off");
+    }
+
+    // SOURCE (F03): SOURCE walks to PHRASE, which takes the bank's first phrase into the project; PHRASE scrolls within its KIND, KIND jumps
+    // to the next kind's first; the lane takes LENGTH from the phrase; ROTATE wraps at its length
+    {
+        SourceMode sm(panel);
+        panel.ps.sel = 2;
+        LaneHead& h = pj.grounds[tp.pat].lanes[2];
+        h.source = SRC_STEPS;
+        h.phrase = 0;
+        for (int i = 0; i < 5; ++i) sm.apply(bindAt(sm, 0), 1);
+        ok(h.source == SRC_PHRASE && h.phrase != 0 && phraseAt(pj, h.phrase), "SOURCE to PHRASE takes a phrase into the project");
+        ok(bindAt(sm, 1).id == SourceMode::Kind && bindAt(sm, 2).id == SourceMode::Pick && bindAt(sm, 4).id == SourceMode::Rate && bindAt(sm, 5).id == B::Length,
+           "a phrase lane's knobs: KIND PHRASE ROTATE RATE, LENGTH");
+        const uint16_t first = h.phrase;
+        const uint8_t kind = phraseAt(pj, first)->kind;
+        sm.apply(bindAt(sm, 2), 1);
+        ok(h.phrase != first && phraseAt(pj, h.phrase) && phraseAt(pj, h.phrase)->kind == kind, "PHRASE scrolls to the next of its KIND");
+        ok(h.len == phraseAt(pj, h.phrase)->len || h.len == Panel::kLenMax, "LENGTH is the phrase's");
+        sm.apply(bindAt(sm, 2), -1);
+        ok(h.phrase == first, "and back");
+        sm.apply(bindAt(sm, 1), 1);
+        ok(phraseAt(pj, h.phrase) && phraseAt(pj, h.phrase)->kind != kind, "KIND moves to another kind's phrase");
+        const int n = phraseAt(pj, h.phrase)->len;
+        h.rotate = 0;
+        sm.apply(bindAt(sm, 3), -1);
+        ok(h.rotate == n - 1, "ROTATE wraps at the phrase's length");
+        Cell c;
+        sm.describe(bindAt(sm, 2), 2, c);
+        ok(std::string(c.value.c_str()) == phraseAt(pj, h.phrase)->name, "PHRASE shows the phrase's name");
+        sm.describe(bindAt(sm, 7), 7, c = Cell());
+        ok(c.dis, "BASE is off on a FREE lane");
+        // SHIFT + PHRASE while playing: a PhraseNow landing for this lane on the Step grid; without SHIFT, or stopped, none (the bar line's latch)
+        core::Landing l;
+        while (tp.landings.pop(l)) {}
+        tp.playing = 1;
+        panel.ps.shift = true;
+        sm.apply(bindAt(sm, 2), 1);
+        ok(tp.landings.pop(l) && l.kind == core::LandKind::PhraseNow && l.grid == core::LandGrid::Step && l.a == 2, "SHIFT + PHRASE lands it now");
+        panel.ps.shift = false;
+        sm.apply(bindAt(sm, 2), -1);
+        ok(tp.landings.empty(), "PHRASE alone waits for the bar line");
+        tp.playing = 0;
+        // WORLD A: COMBINE, WORLD (the slot's type) and SEED
+        while (SourceMode::sourcePlace(h) != 2) sm.apply(bindAt(sm, 0), -1);   // (WORLD A)
+        ok(h.world == 0 && bindAt(sm, 2).id == SourceMode::Type && bindAt(sm, 3).id == SourceMode::Seed, "a world lane's knobs: COMBINE WORLD SEED");
+        WorldSetup& w = pj.grounds[tp.pat].worlds[0];
+        w.type = core::kNoUnit;
+        sm.apply(bindAt(sm, 2), 1);
+        const worlds::WorldDesc* d = worlds::find(w.type);
+        ok(d && d == worlds::at(0) && w.knobs[0] == d->knob[0].def, "WORLD from NONE takes the first world, at its knob defaults");
+        sm.describe(bindAt(sm, 2), 2, c = Cell());
+        ok(std::string(c.value.c_str()) == d->name, "WORLD shows its name");
+        for (int i = 0; i < worlds::count() + 2; ++i) sm.apply(bindAt(sm, 2), 1);
+        ok(w.type == worlds::at(worlds::count() - 1)->id, "WORLD stops at the last");
+        for (int i = 0; i < worlds::count() + 2; ++i) sm.apply(bindAt(sm, 2), -1);
+        ok(w.type == core::kNoUnit, "and at NONE");
+        const uint32_t seed = w.seed;
+        sm.apply(bindAt(sm, 3), 3);
+        ok(w.seed == seed + 3, "SEED turns the slot's seed");
+        while (h.source != SRC_STEPS) sm.apply(bindAt(sm, 0), -1);
+        ok(h.source == SRC_STEPS, "SOURCE back to STEPS");
+    }
 
     printf("%d checks, %d failures\n", checks, fails);
     return fails ? 1 : 0;

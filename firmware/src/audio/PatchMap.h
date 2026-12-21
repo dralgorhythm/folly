@@ -8,6 +8,7 @@
 
 #include "app/Model.h"
 #include "app/WaveLib.h"
+#include "audio/Sounds.h"
 #include "cost/Degrade.h"
 
 // The panel's synth pages (app/Params.h: OSC 1, OSC 2, SUB, FILTER 1, FILTER 2, GRIT, AMP, MOD, GLOBAL) as CATHODE settings. The table of
@@ -43,7 +44,7 @@ struct Patch {
 using ActionMask = uint16_t;
 ActionMask actionsAt(const cost::Step* ladder, int steps, int level, int part);
 
-void makePatch(const app::Part& part, const app::Lock* locks, int nLocks, ActionMask degraded, Patch& out);
+void makePatch(const sounds::Table& part, const app::Lock* locks, int nLocks, ActionMask degraded, Patch& out);
 
 class CathodePart {
    public:
@@ -52,6 +53,10 @@ class CathodePart {
 
     // Allocates the engine (SDRAM heap) and binds the shared tables to every voice: main loop, before the audio starts.
     void init(double sampleRate, const SharedTables& tables);
+    CathodePart() = default;
+    CathodePart(const CathodePart&) = delete;   // owns engine_
+    CathodePart& operator=(const CathodePart&) = delete;
+    ~CathodePart();   // the board never destroys one; the host tests make thousands (16 MB a test instrument without this)
     // A bank was loaded or let go: every voice sets its oscillators' waves again (audio interrupt)
     void invalidateTables();
     // every voice reads the basic shapes again (a part that stopped being CATHODE still renders its tails: they must not hold a bank that is let go)

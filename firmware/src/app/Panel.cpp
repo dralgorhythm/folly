@@ -1,70 +1,184 @@
 #include "app/Panel.h"
 
+#include "app/FactoryPhrases.h"
 #include "app/Looper.h"
+#include "app/PhraseBank.h"
 #include "app/MidiMap.h"
 #include "app/Slicer.h"
 #include "app/WaveLib.h"
+#include "audio/Sounds.h"
+#include "engines/ColourParams.h"
 
 // The panel's questions about the Project as the UI points at it now, and the sample-knob picks: the implementations that were Ui's private helpers before
 // the boundary was drawn (GitHub issue #33). They read the Project, the Transport, the sample library and the collaborators Panel holds; nothing here needs
 // the shell (the active mode or the mode controllers), which is why it can be a mode's whole world.
 namespace app {
 
-void Panel::say(const char* msg) {
-    toasts_.say(msg, clock_.nowMs());
+void Panel::say(const ToastMsg& m) {
+    toasts_.say(m, clock_.nowMs());
     dirty();
 }
 
-int Panel::curLaneIndex() const {
-    const Pattern& p = pattern();
-    if (p.lanes[ps.sel].part == ps.part) return ps.sel;
-    for (int i = 0; i < kLanes; ++i) if (p.lanes[i].part == ps.part) return i;
-    return ps.sel;
-}
-
-bool Panel::partHasLane(int part) const {
-    for (int i = 0; i < kLanes; ++i) if (pattern().lanes[i].part == part) return true;
-    return false;
-}
+int Panel::curLaneIndex() const { return ps.sel; }   // (the sound is the selected lane's, so its sampler pages are that lane's)
 
 bool Panel::pageExists(int page) const {
-    if (isSamplerPart(ps.part)) return page == PG_GLOB || (lanePageIndex(page) >= 0 && partHasLane(ps.part));   // a sampler's pages are its lane's
+    if (isSamplerPart(curSound())) return page == PG_GLOB || lanePageIndex(page) >= 0;   // a sampler's pages are its lane's
     return page < kSynthPages;
 }
 
+int Panel::trackerRows() const {
+    int n = 1;
+    for (int i = 0; i < kLanes; ++i) n = pattern().lanes[i].len > n ? pattern().lanes[i].len : n;
+    return n;
+}
+
+bool Panel::laneHasContent(int ln) const {
+    const LaneHead& h = pattern().lanes[ln];
+    if (h.source == SRC_EUCLID && h.euK) return true;
+    for (int i = 0; i < h.len; ++i) if (stepOn(step(ln, i))) return true;
+    return false;
+}
+
+// (The engine registry has no CATHODE or sampler rows until X04's phase 2: their defaults are today's page tables.)
+void Panel::switchEngine(int ln, bool sampler) {
+    Sound& so = pj_.sounds[ln];
+    Str<40> lab;
+    lab.add("LANE ").num(ln + 1).add(sampler ? " MADE A SAMPLER" : " MADE A SYNTH");
+    undo_.soundEngine(lab.c_str(), ln, so, loaded_[ln]);
+    const AudioHold hold(engine_);   // (the instrument reads the engine, its values and the lane's locks together)
+    so.engine = sampler ? core::unit::Sampler : core::unit::Cathode;
+    so.preset = -1;
+    audio::sounds::Pages* pg = audio::sounds::pagesOf(so);
+    int16_t glob[kParamsPerPage];
+    memcpy(glob, pg[PG_GLOB], sizeof(glob));   // the GLOBAL page stays (both keep it where CATHODE does: the clock, the bend range)
+    memset(so.params, 0, sizeof(so.params));
+    if (sampler) defaultLanePages(pg);
+    else defaultSynthPages(pg);
+    memcpy(pg[PG_GLOB], glob, sizeof(glob));
+    so.voices = (uint8_t)clampi(so.voices, 1, lim::voicesMax(sampler));
+    for (Ground& g : pj_.grounds) clearLaneEngineLocks(g, ln);
+    loaded_[ln] = -1;
+}
+
+const PhraseBank& Panel::phrases() const {
+    if (const PhraseBank* b = card_.phrases()) return *b;
+    static PhraseBank factory;   // (a host without a card: built on first use, on the heap, never on the board)
+    if (!factory.count()) {
+        factory.init(new Phrase[cap::kPhraseBank], cap::kPhraseBank);
+        addFactoryPhrases(factory);
+    }
+    return factory;
+}
+
+bool Panel::takePhrase(int ln, const Phrase& ph) {
+    const AudioHold hold(engine_);
+    if (keepPhrase(pj_, ph) < 0) return false;
+    LaneHead& h = pattern().lanes[ln];
+    h.phrase = ph.id;
+    h.len = (uint8_t)clampi(ph.len, 1, kLenMax);
+    h.rotate = (uint8_t)(ph.len ? h.rotate % ph.len : 0);
+    return true;
+}
+
+void Panel::emptyLane(int ln) {
+    Ground& g = pattern();
+    LaneHead& h = g.lanes[ln];
+    h.source = SRC_STEPS;
+    h.euK = 0;
+    for (int i = 0; i < kMaxSteps; ++i) {
+        StepCore& s = step(ln, i);
+        memset(&s, 0, sizeof(s));
+        s.vel = 100;
+        s.gate = h.gate;
+        s.prob = 100;
+        s.energy = packEnergy(0, cap::kRanks - 1, 1);   // plays at every Energy, one hit (as makeGround's)
+    }
+    clearLaneLocks(g, ln);
+}
+
+// A sampler's values are its lane pages (lanePageIndex), and its GLOBAL page where CATHODE keeps it; a synth's are CATHODE's nine pages (Sounds.h)
 int16_t& Panel::pageValue(int page, int param) {
-    if (isSamplerPart(ps.part) && page != PG_GLOB) return pj_.patterns[tp_.pat].lanes[curLaneIndex()].smpParam(page, param);
-    return pj_.parts[ps.part].pages[page][param];
+    audio::sounds::Pages* pg = audio::sounds::pagesOf(sound());
+    return isSamplerPart(curSound()) && page != PG_GLOB ? pg[lanePageIndex(page)][param] : pg[page][param];
 }
 
 int Panel::pageValue(int page, int param) const {
-    if (isSamplerPart(ps.part) && page != PG_GLOB) return pj_.patterns[tp_.pat].lanes[curLaneIndex()].smpParam(page, param);
-    return pj_.parts[ps.part].pages[page][param];
+    const audio::sounds::Pages* pg = audio::sounds::pagesOf(sound());
+    return isSamplerPart(curSound()) && page != PG_GLOB ? pg[lanePageIndex(page)][param] : pg[page][param];
+}
+
+int Panel::lockKeyFor(int page, int param) const {
+    if (page == PG_FXSEND) return param == 0 ? kLockColour + engines::colour::DELAY : param == 1 ? kLockColour + engines::colour::REVERB : -1;
+    const int rk = page * kParamsPerPage + param;
+    if (app::rtFxLock((uint8_t)rk)) return kLockFx + (rk - app::kRtFxLock);   // an effect parameter (app::kFxLocks)
+    if (page >= PG_COUNT) return -1;
+    if (isSamplerPart(curSound())) {
+        const int li = lanePageIndex(page);
+        return li < 0 ? -1 : li * kParamsPerPage + param;
+    }
+    return page < kSynthPages ? page * kParamsPerPage + param : -1;
+}
+
+static bool sendKey(int key) { return key == kLockColour + engines::colour::DELAY || key == kLockColour + engines::colour::REVERB; }
+int16_t Panel::toLock(int key, int v) { return sendKey(key) ? sendToColour(v) : (int16_t)v; }
+int Panel::fromLock(int key, int16_t v) { return sendKey(key) ? sendFromColour(v) : v; }
+
+int Panel::lockPos() const { return ps.lockedHere(tp_.pat) ? stepPos(ps.lockLane, ps.lockIdx) : -1; }
+
+bool Panel::lockHas(int key) const {
+    const int pos = lockPos();
+    if (pos < 0 || key < 0) return false;
+    int first = 0;
+    const int n = findLocks(pattern(), pos, &first);
+    for (int i = 0; i < n; ++i) if (pattern().locks[first + i].key == key) return true;
+    return false;
+}
+
+int Panel::engineLocks(int pos, Lock* out) const {
+    int first = 0, n = 0;
+    const int has = pos < 0 ? 0 : findLocks(pattern(), pos, &first);
+    for (int i = 0; i < has && n < kLocksPerStep; ++i) {
+        const StepLock& l = pattern().locks[first + i];
+        if (l.key < kLockColour) out[n++] = Lock{l.key, 0, l.value};
+    }
+    return n;
+}
+
+StepEx Panel::stepEx(int ln, int i) const {
+    const int pos = stepPos(ln, i);
+    StepEx e;
+    e.chord = (uint8_t)lockValue(pattern(), pos, lockKeyOfStep(LS_CHORD), 0);
+    e.inv = (uint8_t)lockValue(pattern(), pos, lockKeyOfStep(LS_INV), 0);
+    e.spread = (uint8_t)lockValue(pattern(), pos, lockKeyOfStep(LS_SPREAD), 0);
+    e.strum = (uint8_t)lockValue(pattern(), pos, lockKeyOfStep(LS_STRUM), 0);
+    return e;
+}
+
+bool Panel::putStepEx(int ln, int i, const StepEx& e) {
+    Ground& g = pattern();
+    const int pos = stepPos(ln, i);
+    const uint8_t v[kLockSteps] = {e.chord, e.inv, e.spread, e.strum};
+    bool ok = true;
+    for (int k = 0; k < kLockSteps; ++k) {
+        const uint8_t key = lockKeyOfStep((LockStep)k);
+        if (!v[k]) removeLock(g, pos, key);   // (0 is no extra: not held in the pool)
+        else if (lockValue(g, pos, key, -1) != v[k] && !setLock(g, pos, key, v[k])) ok = false;
+    }
+    return ok;
 }
 
 int Panel::shownValue(int page, int param) const {
-    if (const Step* lk = lockStep()) {
-        const uint8_t key = lockKey(page, param);
-        if (lk->hasLock(key)) return lk->lockValue(key, 0);
-    }
+    const int key = lockKeyFor(page, param);
+    if (lockHas(key)) return fromLock(key, lockValue(pattern(), lockPos(), (uint8_t)key, 0));
     return pageValue(page, param);
 }
 
 int Panel::paramMax(int page, int param) const {
     const ParamDef& p = pageDef(page).p[param];
-    if (page == PG_MOD && param == 2 && isSamplerPart(ps.part)) return 2;   // (LFO DEST: a sample has no phase distortion to move)
+    if (page == PG_MOD && param == 2 && isSamplerPart(curSound())) return 2;   // (LFO DEST: a sample has no phase distortion to move)
     return p.unit == Unit::Sample ? (lib_.count > 0 ? lib_.count - 1 : 0) : p.max;
 }
 int Panel::paramMin(int page, int param) const { return pageDef(page).p[param].min; }
-
-Step* Panel::lockStep() { return ps.lockedHere(tp_.pat) ? &pattern().lanes[ps.lockLane].st[ps.lockIdx] : nullptr; }
-const Step* Panel::lockStep() const { return ps.lockedHere(tp_.pat) ? &pattern().lanes[ps.lockLane].st[ps.lockIdx] : nullptr; }
-
-double Panel::songBars(const Song& s) const {
-    double b = 0;
-    for (int i = 0; i < s.nRows; ++i) b += (double)s.rows[i].rep * patLen(pj_.patterns[s.rows[i].pat]) / 16.0;
-    return b;
-}
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // the sample knobs: a folder, then a sample in it
@@ -76,7 +190,7 @@ Panel::Pick Panel::pickAt(int lane, int step) const {
     p.laneSample = laneSampleNow(lane);
     if (step < 0) p.own = p.laneSample;
     else {
-        const int own = pattern().lanes[lane].st[step].lockValue(lockKey(PG_SMP, 0), -1);
+        const int own = lockValue(pattern(), stepPos(lane, step), kSampleKey, -1);
         p.own = own < lib_.count ? own : -1;
         p.place = (tp_.pat * kLanes + lane) * kMaxSteps + step;
     }
@@ -90,7 +204,7 @@ Panel::Pick Panel::pickFor(int knob) const {
     return pickAt(curLaneIndex(), -1);
 }
 
-int Panel::laneSampleNow(int lane) const { return clampi(pattern().lanes[lane].sample(), 0, lib_.count - 1); }
+int Panel::laneSampleNow(int lane) const { return clampi(laneSample(lane), 0, lib_.count - 1); }
 
 // The sample knob: the browser decides what the turn comes to, the project takes the pick.
 void Panel::pickTurn(const Pick& p, int dir) {
@@ -100,65 +214,65 @@ void Panel::pickTurn(const Pick& p, int dir) {
 }
 
 void Panel::pickFolderTurn(const Pick& p, int dir) {
-    if (const char* msg = browser_.folderTurn(p, dir)) say(msg);
+    if (const ToastMsg msg = browser_.folderTurn(p, dir)) say(msg);
 }
 
 void Panel::setLaneSample(int li, int sample, bool run) {
-    Lane& l = pattern().lanes[li];
-    if (!(run && undo_.laneSampleRun(tp_.pat, li))) {
+    int16_t& v = audio::sounds::pagesOf(pj_.sounds[li])[lanePageIndex(PG_SMP)][0];
+    if (!(run && undo_.laneSampleRun(li))) {
         Str<40> lab;
         lab.add("SAMPLE ON LANE ").num(li + 1);
-        undo_.laneSample(lab.c_str(), tp_.pat, li, l.smpParam(PG_SMP, 0));
+        undo_.laneSample(lab.c_str(), li, kSampleKey, v);
     }
-    l.smpParam(PG_SMP, 0) = (int16_t)sample;
+    v = (int16_t)sample;
     browser_.lanePicked(li, sample);
     loopKnobAt_ = clock_.nowMs();
 }
 
 // `sample` < 0: a step with no lock of its own
 void Panel::pickPut(const Pick& p, int sample) {
-    const char* note;
+    ToastMsg note;
     if (p.step < 0) {
         setLaneSample(p.lane, sample, true);
         note = browser_.note(p, sample);
     } else {
-        Step& st = pattern().lanes[p.lane].st[p.step];
-        const uint8_t key = lockKey(PG_SMP, 0);
-        const int was = st.lockValue(key, -1);
-        if (sample < 0) st.removeLock(key);
-        else if (!st.setLock(key, (int16_t)sample)) { say("A STEP HOLDS 8 LOCKS"); return; }
+        Ground& g = pattern();
+        const int pos = stepPos(p.lane, p.step);
+        const int was = lockValue(g, pos, kSampleKey, -1);
+        if (sample < 0) removeLock(g, pos, kSampleKey);
+        else if (!setLock(g, pos, kSampleKey, (int16_t)sample)) { say(lockRefusal(g, pos)); return; }
         if (!undo_.stepRun(tp_.pat, p.lane, p.step)) {   // a run of turns is one undo (a tracker's edit has the whole step already)
             Str<40> lab;
             lab.add("SAMPLE ON STEP ").num(p.step + 1);
-            undo_.stepSample(lab.c_str(), tp_.pat, p.lane, p.step, was);
+            undo_.stepSample(lab.c_str(), tp_.pat, p.lane, p.step, kSampleKey, was);
         }
         ps.markLockEdited();
         note = browser_.stepPicked(p, sample);
     }
     say(note);
     if (sample < 0) return;
-    if (const char* why = browser_.auditionSoon(sample)) say(why);
+    if (const ToastMsg why = browser_.auditionSoon(sample)) say(why);
 }
 
 const SliceMap* Panel::shownSlices() const {
-    if (!isSamplerPart(ps.part) || !partHasLane(ps.part)) return nullptr;
-    return findSlices(pj_, pattern().lanes[curLaneIndex()].sample());
+    if (!isSamplerPart(curSound())) return nullptr;
+    return findSlices(pj_, laneSample(curLaneIndex()));
 }
 
 bool Panel::shownLoop(uint32_t& start, uint32_t& end, double& fade, double& lap, int xfade, int sample) const {
-    if (!isSamplerPart(ps.part) || !partHasLane(ps.part)) return false;
-    const Lane& l = pattern().lanes[curLaneIndex()];
-    const int smp = l.sample();
+    if (!isSamplerPart(curSound())) return false;
+    const audio::sounds::Pages* pg = audio::sounds::pagesOf(pj_.sounds[curLaneIndex()]);
+    const int smp = laneSample(curLaneIndex());
     if (smp < 0 || smp >= lib_.count || smp != sample || !lib_.items[smp].length) return false;
     const SampleItem& it = lib_.items[smp];
-    const int16_t* sm = l.smp[lanePageIndex(PG_SMP)];
+    const int16_t* sm = pg[lanePageIndex(PG_SMP)];
     int16_t lp[kParamsPerPage];
-    memcpy(lp, l.smp[lanePageIndex(PG_LOOP)], sizeof(lp));
+    memcpy(lp, pg[lanePageIndex(PG_LOOP)], sizeof(lp));
     lp[LP_XFADE] = (int16_t)xfade;
     LoopRegion r;
     loopRegion(sm, lp, it.length, it.rate, r);
     if (lp[LP_AUTO] != AUTO_OFF) {
-        const LoopFit* f = findLoopFit(pj_, smp, sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(l.smp[lanePageIndex(PG_LOOP)]));
+        const LoopFit* f = findLoopFit(pj_, smp, sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(pg[lanePageIndex(PG_LOOP)]));
         if (f && f->frames == it.length) { r.start = f->start; r.end = f->end; r.fade = loopFadeFrames(lp, r.end - r.start, it.rate); }
     }
     start = (uint32_t)r.start;

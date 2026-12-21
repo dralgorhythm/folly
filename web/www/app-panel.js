@@ -1,12 +1,10 @@
 // The panel on the page: the level meter, the screen's pictures and the plate's keys, knobs and LEDs (panel.js draws and handles the plate; this feeds it what the engine says).
 import { $ } from "./app-dom.js";
 
-const BOOT_IMAGE_MS = 1500;   // the first time the panel is seen, the screen starts as the hardware's does
-
-// engine: {send, ready, requestFrame()}   startAudio(): the first key press starts the sound   onState(state): each frame's firmware state (the tutorial's lessons read it)
-export function createPanel({ engine, startAudio, onState }) {
+// engine: {send, ready, requestFrame()}   startAudio(): the first key press starts the sound
+export function createPanel({ engine, startAudio }) {
   const mctx = $("#meter").getContext("2d");
-  let peakHold = 0, bootImageUntil;   // bootImageUntil: undefined until the panel has been seen, then the time the boot picture ends
+  let peakHold = 0;
 
   const screen = (px) => $("#screen").getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(px), 960, 540), 0, 0);
 
@@ -24,18 +22,15 @@ export function createPanel({ engine, startAudio, onState }) {
   }
   return {
     stats(m) { drawMeter(m); plateBars(m.peakL, m.peakR); },
-    bootImage(m) { screen(m.px); },
     frame(m) {
-      if (performance.now() >= bootImageUntil) screen(m.px);   // (the state below is read all the same: a lesson runs behind the picture)
+      screen(m.px);
       plateLeds(m.leds);
       plateKnobs(m.knobs);
       plateState(m.state);
-      onState(m.state);
     },
-    buildKeys() { buildPlate({ send: (m) => { bootImageUntil = 0; engine.send(m); }, startAudio, master: () => $("#master") }); },   // (as on the hardware, the first key ends the picture)
+    buildKeys() { buildPlate({ send: (m) => engine.send(m), startAudio, master: () => $("#master") }); },
     tick() {
       if (!$("#tab-panel").classList.contains("on") || !engine.ready) return;
-      if (bootImageUntil === undefined) { bootImageUntil = performance.now() + BOOT_IMAGE_MS; engine.send({ cmd: "bootImage" }); }
       engine.requestFrame();
     },
   };

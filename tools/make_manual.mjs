@@ -7,7 +7,7 @@ import path from "node:path";
 import zlib from "node:zlib";
 
 const root = path.join(path.dirname(new URL(import.meta.url).pathname), "..");
-const out = path.join(root, "web/www/manual"), pdf = path.join(root, "web/www/downloads/nemesis-manual.pdf");
+const out = path.join(root, "web/www/manual"), pdf = path.join(root, "web/www/downloads/folly-manual.pdf");
 const base = process.argv[2].replace(/\/?$/, "/"), noShots = process.argv.includes("--no-shots");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 fs.mkdirSync(out, { recursive: true });
@@ -16,8 +16,8 @@ fs.mkdirSync(path.dirname(pdf), { recursive: true });
 // ---- the screens the firmware's own code draws: a state of tests/app/render_screens.cpp -> the file
 const DRAWN = { step1: "step-editor", step2: "step-chord", drum2: "step-sample", tracker: "tracker", tracker_pop: "tracker-popover",
   tracker_sampler: "tracker-sampler", tracker_stop: "tracker-limit", flt1: "filter1", amp: "amp", "osc-bank": "osc-wavetable", "osc-bank-missing": "osc-missing", smp: "sample", lock: "lock",
-  mix1: "mix-levels", mix2: "mix-voices", mix4: "mix-cpu", rec: "rec", browse: "browse", project: "project-key", "fx-delay": "fx-delay", "fx-reverb": "fx-reverb", "fx-chorus": "fx-chorus", "fx-comp": "fx-comp", "fx-amp": "fx-amp",
-  "fx-sends": "fx-sends", "fx-lock": "fx-lock", "project-midi": "project-midi", "save-new": "save-preset", song: "song", slice: "slices", "picker-folder": "picker-folder", "picker-play": "picker-sample", play_sel: "home-marks" };
+  mix1: "mix-levels", rec: "rec", browse: "browse", project: "project-key", "fx-delay": "fx-delay", "fx-reverb": "fx-reverb", "fx-chorus": "fx-chorus", "fx-comp": "fx-comp", "fx-amp": "fx-amp",
+  "fx-sends": "fx-sends", "fx-lock": "fx-lock", "project-midi": "project-midi", "save-new": "save-preset", slice: "slices", "picker-folder": "picker-folder", "picker-play": "picker-sample", play_sel: "home-marks" };
 
 // A small PNG writer (RGB, each row with the filter that suits a screen: the left neighbour)
 function png(w, h, rgb) {
@@ -62,7 +62,7 @@ async function goto(page, ready) {
 
 // ---- the screens that come from Online Nemesis: real keys and a real mouse wheel on the page's own panel (panel.js KEYMAP)
 const CODE = { PLAY: "Space", STOP: "Escape", OK: "Enter", UP: "ArrowUp", DOWN: "ArrowDown", LEFT: "ArrowLeft", RIGHT: "ArrowRight", CLEAR: "Backspace", ADD: "Period", REC: "KeyR", MUTE: "KeyM", FILL: "KeyF", STEP: "KeyS", COPY: "KeyC", PASTE: "KeyP",
-  LANE: "KeyL", PROJECT: "KeyI", SONG: "KeyO", FX: "KeyX", FILE: "KeyB", PART: "KeyN", MIXER: "KeyE", OSC1: "KeyQ", OSC2: "KeyW", SUB: "KeyT", FLT1: "KeyA", FLT2: "KeyD", GRIT: "KeyG", AMP: "KeyH", MOD: "KeyJ", GLOB: "KeyK" };
+  HOME: "KeyL", INFO: "KeyI", UNDO: "KeyO", FX: "KeyX", FILE: "KeyB", DECK: "KeyN", MEMORY: "KeyE", EXCITE: "KeyA", BODY: "KeyD", COLOUR: "KeyG", MIX: "KeyK" };   // (the panel map: one key one page, RIGHT and LEFT its faces)
 for (let i = 1; i <= 10; ++i) CODE["K" + i] = "Digit" + (i % 10);
 const keyEvent = (type, code, mod = 0) => call("Input.dispatchKeyEvent", { type, code, key: code.startsWith("Key") ? code.slice(3).toLowerCase() : code.startsWith("Digit") ? code.slice(5) : code === "Space" ? " " : code === "Period" ? "." : code === "Backspace" ? "Backspace" : code === "Escape" ? "Escape" : code, windowsVirtualKeyCode: 0, modifiers: mod });
 async function press(name, ms = 40) { await keyEvent("rawKeyDown", CODE[name]); await sleep(ms); await keyEvent("keyUp", CODE[name]); await sleep(60); }
@@ -79,38 +79,38 @@ async function capture(name, settle = 1400) {
   fs.writeFileSync(path.join(out, name + ".png"), Buffer.from(d.split(",")[1], "base64"));
 }
 const fresh = async () => { await goto("online.html", "typeof S !== 'undefined' && S.ready && !!S.worker"); await sleep(1800); await press("STOP"); };
-const home = async () => { await shift(true); await press("LANE"); await shift(false); };
+const home = async () => { await press("HOME"); };
 
 async function panelScreens() {
   await fresh();
   // the factory rows, then a slot saved and about to be deleted
-  await press("PROJECT"); for (let i = 0; i < 3; ++i) await press("UP");
+  await press("MEMORY"); for (let i = 0; i < 3; ++i) await press("UP");
   await press("OK");
   await capture("project-list");
   await home(); await press("PLAY"); await press("K1");
   await sleep(1300); await capture("home-demo", 300);
   await press("STOP");
     await press("K8"); await press("STEP"); await capture("step-kick"); await home();
-  await press("PROJECT"); for (let i = 0; i < 3; ++i) await press("DOWN");
+  await press("MEMORY"); for (let i = 0; i < 3; ++i) await press("DOWN");
   await shift(true); await press("OK"); await shift(false); await sleep(1300);
   await press("CLEAR"); await capture("project-delete", 300);
   await press("STOP"); await home();
-  await press("PROJECT"); await press("PROJECT"); await press("PROJECT"); await capture("export"); await home();
+  await press("MEMORY"); await turn("B1", 40); await capture("export"); await home();
   // the pages the renderer has no state for, on part A
   await fresh(); await press("K1");
-  await press("OSC2"); await turn("B3", 40); await turn("T4", 1); await capture("osc2");
-  await press("SUB"); await turn("T1", 60); await turn("T3", 30); await turn("B1", 2); await capture("sub");
-  await press("FLT2"); await turn("B2", 1); await turn("T1", 0); await capture("filter2");
-  await press("GRIT"); await turn("T1", -10); await turn("T3", -60); await capture("grit");
-  await press("MOD"); await turn("T2", 60); await capture("mod");
-  await press("GLOB"); await capture("global"); await home();
+  await press("EXCITE"); await press("RIGHT"); await turn("B3", 40); await turn("T4", 1); await capture("osc2");
+  await press("RIGHT"); await turn("T1", 60); await turn("T3", 30); await turn("B1", 2); await capture("sub");
+  await press("BODY"); await press("RIGHT"); await turn("B2", 1); await turn("T1", 0); await capture("filter2");
+  await press("RIGHT"); await turn("T1", -10); await turn("T3", -60); await capture("grit");
+  await press("COLOUR"); await press("RIGHT"); await turn("T2", 60); await capture("mod"); await home();
+  // (no "global" shot: the GLOBAL page has no key since the panel map, its settings go to INFO rows)
   // a sample loop, as the tutorial's lesson makes one
-  await fresh(); await press("K10"); await press("OSC1"); await shift(true); await turn("T1", 1); await shift(false); await turn("T1", 3);
+  await fresh(); await press("K10"); await press("EXCITE"); await shift(true); await turn("T1", 1); await shift(false); await turn("T1", 3);
   await turn("T2", 13); await turn("T3", -63); await turn("T4", 2);
-  await press("SUB"); await turn("T2", 30); await turn("T1", 1); await capture("loop-auto", 900); await home();
+  await press("LEFT"); await turn("T2", 30); await turn("T1", 1); await capture("loop-auto", 900); await home();
   // slices cut on a grid, one slice at a time
-  await fresh(); await press("K10"); await press("OSC1"); await shift(true); await turn("T1", 3); await shift(false); await turn("T1", 1); await press("OSC1");
-  await press("OSC2"); await turn("T1", 1); await turn("B4", 2); await sleep(900); await press("OSC2"); await turn("T1", 3); await turn("T3", 5); await capture("slice-edit");
+  await fresh(); await press("K10"); await press("EXCITE"); await shift(true); await turn("T1", 3); await shift(false); await turn("T1", 1); await press("EXCITE");
+  await press("EXCITE"); await press("RIGHT"); await turn("T1", 1); await turn("B4", 2); await sleep(900); await press("OK"); await turn("T1", 3); await turn("T3", 5); await capture("slice-edit");
 }
 
 // ---- the PDF

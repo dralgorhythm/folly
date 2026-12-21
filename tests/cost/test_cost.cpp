@@ -238,13 +238,13 @@ static void testLadder() {
         float cost = totalCost(parts.data(), n, s2);
         const float start = cost;
         for (int i = 0; i < steps; ++i) {
-            CHECK(lad[i].saved > 0.0f);                                         // every step buys something
+            CHECK(lad[i].saved() > 0.0f);                                         // every step buys something
             // the recorded saving equals the real change in total cost
             std::vector<PartDesc> deg(parts);
             for (int p = 0; p < n; ++p) deg[p] = degraded(parts[p], p, lad, steps, i + 1);
             const float after = totalCost(deg.data(), n, s2);
             CHECK(after < cost + 1e-4f);
-            NEAR(cost - after, lad[i].saved, 1e-3);
+            NEAR(cost - after, lad[i].saved(), 1e-3);
             cost = after;
         }
         // fully degraded: no costly option and one voice per part
@@ -274,14 +274,13 @@ static void testLadderOrder() {
     Step lad[kMaxSteps];
     const int n = buildLadder(parts, 3, s2, lad, kMaxSteps);
     CHECK(n > 3);
-    CHECK(lad[0].action == Action::StealVoice && lad[0].part == 1);            // the first step releases a voice on the lowest-priority part
-    int lastPartRank = -1;                                                      // then the options go part by part, lowest priority first
+    CHECK(lad[0].action != Action::StealVoice && lad[0].part == 1);            // the sound's detail goes first, on the lowest-priority part (voices last)
+    int lastPartRank = -1;                                                      // the detail goes part by part, lowest priority first
     auto rank = [&](int part) { return parts[part].priority; };
-    for (int i = 1; i < n && lad[i].action != Action::StealVoice; ++i) { CHECK(rank(lad[i].part) >= lastPartRank); lastPartRank = rank(lad[i].part); }
-    CHECK(lad[1].part == 1);
-    // within a part the biggest saving comes first: whatever bypass saves the most on part 1 (after its released voice) is step 1
+    for (int i = 0; i < n && lad[i].action != Action::StealVoice; ++i) { CHECK(rank(lad[i].part) >= lastPartRank); lastPartRank = rank(lad[i].part); }
+    // within a part the biggest saving comes first: whatever bypass saves the most on part 1 is step 0
     {
-        PartDesc p1 = parts[1]; apply(p1, Action::StealVoice);
+        const PartDesc& p1 = parts[1];
         Action best = Action::Count; float bestSaved = 0.0f;
         for (int a = 1; a < static_cast<int>(Action::Count); ++a) {
             PartDesc t = p1;
@@ -289,12 +288,13 @@ static void testLadderOrder() {
             const float sv = partCost(p1, s2) - partCost(t, s2);
             if (sv > bestSaved) { bestSaved = sv; best = static_cast<Action>(a); }
         }
-        CHECK(lad[1].action == best);
-        NEAR(lad[1].saved, bestSaved, 1e-6);
+        CHECK(lad[0].action == best);
+        NEAR(lad[0].saved(), bestSaved, 1e-3);   // (a step keeps it in thousandths of a unit)
     }
-    // the last steps are voice releases only
-    int tail = n - 1; while (tail >= 0 && lad[tail].action == Action::StealVoice) --tail;
-    for (int i = tail + 1; i < n; ++i) CHECK(lad[i].action == Action::StealVoice);
+    // voices last: once the first voice goes, only voices follow, lowest priority part first
+    int first = 0; while (first < n && lad[first].action != Action::StealVoice) ++first;
+    CHECK(first < n && lad[first].part == 1);
+    for (int i = first; i < n; ++i) CHECK(lad[i].action == Action::StealVoice);
 
     PartDesc t1, t2; t1.voices = t2.voices = 2; t1.priority = t2.priority = 1; t1.voice.drive = t2.voice.drive = 0.5f;
     PartDesc tie[2] = {t1, t2}; const int tn = buildLadder(tie, 2, s2, lad, kMaxSteps);
@@ -305,7 +305,28 @@ static void testLadderOrder() {
     PartDesc two[2] = {smp, syn};
     const int sn = buildLadder(two, 2, s2, lad, kMaxSteps);
     for (int i = 0; i < sn; ++i) if (lad[i].part == 0) CHECK(lad[i].action == Action::StealVoice);   // a sampler part only loses voices
-    CHECK(lad[0].part == 0 && lad[0].action == Action::StealVoice);
+    CHECK(lad[0].part == 1 && lad[0].action == Action::DriveOff);            // the synth's detail before anyone's voices
+    {
+        int v = 0; while (v < sn && lad[v].action != Action::StealVoice) ++v;
+        CHECK(v < sn && lad[v].part == 0);                                      // then voices, the lowest-priority part (the sampler) first
+    }
+
+    // the shed order is the table: amp quality, then the amp, then the sends; the delay and the compressor are never shed
+    {
+        PartDesc amp; amp.voices = 2; amp.priority = 0; amp.amp = 3; amp.voice.drive = 0.5f;
+        PartDesc bus; bus.fxBus = true; bus.priority = 9; bus.fx = static_cast<uint8_t>(kFxDelay | kFxReverb | kFxChorus | kFxComp);
+        PartDesc rows[2] = {amp, bus};
+        const int an = buildLadder(rows, 2, s2, lad, kMaxSteps);
+        int at[static_cast<int>(Action::Count)];
+        for (int& x : at) x = -1;
+        for (int i = 0; i < an; ++i) if (at[static_cast<int>(lad[i].action)] < 0) at[static_cast<int>(lad[i].action)] = i;
+        auto pos = [&](Action a) { return at[static_cast<int>(a)]; };
+        CHECK(pos(Action::DriveOff) >= 0 && pos(Action::AmpToClean) > pos(Action::DriveOff));
+        CHECK(pos(Action::AmpOff) > pos(Action::AmpToClean));
+        CHECK(pos(Action::ReverbOff) > pos(Action::AmpOff) && pos(Action::ChorusOff) > pos(Action::AmpOff));
+        CHECK(pos(Action::StealVoice) > pos(Action::ReverbOff));
+        CHECK(pos(Action::DelayOff) < 0 && pos(Action::CompOff) < 0);
+    }
 
     PartDesc one; one.voices = 1; PartDesc none[1] = {one};
     CHECK(buildLadder(none, 1, s2, lad, kMaxSteps) == 0);                      // nothing to give up: an empty ladder
@@ -399,6 +420,29 @@ static void testGovernor() {
             if (g.level() != last) { ++changes; last = g.level(); }
         }
         CHECK(changes < 2 * 8 + 4);
+    }
+    {   // #408 (K4 full mix): the smoothed load is low but onset blocks peak near panic, and the amp step is ~0.09 of a block. Giving it back
+        // overran on the next onset, climbed, and repeated about once a second. A spike every 700 blocks, 60 s of blocks:
+        auto plant = [](int lv, int i) { return (lv == 0 ? 0.62f : 0.53f) + (i % 700 == 699 ? 0.37f : 0.0f); };
+        auto run = [&](Governor& g, float giveBack, int blocks, int& changes, int& overruns, bool spikes = true) {
+            int last = g.level(); changes = overruns = 0;
+            for (int i = 0; i < blocks; ++i) {
+                const float load = spikes ? plant(g.level(), i) : (g.level() == 0 ? 0.40f : 0.31f);
+                if (load >= 0.97f) ++overruns;
+                g.update(load, 3, g.level() > 0 ? giveBack : 0.0f);
+                if (g.level() != last) { ++changes; last = g.level(); }
+            }
+        };
+        GovernorConfig old; old.peakExit = 10.0f; old.maxBackoff = 0;            // the governor before: judged on the smoothed load alone
+        Governor before(old); int ch = 0, ov = 0;
+        run(before, 0.09f, 82700, ch, ov);
+        CHECK(ch > 40 && ov > 20);                                               // it flaps: the K4 shape
+        Governor g; run(g, 0.09f, 82700, ch, ov);
+        CHECK(ch == 1 && ov == 1 && g.level() == 1);                             // one climb on the first peak, then it holds the step
+        run(g, 0.09f, 20000, ch, ov, false);                                     // the peaks stop: it gives the step back once they fade
+        CHECK(g.level() == 0 && ov == 0);
+        Governor u; run(u, 0.0f, 82700, ch, ov);                                 // a caller that under-states the step: the backoff still
+        CHECK(ov <= 6);                                                          // spaces the flaps out (1+2+4+8+16 s of waits)
     }
 }
 

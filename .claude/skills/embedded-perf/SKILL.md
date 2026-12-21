@@ -21,12 +21,12 @@ decision-relevant subset:
 
 | Region | Size | Reach / cost | Use it for |
 |---|---|---|---|
-| ITCM | 64 KB (default TCM_AXI_SHARED split) | CPU + MDMA only; 0 WS | hottest per-sample *code*, filled by `tools/gen_itcm.py` (budget 61,440 B; **48.8 KB used**, because the checked-in `itcm_functions.ld` is an old-engine profile: 28 of its 85 names match no symbol in today's ELF. Regenerate it, ideally from a board profile) |
+| ITCM | 64 KB (default TCM_AXI_SHARED split) | CPU + MDMA only; 0 WS | hottest per-sample *code*, filled by `tools/gen_itcm.py` (budget 61,440 B). Regenerate the list from a **full-mix** board profile after an engine lands or leaves: single-kernel A/Bs fit the 32 KB I-cache and hide fetch cost |
 | DTCM | 128 KB | CPU + MDMA only; 0 WS; no D-cache | hot small *data*: FIR pools, PD sine table, voice state, the LCD strip (960×20 = 38.4 KB). **Never a DMA1/2/SDMMC2 target** |
-| AXI SRAM | 320 KB | cached; DMA1/2 + SDMMC2 IDMA reach it | `.data/.bss`, **the stack** (DTCM move staged as `DBOY_STACK_DTCM`, #68), I2S DMA block (MPU non-cacheable), FxSection (~65 KB), `frameArena` (64 KB, ~15 KB peak). **~96% used: the tightest region** |
-| SRAM1/2 (D2), SRAM4 (D3) | 16+16 KB, 16 KB | SRAM4 is the only RAM BDMA reaches | DMA scratch (`.RAM_D2` needs clocks on; I2C scratch in `.RAM_D3`) |
+| AXI SRAM | 320 KB | cached; DMA1/2 + SDMMC2 IDMA reach it | `.data/.bss`, **the stack** (DTCM move staged as `DBOY_STACK_DTCM`, #68), I2S DMA block (MPU non-cacheable), FxSection (~65 KB), `frameArena` (`gfx::kFrameArenaBytes` 48 KB; busiest frame 33.5 KB, held by the screen tests). ~69% used (2026-12-21) |
+| SRAM1/2 (D2), SRAM4 (D3) | 16+16 KB, 16 KB | SRAM4 is the only RAM BDMA reaches; both MPU non-cacheable | the debug mailbox (19.8 KB, `.RAM_D2`, clocked and cleared by `debugHookEarly`); I2C scratch in `.RAM_D3` |
 | SDRAM (FMC, 120 MHz SDCLK) | 16 MB | MPU Normal, non-shareable, **WBWA**; ~110-120 CPU cycles per 32 B line fill (UNVERIFIED) | engine heap + sample pool. Bandwidth is plentiful; **line-fill stalls inside the render ISR** are the cost |
-| Flash | 896 KB app | 3 WS @ 275 MHz, I-cached | cold code; **~58% used on Release -O2 (~375 KB spare)**. Global -O3 fits flash (+63 KB) but overflows the ITCM list by 7.5 KB |
+| Flash | 896 KB app | 3 WS @ 275 MHz, I-cached | cold code (usage: CI's ARM job; floor 100 KB in LEDGER). Global -O3 overflows the ITCM list |
 
 - **Clock:** 550 MHz needs VOS0 + the CPUFREQ_BOOST option bit (which disables TCM ECC);
   Boot reports the option bits in the mailbox (#78) but nothing falls back if boost is clear. Without boost the spec ceiling is 520 MHz (−5.5% budget).
@@ -36,6 +36,50 @@ decision-relevant subset:
 - **Audio:** 44.1 kHz, 32-frame blocks (0.73 ms), render runs in the DMA1_Stream2 HT/TC ISR.
   By default it shares NVIC preempt level 0 with SDMMC2, I2C4, BDMA, FMC and TIM14 (inherited from stock);
   `DBOY_NVIC_AUDIO_ALONE` (#69) is the staged fix.
+
+## Cost units, the ledger and what CI measures (the redesign)
+
+- **Cost unit (u)** = one plain lean voice = 249 cycles/sample at 550 MHz (`cost/LeanCostTable.h`).
+  The governor's 85% line is ~31 u at 520 MHz, in **three lines**: voices × `EngineDesc::cost()`
+  + busy lanes × `colour::cost()` (~0.36 u, 0 when neutral) + awake effects (5 u target), so an
+  average voice must cost about 1.4 u or less. Measured lines: `board/board-budgets.md` (project
+  files) and `docs/LEDGER.md`; per-engine cost is checked on the board per checkpoint, never as a merge gate.
+- **CI's cost metric is instructions per audio block**, per kernel, from the ARM build under
+  `qemu-system-arm -M mps2-an500 -icount` (deterministic, firmware flags), ratcheted. Host x86
+  counts and host ns do **not** track the M7 (the same change measured 25-37% faster on the
+  host, 5-10% on M7 code), so they are recorded, never gated. Units come from a **per-kernel**
+  host-to-board ratio from DWT runs; a kernel without one is reported as "no board ratio yet".
+- **One translation unit per kernel.** Adding code to a shared `.cpp` changed GCC's inlining
+  and slowed the old path 2-14% on M7 code only.
+- **Memory ledger** (`docs/LEDGER.md`): budget per owner per region from the ARM `.map`.
+  Floors (RAM_D1 24 KB, DTCM 8 KB, flash 100 KB, SDRAM heap 256 KB) are ratchets until met.
+  ITCM has no free-bytes floor: it is filled to `gen_itcm.py`'s budget by design; its gate is
+  that the list fits and that the hot code stays in it (`tools/itcm_cover.py`: HOT_FIRST bytes placed,
+  a LEDGER line, 512 B under fails: a renamed function leaves the voice in flash with every count
+  unchanged), plus the
+  share of profile samples running from flash on the board.
+- Board truth (measured vs estimated numbers): `board/board-budgets.md` in the project files;
+  quote E numbers as estimates.
+
+## Audio-path rules (each one checkable in review)
+
+Code the audio ISR runs (engines, worlds, COLOUR, effects, the sequencer's step, the sampler):
+1. **`-O2`.** `DBOY_COLD_OS` puts `-Os` on whole folders. An `app/` file the ISR runs is listed in
+   `DBOY_ISR_APP` (`firmware/CMakeLists.txt`, -O2) and its edit-time functions take `DBOY_COLD`
+   (`core/Cold.h`). Moving the sequencer files there cut seq.step 14% (W1, PR 557); marking hot
+   functions alone gave 3.7%, because inline helpers keep the file's level.
+2. **Nothing on first use.** Tables and caches are built in `init`/`warm()` (row `stress.first`); a
+   note-on or step makes no library call (libm transcendental, 64-bit divide or modulo, 64-bit
+   integer to double): build it a step ahead in the main loop (P11 spare). Plain `double`
+   arithmetic is hardware on FPv5-D16 and fine (the tick clock and Wide phase use it on purpose).
+3. **Smoothing and LFOs at control rate** (`lean::kCtl` with a block-linear ramp, the way COLOUR does), not a
+   per-sample `.next()`; one shared ramp type.
+4. **Per-block control work runs only when a generation moved** (`laneGen_`-style), never polled.
+5. **Every kernel has a QEMU row**: the sampler, sequencer and mixer included (the sampler had none),
+   and peak rows have a ceiling.
+6. **No random or cold SDRAM read per sample** (sequential ring and waveguide reads are fine); cold
+   records are warmed the block before (W5). A ring's precision is chosen per ring with a measured
+   noise floor (a feedback ring re-quantises every pass).
 
 ## The cost model — measure, don't guess
 

@@ -1,0 +1,240 @@
+// THE DEMO SET (D02 #177): the performable set on the v10 model. Its content is the demo deputy's (research/demo-plan.md section 1); the
+// factory builders (FactoryProjects.cpp) are X06's and are regenerated on their own.
+#include <string.h>
+
+#include <initializer_list>
+
+#include "app/Cards.h"
+#include "app/FxParams.h"
+#include "app/Model.h"
+#include "app/Params.h"
+#include "app/PresetFile.h"
+#include "engines/ColourParams.h"
+#include "engines/Prism.h"
+#include "engines/Registry.h"
+#include "worlds/Sandpile.h"
+
+namespace app {
+
+// ---- THE DEMO SET (D02 #177): the performable set's skeleton on the v10 model (research/demo-plan.md section 1; the demo deputy writes it).
+// Ten lanes, one sound each: 1 KICK, 2 CLAP (Drum); 3 HAT, 4 RIDE (Metal); 5 PERC (sampler); 6 TOM (Modal); 7 BASS, 8 STAB (Cathode);
+// 9 BELL (FM); 10 AIR (sampler). Four 4-bar Grounds: 1 "loose" 100 swung, 1b "build" 116, 2 "break" (no kick, the relative major's chords),
+// 3 "tight" 124 straight. World A is Fireflies (HAT both ways, RIDE, BELL), world B Sandpile (PERC the trickle, TOM the avalanches as
+// marimba runs). Jordan's sound brief (demo-plan.md section 1a): the drums DRIFT and the hat runs 12 against 16 while the set is loose, and
+// both straighten in Ground 3, where BASS, STAB and AIR pump under the kick (DUCK). The lanes the set brings in later start muted. Cathode and sampler sounds come from DEMO V0 (lanes 1, 2, 4, 5 there) until those engines are registry rows (X04 phase 2).
+// Boot loads it when there is no project (L17). D03 and D04 grow it; the script is tests/play/scripts/demo.play.
+namespace {
+enum DemoLane { D_KICK, D_CLAP, D_HAT, D_RIDE, D_PERC, D_TOM, D_BASS, D_STAB, D_BELL, D_AIR, kDemoLanes };
+static_assert(kDemoLanes == cap::kLanes, "the set has a sound on every lane");
+enum DemoGround { G_LOOSE, G_BUILD, G_BREAK, G_TIGHT, kDemoGrounds };
+constexpr int kDemoBars = 4;                 // PRINT needs a phrase: 64-step lanes
+constexpr int kDemoSteps = kDemoBars * cap::kStepsPerBar;
+// Fireflies' seed and Ground 1's MISCHIEF (1 of 127, a 0.2% chance per flash): with the set's script, Mischief fires once in 88 bars, in bar 21,
+// inside the bars PRINT keeps at 24.4 (feel test 11). From a scan of seeds 1 to 320 with MISCHIEF 1 to 8 (D04, 2026-12-21): of the seeds that fire
+// once inside bars 21 to 24, the first that keeps every PRINT and feel check green.
+constexpr uint32_t kFirefliesSeed = 156;
+constexpr uint8_t kLooseMischief = 1;
+// Sandpile's seed: with "Fill writer" from PLAY, the 16 phrases of a 64-bar run release (cells) 12 11 11 2 10 2 19 9 21 16 3 2 3 1 7 78. The
+// first avalanche the set lets you hear (bars 25 to 28) is a real one, the break loads quietly, and the phrase ending bar 64 is the set's
+// biggest by 3.7 times (a scan of seeds 1 to 20,000 with the demo deputy's bounds, 2026-12-20). Holds while the world runs on from PLAY.
+constexpr uint32_t kSandpileSeed = 4865;
+constexpr int kSwing58 = 16, kSwing54 = 8;
+constexpr int16_t kStabCutoff = 300, kStabListen = 1000;   // STAB's resting cutoff (of 1000) and how far Sandpile TENSION opens it
+// The mix, peak-balanced from solo renders of Grounds 1 and 3 on the lean voice, the board's (2026-12-21; the 2026-12-20 numbers came from the
+// plain host render_song, which plays every engine row as a sine and left HAT, RIDE and TOM about 7 dB too quiet): COLOUR LEVEL in 0.1 dB per
+// lane. KICK peaks near -6 dBFS; HAT, RIDE and TOM sit 12 to 14 dB under it, BASS 5 dB, BELL and STAB about 10 dB.
+constexpr int16_t kLevel[kDemoLanes] = {-60, -83, -73, -111, 60, 10, 60, -157, -100, 58};
+constexpr int16_t kDrift = 250;     // KICK, CLAP and HAT while the set is loose (COLOUR DRIFT, per mille); Ground 3 locks it off but on CLAP
+constexpr int16_t kDuck[kDemoLanes] = {0, 0, 0, 0, 0, 0, 700, 750, 0, 800};   // COLOUR DUCK under the kick; Ground 3's kicks raise the depth
+constexpr int kClapLate = 5;        // ticks: the clap sits behind the beat
+
+// An engine's own preset (a built-in one: app/Params.h) on a sound, its id the sound's preset.
+void engineSound(Sound& s, UnitId engine, const char* name) {
+    makeSound(s, engine, engines::paramsOf);
+    for (int id = kPresetBuiltinFirst; id < kPresetFirstUser; ++id)
+        if (presetEngine(id) == engine && strcmp(presetName(id), name) == 0 && applyPresetSound(engine, s.params, s.colour, id)) {
+            s.preset = (int16_t)id;
+            return;
+        }
+}
+
+// A rhythm as it reads, repeated over the lane: x a hit, X an accent, o a quiet one, . nothing.
+void steps(Ground& g, int lane, const char* hits, int len = kDemoSteps) {
+    LaneHead& h = g.lanes[lane];
+    h.len = (uint8_t)len;
+    const int n = (int)strlen(hits);
+    for (int i = 0; i < len; ++i) {
+        const char c = hits[i % n];
+        if (c == '.') continue;
+        StepCore& st = stepAt(g, lane, i);
+        st.flags |= kStepOn;
+        st.vel = c == 'X' ? 124 : c == 'o' ? 64 : 100;
+    }
+}
+
+void onWorld(Ground& g, int lane, int slot, int channel, uint8_t combine = COMB_WORLD) {
+    LaneHead& h = g.lanes[lane];
+    h.source = SRC_WORLD;
+    h.world = (uint8_t)slot;
+    h.channel = (uint8_t)channel;
+    h.combine = combine;
+    h.len = kDemoSteps;
+}
+
+// Bass and chords follow the Ground's chord (design section 14, PITCH = CHORD): a step's note is a chord tone counted from the root (0 the
+// root, 2 the fifth), so the progression moves them and nobody re-enters notes. `tones` repeats over the hits; `wholeChord` sounds the chord.
+void chordLane(Ground& g, int lane, const char* hits, const int8_t* tones, int nTones, bool wholeChord = false) {
+    steps(g, lane, hits);
+    LaneHead& h = g.lanes[lane];
+    h.pitch = (uint8_t)Follow::Chord;
+    int k = 0;
+    for (int i = 0; i < kDemoSteps; ++i) {
+        StepCore& st = stepAt(g, lane, i);
+        if (!stepOn(st)) continue;
+        st.note = tones[(k++) % nTones];
+        st.gate = h.gate;
+        // a chord step on a CHORD lane plays the Ground's whole chord, STACK deep and voice-led (Harmony::stepNotes); the type is a flag
+        if (wholeChord) setLock(g, stepPos(lane, i), lockKeyOfStep(LS_CHORD), 1);
+    }
+}
+
+// The Ground's progression: four chords a bar each, as degrees of A minor (0 is I). BORROW takes the chord from A major (Jordan, T33 as
+// amended 2026-12-20: Ground 1 Am D Am G, 1b Am G F G, the break F G Am G (F Lydian's float on A minor's notes), Ground 3 Am F C G).
+void progression(Ground& g, const uint8_t (&degrees)[kDemoBars], int borrowSlot = -1) {
+    Progression& p = g.prog;
+    for (int i = 0; i < kDemoBars; ++i) p.slots[i] = {degrees[i], (uint8_t)(i == borrowSlot ? kSlotBorrow : 0)};
+    p.length = kDemoBars;
+    p.rate = 1;
+    p.advance = ADV_BAR;
+}
+
+void demoGround(Ground& g, int which) {
+    makeGround(g);
+    g.bars = kDemoBars;
+    g.bpm = which == G_LOOSE ? kFollowBpm : which == G_TIGHT ? 124 : 116;   // Ground 1 follows the project (100, 58%)
+    g.swing = which == G_LOOSE ? kFollowSwing : which == G_TIGHT ? 0 : kSwing54;
+    WorldSetup& a = g.worlds[0];
+    a.type = core::unit::Fireflies;
+    static const uint8_t kScattered[] = {64, 44, 0, 127};     // Fireflies' "Scattered" (worlds/Fireflies.cpp; the model links no world code)
+    static_assert(sizeof kScattered == sizeof a.knobs, "a world's knobs");
+    memcpy(a.knobs, kScattered, sizeof a.knobs);
+    a.seed = kFirefliesSeed;
+    a.mischief = which == G_LOOSE ? kLooseMischief : 0;   // the one surprise, in Ground 1
+    WorldSetup& b = g.worlds[1];
+    b.type = core::unit::Sandpile;
+    static const uint8_t kFillWriter[] = {40, 96, 127, 80};   // Sandpile's "Fill writer" (worlds/Sandpile.cpp)
+    memcpy(b.knobs, kFillWriter, sizeof b.knobs);
+    b.seed = kSandpileSeed;
+
+    static const uint8_t kLoose[kDemoBars] = {0, 3, 0, 6}, kBuild[kDemoBars] = {0, 6, 5, 6}, kBreak[kDemoBars] = {5, 6, 0, 6},
+                         kTight[kDemoBars] = {0, 5, 2, 6};
+    if (which == G_LOOSE) progression(g, kLoose, 1);   // IV borrowed: D major in A minor
+    else progression(g, which == G_BUILD ? kBuild : which == G_BREAK ? kBreak : kTight);
+    if (which != G_BREAK) steps(g, D_KICK, "X...x...x...x...");
+    if (which == G_BUILD || which == G_TIGHT) {   // Ground 1's are played by hand, then recorded
+        steps(g, D_CLAP, "....x.......x...");
+        for (int i = 0; i < kDemoSteps; ++i) stepAt(g, D_CLAP, i).micro = kClapLate;
+    }
+    if (which == G_LOOSE) steps(g, D_HAT, "..x.o.x.o.x.", 12);   // 3 against 4: the loop comes round a beat early every bar
+    else steps(g, D_HAT, which == G_BREAK ? "..o...o...o...x." : "o.x.o.x.o.x.o.xo");
+    onWorld(g, D_HAT, 0, 0, COMB_BOTH);
+    onWorld(g, D_RIDE, 0, 1);
+    onWorld(g, D_PERC, 1, worlds::sandpile::kGrain);
+    onWorld(g, D_TOM, 1, worlds::sandpile::kSlip);
+    onWorld(g, D_BELL, 0, 2);
+    g.lanes[D_BASS].root = 33;   // A1
+    g.lanes[D_BASS].gate = 12;
+    static const int8_t kBassTones[] = {0, 0, 0, 2, 0, 0};   // the root, with a fifth on the bar's fourth hit
+    chordLane(g, D_BASS, which == G_BREAK ? "x.......x......." : "x..x..x.x..x..x.", kBassTones, 6);
+    g.lanes[D_STAB].root = 57;   // A3
+    g.lanes[D_STAB].gate = which == G_BREAK ? 90 : 10;
+    static const int8_t kRoot[] = {0};
+    if (which == G_BUILD) chordLane(g, D_STAB, "......x.........", kRoot, 1, true);
+    if (which == G_BREAK) chordLane(g, D_STAB, "x...............", kRoot, 1, true);
+    if (which == G_TIGHT) chordLane(g, D_STAB, "..x...x...x..x..", kRoot, 1, true);
+    LaneHead& bell = g.lanes[D_BELL];   // the Fireflies arpeggio: chord tones either side of the root, a slip now and then (STRAY)
+    bell.pitch = (uint8_t)Follow::Chord;
+    bell.root = 57;   // A3, sitting an octave up (BASE 3 chord tones): the hits walk A4 to a ninth either side
+    bell.base = 3;
+    bell.range = 4;
+    bell.stray = 10;
+    LaneHead& tom = g.lanes[D_TOM];     // the contrast: avalanches walk the scale and never chase the chords
+    tom.pitch = (uint8_t)Follow::Key;
+    tom.root = 57;    // A3
+    tom.range = 3;
+    steps(g, D_AIR, "x...............................................................");
+    if (which == G_TIGHT) {   // tight: no drift on the machine half, and the kick drives the pump
+        const int duck = lockKeyOf(core::ParamId{core::unit::FxComp, (uint8_t)kFxDuckDepth}, core::unit::Drum);
+        for (const int lane : {(int)D_KICK, (int)D_HAT})
+            for (int i = 0; i < kDemoSteps; ++i)
+                if (stepOn(stepAt(g, lane, i))) setLock(g, stepPos(lane, i), (uint8_t)(kLockColour + engines::colour::DRIFT), 0);
+        for (int i = 0; i < kDemoSteps; ++i)
+            if (duck >= 0 && stepOn(stepAt(g, D_KICK, i))) setLock(g, stepPos(D_KICK, i), (uint8_t)duck, 100);
+    }
+}
+}  // namespace
+
+void makeDemo(Project& pj) {
+    makeDemoV0(pj);   // the Cathode and sampler sounds and the effects; everything else is rebuilt here
+    const Sound v0[cap::kLanes] = {pj.sounds[0], pj.sounds[1], pj.sounds[2], pj.sounds[3], pj.sounds[4], pj.sounds[5], pj.sounds[6],
+                                   pj.sounds[7], pj.sounds[8], pj.sounds[9]};
+    const FxSettings fx = pj.fx;
+    struct From { int lane, v0; };   // the sounds that come from DEMO V0, and the lane each was on there
+    static const From kFrom[] = {{D_PERC, 1}, {D_BASS, 0}, {D_STAB, 3}, {D_AIR, 4}};   // (STAB keeps V0's sends; its voice is PRISM's below)
+    for (const From& f : kFrom) {
+        pj.sounds[f.lane] = v0[f.v0];
+        memcpy(pj.fx.amp[f.lane], fx.amp[f.v0], sizeof fx.amp[0]);
+        memcpy(pj.fx.send[f.lane], fx.send[f.v0], sizeof fx.send[0]);
+    }
+    FxSettings fresh;
+    defaultFx(fresh);
+    using namespace engines;
+    engineSound(pj.sounds[D_KICK], core::unit::Drum, "KICK");
+    engineSound(pj.sounds[D_CLAP], core::unit::Drum, "CLAP");
+    engineSound(pj.sounds[D_HAT], core::unit::Metal, "CLOSED HAT");
+    engineSound(pj.sounds[D_RIDE], core::unit::Metal, "CYMBAL");
+    engineSound(pj.sounds[D_TOM], core::unit::Modal, "MARIMBA");
+    engineSound(pj.sounds[D_BELL], core::unit::Fm, "BELL");
+    {   // STAB: PRISM's seven-saw HYPER (the Justice/hyperpop stab), its cutoff set low so the listen below opens it
+        const uint8_t ch = pj.sounds[D_STAB].midiCh, note = pj.sounds[D_STAB].midiNote;
+        engineSound(pj.sounds[D_STAB], core::unit::Prism, "HYPER");
+        pj.sounds[D_STAB].midiCh = ch;
+        pj.sounds[D_STAB].midiNote = note;
+        pj.sounds[D_STAB].params[prism::CUTOFF] = kStabCutoff;
+    }
+    for (const int l : {(int)D_KICK, (int)D_CLAP, (int)D_HAT, (int)D_RIDE, (int)D_TOM, (int)D_BELL}) {
+        pj.sounds[l].midiCh = v0[l].midiCh;
+        pj.sounds[l].midiNote = v0[l].midiNote;
+        memcpy(pj.fx.amp[l], fresh.amp[l], sizeof fx.amp[0]);
+        memcpy(pj.fx.send[l], fresh.send[l], sizeof fx.send[0]);
+    }
+    for (int l = 0; l < cap::kLanes; ++l) pj.sounds[l].mute = 0;
+    for (const int l : {(int)D_RIDE, (int)D_PERC, (int)D_TOM, (int)D_BELL}) pj.sounds[l].mute = 1;   // the set brings them in (bars 9, 25)
+    pj.sounds[D_STAB].voices = 3;   // chords
+    for (int l = 0; l < cap::kLanes; ++l) {
+        pj.sounds[l].colour[engines::colour::LEVEL] = kLevel[l];
+        pj.sounds[l].colour[engines::colour::DUCK] = kDuck[l];
+    }
+    for (const int l : {(int)D_KICK, (int)D_CLAP, (int)D_HAT}) pj.sounds[l].colour[engines::colour::DRIFT] = kDrift;
+    pj.sounds[D_PERC].colour[engines::colour::BITS] = 550;   // about 8 bits: grit you hear, not silence at the trickle's level   // digital grit in the organic groove (the glitch pole, as a thread)
+    pj.fx.comp[kFxDuckDepth] = 0;   // no pump until Ground 3's kicks lock it up
+    // The set's listens: BELL's FM INDEX follows Fireflies' SPREAD (D03), so the bell is bright while the swarm is scattered and turns pure as
+    // it locks; STAB's PRISM CUTOFF follows Sandpile's TENSION (D04, feel test 10), so the stab opens as the pile loads toward an avalanche.
+    pj.sounds[D_BELL].listens[0] = Listen{LSRC_WORLD, 0, 2, LM_SMOOTH, 600};
+    pj.sounds[D_STAB].listens[2] = Listen{LSRC_WORLD, 1, 0, LM_SMOOTH, kStabListen};
+    strcpy(pj.name, "DEMO");
+    pj.bpm = 100;
+    pj.swing = kSwing58;
+    pj.key = 9;     // A
+    pj.scale = 2;   // MINOR
+    for (Ground& g : pj.grounds) makeGround(g);
+    for (int i = 0; i < kDemoGrounds; ++i) demoGround(pj.grounds[i], i);
+    for (Ground& g : pj.grounds) g.lanes[D_KICK].energy = defaultResponse(Role::Kick);   // the kick holds the floor under FILL
+    // the hand (demo-plan 1a): a World Move (organic to locked), a Dare (awkward), a glitch Move, on the first three lane keys
+    constexpr uint16_t kHand[] = {cardId("M01"), cardId("D01"), cardId("M13")};   // Fireflies Wake, Nothing on the One, Chop It Up (at compile time: no keys in flash)
+    static_assert(kHand[0] && kHand[1] && kHand[2], "the demo's cards are in the deck");
+    for (int i = 0; i < (int)(sizeof kHand / sizeof kHand[0]); ++i) pj.hand[i] = kHand[i];
+    refreshIdle(pj);
+}
+
+}  // namespace app

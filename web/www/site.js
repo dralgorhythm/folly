@@ -1,11 +1,11 @@
 "use strict";
 // What the pages share: the status line at the top, the pixel sprites, and the labels on the real screens. Nothing here animates: the start page's title screen is demo.js, the rest stays still.
 (() => {
-  const PAGES = [["index.html", "Start"], ["online.html", "Online Nemesis"], ["tutorial.html", "Tutorial"], ["install.html", "Install"], ["manual.html", "Manual"], ["librarian.html", "Preset librarian"]];
+  const PAGES = [["index.html", "Start"], ["online.html", "Online Folly"], ["install.html", "Install"], ["manual.html", "Manual"]];
   const stem = (name) => name.replace(/\.(html|php)$/, "");   // (some hosts drop the .html, and the PHP version of the site has .php)
   const here = stem(location.pathname.split("/").pop() || "index");
   const bar = document.getElementById("bar");
-  if (bar) bar.innerHTML = `<a class="logo chrome" href="index.html">NEMESIS</a><span class="beta">Beta 2</span><nav aria-label="Pages">` +
+  if (bar) bar.innerHTML = `<a class="logo chrome" href="index.html">FOLLY</a><span class="beta">Beta 2</span><nav aria-label="Pages">` +
     PAGES.map(([href, label]) => `<a href="${href}"${stem(href) === here ? ' aria-current="page"' : ""}>${label}</a>`).join("") + `</nav><span class="aside">firmware for the Drumboy Pro</span>`;
 
   // The sprites: 12 x 12, one letter a pixel. Drawn here for this site.

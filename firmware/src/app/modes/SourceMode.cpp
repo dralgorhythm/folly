@@ -1,0 +1,252 @@
+#include "app/modes/SourceMode.h"
+
+#include "app/Harmony.h"
+#include "app/Panel.h"
+#include "app/PhraseBank.h"
+#include "app/Roles.h"
+#include "app/Theory.h"
+#include "worlds/Registry.h"
+
+namespace app {
+
+namespace {
+enum Place : uint8_t { P_STEPS, P_EUCLID, P_WORLD_A, P_WORLD_B, P_FOLLOW, P_PHRASE, kPlaces };
+const char* const kPlaceNames[kPlaces] = {"STEPS", "EUCLID", "WORLD A", "WORLD B", "FOLLOW", "PHRASE"};
+const char* const kRateNames[kPhraseRates] = {"NORMAL", "HALF", "DOUBLE"};
+const char* const kCombineNames[kCombines] = {"WORLD", "BOTH", "AGREE", "SILENCE"};
+const char* const kFollowNames[] = {"FREE", "KEY", "CHORD", "AUTO"};
+static_assert(sizeof(kFollowNames) / sizeof(kFollowNames[0]) == kFollows, "a name per PITCH setting");
+
+// The next phrase KIND from `k` in direction `dir` that `bank` has a phrase of (NONE: none)
+uint8_t nextKind(const PhraseBank& bank, uint8_t k, int dir) {
+    for (int step = 1; step < kRoleCount; ++step) {
+        const uint8_t c = (uint8_t)(((int)k + dir * step + kRoleCount) % kRoleCount);
+        if (isPhraseKind(c) && bank.next(-1, 1, c) >= 0) return c;
+    }
+    return (uint8_t)Role::None;
+}
+
+// A world's place in the registry, -1 for none (WORLD's 0 is NONE, so the knob is this + 1)
+int worldIndex(const worlds::WorldDesc* d) {
+    for (int i = 0; d && i < worlds::count(); ++i) if (worlds::at(i) == d) return i;
+    return -1;
+}
+}  // namespace
+
+int SourceMode::sourcePlace(const LaneHead& h) {
+    switch (h.source) {
+        case SRC_EUCLID: return P_EUCLID;
+        case SRC_WORLD: return h.world ? P_WORLD_B : P_WORLD_A;
+        case SRC_FOLLOW: return P_FOLLOW;
+        case SRC_PHRASE: return P_PHRASE;
+        default: return P_STEPS;
+    }
+}
+
+const char* SourceMode::sourceName(int place) { return place >= 0 && place < kPlaces ? kPlaceNames[place] : "-"; }
+
+int SourceMode::bankNeighbour(int dir, uint8_t kind) const {
+    const PhraseBank& bank = p_.phrases();
+    const int at = bank.find(p_.lane().phrase);
+    if (dir == 0) return at;
+    int i = bank.next(at < 0 ? (dir > 0 ? -1 : bank.count()) : at, dir, kind);
+    if (i < 0) i = bank.next(dir > 0 ? -1 : bank.count(), dir, kind);   // round the bank
+    return i == at ? -1 : i;
+}
+
+void SourceMode::take(int bi) {
+    const PhraseBank& bank = p_.phrases();
+    if (bi < 0 || bi >= bank.count()) return;
+    const Phrase& ph = bank.at(bi);
+    if (!p_.takePhrase(p_.ps.sel, ph)) { p_.say(Toast::PhraseTableFull); return; }
+    // SHIFT means now: the lane takes it at the next step line (core/Landing.h), else on the bar line (the sequencer's own latch)
+    Transport& tp = p_.transport();
+    const bool now = p_.ps.shift && tp.playing;
+    if (now && !tp.landings.push(core::Landing{core::LandKind::PhraseNow, core::LandGrid::Step, (uint8_t)p_.ps.sel, 0, 0})) {
+        p_.say(Toast::TooManyWaiting);
+        return;
+    }
+    p_.say(now ? Toast::NameNow : Toast::NameAtBar, ph.name);
+}
+
+void SourceMode::bindings(Bind b[8]) const {   // count-ok: ModeController::bindings signature
+    const LaneHead& h = p_.lane();
+    setBind(b, 0, Src);
+    switch (h.source) {
+        case SRC_PHRASE: setBind(b, 1, Kind); setBind(b, 2, Pick); setBind(b, 3, Rotate); setBind(b, 4, Rate); break;
+        case SRC_EUCLID: setBind(b, 1, B::Hits); setBind(b, 2, EuRotate); break;
+        case SRC_WORLD: setBind(b, 1, Combine); setBind(b, 2, Type); setBind(b, 3, Seed); break;
+        case SRC_FOLLOW: setBind(b, 1, Target); break;
+        default: break;
+    }
+    setBind(b, 5, B::Length);
+    setBind(b, 6, Pitch);
+    setBind(b, 7, Base);
+}
+
+bool SourceMode::describe(const Bind& bd, int, Cell& c) const {
+    const LaneHead& h = p_.lane();
+    switch (bd.id) {
+        case Src:
+            c.label.add("SOURCE");
+            c.value.add(sourceName(sourcePlace(h)));
+            c.bar = sourcePlace(h) / (float)(kPlaces - 1);
+            return true;
+        case Kind: {
+            const Phrase* ph = phraseAt(p_.project(), h.phrase);
+            const uint8_t k = ph ? ph->kind : (uint8_t)Role::None;
+            c.label.add("KIND");
+            c.value.add(k < kRoleCount && k ? kRoles[k].name : "ANY");
+            return true;
+        }
+        case Pick: {
+            c.label.add("PHRASE");
+            const Phrase* ph = phraseAt(p_.project(), h.phrase);
+            if (!ph) { c.value.add("NONE"); return true; }
+            c.value.add(ph->name);
+            const PhraseBank& bank = p_.phrases();
+            const int at = bank.find(h.phrase);
+            if (at >= 0) {
+                int nth = 0, of = 0;
+                for (int i = 0; i < bank.count(); ++i)
+                    if (bank.at(i).kind == ph->kind) { ++of; if (i <= at) ++nth; }
+                c.tag.num(nth).ch('/').num(of);
+                c.bar = of > 1 ? (nth - 1) / (float)(of - 1) : 0.0f;
+            }
+            return true;
+        }
+        case Rotate: {
+            const Phrase* ph = phraseAt(p_.project(), h.phrase);
+            c.label.add("ROTATE");
+            c.value.num(h.rotate);
+            c.bar = ph && ph->len > 1 ? h.rotate / (float)(ph->len - 1) : 0.0f;
+            return true;
+        }
+        case Rate:
+            c.label.add("RATE");
+            c.value.add(kRateNames[h.rate < kPhraseRates ? h.rate : 0]);
+            c.bar = h.rate / (float)(kPhraseRates - 1);
+            return true;
+        case EuRotate:
+            c.label.add("ROTATE");
+            c.value.num(h.euR);
+            c.bar = h.len > 1 ? h.euR / (float)(h.len - 1) : 0.0f;
+            return true;
+        case Combine:
+            c.label.add("COMBINE");
+            c.value.add(kCombineNames[h.combine < kCombines ? h.combine : 0]);
+            c.bar = h.combine / (float)(kCombines - 1);
+            return true;
+        case Type: {
+            const worlds::WorldDesc* d = worlds::find(p_.pattern().worlds[h.world & 1].type);
+            c.label.add("WORLD");
+            c.value.add(d ? d->name : "NONE");
+            c.bar = d ? (worldIndex(d) + 1) / (float)worlds::count() : 0.0f;
+            return true;
+        }
+        case Seed:
+            c.label.add("SEED");
+            c.value.num((int)(p_.pattern().worlds[h.world & 1].seed & 0xFFFF));
+            c.bar = (p_.pattern().worlds[h.world & 1].seed & 0xFFFF) / 65535.0f;
+            return true;
+        case Target:
+            c.label.add("LANE");
+            c.value.num(h.follow + 1);
+            c.bar = h.follow / (float)(kLanes - 1);
+            return true;
+        case Pitch:
+            c.label.add("PITCH");
+            c.value.add(kFollowNames[h.pitch < kFollows ? h.pitch : 0]);
+            if ((Follow)h.pitch == Follow::Auto) c.tag.add(kFollowNames[(int)Harmony::followOf(h, p_.sound().role)]);   // what AUTO means on this sound
+            c.bar = h.pitch / (float)(kFollows - 1);
+            return true;
+        case Base:
+            c.label.add("BASE");
+            if (Harmony::followOf(h, p_.sound().role) == Follow::Free) { c.value.add("-"); c.dis = true; c.why = Toast::BaseIsForKeyChord; return true; }
+            c.value.sgn(h.base);
+            c.bar = (h.base - lim::kBase.lo) / (float)(lim::kBase.hi - lim::kBase.lo);
+            return true;
+        default: return false;
+    }
+}
+
+bool SourceMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
+    const LaneHead& h = p_.lane();
+    lo = 0;
+    switch (bd.id) {
+        case Src: value = sourcePlace(h); hi = kPlaces - 1; return true;
+        case Rate: value = h.rate; hi = kPhraseRates - 1; return true;
+        case Combine: value = h.combine; hi = kCombines - 1; return true;
+        case Target: value = h.follow; hi = kLanes - 1; return true;
+        case Type: value = worldIndex(worlds::find(p_.pattern().worlds[h.world & 1].type)) + 1; hi = worlds::count(); return true;
+        case Pitch: value = h.pitch; hi = kFollows - 1; return true;
+        case Base: value = h.base; lo = lim::kBase.lo; hi = lim::kBase.hi; return true;
+        default: return false;
+    }
+}
+
+bool SourceMode::apply(const Bind& bd, int d) {
+    LaneHead& h = p_.lane();
+    const int sg = d > 0 ? 1 : -1;
+    switch (bd.id) {
+        case Src: {
+            const int to = clampi(sourcePlace(h) + sg, 0, kPlaces - 1);
+            switch (to) {
+                case P_EUCLID: h.source = SRC_EUCLID; break;
+                case P_WORLD_A: case P_WORLD_B: h.source = SRC_WORLD; h.world = (uint8_t)(to == P_WORLD_B); break;
+                case P_FOLLOW:
+                    if (h.follow >= kLanes || h.follow == p_.ps.sel) h.follow = (uint8_t)(p_.ps.sel ? p_.ps.sel - 1 : 1);   // (never itself)
+                    h.source = SRC_FOLLOW;
+                    break;
+                case P_PHRASE:
+                    h.source = SRC_PHRASE;
+                    if (!phraseAt(p_.project(), h.phrase)) take(0);   // a lane new to phrases starts on the bank's first
+                    break;
+                default: h.source = SRC_STEPS; break;
+            }
+            return true;
+        }
+        case Kind: {
+            const Phrase* ph = phraseAt(p_.project(), h.phrase);
+            const PhraseBank& bank = p_.phrases();
+            const uint8_t k = nextKind(bank, ph ? ph->kind : (uint8_t)Role::None, sg);
+            if (k != (uint8_t)Role::None) take(bank.next(-1, 1, k));
+            return true;
+        }
+        case Pick: {
+            const Phrase* ph = phraseAt(p_.project(), h.phrase);
+            const int bi = bankNeighbour(sg, ph ? ph->kind : (uint8_t)Role::None);
+            if (bi >= 0) take(bi);
+            return true;
+        }
+        case Rotate: {
+            const Phrase* ph = phraseAt(p_.project(), h.phrase);
+            const int n = ph && ph->len ? ph->len : cap::kPhraseSteps;
+            h.rotate = (uint8_t)((h.rotate + sg + n) % n);
+            return true;
+        }
+        case Rate: h.rate = (uint8_t)clampi(h.rate + sg, 0, kPhraseRates - 1); return true;
+        case EuRotate: if (h.len) h.euR = (uint8_t)((h.euR + sg + h.len) % h.len); return true;
+        case Combine: h.combine = (uint8_t)clampi(h.combine + sg, 0, kCombines - 1); return true;
+        case Type: {   // NONE, then the registry's worlds; a new world starts from its own knob defaults (the sequencer restarts it on the bar line)
+            WorldSetup& w = p_.pattern().worlds[h.world & 1];
+            const int to = clampi(worldIndex(worlds::find(w.type)) + 1 + sg, 0, worlds::count());
+            const worlds::WorldDesc* d = to ? worlds::at(to - 1) : nullptr;
+            w.type = d ? d->id : core::kNoUnit;
+            if (d) for (int k = 0; k < cap::kWorldKnobs && k < worlds::kKnobs; ++k) w.knobs[k] = d->knob[k].def;
+            return true;
+        }
+        case Seed: p_.pattern().worlds[h.world & 1].seed += (uint32_t)d; return true;   // (a new seed restarts the world on the bar line)
+        case Target: {
+            int t = h.follow;
+            do t = (t + sg + kLanes) % kLanes; while (t == p_.ps.sel);
+            h.follow = (uint8_t)t;
+            return true;
+        }
+        case Pitch: h.pitch = (uint8_t)clampi(h.pitch + sg, 0, kFollows - 1); return true;
+        case Base: if (Harmony::followOf(h, p_.sound().role) != Follow::Free) h.base = (int8_t)clampi(h.base + d, lim::kBase.lo, lim::kBase.hi); return true;
+        default: return false;
+    }
+}
+
+}  // namespace app

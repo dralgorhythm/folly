@@ -21,8 +21,8 @@ export const pianoLights = {
   clear: () => $$(".k.down").forEach((k) => k.classList.remove("down")),
 };
 
-// engine: {send, restart, fxHalf, ready}   player: createPlayer's   library, verdicts, lessons: the parts of the same names   setMaster(): sends the master slider's volume to the engine
-export function createBench({ engine, player, library, verdicts, lessons, setMaster }) {
+// engine: {send, restart, fxHalf, ready}   player: createPlayer's   library, verdicts: the parts of the same names   setMaster(): sends the master slider's volume to the engine
+export function createBench({ engine, player, library, verdicts, setMaster }) {
   const { settings } = player;
   let seq = 0, autoPending = false, playAt = 0, swap = false;   // seq: the load the engine's "loaded" must answer; swap: the effects' rate was just changed (the toast says so)
 
@@ -52,16 +52,11 @@ export function createBench({ engine, player, library, verdicts, lessons, setMas
   }
   // a new engine is up and its list is in the library
   function onReady(m) {
+    if (settings.delay) engine.send({ cmd: "fxModel", slot: 0, model: settings.delay });   // a new worker starts on DIGITAL and HALL
+    if (settings.reverb) engine.send({ cmd: "fxModel", slot: 1, model: settings.reverb });
     if (library.sel < 0) select(0, false); else { select(library.sel, false); setMaster(); }
     toast(swap ? "effects: " + (engine.fxHalf ? "half rate" : "full rate") : m.list.length + " presets loaded");
     swap = false;
-  }
-  // the Presets tab after a lesson: its engine and preset again, as the page shows them
-  function refreshPresets() {
-    if (!lessons.takeRestore()) return;
-    engine.send({ cmd: "key", k: 0, down: true }); engine.send({ cmd: "key", k: 0, down: false });   // (STOP: a pattern a lesson left running has no stop button here)
-    engine.send({ cmd: "engine", lean: settings.engine === "lean" ? 1 : 0 });
-    if (library.sel >= 0) select(library.sel, false);
   }
   // the reverb and delay at half the sample rate (the CPU the board saves) or as they are: the engine worker is replaced by one that loads the other module
   function setFxHalf(on) {
@@ -70,6 +65,11 @@ export function createBench({ engine, player, library, verdicts, lessons, setMas
     $$("#fxSeg button").forEach((x) => x.classList.toggle("on", (x.dataset.f === "half") === !!on));
     player.stopAll(false);
     engine.restart({ fxHalf: on });
+  }
+  function setModel(slot, model) {
+    settings[slot ? "reverb" : "delay"] = model;
+    $$((slot ? "#reverbSeg" : "#delaySeg") + " button").forEach((x) => x.classList.toggle("on", +x.dataset.m === model));
+    engine.send({ cmd: "fxModel", slot, model });
   }
   function setEngine(e) {
     settings.engine = e;
@@ -109,9 +109,10 @@ export function createBench({ engine, player, library, verdicts, lessons, setMas
     $("#reg").oninput = (e) => { settings.reg = +e.target.value; $("#regV").textContent = settings.reg ? (settings.reg > 0 ? "+" : "") + settings.reg : "auto"; };
     $$("#engineSeg button").forEach((b) => (b.onclick = () => setEngine(b.dataset.e)));
     $$("#fxSeg button").forEach((b) => (b.onclick = () => setFxHalf(b.dataset.f === "half")));
+    $$("#delaySeg button").forEach((b) => (b.onclick = () => setModel(0, +b.dataset.m)));
+    $$("#reverbSeg button").forEach((b) => (b.onclick = () => setModel(1, +b.dataset.m)));
     $$("#modeSeg button").forEach((b) => (b.onclick = () => { settings.mode = b.dataset.m; $$("#modeSeg button").forEach((x) => x.classList.toggle("on", x === b)); }));
     $$(".tab").forEach((t) => (t.onclick = () => { $$(".tab").forEach((x) => x.classList.toggle("on", x === t)); $$(".pane").forEach((p) => p.classList.toggle("on", p.id === "tab-" + t.dataset.tab));
-      if (t.dataset.tab === "presets") refreshPresets();
       t.blur();   // the keyboard is the panel's again: a focused tab would swallow Space and Enter
     }));
     window.addEventListener("keydown", onKey); window.addEventListener("keyup", onKeyUp);

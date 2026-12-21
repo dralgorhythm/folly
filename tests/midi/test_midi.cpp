@@ -7,11 +7,11 @@
 #include <thread>
 #include <vector>
 
+#include "midi/ControlMap.h"
 #include "midi/MidiOutRing.h"
 #include "midi/MidiParser.h"
 #include "midi/MidiRouter.h"
 #include "midi/MidiTypes.h"
-#include "midi/SysexIn.h"
 
 using namespace midi;
 
@@ -237,80 +237,38 @@ static void testRouter() {
     CHECK(s.lastBend == 0.0f && s.lastWheel == 0.0f && s.lastPress == 0.0f && !r.sustainDown());
 }
 
-static void testSysexIn() {
-    SysexIn in;
-    uint8_t got[kSysexMax];
-    int n = 0;
-    const uint8_t ours[] = {0xF0, 0x7D, 0x4E, 0x50, 0x01, 0x02, 0x03, 0x06, 0xF7};
-    for (uint8_t b : ours) in.feed(b);
-    CHECK(in.take(got, n) && n == 9 && memcmp(got, ours, 9) == 0);
-    CHECK(!in.take(got, n));
-    // real time in the middle of it is not part of it
-    for (uint8_t b : ours) { in.feed(b); in.feed(0xF8); }
-    CHECK(in.take(got, n) && n == 9 && memcmp(got, ours, 9) == 0);
-    // somebody else's SysEx, and plain notes, are not ours
-    for (uint8_t b : {0xF0, 0x43, 0x10, 0x4C, 0x00, 0xF7, 0x90, 0x40, 0x7F}) in.feed((uint8_t)b);
-    CHECK(!in.take(got, n));
-    // cut off by a status byte, then whole
-    for (int i = 0; i < 5; ++i) in.feed(ours[i]);
-    in.feed(0x90);
-    for (uint8_t b : ours) in.feed(b);
-    CHECK(in.take(got, n) && n == 9);
-    CHECK(!in.take(got, n));
-    // two wait while the main loop is at the card; a third is counted, not mixed in
-    for (int k = 0; k < 3; ++k) for (uint8_t b : ours) in.feed(b);
-    CHECK(in.take(got, n) && in.take(got, n) && !in.take(got, n));
-    CHECK(in.cut() >= 2);
-    // too long for a slot
-    in.feed(0xF0); in.feed(0x7D); in.feed(0x4E); in.feed(0x50);
-    for (int i = 0; i < 400; ++i) in.feed(1);
-    in.feed(0xF7);
-    CHECK(!in.take(got, n));
-    for (uint8_t b : ours) in.feed(b);
-    CHECK(in.take(got, n) && n == 9);
-}
-
-static void testOutMerge() {
-    OutRing<1024> ring(0);
-    OutMerge<200> merge;
-    uint8_t b = 0;
-    const uint8_t sx[] = {0xF0, 1, 2, 3, 0xF7};
-    auto drain = [&](std::vector<uint8_t>& out) { while (merge.next(ring, b)) out.push_back(b); };
-    // what the ring holds goes first: a SysEx only starts on an empty ring, so it cannot land inside a note
-    ring.put(0x90, 60, 100);
-    ring.put(0x80, 60, 0);
-    CHECK(merge.next(ring, b) && b == 0x90);
-    CHECK(!merge.set(ring, sx, 5));
-    std::vector<uint8_t> out;
-    drain(out);
-    const std::vector<uint8_t> want = {60, 100, 0x80, 60, 0};
-    CHECK(out == want);
-    CHECK(merge.set(ring, sx, 5));
-    CHECK(!merge.set(ring, sx, 5));
-    out.clear();
-    drain(out);
-    CHECK(out.size() == 5 && out[0] == 0xF0 && out[4] == 0xF7);
-    CHECK(!merge.busy());
-    // the next message waits for the ring: notes get through between the messages of a long transfer
-    ring.put(0x90, 62, 100);
-    CHECK(!merge.set(ring, sx, 5));
-    out.clear();
-    drain(out);
-    CHECK(out.size() == 3 && merge.set(ring, sx, 5));
-    drain(out);
-    // a note queued during a SysEx does not get into it
-    CHECK(merge.set(ring, sx, 5));
-    CHECK(merge.next(ring, b) && b == 0xF0);
-    ring.put(0x90, 61, 100);
-    out.clear();
-    drain(out);
-    const std::vector<uint8_t> want2 = {1, 2, 3, 0xF7, 0x90, 61, 100};
-    CHECK(out == want2);
+// MIDI DIN control (#400): the fixed map, its edges, and that is() (the audio interrupt's test) covers everything map() takes
+static void testControlMap() {
+    using CM = ControlMap;
+    Control c;
+    CHECK(CM::map(ev(Type::ProgramChange, 0, 0), c) && c.what == Ctl::LoadSlot && c.index == 0);
+    CHECK(CM::map(ev(Type::ProgramChange, CM::kSlots - 1, 0), c) && c.index == CM::kSlots - 1);
+    CHECK(!CM::map(ev(Type::ProgramChange, CM::kSlots, 0), c));
+    CHECK(CM::map(ev(Type::ControlChange, 69, 0), c) && c.what == Ctl::Ground && c.index == 0);
+    CHECK(CM::map(ev(Type::ControlChange, 69, cap::kGrounds - 1), c) && c.index == cap::kGrounds - 1);
+    CHECK(!CM::map(ev(Type::ControlChange, 69, cap::kGrounds), c));
+    CHECK(CM::map(ev(Type::ControlChange, 85, 63), c) && c.what == Ctl::SlotOn && c.index == 0 && c.value == 0);
+    CHECK(CM::map(ev(Type::ControlChange, 86, 64), c) && c.what == Ctl::SlotOn && c.index == 1 && c.value == 1);
+    CHECK(CM::map(ev(Type::ControlChange, 87, 64), c) && c.what == Ctl::Punch && c.value == 64);
+    CHECK(CM::map(ev(Type::ControlChange, 87, 0), c) && c.value == 0);
+    CHECK(CM::map(ev(Type::ControlChange, 20, 127), c) && c.what == Ctl::Throw && c.index == 0 && c.value == 1);
+    CHECK(CM::map(ev(Type::ControlChange, 20 + cap::kLanes - 1, 10), c) && c.what == Ctl::Throw && c.index == cap::kLanes - 1 && c.value == 0);
+    CHECK(CM::map(ev(Type::ControlChange, 102, 64), c) && c.what == Ctl::InsertOn && c.index == 0 && c.value == 1);
+    CHECK(CM::map(ev(Type::ControlChange, 102 + cap::kLanes - 1, 0), c) && c.index == cap::kLanes - 1 && c.value == 0);
+    // the CCs a lane's notes answer, and the neighbours of the map's ranges, are not the map's
+    for (int cc : {1, 7, 19, 64, 101, 120, 121, 123}) CHECK(!CM::is(ev(Type::ControlChange, cc, 64)) && !CM::map(ev(Type::ControlChange, cc, 64), c));
+    CHECK(!CM::is(ev(Type::ControlChange, 20 + cap::kLanes, 64)) && !CM::is(ev(Type::ControlChange, 102 + cap::kLanes, 64)) && !CM::is(ev(Type::ControlChange, 88, 64)));
+    CHECK(!CM::is(ev(Type::NoteOn, 69, 100)) && !CM::is(ev(Type::PolyPressure, 85, 100)));
+    // is() is a cheap superset: everything map() takes, plus the out-of-range PC and CC69 values map() then drops
+    for (int t = 0; t < 2; ++t)
+        for (int d1 = 0; d1 < 128; ++d1)
+            for (int d2 = 0; d2 < 128; d2 += 9) {
+                const Event e = ev(t ? Type::ControlChange : Type::ProgramChange, d1, d2);
+                if (CM::map(e, c)) CHECK(CM::is(e));
+            }
 }
 
 int main() {
-    testSysexIn();
-    testOutMerge();
     testParserBasics();
     testRunningStatus();
     testRealtimeInsideMessage();
@@ -321,6 +279,7 @@ int main() {
     testQueue();
     testQueueTwoThreads();
     testRouter();
+    testControlMap();
     std::printf("%d checks, %d failed\n", gChecks, gFail);
     return gFail ? 1 : 0;
 }

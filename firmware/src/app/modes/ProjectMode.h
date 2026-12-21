@@ -5,13 +5,16 @@
 
 namespace app {
 
-// PROJECT: three views, INFO cycles them. 1/3 the key, scale, tempo and the card's slots; 2/3 the lanes' MIDI; 3/3 EXPORT. The view and the lane the MIDI
-// view is on are its view-state. The slot on the card (Panel::slot_) is shared with the load, save and delete the rest of the panel does, so Ui keeps it.
-// TEMPO and SWING (shared with PLAY) stay in Ui's switches.
+// MEMORY and INFO, two pages and two keys (U01, design 11.3), each one list: + and - pick the row and the knobs belong to it.
+// MEMORY (Mode::ProjectM): NEW (a song dealt from a Starter, which STARTER picks), the factory's projects, the card's slots, then EXPORT; OK
+// loads (NEW: deals it; EXPORT: starts it), SHIFT + OK saves, CLEAR deletes.
+// INFO's SETUP face (Mode::Info; HARMONY, face one, has the key and scale): PROJECT (clock, TEMP), then a MIDI row per lane. The slot on the card (Panel::slot_) is shared with the load, save
+// and delete the rest of the panel does, so Ui keeps it.
 class ProjectMode final : public ModeController {
    public:
     // this mode's own knobs (Bind::id): its vocabulary, read by nobody else. They start at B::Mode, past the shared tags (Binding.h)
-    enum Tag : int16_t { ExportSong = B::Mode, ExportKindB, CardSlot, MidiLane, MidiShared };
+    enum Tag : int16_t { ExportSong = B::Mode, ExportKindB, CardSlot, MidiShared, ClockSrc, StarterPick };
+    static constexpr int kGlobClock = 4;   // CLOCK's place on the GLOBAL page (Params.cpp)
 
     explicit ProjectMode(Panel& p) : p_(p) {}
 
@@ -20,14 +23,17 @@ class ProjectMode final : public ModeController {
     bool apply(const Bind& b, int d) override;
     bool place(const Bind& b, int& value, int& lo, int& hi) const override;
     bool key(Key k) override;
-    void cycleView() override;
 
-    int sub() const { return sub_; }           // 0 key, scale and card; 1 the lanes' MIDI; 2 export
-    int midiLane() const { return midiLane_; }
+    int sub() const;                           // what is on screen: 0 MEMORY's slots, 1 INFO, 2 MEMORY's EXPORT row
+    int infoRow() const { return row_; }       // INFO: 0 PROJECT, 1.. a lane's MIDI
+    int midiLane() const { return row_ > 0 ? row_ - 1 : 0; }
 
    private:
+    bool info() const;
+    bool exportRow() const;
+    bool newRow() const;
     Panel& p_;
-    int sub_ = 0, midiLane_ = 0;
+    int row_ = 0;
 };
 
 }  // namespace app

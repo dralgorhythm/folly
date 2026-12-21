@@ -2,7 +2,6 @@
 #define __MIDI_IN_H
 
 #include "midi/MidiTypes.h"
-#include "midi/SysexIn.h"
 
 // MIDI input on USART1 (the DIN socket's opto-isolator, 31250 baud, half-duplex), the same pin and mode as the stock firmware.
 //
@@ -19,7 +18,6 @@ struct Stats {
 
 extern SpscQueue<64> rxQueue;
 extern Stats stats;
-extern SysexIn sysexIn;                    // the preset protocol's messages, for the main loop
 
 void setChannel(uint8_t ch1to16OrOmni);   // 0 = omni (default)
 void start();                              // enable the receiver and arm the first byte; call once, after the HAL is up

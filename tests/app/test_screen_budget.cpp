@@ -1,0 +1,138 @@
+// Screen budgets (design L19, audit-plan §1.1): how many tiles each view sends to the panel per frame WHILE PLAYING, against the
+// budgets in docs/LEDGER.md ("Screens"). Counted by the board's own presenter (board::Lcd on the host's fake bus, S06): tilesSent is
+// the bus cost of a frame, tilesRastered the CPU cost (tiles whose display-list signature moved). The sequencer runs for real (two bars at the project's tempo, frames at kFps); the frame right after a key press
+// is exempt (a mode change redraws the screen by design). The knob-turn rows turn an encoder every frame, which is not exempt.
+//
+//   ctest --test-dir tests/build -R screen_budget     the gate: a view over its budget fails; one under it says to lower it
+//   tests/build/screen_budget_test --print            the measured table only (the slice report reads it)
+//
+// Budgets ratchet down only: lowering one is a plain edit; raising one needs a line in docs/CHANGE_MANIFEST.md.
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include <fstream>
+#include <map>
+#include <regex>
+
+#include "../board/FakeLcdBus.h"
+#include "ScreenStates.h"
+#include "app/Sequencer.h"
+#include "board/Lcd.h"
+
+namespace {
+
+constexpr int kFps = 30, kRate = 48000, kBars = 2;
+
+struct NullSink : app::NoteSink {
+    int32_t noteOn(const app::NoteStart&, int) override { return 0; }
+    void noteOff(int, int32_t, int) override {}
+};
+
+struct View {
+    const char* name;
+    std::function<void(Rig&)> open;       // keys that open the view (their frames are exempt)
+    std::function<void(Rig&, int)> each;  // what the player does every frame (nothing: the playhead alone)
+};
+
+const std::vector<View>& budgetViews() {
+    static const std::vector<View> v = {
+        {"PLAY playhead", [](Rig&) {}, nullptr},
+        {"STEP playhead", [](Rig& r) { r.stepNext(); }, nullptr},
+        {"tracker playhead", [](Rig& r) { for (int i = 0; i < 3; ++i) r.stepNext(); }, nullptr},
+        {"FILTER turn", [](Rig& r) { r.soundPage(PG_FLT1); }, [](Rig& r, int f) { r.ui->turn(0, (f / 8) % 2 ? -1 : 1); }},
+        // WORLD (U04): the demo set's Ground 1, from a lane that taps Fireflies (slot A) and one that taps Sandpile (B); the scene over its backdrop
+        {"WORLD fireflies", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(3); r.ui->layerUp(3); r.key(Key::Osc1); }, nullptr},
+        {"WORLD sandpile", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(4); r.ui->layerUp(4); r.key(Key::Osc1); }, nullptr},
+        // the five worlds after the demo's two (W03, W05-W08), each from the Starter that plays it (C03), the lane on its first channel selected
+        {"WORLD ringing", [](Rig& r) { r.starter("S03", 2, 0); }, nullptr},
+        {"WORLD loom", [](Rig& r) { r.starter("S05", 2, 0); }, nullptr},
+        {"WORLD constellation", [](Rig& r) { r.starter("S06", 3, 0); }, nullptr},
+        {"WORLD tombola", [](Rig& r) { r.starter("S07", 2, 0); }, nullptr},
+        {"WORLD traffic", [](Rig& r) { r.starter("S08", 1, 0); }, nullptr},
+    };
+    return v;
+}
+
+struct Result { int maxTiles = 0, maxRastered = 0; double meanTiles = 0; };
+
+size_t gMostUsed = 0;   // the largest display list of any frame measured (SIZE_MAX: one overflowed even the test's arena)
+
+// one frame through the board's presenter; returns {tiles sent, tiles rastered}
+std::pair<int, int> frame(Rig& r, board::Lcd& lcd) {
+    static uint8_t arena[192 * 1024];
+    gfx::Canvas cv(arena, sizeof(arena));
+    r.ui->settle();
+    gfx::drawScreen(cv, *r.ui);
+    gMostUsed = cv.overflowed() ? (size_t)-1 : cv.used() > gMostUsed ? cv.used() : gMostUsed;   // the board's frame arena must hold every frame
+    lcd.present(cv);
+    gLcdBus.writes.clear();
+    return {(int)lcd.tilesSent, (int)lcd.tilesRastered};
+}
+
+Result measure(const View& v) {
+    Rig r;
+    NullSink sink;
+    app::Sequencer seq(*r.pj, r.tp, sink);
+    seq.setSampleRate(kRate);
+    r.sv.seq = &seq;   // the WORLD page draws the slots this sequencer runs
+    v.open(r);
+    r.key(Key::Play);
+    const int frames = (int)(kBars * 16 * 60.0 / r.pj->bpm / 4.0 * kFps);   // (a world view: the demo's tempo, read after open)
+    board::Lcd lcd;
+    lcd.init();
+    Result res;
+    long sum = 0;
+    frame(r, lcd);   // the first full frame, then the frame of the key presses: exempt
+    for (int f = 0; f < frames; ++f) {
+        seq.process(kRate / kFps, r.sv.now);
+        r.sv.now += 1000 / kFps;
+        if (v.each) v.each(r, f);
+        r.ui->tick();
+        const auto [tiles, rastered] = frame(r, lcd);
+        res.maxTiles = std::max(res.maxTiles, tiles);
+        res.maxRastered = std::max(res.maxRastered, rastered);
+        sum += tiles;
+    }
+    res.meanTiles = frames ? (double)sum / frames : 0;
+    return res;
+}
+
+// "| <view> | <budget> | ..." rows under "## Screens" in docs/LEDGER.md
+std::map<std::string, int> budgets() {
+    std::map<std::string, int> b;
+    std::ifstream in(DBOY_LEDGER);
+    std::string line;
+    bool on = false;
+    const std::regex row(R"(^\|\s*([^|]+?)\s*\|\s*(\d+)\s*\|)");
+    while (std::getline(in, line)) {
+        if (line.rfind("## ", 0) == 0) on = line == "## Screens";
+        std::smatch m;
+        if (on && std::regex_search(line, m, row)) b[m[1]] = atoi(m[2].str().c_str());
+    }
+    return b;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    const bool print = argc > 1 && !strcmp(argv[1], "--print");
+    shippedPresets();
+    const auto b = budgets();
+    int fails = 0;
+    printf("%-20s %6s %6s %8s %6s\n", "view", "tiles", "mean", "rastered", "budget");
+    for (const View& v : budgetViews()) {
+        const Result r = measure(v);
+        const auto it = b.find(v.name);
+        const int budget = it == b.end() ? -1 : it->second;
+        printf("%-20s %6d %6.1f %8d %6d\n", v.name, r.maxTiles, r.meanTiles, r.maxRastered, budget);
+        if (print) continue;
+        if (budget < 0) { printf("FAIL %s: no budget row in docs/LEDGER.md (## Screens)\n", v.name); ++fails; }
+        else if (r.maxTiles > budget) { printf("FAIL %s: %d tiles in a frame, budget %d\n", v.name, r.maxTiles, budget); ++fails; }
+        else if (r.maxTiles < budget) printf("  %s is under its budget: lower it to %d in docs/LEDGER.md (budgets ratchet down)\n", v.name, r.maxTiles);
+    }
+    printf("largest display list while playing: %zu B of the %zu B frame arena (gfx::kFrameArenaBytes)\n", gMostUsed, gfx::kFrameArenaBytes);
+    if (gMostUsed > gfx::kFrameArenaBytes) { printf("FAIL a frame's display list does not fit the board's frame arena\n"); ++fails; }
+    if (!print) printf(fails ? "screen budget: %d view(s) over\n" : "screen budget: every view within its budget\n", fails);
+    return fails ? 1 : 0;
+}

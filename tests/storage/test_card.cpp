@@ -4,15 +4,20 @@
 #include <string.h>
 
 #include <new>
+#include <string>
 #include <vector>
 
 #include "FatAudit.h"
 #include "SdModel.h"
+#include "Smf.h"
 #include "app/Params.h"
 #include "app/PresetFile.h"
+#include "app/Roles.h"
+#include "app/Kit.h"
 #include "app/ProjectFile.h"
 #include "board/Card.h"
 #include "board/CardSoak.h"
+#include "engines/ColourParams.h"
 #include "fatfs.h"
 #include "memory/SdramHeap.h"
 
@@ -28,7 +33,7 @@ size_t sdramHeapBytesUsed() { return 0; }
 bool inSdram(const void*) { return false; }
 }
 
-constexpr int kCardPresets = 40 + 3;   // and the three built into the firmware
+constexpr int kCardPresets = 40 + 3 + 22;   // and the ones built into the firmware: the factory three, the engines' 22 (count-ok: a test expectation)
 
 static SampleLib* lib;
 static Project* pj;
@@ -52,12 +57,27 @@ static void project(int mark) { makeDefaultProject(*pj); pj->bpm = (uint16_t)(60
 static PresetRecord preset(const char* name, int value) {
     PresetRecord r;
     memset(&r, 0, sizeof r);
-    r.cat = 1;
+    r.engine = core::unit::Cathode;
+    r.role = (uint8_t)Role::Bass;
     r.voices = 2;
     r.bank[0] = r.bank[1] = 255;
     strncpy(r.name, name, kPresetNameMax);
-    r.v[2] = (int8_t)value;
+    r.v[2] = (int16_t)value;
     return r;
+}
+// The card's presets are version 1 files (what the stock library is), so a replace (written as version 2, 256 bytes) changes the file's size.
+static void presetV1(const PresetRecord& r, uint8_t b[kPresetV1Size]) {
+    memset(b, 0, kPresetV1Size);
+    memcpy(b, "DBPR", 4);
+    b[4] = 1;
+    presetWr16(b + 6, r.id);
+    b[8] = 1;   // BASS
+    b[9] = r.voices;
+    b[10] = r.bank[0];
+    b[11] = r.bank[1];
+    memcpy(b + 12, r.name, kPresetNameMax + 2);
+    for (int i = 0; i < kSynthPages * kParamsPerPage; ++i) b[36 + i] = (uint8_t)(int8_t)r.v[i];
+    presetWr32(b + kPresetV1Size - 4, presetCrc(b, kPresetV1Size - 4));
 }
 static int loaded(int slot) {   // the mark of what the slot loads, -1 if nothing does
     int missing = 0;
@@ -90,12 +110,12 @@ static void baseCard() {
     static FIL f;
     UINT n;
     for (int i = 0; i < 40; ++i) {
-        uint8_t body[kPresetBodySize];
+        uint8_t body[kPresetV1Size];
         char name[32], p[64];
         snprintf(name, sizeof name, "Preset %d", i);
         PresetRecord r = preset(name, i);
         r.id = (uint16_t)(100 + i);
-        encodePresetFile(r, body);
+        presetV1(r, body);
         snprintf(p, sizeof p, "CATHODE/PRESETS/%04d %s.PRS", 100 + i, name);
         CHECK(f_open(&f, p, FA_CREATE_NEW | FA_WRITE) == FR_OK);
         CHECK(f_write(&f, body, sizeof body, &n) == FR_OK);
@@ -504,13 +524,14 @@ static void testPowerCuts() {
     auto presetWhole = [&] {
         CHECK(boot());
         static FIL f;
-        uint8_t body[kPresetBodySize];
+        uint8_t body[kPresetMaxBytes + 1];
         UINT n = 0;
         if (f_open(&f, "CATHODE/PRESETS/0100 Preset 0.PRS", FA_READ) != FR_OK) return false;
-        const bool read = f_read(&f, body, sizeof body, &n) == FR_OK && n == sizeof body;
+        const bool read = f_read(&f, body, sizeof body, &n) == FR_OK;
         f_close(&f);
         PresetRecord r;
-        return read && presetCount() == kCardPresets && parsePresetFile(body, sizeof body, r) == PresetParse::Ok && (strcmp(r.name, "Replaced") == 0 || strcmp(r.name, "Preset 0") == 0);
+        return read && presetCount() == kCardPresets && parsePresetFile(body, n, r) == PresetParse::Ok &&
+               ((strcmp(r.name, "Replaced") == 0 && n == (UINT)kPresetSize) || (strcmp(r.name, "Preset 0") == 0 && n == (UINT)kPresetV1Size));
     };
     unclean = 0;
     runs = sweep(base, replace, [&](long cut, int kind) {
@@ -632,7 +653,7 @@ static void testReviewCases() {
     int id = -1;
     CHECK(presetSave(r, -1, id) == PresetSave::Ok);
     CHECK(boot());
-    CHECK(presetCount() == 4);
+    CHECK(presetCount() == kCardPresets - 40 + 1);   // the built-in ones and the one saved
     CHECK(problems(true) == 0);
 
     // pulled from a computer that had set its dirty flag in the first boot sector only; and a backup that was never written
@@ -967,6 +988,39 @@ static void testTakes() {
     CHECK(strcmp(lib->cats[lib->items[found].cat], "REC") == 0);
     printf("  takes: a key with other capitals finds %s\n", real);
 
+    {   // C11: a folder's TAGS.TXT, read a kilobyte at a time (a line cut at the edge waits for the rest); a sample it does not name keeps the folder's role
+        baseCard();
+        CHECK(boot());
+        CHECK(f_mkdir("Sample/Keys") == FR_OK);
+        FIL f;
+        UINT n = 0;
+        auto put = [&](const char* path, const std::string& body) {
+            CHECK(f_open(&f, path, FA_CREATE_ALWAYS | FA_WRITE) == FR_OK && f_write(&f, body.data(), (UINT)body.size(), &n) == FR_OK && f_close(&f) == FR_OK);
+        };
+        put("Sample/Keys/Rhodes.wav", "RIFF");
+        put("Sample/Keys/Pad.wav", "RIFF");
+        put("Sample/Keys/Other.wav", "RIFF");
+        std::string tags = "# name\trole\troot\n";
+        while (tags.size() < 1000) tags += "Not here.wav\tLEAD\t60\t-20.0\t-\t1.000\n";
+        tags += "Rhodes.wav\tCHORD\t48\t-20.0\t-\t1.000\nPAD.WAV\tPAD\t57\n";
+        put("Sample/Keys/TAGS.TXT", tags);
+        new (lib) SampleLib;
+        const int indexed = board::card.indexSamples(*lib);
+        int tagsTxt = 0;
+        for (int i = 0; i < lib->count; ++i) tagsTxt += lib->items[i].path && strstr(lib->items[i].path, "TAGS") != nullptr;
+        CHECK(indexed >= 3 && tagsTxt == 0);   // (TAGS.TXT is no sample)
+        int rh = -1, pd = -1, ot = -1;
+        for (int i = 0; i < lib->count; ++i) {
+            if (!strcmp(lib->items[i].name, "Rhodes")) rh = i;
+            if (!strcmp(lib->items[i].name, "Pad")) pd = i;
+            if (!strcmp(lib->items[i].name, "Other")) ot = i;
+        }
+        CHECK(rh >= 0 && lib->items[rh].role == (uint8_t)app::Role::Chord && lib->items[rh].root == 48);
+        CHECK(pd >= 0 && lib->items[pd].role == (uint8_t)app::Role::Pad && lib->items[pd].root == 57);
+        CHECK(ot >= 0 && lib->items[ot].role == (uint8_t)app::Role::Chord && lib->items[ot].root == 0);
+        printf("  tags: TAGS.TXT across the read buffer's edge, the folder's role for the rest\n");
+    }
+
     // a card that is refused: the take stays in memory, and the card is not touched
     baseCard();
     uint8_t* img = sd::image();
@@ -985,69 +1039,216 @@ static void testTakes() {
     printf("  takes: a refused card keeps the take in memory and is not written\n");
 }
 
-// What the preset protocol does to the card: a preset that arrives whole is written, a cut leaves the old one or the new one, and a delete is all or nothing
-static void testPresetsOverMidi() {
+// World backdrops (V01): read at boot from CATHODE/BD/bdNNNNN.nbd into memory, in ascending id order, the bad ones skipped, nothing written,
+// at most cap::kBackdrops. Blocks of backdrop size taken from the heap are counted (the board's SDRAM never gives one back).
+static long gBigBlocks = 0;
+void* operator new[](size_t n) {
+    if (n >= gfx::kBackdropHeader + 1000 && n <= gfx::kBackdropFileMax) ++gBigBlocks;
+    void* p = malloc(n ? n : 1);
+    if (!p) throw std::bad_alloc();
+    return p;
+}
+void operator delete[](void* p) noexcept { free(p); }
+void operator delete[](void* p, size_t) noexcept { free(p); }
+
+static std::vector<uint8_t> backdropFile(const char* world) {
+    std::vector<uint8_t> v;
+    if (FILE* f = fopen((std::string(DBOY_BACKDROP_DIR) + "/" + world + ".nbd").c_str(), "rb")) {
+        uint8_t b[4096];
+        size_t n;
+        while ((n = fread(b, 1, sizeof b, f)) > 0) v.insert(v.end(), b, b + n);
+        fclose(f);
+    }
+    return v;
+}
+
+static void putFile(const char* path, const std::vector<uint8_t>& d) {
+    static FIL f;
+    UINT n;
+    CHECK(f_open(&f, path, FA_CREATE_ALWAYS | FA_WRITE) == FR_OK);
+    CHECK(f_write(&f, d.data(), (UINT)d.size(), &n) == FR_OK && n == d.size());
+    CHECK(f_close(&f) == FR_OK);
+}
+
+static void testBackdrops() {
+    const std::vector<uint8_t> ff = backdropFile("fireflies"), sand = backdropFile("sandpile");
+    CHECK(!ff.empty() && !sand.empty());
+    gfx::Backdrop want;
+    CHECK(gfx::Backdrop::parse(ff.data(), ff.size(), want));
+    std::vector<uint8_t> bad = sand;
+    bad[5] = 15;         // claim 15 colours, whatever the art uses: then index 15 names none,
+    bad.back() = 0xFF;   // which only the whole-file check finds
     baseCard();
+    static FATFS fs;
+    CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
+    CHECK(f_mkdir("CATHODE/BD") == FR_OK);
+    putFile("CATHODE/BD/bd00011.nbd", ff);
+    putFile("CATHODE/BD/BD00014.NBD", sand);
+    for (int i = 0; i < 5; ++i) {   // five that pass the header check and fail the whole file: one block between them
+        char p[32];
+        snprintf(p, sizeof p, "CATHODE/BD/bd%05d.nbd", 20 + i);
+        putFile(p, bad);
+    }
+    putFile("CATHODE/BD/bd00030.nbd", std::vector<uint8_t>(ff.begin(), ff.begin() + 5000));   // cut short
+    putFile("CATHODE/BD/bd00000.nbd", ff);   // kNoUnit names no world
+    putFile("CATHODE/BD/bd70000.nbd", ff);   // past a 16-bit id
+    putFile("CATHODE/BD/bd011.nbd", ff);     // the old three-digit name
+    putFile("CATHODE/BD/notes.txt", ff);
+    f_mount(nullptr, SDPath, 0);
+    std::vector<uint8_t> before(sd::image(), sd::image() + (size_t)sd::sectors() * 512);
     CHECK(boot());
-    uint8_t oldFile[kPresetBodySize], body[kPresetBodySize];
-    CHECK(presetReadFile(100, oldFile));
-    PresetRecord r = preset("Over The Wire", 9);
-    r.id = 100;
-    encodePresetFile(r, body);
-    std::vector<uint8_t> base(sd::image(), sd::image() + (size_t)sd::sectors() * 512);
-    auto holds = [&](const uint8_t* want) { uint8_t now[kPresetBodySize]; return presetReadFile(100, now) && memcmp(now, want, sizeof now) == 0; };
-    long bad = 0, unclean = 0;
-    long runs = sweep(base, [&] { presetPutFile(body, sizeof body, 100, true); }, [&](long, int kind) {
-        if (kind != 1 && problems(false)) ++unclean;
-        if (!boot() || !(holds(oldFile) || holds(body))) ++bad;
-    });
-    printf("  presets over MIDI, replace: %ld cuts, %ld bad, %ld unclean\n", runs, bad, unclean);
-    CHECK(bad == 0 && unclean == 0);
-
-    PresetRecord n = preset("Brand New", 3);
-    n.id = 7000;
-    encodePresetFile(n, body);
-    bad = unclean = 0;
-    runs = sweep(base, [&] { presetPutFile(body, sizeof body, 7000, false); }, [&](long, int kind) {
-        if (kind != 1 && problems(false)) ++unclean;
-        if (!boot()) { ++bad; return; }
-        // whole or not there at all, and the same save goes through afterwards
-        uint8_t now[kPresetBodySize];
-        if (presetExists(7000) && (!presetReadFile(7000, now) || memcmp(now, body, sizeof now))) ++bad;
-        if (presetFiles() < 40) ++bad;
-        if (!presetExists(7000) && presetPutFile(body, sizeof body, 7000, false) != PresetPut::Ok) ++bad;
-    });
-    printf("  presets over MIDI, new: %ld cuts, %ld bad, %ld unclean\n", runs, bad, unclean);
-    CHECK(bad == 0 && unclean == 0);
-
-    CHECK(boot());
-    CHECK(presetPutFile(body, sizeof body, 7000, presetExists(7000)) == PresetPut::Ok);   // (the first write checks the whole card)
-    const long read0 = sd::stats.sectorsRead, written0 = sd::stats.sectorsWritten;
-    CHECK(presetPutFile(body, sizeof body, 7000, true) == PresetPut::Ok);
-    printf("  a replace: %ld sectors read, %ld written\n", sd::stats.sectorsRead - read0, sd::stats.sectorsWritten - written0);
-    CHECK(sd::stats.sectorsRead - read0 < 150 && sd::stats.sectorsWritten - written0 < 30);   // (the index opened for each piece: 214 and 37, and it grows with the square of the folder)
-    uint32_t nameCrc = presetCrc(reinterpret_cast<const uint8_t*>(oldFile + 12), kPresetNameMax + 2);
-    bad = unclean = 0;
-    runs = sweep(base, [&] { presetRemove(100, nameCrc); }, [&](long, int kind) {
-        if (kind != 1 && problems(false)) ++unclean;
-        if (!boot()) { ++bad; return; }
-        if (presetExists(100) && !holds(oldFile)) ++bad;   // there and whole, or gone
-    });
-    printf("  presets over MIDI, delete: %ld cuts, %ld bad, %ld unclean\n", runs, bad, unclean);
-    CHECK(bad == 0 && unclean == 0);
-
-    // a damaged card refuses it all, and is not touched
-    baseCard();
-    uint8_t* img = sd::image();
-    const uint32_t part = FatAudit::r32(img + 446 + 8);
-    const uint8_t* b = img + (size_t)part * 512;
-    const uint32_t fat1 = part + FatAudit::r16(b + 14), size = FatAudit::r32(b + 36);
-    for (uint32_t f = 0; f < 2; ++f) memcpy(img + (size_t)(fat1 + f * size) * 512 + 96, "\xff\xff\xff\x0f\x1a\0\0\0\x98\x35\0\0" "0011 Chorus Arp.PRS", 32);
-    std::vector<uint8_t> before(img, img + (size_t)sd::sectors() * 512);
-    CHECK(boot());
-    CHECK(presetPutFile(body, sizeof body, 7000, false) == PresetPut::WriteFailed);
-    CHECK(presetRemove(100, nameCrc) == PresetPut::WriteFailed || !presetExists(100));
+    sd::resetCounts();
+    gfx::BackdropShelf shelf;
+    gBigBlocks = 0;
+    CHECK(board::card.loadBackdrops(shelf) == 2);
+    CHECK(shelf.skipped == 6);
+    CHECK(gBigBlocks == 3);   // the two on the shelf, and one for all five damaged files
+    CHECK(shelf.world[0] == core::unit::Fireflies && shelf.world[1] == core::unit::Aftershock);
+    const gfx::Backdrop* a = shelf.find(core::unit::Fireflies);
+    CHECK(a && a->hash == want.hash && a->art == 3 && memcmp(a->px, ff.data() + gfx::kBackdropHeader, ff.size() - gfx::kBackdropHeader) == 0);
+    CHECK(!shelf.find(20) && !shelf.find(30) && !shelf.find(core::kNoUnit));
+    CHECK(shelf.bytes() == ff.size() + sand.size());
+    CHECK(sd::stats.sectorsWritten == 0);
     CHECK(memcmp(before.data(), sd::image(), before.size()) == 0);
+    // more than the shelf holds, written highest id first: the lowest ids load, whatever the directory's order
+    baseCard();
+    CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
+    CHECK(f_mkdir("CATHODE/BD") == FR_OK);
+    for (int i = cap::kBackdrops + 2; i >= 0; --i) {
+        char p[32];
+        snprintf(p, sizeof p, "CATHODE/BD/bd%05d.nbd", 100 + i);
+        putFile(p, ff);
+    }
+    f_mount(nullptr, SDPath, 0);
+    CHECK(boot());
+    CHECK(board::card.loadBackdrops(shelf) == cap::kBackdrops);
+    CHECK(shelf.skipped == 3);
+    for (int i = 0; i < cap::kBackdrops; ++i) CHECK(shelf.world[i] == 100 + i);
+    printf("  card: backdrops loaded at boot in id order (%zu bytes for 2), damaged and extra ones skipped and counted, nothing written\n",
+           ff.size() + sand.size());
+}
+
+// Kits (app/Kit.h, C07 #335): /CATHODE/KITS/*.KIT read into the bank at boot in name order, whatever the directory's; a damaged file, another
+// kind of file and one past the bank are skipped; nothing is written.
+static std::vector<uint8_t> kitBytes(const char* name, int pan) {
+    struct : ByteSink {
+        std::vector<uint8_t> b;
+        bool write(const void* d, size_t n) override { b.insert(b.end(), (const uint8_t*)d, (const uint8_t*)d + n); return true; }
+    } sink;
+    makeNewProject(*scratch);
+    scratch->sounds[2].colour[engines::colour::PAN] = (int16_t)pan;
+    static Kit k;
+    kitOf(*scratch, name, k);
+    CHECK(writeKit(k, sink));
+    return sink.b;
+}
+static void testKits() {
+    static Kit mem[cap::kKitBank];
+    KitBank bank;
+    bank.init(mem, cap::kKitBank);
+    const std::vector<uint8_t> zed = kitBytes("ZED", -200), amber = kitBytes("AMBER", 300);
+    std::vector<uint8_t> bad = amber;
+    bad[bad.size() - 3] ^= 0x10;
+    baseCard();
+    static FATFS fs;
+    CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
+    CHECK(f_mkdir("CATHODE/KITS") == FR_OK);
+    putFile("CATHODE/KITS/ZED.KIT", zed);
+    putFile("CATHODE/KITS/amber.kit", amber);
+    putFile("CATHODE/KITS/BROKEN.KIT", bad);
+    putFile("CATHODE/KITS/NOTES.TXT", amber);
+    f_mount(nullptr, SDPath, 0);
+    std::vector<uint8_t> before(sd::image(), sd::image() + (size_t)sd::sectors() * 512);
+    CHECK(boot());
+    sd::resetCounts();
+    int skipped = -1;
+    CHECK(board::card.loadKits(bank, *scratch, *lib, &skipped) == 2);
+    CHECK(skipped == 1);
+    CHECK(!strcmp(bank.at(0).name, "ZED") && !strcmp(bank.at(1).name, "AMBER"));   // by file name: ZED.KIT sorts before amber.kit
+    CHECK(bank.at(0).sounds[2].colour[engines::colour::PAN] == -200 && bank.at(1).sounds[2].colour[engines::colour::PAN] == 300 && bank.find("AMBER") == 1);
+    CHECK(sd::stats.sectorsWritten == 0);
+    CHECK(memcmp(before.data(), sd::image(), before.size()) == 0);
+    // more than the bank holds, written last name first: the first names load
+    baseCard();
+    CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
+    CHECK(f_mkdir("CATHODE/KITS") == FR_OK);
+    for (int i = cap::kKitBank + 2; i >= 0; --i) {
+        char p[40];
+        snprintf(p, sizeof p, "CATHODE/KITS/K%02d.KIT", i);
+        putFile(p, zed);
+    }
+    f_mount(nullptr, SDPath, 0);
+    CHECK(boot());
+    CHECK(board::card.loadKits(bank, *scratch, *lib, &skipped) == cap::kKitBank);
+    CHECK(skipped == 3);
+    // no folder: an empty bank
+    baseCard();
+    CHECK(boot());
+    CHECK(board::card.loadKits(bank, *scratch, *lib, &skipped) == 0 && skipped == 0);
+    printf("  card: kits read at boot in name order (%zu bytes each), damaged, foreign and extra files skipped, nothing written\n", zed.size());
+}
+
+// Phrases (F05 #311): /PHRASES and one folder down, .MID by the folder's role (none: a drum split or a lead) and .PHR (a project file's
+// phrases), sorted by path, ids from kCardPhraseId0 in that order; a damaged file and other files skipped; nothing written.
+static void testPhrases() {
+    static app::Phrase mem[cap::kPhraseBank];
+    app::PhraseBank bank;
+    bank.init(mem, cap::kPhraseBank);
+    constexpr int kDiv = 96, kStep = kDiv / 4;
+    const std::vector<uint8_t> lead = smf::file(kDiv, {{{0, kStep, 69, 100, 0}, {(uint32_t)kStep * 4, kStep, 72, 90, 0}}});
+    std::vector<smf::Note> beat;
+    for (uint32_t s = 0; s < 16; s += 4) beat.push_back({s * kStep, kStep, 36, 110, 9});
+    beat.push_back({(uint32_t)kStep * 2, kStep, 42, 60, 9});
+    const std::vector<uint8_t> drums = smf::file(kDiv, {beat});
+    struct : ByteSink {
+        std::vector<uint8_t> b;
+        bool write(const void* d, size_t n) override { b.insert(b.end(), (const uint8_t*)d, (const uint8_t*)d + n); return true; }
+    } sink;
+    makeNewProject(*scratch);
+    app::Phrase kept;
+    memset(&kept, 0, sizeof kept);
+    kept.id = 7;
+    kept.kind = (uint8_t)app::Role::Arp;
+    kept.len = 8;
+    memcpy(kept.name, "KEPT", 5);
+    for (int i = 0; i < kept.len; ++i) { app::freshStep(kept.steps[i], 20); kept.steps[i].flags = app::kStepOn; kept.steps[i].note = (int8_t)i; }
+    CHECK(app::keepPhrase(*scratch, kept) == 0);
+    CHECK(writeProject(*scratch, sink));
+    baseCard();
+    static FATFS fs;
+    CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
+    CHECK(f_mkdir("PHRASES") == FR_OK && f_mkdir("PHRASES/BASS") == FR_OK && f_mkdir("PHRASES/DRUMS") == FR_OK);
+    putFile("PHRASES/B.MID", lead);
+    putFile("PHRASES/BAD.MID", std::vector<uint8_t>(lead.begin(), lead.begin() + 10));
+    putFile("PHRASES/BASS/LOW.mid", lead);
+    putFile("PHRASES/DRUMS/BEAT.MID", drums);
+    putFile("PHRASES/KEEP.PHR", sink.b);
+    putFile("PHRASES/NOTES.TXT", lead);
+    f_mount(nullptr, SDPath, 0);
+    std::vector<uint8_t> before(sd::image(), sd::image() + (size_t)sd::sectors() * 512);
+    CHECK(boot());
+    sd::resetCounts();
+    int skipped = -1;
+    CHECK(board::card.loadPhrases(bank, *scratch, *lib, 9, 2, &skipped) == 5);
+    CHECK(skipped == 1);
+    CHECK(bank.at(0).id == 1000 && bank.at(0).kind == (uint8_t)app::Role::Lead && !strcmp(bank.at(0).name, "B") && bank.at(0).steps[4].note == 2);
+    CHECK(bank.at(1).id == 1001 && bank.at(1).kind == (uint8_t)app::Role::Bass && !strcmp(bank.at(1).name, "LOW"));
+    CHECK(bank.at(2).id == 1002 && bank.at(2).kind == (uint8_t)app::Role::Kick && bank.at(3).kind == (uint8_t)app::Role::Hat);
+    CHECK(bank.at(4).id == 7 && bank.at(4).kind == (uint8_t)app::Role::Arp && !strcmp(bank.at(4).name, "KEPT") && bank.at(4).steps[7].note == 7);
+    CHECK(sd::stats.sectorsWritten == 0);
+    CHECK(memcmp(before.data(), sd::image(), before.size()) == 0);
+    // a .PHR phrase whose id the bank holds already gets a card id
+    bank.clear();
+    app::Phrase seven = kept;
+    seven.kind = (uint8_t)app::Role::Kick;
+    CHECK(bank.add(seven));
+    CHECK(board::card.loadPhrases(bank, *scratch, *lib, 9, 2, &skipped) == 5 && bank.at(5).id == 1004 && bank.at(5).kind == (uint8_t)app::Role::Arp);
+    // no folder: nothing added
+    baseCard();
+    CHECK(boot());
+    bank.clear();
+    CHECK(board::card.loadPhrases(bank, *scratch, *lib, 0, 0, &skipped) == 0 && skipped == 0);
+    printf("  card: phrases read at boot by path (.MID by folder role or drum split, .PHR), damaged and other files skipped, nothing written\n");
 }
 
 void testCard() {
@@ -1065,9 +1266,11 @@ void testCard() {
     testFolderTail();
     testSoak();
     testTakes();
-    testPresetsOverMidi();
     testPowerCuts();
     testDeleteCuts();
     testDeleteDamaged();
     testExport();
+    testBackdrops();
+    testKits();
+    testPhrases();
 }

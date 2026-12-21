@@ -1,0 +1,361 @@
+// The sequencer's step side on the v10 model (X03b, #137), on the sequencer alone (no UI, no audio): a step's pass conditions (FIRST, A of B,
+// counted on the lane's own passes since its Ground landed), FOLLOW lanes (a target's hits on another sound, chains resolved, loops silent, a
+// muted follower silenced and traced), and a full queue making room by rank (C1 rule 4) without losing an end.
+//   ctest --test-dir tests/build -R steps
+#include <stdio.h>
+
+#include <cmath>
+
+#include <map>
+#include <set>
+#include <tuple>
+#include <vector>
+
+#include "WorldProjects.h"
+#include "app/Sequencer.h"
+#include "app/Transport.h"
+#include "core/NoteEvent.h"
+
+namespace {
+
+int fails = 0;
+#define CHECK(c, ...) do { if (!(c)) { ++fails; printf("FAIL %s:%d: %s: ", __FILE__, __LINE__, #c); printf(__VA_ARGS__); printf("\n"); } } while (0)
+
+constexpr uint32_t kRate = 44100;
+constexpr int kBar = core::kTicksPerBar;
+constexpr int kStep = cap::kTicksPerStep;
+
+struct Hit {
+    uint32_t tick;
+    int lane, vel, pitch, rank;
+};
+
+struct Sink : app::NoteSink {
+    std::vector<Hit> hits;
+    std::vector<core::ProbeEvent> probes;
+    std::set<int32_t> open;        // started, not ended yet
+    uint64_t lastAt = 0, now = 0;  // (the block's start sample + offset: delivery must never go back in time)
+    bool backwards = false;
+    int32_t n = 0;
+    void at(int offset) {
+        const uint64_t t = now + (uint64_t)offset;
+        if (t < lastAt) backwards = true;
+        lastAt = t;
+    }
+    int32_t noteOn(const app::NoteStart& s, int offset) override {
+        at(offset);
+        starts.push_back(now + (uint64_t)offset);
+        std::vector<int16_t> v;
+        if (s.ahead != app::NoteStart::kNoAhead) {
+            ++byHandle;
+            if (s.ahead < slots && held[s.ahead].refs) for (int k = 0; k < held[s.ahead].n; ++k) v.push_back(held[s.ahead].l[k].value);
+            releaseAhead(s.ahead);
+        }
+        got.push_back(v);
+        hits.push_back({s.tick, s.lane, (int)(s.vel01 * 127.0f + 0.5f), s.pitch, s.rank});
+        open.insert(n);
+        return n++;
+    }
+    std::vector<uint64_t> starts;   // each note-on's sample
+    // reserveAhead (X03b): a ring of `slots` lock sets, shared by a lane's starts with the same locks; a start's locks as noteOn got them
+    struct Held { int refs = 0, lane = 0, n = 0; app::Lock l[app::kLocksPerStep]; };
+    Held held[8];
+    int slots = 0, byHandle = 0;
+    std::vector<std::vector<int16_t>> got;   // per note-on: the lock values it named by handle
+    uint8_t reserveAhead(int lane, const app::Lock* l, int n) override {
+        int free = -1;
+        for (int i = 0; i < slots; ++i) {
+            Held& h = held[i];
+            if (!h.refs) { if (free < 0) free = i; continue; }
+            bool same = h.lane == lane && h.n == n;
+            for (int k = 0; same && k < n; ++k) same = h.l[k].key == l[k].key && h.l[k].value == l[k].value;
+            if (same) { ++h.refs; return (uint8_t)i; }
+        }
+        if (free < 0) return app::NoteStart::kNoAhead;
+        held[free].refs = 1;
+        held[free].lane = lane;
+        held[free].n = n;
+        for (int k = 0; k < n; ++k) held[free].l[k] = l[k];
+        return (uint8_t)free;
+    }
+    void releaseAhead(uint8_t h) override { if (h < 8 && held[h].refs) --held[h].refs; }
+    int heldRefs() const { int r = 0; for (const Held& h : held) r += h.refs; return r; }
+    void noteOff(int, int32_t h, int offset) override { at(offset); open.erase(h); }
+    static void probe(void* ctx, const core::ProbeEvent& e) { static_cast<Sink*>(ctx)->probes.push_back(e); }
+};
+
+struct Run {
+    app::Project* pj = new app::Project;
+    app::Transport tp;
+    Sink sink;
+    app::Sequencer* seq;
+    uint32_t limit = ~0u;   // hits and probes at or past this tick are the next bar's (the last block may reach into it)
+    template <class B> explicit Run(B build) {
+        build(*pj);
+        seq = new app::Sequencer(*pj, tp, sink);
+        seq->setSampleRate(kRate);
+        seq->setProbe(Sink::probe, &sink);
+    }
+    ~Run() { delete seq; delete pj; }
+    // PLAY, then `bars` bars in blocks of `block` frames; `each(bar)` runs before every block
+    template <class F> void play(int bars, int block, F each) {
+        tp.playing = 1;
+        tp.playGen = tp.playGen + 1;
+        limit = (uint32_t)bars * kBar;
+        const uint64_t perBar = (uint64_t)16 * kRate * 60 / pj->bpm / 4;
+        for (uint64_t f = 0; f < bars * perBar; f += block) {
+            each((int)(f / perBar));
+            sink.now = f;
+            seq->process(block, (uint32_t)(f * 1000 / kRate));
+        }
+    }
+    void play(int bars, int block = 32) { play(bars, block, [](int) {}); }
+    std::vector<uint32_t> ticks(int lane) const {
+        std::vector<uint32_t> v;
+        for (const Hit& h : sink.hits) if (h.lane == lane && h.tick < limit) v.push_back(h.tick);
+        return v;
+    }
+    int count(core::ProbeKind k, int lane, int origin, int why = -1) const {
+        int c = 0;
+        for (const core::ProbeEvent& e : sink.probes)
+            if (e.kind == k && e.a == lane && e.b == origin && (why < 0 || e.c == why) && e.tick < limit) ++c;
+        return c;
+    }
+};
+
+// The new project with every lane's steps off, Ground 0 one bar long
+void blank(app::Project& pj) {
+    app::makeNewProject(pj);
+    pj.scale = 0;   // chromatic: a follower's pitch is the target's moved by the roots' difference
+    for (app::Ground& g : pj.grounds)
+        for (int l = 0; l < app::kLanes; ++l) {
+            g.lanes[l].source = app::SRC_STEPS;
+            g.lanes[l].arp.mode = 0;
+            for (int i = 0; i < cap::kMaxSteps; ++i) app::stepAt(g, l, i).flags = 0;
+        }
+    pj.grounds[0].bars = 1;
+}
+
+void on(app::Ground& g, int lane, int step, uint8_t cond = app::COND_ALWAYS) {
+    app::StepCore& s = app::stepAt(g, lane, step);
+    s.flags |= app::kStepOn;
+    s.prob = 100;
+    s.micro = 0;
+    s.cond = cond;
+}
+
+std::vector<uint32_t> at(std::initializer_list<uint32_t> t) { return std::vector<uint32_t>(t); }
+
+void conditionTests() {
+    Run r([](app::Project& pj) {
+        blank(pj);
+        app::Ground& g = pj.grounds[0];
+        g.lanes[0].len = 4;  on(g, 0, 0, app::COND_FIRST);          // four passes a bar: only the very first
+        g.lanes[1].len = 16; on(g, 1, 0, app::condAofB(2, 3));      // one pass a bar: the 2nd of every 3
+        g.lanes[2].len = 4;  on(g, 2, 0, app::condAofB(1, 2));      // passes counted on across the bar line: 0, 8 in every bar
+        g.lanes[3].len = 16; on(g, 3, 0);                           // a plain step: every bar
+    });
+    r.play(7);
+    CHECK(r.ticks(0) == at({0}), "FIRST plays once, on the lane's first pass (%zu hits)", r.ticks(0).size());
+    CHECK(r.ticks(1) == at({1u * kBar, 4u * kBar}), "2 of 3 plays on passes 1 and 4 (%zu hits)", r.ticks(1).size());
+    std::vector<uint32_t> half;
+    for (uint32_t b = 0; b < 7; ++b) { half.push_back(b * kBar); half.push_back(b * kBar + 8 * kStep); }
+    CHECK(r.ticks(2) == half, "1 of 2 on a 4-step lane: every other pass, counted on across bars (%zu hits)", r.ticks(2).size());
+    CHECK(r.ticks(3).size() == 7, "an unconditional step is untouched");
+    const int cond = (int)core::Why::Condition, step = (int)core::Origin::Step;
+    CHECK(r.count(core::ProbeKind::Silenced, 0, step, cond) == 7 * 4 - 1, "every pass FIRST skips is traced as Condition");
+    CHECK(r.count(core::ProbeKind::Silenced, 1, step, cond) == 5, "and A of B's");
+
+    // a Ground that lands starts its passes again: FIRST plays on its first pass
+    Run q([](app::Project& pj) {
+        blank(pj);
+        for (int gi = 0; gi < 2; ++gi) { pj.grounds[gi].bars = 1; pj.grounds[gi].lanes[0].len = 16; on(pj.grounds[gi], 0, 0, app::COND_FIRST); }
+    });
+    q.play(4, 32, [&](int bar) { if (bar == 1 && q.tp.nextPat < 0 && q.tp.pat == 0) q.tp.nextPat = 1; });
+    CHECK(q.ticks(0) == at({0, 2u * kBar}), "FIRST again on the Ground that landed (bar 2), not on the old one's second pass (%zu hits)", q.ticks(0).size());
+}
+
+void followTests() {
+    Run r([](app::Project& pj) {
+        blank(pj);
+        app::Ground& g = pj.grounds[0];
+        g.lanes[3].root = 48;
+        for (int i = 0; i < 16; i += 4) on(g, 3, i);
+        app::stepAt(g, 3, 4).note = 7;
+        app::stepAt(g, 3, 8).vel = 50;
+        g.lanes[5].source = app::SRC_FOLLOW; g.lanes[5].follow = 3; g.lanes[5].root = 60;
+        g.lanes[6].source = app::SRC_FOLLOW; g.lanes[6].follow = 5; g.lanes[6].root = 36;   // a chain: 6 follows 5 follows 3
+        on(g, 6, 2);                                                                       // its own steps are not read
+        g.lanes[7].source = app::SRC_FOLLOW; g.lanes[7].follow = 8;
+        g.lanes[8].source = app::SRC_FOLLOW; g.lanes[8].follow = 7;                        // a loop: nothing to follow
+        g.lanes[9].source = app::SRC_FOLLOW; g.lanes[9].follow = 9;                        // itself: nothing
+        pj.sounds[4].mute = 1;
+        g.lanes[4].source = app::SRC_FOLLOW; g.lanes[4].follow = 3;                        // a muted follower
+    });
+    r.play(2);
+    std::map<uint32_t, Hit> t3, t5, t6;
+    for (const Hit& h : r.sink.hits) if (h.tick < r.limit && (h.lane == 3 || h.lane == 5 || h.lane == 6)) (h.lane == 3 ? t3 : h.lane == 5 ? t5 : t6)[h.tick] = h;
+    CHECK(t3.size() == 8 && t5.size() == 8 && t6.size() == 8, "the follower and the chain play every hit (%zu %zu %zu)", t3.size(), t5.size(), t6.size());
+    bool same = true;
+    for (const auto& kv : t3) {
+        const Hit& a = kv.second;
+        const auto b = t5.find(kv.first), c = t6.find(kv.first);
+        same = same && b != t5.end() && c != t6.end() && b->second.vel == a.vel && c->second.vel == a.vel
+               && b->second.pitch == a.pitch + 12 && c->second.pitch == a.pitch - 12;
+    }
+    CHECK(same, "on the target's ticks and velocities, each from its own root");
+    CHECK(r.ticks(7).empty() && r.ticks(8).empty() && r.ticks(9).empty(), "a loop of FOLLOWs, or a lane following itself, plays nothing");
+    CHECK(r.ticks(4).empty(), "a muted follower plays nothing");
+    const int follow = (int)core::Origin::Follow;
+    CHECK(r.count(core::ProbeKind::Hit, 5, follow) == 8 && r.count(core::ProbeKind::Hit, 6, follow) == 8, "a follower's hits are traced as Follow");
+    CHECK(r.count(core::ProbeKind::Silenced, 4, follow, (int)core::Why::Muted) == 8, "the muted follower's are traced as Muted");
+
+    // a lane following a world lane gets its hits too (rank and all)
+    Run w([](app::Project& pj) {
+        play::makeWorldsFireflies(pj);
+        app::Ground& g = pj.grounds[0];
+        g.lanes[9].source = app::SRC_FOLLOW;
+        g.lanes[9].follow = 0;
+    });
+    w.play(2);
+    std::vector<std::pair<uint32_t, int>> a, b;
+    for (const Hit& h : w.sink.hits) {
+        if (h.tick >= w.limit) continue;
+        if (h.lane == 0) a.push_back({h.tick, h.rank});
+        if (h.lane == 9) b.push_back({h.tick, h.rank});
+    }
+    CHECK(!a.empty() && a == b, "a world lane's follower plays its hits, ranks kept (%zu vs %zu)", a.size(), b.size());
+}
+
+// A full queue: at a fast tempo a wide strum (five notes 120 ms apart) is queued many steps ahead, so strummed chords on every step lane hold the
+// queue at 256 with starts and long gates' ends, beside a world's ranked hits. Starts that find it full make room by rank; no end is lost and
+// delivery never goes back in time.
+void queueTests() {
+    Run r([](app::Project& pj) {
+        play::makeWorldsSandpile(pj);
+        pj.bpm = 600;
+        app::Ground& g = pj.grounds[0];
+        for (int l = 4; l < app::kLanes; ++l) {   // (lanes 0 to 3 stay on the sandpile's channels)
+            g.lanes[l].source = app::SRC_STEPS;
+            g.lanes[l].len = 16;
+            for (int i = 0; i < g.lanes[l].len; ++i) {
+                on(g, l, i);
+                app::stepAt(g, l, i).gate = 127;   // about four steps
+                app::setLock(g, app::stepPos(l, i), app::lockKeyOfStep(app::LS_CHORD), 10);   // MIN9, five notes
+                app::setLock(g, app::stepPos(l, i), app::lockKeyOfStep(app::LS_STRUM), 120);
+                app::setLock(g, app::stepPos(l, i), 3, (int16_t)(l * 16 + i));   // a sound lock: one set per lane step
+            }
+        }
+    });
+    r.sink.slots = 8;   // (the starts name their locks by handle: a dropped one must let its set go)
+    r.play(4);
+    r.tp.playing = 0;
+    for (int k = 0; k < 4000; ++k) { r.sink.now += 32; r.seq->process(32, 0); }   // STOP: every end still comes
+    int full = 0, worldDrops = 0;
+    for (const core::ProbeEvent& e : r.sink.probes) {
+        if (e.kind != core::ProbeKind::Silenced || e.c != (int)core::Why::QueueFull) continue;
+        ++full;
+        if (e.b == (int)core::Origin::World) ++worldDrops;
+    }
+    // A queued ranked start that makes room is traced where the start that took its place was read: its QueueFull is not followed by its own
+    // Hit, as a refused newcomer's is (a world hit is traced as it is offered, after its push)
+    int evicted = 0;
+    const auto& p = r.sink.probes;
+    for (size_t k = 0; k < p.size(); ++k) {
+        if (p[k].kind != core::ProbeKind::Silenced || p[k].c != (int)core::Why::QueueFull || p[k].b != (int)core::Origin::World) continue;
+        const bool ownHit = k + 1 < p.size() && p[k + 1].kind == core::ProbeKind::Hit && p[k + 1].a == p[k].a && p[k + 1].tick == p[k].tick;
+        if (!ownHit) ++evicted;
+    }
+    CHECK(full > 0, "(the scene fills the queue)");
+    CHECK(full > worldDrops, "(steps' starts are refused too: %d of %d)", full - worldDrops, full);
+    CHECK(evicted > 0, "a full queue gives a queued ranked world hit's place to a step's rank-0 start (%d evicted, %d world drops)", evicted, worldDrops);
+    CHECK(r.sink.open.empty(), "every note that started ended (%zu open)", r.sink.open.size());
+    CHECK(!r.sink.backwards, "delivery never goes back in time after a start was taken out of the heap");
+    CHECK(r.sink.byHandle > 0, "(the steps' starts name their locks by handle)");
+    CHECK(r.sink.heldRefs() == 0, "every refused or evicted start let its locks go (%d held)", r.sink.heldRefs());
+}
+
+}  // namespace
+
+// Per-Ground tempo and swing (L1): the playing Ground's own BPM sets the step length, a Ground that follows the project plays at the project's,
+// and the change holds from the new Ground's first step, which starts where the old tempo put it.
+void tempoTests() {
+    Run r([](app::Project& pj) {
+        blank(pj);
+        pj.bpm = 90;
+        pj.swing = 0;
+        for (int k = 0; k < 2; ++k) {
+            app::Ground& g = pj.grounds[k];
+            g.bars = 1;
+            g.lanes[0].len = 16;
+            for (int i = 0; i < 16; ++i) on(g, 0, i);
+        }
+        pj.grounds[0].bpm = 120;
+        pj.grounds[0].swing = 0;
+        pj.grounds[1].bpm = app::kFollowBpm;
+        pj.grounds[1].swing = app::kFollowSwing;
+    });
+    r.tp.nextPat = 1;   // Ground 1 lands on the first wrap
+    r.play(3);
+    const std::vector<uint64_t>& s = r.sink.starts;
+    CHECK(s.size() >= 24, "both Grounds' steps played (%zu)", s.size());
+    if (s.size() < 24) return;
+    const double own = kRate * 60.0 / 120 / 4, project = kRate * 60.0 / 90 / 4;
+    for (int i = 1; i < 16; ++i) CHECK(std::abs((double)(s[i] - s[i - 1]) - own) <= 1.0, "Ground 0 at its own 120 BPM: step %d is %llu samples", i, (unsigned long long)(s[i] - s[i - 1]));
+    CHECK(std::abs((double)(s[16] - s[15]) - own) <= 1.0, "the old tempo places the new Ground's first step");
+    for (int i = 17; i < 24; ++i) CHECK(std::abs((double)(s[i] - s[i - 1]) - project) <= 1.0, "Ground 1 follows the project's 90 BPM: step %d is %llu samples", i, (unsigned long long)(s[i] - s[i - 1]));
+}
+
+// A start's locks by handle (C1 rule 2, X03b): every start gets its step's locks, by handle when the sink has room and inline when not; a chord's
+// notes share one set; every reserve meets its release, at noteOn or when the start is dropped (STOP).
+void aheadTests() {
+    auto build = [](app::Project& pj) {
+        blank(pj);
+        app::Ground& g = pj.grounds[0];
+        for (int l = 0; l < 2; ++l) {
+            g.lanes[l].len = 16;
+            for (int i = 0; i < 16; ++i) { on(g, l, i); app::setLock(g, app::stepPos(l, i), 3, (int16_t)(10 + i + l * 100)); }
+        }
+        app::setLock(g, app::stepPos(1, 0), app::lockKeyOfStep(app::LS_CHORD), 10);   // MIN9: five starts, one set
+    };
+    for (int slots : {8, 1}) {
+        Run r(build);
+        r.sink.slots = slots;
+        r.play(2);
+        int wrong = 0, bare = 0;
+        for (size_t k = 0; k < r.sink.got.size(); ++k) {
+            const Hit& h = r.sink.hits[k];
+            const int want = 10 + (int)(h.tick / kStep % 16) + h.lane * 100;
+            bool found = false;
+            for (int16_t v : r.sink.got[k]) found |= v == want;
+            if (r.sink.got[k].empty()) ++bare;
+            else if (!found) ++wrong;
+        }
+        CHECK(wrong == 0, "slots %d: a start that names locks names its step's (%d of %zu wrong)", slots, wrong, r.sink.got.size());
+        CHECK(r.sink.byHandle > 0, "slots %d: starts name their locks by handle", slots);
+        // X03c: a queued start carries no Lock[]; a set the sink has no room for plays unlocked, and the sequencer counts each one
+        if (slots == 1) CHECK(bare > 0 && (uint32_t)bare == r.seq->locksUnkept(), "a full ring: starts play unlocked, counted (%d bare, %u counted)", bare, r.seq->locksUnkept());
+        else CHECK(bare == 0 && r.seq->locksUnkept() == 0, "room for every set: every start names its locks (%d bare)", bare);
+        CHECK(r.sink.heldRefs() == 0, "slots %d: every reserve met its release (%d held)", slots, r.sink.heldRefs());
+    }
+    {   // STOP with starts queued (a strum's late notes): they are dropped, and their sets let go
+        Run r([&](app::Project& pj) { build(pj); app::setLock(pj.grounds[0], app::stepPos(1, 0), app::lockKeyOfStep(app::LS_STRUM), 120); });
+        r.sink.slots = 8;
+        r.tp.playing = 1;
+        r.tp.playGen = r.tp.playGen + 1;
+        r.seq->process(64, 0);   // the first step read: lane 1's strum still queued
+        r.tp.playing = 0;
+        r.seq->process(64, 2);
+        CHECK(r.sink.heldRefs() == 0, "STOP: dropped starts let their sets go (%d held)", r.sink.heldRefs());
+    }
+}
+
+int main() {
+    conditionTests();
+    followTests();
+    queueTests();
+    tempoTests();
+    aheadTests();
+    printf("%s\n", fails ? "FAILED" : "steps ok");
+    return fails ? 1 : 0;
+}

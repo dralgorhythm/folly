@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "gfx/Backdrop.h"
 #include "gfx/Font.h"
 
 // A frame is recorded as a display list, then rasterised strip by strip into a small RGB565 buffer. The board pushes each strip's
@@ -12,6 +13,10 @@
 namespace gfx {
 
 constexpr int kWidth = 960, kHeight = 540;
+// The board's frame arena (firmware/src/main.cpp): one frame's display list. Held by tests/app/test_screens_golden.cpp (every screen state)
+// and tests/app/test_screen_budget.cpp (every frame of every view while playing), which print the largest list: keep it about half again
+// above that (2026-12-21: 33.5 KB, WORLD sandpile playing; the 64 KB it replaced dated from a 15 KB peak).
+constexpr size_t kFrameArenaBytes = 48 * 1024;
 
 // rounded, not truncated: truncating drops red and blue (5 bits) more than green (6 bits) and tints dark greys green
 inline uint16_t rgb565(uint32_t c) {
@@ -32,6 +37,9 @@ class Canvas {
     Canvas(uint8_t* arena, size_t size);
 
     void begin(uint32_t background);   // a new frame
+    // A new frame over a backdrop, which must stay as it is until the frame is out. Its tiles' signatures carry the backdrop's hash, so an
+    // unchanged backdrop costs no tiles and a new one changes them all.
+    void begin(const Backdrop& backdrop);
     // ---- recording
     void fill(int x, int y, int w, int h, uint32_t c, int alpha = 255, int radius = 0);
     void stroke(int x, int y, int w, int h, int width, uint32_t c, bool dashed = false, int alpha = 255, int radius = 0);
@@ -50,8 +58,15 @@ class Canvas {
     static int measure(const Font& f, const char* s, int spacing16 = 0);   // px, rounded up
 
     // ---- rasterising
-    void raster(uint16_t* strip, int y0, int rows) const;   // rows [y0, y0+rows), full width, kWidth stride
+    // rows [y0, y0+rows), kWidth stride. Only columns [x0, x1) are written (the rest of the strip is left as it was); each pixel comes out the
+    // same whatever the column range.
+    void raster(uint16_t* strip, int y0, int rows, int x0 = 0, int x1 = kWidth) const;
+    // One 32-bit signature per tileW x tileH tile (row-major, tilesX a row, into sig): a hash of the background and, in order, of every command
+    // that can put ink in the tile, with the clip in force. Equal signatures mean equal pixels (up to a hash collision), so the board rasterises and
+    // hashes only the tiles whose signature moved. A command's footprint here is never smaller than what raster() draws.
+    void signatures(uint32_t* sig, int tileW, int tileH, int tilesX, int tilesY) const;
     bool overflowed() const { return overflow_; }
+    int cuts() const { return cuts_; }   // texts cut with an ellipsis since begin(): the screen tests hold a ceiling on them (a label that doesn't fit)
     size_t used() const { return len_; }
 
    private:
@@ -63,18 +78,25 @@ class Canvas {
         uint16_t c, c2;                // colours, RGB565
         int16_t a1, a2;                // stroke width / text spacing16 / curve thickness; curve fillTo
         uint32_t size;                 // bytes of this command and its payload (the payload follows the command)
-        const Font* font;              // text
+        union {
+            const Font* font;          // text
+            uint64_t fontBits;         // the same size on ARM (4-byte pointer) and the host (8): every byte of a command is set, and hashed
+        };
     };
+    static_assert(sizeof(Cmd) == 32, "a command is 32 bytes on every target (signatures hash all of it)");
     static const uint8_t* payloadOf(const Cmd& c) { return reinterpret_cast<const uint8_t*>(&c) + ((sizeof(Cmd) + 7) & ~(size_t)7); }
     void* alloc(size_t n);
     Cmd* push(Op op);
     void* payload(Cmd* c, size_t n);
     void rasterText(const Cmd& c, uint16_t* strip, int base, int y0, int y1, int cx0, int cx1) const;
+    static bool textInk(const Cmd& c, int& x0, int& x1);   // the columns a text command's glyphs cover
 
     uint8_t* arena_;
     size_t cap_, len_ = 0;
     bool overflow_ = false;
+    uint16_t cuts_ = 0;
     uint16_t bg_ = 0;
+    const Backdrop* bd_ = nullptr;   // drawn instead of bg_ when set
     int16_t clips_[8][4];
     int clipDepth_ = 0;
 };

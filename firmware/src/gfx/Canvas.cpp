@@ -42,9 +42,16 @@ Canvas::Canvas(uint8_t* arena, size_t size) {
 void Canvas::begin(uint32_t background) {
     len_ = 0;
     overflow_ = false;
+    cuts_ = 0;
     bg_ = rgb565(background);
+    bd_ = nullptr;
     clipDepth_ = 0;
     clips_[0][0] = 0; clips_[0][1] = 0; clips_[0][2] = kWidth; clips_[0][3] = kHeight;
+}
+
+void Canvas::begin(const Backdrop& backdrop) {
+    begin(0);
+    bd_ = &backdrop;
 }
 
 void* Canvas::alloc(size_t n) {
@@ -68,7 +75,9 @@ Canvas::Cmd* Canvas::push(Op op) {
 void* Canvas::payload(Cmd* c, size_t n) {
     void* p = alloc(n);
     if (!p) { c->op = Op::Nop; return nullptr; }
-    c->size += (uint32_t)((n + 7) & ~(size_t)7);
+    const size_t padded = (n + 7) & ~(size_t)7;
+    memset(p, 0, padded);   // the padding too: it would keep an earlier frame's bytes, and signatures() hashes them
+    c->size += (uint32_t)padded;
     return p;
 }
 
@@ -120,6 +129,7 @@ int Canvas::text(const Font& f, int x, int y, const char* s, uint32_t col, Align
     memcpy(copy, s, n);
     copy[n] = 0;
     if (clipW > 0 && w > clipW) {
+        ++cuts_;
         // cut on a character boundary so the text plus an ellipsis fits
         static const char kEll[] = "\xE2\x80\xA6";
         const int ell = measure(f, kEll, spacing16);
@@ -248,10 +258,18 @@ void Canvas::rasterText(const Cmd& c, uint16_t* strip, int base, int y0, int y1,
     }
 }
 
-void Canvas::raster(uint16_t* strip, int y0, int rows) const {
+void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
     const int y1 = y0 + rows;
-    for (int i = 0; i < rows * kWidth; ++i) strip[i] = bg_;
-    int cx0 = 0, cy0 = 0, cx1 = kWidth, cy1 = kHeight;
+    x0 = imax(0, x0);
+    x1 = imin(kWidth, x1);
+    if (x0 >= x1) return;
+    if (bd_)
+        for (int r = 0; r < rows; ++r) bd_->fillRow(strip + r * kWidth, y0 + r, x0, x1);
+    else
+        for (int r = 0; r < rows; ++r)
+            for (int x = x0; x < x1; ++x) strip[r * kWidth + x] = bg_;
+    // the column range is one more clip, under every clip the list sets (kx0: the list's own left edge, where a stroke's row walk starts)
+    int cx0 = x0, cy0 = 0, cx1 = x1, cy1 = kHeight, kx0 = 0;
     size_t pos = 0;
     while (pos < len_) {
         const Cmd& c = *reinterpret_cast<const Cmd*>(arena_ + pos);
@@ -259,7 +277,8 @@ void Canvas::raster(uint16_t* strip, int y0, int rows) const {
         pos += c.size;
         if (c.op == Op::Nop) continue;
         if (c.op == Op::Clip) {
-            cx0 = imax(0, c.x); cy0 = imax(0, c.y); cx1 = imin(kWidth, c.x + c.w); cy1 = imin(kHeight, c.y + c.h);
+            kx0 = imax(0, c.x);
+            cx0 = imax(x0, kx0); cy0 = imax(0, c.y); cx1 = imin(x1, c.x + c.w); cy1 = imin(kHeight, c.y + c.h);
             continue;
         }
         const int extra = c.op == Op::Text ? 4 : 0;   // glyph ink may reach a little past the line box
@@ -294,7 +313,9 @@ void Canvas::raster(uint16_t* strip, int y0, int rows) const {
                 const int dash = wd * 3;
                 // dashed: each side gets an odd number of segments, so every corner sits on a dash (as Chrome draws it)
                 const int segX = imax(1, c.w / dash) | 1, segY = imax(1, c.h / dash) | 1;
-                const int xa = imax(cx0, c.x), xb = imin(cx1, c.x + c.w);
+                // Each row is walked from the list's own clip edge, whatever the column range: the jump over the inside skips the pixels up to
+                // the right side, the corner's among them, and a walk started elsewhere would skip others.
+                const int xa = imax(kx0, c.x), xb = imin(cx1, c.x + c.w);
                 const int innerR = r > wd ? r - wd : 0;
                 for (int y = ya; y < yb; ++y) {
                     const int ry = y - c.y;
@@ -306,12 +327,13 @@ void Canvas::raster(uint16_t* strip, int y0, int rows) const {
                         int cov = 256;
                         const bool nearCorner = r && (ry < r || ry >= c.h - r) && (rx < r || rx >= c.w - r);
                         if (nearCorner) {
+                            if (x < cx0) continue;
                             cov = roundCover(rx, ry, c.w, c.h, r) - roundCover(rx - wd, ry - wd, c.w - 2 * wd, c.h - 2 * wd, innerR);
                         } else if (!band && !side) {
                             x = imax(x, c.x + c.w - wd - 1);   // jump over the inside
                             continue;
                         }
-                        if (cov <= 0) continue;
+                        if (x < cx0 || cov <= 0) continue;
                         if (c.flag) {
                             const bool on = band ? ((rx * segX / c.w) & 1) == 0 : ((ry * segY / c.h) & 1) == 0;
                             if (!on) continue;
@@ -369,6 +391,75 @@ void Canvas::raster(uint16_t* strip, int y0, int rows) const {
                 break;
             }
             case Op::Clip: case Op::Nop: break;
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// Signatures. Each command is hashed once (all its bytes, which are all set: Cmd has no unset padding and payload() zeroes its own, with the
+// clip in force), then folded, in list order, into every tile its footprint reaches. A command that moved changes the signature of the tiles
+// it left (it is missing there now) and of the tiles it reached.
+
+bool Canvas::textInk(const Cmd& c, int& x0, int& x1) {
+    const Font& f = *c.font;
+    const char* s = reinterpret_cast<const char*>(payloadOf(c));
+    int pen16 = c.x * 16;
+    x0 = kWidth * 4; x1 = -kWidth * 4;
+    while (*s) {   // the pen walk of rasterText()
+        const Glyph* g = f.find(utf8Next(s));
+        if (!g) continue;
+        const int gx = floorDiv16(pen16 + 8) + g->dx;
+        pen16 += g->adv16 + c.a1;
+        if (!g->w) continue;
+        x0 = imin(x0, gx);
+        x1 = imax(x1, gx + g->w);
+    }
+    return x0 < x1;
+}
+
+static inline uint32_t fold(uint32_t sig, uint32_t h) {
+    sig = (sig ^ h) * 0x9E3779B1u;
+    return sig ^ (sig >> 15);
+}
+
+void Canvas::signatures(uint32_t* sig, int tileW, int tileH, int tilesX, int tilesY) const {
+    const int n = tilesX * tilesY;
+    const uint32_t seed = bd_ ? fold(fold(0x811C9DC5u, bg_), bd_->hash) : fold(0x811C9DC5u, bg_);   // a backdrop: its picture, by hash
+    for (int i = 0; i < n; ++i) sig[i] = seed;
+    const int w = imin(kWidth, tilesX * tileW), hgt = imin(kHeight, tilesY * tileH);
+    int cx0 = 0, cy0 = 0, cx1 = w, cy1 = hgt;
+    size_t pos = 0;
+    while (pos < len_) {
+        const Cmd& c = *reinterpret_cast<const Cmd*>(arena_ + pos);
+        if (c.size == 0) break;   // as raster()
+        pos += c.size;
+        if (c.op == Op::Nop) continue;
+        if (c.op == Op::Clip) {   // as raster()
+            cx0 = imax(0, c.x); cy0 = imax(0, c.y); cx1 = imin(w, c.x + c.w); cy1 = imin(hgt, c.y + c.h);
+            continue;
+        }
+        // the footprint: the rows raster() visits, and the columns each op can reach
+        const int extra = c.op == Op::Text ? 4 : 0;
+        const int ya = imax(cy0, c.y - extra), yb = imin(cy1, c.y + c.h + extra);
+        if (ya >= yb) continue;
+        int xa = c.x, xb = c.x + c.w;
+        if (c.op == Op::Text && !textInk(c, xa, xb)) continue;
+        xa = imax(cx0, xa); xb = imin(cx1, xb);
+        if (xa >= xb) continue;
+        // the command: its bytes and payload, word by word (every size is a multiple of 8), and the clip it is drawn under
+        uint32_t h = 2166136261u;
+        const uint8_t* p = reinterpret_cast<const uint8_t*>(&c);
+        for (uint32_t i = 0; i < c.size; i += 4) {
+            uint32_t word;
+            memcpy(&word, p + i, 4);
+            h = (h ^ word) * 16777619u;
+        }
+        h = (h ^ (uint32_t)(cx0 | cx1 << 16)) * 16777619u;
+        h = (h ^ (uint32_t)(cy0 | cy1 << 16)) * 16777619u;
+        const int tx0 = xa / tileW, tx1 = (xb - 1) / tileW, ty0 = ya / tileH, ty1 = (yb - 1) / tileH;
+        for (int ty = ty0; ty <= ty1; ++ty) {
+            uint32_t* row = sig + ty * tilesX;
+            for (int tx = tx0; tx <= tx1; ++tx) row[tx] = fold(row[tx], h);
         }
     }
 }

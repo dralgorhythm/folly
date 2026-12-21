@@ -1,5 +1,6 @@
 #include "board/Input.h"
 
+#include "app/Ui.h"
 #include "i2c.h"
 #include "main.h"
 #include "perf/CycleCounter.h"
@@ -8,9 +9,12 @@ extern uint32_t SystemCoreClock;
 
 namespace board {
 
-Input input;
+// In DTCM, not RAM_D1 (the tightest region): zero-wait for the interrupts that stamp into it. .dtcm_bss is NOLOAD and zeroed at
+// startup, so the member defaults in Input.h are NOT loaded here: init() sets every field whose default is not zero.
+__attribute__((section(".dtcm_bss"))) Input input;
 
 using app::Key;
+using core::InputKind;
 
 // encoder number -> knob, and direction: the stock pin names say encoder 0..7; which one sits where on the panel is to be checked on
 // the board (docs/BRINGUP.md). Until then: 0..3 the top row left to right, 4..7 the bottom row.
@@ -48,6 +52,7 @@ static void resetI2C3() {
 void Input::init() {
     gRestCycles = usToCycles(2000000u);   // 1.1e9 at 550 MHz: fits
     gBounceCycles = usToCycles(700u);
+    for (int p = 0; p < 3; ++p) { state_[p] = 0xFFFF; pending_[p] = 1; }   // the Input.h defaults (see `input` above)
     // the stock set-up for each keypad: all inputs, pull-ups, interrupt on any change, INTA/INTB mirrored
     for (int p = 0; p < 3; ++p) {
         uint8_t all[2] = {0xFF, 0xFF}, none[2] = {0, 0}, iocon = 0x40;
@@ -64,6 +69,7 @@ void Input::init() {
         uint16_t s;
         if (good && readPad(p, s)) state_[p] = s;   // what is held at power-on is not a press
         pending_[p] = 0;
+        stamp_[p].take(0);   // an edge seen before init (MX_GPIO_Init unmasks the EXTI lines first) is not a wait to measure
     }
     static GPIO_TypeDef* const kAPort[8] = {ENCO_0A_GPIO_Port, ENCO_1A_GPIO_Port, ENCO_2A_GPIO_Port, ENCO_3A_GPIO_Port,
                                             ENCO_4A_GPIO_Port, ENCO_5A_GPIO_Port, ENCO_6A_GPIO_Port, ENCO_7A_GPIO_Port};
@@ -120,7 +126,43 @@ void Input::onEncoderInterrupt(int i) {
     }
 }
 
+void Input::onKeypadInterrupt(int pad) {
+    stamp_[pad].mark(perf::cycles());   // before the flag: a read that sees the flag also sees the stamp
+    pending_[pad] = 1;
+}
+
+void Input::queue(InputKind kind, uint8_t id, int8_t delta, uint32_t cycles) {
+    Stamped s{};
+    s.ev.kind = kind;
+    s.ev.id = id;
+    s.ev.delta = delta;
+    s.cycles = cycles;
+    if (!events_.push(s)) { ++stats_.dropped; return; }
+    if (kind == InputKind::Turn) ++stats_.turns;
+    else ++stats_.keys;
+}
+
 void Input::poll(app::Ui& ui) {
+    collect();
+    drain(ui);
+}
+
+void Input::drain(app::Ui& ui) {
+    Stamped s;
+    while (events_.pop(s)) {
+        core::InputEvent& e = s.ev;
+        if (clock_) e.block = clock_(s.cycles, &e.frame);
+        switch (e.kind) {
+            case InputKind::KeyDown: ui.keyDown((Key)e.id); break;
+            case InputKind::KeyUp: ui.keyUp((Key)e.id); break;
+            case InputKind::LaneDown: ui.layerDown(e.id, e.block, e.frame); break;
+            case InputKind::LaneUp: ui.layerUp(e.id); break;
+            case InputKind::Turn: ui.turn(e.id, e.delta); break;
+        }
+    }
+}
+
+void Input::collect() {
     const uint32_t ms = HAL_GetTick();
     // an expander holds its interrupt line until it is read; a missed edge would leave it held, so every pad is also read every 50 ms
     const bool sweep = ms - lastPoll_ >= 50;
@@ -134,6 +176,8 @@ void Input::poll(app::Ui& ui) {
         // cleared BEFORE the read: an interrupt during the read arms the next one instead of being lost
         pending_[p] = 0;
         armed_[p] = false;
+        const uint32_t now = perf::cycles(), at = stamp_[p].take(now);
+        if (now - at > stats_.maxWaitCycles) stats_.maxWaitCycles = now - at;
         uint16_t s;
         if (!readPad(p, s)) {
             if (++failures_ >= 3) { resetI2C3(); failures_ = 0; }
@@ -152,12 +196,10 @@ void Input::poll(app::Ui& ui) {
             }
             if (p == Layer) {
                 if (b >= 10) continue;
-                if (down) ui.layerDown(b);
-                else ui.layerUp(b);
+                queue(down ? InputKind::LaneDown : InputKind::LaneUp, (uint8_t)b, 0, at);
             } else {
                 const Key k = p == Left ? kLeftKeys[b] : kRightKeys[b];
-                if (down) ui.keyDown(k);
-                else ui.keyUp(k);
+                queue(down ? InputKind::KeyDown : InputKind::KeyUp, (uint8_t)k, 0, at);
             }
         }
     }
@@ -169,7 +211,12 @@ void Input::poll(app::Ui& ui) {
         if (d) {
             activityMs_ = ms;
             if (dark_) { wakeAsked_ = true; continue; }
-            ui.turn(kKnobOfEncoder[i], d * kDirection[i]);
+            // one event per poll as before; a delta past int8 (never seen: 127 detents in one main-loop pass) is split, not clipped
+            for (int v = d * kDirection[i]; v;) {
+                const int step = v > 127 ? 127 : v < -127 ? -127 : v;
+                queue(InputKind::Turn, kKnobOfEncoder[i], (int8_t)step, perf::cycles());
+                v -= step;
+            }
         }
     }
 }

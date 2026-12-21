@@ -89,8 +89,9 @@ Check in this order; each step names what to change if it fails.
    the AMP on a bass part; COMP ON on the drums. On the board only: the CPU cost (MIXER view 2 CPU LOAD with each effect on; the shared
    effects are estimated at ~12% of a block, each amp 11-17%: docs/FX_ANALYSIS.md), the D-cache (`DBOY_DCACHE`, off today: the reverb and the
    delay lines make many SDRAM reads per sample), and that loading a project clears the old tails. The shared effects count in the MIXER's cost
-   (an EFFECTS line on view 2; each amp is added to its part's line) and are the first things the degrade ladder gives up: reverb, delay, compressor,
-   chorus off in that order, then an amp goes clean and off (a bypass, the settings stay). Not p-lockable yet.
+   (an EFFECTS line on view 2; each amp is added to its part's line). The degrade ladder's order is the table `cost::kShedOrder` (design §12.3):
+   the parts' own options first, then an amp goes clean and off, then chorus and reverb off, voices last; the delay and the compressor are never
+   shed (a bypass, the settings stay). Not p-lockable yet.
 
 12. **Presets and wavetables.** Copy the folder `tools/make_sd_content.py` makes (the firmware image at the card's root, `CATHODE/WT/wtNNN.wtp`).
    BROWSE (FILE key) lists 200 presets in 12 categories; the preview plays three notes, and a preset that plays a wavetable bank loads it first
@@ -100,16 +101,16 @@ Check in this order; each step names what to change if it fails.
 
 13. **Preset effects.** Load a library preset in BROWSE (OK): the FX screen (bottom-left key, SENDS view) shows the part's sends and AMP shows its amp; the
    preview and the loaded part both play through them. Check the CPU load (MIXER view 2): a preset with reverb + delay + chorus + amp is the heaviest case; the
-   voices are trimmed to fit and the degrade ladder gives the effects up first (docs/FX_ANALYSIS.md). Undo (SHIFT + ○) right after a load brings the old effects back.
+   voices are trimmed to fit and the degrade ladder sheds in the order of `cost::kShedOrder` (cost/Degrade.h). Undo (SHIFT + ○) right after a load brings the old effects back.
 14b. **FX locks.** Play a pattern with a reverb or delay that has a send of 0 on the part. Hold a step until it says its lock is open, press the FX key (SENDS), turn REVERB to full: that step alone throws the part into the reverb and the tail rings on after it. Then AMP (with an amp on): lock DRIVE on a step. Listen for clicks at the step edges (the send is smoothed, the amp knobs glide). STOP in the middle of a locked step: the send must not stay up. Watch the CPU load on a step that wakes an effect.
 14. **Preset files.** Boot with the card from `tools/make_sd_content.py` (197 files in /CATHODE/PRESETS, no INDEX.PIX): BROWSE should list 200 presets. Time the
    boot with and without INDEX.PIX (a start after a change reads the 197 files, the next save writes the index, and the start after that should read only the folder listing and the index).
    Power-cycle once more and check that INDEX.PIX is not rewritten (its date stays). Scroll BROWSE and preview a preset: the first preview of a preset reads its file
    (should be a few ms; the audio must not glitch). Copy a new `.PRS` (tools/prs.py new) into the folder, restart: it appears last in its category. Put a damaged
-   file there (change one byte): the boot toast says "1 PRESET FILE IGNORED". Pull the card while BROWSE is open and press OK: PRESET FILE CANNOT BE READ.
+   file there (change one byte): the boot toast says "PRESETS IGNORED: 1". Pull the card while BROWSE is open and press OK: PRESET UNREADABLE.
    **Saving:** load a library preset, go to a sound page, change the cutoff, SHIFT + OK, edit the name, OK: the toast says SAVED, the file is in /CATHODE/PRESETS, BROWSE lists it, and
    after a restart it is still there with no rebuild (INDEX.PIX date changed at the save, not at boot). Time the save (the screen says SAVING PRESET... while the index is written, 25 small card writes for 197 presets; if it takes more than a second, write only the changed entry).
-   SHIFT + OK again, knob 4 to REPLACE, OK twice: the file is rewritten. Try a card with its write-protect on: THE CARD COULD NOT BE WRITTEN and nothing changes.
+   SHIFT + OK again, SAVE AS to REPLACE, OK twice: the file is rewritten. Try a card with its write-protect on: THE CARD COULD NOT BE WRITTEN and nothing changes.
 
 15. **Sample browser** (`docs/SAMPLE_BROWSER.md`). With the stock card, on a sampler lane: hold SHIFT and turn B1 through every folder (the order is the card's own, after the built-in six; report if it is not usable), let go and turn B1. Spin it fast with the pattern playing: the knob must feel free (a preview reads the card, so a spin is heard at its first detent and where it stops) and the audio must not glitch. Check on the hardware that SHIFT and a knob are comfortable together with one or two hands. Long names: the cell cuts them, the toast must show them whole. In STEP 2/3 give three steps a sample in another folder, undo the last, save, restart, load: the locks are there. REC, keep a take of 15 s, restart: on a sample knob its name and TOO LONG TO PREVIEW show, and it plays on a lane. With a folder `Sample/Rec` on the card: a take goes in there, and a project saved with it finds it after a restart.
 

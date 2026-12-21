@@ -1,0 +1,71 @@
+#pragma once
+// A kit (design 16.3, issue C07 #335): the ten lane sounds and the effect settings, with no rhythm. Loading one swaps every sound and keeps the
+// Grounds. A kit file is the project file's KIT and FX sections on their own (app/ProjectFile.h v10::writeKit): no new format, so any
+// project file also reads as a kit. The kit bank is the kits the device holds in RAM, read from the card when it starts, so nothing on a
+// landing path reads the card (16.5).
+#include <string.h>
+
+#include "app/FxParams.h"
+#include "app/Model.h"
+#include "core/Capacity.h"
+
+namespace app {
+
+struct Kit {
+    char name[sizeof(Project::name)];
+    Sound sounds[cap::kLanes];
+    FxSettings fx;
+    uint8_t kit;   // the factory kit it is (FactoryKits.h id), or grew from (a project's), 0 none: a kit file's (its META holds only the name)
+};
+
+// The project's sounds and effects (and its factory kit id) as a kit named `name`.
+void kitOf(const Project& pj, const char* name, Kit& out);
+// Kit `k` onto the project: every lane's sound and the effects. What the player set on the lane stays: its MIDI channel and note, and its
+// mute (a performance state, like a Ground's). A lane whose engine changes loses its engine locks in every Ground (they named the old
+// engine's values), as setEngine. Bounded (a pass over each Ground's lock pool at most once a lane), no allocation, no card: the main loop
+// under an AudioHold, or the sequencer at a landing.
+void applyKit(Project& pj, const Kit& k);   // (the project takes the kit's factory id)
+void applyKitSound(Project& pj, int lane, const Sound& s);   // one lane of it, by the same rules
+// The parts of those for a landing (app/KitSwap.h), which clears locks in the Grounds that can play before the main loop sees it land:
+void putKitSound(Sound& s, const Sound& in);                  // `in` onto `s`, keeping the lane's MIDI channel, note and mute
+uint16_t kitEngineLanes(const Project& pj, const Kit& k);     // a bit per lane whose engine `k` changes
+void clearEngineLocks(Ground& g, uint16_t lanes);             // the engine-range locks of `lanes`: one pass over the pool, however many lanes
+
+// A kit swap on the bar (C07b): the main loop stages the kit and posts LandKind::KitSwap; the sequencer lands it on its step line. Each side
+// writes only its own counter. The staged kit is the interrupt's to read from the post until it has landed (posted == landed), so the main loop
+// stages the next one only then. engineLanes: the lanes the last landing changed the engine of; the main loop clears their engine locks in
+// the Grounds the landing did not (settled == landed after that).
+struct KitSwapLog {
+    volatile uint8_t posted = 0;        // swaps posted (main loop); a landing's `v`
+    volatile uint8_t landed = 0;        // swaps landed (sequencer)
+    volatile uint8_t settled = 0;       // landings whose other Grounds the main loop has cleared (main loop)
+    volatile uint16_t engineLanes = 0;  // written before `landed`
+    Kit* staged = nullptr;              // the kit waiting to land (main.cpp gives it a slot on the SDRAM heap)
+};
+inline bool kitPending(const KitSwapLog& k) { return k.posted != k.landed; }
+
+// The kits in RAM: a fixed array the caller gives (main.cpp news it on the SDRAM heap), filled when the device starts.
+class KitBank {
+   public:
+    void init(Kit* kits, int capacity) {
+        kits_ = kits;
+        cap_ = capacity;
+        n_ = 0;
+    }
+    void clear() { n_ = 0; }
+    Kit* next() { return n_ < cap_ ? &kits_[n_] : nullptr; }   // the slot the next add() fills (read a file straight into it)
+    bool add() { return n_ < cap_ ? (++n_, true) : false; }
+    int count() const { return n_; }
+    const Kit& at(int i) const { return kits_[i]; }
+    int find(const char* name) const {
+        for (int i = 0; i < n_; ++i)
+            if (strncmp(kits_[i].name, name, sizeof(kits_[i].name)) == 0) return i;
+        return -1;
+    }
+
+   private:
+    Kit* kits_ = nullptr;
+    int cap_ = 0, n_ = 0;
+};
+
+}  // namespace app

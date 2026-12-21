@@ -1,0 +1,61 @@
+#pragma once
+// The twelve Starters (issue C03 #164; design L15, 16.11): a Starter card makes a Ground and deals the kit it plays. The data is each
+// Starter's brief in content/deck/cards.json, checked and baked by tools/starters.py into StarterTable.inc; this file is its shape and
+// the one function that deals it. Each names its factory kit (C09) and carries its key, scale and progression (H06).
+#include <stdint.h>
+
+#include "app/FactoryKits.h"
+#include "app/Model.h"
+#include "app/Roles.h"
+#include "core/Capacity.h"
+#include "core/Id.h"
+
+namespace app {
+
+// A lane of a Starter: the lane head and steps it plays. Its sound is the kit's (app/FactoryKits.h): lane i plays the kit's sound i.
+struct __attribute__((packed)) StarterLane {
+    Role role;            // the kit's sound's role: the lane's Energy response (PITCH is resolved from it by tools/starters.py into `pitch`)
+    uint8_t mute;
+    uint8_t source, world, channel, combine;   // Source; a world source's slot, channel and Combine
+    uint8_t len, root, gate, pitch;            // steps, MIDI root, gate in 32nds of a step, app::Follow
+    int8_t base;
+    uint8_t range;
+    int8_t micro;         // every hit's timing offset, ticks (a late snare)
+    uint8_t prob;
+    uint8_t chord;        // a kChords index locked on every hit (LS_CHORD), 0 none
+    const char* hits;     // X accent, x hit, o ghost, 2 3 4 a ratchet, . rest; repeated over `len` ("" on a lane the world plays alone)
+    uint16_t note0;       // its notes in kStarterNotes: one per hit, repeated
+    uint8_t nNotes;
+};
+
+struct StarterWorld {
+    core::UnitId type;    // kNoUnit: the slot stays empty (a world this build lacks; its lanes play their steps)
+    uint8_t knobs[cap::kWorldKnobs];
+    uint8_t mischief, quantize, cycle, hear;
+    uint32_t seed;
+};
+
+struct StarterDef {
+    uint16_t card;        // its id in the deck (app/Cards.h)
+    uint8_t kit;          // its factory kit (app/FactoryKits.h)
+    uint16_t bpm;
+    uint8_t swing, rest, bars;
+    uint16_t lane0;       // its lanes in kStarterLanes (lane 1 first); the lanes after them stay empty
+    uint8_t nLanes;
+    StarterWorld worlds[cap::kWorldSlots];
+    uint8_t key, scale;   // the project's, when the Starter starts one (kit): a Ground has no key of its own (H06)
+    ChordSlot prog[cap::kChordSlots];
+    uint8_t nChords, rate, stack, spread, wander;
+};
+
+#include "app/StarterTable.inc"   // kStarterNotes, kStarterLanes, kStarters: generated, never edited by hand
+
+constexpr int kStarterCount = (int)(sizeof(kStarters) / sizeof(kStarters[0]));
+
+const StarterDef* starterByCard(uint16_t card);   // nullptr: not a Starter
+// Starter `card` makes Ground `ground` (its own tempo and swing, progression, worlds, lane heads and steps) and, with `kit`, deals its
+// factory kit onto the lanes (sounds and effects, by applyKit's rules; the Starter's mutes) and sets the project's key and scale: a song started from it. False, and nothing changes, when `card` is not a Starter. Main loop only: the caller
+// holds the audio (AudioHold) when the project is playing, as for any load.
+bool dealStarter(Project& pj, uint16_t card, int ground, bool kit);
+
+}  // namespace app

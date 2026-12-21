@@ -5,7 +5,9 @@
 #include <string>
 #include <vector>
 
+#include "app/HotSet.h"
 #include "app/ProjectFile.h"
+#include "app/Sequencer.h"
 #include "app/Services.h"
 
 struct MemSink : app::ByteSink {
@@ -43,11 +45,21 @@ class HostServices : public app::Services {
     std::vector<Preview> previews;
     float load = 0.0f;
     int level = 0;
-    int active[app::kParts] = {};
+    int active[app::kSounds] = {};
     bool autoDeg = true;
     int stops = 0;
     app::Project scratch;
     const app::SampleLib* lib = nullptr;   // the samples projects are written and read against (their paths go into the file)
+    const app::HotSet* hot = nullptr;      // role scroll's built alternates (app/HotSet.h; null: none)
+    const app::HotSet* hotSet() const override { return hot; }
+    const app::Sequencer* seq = nullptr;   // the world slots the WORLD page draws (null: none)
+    float listenNow[cap::kListenPoints] = {};   // what the LISTEN page shows the selected lane's points getting
+    float listenOut(int, int point) override { return point >= 0 && point < cap::kListenPoints ? listenNow[point] : 0.0f; }
+    bool worldView(int slot, worlds::SlotView& out) override {
+        if (!seq || slot < 0 || slot >= cap::kWorldSlots) return false;
+        seq->worldView(slot, out);
+        return true;
+    }
 
     uint32_t nowMs() override { return now; }
     uint32_t random() override {
@@ -55,8 +67,8 @@ class HostServices : public app::Services {
         return seed;
     }
     void auditionSample(int s) override { auditions.push_back(s); }
-    const char* auditionWhy = nullptr;   // what the card would say about the sample auditioned
-    const char* auditionProblem() override { return auditionWhy; }
+    app::Toast auditionWhy = app::Toast::None;   // what the card would say about the sample auditioned
+    app::Toast auditionProblem() override { return auditionWhy; }
     void auditionSlice(int s, int k) override { sliceAuditions.push_back(k); }
     // a recorder that does what the test says
     bool recOn = false, recListening = false, recRoom = true;
@@ -139,6 +151,14 @@ class HostServices : public app::Services {
     float cpuLoad() override { return load; }
     int degradeLevel() override { return level; }
     void setAutoDegrade(bool on) override { autoDeg = on; }
+    void throwSend(int lane, int slot, bool on) override {   // THROW: the bits the panel holds (a bit per lane, per send slot)
+        if (lane < 0 || lane >= 32 || slot < 0 || slot > 1) return;   // count-ok: a test double's bounds
+        thrown[slot] = on ? (thrown[slot] | (1u << lane)) : (thrown[slot] & ~(1u << lane));
+    }
+    uint32_t thrown[2] = {};   // count-ok: slots A and B
+    uint32_t slotOff = 0, insertOff = 0;   // MIDI's switches (#400): a bit per send slot, per lane, that is off
+    void slotOn(int slot, bool on) override { slotOff = on ? slotOff & ~(1u << slot) : slotOff | (1u << slot); }
+    void insertOn(int lane, bool on) override { insertOff = on ? insertOff & ~(1u << lane) : insertOff | (1u << lane); }
     void stopAllSound() override { ++stops; }
     int held = 0, holds = 0;   // holdAudio: open now, and how many times
     void holdAudio(bool h) override { held += h ? 1 : -1; holds += h; }

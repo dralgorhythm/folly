@@ -5,6 +5,9 @@
 
 #include "app/Model.h"
 #include "app/SampleLib.h"
+#include "audio/Sounds.h"
+#include "audio/StealFade.h"
+#include "core/Capacity.h"
 
 // The sampler instrument: a part whose lanes each play their own sample (the mockup's playSample). Each voice reads a mono 16-bit
 // sample from SDRAM with linear interpolation, through a soft clip, a state-variable filter whose cutoff sweeps down from an envelope
@@ -44,22 +47,27 @@ struct SampleHit {
     float wheelAmt = 0, pressAmt = 0;    // MOD WHL and AFTERT, on the cutoff
 };
 
-// `vel` is the step's velocity scaled by the lane level (0..127), `partLevel` 0..1. Returns false if the lane has no playable sample.
-bool makeHit(const app::Lane& lane, const app::Lock* locks, int nLocks, int semis, float vel, float partLevel, const app::SampleLib& lib,
-             double sampleRate, SampleHit& out);
+// `smp`: the sampler's pages (sounds::samplerPages). `vel` is the step's velocity scaled by the lane level (0..127), `partLevel` 0..1. `key`:
+// the project's (0..11), which a pitched sample's root is tuned to (SampleLib::keyShift); -1: as it is. Returns false if the pages name no
+// playable sample.
+bool makeHit(const sounds::Pages* smp, const app::Lock* locks, int nLocks, int semis, float vel, float partLevel, const app::SampleLib& lib,
+             double sampleRate, SampleHit& out, int key = -1);
 
 // Narrows a hit to a slice: its region, its own pitch, level and direction, and FIT. `flip`: this hit plays the other way round. False: the map is not for this
 // sample as it is now, or has no such slice. The hit must not play then: the whole sample would sound where a slice was meant.
-bool applySlice(SampleHit& h, const app::Lane& lane, const app::SliceMap& m, int slice, bool flip, int bpm, int laneIndex);
+bool applySlice(SampleHit& h, const sounds::Pages* smp, const app::SliceMap& m, int slice, bool flip, int bpm, int laneIndex);
 
 // A hit that loops, on the points AUTO found for its sample. If they have not been found yet it plays on the knobs' points.
 void applyLoopFit(SampleHit& h, const app::Project& pj, int sample);
 
+class SamplerPool;
+
 class Sampler {
    public:
-    static constexpr int kVoices = 8;
+    static constexpr int kVoices = 8;   // a sampler's slots (a hit's handle names one); the voices behind them come from the pool
 
-    void init(double sampleRate);
+    // `pool`: the voices this sampler shares with the others (the instrument's). Without one it gets a pool of its own, kVoices deep.
+    void init(double sampleRate, SamplerPool* pool = nullptr);
     // Starts a hit `offset` samples into the next render; at most `maxVoices` sound at once (the oldest is faded out). Returns a
     // handle for release (unique per hit), or -1.
     int32_t start(const SampleHit& h, int maxVoices, int offset);
@@ -69,15 +77,18 @@ class Sampler {
     void setPressure(float v) { pressure_ = v; }
     void stopAll();                              // a fast fade on everything
     void cut(int cutLane);                       // a fast fade on one lane's slices
-    int active() const;
+    int active() const;          // hits sounding
+    bool busy() const;           // a hit sounds, or the fade-out of a voice the pool took to another sampler still plays
 
    private:
-    struct Voice {
+    friend class SamplerPool;
+    // A voice is its hit plus what the hit has done so far. A new hit resets only the second (perf audit W8: assigning a whole fresh Voice built
+    // a 360-byte temporary, cleared it and copied it, about 440 instructions of a note-on's 2,000).
+    struct Run {
         bool on = false;
         uint32_t gen = 0;
         uint32_t age = 0;
         int startIn = 0, releaseIn = -1;   // samples until the hit starts / the gate ends (-1: not scheduled)
-        SampleHit h;
         double pos = 0;
         int stage = 0;                     // 0 waiting, 1 attack, 2 decay/sustain, 3 release, 4 fast fade (stolen / choked)
         float env = 0, fadeStep = 0;
@@ -91,23 +102,68 @@ class Sampler {
         float gl = 1, gr = 1;
         int coefIn = 0;
         bool moving = false;       // something in MOD or GRIT moves this hit
+        uint8_t kind = 0;          // which voice loop plays it (Sampler.cpp kindOf: the parts it uses)
         int modIn = 0;
         float lfoPhase = 0, wanderT = 0, ampMod = 1, cutMul = 1;
         double stepMul = 1;
-        uint32_t rng = 1;
+        uint32_t rng = 0x9E3779B9u;
         float mu = 0, lmuInv = 0;
         int cutIn = -1;            // a slice: samples until the next slice of its lane cuts it (-1: nothing yet)
         float cutSecs = 0.002f;    // ... over this long: the attack of the slice that takes over, so at the loop's own tempo the two add up to the loop
     };
+    struct Voice : Run { SampleHit h; };
     void fade(Voice& v, float seconds);
-    float sampleAt(const Voice& v, double pos) const;
     void updateFilter(Voice& v);
     void modulate(Voice& v);
     float jitter(Voice& v);
+    void drop(int slot);   // the slot's voice has ended: it goes back to the pool
+    void renderVoice(Voice& v, float* left, float* right, int frames);   // adds one voice's next `frames` samples (the loop its kind names)
+    template <int F> void renderAs(Voice& v, float* left, float* right, int frames);
+    using RenderFn = void (Sampler::*)(Voice&, float*, float*, int);
+    static const RenderFn kRender[];   // renderAs<kind>, one a combination of the parts
     double sr_ = 44100.0;
-    Voice v_[kVoices];
+    // The note-on's libm results and what they came from (NaN: nothing yet), so a hit like the lane's last skips expf, powf, sinf, cosf
+    struct Consts {
+        float pan = __builtin_nanf(""), gl = 1, gr = 1;
+        float hpf = __builtin_nanf(""), hpA = 0;
+        float decayTau = __builtin_nanf(""), decayK = 0;
+        float releaseTau = __builtin_nanf(""), releaseK = 0;
+        float bits = __builtin_nanf(""), levels = 0;
+        float oneShotK = 0;   // a one-shot's release: the rate's alone
+    } k_;
+    bool wheelOn_ = false;
+    Voice* v_[kVoices] = {};   // a slot holds a pool voice while its hit sounds (nullptr: idle)
+    SamplerPool* pool_ = nullptr;
     uint32_t gen_ = 1, age_ = 0;
     float wheel_ = 0, pressure_ = 0;
+};
+
+// The voices the samplers share (design: one pool, cap::kSamplerVoices). A slot holds a voice only while its hit sounds: the voice comes from
+// here at the hit's start and goes back when it has ended. Audio interrupt only, like the samplers.
+class SamplerPool {
+   public:
+    void init(int voices);   // voices <= cap::kSamplerVoices; boot only
+    int size() const { return n_; }
+    int inUse() const;
+    int peak() const { return peak_; }            // the most voices in use at once since init
+    uint32_t steals() const { return steals_; }   // hits that took a sounding voice because none was free
+
+   private:
+    friend class Sampler;
+    using Voice = Sampler::Voice;
+    struct Owner { Sampler* s = nullptr; int8_t slot = -1; };
+    Voice* acquire(Sampler* s, int slot);   // the lowest free voice, or nullptr
+    // Every voice sounds: the quietest one already fading out, else the oldest hit. Taken from its sampler (ownSlot >= 0: the asking sampler's own).
+    Voice* victim(const Sampler* asking, int& ownSlot);
+    void give(Voice* v, Sampler* s, int slot);
+    void release(Voice* v);
+    void fadeOut(Sampler* from, Voice& v);   // a voice taken from another sampler fades out there (audio/StealFade.h)
+    StealFades<Sampler> fades_;
+    int index(const Voice* v) const;
+    Voice v_[cap::kSamplerVoices];
+    Owner own_[cap::kSamplerVoices];
+    int n_ = 0, peak_ = 0;
+    uint32_t steals_ = 0;
 };
 
 }  // namespace audio

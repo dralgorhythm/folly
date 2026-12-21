@@ -6,11 +6,14 @@
 #include "app/CostBridge.h"
 #include "app/Model.h"
 #include "app/SampleLib.h"
+#include "app/LockShelf.h"
 #include "app/Sequencer.h"
-#include "app/Ui.h"
+#include "app/Transport.h"
 #include "audio/AudioRenderer.h"
 #include "audio/PatchMap.h"
+#include "audio/Resolver.h"
 #include "audio/Sampler.h"
+#include "audio/Sounds.h"
 #include "cost/Governor.h"
 #include "fx/FxSection.h"
 #ifndef DBOY_LEAN_DEFAULT
@@ -21,7 +24,10 @@
 #endif
 #if DBOY_LEAN
 #include "lean/LeanPart.h"
+#include "audio/EngineLanes.h"
+#include "audio/Listens.h"
 #endif
+namespace engines { struct EngineDesc; }
 #ifndef DBOY_OLD_ENGINE
 #define DBOY_OLD_ENGINE 1   // 0: only the lean voice is built in (the board: seven of the CATHODE engine would not fit the SDRAM)
 #endif
@@ -38,18 +44,25 @@ class Instrument : public AudioRenderer, public app::NoteSink {
    public:
     // Allocates the engines and the tables (SDRAM on the board): before the audio starts.
     void init(double sampleRate, app::Project& pj, app::Transport& tp, const app::SampleLib& lib);
+    ~Instrument() override;   // what init allocated (the board never destroys it; the host tests make hundreds)
     // The share of the last block's budget that rendering took (0..1+); the board passes the cycle counter's reading.
     void setLoadSource(float (*fn)()) { loadFn_ = fn; }
+    // The card's wavetable banks (audio/WaveBanks.h) the engine lanes read; a PRISM lane recompiles when their gen() moves (a bank landed or went).
+    void setBanks(const WaveBanks* banks);
     void setClockMs(uint32_t (*fn)()) { msFn_ = fn; }
     // MIDI: the queue the UART fills (drained at the start of every block, so a note lands within one block) and the function that
     // sends a 3-byte message (called from the audio interrupt). Lanes play and send on their channels (Project::midi, app/MidiMap.h).
     // `out` queues whole 3-byte messages, all or none, and returns false when it did not (the socket is behind: a note-on is dropped,
     // and its note-off is then never sent). It must always take a note-off while fewer than 64 notes are out (midi/MidiOutRing.h).
     void setMidi(midi::SpscQueue<64>* in, bool (*out)(const uint8_t* bytes, int n)) { midiIn_ = in; midiOut_ = out; }
+    // MIDI DIN control (#400): the messages midi::ControlMap names (PC, CC69 and the effects' CCs) go on to this queue for the main loop
+    // (Ui::midiControl) instead of the lanes. None set: they are dropped.
+    void setControlOut(midi::SpscQueue<64>* q) { ctlOut_ = q; }
     // The effects (fx/FxSection.h): main loop. Empties every delay line and reverb tail after a project load (they hold the old project's
     // sound). The audio interrupt skips the effects for the moment this takes (a few ms); it returns when they are empty.
     void clearFx();
     const fx::FxSection& effects() const { return fx_; }
+    fx::FxSection& effects() { return fx_; }   // the browser's effect-model A/B (web_api wb_fx_model); the project reaches it through apply()
     SharedTables& sharedTables() { return *tables_; }   // the wavetable banks the main loop publishes into
     bool fxFault() const { return fx_.fault(); }   // an effect holds garbage: the main loop calls clearFx()
     // The part on screen: a note on a channel no lane uses plays it.
@@ -58,7 +71,9 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // Which engine the CATHODE parts play through: the full engine (default) or the lean voice. Every CATHODE note ends with the switch (nothing is left to release a voice of the other engine); the sound that is left fades with the old engine's reset.
     void setLean(bool on);
     bool lean() const { return lean_; }
+    const lean::VoicePool& voicePool() const { return leanPool_; }
 #endif
+    const SamplerPool& samplerPool() const { return samplerPool_; }
 
     // AudioRenderer (audio interrupt)
     void beginBlock() override;
@@ -66,6 +81,9 @@ class Instrument : public AudioRenderer, public app::NoteSink {
 
     // app::NoteSink (called by the sequencer inside render)
     int32_t noteOn(const app::NoteStart& n, int offset) override;
+    uint8_t reserveAhead(int lane, const app::Lock* locks, int n) override;
+    void releaseAhead(uint8_t handle) override;
+    int aheadHeld() const;   // handles in use (tests: every reserve met its release)
     void noteOff(int part, int32_t handle, int offset) override;
     void sliceCut(int part, int lane) override { sampler_[part].cut(lane + 1); }
     // a step's effects locks (sends, the amp's knobs): the project's settings with them laid over for the step's length
@@ -83,6 +101,21 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // waits for this.
     bool stopsTaken() const { return stopsTaken_ == stopsAsked_; }
     void setAutoDegrade(bool on) { autoDegrade_ = on; }
+    // THROW (app::EngineControl::throwSend): a bit per lane per send slot, set by the panel, laid on the section at the next block
+    void throwSend(int lane, int slot, bool on) {
+        if (lane < 0 || lane >= app::kSounds || slot < 0 || slot >= cap::kSendSlots) return;
+        const uint32_t bit = 1u << lane;
+        throwWant_[slot] = on ? (throwWant_[slot] | bit) : (throwWant_[slot] & ~bit);
+    }
+    // MIDI's switches (app::EngineControl::slotOn, insertOn): a bit per send slot or lane that is OFF, laid on the section at the next block
+    void slotOn(int slot, bool on) {
+        if (slot < 0 || slot >= cap::kSendSlots) return;
+        slotOffWant_ = on ? (slotOffWant_ & ~(1u << slot)) : (slotOffWant_ | (1u << slot));
+    }
+    void insertOn(int lane, bool on) {
+        if (lane < 0 || lane >= app::kSounds) return;
+        insertOffWant_ = on ? (insertOffWant_ & ~(1u << lane)) : (insertOffWant_ | (1u << lane));
+    }
     // A render (SongExport): only this lane's notes and effects locks get through, -1 all of them. The sequencer still plays every lane, so its chances fall the same.
     // The SYNC sockets. `in`: the input's level; `out`: the output's pulse and gate. Read and written from the audio block, so they must be quick
     void setSyncPins(bool (*in)(), void (*out)(bool pulse, bool gate)) { syncIn_ = in; syncOut_ = out; }
@@ -91,24 +124,66 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void setRendering(bool on) { rendering_ = on; }   // nothing goes out of the MIDI socket and what comes in is dropped: a render is not a performance
     bool autoDegrade() const { return autoDegrade_; }
     void reseed() { if (seq_) seq_->reseed(); }
+    const app::HitRing* hitRing() const { return ring_; }   // PRINT's (app/Print.h): read under an AudioHold
+    // What lane `lane`'s listen point `point` got in the last block, -1..1 (a float read across threads: one word, a block stale at worst).
+    float listenOut(int lane, int point) const {
+#if DBOY_LEAN
+        if (lane >= 0 && lane < cap::kLanes && point >= 0 && point < cap::kListenPoints) return listens_.out(lane, point);
+#endif
+        (void)lane; (void)point;
+        return 0.0f;
+    }
+    bool worldView(int slot, worlds::SlotView& out) const { if (!seq_ || slot < 0 || slot >= cap::kWorldSlots) return false; seq_->worldView(slot, out); return true; }   // the WORLD page's: under an AudioHold
 #if DBOY_LEAN
     // The CATHODE parts play through the lean voice (true) or the CATHODE engine, taken by the audio interrupt at the start of a block (the board's debug event).
     // setLean() itself is for a caller that is the only thread (the host tests, the web build).
     void requestLean(bool on) { push({ReqLean, 0, (int16_t)(on ? 1 : 0)}); }
 #endif
 
+    // ---- the main loop: locked patches a step ahead (P11 #235)
+    // Call every main-loop pass. For each lane whose next step starts locked notes, resolves and compiles their patch now, outside the audio
+    // interrupt, which then copies it at the note's start instead of building it there. A patch is used only if the note's locks and the
+    // sound's generation (Resolver) are still what it was built from; anything else builds in the interrupt as before and counts as late.
+    void prebuild();
+    struct AheadCounts { uint32_t used = 0, late = 0; };   // locked starts that took a prebuilt patch / built their own in the interrupt
+    const AheadCounts& aheadCounts() const { return ahead_; }
+
     // ---- status for the UI (any thread; a word each)
     int activeVoices(int part) const { return active_[part]; }
     // Where the audio block's cycles go, for the CPU meter and the debug mailbox. The board hands in the cycle counter; the host leaves it null and
     // every number stays 0. Running sums, written in the audio interrupt (a word-sized tear in a statistic is harmless).
     struct SectionCycles {
-        uint64_t part[app::kParts] = {}, sampler = 0, fx = 0, seq = 0, patchSum = 0, noteOnSum = 0;
-        uint32_t blocks = 0, starts = 0, noteOnMax = 0, patchMax = 0;   // a note start: the engine's noteOn, then the patch applied to its voices
+        uint64_t part[app::kSounds] = {}, sampler = 0, fx = 0, seq = 0, patchSum = 0, noteOnSum = 0;
+        uint32_t blocks = 0, starts = 0, builds = 0, noteOnMax = 0, patchMax = 0;   // a note start: the engine's noteOn, then its patch (builds: the
+                                                                                    // starts that made their own, from locks or a preview)
     };
-    void setCycleCounter(uint32_t (*fn)()) { cyclesFn_ = fn; }
+    void setCycleCounter(uint32_t (*fn)()) {   // after init (the sequencer is made there)
+        if (fn && !worst_) worst_ = new WorstBlock;
+        cyclesFn_ = fn;
+        fx_.setCycleCounter(fn);
+        if (seq_) seq_->setCycleCounter(fn);
+    }
+    const app::Sequencer* sequencer() const { return seq_; }   // its K3 split (board sessions)
+    void resetSequencerWorst() { if (seq_) seq_->resetWorstCycles(); }
     const SectionCycles& sectionCycles() const { return sec_; }
+    // The block whose sections took the most cycles since resetWorstBlock(): what each section took in it (blocks = 1), and the effects' split.
+    // For the board session (docs/BOARD_TESTING.md): is a peak the note starts, the locks, or the effects?
+    struct WorstBlock { SectionCycles sec; fx::FxSection::Cycles fx; uint64_t total = 0; };
+    const WorstBlock& worstBlock() const { static const WorstBlock kNone; return worst_ ? *worst_ : kNone; }   // on the heap, with the counter
+    void resetWorstBlock() { if (worst_) worst_->total = 0; }
+    // ---- the block clock (S12, #133): the audio interrupt stamps each block's start, the block count and the cycle counter's reading,
+    // so an input stamped with the cycle counter (board::Input, its BlockClock) can say which block it fell in and where in it.
+    // Main loop (any thread but the audio interrupt). The block whose span holds `cycles` (counted as blocks(): the first block is 1) and
+    // the sample inside it in `frame`. Before two blocks have run, or with no cycle counter, it answers the current block and frame 0.
+    uint32_t blockAt(uint32_t cycles, uint16_t* frame) const;
+    uint32_t blocks() const { return bc_.n; }   // blocks begun since init
     float cpuLoad() const { return governor_.smoothedLoad(); }
     int degradeLevel() const { return level_; }
+    // K6 board sessions (DBOY_SEQ_CYCLES builds only): how often the governor changed level, and the blocks spent at each level
+    static constexpr int kTraceLevels = 8;   // the ladder's rungs a trace keeps apart (the last also counts any deeper)
+    struct LevelTrace { uint32_t changes = 0; uint32_t blocks[kTraceLevels] = {}; };
+    const LevelTrace& levelTrace() const { return trace_; }
+    void resetLevelTrace() { trace_ = LevelTrace{}; }
     float peak(int ch) const { return peak_[ch]; }   // the output's peak since the last clearPeaks (the level LEDs)
     void clearPeaks() { peak_[0] = peak_[1] = 0.0f; }
 
@@ -127,8 +202,10 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // a CATHODE note event waiting for its sample inside the block
     struct Ev {
         uint8_t on, part, note;   // note: index into notes_[part]
+        uint8_t live;             // 1: a key, MIDI or a preview (no musical tick: DRIFT draws from the lane's clock)
         uint16_t gen;
         int16_t offset;
+        core::Tick tick;          // a step's hit: its tick (DRIFT's dice)
         float vel;
         uint8_t nLocks;
         app::Lock locks[app::kLocksPerStep];
@@ -189,13 +266,16 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void endPreview();
     void renderCathode(int from, int to);
     int heldNotes(int part) const;
-    void applyVoicePatch(int part, int v, float vel01);   // brings voice v to the patch its note plays with
+    void applyVoicePatch(int part, int v, float vel01);
+    void countStart(uint32_t onCycles, uint32_t patchCycles, bool built);   // a note start's cycles into sec_ (board sessions)   // brings voice v to the patch its note plays with
+    void makeLocked(int part, const app::Lock* locks, int n);   // scratch_ = the part as a note with these locks plays it
     bool push(const Req& r);
 
     app::Project* pj_ = nullptr;
     app::Transport* tp_ = nullptr;
     const app::SampleLib* lib_ = nullptr;
     app::Sequencer* seq_ = nullptr;
+    app::HitRing* ring_ = nullptr;   // the sequencer's per-lane hit ring, on the heap beside it (20 KB, SDRAM)
     volatile int onlyLane_ = -1;
     volatile bool rendering_ = false;
     void runClock();
@@ -213,7 +293,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     int lastSource_ = 0;
     int32_t lastStep_ = -1;
     uint32_t blockFrames_ = 32;
-    bool following() const { return clockIn_ && !rendering_ && pj_->parts[0].pages[app::PG_GLOB][4] == 1; }
+    bool following() const { return clockIn_ && !rendering_ && sounds::clockSource(*pj_) == 1; }
     void setFollowed(int bpm);
     void clockReset();
     double sr_ = 44100.0;
@@ -222,45 +302,69 @@ class Instrument : public AudioRenderer, public app::NoteSink {
 
     SharedTables* tables_ = nullptr;
     uint32_t tablesSeen_ = 0;       // SharedTables::bankGen as the last block saw it
+    const WaveBanks* banks_ = nullptr;
+    uint32_t banksSeen_ = 0;        // WaveBanks::gen() as the last block saw it
 #if DBOY_OLD_ENGINE
-    CathodePart cathode_[app::kParts];
+    CathodePart cathode_[app::kSounds];
 #endif
 #if DBOY_LEAN
-    lean::Part leanPart_[app::kParts];
+    lean::VoicePool leanPool_;              // the synth voices the lanes share (cap::kVoices)
+    EngineLanes* lanes_ = nullptr;          // the C3 host (made in init: SDRAM heap on the board, ~9 KB): each CATHODE sound plays its engine row on its lane
+    engines::ModIn mod_[app::kSounds] = {}; // each sound's bend, wheel and pressure, as its lane reads them
+    uint32_t laneGen_[app::kSounds] = {};   // moves when a CATHODE sound's values or the tables move: its lane recompiles
     bool lean_ = DBOY_LEAN_DEFAULT != 0;
-    lean::Params leanBase_[app::kParts];   // the parts' patches in the lean voice's units (made when a patch changes, not at every note)
+    ListenHost listens_;                    // LISTEN (U05 #160): each lane's four columns into its ModIn::listen[], once a block
+    uint16_t lastBarPos_ = 0;               // world zero's bar position at the last block that read it (a fall is a bar line)
+    bool barPosValid_ = false;              // the last block read it (else no bar line is claimed)
+    void updateListens();
 #endif
     void ctlBend(int p, float v);
     void ctlWheel(int p, float v);
     void ctlPressure(int p, float v);
-    Sampler sampler_[app::kParts];
+    SamplerPool samplerPool_;   // the sampler voices the parts and the audition share (cap::kSamplerVoices)
+    Sampler sampler_[app::kSounds];
     Sampler audition_;
-    Patch base_[app::kParts];       // the part's own patch (its pages, the degrade bypasses), as its unlocked voices have it
+    Patch base_[app::kSounds];       // the part's own patch (its pages, the degrade bypasses), as its unlocked voices have it
     Patch scratch_;
-    VoiceState voices_[app::kParts][CathodePart::kVoices];
-    uint8_t type_[app::kParts];
-    uint8_t engineVoices_[app::kParts] = {};
-    Note notes_[app::kParts][kNotes];
+    sounds::Table locked_;           // makeLocked's resolved sound
+    // prebuild's patch per lane is EngineLanes' spare; what it was built from is here. state: 0 none, 1 the main loop is writing it, 2 ready.
+    // The interrupt reads it only when ready (the main loop cannot run inside the interrupt, so a ready one holds still while it is read).
+    // engine: the row it was compiled for (a lane can be rebound to another engine without a new generation: never copy one row's patch into another's)
+    struct Ahead { volatile uint8_t state = 0; uint8_t n = 0; uint32_t gen = 0; const engines::EngineDesc* engine = nullptr; app::Lock locks[app::kLocksPerStep]; };
+    Ahead aheadOf_[app::kSounds];
+    AheadCounts ahead_;
+    // reserveAhead's locks: two steps in flight per lane (the one sounding, the one read ahead). The audio interrupt alone touches it.
+    app::LockShelf<cap::kLanes * 2> reserved_;
+    sounds::Table aheadTable_;       // prebuild's resolved sound (main loop)
+    bool aheadFits(int p, const app::Lock* locks, int n) const;
+    VoiceState voices_[app::kSounds][CathodePart::kVoices];
+    core::UnitId type_[app::kSounds];   // the engine each sound's voices were started on (kTypeUnset: not yet)
+    static constexpr core::UnitId kTypeUnset = 0xFFFF;
+    uint8_t engineVoices_[app::kSounds] = {};
+    Note notes_[app::kSounds][kNotes];
     uint32_t noteOrder_ = 0;
     Ev ev_[64];
     int nev_ = 0;
 
     // The effects: with none in use the parts are summed straight into the output as before (bit for bit); otherwise each part has its
-    // own buffer pair, which the section amps, sends and mixes.
-    static constexpr int kFxFrames = 128;
+    // own buffer pair, which the section amps, sends and mixes. Sized to the board's block (I2S_BLOCK_SIZE 32): a longer render (a host
+    // test, an export) goes in 32-frame pieces, so every target runs the blocks the board runs (was 128: 7.5 KB of AXI the board never used).
+    static constexpr int kFxFrames = 32;
     fx::FxSection fx_;
-    float partL_[app::kParts][kFxFrames], partR_[app::kParts][kFxFrames];
-    float* outL_[app::kParts] = {};
-    float* outR_[app::kParts] = {};
+    int duckSource_ = 0;            // DUCK's source sound (X10b's DUCK row makes it a setting; lane 1, the kick, until then)
+    float partL_[app::kSounds][kFxFrames], partR_[app::kSounds][kFxFrames];
+    float* outL_[app::kSounds] = {};
+    float* outR_[app::kSounds] = {};
     volatile uint8_t fxHoldReq_ = 0, fxHoldAck_ = 0;
+    volatile uint32_t throwWant_[cap::kSendSlots] = {};   // THROW: the panel's (one writer)
+    volatile uint32_t slotOffWant_ = 0, insertOffWant_ = 0;   // MIDI's switches: the main loop's (one writer)
+    uint32_t slotOffOn_ = 0, insertOffOn_ = 0;                // what the section has
+    void laySwitches();
+    midi::SpscQueue<64>* ctlOut_ = nullptr;
+    uint32_t throwOn_[cap::kSendSlots] = {};               // what the section has (the audio's)
     bool useFx_ = false;            // this block's parts go through the effects section
     uint32_t sounding_ = 0;         // a bit per part that rendered anything into its buffers this block
     uint64_t previewFxUntil_ = 0;   // the preview's effects stay on until its notes have released (a few seconds after the last note-off)
-    struct FxOverride { bool on = false; uint8_t part = 0, n = 0; uint32_t token = 0, order = 0; app::Lock locks[app::kLocksPerStep]; };
-    FxOverride fxOv_[app::kLanes];   // per lane: the effects locks of the step it is playing
-    uint32_t fxOvOrder_ = 0;
-    int fxOvOn_ = 0;
-    app::FxSettings fxEff_;          // the project's effects with the locks laid over (when any is on)
     app::FxSettings previewFx_;     // the effects while a preset is previewed: the project's with the preset's sends, amp and shared settings on its part
 
     // the degrade ladder over the parts
@@ -268,15 +372,19 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     uint32_t ladderSig_ = 0;
     cost::Governor governor_;
     int level_ = 0;
-    ActionMask actions_[app::kParts] = {};
-    uint8_t cap_[app::kParts];
+    ActionMask actions_[app::kSounds] = {};
+    uint8_t shedColour_[app::kSounds] = {}, shedEngine_[app::kSounds] = {};   // the detail rungs taken (cost::PartDesc colourMask / engineMask)
+    uint8_t cap_[app::kSounds];
     // what the last block saw: most blocks nothing has changed, and a part's description and patch are not worked out again for nothing
-    app::Part seenPart_[app::kParts];
-    uint8_t seenAmp_[app::kParts];
-    cost::PartDesc desc_[app::kParts];
+    Resolver res_;                   // what the parts play with: the project's parts (base) and, owned here, eff (audio/Resolver.h)
+    uint8_t seenAmp_[app::kSounds];
+    uint8_t seenHeld_ = 0;   // the amp slots' binding the descriptions were made with (Project::ampHeld)
+    cost::PartDesc desc_[app::kSounds];
     uint8_t seenFx_ = 0xFF, seenIdle_ = 0xFF;
     int seenLevel_ = -1;
+    bool syncAll_ = true;           // the next syncParts runs every sound's pass, moved or not (the first block, a lean switch)
     bool autoDegrade_ = true;
+    LevelTrace trace_;
 
     // a preset preview: three notes on the part with the preset's patch
     Patch previewPatch_;
@@ -296,12 +404,18 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     MidiHeld held_[32];
     MidiSent sent_[kMidiSent];
 
-    volatile int active_[app::kParts] = {};
+    volatile int active_[app::kSounds] = {};
     uint32_t (*cyclesFn_)() = nullptr;
     SectionCycles sec_;
+    WorstBlock* worst_ = nullptr;
+    void noteWorst(const SectionCycles& s0, const fx::FxSection::Cycles& f0);
     volatile uint32_t stopsAsked_ = 0, stopsTaken_ = 0;
+    // the block clock: written by the audio interrupt at each block's start under `seq` (odd while it writes), read by blockAt
+    struct BlockStamp { volatile uint32_t seq = 0, n = 0, cycle = 0, period = 0, frames = 0; };
+    BlockStamp bc_;
+    void stampBlock();
     volatile float peak_[2] = {};
-    float partGain_[app::kParts] = {};
+    float partGain_[app::kSounds] = {};
 };
 
 }  // namespace audio

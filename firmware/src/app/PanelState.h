@@ -5,14 +5,15 @@
 
 #include "app/Params.h"   // PG_OSC1 (the sound page the panel opens on)
 
-// The shared mutable state of the panel: which mode and page are on screen, the selected lane and part, the step cursor and page, SHIFT, the open step
+// The shared mutable state of the panel: which mode and page are on screen, the selected lane, the step cursor and page, SHIFT, the open step
 // lock and the held layer key. Before this it was ~a dozen raw fields of app::Ui that every mode (a friend) read and wrote directly; now it is one value
 // the panel hands each mode by reference, with typed transitions (openLock/moveLock/closeLock, Hold::start/off) in place of the scattered field writes so
 // the lock/hold state machine has one owner (GitHub issue #33). It holds no pointers and no behaviour of its own: the Project, the Transport and the
 // collaborators live on app::Panel around it.
 namespace app {
 
-enum class Mode : uint8_t { Play, Step, Sound, Mixer, Browse, ProjectM, Song, Fx, Save, Record };
+// Song: unreachable since the L11 cut (no SONG key); the value stays so the web state's mode numbers hold until X07 renumbers them
+enum class Mode : uint8_t { Play, Step, Sound, Mixer, Browse, ProjectM, Song, Fx, Save, Record, Info, World, Listen, Source };   // append-only (the web state names them by number)
 
 enum class Key : uint8_t {
     Stop, Play, Rec, Up, Add, Down, Left, Ok, Right, Copy, Clear, Paste, Mute, Fill, StepK,   // left keypad
@@ -27,7 +28,7 @@ struct PanelState {
     int page = PG_OSC1;
     Mode backMode = Mode::Play;
     int backPage = PG_OSC1;
-    int sel = 0, part = 0, stepPage = 0, cursor = 0;
+    int sel = 0, stepPage = 0, cursor = 0;   // sel: the selected lane, whose sound every sound page edits (there is no PART state)
     bool shift = false;
 
     // the open step lock (p-locks): the step at [lockPat][lockLane].st[lockIdx], edited while open

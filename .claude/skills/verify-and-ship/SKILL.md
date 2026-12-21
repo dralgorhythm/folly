@@ -33,6 +33,36 @@ them, read them, and ship. Canonical process doc: `docs/WORKFLOW.md`.
    `gcc-arm-none-eabi` with `ARM_GNU_ROOT=/usr` works), Emscripten (web). See `docs/BRINGUP.md`.
 5. If red → fix → back to the smallest step that was green. If green → ship.
 
+## The redesign's gates (from #119 to #121; read the CI log, not just the badge)
+
+- **What CI runs.** T0 on every push: the change detector, the literal-count lint and the
+  manifest check (docs-only PRs stop here). T1 on any C++, test or CMake change: host build
+  and **every** host golden suite (screen, LCD pixel stream, audio render, hit list). T2 and T3
+  (ARM link + `.map` ratchet, QEMU instruction counts, WASM parity and web tests) run when their
+  inputs changed. T4 (Chrome site + every lesson) runs on `main` only, once per batch of merges,
+  with every tier whose inputs haven't passed yet; a red `main` auto-reverts the culprit or opens
+  a "main is red" issue, and merges wait. Run `web/test/site.mjs` locally when you touch `web/`. Don't push just to re-run CI: minutes are paid for.
+- **A check on `main` compares against a fixed base**: the pushed commit's own parent
+  (`github.event.before` / `HEAD^1`), never the moving `origin/main`, or a later merge makes an
+  earlier commit's run falsely red (d5cd663 read N07's new ids as removed). PRs use the base commit their merge ref was built on (`pull_request.base.sha`).
+- **Goldens of every kind** (screens, LCD stream, audio renders within stored tolerance, hit
+  lists `(tick, lane, vel, rank)`) follow the rule below: unchanged, or regenerated on purpose
+  with a manifest line: one new file `docs/manifest/<date>-<topic>.md` per PR (what, why, who
+  asked; see its README), so two PRs' lines never conflict. CI fails a golden change
+  with no line; the audit deputy reviews every line at wave close.
+- **Ledger.** `docs/LEDGER.md` holds a budget per owner per region. A floor not yet met is a
+  ratchet: the region may not get worse than `main`. Loosening a budget needs a manifest line.
+- **Slice report.** Every PR description states its delta: memory per region, instructions
+  per audio block per kernel (ARM build under QEMU `-icount`; host ns are recorded, never
+  gated), screen tiles per view, `count-ok` waivers, demo score. No delta, no merge.
+- **Two-sided lines.** Kernels rows (±3%) and `ITCM hot bytes placed` (±512 B) fail when you are
+  *better* than the line too: a line that lags stops gating. Red for "under" or "rose" is not a
+  regression; lower or raise the line to the printed figure in the same PR (a tightening, no
+  manifest line). Peak rows also have an absolute ceiling (`## Kernel ceilings`): several legal
+  +3% PRs can't add up past it; raising one is a loosening. **Re-seed your own drift:** a PR
+  whose change moves any Kernels row by more than 1% re-seeds that row from CI's figure, either
+  way; a `docs/manifest/` entry only when the row goes up. The drift never lands on the next PR.
+
 ## Golden screen gate
 
 `tests/app/golden/*.pgm` pins what every screen state renders. Refactors must keep it
@@ -48,9 +78,6 @@ green **with no change to the references**.
 
 ## Gotchas this catches (and one it doesn't)
 
-- **Schema drift:** `web/www/preset-schema.js` is generated from the firmware tables;
-  the quick gate fails if it's stale. Regenerate, don't hand-edit:
-  `tests/build/preset_schema content/data/wavetables > web/www/preset-schema.js`.
 - **Preset/wavetable data** is regenerated and diffed; if it rewrote `content/`, look
   at `git diff` — your generator inputs changed.
 - **FMA:** host tests build with `-mfma` on x86-64 (`tests/CMakeLists.txt`) because the goldens
@@ -58,6 +85,10 @@ green **with no change to the references**.
   that moves a few pixels on an x86 build without it is this, not your change.
 - **Not caught by `check_all.sh` on macOS:** a missing `<cmath>`/`<math.h>` include
   that only breaks the Linux build. Add includes yourself; confirm on another system.
+- **Not caught by anything: a WAV from the wrong voice.** The plain `render_song` plays the
+  CATHODE fork (engines fall back to its default sine), not the board. Audio for ears or
+  judgement comes from a `DBOY_LEAN` build (`render_song_lean`, `demo_listen`, `lean_bench`);
+  name the binary and commit beside the WAV (AGENTS house style).
 
 ## Firmware / hardware-touching changes
 
@@ -86,9 +117,15 @@ green **with no change to the references**.
    (RAM_D1 ~96% is the tight one; flash is ~58%).
 4. `gh pr create --base main` — fill the template: **What and why / Checked / Not
    checked (only on the board)**.
-5. A separate reviewer and tester go over it (they report; author fixes).
-6. `gh pr merge --squash --delete-branch` once green and reviewed — one commit per PR
-   on `main`. Never push to `main` directly.
+5. If the issue names a reviewer, get that review; otherwise green CI is the review.
+6. Merge with `tools/merge_pr.py N` only, as soon as the PR's own checks are green. Don't rebase
+   or rerun because `main` moved: only a conflict needs a merge of `main`. It refuses while `main`
+   is red: one owner (the integrator, unless the "main is red" issue names another) lands the fix
+   in one PR with `--fix`; don't copy the fix into your own PR, just retry once main is green. If your PR is reverted on `main` (a bot comment says so),
+   fix it and open a new PR. Merge `main` in only on a conflict or a changed contract you depend
+   on, never "to be safe". One commit per PR on `main`. Never push to `main` directly.
+   Subscribe to PR activity only on your own PR: a PR's events go to one session, so subscribing
+   to another stream's PR cuts its author off from CI (AGENTS rule 6). Read others' PRs with `gh api`.
 
 ## Feedback loop
 

@@ -17,21 +17,26 @@
 #include <nemesis/dsp/ForkConfig.h>
 
 #include "HostServices.h"
+#include "app/LedRules.h"
 #include "app/Model.h"
 #include "app/Params.h"
+#include "app/Roles.h"
 #include "app/SampleLib.h"
 #include "app/MidiExport.h"
 #include "audio/Recorder.h"
 #include "audio/SongExport.h"
 #include "app/Ui.h"
+#include "WebModel.h"
 #include "WebState.h"
 #include "app/WaveLib.h"
 #include "audio/Instrument.h"
 #include "audio/WaveStore.h"
-#include "gfx/BootImage.h"
 #include "gfx/Canvas.h"
 #include "gfx/Screen.h"
+#include "views/WorldView.h"
+#include "worlds/Registry.h"
 #include "midi/MidiTypes.h"
+#include "../play/PlayRun.h"   // (tests/play, through the tests/app include path) the headless play-through, for wb_play
 
 using namespace app;
 
@@ -115,10 +120,13 @@ struct WebFiles : audio::ExportFiles {
 };
 
 struct WebServices : HostServices {
+    bool worldView(int slot, worlds::SlotView& out) override;
+    float listenOut(int lane, int point) override;
     void previewPreset(int part, int preset) override;
     void auditionSample(int sample) override;
     void auditionSlice(int sample, int slice) override;
     void wavesChanged() override { wavesDirty = true; }
+    void throwSend(int lane, int slot, bool on) override;   // THROW: to the instrument (below, where it is declared)
     bool wavesDirty = false;
 
     // REC: the firmware's own recorder. A browser has no line input, so a short drum loop made of the built-in samples comes in where the cable would, with a gap after it
@@ -144,7 +152,7 @@ struct WebServices : HostServices {
         if (c.autoCapture) linePos = (int)line.size() + kLineGap - (int)(kSr * 0.8);   // armed: the loop comes round in a moment and is taken whole
         return true;
     }
-    const char* recNoRoom() override { return "THIS PAGE IS FULL OF TAKES: RELOAD IT"; }
+    app::Toast recNoRoom() override { return app::Toast::NoRoomForTakes; }   // (the page is full of takes: a reload empties it)
     void recStop() override { recorder.stop(); }
     void recStatus(RecStatus& o) override {
         o.state = (uint8_t)recorder.state();
@@ -162,7 +170,7 @@ struct WebServices : HostServices {
     bool exportStart(int kind, int song) override;
     bool exportStep(ExportStatus& out) override;
     void exportCancel() override { if (exporter) exporter->cancel(); }
-    const char* exportWhy() override { return exporter && exporter->why() ? exporter->why() : "TOO LONG FOR THIS PAGE"; }
+    app::Toast exportWhy() override { return exporter && exporter->why() != app::Toast::None ? exporter->why() : app::Toast::TooLongForWeb; }
     const char* exportWhere() override { return "YOUR DOWNLOADS"; }
     const char* exportPlace() override { return "It comes to your browser as a download, several files as a zip."; }
     audio::SongExport* exporter = nullptr;
@@ -216,6 +224,22 @@ void WebServices::makeLine(const SampleLib& samples) {
     linePos = (int)line.size();
 }
 
+// The world backdrops, baked into the module by web/CMakeLists.txt from the repo's .nbd files (the board reads the same bytes off its card)
+struct WebBackdrop { const char* world; const uint8_t* bytes; size_t n; };
+#include "WebBackdrops.inc"
+
+// The shelf the WORLD page draws over: each file under the world whose name it carries (fireflies.nbd: "Fireflies")
+static void loadBackdrops(gfx::BackdropShelf& shelf) {
+    for (const WebBackdrop& b : kWebBackdrops)
+        for (int i = 0; i < worlds::count() && shelf.count < cap::kBackdrops; ++i) {
+            const char* n = worlds::at(i)->name;
+            size_t k = 0;
+            while (n[k] && b.world[k] && (n[k] | 0x20) == (b.world[k] | 0x20)) ++k;
+            if (n[k] || b.world[k]) continue;
+            if (gfx::Backdrop::parse(b.bytes, b.n, shelf.bd[shelf.count])) shelf.world[shelf.count++] = worlds::at(i)->id;
+        }
+}
+
 struct Web {
     Project* pj = new Project;
     Transport tp;
@@ -239,6 +263,9 @@ struct Web {
     uint8_t previewBanks[(kWaveBanks + 7) / 8] = {};
     uint32_t previewBanksUntil = 0;
     int libraryCount = 0;
+    Kit staged;             // the kit waiting for its bar line (app/KitSwap.h)
+
+    Web() { tp.kit.staged = &staged; }
 
     uint32_t nowMs() const { return (uint32_t)(samples * 1000ull / (uint64_t)kSr) + 1000u; }
 
@@ -250,6 +277,8 @@ struct Web {
         store.want(bits, nowMs());
     }
 };
+
+void WebServices::throwSend(int lane, int slot, bool on) { W->inst->throwSend(lane, slot, on); }
 
 void WebServices::previewPreset(int part, int preset) {
     if (!presetLoad(preset)) return;
@@ -295,6 +324,8 @@ int WebServices::recKeep() {
     return lib.count++;
 }
 
+bool WebServices::worldView(int slot, worlds::SlotView& out) { return W->inst && W->inst->worldView(slot, out); }
+float WebServices::listenOut(int lane, int point) { return W->inst ? W->inst->listenOut(lane, point) : 0.0f; }
 void WebServices::auditionSample(int sample) { W->inst->auditionSample(sample); }   // (as firmware/src/main.cpp does; the built-in samples are always in memory)
 void WebServices::auditionSlice(int sample, int slice) { W->inst->auditionSlice(sample, slice); }
 
@@ -329,6 +360,9 @@ EMSCRIPTEN_KEEPALIVE void wb_init() {
     W->sv.makeLine(*W->lib);
     presetsInit(new PresetInfo[kPresetCap], kPresetCap);
     W->ui = new Ui(*W->pj, W->tp, *W->lib, W->sv);
+    static gfx::BackdropShelf shelf;
+    loadBackdrops(shelf);
+    views::setBackdrops(&shelf);
     W->inst->init(kSr, *W->pj, W->tp, *W->lib);
     W->inst->setClockMs([]() -> uint32_t { return W->nowMs(); });   // the sequencer stamps when a lane played (the layer LED flash)
     W->inst->setMidi(&W->midiQ, nullptr);
@@ -359,9 +393,10 @@ EMSCRIPTEN_KEEPALIVE int wb_bank_have(int bank) { return W->waves.banks.count(ba
 EMSCRIPTEN_KEEPALIVE int wb_preset_count() { return presetCount(); }
 EMSCRIPTEN_KEEPALIVE int wb_preset_id(int k) { return presetIdAt(k); }
 EMSCRIPTEN_KEEPALIVE const char* wb_preset_name(int id) { return presetName(id); }
-EMSCRIPTEN_KEEPALIVE int wb_preset_cat(int id) { return presetCat(id); }
+EMSCRIPTEN_KEEPALIVE int wb_preset_role(int id) { return presetRole(id); }
+EMSCRIPTEN_KEEPALIVE const char* wb_preset_engine(int id) { return engineName(presetEngine(id)); }
 EMSCRIPTEN_KEEPALIVE int wb_preset_voices(int id) { return presetVoices(id); }
-EMSCRIPTEN_KEEPALIVE const char* wb_cat_name(int c) { return c >= 0 && c < kPresetCatCount ? kPresetCats[c] : "?"; }
+EMSCRIPTEN_KEEPALIVE const char* wb_role_name(int r) { return roleDesc((uint8_t)r).name; }
 EMSCRIPTEN_KEEPALIVE void wb_preset_banks(int id, int* out) { presetBanks(id, out); }
 
 // Puts the preset on part A as the panel's BROWSE does: its sound, voices and effects (which also asks for its banks).
@@ -394,6 +429,11 @@ EMSCRIPTEN_KEEPALIVE void wb_set_engine(int lean) {
     W->inst->stopAllSound();   // taken in the next block; the engine is switched after that
 #endif
 }
+// the effect-model A/B (bench page): slot 0 = the delay (fx/FxDelay.h kDelayModels), 1 = the reverb (fx/FxReverb.h kReverbModels). Not in the project yet: X10 gives MODEL a page and a place in the file
+EMSCRIPTEN_KEEPALIVE void wb_fx_model(int slot, int model) {
+    if (slot == 0) W->inst->effects().setDelayModel(model);
+    else if (slot == 1) W->inst->effects().setReverbModel(model);
+}
 EMSCRIPTEN_KEEPALIVE int wb_engine() {
 #if DBOY_LEAN
     return W->inst->lean() ? 1 : 0;
@@ -408,7 +448,7 @@ EMSCRIPTEN_KEEPALIVE void wb_all_off() { if (!W->ui->exporting()) W->inst->stopA
 EMSCRIPTEN_KEEPALIVE void wb_master(int v) { if (W->ui->exporting()) return; W->pj->master = (uint8_t)(v < 0 ? 0 : v > 127 ? 127 : v); }
 EMSCRIPTEN_KEEPALIVE float wb_peak(int ch) { const float a = W->inst->peak(ch), b = W->sv.monitorPeak[ch & 1]; return a > b ? a : b; }
 EMSCRIPTEN_KEEPALIVE void wb_clear_peaks() { W->inst->clearPeaks(); W->sv.monitorPeak[0] = W->sv.monitorPeak[1] = 0.0f; }
-EMSCRIPTEN_KEEPALIVE int wb_voices() { int n = 0; for (int p = 0; p < kParts; ++p) n += W->inst->activeVoices(p); return n; }
+EMSCRIPTEN_KEEPALIVE int wb_voices() { int n = 0; for (int p = 0; p < kSounds; ++p) n += W->inst->activeVoices(p); return n; }
 
 // ---- the panel
 EMSCRIPTEN_KEEPALIVE void wb_key(int k, int down) { if (k < 0 || k >= (int)Key::Count) return; down ? W->ui->keyDown((Key)k) : W->ui->keyUp((Key)k); }
@@ -442,7 +482,7 @@ EMSCRIPTEN_KEEPALIVE void wb_tracker_note(int offset) {
     if (W->ui->exporting()) return;
     Ui& ui = *W->ui;
     if (!ui.tracker()) return;
-    if (!trig(ui.lane(), ui.cursor(), false)) { ui.keyDown(Key::Ok); ui.keyUp(Key::Ok); }
+    if (!stepPlays(ui.pattern(), ui.sel(), ui.cursor(), false)) { ui.keyDown(Key::Ok); ui.keyUp(Key::Ok); }
     for (int n = 0, was = ui.trackerNote(); n < 48 && was != offset; ++n) {
         const int dir = offset > was ? 1 : -1;
         ui.turn(4, dir);
@@ -474,60 +514,27 @@ EMSCRIPTEN_KEEPALIVE void wb_frame(uint8_t* rgba) {
         stripToRgba(rgba, y0, rows);
     }
 }
-// The boot image, through the firmware's decoder
-EMSCRIPTEN_KEEPALIVE void wb_boot_image(uint8_t* rgba) {
-    gfx::BootImage img;
-    for (int y0 = 0; y0 < gfx::kHeight; y0 += 24) {
-        const int rows = gfx::kHeight - y0 < 24 ? gfx::kHeight - y0 : 24;
-        img.rows(stripBuf, rows);
-        stripToRgba(rgba, y0, rows);
-    }
+
+// The lights, as the board lights them (app/LedRules.h, the same rules): bits 0..9 the lane keys, bits 16..27 the right bar (the bar clock).
+// The left bar, the master peak, the page draws from the peaks it is sent. `ms` is unused: blinks and hits are on the firmware's clock.
+EMSCRIPTEN_KEEPALIVE uint32_t wb_layer_leds(uint32_t) {
+    const leds::LedView v = leds::ledView(*W->ui, W->nowMs());
+    return leds::laneKeys(v) | (uint32_t)leds::clockBar(v.shownStep, v.energy, v.ms) << 16;
 }
 
-// The ten layer-key LEDs, as board/Leds.cpp lights them (same rules; `ms` is the page's clock for the blinks): in STEP the lit steps of the page
-// (the cursor blinks, an open lock blinks fast, bits 8 and 9: a page before / after), elsewhere the selected lane, flipped for a moment when a lane plays.
-EMSCRIPTEN_KEEPALIVE uint32_t wb_layer_leds(uint32_t ms) {
-    Ui& ui = *W->ui;
-    const Transport& tp = ui.transport();
-    const Lane& ln = ui.lane();
-    const bool blink = (ms / 250) & 1, fast = (ms / 90) & 1;
-    uint32_t bits = 0;
-    if (ui.mode() == Mode::Step && !ui.tracker()) {
-        const int s0 = ui.stepPage() * 8;
-        for (int i = 0; i < 8; ++i) {
-            const int idx = s0 + i;
-            if (idx >= ln.n) continue;
-            bool on = trig(ln, idx, tp.fill);
-            if (idx == ui.cursor()) on = on != blink;
-            if (ui.lockOpen() && ui.lockLane() == ui.sel() && ui.lockIdx() == idx) on = fast;
-            if (on) bits |= 1u << i;
-        }
-        if (ui.stepPage() > 0) bits |= 1u << 8;
-        if (s0 + 8 < ln.n) bits |= 1u << 9;
-    } else {
-        for (int i = 0; i < kLanes; ++i) {
-            bool on = i == ui.sel();
-            if (tp.playing && (uint32_t)(W->nowMs() - tp.hitAtMs[i]) < 80) on = !on;   // (the flash is on the firmware's clock; `ms` is only for the blinks)
-            if (on) bits |= 1u << i;
-        }
-    }
-    return bits;
-}
-
-// What the Learn tab reads (web/www/learn.js): the firmware's own state, so a lesson moves on only when the panel really got there. The values and
-// their order are WebState.def's (engine-worker.js and learn.js read web-state.js, made from it); each is set here by its name.
+// The firmware's own state for the page and web/test. The values and their order are WebState.def's (engine-worker.js and web/test
+// read web-state.js, made from it); each is set here by its name.
 EMSCRIPTEN_KEEPALIVE void wb_state(int32_t* out) {
     Ui& ui = *W->ui;
     const Project& pj = *W->pj;
     const Transport& tp = ui.transport();
-    const Lane& ln = ui.lane();
-    const int pi = ui.part();
-    const Step& st = ln.st[ui.cursor() < kMaxSteps ? ui.cursor() : 0];
-    uint32_t steps = 0, muted = 0;
-    for (int i = 0; i < kMaxSteps; ++i) if (i < ln.n && trig(ln, i, false)) steps |= 1u << i;
-    for (int i = 0; i < kLanes; ++i) if (ui.pattern().lanes[i].mute) muted |= 1u << i;
-    const Song& so = pj.songs[tp.songIdx];
-    const int row = ui.songRow() < so.nRows ? ui.songRow() : 0;
+    const Ground& g = ui.pattern();
+    const int pi = ui.part();   // = the selected lane (a lane owns its sound since v10)
+    const web::SoundView snd = web::soundView(pj, ui, pi);
+    const web::HeadView head = web::headView(g, pi);
+    const web::StepView st = web::stepView(ui, g, pi, ui.cursor());
+    uint32_t muted = 0;
+    for (int i = 0; i < kLanes; ++i) if (pj.sounds[i].mute) muted |= 1u << i;
     int32_t v[WS_COUNT] = {};
     v[WS_mode] = (int32_t)ui.mode();
     v[WS_part] = pi;
@@ -537,60 +544,51 @@ EMSCRIPTEN_KEEPALIVE void wb_state(int32_t* out) {
     v[WS_step] = tp.shownStep;
     v[WS_pattern] = tp.pat;
     v[WS_shift] = ui.shift() ? 1 : 0;
-    v[WS_fxView] = ui.fxView();
+    v[WS_fxView] = ui.place() == Place::Fx && ui.face() == FxMode::SLOTS ? 1 + ui.fxRow() : 0;   // (X10b: 0 the desk, 1 + the SLOTS row)
     v[WS_stepPage] = ui.stepPage();
     v[WS_cursor] = ui.cursor();
     v[WS_browseCat] = ui.browseCat();
     v[WS_browseIdx] = ui.browseIdx();
-    v[WS_steps] = (int32_t)steps;
+    v[WS_steps] = (int32_t)head.steps;
     v[WS_muted] = (int32_t)muted;
-    v[WS_cutoff] = pj.parts[pi].pages[PG_FLT1][1];
-    v[WS_level] = ln.level;
-    v[WS_length] = ln.n;
-    v[WS_euclid] = ln.eu;
-    v[WS_hits] = ln.k;
-    for (int i = 0; i < 3; ++i) {   // parts A..C
-        v[WS_preset + i] = pj.parts[i].preset;
-        v[WS_partLevel + i] = pj.parts[i].level;
-        v[WS_voices + i] = pj.parts[i].voices;
-        v[WS_sends + i] = pj.fx.send[pi][i];
+    v[WS_cutoff] = snd.cutoff;
+    v[WS_level] = snd.level;   // 0.1 dB since v10
+    v[WS_length] = head.len;
+    v[WS_euclid] = head.euclid;
+    v[WS_hits] = head.hits;
+    for (int i = 0; i < kLanes; ++i) {   // the sound each lane owns
+        const web::SoundView s = web::soundView(pj, ui, i);
+        v[WS_preset + i] = s.preset;
+        v[WS_soundLevel + i] = s.level;
+        v[WS_voices + i] = s.voices;
     }
+    for (int i = 0; i < kSendsUsed; ++i) v[WS_sends + i] = snd.send[i];
     v[WS_master] = pj.master;
     v[WS_bpm] = pj.bpm;
-    v[WS_songRows] = so.nRows;
-    v[WS_songPlaying] = tp.songPlaying;
-    v[WS_songRow] = row;
-    v[WS_rowPattern] = so.rows[row].pat;
-    v[WS_rowRepeat] = so.rows[row].rep;
     v[WS_lockOpen] = ui.lockOpen() ? 1 : 0;
     v[WS_lockStep] = ui.lockIdx();
-    v[WS_locks] = st.nLocks;
+    v[WS_locks] = st.locks;
     v[WS_note] = st.note;
     v[WS_velocity] = st.vel;
     v[WS_gate] = st.gate;
     v[WS_mixView] = ui.mixSub();
     v[WS_stepView] = ui.stepSub();
-    v[WS_amp] = pj.fx.amp[pi][0];
+    v[WS_amp] = snd.amp;
     if (ui.mode() == Mode::Sound) for (int i = 0; i < 8; ++i) v[WS_knob + i] = ui.shownValue(ui.page(), i);
-    v[WS_partType] = pj.parts[pi].type;
-    v[WS_lanePart] = ln.part;
-    v[WS_sample] = ln.sample();
+    v[WS_lanePart] = pi;
+    v[WS_sample] = snd.sample;
     // the lane's sample, cut and looped: what the SLICE and LOOP pages have really done
-    const SliceMap* cut = findSlices(pj, ln.sample());
-    const int16_t* sm = ln.smp[lanePageIndex(PG_SMP)];
-    const int16_t* lp = ln.smp[lanePageIndex(PG_LOOP)];
-    const LoopFit* fit = findLoopFit(pj, ln.sample(), sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(lp));
-    v[WS_sliceCount] = cut ? cut->count : 0;
+    v[WS_sliceCount] = web::sliceCount(pj, snd);
     v[WS_sliceEdit] = ui.sliceEdit() ? 1 : 0;
     v[WS_sliceSel] = ui.sliceSel();
     v[WS_prob] = st.prob;
-    v[WS_stepSlice] = st.lockValue(lockKey(PG_SLC, SLC_SLICE), 0);
-    v[WS_loopFound] = fit && fit->frames == W->lib->items[ln.sample()].length ? 1 : 0;   // the search has landed (with no better points, too: the screen says which)
+    v[WS_stepSlice] = st.slice;
+    v[WS_loopFound] = web::loopFound(pj, *W->lib, pi, snd) ? 1 : 0;
     v[WS_row] = ui.trackerRow();
     v[WS_popover] = ui.popover() ? 1 : 0;
     v[WS_chordType] = st.chord;
-    v[WS_root] = ln.root;
-    v[WS_laneSampler] = isSampler(pj, ln.part) ? 1 : 0;   // (WS_partType is the part on screen, and PART can leave that on another)
+    v[WS_root] = head.root;
+    v[WS_laneSampler] = snd.sampler ? 1 : 0;
     const RecSettings& rs = ui.recSettings();
     v[WS_rec] = (int32_t)W->sv.recorder.state();
     v[WS_recSource] = rs.source;
@@ -648,6 +646,14 @@ EMSCRIPTEN_KEEPALIVE void wb_render(float* left, float* right, int frames) {
         w.sv.listen(left + off, right + off, kBlock);
         w.samples += kBlock;
     }
+}
+
+// ---- the scripted play-through (architecture-contracts.md 4b): a tests/play script's text in, its report out (the hit list and screen hashes that
+// tests/play/golden holds). A run of its own: it does not touch the instrument the page is playing. The text stays valid until the next call.
+EMSCRIPTEN_KEEPALIVE const char* wb_play(const char* script) {
+    static std::string out;
+    out = play::playText(script ? script : "", "page");
+    return out.c_str();
 }
 
 }  // extern "C"

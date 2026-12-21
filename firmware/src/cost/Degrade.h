@@ -9,18 +9,20 @@
 // What to give up, and in what order, when the CPU is about to run out. Nothing is deleted: a patch keeps all its settings, and each step only
 // BYPASSES a costly option until the load drops again (the governor walks back up the ladder).
 //
-// The order is fixed and documented (the user's rule):
-//   1. release one voice (the oldest) on the lowest-priority part that has more than one;
-//   2. then, part by part from the LOWEST priority up, bypass that part's costly options, the one that saves the most first;
-//   3. last resort: release voices down to one per part, lowest priority first.
+// The order is a table (kShedOrder below; design section 12.3, extending L7): each rung is a set of actions. A rung is walked part by part from
+// the LOWEST priority up, and on each part it takes the action of its set that saves the most, again, until none applies; then the next rung.
+// Voices go last. The delay (its echoes are rhythm) and the compressor (a level jump) are in no rung: the governor never sheds them.
 namespace cost {
 
 enum class Action : uint8_t { StealVoice, WidthOff, UnisonOff, DriveOff, XmodOff, FoldOff, CompandOff, HeavyToLight, F2Off,
-                              AmpToClean, AmpOff, DelayOff, ReverbOff, ChorusOff, CompOff, Count };
+                              AmpToClean, AmpOff, DelayOff, ReverbOff, ChorusOff, CompOff,
+                              Detail,   // the lane's next detail rung: COLOUR's (bits, rate, drive, filter quality), then its engine row's own
+                              Count };
 static_assert(static_cast<int>(Action::Count) <= 16, "an action mask is 16 bits");
 
-constexpr int kMaxParts = 8;     // the project's parts and the shared effects
-constexpr int kMaxSteps = 96;
+constexpr int kMaxRows = 11;    // the ladder's rows: one per sound (app::kSounds, ten lanes) and one for the shared effects
+constexpr int kMaxSteps = 240;  // ten sounds at most 8 voices, kDetails and the rest of the shed order each, and the effects' (a full ladder stops here)
+constexpr int kDetails = 6;     // a lane's detail rungs at most: COLOUR's four, then an engine row's own (those that save something)
 
 struct PartDesc {
     VoiceDesc voice;
@@ -31,18 +33,47 @@ struct PartDesc {
     // The shared effects (delay, reverb, chorus, master compressor) are one more "part" in the ladder: no voices, the bits of what is in use.
     bool fxBus = false;
     uint8_t fx = 0;            // FxBit mask
+    // A lane's detail (Action::Detail), cumulative per rung taken: COLOUR's units for the lane (laneAt, whatever its voices) and, for an engine
+    // row (`row`: not CATHODE's VoiceDesc), each voice's units (voiceAt) from the row's cost() after its shed(). colourMask/engineMask: the shed
+    // masks that rung count means (the host applies them). Only rungs that save something are listed.
+    bool row = false;
+    uint8_t details = 0, detail = 0;
+    float voiceAt[kDetails + 1] = {};
+    float laneAt[kDetails + 1] = {};
+    uint8_t colourMask[kDetails + 1] = {};
+    uint8_t engineMask[kDetails + 1] = {};
 };
+
+// One rung of the shed order: a mask of Actions (bit n = Action n).
+struct Rung {
+    uint16_t actions;
+};
+constexpr uint16_t bit(Action a) { return static_cast<uint16_t>(1u << static_cast<int>(a)); }
+// The shed order. A new rung (COLOUR detail at the cutover, reverb modulation and a lighter reverb network from the effects work, punch) is a row
+// here and an Action, nothing else.
+constexpr Rung kShedOrder[] = {
+    // the sound's detail first: a lane's COLOUR and engine-row rungs (Detail) with CATHODE's own synth options
+    {static_cast<uint16_t>(bit(Action::Detail) | bit(Action::WidthOff) | bit(Action::UnisonOff) | bit(Action::DriveOff) | bit(Action::XmodOff) | bit(Action::FoldOff) |
+                           bit(Action::CompandOff) | bit(Action::HeavyToLight) | bit(Action::F2Off))},
+    {bit(Action::AmpToClean)},   // insert quality
+    {bit(Action::AmpOff)},       // then the insert itself, faded out
+    // the sends: off stands in for "a lighter reverb network" until the effects work gives the reverb one
+    {static_cast<uint16_t>(bit(Action::ChorusOff) | bit(Action::ReverbOff))},
+    {bit(Action::StealVoice)},   // voices last: down to one per part, lowest priority first
+};
+constexpr int kShedRungs = static_cast<int>(sizeof(kShedOrder) / sizeof(kShedOrder[0]));
 
 struct Step {
     uint8_t part = 0;
     Action action = Action::StealVoice;
-    float saved = 0.0f;        // cost saved when this step is applied, in voice units
+    uint16_t savedMilli = 0;   // cost saved when this step is applied, in thousandths of a voice unit (a step is 4 bytes: the ladders are long)
+    float saved() const { return (float)savedMilli * 0.001f; }
 };
 
-inline float voiceUnit(const PartDesc& p, const Settings& s) { return p.sampler ? kSamplerVoiceCost : voiceCost(p.voice, s); }
+inline float voiceUnit(const PartDesc& p, const Settings& s) { return p.sampler ? kSamplerVoiceCost : p.row ? p.voiceAt[p.detail] : voiceCost(p.voice, s); }
 inline float partCost(const PartDesc& p, const Settings& s) {
     if (p.fxBus) return fxCost(p.fx);
-    return static_cast<float>(p.voices) * voiceUnit(p, s) + ampCost(p.amp);
+    return static_cast<float>(p.voices) * voiceUnit(p, s) + p.laneAt[p.detail] + ampCost(p.amp);
 }
 inline float totalCost(const PartDesc* p, int n, const Settings& s) {
     float c = 0.0f;
@@ -84,6 +115,7 @@ inline bool apply(PartDesc& p, Action a) {
         case Action::DelayOff: if (!p.fxBus || !(p.fx & kFxDelay)) return false; p.fx &= static_cast<uint8_t>(~kFxDelay); return true;
         case Action::ReverbOff: if (!p.fxBus || !(p.fx & kFxReverb)) return false; p.fx &= static_cast<uint8_t>(~kFxReverb); return true;
         case Action::ChorusOff: if (!p.fxBus || !(p.fx & kFxChorus)) return false; p.fx &= static_cast<uint8_t>(~kFxChorus); return true;
+        case Action::Detail: if (p.fxBus || p.detail >= p.details) return false; ++p.detail; return true;
         case Action::CompOff: if (!p.fxBus || !(p.fx & kFxComp)) return false; p.fx &= static_cast<uint8_t>(~kFxComp); return true;
         default: return false;
     }
@@ -91,10 +123,10 @@ inline bool apply(PartDesc& p, Action a) {
 
 // Build the whole ladder for the current set of parts. Returns the number of steps (<= cap).
 inline int buildLadder(const PartDesc* parts, int n, const Settings& s, Step* out, int cap) {
-    if (n > kMaxParts) n = kMaxParts;
-    PartDesc work[kMaxParts];
+    if (n > kMaxRows) n = kMaxRows;
+    PartDesc work[kMaxRows];
     for (int i = 0; i < n; ++i) work[i] = parts[i];
-    uint8_t order[kMaxParts];                      // parts by priority, lowest first; equal priority: later part first
+    uint8_t order[kMaxRows];                      // parts by priority, lowest first; equal priority: later part first
     for (int i = 0; i < n; ++i) order[i] = static_cast<uint8_t>(i);
     for (int i = 1; i < n; ++i)
         for (int j = i; j > 0; --j) {
@@ -103,34 +135,30 @@ inline int buildLadder(const PartDesc* parts, int n, const Settings& s, Step* ou
             else break;
         }
     int count = 0;
-    auto push = [&](int part, Action a, float saved) { if (count < cap) { out[count].part = static_cast<uint8_t>(part); out[count].action = a; out[count].saved = saved; ++count; } };
+    auto push = [&](int part, Action a, float saved) { if (count < cap) { out[count].part = static_cast<uint8_t>(part); out[count].action = a; const float m = saved * 1000.0f + 0.5f; out[count].savedMilli = static_cast<uint16_t>(m > 65535.0f ? 65535.0f : m); ++count; } };
 
-    for (int k = 0; k < n; ++k) {                                              // 1. release one voice, lowest priority first
-        const int q = order[k];
-        if (work[q].voices > 1) { const float sv = voiceUnit(work[q], s); apply(work[q], Action::StealVoice); push(q, Action::StealVoice, sv); break; }
-    }
-    for (int k = 0; k < n; ++k) {                                              // 2. bypass costly options, biggest saving first
-        const int q = order[k];
-        for (;;) {
-            Action best = Action::Count; float bestSaved = 0.001f;
-            for (int a = 1; a < static_cast<int>(Action::Count); ++a) {
+    for (int r = 0; r < kShedRungs; ++r) {
+        const uint16_t mask = kShedOrder[r].actions;
+        for (int k = 0; k < n; ++k) {
+            const int q = order[k];
+            for (;;) {   // the action of this rung that saves the most on this part, again, until none applies
+                Action best = Action::Count; float bestSaved = 0.001f;
+                for (int a = 0; a < static_cast<int>(Action::Count); ++a) {
+                    if (!((mask >> a) & 1)) continue;
 #if DBOY_COST_LEAN
-                // unison off also takes the width with it, so it always saves more and the gentler step would never be taken: the width goes first
-                if (static_cast<Action>(a) == Action::UnisonOff && work[q].voice.width > 0.0f) continue;
+                    // unison off also takes the width with it, so it always saves more and the gentler step would never be taken: the width goes first
+                    if (static_cast<Action>(a) == Action::UnisonOff && work[q].voice.width > 0.0f) continue;
 #endif
-                PartDesc t = work[q];
-                if (!apply(t, static_cast<Action>(a))) continue;
-                const float sv = partCost(work[q], s) - partCost(t, s);
-                if (sv > bestSaved) { bestSaved = sv; best = static_cast<Action>(a); }
+                    PartDesc t = work[q];
+                    if (!apply(t, static_cast<Action>(a))) continue;
+                    const float sv = partCost(work[q], s) - partCost(t, s);
+                    if (sv > bestSaved) { bestSaved = sv; best = static_cast<Action>(a); }
+                }
+                if (best == Action::Count) break;
+                apply(work[q], best);
+                push(q, best, bestSaved);
             }
-            if (best == Action::Count) break;
-            apply(work[q], best);
-            push(q, best, bestSaved);
         }
-    }
-    for (int k = 0; k < n; ++k) {                                              // 3. last resort: down to one voice per part
-        const int q = order[k];
-        while (work[q].voices > 1) { const float sv = voiceUnit(work[q], s); apply(work[q], Action::StealVoice); push(q, Action::StealVoice, sv); }
     }
     return count;
 }

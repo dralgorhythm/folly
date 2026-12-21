@@ -1,7 +1,6 @@
 #include "board/Leds.h"
 
-#include <math.h>
-
+#include "app/LedRules.h"
 #include "i2c.h"
 #include "main.h"
 
@@ -12,8 +11,6 @@ Leds leds;
 using namespace app;
 
 static const uint16_t kAddr[3] = {(0x20 | 0x22) << 1, (0x20 | 0x23) << 1, (0x20 | 0x24) << 1};   // layer keys, bar L, bar R
-// the stock level bar: the number of lit segments for each threshold (16-bit peak), -44 dB .. -1 dB
-static const uint16_t kBarThreshold[12] = {207, 519, 1036, 2067, 4125, 8231, 11626, 16422, 20675, 23197, 26028, 29193};
 
 void Leds::init() {
     uint8_t out[2] = {0, 0}, pull[2] = {0xFF, 0xFF};
@@ -47,39 +44,13 @@ bool Leds::update(Ui& ui, float peakL, float peakR) {
     const uint32_t ms = HAL_GetTick();
     if (ms - last_ < 20) return false;
     last_ = ms;
-    const Transport& tp = ui.transport();
-    const Lane& ln = ui.lane();
-    const bool blink = (ms / 250) & 1, fast = (ms / 90) & 1;
-    uint16_t bits = 0;
-    if (ui.mode() == Mode::Step && !ui.tracker()) {   // (the tracker's keys are lanes)
-        const int s0 = ui.stepPage() * 8;
-        for (int i = 0; i < 8; ++i) {
-            const int idx = s0 + i;
-            if (idx >= ln.n) continue;
-            bool on = trig(ln, idx, tp.fill);
-            if (idx == ui.cursor()) on = on != blink;   // the cursor blinks
-            if (ui.lockOpen() && ui.lockLane() == ui.sel() && ui.lockIdx() == idx) on = fast;
-            if (on) bits |= (uint16_t)(1u << i);
-        }
-        if (ui.stepPage() > 0) bits |= 1u << 8;                     // there is a page before
-        if (s0 + 8 < ln.n) bits |= 1u << 9;                         // and after
-    } else {
-        for (int i = 0; i < kLanes; ++i) {
-            bool on = i == ui.sel();
-            if (tp.playing && ms - tp.hitAtMs[i] < 80) on = !on;    // the lane played: a short flip
-            if (on) bits |= (uint16_t)(1u << i);
-        }
-    }
+    const leds::LedView v = leds::ledView(ui, ms);
+    const uint16_t bits = leds::laneKeys(v);
     if (bits != layer_ && write(0, bits)) layer_ = bits;
-    // the level bars: quick up, slower down
-    auto segs = [](float peak, float& level) {
-        level = peak > level ? peak : level * 0.85f;
-        const int v = (int)(level * 32767.0f);
-        int n = 0;
-        while (n < 12 && v >= kBarThreshold[n]) ++n;
-        return (uint16_t)((1u << n) - 1u);
-    };
-    const uint16_t l = segs(peakL, levelL_), r = segs(peakR, levelR_);
+    // left: the master peak, quick up, slower down; right: the bar clock (app/LedRules.h)
+    const float peak = peakL > peakR ? peakL : peakR;
+    level_ = peak > level_ ? peak : level_ * 0.85f;
+    const uint16_t l = leds::peakBar(level_), r = leds::clockBar(v.shownStep, v.energy, ms);
     if (l != barL_ && write(1, l)) barL_ = l;
     if (r != barR_ && write(2, r)) barR_ = r;
     return true;

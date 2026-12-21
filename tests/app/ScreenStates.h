@@ -6,21 +6,79 @@
 #include <string.h>
 
 #include <functional>
+#include <initializer_list>
 #include <string>
 #include <vector>
 
 #include "CardLib.h"
 #include "PresetHost.h"
 #include "HostServices.h"
+#include "app/FactoryPhrases.h"
 #include "app/Model.h"
 #include "app/SampleLib.h"
+#include "app/Starters.h"
+#include "app/Cards.h"
 #include "app/Ui.h"
 #include "app/WaveLib.h"
+#include "engines/ColourParams.h"
+#include "engines/Registry.h"
 #include "gfx/Canvas.h"
 #include "gfx/Screen.h"
+#include "gfx/Splash.h"
+#include "views/WorldView.h"
 
 using namespace app;
 
+// The world backdrops the card holds, preloaded for the host (V01's baked test files, tests/board/backdrops): the WORLD page draws over them.
+inline const gfx::BackdropShelf& testBackdrops() {
+    static gfx::BackdropShelf shelf;
+    static const struct { const char* file; core::UnitId id; } kFiles[] = {
+        {"fireflies.nbd", core::unit::Fireflies}, {"sandpile.nbd", core::unit::Sandpile}, {"ringing.nbd", core::unit::Ringing},
+        {"loom.nbd", core::unit::Loom}, {"constellation.nbd", core::unit::Constellation}, {"tombola.nbd", core::unit::Tombola},
+        {"traffic.nbd", core::unit::Traffic}};
+    constexpr int kN = sizeof kFiles / sizeof kFiles[0];
+    static_assert(kN <= cap::kBackdrops, "the test shelf holds every world's backdrop");
+    static std::vector<uint8_t> bytes[kN];
+    static bool loaded = false;
+    if (loaded) return shelf;
+    loaded = true;
+    const std::string here = __FILE__, dir = here.substr(0, here.rfind('/')) + "/../board/backdrops/";
+    for (int i = 0; i < kN; ++i)
+        if (FILE* f = fopen((dir + kFiles[i].file).c_str(), "rb")) {
+            uint8_t buf[4096];
+            size_t n;
+            while ((n = fread(buf, 1, sizeof buf, f)) > 0) bytes[i].insert(bytes[i].end(), buf, buf + n);
+            fclose(f);
+            if (gfx::Backdrop::parse(bytes[i].data(), bytes[i].size(), shelf.bd[shelf.count])) shelf.world[shelf.count++] = kFiles[i].id;
+        }
+    return shelf;
+}
+
+// The start-up picture's scenery, as the card holds it (CATHODE/BD/SPLASH.NBD; tools/art/splash.py writes content/art/splash.nbd)
+inline const gfx::Backdrop* splashScenery() {
+    static gfx::Backdrop bd;
+    static std::vector<uint8_t> bytes;
+    static bool ok = false, loaded = false;
+    if (loaded) return ok ? &bd : nullptr;
+    loaded = true;
+    const std::string here = __FILE__, path = here.substr(0, here.rfind('/')) + "/../../content/art/splash.nbd";
+    if (FILE* f = fopen(path.c_str(), "rb")) {
+        uint8_t buf[4096];
+        size_t n;
+        while ((n = fread(buf, 1, sizeof buf, f)) > 0) bytes.insert(bytes.end(), buf, buf + n);
+        fclose(f);
+        ok = gfx::Backdrop::parse(bytes.data(), bytes.size(), bd);
+    }
+    return ok ? &bd : nullptr;
+}
+
+struct QuietSink : app::NoteSink {
+    int32_t noteOn(const app::NoteStart&, int) override { return 0; }
+    void noteOff(int, int32_t, int) override {}
+};
+
+struct Rig;
+inline void phraseLane(Rig& r, uint16_t id);
 struct Rig {
     Project* pj = new Project;
     Transport tp;
@@ -32,15 +90,92 @@ struct Rig {
         makeDefaultProject(*pj);
         buildFactorySamples(*lib, store.data(), store.size());
         ui = new Ui(*pj, tp, *lib, sv);
+        views::setBackdrops(&testBackdrops());
+    }
+    // The worlds playing (U04): a real sequencer under the Ui, so the WORLD page's copy is the slots' own. `blocks` audio blocks of 128 frames at 48 kHz
+    QuietSink sink;
+    Sequencer* seq = nullptr;
+    void play(int blocks) {
+        if (!seq) { seq = new Sequencer(*pj, tp, sink); seq->setSampleRate(48000); sv.seq = seq; }
+        if (!tp.playing) key(Key::Play);
+        for (int b = 0; b < blocks; ++b) { seq->process(128, sv.now); if (b % 8 == 7) { sv.now += 21; ui->tick(); } }
+    }
+    // Starter `key` (C03) dealt with its kit, played `blocks` (0: not started), its world on the page from lane `lane` (one that taps slot A)
+    void starter(const char* key, int lane, int blocks) {
+        dealStarter(*pj, cardId(key), 0, true);
+        ui->layerDown(lane); ui->layerUp(lane);
+        if (blocks > 0) play(blocks);
+        this->key(Key::Osc1);
+    }
+    // Role scroll (app/HotSet.h): Starter `key` dealt with its kit, lane `lane` given role `role` and the built-in presets `ids` as its alternates
+    // (built from flash, so the picture needs no card), BROWSE turned to ALTERNATES
+    app::HotSound altSlots[cap::kKitAlts];
+    app::HotSet hot;
+    void alternates(const char* key, int lane, Role role, std::initializer_list<int> ids) {
+        dealStarter(*pj, cardId(key), 0, true);
+        pj->sounds[lane].role = (uint8_t)role;
+        hot.init(altSlots, cap::kKitAlts);
+        for (int id : ids) {
+            app::HotSound h{};
+            h.id = (uint16_t)id;
+            h.role = (uint8_t)role;
+            app::makeSound(h.sound, presetEngine(id), engines::paramsOf);
+            applyPresetSound(h.sound.engine, h.sound.params, h.sound.colour, id);
+            h.sound.role = h.role;
+            hot.add(h);
+        }
+        sv.hot = &hot;
+        ui->layerDown(lane); ui->layerUp(lane);
+        this->key(Key::File);
+        for (int i = 0; i < 30 && !ui->browseAlts(); ++i) ui->turn(0, -1);
     }
     void key(Key k) { ui->keyDown(k); ui->keyUp(k); }
-    Lane& lane(int i) { return pj->patterns[tp.pat].lanes[i]; }
+    void shiftKey(Key k) { ui->keyDown(Key::Shift); key(k); ui->keyUp(Key::Shift); }
+    // the keys as the states were first written: FX's key cycled its views, STEP's its faces (STEPS, CHORD, TRACKER), a sound key opened its page
+    void fxNext() { if (ui->mode() != Mode::Fx) key(Key::ModK); else key(Key::Down); }
+    // FX's SLOTS face on a row (FxMode::Row), as test_app's Rig does
+    void fxRow(int row) {
+        if (ui->mode() != Mode::Fx) key(Key::ModK);
+        for (int i = 0; i < kFacesPerKey && ui->face() != FxMode::SLOTS; ++i) key(Key::Right);
+        for (int i = 0; i < FxMode::ROWS; ++i) key(Key::Up);
+        for (int i = 0; i < row; ++i) key(Key::Down);
+    }
+    void stepNext() { if (ui->mode() != Mode::Step) key(Key::Sub); else key(Key::Left); }
+    void soundPage(int pg) {
+        const Place p = placeOfSoundPage(pg, ui->project().sounds[ui->sel()].engine);
+        if (p == Place::Count) return;
+        if (ui->place() != p) key(viewOf(p).key);
+        for (int i = 0; i < kFacesPerKey && ui->page() != pg; ++i) key(Key::Right);
+    }
+    // the model as the states poke it (v10): a lane's head and steps on the Ground on show, a step's locks in its pool, a lane's sound
+    LaneHead& lane(int i) { return pj->grounds[tp.pat].lanes[i]; }
+    StepCore& st(int l, int i) { return stepAt(pj->grounds[tp.pat], l, i); }
+    void lock(int l, int i, int key, int v) { setLock(pj->grounds[tp.pat], stepPos(l, i), (uint8_t)key, (int16_t)v); }
+    void chord(int l, int i, int c) { lock(l, i, lockKeyOfStep(LS_CHORD), c); }
+    Sound& sound(int i) { return pj->sounds[i]; }
+    int16_t* page(int s, int pg) { return pj->sounds[s].params + pg * kParamsPerPage; }   // CATHODE's page pg (a sampler: its lane page index)
+    static constexpr int kSmpKey = 0;                                                     // a sampler's SAMPLE: the sound's value and a step's lock
     // a stock card's samples, on lane 8 (the sample browser's shots)
     std::deque<std::string> paths;
     void card() { fillCard(*lib, paths); ui->layerDown(7); ui->layerUp(7); }
     void folder(int enc, int n) { ui->keyDown(Key::Shift); for (int i = 0; i < n; ++i) ui->turn(enc, 1); }   // (SHIFT stays down)
     void pick(int enc, int n) { ui->keyUp(Key::Shift); for (int i = 0; i < n; ++i) ui->turn(enc, 1); }
 };
+// Lane 1 plays factory phrase `id` (F03's SOURCE states): kept in the project, the lane on it, as the SOURCE page's PHRASE knob leaves it
+inline void phraseLane(Rig& r, uint16_t id) {
+    for (int i = 0; i < factoryPhraseCount(); ++i) {
+        Phrase ph;
+        if (!factoryPhrase(i, ph) || ph.id != id) continue;
+        r.ui->takePhrase(0, ph);
+        r.pj->grounds[r.tp.pat].lanes[0].source = SRC_PHRASE;
+    }
+}
+
+// the demo's hand plus two more, a Where card and a Starter (which only the DECK page plays), on lane keys 1-5
+inline void handDeal(Rig& r) {
+    static constexpr const char* kKeys[] = {"M01", "D01", "M13", "M02", "S04"};
+    for (int i = 0; i < (int)(sizeof kKeys / sizeof kKeys[0]); ++i) r.pj->hand[i] = app::cardId(kKeys[i]);
+}
 
 // a two-bar loop mixed from the built-in drums, cut by the firmware's own slicer at its attacks
 inline void setupSlice(Rig& r) {
@@ -58,8 +193,8 @@ inline void setupSlice(Rig& r) {
     it.length = n; it.data = loop.data();
     const int index = r.lib->count++;
     r.ui->layerDown(7); r.ui->layerUp(7);
-    r.lane(7).smpParam(PG_SMP, 0) = (int16_t)index;
-    r.key(Key::Osc2);
+    r.sound(7).params[Rig::kSmpKey] = (int16_t)index;
+    r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SLC : PG_OSC2);
     r.ui->turn(0, 2);        // MODE: SYNC
     r.sv.now += 200; r.ui->tick();
 }
@@ -71,93 +206,125 @@ using ScreenStateList = std::vector<std::pair<std::string, ScreenSetup>>;
 inline const ScreenStateList& screenStates() {
     static const ScreenStateList states = {
         {"play", [](Rig&) {}},
+        {"play_demo", [](Rig& r) { makeDemo(*r.pj); }},   // HOME on the demo: every lane names its sound (a preset's name; a sampler's sample)
         {"play_sel", [](Rig& r) {
              r.ui->layerDown(3); r.ui->layerUp(3);
-             r.lane(3).st[2].ov = 1; r.lane(3).st[1].setLock(lockKey(PG_FLT1, 1), 90); r.lane(3).st[4].chord = 2; r.lane(1).mute = 1;
+             r.st(3, 2).flags = kStepOn; r.lock(3, 1, lockKey(PG_FLT1, 1), 90); r.chord(3, 4, 2); r.sound(1).mute = 1;
          }},
         {"step1", [](Rig& r) {
-             r.key(Key::StepK); r.lane(0).st[2].ov = 1; r.lane(0).st[0].setLock(lockKey(PG_FLT1, 1), 90); r.lane(0).st[4].chord = 1;
-             r.key(Key::Right); r.key(Key::Right);
+             r.stepNext(); r.st(0, 2).flags = kStepOn; r.lock(0, 0, lockKey(PG_FLT1, 1), 90); r.chord(0, 4, 1);
+             r.shiftKey(Key::Right); r.shiftKey(Key::Right);
          }},
-        {"step2", [](Rig& r) { r.key(Key::StepK); r.key(Key::StepK); r.lane(0).st[0].chord = 1; r.lane(0).st[4].chord = 8; r.lane(0).st[4].strum = 20; }},
+        {"step2", [](Rig& r) { r.stepNext(); r.stepNext(); r.chord(0, 0, 1); r.chord(0, 4, 8); r.lock(0, 4, lockKeyOfStep(LS_STRUM), 20); }},
         {"drum2", [](Rig& r) {
-             r.ui->layerDown(7); r.ui->layerUp(7); r.key(Key::StepK); r.key(Key::StepK); r.key(Key::Right); r.key(Key::Right);
-             r.lane(7).st[2].setLock(lockKey(PG_SMP, 0), 2);
+             r.ui->layerDown(7); r.ui->layerUp(7); r.stepNext(); r.stepNext(); r.shiftKey(Key::Right); r.shiftKey(Key::Right);
+             r.lock(7, 2, Rig::kSmpKey, 2);
          }},
         {"tracker", [](Rig& r) {
-             for (int i = 0; i < 3; ++i) r.key(Key::StepK);
-             r.lane(0).st[4].setLock(lockKey(PG_FLT1, 1), 90); r.lane(3).st[0].chord = 8; r.lane(7).st[4].setLock(lockKey(PG_SMP, 0), 2);
-             r.lane(1).mute = 1; r.key(Key::Down); r.key(Key::Down);
+             for (int i = 0; i < 3; ++i) r.stepNext();
+             r.lock(0, 4, lockKey(PG_FLT1, 1), 90); r.chord(3, 0, 8); r.lock(7, 4, Rig::kSmpKey, 2);
+             r.sound(1).mute = 1; r.key(Key::Down); r.key(Key::Down);
          }},
-        {"tracker_play", [](Rig& r) { for (int i = 0; i < 3; ++i) r.key(Key::StepK); r.tp.playing = 1; r.tp.shownStep = 5; r.ui->tick(); }},
+        {"tracker_play", [](Rig& r) { for (int i = 0; i < 3; ++i) r.stepNext(); r.tp.playing = 1; r.tp.shownStep = 5; r.ui->tick(); }},
         {"tracker_pop", [](Rig& r) {
-             for (int i = 0; i < 3; ++i) r.key(Key::StepK);
+             for (int i = 0; i < 3; ++i) r.stepNext();
              r.ui->layerDown(3); r.ui->layerUp(3);
              for (int i = 0; i < 5; ++i) r.key(Key::Down);
              r.key(Key::Ok); r.ui->turn(4, 3); r.ui->turn(6, 8); r.ui->turn(7, 1);
          }},
         {"tracker_flip", [](Rig& r) {
-             for (int i = 0; i < 3; ++i) r.key(Key::StepK);
+             for (int i = 0; i < 3; ++i) r.stepNext();
              r.ui->layerDown(6); r.ui->layerUp(6);
              for (int i = 0; i < 13; ++i) r.key(Key::Down);
              r.key(Key::Ok); r.ui->turn(6, 1);
          }},
         {"tracker_stop", [](Rig& r) {
-             for (int i = 0; i < 3; ++i) r.key(Key::StepK);
-             r.key(Key::Right); r.key(Key::Down);
+             for (int i = 0; i < 3; ++i) r.stepNext();
+             r.shiftKey(Key::Right); r.key(Key::Down);
              r.ui->keyDown(Key::Ok); for (int i = 0; i < 3; ++i) r.key(Key::Up); r.ui->keyUp(Key::Ok);
          }},
         {"tracker_sampler", [](Rig& r) {
-             r.card(); for (int i = 0; i < 3; ++i) r.key(Key::StepK);
+             r.card(); for (int i = 0; i < 3; ++i) r.stepNext();
              r.key(Key::Down); r.key(Key::Ok); r.ui->turn(4, 3); r.ui->turn(6, 4);
          }},
         {"tracker_32", [](Rig& r) {   // lanes of 32, 24, 16, 12, 7 and 1 steps: the repeats are dim
              static const int kLens[kLanes] = {32, 24, 16, 16, 12, 7, 1, 16, 32, 16};
-             for (int i = 0; i < kLanes; ++i) { Lane& l = r.lane(i); l.n = (uint8_t)kLens[i]; if (l.k > l.n) l.k = l.n; l.r = 0; }
-             for (int i = 0; i < 3; ++i) r.key(Key::StepK);
+             for (int i = 0; i < kLanes; ++i) { LaneHead& l = r.lane(i); l.len = (uint8_t)kLens[i]; if (l.euK > l.len) l.euK = l.len; l.euR = 0; }
+             for (int i = 0; i < 3; ++i) r.stepNext();
              for (int i = 0; i < 18; ++i) r.key(Key::Down);
              r.tp.playing = 1; r.tp.shownStep = 21; r.ui->tick();
          }},
         {"tracker_lock", [](Rig& r) {
-             for (int i = 0; i < 3; ++i) r.key(Key::StepK);
+             for (int i = 0; i < 3; ++i) r.stepNext();
              r.key(Key::Down); r.key(Key::Down);
              r.ui->layerDown(0); r.sv.now += 400; r.ui->tick(); r.ui->layerUp(0);
          }},
-        {"tracker_toast", [](Rig& r) { for (int i = 0; i < 3; ++i) r.key(Key::StepK); }},
-        {"step_tabs", [](Rig& r) { r.key(Key::StepK); r.pj->key = 9; r.pj->scale = 8; r.lane(0).st[0].chord = 10; }},
-        {"flt1", [](Rig& r) { r.key(Key::Flt1); }},
-        {"amp", [](Rig& r) { r.key(Key::Amp); }},
-        {"osc1", [](Rig& r) { r.pj->parts[0].pages[PG_OSC1][2] = 80; r.key(Key::Osc1); }},
-        {"smp", [](Rig& r) { r.ui->layerDown(7); r.ui->layerUp(7); r.key(Key::Osc1); }},
+        {"tracker_toast", [](Rig& r) { for (int i = 0; i < 3; ++i) r.stepNext(); }},
+        {"step_tabs", [](Rig& r) { r.stepNext(); r.pj->key = 9; r.pj->scale = 8; r.chord(0, 0, 10); }},
+        {"flt1", [](Rig& r) { r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SFLT : PG_FLT1); }},
+        {"amp", [](Rig& r) { r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SAMP : PG_AMP); }},
+        {"osc1", [](Rig& r) { r.page(0, PG_OSC1)[2] = 80; r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); }},
+        {"smp", [](Rig& r) { r.ui->layerDown(7); r.ui->layerUp(7); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); }},
         {"lock", [](Rig& r) {
-             r.key(Key::StepK); r.ui->layerDown(4); r.sv.now += 400; r.ui->tick(); r.ui->layerUp(4);
-             r.lane(0).st[4].setLock(lockKey(PG_FLT1, 1), 100); r.key(Key::Flt1); r.sv.now += 2000;
+             r.stepNext(); r.ui->layerDown(4); r.sv.now += 400; r.ui->tick(); r.ui->layerUp(4);
+             r.lock(0, 4, lockKey(PG_FLT1, 1), 100); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SFLT : PG_FLT1); r.sv.now += 2000;
          }},
-        {"mix1", [](Rig& r) { r.key(Key::Mixer); }},
-        {"mix2", [](Rig& r) { r.key(Key::Mixer); r.key(Key::Mixer); r.sv.now += 2000; }},
+        {"mix1", [](Rig& r) { r.key(Key::Glob); }},
         {"rec", [](Rig& r) { r.sv.recOn = true; r.key(Key::Rec); r.key(Key::Rec); static std::vector<int16_t> take(66150); for (size_t i = 0; i < take.size(); ++i) take[i] = (int16_t)(22000.0 * exp(-(double)(i % 22050) / 4000.0) * sin(i * 0.05)); r.sv.recNow.state = app::REC_TAKING; r.sv.recNow.data = take.data(); r.sv.recNow.frames = 66150; r.sv.recNow.peak = 0.5f; r.sv.now += 100; r.ui->tick(); }},
-        {"mix4", [](Rig& r) { for (int i = 0; i < 4; ++i) r.key(Key::Mixer); r.sv.now += 2000; }},
         {"browse", [](Rig& r) { r.key(Key::File); r.key(Key::Down); r.key(Key::Down); }},
-        {"project", [](Rig& r) { r.pj->key = 9; r.pj->scale = 2; r.key(Key::Info); }},
-        {"osc-bank", [](Rig& r) { waveSet().present[4] = true; r.ui->layerDown(0); r.ui->layerUp(0); r.key(Key::Osc1); r.pj->parts[r.ui->part()].pages[PG_OSC1][0] = (int16_t)(kBasicWaves + 4); r.pj->parts[r.ui->part()].pages[PG_OSC1][1] = 70; }},
-        {"osc-bank-missing", [](Rig& r) { r.ui->layerDown(0); r.ui->layerUp(0); r.key(Key::Osc1); r.pj->parts[r.ui->part()].pages[PG_OSC1][0] = (int16_t)(kBasicWaves + 77); }},
-        {"fx-delay", [](Rig& r) { r.key(Key::Spare); }},
-        {"fx-reverb", [](Rig& r) { r.key(Key::Spare); r.key(Key::Spare); }},
-        {"fx-chorus", [](Rig& r) { for (int i = 0; i < 3; ++i) r.key(Key::Spare); }},
-        {"fx-comp", [](Rig& r) { for (int i = 0; i < 4; ++i) r.key(Key::Spare); r.ui->turn(0, 1); r.ui->turn(1, 8); }},
-        {"fx-amp", [](Rig& r) { for (int i = 0; i < 5; ++i) r.key(Key::Spare); for (int i = 0; i < 2; ++i) r.ui->turn(0, 1); r.ui->turn(2, 6); r.ui->turn(4, 8); }},
-        {"fx-sends", [](Rig& r) { for (int i = 0; i < 6; ++i) r.key(Key::Spare); r.ui->turn(1, 40); r.ui->turn(2, 20); r.key(Key::PartK); r.ui->turn(3, 60); }},
-        {"project-midi", [](Rig& r) { r.key(Key::Info); r.key(Key::Info); for (int i = 0; i < 8; ++i) r.ui->turn(0, 1); r.ui->tick(); }},
+        {"project", [](Rig& r) { r.pj->key = 9; r.pj->scale = 2; r.key(Key::Mixer); }},   // MEMORY
+        {"osc-bank", [](Rig& r) { waveSet().present[4] = true; r.ui->layerDown(0); r.ui->layerUp(0); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.page(r.ui->part(), PG_OSC1)[0] = (int16_t)(kBasicWaves + 4); r.page(r.ui->part(), PG_OSC1)[1] = 70; }},
+        {"osc-bank-missing", [](Rig& r) { r.ui->layerDown(0); r.ui->layerUp(0); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.page(r.ui->part(), PG_OSC1)[0] = (int16_t)(kBasicWaves + 77); }},
+        // FX (X10b): the names are the manual's (tools/make_manual.mjs); fx-sends is the desk now, the sends drawn there per lane
+        {"fx-delay", [](Rig& r) { r.fxRow(FxMode::ROW_SEND_A); }},
+        {"fx-reverb", [](Rig& r) { r.fxRow(FxMode::ROW_SEND_B); }},
+        {"fx-chorus", [](Rig& r) { r.fxRow(FxMode::ROW_SETUP); r.ui->turn(0, 2); r.key(Key::Down); }},   // the chorus into slot A, then its row
+        {"fx-comp", [](Rig& r) { r.fxRow(FxMode::ROW_COMP); r.ui->turn(0, 1); r.ui->turn(1, 8); }},
+        {"fx-amp", [](Rig& r) { r.fxRow(FxMode::ROW_INSERT); for (int i = 0; i < 2; ++i) r.ui->turn(0, 1); r.ui->turn(2, 6); r.ui->turn(4, 8); }},
+        {"fx-sends", [](Rig& r) {   // the desk: lane sends, lane 4 thrown into B, PUNCH swung left
+             for (int l : {0, 2, 3, 6}) { setSend(*r.pj, l, 0, 30 + l * 10); setSend(*r.pj, l, 1, 90 - l * 8); }
+             r.fxNext();
+             r.ui->turn(7, -30);
+             r.ui->keyDown(Key::ModK); r.ui->keyDown(Key::Shift); r.ui->layerDown(3); r.ui->keyUp(Key::Shift);
+         }},
+        {"fx-setup", [](Rig& r) { r.fxRow(FxMode::ROW_SETUP); r.ui->turn(1, 2); }},
+        {"fx-mix", [](Rig& r) { r.fxRow(FxMode::ROW_MIX); r.ui->turn(1, 30); r.ui->turn(0, 25); }},
+        {"project-info", [](Rig& r) { r.pj->tempLand = app::TEMP_LAND_BAR; r.key(Key::Info); r.key(Key::Right); r.ui->tick(); }},   // INFO's SETUP face, project row: KEY, SCALE, CLOCK, TEMP RELEASE and LAND
+        {"step-notes", [](Rig& r) {   // STEP on a KEY lane (H04c): lane keys wrote III and V, the cursor on III, NOTE shows the degree
+            int li = 0;
+            while (li < app::kLanes && r.pj->sounds[li].engine == core::unit::Sampler) ++li;
+            r.ui->keyDown(Key::Shift); r.ui->layerDown(li); r.ui->layerUp(li); r.ui->keyUp(Key::Shift);
+            app::Ground& g = r.pj->grounds[r.tp.pat];
+            g.lanes[li].pitch = (uint8_t)app::Follow::Key; g.lanes[li].base = 0; g.lanes[li].source = app::SRC_STEPS;
+            r.pj->key = 9; r.pj->scale = 2;
+            r.key(Key::Sub);
+            r.ui->ps.cursor = 0;
+            r.ui->layerDown(2); r.ui->layerUp(2); r.ui->layerDown(4); r.ui->layerUp(4);
+            r.ui->ps.cursor = 0;
+            r.ui->tick();
+        }},
+        {"harmony", [](Rig& r) {   // INFO's face one (H04a): A minor, four chords, the third borrowed; the second sounding, the third dealt next
+            r.pj->key = 9; r.pj->scale = 2;
+            app::Progression& pg = r.pj->grounds[r.tp.pat].prog;
+            pg.length = 4; pg.stack = 1;
+            const uint8_t deg[] = {0, 5, 2, 4};
+            for (int i = 0; i < 4; ++i) { pg.slots[i].degree = deg[i]; pg.slots[i].flags = 0; }
+            pg.slots[2].flags = app::kSlotBorrow;
+            r.key(Key::Info); r.shiftKey(Key::Right); r.shiftKey(Key::Right);
+            r.tp.playing = 1; r.tp.chordSlot = 1; r.tp.chordDegree = 5; r.tp.queuedSlot = 2; r.tp.queuedDegree = 2; r.tp.queuedFlags = app::kChordBorrow;
+            r.ui->tick();
+        }},
+        {"project-midi", [](Rig& r) { r.pj->key = 9; r.pj->scale = 2; r.key(Key::Info); r.key(Key::Right); for (int i = 0; i < 9; ++i) r.key(Key::Down); r.ui->tick(); }},   // INFO, on lane 9
         {"save-new", [](Rig& r) {
              r.key(Key::File);
              int row = 0;
              for (int i = 0; i < r.ui->browseCount(); ++i) if (r.ui->browseItem(i) == 12) row = i;
              while (r.ui->browseIdx() < row) r.key(Key::Down);
              r.key(Key::Ok);
-             r.pj->fx.send[r.ui->part()][0] = 40; r.pj->fx.amp[r.ui->part()][0] = 2;
-             r.key(Key::Flt1);
+             setSend(*r.pj, r.ui->part(), 0, 40); r.pj->fx.amp[r.ui->part()][0] = 2;
+             r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SFLT : PG_FLT1);
              r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift);
-             for (int i = 0; i < 6; ++i) r.key(Key::Right);
+             for (int i = 0; i < 6; ++i) r.shiftKey(Key::Right);
          }},
         {"save-replace", [](Rig& r) {
              r.key(Key::File);
@@ -165,73 +332,133 @@ inline const ScreenStateList& screenStates() {
              for (int i = 0; i < r.ui->browseCount(); ++i) if (r.ui->browseItem(i) == 12) row = i;
              while (r.ui->browseIdx() < row) r.key(Key::Down);
              r.key(Key::Ok);
-             r.key(Key::Flt1);
+             r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SFLT : PG_FLT1);
              r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift);
              r.ui->turn(3, 1);
              r.key(Key::Ok);
          }},
         {"fx-lock", [](Rig& r) {
-             r.key(Key::StepK);
+             r.stepNext();
              r.ui->layerDown(2); r.sv.now += 400; r.ui->tick(); r.ui->layerUp(2);
-             r.key(Key::Spare);
+             r.fxNext();
              r.ui->turn(2, 40); r.ui->turn(1, 12);
          }},
         {"fx-lock-amp", [](Rig& r) {
-             r.key(Key::StepK);
+             r.stepNext();
              r.pj->fx.amp[r.ui->part()][0] = 2;
              r.ui->layerDown(2); r.sv.now += 400; r.ui->tick(); r.ui->layerUp(2);
-             r.key(Key::Spare); r.key(Key::Spare);
+             r.fxRow(FxMode::ROW_INSERT);
              r.ui->turn(1, 30);
          }},
         {"picker-play", [](Rig& r) { r.card(); r.folder(4, 1); r.pick(4, 12); }},
         {"picker-folder", [](Rig& r) { r.card(); r.folder(4, 3); }},
         {"picker-moved", [](Rig& r) { r.card(); r.folder(4, 3); r.pick(4, 0); }},
         {"picker-end", [](Rig& r) { r.card(); r.folder(4, 2); r.pick(4, 500); }},
-        {"picker-sound", [](Rig& r) { r.card(); r.key(Key::Osc1); r.folder(0, 1); r.pick(0, 12); }},
+        {"picker-sound", [](Rig& r) { r.card(); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.folder(0, 1); r.pick(0, 12); }},
         {"picker-step", [](Rig& r) {
-             r.card(); r.key(Key::StepK); r.key(Key::StepK);
-             r.ui->layerDown(2); r.ui->layerUp(2); r.lane(7).st[2].ov = 0;
+             r.card(); r.stepNext(); r.stepNext();
+             r.ui->layerDown(2); r.ui->layerUp(2); r.st(7, 2).flags = 0;
              r.folder(4, 2); r.pick(4, 5);
          }},
         {"picker-lock", [](Rig& r) {
-             r.card(); r.key(Key::StepK);
+             r.card(); r.stepNext();
              r.ui->layerDown(2); r.sv.now += 400; r.ui->tick(); r.ui->layerUp(2);
-             r.key(Key::Osc1); r.folder(0, 1); r.pick(0, 4);
+             r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.folder(0, 1); r.pick(0, 4);
          }},
         {"picker-file", [](Rig& r) { r.card(); r.folder(4, 2); r.pick(4, 12); r.key(Key::File); }},
-        {"song", [](Rig& r) { r.key(Key::SongK); r.key(Key::Down); }},
-        {"toast", [](Rig& r) { r.key(Key::Mute); r.key(Key::Mute); r.ui->say("LANE 1 MUTED"); }},
-        {"step_empty", [](Rig& r) { r.key(Key::StepK); r.lane(0).eu = 0; r.key(Key::Right); }},
-        {"cpu", [](Rig& r) {   // the default project with its effects in use: what the CPU view is there for
-             r.pj->fx.send[0][1] = 40; r.pj->fx.send[1][0] = 50; r.pj->fx.send[1][1] = 60; r.pj->fx.send[2][1] = 20;
-             for (int i = 0; i < 4; ++i) r.key(Key::Mixer);
-             r.sv.now += 2000;
-         }},
+        // C07: BROWSE's ENGINE knob turned left past ALL lists KITS; the third one swapped in while stopped (on at once: its row says ON)
+        {"browse-alts", [](Rig& r) { r.alternates("S01", 2, Role::Perc, {907, 908, 914, 915}); r.key(Key::Down); r.key(Key::Ok); }},
+        {"browse-kits", [](Rig& r) { r.key(Key::File); for (int i = 0; i < 30; ++i) r.ui->turn(0, -1); r.key(Key::Down); r.key(Key::Down); r.key(Key::Ok); }},
+        {"toast", [](Rig& r) { r.key(Key::Mute); r.key(Key::Mute); r.ui->say(Toast::LaneMuted, 1); }},
+        {"step_empty", [](Rig& r) { r.stepNext(); r.lane(0).source = SRC_STEPS; r.shiftKey(Key::Right); }},
         {"slice", setupSlice},
-        {"slice_edit", [](Rig& r) { setupSlice(r); r.key(Key::Osc2); r.ui->turn(0, 1); r.ui->turn(1, 1); }},   // OSC 2 again: the slices one by one, the second one chosen and moved
-        {"mix3", [](Rig& r) { for (int i = 0; i < 3; ++i) r.key(Key::Mixer); r.sv.now += 2000; }},   // PRIORITY
-        {"project-export", [](Rig& r) { for (int i = 0; i < 3; ++i) r.key(Key::Info); }},
+        {"slice_edit", [](Rig& r) { setupSlice(r); r.key(Key::Ok); r.ui->turn(0, 1); r.ui->turn(1, 1); }},   // OK on the SLICE face: the slices one by one, the second one chosen and moved
+        {"project-factory", [](Rig& r) { r.key(Key::Mixer); r.ui->turn(4, -3); }},   // MEMORY on a factory song: its tape out
+        {"project-export", [](Rig& r) { r.key(Key::Mixer); r.ui->turn(4, kFactoryProjects + kCardSlots); }},   // MEMORY's last row
+        // U02 #157: the descriptor faces. COLOUR opens on the shared page (here a low pass with some resonance, a level trim and a reverb send);
+        // an engine lane's EXCITE and BODY are its C3 row's pages
+        {"colour", [](Rig& r) {
+             namespace col = engines::colour;
+             int16_t* c = r.sound(0).colour;
+             c[col::FILTER] = -400; c[col::RESO] = 300; c[col::LEVEL] = -30; c[col::REVERB] = 250;
+             r.key(Key::Grit);
+         }},
+        {"drum_excite", [](Rig& r) { makeSound(r.sound(2), core::unit::Drum, engines::paramsOf); r.ui->layerDown(2); r.ui->layerUp(2); r.key(Key::Flt1); }},
+        {"fm_body", [](Rig& r) { makeSound(r.sound(3), core::unit::Fm, engines::paramsOf); r.ui->layerDown(3); r.ui->layerUp(3); r.key(Key::Flt2); }},
+        // WORLD (U04): the demo set's Ground 1, Fireflies in slot A and Sandpile in B, played a few bars; the lane that taps each world selected
+        {"world_fireflies", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(3); r.ui->layerUp(3); r.play(4 * 375); r.key(Key::Osc1); }},
+        {"world_sandpile", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(4); r.ui->layerUp(4); r.play(6 * 375); r.key(Key::Osc1); }},
+        {"world_empty", [](Rig& r) { r.key(Key::Osc1); }},
+        // The five worlds after the demo's two (W03, W05-W08), each from the Starter that plays it, a few bars in, the lane on its first channel selected
+        {"world_aftershock", [](Rig& r) { r.starter("S02", 1, 8 * 375); }},
+        {"world_ringing", [](Rig& r) { r.starter("S03", 2, 8 * 375); }},
+        {"world_loom", [](Rig& r) { r.starter("S05", 2, 8 * 375); }},
+        {"world_constellation", [](Rig& r) { r.starter("S06", 3, 8 * 375); }},
+        {"world_tombola", [](Rig& r) { r.starter("S07", 2, 8 * 375); }},
+        {"world_traffic", [](Rig& r) { r.starter("S08", 1, 8 * 375); }},
+        // LISTEN (U05): the demo's kick (DRUM) with PITCH on the bar and DECAY on velocity (one turned down), the points getting something now;
+        // and a sound with no listen points
+        {"listen_drum", [](Rig& r) {
+             makeDemo(*r.pj);
+             Sound& s = r.pj->sounds[0];
+             s.listens[0] = Listen{LSRC_ZERO, 0, 0, LM_SMOOTH, 600};
+             s.listens[1] = Listen{LSRC_VEL, 0, 0, LM_PER_HIT, -400};
+             s.listens[3] = Listen{LSRC_WORLD, 0, 1, LM_PER_BAR, 250};
+             r.sv.listenNow[0] = 0.42f; r.sv.listenNow[1] = -0.31f; r.sv.listenNow[3] = 0.12f;
+             r.key(Key::Amp);
+         }},
+        {"listen_none", [](Rig& r) { r.key(Key::Amp); }},
+        // SOURCE (F03): the default lane (EUCLID); a lane on MUSIC BOX (a lead: notes) playing, its neighbours in the scroll above and below; one on TRAP ROLL (a hat: hits as tall as loud)
+        {"source_euclid", [](Rig& r) { r.key(Key::Osc2); }},
+        {"source_phrase", [](Rig& r) { phraseLane(r, 18); r.play(20 * 8); r.key(Key::Osc2); }},
+        {"source_rhythm", [](Rig& r) { phraseLane(r, 49); r.key(Key::Osc2); }},
+        // SHIFT held alone (C2): the panel map, on HOME and on STEP (their own SHIFT rows); SHIFT + a turn: no map, the knobs say FAST
+        {"shift_map", [](Rig& r) { r.ui->keyDown(Key::Shift); r.sv.now += 400; r.ui->tick(); }},
+        {"shift_map_step", [](Rig& r) { r.stepNext(); r.ui->keyDown(Key::Shift); r.sv.now += 400; r.ui->tick(); }},
+        {"shift_turn", [](Rig& r) { r.soundPage(PG_FLT1); r.ui->keyDown(Key::Shift); r.ui->turn(0, 1); r.sv.now += 400; r.ui->tick(); }},
+        // HAND held (P05, design L15): the table and the hand over the page; then two cards down (stopped: they land at once) and HAND held again
+        {"hand", [](Rig& r) { handDeal(r); r.ui->keyDown(Key::Spare); }},
+        {"hand_table", [](Rig& r) {
+             handDeal(r);
+             r.ui->keyDown(Key::Spare);
+             r.ui->layerDown(1); r.ui->layerUp(1);   // Nothing on the One: When
+             r.ui->layerDown(2); r.ui->layerUp(2);   // Chop It Up: What
+             r.ui->keyUp(Key::Spare);
+             r.ui->keyDown(Key::Spare);
+         }},
+        // power-on, until the first frame (gfx::drawSplash, drawn by renderScreen): no stone lit yet; all lit, a waning gibbous; a new moon
+        {"mark", [](Rig&) {}},
+        {"mark_ready", [](Rig&) {}},
+        {"mark_new_moon", [](Rig&) {}},
+        {"mark_nocard", [](Rig&) {}},
     };
     return states;
 }
 
 // One state drawn through the strip rasteriser the board uses, as RGB565 (gfx::kWidth x gfx::kHeight). Returns the display list's size in bytes
-// (SIZE_MAX if it overflowed). shippedPresets() must have run: the library as the card would give it.
-inline size_t renderScreen(const std::string& name, const ScreenSetup& setup, std::vector<uint16_t>& fb) {
+// (SIZE_MAX if it overflowed). shippedPresets() must have run: the library as the card would give it. `cuts`, when given, gets how many texts
+// were cut with an ellipsis (a label or value that doesn't fit its place).
+inline size_t renderScreen(const std::string& name, const ScreenSetup& setup, std::vector<uint16_t>& fb, int* cuts = nullptr) {
     static uint8_t arena[192 * 1024];
     static uint16_t strip[gfx::kWidth * 20];
     fb.assign((size_t)gfx::kWidth * gfx::kHeight, 0);
     Rig r;
     setup(r);
     if (name.rfind("picker", 0) != 0 && name != "tracker_toast") r.sv.now += 1500;   // past the toasts the setup raised (the "toast" state raises its own last; the picker's are part of the picture)
-    if (name == "toast") r.ui->say("LANE 1 MUTED");
+    if (name == "toast") r.ui->say(Toast::LaneMuted, 1);
     gfx::Canvas cv(arena, sizeof(arena));
     r.ui->settle();
-    gfx::drawScreen(cv, *r.ui);
+    if (name.rfind("mark", 0) == 0) gfx::setSplashScenery(name == "mark_nocard" ? nullptr : splashScenery());   // before the card, or none
+    if (name == "mark") gfx::drawSplash(cv, gfx::SplashState{});
+    else if (name == "mark_ready") gfx::drawSplash(cv, gfx::SplashState{200, gfx::splash::kStoneCount});
+    else if (name == "mark_new_moon") gfx::drawSplash(cv, gfx::SplashState{0, 3});
+    else if (name == "mark_nocard") gfx::drawSplash(cv, gfx::SplashState{72, 2});
+    else gfx::drawScreen(cv, *r.ui);
     for (int y = 0; y < gfx::kHeight; y += 20) {   // strip by strip, as on the board
         const int rows = gfx::kHeight - y < 20 ? gfx::kHeight - y : 20;
         cv.raster(strip, y, rows);
         memcpy(&fb[(size_t)y * gfx::kWidth], strip, sizeof(uint16_t) * gfx::kWidth * rows);
     }
+    if (cuts) *cuts = cv.cuts();
     return cv.overflowed() ? (size_t)-1 : cv.used();
 }

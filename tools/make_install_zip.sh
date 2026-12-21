@@ -5,7 +5,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 version=${1:?a version, like Beta2}
-name=nemesis-${version}-install.zip
+name=folly-${version}-install.zip
 out=$(cd "$(dirname "${2:-$name}")" && pwd)/$(basename "${2:-$name}")
 build=firmware/build-release
 cmake -S firmware -B "$build" -DDBOY_DEBUG_HOOK=OFF >/dev/null
@@ -14,7 +14,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 python3 tools/make_sd_content.py "$tmp" --all >/dev/null
 short=${version/Beta/B}   # (the file name has a limit: see make_sd_firmware.py)
-python3 tools/make_sd_firmware.py "$build/dboy_cathode.bin" "$tmp/Drumboy_Pro_Fw_Nemesis_$short.bin"
+python3 tools/make_sd_firmware.py "$build/dboy_cathode.bin" "$tmp/Drumboy_Pro_Fw_Folly_$short.bin"
 # Notepad and every other text reader take CRLF
 sed "s/@VERSION@/$version/g; s/@SHORT@/$short/g" docs/INSTALL.txt | sed 's/$/\r/' > "$tmp/INSTALL.txt"
 # the website's LICENSES.txt, then the long texts that only the firmware needs: Apache 2.0 (CMSIS, the device headers) and the screen fonts' OFL
