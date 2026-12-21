@@ -1663,7 +1663,8 @@ static void drawShiftMap(Canvas& cv, const Ui& ui, uint32_t acc) {
     const Key* const blocks[] = {kLeft, kRight};
     const int x0s[] = {48, kWidth - 48 - (kCols - 1) * kPitchX - kCellW};
     const int perBlock = int(sizeof(kLeft) / sizeof(kLeft[0]));
-    for (int b = 0; b < 2; ++b)
+    constexpr int kBlocks = int(sizeof(blocks) / sizeof(blocks[0]));
+    for (int b = 0; b < kBlocks; ++b)
         for (int i = 0; i < perBlock; ++i) {
             const Key k = blocks[b][i];
             const int col = i == perBlock - 1 ? 1 : i % kCols, row = i / kCols;   // the odd key: centred under the block
