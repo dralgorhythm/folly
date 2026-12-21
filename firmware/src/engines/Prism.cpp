@@ -1187,10 +1187,10 @@ constexpr ParamDef kParamDefs[kParams] = {
     {"GATE", 0, 1, 0, Display::List, 0, kGateNames},
     {"STACK", 0, 4, 0, Display::Plain, 0, nullptr},   // 0, 1: PRISM's spread
     {"GAIN", 0, 120, 0, Display::TenthDb, 0, nullptr},   // make-up after CLIP (a translated CATHODE patch can sit up to 13.5 dB over PRISM's)
-    {"O2 FINE", -50, 50, 0, Display::Plain, 0, nullptr},
-    {"O2 BANK", -1, 199, -1, Display::Bank, 0, nullptr},
-    {"OSC LEVEL", -600, 0, 0, Display::TenthDb, 0, nullptr},
-    {"RING", 0, 1000, 0, Display::Permille, 0, nullptr},   // OSC 2 rings osc 1, as CATHODE's RING (osc 1's share given to the product)   // -60 dB: off, the noise and sub alone (CATHODE's noise-only patches)   // OSC 2's card bank beside a model other than VA (CATHODE's bank + bank); -1: VA's wave   // cents: CATHODE's intervals (+7.06, -11.94) and 6-cent twins of two shapes
+    {"O2 FINE", -50, 50, 0, Display::Plain, 0, nullptr},   // cents: CATHODE's intervals (+7.06, -11.94) and 6-cent twins of two shapes
+    {"O2 BANK", -1, 199, -1, Display::Bank, 0, nullptr},   // OSC 2's card bank beside a model other than VA (CATHODE's bank + bank); -1: VA's wave
+    {"OSC LEVEL", -600, 0, 0, Display::TenthDb, 0, nullptr},   // -60 dB: off, the noise and sub alone (CATHODE's noise-only patches)
+    {"RING", 0, 1000, 0, Display::Permille, 0, nullptr},   // OSC 2 rings osc 1, as CATHODE's RING (osc 1's share given to the product)
 };
 constexpr PageDef kPages[] = {
     {"OSC",    Group::Excite, {MODEL, SHAPE, TIMBRE, MORPH, SUB, NOISE, TUNE, VEL_TIMB}},
