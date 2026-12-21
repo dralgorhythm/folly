@@ -1040,7 +1040,8 @@ static void testBackdrops() {
     gfx::Backdrop want;
     CHECK(gfx::Backdrop::parse(ff.data(), ff.size(), want));
     std::vector<uint8_t> bad = sand;
-    bad.back() = 0xFF;   // Sandpile uses 15 colours: index 15 names none, which only the whole-file check finds
+    bad[5] = 15;         // claim 15 colours, whatever the art uses: then index 15 names none,
+    bad.back() = 0xFF;   // which only the whole-file check finds
     baseCard();
     static FATFS fs;
     CHECK(f_mount(&fs, SDPath, 1) == FR_OK);

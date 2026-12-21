@@ -51,11 +51,11 @@ one needs a line in [CHANGE_MANIFEST.md](CHANGE_MANIFEST.md).
 <!-- tests/app/test_screen_budget.cpp reads this table: view, budget (tiles in the worst frame). -->
 | View | Budget (tiles) | Today |
 |---|---:|---|
-| PLAY playhead | 54 | one tick per lane on its own track (U01b, HOME C) and the key strip's lit lane marks |
-| STEP playhead | 40 | |
-| tracker playhead | 60 | two full strips (the playing row moves) |
-| FILTER turn | 166 | the filter graph redraws on every detent |
-| WORLD fireflies | 77 | U04: the clusters' glows step as they near a flash (4 sizes), the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
+| PLAY playhead | 46 | one tick per lane on its own track (U01b, HOME C), the lane pill's lit lane marks and the BAR capsule's beat (U05) |
+| STEP playhead | 41 | the BAR capsule's beat (U05) |
+| tracker playhead | 62 | two full strips (the playing row moves), the BAR capsule's beat (U05) |
+| FILTER turn | 169 | the filter graph redraws on every detent; the turned knob's capsule lights (U05) |
+| WORLD fireflies | 79 | U05: the BAR capsule's beat; U04: the clusters' glows step as they near a flash (4 sizes), the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
 | WORLD sandpile | 60 | U04: a grain changes one dune; a toppling throws a dust puff; the hopper moves to the grain's site |
 
 ## Kernels
