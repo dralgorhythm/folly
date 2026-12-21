@@ -372,6 +372,8 @@ target_link_libraries(fastmath_check PRIVATE fw_dsp)
 target_compile_options(fastmath_check PRIVATE -Wall -Wextra)
 add_test(NAME lean_fastmath COMMAND fastmath_check)
 
+include(ref/ref.cmake)   # the CATHODE reference for the translator (host only)
+
 # PRISM's card banks (N-C5): the baker (tools/bake_banks.cpp; check_all.sh makes content/data/banks/BANKS.NPK) and the pack reader + store
 add_executable(bake_banks ../tools/bake_banks.cpp)
 target_include_directories(bake_banks PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)

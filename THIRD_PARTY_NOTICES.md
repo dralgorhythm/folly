@@ -15,7 +15,7 @@ Everything in this repository is under that licence, except the parts listed bel
 
 | Where | What | Copyright | Licence | Text |
 |---|---|---|---|---|
-| `firmware/dsp/thirdparty/plaits` | Plaits and stmlib | Emilie Gillet | MIT | in each file's header |
+| `tests/ref/dsp/thirdparty/plaits` (the host-only CATHODE reference the PRISM translator grades against; not in the firmware or the web build since #368) | Plaits and stmlib | Emilie Gillet | MIT | in each file's header |
 | `firmware/src/board.cpp`, `firmware/src/board/Nt35510Init.h`, the codec driver in `firmware/src/codec` (`SGTL5000.h`, `Dac.cpp`, `Dac.h`), and the set-up code in `firmware/src/board` and `firmware/platform` that follows it | Drumboy Pro stock firmware | Randomwaves | MIT | `firmware/LICENSE.stock-mit` |
 | `fx_bench/stock_fx.h` (a bench tool, not in the firmware) | the stock firmware's effects, copied for measuring | Randomwaves | MIT | `firmware/LICENSE.stock-mit` |
 | `firmware/platform/Drivers/STM32H7xx_HAL_Driver` | STM32H7 HAL | STMicroelectronics | BSD-3-Clause | `LICENSE.txt` in that folder |
@@ -36,7 +36,7 @@ Drumboy and Randomwaves belong to their owners. Nemesis is an independent projec
 |---|---|---|---|---|
 | `content/packs/BRIGHTSKY` (a separate file on the card, not part of the firmware) | star and sky-culture data: HYG database v4.1, Stellarium sky cultures | David Nash (astronexus); Stellarium's team and the contributors named in `CREDITS.TXT` | CC BY-SA 4.0 | `content/packs/BRIGHTSKY/CREDITS.TXT` |
 | `firmware/src/worlds/ConstellationSky.inc` (compiled in) | the Constellation world's stars: every star to magnitude 3.3 from HYG v4.1, positions, magnitudes and colours only (the sky cultures' cycles are plain numbers; no Stellarium data) | David Nash (astronexus) | CC BY-SA 4.0 (one-way compatible with GPL-3.0) | `firmware/src/worlds/CONSTELLATION_CREDITS.txt` |
-| `firmware/dsp` (except `thirdparty`) | the CATHODE synth engine, as forked in Nemesis from its upstream (not in this repository) | Ulf Sandfrost | GPL-3.0-or-later, as the rest of Nemesis | `LICENSE` |
+| `firmware/dsp` (the amp, compressor, reverb and delay cores), and `tests/ref/dsp` and `tests/ref/src` (except `thirdparty`: the host-only CATHODE reference) | the CATHODE synth engine, as forked in Nemesis from its upstream (not in this repository) | Ulf Sandfrost | GPL-3.0-or-later, as the rest of Nemesis | `LICENSE` |
 | `content/data/wavetables`, the `.PRS` presets under `content/` | wavetables made by the CATHODE kernels, presets converted from CATHODE's | Ulf Sandfrost, and changes since the import | GPL-3.0-or-later | `LICENSE` |
 | `content/data/banks/BANKS.NPK` (the card's `/CATHODE/PACKS/PRISM/BANKS.NPK`) | PRISM's card wavetable banks, baked by `tools/bake_banks.cpp` from `content/data/wavetables` | Ulf Sandfrost, and changes since the import | GPL-3.0-or-later | `LICENSE`; the pack's `CREDITS.TXT` |
 | `content/art/Nemesis.png`, `web/www/img` | Nemesis's boot picture and logos | Ulf Sandfrost | GPL-3.0-or-later | `LICENSE` |
