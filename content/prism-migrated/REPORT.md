@@ -43,4 +43,4 @@ A preset counts under every cause it has; `alone` counts those where it is the o
 | gap: sub-pitch | 5 | 5 |
 | level (note 64) | 1 | 0 |
 
-Files: 294 PRISM presets written under content/prism-migrated/<folder>/ (every graded card preset, passing or not). Built-in presets and factory lanes are rows only: their PRISM values are in report.tsv for the removal PR.
+Files: 294 PRISM presets written under content/prism-migrated/<folder>/ (every graded card preset, passing or not). Built-in presets and factory lanes are rows only: their PRISM values are in report.tsv (factory lanes: firmware/src/app/FactoryPrism.h).
