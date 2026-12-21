@@ -28,7 +28,7 @@ The heads say what the step editor's header says, for all ten lanes at once: the
 | OK held + left, right | Move the note a semitone. With the popover, on an empty step too |
 | OK held + up, down | Move it an octave |
 | CLEAR (the small ring) | Removes the step, all of it: locks, chord, velocity. With a lock open it clears the locks and leaves the note, as everywhere. Holding it does not empty the pattern here: it is the view's everyday key |
-| SHIFT + CLEAR | Undo |
+| UNDO (right S), SHIFT + UNDO | Undo, redo |
 | Keys 1 to 10 | Pick a lane, all ten: 9 and 10 are not pages here. Held for a moment and let go: open the lock of that lane's step on this row. Held and turned: edit that step |
 | The rest | As in the step editor: MUTE, FILL, COPY, PASTE, ADD and the others work on the selected lane, and L goes back |
 
@@ -65,7 +65,7 @@ On a sampler lane it shows the sample's name and folder, pitch, octave and slice
 
 ## Undo and locks
 
-Undo is UNDO or SHIFT + CLEAR, eight deep, as elsewhere. Everything done to a step while its popover stays open is one undo, back to the step as it was, and CLEAR is one of its own.
+UNDO and SHIFT + UNDO (redo) work as elsewhere. Everything done to a step while its popover stays open is one undo, back to the step as it was, and CLEAR is one of its own.
 
 A lock open on a step still works: it opens from a held key 1 to 10, or arrives from the step editor, and its cell has the dashed lime outline. The sound pages lock it as ever. Up and down leave it open; another lane closes it, as a lane does in the step editor.
 

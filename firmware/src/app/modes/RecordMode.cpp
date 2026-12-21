@@ -41,7 +41,7 @@ bool RecordMode::key(Key k) {
         case Key::Ok: keepTake(true); return true;
         case Key::Add: case Key::Mute: return true;   // they act on the lane: nothing here should change the project by a slip of the finger
         case Key::Clear:
-            if (p_.ps.shift) return false;             // (SHIFT + CLEAR is the undo: the same everywhere)
+            if (p_.ps.shift) return false;             // (SHIFT + CLEAR says where UNDO is: the same everywhere)
             if (p_.recSession().discard()) p_.say(Toast::TakeDropped);
             return true;
         default: return false;
