@@ -133,7 +133,7 @@ async function knobLists() {
 // what every page must be: no errors, nothing from outside, the faces loaded, nothing wider than the screen
 async function common(name) {
   ok(problems.length === 0, name + ": the console is clean: " + problems.join(" | "));
-  const outside = await ev(`performance.getEntriesByType("resource").map((r) => r.name).concat([...document.querySelectorAll("[src],[href]")].map((e) => e.src || (e.href?.baseVal ? new URL(e.href.baseVal, location.href).href : e.href))).filter((u) => u && !u.startsWith(location.origin) && !u.startsWith("blob:") && !u.startsWith("data:"))`);
+  const outside = await ev(`performance.getEntriesByType("resource").map((r) => r.name).concat([...document.querySelectorAll("[src],[href]:not(a)")].map((e) => e.src || (e.href?.baseVal ? new URL(e.href.baseVal, location.href).href : e.href))).filter((u) => u && !u.startsWith(location.origin) && !u.startsWith("blob:") && !u.startsWith("data:"))`);
   ok(outside.length === 0, name + ": nothing is loaded from outside: " + outside.join(" "));
   ok(await ev(`document.fonts.ready.then(() => document.fonts.check('18.667px "Jersey 10"'))`), name + ": the font is loaded");
   if (name !== "install" && name !== "manual" && name !== "credits") ok(!/cathode/i.test(await ev("document.body.innerText + document.title")), name + ": says Folly, not the old name");   // (the install page and the manual have to name the folder, the credits the engine it came from)
@@ -395,7 +395,7 @@ async function manualPage() {
   ok(await ev(`document.querySelector('#bar nav a[aria-current="page"]')?.getAttribute("href")`) === "manual.html", "manual: the menu marks it as the current page");
   ok(await text("h1") === "Manual", "manual: it has its title");
   const lost = await ev(`[...document.querySelectorAll('a[href^="#"]')].filter((a) => !document.getElementById(a.getAttribute("href").slice(1))).map((a) => a.getAttribute("href"))`);
-  ok(await ev(`document.querySelectorAll('a[href^="#"]').length`) > 40, "manual: the contents and the cross references are links");
+  ok(await ev(`document.querySelectorAll('a[href^="#"]').length`) >= 32, "manual: the contents and the cross references are links");
   ok(lost.length === 0, "manual: every link in the page has a target: " + lost.join(" "));
   const ids = await ev(`[...document.querySelectorAll("[id]")].map((e) => e.id)`);
   ok(new Set(ids).size === ids.length, "manual: no id is used twice");

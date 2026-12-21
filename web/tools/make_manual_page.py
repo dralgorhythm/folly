@@ -451,12 +451,12 @@ class Manual:
         no, toc, body = 0, [], []
         for p, (part, chapters) in enumerate(parts):
             toc.append(f"<h4>{esc(part)}</h4><ol class=\"toc\">")
-            body.append(f'<section class="part"><div class="bars"></div><h2 class="chrome">{esc(part)}</h2></section>')
+            body.append(f'<section class="part" style="page:p{p}"><div class="bars"></div><h2 class="chrome">{esc(part)}</h2></section>')
             for ident, title, text in chapters:
                 no += 1
                 self.file = "web/manual/manual.md"
                 toc.append(f'<li><a href="#{ident}"><span class="n">{no}</span><b>{esc(title)}</b><i></i><span class="pn" data-page-of="{ident}"></span></a></li>')
-                body.append(f'<section class="ch" id="{ident}" style="page:c{no}"><div class="ch-head"><span class="ch-no">{no}</span><h2{" class=long" if len(title) > 24 else ""}>{esc(title)}</h2></div>'
+                body.append(f'<section class="ch" id="{ident}" style="page:p{p}"><div class="ch-head"><span class="ch-no">{no}</span><h2{" class=long" if len(title) > 24 else ""}>{esc(title)}</h2></div>'
                             f'<div class="bars"></div>\n{self.blocks(text)}\n</section>')
             toc.append("</ol>")
         for page in [k["name"] for k in self.facts["keys"] if k["page"] and k["built"]]:
@@ -464,8 +464,9 @@ class Manual:
                 self.words.missing.append(f"a chapter with {{{{knobs:{page}}}}}")
         version = self.meta["version"]
         note = f'<div class="warn"><b class="h">Draft</b><p>{self.inline(self.meta["draft"])}</p></div>\n' if "draft" in self.meta else ""
-        css = "<style>\n" + "".join(f'@page c{i}{{@top-right{{content:"{t}";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}}}\n'
-                                    for i, (_, t) in enumerate(self.chapters, 1)) + "</style>\n"
+        margin = 'font:400 14pt "Jersey 10",monospace'   # (Chrome has no running strings: each part is a named page with its name in the margin)
+        css = "<style>\n" + f'@page{{@bottom-left{{content:"{esc(version)}"}}}}\n' + "".join(
+            f'@page p{i}{{@top-right{{content:"{esc(part)}";{margin};color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}}}\n' for i, (part, _) in enumerate(parts)) + "</style>\n"
         main = f"""{self.symbols()}
 <main class="wrap doc">
 <section class="cover" aria-label="Cover">

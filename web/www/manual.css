@@ -1,5 +1,5 @@
 /* The Folly manual, on top of site.css: the same palette and the same pixel face for headings and labels, and a clear face for reading. On screen it is one long page. In print it is A4 on
-   dark pages, with the page number and the chapter's name in the margins: each chapter is a named @page (written into the page by web/tools/make_manual_page.py), because Chrome has no running strings.
+   dark pages, with the page number and the chapter's name in the margins: each part is a named @page (written into the page by web/tools/make_manual_page.py), because Chrome has no running strings.
    Jersey 10 stays on the type scale of site.css (--t1, --t2, --t3 and their whole multiples). In print one of its pixels is 3/56 of an em, so 14pt, 28pt and 42pt keep the same grid. */
 :root{--read:"Helvetica Neue",Helvetica,Arial,"Segoe UI",Roboto,"Noto Sans",sans-serif;--mono:Menlo,ui-monospace,Consolas,"DejaVu Sans Mono",monospace}
 .doc{background:var(--k);font:400 17px/27px var(--read);-webkit-font-smoothing:antialiased;padding-bottom:48px}
@@ -179,18 +179,18 @@ kbd.k b{color:var(--ice)}
   .cover .sub{font-size:28pt;line-height:32pt}
   .cover .ver{font-size:28pt;line-height:34pt}
   .cover .foot2{font-size:14pt;line-height:18pt}
-  .part{height:297mm;width:210mm;margin:0;padding:0;break-before:page;break-after:page;page:cover;background:#0e0838;display:flex;flex-direction:column;justify-content:center}
-  .part h1,.part h2{font-size:84pt;line-height:90pt}
+  .part{margin:0 0 7mm;padding:0;break-before:page;break-after:avoid}
+  .part h1,.part h2{font-size:56pt;line-height:60pt}
   .part p{font-size:28pt;line-height:32pt;margin:8pt 0}
   .part .bandimg{margin:0 0 24pt}
-  .part .bars{margin:0 0 24pt;height:12mm}
+  .part .bars{display:none}
 
-  .ch{margin:0;break-before:page}
+  .ch{margin:0 0 9mm}
   .ch-head{margin:0 0 3mm;height:15mm;gap:2.5mm;break-after:avoid}
   .ch-no{min-width:20mm;font-size:42pt;line-height:15mm}
   .ch-head h2{font-size:42pt;line-height:15mm;padding:0 4mm}
   .ch-head h2.long{font-size:28pt}
-  .bars{height:4.5mm;margin:0 0 4mm;break-after:avoid}
+  .bars{height:3mm;margin:0 0 4mm;break-after:avoid}
   .bar2{height:2.4mm;margin:6pt 0 5pt}
 
   .toc{column-count:2;column-gap:8mm}
@@ -218,7 +218,8 @@ kbd.k b{color:var(--ice)}
   table.ref caption{font-size:14pt;line-height:16pt}
   table.ref th{font-size:7.2pt;line-height:10pt;padding:1.2pt 3pt}
   table.ref td{padding:1.8pt 3pt;border-bottom-width:.4pt}
-  table.ref td.nm{font-size:7.6pt;line-height:11.8pt}
+  table.ref td.nm{font-size:7.6pt;line-height:11.8pt;white-space:normal}
+  table.ref tr,.doc .knobs,.shot,.side{break-inside:avoid}
   table.ref td.rng,table.ref td.def{font-size:7.2pt;line-height:11.8pt}
   .lessons{padding-left:14pt;column-gap:6mm}
   .tree{font-size:8.2pt;line-height:11.6pt;padding:6pt 8pt;margin:5pt 0 8pt}
@@ -237,6 +238,6 @@ kbd.k b{color:var(--ice)}
 @page{size:A4;margin:15mm 15mm 14mm;background:#0e0838;
   @top-left{content:"FOLLY";font:400 14pt "Jersey 10",monospace;color:#ff8a30;vertical-align:bottom;padding-bottom:2.5mm}
   @bottom-right{content:counter(page);font:400 14pt "Jersey 10",monospace;color:#fffaf0;vertical-align:top;padding-top:2.5mm}
-  @bottom-left{content:"Beta 2";font:400 14pt "Jersey 10",monospace;color:#4f78b0;vertical-align:top;padding-top:2.5mm}
+  @bottom-left{font:400 14pt "Jersey 10",monospace;color:#4f78b0;vertical-align:top;padding-top:2.5mm}
 }
 @page cover{margin:0;background:#000;@top-left{content:none}@top-right{content:none}@bottom-left{content:none}@bottom-right{content:none}}
