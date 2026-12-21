@@ -82,4 +82,4 @@ world_loom 259f68705d3b4d7f
 world_ringing 91ff34f61076f9b8
 world_sandpile e83d7f092badf5aa
 world_tombola 30e245302d338190
-world_traffic a0250926e4a08cca
+world_traffic 1146f741572ad338
