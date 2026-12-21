@@ -1,0 +1,26 @@
+# MIDI DIN control
+
+A pedalboard switcher or a MIDI controller on the **MIDI IN** socket can change projects, Grounds and the effects
+while you play. The map is fixed and works on **every channel**. Notes, pitch bend, the mod wheel and the sustain pedal
+still go to the lanes by their channels, as before (PROJECT > MIDI).
+
+| Message | Does | Values |
+|---|---|---|
+| Program Change *n* | loads card slot *n* + 1, as LOAD does (what plays stops; one undo takes it back) | 0–29 (slots 1–30); higher is ignored |
+| CC 69 | picks Ground *value* + 1. Playing, it waits for the end of the Ground that plays | 0–15; higher is ignored |
+| CC 85 | send slot A on or off | 0–63 off, 64–127 on |
+| CC 86 | send slot B on or off | 0–63 off, 64–127 on |
+| CC 87 | PUNCH (the FX desk's last knob) | 64 is the centre (off). FILTER: below closes a low-pass, above opens a high-pass. REPEAT: above loops what just played |
+| CC 20–29 | THROW lane 1–10 into send slot A | thrown while 64–127; 0–63 lets it go |
+| CC 102–111 | lane 1–10's INSERT (its amp) on or off | 0–63 off, 64–127 on |
+
+- **Off is not empty.** A send slot switched off stops hearing the lanes, and its echoes and reverb tail ring out. An
+  insert switched off fades its amp out. Neither changes the project: the knobs keep their values, and switching on
+  brings them back.
+- **The switches belong to the device, not the song.** They hold across Grounds and project loads until the controller
+  flips them back, and every switch is on when the instrument starts. The screen says each change as it happens.
+- **A MIDI throw is a latch.** The FX page shows it; FX + the lane key lets it go too.
+- CC 69 follows the HX Stomp's snapshot convention, so its switchers' snapshot buttons pick Grounds as they are.
+
+Not yet: THROW into slot B, learning a CC by holding a knob, and a MORPH CC that sweeps the effects toward the next
+Ground (`research/effects-multifx-borrow.md`, B6 and B7).

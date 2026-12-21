@@ -1,5 +1,6 @@
 amp a8b76162506986a2
 browse dc0c21d92628867b
+browse-kits 164b6ba6ab4169df
 colour 2bb29abd02a421d9
 drum2 19df0e05fe6ee3b9
 drum_excite 18541c6f510809b6
@@ -30,7 +31,7 @@ osc-bank 053d02af9d91ab00
 osc-bank-missing e0e0fc6156d35b18
 osc1 1ae739ef611e4aa6
 picker-end 4b723014f7f31bb0
-picker-file 725b5da6f088185d
+picker-file da2f3701cc27907a
 picker-folder 0dc0f432c264ebd4
 picker-lock 6a3a78af0b6185e1
 picker-moved 7b6ea0e5a234a984
@@ -67,6 +68,11 @@ tracker_pop ed5aa1ebe0448d3b
 tracker_sampler deb614e42fe842f1
 tracker_stop 1a47e0c6b0b4e83f
 tracker_toast a5b46170eaf79e4d
+world_constellation 0392ab606ff544ec
 world_empty 5177d78d1aec5749
 world_fireflies bb091e5d84278aa4
+world_loom a4f576f6ae377974
+world_ringing e6c985428c4db4e1
 world_sandpile 74b383ded1b02f77
+world_tombola d530878da7bdba1b
+world_traffic 58447cb24f050883
