@@ -397,7 +397,10 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
             if (P.sync > 0.0f) gaps |= kGapOsc2;
         } else gaps |= kGapOsc2;
     }
-    if (P.ring > 0.0f) gaps |= kGapRing;
+    if (P.ring > 0.0f) {   // RING on OSC 2 of its own (VA's without sync); else the ring is lost
+        if (v[pr::O2_LEVEL] != 0 && !(model == pr::kVa && P.sync > 0.0f)) v[pr::RING] = (int16_t)clampTo(pr::RING, permille(P.ring));
+        else gaps |= kGapRing;
+    }
     v[pr::MODEL] = (int16_t)model;
     v[pr::BANK] = (int16_t)clampTo(pr::BANK, (float)bank);
     v[pr::STACK] = (int16_t)stack;

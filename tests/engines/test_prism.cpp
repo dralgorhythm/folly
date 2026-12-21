@@ -395,6 +395,25 @@ static void testOscLevel() {
     CHECK_IN(nz, 0.01, 2.0, "OSC LEVEL off, NOISE 1000: the noise alone");
 }
 
+// RING: a sine beside a sine a fifth up (ADDITIVE SHAPE 0 and O2 SHAPE -1000), fully rung, is their product: the sum and difference
+// tones (f0 x 2.5 and x 0.5) stand over the fundamental, which RING 0 leads.
+static void testRing() {
+    auto run = [](int ring) {
+        std::vector<int16_t> v = plain(prism::kAdditive);
+        v[prism::SHAPE] = 0; v[prism::O2_LEVEL] = 1000; v[prism::O2_SHAPE] = -1000; v[prism::O2_TUNE] = 70; v[prism::RING] = (int16_t)ring;
+        v[prism::CUTOFF] = 1000;
+        enginehost::Lane L(prism::kDesc, v.data());
+        return spectrum(enginehost::play(L, {{0, 127, 60}}, ms(300)), ms(300));
+    };
+    std::vector<int16_t> t = plain(prism::kAdditive);
+    const double f0 = tunedHz(t.data()), f2 = f0 * std::pow(2.0, 7.0 / 12.0);
+    auto at = [&](const Spectrum& s, double hz) { return s.mag[(size_t)std::lround(hz / s.hzPerBin)]; };
+    const Spectrum r0 = run(0), r1 = run(1000);
+    CHECK_IN(20.0 * std::log10(at(r0, f0) / (at(r0, f2 + f0) + 1e-12)), 30.0, 400.0, "RING 0: no sum tone, dB under the fundamental");
+    CHECK_IN(20.0 * std::log10(at(r1, f2 + f0) / at(r1, f0)), 10.0, 400.0, "RING 1000: the sum tone over osc 1's fundamental, dB");
+    CHECK_IN(20.0 * std::log10(at(r1, f2) / at(r0, f2)), -1.0, 1.0, "RING: OSC 2 plays on beside the product, dB");
+}
+
 // A chord is one voice per note (kChords): three voices of one lane render together, every one alive, the sum clean.
 static void testChord() {
     const std::vector<int16_t> hv = preset("HYPER");
@@ -681,6 +700,7 @@ int main() {
     testGain();
     testO2Fine();
     testOscLevel();
+    testRing();
     std::printf("prism: %d checks, %d failed\n", gChecks, gFail);
     return gFail ? 1 : 0;
 }
