@@ -193,4 +193,5 @@ redesign roadmap") holds the map and hands out turns; the issue names the hot fi
 | Redesign contracts, ledger, change manifest | the contract headers (above), `docs/LEDGER.md`, `docs/manifest/` (history: `docs/CHANGE_MANIFEST.md`) |
 | UI concept & plan (pre-redesign: **superseded for modes, keys and layout** by the redesign issues) | `docs/UI_CONCEPT.md`; history in `docs/archive/` (`FIRMWARE_UI_PLAN.md`, `UX_REVIEW*.md`) |
 | Outside influences (logue SDK, Mutable Instruments, Anyma Phi, Phazerville, Hydrasynth…) and what each teaches | `docs/INSPIRATION.md` |
+| MIDI DIN control (PC, CCs) for players | `docs/MIDI.md` |
 | Storage / presets / slices / FX | `docs/STORAGE.md`, `docs/PRESETS_AND_WAVETABLES.md`, `docs/SLICES.md`, `docs/FX_ANALYSIS.md` |

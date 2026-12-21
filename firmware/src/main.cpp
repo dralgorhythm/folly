@@ -38,6 +38,7 @@
 #include "gpio.h"
 #include "i2c.h"
 #include "i2s.h"
+#include "midi/ControlMap.h"
 #include "midi/MidiIn.h"
 #include "midi/MidiOut.h"
 #include "midi/MidiOut.h"
@@ -65,6 +66,7 @@ __attribute__((section(".RAM_D3"))) uint8_t i2c4_txData[2] = {0x00};
 
 static Dac dac;
 static audio::Instrument instrument;
+static midi::SpscQueue<64> midiControlQueue;   // MIDI DIN control: the audio interrupt hands PC/CC controls to the main loop (#400)
 static app::Project* project = nullptr;
 static app::Project* scratchProject = nullptr;
 static int firstCardSample = 0;
@@ -326,6 +328,8 @@ class BoardServices : public app::Services {
     float listenOut(int lane, int point) override { return instrument.listenOut(lane, point); }
     void setAutoDegrade(bool on) override { instrument.setAutoDegrade(on); }
     void throwSend(int lane, int slot, bool on) override { instrument.throwSend(lane, slot, on); }
+    void slotOn(int slot, bool on) override { instrument.slotOn(slot, on); }
+    void insertOn(int lane, bool on) override { instrument.insertOn(lane, on); }
     void stopAllSound() override { instrument.stopAllSound(); }
 
    private:
@@ -936,6 +940,7 @@ int main() {
     }
     splashStep();   // the last stone: the arch is closed
     instrument.setMidi(&midi::rxQueue, midi::send);   // the lanes play and send on their MIDI channels (PROJECT, view 2)
+    instrument.setControlOut(&midiControlQueue);      // PC, CC69 and the effects' CCs come back to the loop (midi/ControlMap.h)
     instrument.setClockInput(true);
     instrument.setSyncPins([] { return (SYNC_IN_PULSE_GPIO_Port->IDR & SYNC_IN_PULSE_Pin) != 0; }, [](bool pulse, bool gate) {
         SYNC_OUT_PULSE_GPIO_Port->BSRR = pulse ? SYNC_OUT_PULSE_Pin : (uint32_t)SYNC_OUT_PULSE_Pin << 16;
@@ -991,6 +996,10 @@ int main() {
         wasSoaking = board::soakStatus.running != 0;
 #endif
         if (app::presetLibraryOpen() && !board::card.mounted()) app::presetsForget();   // pulled: nothing to offer any more
+        for (midi::Event e; midiControlQueue.pop(e);) {   // MIDI DIN control (#400): a switcher's PC, a controller's CCs
+            midi::Control c;
+            if (midi::ControlMap::map(e, c)) ui->midiControl(c);
+        }
         ui->tick();
         instrument.setLivePart(ui->part());   // a MIDI channel no lane uses plays the part on screen
         instrument.prebuild();   // the next step's locked patches, out of the audio interrupt (P11 #235)

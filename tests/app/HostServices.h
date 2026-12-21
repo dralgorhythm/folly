@@ -153,6 +153,9 @@ class HostServices : public app::Services {
         thrown[slot] = on ? (thrown[slot] | (1u << lane)) : (thrown[slot] & ~(1u << lane));
     }
     uint32_t thrown[2] = {};   // count-ok: slots A and B
+    uint32_t slotOff = 0, insertOff = 0;   // MIDI's switches (#400): a bit per send slot, per lane, that is off
+    void slotOn(int slot, bool on) override { slotOff = on ? slotOff & ~(1u << slot) : slotOff | (1u << slot); }
+    void insertOn(int lane, bool on) override { insertOff = on ? insertOff & ~(1u << lane) : insertOff | (1u << lane); }
     void stopAllSound() override { ++stops; }
     int held = 0, holds = 0;   // holdAudio: open now, and how many times
     void holdAudio(bool h) override { held += h ? 1 : -1; holds += h; }

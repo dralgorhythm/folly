@@ -23,6 +23,7 @@
 #include "app/modes/Views.h"
 #include "app/modes/ListenMode.h"
 #include "app/modes/WorldMode.h"
+#include "midi/ControlMap.h"
 
 // The panel's behaviour: modes, the eight knob bindings, the keys, p-locks, undo, toasts. A port of the mockup's S object, bindings(),
 // pressKey(), layerDown()/layerUp() and their helpers; the toasts say the same words. It edits the Project in place and talks to the
@@ -57,6 +58,7 @@ class Ui : public Panel, public ViewSource {
     void layerDown(int i, uint32_t block, uint16_t frame);   // as stamped in the key interrupt (S07): a lane key that plays plays on that sample
     void layerUp(int i);
     void turn(int encoder, int detents);
+    void midiControl(const midi::Control& c);   // MIDI DIN control (#400, midi/ControlMap.h), from the main loop; the body is app/UiMidi.cpp
     void tick();                         // timers: the long press, transport events from the sequencer
 
     // ---- what the screen and the LEDs read
