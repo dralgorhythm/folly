@@ -26,7 +26,7 @@ for folder in ("presets", "presets2", "engines", "synthwave", "techno", "synthpo
     for f in sorted(os.listdir(d) if os.path.isdir(d) else []):
         if f.upper().endswith(".PRS") and not f.startswith("."):
             shutil.copy(f"{d}/{f}", f"{out}/CATHODE/PRESETS/{f}")
-            banks_in_files |= {b for b in prs.decode(open(f"{d}/{f}", "rb").read())["banks"] if b != 255}
+            banks_in_files |= {b for b in prs.decode(open(f"{d}/{f}", "rb").read()).get("banks", []) if b != 255}   # (a version 2 file plays no bank)
             nprs += 1
 fw = f"{ROOT}/firmware/build/Drumboy_Pro_Fw_CATHODE.bin"
 if os.path.exists(fw):
