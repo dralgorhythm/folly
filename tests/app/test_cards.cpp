@@ -173,6 +173,45 @@ int main() {
     t.lift(pj, CardSlot::What, ctx());
     ok(same(), "...which lifts exactly");
 
+    // ---- T58 (#443): Stutter, Chipmunk, Pump, Music Box, Wrong Foot
+    t.land(pj, id("M14"), ctx());
+    ok(t.rate[3] == 1, "Stutter doubles the busiest lane");
+    lifted = 0;
+    for (uint32_t s = 1; s <= cap::kStepsPerBar && !lifted; ++s) lifted = t.step(pj, s, ctx());
+    ok(lifted && t.rate[3] == 0 && same(), "...and lets go on the bar line after one bar");
+    t.land(pj, id("M15"), ctx());
+    ok(g.lanes[9].root == before.grounds[0].lanes[9].root + 12, "Chipmunk: the highest lane's root up an octave");
+    t.lift(pj, CardSlot::What, ctx());
+    ok(same(), "...and back");
+    g.lanes[9].root = (uint8_t)(lim::kRoot.hi - 5);
+    before = pj;
+    t.land(pj, id("M15"), ctx());
+    ok(g.lanes[9].root == lim::kRoot.hi, "Chipmunk clamps at the top of the range");
+    t.lift(pj, CardSlot::What, ctx());
+    ok(same(), "...and the lift takes back only what it added");
+    fresh();
+    pj.fx.comp[kFxDuckDepth] = 0;
+    before = pj;
+    t.land(pj, id("M16"), ctx());
+    ok(pj.fx.comp[kFxDuckDepth] == 127 && colour(1, engines::colour::DUCK) == before.sounds[1].colour[engines::colour::DUCK] + 700,
+       "Pump: DUCK DEPTH full and DUCK up on the lanes");
+    ok(colour(kDuckSourceLane, engines::colour::DUCK) == before.sounds[kDuckSourceLane].colour[engines::colour::DUCK], "...never on the kick that pumps them");
+    t.lift(pj, CardSlot::What, ctx());
+    ok(same(), "Pump lifts exactly");
+    t.land(pj, id("M17"), ctx());
+    bool rest = true;
+    for (int l = 0; l < 9; ++l) rest &= pj.sounds[l].mute == 1;
+    ok(rest && pj.sounds[9].mute == 0 && g.rest == EN_BREAK && colour(9, engines::colour::REVERB) == before.sounds[9].colour[engines::colour::REVERB] + 500,
+       "Music Box: only the highest lane plays, Energy down one, its REVERB up");
+    for (uint32_t s = 1; s <= 2 * cap::kStepsPerBar; ++s) t.step(pj, s, ctx());
+    ok(same() && !t.idAt(CardSlot::Where), "...for two bars, then it lifts itself exactly");
+    g.lanes[2].len = 16; g.lanes[2].euK = 9; g.lanes[2].euR = 12;
+    before = pj;
+    t.land(pj, id("D13"), ctx());
+    ok(g.lanes[2].len == 7 && g.lanes[2].euK == 7 && g.lanes[2].euR == 5, "Wrong Foot: the selected lane is 7 steps (Euclid kept inside them)");
+    t.lift(pj, CardSlot::When, ctx());
+    ok(same(), "...and its length, hits and rotation come back");
+
     // ---- the deck: every card resolves, ids run 1..N
     bool ids = true;
     for (int i = 0; i < kDeckCards; ++i) ids &= cardById((uint16_t)(i + 1)) == &kDeck[i];

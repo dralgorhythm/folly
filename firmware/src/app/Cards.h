@@ -42,10 +42,15 @@ enum class CardDo : uint8_t {
     Swap,       // the two world slots trade places
     Rest,       // by: levels on the Ground's resting Energy (L21)
     Repeat,     // by: hits each of the lane's steps splits into (a chop)
+    Pitch,      // by: semitones on the lane's root (lim::kRoot)
+    Length,     // by: the lane's LENGTH in steps (the old one comes back on the lift)
+    Duck,       // by: the offset on the project's COMP DUCK DEPTH (the pump's master: every sound's COLOUR DUCK is its own amount)
 };
-enum class CardTarget : uint8_t { Selected, Busiest, Quietest, Lowest, Highest, WorldA, WorldB, All, World, None };   // World: the slots whose type is `arg`
+// World: the slots whose type is `arg`. AllButHighest: every lane but the highest-rooted one that plays (Music Box's "top lane only")
+enum class CardTarget : uint8_t { Selected, Busiest, Quietest, Lowest, Highest, WorldA, WorldB, All, World, None, AllButHighest };
 constexpr uint8_t kKnobMischief = cap::kWorldKnobs, kKnobQuantize = cap::kWorldKnobs + 1;
 constexpr int kTableSlots = (int)CardSlot::None;
+constexpr int kDuckSourceLane = 0;   // DUCK's source (audio::Instrument duckSource_: lane 1, the kick, until X10b's DUCK row): a card never ducks it under itself
 constexpr uint16_t kNoCard = 0;
 
 struct CardFx {
@@ -181,11 +186,16 @@ class CardTable {
    private:
     CardOnTable t_[kTableSlots];
 
-    static bool rampsIn(CardDo w) { return w == CardDo::Offset || w == CardDo::WorldKnob || w == CardDo::Rest; }
+    static bool rampsIn(CardDo w) { return continuous(w); }
+    static bool continuous(CardDo w) { return w == CardDo::Offset || w == CardDo::WorldKnob || w == CardDo::Rest || w == CardDo::Pitch || w == CardDo::Duck; }
     static bool plays(const Project& pj, int l) { return pj.sounds[l].engine != core::kNoUnit && !pj.sounds[l].mute; }
 
     // The lanes a lane-kind effect targets, as a bit each.
     static uint32_t lanes(const Project& pj, const Ground& g, CardTarget tg, const CardCtx& c) {
+        if (tg == CardTarget::AllButHighest) {
+            const uint32_t top = lanes(pj, g, CardTarget::Highest, c);
+            return top ? ((1u << cap::kLanes) - 1u) & ~top : 0;   // (nothing plays: no top lane, and the card does nothing)
+        }
         uint32_t m = 0;
         int best = -1;
         for (int l = 0; l < cap::kLanes; ++l) {
@@ -222,6 +232,7 @@ class CardTable {
 
     // A continuous value and its range, for a move: a COLOUR knob (16 bits), or a Ground byte (a world knob, the resting Energy).
     static int16_t* value(Project& pj, const CardMove& m, int* lo, int* hi) {
+        if (m.what == CardDo::Duck) { *lo = 0; *hi = fxMax(fxDef(FX_COMP, kFxDuckDepth)); return &pj.fx.comp[kFxDuckDepth]; }
         if (m.what != CardDo::Offset) return nullptr;
         const core::ParamDef& p = engines::colour::kParamDefs[m.index];
         *lo = p.lo; *hi = p.hi;
@@ -229,6 +240,7 @@ class CardTable {
     }
     static uint8_t* byteValue(Ground& g, const CardMove& m, int* lo, int* hi) {
         if (m.what == CardDo::Rest) { *lo = EN_BREAK; *hi = EN_PEAK; return &g.rest; }
+        if (m.what == CardDo::Pitch) { *lo = lim::kRoot.lo; *hi = lim::kRoot.hi; return &g.lanes[m.at].root; }
         WorldSetup& w = g.worlds[m.at];
         if (m.index == kKnobQuantize) { *lo = lim::kQuantize.lo; *hi = lim::kQuantize.hi; return &w.quantize; }
         *lo = lim::kWorldKnob.lo; *hi = lim::kWorldKnob.hi;
@@ -279,18 +291,28 @@ class CardTable {
                 push(t, CardMove{f.what, 0, 0, (uint8_t)i, 0, 0});
                 continue;
             }
-            if (f.what == CardDo::Rest) {
+            if (f.what == CardDo::Rest || f.what == CardDo::Duck) {   // one value, not a lane's or a world's
                 CardMove m{f.what, 0, 0, (uint8_t)i, 0, 0};
                 add(pj, g, m, want(f, 0));
                 push(t, m);
                 continue;
             }
-            const uint32_t at = worldKind(f.what) ? slots(g, f) : lanes(pj, g, f.target, c);
+            uint32_t at = worldKind(f.what) ? slots(g, f) : lanes(pj, g, f.target, c);
+            if (f.what == CardDo::Offset && f.index == engines::colour::DUCK) at &= ~(1u << kDuckSourceLane);
             for (uint32_t b = at; b; b &= b - 1) {
                 const int x = __builtin_ctz(b);
                 CardMove m{f.what, (uint8_t)x, f.index, (uint8_t)i, 0, 0};
                 switch (f.what) {
-                    case CardDo::Offset: case CardDo::WorldKnob: add(pj, g, m, want(f, 0)); break;
+                    case CardDo::Offset: case CardDo::WorldKnob: case CardDo::Pitch: add(pj, g, m, want(f, 0)); break;
+                    case CardDo::Length: {   // (Euclid's hits and rotation stay inside the new length; all three come back on the lift)
+                        LaneHead& h = g.lanes[x];
+                        m.old = (int16_t)(h.len | h.euK << 8);
+                        m.did = h.euR;
+                        h.len = (uint8_t)clampTo(f.by, 1, cap::kMaxSteps);
+                        if (h.euK > h.len) h.euK = h.len;
+                        h.euR = (uint8_t)(h.euR % h.len);
+                        break;
+                    }
                     case CardDo::Mute: m.old = pj.sounds[x].mute; pj.sounds[x].mute = 1; break;
                     case CardDo::Cycle: m.old = g.worlds[x].cycle; g.worlds[x].cycle = (uint8_t)clampTo(f.by, 0, cap::kGroundBars); break;
                     case CardDo::Reseed: {
@@ -313,7 +335,14 @@ class CardTable {
         for (int i = t.n - 1; i >= 0; --i) {   // last first: a value two effects moved comes back as it was
             CardMove& m = t.moves[i];
             switch (m.what) {
-                case CardDo::Offset: case CardDo::WorldKnob: case CardDo::Rest: add(pj, g, m, -m.did); break;
+                case CardDo::Offset: case CardDo::WorldKnob: case CardDo::Rest: case CardDo::Pitch: case CardDo::Duck: add(pj, g, m, -m.did); break;
+                case CardDo::Length: {
+                    LaneHead& h = g.lanes[m.at];
+                    h.len = (uint8_t)(m.old & 0xff);
+                    h.euK = (uint8_t)((uint16_t)m.old >> 8);
+                    h.euR = (uint8_t)m.did;
+                    break;
+                }
                 case CardDo::Mute: pj.sounds[m.at].mute = (uint8_t)m.old; break;
                 case CardDo::Cycle: g.worlds[m.at].cycle = (uint8_t)m.old; break;
                 case CardDo::Reseed: g.worlds[m.at].seed ^= (uint32_t)(uint16_t)m.did | ((uint32_t)(uint16_t)m.old << 16); break;

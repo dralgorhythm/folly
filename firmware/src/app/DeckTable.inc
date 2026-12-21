@@ -38,6 +38,11 @@ constexpr CardDef kDeck[] = {
     {35, CardSuit::Move, CardSlot::What, 0, 1, 23, "Sparkle", "Polish the top shelf.", "Raises the filter ENV on the highest lane."},
     {36, CardSuit::Move, CardSlot::Where, 0, 1, 24, "Answer Back", "Give the quiet one the last word.", "Raises the DELAY send on the quietest lane."},
     {37, CardSuit::Move, CardSlot::What, 2, 2, 25, "Chop It Up", "Cut it up and spit it back.", "Chops the busiest lane in fours and crushes its BITS, 2 bars."},
+    {38, CardSuit::Move, CardSlot::When, 1, 1, 27, "Stutter", "S-s-s-say that again.", "Doubles the rate of the busiest lane for one bar."},
+    {39, CardSuit::Move, CardSlot::What, 0, 1, 28, "Chipmunk", "Someone breathed the balloon.", "Raises the highest lane's pitch an octave."},
+    {40, CardSuit::Move, CardSlot::What, 0, 2, 29, "Pump", "Let the floor breathe in.", "Raises DUCK on all lanes, so the kick pumps the mix."},
+    {41, CardSuit::Move, CardSlot::Where, 2, 3, 31, "Music Box", "Wind it up, watch it turn.", "Mutes all but highest lane, lowers Energy, raises its REVERB."},
+    {42, CardSuit::Dare, CardSlot::When, 0, 1, 34, "Wrong Foot", "Seven steps to a four-step dance.", "Sets the selected lane's LENGTH to 7 steps."},
 };
 // Every card's effects in deck order (a row's fx0 is its first): no card pays for effect slots it leaves empty.
 constexpr CardFx kDeckFx[] = {
@@ -68,6 +73,14 @@ constexpr CardFx kDeckFx[] = {
     {CardDo::Offset, CardTarget::Quietest, 7, 0, 450, 0},
     {CardDo::Repeat, CardTarget::Busiest, 0, 0, 4, 0},
     {CardDo::Offset, CardTarget::Busiest, 9, 0, 500, 0},
+    {CardDo::Rate, CardTarget::Busiest, 0, 0, 1, 0},
+    {CardDo::Pitch, CardTarget::Highest, 0, 0, 12, 0},
+    {CardDo::Offset, CardTarget::All, 12, 0, 700, 0},
+    {CardDo::Duck, CardTarget::None, 0, 0, 127, 0},
+    {CardDo::Mute, CardTarget::AllButHighest, 0, 0, 0, 0},
+    {CardDo::Rest, CardTarget::None, 0, 0, -1, 0},
+    {CardDo::Offset, CardTarget::Highest, 6, 0, 500, 0},
+    {CardDo::Length, CardTarget::Selected, 0, 0, 7, 0},
 };
 // The deck keys ("M01"), for cardId at compile time: a build that only names cards in constant expressions stores none.
-constexpr const char* kDeckKeys[] = {"S01", "S02", "S03", "S04", "S05", "S06", "S07", "S08", "S09", "S10", "S11", "S12", "D01", "D02", "D03", "D04", "D05", "D06", "D07", "D08", "D09", "D10", "D11", "D12", "M01", "M02", "M03", "M04", "M05", "M06", "M07", "M08", "M09", "M10", "M11", "M12", "M13"};
+constexpr const char* kDeckKeys[] = {"S01", "S02", "S03", "S04", "S05", "S06", "S07", "S08", "S09", "S10", "S11", "S12", "D01", "D02", "D03", "D04", "D05", "D06", "D07", "D08", "D09", "D10", "D11", "D12", "M01", "M02", "M03", "M04", "M05", "M06", "M07", "M08", "M09", "M10", "M11", "M12", "M13", "M14", "M15", "M16", "M17", "D13"};
