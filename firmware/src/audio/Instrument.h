@@ -252,6 +252,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     app::Transport* tp_ = nullptr;
     const app::SampleLib* lib_ = nullptr;
     app::Sequencer* seq_ = nullptr;
+    int bpm() const { return seq_ ? seq_->bpm() : pj_->bpm; }   // the tempo heard (the playing Ground's own, or the project's): slices, the delay, the clock out
     app::HitRing* ring_ = nullptr;   // the sequencer's per-lane hit ring, on the heap beside it (20 KB, SDRAM)
     volatile int onlyLane_ = -1;
     volatile bool rendering_ = false;

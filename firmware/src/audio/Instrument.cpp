@@ -404,7 +404,7 @@ void Instrument::midiNoteOn(int ch, int note, int vel) {
         if (!makeHit(smp, nullptr, 0, sm ? 0 : pitch, (float)vel, snd::level01(*pj_, part), *lib_, sr_, hit, pj_->key)) return;
         if (sm) {
             const int k = ((pitch % sm->count) + sm->count) % sm->count;
-            if ((sm->s[k].flags & SLICE_MUTED) || !applySlice(hit, smp, *sm, k, false, pj_->bpm, r.lane)) return;
+            if ((sm->s[k].flags & SLICE_MUTED) || !applySlice(hit, smp, *sm, k, false, bpm(), r.lane)) return;
         } else {
             applyLoopFit(hit, *pj_, (int)(hit.smp - lib_->items));
         }
@@ -554,7 +554,7 @@ void Instrument::runClock() {
                 if (want > have + 1 || want < have - 1) {
                     if (want > have) for (int64_t i = have; i < want && i < have + 12; ++i) sendByte(0xF8);
                     outTicks_ = (uint32_t)want;
-                    outIn_ = sr_ * 60.0 / pj_->bpm / 24.0;
+                    outIn_ = sr_ * 60.0 / bpm() / 24.0;
                 }
             }
             lastStep_ = g;
@@ -563,7 +563,7 @@ void Instrument::runClock() {
                 sendByte(0xF8);
                 if (outTicks_ % 12 == 0) pulseLeft_ = kPulseFrames;
                 ++outTicks_;
-                outIn_ += sr_ * 60.0 / pj_->bpm / 24.0;
+                outIn_ += sr_ * 60.0 / bpm() / 24.0;
             }
         }
     }
@@ -761,7 +761,7 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
         bool played = makeHit(ln, locks, nLocks, ns.pitch, ns.vel01 * 127.0f, snd::level01(*pj_, p), *lib_, sr_, hit, pj_->key);
         if (played && ns.slice >= 0) {   // (the table may have changed since the note was queued: then nothing, not the whole sample)
             const SliceMap* sm = findSlices(*pj_, (int)(hit.smp - lib_->items));
-            played = sm && applySlice(hit, ln, *sm, ns.slice, ns.sliceRev != 0, pj_->bpm, ns.lane);
+            played = sm && applySlice(hit, ln, *sm, ns.slice, ns.sliceRev != 0, bpm(), ns.lane);
         } else if (played) {
             applyLoopFit(hit, *pj_, (int)(hit.smp - lib_->items));
         }
@@ -1022,9 +1022,9 @@ void Instrument::render(float* left, float* right, int frames) {
     if (slotOffWant_ != slotOffOn_ || insertOffWant_ != insertOffOn_) laySwitches();   // MIDI's switches (#400)
     if (!fxHoldReq_) {
         if (previewPart_ >= 0 || clock_ < previewFxUntil_) {
-            fx_.apply(previewFx_, pj_->bpm);
+            fx_.apply(previewFx_, bpm());
         } else {
-            fx_.apply(res_.fx(), pj_->bpm);   // the project's effects, with the steps' effects locks laid on (audio/Resolver.h)
+            fx_.apply(res_.fx(), bpm());   // the project's effects, with the steps' effects locks laid on (audio/Resolver.h)
         }
         useFx = fx_.active();
     }
