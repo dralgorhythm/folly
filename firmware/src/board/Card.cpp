@@ -205,19 +205,19 @@ static int byPath(const void* a, const void* b) {
 // A folder's TAGS.TXT (SampleLib::applyTags), read a piece at a time: a card's folder of a few hundred files has a few kilobytes of it.
 static void readTags(SampleLib& lib, int first, const char* dirPath) {
     if (first >= lib.count) return;
-    static FIL f;
     char path[96];
     strncpy(path, dirPath, sizeof(path) - 1);
     path[sizeof(path) - 1] = 0;
     strncat(path, "/TAGS.TXT", sizeof(path) - strlen(path) - 1);
-    if (f_open(&f, path, FA_READ) != FR_OK) return;
-    static char buf[1024];
+    if (f_open(&gFile, path, FA_READ) != FR_OK) return;   // (nothing else is open while the card is indexed)
+    constexpr size_t kBuf = 1024;
+    char* buf = new char[kBuf];   // for the read only: no lasting RAM
     size_t have = 0;
-    for (;;) {
+    while (buf) {
         UINT got = 0;
-        if (f_read(&f, buf + have, (UINT)(sizeof(buf) - have), &got) != FR_OK) break;
+        if (f_read(&gFile, buf + have, (UINT)(kBuf - have), &got) != FR_OK) break;
         have += got;
-        const bool last = got == 0 || have < sizeof(buf);
+        const bool last = got == 0 || have < kBuf;
         size_t used = 0;
         lib.applyTags(first, lib.count, buf, have, last ? nullptr : &used);
         if (last) break;
@@ -225,7 +225,8 @@ static void readTags(SampleLib& lib, int first, const char* dirPath) {
         memmove(buf, buf + used, have - used);
         have -= used;
     }
-    f_close(&f);
+    delete[] buf;
+    f_close(&gFile);
 }
 
 int Card::indexSamples(SampleLib& lib) {
