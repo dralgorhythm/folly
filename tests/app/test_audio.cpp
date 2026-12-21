@@ -955,7 +955,12 @@ struct FxRig {
             R.insert(R.end(), orr, orr + 32);
         }
     }
-    void send(int part, int eff, int pct) { f.send[part][eff] = (int16_t)(pct * 127 / 100); }
+    // a send to effect `eff` (0 delay, 1 reverb, 2 chorus) is the column of the slot holding it: the chorus takes slot A (X10b), the delay leaves
+    void send(int part, int eff, int pct) {
+        if (eff == 2) { f.slots[0] = SLOT_CHORUS; s.setSlot(0, fx::FxSection::CHORUS); }
+        const int col = eff == 2 ? 0 : eff;
+        f.send[part][col] = (int16_t)(pct * 127 / 100);
+    }
 };
 static double maxAbs(const std::vector<float>& v, size_t a, size_t b) {
     double m = 0;

@@ -65,7 +65,7 @@ static void coverage() {
         {unit::SoundGlobal, {PG_GLOB}},
         {unit::Sampler, std::vector<int>(kLanePageIds, kLanePageIds + kLanePages)},
         {unit::FxDelay, {FX_DELAY}}, {unit::FxReverb, {FX_REVERB}}, {unit::FxChorus, {FX_CHORUS}},
-        {unit::FxComp, {FX_COMP}}, {unit::FxAmp, {FX_AMP}}, {unit::FxSend, {FX_SENDS}}};
+        {unit::FxComp, {FX_COMP}}, {unit::FxAmp, {FX_AMP}}, {unit::FxSend, {FX_SENDS}}, {unit::FxPunch, {FX_PUNCH}}, {unit::FxSlot, {FX_SLOTS}}};
     int owned = 0;
     for (const Owner& o : owners)
         for (int pg : o.pages) {

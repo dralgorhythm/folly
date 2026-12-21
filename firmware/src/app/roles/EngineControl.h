@@ -14,6 +14,9 @@ class EngineControl {
     // the playing position moved with it). Nothing slow inside.
     // Pair every hold with its release through AudioHold below, never by hand. An implementation must allow nesting (a hold inside a hold).
     virtual void holdAudio(bool hold) {}
+    // THROW (design 12.2): while on, lane `lane`'s send on send slot `slot` (0 A, 1 B) is full, whatever its knob; off, it glides back and the
+    // echoes ring out. Any thread; the audio applies it at its next block.
+    virtual void throwSend(int lane, int slot, bool on) {}
 };
 
 // The audio held for the scope: `{ const AudioHold hold(engine); ...edit the sequencer must see whole... }`. The one way to hold it, so a hold

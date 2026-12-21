@@ -124,6 +124,7 @@ struct WebServices : HostServices {
     void auditionSample(int sample) override;
     void auditionSlice(int sample, int slice) override;
     void wavesChanged() override { wavesDirty = true; }
+    void throwSend(int lane, int slot, bool on) override;   // THROW: to the instrument (below, where it is declared)
     bool wavesDirty = false;
 
     // REC: the firmware's own recorder. A browser has no line input, so a short drum loop made of the built-in samples comes in where the cable would, with a gap after it
@@ -271,6 +272,8 @@ struct Web {
         store.want(bits, nowMs());
     }
 };
+
+void WebServices::throwSend(int lane, int slot, bool on) { W->inst->throwSend(lane, slot, on); }
 
 void WebServices::previewPreset(int part, int preset) {
     if (!presetLoad(preset)) return;
@@ -558,7 +561,7 @@ EMSCRIPTEN_KEEPALIVE void wb_state(int32_t* out) {
     v[WS_step] = tp.shownStep;
     v[WS_pattern] = tp.pat;
     v[WS_shift] = ui.shift() ? 1 : 0;
-    v[WS_fxView] = ui.fxView();
+    v[WS_fxView] = ui.place() == Place::Fx && ui.face() == FxMode::SLOTS ? 1 + ui.fxRow() : 0;   // (X10b: 0 the desk, 1 + the SLOTS row)
     v[WS_stepPage] = ui.stepPage();
     v[WS_cursor] = ui.cursor();
     v[WS_browseCat] = ui.browseCat();

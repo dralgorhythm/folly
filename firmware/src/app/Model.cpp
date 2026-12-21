@@ -760,7 +760,7 @@ int16_t sendToColour(int send) { return (int16_t)((send * 1000 + 63) / 127); }  
 
 int sendOf(const Project& pj, int sound, int e) {
     if (sound < 0 || sound >= kFxParts || e < 0 || e >= kSendsUsed) return 0;
-    if (e == 2) return pj.fx.send[sound][2];   // the chorus: FxSend's last live column (X10, T25a)
+    if (e == 2) return pj.fx.send[sound][2];   // FxSend's old chorus column: retired (X10b: the chorus is a slot's, fed by send A or B); kept for the file
     return sendFromColour(pj.sounds[sound].colour[e == 0 ? engines::colour::DELAY : engines::colour::REVERB]);
 }
 

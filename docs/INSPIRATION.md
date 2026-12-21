@@ -145,6 +145,17 @@ and the Heatshrink compression library. It shows what to **build from** those bl
   MIT-licensed block DSP library, and its forum is a record of SDRAM and DMA pitfalls on
   the H7. Check it before solving an H7 audio-DMA problem from scratch.
 
+### Multi-FX pedals: HX Stomp, Zoom MS-70CDR, Alexander Syntax Error
+
+How a small box runs many effects and stays playable (borrow note: `research/effects-multifx-borrow.md`).
+- **HX Stomp** greys out a model the DSP cannot fit, and its snapshots recall block on/off and values. We
+  borrow the greying for the SLOTS face; our Grounds already act as snapshots. Its MIDI map (PC preset, CC69
+  snapshot, 0-63/64-127 bypass) is the draft for DIN control of the effects (#400).
+- **Zoom MS-70CDR** opens an effect's page from its knob. On the FX desk, OK opens the SLOTS row of the knob
+  turned last (one level, design 11). We do not borrow its free effect order: one hand needs a fixed chain.
+- **Syntax Error** gives every mode the same post stage and a latch (TOGG) beside the hold. That is our
+  shared knobs across models and THROW's latch (a lane key pressed twice while FX is held).
+
 ### Design language: Elektron, Torso, Teenage Engineering, Korg, Love Hultén
 
 These shape the **UI**, not the DSP. The principles are in the
@@ -209,6 +220,9 @@ These shape the **UI**, not the DSP. The principles are in the
   [CDM on community firmware 1.0](https://cdm.link/2023/12/deluge-community-firmware-is-here/).
 - OWL: [RebelTechnology/OwlProgram](https://github.com/RebelTechnology/OwlProgram).
 - Daisy: [Electro-Smith forum, software development](https://forum.electro-smith.com/c/software-development/15).
+- Multi-FX pedals: [HX Stomp owner's manual](https://www.fullcompass.com/common/files/59569-HXStompUserGuide.pdf),
+  [MS-70CDR+ operation manual](https://zoomcorp.com/manuals/ms-70cdrplus-en/),
+  [Syntax Error 2 manual v1.01](https://static1.squarespace.com/static/54a5d748e4b034981b4a71c8/t/61c8ecf741e13560a8ec3e71/1640557815606/Syntax+Error+2+Manual+Web+101.pdf).
 - Torso T-1: [Perfect Circuit overview](https://www.perfectcircuit.com/signal/torso-t-1).
 - Elektron: [Digitakt II manual](https://www.analoguehaven.com/elektron/digitakt-ii/manual.pdf).
 - Teenage Engineering: [OP-1 product page](https://teenage.engineering/products/op-1),
