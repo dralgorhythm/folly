@@ -196,6 +196,8 @@ void putMeta(Out& o, const Project& pj) {
     o.u8(pj.key);
     o.u8(pj.scale);
     o.u8(pj.master);
+    o.u8(pj.tempRelease);   // (appended: an older file loads PUNCH at the 16th)
+    o.u8(pj.tempLand);
 }
 void getMeta(Cur& c, Project& pj) {
     const int len = c.u8(-1);
@@ -213,6 +215,8 @@ void getMeta(Cur& c, Project& pj) {
     pj.key = (uint8_t)c.u8(pj.key);
     pj.scale = (uint8_t)c.u8(pj.scale);
     pj.master = (uint8_t)c.u8(pj.master);
+    pj.tempRelease = (uint8_t)c.u8(pj.tempRelease);
+    pj.tempLand = (uint8_t)c.u8(pj.tempLand);
 }
 
 // ---- KIT: one record per lane's sound
@@ -340,6 +344,7 @@ void putGround(Out& o, const Ground& g, int index, const Project& pj) {
         r.u8(cap::kChordSlots);
         r.u8(kChordSlotBytes);
         for (const ChordSlot& s : p.slots) { r.u8(s.degree); r.u8(s.flags); }
+        r.u8(g.rest);   // (appended: a file without it rests at a new Ground's level)
         r.u8(p.stack); r.u8(p.spread);   // H03, appended after the slot list (an older file's chord lanes play close triads)
     });
     o.u8(cap::kLanes);
@@ -404,6 +409,7 @@ void getGround(Cur& c, Project& pj) {
             if (i < cap::kChordSlots) { p.slots[i].degree = (uint8_t)d; p.slots[i].flags = (uint8_t)f; }
             s.skip();
         }
+        g.rest = (uint8_t)r.u8(g.rest);
         p.stack = (uint8_t)r.u8(p.stack); p.spread = (uint8_t)r.u8(p.spread);
         r.skip();
     }

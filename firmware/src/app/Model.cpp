@@ -422,6 +422,7 @@ void makeGround(Ground& g) {
     g.swing = kFollowSwing;
     g.bpm = kFollowBpm;
     g.seed = kDefaultSeed;
+    g.rest = EN_GROUND;
     for (int i = 0; i < cap::kLanes; ++i) freshLane(g.lanes[i], i);
     for (int i = 0; i < cap::kLanes; ++i)
         for (int j = 0; j < cap::kMaxSteps; ++j) freshStep(stepAt(g, i, j), g.lanes[i].gate);
@@ -478,7 +479,7 @@ void sanitize(Ground& g) {
     if (g.swing != kFollowSwing) clampTo(g.swing, lim::kSwing.lo, lim::kSwing.hi);
     if (g.bpm != kFollowBpm) clampTo(g.bpm, lim::kBpm.lo, lim::kBpm.hi);
     clampTo(g.rampBars, 0, cap::kGroundBars);
-    g.pad = 0;
+    clampTo(g.rest, EN_BREAK, EN_PEAK);
     for (int i = 0; i < cap::kLanes; ++i) {
         LaneHead& h = g.lanes[i];
         if (h.source >= kSources) h.source = SRC_STEPS;
@@ -577,7 +578,8 @@ void sanitize(Project& pj, ParamsOf paramsOf) {
     clampTo(pj.key, lim::kKey.lo, lim::kKey.hi);
     clampTo(pj.scale, 0, kScaleCount - 1);
     clampTo(pj.master, lim::kLevel.lo, lim::kLevel.hi);
-    memset(pj.pad, 0, sizeof(pj.pad));
+    clampTo(pj.tempRelease, 0, kTempReleases - 1);
+    clampTo(pj.tempLand, 0, kTempLands - 1);
     int nColour = 0;
     const core::ParamDef* colour = paramsOf ? paramsOf(core::unit::Colour, &nColour) : nullptr;
     for (Sound& s : pj.sounds) {

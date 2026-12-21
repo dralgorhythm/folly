@@ -46,6 +46,18 @@ class FxPlate {
     bool freeze_ = false;
     float shimmer_ = 0.0f, out_ = 0.6f;   // CLOUD: the shifted share of arm B's feedback (0 in the other layouts, and frozen)
     int head_[kLines] = {}, tail_[kLines] = {}, tapL_[kTaps] = {}, tapR_[kTaps] = {}, earlyL_[kEarly] = {}, earlyR_[kEarly] = {};
+    // DBOY_PLATE_PREFETCH (#361, staged for a board A/B): the read streams' offsets from the write head, so a block can ask for every cache line
+    // it will read before the loop (the ring is 256 KB in SDRAM; each stream moves one float a sample)
+    static constexpr int kStreams = kLines + 2 * kTaps + 2 * kEarly + 2;   // count-ok: tails, pre-delay, taps, early, arm A's two reads
+    int stream_[kStreams] = {}, nStreams_ = 0;
+    void prefetch(const float* r, int wp, int n) const;
+   public:
+    // Board probe (#361, like FxReverb's K2 probe): 1 folds the whole ring into its first kProbeFloats, so every stream reads from the D-cache.
+    // It sounds wrong (the lines overlap); the cost against probe 0 is what the SDRAM misses take. 0 is the ring as built.
+    static constexpr int kProbeFloats = 4096;   // count-ok: 16 KB, half the D-cache
+    void setProbe(int probe) { mask_ = probe && (int)ring_.size() > kProbeFloats ? kProbeFloats - 1 : (int)ring_.size() - 1; wp_ &= mask_; }
+
+   private:
     float modCentre_ = 0.0f;
     void voice();   // the coefficients from the stored knobs and the current lengths
     template <bool kShift>

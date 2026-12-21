@@ -21,6 +21,7 @@
 #include <map>
 
 #include "ScreenStates.h"
+#include "views/WorldView.h"
 
 static int checks = 0, fails = 0;
 static void ok(bool c, const std::string& m) {
@@ -77,10 +78,38 @@ static std::map<std::string, uint64_t> readHashes(const std::string& path) {
     return m;
 }
 
+// C4 rule 1 (views/View.h): a view's draw is a pure function of its state's bytes. Take one frame's state, draw it, then draw a byte copy
+// at another address with the original scribbled over: the display lists and every tile signature must match.
+static void viewIsPureDraw(const std::string& name) {
+    alignas(8) static uint8_t arenaA[64 * 1024], arenaB[64 * 1024];
+    alignas(8) static uint8_t st[cap::kViewStateBytes], copy[cap::kViewStateBytes];
+    constexpr int kTile = 30, kTx = gfx::kWidth / kTile, kTy = gfx::kHeight / kTile;
+    static uint32_t sigA[kTx * kTy], sigB[kTx * kTy];
+    Rig r;
+    for (const auto& [n, setup] : screenStates())
+        if (n == name) setup(r);
+    r.ui->settle();
+    const views::ViewDesc& v = views::kWorld;
+    v.frame(*r.ui, st);
+    gfx::Canvas a(arenaA, sizeof(arenaA)), b(arenaB, sizeof(arenaB));
+    a.begin(0u);
+    v.draw(a, st, views::Rect{0, 0, gfx::kWidth, gfx::kHeight});
+    memcpy(copy, st, v.stateBytes);
+    memset(st, 0xA5, sizeof(st));
+    b.begin(0u);
+    v.draw(b, copy, views::Rect{0, 0, gfx::kWidth, gfx::kHeight});
+    a.signatures(sigA, kTile, kTile, kTx, kTy);
+    b.signatures(sigB, kTile, kTile, kTx, kTy);
+    ok(a.used() == b.used() && memcmp(arenaA, arenaB, a.used()) == 0, name + ": C4 rule 1, a byte copy of the view's state draws the same display list");
+    ok(memcmp(sigA, sigB, sizeof(sigA)) == 0, name + ": C4 rule 1, ... and the same tile signatures");
+}
+
 int main() {
     const std::string dir = DBOY_GOLDEN_DIR;
     const bool update = getenv("DBOY_UPDATE_GOLDEN") && *getenv("DBOY_UPDATE_GOLDEN") && *getenv("DBOY_UPDATE_GOLDEN") != '0';
     shippedPresets();   // the library, as the card would give it
+
+    for (const char* s : {"world_fireflies", "world_sandpile", "world_empty"}) viewIsPureDraw(s);
 
     const std::map<std::string, uint64_t> want = readHashes(dir + "/hashes.txt");
     std::map<std::string, uint64_t> have;
@@ -89,6 +118,7 @@ int main() {
         ok(!have.count(name), name + ": the state's name is used once");
         const size_t used = renderScreen(name, setup, fb);
         ok(used != (size_t)-1, name + ": the display list fits");
+        ok(used <= 64 * 1024, name + ": the display list fits the board's frame arena (firmware/src/main.cpp frameArena, 64 KB): " + std::to_string(used));
         const std::vector<uint8_t> g = grey(fb);
         have[name] = fnv1a(fb);
         if (update) { ok(writePgm(dir + "/" + name + ".pgm", g), name + ": reference written"); continue; }

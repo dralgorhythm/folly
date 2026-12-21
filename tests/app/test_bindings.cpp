@@ -28,7 +28,7 @@ struct Scratch {
     Scratch() { makeDefaultProject(*pj); }
     BindCtx ctx(int arg = 0) {
         Ground& g = pj->grounds[0];
-        return BindCtx{*pj, g.lanes[0], stepAt(g, 0, 0), ex, rec, 0, 0, arg};
+        return BindCtx{*pj, g, g.lanes[0], stepAt(g, 0, 0), ex, rec, 0, 0, arg};
     }
 };
 static bool sampler(const Project& pj, int s) { return pj.sounds[s].engine == core::unit::Sampler; }

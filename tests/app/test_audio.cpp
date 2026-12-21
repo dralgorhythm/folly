@@ -488,6 +488,34 @@ static void testInstrument(SampleLib* lib) {
         const float ratio = rms(quiet.L, cut + 4000, n) / rms(dry.L, cut + 4000, n);
         ok(ratio > 0.25f && ratio < 0.4f, std::string(who) + ": LEVEL -10 dB is the sound's fader, applied once: " + std::to_string(ratio));
     }
+    {   // a sample lane runs the same COLOUR stage (the Sample row, N00 #151): the kick lane, every step, FILTER high pass turned while it plays
+        struct Out { std::vector<float> L, R; };
+        auto render = [&](int filter, int pan, int level, int at) {
+            InstRig r(lib);
+            auto k = laneEd(*r.pj, 0, 7);
+            k.mute = 0; k.eu = 0; k.n = 4;
+            for (auto s : k.st) s.ov = 1;
+            Sound& so = r.pj->sounds[7];
+            so.mute = 0;
+            r.tp.playing = 1; r.tp.playGen = 1;
+            for (int b = 0; b < 400; ++b) {
+                if (b == at) { so.colour[engines::colour::FILTER] = (int16_t)filter; so.colour[engines::colour::PAN] = (int16_t)pan; so.colour[engines::colour::LEVEL] = (int16_t)level; }
+                r.run(1);
+            }
+            return Out{r.L, r.R};
+        };
+        const int at = 200, cut = at * 32;
+        const Out dry = render(0, 0, 0, at), high = render(1000, 0, 0, at), right = render(0, 1000, 0, at), quiet = render(0, 0, -100, 0);   // (a sample's LEVEL is taken at the hit)
+        const size_t n = dry.L.size();
+        ok(rms(dry.L, cut, n) > 0.01, "SAMPLE: the kick lane sounds through its lane: " + std::to_string(rms(dry.L, cut, n)));
+        ok(memcmp(dry.L.data(), high.L.data(), cut * sizeof(float)) == 0, "SAMPLE: the same until FILTER turns");
+        ok(rms(high.L, cut + 2000, n) < 0.7 * rms(dry.L, cut + 2000, n), "SAMPLE: FILTER high pass, turned while playing, is heard: " +
+               std::to_string(rms(high.L, cut + 2000, n)) + " vs " + std::to_string(rms(dry.L, cut + 2000, n)));
+        ok(rms(right.L, cut + 2000, n) < 1e-6 && rms(right.R, cut + 2000, n) > 0.5 * rms(dry.R, cut + 2000, n), "SAMPLE: PAN hard right empties the left: " +
+               std::to_string(rms(right.L, cut + 2000, n)));
+        const float ratio = rms(quiet.L, 0, n) / rms(dry.L, 0, n);
+        ok(ratio > 0.25f && ratio < 0.6f, "SAMPLE: LEVEL -10 dB is applied once, in the hit (before the sampler's own stages, so not exactly -10 dB: 0.46 before the lane ran COLOUR): " + std::to_string(ratio));
+    }
 #endif
     {   // the drums play
         InstRig r(lib);

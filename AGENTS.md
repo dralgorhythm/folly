@@ -116,6 +116,9 @@ redesign roadmap") holds the map and hands out turns; the issue names the hot fi
 - **One open PR per hot file.** A stream that needs a held file stacks behind the holder: it
   starts on its other files, or waits for the land, and never edits the held file in parallel.
   The integrator decides the order when the stream launches.
+- **The head of a hot-file queue has right of way.** While it is in its final CI, every other
+  PR touching its files (LEDGER included) holds its merge until the head lands. The integrator
+  labels the head `right-of-way`, and `tools/merge_pr.py` refuses the others.
 - **Never rebase; merge main in.** `docs/CHANGE_MANIFEST.md` is append-only and merges by union
   (`.gitattributes`), so two new lines never conflict.
 - **Generated files are regenerated after the merge, never hand-merged:** screen goldens
@@ -123,6 +126,8 @@ redesign roadmap") holds the map and hands out turns; the issue names the hot fi
   (`tools/gen_web_state`).
 - **A ledger row in conflict** takes main's value plus your own delta, and your manifest line
   names both.
+- **A one-off ledger raise** (a growth waiver, a looser floor) needs a note to the integrator
+  before the PR goes up; the integrator restores the budget after it lands.
 
 ## How we work (the house style)
 

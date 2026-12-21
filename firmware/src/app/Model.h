@@ -4,8 +4,10 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "app/Energy.h"
 #include "app/FxParams.h"
 #include "app/Params.h"
+#include "app/Roles.h"
 #include "app/Theory.h"
 #include "core/Capacity.h"
 #include "core/Id.h"
@@ -292,6 +294,14 @@ constexpr int energyHi(const StepCore& s) { return (s.energy >> 2) & 3; }
 constexpr int ratchet(const StepCore& s) { return ((s.energy >> 4) & 7) + 1; }   // 1..cap::kRatchets hits
 constexpr uint8_t packEnergy(int lo, int hi, int ratchets) { return (uint8_t)(lo | (hi << 2) | ((ratchets - 1) << 4)); }
 constexpr bool stepOn(const StepCore& s) { return s.flags & kStepOn; }
+// Energy against a step (design-audit 05 §4.1): it plays while its window holds the level, and its condition agrees. In a fill = at Peak.
+// FIRST and A of B are not played yet (they play always, as before).
+constexpr bool belowWindow(const StepCore& s, int energy) { return energy < energyLo(s); }
+constexpr bool aboveWindow(const StepCore& s, int energy) { return energy > energyHi(s); }
+constexpr bool condPlays(uint8_t cond, int energy) {
+    return cond == COND_FILL ? energy == EN_PEAK : cond == COND_NOT_FILL ? energy != EN_PEAK : true;
+}
+constexpr bool playsAtAnyEnergy(const StepCore& s) { return (s.energy & 15) == (EN_PEAK << 2) && s.cond == COND_ALWAYS; }   // window 0..3, always
 
 // A lock: a value held on one step. Pool position, then key, ascending; at most cap::kLocksPerStep per step. The key is the sound's own
 // space: an engine parameter index, then COLOUR's, then the step's extras (a chord is locks too, so a plain step costs nothing for it).
@@ -317,6 +327,9 @@ struct StepLock {
 enum Source : uint8_t { SRC_STEPS, SRC_EUCLID, SRC_WORLD, SRC_FOLLOW, kSources };      // append-only
 enum Combine : uint8_t { COMB_WORLD, COMB_BOTH, COMB_AGREE, COMB_STEPS_SILENCE, kCombines };   // world only, both, only where both agree, steps silence it
 enum EnergyResponse : uint8_t { ER_OFF, ER_ACCENT, ER_RATCHET, ER_BOTH, kEnergyResponses };
+// A lane's FILL response by its sound's role (L13; Jordan's pick, 2026-12-20): kicks hold the floor (accent, no roll), every other lane accents
+// and rolls its last hit of the bar. Content sets it where it places a kick; once sounds carry a role, new lanes take it from there.
+constexpr EnergyResponse defaultResponse(Role r) { return r == Role::Kick ? ER_ACCENT : ER_BOTH; }
 struct LaneHead {
     uint8_t source;    // Source
     uint8_t world;     // SRC_WORLD: the world slot, 0..cap::kWorldSlots-1 (A, B)
@@ -389,7 +402,7 @@ struct Ground {
     uint8_t swing;     // kFollowSwing or lim::kSwing
     uint16_t bpm;      // kFollowBpm or lim::kBpm; lands on the bar line as a jump
     uint8_t rampBars;  // a later ramp to its tempo, in bars; 0 (a jump) until the ramp lands
-    uint8_t pad;
+    uint8_t rest;      // EnergyLevel it rests at (L21, its ENERGY knob): FILL lifts from here, SHIFT + FILL drains from here
     uint16_t nLocks;   // locks in use, 0..cap::kGroundLocks
     uint32_t seed;     // the run seed every PLAY starts from (L25); the reseed action writes it
     LaneHead lanes[cap::kLanes];
@@ -402,7 +415,8 @@ inline int stepPos(int lane, int step) { return lane * cap::kMaxSteps + step; }
 inline StepCore& stepAt(Ground& g, int lane, int step) { return g.steps[stepPos(lane, step)]; }
 inline const StepCore& stepAt(const Ground& g, int lane, int step) { return g.steps[stepPos(lane, step)]; }
 inline bool followsProject(const Ground& g) { return g.bpm == kFollowBpm; }
-// Whether step i of lane `lane` plays (FILL held: a Euclid rhythm's hits doubled). A Euclid lane's own steps are taps that flip its rhythm.
+// Whether step i of lane `lane` plays (`fill`: a Euclid rhythm's hits doubled; the sequencer passes Energy at Lift or above, so the added
+// hits are rank 2, as a world's). A Euclid lane's own steps are taps that flip its rhythm.
 inline bool stepPlays(const Ground& g, int lane, int i, bool fill) {
     const LaneHead& h = g.lanes[lane];
     const bool on = stepOn(stepAt(g, lane, i));
@@ -457,6 +471,10 @@ struct Sound {
     Listen listens[cap::kListenPoints];  // column i drives the engine's listen point i
 };
 
+// TEMP (design L12): on release everything it moved jumps home (PUNCH), or the listen points glide home and the rest jumps (GLIDE). Append-only.
+enum TempRelease : uint8_t { TEMP_PUNCH, TEMP_GLIDE, kTempReleases };
+// Where the release lands: the next 16th, beat or bar of the global grid, never a lane's own step. Append-only.
+enum TempLand : uint8_t { TEMP_LAND_16TH, TEMP_LAND_BEAT, TEMP_LAND_BAR, kTempLands };
 struct Project {
     char name[16];
     uint16_t bpm;      // lim::kBpm
@@ -464,7 +482,8 @@ struct Project {
     uint8_t key;       // lim::kKey
     uint8_t scale;     // kScales
     uint8_t master;    // lim::kLevel
-    uint8_t pad[2];   // count-ok: padding bytes, not a count
+    uint8_t tempRelease;   // TempRelease: what TEMP's release does (design L12), per project, an INFO row
+    uint8_t tempLand;      // TempLand: the global grid line it lands on
     // Runtime, never stored (the file writes fields by name): a bit per sound nothing plays and that is not sounding (refreshIdle, main loop;
     // the voice budget and the degrade ladder skip it), and a bit per sound holding an amp slot (FxSection's, copied in by the instrument
     // for the cost model). One home each, as today's Project had them.

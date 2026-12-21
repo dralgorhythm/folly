@@ -58,6 +58,24 @@ __attribute__((always_inline)) inline int run(Slot& s, Tick t, TimedHit* out, in
 int tick(Slot& s, Tick t, TimedHit* out, int cap) { return run(s, t, out, cap, nullptr, 0); }
 int tick(Slot& s, Tick t, TimedHit* out, int cap, const WorldHit* heard, uint8_t nHeard) { return run(s, t, out, cap, heard, heard ? nHeard : (uint8_t)0); }
 
+void view(const Slot& s, Tick now, SlotView& out) {
+    out.desc = s.desc;
+    memcpy(out.state, s.state, sizeof(out.state));
+    memcpy(out.knobs, s.knobs, sizeof(out.knobs));
+    memcpy(out.readings, s.readings, sizeof(out.readings));
+    out.mischiefFired = s.mischiefFired;
+    out.now = now;
+    out.cycleStart = s.cycleStart;
+    out.cycleBars = s.cycleBars;
+    out.armed = s.armed;
+}
+
+void settle(SlotView& v) {
+    const Tick len = (Tick)(v.cycleBars ? v.cycleBars : 4) * kTicksPerBar;
+    const Tick from = v.cycleBars && v.armed && v.now >= v.cycleStart ? v.now - v.cycleStart : v.now;
+    v.cycle = (uint16_t)((uint64_t)(from % len) * 65536u / len);
+}
+
 Tick quantize(Tick t, uint8_t q, Tick grid) {
     if (!q || grid < 2) return t;
     const Tick below = t / grid * grid, above = below + grid;

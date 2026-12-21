@@ -6,6 +6,7 @@
 #include <atomic>
 
 #include "app/Model.h"   // kLanes
+#include "app/Temp.h"
 #include "core/Landing.h"
 
 namespace app {
@@ -61,7 +62,7 @@ struct Transport {
     volatile uint8_t songPlaying = 0;
     volatile uint8_t pat = 0;          // the pattern playing (and on screen)
     volatile int8_t nextPat = -1;      // queued: switches at the end of the current pattern
-    volatile uint8_t fill = 0;         // FILL held
+    volatile uint8_t fill = 0;         // FILL held (not SHIFT + FILL): what the screen previews. The sequencer acts on fillLanded
     volatile uint8_t songIdx = 0;
     volatile uint8_t clockExt = 0;     // the steps come from outside: GLOBAL's CLOCK is MIDI or SYNC
     volatile uint16_t extSteps = 0;    // steps the clock has given and the sequencer has not played
@@ -87,6 +88,9 @@ struct Transport {
     volatile uint8_t muteLanded[kLanes] = {};
     TapRing<LiveHit> live;     // lane keys played on HOME (L9): main loop to sequencer
     TapRing<RecHit> recorded;  // the ones REC was on for, placed in the Ground: sequencer to main loop
+    volatile uint8_t fillLanded = 0;   // the FILL key as the sequencer has it (app/Energy.h FillHold), from LandKind::Fill. The sequencer's
+    volatile uint8_t energy = 1;       // and the Energy level playing now (EnergyLevel), written by the sequencer at each step line
+    TempLog temp;   // TEMP's edit log (app/Temp.h): the main loop writes it while held, the sequencer lands it
 };
 
 // A mute flip (or an odd number of them) on lane `lane` is posted and has not landed: the lane will change at its step line.

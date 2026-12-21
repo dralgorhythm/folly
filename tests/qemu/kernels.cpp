@@ -27,9 +27,11 @@
 #include "fx/FxDelay.h"
 #include "fx/FxReverb.h"
 #include "fx/Duck.h"
+#include "fx/FxPunch.h"
 #include "lean/LeanPart.h"
 #include "engines/Metal.h"
 #include "engines/Modal.h"
+#include "engines/Prism.h"
 #include "engines/String.h"
 #include "engines/Registry.h"
 #include "worlds/Aftershock.h"
@@ -52,6 +54,7 @@ fx::FxDelay delay;
 fx::FxChorus chorus;
 fx::FxComp comp;
 fx::Duck duck;
+fx::FxPunch punch;
 fx::FxAmp amp;
 audio::SharedTables tables;
 lean::Part synth;
@@ -275,6 +278,13 @@ void seqPrepare() {
     seqTransport.playGen = seqTransport.playGen + 1;
 }
 constexpr int kSeqRuns = 1024;   // blocks counted: six steps at 140 BPM
+// FILL held from PLAY (P03, app/Energy.h): the same scene lifted to Peak on its last beat, where every lane accents and the bar's last step
+// rolls on all ten lanes (a ratchet of kFillRatchets: thirty notes placed and queued in one block). Long enough to reach that step.
+void seqFillPrepare() {
+    seqPrepare();
+    seqTransport.fillLanded = app::FH_FILL;
+}
+constexpr int kSeqFillRuns = 3 * kSeqRuns;   // eighteen steps: past the first bar's last step
 
 // Worlds driving lanes (W00): DEMO's steps with Fireflies (FLAMS) on A and Sandpile (SCREE) on B, four lanes on each through every COMBINE, B
 // hearing a fly lane. seq.worlds is the mean (a world tick every ~8 blocks); seq.worlds.worst the run's dearest block, Sandpile's release alone in
@@ -354,6 +364,12 @@ const Kernel kKernels[] = {
     // DUCK: the envelope with a start in every block (its dearest case) and one ducked fader (each ducked part costs that loop again)
     {"fx.duck", [] { duck.prepare(kRate); },
      [] { duck.hit(3); duck.render(outL, 0, kBlock); duck.endCall(); for (int i = 0; i < kBlock; ++i) outR[i] += inL[i] * (1.0f - 0.8f * outL[i]); }},
+    {"fx.punch", [] { punch.prepare(kRate); punch.setModel(fx::FxPunch::FILTER); punch.set(-600, 300); punch.reset(); },   /* PUNCH, a low pass half way down: the filter's steady cost */
+     [] { punch.process(outL, outR, kBlock); }},
+    {"fx.punch.rec", [] { punch.prepare(kRate); punch.setModel(fx::FxPunch::REPEAT); punch.setBpm(120); punch.set(0, 0); },   /* REPEAT at the centre: it only records */
+     [] { punch.process(outL, outR, kBlock); }},
+    {"fx.punch.repeat", [] { punch.prepare(kRate); punch.setModel(fx::FxPunch::REPEAT); punch.setBpm(120); punch.set(700, 0); punch.process(outL, outR, kBlock); },   /* REPEAT looping a sixteenth */
+     [] { punch.process(outL, outR, kBlock); }},
     {"fx.delay", [] { delay.prepare(kRate); delay.set(375, 0.45f, 5000, 0.5f, 0.2f, 120, 0.5f); },
      [] { delay.process(inL, inR, outL, outR, kBlock); }},
     {"fx.chorus", [] { chorus.prepare(kRate); chorus.set(0.6f, 0.5f, 8, 0.2f, 1, 8000, 100, 0.5f); },
@@ -384,6 +400,7 @@ const Kernel kKernels[] = {
     {"world.sandpile.release", sandpilePrepare, sandpileRelease, kRuns, true},
     {"seq.block", seqPrepare, [] { seq->process(kBlock, 0); }, kSeqRuns},
     {"seq.step", seqPrepare, [] { seq->process(kBlock, 0); }, kSeqRuns, true},
+    {"seq.step.fill", seqFillPrepare, [] { seq->process(kBlock, 0); }, kSeqFillRuns, true},
     {"seq.worlds", worldsPrepare, [] { worldSeq->process(kBlock, 0); }, kWorldRuns},
     {"seq.worlds.worst", worldsPrepare, [] { worldSeq->process(kBlock, 0); }, kWorldRuns, true},
     {"stress.step", [] { if (!stress) stress = stressInstrument(stressTp); }, stressBlock, kStressRuns, true},
@@ -395,6 +412,10 @@ const Kernel kKernels[] = {
     {"engine.modal", [] { lane.prepare(engines::modal::kDesc, engines::modal::findPreset("TOM")->v); }, [] { lane.block(); }},
     {"engine.cathode", cathodePrepare, [] { lane.block(); }},
     {"engine.string", [] { lane.prepare(engines::string::kDesc, engines::string::findPreset("PIPE")->v); }, [] { lane.block(); }},
+    {"engine.prism.va", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("SAW BASS")->v); }, [] { lane.block(); }},
+    {"engine.prism.pwm", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("PWM PAD")->v); }, [] { lane.block(); }},
+    {"engine.prism.supersaw", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("HYPER")->v); }, [] { lane.block(); }},
+    {"engine.prism.wavetable", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("GLASS")->v); }, [] { lane.block(); }},
 };
 
 // SysTick runs from QEMU's virtual clock; under -icount shift=S an instruction is 2^S ns and the 25 MHz SysTick ticks every 40 ns

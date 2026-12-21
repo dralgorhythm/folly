@@ -224,7 +224,16 @@ void testMuteAndEnergy() {
     r.play(2);
     CHECK(r.lane(0).empty() && count(r.sink, core::ProbeKind::Silenced, 0, (int)core::Why::Muted) > 0, "a muted lane's world candidates end as Silenced (Muted)");
     CHECK(!r.lane(1).empty(), "the other lanes play on");
-    static_assert(app::Sequencer::energyLevel() == cap::kRanks - 1, "until Energy lands every rank sounds");
+    // Energy (P03, app/Energy.h): the world builders rest at Peak, so no rank is cut; a Ground resting at Ground cuts world hits of a higher rank (Silenced, BelowEnergy)
+    int peak = 0;
+    for (int l = 0; l < app::kLanes; ++l) peak += count(r.sink, core::ProbeKind::Silenced, l, (int)core::Why::BelowEnergy);
+    CHECK(r.seq->energyLevel() == app::EN_PEAK && peak == 0, "resting at Peak every rank sounds (%d cut)", peak);
+    Run p(play::makeWorldsFireflies);
+    for (app::Ground& g : p.pj->grounds) g.rest = app::EN_GROUND;
+    p.play(2);
+    int below = 0;
+    for (int l = 0; l < app::kLanes; ++l) below += count(p.sink, core::ProbeKind::Silenced, l, (int)core::Why::BelowEnergy);
+    CHECK(p.seq->energyLevel() == app::EN_GROUND && below > 0, "at rest (Ground) the higher ranks are cut (%d)", below);
 }
 
 void testGhostSteps() {
@@ -287,6 +296,7 @@ void makePitched(app::Project& pj) {
     const app::Follow f[4] = {app::Follow::Key, app::Follow::Chord, app::Follow::Free, app::Follow::Key};
     const int range[4] = {4, 3, 4, 0};
     g.lanes[1].channel = 0;   // KEY and CHORD hear the same hits (channel 0, the busiest)
+    if (g_reach) { g.rest = app::EN_LIFT; g.lanes[3].channel = 0; }   // (the world builders rest at Peak, where FILL has nothing to raise)
     for (int l = 0; l < 4; ++l) {
         app::LaneHead& h = g.lanes[l];
         h.pitch = (uint8_t)f[l];
@@ -376,9 +386,9 @@ void testWorldPitch() {
     CHECK(s2.pitches(0) == s.pitches(0), "strays repeat (the run seed, the hit's tick)");
     g_stray = 0;
 
-    g_reach = 3;   // REACH: RANGE 0 plays BASE until FILL is held, then spreads 3 degrees
+    g_reach = 3;   // REACH: RANGE 0 plays BASE until FILL raises Energy above the Ground's rest, then spreads 3 degrees
     Run f(makePitched);
-    f.play(8, 32, [](Run& x) { x.tp.fill = 1; });
+    f.play(8, 32, [](Run& x) { x.tp.fill = 1; x.tp.fillLanded = app::FH_FILL; });   // (FILL as the sequencer has it: Energy rises above rest)
     CHECK(distinct(f.pitches(3)) >= 2, "REACH under FILL: %d distinct", distinct(f.pitches(3)));
     Run nf(makePitched);
     nf.play(8, 32);

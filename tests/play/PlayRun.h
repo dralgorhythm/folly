@@ -58,7 +58,8 @@ static_assert(sizeof(kKeyNames) / sizeof(kKeyNames[0]) == (size_t)app::Key::Coun
 // The shape of core/InputEvent.h (S00), plus the shot, which is the harness's own
 enum Kind : uint8_t { KeyDown, KeyUp, LaneDown, LaneUp, Turn, Shot };
 struct Event {
-    uint32_t block;
+    uint32_t block;     // at the project's tempo (parseScript); a run moves it when the music's tempo differs (Runner::follow)
+    uint64_t tick;      // as written: ticks from bar 0
     uint8_t kind, id;
     int8_t delta;
     std::string shot;   // Shot: its name
@@ -132,7 +133,7 @@ inline bool parseScript(const std::string& text, const std::string& name, Script
         if (sscanf(a, "%d.%d.%d", &bar, &beat, &tk) != 3 || bar < 0 || beat < 1 || beat > 4 || tk < 0 || tk >= kTicksPerBeat) return bad("expected BAR.BEAT.TICK (BEAT 1..4, TICK 0..95) or project/seed/bars");
         Raw r;
         r.tick = (uint64_t)bar * kTicksPerBar + (uint64_t)(beat - 1) * kTicksPerBeat + (uint64_t)tk;
-        r.e = Event{0, 0, 0, 0, "", lineNo};
+        r.e = Event{0, 0, 0, 0, 0, "", lineNo};
         if (!strcmp(b, "shot") && n == 3) {
             r.e.kind = Shot;
             r.e.shot = c;
@@ -171,6 +172,7 @@ inline bool parseScript(const std::string& text, const std::string& name, Script
         last = r.tick;
         if (r.tick >= (uint64_t)(out.bars + 1) * kTicksPerBar) { err = name + ":" + std::to_string(r.e.line) + ": after the end of the run (bars)"; return false; }
         Event e = r.e;
+        e.tick = r.tick;
         e.block = blockAt(r.tick, anchorTick, anchorSample, bpm);
         if (e.kind == KeyDown && e.id == (uint8_t)app::Key::Play) { anchorTick = r.tick; anchorSample = (uint64_t)e.block * kBlock; }
         out.ev.push_back(e);
@@ -192,11 +194,13 @@ struct HitRecorder : app::NoteSink {
     uint32_t probeBlock = 0;     // the probe's block, counted from its first: each line of probeLog starts with it
 
     std::vector<core::ProbeEvent> lands;   // the landings (core/Landing.h) as the sequencer's probe reports them: their tick is pinned too
+    std::vector<core::ProbeEvent> energy;  // each change of Energy (app/Energy.h): feel test 4 reads its peak and its drop from these
 
     void problem(const std::string& p) { if (problems.size() < 32) problems.push_back(p); }
     static void onProbe(void* ctx, const core::ProbeEvent& e) {
         HitRecorder& r = *(HitRecorder*)ctx;
         if (e.kind == core::ProbeKind::Landing && !r.probing) r.lands.push_back(e);
+        if (e.kind == core::ProbeKind::Energy && !r.probing) r.energy.push_back(e);
     }
     int32_t noteOn(const app::NoteStart& n, int offset) override {
         if (offset < 0 || offset >= kBlock) problem("note offset " + std::to_string(offset) + " outside the block");
@@ -325,18 +329,52 @@ struct Runner {
     }
     uint32_t msOf(uint64_t block) const { return (uint32_t)(block * kBlock * 1000 / kRate); }
 
+    // The music's tempo (a Ground's own BPM, an edit) moves the script's times with it: from a PLAY, the times count at the playing tempo, and a
+    // new tempo takes hold at the next step, where the old one put it (as the sequencer's tick clock does). At the project's tempo throughout,
+    // every block stays where parseScript put it.
+    struct Follow {
+        uint64_t tick = 0, sample = 0;   // the anchor: script tick `tick` falls on sample `sample`
+        int bpm = 0;                     // 0: not playing (parseScript's blocks hold)
+        int32_t step0 = 0;               // the transport step the PLAY's first step was
+        uint64_t playTick = 0;
+    };
+    void follow(Follow& f, std::vector<Event>& ev, size_t next, uint32_t& end, int bars) {
+        const uint64_t endTick = (uint64_t)(bars + 1) * kTicksPerBar;
+        for (size_t i = next; i < ev.size(); ++i) if (ev[i].tick >= f.tick) ev[i].block = blockAt(ev[i].tick, f.tick, f.sample, f.bpm);
+        end = blockAt(endTick, f.tick, f.sample, f.bpm);
+    }
+
     void run(const Script& s) {
-        const uint32_t end = s.end;   // bar 0 (the pre-roll) to the end of bar `bars`
+        std::vector<Event> ev = s.ev;
+        uint32_t end = s.end;   // bar 0 (the pre-roll) to the end of bar `bars`
         size_t next = 0;
+        Follow f;
         for (uint32_t b = 0; b < end; ++b) {
             sv.now = msOf(b);   // the one clock (contracts 4b): derived from the block count
+            bool played = false;
+            uint64_t playTick = 0;
             auto work = [&]() {
-                while (next < s.ev.size() && s.ev[next].block == b) apply(s.ev[next++]);
+                while (next < ev.size() && ev[next].block == b) {
+                    if (ev[next].kind == KeyDown && ev[next].id == (uint8_t)app::Key::Play) { played = true; playTick = ev[next].tick; }
+                    apply(ev[next++]);
+                }
                 ui->tick();
             };
-            eventsDue = next < s.ev.size() && s.ev[next].block == b;
+            eventsDue = next < ev.size() && ev[next].block == b;
             if (around) around(*this, work); else work();
+            const int32_t step0 = tp.gstep + 1;
             seq->process(kBlock, sv.now);
+            if (!tp.playing) { f.bpm = 0; continue; }
+            if (played) {   // the first step fell on this block's start, at the playing Ground's tempo
+                f = Follow{playTick, (uint64_t)b * kBlock, seq->bpm(), step0, playTick};
+                follow(f, ev, next, end, s.bars);
+            } else if (f.bpm && seq->bpm() != f.bpm) {   // a new tempo from the next step on, which starts where the old tempo put it
+                const uint64_t t = f.playTick + (uint64_t)(tp.gstep + 1 - f.step0) * kTicksPerStep;
+                f.sample += (t - f.tick) * kRate * 60 / ((uint64_t)f.bpm * kTicksPerBeat);
+                f.tick = t;
+                f.bpm = seq->bpm();
+                follow(f, ev, next, end, s.bars);
+            }
         }
         // the run is over: STOP, and let every gate finish (a sounding note must end)
         tp.playing = 0;
@@ -344,6 +382,19 @@ struct Runner {
             seq->process(kBlock, msOf(b));
         }
         if (rec.sounding()) errors.push_back(std::to_string(rec.sounding()) + " notes still sounding 4 s after STOP");
+    }
+    // Feel test 4, "FILL lands on the one" (app/Energy.h), in every script: Energy leaves Peak only on a bar line, unless the hand let go on
+    // that very step before reaching it (a fill abandoned); and it comes back from Break only on a bar line. (Ticks count from PLAY, at a bar.)
+    void feelFour() {
+        int was = -1;
+        for (const core::ProbeEvent& e : rec.energy) {
+            const bool line = e.tick % core::kTicksPerBar == 0;
+            bool letGo = false;
+            for (const core::ProbeEvent& l : rec.lands) letGo = letGo || (l.tick == e.tick && l.a == (uint8_t)core::LandKind::Fill && l.b == app::FH_NONE);
+            if (was == app::EN_PEAK && e.a < app::EN_PEAK && !line && !letGo) errors.push_back("feel 4: Peak left off the bar line at tick " + std::to_string(e.tick));
+            if (was == app::EN_BREAK && e.a > app::EN_BREAK && !line) errors.push_back("feel 4: back from Break off the bar line at tick " + std::to_string(e.tick));
+            was = e.a;
+        }
     }
 
     // The golden text: what both targets must print, byte for byte
@@ -359,6 +410,11 @@ struct Runner {
             snprintf(line, sizeof line, "lands %zu\n", rec.lands.size());
             o += line;
             for (const core::ProbeEvent& e : rec.lands) { snprintf(line, sizeof line, "%u %u %u %u\n", (unsigned)e.tick, e.a, e.b, e.c); o += line; }
+        }
+        if (!rec.energy.empty()) {   // (tick level): Energy changes on step lines only
+            snprintf(line, sizeof line, "energy %zu\n", rec.energy.size());
+            o += line;
+            for (const core::ProbeEvent& e : rec.energy) { snprintf(line, sizeof line, "%u %u\n", (unsigned)e.tick, e.a); o += line; }
         }
         for (const auto& [name, h] : shots) { snprintf(line, sizeof line, "shot %s %016llx\n", name.c_str(), (unsigned long long)h); o += line; }
         for (const std::string& e : errors) o += "error " + e + "\n";
@@ -385,6 +441,7 @@ inline std::string playText(const std::string& text, const std::string& name) {
     if (!parseScript(text, name, s, err)) return "error " + err + "\n";
     Runner r(s);
     r.run(s);
+    r.feelFour();
     return r.report(s);
 }
 

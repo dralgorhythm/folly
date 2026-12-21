@@ -20,8 +20,34 @@
 #include "engines/Registry.h"
 #include "gfx/Canvas.h"
 #include "gfx/Screen.h"
+#include "views/WorldView.h"
 
 using namespace app;
+
+// The world backdrops the card holds, preloaded for the host (V01's baked test files, tests/board/backdrops): the WORLD page draws over them.
+inline const gfx::BackdropShelf& testBackdrops() {
+    static gfx::BackdropShelf shelf;
+    static std::vector<uint8_t> bytes[2];
+    static bool loaded = false;
+    if (loaded) return shelf;
+    loaded = true;
+    const std::string here = __FILE__, dir = here.substr(0, here.rfind('/')) + "/../board/backdrops/";
+    static const struct { const char* file; core::UnitId id; } kFiles[] = {{"fireflies.nbd", core::unit::Fireflies}, {"sandpile.nbd", core::unit::Sandpile}};
+    for (int i = 0; i < 2; ++i)
+        if (FILE* f = fopen((dir + kFiles[i].file).c_str(), "rb")) {
+            uint8_t buf[4096];
+            size_t n;
+            while ((n = fread(buf, 1, sizeof buf, f)) > 0) bytes[i].insert(bytes[i].end(), buf, buf + n);
+            fclose(f);
+            if (gfx::Backdrop::parse(bytes[i].data(), bytes[i].size(), shelf.bd[shelf.count])) shelf.world[shelf.count++] = kFiles[i].id;
+        }
+    return shelf;
+}
+
+struct QuietSink : app::NoteSink {
+    int32_t noteOn(const app::NoteStart&, int) override { return 0; }
+    void noteOff(int, int32_t, int) override {}
+};
 
 struct Rig {
     Project* pj = new Project;
@@ -34,6 +60,15 @@ struct Rig {
         makeDefaultProject(*pj);
         buildFactorySamples(*lib, store.data(), store.size());
         ui = new Ui(*pj, tp, *lib, sv);
+        views::setBackdrops(&testBackdrops());
+    }
+    // The worlds playing (U04): a real sequencer under the Ui, so the WORLD page's copy is the slots' own. `blocks` audio blocks of 128 frames at 48 kHz
+    QuietSink sink;
+    Sequencer* seq = nullptr;
+    void play(int blocks) {
+        if (!seq) { seq = new Sequencer(*pj, tp, sink); seq->setSampleRate(48000); sv.seq = seq; }
+        if (!tp.playing) key(Key::Play);
+        for (int b = 0; b < blocks; ++b) { seq->process(128, sv.now); if (b % 8 == 7) { sv.now += 21; ui->tick(); } }
     }
     void key(Key k) { ui->keyDown(k); ui->keyUp(k); }
     void shiftKey(Key k) { ui->keyDown(Key::Shift); key(k); ui->keyUp(Key::Shift); }
@@ -164,6 +199,7 @@ inline const ScreenStateList& screenStates() {
         {"fx-comp", [](Rig& r) { for (int i = 0; i < 4; ++i) r.fxNext(); r.ui->turn(0, 1); r.ui->turn(1, 8); }},
         {"fx-amp", [](Rig& r) { for (int i = 0; i < 5; ++i) r.fxNext(); for (int i = 0; i < 2; ++i) r.ui->turn(0, 1); r.ui->turn(2, 6); r.ui->turn(4, 8); }},
         {"fx-sends", [](Rig& r) { for (int i = 0; i < 6; ++i) r.fxNext(); r.ui->turn(1, 40); r.ui->turn(2, 20); for (int i = 0; i < 3; ++i) r.ui->turn(0, 1); r.ui->turn(3, 60); }},   // T1 to lane 4
+        {"project-info", [](Rig& r) { r.pj->tempLand = app::TEMP_LAND_BAR; r.key(Key::Info); r.ui->tick(); }},   // INFO's project row: KEY, SCALE, CLOCK, TEMP RELEASE and LAND
         {"project-midi", [](Rig& r) { r.pj->key = 9; r.pj->scale = 2; r.key(Key::Info); for (int i = 0; i < 9; ++i) r.key(Key::Down); r.ui->tick(); }},   // INFO, on lane 9
         {"save-new", [](Rig& r) {
              r.key(Key::File);
@@ -231,6 +267,10 @@ inline const ScreenStateList& screenStates() {
          }},
         {"drum_excite", [](Rig& r) { makeSound(r.sound(2), core::unit::Drum, engines::paramsOf); r.ui->layerDown(2); r.ui->layerUp(2); r.key(Key::Flt1); }},
         {"fm_body", [](Rig& r) { makeSound(r.sound(3), core::unit::Fm, engines::paramsOf); r.ui->layerDown(3); r.ui->layerUp(3); r.key(Key::Flt2); }},
+        // WORLD (U04): the demo set's Ground 1, Fireflies in slot A and Sandpile in B, played a few bars; the lane that taps each world selected
+        {"world_fireflies", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(3); r.ui->layerUp(3); r.play(4 * 375); r.key(Key::Osc1); }},
+        {"world_sandpile", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(4); r.ui->layerUp(4); r.play(6 * 375); r.key(Key::Osc1); }},
+        {"world_empty", [](Rig& r) { r.key(Key::Osc1); }},
         {"mark", [](Rig&) {}},   // power-on, until the first frame (gfx::drawMark): drawn by renderScreen
     };
     return states;

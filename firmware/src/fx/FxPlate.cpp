@@ -92,6 +92,28 @@ void FxPlate::voice() {
         earlyL_[k] = base_[kLines - 1] + pre_ + (int)(kEarlyMs[0][k] * 0.001f * sr_);
         earlyR_[k] = base_[kLines - 1] + pre_ + (int)(kEarlyMs[1][k] * 0.001f * sr_);
     }
+    int n = 0;
+    for (int i = 0; i < kLines - 1; ++i) stream_[n++] = tail_[i];
+    stream_[n++] = head_[kLines - 1] + pre_;
+    for (int k = 0; k < kTaps; ++k) { stream_[n++] = tapL_[k]; stream_[n++] = tapR_[k]; }
+    if (early_ > 0.0f) for (int k = 0; k < kEarly; ++k) { stream_[n++] = earlyL_[k]; stream_[n++] = earlyR_[k]; }
+    stream_[n++] = base_[9] + (int)(modCentre_ - depth_);   // arm A's modulated read: both ends of its swing
+    stream_[n++] = base_[9] + (int)(modCentre_ + depth_) + 1;
+    nStreams_ = n;
+}
+
+void FxPlate::prefetch(const float* r, int wp, int n) const {
+    // the block reads wp - n + off .. wp - 1 + off for each stream: one hint per 32-byte line (8 floats) the block will touch
+    constexpr int kLine = 8;   // count-ok: floats in the M7's D-cache line
+    for (int k = 0; k < nStreams_; ++k)
+        for (int d = 1; d <= n + kLine - 1; d += kLine) {
+            const float* p = &r[(wp - d + stream_[k]) & mask_];
+#if defined(__arm__)
+            __asm__ volatile("pld [%0]" : : "r"(p));   // (gcc emits no PLD for __builtin_prefetch on an M profile)
+#else
+            __builtin_prefetch(p);
+#endif
+        }
 }
 
 void FxPlate::process(const float* in, float* outL, float* outR, int n, float scale) {
@@ -112,6 +134,9 @@ void FxPlate::run(const float* in, float* outL, float* outR, int n, float inGain
     const float shimmer = shimmer_, og = out_;
     int ph = shiftPh_;
     auto at = [&](int off) -> float& { return r[(wp + off) & mask]; };
+#if defined(DBOY_PLATE_PREFETCH) && DBOY_PLATE_PREFETCH
+    prefetch(r, wp, n);
+#endif
     for (int s = 0; s < n; ++s) {
         wp = (wp - 1) & mask;
         if (++step >= 32) {

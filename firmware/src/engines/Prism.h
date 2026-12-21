@@ -1,0 +1,54 @@
+#ifndef __ENGINES_PRISM_H
+#define __ENGINES_PRISM_H
+
+// PRISM, the macro oscillator (research/classic-engine-plan.md in the project files; issue #364): one oscillator core with a MODEL knob and
+// three macros per model, SHAPE, TIMBRE and MORPH, each musical over its whole travel; a sub an octave down and noise; then a per-voice
+// filter with its own decaying envelope and an ADSR amplitude envelope. Written natively from public techniques (polyBLEP steps applied as
+// events with one sample of look-ahead, Simper's TPT state-variable filter, Zavalishin's zero-delay ladder, integrated-wavetable
+// differencing); Plaits (MIT, vendored) was read for reference only. Polyphonic: chords come from the host as notes (kChords), one voice each.
+// Mono; COLOUR pans. It replaces CATHODE after launch (N-C5).
+//
+// Models (slice one, N-C1):
+//   VA        SHAPE triangle -> saw -> square -> narrow pulse   TIMBRE a second oscillator, detuned   MORPH hard sync (slave up to 2 octaves)
+//   PWM       SHAPE pulse width 50% -> 8%                       TIMBRE its own PWM LFO's rate         MORPH ensemble (three pulses, spread)
+//   SUPERSAW  SHAPE detune spread                               TIMBRE saws 1 -> 7                    MORPH centre -> sides
+//   WAVETABLE SHAPE bank (GLASS, VOX, ORGAN, DIGI)              TIMBRE position through the bank      MORPH scan wobble
+// N-C2 appends ADDITIVE, FOLD, FORMANT, CHIP and the MUTATE stage (new list entries and new parameters only: indices never move).
+#include "engines/Engine.h"
+
+namespace engines {
+namespace prism {
+
+// Parameter indices. Append-only: a new parameter takes the next index, an index is never reused or moved (files store them).
+enum Param : uint8_t {
+    MODEL, SHAPE, TIMBRE, MORPH, SUB, NOISE, TUNE, VEL_TIMB,                 // EXCITE: the oscillator
+    CUTOFF, RESO, FTYPE, FENV, FDECAY, KEYTRK, DRIVE, VEL_CUT,               // BODY face 1: the filter
+    ATTACK, DECAY, SUSTAIN, RELEASE,                                         // BODY face 2: the amplitude envelope
+    LFO_RATE, LFO_DEPTH, LFO_DEST, LFO_SHAPE,                                // COLOUR face 2: the LFO (per voice, restarted at the note)
+    kParams
+};
+
+// Units: SHAPE, TIMBRE, MORPH, SUB, NOISE, VEL TIMB, RESO, KEYTRK, DRIVE, VEL CUT, SUSTAIN, LFO DEPTH 0..1000. TUNE in tenths of a MIDI
+// semitone (600 = C4, the pitch note 60 plays). CUTOFF 0..1000 = 20 Hz .. 20 kHz on a log scale. FENV -1000..1000 = -7..+7 octaves at the
+// envelope's top. FDECAY, ATTACK, DECAY, RELEASE: ms (DECAY and RELEASE to -60 dB; the filter envelope falls 60 dB over FDECAY).
+// LFO RATE: hundredths of a Hz (5 .. 2000 = 0.05 .. 20 Hz).
+enum Model : uint8_t { kVa, kPwm, kSupersaw, kWavetable, kModelCount };
+enum FilterType : uint8_t { kLp, kBp, kHp, kLadder, kFilterTypes };
+enum LfoDest : uint8_t { kToPitch, kToTimbre, kToCutoff, kToMorph, kLfoDests };
+enum LfoShape : uint8_t { kSine, kTri, kSaw, kHold, kLfoShapes };
+
+constexpr int kSaws = 7;               // SUPERSAW's most saws
+constexpr int kEnsemble = 3;           // PWM's pulses at full MORPH
+constexpr float kDeclickMs = 1.5f;     // a voice taken while it sounds fades its last value out over this (kernel bounds: 1 to 2 ms)
+
+extern const EngineDesc kDesc;
+
+struct Preset { const char* name; int16_t v[kParams]; };
+extern const Preset kPresets[];
+extern const int kPresetCount;
+const Preset* findPreset(const char* name);
+
+}  // namespace prism
+}  // namespace engines
+
+#endif

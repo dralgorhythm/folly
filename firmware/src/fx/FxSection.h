@@ -8,6 +8,7 @@
 #include "fx/FxComp.h"
 #include "fx/Duck.h"
 #include "fx/FxDelay.h"
+#include "fx/FxPunch.h"
 #include "fx/FxReverb.h"
 
 // The effects section (docs/FX_ANALYSIS.md section 5). The parts' signals come in on one buffer pair each:
@@ -42,6 +43,10 @@ class FxSection {
     void setDuckAmount(int part, float a01) { duckAmt_[part] = a01; }
     void setDuck(float releaseMs, float depth01) { duck_.set(releaseMs, depth01); }
     float duckLevel() const { return duck_.level(); }
+    // PUNCH on the whole mix, after the returns and before COMP (fx/FxPunch.h): amount -1000..1000, 0 off; reso 0..1000
+    void setPunch(int amount, int reso) { punch_.set(amount, reso); }
+    void setPunchModel(int model) { punch_.setModel(model); }   // FxPunch::Model (setup)
+    bool punchRunning() const { return punch_.running(); }
     // The slots' models (fx/FxModels.h) and CHARACTER, control rate, straight to the engines: the browser's A/B, the debug hook and tests. The
     // project's own MODEL and CHARACTER (FxSettings values 8 and 9, X10) arrive through apply(), which sets them only when they move.
     void setDelayModel(int model) { delay_.setModel(model); }
@@ -51,6 +56,16 @@ class FxSection {
     void setReverbCharacter(float c01) { reverb_.setCharacter(c01); }
     int reverbModel() const { return reverb_.model(); }
     FxReverb& reverb() { return reverb_; }   // tests (fx_switch's clear probe)
+    // The send slots (X10b, design 12.1): A and B each hold one shared effect, DELAY, REVERB or CHORUS (one instance each, so the two never
+    // hold the same: asking a slot for the other's effect swaps them). A part's send column s feeds the effect in slot s; an effect taken out
+    // of its slot hears nothing more and its tail rings out. Until the SLOTS face retires it, column 2 still feeds the chorus while the chorus
+    // sits in no slot. Control rate. Defaults A = DELAY, B = REVERB, which is today's routing bit for bit.
+    void setSlot(int slot, int eff);
+    int slotEffect(int slot) const { return slotEff_[slot]; }
+    // THROW (design 12.2, T24): while held, part `part`'s send on slot `slot` is full whatever its knob says; let go, the send glides back to
+    // the knob and the echoes ring out. It plays no hit and never clears a line. Control rate; any number of parts and both slots at once.
+    void setThrow(int part, int slot, bool on);
+    bool thrown(int part, int slot) const { return (throw_[slot] >> part) & 1u; }
     void clear();                  // empties every line and tail: the audio must not run (the instrument holds it)
 
     float tailPeak(int e) const { return peak_[e]; }
@@ -64,7 +79,7 @@ class FxSection {
     uint8_t ampHeld() const;   // a bit per part holding a slot (its amp sounding or fading): the one home of the binding, which the cost reads
     // Where the section's cycles go (the board hands in the cycle counter; the host leaves it null and every number stays 0). Running sums
     // written by the audio interrupt: mix = the faders and the dry sum, amp = the parts' amps, eff = each shared effect with its send bus.
-    struct Cycles { uint64_t mix = 0, amp = 0, eff[EFFECTS] = {}, comp = 0; };
+    struct Cycles { uint64_t mix = 0, amp = 0, eff[EFFECTS] = {}, comp = 0, punch = 0; };
     // The sums live on the heap (SDRAM on the board), allocated with the counter: a build that never sets one spends no internal RAM.
     void setCycleCounter(uint32_t (*fn)()) { if (fn && !cycles_) cycles_ = new Cycles; cyc_ = fn; }
     const Cycles& cycles() const { static const Cycles kNone; return cycles_ ? *cycles_ : kNone; }
@@ -90,6 +105,10 @@ class FxSection {
     int8_t partOf_[cap::kAmpSlots] = {};
     int8_t lastOf_[cap::kAmpSlots] = {};   // the part that last played through the slot: a slot that changes hands starts clean
     bool ampWaiting_ = false;              // a part wants an amp and has no slot: a freed slot makes apply() bind again
+    void pushSends(const app::FxSettings& fx);   // each effect's send target from the column of the slot that holds it
+    int8_t slotEff_[cap::kSendSlots] = {DELAY, REVERB};
+    uint32_t throw_[cap::kSendSlots] = {};       // a bit per part
+    static constexpr int kChorusColumn = 2;      // FxSend's CHORUS column (app::FxSettings::send), read only while the chorus has no slot
     Smooth send_[kSounds][EFFECTS];
     bool sleeping_[EFFECTS] = {true, true, true};
     int quiet_[EFFECTS] = {};
@@ -105,6 +124,7 @@ class FxSection {
     bool wasByp_[EFFECTS] = {};
     float busL_[kChunk], busR_[kChunk], retL_[kChunk], retR_[kChunk];
     Duck duck_;
+    FxPunch punch_;
     float duckAmt_[kSounds] = {};
     uint32_t (*cyc_)() = nullptr;
     Cycles* cycles_ = nullptr;
