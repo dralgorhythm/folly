@@ -485,7 +485,22 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     v[pr::DRIVE] = (int16_t)clampTo(pr::DRIVE, permille(P.drive));
     v[pr::CLIP] = (int16_t)clampTo(pr::CLIP, permille(P.clip));   // CATHODE's GRIT CLIP: the same stage, after the envelope
     v[pr::VEL_CUT] = 0;
-    if (P.f2on) gaps |= kGapFilter2;
+    if (P.f2on) {   // FILTER 2: CATHODE's second filter as PRISM's SVF; its cutoff follows filter 1's (lean cutoff2 x cutMod / cutoff x own2)
+        const int m2 = P.model2;
+        if (m2 == lean::M_NOTCH) gaps |= kGapFilter2;
+        else {
+            const bool lad2 = m2 == lean::M_LADDER || m2 == lean::M_ACID || m2 == lean::M_CLASSIC;
+            v[pr::F2_TYPE] = (int16_t)(m2 == lean::M_BP ? 2 : m2 == lean::M_HP ? 3 : lad2 ? 4 : 1);   // the ladders as LP24, SOVIET as the low-pass
+            const float off = log2f(P.cutoff2 / P.cutoff) - 0.8f * P.keyTrack2 * pitch / 12.0f;   // TUNE's share of its own key track back off
+            v[pr::F2_CUT] = (int16_t)clampTo(pr::F2_CUT, 120.0f * off);
+            const float q2 = std::max(0.5f, std::min(20.0f, P.q2));
+            v[pr::F2_RESO] = (int16_t)clampTo(pr::F2_RESO, permille((2.0f - 1.0f / q2) / 1.96f));
+            v[pr::F2_ROUTE] = (int16_t)(P.f2route == 1);
+            v[pr::F2_BAL] = (int16_t)clampTo(pr::F2_BAL, permille(P.f2route == 1 ? P.balance : 0.0f));
+            v[pr::F2_ENV] = (int16_t)clampTo(pr::F2_ENV, P.envAmt2 * 4.0f / 7.0f * 1000.0f);
+            v[pr::F2_KEYT] = (int16_t)clampTo(pr::F2_KEYT, permille(0.8f * P.keyTrack2));
+        }
+    }
     if (P.hpf > 0.0f) v[pr::LOW_CUT] = (int16_t)clampTo(pr::LOW_CUT, P.hpf);   // the lean voice's is a 12 dB SVF high-pass too
     if (P.gritOn) {   // the converter: BITS and RATE carry over; companding, drift, wow and loop error have no PRISM stage
         v[pr::BITS] = (int16_t)clampTo(pr::BITS, std::round(P.gritBits));
@@ -789,9 +804,9 @@ int main(int argc, char** argv) {
         lean::Params P;
         lean::makeParams(ap, *gTables, P);
         if (getenv("PT_DUMP") || getenv("PT_LEAN"))   // PT_LEAN: this line alone, for every preset
-            fprintf(stderr, "lean: %s %d lev %.2f %.2f semis %.2f %.2f pos %.2f %.2f bank %d %d sine %d %d pd %d %d uni %d det %.2f ring %.2f sync %.2f sub %.2f/%d noise %.2f model %d cut %.0f q %.2f drive %.2f kt %.2f env %.2f atk %.0f dec %.0f sus %.2f rel %.0f lfo %.2f/%d/%d dep %.2f grit %d bits %.1f rate %.0f mix %.2f comp %.2f drift %.2f wow %.2f loop %.2f clip %.2f f2 %d hpf %.0f\n",
+            fprintf(stderr, "lean: %s %d lev %.2f %.2f semis %.2f %.2f pos %.2f %.2f bank %d %d sine %d %d pd %d %d uni %d det %.2f ring %.2f sync %.2f sub %.2f/%d noise %.2f model %d cut %.0f q %.2f drive %.2f kt %.2f env %.2f atk %.0f dec %.0f sus %.2f rel %.0f lfo %.2f/%d/%d dep %.2f grit %d bits %.1f rate %.0f mix %.2f comp %.2f drift %.2f wow %.2f loop %.2f clip %.2f f2 %d (m %d r %d cut %.0f q %.2f kt %.2f env %.2f bal %.2f drv %.2f) hpf %.0f\n",
                     it.src.c_str(), id, P.level[0], P.level[1], P.semis[0], P.semis[1], P.pos[0], P.pos[1], P.bank[0], P.bank[1], P.sine[0], P.sine[1], P.pd[0], P.pd[1], P.unison, P.uniDetune, P.ring, P.sync, P.subLevel, P.subOct,
-                    P.noise, P.model, P.cutoff, P.q, P.drive, P.keyTrack, P.envAmt, P.atkMs, P.decMs, P.sustain, P.relMs, P.lfoRate, P.lfoShape, P.lfoDest, P.lfoDepth, P.gritOn, P.gritBits, P.gritRate, P.gritMix, P.gritCompand, P.gritDrift, P.gritWow, P.gritLoopErr, P.clip, P.f2on, P.hpf);
+                    P.noise, P.model, P.cutoff, P.q, P.drive, P.keyTrack, P.envAmt, P.atkMs, P.decMs, P.sustain, P.relMs, P.lfoRate, P.lfoShape, P.lfoDest, P.lfoDepth, P.gritOn, P.gritBits, P.gritRate, P.gritMix, P.gritCompand, P.gritDrift, P.gritWow, P.gritLoopErr, P.clip, P.f2on, P.model2, P.f2route, P.cutoff2, P.q2, P.keyTrack2, P.envAmt2, P.balance, P.drive2, P.hpf);
         gWho = it.src + " " + std::to_string(id);
         Trial rule{};
         uint32_t gaps = translate(P, rule.v);

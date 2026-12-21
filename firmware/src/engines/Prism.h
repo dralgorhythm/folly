@@ -40,6 +40,7 @@ enum Param : uint8_t {
     SUB_TUNE,                                                                // the sub's pitch past SUB OCT, tenths of a semitone (a sub under the note, the oscillator a fifth up)
     ENV_TIMB,                                                                // the filter envelope onto TIMBRE (-1000..1000): CATHODE's ENV > PD and its wavetable position
     FINE,                                                                    // the voice's pitch past TUNE's tenths, in cents (-50..50): CATHODE's cent-exact oscillators
+    F2_TYPE, F2_CUT, F2_RESO, F2_ROUTE, F2_BAL, F2_ENV, F2_KEYT,             // FILTER 2: CATHODE's second filter (an SVF), in series or beside the first; its cutoff follows filter 1's
     kParams
 };
 
