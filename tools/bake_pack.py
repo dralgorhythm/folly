@@ -9,7 +9,8 @@
     bake_pack.py --self-test              damaged packs are each refused (check_all.sh)
 
 Folder convention. content/packs/NAME/ is the card's /CATHODE/PACKS/NAME/ exactly, minus src/: PACK.NPK plus CREDITS.TXT
-(tools/make_sd_content.py copies both). NAME is upper case letters and digits. src/ holds the trimmed upstream data the
+(tools/make_sd_content.py copies both). NAME is upper case letters and digits. A pack with src/samples.json is a sample pack
+instead (C12): Sample/ folders, no PACK.NPK; tools/sample_pack.py is its home and `check` runs its rules. src/ holds the trimmed upstream data the
 pack is baked from, so CI rebakes it without the 34 MB catalogue; extract-bright-sky is the one step that needs it.
 
 PACK.NPK, format 1, little-endian. Bad files are skipped, not trusted: a reader checks every length against the file.
@@ -201,6 +202,10 @@ def check(dirs):
     bad = 0
     for d in dirs:
         name = os.path.basename(os.path.normpath(d))
+        if os.path.isfile(os.path.join(d, "src", "samples.json")):   # a sample pack (C12): tools/sample_pack.py holds its rules
+            import sample_pack
+            bad += bool(sample_pack.check_pack(d))
+            continue
         problems = []
         if not re.fullmatch(r"[A-Z0-9]+", name):
             problems.append("the folder name is not upper case letters and digits")

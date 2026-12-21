@@ -4,7 +4,8 @@
     CATHODE/PRESETS/*.PRS           the preset library, one file each (content/presets, made by gen_presets.py; content/presets2, made by cut_more.py; content/synthwave, content/techno, content/synthpop, content/trance, content/ebm, content/royksopp, content/delerium and content/voice, made by genre_presets.py; content/prism, made by prism_presets.py; content/engines, the factory engine presets, made by engine_presets.py;
                                     add your own with prs.py)
     CATHODE/WT/wtNNN.wtp            the wavetable banks the presets use (content/data/wtp, made by wt_pyramid)
-    CATHODE/PACKS/NAME/             the data packs, PACK.NPK + CREDITS.TXT each (content/packs, made by bake_pack.py)
+    CATHODE/PACKS/NAME/             the data packs, PACK.NPK + CREDITS.TXT each (content/packs, made by bake_pack.py); a sample pack's CREDITS.TXT
+    Sample/<FOLDER>/*.wav           the factory sample packs' one-shots and their TAGS.TXT (content/packs/NAME/Sample, made by sample_pack.py)
     CATHODE/BD/SPLASH.NBD           the start-up picture's scenery (content/art/splash.nbd, made by tools/art/splash.py); without it the board shows the plain mark
 The samples (/Sample) and the projects (/CATHODE/PROJn.DBP) are the card's own. Usage: make_sd_content.py <out dir> [--all]
 (--all: every converted bank; by default only the banks the shipped presets use)"""
@@ -49,12 +50,19 @@ for f in sorted(os.listdir(f"{ROOT}/content/data/wtp")):
         shutil.copy(f"{ROOT}/content/data/wtp/{f}", f"{out}/CATHODE/WT/{f}")
         n += 1
         size += os.path.getsize(f"{ROOT}/content/data/wtp/{f}")
-npacks = 0
+npacks = nsamples = 0
 for p in sorted(os.listdir(f"{ROOT}/content/packs")):
-    if os.path.isfile(f"{ROOT}/content/packs/{p}/PACK.NPK"):
+    if os.path.isdir(f"{ROOT}/content/packs/{p}/Sample"):   # a sample pack (tools/sample_pack.py): its folders into /Sample, its credits beside the rest
+        for folder in sorted(os.listdir(f"{ROOT}/content/packs/{p}/Sample")):
+            shutil.copytree(f"{ROOT}/content/packs/{p}/Sample/{folder}", f"{out}/Sample/{folder}", dirs_exist_ok=True)
+            nsamples += sum(f.endswith(".wav") for f in os.listdir(f"{out}/Sample/{folder}"))
+        os.makedirs(f"{out}/CATHODE/PACKS/{p}", exist_ok=True)
+        shutil.copy(f"{ROOT}/content/packs/{p}/CREDITS.TXT", f"{out}/CATHODE/PACKS/{p}/CREDITS.TXT")
+        npacks += 1
+    elif os.path.isfile(f"{ROOT}/content/packs/{p}/PACK.NPK"):
         os.makedirs(f"{out}/CATHODE/PACKS/{p}", exist_ok=True)
         for f in ("PACK.NPK", "CREDITS.TXT"):
             shutil.copy(f"{ROOT}/content/packs/{p}/{f}", f"{out}/CATHODE/PACKS/{p}/{f}")
         npacks += 1
 print(f"{out}: the firmware image, {nprs} presets in CATHODE/PRESETS, {n} wavetable banks ({size / 1e6:.1f} MB) in CATHODE/WT"
-      f" and {npacks} data packs in CATHODE/PACKS")
+      f", {npacks} packs in CATHODE/PACKS and {nsamples} factory samples in Sample")

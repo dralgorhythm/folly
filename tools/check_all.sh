@@ -51,6 +51,7 @@ runf "reported|FAILED" python3 tools/engine_presets.py --self-test
 step "data packs (content/packs/*: PACK.NPK is what src bakes to and reads back; damaged packs refused)"
 runf "." python3 tools/bake_pack.py check
 runf "reported|FAILED" python3 tools/bake_pack.py --self-test
+runf "reported|FAILED" python3 tools/sample_pack.py --self-test   # the sample packs' rules (bake_pack.py check runs them on content/packs)
 runf "sky:|FAILED" python3 tools/bake_sky.py check   # the Constellation world's star table (firmware/src/worlds/ConstellationSky.inc)
 
 step "generated tables (PRISM wavetables: firmware/src/engines/PrismTables.inc is what tools/gen_prism_tables.py makes)"

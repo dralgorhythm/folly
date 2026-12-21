@@ -1,0 +1,131 @@
+ATTIC: factory sample pack for the Folly firmware (tools/sample_pack.py)
+
+Every sound here comes from Versilian Community Sample Library (VCSL) (https://github.com/sgossner/VCSL), by Sam Gossner and the VCSL contributors, at commit c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e, licence CC0-1.0.
+Cut to one-shots (mono, 48 kHz, trimmed, capped, peak-normalised); nothing else was added.
+
+file <- upstream path [licence, author where it differs]
+ATTIC KICK/Bass Drum Boom.wav <- Membranophones/Struck%20Membranophones/Bass%20Drum%201/BDrumNew_hit_v7_rr1_Sum.wav
+ATTIC KICK/Bass Drum Soft.wav <- Membranophones/Struck%20Membranophones/Bass%20Drum%201/BDrumNew_hit_v3_rr1_Sum.wav
+ATTIC KICK/Bass Drum Thud.wav <- Membranophones/Struck%20Membranophones/Bass%20Drum%201/BDrumNew_hit_v5_rr2_Sum.wav
+ATTIC KICK/Concert Bass mf.wav <- Membranophones/Struck%20Membranophones/Bass%20Drum%202/bassdrum_hit_mf1.wav
+ATTIC KICK/Concert Bass ff.wav <- Membranophones/Struck%20Membranophones/Bass%20Drum%202/bassdrum_hit_ff.wav
+ATTIC KICK/Concert Bass pp.wav <- Membranophones/Struck%20Membranophones/Bass%20Drum%202/bassdrum_hit_pp1.wav
+ATTIC KICK/Frame Low.wav <- Membranophones/Struck%20Membranophones/Frame%20Drum/HDrumL_Hit_v3_rr1_Sum.wav
+ATTIC KICK/Frame Low Muted.wav <- Membranophones/Struck%20Membranophones/Frame%20Drum/HDrumL_HitMuted_v3_rr1_Sum.wav
+ATTIC KICK/Frame Low Soft.wav <- Membranophones/Struck%20Membranophones/Frame%20Drum/HDrumL_Hit_v2_rr1_Sum.wav
+ATTIC KICK/Cajon Bass.wav <- Idiophones/Struck%20Idiophones/Cajon/Cajon_hit1_f_rr1.wav
+ATTIC KICK/Cajon Bass Hard.wav <- Idiophones/Struck%20Idiophones/Cajon/Cajon_hit1_fff_rr1.wav
+ATTIC KICK/Cajon Bass Soft.wav <- Idiophones/Struck%20Idiophones/Cajon/Cajon_hit1_mp_rr1.wav
+ATTIC KICK/Darbuka Doum.wav <- Membranophones/Struck%20Membranophones/Darbuka/Darbuka_1_hit_vl2_rr1.wav
+ATTIC KICK/Darbuka Doum Soft.wav <- Membranophones/Struck%20Membranophones/Darbuka/Darbuka_1_hit_vl1_rr1.wav
+ATTIC KICK/Tumba Low.wav <- Membranophones/Struck%20Membranophones/Conga/Tumba_HitFM_v4_rr1_Sum.wav
+ATTIC KICK/Timpani Low Thump.wav <- Membranophones/Struck%20Membranophones/Timpani%201/Hit/Timpani5_Hit_v4_rr1_Sum.wav
+ATTIC SNARE/Frame Slap.wav <- Membranophones/Struck%20Membranophones/Frame%20Drum/HDrumS_Hit_v3_rr1_Sum.wav
+ATTIC SNARE/Frame Slap Muted.wav <- Membranophones/Struck%20Membranophones/Frame%20Drum/HDrumS_HitMuted_v3_rr1_Sum.wav
+ATTIC SNARE/Cajon Slap.wav <- Idiophones/Struck%20Idiophones/Cajon/Cajon_hit2_f_rr1.wav
+ATTIC SNARE/Cajon Slap Soft.wav <- Idiophones/Struck%20Idiophones/Cajon/Cajon_hit2_pp_rr1.wav
+ATTIC SNARE/Cajon Edge.wav <- Idiophones/Struck%20Idiophones/Cajon/Cajon_hit3_f_rr1.wav
+ATTIC SNARE/Cajon Edge Soft.wav <- Idiophones/Struck%20Idiophones/Cajon/Cajon_hit3_p_rr1.wav
+ATTIC SNARE/Snare Snappy.wav <- Membranophones/Struck%20Membranophones/Snare%20Drum%2C%20Modern%201/Snare2_HitSN_v9_rr1_Mid.wav
+ATTIC SNARE/Snare Snappy Soft.wav <- Membranophones/Struck%20Membranophones/Snare%20Drum%2C%20Modern%201/Snare2_HitSN_v3_rr1_Mid.wav
+ATTIC SNARE/Snare Loose.wav <- Membranophones/Struck%20Membranophones/Snare%20Drum%2C%20Modern%201/Snare2_HitNS_v6_rr1_Mid.wav
+ATTIC SNARE/Snare Dry.wav <- Membranophones/Struck%20Membranophones/Snare%20Drum%2C%20Modern%202/Snare3M_HitSN_v5_rr1_Mid.wav
+ATTIC SNARE/Snare Wires Off.wav <- Membranophones/Struck%20Membranophones/Snare%20Drum%2C%20Modern%202/Snare3M_HitNS_v5_rr1_Mid.wav
+ATTIC SNARE/Snare Tight.wav <- Membranophones/Struck%20Membranophones/Snare%20Drum%2C%20Modern%203/Snare4_HitSN_v5_rr1_Mid.wav
+ATTIC SNARE/Snare Rimshot.wav <- Membranophones/Struck%20Membranophones/Snare%20Drum%2C%20Modern%203/Snare4_rimshot_v4_rr1_Mid.wav
+ATTIC SNARE/Snare Taps.wav <- Membranophones/Struck%20Membranophones/Snare%20Drum%2C%20Modern%202/Snare3M_taps_v4_rr1_Mid.wav
+ATTIC SNARE/Snare Stick.wav <- Membranophones/Struck%20Membranophones/Snare%20Drum%2C%20Modern%202/Snare3M_stick_v3_rr1_Mid.wav
+ATTIC SNARE/Snare Cross Stick.wav <- Membranophones/Struck%20Membranophones/Snare%20Drum%2C%20Modern%202/Snare3M_Xstick_v2_rr1_Mid.wav
+ATTIC SNARE/Cross Stick Tight.wav <- Membranophones/Struck%20Membranophones/Snare%20Drum%2C%20Modern%203/Snare4_Xstick_v2_rr1_Mid.wav
+ATTIC SNARE/Rope Snare High.wav <- Membranophones/Struck%20Membranophones/Snare%20Drum%2C%20Rope%20Tension/Hi/RopeSnare_hi_sn_Main_vl4_rr1.wav
+ATTIC SNARE/Rope Snare Low.wav <- Membranophones/Struck%20Membranophones/Snare%20Drum%2C%20Rope%20Tension/Low/RopeSnare_low_sn_Main_vl3_rr1.wav
+ATTIC SNARE/Rope Snare Loose.wav <- Membranophones/Struck%20Membranophones/Snare%20Drum%2C%20Rope%20Tension/Low/RopeSnare_low_ns_Main_vl3_rr1.wav
+ATTIC SNARE/Rope Side Stick.wav <- Membranophones/Struck%20Membranophones/Snare%20Drum%2C%20Rope%20Tension/RopeSnare_sidestick_Main_vl2_rr1.wav
+ATTIC SNARE/Rope Stick.wav <- Membranophones/Struck%20Membranophones/Snare%20Drum%2C%20Rope%20Tension/RopeSnare_stick_Main_vl1_rr1.wav
+ATTIC SNARE/Hand Clap.wav <- Idiophones/Struck%20Idiophones/Claps/Clap_rr1.wav
+ATTIC SNARE/Hand Clap Two.wav <- Idiophones/Struck%20Idiophones/Claps/Clap_rr2.wav
+ATTIC SNARE/Solo Clap.wav <- Idiophones/Struck%20Idiophones/Claps/SoloClap_vl4.wav
+ATTIC SNARE/Slapstick.wav <- Idiophones/Struck%20Idiophones/Slapstick/slapstick_rr1.wav
+ATTIC SNARE/Slapstick Soft.wav <- Idiophones/Struck%20Idiophones/Slapstick/slapstick_quiet_rr1.wav
+ATTIC HAT/Hat Closed.wav <- Idiophones/Struck%20Idiophones/Hi-Hat%20Cymbal/HiHat_Close_rr1_Mid.wav
+ATTIC HAT/Hat Tick.wav <- Idiophones/Struck%20Idiophones/Hi-Hat%20Cymbal/HiHat_HitC_v4_rr1_Mid.wav
+ATTIC HAT/Hat Tick Soft.wav <- Idiophones/Struck%20Idiophones/Hi-Hat%20Cymbal/HiHat_HitC_v2_rr1_Mid.wav
+ATTIC HAT/Hat Loose.wav <- Idiophones/Struck%20Idiophones/Hi-Hat%20Cymbal/HiHat_HitLoose_rr1_Mid.wav
+ATTIC HAT/Tambourine Shake.wav <- Idiophones/Struck%20Idiophones/Tambourine%201/Tamb1_Shake_rr1_Mid.wav
+ATTIC HAT/Tambourine Flick.wav <- Idiophones/Struck%20Idiophones/Tambourine%202/Tamb2_Shake_rr3_Mid.wav
+ATTIC HAT/Shaker Big.wav <- Idiophones/Struck%20Idiophones/Shaker%2C%20Large/LShaker_Hit_rr1_Mid.wav
+ATTIC HAT/Shaker Down.wav <- Idiophones/Struck%20Idiophones/Shaker%2C%20Small/Mid_ShakerDouble_Down_rr1.wav
+ATTIC HAT/Shaker Up.wav <- Idiophones/Struck%20Idiophones/Shaker%2C%20Small/Mid_ShakerDouble_Up_rr1.wav
+ATTIC HAT/Shaker High Down.wav <- Idiophones/Struck%20Idiophones/Shaker%2C%20Small/Mid_ShakerHighFaster_Down_rr1.wav
+ATTIC HAT/Shaker High Up.wav <- Idiophones/Struck%20Idiophones/Shaker%2C%20Small/Mid_ShakerHighFaster_Up_rr1.wav
+ATTIC HAT/Shaker Low Down.wav <- Idiophones/Struck%20Idiophones/Shaker%2C%20Small/Mid_ShakerLowFaster_Down_rr1.wav
+ATTIC HAT/Shaker Low Up.wav <- Idiophones/Struck%20Idiophones/Shaker%2C%20Small/Mid_ShakerLowFaster_Up_rr1.wav
+ATTIC HAT/Shaker Slap.wav <- Idiophones/Struck%20Idiophones/Shaker%2C%20Small/Mid_Shaker_Slap_rr1.wav
+ATTIC HAT/Cabasa.wav <- Idiophones/Struck%20Idiophones/Cabasa/Cabasa1_Hit_rr1_Mid.wav
+ATTIC HAT/Guiro Scratch.wav <- Idiophones/Struck%20Idiophones/Guiro/Guiro_Hit_rr1_Mid.wav
+ATTIC RIDE/Hat Open.wav <- Idiophones/Struck%20Idiophones/Hi-Hat%20Cymbal/HiHat_HitO_rr1_Mid.wav
+ATTIC RIDE/Cymbal Bell.wav <- Idiophones/Struck%20Idiophones/Suspended%20Cymbal%201/susCymb1_hit_bell_mf1.wav
+ATTIC RIDE/Cymbal Bell Hard.wav <- Idiophones/Struck%20Idiophones/Suspended%20Cymbal%201/susCymb1_hit_bell_fff1.wav
+ATTIC RIDE/Cymbal Bell Two.wav <- Idiophones/Struck%20Idiophones/Suspended%20Cymbal%202/susCymb2_hit_bell_f1.wav
+ATTIC RIDE/Cymbal Stick.wav <- Idiophones/Struck%20Idiophones/Suspended%20Cymbal%201/susCymb1_hit_stick_mp1.wav
+ATTIC RIDE/Cymbal Mallet.wav <- Idiophones/Struck%20Idiophones/Suspended%20Cymbal%201/susCymb1_hit_f1.wav
+ATTIC RIDE/Cymbal Scrape.wav <- Idiophones/Struck%20Idiophones/Suspended%20Cymbal%202/susCymb2_scrape_2.wav
+ATTIC RIDE/Crash Short.wav <- Idiophones/Struck%20Idiophones/Clash%20Cymbals%201/cymbal_crash1_short1.wav
+ATTIC RIDE/Crash Choked.wav <- Idiophones/Struck%20Idiophones/Clash%20Cymbals%201/cymbal_crash1_short2.wav
+ATTIC RIDE/Crash Big.wav <- Idiophones/Struck%20Idiophones/Clash%20Cymbals%202/cymbal_crash2_fff1.wav
+ATTIC RIDE/Finger Cymbal.wav <- Idiophones/Struck%20Idiophones/Finger%20Cymbals/Fing_Cymb.wav
+ATTIC RIDE/Tambourine Hit.wav <- Idiophones/Struck%20Idiophones/Tambourine%201/Tamb1_Hit_v2_rr1_Mid.wav
+ATTIC RIDE/Tambourine Tap.wav <- Idiophones/Struck%20Idiophones/Tambourine%202/Tamb2_Hit_v1_rr1_Mid.wav
+ATTIC RIDE/Sleigh Bells.wav <- Idiophones/Struck%20Idiophones/Sleigh%20Bells/Sleighbells_Hit_rr1_Mid.wav
+ATTIC RIDE/Sleigh Bells Loud.wav <- Idiophones/Struck%20Idiophones/Sleigh%20Bells/sleighbell2_hit_loud.wav
+ATTIC RIDE/Bell Tree.wav <- Idiophones/Struck%20Idiophones/Bell%20Tree/Individual/BellTree_Hit_C5_rr1_Mid.wav
+ATTIC RIDE/Triangle.wav <- Idiophones/Struck%20Idiophones/Triangles/Triangle1_Hit_v2_rr1_Mid.wav
+ATTIC RIDE/Triangle Muted.wav <- Idiophones/Struck%20Idiophones/Triangles/Triangle1_HitM_v1_rr2_Mid.wav
+ATTIC RIDE/Triangle Small.wav <- Idiophones/Struck%20Idiophones/Triangles/Triangle3_Hit_v2_rr1_Mid.wav
+ATTIC RIDE/Triangle Tink.wav <- Idiophones/Struck%20Idiophones/Triangles/Triangle6_HitFM_v2_rr1_Mid.wav
+ATTIC RIDE/Wind Chimes.wav <- Idiophones/Struck%20Idiophones/Mark%20Trees/Legacy/windchimes_asc1.wav
+ATTIC PERC/Darbuka Tek.wav <- Membranophones/Struck%20Membranophones/Darbuka/Darbuka_2_hit_vl2_rr1.wav
+ATTIC PERC/Darbuka Ka.wav <- Membranophones/Struck%20Membranophones/Darbuka/Darbuka_3_hit_vl2_rr1.wav
+ATTIC PERC/Darbuka Slap.wav <- Membranophones/Struck%20Membranophones/Darbuka/Darbuka_4_hit_vl2_rr1.wav
+ATTIC PERC/Bongo High.wav <- Membranophones/Struck%20Membranophones/Bongos/BongoH_Hit1_v3_rr1_Mid.wav
+ATTIC PERC/Bongo High Muted.wav <- Membranophones/Struck%20Membranophones/Bongos/BongoH_HitMuted1_v3_rr1_Mid.wav
+ATTIC PERC/Bongo Low.wav <- Membranophones/Struck%20Membranophones/Bongos/BongoL_Hit1_v3_rr1_Mid.wav
+ATTIC PERC/Bongo Low Muted.wav <- Membranophones/Struck%20Membranophones/Bongos/BongoL_HitMuted2_v3_rr1_Mid.wav
+ATTIC PERC/Conga Open.wav <- Membranophones/Struck%20Membranophones/Conga/Conga_HitN_v3_rr1_Sum.wav
+ATTIC PERC/Conga Muted.wav <- Membranophones/Struck%20Membranophones/Conga/Conga_HitFM_v2_rr1_Sum.wav
+ATTIC PERC/Quinto Open.wav <- Membranophones/Struck%20Membranophones/Conga/Quinto_HitN_v3_rr1_Sum.wav
+ATTIC PERC/Quinto Muted.wav <- Membranophones/Struck%20Membranophones/Conga/Quinto_HitFM1_v2_rr1_Sum.wav
+ATTIC PERC/Tom Rim High.wav <- Membranophones/Struck%20Membranophones/Tom%201/TomH_rimS_v4_rr1_Mid.wav
+ATTIC PERC/Tom Rim Low.wav <- Membranophones/Struck%20Membranophones/Tom%202/TomL_rimS_v4_rr1_Mid.wav
+ATTIC PERC/Woodblock.wav <- Idiophones/Struck%20Idiophones/Woodblock/wood_click_f_rr1.wav
+ATTIC PERC/Woodblock Hard.wav <- Idiophones/Struck%20Idiophones/Woodblock/wood_click_ff.wav
+ATTIC PERC/Woodblock Soft.wav <- Idiophones/Struck%20Idiophones/Woodblock/wood_click_pp_rr1.wav
+ATTIC PERC/Clave.wav <- Idiophones/Struck%20Idiophones/Claves/Claves1_Hit_v3_rr1_Mid.wav
+ATTIC PERC/Clave Two.wav <- Idiophones/Struck%20Idiophones/Claves/Claves2_Hit_v3_rr1_Mid.wav
+ATTIC PERC/Slit Drum High.wav <- Idiophones/Struck%20Idiophones/Slit%20Drum/LogDrumHi_MedM_v3_rr1_Sum.wav
+ATTIC PERC/Slit Drum Low.wav <- Idiophones/Struck%20Idiophones/Slit%20Drum/LogDrumLo_MedM_v3_rr1_Sum.wav
+ATTIC PERC/Agogo High.wav <- Idiophones/Struck%20Idiophones/Agogo%20Bells/Agogo_High_v3_rr1_Mid.wav
+ATTIC PERC/Agogo Low.wav <- Idiophones/Struck%20Idiophones/Agogo%20Bells/Agogo_Low_v2_rr1_Mid.wav
+ATTIC PERC/Anvil.wav <- Idiophones/Struck%20Idiophones/Anvil/Anvil_Hit1_v3_rr1_Mid.wav
+ATTIC PERC/Anvil Two.wav <- Idiophones/Struck%20Idiophones/Anvil/Anvil_Hit2_v3_rr1_Mid.wav
+ATTIC PERC/Brake Drum.wav <- Idiophones/Struck%20Idiophones/Brake%20Drum/BrakeDrum1_Hammer_v3_rr1_Mid.wav
+ATTIC PERC/Brake Drum Yarn.wav <- Idiophones/Struck%20Idiophones/Brake%20Drum/BrakeDrum1_YarnM_v3_rr1_Mid.wav
+ATTIC PERC/Cowbell.wav <- Idiophones/Struck%20Idiophones/Cowbells/Cowbell1_Normal_v3_rr1_Mid.wav
+ATTIC PERC/Cowbell Muted.wav <- Idiophones/Struck%20Idiophones/Cowbells/Cowbell1_Muted_v3_rr1_Mid.wav
+ATTIC PERC/Cowbell Double.wav <- Idiophones/Struck%20Idiophones/Cowbells/Cowbell2_Double_v3_rr1_Mid.wav
+ATTIC PERC/Ratchet Crank.wav <- Idiophones/Struck%20Idiophones/Ratchet/Ratchet1_Crank_rr1_Mid.wav
+ATTIC PERC/Ratchet Click.wav <- Idiophones/Struck%20Idiophones/Ratchet/Ratchet2_Crank_v1_rr1_Mid.wav
+ATTIC PERC/Vibraslap.wav <- Idiophones/Struck%20Idiophones/Vibraslap/Legacy/vibraslap_rr1.wav
+ATTIC PERC/Flexatone Slap.wav <- Idiophones/Struck%20Idiophones/Flexatone/flexatone_slap1.wav
+ATTIC PERC/Flexatone Wobble.wav <- Idiophones/Struck%20Idiophones/Flexatone/flexatone_slap2.wav
+ATTIC TOM/Tom High.wav <- Membranophones/Struck%20Membranophones/Tom%201/Stick/TomH_HitS_v4_rr1_Mid.wav
+ATTIC TOM/Tom High Soft.wav <- Membranophones/Struck%20Membranophones/Tom%201/Stick/TomH_HitS_v2_rr1_Mid.wav
+ATTIC TOM/Tom Low.wav <- Membranophones/Struck%20Membranophones/Tom%202/Stick/TomL_HitS_v4_rr1_Mid.wav
+ATTIC TOM/Tom Low Mallet.wav <- Membranophones/Struck%20Membranophones/Tom%202/Mallet/TomL_HitM_v4_rr1_Mid.wav
+ATTIC TOM/Tom Low Soft.wav <- Membranophones/Struck%20Membranophones/Tom%202/Mallet/TomL_HitM_v2_rr1_Mid.wav
+ATTIC TOM/Timpani One.wav <- Membranophones/Struck%20Membranophones/Timpani%201/Hit/Timpani1_Hit_v2_rr1_Sum.wav
+ATTIC TOM/Timpani Two.wav <- Membranophones/Struck%20Membranophones/Timpani%201/Hit/Timpani2_Hit_v2_rr1_Sum.wav
+ATTIC TOM/Timpani Three.wav <- Membranophones/Struck%20Membranophones/Timpani%201/Hit/Timpani3_Hit_v2_rr1_Sum.wav
+ATTIC TOM/Timpani Four.wav <- Membranophones/Struck%20Membranophones/Timpani%201/Hit/Timpani4_Hit_v2_rr1_Sum.wav
+ATTIC TOM/Frame High Ring.wav <- Membranophones/Struck%20Membranophones/Frame%20Drum/HDrumS_Hit_v2_rr2_Sum.wav
+ATTIC TOM/Slit Drum Deep.wav <- Idiophones/Struck%20Idiophones/Slit%20Drum/LogDrumLo_MedM_v1_rr1_Sum.wav
