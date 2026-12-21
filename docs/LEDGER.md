@@ -61,9 +61,10 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | WORLD sandpile | 60 | U04: a grain changes one dune; a toppling throws a dust puff; the hopper moves to the grain's site |
 | WORLD ringing | 31 | S03 Bell Tower: a row moves the row mark on the pinned lead and the struck bell swings mouth up; the lead itself is static |
 | WORLD loom | 172 | S05 Warp and Weft: a pick is ~70-90 (one cloth row, the eight heddles, the pencil draft, the shuttle); the worst is the bar's wind-on, which redraws the cloth (L19 aim ~60: over) |
-| WORLD constellation | 36 | S06 Night Map: the line moves across a fixed sky and lights the stars it crosses |
-| WORLD tombola | 34 | S07 Raffle: the beads, the gravity arrow (a click at a time), the struck wall's glow; the hexagon is fixed |
-| WORLD traffic | 157 | S08 Rush Hour: every car on both roads hops a cell each step (gliding cost more, W08); ~150 a step (L19 aim ~60: over) |
+| WORLD aftershock | 52 | S02 Echo Hall: stone walls and the listener are static; the front's ripple arcs and three echoes move out and home (#587) |
+| WORLD constellation | 31 | S06 Night Map: the line moves across a fixed sky and lights the stars it crosses (a lit star is a sparkle, #588) |
+| WORLD tombola | 29 | S07 Raffle: the beads, the gravity arrow (a click at a time), the struck wall's sparks (#590); the hexagon is fixed |
+| WORLD traffic | 156 | S08 Rush Hour: every car on both roads hops a cell each step (gliding cost more, W08); ~150 a step (L19 aim ~60: over) |
 
 ## Kernels
 
