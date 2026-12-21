@@ -1,5 +1,4 @@
 #include "audio/Instrument.h"
-#include "audio/ChordCap.h"
 
 #include "audio/WaveBanks.h"
 #include "audio/HostRows.h"
@@ -105,7 +104,7 @@ int Instrument::allocNote(int part, int midi, bool live, bool preview) {
 }
 
 bool Instrument::queue(const Ev& e) {
-    if (nev_ >= 64) return false;
+    if (nev_ >= kChordNotes) return false;
     ev_[nev_++] = e;
     return true;
 }
@@ -777,7 +776,7 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
         if (h < 0) return sent ? (sentBits | kNoInternal) : -1;
         return (h & ((1 << kSentShift) - 1)) | sentBits;
     }
-    const int k = nev_ < 63 ? allocNote(p, ns.pitch, false, false) : -1;   // (room is kept for an end)
+    const int k = nev_ < kChordNotes - 1 ? allocNote(p, ns.pitch, false, false) : -1;   // (room is kept for an end)
     if (k < 0) return sent ? (sentBits | kNoInternal) : -1;
     {   // LISTEN's VEL, VALUE and PER HIT read the lane's latest hit
         const int v127 = (int)(ns.vel01 * 127.0f + 0.5f);
@@ -855,8 +854,8 @@ void Instrument::prebuild() {
 void Instrument::dropSurplusStarts() {
     for (int p = 0; p < kSounds; ++p) {
         if (cap_[p] >= snd::voices(*pj_, p)) continue;
-        uint8_t midi[64];
-        Note* notes[64];
+        uint8_t midi[kChordNotes];   // (as many as a block can queue)
+        Note* notes[kChordNotes];
         int n = 0;
         for (int i = 0; i < nev_; ++i) {
             const Ev& e = ev_[i];

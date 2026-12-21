@@ -16,6 +16,7 @@
 #include "cost/Governor.h"
 #include "fx/FxSection.h"
 #include "audio/VoicePool.h"
+#include "audio/ChordCap.h"
 #include "audio/EngineLanes.h"
 #include "audio/Listens.h"
 namespace engines { struct EngineDesc; }
@@ -308,7 +309,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     static constexpr core::UnitId kTypeUnset = 0xFFFF;
     Note notes_[app::kSounds][kNotes];
     uint32_t noteOrder_ = 0;
-    Ev ev_[64];
+    Ev ev_[kChordNotes];
     int nev_ = 0;
 
     // The effects: with none in use the parts are summed straight into the output as before (bit for bit); otherwise each part has its

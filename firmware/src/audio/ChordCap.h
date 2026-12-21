@@ -5,7 +5,9 @@
 
 namespace audio {
 
-// Which notes of a chord wider than its lane's voices start (bit i: note i of `midi`, n <= 64, in the order they were queued). The top note
+constexpr int kChordNotes = 64;   // the kept mask's bits, and Instrument's events a block
+
+// Which notes of a chord wider than its lane's voices start (bit i: note i of `midi`, n <= kChordNotes, in the order they were queued). The top note
 // always does, since it carries the tune; then the first of the others, which is the root of a chord queued from its root up.
 inline uint64_t chordKept(const uint8_t* midi, int n, int voices) {
     if (n <= voices) return ~0ull;
