@@ -40,6 +40,18 @@ static void toastTests() {
     t.say(ToastMsg{}, 3000);
     ok(says(t, 3000, nullptr), "an empty message shows nothing");
 
+    // an error stays until something is pressed; anything else is not touched by a press
+    t.say(ToastMsg{Toast::NoCard}, 4000);
+    ok(says(t, 4000 + 60000, "NO CARD IN THE SLOT"), "an error is still up a minute later");
+    t.pressed();
+    ok(says(t, 4000 + 60000, nullptr), "and goes with the next press");
+    t.say(ToastMsg{Toast::Home}, 70000);
+    t.pressed();
+    ok(says(t, 70000, "HOME"), "a press leaves a message that is not an error");
+    t.say(ToastMsg{Toast::NoCard}, 71000);
+    t.say(ToastMsg{Toast::Home}, 71001);
+    ok(says(t, 71001 + ToastCenter::kToastMs, nullptr), "a message after an error runs out as any other");
+
     // two things to tell: the second waits for the first to run out, then has its own full time
     {
         ToastCenter q;
@@ -160,7 +172,7 @@ static void tableTests() {
     toastText(t, ToastMsg{Toast::Name, 0, 0, nullptr});
     ok(t.empty(), "no name: nothing");
     ok(toastChars(GLYPH_RING " AGAIN DELETES @") == 16 + kToastNameMin, "a glyph counts as one character");
-    for (int i = 1; i < kToasts; ++i) ok(toastFits(kToastText[i]) && kToastText[i][0], "entry " + std::to_string(i) + " is a toast: " + kToastText[i]);
+    for (int i = 1; i < kToasts; ++i) ok((toastStays((Toast)i) || toastFits(kToastText[i])) && kToastText[i][0], "entry " + std::to_string(i) + " is a toast: " + kToastText[i]);
 }
 
 int main() {

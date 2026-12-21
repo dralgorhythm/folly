@@ -302,6 +302,7 @@ void Ui::turn(int enc, int detents) {
     clearDown_ = false;
     deleteAsked_ = -1;
     letAskGo();
+    toasts_.pressed();
     Bind b[8];
     bindings(b);
     Cell c;
@@ -512,6 +513,7 @@ void Ui::keyDown(Key k) {
     stepMode_.noTap();
     clearDown_ = false;
     if (k != Key::Clear) deleteAsked_ = -1;
+    if (k != Key::Shift) toasts_.pressed();   // (SHIFT may be half of what the error asks for)
     if (k != Key::Shift && !(ask_ == Ask::Undo ? k == Key::SongK || k == Key::Clear : k == Key::Ok)) letAskGo();
     if (k == Key::Lane) { laneDown_ = true; laneDownAt_ = clock_.nowMs(); }
     if (k != Key::Shift) shiftUse();
@@ -1099,6 +1101,7 @@ void Ui::deleteSlot() {
         deleteAskedAt_ = now;
         deleteUnread_ = false;
         say(Toast::DeleteAgain, si.name);
+        toasts_.hold(now + kDeleteAskMs);
         dirty();
         return;
     }
@@ -1292,6 +1295,7 @@ void Ui::layerDown(int i) {
     clearDown_ = false;
     deleteAsked_ = -1;
     letAskGo();
+    toasts_.pressed();
     if (ps.mode == Mode::Save) return;
     if (handDown_ && i < cap::kHandSlots) { handKey(i); return; }   // HAND held: the hand's cards
     if (fxDown_ && i < kLanes) { throwKey(i); return; }   // FX held: THROW

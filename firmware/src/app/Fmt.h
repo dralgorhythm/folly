@@ -12,6 +12,7 @@
 // The keys' other printed symbols (private codepoints, drawn by tools/gen_fonts.py). A screen that names a key shows its symbol: no key says OK or SHIFT.
 #define GLYPH_OK "\xEE\x80\x80"        // three vertical bars
 #define GLYPH_SHIFT "\xEE\x80\x88"     // nine dots
+#define GLYPH_RIGHT "\xE2\x96\xB7"     // the hollow right arrow
 #define GLYPH_REC "\xEE\x80\x8A"       // the large ring
 #define GLYPH_DISC "\xE2\x97\x8F"      // "●", the ADD key
 #define GLYPH_ENDASH "\xE2\x80\x93"    // "–", no value
