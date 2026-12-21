@@ -21,6 +21,7 @@ static void ok(bool c, const std::string& m) {
 namespace {
 
 void key(Rig& r, Key k) { r.key(k); r.sv.now += 500; r.ui->tick(); }
+uint8_t& knobOf(WorldSetup& w, int i) { return i == cap::kWorldKnobs ? w.mischief : w.knobs[i]; }   // MISCHIEF after the knobs
 void run(Rig& r, int blocks) {   // the sequencer, whether or not it plays
     if (!r.seq) { r.seq = new Sequencer(*r.pj, r.tp, r.sink); r.seq->setSampleRate(48000); r.sv.seq = r.seq; }
     for (int b = 0; b < blocks; ++b) { r.seq->process(128, r.sv.now); if (b % 8 == 7) { r.sv.now += 21; r.ui->tick(); } }
@@ -208,7 +209,7 @@ void cardDuringATurn() {
         makeFactoryRow(0, *r.pj);
         Ground& g = r.pj->grounds[0];
         if (g.worlds[1].type == core::kNoUnit) { g.worlds[1] = g.worlds[0]; g.worlds[1].seed ^= 77; }
-        for (int i = 0; i <= cap::kWorldKnobs; ++i) { g.worlds[0].knobs[i] = 30; g.worlds[1].knobs[i] = 60; }   // (MISCHIEF too, Gremlins')
+        for (int i = 0; i <= cap::kWorldKnobs; ++i) { knobOf(g.worlds[0], i) = 30; knobOf(g.worlds[1], i) = 60; }   // (MISCHIEF too, Gremlins')
         r.pj->sounds[0].colour[engines::colour::FILTER] = 0;
         const auto song = copyOf(*r.pj);
         TempOverlay over(*r.pj, r.tp.temp, r.tp.pat);
@@ -221,7 +222,7 @@ void cardDuringATurn() {
         if (held) t.press();
         const auto turn = [&] {   // FILTER and a world knob, each read, then written
             int16_t& f = r.pj->sounds[0].colour[engines::colour::FILTER];
-            uint8_t& w = g.worlds[0].knobs[CardFx(cardById(cardId("D06"))->fx(0)).index];
+            uint8_t& w = knobOf(g.worlds[0], cardById(cardId("D06"))->fx(0).index);
             const int a = f, b = w;
             if (!late) interrupt();
             f = (int16_t)(a + 20);
@@ -237,7 +238,7 @@ void cardDuringATurn() {
         else {
             ok(out.sounds[0].colour[engines::colour::FILTER] == 20, n + ": the turn is 20, and is " + std::to_string(out.sounds[0].colour[engines::colour::FILTER]));
             const int knob = cardById(cardId("D06"))->fx(0).index;
-            if (std::string(k) != "M04") ok(out.grounds[0].worlds[0].knobs[knob] == 33, n + ": the world knob is 33, and is " + std::to_string(out.grounds[0].worlds[0].knobs[knob]));
+            if (std::string(k) != "M04") ok(knobOf(out.grounds[0].worlds[0], knob) == 33, n + ": the world knob is 33, and is " + std::to_string(knobOf(out.grounds[0].worlds[0], knob)));
         }
         if (held) { t.home(*r.pj); r.tp.temp.held = 0; }
     }
@@ -256,7 +257,7 @@ void everyCardUnderTemp() {
         Ground& g = pj.grounds[0];
         g.worlds[0].type = d->nFx && d->fx(0).target == CardTarget::World ? (uint8_t)d->fx(0).arg : g.worlds[0].type;
         g.worlds[1] = g.worlds[0];
-        for (int s = 0; s < 2; ++s) for (int i = 0; i <= cap::kWorldKnobs; ++i) g.worlds[s].knobs[i] = (uint8_t)(high ? 120 - s : 5 + s + i);
+        for (int s = 0; s < 2; ++s) for (int i = 0; i <= cap::kWorldKnobs; ++i) knobOf(g.worlds[s], i) = (uint8_t)(high ? 120 - s : 5 + s + i);
         for (Sound& so : pj.sounds) for (int i = 0; i < 13; ++i) if (high) so.colour[i] = (int16_t)(engines::colour::kParamDefs[i].hi - 40);
         g.rest = high ? EN_PEAK : EN_BREAK;
         const auto song = copyOf(pj);
@@ -288,7 +289,7 @@ void everyCardUnderTemp() {
                 if (r.tp.temp.n >= cap::kTempEdits - 2 * (cap::kWorldKnobs + 1)) break;
                 t.edit(pj, 0, [&] { uint8_t* v = (uint8_t*)&pj + a.first; if (a.second == 2) *(int16_t*)v = (int16_t)(*(int16_t*)v + 37); else *v = (uint8_t)(*v ^ 21); });
             }
-            for (int i = 0; i <= cap::kWorldKnobs; ++i) t.edit(pj, 0, [&] { g.worlds[0].knobs[i] ^= 9; });
+            for (int i = 0; i <= cap::kWorldKnobs; ++i) t.edit(pj, 0, [&] { knobOf(g.worlds[0], i) ^= 9; });
             met += r.tp.temp.n;
             same("held");
         };

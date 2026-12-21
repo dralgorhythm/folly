@@ -44,7 +44,8 @@ constexpr int kFactoryKitCount = (int)(sizeof(kFactoryKits) / sizeof(kFactoryKit
 
 const FactoryKitDef* factoryKit(int id);   // nullptr: no such kit
 // Lane `lane`'s sound of kit `k` (silent past its sounds), with a new sound's MIDI channel and note (applyKitSound keeps the lane's own).
-void factoryKitSound(const FactoryKitDef& k, int lane, Sound& out);
+// False when its preset is not found: the sound is then the engine's plain one. A new engine needs its line in presetValues (FactoryKits.cpp).
+bool factoryKitSound(const FactoryKitDef& k, int lane, Sound& out);
 // The whole kit, its effects the defaults. False when there is no kit `id`.
 bool factoryKitInto(int id, Kit& out);
 

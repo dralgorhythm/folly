@@ -19,6 +19,7 @@
 #include "board/CardSoak.h"
 #include "engines/ColourParams.h"
 #include "fatfs.h"
+#include "main.h"
 #include "memory/SdramHeap.h"
 
 using namespace app;
@@ -177,7 +178,11 @@ static void testSaves() {
         const int was = loaded(4);
         CHECK(was == 2 || was == -1);
         CHECK(said == (was == -1));     // it says what is so
-        if (hit && !said) CHECK(!board::card.deleteSlot(4));   // writes stay off until the next start
+        if (hit && !said) {                                    // asked for again, it is done: no restart
+            CHECK(board::card.deleteSlot(4));
+            CHECK(loaded(4) == -1);
+            continue;
+        }
         CHECK(boot());
         CHECK(loaded(4) == was);
         CHECK(board::card.deleteSlot(4));
@@ -452,7 +457,9 @@ static void testExport() {
         CHECK(!board::card.exportClose(true));
         CHECK(board::card.lastSaveError() == 101);
         project(4);
-        CHECK(!board::card.saveSlot(2, *pj, *lib));       // writes stop until a restart
+        CHECK(board::card.writeProblem() != nullptr);
+        CHECK(board::card.saveSlot(2, *pj, *lib));        // the card is started again and checked whole, then written
+        CHECK(loaded(2) == 4 && problems(true) == 0);
         CHECK(boot());
         char path[64];
         snprintf(path, sizeof path, "Export/MY SONG/%s", name);
@@ -661,12 +668,146 @@ static void testWriteErrors() {
         if (hit && !board::card.writeProblem()) ++bad;
         const int m = loaded(0);
         if (saved ? m != 2 : m != 1) ++bad;          // what the save said is what the card holds, without a restart
+        project(3);
+        if (!board::card.saveSlot(0, *pj, *lib) || loaded(0) != 3) ++bad;   // one fault costs one save: the next one works, without a restart (A4)
+        if (board::card.writeProblem()) ++bad;
+        if (hit && !board::card.poll()) ++bad;       // and the main loop hears that the card was started again, once
+        if (board::card.poll()) ++bad;
+        if (problems(false) != 0) ++bad;
         CHECK(boot());
-        if (loaded(0) != (saved ? 2 : 1)) ++bad;
+        if (loaded(0) != 3) ++bad;
         ++runs;
     }
     printf("  card: %ld writes failed in a save, %ld wrong\n", runs, bad);
     CHECK(bad == 0);
+}
+
+static void pin(bool in) { gDetectPort.IDR = in ? 0 : SDMMC2_DETECT_Pin; }
+// the main loop for `ms`: how often the card was said to have started again
+static int loopFor(uint32_t ms) {
+    int again = 0;
+    for (const uint32_t t0 = HAL_GetTick(); HAL_GetTick() - t0 < ms;) again += board::card.poll();
+    return again;
+}
+
+// Every way a card can be away for a moment, or for good: what still saves, without switching off
+static void testCardComesBack() {
+    baseCard();
+    CHECK(boot());
+    project(1);
+    CHECK(board::card.saveSlot(0, *pj, *lib));
+
+    // the detect switch open for one look, and for less than it is given: nothing happened
+    pin(false);
+    CHECK(board::card.mounted());
+    pin(true);
+    CHECK(loaded(0) == 1);
+    pin(false);
+    CHECK(loopFor(20) == 0 && board::card.mounted());
+    pin(true);
+    CHECK(loopFor(200) == 0);
+    project(2);
+    CHECK(board::card.saveSlot(0, *pj, *lib));
+    CHECK(board::card.restarts() == 0);
+
+    // pulled: no save; put back: both the list and the saves are there again, and the main loop hears of it once
+    pin(false);
+    CHECK(loopFor(200) == 0 && !board::card.mounted());
+    CHECK(!board::card.saveSlot(0, *pj, *lib) && loaded(0) == -1);
+    CHECK(board::card.writeProblem() == nullptr);
+    pin(true);
+    CHECK(loopFor(200) == 1 && board::card.mounted());
+    CHECK(loaded(0) == 2);
+    project(3);
+    CHECK(board::card.saveSlot(0, *pj, *lib) && loaded(0) == 3);
+    CHECK(problems(true) == 0);
+
+    // no card at the start, one put in later: songs save to it
+    pin(false);
+    CHECK(!boot());
+    CHECK(loopFor(200) == 0 && !board::card.saveSlot(1, *pj, *lib));
+    pin(true);
+    CHECK(loopFor(200) == 1);
+    CHECK(board::card.saveSlot(1, *pj, *lib) && loaded(1) == 3);
+
+    // a card that gives a fault every time is tried a few times, then left alone, and says so; taken out and put back it is tried again
+    CHECK(boot());
+    for (int k = 0; k < 4; ++k) {   // (the first fault, and the three starts after it)
+        CHECK(board::card.writeProblem() == nullptr || board::card.canRetry());
+        sd::faults.writeRejected = 0;
+        CHECK(!board::card.saveSlot(0, *pj, *lib));
+        CHECK(sd::faults.writeRejected < 0);
+    }
+    sd::faults = sd::Faults{};
+    CHECK(board::card.writeProblem() != nullptr && !board::card.canRetry());
+    long sent = sd::stats.sectorsWritten;
+    CHECK(!board::card.saveSlot(0, *pj, *lib) && sd::stats.sectorsWritten == sent);
+    CHECK(loaded(0) == 3);              // it still reads
+    pin(false);
+    loopFor(200);
+    pin(true);
+    CHECK(loopFor(200) >= 1 && board::card.saveSlot(0, *pj, *lib));
+
+    // a read that failed twice blocks writes as well: the same way back
+    sd::faults.transferFails = 0;
+    sd::faults.transferHangs = 1;
+    loaded(0);
+    sd::faults = sd::Faults{};
+    CHECK(board::card.writeProblem() != nullptr && board::card.canRetry());
+    project(5);
+    CHECK(board::card.saveSlot(0, *pj, *lib) && loaded(0) == 5);
+    CHECK(problems(true) == 0);
+    printf("  card: a knock is ignored, a card put back or put in late saves, a fault costs one save, a dead card is left alone\n");
+}
+
+// PRISM's bank pack stays open from the start: a card started again takes the file with it, and the reads go on
+static void testPackSurvives() {
+    baseCard();
+    static FATFS fs;
+    static FIL f;
+    UINT n;
+    CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
+    std::vector<uint8_t> pack(20000);
+    for (size_t i = 0; i < pack.size(); ++i) pack[i] = (uint8_t)(i * 31 + (i >> 8));
+    const auto putPack = [&](size_t bytes) {
+        CHECK(f_open(&f, "CATHODE/PACKS/PRISM/BANKS.NPK", FA_CREATE_ALWAYS | FA_WRITE) == FR_OK);
+        CHECK(f_write(&f, pack.data(), (UINT)bytes, &n) == FR_OK && n == bytes);
+        CHECK(f_close(&f) == FR_OK);
+    };
+    CHECK(f_mkdir("CATHODE/PACKS") == FR_OK && f_mkdir("CATHODE/PACKS/PRISM") == FR_OK);
+    putPack(pack.size());
+    f_mount(nullptr, SDPath, 0);
+    CHECK(boot());
+    storage::NpkSource* src = board::card.openBanks();
+    CHECK(src && src->size() == pack.size());
+    if (!src) return;
+    std::vector<uint8_t> got(5000);
+    const auto reads = [&] { std::fill(got.begin(), got.end(), 0); return src->readAt(7001, got.data(), (uint32_t)got.size()) && memcmp(got.data(), pack.data() + 7001, got.size()) == 0; };
+    CHECK(reads());
+    project(1);
+    sd::faults.writeRejected = 2;
+    CHECK(!board::card.saveSlot(0, *pj, *lib));
+    sd::faults = sd::Faults{};
+    CHECK(reads());                                       // the volume was mounted again to read only
+    CHECK(board::card.saveSlot(0, *pj, *lib) && reads()); // and once more to write
+    pin(false);
+    loopFor(200);
+    CHECK(!reads());
+    pin(true);
+    loopFor(200);
+    CHECK(reads());
+    // a card with another pack: its banks lie elsewhere, so nothing is read from it
+    pin(false);
+    loopFor(200);
+    sd::powerCycle();
+    disk.is_initialized[0] = 0;
+    CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
+    putPack(15000);
+    f_mount(nullptr, SDPath, 0);
+    pin(true);
+    loopFor(200);
+    CHECK(!reads());
+    printf("  card: the open bank pack reads on after a fault and after a pull, and not from another card's pack\n");
 }
 
 // From the review: each of these lost something or refused a healthy card
@@ -1317,6 +1458,8 @@ void testCard() {
     testSaves();
     testDamagedCard();
     testWriteErrors();
+    testCardComesBack();
+    testPackSurvives();
     testReviewCases();
     testAttackCases();
     testFolderGrowth();

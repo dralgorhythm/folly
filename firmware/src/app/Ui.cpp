@@ -1060,12 +1060,6 @@ void Ui::startedOn(const WorkPlace& at) {
     if (at.edited) saveMark_ = ~saveMark_;   // (what the slot holds is not this)
 }
 
-const Project& Panel::clean() {
-    if (!tp_.playing && !performing(tp_)) return pj_;
-    copyClean(pj_, tp_, engine_, card_.draft());
-    return card_.draft();
-}
-
 void Ui::keepWork(uint32_t now) {
     if (tp_.playing || temp_.held() || tempPending(tp_.temp) || kitPending(tp_.kit) || recSess_.status().state != REC_IDLE) {
         keepDue_ = true;

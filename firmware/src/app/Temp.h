@@ -164,8 +164,10 @@ class TempOverlay : public Overlay {
 
 // The scope and the guard, as byte ranges of the Project. `gi`: the playing Ground (its world knobs are in scope, the rest of it is guarded).
 // scope(off, len, wide, glide): a run of values TEMP may take (glide: GLIDE glides them); guard(off, len): bytes a TEMP move never changes.
+// `samplers`: the sounds a sampler plays (tempSamplers; bit = sound). A sampler keeps part-wide settings in its GLOBAL page (level, bend
+// range, tuning), which are guarded; an engine's values there are its own parameters 64 to 71, in scope as the rest (release review A18).
 template <class Scope, class Guard>
-constexpr void tempRanges(int gi, Scope&& scope, Guard&& guard) {
+constexpr void tempRanges(int gi, Scope&& scope, Guard&& guard, uint32_t samplers = 0) {
     constexpr size_t kSounds = offsetof(Project, sounds);
     constexpr size_t kGlob = (size_t)PG_GLOB * kParamsPerPage;   // a sound's GLOBAL page: part-wide settings, never a tweak
     static_assert(kGlob + kParamsPerPage <= (size_t)cap::kSoundParams, "GLOBAL is inside a sound's values");
@@ -178,9 +180,11 @@ constexpr void tempRanges(int gi, Scope&& scope, Guard&& guard) {
     guard(offsetof(Project, clock), 1);
     for (int i = 0; i < cap::kLanes; ++i) {
         const size_t s = kSounds + (size_t)i * sizeof(Sound);
-        scope(s + offsetof(Sound, params), kGlob * 2, 2, false);
-        guard(s + offsetof(Sound, params) + kGlob * 2, kParamsPerPage * 2);
-        scope(s + offsetof(Sound, params) + (kGlob + kParamsPerPage) * 2, (cap::kSoundParams - kGlob - kParamsPerPage) * 2, 2, false);
+        if ((samplers >> i) & 1) {
+            scope(s + offsetof(Sound, params), kGlob * 2, 2, false);
+            guard(s + offsetof(Sound, params) + kGlob * 2, kParamsPerPage * 2);
+            scope(s + offsetof(Sound, params) + (kGlob + kParamsPerPage) * 2, (cap::kSoundParams - kGlob - kParamsPerPage) * 2, 2, false);
+        } else scope(s + offsetof(Sound, params), cap::kSoundParams * 2, 2, false);
         scope(s + offsetof(Sound, colour), sizeof(Sound::colour), 2, false);
         for (int k = 0; k < cap::kListenPoints; ++k) {   // a column's source, slot, reading and mode are setup; its DEPTH is played
             const size_t c = s + offsetof(Sound, listens) + (size_t)k * sizeof(Listen);
@@ -225,7 +229,14 @@ constexpr void tempRanges(int gi, Scope&& scope, Guard&& guard) {
     guard(wEnd, g + sizeof(Ground) - wEnd);
 }
 
-// The bytes the scope covers (the main loop's copy before a turn).
+// The sounds a sampler plays, for tempRanges. (The engine byte is guarded, so the answer holds through a turn TEMP takes.)
+inline uint32_t tempSamplers(const Project& pj) {
+    uint32_t m = 0;
+    for (int i = 0; i < cap::kLanes; ++i) m |= pj.sounds[i].engine == core::unit::Sampler ? 1u << i : 0u;
+    return m;
+}
+
+// The most bytes the scope covers (no sampler: every sound's values; the main loop's copy before a turn).
 constexpr size_t tempScopeBytes() {
     size_t n = 0;
     tempRanges(0, [&](size_t, size_t len, int, bool) { n += len; }, [](size_t, size_t) {});
@@ -258,18 +269,19 @@ class Temp {
     Edit edit(Project& pj, int gi, Fn&& change) {
         uint8_t* p = reinterpret_cast<uint8_t*>(&pj);
         const bool held = log_.held;
-        const uint32_t g0 = held ? guardHash(pj, gi) : 0;
+        const uint32_t smp = tempSamplers(pj);   // (as the turn found them: a turn that changes an engine moves the guard, and stays)
+        const uint32_t g0 = held ? guardHash(pj, gi, smp) : 0;
         {
             const AudioHold hold(engine_);
             cardsWere_ = cards_;
             size_t k = 0;
-            tempRanges(gi, [&](size_t off, size_t len, int, bool) { memcpy(before_ + k, p + off, len); k += len; }, [](size_t, size_t) {});
+            tempRanges(gi, [&](size_t off, size_t len, int, bool) { memcpy(before_ + k, p + off, len); k += len; }, [](size_t, size_t) {}, smp);
         }
         change();
-        const bool setup = held && guardHash(pj, gi) != g0;
+        const bool setup = held && guardHash(pj, gi, smp) != g0;
         const AudioHold hold(engine_);
         const bool came = cards_.moved != cardsWere_.moved;
-        if (came) cardsCame(pj, gi, held);
+        if (came) cardsCame(pj, gi, smp, held);
         if (!held) return Off;
         if (setup && !came) return Setup;   // (a card may have moved the guard: then it is not the turn's doing)
         int need = 0;
@@ -278,10 +290,10 @@ class Temp {
             for (size_t b = 0; b < len; b += (size_t)wide)
                 if (memcmp(before_ + k + b, p + off + b, (size_t)wide) != 0 && !logged((uint32_t)(off + b))) ++need;
             k += len;
-        }, [](size_t, size_t) {});
+        }, [](size_t, size_t) {}, smp);
         if (log_.n + need > cap::kTempEdits) {   // no room for all of it: the turn is undone (scope only: the guard did not move)
             k = 0;
-            tempRanges(gi, [&](size_t off, size_t len, int, bool) { memcpy(p + off, before_ + k, len); k += len; }, [](size_t, size_t) {});
+            tempRanges(gi, [&](size_t off, size_t len, int, bool) { memcpy(p + off, before_ + k, len); k += len; }, [](size_t, size_t) {}, smp);
             return Full;
         }
         const size_t worlds = offsetof(Project, grounds) + (size_t)gi * sizeof(Ground) + offsetof(Ground, worlds);
@@ -301,7 +313,7 @@ class Temp {
                 log_.n = (uint8_t)(log_.n + 1);
             }
             k += len;
-        }, [](size_t, size_t) {});
+        }, [](size_t, size_t) {}, smp);
         return Taken;
     }
 
@@ -330,15 +342,15 @@ class Temp {
    private:
     // Cards moved the song during the turn (the audio is held now): `before_` becomes what the turn would have found after them, so a value's home
     // has the card in it. A turn that wrote over a card's step (nobody holds the value: the card has counted it) gets the step back.
-    DBOY_COLD void cardsCame(Project& pj, int gi, bool held) {
+    DBOY_COLD void cardsCame(Project& pj, int gi, uint32_t smp, bool held) {
         uint8_t* p = reinterpret_cast<uint8_t*>(&pj);
         if ((cards_.swapped ^ cardsWere_.swapped) & 1) {   // the worlds traded places: so do the knobs as they were
             const WorldSetup* w = pj.grounds[gi].worlds;
-            uint8_t *a = before(pj, gi, w[0].knobs), *b = before(pj, gi, w[1].knobs);
+            uint8_t *a = before(pj, gi, smp, w[0].knobs), *b = before(pj, gi, smp, w[1].knobs);
             for (int i = 0; i <= cap::kWorldKnobs; ++i) { const uint8_t t = a[i]; a[i] = b[i]; b[i] = t; }
         }
         const auto step = [&](void* at, int wide) {
-            uint8_t* was = before(pj, gi, at);
+            uint8_t* was = before(pj, gi, smp, at);
             const int d = cards_.added(pj, at) - cardsWere_.added(pj, at);
             if (!was || !d) return;
             TempEdit e{(uint32_t)((uint8_t*)at - p), 0, (uint8_t)wide, 0};
@@ -353,23 +365,23 @@ class Temp {
         cards_.eachAdded(pj, step);   // (a card adds to a value once, and no two slots to the same: tests/app/test_performers.cpp)
         cardsWere_.eachAdded(pj, [&](void* at, int wide) { if (!cards_.added(pj, at)) step(at, wide); });
     }
-    uint8_t* before(const Project& pj, int gi, const void* at) {   // where `before_` keeps the value at `at`; null: outside the scope
+    uint8_t* before(const Project& pj, int gi, uint32_t smp, const void* at) {   // where `before_` keeps the value at `at`; null: outside the scope
         const size_t want = (size_t)((const uint8_t*)at - reinterpret_cast<const uint8_t*>(&pj));
         uint8_t* found = nullptr;
         size_t k = 0;
-        tempRanges(gi, [&](size_t off, size_t len, int, bool) { if (want >= off && want < off + len) found = before_ + k + (want - off); k += len; }, [](size_t, size_t) {});
+        tempRanges(gi, [&](size_t off, size_t len, int, bool) { if (want >= off && want < off + len) found = before_ + k + (want - off); k += len; }, [](size_t, size_t) {}, smp);
         return found;
     }
     bool logged(uint32_t off) const {
         for (int i = 0; i < log_.n; ++i) if (log_.e[i].off == off) return true;
         return false;
     }
-    static uint32_t guardHash(const Project& pj, int gi) {
+    static uint32_t guardHash(const Project& pj, int gi, uint32_t samplers) {
         const uint8_t* p = reinterpret_cast<const uint8_t*>(&pj);
         uint32_t h = 2166136261u;
         tempRanges(gi, [](size_t, size_t, int, bool) {}, [&](size_t off, size_t len) {
             for (size_t i = 0; i < len; ++i) h = (h ^ p[off + i]) * 16777619u;
-        });
+        }, samplers);
         return h;
     }
     // A world knob of slot `s` moved: its home copy plays the knobs as they were (the first time), and a slot that hears a lane of `s` is shadowed
