@@ -34,10 +34,7 @@ int WaveBanks::attach(storage::NpkSource* src) {
     for (Slot& s : slot_)
         if (s.id >= 0) { bump(s); s.id = -1; bump(s); }   // let every bank go: the next pack may hold other data under the same ids
     memset(dir_, 0, sizeof dir_);
-<<<<<<< HEAD
     memset(names_, 0, sizeof names_);
-=======
->>>>>>> origin/main
     memset(bad_, 0, sizeof bad_);
     refused_ = -1;
     src_ = src;
@@ -52,7 +49,6 @@ int WaveBanks::attach(storage::NpkSource* src) {
         const uint32_t id = storage::npkRd16(h);
         if (id >= (uint32_t)kIds || h[2] != kFrames || storage::npkRd16(h + 4) != (uint32_t)kLen || dir_[id]) continue;   // a second section for an id: the first stands
         dir_[id] = sec.offset;
-<<<<<<< HEAD
         char nm[32];   // count-ok: the section's name field. the pack's id, NUL padded; its last part is the name
         if (src->readAt(sec.offset + 16, nm, sizeof nm)) {
             nm[sizeof nm - 1] = 0;
@@ -62,8 +58,6 @@ int WaveBanks::attach(storage::NpkSource* src) {
             for (; p[k] && k < kNameMax; ++k) names_[id][k] = p[k] >= 32 && p[k] <= 126 ? p[k] : '?';
             names_[id][k] = 0;
         }
-=======
->>>>>>> origin/main
         ++found;
     }
     if (!found) src_ = nullptr;

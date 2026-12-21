@@ -41,12 +41,9 @@ class WaveBanks {
     // Reads the pack's directory (nullptr: no pack; every slot is let go). Returns the banks it holds; 0 for a file that is not a bank pack.
     int attach(storage::NpkSource* src);
     bool has(int id) const { return id >= 0 && id < kIds && dir_[id] != 0; }
-<<<<<<< HEAD
     // The bank's name for a display: the last part of the pack's id (factory.basic.tricircle: "tricircle"), up to kNameMax; "" when the pack lacks it.
     static constexpr int kNameMax = 15;
     const char* name(int id) const { return has(id) ? names_[id] : ""; }
-=======
->>>>>>> origin/main
     // The banks the project (and a preview) plays: those the pack has load, one per call, into a slot no listed id holds. Returns true when
     // every listed bank the pack has is resident (or failed its CRC: refused() names it), false while one is still to load.
     bool want(const int16_t* ids, int n);
@@ -64,10 +61,7 @@ class WaveBanks {
     void bump(Slot& s);
     Slot slot_[kSlots];
     uint32_t dir_[kIds] = {};   // each id's section offset in the pack; 0 = not there
-<<<<<<< HEAD
     char names_[kIds][kNameMax + 1] = {};
-=======
->>>>>>> origin/main
     uint8_t bad_[kIds / 8] = {};   // banks whose section failed to read or check: not tried again until the next attach()
     volatile uint32_t gen_ = 0;
     storage::NpkSource* src_ = nullptr;
