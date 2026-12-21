@@ -138,13 +138,20 @@ int main() {
     ok(save.cursor() == 1, "SAVE RIGHT moves the cursor");
     ok(save.key(Key::Lane) && panel.backs == backsBefore + 2, "SAVE L cancels, back through the panel");
 
-    // FX: the SENDS view has the part knob first; the arrows walk the views and stop at the ends
-    ok(fx.view() == FX_DELAY, "FX starts on DELAY");
-    fx.key(Key::Up);
-    ok(fx.view() == FX_DELAY, "FX UP stops at the first view");
-    fx.key(Key::Down);
-    ok(fx.view() == FX_REVERB, "FX DOWN is the next view");
-    ok(bindAt(fx, 0).id == FxMode::FxParam && bindAt(fx, 0).arg == 0, "an effect view's T1 is its first parameter");
+    // FX: the desk first (slot A's MODE, slot B's DECAY, PUNCH last; UP and DOWN are the lanes there); OK opens the row of the knob turned last;
+    // on SLOTS the arrows walk the rows and stop at the ends
+    ok(fx.face() == FxMode::DESK && !fx.key(Key::Down), "FX starts on the desk, whose DOWN is the lane's");
+    ok(bindAt(fx, 0).id == FxMode::FxParam && bindAt(fx, 0).arg == FxMode::pack(FX_DELAY, 0), "the desk's T1 is slot A's first pick (DELAY MODE)");
+    ok(bindAt(fx, 4).arg == FxMode::pack(FX_REVERB, 1) && bindAt(fx, 7).arg == FxMode::pack(FX_PUNCH, kPunchAmount), "B1 is slot B's DECAY, B4 is PUNCH");
+    fx.apply(bindAt(fx, 7), 1);
+    fx.key(Key::Ok);
+    ok(fx.face() == FxMode::SLOTS && fx.row() == FxMode::ROW_MIX, "OK opens the row of the knob turned last (PUNCH: MIX)");
+    for (int i = 0; i < FxMode::ROWS; ++i) fx.key(Key::Down);
+    ok(fx.row() == FxMode::ROW_COMP, "SLOTS DOWN stops at the last row");
+    for (int i = 0; i < FxMode::ROWS; ++i) fx.key(Key::Up);
+    ok(fx.row() == FxMode::ROW_SETUP && bindAt(fx, 0).arg == FxMode::pack(FX_SLOTS, 0), "SLOTS UP stops at the setup row, whose T1 is slot A");
+    fx.key(Key::Ok);
+    ok(fx.face() == FxMode::DESK, "OK on SLOTS goes back to the desk");
 
     // MEMORY: B1 and DOWN move the row; INFO (the same controller): row 0 the project's field rows, then a lane's MIDI
     panel.ps.mode = Mode::ProjectM;

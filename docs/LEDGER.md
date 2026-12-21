@@ -25,7 +25,7 @@ For each region, `delta` is the PR's used bytes minus its base's, and `free` is 
    in flash are reported, not gated: whether engines belong in ITCM at all is K3's question (K0: cached flash was as fast
    for the hot kernel); if K3 says it matters, their placed bytes get a line of their own.
 
-ITCM hot bytes placed: 23680 B
+ITCM hot bytes placed: 24214 B
 
 The numbers are bytes. Today's free space and the design's spending plan: `research/sequencing-plan.md` §7 in the
 project files. SDRAM is not a link-time region; its 256 KB floor is checked on the host later (S01c and on).
@@ -72,7 +72,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | Kernel | Instructions per block | What runs |
 |---|---:|---|
 | fx.reverb | 6549 | FxReverb, size 0.7, 2.5 s (PLATE, the default since #296; mono bus since P20 #292; flat loop + written-out input allpasses #361: 9018 -> 6549, bit for bit; local gcc 13 count 6545, scaled to CI) |
-| fx.duck | 1185 | Duck (N09): a start in every block and one ducked fader (local gcc 13 count 1188, scaled to CI) |
+| fx.duck | 1220 | Duck (N09): a start in every block and one ducked fader (CI, after X10b: the section also asks PUNCH whether it runs) |
 | fx.punch | 2058 | PUNCH (X10b) on the mix: COLOUR's filter in stereo, a low pass half way down (about 0.4 u; 0 at the centre) |
 | fx.punch.rec | 759 | PUNCH holding REPEAT at the centre: it records the mix into its int16 ring (about 0.16 u; local gcc 13 count 761, scaled to CI) |
 | fx.punch.repeat | 1152 | REPEAT looping a sixteenth: one int16 head plus the seam crossfade (about 0.25 u; local 1155) |

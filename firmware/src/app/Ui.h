@@ -85,7 +85,9 @@ class Ui : public Panel, public ViewSource {
     float recLevel() const { return recSess_.level(); }   // the meter, 0..1
     int mixSub() const { return mixerMode_.sub(); }
     void settle() override;   // the UI's state made valid for the model as it is now (also before drawing)
-    int fxView() const { return fxMode_.view(); }     // FX: which of the six views (FxView)
+    int fxRow() const { return fxMode_.row(); }       // FX SLOTS: the row on show (FxMode::Row)
+    // THROW (design 12.2, T24): the lanes thrown into send slot `slot`, a bit per lane (held or latched)
+    uint32_t thrown(int slot) const { return slot >= 0 && slot < cap::kSendSlots ? throwHeld_[slot] | throwLatch_[slot] : 0; }
     // SAVE PRESET: the name being typed (20 characters, padded with spaces), the cursor in it, the category, whether it replaces the preset the part
     // was loaded from, and the id a new preset would get (-1: no room or no card)
     const char* saveName() const { return saveMode_.name(); }
@@ -198,6 +200,12 @@ class Ui : public Panel, public ViewSource {
     int loadedSlot_ = kNoSlot;   // below 0: a factory project (F1 is -kFactoryProjects)
 
     bool laneDown_ = false;     // the L key is held: a long hold goes home from wherever the player is
+    // THROW: the FX key held. A tap (nothing thrown while held) opens FX on its release; a lane key while it is held throws the lane into send
+    // slot A (SHIFT: B) until let go; pressed again in the same hold it latches, and a press on a latched lane lets it go.
+    bool fxDown_ = false, fxThrew_ = false;
+    uint32_t throwHeld_[cap::kSendSlots] = {}, throwLatch_[cap::kSendSlots] = {}, throwTapped_[cap::kSendSlots] = {};
+    void throwKey(int lane);
+    void throwSet(int lane, int slot, bool on);
     uint32_t laneDownAt_ = 0;
     uint8_t fillHold_ = FH_NONE;   // what the FILL key holds, as posted (app/Energy.h)
     bool fillRepost_ = false;      // the queue was full: post it again

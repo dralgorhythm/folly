@@ -21,7 +21,7 @@ constexpr UnitId FxReverb = 5;
 constexpr UnitId FxChorus = 6;
 constexpr UnitId FxComp = 7;
 constexpr UnitId FxAmp = 8;
-constexpr UnitId FxSend = 9;    // its DELAY and REVERB rows are retired (X04 #138: the sends live in COLOUR); CHORUS lives on until X10 (T25a)
+constexpr UnitId FxSend = 9;    // retired: DELAY and REVERB live in COLOUR (X04 #138), CHORUS is a send slot's since X10b (T25a)
 constexpr UnitId Transport = 10;  // world zero (S08)
 constexpr UnitId Fireflies = 11;  // world (S08)
 constexpr UnitId Drum   = 12;  // engines/Drum.cpp (S10; 10..11 are S08 #194)
@@ -34,6 +34,7 @@ constexpr UnitId Modal  = 18;  // engines/Modal.cpp (N04)
 constexpr UnitId String = 24;  // engines/String.cpp (N05; 19..23 are held for the backdrop worlds)
 constexpr UnitId Prism  = 25;  // engines/Prism.cpp (N-C1 #364), the macro oscillator that replaces CATHODE
 constexpr UnitId FxPunch = 26; // fx/FxPunch.cpp, the PUNCH slot on the whole mix (X10b; design 12.1)
+constexpr UnitId FxSlot = 27;  // the send slots' assignment (X10b: which shared effect slot A and B hold; app::FX_SLOTS)
 }  // namespace unit
 
 }  // namespace core
