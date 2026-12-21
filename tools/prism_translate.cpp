@@ -379,6 +379,9 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
             // read that as each way and set half the spread
             const float cents = fabsf(dSemis) * 100.0f;
             timbre = cents <= 3.0f ? 0.05f : sqrtf(std::min(1.0f, (cents - 3.0f) / 45.0f));
+            // the twin sits either side of TUNE, CATHODE's pair either side of their mean (-8/+8 cents is TUNE 0, not the louder's -8):
+            // off centre, the note-40 period drifts against the 256-sample envelope window and the frames swing 3-7 dB (Pop Saw Chords C -> B)
+            pitch = 0.5f * (P.semis[d] + P.semis[o]);
         } else if ((model != pr::kSupersaw || stack) && ko != kBank) {   // OSC 2: its own shape, interval and level (beside any model but SUPERSAW's own spread)
             // CATHODE's saw rises, PRISM's falls (its other shapes match): with one saw in the pair, OSC 2 plays inverted
             const float o2sign = (kd == kSaw) != (ko == kSaw) ? -1.0f : 1.0f;
