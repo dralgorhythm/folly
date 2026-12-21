@@ -287,14 +287,14 @@ static void testWorkCuts() {
     CHECK(board::card.loadWork(*pj, *scratch, *lib, at, missing) == board::Card::Work::None);   // nothing kept yet
     const sd::Image none = sd::copy();
     long lost = 0, wrong = 0, unclean = 0, slotLost = 0;
-    long runs = sweep(none, [] { project(1); board::card.keepWork(*pj, {4, 0, true}, *lib); }, [&](long, int) {
+    long runs = sweep(none, [] { project(1); board::card.keepWork(*pj, {4, true}, *lib); }, [&](long, int) {
         if (problems(false)) ++unclean;
         if (!boot()) { ++lost; return; }
         WorkPlace p;
         const int m = resumed(p);
         if (m != 1 && m != -1) ++wrong;       // the first ever: there or not
         project(2);
-        if (!board::card.keepWork(*pj, {4, 0, true}, *lib) || resumed(p) != 2) ++lost;
+        if (!board::card.keepWork(*pj, {4, true}, *lib) || resumed(p) != 2) ++lost;
     });
     printf("  power cuts, first keep: %ld cuts, %ld wrong, %ld refused afterwards, %ld unclean\n", runs, wrong, lost, unclean);
     CHECK(wrong == 0 && lost == 0 && unclean == 0);
@@ -303,17 +303,17 @@ static void testWorkCuts() {
     CHECK(boot());
     project(9);
     CHECK(board::card.saveSlot(4, *pj, *lib));
-    for (int m = 1; m <= 2; ++m) { project(m); CHECK(board::card.keepWork(*pj, {(int16_t)m, 3, m == 1}, *lib)); }
+    for (int m = 1; m <= 2; ++m) { project(m); CHECK(board::card.keepWork(*pj, {(int16_t)m, m == 1}, *lib)); }
     const sd::Image base = sd::copy();
     long older = 0, newer = 0;
     lost = wrong = unclean = 0;
-    runs = sweep(base, [] { project(3); board::card.keepWork(*pj, {3, 3, true}, *lib); }, [&](long, int) {
+    runs = sweep(base, [] { project(3); board::card.keepWork(*pj, {3, true}, *lib); }, [&](long, int) {
         if (problems(false)) ++unclean;
         if (!boot()) { ++lost; return; }
         WorkPlace p;
         const int m = resumed(p);
         if (m == 3) ++newer; else if (m == 2) ++older; else ++lost;
-        if (m > 0 && (p.slot != m || p.starter != 3 || p.edited != (m == 3))) ++wrong;
+        if (m > 0 && (p.slot != m || p.edited != (m == 3))) ++wrong;
         if (loaded(4) != 9) ++slotLost;
     });
     printf("  power cuts, a keep: %ld cuts, %ld the last stop, %ld the one before, %ld lost, %ld wrong place, %ld slots touched, %ld unclean\n", runs, newer, older, lost, wrong, slotLost, unclean);

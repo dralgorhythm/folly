@@ -124,9 +124,7 @@ class Ui : public Panel, public ViewSource {
     void startedOn(const WorkPlace& at);
     int slot() const { return slot_; }
     int loadedSlot() const { return loadedSlot_; }
-    int starter() const { return starter_; }   // the Starter MEMORY's NEW row deals
-    // Is the row on show the song in memory? (NEW: only while it shows the Starter that was dealt)
-    bool rowLoaded(int slot) const { return loadedSlot_ == slot && (slot != kNewSlot || starter_ == loadedStarter_); }
+    bool rowLoaded(int slot) const { return loadedSlot_ == slot; }   // is that row's song the one in memory?
     bool asking() const { return ask_ != Ask::None; }   // a press that would lose work waits for its second
     bool edited() { return saveMarked_ && projectMark(clean()) != saveMark_; }   // since it was loaded, dealt or saved (it reads the whole project: on a press, not a frame)
     bool exporting() const { return exportSess_.running(); }
@@ -226,7 +224,7 @@ class Ui : public Panel, public ViewSource {
     // ---- undo (UNDO, or SHIFT + CLEAR), eight deep; the engine is UndoStack, the panel's own state is put straight here
     void undo();
 
-    int loadedSlot_ = kNoSlot;   // below 0: a factory project (F1 is -kFactoryProjects)
+    int loadedSlot_ = kNoSlot;   // below 0: one of the firmware's own (kDemoRow, kNewRow and on)
 
     bool laneDown_ = false;     // the L key is held: a long hold goes home from wherever the player is
     // THROW: the FX key held. A tap (nothing thrown while held) opens FX on its release; a lane key while it is held throws the lane into send
@@ -267,7 +265,6 @@ class Ui : public Panel, public ViewSource {
     bool keepDue_ = false, keepFailed_ = false, keptEdited_ = false;
     uint32_t keepAt_ = 0, keptMark_ = 0;   // the last input; projectMark as last kept
     int keptSlot_ = kNoSlot;
-    int loadedStarter_ = 0;             // the Starter loadedSlot_ kNewSlot was dealt from
     int deleteAsked_ = -1;              // a delete asks for CLEAR twice, within a few seconds
     uint32_t deleteAskedAt_ = 0;
     bool deleteUnread_ = false;         // it cannot be read, so it would go for good: that has been said

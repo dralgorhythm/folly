@@ -1,8 +1,8 @@
-# A lane pasted in the block of a step that plays it: the race harness's case for a torn lane that is heard (S12, #133). Lane 10 (a hat on
-# every step) is copied and pasted on lane 9 (a hat on beats 2 and 4) at a 16th where the one plays and the other does not, so a lane
+# A lane pasted in the block of a step that plays it: the race harness's case for a torn lane that is heard (S12, #133). Lane 10 (a hat
+# on the off beats) is copied and pasted on lane 9 (which has no hits here) at an off beat, so the one plays and the other does not, so a lane
 # stored in part plays something neither lane does. The paste is made under an AudioHold (Ui::paste): this script fails without it.
 # Then a sound's cutoff is turned while it plays: stores into the resolver's base table (audio/Resolver.h), which the harness checks too.
-project 1
+project demo-v0
 seed 5
 bars 4
 0.1.0 key Down tap          # lane 2 .. lane 10 selected
@@ -17,7 +17,7 @@ bars 4
 0.2.0 key Copy tap          # lane 10 copied
 0.3.0 key Up tap            # lane 9
 1.1.0 key Play tap
-2.1.24 key Paste tap        # on the 16th after the bar line: lane 10 plays it, lane 9 does not
+2.1.48 key Paste tap        # on the bar's first off beat: lane 10 plays it, lane 9 does not
 3.1.0 key Up tap            # lane 1 .. a synth lane
 3.1.0 key Up tap
 3.1.0 key Up tap

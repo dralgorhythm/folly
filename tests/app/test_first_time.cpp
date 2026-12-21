@@ -36,17 +36,17 @@ void firstSong() {
     Rig r;
     wait(r, 10);
     press(r, Key::File);
-    ok(r.ui->mode() == Mode::ProjectM && r.ui->slot() == kNewSlot, "the project page opens on NEW when nothing is loaded");
-    r.ui->turn(4, 1); r.ui->turn(4, 1); r.ui->turn(4, 1); r.ui->turn(4, 1);
+    ok(r.ui->mode() == Mode::ProjectM && r.ui->slot() == kNewRow, "the project page opens on the first new song when nothing is loaded");
+    while (r.ui->slot() < 0) r.ui->turn(4, 1);
     press(r, Key::Ok);
     wait(r, 20000);
     ok(has(toast(r), "SLOT 1 IS EMPTY: TURN ROW LEFT FOR NEW"), "an empty slot says how to get a song, and goes on saying it: " + toast(r));
-    for (int i = 0; i < 4; ++i) r.ui->turn(4, -1);
+    while (r.ui->slot() > kNewRow) r.ui->turn(4, -1);
     ok(toast(r).empty(), "until the knob it names turns");
     press(r, Key::Ok);
     ok(name(r) == "PORCH LIGHT" && r.ui->mode() == Mode::Play, "one press deals a song and shows it: " + name(r));
     press(r, Key::File);
-    ok(r.ui->rowLoaded(r.ui->slot()) && r.ui->starter() == 0, "the page then names the song that is loaded, not the next one");
+    ok(r.ui->rowLoaded(r.ui->slot()) && r.ui->slot() == kNewRow, "the page then names the song that is loaded, not the next one");
     press(r, Key::Ok);
     ok(name(r) == "PORCH LIGHT", "and pressing again to be sure leaves it");
 
@@ -128,19 +128,17 @@ void undoLeavesTheCard() {
 
 // Playing a song is not an edit of it: the question must not come up for nothing
 void playingIsNotEditing() {
-    for (int i = kNewSlot; i < 0; ++i)
-        for (int s = 0; s < (i == kNewSlot ? Panel::starterCount() : 1); ++s) {
-            Rig r;
-            wait(r, 10);
-            press(r, Key::File);
-            while (r.ui->slot() < i) r.ui->turn(4, 1);
-            while (r.ui->slot() > i) r.ui->turn(4, -1);
-            for (int k = 0; k < s; ++k) r.ui->turn(5, 1);
-            press(r, Key::Ok);
-            r.play(4 * 375);
-            press(r, Key::Stop);
-            ok(!r.ui->edited(), name(r) + " played for four seconds is not edited");
-        }
+    for (int i = kDemoRow; i < 0; ++i) {
+        Rig r;
+        wait(r, 10);
+        press(r, Key::File);
+        while (r.ui->slot() < i) r.ui->turn(4, 1);
+        while (r.ui->slot() > i) r.ui->turn(4, -1);
+        press(r, Key::Ok);
+        r.play(4 * 375);
+        press(r, Key::Stop);
+        ok(!r.ui->edited(), name(r) + " played for four seconds is not edited");
+    }
 }
 
 // The plug is pulled: a second panel starts on what the first one's card kept. After every move of a small session, once the hands have rested, the
@@ -220,7 +218,7 @@ void demoIsOnTheShelf() {
     Rig r;
     wait(r, 10);
     press(r, Key::File);
-    while (r.ui->slot() < -kFactoryProjects) r.ui->turn(4, 1);
+    while (r.ui->slot() > kDemoRow) r.ui->turn(4, -1);
     press(r, Key::Ok);
     std::unique_ptr<Project> demo(new Project);
     makeDemo(*demo);

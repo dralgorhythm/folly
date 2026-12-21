@@ -107,7 +107,6 @@
     X(UndoBringsOlderSave, "UNDO BRINGS OLDER SAVE")        \
     X(DeleteAgain, GLYPH_RING " AGAIN DELETES @")           \
     X(DeleteUnreadable, "UNREADABLE: " GLYPH_RING " DELETES")  \
-    X(Dealt, "@ DEALT")                                     \
     X(Loaded, "@ LOADED")                                   \
     X(Resumed, "@ IS BACK")                                 \
     X(OlderSaveLoaded, "OLDER SAVE LOADED")                 \
@@ -235,7 +234,6 @@
     X(WorkNotKept, "WORK NOT KEPT: CARD WRITE FAILED") \
     X(SlotUnreadable, "SLOT # UNREADABLE") \
     X(SlotNotDeleted, "SLOT # NOT DELETED") \
-    X(FactoryCantDelete, "FACTORY CAN'T BE DELETED") \
     X(PickASlotFirst, "TURN ROW TO A SAVED SONG FIRST") \
     X(CardError, "CARD ERROR: RESTART") \
     X(CardErrorNum, "CARD ERROR #") \

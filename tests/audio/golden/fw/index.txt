@@ -2,8 +2,6 @@
 # toolchain gcc-13.3.0/glibc-2.39
 exact-v10 176384 930b2d645042070e 60
 factory-demo 176384 4d5a00a935efed2f 60
-factory-maschine 176384 c7a0d23944bc2a14 60
-factory-techno 176384 0e9730a5cc993b22 60
 fx-amp 132288 252531e9e4654e1f 60
 fx-chorus 132288 aa763d15e6686c61 60
 fx-comp 132288 80e5eb92b1ded7cf 60

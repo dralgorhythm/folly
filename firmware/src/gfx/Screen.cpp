@@ -3,6 +3,7 @@
 #include <math.h>
 
 #include "app/Cards.h"
+#include "app/Starters.h"
 #include "app/Fmt.h"
 #include "app/KeyMap.h"
 #include "app/MidiMap.h"
@@ -1656,13 +1657,12 @@ static void drawInfo(Canvas& cv, const Ui& ui, const UiFrameState&, uint32_t acc
     drawMidi(cv, ui, acc);
 }
 
-// MEMORY (design 13): one list, NEW (a song dealt from a Starter), the factory's projects, the card's slots, then EXPORT.
-// MEMORY (PROJECT): a shelf of tapes. The one under the cursor is out of the shelf, big: its label carries what it is (NEW, a factory
+// MEMORY (PROJECT): a shelf of tapes. The one under the cursor is out of the shelf, big: its label carries what it is (the demo, a new
 // song, a card slot), its name and its line; its reels turn while it is the loaded one and the transport runs. Under it the shelf: one spine
-// per place (NEW, the factory's, the card's slots), a used slot in its own colour, an empty one an outline, the cursor's pulled up.
+// per place (DEMO, a new song from each Starter, the card's slots), a used slot in its own colour, an empty one an outline, the cursor's pulled up.
 static uint32_t tapeColour(int i, const char* name) {
-    if (i == kNewSlot) return 0xddb24a;   // a Starter's gold, as its card
-    if (i < 0) return kPartHex[((i + kFactoryProjects) * 3 + 1) % kSounds];
+    if (i == kDemoRow) return kPartHex[1];
+    if (i < 0) return 0xddb24a;   // a Starter's gold, as its card
     uint32_t h = 2166136261u;
     for (const char* p = name; p && *p; ++p) h = (h ^ (uint8_t)*p) * 16777619u;
     return kPartHex[h % kSounds];
@@ -1709,15 +1709,15 @@ static void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
     // what a place is: its kind, its name, its line, its colour, and whether it holds anything
     struct Place { Str<16> kind; Str<24> name; Text line; uint32_t col, lineC = kCardLine; bool has = true; };
     auto placeOf = [&](int i, Place& p) {
-        if (i == kNewSlot) {   // the Starter it deals next, and that card's plain line
-            const CardDef& c = Panel::starterCard(ui.starter());
-            p.kind.add("NEW" GLYPH_DOT "STARTER");
-            p.name.upper(c.name);
-            p.line.add(c.plain);
-        } else if (i < 0) {
-            p.kind.add("FACTORY ").ch('F').num(i + kFactoryProjects + 1);
-            p.name.add(factoryProjectName(i + kFactoryProjects));
-            p.line.add("factory");
+        if (i < 0) {
+            p.name.add(factoryProjectName(i - kDemoRow));
+            if (i == kDemoRow) {
+                p.kind.add("DEMO");
+                p.line.add("four Grounds, made to be played");
+            } else {   // a Starter, and its card's plain line
+                p.kind.add("NEW SONG ").num(i - kNewRow + 1);
+                if (const CardDef* c = cardById(kStarters[i - kNewRow].card)) p.line.add(c->plain);
+            }
         } else {
             SlotInfo si;
             p.has = ui.slotInfo(i, si);
@@ -1736,7 +1736,7 @@ static void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
     Place cur;
     placeOf(sel, cur);
     const bool loaded = ui.rowLoaded(sel);
-    constexpr int kTapeW = 460, kTapeH = 212, kTapeX = (kWidth - kTapeW) / 2, kTapeY = 132;
+    constexpr int kTapeW = 460, kTapeH = 192, kTapeX = (kWidth - kTapeW) / 2, kTapeY = 132;
     drawTape(cv, kTapeX, kTapeY, kTapeW, kTapeH, cur.col, cur.kind.c_str(), cur.name.c_str(), cur.line.c_str(), cur.lineC, !cur.has,
              loaded && f.tp.playing && f.tp.shownStep >= 0 ? f.tp.shownStep / 2 : -1);
     if (loaded) {
@@ -1745,13 +1745,13 @@ static void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
         cv.text(F::kDisplay600_16, kTapeX + kTapeW - tw / 2 + 10, kTapeY - 8, "LOADED", kDark, Align::Center, kLs06);
     }
     // the shelf
-    const int total = -kNewSlot + kCardSlots;
-    constexpr int kShelfX = 40, kShelfW = kWidth - 2 * kShelfX, kSpineY = 366, kSpineH = 56, kGroupGap = 24;
-    const int pitch = (kShelfW - 2 * kGroupGap) / total, sw = pitch - 4;
+    const int total = -kDemoRow + kCardSlots;
+    constexpr int kShelfX = 40, kShelfW = kWidth - 2 * kShelfX, kSpineY = 366, kSpineH = 56, kDemoGap = 36, kGroupGap = 24;   // (kDemoGap: DEMO's name fits over its one spine)
+    const int pitch = (kShelfW - kDemoGap - kGroupGap) / total, sw = pitch - 4;
     cv.fill(kShelfX - 8, kSpineY + kSpineH, kShelfW + 16, 4, 0x3a2a1e);   // the shelf's board
     for (int j = 0; j < total; ++j) {
-        const int i = j + kNewSlot;
-        const int x = kShelfX + j * pitch + (i >= -kFactoryProjects ? kGroupGap : 0) + (i >= 0 ? kGroupGap : 0);
+        const int i = j + kDemoRow;
+        const int x = kShelfX + j * pitch + (i >= kNewRow ? kDemoGap : 0) + (i >= 0 ? kGroupGap : 0);
         const bool on = i == sel;
         const int y = on ? kSpineY - 16 : kSpineY;
         bool has = true;
@@ -1772,9 +1772,9 @@ static void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
         if (on) cv.stroke(x - 3, y - 3, sw + 6, kSpineH + 6, 2, kInk, false, 255, 4);
         if (ui.loadedSlot() == i) cv.fill(x + sw / 2 - 3, kSpineY + kSpineH + 8, 6, 6, kGood, 255, 3);
         // the shelf's three parts, each named over its first spine; the one the row is in is lit
-        const char* part = i == kNewSlot ? "NEW" : i == -kFactoryProjects ? "FACTORY" : i == 0 ? "YOURS" : nullptr;
-        const bool here = i == kNewSlot ? sel == kNewSlot : i < 0 ? sel < 0 && sel != kNewSlot : sel >= 0;
-        if (part) cv.text(F::kDisplay600_16, x, kSpineY - 40, part, here ? kInk : kDim, Align::Left, kLs04);
+        const char* part = i == kDemoRow ? "DEMO" : i == kNewRow ? "NEW SONG" : i == 0 ? "YOURS" : nullptr;
+        const bool here = i == kDemoRow ? sel == kDemoRow : i < 0 ? sel < 0 && sel != kDemoRow : sel >= 0;
+        if (part) cv.text(F::kDisplay600_16, x, kSpineY - 36, part, here ? kInk : kDim, Align::Left, kLs04);
     }
 }
 
