@@ -1,0 +1,1 @@
+| 2026-12-21 | 588 | Golden world_constellation: a star the line lights is a sparkle (long ember arms that draw in as it fades, four diagonal glints, a cream heart) in place of a translucent rust disc; the lantern's soft glow disc becomes four glints | Discs read as balloons/bubbles (visuals audit); worst frame 36 -> 31 tiles | Jordan (play faces); integrator wave (live marks) |

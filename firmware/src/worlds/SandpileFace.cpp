@@ -55,7 +55,7 @@ constexpr Dune kDune[kSide][kSide] = {
     {{141, 399, 33, 23, 200}, {201, 399, 31, 20, 254}, {279, 399, 33, 21, 186}, {375, 399, 24, 17, 197}, {429, 399, 27, 20, 276}, {513, 399, 31, 22, 192}, {567, 402, 27, 17, 255}, {663, 399, 29, 16, 219}},
     {{129, 426, 30, 21, 259}, {195, 429, 28, 18, 212}, {258, 426, 30, 20, 283}, {354, 426, 29, 20, 228}, {444, 426, 35, 21, 243}, {522, 429, 28, 17, 221}, {594, 426, 33, 24, 233}, {696, 429, 28, 18, 302}},
 };
-constexpr uint32_t kClayDk = 0x6a2e24, kClaySh = 0x9a4a32, kClay = 0xc8683e, kClayLit = 0xe48c56, kGrainC = 0xfff0b8, kStream = 0xf6dcae;
+constexpr uint32_t kClayDk = 0x4a2630, kClaySh = 0x8a4a4c, kClay = 0xd47a44, kClayLit = 0xf0a865, kGrainC = 0xfff0b8, kStream = 0xf6dcae;
 constexpr int kMaxArt = 40;          // the widest dune, in art px (kDune's widest is 35)
 constexpr int kSunSteps = 16;
 constexpr int kShimmerCols = 48;    // widest heat wave, screen columns
