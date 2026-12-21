@@ -148,6 +148,7 @@ Each row is a merged change that only the board can confirm. Move it to the log 
 | effects split (design §12.3, architecture), **K1** | K1 runs 3-6 and K1B | Each effect's units with comp, chorus and an amp on; K1B gives full rate against half rate for delay and reverb |
 | #133 S12 resolver DWT, **K2** | Waits for S12 on main | Resolver cycles per block in NEMDIAG |
 | #175 D00 DEMO V0 script on the board, **K2** | Needs a firmware player for `.play` scripts (the harness in `tests/play` is host-only) | The script plays on the board; hits counted in NEMDIAG match the golden (786) |
+| #161 U06 LED rules | Play the default project; hold FILL, then SHIFT + FILL; open STEP, hold a step past the long press, open a sound page | Right bar fills across each bar (three segments a beat), the whole bar blinks on the Ground's first beat, the fill gets more solid with FILL and thinner with SHIFT + FILL; left bar follows the louder side; on the sound page with the lock open keys 1-8 show the steps and the locked one blinks fast; no flicker on any bar |
 
 ## Board check log
 

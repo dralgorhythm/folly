@@ -125,7 +125,8 @@ __attribute__((noinline, cold)) bool Sequencer::makeRoom(const Ev& in) {
     }
     const Ev& gone = worst < 0 ? in : ev_[heap_[worst]];
     probe(ProbeKind::Silenced, gone.note.tick, gone.note.lane, gone.ghost ? kWorldOrigin : kStepOrigin, (int)Why::QueueFull);
-    if (worst < 0) return false;
+    if (worst < 0) { forget(in); return false; }
+    forget(ev_[heap_[worst]]);
     removeAt(worst);
     return true;
 }
@@ -151,7 +152,7 @@ void Sequencer::dropStarts() {
     for (int i = 0; i < count_; ++i) {
         const uint8_t slot = heap_[i];
         if (!ev_[slot].start && ev_[slot].fx == 0) { ev_[slot].rule = Fixed; keep[n++] = slot; }   // (the effects locks go with it: below)
-        else give(slot);
+        else { forget(ev_[slot]); give(slot); }
     }
     count_ = 0;
     for (int i = 0; i < n; ++i) enter(keep[i]);   // rebuild the heap (renumbered in the order they lay in it, as ever)
@@ -172,7 +173,7 @@ void Sequencer::deliver(uint64_t end, uint32_t nowMs) {
             sink_.fxRelease(e.note.lane, e.token, off);
         } else if (e.start) {
             if (e.side) {   // a shadowed world's hit (TEMP): it sounds only from its side of the landing, and is counted when it does
-                if (!sidePlays(e)) { give(slot); continue; }
+                if (!sidePlays(e)) { forget(e); give(slot); continue; }
                 const int li = e.note.lane;
                 probe(ProbeKind::Hit, e.note.tick, li, kWorldOrigin, clampi((int)(e.note.vel01 * 127.0f + 0.5f), 1, 127));
                 if (ring_) ring_->keep(li, e.note.tick, e.note.pattern, e.notch, (int)(e.note.vel01 * 127.0f + 0.5f), pj_.grounds[e.note.pattern].lanes[li].gate, kNoStep);
@@ -492,6 +493,7 @@ void Sequencer::echoNote(const Ev& src, int target, int raw) {
         e.note.slice = -1;
         e.note.sliceRev = 0;
         e.note.nLocks = 0;   // (the target's locks name its engine's parameters, not f's)
+        e.note.ahead = NoteStart::kNoAhead;
         e.ghost = 0;
         push(e);
     }
@@ -536,7 +538,11 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
     }
     Lock all[kLocksPerStep];
     int nAll = 0;
-    StepRead st = stepRead(li, i, all, &nAll);
+    StepRead st;
+    {
+        SEQ_SPAN(read, nRead);   // K6: the step's fields and its locks (the lock pool search), inside step
+        st = stepRead(li, i, all, &nAll);
+    }
     int ratchets = ratchet(sc);
     if ((tp_.cards.carded >> li & 1) && tp_.cards.repeat[li] > ratchets) ratchets = tp_.cards.repeat[li];   // a card chops the lane (Chop It Up)
     if (lifted_) {
@@ -589,6 +595,7 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
     e.note.slice = (int8_t)slice;
     e.note.sliceRev = sliceRev;
     e.note.rank = 0;
+    e.note.value = 0;
     e.fx = 0;
     e.ghost = 0;
     e.side = 0;
@@ -615,6 +622,7 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
         e.lag = (uint32_t)(lagSec * sr_ + 0.5);
         e.gate = gate;
         e.at = pos == line ? lineAt + e.lag : timeOf(e);   // (on the line: timeOf's OnStep rule is down(b) + down(0.5) + lag, and minAt is 0)
+        if (ns) reserve(e, ns);
         push(e);
     };
     const Arp& arp = laneArp(li);
@@ -850,6 +858,7 @@ void Sequencer::syncLane(int li, uint32_t nowMs, int laneStep) {
     e.notch = 0;
     e.token = 0;
     e.note.rank = 0;
+    e.note.value = 0;
     e.note.part = laneSound(li);
     e.note.pattern = tp_.pat;
     e.note.lane = (uint8_t)li;
@@ -868,7 +877,9 @@ void Sequencer::syncLane(int li, uint32_t nowMs, int laneStep) {
             const Lock& lk = all[i];
             if (!lockIsFx(lk.key) && lk.key != lockKey(PG_SMP, 0)) e.note.locks[ns++] = lk;
         }
-        e.note.nLocks = (uint8_t)ns;
+        e.note.nLocks = 0;
+        e.note.ahead = NoteStart::kNoAhead;
+        if (ns) reserve(e, ns);
         e.note.slice = (int8_t)k;
         e.note.sliceRev = rev;
         e.pos = stepAt + (core::TickPos)(at * (double)kPosPerStep + 0.5);
@@ -1157,6 +1168,7 @@ void Sequencer::tapHit(int s, int gi, int ps, const worlds::TimedHit& h, core::T
         e.note.slice = -1;
         e.note.tick = at;
         e.note.rank = h.rank;
+        e.note.value = h.value;
         e.side = side;
         e.notch = (int8_t)notch;
         e.at = timeOf(e);

@@ -205,7 +205,7 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
     (void)patch;
     if (!v.active) memset(&v, 0, sizeof v);   // a re-strike keeps the string ringing: the pluck adds to it as it is
     v.vel = (float)ev.vel * (1.0f / 127.0f);
-    v.pitchMul = ev.note >= 0 ? lean::fastExp2((float)(ev.note - 60) * (1.0f / 12.0f)) : 1.0f;
+    v.pitchMul = ev.note >= 0 || ev.detune ? lean::fastExp2(((float)(ev.note >= 0 ? ev.note - 60 : 0) + (float)ev.detune * 0.01f) * (1.0f / 12.0f)) : 1.0f;   // detune: cents (design L22)
     v.lane = ev.lane;
     v.active = 1;
     v.fresh = 1;   // the loop waits for render(), which has the listens (every point is sampled per hit)

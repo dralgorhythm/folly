@@ -45,11 +45,44 @@ struct Sink : app::NoteSink {
     int32_t noteOn(const app::NoteStart& s, int offset) override {
         at(offset);
         starts.push_back(now + (uint64_t)offset);
+        std::vector<int16_t> v;
+        if (s.ahead != app::NoteStart::kNoAhead) {
+            ++byHandle;
+            if (s.ahead < slots && held[s.ahead].refs) for (int k = 0; k < held[s.ahead].n; ++k) v.push_back(held[s.ahead].l[k].value);
+            releaseAhead(s.ahead);
+        } else {
+            if (s.nLocks) ++inline_;
+            for (int k = 0; k < s.nLocks; ++k) v.push_back(s.locks[k].value);
+        }
+        got.push_back(v);
         hits.push_back({s.tick, s.lane, (int)(s.vel01 * 127.0f + 0.5f), s.pitch, s.rank});
         open.insert(n);
         return n++;
     }
     std::vector<uint64_t> starts;   // each note-on's sample
+    // reserveAhead (X03b): a ring of `slots` lock sets, shared by a lane's starts with the same locks; a start's locks as noteOn got them
+    struct Held { int refs = 0, lane = 0, n = 0; app::Lock l[app::kLocksPerStep]; };
+    Held held[8];
+    int slots = 0, byHandle = 0, inline_ = 0;
+    std::vector<std::vector<int16_t>> got;   // per note-on: the lock values it carried, by handle or inline
+    uint8_t reserveAhead(int lane, const app::Lock* l, int n) override {
+        int free = -1;
+        for (int i = 0; i < slots; ++i) {
+            Held& h = held[i];
+            if (!h.refs) { if (free < 0) free = i; continue; }
+            bool same = h.lane == lane && h.n == n;
+            for (int k = 0; same && k < n; ++k) same = h.l[k].key == l[k].key && h.l[k].value == l[k].value;
+            if (same) { ++h.refs; return (uint8_t)i; }
+        }
+        if (free < 0) return app::NoteStart::kNoAhead;
+        held[free].refs = 1;
+        held[free].lane = lane;
+        held[free].n = n;
+        for (int k = 0; k < n; ++k) held[free].l[k] = l[k];
+        return (uint8_t)free;
+    }
+    void releaseAhead(uint8_t h) override { if (h < 8 && held[h].refs) --held[h].refs; }
+    int heldRefs() const { int r = 0; for (const Held& h : held) r += h.refs; return r; }
     void noteOff(int, int32_t h, int offset) override { at(offset); open.erase(h); }
     static void probe(void* ctx, const core::ProbeEvent& e) { static_cast<Sink*>(ctx)->probes.push_back(e); }
 };
@@ -213,9 +246,11 @@ void queueTests() {
                 app::stepAt(g, l, i).gate = 127;   // about four steps
                 app::setLock(g, app::stepPos(l, i), app::lockKeyOfStep(app::LS_CHORD), 10);   // MIN9, five notes
                 app::setLock(g, app::stepPos(l, i), app::lockKeyOfStep(app::LS_STRUM), 120);
+                app::setLock(g, app::stepPos(l, i), 3, (int16_t)(l * 16 + i));   // a sound lock: one set per lane step
             }
         }
     });
+    r.sink.slots = 8;   // (the starts name their locks by handle: a dropped one must let its set go)
     r.play(4);
     r.tp.playing = 0;
     for (int k = 0; k < 4000; ++k) { r.sink.now += 32; r.seq->process(32, 0); }   // STOP: every end still comes
@@ -235,9 +270,12 @@ void queueTests() {
         if (!ownHit) ++evicted;
     }
     CHECK(full > 0, "(the scene fills the queue)");
+    CHECK(full > worldDrops, "(steps' starts are refused too: %d of %d)", full - worldDrops, full);
     CHECK(evicted > 0, "a full queue gives a queued ranked world hit's place to a step's rank-0 start (%d evicted, %d world drops)", evicted, worldDrops);
     CHECK(r.sink.open.empty(), "every note that started ended (%zu open)", r.sink.open.size());
     CHECK(!r.sink.backwards, "delivery never goes back in time after a start was taken out of the heap");
+    CHECK(r.sink.byHandle > 0, "(the steps' starts name their locks by handle)");
+    CHECK(r.sink.heldRefs() == 0, "every refused or evicted start let its locks go (%d held)", r.sink.heldRefs());
 }
 
 }  // namespace
@@ -271,11 +309,54 @@ void tempoTests() {
     for (int i = 17; i < 24; ++i) CHECK(std::abs((double)(s[i] - s[i - 1]) - project) <= 1.0, "Ground 1 follows the project's 90 BPM: step %d is %llu samples", i, (unsigned long long)(s[i] - s[i - 1]));
 }
 
+// A start's locks by handle (C1 rule 2, X03b): every start gets its step's locks, by handle when the sink has room and inline when not; a chord's
+// notes share one set; every reserve meets its release, at noteOn or when the start is dropped (STOP).
+void aheadTests() {
+    auto build = [](app::Project& pj) {
+        blank(pj);
+        app::Ground& g = pj.grounds[0];
+        for (int l = 0; l < 2; ++l) {
+            g.lanes[l].len = 16;
+            for (int i = 0; i < 16; ++i) { on(g, l, i); app::setLock(g, app::stepPos(l, i), 3, (int16_t)(10 + i + l * 100)); }
+        }
+        app::setLock(g, app::stepPos(1, 0), app::lockKeyOfStep(app::LS_CHORD), 10);   // MIN9: five starts, one set
+    };
+    for (int slots : {8, 1}) {
+        Run r(build);
+        r.sink.slots = slots;
+        r.play(2);
+        int wrong = 0;
+        for (size_t k = 0; k < r.sink.got.size(); ++k) {
+            const Hit& h = r.sink.hits[k];
+            const int want = 10 + (int)(h.tick / kStep % 16) + h.lane * 100;
+            bool found = false;
+            for (int16_t v : r.sink.got[k]) found |= v == want;
+            if (!found) ++wrong;
+        }
+        CHECK(wrong == 0, "slots %d: every start carries its step's lock (%d of %zu wrong)", slots, wrong, r.sink.got.size());
+        CHECK(r.sink.byHandle > 0, "slots %d: starts name their locks by handle", slots);
+        if (slots == 1) CHECK(r.sink.inline_ > 0, "a full ring: the start carries its locks itself");
+        else CHECK(r.sink.inline_ == 0, "room for every set: no start carries locks (%d did)", r.sink.inline_);
+        CHECK(r.sink.heldRefs() == 0, "slots %d: every reserve met its release (%d held)", slots, r.sink.heldRefs());
+    }
+    {   // STOP with starts queued (a strum's late notes): they are dropped, and their sets let go
+        Run r([&](app::Project& pj) { build(pj); app::setLock(pj.grounds[0], app::stepPos(1, 0), app::lockKeyOfStep(app::LS_STRUM), 120); });
+        r.sink.slots = 8;
+        r.tp.playing = 1;
+        r.tp.playGen = r.tp.playGen + 1;
+        r.seq->process(64, 0);   // the first step read: lane 1's strum still queued
+        r.tp.playing = 0;
+        r.seq->process(64, 2);
+        CHECK(r.sink.heldRefs() == 0, "STOP: dropped starts let their sets go (%d held)", r.sink.heldRefs());
+    }
+}
+
 int main() {
     conditionTests();
     followTests();
     queueTests();
     tempoTests();
+    aheadTests();
     printf("%s\n", fails ? "FAILED" : "steps ok");
     return fails ? 1 : 0;
 }

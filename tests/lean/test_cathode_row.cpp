@@ -4,6 +4,7 @@
 //  2. Segments of any length (1..16, at event offsets) keep the sound: the control blocks fall elsewhere, so it is close, not exact.
 //  3. A shed (the governor's cost::Action rungs) gives exactly the Params and the cost makePatch gives a degraded part.
 //  4. The row meets the caps, its table is the registry's, its cost and tail come from its values.
+#include <vector>
 #include <math.h>
 #include <new>
 #include <stdio.h>
@@ -206,8 +207,30 @@ static void shedRungs() {
     }
 }
 
+// A hit's detune (DRIFT's pitch, design L22; N00b #357): 0 is the note as ever, +100 cents sounds a semitone up (key tracking still follows the
+// note itself, so it is near note 61, not identical)
+static void detune() {
+    Sound s;
+    baseSound(s);
+    auto one = [&](int note, int cents) {
+        Row row;
+        row.compile(s);
+        core::NoteEvent e{}; e.note = (int8_t)note; e.vel = 100; e.detune = (int8_t)cents;
+        kDesc.start(row.voice, row.patch, e, row.ctx);
+        std::vector<float> l(8192), r(8192);
+        for (int t = 0; t < 8192; t += 16) row.render(&l[t], &r[t], 16);
+        return l;
+    };
+    const std::vector<float> at = one(60, 0), up = one(61, 0), det = one(60, 100);
+    auto dist = [](const std::vector<float>& a, const std::vector<float>& b) { double d = 0; for (size_t i = 0; i < a.size(); ++i) d += (a[i] - b[i]) * (a[i] - b[i]); return d; };
+    CHECK(one(60, 0) == at);
+    CHECK(det != at);
+    CHECK(dist(det, up) < 0.1 * dist(det, at));
+}
+
 int main() {
     tables.build();
+    detune();
     exactInSixteens();
     anySegments();
     shedRungs();

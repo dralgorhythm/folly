@@ -25,7 +25,7 @@ export function createExporter() {
       const single = files.length === 1, bytes = single ? files[0].bytes : zip(files);
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
-      a.download = single ? files[0].name : "Nemesis stems.zip";
+      a.download = single ? files[0].name : "Folly stems.zip";
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 60000);
     },

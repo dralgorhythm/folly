@@ -313,6 +313,34 @@ int main() {
         CHECK(render(0, 0.2f) == render(0, 0.0f));
     }
 
+    {   // a hit's detune (DRIFT's pitch, design L22; N00b #357) reaches every engine row: +100 cents plays as the note a semitone up, bit for bit
+        // (an unpitched hit too), and detune 0 is the note itself
+        for (core::UnitId id : {core::unit::Drum, core::unit::Metal, core::unit::Fm, core::unit::Modal, core::unit::String}) {
+            const engines::EngineDesc* d = engines::find(id);
+            CHECK(d != nullptr);
+            if (!d) continue;
+            const Values v(id);
+            auto one = [&](int note, int detune) {
+                audio::VoicePool pool;
+                pool.init(cap::kVoices);
+                audio::EngineLanes h;
+                h.init(kSr, &pool, nullptr, nullptr);
+                h.bind(0, d, v.engine, nullptr, 1, 1);
+                core::NoteEvent e = hit(0);
+                e.note = (int8_t)note;
+                e.detune = (int8_t)detune;
+                h.start(0, e);
+                std::vector<float> out;
+                run(h, 0, 4096, &out);
+                return out;
+            };
+            const std::vector<float> up = one(61, 0), at = one(60, 0);
+            CHECK(one(60, 100) == up);
+            CHECK(at != up);
+            CHECK(one(60, 0) == at);
+            if (id == core::unit::Drum) CHECK(one(-1, 100) != one(-1, 0));   // DRUM: an unpitched hit moves too
+        }
+    }
     std::printf("%d checks, %d failed\n", gChecks, gFail);
     return gFail ? 1 : 0;
 }

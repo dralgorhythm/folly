@@ -3,7 +3,7 @@
 # "KNOB 3", "knob 6") match nothing on the panel since the floating frame dropped the position tags. Counts them in device text and in
 # docs; fails above the ceiling, which only goes down (lower it when you fix one). docs/CONTROLS.md lists every knob's label.
 cd "$(dirname "$0")/../.."
-ceiling=15
+ceiling=0
 uses=$( { grep -rnE '"[^"]*\b([TB][1-4]|KNOB [0-9])\b[^"]*"' firmware/src/app firmware/src/gfx firmware/src/views --include='*.cpp' --include='*.h' | grep -vE '^[^:]+:[0-9]+:\s*//';
           grep -rniE '\bknob [0-9]\b' docs --include='*.md'; } )
 n=$(printf '%s' "$uses" | grep -c . || true)

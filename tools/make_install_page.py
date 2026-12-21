@@ -3,7 +3,7 @@
 import html, os, re
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-VERSION, ZIP = "Beta2", "downloads/nemesis-beta-2-install.zip"
+VERSION, ZIP = "Beta2", "downloads/folly-beta-2-install.zip"
 text = open(os.path.join(ROOT, "docs/INSTALL.txt"), encoding="utf-8").read().replace("@VERSION@", VERSION).replace("@SHORT@", VERSION.replace("Beta", "B"))
 blocks = [b.strip("\n") for b in re.split(r"\n\s*\n", text) if b.strip()]
 title = blocks.pop(0).title().replace("Beta 2 On A Drumboy Pro", "Beta 2")
@@ -42,7 +42,7 @@ page = """<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" type="image/png" href="img/icon.png">
-<title>Install Nemesis Beta 2</title>
+<title>Install Folly Beta 2</title>
 <link rel="stylesheet" href="site.css">
 </head>
 <body class="site">
@@ -54,7 +54,7 @@ page = """<!doctype html>
   <section class="heading"><h1 class="chrome">Install Beta 2</h1></section>
   <section class="box"><h2 class="box-head">Download</h2>
     <p>The firmware, every preset and wavetable, and these instructions. Your samples are already on your Drumboy's card and are not changed. Read the steps below first.</p>
-    <p class="btns"><a class="btn go" id="download" href="%s" download>Download Nemesis Beta 2</a></p>
+    <p class="btns"><a class="btn go" id="download" href="%s" download>Download Folly Beta 2</a></p>
   </section>
 %s
 </main>

@@ -25,6 +25,8 @@ struct NoteStart {
     uint8_t pattern, lane;
     int8_t pitch;          // a synth lane: the MIDI note; a sampler lane: semitones from the sample's pitch
     uint8_t sampler;       // which of the two `pitch` is (the part's type when the step was read)
+    uint8_t value;         // a world hit's value, 0..127 (design L4): what LISTEN's VALUE reads (audio/Listens.h); 0 for every other hit.
+                           // (Here, in the padding before vel01: a bigger NoteStart costs every queued event's copy, seq.step +3.7% on QEMU.)
     float vel01;
     int8_t slice;          // a sampler lane: the slice it plays, -1 the sample as ever
     uint8_t sliceRev;      // 1: this hit plays its slice the other way round (RND REV)
@@ -32,6 +34,10 @@ struct NoteStart {
     uint8_t rank;          // 0 a step's; a world hit's rank (design L4), what Energy cuts on
     uint8_t nLocks;
     Lock locks[kLocksPerStep];
+    // The step's locks as the sink holds them from the read (NoteSink::reserveAhead), or kNoAhead: `locks` above. The sink lets go of it at noteOn;
+    // a reserved start that never gets there (dropped, stopped, silenced) is released by the sequencer (releaseAhead).
+    static constexpr uint8_t kNoAhead = 0xFF;
+    uint8_t ahead = kNoAhead;
 };
 
 class NoteSink {
@@ -48,6 +54,11 @@ class NoteSink {
     virtual void fxSet(int lane, int part, const Lock* locks, int n, uint32_t token, int offset) {}
     virtual void fxRelease(int lane, uint32_t token, int offset) {}
     virtual void fxReleaseAll() {}
+    // A step's locks, read ahead of its line (X03b): the sink keeps them, a start names them by the handle (NoteStart::ahead), so a queued start
+    // carries no Lock[]. Starts on one lane with the same locks share a handle (one reserve each, one release each). kNoAhead: nothing kept
+    // (no room, or a sink that keeps none): the start carries its locks itself.
+    virtual uint8_t reserveAhead(int lane, const Lock* locks, int n) { return NoteStart::kNoAhead; }
+    virtual void releaseAhead(uint8_t handle) {}
 };
 
 class Sequencer {
@@ -83,9 +94,9 @@ class Sequencer {
     // Where a block's sequencer cycles go (board sessions, K3): built only with DBOY_SEQ_CYCLES (a CMake option, on for board-session builds
     // only), so a release, the host, WASM and the QEMU kernel rows run the code without a single extra instruction. The split of the costliest process() since resetWorstCycles().
     struct Cycles {
-        uint32_t total = 0, step = 0, place = 0, queue = 0, onSynth = 0, onSampler = 0, off = 0;   // place: timeOf; queue: heap enter + pop.
+        uint32_t total = 0, step = 0, place = 0, queue = 0, onSynth = 0, onSampler = 0, off = 0, read = 0;   // place: timeOf; queue: heap enter + pop; read: stepRead (K6)
         // step holds the places and queue entries it makes; the sink calls (noteOn by lane kind, noteOff) are deliver()'s
-        uint16_t nStep = 0, nPlace = 0, nQueue = 0, nOnSynth = 0, nOnSampler = 0, nOff = 0;
+        uint16_t nStep = 0, nPlace = 0, nQueue = 0, nOnSynth = 0, nOnSampler = 0, nOff = 0, nRead = 0;
     };
     void setCycleCounter(uint32_t (*fn)()) { cyc_ = fn; }
     const Cycles& worstCycles() const { return worst_; }
@@ -254,7 +265,15 @@ class Sequencer {
     }
     void hitFollowers(int li, const HitInfo& h, uint32_t nowMs);
     bool makeRoom(const Ev& in);   // a full queue: room for `in` (false: it is dropped), C1 rule 4 (cold, out of push)
-    void removeAt(int i);         // takes heap position i off the heap and gives its slot back
+    void removeAt(int i);
+    // A start's sound locks go to the sink at the read (NoteSink::reserveAhead) and the start names them by handle: the queue carries none. No
+    // room there: the start carries them itself, as before. `ns`: the locks in e.note.locks
+    void reserve(Ev& e, int ns) {
+        e.note.ahead = sink_.reserveAhead(e.note.lane, e.note.locks, ns);
+        e.note.nLocks = e.note.ahead == NoteStart::kNoAhead ? (uint8_t)ns : 0;
+    }
+    // A reserved start that will never reach noteOn (dropped by a full queue, STOP, a shadow's wrong side) lets its locks go
+    void forget(const Ev& e) { if (e.start && e.fx == 0 && e.note.ahead != NoteStart::kNoAhead) sink_.releaseAhead(e.note.ahead); }         // takes heap position i off the heap and gives its slot back
     void land(core::Tick t, uint32_t place, bool all) { if (landings_.waiting()) landDue(t, place, all); }   // (inline: a step with none stays in ITCM)
     void landDue(core::Tick t, uint32_t place, bool all);   // the landings due on this step line (all: every one, now)
     // ---- cards (app/Cards.h, design L15, L16, L26): the table lives in the transport; roles are resolved against these counts

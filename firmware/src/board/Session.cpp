@@ -89,11 +89,27 @@ const SessionRun kK5[] = {
     {"play-along", 520, 0, SessionScene::DemoV0, 1, LoadByHand, 900, 4000},
     {"free play", 520, 0, SessionScene::DemoV0, 1, LoadByHand, 900, 4000},
 };
+// K6: both PLATE levers (#406 compute, #387 prefetch: K6 OFF, K6B ON, chained on "K6 done"), the governor's level trace on the full mix
+// (#408), the lock read inside step (stepRead), and the demo set with every lane in
+const SessionRun kK6[] = {
+    {"plate only", 520, 0, SessionScene::Stress, 0, LoadNone, 60, 4000, FxReverbOnly},
+    {"plate cached", 520, 0, SessionScene::Stress, 0, LoadNone, 60, 4000, FxReverbShort},
+    {"full mix gov", 520, 0, SessionScene::Stress, 1, LoadNone, 60, 4000, FxFull},
+    {"stress split", 520, 0, SessionScene::Stress, 0, LoadNone, 60, 4000},
+    {"demo full gov", 520, 0, SessionScene::DemoFull, 1, LoadNone, 60, 4000},
+    {"demo set gov", 520, 0, SessionScene::Demo, 1, LoadNone, 60, 4000},
+};
+// K6B: the same build with -DDBOY_PLATE_PREFETCH=ON
+const SessionRun kK6B[] = {
+    {"plate only prefetch", 520, 0, SessionScene::Stress, 0, LoadNone, 60, 4000, FxReverbOnly},
+    {"full mix gov prefetch", 520, 0, SessionScene::Stress, 1, LoadNone, 60, 4000, FxFull},
+    {"demo full prefetch", 520, 0, SessionScene::DemoFull, 1, LoadNone, 60, 4000},
+};
 struct Table { const char* id; const SessionRun* runs; int count; };
 #define DBOY_TABLE(id, t) {id, t, (int)(sizeof(t) / sizeof(t[0]))}
-const Table kTables[] = {DBOY_TABLE("K3B", kK3B), DBOY_TABLE("K4", kK4), DBOY_TABLE("K5", kK5), DBOY_TABLE("K3", kK3), DBOY_TABLE("K2B", kK2B), DBOY_TABLE("K2", kK2), DBOY_TABLE("K1B", kK1B), DBOY_TABLE("K1", kK1),
+const Table kTables[] = {DBOY_TABLE("K6B", kK6B), DBOY_TABLE("K3B", kK3B), DBOY_TABLE("K6", kK6), DBOY_TABLE("K4", kK4), DBOY_TABLE("K5", kK5), DBOY_TABLE("K3", kK3), DBOY_TABLE("K2B", kK2B), DBOY_TABLE("K2", kK2), DBOY_TABLE("K1B", kK1B), DBOY_TABLE("K1", kK1),
                          DBOY_TABLE("K0", kK0)};   // longest id first: "K1B" starts with "K1"
-const Table* gTable = &kTables[8];
+const Table* gTable = &kTables[10];
 bool gPoweredOn = false, gAwaitPower = false;
 
 // RTC backup registers: kept across a system reset while the board has power (VBAT or not), lost at power-off
@@ -115,6 +131,9 @@ bool readRunFile(char* t, size_t cap) {   // NEMRUN.TXT: "K0" to start, "K0 next
     // the K1B build follows K1 on the same card: "K1 done" starts it, so the only step between the two is copying this build on
     if (strncmp(t, "K1 done", 7) == 0) { snprintf(t, cap, "K1B"); }
     if (strncmp(t, "K2 done", 7) == 0) { snprintf(t, cap, "K2B"); }
+#endif
+#if defined(DBOY_PLATE_PREFETCH) && DBOY_PLATE_PREFETCH
+    if (strncmp(t, "K6 done", 7) == 0) { snprintf(t, cap, "K6B"); }   // the prefetch build follows K6 on the same card
 #endif
 #if defined(DBOY_SESSION_K3B) && DBOY_SESSION_K3B
     if (strncmp(t, "K3 done", 7) == 0) { snprintf(t, cap, "K3B"); }   // the K3B build follows K3 on the same card
