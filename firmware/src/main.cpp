@@ -33,6 +33,7 @@
 #include "fmc.h"
 #include "gfx/Canvas.h"
 #include "gfx/Screen.h"
+#include "gfx/Splash.h"
 #include "views/WorldView.h"
 #include "gpio.h"
 #include "i2c.h"
@@ -96,6 +97,26 @@ static board::Lcd lcd;
 static gfx::Canvas* canvas = nullptr;
 
 // Before a long card operation (a project load, a save): the screen says so, since nothing is drawn while it runs.
+// The start-up picture (gfx/Splash.h, design section 18): the moon's phase comes from what RAM_D3 powered up with (not cleared at start,
+// and stepped every start so a reset shows another moon); a stone lights at each step of the start-up, the last just before the first frame.
+constexpr int kBootNoiseWords = 4;   // 16 bytes of power-up noise is plenty for a phase byte
+__attribute__((section(".RAM_D3"))) static uint32_t gBootNoise[kBootNoiseWords];
+static gfx::SplashState gSplash;
+static void splashBegin() {
+    uint32_t h = 2166136261u;
+    for (uint32_t w : gBootNoise) h = (h ^ w) * 16777619u;
+    gBootNoise[0] += h | 1;
+    gSplash.phase = gfx::splash::phaseFrom(h);
+    gfx::drawSplash(*canvas, gSplash);
+    lcd.present(*canvas);
+}
+static void splashStep() {
+    if (gSplash.lit >= gfx::splash::kStoneCount) return;
+    ++gSplash.lit;
+    gfx::drawSplash(*canvas, gSplash);
+    lcd.present(*canvas);   // only the lit stone's tiles go
+}
+
 static void showBusy(const char* msg) {
     if (!ui || !canvas) return;
     ui->say(msg);
@@ -792,15 +813,16 @@ int main() {
     lcd.init();
     static gfx::Canvas frame(frameArena, sizeof(frameArena));
     canvas = &frame;
-    gfx::drawMark(frame);   // until the first frame: nothing waits for it, the rest of the start-up runs on behind it
-    lcd.present(frame);
+    splashBegin();   // until the first frame: nothing waits for it, the rest of the start-up runs on behind it
     board::input.init();
     board::leds.init();
+    splashStep();
 
     // the samples: the twelve built-in drums, then the card's (indexed now, loaded when needed)
     samples = new app::SampleLib;
     int16_t* factory = new int16_t[app::kFactoryFrames];
     app::buildFactorySamples(*samples, factory, app::kFactoryFrames);
+    splashStep();
     const int firstCard = samples->count;
     firstCardSample = firstCard;
     // what a load or a render will want later comes now: after the card has taken its cache, SDRAM is the engines' and what is asked for too late never comes
@@ -809,7 +831,9 @@ int main() {
     exporter = new audio::SongExport(*project, transport, instrument, *samples, *scratchProject, exportFiles);
     app::midiExportInit();
     const bool cardOk = board::card.mount();
+    splashStep();
     if (cardOk) board::card.indexSamples(*samples);
+    splashStep();
     // the world backdrops: before the sample cache is sized from what SDRAM has left, and never during play
     gBackdrops = new gfx::BackdropShelf;
     if (cardOk) {
@@ -818,6 +842,7 @@ int main() {
         gBackdropMs = HAL_GetTick() - t0;
     }
     views::setBackdrops(gBackdrops);   // the WORLD page's scenes (U04)
+    splashStep();
 
     // the preset library: the index (64 bytes a preset, in SDRAM); a preset's file is read when it is previewed or loaded. A changed folder is read again.
     app::presetsInit(new app::PresetInfo[app::kPresetCap], app::kPresetCap);
@@ -825,6 +850,7 @@ int main() {
     if (cardOk) {
         presets = app::presetsOpen(board::card.presets());
     }
+    splashStep();
 
     // NEMRUN.TXT: a board session (board/Session.h, docs/BOARD_TESTING.md). It may restart the board into the run's clock and NVIC layout.
     gRun = cardOk ? board::sessionBegin(gRunIndex, gRunCount, gRunDone) : nullptr;
@@ -842,6 +868,7 @@ int main() {
     else app::makeDemo(*project);   // L17: with no project to resume, the demo set (resume comes with the file streams)
     if (gRun) sessionCard();
     ui = new app::Ui(*project, transport, *samples, services);
+    splashStep();
     if (presets.ignored > 0) {
         app::Str<48> t;
         t.num(presets.ignored).add(presets.ignored == 1 ? " PRESET FILE IGNORED" : " PRESET FILES IGNORED");
@@ -873,6 +900,7 @@ int main() {
         board::card.openPool(slotBytes, slots, arena);
         if (slots > 0) waveStore.init(reinterpret_cast<nemesis::dsp::Real*>(arena), slots, nullptr, &instrument.sharedTables(), &board::card.waves());
     }
+    splashStep();   // the last stone: the arch is closed
     instrument.setMidi(&midi::rxQueue, midi::send);   // the lanes play and send on their MIDI channels (PROJECT, view 2)
     instrument.setClockInput(true);
     instrument.setSyncPins([] { return (SYNC_IN_PULSE_GPIO_Port->IDR & SYNC_IN_PULSE_Pin) != 0; }, [](bool pulse, bool gate) {

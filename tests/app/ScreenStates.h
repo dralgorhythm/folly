@@ -20,6 +20,7 @@
 #include "engines/Registry.h"
 #include "gfx/Canvas.h"
 #include "gfx/Screen.h"
+#include "gfx/Splash.h"
 #include "views/WorldView.h"
 
 using namespace app;
@@ -275,7 +276,10 @@ inline const ScreenStateList& screenStates() {
         {"shift_map", [](Rig& r) { r.ui->keyDown(Key::Shift); r.sv.now += 400; r.ui->tick(); }},
         {"shift_map_step", [](Rig& r) { r.stepNext(); r.ui->keyDown(Key::Shift); r.sv.now += 400; r.ui->tick(); }},
         {"shift_turn", [](Rig& r) { r.soundPage(PG_FLT1); r.ui->keyDown(Key::Shift); r.ui->turn(0, 1); r.sv.now += 400; r.ui->tick(); }},
-        {"mark", [](Rig&) {}},   // power-on, until the first frame (gfx::drawMark): drawn by renderScreen
+        // power-on, until the first frame (gfx::drawSplash, drawn by renderScreen): no stone lit yet; all lit, a waning gibbous; a new moon
+        {"mark", [](Rig&) {}},
+        {"mark_ready", [](Rig&) {}},
+        {"mark_new_moon", [](Rig&) {}},
     };
     return states;
 }
@@ -292,7 +296,9 @@ inline size_t renderScreen(const std::string& name, const ScreenSetup& setup, st
     if (name == "toast") r.ui->say("LANE 1 MUTED");
     gfx::Canvas cv(arena, sizeof(arena));
     r.ui->settle();
-    if (name == "mark") gfx::drawMark(cv);
+    if (name == "mark") gfx::drawSplash(cv, gfx::SplashState{});
+    else if (name == "mark_ready") gfx::drawSplash(cv, gfx::SplashState{200, gfx::splash::kStoneCount});
+    else if (name == "mark_new_moon") gfx::drawSplash(cv, gfx::SplashState{0, 3});
     else gfx::drawScreen(cv, *r.ui);
     for (int y = 0; y < gfx::kHeight; y += 20) {   // strip by strip, as on the board
         const int rows = gfx::kHeight - y < 20 ? gfx::kHeight - y : 20;
