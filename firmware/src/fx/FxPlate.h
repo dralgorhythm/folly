@@ -60,8 +60,15 @@ class FxPlate {
    private:
     float modCentre_ = 0.0f;
     void voice();   // the coefficients from the stored knobs and the current lengths
-    template <bool kShift>
-    void run(const float* in, float* outL, float* outR, int n, float inGain);   // process, with CLOUD's shifter or without
+    // process, with CLOUD's shifter or without. kFlat: no stream wraps the ring in this block, so each read is a block-constant index minus
+    // the sample (two instructions, not four); the same loads and stores in the same order, so the output is bit for bit the masked loop's
+    template <bool kShift, bool kFlat>
+    void run(const float* in, float* outL, float* outR, int n, float inGain);
+    bool flat(int n) const;   // no stream, head or arm A's swing crosses the ring's end in the next n samples
+  public:
+    void setFlat(bool on) { flatOn_ = on; }   // tests: off forces the masked loop (fx_plate_flat compares the two)
+  private:
+    bool flatOn_ = true;
 };
 
 }  // namespace fx

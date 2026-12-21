@@ -16,8 +16,9 @@ namespace app::keymap {
 constexpr const char* capOf(Key k) {
     switch (k) {
         case Key::Stop: return "\xE2\x96\xA0"; case Key::Play: return "\xE2\x96\xB6"; case Key::Rec: return "REC";
-        case Key::Up: return "\xE2\x96\xB2"; case Key::Down: return "\xE2\x96\xBC"; case Key::Left: return "\xE2\x97\x81"; case Key::Right: return "\xE2\x96\xB7";
-        case Key::Ok: return "OK"; case Key::Add: return "\xE2\x97\x8F"; case Key::Clear: return "\xE2\x97\x8B";
+        case Key::Up: return "+"; case Key::Down: return "\xE2\x88\x92"; case Key::Left: return "\xE2\x97\x81"; case Key::Right: return "\xE2\x96\xB7";
+        // the 3x3 as printed: + and − (up, down) and ◁ ▷ around the ‖‖ key (docs/UI_CONCEPT.md section 1)
+        case Key::Ok: return "||"; case Key::Add: return "\xE2\x97\x8F"; case Key::Clear: return "\xE2\x97\x8B";
         case Key::Copy: return "C"; case Key::Paste: return "P"; case Key::Mute: return "MUTE"; case Key::Fill: return "FILL"; case Key::StepK: return "STEP";
         case Key::File: return "FILE"; case Key::PartK: return "PART"; case Key::Mixer: return "MIXER";
         case Key::Osc1: return "OSC 1"; case Key::Osc2: return "OSC 2"; case Key::Sub: return "SUB";
@@ -42,6 +43,7 @@ struct Gesture {
     Where where;
     const char* does;   // a phrase, lower case, no full stop
     bool built;         // false: the key says so on the device and does nothing yet
+    const char* brief = nullptr;   // a SHIFT row's few words on the panel map (SHIFT held: gfx drawShiftMap), at most 10 characters
 };
 
 // In panel order: the left keypad, then the right block, then the lane keys. Taken from app::Ui (keyDown, pressKey, the modes' key()).
@@ -56,36 +58,60 @@ inline constexpr Gesture kGestures[] = {
     {Key::Down, How::Tap, Where::Any, "the lane after", true},
     {Key::Down, How::Tap, Where::Lists, "the row below", true},
     {Key::Left, How::Tap, Where::Any, "the page's face before (a page of one face: the lane before)", true},
-    {Key::Left, How::Shift, Where::Home, "the Ground before", true},
-    {Key::Left, How::Shift, Where::Step, "the cursor back one step", true},
+    {Key::Left, How::Shift, Where::Home, "the Ground before", true, "GROUND BACK"},
+    {Key::Left, How::Shift, Where::Step, "the cursor back one step", true, "STEP BACK"},
     {Key::Right, How::Tap, Where::Any, "the page's face after (a page of one face: the lane after)", true},
-    {Key::Right, How::Shift, Where::Home, "the Ground after", true},
-    {Key::Right, How::Shift, Where::Step, "the cursor on one step", true},
+    {Key::Right, How::Shift, Where::Home, "the Ground after", true, "GROUND ON"},
+    {Key::Right, How::Shift, Where::Step, "the cursor on one step", true, "STEP ON"},
     {Key::Ok, How::Tap, Where::Step, "the step under the cursor on or off", true},
     {Key::Ok, How::Tap, Where::Lists, "pick the row", true},
     {Key::Add, How::Tap, Where::Any, "PRINT: what the lane played becomes its steps", true},
     {Key::Copy, How::Tap, Where::Any, "copy the lane's rhythm and steps (never its sound)", true},
-    {Key::Copy, How::Shift, Where::Any, "copy the whole Ground", true},
+    {Key::Copy, How::Shift, Where::Any, "copy the whole Ground", true, "COPY ALL"},
     {Key::Clear, How::Tap, Where::Any, "clear the lane's edits (a step lock open: its locks)", true},
     {Key::Clear, How::Twice, Where::Any, "empty the lane", true},
     {Key::Clear, How::Hold, Where::Home, "empty the Ground (the sounds stay)", true},
-    {Key::Clear, How::Shift, Where::Any, "undo", true},
+    {Key::Clear, How::Shift, Where::Any, "undo", true, "UNDO"},
     {Key::Paste, How::Tap, Where::Any, "paste onto the lane", true},
-    {Key::Paste, How::Shift, Where::Any, "paste the whole Ground", true},
+    {Key::Paste, How::Shift, Where::Any, "paste the whole Ground", true, "PASTE ALL"},
     {Key::Mute, How::Tap, Where::Any, "mute or unmute the lane (playing: on the bar)", true},
-    {Key::Mute, How::Shift, Where::Any, "mute or unmute on the next step", true},
+    {Key::Mute, How::Shift, Where::Any, "mute or unmute on the next step", true, "MUTE NOW"},
     {Key::Fill, How::Hold, Where::Any, "a fill while held; lane keys accent", true},
+    {Key::Fill, How::Shift, Where::Any, "drain Energy to the bar line while held", true, "DRAIN"},
     {Key::StepK, How::Hold, Where::Any, "TEMP", false},
     {Key::Spare, How::Hold, Where::Any, "HAND", false},
     {Key::Lane, How::Tap, Where::Any, "HOME", true},
     {Key::SongK, How::Tap, Where::Any, "undo", true},
     {Key::Shift, How::Hold, Where::Any, "the other half of a key (SHIFT + it)", true},
     {kLaneKeys, How::Tap, Where::Home, "play the lane's sound and select the lane", true},
-    {kLaneKeys, How::Shift, Where::Home, "select the lane without playing it", true},
+    {kLaneKeys, How::Shift, Where::Home, "select the lane without playing it", true, "SELECT"},
     {kLaneKeys, How::Tap, Where::Step, "steps 1-8 of the page on or off; 9 and 10 page back and on", true},
     {kLaneKeys, How::Tap, Where::Any, "select the lane", true},
 };
 inline constexpr int kGestureCount = (int)(sizeof(kGestures) / sizeof(kGestures[0]));
+
+// What a key that opens no page is called on the panel map (SHIFT held), at most 10 characters; a page key shows its page's name (Views.h kViews).
+constexpr const char* nameOf(Key k) {
+    switch (k) {
+        case Key::Stop: return "STOP"; case Key::Play: return "PLAY"; case Key::Rec: return "REC";
+        case Key::Up: return "LANE UP"; case Key::Down: return "LANE DOWN"; case Key::Left: return "FACE BACK"; case Key::Right: return "FACE ON";
+        case Key::Ok: return "OK"; case Key::Add: return "PRINT"; case Key::Clear: return "CLEAR"; case Key::Copy: return "COPY"; case Key::Paste: return "PASTE";
+        case Key::Mute: return "MUTE"; case Key::Fill: return "FILL"; case Key::StepK: return "TEMP"; case Key::Spare: return "HAND";
+        case Key::Lane: return "HOME"; case Key::SongK: return "UNDO"; case Key::Shift: return "SHIFT";
+        default: return nullptr;
+    }
+}
+
+// The SHIFT + key row for a page: one for that page first, else one for anywhere; null when SHIFT + the key does nothing there
+inline const Gesture* shiftRow(Key k, Where here) {
+    const Gesture* any = nullptr;
+    for (const Gesture& g : kGestures) {
+        if (g.key != k || g.how != How::Shift || !g.brief) continue;
+        if (g.where == here) return &g;
+        if (g.where == Where::Any) any = &g;
+    }
+    return any;
+}
 
 constexpr const char* howOf(How h) {
     switch (h) {

@@ -296,6 +296,7 @@ void makePitched(app::Project& pj) {
     const app::Follow f[4] = {app::Follow::Key, app::Follow::Chord, app::Follow::Free, app::Follow::Key};
     const int range[4] = {4, 3, 4, 0};
     g.lanes[1].channel = 0;   // KEY and CHORD hear the same hits (channel 0, the busiest)
+    if (g_reach) { g.rest = app::EN_LIFT; g.lanes[3].channel = 0; }   // (the world builders rest at Peak, where FILL has nothing to raise)
     for (int l = 0; l < 4; ++l) {
         app::LaneHead& h = g.lanes[l];
         h.pitch = (uint8_t)f[l];
@@ -385,9 +386,9 @@ void testWorldPitch() {
     CHECK(s2.pitches(0) == s.pitches(0), "strays repeat (the run seed, the hit's tick)");
     g_stray = 0;
 
-    g_reach = 3;   // REACH: RANGE 0 plays BASE until FILL is held, then spreads 3 degrees
+    g_reach = 3;   // REACH: RANGE 0 plays BASE until FILL raises Energy above the Ground's rest, then spreads 3 degrees
     Run f(makePitched);
-    f.play(8, 32, [](Run& x) { x.tp.fill = 1; });
+    f.play(8, 32, [](Run& x) { x.tp.fill = 1; x.tp.fillLanded = app::FH_FILL; });   // (FILL as the sequencer has it: Energy rises above rest)
     CHECK(distinct(f.pitches(3)) >= 2, "REACH under FILL: %d distinct", distinct(f.pitches(3)));
     Run nf(makePitched);
     nf.play(8, 32);

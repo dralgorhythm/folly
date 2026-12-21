@@ -13,16 +13,16 @@ The device's messages say what happened; this page says how. Every page key open
 | ▶ | REC held + | anywhere | keep recording on until REC again (and play) |
 | REC | press | anywhere | open the recorder (when nothing was played while held) |
 | REC | hold | anywhere | write what the lane keys play into the steps, timing kept |
-| ▲ | press | anywhere | the lane before |
-| ▲ | press | a list | the row above |
+| + | press | anywhere | the lane before |
+| + | press | a list | the row above |
 | ● | press | anywhere | PRINT: what the lane played becomes its steps |
-| ▼ | press | anywhere | the lane after |
-| ▼ | press | a list | the row below |
+| − | press | anywhere | the lane after |
+| − | press | a list | the row below |
 | ◁ | press | anywhere | the page's face before (a page of one face: the lane before) |
 | ◁ | SHIFT + | HOME | the Ground before |
 | ◁ | SHIFT + | STEP | the cursor back one step |
-| OK | press | STEP | the step under the cursor on or off |
-| OK | press | a list | pick the row |
+| || | press | STEP | the step under the cursor on or off |
+| || | press | a list | pick the row |
 | ▷ | press | anywhere | the page's face after (a page of one face: the lane after) |
 | ▷ | SHIFT + | HOME | the Ground after |
 | ▷ | SHIFT + | STEP | the cursor on one step |
@@ -37,6 +37,7 @@ The device's messages say what happened; this page says how. Every page key open
 | MUTE | press | anywhere | mute or unmute the lane (playing: on the bar) |
 | MUTE | SHIFT + | anywhere | mute or unmute on the next step |
 | FILL | hold | anywhere | a fill while held; lane keys accent |
+| FILL | SHIFT + | anywhere | drain Energy to the bar line while held |
 | STEP | hold | anywhere | TEMP (not built yet) |
 | (unmarked) | hold | anywhere | HAND (not built yet) |
 

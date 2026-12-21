@@ -20,6 +20,9 @@ browser before it flashes. Reads alongside `docs/UI_CONCEPT.md`,
   rasterizes 20-row strips into `gStrip[960*20]` (38.4 KB, `.dtcm_bss`), split into 32×20 tiles
   (810/frame); each tile is FNV-1a hashed and only changed tiles get a window + RAMWR
   (`firmware/src/board/Lcd.cpp`).
+- **Where the knobs physically are** (stock KiCad, control clarity audit 2026-12-21): the 8 encoders sit 27 mm
+  apart, 15 mm above and below the glass, at screen x ≈ 130, 363, 597, 830 px (pitch ≈ 233 px; assumes the panel
+  is not mirrored, unconfirmed on the board). The capsules are drawn at 172 + 200·i, up to 58 px off.
 - **Controller is Novatek-class, probably not a true NT35510** (its GRAM caps at 480×864). Do not
   rely on hardware scroll, partial mode or frame-rate registers until the ID (RDID DA00h-DC00h
   over RD/PD3) is read. There is **no fill/blit engine** and **no TE line**: no vsync, every
@@ -90,6 +93,8 @@ behind clean seams:
   `(window, pixels)`; a display-path change that alters it is a behaviour change.
 - A changed screen is a deliberate pixel change: regenerate, add a change-manifest line,
   review the PGM diff (`verify-and-ship`).
+- A new or changed knob shows up in `docs/CONTROLS.md` (`ctest -R controls`); a blank or unexplained greyed knob
+  fails unless already listed (AGENTS.md, "Every control says what it is").
 
 ## Feedback loop
 

@@ -38,6 +38,7 @@ function(with_engines t)
     target_sources(${t} PRIVATE ${_engine_srcs})
     target_link_libraries(${t} PRIVATE fw_dsp)
 endfunction()
+add_compile_definitions(DBOY_LOCKED_CHECK=1)   # every host test that plays checks the sequencer's skipped lock searches against the pool (Sequencer.h stepRead)
 add_compile_definitions(DBOY_PRESET_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../content/presets"
     DBOY_PRESET_MORE="${CMAKE_CURRENT_SOURCE_DIR}/../content/presets2:${CMAKE_CURRENT_SOURCE_DIR}/../content/synthwave:${CMAKE_CURRENT_SOURCE_DIR}/../content/techno:${CMAKE_CURRENT_SOURCE_DIR}/../content/synthpop:${CMAKE_CURRENT_SOURCE_DIR}/../content/trance:${CMAKE_CURRENT_SOURCE_DIR}/../content/ebm:${CMAKE_CURRENT_SOURCE_DIR}/../content/royksopp:${CMAKE_CURRENT_SOURCE_DIR}/../content/delerium:${CMAKE_CURRENT_SOURCE_DIR}/../content/voice")   # the library the tests load: content/presets and the folders the card is also given (tests/app/PresetHost.h)
 add_executable(midi_test midi/test_midi.cpp)
@@ -210,6 +211,15 @@ target_link_libraries(model_v10_test PRIVATE fw_dsp_config)
 target_compile_options(model_v10_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME model_v10 COMMAND model_v10_test)
 
+# Cards on the table (firmware/src/app/Cards.h, P05 #170): each kind lands and lifts exactly, covering, ramps, LIFE; the deck table it bakes.
+add_executable(cards_test app/test_cards.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Params.cpp
+    ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp
+    ${FW_ENGINES})
+target_include_directories(cards_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/core)
+target_link_libraries(cards_test PRIVATE fw_dsp_config)
+target_compile_options(cards_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME cards COMMAND cards_test)
+
 # NMPJ, the v10 project file (firmware/src/app/ProjectFile.*, app::v10; cutover X02 #136) on the real registries, and its loader fuzzer: a
 # deterministic mutation run sized for CI, under the address and undefined-behaviour sanitizers (tests/fuzz/fuzz_project.cpp; DBOY_FUZZ_ITERS).
 file(GLOB _v10_file_engines CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/core/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/engines/*.cpp)
@@ -280,6 +290,23 @@ with_engines(views_test)
 target_compile_definitions(views_test PRIVATE DBOY_SCREENS_DOC="${CMAKE_CURRENT_SOURCE_DIR}/../docs/SCREENS.md")
 target_compile_options(views_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME views COMMAND views_test)
+
+# Every knob a player can reach (control clarity audit 2026-12-21): docs/CONTROLS.md is generated from the cells the screen draws and diffed here;
+# a knob with no label, or greyed without saying why, may only be one listed in app/golden/controls_blank.txt, which may only shrink.
+add_executable(controls_test app/test_controls.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(controls_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(controls_test)
+target_compile_definitions(controls_test PRIVATE DBOY_CONTROLS_DOC="${CMAKE_CURRENT_SOURCE_DIR}/../docs/CONTROLS.md"
+    DBOY_CONTROLS_LIST="${CMAKE_CURRENT_SOURCE_DIR}/app/golden/controls_blank.txt")
+target_compile_options(controls_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME controls COMMAND controls_test)
+
+# The LED rules (app/LedRules.h, design L18): the lane keys on a real Ui as each page and held key asks, the bar clock and the peak bar.
+add_executable(leds_test app/test_leds.cpp ../firmware/src/app/LedRules.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(leds_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(leds_test)
+target_compile_options(leds_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME leds COMMAND leds_test)
 
 # The key map (app/KeyMap.h + the panel map, design section 17): docs/KEYMAP.md and the printable docs/keymap.html are generated from them
 # and diffed here, so the page cannot go stale (DBOY_UPDATE_GOLDEN=1 tests/build/keymap_test rewrites both).
@@ -374,6 +401,7 @@ target_include_directories(preset_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../fi
 target_compile_options(preset_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME preset COMMAND preset_test)
 add_test(NAME sound_ids COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/sound_ids.sh)   # S02: nothing outside the model and file code is keyed by kParts
+add_test(NAME knob_names COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/knob_names.sh)   # control clarity: knobs are named by label, never numbered (ceiling only goes down)
 # web/www/web-state.js: the page's reading of wb_state, made from web/src/WebState.def (tools/gen_web_state.cpp; check_all.sh checks it)
 add_executable(web_state ../tools/gen_web_state.cpp)
 target_include_directories(web_state PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/../web/src)
@@ -515,6 +543,12 @@ target_compile_definitions(fx_slots PRIVATE FX_HALF_RATE=1)
 target_compile_options(fx_slots PRIVATE -fsingle-precision-constant)
 target_link_libraries(fx_slots PRIVATE fw_dsp_float)
 add_test(NAME fx_slots COMMAND fx_slots)
+add_executable(fx_plate_flat fx/fx_plate_flat.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # FxPlate's flat loop is the masked loop, bit for bit
+target_include_directories(fx_plate_flat PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_definitions(fx_plate_flat PRIVATE FX_HALF_RATE=1)
+target_compile_options(fx_plate_flat PRIVATE -fsingle-precision-constant)
+target_link_libraries(fx_plate_flat PRIVATE fw_dsp_float)
+add_test(NAME fx_plate_flat COMMAND fx_plate_flat)
 add_executable(fx_duck fx/fx_duck.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # DUCK: the pump's shape, no click, amount 0 untouched
 target_include_directories(fx_duck PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_definitions(fx_duck PRIVATE FX_HALF_RATE=1)
@@ -533,6 +567,14 @@ target_compile_definitions(prebuild_test PRIVATE DBOY_COST_LEAN=1 DBOY_LEAN=1 DB
 target_compile_options(prebuild_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(prebuild_test PRIVATE fw_dsp)
 add_test(NAME prebuild COMMAND prebuild_test)
+
+# LISTEN's host half (firmware/src/audio/Listens.h, U05 #160): columns into ModIn::listen[], the modes, and a DRUM lane that listens.
+add_executable(listens_test audio/test_listens.cpp ${_pool_srcs} ../firmware/src/app/DemoSet.cpp)
+target_include_directories(listens_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
+target_compile_definitions(listens_test PRIVATE DBOY_COST_LEAN=1 DBOY_LEAN=1 DBOY_LEAN_DEFAULT=1 DBOY_OLD_ENGINE=0)
+target_compile_options(listens_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(listens_test PRIVATE fw_dsp)
+add_test(NAME listens COMMAND listens_test)
 
 # Compile each shared firmware source once per set of flags, not once per test binary (CI's host tier was ~1,300 compiles a run on two
 # cores; a header change missed ccache in every copy). Must stay last: it rewrites the executables defined above. A firmware .cpp that

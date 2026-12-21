@@ -116,12 +116,25 @@ void FxPlate::prefetch(const float* r, int wp, int n) const {
         }
 }
 
-void FxPlate::process(const float* in, float* outL, float* outR, int n, float scale) {
-    if (shimmer_ > 0.0f) run<true>(in, outL, outR, n, kInGain * scale);
-    else run<false>(in, outL, outR, n, kInGain * scale);
+bool FxPlate::flat(int n) const {
+    if (!flatOn_) return false;
+    const int w1 = wp_ - 1;
+    // the block touches (w1 - s + off) & mask for s = 0..n-1: no wrap when its lowest index plus n - 1 stays inside the ring
+    auto fits = [&](int off, int span) { return ((w1 - (n - 1) + off) & mask_) + (n - 1) + span <= mask_; };
+    for (int k = 0; k < nStreams_ - 2; ++k) if (!fits(stream_[k], 0)) return false;
+    for (int i = 0; i < kLines; ++i) if (!fits(head_[i], 0)) return false;
+    // arm A's swing, read whole: no wrap between its ends either (two samples spare each side: the LFO's rotation may drift a hair past 1)
+    const int lo = stream_[nStreams_ - 2] - 2, hi = stream_[nStreams_ - 1] + 2;
+    return fits(lo, hi - lo);
 }
 
-template <bool kShift>
+void FxPlate::process(const float* in, float* outL, float* outR, int n, float scale) {
+    if (shimmer_ > 0.0f) run<true, false>(in, outL, outR, n, kInGain * scale);
+    else if (flat(n)) run<false, true>(in, outL, outR, n, kInGain * scale);
+    else run<false, false>(in, outL, outR, n, kInGain * scale);
+}
+
+template <bool kShift, bool kFlat>
 void FxPlate::run(const float* in, float* outL, float* outR, int n, float inGain) {
     float* const r = ring_.data();
     const int mask = mask_;
@@ -134,11 +147,24 @@ void FxPlate::run(const float* in, float* outL, float* outR, int n, float inGain
     const float shimmer = shimmer_, og = out_;
     int ph = shiftPh_;
     auto at = [&](int off) -> float& { return r[(wp + off) & mask]; };
+    // every offset the loop reads or writes, as A() takes it: masked, the offset itself; flat, the block's index for sample 0
+    const int w1 = wp - 1;
+    auto Q = [&](int off) { return kFlat ? (w1 + off) & mask : off; };
+    int qh[kLines], qt[kLines], qtl[kTaps], qtr[kTaps], qel[kEarly], qer[kEarly];
+    for (int i = 0; i < kLines; ++i) { qh[i] = Q(head_[i]); qt[i] = Q(tail_[i]); }
+    for (int k = 0; k < kTaps; ++k) { qtl[k] = Q(tapL_[k]); qtr[k] = Q(tapR_[k]); }
+    for (int k = 0; k < kEarly; ++k) { qel[k] = Q(earlyL_[k]); qer[k] = Q(earlyR_[k]); }
+    const int qPre = Q(pre), qPreHead = Q(preHead);
+    const int rLo = nStreams_ >= 2 ? stream_[nStreams_ - 2] - arm9 : 0;   // arm A's lowest read (from voice())
+    const int q9 = kFlat ? Q(arm9 + rLo) - rLo : arm9;
+    float* rs = r;   // flat: r - s
+    auto A = [&](int q) -> float& { return kFlat ? rs[q] : r[(wp + q) & mask]; };
 #if defined(DBOY_PLATE_PREFETCH) && DBOY_PLATE_PREFETCH
     prefetch(r, wp, n);
 #endif
     for (int s = 0; s < n; ++s) {
         wp = (wp - 1) & mask;
+        rs = r - s;
         if (++step >= 32) {
             step = 0;
             const float u = lfoU;
@@ -148,37 +174,36 @@ void FxPlate::run(const float* in, float* outL, float* outR, int n, float inGain
         float x = inGain * in[s];
         hp += kHp * (x - hp);
         x -= hp;
-        at(preHead) = x;
-        x = at(pre);
+        A(qPreHead) = x;
+        x = A(qPre);
         float eL = 0.0f, eR = 0.0f;
         if (early > 0.0f) {
             for (int k = 0; k < kEarly; ++k) {
-                eL += kEarlyGain[k] * at(earlyL_[k]);
-                eR += kEarlyGain[k] * at(earlyR_[k]);
+                eL += kEarlyGain[k] * A(qel[k]);
+                eR += kEarlyGain[k] * A(qer[k]);
             }
             eL *= early;
             eR *= early;
         }
-        for (int i = 0; i < kInputAps; ++i) {   // the input allpasses
-            const float g = i < 2 ? kIn : kIn2;
-            const float t = at(tail_[i]);
-            const float v = x + g * t;
-            at(head_[i]) = v;
-            x = t - g * v;
-        }
+        // the input allpasses, written out (gcc kept them a loop with a select per pass): lines 0-1 at kIn, 2-3 at kIn2
+        static_assert(kInputAps == 4, "the input allpasses below are written out for four");   // count-ok: Dattorro's four
+        { const float t = A(qt[0]); const float v = x + kIn * t; A(qh[0]) = v; x = t - kIn * v; }
+        { const float t = A(qt[1]); const float v = x + kIn * t; A(qh[1]) = v; x = t - kIn * v; }
+        { const float t = A(qt[2]); const float v = x + kIn2 * t; A(qh[2]) = v; x = t - kIn2 * v; }
+        { const float t = A(qt[3]); const float v = x + kIn2 * t; A(qh[3]) = v; x = t - kIn2 * v; }
         // arm A: from arm B's end (modulated), damped, two allpasses, its delay
         const float rp = centre + depth * lfoU;
         const int ri = (int)rp;
         const float rf = rp - (float)ri;
-        const float m0 = at(arm9 + ri), m1 = at(arm9 + ri + 1);
+        const float m0 = A(q9 + ri), m1 = A(q9 + ri + 1);
         float a = x + kRt * (m0 + rf * (m1 - m0));
         lp1 += kLp * (a - lp1);
         a = lp1;
-        { const float t = at(tail_[4]); const float v = a - kArmAp * t; at(head_[4]) = v; a = t + kArmAp * v; }
-        { const float t = at(tail_[5]); const float v = a + kArmAp * t; at(head_[5]) = v; a = t - kArmAp * v; }
-        at(head_[6]) = a;
+        { const float t = A(qt[4]); const float v = a - kArmAp * t; A(qh[4]) = v; a = t + kArmAp * v; }
+        { const float t = A(qt[5]); const float v = a + kArmAp * t; A(qh[5]) = v; a = t - kArmAp * v; }
+        A(qh[6]) = a;
         // arm B: from arm A's end; CLOUD swaps part of it for the same signal an octave up
-        float fb = at(tail_[6]);
+        float fb = A(qt[6]);
         if (kShift) {
             // two heads whose delay falls a sample per sample (twice the speed: an octave up), half a window apart, each faded in and out by
             // a triangle; the two triangles sum to one. Whole-sample steps, so no interpolation
@@ -192,11 +217,11 @@ void FxPlate::run(const float* in, float* outL, float* outR, int n, float inGain
         float b = x + kRt * fb;
         lp2 += kLp * (b - lp2);
         b = lp2;
-        { const float t = at(tail_[7]); const float v = b + kArmAp * t; at(head_[7]) = v; b = t - kArmAp * v; }
-        { const float t = at(tail_[8]); const float v = b - kArmAp * t; at(head_[8]) = v; b = t + kArmAp * v; }
-        at(head_[9]) = b;
-        outL[s] = og * (at(tapL_[0]) + at(tapL_[1]) - at(tapL_[2]) + at(tapL_[3])) + eL;
-        outR[s] = og * (at(tapR_[0]) + at(tapR_[1]) - at(tapR_[2]) + at(tapR_[3])) + eR;
+        { const float t = A(qt[7]); const float v = b + kArmAp * t; A(qh[7]) = v; b = t - kArmAp * v; }
+        { const float t = A(qt[8]); const float v = b - kArmAp * t; A(qh[8]) = v; b = t + kArmAp * v; }
+        A(qh[9]) = b;
+        outL[s] = og * (A(qtl[0]) + A(qtl[1]) - A(qtl[2]) + A(qtl[3])) + eL;
+        outR[s] = og * (A(qtr[0]) + A(qtr[1]) - A(qtr[2]) + A(qtr[3])) + eR;
     }
     wp_ = wp;
     lp1_ = lp1; lp2_ = lp2; hp_ = hp; lfoU_ = lfoU; lfoV_ = lfoV; lfoStep_ = step; shiftPh_ = ph;
