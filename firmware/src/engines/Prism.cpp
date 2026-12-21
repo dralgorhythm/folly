@@ -37,7 +37,7 @@ constexpr int kOscs = kSaws + 1;
 #define PRISM_COLD __attribute__((noinline))
 #endif   // phases a voice keeps: SUPERSAW's saws, or VA's two oscillators and their two sync masters
 
-const char* const kModelNames[] = {"VA", "PWM", "SUPERSAW", "WAVETABLE"};
+const char* const kModelNames[] = {"VA", "PWM", "SUPERSAW", "WAVETABLE", "FOLD", "CHIP"};
 const char* const kFilterNames[] = {"LP", "BP", "HP", "LADDER"};
 const char* const kDestNames[] = {"PITCH", "TIMBRE", "CUTOFF", "MORPH"};
 const char* const kShapeNames[] = {"SINE", "TRI", "SAW", "HOLD"};
@@ -50,6 +50,14 @@ static_assert(sizeof kShapeNames / sizeof kShapeNames[0] == kLfoShapes, "a name 
 // and spread, so seven saws never start as one loud edge).
 constexpr float kSawSpread[kSaws] = {0.0f, -0.34f, 0.34f, -0.67f, 0.67f, -1.0f, 1.0f};
 constexpr uint32_t kSawPhase[kSaws] = {0u, 0x2F1A0000u, 0x9B3C0000u, 0x5D7E0000u, 0xC4210000u, 0x1E8B0000u, 0x7A650000u};
+
+// CHIP: the arpeggios TIMBRE steps through (semitones over the note; off, then the console-tracker staples), and the pulse widths SHAPE
+// picks before the 4-bit triangle.
+constexpr int kArpSets = 8, kArpSteps = 4;
+constexpr int8_t kArp[kArpSets][kArpSteps] = {{0, 0, 0, 0}, {0, 12, 0, 12}, {0, 7, 12, 7}, {0, 4, 7, 12}, {0, 3, 7, 12}, {0, 4, 7, 11},
+                                              {0, 5, 7, 12}, {0, 12, 24, 12}};
+constexpr float kChipWidth[] = {0.125f, 0.25f, 0.5f};
+constexpr int kChipWidths = (int)(sizeof kChipWidth / sizeof kChipWidth[0]);
 
 enum Stage : uint8_t { kIdleStage, kAttack, kDecay, kRelease };   // 0: the all-zero voice is idle
 
@@ -79,9 +87,10 @@ struct Block {
     float g, k, a1, a2, a3;            // the filter: SVF (g, k, a1..a3), or ladder (k; a1 = 1/(1+g), a2 = 1/(1+k G^4))
     float G, G2, G3, norm;
     float drive, driveNorm, dcR;
-    int f0, f1;                        // WAVETABLE: the two frames read and the crossfade between them
+    int f0, f1;                        // WAVETABLE (and CHIP's triangle): the two frames read and the crossfade between them
     float mix, incCycles;
-    uint8_t n, sync;                   // oscillators running; VA's hard sync on
+    float foldA, foldBias, triMix;     // FOLD: the folder's gain and offset (cycles of its sine), the source's sine-to-triangle mix
+    uint8_t n, sync, table;            // oscillators running; VA's hard sync on; CHIP reading its triangle table
 };
 
 // All-zero bytes are an idle voice: the pool zeroes a voice once when it binds it to a lane.
@@ -102,7 +111,7 @@ struct Voice {
     float last;
     uint32_t seed;
     int32_t ctl;
-    uint8_t stage, active, fresh, oneShot;
+    uint8_t stage, active, fresh, oneShot, arp;   // arp: CHIP's arpeggio step
 };
 static_assert(sizeof(Patch) <= (size_t)cap::kPatchBytes, "PRISM patch over the cap");
 static_assert(sizeof(Voice) <= (size_t)cap::kVoiceBytes, "PRISM voice over the cap");
@@ -153,6 +162,10 @@ PRISM_COLD void start(void* voice, const void* patch, const NoteEvent& ev, const
     const float last = v.last;
     v = Voice{};
     for (int i = 0; i < kSaws; ++i) v.ph[i] = P.model == kSupersaw ? kSawPhase[i] : 0u;
+    if (P.model == kChip) {   // a pulse starts halfway through its high part: the cycle is symmetric, so a fast decay leaves no offset
+        const int region = (int)(P.shape * ((float)kChipWidths + 0.999f));
+        if (region < kChipWidths) v.ph[0] = 0u - (uint32_t)(kChipWidth[region] * 2147483648.0f);
+    }
     v.pitch = P.tune + (ev.note >= 0 ? (float)(ev.note - 60) : 0.0f) + (float)ev.detune * 0.01f;   // detune: cents (design L22)
     v.vel = (float)ev.vel * (1.0f / 127.0f);
     v.decayK = P.decayK; v.relK = P.relK;
@@ -321,6 +334,22 @@ __attribute__((noinline)) void wtBlock(Voice& v, float* buf, int m) {
     v.iPrev = prev;
 }
 
+// FOLD: a sine-to-triangle source through a sine folder, sin(2 pi (foldA x + foldBias)). The folder's output stays band-limited to about
+// (pi/2 gain + 1) harmonics, so setBlock caps the gain by pitch instead of oversampling; foldBias tilts it toward the even harmonics.
+__attribute__((noinline)) void foldBlock(Voice& v, float* buf, int m) {
+    const Block& b = v.b;
+    uint32_t ph = v.ph[0];
+    const uint32_t inc = b.inc[0];
+    const float a = b.foldA, bias = b.foldBias, t = b.triMix;
+    for (int j = 0; j < m; ++j) {
+        ph += inc;
+        const float s = sinCycles(cyclesOf(ph));
+        const float tri = 1.0f - 4.0f * fabsf((float)(ph + 0x40000000u) * kInvPhase - 0.5f);   // in phase with the sine: 0, rising
+        buf[j] = sinCycles(a * (s + t * (tri - s)) + bias);
+    }
+    v.ph[0] = ph;
+}
+
 // ---------------------------------------------------------------------------------------------------------------------------------
 // Control-rate only: the polynomials once each, called, not inlined at every use (setBlock runs once per 16 samples; flash is the scarcer).
 __attribute__((noinline)) float ex2(float x) { return lean::fastExp2(x); }
@@ -417,6 +446,41 @@ PRISM_COLD void setBlock(Voice& v, const Patch& P, const ModIn& mod) {
             for (int k = 0; k < b.n; ++k) b.gain[k] *= norm;
             break;
         }
+        case kFold: {
+            const float a = 1.0f + 11.0f * timbre * sqrtf(timbre);           // 1: a rounded sine; 12: a dozen folds
+            const float most = (0.4f / cyc - 1.0f) * (2.0f / lean::kPi);    // the gain whose harmonics reach 0.4 of the rate
+            b.foldA = 0.25f * fclamp(a, 1.0f, most > 1.0f ? most : 1.0f);
+            b.foldBias = 0.25f * morph;
+            b.triMix = shape;
+            b.inc[0] = incOf(cyc);
+            b.n = 1;
+            break;
+        }
+        case kChip: {
+            const int set = (int)(timbre * ((float)kArpSets - 0.001f));
+            const uint32_t o = v.wobPh;                                         // the arpeggio clock: 4 .. 64 steps a second
+            v.wobPh += (uint32_t)(4.0f * ex2(4.0f * morph) * P.invSr * (float)kCtl * 4294967296.0f);
+            if (v.wobPh < o) v.arp = (uint8_t)((v.arp + 1) % kArpSteps);
+            const float c = set ? hzOf(semis + (float)kArp[set][v.arp]) * P.invSr : cyc;
+            const int region = (int)(shape * ((float)kChipWidths + 0.999f));
+            b.n = 1;
+            b.inc[0] = incOf(c);
+            b.table = region >= kChipWidths;
+            if (b.table) {   // the 4-bit triangle, read like a wavetable frame
+                b.f0 = b.f1 = kWtChipTri;
+                b.mix = 0.0f;
+                b.incCycles = (float)b.inc[0] * kInvPhase;
+                v.iPrev = integral(b, v.ph[0]);
+            } else {
+                Wave& W = b.wave[0];
+                W = Wave{};
+                W.aSq = 1.0f;
+                W.w = (uint32_t)(kChipWidth[region] * 4294967296.0f);
+                W.dc = 2.0f * kChipWidth[region] - 1.0f;
+                b.gain[0] = 1.0f / (2.0f - 2.0f * kChipWidth[region]);   // the high part's peak at 1: a narrow pulse is all positive spike
+            }
+            break;
+        }
         default: {   // kWavetable
             const int bank = (int)fclamp(shape * (float)kWtBanks, 0.0f, (float)(kWtBanks - 1));
             const uint32_t wobInc = (uint32_t)((0.3f + 2.7f * morph) * P.invSr * (float)kCtl * 4294967296.0f);
@@ -505,11 +569,12 @@ __attribute__((noinline)) void bodyBlock(Voice& v, const Patch& P, int mode, flo
             s1 = 2.0f * v2 - s1;
             y = mode == kLp ? v2 : (mode == kBp ? k * v1 : x - k * v1 - v2);   // the band-pass normalised: unity at its peak
         }
-        // a DC blocker (a decaying asymmetric wave has an offset, and lanes sum), then a soft ceiling: a resonant, driven voice tops out at
-        // full scale before the envelope instead of running away
-        const float h = y - dcx + dcR * dcy;
-        dcx = y; dcy = h;
-        buf[j] = 1.5f * lean::softClip(h * (2.0f / 3.0f));   // unity for small signals, a ceiling of 1
+        // a soft ceiling (a resonant, driven voice tops out at full scale before the envelope instead of running away), then a DC blocker:
+        // the ceiling bends an asymmetric wave (a narrow pulse) into an offset, and lanes sum
+        const float c = 1.5f * lean::softClip(y * (2.0f / 3.0f));   // unity for small signals, a ceiling of 1
+        const float h = c - dcx + dcR * dcy;
+        dcx = c; dcy = h;
+        buf[j] = h;
     }
     v.s[0] = s0; v.s[1] = s1; v.s[2] = s2; v.s[3] = s3; v.dcx = dcx; v.dcy = dcy;
     v.subX = sx; v.subY = sy; v.seed = seed;
@@ -544,6 +609,12 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                     case kVa: stepBlock<kVa>(v, buf, m); break;
                     case kPwm: stepBlock<kPwm>(v, buf, m); break;
                     case kSupersaw: stepBlock<kSupersaw>(v, buf, m); break;
+                    case kFold: foldBlock(v, buf, m); break;
+                    case kChip:
+                        if (!v.b.table) { stepBlock<kPwm>(v, buf, m); break; }
+                        wtBlock(v, buf, m);
+                        if (v.held[0] != 0.0f) { buf[0] += v.held[0]; v.held[0] = 0.0f; }   // the pulse's last held sample, once
+                        break;
                     default: wtBlock(v, buf, m); break;
                 }
                 if (ftype == kLadder) bodyBlock<kLadder>(v, P, ftype, buf, m);
@@ -582,6 +653,8 @@ PRISM_COLD float cost(const void* patch) {
         case kVa: c += (P.timbre > 0.0f ? 0.64f : 0.35f) * (P.morph > 0.001f ? 1.4f : 1.0f); break;
         case kPwm: c += 0.25f * (float)(P.morph > 0.0f ? P.ens : 1); break;
         case kSupersaw: c += 0.17f * (float)P.saws; break;
+        case kFold: c += 0.5f; break;
+        case kChip: c += 0.35f; break;
         default: c += 0.32f; break;
     }
     return c;
@@ -641,6 +714,8 @@ const Preset kPresets[] = {
     {"PWM PAD",  {kPwm,       350,  250, 700,   0,  30, 600,   0,    620, 150, kLp,      150, 900, 400,   0, 100,  250, 2000,  0, 600,  500,  0, kToPitch,  kSine}},
     {"HYPER",    {kSupersaw,  600, 1000, 500,   0,   0, 600, 200,    700, 250, kLp,      250, 350, 400,   0, 300,    2, 650,   0, 250,  500,  0, kToPitch,  kSine}},
     {"GLASS",    {kWavetable, 100,  600, 300,   0,   0, 720, 400,    850, 100, kLp,      200, 300, 300,   0, 200,    1, 420,   0, 200,  500,  0, kToPitch,  kSine}},
+    {"FOLD PLUCK", {kFold,    300,  550, 150,   0,   0, 600, 400,    800, 150, kLp,      300, 300, 400,   0, 300,    1, 600,   0, 200,  500,  0, kToPitch,  kSine}},
+    {"CHIP ARP", {kChip,      400,  400, 650,   0,   0, 720,   0,   1000,   0, kLp,        0, 400, 500,   0,   0,    1, 700,   0, 150,  500,  0, kToPitch,  kSine}},
 };
 const int kPresetCount = (int)(sizeof kPresets / sizeof kPresets[0]);
 
