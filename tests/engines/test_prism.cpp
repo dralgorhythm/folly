@@ -294,6 +294,19 @@ static void testGate() {
     strikeEv(one, 127, 60, 0);
     std::vector<float> os((size_t)ms(1500), 0.0f);
     CHECK(one.render(os.data(), (int)os.size()) == 0);
+    // SUSTAIN 0 with a long DECAY: RING ignores the gate-off (still sounding 300 ms on); GATE releases there, as CATHODE does
+    for (int g = 0; g < 2; ++g) {
+        std::vector<int16_t> p = v;
+        p[prism::SUSTAIN] = 0; p[prism::DECAY] = 3000; p[prism::RELEASE] = 20; p[prism::GATE] = (int16_t)g;
+        enginehost::Lane G(prism::kDesc, p.data());
+        strikeEv(G, 127, 60, 96);
+        std::vector<float> a((size_t)ms(400), 0.0f), b((size_t)ms(300), 0.0f);
+        G.render(a.data(), (int)a.size());
+        prism::kDesc.release(G.voice);
+        const uint32_t alive = G.render(b.data(), (int)b.size());
+        if (g) CHECK(alive == 0);
+        else CHECK_IN(dbfs(peakOf(b)) - dbfs(peakOf(a)), -12, 0, "GATE RING: SUSTAIN 0 rings on past the gate-off, dB");
+    }
 }
 
 // A chord is one voice per note (kChords): three voices of one lane render together, every one alive, the sum clean.

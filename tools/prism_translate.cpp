@@ -446,6 +446,7 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     // the amplitude envelope (both fall 60 dB over DECAY and RELEASE)
     v[pr::ATTACK] = (int16_t)clampTo(pr::ATTACK, P.atkMs);   // the lean attack is an RC curve toward 1.3, as ATK CURVE RC
     v[pr::ATK_CURVE] = 1;
+    v[pr::GATE] = 1;   // CATHODE releases at gate-off even at SUSTAIN 0
     v[pr::DECAY] = (int16_t)clampTo(pr::DECAY, P.decMs);
     v[pr::SUSTAIN] = (int16_t)clampTo(pr::SUSTAIN, permille(P.sustain));
     v[pr::RELEASE] = (int16_t)clampTo(pr::RELEASE, P.relMs);
