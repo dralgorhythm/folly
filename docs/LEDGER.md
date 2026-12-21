@@ -52,11 +52,16 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | View | Budget (tiles) | Today |
 |---|---:|---|
 | PLAY playhead | 46 | one tick per lane on its own track (U01b, HOME C), the lane pill's lit lane marks and the BAR capsule's beat (U05) |
-| STEP playhead | 41 | the BAR capsule's beat (U05) |
-| tracker playhead | 62 | two full strips (the playing row moves), the BAR capsule's beat (U05) |
+| STEP playhead | 40 | the BAR capsule's beat (U05) |
+| tracker playhead | 61 | two full strips (the playing row moves), the BAR capsule's beat (U05) |
 | FILTER turn | 169 | the filter graph redraws on every detent; the turned knob's capsule lights (U05) |
-| WORLD fireflies | 79 | U05: the BAR capsule's beat; U04: the clusters' glows step as they near a flash (4 sizes), the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
+| WORLD fireflies | 71 | U05: the BAR capsule's beat; U04: the clusters' glows step as they near a flash (4 sizes), the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
 | WORLD sandpile | 60 | U04: a grain changes one dune; a toppling throws a dust puff; the hopper moves to the grain's site |
+| WORLD ringing | 31 | S03 Bell Tower: a row moves the row mark on the pinned lead and the struck bell swings mouth up; the lead itself is static |
+| WORLD loom | 172 | S05 Warp and Weft: a pick is ~70-90 (one cloth row, the eight heddles, the pencil draft, the shuttle); the worst is the bar's wind-on, which redraws the cloth (L19 aim ~60: over) |
+| WORLD constellation | 36 | S06 Night Map: the line moves across a fixed sky and lights the stars it crosses |
+| WORLD tombola | 34 | S07 Raffle: the beads, the gravity arrow (a click at a time), the struck wall's glow; the hexagon is fixed |
+| WORLD traffic | 157 | S08 Rush Hour: every car on both roads hops a cell each step (gliding cost more, W08); ~150 a step (L19 aim ~60: over) |
 
 ## Kernels
 
