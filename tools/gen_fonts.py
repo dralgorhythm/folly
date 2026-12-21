@@ -33,9 +33,10 @@ SPECS = [
     ("kMono600_22", "IBMPlexMono-SemiBold.ttf", 22),
 ]
 
-# ASCII plus what the screen's text uses: middle dot, plus-minus, en dash, minus, right arrow, and drawn symbols: the triangles, the square, and the ADD and CLEAR keys as they are printed
-EXTRA = [0xB7, 0xB1, 0x2013, 0x2212, 0x2192, 0x2026, 0x25B6, 0x25B8, 0x25A0, 0x25CF, 0x25CB]
-DRAWN = {0x25B6, 0x25B8, 0x25A0, 0x25CF, 0x25CB}
+# ASCII plus what the screen's text uses: middle dot, plus-minus, en dash, minus, right arrow, and drawn symbols: the triangles, the square, the ADD and CLEAR keys
+# and the hollow left and right arrow keys (◁ ▷) as they are printed
+EXTRA = [0xB7, 0xB1, 0x2013, 0x2212, 0x2192, 0x2026, 0x25A0, 0x25B6, 0x25B7, 0x25B8, 0x25C1, 0x25CB, 0x25CF]
+DRAWN = {0x25B6, 0x25B8, 0x25A0, 0x25CF, 0x25CB, 0x25C1, 0x25B7}
 CODEPOINTS = list(range(32, 127)) + EXTRA
 
 
@@ -56,6 +57,11 @@ def drawn_glyph(cp, size, ascent):
         d.ellipse([0, 0, w * scale - 1, h * scale - 1], fill=255)
     elif cp == 0x25CB:
         d.ellipse([0, 0, w * scale - 1, h * scale - 1], outline=255, width=max(scale, round(size * scale * 0.09)))
+    elif cp in (0x25C1, 0x25B7):   # hollow: the arrow keys
+        pts = [(0, 0), (w * scale - 1, h * scale / 2), (0, h * scale - 1)]
+        if cp == 0x25C1:
+            pts = [(w * scale - 1 - x, y) for x, y in pts]
+        d.polygon(pts, outline=255, width=max(scale, round(size * scale * 0.09)))
     else:
         d.polygon([(0, 0), (w * scale - 1, h * scale / 2), (0, h * scale - 1)], fill=255)
     img = big.resize((w, h), Image.LANCZOS)
