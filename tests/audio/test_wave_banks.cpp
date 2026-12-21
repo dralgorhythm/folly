@@ -185,18 +185,20 @@ void testNames() {
     delete &w;
 }
 
-void testWanted() {   // the main loop's list: each PRISM sound's BANK once, never a built-in (-1) or another engine's value
+void testWanted() {   // the main loop's list: each PRISM sound's BANK and O2 BANK once, never a built-in (-1) or another engine's value
     static app::Project pj;
     memset(&pj, 0, sizeof pj);
-    for (int p = 0; p < app::kSounds; ++p) { pj.sounds[p].engine = core::unit::Prism; pj.sounds[p].params[engines::prism::BANK] = -1; }
+    for (int p = 0; p < app::kSounds; ++p) { pj.sounds[p].engine = core::unit::Prism; pj.sounds[p].params[engines::prism::BANK] = pj.sounds[p].params[engines::prism::O2_BANK] = -1; }
     pj.sounds[0].params[engines::prism::BANK] = 12;
     pj.sounds[1].params[engines::prism::BANK] = 40;
     pj.sounds[2].params[engines::prism::BANK] = 12;
+    pj.sounds[2].params[engines::prism::O2_BANK] = 7;
+    pj.sounds[4].params[engines::prism::O2_BANK] = 40;
     pj.sounds[3].engine = core::unit::Cathode;
     pj.sounds[3].params[engines::prism::BANK] = 77;
     int16_t ids[audio::kCardBanksWanted];
     const int n = audio::cardBanksOf(pj, ids);
-    ok(n == 2 && ids[0] == 12 && ids[1] == 40, "each PRISM sound's card bank once; built-ins and other engines' values are not banks");
+    ok(n == 3 && ids[0] == 12 && ids[1] == 40 && ids[2] == 7, "each PRISM sound's card bank once; built-ins and other engines' values are not banks");
 }
 
 void testFuzz() {   // damaged packs: never a crash, never a resident bank that is not what the pack meant

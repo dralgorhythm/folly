@@ -105,7 +105,7 @@ const SessionRun kK6[] = {
     {"card browse", 520, 0, SessionScene::Demo, 1, LoadBrowse, 40, 4000},   // audit fix 4: a card WAV every 2 s, timed (storage row)
     {"checks by hand", 520, 0, SessionScene::Demo, 1, LoadByHand, 900, 4000},   // the run sheet's look-and-listen checks, ended at STOP
 };
-// K6B: the same commit with -DDBOY_SEQ_WARM=ON (W5), -DDBOY_PLATE_FUSE=ON (W9a, removed after K6 measured no gain) and the SD clock at 24 MHz (-DDBOY_SD_CLKDIV=5
+// K6B (run 2026-12-21; its switches DBOY_SEQ_WARM (W5) and DBOY_PLATE_FUSE (W9a) are removed since: no gain): the same commit with both on and the SD clock at 24 MHz (-DDBOY_SD_CLKDIV=5
 // -DDBOY_SD_FLOW=ON, #98): three A/Bs at once, as they touch nothing in common (the sequencer's records, PLATE's loop, the card's bus)
 const SessionRun kK6B[] = {
     {"card browse", 520, 0, SessionScene::Demo, 1, LoadBrowse, 40, 4000},
@@ -145,9 +145,6 @@ bool readRunFile(char* t, size_t cap) {   // NEMRUN.TXT: "K0" to start, "K0 next
     // the K1B build follows K1 on the same card: "K1 done" starts it, so the only step between the two is copying this build on
     if (strncmp(t, "K1 done", 7) == 0) { snprintf(t, cap, "K1B"); }
     if (strncmp(t, "K2 done", 7) == 0) { snprintf(t, cap, "K2B"); }
-#endif
-#if defined(DBOY_SEQ_WARM) && DBOY_SEQ_WARM
-    if (strncmp(t, "K6 done", 7) == 0) { snprintf(t, cap, "K6B"); }   // the W5/W9a/SD build follows K6 on the same card
 #endif
 #if defined(DBOY_SESSION_K6C) && DBOY_SESSION_K6C
     if (strncmp(t, "K6B done", 8) == 0) { snprintf(t, cap, "K6C"); }   // then the PLATE-in-ITCM build
