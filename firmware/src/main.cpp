@@ -72,6 +72,7 @@ static midi::SpscQueue<64> midiControlQueue;   // MIDI DIN control: the audio in
 static app::Project* project = nullptr;
 static app::Project* scratchProject = nullptr;
 static int firstCardSample = 0;
+static const board::SessionRun* gRun = nullptr;
 
 // An export's files, on the card
 class CardExport : public audio::ExportFiles {
@@ -566,7 +567,6 @@ static void writeDiagFile(uint32_t now, uint32_t presentMaxUs) {
 }
 
 // ---- a board session (board/Session.h): plays its run with no one at the keys, then appends a block to NEMDIAG.TXT and restarts
-static const board::SessionRun* gRun = nullptr;
 static int gRunIndex = 0, gRunCount = 0;
 static bool gRunDone = false;
 static board::BenchResult gBench{};   // (16 bytes)

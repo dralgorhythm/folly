@@ -154,7 +154,7 @@ const char* Card::checkAgain() {
 }
 
 void Card::checkCard() {
-    if (looked_ || !mounted()) return;
+    if (looked_ || checked_ || !mounted()) return;
     gFault = readWholeCard(gReport);
     looked_ = true;
 }

@@ -60,8 +60,7 @@ Check in this order; each step names what to change if it fails.
    (`kBootImageMs`), or until the first key or knob or a toast (a warning must not expire behind it). Nothing waits for it: the card, the audio and the keys start behind it.
    `Lcd::lastPresentUs` holds the time it took until the first frame replaces it. A script's `snap` during those 2 s shows black: `tools/board_script.py` keys go straight to the UI, so they
    do not end the picture, and the display list is not drawn until it ends. Wait 2 s after a reset before a `snap`.
-6. **SD card.** With the stock card: `/Sample/<folder>/*.wav` is indexed at boot (2,500 files) and the boot project's drum lanes pick
-   the first KICK, SNARE and HHCLOSED. Projects go to `/CATHODE/PROJn.DBP`. If the card does not mount: `Card::mount` (detect pin PC13
+6. **SD card.** With the stock card: `/Sample/<folder>/*.wav` is indexed at boot (2,500 files). Projects go to `/CATHODE/PROJn.DBP`. If the card does not mount: `Card::mount` (detect pin PC13
    low = card in; `hsd2` with the stock ClockDiv 32).
 7. **CPU.** MIXER view 2 shows the measured load. Re-run the cost benchmark on the board (`docs/CATHODE_COST.md`) and regenerate
    `cost/CostTable.h`; then `tools/gen_itcm.py` for the new hot code (the instrument, the sampler) and rebuild.
@@ -126,6 +125,10 @@ Check in this order; each step names what to change if it fails.
 20. **Clock and sync.** At INT the MIDI socket has sent START, STOP and clock to a computer over a real cable (747 ticks over 14.1 s at 132 BPM, the count that tempo should give), and notes have gone both ways; the rest has not met a real cable. GLOBAL CLOCK at MIDI with a sequencer sending clock: does PLAY wait, do START and STOP work, does the tempo on screen settle? At INT, does another box follow the clock Nemesis sends? SYNC out: is the pulse (5 ms, two to a quarter) what a Volca or a Pocket Operator wants, or does it need another level or length? SYNC in: `SYNC_IN_PULSE` is read at the start of each audio block as high; check the pulse really reads high on the pin, and that the jack's detect does not get in the way. A sustain pedal on a keyboard through MIDI in.
 19. **Exporting** (`docs/EXPORT.md`), on a spare card. PROJECT, INFO twice, then load F2 first. SONG WAV of F2: time it, and open the file on a computer. How many seconds of song does a second of work make, and what is the speed of the card? STEMS: do they line up against the mix in an editor? MIDI FILE: open it in a sequencer. STOP halfway leaves no file. Does the audio come back cleanly afterwards, and is the board's load normal?
 18. **Starting empty, and the factory projects.** Boot: nothing plays, and PLAY says why. On PROJECT, B1 walks F1 F2 F3 and on to slot 30. Load F2 and F3, play each song to its end and watch the load and the overruns: both use three synth voices with up to seven sample voices. Time how long PROJECT takes to open the first time with many slots full: thirty slots are read once. A project saved to slot 10 or above must show as `PROJ10.DBP` on a computer. Keys, levels and locks are judged by ear: the host render only proves they play and differ.
+19. **Switching off** (`docs/STORAGE.md`, the kept work). Turn a knob, STOP, wait two seconds, pull the power: the next start has the song as it was, on
+   its row of PROJECTS. Again, pulling the power right after STOP: the song of this stop or of the one before it, never a broken one. Hold SHIFT (nine
+   dots) at power-on: the demo set. Time the start with and without a card (the whole-card read now happens there), and STOP then PLAY quickly while
+   work is being kept: how long PLAY waits is not measured yet.
 17. **Deleting a project.** On PROJECT, save to a free slot and press ○: the row asks for four seconds and nothing else has changed. Press ○ again: the slot is empty, and the card shows no `PROJn.DBP` or `PROJn.BAK` for it on a computer. SHIFT + ○ puts it back and it loads. How long is the wait on a large project, and does the audio carry on through it?
 
 Decided (2026-10-26):
