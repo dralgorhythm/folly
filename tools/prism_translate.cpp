@@ -546,7 +546,7 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
         case 2: v[pr::LFO_DEST] = pr::kToLevel; depth = P.lfoDepth; break;   // both: 1 + depth/2 at the top
         default:
             v[pr::LFO_DEST] = model == pr::kWavetable || model == pr::kPd ? pr::kToTimbre : pr::kToMorph;
-            depth = model == pr::kPd ? 2.0f * P.lfoDepth : P.lfoDepth;   // PD: PRISM's TIMBRE moves 0.5 x the LFO, CATHODE's amount the whole
+            depth = model == pr::kPd || model == pr::kWavetable ? 2.0f * P.lfoDepth : P.lfoDepth;   // PRISM's TIMBRE moves 0.5 x the LFO, CATHODE's PD amount and table position the whole
             break;
     }
     // ENV TIMB: CATHODE's ENV > PD moves the PD amount (and a table's position) with the filter envelope, as PRISM's TIMBRE
