@@ -165,8 +165,8 @@ static void testRefusals(const std::vector<uint8_t>& good) {
 }
 
 int main() {
-    gfx::Backdrop fireflies, sandpile, tombola;
-    std::vector<uint8_t> fFile, sFile, tFile;
+    gfx::Backdrop fireflies, sandpile;
+    std::vector<uint8_t> fFile, sFile;
     testPackage("fireflies", fireflies, fFile);
     testPackage("sandpile", sandpile, sFile);
     ok(fireflies.hash != sandpile.hash, "two pictures, two hashes");
