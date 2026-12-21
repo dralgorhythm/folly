@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "app/EventQueue.h"
+#include "app/Harmony.h"
 #include "app/HitRing.h"
 #include "app/Landings.h"
 #include "app/Model.h"
@@ -64,7 +65,7 @@ class NoteSink {
 
 class Sequencer {
    public:
-    Sequencer(Project& pj, Transport& tp, NoteSink& sink) : pj_(pj), tp_(tp), sink_(sink) {}
+    Sequencer(Project& pj, Transport& tp, NoteSink& sink) : pj_(pj), tp_(tp), sink_(sink), harm_(pj, tp) {}
     void setSampleRate(double sr) { sr_ = sr; clockBpm_ = -1; }   // (a run's tick clock takes the new step length at its next step)
 
     // The block [now, now + frames). `nowMs` stamps the lane hit flashes for the LEDs.
@@ -87,7 +88,7 @@ class Sequencer {
     // locks turns into a build in the interrupt, as without it.
     int locksAhead(int li, Lock* out) const;
     // The probe trace (core/Probe.h): each candidate hit ends as one Hit or one Silenced with its reason. Null: no trace (the board's default).
-    void setProbe(core::ProbeSink sink, void* ctx) { probe_ = sink; probeCtx_ = ctx; }
+    void setProbe(core::ProbeSink sink, void* ctx) { probe_ = sink; probeCtx_ = ctx; harm_.setProbe(sink, ctx); }
     // The per-lane hit ring PRINT keeps from (app/HitRing.h): every step hit as decided, its timing offset included. Null: none kept (a MIDI export's
     // sequencer, a test that does not print). Owned by the caller; restarted on every PLAY.
     void setHitRing(HitRing* ring) { ring_ = ring; }
@@ -280,7 +281,6 @@ class Sequencer {
     void landDue(core::Tick t, uint32_t place, bool all);   // the landings due on this step line (all: every one, now)
     // ---- cards (app/Cards.h, design L15, L16, L26): the table lives in the transport; roles are resolved against these counts
     void cardLand(core::Tick t, const core::Landing& l);   // a CardLand or CardLift lands
-    void chordLand(core::Tick t, const core::Landing& l);  // a tapped chord lands (H04b)
     void kitLand(core::Tick t, const core::Landing& l);    // the staged kit lands (app/KitSwap.h)
     void cardsStep(core::Tick t, uint32_t place) {         // a step line: the bar's hit counts roll over; ramps, a spent LIFE lifts on the bar line
         if (place % cap::kStepsPerBar == 0) for (int l = 0; l < kLanes; ++l) { lastBarHits_[l] = barHits_[l]; barHits_[l] = 0; }
@@ -344,38 +344,6 @@ class Sequencer {
     void tickWorld(int s, bool home, uint32_t nowMs);   // home: the shadow's home copy of slot s (TEMP), silent until the landing
     void placeOf(uint32_t gstep, int& gi, int& ps) const;
     void tapHit(int s, int gi, int ps, const worlds::TimedHit& h, core::Tick at, uint32_t nowMs, uint8_t side);
-    int worldPitch(int li, int gi, const LaneHead& lh, int value, core::Tick at, bool raised, int& notch);
-    // ---- harmony (Sequencer.cpp, "harmony"; H03, design 14.3): the chord the band hears and the one dealt for the next bar line, each with its
-    // tones worked out once when it is dealt, so a note reads a table and a lane's voicing is led once per chord.
-    struct HeardChord {
-        core::Tick at = 0;         // the bar line it sounds from (PLAY's step, for the first)
-        core::Tick wanderAt = 0;   // the bar line its slot began on: WANDER's dice hold for the whole slot
-        uint16_t bar = 0;          // bars into its Ground's progression
-        uint16_t serial = 0;       // counts deals: a lane's led voicing is good while its chord's serial holds
-        uint8_t ground = 0, slot = 0, degree = 0, flags = 0;   // flags: ChordFlag (Transport.h)
-        uint8_t scale = 0;         // the scale its quality comes from: the project's, or its parallel when the slot borrows
-        uint8_t pscale = 0xff;     // the project scale its tones were worked out under; 0xff: not yet (worked out on a pitched lane's first note)
-        int root = 0;              // its root, semitones above the tonic
-        int iv[kMaxChordNotes] = {};   // its tones above the root, stacked to a ninth (a triad reads the first three)
-    };
-    static constexpr core::Tick kNoAdvance = 0xffffffffu;
-    static Follow laneFollowOf(const LaneHead& h) { const Follow f = (Follow)h.pitch; return f == Follow::Key || f == Follow::Chord ? f : Follow::Free; }   // AUTO: FREE until sounds carry roles
-    // The chord sounding at tick t, its tones worked out (once per chord and SCALE: a Ground of FREE lanes never pays for them)
-    const HeardChord& chordAt(core::Tick t) {
-        HeardChord& c = queued_.at > chord_.at && t >= queued_.at ? queued_ : chord_;
-        if (c.pscale != pj_.scale) dealTones(c);
-        return c;
-    }
-    void startHarmony(core::Tick at);
-    void stepHarmony(core::Tick tick, int ps);
-    void deal(HeardChord& c, int gi, core::Tick at, const HeardChord* from, int startBar);
-    void dealTones(HeardChord& c);
-    void dealQueued(core::Tick at, int gi);
-    void publishChords();
-    int harmonyNote(int root, Follow f, int notch, const HeardChord& c) const;
-    int pitchedNotes(int li, Follow f, const StepRead& st, const HeardChord& c, int* out);
-    int chordVoicing(int li, const HeardChord& c, int tonic, int notch, int* out);
-    int strayed(int li, int pct, Follow f, int note, core::Tick t, uint32_t k) const;
     void hearAhead(int li, int j, uint32_t place, core::TickPos pos, uint32_t dice, bool fill);
     void hear(int li, core::Tick t, int vel, int value, int rank, uint8_t from, uint8_t side = 0);   // side: a shadowed slot's sideTag, else 0
     int heardBy(int s, bool home, int li, core::Tick w, worlds::WorldHit* out, int cap);
@@ -466,13 +434,7 @@ class Sequencer {
     uint8_t groundSwing_ = kFollowSwing;
     int clockBpm_ = -1, clockSwing_ = -1;   // the tempo and swing the tick clock runs at (process: a new one takes hold at the next step)
     void readTempo() { const Ground& g = ground(); groundBpm_ = g.bpm; groundSwing_ = g.swing; }
-    HeardChord chord_, queued_;   // sounding, and dealt for the next bar line (queued_.at > chord_.at while one waits)
-    core::Tick advanceAt_ = kNoAdvance;   // ADV_WORLD: the earliest hit on the progression's channel not yet spent on a change
-    core::Tick advanceSpent_ = 0;         // the bar line of the last world-driven change: a hit before it (one burst) is spent
-    uint16_t chordSerial_ = 0;
-    int voice_[kLanes][kMaxChordNotes] = {};   // each CHORD lane's last led voicing, before SPREAD (voiceLead's prev)
-    uint8_t voiceN_[kLanes] = {};
-    uint16_t voiceSerial_[kLanes] = {}, voiceKey_[kLanes] = {};   // the chord and (notch, stack, spread) it was led for
+    Harmony harm_;   // the progression and what KEY and CHORD lanes play in it (app/Harmony.h)
     static_assert(kLanes <= 16, "early_ has a bit per lane");
     uint16_t barHits_[kLanes] = {};       // hits each lane sounded in this bar so far
     uint16_t lastBarHits_[kLanes] = {};   // ... and in the last whole bar (a card's busiest)

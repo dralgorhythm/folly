@@ -111,8 +111,8 @@ def firmware():
         fw["worlds"][w] = {"knobs": knobs[:KNOBS], "channels": chans[:CHANNELS], "presets": presets}
     theory = open(os.path.join(SRC, "app", "Theory.h")).read()
     fw["notes"] = re.findall(r'"([A-G]#?)"', block(theory, "kNoteNames[12]"))
-    fw["scales"] = re.findall(r'\{"([A-Z ]+)",\s*\d+,', block(theory, "static const Scale kScales[]"))
-    fw["chords"] = re.findall(r'\{"([A-Z0-9]+)",\s*\d+,\s*\{', block(theory, "static const Chord kChords[]"))
+    fw["scales"] = re.findall(r'\{"([A-Z ]+)",\s*\d+,', block(theory, "Scale kScales[]"))
+    fw["chords"] = re.findall(r'\{"([A-Z0-9]+)",\s*\d+,\s*\{', block(theory, "Chord kChords[]"))
     roles = open(os.path.join(SRC, "app", "Roles.h")).read()
     for m in re.finditer(r"\{Role::(\w+), \"(\w+)\", RoleGroup::(\w+), Follow::(\w+),", roles):
         if m.group(3) != "None":
