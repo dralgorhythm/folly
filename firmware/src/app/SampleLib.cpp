@@ -233,6 +233,8 @@ uint8_t SampleLib::roleOfFolder(const char* folder) {
     return n > 1 && upc(w[n - 1]) == 'S' ? roleOfWord(w, n - 1) : 0;   // KICKS, Hats
 }
 
+constexpr int kTagFields = 3;   // the columns the device reads: name, role, root
+
 int SampleLib::applyTags(int first, int end, const char* text, size_t n, size_t* used) {
     int tagged = 0;
     size_t at = 0;
@@ -240,14 +242,14 @@ int SampleLib::applyTags(int first, int end, const char* text, size_t n, size_t*
         size_t eol = at;
         while (eol < n && text[eol] != '\n') ++eol;
         if (eol == n && used) break;   // a part line: the caller reads on
-        const char* f[3] = {text + at, nullptr, nullptr};
-        size_t len[3] = {0, 0, 0};
+        const char* f[kTagFields] = {text + at, nullptr, nullptr};
+        size_t len[kTagFields] = {0, 0, 0};
         int k = 0;
-        for (size_t i = at; i <= eol && k < 3; ++i) {
+        for (size_t i = at; i <= eol && k < kTagFields; ++i) {
             if (i == eol || text[i] == '\t' || text[i] == '\r') {
                 len[k] = (size_t)(text + i - f[k]);
                 if (i == eol || text[i] == '\r') { ++k; break; }
-                if (++k < 3) f[k] = text + i + 1;
+                if (++k < kTagFields) f[k] = text + i + 1;
             }
         }
         at = eol + 1;
@@ -262,7 +264,7 @@ int SampleLib::applyTags(int first, int end, const char* text, size_t n, size_t*
         if (hit < 0) continue;
         items[hit].role = roleOfWord(f[1], len[1]);   // (a role the device has no use for, BREAK or VOX: none)
         int root = 0;
-        for (size_t i = 0; k > 2 && i < len[2] && f[2][i] >= '0' && f[2][i] <= '9'; ++i) root = root * 10 + (f[2][i] - '0');
+        for (size_t i = 0; k == kTagFields && i < len[2] && f[2][i] >= '0' && f[2][i] <= '9'; ++i) root = root * 10 + (f[2][i] - '0');
         items[hit].root = (uint8_t)(root > 0 && root < 128 ? root : 0);
         ++tagged;
     }
