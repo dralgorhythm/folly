@@ -37,7 +37,7 @@ constexpr int kOscs = kSaws + 1;
 #define PRISM_COLD __attribute__((noinline))
 #endif   // phases a voice keeps: SUPERSAW's saws, or VA's two oscillators and their two sync masters
 
-const char* const kModelNames[] = {"VA", "PWM", "SUPERSAW", "WAVETABLE"};
+const char* const kModelNames[] = {"VA", "PWM", "SUPERSAW", "WAVETABLE", "FOLD", "CHIP", "ADDITIVE", "FORMANT"};
 const char* const kFilterNames[] = {"LP", "BP", "HP", "LADDER"};
 const char* const kDestNames[] = {"PITCH", "TIMBRE", "CUTOFF", "MORPH"};
 const char* const kShapeNames[] = {"SINE", "TRI", "SAW", "HOLD"};
@@ -50,6 +50,22 @@ static_assert(sizeof kShapeNames / sizeof kShapeNames[0] == kLfoShapes, "a name 
 // and spread, so seven saws never start as one loud edge).
 constexpr float kSawSpread[kSaws] = {0.0f, -0.34f, 0.34f, -0.67f, 0.67f, -1.0f, 1.0f};
 constexpr uint32_t kSawPhase[kSaws] = {0u, 0x2F1A0000u, 0x9B3C0000u, 0x5D7E0000u, 0xC4210000u, 0x1E8B0000u, 0x7A650000u};
+
+// CHIP: the arpeggios TIMBRE steps through (semitones over the note; off, then the console-tracker staples), and the pulse widths SHAPE
+// picks before the 4-bit triangle.
+constexpr int kArpSets = 8, kArpSteps = 4;
+constexpr int8_t kArp[kArpSets][kArpSteps] = {{0, 0, 0, 0}, {0, 12, 0, 12}, {0, 7, 12, 7}, {0, 4, 7, 12}, {0, 3, 7, 12}, {0, 4, 7, 11},
+                                              {0, 5, 7, 12}, {0, 12, 24, 12}};
+constexpr float kChipWidth[] = {0.125f, 0.25f, 0.5f};
+constexpr int kChipWidths = (int)(sizeof kChipWidth / sizeof kChipWidth[0]);
+
+// ADDITIVE: up to this many sine partials, summed by the Chebyshev recurrence (two multiplies and two adds a partial).
+constexpr int kPartials = 24;
+static_assert(kPartials % 2 == 0, "addBlock sums partials in pairs");
+// FORMANT: three formants per vowel (Hz) and their levels, A E I O U across SHAPE (Peterson and Barney's averages, rounded).
+constexpr int kFormants = 3, kVowels = 5;
+constexpr float kVowelHz[kVowels][kFormants] = {{800, 1150, 2900}, {400, 1600, 2700}, {300, 2300, 3000}, {450, 800, 2830}, {325, 700, 2530}};
+constexpr float kFormantLevel[kFormants] = {1.0f, 0.63f, 0.3f};
 
 enum Stage : uint8_t { kIdleStage, kAttack, kDecay, kRelease };   // 0: the all-zero voice is idle
 
@@ -79,9 +95,14 @@ struct Block {
     float g, k, a1, a2, a3;            // the filter: SVF (g, k, a1..a3), or ladder (k; a1 = 1/(1+g), a2 = 1/(1+k G^4))
     float G, G2, G3, norm;
     float drive, driveNorm, dcR;
-    int f0, f1;                        // WAVETABLE: the two frames read and the crossfade between them
+    int f0, f1;                        // WAVETABLE (and CHIP's triangle): the two frames read and the crossfade between them
     float mix, incCycles;
-    uint8_t n, sync;                   // oscillators running; VA's hard sync on
+    float foldA, foldBias, triMix;     // FOLD: the folder's gain and offset (cycles of its sine), the source's sine-to-triangle mix
+    float amp[kPartials];              // ADDITIVE: each partial's level (FORMANT: the first kFormants are the formants' levels)
+    float ratio[kFormants];            // FORMANT: each formant's frequency over the pitch
+    float breath;                      // FORMANT: noise under the pitch window
+    int np;                            // ADDITIVE: partials sounding
+    uint8_t n, sync, table;            // oscillators running; VA's hard sync on; CHIP reading its triangle table
 };
 
 // All-zero bytes are an idle voice: the pool zeroes a voice once when it binds it to a lane.
@@ -102,7 +123,7 @@ struct Voice {
     float last;
     uint32_t seed;
     int32_t ctl;
-    uint8_t stage, active, fresh, oneShot;
+    uint8_t stage, active, fresh, oneShot, arp;   // arp: CHIP's arpeggio step
 };
 static_assert(sizeof(Patch) <= (size_t)cap::kPatchBytes, "PRISM patch over the cap");
 static_assert(sizeof(Voice) <= (size_t)cap::kVoiceBytes, "PRISM voice over the cap");
@@ -153,6 +174,10 @@ PRISM_COLD void start(void* voice, const void* patch, const NoteEvent& ev, const
     const float last = v.last;
     v = Voice{};
     for (int i = 0; i < kSaws; ++i) v.ph[i] = P.model == kSupersaw ? kSawPhase[i] : 0u;
+    if (P.model == kChip) {   // a pulse starts halfway through its high part: the cycle is symmetric, so a fast decay leaves no offset
+        const int region = (int)(P.shape * ((float)kChipWidths + 0.999f));
+        if (region < kChipWidths) v.ph[0] = 0u - (uint32_t)(kChipWidth[region] * 2147483648.0f);
+    }
     v.pitch = P.tune + (ev.note >= 0 ? (float)(ev.note - 60) : 0.0f) + (float)ev.detune * 0.01f;   // detune: cents (design L22)
     v.vel = (float)ev.vel * (1.0f / 127.0f);
     v.decayK = P.decayK; v.relK = P.relK;
@@ -226,11 +251,12 @@ inline float since(uint32_t ph, uint32_t x, uint32_t inc) { return (float)(uint3
 
 // One oscillator's sample, scaled by g, with its steps' corrections on held; hard-synced to a master when kSync. kKind picks the naive wave
 // at compile time: SUPERSAW reads a saw alone and PWM a pulse alone, VA the full mix.
-enum Kind { kMix, kSawOnly, kPulseOnly };
+enum Kind { kMix, kSawSq, kSawOnly, kPulseOnly };   // kSawSq: VA past its triangle third (no triangle term to compute)
 template <int kKind>
 inline float naiveK(const Wave& W, uint32_t ph) {
     if (kKind == kSawOnly) return 1.0f - (float)(ph >> 8) * (2.0f / 16777216.0f);
     if (kKind == kPulseOnly) return (ph < W.w ? 1.0f : -1.0f) - W.dc;
+    if (kKind == kSawSq) return W.aSaw * (1.0f - (float)(ph >> 8) * (2.0f / 16777216.0f)) + (ph < W.w ? W.aSq : -W.aSq) - W.dc;
     return naive(W, ph);
 }
 // One oscillator over a block, scaled by g, added into out[0..m-1] one sample late: held is its previous sample, which takes the look-ahead
@@ -242,9 +268,10 @@ void oscBlock(uint32_t& psRef, uint32_t& pmRef, uint32_t incS, float rS, uint32_
     const Wave W = Wref;
     uint32_t ps = psRef, pm = pmRef;
     float held = heldRef;
-    const float jw = g * (kKind == kMix ? 2.0f * (W.aSq + W.aSaw) : 2.0f);    // the wrap: saw and pulse both rise 2
-    const float je = g * (kKind == kMix ? -2.0f * W.aSq : -2.0f);             // the pulse's falling edge
-    const bool edges = kKind == kPulseOnly || (kKind == kMix && W.aSq != 0.0f);
+    constexpr bool kMixed = kKind == kMix || kKind == kSawSq;
+    const float jw = g * (kMixed ? 2.0f * (W.aSq + W.aSaw) : 2.0f);    // the wrap: saw and pulse both rise 2
+    const float je = g * (kMixed ? -2.0f * W.aSq : -2.0f);             // the pulse's falling edge
+    const bool edges = kKind == kPulseOnly || (kMixed && W.aSq != 0.0f);
     for (int j = 0; j < m; ++j) {
         float cur;
         bool reset = false;
@@ -281,9 +308,15 @@ __attribute__((noinline)) void stepBlock(Voice& v, float* buf, int m) {
     const Block& b = v.b;
     for (int j = 0; j < m; ++j) buf[j] = 0.0f;
     if (kModel == kVa) {
+        const bool tri = b.wave[0].aTri != 0.0f;
         for (int k = 0; k < 2 * b.n; k += 2) {   // two oscillators at most, each a slave phase and its sync master
-            if (b.sync) oscBlock<kMix, true>(v.ph[k], v.ph[k + 1], b.inc[k], b.rinc[k], b.inc[k + 1], b.rinc[k + 1], b.wave[0], b.gain[k], v.held[k], buf, m);
-            else oscBlock<kMix, false>(v.ph[k], v.ph[k + 1], b.inc[k], b.rinc[k], 0u, 0.0f, b.wave[0], b.gain[k], v.held[k], buf, m);
+            if (b.sync) {
+                if (tri) oscBlock<kMix, true>(v.ph[k], v.ph[k + 1], b.inc[k], b.rinc[k], b.inc[k + 1], b.rinc[k + 1], b.wave[0], b.gain[k], v.held[k], buf, m);
+                else oscBlock<kSawSq, true>(v.ph[k], v.ph[k + 1], b.inc[k], b.rinc[k], b.inc[k + 1], b.rinc[k + 1], b.wave[0], b.gain[k], v.held[k], buf, m);
+            } else {
+                if (tri) oscBlock<kMix, false>(v.ph[k], v.ph[k + 1], b.inc[k], b.rinc[k], 0u, 0.0f, b.wave[0], b.gain[k], v.held[k], buf, m);
+                else oscBlock<kSawSq, false>(v.ph[k], v.ph[k + 1], b.inc[k], b.rinc[k], 0u, 0.0f, b.wave[0], b.gain[k], v.held[k], buf, m);
+            }
         }
     } else if (kModel == kPwm) {
         for (int k = 0; k < b.n; ++k) oscBlock<kPulseOnly, false>(v.ph[k], v.ph[k], b.inc[k], b.rinc[k], 0u, 0.0f, b.wave[k], b.gain[k], v.held[k], buf, m);
@@ -321,6 +354,64 @@ __attribute__((noinline)) void wtBlock(Voice& v, float* buf, int m) {
     v.iPrev = prev;
 }
 
+// ADDITIVE: sum b.np sine partials of the phase, sin(k x) by the recurrence s(k+1) = 2 cos(x) s(k) - s(k-1), restarted from the exact
+// sine and cosine every sample (no drift).
+__attribute__((noinline)) void addBlock(Voice& v, float* buf, int m) {
+    const Block& b = v.b;
+    uint32_t ph = v.ph[0];
+    const uint32_t inc = b.inc[0];
+    const int np = b.np;                     // even: setBlock pads with a silent partial
+    const float* amp = b.amp;
+    for (int j = 0; j < m; ++j) {
+        ph += inc;
+        const float s1 = sinCycles(cyclesOf(ph)), c2 = 2.0f * sinCycles(cyclesOf(ph) + 0.25f);
+        float lo = 0.0f, hi = s1, sum = 0.0f;   // sin((k-1) x), sin(k x): two partials a turn, so the pair never needs moving
+        for (int k = 0; k < np; k += 2) {
+            sum += amp[k] * hi;
+            lo = c2 * hi - lo;                  // sin((k+2) x)
+            sum += amp[k + 1] * lo;
+            hi = c2 * lo - hi;                  // sin((k+3) x)
+        }
+        buf[j] = sum;
+    }
+    v.ph[0] = ph;
+}
+
+// FORMANT: a formant oscillator. Each pitch period restarts three sines at the formants' frequencies under one window, (1 - p)^2 over the
+// period: it closes to 0 with a flat slope before the restart, so the restart has no step; the spectrum is the pitch's harmonics shaped by
+// three peaks at the formants. Breath is noise under the same window (an aspirated voice pulses with its pitch).
+__attribute__((noinline)) void formantBlock(Voice& v, float* buf, int m) {
+    const Block& b = v.b;
+    uint32_t ph = v.ph[0], seed = v.seed;
+    const uint32_t inc = b.inc[0];
+    const float r0 = b.ratio[0], r1 = b.ratio[1], r2 = b.ratio[2], a0 = b.amp[0], a1 = b.amp[1], a2 = b.amp[2], br = b.breath;
+    for (int j = 0; j < m; ++j) {
+        ph += inc;
+        const float p = (float)ph * kInvPhase, q = 1.0f - p, w = q * q;
+        float y = a0 * sinCycles(p * r0) + a1 * sinCycles(p * r1) + a2 * sinCycles(p * r2);
+        if (br > 0.0f) y += br * dsp::white(seed);
+        buf[j] = w * y;
+    }
+    v.ph[0] = ph;
+    v.seed = seed;
+}
+
+// FOLD: a sine-to-triangle source through a sine folder, sin(2 pi (foldA x + foldBias)). The folder's output stays band-limited to about
+// (pi/2 gain + 1) harmonics, so setBlock caps the gain by pitch instead of oversampling; foldBias tilts it toward the even harmonics.
+__attribute__((noinline)) void foldBlock(Voice& v, float* buf, int m) {
+    const Block& b = v.b;
+    uint32_t ph = v.ph[0];
+    const uint32_t inc = b.inc[0];
+    const float a = b.foldA, bias = b.foldBias, t = b.triMix;
+    for (int j = 0; j < m; ++j) {
+        ph += inc;
+        const float s = sinCycles(cyclesOf(ph));
+        const float tri = 1.0f - 4.0f * fabsf((float)(ph + 0x40000000u) * kInvPhase - 0.5f);   // in phase with the sine: 0, rising
+        buf[j] = sinCycles(a * (s + t * (tri - s)) + bias);
+    }
+    v.ph[0] = ph;
+}
+
 // ---------------------------------------------------------------------------------------------------------------------------------
 // Control-rate only: the polynomials once each, called, not inlined at every use (setBlock runs once per 16 samples; flash is the scarcer).
 __attribute__((noinline)) float ex2(float x) { return lean::fastExp2(x); }
@@ -344,7 +435,7 @@ float lfoValue(Voice& v, const Patch& P) {
 float hzOf(float semis) { return 440.0f * ex2((semis - 69.0f) * (1.0f / 12.0f)); }
 
 PRISM_COLD void setBlock(Voice& v, const Patch& P, const ModIn& mod) {
-    const float lfo = P.lfoDepth * lfoValue(v, P);
+    const float lfo = P.lfoDepth > 0.0f ? P.lfoDepth * lfoValue(v, P) : 0.0f;   // no depth: no LFO to run
     const float timbre = fclamp(P.timbre + mod.listen[0] + P.velTimb * (v.vel - 1.0f) + (P.dest == kToTimbre ? 0.5f * lfo : 0.0f), 0.0f, 1.0f);
     const float morph = fclamp(P.morph + mod.listen[1] + (P.dest == kToMorph ? 0.5f * lfo : 0.0f), 0.0f, 1.0f);
     const float shape = P.shape;
@@ -417,6 +508,82 @@ PRISM_COLD void setBlock(Voice& v, const Patch& P, const ModIn& mod) {
             for (int k = 0; k < b.n; ++k) b.gain[k] *= norm;
             break;
         }
+        case kFold: {
+            const float a = 1.0f + 11.0f * timbre * sqrtf(timbre);           // 1: a rounded sine; 12: a dozen folds
+            const float most = (0.4f / cyc - 1.0f) * (2.0f / lean::kPi);    // the gain whose harmonics reach 0.4 of the rate
+            b.foldA = 0.25f * fclamp(a, 1.0f, most > 1.0f ? most : 1.0f);
+            b.foldBias = 0.25f * morph;
+            b.triMix = shape;
+            b.inc[0] = incOf(cyc);
+            b.n = 1;
+            break;
+        }
+        case kChip: {
+            const int set = (int)(timbre * ((float)kArpSets - 0.001f));
+            const uint32_t o = v.wobPh;                                         // the arpeggio clock: 4 .. 64 steps a second
+            v.wobPh += (uint32_t)(4.0f * ex2(4.0f * morph) * P.invSr * (float)kCtl * 4294967296.0f);
+            if (v.wobPh < o) v.arp = (uint8_t)((v.arp + 1) % kArpSteps);
+            const float c = set ? hzOf(semis + (float)kArp[set][v.arp]) * P.invSr : cyc;
+            const int region = (int)(shape * ((float)kChipWidths + 0.999f));
+            b.n = 1;
+            b.inc[0] = incOf(c);
+            b.table = region >= kChipWidths;
+            if (b.table) {   // the 4-bit triangle, read like a wavetable frame
+                b.f0 = b.f1 = kWtChipTri;
+                b.mix = 0.0f;
+                b.incCycles = (float)b.inc[0] * kInvPhase;
+                v.iPrev = integral(b, v.ph[0]);
+            } else {
+                Wave& W = b.wave[0];
+                W = Wave{};
+                W.aSq = 1.0f;
+                W.w = (uint32_t)(kChipWidth[region] * 4294967296.0f);
+                W.dc = 2.0f * kChipWidth[region] - 1.0f;
+                b.gain[0] = 1.0f / (2.0f - 2.0f * kChipWidth[region]);   // the high part's peak at 1: a narrow pulse is all positive spike
+            }
+            break;
+        }
+        case kAdditive: {
+            const float want = 1.0f + (float)(kPartials - 1) * shape;               // partials asked for (the last one fades in)
+            const float fit = 0.45f / cyc;                                           // partials under 0.45 of the rate
+            const float top = want < fit ? want : fit;
+            b.np = (int)top + 1 > kPartials ? kPartials : (int)top + 1;
+            const float slope = 2.5f * (1.0f - timbre);                               // 2.5: dark, 0: every partial at the fundamental's level
+            const float even = morph < 0.5f ? 2.0f * morph : 1.0f;                    // 0: odd partials only (hollow)
+            const float odd = morph < 0.5f ? 1.0f : 2.0f - 2.0f * morph;              // 1: even partials only over the fundamental (octaves)
+            float pw = 0.0f;
+            for (int k = 0; k < b.np; ++k) {
+                const int h = k + 1;
+                float a = ex2(-slope * lean::fastLog2((float)h)) * (h == 1 ? 1.0f : (h & 1 ? odd : even));
+                if ((float)h > top) a *= top - (float)(h - 1);                       // the last partial's share
+                b.amp[k] = a;
+                pw += a * a;
+            }
+            const float norm = 0.8f / sqrtf(pw > 1e-6f ? pw : 1.0f);
+            for (int k = 0; k < b.np; ++k) b.amp[k] *= norm;
+            if (b.np & 1) b.amp[b.np++] = 0.0f;                                       // even, for addBlock's pairs (kPartials is even)
+            b.inc[0] = incOf(cyc);
+            b.n = 1;
+            break;
+        }
+        case kFormant: {
+            const float pos = shape * (float)(kVowels - 1);
+            const int i = (int)pos < kVowels - 1 ? (int)pos : kVowels - 2;
+            const float f = pos - (float)i, shift = ex2(1.2f * (timbre - 0.5f));    // TIMBRE: the formants 0.66 .. 1.5 times
+            const float hz = cyc * P.sr;
+            float tot = 0.0f;
+            for (int k = 0; k < kFormants; ++k) {
+                const float fhz = fclamp((kVowelHz[i][k] + f * (kVowelHz[i + 1][k] - kVowelHz[i][k])) * shift, 0.0f, 0.45f * P.sr);
+                b.ratio[k] = fhz / hz;
+                b.amp[k] = kFormantLevel[k];
+                tot += kFormantLevel[k];
+            }
+            for (int k = 0; k < kFormants; ++k) b.amp[k] *= 1.4f / tot;
+            b.breath = 0.6f * morph;
+            b.inc[0] = incOf(cyc);
+            b.n = 1;
+            break;
+        }
         default: {   // kWavetable
             const int bank = (int)fclamp(shape * (float)kWtBanks, 0.0f, (float)(kWtBanks - 1));
             const uint32_t wobInc = (uint32_t)((0.3f + 2.7f * morph) * P.invSr * (float)kCtl * 4294967296.0f);
@@ -436,9 +603,11 @@ PRISM_COLD void setBlock(Voice& v, const Patch& P, const ModIn& mod) {
     const int running = P.model == kVa ? 2 * b.n : b.n;   // VA: each oscillator and its master
     for (int k = 0; k < running; ++k) b.rinc[k] = b.inc[k] ? 1.0f / (float)b.inc[k] : 0.0f;
     b.subInc = incOf(cyc * 0.5f);
-    b.subS = sin1((float)b.subInc * kInvPhase);
-    b.subC = sin1((float)b.subInc * kInvPhase + 0.25f);
-    v.subY = sin1(cyclesOf(v.subPh)); v.subX = sin1(cyclesOf(v.subPh) + 0.25f);
+    if (P.sub > 0.0f) {   // the rotation's step and its start (four sines: only for a voice that plays its sub)
+        b.subS = sin1((float)b.subInc * kInvPhase);
+        b.subC = sin1((float)b.subInc * kInvPhase + 0.25f);
+        v.subY = sin1(cyclesOf(v.subPh)); v.subX = sin1(cyclesOf(v.subPh) + 0.25f);
+    }
     v.subPh += b.subInc * (uint32_t)kCtl;
     // the filter
     const float oct = P.cutoff + P.fenv * v.fenv + P.keytrk * (v.pitch - 60.0f) * (1.0f / 12.0f) + 3.0f * P.velCut * (v.vel - 1.0f)
@@ -461,8 +630,10 @@ PRISM_COLD void setBlock(Voice& v, const Patch& P, const ModIn& mod) {
         b.a2 = g * b.a1;
         b.a3 = g * b.a2;
     }
-    b.drive = 1.0f + 6.0f * P.drive;
-    b.driveNorm = 1.0f / tanh1(b.drive);
+    if (P.drive > 0.0f) {
+        b.drive = 1.0f + 6.0f * P.drive;
+        b.driveNorm = 1.0f / tanh1(b.drive);
+    }
     b.dcR = 1.0f - 2.0f * lean::kPi * 8.0f * P.invSr;   // 8 Hz
     v.fenv *= P.fdecBlk;
 }
@@ -505,11 +676,12 @@ __attribute__((noinline)) void bodyBlock(Voice& v, const Patch& P, int mode, flo
             s1 = 2.0f * v2 - s1;
             y = mode == kLp ? v2 : (mode == kBp ? k * v1 : x - k * v1 - v2);   // the band-pass normalised: unity at its peak
         }
-        // a DC blocker (a decaying asymmetric wave has an offset, and lanes sum), then a soft ceiling: a resonant, driven voice tops out at
-        // full scale before the envelope instead of running away
-        const float h = y - dcx + dcR * dcy;
-        dcx = y; dcy = h;
-        buf[j] = 1.5f * lean::softClip(h * (2.0f / 3.0f));   // unity for small signals, a ceiling of 1
+        // a soft ceiling (a resonant, driven voice tops out at full scale before the envelope instead of running away), then a DC blocker:
+        // the ceiling bends an asymmetric wave (a narrow pulse) into an offset, and lanes sum
+        const float c = 1.5f * lean::softClip(y * (2.0f / 3.0f));   // unity for small signals, a ceiling of 1
+        const float h = c - dcx + dcR * dcy;
+        dcx = c; dcy = h;
+        buf[j] = h;
     }
     v.s[0] = s0; v.s[1] = s1; v.s[2] = s2; v.s[3] = s3; v.dcx = dcx; v.dcy = dcy;
     v.subX = sx; v.subY = sy; v.seed = seed;
@@ -544,6 +716,14 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                     case kVa: stepBlock<kVa>(v, buf, m); break;
                     case kPwm: stepBlock<kPwm>(v, buf, m); break;
                     case kSupersaw: stepBlock<kSupersaw>(v, buf, m); break;
+                    case kFold: foldBlock(v, buf, m); break;
+                    case kAdditive: addBlock(v, buf, m); break;
+                    case kFormant: formantBlock(v, buf, m); break;
+                    case kChip:
+                        if (!v.b.table) { stepBlock<kPwm>(v, buf, m); break; }
+                        wtBlock(v, buf, m);
+                        if (v.held[0] != 0.0f) { buf[0] += v.held[0]; v.held[0] = 0.0f; }   // the pulse's last held sample, once
+                        break;
                     default: wtBlock(v, buf, m); break;
                 }
                 if (ftype == kLadder) bodyBlock<kLadder>(v, P, ftype, buf, m);
@@ -576,13 +756,17 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
 // oscillators by how many run.
 PRISM_COLD float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
-    // fitted to the QEMU rows (M7 instructions against lean.voice1): the voice, envelopes and SVF 0.55, the ladder 0.2 more
-    float c = 0.55f + (P.ftype == kLadder && !P.ladderOff ? 0.2f : 0.0f) + (P.drive > 0.0f ? 0.05f : 0.0f) + (P.sub > 0.0f ? 0.1f : 0.0f);
+    // fitted to the QEMU rows (M7 instructions against lean.voice1): the voice, envelopes and SVF 0.48, the ladder 0.2 more
+    float c = 0.48f + (P.ftype == kLadder && !P.ladderOff ? 0.2f : 0.0f) + (P.drive > 0.0f ? 0.05f : 0.0f) + (P.sub > 0.0f ? 0.17f : 0.0f);
     switch (P.model) {
-        case kVa: c += (P.timbre > 0.0f ? 0.64f : 0.35f) * (P.morph > 0.001f ? 1.4f : 1.0f); break;
-        case kPwm: c += 0.25f * (float)(P.morph > 0.0f ? P.ens : 1); break;
+        case kVa: c += (P.timbre > 0.0f ? 0.57f : 0.32f) * (P.morph > 0.001f ? 1.4f : 1.0f); break;
+        case kPwm: c += 0.26f * (float)(P.morph > 0.0f ? P.ens : 1); break;
         case kSupersaw: c += 0.17f * (float)P.saws; break;
-        default: c += 0.32f; break;
+        case kFold: c += 0.5f; break;
+        case kChip: c += 0.35f; break;
+        case kAdditive: c += 0.49f + 0.06f * (1.0f + (float)(kPartials - 1) * P.shape); break;   // about 0.06 u a partial
+        case kFormant: c += 0.72f; break;
+        default: c += 0.34f; break;
     }
     return c;
 }
@@ -641,6 +825,10 @@ const Preset kPresets[] = {
     {"PWM PAD",  {kPwm,       350,  250, 700,   0,  30, 600,   0,    620, 150, kLp,      150, 900, 400,   0, 100,  250, 2000,  0, 600,  500,  0, kToPitch,  kSine}},
     {"HYPER",    {kSupersaw,  600, 1000, 500,   0,   0, 600, 200,    700, 250, kLp,      250, 350, 400,   0, 300,    2, 650,   0, 250,  500,  0, kToPitch,  kSine}},
     {"GLASS",    {kWavetable, 100,  600, 300,   0,   0, 720, 400,    850, 100, kLp,      200, 300, 300,   0, 200,    1, 420,   0, 200,  500,  0, kToPitch,  kSine}},
+    {"FOLD PLUCK", {kFold,    300,  550, 150,   0,   0, 600, 400,    800, 150, kLp,      300, 300, 400,   0, 300,    1, 600,   0, 200,  500,  0, kToPitch,  kSine}},
+    {"CHIP ARP", {kChip,      400,  400, 650,   0,   0, 720,   0,   1000,   0, kLp,        0, 400, 500,   0,   0,    1, 700,   0, 150,  500,  0, kToPitch,  kSine}},
+    {"DRAWBAR",  {kAdditive,  300,  550, 700,   0,   0, 600,   0,    900,   0, kLp,        0, 400, 500,   0,   0,    5, 900, 800, 120,  550, 60, kToPitch,  kSine}},
+    {"CHOIR",    {kFormant,     0,  500, 150,   0,   0, 480,   0,    800, 100, kLp,       0, 400, 300,   0,   0,  300, 1600, 700, 900,  450, 80, kToPitch,  kSine}},
 };
 const int kPresetCount = (int)(sizeof kPresets / sizeof kPresets[0]);
 

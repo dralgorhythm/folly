@@ -14,6 +14,7 @@
 #include "app/modes/FxMode.h"
 #include "app/modes/MixerMode.h"
 #include "app/modes/PlayMode.h"
+#include "app/modes/HarmonyMode.h"
 #include "app/modes/ProjectMode.h"
 #include "app/modes/RecordMode.h"
 #include "app/modes/SaveMode.h"
@@ -38,7 +39,7 @@ class Ui : public Panel, public ViewSource {
     Ui(Project& pj, Transport& tp, const SampleLib& lib, Services& sv)
         : Panel(pj, tp, lib, sv),
           playMode_(*this), projectMode_(*this), stepMode_(*this), soundMode_(*this),
-          mixerMode_(*this, fxMode_), browseMode_(*this), saveMode_(*this), fxMode_(*this), recordMode_(*this), worldMode_(*this), listenMode_(*this), temp_(tp.temp) { syncLoaded(); }
+          mixerMode_(*this, fxMode_), browseMode_(*this), saveMode_(*this), fxMode_(*this), recordMode_(*this), worldMode_(*this), listenMode_(*this), harmonyMode_(*this), temp_(tp.temp) { syncLoaded(); }
 
     // ---- input (main loop)
     // For the debug hook (board/DebugHook.h): put `part` on screen, find preset `id` in the BROWSE list and load it, as OK does. False if there is
@@ -88,6 +89,7 @@ class Ui : public Panel, public ViewSource {
     float recLevel() const { return recSess_.level(); }   // the meter, 0..1
     int mixSub() const { return mixerMode_.sub(); }
     void settle() override;   // the UI's state made valid for the model as it is now (also before drawing)
+    int harmonySlot() const { return harmonyMode_.slot(); }   // HARMONY: the progression's slot cursor
     int fxRow() const { return fxMode_.row(); }       // FX SLOTS: the row on show (FxMode::Row)
     // THROW (design 12.2, T24): the lanes thrown into send slot `slot`, a bit per lane (held or latched)
     uint32_t thrown(int slot) const { return slot >= 0 && slot < cap::kSendSlots ? throwHeld_[slot] | throwLatch_[slot] : 0; }
@@ -239,6 +241,7 @@ class Ui : public Panel, public ViewSource {
     RecordMode recordMode_;     //   (none: the session is the panel's, above)
     WorldMode worldMode_;       //   the world slot on show
     ListenMode listenMode_;     //   the selected lane's four listen columns
+    HarmonyMode harmonyMode_;   //   INFO's face, the progression's slot cursor
     Temp temp_;                 // TEMP's main-loop side (app/Temp.h): its log is the transport's
 
     mutable Ladder ladder_;   // a cache: ladder() rebuilds it when the signature moves

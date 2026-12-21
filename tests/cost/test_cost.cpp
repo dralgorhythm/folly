@@ -421,6 +421,29 @@ static void testGovernor() {
         }
         CHECK(changes < 2 * 8 + 4);
     }
+    {   // #408 (K4 full mix): the smoothed load is low but onset blocks peak near panic, and the amp step is ~0.09 of a block. Giving it back
+        // overran on the next onset, climbed, and repeated about once a second. A spike every 700 blocks, 60 s of blocks:
+        auto plant = [](int lv, int i) { return (lv == 0 ? 0.62f : 0.53f) + (i % 700 == 699 ? 0.37f : 0.0f); };
+        auto run = [&](Governor& g, float giveBack, int blocks, int& changes, int& overruns, bool spikes = true) {
+            int last = g.level(); changes = overruns = 0;
+            for (int i = 0; i < blocks; ++i) {
+                const float load = spikes ? plant(g.level(), i) : (g.level() == 0 ? 0.40f : 0.31f);
+                if (load >= 0.97f) ++overruns;
+                g.update(load, 3, g.level() > 0 ? giveBack : 0.0f);
+                if (g.level() != last) { ++changes; last = g.level(); }
+            }
+        };
+        GovernorConfig old; old.peakExit = 10.0f; old.maxBackoff = 0;            // the governor before: judged on the smoothed load alone
+        Governor before(old); int ch = 0, ov = 0;
+        run(before, 0.09f, 82700, ch, ov);
+        CHECK(ch > 40 && ov > 20);                                               // it flaps: the K4 shape
+        Governor g; run(g, 0.09f, 82700, ch, ov);
+        CHECK(ch == 1 && ov == 1 && g.level() == 1);                             // one climb on the first peak, then it holds the step
+        run(g, 0.09f, 20000, ch, ov, false);                                     // the peaks stop: it gives the step back once they fade
+        CHECK(g.level() == 0 && ov == 0);
+        Governor u; run(u, 0.0f, 82700, ch, ov);                                 // a caller that under-states the step: the backoff still
+        CHECK(ov <= 6);                                                          // spaces the flaps out (1+2+4+8+16 s of waits)
+    }
 }
 
 int main() {

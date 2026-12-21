@@ -33,7 +33,8 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | MIX | MIX | any | LEVEL 1 · PAN 1 · SEND A 1 · SEND B 1 | MAIN · COMP · PUNCH · WIDTH |
 | FILE | FILE | any | ENGINE · ROLE · LANE · INSTRUMENT (SHIFT: more) | SCROLL · SCROLL x3 · OK · SCROLLING |
 | MEMORY | MEMORY | any | — · — · — · — | ROW · — · — · — |
-| INFO | INFO | any | KEY · SCALE · CLOCK · — | TEMP RELEASE · TEMP LAND · — · — |
+| INFO | HARMONY | any | KEY · SCALE · STACK · SPREAD | RATE · LENGTH · WANDER · ADVANCE |
+| INFO | SETUP | any | KEY · SCALE · CLOCK · — | TEMP RELEASE · TEMP LAND · — · — |
 | HOME | HOME | SAMPLER | TEMPO · SWING · ENERGY · MAIN | KICK · LEVEL · LENGTH · HITS |
 | STEP | STEPS | SAMPLER | KICK · LENGTH · HITS · ROTATE | PITCH · VELOCITY · GATE · PROB |
 | STEP | TRACKER | SAMPLER | VELOCITY · GATE · PROB · — | PITCH · OCTAVE · STEP SAMPLE · — |
@@ -80,4 +81,4 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | COLOUR | COLOUR+ | PRISM | ENV DECAY · BITS · RATE · DRIFT | DUCK · — · — · — |
 | LISTEN | LISTEN | PRISM | TIMBRE · MORPH · CUTOFF · DECAY | FROM · FROM · FROM · FROM |
 
-Screens: 72. Knobs that do nothing: 73. Pages not built yet: SOURCE DECK (2).
+Screens: 73. Knobs that do nothing: 73. Pages not built yet: SOURCE DECK (2).

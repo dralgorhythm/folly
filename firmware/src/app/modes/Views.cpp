@@ -23,7 +23,7 @@ const ViewRow kViews[] = {
     {Place::File, Key::File, "FILE", Mode::Browse, false, true},
     {Place::Deck, Key::PartK, "DECK", Mode::Play, true, false},
     {Place::Memory, Key::Mixer, "MEMORY", Mode::ProjectM, false, true},
-    {Place::Info, Key::Info, "INFO", Mode::Info, false, true},
+    {Place::Info, Key::Info, "INFO", Mode::Info, true, true},   // face one HARMONY plays (T34)
     {Place::Rec, Key::Rec, "REC", Mode::Record, true, true},
 };
 const int kViewCount = (int)(sizeof(kViews) / sizeof(kViews[0]));
@@ -37,6 +37,7 @@ constexpr Face kSampleBody[] = {{"FILTER", PG_SFLT}, {"AMP", PG_SAMP}};
 constexpr Face kSampleColour[] = {{"COLOUR", kFaceColour}, {"MOD", PG_MOD}, {"GRIT", PG_GRIT}};
 constexpr Face kWorld[] = {{"WORLD A", -1}, {"WORLD B", -1}};   // the two world slots (U04): the arrows show the other
 constexpr Face kFx[] = {{"DESK", -1}, {"SLOTS", -1}};      // FX (design 12.2): the desk to play, the SLOTS list to set up
+constexpr Face kInfo[] = {{"HARMONY", -1}, {"SETUP", -1}};   // INFO (H04a, T34): the harmony to play, then the setup list
 constexpr Face kStep[] = {{"STEPS", -1}, {"TRACKER", -1}, {"CHORD", -1}};
 constexpr Face kStepSampler[] = {{"STEPS", -1}, {"TRACKER", -1}, {"SAMPLES", -1}};
 
@@ -94,6 +95,7 @@ Faces facesFor(Place p, UnitId engine) {
         case Place::Step: return smp ? table(kStepSampler) : table(kStep);
         case Place::World: return table(kWorld);
         case Place::Fx: return table(kFx);
+        case Place::Info: return table(kInfo);
         default: return Faces{{{viewOf(p).name, -1}}, 1};
     }
 }

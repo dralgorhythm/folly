@@ -32,7 +32,7 @@ enum Param : uint8_t {
 // semitone (600 = C4, the pitch note 60 plays). CUTOFF 0..1000 = 20 Hz .. 20 kHz on a log scale. FENV -1000..1000 = -7..+7 octaves at the
 // envelope's top. FDECAY, ATTACK, DECAY, RELEASE: ms (DECAY and RELEASE to -60 dB; the filter envelope falls 60 dB over FDECAY).
 // LFO RATE: hundredths of a Hz (5 .. 2000 = 0.05 .. 20 Hz).
-enum Model : uint8_t { kVa, kPwm, kSupersaw, kWavetable, kModelCount };
+enum Model : uint8_t { kVa, kPwm, kSupersaw, kWavetable, kFold, kChip, kAdditive, kFormant, kModelCount };
 enum FilterType : uint8_t { kLp, kBp, kHp, kLadder, kFilterTypes };
 enum LfoDest : uint8_t { kToPitch, kToTimbre, kToCutoff, kToMorph, kLfoDests };
 enum LfoShape : uint8_t { kSine, kTri, kSaw, kHold, kLfoShapes };
