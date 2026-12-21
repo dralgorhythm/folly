@@ -15,7 +15,14 @@
 // --search: also tries the oscillator macros the rules could not pin (MODEL, SHAPE, TIMBRE, MORPH on a small grid around the rule's pick)
 // and keeps the best: what PRISM can reach, against what the rules reach. Offline only (minutes); not in CI.
 // --wav DIR: one WAV per preset at note 64, CATHODE then PRISM (the twin when there is one), for listening.
+//   prism_translate --migrate OUT --src DIR [--src DIR...]   the bulk migration (N-C5): every CATHODE .PRS in each DIR, the built-in CATHODE
+//                                             presets and the factory lanes, translated; each card preset written as a PRISM v2 file to
+//                                             OUT/<DIR's name>/ (same id, name, role, file name: it replaces the CATHODE file when CATHODE goes), and
+//                                             one row per preset to OUT/report.tsv (pass, the grades, why it fails). tools/cathode_migrate.py runs it.
+//                                             A preset passes when both notes grade A or B with one release window let off (PR 524's rule).
+//                                             The rule's gain match is kept as the file's COLOUR LEVEL (PM_LEVEL) when it is 0.5 dB or more.
 // Output: one TSV row per preset and note, then a summary on stderr. The gaps column names what the rules dropped (see kGapNames).
+#include <dirent.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -28,6 +35,7 @@
 
 #include "../tests/app/PresetHost.h"
 #include "app/Model.h"
+#include "app/PresetFile.h"
 #include "app/Roles.h"
 #include "app/WaveLib.h"
 #include "audio/PatchMap.h"
@@ -158,7 +166,10 @@ std::vector<std::vector<float>> bandPowers(const std::vector<float>& x) {
 // envTol / gradeTol: the same with one release window let off (integrator, 2026-12-21): at most one 256-sample window per note, after
 // note-off, whose two neighbours both pass (<= B's 5 dB). About 5 ms of release: it shows a release that starts a block late, not a
 // different sound. Reported beside the strict grade, never instead of it; the CATHODE removal counts it only where it is the sole failure.
-struct Score { float level, envWorst, specMean, specP95; char grade; float envTol; char gradeTol; };
+// envWide / gradeWide: the envelope from 512-sample windows at a 256 hop (PRISM thread, 2026-12-21). A pulse wave through a band-pass is two
+// spikes a period; where the period sits near 256 samples (note 40) a 256-sample window can hold none and reads 20 dB low, so 0.8 cents of
+// tuning beats into a 23 dB "error" that repeats every ~5,900 samples. Reported beside the others; not counted until the integrator agrees.
+struct Score { float level, envWorst, specMean, specP95; char grade; float envTol; char gradeTol; float envWide; char gradeWide; };
 
 char gradeOf(const Score& s) {
     const float lv = fabsf(s.level);
@@ -188,6 +199,18 @@ Score grade(const std::vector<float>& ref, const std::vector<float>& y) {
         if (er[i] < fl && ey[i] < fl) continue;
         ed[i] = fabsf(std::max(er[i], fl) - std::max(ey[i], fl));
         s.envWorst = std::max(s.envWorst, ed[i]);
+    }
+    {   // the wide envelope
+        constexpr int kWide = 2 * kEnv;
+        std::vector<float> wr, wy;
+        for (size_t at = 0; at + kWide <= ref.size(); at += kEnv) {
+            double a = 0, b = 0;
+            for (int i = 0; i < kWide; ++i) { a += (double)ref[at + (size_t)i] * ref[at + (size_t)i]; b += (double)y[at + (size_t)i] * y[at + (size_t)i]; }
+            wr.push_back((float)(10.0 * log10(a / kWide + 1e-20))); wy.push_back((float)(10.0 * log10(b / kWide + 1e-20)));
+        }
+        const float wfl = *std::max_element(wr.begin(), wr.end()) - kFloorDb;
+        for (size_t i = 0; i < wr.size(); ++i)
+            if (wr[i] >= wfl || wy[i] >= wfl) s.envWide = std::max(s.envWide, fabsf(std::max(wr[i], wfl) - std::max(wy[i], wfl)));
     }
     size_t letOff = ed.size();   // the one release window let off, if any: the worst one there whose neighbours pass
     for (size_t i = (size_t)kHold / kEnv + 1; i + 1 < ed.size(); ++i)
@@ -223,6 +246,8 @@ Score grade(const std::vector<float>& ref, const std::vector<float>& y) {
     Score t = s;
     t.envWorst = s.envTol;
     s.gradeTol = gradeOf(t);
+    t.envWorst = s.envWide;
+    s.gradeWide = gradeOf(t);
     return s;
 }
 
@@ -445,12 +470,16 @@ int main(int argc, char** argv) {
     bool search = false, library = false, factory = false;
     int only = -1;
     const char* wavDir = nullptr;
+    const char* migrateDir = nullptr;
+    std::vector<std::string> srcDirs;
     for (int i = 1; i < argc; ++i) {
         if (!strcmp(argv[i], "--search")) search = true;
         else if (!strcmp(argv[i], "--library")) library = true;
         else if (!strcmp(argv[i], "--factory")) factory = true;
         else if (!strcmp(argv[i], "--only") && i + 1 < argc) only = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--wav") && i + 1 < argc) wavDir = argv[++i];
+        else if (!strcmp(argv[i], "--migrate") && i + 1 < argc) migrateDir = argv[++i];
+        else if (!strcmp(argv[i], "--src") && i + 1 < argc) srcDirs.push_back(argv[++i]);
     }
     shippedPresets();
     gTables = new audio::SharedTables;
@@ -503,9 +532,9 @@ int main(int argc, char** argv) {
     int count[4][3] = {}, presets = 0;
     uint32_t gapCount[kGapCount] = {};
     printf("id\tname\tcathode\tnote\tmodel\trule\trule_1win\tlevel\tenv\tspec_mean\tspec_p95\ttrim_db\ttwin\ttwin_env\ttwin_spec%s\tgaps\tprism_values\n", search ? "\tsearched\tbest_model" : "");
-    struct Item { int id; std::string name; int16_t cv[cap::kSoundParams]; int b[2]; };
+    struct Item { int id; std::string name; int16_t cv[cap::kSoundParams]; int b[2]; std::string src, file; app::PresetRecord rec; };
     std::vector<Item> items;
-    if (factory) {   // every CATHODE lane the firmware builds itself
+    auto addFactory = [&]() {   // every CATHODE lane the firmware builds itself
         struct Src { const char* name; void (*make)(app::Project&); };
         const Src srcs[] = {{"NEW", app::makeNewProject}, {"F1 DEMO", [](app::Project& p) { app::makeFactoryProject(0, p); }},
                             {"F2 TECHNO", [](app::Project& p) { app::makeFactoryProject(1, p); }}, {"F3 MASCHINE", [](app::Project& p) { app::makeFactoryProject(2, p); }},
@@ -516,7 +545,7 @@ int main(int argc, char** argv) {
             for (int l = 0; l < app::kLanes; ++l) {
                 const app::Sound& so = pj.sounds[l];
                 if (so.engine != core::unit::Cathode) continue;
-                Item it{pi * 100 + l, std::string(srcs[pi].name) + " L" + std::to_string(l + 1), {}, {-1, -1}};
+                Item it{pi * 100 + l, std::string(srcs[pi].name) + " L" + std::to_string(l + 1), {}, {-1, -1}, "factory", "", {}};
                 memcpy(it.cv, so.params, sizeof it.cv);
                 for (int o = 0; o < 2; ++o) {   // OSC1/OSC2 WAVE past the basic shapes is a bank
                     const int w = so.params[o * app::kParamsPerPage];
@@ -525,12 +554,57 @@ int main(int argc, char** argv) {
                 items.push_back(it);
             }
         }
-    } else {
+    };
+    FILE* rep = nullptr;
+    if (migrateDir) {   // the card folders, read as the firmware reads them; then the built-in presets and the factory lanes
+        for (const std::string& dir : srcDirs) {
+            const std::string base = dir.substr(dir.find_last_of('/') + 1);
+            std::vector<std::string> names;
+            if (DIR* d = opendir(dir.c_str())) {
+                while (dirent* e = readdir(d)) {
+                    const size_t n = strlen(e->d_name);
+                    if (n > 4 && !strcasecmp(e->d_name + n - 4, ".PRS")) names.push_back(e->d_name);
+                }
+                closedir(d);
+            }
+            std::sort(names.begin(), names.end());
+            for (const std::string& n : names) {
+                FILE* f = fopen((dir + "/" + n).c_str(), "rb");
+                uint8_t buf[app::kPresetMaxBytes + 1];
+                const size_t got = f ? fread(buf, 1, sizeof buf, f) : 0;
+                if (f) fclose(f);
+                Item it{0, "", {}, {-1, -1}, base, n, {}};
+                if (app::parsePresetFile(buf, got, it.rec) != app::PresetParse::Ok) { fprintf(stderr, "%s/%s: not a preset\n", dir.c_str(), n.c_str()); continue; }
+                if (it.rec.engine != core::unit::Cathode) continue;
+                it.id = it.rec.id;
+                it.name = it.rec.name;
+                memcpy(it.cv, it.rec.v, sizeof it.cv);
+                for (int o = 0; o < 2; ++o) it.b[o] = it.rec.bank[o] == 255 ? -1 : it.rec.bank[o];
+                items.push_back(it);
+            }
+        }
+        for (int k = 0; k < app::presetCount(); ++k) {   // CATHODE's built-in presets (0..2): firmware tables, so values in the report only
+            const int id = app::presetIdAt(k);
+            if (id >= app::kPresetIdMin || app::presetEngine(id) != core::unit::Cathode || !app::presetLoad(id)) continue;
+            Item it{id, app::presetName(id), {}, {-1, -1}, "builtin", "", {}};
+            app::defaultSynthPages(reinterpret_cast<int16_t(*)[app::kParamsPerPage]>(it.cv));   // a built-in preset sets a few values over the defaults
+            int16_t colour[cap::kColourParams] = {};
+            if (!app::applyPresetSound(core::unit::Cathode, it.cv, colour, id)) continue;
+            app::presetBanks(id, it.b);
+            items.push_back(it);
+        }
+        addFactory();
+        rep = fopen((std::string(migrateDir) + "/report.tsv").c_str(), "w");
+        if (!rep) { fprintf(stderr, "can't write %s/report.tsv\n", migrateDir); return 1; }
+        fprintf(rep, "source\tid\tname\tcathode\tpass\tgrade_40\tgrade_64\tstrict_40\tstrict_64\twide_40\twide_64\ttrim_db\tlevel\treason\tgaps\tprism_values\n");
+    } else if (factory) addFactory();
+    else {
         for (int k = 0; k < app::presetCount(); ++k) {
             const int id = app::presetIdAt(k);
             if (app::presetEngine(id) != core::unit::Cathode || (only >= 0 && id != only)) continue;
             if (!app::presetLoad(id)) continue;
-            Item it{id, app::presetName(id), {}, {-1, -1}};
+            Item it{id, app::presetName(id), {}, {-1, -1}, "", "", {}};
+            if (id < app::kPresetIdMin) app::defaultSynthPages(reinterpret_cast<int16_t(*)[app::kParamsPerPage]>(it.cv));   // a built-in sets a few values over the defaults
             int16_t colour[cap::kColourParams] = {};
             if (!app::applyPresetSound(core::unit::Cathode, it.cv, colour, id)) continue;
             app::presetBanks(id, it.b);
@@ -557,7 +631,10 @@ int main(int argc, char** argv) {
         if (!banksOk) gaps |= kGapMissingBank;
         std::vector<float> ref[2];
         for (int n = 0; n < 2; ++n) ref[n] = render(engines::cathode::kDesc, cv, kNotes[n]);
-        if (energy(ref[0]) + energy(ref[1]) < 1e-9) continue;   // silent at these notes (a preset that needs a sequencer lock)
+        if (energy(ref[0]) + energy(ref[1]) < 1e-9) {   // silent at these notes (a preset that needs a sequencer lock)
+            if (rep) fprintf(rep, "%s\t%d\t%s\t%s\tno\t-\t-\t-\t-\t-\t-\t-\t-\tsilent at notes 40 and 64: not graded, not written\t-\t-\n", it.src.c_str(), id, itemName, describe(P).c_str());
+            continue;
+        }
         judge(ref, rule);
         Trial twin = rule;
         const bool hasTwin = (gaps & kGapOsc2) != 0;
@@ -595,6 +672,46 @@ int main(int argc, char** argv) {
         const std::string src = describe(P);
         std::string vs;
         for (int i = 0; i < pr::kParams; ++i) vs += (i ? " " : "") + std::to_string(rule.v[i]);
+        if (rep) {   // the migration: the file, and its row
+            const bool pass = rule.s[0].gradeTol != 'C' && rule.s[1].gradeTol != 'C';
+            std::string why;
+            for (int n = 0; n < 2; ++n) {   // what is over B, per note
+                const Score& sc = rule.s[n];
+                if (sc.gradeTol != 'C') continue;
+                std::string w;
+                if (fabsf(sc.level) > 2.5f) w += " level " + std::to_string((int)lroundf(sc.level)) + " dB";
+                if (sc.envTol > 5.0f) w += " envelope " + std::to_string((int)lroundf(sc.envTol)) + " dB";
+                if (sc.specMean > 3.0f) w += " spectrum mean " + std::to_string((int)lroundf(sc.specMean)) + " dB";
+                if (sc.specP95 > 8.0f) w += " spectrum p95 " + std::to_string((int)lroundf(sc.specP95)) + " dB";
+                why += (why.empty() ? "" : ";") + std::string("note ") + std::to_string(kNotes[n]) + ":" + w;
+            }
+            int level = 0;   // COLOUR LEVEL, tenths of a dB
+            bool setLevel = false;
+            if (it.src != "builtin" && it.src != "factory") {
+                app::PresetRecord out = it.rec;
+                const bool had = out.mask & app::PM_LEVEL;
+                const int base = had ? out.colour[engines::colour::LEVEL] : 0;
+                setLevel = had || fabsf(rule.trimDb) >= 0.5f;
+                level = std::max(-600, std::min(60, base + (int)lroundf(rule.trimDb * 10.0f)));
+                if (setLevel && level != base + (int)lroundf(rule.trimDb * 10.0f)) why += std::string(why.empty() ? "" : ";") + "level trim past COLOUR LEVEL's range";
+                if (setLevel) { out.mask |= app::PM_LEVEL; out.colour[engines::colour::LEVEL] = (int16_t)level; }
+                out.engine = core::unit::Prism;
+                memset(out.v, 0, sizeof out.v);
+                memcpy(out.v, rule.v, sizeof(int16_t) * pr::kParams);
+                for (int b = 0; b < app::kPresetBanks; ++b) out.bank[b] = 255;
+                uint8_t bytes[app::kPresetSize];
+                app::encodePresetFile(out, bytes);
+                const std::string dir = std::string(migrateDir) + "/" + it.src;
+                mkdir(dir.c_str(), 0755);
+                if (FILE* f = fopen((dir + "/" + it.file).c_str(), "wb")) { fwrite(bytes, 1, sizeof bytes, f); fclose(f); }
+            }
+            std::string gsr = gs.empty() ? "-" : gs;
+            if (!pass && why.empty()) why = "-";
+            fprintf(rep, "%s\t%d\t%s\t%s\t%s\t%c\t%c\t%c\t%c\t%c\t%c\t%.1f\t%s\t%s\t%s\t%s\n", it.src.c_str(), id, itemName, src.c_str(), pass ? "yes" : "no",
+                    rule.s[0].gradeTol, rule.s[1].gradeTol, rule.s[0].grade, rule.s[1].grade, rule.s[0].gradeWide, rule.s[1].gradeWide, rule.trimDb,
+                    setLevel ? std::to_string(level).c_str() : "-", pass ? "-" : why.c_str(), gsr.c_str(), vs.c_str());
+            fflush(rep);
+        }
         for (int n = 0; n < 2; ++n) {
             const Score& sc = rule.s[n];
             ++count[0][sc.grade - 'A'];
@@ -623,5 +740,6 @@ int main(int argc, char** argv) {
     fprintf(stderr, "gaps (presets):");
     for (int g = 0; g < kGapCount; ++g) fprintf(stderr, " %s %u", kGapNames[g], gapCount[g]);
     fprintf(stderr, "\n");
+    if (rep) fclose(rep);
     return 0;
 }
