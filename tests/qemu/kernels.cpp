@@ -564,6 +564,7 @@ const Kernel kKernels[] = {
     {"engine.string", [] { lane.prepare(engines::string::kDesc, engines::string::findPreset("PIPE")->v); }, [] { lane.block(); }},
     {"engine.prism.va", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("SAW BASS")->v); }, [] { lane.block(); }},
     {"engine.prism.va.hicut", [] { static int16_t v[engines::prism::kParams]; memcpy(v, engines::prism::findPreset("SAW BASS")->v, sizeof v); v[engines::prism::HI_CUT] = 9500; lane.prepare(engines::prism::kDesc, v); }, [] { lane.block(); }},
+    {"engine.prism.va.grit", [] { static int16_t v[engines::prism::kParams]; memcpy(v, engines::prism::findPreset("SAW BASS")->v, sizeof v); using namespace engines::prism; v[BITS] = 8; v[RATE] = 220; v[GRIT_MIX] = 1000; v[COMPAND] = 1000; v[DRIFT] = 500; v[LOOP_ERR] = 500; v[WOW] = 500; lane.prepare(kDesc, v); }, [] { lane.block(); }},
     {"engine.prism.pwm", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("PWM PAD")->v); }, [] { lane.block(); }},
     {"engine.prism.supersaw", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("HYPER")->v); }, [] { lane.block(); }},
     {"engine.prism.supersaw.stack", [] { static int16_t v[engines::prism::kParams]; memcpy(v, engines::prism::findPreset("HYPER")->v, sizeof v); v[engines::prism::STACK] = 4; v[engines::prism::TIMBRE] = 667; lane.prepare(engines::prism::kDesc, v); }, [] { lane.block(); }},

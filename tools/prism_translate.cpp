@@ -26,8 +26,8 @@
 // Tuning a rule (env): PT_SET="4=300,14=0" overrides PRISM values after translate(); PT_LEAN=1 prints each preset's lean values; PT_BANDS=1 the
 // signed PRISM - CATHODE difference per third-octave band; PT_DUMP=1 both voices' bands at the loudest frame; PT_BANDS_TO=N grades the bands
 // under N only (diagnostic: what a PRISM change would win); PT_CSET="43=0" sets CATHODE values first (page * 8 + knob), to test whether a
-// gap is what fails a preset: zeroing GRIT DRIFT, COMPAND, LOOP ERR and WOW (43, 41, 44, 45) changed no pass (2026-12-21), so the grit gap
-// names an audible loss the grade does not see, not a blocker. kx("PT_...") marks a factor fitted over the library; set it to sweep.
+// gap is what fails a preset (zeroing GRIT DRIFT, COMPAND, LOOP ERR and WOW, 43, 41, 44, 45, changed no pass; they map 1:1 to PRISM's GRIT
+// stage now). kx("PT_...") marks a factor fitted over the library; set it to sweep.
 #include <dirent.h>
 #include <math.h>
 #include <stdio.h>
@@ -466,11 +466,14 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     v[pr::VEL_CUT] = 0;
     if (P.f2on) gaps |= kGapFilter2;
     if (P.hpf > 0.0f) v[pr::LOW_CUT] = (int16_t)clampTo(pr::LOW_CUT, P.hpf);   // the lean voice's is a 12 dB SVF high-pass too
-    if (P.gritOn) {   // the converter: BITS and RATE carry over; companding, drift, wow and loop error have no PRISM stage
+    if (P.gritOn) {   // the converter and its character carry over 1:1 (engines/PrismGrit.h)
         v[pr::BITS] = (int16_t)clampTo(pr::BITS, std::round(P.gritBits));
         v[pr::RATE] = (int16_t)clampTo(pr::RATE, std::round(P.gritRate * 0.01f));
         v[pr::GRIT_MIX] = (int16_t)clampTo(pr::GRIT_MIX, permille(P.gritMix));
-        if (P.gritCompand > 0.0f || P.gritDrift > 0.0f || P.gritWow > 0.0f || P.gritLoopErr > 0.0f) gaps |= kGapGrit;
+        v[pr::COMPAND] = (int16_t)clampTo(pr::COMPAND, permille(P.gritCompand));
+        v[pr::DRIFT] = (int16_t)clampTo(pr::DRIFT, permille(P.gritDrift));
+        v[pr::LOOP_ERR] = (int16_t)clampTo(pr::LOOP_ERR, permille(P.gritLoopErr));
+        v[pr::WOW] = (int16_t)clampTo(pr::WOW, permille(P.gritWow));
     }
     // the amplitude envelope (both fall 60 dB over DECAY and RELEASE)
     v[pr::ATTACK] = (int16_t)clampTo(pr::ATTACK, P.atkMs);   // the lean attack is an RC curve toward 1.3, as ATK CURVE RC
