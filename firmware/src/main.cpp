@@ -19,6 +19,7 @@
 #include "audio/SongExport.h"
 #include "audio/Instrument.h"
 #include "audio/WaveStore.h"
+#include "app/modes/SoundMode.h"
 #include "audio/CardBanks.h"
 #include "audio/WaveBanks.h"
 #include "bdma.h"
@@ -972,7 +973,10 @@ int main() {
     // PRISM's card banks: 24 slots of 32 KB in SDRAM, only when the card has the pack (taken before the shared memory below is sized)
     if (storage::NpkSource* pack = board::card.openBanks()) {
         cardBanks = new audio::WaveBanks;
-        if (cardBanks->attach(pack) > 0) instrument.setBanks(cardBanks);
+        if (cardBanks->attach(pack) > 0) {
+            instrument.setBanks(cardBanks);
+            app::setBankNames([](int id) { return cardBanks->name(id); });   // BANK knobs show the pack's names
+        }
     }
     // the memory the samples and up to six wavetable banks (about 1 MB each) share: a bank only takes its share while a part plays it
     {
