@@ -14,6 +14,7 @@ constexpr int kLanes          = 10;    // lanes on home; from the cutover, one s
 constexpr int kVoices         = 16;    // shared voice pool
 constexpr int kSamplerVoices  = 16;    // shared sampler voice pool (the samplers and the audition)
 constexpr int kAmpSlots       = 2;     // amp inserts: a part with its amp on takes one while it plays (design: slots with defaults)
+constexpr int kSendSlots      = 2;     // send slots A and B (design 12.1): each holds one shared effect (DELAY, REVERB or CHORUS)
 constexpr int kStealFades     = 2;     // per pool: voices taken from another part that fade out (1.5 ms) instead of stopping dead
 constexpr int kVoiceBytes     = 1536;  // per-voice engine state, DTCM
 constexpr int kPatchBytes     = 320;   // compiled patch per lane (CATHODE's Params is 284 today)
