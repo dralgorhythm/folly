@@ -249,6 +249,7 @@ static void testHarmony() {
     for (int i = 0; i < 4; ++i) g.prog.slots[i].degree = kLoop[i];
     g.prog.length = 4; g.prog.rate = 2; g.prog.wander = 15; g.prog.advance = ADV_WORLD; g.prog.world = 1; g.prog.channel = 3;
     g.prog.turnaround = 1;
+    g.prog.stack = 2; g.prog.spread = 1;   // H03: ninths, open
     g.prog.slots[2].flags = kSlotBorrow;   // vi borrowed: a bVI
     Ground& h = a.grounds[5];
     h.lanes[2].pitch = (uint8_t)app::Follow::Chord; h.lanes[2].base = -3; h.lanes[2].range = 4; h.lanes[2].stray = 10; h.lanes[2].reach = 2;
@@ -260,13 +261,14 @@ static void testHarmony() {
     // what a load clamps
     h.lanes[1].pitch = 200; h.lanes[1].base = 100; h.lanes[1].range = 99; h.lanes[1].stray = 255; h.lanes[1].reach = 99;
     g.prog.length = 0; g.prog.rate = 0; g.prog.slots[6].degree = 9; g.prog.slots[6].flags = 0xfe | kSlotBorrow; g.prog.advance = 9; g.prog.turnaround = 5;
-    g.prog.world = 9; g.prog.channel = 99; g.prog.wander = 200;
+    g.prog.world = 9; g.prog.channel = 99; g.prog.wander = 200; g.prog.stack = 7; g.prog.spread = 9;
     sanitize(a, registryParams);
     const LaneHead& l = h.lanes[1];
     ok(l.pitch == (uint8_t)app::Follow::Free && l.base == app::lim::kBase.hi && l.range == app::lim::kRange.hi && l.stray == app::lim::kStray.hi && l.reach == app::lim::kReach.hi,
        "lane harmony clamps (an unknown PITCH plays FREE)");
     ok(g.prog.length == 1 && g.prog.rate == 1 && g.prog.slots[6].degree == app::lim::kChordDegree.hi && g.prog.slots[6].flags == kSlotBorrow && g.prog.advance == ADV_BAR &&
-       g.prog.turnaround == 1 && g.prog.world == cap::kWorldSlots - 1 && g.prog.channel == cap::kWorldChannels - 1 && g.prog.wander == app::lim::kWander.hi,
+       g.prog.turnaround == 1 && g.prog.world == cap::kWorldSlots - 1 && g.prog.channel == cap::kWorldChannels - 1 && g.prog.wander == app::lim::kWander.hi &&
+       g.prog.stack == app::lim::kStack.hi && g.prog.spread == app::lim::kSpread.hi,
        "the progression clamps");
 }
 

@@ -147,6 +147,8 @@ class Sequencer {
         uint32_t token;       // an effects lock: the set it belongs to
         uint8_t fx;           // 0 a note (start or end), 1 an effects lock takes hold, 2 it lets go
         uint8_t ghost;        // a world hit: its lane step + 1, lit on the lane's ghost row when it starts; 0 none
+        uint8_t side;         // a shadowed world's hit (TEMP, app/Temp.h): sideTag(); 0 an ordinary event. Decided when it is due (sidePlays)
+        int8_t notch;         // a shadowed world's hit: what PRINT keeps when it sounds (tapHit's notch)
         bool start;
         NoteStart note;
     };
@@ -170,7 +172,7 @@ class Sequencer {
     bool laneMuted(int li) const { return pj_.sounds[li].mute != 0; }
     uint8_t laneSound(int li) const { return (uint8_t)li; }   // what NoteStart::part and the sink's calls name
     bool laneSampler(int li) const { return pj_.sounds[li].engine == core::unit::Sampler; }
-    int laneRoot(int li) const { return head(li).root; }
+    __attribute__((always_inline)) int laneRoot(int li) const { return head(li).root; }   // (inline: -Os outlines it once it has enough callers, and the step block pays a call per lane)
     double laneLevel(int) const { return 1.0; }   // a sound's level is COLOUR LEVEL, the instrument's gain (the converter folds today's lane level in)
     const Arp& laneArp(int li) const { return head(li).arp; }
     int laneSample(int li) const { return pj_.sounds[li].params[0]; }
@@ -178,14 +180,19 @@ class Sequencer {
     int sliceMode(int li) const { return laneSampler(li) ? laneSlice(li, SLC_MODE) : (int)SLICE_OFF; }
     bool stepPlays(int li, int i, bool fill) const { return app::stepPlays(ground(), li, i, fill); }
     // One step, read once: what it asks for, and (locks given) the locks the instrument plays, in today's keys (a step extra or a value the
-    // instrument has no place for is left out). One search of the Ground's pool finds the step's locks; both come from that run.
+    // instrument has no place for is left out). One search of the Ground's pool finds the step's locks; both come from that run. A step whose
+    // Ground::locked bit is clear holds none: no search.
     StepRead stepRead(int li, int i, Lock* locks = nullptr, int* nLocks = nullptr) const {
         const StepCore& s = core(li, i);
         const Ground& g = ground();
         StepRead r{s.note, s.vel, s.gate, s.prob, 0, 0, 0, 0};
         const bool smp = laneSampler(li);
         int first = 0, m = 0;
-        for (int k = 0, n = findLocks(g, stepPos(li, i), &first); k < n; ++k) {
+        const int n = mayHaveLocks(g, li, i) ? findLocks(g, stepPos(li, i), &first) : 0;   // (most steps hold none: no search of the cold pool)
+#if DBOY_LOCKED_CHECK
+        if (n == 0 && findLocks(g, stepPos(li, i), &first) != 0) __builtin_trap();   // host builds: a writer went round Ground::locked's keepers (Model.h)
+#endif
+        for (int k = 0; k < n; ++k) {
             const StepLock& sl = g.locks[first + k];
             if (sl.key == lockKeyOfStep(LS_CHORD)) r.chord = sl.value;
             else if (sl.key == lockKeyOfStep(LS_INV)) r.inv = sl.value;
@@ -260,6 +267,18 @@ class Sequencer {
     void landDue(core::Tick t, uint32_t place, bool all);   // the landings due on this step line (all: every one, now)
     void energize(core::Tick t, uint32_t place);   // this step line's Energy, from the landed FILL hold and the Ground's rest
     bool lastHitOfBar(int li, uint32_t place, bool lift) const;   // no later step of this bar plays on lane li at this Energy
+    // ---- TEMP (app/Temp.h, design L12)
+    void tempLand(core::Tick t, const core::Landing& l);   // a release lands on tick t: the log's values home (GLIDE: the listen points glide)
+    void tempEarly(uint64_t end);   // a release whose line falls in this block lands at its start, so the block's recompose plays home on the line
+    void glide();                   // the gliding values, one more block of their way home
+    void glidesEnd();               // every glide at home now (STOP, a new TEMP)
+    void shadows(int s);            // slot s's shadow: started when TEMP moved its knobs, kept or handed back (runWorlds, before the slot runs)
+    static uint8_t sideTag(int s, int par, bool home) { return (uint8_t)(1 + s * 4 + par * 2 + (home ? 1 : 0)); }
+    bool sidePlays(const Ev& e) const {   // a tagged hit sounds from its side of the landing: the tweaked copy before it, the home copy from it
+        const int t = e.side - 1;
+        const core::Tick land = shadowLand_[t >> 2][(t >> 1) & 1];
+        return (t & 1) ? e.note.tick >= land : e.note.tick < land;
+    }
     // ---- world slots (Sequencer.cpp, "worlds"). A slot runs `lead` ticks ahead of the transport (worlds::lead, C2), one tick as it falls due.
     struct WorldRun {
         worlds::Slot slot;
@@ -280,23 +299,54 @@ class Sequencer {
         core::Tick t;
         uint8_t lane, vel, value, rank;
         uint8_t from;    // the world slot that proposed it, kFromSteps for a step
-        uint8_t taken;   // a bit per slot that has heard it (or may never)
+        uint8_t taken;   // a bit per slot that has heard it (or may never); a shadow's home copy of slot s is bit kWorldSlots + s
+        uint8_t side;    // a shadowed slot's proposal: its sideTag (TEMP); 0 an ordinary hit
     };
     static constexpr uint8_t kFromSteps = 0xff;
     static constexpr int kHeard = 32;   // a ring: two heard lanes' hits for the few steps a slot runs ahead
     void startWorlds();
-    void startWorld(int s, int gi, core::Tick at);
+    void startWorld(WorldRun& r, int s, int gi, core::Tick at);
     void setLeads(int gi);
     void runWorlds(uint64_t end, uint32_t nowMs, bool stepped);
     void nextWorldStep();
     bool due(core::Tick transportTick, uint64_t end, Due& d) const;
-    void tickWorld(int s, uint32_t nowMs);
+    void tickWorld(int s, bool home, uint32_t nowMs);   // home: the shadow's home copy of slot s (TEMP), silent until the landing
     void placeOf(uint32_t gstep, int& gi, int& ps) const;
-    void tapHit(int s, int gi, int ps, const worlds::TimedHit& h, core::Tick at, uint32_t nowMs);
-    void chordNow(int gi, int& degree, int& scale) const;
-    int worldPitch(int li, int gi, const LaneHead& lh, int value, core::Tick at, bool fill, int& notch) const;
-    void hear(int li, core::Tick t, int vel, int value, int rank, uint8_t from);
-    int heardBy(int s, int li, core::Tick w, worlds::WorldHit* out, int cap);
+    void tapHit(int s, int gi, int ps, const worlds::TimedHit& h, core::Tick at, uint32_t nowMs, uint8_t side);
+    int worldPitch(int li, int gi, const LaneHead& lh, int value, core::Tick at, bool raised, int& notch);
+    // ---- harmony (Sequencer.cpp, "harmony"; H03, design 14.3): the chord the band hears and the one dealt for the next bar line, each with its
+    // tones worked out once when it is dealt, so a note reads a table and a lane's voicing is led once per chord.
+    struct HeardChord {
+        core::Tick at = 0;         // the bar line it sounds from (PLAY's step, for the first)
+        core::Tick wanderAt = 0;   // the bar line its slot began on: WANDER's dice hold for the whole slot
+        uint16_t bar = 0;          // bars into its Ground's progression
+        uint16_t serial = 0;       // counts deals: a lane's led voicing is good while its chord's serial holds
+        uint8_t ground = 0, slot = 0, degree = 0, flags = 0;   // flags: ChordFlag (Transport.h)
+        uint8_t scale = 0;         // the scale its quality comes from: the project's, or its parallel when the slot borrows
+        uint8_t pscale = 0xff;     // the project scale its tones were worked out under; 0xff: not yet (worked out on a pitched lane's first note)
+        int root = 0;              // its root, semitones above the tonic
+        int iv[kMaxChordNotes] = {};   // its tones above the root, stacked to a ninth (a triad reads the first three)
+    };
+    static constexpr core::Tick kNoAdvance = 0xffffffffu;
+    static Follow laneFollowOf(const LaneHead& h) { const Follow f = (Follow)h.pitch; return f == Follow::Key || f == Follow::Chord ? f : Follow::Free; }   // AUTO: FREE until sounds carry roles
+    // The chord sounding at tick t, its tones worked out (once per chord and SCALE: a Ground of FREE lanes never pays for them)
+    const HeardChord& chordAt(core::Tick t) {
+        HeardChord& c = queued_.at > chord_.at && t >= queued_.at ? queued_ : chord_;
+        if (c.pscale != pj_.scale) dealTones(c);
+        return c;
+    }
+    void startHarmony(core::Tick at);
+    void stepHarmony(core::Tick tick, int ps);
+    void deal(HeardChord& c, int gi, core::Tick at, const HeardChord* from, int startBar);
+    void dealTones(HeardChord& c);
+    void dealQueued(core::Tick at, int gi);
+    void publishChords();
+    int harmonyNote(int root, Follow f, int notch, const HeardChord& c) const;
+    int pitchedNotes(int li, Follow f, const StepRead& st, const HeardChord& c, int* out);
+    int chordVoicing(int li, const HeardChord& c, int tonic, int notch, int* out);
+    int strayed(int li, int pct, Follow f, int note, core::Tick t, uint32_t k) const;
+    void hear(int li, core::Tick t, int vel, int value, int rank, uint8_t from, uint8_t side = 0);   // side: a shadowed slot's sideTag, else 0
+    int heardBy(int s, bool home, int li, core::Tick w, worlds::WorldHit* out, int cap);
     void syncLane(int li, uint32_t nowMs, int laneStep);
     int pickSlice(const SliceMap& m, int li, int stepIx, int pos, uint32_t k, uint8_t& rev);
     void pushFxLocks(int li, int part, const Lock* locks, int n, core::TickPos here, core::TickPos until);
@@ -311,8 +361,9 @@ class Sequencer {
     bool patternEnd();            // false: a song that stops has ended
     void push(const Ev& e);
     void dropStarts();
-    void deliver(uint64_t end);
+    void deliver(uint64_t end, uint32_t nowMs);
     uint64_t timeOf(const Ev& e) const;
+    uint64_t lineSample(core::TickPos line);   // down(ticks_.sampleOf(line)), kept for the step being read (lineKey_)
     void playLive(int frames);   // the lane keys played on HOME since the last block (Transport::live), each on its own sample
     void retime(core::TickPos from);   // a new anchor: what is queued at or after `from` moves with it
     double stepSamples() const { return sr_ * 60.0 / bpm() / 4.0; }
@@ -329,6 +380,9 @@ class Sequencer {
     uint64_t clock_ = 0;
     uint32_t lastMs_ = 0;   // the block's time in ms (the lane LED flash of a key played)
     core::TickClock ticks_;       // where each step and each position inside one falls (samples), from PLAY
+    static constexpr core::TickPos kNoLine = ~core::TickPos(0);
+    core::TickPos lineKey_ = kNoLine;   // lineSample's memo: cleared wherever ticks_ changes
+    uint64_t lineAt_ = 0;
     bool running_ = false;
     bool ending_ = false;         // the last step of a song that stops has played; stop where the next would start
     uint32_t gen_ = 0;            // Transport::playGen when this run started
@@ -353,6 +407,26 @@ class Sequencer {
     uint32_t heardLanes_ = 0;     // the lanes a slot hears, set at each step line (step())
     uint32_t worldStep_ = 0;      // the first step any slot's next tick can fall due in: before it, a block skips the world section (seq.block)
     uint32_t clockGen_ = 0;       // counts the tick clock's new anchors (PLAY, a tempo or swing edit, an outside clock's step)
+    // TEMP's shadow worlds (app/Temp.h): a slot whose knobs TEMP moved runs a home copy beside it, on the home knobs, until the landing hands
+    // the lanes back to it. Each queued shadow hit names its slot and the shadow's parity, so a new shadow never judges an old one's hits.
+    struct Shadow {
+        bool on = false;
+        bool landed = false;     // the release landed at shadowLand_: the copies run on until the tweaked one has proposed all before it
+        uint8_t par = 0;         // which of the slot's two landing ticks this shadow's hits read
+        uint8_t home[cap::kWorldKnobs + 1] = {};   // the home copy's knobs and MISCHIEF (TempLog::worldHome when it started)
+    };
+    WorldRun home_[cap::kWorldSlots];
+    Due dueHome_[cap::kWorldSlots];
+    Shadow shadow_[cap::kWorldSlots];
+    core::Tick shadowLand_[cap::kWorldSlots][2] = {};   // per slot and parity: the landing tick (~0: not landed, the tweaked copy plays)
+    static_assert(cap::kWorldSlots * 2 <= 8, "HeardHit::taken holds the home copies' bits too");
+    // GLIDE: the listen points on their way home, over a beat from the landing
+    struct Glide { uint32_t off; int16_t from, to, last; };
+    Glide glides_[cap::kTempEdits];
+    int nGlide_ = 0;
+    uint64_t glideFrom_ = 0;
+    uint32_t glideLen_ = 1;   // samples
+    uint64_t earlyAt_ = ~0ull;   // the block tempEarly last looked at (process() calls it once a block)
     HeardHit heard_[kHeard] = {};
     uint8_t heardAt_ = 0;
     uint64_t ghost_[kLanes] = {};
@@ -368,6 +442,13 @@ class Sequencer {
     uint8_t groundSwing_ = kFollowSwing;
     int clockBpm_ = -1, clockSwing_ = -1;   // the tempo and swing the tick clock runs at (process: a new one takes hold at the next step)
     void readTempo() { const Ground& g = ground(); groundBpm_ = g.bpm; groundSwing_ = g.swing; }
+    HeardChord chord_, queued_;   // sounding, and dealt for the next bar line (queued_.at > chord_.at while one waits)
+    core::Tick advanceAt_ = kNoAdvance;   // ADV_WORLD: the earliest hit on the progression's channel not yet spent on a change
+    core::Tick advanceSpent_ = 0;         // the bar line of the last world-driven change: a hit before it (one burst) is spent
+    uint16_t chordSerial_ = 0;
+    int voice_[kLanes][kMaxChordNotes] = {};   // each CHORD lane's last led voicing, before SPREAD (voiceLead's prev)
+    uint8_t voiceN_[kLanes] = {};
+    uint16_t voiceSerial_[kLanes] = {}, voiceKey_[kLanes] = {};   // the chord and (notch, stack, spread) it was led for
     static_assert(kLanes <= 16, "early_ has a bit per lane");
 };
 

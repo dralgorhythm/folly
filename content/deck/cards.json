@@ -1,6 +1,6 @@
 {
   "about": "The factory deck (design section 6, L15, L16; issue C02). Text and effects only: C03 makes each Starter's Ground and the loader that compiles cards in. Ids are stable and append-only. Checked by tools/deck.py.",
-  "suits": {"starter": 12, "dare": 12, "move": 12},
+  "suits": {"starter": 12, "dare": 12, "move": 13},
   "cards": [
     {"id": 1, "key": "S01", "suit": "starter", "name": "Porch Light",
      "line": "Something blinks out in the yard.",
@@ -162,6 +162,11 @@
     {"id": 36, "key": "M12", "suit": "move", "slot": "where", "name": "Answer Back",
      "line": "Give the quiet one the last word.",
      "plain": "Raises the DELAY send on the quietest lane.",
-     "effects": [{"do": "offset", "target": "quietest", "param": "COLOUR.DELAY", "by": 450}]}
+     "effects": [{"do": "offset", "target": "quietest", "param": "COLOUR.DELAY", "by": 450}]},
+    {"id": 37, "key": "M13", "suit": "move", "slot": "what", "life_bars": 2, "name": "Chop It Up",
+     "line": "Cut it up and spit it back.",
+     "plain": "Chops the busiest lane in fours and crushes its BITS, 2 bars.",
+     "effects": [{"do": "repeat", "target": "busiest", "hits": 4},
+                 {"do": "offset", "target": "busiest", "param": "COLOUR.BITS", "by": 500}]}
   ]
 }

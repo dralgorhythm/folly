@@ -69,7 +69,7 @@ int SoundMode::descShown(const DescKnob& k) const {
 // page (an engine's value under its index, COLOUR's under kLockColour + index); the instrument plays an engine's locks, and COLOUR's sends.
 bool SoundMode::describeDesc(int arg, Cell& c) const {
     DescKnob k;
-    if (!descKnob(p_.ps.page, arg, k)) { c.dis = true; return true; }
+    if (!descKnob(p_.ps.page, arg, k)) { c.dis = true; c.disabledMsg = "NOT USED BY THIS ENGINE"; return true; }
     const int v = descShown(k);
     c.label.add(k.def->name);
     formatDisplay(c.value, *k.def, v);
@@ -120,7 +120,7 @@ bool SoundMode::describe(const Bind& bd, int, Cell& c) const {
             const Slice* s = m ? &m->s[k] : nullptr;
             static const char* const kNames[] = {"SLICE", "START", "PITCH", "LEVEL", "REVERSE", "PLAYS", "SPLIT", "MERGE"};
             c.label.add(kNames[bd.id - SliceSel]);
-            if (!s) { c.dis = true; c.value.add("-"); return true; }
+            if (!s) { c.dis = true; c.disabledMsg = "NO SAMPLE TO SLICE"; c.value.add("-"); return true; }
             switch (bd.id) {
                 case SliceSel: c.value.num(k + 1).ch('/').num(m->count); break;
                 case SliceMove: c.value.fixed(lib.seconds(m->sample) * (float)s->start / (float)m->frames, 3).add(" s"); break;
@@ -148,6 +148,7 @@ bool SoundMode::describe(const Bind& bd, int, Cell& c) const {
             formatParam(c.value, page, arg, val, &lib);
             c.bar = hi > lo ? (float)(val - lo) / (float)(hi - lo) : 0.0f;
             c.dis = p.name[0] == '-' && p.name[1] == 0;
+            if (c.dis) c.disabledMsg = "NOT USED ON THIS PAGE";
             c.lock = locked;
             if (p.unit == Unit::Sample) p_.browser().cell(p_.pickFor(Panel::PickPage), c);
             // an oscillator on a wavetable: PD SHAPE is where in the table it plays, PD AMT does nothing; a bank whose file is not on the card is flagged
@@ -155,7 +156,7 @@ bool SoundMode::describe(const Bind& bd, int, Cell& c) const {
                 const int w = p_.pageValue(page, 0);
                 if (arg == 0) c.warn = waveIsBank(w) && !waveSet().present[waveBankOf(w) < kWaveBanks ? waveBankOf(w) : 0];
                 if (waveIsBank(w) && arg == 1) { c.label.clear(); c.label.add("POSITION"); }
-                if (waveIsBank(w) && arg == 2) { c.dis = true; c.value.clear(); c.value.add("-"); c.bar = 0.0f; }
+                if (waveIsBank(w) && arg == 2) { c.dis = true; c.disabledMsg = "NOT USED BY A WAVE BANK"; c.value.clear(); c.value.add("-"); c.bar = 0.0f; }
                 if (!waveIsBank(w) && w != 0 && (arg == 1 || arg == 2)) c.idle = true;   // phase distortion bends a sine only
             }
             if (!smp) {   // what has no effect in the patch as it stands is dimmed (c.idle: the value can still be turned, a lock too)

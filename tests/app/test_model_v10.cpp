@@ -272,11 +272,47 @@ static void testLockKeys() {
     ok(a.sounds[2].engine == kMissing && a.sounds[2].params[0] == 0, "... and resets its parameters");
 }
 
+// Ground::locked (P11): the sequencer skips a step whose bit is clear, so the bit must be set wherever a lock is. Every lock function keeps it
+// exact; sanitize rebuilds it from the pool (a loaded or copied Ground's bits are never trusted).
+static void testLockedBits() {
+    Ground& g = a.grounds[0];
+    makeGround(g);
+    auto exact = [&]() {
+        for (int lane = 0; lane < cap::kLanes; ++lane)
+            for (int step = 0; step < cap::kMaxSteps; ++step)
+                if (mayHaveLocks(g, lane, step) != (findLocks(g, stepPos(lane, step), nullptr) > 0)) return false;
+        return true;
+    };
+    static const uint8_t kKeys[] = {0, 1, 2, 3, kLockColour, kLockColour + 1};
+    int fails = 0;
+    for (int op = 0; op < 20000; ++op) {
+        const int lane = (int)(next() % 3), step = (int)(next() % cap::kMaxSteps), pos = stepPos(lane, step);
+        const uint8_t key = kKeys[next() % 6];
+        switch (next() % 8) {
+            case 0: case 1: case 2: setLock(g, pos, key, (int16_t)next()); break;
+            case 3: removeLock(g, pos, key); break;
+            case 4: clearLocks(g, pos); break;
+            case 5: if (next() % 4 == 0) clearLaneLocks(g, lane); else clearLaneEngineLocks(g, lane); break;
+            case 6: {   // a lane rewritten in place (Print): two locks on one step
+                int n = 2;
+                StepLock* out = &g.locks[openLaneLocks(g, lane, &n)];
+                for (int k = 0; k < n; ++k) out[k] = {(uint16_t)pos, (uint8_t)k, 0, 1};
+                markLocks(g, lane);
+                break;
+            }
+            default: if (next() % 16 == 0) { g.locked[lane] = next(); sanitize(g); } break;   // bits that lie: sanitize corrects them
+        }
+        if (!exact()) { ++fails; break; }
+    }
+    ok(fails == 0, "Ground::locked equals 'the step has a lock' through 20,000 random lock edits and sanitizes");
+}
+
 int main() {
     testLockKeys();
     testBuilders();
     testRandomBytes();
     testEdges();
     testLockPool();
+    testLockedBits();
     return done();
 }

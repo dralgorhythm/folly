@@ -6,6 +6,7 @@
 #include "app/Binding.h"
 #include "app/Cell.h"
 #include "app/Panel.h"
+#include "app/Temp.h"
 #include "app/UiFrameState.h"
 #include "app/modes/ModeController.h"
 #include "app/roles/ViewSource.h"
@@ -36,7 +37,7 @@ class Ui : public Panel, public ViewSource {
     Ui(Project& pj, Transport& tp, const SampleLib& lib, Services& sv)
         : Panel(pj, tp, lib, sv),
           playMode_(*this), projectMode_(*this), stepMode_(*this), soundMode_(*this),
-          mixerMode_(*this), browseMode_(*this), saveMode_(*this), fxMode_(*this), recordMode_(*this), worldMode_(*this) { syncLoaded(); }
+          mixerMode_(*this), browseMode_(*this), saveMode_(*this), fxMode_(*this), recordMode_(*this), worldMode_(*this), temp_(tp.temp) { syncLoaded(); }
 
     // ---- input (main loop)
     // For the debug hook (board/DebugHook.h): put `part` on screen, find preset `id` in the BROWSE list and load it, as OK does. False if there is
@@ -101,6 +102,8 @@ class Ui : public Panel, public ViewSource {
     int faces() const;
     bool shift() const { return ps.shift; }
     bool fill() const { return tp_.fill != 0; }
+    bool tempHeld() const { return temp_.held(); }
+    Temp& temp() { return temp_; }   // (tests: a world knob has no page yet, so a test moves one through temp().edit as a turn would)
     int lockLane() const { return ps.lockLane; }
     int lockIdx() const { return ps.lockIdx; }
     int slot() const { return slot_; }
@@ -182,6 +185,7 @@ class Ui : public Panel, public ViewSource {
     void addKey();
     void muteKey();
     void postFill(uint8_t hold);   // FillHold
+    void tempUp();
 
     // ---- undo: one level, for the actions that throw work away (SHIFT + CLEAR); the engine is UndoStack, the panel's own state is put straight here
     void undo();
@@ -215,6 +219,7 @@ class Ui : public Panel, public ViewSource {
     FxMode fxMode_;             //   the view
     RecordMode recordMode_;     //   (none: the session is the panel's, above)
     WorldMode worldMode_;       //   the world slot on show
+    Temp temp_;                 // TEMP's main-loop side (app/Temp.h): its log is the transport's
 
     mutable Ladder ladder_;   // a cache: ladder() rebuilds it when the signature moves
     mutable uint32_t ladderSig_ = 0;

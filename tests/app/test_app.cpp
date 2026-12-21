@@ -572,7 +572,9 @@ static void testStepRecord() {   // design L9 (U03 #158): held REC writes what t
 static void testPatterns() {   // (the SONG screen is cut, L11)
     Rig r;
     ok(usedPatterns(*r.pj) == 4, "P1-P4 have content, P5-P16 start empty");
-    r.turn(3, 20); ok(r.tp.pat == 15 && r.val(3) == "P16", "the PATTERN knob reaches P16 (stopped: at once)"); r.turn(3, -20);
+    r.ui->keyDown(Key::Shift); for (int i = 0; i < 20; ++i) r.key(Key::Right); r.ui->keyUp(Key::Shift);
+    ok(r.tp.pat == 15, "SHIFT + right reaches P16 (stopped: at once)");
+    r.ui->keyDown(Key::Shift); for (int i = 0; i < 20; ++i) r.key(Key::Left); r.ui->keyUp(Key::Shift);
     r.ui->keyDown(Key::Shift); r.key(Key::Right); r.key(Key::Right); r.ui->keyUp(Key::Shift);
     ok(r.tp.pat == 2, "SHIFT + right twice picks P3 (design L9: SHIFT + lane key selects silently)");
     r.ui->keyDown(Key::Shift); r.tap(2); r.ui->keyUp(Key::Shift);
@@ -581,7 +583,8 @@ static void testPatterns() {   // (the SONG screen is cut, L11)
     r.tp.pat = 0;
     // queued switch
     r.key(Key::Play); r.run(3 * 4);
-    r.turn(3, 2); ok(r.tp.pat == 0 && r.tp.nextPat == 2 && r.val(3) == "P1 \xE2\x96\xB8P3", "playing: P3 is queued: " + r.val(3));
+    r.ui->keyDown(Key::Shift); r.key(Key::Right); r.key(Key::Right); r.ui->keyUp(Key::Shift);
+    ok(r.tp.pat == 0 && r.tp.nextPat == 2, "playing: P3 is queued");
     const double stepS = 44100.0 * 60 / r.pj->bpm / 4;
     r.run((int)(stepS * 17 / 32) + 2);
     ok(r.tp.pat == 2 && r.tp.nextPat == -1, "at the end of the pattern P3 takes over");
@@ -760,12 +763,11 @@ static void testUndoFillNav() {
     ok(L0.st[2].vel == 90 && L0.st[2].ov == ov0 && !r.ui->lockOpen(), "hold + turn edits the step, no toggle, no lock");
     r.tap(2); ok(L0.st[2].ov != ov0, "a tap still toggles");
     r.home();
-    // SOUND: what plays the lane (a lane owns its sound since the flip)
-    const bool smp0 = isSampler(*r.pj, 0); r.turn(2, 1);
-    ok(isSampler(*r.pj, 0) == smp0 && has(r.toast(), "HOLD SHIFT"), "T3 without SHIFT does not swap the sound");
-    ok(std::string(r.cell(2).tag.c_str()) == "SHIFT" && r.label(2) == "SOUND", "T3 is SOUND, tagged SHIFT");
-    r.shiftTurn(2, smp0 ? -1 : 1); ok(isSampler(*r.pj, 0) != smp0 && has(r.toast(), "LANE 1 NOW PLAYS") && r.ui->laneFlashing(0), "SHIFT + T3 swaps the engine, says so, flashes the row");
-    r.shiftTurn(2, smp0 ? 1 : -1); ok(isSampler(*r.pj, 0) == smp0, "and back");
+    // the band on top (design 5): ENERGY is the Ground's rest level (P03), MAIN the project's master level
+    ok(r.labels(0) == "TEMPO,SWING,ENERGY,MAIN", "PLAY top row: " + r.labels(0));
+    const int rest0 = r.pj->grounds[r.tp.pat].rest, main0 = r.pj->master;
+    r.turn(2, 3); ok(r.pj->grounds[r.tp.pat].rest != rest0, "T3 turns the Ground's ENERGY");
+    r.turn(3, -3); ok(r.pj->master != main0, "T4 turns MAIN");
     // labels
     r.home(); ok(r.labels(4) == "ROOT,LEVEL,LENGTH,HITS", "PLAY bottom row: " + r.labels(4));
     r.step(); ok(r.labels(0) == "ROOT,LENGTH,HITS,ROTATE" && r.label(4) == "NOTE", "STEP: same names for the same parameters");
@@ -829,7 +831,7 @@ static void testCost() {
     // (on the full engine's table seven one-voice synth lanes are over its 5: the firmware builds the lean table, where the default fits; see the lean run)
     ok(fabsf(voiceTotal(*r.pj) - 8.5f) < 1e-4f, "default cost 7 x 1 + 3 x 2 x 0.25 = 8.5, the sounds no lane plays not counted: " + std::to_string(voiceTotal(*r.pj)));
     partEd(*r.pj, 7).voices = 8; ok(voiceTotal(*r.pj) > 8.5f + 1.0f, "8 voices on a sampler lane cost more"); partEd(*r.pj, 7).voices = 2;
-    r.key(Key::Glob); ok(r.ui->mode() == Mode::Mixer && r.label(0) == "LEVEL 1" && r.label(7) == "MASTER", "MIX: one page, the levels and the master: " + r.labels(0) + "," + r.labels(4));
+    r.key(Key::Glob); ok(r.ui->mode() == Mode::Mixer && r.label(0) == "LEVEL 1" && r.label(7) == "MAIN", "MIX: one page, the levels and the master: " + r.labels(0) + "," + r.labels(4));
     r.key(Key::Glob); ok(r.ui->mode() == Mode::Play, "MIX again goes home");
     // heavy rule through the knobs
     auto A = partEd(*r.pj, 0);
@@ -875,7 +877,7 @@ static void testProjectFile() {
     r.info(); ok(r.ui->mode() == Mode::Info && r.label(0) == "KEY" && r.label(1) == "SCALE", "INFO's first row: T1 KEY, T2 SCALE");
     r.turn(0, 9); r.turn(1, 2); ok(r.pj->key == 9 && std::string(kScales[r.pj->scale].name) == "MINOR", "A minor");
     r.turn(0, -9); r.turn(1, -2);
-    r.memory(); ok(r.ui->mode() == Mode::ProjectM && r.label(4) == "CARD SLOT", "MEMORY: B1 picks the row");
+    r.memory(); ok(r.ui->mode() == Mode::ProjectM && r.label(4) == "ROW", "MEMORY: ROW picks the row");
     r.turn(4, 2); ok(r.ui->slot() == 2 && r.val(4) == "3 EMPTY", "B1 picks card slot 3: " + r.val(4));
     r.key(Key::Ok); ok(has(r.toast(), "SLOT 3 IS EMPTY"), "loading an empty slot says so");
     r.shiftKey(Key::Ok); ok(!r.sv.card[2].empty() && has(r.toast(), "SAVED TO SLOT 3"), "SHIFT + OK saves the whole project to slot 3");
@@ -971,8 +973,8 @@ static void testReviewFindings() {
     }
     {   // the long toast is not cut
         Rig r;
-        r.tap(6); r.shiftTurn(2, 1);
-        ok(r.toast() == "LANE 7 NOW PLAYS A SAMPLE (NOTES = PITCH)", "the full toast: " + r.toast());
+        r.tap(6); r.key(Key::File); r.shiftTurn(3, 1);
+        ok(r.toast() == "LANE 7 IS NOW A SAMPLER" GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES", "the full toast: " + r.toast());
     }
     {   // the degrade toast
         Rig r;
@@ -3220,13 +3222,13 @@ static void testGlobalAndMod() {
 static void testExportScreen() {
     Rig r;
     r.memory(); r.turn(4, kFactoryProjects + kCardSlots);
-    ok(r.ui->projSub() == 2 && r.val(4) == "EXPORT" && r.label(5) == "PATTERN" && r.label(6) == "EXPORT", "MEMORY's last row is EXPORT: " + r.labels(4));
+    ok(r.ui->projSub() == 2 && r.val(4) == "EXPORT" && r.label(5) == "GROUND" && r.label(6) == "EXPORT", "MEMORY's last row is EXPORT: " + r.labels(4));
     ok(r.val(6) == "WAV", "a pattern to one WAV first: " + r.val(6));
     r.turn(6, 1); ok(r.val(6) == "STEMS", "then stems");
     r.turn(6, 1); ok(r.val(6) == "MIDI FILE", "then a MIDI file");
     r.turn(6, 5); ok(r.ui->exportKind() == EXPORT_MIDI, "and stops there");
     r.turn(6, -2);
-    r.turn(5, 2); ok(r.val(5) == "P3", "B1 picks the pattern: " + r.val(5));
+    r.turn(5, 2); ok(r.val(5) == "G3", "GROUND picks the Ground: " + r.val(5));
     r.turn(5, -2);
     r.sv.exportRefuses = true;
     r.key(Key::Ok); ok(has(r.toast(), "NOT EXPORTED") && !r.ui->exporting(), "a card that refuses says so: " + r.toast());
@@ -3356,7 +3358,7 @@ static void testFactoryProjects() {
 
     Rig r;
     r.memory();
-    r.turn(4, -1); ok(r.ui->slot() == -1 && r.val(4) == "F3" && r.label(4) == "FACTORY", "B1 goes on past slot 1 to the factory: " + r.val(4));
+    r.turn(4, -1); ok(r.ui->slot() == -1 && r.val(4) == "F3" && r.label(4) == "ROW", "ROW goes on past slot 1 to the factory: " + r.val(4));
     r.turn(4, -5); ok(r.ui->slot() == -kFactoryProjects && r.val(4) == "F1", "and stops at F1");
     r.key(Key::Up); ok(r.ui->slot() == -kFactoryProjects, "so does the up key");
     r.pj->bpm = 77;
@@ -5114,6 +5116,21 @@ static void testPartClosesLock() {
     ok(!r.cell(0).lock, "the cell is the part's own value, not a lock");
 }
 
+// FILL's response by role (L13, Jordan's pick 2026-12-20): kicks hold the floor (accent, no roll) on every factory project and the demo set;
+// the stress scene keeps every lane rolling, its worst case.
+static void testKickHoldsTheFloor() {
+    static Project pj;
+    makeDefaultProject(pj);
+    ok(pj.grounds[0].lanes[7].energy == ER_ACCENT && pj.grounds[0].lanes[8].energy == ER_BOTH, "the boot kit's kick accents, its snare rolls too");
+    makeDemo(pj);
+    ok(pj.grounds[0].lanes[0].energy == ER_ACCENT && pj.grounds[3].lanes[0].energy == ER_ACCENT, "the demo set's kick accents on every Ground");
+    ok(pj.grounds[0].lanes[1].energy == ER_BOTH, "the demo set's clap rolls");
+    makeStressProject(pj);
+    bool all = true;
+    for (const LaneHead& h : pj.grounds[0].lanes) all = all && h.energy == ER_BOTH;
+    ok(all, "the stress scene rolls every lane");
+}
+
 // Every copy the sequencer can read half of goes under the audio hold, and every hold is let go (#58): a pasted lane or pattern, and its undo.
 static void testPasteHoldsAudio() {
     Rig r;
@@ -5175,6 +5192,7 @@ static void testBrowseEngines() {
 int main() {
     shippedPresets();   // the library, as the card would give it
     testBrowseEngines();
+    testKickHoldsTheFloor();
     testTheory();
     testStressProject();
     testBasics();

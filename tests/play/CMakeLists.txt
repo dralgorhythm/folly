@@ -41,6 +41,9 @@ else()
     add_executable(world_lanes_test test_world_lanes.cpp)   # worlds driving lanes (W00): properties on the sequencer alone
     target_link_libraries(world_lanes_test PRIVATE play_core)
     add_test(NAME world_lanes COMMAND world_lanes_test)
+    add_executable(harmony_test test_harmony.cpp)   # harmony on the sequencer (H03): progressions, degrees, voicing, WANDER, STRAY marks
+    target_link_libraries(harmony_test PRIVATE play_core)
+    add_test(NAME harmony COMMAND harmony_test)
     add_executable(steps_test test_steps.cpp)   # the step side (X03b): pass conditions, FOLLOW, a full queue by rank
     target_link_libraries(steps_test PRIVATE play_core)
     add_test(NAME steps COMMAND steps_test)
@@ -48,6 +51,10 @@ else()
     add_executable(print_test test_print.cpp)
     target_link_libraries(print_test PRIVATE play_core)
     add_test(NAME print COMMAND print_test)
+    # TEMP (issue #167): feel test 3 for PUNCH and GLIDE at the 16th and PUNCH at the bar, shadow worlds. Prints "feel 3 pass|fail"
+    add_executable(temp_test test_temp.cpp)
+    target_link_libraries(temp_test PRIVATE play_core)
+    add_test(NAME temp COMMAND temp_test)
     # the race harness under the sanitizers (its own copy of the sources, so the gate above stays at full speed)
     add_executable(play_race_test test_race.cpp ${PLAY_SRCS})
     target_include_directories(play_race_test PRIVATE ${FW} ${CMAKE_CURRENT_SOURCE_DIR}/../app)

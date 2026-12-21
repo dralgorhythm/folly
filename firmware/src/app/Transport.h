@@ -6,6 +6,7 @@
 #include <atomic>
 
 #include "app/Model.h"   // kLanes
+#include "app/Temp.h"
 #include "core/Landing.h"
 
 namespace app {
@@ -54,6 +55,8 @@ class TapRing {
     std::atomic<uint32_t> head_{0}, tail_{0}, dropped_{0};
 };
 
+enum ChordFlag : uint8_t { kChordBorrow = 1, kChordWandered = 2 };   // Transport::chordFlags
+
 struct Transport {
     volatile uint8_t playing = 0;
     volatile uint8_t songPlaying = 0;
@@ -73,6 +76,11 @@ struct Transport {
     volatile uint32_t songEnds = 0;    // a song that stops has ended
     volatile uint32_t playGen = 0;     // counts PLAY presses: a STOP + PLAY between two audio blocks is still a new start
     volatile uint32_t hitAtMs[kLanes] = {};   // when each lane last played (the layer LED flash)
+    // The chord the band hears (design 14.3, H03): the sequencer writes both at the step line, the HARMONY page reads them. The slot of the
+    // Ground's progression and the degree it plays (WANDER may have swapped it), and the same for the chord queued for the next change.
+    // flags: kChordBorrow (the slot's BORROW) | kChordWandered.
+    volatile uint8_t chordSlot = 0, chordDegree = 0, chordFlags = 0;
+    volatile uint8_t queuedSlot = 0, queuedDegree = 0, queuedFlags = 0;
     // Landings (core/Landing.h): the main loop posts, the sequencer lands each on its step line. A lane's mute flips are counted on both sides,
     // each side writing only its own counter: flips posted (the UI) and flips landed (the sequencer, from the landing's count).
     core::LandingRing landings;
@@ -82,6 +90,7 @@ struct Transport {
     TapRing<RecHit> recorded;  // the ones REC was on for, placed in the Ground: sequencer to main loop
     volatile uint8_t fillLanded = 0;   // the FILL key as the sequencer has it (app/Energy.h FillHold), from LandKind::Fill. The sequencer's
     volatile uint8_t energy = 1;       // and the Energy level playing now (EnergyLevel), written by the sequencer at each step line
+    TempLog temp;   // TEMP's edit log (app/Temp.h): the main loop writes it while held, the sequencer lands it
 };
 
 // A mute flip (or an odd number of them) on lane `lane` is posted and has not landed: the lane will change at its step line.
