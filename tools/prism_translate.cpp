@@ -332,7 +332,12 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     // CATHODE's LFO moves the bank's position there; PRISM can't move OSC 2's, so it moves the PD amount: the motion stays, on the other oscillator.
     const bool pdLeads = P.pd[1 - bk] && louder == 1 - bk;
     const bool bankLeads = !pdLeads && (P.bank[0] >= 0) != (P.bank[1] >= 0) && P.level[1 - bk] > 0.05f && P.level[bk] >= kx("PT_BANK_LEAD", 0.5f) * P.level[1 - bk];
-    const int d = bankLeads ? bk : louder, o = 1 - d;
+    // CATHODE stacks osc 1 alone, and only SUPERSAW stacks VA's waves here: a stacked osc 1 leads even a little under osc 2 (0.6 and up; OSC 2
+    // tops out near the lead's level)
+    const Kind k0 = kindOf(P, 0);
+    const bool stackLeads = P.unison > 1 && P.uniDetune > 0.0f && P.ring <= 0.0f && P.sync <= 0.0f && (k0 == kSaw || k0 == kSqr || k0 == kTri) &&
+                            P.level[0] >= kx("PT_STACK_LEAD", 0.6f) * P.level[1];
+    const int d = stackLeads ? 0 : bankLeads ? bk : louder, o = 1 - d;
     const Kind kd = kindOf(P, d), ko = kindOf(P, o);
     const bool twin = bankLeads || (P.level[o] > 0.15f * P.level[d] && P.level[o] > 0.05f);
     const float dSemis = P.semis[d] - P.semis[o];
@@ -345,19 +350,26 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
         if (!gBanks || !gBanks->has(bank)) gaps |= kGapBank;
         shape = 0.0f;
         timbre = P.pos[d];
+        // CATHODE's unison on the bank: WAVETABLE's STACK, member for member. The lean voice stacks osc 1 alone (LeanPart.cpp ph1u), and a live
+        // ring or sync collapses it, so a bank on osc 2 plays one voice there too
+        if (P.unison > 1 && P.uniDetune > 0.0f && d == 0 && P.ring <= 0.0f && P.sync <= 0.0f && kx("PT_WT_STACK", 1) > 0) {
+            stack = P.unison;
+            v[pr::STACK_DET] = (int16_t)clampTo(pr::STACK_DET, permille(P.uniDetune));   // 1000: 100 cents across the stack, lean's uniDetune
+            v[pr::STACK_MIX] = (int16_t)clampTo(pr::STACK_MIX, permille(P.uniBlend));    // the side members' level
+        }
     } else if (P.unison > 1 && P.uniDetune > 0.0f && d == 0 && (!twin || kx("PT_STACK_TWIN", 1) > 0) && (kd == kSaw || kd == kSqr || kd == kTri) && kx("PT_STACK", 1) > 0) {
         model = pr::kSupersaw;   // STACK: CATHODE's own unison, member for member (detune, side level, start phases)
         stack = P.unison;
         shape = P.uniDetune;
         timbre = kd == kTri ? 0.0f : kd == kSaw ? 1.0f / 3.0f : 2.0f / 3.0f;
         morph = P.uniBlend;
-    } else if (P.unison > 1 && kd == kSqr && !twin) {
+    } else if (P.unison > 1 && d == 0 && kd == kSqr && !twin) {
         // a square stack: SUPERSAW's saws add the even harmonics a square has none of (30+ dB p95); VA's square and its detuned twin keep
         // the odd series. TIMBRE sets the pair 3 + 45 t^2 cents apart: the stack's whole width, det * 100.
         const float cents = P.uniDetune * 100.0f;
         shape = 2.0f / 3.0f;
         timbre = cents <= 3.0f ? 0.05f : sqrtf(std::min(1.0f, (cents - 3.0f) / 45.0f));
-    } else if (P.unison > 1 && (kd == kSaw || kd == kSqr)) {
+    } else if (P.unison > 1 && d == 0 && (kd == kSaw || kd == kSqr)) {
         model = pr::kSupersaw;
         // the lean stack's N saws sit at det * 100 * (k / (N - 1) - 0.5) cents (LeanPart.cpp), its outer pair at det * 50; SUPERSAW's pairs
         // sit at 0.34, 0.67 and 1.0 of 90 SHAPE^1.5 cents (Prism.cpp kSawSpread), TIMBRE adding a pair a third. So the stack's outer pair is
@@ -380,9 +392,8 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     } else {
         shape = kd == kTri ? 0.0f : (kd == kSaw ? 1.0f / 3.0f : 2.0f / 3.0f);
     }
-    // CATHODE's unison on a bank or a sine: only SUPERSAW stacks (VA's waves), so WAVETABLE, ADDITIVE and PD play one voice and lose the
-    // members' beating (24 of the 29 bank stacks fail, mostly on envelope)
-    if (P.unison > 1 && P.uniDetune > 0.0f && model != pr::kSupersaw && !(model == pr::kVa && kd == kSqr)) gaps |= kGapStack;
+    // CATHODE's unison where PRISM has no stack: on a sine (ADDITIVE, PD), or on osc 1 playing as OSC 2 under a louder osc 2
+    if (P.unison > 1 && P.uniDetune > 0.0f && !stack && model != pr::kSupersaw && !(model == pr::kVa && kd == kSqr)) gaps |= kGapStack;
     if (twin && (model != pr::kSupersaw || stack)) {
         if (P.sync > 0.0f && d == 0) {   // osc 1 restarted by osc 2: osc 2 is the master; the slave sits 2^(2 MORPH) above it
             if (model == pr::kVa) { morph = std::max(0.0f, std::min(1.0f, dSemis / 24.0f)); pitch = P.semis[o]; }
@@ -402,8 +413,8 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
             v[pr::O2_TUNE] = (int16_t)clampTo(pr::O2_TUNE, -10.0f * dSemis);
             v[pr::O2_FINE] = (int16_t)clampTo(pr::O2_FINE, -100.0f * dSemis - 10.0f * v[pr::O2_TUNE]);   // the cents O2 TUNE's tenths round off (+7.06 plays 7.1, so a fifth beats twice as fast)
             if (P.sync > 0.0f && model != pr::kVa) gaps |= kGapOsc2;
-        } else if (ko == kBank && model != pr::kVa && model != pr::kSupersaw) {   // O2 BANK: CATHODE's second bank
-            v[pr::O2_LEVEL] = (int16_t)clampTo(pr::O2_LEVEL, permille(P.level[o] / std::max(P.level[d], 0.05f)));
+        } else if (ko == kBank && model != pr::kVa && (model != pr::kSupersaw || stack)) {   // O2 BANK: CATHODE's second bank (inverted beside a saw, as above)
+            v[pr::O2_LEVEL] = (int16_t)clampTo(pr::O2_LEVEL, (kd == kSaw ? -1.0f : 1.0f) * permille(P.level[o] / std::max(P.level[d], 0.05f)));
             v[pr::O2_SHAPE] = (int16_t)clampTo(pr::O2_SHAPE, permille(P.pos[o]));
             v[pr::O2_TUNE] = (int16_t)clampTo(pr::O2_TUNE, -10.0f * dSemis);
             v[pr::O2_BANK] = (int16_t)clampTo(pr::O2_BANK, (float)P.bank[o]);
@@ -441,6 +452,9 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     const float oscLev = std::max(P.level[d], 0.05f) / oscGain;
     // PRISM's sub sits an octave under the oscillator; the lean voice's under the NOTE (SUB OCT), whatever the oscillator's octave
     v[pr::SUB] = (int16_t)clampTo(pr::SUB, permille(P.subLevel / oscLev * kx("PT_SUB")));
+    // PRISM's saw falls where CATHODE's rises, so beside a leading saw the sub turns over too (SUB INV):
+    // where the sub meets an oscillator's harmonic the two add in one engine and cancel in the other (Ribbon Poly 18 dB)
+    if (P.subLevel > 0.0f && kd == kSaw && (model == pr::kVa || model == pr::kSupersaw)) v[pr::SUB_INV] = 1;
     if (P.subLevel > 0.0f) {   // SUB OCT: octaves under the oscillator less one; the lean sub sits 12 SUB OCT under the note
         const float rel = (12.0f * (float)P.subOct - pitch) / 12.0f, so = -1.0f - rel;
         v[pr::SUB_OCT] = (int16_t)clampTo(pr::SUB_OCT, so);
@@ -532,7 +546,7 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
         case 2: v[pr::LFO_DEST] = pr::kToLevel; depth = P.lfoDepth; break;   // both: 1 + depth/2 at the top
         default:
             v[pr::LFO_DEST] = model == pr::kWavetable || model == pr::kPd ? pr::kToTimbre : pr::kToMorph;
-            depth = model == pr::kPd ? 2.0f * P.lfoDepth : P.lfoDepth;   // PD: PRISM's TIMBRE moves 0.5 x the LFO, CATHODE's amount the whole
+            depth = model == pr::kPd || model == pr::kWavetable ? 2.0f * P.lfoDepth : P.lfoDepth;   // PRISM's TIMBRE moves 0.5 x the LFO, CATHODE's PD amount and table position the whole
             break;
     }
     // ENV TIMB: CATHODE's ENV > PD moves the PD amount (and a table's position) with the filter envelope, as PRISM's TIMBRE

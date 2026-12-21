@@ -9,7 +9,7 @@ fx-chorus 132288 aa763d15e6686c61 60
 fx-comp 132288 80e5eb92b1ded7cf 60
 fx-delay 132288 c9a4be3f56e00edd 60
 fx-reverb 132288 e0ee3f73292bfc60 60
-presets-library 7672704 4fab60cdc8dc0d12 60
+presets-library 8510528 c87fad4c32fff9e0 60
 prism-model-0 88192 34876d63e155e29b 60
 prism-model-1 88192 454b1e30b62da293 60
 prism-model-2 88192 177e78789fed4d3b 60
