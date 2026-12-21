@@ -5,7 +5,7 @@
     {"id": 1, "key": "S01", "suit": "starter", "name": "Porch Light",
      "line": "Something blinks out in the yard.",
      "plain": "Fireflies on A, Aftershock on B. 100 BPM, swung.",
-     "brief": {"bpm": 100, "swing": "medium", "world_a": "Fireflies", "world_b": "Aftershock", "energy": "mid", "poles": "Dust + Haunt", "kit": "kick and hats on steps, bass moving, a bell on Fireflies", "bars": 2, "a": {"preset": "Scattered"}, "b": {"preset": "Echo corridor", "hear": 2},
+     "brief": {"bpm": 100, "swing": "medium", "world_a": "Fireflies", "world_b": "Aftershock", "energy": "mid", "poles": "Dust + Haunt", "kit": "kick and hats on steps, bass moving, a bell on Fireflies", "key": "D", "scale": "DORIAN", "progression": {"chords": ["i", "IV"], "rate": 2, "stack": 1}, "bars": 2, "a": {"preset": "Scattered"}, "b": {"preset": "Echo corridor", "hear": 2},
                "lanes": [
                  {"role": "kick", "sound": "Drum/KICK", "hits": "X.....x...x.....", "colour": {"LEVEL": -110, "DRIFT": 250}},
                  {"role": "snare", "sound": "Drum/SNARE", "hits": "....x.......x..o", "micro": 5, "colour": {"LEVEL": -140, "DRIFT": 200, "REVERB": 150}},
@@ -19,7 +19,7 @@
     {"id": 2, "key": "S02", "suit": "starter", "name": "Fault Line",
      "line": "The floor remembers every kick.",
      "plain": "Aftershock on A rolls after each kick. 128 BPM, straight.",
-     "brief": {"bpm": 128, "swing": "none", "world_a": "Aftershock", "world_b": null, "energy": "high", "poles": "Glitch + Haunt", "kit": "kick on every beat, Aftershock hears the kick and rolls toms and rim", "bars": 2, "a": {"preset": "Dropped ball", "hear": 1},
+     "brief": {"bpm": 128, "swing": "none", "world_a": "Aftershock", "world_b": null, "energy": "high", "poles": "Glitch + Haunt", "kit": "kick on every beat, Aftershock hears the kick and rolls toms and rim", "key": "G", "scale": "MINOR", "progression": {"chords": ["i", "VI", "III", "VII"], "rate": 1}, "bars": 2, "a": {"preset": "Dropped ball", "hear": 1},
                "lanes": [
                  {"role": "kick", "sound": "Drum/KICK", "hits": "X...X...X...X...", "colour": {"LEVEL": -100, "DRIVE": 250}},
                  {"role": "snare", "sound": "Drum/CLAP", "hits": "....x.......x...", "colour": {"LEVEL": -130, "BITS": 250}},
@@ -32,7 +32,7 @@
     {"id": 3, "key": "S03", "suit": "starter", "name": "Bell Tower",
      "line": "Eight ropes, one tune, no hurry.",
      "plain": "Ringing on A plays bells and toms. 92 BPM, straight.",
-     "brief": {"bpm": 92, "swing": "none", "world_a": "Ringing", "world_b": null, "energy": "mid", "poles": "Haunt + Dust", "kit": "bells and toms on Ringing, a plain kick and clap on steps", "bars": 2,
+     "brief": {"bpm": 92, "swing": "none", "world_a": "Ringing", "world_b": null, "energy": "mid", "poles": "Haunt + Dust", "kit": "bells and toms on Ringing, a plain kick and clap on steps", "key": "E", "scale": "PHRYGIAN", "progression": {"chords": ["i", "II"], "rate": 4, "spread": 1}, "bars": 2,
                "lanes": [
                  {"role": "kick", "sound": "Drum/KICK", "hits": "x...............x.....x.........", "len": 32, "colour": {"LEVEL": -140, "FILTER": -300}},
                  {"role": "snare", "sound": "Drum/CLAP", "hits": "....x.......x...", "colour": {"LEVEL": -160, "REVERB": 500}},
@@ -44,7 +44,7 @@
     {"id": 4, "key": "S04", "suit": "starter", "name": "Hourglass",
      "line": "Grains pile up. Then they don't.",
      "plain": "Sandpile on A for perc, Fireflies on B for hats. 116 BPM.",
-     "brief": {"bpm": 116, "swing": "light", "world_a": "Sandpile", "world_b": "Fireflies", "energy": "mid", "poles": "Dust + Glitch", "kit": "perc and toms on Sandpile, hats on Fireflies, kick and bass on steps", "bars": 2, "a": {"preset": "Scree"}, "b": {"preset": "Flams"},
+     "brief": {"bpm": 116, "swing": "light", "world_a": "Sandpile", "world_b": "Fireflies", "energy": "mid", "poles": "Dust + Glitch", "kit": "perc and toms on Sandpile, hats on Fireflies, kick and bass on steps", "key": "B", "scale": "MINOR", "progression": {"chords": ["i", "VII", "VI", "VII"], "rate": 1, "wander": 15}, "bars": 2, "a": {"preset": "Scree"}, "b": {"preset": "Flams"},
                "lanes": [
                  {"role": "kick", "sound": "Drum/KICK", "hits": "X..x......x.....", "colour": {"LEVEL": -110, "DRIFT": 200}},
                  {"role": "snare", "sound": "Drum/SNARE", "hits": "....x.......x...", "micro": 3, "colour": {"LEVEL": -150, "DRIFT": 200}},
@@ -58,7 +58,7 @@
     {"id": 5, "key": "S05", "suit": "starter", "name": "Warp and Weft",
      "line": "Over, under, over, under.",
      "plain": "Loom on A weaves hats and perc over a steady kick. 110 BPM.",
-     "brief": {"bpm": 110, "swing": "none", "world_a": "Loom", "world_b": null, "energy": "mid", "poles": "Dust + Haunt", "kit": "hats and perc on Loom, kick and snare on steps", "bars": 3,
+     "brief": {"bpm": 110, "swing": "none", "world_a": "Loom", "world_b": null, "energy": "mid", "poles": "Dust + Haunt", "kit": "hats and perc on Loom, kick and snare on steps", "key": "F", "scale": "MAJOR", "progression": {"chords": ["I", "iv*", "V"], "rate": 1}, "bars": 3,
                "lanes": [
                  {"role": "kick", "sound": "Drum/KICK", "hits": "x...x...x...x...", "colour": {"LEVEL": -120, "FILTER": -200}},
                  {"role": "snare", "sound": "Drum/SNARE", "hits": "....o...o...", "len": 12, "colour": {"LEVEL": -170, "FILTER": -250}},
@@ -71,7 +71,7 @@
     {"id": 6, "key": "S06", "suit": "starter", "name": "Night Map",
      "line": "Join the dots. Keep the time.",
      "plain": "Constellation on A plays bells and stabs. 84 BPM, swung.",
-     "brief": {"bpm": 84, "swing": "heavy", "world_a": "Constellation", "world_b": null, "energy": "low", "poles": "Haunt + Dust", "kit": "bells and chord stabs on Constellation, a soft kick and rim on steps", "bars": 2,
+     "brief": {"bpm": 84, "swing": "heavy", "world_a": "Constellation", "world_b": null, "energy": "low", "poles": "Haunt + Dust", "kit": "bells and chord stabs on Constellation, a soft kick and rim on steps", "key": "C", "scale": "MINOR", "progression": {"chords": ["i", "VI", "iv", "V*"], "rate": 1, "stack": 1, "spread": 1}, "bars": 2,
                "lanes": [
                  {"role": "kick", "sound": "Drum/KICK", "hits": "x.........x.....", "colour": {"LEVEL": -130, "FILTER": -300}},
                  {"role": "snare", "sound": "Drum/SNARE", "hits": "....o..o....x..o", "micro": 4, "set": {"LEVEL A": 200, "DECAY B": 400}, "colour": {"LEVEL": -170, "FILTER": -200, "DRIFT": 300}},
@@ -84,7 +84,7 @@
     {"id": 7, "key": "S07", "suit": "starter", "name": "Raffle",
      "line": "Round and round it goes.",
      "plain": "Tombola on A tumbles perc; steps hold the kick. 120 BPM.",
-     "brief": {"bpm": 120, "swing": "light", "world_a": "Tombola", "world_b": null, "energy": "mid", "poles": "Dust + Glitch", "kit": "perc and cowbell on Tombola, kick and bass on steps", "bars": 2,
+     "brief": {"bpm": 120, "swing": "light", "world_a": "Tombola", "world_b": null, "energy": "mid", "poles": "Dust + Glitch", "kit": "perc and cowbell on Tombola, kick and bass on steps", "key": "A", "scale": "MAJOR", "progression": {"chords": ["I", "vi", "ii", "V"], "rate": 1, "wander": 15}, "bars": 2,
                "lanes": [
                  {"role": "kick", "sound": "Drum/KICK", "hits": "X...x...X...x...", "colour": {"LEVEL": -105, "DRIVE": 200}},
                  {"role": "snare", "sound": "Drum/CLAP", "hits": "....x.......x..x", "colour": {"LEVEL": -135, "BITS": 200}},
@@ -97,7 +97,7 @@
     {"id": 8, "key": "S08", "suit": "starter", "name": "Rush Hour",
      "line": "Everyone's late. Nobody stops.",
      "plain": "Traffic on A drives hats and claps. 132 BPM, straight.",
-     "brief": {"bpm": 132, "swing": "none", "world_a": "Traffic", "world_b": null, "energy": "high", "poles": "Glitch + Haunt", "kit": "hats and claps on Traffic, kick and bass on steps", "bars": 2,
+     "brief": {"bpm": 132, "swing": "none", "world_a": "Traffic", "world_b": null, "energy": "high", "poles": "Glitch + Haunt", "kit": "hats and claps on Traffic, kick and bass on steps", "key": "D#", "scale": "MINOR", "progression": {"chords": ["VI", "iv", "i", "v"], "rate": 1}, "bars": 2,
                "lanes": [
                  {"role": "kick", "sound": "Drum/KICK", "hits": "X.....x...X.....", "set": {"DECAY A": 1500}, "colour": {"LEVEL": -110, "DRIVE": 450}},
                  {"role": "snare", "sound": "Drum/CLAP", "hits": "....x.......4...", "world": "A", "channel": 1, "combine": "both", "colour": {"LEVEL": -135, "BITS": 250}},
@@ -108,7 +108,7 @@
     {"id": 9, "key": "S09", "suit": "starter", "name": "Bare Bones",
      "line": "Just the frame. You build the house.",
      "plain": "Steps only: kick, snare, hat. No worlds. 120 BPM.",
-     "brief": {"bpm": 120, "swing": "none", "world_a": null, "world_b": null, "energy": "mid", "poles": "none", "kit": "kick, snare and closed hat on steps, every other lane empty", "bars": 1,
+     "brief": {"bpm": 120, "swing": "none", "world_a": null, "world_b": null, "energy": "mid", "poles": "none", "kit": "kick, snare and closed hat on steps, every other lane empty", "key": "C", "scale": "MAJOR", "progression": {"chords": ["I"], "rate": 1}, "bars": 1,
                "lanes": [
                  {"role": "kick", "sound": "Drum/KICK", "hits": "x...x...x...x...", "colour": {"LEVEL": -110}},
                  {"role": "snare", "sound": "Drum/SNARE", "hits": "....x.......x...", "colour": {"LEVEL": -140}},
@@ -116,7 +116,7 @@
     {"id": 10, "key": "S10", "suit": "starter", "name": "Slow Burn",
      "line": "Low flame, long night.",
      "plain": "Fireflies on A, Sandpile on B, resting Energy low. 90 BPM.",
-     "brief": {"bpm": 90, "swing": "light", "world_a": "Fireflies", "world_b": "Sandpile", "energy": "low", "poles": "Dust + Haunt", "kit": "sparse kick, bass pad and texture on steps, bells on Fireflies, perc on Sandpile", "bars": 2, "a": {"preset": "Scattered"}, "b": {"preset": "Drip"},
+     "brief": {"bpm": 90, "swing": "light", "world_a": "Fireflies", "world_b": "Sandpile", "energy": "low", "poles": "Dust + Haunt", "kit": "sparse kick, bass pad and texture on steps, bells on Fireflies, perc on Sandpile", "key": "F#", "scale": "MINOR", "progression": {"chords": ["i", "VII"], "rate": 2, "stack": 1}, "bars": 2, "a": {"preset": "Scattered"}, "b": {"preset": "Drip"},
                "lanes": [
                  {"role": "kick", "sound": "Drum/KICK", "hits": "........X.......", "set": {"DECAY A": 700}, "colour": {"LEVEL": -105}},
                  {"role": "snare", "sound": "Drum/SNARE", "hits": "........x.......", "colour": {"LEVEL": -145, "REVERB": 300, "DRIFT": 200}},
@@ -129,7 +129,7 @@
     {"id": 11, "key": "S11", "suit": "starter", "name": "Two Weathers",
      "line": "A storm on the left, still air on the right.",
      "plain": "Aftershock on A, Fireflies on B, split across the kit. 124 BPM.",
-     "brief": {"bpm": 124, "swing": "none", "world_a": "Aftershock", "world_b": "Fireflies", "energy": "high", "poles": "Glitch + Haunt", "kit": "drums on Aftershock, metals on Fireflies, kick and bass on steps", "bars": 2, "a": {"preset": "Seismic", "hear": 2}, "b": {"preset": "Locked"},
+     "brief": {"bpm": 124, "swing": "none", "world_a": "Aftershock", "world_b": "Fireflies", "energy": "high", "poles": "Glitch + Haunt", "kit": "drums on Aftershock, metals on Fireflies, kick and bass on steps", "key": "A#", "scale": "MINOR", "progression": {"chords": ["i", "III", "iv", "VI"], "rate": 1, "stack": 1, "spread": 2}, "bars": 2, "a": {"preset": "Seismic", "hear": 2}, "b": {"preset": "Locked"},
                "lanes": [
                  {"role": "kick", "sound": "Drum/KICK", "hits": "X..x..x...X..x..", "colour": {"LEVEL": -110, "PAN": -400, "BITS": 200}},
                  {"role": "snare", "sound": "Drum/SNARE", "hits": "....x.....x.4...", "colour": {"LEVEL": -140, "PAN": -500, "BITS": 400}},
@@ -142,7 +142,7 @@
     {"id": 12, "key": "S12", "suit": "starter", "name": "Hall of Echoes",
      "line": "Every clap comes back a little smaller.",
      "plain": "Aftershock on A echoes the clap and rim. 96 BPM, swung.",
-     "brief": {"bpm": 96, "swing": "medium", "world_a": "Aftershock", "world_b": null, "energy": "mid", "poles": "Dust + Haunt", "kit": "clap and rim heard by Aftershock (its Echo corridor preset), kick and hats on steps", "bars": 2, "a": {"preset": "Echo corridor", "hear": 2},
+     "brief": {"bpm": 96, "swing": "medium", "world_a": "Aftershock", "world_b": null, "energy": "mid", "poles": "Dust + Haunt", "kit": "clap and rim heard by Aftershock (its Echo corridor preset), kick and hats on steps", "key": "C#", "scale": "MINOR", "progression": {"chords": ["i", "VII", "VI", "V*"], "rate": 1}, "bars": 2, "a": {"preset": "Echo corridor", "hear": 2},
                "lanes": [
                  {"role": "kick", "sound": "Drum/KICK", "hits": "X..x......x.x.", "len": 14, "colour": {"LEVEL": -110, "DRIFT": 250}},
                  {"role": "snare", "sound": "Drum/CLAP", "hits": "....x......x....", "micro": 4, "colour": {"LEVEL": -135, "REVERB": 450}},
