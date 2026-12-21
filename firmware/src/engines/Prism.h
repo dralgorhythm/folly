@@ -32,6 +32,7 @@ enum Param : uint8_t {
     HI_CUT,                                                                  // the oscillators' band limit (Hz; CATHODE's mips stop near sr/4), 0 off
     GATE,                                                                    // SUSTAIN 0: RING (a one-shot, the gate ignored) or GATE (CATHODE's: released at gate-off)
     STACK,                                                                   // SUPERSAW as CATHODE's unison: N (2..4) of VA's wave; 0 PRISM's spread
+    GAIN,                                                                    // output make-up, tenths of a dB (0..+12 dB): past COLOUR LEVEL's +6
     kParams
 };
 

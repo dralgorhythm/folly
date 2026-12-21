@@ -1167,7 +1167,7 @@ __attribute__((noinline)) void Instrument::laySwitches() {
 
 void Instrument::render(float* left, float* right, int frames) {
     blockFrames_ = (uint32_t)frames;
-    if (frames > kFxFrames) {   // (the board renders 32; a longer block goes in pieces so the effects see all of it)
+    if (frames > kFxFrames) {   // (the board renders 32; a longer block goes in pieces of the board's size)
         for (int off = 0; off < frames; off += kFxFrames) render(left + off, right + off, frames - off < kFxFrames ? frames - off : kFxFrames);
         return;
     }

@@ -347,8 +347,9 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     int nev_ = 0;
 
     // The effects: with none in use the parts are summed straight into the output as before (bit for bit); otherwise each part has its
-    // own buffer pair, which the section amps, sends and mixes.
-    static constexpr int kFxFrames = 128;
+    // own buffer pair, which the section amps, sends and mixes. Sized to the board's block (I2S_BLOCK_SIZE 32): a longer render (a host
+    // test, an export) goes in 32-frame pieces, so every target runs the blocks the board runs (was 128: 7.5 KB of AXI the board never used).
+    static constexpr int kFxFrames = 32;
     fx::FxSection fx_;
     int duckSource_ = 0;            // DUCK's source sound (X10b's DUCK row makes it a setting; lane 1, the kick, until then)
     float partL_[app::kSounds][kFxFrames], partR_[app::kSounds][kFxFrames];

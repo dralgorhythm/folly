@@ -23,6 +23,7 @@
 #include "app/Energy.h"
 #include "app/Model.h"
 #include "core/Capacity.h"
+#include "core/Cold.h"
 #include "core/Id.h"
 #include "engines/ColourParams.h"
 
@@ -144,7 +145,7 @@ class CardTable {
         return true;
     }
     // The card on slot s lifts: a plain jump home, and the card it covered lands again (resolved again, now). False: the slot is empty.
-    bool lift(Project& pj, CardSlot s, const CardCtx& c) {
+    DBOY_COLD bool lift(Project& pj, CardSlot s, const CardCtx& c) {
         CardOnTable& t = t_[(int)s];
         if (!t.id) return false;
         const uint16_t back = t.covered;
@@ -204,7 +205,7 @@ class CardTable {
     static bool plays(const Project& pj, int l) { return pj.sounds[l].engine != core::kNoUnit && !pj.sounds[l].mute; }
 
     // The lanes a lane-kind effect targets, as a bit each.
-    static uint32_t lanes(const Project& pj, const Ground& g, CardTarget tg, const CardCtx& c) {
+    DBOY_COLD static uint32_t lanes(const Project& pj, const Ground& g, CardTarget tg, const CardCtx& c) {
         if (tg == CardTarget::AllButHighest) {
             const uint32_t top = lanes(pj, g, CardTarget::Highest, c);
             return top ? ((1u << cap::kLanes) - 1u) & ~top : 0;   // (nothing plays: no top lane, and the card does nothing)
@@ -287,7 +288,7 @@ class CardTable {
     void push(CardOnTable& t, CardMove m) {
         if (t.n < cap::kCardMoves) t.moves[t.n++] = m;   // (a full slot drops the rest: kCardMoves holds two effects on every lane)
     }
-    void put(Project& pj, CardOnTable& t, const CardDef& d, const CardCtx& c) {
+    DBOY_COLD void put(Project& pj, CardOnTable& t, const CardDef& d, const CardCtx& c) {
         t.id = d.id;
         t.ground = c.ground < cap::kGrounds ? c.ground : 0;
         t.sel = c.sel;
@@ -343,7 +344,7 @@ class CardTable {
             }
         }
     }
-    void undo(Project& pj, CardOnTable& t) {
+    DBOY_COLD void undo(Project& pj, CardOnTable& t) {
         Ground& g = pj.grounds[t.ground];
         for (int i = t.n - 1; i >= 0; --i) {   // last first: a value two effects moved comes back as it was
             CardMove& m = t.moves[i];
