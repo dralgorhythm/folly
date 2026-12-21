@@ -19,7 +19,7 @@ says the work was modified, or when (b3); and the Nemesis name is on the splash,
 |---|---|---|
 | Nemesis beta 2 (Ulf Sandfrost), imported as `0920a03` on 2026-12-15 | GPL-3.0+ | stay GPL-3.0+; keep his copyright line; ship the GPL text; offer our full source (b) |
 | CATHODE DSP fork (came inside Nemesis, generated there from a private upstream): `firmware/dsp` keeps the amp, compressor, reverb and delay cores; the rest is the host-only reference in `tests/ref`, in no build we ship (#368) | GPL-3.0+, as part of Nemesis | as Nemesis. `firmware/dsp` itself is the source we ship: we already edit it directly (4 files since the import), and `ref/upstream` is not needed to build |
-| Randomwaves stock firmware parts (board start-up, panel init, SGTL5000 codec driver, `fx_bench/stock_fx.h`) | MIT | keep the copyright and permission text in the release notices (done: `firmware/LICENSE.stock-mit`, LICENSES.txt) |
+| Randomwaves stock firmware parts (board start-up, panel init, SGTL5000 codec driver) | MIT | keep the copyright and permission text in the release notices (done: `firmware/LICENSE.stock-mit`, LICENSES.txt) |
 | Plaits + stmlib (Emilie Gillet) | MIT | same; keep the per-file headers. Never vendor `plaits/test` or `stmlib/test` (GPL upstream; host-only since #368; see `tests/ref/dsp/thirdparty/plaits/PROVENANCE.md`) |
 | STM32 HAL, CubeMX output, device headers, CMSIS | BSD-3 / Apache-2.0 | keep `LICENSE.txt` files and headers; ship the Apache text (done by `make_install_zip.sh`) |
 | FatFs (ChaN) | FatFs BSD-style | keep the notice in source; binary-only redistribution needs no notice, we ship it anyway |
@@ -126,4 +126,4 @@ new engines) the figure drops sharply, because it is half the firmware.
 | 6 | Stock MIT row says "the set-up code ... that follows it": vague | no | list files after diffing against Randomwaves' published source |
 | 7 | `PROVENANCE.md` points at `THIRD_PARTY_LICENSES` (no such file) | yes | |
 | 8 | Stellarium licenses its cultures as unversioned "CC BY-SA"; we publish the pack as 4.0 | noted | low risk: BY-SA permits a later version |
-| 9 | `ref/upstream` tooling (`check_fork.sh`, `content/tools/upstream_ref`, bench) can't run for anyone else | no | drop or mark as maintainer-only once the fork is retired |
+| 9 | `ref/upstream` tooling (`check_fork.sh`, `content/tools/upstream_ref`, bench) can't run for anyone else | no | done: deleted with the fork (#368) |

@@ -52,7 +52,7 @@ class H(http.server.SimpleHTTPRequestHandler):
             else: d[pid] = rec
             save_verdicts(d)
         self.reply(200, {"ok": True, "time": d.get(pid, {}).get("time", "")})
-    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".wasm": "application/wasm", ".js": "text/javascript", ".json": "application/json", ".wtp": "application/octet-stream", ".woff": "font/woff"}
+    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".wasm": "application/wasm", ".js": "text/javascript", ".json": "application/json", ".woff": "font/woff"}
     def __init__(self, *a, **k): super().__init__(*a, directory=ROOT, **k)
     def end_headers(self):
         self.send_header("Cross-Origin-Opener-Policy", "same-origin")
