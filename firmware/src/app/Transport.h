@@ -75,6 +75,7 @@ struct Transport {
     volatile int16_t shownStep = -1;   // the step sounding now (the playhead)
     volatile uint32_t patChanges = 0;  // pattern switches made by the sequencer (the UI drops an open lock on each)
     volatile uint32_t songEnds = 0;    // a song that stops has ended
+    volatile uint16_t reread = 0;      // a bit per lane the main loop rewrote between two step lines (PRINT): the sequencer reads its next step again
     volatile uint32_t playGen = 0;     // counts PLAY presses: a STOP + PLAY between two audio blocks is still a new start
     volatile uint32_t hitAtMs[kLanes] = {};   // when each lane last played (the layer LED flash)
     // The chord the band hears (design 14.3, H03): the sequencer writes both at the step line, the HARMONY page reads them. The slot of the
