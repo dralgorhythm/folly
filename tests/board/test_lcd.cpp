@@ -1,5 +1,5 @@
-// board::Lcd on the host, against a fake bus that records what reaches the panel (tests/board/FakeLcdBus.*): the tiles it sends must be exactly the
-// ones the plain presenter sends (the one before display-list signatures, kept here as RefPresenter: rasterise every strip, hash every tile's
+// board::Lcd on the host, against a fake bus that records what reaches the panel (tests/board/FakeLcdBus.*): the panel must show exactly what it shows
+// under the plain presenter (the one before display-list signatures, kept here as RefPresenter: rasterise every strip, hash every tile's
 // pixels, send the tiles whose hash moved). From the start-up mark, over every ScreenStates scene in a row, animated sequences, the forced full resend
 // (waking from the screen saver), a frame over many passes, and random display lists. Also the Canvas's byte stability that signatures rest on.
 //
@@ -82,21 +82,37 @@ struct Pair {
         passesTotal += passes;
         same(at, refAt, what);
     }
+    // Each presenter's writes on its own panel: the panels must match after every frame. The Lcd sends one window for each tile the plain
+    // presenter sends, inside that tile and cut to the part that changed (W16), so never more pixels.
+    std::vector<uint16_t> panel = std::vector<uint16_t>((size_t)gfx::kWidth * gfx::kHeight, 0), refPanel = panel;
+    long px = 0, refPx = 0;
+    static void put(std::vector<uint16_t>& to, const LcdWrite& w) {
+        size_t k = 0;
+        for (int y = w.y0; y <= w.y1; ++y)
+            for (int x = w.x0; x <= w.x1; ++x) to[(size_t)y * gfx::kWidth + (size_t)x] = w.px[k++];
+    }
     void same(size_t at, size_t refAt, const std::string& what) {
         const size_t n = gLcdBus.writes.size() - at, m = ref.writes.size() - refAt;
-        bool eq = n == m;
-        for (size_t i = 0; eq && i < n; ++i) {
-            eq = gLcdBus.writes[at + i] == ref.writes[refAt + i];
-            if (!eq) {
-                const LcdWrite &a = gLcdBus.writes[at + i], &b = ref.writes[refAt + i];
-                int px = -1;
-                for (size_t k = 0; k < a.px.size() && k < b.px.size(); ++k) if (a.px[k] != b.px[k]) { px = (int)k; break; }
-                printf("  write %zu: window %d,%d against %d,%d; first pixel that differs %d (%04x against %04x)\n", i, a.x0, a.y0, b.x0, b.y0, px,
-                       px >= 0 ? a.px[(size_t)px] : 0, px >= 0 ? b.px[(size_t)px] : 0);
+        bool fit = n == m, sized = true;
+        long fpx = 0;
+        for (size_t i = 0; i < n; ++i) {
+            const LcdWrite& a = gLcdBus.writes[at + i];
+            sized = sized && a.x0 <= a.x1 && a.y0 <= a.y1 && a.px.size() == (size_t)((a.x1 - a.x0 + 1) * (a.y1 - a.y0 + 1));
+            if (sized) put(panel, a);
+            fpx += (long)a.px.size();
+            if (fit) {
+                const LcdWrite& b = ref.writes[refAt + i];
+                fit = a.x0 >= b.x0 && a.x1 <= b.x1 && a.y0 >= b.y0 && a.y1 <= b.y1;
             }
         }
-        ok(eq, what + ": the panel gets the same tiles (" + std::to_string(n) + " sent, the plain presenter " + std::to_string(m) + ")");
-        ok(lcd.tilesSent == n, what + ": tilesSent counts them");
+        for (size_t i = 0; i < m; ++i) { put(refPanel, ref.writes[refAt + i]); refPx += (long)ref.writes[refAt + i].px.size(); }
+        px += fpx;
+        long diff = 0;
+        for (size_t i = 0; i < panel.size(); ++i) diff += panel[i] != refPanel[i];
+        ok(sized, what + ": every window carries its own pixels");
+        ok(fit, what + ": one window inside each tile the plain presenter sends (" + std::to_string(n) + " sent, the plain presenter " + std::to_string(m) + ")");
+        ok(diff == 0, what + ": the panel shows the same picture (" + std::to_string(diff) + " pixels differ)");
+        ok(lcd.tilesSent == n && lcd.pixelsSent == (uint32_t)fpx, what + ": tilesSent and pixelsSent count them");
     }
 };
 
@@ -273,6 +289,7 @@ int main() {
         }
         printf("random lists, %ld frames: %.1f tiles sent, %.1f rasterised a frame\n", p.frames - f0, (double)(p.sentTotal - s0) / (p.frames - f0), (double)(p.rasteredTotal - r0) / (p.frames - f0));
     }
+    printf("pixels sent: %ld, the plain presenter %ld (%.0f%%)\n", p.px, p.refPx, 100.0 * (double)p.px / (double)p.refPx);
 
     printf("%ld frames, %d of %d checks failed\n", p.frames, fails, checks);
     return fails ? 1 : 0;

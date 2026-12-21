@@ -422,10 +422,13 @@ static inline uint32_t fold(uint32_t sig, uint32_t h) {
     return sig ^ (sig >> 15);
 }
 
-void Canvas::signatures(uint32_t* sig, int tileW, int tileH, int tilesX, int tilesY) const {
+uint32_t Canvas::base() const { return bd_ ? fold(fold(0x811C9DC5u, bg_), bd_->hash) : fold(0x811C9DC5u, bg_); }   // a backdrop: its picture, by hash
+
+void Canvas::signatures(uint32_t* sig, int tileW, int tileH, int tilesX, int tilesY, uint32_t* ink) const {
     const int n = tilesX * tilesY;
-    const uint32_t seed = bd_ ? fold(fold(0x811C9DC5u, bg_), bd_->hash) : fold(0x811C9DC5u, bg_);   // a backdrop: its picture, by hash
+    const uint32_t seed = base();
     for (int i = 0; i < n; ++i) sig[i] = seed;
+    if (ink) memset(ink, 0, (size_t)n * sizeof(uint32_t));
     const int w = imin(kWidth, tilesX * tileW), hgt = imin(kHeight, tilesY * tileH);
     int cx0 = 0, cy0 = 0, cx1 = w, cy1 = hgt;
     size_t pos = 0;
@@ -460,6 +463,13 @@ void Canvas::signatures(uint32_t* sig, int tileW, int tileH, int tilesX, int til
         for (int ty = ty0; ty <= ty1; ++ty) {
             uint32_t* row = sig + ty * tilesX;
             for (int tx = tx0; tx <= tx1; ++tx) row[tx] = fold(row[tx], h);
+        }
+        if (!ink) continue;
+        for (int ty = ty0; ty <= ty1; ++ty) {   // the footprint, cut to each tile it reaches
+            const int ry0 = imax(ya - ty * tileH, 0), ry1 = imin(yb - ty * tileH, tileH);
+            uint32_t* row = ink + ty * tilesX;
+            for (int tx = tx0; tx <= tx1; ++tx)
+                row[tx] = inkUnion(row[tx], inkBox(imax(xa - tx * tileW, 0), imin(xb - tx * tileW, tileW), ry0, ry1));
         }
     }
 }
