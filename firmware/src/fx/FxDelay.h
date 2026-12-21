@@ -59,7 +59,7 @@ class FxDelay {
     int model_ = DIGITAL, pending_ = DIGITAL;
     int duck_ = 0;          // samples left of the dip around a model change
     int fresh_ = 0;         // samples written since the model changed, while younger than the ring: older samples read as silence
-    Smooth ret_, duckG_;
+    Ramp ret_, duckG_;
 };
 
 static_assert(kDelayModelCount == FxDelay::PITCH + 1, "FxDelay::Model and kDelayModels must list the same models");

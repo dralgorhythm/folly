@@ -3,6 +3,8 @@
 
 #include <stdint.h>
 
+#include "core/Cold.h"
+
 #include "app/Model.h"
 #include "app/Transport.h"
 #include "core/Probe.h"

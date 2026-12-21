@@ -382,6 +382,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     cost::PartDesc desc_[app::kSounds];
     uint8_t seenFx_ = 0xFF, seenIdle_ = 0xFF;
     int seenLevel_ = -1;
+    bool syncAll_ = true;           // the next syncParts runs every sound's pass, moved or not (the first block, a lean switch)
     bool autoDegrade_ = true;
     LevelTrace trace_;
 

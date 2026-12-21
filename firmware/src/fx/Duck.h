@@ -7,6 +7,8 @@
 // lane's sends pump with it. Nothing runs while the envelope is at rest.
 #include <stdint.h>
 
+#include "fx/FxUtil.h"
+
 namespace fx {
 
 class Duck {
@@ -24,11 +26,14 @@ class Duck {
     bool render(float* env, int base, int n);
     void endCall();    // the call's starts are used up
     void reset();
-    float level() const { return env_; }
+    float level() const { return env_.cur; }
 
    private:
-    float sr_ = 44100.0f, depth_ = 1.0f, kAtk_ = 0.0f, kRel_ = 0.0f;
-    float env_ = 0.0f, tgt_ = 0.0f;
+    void aim(float t);   // a new target: the envelope's time follows its direction
+    static constexpr int kCtl = 16;   // samples per straight piece of the envelope (as COLOUR's control block)
+    float sr_ = 44100.0f, depth_ = 1.0f, relMs_ = kReleaseDefaultMs;
+    Ramp env_;                        // the envelope: its time is the attack's while it rises, RELEASE's while it falls
+    bool rising_ = false;
     int hold_ = 0, holdLen_ = 0;
     int hits_[kMaxHits] = {};
     int nHits_ = 0;

@@ -27,7 +27,7 @@ factory-demo 176384 013c383da58a129f exact
 factory-maschine 176384 88a6d76ef07be1e1 exact
 factory-techno 176384 5e3b536bc9fd74a9 exact
 fx-amp 132288 4d730ec1cc3caf37 exact
-fx-chorus 132288 b26822ee8239d45b exact
+fx-chorus 132288 316ffaeebd5fc880 exact
 fx-comp 132288 46c0e02909d60733 exact
 fx-delay 132288 27cd9016e91c3a6a exact
 fx-reverb 132288 8243a702d5ed11b1 exact

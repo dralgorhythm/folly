@@ -30,6 +30,53 @@ struct Smooth {
     }
 };
 
+// Smooth's one-pole, stepped once a control block instead of once a sample: advance(n) moves it the n samples at once (the exact n-step
+// one-pole, 1 - exp(-n / T)), and the block reads it as a straight line from where it was (from) to where it now is (from + step * (i + 1)
+// at sample i). For a level, a delay time or a coefficient that moves slower than a block, which is every knob's glide: the per-sample
+// smoother cost a multiply-add and a store per value per sample (FxChorus kept four), the ramp costs one expf per value per block that
+// moves and nothing once it lands (it snaps to the target inside its land, so held() is exact and a resting knob costs a compare).
+struct Ramp {
+    float cur = 0.0f, tgt = 0.0f;
+    float from = 0.0f, step = 0.0f;   // the last advance(): sample i of that block reads from + step * (i + 1)
+    void setTime(float ms, float sr, float land = 1e-5f) {   // land: within this of the target it is there (Smooth::settled's 1e-5)
+        perSample_ = 1.0f / (ms * 0.001f * sr);
+        land_ = land;
+        lastN_ = 0;
+    }
+    void snap(float v) {
+        cur = tgt = from = v;
+        step = 0.0f;
+    }
+    void set(float v) { tgt = v; }
+    void jump(float v) {   // to v at once, the target kept: it glides on from there
+        cur = from = v;
+        step = 0.0f;
+    }
+    bool held() const { return cur == tgt; }
+    // n samples on; returns cur (the block's last sample)
+    float advance(int n) {
+        from = cur;
+        if (cur == tgt) {
+            step = 0.0f;
+            return cur;
+        }
+        if (n != lastN_) {   // the call's block size is fixed in practice: one expf when it changes
+            lastN_ = n;
+            kN_ = 1.0f - expf(-(float)n * perSample_);
+        }
+        const float d = tgt - cur;
+        cur = cur + kN_ * d;
+        if (fabsf(tgt - cur) < land_) cur = tgt;
+        step = (cur - from) / (float)n;
+        return cur;
+    }
+    float at(int i) const { return from + step * (float)(i + 1); }
+
+   private:
+    float perSample_ = 0.01f, kN_ = 0.0f, land_ = 1e-5f;
+    int lastN_ = 0;
+};
+
 // A one-pole low-pass coefficient for a corner at hz.
 inline float lpCoef(float hz, float sr) {
     if (hz >= sr * 0.45f) return 1.0f;
