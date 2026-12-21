@@ -109,6 +109,7 @@ struct Patch {
     int32_t declickN;
     float hcA[kHiCutStages][3];        // HI CUT: each Butterworth stage's TPT SVF coefficients (a1, a2, a3)
     uint8_t hiCut;                     // HI CUT on
+    uint32_t subPh0;                   // SUB INV: where the sub starts, half a cycle in
     uint8_t gate;                      // GATE: SUSTAIN 0 still releases at gate-off (CATHODE's); 0: a one-shot
     float outG;                        // GAIN as a factor, with kLevel folded in
     uint8_t f2Type, f2Par;             // FILTER 2: off, LP, BP or HP; beside filter 1 (parallel) or after it
@@ -250,6 +251,7 @@ PRISM_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     P.tail = (float)P.attackN * P.invSr + (float)v[DECAY] * 0.001f;
     P.declickN = (int32_t)(kDeclickMs * 0.001f * P.sr + 0.5f);
     P.gate = v[GATE] > 0;
+    P.subPh0 = v[SUB_INV] > 0 ? 0x80000000u : 0u;
     P.ring = u01(v[RING]);
     P.envTimb = (float)v[ENV_TIMB] * 0.001f;
     P.f2Type = (uint8_t)(v[F2_TYPE] > 0 && v[F2_TYPE] <= 4 ? v[F2_TYPE] : 0);
@@ -296,6 +298,7 @@ PRISM_COLD void start(void* voice, const void* patch, const NoteEvent& ev, const
     v.pitch = P.tune + (ev.note >= 0 ? (float)(ev.note - 60) : 0.0f) + (float)ev.detune * 0.01f;   // detune: cents (design L22)
     v.vel = (float)ev.vel * (1.0f / 127.0f);
     v.decayK = P.decayK; v.relK = P.relK;
+    v.subPh = P.subPh0;
     v.fenv = 1.0f;
     v.seed = dsp::laneSeed(ev.lane, 0);   // the same noise on every hit of a lane (design: identical hits by default; DRIFT varies them)
     v.oneShot = (P.sus <= 0.0f && !P.gate) || ev.gate == 0;   // gate 0: the engine decides, so a held patch rings as a one-shot
@@ -1354,6 +1357,7 @@ constexpr ParamDef kParamDefs[kParams] = {
     {"F2 KEYT", 0, 1000, 0, Display::Permille, 0, nullptr},   // filter 2's own key track, on top of filter 1's
     {"STACK DET", 0, 1000, 0, Display::Permille, 0, nullptr},   // WAVETABLE's STACK: CATHODE's unison detune, 100 cents across at 1000
     {"STACK MIX", 0, 1000, 0, Display::Permille, 0, nullptr},   // WAVETABLE's STACK: the side members' level (the centre at 1)
+    {"SUB INV", 0, 1, 0, Display::List, 0, kOffOn},   // the sub starts half a cycle in: against a saw, CATHODE's polarity
 };
 constexpr PageDef kPages[] = {
     {"OSC",    Group::Excite, {MODEL, SHAPE, TIMBRE, MORPH, SUB, NOISE, TUNE, VEL_TIMB}},

@@ -450,6 +450,21 @@ static void testSubTune() {
     CHECK(ac > 1e-2);   // SUB TUNE a fifth moves the sub
 }
 
+// SUB INV: the sub alone is the same sound turned over.
+static void testSubInv() {
+    auto run = [](int inv) {
+        std::vector<int16_t> v = plain(prism::kVa);
+        v[prism::OSC_LEVEL] = -600; v[prism::SUB] = 1000; v[prism::SUB_INV] = (int16_t)inv;
+        enginehost::Lane L(prism::kDesc, v.data());
+        return enginehost::play(L, {{0, 127, 60}}, ms(200));
+    };
+    const std::vector<float> a = run(0), b = run(1);
+    double sum = 0, top = 0;
+    for (size_t i = 0; i < a.size(); ++i) { sum = std::fmax(sum, std::fabs((double)a[i] + b[i])); top = std::fmax(top, std::fabs((double)a[i])); }
+    CHECK(top > 1e-2);
+    CHECK_IN(sum / top, 0.0, 1e-3, "SUB INV: the sub upside down, share left when added to itself");
+}
+
 // FILTER 2: an LP two octaves under filter 1 in series darkens the voice; beside it (PARALLEL) with BAL 1000 the voice is filter 2's
 // alone, the same as in series when filter 1 is wide open; OFF changes nothing.
 static void testFilter2() {
@@ -777,6 +792,7 @@ int main() {
     testOscLevel();
     testRing();
     testSubTune();
+    testSubInv();
     testFilter2();
     std::printf("prism: %d checks, %d failed\n", gChecks, gFail);
     return gFail ? 1 : 0;
