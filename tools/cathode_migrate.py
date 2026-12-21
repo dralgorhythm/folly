@@ -6,6 +6,8 @@
   content/prism-migrated/report.tsv       one row per preset, built-in preset and factory lane: pass, the grades at notes 40 and 64 (with one release
                                           window let off; strict; 512-sample envelope), the level trim kept, why it fails, the gaps, PRISM's values
   content/prism-migrated/REPORT.md        the counts (the gate number), and the failures ranked by how many presets each cause blocks
+  content/prism-migrated/factory_locks.tsv each factory lane's CATHODE value locks as PRISM locks; with report.tsv's factory rows,
+                                          tools/factory_prism.py (run last) writes firmware/src/app/FactoryPrism.h from them
 
   python3 tools/cathode_migrate.py [--build tests/build] [--out content/prism-migrated]
 
@@ -103,11 +105,13 @@ def main():
         md.append(f"| {c} | {n} | {sole[c]} |")
     md += ["", f"Files: {sum(1 for x in cards if x['reason'] != 'silent at notes 40 and 64: not graded, not written')} PRISM presets written "
            f"under {os.path.relpath(a.out, ROOT)}/<folder>/ (every graded card preset, passing or not). Built-in presets and factory lanes are "
-           "rows only: their PRISM values are in report.tsv for the removal PR.", ""]
+           "rows only: their PRISM values are in report.tsv (factory lanes: firmware/src/app/FactoryPrism.h).", ""]
     with open(os.path.join(a.out, "REPORT.md"), "w") as fh:
         fh.write("\n".join(md))
     print(f"{passed(presets)} of {len(presets)} presets pass (strict {passed(presets, 'strict')}, wide {passed(presets, 'wide')}); "
           f"factory lanes {passed(lanes)} of {len(lanes)}")
+    if os.path.abspath(a.out) == os.path.join(ROOT, "content/prism-migrated"):
+        subprocess.run([sys.executable, os.path.join(ROOT, "tools/factory_prism.py")], check=True)
 
 
 if __name__ == "__main__":
