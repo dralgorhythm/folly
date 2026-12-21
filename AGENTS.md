@@ -56,15 +56,15 @@ Inherited is not chosen.
    `check_all.sh` on macOS will not catch a missing include.
 4. **Audio never drops.** Budgets are in cost units (1 u = one plain lean voice; the governor's
    85% line is ~31 u at 520 MHz) and live in `embedded-perf` with the rules for code the audio ISR
-   runs: `-O2` (never the `-Os` cold glob), no heap, nothing built on first use, no per-note libm or
-   `double` (build it ahead in the main loop), smoothing at control rate, per-block work only when a
-   generation moved, and a QEMU Kernels row for everything it runs (host rows included). Board-level
+   runs: `-O2` (never the `-Os` cold glob), no heap, nothing built on first use, no library call on a
+   note-on or step (libm transcendental, 64-bit divide or modulo; build it ahead in the main loop),
+   smoothing at control rate, per-block work only when a generation moved, and a QEMU Kernels row
+   for everything it runs (the sampler, sequencer and mixer included). Board-level
    rules are the Hard Hardware Contract in `docs/HARDWARE_AUDIT.md`.
 5. **Every stored byte has an owner and a budget** (`docs/LEDGER.md`, from the ARM `.map`;
    CI's ARM job prints `--print-memory-usage`, so quote it, don't copy it here). A buffer is sized
-   from its measured peak and a test holds that peak (never a round guess: frameArena was 64 KB for
-   a 15 KB peak); store at the precision the ear needs (int16 rings, not float). State the delta in
-   the PR when a region moves.
+   from its measured peak and a test holds that peak (never a round guess); a ring's precision is
+   chosen per ring against a measured noise floor. State the delta in the PR when a region moves.
 6. **No direct pushes to `main`.** Branch → PR → squash merge, only with `tools/merge_pr.py N`
    (merges on the PR's own green, no rebase; refuses a red check, a conflict or a red `main`).
    `main` runs the full set per batch and `tools/main_red.py` reverts the PR that broke it. Merge

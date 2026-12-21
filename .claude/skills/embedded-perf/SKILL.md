@@ -64,15 +64,22 @@ decision-relevant subset:
 ## Audio-path rules (each one checkable in review)
 
 Code the audio ISR runs (engines, worlds, COLOUR, effects, the sequencer's step, the sampler):
-1. **`-O2`.** `DBOY_COLD_OS` puts `-Os` on whole folders (all of `app/`, where `Sequencer`, `Harmony`
-   and `WorldSlots` now run in the ISR: −14% seq.step at `-O2`). Mark hot functions or split the file.
+1. **`-O2`.** `DBOY_COLD_OS` puts `-Os` on whole folders. An `app/` file the ISR runs is listed in
+   `DBOY_ISR_APP` (`firmware/CMakeLists.txt`, -O2) and its edit-time functions take `DBOY_COLD`
+   (`core/Cold.h`). Moving the sequencer files there cut seq.step 14% (W1, PR 557); marking hot
+   functions alone gave 3.7%, because inline helpers keep the file's level.
 2. **Nothing on first use.** Tables and caches are built in `init`/`warm()` (row `stress.first`); a
-   note-on does no libm transcendental and no `double`: build it a step ahead in the main loop (P11 spare).
-3. **Smoothing and LFOs at control rate** (`kCtl` 16 with a block-linear ramp, the way COLOUR does), not a
+   note-on or step makes no library call (libm transcendental, 64-bit divide or modulo, 64-bit
+   integer to double): build it a step ahead in the main loop (P11 spare). Plain `double`
+   arithmetic is hardware on FPv5-D16 and fine (the tick clock and Wide phase use it on purpose).
+3. **Smoothing and LFOs at control rate** (`lean::kCtl` with a block-linear ramp, the way COLOUR does), not a
    per-sample `.next()`; one shared ramp type.
 4. **Per-block control work runs only when a generation moved** (`laneGen_`-style), never polled.
-5. **Every kernel has a QEMU row**, host rows too (the sampler had none), and peak rows have a ceiling.
-6. **SDRAM out of the per-sample loop**, and rings stored at the precision the ear needs (int16).
+5. **Every kernel has a QEMU row**: the sampler, sequencer and mixer included (the sampler had none),
+   and peak rows have a ceiling.
+6. **No random or cold SDRAM read per sample** (sequential ring and waveguide reads are fine); cold
+   records are warmed the block before (W5). A ring's precision is chosen per ring with a measured
+   noise floor (a feedback ring re-quantises every pass).
 
 ## The cost model — measure, don't guess
 
