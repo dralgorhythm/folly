@@ -67,13 +67,13 @@ static void testHits(const SampleLib& lib) {
         SampleItem& picked = some->items[0];
         const int16_t* data = picked.data;
         picked.data = nullptr;
-        ok(!makeHit(ln.smp, nullptr, 0, 0, 100, 1.0f, *some, 44100.0, h), "a sample with no audio and none to stand in is silent");
+        ok(!makeHit(ln.smp, nullptr, 0, 0, 100, *some, 44100.0, h), "a sample with no audio and none to stand in is silent");
         picked.standIn = 2;
-        ok(makeHit(ln.smp, nullptr, 0, 0, 100, 1.0f, *some, 44100.0, h) && h.data == lib.items[1].data && h.length == lib.items[1].length, "the lane keeps the sample it had");
+        ok(makeHit(ln.smp, nullptr, 0, 0, 100, *some, 44100.0, h) && h.data == lib.items[1].data && h.length == lib.items[1].length, "the lane keeps the sample it had");
         some->items[1].data = nullptr;
-        ok(!makeHit(ln.smp, nullptr, 0, 0, 100, 1.0f, *some, 44100.0, h), "which may be gone as well");
+        ok(!makeHit(ln.smp, nullptr, 0, 0, 100, *some, 44100.0, h), "which may be gone as well");
         picked.data = data;
-        ok(makeHit(ln.smp, nullptr, 0, 0, 100, 1.0f, *some, 44100.0, h) && h.data == data, "and the new one plays once it is whole");
+        ok(makeHit(ln.smp, nullptr, 0, 0, 100, *some, 44100.0, h) && h.data == data, "and the new one plays once it is whole");
     }
     ln.smpParam(PG_SMP, 1) = 64;
     makeHit(ln.smp, nullptr, 0, 0, 100, lib, 44100.0, h);
