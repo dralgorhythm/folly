@@ -124,6 +124,10 @@ redesign roadmap") holds the map and hands out turns; the issue names the hot fi
 - **One open PR per hot file.** A stream that needs a held file stacks behind the holder: it
   starts on its other files, or waits for the land, and never edits the held file in parallel.
   The integrator decides the order when the stream launches.
+- **More than one PR per thread is fine.** A thread may open extra branches named
+  `claude/<thread>-<topic>` (Jordan, 2026-12-21) so independent PRs don't wait on each other. The
+  hot-file rule still applies per file, not per thread: two PRs from one thread that share a hot
+  file queue like any other two.
 - **The head of a hot-file queue has right of way.** While it is in its final CI, every other
   PR touching its files (LEDGER included) holds its merge until the head lands. The integrator
   labels the head `right-of-way`, and `tools/merge_pr.py` refuses the others.
