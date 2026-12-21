@@ -742,9 +742,11 @@ __attribute__((noinline)) void bodyBlock(Voice& v, const Patch& P, int mode, flo
             s1 = 2.0f * v2 - s1;
             y = mode == kLp ? v2 : (mode == kBp ? k * v1 : x - k * v1 - v2);   // the band-pass normalised: unity at its peak
         }
-        // a soft ceiling (a resonant, driven voice tops out at full scale before the envelope instead of running away), then a DC blocker:
-        // the ceiling bends an asymmetric wave (a narrow pulse) into an offset, and lanes sum
-        const float c = 1.5f * lean::softClip(y * (2.0f / 3.0f));   // unity for small signals, a ceiling of 1
+        // a ceiling (a resonant, driven voice tops out near full scale before the envelope instead of running away), then a DC blocker:
+        // the ceiling bends an asymmetric wave (a narrow pulse) into an offset, and lanes sum. Clean up to full scale, as CATHODE's (which
+        // only ever scales), then a soft knee to 1.5: no colour on an ordinary voice
+        const float ay = fabsf(y);
+        const float c = ay <= 1.0f ? y : copysignf(1.0f + 0.75f * lean::softClip((ay - 1.0f) * (2.0f / 3.0f)), y);
         const float h = c - dcx + dcR * dcy;
         dcx = c; dcy = h;
         buf[j] = h;
