@@ -107,7 +107,7 @@ class Collector : public NoteSink {
 
 // The Ground once through (songs went with the SONG key, L11; `song` names the Ground). The same run each time: the sequencer starts from its
 // own seed, on a transport of its own
-uint64_t groundSamples(const Project& pj, int song) { return (uint64_t)(pj.grounds[song].bars * cap::kStepsPerBar * (kRate * 60.0 / pj.bpm / 4.0) + 0.5); }
+uint64_t groundSamples(const Project& pj, int song) { return (uint64_t)(pj.grounds[song].bars * cap::kStepsPerBar * (kRate * 60.0 / bpmOf(pj, pj.grounds[song]) / 4.0) + 0.5); }
 
 bool collect(Project& pj, int song, Collector& c) {
     Transport tp;
@@ -170,14 +170,15 @@ bool writeSongMidi(Project& pj, int song, const SampleLib* lib, ByteSink& out) {
     if (song < 0 || song >= kGrounds) return false;
     midiExportInit();
     gTooMany = false;
-    Collector c(pj, kMidiPpq * pj.bpm / (60.0 * kRate));
+    const int bpm = bpmOf(pj, pj.grounds[song]);   // the Ground's own tempo, as the sequencer plays it
+    Collector c(pj, kMidiPpq * bpm / (60.0 * kRate));
     if (!collect(pj, song, c)) { gTooMany = true; return false; }
     const uint32_t end = songTicks(pj, song);
     int tracks = 1;
     for (int l = 0; l < kLanes; ++l) tracks += c.notes[l] ? 1 : 0;
 
     bool ok = out.write("MThd", 4) && be32(out, 6) && be16(out, 1) && be16(out, (uint32_t)tracks) && be16(out, kMidiPpq);
-    const uint32_t usPerBeat = (uint32_t)(60000000.0 / pj.bpm + 0.5);
+    const uint32_t usPerBeat = (uint32_t)(60000000.0 / bpm + 0.5);
     Counter head;
     const auto tempoTrack = [&](ByteSink& o) {
         static const uint8_t kFourFour[] = {0x00, 0xFF, 0x58, 0x04, 0x04, 0x02, 0x18, 0x08}, kEnd[] = {0x00, 0xFF, 0x2F, 0x00};

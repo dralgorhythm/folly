@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "WorldProjects.h"
+#include "app/Binding.h"
 #include "app/Sequencer.h"
 #include "app/Transport.h"
 #include "core/NoteEvent.h"
@@ -306,6 +307,44 @@ void tempoTests() {
     for (int i = 17; i < 24; ++i) CHECK(std::abs((double)(s[i] - s[i - 1]) - project) <= 1.0, "Ground 1 follows the project's 90 BPM: step %d is %llu samples", i, (unsigned long long)(s[i] - s[i - 1]));
 }
 
+// TEMPO and SWING edit what is heard (bpmHome, swingHome): on a Ground with its own tempo the knob turns that Ground's, and the steps follow;
+// on one that follows the project it turns the project's, as before.
+void tempoKnobTests() {
+    for (const bool own : {true, false}) {
+        Run r([own](app::Project& pj) {
+            blank(pj);
+            pj.bpm = 90;
+            pj.swing = 0;
+            app::Ground& g = pj.grounds[0];
+            g.bars = 1;
+            g.lanes[0].len = 16;
+            for (int i = 0; i < 16; ++i) on(g, 0, i);
+            g.bpm = own ? 120 : app::kFollowBpm;
+            g.swing = own ? 0 : app::kFollowSwing;
+        });
+        const int was = own ? 120 : 90;
+        size_t n0 = 0;
+        r.play(3, 32, [&](int bar) {
+            if (bar < 1 || n0) return;
+            n0 = r.sink.starts.size();
+            app::Project& pj = *r.pj;
+            app::Ground& g = pj.grounds[0];
+            app::StepEx ex;
+            app::RecSettings rec;
+            app::BindCtx x{pj, g, g.lanes[0], app::stepAt(g, 0, 0), ex, rec, 0, 0, 0};
+            app::bindApply(app::bindDesc(app::BD::Tempo), x, +20);
+            CHECK(app::bpmOf(pj, g) == was + 20, "TEMPO turned what plays: %d", app::bpmOf(pj, g));
+            CHECK(own ? (g.bpm == 140 && pj.bpm == 90) : (g.bpm == app::kFollowBpm && pj.bpm == 110), "it wrote the %s tempo (Ground %d, project %d)", own ? "Ground's own" : "project's", g.bpm, pj.bpm);
+        });
+        const std::vector<uint64_t>& s = r.sink.starts;
+        CHECK(n0 >= 8 && s.size() >= n0 + 12, "steps played before and after the turn (%zu, %zu)", n0, s.size());
+        if (n0 < 8 || s.size() < n0 + 12) continue;
+        const double before = kRate * 60.0 / was / 4, after = kRate * 60.0 / (was + 20) / 4;
+        CHECK(std::abs((double)(s[5] - s[4]) - before) <= 1.0, "before the turn a step is %d BPM long", was);
+        for (size_t i = n0 + 3; i < n0 + 12; ++i) CHECK(std::abs((double)(s[i] - s[i - 1]) - after) <= 1.0, "after it the steps are %d BPM long: step %zu is %llu samples", was + 20, i, (unsigned long long)(s[i] - s[i - 1]));
+    }
+}
+
 // A start's locks by handle (C1 rule 2, X03b): every start gets its step's locks, by handle when the sink has room and inline when not; a chord's
 // notes share one set; every reserve meets its release, at noteOn or when the start is dropped (STOP).
 void aheadTests() {
@@ -355,6 +394,7 @@ int main() {
     followTests();
     queueTests();
     tempoTests();
+    tempoKnobTests();
     aheadTests();
     printf("%s\n", fails ? "FAILED" : "steps ok");
     return fails ? 1 : 0;

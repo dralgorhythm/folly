@@ -2136,6 +2136,16 @@ static void testSongExport(SampleLib* lib) {
     const double seconds = (w.size() - 44) / 4 / 44100.0;
     ok(seconds >= 4.0 && seconds < 15.0, "two bars at 120 and a tail: " + std::to_string(seconds));
     ok(wavPeak(w) > 0.02 && wavPeak(w) <= 1.0, "it holds sound");
+    {   // a Ground with its own tempo is as long as it plays (app::bpmOf): at 60 against the project's 120, twice the bars' time
+        pj.grounds[0].bpm = 60;
+        MemFiles slow;
+        ok(run(EXPORT_WAV, slow) == EXPORT_DONE && slow.kept.size() == 1, "a Ground with its own tempo exports");
+        if (slow.kept.size() == 1) {
+            const double own = (slow.kept[0].bytes.size() - 44) / 4 / 44100.0;
+            ok(own >= 8.0 && own < 12.0 && own > seconds + 3.0, "two bars at its own 60 are 8 s and a tail, not the project's 4 s: " + std::to_string(own) + " against " + std::to_string(seconds));
+        }
+        pj.grounds[0].bpm = kFollowBpm;
+    }
     ok(!tp.playing && !tp.songPlaying, "the transport is as it was");
 
     // everything else as it was, with the screen somewhere else than the song
