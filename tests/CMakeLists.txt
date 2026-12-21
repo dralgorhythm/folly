@@ -231,6 +231,12 @@ target_link_libraries(project_file_v10_test PRIVATE fw_dsp_config)
 target_compile_definitions(project_file_v10_test PRIVATE DBOY_STORAGE_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/storage/fixtures")
 target_compile_options(project_file_v10_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME project_file_v10 COMMAND project_file_v10_test)
+# The factory phrases' card files (tools/phrases.py card): every phrase compiled in (DBOY_ALL_PHRASES), the builtin ones read from PhraseTable.inc.
+add_executable(phrase_card app/phrase_card.cpp ${_v10_file_srcs})
+target_include_directories(phrase_card PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_link_libraries(phrase_card PRIVATE fw_dsp_config)
+target_compile_definitions(phrase_card PRIVATE DBOY_ALL_PHRASES=1 DBOY_PHRASE_TABLE="${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/app/PhraseTable.inc")
+target_compile_definitions(project_file_v10_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_PHRASE_CARD="${CMAKE_CURRENT_SOURCE_DIR}/../content/phrases/card")
 # Phrases from Standard MIDI Files (F05 #311, app/MidiPhrase.*) and their fuzzer (tests/fuzz/fuzz_midi.cpp, under ASan and UBSan).
 add_executable(midi_phrase_test app/test_midi_phrase.cpp ../firmware/src/app/MidiPhrase.cpp ${_v10_file_srcs})
 target_include_directories(midi_phrase_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)

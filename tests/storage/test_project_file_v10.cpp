@@ -398,6 +398,29 @@ static void testFactoryPhrases() {
     sanitize(a, registryParams);
     std::vector<uint8_t> f = save(a);
     ok(load(f, b) && memcmp(&a.phrases, &b.phrases, sizeof a.phrases) == 0 && save(b) == f, "a kept factory phrase saves and loads byte for byte");
+
+    // the card files (content/phrases/card, tools/phrases.py card): every phrase the firmware does not compile in, each as the table says
+    int onCard = 0;
+    bool same = true;
+    for (int k = 1;; ++k) {
+        char path[512];
+        snprintf(path, sizeof path, "%s/FACTORY%d.PHR", DBOY_PHRASE_CARD, k);
+        FILE* in = fopen(path, "rb");
+        if (!in) break;
+        std::vector<uint8_t> bytes;
+        int ch;
+        while ((ch = fgetc(in)) != EOF) bytes.push_back((uint8_t)ch);
+        fclose(in);
+        same &= load(bytes, b);
+        for (const app::Phrase& ph : b.phrases) {
+            if (!ph.id) continue;
+            ++onCard;
+            bool found = false;
+            for (int i = 0; i < n; ++i) found |= all[i].id == ph.id && !memcmp(&all[i], &ph, sizeof ph);
+            same &= found;
+        }
+    }
+    ok(onCard > 0 && onCard < n && same, "the card files load, each phrase byte for byte the table's");
 }
 
 // An NMPJ written before the harmony fields existed (makeTypical, saved on main at cf978aa, before H02): it loads into today's typical project

@@ -8,7 +8,11 @@
 namespace app {
 namespace {
 
-#include "app/PhraseTable.inc"
+#ifdef DBOY_ALL_PHRASES
+#include "app/PhraseTableAll.inc"   // every factory phrase: the host's (tests/app/phrase_card.cpp bakes the card files from it)
+#else
+#include "app/PhraseTable.inc"      // the builtin few: the rest are card files (/PHRASES/FACTORY), read by board::Card::loadPhrases
+#endif
 
 constexpr int kPhraseCount = (int)(sizeof(kFactoryPhrases) / sizeof(kFactoryPhrases[0]));
 constexpr uint8_t kVelAccent = 124, kVelHit = 100, kVelGhost = 56;   // X, x and a ratchet, o: as a Starter's hits (app/Starters.cpp)

@@ -83,8 +83,8 @@ class Card {
 
     // ---- phrases: /PHRASES (F05 #311, design section 15). At start-up, never during play: each .MID file (app/MidiPhrase.h: its first
     // track with notes, as KIND its folder's name says, roleOfFolder; none: a drum split or a lead) and each .PHR file (a project file: the
-    // phrases it holds), in the folder and one folder down, sorted by path, into `bank` after what it holds, with ids from kCardPhraseId0 in
-    // that order. Melodic files read as degrees of `key` and `scale` (the project's). A file it cannot read, or one past the bank, is counted in
+    // phrases it holds, each keeping its id unless the bank has it; the factory's are in /PHRASES/FACTORY), in the folder and one folder
+    // down, sorted by path, into `bank` after what it holds; a .MID's phrases, and a .PHR's whose id is taken, get ids from kCardPhraseId0. Melodic files read as degrees of `key` and `scale` (the project's). A file it cannot read, or one past the bank, is counted in
     // `skipped`. Returns how many phrases it added. `scratch`: a whole project, which a .PHR file is read through.
     int loadPhrases(app::PhraseBank& bank, app::Project& scratch, const app::SampleLib& lib, int key, int scale, int* skipped = nullptr);
 
