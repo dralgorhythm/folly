@@ -73,6 +73,10 @@ Inherited is not chosen.
    reverts the PR that broke it (`tools/main_red.py`). Merge `main` into your branch only when it
    conflicts or a contract you depend on changed: every push reruns your CI (minutes are paid for).
    Branch protection can't be enforced on this plan; it's a rule we keep.
+   **Subscribe to PR activity only on a PR you opened.** A PR's events go to one session, so
+   subscribing to someone else's takes its CI and review events away from the author (this stalled
+   266, 425 and 431). To watch another stream's PR, read it with `gh api` when a wake or your own
+   scheduled check-in comes, or ask its thread.
 
 ## The redesign (in flight from 2026-12-19)
 

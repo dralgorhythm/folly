@@ -120,6 +120,8 @@ green **with no change to the references**.
    in one PR with `--fix`; don't copy the fix into your own PR, just retry once main is green. If your PR is reverted on `main` (a bot comment says so),
    fix it and open a new PR. Merge `main` in only on a conflict or a changed contract you depend
    on, never "to be safe". One commit per PR on `main`. Never push to `main` directly.
+   Subscribe to PR activity only on your own PR: a PR's events go to one session, so subscribing
+   to another stream's PR cuts its author off from CI (AGENTS rule 6). Read others' PRs with `gh api`.
 
 ## Feedback loop
 
