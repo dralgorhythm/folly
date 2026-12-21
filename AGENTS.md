@@ -94,8 +94,9 @@ follows, on top of the non-negotiables:
   row as a new file `docs/manifest/<date>-<topic>.md` (what, why, who asked; format in its
   README; `docs/CHANGE_MANIFEST.md` is the frozen history); CI fails without it. Budgets per
   owner per region are in `docs/LEDGER.md`; a floor not yet met is a ratchet. A PR that moves
-  any LEDGER Kernels row by more than 1% re-seeds that row from CI's figure, either way; a
-  manifest entry only when the row goes up. The drift never lands on the next PR.
+  any LEDGER Kernels row by more than 1% re-seeds it, either way; a manifest entry only when the
+  row goes up. **Run `tools/arm_check.py --seed` before pushing firmware code:** CI's compiler and
+  counts on your machine, so nobody pushes to learn a number.
 - **Every PR states its slice-report delta** (memory per region, instructions per audio block,
   goldens, demo score).
 - **The finish line is the demo project** and its scripted play-through, a CI test: a change
