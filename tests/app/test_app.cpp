@@ -456,7 +456,7 @@ static void testSampler() {
     r.home();
     // instrument switch
     r.tap(7); r.key(Key::PartK); r.turn(3, -1);
-    ok(partEd(*r.pj, 7).type == PT_SAMPLER && has(r.toast(), "SHIFT CHANGES TYPE"), "INSTRUMENT needs SHIFT");
+    ok(partEd(*r.pj, 7).type == PT_SAMPLER && has(r.toast(), GLYPH_SHIFT " + TURN CHANGES TYPE"), "INSTRUMENT needs SHIFT");
     r.shiftTurn(3, -1);
     int prisms = 0;   // (BROWSE opens on the lane's own engine's presets)
     for (int k = 0; k < presetCount(); ++k) prisms += presetEngine(presetIdAt(k)) == core::unit::Prism;
@@ -2975,10 +2975,10 @@ static void testNames() {
     r.key(Key::PartK);
     ok(r.val(3) == "SYNTH", "FILE's INSTRUMENT says SYNTH");
     r.turn(3, 1);
-    ok(has(r.toast(), "SHIFT CHANGES TYPE"), "(the other way)");
+    ok(has(r.toast(), GLYPH_SHIFT " + TURN CHANGES TYPE"), "(the other way)");
     r.home();
     r.tap(7); r.key(Key::PartK); r.turn(3, -1);
-    ok(has(r.toast(), "SHIFT CHANGES TYPE"), "the toast asks for a synth");
+    ok(has(r.toast(), GLYPH_SHIFT " + TURN CHANGES TYPE"), "the toast asks for a synth");
     r.shiftTurn(3, -1);
     ok(has(r.toast(), "LANE 8 NOW SYNTH") && !has(r.toast(), "CATHODE") && partEd(*r.pj, 7).type == PT_CATHODE, "and says so");
     r.shiftKey(Key::Clear);
@@ -3680,7 +3680,7 @@ static void testFactoryProjects() {
     ok(std::string(r.pj->name) == "PORCH LIGHT" && r.pj->key == 2 && r.pj->bpm != 77 && has(r.toast(), "PORCH LIGHT DEALT"), "OK deals it, in its own key: " + r.toast());
     ok(r.ui->starter() == 0 && r.ui->rowLoaded(kNewSlot), "and NEW goes on showing it, as the song loaded");
     r.turn(5, 1); ok(!r.ui->rowLoaded(kNewSlot), "another Starter on NEW's row is not the song loaded"); r.turn(5, -1);
-    r.key(Key::Clear); ok(has(r.toast(), "PICK A SLOT FIRST") && r.ui->deleteAsked() == -1, "and so is a delete: " + r.toast());
+    r.key(Key::Clear); ok(has(r.toast(), "TURN ROW TO A SAVED SONG FIRST") && r.ui->deleteAsked() == -1, "and so is a delete: " + r.toast());
     r.undoes(); ok(r.pj->bpm == 77, "SHIFT + CLEAR takes the deal back");
     r.key(Key::Down); ok(r.ui->slot() == -kFactoryProjects, "F1 comes next");
     r.okLoad(); ok(r.pj->bpm == 118 && std::string(r.pj->name) == "DEMO" && has(r.toast(), "DEMO LOADED"), "OK loads it: " + r.toast());

@@ -172,7 +172,7 @@ static void tableTests() {
     toastText(t, ToastMsg{Toast::Name, 0, 0, nullptr});
     ok(t.empty(), "no name: nothing");
     ok(toastChars(GLYPH_RING " AGAIN DELETES @") == 16 + kToastNameMin, "a glyph counts as one character");
-    for (int i = 1; i < kToasts; ++i) ok(toastFits(kToastText[i]) && kToastText[i][0], "entry " + std::to_string(i) + " is a toast: " + kToastText[i]);
+    for (int i = 1; i < kToasts; ++i) ok((toastStays((Toast)i) || toastFits(kToastText[i])) && kToastText[i][0], "entry " + std::to_string(i) + " is a toast: " + kToastText[i]);
 }
 
 int main() {
