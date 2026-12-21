@@ -124,16 +124,7 @@ class VoicePool {
         if (pick < 0) return nullptr;
         ++steals_;
         ownSlot = own_[pick].client == asking ? own_[pick].slot : -1;
-        if (ownSlot < 0) {
-            VoiceClient* from = own_[pick].client;
-            float* r = nullptr;
-            float* l = fades_.take(from, r);
-            if (l) {   // (every fade busy, several steals at once: this one stops dead)
-                from->fadeVoice(v_[pick], l, r, StealFades<VoiceClient>::kFrames);
-                fades_.ramp(l);
-            }
-            from->voiceTaken(own_[pick].slot);
-        }
+        if (ownSlot < 0 && !fadeOut(pick)) own_[pick].client->voiceTaken(own_[pick].slot);   // (every fade busy, several steals at once: this one stops dead)
         return v_[pick];
     }
     // The governor's first rung (W13 B): end falling voices quieter than `below` (linear, after their client's gain), quietest first in
@@ -161,18 +152,17 @@ class VoicePool {
             const int pick = cand[b];
             cand[b] = cand[--nc];
             rk[b] = rk[nc];
-            VoiceClient* from = own_[pick].client;
-            float* r = nullptr;
-            float* l = fades_.take(from, r);
-            if (!l) break;
-            freed += from->voiceCost(v_[pick]);
-            from->fadeVoice(v_[pick], l, r, StealFades<VoiceClient>::kFrames);
-            fades_.ramp(l);
-            from->voiceTaken(own_[pick].slot);
-            own_[pick] = Owner();
+            const float cost = own_[pick].client->voiceCost(v_[pick]);
+            if (!fadeOut(pick)) break;
+            freed += cost;
             ++tailsEnded_;
         }
         return freed;
+    }
+    // Ends a sounding voice through the steal fade and frees it. False, and nothing done, when every fade is busy: ask again on a later block.
+    bool end(const void* v) {
+        const int i = index(v);
+        return i >= 0 && own_[i].client && fadeOut(i);
     }
     uint32_t tailsEnded() const { return tailsEnded_; }   // voices the tail rung has ended since init
     // The fades of voices taken from `client`: it plays them (added) at the start of its render.
@@ -182,6 +172,17 @@ class VoicePool {
    private:
     struct alignas(16) Slot { uint8_t b[kBytes]; };
     struct Owner { VoiceClient* client = nullptr; int8_t slot = -1; uint32_t at = 0; };
+    bool fadeOut(int i) {
+        VoiceClient* from = own_[i].client;
+        float* r = nullptr;
+        float* l = fades_.take(from, r);
+        if (!l) return false;
+        from->fadeVoice(v_[i], l, r, StealFades<VoiceClient>::kFrames);
+        fades_.ramp(l);
+        from->voiceTaken(own_[i].slot);
+        own_[i] = Owner();
+        return true;
+    }
     void bind(int i, VoiceClient* client, int slot, bool* foreign) {
         const uint8_t k = client->voiceKind();
         if (foreign) *foreign = kind_[i] != k;

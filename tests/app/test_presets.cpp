@@ -304,7 +304,6 @@ static void testLibrary() {
        "a preset whose file has not been read changes nothing when applied");
     ok(presetLoad(20) && st.fileReads == 1 && presetReady(20), "presetLoad reads that one file");
     ok(presetLoad(20) && st.fileReads == 1, "and not again");
-    pg[PG_GLOB * kParamsPerPage + 4] = makeRec(20, "x").v[PG_GLOB * kParamsPerPage + 4];   // (CLOCK is kept, the rest is the file's)
     ok(applyPresetSound(core::unit::Prism, pg, col, 20) && memcmp(pg, makeRec(20, "x").v, sizeof(pg)) == 0 && applyPresetFx(fx, 1, 20) && fx.send[1][0] == 40 && fx.send[1][1] == 20 && fx.amp[1][0] == 2,
        "then it applies: its values, sends and amp");
     ok(presetReady(kPresetBuiltinFirst) && presetLoad(kPresetBuiltinFirst) && st.fileReads == 1, "a built-in preset is always ready, with no file");
@@ -710,11 +709,10 @@ static void testEngines() {
     colour[engines::colour::PAN] = 300;
     ok(applyPresetSound(core::unit::Drum, params, colour, kPresetBuiltinFirst + 1), "SNARE goes on a DRUM sound");
     bool values = true;
-    const int clockAt = PG_GLOB * kParamsPerPage + 4;   // CLOCK is the project's: kept
-    for (int i = 0; i < cap::kSoundParams; ++i) values = values && params[i] == (i < engines::drum::kDesc.nParams ? engines::drum::kPresets[1].v[i] : i == clockAt ? 7 : 0);
+    for (int i = 0; i < cap::kSoundParams; ++i) values = values && params[i] == (i < engines::drum::kDesc.nParams ? engines::drum::kPresets[1].v[i] : 0);
     bool col = colour[engines::colour::LEVEL] == -55 && colour[engines::colour::PAN] == 300;
     for (int i = 0; i < nc; ++i) col = col && (i == engines::colour::LEVEL || i == engines::colour::PAN || colour[i] == cd[i].def);
-    ok(values, "all its values, and 0 past DRUM's count but the project's CLOCK");
+    ok(values, "all its values, and 0 past DRUM's count");
     ok(col, "COLOUR at its defaults, the lane's LEVEL and PAN kept");
     int16_t before[cap::kSoundParams];
     memcpy(before, params, sizeof(params));

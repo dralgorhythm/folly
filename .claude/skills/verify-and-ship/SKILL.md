@@ -25,7 +25,7 @@ them, read them, and ship. Canonical process doc: `docs/WORKFLOW.md`.
    ```
 4. **Full gate** (before a release / anything touching DSP, WASM, or ARM):
    ```sh
-   tools/check_all.sh             # + DSP fork vs upstream, WASM/headless-Chrome, ARM build
+   tools/check_all.sh             # + WASM/headless-Chrome, ARM build
    ```
    A step whose toolchain/artifact is absent (no `ref/upstream`, no `web/www/drumboy.wasm`,
    no `firmware/build`) **fails** the run; `--allow-skip` accepts a partial run, which is not
