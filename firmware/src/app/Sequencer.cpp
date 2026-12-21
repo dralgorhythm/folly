@@ -510,7 +510,7 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
     int ratchets = ratchet(sc);
     if (lifted_) {
         const uint8_t resp = gr_->lanes[li].energy;
-        if (resp & ER_ACCENT) st.vel = st.vel * 3 / 2 < 127 ? st.vel * 3 / 2 : 127;   // accent: half again, to the top
+        if (resp & ER_ACCENT) st.vel = st.vel * 5 / 4 < 127 ? st.vel * 5 / 4 : 127;   // accent: a quarter again (medium, Jordan's pick), to the top
         if ((resp & ER_RATCHET) && ratchets < kFillRatchets && lastHitOfBar(li, place, true)) ratchets = kFillRatchets;
     }
     if (st.prob < 100 && !chance(li, core::purpose::Probability, 0, st.prob, 100)) {
