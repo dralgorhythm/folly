@@ -7,8 +7,10 @@
 #include "Global.h"
 #include <nemesis/dsp/CathodeOscCore.h>
 #include <nemesis/dsp/ForkConfig.h>
+#include "app/FactoryPhrases.h"
 #include "app/Fmt.h"
 #include "app/Model.h"
+#include "app/PhraseBank.h"
 #include "app/SampleLib.h"
 #include "app/Services.h"
 #include "app/Ui.h"
@@ -161,6 +163,15 @@ bool CardExport::close(bool keep) {
 // The kit bank (app/Kit.h, C07 #335): the card's kits, read at boot into SDRAM (main() fills it), so a kit swap never reads the card.
 static app::KitBank gKits;
 static int gKitsSkipped = 0;
+// The phrase bank (F03, design 15): the factory's, then the card's /PHRASES in the project's key and scale, read at boot and at each project
+// load (never while playing) into SDRAM. The SOURCE page's PHRASE scrolls it; a pick is copied into the project.
+static app::PhraseBank gPhrases;
+static bool gCardOk = false;
+static void fillPhrases(const app::Project& pj) {
+    gPhrases.clear();
+    app::addFactoryPhrases(gPhrases);
+    if (gCardOk) board::card.loadPhrases(gPhrases, *scratchProject, *samples, pj.key, pj.scale);
+}
 
 class BoardServices : public app::Services {
    public:
@@ -262,6 +273,7 @@ class BoardServices : public app::Services {
     }
     void busy(app::Toast msg) override { showBusy(msg); }
     const app::KitBank* kits() const override { return &gKits; }
+    const app::PhraseBank* phrases() const override { return &gPhrases; }
     void wavesChanged() override { wavesDirtyAt = HAL_GetTick() + 120; if (wavesDirtyAt == 0) wavesDirtyAt = 1; }
     bool slotInfo(int slot, app::SlotInfo& out) override { return board::card.slotInfo(slot, out); }
     bool saveSlot(int slot, const app::Project& pj) override {
@@ -344,6 +356,7 @@ class BoardServices : public app::Services {
     void afterLoad(app::Project& pj) {
         instrument.clearFx();   // the old project's echoes and reverb tail must not ring into the new one
         board::card.loadProjectSamples(*samples, pj);
+        fillPhrases(pj);   // (a .mid's notes become degrees of this project's key)
         notFitting = -1;
     }
     uint32_t seed_ = 0x2545F491u;
@@ -903,6 +916,9 @@ int main() {
     else if (gRun) app::makeFactoryProject(0, *project);   // DEMO, on the built-in drums: the same scene on every card
     else app::makeDemo(*project);   // L17: with no project to resume, the demo set (resume comes with the file streams)
     if (gRun) sessionCard();
+    gCardOk = cardOk;
+    gPhrases.init(new app::Phrase[cap::kPhraseBank], cap::kPhraseBank);
+    fillPhrases(*project);
     ui = new app::Ui(*project, transport, *samples, services);
     splashStep();
     if (presets.ignored > 0) {

@@ -58,7 +58,7 @@ The device's messages say what happened; this page says how. Every page key open
 | PART | press | anywhere | opens DECK; again: HOME (not built yet) |
 | MIXER | press | anywhere | opens MEMORY; again: HOME |
 | OSC 1 | press | anywhere | opens WORLD (WORLD A, WORLD B); again: HOME |
-| OSC 2 | press | anywhere | opens SOURCE; again: HOME (not built yet) |
+| OSC 2 | press | anywhere | opens SOURCE; again: HOME |
 | SUB | press | anywhere | opens STEP (STEPS, TRACKER, CHORD); again: HOME |
 | FLT 1 | press | anywhere | opens EXCITE; again: HOME |
 | FLT 2 | press | anywhere | opens BODY; again: HOME |

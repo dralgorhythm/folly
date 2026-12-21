@@ -12,6 +12,7 @@
 #include "CardLib.h"
 #include "PresetHost.h"
 #include "HostServices.h"
+#include "app/FactoryPhrases.h"
 #include "app/Model.h"
 #include "app/SampleLib.h"
 #include "app/Starters.h"
@@ -75,6 +76,8 @@ struct QuietSink : app::NoteSink {
     void noteOff(int, int32_t, int) override {}
 };
 
+struct Rig;
+inline void phraseLane(Rig& r, uint16_t id);
 struct Rig {
     Project* pj = new Project;
     Transport tp;
@@ -135,6 +138,15 @@ struct Rig {
     void folder(int enc, int n) { ui->keyDown(Key::Shift); for (int i = 0; i < n; ++i) ui->turn(enc, 1); }   // (SHIFT stays down)
     void pick(int enc, int n) { ui->keyUp(Key::Shift); for (int i = 0; i < n; ++i) ui->turn(enc, 1); }
 };
+// Lane 1 plays factory phrase `id` (F03's SOURCE states): kept in the project, the lane on it, as the SOURCE page's PHRASE knob leaves it
+inline void phraseLane(Rig& r, uint16_t id) {
+    for (int i = 0; i < factoryPhraseCount(); ++i) {
+        Phrase ph;
+        if (!factoryPhrase(i, ph) || ph.id != id) continue;
+        r.ui->takePhrase(0, ph);
+        r.pj->grounds[r.tp.pat].lanes[0].source = SRC_PHRASE;
+    }
+}
 
 // the demo's hand plus two more, a Where card and a Starter (which only the DECK page plays), on lane keys 1-5
 inline void handDeal(Rig& r) {
@@ -369,6 +381,10 @@ inline const ScreenStateList& screenStates() {
              r.key(Key::Amp);
          }},
         {"listen_none", [](Rig& r) { r.key(Key::Amp); }},
+        // SOURCE (F03): the default lane (EUCLID); a lane on MUSIC BOX (a lead: notes) playing, its neighbours in the scroll above and below; one on TRAP ROLL (a hat: hits as tall as loud)
+        {"source_euclid", [](Rig& r) { r.key(Key::Osc2); }},
+        {"source_phrase", [](Rig& r) { phraseLane(r, 18); r.play(20 * 8); r.key(Key::Osc2); }},
+        {"source_rhythm", [](Rig& r) { phraseLane(r, 49); r.key(Key::Osc2); }},
         // SHIFT held alone (C2): the panel map, on HOME and on STEP (their own SHIFT rows); SHIFT + a turn: no map, the knobs say FAST
         {"shift_map", [](Rig& r) { r.ui->keyDown(Key::Shift); r.sv.now += 400; r.ui->tick(); }},
         {"shift_map_step", [](Rig& r) { r.stepNext(); r.ui->keyDown(Key::Shift); r.sv.now += 400; r.ui->tick(); }},

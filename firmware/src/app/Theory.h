@@ -141,7 +141,7 @@ inline int chordNotes(int root, int chord, int inv, int spread, int* out) {
 
 // `count` notes of the arpeggio over `notes` across `oct` octaves. `rnd` returns [0, 1).
 template <class Rnd>
-inline void arpSeq(const int* notes, int n, int mode, int oct, int count, Rnd&& rnd, int* out) {
+__attribute__((always_inline)) inline void arpSeq(const int* notes, int n, int mode, int oct, int count, Rnd&& rnd, int* out) {
     int pool[kMaxChordNotes * 4];
     int pn = 0;
     for (int o = 0; o < oct; ++o)

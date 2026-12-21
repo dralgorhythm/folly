@@ -301,7 +301,7 @@ constexpr bool aboveWindow(const StepCore& s, int energy) { return energy > ener
 constexpr bool condPlays(uint8_t cond, int energy) {
     return cond == COND_FILL ? energy == EN_PEAK : cond == COND_NOT_FILL ? energy != EN_PEAK : true;
 }
-constexpr bool playsAtAnyEnergy(const StepCore& s) { return (s.energy & 15) == (EN_PEAK << 2) && s.cond == COND_ALWAYS; }   // window 0..3, always
+__attribute__((always_inline)) constexpr bool playsAtAnyEnergy(const StepCore& s) { return (s.energy & 15) == (EN_PEAK << 2) && s.cond == COND_ALWAYS; }   // window 0..3, always
 
 // A lock: a value held on one step. Pool position, then key, ascending; at most cap::kLocksPerStep per step. The key is the sound's own
 // space: an engine parameter index, then COLOUR's, then the step's extras (a chord is locks too, so a plain step costs nothing for it).

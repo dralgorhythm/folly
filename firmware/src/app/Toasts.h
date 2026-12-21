@@ -63,6 +63,10 @@
     X(LanePlayedNothing, "LANE # PLAYED NOTHING")           \
     X(LanePrinted, "LANE # PRINTED")                        \
     X(PrintedLocksLost, "PRINTED, # LOCKS LOST")            \
+    X(PhrasePrinted, "PHRASE PRINTED")                      \
+    /* phrases (the SOURCE page) */                         \
+    X(PhraseAtBar, "@ ON THE BAR")                          \
+    X(PhraseTableFull, "PHRASE TABLE FULL")                 \
     /* cards and harmony */                                 \
     X(NoCardOnKey, "KEY # IS EMPTY")                        \
     X(StartersMakeGrounds, "STARTERS MAKE GROUNDS")         \
@@ -217,6 +221,7 @@
     X(CpuGaveUp, "CPU: @")                                  \
     X(CpuRestored, "RESTORED: @")                           \
     /* why a knob is greyed (Cell::why) */                  \
+    X(BaseIsForKeyChord, "PITCH FREE: NO BASE")             \
     X(NothingOnKnob, "NOTHING ON THIS KNOB")                \
     X(NothingToTurn, "NOTHING TO TURN")                     \
     X(NoSamplesOnCard, "NO SAMPLES ON CARD")                \

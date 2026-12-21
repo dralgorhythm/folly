@@ -1,4 +1,5 @@
 #include "app/Ui.h"
+#include "app/Roles.h"
 
 #include "app/KitSwap.h"
 
@@ -75,6 +76,7 @@ ModeController& Ui::controller() {
         case Mode::Record: return recordMode_;
         case Mode::World: return worldMode_;
         case Mode::Listen: return listenMode_;
+        case Mode::Source: return sourceMode_;
     }
     return playMode_;
 }
@@ -384,6 +386,7 @@ Place Ui::place() const {
         case Mode::Record: return Place::Rec;
         case Mode::World: return Place::World;
         case Mode::Listen: return Place::Listen;
+        case Mode::Source: return Place::Source;
         default: return Place::Count;   // SAVE: no key opens it
     }
 }
@@ -781,7 +784,9 @@ void Ui::addKey() {
     const int gi = tp_.pat < kGrounds ? tp_.pat : 0, li = ps.sel;
     Ground& g = pj_.grounds[gi];
     PrintPlan plan;
-    {
+    const Phrase* ph = g.lanes[li].source == SRC_PHRASE ? phraseAt(pj_, g.lanes[li].phrase) : nullptr;
+    if (ph) planPhrasePrint(*ph, g.lanes[li], plan);   // a phrase lane keeps its phrase, every hit of it (design 15)
+    else {
         const AudioHold hold(engine_);   // the ring is the audio interrupt's: read it whole
         if (ring) planPrint(*ring, gi, li, g.bars * cap::kStepsPerBar, g.lanes[li].gate, plan);
         else plan.hits = 0;
@@ -798,11 +803,14 @@ void Ui::addKey() {
     int lost;
     {
         const AudioHold hold(engine_);   // the sequencer reads the lane's steps and locks: it sees all of it, or none
+        const bool chords = ph && ph->kind == (uint8_t)Role::Chord;   // (read before the print: it turns the lane to steps)
         lost = applyPrint(g, li, plan, old, nOld);
+        for (int j = 0; chords && j < plan.len; ++j)   // a chord phrase's hits are chords (F02 plays them so): printed as a chord lock each
+            if (stepOn(plan.steps[j]) && !setLock(g, stepPos(li, j), (uint8_t)(kLockStep + LS_CHORD), 1)) ++lost;
         tp_.reread = (uint16_t)(tp_.reread | 1u << li);   // (the step before read its next step as it was, #456)
     }
     if (lost) say(Toast::PrintedLocksLost, lost);
-    else say(Toast::LanePrinted, li + 1);
+    else say(ph ? Toast::PhrasePrinted : Toast::LanePrinted, li + 1);
     dirty();
 }
 
