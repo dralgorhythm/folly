@@ -300,7 +300,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     const Ground& pat = ui.pattern();
     const Project& pj = ui.project();
     const Place pl = ui.place();
-    Str<24> name, cap;
+    Str<24> name, cap, keys;
     uint32_t nameC = acc;
     if (ui.stepRecording()) { name.add("REC"); nameC = kWarn; }   // the lane keys write steps (L9): the pill says so
     else if (ui.handHeld()) name.add("HAND");                       // the lane keys are the hand's cards
@@ -310,13 +310,16 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         name.add(viewOf(pl).name);
         const char* c = app::keymap::capOf(viewOf(pl).key);
         if (c && strcmp(c, viewOf(pl).name) != 0) cap.add(GLYPH_DOT).add(c);
+        // STEP: what the lane keys do here (H04c; K5: every control says what it is): a KEY or CHORD lane's notes, a FREE lane's steps, the tracker's lanes
+        if (pl == Place::Step) keys.add(GLYPH_DOT "KEYS: ").add(ui.tracker() ? "LANES" : ui.noteLane() ? "NOTES" : "STEPS");
     } else {
         name.add(kModeViews[(int)ui.mode()].name);
     }
     const int faces = ui.faces() > 1 ? ui.faces() : 0;
     constexpr int kPitch = 30, kPad = 14, kDot = 12;
     const int nameW = Canvas::measure(F::kDisplay600_16, name.c_str(), kLs02), capW = cap.n ? Canvas::measure(F::kDisplay600_16, cap.c_str(), kLs02) : 0;
-    const int headW = kPad + nameW + capW + faces * kDot + (faces ? 6 : 0) + 8;
+    const int keysW = keys.n ? Canvas::measure(F::kDisplay600_16, keys.c_str(), kLs02) : 0;
+    const int headW = kPad + nameW + capW + keysW + faces * kDot + (faces ? 6 : 0) + 8;
     const int w = headW + kLanes * kPitch + 8;
     x0 = (kWidth - w) / 2;
     x1 = x0 + w;
@@ -326,6 +329,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     cv.text(F::kDisplay600_16, x, y0 + 5, name.c_str(), nameC, Align::Left, kLs02);
     x += nameW;
     if (cap.n) { cv.text(F::kDisplay600_16, x, y0 + 5, cap.c_str(), kCapMute, Align::Left, kLs02); x += capW; }
+    if (keys.n) { cv.text(F::kDisplay600_16, x, y0 + 5, keys.c_str(), kCapInk, Align::Left, kLs02); x += keysW; }
     x += faces ? 6 : 0;
     for (int k = 0; k < faces; ++k) {
         const int cx = x + k * kDot + kDot / 2, cy = y0 + kPillH / 2;
@@ -1408,32 +1412,18 @@ static void drawHarmony(Canvas& cv, const Ui& ui, uint32_t acc) {
     cv.text(F::kMono400_17, 32, 380, t.c_str(), kDim);
 }
 
-// INFO (design 13): face one is HARMONY; face two one list. Row 0 is the project's (key, scale, clock), rows 1-10 the lanes' MIDI; UP and DOWN
-// pick the row, the knobs are its.
+// INFO (design 13): face one is HARMONY; face two, SETUP, one list. Row 0 is the project's (clock, TEMP; the key and scale are HARMONY's), rows
+// 1-10 the lanes' MIDI; UP and DOWN pick the row, the knobs are its.
 static void drawInfo(Canvas& cv, const Ui& ui, const UiFrameState&, uint32_t acc) {
     if (ui.face() == 0) { drawHarmony(cv, ui, acc); return; }
     const Project& pj = ui.project();
-    const bool scl = pj.scale > 0, sel = ui.infoRow() == 0;
+    const bool sel = ui.infoRow() == 0;
     if (sel) cv.fill(0, 93, 5, 66, acc);
     cv.text(F::kDisplay600_16, 32, 102, "PROJECT", sel ? acc : kDim, Align::Left, kLs04);
+    cv.text(F::kMono400_17, 224, 101, "CLOCK" GLYPH_DOT "TEMP RELEASE AND LAND", kInk);
     Text t;
-    if (scl) {
-        Str<16> sname;
-        sname.add(kScales[pj.scale].name);
-        for (int i = 0; i < sname.n; ++i) if (sname.s[i] >= 'A' && sname.s[i] <= 'Z') sname.s[i] = (char)(sname.s[i] + 32);
-        t.add(kNoteNames[pj.key]).ch(' ').add(sname.c_str()).add(GLYPH_DOT "synth notes snap to it; drum lanes do not");
-    } else {
-        t.add("no key" GLYPH_DOT "notes play as written");
-    }
-    cv.text(F::kMono400_17, 224, 101, t.c_str(), kInk);
-    // the twelve notes: in the scale lit, the root amber
-    for (int i = 0; i < 12; ++i) {
-        const int rel = mod(i - pj.key, 12);
-        const bool in = scl ? scaleHas(pj.scale, rel) : true, root = scl && rel == 0, blk = kNoteNames[i][1] == '#';
-        const int x = 224 + i * 52;
-        cv.fill(x, 128, 48, 27, root ? kAmber : in ? 0x1f2a30 : blk ? 0x070a0c : 0x0d1215, 255, 3);
-        cv.text(F::kDisplay600_16, x + 24, 131, kNoteNames[i], root ? kDark : in ? 0xe8eef1 : 0x4a555c, Align::Center);
-    }
+    t.add("KEY ").add(kNoteNames[pj.key]).ch(' ').add(kScales[pj.scale].name).add(GLYPH_DOT "SET ON HARMONY, ").add(app::keymap::capOf(Key::Left));
+    cv.text(F::kMono400_17, 224, 131, t.c_str(), kDim);
     drawMidi(cv, ui, acc);
 }
 

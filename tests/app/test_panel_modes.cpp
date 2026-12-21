@@ -179,7 +179,7 @@ int main() {
     project.key(Key::Down);
     ok(panel.slot_ == slot + 1, "MEMORY DOWN moves to the next row");
     panel.ps.mode = Mode::Info;
-    ok(project.sub() == 1 && bindAt(project, 0).id == B::Table && bindAt(project, 0).bd == BD::Key, "INFO T1 is KEY (a field row)");
+    ok(project.sub() == 1 && bindAt(project, 0).id == ProjectMode::ClockSrc, "SETUP T1 is CLOCK (KEY and SCALE are HARMONY's)");
     project.key(Key::Down);
     ok(project.infoRow() == 1 && bindAt(project, 0).bd == BD::MidiCh, "INFO DOWN: lane 1's MIDI");
     panel.ps.mode = Mode::Play;

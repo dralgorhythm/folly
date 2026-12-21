@@ -8,7 +8,7 @@ namespace app {
 // MEMORY and INFO, two pages and two keys (U01, design 11.3), each one list: + and - pick the row and the knobs belong to it.
 // MEMORY (Mode::ProjectM): NEW (a song dealt from a Starter, which STARTER picks), the factory's projects, the card's slots, then EXPORT; OK
 // loads (NEW: deals it; EXPORT: starts it), SHIFT + OK saves, CLEAR deletes.
-// INFO (Mode::Info): PROJECT (key, scale, clock), then a MIDI row per lane. The slot on the card (Panel::slot_) is shared with the load, save
+// INFO's SETUP face (Mode::Info; HARMONY, face one, has the key and scale): PROJECT (clock, TEMP), then a MIDI row per lane. The slot on the card (Panel::slot_) is shared with the load, save
 // and delete the rest of the panel does, so Ui keeps it.
 class ProjectMode final : public ModeController {
    public:
