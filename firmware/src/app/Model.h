@@ -324,7 +324,8 @@ struct StepLock {
 };
 
 // ---- the lane head (L1)
-enum Source : uint8_t { SRC_STEPS, SRC_EUCLID, SRC_WORLD, SRC_FOLLOW, kSources };      // append-only
+enum Source : uint8_t { SRC_STEPS, SRC_EUCLID, SRC_WORLD, SRC_FOLLOW, SRC_PHRASE, kSources };      // append-only. SRC_PHRASE: the lane plays a phrase (F01, design 15)
+enum PhraseRate : uint8_t { PR_NORMAL, PR_HALF, PR_DOUBLE, kPhraseRates };   // append-only: a phrase step per lane step, per two, two per one
 enum Combine : uint8_t { COMB_WORLD, COMB_BOTH, COMB_AGREE, COMB_STEPS_SILENCE, kCombines };   // world only, both, only where both agree, steps silence it
 enum EnergyResponse : uint8_t { ER_OFF, ER_ACCENT, ER_RATCHET, ER_BOTH, kEnergyResponses };
 // A lane's FILL response by its sound's role (L13; Jordan's pick, 2026-12-20): kicks hold the floor (accent, no roll), every other lane accents
@@ -350,6 +351,10 @@ struct LaneHead {
     uint8_t range;     // lim::kRange: degrees a world hit's value spreads over, either side of BASE (0: every hit plays BASE); step lanes ignore it
     uint8_t stray;     // lim::kStray: the chance a note lands one notch off (app::stray), dealt from the Ground's seed
     uint8_t reach;     // lim::kReach: degrees RANGE widens by while Energy is raised
+    // phrases (design section 15, F01; appended, all 0 in a new lane). LENGTH is `len`: the phrase plays its first `len` steps, looping
+    uint16_t phrase;   // SRC_PHRASE: the phrase's id (Phrase::id), found in Project::phrases; 0 none (the lane is silent)
+    uint8_t rotate;    // the step it starts on, 0..cap::kPhraseSteps-1 (wraps at the phrase's length)
+    uint8_t rate;      // PhraseRate
 };
 
 // ---- a world slot's setup: what a Ground stores, not the running state (worlds/WorldHost.h Slot)
@@ -482,6 +487,18 @@ struct Sound {
 enum TempRelease : uint8_t { TEMP_PUNCH, TEMP_GLIDE, kTempReleases };
 // Where the release lands: the next 16th, beat or bar of the global grid, never a lane's own step. Append-only.
 enum TempLand : uint8_t { TEMP_LAND_16TH, TEMP_LAND_BEAT, TEMP_LAND_BAR, kTempLands };
+// ---- a phrase (design section 15, F01): a lane's worth of steps, read-only, scrolled through. A rhythm phrase's notes are unused; a melodic
+// one's are degrees (a KEY or CHORD lane plays them). Stored field by field in the file (PHRS), never as this image.
+constexpr int kPhraseName = 12;
+struct Phrase {
+    uint16_t id;       // 0: an empty slot. Stable: a lane names its phrase by id, never by place
+    uint8_t kind;      // app::Role, a phrase KIND (isPhraseKind); NONE: any
+    uint8_t len;       // steps in use, 1..cap::kPhraseSteps
+    char name[kPhraseName];   // NUL-terminated, capitals
+    StepCore steps[cap::kPhraseSteps];   // past `len`: a new step's values
+};
+static_assert(sizeof(Phrase) == 528, "a phrase is 16 B of head and 512 B of steps");
+
 struct Project {
     char name[16];
     uint16_t bpm;      // lim::kBpm
@@ -503,11 +520,12 @@ struct Project {
     Ground grounds[cap::kGrounds];
     SliceMap slices[kSliceMaps];         // these go with the sample, as today
     LoopFit loops[kLoopFits];
+    Phrase phrases[cap::kProjectPhrases];   // the phrases its lanes play (F01), copied in when a lane takes one: the project plays without the card
 };
 // Pinned so growth is deliberate (the same on ARM, host and WASM). Lives where today's Project does: main.cpp news two (live and scratch) on
-// the SDRAM heap, 2 x 143,136 B today. Grow either: change the number here and say so in the PR.
-static_assert(sizeof(Ground) == 8568, "v10 Ground size moved: 5,120 B steps + 3,072 B locks + heads and worlds");   // P11: +80 B the locked bits, +4 B alignment   // H02: +50 B harmony in the lane heads, +24 B the progression, +2 B alignment; H03: +1 B STACK/SPREAD, +3 B alignment
-static_assert(sizeof(Project) == 144576, "v10 Project size moved");   // P05: +16 B the hand (ten card ids, 20 B, into X10b's alignment); P11: +1,344 B (16 Grounds x 84 B locked bits and alignment)   // H02: +1,216 B (16 Grounds x 76 B harmony); H03: +64 B (16 Grounds x 4 B); X04: +72 B FxSettings by sound (10 rows, was 7), +4 B the runtime idle and ampHeld bits; X10: +8 B DELAY and REVERB MODEL, CHARACTER; N09: +4 B COMP DUCK DEPTH, RELEASE; X10b: +10 B PUNCH (3) and SLOTS (2), +6 B alignment
+// the SDRAM heap, 2 x 153,792 B today. Grow either: change the number here and say so in the PR.
+static_assert(sizeof(Ground) == 8616, "v10 Ground size moved: 5,120 B steps + 3,072 B locks + heads and worlds");   // F01: +48 B phrase, ROTATE, RATE in the lane heads (+5 B each, less 2 B of alignment)   // P11: +80 B the locked bits, +4 B alignment   // H02: +50 B harmony in the lane heads, +24 B the progression, +2 B alignment; H03: +1 B STACK/SPREAD, +3 B alignment
+static_assert(sizeof(Project) == 153792, "v10 Project size moved");   // F01: +9,216 B (16 phrases x 528 B, 16 Grounds x 48 B)   // P05: +16 B the hand (ten card ids, 20 B, into X10b's alignment); P11: +1,344 B (16 Grounds x 84 B locked bits and alignment)   // H02: +1,216 B (16 Grounds x 76 B harmony); H03: +64 B (16 Grounds x 4 B); X04: +72 B FxSettings by sound (10 rows, was 7), +4 B the runtime idle and ampHeld bits; X10: +8 B DELAY and REVERB MODEL, CHARACTER; N09: +4 B COMP DUCK DEPTH, RELEASE; X10b: +10 B PUNCH (3) and SLOTS (2), +6 B alignment
 
 // What a unit's parameters are, for sanitize and the builders: the registry's table for `unit` (an engine, or core::unit::Colour) and its
 // count, or nullptr for an id this build lacks. Passed in so the model links no engine code (X02 hands it the registries).
@@ -523,6 +541,23 @@ void setEngine(Project& pj, int lane, UnitId engine, ParamsOf paramsOf);        
 // each known unit's values are clamped to its table and zeroed past its count; an unknown id's values are kept as they are.
 void sanitize(Project& pj, ParamsOf paramsOf);
 void sanitize(Ground& g);
+
+// ---- phrases (F01): the project's table, by id
+int findPhrase(const Project& pj, uint16_t id);       // its slot in pj.phrases, or -1
+inline const Phrase* phraseAt(const Project& pj, uint16_t id) {   // read-only, for the sequencer (F02): nullptr, a missing id, plays silence
+    const int i = findPhrase(pj, id);
+    return i < 0 ? nullptr : &pj.phrases[i];
+}
+// A phrase step's metric rank by its place in the bar (design 15: Energy thins a phrase as it thins a world): the downbeat 0 (it always plays),
+// the other beats 1, the eighths 2, the sixteenths 3. Positional, so nothing is stored or worked out per phrase.
+constexpr uint8_t metricRank(int stepInBar) {
+    return stepInBar % cap::kStepsPerBar == 0 ? 0 : stepInBar % (cap::kStepsPerBar / 4) == 0 ? 1 : stepInBar % 2 == 0 ? 2 : 3;
+}
+static_assert(metricRank(0) == 0 && metricRank(4) == 1 && metricRank(6) == 2 && metricRank(7) == 3 && metricRank(16) == 0, "bar, beat, eighth, sixteenth");
+bool phraseInUse(const Project& pj, uint16_t id);    // a lane of some Ground plays it (SRC_PHRASE with that id)
+// The slot that holds `ph` now: its own (same id: overwritten), a free one, or one no lane plays. -1: every slot is played (nothing changes).
+int keepPhrase(Project& pj, const Phrase& ph);
+void sanitize(Phrase& ph);                            // len, kind, name and steps valid; past len, fresh steps (id 0: all zero)
 
 // ---- samples, slices and loop fits (as today's model had them: they go with the sample, and a sampler sound's value 0 is its sample)
 const SliceMap* findSlices(const Project& pj, int sample);   // the sample's slices, or nullptr
