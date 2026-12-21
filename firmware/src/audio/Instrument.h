@@ -348,6 +348,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     cost::PartDesc desc_[app::kSounds];
     uint8_t seenFx_ = 0xFF, seenIdle_ = 0xFF;
     int seenLevel_ = -1;
+    uint32_t colourLaid_[app::kSounds] = {};   // the COLOUR parameters a step's lock holds on each sound now (bit: colour::Param)
+    void recolour();
     bool syncAll_ = true;           // the next syncParts runs every sound's pass, moved or not (the first block)
     bool autoDegrade_ = true;
     LevelTrace trace_;

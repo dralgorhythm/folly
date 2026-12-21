@@ -920,6 +920,15 @@ static void testUndoFillNav() {
     r.turn(3, -3); ok(r.pj->master != main0, "T4 turns MAIN");
     // labels
     r.home(); ok(r.labels(4) == "ROOT,LEVEL,LENGTH,HITS", "PLAY bottom row: " + r.labels(4));
+    {   // LENGTH on a lane as long as a lane gets (the demo set's are): a step down and back up loses nothing
+        LaneHead& h = r.pj->grounds[r.tp.pat].lanes[0];
+        const uint8_t was = h.len;
+        h.len = cap::kMaxSteps;
+        r.turn(6, 1); ok(h.len == cap::kMaxSteps, "LENGTH up on a full lane leaves it full");
+        r.turn(6, -1); ok(h.len == cap::kMaxSteps - 1, "LENGTH down one step takes one step");
+        r.turn(6, 1); ok(h.len == cap::kMaxSteps, "and up again gives it back");
+        h.len = was;
+    }
     r.step(); ok(r.labels(0) == "ROOT,LENGTH,HITS,ROTATE" && r.label(4) == "NOTE", "STEP: same names for the same parameters");
     r.step(2); ok(r.label(0) == "ARP" && r.label(4) == "CHORD", "the third face on a synth lane: ARP above, CHORD below");
     r.tap(0); r.tap(0);
@@ -1100,10 +1109,11 @@ static void testProjectFile() {
     ok(has(r.toast(), "PROJECT 3 LOADED"), "says what was loaded: " + r.toast());
     r.shiftKey(Key::Clear); ok(r.pj->bpm == 77 && laneEd(*r.pj, 0, 0).root == 30, "SHIFT + CLEAR undoes the load");
     r.okLoad();
-    // overwrite and undo the save
-    r.pj->bpm = 99; r.shiftKey(Key::Ok); ok(has(r.toast(), "OVERWROTE SLOT 3"), "overwriting says how to undo");
-    r.shiftKey(Key::Clear);
-    { SlotInfo si; r.sv.slotInfo(2, si); ok(si.bpm == bpm, "undo puts the old file back"); }
+    // UNDO never touches a file: a save over the slot stays saved
+    r.pj->bpm = 99; r.shiftKey(Key::Ok); ok(has(r.toast(), "OVERWROTE SLOT 3"), "overwriting says so");
+    r.undoes();
+    { SlotInfo si; r.sv.slotInfo(2, si); ok(si.bpm == 99, "UNDO leaves the saved file"); }
+    r.pj->bpm = (uint16_t)bpm; r.memory(2); r.saves();
     // a damaged file is refused
     std::vector<uint8_t> bad = r.sv.card[2]; bad[200] ^= 0xFF; r.sv.card[3] = bad; r.ui->refreshCard();   // a card changed outside the UI is re-read
     r.key(Key::Down); r.pj->bpm = 101; r.okLoad();
@@ -3008,7 +3018,7 @@ static void testKnobStops() {
     float stop = -1.0f;
     ok(r.ui->knobPlace(0, &stop) >= 0.0f && fabs(stop - 1.0f / 200.0f) < 1e-6f, "TEMPO has 200 steps between its stops");
     r.ui->knobPlace(6, &stop);
-    ok(fabs(stop - 1.0f / 32.0f) < 1e-6f, "LENGTH, up to 32");
+    ok(fabs(stop - 1.0f / (float)cap::kMaxSteps) < 1e-6f, "LENGTH, up to all a lane holds");
     r.ui->knobPlace(7, &stop);
     ok(fabs(stop - 1.0f / 16.0f) < 1e-6f, "HITS, as many as the lane has steps");
     r.ui->knobPlace(5, &stop);
@@ -3797,10 +3807,10 @@ static void testDeleteSlot() {
     r.undoes();
     { int missing = 0; ok(r.sv.loadSlot(2, *back, missing) && back->bpm == bpm, "the undo from before it still works"); }
 
-    // an undo of a save to the slot that went cannot be left waiting
-    r.sv.card[3] = four; r.saves(); r.sv.card[3][200] ^= 0xFF; r.ui->refreshCard();
-    r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear);
-    r.undoes(); ok(has(r.toast(), "NOTHING TO UNDO"), "the save to that slot is no longer undone: " + r.toast());
+    // a deleted song does not come back over one saved to its slot since
+    r.saves(); r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear);
+    r.saves();
+    { const std::vector<uint8_t> there = r.sv.card[3]; r.undoes(); ok(!there.empty() && r.sv.card[3] == there, "the song saved to the slot since stays: " + r.toast()); }
 
     // what the toast has to say
     r.key(Key::Up); r.sv.peekMissing = 2; r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear); r.sv.peekMissing = 0;
@@ -3839,7 +3849,7 @@ static void testDeleteSlot() {
         c.key(Key::Clear); c.sv.now += 400; c.key(Key::Clear); c.sv.now += 400; c.key(Key::Clear); c.sv.now += 400;   // and slot 2, unreadable
         c.undoes();
         ok(c.sv.card[1].empty() && c.ui->loadedSlot() == kNoSlot, "the undo of slot 1 leaves no LOADED on slot 2");
-        c.saves(); c.undoes(); ok(c.sv.card[1].empty() && c.ui->loadedSlot() == kNoSlot, "nor does the undo of a save to an empty slot");
+        c.saves(); c.undoes(); ok(!c.sv.card[1].empty() && c.ui->loadedSlot() == 1, "a save to it stays, whatever UNDO does");
         // a load that fails costs nothing, whichever undo is waiting
         c.key(Key::Up); c.pj->bpm = 120; c.saves();
         c.pj->bpm = 77; c.okLoad(); ok(c.pj->bpm == 120, "loaded");

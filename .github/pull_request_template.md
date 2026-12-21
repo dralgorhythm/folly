@@ -14,5 +14,5 @@
 - **Audio shared for ears:** <!-- none / binary + commit -->
 
 ## Checked
-- [ ] `tools/check_all.sh --quick` passes
+- [ ] `tools/check_all.sh --quick` passes; goldens moved: <!-- none / which -->
 - [ ] only on the board: <!-- the docs/BOARD_TESTING.md row or K-card row it needs, or "nothing" -->
