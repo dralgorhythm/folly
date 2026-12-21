@@ -39,7 +39,6 @@ input[type=search]{background:var(--panel);border:1px solid var(--line);color:va
 .card h3{margin:0 0 8px;font-size:12px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase}
 .d-name{font-size:20px;font-weight:600} .d-sub{color:var(--muted);margin-top:2px}
 .tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:10px} .tag{font-size:11px;border:1px solid var(--line);border-radius:4px;padding:1px 6px;color:var(--muted)} .tag.gap{border-color:var(--c);color:var(--c)}
-.grades{margin-top:10px;display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);align-items:center}
 .d-load{margin-top:8px;font-size:12px;color:var(--muted);min-height:16px}
 .seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:8px}
 .seg button{flex:1;border:0;border-radius:0;background:var(--panel2);border-right:1px solid var(--line);padding:8px 6px}

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """make_data.py - the data the page loads, written to web/www/data:
      prs.bin    the preset library: for each file  u8 name length, name, u16 size, bytes  (little endian)
-     info.json  per preset: tags (what it uses) and, if a grade file is given, how closely the lean voice matches the full engine
-usage: make_data.py [--grades scores2.csv] [--census census.json]"""
-import csv, json, os, struct, sys
+     info.json  per preset: tags (what it uses), when a census is given
+usage: make_data.py [--census census.json]"""
+import json, os, struct, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 OUT = os.path.join(ROOT, "web", "www", "data")
-FOLDERS = ("presets", "presets2", "engines", "synthwave", "techno", "synthpop", "trance", "ebm", "royksopp", "delerium", "voice")
+FOLDERS = ("presets", "presets2", "engines", "synthwave", "techno", "synthpop", "trance", "ebm", "royksopp", "delerium", "voice", "prism")
 args = sys.argv[1:]
 def opt(name):
     return args[args.index(name) + 1] if name in args else None
@@ -40,12 +40,5 @@ if cen:
         if p["grit"]["any_on"]: t.append("GRIT")
         if p["f1"]["hpf"]: t.append("HPF")
         info[str(p["id"])] = {"tags": t}
-g = opt("--grades")
-if g:
-    for r in csv.DictReader(open(g)):
-        pid, note = r["file"].replace(".f32", "").split("_")
-        e = info.setdefault(pid, {"tags": []})
-        e.setdefault("grade", {})[note] = r["verdict"]
-        e.setdefault("spec", {})[note] = [float(r["level_db"]), float(r["spec_mean"]), float(r["spec_p95"])]
 json.dump(info, open(os.path.join(OUT, "info.json"), "w"))
 print("info.json:", len(info), "presets")

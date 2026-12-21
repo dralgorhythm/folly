@@ -977,11 +977,12 @@ void Ui::loadSlot() {
     undo_.projectSnap(lab.c_str(), loadedSlot_);
     loadedSlot_ = i;
     loaded();
+    const int reset = cathodeSoundsReset();   // (a project from before N-C5: its CATHODE lanes are PRISM inits)
     if (card_.loadFellBack()) say(Toast::OlderSaveLoaded);   // (the latest save was damaged: the one before it)
     else if (missing) say(Toast::SamplesMissing, missing);
-    else if (cathodeSoundsReset()) say(Toast::CathodeSoundsReset, cathodeSoundsReset());   // (a project from before N-C5: its CATHODE lanes are PRISM inits)
+    else if (reset) say(Toast::CathodeSoundsReset, reset);
     else say(Toast::Loaded, pj_.name);
-
+    if (reset && (card_.loadFellBack() || missing)) toasts_.then({Toast::CathodeSoundsReset, reset});   // (both are told)
 }
 
 // A Ground (EXPORT's PATTERN knob; songs left the model at the flip) to files: the work goes on in tick(), a slice at a time
