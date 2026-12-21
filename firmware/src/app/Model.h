@@ -7,6 +7,7 @@
 #include "app/Energy.h"
 #include "app/FxParams.h"
 #include "app/Params.h"
+#include "app/Roles.h"
 #include "app/Theory.h"
 #include "core/Capacity.h"
 #include "core/Id.h"
@@ -325,6 +326,9 @@ struct StepLock {
 enum Source : uint8_t { SRC_STEPS, SRC_EUCLID, SRC_WORLD, SRC_FOLLOW, kSources };      // append-only
 enum Combine : uint8_t { COMB_WORLD, COMB_BOTH, COMB_AGREE, COMB_STEPS_SILENCE, kCombines };   // world only, both, only where both agree, steps silence it
 enum EnergyResponse : uint8_t { ER_OFF, ER_ACCENT, ER_RATCHET, ER_BOTH, kEnergyResponses };
+// A lane's FILL response by its sound's role (L13; Jordan's pick, 2026-12-20): kicks hold the floor (accent, no roll), every other lane accents
+// and rolls its last hit of the bar. Content sets it where it places a kick; once sounds carry a role, new lanes take it from there.
+constexpr EnergyResponse defaultResponse(Role r) { return r == Role::Kick ? ER_ACCENT : ER_BOTH; }
 struct LaneHead {
     uint8_t source;    // Source
     uint8_t world;     // SRC_WORLD: the world slot, 0..cap::kWorldSlots-1 (A, B)
