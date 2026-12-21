@@ -99,7 +99,7 @@ static app::Ui* ui = nullptr;
 #define DBOY_LCD_PASS_US 4000
 #endif
 uint32_t gLcdPassUs = DBOY_LCD_PASS_US;
-alignas(8) static uint8_t frameArena[64 * 1024];   // one frame's display list (the busiest screen peaked at ~15 KB, 2026-12-18)
+alignas(8) static uint8_t frameArena[gfx::kFrameArenaBytes];   // one frame's display list (its size and the tests that hold it: gfx/Canvas.h)
 static board::Lcd lcd;
 static gfx::Canvas* canvas = nullptr;
 
@@ -875,6 +875,7 @@ int main() {
     Sdram_Initialize();
     memory::mpuConfigure(ENABLE_DCACHE);   // SDRAM as Normal memory (and cacheable + D-cache on if ENABLE_DCACHE), see Mpu.h. Needs SDRAM initialised.
     memory::sdramHeapEnable();   // from here on `new` comes from SDRAM (see SdramHeap.h)
+    board::debugHookEarly();     // the debug mailbox's RAM (SRAM1/2) clocked and cleared before the audio interrupt writes it
     perf::cycleCounterEnable();
 
     lcd.init();

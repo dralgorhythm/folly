@@ -23,8 +23,8 @@ decision-relevant subset:
 |---|---|---|---|
 | ITCM | 64 KB (default TCM_AXI_SHARED split) | CPU + MDMA only; 0 WS | hottest per-sample *code*, filled by `tools/gen_itcm.py` (budget 61,440 B; **48.8 KB used**, because the checked-in `itcm_functions.ld` is an old-engine profile: 28 of its 85 names match no symbol in today's ELF. Regenerate it, ideally from a board profile) |
 | DTCM | 128 KB | CPU + MDMA only; 0 WS; no D-cache | hot small *data*: FIR pools, PD sine table, voice state, the LCD strip (960×20 = 38.4 KB). **Never a DMA1/2/SDMMC2 target** |
-| AXI SRAM | 320 KB | cached; DMA1/2 + SDMMC2 IDMA reach it | `.data/.bss`, **the stack** (DTCM move staged as `DBOY_STACK_DTCM`, #68), I2S DMA block (MPU non-cacheable), FxSection (~65 KB), `frameArena` (64 KB, ~15 KB peak). **~96% used: the tightest region** |
-| SRAM1/2 (D2), SRAM4 (D3) | 16+16 KB, 16 KB | SRAM4 is the only RAM BDMA reaches | DMA scratch (`.RAM_D2` needs clocks on; I2C scratch in `.RAM_D3`) |
+| AXI SRAM | 320 KB | cached; DMA1/2 + SDMMC2 IDMA reach it | `.data/.bss`, **the stack** (DTCM move staged as `DBOY_STACK_DTCM`, #68), I2S DMA block (MPU non-cacheable), FxSection (~65 KB), `frameArena` (`gfx::kFrameArenaBytes` 48 KB; busiest frame 33.5 KB, held by the screen tests). ~69% used (2026-12-21) |
+| SRAM1/2 (D2), SRAM4 (D3) | 16+16 KB, 16 KB | SRAM4 is the only RAM BDMA reaches; both MPU non-cacheable | the debug mailbox (19.8 KB, `.RAM_D2`, clocked and cleared by `debugHookEarly`); I2C scratch in `.RAM_D3` |
 | SDRAM (FMC, 120 MHz SDCLK) | 16 MB | MPU Normal, non-shareable, **WBWA**; ~110-120 CPU cycles per 32 B line fill (UNVERIFIED) | engine heap + sample pool. Bandwidth is plentiful; **line-fill stalls inside the render ISR** are the cost |
 | Flash | 896 KB app | 3 WS @ 275 MHz, I-cached | cold code; **~58% used on Release -O2 (~375 KB spare)**. Global -O3 fits flash (+63 KB) but overflows the ITCM list by 7.5 KB |
 
