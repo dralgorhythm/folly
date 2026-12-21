@@ -28,32 +28,51 @@ constexpr int16_t kDeadZone = 10;   // FILTER within +-10 of the centre is off: 
 inline float flush(float x) { return fabsf(x) < 1e-20f ? 0.0f : x; }
 }  // namespace
 
-void compile(const int16_t* v, float sr, Patch& p) {
-    memset(&p, 0, sizeof p);
+// The patch in groups, each from its own values: compile() runs them all, lay() only those whose values moved (a step's lock).
+namespace {
+constexpr uint32_t bit(Param q) { return 1u << q; }
+constexpr uint32_t kFilterGroup = bit(FILTER) | bit(ENV), kGainGroup = bit(LEVEL) | bit(PAN);
+void groups(const int16_t* v, float sr, uint32_t moved, Patch& p) {
     const int f = v[FILTER];
     const bool filterOn = f < -kDeadZone || f > kDeadZone;
-    p.mode = f < 0 ? 0 : 2;
-    p.cutoffHz = f < 0 ? 20000.0f * powf(2.0f, 10.0f * (float)f * 0.001f) : 20.0f * powf(2.0f, 10.0f * (float)f * 0.001f);
-    p.q = 0.7071f * powf(2.0f, 4.0f * (float)v[RESO] * 0.001f);
-    p.envOct = filterOn ? 5.0f * (float)v[ENV] * 0.001f : 0.0f;
-    p.envK = expf(-6.9f * (float)kCtl / ((float)v[ENV_DECAY] * 0.001f * sr));   // per control block, -60 dB over ENV DECAY
+    if (moved & kFilterGroup) {
+        p.mode = f < 0 ? 0 : 2;
+        if (moved & bit(FILTER)) p.cutoffHz = f < 0 ? 20000.0f * powf(2.0f, 10.0f * (float)f * 0.001f) : 20.0f * powf(2.0f, 10.0f * (float)f * 0.001f);
+        p.envOct = filterOn ? 5.0f * (float)v[ENV] * 0.001f : 0.0f;
+    }
+    if (moved & bit(RESO)) p.q = 0.7071f * powf(2.0f, 4.0f * (float)v[RESO] * 0.001f);
+    if (moved & bit(ENV_DECAY)) p.envK = expf(-6.9f * (float)kCtl / ((float)v[ENV_DECAY] * 0.001f * sr));   // per control block, -60 dB over ENV DECAY
     const float d = (float)v[DRIVE] * 0.001f;
-    p.driveG = 1.0f + 9.0f * d;
-    p.driveMix = d * 4.0f > 1.0f ? 1.0f : d * 4.0f;   // fades the clipper in over the first quarter of the knob: no jump off zero
-    const float bits = 16.0f - 14.0f * (float)v[BITS] * 0.001f;
-    p.bitScale = powf(2.0f, bits - 1.0f);
-    p.bitInv = 1.0f / p.bitScale;
-    p.rate = powf(2.0f, -6.0f * (float)v[RATE] * 0.001f);
+    if (moved & bit(DRIVE)) {
+        p.driveG = 1.0f + 9.0f * d;
+        p.driveMix = d * 4.0f > 1.0f ? 1.0f : d * 4.0f;   // fades the clipper in over the first quarter of the knob: no jump off zero
+    }
+    if (moved & bit(BITS)) {
+        const float bits = 16.0f - 14.0f * (float)v[BITS] * 0.001f;
+        p.bitScale = powf(2.0f, bits - 1.0f);
+        p.bitInv = 1.0f / p.bitScale;
+    }
+    if (moved & bit(RATE)) p.rate = powf(2.0f, -6.0f * (float)v[RATE] * 0.001f);
     p.parts = (uint8_t)((filterOn ? kFilter : 0) | (filterOn && p.envOct != 0.0f ? kFilterEnv : 0) | (d > 0.0f ? kDrive : 0) |
                         (v[BITS] > 0 ? kBits : 0) | (v[RATE] > 0 ? kRate : 0));
-    const float g = v[LEVEL] <= -600 ? 0.0f : powf(10.0f, (float)v[LEVEL] * 0.005f);
-    const float pan = (float)v[PAN] * 0.001f;
-    p.gainL = g * (pan > 0.0f ? 1.0f - pan : 1.0f);
-    p.gainR = g * (pan < 0.0f ? 1.0f + pan : 1.0f);
+    if (moved & kGainGroup) {
+        const float g = v[LEVEL] <= -600 ? 0.0f : v[LEVEL] == 0 ? 1.0f : powf(10.0f, (float)v[LEVEL] * 0.005f);   // (0 dB is exactly 1, and no libm)
+        const float pan = (float)v[PAN] * 0.001f;
+        p.gainL = g * (pan > 0.0f ? 1.0f - pan : 1.0f);
+        p.gainR = g * (pan < 0.0f ? 1.0f + pan : 1.0f);
+    }
     p.sendReverb = (float)v[REVERB] * 0.001f;
     p.sendDelay = (float)v[DELAY] * 0.001f;
     p.drift = (float)v[DRIFT] * 0.001f;
 }
+}  // namespace
+
+void compile(const int16_t* v, float sr, Patch& p) {
+    memset(&p, 0, sizeof p);
+    groups(v, sr, ~0u, p);
+}
+
+void lay(const int16_t* v, uint32_t moved, float sr, Patch& p) { groups(v, sr, moved, p); }
 
 float costOf(const int16_t* v, uint16_t mask) {
     Patch p;
