@@ -645,6 +645,7 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
         gS->firstOverruns = audioEngine.stats.overruns;
         instrument.resetWorstBlock();
         instrument.resetSequencerWorst();
+        instrument.resetLevelTrace();
         audioEngine.stats.max = 0;
     }
     if ((gRun->load & board::LoadBrowse) && samples->count > firstCardSample) {
@@ -731,9 +732,15 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
                   (unsigned long)wb.sec.builds);
     if (const app::Sequencer* sq = instrument.sequencer()) {   // K3: the sequencer's costliest block, split (cycles, and calls in brackets)
         const app::Sequencer::Cycles& c = sq->worstCycles();
-        n += snprintf(t + n, kText - n, "seq_worst cycles total=%lu step=%lu(%u) place=%lu(%u) queue=%lu(%u) on_synth=%lu(%u) on_sampler=%lu(%u) off=%lu(%u)\r\n",
-                      (unsigned long)c.total, (unsigned long)c.step, c.nStep, (unsigned long)c.place, c.nPlace, (unsigned long)c.queue, c.nQueue,
+        n += snprintf(t + n, kText - n, "seq_worst cycles total=%lu step=%lu(%u) read=%lu(%u) place=%lu(%u) queue=%lu(%u) on_synth=%lu(%u) on_sampler=%lu(%u) off=%lu(%u)\r\n",
+                      (unsigned long)c.total, (unsigned long)c.step, c.nStep, (unsigned long)c.read, c.nRead, (unsigned long)c.place, c.nPlace, (unsigned long)c.queue, c.nQueue,
                       (unsigned long)c.onSynth, c.nOnSynth, (unsigned long)c.onSampler, c.nOnSampler, (unsigned long)c.off, c.nOff);
+    }
+    {   // K6 (#408): the governor's level changes from 1 s on, and the blocks at each level (0 = everything on)
+        const audio::Instrument::LevelTrace& lt = instrument.levelTrace();
+        n += snprintf(t + n, kText - n, "governor changes=%lu blocks_at", (unsigned long)lt.changes);
+        for (int i = 0; i < audio::Instrument::kTraceLevels; ++i) n += snprintf(t + n, kText - n, " %d=%lu", i, (unsigned long)lt.blocks[i]);
+        n += snprintf(t + n, kText - n, "\r\n");
     }
     {   // P11 (#299): locked starts that took a patch the main loop built ahead, and those that had to build in the interrupt (late)
         const audio::Instrument::AheadCounts& a = instrument.aheadCounts();
