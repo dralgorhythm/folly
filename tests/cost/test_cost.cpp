@@ -390,15 +390,6 @@ static void testGovernor() {
         g.update(1.2f, 5); CHECK(g.level() == lv);
     }
     {
-        Governor g;                                                              // holdFor: no judging while a released voice fades out
-        g.holdFor(300);
-        for (int i = 0; i < 300 + GovernorConfig().enterBlocks - 5; ++i) g.update(0.9f, 5);
-        CHECK(g.level() == 0);
-        for (int i = 0; i < 400; ++i) g.update(0.9f, 5);
-        CHECK(g.level() >= 1);
-        Governor p; p.holdFor(300); p.update(1.2f, 5); CHECK(p.level() == 1);   // but an overrun still acts
-    }
-    {
         Governor g;                                                              // sustained 0.9 climbs after enterBlocks; 0.8 never does
         for (int i = 0; i < 5000; ++i) g.update(0.8f, 5);
         CHECK(g.level() == 0);

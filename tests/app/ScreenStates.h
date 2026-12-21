@@ -83,12 +83,13 @@ struct Rig {
     Project* pj = new Project;
     Transport tp;
     SampleLib* lib = new SampleLib;
-    std::vector<int16_t> store = std::vector<int16_t>(kFactoryFrames);
     HostServices sv;
     Ui* ui;
     Rig() {
         makeDefaultProject(*pj);
-        buildFactorySamples(*lib, store.data(), store.size());
+        static std::vector<int16_t> store(kFactoryFrames);   // (the same frames for every Rig, and read only: built once)
+        static const SampleLib* factory = [] { SampleLib* l = new SampleLib; buildFactorySamples(*l, store.data(), store.size()); return l; }();
+        *lib = *factory;
         ui = new Ui(*pj, tp, *lib, sv);
         views::setBackdrops(&testBackdrops());
     }
@@ -373,8 +374,12 @@ inline const ScreenStateList& screenStates() {
         {"step_empty", [](Rig& r) { r.stepNext(); r.lane(0).source = SRC_STEPS; r.shiftKey(Key::Right); }},
         {"slice", setupSlice},
         {"slice_edit", [](Rig& r) { setupSlice(r); r.key(Key::Ok); r.ui->turn(0, 1); r.ui->turn(1, 1); }},   // OK on the SLICE face: the slices one by one, the second one chosen and moved
-        {"project-factory", [](Rig& r) { r.key(Key::Mixer); r.ui->turn(4, -3); }},   // MEMORY on a factory song: its tape out
-        {"project-export", [](Rig& r) { r.key(Key::Mixer); r.ui->turn(4, kFactoryProjects + kCardSlots); }},   // MEMORY's last row
+        {"project-factory", [](Rig& r) { r.key(Key::Mixer); while (r.ui->slot() != -1) r.ui->turn(4, 1); }},   // MEMORY on a factory song: its tape out
+        {"project-asks", [](Rig& r) {   // a load over unsaved work asks: the question over the slot it is about
+             r.sv.saveSlot(1, *r.pj); r.ui->refreshCard(); r.ui->tick(); r.pj->bpm = 99; r.key(Key::Mixer);
+             while (r.ui->slot() != 1) r.ui->turn(4, 1);
+             r.key(Key::Ok); }},
+        {"project-export", [](Rig& r) { r.key(Key::Mixer); while (r.ui->slot() != kCardSlots) r.ui->turn(4, 1); }},   // MEMORY's last row
         // U02 #157: the descriptor faces. COLOUR opens on the shared page (here a low pass with some resonance, a level trim and a reverb send);
         // an engine lane's EXCITE and BODY are its C3 row's pages
         {"colour", [](Rig& r) {

@@ -33,7 +33,7 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | FX | SLOTS COMP | any | ACTIVE · THRESH · RATIO · ATTACK | RELEASE · MAKEUP · MIX · SC HPF |
 | MIX | MIX | any | LEVEL 1 · PAN 1 · SEND A 1 · SEND B 1 | MAIN · COMP · PUNCH · WIDTH |
 | FILE | FILE | any | ENGINE · ROLE · LANE · TYPE (SHIFT: more) | SCROLL · SCROLL x3 · OK · SCROLLING |
-| MEMORY | MEMORY | any | — · — · — · — | ROW · — · — · — |
+| MEMORY | MEMORY | any | — · — · — · — | ROW · STARTER · — · — |
 | INFO | HARMONY | any | KEY · SCALE · STACK · SPREAD | RATE · LENGTH · WANDER · ADVANCE |
 | INFO | SETUP | any | CLOCK · — · — · — | TEMP RELEASE · TEMP LAND · — · — |
 | HOME | HOME | SAMPLER | TEMPO · SWING · ENERGY · MAIN | KICK · LEVEL · LENGTH · HITS |
@@ -76,4 +76,4 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | COLOUR | COLOUR | STRING | FILTER · RESO · ENV · DRIVE | LEVEL · PAN · REVERB · DELAY |
 | COLOUR | COLOUR+ | STRING | ENV DECAY · BITS · RATE · DRIFT | DUCK · — · — · — |
 
-Screens: 68. Knobs that do nothing: 71. Pages not built yet: DECK (1).
+Screens: 68. Knobs that do nothing: 70. Pages not built yet: DECK (1).

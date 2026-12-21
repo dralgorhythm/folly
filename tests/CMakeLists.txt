@@ -272,6 +272,14 @@ target_compile_definitions(screens_golden_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_G
 target_compile_options(screens_golden_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME screens_golden COMMAND screens_golden_test)
 
+# Someone's first song on the panel, and every key once on every page: no slip loses a song (tests/app/test_first_time.cpp)
+add_executable(first_time_test app/test_first_time.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(first_time_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(first_time_test)
+target_compile_definitions(first_time_test PRIVATE DBOY_ALL_PHRASES=1)
+target_compile_options(first_time_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME first_time COMMAND first_time_test)
+
 # board/Lcd.cpp's presenter on a fake bus (tests/board): the tiles it sends against the plain presenter's, for every screen state, animations, the
 # forced full resends, frames over several passes and random display lists. Prints the host time per frame.
 add_executable(lcd_test board/test_lcd.cpp board/FakeLcdBus.cpp ../firmware/src/board/Lcd.cpp
