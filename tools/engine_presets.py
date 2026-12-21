@@ -5,6 +5,7 @@ content/engines/*.PRS what it bakes to (version 2 card files, app/PresetFile.h: 
     tools/engine_presets.py check          exit 1 on a finding: the data, the baked files, and the lints below
     tools/engine_presets.py gen            rewrite content/engines/*.PRS from the data
     tools/engine_presets.py render DIR     one WAV per preset into DIR (the listening set), and a table of what each measures
+    tools/engine_presets.py kits           the kit lints E3 E4 E5 below, every finding listed (check counts them against "kit_bar")
     tools/engine_presets.py trim           rewrite each preset's COLOUR LEVEL in the data so its loudness sits on its role's target (E4)
     tools/engine_presets.py --self-test    planted faults are each reported
 
@@ -25,6 +26,14 @@ The lints (design 16.8), each over every preset:
                        127: sound (peak over -60 dBFS), no NaN, and no peak over +3 dBFS (the lane's headroom into the mix); a level knob is
                        exempt (mute at 0, louder up top, by meaning). "waivers" names an engine's own dead or hot spot ("MODAL TUNE 127": why), found here and
                        owed to the engine; a waiver that waives nothing fails, so the list only shrinks
+The kit lints (design 16.8), over the factory kits (content/kits/factory.json), each sound rendered at the root its Starter's lane plays:
+    E3 separation      each sound's spectral centroid in its role's band (ROLE_BANDS), and no two lanes outside Air (pad) in the same band
+                       (BANDS, about an octave each) with the same envelope class (ENVELOPES, by decay)
+    E4 level           each sound within +-3 dB of its role's target, measured from the kit's own offset (the median of its sounds' distance
+                       from their targets: a kit may sit lower as a whole, never lopsided)
+    E5 swap            each factory preset dropped into a kit lane of its role, loaded as a preset loads (its own LEVEL, PM_LEVEL): it passes
+                       when it sits in its role's band, collides with no other lane, and its level is within E4 of the kit. Over all pairs
+    "kit_bar" holds the counts as they stand (E3, E4 findings at most; E5 passing pairs in % at least): a ratchet, so they only get better.
 Values are in ParamDef units, as the firmware stores them. A key- or chord-following role (tom) needs its TUNE on a C (multiple of 120)."""
 import json, os, subprocess, sys, tempfile
 
@@ -34,6 +43,8 @@ sys.path.insert(0, HERE)
 import prs  # noqa: E402
 
 DATA = os.path.join(REPO, "content", "engines", "presets.json")
+KITS = os.path.join(REPO, "content", "kits", "factory.json")
+DECK = os.path.join(REPO, "content", "deck", "cards.json")
 OUT = os.path.join(REPO, "content", "engines")
 LAB = os.environ.get("PRESET_LAB", os.path.join(REPO, "tests", "build", "preset_lab"))
 ID_BLOCKS = ((141, 199), (720, 799))   # the factory engine blocks (the integrator's, 2026-12-21); 704..719 spare, 800..899 PRISM's (content/prism)
@@ -46,6 +57,12 @@ POSITIONS = (0, 32, 64, 96, 127)
 SILENT_DB, SWEEP_PEAK_DB, LEVEL_TOL = -60.0, 3.0, 3.0
 RENDER_MS, SWEEP_MS = 1500, 600
 PM_LEVEL = 16   # app/PresetFile.h: the file carries its LEVEL
+BANDS = (120, 250, 500, 1000, 2000, 5000)   # Hz: the centroid bands E3 separates by (about an octave each, the top one open)
+ENVELOPES = (150, 700)                      # ms of decay: short, mid, long
+ROLE_BANDS = {"kick": (0, 250), "snare": (500, 6000), "hat": (3000, 20000), "ride": (3000, 20000), "perc": (250, 20000), "tom": (0, 1000),
+              "bass": (0, 600), "chord": (200, 2000), "lead": (250, 3000), "pad": (0, 20000)}   # Hz: where a role's centroid may sit
+AIR = {"pad"}                               # design 16.8: Air lanes may share a band
+DEFAULT_ROOT = 60                           # a Starter lane's root when its brief names none (tools/starters.py)
 
 
 def lab(args, stdin=None):
@@ -223,6 +240,99 @@ def lint(data, engs, colour, errs, notes):
     return rest
 
 
+def band(hz):
+    return sum(hz >= b for b in BANDS)
+
+
+def envelope(ms):
+    return sum(ms >= e for e in ENVELOPES)
+
+
+def kit_lints(data, engs, colour):
+    """(findings by lint, E5 passing pairs, E5 pairs): the kits against E3 E4 E5, each sound at its Starter lane's root."""
+    kits = json.load(open(KITS))["kits"]
+    roots = {c["brief"]["kit"]: [l.get("root", DEFAULT_ROOT) for l in c["brief"]["lanes"]]
+             for c in json.load(open(DECK))["cards"] if c.get("brief") and c["brief"].get("kit")}
+    targets = data["targets"]
+    lines, want = [], {}
+    def add(tag, spec, note):
+        eng = engs[spec["sound"].split("/")[0].upper()]
+        v, c = values_of(spec, eng), colour_of(spec, colour)
+        lines.append("%s %d %d %s %d %s %d 127 %d" % (tag, eng["id"], len(v), " ".join(map(str, v)), len(c), " ".join(map(str, c)), note, RENDER_MS))
+    for k in kits:
+        r = roots.get(k["id"], [])
+        for i, snd in enumerate(k["sounds"]):
+            note = r[i] if i < len(r) else DEFAULT_ROOT
+            want[(k["id"], i)] = note
+            add("k%d_%d" % (k["id"], i), snd, note)
+    for p in data["presets"]:   # each preset at every root a lane of its role plays
+        for note in sorted({want[(k["id"], i)] for k in kits for i, snd in enumerate(k["sounds"]) if snd["role"] == p["role"]}):
+            add("p%d_%d" % (p["id"], note), p, note)
+    out = lab(["render"], "\n".join(lines) + "\n")
+    m = {f[0]: tuple(map(float, f[1:5])) for f in (l.split() for l in out.splitlines()) if len(f) == 6}
+    found = {"E3": [], "E4": [], "E5": []}
+    def in_band(role, hz):
+        lo, hi = ROLE_BANDS[role]
+        return lo <= hz < hi
+    passing = pairs = 0
+    for k in kits:
+        snds = k["sounds"]
+        meas = [m["k%d_%d" % (k["id"], i)] for i in range(len(snds))]
+        dev = [meas[i][1] - targets[s["role"]] for i, s in enumerate(snds)]
+        off = sorted(dev)[len(dev) // 2]
+        cls = [(band(x[2]), envelope(x[3])) for x in meas]
+        tag = lambda i: "%s lane %d %s (%s)" % (k["name"], i + 1, snds[i]["role"], snds[i]["sound"])
+        for i, s in enumerate(snds):
+            if not in_band(s["role"], meas[i][2]):
+                found["E3"].append("%s: centroid %.0f Hz, outside %s's %d..%d" % ((tag(i), meas[i][2], s["role"]) + ROLE_BANDS[s["role"]]))
+            for j in range(i):
+                if s["role"] not in AIR and snds[j]["role"] not in AIR and cls[i] == cls[j]:
+                    found["E3"].append("%s and lane %d %s share a band (%.0f, %.0f Hz) and an envelope (%.0f, %.0f ms)" % (
+                        tag(i), j + 1, snds[j]["role"], meas[i][2], meas[j][2], meas[i][3], meas[j][3]))
+            if abs(dev[i] - off) > LEVEL_TOL:
+                found["E4"].append("%s: %+.1f dB from the kit's level" % (tag(i), dev[i] - off))
+            if s["role"] in AIR:
+                continue
+            for p in data["presets"]:
+                if p["role"] != s["role"]:
+                    continue
+                x = m["p%d_%d" % (p["id"], want[(k["id"], i)])]
+                c = (band(x[2]), envelope(x[3]))
+                ok = (in_band(p["role"], x[2]) and abs(x[1] - targets[p["role"]] - off) <= LEVEL_TOL and
+                      not any(c == cls[j] for j in range(len(snds)) if j != i and snds[j]["role"] not in AIR))
+                pairs += 1
+                passing += ok
+    return found, passing, pairs
+
+
+def kit_errs(data, engs, colour, notes):
+    found, passing, pairs = kit_lints(data, engs, colour)
+    bar, errs = data.get("kit_bar") or {}, []
+    pct = 100.0 * passing / max(1, pairs)
+    for e in ("E3", "E4"):
+        if len(found[e]) > bar.get(e, 0):
+            errs.append("%s kits: %d findings, the bar is %d (tools/engine_presets.py kits lists them)" % (e, len(found[e]), bar.get(e, 0)))
+        elif len(found[e]) < bar.get(e, 0):
+            errs.append("%s kits: %d findings, better than the bar's %d: lower kit_bar.%s to it" % (e, len(found[e]), bar[e], e))
+    if pct < bar.get("E5", 100):
+        errs.append("E5 kits: %.0f%% of %d swaps pass, the bar is %d%%" % (pct, pairs, bar.get("E5", 100)))
+    elif int(pct) > bar.get("E5", 100):
+        errs.append("E5 kits: %.0f%% of swaps pass, better than the bar's %d%%: raise kit_bar.E5 to %d" % (pct, bar["E5"], int(pct)))
+    notes.append("kits: E3 %d, E4 %d findings; E5 %d of %d swaps pass (%.0f%%; design's bar 80%%)" % (len(found["E3"]), len(found["E4"]), passing, pairs, pct))
+    return errs
+
+
+def cmd_kits():
+    data = json.load(open(DATA))
+    engs, colour = engines()
+    found, passing, pairs = kit_lints(data, engs, colour)
+    for e in ("E3", "E4"):
+        for f in found[e]:
+            print("%s %s" % (e, f))
+    print("E5 %d of %d swaps pass (%.0f%%)" % (passing, pairs, 100.0 * passing / max(1, pairs)))
+    return 0
+
+
 def baked_errs(data, engs, colour):
     errs = []
     want = {file_of(s): prs.encode_v2(record(s, engs, colour)) for s in data.get("presets", [])}
@@ -243,6 +353,7 @@ def cmd_check():
     if not errs:
         errs += baked_errs(data, engs, colour)
         lint(data, engs, colour, errs, notes)
+        errs += kit_errs(data, engs, colour, notes)
     for e in errs:
         print("engine_presets:", e)
     for n in notes:
@@ -346,7 +457,10 @@ def self_test():
     lint({"presets": [good], "targets": {good["role"]: 20.0}, "bar": {"ride": 1}}, engs, colour, errs, notes)
     if not any(e.startswith("E4") for e in errs) or not any(e.startswith("E1") for e in errs):
         print("engine_presets self-test: NOT reported: a level off target or a role under its bar"); missed += 1
-    print("engine_presets self-test: %d of %d planted faults reported" % (len(plants) + 2 - missed, len(plants) + 2))
+    notes = []
+    if not any(e.startswith("E3") for e in kit_errs(dict(data, kit_bar={"E3": -1, "E4": 999, "E5": 0}), engs, colour, notes)):
+        print("engine_presets self-test: NOT reported: kits past the E3 bar"); missed += 1
+    print("engine_presets self-test: %d of %d planted faults reported" % (len(plants) + 3 - missed, len(plants) + 3))
     return 1 if missed else 0
 
 
@@ -355,6 +469,8 @@ def main(argv):
         return cmd_check()
     if argv[:1] == ["gen"]:
         return cmd_gen()
+    if argv[:1] == ["kits"]:
+        return cmd_kits()
     if argv[:1] == ["trim"]:
         return cmd_trim()
     if argv[:1] == ["render"] and len(argv) == 2:
