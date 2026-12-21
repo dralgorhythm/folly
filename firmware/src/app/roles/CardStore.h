@@ -35,12 +35,11 @@ class CardStore {
    public:
     virtual ~CardStore() {}
     virtual bool slotInfo(int slot, SlotInfo& out) = 0;  // false: the slot is empty
-    virtual bool saveSlot(int slot, const Project& pj) = 0;   // keeps what was there, for undoSave
+    virtual bool saveSlot(int slot, const Project& pj) = 0;
     // The work in memory, kept for the next start in a file of its own (design L17): never a slot. Called while stopped only. False: it was not kept.
     virtual bool keepWork(const Project& pj, const WorkPlace& at) { return false; }
     virtual Toast cardProblem() { return Toast::None; }   // why the card is not being written to, for the screen (None: it is)
     virtual bool loadFellBack() { return false; }        // the last load's newest save was damaged: this is the one before it
-    virtual bool undoSave(int slot) = 0;                 // puts back what saveSlot overwrote (or empties the slot)
     virtual void loadFactory(int i, Project& pj) { makeFactoryRow(i, pj); }
     virtual void loadStarter(uint16_t card, Project& pj) { makeNewProject(pj); dealStarter(pj, card, 0, true); }   // a new song from Starter `card`
     virtual const Project* peekSlot(int slot, int& missing) = 0;   // reads a slot, touching nothing that plays. nullptr: it cannot be read. missing: samples the project uses that this card does not have. Stays until the next read
