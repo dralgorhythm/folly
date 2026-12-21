@@ -39,15 +39,19 @@ class Card {
     uint32_t restarts() const { return restarts_; }   // times the card was started again since power-on
     const char* checkAgain();           // the whole file system read again now (a test): what is wrong with it, or nullptr
 
-    enum class Load : uint8_t { Ok, Bad, Full, NoCard };
+    enum class Load : uint8_t { Ok, Bad, Full, NoCard, More };   // More: some of it was read, ask again
 
     // ---- samples
     // Index every WAV on the card into `lib` (after the built-in ones it already holds). Returns how many were found.
     int indexSamples(app::SampleLib& lib);
-    // Sample `i`'s audio into the cache (reads it now if needed: tens of ms).
+    // Sample `i`'s audio into the cache, all of it now (a long one is seconds): for a load, a render, never while someone plays.
     Load ensureLoaded(app::SampleLib& lib, int i);
-    // Sample `i`'s audio somewhere it can be auditioned: the cache if it is there, else the audition buffer.
-    Load loadForAudition(app::SampleLib& lib, int i);
+    // The same a few ms at a time: More until it is whole. The panel is polled by the loop that reads, so this is how a sample is read while
+    // someone plays. One read is on its way at a time: asking for another sample lets the first go, and so does whatever moves the samples' memory.
+    Load loadSome(app::SampleLib& lib, int i);
+    // Sample `i`'s audio somewhere it can be auditioned, a few ms at a time: the cache if it is there, else the audition buffer.
+    Load auditionSome(app::SampleLib& lib, int i);
+    bool reading() const;               // a read is on its way: ask again on the next pass
     // Every sample a project uses (lane samples, sample locks), in a fresh cache. Call with the sound stopped.
     void loadProjectSamples(app::SampleLib& lib, const app::Project& pj);
     // The cache is full: drop the samples the project no longer uses and close the gaps. Call with the samplers stopped (their voices
@@ -134,8 +138,10 @@ class Card {
    private:
     void allocate();
     bool writeWav(const char* path, const int16_t* data, uint32_t frames, uint32_t rate);
-    // `cut`: a sample longer than `capacity` reads its first `capacity` frames (a preview) instead of failing Full
-    Load readWav(const app::SampleItem& it, int16_t* out, size_t capacity, uint32_t& frames, uint32_t& rate, bool cut = false);
+    // Begins reading sample `i` to `out`. `cut`: one longer than `capacity` reads its first `capacity` frames (a preview) instead of failing Full
+    Load beginRead(const app::SampleLib& lib, int i, int16_t* out, size_t capacity, bool cut);
+    Load readMore();                    // the read on its way, for kReadMs
+    void dropRead();
     void resetCache(app::SampleLib& lib);
     void finishPresetReplace();
     bool start();             // the card, the volume, and nothing known about either
