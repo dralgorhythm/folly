@@ -24,6 +24,7 @@ struct SampleItem {
     uint8_t bad;                 // the file could not be read: not tried again until the card is indexed again
     uint8_t role;                // app::Role, from the folder's TAGS.TXT or else the folder's name (0: none)
     uint8_t root;                // the MIDI note a pitched sample sounds at, from TAGS.TXT (0: none)
+    uint8_t partial;             // data holds only the start of the sample (a preview of a long one: board/Card loadForAudition)
 };
 
 struct SampleLib {

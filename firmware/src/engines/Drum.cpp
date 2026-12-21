@@ -13,7 +13,7 @@ namespace drum {
 namespace {
 
 using lean::kCtl;                      // pitch and filter move every kCtl samples, ramped (tone) or stepped (noise) between
-constexpr float kIdle = 1e-4f;         // an exponential envelope below this is over (-80 dB: past the -60 dB tail, well short of denormals)
+constexpr float kIdle = dsp::kTailEnd;   // an exponential envelope below this is over (-60 dB, engines/EngineDsp.h)
 using dsp::kLn1e3;
 using dsp::white;
 using dsp::laneSeed;

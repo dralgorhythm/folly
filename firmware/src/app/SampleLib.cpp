@@ -161,6 +161,7 @@ struct Gen {
         it.bad = 0;
         it.role = SampleLib::roleOfFolder(cat);   // (FX: none)
         it.root = 0;
+        it.partial = 0;
         used += n;
     }
 };

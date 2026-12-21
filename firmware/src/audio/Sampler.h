@@ -82,12 +82,13 @@ class Sampler {
 
    private:
     friend class SamplerPool;
-    struct Voice {
+    // A voice is its hit plus what the hit has done so far. A new hit resets only the second (perf audit W8: assigning a whole fresh Voice built
+    // a 360-byte temporary, cleared it and copied it, about 440 instructions of a note-on's 2,000).
+    struct Run {
         bool on = false;
         uint32_t gen = 0;
         uint32_t age = 0;
         int startIn = 0, releaseIn = -1;   // samples until the hit starts / the gate ends (-1: not scheduled)
-        SampleHit h;
         double pos = 0;
         int stage = 0;                     // 0 waiting, 1 attack, 2 decay/sustain, 3 release, 4 fast fade (stolen / choked)
         float env = 0, fadeStep = 0;
@@ -101,22 +102,36 @@ class Sampler {
         float gl = 1, gr = 1;
         int coefIn = 0;
         bool moving = false;       // something in MOD or GRIT moves this hit
+        uint8_t kind = 0;          // which voice loop plays it (Sampler.cpp kindOf: the parts it uses)
         int modIn = 0;
         float lfoPhase = 0, wanderT = 0, ampMod = 1, cutMul = 1;
         double stepMul = 1;
-        uint32_t rng = 1;
+        uint32_t rng = 0x9E3779B9u;
         float mu = 0, lmuInv = 0;
         int cutIn = -1;            // a slice: samples until the next slice of its lane cuts it (-1: nothing yet)
         float cutSecs = 0.002f;    // ... over this long: the attack of the slice that takes over, so at the loop's own tempo the two add up to the loop
     };
+    struct Voice : Run { SampleHit h; };
     void fade(Voice& v, float seconds);
-    float sampleAt(const Voice& v, double pos) const;
     void updateFilter(Voice& v);
     void modulate(Voice& v);
     float jitter(Voice& v);
     void drop(int slot);   // the slot's voice has ended: it goes back to the pool
-    void renderVoice(Voice& v, float* left, float* right, int frames);   // adds one voice's next `frames` samples
+    void renderVoice(Voice& v, float* left, float* right, int frames);   // adds one voice's next `frames` samples (the loop its kind names)
+    template <int F> void renderAs(Voice& v, float* left, float* right, int frames);
+    using RenderFn = void (Sampler::*)(Voice&, float*, float*, int);
+    static const RenderFn kRender[];   // renderAs<kind>, one a combination of the parts
     double sr_ = 44100.0;
+    // The note-on's libm results and what they came from (NaN: nothing yet), so a hit like the lane's last skips expf, powf, sinf, cosf
+    struct Consts {
+        float pan = __builtin_nanf(""), gl = 1, gr = 1;
+        float hpf = __builtin_nanf(""), hpA = 0;
+        float decayTau = __builtin_nanf(""), decayK = 0;
+        float releaseTau = __builtin_nanf(""), releaseK = 0;
+        float bits = __builtin_nanf(""), levels = 0;
+        float oneShotK = 0;   // a one-shot's release: the rate's alone
+    } k_;
+    bool wheelOn_ = false;
     Voice* v_[kVoices] = {};   // a slot holds a pool voice while its hit sounds (nullptr: idle)
     SamplerPool* pool_ = nullptr;
     uint32_t gen_ = 1, age_ = 0;
