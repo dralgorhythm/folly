@@ -517,7 +517,7 @@ int samplerBlock = 0;
 void samplerPrepare(bool grit) {
     stressScene();
     sampler.init(44100.0);
-    audio::makeHit(audio::sounds::samplerPages(stressPj, 0, 6), nullptr, 0, 7, 100, 1.0f, stressLib, 44100.0, samplerHit);   // a fifth up: pitched
+    audio::makeHit(audio::sounds::samplerPages(stressPj, 0, 6), nullptr, 0, 7, 100, stressLib, 44100.0, samplerHit);   // a fifth up: pitched
     samplerHit.mode = 1;   // gated, so the hit lasts past its sample's one-shot length
     samplerHit.cutoff = 1200; samplerHit.peak = 9000; samplerHit.q = 2.0f; samplerHit.hpf = 60; samplerHit.drive = 0.3f;   // filtered: LP sweeping down, HP, drive
     if (grit) {   // GRIT: bits and rate down, companding, the clip, the pitch wandering both ways, an LFO on the cutoff
@@ -537,7 +537,7 @@ void samplerNoteOn() {
     for (int j = 0; j < 4; ++j) {
         const app::Lock decay{(uint8_t)(app::lanePageIndex(app::PG_SAMP) * app::kParamsPerPage + 1), 0, (int16_t)(20 + j * 8)};
         audio::SampleHit h;
-        if (audio::makeHit(audio::sounds::samplerPages(stressPj, 0, 6 + j), &decay, 1, 0, 100, 1.0f, stressLib, 44100.0, h, stressPj.key))
+        if (audio::makeHit(audio::sounds::samplerPages(stressPj, 0, 6 + j), &decay, 1, 0, 100, stressLib, 44100.0, h, stressPj.key))
             sampler.start(h, 4, 0);
     }
 }

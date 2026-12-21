@@ -245,6 +245,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void endPreview();
     void stopSamples();
     void renderLanes(int from, int to);
+    void renderSamplers(int frames);
     void trimNotes(int part, int most);
     void countStart(uint32_t onCycles, uint32_t patchCycles, bool built);   // a note start's cycles into sec_ (board sessions)
     bool push(const Req& r);
@@ -386,6 +387,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void stampBlock();
     volatile float peak_[2] = {};
     float partGain_[app::kSounds] = {};
+    float samplerFader(int p) const { return partGain_[p] * (sounds::synthPages(*pj_, p)[app::PG_GLOB][0] / 127.0f); }   // LEVEL, and GLOB.MASTER of older projects
+    float samplerGain_[app::kSounds][2] = {};   // count-ok: left, right. The gains a plain sampler lane was last mixed at
 };
 
 }  // namespace audio

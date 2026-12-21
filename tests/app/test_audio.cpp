@@ -59,35 +59,35 @@ static void testHits(const SampleLib& lib) {
     ln.smpParam(PG_SMP, 0) = 0;
     SampleHit h;
     const double dur = lib.items[0].length;
-    ok(makeHit(ln.smp, nullptr, 0, 0, 100, 1.0f, lib, 44100.0, h), "a hit from the lane's pages");
+    ok(makeHit(ln.smp, nullptr, 0, 0, 100, lib, 44100.0, h), "a hit from the lane's pages");
     ok(near(h.start, 0, 1e-9) && near(h.end, dur - 1, 1) && h.mode == 0, "one-shot plays the whole sample");
     ln.smpParam(PG_SMP, 1) = 64;
-    makeHit(ln.smp, nullptr, 0, 0, 100, 1.0f, lib, 44100.0, h);
+    makeHit(ln.smp, nullptr, 0, 0, 100, lib, 44100.0, h);
     ok(near(h.start, 64 / 127.0 * dur, 1e-6), "START offsets playback");
     Lock lk{lockKey(PG_SMP, 1), 0, 100};
-    makeHit(ln.smp, &lk, 1, 0, 100, 1.0f, lib, 44100.0, h);
+    makeHit(ln.smp, &lk, 1, 0, 100, lib, 44100.0, h);
     ok(near(h.start, 100 / 127.0 * dur, 1e-6), "a p-lock replaces START for that hit only");
-    makeHit(ln.smp, nullptr, 0, 0, 100, 1.0f, lib, 44100.0, h);
+    makeHit(ln.smp, nullptr, 0, 0, 100, lib, 44100.0, h);
     ok(near(h.start, 64 / 127.0 * dur, 1e-6), "the next hit uses the lane's own START again");
     ln.smpParam(PG_SMP, 1) = 0;
-    makeHit(ln.smp, nullptr, 0, 12, 100, 1.0f, lib, 44100.0, h);
+    makeHit(ln.smp, nullptr, 0, 12, 100, lib, 44100.0, h);
     ok(near(h.step, 2.0, 1e-9), "+12 semitones doubles the rate");
     Lock lp{lockKey(PG_SMP, 4), 0, -12};
-    makeHit(ln.smp, &lp, 1, 0, 100, 1.0f, lib, 44100.0, h);
+    makeHit(ln.smp, &lp, 1, 0, 100, lib, 44100.0, h);
     ok(near(h.step, 0.5, 1e-9), "a pitch lock of -12 halves it");
     ln.smpParam(PG_SMP, 6) = 1;
     ln.smpParam(PG_SMP, 2) = 100;
-    makeHit(ln.smp, nullptr, 0, 0, 100, 1.0f, lib, 44100.0, h);
+    makeHit(ln.smp, nullptr, 0, 0, 100, lib, 44100.0, h);
     ok(h.reverse && near(h.end, 100 / 127.0 * dur, 1e-6), "reverse plays END to START");
     ln.smpParam(PG_SMP, 6) = 0;
     ln.smpParam(PG_SMP, 3) = 2; ln.smpParam(PG_SMP, 1) = 20; ln.smpParam(PG_SMP, 2) = 80;
-    makeHit(ln.smp, nullptr, 0, 0, 100, 1.0f, lib, 44100.0, h);
+    makeHit(ln.smp, nullptr, 0, 0, 100, lib, 44100.0, h);
     ok(h.mode == 2 && near(h.start, 20 / 127.0 * dur, 1e-6) && near(h.end, 80 / 127.0 * dur, 1e-6), "loop mode loops START..END");
     Lock ls{lockKey(PG_SMP, 0), 0, 2};
-    makeHit(ln.smp, &ls, 1, 0, 100, 1.0f, lib, 44100.0, h);
+    makeHit(ln.smp, &ls, 1, 0, 100, lib, 44100.0, h);
     ok(h.smp == &lib.items[2], "a sample lock (SMP:0) plays that step's own sample");
     Lock bad{lockKey(PG_SMP, 0), 0, 999};
-    makeHit(ln.smp, &bad, 1, 0, 100, 1.0f, lib, 44100.0, h);
+    makeHit(ln.smp, &bad, 1, 0, 100, lib, 44100.0, h);
     ok(h.smp == &lib.items[lib.count - 1], "a sample number past the library is held to the last sample (a project from another card)");
 }
 
@@ -96,7 +96,7 @@ static void testHits(const SampleLib& lib) {
 static void testSamplerPool(const SampleLib& lib) {
     SamplerPages ln;
     SampleHit h;
-    makeHit(ln.smp, nullptr, 0, 0, 120, 1.0f, lib, 44100.0, h);   // a one-shot kick, about a second
+    makeHit(ln.smp, nullptr, 0, 0, 120, lib, 44100.0, h);   // a one-shot kick, about a second
     audio::Sampler alone, a, b;
     alone.init(44100.0);
     audio::SamplerPool pool;
@@ -165,7 +165,7 @@ static void testSamplerPool(const SampleLib& lib) {
 static void testSampler(const SampleLib& lib) {
     SamplerPages ln;
     SampleHit h;
-    makeHit(ln.smp, nullptr, 0, 0, 120, 1.0f, lib, 44100.0, h);   // Kick 808, one-shot
+    makeHit(ln.smp, nullptr, 0, 0, 120, lib, 44100.0, h);   // Kick 808, one-shot
     audio::Sampler s;
     s.init(44100.0);
     std::vector<float> L(44100 * 2), R(44100 * 2);
@@ -181,7 +181,7 @@ static void testSampler(const SampleLib& lib) {
     std::fill(L.begin(), L.end(), 0.0f); std::fill(R.begin(), R.end(), 0.0f);
     ln.smpParam(PG_SMP, 3) = 1;
     ln.smpParam(PG_SAMP, 3) = 10;   // a short release
-    makeHit(ln.smp, nullptr, 0, 0, 120, 1.0f, lib, 44100.0, h);
+    makeHit(ln.smp, nullptr, 0, 0, 120, lib, 44100.0, h);
     const int32_t g = s.start(h, 4, 0);
     s.release(g, 2205);
     for (size_t off = 0; off < 44100; off += 32) s.render(&L[off], &R[off], 32);
@@ -189,7 +189,7 @@ static void testSampler(const SampleLib& lib) {
     // choke group: a second hit in the group cuts the first
     ln.smpParam(PG_SMP, 3) = 0;
     ln.smpParam(PG_SAMP, 7) = 1;
-    makeHit(ln.smp, nullptr, 0, 0, 120, 1.0f, lib, 44100.0, h);
+    makeHit(ln.smp, nullptr, 0, 0, 120, lib, 44100.0, h);
     audio::Sampler c;
     c.init(44100.0);
     c.start(h, 4, 0);
@@ -199,7 +199,7 @@ static void testSampler(const SampleLib& lib) {
     for (int k = 10; k < 30; ++k) c.render(&L[k * 32], &R[k * 32], 32);
     ok(c.active() == 1, "choke group: the first hit is cut when the second starts");
     ln.smpParam(PG_SAMP, 7) = 0;
-    makeHit(ln.smp, nullptr, 0, 0, 120, 1.0f, lib, 44100.0, h);
+    makeHit(ln.smp, nullptr, 0, 0, 120, lib, 44100.0, h);
     audio::Sampler n;
     n.init(44100.0);
     n.start(h, 4, 0); n.start(h, 4, 0);
@@ -644,10 +644,10 @@ static void testReviewFindings(SampleLib* lib) {
         SamplerPages ln;
         ln.smpParam(PG_SMP, 1) = 127; ln.smpParam(PG_SMP, 2) = 0; ln.smpParam(PG_SMP, 3) = 2;
         SampleHit h;
-        ok(makeHit(ln.smp, nullptr, 0, 24, 120, 1.0f, *lib, 44100.0, h) && h.end > h.start, "START past END: a region of at least 4 ms at the end");
+        ok(makeHit(ln.smp, nullptr, 0, 24, 120, *lib, 44100.0, h) && h.end > h.start, "START past END: a region of at least 4 ms at the end");
         for (int rev = 0; rev < 2; ++rev) {
             ln.smpParam(PG_SMP, 6) = (int16_t)rev;
-            makeHit(ln.smp, nullptr, 0, 24, 120, 1.0f, *lib, 44100.0, h);
+            makeHit(ln.smp, nullptr, 0, 24, 120, *lib, 44100.0, h);
             audio::Sampler s;
             s.init(44100.0);
             const int32_t hd = s.start(h, 4, 0);
@@ -659,7 +659,7 @@ static void testReviewFindings(SampleLib* lib) {
             ok(fin && rms(L, 0, L.size()) > 1e-4, std::string("a tiny looped region plays, finite") + (rev ? " (reversed)" : ""));
         }
         ln.smpParam(PG_SMP, 3) = 0; ln.smpParam(PG_SMP, 6) = 0; ln.smpParam(PG_SMP, 1) = 0; ln.smpParam(PG_SMP, 2) = 1;
-        makeHit(ln.smp, nullptr, 0, 0, 120, 1.0f, *lib, 44100.0, h);
+        makeHit(ln.smp, nullptr, 0, 0, 120, *lib, 44100.0, h);
         audio::Sampler s;
         s.init(44100.0);
         s.start(h, 4, 0);
@@ -1577,7 +1577,7 @@ static void testSevenParts(SampleLib* lib) {
         ln.smpParam(PG_SAMP, 1) = 0;
         ln.smpParam(PG_SAMP, 2) = 0;
         SampleHit h;
-        makeHit(ln.smp, nullptr, 0, 0, 120, 1.0f, *lib, 44100.0, h);
+        makeHit(ln.smp, nullptr, 0, 0, 120, *lib, 44100.0, h);
         audio::Sampler s;
         s.init(44100.0);
         s.start(h, 4, 0);
@@ -1773,7 +1773,7 @@ static void testLoopAudio(SampleLib* lib) {
         ln.smpParam(PG_LOOP, LP_XFADE) = (int16_t)fadeVal;
         ln.smpParam(PG_LOOP, LP_CURVE) = (int16_t)curve;
         SampleHit h;
-        makeHit(ln.smp, nullptr, 0, 0, 120, 1.0f, *lib, 44100.0, h);
+        makeHit(ln.smp, nullptr, 0, 0, 120, *lib, 44100.0, h);
         audio::Sampler s;
         s.init(44100.0);
         s.start(h, 4, 0);
@@ -1835,7 +1835,7 @@ static void testLoopAudio(SampleLib* lib) {
         ln.smpParam(PG_LOOP, LP_UNIT) = LOOP_PCT; ln.smpParam(PG_LOOP, LP_XFADE) = 60; ln.smpParam(PG_LOOP, LP_CURVE) = CURVE_MATCH;
         auto range = [&](float corr) {
             SampleHit h;
-            makeHit(ln.smp, nullptr, 0, 0, 120, 1.0f, *lib, 44100.0, h);
+            makeHit(ln.smp, nullptr, 0, 0, 120, *lib, 44100.0, h);
             h.start = 11025; h.end = 33516; h.loopFade = 5000; h.loopTurn = 11025; h.loopLen = 22491; h.loopPct = 0;   // a lap of 51 periods of the 100 Hz tone
             h.loopCorr = corr;
             audio::Sampler s;
@@ -1861,11 +1861,11 @@ static void testLoopAudio(SampleLib* lib) {
         f->sample = 0; f->wantS = ln.smpParam(PG_SMP, 1); f->wantE = ln.smpParam(PG_SMP, 2); f->algo = AUTO_AMP; f->search = (uint8_t)ln.smpParam(PG_LOOP, LP_SEARCH);
         f->frames = 44100; f->start = 1000; f->end = 3000;
         SampleHit h;
-        makeHit(ln.smp, nullptr, 0, 0, 120, 1.0f, *lib, 44100.0, h);
+        makeHit(ln.smp, nullptr, 0, 0, 120, *lib, 44100.0, h);
         applyLoopFit(h, *r.pj, 0);
         ok(fabs(h.loopFade - 2000.0 * 25 / 127 * 0.5) < 1.0, "XFADE in % follows the found loop: " + std::to_string(h.loopFade));
         ln.smpParam(PG_SLC, SLC_MODE) = SLICE_STEP;
-        makeHit(ln.smp, nullptr, 0, 0, 120, 1.0f, *lib, 44100.0, h);
+        makeHit(ln.smp, nullptr, 0, 0, 120, *lib, 44100.0, h);
         SliceMap m;
         memset(&m, 0, sizeof(m));
         m.sample = 0; m.frames = 44100; m.count = 2; m.s[0].level = 127; m.s[1].start = 800; m.s[1].level = 127;
@@ -1894,11 +1894,11 @@ static void testLoopAudio(SampleLib* lib) {
         f->sample = 0; f->wantS = l.smpParam(PG_SMP, 1); f->wantE = l.smpParam(PG_SMP, 2); f->algo = AUTO_AMP; f->search = (uint8_t)l.smpParam(PG_LOOP, LP_SEARCH);
         f->frames = 44100; f->start = 1000; f->end = 3000;
         SampleHit h;
-        makeHit(l.smp, nullptr, 0, 0, 120, 1.0f, *lib, 44100.0, h);
+        makeHit(l.smp, nullptr, 0, 0, 120, *lib, 44100.0, h);
         applyLoopFit(h, *r.pj, 0);
         ok(h.start == 1000 && h.end == 3000, "a hit plays the points AUTO found");
         f->frames = 12345;
-        makeHit(l.smp, nullptr, 0, 0, 120, 1.0f, *lib, 44100.0, h);
+        makeHit(l.smp, nullptr, 0, 0, 120, *lib, 44100.0, h);
         applyLoopFit(h, *r.pj, 0);
         ok(h.end > 40000, "and the knobs' points if those were for another file");
     }
