@@ -23,6 +23,7 @@
 // the deck's: stable, append-only. Everything here runs in the audio interrupt (the sequencer applies landings), header-only, no allocation.
 #pragma once
 #include <stdint.h>
+#include <stdlib.h>
 
 #include "app/Energy.h"
 #include "app/Model.h"
@@ -150,8 +151,6 @@ class CardTable {
     int8_t rate[cap::kLanes] = {};      // 0 as written, +1 twice as fast, -1 half
     uint8_t repeat[cap::kLanes] = {};   // 0 as written; n: each step plays n hits
     uint32_t carded = 0;                // a bit per lane any of the three is set on (most steps: none, one test for all ten lanes)
-    volatile uint8_t moved = 0;         // counted at every change a card makes to the song: the main loop sees that one came while it worked
-    volatile uint8_t swapped = 0;       // the same, when two worlds traded places
     bool any() const { return t_[0].id | t_[1].id | t_[2].id; }   // count-ok: the three table slots
 
     const CardOnTable& slot(CardSlot s) const { return t_[(int)s]; }
@@ -244,9 +243,30 @@ class CardTable {
         moved = m;
         swapped = s;
     }
+    // UNDO keeps the table with the project (app/Undo.h), all but what moves by itself: each slot's count of steps and the counters below. On a card it
+    // brings back, LIFE starts again, and a ramp goes on from what it has given.
+    size_t stepsAt(CardSlot s) const { return (size_t)((const uint8_t*)&t_[(int)s].steps - (const uint8_t*)this); }
+    size_t countersAt() const { return (size_t)((const uint8_t*)&moved - (const uint8_t*)this); }
+    DBOY_COLD void cameBack(CardSlot s) {
+        CardOnTable& t = t_[(int)s];
+        t.steps = 0;
+        const CardDef* d = cardById(t.id);
+        for (int i = 0; d && i < t.n; ++i) {
+            const CardFx& f = d->fx(t.moves[i].fx);
+            if (!f.ramp || !rampsIn(t.moves[i].what)) continue;
+            while (t.steps < (uint32_t)f.ramp * cap::kStepsPerBar && abs(want(f, t.steps)) < abs(t.moves[i].did)) ++t.steps;
+        }
+    }
+    void changed() { moved = (uint8_t)(moved + 1); }
 
    private:
     CardOnTable t_[kTableSlots];
+
+   public:   // (last in the table: UNDO leaves out all that follows)
+    volatile uint8_t moved = 0;         // counted at every change a card makes to the song: the main loop sees that one came while it worked
+    volatile uint8_t swapped = 0;       // the same, when two worlds traded places
+
+   private:
 
     static bool rampsIn(CardDo w) { return continuous(w); }
     static bool continuous(CardDo w) { return w == CardDo::Offset || w == CardDo::WorldKnob || w == CardDo::Rest || w == CardDo::Pitch || w == CardDo::Duck; }

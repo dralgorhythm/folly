@@ -784,7 +784,10 @@ DBOY_COLD void Sequencer::landDue(core::Tick t, uint32_t place, bool all) {
         else if (l.kind == core::LandKind::Chord) harm_.tap(t, l);
         else if (l.kind == core::LandKind::KitSwap) kitLand(t, l);
         else if (l.kind == core::LandKind::PhraseNow) { if (l.a < kLanes) { latchPhrase(l.a); probe(ProbeKind::Landing, t, (int)l.kind, l.a, 0); } }
-        else if (applyLanding(pj_, tp_, l)) probe(ProbeKind::Landing, t, (int)l.kind, l.a, l.v & 0xff);
+        else if (applyLanding(pj_, tp_, l)) {
+            if (l.kind == core::LandKind::MuteFlip) tp_.landed = tp_.landed + 1;
+            probe(ProbeKind::Landing, t, (int)l.kind, l.a, l.v & 0xff);
+        }
     });
 }
 
@@ -795,6 +798,7 @@ DBOY_COLD void Sequencer::kitLand(core::Tick t, const core::Landing& l) {
     if (k.staged && (uint8_t)l.v == k.posted) {
         k.engineLanes = landKit(pj_, tp_, *k.staged);
         performers_.drop();   // (what glided was the old kit's)
+        tp_.landed = tp_.landed + 1;
         probe(ProbeKind::Landing, t, (int)l.kind, l.a, l.v & 0xff);
     } else k.engineLanes = 0;
     k.landed = (uint8_t)l.v;   // (after engineLanes: settleKitSwap reads it once it sees this)

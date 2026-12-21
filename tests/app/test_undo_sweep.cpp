@@ -1,0 +1,226 @@
+// UNDO covers every change. Every key, lane key and knob on every page and face, plain and with SHIFT, stopped and playing, on a synth, a
+// sampler and a phrase lane: if the input changed a byte of the song, one UNDO brings back every byte and one REDO every byte again, and the
+// look right after the input saw all of it (app/Undo.h: an action that reaches further says `wide`). Then long random sessions: all the way
+// back and all the way forward, with cards, TEMP, kits and loads in them, and what is on the table always fits the song it lies on.
+// Run: ctest --test-dir tests/build -R undo_sweep
+#include <memory>
+#include <random>
+#include <vector>
+
+#include "ScreenStates.h"
+
+static int checks = 0, fails = 0;
+static void ok(bool c, const std::string& m) {
+    ++checks;
+    if (!c && ++fails <= 40) printf("FAIL %s\n", m.c_str());
+}
+
+namespace {
+
+// What UNDO answers for: the project but what the device works out by itself, and the cards on the table but what moves there by itself.
+struct State {
+    Project pj;
+    CardTable cards;
+    explicit State(const Rig& r) : pj(*r.pj), cards(r.tp.cards) {
+        pj.idle = pj.ampHeld = 0;
+        memset(pj.loops, 0, sizeof(pj.loops));
+        for (int s = 0; s < kTableSlots; ++s) memset((uint8_t*)&cards + cards.stepsAt((CardSlot)s), 0, sizeof(uint32_t));
+        cards.moved = cards.swapped = 0;
+    }
+    bool operator==(const State& o) const { return !memcmp(&pj, &o.pj, sizeof(pj)) && !memcmp(&cards, &o.cards, sizeof(cards)); }
+    std::string differs(const State& o) const {
+        const uint8_t *a = (const uint8_t*)&pj, *b = (const uint8_t*)&o.pj;
+        for (size_t i = 0; i < sizeof(pj); ++i) if (a[i] != b[i]) {
+            const size_t g = offsetof(Project, grounds), s = offsetof(Project, sounds);
+            if (i >= g && i < offsetof(Project, slices)) return "Ground " + std::to_string((i - g) / sizeof(Ground)) + " byte " + std::to_string((i - g) % sizeof(Ground));
+            if (i >= s && i < offsetof(Project, fx)) return "sound " + std::to_string((i - s) / sizeof(Sound)) + " byte " + std::to_string((i - s) % sizeof(Sound));
+            return "byte " + std::to_string(i);
+        }
+        return memcmp(&cards, &o.cards, sizeof(cards)) ? "the cards" : "nothing";
+    }
+};
+using Snap = std::unique_ptr<State>;
+Snap snap(const Rig& r) { return Snap(new State(r)); }
+
+void blocks(Rig& r, int n) {   // the audio and the main loop, side by side
+    for (int b = 0; b < n; ++b) {
+        if (r.seq) r.seq->process(128, r.sv.now);
+        if (b % 8 == 7) r.sv.now += 21;
+        r.ui->tick();
+    }
+}
+void rest(Rig& r) {   // the hands rest: the look at everything has been
+    if (r.tp.playing) blocks(r, 40 * 8);
+    else for (int i = 0; i < 60; ++i) { r.sv.now += 20; r.ui->tick(); }
+}
+void undo(Rig& r) { r.key(Key::SongK); if (r.ui->asking()) { r.sv.now += 500; r.key(Key::SongK); } }
+void redo(Rig& r) { r.shiftKey(Key::SongK); }
+
+enum Lane { Synth, Sampler, OnPhrase, kLaneKinds };
+void prepare(Rig& r, int lane, bool playing) {
+    makeDemo(*r.pj);
+    handDeal(r);
+    r.sv.saveSlot(0, *r.pj);
+    r.ui->startedOn({(int16_t)0, 0, false});
+    if (lane == OnPhrase) phraseLane(r, 1);
+    int at = 0;
+    if (lane == Sampler) for (int i = 0; i < kLanes; ++i) if (r.ui->isSamplerPart(i)) at = i;
+    r.ui->keyDown(Key::Shift); r.ui->layerDown(at); r.ui->layerUp(at); r.ui->keyUp(Key::Shift);
+    if (playing) r.play(8);
+    r.ui->undoing().start();
+}
+bool open(Rig& r, int place, int face) {
+    const ViewRow& row = viewOf((Place)place);
+    if ((Place)place != Place::Home) r.key(row.key);
+    if (face >= r.ui->faces()) return false;
+    for (int i = 0; i < face; ++i) r.key(Key::Right);
+    if ((Place)place == Place::Memory) for (int i = 0; i < 40 && r.ui->slot() < 0; ++i) r.ui->turn(4, 1);
+    return true;
+}
+
+int changed = 0, inputs = 0;
+template <class Fn>
+void once(int lane, bool playing, int place, int face, bool shift, const std::string& what, Fn&& input) {
+    Rig r;
+    prepare(r, lane, playing);
+    if (!open(r, place, face)) return;
+    r.sv.now += 2000;
+    rest(r);
+    const std::string name = std::string(viewOf((Place)place).name) + " " + std::to_string(face + 1) + (playing ? ", playing" : "") + (shift ? ", SHIFT" : "") + ", lane kind "
+                           + std::to_string(lane) + ", " + what;
+    const Snap before = snap(r);
+    const int had = r.ui->undoing().undos(), late = r.ui->undoing().late();
+    if (shift) r.ui->keyDown(Key::Shift);
+    input(r);
+    if (shift) r.ui->keyUp(Key::Shift);
+    if (playing) blocks(r, 800);   // (past the next bar line: what was posted has landed)
+    rest(r);
+    ++inputs;
+    const Snap after = snap(r);
+    ok(r.ui->undoing().late() == late, name + ": the look after it missed some of it");
+    const int n = r.ui->undoing().undos() - had;
+    if (*after == *before) { ok(n <= 1, name + ": no change, " + std::to_string(n) + " gestures"); return; }
+    ++changed;
+    ok(n == 1, name + ": one gesture, not " + std::to_string(n));
+    undo(r);
+    const Snap back = snap(r);
+    ok(*back == *before, name + ": UNDO leaves " + back->differs(*before) + " (" + (r.ui->toast() ? r.ui->toast() : "") + ")");
+    redo(r);
+    const Snap again = snap(r);
+    ok(*again == *after || playing, name + ": REDO leaves " + again->differs(*after));
+}
+
+void everyInput() {
+    for (int lane = 0; lane < kLaneKinds; ++lane)
+        for (int playing = 0; playing < 2; ++playing)
+            for (int v = 0; v < (int)Place::Count; ++v)
+                for (int f = 0; f < kFacesPerKey; ++f) {
+                    { Rig r; prepare(r, lane, false); if (!viewOf((Place)v).built || !open(r, v, f)) continue; }
+                    for (int sh = 0; sh < 2; ++sh) {
+                        for (int e = 0; e < 8; ++e)
+                            for (int d : {-2, 3}) once(lane, playing, v, f, sh, "knob " + std::to_string(e) + (d < 0 ? " left" : " right"), [&](Rig& r) { r.ui->turn(e, d); });
+                        for (int k = 0; k < (int)Key::Count; ++k) {
+                            const Key key = (Key)k;
+                            // (what stops, starts, undoes, or belongs to the card is told apart below)
+                            if (key == Key::Shift || key == Key::SongK || key == Key::Play || key == Key::Stop || (key == Key::Ok && (Place)v == Place::Memory)) continue;
+                            if (key == Key::Clear && (Place)v == Place::Memory) continue;
+                            once(lane, playing, v, f, sh, "key " + std::to_string(k), [&](Rig& r) { r.key(key); });
+                        }
+                        for (int i = 0; i < kLanes; ++i) once(lane, playing, v, f, sh, "lane key " + std::to_string(i + 1), [&](Rig& r) { r.ui->layerDown(i); r.ui->layerUp(i); });
+                        for (int i = 0; i < cap::kHandSlots; ++i)
+                            once(lane, playing, v, f, sh, "HAND " + std::to_string(i + 1), [&](Rig& r) { r.ui->keyDown(Key::Spare); r.ui->layerDown(i); r.ui->layerUp(i); r.ui->keyUp(Key::Spare); });
+                    }
+                }
+    printf("%d inputs, %d changed the song\n", inputs, changed);
+}
+
+// No byte of the song is left out, whatever is added to it: all of it is turned over in one gesture, and again with the hands off it
+void everyByte() {
+    for (int late = 0; late < 2; ++late) {
+        std::unique_ptr<Project> pj(new Project), was(new Project);
+        std::unique_ptr<Transport> tp(new Transport);
+        makeDemo(*pj);
+        Undo u(*pj, *tp);
+        memcpy((void*)was.get(), pj.get(), sizeof(Project));
+        u.begin(0);
+        if (!late) u.name("ALL", true);
+        uint8_t* b = (uint8_t*)pj.get();
+        const auto own = [](size_t i) { return (i >= offsetof(Project, idle) && i < offsetof(Project, sounds)) || (i >= offsetof(Project, loops) && i < offsetof(Project, phrases)); };
+        for (size_t i = 0; i < sizeof(Project); ++i) if (!own(i)) b[i] = (uint8_t)~b[i];
+        for (uint32_t t = 0; t < 5000; t += 5) u.tick(t);
+        ok(u.undos() == 1, "the whole song turned over is one gesture, not " + std::to_string(u.undos()));
+        u.ready();
+        u.undo();
+        ok(!memcmp(was.get(), pj.get(), sizeof(Project)), "and one UNDO brings all of it back");
+        u.redo();
+        size_t left = 0;
+        for (size_t i = 0; i < sizeof(Project); ++i) left += !own(i) && b[i] != (uint8_t)~((const uint8_t*)was.get())[i];
+        ok(left == 0, "REDO turns all of it over again, but " + std::to_string(left) + " bytes");
+    }
+}
+
+// A long session at random. `states`: the song after each gesture, as the journal counts them; then all the way back, and forward.
+void session(uint32_t seed, bool playing) {
+    std::mt19937 rng(seed);
+    const auto r1 = [&](int n) { return (int)(rng() % (uint32_t)n); };
+    Rig r;
+    prepare(r, r1(kLaneKinds), playing);
+    std::vector<Snap> states;
+    rest(r);
+    states.push_back(snap(r));
+    const std::string name = "session " + std::to_string(seed) + (playing ? ", playing" : "");
+    for (int i = 0; i < 120 && fails < 40; ++i) {
+        const int had = r.ui->undoing().undos();
+        const uint8_t moved = r.tp.cards.moved;
+        const int what = r1(10);
+        const bool shift = r1(4) == 0;
+        if (what < 5) { if (shift) r.ui->keyDown(Key::Shift); const int e = r1(8); for (int k = r1(6); k >= 0; --k) r.ui->turn(e, r1(7) - 3); }
+        else if (what < 7) { if (shift) r.ui->keyDown(Key::Shift); const int l = r1(kLanes); r.ui->layerDown(l); r.ui->layerUp(l); }
+        else if (what < 8) { r.ui->keyDown(Key::Spare); const int l = r1(cap::kHandSlots); r.ui->layerDown(l); r.ui->layerUp(l); r.ui->keyUp(Key::Spare); }
+        else if (what < 9) { r.ui->keyDown(Key::StepK); r.ui->turn(r1(8), 3); blocks(r, 20); r.ui->turn(r1(8), -3); r.ui->keyUp(Key::StepK); }
+        else {
+            static constexpr Key kKeys[] = {Key::Osc1, Key::Osc2, Key::Sub, Key::Flt1, Key::Flt2, Key::Grit, Key::ModK, Key::Mixer, Key::Info, Key::Lane, Key::Right, Key::Add, Key::Copy, Key::Paste,
+                                            Key::Clear, Key::Mute, Key::PartK, Key::Ok};
+            if (shift) r.ui->keyDown(Key::Shift);
+            r.key(kKeys[r1((int)(sizeof(kKeys) / sizeof(kKeys[0])))]);
+        }
+        if (r.ui->shift()) r.ui->keyUp(Key::Shift);
+        if (r.ui->exporting()) r.key(Key::Stop);   // (three bars on EXPORT: the keys wait for it)
+        if (r.ui->mode() == Mode::Save) r.key(Key::Lane);   // (naming a preset: the keys are letters)
+        if (playing) blocks(r, 800);
+        rest(r);
+        const int n = r.ui->undoing().undos() - had;
+        const Snap now = snap(r);
+        if (n > 0 && r.tp.cards.moved != moved && states.size() > 1) states.back() = nullptr;   // (a card moved on before the new gesture: with the one before)
+        if (n > 0) for (int k = 0; k < n; ++k) states.push_back(k == n - 1 ? snap(r) : nullptr);   // (two landed one after the other: only the last is known)
+        else states.back() = snap(r);
+    }
+    if (playing) r.key(Key::Stop);
+    rest(r);
+    states.back() = snap(r);
+    const int n = r.ui->undoing().undos();
+    ok(n + 1 == (int)states.size(), name + ": " + std::to_string(n) + " gestures for " + std::to_string(states.size()) + " states");
+    if (n + 1 != (int)states.size()) return;
+    for (int i = n - 1; i >= 0; --i) {
+        undo(r);
+        const Snap s = snap(r);
+        if (states[(size_t)i]) ok(*s == *states[(size_t)i], name + ": UNDO to " + std::to_string(i) + " of " + std::to_string(n) + " leaves " + s->differs(*states[(size_t)i]));
+    }
+    undo(r);
+    ok(*snap(r) == *states[0], name + ": nothing before the first");
+    for (int i = 1; i <= n; ++i) {
+        redo(r);
+        const Snap s = snap(r);
+        if (states[(size_t)i]) ok(*s == *states[(size_t)i], name + ": REDO to " + std::to_string(i) + " of " + std::to_string(n) + " leaves " + s->differs(*states[(size_t)i]));
+    }
+}
+
+}  // namespace
+
+int main() {
+    everyByte();
+    everyInput();
+    for (uint32_t s = 1; s <= 40; ++s) session(s, s & 1);
+    printf("%d checks, %d failed\n", checks, fails);
+    return fails ? 1 : 0;
+}

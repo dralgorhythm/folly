@@ -52,22 +52,22 @@ void firstSong() {
     press(r, Key::Ok);
     ok(name(r) == "PORCH LIGHT", "and pressing again to be sure leaves it");
 
-    // a slip: notes, then UNDO
+    // a slip: UNDO takes back the last note put in, then the one before; never the song with them
+    const uint32_t dealt = projectMark(*r.pj);
     tapNotes(r);
     const uint32_t made = projectMark(*r.pj);
     press(r, Key::SongK);
-    ok(projectMark(*r.pj) == made && r.ui->asking() && has(toast(r), "WOULD LEAVE THIS SONG"), "UNDO after new notes asks, and takes nothing: " + toast(r));
-    wait(r, 3000);
-    ok(has(toast(r), "WOULD LEAVE"), "the question stays while it can be answered");
-    press(r, Key::Left);
-    ok(!r.ui->asking() && !has(toast(r), "AGAIN"), "any other key lets it go");
-    r.key(Key::SongK); r.sv.now += 50; r.key(Key::SongK);
-    ok(projectMark(*r.pj) == made, "a bounce is not a second press");
-    wait(r, 500);
+    ok(has(toast(r), "UNDONE: STEP 5 ON LANE 1") && name(r) == "PORCH LIGHT", "UNDO after new notes takes the last one back: " + toast(r));
+    for (int i = 0; i < 4; ++i) press(r, Key::SongK);
+    ok(projectMark(*r.pj) == dealt, "five notes, five UNDOs: the song as it was dealt");
     press(r, Key::SongK);
-    ok(projectMark(*r.pj) != made, "the second press does it");
-    press(r, Key::SongK);
-    ok(projectMark(*r.pj) == made && name(r) == "PORCH LIGHT", "and UNDO again brings the song back, notes and all");
+    ok(name(r) != "PORCH LIGHT", "one more, and the song before it is back: " + toast(r));
+    for (int i = 0; i < 6; ++i) shifted(r, Key::SongK);
+    ok(projectMark(*r.pj) == made && name(r) == "PORCH LIGHT", "REDO brings the song back, notes and all: " + toast(r));
+    shifted(r, Key::SongK);
+    ok(projectMark(*r.pj) == made && has(toast(r), "NOTHING TO REDO"), "and says when that is all: " + toast(r));
+    shifted(r, Key::Clear);
+    ok(projectMark(*r.pj) == made && has(toast(r), "RIGHT S UNDOES"), "the small ring with SHIFT names the key that undoes: " + toast(r));
 
     // saving: from where the page opens, to the first empty slot; then over another song only when asked twice
     press(r, Key::File);
@@ -83,15 +83,22 @@ void firstSong() {
     tapNotes(r);
     press(r, Key::File);
     for (int i = 0; i < 40 && r.ui->slot() != 0; ++i) r.ui->turn(4, 1);
+    const uint32_t unsaved = projectMark(*r.pj);
     press(r, Key::Ok);
-    ok(name(r) == second && r.ui->asking(), "a load over unsaved notes asks: " + toast(r));
+    ok(name(r) == "PORCH LIGHT" && !r.ui->asking(), "a load over unsaved notes just loads: " + toast(r));
+    press(r, Key::SongK);
+    ok(projectMark(*r.pj) == unsaved && name(r) == second && r.ui->edited(), "because one UNDO brings them back, still unsaved: " + toast(r));
+    press(r, Key::File);
+    for (int i = 0; i < 40 && r.ui->slot() != 0; ++i) r.ui->turn(4, 1);
     shifted(r, Key::Ok);
     ok(r.sv.card[0] == first && has(toast(r), "AGAIN REPLACES PORCH"), "a save over another song asks, and names it: " + toast(r));
     shifted(r, Key::Ok);
     ok(r.sv.card[0] != first && name(r) == second, "the second press saves, and the song keeps its name: " + name(r));
     tapNotes(r);
+    for (int i = 0; i < 5; ++i) press(r, Key::SongK);
+    ok(r.sv.card[0] != first && !r.ui->edited(), "UNDO after more notes takes the notes back");
     press(r, Key::SongK);
-    ok(r.sv.card[0] != first, "UNDO after more notes leaves the save: " + toast(r));
+    ok(r.sv.card[0] != first, "and never the save: " + toast(r));
 }
 
 // The release review's first finding: save, HOME, UNDO deleted the song from the card. No number of UNDOs, each asked and answered, touches a file
@@ -128,7 +135,7 @@ void undoLeavesTheCard() {
     check("two songs, one saved over the other");
 }
 
-// Playing a song is not an edit of it: the question must not come up for nothing
+// Playing a song is not an edit of it
 void playingIsNotEditing() {
     for (int i = kNewSlot; i < 0; ++i)
         for (int s = 0; s < (i == kNewSlot ? Panel::starterCount() : 1); ++s) {
@@ -255,7 +262,8 @@ void loadsStartAtTheTop() {
     }
 }
 
-// Every key on every page, once, with and without SHIFT, stopped and playing: the song in memory and the one on the card are still there
+// Every key on every page, once, with and without SHIFT, stopped and playing: the song in memory (after one UNDO, if the press loaded
+// another) and the one on the card are still there
 void noSinglePressLosesASong() {
     int presses = 0;
     for (int playing = 0; playing < 2; ++playing)
@@ -280,6 +288,8 @@ void noSinglePressLosesASong() {
                         const std::vector<uint8_t> card = r.sv.card[0];
                         if (sh) shifted(r, (Key)k); else press(r, (Key)k);
                         ++presses;
+                        // (a load is one press, and one UNDO is the way back)
+                        if (name(r) != "PORCH LIGHT") press(r, Key::SongK);
                         const bool kept = name(r) == "PORCH LIGHT" && r.sv.card[0] == card;
                         ok(kept, std::string(row.name) + " face " + std::to_string(f + 1) + ": key " + std::to_string(k) + (sh ? " with SHIFT" : "") + " loses a song");
                     }

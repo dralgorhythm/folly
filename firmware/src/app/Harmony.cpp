@@ -93,6 +93,7 @@ DBOY_COLD void Harmony::tap(core::Tick t, const core::Landing& l) {
         ChordSlot& s = pj_.grounds[c.ground < kGrounds ? c.ground : 0].prog.slots[c.slot < cap::kChordSlots ? c.slot : 0];
         s.degree = degree;
         s.flags = (uint8_t)(borrow ? s.flags | kSlotBorrow : s.flags & ~kSlotBorrow);
+        tp_.landed = tp_.landed + 1;
     }
     publish();
     probe(ProbeKind::Landing, t, (int)l.kind, l.a, l.v & 0xff);

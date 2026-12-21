@@ -9,9 +9,7 @@ bars 12
 2.2.0 key Paste tap         # lane 1 pasted on lane 2
 3.1.0 key Clear tap         # lane 2: its steps cleared
 3.1.48 key Clear tap        # and emptied (double press)
-4.1.0 key Shift down        # undo
-4.1.0 key Clear tap
-4.1.0 key Shift up
+4.1.0 key Song tap         # undo
 4.3.0 key Sub tap           # STEP (the panel map: the 3x3 top right)
 4.3.0 lane 3 tap            # steps 3, 5, 8 on lane 2
 4.3.0 lane 5 tap

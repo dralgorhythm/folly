@@ -100,6 +100,8 @@ struct Transport {
     TempLog temp;   // TEMP's edit log (app/Temp.h): the main loop writes it while held, the sequencer lands it
     CardTable cards;   // the cards on the table (app/Cards.h): the sequencer writes it (landings, LIFE, ramps); the main loop only reads it
     KitSwapLog kit;    // a kit swap on the bar (app/KitSwap.h): the main loop stages and posts, the sequencer lands
+    // Counted when a change the player made lands and writes the project (a mute, a card, a kit): UNDO (app/Undo.h) looks for what it changed.
+    volatile uint32_t landed = 0;
 };
 
 // A mute flip (or an odd number of them) on lane `lane` is posted and has not landed: the lane will change at its step line.

@@ -265,7 +265,7 @@ void browseKits() {
             rr.ui->temp().edit(*rr.pj, 0, [&] { rr.pj->sounds[1].params[2] = (int16_t)(rr.pj->sounds[1].params[2] + 9); });
             CHECK(tp.temp.n == 1, "and it takes a turn");
             key(rr, app::Key::SongK);
-            CHECK(app::kitPending(tp.kit) && rr.ui->undoStack().kind() == app::UndoStack::Kind::KitSnap, "UNDO waits for the kit to land");
+            CHECK(app::kitPending(tp.kit), "UNDO waits for the kit to land");
         }
         if (posted && !landed && !app::kitPending(tp.kit)) {
             landed = true;
