@@ -371,4 +371,3 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           python3 tools/main_red.py ${{ github.run_id }} "$CONFIRM"
 
-  # Not in CI: the DSP-fork check, which needs ref/upstream (the private upstream sources, not in this repository).

@@ -17,8 +17,7 @@ export function createPanel({ engine, startAudio }) {
     mctx.fillStyle = peakHold > 0.9 ? css.getPropertyValue("--c") : css.getPropertyValue("--a");
     mctx.fillRect(0, 2, w, 10);
     mctx.strokeStyle = css.getPropertyValue("--line"); mctx.strokeRect(0.5, 1.5, 89, 11);
-    $("#engNow").textContent = "playing: " + (m.engine ? "LEAN" : "FULL"); $("#engNow").style.color = m.engine ? "var(--blue)" : "var(--accent)";
-    $("#audioState").title = "voices " + m.voices + " · engine " + (m.engine ? "lean" : "full");
+    $("#audioState").title = "voices " + m.voices;
   }
   return {
     stats(m) { drawMeter(m); plateBars(m.peakL, m.peakR); },

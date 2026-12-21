@@ -3,8 +3,6 @@
 #include "audio/WaveBanks.h"
 #include "audio/HostRows.h"
 #include "engines/ColourParams.h"
-#include "engines/Fm.h"
-#include "engines/Prism.h"
 
 #include <string.h>
 
@@ -106,7 +104,7 @@ int Instrument::allocNote(int part, int midi, bool live, bool preview) {
 }
 
 bool Instrument::queue(const Ev& e) {
-    if (nev_ >= 64) return false;
+    if (nev_ >= kChordNotes) return false;
     ev_[nev_++] = e;
     return true;
 }
@@ -232,13 +230,6 @@ void Instrument::ctlPressure(int p, float v) {
 }
 
 
-// How long a lane's let-go note takes to fade. A struck body's falls on its own and the governor's tail rung ends it: 0
-static int releaseMs(core::UnitId kind, const int16_t* v) {
-    if (kind == core::unit::Prism) return v[engines::prism::RELEASE];
-    if (kind == core::unit::Fm) return v[engines::fm::RELEASE];
-    return 0;
-}
-
 void Instrument::syncParts() {
     // the degrade ladder is rebuilt when what it is made of changes; the governor keeps its level (held to the new ladder), so a
     // knob turned under load does not hand the CPU back all at once
@@ -297,7 +288,6 @@ void Instrument::syncParts() {
     syncAll_ = false;
     for (int i = 0; i < kSounds; ++i) {
         const core::UnitId kind = snd::kind(*pj_, i);
-        const int voices = snd::voices(*pj_, i);
         // a part that changed instrument lets go of what the old one was playing (its tails ring out)
         if (type_[i] != kind) {
             if (type_[i] == core::unit::Sampler) sampler_[i].stopAll();
@@ -321,11 +311,9 @@ void Instrument::syncParts() {
         else {   // an engine row (DRUM, METAL, FM, MODAL, STRING...): its lane plays it through the C3 host
             if (const engines::EngineDesc* row = audio::rowOf(kind)) {
                 if (((moved >> i) & 1) || (banksMoved && kind == core::unit::Prism)) ++laneGen_[i];
-                lanes_->bind(i, row, res_.eff(i).params, res_.eff(i).colour, voices < 1 ? 1 : voices, laneGen_[i]);   // (moved covers COLOUR)
+                lanes_->bind(i, row, res_.eff(i).params, res_.eff(i).colour, cap_[i], laneGen_[i]);   // (moved covers COLOUR; the cap is what the governor left of VOICES)
             } else lanes_->bind(i, kind, nullptr, nullptr, 1, laneGen_[i]);   // an id this build lacks: silent
-            // fewer voices (the knob, the governor's voice rung): held notes go now, not at the next start. A note let go keeps costing until
-            // its release has faded, so the governor judges its new level after that
-            if (redo && trimNotes(i, cap_[i])) governor_.holdFor((int)((float)releaseMs(kind, res_.eff(i).params) * 0.001f * sr_ / 32.0f) + 1);
+            if (redo) trimNotes(i, cap_[i]);   // fewer voices (the knob, the governor's voice rung): held notes go now, not at the next start
             lanes_->shed(i, shedEngine_[i], shedColour_[i]);   // the governor's detail rungs (CostBridge laneDetails: COLOUR's, then the row's own)
         }
         partGain_[i] = snd::level01(*pj_, i);   // the sound's level (COLOUR LEVEL)
@@ -735,11 +723,17 @@ void Instrument::beginBlock() {
         // quietest first and through the steal fade, only as many as the overshoot needs; what it gave back is off the load the ladder judges
         const float line = governor_.config().enter;
         if (load > line) load -= voicePool_.endQuiet(kTailRung, (load - line) / kUnitLoad) * kUnitLoad;
-        level_ = governor_.update(load, ladder_.count, giveBack);
+        // a panic takes as many rungs as bring this block back under the peak a descent must fit (the governor bounds them)
+        int rungs = 0;
+        if (load >= governor_.config().panic)
+            for (float over = load - governor_.config().peakExit; over > 0.0f && level_ + rungs < ladder_.count; ++rungs) over -= ladder_.steps[level_ + rungs].saved() * kUnitLoad;
+        level_ = governor_.update(load, ladder_.count, giveBack, rungs);
+        if (level_ > 0) lanes_->trimOne();   // a cap taken from a lane counts at once, not when its tails have rung out (syncParts gives the caps after this: the next block's)
     }
     else if (!autoDegrade_) { governor_.reset(); level_ = 0; }
 #if defined(DBOY_SEQ_CYCLES) && DBOY_SEQ_CYCLES
     if (level_ != was) ++trace_.changes;
+    if (level_ > trace_.deepest) trace_.deepest = level_;
     ++trace_.blocks[level_ < kTraceLevels - 1 ? level_ : kTraceLevels - 1];
 #endif
     syncParts();
@@ -777,7 +771,7 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
         if (h < 0) return sent ? (sentBits | kNoInternal) : -1;
         return (h & ((1 << kSentShift) - 1)) | sentBits;
     }
-    const int k = nev_ < 63 ? allocNote(p, ns.pitch, false, false) : -1;   // (room is kept for an end)
+    const int k = nev_ < kChordNotes - 1 ? allocNote(p, ns.pitch, false, false) : -1;   // (room is kept for an end)
     if (k < 0) return sent ? (sentBits | kNoInternal) : -1;
     {   // LISTEN's VEL, VALUE and PER HIT read the lane's latest hit
         const int v127 = (int)(ns.vel01 * 127.0f + 0.5f);
@@ -850,9 +844,30 @@ void Instrument::prebuild() {
     }
 }
 
-// No more than `most` of a lane's notes held (its voices, or what the governor left it): the oldest go first, their releases still sound. true: some went
-bool Instrument::trimNotes(int p, int most) {
-    for (bool ended = false;; ended = true) {
+// Under load: a chord wider than the voices the governor left its part loses notes before they start (each would pay its note-on only to be ended
+// by the next); chordKept says which. A key played live and a preview always start.
+void Instrument::dropSurplusStarts() {
+    for (int p = 0; p < kSounds; ++p) {
+        if (cap_[p] >= snd::voices(*pj_, p)) continue;
+        uint8_t midi[kChordNotes];   // (as many as a block can queue)
+        Note* notes[kChordNotes];
+        int n = 0;
+        for (int i = 0; i < nev_; ++i) {
+            const Ev& e = ev_[i];
+            if (!e.on || e.part != p || e.live) continue;
+            Note& o = notes_[p][e.note];
+            if (!o.used || o.preview || o.gen != e.gen) continue;
+            midi[n] = (uint8_t)o.midi;
+            notes[n++] = &o;
+        }
+        const uint64_t kept = chordKept(midi, n, cap_[p]);
+        for (int i = 0; i < n; ++i) if (!((kept >> i) & 1)) notes[i]->used = false;
+    }
+}
+
+// No more than `most` of a lane's notes held (its voices, or what the governor left it): the oldest go first, their releases still sound
+void Instrument::trimNotes(int p, int most) {
+    for (;;) {
         int sounding = 0, oldest = -1;
         for (int k = 0; k < kNotes; ++k) {
             const Note& o = notes_[p][k];
@@ -860,7 +875,7 @@ bool Instrument::trimNotes(int p, int most) {
             ++sounding;
             if (oldest < 0 || o.order < notes_[p][oldest].order) oldest = k;
         }
-        if (sounding <= most || oldest < 0) return ended;
+        if (sounding <= most || oldest < 0) return;
         endLaneNote(p, oldest);
     }
 }
@@ -929,7 +944,7 @@ void Instrument::renderLanes(int from, int to) {
     for (int p = 0; p < kSounds; ++p) {
         {
             if (!lanes_->busy(p)) { lanes_->advance(p, to - from); continue; }
-            lanes_->setGain(p, (useFx_ ? 1.0f : partGain_[p]) * kLaneHeadroom);
+            lanes_->setGain(p, (useFx_ ? 1.0f : partGain_[p]) * kLaneHeadroom, useFx_ ? partGain_[p] : 1.0f);
             sounding_ |= 1u << p;
             const uint32_t c0 = cyclesFn_ ? cyclesFn_() : 0;
             for (int i = from; i < to; i += EngineLanes::kSeg) lanes_->render(p, outL_[p] + i, outR_[p] + i, to - i < EngineLanes::kSeg ? to - i : EngineLanes::kSeg);
@@ -1071,6 +1086,7 @@ void Instrument::render(float* left, float* right, int frames) {
     // events in time order (they arrive in order per source; the previews may interleave)
     for (int i = 1; i < nev_; ++i)
         for (int j = i; j > 0 && ev_[j - 1].offset > ev_[j].offset; --j) { const Ev t = ev_[j]; ev_[j] = ev_[j - 1]; ev_[j - 1] = t; }
+    if (level_ > 0) dropSurplusStarts();
     int pos = 0;
     for (int i = 0; i < nev_; ++i) {
         const Ev& e = ev_[i];
