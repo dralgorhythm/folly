@@ -43,8 +43,6 @@
 *(.text._ZNK2fx9FxSection6activeEv)
 *(.text._ZN5audio11EngineLanes6renderEiPfS1_i)
 *(.text._ZN5audio11EngineLanes12renderVoicesERNS0_4LaneEPfS3_i)
-*(.text._ZNK5audio7Sampler6activeEv)
-*(.text._ZN5audio7Sampler11renderVoiceERNS0_5VoiceEPfS3_i)
 *(.text._ZN5audio7Sampler8renderAsILi0EEEvRNS0_5VoiceEPfS4_i)
 *(.text._ZN5audio7Sampler8renderAsILi1EEEvRNS0_5VoiceEPfS4_i)
 *(.text._ZNK5audio9WaveStore13residentCountEv)
