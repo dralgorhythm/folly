@@ -122,7 +122,12 @@ constexpr Part kCar[] = {
     {57, 9, 3, 3, kHead, 255, 0, 0}, {57, 27, 3, 3, kHead, 255, 0, 0}, {3, 9, 3, 3, kTail, 255, 0, 0}, {3, 27, 3, 3, kTail, 255, 0, 0},
 };
 void car(gfx::Canvas& c, int x, int y, int dir, uint32_t col, bool braking) {
-    if (braking) disc(c, x - dir * 33, y, 21, 0xff3020, 60);
+    if (braking)   // two red streaks off the tail lights (a soft disc read as a bubble)
+        for (int k = 0; k < 2; ++k) {   // count-ok: the car's two tail lights
+            const int ty = A::snap(y) - 18 + (k ? 27 : 9);
+            c.fill(dir > 0 ? A::snap(x) - 30 - 15 : A::snap(x) + 30, ty, 15, A::kPx, 0xff3020, 150);
+            c.fill(dir > 0 ? A::snap(x) - 30 - 27 : A::snap(x) + 45, ty, 12, A::kPx, 0xff3020, 70);
+        }
     const uint32_t pal[] = {0x1a1a14, kInk, kCream, col, 0xffffff, 0x000000, kGlass, 0xfff0c0, braking ? 0xff4030u : 0x7a2a22u};
     sprite(c, A::snap(x) - 30, A::snap(y) - 18, dir, kCar, sizeof kCar / sizeof kCar[0], pal);
 }
