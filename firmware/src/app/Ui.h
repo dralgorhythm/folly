@@ -271,7 +271,7 @@ class Ui : public Panel, public ViewSource {
     int deleteAsked_ = -1;              // a delete asks for CLEAR twice, within a few seconds
     uint32_t deleteAskedAt_ = 0;
     bool deleteUnread_ = false;         // it cannot be read, so it would go for good: that has been said
-    uint32_t seenPatChanges_ = 0, seenSongEnds_ = 0;
+    uint32_t seenPatChanges_ = 0, seenSongEnds_ = 0, seenCardRefusals_ = 0;
     int lastShown_ = -1;
     uint32_t lastLive_ = 0, lastIdle_ = 0, busyUntil_[kSounds] = {};
     int lastDegrade_ = 0;

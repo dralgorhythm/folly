@@ -130,15 +130,23 @@ class CardTable {
     const CardOnTable& slot(CardSlot s) const { return t_[(int)s]; }
     uint16_t idAt(CardSlot s) const { return t_[(int)s].id; }
 
-    // Card `id` lands: it takes its slot, covering what was there. False: no such card, or a Starter.
+    // Card `id` lands: it takes its slot, covering what was there. False: no such card, a Starter, or a card with nothing to change here
+    // (no lane its move works on, every value already at its end: release review B9). A card that is refused leaves the table and the
+    // project exactly as they were, so the caller can say so and the card stays in the hand.
     bool land(Project& pj, uint16_t id, const CardCtx& c) {
         const CardDef* d = cardById(id);
         if (!d || d->slot == CardSlot::None) return false;
         CardOnTable& t = t_[(int)d->slot];
+        const CardOnTable was = t;
         const uint16_t under = t.id;
         const uint8_t underSel = t.sel;
         if (under) undo(pj, t);
-        put(pj, t, *d, c);
+        if (!put(pj, t, *d, c)) {
+            undo(pj, t);
+            t = was;
+            redo(pj, t);
+            return false;
+        }
         t.covered = under;
         t.coveredSel = underSel;
         derive();
@@ -213,15 +221,42 @@ class CardTable {
     static bool rampsIn(CardDo w) { return continuous(w); }
     static bool continuous(CardDo w) { return w == CardDo::Offset || w == CardDo::WorldKnob || w == CardDo::Rest || w == CardDo::Pitch || w == CardDo::Duck; }
     static bool plays(const Project& pj, int l) { return pj.sounds[l].engine != core::kNoUnit && !pj.sounds[l].mute; }
+    // Whether a lane-kind move can be heard on a lane like this. The sequencer applies a rate only where it reads the lane's own steps, and
+    // a mask or a chop where a step or a phrase plays; a world's hits pass all three by (Sequencer::step, phraseLane).
+    static bool fits(CardDo w, const LaneHead& h) {
+        if (w != CardDo::Rate && w != CardDo::Repeat && w != CardDo::Mask) return true;
+        if (!h.len) return false;
+        if (h.source == SRC_STEPS || h.source == SRC_EUCLID) return true;
+        if (h.source == SRC_WORLD) return h.combine == COMB_BOTH;
+        return h.source == SRC_PHRASE && w != CardDo::Rate;
+    }
+    // Whether a continuous move has anywhere to go: its value is not already at the end `by` pushes it to.
+    static bool room(Project& pj, Ground& g, const CardMove& m, int by) {
+        int lo = 0, hi = 0, v = 0;
+        if (const int16_t* p = value(pj, m, &lo, &hi)) v = *p;
+        else if (const uint8_t* b = byteValue(g, m, &lo, &hi)) v = *b;
+        return by > 0 ? v < hi : by < 0 && v > lo;
+    }
 
-    // The lanes a lane-kind effect targets, as a bit each.
-    DBOY_COLD static uint32_t lanes(const Project& pj, const Ground& g, CardTarget tg, const CardCtx& c) {
+    // Whether every move card `d` makes on role `tg` works on a lane like this: the role is one lane for the whole card.
+    static bool fitsCard(const CardDef& d, CardTarget tg, const LaneHead& h) {
+        for (int i = 0; i < d.nFx; ++i)
+            if (d.fx(i).target == tg && !fits(d.fx(i).what, h)) return false;
+        return true;
+    }
+    // The lanes a lane-kind effect targets, as a bit each. A role (busiest, quietest, lowest, highest) is picked among the lanes that play
+    // and that every move the card makes on that role works on, so a rate card never spends itself on a lane a world plays; and among
+    // those, the ones that sounded in the last bar when any did, so "the quietest lane" is one that can be heard.
+    DBOY_COLD static uint32_t lanes(const Project& pj, const Ground& g, CardTarget tg, const CardCtx& c, const CardDef& d) {
         if (tg == CardTarget::AllButHighest) {
-            const uint32_t top = lanes(pj, g, CardTarget::Highest, c);
+            const uint32_t top = lanes(pj, g, CardTarget::Highest, c, d);
             return top ? ((1u << cap::kLanes) - 1u) & ~top : 0;   // (nothing plays: no top lane, and the card does nothing)
         }
         uint32_t m = 0;
         int best = -1;
+        bool sounded = false;
+        if (c.hits)
+            for (int l = 0; l < cap::kLanes; ++l) sounded = sounded || (c.hits[l] && plays(pj, l) && fitsCard(d, tg, g.lanes[l]));
         for (int l = 0; l < cap::kLanes; ++l) {
             const LaneHead& h = g.lanes[l];
             switch (tg) {
@@ -231,7 +266,7 @@ class CardTable {
                     if (h.source == SRC_WORLD && h.world == (tg == CardTarget::WorldA ? 0 : 1)) m |= 1u << l;
                     break;
                 case CardTarget::Busiest: case CardTarget::Quietest: case CardTarget::Lowest: case CardTarget::Highest:
-                    if (plays(pj, l) && (best < 0 || keyOf(pj, g, tg, c, l) > keyOf(pj, g, tg, c, best))) best = l;
+                    if (plays(pj, l) && fitsCard(d, tg, h) && (!sounded || c.hits[l]) && (best < 0 || keyOf(pj, g, tg, c, l) > keyOf(pj, g, tg, c, best))) best = l;
                     break;
                 default: break;
             }
@@ -298,7 +333,9 @@ class CardTable {
     void push(CardOnTable& t, CardMove m) {
         if (t.n < cap::kCardMoves) t.moves[t.n++] = m;   // (a full slot drops the rest: kCardMoves holds two effects on every lane)
     }
-    DBOY_COLD void put(Project& pj, CardOnTable& t, const CardDef& d, const CardCtx& c) {
+    // The card's moves, made and kept on `t`. False: none of them changes anything that can be heard here.
+    DBOY_COLD bool put(Project& pj, CardOnTable& t, const CardDef& d, const CardCtx& c) {
+        bool took = d.nFx == 0;   // (a dare with no move is an instruction to the player: it sits on the table)
         t.id = d.id;
         t.ground = c.ground < cap::kGrounds ? c.ground : 0;
         t.sel = c.sel;
@@ -313,44 +350,89 @@ class CardTable {
                 g.worlds[0] = g.worlds[1];
                 g.worlds[1] = a;
                 push(t, CardMove{f.what, 0, 0, (uint8_t)i, 0, 0});
+                took = true;
                 continue;
             }
             if (f.what == CardDo::Rest || f.what == CardDo::Duck) {   // one value, not a lane's or a world's
                 CardMove m{f.what, 0, 0, (uint8_t)i, 0, 0};
+                took = took || room(pj, g, m, f.by);
                 add(pj, g, m, want(f, 0));
                 push(t, m);
                 continue;
             }
-            uint32_t at = worldKind(f.what) ? slots(g, f) : lanes(pj, g, f.target, c);
+            const bool world = worldKind(f.what);
+            uint32_t at = world ? slots(g, f) : lanes(pj, g, f.target, c, d);
             if (f.what == CardDo::Offset && f.index == engines::colour::DUCK) at &= ~(1u << kDuckSourceLane);
             for (uint32_t b = at; b; b &= b - 1) {
                 const int x = __builtin_ctz(b);
                 CardMove m{f.what, (uint8_t)x, f.index, (uint8_t)i, 0, 0};
+                const bool heard = world || (plays(pj, x) && fits(f.what, g.lanes[x]));   // (a world slot here has a world: slots())
                 switch (f.what) {
-                    case CardDo::Offset: case CardDo::WorldKnob: case CardDo::Pitch: add(pj, g, m, want(f, 0)); break;
+                    case CardDo::Offset: case CardDo::WorldKnob: case CardDo::Pitch:
+                        took = took || (heard && room(pj, g, m, f.by));
+                        add(pj, g, m, want(f, 0));
+                        break;
                     case CardDo::Length: {   // (Euclid's hits and rotation stay inside the new length; all three come back on the lift)
                         LaneHead& h = g.lanes[x];
                         m.old = (int16_t)(h.len | h.euK << 8);
                         m.did = h.euR;
+                        took = took || (heard && h.len != clampTo(f.by, 1, cap::kMaxSteps));
                         h.len = (uint8_t)clampTo(f.by, 1, cap::kMaxSteps);
                         if (h.euK > h.len) h.euK = h.len;
                         h.euR = (uint8_t)(h.euR % h.len);
                         break;
                     }
-                    case CardDo::Mute: m.old = pj.sounds[x].mute; pj.sounds[x].mute = 1; break;
-                    case CardDo::Cycle: m.old = g.worlds[x].cycle; g.worlds[x].cycle = (uint8_t)clampTo(f.by, 0, cap::kGroundBars); break;
+                    case CardDo::Mute: took = took || heard; m.old = pj.sounds[x].mute; pj.sounds[x].mute = 1; break;
+                    case CardDo::Cycle:
+                        m.old = g.worlds[x].cycle;
+                        g.worlds[x].cycle = (uint8_t)clampTo(f.by, 0, cap::kGroundBars);
+                        took = took || g.worlds[x].cycle != m.old;
+                        break;
                     case CardDo::Reseed: {
                         const uint32_t k = mixOf(d.id, g.worlds[x].seed);   // a new seed, and the same XOR takes it back
                         g.worlds[x].seed ^= k;
                         m.did = (int16_t)(k & 0xffff);
                         m.old = (int16_t)(k >> 16);
+                        took = true;
                         break;
                     }
-                    case CardDo::Rate: case CardDo::Repeat: m.did = f.by; break;
-                    case CardDo::Mask: m.did = (int16_t)f.arg; break;
+                    case CardDo::Rate: case CardDo::Repeat: m.did = f.by; took = took || (heard && f.by); break;
+                    case CardDo::Mask: m.did = (int16_t)f.arg; took = took || (heard && f.arg); break;
                     default: break;
                 }
                 push(t, m);
+            }
+        }
+        return took;
+    }
+    // A card's kept moves made again, after an undo put its values home: the card a refused one would have covered goes back as it was
+    // (its lanes, its ramps, its LIFE), not resolved afresh.
+    DBOY_COLD void redo(Project& pj, CardOnTable& t) {
+        const CardDef* d = cardById(t.id);
+        if (!d) return;
+        Ground& g = pj.grounds[t.ground];
+        for (int i = 0; i < t.n; ++i) {
+            CardMove& m = t.moves[i];
+            const CardFx& f = d->fx(m.fx);
+            switch (m.what) {
+                case CardDo::Offset: case CardDo::WorldKnob: case CardDo::Rest: case CardDo::Pitch: case CardDo::Duck: {
+                    const int did = m.did;
+                    m.did = 0;
+                    add(pj, g, m, did);
+                    break;
+                }
+                case CardDo::Length: {
+                    LaneHead& h = g.lanes[m.at];
+                    h.len = (uint8_t)clampTo(f.by, 1, cap::kMaxSteps);
+                    if (h.euK > h.len) h.euK = h.len;
+                    h.euR = (uint8_t)(h.euR % h.len);
+                    break;
+                }
+                case CardDo::Mute: pj.sounds[m.at].mute = 1; break;
+                case CardDo::Cycle: g.worlds[m.at].cycle = (uint8_t)clampTo(f.by, 0, cap::kGroundBars); break;
+                case CardDo::Reseed: g.worlds[m.at].seed ^= (uint32_t)(uint16_t)m.did | ((uint32_t)(uint16_t)m.old << 16); break;
+                case CardDo::Swap: { const WorldSetup a = g.worlds[0]; g.worlds[0] = g.worlds[1]; g.worlds[1] = a; break; }
+                default: break;
             }
         }
     }
