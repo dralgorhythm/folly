@@ -214,7 +214,9 @@ void putMeta(Out& o, const Project& pj) {
     o.u8(pj.tempLand);
     for (uint16_t id : pj.hand) o.u16(id);   // (appended: an older file loads an empty hand)
     o.u8(pj.kit);   // (appended: an older file loads no kit, so no role alternates)
+    o.u8(pj.clock);   // (appended: an older file kept it on its sounds, see oldClock)
 }
+constexpr uint8_t kNoClock = 0xff;   // META had no CLOCK: an older file
 void getMeta(Cur& c, Project& pj) {
     const int len = c.u8(-1);
     if (len >= 0) {
@@ -235,6 +237,13 @@ void getMeta(Cur& c, Project& pj) {
     pj.tempLand = (uint8_t)c.u8(pj.tempLand);
     for (uint16_t& id : pj.hand) id = (uint16_t)c.u16(id);
     pj.kit = (uint8_t)c.u8(pj.kit);
+    pj.clock = (uint8_t)c.u8(kNoClock);
+}
+// An older file's CLOCK: on its first sound's GLOBAL page, which only CATHODE and the sampler have (another engine's file never held it: INT).
+uint8_t oldClock(const Project& pj) {
+    const Sound& s = pj.sounds[0];
+    const int v = s.engine == core::unit::Cathode || s.engine == core::unit::Sampler ? s.params[PG_GLOB * kParamsPerPage + 4] : 0;
+    return (uint8_t)clampi(v, lim::kClock.lo, lim::kClock.hi);
 }
 
 // ---- KIT: one record per lane's sound
@@ -862,6 +871,7 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
     }
     if (!in.ok || body.left != 0 || in.crc != h.crc) return false;
     if (lib && samples) remap(scratch);
+    if (scratch.clock == kNoClock) scratch.clock = oldClock(scratch);   // (before CATHODE's lanes become PRISM's)
     sanitize(scratch, paramsOf);
     tidy(scratch);
     out = scratch;

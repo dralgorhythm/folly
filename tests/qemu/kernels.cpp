@@ -438,6 +438,25 @@ void stressLateBlock() {
     late->beginBlock();
     late->render(outL, outR, kBlock);
 }
+// stress.voices: K6's voice stress (six lanes asking for 24 held voices of a pool of 16, three of them chords) with the ladder at its bottom: a
+// load source that always reads an overrun. What this block costs is what the governor can save a full pool to, so it must fit.
+app::Transport voicesTp;
+audio::Instrument* voices = nullptr;
+app::Project voicesPj __attribute__((section(".sdram")));
+void voicesPrepare() {
+    stressScene();
+    app::makeVoiceStressProject(voicesPj);
+    voices = new audio::Instrument;
+    voices->init(44100.0, voicesPj, voicesTp, stressLib);
+    voices->setLoadSource([] { return 1.0f; });
+    voicesTp.playing = 1;
+    voicesTp.playGen = 1;
+}
+void voicesBlock() {
+    voices->prebuild();
+    voices->beginBlock();
+    voices->render(outL, outR, kBlock);
+}
 constexpr int kStressRuns = 600;   // four steps at 140 BPM, two of them locked
 
 // The sampler (audio/Sampler.h), the one sound source no engine row measured (perf audit W7, 2026-12-21). Its hits come from the stress
@@ -545,6 +564,7 @@ const Kernel kKernels[] = {
     {"stress.step", [] { if (!stress) stress = stressInstrument(stressTp); }, stressBlock, kStressRuns, true},
     {"stress.first", [] { first = stressInstrument(firstTp); }, [] { first->beginBlock(); first->render(outL, outR, kBlock); }, 1, true, 0},
     {"stress.step.late", [] { if (!late) late = stressInstrument(lateTp); }, stressLateBlock, kStressRuns, true},
+    {"stress.voices", voicesPrepare, voicesBlock, kStressRuns, true, 450},   // (warm: three steps, the climb)
     {"sampler.voice", [] { samplerPrepare(false); }, samplerRun},
     {"sampler.grit", [] { samplerPrepare(true); }, samplerRun},
     {"sampler.noteon", samplerNoteOnPrepare, samplerNoteOn},

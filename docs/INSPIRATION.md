@@ -60,11 +60,11 @@ H723. So its limits are a working reference for ours, not an analogy.
   (`MacroOscillator::noteForHz`), but a time-domain unit (delay times, LFO rates) would
   need its constants rescaled per unit.
 
-### Mutable Instruments: the building blocks (already in the tree)
+### Mutable Instruments: the building blocks (in the tree, host only)
 
-Plaits and stmlib are vendored (`firmware/dsp/thirdparty/plaits`, MIT, pinned in
-`PROVENANCE.md`) and run as the CATHODE Macro oscillator, lazily allocated (27 KB of
-SDRAM per slot, `main.cpp:591`). The techniques worth spreading beyond that seam:
+Plaits and stmlib are vendored (`tests/ref/dsp/thirdparty/plaits`, MIT, pinned in
+`PROVENANCE.md`). They ran as CATHODE's Macro oscillator until #368 and are now part of the
+translator's reference only; nothing on the board or the web links them. The techniques worth spreading beyond that seam:
 
 - **Small fixed blocks with interpolated params.** Plaits renders `kBlockSize = 12`
   samples (max 24) at 48 kHz, and `stmlib::ParameterInterpolator` ramps every
@@ -207,7 +207,7 @@ These shape the **UI**, not the DSP. The principles are in the
   [`float_math.h`](https://raw.githubusercontent.com/korginc/logue-sdk/master/platform/nts-1_mkii/common/utils/float_math.h).
 - Mutable Instruments: [pichenettes/eurorack](https://github.com/pichenettes/eurorack)
   (Plaits, Rings, Elements, Clouds); vendored pin in
-  `firmware/dsp/thirdparty/plaits/PROVENANCE.md`.
+  `tests/ref/dsp/thirdparty/plaits/PROVENANCE.md`.
 - Aodyo Anyma Phi: [product page](https://aodyo.com/anyma-phi),
   [manual PDF](https://downloads.aodyo.com/anymaphi/anymaphi-manual.pdf) (caps on pp. 15,
   24-31; credits on p. 96).

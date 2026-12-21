@@ -431,6 +431,22 @@ static void testSubTune() {
     CHECK(ac > 1e-2);   // SUB TUNE a fifth moves the sub
 }
 
+// FILTER 2: an LP two octaves under filter 1 in series darkens the voice; beside it (PARALLEL) with BAL 1000 the voice is filter 2's
+// alone, the same as in series when filter 1 is wide open; OFF changes nothing.
+static void testFilter2() {
+    auto run = [](int type, int cut, int route, int bal, int cutoff) {
+        std::vector<int16_t> v = plain(prism::kVa);
+        v[prism::CUTOFF] = (int16_t)cutoff;
+        v[prism::F2_TYPE] = (int16_t)type; v[prism::F2_CUT] = (int16_t)cut; v[prism::F2_ROUTE] = (int16_t)route; v[prism::F2_BAL] = (int16_t)bal;
+        enginehost::Lane L(prism::kDesc, v.data());
+        return enginehost::play(L, {{0, 127, 60}}, ms(200));
+    };
+    const double c0 = centroid(run(0, 0, 0, 0, 800), ms(150)), c1 = centroid(run(1, -240, 0, 0, 800), ms(150));
+    CHECK_IN(c1 / c0, 0.0, 0.85, "F2 LP two octaves under: the centroid falls");
+    const std::vector<float> par = run(1, -240, 1, 1000, 800);
+    CHECK_IN(centroid(par, ms(150)) / c1, 0.7, 1.4, "PARALLEL, BAL 1000: filter 2's colour");
+}
+
 // A chord is one voice per note (kChords): three voices of one lane render together, every one alive, the sum clean.
 static void testChord() {
     const std::vector<int16_t> hv = preset("HYPER");
@@ -538,6 +554,16 @@ static void testOsc2() {
     const double dropLow = 20.0 * std::log10(at(sc, fl) / at(so, fl)), dropHigh = 20.0 * std::log10(at(sc, 20 * fl) / at(so, 20 * fl));
     CHECK_IN(dropLow, -80.0, -20.0, "LOW CUT: the fundamental of a 65 Hz saw, dB");
     CHECK_IN(dropHigh, -3.0, 1.0, "LOW CUT: its twentieth harmonic, dB");
+    // it takes the oscillators and the sub, not the noise (CATHODE's HPF): with the oscillators off it changes nothing
+    std::vector<int16_t> n = plain(prism::kVa);
+    n[prism::OSC_LEVEL] = -600; n[prism::NOISE] = 1000; n[prism::SUB] = 0;
+    enginehost::Lane N0(prism::kDesc, n.data());
+    const std::vector<float> hiss = enginehost::play(N0, {{0, 127, 60}}, ms(200));
+    n[prism::LOW_CUT] = 1000;
+    enginehost::Lane N1(prism::kDesc, n.data());
+    CHECK(hiss == enginehost::play(N1, {{0, 127, 60}}, ms(200)));
+    double heard = 0; for (float q : hiss) heard += (double)q * q;
+    CHECK(heard > 1e-4);
     // HI CUT 10 kHz: an open saw keeps its third harmonic and loses the one nearest 15 kHz
     std::vector<int16_t> hc = plain(prism::kVa);
     hc[prism::CUTOFF] = 1000; hc[prism::TUNE] = 750;   // 622 Hz
@@ -806,6 +832,7 @@ int main() {
     testOscLevel();
     testRing();
     testSubTune();
+    testFilter2();
     testGrit();
     std::printf("prism: %d checks, %d failed\n", gChecks, gFail);
     return gFail ? 1 : 0;

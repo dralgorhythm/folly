@@ -3,7 +3,7 @@
 // (research/aesthetics/final/nemesis-visual-package/worlds/loom/render.py) over its backdrop. The cloth grows up
 // from the breast beam one weft row a pick and winds on at each bar of picks; each warp band's run of raised picks
 // is one float, full colour with a bright cap at the fell and muted once settled; the heddles of the lifted bands
-// stand up; the shuttle rests where this pick's throw ends; a pencil draft shows the next four picks above the fell
+// stand up; the shuttle flies across the shed, hopping to each band as it sounds, and that band's threads ring; a pencil draft shows the next four picks above the fell
 // (WEAVE, SHIFT and FLOAT redraw it before they land); a chalk tally on the post counts the picks of the repeat
 // (PHASE, REPEAT); the longest float is ringed in pencil (TENSION); a thread error rolls a yarn ball off the
 // basket (Mischief). A pick changes one row, the heddles and the draft: the cheap drawing L19 asks for.
@@ -103,14 +103,33 @@ void spools(gfx::Canvas& c) {   // eight spools on the shelf, one a band, wound 
     }
 }
 
-void warpThreads(gfx::Canvas& c, int fell) {   // unwoven warp above the fell: three threads a band, shaded away from the window
+// unwoven warp above the fell: three threads a band, shaded away from the window; the band the shuttle has just
+// sounded (`plucked`, -1: none) rings where the shuttle crossed it, its threads lit just above the fell
+void warpThreads(gfx::Canvas& c, int fell, int plucked) {
     if (fell <= kWarpTop) return;
+    constexpr int kRing = 54;   // the lit length, px
     for (int w = 0; w < kWarps; ++w)
         for (int t = 0; t < kThreads; ++t) {
             const int x = kLx0 + w * kBand + kBand / 2 - 12 + t * 9;
             c.fill(x, kWarpTop, 3, fell - kWarpTop, shade(kWarpC[w], 184));
             c.fill(x + 3, kWarpTop, 3, fell - kWarpTop, kWarpC[w]);
+            if (w != plucked) continue;
+            const int y = fell - kRing > kWarpTop ? fell - kRing : kWarpTop;
+            c.fill(x, y, 6, fell - y, shade(kWarpC[w], 420));
+            c.fill(x + 3, y, 3, fell - y, kCream, 140);
         }
+}
+
+// The shuttle's flight: it starts this pick where the last one ended and hops to each band as that band sounds, so the
+// picture moves with the notes. Returns the band it is at (-1: still at the start, nothing sounded yet).
+int flight(const State& s) {
+    if (!s.begun || !s.sounded) return -1;
+    const bool back = s.pick & 1;   // odd picks fly right to left (crossAt)
+    for (int i = 0; i < kWarps; ++i) {
+        const int w = back ? i : kWarps - 1 - i;   // the band furthest along the throw
+        if (s.sounded >> w & 1) return w;
+    }
+    return -1;
 }
 
 void heddles(gfx::Canvas& c, uint8_t lifted) {   // a heddle frame a band; a lifted band's stands 9 px higher
@@ -191,6 +210,29 @@ void tally(gfx::Canvas& c, int done, int total) {   // REPEAT and PHASE: chalk o
     }
 }
 
+// Jordan's two cats asleep in the yarn basket, peeking over its rim (backdrop: rim at y 401, x 753..888): the tuxedo,
+// black over its ears and one eye, and the long-haired ginger, eyes shut. When a thread error rolls a ball off the basket the
+// tuxedo's eyes follow it. Still otherwise (no idle motion), so they cost nothing between thread errors.
+void cats(gfx::Canvas& c, bool watching) {
+    static const char* const kTux[] = {
+        "...k.......k........", "..kBk.....kBk.......", ".kBBBkkkkkBBBk......", ".kBBBBBBBBBBBk......", "kBBBBBBBBBWWBBkkkk..",
+        "kBBgeBBBWgeWWBkBBBk.", "kBBBBBBWWWWWWBBBBBBk", "kBBBBBWWWpWWWWBBBBBk", ".kBBBWWWWWWWWBBBBBBk", "..kWWWWWWWWWWBBWWBBk",
+        ".kWWWWWWWWWWBBWWWWBk"};
+    static const char* const kTuxEyes[] = {"kBBgeBBBWgeWWBkBBBk.", "kBBegBBBWegWWBkBBBk."};   // row 5: ahead, or to the left
+    static const char* const kGinger[] = {
+        ".....k........k.......", "....kOk......kOk......", "...kOOOkkkkkkOOOk.....", "...kOcOOOoOoOOcOk.....",
+        "..kOOOOOoOoOOOOOOkkk..", ".kOOOOkkOOOOkkOOOOook.", "kcOOOOOOCCpCCOOOOOOoOk", "kCcOOOOCCCCCCCOOOOcOOk",
+        ".kCcOCCCCCCCCCCOcOoOok", "kCCCCCCCCCCCCCCcOOOOOk", ".kCCCCCCCCCCCCCCOOoOOk"};
+    static const Ink kFur[] = {{'k', 0x2a2018}, {'B', 0x2e2c34}, {'W', 0xf2eee4}, {'g', 0xa8c86a}, {'e', 0x1a1a1a}, {'p', 0xe89898},
+                               {'O', 0xe2a462}, {'o', 0xc08046}, {'c', 0xf0c890}, {'C', 0xf6e4c4}};
+    constexpr int kRimY = 399, kTuxRows = sizeof kTux / sizeof kTux[0], kGinRows = sizeof kGinger / sizeof kGinger[0];
+    const char* tux[kTuxRows];
+    for (int r = 0; r < kTuxRows; ++r) tux[r] = kTux[r];
+    tux[5] = kTuxEyes[watching ? 1 : 0];
+    sprite(c, 756, kRimY - kTuxRows * A::kPx, tux, kTuxRows, kFur, sizeof kFur / sizeof kFur[0]);
+    sprite(c, 819, kRimY - kGinRows * A::kPx, kGinger, kGinRows, kFur, sizeof kFur / sizeof kFur[0]);
+}
+
 void yarnBall(gfx::Canvas& c, int roll) {   // a thread error: a yarn ball rolls off the basket, trailing its thread
     const int x = A::snap(696 - roll * 3), y = 447;
     A::dots(c, x, y - 6, 777, 410, 6, kYarn);
@@ -207,16 +249,23 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
     const Draft d = safe(s.d);
     const int rows = s.begun ? (int)(s.pick % kRowsShown) + 1 : 0;
     const int fell = kBeamY - rows * kRowH;
+    const int at = flight(s);
     spools(c);
-    warpThreads(c, fell);
+    warpThreads(c, fell, at);
     heddles(c, s.lifted);
     cloth(c, s.cloth, rows, in.readings[0] >= 65535 / 4 * 3);   // ring it from three picks over (TENSION reads a beat-long float as full)
     pencilDraft(c, d, s.pick + (s.begun ? 1u : 0u), fell);
-    shuttle(c, s.pick & 1 ? kLx0 + 6 : kLx1 - 102, fell - 9);
+    constexpr int kShuttleW = 96;
+    const int left = kLx0 + 6, right = kLx1 - kShuttleW - 6;
+    const int start = !s.begun ? right : s.pick & 1 ? right : left;   // where the last pick's throw ended
+    const int x = at < 0 ? start : at * kBand + kLx0 + kBand / 2 - kShuttleW / 2;
+    shuttle(c, x < left ? left : x > right ? right : x, fell - 9);
     const int per = period(d);
     const int total = per < kTallyMax ? per : kTallyMax;
     tally(c, s.begun ? (int)(s.pick % (uint32_t)per) % total + 1 : 0, total);
-    if (s.sinceSlip < kTicksPerBeat) yarnBall(c, s.sinceSlip / cap::kTicksPerStep);
+    const bool rolling = s.sinceSlip < kTicksPerBeat;
+    cats(c, rolling);
+    if (rolling) yarnBall(c, s.sinceSlip / cap::kTicksPerStep);
 }
 
 }   // namespace loom

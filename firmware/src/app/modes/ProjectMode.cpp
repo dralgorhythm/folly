@@ -61,9 +61,9 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
             if (!p_.cardSlots().info(p_.slot_, si)) c.value.add(" EMPTY");
             return true;
         }
-        case ClockSrc:   // the project's clock (the GLOBAL page's CLOCK until the L11 cut; every sound holds the same value, sound 0's is read)
+        case ClockSrc:   // the project's clock (named and ranged by the GLOBAL page's row)
             c.label.add(pageDef(PG_GLOB).p[kGlobClock].name);
-            formatParam(c.value, PG_GLOB, kGlobClock, audio::sounds::clockSource(pj), nullptr);
+            formatParam(c.value, PG_GLOB, kGlobClock, pj.clock, nullptr);
             return true;
         case StarterPick:   // the Starter the NEW row deals: its card's name
             c.label.add("STARTER");
@@ -91,8 +91,7 @@ bool ProjectMode::apply(const Bind& bd, int d) {
         case ExportKindB: p_.exportSession().setKind(clampi(p_.exportSession().kind() + sg, 0, kExportKinds - 1)); return true;
         case ClockSrc: {
             const ParamDef& def = pageDef(PG_GLOB).p[kGlobClock];
-            const int16_t v = (int16_t)clampi(audio::sounds::clockSource(p_.project()) + sg, def.min, def.max);
-            for (Sound& q : p_.project().sounds) audio::sounds::pagesOf(q)[PG_GLOB][kGlobClock] = v;
+            p_.project().clock = (uint8_t)clampi(p_.project().clock + sg, def.min, def.max);
             return true;
         }
         default: return false;
@@ -105,7 +104,7 @@ bool ProjectMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
         case ExportKindB: value = p_.exportSession().kind(); lo = 0; hi = kExportKinds - 1; return true;
         case CardSlot: value = p_.slot_; lo = kNewSlot; hi = kCardSlots; return true;
         case StarterPick: value = p_.starter_; lo = 0; hi = Panel::starterCount() - 1; return true;
-        case ClockSrc: value = audio::sounds::clockSource(p_.project()); lo = pageDef(PG_GLOB).p[kGlobClock].min; hi = pageDef(PG_GLOB).p[kGlobClock].max; return true;
+        case ClockSrc: value = p_.project().clock; lo = pageDef(PG_GLOB).p[kGlobClock].min; hi = pageDef(PG_GLOB).p[kGlobClock].max; return true;
         default: return false;
     }
 }
