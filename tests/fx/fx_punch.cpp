@@ -74,7 +74,7 @@ static void repeat() {
     for (int k = R::kFade; k < sixteenth - R::kFade; ++k) err = fmax(err, fabs(out[(size_t)(grabAt + k)] - in[(size_t)(grabAt - sixteenth + k)]));
     for (int k = 0; k < sixteenth; ++k)
         per = fmax(per, fabs(out[(size_t)(grabAt + 2 * sixteenth + k)] - out[(size_t)(grabAt + sixteenth + k)]));
-    ok(err < 1.0 / R::kStore, "REPEAT: it loops the sixteenth that just played (largest error against it)", err);
+    ok(err < 1.0 / fx::kStore16, "REPEAT: it loops the sixteenth that just played (largest error against it)", err);
     ok(per == 0.0 && p.running(), "REPEAT: each pass of the slice is the same, seams included", per);
     // left: the sixteenth triplet, two thirds as long, from the same grab point
     p.set(-700, 0);

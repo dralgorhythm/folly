@@ -23,7 +23,7 @@ namespace {
 #endif
 
 using lean::kCtl;                  // the bend and the idle check move every kCtl samples
-constexpr float kIdle = 1e-4f;     // the body's amplitude below this is over (-80 dB: past the -60 dB tail, short of denormals)
+constexpr float kIdle = dsp::kTailEnd;   // the body's amplitude below this is over (-60 dB, engines/EngineDsp.h)
 constexpr float kBendDone = 0.002f;   // octaves: a bend this close to TUNE (2.4 cents, under hearing) snaps to it and stops costing
 constexpr float kDead = 1e-7f;     // one mode's amplitude below this is over (-140 dB): it stops before its state turns denormal
 constexpr float kLog2Of1e3 = -9.96578428f;
