@@ -11,8 +11,6 @@ namespace gfx {
 // Reads the UI, never changes it: the caller settle()s it first (the pattern may have switched since the last input).
 void drawScreen(Canvas& cv, const app::Ui& ui);
 
-// What the panel shows from power-on until the first drawScreen(): one centred line on black, no hold (start-up is the only wait).
-void drawMark(Canvas& cv);
 
 }  // namespace gfx
 
