@@ -37,6 +37,7 @@
 #include "worlds/Aftershock.h"
 #include "worlds/Fireflies.h"
 #include "worlds/Registry.h"
+#include "worlds/Loom.h"
 #include "worlds/Sandpile.h"
 #include "worlds/Constellation.h"
 #include "worlds/Transport.h"
@@ -169,6 +170,13 @@ void aftershockTick() {
 void aftershockPrepare() {
     worlds::start(world, &worlds::aftershock::kDesc, 7, worlds::aftershock::kPreset[worlds::aftershock::kSeismic].knobs);
     for (worldTick = 0; worldTick < 8 * core::kTicksPerBar;) aftershockTick();   // settle
+}
+// Loom's dearest draft: a satin 8, three up, threads breaking (Mischief 64), so every pick draws eight thread errors and
+// works out all eight warps' ranks; the worst tick is a pick's 16th (the draft, the errors, the float counters).
+void loomPrepare() {
+    static const uint8_t knobs[cap::kWorldKnobs] = {120, 24, 127, 127};
+    worldPrepare(&worlds::loom::kDesc, knobs);
+    world.mischief = 64;
 }
 // Sandpile's release, worst tick: a full pour on the centre of a square primed at 3 drops its last grain one step
 // before the window, so the 120-cell avalanche (the largest a single grain starts on 8 x 8) is counted ahead in the
@@ -399,6 +407,8 @@ const Kernel kKernels[] = {
     {"world.sandpile", [] { worldPrepare(&worlds::sandpile::kDesc, worlds::sandpile::kPreset[worlds::sandpile::kScree].knobs); },
      [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
     {"world.sandpile.release", sandpilePrepare, sandpileRelease, kRuns, true},
+    {"world.loom", loomPrepare, [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
+    {"world.loom.pick", loomPrepare, [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }, kRuns, true},
     {"world.constellation", [] { worldPrepare(&worlds::constellation::kDesc, worlds::constellation::kPreset[worlds::constellation::kZodiac].knobs); },
      [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
     {"world.constellation.step", [] { static const uint8_t knobs[4] = {64, 0, 64, 127}; worldPrepare(&worlds::constellation::kDesc, knobs); },
