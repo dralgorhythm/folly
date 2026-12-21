@@ -68,6 +68,11 @@ static void showMidiNote(const BindCtx& x, int v, Cell& c) {
     c.value.num(v).ch(' ');
     noteName(c.value, v);
 }
+static void showPan(const BindCtx&, int v, Cell& c) {   // COLOUR PAN, -1000..1000: L, the middle, R in percent
+    if (v == 0) c.value.add("CENTRE");
+    else c.value.ch(v < 0 ? 'L' : 'R').num((v < 0 ? -v : v) / 10);
+}
+static void showSend(const BindCtx&, int v, Cell& c) { c.value.num(v / 10).ch('%'); }   // COLOUR REVERB / DELAY, 0..1000
 static void showLevel(const BindCtx&, int v, Cell& c) {   // COLOUR LEVEL, 0.1 dB; its floor is off
     if (v <= -600) c.value.add("OFF");
     else c.value.fixed(v / 10.0, 1).add(" dB");
@@ -142,6 +147,10 @@ static constexpr BindDesc kBindDescs[] = {
     // INFO, PROJECT: what TEMP's release does and where it lands (design L12)
     {BD::TempRelease, "TEMP RELEASE", REF(U8, x.pj.tempRelease), 0, kTempReleases - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showTempRelease},
     {BD::TempLand, "TEMP LAND", REF(U8, x.pj.tempLand), 0, kTempLands - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showTempLand},
+    // MIX's top row (design 5): the selected lane's COLOUR pan and its two sends (send A feeds slot A: COLOUR's DELAY column; B: REVERB, app::sendOf)
+    {BD::LanePan, "PAN ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::PAN]), -1000, 1000, BF_FINE | BF_PART, 2000.0f, -1000, 20, nullptr, showPan},
+    {BD::SendA, "SEND A ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::DELAY]), 0, 1000, BF_FINE | BF_PART, 1000.0f, 0, 10, nullptr, showSend},
+    {BD::SendB, "SEND B ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::REVERB]), 0, 1000, BF_FINE | BF_PART, 1000.0f, 0, 10, nullptr, showSend},
 };
 
 constexpr bool tableInOrder() {

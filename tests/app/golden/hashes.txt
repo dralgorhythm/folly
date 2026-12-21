@@ -19,7 +19,7 @@ listen_drum fa9c8003fef8fa76
 listen_none 6b92794bfdb7b58e
 lock 90d6a30a004b6777
 mark 27f5194420b506cd
-mix1 a0b33f6486d77e12
+mix1 d0c997bd37382d43
 osc-bank aa7aad2862a4f357
 osc-bank-missing 0b9b9319acc40187
 osc1 fab83640e0605995
@@ -36,7 +36,7 @@ play_sel fe1a51c0dc9a1492
 project 80813c5f095579d6
 project-export 1563b9f6f137ecd8
 project-info 8e4f5514006fcc7e
-project-midi 73426e18bdef6870
+project-midi 3285f5131cb58fbe
 rec fab9d63afc377b33
 save-new 4dce5d8a467b375e
 save-replace 767e093077b8b6bd
