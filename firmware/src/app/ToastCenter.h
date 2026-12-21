@@ -20,15 +20,18 @@ public:
     void say(const ToastMsg& m, uint32_t now) {
         toastText(toast_, m);
         toastUntil_ = now + kToastMs;
+        stays_ = toastStays(m.id);
         next_.clear();
     }
-    // The toast showing stays until `until` (a question, as long as it can be answered); `drop` takes it off (answered, or let go).
-    void hold(uint32_t until) { toastUntil_ = until; }
-    void drop() { toast_.clear(); }
+    // A key pressed or a knob turned: an error has been read.
+    void pressed() { if (stays_) drop(); }
+    // A question ends with the time to answer it; `drop` takes the toast off.
+    void hold(uint32_t until) { toastUntil_ = until; stays_ = false; }
+    void drop() { toast_.clear(); stays_ = false; }
     // `m` once the toast showing has run out (changed() puts it up): for a call with two things to tell. A later say() drops it.
     void then(const ToastMsg& m) { toastText(next_, m); }
     // The toast showing, null when there is none (never said, or it has run out).
-    const char* toast(uint32_t now) const { return toast_.empty() || (int32_t)(now - toastUntil_) >= 0 ? nullptr : toast_.c_str(); }
+    const char* toast(uint32_t now) const { return toast_.empty() || (!stays_ && (int32_t)(now - toastUntil_) >= 0) ? nullptr : toast_.c_str(); }
 
     // Lights `lane` from `now`, replacing any flash running.
     void flash(int lane, uint32_t now) {
@@ -44,6 +47,7 @@ public:
     bool changed(uint32_t now) {
         if (!next_.empty() && !toast(now)) {
             toast_ = next_;
+            stays_ = false;
             toastUntil_ = now + kToastMs;
             next_.clear();
             toastShown_ = true;
@@ -60,6 +64,7 @@ public:
 private:
     Str<96> toast_, next_;
     uint32_t toastUntil_ = 0;
+    bool stays_ = false;   // an error: until pressed()
     int flashLane_ = -1;
     uint32_t flashUntil_ = 0;
     bool toastShown_ = false, flashShown_ = false;

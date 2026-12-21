@@ -6,7 +6,7 @@
 #include "app/Fmt.h"
 
 // Every toast the panel says, in one table (design 11.2 rule 6 and 11.5, issue #418): a toast states what happened in at most four words
-// and 24 characters, and never teaches (how-to lives on the key map, design section 17). The static_asserts below are the length test, so
+// and 24 characters, and never teaches (how-to lives on the key map, design section 17); FOLLY_ERRORS below may. The static_asserts below are the length test, so
 // an entry over the limit does not build; tests/lint/toasts.sh fails a toast built anywhere else.
 //
 // In an entry, `#` is a number (the message's a, then b) and `@` a name the message carries (a preset, a card, a sample, a page): a name
@@ -33,7 +33,6 @@
     X(EndOfSong, "END OF SONG")                             \
     X(Fill, "FILL TO THE BAR")                              \
     X(Drain, "DRAIN TO THE BAR")                            \
-    X(NothingToPlay, "NOTHING TO PLAY YET")                 \
     X(LaneMuted, "LANE # MUTED")                            \
     X(LaneOn, "LANE # ON")                                  \
     X(LaneStaysMuted, "LANE # STAYS MUTED")                 \
@@ -52,7 +51,6 @@
     /* TEMP, REC, PRINT */                                  \
     X(Temp, "TEMP")                                         \
     X(TempFull, "TEMP IS FULL")                             \
-    X(LetGoOfTemp, "LET GO OF TEMP")                        \
     X(TweakKept, "TWEAK KEPT")                              \
     X(NothingToKeep, "NOTHING TO KEEP")                     \
     X(RecOn, "REC ON")                                      \
@@ -67,7 +65,6 @@
     /* phrases (the SOURCE page) */                         \
     X(PhraseTableFull, "PHRASE TABLE FULL")                 \
     /* cards and harmony */                                 \
-    X(NoCardOnKey, "KEY # IS EMPTY")                        \
     X(StartersMakeGrounds, "STARTERS MAKE GROUNDS")         \
     X(NameDown, "@ DOWN")                                   \
     X(NameLifted, "@ LIFTED")                               \
@@ -84,8 +81,6 @@
     /* copy, paste, clear, undo */                          \
     X(PatternCopied, "P# COPIED")                           \
     X(LaneCopied, "LANE # COPIED")                          \
-    X(NoPatternCopied, "NO PATTERN COPIED")                 \
-    X(NothingCopied, "NOTHING COPIED")                      \
     X(PastedToPattern, "PASTED TO P#")                      \
     X(PastedToLane, "PASTED TO LANE #")                     \
     X(PastedLocksLost, "PASTED, SOME LOCKS LOST")           \
@@ -98,27 +93,16 @@
     X(LockStep, "LOCK STEP #")                              \
     X(LockOff, "LOCK OFF")                                  \
     X(NotLockable, "NOT LOCKABLE")                          \
-    X(StepLocksFull, "STEP LOCKS FULL")                     \
-    X(PatternLocksFull, "PATTERN LOCKS FULL")               \
     X(LaneEmpty, "LANE # IS EMPTY")                         \
     X(LaneEmptied, "LANE # EMPTIED")                        \
     X(EditsCleared, "EDITS CLEARED")                        \
     X(NothingEmptied, "NOTHING EMPTIED")                    \
     X(PatternEmpty, "P# IS EMPTY")                          \
     X(PatternEmptied, "P# EMPTIED")                         \
-    X(NothingToUndo, "NOTHING TO UNDO")                     \
     X(Undone, "UNDONE: @")                                  \
-    X(AgainLeavesSong, "AGAIN LEAVES THIS SONG")            \
-    X(AgainUndoesSave, "AGAIN UNDOES THE SAVE")             \
-    X(AgainUndoes, "AGAIN UNDOES @")                        \
     X(UndoneLocksLost, "UNDONE, # LOCKS LOST")              \
-    X(NotUndone, "NOT UNDONE")                              \
-    X(NoMemoryForUndo, "NO MEMORY FOR UNDO")                \
     /* projects on the card */                              \
-    X(SlotEmpty, "SLOT # IS EMPTY")                         \
-    X(SlotUnreadable, "SLOT # UNREADABLE")                  \
     X(SlotDeleted, "SLOT # DELETED")                        \
-    X(SlotNotDeleted, "SLOT # NOT DELETED")                 \
     X(UndoLosesSamples, "UNDO LOSES # SAMPLES")             \
     X(UndoBringsOlderSave, "UNDO BRINGS OLDER SAVE")        \
     X(DeleteAgain, GLYPH_RING " AGAIN DELETES @")           \
@@ -130,15 +114,6 @@
     X(CathodeSoundsReset, "# CATHODE SOUNDS RESET")         \
     X(SavedToSlot, "SAVED TO SLOT #")                       \
     X(OverwroteSlot, "OVERWROTE SLOT #")                    \
-    X(UnsavedAgainLoads, "UNSAVED: AGAIN LOADS")            \
-    X(AgainReplaces, "AGAIN REPLACES @")                    \
-    X(NoEmptySlot, "NO EMPTY SLOT")                         \
-    X(FactoryCantDelete, "FACTORY CAN'T BE DELETED")        \
-    X(PickASlotFirst, "PICK A SLOT FIRST")                  \
-    X(CardError, "CARD ERROR: RESTART")                     \
-    X(CardErrorNum, "CARD ERROR #")                         \
-    X(CardWriteFailed, "CARD WRITE FAILED")                 \
-    X(NoCard, "NO CARD")                                    \
     X(SampleMemoryFull, "SAMPLE MEMORY FULL")               \
     X(PresetsIgnored, "PRESETS IGNORED: #")                 \
     X(Loading, "LOADING" GLYPH_ELLIPSIS)                    \
@@ -156,25 +131,14 @@
     X(RunNamed, "RUN #/#: @")                               \
     /* presets, kits, samples */                            \
     X(SavePreset, "SAVE PRESET")                            \
-    X(PresetNotSaved, "PRESET NOT SAVED")                   \
-    X(NoPresetsHere, "NO PRESETS HERE")                     \
     X(NoAlternates, "NO ALTERNATES HERE")                   \
-    X(CloseLockFirst, "CLOSE THE LOCK FIRST")               \
-    X(NameNeedsALetter, "NAME NEEDS A LETTER")              \
-    X(PresetGone, "PRESET TO REPLACE GONE")                 \
     X(ReplaceAgain, GLYPH_OK " AGAIN REPLACES @")                  \
     X(PresetSaved, "@ SAVED")                               \
-    X(NoPresetFolder, "NO PRESET FOLDER")                   \
-    X(PresetListFull, "PRESET LIST FULL")                   \
-    X(NameTaken, "NAME ALREADY TAKEN")                      \
-    X(CannotSaveThat, "CANNOT SAVE THAT")                   \
-    X(PresetUnreadable, "PRESET UNREADABLE")                \
     X(KitLanding, "KIT STILL LANDING")                      \
     X(ToLane, "@ > LANE #")                                 \
     X(VoicesCut, "VOICES CUT TO #")                         \
     X(LaneNowSampler, "LANE # NOW SAMPLER")                 \
     X(LaneNowSynth, "LANE # NOW SYNTH")                     \
-    X(ShiftChangesInstrument, "SHIFT CHANGES TYPE")   \
     X(FirstIn, "FIRST IN @")                                \
     X(LastIn, "LAST IN @")                                  \
     X(FolderSamples, "@: # SAMPLES")                        \
@@ -199,13 +163,10 @@
     X(Recording, "RECORDING")                               \
     X(TakeClipped, "TAKE CLIPPED")                          \
     X(TakeDone, "TAKE DONE")                                \
-    X(NotExported, "NOT EXPORTED")                          \
     X(SongSaved, "SONG SAVED TO @")                         \
     X(StemsSaved, "STEMS SAVED TO @")                       \
     X(MidiSaved, "MIDI SAVED TO @")                         \
     X(ExportStopped, "EXPORT STOPPED")                      \
-    X(ExportFailed, "EXPORT FAILED")                        \
-    X(CardFull, "THE CARD IS FULL")                         \
     X(TooManyFiles, "TOO MANY FILES")                       \
     X(FolderNameTaken, "FOLDER NAME TAKEN")                 \
     X(NothingPlaysHere, "NOTHING PLAYS HERE")               \
@@ -217,7 +178,6 @@
     /* effects, filters, the CPU governor */                \
     X(FxReset, "@ RESET")                                   \
     X(AmpReset, "LANE # AMP RESET")                         \
-    X(ClearWorksOnSlots, "CLEAR WORKS ON SLOTS")            \
     X(NothingToClear, "NOTHING TO CLEAR HERE")              \
     X(AlreadyDefaults, "ALREADY AT DEFAULTS")               \
     X(FilterNow, "FILTER # NOW @")                          \
@@ -252,21 +212,72 @@
     X(AmpIsOff, "THE AMP IS OFF")                           \
     X(TimeFollowsTempo, "TIME FOLLOWS TEMPO")
 
+// What stops a press: an error, a refusal, or a question before work is lost (Jordan 2026-12-21, control ergonomics). Eyes are on the keys when one
+// comes up, so it stays until the next press or turn, and it may name the key that gets past it: at most ten words and 48 characters. A key is
+// named by what is printed on it (app/KeyMap.h kCaps). A row belongs here only if it stays true until the player does something.
+#define FOLLY_ERRORS(X) \
+    X(AgainLeavesSong, "UNDO WOULD LEAVE THIS SONG: AGAIN TO DO IT") \
+    X(AgainUndoesSave, "UNDO WOULD UNDO THE SAVE: AGAIN TO DO IT") \
+    X(AgainUndoes, "EDITED SINCE: AGAIN UNDOES @") \
+    X(UnsavedAgainLoads, "UNSAVED EDITS: " GLYPH_OK " AGAIN LOADS OVER THEM") \
+    X(AgainReplaces, GLYPH_SHIFT " + " GLYPH_OK " AGAIN REPLACES @") \
+    X(NoEmptySlot, "NO EMPTY SLOT: ROW PICKS ONE TO REPLACE") \
+    X(NothingToPlay, "NOTHING TO PLAY YET: TOP F HAS SONGS") \
+    X(NoPatternCopied, "NO PATTERN COPIED: " GLYPH_SHIFT " + C COPIES IT") \
+    X(NothingCopied, "NOTHING COPIED: C COPIES THE LANE") \
+    X(StepLocksFull, "STEP LOCKS FULL: " GLYPH_RING " CLEARS THEM") \
+    X(PatternLocksFull, "PATTERN LOCKS FULL") \
+    X(NothingToUndo, "NOTHING TO UNDO") \
+    X(NotUndone, "NOT UNDONE") \
+    X(NoMemoryForUndo, "NO MEMORY FOR UNDO") \
+    X(SlotEmpty, "SLOT # IS EMPTY: TURN ROW LEFT FOR NEW") \
+    X(SlotUnreadable, "SLOT # UNREADABLE") \
+    X(SlotNotDeleted, "SLOT # NOT DELETED") \
+    X(FactoryCantDelete, "FACTORY CAN'T BE DELETED") \
+    X(PickASlotFirst, "TURN ROW TO A SAVED SONG FIRST") \
+    X(CardError, "CARD ERROR: RESTART") \
+    X(CardErrorNum, "CARD ERROR #") \
+    X(CardWriteFailed, "CARD WRITE FAILED: NOT SAVED") \
+    X(NoCard, "NO CARD IN THE SLOT") \
+    X(PresetNotSaved, "PRESET NOT SAVED") \
+    X(NoPresetsHere, "NO PRESETS HERE") \
+    X(CloseLockFirst, "CLOSE THE LOCK FIRST: TAP ITS STEP") \
+    X(NameNeedsALetter, "NAME NEEDS A LETTER") \
+    X(PresetGone, "PRESET TO REPLACE GONE") \
+    X(NoPresetFolder, "NO PRESET FOLDER") \
+    X(PresetListFull, "PRESET LIST FULL") \
+    X(NameTaken, "NAME ALREADY TAKEN") \
+    X(CannotSaveThat, "CANNOT SAVE THAT") \
+    X(PresetUnreadable, "PRESET UNREADABLE") \
+    X(ShiftChangesInstrument, GLYPH_SHIFT " + TURN CHANGES TYPE") \
+    X(LetGoOfTemp, "LET GO OF TEMP FIRST: LEFT S") \
+    X(NotExported, "NOT EXPORTED") \
+    X(ExportFailed, "EXPORT FAILED") \
+    X(CardFull, "THE CARD IS FULL") \
+    X(ClearWorksOnSlots, GLYPH_RING " WORKS ON SLOTS: " GLYPH_RIGHT " GOES THERE") \
+    X(NoCardOnKey, "KEY # IS EMPTY")
+
 namespace app {
 
 enum class Toast : uint8_t {
 #define FOLLY_TOAST_ID(id, text) id,
-    FOLLY_TOASTS(FOLLY_TOAST_ID)
+    FOLLY_TOASTS(FOLLY_TOAST_ID) FOLLY_ERRORS(FOLLY_TOAST_ID)
 #undef FOLLY_TOAST_ID
 };
 
 inline constexpr const char* kToastText[] = {
 #define FOLLY_TOAST_TEXT(id, text) text,
-    FOLLY_TOASTS(FOLLY_TOAST_TEXT)
+    FOLLY_TOASTS(FOLLY_TOAST_TEXT) FOLLY_ERRORS(FOLLY_TOAST_TEXT)
 #undef FOLLY_TOAST_TEXT
 };
 inline constexpr int kToasts = (int)(sizeof(kToastText) / sizeof(kToastText[0]));
 
+#define FOLLY_TOAST_ONE(id, text) +1
+inline constexpr int kFirstError = 0 FOLLY_TOASTS(FOLLY_TOAST_ONE);
+#undef FOLLY_TOAST_ONE
+constexpr bool toastStays(Toast t) { return (int)t >= kFirstError; }   // until the next press or turn (ToastCenter)
+
+inline constexpr int kErrorWords = 10, kErrorChars = 48;
 inline constexpr int kToastWords = 4;      // design 11.5
 inline constexpr int kToastChars = 24;     // design 11.5: characters on screen (a UTF-8 glyph is one)
 inline constexpr int kToastNumChars = 3;   // a number counts as three digits
@@ -292,6 +303,9 @@ constexpr bool toastFits(const char* t) { return toastWords(t) <= kToastWords &&
 #define FOLLY_TOAST_CHECK(id, text) static_assert(toastFits(text), "toast " #id " is over four words or 24 characters (design 11.5)");
 FOLLY_TOASTS(FOLLY_TOAST_CHECK)
 #undef FOLLY_TOAST_CHECK
+#define FOLLY_ERROR_CHECK(id, text) static_assert(toastWords(text) <= kErrorWords && toastChars(text) <= kErrorChars, "error " #id " is over ten words or 48 characters");
+FOLLY_ERRORS(FOLLY_ERROR_CHECK)
+#undef FOLLY_ERROR_CHECK
 
 // One toast: the entry and what fills its `#`s and `@`.
 struct ToastMsg {

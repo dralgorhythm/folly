@@ -28,6 +28,12 @@ void firstSong() {
     wait(r, 10);
     press(r, Key::File);
     ok(r.ui->mode() == Mode::ProjectM && r.ui->slot() == kNewSlot, "the project page opens on NEW when nothing is loaded");
+    r.ui->turn(4, 1); r.ui->turn(4, 1); r.ui->turn(4, 1); r.ui->turn(4, 1);
+    press(r, Key::Ok);
+    wait(r, 20000);
+    ok(has(toast(r), "SLOT 1 IS EMPTY: TURN ROW LEFT FOR NEW"), "an empty slot says how to get a song, and goes on saying it: " + toast(r));
+    for (int i = 0; i < 4; ++i) r.ui->turn(4, -1);
+    ok(toast(r).empty(), "until the knob it names turns");
     press(r, Key::Ok);
     ok(name(r) == "PORCH LIGHT" && r.ui->mode() == Mode::Play, "one press deals a song and shows it: " + name(r));
     press(r, Key::File);
@@ -39,9 +45,9 @@ void firstSong() {
     tapNotes(r);
     const uint32_t made = projectMark(*r.pj);
     press(r, Key::SongK);
-    ok(projectMark(*r.pj) == made && r.ui->asking() && has(toast(r), "AGAIN LEAVES THIS SONG"), "UNDO after new notes asks, and takes nothing: " + toast(r));
+    ok(projectMark(*r.pj) == made && r.ui->asking() && has(toast(r), "WOULD LEAVE THIS SONG"), "UNDO after new notes asks, and takes nothing: " + toast(r));
     wait(r, 3000);
-    ok(has(toast(r), "AGAIN LEAVES"), "the question stays while it can be answered");
+    ok(has(toast(r), "WOULD LEAVE"), "the question stays while it can be answered");
     press(r, Key::Left);
     ok(!r.ui->asking() && !has(toast(r), "AGAIN"), "any other key lets it go");
     r.key(Key::SongK); r.sv.now += 50; r.key(Key::SongK);
@@ -74,7 +80,7 @@ void firstSong() {
     ok(r.sv.card[0] != first && name(r) == second, "the second press saves, and the song keeps its name: " + name(r));
     tapNotes(r);
     press(r, Key::SongK);
-    ok(r.sv.card[0] != first && has(toast(r), "AGAIN UNDOES THE SAVE"), "UNDO after more notes does not quietly take the save back: " + toast(r));
+    ok(r.sv.card[0] != first && has(toast(r), "WOULD UNDO THE SAVE"), "UNDO after more notes does not quietly take the save back: " + toast(r));
 }
 
 // Playing a song is not an edit of it: the question must not come up for nothing
