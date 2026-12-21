@@ -105,7 +105,7 @@ const SessionRun kK6[] = {
     {"card browse", 520, 0, SessionScene::Demo, 1, LoadBrowse, 40, 4000},   // audit fix 4: a card WAV every 2 s, timed (storage row)
     {"checks by hand", 520, 0, SessionScene::Demo, 1, LoadByHand, 900, 4000},   // the run sheet's look-and-listen checks, ended at STOP
 };
-// K6B: the same commit with -DDBOY_SEQ_WARM=ON (W5), -DDBOY_PLATE_FUSE=ON (W9a) and the SD clock at 24 MHz (-DDBOY_SD_CLKDIV=5
+// K6B: the same commit with -DDBOY_SEQ_WARM=ON (W5), -DDBOY_PLATE_FUSE=ON (W9a, removed after K6 measured no gain) and the SD clock at 24 MHz (-DDBOY_SD_CLKDIV=5
 // -DDBOY_SD_FLOW=ON, #98): three A/Bs at once, as they touch nothing in common (the sequencer's records, PLATE's loop, the card's bus)
 const SessionRun kK6B[] = {
     {"card browse", 520, 0, SessionScene::Demo, 1, LoadBrowse, 40, 4000},

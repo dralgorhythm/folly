@@ -192,65 +192,6 @@ void FxPlate::staged(const float* in, float* outL, float* outR, int n, float inG
         }
     }
     const float kRt = kRt_, kLp = kLp_;
-#if defined(DBOY_PLATE_FUSE) && DBOY_PLATE_FUSE
-    {   // the two arms in one loop (DBOY_PLATE_FUSE, perf audit W9a; staged for a board A/B): inside a block neither reads what the other
-        // writes this block in a way the order could change (arm A's read of line 9 is at least cross_ back, arm B reads line 6 a whole
-        // line back, A's sample before B's as run() does), so their two FP chains interleave to hide each other's latency, bit for bit the
-        // two loops below on the M7 (+2% instructions in QEMU, from spills: the board says whether the overlap pays). The loser goes after
-        // the K card.
-        const float depth = depth_, centre = modCentre_, lfoC = lfoC_, lfoS = lfoS_;
-        float lp1 = lp1_, lfoU = lfoU_, lfoV = lfoV_;
-        int step = lfoStep_;
-        const int rLo = stream_[nStreams_ - 2] - base_[9];
-        const float* const m = P(base_[9] + rLo) - rLo;
-        float *const h4 = P(head_[4]), *const h5 = P(head_[5]), *const h6 = P(head_[6]);
-        const float *const t4 = P(tail_[4]), *const t5 = P(tail_[5]);
-        float lp2 = lp2_;
-        const float shimmer = shimmer_;
-        const int shiftBase = shiftBase_;
-        int ph = shiftPh_;
-        const float* const t6 = P(tail_[6]);
-        float *const h7 = P(head_[7]), *const h8 = P(head_[8]), *const h9 = P(head_[9]);
-        const float *const t7 = P(tail_[7]), *const t8 = P(tail_[8]);
-        for (int s = 0; s < n; ++s) {
-            if (++step >= 32) {
-                step = 0;
-                const float u = lfoU;
-                lfoU = lfoC * u - lfoS * lfoV;
-                lfoV = lfoS * u + lfoC * lfoV;
-            }
-            const float rp = centre + depth * lfoU;
-            const int ri = (int)rp;
-            const float rf = rp - (float)ri;
-            const float m0 = m[ri - s], m1 = m[ri + 1 - s];
-            float a = xs[s] + kRt * (m0 + rf * (m1 - m0));
-            lp1 += kLp * (a - lp1);
-            a = lp1;
-            { const float t = t4[-s]; const float v = a - kArmAp * t; h4[-s] = v; a = t + kArmAp * v; }
-            { const float t = t5[-s]; const float v = a + kArmAp * t; h5[-s] = v; a = t - kArmAp * v; }
-            h6[-s] = a;
-            float fb = t6[-s];
-            if (kShift) {
-                const int wp = (w1 - s) & mask;
-                auto at = [&](int off) -> float& { return r[(wp + off) & mask]; };
-                at(shiftBase) = fb;
-                ph = (ph + 1) & (kShiftWindow - 1);
-                const int phB = (ph + kShiftWindow / 2) & (kShiftWindow - 1);
-                const float fa = (float)ph * (2.0f / kShiftWindow), gA = fa < 1.0f ? fa : 2.0f - fa;
-                const float up = gA * at(shiftBase + kShiftWindow - ph) + (1.0f - gA) * at(shiftBase + kShiftWindow - phB);
-                fb += shimmer * (up - fb);
-            }
-            float b = xs[s] + kRt * fb;
-            lp2 += kLp * (b - lp2);
-            b = lp2;
-            { const float t = t7[-s]; const float v = b + kArmAp * t; h7[-s] = v; b = t - kArmAp * v; }
-            { const float t = t8[-s]; const float v = b - kArmAp * t; h8[-s] = v; b = t + kArmAp * v; }
-            h9[-s] = b;
-        }
-        lp1_ = lp1; lfoU_ = lfoU; lfoV_ = lfoV; lfoStep_ = step;
-        lp2_ = lp2; shiftPh_ = ph;
-    }
-#else
     {   // arm A: from arm B's end (modulated), damped, two allpasses, its delay
         const float depth = depth_, centre = modCentre_, lfoC = lfoC_, lfoS = lfoS_;
         float lp1 = lp1_, lfoU = lfoU_, lfoV = lfoV_;
@@ -309,7 +250,6 @@ void FxPlate::staged(const float* in, float* outL, float* outR, int n, float inG
         }
         lp2_ = lp2; shiftPh_ = ph;
     }
-#endif
     {   // the output taps, and ROOM's early reflections off the pre-delay
         const float og = out_, early = early_;
         const float *const l0 = P(tapL_[0]), *const l1 = P(tapL_[1]), *const l2 = P(tapL_[2]), *const l3 = P(tapL_[3]);
