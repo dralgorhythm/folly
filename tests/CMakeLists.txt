@@ -40,7 +40,7 @@ function(with_engines t)
 endfunction()
 add_compile_definitions(DBOY_LOCKED_CHECK=1)   # every host test that plays checks the sequencer's skipped lock searches against the pool (Sequencer.h stepRead)
 add_compile_definitions(DBOY_PRESET_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../content/presets"
-    DBOY_PRESET_MORE="${CMAKE_CURRENT_SOURCE_DIR}/../content/presets2:${CMAKE_CURRENT_SOURCE_DIR}/../content/synthwave:${CMAKE_CURRENT_SOURCE_DIR}/../content/techno:${CMAKE_CURRENT_SOURCE_DIR}/../content/synthpop:${CMAKE_CURRENT_SOURCE_DIR}/../content/trance:${CMAKE_CURRENT_SOURCE_DIR}/../content/ebm:${CMAKE_CURRENT_SOURCE_DIR}/../content/royksopp:${CMAKE_CURRENT_SOURCE_DIR}/../content/delerium:${CMAKE_CURRENT_SOURCE_DIR}/../content/voice")   # the library the tests load: content/presets and the folders the card is also given (tests/app/PresetHost.h)
+    DBOY_PRESET_MORE="${CMAKE_CURRENT_SOURCE_DIR}/../content/presets2:${CMAKE_CURRENT_SOURCE_DIR}/../content/synthwave:${CMAKE_CURRENT_SOURCE_DIR}/../content/techno:${CMAKE_CURRENT_SOURCE_DIR}/../content/synthpop:${CMAKE_CURRENT_SOURCE_DIR}/../content/trance:${CMAKE_CURRENT_SOURCE_DIR}/../content/ebm:${CMAKE_CURRENT_SOURCE_DIR}/../content/royksopp:${CMAKE_CURRENT_SOURCE_DIR}/../content/delerium:${CMAKE_CURRENT_SOURCE_DIR}/../content/voice:${CMAKE_CURRENT_SOURCE_DIR}/../content/prism")   # the library the tests load: content/presets and the folders the card is also given (tests/app/PresetHost.h)
 add_executable(midi_test midi/test_midi.cpp)
 target_include_directories(midi_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 find_package(Threads REQUIRED)
