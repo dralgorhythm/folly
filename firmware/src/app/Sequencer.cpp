@@ -916,9 +916,14 @@ void Sequencer::syncLane(int li, uint32_t nowMs, int laneStep) {
         e.gate = (uint32_t)(len * (double)kPosPerStep);
         e.at = timeOf(e);
         push(e);
-        probe(ProbeKind::Hit, e.note.tick, li, kStepOrigin, clampi((int)(e.note.vel01 * 127.0f + 0.5f), 1, 127));
+        const int vel = clampi((int)(e.note.vel01 * 127.0f + 0.5f), 1, 127);
+        probe(ProbeKind::Hit, e.note.tick, li, kStepOrigin, vel);
         tp_.hitAtMs[li] = nowMs;
         counted(li);
+        if (followers_[li]) {   // FOLLOW (L1): a lane following this loop plays each slice it fires, on its own sound, from the slice's step note
+            hitFollowers(li, HitInfo{e.note.tick, (uint8_t)vel, 0, 0, kStepOrigin, WorldSlots::kFromSteps, (uint8_t)(tp_.pat < kGrounds ? tp_.pat : 0), (int8_t)st.note, (uint8_t)st.gate, (uint8_t)si}, nowMs);
+            echoNote(e, li, e.note.pitch);
+        }
     };
     const int now = laneStep, after = (laneStep + 1) % laneLen(li);
     const int nowProb = stepRead(li, now).prob;

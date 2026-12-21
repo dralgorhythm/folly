@@ -2078,6 +2078,22 @@ static void testSlices() {
         ok(timed, "each falls where it falls in the loop, inside its step");
         ok(timed && fabs(times[6] - 88200.0) <= 1.0, "and the loop comes round on the beat");
     }
+    {   // FOLLOW of a SYNC lane (X03c #444): the follower plays each slice the loop fires, at its time, on its own sound
+        Rig r;
+        r.pj->bpm = 120;
+        const std::vector<uint32_t> at = {0, 7000, 22050, 30000, 44100, 66150};
+        arm(r, 7, SLICE_SYNC, at, 88200);
+        r.lane(7).smpParam(PG_SLC, SLC_BEATS) = 2;
+        LaneHead& f = r.pj->grounds[r.tp.pat].lanes[2];
+        f.source = SRC_FOLLOW;
+        f.follow = 7;
+        r.lane(2).mute = 0;   // (arm muted every other lane)
+        const uint64_t t0 = r.seq->sampleClock();
+        r.run((int)(88200.0 / 32));
+        std::vector<uint64_t> loop, echo;
+        for (auto& o : r.rec.ons) if (o.lane == 7 || o.lane == 2) (o.lane == 7 ? loop : echo).push_back(o.at - t0);
+        ok(loop.size() >= 6 && echo == loop, "a lane following a SYNC loop plays each of its slices, at the slice's time: " + std::to_string(echo.size()) + " of " + std::to_string(loop.size()));
+    }
     {   // at another tempo the slices keep their place in the bar
         Rig r;
         r.pj->bpm = 90;
