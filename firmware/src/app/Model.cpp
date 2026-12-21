@@ -341,10 +341,18 @@ int16_t lockValue(const Ground& g, int pos, uint8_t key, int16_t otherwise) {
     return i < g.nLocks && g.locks[i].pos == pos && g.locks[i].key == key ? g.locks[i].value : otherwise;
 }
 
+void markLocks(Ground& g, int lane) {
+    uint64_t m = 0;
+    for (int i = lowerBound(g, stepPos(lane, 0), 0); i < g.nLocks && g.locks[i].pos < stepPos(lane + 1, 0); ++i)
+        m |= 1ull << (g.locks[i].pos - stepPos(lane, 0));
+    g.locked[lane] = m;
+}
+
 bool setLock(Ground& g, int pos, uint8_t key, int16_t value) {
     const int i = lowerBound(g, pos, key);
     if (i < g.nLocks && g.locks[i].pos == pos && g.locks[i].key == key) { g.locks[i].value = value; return true; }
     if (g.nLocks >= cap::kGroundLocks || findLocks(g, pos, nullptr) >= cap::kLocksPerStep) return false;
+    g.locked[pos / cap::kMaxSteps] |= 1ull << (pos % cap::kMaxSteps);   // (before the lock: the interrupt may read the step meanwhile)
     memmove(&g.locks[i + 1], &g.locks[i], (size_t)(g.nLocks - i) * sizeof(StepLock));
     g.locks[i] = {(uint16_t)pos, key, 0, value};
     ++g.nLocks;
@@ -353,18 +361,20 @@ bool setLock(Ground& g, int pos, uint8_t key, int16_t value) {
 
 void removeLock(Ground& g, int pos, uint8_t key) {
     const int i = lowerBound(g, pos, key);
-    if (i < g.nLocks && g.locks[i].pos == pos && g.locks[i].key == key) eraseLocks(g, i, 1);
+    if (i < g.nLocks && g.locks[i].pos == pos && g.locks[i].key == key) { eraseLocks(g, i, 1); markLocks(g, pos / cap::kMaxSteps); }
 }
 
 void clearLocks(Ground& g, int pos) {
     int first = 0;
     const int n = findLocks(g, pos, &first);
     eraseLocks(g, first, n);
+    markLocks(g, pos / cap::kMaxSteps);
 }
 
 void clearLaneLocks(Ground& g, int lane) {
     const int a = lowerBound(g, stepPos(lane, 0), 0), b = lowerBound(g, stepPos(lane + 1, 0), 0);
     eraseLocks(g, a, b - a);
+    g.locked[lane] = 0;
 }
 
 void clearLaneEngineLocks(Ground& g, int lane) {
@@ -373,6 +383,7 @@ void clearLaneEngineLocks(Ground& g, int lane) {
     for (int i = a; i < b; ++i)
         if (g.locks[i].key >= kLockColour) g.locks[n++] = g.locks[i];
     eraseLocks(g, n, b - n);
+    markLocks(g, lane);
 }
 
 // ---- lock keys <-> what they name
@@ -413,6 +424,7 @@ int openLaneLocks(Ground& g, int lane, int* n) {
     const int was = g.nLocks;
     g.nLocks = (uint16_t)(others + *n);
     if (g.nLocks < was) memset(&g.locks[g.nLocks], 0, (size_t)(was - g.nLocks) * sizeof(StepLock));   // the unused tail stays zero
+    g.locked[lane] = *n > 0 ? ~0ull : 0;   // the caller writes the new ones: any step may have one (markLocks after makes it exact)
     return a;
 }
 
@@ -568,6 +580,7 @@ void sanitize(Ground& g) {
     // (the loop reads locks[i] with i >= n, ahead of every write, so compacting in place is safe)
     g.nLocks = (uint16_t)n;
     memset(&g.locks[n], 0, (size_t)(cap::kGroundLocks - n) * sizeof(StepLock));
+    for (int lane = 0; lane < cap::kLanes; ++lane) markLocks(g, lane);   // derived: a loaded or copied Ground's bits are never trusted
 }
 
 void sanitize(Project& pj, ParamsOf paramsOf) {

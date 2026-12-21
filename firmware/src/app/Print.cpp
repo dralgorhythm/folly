@@ -74,6 +74,7 @@ int applyPrint(Ground& g, int lane, const PrintPlan& p, const StepLock* oldLocks
             out[put++].pos = (uint16_t)stepPos(lane, j);
         }
     }
+    markLocks(g, lane);
     return want - put;
 }
 
