@@ -182,7 +182,8 @@ void buildFactorySamples(SampleLib& lib, int16_t* storage, size_t capacity) {
     g.add("Snare Crack", "SNARE", 0.4, [&](double t, St& s) { s.p += (185 + 60 * expf(-t * 40)) / SR; return Gen::sine(s.p) * expf(-t * 22) * 0.7 + Gen::hp(s, g.rnd(), 0.6) * expf(-t * 16); });
     g.add("Clap Wide", "SNARE", 0.4, [&](double t, St& s) {
         double e = 0;
-        for (int k = 0; k < 3; ++k) { const double u = t - k * 0.011; if (u > 0) e += expf(-u * 160); }
+        constexpr int kSlaps = 3;
+        for (int k = 0; k < kSlaps; ++k) { const double u = t - k * 0.011; if (u > 0) e += expf(-u * 160); }
         const double tail = t - 0.033 > 0 ? t - 0.033 : 0;
         return Gen::hp(s, g.rnd(), 0.55) * (e * 0.6 + expf(-tail * 22) * (t > 0.033 ? 1 : 0));
     });
