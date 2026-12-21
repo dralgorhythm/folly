@@ -15,6 +15,13 @@ namespace engines {
 namespace modal {
 namespace {
 
+// Edit-time code (a patch's compile, once per knob change), compiled for size: flash is the scarcer resource (as Prism's PRISM_COLD).
+#if defined(__GNUC__) && !defined(__clang__)
+#define MODAL_COLD __attribute__((noinline, optimize("Os")))
+#else
+#define MODAL_COLD __attribute__((noinline))
+#endif
+
 using lean::kCtl;                  // the bend and the idle check move every kCtl samples
 constexpr float kIdle = 1e-4f;     // the body's amplitude below this is over (-80 dB: past the -60 dB tail, short of denormals)
 constexpr float kBendDone = 0.002f;   // octaves: a bend this close to TUNE (2.4 cents, under hearing) snaps to it and stops costing
@@ -91,12 +98,25 @@ inline float posGain(int k, float pos) {
     return 0.3f + 0.7f * fabsf(lean::fastSinCycles(0.5f * (float)(k + 1) * x));
 }
 
+// The fundamental kept at or under kTopFundamental (11 kHz at 44.1), so the top of TUNE (or a high note) still sounds its lowest mode rather
+// than nothing, and not so near Nyquist that the strike's sampled pulse outruns its prediction (#499)
+constexpr float kTopFundamental = 0.25f;
+inline float topped(float f0) { return f0 < kTopFundamental ? f0 : kTopFundamental; }
+
 // Mode k's decay in seconds, for a ratio exponent (log2 of its ratio) and a decay scale.
 inline float decayOf(const Patch& P, float lrk, float scale) { return P.decayS * scale * lean::fastExp2(-P.damp * lrk); }
 
+// What mode k's strike sounds at, per unit of input gain: the sampled pulse at the bent start (f, cycles per sample) and the burst, which
+// rides the same gain. lrk is the mode's ratio exponent, for its decay (the burst rings in it while it lasts).
+MODAL_COLD float strikeGain(const Patch& P, float w, float f, float lrk) {
+    const float fb = lean::fclamp(f, 0.0f, kTopCycles);
+    const float r = lean::fastExp2(kLog2Of1e3 * P.invSr / decayOf(P, lrk, 1.0f));
+    return exciter::pulsePeakGain(w, fb, exciter::pulseGainSampled(w, fb)) + exciter::noiseGain(P.ex, w, fb, r);
+}
+
 // The modes a hit at f0 (cycles per sample) sounds: each one's frequency f and input gain g (the material's strength times the strike
 // position's weight), and, when pred is given, the amplitude it is predicted to ring at under a pulse of width w (the pulse filters itself).
-int modes(const Patch& P, float f0, float pos, float stretch, float* f, float* g, float w = 0.0f, float* pred = nullptr) {
+MODAL_COLD int modes(const Patch& P, float f0, float pos, float stretch, float* f, float* g, float w = 0.0f, float* pred = nullptr, float bendMul = 1.0f) {
     const int top = P.n < P.maxModes ? P.n : P.maxModes;
     int n = 0;
     for (; n < top; ++n) {
@@ -104,12 +124,12 @@ int modes(const Patch& P, float f0, float pos, float stretch, float* f, float* g
         if (fk >= kTopCycles) break;
         f[n] = fk;
         g[n] = P.amp[n] * posGain(n, pos);
-        if (pred) pred[n] = g[n] * exciter::pulseGain(w, fk);
+        if (pred) pred[n] = g[n] * strikeGain(P, w, fk * bendMul, P.lr[n] * stretch);
     }
     return n;
 }
 
-void compile(const int16_t* v, const HitCtx& ctx, void* out) {
+MODAL_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     Patch& P = *static_cast<Patch*>(out);
     memset(&P, 0, sizeof P);
     P.sr = ctx.sampleRate;
@@ -131,7 +151,7 @@ void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     // The nominal hit (velocity 127, note 60, no listens): its mode amplitudes set the gain scale and the tail.
     float a[kModes], f[kModes], g[kModes];
     const float w = exciter::widthOf(P.ex.hardness, P.sr);
-    const int n = modes(P, P.baseHz * P.invSr, P.pos, P.stretch, f, g, w < 1.0f ? 1.0f : w, a);
+    const int n = modes(P, topped(P.baseHz * P.invSr), P.pos, P.stretch, f, g, w < 1.0f ? 1.0f : w, a, lean::fastExp2(P.bendOct));
     float sum = 0.0f;
     for (int k = 0; k < n; ++k) sum += a[k];
     P.norm = sum > 1e-6f ? kLevel / sum : 0.0f;
@@ -175,7 +195,7 @@ void strike(Voice& v, const Patch& P, const ModIn& mod) {
     const float tuneOct = mod.listen[3];                                  // TUNE: +-1 octave
     exciter::strike(v.ex, P.ex, v.vel, mod.listen[2], v.lane, P.sr);     // HARDNESS: +-the whole range
     v.exciting = 1;
-    const float f0 = P.baseHz * v.pitchMul * lean::fastExp2(tuneOct) * P.invSr;
+    const float f0 = topped(P.baseHz * v.pitchMul * lean::fastExp2(tuneOct) * P.invSr);
     float f[kModes], g[kModes];
     const int n = modes(P, f0, pos, P.stretch, f, g);
     const float rate = kLog2Of1e3 * P.invSr;
