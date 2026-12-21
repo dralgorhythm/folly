@@ -56,17 +56,19 @@ Then answer in one line: are the three in balance, and which is weakest? Scores 
 
 For each root cause, name the strongest thing that would have stopped the whole kind. Take the first that works:
 
-1. Remove it, or make it one shared thing. 2. Make the wrong version fail to compile. 3. Widen a test or lint we already run.
-4. Change a line in the agent docs or PR template. 5. Add a new test. A new CI job or commit hook is the last resort.
+1. Remove it, or make it one shared thing. 2. Make the wrong version fail to compile. 3. Widen a test or lint we already run,
+which includes a new case in an existing test binary. 4. A new test binary. 5. A line in the agent docs or PR template, only when no
+machine can check it: it enforces nothing and costs tokens in every session. 6. A new CI job or commit hook is the last resort.
 
 Give each: **what it stops, what else it improves, its cost (measured: seconds of CI, tokens per session, effort), and what it replaces.**
-**The section's total cost is zero or less.** An item with nothing to replace is a proposal, and says so. If nothing would have
-caught a finding, say that too.
+**The section costs zero or less in each of CI time and tokens.** Only a check that caught nothing in the last two waves may be
+named as replaced, so nobody pays with another area's live gate. A finding under the first two promises may add cost if it says so.
+An item with nothing to replace is a proposal. If nothing would have caught a finding, say that too.
 
 ## The report
 
 Verdict first, then findings in rank order, what couldn't be broken, what couldn't be judged, and Prevention. About 2,500 words. Any
-probe must run from a clean checkout with one command, or the finding can't be re-checked. No paths from one container.
+probe lives beside the report, never in the repo, and runs against a clean checkout with one command. No paths from one container.
 
 ## Afterwards
 
@@ -80,5 +82,9 @@ probe must run from a clean checkout with one command, or the finding can't be r
 
 On the wave's combined diff: does every manifest line's reason hold up? Any second home for a fact, bypassed registry or bent
 contract? Any fork between board and browser? How did cost and memory move over the whole wave, not per PR? Did it move a feel
-test? What did CI and tokens cost, and which check cost more than it caught? Which rule did a stream learn that the docs don't say?
-A gate that can be passed while breaking its goal stops merges in that area until it is fixed.
+test? Did every fix land with the check that would have caught it? Which board rows are open, and what shipped on host or code proof
+only? What was built twice, or redone after a hot-file collision? What did CI and tokens cost, and which check cost more than it
+caught? Which rule did a stream learn that the docs don't say?
+
+A gate that can be passed while breaking its goal goes to the integrator, who rules within the hour. Its fix is next in line, and
+only merges the broken gate was meant to judge wait for it.
