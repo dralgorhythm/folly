@@ -1234,9 +1234,15 @@ static void testPhrases() {
     CHECK(bank.at(0).id == 1000 && bank.at(0).kind == (uint8_t)app::Role::Lead && !strcmp(bank.at(0).name, "B") && bank.at(0).steps[4].note == 2);
     CHECK(bank.at(1).id == 1001 && bank.at(1).kind == (uint8_t)app::Role::Bass && !strcmp(bank.at(1).name, "LOW"));
     CHECK(bank.at(2).id == 1002 && bank.at(2).kind == (uint8_t)app::Role::Kick && bank.at(3).kind == (uint8_t)app::Role::Hat);
-    CHECK(bank.at(4).id == 1004 && bank.at(4).kind == (uint8_t)app::Role::Arp && !strcmp(bank.at(4).name, "KEPT") && bank.at(4).steps[7].note == 7);
+    CHECK(bank.at(4).id == 7 && bank.at(4).kind == (uint8_t)app::Role::Arp && !strcmp(bank.at(4).name, "KEPT") && bank.at(4).steps[7].note == 7);
     CHECK(sd::stats.sectorsWritten == 0);
     CHECK(memcmp(before.data(), sd::image(), before.size()) == 0);
+    // a .PHR phrase whose id the bank holds already gets a card id
+    bank.clear();
+    app::Phrase seven = kept;
+    seven.kind = (uint8_t)app::Role::Kick;
+    CHECK(bank.add(seven));
+    CHECK(board::card.loadPhrases(bank, *scratch, *lib, 9, 2, &skipped) == 5 && bank.at(5).id == 1004 && bank.at(5).kind == (uint8_t)app::Role::Arp);
     // no folder: nothing added
     baseCard();
     CHECK(boot());

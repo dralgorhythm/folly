@@ -40,7 +40,7 @@ engine.DRUM PHASE A.hi cc88040e301eeb40
 engine.DRUM PHASE B.hi a40c387b6d6dc827
 engine.DRUM RES A.hi a40c387b6d6dc827
 engine.DRUM RES A.lo a40c387b6d6dc827
-engine.DRUM RES B.hi 614670e42ca1bc76
+engine.DRUM RES B.hi 614bd65204968971
 engine.DRUM RES B.lo e04ff72d43cf3f25
 engine.DRUM SHAPE A.hi b18e8f441a997ce7
 engine.DRUM SHAPE A.lo e29961365e344653
@@ -77,7 +77,7 @@ engine.FM RATIO.lo a307163befae363f
 engine.FM RELEASE.hi 3c8cf1d73dd26fe5
 engine.FM RELEASE.lo 3c8cf1d73dd26fe5
 engine.FM SUSTAIN.hi 3c8cf1d73dd26fe5
-engine.FM TUNE.hi 80b66b8613308a5e
+engine.FM TUNE.hi c08d9e5eefd79169
 engine.FM TUNE.lo d7ceb447bac327cb
 engine.FM VEL IDX.hi 2bba7100b8c76fc4
 engine.FM VEL IDX.lo 7f3d62731de12418
@@ -105,35 +105,35 @@ engine.METAL NOISE.lo 376dc341e1d2c38d
 engine.METAL RING.hi 2b9c1e8f98833449
 engine.METAL SET.hi f1ca333216c4ead6
 engine.METAL SPREAD.hi d0b2852b90810f4c
-engine.METAL SPREAD.lo fce22722eb3274d4
+engine.METAL SPREAD.lo b10277c8c13d218e
 engine.METAL TUNE.hi 0d3adb1864a2f6fd
 engine.METAL TUNE.lo a8c5706fb775c4fe
 engine.METAL WAVE.hi deecb7d643ecfdde
 engine.METAL default 0c7c9f6a879622de
-engine.MODAL BEND TIME.hi 4b139a9529932cbb
-engine.MODAL BEND TIME.lo 4b139a9529932cbb
-engine.MODAL BEND.hi f3d504cd959586f4
-engine.MODAL BEND.lo e5d512192f661de1
-engine.MODAL BURST.hi 5ffa4996ace49f7b
-engine.MODAL BURST.lo e961b6d3ea1ec3ba
-engine.MODAL DAMP.hi ba059d4fd3d4b551
-engine.MODAL DAMP.lo 2fe42d0d51a3ad1b
-engine.MODAL DECAY.hi 70195b1694c8bd32
-engine.MODAL DECAY.lo 672c067d3d57cd0b
-engine.MODAL HARDNESS.hi b23026eabd908f2c
-engine.MODAL HARDNESS.lo 61f153cacf21931d
-engine.MODAL MATERIAL.hi 28376dd73bed6db3
-engine.MODAL NOISE.hi 0db288f08687a22c
-engine.MODAL NOISE.lo 2aea2ae3a9814183
-engine.MODAL POSITION.hi 4e3c76cca0bc9162
-engine.MODAL POSITION.lo ecc637d03480322f
-engine.MODAL STRETCH.hi 953a452f289551ff
-engine.MODAL STRETCH.lo 3fbd88e65f2bbb49
-engine.MODAL TUNE.hi 79e5bf27424ab433
-engine.MODAL TUNE.lo c87bf5b01439fa38
-engine.MODAL VEL HARD.hi 8893280b6ba10cc4
-engine.MODAL VEL HARD.lo c90fa270552bf64b
-engine.MODAL default 4b139a9529932cbb
+engine.MODAL BEND TIME.hi 53688196a10d56db
+engine.MODAL BEND TIME.lo 53688196a10d56db
+engine.MODAL BEND.hi 031195df449a3fe0
+engine.MODAL BEND.lo 3f61391367ae2d46
+engine.MODAL BURST.hi d6f9ffcbba5d88b6
+engine.MODAL BURST.lo 7bc4f390a0af8907
+engine.MODAL DAMP.hi 0299d8c4a6f0bfb0
+engine.MODAL DAMP.lo 032d8e4269e06a2d
+engine.MODAL DECAY.hi 3ae45d8b986192cf
+engine.MODAL DECAY.lo 037ceb821be6f36b
+engine.MODAL HARDNESS.hi 5532f1498521d7bd
+engine.MODAL HARDNESS.lo d280871aa34c7fcf
+engine.MODAL MATERIAL.hi 930aa984b4fad22c
+engine.MODAL NOISE.hi 390576f62f389ade
+engine.MODAL NOISE.lo fcd512914d1ef832
+engine.MODAL POSITION.hi 465a68af07349e27
+engine.MODAL POSITION.lo 00b304c0f3a49cd8
+engine.MODAL STRETCH.hi 28b0a846e3607f3c
+engine.MODAL STRETCH.lo a9774631277d767d
+engine.MODAL TUNE.hi 1a42482a262c5d9c
+engine.MODAL TUNE.lo 44f1c40b99794536
+engine.MODAL VEL HARD.hi 75676885ef3510ba
+engine.MODAL VEL HARD.lo aa613023f8b99b4d
+engine.MODAL default 53688196a10d56db
 engine.PRISM ATTACK.hi a50e7083007e6bab
 engine.PRISM ATTACK.lo 7c8245ebe9b9a091
 engine.PRISM CUTOFF.hi 4444a14958887fa6
@@ -173,21 +173,21 @@ engine.PRISM VEL CUT.hi 51a5b2d3c2d75204
 engine.PRISM VEL CUT.lo 4114084aafd8dae0
 engine.PRISM VEL TIMB.hi fe19a27d9e9d8d87
 engine.PRISM default 85847b1784764a55
-engine.STRING BURST.hi 363433b5d7f4686c
-engine.STRING BURST.lo e9db336f694aea99
-engine.STRING DAMP.hi bd3d910cd9db488f
-engine.STRING DAMP.lo cfeadfd6652395a7
-engine.STRING DECAY.hi 7bdb8cdc233439bc
-engine.STRING DECAY.lo 99bae88319dada62
-engine.STRING HARDNESS.hi dd154ee510133d36
-engine.STRING HARDNESS.lo ae7ae76a29e885b1
-engine.STRING NOISE.hi 8669f5bb9e7dfa5e
+engine.STRING BURST.hi 397fd9027b82d084
+engine.STRING BURST.lo 82338f1371c74be0
+engine.STRING DAMP.hi 7b2b94f3cdb37025
+engine.STRING DAMP.lo 9142986605df1bf7
+engine.STRING DECAY.hi 074cfbb2cd5edac9
+engine.STRING DECAY.lo 6e1f9ebf533f41f6
+engine.STRING HARDNESS.hi 9022b8937f31bbf2
+engine.STRING HARDNESS.lo fc91fdcc316e7c28
+engine.STRING NOISE.hi 2536c6668dceae42
 engine.STRING NOISE.lo f24df87dcac66e0a
-engine.STRING POSITION.hi 72715a41c0f47ff1
-engine.STRING POSITION.lo b566cdcf40cf997c
-engine.STRING TUBE.hi 9ea4fe3a08056f8d
-engine.STRING TUNE.hi 4e624f2aabc2e102
-engine.STRING TUNE.lo 9bce55e74bf5c142
-engine.STRING VEL HARD.hi 47db1c3388bd6c7a
-engine.STRING VEL HARD.lo ddc30bfce715fce5
-engine.STRING default 1366ff19a4904523
+engine.STRING POSITION.hi 125406c4ba7d106c
+engine.STRING POSITION.lo bad4de37f64d5efb
+engine.STRING TUBE.hi dfa77702dfc530ef
+engine.STRING TUNE.hi b93ca3b01d8328f2
+engine.STRING TUNE.lo 3577147d91acf94c
+engine.STRING VEL HARD.hi f1dda678fbbe9d1b
+engine.STRING VEL HARD.lo 2b7cb07487d68d37
+engine.STRING default 7e1b98ceed458023

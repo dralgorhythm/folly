@@ -1107,9 +1107,9 @@ int Card::loadPhrases(app::PhraseBank& bank, app::Project& scratch, const app::S
             const bool ok = app::readProject(src, scratch, scratch, &lib);
             f_close(&gFile);
             if (!ok) { ++skip; continue; }
-            for (app::Phrase& ph : scratch.phrases) {
+            for (app::Phrase& ph : scratch.phrases) {   // each keeps its id (the factory's card files) unless the bank holds it
                 if (!ph.id) continue;
-                ph.id = (uint16_t)(id + made++);
+                if (bank.find(ph.id) >= 0) ph.id = (uint16_t)(id + made++);
                 added += bank.add(ph) ? 1 : (++skip, 0);
             }
         }

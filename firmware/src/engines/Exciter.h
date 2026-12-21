@@ -4,6 +4,7 @@
 // engine keeps its own .cpp and its own inlining (one .cpp per unit). The noise is seeded per lane, so every hit of a lane is the same.
 // A sample snippet as a third source waits for SampleLib (the Sample engine's stream); it is the same interface.
 #pragma once
+#include <math.h>
 #include <stdint.h>
 
 #include "engines/EngineDsp.h"
@@ -51,6 +52,58 @@ inline float pulseGain(float w, float f) {
     if (d < 1e-3f && d > -1e-3f) return 0.78539816f;
     const float g = lean::fastSinCycles(0.5f * f * w + 0.25f) / d;
     return g < 0.0f ? -g : g;
+}
+
+// The predictions below run at compile and strike time only, never per sample: compiled for size (flash is the scarcer resource).
+#if defined(__GNUC__) && !defined(__clang__)
+#define EXCITER_COLD __attribute__((optimize("Os")))
+#else
+#define EXCITER_COLD
+#endif
+
+// The same, for the pulse as fill() writes it: whole samples t = 0, 1, .. while t < w, each the half-sine's height (unit area). Its spectrum's
+// nulls are not where the continuous half-sine's are (pulseGain), and at high f / few samples the two part a long way: a body that weighs its
+// modes by pulseGain there predicts a near-null and is normalised far over its real level (#499, #502). Exact, from the closed form of the
+// sampled sine's spectrum: |sum sin(a t) e^-ibt| = |G(a - b) - G(-a - b)| / 2, G the geometric sum. A few sines a mode: compile time only.
+EXCITER_COLD inline float pulseGainSampled(float w, float f) {
+    const int n = (int)w + ((float)(int)w < w ? 1 : 0);   // the samples the pulse spans
+    if (n < 2) return 0.0f;                              // t = 0 only: sin(0), no pulse at all
+    float re = 0.0f, im = 0.0f;
+    const float half = 0.5f / w;                         // the half-sine's frequency, cycles per sample
+    for (int side = 0; side < 2; ++side) {   // count-ok: the two sines a sampled sine is the difference of
+        const float th = side == 0 ? half - f : -half - f;   // cycles per sample
+        const float den = lean::fastSinCycles(0.5f * th);
+        const float d = den < 1e-6f && den > -1e-6f ? (float)n : lean::fastSinCycles(0.5f * (float)n * th) / den;
+        const float ph = 0.5f * th * (float)(n - 1);
+        const float sg = side == 0 ? d : -d;
+        re += sg * lean::fastSinCycles(ph + 0.25f);
+        im += sg * lean::fastSinCycles(ph);
+    }
+    return 0.78539816f / w * sqrtf(re * re + im * im);   // the height pi / (2 w), times half the difference's magnitude
+}
+
+// What a mode at f swings to WHILE the pulse is on it, relative to the pulse's area: once f w passes 1/2 the pulse first pushes the mode, then
+// (as it turns) pulls it back, so a soft mallet on a high body peaks during the strike far above what it leaves ringing (pulseGain): 12.8
+// against 0.08 on a WOOD at the top of TUNE (#499). A bound on the running sum's largest magnitude for the continuous half-sine, 0.25/q +
+// 0.19/q^2 for q = f w over 1/2 (within 0-15% over it, measured), the ringing amplitude below.
+inline float pulsePeakGain(float w, float f, float ringing) {
+    const float q = f * w;
+    if (q <= 0.5f) return ringing;
+    const float iq = 1.0f / q, t = iq * (0.25f + 0.19f * iq);
+    const float b = t < 1.0f ? t : 1.0f;
+    return b > ringing ? b : ringing;
+}
+
+// The noise burst's expected amplitude in a body's mode at f cycles per sample whose radius per sample is r (it rings while the burst goes on):
+// white noise in [-1, 1) (variance 1/3) through the burst's one-pole low-pass at its corner for a pulse of width w, under its envelope from
+// its peak p.noise falling by p.burstK a sample. A body that normalises its modes by the pulse alone boosts the burst with them where the
+// pulse is weak (a soft mallet, a high body): weighing the burst in too keeps NOISE gain-matched (#499).
+EXCITER_COLD inline float noiseGain(const Patch& p, float w, float f, float r) {
+    if (p.noise <= 0.0f) return 0.0f;
+    const float a = lean::fclamp(4.0f / w, 1e-6f, 1.0f), b = 1.0f - a;
+    const float h2 = a * a / (1.0f - 2.0f * b * lean::fastSinCycles(f + 0.25f) + b * b);   // the low-pass's power gain at f
+    const float e = p.burstK * r;
+    return p.noise * sqrtf(h2 * (1.0f / 3.0f) / (1.0f - e * e));
 }
 
 // All-zero bytes are an idle exciter.

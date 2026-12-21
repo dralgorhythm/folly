@@ -14,6 +14,8 @@ namespace metal {
 namespace {
 
 using lean::kCtl;                  // pitch, spread and band cutoffs move every kCtl samples when a listen moves them
+constexpr float kCoherent = 0.5f;      // spread exponent (SPREAD 250) under which the cluster starts to sum in phase
+constexpr float kCoherentCut = 0.3f;   // the bands' cut at SPREAD 0 (3 dB)
 constexpr float kIdle = 3e-4f;     // a band's envelope below this is over (-70 dB: past the -60 dB tail, short of denormals)
 // Six squares make a dense, noise-like band: its last sample over -60 dB of the hit's spiky first peak lands 5 to 10% before the envelope's own
 // -60 dB point (measured on the 808 presets); a tonal cluster (two squares, or triangles) tracks its envelope. tail() reports the sound's, as
@@ -176,7 +178,10 @@ void cluster(Voice& v, const Patch& P, float noise, float* buf, int m) {
     const lean::SvfCoef c0 = v.b[0].c, c1 = v.b[1].c;
     float e0 = v.b[0].env, e1 = v.b[1].env;
     const float k0 = v.b[0].decayK, k1 = v.b[1].decayK;
-    const float g0 = P.b[0].level * c0.k, g1 = P.b[1].level * c1.k;   // the SVF's band output has gain Q at the cutoff: back to unity
+    // the SVF's band output has gain Q at the cutoff: back to unity. Near SPREAD 0 the oscillators fall into one frequency and sum in phase,
+    // where spread out they partly cancel: the bands come down by up to 3 dB over SPREAD's bottom quarter (#501; 1 above it, bit for bit)
+    const float sg = v.spreadNow < kCoherent ? 1.0f - kCoherentCut * (1.0f - v.spreadNow * (1.0f / kCoherent)) : 1.0f;
+    const float g0 = P.b[0].level * c0.k * sg, g1 = P.b[1].level * c1.k * sg;
     for (int j = 0; j < m; ++j) {
         float x, rx;
         for (int i = 0; i < N; ++i) ph[i] += inc[i];

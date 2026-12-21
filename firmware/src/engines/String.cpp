@@ -20,6 +20,7 @@ constexpr uint32_t kMask = kLine - 1;
 static_assert((kLine & kMask) == 0, "the line wraps with a mask");
 constexpr float kLevel = 0.5f;          // the pulse's peak into the loop at velocity 127: room for a pluck onto a ringing string
 constexpr float kNoiseLevel = 0.25f;    // NOISE 1000: the burst's RMS into the loop, before the string builds it up
+constexpr float kNoiseYield = 0.3f;     // NOISE 1000 takes this share off the excitation (3 dB): the pulse and the burst peak together
 constexpr float kIdle = 1e-4f;          // a period whose every sample is under this (-74 dB under kLevel) ends the hit, short of denormals
 constexpr float kGMax = 0.99995f;       // the loop's gain per pass at most: DECAY's top on a high note is held under a self-oscillating loop
 constexpr float kLog2Of1e3 = -9.96578428f;
@@ -114,6 +115,28 @@ inline int32_t pickOf(float pos, float L) {
 // The pulse's peak after the comb, per unit of the exciter's height: two half-sines of width w, P apart and opposite in sign, overlap when
 // P < w/2 and peak at sin(pi P / w) of one.
 inline float combPeak(float w, int32_t P) { return (float)P * 2.0f >= w ? 1.0f : lean::fastSinCycles(0.5f * (float)P / w); }
+
+// What the loop piles a wide pulse up to (a soft exciter, a high note: the pulse outlasts the period), per unit of its area. The comb'd pulse
+// x(t) - x(t - P) has no DC, but while it lasts the string's loop sums it once a period, and that running sum is the pulse's integral over
+// the last P samples over the period: at most sin(pi P / 2w) / L for the unit-area half-sine (P under w). The tube's inverted half-period
+// return takes the sum away: the loop's DC gain is 1 - 2 TUBE (#502). The pulse is weighed by the larger of this and its comb peak, so a
+// pluck the loop piles up starts no hotter than one it does not.
+inline float pileUp(float w, float L, int32_t pick, float tube) {
+    const float keep = 1.0f - 2.0f * tube;
+    if (keep <= 0.0f) return 0.0f;
+    const float p = (float)pick < w ? (float)pick : w;
+    return keep * lean::fastSinCycles(0.25f * p / w) / L;
+}
+
+// The struck pulse's peak in the loop, per unit of velocity: its comb peak (the tube's inverted return lands half a period on, on top of the
+// comb's inverted copy when the pick is near the middle: TUBE more of the pulse, as much as the two overlap within a pulse width), or what
+// the loop piles it up to, whichever is larger (#502). Once a hit, out of line: flash.
+__attribute__((noinline)) float pulsePeak(float height, float w, float L, int32_t pick, float tube) {
+    const float apart = fabsf((float)pick - 0.5f * L) / w;
+    const float unit = height * combPeak(w, pick) * (1.0f + tube * (apart < 1.0f ? 1.0f - apart : 0.0f));
+    const float piled = pileUp(w, L, pick, tube);
+    return piled > unit ? piled : unit;
+}
 
 // A tap reading D samples back (D >= 2), weighted by mix.
 Tap tapAt(float D, float mix, int points) {
@@ -228,13 +251,15 @@ void strike(Voice& v, const Patch& P, const ModIn& mod) {
     exciter::strike(v.a, P.ex, v.vel, mod.listen[2], v.lane, P.sr);          // HARDNESS: +-the whole range
     v.b = v.a;
     v.pickWait = pickOf(pos, L);
-    v.gp = v.vel * kLevel / (v.a.height * combPeak(v.a.w, v.pickWait));
+    // NOISE's burst rides on the pulse: both give way as the burst comes up (the balance kept), so full NOISE peaks no hotter than a pluck (#502)
+    const float yield = 1.0f - kNoiseYield * P.ex.noise * (1.0f / exciter::kNoiseGain);   // (the knob squared, 0..1)
+    v.gp = v.vel * kLevel * yield / pulsePeak(v.a.height, v.a.w, L, v.pickWait, P.tube);
     // the burst: NOISE 1000 is kNoiseLevel RMS after its low-pass (white noise in [-1, 1) has a variance of 1/3), less what a burst longer
     // than a period builds up in the loop
     const float lpA = v.a.lpA > 1e-6f ? v.a.lpA : 1e-6f;
     const float rms = exciter::kNoiseGain * sqrtf(lpA / (3.0f * (2.0f - lpA)));
     const float burstLen = P.burstN * (1.0f / 13.8f);   // the burst's energy length: -60 dB over burstN is a power time constant of burstN/13.8
-    v.gn = v.vel * kNoiseLevel / rms * (burstLen > L ? sqrtf(L / burstLen) : 1.0f);
+    v.gn = v.vel * yield * kNoiseLevel / rms * (burstLen > L ? sqrtf(L / burstLen) : 1.0f);
     v.exciting = 1;
     // the loop
     Tap t[kMaxTaps];
