@@ -135,7 +135,8 @@ int presetEngineCount();
 core::UnitId presetEngineAt(int i);
 const char* engineName(core::UnitId engine);         // "CATHODE", "DRUM" ...; "?" for an id this build lacks
 // A preset's sound on a sound's values and COLOUR: the sound's engine must be the preset's (presetEngine; changing the engine is the caller's,
-// app::v10::setEngine). COLOUR's LEVEL and PAN stay (the mix's, not the sound's). CATHODE's clock stays (the project's). false (nothing
+// app::v10::setEngine). COLOUR's PAN stays (the mix's, not the sound's), and its LEVEL
+// too unless the preset carries its own (PM_LEVEL: the factory engine presets, each trimmed to its role's loudness). CATHODE's clock stays (the project's). false (nothing
 // changed): the preset is not ready, or is for another engine.
 bool applyPresetSound(core::UnitId engine, int16_t params[cap::kSoundParams], int16_t colour[cap::kColourParams], int id);
 // ... the CATHODE half of that on a sound's nine pages (the preview's copy, the tests); false for a preset of another engine.

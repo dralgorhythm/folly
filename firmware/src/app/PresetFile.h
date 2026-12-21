@@ -61,12 +61,14 @@ struct PresetRecord {
     uint8_t bank[kPresetBanks];
     char name[kPresetNameMax + 2];
     int16_t v[cap::kSoundParams];          // the engine's values by ParamDef index, as a Sound holds them (CATHODE: WAVE is 4 + a bank); past its count: 0
-    int16_t colour[cap::kColourParams];    // COLOUR's, by its ParamDef index (loading keeps the lane's LEVEL and PAN: those are the mix's)
+    int16_t colour[cap::kColourParams];    // COLOUR's, by its ParamDef index (loading keeps the lane's PAN, and its LEVEL unless mask has PM_LEVEL)
     uint8_t send[kPresetSends];            // DELAY, REVERB, CHORUS sends (loading sets COLOUR's DELAY and REVERB from these)
-    uint8_t mask;                          // PM_*: which of the effect settings below the preset carries
+    uint8_t mask;                          // PM_*: which of the effect settings below the preset carries, and PM_LEVEL
     uint8_t amp[kFxParams], delay[kFxParams], reverb[kFxParams], chorus[kFxParams];
 };
-enum : uint8_t { PM_DELAY = 1, PM_REVERB = 2, PM_CHORUS = 4, PM_AMP = 8, PM_ALL = 15 };
+enum : uint8_t { PM_DELAY = 1, PM_REVERB = 2, PM_CHORUS = 4, PM_AMP = 8, PM_ALL = 15,
+                 PM_LEVEL = 16 };   // version 2 only: loading takes the preset's COLOUR LEVEL (a factory preset's trim to its role's loudness,
+                                    // design 16.8 E4) instead of keeping the lane's. SAVE never sets it; PAN is always the lane's
 
 enum class PresetParse : uint8_t { Ok, Size, Magic, Version, Crc, Field };
 
@@ -254,7 +256,7 @@ inline PresetParse parsePresetV2(const uint8_t* d, size_t n, PresetRecord& out) 
         r.colour[i] = i < nc ? clampDef((int16_t)presetRd16(d + kPresetOffColour + 2 * i), cd[i]) : cd[i].def;
     for (int i = 0; i < kPresetSends; ++i) r.send[i] = d[kPresetOffSends + i] > 127 ? 127 : d[kPresetOffSends + i];
     r.mask = d[kPresetOffSends + kPresetSends];
-    if (r.mask & ~PM_ALL) return PresetParse::Field;
+    if (r.mask & ~(PM_ALL | PM_LEVEL)) return PresetParse::Field;
     presetFxIn(d + kPresetOffFx, r);
     presetBanksOf(r);
     out = r;

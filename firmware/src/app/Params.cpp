@@ -638,8 +638,9 @@ bool applyPresetSound(UnitId engine, int16_t params[cap::kSoundParams], int16_t 
         if (!s || s->rec.engine != engine) return false;
         memcpy(params, s->rec.v, sizeof(s->rec.v));
     }
-    // COLOUR: the preset's (the built-in presets: its defaults), but the lane's LEVEL and PAN
-    const int16_t level = colour[engines::colour::LEVEL], pan = colour[engines::colour::PAN];
+    // COLOUR: the preset's (the built-in presets: its defaults), but the lane's PAN, and the lane's LEVEL unless the preset carries its own (PM_LEVEL)
+    const int16_t pan = colour[engines::colour::PAN];
+    const int16_t level = s && (s->rec.mask & PM_LEVEL) ? s->rec.colour[engines::colour::LEVEL] : colour[engines::colour::LEVEL];
     if (s) memcpy(colour, s->rec.colour, sizeof(s->rec.colour));
     else {
         PresetRecord d;
