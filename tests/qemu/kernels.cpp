@@ -38,6 +38,7 @@
 #include "worlds/Fireflies.h"
 #include "worlds/Registry.h"
 #include "worlds/Sandpile.h"
+#include "worlds/Tombola.h"
 #include "worlds/Transport.h"
 #include "worlds/WorldHost.h"
 
@@ -192,6 +193,13 @@ void sandpilePrepare() {
 void sandpileRelease() {
     if (worldTick == sandpileTo) { world = sandpileHeld; worldTick = sandpileFrom; }
     worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels);
+}
+// Tombola's dearest: Rattle's knobs with all eight beads (every pair checked every tick, none settling)
+void tombolaPrepare() {
+    uint8_t k[cap::kWorldKnobs];
+    for (int i = 0; i < cap::kWorldKnobs; ++i) k[i] = worlds::tombola::kPreset[worlds::tombola::kRattle].knobs[i];
+    k[worlds::tombola::kBalls] = 127;
+    worldPrepare(&worlds::tombola::kDesc, k);
 }
 // one engine lane (C3): one compiled preset, one voice, rendered in segments of at most 16 samples as the host does, re-struck every
 // eighth block so the count covers start() and a sounding hit, never an idle voice
@@ -398,6 +406,8 @@ const Kernel kKernels[] = {
     {"world.sandpile", [] { worldPrepare(&worlds::sandpile::kDesc, worlds::sandpile::kPreset[worlds::sandpile::kScree].knobs); },
      [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
     {"world.sandpile.release", sandpilePrepare, sandpileRelease, kRuns, true},
+    {"world.tombola", tombolaPrepare, [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
+    {"world.tombola.worst", tombolaPrepare, [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }, kRuns, true},
     {"seq.block", seqPrepare, [] { seq->process(kBlock, 0); }, kSeqRuns},
     {"seq.step", seqPrepare, [] { seq->process(kBlock, 0); }, kSeqRuns, true},
     {"seq.step.fill", seqFillPrepare, [] { seq->process(kBlock, 0); }, kSeqFillRuns, true},
