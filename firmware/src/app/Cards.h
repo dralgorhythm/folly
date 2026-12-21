@@ -299,7 +299,10 @@ class CardTable {
         return &pj.sounds[m.at].colour[m.index];
     }
     static uint8_t* byteValue(Project& pj, Ground& g, const CardMove& m, int* lo, int* hi) {
-        if (m.what == CardDo::Swing) { *lo = lim::kSwing.lo; *hi = lim::kSwing.hi; return m.index ? &pj.swing : &g.swing; }
+        if (m.what == CardDo::Swing) {   // the Ground's own, unless it was set to follow while the card was down: then there is nothing of the card's left on it
+            *lo = lim::kSwing.lo; *hi = lim::kSwing.hi;
+            return m.index ? &pj.swing : g.swing == kFollowSwing ? nullptr : &g.swing;
+        }
         if (m.what == CardDo::Rest) { *lo = EN_BREAK; *hi = EN_PEAK; return &g.rest; }
         if (m.what == CardDo::Pitch) { *lo = lim::kRoot.lo; *hi = lim::kRoot.hi; return &g.lanes[m.at].root; }
         WorldSetup& w = g.worlds[m.at];

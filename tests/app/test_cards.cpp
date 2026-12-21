@@ -234,6 +234,14 @@ int main() {
         t.lift(pj, CardSlot::When, ctx());
         ok(same(), "...and it lifts exactly");
     }
+    // the Ground set to follow while the card is down stays following, and the project's swing is not the card's to move
+    fresh();
+    pj.swing = 8;
+    pj.grounds[0].swing = 20;
+    t.land(pj, id("M06"), ctx());
+    pj.grounds[0].swing = kFollowSwing;
+    t.lift(pj, CardSlot::When, ctx());
+    ok(pj.grounds[0].swing == kFollowSwing && pj.swing == 8, "Loosen Up lifted from a Ground that now follows: it still follows, the project's swing untouched");
     fresh();
     t.land(pj, id("M03"), ctx());
     ok(t.rate[0] == 1, "Let It Rumble: the lowest lane (0) at double rate");
