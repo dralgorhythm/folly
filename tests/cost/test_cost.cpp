@@ -368,7 +368,7 @@ static void testGovernor() {
         g.reset();
         CHECK(g.update(1.2f, 10) == 1);                                          // no figure: one
         g.reset();
-        CHECK(g.update(9.0f, 200, 0.0f, 200) == GovernorConfig().panicHoldBlocks);   // no more than land before the next is judged
+        CHECK(g.update(9.0f, 200, 0.0f, 200) == GovernorConfig().panicMost);   // one outlier block is bounded
     }
     {
         Governor g;                                                              // one panic block climbs one step at once
