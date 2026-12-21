@@ -461,7 +461,7 @@ void refreshIdle(Project& pj, uint32_t busy = 0);
 }  // namespace v10
 
 // The cutover's type flip (X04): the project everything runs on is the v10 one. (The namespace goes when the last stream has moved, X09.)
-using namespace v10;   // the flip: v10 is the model (the namespace goes when the last stream drops legacy)
+using namespace v10;   // v10 is the model
 
 // The factory's projects (DEMO first), the boot and NEW projects, the demo play-through's and the board's stress scene, written on the v10 model
 // (FactoryProjects.cpp, X06).
