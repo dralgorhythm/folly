@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "ScreenStates.h"
@@ -86,20 +87,23 @@ void slotsAreApart() {
     }
 }
 
+// Lift takes four bars to raise the resting Energy; then Music Box lowers it. Either may be lifted first, and what a clamp held back is not lost.
 void twoOnTheRest() {
-    for (int rest = EN_BREAK; rest <= EN_PEAK; ++rest) for (int turn = 0; turn < 2; ++turn) {
+    for (int rest = EN_BREAK; rest <= EN_PEAK; ++rest) for (int how = 0; how < 3; ++how) {
         Project pj;
         makeFactoryRow(0, pj);
         pj.grounds[0].rest = (uint8_t)rest;
         const auto song = copyOf(pj);
+        const CardCtx c{0, 0, nullptr};
         CardTable t;
-        const char* const keys[] = {"M07", "M17"};
-        for (int i = 0; i < 2; ++i) {
-            t.land(pj, cardId(keys[i ^ turn]), CardCtx{0, 0, nullptr});
-            for (uint32_t s = 1; s < 70; ++s) t.step(pj, s, CardCtx{0, 0, nullptr});
-        }
-        t.home(pj);
-        ok(differs(pj, *song).empty(), "Lift and Music Box on a resting Energy of " + std::to_string(rest) + differs(pj, *song));
+        t.land(pj, cardId("M07"), c);
+        for (uint32_t s = 1; s <= 4 * cap::kStepsPerBar; ++s) t.step(pj, s, c);
+        ok(pj.grounds[0].rest == (rest < EN_PEAK ? rest + 1 : rest), "Lift has lifted");
+        t.land(pj, cardId("M17"), c);
+        if (how == 2) t.home(pj);
+        else { t.lift(pj, how ? CardSlot::Where : CardSlot::When, c); t.lift(pj, how ? CardSlot::When : CardSlot::Where, c); }
+        static const char* const kHow[] = {"Lift first", "Music Box first", "both at once"};
+        ok(!t.any() && differs(pj, *song).empty(), std::string("off a resting Energy of ") + std::to_string(rest) + ", " + kHow[how] + differs(pj, *song));
     }
 }
 
@@ -239,6 +243,65 @@ void cardDuringATurn() {
     }
 }
 
+// Every table card against TEMP on the very values it moves (up to a log's worth, and the worlds' knobs), in each order of the four: the card down,
+// the card up, TEMP down, TEMP up. The song is as it was at the end, and in a copy taken at any point. Once from low values and once from high,
+// so clamps are met on both sides.
+void everyCardUnderTemp() {
+    int met = 0;
+    for (const CardDef* d : tableCards()) for (int order = 0; order < 4; ++order) for (int high = 0; high < 2; ++high) {
+        static const char* const kOrders[] = {"hold, land, let go, lift", "hold, land, lift, let go", "land, hold, lift, let go", "land, hold, let go, lift"};
+        Rig r;
+        makeFactoryRow(0, *r.pj);
+        Project& pj = *r.pj;
+        Ground& g = pj.grounds[0];
+        g.worlds[0].type = d->nFx && d->fx(0).target == CardTarget::World ? (uint8_t)d->fx(0).arg : g.worlds[0].type;
+        g.worlds[1] = g.worlds[0];
+        for (int s = 0; s < 2; ++s) for (int i = 0; i <= cap::kWorldKnobs; ++i) g.worlds[s].knobs[i] = (uint8_t)(high ? 120 - s : 5 + s + i);
+        for (Sound& so : pj.sounds) for (int i = 0; i < 13; ++i) if (high) so.colour[i] = (int16_t)(engines::colour::kParamDefs[i].hi - 40);
+        g.rest = high ? EN_PEAK : EN_BREAK;
+        const auto song = copyOf(pj);
+        TempOverlay over(pj, r.tp.temp, r.tp.pat);
+        const CardCtx c{0, 0, nullptr, &over};
+        // where the card will reach
+        std::vector<std::pair<size_t, int>> at;
+        {
+            const auto p = copyOf(pj);
+            CardTable t;
+            t.land(*p, d->id, CardCtx{0, 0, nullptr});
+            t.eachAdded(*p, [&](void* v, int wide) {
+                const size_t o = (size_t)((uint8_t*)v - (uint8_t*)p.get());
+                bool takes = false;   // (QUANTIZE, a root and the resting Energy are not TEMP's to hold: a turn of those stays)
+                tempRanges(0, [&](size_t off, size_t len, int, bool) { takes = takes || (o >= off && o < off + len); }, [](size_t, size_t) {});
+                if (takes) at.push_back({o, wide});
+            });
+        }
+        Temp& t = r.ui->temp();
+        const std::string n = std::string(d->name) + (high ? ", from high: " : ", from low: ") + kOrders[order];
+        const auto same = [&](const char* when) {
+            Project out;
+            copyClean(pj, r.tp, r.sv, out);
+            ok(differs(out, *song).empty(), n + ": a copy " + when + differs(out, *song));
+        };
+        const auto hold = [&] {
+            t.press();
+            for (const auto& a : at) {
+                if (r.tp.temp.n >= cap::kTempEdits - 2 * (cap::kWorldKnobs + 1)) break;
+                t.edit(pj, 0, [&] { uint8_t* v = (uint8_t*)&pj + a.first; if (a.second == 2) *(int16_t*)v = (int16_t)(*(int16_t*)v + 37); else *v = (uint8_t)(*v ^ 21); });
+            }
+            for (int i = 0; i <= cap::kWorldKnobs; ++i) t.edit(pj, 0, [&] { g.worlds[0].knobs[i] ^= 9; });
+            met += r.tp.temp.n;
+            same("held");
+        };
+        const auto letGo = [&] { r.tp.temp.held = 0; t.home(pj); same("after TEMP"); };
+        const auto land = [&] { r.tp.cards.land(pj, d->id, c); for (uint32_t s = 1; s < 12; ++s) r.tp.cards.step(pj, s, c); same("with the card"); };
+        const auto lift = [&] { r.tp.cards.lift(pj, d->slot, c); same("without the card"); };
+        if (order < 2) { hold(); land(); } else { land(); hold(); }
+        if (order == 0 || order == 3) { letGo(); lift(); } else { lift(); letGo(); }
+        ok(differs(pj, *song).empty(), n + ": the song is as it was," + differs(pj, *song));
+    }
+    printf("%d values held\n", met);
+}
+
 Kit kitOfRow(int row) {
     Kit k{};
     ok(factoryKitInto(kFactoryKits[row].id, k), "a factory kit");
@@ -299,11 +362,16 @@ void randomSets() {
                     applyKit(*song, k);
                 }
             } else if (temps && what < 6) { if (held) r.ui->keyUp(Key::StepK); else r.ui->keyDown(Key::StepK); held = !held; }
-            else if (held) {   // only turns TEMP keeps: a setup move stays by design
-                const auto was = copyOf(*r.pj);
-                const int edits = r.tp.temp.n;
-                r.ui->turn(rnd(8), rnd(2) ? 3 : -3);
-                if (r.tp.temp.n == edits && !differs(*was, *r.pj).empty()) {
+            else if (held) {   // a few turns on COLOUR or WORLD, and only what TEMP keeps: a setup move stays by design
+                r.ui->layerDown(rnd(10));
+                key(r, Key::Lane);
+                key(r, viewOf(rnd(3) ? Place::Colour : Place::World).key);
+                if (rnd(2)) key(r, Key::Right);
+                for (int k = 0; k < 6; ++k) {
+                    const auto was = copyOf(*r.pj);
+                    const int edits = r.tp.temp.n;
+                    r.ui->turn(rnd(8), rnd(2) ? 5 : -5);
+                    if (r.tp.temp.n != edits || differs(*was, *r.pj).empty()) continue;
                     TempLog log = r.tp.temp;
                     log.held = 1;
                     const auto a = copyOf(*was), b = copyOf(*r.pj);
@@ -311,7 +379,7 @@ void randomSets() {
                     tempHome(*b, log);
                     if (!differs(*a, *b).empty()) *r.pj = *was;
                 }
-            } else { r.ui->layerDown(rnd(10)); key(r, viewOf(rnd(2) ? Place::Colour : Place::World).key); }
+            }
             run(r, rnd(120));
         }
         if (held) r.ui->keyUp(Key::StepK);
@@ -342,6 +410,7 @@ int main() {
     nothingWaitsForTheNextSong();
     savedMidGlide();
     cardDuringATurn();
+    everyCardUnderTemp();
     randomSets();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
