@@ -3,7 +3,7 @@
 
     gen_itcm.py ELF --objdump arm-none-eabi-objdump --nm arm-none-eabi-nm [--budget 61440] [--out PATH] [--samples PROFILE.json ...]
 
-Walks the call graph from the audio render (CathodeRenderer::render) over direct calls, drops what only runs at note-on,
+Walks the call graph from the audio render (Instrument::render) and the engine rows' per-segment entries over direct calls, drops what only runs at note-on,
 parameter change or prepare time (by name, the same rules as tools/fp_profile.py), and fills the ITCM budget with what is left:
 first the voice loop's own passes and the per-sample DSP (by name), then everything else reachable, smallest first (more
 functions per byte). Needs -ffunction-sections (each function in .text.<mangled name>). Two-pass: build, run this, build again.
@@ -25,7 +25,10 @@ HOT_FIRST = re.compile(r"processPoly|processMono|midPass|ampPass|processSample|c
                        r"coreStep|drivenStep|linearStep|crossStep|refreshLive|tickModEnv|shapeValue|driveScalar|render")
 
 
-ROOTS = ["_ZN5audio10Instrument6renderEPfS1_i", "_ZN15CathodeRenderer6renderEPfS0_i"]   # the audio render (the Instrument's, and the bench's)
+ROOTS = ["_ZN5audio10Instrument6renderEPfS1_i"]   # the audio render
+# Entries the host calls per segment through a pointer, which a direct-call walk can't follow. Every C3 engine row's render
+# (engines::<name>::(anon)::render, clones included) COLOUR (C5 later) and the sampler's voice loops (Sampler::kRender, W10): any C3/C5 entry called per segment belongs here.
+PER_SEGMENT = re.compile(r"^_ZN7engines\w*?6renderE|^_ZN7engines6colour7processE|^_ZN7engines6colour12_GLOBAL__N_19runEither|^_ZN5audio7Sampler8renderAsI")
 
 
 def per_sample(elf, objdump, nm, roots=None):
@@ -54,7 +57,7 @@ def per_sample(elf, objdump, nm, roots=None):
             size[p[3]] = int(p[1], 16)
             addr[p[3]] = int(p[0], 16)
 
-    seen, stack = set(), list(roots or ROOTS)
+    seen, stack = set(), list(roots or ROOTS + sorted(f for f in size if PER_SEGMENT.match(f)))
     while stack:
         f = stack.pop()
         if f in seen or f not in calls:
@@ -73,7 +76,7 @@ def main():
     ap.add_argument("elf")
     ap.add_argument("--objdump", required=True)
     ap.add_argument("--nm", required=True)
-    ap.add_argument("--root", action="append", help="a function the walk starts from (default: the Instrument's and the CathodeRenderer's render)")
+    ap.add_argument("--root", action="append", help="a function the walk starts from (default: the Instrument's render and every engine row's per-segment entry)")
     ap.add_argument("--samples", action="append", help="a profile from tools/board_profile.py (more than one are added up): its hot functions are placed first")
     ap.add_argument("--budget", type=int, default=60 * 1024)   # of 64 KB: room for the linker's long-branch veneers
     ap.add_argument("--out", default="firmware/platform/itcm_functions.ld")

@@ -17,7 +17,6 @@ Script commands (one per line, `#` starts a comment; times are seconds):
     turn KNOB DELTA       turn a knob by DELTA detents;  KNOB = T1..T4 (top row) or B1..B4 (bottom row)
     mute LANE [0|1]       mute (default) or unmute a lane, 1..10;   solo A|B|C|all   mute every lane that plays on another part (all: unmute)
     governor on|off       the degrade governor (off: every voice stays, so a load measurement is not changed by it)
-    lean on|off           the CATHODE parts play through the lean voice or the CATHODE engine; stays until the next reset. The board's default build has only the lean voice: `off` does nothing
     preset A|B ID         load library preset ID into that part (ids as in the .PRS files and the export);   note N [VEL] / noteoff N: MIDI note on channel 16
     wait SEC              let the board run
     reset                 reset the board and wait until it has booted
@@ -42,7 +41,7 @@ MODES = "Play Step Sound Mixer Browse ProjectM Song Fx Save Record".split()
 KNOBS = {"T1": 0, "T2": 1, "T3": 2, "T4": 3, "B1": 4, "B2": 5, "B3": 6, "B4": 7}
 MAGIC, VERSION, N_EV, STRIP_ROWS, W, H = 0x4442474D, 6, 32, 10, 960, 540
 PARTS = "ABCDEFG"
-EV = {"keydown": 1, "keyup": 2, "layerdown": 3, "layerup": 4, "turn": 5, "mute": 6, "solo": 7, "governor": 8, "preset": 9, "note": 10, "voices": 11, "lean": 12, "lanepart": 13, "soak": 14}
+EV = {"keydown": 1, "keyup": 2, "layerdown": 3, "layerup": 4, "turn": 5, "mute": 6, "solo": 7, "governor": 8, "preset": 9, "note": 10, "voices": 11, "lanepart": 13, "soak": 14}
 STATUS = ["loops", "revision", "nowMs", "mode", "part", "playing", "songPlaying", "pattern", "step", "degrade", "loadLast10", "loadAvg10", "loadMax10",
           "overruns", "sdramFreeKb", "tilesSent", "presentUs", "toastOn"]   # words 36..53
 
@@ -301,8 +300,6 @@ def run_line(bd, line, lineno, out_dir):
             bd.send(EV["governor"], 0, 0 if f[1].lower() == "off" else 1)
         elif c == "lanepart":
             bd.send(EV["lanepart"], int(f[1]) - 1, PARTS.index(f[2].upper())); time.sleep(0.1)
-        elif c == "lean":     # lean on|off: the CATHODE parts play through the lean voice (a DBOY_LEAN build) or the CATHODE engine
-            bd.send(EV["lean"], 0, 0 if f[1].lower() == "off" else 1); time.sleep(0.3)
         elif c == "preset":   # preset PART(A-G) ID: load a library preset into a synth part (as the BROWSE list's OK does)
             bd.send(EV["preset"], PARTS.index(f[1].upper()), int(f[2])); time.sleep(0.3)
         elif c == "voices":   # voices PART(A-G) N: the part's VOICES setting

@@ -1,6 +1,6 @@
-// The audio render goldens: every scene below is rendered with the firmware's audio configuration (the lean voice, DBOY_COST_LEAN) and
-// compared against tests/audio/golden. Scenes: the factory projects through the whole instrument, the sampler alone, each effect, a spread of
-// library presets through lean::Part, and bench/render_ref's CATHODE patches.
+// The audio render goldens: every scene below is rendered with the firmware's audio configuration and compared against tests/audio/golden.
+// Scenes: the factory projects through the whole instrument, the sampler alone, each effect, a chord on each PRISM model, and the PRISM
+// presets of the library.
 //
 // Two builds of this file (tests/CMakeLists.txt). audio_golden_test builds the DSP with -ffp-contract=off, so the arithmetic cannot depend on
 // an inlining context, and its gate is exact: a scene passes when its render is bit-identical to the golden (the FNV-1a hash of every float).
@@ -31,18 +31,13 @@
 #include <string>
 #include <vector>
 
-#include <nemesis/dsp/CathodeOscCore.h>
-#include <nemesis/dsp/CathodeVoiceEngine.h>
-#include <nemesis/dsp/ForkConfig.h>
-
-#include "../../bench/render_ref_patches.h"
 #include "PresetHost.h"
 #include "app/Model.h"
 #include "app/CostBridge.h"
 #include "app/SampleLib.h"
 #include "audio/Instrument.h"
-#include "audio/PatchMap.h"
-#include "lean/LeanPart.h"
+#include "engines/Prism.h"
+#include "engines/Registry.h"
 
 using namespace app;
 
@@ -68,19 +63,6 @@ std::string toolchain() {
 struct Render { std::vector<float> lr; };   // interleaved L/R
 struct Scene { std::string name; std::function<void(Render&)> render; };
 
-void firmwareDsp() {   // the firmware's DSP settings (main.cpp), as tests/app/render_song.cpp sets them
-    nemesis::dsp::CathodeOscCore::setLazyMacro(true);
-    namespace fc = nemesis::dsp::fork;
-    fc::Config::idleMatrixSkip = true;
-    fc::Config::skipSilentSlots = true;
-    fc::Config::filterOversample = 2;
-    fc::Config::pdOversample = 4;
-    fc::Config::driveOversample = 2;
-    fc::Config::classicOversample = 0;
-    fc::Config::stereoTwin = true;
-    fc::Config::lanes = false;
-}
-
 SampleLib& factoryLib() {
     static SampleLib* lib = nullptr;
     static std::vector<int16_t> store;
@@ -94,7 +76,6 @@ SampleLib& factoryLib() {
 
 // The whole instrument playing `pj` for `seconds` from the top.
 void playProject(Project& pj, double seconds, Render& out) {
-    firmwareDsp();
     Transport tp;
     auto* inst = new audio::Instrument;
     inst->init(kRate, pj, tp, factoryLib());
@@ -162,35 +143,38 @@ Scene effect(const char* name, std::function<void(Project&)> set) {
             }};
 }
 
-// A library preset through lean::Part: a four-note chord held for 3/4 of a second, then released.
-Scene leanPreset(int id) {
-    return {"lean-" + std::to_string(id), [id](Render& o) {
-                firmwareDsp();
-                static audio::SharedTables tables;
-                static bool built = false;
-                if (!built) { tables.build(); built = true; }
-                static Sound part;
-                memset(&part, 0, sizeof part);
-                defaultSynthPages(audio::sounds::pagesOf(part));
-                if (!presetLoad(id) || !applyPresetIndex(audio::sounds::pagesOf(part), id)) { printf("FAIL lean-%d: no preset %d in the library\n", id, id); return; }
-                audio::Patch patch;
-                audio::makePatch(part, nullptr, 0, 0, patch);
-                lean::Params prm;
-                lean::makeParams(patch, tables, prm);
-                auto* lp = new lean::Part;
-                lp->init((float)kRate, tables);
-                const int notes[] = {48, 55, 60, 64};
-                for (int n : notes) lp->noteOn(n, 0.8f, prm);
-                const int blocks = (int)(1.0 * kRate / kBlock);
-                float l[kBlock], r[kBlock];
-                for (int b = 0; b < blocks; ++b) {
-                    if (b == blocks * 3 / 4) for (int n : notes) lp->noteOff(n);
-                    memset(l, 0, sizeof l);
-                    memset(r, 0, sizeof r);
-                    lp->render(l, r, kBlock);
-                    for (int i = 0; i < kBlock; ++i) { o.lr.push_back(l[i]); o.lr.push_back(r[i]); }
-                }
-                delete lp;
+// Lane 1's phrase with a chord (the presets scenes play it): eight notes, two chords, at 150 bpm.
+void writePhrase(Project& pj) {
+    pj.bpm = 150;
+    Ground& g = pj.grounds[0];
+    static const int8_t kNotes[] = {0, 7, 12, 7, 3, 10, 15, 10};
+    LaneHead& h = g.lanes[0];
+    h.root = 48;
+    h.len = 16;
+    for (int j = 0; j < 16; j += 2) {
+        StepCore& st = stepAt(g, 0, j);
+        st.flags = kStepOn;
+        st.note = kNotes[j / 2];
+        st.vel = j % 8 ? 90 : 120;
+        st.gate = 8;
+    }
+    for (const int j : {0, 8}) setLock(g, stepPos(0, j), lockKeyOfStep(LS_CHORD), 2);
+    refreshIdle(pj);
+}
+
+// One PRISM model at its defaults on lane 1, playing the phrase for two seconds (the old lean-<preset> scenes' place: a chord on the synth
+// voice by itself, every oscillator model once).
+Scene prismModel(int model) {
+    return {"prism-model-" + std::to_string(model), [model](Render& o) {
+                static Project pj;
+                makeNewProject(pj);
+                Sound& s = pj.sounds[0];
+                makeSound(s, core::unit::Prism, engines::paramsOf);
+                s.params[engines::prism::MODEL] = (int16_t)model;
+                s.voices = 4;
+                fitVoicesToBudget(pj, 0);
+                writePhrase(pj);
+                playProject(pj, 2.0, o);
             }};
 }
 
@@ -202,11 +186,11 @@ Scene presetLibrary() {
     return {"presets-library", [](Render& o) {
                 for (int k = 0; k < presetCount(); ++k) {
                     const int id = presetIdAt(k);
-                    if (presetEngine(id) != core::unit::Cathode) continue;   // (the engines' own presets are not CATHODE pages)
+                    if (presetEngine(id) != core::unit::Prism) continue;   // (the library's synth sounds: every card preset is PRISM since #368)
                     static Project pj;
                     makeNewProject(pj);
-                    pj.bpm = 150;
                     Sound& s = pj.sounds[0];
+                    makeSound(s, core::unit::Prism, engines::paramsOf);
                     s.colour[engines::colour::LEVEL] = 0;
                     s.voices = 2;   // what a preset with no voices of its own keeps (the factory's three): the old model's part A had two
                     if (!presetLoad(id)) { printf("FAIL presets-library: preset %d does not load\n", id); return; }
@@ -217,47 +201,9 @@ Scene presetLibrary() {
                         fitVoicesToBudget(pj, 0);
                     }
                     s.preset = (int16_t)id;
-                    Ground& g = pj.grounds[0];
-                    static const int8_t kNotes[] = {0, 7, 12, 7, 3, 10, 15, 10};
-                    LaneHead& h = g.lanes[0];
-                    h.root = 48;
-                    h.len = 16;
-                    for (int j = 0; j < 16; j += 2) {
-                        StepCore& st = stepAt(g, 0, j);
-                        st.flags = kStepOn;
-                        st.note = kNotes[j / 2];
-                        st.vel = j % 8 ? 90 : 120;
-                        st.gate = 8;
-                    }
-                    for (const int j : {0, 8}) setLock(g, stepPos(0, j), lockKeyOfStep(LS_CHORD), 2);
-                    refreshIdle(pj);
+                    writePhrase(pj);
                     playProject(pj, 1.0, o);
                 }
-            }};
-}
-
-// bench/render_ref's CATHODE patches, as render_ref plays them (five held notes), for half a second.
-Scene cathode(const render_ref::Patch& p) {
-    return {"cathode-" + p.name, [&p](Render& o) {
-                using namespace nemesis::dsp;
-                CathodeOscCore::setLazyMacro(false);
-                auto* eng = new CathodeVoiceEngine;
-                eng->prepare(kRate);
-                eng->setVoiceCount(5);
-                for (int v = 0; v < CathodeVoiceEngine::kMaxVoices; ++v) {
-                    auto& stage = eng->voiceAt(v).outputStage();
-                    p.setup(stage.voice());
-                    stage.amp().setAttackMs(5.0f);
-                    stage.amp().setDecayMs(30.0f);
-                    stage.amp().setSustain(0.8f);
-                    stage.amp().setReleaseMs(200.0f);
-                }
-                eng->reset();
-                for (int n : {36, 48, 55, 64, 76}) eng->noteOn(n, 0.8f);
-                const int frames = (int)(kRate / 2);
-                o.lr.reserve(2 * (size_t)frames);
-                for (int i = 0; i < frames; ++i) { auto s = eng->processSample(); o.lr.push_back((float)s.left); o.lr.push_back((float)s.right); }
-                delete eng;
             }};
 }
 
@@ -275,9 +221,8 @@ std::vector<Scene> scenes() {
     s.push_back(effect("chorus", [](Project& p) { p.fx.slots[0] = SLOT_CHORUS; for (int i : kPartA) setSend(p, i, 0, 110); }));   // (X10b: the chorus in slot A)
     s.push_back(effect("comp", [](Project& p) { p.fx.comp[0] = 1; p.fx.comp[1] = 50; p.fx.comp[2] = 6; }));
     s.push_back(effect("amp", [](Project& p) { p.fx.amp[0][0] = 2; p.fx.amp[0][1] = 100; p.fx.amp[7][0] = 4; p.fx.amp[7][1] = 70; }));   // (two amp slots: the first lane of each)
-    for (int id : {10, 22, 34, 52, 62, 77, 91, 119}) s.push_back(leanPreset(id));
+    for (int m = 0; m < engines::prism::kModelCount; ++m) s.push_back(prismModel(m));
     s.push_back(presetLibrary());
-    for (const auto& p : render_ref::patches()) s.push_back(cathode(p));
     return s;
 }
 

@@ -30,7 +30,7 @@ struct ViewRow {
 };
 
 // The faces of a place for the selected lane's engine: their names and, on a sound place, the page each one is. A sound face's page is either one
-// of today's pages (PG_*, CATHODE's and the sampler's, which keep their own drawings and rules) or a descriptor face (U02 #157): the host's
+// of today's pages (PG_*, the sampler's, which keep their own drawings and rules) or a descriptor face (U02 #157): the host's
 // shared COLOUR page, or a page of the engine's C3 row (EngineDesc::pages). Every page number is unique, so PanelState::page names it alone.
 struct Face {
     const char* name;

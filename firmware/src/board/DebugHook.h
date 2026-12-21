@@ -32,7 +32,7 @@ enum DebugEvent : uint8_t {
     DbgLoadPreset = 9,  // a = part, b = preset id: load it into that part as the BROWSE list's OK does
     DbgMidiNote = 10,   // a = note, b = velocity (0 = off): a note on MIDI channel 16, which plays the part on screen
     DbgPartVoices = 11, // a = part, b = VOICES (1..8): the MIXER knob, set directly
-    DbgLean = 12,       // b = 1 the CATHODE parts play through the lean voice / 0 through the CATHODE engine (only in a DBOY_LEAN build): A/B on the board
+    // 12 was DbgLean (the CATHODE A/B, gone with CATHODE): kept free so the script's numbers hold
     DbgLanePart = 13,   // a = lane, b = part: the lane plays on that part, in the pattern on screen
     DbgSoak = 14        // b = rounds: the card test (board/CardSoak.h). A TEST CARD ONLY: it writes
 };
@@ -116,14 +116,12 @@ void debugHookInit();
 // Main loop, once a pass: runs the pending events and the strip request. `canvas` holds the last frame drawn.
 // `setGovernor` switches the degrade governor (a function pointer, so this header stays free of the DSP headers, which want their own compile flags).
 using DebugGovernorFn = void (*)(bool on);
-using DebugLeanFn = void (*)(bool on);   // null when the lean voice is not built in
-void debugHookService(app::Ui& ui, app::Project& pj, DebugGovernorFn setGovernor, DebugLeanFn setLean, const gfx::Canvas& canvas);
+void debugHookService(app::Ui& ui, app::Project& pj, DebugGovernorFn setGovernor, const gfx::Canvas& canvas);
 #else
 inline void debugHookEarly() {}
 inline void debugHookInit() {}
 using DebugGovernorFn = void (*)(bool);
-using DebugLeanFn = void (*)(bool);
-inline void debugHookService(app::Ui&, app::Project&, DebugGovernorFn, DebugLeanFn, const gfx::Canvas&) {}
+inline void debugHookService(app::Ui&, app::Project&, DebugGovernorFn, const gfx::Canvas&) {}
 #endif
 
 }  // namespace board
