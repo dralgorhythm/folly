@@ -1021,6 +1021,7 @@ void Instrument::startCathode(const Ev& e) {
         ev.vel = (uint8_t)(v127 < 1 ? 1 : v127);
         ev.step = core::kNoStep;
         ev.ratchet = 1;
+        ev.gate = 0xFFFF;   // held: the note ends at endLaneNote (a step's gate, a key's release); gate 0 makes PRISM and FM ring as one-shots
         ev.tick = e.tick;
         ev.origin = e.live ? core::Origin::Live : core::Origin::Step;
         const uint32_t c1 = cyclesFn_ ? cyclesFn_() : 0;
