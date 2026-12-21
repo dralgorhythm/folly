@@ -156,11 +156,11 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
     constexpr int kBubbleRows = 4;
     if (s.lastCall && s.lastCall <= kSingle && d.now < kBubbleRows) {
         const char* say = s.lastCall == kBobCall ? "BOB!" : "SINGLE!";
-        const int w = gfx::Canvas::measure(gfx::fonts::kDisplay700_16, say) + 18;
+        const int w = gfx::Canvas::measure(gfx::fonts::kDisplay600_16, say) + 18;
         c.fill(kBubbleX, kBubbleY, w, 27, kPaper, 255, 6);
         c.stroke(kBubbleX, kBubbleY, w, 27, 2, kInk, false, 255, 6);
         c.fill(kBubbleX - 6, kBubbleY + 21, 9, 6, kPaper);
-        c.text(gfx::fonts::kDisplay700_16, kBubbleX + w / 2, kBubbleY + 5, say, kInk, gfx::Align::Center);
+        c.text(gfx::fonts::kDisplay600_16, kBubbleX + w / 2, kBubbleY + 5, say, kInk, gfx::Align::Center);
     }
 }
 

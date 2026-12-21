@@ -38,6 +38,6 @@ sampler has no row yet, so its faces are a table in Views.cpp.
 | FM | EXCITE | BODY | COLOUR, COLOUR+ |
 | MODAL | EXCITE | BODY | COLOUR, COLOUR+ |
 | STRING | EXCITE | BODY | COLOUR, COLOUR+ |
-| PRISM | OSC | FILTER, AMP | COLOUR, LFO, COLOUR+ |
+| PRISM | OSC, OSC 2 | FILTER, AMP | COLOUR, LFO, COLOUR+ |
 
 Screens: 38. Deepest key: 3 faces (soft ceiling 3).
