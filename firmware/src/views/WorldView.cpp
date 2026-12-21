@@ -40,7 +40,7 @@ void frame(const app::ViewSource& ui, void* st) {
 
 const gfx::Backdrop* backdrop(const void* st) { return static_cast<const State*>(st)->bd; }
 
-constexpr uint32_t kAccent = 0xf0c060, kDim = 0x6c7882;
+constexpr uint32_t kAccent = 0xf0c060, kDim = 0x8a7e6e;
 
 void draw(gfx::Canvas& c, const void* st, Rect a) {
     const State& s = *static_cast<const State*>(st);
