@@ -23,6 +23,8 @@ static bool splashState(const char* name, std::vector<uint16_t>& fb) {
     static uint8_t arena[64 * 1024];
     static uint16_t strip[gfx::kWidth * 20];
     gfx::Canvas cv(arena, sizeof(arena));
+    if (!splashScenery()) return false;   // the site's picture is the full one
+    gfx::setSplashScenery(splashScenery());
     gfx::drawSplash(cv, gfx::SplashState{(uint8_t)phase, (uint8_t)lit});
     fb.assign((size_t)gfx::kWidth * gfx::kHeight, 0);
     for (int y = 0; y < gfx::kHeight; y += 20) {

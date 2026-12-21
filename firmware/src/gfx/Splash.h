@@ -9,8 +9,10 @@
 // The start-up picture (design section 18): the word folly in stone on the far bank of a pond, under an arch of the eight world
 // emblems. The stones light from both feet as start-up finishes, so the arch closes when the instrument is ready. The moon has a
 // phase picked at each power-on, and its path on the water is as wide as it is lit.
-// The scenery is baked (tools/art/splash.py writes SplashArt.cpp), in flash because the picture is up before the card is mounted.
-// The moon, the stones and their reflections are drawn here with fills on the 3 px art grid.
+// The scenery is baked (tools/art/splash.py) and lives on the card, CATHODE/BD/SPLASH.NBD: main.cpp reads it once the card is mounted
+// and hands it over with setSplashScenery. Until then, or with no file, the picture is the plain mark: the word in stone from its grid
+// on the night sky, under the same moon and stones. The moon, the stones, their reflections and the word are drawn here with fills on the
+// 3 px art grid; only the tables (SplashArt.cpp, a few KB) are in flash.
 namespace gfx {
 
 struct SplashState {
@@ -18,6 +20,8 @@ struct SplashState {
     uint8_t lit = 0;      // stones lit, 0..splash::kStoneCount, in the start-up order
 };
 
+struct Backdrop;
+void setSplashScenery(const Backdrop* scenery);   // nullptr: the plain mark. Kept, not copied: it must outlive the start-up
 void drawSplash(Canvas& cv, const SplashState& s);
 
 namespace splash {
@@ -34,8 +38,10 @@ struct Span { int16_t l, r; };
 struct EmblemRow { uint16_t fill, lit, dark; };   // bit k: column k. fill: the colour; lit: its lighter edge; dark: a lamp left off
 struct Stone { int16_t x, y; uint32_t colour; EmblemRow rows[kEmblem]; };   // x, y: top left, art px
 
-extern const uint8_t kScenery[];
-extern const size_t kSceneryBytes;
+constexpr int kWordRows = 13;          // the word's grid, rows of cells
+struct Word { int16_t x, y; uint8_t scale, cols; uint64_t rows[kWordRows]; };   // top left in art px, art px a cell; bit k of a row: cell k
+
+extern const Word kWord;
 extern const Span kPond[kPondRows];
 extern const int8_t kRipple[kPondRows];
 constexpr int kPhases = 256;   // the moon's phase is a byte

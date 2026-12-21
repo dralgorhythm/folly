@@ -45,6 +45,24 @@ inline const gfx::BackdropShelf& testBackdrops() {
     return shelf;
 }
 
+// The start-up picture's scenery, as the card holds it (CATHODE/BD/SPLASH.NBD; tools/art/splash.py writes content/art/splash.nbd)
+inline const gfx::Backdrop* splashScenery() {
+    static gfx::Backdrop bd;
+    static std::vector<uint8_t> bytes;
+    static bool ok = false, loaded = false;
+    if (loaded) return ok ? &bd : nullptr;
+    loaded = true;
+    const std::string here = __FILE__, path = here.substr(0, here.rfind('/')) + "/../../content/art/splash.nbd";
+    if (FILE* f = fopen(path.c_str(), "rb")) {
+        uint8_t buf[4096];
+        size_t n;
+        while ((n = fread(buf, 1, sizeof buf, f)) > 0) bytes.insert(bytes.end(), buf, buf + n);
+        fclose(f);
+        ok = gfx::Backdrop::parse(bytes.data(), bytes.size(), bd);
+    }
+    return ok ? &bd : nullptr;
+}
+
 struct QuietSink : app::NoteSink {
     int32_t noteOn(const app::NoteStart&, int) override { return 0; }
     void noteOff(int, int32_t, int) override {}
@@ -347,6 +365,7 @@ inline const ScreenStateList& screenStates() {
         {"mark", [](Rig&) {}},
         {"mark_ready", [](Rig&) {}},
         {"mark_new_moon", [](Rig&) {}},
+        {"mark_nocard", [](Rig&) {}},
     };
     return states;
 }
@@ -363,9 +382,11 @@ inline size_t renderScreen(const std::string& name, const ScreenSetup& setup, st
     if (name == "toast") r.ui->say("LANE 1 MUTED");
     gfx::Canvas cv(arena, sizeof(arena));
     r.ui->settle();
+    if (name.rfind("mark", 0) == 0) gfx::setSplashScenery(name == "mark_nocard" ? nullptr : splashScenery());   // before the card, or none
     if (name == "mark") gfx::drawSplash(cv, gfx::SplashState{});
     else if (name == "mark_ready") gfx::drawSplash(cv, gfx::SplashState{200, gfx::splash::kStoneCount});
     else if (name == "mark_new_moon") gfx::drawSplash(cv, gfx::SplashState{0, 3});
+    else if (name == "mark_nocard") gfx::drawSplash(cv, gfx::SplashState{72, 2});
     else gfx::drawScreen(cv, *r.ui);
     for (int y = 0; y < gfx::kHeight; y += 20) {   // strip by strip, as on the board
         const int rows = gfx::kHeight - y < 20 ? gfx::kHeight - y : 20;

@@ -70,6 +70,9 @@ class Card {
     // writes it). At boot, before openPool: the lowest cap::kBackdrops ids are read whole into SDRAM, in ascending order, and stay there; a damaged
     // file, or one past the shelf, is counted in shelf.skipped. Returns how many are on the shelf. Never during play.
     int loadBackdrops(gfx::BackdropShelf& shelf);
+    // The start-up picture's scenery, /CATHODE/BD/SPLASH.NBD (gfx/Splash.h; tools/art/splash.py writes it): read whole into SDRAM, kept for good.
+    // false: no card, no file, or a damaged one, and the start-up shows the plain mark.
+    bool loadSplash(gfx::Backdrop& bd);
 
     // ---- kits: /CATHODE/KITS/*.KIT (app/Kit.h, C07 #335). At start-up, never during play: the first cap::kKitBank files by name are read
     // into the bank (a project file renamed .KIT reads as a kit too); a damaged one, or one past the bank, is counted in `skipped`. Returns
