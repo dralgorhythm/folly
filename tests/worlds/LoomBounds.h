@@ -37,6 +37,15 @@ constexpr int kRank0PerChannelPerBarMin = 1;
 constexpr int kErrorShareDivMin = 8;
 constexpr int kGhostVelMax = 64;
 
+// Demo deputy additions (research/kernel-bounds.md, reviewed 2026-12-21).
+// Every world: each reading moves >= 15% of full scale over one cycle or 8 bars in at least one preset.
+constexpr int kReadingMovePct = 15;
+// Loom (1): in Herringbone TENSION spans >= 25% of full scale over one period; PHASE rises through each repeat and
+// falls once at its end. (2) Accent: the rank-0 crossings' mean velocity >= 16 above the mean of ranks 2 and up.
+// (3) The strum: one pick's hits span <= kFlight ticks, in channel order, and the order turns every pick.
+constexpr int kHerringboneTensionSpanPct = 25;
+constexpr int kAccentGap = 16;
+
 // Contract rules: no channel under the 6-tick gap; velocity <= 127; state <= cap::kWorldBytes; CYCLE with
 // Mischief 0 loops exactly; rank and value a pure function of the inputs.
 constexpr int kMinSameChannelGap = 6;

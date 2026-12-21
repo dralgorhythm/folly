@@ -51,7 +51,8 @@ constexpr uint8_t kGhostVel = 44;   // a warp caught up by mistake
 // error: about one warp a pick at the top across the eight, never the whole cloth.
 constexpr uint32_t kMischiefScale = 48;
 
-constexpr int kValueRun = 7;        // a float this long (in picks after its crossing) reads value 127
+constexpr int kValueRun = 7;
+constexpr int kTensionFull = cap::kStepsPerBeat;   // a float as long as a beat reads full TENSION        // a float this long (in picks after its crossing) reads value 127
 
 int treadle(const Draft& d, uint32_t p) {
     if (!d.repeat) return (int)(p % kRow[d.weave].shafts);
@@ -112,12 +113,12 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
         out.hits[out.n++] = WorldHit{(uint8_t)w, ghost ? kGhostVel : kVel[rank], (uint8_t)(run * 127 / kValueRun), rank};
     }
 
-    // Readings. Tension: the longest float now over (a twill's FLOAT, a herringbone's turn, a skipped thread's
+    // Readings. Tension: the longest float now over, full at a beat (a twill's FLOAT, a herringbone's turn, a skipped thread's
     // float). Phase: the pick in the draft's repeat. Spread: the share of warps up.
     int longest = 0;
     for (int w = 0; w < kWarps; ++w)
         if ((s.lifted >> w & 1) && s.run[w] + 1 > longest) longest = s.run[w] + 1;
-    out.readings[0] = (uint16_t)(longest >= kWarps ? 65535 : longest * 65535 / kWarps);
+    out.readings[0] = (uint16_t)(longest >= kTensionFull ? 65535 : longest * 65535 / kTensionFull);
     const uint32_t per = (uint32_t)period(s.d);
     out.readings[1] = (uint16_t)((s.pick % per) * 65536 / per);
     out.readings[2] = (uint16_t)(__builtin_popcount(s.lifted) * 65535 / kWarps);

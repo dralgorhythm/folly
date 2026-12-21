@@ -190,6 +190,52 @@ static void testReadings() {
     }
 }
 
+// The demo deputy's additions: readings that a LISTEN can hear, the comb's accent, the strum's order.
+static void testDeputyAdditions() {
+    const int bars = 8;
+    for (int rd = 0; rd < cap::kReadings; ++rd) {
+        int best = 0;
+        for (int p = 0; p < loom::kPresets; ++p) {
+            const Run r = run(preset(p), kSeeds[0], bars);
+            const std::vector<uint16_t>& v = rd == 0 ? r.tension : rd == 1 ? r.phase : r.spread;
+            const int span = (int)*std::max_element(v.begin() + kTicksPerBar, v.end()) - (int)*std::min_element(v.begin() + kTicksPerBar, v.end());
+            best = std::max(best, span * 100 / 65535);
+        }
+        CHECK(best >= bounds::kReadingMovePct, "%s moves only %d%% in its liveliest preset", loom::kDesc.readingName[rd], best);
+        printf("  %-8s moves %d%% of full scale (liveliest preset, %d bars)\n", loom::kDesc.readingName[rd], best, bars);
+    }
+    const Run h = run(preset(loom::kHerringbone), kSeeds[0], 4);
+    const Tick perT = (Tick)bounds::kPeriod[loom::kHerringbone] * cap::kTicksPerStep;
+    const auto t0 = h.tension.begin() + kTicksPerBar, t1 = t0 + perT;
+    const int span = ((int)*std::max_element(t0, t1) - (int)*std::min_element(t0, t1)) * 100 / 65535;
+    CHECK(span >= bounds::kHerringboneTensionSpanPct, "Herringbone TENSION spans %d%% of a period", span);
+    int falls = 0;
+    for (Tick t = kTicksPerBar + 1; t < kTicksPerBar + 3 * perT; ++t) falls += h.phase[t] < h.phase[t - 1];
+    CHECK(falls == 3, "Herringbone PHASE fell %d times over 3 repeats", falls);
+    for (int p = 0; p <= loom::kPresets; ++p) {   // every preset, then a 3-up twill (ranks 0..2)
+        uint8_t k[kKnobs];
+        memcpy(k, preset(p < loom::kPresets ? p : loom::kHerringbone), kKnobs);
+        if (p == loom::kPresets) k[loom::kFloat] = 127;
+        const Run r = run(k, kSeeds[0], bounds::kBars);
+        long s0 = 0, n0 = 0, s2 = 0, n2 = 0;
+        for (const groove::Hit& x : r.hits) {
+            if (x.rank == 0) { s0 += x.vel; ++n0; }
+            if (x.rank >= 2) { s2 += x.vel; ++n2; }
+        }
+        if (n0 && n2) CHECK(s0 / n0 >= s2 / n2 + bounds::kAccentGap, "accent: crossings %ld vs ranks 2+ %ld", s0 / n0, s2 / n2);
+        // the strum: per pick, hits in channel order (up on even picks, down on odd), within kFlight
+        for (size_t i = 0; i < r.hits.size();) {
+            const uint32_t pick = r.hits[i].tick / cap::kTicksPerStep;
+            size_t j = i;
+            while (j < r.hits.size() && r.hits[j].tick / cap::kTicksPerStep == pick) ++j;
+            CHECK(r.hits[j - 1].tick - r.hits[i].tick <= loom::kFlight, "pick %u spans %u ticks", pick, r.hits[j - 1].tick - r.hits[i].tick);
+            for (size_t q = i + 1; q < j; ++q)
+                CHECK(pick & 1 ? r.hits[q].channel < r.hits[q - 1].channel : r.hits[q].channel > r.hits[q - 1].channel, "pick %u strums out of order", pick);
+            i = j;
+        }
+    }
+}
+
 static void testMischief() {
     for (int p = 0; p < loom::kPresets; ++p) {
         const Run base = run(preset(p), kSeeds[1], bounds::kBars);
@@ -359,6 +405,7 @@ int main() {
     testPeriod();
     testDraft();
     testReadings();
+    testDeputyAdditions();
     testMischief();
     testCycleLoops();
     testEnergySubset();

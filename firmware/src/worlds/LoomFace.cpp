@@ -210,7 +210,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
     spools(c);
     warpThreads(c, fell);
     heddles(c, s.lifted);
-    cloth(c, s.cloth, rows, in.readings[0] >= 65535 * 3 / kWarps);
+    cloth(c, s.cloth, rows, in.readings[0] >= 65535 / 4 * 3);   // ring it from three picks over (TENSION reads a beat-long float as full)
     pencilDraft(c, d, s.pick + (s.begun ? 1u : 0u), fell);
     shuttle(c, s.pick & 1 ? kLx0 + 6 : kLx1 - 102, fell - 9);
     const int per = period(d);
