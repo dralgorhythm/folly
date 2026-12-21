@@ -206,6 +206,7 @@ using ScreenStateList = std::vector<std::pair<std::string, ScreenSetup>>;
 inline const ScreenStateList& screenStates() {
     static const ScreenStateList states = {
         {"play", [](Rig&) {}},
+        {"play_demo", [](Rig& r) { makeDemo(*r.pj); }},   // HOME on the demo: every lane names its sound (a preset's name; a sampler's sample)
         {"play_sel", [](Rig& r) {
              r.ui->layerDown(3); r.ui->layerUp(3);
              r.st(3, 2).flags = kStepOn; r.lock(3, 1, lockKey(PG_FLT1, 1), 90); r.chord(3, 4, 2); r.sound(1).mute = 1;
@@ -433,8 +434,9 @@ inline const ScreenStateList& screenStates() {
 }
 
 // One state drawn through the strip rasteriser the board uses, as RGB565 (gfx::kWidth x gfx::kHeight). Returns the display list's size in bytes
-// (SIZE_MAX if it overflowed). shippedPresets() must have run: the library as the card would give it.
-inline size_t renderScreen(const std::string& name, const ScreenSetup& setup, std::vector<uint16_t>& fb) {
+// (SIZE_MAX if it overflowed). shippedPresets() must have run: the library as the card would give it. `cuts`, when given, gets how many texts
+// were cut with an ellipsis (a label or value that doesn't fit its place).
+inline size_t renderScreen(const std::string& name, const ScreenSetup& setup, std::vector<uint16_t>& fb, int* cuts = nullptr) {
     static uint8_t arena[192 * 1024];
     static uint16_t strip[gfx::kWidth * 20];
     fb.assign((size_t)gfx::kWidth * gfx::kHeight, 0);
@@ -455,5 +457,6 @@ inline size_t renderScreen(const std::string& name, const ScreenSetup& setup, st
         cv.raster(strip, y, rows);
         memcpy(&fb[(size_t)y * gfx::kWidth], strip, sizeof(uint16_t) * gfx::kWidth * rows);
     }
+    if (cuts) *cuts = cv.cuts();
     return cv.overflowed() ? (size_t)-1 : cv.used();
 }
