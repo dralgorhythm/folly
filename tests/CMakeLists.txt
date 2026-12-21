@@ -515,6 +515,12 @@ target_compile_definitions(fx_slots PRIVATE FX_HALF_RATE=1)
 target_compile_options(fx_slots PRIVATE -fsingle-precision-constant)
 target_link_libraries(fx_slots PRIVATE fw_dsp_float)
 add_test(NAME fx_slots COMMAND fx_slots)
+add_executable(fx_plate_flat fx/fx_plate_flat.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # FxPlate's flat loop is the masked loop, bit for bit
+target_include_directories(fx_plate_flat PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_definitions(fx_plate_flat PRIVATE FX_HALF_RATE=1)
+target_compile_options(fx_plate_flat PRIVATE -fsingle-precision-constant)
+target_link_libraries(fx_plate_flat PRIVATE fw_dsp_float)
+add_test(NAME fx_plate_flat COMMAND fx_plate_flat)
 add_executable(fx_duck fx/fx_duck.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # DUCK: the pump's shape, no click, amount 0 untouched
 target_include_directories(fx_duck PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_definitions(fx_duck PRIVATE FX_HALF_RATE=1)

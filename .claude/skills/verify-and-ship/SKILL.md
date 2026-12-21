@@ -57,7 +57,8 @@ them, read them, and ship. Canonical process doc: `docs/WORKFLOW.md`.
 - **Two-sided lines.** Kernels rows (±3%) and `ITCM hot bytes placed` (±512 B) fail when you are
   *better* than the line too: a line that lags stops gating. Red for "under" or "rose" is not a
   regression; lower or raise the line to the printed figure in the same PR (a tightening, no
-  manifest line).
+  manifest line). Peak rows also have an absolute ceiling (`## Kernel ceilings`): several legal
+  +3% PRs can't add up past it; raising one is a loosening.
 
 ## Golden screen gate
 

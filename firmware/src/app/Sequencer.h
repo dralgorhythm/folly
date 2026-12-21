@@ -53,7 +53,7 @@ class NoteSink {
 class Sequencer {
    public:
     Sequencer(Project& pj, Transport& tp, NoteSink& sink) : pj_(pj), tp_(tp), sink_(sink) {}
-    void setSampleRate(double sr) { sr_ = sr; }
+    void setSampleRate(double sr) { sr_ = sr; clockBpm_ = -1; }   // (a run's tick clock takes the new step length at its next step)
 
     // The block [now, now + frames). `nowMs` stamps the lane hit flashes for the LEDs.
     void process(int frames, uint32_t nowMs);
@@ -104,6 +104,11 @@ class Sequencer {
     void worldView(int slot, worlds::SlotView& out) const { worlds::view(worlds_[slot].slot, worlds_[slot].next, out); }
     // World ticks a slot has run since PLAY (the diagnostics, and the test of the one-dear-thing-per-block rule)
     uint32_t worldTicks(int slot) const { return worlds_[slot].ticks; }
+    // The playing Ground's tempo and swing, or the project's where it follows them (kFollowBpm, kFollowSwing). The Ground's own are read at each
+    // step line, at PLAY and while stopped (readTempo), so a Ground that lands with its own takes hold at its first step (process: the tick
+    // clock's next step); an outside clock sets the time.
+    int bpm() const { return groundBpm_ == kFollowBpm ? pj_.bpm : groundBpm_; }
+    int swing() const { return tp_.clockExt ? 0 : groundSwing_ == kFollowSwing ? pj_.swing : groundSwing_; }
 
    private:
     uint32_t (*cyc_)() = nullptr;
@@ -133,6 +138,8 @@ class Sequencer {
         uint32_t token;       // an effects lock: the set it belongs to
         uint8_t fx;           // 0 a note (start or end), 1 an effects lock takes hold, 2 it lets go
         uint8_t ghost;        // a world hit: its lane step + 1, lit on the lane's ghost row when it starts; 0 none
+        uint8_t side;         // a shadowed world's hit (TEMP, app/Temp.h): sideTag(); 0 an ordinary event. Decided when it is due (sidePlays)
+        int8_t notch;         // a shadowed world's hit: what PRINT keeps when it sounds (tapHit's notch)
         bool start;
         NoteStart note;
     };
@@ -199,8 +206,6 @@ class Sequencer {
     }
     int groundLen() const { return groundLen(tp_.pat < kGrounds ? tp_.pat : 0); }   // steps before the playing Ground wraps
     int groundLen(int gi) const { return pj_.grounds[gi].bars * cap::kStepsPerBar; }
-    int bpm() const { return pj_.bpm; }
-    int swing() const { return tp_.clockExt ? 0 : pj_.swing; }   // a clock from outside sets the time
     int rootOf(int li) const { return laneSampler(li) ? 0 : laneRoot(li); }   // what a step's note is counted from (a sampler: semitones)
     // Which pass of lane li step line `place` of the playing Ground is in, counted since the Ground landed (or PLAY): what COND_FIRST and A of B
     // read. A lane shorter than its Ground passes several times in each of the Ground's; `place` may be groundLen() (the next pass's first line).
@@ -250,6 +255,18 @@ class Sequencer {
     void landDue(core::Tick t, uint32_t place, bool all);   // the landings due on this step line (all: every one, now)
     void energize(core::Tick t, uint32_t place);   // this step line's Energy, from the landed FILL hold and the Ground's rest
     bool lastHitOfBar(int li, uint32_t place, bool lift) const;   // no later step of this bar plays on lane li at this Energy
+    // ---- TEMP (app/Temp.h, design L12)
+    void tempLand(core::Tick t, const core::Landing& l);   // a release lands on tick t: the log's values home (GLIDE: the listen points glide)
+    void tempEarly(uint64_t end);   // a release whose line falls in this block lands at its start, so the block's recompose plays home on the line
+    void glide();                   // the gliding values, one more block of their way home
+    void glidesEnd();               // every glide at home now (STOP, a new TEMP)
+    void shadows(int s);            // slot s's shadow: started when TEMP moved its knobs, kept or handed back (runWorlds, before the slot runs)
+    static uint8_t sideTag(int s, int par, bool home) { return (uint8_t)(1 + s * 4 + par * 2 + (home ? 1 : 0)); }
+    bool sidePlays(const Ev& e) const {   // a tagged hit sounds from its side of the landing: the tweaked copy before it, the home copy from it
+        const int t = e.side - 1;
+        const core::Tick land = shadowLand_[t >> 2][(t >> 1) & 1];
+        return (t & 1) ? e.note.tick >= land : e.note.tick < land;
+    }
     // ---- world slots (Sequencer.cpp, "worlds"). A slot runs `lead` ticks ahead of the transport (worlds::lead, C2), one tick as it falls due.
     struct WorldRun {
         worlds::Slot slot;
@@ -270,23 +287,24 @@ class Sequencer {
         core::Tick t;
         uint8_t lane, vel, value, rank;
         uint8_t from;    // the world slot that proposed it, kFromSteps for a step
-        uint8_t taken;   // a bit per slot that has heard it (or may never)
+        uint8_t taken;   // a bit per slot that has heard it (or may never); a shadow's home copy of slot s is bit kWorldSlots + s
+        uint8_t side;    // a shadowed slot's proposal: its sideTag (TEMP); 0 an ordinary hit
     };
     static constexpr uint8_t kFromSteps = 0xff;
     static constexpr int kHeard = 32;   // a ring: two heard lanes' hits for the few steps a slot runs ahead
     void startWorlds();
-    void startWorld(int s, int gi, core::Tick at);
+    void startWorld(WorldRun& r, int s, int gi, core::Tick at);
     void setLeads(int gi);
     void runWorlds(uint64_t end, uint32_t nowMs, bool stepped);
     void nextWorldStep();
     bool due(core::Tick transportTick, uint64_t end, Due& d) const;
-    void tickWorld(int s, uint32_t nowMs);
+    void tickWorld(int s, bool home, uint32_t nowMs);   // home: the shadow's home copy of slot s (TEMP), silent until the landing
     void placeOf(uint32_t gstep, int& gi, int& ps) const;
-    void tapHit(int s, int gi, int ps, const worlds::TimedHit& h, core::Tick at, uint32_t nowMs);
+    void tapHit(int s, int gi, int ps, const worlds::TimedHit& h, core::Tick at, uint32_t nowMs, uint8_t side);
     void chordNow(int gi, int& degree, int& scale) const;
     int worldPitch(int li, int gi, const LaneHead& lh, int value, core::Tick at, bool fill, int& notch) const;
-    void hear(int li, core::Tick t, int vel, int value, int rank, uint8_t from);
-    int heardBy(int s, int li, core::Tick w, worlds::WorldHit* out, int cap);
+    void hear(int li, core::Tick t, int vel, int value, int rank, uint8_t from, uint8_t side = 0);   // side: a shadowed slot's sideTag, else 0
+    int heardBy(int s, bool home, int li, core::Tick w, worlds::WorldHit* out, int cap);
     void syncLane(int li, uint32_t nowMs, int laneStep);
     int pickSlice(const SliceMap& m, int li, int stepIx, int pos, uint32_t k, uint8_t& rev);
     void pushFxLocks(int li, int part, const Lock* locks, int n, core::TickPos here, core::TickPos until);
@@ -301,7 +319,7 @@ class Sequencer {
     bool patternEnd();            // false: a song that stops has ended
     void push(const Ev& e);
     void dropStarts();
-    void deliver(uint64_t end);
+    void deliver(uint64_t end, uint32_t nowMs);
     uint64_t timeOf(const Ev& e) const;
     uint64_t lineSample(core::TickPos line);   // down(ticks_.sampleOf(line)), kept for the step being read (lineKey_)
     void playLive(int frames);   // the lane keys played on HOME since the last block (Transport::live), each on its own sample
@@ -347,6 +365,26 @@ class Sequencer {
     uint32_t heardLanes_ = 0;     // the lanes a slot hears, set at each step line (step())
     uint32_t worldStep_ = 0;      // the first step any slot's next tick can fall due in: before it, a block skips the world section (seq.block)
     uint32_t clockGen_ = 0;       // counts the tick clock's new anchors (PLAY, a tempo or swing edit, an outside clock's step)
+    // TEMP's shadow worlds (app/Temp.h): a slot whose knobs TEMP moved runs a home copy beside it, on the home knobs, until the landing hands
+    // the lanes back to it. Each queued shadow hit names its slot and the shadow's parity, so a new shadow never judges an old one's hits.
+    struct Shadow {
+        bool on = false;
+        bool landed = false;     // the release landed at shadowLand_: the copies run on until the tweaked one has proposed all before it
+        uint8_t par = 0;         // which of the slot's two landing ticks this shadow's hits read
+        uint8_t home[cap::kWorldKnobs + 1] = {};   // the home copy's knobs and MISCHIEF (TempLog::worldHome when it started)
+    };
+    WorldRun home_[cap::kWorldSlots];
+    Due dueHome_[cap::kWorldSlots];
+    Shadow shadow_[cap::kWorldSlots];
+    core::Tick shadowLand_[cap::kWorldSlots][2] = {};   // per slot and parity: the landing tick (~0: not landed, the tweaked copy plays)
+    static_assert(cap::kWorldSlots * 2 <= 8, "HeardHit::taken holds the home copies' bits too");
+    // GLIDE: the listen points on their way home, over a beat from the landing
+    struct Glide { uint32_t off; int16_t from, to, last; };
+    Glide glides_[cap::kTempEdits];
+    int nGlide_ = 0;
+    uint64_t glideFrom_ = 0;
+    uint32_t glideLen_ = 1;   // samples
+    uint64_t earlyAt_ = ~0ull;   // the block tempEarly last looked at (process() calls it once a block)
     HeardHit heard_[kHeard] = {};
     uint8_t heardAt_ = 0;
     uint64_t ghost_[kLanes] = {};
@@ -358,6 +396,10 @@ class Sequencer {
     uint16_t followers_[kLanes] = {};   // FOLLOW: a bit per lane following lane i (findFollowers)
     uint32_t followLanes_ = 0;   // the lanes whose SOURCE was FOLLOW at the last step line (none: followers_ is all clear)
     uint32_t groundPass_ = 0;     // passes of the playing Ground since it landed or PLAY (lanePass)
+    uint16_t groundBpm_ = kFollowBpm;     // the playing Ground's own tempo and swing (bpm, swing), as readTempo last read them
+    uint8_t groundSwing_ = kFollowSwing;
+    int clockBpm_ = -1, clockSwing_ = -1;   // the tempo and swing the tick clock runs at (process: a new one takes hold at the next step)
+    void readTempo() { const Ground& g = ground(); groundBpm_ = g.bpm; groundSwing_ = g.swing; }
     static_assert(kLanes <= 16, "early_ has a bit per lane");
 };
 

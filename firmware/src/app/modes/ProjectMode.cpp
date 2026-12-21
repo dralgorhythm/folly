@@ -13,7 +13,11 @@ int ProjectMode::sub() const { return info() ? 1 : exportRow() ? 2 : 0; }
 
 void ProjectMode::bindings(Bind b[8]) const {
     if (info()) {
-        if (row_ == 0) { setBind(b, 0, BD::Key); setBind(b, 1, BD::Scale); setBind(b, 2, ClockSrc); return; }
+        if (row_ == 0) {
+            setBind(b, 0, BD::Key); setBind(b, 1, BD::Scale); setBind(b, 2, ClockSrc);
+            setBind(b, 4, BD::TempRelease); setBind(b, 5, BD::TempLand);   // TEMP's, per project (design L12)
+            return;
+        }
         setBind(b, 0, BD::MidiCh); setBind(b, 1, BD::MidiNote); setBind(b, 2, MidiShared);
         return;
     }

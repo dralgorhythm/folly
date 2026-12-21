@@ -230,10 +230,10 @@ hits 383
 4416 6 100 0
 4464 2 64 0
 4476 2 69 0
-4560 2 127 0
-4568 2 127 0
+4560 2 125 0
+4568 2 125 0
 4569 2 68 0
-4576 2 127 0
+4576 2 125 0
 4608 0 124 0
 4608 2 64 0
 4608 6 100 0
@@ -394,6 +394,6 @@ energy 3
 shot opening 8d0dcec647f0c2e8
 shot build 4c1eb4fc1cdbf562
 shot break 4cd52d562ecb8140
-shot fill fc7a113bdc027d68
+shot fill 0205e93c050a4d55
 shot tight 14d1207cca427e3a
 shot end 95ca2ce2aeacb395

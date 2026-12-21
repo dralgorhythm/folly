@@ -77,6 +77,8 @@ void sampled(Project& pj, int lane, int sample, int level, bool choke = false) {
     pg[lanePageIndex(PG_SMP)][0] = (int16_t)sample;
     pg[lanePageIndex(PG_SMP)][7] = (int16_t)level;
     if (choke) pg[lanePageIndex(PG_SAMP)][7] = 1;
+    if (sample == KICK_808 || sample == KICK_PUNCH)   // a kick holds the floor under FILL
+        for (Ground& g : pj.grounds) g.lanes[lane].energy = defaultResponse(Role::Kick);
 }
 
 // ---- rhythms
@@ -532,6 +534,8 @@ void makeStressProject(Project& pj) {
     put(pj, {6, 7, 8, 9}, kit, 1, kDb100);
     static const int kDrums[kStressDrums] = {KICK_808, SNARE, HAT_CLOSED, CONGA};
     for (int j = 0; j < kStressDrums; ++j) sampled(pj, 6 + j, kDrums[j], 100, j == 3);   // (lane 10 keeps the boot kit's choke group)
+    for (Ground& g : pj.grounds)
+        for (LaneHead& h : g.lanes) h.energy = ER_BOTH;   // the worst case: under FILL every lane rolls, the kick too (Kernels seq.step.fill)
     Ground& g = pj.grounds[0];
     for (int i = 0; i < kStressSynths; ++i) {
         g.lanes[i].root = (uint8_t)(36 + i * 7);
