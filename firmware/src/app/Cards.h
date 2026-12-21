@@ -72,6 +72,10 @@ struct CardDef {
 #include "app/DeckTable.inc"   // constexpr CardDef kDeck[]: generated, never edited by hand
 
 constexpr int kDeckCards = (int)(sizeof(kDeck) / sizeof(kDeck[0]));
+constexpr bool sameKey(const char* a, const char* b) { return *a == *b && (!*a || sameKey(a + 1, b + 1)); }
+constexpr uint16_t cardId(const char* key, int i = 0) {   // a card's id by its deck key ("M01"); kNoCard if there is none
+    return i >= kDeckCards ? kNoCard : sameKey(kDeck[i].key, key) ? kDeck[i].id : cardId(key, i + 1);
+}
 inline const CardDef* cardById(uint16_t id) {
     return id >= 1 && id <= kDeckCards && kDeck[id - 1].id == id ? &kDeck[id - 1] : nullptr;   // ids run 1..N (deck.py checks)
 }
@@ -112,6 +116,8 @@ class CardTable {
     uint16_t mask[cap::kLanes] = {};    // a bit per step of the bar the lane does not play
     int8_t rate[cap::kLanes] = {};      // 0 as written, +1 twice as fast, -1 half
     uint8_t repeat[cap::kLanes] = {};   // 0 as written; n: each step plays n hits
+    uint32_t carded = 0;                // a bit per lane any of the three is set on (most steps: none, one test for all ten lanes)
+    bool any() const { return t_[0].id | t_[1].id | t_[2].id; }   // count-ok: the three table slots
 
     const CardOnTable& slot(CardSlot s) const { return t_[(int)s]; }
     uint16_t idAt(CardSlot s) const { return t_[(int)s].id; }
@@ -322,12 +328,15 @@ class CardTable {
     }
     void derive() {
         for (int l = 0; l < cap::kLanes; ++l) { mask[l] = 0; rate[l] = 0; repeat[l] = 0; }
+        carded = 0;
         for (int s = 0; s < kTableSlots; ++s)
             for (int i = 0; i < t_[s].n; ++i) {
                 const CardMove& m = t_[s].moves[i];
                 if (m.what == CardDo::Mask) mask[m.at] |= (uint16_t)m.did;
                 else if (m.what == CardDo::Rate) rate[m.at] = (int8_t)m.did;
                 else if (m.what == CardDo::Repeat) repeat[m.at] = (uint8_t)m.did;
+                else continue;
+                carded |= 1u << m.at;
             }
     }
 };
