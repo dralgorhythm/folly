@@ -10,3 +10,4 @@ extern GpioStub gDetectPort;
 #endif
 #define SDMMC2_DETECT_GPIO_Port (&gDetectPort)
 #define SDMMC2_DETECT_Pin 0x2000u
+#define crashAlive() ((void)0)   // (board/CrashGuard.h: the board only)

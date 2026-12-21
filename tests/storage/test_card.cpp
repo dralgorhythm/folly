@@ -1451,6 +1451,27 @@ static void testPhrases() {
     printf("  card: phrases read at boot by path (.MID by folder role or drum split, .PHR), damaged and other files skipped, nothing written\n");
 }
 
+// Two crashes in a row: the kept song is set aside, whole, where the next keep does not reach it (release review A9)
+static void testWorkSetAside() {
+    baseCard();
+    CHECK(boot());
+    project(7);
+    const app::WorkPlace at{0, 0, true};
+    CHECK(board::card.keepWork(*pj, at, *lib) && board::card.keepWork(*pj, at, *lib));
+    app::WorkPlace was;
+    int missing = 0;
+    CHECK(board::card.loadWork(*pj, *scratch, *lib, was, missing) == board::Card::Work::Loaded);
+    char before[8], after[8];
+    CHECK(board::card.readIfPresent("CATHODE/WORK.DBP", before, sizeof before));
+    for (int again = 0; again < 2; ++again) {   // over the ones from before
+        board::card.setWorkAside();
+        CHECK(board::card.loadWork(*pj, *scratch, *lib, was, missing) == board::Card::Work::None);
+        CHECK(board::card.readIfPresent("CATHODE/CRASH.DBP", after, sizeof after) && board::card.readIfPresent("CATHODE/CRASH.BAK", after, sizeof after));
+        CHECK(!memcmp(before, after, 4));
+        CHECK(board::card.keepWork(*pj, at, *lib) && board::card.keepWork(*pj, at, *lib));
+    }
+}
+
 // A sample read while someone plays comes in pieces, a few ms a call, and the keys are polled between them (release review A8). It is the same audio as one
 // read whole, whatever else the main loop does with the card meanwhile, and nothing is half published when the read is let go.
 static void testReadsInPieces() {
@@ -1601,6 +1622,7 @@ void testCard() {
     testPackSurvives();
     testSealedHeap();
     testReadsInPieces();
+    testWorkSetAside();
     testReviewCases();
     testAttackCases();
     testFolderGrowth();

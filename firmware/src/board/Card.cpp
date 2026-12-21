@@ -1488,6 +1488,19 @@ Card::Work Card::loadWork(Project& pj, Project& scratch, const SampleLib& lib, W
     return Work::None;
 }
 
+void Card::setWorkAside() {
+    if (!mounted() || !beginWrite()) return;
+    for (const char* ext : kSlotExt) {
+        char from[32], to[32] = "CATHODE/CRASH";
+        slotPath(from, kWorkSlot, ext);
+        strcat(to, ext);
+        FILINFO fi;
+        if (f_stat(from, &fi) != FR_OK) continue;
+        f_unlink(to);
+        f_rename(from, to);
+    }
+}
+
 bool Card::readSlot(int slot, Project& pj, Project& scratch, const SampleLib& lib, int& missing, WorkPlace* at) {
     if (!mounted()) return false;
     SlotFile f[2];
