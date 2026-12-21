@@ -47,6 +47,7 @@ class WaveBanks {
     // The banks the project (and a preview) plays: those the pack has load, one per call, into a slot no listed id holds. Returns true when
     // every listed bank the pack has is resident (or failed its CRC: refused() names it), false while one is still to load.
     bool want(const int16_t* ids, int n);
+    void retry() { for (uint8_t& b : bad_) b = 0; refused_ = -1; }   // the same pack can be read again (the card came back): try the banks that failed
     bool resident(int id) const;
     int refused() const { return refused_; }   // the last bank that could not be loaded (no free slot, a read error or a bad CRC); -1 none
 
