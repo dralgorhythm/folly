@@ -1026,12 +1026,13 @@ __attribute__((noinline)) void Instrument::laySwitches() {
 
 // The samplers, each through its lane's COLOUR and its fader (out of render(), which runs from ITCM: the voices' own loops are the hot part)
 __attribute__((noinline)) void Instrument::renderSamplers(int frames) {
-    float tl[64], tr[64];
+    constexpr int kPiece = 64;   // frames mixed at a time
+    float tl[kPiece], tr[kPiece];
     for (int p = 0; p < kSounds; ++p) {
         if (type_[p] != core::unit::Sampler && !sampler_[p].busy()) continue;
         if (sampler_[p].busy()) sounding_ |= 1u << p;
-        for (int off = 0; off < frames; off += 64) {
-            const int n = frames - off < 64 ? frames - off : 64;
+        for (int off = 0; off < frames; off += kPiece) {
+            const int n = frames - off < kPiece ? frames - off : kPiece;
             for (int i = 0; i < n; ++i) tl[i] = tr[i] = 0.0f;
             const bool sounded = sampler_[p].busy();
             sampler_[p].render(tl, tr, n);
