@@ -176,6 +176,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     x1 = x0 + w;
     const int y0 = kPillY;
     capsule(cv, x0, y0, w, kPillH, 0, kPillH / 2);
+    if (ui.unsaved()) cv.fill(x0 + 5, y0 + kPillH / 2 - 3, 6, 6, kWarn, 255, 3);   // the song has edits no slot holds (in the margin: nothing else moves)
     int x = x0 + kPad;
     cv.text(F::kDisplay600_16, x, y0 + 5, name.c_str(), nameC, Align::Left, kLs02);
     x += nameW;
