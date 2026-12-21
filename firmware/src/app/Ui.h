@@ -120,6 +120,8 @@ class Ui : public Panel, public ViewSource {
     Temp& temp() { return temp_; }   // (tests: a world knob has no page yet, so a test moves one through temp().edit as a turn would)
     int lockLane() const { return ps.lockLane; }
     int lockIdx() const { return ps.lockIdx; }
+    // At start-up, before the first tick: the project in memory came from `at` (the work kept at the last stop, or the demo).
+    void startedOn(const WorkPlace& at);
     int slot() const { return slot_; }
     int loadedSlot() const { return loadedSlot_; }
     int starter() const { return starter_; }   // the Starter MEMORY's NEW row deals
@@ -257,6 +259,13 @@ class Ui : public Panel, public ViewSource {
     void markSaved() { saveMark_ = projectMark(pj_); saveMarked_ = true; }
     uint32_t saveMark_ = 0;             // projectMark as last loaded, dealt or saved
     bool saveMarked_ = false;
+    // Work is kept for the next start once playing has stopped and the hands have rested (design L17): never while playing, never a held TEMP.
+    static constexpr uint32_t kKeepMs = 800;
+    void touched() { keepDue_ = true; keepAt_ = clock_.nowMs(); }
+    void keepWork(uint32_t now);
+    bool keepDue_ = false, keepFailed_ = false, keptEdited_ = false;
+    uint32_t keepAt_ = 0, keptMark_ = 0;   // the last input; projectMark as last kept
+    int keptSlot_ = kNoSlot;
     int loadedStarter_ = 0;             // the Starter loadedSlot_ kNewSlot was dealt from
     int deleteAsked_ = -1;              // a delete asks for CLEAR twice, within a few seconds
     uint32_t deleteAskedAt_ = 0;

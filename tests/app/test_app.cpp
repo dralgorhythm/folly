@@ -3683,7 +3683,7 @@ static void testFactoryProjects() {
     r.key(Key::Clear); ok(has(r.toast(), "TURN ROW TO A SAVED SONG FIRST") && r.ui->deleteAsked() == -1, "and so is a delete: " + r.toast());
     r.undoes(); ok(r.pj->bpm == 77, "SHIFT + CLEAR takes the deal back");
     r.key(Key::Down); ok(r.ui->slot() == -kFactoryProjects, "F1 comes next");
-    r.okLoad(); ok(r.pj->bpm == 118 && std::string(r.pj->name) == "DEMO" && has(r.toast(), "DEMO LOADED"), "OK loads it: " + r.toast());
+    r.okLoad(); { std::unique_ptr<Project> set(new Project); makeDemo(*set); ok(r.pj->bpm == set->bpm && r.pj->bpm != 77 && std::string(r.pj->name) == "DEMO" && has(r.toast(), "DEMO LOADED"), "OK loads it: " + r.toast()); }
     r.undoes(); ok(r.pj->bpm == 77 && r.ui->loadedSlot() == kNoSlot, "SHIFT + CLEAR goes back to what was there");
     r.key(Key::Down); r.okLoad(); ok(r.pj->bpm == 132, "F2");
     r.pj->bpm = 140; r.okLoad();

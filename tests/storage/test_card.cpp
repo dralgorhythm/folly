@@ -283,6 +283,73 @@ static long sweep(const std::vector<uint8_t>& base, Op op, Judge judge) {
     return runs;
 }
 
+// The kept work (design L17): the power cut after each sector of a keep. The next start has the work of this stop or of the one before it, with
+// the place that belongs to it, and the slot the song came from is never touched.
+static void testWorkCuts() {
+    const auto resumed = [](WorkPlace& at) {
+        int missing = 0;
+        return board::card.loadWork(*pj, *scratch, *lib, at, missing) == board::Card::Work::Loaded ? pj->bpm - 60 : -1;
+    };
+    WorkPlace at;
+    int missing = 0;
+    baseCard();
+    CHECK(boot());
+    CHECK(board::card.loadWork(*pj, *scratch, *lib, at, missing) == board::Card::Work::None);   // nothing kept yet
+    std::vector<uint8_t> none(sd::image(), sd::image() + (size_t)sd::sectors() * 512);
+    long lost = 0, wrong = 0, unclean = 0, slotLost = 0;
+    long runs = sweep(none, [] { project(1); board::card.keepWork(*pj, {4, 0, true}, *lib); }, [&](long, int) {
+        if (problems(false)) ++unclean;
+        if (!boot()) { ++lost; return; }
+        WorkPlace p;
+        const int m = resumed(p);
+        if (m != 1 && m != -1) ++wrong;       // the first ever: there or not
+        project(2);
+        if (!board::card.keepWork(*pj, {4, 0, true}, *lib) || resumed(p) != 2) ++lost;
+    });
+    printf("  power cuts, first keep: %ld cuts, %ld wrong, %ld refused afterwards, %ld unclean\n", runs, wrong, lost, unclean);
+    CHECK(wrong == 0 && lost == 0 && unclean == 0);
+
+    baseCard();
+    CHECK(boot());
+    project(9);
+    CHECK(board::card.saveSlot(4, *pj, *lib));
+    for (int m = 1; m <= 2; ++m) { project(m); CHECK(board::card.keepWork(*pj, {(int16_t)m, 3, m == 1}, *lib)); }
+    std::vector<uint8_t> base(sd::image(), sd::image() + (size_t)sd::sectors() * 512);
+    long older = 0, newer = 0;
+    lost = wrong = unclean = 0;
+    runs = sweep(base, [] { project(3); board::card.keepWork(*pj, {3, 3, true}, *lib); }, [&](long, int) {
+        if (problems(false)) ++unclean;
+        if (!boot()) { ++lost; return; }
+        WorkPlace p;
+        const int m = resumed(p);
+        if (m == 3) ++newer; else if (m == 2) ++older; else ++lost;
+        if (m > 0 && (p.slot != m || p.starter != 3 || p.edited != (m == 3))) ++wrong;
+        if (loaded(4) != 9) ++slotLost;
+    });
+    printf("  power cuts, a keep: %ld cuts, %ld the last stop, %ld the one before, %ld lost, %ld wrong place, %ld slots touched, %ld unclean\n", runs, newer, older, lost, wrong, slotLost, unclean);
+    CHECK(older > 0 && newer > 0 && lost == 0 && wrong == 0 && slotLost == 0 && unclean == 0);
+
+    // both files damaged: said, not guessed
+    sd::loadImage(base.data(), base.size());
+    CHECK(boot());
+    static FIL f;
+    for (const char* p : {"CATHODE/WORK.DBP", "CATHODE/WORK.BAK"}) {
+        UINT n;
+        CHECK(f_open(&f, p, FA_WRITE) == FR_OK);
+        CHECK(f_lseek(&f, 3000) == FR_OK);
+        CHECK(f_write(&f, "not a project", 13, &n) == FR_OK);
+        CHECK(f_close(&f) == FR_OK);
+    }
+    CHECK(board::card.loadWork(*pj, *scratch, *lib, at, missing) == board::Card::Work::Damaged);
+    CHECK(loaded(4) == 9);
+
+    // the check at start-up writes nothing, and the keep after it reads only what it needs
+    sd::resetCounts();
+    CHECK(boot());
+    board::card.checkCard();
+    CHECK(sd::stats.sectorsWritten == 0);
+}
+
 // A cut anywhere in a delete: the project, or an empty slot, and never the save before it. Either of the two files can be the newest.
 static void testDeleteCuts() {
     for (int saves = 2; saves <= 3; ++saves) {
@@ -1250,6 +1317,7 @@ void testCard() {
     testSoak();
     testTakes();
     testPowerCuts();
+    testWorkCuts();
     testDeleteCuts();
     testDeleteDamaged();
     testExport();

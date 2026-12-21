@@ -141,7 +141,7 @@ add_test(NAME clipboard COMMAND clipboard_test)
 
 # The REC screen's session (firmware/src/app/RecordSession.h) and the song export's (ExportSession.h), split out of app::Ui: header only, host unit
 # tests against a fake Services.
-add_executable(record_session_test app/test_record_session.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Starters.cpp ../firmware/src/app/FactoryKits.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp
+add_executable(record_session_test app/test_record_session.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/DemoSet.cpp ../firmware/src/app/Starters.cpp ../firmware/src/app/FactoryKits.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp
     ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp)
 target_include_directories(record_session_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(record_session_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
@@ -184,7 +184,7 @@ target_compile_options(roles_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME roles COMMAND roles_test)
 
 # The SD card's slot cache (firmware/src/app/CardSlots.h), split out of app::Ui: header only, a host unit test against a fake Services.
-add_executable(card_slots_test app/test_card_slots.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Starters.cpp ../firmware/src/app/FactoryKits.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp
+add_executable(card_slots_test app/test_card_slots.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/DemoSet.cpp ../firmware/src/app/Starters.cpp ../firmware/src/app/FactoryKits.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp
     ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp)
 target_include_directories(card_slots_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(card_slots_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
@@ -251,7 +251,7 @@ add_executable(panel_modes_test app/test_panel_modes.cpp ../firmware/src/app/Pan
     ../firmware/src/app/modes/PlayMode.cpp ../firmware/src/app/modes/StepMode.cpp ../firmware/src/app/modes/StepTracker.cpp
     ../firmware/src/app/modes/MixerMode.cpp ../firmware/src/app/modes/RecordMode.cpp ../firmware/src/app/modes/WorldMode.cpp ../firmware/src/app/modes/ListenMode.cpp ../firmware/src/app/modes/SourceMode.cpp ../firmware/src/app/FactoryPhrases.cpp
     ../firmware/src/app/modes/SoundMode.cpp ../firmware/src/app/modes/BrowseMode.cpp ../firmware/src/app/modes/SaveMode.cpp ../firmware/src/app/modes/FxMode.cpp ../firmware/src/app/modes/HarmonyMode.cpp ../firmware/src/app/modes/ProjectMode.cpp ../firmware/src/app/modes/Views.cpp
-    ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Starters.cpp ../firmware/src/app/FactoryKits.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp
+    ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/DemoSet.cpp ../firmware/src/app/Starters.cpp ../firmware/src/app/FactoryKits.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp
     ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp)
 target_include_directories(panel_modes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(panel_modes_test)
@@ -352,7 +352,7 @@ add_library(fw_dsp STATIC ${FW_DSP_SRCS})
 target_link_libraries(fw_dsp PUBLIC fw_dsp_config)
 
 add_executable(render_song app/render_song.cpp
-    ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Starters.cpp ../firmware/src/app/FactoryKits.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp
+    ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/DemoSet.cpp ../firmware/src/app/Starters.cpp ../firmware/src/app/FactoryKits.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp
     ../firmware/src/app/Ui.cpp ../firmware/src/app/UiMidi.cpp ../firmware/src/app/Print.cpp ../firmware/src/app/Panel.cpp ../firmware/src/app/Bindings.cpp ../firmware/src/app/modes/StepTracker.cpp ../firmware/src/app/modes/StepMode.cpp ../firmware/src/app/modes/SoundMode.cpp ../firmware/src/app/modes/MixerMode.cpp ../firmware/src/app/modes/PlayMode.cpp ../firmware/src/app/modes/ProjectMode.cpp ../firmware/src/app/modes/Views.cpp ../firmware/src/app/modes/BrowseMode.cpp ../firmware/src/app/modes/SaveMode.cpp ../firmware/src/app/modes/FxMode.cpp ../firmware/src/app/modes/HarmonyMode.cpp ../firmware/src/app/modes/RecordMode.cpp ../firmware/src/app/modes/WorldMode.cpp ../firmware/src/app/modes/ListenMode.cpp ../firmware/src/app/modes/SourceMode.cpp ../firmware/src/app/FactoryPhrases.cpp ../firmware/src/app/Sequencer.cpp ../firmware/src/app/Harmony.cpp ../firmware/src/app/WorldSlots.cpp ../firmware/src/app/MidiExport.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp
     ../firmware/src/audio/Sampler.cpp ../firmware/src/audio/Instrument.cpp
     ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxRepeat.cpp)
@@ -406,7 +406,7 @@ add_test(NAME bank_preset COMMAND bank_preset ${CMAKE_CURRENT_BINARY_DIR}/banks_
 set_tests_properties(bank_preset PROPERTIES FIXTURES_REQUIRED banks_small)
 
 add_executable(audio_test app/test_audio.cpp ../firmware/src/audio/Recorder.cpp ../firmware/src/audio/SongExport.cpp
-    ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Starters.cpp ../firmware/src/app/FactoryKits.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp
+    ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/DemoSet.cpp ../firmware/src/app/Starters.cpp ../firmware/src/app/FactoryKits.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp
     ../firmware/src/app/Ui.cpp ../firmware/src/app/UiMidi.cpp ../firmware/src/app/Print.cpp ../firmware/src/app/Panel.cpp ../firmware/src/app/Bindings.cpp ../firmware/src/app/modes/StepTracker.cpp ../firmware/src/app/modes/StepMode.cpp ../firmware/src/app/modes/SoundMode.cpp ../firmware/src/app/modes/MixerMode.cpp ../firmware/src/app/modes/PlayMode.cpp ../firmware/src/app/modes/ProjectMode.cpp ../firmware/src/app/modes/Views.cpp ../firmware/src/app/modes/BrowseMode.cpp ../firmware/src/app/modes/SaveMode.cpp ../firmware/src/app/modes/FxMode.cpp ../firmware/src/app/modes/HarmonyMode.cpp ../firmware/src/app/modes/RecordMode.cpp ../firmware/src/app/modes/WorldMode.cpp ../firmware/src/app/modes/ListenMode.cpp ../firmware/src/app/modes/SourceMode.cpp ../firmware/src/app/FactoryPhrases.cpp ../firmware/src/app/Sequencer.cpp ../firmware/src/app/Harmony.cpp ../firmware/src/app/WorldSlots.cpp ../firmware/src/app/MidiExport.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp
     ../firmware/src/audio/Sampler.cpp ../firmware/src/audio/Instrument.cpp
     ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxRepeat.cpp)

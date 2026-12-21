@@ -44,14 +44,15 @@ USB-C on the Drumboy is **power only** (no data lines reach the MCU; schematic, 
 
 - **LEDs:** LED2 blinks = main loop alive; LED0 on = an audio block went over budget; LED1 on = I2S under/overrun.
 - **Screen:** MIXER view 2 shows the measured CPU load per part, sampler, effects.
-- **`NEMDIAG.TXT`:** create an empty file named `NEMDIAG.TXT` at the card's root on your computer. Every time the transport
-  goes from playing to stopped (STOP), the firmware rewrites it with:
+- **`NEMDIAG.TXT`:** create an empty file named `NEMDIAG.TXT` at the card's root on your computer. Four seconds
+  after every STOP (once the work in memory has been kept, and not if PLAY is pressed first), the firmware rewrites it with:
   `cpufreq_boost`, `tcm_axi_shared`, FP mode at boot (`fpdscr`) and inside the audio interrupt (`isr_fpscr`), audio load
   (last, average since boot, worst block), overruns, I2S errors, degrade level, LCD frame time (last and slowest since boot),
   tiles sent, free SDRAM, where the stack lives (`stack_at`: 0x2002... DTCM, 0x2405... AXI) and the least stack ever left
   free (`stack_free_min`, bytes; 0 = it reached its bottom), which codec registers did not hold their init value
-  (`codec_readback`, 0 = all held; see `codec/Dac.h`) and the staged options the build was made with (`staged ...`), plus the card test's result (`soak ...`, below). Delete the file and nothing is written. The first STOP after boot may freeze the screen for a few
-  seconds while the card is checked before its first write.
+  (`codec_readback`, 0 = all held; see `codec/Dac.h`) and the staged options the build was made with (`staged ...`), plus the card test's result (`soak ...`, below),
+  and the line `boot_ms ...`: start-up, the whole-card check's share of it, how long keeping the work took (last, longest, and the longest main-loop
+  pass with one in it) and the longest wait from a PLAY press to the transport starting. Delete the file and nothing is written.
 
 ### The card test without a probe (`NEMSOAK.TXT`, test card only)
 

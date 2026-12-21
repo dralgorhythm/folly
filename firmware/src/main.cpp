@@ -73,6 +73,12 @@ static midi::SpscQueue<64> midiControlQueue;   // MIDI DIN control: the audio in
 static app::Project* project = nullptr;
 static app::Project* scratchProject = nullptr;
 static int firstCardSample = 0;
+static const board::SessionRun* gRun = nullptr;
+static uint32_t gReadyMs = 0;   // HAL_GetTick when the main loop started
+// Keeping the work at a stop (BoardServices::keepWork), for NEMDIAG.TXT: how long a write took, and the longest main-loop pass with one in it
+struct KeepStats { uint32_t checkMs = 0, kept = 0, lastMs = 0, maxMs = 0, maxPassMs = 0; bool inPass = false; };
+static KeepStats gKeep;
+constexpr uint32_t kDiagAfterMs = 4000;   // NEMDIAG.TXT is written this long after a STOP: after the work is kept (Ui::kKeepMs), never in its way
 
 // An export's files, on the card
 class CardExport : public audio::ExportFiles {
@@ -143,17 +149,6 @@ static void loadNeededWaves();
 static audio::Recorder recorder;
 static bool lineInOn = false;
 static bool recording() { return recorder.state() != audio::Recorder::Idle; }
-
-static void pickCardDrums(app::Project& pj, const app::SampleLib& lib, int firstCard) {
-    static const char* const kCats[3] = {"KICK", "SNARE", "HHCLOSED"};
-    for (int j = 0; j < 3; ++j) {
-        int found = -1;
-        for (int i = firstCard; i < lib.count && found < 0; ++i)
-            if (strcmp(lib.cats[lib.items[i].cat], kCats[j]) == 0) found = i;
-        if (found < 0) continue;
-        if (pj.sounds[7 + j].engine == core::unit::Sampler) pj.sounds[7 + j].params[0] = (int16_t)found;   // lanes 8-10's sample
-    }
-}
 
 bool CardExport::close(bool keep) {
     if (keep) showBusy(app::Toast::Checking);   // (all of it is read back)
@@ -287,6 +282,17 @@ class BoardServices : public app::Services {
         if (ok) app::presetsWriteIndex();
         return ok;
     }
+    // (a board session plays its own scenes: what the player had stays as it was)
+    bool keepWork(const app::Project& pj, const app::WorkPlace& at) override {
+        if (gRun) return false;
+        const uint32_t t0 = HAL_GetTick();
+        const bool ok = board::card.keepWork(pj, at, *samples);
+        gKeep.lastMs = HAL_GetTick() - t0;
+        if (gKeep.lastMs > gKeep.maxMs) gKeep.maxMs = gKeep.lastMs;
+        if (ok) ++gKeep.kept;
+        gKeep.inPass = true;
+        return ok;
+    }
     void takePeek(app::Project& pj) override {
         beforeLoad();
         pj = *scratchProject;
@@ -296,8 +302,7 @@ class BoardServices : public app::Services {
     __attribute__((noinline)) void loadFactory(int i, app::Project& pj) override {
         showBusy(app::Toast::Loading);
         beforeLoad();
-        app::makeFactoryProject(i, pj);
-        if (i == 0 && samples->count > firstCardSample) pickCardDrums(pj, *samples, firstCardSample);
+        app::makeFactoryRow(i, pj);
         afterLoad(pj);
     }
     __attribute__((noinline)) void loadStarter(uint16_t card, app::Project& pj) override {
@@ -373,7 +378,6 @@ static BoardServices services;
 static float blockLoad() { return (float)audioEngine.stats.last / (float)audioEngine.budgetCycles(); }
 static uint32_t tickMs() { return HAL_GetTick(); }
 
-// With the card's samples, the boot project's drum lanes (8-10) play the card's first kick, snare and closed hat.
 // The samples the pattern on screen (and a queued one) needs, loaded before they are played: a lane moved to the sampler part, a
 // sample picked with a knob, a sample lock.
 // One sample into the cache. If the cache is full, the samples the project no longer uses are dropped first; the samplers fade out for
@@ -536,7 +540,7 @@ static int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) 
     const uint32_t mx = (uint32_t)((uint64_t)audioEngine.stats.max * 1000u / budget);
     const uint32_t avg = audioEngine.stats.count ? (uint32_t)(audioEngine.stats.sum * 1000u / audioEngine.stats.count / budget) : 0;
     const int n = snprintf(t, cap,
-        "Folly diagnostics (docs/BOARD_TESTING.md). Rewritten at every STOP while this file is on the card; delete it to stop.\r\n"
+        "Folly diagnostics (docs/BOARD_TESTING.md). Rewritten after every STOP while this file is on the card; delete it to stop.\r\n"
         "uptime_ms=%lu\r\ncore_hz=%lu\r\n"
         "optsr2=0x%08lx cpufreq_boost=%lu tcm_axi_shared=%lu\r\n"
         "fpdscr=0x%08lx fz=%lu dn=%lu\r\nisr_fpscr=0x%08lx fz=%lu dn=%lu\r\n"
@@ -547,6 +551,7 @@ static int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) 
         "codec_readback=0x%04x\r\n"
         "backdrops=%d skipped=%d kb=%lu load_ms=%lu\r\n"
         "kits=%d kits_skipped=%d\r\n"
+        "boot_ms=%lu boot_card_check_ms=%lu keeps=%lu keep_ms_last=%lu keep_ms_max=%lu keep_pass_ms_max=%lu play_delay_us_max=%lu\r\n"
         "soak running=%lu rounds=%lu/%lu megabytes=%lu card_checks=%lu error=%lu error_round=%lu error_detail=%lu\r\n"
         "staged stack_dtcm=%d nvic_audio_alone=%d codec_mclk_first=%d sd_clkdiv=%d sd_flow=%d cpu_520=%d fx_half_rate=%d lcd_pass_us=%lu\r\n",
         (unsigned long)now, (unsigned long)SystemCoreClock,
@@ -563,6 +568,8 @@ static int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) 
         (unsigned)dac.initReadbackMismatch,
         gBackdrops ? gBackdrops->count : 0, gBackdrops ? gBackdrops->skipped : 0, (unsigned long)(gBackdrops ? gBackdrops->bytes() / 1024u : 0), (unsigned long)gBackdropMs,
         gKits.count(), gKitsSkipped,
+        (unsigned long)gReadyMs, (unsigned long)gKeep.checkMs, (unsigned long)gKeep.kept, (unsigned long)gKeep.lastMs, (unsigned long)gKeep.maxMs,
+        (unsigned long)gKeep.maxPassMs, (unsigned long)(board::input.stats().maxPlayCycles / (SystemCoreClock / 1000000u)),
         (unsigned long)board::soakStatus.running, (unsigned long)board::soakStatus.rounds, (unsigned long)board::soakStatus.target,
         (unsigned long)board::soakStatus.megabytes, (unsigned long)board::soakStatus.cardChecks, (unsigned long)board::soakStatus.error,
         (unsigned long)board::soakStatus.errorRound, (unsigned long)board::soakStatus.errorDetail,
@@ -575,13 +582,12 @@ static int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) 
 }
 
 static void writeDiagFile(uint32_t now, uint32_t presentMaxUs) {
-    static char t[1024];
+    static char t[1280];
     const int n = formatDiag(t, sizeof(t), now, presentMaxUs);
     if (n > 0) board::card.rewriteIfPresent("NEMDIAG.TXT", t, (size_t)n);
 }
 
 // ---- a board session (board/Session.h): plays its run with no one at the keys, then appends a block to NEMDIAG.TXT and restarts
-static const board::SessionRun* gRun = nullptr;
 static int gRunIndex = 0, gRunCount = 0;
 static bool gRunDone = false;
 static board::BenchResult gBench{};   // (16 bytes)
@@ -604,7 +610,6 @@ struct SessionState {
     char tourText[768];
 };
 static SessionState* gS = nullptr;
-static uint32_t gReadyMs = 0;   // HAL_GetTick when the main loop started
 
 // K2 (#183): the v10 project through the card. CRC-32 of the NMPJ bytes writeProject makes, before saving and after loading.
 struct NmpjCheck { int did = 0; bool ok = false, fellBack = false; int missing = 0, reset = 0; uint32_t bytes = 0, crc = 0, expect = 0; };   // did: 1 save, 2 load
@@ -958,6 +963,9 @@ int main() {
 
     // NEMRUN.TXT: a board session (board/Session.h, docs/BOARD_TESTING.md). It may restart the board into the run's clock and NVIC layout.
     gRun = cardOk ? board::sessionBegin(gRunIndex, gRunCount, gRunDone) : nullptr;
+    board::Card::Work work = board::Card::Work::None;
+    app::WorkPlace workAt{app::kNoSlot, 0, false};
+    int workMissing = 0;
     if (gRun && (gRun->scene == board::SessionScene::Stress || gRun->scene == board::SessionScene::StressVoices)) {
         if (gRun->scene == board::SessionScene::StressVoices) app::makeVoiceStressProject(*project);
         else app::makeStressProject(*project);
@@ -970,7 +978,18 @@ int main() {
     }
     else if (gRun && gRun->scene == board::SessionScene::DemoV0) app::makeDemoV0(*project);   // DEMO V0 (the demo play-through's project)
     else if (gRun) app::makeFactoryProject(0, *project);   // DEMO, on the built-in drums: the same scene on every card
-    else app::makeDemo(*project);   // L17: with no project to resume, the demo set (resume comes with the file streams)
+    else {   // L17: the last song, as it was at the last stop; with none, or SHIFT held at power-on, the demo set
+        board::input.collect();
+        if (cardOk && !board::input.shiftHeld()) work = board::card.loadWork(*project, *scratchProject, *samples, workAt, workMissing);
+        if (work != board::Card::Work::Loaded) {
+            app::makeDemo(*project);
+            workAt = {-app::kFactoryProjects, 0, false};
+        }
+        const uint32_t checkFrom = HAL_GetTick();
+        if (cardOk) board::card.checkCard();   // (now, behind the start-up picture: the first keep must not stall a set)
+        gKeep.checkMs = HAL_GetTick() - checkFrom;
+        splashStep();
+    }
     if (gRun) sessionCard();
     gCardOk = cardOk;
     gPhrases.init(new app::Phrase[cap::kPhraseBank], cap::kPhraseBank);
@@ -980,6 +999,10 @@ int main() {
     gHot.init(new app::HotSound[cap::kHotSet], cap::kHotSet);
     gHot.fill(*project, gAlts);
     ui = new app::Ui(*project, transport, *samples, services);
+    ui->startedOn(workAt);
+    if (work == board::Card::Work::Damaged) ui->say(app::Toast::WorkUnreadable);
+    else if (work == board::Card::Work::Loaded && workMissing) ui->say(app::Toast::SamplesMissing, workMissing);
+    else if (work == board::Card::Work::Loaded) ui->say(app::Toast::Resumed, project->name);
     splashStep();
     if (presets.ignored > 0) {
         ui->say(app::Toast::PresetsIgnored, presets.ignored);
@@ -1025,6 +1048,7 @@ int main() {
     bool screenDark = false;   // the screen saver has the display off
     uint32_t presentMaxUs = 0;   // the slowest frame since boot, for the diagnostics file
     bool wasPlaying = false;
+    uint32_t diagAt = 0, passFrom = HAL_GetTick();   // diagAt: when the diagnostics file is due (0: it is not)
     board::debugHookInit();
 #if DBOY_DEBUG_HOOK
     board::debugMail.optsr2 = FLASH->OPTSR2_CUR;   // boost + TCM/AXI split as the option bytes stand (docs/HARDWARE_AUDIT.md, playbook step 3)
@@ -1042,6 +1066,9 @@ int main() {
     gReadyMs = HAL_GetTick();   // boot to the main loop (storage row, audit fix 4)
     while (true) {
         const uint32_t now = HAL_GetTick();
+        if (gKeep.inPass && now - passFrom > gKeep.maxPassMs) gKeep.maxPassMs = now - passFrom;
+        gKeep.inPass = false;
+        passFrom = now;
         board::input.poll(*ui);   // = collect() + drain(): every pass, also while a frame is going out over several (the events play at once)
 #if DBOY_DEBUG_HOOK
         board::debugHookService(*ui, *project, [](bool on) { instrument.setAutoDegrade(on); }, *canvas);   // events from the script on the computer (tools/board_script.py)
@@ -1101,7 +1128,9 @@ int main() {
         }
         if (frameOut && lcd.lastPresentUs > presentMaxUs) presentMaxUs = lcd.lastPresentUs;
         if (gRun || gRunDone) sessionService(now, presentMaxUs);   // a board session drives itself, and writes its own blocks
-        else if (wasPlaying && !transport.playing) writeDiagFile(now, presentMaxUs);   // STOP: the opt-in diagnostics file (docs/BOARD_TESTING.md)
+        else if (transport.playing) diagAt = 0;
+        else if (wasPlaying) diagAt = (now + kDiagAfterMs) | 1u;
+        else if (diagAt && (int32_t)(now - diagAt) >= 0) { diagAt = 0; writeDiagFile(now, presentMaxUs); }   // after a STOP: the opt-in diagnostics file (docs/BOARD_TESTING.md)
         wasPlaying = transport.playing;
         if (board::leds.update(*ui, instrument.peak(0), instrument.peak(1))) instrument.clearPeaks();   // the peaks since the last update
         if (now - lastBlink >= 500) { lastBlink = now; LED2_TOGGLE; }   // heartbeat: the main loop is alive
