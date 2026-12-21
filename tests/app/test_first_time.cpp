@@ -4,7 +4,9 @@
 // Run: ctest --test-dir tests/build -R first_time
 #include <memory>
 
+#define HEAP_SEAL_COUNTS   // every press below also runs on a sealed heap: the board has no memory to give after start-up
 #include "ScreenStates.h"
+#include "app/Slicer.h"
 
 static int checks = 0, fails = 0;
 static void ok(bool c, const std::string& m) {
@@ -17,9 +19,9 @@ namespace {
 std::string toast(Rig& r) { const char* t = r.ui->toast(); return t ? t : ""; }
 std::string name(Rig& r) { return std::string(r.pj->name); }
 bool has(const std::string& s, const char* t) { return s.find(t) != std::string::npos; }
-void wait(Rig& r, uint32_t ms) { r.sv.now += ms; r.ui->tick(); }
-void press(Rig& r, Key k) { r.key(k); wait(r, 500); }   // (as a person presses: the loop runs, and half a second goes by)
-void shifted(Rig& r, Key k) { r.ui->keyDown(Key::Shift); r.key(k); r.ui->keyUp(Key::Shift); wait(r, 500); }
+void wait(Rig& r, uint32_t ms) { const HeapSealed s; r.sv.now += ms; r.ui->tick(); }
+void press(Rig& r, Key k) { const HeapSealed s; r.key(k); wait(r, 500); }   // (as a person presses: the loop runs, and half a second goes by)
+void shifted(Rig& r, Key k) { const HeapSealed s; r.ui->keyDown(Key::Shift); r.key(k); r.ui->keyUp(Key::Shift); wait(r, 500); }
 void tapNotes(Rig& r) {   // five steps put in on STEP
     press(r, Key::Sub);
     for (int i = 0; i < 5; ++i) { r.ui->layerDown(i); r.ui->layerUp(i); wait(r, 100); }
@@ -28,7 +30,7 @@ void tapNotes(Rig& r) {   // five steps put in on STEP
 void knob(Rig& r) {   // the first knob here that changes the song
     const uint32_t was = projectMark(*r.pj);
     for (int e = 0; e < 8 && projectMark(*r.pj) == was; ++e)
-        for (int d : {3, -3}) if (projectMark(*r.pj) == was) r.ui->turn(e, d);
+        for (int d : {3, -3}) if (projectMark(*r.pj) == was) { const HeapSealed s; r.ui->turn(e, d); }
     ok(projectMark(*r.pj) != was, "a knob changes the song");
 }
 
@@ -285,6 +287,8 @@ void noSinglePressLosesASong() {
 }  // namespace
 
 int main() {
+    projectFileInit();   // (as main() does at start-up)
+    slicerInit();
     firstSong();
     undoLeavesTheCard();
     powerOff();
@@ -292,6 +296,7 @@ int main() {
     playingIsNotEditing();
     loadsStartAtTheTop();
     noSinglePressLosesASong();
+    ok(gLateAllocs == 0, "a press took memory after start-up: " + std::to_string(gLateAllocs) + " times, " + std::to_string(gLateBytes) + " bytes");
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }
