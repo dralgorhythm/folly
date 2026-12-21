@@ -1176,6 +1176,12 @@ void Instrument::render(float* left, float* right, int frames) {
     // effects in use (an amp, a send, the compressor, a tail still ringing): every part renders into its own buffers, which the section
     // mixes; otherwise the parts add straight into the output, as they always did
     bool useFx = false;
+    for (int sl = 0; sl < cap::kSendSlots; ++sl) {   // THROW: the panel's holds, laid on the section's sends
+        const uint32_t want = throwWant_[sl], diff = want ^ throwOn_[sl];
+        for (int p = 0; diff && p < kSounds; ++p)
+            if ((diff >> p) & 1u) fx_.setThrow(p, sl, (want >> p) & 1u);
+        throwOn_[sl] = want;
+    }
     if (!fxHoldReq_) {
         if (previewPart_ >= 0 || clock_ < previewFxUntil_) {
             fx_.apply(previewFx_, pj_->bpm);

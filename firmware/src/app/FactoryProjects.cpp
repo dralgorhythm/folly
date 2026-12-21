@@ -577,7 +577,7 @@ void makeExactScene(Project& pj) {
     Patch a2 = a, b2 = b;
     page(a2, PG_FLT1)[1] = 70;             // (so a copy does not sound like its source)
     a2.send[REVERB] = 0;
-    b2.send[CHORUS] = 40;                  // the copy of B to the chorus
+    b2.send[DELAY] = 40;                   // the copy of B to the delay (X10b: the chorus is a slot's, not in this project)
     b.amp[0] = 2;                          // B through an amp
     b.amp[1] = 90;
     Patch d2 = d;

@@ -8,7 +8,10 @@
 #include "app/Panel.h"
 #include "app/Roles.h"
 #include "app/Theory.h"
+#include "app/ListenFrom.h"
+#include "app/modes/ListenMode.h"
 #include "app/modes/SoundMode.h"
+#include "audio/Listens.h"
 #include "app/modes/Views.h"
 #include "engines/ColourParams.h"
 #include "engines/Registry.h"
@@ -85,6 +88,7 @@ static void drawFx(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 static void drawSave(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 static void drawRecord(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 static void drawWorld(Canvas&, const Ui&, const UiFrameState&, uint32_t);
+static void drawListen(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 
 // One table per Mode (order matches enum class Mode): the view's draw entry point, its accent, and its corner name.
 struct ModeView {
@@ -105,8 +109,9 @@ static constexpr ModeView kModeViews[] = {
     {drawRecord,   0xff5a5a, "REC"},
     {drawInfo,     0xc9d3d9, "INFO"},
     {drawWorld,    0xf0c060, "WORLD"},   // the scene itself is views::kWorld's (drawScreen); this row draws what sits on it
+    {drawListen,   0x8ce0d0, "LISTEN"},
 };
-static_assert(sizeof(kModeViews) / sizeof(kModeViews[0]) == (int)Mode::World + 1, "one row per Mode, in enum order");
+static_assert(sizeof(kModeViews) / sizeof(kModeViews[0]) == (int)Mode::Listen + 1, "one row per Mode, in enum order");
 
 static uint32_t modeAccent(Mode m) { return kModeViews[(int)m].accent; }
 // A descriptor face (U02) takes its key's colour: EXCITE as the oscillators, BODY as the filters, COLOUR as GRIT (the key it sits on).
@@ -1402,28 +1407,14 @@ static void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
 // ------------------------------------------------------------------------------------------------------------------------------------
 
 // ------------------------------------------------------------------------------------------------------------------------------------
-// FX: one small graph per view of what the knobs do (the delay's taps, the reverb's decay, the compressor's curve, the amp's tone)
+// FX (design 12.2): DESK draws the two send slots' graphs, every lane's two sends (a thrown lane full) and PUNCH; SLOTS is the row list beside
+// the graph of the row picked. One small graph per effect of what its knobs do (the delay's taps, the reverb's decay, the compressor's curve, the
+// amp's tone, PUNCH's swing off the centre).
 
-static void drawFx(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
-    static const char* const kTabs[FX_VIEWS] = {"DELAY", "REVERB", "CHORUS", "COMP", "AMP SIM", "SENDS"};
-    const Project& pj = ui.project();
-    const int view = ui.fxView(), part = ui.part();
+// One effect's graph in the box. `title` (the desk, the setup row): a heading over one line of numbers; otherwise two lines of numbers.
+static void drawFxGraph(Canvas& cv, const Project& pj, int view, int part, int gx, int gy, int gw, int gh, uint32_t acc, const char* title) {
     const int16_t* v = fxValues(pj.fx, view, part);
-    if (ui.lockOpen()) {   // a step's lock: every view locks (X10b), held for the step
-        drawTabs(cv, 944, 97, kTabs, FX_VIEWS, view, kLock);
-        Str<64> h;
-        h.add("STEP ").num(ui.lockIdx() + 1).add(" LOCK" GLYPH_DOT "LANE ").num(part + 1);
-        cv.text(F::kDisplay700_22, 32, 99, h.c_str(), kLock, Align::Left, 35);
-    } else {
-        drawTabs(cv, 944, 97, kTabs, FX_VIEWS, view, acc);
-    }
-    if (!ui.lockOpen() && (view == FX_AMP || view == FX_SENDS)) {
-        Str<24> h;
-        h.add("LANE ").num(part + 1);
-        cv.text(F::kDisplay700_22, 32, 99, h.c_str(), kPartHex[part], Align::Left, 35);
-    }
     auto real = [&](int i) { return fxReal(fxDef(view, i), v[i]); };
-    const int gx = 32, gy = 148, gw = 896, gh = 290;
     cv.fill(gx, gy, gw, gh, 0x0b0f12, 255, 6);
     cv.stroke(gx, gy, gw, gh, 1, kLine, false, 255, 6);
     Text a, b;
@@ -1431,9 +1422,9 @@ static void drawFx(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc
     switch (view) {
         case FX_DELAY: {
             const double ms = delayMs(v[0], v[1], pj.bpm), fb = real(2) / 100.0;
-            const int base = gy + gh - 28, hmax = gh - 90, sp = 96;
+            const int base = gy + gh - 28, hmax = gh - 90, sp = (gw - 104) / 8;   // count-ok: eight echoes after the dry tap
             cv.fill(gx + 20, base, gw - 40, 1, kLine);
-            for (int k = 0; k <= 8; ++k) {
+            for (int k = 0; k <= 8; ++k) {   // count-ok: the same eight
                 const double lvl = k == 0 ? 1.0 : pow(fb, k) * 0.9;
                 const int hh = jr(hmax * lvl), x = gx + 52 + k * sp;
                 if (hh < 2) break;
@@ -1483,7 +1474,7 @@ static void drawFx(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc
             break;
         }
         case FX_COMP: {
-            const int sz = 270, sx = gx + (gw - sz) / 2, sy = gy + 12;
+            const int sz = gh - 20 < 270 ? gh - 20 : 270, sx = gx + (gw - sz) / 2, sy = gy + 12;
             const double thr = real(1), ratio = compRatio(v[2]), mk = real(5);
             for (int g = 0; g <= 5; ++g) {   // a grid every 12 dB
                 cv.fill(sx + g * sz / 5, sy, 1, sz, kLine);
@@ -1509,6 +1500,7 @@ static void drawFx(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc
         }
         case FX_AMP: {
             const int mid = gy + gh / 2 + 10, pw = gw - 40, model = v[0], cab = v[6];
+            const double perDb = (gh / 2 - 26) / 17.0;   // the graph box: +-17 dB around its middle line
             cv.fill(gx + 20, mid, pw, 1, kLine);
             const double gB = real(2), gM = real(3), gT = real(4), pres = real(5) / 100.0 * 6.0;
             const double cabLp = cab == 0 ? 0.0 : cab == 1 ? 6500.0 : cab == 2 ? 5500.0 : 4500.0;
@@ -1518,38 +1510,129 @@ static void drawFx(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc
                 const double md = exp(-pow(log(f / 800.0) / log(2.0), 2.0) / 2.0);
                 double db = gB * lo + gM * md + (gT + pres * 0.5) * hi;
                 if (cabLp > 0) db -= 10.0 * log10(1.0 + pow(f / cabLp, 4.0)) + 10.0 * log10(1.0 + pow(80.0 / f, 4.0));
-                db = db < -17 ? -17 : db > 17 ? 17 : db;   // the graph box: 7 px per dB around its middle line
-                ys[i] = (int16_t)jr(mid - db * 7.0);
+                db = db < -17 ? -17 : db > 17 ? 17 : db;
+                ys[i] = (int16_t)jr(mid - db * perDb);
             }
             cv.curve(gx + 20, ys, pw, 4, model ? kPartHex[part] : kDim);
             a.add("MODEL ").add(fxDef(FX_AMP, 0).list[clampi(model, 0, 4)]).add("  DRIVE ").num(jr(real(1))).add("%  CAB ").add(fxDef(FX_AMP, 6).list[clampi(cab, 0, 3)]);
-            b.add(model ? "an insert on the part, before the sends" : "OFF: the part is not changed");
+            b.add(model ? "an insert on the lane, before the sends" : "OFF: the lane is not changed");
             break;
         }
-        default: {   // SENDS: every part's three sends, the part on screen lit
-            static const char* const kSendName[3] = {"DELAY", "REVERB", "CHORUS"};
-            constexpr int kRow = (290 - 62) / kSounds;
-            for (int p = 0; p < kSounds; ++p) {
-                const int y = gy + 60 + p * kRow;
-                if (p == part) cv.fill(gx + 8, y - 2, gw - 16, kRow - 1, kPartHex[p], 24, 5);
-                Str<4> no;
-                no.num(p + 1);
-                cv.text(F::kDisplay700_16, gx + 28, y + 5, no.c_str(), kPartHex[p]);
-                for (int s = 0; s < kSendsUsed; ++s) {
-                    const int x = gx + 70 + s * 276, val = app::sendOf(pj, p, s);
-                    Text t;
-                    t.add(kSendName[s]).ch(' ').num(jr(val / 127.0 * 100)).ch('%');
-                    cv.text(F::kMono400_16, x, y + 5, t.c_str(), p == part ? kInk : kDim, Align::Left, 0, 120);
-                    cv.fill(x + 126, y + 10, 124, 10, kStepOff, 255, 3);
-                    if (val) cv.fill(x + 126, y + 10, jr(124 * val / 127.0), 10, kPartHex[p], 255, 3);
-                }
+        case FX_PUNCH: {   // the knob's swing off the centre: left and right are the two ways, the middle does nothing
+            const bool wide = gw >= 300, rep = v[kPunchModel] == 1;   // (the desk's box is narrow: no side words)
+            const int mid = gx + gw / 2, y = gy + gh - (wide ? 54 : 26), half = gw / 2 - 20, amt = punchAmount(v[kPunchAmount]);
+            cv.fill(gx + 20, y, gw - 40, 14, kStepOff, 255, 4);
+            cv.fill(mid - 1, y - 8, 2, 30, kInk);
+            const int w = jr(half * (amt < 0 ? -amt : amt) / 1000.0);
+            if (w > 1) cv.fill(amt < 0 ? mid - w : mid, y, w, 14, acc, 255, 4);
+            if (wide) {
+                cv.text(F::kMono400_16, gx + 20, y + 22, rep ? "TRIPLETS" : "LOW-PASS", kDim);
+                cv.text(F::kMono400_16, gx + gw - 20, y + 22, rep ? "LOOPS 1/4 .. 1/32" : "HIGH-PASS", kDim, Align::Right);
             }
-            a.add("a send is how much of the part goes to the effect");
+            a.add(fxDef(FX_PUNCH, 0).list[rep ? 1 : 0]);
+            if (wide) a.add(amt == 0 ? "  OFF AT THE CENTRE" : amt < 0 ? "  LEFT" : "  RIGHT");
+            b.add("PUNCH ").num(jr(real(kPunchAmount))).add("%  RESO ").num(jr(real(kPunchReso))).add("%  on the whole mix, before COMP");
             break;
         }
+        default: break;
+    }
+    if (title) {
+        cv.text(F::kDisplay700_16, gx + 20, gy + 12, title, acc, Align::Left, kLs04, gw - 40);
+        if (!a.empty()) cv.text(F::kMono400_16, gx + 20, gy + 38, a.c_str(), kInk, Align::Left, 0, gw - 40);
+        return;
     }
     if (!a.empty()) cv.text(F::kMono400_17, gx + 20, gy + 14, a.c_str(), kInk, Align::Left, 0, gw - 40);
     if (!b.empty()) cv.text(F::kMono400_16, gx + 20, gy + 40, b.c_str(), kDim, Align::Left, 0, gw - 40);
+}
+
+// "A · DELAY · TAPE": a slot, its effect and the effect's model
+static void slotTitle(Text& t, const Project& pj, int s, bool named = true) {
+    const int e = clampi(pj.fx.slots[s], 0, SLOT_EFFECTS - 1);
+    if (named) t.ch(s ? 'B' : 'A').add(" " GLYPH_DOT " ");
+    t.add(fxViewName(e));
+    if (e != SLOT_CHORUS) t.add(" " GLYPH_DOT " ").add(fxDef(e, kFxModel).list[clampi(fxValues(pj.fx, e, 0)[kFxModel], 0, fxDef(e, kFxModel).nList - 1)]);
+}
+
+static void drawFxDesk(Canvas& cv, const Ui& ui, uint32_t acc) {
+    const Project& pj = ui.project();
+    const int gy = 148, gh = 176, gw = 442;   // the two slots side by side, the lanes and PUNCH under them
+    for (int s = 0; s < cap::kSendSlots; ++s) {
+        Text t;
+        slotTitle(t, pj, s);
+        drawFxGraph(cv, pj, clampi(pj.fx.slots[s], 0, SLOT_EFFECTS - 1), 0, 32 + s * (gw + 12), gy, gw, gh, s ? kInk : acc, t.c_str());
+    }
+    // every lane's two sends (its COLOUR), the lane on screen lit; a thrown lane's bar is full and outlined
+    const int ly = gy + gh + 12, lh = 438 - ly, cw = 716 / kLanes;
+    for (int p = 0; p < kLanes; ++p) {
+        const int x = 32 + p * cw;
+        if (p == ui.part()) cv.fill(x + 2, ly, cw - 4, lh, kPartHex[p], 28, 5);
+        Str<4> no;
+        no.num(p + 1);
+        cv.text(F::kDisplay700_16, x + cw / 2, ly + 6, no.c_str(), kPartHex[p], Align::Center);
+        for (int s = 0; s < cap::kSendSlots; ++s) {
+            const bool th = (ui.thrown(s) >> p) & 1u;
+            const int val = th ? 127 : app::sendOf(pj, p, s), bx = x + cw / 2 - 15 + s * 18, bh = lh - 36, by = ly + 30;
+            cv.fill(bx, by, 12, bh, kStepOff, 255, 3);
+            if (val) cv.fill(bx, by + bh - jr(bh * val / 127.0), 12, jr(bh * val / 127.0), s ? kInk : acc, th ? 255 : 200, 3);
+            if (th) cv.stroke(bx - 2, by - 2, 16, bh + 4, 2, kWarn, false, 255, 4);
+        }
+    }
+    drawFxGraph(cv, pj, FX_PUNCH, 0, 760, ly, 168, lh, acc, "PUNCH");
+}
+
+static void drawFxSlots(Canvas& cv, const Ui& ui, uint32_t acc) {
+    const Project& pj = ui.project();
+    const int row = ui.fxRow(), part = ui.part(), rh = 48, gy = 148;
+    for (int r = 0; r < FxMode::ROWS; ++r) {
+        const int y = gy + r * rh;
+        const bool sel = r == row;
+        if (sel) cv.fill(32, y, 272, rh - 4, acc, 255, 5);
+        else cv.stroke(32, y, 272, rh - 4, 1, kTabLine, false, 255, 5);
+        Text t;
+        switch (r) {
+            case FxMode::ROW_SETUP: t.add("A ").add(fxViewName(clampi(pj.fx.slots[0], 0, SLOT_EFFECTS - 1))).add("  B ").add(fxViewName(clampi(pj.fx.slots[1], 0, SLOT_EFFECTS - 1))); break;
+            case FxMode::ROW_SEND_A: case FxMode::ROW_SEND_B: slotTitle(t, pj, r == FxMode::ROW_SEND_B, false); break;   // (the row says which slot)
+            case FxMode::ROW_INSERT: t.add("LANE ").num(part + 1).ch(' ').add(fxDef(FX_AMP, 0).list[clampi(pj.fx.amp[part][0], 0, fxDef(FX_AMP, 0).nList - 1)]); break;
+            case FxMode::ROW_MIX: t.add("PUNCH ").add(fxDef(FX_PUNCH, 0).list[clampi(pj.fx.punch[kPunchModel], 0, 1)]).add(", DUCK"); break;
+            default: t.add(pj.fx.comp[0] ? "ON " : "OFF ").add(fxDef(FX_COMP, 2).list[clampi(pj.fx.comp[2], 0, 8)]); break;
+        }
+        cv.text(F::kDisplay600_16, 46, y + 5, FxMode::rowName(r), sel ? kDark : kInk, Align::Left, kLs04);
+        cv.text(F::kMono400_16, 46, y + 25, t.c_str(), sel ? kDark : kDim, Align::Left, 0, 248);
+    }
+    const int gx = 316, gw = 612, gh = 290;
+    switch (row) {
+        case FxMode::ROW_SETUP:   // what each slot holds, one above the other
+            for (int s = 0; s < cap::kSendSlots; ++s) {
+                Text t;
+                slotTitle(t, pj, s);
+                drawFxGraph(cv, pj, clampi(pj.fx.slots[s], 0, SLOT_EFFECTS - 1), 0, gx, gy + s * (gh / 2 + 2), gw, gh / 2 - 2, s ? kInk : acc, t.c_str());
+            }
+            break;
+        case FxMode::ROW_SEND_A: case FxMode::ROW_SEND_B:
+            drawFxGraph(cv, pj, clampi(pj.fx.slots[row == FxMode::ROW_SEND_B], 0, SLOT_EFFECTS - 1), 0, gx, gy, gw, gh, acc, nullptr);
+            break;
+        case FxMode::ROW_INSERT: drawFxGraph(cv, pj, FX_AMP, part, gx, gy, gw, gh, acc, nullptr); break;
+        case FxMode::ROW_MIX: drawFxGraph(cv, pj, FX_PUNCH, 0, gx, gy, gw, gh, acc, nullptr); break;
+        default: drawFxGraph(cv, pj, FX_COMP, 0, gx, gy, gw, gh, acc, nullptr); break;
+    }
+}
+
+static void drawFx(Canvas& cv, const Ui& ui, const UiFrameState&, uint32_t acc) {
+    static const char* const kFaces[] = {"DESK", "SLOTS"};
+    const int face = ui.face();
+    if (ui.lockOpen()) {   // a step's lock: every knob locks that may (X10b), held for the step
+        drawTabs(cv, 944, 97, kFaces, 2, face, kLock);   // count-ok: the two faces
+        Str<64> h;
+        h.add("STEP ").num(ui.lockIdx() + 1).add(" LOCK" GLYPH_DOT "LANE ").num(ui.part() + 1);
+        cv.text(F::kDisplay700_22, 32, 99, h.c_str(), kLock, Align::Left, 35);
+    } else {
+        drawTabs(cv, 944, 97, kFaces, 2, face, acc);   // count-ok: the two faces
+        Str<24> h;
+        h.add("LANE ").num(ui.part() + 1);
+        cv.text(F::kDisplay700_22, 32, 99, h.c_str(), kPartHex[ui.part()], Align::Left, 35);
+    }
+    if (face == FxMode::DESK) drawFxDesk(cv, ui, acc);
+    else drawFxSlots(cv, ui, acc);
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------------
@@ -1641,6 +1724,37 @@ static void drawSave(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
 
 // WORLD (U04): the scene is drawn full-bleed by views::kWorld under the frame (drawScreen); over it, the key strip, as on HOME.
 static void drawWorld(Canvas&, const Ui&, const UiFrameState&, uint32_t) {}   // the scene is the view's; the lane pill is the frame's
+
+// LISTEN (U05): one column per listen point, centred under its DEPTH capsule and over its FROM capsule. Each column is a bipolar track: DEPTH's reach drawn dim
+// from the middle, what the point gets now drawn solid over it (live while the lane plays), the point's name over it, its source and mode under.
+static void drawListen(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
+    const ListenMode& lm = ui.listen();
+    const Sound& s = ui.project().sounds[ui.part()];
+    const int kColW = capX(1) - capX(0);   // a column is a knob column: it follows the capsules wherever they sit
+    constexpr int kTrackW = 28, kTop = 136, kHalf = 118, kMid = kTop + kHalf;
+    bool any = false;
+    for (int i = 0; i < cap::kListenPoints; ++i) any = any || lm.point(i).name;
+    if (!any) { cv.text(F::kMono400_17, kWidth / 2, kMainTop + kMainH / 2, "this sound has no listen points yet", kDim, Align::Center); return; }
+    for (int i = 0; i < cap::kListenPoints; ++i) {
+        const engines::ListenPoint& pt = lm.point(i);
+        const int cx = capX(i) + kCapW / 2;   // under its DEPTH capsule and over its FROM capsule
+        if (i) cv.fill(cx - kColW / 2, kMainTop + 8, 1, kMainH - 16, kLine);
+        if (!pt.name) { cv.text(F::kDisplay700_22, cx, 100, "-", kDim, Align::Center); continue; }
+        const Listen& l = s.listens[i];
+        const bool on = l.source != LSRC_OFF && l.depth != 0;
+        cv.text(F::kDisplay700_22, cx, 100, pt.name, on ? acc : kDim, Align::Center, kLs04);
+        cv.fill(cx - kTrackW / 2, kTop, kTrackW, 2 * kHalf, kStepOff, 255, 3);
+        cv.fill(cx - kTrackW / 2 - 6, kMid, kTrackW + 12, 1, kDim);
+        const int reach = jr(l.depth / 1000.0 * kHalf);
+        if (reach) cv.fill(cx - kTrackW / 2, reach > 0 ? kMid - reach : kMid, kTrackW, reach > 0 ? reach : -reach, acc, 70, 3);
+        const int now = jr(f.listen[i] * kHalf);
+        if (now) cv.fill(cx - kTrackW / 2 + 5, now > 0 ? kMid - now : kMid, kTrackW - 10, now > 0 ? now : -now, acc, 255, 2);
+        Text from;
+        lm.fromName(listenFrom(l), from);
+        cv.text(F::kMono600_16, cx, kTop + 2 * kHalf + 12, from.c_str(), l.source != LSRC_OFF ? kInk : kDim, Align::Center, 0, kColW - 16);
+        cv.text(F::kMono400_16, cx, kTop + 2 * kHalf + 36, ListenMode::modeName(audio::listenMode(l.mode, pt.modes)), kDim, Align::Center);
+    }
+}
 
 static void drawStepMode(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     if (ui.tracker()) drawTracker(cv, ui, f, acc); else drawStep(cv, ui, f, acc);

@@ -311,7 +311,9 @@ class BoardServices : public app::Services {
     int degradeLevel() override { return instrument.degradeLevel(); }
     const app::HitRing* hitRing() override { return instrument.hitRing(); }
     bool worldView(int slot, worlds::SlotView& out) override { return instrument.worldView(slot, out); }
+    float listenOut(int lane, int point) override { return instrument.listenOut(lane, point); }
     void setAutoDegrade(bool on) override { instrument.setAutoDegrade(on); }
+    void throwSend(int lane, int slot, bool on) override { instrument.throwSend(lane, slot, on); }
     void stopAllSound() override { instrument.stopAllSound(); }
 
    private:
@@ -588,7 +590,10 @@ static uint32_t projectCrc(const app::Project& pj, uint32_t* bytes = nullptr) {
 // the stress scene's effect variants (board/Session.h SessionFx)
 static void sessionFx(app::Project& pj, uint8_t fx) {
     if (fx == board::FxComp || fx == board::FxFull) pj.fx.comp[0] = 1;
-    if (fx == board::FxChorus || fx == board::FxFull) for (int p = 0; p < app::kFxParts; ++p) pj.fx.send[p][2] = 40;
+    if (fx == board::FxChorus || fx == board::FxFull) {   // X10b: two send slots, so the chorus takes slot A (the delay leaves: the dearer pair, chorus + reverb, stays), every sound's send A at 40
+        pj.fx.slots[0] = app::SLOT_CHORUS;
+        for (int p = 0; p < app::kFxParts; ++p) app::setSend(pj, p, 0, 40);
+    }
     if (fx == board::FxAmp || fx == board::FxFull) pj.fx.amp[0][0] = 1;
     if (fx == board::FxReverbOnly || fx == board::FxReverbShort) for (int p = 0; p < app::kFxParts; ++p) app::setSend(pj, p, 0, 0);   // no delay send (the sound's COLOUR)
 }

@@ -15,14 +15,17 @@ The device's messages say what happened; this page says how. Every page key open
 | REC | hold | anywhere | write what the lane keys play into the steps, timing kept |
 | + | press | anywhere | the lane before |
 | + | press | a list | the row above |
+| + | press | FX | SLOTS: the row above (the desk: the lane before) |
 | ● | press | anywhere | PRINT: what the lane played becomes its steps |
 | − | press | anywhere | the lane after |
 | − | press | a list | the row below |
+| − | press | FX | SLOTS: the row below (the desk: the lane after) |
 | ◁ | press | anywhere | the page's face before (a page of one face: the lane before) |
 | ◁ | SHIFT + | HOME | the Ground before |
 | ◁ | SHIFT + | STEP | the cursor back one step |
 | || | press | STEP | the step under the cursor on or off |
 | || | press | a list | pick the row |
+| || | press | FX | the desk: open the SLOTS row of the knob turned last; SLOTS: back to the desk |
 | ▷ | press | anywhere | the page's face after (a page of one face: the lane after) |
 | ▷ | SHIFT + | HOME | the Ground after |
 | ▷ | SHIFT + | STEP | the cursor on one step |
@@ -54,8 +57,9 @@ The device's messages say what happened; this page says how. Every page key open
 | FLT 1 | press | anywhere | opens EXCITE; again: HOME |
 | FLT 2 | press | anywhere | opens BODY; again: HOME |
 | GRIT | press | anywhere | opens COLOUR (COLOUR, COLOUR+); again: HOME |
-| AMP | press | anywhere | opens LISTEN; again: HOME (not built yet) |
-| MOD | press | anywhere | opens FX; again: HOME |
+| AMP | press | anywhere | opens LISTEN; again: HOME |
+| MOD | press | anywhere | opens FX (DESK, SLOTS); again: HOME |
+| MOD | hold | anywhere | THROW: + a lane key, the lane full into send A while held (SHIFT: B); the lane key again in the hold latches it, once more lets it go |
 | GLOBAL | press | anywhere | opens MIX; again: HOME |
 | L | press | anywhere | HOME |
 | INFO | press | anywhere | opens INFO; again: HOME |

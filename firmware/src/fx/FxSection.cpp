@@ -50,6 +50,19 @@ void FxSection::apply(const FxSettings& fx, int bpm) {
     const bool dChar = dModel || fx.delay[kFxCharacter] != applied_.delay[kFxCharacter];
     const bool rModel = !haveApplied_ || fx.reverb[kFxModel] != applied_.reverb[kFxModel];
     const bool rChar = rModel || fx.reverb[kFxCharacter] != applied_.reverb[kFxCharacter];
+    // the slots (setup): before the sends are pushed; a slot's old effect stops hearing it and rings out
+    if (!haveApplied_ || fx.slots[0] != applied_.slots[0] || fx.slots[1] != applied_.slots[1]) {
+        for (int s = 0; s < cap::kSendSlots; ++s) {
+            const int e = fx.slots[s];
+            if (e >= 0 && e < EFFECTS && slotEff_[s] != e) {
+                for (int o = 0; o < cap::kSendSlots; ++o) if (slotEff_[o] == e) slotEff_[o] = slotEff_[s];
+                slotEff_[s] = (int8_t)e;
+            }
+        }
+    }
+    // PUNCH: its MODEL is setup (a change starts it clean), AMOUNT and RESO the knobs
+    punch_.setModel(fx.punch[kPunchModel]);
+    punch_.set(punchAmount(fx.punch[kPunchAmount]), (int)(fxReal(fxDef(FX_PUNCH, kPunchReso), fx.punch[kPunchReso]) * 10.0));
     applied_ = fx;
     bpm_ = bpm;
     punch_.setBpm(bpm);   // REPEAT's slices
@@ -131,6 +144,8 @@ bool FxSection::active() const {
         if (!sleeping_[e]) return true;
         for (int p = 0; p < kSounds; ++p) if (send_[p][e].tgt > 0.0f) return true;   // asleep with a send up: the section has to see the signal that wakes it
     }
+    // PUNCH: filtering or looping; REPEAT in the slot records the mix all the time (it grabs what just played)
+    if (punch_.running() || punch_.model() == FxPunch::REPEAT) return true;
     return comp_.running();
 }
 
@@ -147,7 +162,7 @@ void FxSection::process(float* const partL[kSounds], float* const partR[kSounds]
 
 void FxSection::pushSends(const FxSettings& fx) {
     for (int e = 0; e < EFFECTS; ++e) {
-        int col = e == CHORUS ? kChorusColumn : -1;
+        int col = -1;
         uint32_t thrown = 0;
         for (int s = 0; s < cap::kSendSlots; ++s) if (slotEff_[s] == e) { col = s; thrown = throw_[s]; }
         for (int p = 0; p < kSounds; ++p) {
