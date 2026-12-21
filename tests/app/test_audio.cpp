@@ -1080,6 +1080,23 @@ static void testFxSection() {
             ok(gain > 0.3 && gain < 2.0, std::string("a full send through ") + (e == 0 ? "DELAY" : e == 1 ? "REVERB" : "CHORUS") + " returns about the noise's level: x" + std::to_string(gain));
         }
     }
+    {   // the master WIDTH: at its centre nothing changes, bit for bit; 0 folds to mono; past the centre the side grows
+        auto st = [](int p, size_t i) { return p == 0 ? 0.3f * sinf((float)i * 0.0313f) : 0.0f; };
+        FxRig a, m, w;
+        for (FxRig* r : {&a, &m, &w}) r->send(0, 1, 100);   // (the reverb's return is stereo)
+        m.f.punch[kPunchWidth] = 0;
+        w.f.punch[kPunchWidth] = 127;
+        a.run(400, st); m.run(400, st); w.run(400, st);
+        ok(mixWidth(fxDefault(FX_PUNCH, kPunchWidth)) == 1.0f && mixWidth(63) == 1.0f && mixWidth(64) == 1.0f && mixWidth(62) < 1.0f, "WIDTH's two centre stops are exactly 1");
+        double mono = 0, sideA = 0, sideW = 0;
+        for (size_t i = 8000; i < a.L.size(); ++i) {
+            mono = std::max(mono, (double)fabsf(m.L[i] - m.R[i]));
+            sideA = std::max(sideA, (double)fabsf(a.L[i] - a.R[i]));
+            sideW = std::max(sideW, (double)fabsf(w.L[i] - w.R[i]));
+        }
+        ok(mono < 1e-4, "WIDTH 0: mono (the glide home leaves a trace), " + std::to_string(mono));
+        ok(sideA > 1e-3 && sideW > 1.5 * sideA, "WIDTH 200%: the side grows: " + std::to_string(sideA) + " -> " + std::to_string(sideW));
+    }
     {   // CHORUS: finite, wet, no dry; width moves the channels apart
         FxRig r;
         r.f.chorus[4] = 127;

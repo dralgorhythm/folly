@@ -242,6 +242,7 @@ inline constexpr ParamRow kParamRows[] = {
     RS(unit::FxPunch, 0, FX_PUNCH, kPunchModel, "PUNCH.MODEL"),
     R(unit::FxPunch, 1, FX_PUNCH, kPunchAmount, "PUNCH.AMOUNT"),
     R(unit::FxPunch, 2, FX_PUNCH, kPunchReso, "PUNCH.RESO"),
+    R(unit::FxPunch, 3, FX_PUNCH, kPunchWidth, "PUNCH.WIDTH"),
     RS(unit::FxSlot, 0, FX_SLOTS, 0, "SLOTS.A"),
     RS(unit::FxSlot, 1, FX_SLOTS, 1, "SLOTS.B"),
 };

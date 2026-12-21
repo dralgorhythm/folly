@@ -28,9 +28,9 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | FX | SLOTS SEND A | any | MODE · *TIME* · FEEDBACK · TONE | SPREAD · MOD · HPF · RETURN |
 | FX | SLOTS SEND B | any | SIZE · DECAY · DAMP · PRE-DLY | WIDTH · MOD · LOW CUT · RETURN |
 | FX | SLOTS INSERT | any | MODEL · DRIVE · BASS · MID | TREBLE · PRESENCE · CAB · LEVEL |
-| FX | SLOTS MIX | any | PUNCH · RESO · DUCK DEPTH · DUCK REL | — · — · — · — |
+| FX | SLOTS MIX | any | PUNCH · RESO · DUCK DEPTH · DUCK REL | WIDTH · — · — · — |
 | FX | SLOTS COMP | any | ACTIVE · THRESH · RATIO · ATTACK | RELEASE · MAKEUP · MIX · SC HPF |
-| MIX | MIX | any | LEVEL 1 · PAN 1 · SEND A 1 · SEND B 1 | MAIN · COMP · PUNCH · *WIDTH* |
+| MIX | MIX | any | LEVEL 1 · PAN 1 · SEND A 1 · SEND B 1 | MAIN · COMP · PUNCH · WIDTH |
 | FILE | FILE | any | ENGINE · ROLE · LANE · INSTRUMENT (SHIFT: more) | SCROLL · SCROLL x3 · OK · SCROLLING |
 | MEMORY | MEMORY | any | — · — · — · — | ROW · — · — · — |
 | INFO | INFO | any | KEY · SCALE · CLOCK · — | TEMP RELEASE · TEMP LAND · — · — |
@@ -80,4 +80,4 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | COLOUR | COLOUR+ | PRISM | ENV DECAY · BITS · RATE · DRIFT | DUCK · — · — · — |
 | LISTEN | LISTEN | PRISM | TIMBRE · MORPH · CUTOFF · DECAY | FROM · FROM · FROM · FROM |
 
-Screens: 72. Knobs that do nothing: 74. Pages not built yet: SOURCE DECK (2).
+Screens: 72. Knobs that do nothing: 73. Pages not built yet: SOURCE DECK (2).
