@@ -313,6 +313,7 @@ void Instrument::syncParts() {
                 if (((moved >> i) & 1) || (banksMoved && kind == core::unit::Prism)) ++laneGen_[i];
                 lanes_->bind(i, row, res_.eff(i).params, res_.eff(i).colour, cap_[i], laneGen_[i]);   // (moved covers COLOUR; the cap is what the governor left of VOICES)
             } else lanes_->bind(i, kind, nullptr, nullptr, 1, laneGen_[i]);   // an id this build lacks: silent
+            if (redo) trimNotes(i, cap_[i]);   // fewer voices (the knob, the governor's voice rung): held notes go now, not at the next start
             lanes_->shed(i, shedEngine_[i], shedColour_[i]);   // the governor's detail rungs (CostBridge laneDetails: COLOUR's, then the row's own)
         }
         partGain_[i] = snd::level01(*pj_, i);   // the sound's level (COLOUR LEVEL)
@@ -741,12 +742,6 @@ void Instrument::beginBlock() {
 // ---------------------------------------------------------------------------------------------------------------------------------
 // notes
 
-int Instrument::heldNotes(int part) const {
-    int n = 0;
-    for (int k = 0; k < kNotes; ++k) n += notes_[part][k].used;
-    return n;
-}
-
 int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
     app::Lock locks[app::kLocksPerStep];   // (the start names its locks by handle: let go of them first, whatever happens to the note)
     const int nLocks = reserved_.take(ns.ahead, locks);
@@ -870,11 +865,8 @@ void Instrument::dropSurplusStarts() {
     }
 }
 
-void Instrument::startLaneNote(const Ev& e) {
-    const int p = e.part;
-    Note& n = notes_[p][e.note];
-    if (!n.used || n.gen != e.gen) return;
-    // over the part's voices (or what the governor left it): the oldest note goes first
+// No more than `most` of a lane's notes held (its voices, or what the governor left it): the oldest go first, their releases still sound
+void Instrument::trimNotes(int p, int most) {
     for (;;) {
         int sounding = 0, oldest = -1;
         for (int k = 0; k < kNotes; ++k) {
@@ -883,9 +875,16 @@ void Instrument::startLaneNote(const Ev& e) {
             ++sounding;
             if (oldest < 0 || o.order < notes_[p][oldest].order) oldest = k;
         }
-        if (sounding < cap_[p] || oldest < 0) break;
+        if (sounding <= most || oldest < 0) return;
         endLaneNote(p, oldest);
     }
+}
+
+void Instrument::startLaneNote(const Ev& e) {
+    const int p = e.part;
+    Note& n = notes_[p][e.note];
+    if (!n.used || n.gen != e.gen) return;
+    trimNotes(p, cap_[p] - 1);   // room for this one
     float vel = e.vel;
     {   // the C3 lane: the note carries its own values (p-locks over eff, a preview's preset) or plays the lane's patch
         const uint32_t c0 = cyclesFn_ ? cyclesFn_() : 0;

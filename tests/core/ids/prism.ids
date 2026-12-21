@@ -46,3 +46,10 @@ prism.43 RING
 prism.44 SUB_TUNE
 prism.45 ENV_TIMB
 prism.46 FINE
+prism.47 F2_TYPE
+prism.48 F2_CUT
+prism.49 F2_RESO
+prism.50 F2_ROUTE
+prism.51 F2_BAL
+prism.52 F2_ENV
+prism.53 F2_KEYT

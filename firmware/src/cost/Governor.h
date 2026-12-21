@@ -40,7 +40,7 @@ class Governor {
     // step's saved cost as a share of a block; 0 if unknown). Returns the (possibly new) level.
     // `panicSteps`: how many rungs a panic climbs at once (what the caller reckons the overshoot needs; one at a time costs an overrun each),
     // at most panicHoldBlocks: a voice rung lands in a block (audio/EngineLanes.h trimOne), so all of them show in the load before the next
-    // panic is judged and none is taken twice. It also bounds what one outlier block costs: that many descents, a second each.
+    // panic is judged and none is taken twice (nearly: when the tail rung holds the steal fades a trim slips a block, at most one rung too many). It also bounds what one outlier block costs: that many descents, a second each.
     int update(float load, int maxLevel, float giveBack = 0.0f, int panicSteps = 1) {
         ema_ += (load - ema_) * c_.smoothing;
         peak_ = load > peak_ - c_.peakDecay ? load : peak_ - c_.peakDecay;

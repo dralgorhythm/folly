@@ -60,7 +60,7 @@ file(GLOB HAL_SRCS CONFIGURE_DEPENDS ${HAL}/Src/*.c)
 # Template files shipped by ST that are not meant to be compiled.
 list(FILTER HAL_SRCS EXCLUDE REGEX "_template\\.c$")
 file(GLOB PLAT_SRCS CONFIGURE_DEPENDS ${PLAT}/Src/*.c)
-# What is left of the CATHODE DSP fork (firmware/dsp/, see dsp/PROVENANCE.md): the AMP, COMP and REVERB effects' cores and what they use.
+# What is left of the CATHODE DSP fork (firmware/dsp/, see THIRD_PARTY_NOTICES): the AMP, COMP and REVERB effects' cores and what they use.
 set(DSP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/dsp)
 set(DSP_FX_SRCS ${DSP_DIR}/src/GampEffect.cpp ${DSP_DIR}/src/CompEffect.cpp ${DSP_DIR}/src/ReverbCore.cpp ${DSP_DIR}/src/EnvelopeFollower.cpp
     ${DSP_DIR}/src/Oversampler.cpp ${DSP_DIR}/src/Svf.cpp)
@@ -103,17 +103,15 @@ target_include_directories(dboy_cathode.elf PRIVATE
     ${PLAT}/FatFs/Target)
 
 option(DBOY_SEQ_CYCLES "Time the sequencer's sections per block (board sessions; costs ~7% of the sequencer, so off in a release)" OFF)
-option(DBOY_SEQ_WARM "Sequencer: ask the cache for the next step's records a block early (perf audit W5; staged for a board A/B, output unchanged)" OFF)
 option(DBOY_PLATE_PREFETCH "PLATE reverb: hint every cache line the next block reads or writes (#361; staged for a board A/B, output unchanged)" OFF)
 option(DBOY_PLATE_FUSE "PLATE reverb: run the two arms in one loop so their FP chains overlap (perf audit W9a; staged for a board A/B, output unchanged)" OFF)
 option(DBOY_SESSION_K3B "Board K3B build: starts on 'K3 done' (link with the K3B itcm_functions.ld in the build dir)" OFF)
-option(DBOY_SESSION_K6C "Board K6C build: starts on 'K6B done' (link with the K6C itcm_functions.ld in the build dir)" OFF)
+option(DBOY_SESSION_K7B "Board K7B build: starts on 'K7 done' (link with the K7B itcm_functions.ld in the build dir)" OFF)
 target_compile_definitions(dboy_cathode.elf PRIVATE
     USE_HAL_DRIVER STM32H723xx $<$<CONFIG:Debug>:DEBUG>
     DBOY_SEQ_CYCLES=$<BOOL:${DBOY_SEQ_CYCLES}>   # the sequencer's per-block split (app/Sequencer.h): board-session builds only (K3 on)
     DBOY_SESSION_K3B=$<BOOL:${DBOY_SESSION_K3B}>   # board K3B: follows K3 on the card (board/Session.cpp)
-    DBOY_SESSION_K6C=$<BOOL:${DBOY_SESSION_K6C}>   # board K6C: follows K6B on the card
-    DBOY_SEQ_WARM=$<BOOL:${DBOY_SEQ_WARM}>   # app/Sequencer.cpp warmNext (W5)
+    DBOY_SESSION_K7B=$<BOOL:${DBOY_SESSION_K7B}>   # board K7B: follows K7 on the card (board/Session.cpp)
     DBOY_PLATE_PREFETCH=$<BOOL:${DBOY_PLATE_PREFETCH}>   # fx/FxPlate.cpp prefetch hints (#361)
     DBOY_PLATE_FUSE=$<BOOL:${DBOY_PLATE_FUSE}>   # fx/FxPlate.cpp arms in one loop (W9a)
     FX_HALF_RATE=$<BOOL:${DBOY_FX_HALF_RATE}>
