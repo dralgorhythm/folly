@@ -49,7 +49,7 @@ Inherited is not chosen.
    (~1 min). Full run adds the DSP fork, WASM/headless Chrome and the ARM build, and
    fails if a step is skipped (`--allow-skip` to accept a partial run). CI
    (`.github/workflows/ci.yml`) runs `--quick`, the ARM build and the WASM build + web tests
-   in headless Chrome on every push/PR; only the DSP fork check (needs the private
+   on every PR, and headless Chrome on main once per batch of merges; only the DSP fork check (needs the private
    `ref/upstream`) stays local.
 2. **Golden screen gate stays green.** Any `Ui` change is pinned by
    `tests/app/golden/*.pgm`. A change that *means* to change pixels says so and
