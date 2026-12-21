@@ -138,6 +138,55 @@ void drumRun() {
     for (int i = 0; i < kBlock; i += 16) engines::drum::kDesc.render(vs, 1, drumPatch, drumMod, outL + i, nullptr, kBlock - i < 16 ? kBlock - i : 16);
 }
 
+// The governor's tail rung (W13 B, audio/VoicePool.h endQuiet) at a full pool: cap::kVoices KICK voices, all under -40 dB after a lane
+// gain of 0.001 (even at their velocity floor), so every one is a candidate. Each block the rung ranks the pool and ends the most it may (cap::kStealFades, each
+// through the steal fade: 64 frames of the voice rendered now), the fades play, and the voices it ended come back (a copy of a struck
+// voice, so the row is the rung's own cost). The worst block: ranking sixteen voices, two fades, their playing out.
+struct RungClient final : audio::VoiceClient {
+    Kind voiceKind() const override { return kEngine; }
+    bool voiceHeld(const void*) const override { return false; }
+    void fadeVoice(void* v, float* l, float* r, int frames) override {
+        void* vs[1] = {v};
+        for (int i = 0; i < frames; i += 16) engines::drum::kDesc.render(vs, 1, drumPatch, drumMod, l + i, nullptr, 16);
+        for (int i = 0; i < frames; ++i) r[i] = l[i];
+    }
+    void voiceTaken(int) override {}
+    float voiceLevel(const void* v) const override { return engines::drum::kDesc.level(v) * 0.001f; }
+    bool voiceFalls(const void*) const override { return true; }
+    float voiceCost(const void*) const override { return engines::drum::kDesc.cost(drumPatch); }
+};
+lean::VoicePool rungPool;
+RungClient rungClient;
+alignas(16) unsigned char rungStruck[cap::kVoiceBytes];   // a KICK struck and one segment in: what each refill copies
+void rungStrike(void* v) { memcpy(v, rungStruck, cap::kVoiceBytes); }
+void rungFill() {
+    for (;;) {
+        bool foreign = false;
+        void* v = rungPool.acquire(&rungClient, 0, &foreign);
+        if (!v) break;
+        rungStrike(v);
+    }
+}
+void rungPrepare() {
+    drumPrepare("KICK");
+    memset(rungStruck, 0, sizeof rungStruck);
+    core::NoteEvent ev{};
+    ev.note = 48; ev.vel = 127; ev.step = core::kNoStep; ev.ratchet = 1;
+    const engines::HitCtx ctx{kRate, nullptr, nullptr, nullptr};
+    engines::drum::kDesc.start(rungStruck, drumPatch, ev, ctx);
+    void* vs[1] = {rungStruck};
+    float sink[16] = {};
+    engines::drum::kDesc.render(vs, 1, drumPatch, drumMod, sink, nullptr, 16);
+    rungPool.init(cap::kVoices);
+    rungFill();
+}
+void rungRun() {
+    rungPool.endQuiet(0.01f, 100.0f);
+    rungPool.playFades(&rungClient, outL, outR, kBlock);
+    rungPool.playFades(&rungClient, outL, outR, kBlock);   // a fade is 64 frames: both blocks' worth, so the next block's rung has them free
+    rungFill();   // what it ended starts again: the pool is full for the next block
+}
+
 // COLOUR on a busy mono lane: filter with its envelope, drive
 engines::colour::Patch colourPatch;
 engines::colour::State colourState;
@@ -519,6 +568,7 @@ const Kernel kKernels[] = {
     {"lean.voice1", [] { synthPrepare(1); }, [] { synth.render(outL, outR, kBlock); }},
     {"lean.voices5", [] { synthPrepare(lean::kMaxVoices); }, [] { synth.render(outL, outR, kBlock); }},
     {"lean.steal", stealPrepare, stealRun},
+    {"pool.tailrung", rungPrepare, rungRun, kRuns, true},
     {"resolver.idle", resolverPrepare, [] { resolver.recompose(); }},
     {"resolver.note", resolverPrepare, resolverNote},
     {"engine.drum.snare", [] { drumPrepare("SNARE"); }, drumRun},
