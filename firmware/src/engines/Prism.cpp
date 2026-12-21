@@ -109,6 +109,8 @@ struct Patch {
     uint8_t hiCut;                     // HI CUT on
     uint8_t gate;                      // GATE: SUSTAIN 0 still releases at gate-off (CATHODE's); 0: a one-shot
     float outG;                        // GAIN as a factor, with kLevel folded in
+    float ring;                        // RING: the share of osc 1 replaced by its product with OSC 2 (CATHODE's RING)
+    float oscLevel;                    // OSC LEVEL: the oscillators (model and OSC 2) before the sub and noise; 0 skips them
     uint8_t stack, stackSaw;           // STACK: SUPERSAW as CATHODE's unison of this many (0: PRISM's own spread); its wave is the saw
     audio::WaveBanks::Ref bank;        // WAVETABLE's card bank (BANK): frames null for the built-in tables
     audio::WaveBanks::Ref bank2;       // OSC 2's card bank (O2 BANK): frames null for VA's wave
@@ -125,6 +127,7 @@ struct Block {
     uint32_t subInc, o2Inc;
     float subC, subS;                  // the sub's rotation per sample: cos and sin of its step
     float o2C, o2S, o2SinGain;         // OSC 2's sine: its rotation's step and its gain
+    float ringD, ringK;                // RING this block (0: off): its depth, and OSC 2's output back to CATHODE's level x wave (1 + 0.6 L)
     float g, k, a1, a2, a3;            // the filter: SVF (g, k, a1..a3), or ladder (k; a1 = 1/(1+g), a2 = 1/(1+k G^4))
     float G, G2, G3, norm;
     float drive, driveNorm, dcR;
@@ -235,6 +238,8 @@ PRISM_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     P.tail = (float)P.attackN * P.invSr + (float)v[DECAY] * 0.001f;
     P.declickN = (int32_t)(kDeclickMs * 0.001f * P.sr + 0.5f);
     P.gate = v[GATE] > 0;
+    P.ring = u01(v[RING]);
+    P.oscLevel = v[OSC_LEVEL] <= -600 ? 0.0f : v[OSC_LEVEL] >= 0 ? 1.0f : powf(10.0f, (float)v[OSC_LEVEL] * 0.005f);   // -60 dB: off
     P.outG = kLevel * (v[GAIN] > 0 ? powf(10.0f, (float)v[GAIN] * 0.005f) : 1.0f);
     P.stack = (uint8_t)(P.model == kSupersaw && v[STACK] >= 2 ? (v[STACK] < kStackMax ? v[STACK] : kStackMax) : 0);
     P.stackSaw = v[TIMBRE] >= 328 && v[TIMBRE] <= 338;
@@ -393,20 +398,22 @@ void oscBlock(uint32_t& psRef, uint32_t& pmRef, uint32_t incS, float rS, uint32_
 }
 
 // m samples of the step oscillators into buf, one sample late (the look-ahead).
+// o2: where VA's second oscillator goes (RING keeps it apart; else buf)
 template <int kModel>
-__attribute__((noinline)) void stepBlock(Voice& v, float* buf, int m) {
+__attribute__((noinline)) void stepBlock(Voice& v, float* buf, int m, float* o2 = nullptr) {
     const Block& b = v.b;
     for (int j = 0; j < m; ++j) buf[j] = 0.0f;
     if (kModel == kVa) {
         for (int k = 0; k < 2 * b.n; k += 2) {   // two oscillators at most, each a slave phase and its sync master, each its own wave
             const Wave& W = b.wave[k >> 1];
             const bool tri = W.aTri != 0.0f;
+            float* out = k && o2 ? o2 : buf;
             if (b.sync) {
-                if (tri) oscBlock<kMix, true>(v.ph[k], v.ph[k + 1], b.inc[k], b.rinc[k], b.inc[k + 1], b.rinc[k + 1], W, b.gain[k], v.held[k], buf, m);
-                else oscBlock<kSawSq, true>(v.ph[k], v.ph[k + 1], b.inc[k], b.rinc[k], b.inc[k + 1], b.rinc[k + 1], W, b.gain[k], v.held[k], buf, m);
+                if (tri) oscBlock<kMix, true>(v.ph[k], v.ph[k + 1], b.inc[k], b.rinc[k], b.inc[k + 1], b.rinc[k + 1], W, b.gain[k], v.held[k], out, m);
+                else oscBlock<kSawSq, true>(v.ph[k], v.ph[k + 1], b.inc[k], b.rinc[k], b.inc[k + 1], b.rinc[k + 1], W, b.gain[k], v.held[k], out, m);
             } else {
-                if (tri) oscBlock<kMix, false>(v.ph[k], v.ph[k + 1], b.inc[k], b.rinc[k], 0u, 0.0f, W, b.gain[k], v.held[k], buf, m);
-                else oscBlock<kSawSq, false>(v.ph[k], v.ph[k + 1], b.inc[k], b.rinc[k], 0u, 0.0f, W, b.gain[k], v.held[k], buf, m);
+                if (tri) oscBlock<kMix, false>(v.ph[k], v.ph[k + 1], b.inc[k], b.rinc[k], 0u, 0.0f, W, b.gain[k], v.held[k], out, m);
+                else oscBlock<kSawSq, false>(v.ph[k], v.ph[k + 1], b.inc[k], b.rinc[k], 0u, 0.0f, W, b.gain[k], v.held[k], out, m);
             }
         }
     } else if (kModel == kPwm) {
@@ -765,6 +772,9 @@ PRISM_COLD void setBlock(Voice& v, const Patch& P, const ModIn& mod, bool card, 
     }
     b.o2.aSq = b.o2.aSaw = b.o2.aTri = 0.0f;
     b.o2Card = 0;
+    // RING: on OSC 2 of its own (O2 LEVEL), VA's without sync; ringK undoes OSC 2's gain to CATHODE's level x wave (1 / (1 + 0.6 L))
+    b.ringD = P.ring > 0.0f && P.o2Level > 0.0f && !(P.model == kVa && b.sync) ? P.ring : 0.0f;
+    b.ringK = 1.0f + 0.6f * P.o2Level;
     if (P.o2Level > 0.0f && P.model != kVa) {   // OSC 2 beside the model: a VA oscillator of its own
         vaWave(b.o2, P.o2Shape);
         b.inc[kO2] = incOf(cyc * P.o2Ratio);
@@ -782,6 +792,7 @@ PRISM_COLD void setBlock(Voice& v, const Patch& P, const ModIn& mod, bool card, 
             b.o2K = b.inc[kO2] ? P.o2Sign * P.o2Level * P.bank2.unscale / ((float)b.inc[kO2] * kInvPhase) : 0.0f;   // at O2 LEVEL itself, as CATHODE mixes its two
             b.o2Card = 1;
             b.gain[kO2] = 0.0f;
+            b.ringK = 1.0f;   // the bank plays at O2 LEVEL itself
             v.o2IPrev = integralOf<kCardShift>(b.o2t0, b.o2t1, b.o2Mix, v.ph[kO2]);
         }
     }
@@ -1052,8 +1063,12 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
             float buf[kCtl], e[kCtl];
             if (v.stage != kIdleStage) {
                 envBlock(v, P, e, m);
-                switch (P.model) {
-                    case kVa: stepBlock<kVa>(v, buf, m); break;
+                float o2b[kCtl];
+                float* o2 = buf;   // OSC 2's output: into buf, or apart for RING
+                if (v.b.ringD > 0.0f) { o2 = o2b; for (int j = 0; j < m; ++j) o2b[j] = 0.0f; }
+                if (P.oscLevel <= 0.0f) for (int j = 0; j < m; ++j) buf[j] = 0.0f;   // OSC LEVEL 0: the sub and noise alone
+                else switch (P.model) {
+                    case kVa: stepBlock<kVa>(v, buf, m, o2 == buf ? nullptr : o2); break;
                     case kPwm: stepBlock<kPwm>(v, buf, m); break;
                     case kSupersaw: stepBlock<kSupersaw>(v, buf, m); break;
                     case kFold: foldBlock(v, buf, m); break;
@@ -1066,13 +1081,20 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                         break;
                     default: wtBlock(v, buf, m); break;
                 }
-                if (P.o2Level > 0.0f && P.model != kVa && v.b.gain[kO2] != 0.0f) {
+                if (P.oscLevel > 0.0f && P.o2Level > 0.0f && P.model != kVa && v.b.gain[kO2] != 0.0f) {
                     const Block& b = v.b;
-                    if (b.o2.aTri != 0.0f) oscBlock<kMix, false>(v.ph[kO2], v.ph[kO2], b.inc[kO2], b.rinc[kO2], 0u, 0.0f, b.o2, b.gain[kO2], v.held[kO2], buf, m);
-                    else oscBlock<kSawSq, false>(v.ph[kO2], v.ph[kO2], b.inc[kO2], b.rinc[kO2], 0u, 0.0f, b.o2, b.gain[kO2], v.held[kO2], buf, m);
+                    if (b.o2.aTri != 0.0f) oscBlock<kMix, false>(v.ph[kO2], v.ph[kO2], b.inc[kO2], b.rinc[kO2], 0u, 0.0f, b.o2, b.gain[kO2], v.held[kO2], o2, m);
+                    else oscBlock<kSawSq, false>(v.ph[kO2], v.ph[kO2], b.inc[kO2], b.rinc[kO2], 0u, 0.0f, b.o2, b.gain[kO2], v.held[kO2], o2, m);
                 }
-                if (v.b.o2Card) o2WtBlock(v, buf, m);
-                if (v.b.o2SinGain != 0.0f) o2SineBlock(v, buf, m);
+                if (P.oscLevel > 0.0f) {
+                    if (v.b.o2Card) o2WtBlock(v, o2, m);
+                    if (v.b.o2SinGain != 0.0f) o2SineBlock(v, o2, m);
+                    if (o2 != buf) {   // RING, as CATHODE's: osc 1 gives d of itself to its product with OSC 2, and OSC 2 plays on beside it
+                        const float d = v.b.ringD, k = d * v.b.ringK;
+                        for (int j = 0; j < m; ++j) buf[j] += buf[j] * (k * o2[j] - d) + o2[j];
+                    }
+                    if (P.oscLevel < 1.0f) for (int j = 0; j < m; ++j) buf[j] *= P.oscLevel;
+                }
                 if (P.hiCut) hiCutBlock(v, P, buf, m);
                 if (P.gritMix > 0.0f) gritBlock(v, P, buf, m);
                 float ref[kCtl];
@@ -1113,7 +1135,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
 PRISM_COLD float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
     // fitted to the QEMU rows (M7 instructions against lean.voice1): the voice, envelopes and SVF 0.48, the ladder 0.2 more
-    float c = 0.48f + (P.ftype >= kLadder && !P.ladderOff ? (P.ftype == kClassic ? 0.35f : 0.2f) : 0.0f) + (P.drive > 0.0f ? 0.05f : 0.0f) + (P.sub > 0.0f ? 0.17f : 0.0f) + (P.lowCut > 0.0f ? 0.04f : 0.0f) + (P.o2Level > 0.0f && P.model != kVa ? (P.bank2.frames ? 0.3f : 0.25f) : 0.0f) + (P.gritMix > 0.0f ? 0.08f : 0.0f) + (P.o2Sine > 0.0f && P.o2Level > 0.0f ? 0.05f : 0.0f) + (P.clipG > 0.0f ? 0.1f : 0.0f) + (P.hiCut ? 0.25f : 0.0f);
+    float c = 0.48f + (P.ftype >= kLadder && !P.ladderOff ? (P.ftype == kClassic ? 0.35f : 0.2f) : 0.0f) + (P.drive > 0.0f ? 0.05f : 0.0f) + (P.sub > 0.0f ? 0.17f : 0.0f) + (P.lowCut > 0.0f ? 0.04f : 0.0f) + (P.o2Level > 0.0f && P.model != kVa ? (P.bank2.frames ? 0.3f : 0.25f) : 0.0f) + (P.gritMix > 0.0f ? 0.08f : 0.0f) + (P.o2Sine > 0.0f && P.o2Level > 0.0f ? 0.05f : 0.0f) + (P.clipG > 0.0f ? 0.1f : 0.0f) + (P.hiCut ? 0.25f : 0.0f) + (P.ring > 0.0f && P.o2Level > 0.0f ? 0.06f : 0.0f);
     switch (P.model) {
         case kVa: c += (P.timbre > 0.0f || P.o2Level > 0.0f ? 0.57f : 0.32f) * (P.morph > 0.001f ? 1.4f : 1.0f); break;
         case kPwm: c += 0.26f * (float)(P.morph > 0.0f ? P.ens : 1); break;
@@ -1165,16 +1187,18 @@ constexpr ParamDef kParamDefs[kParams] = {
     {"GATE", 0, 1, 0, Display::List, 0, kGateNames},
     {"STACK", 0, 4, 0, Display::Plain, 0, nullptr},   // 0, 1: PRISM's spread
     {"GAIN", 0, 120, 0, Display::TenthDb, 0, nullptr},   // make-up after CLIP (a translated CATHODE patch can sit up to 13.5 dB over PRISM's)
-    {"O2 FINE", -50, 50, 0, Display::Plain, 0, nullptr},
-    {"O2 BANK", -1, 199, -1, Display::Bank, 0, nullptr},   // OSC 2's card bank beside a model other than VA (CATHODE's bank + bank); -1: VA's wave   // cents: CATHODE's intervals (+7.06, -11.94) and 6-cent twins of two shapes
+    {"O2 FINE", -50, 50, 0, Display::Plain, 0, nullptr},   // cents: CATHODE's intervals (+7.06, -11.94) and 6-cent twins of two shapes
+    {"O2 BANK", -1, 199, -1, Display::Bank, 0, nullptr},   // OSC 2's card bank beside a model other than VA (CATHODE's bank + bank); -1: VA's wave
+    {"OSC LEVEL", -600, 0, 0, Display::TenthDb, 0, nullptr},   // -60 dB: off, the noise and sub alone (CATHODE's noise-only patches)
+    {"RING", 0, 1000, 0, Display::Permille, 0, nullptr},   // OSC 2 rings osc 1, as CATHODE's RING (osc 1's share given to the product)
 };
 constexpr PageDef kPages[] = {
     {"OSC",    Group::Excite, {MODEL, SHAPE, TIMBRE, MORPH, SUB, NOISE, TUNE, VEL_TIMB}},
     {"FILTER", Group::Body,   {CUTOFF, RESO, FTYPE, FENV, FDECAY, KEYTRK, DRIVE, VEL_CUT}},
     {"AMP",    Group::Body,   {ATTACK, DECAY, SUSTAIN, RELEASE, ATK_CURVE, CLIP, GRIT_MIX, GATE}},   // CLIP and GRIT MIX: CATHODE's GRIT stage
     {"LFO",    Group::Colour, {LFO_RATE, LFO_DEPTH, LFO_DEST, LFO_SHAPE, LFO_FREE, STACK, kNoParam, kNoParam}},
-    {"OSC 2",  Group::Excite, {O2_LEVEL, O2_SHAPE, O2_TUNE, O2_FINE, SUB_OCT, BANK, O2_BANK, kNoParam}},   // the CATHODE-compatible depth
-    {"LO-FI",  Group::Colour, {BITS, RATE, LOW_CUT, HI_CUT, GAIN, kNoParam, kNoParam, kNoParam}},   // the band, the crush and the make-up
+    {"OSC 2",  Group::Excite, {O2_LEVEL, O2_SHAPE, O2_TUNE, O2_FINE, SUB_OCT, BANK, O2_BANK, OSC_LEVEL}},   // the CATHODE-compatible depth
+    {"LO-FI",  Group::Colour, {BITS, RATE, LOW_CUT, HI_CUT, GAIN, RING, kNoParam, kNoParam}},   // the band, the crush and the make-up
 };
 
 }  // namespace
