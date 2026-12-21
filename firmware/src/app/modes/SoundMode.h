@@ -12,6 +12,7 @@ namespace app {
 // ROOT and the sample knobs' FOLDER (shared with PLAY and STEP) stay in Ui's switches.
 // A value as its ParamDef says it reads (core::Display), from the row alone: any engine's knob, and COLOUR's.
 void formatDisplay(Text& out, const core::ParamDef& d, int v);
+void shownParams(const Ground& g, int pos, const Sound& so, int16_t* out, int n);   // the first n values of a sound, the locks of the step at `pos` over them (-1: none)
 // Display::Bank's names: the board sets it to its card banks' (audio::WaveBanks::name); unset or "" shows the number.
 void setBankNames(const char* (*name)(int id));
 

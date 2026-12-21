@@ -1014,7 +1014,7 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
         int np = 0;
         const engines::PageDef* pages = enginePages(so.engine, &np);
         int16_t v[engines::prism::kParams];
-        for (int i = 0; i < engines::prism::kParams; ++i) v[i] = (int16_t)(pos >= 0 ? lockValue(ui.pattern(), pos, (uint8_t)i, so.params[i]) : so.params[i]);
+        shownParams(ui.pattern(), pos, so, v, engines::prism::kParams);
         if (enginePageOf(page) < np) drawPrismFace(cv, pages[enginePageOf(page)], PrismFaceIn{v, f.banks, f.tp.playing != 0, f.hitAgeMs, f.active, acc});
         return;
     }
@@ -1065,7 +1065,6 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
 }
 
 static void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
-    const Project& pj = ui.project();
     const int W = kWidth, H = kMainH, T = kMainTop;
     const int page = ui.page();
     if (isDescFace(page)) { drawDescFace(cv, ui, f, acc); drawSoundLabel(cv, ui, acc); return; }
@@ -1095,16 +1094,7 @@ static void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
         if (sl) drawSample(cv, ui, acc, sp, sl);
         else if (pg[SLC_MODE] == SLICE_OFF) footer(cv, "SLICING IS OFF: TURN MODE TO STEP OR SYNC");
         else footer(cv, "CUTTING THE SAMPLE");
-    } else if (page == PG_OSC1 || page == PG_OSC2) {
-        const int wv = pg[0], am = pg[2], shp = pg[1];
-        const bool bank = waveIsBank(wv);
-        const int shape = bank ? waveBankNearest(waveBankOf(wv)) : wv;   // a bank is drawn as the basic wave it is nearest to
-        path([&](double tt) { return mid - amp * waveAt(shape, fmod(tt * 3, 1.0), bank ? 0 : am, bank ? 0 : shp); });
-        formatWave(t, wv);
-        if (bank) t.add("  ").add(waveCategoryName(waveBankCategory(waveBankOf(wv)))).add("  POSITION ").num(jr(shp / 1.27)).ch('%');
-        else if (wv == 0) t.add("  PHASE-DISTORTED  ").num(jr(am / 127.0 * 100)).ch('%');
-        footer(cv, t.c_str());
-    } else if (page == PG_FLT1 || page == PG_FLT2 || page == PG_SFLT) {
+    } else if (page == PG_SFLT) {
         const double q = 0.5 + pg[2] / 127.0 * 16, fc = cutHz(pg[1]);
         const int ty = pg[0];
         auto mag = [&](double hz) {
@@ -1113,7 +1103,6 @@ static void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
             const double a0 = 1 + alpha, a1 = -2 * cw, a2 = 1 - alpha;
             if (ty == 2) { b0 = (1 + cw) / 2; b1 = -(1 + cw); b2 = b0; }
             else if (ty == 1) { b0 = alpha; b1 = 0; b2 = -alpha; }
-            else if (ty == 3 && page != PG_SFLT) { b0 = 1; b1 = -2 * cw; b2 = 1; }
             else { b0 = (1 - cw) / 2; b1 = 1 - cw; b2 = b0; }
             const double cw1 = cosf(w), sw1 = sinf(w), cw2 = cosf(2 * w), sw2 = sinf(2 * w);
             const double nr = b0 + b1 * cw1 + b2 * cw2, ni = -(b1 * sw1 + b2 * sw2), dr = a0 + a1 * cw1 + a2 * cw2, di = -(a1 * sw1 + a2 * sw2);
@@ -1125,16 +1114,14 @@ static void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
             y = y < 24 ? 24 : y > H - 20 ? H - 20 : y;
             ys[x] = (int16_t)(T + jr(y));
         }
-        const bool f2off = page == PG_FLT2 && pg[5] == 0;   // filter 2 is off: its curve is drawn, but as what it would do
-        cv.curve(0, ys, kWidth, 3, f2off ? kDim : acc, T + H, f2off ? kDim : acc, 0x26);
+        cv.curve(0, ys, kWidth, 3, acc, T + H, acc, 0x26);
         static const int kHz[3] = {100, 1000, 10000};
         static const char* const kHzNames[3] = {"100", "1k", "10k"};
         for (int k = 0; k < 3; ++k)
             cv.text(F::kDisplay600_16, jr(logf(kHz[k] / 20.0) / logf(1000.0) * W) + 4, T + textTopFromBaseline(F::kDisplay600_16, H - 6), kHzNames[k], kDim);
-        t.add(page == PG_SFLT ? (ty == 1 ? "BP" : ty == 2 ? "HP" : "LP") : kModels[ty]).add("  ").num(jr(fc)).add(" Hz");
-        if (f2off) t.add("  OFF");
+        t.add(ty == 1 ? "BP" : ty == 2 ? "HP" : "LP").add("  ").num(jr(fc)).add(" Hz");
         caption(cv, t.c_str());
-    } else if (page == PG_AMP || page == PG_SAMP) {
+    } else if (page == PG_SAMP) {
         const double A = envMs(pg[0]), D = envMs(pg[1]), Su = pg[2] / 127.0, R = envMs(pg[3]), tot = A + D + 400 + R, sc = (W - 60) / tot;
         // a segment is drawn at least 10 px wide (a 2 ms attack on a scale of a second is a vertical jag, not a shape); the sustain plateau gives the room back
         auto seg = [&](double ms) { const double w = ms * sc; return w < 10 ? 10.0 : w; };
@@ -1168,20 +1155,6 @@ static void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
         path([&](double tt) { return mid - amp * d * waveAt(sh, fmod(tt * (1 + pg[0] / 40.0), 1.0), 0, 0); });
         t.add("LFO ").add(kWaves[sh]).add(" > ").add(pageDef(PG_MOD).p[2].list[pg[2]]).add("   depth ").num(jr(d * 100)).ch('%');
         caption(cv, t.c_str());
-    } else if (page == PG_SUB) {
-        const int vals[5] = {pg[0], pg[2], pg[3], pg[6], pg[7]};
-        static const char* const kNames[5] = {"SUB", "NOISE", "RING", "BLEND", "WIDTH"};
-        for (int i = 0; i < 5; ++i) {
-            const int x = 90 + i * 170, h = jr(vals[i] / 127.0 * 230);
-            cv.fill(x, T + H - 50 - h, 80, h, acc, 0x55);
-            cv.text(F::kDisplay600_16, x + 20, T + textTopFromBaseline(F::kDisplay600_16, H - 28), kNames[i], kDim);
-        }
-        t.add("UNISON ").num(pg[4]).add(pg[4] > 1 ? " VOICES" : " VOICE");
-        caption(cv, t.c_str());
-    } else {
-        static const char* const kLines[] = {"Master level, pitch-bend range, MIDI channel, fine tune,", "clock source and preview volume live here.", "",
-                                             "Tempo, swing and pattern are on the PLAY view."};
-        for (int i = 0; i < int(sizeof(kLines) / sizeof(kLines[0])); ++i) cv.text(F::kDisplay600_16, 40, T + textTopFromBaseline(F::kDisplay600_16, 80 + i * 34), kLines[i], kDim);
     }
     drawSoundLabel(cv, ui, acc);
 }

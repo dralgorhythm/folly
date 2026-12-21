@@ -1373,21 +1373,21 @@ const EngineDesc kDesc = {
 PRISM_COLD const char* needs(const int16_t* v, int p) {
     const bool o2 = v[O2_LEVEL] != 0, wt = v[MODEL] == kWavetable;
     switch (p) {
-        case BANK: return v[MODEL] == kWavetable ? nullptr : "NEEDS WAVETABLE MODEL";
-        case O2_BANK: return !o2 ? "NEEDS OSC2 LEVEL" : v[MODEL] == kVa ? "NEEDS ANOTHER MODEL" : nullptr;
-        case RING: return !o2 ? "NEEDS OSC2 LEVEL" : v[MODEL] == kVa && v[MORPH] > 0 ? "NEEDS MORPH AT 0" : nullptr;
-        case O2_SHAPE: case O2_TUNE: case O2_FINE: return o2 ? nullptr : "NEEDS OSC2 LEVEL";
-        case SUB_OCT: case SUB_TUNE: case SUB_INV: return v[SUB] > 0 ? nullptr : "NEEDS SUB";
-        case STACK: return wt || v[MODEL] == kSupersaw ? nullptr : "NEEDS SUPERSAW OR WAVETABLE";
-        case STACK_DET: case STACK_MIX: return !wt ? "NEEDS WAVETABLE MODEL" : v[STACK] >= 2 ? nullptr : "NEEDS STACK";
-        case FDECAY: return v[FENV] || v[ENV_TIMB] || (v[F2_TYPE] && v[F2_ENV]) ? nullptr : "NEEDS ENV";
-        case ATK_CURVE: return v[ATTACK] > 0 ? nullptr : "NEEDS ATTACK";
-        case GATE: return v[SUSTAIN] <= 0 ? nullptr : "NEEDS SUSTAIN AT 0";
-        case F2_CUT: case F2_RESO: case F2_ENV: case F2_ROUTE: case F2_KEYT: return v[F2_TYPE] ? nullptr : "NEEDS FILTER 2 TYPE";
-        case F2_BAL: return !v[F2_TYPE] ? "NEEDS FILTER 2 TYPE" : v[F2_ROUTE] > 0 ? nullptr : "NEEDS PARALLEL ROUTE";
-        case LFO_RATE: case LFO_DEST: case LFO_SHAPE: case LFO_FREE: return v[LFO_DEPTH] > 0 ? nullptr : "NEEDS LFO DEPTH";
-        case GRIT_MIX: return (v[BITS] > 0 && v[BITS] < 16) || (v[RATE] > 0 && v[RATE] < 441) || v[COMPAND] || v[DRIFT] || v[WOW] || v[LOOP_ERR] ? nullptr : "NEEDS SOME GRIT";
-        case BITS: case RATE: case COMPAND: case DRIFT: case WOW: case LOOP_ERR: return v[GRIT_MIX] > 0 ? nullptr : "NEEDS GRIT MIX";
+        case BANK: return v[MODEL] == kWavetable ? nullptr : "WAVETABLE MODEL";
+        case O2_BANK: return !o2 ? "OSC2 LEVEL" : v[MODEL] == kVa ? "ANOTHER MODEL" : nullptr;
+        case RING: return !o2 ? "OSC2 LEVEL" : v[MODEL] == kVa && v[MORPH] > 0 ? "MORPH AT 0" : nullptr;
+        case O2_SHAPE: case O2_TUNE: case O2_FINE: return o2 ? nullptr : "OSC2 LEVEL";
+        case SUB_OCT: case SUB_TUNE: case SUB_INV: return v[SUB] > 0 ? nullptr : "SUB";
+        case STACK: return wt || v[MODEL] == kSupersaw ? nullptr : "SUPERSAW OR WAVETABLE";
+        case STACK_DET: case STACK_MIX: return !wt ? "WAVETABLE MODEL" : v[STACK] >= 2 ? nullptr : "STACK";
+        case FDECAY: return v[FENV] || v[ENV_TIMB] || (v[F2_TYPE] && v[F2_ENV]) ? nullptr : "ENV";
+        case ATK_CURVE: return v[ATTACK] > 0 ? nullptr : "ATTACK";
+        case GATE: return v[SUSTAIN] <= 0 ? nullptr : "SUSTAIN AT 0";
+        case F2_CUT: case F2_RESO: case F2_ENV: case F2_ROUTE: case F2_KEYT: return v[F2_TYPE] ? nullptr : "FILTER 2 TYPE";
+        case F2_BAL: return !v[F2_TYPE] ? "FILTER 2 TYPE" : v[F2_ROUTE] > 0 ? nullptr : "PARALLEL ROUTE";
+        case LFO_RATE: case LFO_DEST: case LFO_SHAPE: case LFO_FREE: return v[LFO_DEPTH] > 0 ? nullptr : "LFO DEPTH";
+        case GRIT_MIX: return (v[BITS] > 0 && v[BITS] < 16) || (v[RATE] > 0 && v[RATE] < 441) || v[COMPAND] || v[DRIFT] || v[WOW] || v[LOOP_ERR] ? nullptr : "SOME GRIT";
+        case BITS: case RATE: case COMPAND: case DRIFT: case WOW: case LOOP_ERR: return v[GRIT_MIX] > 0 ? nullptr : "GRIT MIX";
         default: return nullptr;
     }
 }

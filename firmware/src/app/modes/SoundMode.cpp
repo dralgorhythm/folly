@@ -58,6 +58,10 @@ void formatDisplay(Text& out, const core::ParamDef& d, int v) {
     }
 }
 
+void shownParams(const Ground& g, int pos, const Sound& so, int16_t* out, int n) {
+    for (int i = 0; i < n; ++i) out[i] = (int16_t)(pos >= 0 ? lockValue(g, pos, (uint8_t)i, so.params[i]) : so.params[i]);
+}
+
 bool SoundMode::descKnob(int page, int arg, DescKnob& k) const {
     if (arg < 0 || arg >= cap::kPageKnobs) return false;
     Sound& so = const_cast<Panel&>(p_).sound();
@@ -99,8 +103,7 @@ bool SoundMode::describeDesc(int arg, Cell& c) const {
     }
     if (p_.sound().engine == core::unit::Prism && k.key < engines::prism::kParams) {   // a knob that waits for another is dim; a macro reads as what it does
         int16_t eff[engines::prism::kParams];
-        const int pos = p_.lockPos();
-        for (int i = 0; i < engines::prism::kParams; ++i) eff[i] = (int16_t)(pos >= 0 ? lockValue(p_.pattern(), pos, (uint8_t)i, p_.sound().params[i]) : p_.sound().params[i]);
+        shownParams(p_.pattern(), p_.lockPos(), p_.sound(), eff, engines::prism::kParams);
         c.idle = engines::prism::needs(eff, k.key) != nullptr;
         c.label.clear();
         c.label.add(engines::prism::nameNow(eff, k.key));

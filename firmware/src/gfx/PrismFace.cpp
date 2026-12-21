@@ -41,9 +41,11 @@ enum Layer { kFull, kOsc, kTwoAlone, kSubAlone, kClean };
 void play(const int16_t* v, Layer what, const audio::WaveBanks* banks, float gain, Wave& out) {
     int16_t e[px::kParams];
     memcpy(e, v, sizeof e);
-    e[px::CUTOFF] = 1000; e[px::RESO] = 0; e[px::FTYPE] = px::kLp; e[px::FENV] = 0; e[px::KEYTRK] = 0; e[px::DRIVE] = 0; e[px::VEL_CUT] = 0;
-    e[px::F2_TYPE] = 0; e[px::LOW_CUT] = 0; e[px::HI_CUT] = 0; e[px::ENV_TIMB] = 0; e[px::VEL_TIMB] = 0; e[px::LFO_DEPTH] = 0;
-    e[px::ATTACK] = 0; e[px::SUSTAIN] = 1000; e[px::GAIN] = 0; e[px::TUNE] = 600; e[px::FINE] = 0;
+    static constexpr struct { uint8_t param; int16_t value; } kBare[] = {   // the rest of the patch out of the way
+        {px::CUTOFF, 1000}, {px::RESO, 0}, {px::FTYPE, px::kLp}, {px::FENV, 0}, {px::KEYTRK, 0}, {px::DRIVE, 0}, {px::VEL_CUT, 0},
+        {px::F2_TYPE, 0}, {px::LOW_CUT, 0}, {px::HI_CUT, 0}, {px::ENV_TIMB, 0}, {px::VEL_TIMB, 0}, {px::LFO_DEPTH, 0},
+        {px::ATTACK, 0}, {px::SUSTAIN, 1000}, {px::GAIN, 0}, {px::TUNE, 600}, {px::FINE, 0}};
+    for (const auto& k : kBare) e[k.param] = k.value;
     if (what != kFull) { e[px::GRIT_MIX] = 0; e[px::CLIP] = 0; }
     if (what == kOsc || what == kTwoAlone) { e[px::O2_LEVEL] = 0; e[px::SUB] = 0; e[px::NOISE] = 0; e[px::OSC_LEVEL] = 0; }
     if (what == kTwoAlone) {   // OSC 2 is VA's wave, or a card bank's frame
@@ -238,21 +240,22 @@ void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
     // the filter's envelope opens it with each note, by ENV's seven octaves at the top
     const float env = in.playing ? expf(-6.9078f * (float)in.ageMs / (float)v[px::FDECAY]) : 0.0f;
     const float base = 9.965784f * u01(v[px::CUTOFF]), oct1 = base + 7.0f * u01(v[px::FENV]) * env;
-    const float fc1 = cutHz((float)iround(oct1 * 24.0f) / 24.0f);
+    auto stepped = [](float oct) { return cutHz((float)iround(oct * 24.0f) / 24.0f); };   // half semitones: a slow fall doesn't redraw every frame
+    const float fc1 = stepped(oct1);
     const bool on2 = v[px::F2_TYPE] > 0;
-    const float fc2 = cutHz((float)iround((oct1 + (float)v[px::F2_CUT] / 120.0f + 7.0f * u01(v[px::F2_ENV]) * env) * 24.0f) / 24.0f);
+    const float fc2 = stepped(oct1 + (float)v[px::F2_CUT] / 120.0f + 7.0f * u01(v[px::F2_ENV]) * env);
     const bool par = v[px::F2_ROUTE] > 0;
     int16_t ys[kWidth], y1[kWidth];
     for (int i = 0; i < kCols; ++i) {
         const float f = 20.0f * powf(1000.0f, (float)i / (float)kCols);
-        const C a = one(v, f, fc1);
-        C h = a;
+        C a = one(v, f, fc1), h = a;
         if (on2) {
             const C b = two(v, f, fc2);
             const float g1 = 1.0f - u01(v[px::F2_BAL]);
             h = par ? C{a.re * g1 + b.re, a.im * g1 + b.im} : mul(a, b);
+            if (second) a = b;   // the thin curve: the other filter alone
         }
-        const int16_t yh = (int16_t)dbY(h), ya = (int16_t)dbY(second && on2 ? two(v, f, fc2) : a);
+        const int16_t yh = (int16_t)dbY(h), ya = (int16_t)dbY(a);
         for (int j = 0; j < kPx; ++j) { ys[i * kPx + j] = yh; y1[i * kPx + j] = ya; }
     }
     // the sound's harmonics standing in the filter, lit as high as they get through
@@ -276,7 +279,8 @@ void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
             const int full = gWaves.b.y[n - 1] * kStep, thru = full - (ys[x] - (kTop + 130)) / kStep * kStep;
             if (full <= 0) continue;
             cv.fill(x, kBase - full, kStep, full, 0x2e2721);
-            if (thru > 0) cv.fill(x, kBase - (thru < kTall ? thru : kTall), kStep, thru < kTall ? thru : kTall, mix(in.acc, 0x14110e, 150));
+            const int lit = thru < kTall ? thru : kTall;
+            if (lit > 0) cv.fill(x, kBase - lit, kStep, lit, mix(in.acc, 0x14110e, 150));
         }
     }
     if (on2 || second) cv.curve(0, y1, kWidth, 2, second && on2 ? kTwo : kOff);
@@ -329,13 +333,7 @@ void ampFace(Canvas& cv, const PrismFaceIn& in) {
     const int by = kBase - 18;
     cv.fill(x0, by, w, 12, 0x2e2721);
     if (hi > lo) cv.fill(lo, by, hi - lo, 12, kSubC);
-    app::Text t;
-    t.add("BAND INTO THE FILTER  ");
-    if (v[px::LOW_CUT] > 0) t.num(v[px::LOW_CUT]); else t.add("20");
-    t.add(" TO ");
-    if (v[px::HI_CUT] > 0) t.num(v[px::HI_CUT]); else t.add("20000");
-    t.add(" Hz");
-    line(cv, x0, t.c_str(), kDim);
+    line(cv, x0, "THE BAND THE CUTS LET INTO THE FILTER", kDim);
 }
 
 // ---- MOD: two seconds of the LFO, as tall as its depth, a bead riding it from the note
@@ -410,7 +408,11 @@ void drawPrismFace(Canvas& cv, const engines::PageDef& page, const PrismFaceIn& 
         default: break;
     }
     const uint8_t p = in.turning >= 0 && in.turning < cap::kPageKnobs ? page.knob[in.turning] : engines::kNoParam;
-    if (const char* why = p < px::kParams ? px::needs(in.v, p) : nullptr) cv.text(F::kDisplay600_16, kWidth - 24, 95, why, in.acc, Align::Right);
+    if (const char* why = p < px::kParams ? px::needs(in.v, p) : nullptr) {
+        app::Text t;
+        t.add("NEEDS ").add(why);
+        cv.text(F::kDisplay600_16, kWidth - 24, 95, t.c_str(), in.acc, Align::Right);
+    }
 }
 
 }  // namespace gfx
