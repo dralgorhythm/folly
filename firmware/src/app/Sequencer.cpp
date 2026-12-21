@@ -1,5 +1,6 @@
 #include "app/Sequencer.h"
 #include "app/KitSwap.h"
+#include "app/Roles.h"
 
 #include <string.h>
 
@@ -388,7 +389,10 @@ void Sequencer::step(uint32_t nowMs) {
         const int i = ps % len;
         ghost_[li] &= ~(1ull << i);   // this pass's world hits light it again as they sound
         const LaneHead& h = head(li);
-        if (h.source == SRC_WORLD && h.combine != COMB_BOTH) continue;   // its steps only gate the world's hits (tapHit)
+        if (h.source >= SRC_WORLD) {   // (SRC_FOLLOW went above: one compare for a lane of steps)
+            if (h.source == SRC_WORLD && h.combine != COMB_BOTH) continue;   // its steps only gate the world's hits (tapHit)
+            if (h.source == SRC_PHRASE) { phraseLane(li, len, (uint32_t)ps, nextPs, at, mode, playedEarly, nowMs); continue; }
+        }
         if (syncing) { syncLane(li, nowMs, i); continue; }
         const bool carded = cardLanes >> li & 1;   // a card masks, halves, doubles or chops this lane (most steps: none)
         if (carded && tp_.cards.rate[li]) { ratedStep(li, len, mode, at, (uint32_t)ps, fill, nowMs); continue; }   // (no early read on a halved or doubled lane)
@@ -544,9 +548,12 @@ void Sequencer::rereadNext(uint32_t nowMs) {
     }
 }
 
-// Step i of lane li (its slice mode `mode`), whose line is `line`, sounding `micro` ticks off it (its conditions passed): its chance, slice,
-// notes and effects locks. Its dice are step dice_'s.
-void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro, uint32_t place, uint32_t nowMs) {
+// The body of a step that sounds: a lane's own step (playStep), or (kPhrase) a phrase's step `sc` played on lane step i (phraseLane), which
+// holds no locks, `span` long (its RATE), as chord `chord` when the phrase is a chord phrase. Inline in both: playStep's span is the constant
+// step, and the lane path pays nothing for phrases.
+template <bool kPhrase>
+__attribute__((always_inline)) inline void Sequencer::play(int li, int i, const StepCore& sc, int mode, core::TickPos line, int micro, uint32_t place,
+                                                           core::TickPos span, int chord, uint32_t nowMs) {
     const core::TickPos at = micro ? line + (core::TickPos)((int64_t)micro * (int64_t)core::kPosPerTick) : line;
     const core::Tick tick = core::tickAt(at);
     const int pat = tp_.pat;
@@ -554,7 +561,6 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
     const bool sliced = mode != SLICE_OFF;
     // Energy (app/Energy.h): the step's window and FILL conditions, then the lane's response when FILL has lifted the band (L13). A step read a
     // step early (a negative offset) is judged at this line's Energy.
-    const StepCore& sc = stepAt(*gr_, li, i);
     const int energy = energy_;
     if (!playsAtAnyEnergy(sc)) {   // (most steps: one test)
         if (belowWindow(sc, energy) || aboveWindow(sc, energy)) {
@@ -566,7 +572,8 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
     Lock all[kLocksPerStep];
     int nAll = 0;
     StepRead st;
-    {
+    if (kPhrase) st = StepRead{sc.note, sc.vel, sc.gate, sc.prob, chord, 0, 0, 0};   // (a phrase holds no locks)
+    else {
         SEQ_SPAN(read, nRead);   // K6: the step's fields and its locks (the lock pool search), inside step
         st = stepRead(li, i, all, &nAll);
     }
@@ -575,7 +582,7 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
     if (lifted_) {
         const uint8_t resp = gr_->lanes[li].energy;
         if (resp & ER_ACCENT) st.vel = st.vel * 5 / 4 < 127 ? st.vel * 5 / 4 : 127;   // accent: a quarter again (medium, Jordan's pick), to the top
-        if ((resp & ER_RATCHET) && ratchets < kFillRatchets && lastHitOfBar(li, place, true)) ratchets = kFillRatchets;
+        if ((resp & ER_RATCHET) && ratchets < kFillRatchets && (kPhrase ? (place + 1) % cap::kStepsPerBar == 0 : lastHitOfBar(li, place, true))) ratchets = kFillRatchets;   // (a phrase: its bar's last step)
     }
     if (st.prob < 100 && !chance(li, core::purpose::Probability, 0, st.prob, 100)) {
         probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Probability);
@@ -636,7 +643,7 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
         if (lockIsFx(lk.key)) fxl[nf++] = lk;
         else sl[ns++] = lk;
     }
-    if (nf) pushFxLocks(li, part, fxl, nf, at < line ? at : line, line + kPosPerStep);
+    if (nf) pushFxLocks(li, part, fxl, nf, at < line ? at : line, line + span);
     const uint64_t lineAt = lineSample(line);   // (the line's sample, read from the clock once per step for every lane: K4, step is memory-bound)
     // a note at `pos` (plus `lagSec`, a strum's), `gate` long; both in musical time, so the tick clock places them, swing and all
     auto emit = [&](core::TickPos pos, double lagSec, int pitch, uint32_t gate) {
@@ -654,7 +661,7 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
     const Arp& arp = laneArp(li);
     if (arp.mode > 0) {
         const int count = kArpRates[clampi(arp.rate, 0, kArpRateCount - 1)];
-        const core::TickPos sub = kPosPerStep / (core::TickPos)count;   // (24 ticks hold every rate: 1 2 3 4 6 8)
+        const core::TickPos sub = span / (core::TickPos)count;   // (24 ticks hold every rate: 1 2 3 4 6 8)
         int seq[kMaxArpNotes];
         uint32_t k = 0;
         arpSeq(notes, nn, arp.mode, clampi(arp.oct, 1, 4), count, [&]() { return draw(li, core::purpose::Arp, k++) / 4294967296.0; }, seq);
@@ -670,7 +677,7 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
             if (followed) echoNote(e, li, seq[n]);   // (its pitch before the scale; a KEY or CHORD lane's as it plays)
         }
     } else {
-        uint32_t gate = (uint32_t)(kPosPerStep * st.gate / 32);
+        uint32_t gate = (uint32_t)(span * st.gate / 32);
         if (f != Follow::Free) {
             if (head(li).stray)   // STRAY, note k of the step on its k-th dice (a ratchet repeats the step's notes as they fell)
                 for (int k = 0; k < nn; ++k) notes[k] = harm_.strayed(li, head(li).stray, f, notes[k], tick, (uint32_t)k);
@@ -684,7 +691,7 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
                 if (followed) echoNote(e, li, notes[k]);
             }
         } else {   // a ratchet splits the step into even hits, each the step's notes, none longer than its share (32-bit: no division call)
-            const uint32_t sub = (uint32_t)kPosPerStep / (uint32_t)ratchets;
+            const uint32_t sub = (uint32_t)span / (uint32_t)ratchets;
             if (gate > sub) gate = sub;
             for (int r = 0; r < ratchets; ++r) {
                 const core::TickPos pos = at + (core::TickPos)(r * sub);
@@ -696,6 +703,71 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
                 }
             }
         }
+    }
+}
+
+// Step i of lane li (its slice mode `mode`), whose line is `line`, sounding `micro` ticks off it (its conditions passed): its chance, slice,
+// notes and effects locks. Its dice are step dice_'s.
+void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro, uint32_t place, uint32_t nowMs) {
+    play<false>(li, i, stepAt(*gr_, li, i), mode, line, micro, place, kPosPerStep, 0, nowMs);
+}
+
+// ---- phrases (F02, design 15): a SRC_PHRASE lane plays the steps of a phrase in the project's table, read-only and without locks. Its phrase
+// is the head's, taken on a bar line (a new pick lands on the next one), found once there; a table rewritten under it plays silence until the
+// bar line finds it again. Lane step i plays phrase step ROTATE + i (HALF: every other lane step, each twice as long; DOUBLE: two in a lane
+// step, the second on its half), up to the phrase's length and round. Energy thins it as it thins a world: a hit sounds when its metric rank
+// (its place in the bar; DOUBLE's in-between hits the finest) is at or under the Energy now. A chord phrase's hits are the lane's chord.
+const Phrase* Sequencer::phraseFor(int li, uint32_t place) {
+    if (place % cap::kStepsPerBar == 0) {
+        phraseId_[li] = head(li).phrase;
+        phraseSlot_[li] = (int8_t)findPhrase(pj_, phraseId_[li]);
+    }
+    const int k = phraseSlot_[li];
+    if (k < 0 || pj_.phrases[k].id != phraseId_[li] || !phraseId_[li] || !pj_.phrases[k].len) return nullptr;
+    return &pj_.phrases[k];
+}
+
+__attribute__((noinline)) void Sequencer::phraseLane(int li, int len, uint32_t place, int nextPs, core::TickPos line, int mode, bool playedEarly,
+                                                     uint32_t nowMs) {
+    const Phrase* ph = phraseFor(li, place);
+    if (!ph) return;
+    const int i = (int)(place % (uint32_t)len);
+    phraseHits(li, *ph, i, place, line, mode, playedEarly ? 1 : 0, nowMs);
+    // the next lane step's first hit, read now when it starts before its line (as step() reads a lane's): not across a bar line that changes the phrase
+    if (nextPs < 0 || ((place + 1) % cap::kStepsPerBar == 0 && head(li).phrase != phraseId_[li])) return;
+    const int j = nextPs == 0 || i + 1 >= len ? 0 : i + 1;
+    phraseHits(li, *ph, j, place + 1, line + kPosPerStep, mode, -1, nowMs);
+}
+
+// Lane step i's phrase hits at `line` (step `place` of the Ground). `early`: 1, its first hit was read early (the step before played it); -1,
+// read only that first hit, and only if it starts before its line.
+void Sequencer::phraseHits(int li, const Phrase& ph, int i, uint32_t place, core::TickPos line, int mode, int early, uint32_t nowMs) {
+    const LaneHead& h = head(li);
+    if (h.rate == PR_HALF && (i & 1)) return;   // (the step before's hit still sounds)
+    const int hits = h.rate == PR_DOUBLE ? 2 : 1;
+    const core::TickPos span = h.rate == PR_HALF ? 2 * kPosPerStep : h.rate == PR_DOUBLE ? kPosPerStep / 2 : kPosPerStep;
+    const int k0 = h.rate == PR_HALF ? i >> 1 : h.rate == PR_DOUBLE ? 2 * i : i;
+    const int chord = ph.kind == (uint8_t)Role::Chord ? 1 : 0;   // (MAJ, three notes: on a KEY or CHORD lane, the chord that sounds)
+    for (int s = early > 0 ? 1 : 0; s < (early < 0 ? 1 : hits); ++s) {
+        const StepCore& sc = ph.steps[(h.rotate + k0 + s) % ph.len];
+        if (!stepOn(sc)) continue;
+        int micro = h.rate == PR_HALF ? sc.micro * 2 : h.rate == PR_DOUBLE ? sc.micro / 2 : sc.micro;
+        if (early < 0 ? micro >= 0 : (s == 0 && micro < 0)) {   // (a first hit before its line not read early, at PLAY: on the line)
+            if (early < 0) continue;
+            micro = 0;
+        }
+        const core::TickPos at = line + (core::TickPos)s * span;
+        const core::Tick tick = core::tickAt(at);
+        const uint8_t rank = s ? (uint8_t)(cap::kRanks - 1) : metricRank((int)(place % cap::kStepsPerBar));
+        if (!worlds::sounds(rank, energy_)) { probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::BelowEnergy); continue; }
+        if ((tp_.cards.carded >> li & 1) && cardMasked(li, place, tick)) continue;
+        if (!passes(li, sc.cond, place, at, micro > 0 ? micro : 0)) continue;
+        if (early < 0) {
+            dice_ = dice_ + 1;   // (its own step's dice, as readEarly)
+            play<true>(li, i, sc, mode, at, micro, place, span, chord, nowMs);
+            dice_ = dice_ - 1;
+            early_ |= (uint16_t)(1u << li);
+        } else play<true>(li, i, sc, mode, at, micro, place, span, chord, nowMs);
     }
 }
 
