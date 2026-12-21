@@ -753,10 +753,10 @@ void Instrument::beginBlock() {
 int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
     app::Lock locks[app::kLocksPerStep];   // (the start names its locks by handle: let go of them first, whatever happens to the note)
     const int nLocks = reserved_.take(ns.ahead, locks);
-    if (onlyLane_ >= 0 && ns.lane != onlyLane_) return -1;
     const int p = ns.part;
     if (p >= kSounds) return -1;
-    if (p == duckSource_) fx_.duckHit(offset);   // DUCK: the source's starts, not its audio (a start that then finds no voice still pumps)
+    if (p == duckSource_) fx_.duckHit(offset);   // DUCK: the source's starts, not its audio (a start that then finds no voice still pumps, and so does one a stem leaves out)
+    if (onlyLane_ >= 0 && ns.lane != onlyLane_) return -1;
     // the lane's MIDI channel hears it too: the sent note's slot rides in the handle, so the end goes out where the start did
     const int sent = rendering_ ? 0 : sendOn(ns);
     const int32_t sentBits = (int32_t)sent << kSentShift;
@@ -980,8 +980,8 @@ void Instrument::recolour() {
     }
 }
 
+// (a stem takes every lane's: a DUCK DEPTH or a DECAY locked on another lane's step moves this lane in the mix too)
 void Instrument::fxSet(int lane, int part, const app::Lock* locks, int n, uint32_t token, int) {
-    if (onlyLane_ >= 0 && lane != onlyLane_) return;
     res_.fxLock(lane, part, locks, n, token);
 }
 

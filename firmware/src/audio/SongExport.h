@@ -15,7 +15,7 @@
 // the governor is off and a block takes as long as it takes.
 //
 // A stem is the whole song played once more with only one lane let through. The sequencer runs all of it each time from the same seed, so a step's PROB falls the same
-// way in every stem and in the mix. Each stem keeps its effects. The stems do not add up to the mix exactly: the master compressor hears one lane at a time.
+// way in every stem and in the mix. Each stem keeps its effects and pumps under the DUCK source as it does in the mix. The master compressor is left out of stems.
 namespace audio {
 
 class ExportFiles {
@@ -65,7 +65,8 @@ class SongExport {
     app::Toast why_ = app::Toast::None;
     bool cancel_ = false, open_ = false, tail_ = false;
     uint8_t result_ = app::EXPORT_RUNNING;
-    uint32_t frames_ = 0, songFrames_ = 0, quiet_ = 0, tailFrames_ = 0;
+    double songFrames_ = 0;
+    uint32_t frames_ = 0, quiet_ = 0, tailFrames_ = 0;
     int have_ = 0;
     static constexpr int kBufferFrames = 1024;
     int16_t buffer_[2 * kBufferFrames];
