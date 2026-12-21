@@ -383,8 +383,8 @@ static uint32_t tickMs() { return HAL_GetTick(); }
 
 // The samples the pattern on screen (and a queued one) needs, loaded before they are played: a lane moved to the sampler part, a
 // sample picked with a knob, a sample lock.
-// One sample into the cache. If the cache is full, the samples the project no longer uses are dropped first; the samplers fade out for
-// that (their voices read from memory that moves), the synth parts play on. False: stop trying for now (no card, or no room at all).
+// One sample into the cache. If the cache is full, samples the project no longer uses make way for it; what plays from the others plays on.
+// False: stop trying for now (no card, or no room at all).
 static bool need(int i) {
     // (memory comes back without anyone saying so: a wavetable's slot retires a while after its last note. So it is tried again, and only the first time says so)
     static uint32_t triedAt = 0;
@@ -395,11 +395,22 @@ static bool need(int i) {
     board::Card::Load r = board::card.ensureLoaded(*samples, i);
     if (r == board::Card::Load::Full) {
         if (!board::card.canEvict(*samples, *project)) return noRoom();
-        instrument.stopSamplers();
-        const uint32_t t0 = HAL_GetTick();
-        while (!instrument.stopsTaken() && HAL_GetTick() - t0 < 100) {}
-        HAL_Delay(8);
-        if (board::card.evictUnused(*samples, *project)) r = board::card.ensureLoaded(*samples, i);
+        const auto faded = [] {   // the audio interrupt has the request, and what it fades is silent (6 ms)
+            const uint32_t t0 = HAL_GetTick();
+            while (!instrument.stopsTaken() && HAL_GetTick() - t0 < 100) {}
+            HAL_Delay(8);
+        };
+        const int16_t *lo, *hi;
+        if (board::card.makeHole(*samples, *project, lo, hi)) {
+            instrument.stopReading(lo, hi);
+            faded();
+        } else {   // the project's own samples lie in the way: they close up, and until they have, no sampler lane plays
+            board::card.liftCache(*samples, *project);
+            instrument.stopSamplers();
+            faded();
+            board::card.packCache(*samples);
+        }
+        r = board::card.ensureLoaded(*samples, i);
         if (r == board::Card::Load::Full) return noRoom();
     }
     if (again) notFitting = -1;

@@ -186,6 +186,25 @@ static void testSampler(const SampleLib& lib) {
     s.release(g, 2205);
     for (size_t off = 0; off < 44100; off += 32) s.render(&L[off], &R[off], 32);
     ok(rms(L, 1000, 2000) > 0.01 && rms(L, 8000, 9000) < 1e-3, "gated: the hit fades after its gate (50 ms)");
+    {   // sample memory about to be written over: only the hits that read there fade
+        SamplerPages two;
+        SampleHit x, y;
+        makeHit(two.smp, nullptr, 0, 0, 120, 1.0f, lib, 44100.0, x);
+        two.smpParam(PG_SMP, 0) = 1;
+        makeHit(two.smp, nullptr, 0, 0, 120, 1.0f, lib, 44100.0, y);
+        ok(x.data != y.data, "two hits on two samples");
+        audio::Sampler m;
+        m.init(44100.0);
+        m.start(x, 4, 0);
+        m.start(y, 4, 0);
+        m.render(&L[0], &R[0], 32);
+        m.stopReading(x.data + x.length, x.data + x.length);
+        for (int k = 1; k < 12; ++k) m.render(&L[k * 32], &R[k * 32], 32);
+        ok(m.active() == 2, "nothing reads in the range: both play on");
+        m.stopReading(x.data, x.data + 1);
+        for (int k = 12; k < 23; ++k) m.render(&L[k * 32], &R[k * 32], 32);   // 8 ms
+        ok(m.active() == 1, "the one that reads there is gone in 8 ms, the other plays on: " + std::to_string(m.active()));
+    }
     // choke group: a second hit in the group cuts the first
     ln.smpParam(PG_SMP, 3) = 0;
     ln.smpParam(PG_SAMP, 7) = 1;

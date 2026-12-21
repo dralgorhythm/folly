@@ -8,6 +8,7 @@
 #include "app/Kit.h"
 #include "app/PhraseBank.h"
 #include "app/Model.h"
+#include "app/SampleCache.h"
 #include "app/SampleLib.h"
 #include "app/Params.h"
 #include "app/Services.h"
@@ -50,10 +51,13 @@ class Card {
     Load loadForAudition(app::SampleLib& lib, int i);
     // Every sample a project uses (lane samples, sample locks), in a fresh cache. Call with the sound stopped.
     void loadProjectSamples(app::SampleLib& lib, const app::Project& pj);
-    // The cache is full: drop the samples the project no longer uses and close the gaps. Call with the samplers stopped (their voices
-    // read from memory that moves). Returns true if room was made.
-    bool evictUnused(app::SampleLib& lib, const app::Project& pj);
-    bool canEvict(const app::SampleLib& lib, const app::Project& pj);   // the cache holds something the project no longer uses
+    // The cache was full for the sample ensureLoaded just refused (app/SampleCache.h). First makeHole: samples the project no longer uses make way
+    // where they lie. True: once no voice reads from [lo, hi), ensureLoaded puts the sample there. False: no gap is long enough, so liftCache,
+    // then with every sampler faded packCache, and ensureLoaded.
+    bool makeHole(app::SampleLib& lib, const app::Project& pj, const int16_t*& lo, const int16_t*& hi);
+    void liftCache(app::SampleLib& lib, const app::Project& pj);
+    void packCache(app::SampleLib& lib);
+    bool canEvict(const app::SampleLib& lib, const app::Project& pj);   // not all of the cache is the project's: samples it no longer uses, or gaps
     size_t cacheBytes() const { return cacheFrames_ * sizeof(int16_t); }   // the sample cache's size (SDRAM), and what is filled (C05 #333)
     size_t cacheUsedBytes() const { return cacheUsed_ * sizeof(int16_t); }
 
@@ -155,6 +159,11 @@ class Card {
     // the sample cache: one SDRAM block filled from the start, emptied as a whole (sized from what SDRAM has left)
     int16_t* cache_ = nullptr;
     size_t cacheFrames_ = 0, cacheUsed_ = 0;
+    app::SampleCache* room_ = nullptr;   // (SDRAM, with the cache)
+    size_t refused_ = 0;                 // the frames the last sample that did not fit has
+    size_t holeAt_ = 0, holeFrames_ = 0; // makeHole's, for the next sample
+    int16_t* place(size_t& room);  // where the next sample goes, and how long it may be
+    void placed(const int16_t* at, size_t frames);
     audio::MemoryPool pool_;
     bool lent_ = false;
     int saveError_ = 0;

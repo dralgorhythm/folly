@@ -1449,6 +1449,71 @@ static void testPhrases() {
     printf("  card: phrases read at boot by path (.MID by folder role or drum split, .PHR), damaged and other files skipped, nothing written\n");
 }
 
+// A full sample cache (A13): the sample just picked goes where unused ones lay, and what the project uses stays where it is, untouched
+static void testFullCache() {
+    baseCard();
+    CHECK(boot());
+    CHECK(f_mkdir("Sample/Full") == FR_OK);
+    constexpr uint32_t kFrames = 600000;
+    const auto wav = [](const char* path, int16_t value, uint32_t frames) {
+        std::vector<int16_t> b(22 + frames, value);
+        uint8_t* h = (uint8_t*)b.data();
+        const auto put = [&](int at, uint32_t v, int n) { for (int i = 0; i < n; ++i) h[at + i] = (uint8_t)(v >> (8 * i)); };
+        memcpy(h, "RIFF", 4); put(4, 36 + frames * 2, 4); memcpy(h + 8, "WAVEfmt ", 8); put(16, 16, 4); put(20, 1, 2); put(22, 1, 2);
+        put(24, 44100, 4); put(28, 88200, 4); put(32, 2, 2); put(34, 16, 2); memcpy(h + 36, "data", 4); put(40, frames * 2, 4);
+        FIL f; UINT n = 0;
+        CHECK(f_open(&f, path, FA_CREATE_ALWAYS | FA_WRITE) == FR_OK && f_write(&f, h, (UINT)(44 + frames * 2), &n) == FR_OK && n == 44 + frames * 2 && f_close(&f) == FR_OK);
+    };
+    wav("Sample/Full/A.wav", 1000, kFrames);
+    wav("Sample/Full/B.wav", 2000, kFrames);
+    new (lib) SampleLib;
+    CHECK(board::card.indexSamples(*lib) >= 2);
+    const int a = lib->find("Full/A.wav"), b = lib->find("Full/B.wav");
+    CHECK(a >= 0 && b >= 0);
+    const int first = lib->count;
+    for (int i = 0; i < 8; ++i) lib->items[lib->count++] = lib->items[i & 1 ? b : a];   // eight samples, two files
+    board::card.openPool();
+    int n = 0;
+    while (n < 8 && board::card.ensureLoaded(*lib, first + n) == board::Card::Load::Ok) ++n;
+    CHECK(n >= 4 && n < 8);   // (as many as go in: the next is refused)
+    makeNewProject(*pj);
+    core::UnitId was = pj->sounds[0].engine;
+    pj->sounds[0].engine = pj->sounds[1].engine = core::unit::Sampler;
+    pj->sounds[0].params[0] = (int16_t)first;         // the project uses the first and the third
+    pj->sounds[1].params[0] = (int16_t)(first + 2);
+    const int16_t *kept0 = lib->items[first].data, *kept2 = lib->items[first + 2].data, *lo = nullptr, *hi = nullptr;
+    CHECK(board::card.canEvict(*lib, *pj) && board::card.makeHole(*lib, *pj, lo, hi));
+    CHECK(lo == kept0 + kFrames && hi == kept2 && !lib->items[first + 1].data && lib->items[first + 3].data);   // the second makes way, no other
+    CHECK(board::card.ensureLoaded(*lib, first + n) == board::Card::Load::Ok && lib->items[first + n].data == lo);
+    CHECK(lib->items[first].data == kept0 && lib->items[first + 2].data == kept2);
+    const int16_t made = n & 1 ? 2000 : 1000;
+    CHECK(kept0[0] == 1000 && kept0[kFrames - 1] == 1000 && kept2[0] == 1000 && lo[0] == made && lo[kFrames - 1] == made);
+    {   // every sample the project's, and a gap between them: there is still room to make
+        const int16_t* const gone = lib->items[first + 1].data;
+        CHECK(!gone);
+        for (int i = 0; i <= n; ++i) if (i > 2) lib->items[first + i].data = nullptr;
+        CHECK(board::card.canEvict(*lib, *pj));
+        for (int i = 3; i < n; ++i) lib->items[first + i].data = kept0 + (size_t)i * kFrames;
+        lib->items[first + n].data = kept0 + kFrames;
+    }
+    // no gap long enough: the cache lifts, packs, and takes it at the end
+    wav("Sample/Full/C.wav", 3000, kFrames * 2);
+    lib->items[b].data = nullptr;
+    const int c = lib->count++;
+    lib->items[c] = lib->items[a];
+    lib->items[c].data = nullptr;
+    lib->items[c].path = "Full/C.wav";
+    for (int i = 1; i < n; ++i) if (i % 2 == 0) pj->sounds[i].engine = core::unit::Sampler, pj->sounds[i].params[0] = (int16_t)(first + i);   // every second one is used
+    pj->sounds[1].engine = was;
+    CHECK(board::card.ensureLoaded(*lib, c) == board::Card::Load::Full && !board::card.makeHole(*lib, *pj, lo, hi));
+    board::card.liftCache(*lib, *pj);
+    CHECK(!lib->items[first].data && !lib->items[first + 2].data);
+    board::card.packCache(*lib);
+    CHECK(lib->items[first].data == kept0 && lib->items[first + 2].data == kept0 + kFrames && lib->items[first + 2].data[kFrames - 1] == 1000);
+    CHECK(board::card.ensureLoaded(*lib, c) == board::Card::Load::Ok && lib->items[c].data[0] == 3000);
+    printf("  full sample cache: a picked sample takes an unused one's place, the project's stay; packed only when no gap is long enough\n");
+}
+
 void testCard() {
     lib = new SampleLib;
     pj = new Project;
@@ -1466,6 +1531,7 @@ void testCard() {
     testFolderTail();
     testSoak();
     testTakes();
+    testFullCache();
     testPowerCuts();
     testWorkCuts();
     testDeleteCuts();

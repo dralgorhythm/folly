@@ -24,6 +24,7 @@
 #include "engines/Prism.h"
 #include "app/ProjectFile.h"
 #include "app/Looper.h"
+#include "app/SampleCache.h"
 #include "app/SampleLib.h"
 #include "app/MidiExport.h"
 #include "app/Sequencer.h"
@@ -1299,7 +1300,7 @@ static void testSamplePaths() {
         r.key(Key::Ok);
         ok(has(r.toast(), "SAMPLES MISSING: 1"), "loading on a card without the sample says so: " + r.toast());
     }
-    // the cache compaction: kept samples move down, the rest are dropped
+    // room in a full cache (app/SampleCache.h)
     {
         static SampleLib l;
         std::vector<int16_t> st(kFactoryFrames), cache(1000);
@@ -1315,10 +1316,19 @@ static void testSamplePaths() {
         }
         bool keep[kMaxSamples] = {};
         keep[i0] = keep[i2] = true;
-        const size_t now = l.compactCache(cache.data(), used, keep);
+        static SampleCache room;
+        // a hole where the unused one lies: the others stay where they are. None long enough: nothing is dropped
+        ok(room.makeHole(l, cache.data(), used, 300, keep, 101) == SampleCache::kNone && l.items[i1].data != nullptr, "no gap of 101 between the kept ones: nothing is dropped");
+        ok(room.makeHole(l, cache.data(), used, 401, keep, 101) == 300 && l.items[i1].data != nullptr, "the free memory above is a gap too");
+        ok(room.makeHole(l, cache.data(), used, 300, keep, 60) == 100 && l.items[i1].data == nullptr && l.items[i0].data == &cache[0] && l.items[i2].data == &cache[200],
+           "a hole: the unused sample is dropped, the kept ones do not move");
+        l.items[i1].data = &cache[100];
+        room.lift(l, cache.data(), used, keep);
+        ok(!l.items[i0].data && !l.items[i1].data && !l.items[i2].data, "lifted: no hit can start on any of them");
+        const size_t now = room.pack(l, cache.data());
         ok(now == 200 && l.items[i1].data == nullptr && l.items[i0].data == &cache[0] && l.items[i2].data == &cache[100] &&
                l.items[i2].data[0] == i2 * 1000 && l.items[i2].data[99] == i2 * 1000 + 99,
-           "compaction: the unused sample is dropped, the last one moves down intact");
+           "packed: the unused sample is dropped, the last one moves down intact");
         ok(l.items[0].data != nullptr, "the built-in samples are not in the cache and stay");
     }
     delete pj;

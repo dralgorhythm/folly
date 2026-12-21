@@ -80,6 +80,12 @@ void Instrument::stopSamplers() {
     stopsAsked_ = stopsAsked_ + 1;
     if (!push({ReqStopSamplers, 0, 0})) stopsAsked_ = stopsAsked_ - 1;
 }
+void Instrument::stopReading(const int16_t* lo, const int16_t* hi) {
+    readLo_ = lo;
+    readHi_ = hi;
+    stopsAsked_ = stopsAsked_ + 1;
+    if (!push({ReqStopReading, 0, 0})) stopsAsked_ = stopsAsked_ - 1;
+}
 void Instrument::previewPreset(int part, int preset) { push({ReqPreview, (uint8_t)part, (int16_t)preset}); }
 void Instrument::stopAllSound() {
     stopsAsked_ = stopsAsked_ + 1;
@@ -204,6 +210,11 @@ void Instrument::takeRequests() {
             case ReqStopSamplers:
                 for (int p = 0; p < kSounds; ++p) sampler_[p].stopAll();
                 audition_.stopAll();
+                stopsTaken_ = stopsTaken_ + 1;
+                break;
+            case ReqStopReading:
+                for (int p = 0; p < kSounds; ++p) sampler_[p].stopReading(readLo_, readHi_);
+                audition_.stopReading(readLo_, readHi_);
                 stopsTaken_ = stopsTaken_ + 1;
                 break;
             default: break;
