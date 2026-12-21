@@ -832,12 +832,15 @@ int main(int argc, char** argv) {
                 const bool had = out.mask & app::PM_LEVEL;
                 const int base = had ? out.colour[engines::colour::LEVEL] : 0;
                 setLevel = had || fabsf(rule.trimDb) >= 0.5f;
-                level = std::max(-600, std::min(60, base + (int)lroundf(rule.trimDb * 10.0f)));
-                if (setLevel && level != base + (int)lroundf(rule.trimDb * 10.0f)) why += std::string(why.empty() ? "" : ";") + "level trim past COLOUR LEVEL's range";
+                const int want = base + (int)lroundf(rule.trimDb * 10.0f);
+                level = std::max(-600, std::min(60, want));
+                const int gain = std::max(0, std::min(120, want - level));   // past COLOUR LEVEL's +6 dB: PRISM's GAIN
+                if (setLevel && level + gain != want) why += std::string(why.empty() ? "" : ";") + "level trim past COLOUR LEVEL and GAIN";
                 if (setLevel) { out.mask |= app::PM_LEVEL; out.colour[engines::colour::LEVEL] = (int16_t)level; }
                 out.engine = core::unit::Prism;
                 memset(out.v, 0, sizeof out.v);
                 memcpy(out.v, rule.v, sizeof(int16_t) * pr::kParams);
+                out.v[pr::GAIN] = (int16_t)gain;
                 for (int b = 0; b < app::kPresetBanks; ++b) out.bank[b] = 255;
                 uint8_t bytes[app::kPresetSize];
                 app::encodePresetFile(out, bytes);
