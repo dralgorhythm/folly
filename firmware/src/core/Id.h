@@ -35,6 +35,7 @@ constexpr UnitId Ringing = 19;  // world (W03), the first of the ids held for th
 constexpr UnitId Loom   = 20;  // world (W06; 19, 21..23 held for Ringing, Constellation, Tombola, Traffic)
 constexpr UnitId Constellation = 21;   // world (W05; 19, 22, 23 stay held for Ringing, Tombola, Traffic)
 constexpr UnitId Tombola = 22;  // world (W07; 23 stays held for Traffic)
+constexpr UnitId Traffic = 23;  // world (W08)
 constexpr UnitId String = 24;  // engines/String.cpp (N05; 19..23 are held for the backdrop worlds)
 constexpr UnitId Prism  = 25;  // engines/Prism.cpp (N-C1 #364), the macro oscillator that replaces CATHODE
 constexpr UnitId FxPunch = 26; // fx/FxPunch.cpp, the PUNCH slot on the whole mix (X10b; design 12.1)
