@@ -1,6 +1,8 @@
 #include "app/modes/BrowseMode.h"
 
+#include "app/FactoryKits.h"
 #include "app/Fmt.h"
+#include "app/KitSwap.h"
 #include "app/Panel.h"
 #include "app/Roles.h"
 #include "engines/ColourParams.h"
@@ -26,8 +28,52 @@ bool BrowseMode::listed(int id) const {
     return (e == core::kNoUnit || presetEngine(id) == e) && (cat_ == 0 || presetRole(id) == (int)soundRoleAt(cat_ - 1));
 }
 
+// ---- KITS: the factory's (flash), then the card's (the bank read at start-up)
+int BrowseMode::factoryKits() const { return kFactoryKitCount; }
+const KitBank* BrowseMode::bank() const { return p_.card().kits(); }
+const char* BrowseMode::kitName(int row) const {
+    if (row < 0) return nullptr;
+    if (row < factoryKits()) return kFactoryKits[row].name;
+    const KitBank* b = bank();
+    return b && row - factoryKits() < b->count() ? b->at(row - factoryKits()).name : nullptr;
+}
+bool BrowseMode::kitOnCard(int row) const { return row >= factoryKits(); }
+bool BrowseMode::kitWaiting() const { return kitOn_ >= 0 && kitPending(p_.transport().kit); }
+
+// OK: the kit on the bar (now: at the next step), one undo. Refused, saying why: a swap still waiting, TEMP held or landing (its home values
+// are the old kit's), a full landing queue, no memory for the undo.
+void BrowseMode::loadKit(bool now) {
+    const int row = idx_;
+    const char* name = kitName(row);
+    if (!name) return;
+    Transport& tp = p_.transport();
+    if (kitPending(tp.kit)) { p_.say("A KIT IS STILL LANDING"); return; }
+    if (tp.temp.held || tempPending(tp.temp)) { p_.say("LET GO OF TEMP FIRST"); return; }
+    if (row < factoryKits()) {
+        if (!factoryKitInto(kFactoryKits[row].id, kit_)) return;
+    } else kit_ = bank()->at(row - factoryKits());
+    Project& pj = p_.project();
+    Str<40> lab;
+    lab.add("KIT ").add(name);
+    if (!p_.undoStack().kitSnap(lab.c_str(), pj)) { p_.say("NO MEMORY FOR UNDO" GLYPH_DOT "NOT SWAPPED"); return; }
+    const KitPost r = postKitSwap(pj, tp, p_.engine(), kit_, now ? core::LandGrid::Step : core::LandGrid::Bar);
+    if (r != KitPost::Posted && r != KitPost::Landed) {
+        p_.undoStack().clear();
+        p_.say(r == KitPost::Full ? "TOO MANY CHANGES WAITING" : r == KitPost::Temp ? "LET GO OF TEMP FIRST" : "A KIT IS STILL LANDING");
+        return;
+    }
+    kitOn_ = row;
+    for (int i = 0; i < kSounds; ++i) p_.loaded_[i] = pj.sounds[i].preset;   // (the preset tags follow once it lands; a factory kit's are its own)
+    p_.engine().wavesChanged();   // the banks its sounds play, loaded before the bar
+    Text t;
+    t.add(name).add(r == KitPost::Landed ? " ON" : now ? " NOW" : " AT THE BAR").add(GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
+    p_.say(t.c_str());
+    p_.ensurePage();
+}
+
 int BrowseMode::count() const {
     int n = 0;
+    if (kits_) { const KitBank* b = bank(); return factoryKits() + (b ? b->count() : 0); }
     if (p_.isSamplerPart(p_.curSound())) return p_.samples().catSize(cat_);
     for (int k = 0; k < presetCount(); ++k) n += listed(presetIdAt(k));
     return n;
@@ -35,6 +81,7 @@ int BrowseMode::count() const {
 
 int BrowseMode::item(int row) const {
     int n = 0;
+    if (kits_) return row >= 0 && row < count() ? row : -1;
     if (p_.isSamplerPart(p_.curSound())) {
         for (int i = 0; i < p_.samples().count; ++i)
             if (cat_ == 0 || p_.samples().items[i].cat == cat_) { if (n == row) return i; ++n; }
@@ -49,8 +96,8 @@ int BrowseMode::item(int row) const {
 
 void BrowseMode::fix() {
     const bool smp = p_.isSamplerPart(p_.curSound());
-    if (smp != smp_) open();   // presets and samples have other categories
-    cat_ = clampi(cat_, 0, catCount() - 1);
+    if (smp != smp_ && !kits_) open();   // presets and samples have other categories (KITS are every lane's)
+    if (!kits_) cat_ = clampi(cat_, 0, catCount() - 1);
     const int n = count();
     idx_ = clampi(idx_, 0, n > 0 ? n - 1 : 0);
 }
@@ -62,6 +109,7 @@ void BrowseMode::open() {
     cat_ = 0;
     idx_ = 0;
     eng_ = 0;
+    kits_ = false;
     if (!smp_) {
         const UnitId own = p_.project().sounds[p_.curSound()].engine;
         for (int i = 0; i < presetEngineCount(); ++i)
@@ -91,6 +139,7 @@ void BrowseMode::catMove(int dir) {
 }
 
 void BrowseMode::catStep(int dir) {
+    if (kits_) return;
     catMove(dir);
     Text t;
     t.add(p_.isSamplerPart(p_.curSound()) ? "CATEGORY: " : "ROLE: ").add(catName(cat_));
@@ -105,6 +154,7 @@ void BrowseMode::move(int dir) {
 }
 
 void BrowseMode::preview() {
+    if (kits_) return;   // (a kit is heard by swapping it: OK)
     const int it = item(idx_);
     if (it < 0) return;
     if (p_.isSamplerPart(p_.curSound())) {
@@ -170,9 +220,18 @@ void BrowseMode::bindings(Bind b[8]) const {
 
 bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
     const int part = p_.curSound();
+    if (kits_) switch (bd.id) {
+        case Bank: c.label.add(p_.isSamplerPart(part) ? "BANK" : "ENGINE"); c.value.add("KITS"); return true;
+        case Category: c.label.add("KITS"); c.value.add("EVERY LANE"); c.ro = true; return true;
+        case BrowseLane: c.label.add("LANE"); c.value.add("ALL"); c.ro = true; return true;
+        case Instrument: c.label.add("SHIFT + OK"); c.value.add("SWAPS NOW"); c.ro = true; return true;
+        case BrowseOk: c.label.add("OK"); c.value.add(p_.transport().playing ? "SWAPS AT THE BAR" : "SWAPS IT"); c.ro = true; return true;
+        case BrowsePreview: c.label.add("UNDO"); c.value.add("SHIFT + " GLYPH_RING); c.ro = true; return true;
+        default: break;
+    }
     switch (bd.id) {
         case Bank:
-            if (p_.isSamplerPart(part)) { c.label.add("BANK"); c.value.add("SAMPLES"); c.ro = true; return true; }
+            if (p_.isSamplerPart(part)) { c.label.add("BANK"); c.value.add("SAMPLES"); return true; }
             c.label.add("ENGINE"); c.value.add(eng_ <= 0 ? "ALL" : engineName(engineFilter()));
             return true;
         case Category: c.label.add(p_.isSamplerPart(part) ? "CATEGORY" : "ROLE"); c.value.add(catName(cat_)); return true;
@@ -192,17 +251,24 @@ bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
 bool BrowseMode::apply(const Bind& bd, int d) {
     const int sg = signOf(d);
     switch (bd.id) {
-        case Bank:
-            if (p_.isSamplerPart(p_.curSound())) return true;
-            eng_ = clampi(eng_ + sg, 0, presetEngineCount());
+        case Bank: {   // KITS, then (a synth lane) ALL and each engine, or (a sampler lane) SAMPLES
+            const int was = kits_ ? -1 : eng_;
+            const int to = clampi(was + sg, -1, p_.isSamplerPart(p_.curSound()) ? 0 : presetEngineCount());
+            if (to == was) return true;
+            kits_ = to < 0;
+            if (kits_) { idx_ = kitOn_ >= 0 && kitOn_ < count() ? kitOn_ : 0; return true; }
+            eng_ = to;   // (back from KITS: ALL, or the lane's samples)
             idx_ = 0;
             return true;
-        case Category: catMove(sg); return true;
+        }
+        case Category: if (!kits_) catMove(sg); return true;
         case BrowseLane:
+            if (kits_) return true;
             p_.selectLane(clampi(p_.ps.sel + sg, 0, kLanes - 1));
             open();
             return true;
         case Instrument: {
+            if (kits_) return true;
             const int pi = p_.curSound();
             const bool to = d > 0;
             if (to == p_.isSamplerPart(pi)) return true;
@@ -230,10 +296,9 @@ bool BrowseMode::apply(const Bind& bd, int d) {
 bool BrowseMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     switch (bd.id) {
         case Bank:
-            if (p_.isSamplerPart(p_.curSound())) return false;
-            value = eng_; lo = 0; hi = presetEngineCount(); return true;
-        case Category: value = cat_; lo = 0; hi = catCount() - 1; return true;
-        case BrowseLane: value = p_.ps.sel; lo = 0; hi = kLanes - 1; return true;
+            value = kits_ ? -1 : p_.isSamplerPart(p_.curSound()) ? 0 : eng_; lo = -1; hi = p_.isSamplerPart(p_.curSound()) ? 0 : presetEngineCount(); return true;
+        case Category: if (kits_) return false; value = cat_; lo = 0; hi = catCount() - 1; return true;
+        case BrowseLane: if (kits_) return false; value = p_.ps.sel; lo = 0; hi = kLanes - 1; return true;
         case Scroll: case Scroll3: value = idx_; lo = 0; hi = count() > 0 ? count() - 1 : 0; return true;
         default: return false;
     }
@@ -248,7 +313,8 @@ bool BrowseMode::key(Key k) {
         case Key::Left: catStep(-1); return true;
         case Key::Right: catStep(1); return true;
         case Key::Ok:
-            if (p_.ps.shift) p_.openSaveMode();
+            if (kits_) loadKit(p_.ps.shift);   // SHIFT means now
+            else if (p_.ps.shift) p_.openSaveMode();
             else load();
             return true;
         default: return false;

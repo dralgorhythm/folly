@@ -1,12 +1,15 @@
 #ifndef __APP_MODES_BROWSEMODE_H
 #define __APP_MODES_BROWSEMODE_H
 
+#include "app/Kit.h"
 #include "app/Roles.h"
 #include "app/modes/ModeController.h"
 
 namespace app {
 
-// BROWSE: the list of presets (a synth part: every engine's, by ENGINE and ROLE) or samples (a sampler part, by folder). The category and the row on show are its view-state. The part on
+// BROWSE: the list of presets (a synth part: every engine's, by ENGINE and ROLE) or samples (a sampler part, by folder), or KITS (the first
+// stop of the ENGINE/BANK knob, turned left: the factory kits, then the card's, C07). A kit swaps every lane's sound and the effects on the
+// bar (SHIFT + OK: now), from RAM (app/KitSwap.h); BROWSE stays open, so the next kit is a scroll and an OK away. The category and the row on show are its view-state. The part on
 // screen (PanelState::part) and the loaded-preset tags (Panel::loaded_) are the panel's: the other screens read them. The FILE key opens BROWSE from any mode, so it
 // stays in Ui::pressKey; here it is the way back.
 class BrowseMode final : public ModeController {
@@ -25,6 +28,11 @@ class BrowseMode final : public ModeController {
     int cat() const { return cat_; }      // ROLE (a synth lane: 0 ALL, then soundRoleAt(cat - 1)) or the sample folder
     int role() const { return smp_ || cat_ <= 0 ? 0 : (int)soundRoleAt(cat_ - 1); }   // the ROLE filter as an app::Role (0: ALL)
     int idx() const { return idx_; }
+    bool kits() const { return kits_; }   // the list is KITS
+    const char* kitName(int row) const;   // a KITS row's name (nullptr: none)
+    bool kitOnCard(int row) const;        // the row is one of the card's kits (else the factory's)
+    int kitOn() const { return kitOn_; }  // the row last swapped in (-1: none since BROWSE showed KITS)
+    bool kitWaiting() const;              // that swap has not landed yet
     void setCat(int c) { cat_ = c; }
     void setIdx(int i) { idx_ = i; }
     int count() const;                    // rows in the list on screen
@@ -40,6 +48,9 @@ class BrowseMode final : public ModeController {
     void move(int dir);
     void preview();
     void load();
+    void loadKit(bool now);
+    int factoryKits() const;
+    const KitBank* bank() const;
     UnitId engineFilter() const;          // kNoUnit: ALL
     bool listed(int id) const;            // preset `id` passes ENGINE and ROLE
 
@@ -47,6 +58,9 @@ class BrowseMode final : public ModeController {
     bool smp_ = false;                    // the part type the category was picked for
     int cat_ = 0, idx_ = 0;
     int eng_ = 0;                         // ENGINE: 0 ALL, then presetEngineAt(eng_ - 1)
+    bool kits_ = false;                   // KITS: the ENGINE/BANK knob's stop left of the rest
+    int kitOn_ = -1;
+    Kit kit_{};                           // the kit being posted (built from flash or copied from the bank; the swap copies it again)
 };
 
 }  // namespace app
