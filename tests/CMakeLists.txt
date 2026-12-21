@@ -336,7 +336,7 @@ target_link_libraries(fw_dsp PUBLIC fw_dsp_config)
 set_source_files_properties(${FW_DSP_PLAITS} PROPERTIES COMPILE_OPTIONS -w)
 
 add_executable(render_song app/render_song.cpp
-    ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Starters.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp
+    ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Starters.cpp ../firmware/src/app/FactoryKits.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp
     ../firmware/src/app/Ui.cpp ../firmware/src/app/Print.cpp ../firmware/src/app/Panel.cpp ../firmware/src/app/Bindings.cpp ../firmware/src/app/modes/StepTracker.cpp ../firmware/src/app/modes/StepMode.cpp ../firmware/src/app/modes/SoundMode.cpp ../firmware/src/app/modes/MixerMode.cpp ../firmware/src/app/modes/PlayMode.cpp ../firmware/src/app/modes/ProjectMode.cpp ../firmware/src/app/modes/Views.cpp ../firmware/src/app/modes/BrowseMode.cpp ../firmware/src/app/modes/SaveMode.cpp ../firmware/src/app/modes/FxMode.cpp ../firmware/src/app/modes/HarmonyMode.cpp ../firmware/src/app/modes/RecordMode.cpp ../firmware/src/app/modes/WorldMode.cpp ../firmware/src/app/modes/ListenMode.cpp ../firmware/src/app/Sequencer.cpp ../firmware/src/app/MidiExport.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp
     ../firmware/src/audio/PatchMap.cpp ../firmware/src/audio/WaveStore.cpp ../firmware/src/audio/Sampler.cpp ../firmware/src/audio/Instrument.cpp
     ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxRepeat.cpp)
@@ -355,6 +355,13 @@ target_compile_definitions(demo_listen_test PRIVATE DBOY_COST_LEAN=1 DBOY_LEAN=1
 target_link_libraries(demo_listen_test PRIVATE fw_dsp)
 target_compile_options(demo_listen_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME demo_listen COMMAND demo_listen_test)
+# ... as the board plays it (the lean voice and the C3 host's engine rows: DRUM, METAL, FM, MODAL, STRING, PRISM). The plain build plays an engine
+# row as CATHODE's default patch, so listening renders of kits and Starters come from this one.
+add_executable(render_song_lean $<TARGET_PROPERTY:render_song,SOURCES> ../firmware/src/lean/LeanPart.cpp ../firmware/src/audio/EngineLanes.cpp ../firmware/src/audio/HostRows.cpp ../firmware/src/lean/LeanEngine.cpp)
+target_include_directories(render_song_lean PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_definitions(render_song_lean PRIVATE DBOY_COST_LEAN=1 DBOY_LEAN=1 DBOY_LEAN_DEFAULT=1 DBOY_OLD_ENGINE=0)
+target_link_libraries(render_song_lean PRIVATE fw_dsp)
+target_compile_options(render_song_lean PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
 # The lean voice (firmware/src/lean, docs/LEAN_VOICE.md) on the host: a library preset through lean::Part, timed per voice-sample, written as a WAV.
 add_executable(lean_bench lean/lean_bench.cpp ../firmware/src/lean/LeanPart.cpp ../firmware/src/audio/PatchMap.cpp

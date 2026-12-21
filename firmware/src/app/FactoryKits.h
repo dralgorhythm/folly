@@ -1,0 +1,50 @@
+#pragma once
+// The twelve factory kits (issue C09 #337; design 16.3, 16.7a, 16.11): one sound world per Starter, named as its Starter. The data is
+// content/kits/factory.json, checked and baked by tools/starters.py into KitTable.inc; this file is its shape and the functions that build
+// a kit from it. A factory kit costs no RAM: it is built from flash when a Starter deals it, or into a Kit (app/Kit.h) when one is wanted whole.
+#include <stdint.h>
+
+#include "app/Kit.h"
+#include "app/Model.h"
+#include "app/Roles.h"
+#include "core/Capacity.h"
+#include "core/Id.h"
+
+namespace app {
+
+// One value a kit sets on a sound after its preset: `key` below kSetColour is the engine's ParamDef index, above it COLOUR's.
+constexpr uint8_t kSetColour = 0x80;
+static_assert(cap::kSoundParams <= kSetColour && cap::kColourParams <= 0x100 - kSetColour, "a set's key holds either index");
+struct KitSet {
+    uint8_t key;
+    int16_t value;   // ParamDef units, as the sound stores them
+};
+
+// A sound of a factory kit: an engine's own preset by name (engines/<Engine>.cpp kPresets), then its sets.
+struct KitSoundDef {
+    core::UnitId engine;
+    const char* preset;
+    Role role;
+    uint8_t voices;
+    uint16_t set0;   // its sets in kKitSets
+    uint8_t nSets;
+};
+
+struct FactoryKitDef {
+    uint8_t id;          // stable, append-only (a Starter's brief names it)
+    const char* name;    // as the kit's name on the device
+    uint16_t sound0;     // its sounds in kKitSounds, lane 1 first; the lanes after them are silent
+    uint8_t nSounds;
+};
+
+#include "app/KitTable.inc"   // kKitSets, kKitSounds, kFactoryKits: generated, never edited by hand
+
+constexpr int kFactoryKitCount = (int)(sizeof(kFactoryKits) / sizeof(kFactoryKits[0]));
+
+const FactoryKitDef* factoryKit(int id);   // nullptr: no such kit
+// Lane `lane`'s sound of kit `k` (silent past its sounds), with a new sound's MIDI channel and note (applyKitSound keeps the lane's own).
+void factoryKitSound(const FactoryKitDef& k, int lane, Sound& out);
+// The whole kit, its effects the defaults. False when there is no kit `id`.
+bool factoryKitInto(int id, Kit& out);
+
+}  // namespace app
