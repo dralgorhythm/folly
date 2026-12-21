@@ -37,6 +37,9 @@ enum Param : uint8_t {
     O2_BANK,                                                                 // OSC 2 beside a model other than VA reads this card bank (-1: VA's wave); O2 SHAPE its frame
     OSC_LEVEL,                                                               // the oscillators' level before the sub and noise, tenths of a dB (-600: off, CATHODE's noise-only)
     RING,                                                                    // OSC 2 rings the first oscillator: CATHODE's RING (0..1000, the product's share)
+    SUB_TUNE,                                                                // the sub's pitch past SUB OCT, tenths of a semitone (a sub under the note, the oscillator a fifth up)
+    ENV_TIMB,                                                                // the filter envelope onto TIMBRE (-1000..1000): CATHODE's ENV > PD and its wavetable position
+    FINE,                                                                    // the voice's pitch past TUNE's tenths, in cents (-50..50): CATHODE's cent-exact oscillators
     COMPAND, DRIFT, LOOP_ERR, WOW,                                           // CATHODE's GRIT character (engines/PrismGrit.h), 0..1000, under GRIT MIX
     kParams
 };
@@ -51,7 +54,7 @@ enum Param : uint8_t {
 // ATK CURVE: LINE (the default) or RC (an analog-style charge: fast, then slow, toward 1.3, as CATHODE's). LFO FREE: OFF (the LFO restarts
 // with each note, the default) or ON (it runs on the lane's clock, as CATHODE's). BITS 1..16 and RATE (hundreds of Hz, 10..441) are a converter
 // before the filter: sample-and-hold at RATE, then BITS of resolution; GRIT MIX 0..1000 its wet share. BITS 0 or 16 and RATE 0 or 441: off.
-enum Model : uint8_t { kVa, kPwm, kSupersaw, kWavetable, kFold, kChip, kAdditive, kFormant, kModelCount };
+enum Model : uint8_t { kVa, kPwm, kSupersaw, kWavetable, kFold, kChip, kAdditive, kFormant, kPd, kModelCount };   // append only
 enum FilterType : uint8_t { kLp, kBp, kHp, kLadder, kAcid, kClassic, kFilterTypes };   // append only: presets store the index
 enum LfoDest : uint8_t { kToPitch, kToTimbre, kToCutoff, kToMorph, kToLevel, kLfoDests };   // append only
 enum LfoShape : uint8_t { kSine, kTri, kSaw, kHold, kSquare, kLfoShapes };

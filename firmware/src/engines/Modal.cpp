@@ -87,6 +87,7 @@ struct Voice {
     exciter::State ex;
     float vel, pitchMul, bend;
     int32_t ctl, blocks;
+    dsp::Level lv;                     // level() (W13 B)
     uint8_t n, nb, lane, active, fresh, exciting;   // n: modes rendered; nb: modes the hit set (the bend moves those)
 };
 static_assert(sizeof(Patch) <= (size_t)cap::kPatchBytes, "Modal patch over the cap");
@@ -182,11 +183,14 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
     v.vel = (float)ev.vel * (1.0f / 127.0f);
     v.pitchMul = ev.note >= 0 || ev.detune ? lean::fastExp2(((float)(ev.note >= 0 ? ev.note - 60 : 0) + (float)ev.detune * 0.01f) * (1.0f / 12.0f)) : 1.0f;   // detune: cents (design L22)
     v.lane = ev.lane;
+    v.lv = dsp::Level{};   // a new hit reads at least its velocity again until its level has been measured
     v.active = 1;
     v.fresh = 1;   // the coefficients wait for render(), which has the listens (every point is sampled per hit)
 }
 
 void release(void*) {}   // one-shot: the body's decay ends the hit
+
+float level(const void* voice) { const Voice& v = *static_cast<const Voice*>(voice); return v.active ? v.lv.value(v.vel) : 0.0f; }
 
 // The hit's first render: the listens are read once, the exciter struck, every mode's coefficients and gain set.
 void strike(Voice& v, const Patch& P, const ModIn& mod) {
@@ -273,8 +277,10 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
             for (int j = 0; j < m; ++j) y[j] = 0.0f;
             if (v.exciting && exciter::fill(v.ex, v.vel, x, m)) body<true>(v, x, y, m);
             else { v.exciting = 0; body<false>(v, nullptr, y, m); }
-            for (int j = 0; j < m; ++j) l[i + j] += y[j];
+            float pk = 0.0f;
+            for (int j = 0; j < m; ++j) { l[i + j] += y[j]; pk = fmaxf(pk, fabsf(y[j])); }
             if (r) for (int j = 0; j < m; ++j) r[i + j] += y[j];   // a stereo caller gets the same signal (Modal is kMono)
+            v.lv.add(pk, m);
             v.ctl -= m;
             i += m;
         }
@@ -328,9 +334,9 @@ const EngineDesc kDesc = {
     kParamDefs, kParams,
     kPages, (uint8_t)(sizeof kPages / sizeof kPages[0]),
     sizeof(Patch), sizeof(Voice), 0,
-    kOneObject | kMono,
+    kOneObject | kMono | kDecaysHeld,
     {{"DECAY", kPerHit | kPerBar}, {"POSITION", kPerHit | kPerBar}, {"HARDNESS", kPerHit | kPerBar}, {"TUNE", kPerHit | kPerBar}},
-    init, compile, start, release, render, cost, shed, tail,
+    init, compile, start, release, render, cost, shed, tail, level,
 };
 
 // The presets the kernel bounds pin (research/kernel-bounds.md, "Modal engine (N04)"). TOM is the demo's lane 6.

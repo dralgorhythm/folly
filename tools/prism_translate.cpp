@@ -370,10 +370,9 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
         model = pr::kAdditive;   // SHAPE 0: the fundamental alone, a pure sine (FOLD's TIMBRE 0 is a rounded one)
         shape = 0.0f;
     } else if (kd == kSine) {
-        model = pr::kFold;   // phase distortion as folding
-        shape = 0.0f;
-        timbre = 0.6f * P.pdBase[d];
-        gaps |= kGapPd;
+        model = pr::kPd;   // CATHODE's phase distortion itself (Prism.cpp pdBlock = lean pdTick): TIMBRE the amount, SHAPE the knee
+        shape = P.pdShape[d];
+        timbre = P.pdBase[d];
     } else {
         shape = kd == kTri ? 0.0f : (kd == kSaw ? 1.0f / 3.0f : 2.0f / 3.0f);
     }
@@ -385,6 +384,9 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
             // read that as each way and set half the spread
             const float cents = fabsf(dSemis) * 100.0f;
             timbre = cents <= 3.0f ? 0.05f : sqrtf(std::min(1.0f, (cents - 3.0f) / 45.0f));
+            // the twin sits either side of TUNE, CATHODE's pair either side of their mean (-8/+8 cents is TUNE 0, not the louder's -8):
+            // off centre, the note-40 period drifts against the 256-sample envelope window and the frames swing 3-7 dB (Pop Saw Chords C -> B)
+            pitch = 0.5f * (P.semis[d] + P.semis[o]);
         } else if ((model != pr::kSupersaw || stack) && ko != kBank) {   // OSC 2: its own shape, interval and level (beside any model but SUPERSAW's own spread)
             // CATHODE's saw rises, PRISM's falls (its other shapes match): with one saw in the pair, OSC 2 plays inverted
             const float o2sign = (kd == kSaw) != (ko == kSaw) ? -1.0f : 1.0f;
@@ -414,6 +416,7 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     v[pr::TIMBRE] = (int16_t)clampTo(pr::TIMBRE, permille(timbre));
     v[pr::MORPH] = (int16_t)clampTo(pr::MORPH, permille(morph));
     v[pr::TUNE] = (int16_t)clampTo(pr::TUNE, 600.0f + 10.0f * pitch);
+    v[pr::FINE] = (int16_t)clampTo(pr::FINE, std::round(100.0f * pitch - 10.0f * (float)(v[pr::TUNE] - 600)));   // the cents TUNE's tenths round off
     // the sub (the lean voice's is a sine too), relative to the oscillator's level; noise likewise. PRISM scales its oscillators down
     // when it plays more than one (Prism.cpp setBlock: VA's pair by 1 / (1 + 0.6 B), SUPERSAW's saws to unit power) and adds the sub and
     // noise after that, so they follow it down; the rule once left them 4 dB hot beside a twin. Fitted over the whole library (sum of p95,
@@ -434,7 +437,9 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     if (P.subLevel > 0.0f) {   // SUB OCT: octaves under the oscillator less one; the lean sub sits 12 SUB OCT under the note
         const float rel = (12.0f * (float)P.subOct - pitch) / 12.0f, so = -1.0f - rel;
         v[pr::SUB_OCT] = (int16_t)clampTo(pr::SUB_OCT, so);
-        if (fabsf(so - lroundf(so)) > 0.04f || so < -1.0f || so > 2.0f) gaps |= kGapSubPitch;
+        const float rest = -12.0f * (so - (float)v[pr::SUB_OCT]);   // SUB TUNE: the semitones SUB OCT can't hold (the ratio is 2^(-1 - SUB OCT + tune / 12))
+        v[pr::SUB_TUNE] = (int16_t)clampTo(pr::SUB_TUNE, 10.0f * rest);
+        if (fabsf(rest) > 24.04f) gaps |= kGapSubPitch;
     }
     v[pr::NOISE] = (int16_t)clampTo(pr::NOISE, permille(P.noise / (noiseOnly ? 1.0f : oscLev) * 1.2f * kx("PT_NOISE")));
     if (noiseOnly) {
@@ -449,7 +454,9 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     v[pr::FTYPE] = (int16_t)(acid ? pr::kAcid : P.model == lean::M_CLASSIC ? pr::kClassic : soviet ? pr::kLp : ladder ? pr::kLadder : (P.model == lean::M_BP ? pr::kBp : (P.model == lean::M_HP ? pr::kHp : pr::kLp)));
     // HI CUT: CATHODE's tables carry nothing past about sr/4 (LeanDsp.h kMipGuard), where PRISM's oscillators run on; a band-pass or a
     // high-pass lets that top through, a low-pass mostly doesn't (and the cut costs 0.15 u), so only those get it
-    if (v[pr::FTYPE] == pr::kBp || v[pr::FTYPE] == pr::kHp || kx("PT_HC_ALL", 0) > 0) v[pr::HI_CUT] = (int16_t)clampTo(pr::HI_CUT, kx("PT_HC", 9500.0f));
+    // an open low-pass (4 kHz and up) lets the top through as well; CLASSIC's stage clips make their own top, and read closer without
+    const bool openLp = P.cutoff >= kx("PT_HC_OPEN", 4000.0f) && P.model != lean::M_CLASSIC;
+    if (v[pr::FTYPE] == pr::kBp || v[pr::FTYPE] == pr::kHp || openLp || kx("PT_HC_ALL", 0) > 0) v[pr::HI_CUT] = (int16_t)clampTo(pr::HI_CUT, kx("PT_HC", 9500.0f));
     if (P.model == lean::M_NOTCH) gaps |= kGapNotch;
     // PRISM tracks the oscillator's pitch (TUNE included), the lean voice the note's: take TUNE's share back off the cutoff
     const float cutOct = log2f(P.cutoff) - 0.8f * P.keyTrack * pitch / 12.0f;
@@ -474,6 +481,9 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
         v[pr::DRIFT] = (int16_t)clampTo(pr::DRIFT, permille(P.gritDrift));
         v[pr::LOOP_ERR] = (int16_t)clampTo(pr::LOOP_ERR, permille(P.gritLoopErr));
         v[pr::WOW] = (int16_t)clampTo(pr::WOW, permille(P.gritWow));
+        // a converter below the voice's rate folds everything over its half-rate down into the band: CATHODE's tables carry nothing past
+        // about sr/4, PRISM's oscillators run on, so the fold brings back a top CATHODE never had (Sampler Drift n64: +6..13 dB under 1 kHz)
+        if (P.gritRate < 44000.0f && P.gritMix > 0.0f) v[pr::HI_CUT] = (int16_t)clampTo(pr::HI_CUT, kx("PT_HC", 9500.0f));
     }
     // the amplitude envelope (both fall 60 dB over DECAY and RELEASE)
     v[pr::ATTACK] = (int16_t)clampTo(pr::ATTACK, P.atkMs);   // the lean attack is an RC curve toward 1.3, as ATK CURVE RC
@@ -491,8 +501,13 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
         case 0: v[pr::LFO_DEST] = pr::kToCutoff; depth = P.lfoDepth / 3.0f; break;            // PRISM: 3 octaves at full
         case 1: v[pr::LFO_DEST] = pr::kToPitch; depth = 0.3f * P.lfoDepth; break;             // PRISM: 2 semitones at full
         case 2: v[pr::LFO_DEST] = pr::kToLevel; depth = P.lfoDepth; break;   // both: 1 + depth/2 at the top
-        default: v[pr::LFO_DEST] = model == pr::kWavetable ? pr::kToTimbre : pr::kToMorph; depth = P.lfoDepth; break;
+        default:
+            v[pr::LFO_DEST] = model == pr::kWavetable || model == pr::kPd ? pr::kToTimbre : pr::kToMorph;
+            depth = model == pr::kPd ? 2.0f * P.lfoDepth : P.lfoDepth;   // PD: PRISM's TIMBRE moves 0.5 x the LFO, CATHODE's amount the whole
+            break;
     }
+    // ENV TIMB: CATHODE's ENV > PD moves the PD amount (and a table's position) with the filter envelope, as PRISM's TIMBRE
+    if ((model == pr::kPd || model == pr::kWavetable) && P.env2Pd > 0.0f) v[pr::ENV_TIMB] = (int16_t)clampTo(pr::ENV_TIMB, permille(P.env2Pd * kx("PT_ENV_TIMB", 1.0f)));
     v[pr::LFO_DEPTH] = (int16_t)clampTo(pr::LFO_DEPTH, permille(depth));
     return gaps;
 }
