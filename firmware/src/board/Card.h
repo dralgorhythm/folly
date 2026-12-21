@@ -12,9 +12,7 @@
 #include "app/Params.h"
 #include "app/Services.h"
 #include "app/Toasts.h"
-#include "app/WaveLib.h"
 #include "audio/MemoryPool.h"
-#include "audio/WaveFile.h"
 #include "storage/Npk.h"
 #include "gfx/Backdrop.h"
 
@@ -55,20 +53,17 @@ class Card {
     size_t cacheBytes() const { return cacheFrames_ * sizeof(int16_t); }   // the sample cache's size (SDRAM), and what is filled (C05 #333)
     size_t cacheUsedBytes() const { return cacheUsed_ * sizeof(int16_t); }
 
-    // ---- the memory the samples and the wavetables share
-    // Sizes the pool from what SDRAM has left. `arena`: where the wavetable slots go, the top of it, `slots` of them at most. Call once, before anything loads.
-    void openPool(size_t slotBytes, int& slots, void*& arena);   // `slots` comes back as how many fit
+    // ---- the samples' memory
+    // Sizes the pool from what SDRAM has left. Call once, before anything loads.
+    void openPool();
     audio::MemoryPool& pool() { return pool_; }
-    // The free memory between the samples and the wavetables, for a recording. While it is lent out nothing loads or moves.
+    // The free memory above the samples, for a recording. While it is lent out nothing loads or moves.
     int16_t* lendPool(size_t& frames);
     void endLend() { lent_ = false; }
     // A recording that ends here, in the lent memory, becomes a sample: saved to /Sample/REC when there is a card, on the list either way. The sample's number, or -1.
     int keepRecording(app::SampleLib& lib, uint32_t frames, uint32_t rate);
     int lastSaveError() const { return saveError_; }   // why the last take did not reach the card (0: it did)
 
-    // ---- wavetable banks: /CATHODE/WT/wtNNN.wtp (tools/wt_pyramid writes them)
-    int scanWaves();                      // marks app::waveSet().present for the banks the card has; returns how many
-    audio::WaveFile& waves();             // the files, for audio::WaveStore (main loop only; it shares the card's one file object)
     // PRISM's card banks, /CATHODE/PACKS/PRISM/BANKS.NPK, held open in a file object of its own for audio::WaveBanks (main loop only).
     // nullptr: no card, or no pack on it.
     storage::NpkSource* openBanks();

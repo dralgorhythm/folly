@@ -21,6 +21,7 @@
 #include "app/Roles.h"
 #include "engines/ColourParams.h"
 #include "engines/Drum.h"
+#include "engines/Prism.h"
 #include "app/ProjectFile.h"
 #include "app/Looper.h"
 #include "app/SampleLib.h"
@@ -46,6 +47,18 @@ static bool baseHit(const LaneEd& l, int i, bool fill) {   // the Euclid rhythm 
     if (h.source != SRC_EUCLID || !h.len) return false;
     const int k = fill ? (h.euK * 2 < h.len ? h.euK * 2 : h.len) : h.euK;
     return euclidHit(h.len, k, h.euR, i % h.len);
+}
+// a card preset's values (the preset's own engine), its COLOUR thrown away
+static bool presetValues(int16_t v[cap::kSoundParams], int id) {
+    int16_t colour[cap::kColourParams] = {};
+    return applyPresetSound(presetEngine(id), v, colour, id);
+}
+// An engine's sound face by its page's name (Views.h: kFaceEngine + ...), on the place that has it; -1 when the engine has no such page.
+static int enginePage(const char* name, UnitId engine = core::unit::Prism) {
+    for (Place p : {Place::Excite, Place::Body, Place::Colour})
+        for (int i = 0; i < facesOf(p, engine); ++i)
+            if (strcmp(faceOf(p, engine, i).name, name) == 0) return faceOf(p, engine, i).page;
+    return -1;
 }
 static bool isSampler(const Project& pj, int s) { return pj.sounds[s].engine == core::unit::Sampler; }
 static bool isIdlePart(const Project& pj, int s) { return (pj.idle >> s) & 1; }
@@ -175,13 +188,17 @@ struct Rig {
     }
     void fxDesk() { fx(); for (int i = 0; i < kFacesPerKey && ui->face() != FxMode::DESK; ++i) key(Key::Right); }
     void stepNext() { if (ui->mode() != Mode::Step) key(Key::Sub); else key(Key::Left); }   // (the old cycle STEPS, CHORD, TRACKER is the arrows backwards)
+    // the old page keys: a sampler lane's pages, or on a synth lane the engine's face of that name (its place's first face if it has none)
     void soundKey(Key k) {
-        static const struct { Key k; int8_t synth, sampler; } kOld[] = {
-            {Key::Osc1, PG_OSC1, PG_SMP}, {Key::Osc2, PG_OSC2, PG_SLC}, {Key::Sub, PG_SUB, PG_LOOP}, {Key::Flt1, PG_FLT1, PG_SFLT},
-            {Key::Flt2, PG_FLT2, -1}, {Key::Grit, PG_GRIT, PG_GRIT}, {Key::Amp, PG_AMP, PG_SAMP}, {Key::ModK, PG_MOD, PG_MOD}};
+        static const struct { Key k; const char* synth; Place at; int8_t sampler; } kOld[] = {
+            {Key::Osc1, "OSC", Place::Excite, PG_SMP}, {Key::Osc2, "OSC", Place::Excite, PG_SLC}, {Key::Sub, "OSC", Place::Excite, PG_LOOP},
+            {Key::Flt1, "FILTER", Place::Body, PG_SFLT}, {Key::Flt2, "FILTER", Place::Body, -1}, {Key::Grit, "COLOUR", Place::Colour, PG_GRIT},
+            {Key::Amp, "AMP", Place::Body, PG_SAMP}, {Key::ModK, "LFO", Place::Colour, PG_MOD}};
         for (const auto& o : kOld) {
             if (o.k != k) continue;
-            const int pg = ui->isSamplerPart(ui->sel()) ? o.sampler : o.synth;
+            const UnitId e = ui->project().sounds[ui->sel()].engine;
+            const int named = enginePage(o.synth, e);
+            const int pg = ui->isSamplerPart(ui->sel()) ? o.sampler : named >= 0 ? named : faceOf(o.at, e, 0).page;
             if (pg < 0) return;
             if (ui->mode() == Mode::Sound && ui->page() == pg) key(viewOf(ui->place()).key);   // the key again: home (back, with a lock open)
             else page(pg);
@@ -382,22 +399,23 @@ static void testBasics() {
     // P-LOCK
     r.hold(3, 450);
     ok(r.ui->lockOpen() && r.ui->lockIdx() == 3 && r.ui->lockLane() == r.ui->sel(), "long press latches the lock on step 4");
-    const int base0 = partEd(*r.pj, r.ui->part()).pages[PG_FLT1][1];
-    r.page(PG_FLT1); ok(r.ui->mode() == Mode::Sound && r.ui->lockOpen(), "a sound page keeps the lock");
-    r.turn(1, 6);
-    ok(L.st[3].lockValue(lockKey(PG_FLT1, 1), -1) == base0 + 6, "cutoff lock stored on the step");
-    ok(partEd(*r.pj, r.ui->part()).pages[PG_FLT1][1] == base0, "the part's own cutoff untouched");
-    ok(r.cell(1).lock && std::string(r.cell(1).tag.c_str()) == "LOCK", "the locked cell is marked");
-    { Text t; formatParam(t, PG_FLT1, 1, base0 + 6, nullptr); ok(r.val(1) == t.c_str(), "locked value displayed in Hz: " + r.val(1)); }
+    namespace pr = engines::prism;
+    const int16_t* own = r.pj->sounds[r.ui->part()].params;
+    const int base0 = own[pr::CUTOFF];
+    r.page(enginePage("FILTER")); ok(r.ui->mode() == Mode::Sound && r.ui->lockOpen(), "a sound page keeps the lock");
+    r.turn(0, 6);
+    ok(L.st[3].lockValue(pr::CUTOFF, -1) > base0, "cutoff lock stored on the step: " + std::to_string(L.st[3].lockValue(pr::CUTOFF, -1)));
+    ok(own[pr::CUTOFF] == base0, "the sound's own cutoff untouched");
+    ok(r.cell(0).lock && std::string(r.cell(0).tag.c_str()) == "LOCK", "the locked cell is marked");
     r.tap(4); ok(r.ui->lockOpen() && r.ui->lockIdx() == 4, "a tap moves the lock to step 5");
-    r.turn(2, -4); ok(L.st[4].hasLock(lockKey(PG_FLT1, 2)), "reso lock on step 5");
-    r.shiftKey(Key::Right); ok(r.ui->page() == PG_FLT2 && r.ui->lockOpen(), "the arrows move BODY's faces and keep the lock"); r.shiftKey(Key::Left);
-    r.page(PG_AMP); r.turn(7, 1); ok(L.st[4].hasLock(lockKey(PG_AMP, 7)), "AMP B4 (VEL>ATK) is lockable");
+    r.turn(1, -4); ok(L.st[4].hasLock(pr::RESO), "reso lock on step 5");
+    r.shiftKey(Key::Right); ok(r.ui->page() == enginePage("AMP") && r.ui->lockOpen(), "the arrows move BODY's faces and keep the lock");
+    r.turn(3, 1); ok(L.st[4].hasLock(pr::RELEASE), "AMP's RELEASE is lockable"); r.shiftKey(Key::Left);
     r.key(Key::Clear); ok(L.st[4].nLocks == 0, "CLEAR removes the step's locks");
     r.tap(4); ok(!r.ui->lockOpen(), "tapping the locked step leaves lock mode");
     ok(r.ui->mode() == Mode::Sound, "still on the sound page");
     r.home(); ok(r.ui->mode() == Mode::Play && !r.ui->lockOpen(), "going to PLAY clears a lock");
-    ok(L.st[3].lockValue(lockKey(PG_FLT1, 1), -1) == base0 + 6, "the lock on step 4 survived");
+    ok(L.st[3].lockValue(pr::CUTOFF, -1) > base0, "the lock on step 4 survived");
 }
 
 static void testSampler() {
@@ -409,8 +427,9 @@ static void testSampler() {
     r.turn(4, -1);
     r.key(Key::Flt1); ok(r.ui->mode() == Mode::Sound && r.ui->page() == PG_SMP, "EXCITE opens the SAMPLE face on a sampler lane");
     const int st0 = r.lane(7).smpParam(PG_SMP, 1);
+    const Sound other = r.pj->sounds[2];
     r.turn(1, 10); ok(r.lane(7).smpParam(PG_SMP, 1) == st0 + 10, "START moves the lane's own start point");
-    ok(partEd(*r.pj, 2).pages[PG_OSC1][1] == 40, "the part-level CATHODE pages are not touched");
+    ok(memcmp(&other, &r.pj->sounds[2], sizeof other) == 0, "another lane's sound is not touched");
     r.key(Key::Flt1); ok(r.ui->mode() == Mode::Play, "pressing the key again goes home");
     r.key(Key::Flt1); r.key(Key::Flt2); ok(r.ui->page() == PG_SFLT, "moving between sound places");
     r.key(Key::Lane); ok(r.ui->mode() == Mode::Play, "L from a sound page");
@@ -434,10 +453,10 @@ static void testSampler() {
     r.tap(7); r.key(Key::File); r.turn(3, -1);
     ok(partEd(*r.pj, 7).type == PT_SAMPLER && has(r.toast(), "SHIFT CHANGES TYPE"), "INSTRUMENT needs SHIFT");
     r.shiftTurn(3, -1);
-    int cathodes = 0;   // (BROWSE opens on the lane's own engine's presets)
-    for (int k = 0; k < presetCount(); ++k) cathodes += presetEngine(presetIdAt(k)) == core::unit::Cathode;
-    ok(partEd(*r.pj, 7).type == PT_CATHODE && r.ui->browseCount() == cathodes, "INSTRUMENT turns the lane's sound into a CATHODE");
-    r.key(Key::Flt1); ok(r.ui->page() == PG_OSC1, "and EXCITE now opens the oscillator face");
+    int prisms = 0;   // (BROWSE opens on the lane's own engine's presets)
+    for (int k = 0; k < presetCount(); ++k) prisms += presetEngine(presetIdAt(k)) == core::unit::Prism;
+    ok(r.pj->sounds[7].engine == core::unit::Prism && r.ui->browseCount() == prisms, "INSTRUMENT turns the lane's sound into a PRISM");
+    r.key(Key::Flt1); ok(r.ui->page() == enginePage("OSC"), "and EXCITE now opens the oscillator face");
     r.home(); r.key(Key::File); r.shiftTurn(3, 1); ok(partEd(*r.pj, 7).type == PT_SAMPLER, "and back"); r.home();
     // copy/paste: the rhythm and steps, never the sound (a lane owns its sound)
     r.tap(7); const int st8 = r.lane(8).smpParam(PG_SMP, 1); r.lane(7).smpParam(PG_SMP, 1) = 33; r.lane(7).st[5].ov = 1; r.key(Key::Copy); r.tap(8); r.key(Key::Paste);
@@ -858,10 +877,10 @@ static void testUndoFillNav() {
     r.key(Key::Lane); ok(r.ui->mode() == Mode::Play, "HOME on HOME stays home");
     // preview on scroll: after a short delay, with the part unchanged
     r.key(Key::File);
-    int16_t before[kSynthPages][kParamsPerPage]; memcpy(before, partEd(*r.pj, 0).pages, sizeof(before));
+    int16_t before[cap::kSoundParams]; memcpy(before, r.pj->sounds[0].params, sizeof(before));
     r.key(Key::Down); r.sv.now += 50; r.ui->tick(); ok(r.sv.previews.empty(), "no preview while scrolling fast");
     r.sv.now += 200; r.ui->tick(); ok(r.sv.previews.size() == 1 && r.sv.previews[0].preset == r.ui->browseItem(1), "the preset plays after the knob settles");
-    ok(memcmp(before, partEd(*r.pj, 0).pages, sizeof(before)) == 0, "the part is not changed by a preview");
+    ok(memcmp(before, r.pj->sounds[0].params, sizeof(before)) == 0, "the sound is not changed by a preview");
     for (int k = 0, n = r.ui->browseCount() + 5; k < n; ++k) r.key(Key::Down);   // (the whole list, however many presets the library holds)
     ok(r.ui->browseIdx() == r.ui->browseCount() - 1, "down stops at the end of the list");
     r.key(Key::Right); ok(r.ui->browseCat() == 1 && r.ui->browseIdx() == 0 && !r.toast().empty(), "right: the next role, list at its top");
@@ -900,79 +919,22 @@ static void testUndoFillNav() {
 
 static void testCost() {
     Rig r;
+    // (every synth lane is an engine row since CATHODE went (N-C5 #368): its cost is the row's compile + cost, the same on both tables)
+    const float t0 = voiceTotal(*r.pj);
 #if DBOY_COST_LEAN
-    ok(voiceTotal(*r.pj) <= kVoiceBudget && voiceTotal(*r.pj) > 3, "default total fits the budget: " + std::to_string(voiceTotal(*r.pj)));
-    auto A = partEd(*r.pj, 0);
-    // the table's own options reach the description (a sine with PD AMT, the sub, noise, the HPF, GRIT CLIP, a converter)
-    {
-        const int16_t saved[4] = {A.pages[PG_SUB][0], A.pages[PG_SUB][2], A.pages[PG_FLT1][6], A.pages[PG_GRIT][6]};
-        A.pages[PG_SUB][0] = 90; A.pages[PG_SUB][2] = 20; A.pages[PG_FLT1][6] = 30; A.pages[PG_GRIT][6] = 40;
-        const cost::VoiceDesc d = descOf(*r.pj, 0);
-        ok(d.sub && d.noise && d.hpf && d.clip, "the sub, noise, HPF and clip are charged");
-        A.pages[PG_SUB][0] = saved[0]; A.pages[PG_SUB][2] = saved[1]; A.pages[PG_FLT1][6] = saved[2]; A.pages[PG_GRIT][6] = saved[3];
-        A.pages[PG_OSC1][0] = 0; A.pages[PG_OSC1][2] = 60;
-        ok(descOf(*r.pj, 0).pd1, "a sine with PD AMT up runs the PD oscillator");
-        A.pages[PG_OSC1][2] = 0; A.pages[PG_MOD][4] = 0; A.pages[PG_MOD][1] = 0;
-        ok(!descOf(*r.pj, 0).pd1, "a plain sine does not");
-        A.pages[PG_SUB][4] = 4; A.pages[PG_SUB][5] = 0; A.pages[PG_OSC1][7] = 0;
-        ok(descOf(*r.pj, 0).slot[0].unison == 1, "a stack with no detune is one oscillator");
-        A.pages[PG_SUB][5] = 20;
-        ok(descOf(*r.pj, 0).slot[0].unison == 4, "with detune it is four");
-        const int16_t lvl = A.pages[PG_OSC1][6];
-        A.pages[PG_OSC1][6] = 0;
-        ok(!descOf(*r.pj, 0).slot[0].audible, "osc 1 at level 0 is not charged");
-        A.pages[PG_OSC1][6] = lvl;
-        A.pages[PG_SUB][4] = 1; A.pages[PG_SUB][5] = 0;
-    }
-    { Str<16> b; A.pages[PG_FLT1][0] = 7; costBadge(b, *r.pj, 0, PG_FLT1, 0); ok(b.c_str()[0] == '+', "the MODEL knob shows what a dearer model adds: " + std::string(b.c_str())); A.pages[PG_FLT1][0] = 0; }
-    { Str<16> b; A.pages[PG_GRIT][0] = 8; A.pages[PG_GRIT][7] = 127; costBadge(b, *r.pj, 0, PG_GRIT, 7); ok(b.c_str()[0] == '+', "the converter's cost shows on its MIX"); A.pages[PG_GRIT][0] = 16; }
-    ok(!menuHeavy(5) && !menuHeavy(7), "no model is heavy on the lean voice");
-    A.pages[PG_FLT1][0] = 7; A.pages[PG_FLT2][5] = 1; A.pages[PG_FLT2][0] = 5;
-    ToastMsg lt;
-    ok(!enforceHeavy(*r.pj, 0, PG_FLT2, 0, lt), "two of the dearest filters are allowed");
-    A.pages[PG_FLT1][0] = 0; A.pages[PG_FLT2][5] = 0;
-    {   // all the parts at the top, with the dearest settings the panel has, go over, and the meter says so
+    ok(t0 <= kVoiceBudget && t0 > 3, "default total fits the budget: " + std::to_string(t0));
+#else
+    ok(t0 > 3, "default total: " + std::to_string(t0));
+#endif
+    partEd(*r.pj, 7).voices = 8; ok(voiceTotal(*r.pj) > t0 + 1.0f, "8 voices on a sampler lane cost more"); partEd(*r.pj, 7).voices = 2;
+    {   // all the lanes at the top go over, and the meter says so
         Rig o;
-        for (int i = 0; i < 2; ++i) {
-            auto p = partEd(*o.pj, i);
-            p.voices = 5; p.pages[PG_OSC2][6] = 100; p.pages[PG_SUB][0] = 100; p.pages[PG_FLT1][0] = 7; p.pages[PG_SUB][4] = 4; p.pages[PG_SUB][5] = 30;
-            o.pj->fx.amp[i][0] = 3;
-        }
+        for (int i = 0; i < kSounds; ++i) { partEd(*o.pj, i).voices = 5; o.pj->fx.amp[i][0] = 3; }
         setSend(*o.pj, 0, 1, 80);
         ok(voiceTotal(*o.pj) > kVoiceBudget, "a project that asks too much goes over: " + std::to_string(voiceTotal(*o.pj)));
     }
-#else
-    { std::string v; for (int i = 0; i < kSounds; ++i) v += std::to_string(partEd(*r.pj, i).voices) + (isIdlePart(*r.pj, i) ? "i " : (isSampler(*r.pj, i) ? "s " : " ")); ok(fabsf(voiceTotal(*r.pj) - 8.5f) < 1e-4f, "default, a sound per lane: " + v); }
-    // (the MIXER's voices, priority and CPU views left the device with the L11 cut: the model's numbers are what is left to check)
-    // (on the full engine's table seven one-voice synth lanes are over its 5: the firmware builds the lean table, where the default fits; see the lean run)
-    ok(fabsf(voiceTotal(*r.pj) - 8.5f) < 1e-4f, "default cost 7 x 1 + 3 x 2 x 0.25 = 8.5, the sounds no lane plays not counted: " + std::to_string(voiceTotal(*r.pj)));
-    partEd(*r.pj, 7).voices = 8; ok(voiceTotal(*r.pj) > 8.5f + 1.0f, "8 voices on a sampler lane cost more"); partEd(*r.pj, 7).voices = 2;
     r.key(Key::Glob); ok(r.ui->mode() == Mode::Mixer && r.label(0) == "LEVEL 1" && r.label(1) == "PAN 1" && r.label(4) == "MAIN" && r.label(6) == "PUNCH", "MIX (design 5): LEVEL PAN SEND A SEND B / MAIN COMP PUNCH WIDTH: " + r.labels(0) + "," + r.labels(4));
     r.key(Key::Glob); ok(r.ui->mode() == Mode::Play, "MIX again goes home");
-    // heavy rule through the knobs
-    auto A = partEd(*r.pj, 0);
-    A.pages[PG_FLT1][0] = 0; A.pages[PG_FLT2][0] = 1; A.pages[PG_FLT2][5] = 0;
-    r.page(PG_FLT1); r.turn(0, 7);
-    ok(A.pages[PG_FLT1][0] == 7 && cost::heavyCount(descOf(*r.pj, 0)) == 1, "F1 can be a heavy filter");
-    ok(has(r.cell(0).tag.c_str(), "HEAVY"), "the heavy model cell shows HEAVY: " + std::string(r.cell(0).tag.c_str()));
-    A.pages[PG_FLT2][5] = 1; A.pages[PG_FLT2][0] = 4; A.pages[PG_FLT1][0] = 5;
-    r.page(PG_FLT2); r.turn(0, 3);
-    ok(cost::heavyCount(descOf(*r.pj, 0)) == 1 && A.pages[PG_FLT2][0] == 7 && A.pages[PG_FLT1][0] == 4, "choosing CLASSIC on F2 sends ACID on F1 to LADDER");
-    ok(has(r.toast(), "FILTER 1 NOW LADDER"), "a toast explains it");
-    ok(menuHeavy(5) && menuHeavy(7) && !menuHeavy(4) && !menuHeavy(0) && !menuHeavy(6), "ACID and CLASSIC are heavy; LADDER, LP, SOVIET are not");
-    // p-lock rule
-    A.pages[PG_FLT1][0] = 7; A.pages[PG_FLT2][5] = 1; A.pages[PG_FLT2][0] = 4;
-    ToastMsg t;
-    ok(lockedValue(*r.pj, 0, lockKey(PG_FLT2, 0), 5, nullptr, 0, t) == 4, "lock F2=ACID beside heavy F1 > LADDER");
-    ok(lockedValue(*r.pj, 0, lockKey(PG_FLT2, 0), 6, nullptr, 0, t) == 6, "lock F2=SOVIET stays");
-    const Lock s2[1] = {{lockKey(PG_FLT2, 0), 0, 5}};
-    ok(lockedValue(*r.pj, 0, lockKey(PG_FLT2, 5), 1, s2, 1, t) == 0, "lock F2 ON with a heavy F2 lock beside heavy F1 stays off");
-#endif
-    // the cost badge
-    A.pages[PG_FLT1][0] = 0; A.pages[PG_FLT2][5] = 0; A.pages[PG_FLT1][3] = 40;
-    { Str<16> b; costBadge(b, *r.pj, 0, PG_FLT1, 3); ok(b.c_str()[0] == '+', "the drive badge shows a cost: " + std::string(b.c_str())); }
-    A.pages[PG_FLT1][3] = 0;
-    { Str<16> b; costBadge(b, *r.pj, 0, PG_FLT1, 3); ok(b.empty(), "no badge when the feature is off"); }
     // the ladder
     const Ladder& lad = r.ui->ladder();
     ok(lad.count > 0, "the ladder is built: " + std::to_string(lad.count));
@@ -1223,14 +1185,12 @@ static void testReviewFindings() {
         r.tp.pat = 1;
         ok(!r.ui->lockOpen(), "after a pattern switch the lock is closed at once (before tick)");
     }
-    {   // sanitize re-applies the heavy-filter rule and drops duplicate locks
+    {   // sanitize drops duplicate locks
         Project* p = new Project; makeDefaultProject(*p);
-        partEd(*p, 0).pages[PG_FLT1][0] = 7; partEd(*p, 0).pages[PG_FLT2][0] = 5; partEd(*p, 0).pages[PG_FLT2][5] = 1;
         Ground& g0 = p->grounds[0]; clearLocks(g0, 0); g0.locks[g0.nLocks++] = {0, 9, 0, 10}; g0.locks[g0.nLocks++] = {0, 9, 0, 20};
         std::sort(g0.locks, g0.locks + g0.nLocks, [](const StepLock& a, const StepLock& b) { return a.pos != b.pos ? a.pos < b.pos : a.key < b.key; });
         sanitize(*p);
         auto s = laneEd(*p, 0, 0).st[0];
-        ok(cost::heavyRuleOk(descOf(*p, 0)), "sanitize: one heavy filter");
         ok(s.nLocks == 1, "sanitize: no duplicate locks");
         delete p;
     }
@@ -1412,12 +1372,12 @@ static void testSettle() {
     {   // a sound page the new lane's part does not have
         Rig r;
         r.tap(0);
-        r.page(PG_FLT1);
+        r.page(enginePage("FILTER"));
         r.tap(7);
-        ok(r.ui->page() == PG_SFLT, "FLT1 on a synth lane, then a sampler lane: its FILTER page");
+        ok(r.ui->page() == PG_SFLT, "FILTER on a synth lane, then a sampler lane: its FILTER page");
         r.key(Key::Flt1);
         r.tap(0);
-        ok(r.ui->page() == PG_OSC1, "SMP on a sampler lane, then a synth lane: OSC1");
+        ok(r.ui->page() == enginePage("OSC"), "SAMPLE on a sampler lane, then a synth lane: OSC");
     }
     {   // paste of a shorter lane: the cursor comes back inside it
         Rig r;
@@ -1448,13 +1408,13 @@ static void testSettle() {
         auto L = r.ln();
         r.hold(4, 450);
         ok(r.ui->lockOpen() && r.ui->lockIdx() == 4, "lock on step 5");
-        r.page(PG_FLT1);
+        r.page(enginePage("FILTER"));
         r.ui->layerDown(6);
         r.sv.now += 400;
         r.ui->tick();
-        r.turn(1, 3);
+        r.turn(0, 3);
         r.ui->layerUp(6);
-        ok(L.st[6].hasLock(lockKey(PG_FLT1, 1)) && !L.st[4].hasLock(lockKey(PG_FLT1, 1)), "hold step 7 + turn: step 7's lock, not step 5's");
+        ok(L.st[6].hasLock(engines::prism::CUTOFF) && !L.st[4].hasLock(engines::prism::CUTOFF), "hold step 7 + turn: step 7's lock, not step 5's");
         ok(r.ui->lockOpen() && r.ui->lockIdx() == 6, "the lock stays on step 7");
         // in STEP: hold another step and turn NOTE
         r.step();
@@ -1737,7 +1697,7 @@ static void testFxCost() {
         const auto st = lad.steps[i];
         if (st.part == kSounds) { seenFx = true; if (firstFx < 0) firstFx = i; }
         else if (st.action != cost::Action::StealVoice && firstOther < 0) firstOther = i;
-        if (st.action == cost::Action::AmpOff || st.action == cost::Action::AmpToClean) seenAmp = true;
+        if (st.action == cost::Action::AmpOff || st.action == cost::Action::AmpLite) seenAmp = true;
     }
     ok(seenFx && seenAmp, "the ladder has steps for the shared effects and for the amp");
     // the shed order (cost/Degrade.h kShedOrder, design section 12.3): the parts' own detail before the shared effects
@@ -1757,72 +1717,6 @@ static void testFxCost() {
 }
 
 // The WAVE knob and wavetable banks on the OSC pages.
-static void testWaves() {
-    WaveSet& ws = waveSet();
-    for (bool& b : ws.present) b = false;
-    ws.present[4] = ws.present[21] = ws.present[95] = true;
-    Rig r;
-    r.tap(0);
-    r.soundKey(Key::Osc1);
-    ok(r.label(0) == "WAVE" && r.label(1) == "PD SHAPE", "OSC 1: WAVE, PD SHAPE");
-    const int start = partEd(*r.pj, r.ui->part()).pages[PG_OSC1][0];
-    r.turn(0, 3);
-    {
-        const int w = partEd(*r.pj, r.ui->part()).pages[PG_OSC1][0];
-        ok(w > start && (w < kBasicWaves || waveSet().present[w - kBasicWaves]), "WAVE turns up, only onto waves the card has: " + std::to_string(start) + " -> " + std::to_string(w));
-    }
-    partEd(*r.pj, r.ui->part()).pages[PG_OSC1][0] = 3;
-    r.turn(0, 1);
-    ok(partEd(*r.pj, r.ui->part()).pages[PG_OSC1][0] == kBasicWaves + 4 && r.val(0) == "TRI CIRCLE" && !r.cell(0).warn, "past SQR: the first bank the card has: " + r.val(0));
-    ok(r.label(1) == "POSITION" && r.label(2) == "PD AMT" && r.cell(2).dis, "on a bank PD SHAPE is POSITION and PD AMT is unused");
-    r.turn(0, 1);
-    ok(r.val(0) == "ORGAN TIBIA" || r.val(0) == "BEAT PAIR", "the next bank on the card: " + r.val(0));
-    r.shiftTurn(0, 1);   // SHIFT: six steps: past the last present bank it stays
-    ok(partEd(*r.pj, r.ui->part()).pages[PG_OSC1][0] == kBasicWaves + 95, "SHIFT + turn goes on and stops at the last bank on the card");
-    r.turn(0, -1);
-    r.turn(0, -1);
-    ok(partEd(*r.pj, r.ui->part()).pages[PG_OSC1][0] == kBasicWaves + 4, "and back down through the banks");
-    r.turn(0, -1);
-    ok(r.val(0) == "SQR", "down to the basic waves");
-    // a bank that is not on the card is shown and flagged
-    partEd(*r.pj, r.ui->part()).pages[PG_OSC1][0] = kBasicWaves + 77;
-    ok(r.cell(0).warn && has(r.val(0), "?"), "a bank whose file is missing is flagged: " + r.val(0));
-    // WAVE cannot be p-locked (a table is loaded for a part, not for a step); POSITION can
-    partEd(*r.pj, r.ui->part()).pages[PG_OSC1][0] = kBasicWaves + 4;
-    r.stepNext();
-    r.hold(2, 450);
-    r.soundKey(Key::Osc1);
-    r.turn(0, 1);
-    ok(has(r.toast(), "NOT LOCKABLE"), "the WAVE knob is not lockable: " + r.toast());
-    r.turn(1, 5);
-    ok(r.lane(r.ui->sel()).st[2].hasLock(lockKey(PG_OSC1, 1)), "the table position can be locked per step");
-    // the file keeps a bank, and clamps nonsense
-    Project* pj = new Project;
-    makeDefaultProject(*pj);
-    partEd(*pj, 0).pages[PG_OSC1][0] = (int16_t)(kBasicWaves + 150);
-    partEd(*pj, 1).pages[PG_OSC2][0] = 9999;
-    MemSink sink;
-    ok(writeProject(*pj, sink), "write");
-    Project* out = new Project; Project* scratch = new Project;
-    MemSource src(sink.bytes);
-    ok(readProject(src, *scratch, *out) && partEd(*out, 0).pages[PG_OSC1][0] == kBasicWaves + 150 && partEd(*out, 1).pages[PG_OSC2][0] == kWaveMax, "a bank is saved in the project; a value out of range is clamped");
-    // the cost model: a table oscillator costs less than a phase-distortion one
-    Project* q = new Project;
-    makeDefaultProject(*q);
-    const float before = cost::voiceCost(descOf(*q, 0), kFwCost);
-    partEd(*q, 0).pages[PG_OSC1][0] = (int16_t)(kBasicWaves + 4);
-    const float after = cost::voiceCost(descOf(*q, 0), kFwCost);
-#if !DBOY_COST_LEAN
-    ok(after < before - 0.01f, "a bank costs less than the PD oscillator: " + std::to_string(before) + " -> " + std::to_string(after));
-#else
-    ok(after >= before && after < before + 0.2f, "a bank costs about what a basic wave does");
-#endif
-    delete pj; delete out; delete scratch; delete q;
-    (void)start;
-    for (bool& b : ws.present) b = false;
-}
-
-
 // Ten lanes, a sound each (X05: the part sharing went with the flip).
 static int idleSound(Project& p) {   // a synth lane emptied on every Ground: its sound plays nothing
     const int s = 6;
@@ -1842,9 +1736,9 @@ static void testParts() {
         ok(each, "selecting a lane shows its own sound");
         static_cast<Panel&>(*r.ui).selectLane(6);
         r.key(Key::Glob);
-        const int16_t was = r.pj->sounds[6].colour[engines::colour::LEVEL];
+        const int16_t was = r.pj->sounds[6].colour[engines::colour::LEVEL], next = r.pj->sounds[5].colour[engines::colour::LEVEL];
         r.turn(0, -3);
-        ok(r.pj->sounds[6].colour[engines::colour::LEVEL] < was && r.pj->sounds[5].colour[engines::colour::LEVEL] == r.pj->sounds[0].colour[engines::colour::LEVEL],
+        ok(r.pj->sounds[6].colour[engines::colour::LEVEL] < was && r.pj->sounds[5].colour[engines::colour::LEVEL] == next,
            "MIXER T1 is the selected lane's level, and only its");
         r.home();
     }
@@ -3554,7 +3448,7 @@ static void testGlobalAndMod() {
         ok(presetLoad(id), "a preset from the card");
         int16_t pg[kSynthPages][kParamsPerPage];
         memcpy(pg, partEd(*u.pj, 0).pages, sizeof pg);
-        ok(applyPresetIndex(pg, id) && pg[PG_GLOB][4] == 1, "a preset leaves CLOCK alone");
+        ok(presetValues(&pg[0][0], id) && pg[PG_GLOB][4] == 1, "a preset leaves CLOCK alone");
         laneEd(*u.pj, 0, 0).root = 50;
         u.key(Key::Clear); u.shiftKey(Key::Clear);
         bool same = true;
@@ -3670,6 +3564,22 @@ static void testFactoryProjects() {
                 legal = legal && k < g.lanes[li].len;
                 if (sl.key >= kLockStep) continue;   // a step extra (chord and the like)
                 int16_t v = sl.value;
+                if (sl.key >= kLockColour && sl.key < kLockColour + cap::kColourParams && sl.key != kLockColour + engines::colour::DELAY &&
+                    sl.key != kLockColour + engines::colour::REVERB) {   // a COLOUR value (a send goes through runtimeLock below): COLOUR's ParamDef
+                    int nc = 0;
+                    const core::ParamDef* cd = engines::paramsOf(core::unit::Colour, &nc);
+                    const int ci = sl.key - kLockColour;
+                    legal = legal && cd && ci < nc && v >= cd[ci].lo && v <= cd[ci].hi;
+                    ++locks; kinds += !seen[sl.key]; seen[sl.key] = true; ++(smp ? onSampler : onSynth);
+                    continue;
+                }
+                if (!smp && sl.key < kLockColour) {   // an engine value: the sound's engine's ParamDef by index
+                    int np = 0;
+                    const core::ParamDef* pd = engines::paramsOf(p->sounds[li].engine, &np);
+                    legal = legal && pd && sl.key < np && v >= pd[sl.key].lo && v <= pd[sl.key].hi;
+                    ++locks; kinds += !seen[sl.key]; seen[sl.key] = true; ++onSynth;
+                    continue;
+                }
                 const int key = runtimeLock(sl.key, smp, &v), page = key / kParamsPerPage, param = key % kParamsPerPage;
                 if (key < 0) { legal = false; continue; }
                 ++locks;
@@ -3882,25 +3792,28 @@ static void testDeleteSlot() {
 }
 
 static void testSavePreset() {
+    namespace pr = engines::prism;
     DirPresets& dp = shippedPresets();
     presetsOpen(dp);
     const int count0 = presetCount();
+    constexpr int kLib = 11;   // 0011 Chorus Arp, a PRISM preset of the library
     Rig r;
-    loadInBrowse(r, 10);
+    loadInBrowse(r, kLib);
     const int part = r.ui->part();
-    ok(partEd(*r.pj, part).preset == 10, "a library preset is on the part");
-    partEd(*r.pj, part).pages[PG_FLT1][1] = 33;   // the sound is edited after the load
+    ok(partEd(*r.pj, part).preset == kLib, "a library preset is on the part");
+    r.pj->sounds[part].params[pr::CUTOFF] = 333;   // the sound is edited after the load
     r.soundKey(Key::Flt1);
-    ok(r.ui->mode() == Mode::Sound, "on the FILTER 1 page");
+    ok(r.ui->mode() == Mode::Sound, "on the FILTER page");
     r.shiftKey(Key::Ok);
     ok(r.ui->mode() == Mode::Save, "SHIFT + OK on a sound page opens SAVE PRESET");
-    ok(std::string(r.ui->saveName(), 11) == "Acid Roll 2" && r.ui->saveCategory() == (int)Role::Bass, std::string("the name starts from the loaded preset's: '") + r.ui->saveName() + "'");
-    ok(r.label(0) == "CURSOR" && r.label(1) == "CHARACTER" && r.val(1) == "A" && r.val(2) == "BASS" && r.val(3) == "NEW" && r.val(4) == "1000", "the knobs: cursor, character, category, mode, id: " + r.val(4));
+    ok(std::string(r.ui->saveName(), 12) == "Chorus Arp 2" && r.ui->saveCategory() == presetRole(kLib), std::string("the name starts from the loaded preset's: '") + r.ui->saveName() + "'");
+    const std::string role0 = r.val(2);
+    ok(r.label(0) == "CURSOR" && r.label(1) == "CHARACTER" && r.val(1) == "C" && r.val(3) == "NEW" && r.val(4) == "1000", "the knobs: cursor, character, category, mode, id: " + r.val(4));
     r.turn(1, 1);
-    ok(r.val(1) == "B", "knob 2 changes the character");
+    ok(r.val(1) == "D", "knob 2 changes the character");
     r.shiftKey(Key::Right);
     r.turn(2, 1);
-    ok(r.val(0) == "2/20" && r.val(2) == "CHORD", "the arrow moves the cursor, knob 3 the role: " + r.val(0) + " " + r.val(2));
+    ok(r.val(0) == "2/20" && r.val(2) != role0, "the arrow moves the cursor, knob 3 the role: " + r.val(0) + " " + r.val(2));
     r.turn(2, -1);
     // nothing else reaches the project while the editor is open
     const Project snap = *r.pj;
@@ -3909,15 +3822,12 @@ static void testSavePreset() {
     const int writes0 = dp.fileWrites;
     r.key(Key::Ok);
     ok(r.ui->mode() == Mode::Sound && has(r.toast(), "SAVED"), "OK saves and returns: " + r.toast());
-    ok(dp.fileWrites == writes0 + 1 && presetCount() == count0 + 1 && presetExists(1000) && std::string(presetName(1000)) == "Bcid Roll 2", "one file, on the list at once: " + std::string(presetName(1000)));
+    ok(dp.fileWrites == writes0 + 1 && presetCount() == count0 + 1 && presetExists(1000) && std::string(presetName(1000)) == "Dhorus Arp 2", "one file, on the list at once: " + std::string(presetName(1000)));
     ok(partEd(*r.pj, part).preset == 1000 && r.ui->browseLoaded(part) == 1000, "the part now shows the new preset");
     {   // the sound that was saved is the sound on the part
-        int16_t pg[kSynthPages][kParamsPerPage];
-        defaultSynthPages(pg);
-        ok(presetLoad(1000) && applyPresetIndex(pg, 1000), "the new preset loads");
-        bool same = true;
-        for (int p = 0; p < kSynthPages; ++p) for (int k = 0; k < kParamsPerPage; ++k) same = same && pg[p][k] == partEd(*r.pj, part).pages[p][k];
-        ok(same && pg[PG_FLT1][1] == 33, "all 72 knob values come back as they were saved");
+        int16_t v[cap::kSoundParams] = {};
+        ok(presetLoad(1000) && presetValues(v, 1000), "the new preset loads");
+        ok(memcmp(v, r.pj->sounds[part].params, sizeof v) == 0 && v[pr::CUTOFF] == 333, "every value comes back as it was saved");
     }
     {   // the next start finds it without reading the files (the index was brought up to date)
         const int reads = dp.fileReads;
@@ -3928,8 +3838,8 @@ static void testSavePreset() {
     r.shiftKey(Key::Ok);
     ok(r.ui->mode() == Mode::Save && r.ui->saveSource() == 1000 && r.val(3) == "NEW", "SHIFT + OK again: the source is the preset just saved");
     r.turn(3, 1);
-    ok(r.val(3) == "REPLACE" && r.val(4) == "1000" && std::string(r.ui->saveName(), 10) == "Bcid Roll " , "knob 4 switches to REPLACE, the id is the preset's own");
-    partEd(*r.pj, part).pages[PG_FLT1][1] = 44;
+    ok(r.val(3) == "REPLACE" && r.val(4) == "1000" && std::string(r.ui->saveName(), 10) == "Dhorus Arp", "knob 4 switches to REPLACE, the id is the preset's own");
+    r.pj->sounds[part].params[pr::CUTOFF] = 444;
     const int writes1 = dp.fileWrites;
     r.key(Key::Ok);
     ok(r.ui->mode() == Mode::Save && dp.fileWrites == writes1 && has(r.toast(), "OK AGAIN REPLACES"), "a replace asks for OK again: " + r.toast());
@@ -3938,11 +3848,10 @@ static void testSavePreset() {
     ok(r.ui->mode() == Mode::Save && dp.fileWrites == writes1, "an edit in between asks again");
     r.key(Key::Ok);
     ok(r.ui->mode() == Mode::Sound && has(r.toast(), "SAVED") && dp.fileWrites == writes1 + 1 && presetCount() == count0 + 1, "the second OK replaces it: " + r.toast());
-    ok(std::string(presetName(1000)) == "Ccid Roll 2", std::string("under its new name: ") + presetName(1000));
+    ok(std::string(presetName(1000)) == "Ehorus Arp 2", std::string("under its new name: ") + presetName(1000));
     {
-        int16_t pg[kSynthPages][kParamsPerPage];
-        defaultSynthPages(pg);
-        ok(presetLoad(1000) && applyPresetIndex(pg, 1000) && pg[PG_FLT1][1] == 44, "and the file holds the new sound, not the cached old one");
+        int16_t v[cap::kSoundParams] = {};
+        ok(presetLoad(1000) && presetValues(v, 1000) && v[pr::CUTOFF] == 444, "and the file holds the new sound, not the cached old one");
         int files = 0;
         DIR* d = opendir(dp.dir.c_str());
         while (dirent* e = readdir(d)) files += strstr(e->d_name, "1000") != nullptr;
@@ -3980,11 +3889,15 @@ static void testSavePreset() {
         }
         r.home();
     }
-    // a factory preset can only be saved as new
-    loadInBrowse(r, 2);
+    // a built-in preset (an engine's own) can only be saved as new
+    r.key(Key::File);
+    r.turn(0, -1);   // ENGINE: ALL
+    for (int i = 0, row = -1; i < r.ui->browseCount() && row < 0; ++i)
+        if (r.ui->browseItem(i) == kPresetBuiltinFirst + 9) { row = i; while (r.ui->browseIdx() < row) r.key(Key::Down); }
+    r.key(Key::Ok);   // FM's BELL
     if (r.ui->mode() != Mode::Sound) r.soundKey(Key::Flt1);
     r.shiftKey(Key::Ok);
-    ok(r.ui->mode() == Mode::Save && r.ui->saveSource() == -1 && r.cell(3).dis && std::string(r.ui->saveName(), 17) == "Dimension Bloom 2", "a factory preset: the mode is NEW only: '" + std::string(r.ui->saveName()) + "'");
+    ok(r.ui->mode() == Mode::Save && r.ui->saveSource() == -1 && r.cell(3).dis && std::string(r.ui->saveName(), 6) == "BELL 2", "a built-in preset: the mode is NEW only: '" + std::string(r.ui->saveName()) + "'");
     r.turn(3, 1);
     ok(r.val(3) == "NEW" && has(r.toast(), "NOTHING TO REPLACE"), "turning it says why");
     r.sv.now += 500;
@@ -4027,9 +3940,9 @@ static void testPresetFx() {
     // find presets: one with a delay and a reverb send, one with nothing
     int rich = -1, plain = -1;
     FxSettings probe;
-    for (int k = kBasePresets; k < presetCount(); ++k) {
+    for (int k = 0; k < presetCount(); ++k) {
         const int i = presetIdAt(k);
-        if (presetEngine(i) != core::unit::Cathode) continue;   // (the engines' own presets are not CATHODE pages)
+        if (presetEngine(i) != core::unit::Prism) continue;   // (the card's library: PRISM since #368)
         presetLoad(i);
         defaultFx(probe);
         applyPresetFx(probe, 0, i);
@@ -4087,9 +4000,9 @@ static void testPresetFx() {
     // a preset without an amp leaves the AMP view at its real defaults; every preset's effects are inside the knob ranges
     {
         int offDefaults = 0, offTotal = 0, ranges = 0;
-        for (int k = kBasePresets; k < presetCount(); ++k) {
+        for (int k = 0; k < presetCount(); ++k) {
             const int i = presetIdAt(k);
-            if (presetEngine(i) != core::unit::Cathode) continue;   // (the engines' own presets are not CATHODE pages)
+            if (presetEngine(i) != core::unit::Prism) continue;   // (the card's library: PRISM since #368)
             presetLoad(i);
             FxSettings x;
             defaultFx(x);
@@ -5525,11 +5438,11 @@ static void testBrowseEngines() {
     r.tap(0);
     Sound& so = r.pj->sounds[0];
     const Sound before = so;
-    ok(before.engine == core::unit::Cathode, "lane 1 starts as a CATHODE");
+    ok(before.engine == core::unit::Prism, "lane 1 starts as a PRISM");
     r.key(Key::File);
-    int cathodes = 0;
-    for (int k = 0; k < presetCount(); ++k) cathodes += presetEngine(presetIdAt(k)) == core::unit::Cathode;
-    ok(r.ui->mode() == Mode::Browse && r.label(0) == "ENGINE" && r.val(0) == "CATHODE" && r.label(1) == "ROLE" && r.val(1) == "ALL" && r.ui->browseCount() == cathodes,
+    int prisms = 0;
+    for (int k = 0; k < presetCount(); ++k) prisms += presetEngine(presetIdAt(k)) == core::unit::Prism;
+    ok(r.ui->mode() == Mode::Browse && r.label(0) == "ENGINE" && r.val(0) == "PRISM" && r.label(1) == "ROLE" && r.val(1) == "ALL" && r.ui->browseCount() == prisms,
        "BROWSE opens on the lane's own engine, every role: " + r.val(0) + " " + std::to_string(r.ui->browseCount()));
     r.turn(0, -1);
     ok(r.val(0) == "ALL" && r.ui->browseCount() == presetCount(), "ENGINE ALL: every preset");
@@ -5544,9 +5457,9 @@ static void testBrowseEngines() {
            has(r.toast(), "KICK > LANE"),
        "OK: the lane is a DRUM playing KICK, its LEVEL kept: " + r.toast());
     r.shiftKey(Key::Clear);
-    ok(so.engine == core::unit::Cathode && memcmp(so.params, before.params, sizeof(so.params)) == 0 && so.preset == before.preset, "one undo: the CATHODE sound as it was");
+    ok(so.engine == core::unit::Prism && memcmp(so.params, before.params, sizeof(so.params)) == 0 && so.preset == before.preset, "one undo: the PRISM sound as it was");
     r.key(Key::File);
-    ok(r.val(0) == "CATHODE", "and BROWSE opens on CATHODE again");
+    ok(r.val(0) == "PRISM", "and BROWSE opens on PRISM again");
     r.key(Key::File);
 }
 
@@ -5627,7 +5540,6 @@ int main() {
     testFx();
     testFxCost();
     testLaneDetail();
-    testWaves();
     testPresetFx();
     testSavePreset();
     testParts();

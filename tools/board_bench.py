@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """board_bench.py - what each library preset costs on the board: load it into part A, hold a chord of the voices it is configured for, read the part's share of the audio block budget.
 
-    board_bench.py OUT.json [--ids 10,11,300-310] [--note 57] [--hold 3.0] [--lean on|off] [--voices N]
+    board_bench.py OUT.json [--ids 10,11,300-310] [--note 57] [--hold 3.0] [--voices N]
 
 For every preset (default: all in content/*/ .PRS files, plus the factory three) it loads the preset into part A (the firmware sets the part's VOICES from
 the preset, trimmed to its CPU budget), plays that many notes at once (a chord from --note up), adds them one at a time (each held --hold seconds: the numbers are averages over the last second, so hold longer than one; a note is not added once the part passes 85% of the budget, which keeps the board from being overloaded with the governor off), and records the part's load and the effects' load as percentages of one audio block's cycle budget.
@@ -105,7 +105,7 @@ def main(argv):
     args = argv[1:]
     if not args or args[0].startswith("-"):
         print(__doc__); return 2
-    out_path, note, hold, ids, lean, force = args[0], 57, 2.3, None, None, 0
+    out_path, note, hold, ids, force = args[0], 57, 2.3, None, 0
     lib = library()
     i = 1
     while i < len(args):
@@ -113,13 +113,10 @@ def main(argv):
         elif args[i] == "--note": note = int(args[i + 1]); i += 2
         elif args[i] == "--hold": hold = float(args[i + 1]); i += 2
         elif args[i] == "--voices": force = int(args[i + 1]); i += 2
-        elif args[i] == "--lean":
-            lean = args[i + 1].lower(); i += 2
-            if lean not in ("on", "off"): print("--lean takes on or off"); return 2   # on|off: the voice engine (firmware built with -DDBOY_LEAN=ON); the same run twice is the A/B; a firmware built without it ignores the switch, and the board stays on the engine chosen until it is reset
         else: print(__doc__); return 2
     ids = ids or sorted(lib)
     elf = os.path.join(ROOT, "firmware/build/dboy_cathode.elf")
-    setup = ("governor off", "solo A") + (() if lean is None else ("lean " + lean,))
+    setup = ("governor off", "solo A")
     bd = bs.Board(elf)
     results = []
     try:
@@ -130,7 +127,7 @@ def main(argv):
             r = None
             for attempt in (1, 2):
                 try:
-                    r = measure(bd, pid, name, voices, note, hold, 12.0 if lean == "off" else 1.2, force)   # the share that says a part really is sounding: 12% on CATHODE, a plain lean voice is 1.7%
+                    r = measure(bd, pid, name, voices, note, hold, 1.2, force)   # the share that says a part really is sounding
                     break
                 except bs.Fail as e:   # the board stalled (an overload with the governor off): reset it and try this preset once more, then give up on it
                     print("   %d: %s -> resetting" % (pid, e), flush=True)
@@ -145,7 +142,7 @@ def main(argv):
             else:
                 print("%3d/%d  %4d %-26s cfg %d  load by voices %s  fx %4.1f%%  a voice ~%4.1f%%  noteOn %3.0f kc" % (k + 1, len(ids), pid, name[:26], r["configuredVoices"],
                       "/".join("%.0f" % x for x in r["loadByVoices"]), r["fxLoadPct"], r["perVoicePct"], r["noteOnKcycles"]), flush=True)
-            json.dump(dict(note=note, hold=hold, lean=lean, results=results), open(out_path, "w"), indent=1)
+            json.dump(dict(note=note, hold=hold, results=results), open(out_path, "w"), indent=1)
         bs.run_line(bd, "governor on", 0, ".")
         return 0
     except bs.Fail as e:

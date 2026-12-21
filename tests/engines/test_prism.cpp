@@ -585,6 +585,16 @@ static void testOsc2() {
     const double dropLow = 20.0 * std::log10(at(sc, fl) / at(so, fl)), dropHigh = 20.0 * std::log10(at(sc, 20 * fl) / at(so, 20 * fl));
     CHECK_IN(dropLow, -80.0, -20.0, "LOW CUT: the fundamental of a 65 Hz saw, dB");
     CHECK_IN(dropHigh, -3.0, 1.0, "LOW CUT: its twentieth harmonic, dB");
+    // it takes the oscillators and the sub, not the noise (CATHODE's HPF): with the oscillators off it changes nothing
+    std::vector<int16_t> n = plain(prism::kVa);
+    n[prism::OSC_LEVEL] = -600; n[prism::NOISE] = 1000; n[prism::SUB] = 0;
+    enginehost::Lane N0(prism::kDesc, n.data());
+    const std::vector<float> hiss = enginehost::play(N0, {{0, 127, 60}}, ms(200));
+    n[prism::LOW_CUT] = 1000;
+    enginehost::Lane N1(prism::kDesc, n.data());
+    CHECK(hiss == enginehost::play(N1, {{0, 127, 60}}, ms(200)));
+    double heard = 0; for (float q : hiss) heard += (double)q * q;
+    CHECK(heard > 1e-4);
     // HI CUT 10 kHz: an open saw keeps its third harmonic and loses the one nearest 15 kHz
     std::vector<int16_t> hc = plain(prism::kVa);
     hc[prism::CUTOFF] = 1000; hc[prism::TUNE] = 750;   // 622 Hz

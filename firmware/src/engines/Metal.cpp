@@ -73,6 +73,7 @@ struct Voice {
     float off, offStep; int32_t offN;     // the re-strike declick: the old voice's last value, faded to 0
     float last;
     int32_t ctl;
+    dsp::Level lv;                        // level() (W13 B)
     uint8_t active, fresh;
 };
 static_assert(sizeof(Patch) <= (size_t)cap::kPatchBytes, "Metal patch over the cap");
@@ -155,9 +156,12 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
     v.ctl = kCtl;
     v.active = 1;
     v.fresh = 1;
+    v.lv = dsp::Level{};
 }
 
 void release(void*) {}   // one-shot: the bands' envelopes end the hit
+
+float level(const void* voice) { const Voice& v = *static_cast<const Voice*>(voice); return v.active ? v.lv.value(v.vel) : 0.0f; }
 
 inline float osc(uint32_t ph, Wave w) {   // one oscillator in [-1, 1]
     if (w == kSquare) return 1.0f - 2.0f * (float)(ph >> 31);
@@ -245,10 +249,11 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
             float buf[kCtl];
             if (v.b[0].env != 0.0f || v.b[1].env != 0.0f) fn(v, P, noise, buf, m);
             else for (int j = 0; j < m; ++j) buf[j] = 0.0f;
-            float off = v.off, y = v.last;
+            float off = v.off, y = v.last, pk = 0.0f;
             int32_t offN = v.offN;
             for (int j = 0; j < m; ++j) {
                 y = buf[j] * v.vel + off;
+                pk = fmaxf(pk, fabsf(y));
                 if (offN > 0) { off -= v.offStep; if (--offN == 0) off = 0.0f; }
                 buf[j] = y;
                 l[i + j] += y;
@@ -256,10 +261,11 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
             if (r) for (int j = 0; j < m; ++j) r[i + j] += buf[j];   // a stereo caller gets the same signal (Metal is kMono)
             v.off = off; v.offN = offN; v.last = y;
             v.ctl -= m;
+            v.lv.add(pk, m);
             i += m;
         }
         v.active = v.b[0].env != 0.0f || v.b[1].env != 0.0f || v.offN > 0;
-        if (!v.active) v.last = 0.0f;
+        if (!v.active) { v.last = 0.0f; v.lv = dsp::Level{}; }
         else alive |= 1u << vi;
     }
     return alive;
@@ -319,9 +325,9 @@ const EngineDesc kDesc = {
     kParamDefs, kParams,
     kPages, (uint8_t)(sizeof kPages / sizeof kPages[0]),
     sizeof(Patch), sizeof(Voice), 0,
-    kOneObject | kMono,
+    kOneObject | kMono | kDecaysHeld,
     {{"DECAY", kPerHit | kPerBar}, {"TONE", kSmooth | kPerHit | kPerBar}, {"SPREAD", kSmooth | kPerHit | kPerBar}, {"NOISE", kSmooth | kPerHit | kPerBar}},
-    init, compile, start, release, render, cost, shed, tail,
+    init, compile, start, release, render, cost, shed, tail, level,
 };
 
 // The five presets the kernel bounds pin (research/kernel-bounds.md, "Metal engine (S11)"). OPEN HAT is CLOSED HAT with longer decays.

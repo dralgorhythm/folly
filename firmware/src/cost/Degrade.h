@@ -15,7 +15,7 @@
 namespace cost {
 
 enum class Action : uint8_t { StealVoice, WidthOff, UnisonOff, DriveOff, XmodOff, FoldOff, CompandOff, HeavyToLight, F2Off,
-                              AmpToClean, AmpOff, DelayOff, ReverbOff, ChorusOff, CompOff,
+                              AmpLite, AmpOff, DelayOff, ReverbOff, ChorusOff, CompOff,
                               Detail,   // the lane's next detail rung: COLOUR's (bits, rate, drive, filter quality), then its engine row's own
                               Count };
 static_assert(static_cast<int>(Action::Count) <= 16, "an action mask is 16 bits");
@@ -30,6 +30,7 @@ struct PartDesc {
     uint8_t priority = 0;      // higher = kept longer. Equal priorities degrade the later part first.
     bool sampler = false;      // a sampler part has no costly options, only voices
     uint8_t amp = 0;           // the part's amp insert: 0 off, 1 clean .. 4 bass (a cost per part, whatever its voices)
+    bool ampLite = false;      // ...stepped to its LITE voicing (fx/AmpLite.h)
     // The shared effects (delay, reverb, chorus, master compressor) are one more "part" in the ladder: no voices, the bits of what is in use.
     bool fxBus = false;
     uint8_t fx = 0;            // FxBit mask
@@ -55,7 +56,7 @@ constexpr Rung kShedOrder[] = {
     // the sound's detail first: a lane's COLOUR and engine-row rungs (Detail) with CATHODE's own synth options
     {static_cast<uint16_t>(bit(Action::Detail) | bit(Action::WidthOff) | bit(Action::UnisonOff) | bit(Action::DriveOff) | bit(Action::XmodOff) | bit(Action::FoldOff) |
                            bit(Action::CompandOff) | bit(Action::HeavyToLight) | bit(Action::F2Off))},
-    {bit(Action::AmpToClean)},   // insert quality
+    {bit(Action::AmpLite)},      // insert quality: the same model in a short chain (fx/AmpLite.h), about a quarter of the cost
     {bit(Action::AmpOff)},       // then the insert itself, faded out
     // the sends: off stands in for "a lighter reverb network" until the effects work gives the reverb one
     {static_cast<uint16_t>(bit(Action::ChorusOff) | bit(Action::ReverbOff))},
@@ -73,7 +74,7 @@ struct Step {
 inline float voiceUnit(const PartDesc& p, const Settings& s) { return p.sampler ? kSamplerVoiceCost : p.row ? p.voiceAt[p.detail] : voiceCost(p.voice, s); }
 inline float partCost(const PartDesc& p, const Settings& s) {
     if (p.fxBus) return fxCost(p.fx);
-    return static_cast<float>(p.voices) * voiceUnit(p, s) + p.laneAt[p.detail] + ampCost(p.amp);
+    return static_cast<float>(p.voices) * voiceUnit(p, s) + p.laneAt[p.detail] + ampCost(p.amp, p.ampLite);
 }
 inline float totalCost(const PartDesc* p, int n, const Settings& s) {
     float c = 0.0f;
@@ -110,7 +111,7 @@ inline bool apply(PartDesc& p, Action a) {
             return ch;
         }
         case Action::F2Off: if (p.sampler || !v.f2On) return false; v.f2On = false; return true;
-        case Action::AmpToClean: if (p.fxBus || p.amp <= 1) return false; p.amp = 1; return true;
+        case Action::AmpLite: if (p.fxBus || p.amp == 0 || p.ampLite) return false; p.ampLite = true; return true;
         case Action::AmpOff: if (p.fxBus || p.amp == 0) return false; p.amp = 0; return true;
         case Action::DelayOff: if (!p.fxBus || !(p.fx & kFxDelay)) return false; p.fx &= static_cast<uint8_t>(~kFxDelay); return true;
         case Action::ReverbOff: if (!p.fxBus || !(p.fx & kFxReverb)) return false; p.fx &= static_cast<uint8_t>(~kFxReverb); return true;

@@ -39,58 +39,18 @@ option(DBOY_FLOAT_DSP "Build the CATHODE DSP in single precision" ON)
 # Cheap exp2/log2/tan/log1p/expm1 (dsp/include/nemesis/dsp/FastMath.h) in place of newlib's float libm. Needs FLOAT_DSP.
 option(DBOY_FAST_MATH "Use fast approximations for per-sample transcendentals" ON)
 
-# CPU savings in the DSP fork (dsp/include/nemesis/dsp/ForkConfig.h; measured in docs/CATHODE_COST.md).
-#   IDLE_MATRIX and SKIP_SILENT_SLOTS are exact: output is bit-identical (bench/savings_check proves it).
-#   FILTER_OVERSAMPLE 2 costs about 1 dB of alias floor on the Classic core and nothing on Acid, and saves 26-29% of a Classic voice.
-#   PD_OVERSAMPLE 2 would save another ~14% of a voice but raises the alias floor by about 5 dB on bright high notes: opt-in.
-option(DBOY_IDLE_MATRIX "Skip the mod matrix while it has no active route (exact)" ON)
-option(DBOY_SKIP_SILENT_SLOTS "Do not compute a silent, uncoupled oscillator slot (exact while the level stays 0)" ON)
-set(DBOY_FILTER_OVERSAMPLE 2 CACHE STRING "Oversampling of the non-linear filter cores (upstream 4)")
-set(DBOY_PD_OVERSAMPLE 4 CACHE STRING "Oversampling of the phase-distortion oscillator (upstream 4)")
-# docs/DSP_REVIEW.md: drive / output drive / Ladder at x2 measured no worse in alias floor (bench/alias_check_fw).
-set(DBOY_DRIVE_OVERSAMPLE 2 CACHE STRING "Oversampling of the filter drive, output drive and Ladder core (upstream 4)")
-# 0 = Classic follows FILTER_OVERSAMPLE. At x2 its top cutoff at full resonance is ~15.5 kHz (x4: ~31 kHz).
-set(DBOY_CLASSIC_OVERSAMPLE 0 CACHE STRING "Oversampling of the Classic core, 0 = as FILTER_OVERSAMPLE")
 # The DSP-review optimizations (docs/DSP_REVIEW.md): EXACT = bit-identical (bench/render_cov + cov_diff --exact),
-# APPROX = ~1 ulp .. 1e-8 (checked spectrally and for aliasing). MAX_VOICES: the engine's prepared voice pool (upstream 32).
+# APPROX = ~1 ulp .. 1e-8 (checked spectrally and for aliasing). Only the effects' oversampler (AMP) reads them now.
 option(DBOY_FORK_EXACT "Bit-identical DSP optimizations" ON)
 option(DBOY_FORK_APPROX "Nearly exact DSP optimizations (needs DBOY_FORK_EXACT)" ON)
 # Screen saver: the display and its backlight go off after this many milliseconds without a key, knob or MIDI action (0 = never). Board scripts (tools/board_script.py)
 # do not count as activity, so a script left running for hours lets the panel go dark. The first action wakes it and is not delivered to the UI.
 set(DBOY_SCREENSAVER_MS 300000 CACHE STRING "Screen saver delay in ms (0 = off)")
 
-# E21 (tools/fork_patches.py): leave out what the panel cannot reach. FILTERS: the five filter cores no panel model selects are not prepared (SDRAM, ~0.7-0.95 MB; their
-# models play as the SVF low-pass); SOURCES: LFO2/3, S&H, step modulator, Env3, delta-decay envelopes tick only while a slot reads them and the three drifters are not run.
-# Both are bit-identical for every state the panel can reach (golden set of 2,643 scenarios, docs/BRINGUP.md), not for the full engine; OFF = upstream.
-option(DBOY_PANEL_FILTERS "Do not prepare the filter cores the panel cannot select" ON)
-option(DBOY_PANEL_SOURCES "Do not tick the modulation sources the panel cannot route" ON)
-
-# E19 (tools/fork_patches.py): control rate. DBOY_CTL_RATE = N evaluates a sounding voice's modulation matrix and named destinations (cutoff, pitch, amp, PD ...) every
-# N-th sample and holds them between (the sources still tick every sample); 1 = today. INEXACT: it changes the sound (a staircase at fs/N on every modulated
-# parameter), so it needs listening; board (Sub Pressure, one voice): N=8 saves ~5 points of the audio budget per voice. DBOY_IDLE_CTL_RATE is the same for a silent
-# voice the engine's idle skip is ticking (a configured but unused voice costs 11.4 points; 5.4 at 64): its output is exactly 0, only the step-limiter state a
-# note inherits can differ.
-set(DBOY_CTL_RATE 4 CACHE STRING "Control rate N of sounding voices' modulation (1 = every sample)")
-set(DBOY_IDLE_CTL_RATE 64 CACHE STRING "Control rate N of idle-skipped voices")
-# E18 (tools/fork_patches.py): padding at the end of each voice object, bytes. The voices are 16,536 B = 2 x 8 KB + 152 apart, so their hot fields land on the
-# same cache sets; measured on the board, 4 voices of one part: 232.6% of the audio budget unpadded, 146.6% at 4096 (linear would be 136%), 160-166% at 1536-2048.
-# It changes only where the voices sit; the output is bit-identical. 0 = upstream layout. Costs pad x voices x parts of SDRAM (96 KB at 4096).
-set(DBOY_VOICE_PAD 4096 CACHE STRING "Bytes of padding per voice object (cache set spreading)")
-# E20: the engine's voice pool. 6 loses nothing for the shipped library (a part plays at most notes x unison <= 6 there; T5/T8), 8 was upstream's; each voice is ~140 KB + the
-# E18 pad, so 6 gives back ~0.84 MB of SDRAM. Not a multiple of 4: the lane groups are rounded up (tools/fork_patches.py E20).
-set(DBOY_MAX_VOICES 6 CACHE STRING "Physical voice pool of the engine (upstream 32)")
 # Half-rate reverb and delay: their cores run at half the sample rate between a 31-tap halfband down and up (src/fx/FxUtil.h): flat to 8 kHz, -6 dB at 11 kHz, 0.68 ms
 # extra latency on the wet signal (taken off the delay time). INEXACT; the return above ~9 kHz is softer and the tails are a little darker. ON (owner 2026-10-29).
 option(DBOY_FX_HALF_RATE "Run the reverb and delay cores at half the sample rate" ON)
 
-# The lean voice (docs/LEAN_VOICE.md; src/lean): DBOY_LEAN builds it into the Instrument, DBOY_LEAN_DEFAULT starts the parts on it. Both stay on: the
-# board has no room for the CATHODE engine now a project has seven parts. The host tests and the web build still have it.
-option(DBOY_LEAN "Build the lean voice into the Instrument" ON)
-option(DBOY_LEAN_DEFAULT "Play the CATHODE parts through the lean voice (needs DBOY_LEAN)" ON)
-if(NOT (DBOY_LEAN AND DBOY_LEAN_DEFAULT))
-    message(FATAL_ERROR "The CATHODE engine no longer fits: seven of them need more SDRAM than the board has (docs/LEAN_VOICE.md, Seven parts)")
-endif()
-option(DBOY_STEREO_TWIN "Prepare each voice's stereo right chain (unison width, Stereo route)" ON)
 
 set(CPU_FLAGS -mcpu=cortex-m7 -mthumb -mfpu=fpv5-d16 -mfloat-abi=hard)
 set(PLAT ${CMAKE_CURRENT_SOURCE_DIR}/platform)
@@ -100,11 +60,10 @@ file(GLOB HAL_SRCS CONFIGURE_DEPENDS ${HAL}/Src/*.c)
 # Template files shipped by ST that are not meant to be compiled.
 list(FILTER HAL_SRCS EXCLUDE REGEX "_template\\.c$")
 file(GLOB PLAT_SRCS CONFIGURE_DEPENDS ${PLAT}/Src/*.c)
-# The CATHODE DSP is our own fork (firmware/dsp/), a snapshot of upstream dsp/ at 1b6ec830 plus changes marked
-# FIREFORK. upstream is never touched. See dsp/PROVENANCE.md.
+# What is left of the CATHODE DSP fork (firmware/dsp/, see dsp/PROVENANCE.md): the AMP, COMP and REVERB effects' cores and what they use.
 set(DSP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/dsp)
-file(GLOB CATHODE_SRCS CONFIGURE_DEPENDS ${DSP_DIR}/src/*.cpp)
-file(GLOB_RECURSE PLAITS_SRCS CONFIGURE_DEPENDS ${DSP_DIR}/thirdparty/plaits/*.cc)
+set(DSP_FX_SRCS ${DSP_DIR}/src/GampEffect.cpp ${DSP_DIR}/src/CompEffect.cpp ${DSP_DIR}/src/ReverbCore.cpp ${DSP_DIR}/src/EnvelopeFollower.cpp
+    ${DSP_DIR}/src/Oversampler.cpp ${DSP_DIR}/src/Svf.cpp)
 file(GLOB APP_SRCS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/*/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/*/*/*.cpp)
 # The redesign's folders (src/core, src/worlds, src/engines) are in APP_SRCS by this glob: a new world or engine is a file in its folder.
 # Worlds are integer-only (#pragma GCC poison float double); engines are DSP and take the single-precision literals below.
@@ -130,7 +89,7 @@ if(DBOY_COLD_OS)
 endif()
 
 # itcm_functions.ld (tools/gen_itcm.py) is INCLUDEd by the linker script: relink when it changes.
-add_executable(dboy_cathode.elf ${APP_SRCS} ${CATHODE_SRCS} ${PLAITS_SRCS} ${PLAT_SRCS} ${HAL_SRCS} ${FATFS_SRCS} ${PLAT}/Startup/startup_stm32h723zgtx.s)
+add_executable(dboy_cathode.elf ${APP_SRCS} ${DSP_FX_SRCS} ${PLAT_SRCS} ${HAL_SRCS} ${FATFS_SRCS} ${PLAT}/Startup/startup_stm32h723zgtx.s)
 
 target_include_directories(dboy_cathode.elf PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src
@@ -139,7 +98,6 @@ target_include_directories(dboy_cathode.elf PRIVATE
     ${PLAT}/Drivers/CMSIS/Include
     ${PLAT}/Drivers/CMSIS/Device/ST/STM32H7xx/Include
     ${DSP_DIR}/include
-    ${DSP_DIR}/thirdparty/plaits
     ${PLAT}/FatFs/src
     ${PLAT}/FatFs/App
     ${PLAT}/FatFs/Target)
@@ -147,37 +105,22 @@ target_include_directories(dboy_cathode.elf PRIVATE
 option(DBOY_SEQ_CYCLES "Time the sequencer's sections per block (board sessions; costs ~7% of the sequencer, so off in a release)" OFF)
 option(DBOY_SEQ_WARM "Sequencer: ask the cache for the next step's records a block early (perf audit W5; staged for a board A/B, output unchanged)" OFF)
 option(DBOY_PLATE_PREFETCH "PLATE reverb: hint every cache line the next block reads or writes (#361; staged for a board A/B, output unchanged)" OFF)
+option(DBOY_PLATE_FUSE "PLATE reverb: run the two arms in one loop so their FP chains overlap (perf audit W9a; staged for a board A/B, output unchanged)" OFF)
 option(DBOY_SESSION_K3B "Board K3B build: starts on 'K3 done' (link with the K3B itcm_functions.ld in the build dir)" OFF)
+option(DBOY_SESSION_K6C "Board K6C build: starts on 'K6B done' (link with the K6C itcm_functions.ld in the build dir)" OFF)
 target_compile_definitions(dboy_cathode.elf PRIVATE
     USE_HAL_DRIVER STM32H723xx $<$<CONFIG:Debug>:DEBUG>
     DBOY_SEQ_CYCLES=$<BOOL:${DBOY_SEQ_CYCLES}>   # the sequencer's per-block split (app/Sequencer.h): board-session builds only (K3 on)
     DBOY_SESSION_K3B=$<BOOL:${DBOY_SESSION_K3B}>   # board K3B: follows K3 on the card (board/Session.cpp)
+    DBOY_SESSION_K6C=$<BOOL:${DBOY_SESSION_K6C}>   # board K6C: follows K6B on the card
     DBOY_SEQ_WARM=$<BOOL:${DBOY_SEQ_WARM}>   # app/Sequencer.cpp warmNext (W5)
     DBOY_PLATE_PREFETCH=$<BOOL:${DBOY_PLATE_PREFETCH}>   # fx/FxPlate.cpp prefetch hints (#361)
-    # Plaits keeps its RNG state in a thread_local. Bare metal has no thread pointer (__aeabi_read_tp), and
-    # the RNG is only touched from the single audio context after init, so a plain static is equivalent.
-    thread_local=
-    DBOY_IDLE_MATRIX_VALUE=$<BOOL:${DBOY_IDLE_MATRIX}>
-    DBOY_SKIP_SILENT_SLOTS_VALUE=$<BOOL:${DBOY_SKIP_SILENT_SLOTS}>
-    DBOY_FILTER_OVERSAMPLE_VALUE=${DBOY_FILTER_OVERSAMPLE}
-    DBOY_PD_OVERSAMPLE_VALUE=${DBOY_PD_OVERSAMPLE}
-    DBOY_DRIVE_OVERSAMPLE_VALUE=${DBOY_DRIVE_OVERSAMPLE}
-    DBOY_CLASSIC_OVERSAMPLE_VALUE=${DBOY_CLASSIC_OVERSAMPLE}
-    DBOY_STEREO_TWIN_VALUE=$<BOOL:${DBOY_STEREO_TWIN}>
+    DBOY_PLATE_FUSE=$<BOOL:${DBOY_PLATE_FUSE}>   # fx/FxPlate.cpp arms in one loop (W9a)
     FX_HALF_RATE=$<BOOL:${DBOY_FX_HALF_RATE}>
-    DBOY_LEAN=$<BOOL:${DBOY_LEAN}>
-    DBOY_LEAN_DEFAULT=$<BOOL:${DBOY_LEAN_DEFAULT}>
-    DBOY_COST_LEAN=$<AND:$<BOOL:${DBOY_LEAN}>,$<BOOL:${DBOY_LEAN_DEFAULT}>>
-    DBOY_OLD_ENGINE=0
+    DBOY_COST_LEAN=1   # the cost model's unit is the plain lean voice (cost/LeanCostTable.h)
     NEMESIS_FORK_EXACT=$<BOOL:${DBOY_FORK_EXACT}>
     NEMESIS_FORK_APPROX=$<BOOL:${DBOY_FORK_APPROX}>
-    NEMESIS_FORK_MAX_VOICES=${DBOY_MAX_VOICES}
-    NEMESIS_FORK_VOICE_PAD=${DBOY_VOICE_PAD}
-    NEMESIS_FORK_PANEL_FILTERS=$<BOOL:${DBOY_PANEL_FILTERS}>
-    NEMESIS_FORK_PANEL_SOURCES=$<BOOL:${DBOY_PANEL_SOURCES}>
-    NEMESIS_FORK_CTL_RATE=${DBOY_CTL_RATE}
     SCREENSAVER_MS=${DBOY_SCREENSAVER_MS}
-    NEMESIS_FORK_IDLE_CTL_RATE=${DBOY_IDLE_CTL_RATE}
     NEMESIS_FORK_FAST_DATA_DTCM=1
     ENABLE_DCACHE=${DCACHE_VALUE}
     # the HAL's SD timeouts are 0xFFFFFFFF by default: an abort on a stuck card would never return. Data in bus clocks, software in ms
@@ -199,7 +142,7 @@ if(DBOY_FLOAT_DSP)
     # The same for every file of ours that includes the engine (src/audio: the renderer, the instrument, the patch map).
     file(GLOB _audio_srcs ${CMAKE_CURRENT_SOURCE_DIR}/src/audio/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/fx/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/lean/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/engines/*.cpp)
     set(FLOAT_CONST_SRCS ${_audio_srcs} ${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp)
-    foreach(_f ${CATHODE_SRCS})
+    foreach(_f ${DSP_FX_SRCS})
         file(READ ${_f} _txt)
         string(FIND "${_txt}" "nemesis/dsp/Real.h" _pos)
         if(NOT _pos EQUAL -1)
@@ -264,7 +207,7 @@ if(DBOY_STACK_USAGE)
     target_compile_options(dboy_cathode.elf PRIVATE -fstack-usage)
 endif()
 # ST's HAL and CubeMX output are not held to our warning bar.
-set_source_files_properties(${HAL_SRCS} ${PLAT_SRCS} ${PLAITS_SRCS} PROPERTIES COMPILE_OPTIONS "-w")
+set_source_files_properties(${HAL_SRCS} ${PLAT_SRCS} PROPERTIES COMPILE_OPTIONS "-w")
 
 # itcm_functions.ld (tools/gen_itcm.py) is INCLUDEd by the linker script: relink when either changes.
 set_target_properties(dboy_cathode.elf PROPERTIES LINK_DEPENDS "${PLAT}/STM32H723ZGTX_FLASH.ld;${PLAT}/itcm_functions.ld")

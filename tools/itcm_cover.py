@@ -25,9 +25,7 @@ REGISTRY = os.path.join(ROOT, "firmware/src/engines/Registry.cpp")
 ITCM_END = 0x10000   # ITCMRAM is 0x100..0xFFFF (the null page below it traps: #80)
 SLACK = 512          # bytes under the ledger line that fail: code-size drift passes, one lambda leaving does not
 
-# Entries the host calls per segment through a pointer, which a direct-call walk can't follow. Every C3 engine row's render
-# (engines::<name>::(anon)::render, clones included), COLOUR (C5 later) and the sampler's voice loops (Sampler::kRender, W10): any entry called per segment belongs here.
-PER_SEGMENT = re.compile(r"^_ZN7engines\w*?6renderE|^_ZN7engines6colour7processE|^_ZN7engines6colour12_GLOBAL__N_19runEither|^_ZN5audio7Sampler8renderAsI")
+PER_SEGMENT = gen_itcm.PER_SEGMENT   # the per-segment entries (engine rows, COLOUR): one home, in gen_itcm
 
 
 def roots(elf):
@@ -82,7 +80,7 @@ def main(argv):
             print(f"  from flash ({label}): {size[f]:6d} B  {f}")
     bad = 0
     for n in blind:
-        print(f"FAIL engine row {n} has no render symbol the walk starts from: add its per-segment entry to PER_SEGMENT in tools/itcm_cover.py")
+        print(f"FAIL engine row {n} has no render symbol the walk starts from: add its per-segment entry to PER_SEGMENT in tools/gen_itcm.py")
         bad = 1
     stale = stale_names(args[0])
     for n in stale:

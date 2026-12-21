@@ -1,0 +1,1 @@
+| 2026-12-21 | 592 | Golden world_traffic: a braking car shows two red streaks off its tail lights in place of a soft red disc behind it | Soft discs read as bubbles (visuals audit); worst frame 157 -> 156 tiles | Jordan (play faces); integrator wave (live marks) |

@@ -48,7 +48,7 @@ void debugHookInit() {
     m.magic = kDebugMagic;   // last: the script waits for it
 }
 
-static void apply(app::Ui& ui, app::Project& pj, DebugGovernorFn setGovernor, DebugLeanFn setLean, uint32_t w) {
+static void apply(app::Ui& ui, app::Project& pj, DebugGovernorFn setGovernor, uint32_t w) {
     const uint8_t type = (uint8_t)(w & 0xFF), a = (uint8_t)((w >> 8) & 0xFF);
     const int b = (int16_t)(w >> 16);
     switch (type) {
@@ -74,19 +74,18 @@ static void apply(app::Ui& ui, app::Project& pj, DebugGovernorFn setGovernor, De
         case DbgPartVoices: ui.debugSetVoices(a, b); break;
         case DbgGovernor: if (setGovernor) setGovernor(b != 0); break;
         case DbgSoak: soakStart((uint32_t)b); break;
-        case DbgLean: if (setLean) setLean(b != 0); break;
         case DbgLanePart: break;   // retired in v10 (a lane owns its sound); the id stays so old scripts don't misparse
         default: break;
     }
 }
 
-void debugHookService(app::Ui& ui, app::Project& pj, DebugGovernorFn setGovernor, DebugLeanFn setLean, const gfx::Canvas& canvas) {
+void debugHookService(app::Ui& ui, app::Project& pj, DebugGovernorFn setGovernor, const gfx::Canvas& canvas) {
     DebugMailbox& m = debugMail;
     if (m.head - m.tail > (uint32_t)kDebugEvents) m.tail = m.head - kDebugEvents;   // the script overran the ring: drop the oldest
     while (m.tail != m.head) {
         const uint32_t w = m.ev[m.tail % kDebugEvents];
         m.tail = m.tail + 1;
-        apply(ui, pj, setGovernor, setLean, w);
+        apply(ui, pj, setGovernor, w);
     }
     const uint32_t req = m.capRequest;
     if (req) {
