@@ -78,13 +78,13 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 <!-- tools/qemu_kernels.py reads the Toolchain line above and this table: kernel, instructions per block. -->
 | Kernel | Instructions per block | What runs |
 |---|---:|---|
-| fx.reverb | 4789 | FxReverb, size 0.7, 2.5 s (PLATE, the default since #296; mono bus since P20 #292; flat loop + written-out input allpasses #361: 9018 -> 6549; a stage at a time + one wrap scan per pass of the ring #361: 6549 -> 4789; bit for bit; local gcc 13 count 4786, scaled to CI) |
+| fx.reverb | 4702 | FxReverb, size 0.7, 2.5 s (PLATE, the default since #296; mono bus since P20 #292; flat loop + written-out input allpasses #361: 9018 -> 6549; a stage at a time + one wrap scan per pass of the ring #361: 6549 -> 4789; bit for bit; local gcc 13 count 4786, scaled to CI) |
 | fx.duck | 753 | Duck (N09): a start in every block and one ducked fader (CI, after X10b: the section also asks PUNCH whether it runs; W2: the envelope in straight pieces of 16, local gcc 13 scaled) |
 | fx.punch | 2058 | PUNCH (X10b) on the mix: COLOUR's filter in stereo, a low pass half way down (about 0.4 u; 0 at the centre) |
 | fx.punch.rec | 759 | PUNCH holding REPEAT at the centre: it records the mix into its int16 ring (about 0.16 u; local gcc 13 count 761, scaled to CI) |
 | fx.punch.repeat | 1152 | REPEAT looping a sixteenth: one int16 head plus the seam crossfade (about 0.25 u; local 1155) |
 | fx.delay | 2971 | FxDelay, 375 ms, feedback 0.45 (W2: the return and dip glides on fx::Ramp, local gcc 13 scaled) |
-| fx.chorus | 3904 | FxChorus (W2: LFO, glides and tone at control rate, 16 samples, local gcc 13 scaled) |
+| fx.chorus | 3829 | FxChorus (W2: LFO, glides and tone at control rate, 16 samples, local gcc 13 scaled) |
 | fx.comp | 5002 | FxComp, -18 dB, 4:1 |
 | fx.amp | 24987 | FxAmp, crunch, drive 0.5 |
 | fx.amp.first | 34750 | FxAmp's first block after a reset or model change (B16: one refresh, was ~89k local) |
@@ -92,7 +92,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | lean.voices5 | 25162 | lean::Part, the default sound, five notes |
 | lean.steal | 19086 | two lean parts on a one-voice pool taking it from each other every block: one cross-part steal (its 64-frame fade, audio/StealFade.h), the new note, both renders (S03) |
 | engine.drum.snare | 5058 | Drum, SNARE (tone + band noise), one voice re-struck every 64 blocks, two 16-sample segments per block |
-| engine.drum.kick | 3928 | Drum, KICK (two tones), as above |
+| engine.drum.kick | 3786 | Drum, KICK (two tones), as above |
 | colour.busy | 1847 | COLOUR on a mono lane: filter + envelope + drive |
 | colour.drift | 2354 | COLOUR busy as above with DRIFT at full: a drifted hit every 8 blocks (three draws, the level ramp on the lane sum, the tone moving the cutoff) |
 | world.fireflies | 4710 | Fireflies, Flams preset, 8 flies: one tick (a tick falls in at most one block) |
@@ -107,7 +107,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | world.ringing | 196 | Ringing, Wedding preset (Stedman Triples on eight, 16th triplets), Mischief 127 (calls and clips drawn), a conducting hit every beat: one tick, the mean |
 | world.tombola | 4137 | Tombola, Rattle's knobs with all eight beads (every pair checked, none settling): one tick, the mean |
 | world.tombola.worst | 6070 | that run's dearest tick (W07) |
-| world.traffic | 259 | Traffic, Rush Hour preset (14 cars, LIMIT 5, 64 cells, 4 flags), Mischief 0: one tick, the mean (a model step every 24th tick, passes sounded on theirs) |
+| world.traffic | 253 | Traffic, Rush Hour preset (14 cars, LIMIT 5, 64 cells, 4 flags), Mischief 0: one tick, the mean (a model step every 24th tick, passes sounded on theirs) |
 | world.traffic.step | 5360 | Traffic, worst tick: the step tick with the most cars (24, LIMIT 5, 64 cells, 4 flags) and Mischief 64 braking: the four rules, every flag pass placed and spaced, the readings |
 | seq.worlds | 1170 | Sequencer::process on DEMO's steps with Fireflies (FLAMS) on A and Sandpile (SCREE) on B, four lanes on each through every COMBINE, B hearing a fly lane: the mean (a world tick every ~8 blocks; the worlds' own ticks included) |
 | seq.worlds.worst | 6998 | that run's dearest block: one slot's tick and its taps, alone in its block (one of a step, slot A, slot B per block) |
@@ -121,9 +121,9 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | seq.block | 324 | Sequencer alone (null sink), the stress scene (`app::makeStressProject`) playing: the mean over 1,024 blocks. #456: +1 test a block (a lane PRINT rewrote, `Transport::reread`) |
 | seq.step | 15383 | Sequencer's worst block in the same run: a step boundary where ten lanes read their step, place and queue their notes (K2's 11.3 u block; about 36,600 on v10 before the 32-bit tick maths, the slot heap and one lock search per step). Skipping the search on unlocked steps (`Ground::locked`, #415) is invisible here by construction: this scene locks every even step and QEMU models no SDRAM misses. The board's seq_worst `stepRead` sub-row measures it. X03b B1 (#425): +705 for each start reserving its locks by handle (NoteSink::reserveAhead, a virtual call per start; the null sink keeps none). #456: the early read shared with the re-read (`readEarly`), +1.3% |
 | seq.step.fill | 22353 | The same scene with FILL held from PLAY (P03, app/Energy.h): the worst block is the bar's last step at Peak, where all ten lanes accent and roll (three hits each, thirty notes queued). CI's count scaled by the last change's local ratio (X03c #444: a queued start without its Lock[], CI 25,663) |
-| stress.step | 167903 | The whole instrument on the same scene: its worst block in 600, the step where ten notes start (sampler hits, locked patches, voices, effects), with the main loop's `prebuild` before every block (P11 #235): the best case |
-| stress.first | 188264 | The first block a fresh instrument renders on the same scene, PLAY down, no warm-up blocks: the step's ten starts with nothing built by an earlier block. What an engine builds on its first note lands only here (K3: CATHODE's PD tables, built in the interrupt, made this 294,000 and a 36 u block on the board; now built at boot) |
-| stress.step.late | 175296 | The same with no prebuild: every locked patch built in the interrupt. **The bound the governor must assume**: a main-loop pass under a redraw (52-80 ms) can outlast a 16th (86 ms at 174 BPM). (P11 measured on top of #295 before PLATE: no prebuild and no curve tables 188,752, with both 175,811, local gcc 13) |
+| stress.step | 165096 | The whole instrument on the same scene: its worst block in 600, the step where ten notes start (sampler hits, locked patches, voices, effects), with the main loop's `prebuild` before every block (P11 #235): the best case |
+| stress.first | 185253 | The first block a fresh instrument renders on the same scene, PLAY down, no warm-up blocks: the step's ten starts with nothing built by an earlier block. What an engine builds on its first note lands only here (K3: CATHODE's PD tables, built in the interrupt, made this 294,000 and a 36 u block on the board; now built at boot) |
+| stress.step.late | 172489 | The same with no prebuild: every locked patch built in the interrupt. **The bound the governor must assume**: a main-loop pass under a redraw (52-80 ms) can outlast a 16th (86 ms at 174 BPM). (P11 measured on top of #295 before PLATE: no prebuild and no curve tables 188,752, with both 175,811, local gcc 13) |
 | sampler.voice | 6531 | Sampler (audio/Sampler.h), one hit of the stress scene's KICK_808 a fifth up (gated), the low pass sweeping 9000 -> 1200 Hz at Q 2, high-pass 60 Hz, drive 0.3; re-struck every 128 blocks on one voice so the sweep never settles (W7) |
 | sampler.grit | 8481 | The same with GRIT: 8 bits, 11,025 Hz, compand 0.5, clip 0.4, drift and wow 0.3, an LFO on the cutoff (the moving path) |
 | sampler.noteon | 6246 | The four sampled lanes' note-ons in one block: makeHit (pages + a locked DECAY into a SampleHit) and start, as a step striking them all does in the interrupt (W8 #569: no voice temporary, libm results kept per sampler; 7,967 before) |
@@ -151,8 +151,8 @@ manifest file in `docs/manifest/`.
 |---|---|---|
 | seq.step | 16000 | The sequencer's worst block (K4: 8.9 u on the board at about 2.5 cycles per instruction). Architecture's proposal, 2026-12-21; levers: a "has locks" step flag, one event fill per step W1 (PR 557, -O2 on the interrupt's app files) took the row to 15,383 and the ceiling from 18,000 to 16,000. |
 | seq.step.fill | 23024 | The FILL peak (bar's last step at Peak, thirty notes queued): count at the ceiling's adoption plus 3% W1: CI's 22,353 plus 3% (was 27,738). |
-| stress.step | 172940 | The whole instrument at the step where ten notes start, prebuild on time: CI's count at adoption (170,481) plus 3% (perf audit W7; W8 and W10 must show here) W1: CI's 167,903 plus 3% (was 175,595). |
-| stress.step.late | 180555 | The bound the governor must assume (no prebuild): count at adoption plus 3% W1: CI's 175,296 plus 3% (was 183,132). |
+| stress.step | 170049 | The whole instrument at the step where ten notes start, prebuild on time: CI's count at adoption (170,481) plus 3% (perf audit W7; W8 and W10 must show here) W1: CI's 167,903 plus 3% (was 175,595). W-close (PR 577): CI's 165,096 plus 3% (was 172,940; W8 #569 and W11 #566 show here). |
+| stress.step.late | 177664 | The bound the governor must assume (no prebuild): count at adoption plus 3% W1: CI's 175,296 plus 3% (was 183,132). W-close (PR 577): CI's 172,489 plus 3% (was 180,555). |
 
 ## CI cost
 
