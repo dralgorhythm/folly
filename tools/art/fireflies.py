@@ -99,25 +99,28 @@ def paint(variant='a'):
         m[base - 4:base + 4, int(x) - 1:int(x) + 2] = True
         p.m(m, body); p.m(p.edge(m, 0, 1) & (p.yy < base - 4), rim); return m
     def willow(x, base, seed, body=INK, rim=HMID):
-        R = rng(seed); m = np.zeros((H, W), bool)
-        def limb(x0, y0, x1, y1, w0, w1, bend=2):
-            for t in np.linspace(0, 1, 50):
+        # a weeping willow read as a silhouette: a leaning trunk, a few arching limbs you can see, and lace hanging from the limbs with
+        # sky between the strands (a solid crown read as a blob). Moonlit on the right.
+        R = rng(seed); m = np.zeros((H, W), bool); hang = []
+        def limb(x0, y0, x1, y1, w0, w1, bend=2, keep=False):
+            for t in np.linspace(0, 1, 60):
                 cx, cy, w = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t - bend * math.sin(t * math.pi), w0 + (w1 - w0) * t
                 m[(p.xx - cx) ** 2 + (p.yy - cy) ** 2 <= w * w] = True
-        limb(x, base + 3, x + 3, base - 26, 3, 1.8, 3)            # a leaning trunk
-        limb(x + 3, base - 26, x - 16, base - 40, 1.4, .6, 4); limb(x + 3, base - 26, x + 22, base - 38, 1.4, .6, 4); limb(x + 2, base - 30, x + 2, base - 46, 1.2, .6, 0)
-        crown = p.ell(x + 3, base - 40, 26, 9) | p.ell(x - 6, base - 44, 14, 7) | p.ell(x + 12, base - 45, 13, 7)
-        m |= crown
-        for k in range(64):                                       # weeping strands: falls longer toward the edges
-            sx = x + 3 + int(R.integers(-27, 28)); top = int(base - 40 + 7 * math.sqrt(max(0, 1 - ((sx - x - 3) / 27) ** 2)) * .4)
-            L = int(14 + 18 * abs(sx - x - 3) / 27 + R.integers(-5, 6)); curl = R.choice([-1, 0, 1])
-            far = R.random() < .35
+                if keep and t > .25: hang.append((cx, cy, t))
+        limb(x, base + 3, x + 4, base - 28, 3.2, 1.8, 3)                                   # a leaning trunk
+        tip = (x + 4, base - 28)
+        for dx, dy, bend in ((-30, -8, 9), (-16, -18, 7), (2, -22, 3), (18, -17, 7), (31, -6, 9)):   # limbs arching up and over
+            limb(tip[0], tip[1], tip[0] + dx, tip[1] + dy + 10, 1.4, .5, bend, keep=True)
+        cols = set()
+        for (cx, cy, t) in hang:
+            sx = int(round(cx)) + int(R.integers(-1, 2))
+            if sx in cols or sx - 1 in cols or R.random() < .3: continue                                   # lace: not every column, so the sky shows through
+            cols.add(sx)
+            L = int(10 + 26 * t + R.integers(-4, 5)); curl = int(R.choice([-1, 0, 0, 1]))
             for d in range(L):
-                xx = sx + (curl if d > L * .7 else 0); yy = top + d
-                if 0 <= xx < W and yy < base + 2:
-                    if far and not m[yy, xx]: p.a[yy, xx] = FG
-                    else: m[yy, xx] = True
-        p.m(m, body); p.m(p.edge(m, 0, 1) & (p.yy < base - 10), rim); return m
+                xx, yy = sx + (curl if d > L * .75 else 0), int(cy) + d
+                if 0 <= xx < W and yy < base + 1: m[yy, xx] = True
+        p.m(m, body); p.m(p.edge(m, 0, 1) & (p.yy < base - 6), rim); return m
     for k, (px, pt) in enumerate(((176, 80), (183, 76), (189, 82), (240, 84), (246, 81))):   # a far copse: lighter, atmospheric
         pine(px, int(mid[px]) + 2, pt, 1, 4, 60 + k, body=HMID, rim=HFAR)
     willow(92, 116, 9)
