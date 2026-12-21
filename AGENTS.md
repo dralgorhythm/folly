@@ -178,6 +178,7 @@ names the hot files it touches.
 | For… | Read |
 |---|---|
 | How changes go in | `docs/WORKFLOW.md` |
+| How we audit: what counts as a finding, scores, Prevention | `docs/AUDIT.md` |
 | The SOLID roadmap + its phases | `docs/SOLID_AUDIT.md` |
 | Hardware ground truth, agent contract, profiling playbook | `docs/HARDWARE_AUDIT.md` |
 | Perf budgets & the plan | `docs/OPTIMIZATION_PLAN.md`, `docs/DSP_REVIEW.md` |

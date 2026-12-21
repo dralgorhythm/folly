@@ -119,8 +119,8 @@ static int hiVoices(const BindCtx& x) { return lim::voicesMax(x.pj.sounds[x.arg]
 // {id, label, type, ref, lo, hi, flags, barDen, barLo, mul, hiFn, show, after}
 static constexpr BindDesc kBindDescs[] = {
     // PLAY, PROJECT: the project's tempo and swing
-    {BD::Tempo, "TEMPO", REF(U16, x.pj.bpm), lim::kBpm.lo, lim::kBpm.hi, BF_FINE | BF_PLACE},
-    {BD::Swing, "SWING", REF(U8, x.pj.swing), lim::kSwing.lo, lim::kSwing.hi, BF_FINE | BF_PLACE | BF_PCT},
+    {BD::Tempo, "TEMPO", REF(U16, bpmHome(x.pj, x.g)), lim::kBpm.lo, lim::kBpm.hi, BF_FINE | BF_PLACE},
+    {BD::Swing, "SWING", REF(U8, swingHome(x.pj, x.g)), lim::kSwing.lo, lim::kSwing.hi, BF_FINE | BF_PLACE | BF_PCT},
     {BD::LaneLevel, "LEVEL", REF(I16, x.pj.sounds[x.lane].colour[engines::colour::LEVEL]), -600, 60, BF_FINE, 660.0f, -600, 5, nullptr, showLevel},
     // STEP: the lane's rotation and the cursor's step
     {BD::Rotate, "ROTATE", REF(U8, x.ln.euR), 0, kMaxSteps - 1, BF_WRAP | BF_PLACE, 0.0f, 0, 1, hiRotate},
