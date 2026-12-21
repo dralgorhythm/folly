@@ -1,5 +1,6 @@
 // The sound side on the host: the sampler (a port of the mockup's playSample checks), the patch map and the instrument (p-locks reach
 // the voice, a note's end releases that note only, the degrade governor caps voices).
+#include <memory>
 #include <math.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -61,6 +62,19 @@ static void testHits(const SampleLib& lib) {
     const double dur = lib.items[0].length;
     ok(makeHit(ln.smp, nullptr, 0, 0, 100, lib, 44100.0, h), "a hit from the lane's pages");
     ok(near(h.start, 0, 1e-9) && near(h.end, dur - 1, 1) && h.mode == 0, "one-shot plays the whole sample");
+    {   // a sample just picked, still being read from the card: the one the lane had, until the new one is whole
+        std::unique_ptr<SampleLib> some(new SampleLib(lib));
+        SampleItem& picked = some->items[0];
+        const int16_t* data = picked.data;
+        picked.data = nullptr;
+        ok(!makeHit(ln.smp, nullptr, 0, 0, 100, 1.0f, *some, 44100.0, h), "a sample with no audio and none to stand in is silent");
+        picked.standIn = 2;
+        ok(makeHit(ln.smp, nullptr, 0, 0, 100, 1.0f, *some, 44100.0, h) && h.data == lib.items[1].data && h.length == lib.items[1].length, "the lane keeps the sample it had");
+        some->items[1].data = nullptr;
+        ok(!makeHit(ln.smp, nullptr, 0, 0, 100, 1.0f, *some, 44100.0, h), "which may be gone as well");
+        picked.data = data;
+        ok(makeHit(ln.smp, nullptr, 0, 0, 100, 1.0f, *some, 44100.0, h) && h.data == data, "and the new one plays once it is whole");
+    }
     ln.smpParam(PG_SMP, 1) = 64;
     makeHit(ln.smp, nullptr, 0, 0, 100, lib, 44100.0, h);
     ok(near(h.start, 64 / 127.0 * dur, 1e-6), "START offsets playback");
@@ -2257,6 +2271,64 @@ static void testSongExport(SampleLib* lib) {
     ok(wavStart(stems.kept[1].bytes) < 300, "the kick starts on step 1: " + std::to_string(wavStart(stems.kept[1].bytes)));
     ok(wavStart(stems.kept[2].bytes) + 300 > 4 * step && wavStart(stems.kept[2].bytes) < 4 * step + 300, "the hat alone, on step 5, in its place: " + std::to_string(wavStart(stems.kept[2].bytes)));
     ok(wavStart(stems.kept[0].bytes) + 300 > 2 * step && wavStart(stems.kept[0].bytes) < 2 * step + 600, "the bass on step 3, alone: " + std::to_string(wavStart(stems.kept[0].bytes)));
+
+    // the stems add up to the mix, DUCK included (lane 1 is its source), and with COMP on they leave it out
+    {
+        const Project was = pj;
+        for (int l = 0; l < kLanes; ++l) if (l != 7) pj.sounds[l].mute = l != 0;
+        auto pad = laneEd(pj, 0, 0);
+        for (int i = 0; i < 16; i += 4) { pad.st[i].ov = 1; laneEd(pj, 0, 7).st[i].ov = 1; }
+        for (int l = 0; l < kLanes; ++l) pj.sounds[l].colour[engines::colour::LEVEL] = -120;   // (under the master's limiter)
+        const auto sumGap = [&](bool comp) {   // the sum of the stems less the mix with COMP off, in dB under that mix
+            pj.fx.comp[0] = 0;
+            MemFiles m, s;
+            run(EXPORT_WAV, m);
+            pj.fx.comp[0] = comp;
+            pj.fx.comp[1] = 20;
+            run(EXPORT_STEMS, s);
+            if (m.kept.size() != 1 || s.kept.size() != 2) return 0.0;
+            const auto at = [](const std::vector<uint8_t>& b, size_t i) { return i + 1 < b.size() ? (double)(int16_t)(b[i] | b[i + 1] << 8) : 0.0; };
+            double d = 0, e = 0;
+            for (size_t i = 44; i + 1 < m.kept[0].bytes.size(); i += 2) {
+                const double x = at(m.kept[0].bytes, i), y = at(s.kept[0].bytes, i) + at(s.kept[1].bytes, i);
+                d += (x - y) * (x - y);
+                e += x * x;
+            }
+            return 10 * log10((d + 1) / (e + 1));
+        };
+        pj.sounds[7].colour[engines::colour::DUCK] = 0;
+        MemFiles flat, pumped;
+        run(EXPORT_WAV, flat);
+        pj.sounds[7].colour[engines::colour::DUCK] = 1000;
+        run(EXPORT_WAV, pumped);
+        ok(flat.kept[0].bytes != pumped.kept[0].bytes, "the DUCK in this check is heard");
+        const double off = sumGap(false), on = sumGap(true);
+        ok(off < -45, "the stems add up to the mix, DUCK and all: " + std::to_string(off) + " dB apart");
+        ok(on < -45, "with COMP on, to the mix without it: " + std::to_string(on) + " dB apart");
+        pj = was;
+    }
+    // once round and no further, wherever the loop's end falls in a block: a kick a bar, and none at the end; the same length every time
+    {
+        const Project was = pj;
+        for (int l = 0; l < kLanes; ++l) pj.sounds[l].mute = l != 7;
+        for (int i = 1; i < 16; ++i) laneEd(pj, 0, 7).st[i].ov = 0;
+        for (const int bpm : {100, 120, 123, 124, 137, 171}) {
+            pj.bpm = bpm;
+            size_t first = 0;
+            for (int again = 0; again < 2; ++again) {
+                MemFiles f;
+                run(EXPORT_WAV, f);
+                const std::vector<uint8_t>& x = f.kept[0].bytes;
+                const size_t end = (size_t)(2 * 16 * 60.0 / bpm / 4 * 44100);
+                int late = 0;
+                for (size_t i = 44 + (end - 64) * 4; i + 1 < x.size(); i += 2) late = std::max(late, abs((int16_t)(x[i] | x[i + 1] << 8)));
+                ok(late < 300, "at " + std::to_string(bpm) + " no kick comes round again: " + std::to_string(late));
+                if (again) ok(x.size() == first, "at " + std::to_string(bpm) + " the second file is as long as the first");
+                first = x.size();
+            }
+        }
+        pj = was;
+    }
 
     // a chance falls the same way however it is rendered
     MemFiles a, b;
