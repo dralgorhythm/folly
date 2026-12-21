@@ -93,7 +93,7 @@ void chordLane(Ground& g, int lane, const char* hits, const int8_t* tones, int n
         if (!stepOn(st)) continue;
         st.note = tones[(k++) % nTones];
         st.gate = h.gate;
-        // a chord step on a CHORD lane plays the Ground's whole chord, STACK deep and voice-led (Sequencer::pitchedNotes); the type is a flag
+        // a chord step on a CHORD lane plays the Ground's whole chord, STACK deep and voice-led (Harmony::stepNotes); the type is a flag
         if (wholeChord) setLock(g, stepPos(lane, i), lockKeyOfStep(LS_CHORD), 1);
     }
 }

@@ -1,0 +1,101 @@
+#ifndef __APP_HARMONY_H
+#define __APP_HARMONY_H
+
+#include <stdint.h>
+
+#include "app/Model.h"
+#include "app/Theory.h"
+#include "app/Transport.h"
+#include "core/Landing.h"
+#include "core/Probe.h"
+#include "core/Tick.h"
+
+// The harmony the band hears (H03, design 14.3): the progression's chord sounding and the one dealt for the next bar line, and what a KEY or
+// CHORD lane plays in them (degrees, chord tones, led voicings, STRAY). The Sequencer owns one and calls it from the step block and the world
+// host (sequencer cut 2, architecture 2026-12-21); it never queues an event, reads the clock or touches the sink. Integer maths and table reads.
+namespace app {
+
+// A chord as it is dealt, with its tones worked out once, so a note reads a table and a lane's voicing is led once per chord.
+struct HeardChord {
+    core::Tick at = 0;         // the bar line it sounds from (PLAY's step, for the first)
+    core::Tick wanderAt = 0;   // the bar line its slot began on: WANDER's dice hold for the whole slot
+    uint16_t bar = 0;          // bars into its Ground's progression
+    uint16_t serial = 0;       // counts deals: a lane's led voicing is good while its chord's serial holds
+    uint8_t ground = 0, slot = 0, degree = 0, flags = 0;   // flags: ChordFlag (Transport.h)
+    uint8_t scale = 0;         // the scale its quality comes from: the project's, or its parallel when the slot borrows
+    uint8_t pscale = 0xff;     // the project scale its tones were worked out under; 0xff: not yet (worked out on a pitched lane's first note)
+    int root = 0;              // its root, semitones above the tonic
+    int iv[kMaxChordNotes] = {};   // its tones above the root, stacked to a ninth (a triad reads the first three)
+};
+
+class Harmony {
+   public:
+    Harmony(Project& pj, Transport& tp) : pj_(pj), tp_(tp) {}
+    void setProbe(core::ProbeSink sink, void* ctx) { probe_ = sink; probeCtx_ = ctx; }
+
+    // PLAY: the playing Ground's progression starts on the bar of the step at `at`; `seed` is the run's (WANDER and STRAY draw from it)
+    void start(core::Tick at, uint32_t seed);
+    // A step line (after its landings, so a Ground that landed on it starts its progression). (inline: most lines are neither a bar line nor
+    // the step before one, two compares in the step block)
+    void step(core::Tick tick, int ps) {
+        if ((ps % cap::kStepsPerBar == 0 && tick != chord_.at) || (ps + 1) % cap::kStepsPerBar == 0) barStep(tick, ps);
+    }
+    // A tapped chord lands (H04b, design 14.5)
+    void tap(core::Tick t, const core::Landing& l);
+    // ADV_WORLD: slot `s` proposed a hit on `channel`, placed at `at` on Ground `gi`; the progression moves on the bar line after it
+    void worldHit(int gi, int s, int channel, core::Tick at) {
+        const Progression& pg = pj_.grounds[gi].prog;
+        if (pg.advance == ADV_WORLD && pg.world == s && pg.channel == channel && at >= advanceSpent_ && at < advanceAt_) advanceAt_ = at;
+    }
+
+    static Follow followOf(const LaneHead& h) { const Follow f = (Follow)h.pitch; return f == Follow::Key || f == Follow::Chord ? f : Follow::Free; }   // AUTO: FREE until sounds carry roles
+    // The chord sounding at tick t, its tones worked out (once per chord and SCALE: a Ground of FREE lanes never pays for them)
+    const HeardChord& chordAt(core::Tick t) {
+        HeardChord& c = queued_.at > chord_.at && t >= queued_.at ? queued_ : chord_;
+        if (c.pscale != pj_.scale) dealTones(c);
+        return c;
+    }
+    const HeardChord& sounding() { return chordAt(chord_.at); }   // the chord sounding now (a lane key's note)
+    // A KEY or CHORD lane's note for `notch`: KEY counts the project scale from the lane's tonic, CHORD counts tones of `c`'s triad
+    int note(int root, Follow f, int notch, const HeardChord& c) const {
+        const int tonic = laneTonic(root, pj_.key);
+        return f == Follow::Key ? degreeNote(tonic, pj_.scale, notch) : tonic + c.root + chordTone(c.iv, kTriad, notch);
+    }
+    // A step on a KEY or CHORD lane li (head `lh`): its notes in `c` for the step's note, chord type, inversion and spread
+    int stepNotes(int li, const LaneHead& lh, Follow f, int stepNote, int chord, int inv, int spread, const HeardChord& c, int* out);
+    // A world hit's note on lane li (design 14.4); `notch` gets what PRINT keeps
+    int worldNote(int li, int gi, const LaneHead& lh, int value, core::Tick at, bool raised, int& notch);
+    // STRAY (design 14.2): with chance `pct` the note moves one notch off the harmony (traced)
+    int strayed(int li, int pct, Follow f, int note, core::Tick t, uint32_t k) const;
+
+   private:
+    static constexpr core::Tick kNoAdvance = 0xffffffffu;
+    void barStep(core::Tick tick, int ps);
+    void deal(HeardChord& c, int gi, core::Tick at, const HeardChord* from, int startBar);
+    void dealTones(HeardChord& c);
+    void dealQueued(core::Tick at, int gi);
+    void publish();
+    int chordVoicing(int li, const HeardChord& c, int tonic, int notch, int* out);
+    uint16_t nextSerial() { return ++serial_ ? serial_ : ++serial_; }   // (0 is no chord: a lane's voicing starts unled)
+    int playing() const { return tp_.pat < kGrounds ? tp_.pat : 0; }
+    void probe(core::ProbeKind kind, core::Tick t, int a, int b, int c) const {
+        if (probe_) probe_(probeCtx_, core::ProbeEvent{t, kind, (uint8_t)a, (uint8_t)b, (uint8_t)c});
+    }
+
+    Project& pj_;
+    Transport& tp_;
+    core::ProbeSink probe_ = nullptr;
+    void* probeCtx_ = nullptr;
+    uint32_t seed_ = 0;                   // the run's (Sequencer::runSeed)
+    HeardChord chord_, queued_;           // sounding, and dealt for the next bar line (queued_.at > chord_.at while one waits)
+    core::Tick advanceAt_ = kNoAdvance;   // ADV_WORLD: the earliest hit on the progression's channel not yet spent on a change
+    core::Tick advanceSpent_ = 0;         // the bar line of the last world-driven change: a hit before it (one burst) is spent
+    uint16_t serial_ = 0;
+    int voice_[kLanes][kMaxChordNotes] = {};   // each CHORD lane's last led voicing, before SPREAD (voiceLead's prev)
+    uint8_t voiceN_[kLanes] = {};
+    uint16_t voiceSerial_[kLanes] = {}, voiceKey_[kLanes] = {};   // the chord and (notch, stack, spread) it was led for
+};
+
+}  // namespace app
+
+#endif
