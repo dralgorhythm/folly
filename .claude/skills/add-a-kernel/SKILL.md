@@ -48,6 +48,8 @@ the header wins and this skill gets fixed.
 - `render` takes the lane's voices together; inside the loops, copy voice state to locals.
 - Name your listen points and which modes each allows; leave out `Smooth` where moving it is dear.
 - Honour `shed` masks so the governor's cuts stay cut.
+- Fill `level`: pass each segment's output peak to a `dsp::Level` in the loop that writes it (W13 B; the steal order and the
+  governor's tail rung read it). Set `kDecaysHeld` if the sound falls away under a held key. `tests/engines/test_level.cpp` checks it.
 - `render` gets segments of 1 to 16 samples, because the host splits the block at event
   offsets: never assume a fixed `n`, and keep no per-call state that depends on it.
 - Names are load-bearing: an engine's render is `engines::<name>::(anonymous)::render` and its row

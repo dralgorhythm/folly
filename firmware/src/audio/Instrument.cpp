@@ -21,6 +21,7 @@ namespace {
 constexpr float kLaneHeadroom = 2.0f;    // the synth parts about 8 dB under the drums, as in the mockup; a full chord meets the limiter
 constexpr float kMasterScale = 0.7f;        // the mockup's master gain law: master / 127 x 0.7
 constexpr float kAuditionLevel = 0.6f;
+[[maybe_unused]] constexpr float kTailRung = 0.01f;          // W13 B: a falling voice under -40 dB (after its lane's gain) is the first thing a heavy block gives up
 
 inline float softLimit(float x) {   // the mockup ran its master through a compressor; a gentle clip keeps peaks inside +-1
     const float a = x < 0 ? -x : x;
@@ -717,7 +718,16 @@ void Instrument::beginBlock() {
         // take the board from idle, 3.9%, to the governor's 85%: LeanCostTable.h), so the governor only descends if the recent peak has room
         constexpr float kUnitLoad = (0.85f - 0.039f) / (float)kVoiceBudget;
         const float giveBack = level_ > 0 && level_ <= ladder_.count ? ladder_.steps[level_ - 1].saved() * kUnitLoad : 0.0f;
-        level_ = governor_.update(loadFn_(), ladder_.count, giveBack);
+        float load = loadFn_();
+        // the tail rung, the ladder's first (W13 B): a block over the line ends falling voices under -40 dB after their lane's gain, the
+        // quietest first and through the steal fade, only as many as the overshoot needs; what it gave back is off the load the ladder judges
+        const float line = governor_.config().enter;
+#if DBOY_LEAN
+        if (load > line) load -= leanPool_.endQuiet(kTailRung, (load - line) / kUnitLoad) * kUnitLoad;
+#else
+        (void)line;
+#endif
+        level_ = governor_.update(load, ladder_.count, giveBack);
     }
     else if (!autoDegrade_) { governor_.reset(); level_ = 0; }
 #if defined(DBOY_SEQ_CYCLES) && DBOY_SEQ_CYCLES

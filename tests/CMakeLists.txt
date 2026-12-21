@@ -473,6 +473,13 @@ target_compile_options(pool_peaks_test PRIVATE -Wall -Wextra -Wno-unused-paramet
 target_link_libraries(pool_peaks_test PRIVATE fw_dsp)
 add_test(NAME pool_peaks COMMAND pool_peaks_test)
 
+# The shared pool's steal order and the governor's tail rung (audio/VoicePool.h, W13 B), on fake clients.
+add_executable(steal_rank_test audio/test_steal_rank.cpp)
+target_include_directories(steal_rank_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(steal_rank_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(steal_rank_test PRIVATE fw_dsp_config)
+add_test(NAME steal_rank COMMAND steal_rank_test)
+
 # The instrument's C3 host (firmware/src/audio/EngineLanes.h, X04 #138): ten lanes on the registered engines, one shared voice pool, COLOUR after.
 add_executable(engine_lanes_test audio/test_engine_lanes.cpp ../firmware/src/audio/EngineLanes.cpp ${_engine_srcs})
 target_include_directories(engine_lanes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
