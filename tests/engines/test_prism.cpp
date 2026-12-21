@@ -294,6 +294,19 @@ static void testGate() {
     strikeEv(one, 127, 60, 0);
     std::vector<float> os((size_t)ms(1500), 0.0f);
     CHECK(one.render(os.data(), (int)os.size()) == 0);
+    // SUSTAIN 0 with a long DECAY: RING ignores the gate-off (still sounding 300 ms on); GATE releases there, as CATHODE does
+    for (int g = 0; g < 2; ++g) {
+        std::vector<int16_t> p = v;
+        p[prism::SUSTAIN] = 0; p[prism::DECAY] = 3000; p[prism::RELEASE] = 20; p[prism::GATE] = (int16_t)g;
+        enginehost::Lane G(prism::kDesc, p.data());
+        strikeEv(G, 127, 60, 96);
+        std::vector<float> a((size_t)ms(400), 0.0f), b((size_t)ms(300), 0.0f);
+        G.render(a.data(), (int)a.size());
+        prism::kDesc.release(G.voice);
+        const uint32_t alive = G.render(b.data(), (int)b.size());
+        if (g) CHECK(alive == 0);
+        else CHECK_IN(dbfs(peakOf(b)) - dbfs(peakOf(a)), -12, 0, "GATE RING: SUSTAIN 0 rings on past the gate-off, dB");
+    }
 }
 
 // A chord is one voice per note (kChords): three voices of one lane render together, every one alive, the sum clean.
@@ -403,6 +416,18 @@ static void testOsc2() {
     const double dropLow = 20.0 * std::log10(at(sc, fl) / at(so, fl)), dropHigh = 20.0 * std::log10(at(sc, 20 * fl) / at(so, 20 * fl));
     CHECK_IN(dropLow, -80.0, -20.0, "LOW CUT: the fundamental of a 65 Hz saw, dB");
     CHECK_IN(dropHigh, -3.0, 1.0, "LOW CUT: its twentieth harmonic, dB");
+    // HI CUT 10 kHz: an open saw keeps its third harmonic and loses the one nearest 15 kHz
+    std::vector<int16_t> hc = plain(prism::kVa);
+    hc[prism::CUTOFF] = 1000; hc[prism::TUNE] = 750;   // 622 Hz
+    enginehost::Lane H0(prism::kDesc, hc.data());
+    const Spectrum h0 = spectrum(enginehost::play(H0, {{0, 127, 60}}, ms(300)), ms(300));
+    hc[prism::HI_CUT] = 10000;
+    enginehost::Lane H1(prism::kDesc, hc.data());
+    const Spectrum h1 = spectrum(enginehost::play(H1, {{0, 127, 60}}, ms(300)), ms(300));
+    const double fh = tunedHz(hc.data());
+    CHECK_IN(20.0 * std::log10(at(h1, 3 * fh) / at(h0, 3 * fh)), -1.0, 0.5, "HI CUT: the third harmonic, dB");
+    const double top = std::round(15000.0 / fh) * fh;
+    CHECK_IN(20.0 * std::log10(at(h1, top) / at(h0, top)), -200.0, -30.0, "HI CUT: the harmonic nearest 15 kHz, dB");
 }
 
 // Phase 2 of the CATHODE superset: the RC attack, the free-running LFO and the converter (GRIT).

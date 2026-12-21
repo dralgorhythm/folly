@@ -72,14 +72,9 @@ add_test(NAME storage COMMAND storage_test)
 
 add_executable(cost_test cost/test_cost.cpp)
 target_include_directories(cost_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_definitions(cost_test PRIVATE DBOY_COST_LEAN=1)   # the firmware's cost table
 target_compile_options(cost_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME cost COMMAND cost_test)
-# the same tests on the lean voice's table (the firmware's own, DBOY_COST_LEAN)
-add_executable(cost_test_lean cost/test_cost.cpp)
-target_include_directories(cost_test_lean PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
-target_compile_definitions(cost_test_lean PRIVATE DBOY_COST_LEAN=1)
-target_compile_options(cost_test_lean PRIVATE -Wall -Wextra -Wno-unused-parameter)
-add_test(NAME cost_lean COMMAND cost_test_lean)
 
 add_executable(dump_cost cost/dump_cost.cpp)
 target_include_directories(dump_cost PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
@@ -90,15 +85,9 @@ add_executable(app_test app/test_app.cpp ../firmware/src/gfx/Canvas.cpp ../firmw
     ../firmware/src/app/Ui.cpp ../firmware/src/app/UiMidi.cpp ../firmware/src/app/Print.cpp ../firmware/src/app/Panel.cpp ../firmware/src/app/Bindings.cpp ../firmware/src/app/modes/StepTracker.cpp ../firmware/src/app/modes/StepMode.cpp ../firmware/src/app/modes/SoundMode.cpp ../firmware/src/app/modes/MixerMode.cpp ../firmware/src/app/modes/PlayMode.cpp ../firmware/src/app/modes/ProjectMode.cpp ../firmware/src/app/modes/Views.cpp ../firmware/src/app/modes/BrowseMode.cpp ../firmware/src/app/modes/SaveMode.cpp ../firmware/src/app/modes/FxMode.cpp ../firmware/src/app/modes/HarmonyMode.cpp ../firmware/src/app/modes/RecordMode.cpp ../firmware/src/app/modes/WorldMode.cpp ../firmware/src/app/modes/ListenMode.cpp ../firmware/src/app/modes/SourceMode.cpp ../firmware/src/app/FactoryPhrases.cpp ../firmware/src/app/Sequencer.cpp ../firmware/src/app/Harmony.cpp ../firmware/src/app/WorldSlots.cpp ../firmware/src/app/MidiExport.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp)
 target_include_directories(app_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(app_test)
+target_compile_definitions(app_test PRIVATE DBOY_COST_LEAN=1)   # the firmware's cost table
 target_compile_options(app_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME app COMMAND app_test)
-# the app on the lean voice's cost table, as the firmware builds it (DBOY_COST_LEAN)
-add_executable(app_test_lean $<TARGET_PROPERTY:app_test,SOURCES>)
-target_include_directories(app_test_lean PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
-with_engines(app_test_lean)
-target_compile_definitions(app_test_lean PRIVATE DBOY_COST_LEAN=1)
-target_compile_options(app_test_lean PRIVATE -Wall -Wextra -Wno-unused-parameter)
-add_test(NAME app_lean COMMAND app_test_lean)
 
 # The firmware's screen drawn on the host (PPM files), to compare with the mockup's reference shots.
 add_executable(render_screens app/render_screens.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp

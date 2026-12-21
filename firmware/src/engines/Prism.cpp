@@ -46,6 +46,7 @@ const char* const kDestNames[] = {"PITCH", "TIMBRE", "CUTOFF", "MORPH", "LEVEL"}
 const char* const kShapeNames[] = {"SINE", "TRI", "SAW", "HOLD"};
 const char* const kCurveNames[] = {"LINE", "RC"};
 const char* const kOffOn[] = {"OFF", "ON"};
+const char* const kGateNames[] = {"RING", "GATE"};
 static_assert(sizeof kModelNames / sizeof kModelNames[0] == kModelCount, "a name per model");
 static_assert(sizeof kFilterNames / sizeof kFilterNames[0] == kFilterTypes, "a name per filter type");
 static_assert(sizeof kDestNames / sizeof kDestNames[0] == kLfoDests, "a name per LFO destination");
@@ -72,6 +73,11 @@ constexpr int kFormants = 3, kVowels = 5;
 constexpr float kVowelHz[kVowels][kFormants] = {{800, 1150, 2900}, {400, 1600, 2700}, {300, 2300, 3000}, {450, 800, 2830}, {325, 700, 2530}};
 constexpr float kFormantLevel[kFormants] = {1.0f, 0.63f, 0.3f};
 
+// HI CUT: a sixth-order Butterworth low-pass, three state-variable stages at these Qs (CATHODE's mipped tables carry nothing past about
+// sr/4, a brick wall a low-order filter can't stand in for)
+constexpr int kHiCutStages = 3;
+constexpr float kHiCutQ[kHiCutStages] = {0.5176f, 0.7071f, 1.9319f};
+
 enum Stage : uint8_t { kIdleStage, kAttack, kDecay, kRelease };   // 0: the all-zero voice is idle
 
 struct Patch {
@@ -96,6 +102,9 @@ struct Patch {
     float sr, invSr;
     float tail;
     int32_t declickN;
+    float hcA[kHiCutStages][3];        // HI CUT: each Butterworth stage's TPT SVF coefficients (a1, a2, a3)
+    uint8_t hiCut;                     // HI CUT on
+    uint8_t gate;                      // GATE: SUSTAIN 0 still releases at gate-off (CATHODE's); 0: a one-shot
     audio::WaveBanks::Ref bank;        // WAVETABLE's card bank (BANK): frames null for the built-in tables
     const audio::WaveBanks* banks;     // the store the Ref names, checked live() once per render
 };
@@ -142,6 +151,7 @@ struct Voice {
     float s[kPoles];                   // filter state (SVF: two, ladder: four)
     float dcx, dcy;                    // the DC blocker after the filter
     float hp0, hp1;                    // LOW CUT's high-pass state
+    float hc[kHiCutStages][2];         // HI CUT's stages' state
     float cvPhase, cvHeld;             // the converter's clock and the value it holds
     float ceilI, ceilO; int32_t holdI, holdO;   // the resonant ceiling's peak followers (input, output) and their holds
     float env, decayK, relK, fenv, lfoHold;
@@ -212,6 +222,15 @@ PRISM_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     // The one-shot ring (a gate-0 hit, what the host sends when the engine decides): the attack, then DECAY to -60 dB.
     P.tail = (float)P.attackN * P.invSr + (float)v[DECAY] * 0.001f;
     P.declickN = (int32_t)(kDeclickMs * 0.001f * P.sr + 0.5f);
+    P.gate = v[GATE] > 0;
+    if (v[HI_CUT] > 0) {
+        P.hiCut = 1;
+        const float g = tanf(3.14159265f * fminf((float)v[HI_CUT], 0.45f * P.sr) * P.invSr);
+        for (int s = 0; s < kHiCutStages; ++s) {
+            const float k = 1.0f / kHiCutQ[s], a1 = 1.0f / (1.0f + g * (g + k));
+            P.hcA[s][0] = a1; P.hcA[s][1] = g * a1; P.hcA[s][2] = g * g * a1;
+        }
+    }
     if (P.model == kWavetable && v[BANK] >= 0 && ctx.banks) {   // a bank not loaded yet stays null: the host recompiles on the store's gen
         P.bank = ctx.banks->find(v[BANK]);
         if (P.bank.frames) P.banks = ctx.banks;
@@ -234,7 +253,7 @@ PRISM_COLD void start(void* voice, const void* patch, const NoteEvent& ev, const
     v.decayK = P.decayK; v.relK = P.relK;
     v.fenv = 1.0f;
     v.seed = dsp::laneSeed(ev.lane, 0);   // the same noise on every hit of a lane (design: identical hits by default; DRIFT varies them)
-    v.oneShot = P.sus <= 0.0f || ev.gate == 0;   // gate 0: the engine decides, so a held patch rings as a one-shot
+    v.oneShot = (P.sus <= 0.0f && !P.gate) || ev.gate == 0;   // gate 0: the engine decides, so a held patch rings as a one-shot
     if (P.attackN > 0) { v.stage = kAttack; v.attackN = P.attackN; }
     else { v.stage = kDecay; v.env = 1.0f; }
     v.off = restrike ? last : 0.0f;
@@ -900,6 +919,23 @@ __attribute__((noinline)) void ceilBlock(Voice& v, const Patch& P, const float* 
     v.ceilI = ei; v.ceilO = eo; v.holdI = hi; v.holdO = ho;
 }
 
+// HI CUT: the oscillators' band limit over the block, in place, before the noise and the sub (CATHODE's noise is not mipped)
+__attribute__((noinline)) void hiCutBlock(Voice& v, const Patch& P, float* buf, int m) {
+    for (int k = 0; k < kHiCutStages; ++k) {
+        const float a1 = P.hcA[k][0], a2 = P.hcA[k][1], a3 = P.hcA[k][2];
+        float s0 = v.hc[k][0], s1 = v.hc[k][1];
+        for (int j = 0; j < m; ++j) {
+            const float v3 = buf[j] - s1;
+            const float v1 = a1 * s0 + a2 * v3;
+            const float v2 = s1 + a2 * s0 + a3 * v3;
+            s0 = 2.0f * v1 - s0;
+            s1 = 2.0f * v2 - s1;
+            buf[j] = v2;
+        }
+        v.hc[k][0] = s0; v.hc[k][1] = s1;
+    }
+}
+
 // LOW CUT: the high-pass over the voice's block, in place (a pass of its own, so the body's loop is untouched when it is off).
 __attribute__((noinline)) void lowCutBlock(Voice& v, float* buf, int m) {
     const Block& b = v.b;
@@ -938,7 +974,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
         int i = 0;
         while (i < n) {
             if (v.ctl == 0) {   // on the control grid
-                if ((v.stage == kRelease || (v.stage == kDecay && v.oneShot)) && v.env < kIdle) { v.env = 0.0f; v.stage = kIdleStage; }
+                if ((v.stage == kRelease || (v.stage == kDecay && (v.oneShot || P.sus <= 0.0f))) && v.env < kIdle) { v.env = 0.0f; v.stage = kIdleStage; }
                 setBlock(v, P, mod, card);
                 v.fresh = 0;
                 v.ctl = kCtl;
@@ -967,6 +1003,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                     else oscBlock<kSawSq, false>(v.ph[kO2], v.ph[kO2], b.inc[kO2], b.rinc[kO2], 0u, 0.0f, b.o2, b.gain[kO2], v.held[kO2], buf, m);
                 }
                 if (v.b.o2SinGain != 0.0f) o2SineBlock(v, buf, m);
+                if (P.hiCut) hiCutBlock(v, P, buf, m);
                 if (P.gritMix > 0.0f) gritBlock(v, P, buf, m);
                 float ref[kCtl];
                 if (P.ceil) for (int j = 0; j < m; ++j) ref[j] = fabsf(buf[j]);
@@ -1006,7 +1043,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
 PRISM_COLD float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
     // fitted to the QEMU rows (M7 instructions against lean.voice1): the voice, envelopes and SVF 0.48, the ladder 0.2 more
-    float c = 0.48f + (P.ftype >= kLadder && !P.ladderOff ? (P.ftype == kClassic ? 0.35f : 0.2f) : 0.0f) + (P.drive > 0.0f ? 0.05f : 0.0f) + (P.sub > 0.0f ? 0.17f : 0.0f) + (P.lowCut > 0.0f ? 0.04f : 0.0f) + (P.o2Level > 0.0f && P.model != kVa ? 0.25f : 0.0f) + (P.gritMix > 0.0f ? 0.08f : 0.0f) + (P.o2Sine > 0.0f && P.o2Level > 0.0f ? 0.05f : 0.0f) + (P.clipG > 0.0f ? 0.1f : 0.0f);
+    float c = 0.48f + (P.ftype >= kLadder && !P.ladderOff ? (P.ftype == kClassic ? 0.35f : 0.2f) : 0.0f) + (P.drive > 0.0f ? 0.05f : 0.0f) + (P.sub > 0.0f ? 0.17f : 0.0f) + (P.lowCut > 0.0f ? 0.04f : 0.0f) + (P.o2Level > 0.0f && P.model != kVa ? 0.25f : 0.0f) + (P.gritMix > 0.0f ? 0.08f : 0.0f) + (P.o2Sine > 0.0f && P.o2Level > 0.0f ? 0.05f : 0.0f) + (P.clipG > 0.0f ? 0.1f : 0.0f) + (P.hiCut ? 0.25f : 0.0f);
     switch (P.model) {
         case kVa: c += (P.timbre > 0.0f || P.o2Level > 0.0f ? 0.57f : 0.32f) * (P.morph > 0.001f ? 1.4f : 1.0f); break;
         case kPwm: c += 0.26f * (float)(P.morph > 0.0f ? P.ens : 1); break;
@@ -1054,12 +1091,14 @@ constexpr ParamDef kParamDefs[kParams] = {
     {"RATE", 0, 441, 441, Display::Plain, 0, nullptr},                     {"GRIT MIX", 0, 1000, 1000, Display::Permille, 0, nullptr},
     {"CLIP", 0, 1000, 0, Display::Permille, 0, nullptr},
     {"BANK", -1, 199, -1, Display::Bank, 0, nullptr},   // WAVETABLE's card bank (the catalogue id); -1: the built-in tables
+    {"HI CUT", 0, 20000, 0, Display::Plain, 0, nullptr},   // Hz; 0 off
+    {"GATE", 0, 1, 0, Display::List, 0, kGateNames},
 };
 constexpr PageDef kPages[] = {
     {"OSC",    Group::Excite, {MODEL, SHAPE, TIMBRE, MORPH, SUB, NOISE, TUNE, VEL_TIMB}},
     {"FILTER", Group::Body,   {CUTOFF, RESO, FTYPE, FENV, FDECAY, KEYTRK, DRIVE, VEL_CUT}},
-    {"AMP",    Group::Body,   {ATTACK, DECAY, SUSTAIN, RELEASE, ATK_CURVE, CLIP, GRIT_MIX, kNoParam}},   // CLIP and GRIT MIX: CATHODE's GRIT stage
-    {"LFO",    Group::Colour, {LFO_RATE, LFO_DEPTH, LFO_DEST, LFO_SHAPE, LFO_FREE, kNoParam, kNoParam, kNoParam}},
+    {"AMP",    Group::Body,   {ATTACK, DECAY, SUSTAIN, RELEASE, ATK_CURVE, CLIP, GRIT_MIX, GATE}},   // CLIP and GRIT MIX: CATHODE's GRIT stage
+    {"LFO",    Group::Colour, {LFO_RATE, LFO_DEPTH, LFO_DEST, LFO_SHAPE, LFO_FREE, HI_CUT, kNoParam, kNoParam}},
     {"OSC 2",  Group::Excite, {O2_LEVEL, O2_SHAPE, O2_TUNE, SUB_OCT, BANK, LOW_CUT, BITS, RATE}},   // the CATHODE-compatible depth
 };
 

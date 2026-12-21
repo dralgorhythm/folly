@@ -1,0 +1,1 @@
+| 2026-12-21 | Visuals audit: SOURCE ring | 1 screen golden (source_euclid): the SOURCE page of a EUCLID or STEPS lane draws the bar as a ring of hits (lane colour, rests dim, playing step ringed, "4 IN 16") instead of one word on black | The default source's page drew nothing | Jordan (fresh visuals audit), coordinator |

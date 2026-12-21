@@ -42,9 +42,9 @@ jobs:
     runs-on: ubuntu-26.04   # the image is in every pass-marker key: the same pin as T1
     timeout-minutes: 5
     outputs:
-      host: ${{ steps.map.outputs.host == 'true' && steps.host-pass.outputs.cache-hit != 'true' }}
+      host: ${{ steps.map.outputs.host == 'true' && steps.host-pass.outputs.cache-hit != 'true' && steps.proven.outputs.host_proven != 'true' }}
       arm: ${{ steps.map.outputs.arm == 'true' && steps.arm-pass.outputs.cache-hit != 'true' }}
-      wasm: ${{ steps.map.outputs.wasm == 'true' && steps.wasm-pass.outputs.cache-hit != 'true' }}
+      wasm: ${{ steps.map.outputs.wasm == 'true' && steps.wasm-pass.outputs.cache-hit != 'true' && steps.proven.outputs.wasm_proven != 'true' }}
       browser: ${{ github.event_name != 'pull_request' && steps.map.outputs.browser == 'true' && steps.browser-pass.outputs.cache-hit != 'true' }}
       host_key: ${{ steps.map.outputs.host_key }}
       arm_key: ${{ steps.map.outputs.arm_key }}
@@ -83,6 +83,12 @@ jobs:
         if: steps.map.outputs.browser == 'true' && steps.map.outputs.markers == 'true' && github.event_name != 'pull_request'
         uses: actions/cache/restore@v4
         with: { path: .ci-pass, key: "pass-browser-${{ steps.map.outputs.browser_key }}-${{ steps.map.outputs.image }}", lookup-only: true }
+      # Main: a tier a PR run already passed on these exact inputs is proven (its marker artifact; tools/ci_proven.py). T1 and T3 only.
+      - id: proven
+        if: github.event_name != 'pull_request' && steps.map.outputs.markers == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/ci_proven.py "${{ steps.map.outputs.image }}" host=${{ steps.map.outputs.host_key }} wasm=${{ steps.map.outputs.wasm_key }} >> "$GITHUB_OUTPUT"
 
   # The PR's own checks, beside the tiers rather than in front of them (the slice report reads past runs over the API: ~20 s).
   lint:
@@ -171,6 +177,9 @@ jobs:
         run: mkdir -p .ci-pass && echo "IMAGE=${ImageOS}-${ImageVersion}" >> "$GITHUB_ENV" && echo "${{ github.sha }}" > .ci-pass/host
       - uses: actions/cache/save@v4
         with: { path: .ci-pass, key: "pass-host-${{ needs.changes.outputs.host_key }}-${{ env.IMAGE }}" }
+      - uses: actions/upload-artifact@v4   # main reads it (tools/ci_proven.py): this PR's tree may be main's next
+        if: github.event_name == 'pull_request'
+        with: { name: "pass-host-${{ needs.changes.outputs.host_key }}-${{ env.IMAGE }}", path: .ci-pass, retention-days: 3, include-hidden-files: true }
 
       # When the audio goldens fail, the renders this runner makes, to take into the PR (with a manifest line) if the change is meant.
       - name: Regenerate the audio goldens on this toolchain
@@ -315,6 +324,9 @@ jobs:
       - uses: actions/cache/save@v4
         if: needs.changes.outputs.wasm == 'true'
         with: { path: .ci-pass, key: "pass-wasm-${{ needs.changes.outputs.wasm_key }}-${{ env.IMAGE }}" }
+      - uses: actions/upload-artifact@v4   # main reads it (tools/ci_proven.py)
+        if: needs.changes.outputs.wasm == 'true' && github.event_name == 'pull_request'
+        with: { name: "pass-wasm-${{ needs.changes.outputs.wasm_key }}-${{ env.IMAGE }}", path: .ci-pass, retention-days: 3, include-hidden-files: true }
       - name: Site in headless Chrome
         if: needs.changes.outputs.browser == 'true'
         env:

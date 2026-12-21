@@ -18,7 +18,6 @@
 #include "audio/Instrument.h"
 #include "audio/Resolver.h"
 #include "audio/WaveBanks.h"
-#include "engines/Cathode.h"
 #include "engines/Colour.h"
 #include "engines/Drum.h"
 #include "engines/Fm.h"
@@ -29,7 +28,6 @@
 #include "fx/FxReverb.h"
 #include "fx/Duck.h"
 #include "fx/FxPunch.h"
-#include "lean/LeanPart.h"
 #include "engines/Metal.h"
 #include "engines/Modal.h"
 #include "engines/Prism.h"
@@ -62,51 +60,6 @@ fx::FxComp comp;
 fx::Duck duck;
 fx::FxPunch punch;
 fx::FxAmp amp;
-audio::SharedTables tables;
-lean::Part synth;
-
-// the lean synth (the default engine) on the default sound, playing `notes` notes
-void synthPrepare(int notes) {
-    static bool built = false;
-    if (!built) { tables.build(); built = true; }
-    static app::Sound part;
-    part = app::Sound{};
-    app::defaultSynthPages(audio::sounds::pagesOf(part));
-    static audio::Patch patch;
-    audio::makePatch(part, nullptr, 0, 0, patch);
-    static lean::Params prm;
-    lean::makeParams(patch, tables, prm);
-    synth.init(kRate, tables);
-    synth.setVoices(lean::kMaxVoices);
-    for (int n = 0; n < notes; ++n) synth.noteOn(48 + 7 * n, 0.8f, prm);
-}
-
-// A voice steal across parts (S03 #130, audit): two parts on a one-voice pool take it from each other on every block, so a block holds one
-// steal (the 64-frame fade of the voice taken, audio/StealFade.h), the new note's start, and both parts' render.
-lean::VoicePool stealPool;
-lean::Part stealA, stealB;
-lean::Params stealPrm;
-bool stealTurn = false;
-void stealPrepare() {
-    synthPrepare(0);
-    static app::Sound part;
-    part = app::Sound{};
-    app::defaultSynthPages(audio::sounds::pagesOf(part));
-    static audio::Patch patch;
-    audio::makePatch(part, nullptr, 0, 0, patch);
-    lean::makeParams(patch, tables, stealPrm);
-    stealPool.init(1);
-    stealA.init(kRate, tables, &stealPool);
-    stealB.init(kRate, tables, &stealPool);
-    stealA.noteOn(48, 0.8f, stealPrm);
-}
-void stealRun() {
-    stealTurn = !stealTurn;
-    (stealTurn ? stealB : stealA).noteOn(stealTurn ? 55 : 48, 0.8f, stealPrm);
-    stealA.render(outL, outR, kBlock);
-    stealB.render(outL, outR, kBlock);
-}
-
 // a world runs once per tick, and a tick (>= 115 samples at 240 BPM) falls in at most one block, so a world's block is one tick
 worlds::Slot world;
 worlds::TimedHit worldHits[cap::kWorldChannels * cap::kHitsPerChannelPerStep];
@@ -240,7 +193,7 @@ struct EngineLane {
     alignas(16) unsigned char patch[cap::kPatchBytes];
     alignas(16) unsigned char voice[cap::kVoiceBytes];
     alignas(16) unsigned char arena[engines::string::kArenaBytes > 64 ? engines::string::kArenaBytes : 64];   // the largest arena a registered engine or host row asks for
-    engines::HitCtx ctx{kRate, &tables, nullptr, nullptr};
+    engines::HitCtx ctx{kRate, nullptr, nullptr, nullptr};
     engines::ModIn mod{};
     int blocks = 0;
     void prepare(const engines::EngineDesc& desc, const int16_t* v) {
@@ -334,14 +287,6 @@ void resolverNote() {
     resolver.resolve(0, resolverLocks, app::kLocksPerStep, resolved);
 }
 
-// CATHODE as a C3 row (host row, lean/LeanEngine.cpp): the lean.voice1 sound through compile/start/render, to set against lean.voice1
-void cathodePrepare() {
-    synthPrepare(0);   // builds the tables once
-    static app::Sound s;
-    app::defaultSynthPages(audio::sounds::pagesOf(s));
-    lane.prepare(engines::cathode::kDesc, s.params);
-}
-
 // The sequencer's step block (K2: the instrument's dearest block, and its mean hid it): Sequencer::process on the board's stress scene
 // (app::makeStressProject: ten lanes, each a note on every 16th, half the steps locked), with a sink that does nothing, so it is the
 // sequencer's own work. seq.step is the worst block of the run (a step's ten notes read, placed and queued, the last step's ten ended);
@@ -409,7 +354,7 @@ app::Transport stressTp, lateTp;
 audio::Instrument* stress = nullptr;
 audio::Instrument* late = nullptr;
 // stress.first: the first block a fresh instrument ever renders, PLAY already down: the step's ten starts with nothing warmed by an
-// earlier block. Anything an engine builds on its first note (K3: CATHODE's PD tables, 36 u) lands here and nowhere else.
+// earlier block. Anything an engine builds on its first note lands here and nowhere else.
 app::Transport firstTp;
 audio::Instrument* first = nullptr;
 audio::Instrument* stressInstrument(app::Transport& tp) {   // the scene from the top on its own instrument
@@ -469,9 +414,6 @@ const Kernel kKernels[] = {
     /* the amp's first block after a reset or a model change: every row pushed at once (FIREFORK B16), then a block */
     {"fx.amp.first", [] { amp.prepare(kRate); fx::AmpSettings a; a.model = 2; a.drive = 0.5f; amp.set(a); },
      [] { amp.reset(); amp.process(outL, outR, kBlock); }},
-    {"lean.voice1", [] { synthPrepare(1); }, [] { synth.render(outL, outR, kBlock); }},
-    {"lean.voices5", [] { synthPrepare(lean::kMaxVoices); }, [] { synth.render(outL, outR, kBlock); }},
-    {"lean.steal", stealPrepare, stealRun},
     {"resolver.idle", resolverPrepare, [] { resolver.recompose(); }},
     {"resolver.note", resolverPrepare, resolverNote},
     {"engine.drum.snare", [] { drumPrepare("SNARE"); }, drumRun},
@@ -510,9 +452,9 @@ const Kernel kKernels[] = {
     {"engine.fm", [] { lane.prepare(engines::fm::kDesc, engines::fm::findPreset("BELL")->v); }, [] { lane.block(); }},
     {"engine.fm.chord", [] { lane.prepare(engines::fm::kDesc, engines::fm::findPreset("CHORD")->v); }, [] { lane.block(); }},
     {"engine.modal", [] { lane.prepare(engines::modal::kDesc, engines::modal::findPreset("TOM")->v); }, [] { lane.block(); }},
-    {"engine.cathode", cathodePrepare, [] { lane.block(); }},
     {"engine.string", [] { lane.prepare(engines::string::kDesc, engines::string::findPreset("PIPE")->v); }, [] { lane.block(); }},
     {"engine.prism.va", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("SAW BASS")->v); }, [] { lane.block(); }},
+    {"engine.prism.va.hicut", [] { static int16_t v[engines::prism::kParams]; memcpy(v, engines::prism::findPreset("SAW BASS")->v, sizeof v); v[engines::prism::HI_CUT] = 9500; lane.prepare(engines::prism::kDesc, v); }, [] { lane.block(); }},
     {"engine.prism.pwm", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("PWM PAD")->v); }, [] { lane.block(); }},
     {"engine.prism.supersaw", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("HYPER")->v); }, [] { lane.block(); }},
     {"engine.prism.wavetable", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("GLASS")->v); }, [] { lane.block(); }},
