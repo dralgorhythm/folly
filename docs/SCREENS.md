@@ -38,5 +38,6 @@ table in Views.cpp.
 | MODAL | EXCITE | BODY | COLOUR, COLOUR+ |
 | STRING | EXCITE | BODY | COLOUR, COLOUR+ |
 | PRISM | OSC, OSC 2, GRIT | FILTER, AMP, FILTER 2 | COLOUR, LFO, LO-FI |
+| GRAIN | CLOUD | BODY | COLOUR, COLOUR+ |
 
-Screens: 35. Deepest key: 3 faces (soft ceiling 3).
+Screens: 36. Deepest key: 3 faces (soft ceiling 3).
