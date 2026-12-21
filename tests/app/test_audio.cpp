@@ -238,8 +238,18 @@ static void testResolver() {
     const Lock locks[3] = {{lockKey(PG_FLT1, 1), 0, 90}, {lockKey(PG_GLOB, 0), 0, 1}, {lockKey(PG_AMP, 3), 0, 40}};
     Sound locked;
     res.resolve(2, locks, 3, locked);
-    ok(locked.params[lockKey(PG_FLT1, 1)] == 90 && locked.params[lockKey(PG_AMP, 3)] == 40 && locked.params[lockKey(PG_GLOB, 0)] == res.eff(2).params[lockKey(PG_GLOB, 0)],
-       "a note's locks lay on eff, GLOBAL left out");
+    ok(locked.params[lockKey(PG_FLT1, 1)] == 90 && locked.params[lockKey(PG_AMP, 3)] == 40 && locked.params[lockKey(PG_GLOB, 0)] == 1,
+       "a note's locks lay on eff: every engine parameter, 64 to 71 too (release review A18; only a sampler has a GLOBAL page there)");
+    {   // each of an engine's cap::kSoundParams values can be locked: none is silently dropped
+        bool all = true;
+        for (int k = 0; k < cap::kSoundParams; ++k) {
+            const Lock one{(uint8_t)k, 0, 77};
+            Sound o;
+            res.resolve(2, &one, 1, o);
+            all = all && o.params[k] == 77;
+        }
+        ok(all, "a lock on any engine parameter index reaches the note's patch");
+    }
     // ids
     ok(audio::Resolver::slotOf(ParamId{unit::Cathode, 24}) == PG_FLT1 * kParamsPerPage + 1, "FLT1.CUTOFF's place");
     ok(audio::Resolver::slotOf(ParamId{unit::SoundGlobal, 0}) == PG_GLOB * kParamsPerPage + 0, "GLOB.MASTER's place");

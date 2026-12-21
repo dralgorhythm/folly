@@ -96,8 +96,7 @@ class Resolver {
     void resolve(int sound, const app::Lock* locks, int n, sounds::Table& out) const {
         out = eff_[sound];
         for (int i = 0; i < n; ++i) {
-            const int pg = app::lockPage(locks[i].key);
-            if (pg < app::kSynthPages && pg != app::PG_GLOB) out.params[locks[i].key] = locks[i].value;   // (an engine key is the value's index)
+            if (locks[i].key < cap::kSoundParams) out.params[locks[i].key] = locks[i].value;   // (an engine key is the value's index: all of them, 64 to 71 too. Only a sampler has a GLOBAL page there, and its locks go to makeHit)
         }
     }
 
