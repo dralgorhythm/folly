@@ -409,7 +409,7 @@ void Instrument::midiNoteOn(int ch, int note, int vel) {
         SampleHit hit;
         const SliceMap* sm = snd::smp(smp, PG_SLC, SLC_MODE) != SLICE_OFF ? findSlices(*pj_, snd::smp(smp, PG_SMP, 0)) : nullptr;
         // a sliced lane: the keys play the slices (the note the lane sits on is the first), not the sample at other pitches
-        if (!makeHit(smp, nullptr, 0, sm ? 0 : pitch, (float)vel, snd::level01(*pj_, part), *lib_, sr_, hit, pj_->key)) return;
+        if (!makeHit(smp, nullptr, 0, sm ? 0 : pitch, (float)vel, *lib_, sr_, hit, pj_->key)) return;
         if (sm) {
             const int k = ((pitch % sm->count) + sm->count) % sm->count;
             if ((sm->s[k].flags & SLICE_MUTED) || !applySlice(hit, smp, *sm, k, false, bpm(), r.lane)) return;
@@ -766,7 +766,7 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
         const snd::Pages* ln = snd::samplerPages(*pj_, ns.pattern, ns.lane);
         SampleHit hit;
         int32_t h = -1;
-        bool played = makeHit(ln, locks, nLocks, ns.pitch, ns.vel01 * 127.0f, snd::level01(*pj_, p), *lib_, sr_, hit, pj_->key);
+        bool played = makeHit(ln, locks, nLocks, ns.pitch, ns.vel01 * 127.0f, *lib_, sr_, hit, pj_->key);
         if (played && ns.slice >= 0) {   // (the table may have changed since the note was queued: then nothing, not the whole sample)
             const SliceMap* sm = findSlices(*pj_, (int)(hit.smp - lib_->items));
             played = sm && applySlice(hit, ln, *sm, ns.slice, ns.sliceRev != 0, bpm(), ns.lane);
@@ -775,7 +775,7 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
         }
         if (played)
             h = sampler_[p].start(hit, cap_[p], offset);
-        if (h >= 0) lanes_->hit(p, ns.vel01);   // COLOUR's filter envelope follows the lane's latest hit
+        if (h >= 0) { recolour(); lanes_->hit(p, ns.vel01); }   // COLOUR's filter envelope follows the lane's latest hit (with the step's own ENV lock, which came just before it)
         if (h < 0) return sent ? (sentBits | kNoInternal) : -1;
         return (h & ((1 << kSentShift) - 1)) | sentBits;
     }
@@ -1024,6 +1024,41 @@ __attribute__((noinline)) void Instrument::laySwitches() {
     insertOffOn_ = io;
 }
 
+// The samplers, each through its lane's COLOUR and its fader (out of render(), which runs from ITCM: the voices' own loops are the hot part)
+__attribute__((noinline)) void Instrument::renderSamplers(int frames) {
+    float tl[64], tr[64];
+    for (int p = 0; p < kSounds; ++p) {
+        if (type_[p] != core::unit::Sampler && !sampler_[p].busy()) continue;
+        if (sampler_[p].busy()) sounding_ |= 1u << p;
+        for (int off = 0; off < frames; off += 64) {
+            const int n = frames - off < 64 ? frames - off : 64;
+            for (int i = 0; i < n; ++i) tl[i] = tr[i] = 0.0f;
+            const bool sounded = sampler_[p].busy();
+            sampler_[p].render(tl, tr, n);
+            const float g = useFx_ ? 1.0f : samplerFader(p);
+            float* ol = outL_[p] + off;
+            float* orr = outR_[p] + off;
+            if (type_[p] == core::unit::Sampler) {   // through the lane's COLOUR (a neutral one is this same gain)
+                float gl, gr;
+                if (lanes_->plainGains(p, g, gl, gr)) {   // (a turn of LEVEL or PAN glides over the piece; a lane that was silent starts on it)
+                    float* const was = samplerGain_[p];
+                    if (!sounded) { was[0] = gl; was[1] = gr; }
+                    const float dl = (gl - was[0]) / (float)n, dr = (gr - was[1]) / (float)n;
+                    for (int i = 0; i < n; ++i) { ol[i] += tl[i] * (was[0] += dl); orr[i] += tr[i] * (was[1] += dr); }
+                    was[0] = gl;
+                    was[1] = gr;
+                    continue;
+                }
+                const bool in = sounded || sampler_[p].busy();
+                lanes_->renderInput(p, in ? tl : nullptr, in ? tr : nullptr, ol, orr, n);
+                continue;
+            }
+            (void)sounded;
+            for (int i = 0; i < n; ++i) { ol[i] += tl[i] * g; orr[i] += tr[i] * g; }
+        }
+    }
+}
+
 void Instrument::render(float* left, float* right, int frames) {
     blockFrames_ = (uint32_t)frames;
     if (frames > kFxFrames) {   // (the board renders 32; a longer block goes in pieces of the board's size)
@@ -1124,36 +1159,13 @@ void Instrument::render(float* left, float* right, int frames) {
     }
     renderLanes(pos, frames);
     nev_ = 0;
-    // the samplers, each scaled by its part's gain
     const uint32_t cSmp = cyclesFn_ ? cyclesFn_() : 0;
-    float tl[64], tr[64];
-    for (int p = 0; p < kSounds; ++p) {
-        if (type_[p] != core::unit::Sampler && !sampler_[p].busy()) continue;
-        if (sampler_[p].busy()) sounding_ |= 1u << p;
-        for (int off = 0; off < frames; off += 64) {
-            const int n = frames - off < 64 ? frames - off : 64;
-            for (int i = 0; i < n; ++i) tl[i] = tr[i] = 0.0f;
-            const bool sounded = sampler_[p].busy();
-            sampler_[p].render(tl, tr, n);
-            const float g = useFx_ ? 1.0f : snd::synthPages(*pj_, p)[PG_GLOB][0] / 127.0f;   // the part's LEVEL is in the hit already
-            float* ol = outL_[p] + off;
-            float* orr = outR_[p] + off;
-            if (type_[p] == core::unit::Sampler) {   // through the lane's COLOUR (a neutral one is this same gain)
-                float gl, gr;
-                if (lanes_->plainGains(p, g, gl, gr)) { for (int i = 0; i < n; ++i) { ol[i] += tl[i] * gl; orr[i] += tr[i] * gr; } continue; }
-                const bool in = sounded || sampler_[p].busy();
-                lanes_->renderInput(p, in ? tl : nullptr, in ? tr : nullptr, ol, orr, n);
-                continue;
-            }
-            (void)sounded;
-            for (int i = 0; i < n; ++i) { ol[i] += tl[i] * g; orr[i] += tr[i] * g; }
-        }
-    }
+    renderSamplers(frames);
     if (cyclesFn_) sec_.sampler += (uint32_t)(cyclesFn_() - cSmp);
     const uint32_t cFx = cyclesFn_ ? cyclesFn_() : 0;
     if (useFx) {
         float gain[app::kSounds];
-        for (int p = 0; p < app::kSounds; ++p) gain[p] = type_[p] == core::unit::Sampler ? snd::synthPages(*pj_, p)[PG_GLOB][0] / 127.0f : partGain_[p];
+        for (int p = 0; p < app::kSounds; ++p) gain[p] = type_[p] == core::unit::Sampler ? samplerFader(p) : partGain_[p];
         fx_.process(outL_, outR_, gain, sounding_, left, right, frames);
     } else fx_.skipDuckHits();
     if (cyclesFn_) sec_.fx += (uint32_t)(cyclesFn_() - cFx);
