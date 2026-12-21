@@ -23,7 +23,7 @@ int KitAlts::parse(const char* text, size_t n, int* skipped) {
             const char c = text[i];
             if (c >= '0' && c <= '9') {
                 long x = 0;
-                while (i < end && text[i] >= '0' && text[i] <= '9' && x < 100000) x = x * 10 + (text[i++] - '0');
+                while (i < end && text[i] >= '0' && text[i] <= '9' && x < 100000) x = x * 10 + (text[i++] - '0');  // count-ok: clamp, not a count (ids top out at 999)
                 if (nv < 2 + cap::kKitAlts) v[nv++] = x;
                 else bad = true;
             } else if (c == ' ' || c == '\t' || c == '\r') ++i;
@@ -68,7 +68,8 @@ int HotSet::fill(const Project& pj, const KitAlts& alts) {
     kit_ = pj.kit;
     roles_ = rolesOf(pj);
     filled_ = true;
-    for (int role = 0; role < 32; ++role) {
+    static_assert(kRoleCount <= 32, "roles_ is a 32-bit mask");
+    for (int role = 0; role < kRoleCount; ++role) {
         if (!((roles_ >> role) & 1u)) continue;
         uint16_t ids[cap::kKitAlts];
         const int k = alts.alternates(pj.kit, role, ids);
