@@ -136,7 +136,8 @@ static int notFitting = -1;   // a sample that did not fit even after eviction: 
 static uint32_t wavesDirtyAt = 0;                            // a preset or the WAVE knob changed: look once the knob has settled (0: nothing pending)
 static uint32_t previewBanksUntil = 0;                       // the browsed preset's card bank is kept in memory while it plays
 static audio::WaveBanks* cardBanks = nullptr;   // PRISM's card banks (/CATHODE/PACKS/PRISM/BANKS.NPK): SDRAM, made at boot when the pack is there
-static int16_t previewCardBank = -1;            // the card bank of the PRISM preset being browsed (kept while previewBanksUntil)
+static int16_t previewCardBanks[audio::kBanksPerSound];   // the card banks of the PRISM preset being browsed (kept while previewBanksUntil)
+static int previewCardBankCount = 0;
 static void loadNeededWaves();
 static audio::Recorder recorder;
 static bool lineInOn = false;
@@ -265,10 +266,10 @@ class BoardServices : public app::Services {
         // a PRISM preset's card bank must be in memory before its notes start: load it now and keep it while it plays
         if (!app::presetLoad(preset)) return;   // its file (the sound) is read now: a few ms
         previewBanksUntil = HAL_GetTick() + 4000;
-        previewCardBank = -1;
+        previewCardBankCount = 0;
         if (app::presetEngine(preset) == core::unit::Prism) {
             int16_t v[cap::kSoundParams] = {}, colour[cap::kColourParams] = {};
-            if (app::applyPresetSound(core::unit::Prism, v, colour, preset)) previewCardBank = v[engines::prism::BANK];
+            if (app::applyPresetSound(core::unit::Prism, v, colour, preset)) previewCardBankCount = audio::addCardBanks(v, previewCardBanks, 0);
         }
         loadNeededWaves();
         instrument.previewPreset(part, preset);
@@ -403,7 +404,7 @@ static void loadCardBanks(uint32_t now) {
     if (!cardBanks || recording()) return;
     int16_t ids[audio::kCardBanksWanted];
     int n = audio::cardBanksOf(*project, ids);
-    if ((int32_t)(previewBanksUntil - now) > 0 && previewCardBank >= 0) ids[n++] = previewCardBank;
+    if ((int32_t)(previewBanksUntil - now) > 0) for (int i = 0; i < previewCardBankCount; ++i) ids[n++] = previewCardBanks[i];
     for (int i = 0; i < kCardBanksPerPass && !cardBanks->want(ids, n); ++i) {}
 }
 
