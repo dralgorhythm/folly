@@ -459,6 +459,11 @@ static void testCharacter() {
     const std::vector<float> xa = enginehost::play(AC, {{0, 127, 60}}, ms(500));
     double pk = 0; for (float y : xa) pk = std::fmax(pk, std::fabs((double)y));
     CHECK_IN(pk, 0.05, 1.0, "ACID at full resonance: peak");
+    // CLASSIC (CATHODE's stage-clipped ladder) at full resonance: bounded too
+    std::vector<int16_t> cl = a; cl[prism::FTYPE] = prism::kClassic;
+    enginehost::Lane CL(prism::kDesc, cl.data());
+    double pc = 0; for (float y : enginehost::play(CL, {{0, 127, 60}}, ms(500))) pc = std::fmax(pc, std::fabs((double)y));
+    CHECK_IN(pc, 0.05, 1.0, "CLASSIC at full resonance: peak");
     const double fcHz = std::pow(2.0, 4.321928 + 9.965784 * 0.5) * 0.57735;
     CHECK_IN(std::fabs(cents(strongestHz(xa, ms(500), fcHz * 0.7, fcHz * 1.4), fcHz)), 0, 400, "ACID rings within a third of its cutoff");
 }

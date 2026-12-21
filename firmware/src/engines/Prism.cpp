@@ -39,7 +39,7 @@ constexpr int kO2 = kOscs - 1;        // OSC 2's phase beside a model other than
 #endif   // phases a voice keeps: SUPERSAW's saws, or VA's two oscillators and their two sync masters
 
 const char* const kModelNames[] = {"VA", "PWM", "SUPERSAW", "WAVETABLE", "FOLD", "CHIP", "ADDITIVE", "FORMANT"};
-const char* const kFilterNames[] = {"LP", "BP", "HP", "LADDER", "ACID"};
+const char* const kFilterNames[] = {"LP", "BP", "HP", "LADDER", "ACID", "CLASSIC"};
 const char* const kDestNames[] = {"PITCH", "TIMBRE", "CUTOFF", "MORPH", "LEVEL"};
 const char* const kShapeNames[] = {"SINE", "TRI", "SAW", "HOLD"};
 const char* const kCurveNames[] = {"LINE", "RC"};
@@ -199,7 +199,7 @@ PRISM_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
         P.gritMix = u01(v[GRIT_MIX]);
     }
     // CATHODE's dry ceiling, where a resonant peak can lift the output: a ladder past 0.6, an SVF past Q 3
-    P.ceil = (P.ftype == kLadder || P.ftype == kAcid) ? P.reso > 0.6f : P.reso > 0.85f;
+    P.ceil = P.ftype >= kLadder ? P.reso > 0.6f : P.reso > 0.85f;
     P.ceilHold = (int32_t)(0.025f * P.sr + 0.5f);
     P.ceilRel = expf(-1.0f / (0.150f * P.sr));
     P.lowCut = v[LOW_CUT] > 0 ? tanf(3.14159265f * fminf((float)v[LOW_CUT], 0.45f * P.sr) * P.invSr) : 0.0f;
@@ -692,6 +692,16 @@ PRISM_COLD void setBlock(Voice& v, const Patch& P, const ModIn& mod) {
         b.norm = 1.0f;
         b.a1 = 1.0f / (1.0f + ga);
         b.a2 = 1.0f / (1.0f + b.k * b.G3);
+    } else if (P.ftype == kClassic && !P.ladderOff) {   // CLASSIC: CATHODE's, every stage soft-clipped, the input lifted by 1 + k,
+        b.G = g / (1.0f + g);                               // G capped where the clipped loop stays stable
+        const float kc = 3.9f * P.reso, cap = 1.0f / sqrtf(1.0f + 1.5f * kc);
+        if (b.G > cap) b.G = cap;
+        b.G2 = b.G * b.G;
+        b.G3 = b.G2 * b.G;
+        b.k = kc;
+        b.norm = 1.0f + kc;
+        b.a1 = 1.0f - b.G;
+        b.a2 = 1.0f / (1.0f + kc * b.G3 * b.G);
     } else if (P.ftype == kLadder && !P.ladderOff) {
         b.G = g / (1.0f + g);
         b.G2 = b.G * b.G;
@@ -753,6 +763,15 @@ __attribute__((noinline)) void bodyBlock(Voice& v, const Patch& P, int mode, flo
             t = (y0 - s1) * G; float y1 = t + s1; s1 = y1 + t;
             t = (y1 - s2) * G; float y2 = t + s2; s2 = y2 + t;
             t = (y2 - s3) * G; y = t + s3; s3 = y + t;
+        } else if (kType == kClassic) {   // the one-pole cascade with the soft clip at every stage's input, as CATHODE's
+            const float H = a1;
+            const float S = H * (G3 * s0 + G2 * s1 + G * s2 + s3);
+            const float u = lean::softClip((x * norm - k * S) * a2);
+            const float o1 = G * u + H * s0;
+            const float o2 = G * lean::softClip(o1) + H * s1;
+            const float o3 = G * lean::softClip(o2) + H * s2;
+            y = G * lean::softClip(o3) + H * s3;
+            s0 = 2.0f * o1 - s0; s1 = 2.0f * o2 - s1; s2 = 2.0f * o3 - s2; s3 = 2.0f * y - s3;
         } else if (kType == kAcid) {   // the clipped excess of the last output fed back a sample late (held inside +-4), as CATHODE's
             const float yc = fclamp(s3, -4.0f, 4.0f);
             const float S = (G2 * s0 + G * s1 + s2) * a1;
@@ -863,7 +882,7 @@ __attribute__((noinline)) void lowCutBlock(Voice& v, float* buf, int m) {
 
 uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod, float* l, float* r, int n) {
     const Patch& P = *static_cast<const Patch*>(patch);
-    const int ftype = (P.ftype == kLadder || P.ftype == kAcid) && P.ladderOff ? (int)kLp : (int)P.ftype;
+    const int ftype = P.ftype >= kLadder && P.ladderOff ? (int)kLp : (int)P.ftype;
     uint32_t alive = 0;
     for (int vi = 0; vi < nv; ++vi) {
         Voice& v = *static_cast<Voice*>(voices[vi]);
@@ -913,6 +932,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                 if (P.ceil) for (int j = 0; j < m; ++j) ref[j] = fabsf(buf[j]);
                 if (ftype == kLadder) bodyBlock<kLadder>(v, P, ftype, buf, m);
                 else if (ftype == kAcid) bodyBlock<kAcid>(v, P, ftype, buf, m);
+                else if (ftype == kClassic) bodyBlock<kClassic>(v, P, ftype, buf, m);
                 else bodyBlock<kLp>(v, P, ftype, buf, m);
                 if (P.ceil) ceilBlock(v, P, ref, buf, m);
                 if (P.lowCut > 0.0f) lowCutBlock(v, buf, m);
@@ -946,7 +966,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
 PRISM_COLD float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
     // fitted to the QEMU rows (M7 instructions against lean.voice1): the voice, envelopes and SVF 0.48, the ladder 0.2 more
-    float c = 0.48f + ((P.ftype == kLadder || P.ftype == kAcid) && !P.ladderOff ? 0.2f : 0.0f) + (P.drive > 0.0f ? 0.05f : 0.0f) + (P.sub > 0.0f ? 0.17f : 0.0f) + (P.lowCut > 0.0f ? 0.04f : 0.0f) + (P.o2Level > 0.0f && P.model != kVa ? 0.25f : 0.0f) + (P.gritMix > 0.0f ? 0.08f : 0.0f) + (P.o2Sine > 0.0f && P.o2Level > 0.0f ? 0.05f : 0.0f) + (P.clipG > 0.0f ? 0.1f : 0.0f);
+    float c = 0.48f + (P.ftype >= kLadder && !P.ladderOff ? (P.ftype == kClassic ? 0.35f : 0.2f) : 0.0f) + (P.drive > 0.0f ? 0.05f : 0.0f) + (P.sub > 0.0f ? 0.17f : 0.0f) + (P.lowCut > 0.0f ? 0.04f : 0.0f) + (P.o2Level > 0.0f && P.model != kVa ? 0.25f : 0.0f) + (P.gritMix > 0.0f ? 0.08f : 0.0f) + (P.o2Sine > 0.0f && P.o2Level > 0.0f ? 0.05f : 0.0f) + (P.clipG > 0.0f ? 0.1f : 0.0f);
     switch (P.model) {
         case kVa: c += (P.timbre > 0.0f || P.o2Level > 0.0f ? 0.57f : 0.32f) * (P.morph > 0.001f ? 1.4f : 1.0f); break;
         case kPwm: c += 0.26f * (float)(P.morph > 0.0f ? P.ens : 1); break;
