@@ -69,6 +69,7 @@ ModeController& Ui::controller() {
         case Mode::Fx: return fxMode_;
         case Mode::Record: return recordMode_;
         case Mode::World: return worldMode_;
+        case Mode::Listen: return listenMode_;
     }
     return playMode_;
 }
@@ -172,6 +173,8 @@ void Ui::frame(UiFrameState& f) const {
     f.tp.shownStep = tp_.shownStep;
     cells(f.cells);
     for (int i = 0; i < kSounds; ++i) f.voices[i] = activeVoices(i);
+    if (ps.mode == Mode::Listen)
+        for (int i = 0; i < cap::kListenPoints; ++i) f.listen[i] = status_.listenOut(curSound(), i);
     f.degradeLevel = degradeLevel();
     f.active = turnEnc_ >= 0 && clock_.nowMs() - turnAt_ < kTurnLitMs ? turnEnc_ : -1;
     f.shiftMap = shiftMap();
@@ -376,6 +379,7 @@ Place Ui::place() const {
         case Mode::Info: return Place::Info;
         case Mode::Record: return Place::Rec;
         case Mode::World: return Place::World;
+        case Mode::Listen: return Place::Listen;
         default: return Place::Count;   // SAVE: no key opens it
     }
 }
@@ -1258,7 +1262,7 @@ void Ui::tick() {
     if (shiftMap() != shiftMapShown_) { shiftMapShown_ = !shiftMapShown_; dirty(); }
     const int shown = tp_.playing ? tp_.shownStep : -1;
     if (shown != lastShown_) { lastShown_ = shown; dirty(); }
-    if (ps.mode == Mode::Mixer && now - lastLive_ >= 100) { lastLive_ = now; dirty(); }
+    if ((ps.mode == Mode::Mixer || (ps.mode == Mode::Listen && tp_.playing)) && now - lastLive_ >= 100) { lastLive_ = now; dirty(); }   // (LISTEN: its tracks move)
     if (ps.mode == Mode::Record) {
         const char* m;
         if (recSess_.poll(now, m)) {

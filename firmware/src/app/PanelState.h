@@ -13,7 +13,7 @@
 namespace app {
 
 // Song: unreachable since the L11 cut (no SONG key); the value stays so the web state's mode numbers hold until X07 renumbers them
-enum class Mode : uint8_t { Play, Step, Sound, Mixer, Browse, ProjectM, Song, Fx, Save, Record, Info, World };   // append-only (the web state names them by number)
+enum class Mode : uint8_t { Play, Step, Sound, Mixer, Browse, ProjectM, Song, Fx, Save, Record, Info, World, Listen };   // append-only (the web state names them by number)
 
 enum class Key : uint8_t {
     Stop, Play, Rec, Up, Add, Down, Left, Ok, Right, Copy, Clear, Paste, Mute, Fill, StepK,   // left keypad
