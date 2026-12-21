@@ -43,7 +43,7 @@ enum Param : uint8_t {
 // with each note, the default) or ON (it runs on the lane's clock, as CATHODE's). BITS 1..16 and RATE (hundreds of Hz, 10..441) are a converter
 // before the filter: sample-and-hold at RATE, then BITS of resolution; GRIT MIX 0..1000 its wet share. BITS 0 or 16 and RATE 0 or 441: off.
 enum Model : uint8_t { kVa, kPwm, kSupersaw, kWavetable, kFold, kChip, kAdditive, kFormant, kModelCount };
-enum FilterType : uint8_t { kLp, kBp, kHp, kLadder, kAcid, kFilterTypes };   // append only: presets store the index
+enum FilterType : uint8_t { kLp, kBp, kHp, kLadder, kAcid, kClassic, kFilterTypes };   // append only: presets store the index
 enum LfoDest : uint8_t { kToPitch, kToTimbre, kToCutoff, kToMorph, kToLevel, kLfoDests };   // append only
 enum LfoShape : uint8_t { kSine, kTri, kSaw, kHold, kLfoShapes };
 

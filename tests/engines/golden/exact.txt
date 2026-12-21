@@ -149,7 +149,7 @@ engine.PRISM F DECAY.hi 7ad0be049c343703
 engine.PRISM F DECAY.lo 65c0fba90b0d7da7
 engine.PRISM F ENV.hi 6e42453b1985b255
 engine.PRISM F ENV.lo d5f74a1db901bc2d
-engine.PRISM FTYPE.hi 54c9d3fdb2cdfc79
+engine.PRISM FTYPE.hi 918c8972c9e7997d
 engine.PRISM GRIT MIX.lo 182980add1d73a38
 engine.PRISM KEYTRK.hi 182980add1d73a38
 engine.PRISM KEYTRK.lo 182980add1d73a38
