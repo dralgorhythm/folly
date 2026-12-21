@@ -75,7 +75,7 @@ tracker_stop 8476f6c53088f1ba
 tracker_toast f384b8e5d40ab334
 world_constellation d8afeeb426994b7a
 world_empty b4e1c47f575f1214
-world_fireflies 8eb6f412f4548b85
+world_fireflies b7b5b55743ffb819
 world_loom 60670478e5b0e907
 world_ringing 23e9a97f1f83cc4f
 world_sandpile ffec2d9cb3646b0c
