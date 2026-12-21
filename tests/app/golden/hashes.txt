@@ -1,6 +1,6 @@
 amp 857dd6443c71f827
-browse 605b98f087d4316b
-browse-alts 72e97d63e7e4f6e7
+browse a3d0d069793eafde
+browse-alts 9b9fafc205c59f2d
 browse-kits 7e2cea213c149894
 colour 6366ed44c0251972
 drum2 5ac8ca838d2d0ed2
@@ -32,7 +32,7 @@ osc-bank 611710069efc3e2e
 osc-bank-missing a6786330dd2f69ca
 osc1 8789f4349555b2bf
 picker-end 0a0a562d2b6bf4c0
-picker-file 19d65ee0d4ea025d
+picker-file 1719d761eda87ec0
 picker-folder ea7b983d73bf0f6e
 picker-lock 654f305051de5fcd
 picker-moved 69bec75cce3d4f92
@@ -44,7 +44,7 @@ play_sel 815d3858885a22ef
 project 9010b1129537b3a4
 project-export a4aa969322555e76
 project-info 82e13bffe39869cd
-project-midi 9695d00d07a0630f
+project-midi 56b461f841c73c09
 rec 00d9ed05f82bec50
 save-new 36c6a89e4c5dec69
 save-replace 35218b2d9ac4b7de
