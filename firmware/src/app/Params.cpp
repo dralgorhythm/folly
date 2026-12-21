@@ -127,13 +127,6 @@ void formatParam(Text& out, int page, int param, int v, const SampleLib* lib) {
 }
 
 const char* const kPresetCats[] = {"ALL", "BASS", "LEAD", "PAD", "PLUCK", "STAB", "POLY", "KEYS", "FX", "SEQ", "TEXTURE", "BELL"};
-// The sounds of a new project's parts A, B and C (Model.cpp makeDefaultProject): not on the preset list (the list's other seven factory presets were
-// taken out on 2026-10-28), so the parts show no preset name until one is chosen.
-const Preset kBootSounds[kBootSoundCount] = {
-    {"Boot bass", 1, {0, 2}, {1, 52, 2, 20}, {0, 3, 1, 28, 6}},
-    {"Boot lead", 2, {0, 3}, {1, 100, 2, 10}, {0, 5, 2, 60, 12}},
-    {"Boot pad", 3, {0, 1}, {1, 64, 1, 4}, {50, 60, 6, 100, 70}},
-};
 
 // ---- the engines' own presets, built in (the kernel-bound presets of each engine file): ids kPresetBuiltinFirst + the row, in this order. Append
 // only: a project stores the id. tests/app/test_presets.cpp pins each row's name, so a reordered engine table is caught.
@@ -625,19 +618,6 @@ bool applyPresetSound(UnitId engine, int16_t params[cap::kSoundParams], int16_t 
     colour[engines::colour::LEVEL] = level;
     colour[engines::colour::PAN] = pan;
     return true;
-}
-
-void applyPreset(int16_t pg[kSynthPages][kParamsPerPage], const Preset& pr) {
-    pg[PG_OSC1][0] = pr.osc1[1];
-    pg[PG_FLT1][0] = pr.flt1[0];
-    pg[PG_FLT1][1] = pr.flt1[1];
-    pg[PG_FLT1][2] = pr.flt1[2];
-    pg[PG_FLT1][5] = pr.flt1[3];
-    pg[PG_AMP][0] = pr.amp[0];
-    pg[PG_AMP][1] = pr.amp[1];
-    pg[PG_AMP][2] = (int16_t)(pr.amp[2] * 12);
-    pg[PG_AMP][3] = pr.amp[3];
-    pg[PG_AMP][4] = (int16_t)(70 + pr.amp[4] > 127 ? 127 : 70 + pr.amp[4]);   // the mockup's presets go past 127 here: held to the knob's range
 }
 
 void defaultSynthPages(int16_t pg[kSynthPages][kParamsPerPage]) {
