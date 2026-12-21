@@ -4980,7 +4980,7 @@ static void testTrackerUndoLocks() {
         const std::vector<uint16_t> a = frameOf(r);
         size_t lime = 0;
         const gfx::Box c = gfx::trackerCell(0, 4);
-        for (int y = c.y; y < c.y + c.h; ++y) for (int x = c.x; x < c.x + c.w; ++x) lime += a[(size_t)y * gfx::kWidth + x] == gfx::rgb565(0xd7ff3c);
+        for (int y = c.y; y < c.y + c.h; ++y) for (int x = c.x; x < c.x + c.w; ++x) lime += a[(size_t)y * gfx::kWidth + x] == gfx::rgb565(0xd9cf5a);
         ok(lime > 20, "and drawn on the cell: " + std::to_string(lime));
         r.stepNext();
         ok(r.ui->lockOpen(), "and on into the editor");
@@ -5008,9 +5008,9 @@ static void testTrackerUndoLocks() {
         r.ui->tick();
         const std::vector<uint16_t> a = frameOf(r);
         const auto count = [&](const gfx::Box& c, uint32_t col) { size_t n = 0; for (int y = c.y; y < c.y + c.h; ++y) for (int x = c.x; x < c.x + c.w; ++x) n += a[(size_t)y * gfx::kWidth + x] == gfx::rgb565(col); return n; };
-        ok(count(gfx::trackerCell(0, 0), 0xd7ff3c) > 10, "a locked step has the lock's mark");
-        ok(count(gfx::trackerCell(1, 0), 0xd7ff3c) == 0, "its neighbour does not");
-        ok(count(gfx::trackerCell(7, 1), 0xd7ff3c) > 10 && count(gfx::trackerCell(7, 1), 0xffffff) > 10, "a sample lock has both marks");
+        ok(count(gfx::trackerCell(0, 0), 0xd9cf5a) > 10, "a locked step has the lock's mark");
+        ok(count(gfx::trackerCell(1, 0), 0xd9cf5a) == 0, "its neighbour does not");
+        ok(count(gfx::trackerCell(7, 1), 0xd9cf5a) > 10 && count(gfx::trackerCell(7, 1), 0xfff6e6) > 10, "a sample lock has both marks");
     }
 }
 

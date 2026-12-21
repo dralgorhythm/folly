@@ -72,9 +72,9 @@ int stepPitches(const Project& pj, const LaneHead& l, bool smp, const StepView& 
 }  // namespace
 
 // ---- the mockup's colours (CSS :root and the rules that use them)
-constexpr uint32_t kScreenBg = 0x000000, kInk = 0xe8eef2, kDim = 0x6c7882, kLine = 0x20282e, kLock = 0xd7ff3c, kWarn = 0xff5d5d;
-constexpr uint32_t kGood = 0x6df08c, kAmber = 0xffb02e, kDark = 0x001014, kRoVal = 0x9aa7b0, kMeterBg = 0x14191d, kStepOff = 0x11171b;
-constexpr uint32_t kStepB4 = 0x151c21, kCellText = 0xcfd6da, kOffText = 0x3d474e, kTabLine = 0x2c353b, kListLine = 0x0d1215, kWhite = 0xffffff;
+constexpr uint32_t kScreenBg = 0x14110e, kInk = 0xf0e8d8, kDim = 0x8a7e6e, kLine = 0x2e2721, kLock = 0xd9cf5a, kWarn = 0xe06650;
+constexpr uint32_t kGood = 0x9cc87a, kAmber = 0xe8a640, kDark = 0x0f0b08, kRoVal = 0xb0a593, kMeterBg = 0x1e1915, kStepOff = 0x1c1814;
+constexpr uint32_t kStepB4 = 0x231d18, kCellText = 0xddd3c2, kOffText = 0x4f463c, kTabLine = 0x3a3129, kListLine = 0x1a1612, kWhite = 0xfff6e6;
 // letter-spacing in 1/16 px: .02em, .04em, .06em, .1em of 16 px; -.02em of 25 px
 constexpr int kLs02 = 5, kLs04 = 10, kLs06 = 15, kLs10 = 26, kLsVal = -8;
 constexpr int kOpacity28 = 71, kOpacity60 = 153, kOpacity62 = 158, kOpacity70 = 179, kOpacity75 = 191, kOpacity85 = 217;
@@ -102,26 +102,26 @@ struct ModeView {
     const char* name;
 };
 static constexpr ModeView kModeViews[] = {
-    {drawPlay,     0x19d3e6, "PLAY"},
-    {drawStepMode, 0xffb02e, "STEP"},
-    {drawSound,    0x19d3e6, "SOUND"},   // accent overridden per sound page by accent() below
-    {drawMixer,    0x6df08c, "MIX"},
-    {drawBrowse,   0x4f8cff, "BROWSE"},
-    {drawProject,  0xc9d3d9, "MEMORY"},
-    {drawPlay,     0x9fd4ff, "SONG"},    // (Mode::Song is unreachable since L11: a placeholder row keeps the table in enum order)
-    {drawFx,       0xb48cff, "FX"},
-    {drawSave,     0x4f8cff, "SAVE"},
-    {drawRecord,   0xff5a5a, "REC"},
-    {drawInfo,     0xc9d3d9, "INFO"},
+    {drawPlay,     0x5cb8b0, "PLAY"},
+    {drawStepMode, 0xe8a640, "STEP"},
+    {drawSound,    0x5cb8b0, "SOUND"},   // accent overridden per sound page by accent() below
+    {drawMixer,    0x9cc87a, "MIX"},
+    {drawBrowse,   0xd08a50, "BROWSE"},
+    {drawProject,  0xd8ccb8, "MEMORY"},
+    {drawPlay,     0xa8c4c8, "SONG"},    // (Mode::Song is unreachable since L11: a placeholder row keeps the table in enum order)
+    {drawFx,       0xa894d0, "FX"},
+    {drawSave,     0xd08a50, "SAVE"},
+    {drawRecord,   0xd4604e, "REC"},
+    {drawInfo,     0xd8ccb8, "INFO"},
     {drawWorld,    0xf0c060, "WORLD"},   // the scene itself is views::kWorld's (drawScreen); this row draws what sits on it
-    {drawListen,   0x8ce0d0, "LISTEN"},
-    {drawSource,   0xffd27a, "SOURCE"},
+    {drawListen,   0x96c8b4, "LISTEN"},
+    {drawSource,   0xe8c07a, "SOURCE"},
 };
 static_assert(sizeof(kModeViews) / sizeof(kModeViews[0]) == (int)Mode::Source + 1, "one row per Mode, in enum order");
 
 static uint32_t modeAccent(Mode m) { return kModeViews[(int)m].accent; }
 // A descriptor face (U02) takes its key's colour: EXCITE as the oscillators, BODY as the filters, COLOUR as GRIT (the key it sits on).
-static uint32_t placeAccent(Place p) { return p == Place::Excite ? 0xff3da6 : p == Place::Body ? 0x5ff08a : 0xff5d5d; }
+static uint32_t placeAccent(Place p) { return p == Place::Excite ? 0xd0688c : p == Place::Body ? 0x9cc87a : 0xe06650; }
 static uint32_t accent(const Ui& ui) {
     if (ui.mode() != Mode::Sound) return modeAccent(ui.mode());
     return isDescFace(ui.page()) ? placeAccent(ui.place()) : pageDef(ui.page()).acc;
@@ -189,7 +189,7 @@ static int capX(int i) { return kKnobCx[i % 4] - kCapW / 2; }
 
 // A capsule: a soft drop shadow, the translucent body, and a faint edge; `lit` (a colour, 0 none) tints it and draws its edge in that colour.
 static void capsule(Canvas& cv, int x, int y, int w, int h, uint32_t lit = 0, int r = kCapR) {
-    cv.fill(x + 2, y + 3, w, h, 0x000000, kCapShadow, r);
+    cv.fill(x + 2, y + 3, w, h, 0x14110e, kCapShadow, r);
     cv.fill(x, y, w, h, kCapFill, kCapAlpha, r);
     if (lit) {
         cv.fill(x, y, w, h, lit, kCapLitAlpha, r);
@@ -270,7 +270,7 @@ static void drawFrame(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
         d.ch('D').num(f.degradeLevel);
         const int w = Canvas::measure(F::kDisplay600_16, d.c_str());
         cv.fill(lx - w - 12, kSideY + 6, w + 8, 23, kWarn, 255, 3);
-        cv.text(F::kDisplay600_16, lx - 8, kSideY + 7, d.c_str(), 0x1a0000, Align::Right);
+        cv.text(F::kDisplay600_16, lx - 8, kSideY + 7, d.c_str(), 0x220e0a, Align::Right);
     }
     // right of the pill: the Ground and the one queued after it, and where the bar is (bar.beat; stopped: 1.1)
     Str<16> gr, at;
@@ -346,7 +346,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     const int lanes0 = x0 + headW;
     for (int li = 0; li < kLanes; ++li) {
         const int cx = lanes0 + kPitch / 2 + li * kPitch, cy = y0 + kPillH / 2;
-        if (li == ui.sel()) cv.fill(cx - kPitch / 2 + 2, y0 + 3, kPitch - 4, kPillH - 6, mix(kPartHex[li], 0x070a0c, 41), 255, 4);
+        if (li == ui.sel()) cv.fill(cx - kPitch / 2 + 2, y0 + 3, kPitch - 4, kPillH - 6, mix(kPartHex[li], 0x100d0a, 41), 255, 4);
         laneMark(cv, cx, cy, pat.lanes[li].source, kPartHex[li], f.voices[li] > 0, pj.sounds[li].mute);
     }
 }
@@ -365,9 +365,9 @@ static void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         const int h = bot - top;
         uint32_t rowBg = kScreenBg;
         if (sel) {
-            rowBg = mix(lc, 0x070a0c, 41);
+            rowBg = mix(lc, 0x100d0a, 41);
             const int left = ui.flashLeftMs(li);
-            if (left > 0) rowBg = mix(mix(lc, 0x000000, 179), rowBg, left * 255 / 900);   // the row that just changed part flashes
+            if (left > 0) rowBg = mix(mix(lc, 0x14110e, 179), rowBg, left * 255 / 900);   // the row that just changed part flashes
             cv.fill(0, top, kWidth, h, rowBg);
             cv.fill(0, top, 5, h, lc);
             cv.fill(5, top, kWidth - 5, 1, lc, 179);
@@ -406,18 +406,18 @@ static void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
             const bool b4 = i % 4 == 0, eu = sv.eu, on = sv.on, ov = sv.ov;
             const uint32_t idle = sel ? (b4 ? mix(lc, kStepB4, 71) : mix(lc, kStepOff, 51)) : (b4 ? kStepB4 : kStepOff);
             if (on && ov) {
-                cv.fill(x, y, w, sh, mute ? 0x3a444b : lc, ga, 2);   // a step tapped on over the rhythm: filled, with a white underline (the playhead is an outline)
+                cv.fill(x, y, w, sh, mute ? 0x4a4036 : lc, ga, 2);   // a step tapped on over the rhythm: filled, with a white underline (the playhead is an outline)
                 cv.fill(x, y + sh - 3, w, 3, kWhite, ga);
             } else if (on) {
-                cv.fill(x, y, w, sh, mute ? 0x3a444b : lc, ga, 2);
+                cv.fill(x, y, w, sh, mute ? 0x4a4036 : lc, ga, 2);
             } else if (ov && eu) {
                 // a Euclid hit tapped off: crossed
-                cv.fill(x, y, w, sh, 0x0b0f12, ga, 2);
+                cv.fill(x, y, w, sh, 0x18140f, ga, 2);
                 int16_t ys[128];
                 const int m = w < 128 ? w : 128;
                 for (int k = 0; k < m; ++k) ys[k] = (int16_t)(y + sh / 2 + (w / 2 - k));
                 cv.pushClip(x, y, w, sh);
-                cv.curve(x, ys, m, 5, mix(lc, 0x0b0f12, 140 * ga / 255));
+                cv.curve(x, ys, m, 5, mix(lc, 0x18140f, 140 * ga / 255));
                 cv.popClip();
             } else {
                 cv.fill(x, y, w, sh, idle, ga, 2);
@@ -541,7 +541,7 @@ static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
             const int smpOwn = exists ? st.smpOwn : -1;
             const bool own = rows[r] == RSample && smpOwn >= 0;
             const int h = on0 && !na ? 56 : 48, y = ry + (rowH - h) / 2;
-            uint32_t bg = na ? 0x0b0f12 : on0 ? lc : kStepOff;
+            uint32_t bg = na ? 0x18140f : on0 ? lc : kStepOff;
             uint32_t fg = na ? kOffText : !exists ? kOffText : on0 ? kDark : kCellText;
             if (own && !on0) fg = kWhite;
             cv.fill(cx, y, 98, h, bg, 255, 4);
@@ -669,7 +669,7 @@ static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
                             if (q == 0 && m.lockBadge) {
                                 if (on0) {
                                     cv.fill(bx, iy, bw[q], 21, kLock, 255, 2);
-                                    cv.text(F::kDisplay600_16, bx + 3, iy, parts[q], 0x1a2000);
+                                    cv.text(F::kDisplay600_16, bx + 3, iy, parts[q], 0x1e1c0c);
                                 } else {
                                     cv.text(F::kDisplay600_16, bx, iy, parts[q], kLock);
                                 }
@@ -681,7 +681,7 @@ static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
                         break;
                     }
                     case Item::Bar: {
-                        cv.fill(cx + 10, iy, 78, 4, 0x000000, 102, 2);
+                        cv.fill(cx + 10, iy, 78, 4, 0x14110e, 102, 2);
                         cv.fill(cx + 10, iy, jr(78 * (m.bar > 1 ? 1 : m.bar)), 4, fg, kOpacity75);
                         break;
                     }
@@ -702,7 +702,7 @@ static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         for (int i = 0; i < ln.len; ++i) {
             const int x = jr(24 + i * (sw + 2)), w = jr(24 + i * (sw + 2) + sw) - x;
             const bool on = stepPlays(g, li, i, tp.fill), pg = i >= s0 && i < s0 + 8;
-            cv.fill(x, stripY, w, 14, i == ph ? kWhite : on ? lc : 0x12181c, on && i != ph ? 204 : 255, 1);
+            cv.fill(x, stripY, w, 14, i == ph ? kWhite : on ? lc : 0x1d1814, on && i != ph ? 204 : 255, 1);
             if (pg) cv.fill(x, stripY - 3, w, 3, acc);
         }
     }
@@ -731,7 +731,7 @@ static void drawPopover(Canvas& cv, const Ui& ui, uint32_t acc, const Box& b) {
     StepView st = stepView(ui.pattern(), li, ui.cursor(), false, smp);
     const bool on = st.on;
     st.c.note = (int8_t)ui.trackerNote();
-    cv.fill(b.x, b.y, b.w, b.h, 0x0b0f12, 255, 6);
+    cv.fill(b.x, b.y, b.w, b.h, 0x18140f, 255, 6);
     cv.stroke(b.x, b.y, b.w, b.h, 2, acc, false, 255, 6);
     Text head;
     head.add("STEP ").num(ui.cursor() + 1).add(GLYPH_DOT "LANE ").num(ui.sel() + 1);
@@ -823,7 +823,7 @@ static void drawTracker(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
     }
     // the bar's beats, and the playhead: a row on the page, the only thing that moves while it plays
     for (int r = 0; r < shown; r += 4) cv.fill(0, kTrackY + r * kTrackRowH, kWidth, kTrackRowH, kStepB4);
-    if (ph >= r0 && ph < r0 + kTrackerRows) cv.fill(0, kTrackY + (ph - r0) * kTrackRowH, kWidth, kTrackRowH, 0x2c353b);
+    if (ph >= r0 && ph < r0 + kTrackerRows) cv.fill(0, kTrackY + (ph - r0) * kTrackRowH, kWidth, kTrackRowH, 0x3a3129);
     for (int r = 0; r < shown; ++r) {
         const int row = r0 + r;
         const int y = kTrackY + r * kTrackRowH;
@@ -868,7 +868,7 @@ static void drawTracker(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
     if (rows > kTrackerRows)
         for (int i = 0; i < rows; ++i) {
             const int x = kTrackX + i * 900 / rows, w = kTrackX + (i + 1) * 900 / rows - x - 1;
-            cv.fill(x, 444, w, 5, i == ph ? kWhite : i >= r0 && i < r0 + kTrackerRows ? mix(acc, 0x000000, 150) : kStepB4);
+            cv.fill(x, 444, w, 5, i == ph ? kWhite : i >= r0 && i < r0 + kTrackerRows ? mix(acc, 0x14110e, 150) : kStepB4);
         }
     if (ui.popover()) drawPopover(cv, ui, acc, popoverBox(cur));
 }
@@ -938,12 +938,12 @@ static void drawSample(Canvas& cv, const Ui& ui, uint32_t acc, const int16_t* pg
         hi16[x] = (int16_t)(lo16[x] + (hh > 1 ? hh : 1));
         pick[x] = f >= s0 && f <= s1 ? 0 : 1;   // dim outside the playing region
     }
-    cv.columns(x0, lo16, hi16, pick, w, acc, 0x2b343a);
+    cv.columns(x0, lo16, hi16, pick, w, acc, 0x3a3129);
     if (sl && sl->frames) {
         for (int k = 0; k < sl->count; ++k) {
             const int x = jr(x0 + (double)sl->s[k].start / sl->frames * w);
             const bool on = ui.sliceEdit() && k == selSlice;
-            cv.fill(x, T + 22, on ? 2 : 1, H - 44, sl->s[k].flags & SLICE_MUTED ? 0x4a5359 : 0xffb13d, on ? 255 : 170);
+            cv.fill(x, T + 22, on ? 2 : 1, H - 44, sl->s[k].flags & SLICE_MUTED ? 0x5a5044 : 0xe2a44c, on ? 255 : 170);
             if (on || sl->count <= 16) {
                 Str<8> n;
                 n.num(k + 1);
@@ -960,14 +960,14 @@ static void drawSample(Canvas& cv, const Ui& ui, uint32_t acc, const int16_t* pg
     }
     if (haveLoop && loopX > 0) {   // where the end melts into the start
         const int fw = jr(loopX / smp.length * w);
-        cv.fill(jr(x0 + s1 * w) - fw, T + 20, fw, H - 40, 0x6fd3ff, 0x38);
-        cv.fill(jr(x0 + s0 * w), T + 20, fw, H - 40, 0x6fd3ff, 0x38);
+        cv.fill(jr(x0 + s1 * w) - fw, T + 20, fw, H - 40, 0x7fb8c8, 0x38);
+        cv.fill(jr(x0 + s0 * w), T + 20, fw, H - 40, 0x7fb8c8, 0x38);
     }
     const double marks[2] = {s0, s1};
     const char* names[2] = {"START", "END"};
     for (int k = 0; k < 2; ++k) {
         const int x = jr(x0 + marks[k] * w);
-        cv.fill(x - 1, T + 22, 2, H - 44, 0xff7e5f);
+        cv.fill(x - 1, T + 22, 2, H - 44, 0xd8805e);
         cv.text(F::kDisplay600_16, marks[k] > 0.9 ? x - 44 : x + 6, T + textTopFromBaseline(F::kDisplay600_16, 62), names[k], kCellText);
     }
     Text t;
@@ -1002,7 +1002,7 @@ static void drawDescFace(Canvas& cv, const Ui& ui, uint32_t acc) {
     const Sound& so = pj.sounds[ui.part()];
     const int W = kWidth, H = kMainH, T = kMainTop, page = ui.page(), pos = ui.lockPos();
     constexpr int kGridRows = 6;   // the faint rules behind the picture, as drawSound's
-    for (int i = 1; i < kGridRows; ++i) cv.fill(0, T + H * i / kGridRows, W, 1, 0x171e23);
+    for (int i = 1; i < kGridRows; ++i) cv.fill(0, T + H * i / kGridRows, W, 1, 0x241e19);
     Text t;
     if (page == kFaceColour || page == kFaceColourDeep) {
         namespace col = engines::colour;
@@ -1055,7 +1055,7 @@ static void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
     int16_t pg[8];
     for (int i = 0; i < 8; ++i) pg[i] = (int16_t)ui.shownValue(page, i);   // an open step lock shows in the picture too
     // grid
-    for (int i = 1; i < 6; ++i) cv.fill(0, T + H * i / 6, W, 1, 0x171e23);
+    for (int i = 1; i < 6; ++i) cv.fill(0, T + H * i / 6, W, 1, 0x241e19);
     const int mid = H / 2 + 10;
     const double amp = 120;
     int16_t ys[kWidth + 1];
@@ -1363,7 +1363,7 @@ static void drawExport(Canvas& cv, const Ui& ui, uint32_t acc) {
     if (ui.exporting()) {
         const ExportStatus& e = ui.exportStatus();
         const int w = 896;
-        cv.fill(32, 300, w, 22, 0x1f2a30, 255, 3);
+        cv.fill(32, 300, w, 22, 0x2c251f, 255, 3);
         cv.fill(32, 300, w * e.percent / 100, 22, acc, 255, 3);
         t.clear();
         if (e.kind == EXPORT_STEMS) t.add("STEM ").num(e.stem).ch('/').num(e.stems).add(GLYPH_DOT);
@@ -1408,7 +1408,7 @@ static void drawHarmony(Canvas& cv, const Ui& ui, uint32_t acc) {
         const int x = 32 + d * (tw + tg);
         const bool lit = live && !(tp.chordFlags & kChordBorrow) && tp.chordDegree == d;
         const bool next = live && !(tp.queuedFlags & kChordBorrow) && tp.queuedDegree == d && tp.queuedSlot != tp.chordSlot;
-        cv.fill(x, ty, tw, th, lit ? acc : 0x10161a, 255, 6);
+        cv.fill(x, ty, tw, th, lit ? acc : 0x1b1713, 255, 6);
         if (next) cv.stroke(x, ty, tw, th, 2, acc, false, 255, 6);
         cv.text(F::kDisplay700_22, x + tw / 2, ty + 18, roman.c_str(), lit ? kDark : kInk, Align::Center);
         cv.text(F::kMono400_16, x + tw / 2, ty + 56, name.c_str(), lit ? kDark : kDim, Align::Center);
@@ -1422,7 +1422,7 @@ static void drawHarmony(Canvas& cv, const Ui& ui, uint32_t acc) {
         Str<12> roman, name;
         chordLabels(pj, borrow ? parallelScale(pj.scale) : pj.scale, sl.degree, pg.stack, roman, name);
         const int x = 32 + i * (sw + sg);
-        cv.fill(x, sy, sw, sh, on ? acc : borrow ? 0x2a1f10 : 0x10161a, 255, 6);
+        cv.fill(x, sy, sw, sh, on ? acc : borrow ? 0x2a1f10 : 0x1b1713, 255, 6);
         if (i == cur) cv.stroke(x, sy, sw, sh, 2, on ? kInk : acc, false, 255, 6);
         cv.text(F::kDisplay700_22, x + sw / 2, sy + 12, roman.c_str(), on ? kDark : borrow ? kAmber : kInk, Align::Center);
         cv.text(F::kMono400_16, x + sw / 2, sy + 46, borrow ? "BORROW" : name.c_str(), on ? kDark : kDim, Align::Center);
@@ -1508,7 +1508,7 @@ static void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
 static void drawFxGraph(Canvas& cv, const Project& pj, int view, int part, int gx, int gy, int gw, int gh, uint32_t acc, const char* title) {
     const int16_t* v = fxValues(pj.fx, view, part);
     auto real = [&](int i) { return fxReal(fxDef(view, i), v[i]); };
-    cv.fill(gx, gy, gw, gh, 0x0b0f12, 255, 6);
+    cv.fill(gx, gy, gw, gh, 0x18140f, 255, 6);
     cv.stroke(gx, gy, gw, gh, 1, kLine, false, 255, 6);
     Text a, b;
     int16_t ys[kWidth + 1];
@@ -1769,7 +1769,7 @@ static void drawRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t
             hi[x] = (int16_t)(lo[x] + (h > 1 ? h : 1));
             pick[x] = 0;
         }
-        cv.columns(mx, lo, hi, pick, mw, acc, 0x2b343a);
+        cv.columns(mx, lo, hi, pick, mw, acc, 0x3a3129);
     }
     if (r.state == REC_DONE) footer(cv, r.clipped ? "CLIPPED: LOWER THE GAIN AND GO AGAIN" : "OK KEEPS IT ON THIS LANE, " GLYPH_RING " DROPS IT, REC GOES AGAIN");
     else if (r.state == REC_IDLE) footer(cv, s.autoCapture ? "REC ARMS: IT STARTS WHEN THE SOUND PASSES THE LINE" : "REC STARTS");
@@ -1783,7 +1783,7 @@ static void drawSave(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     const int part = ui.part();
     cv.text(F::kDisplay700_22, 32, 99, "SAVE PRESET", acc, Align::Left, 35);
     const int gx = 32, gy = 148, gw = 896, gh = 290;
-    cv.fill(gx, gy, gw, gh, 0x0b0f12, 255, 6);
+    cv.fill(gx, gy, gw, gh, 0x18140f, 255, 6);
     cv.stroke(gx, gy, gw, gh, 1, kLine, false, 255, 6);
     // the name: twenty places, the cursor one drawn as a block
     const char* name = ui.saveName();
