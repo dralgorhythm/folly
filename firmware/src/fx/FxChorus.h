@@ -22,9 +22,10 @@ class FxChorus {
     float sinTab_[kTable + 1];
     float ring_[2][kRing];
     int w_ = 0;
-    float sr_ = 44100.0f, phase_ = 0.0f, inc_ = 0.0f, depthMs_ = 0.0f, delayMs_ = 12.0f, fb_ = 0.0f, width_ = 1.0f, toneA_ = 1.0f, hpA_ = 0.0f;
+    static constexpr int kCtl = 16;         // samples per control block: the LFO, the glides and the tone move at this rate (as COLOUR's)
+    float sr_ = 44100.0f, phase_ = 0.0f, inc_ = 0.0f, fb_ = 0.0f, width_ = 1.0f, hpA_ = 0.0f;
     float hpState_[2] = {}, lp_[2] = {};
-    Smooth ret_, delayS_, depthS_, toneS_;
+    Ramp ret_, delayS_, depthS_, toneS_;
     float lfo(float ph) const;
 };
 
