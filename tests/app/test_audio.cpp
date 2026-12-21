@@ -1420,6 +1420,32 @@ static void testFxInstrument(SampleLib* lib) {
         r.run(900);
         ok(r.inst->activeVoices(0) >= 1 && r.inst->activeVoices(0) < 5, "under load a held chord gives up voices: " + std::to_string(r.inst->activeVoices(0)) + " left at level " + std::to_string(r.inst->degradeLevel()));
     }
+    {   // a note the governor lets go stops costing at once, however long its release: it does not climb on for nothing while a tail rings
+        InstRig r(lib);
+        static const audio::Instrument* inst;
+        inst = &*r.inst;
+        r.inst->setLoadSource([]() { return inst->voicePool().inUse() >= 5 ? 0.9f : 0.7f; });   // (one voice fewer is enough)
+        Sound& s = r.pj->sounds[0];
+        makeSound(s, core::unit::Prism, engines::paramsOf);
+        s.voices = 5;
+        s.priority = 0;
+        s.params[engines::prism::SUSTAIN] = 1000;
+        s.params[engines::prism::RELEASE] = 1000;
+        r.run(10);
+        r.inst->beginBlock();
+        for (int k = 0; k < 5; ++k) {
+            NoteStart ns{};
+            ns.pitch = (int8_t)(48 + 3 * k);
+            ns.vel01 = 0.8f;
+            r.inst->noteOn(ns, 0);
+        }
+        float l[32], q[32];
+        r.inst->render(l, q, 32);
+        r.inst->setAutoDegrade(true);
+        r.run(1400);
+        ok(r.inst->activeVoices(0) == 4 && r.inst->degradeLevel() == 1,
+           "one voice given up is enough: " + std::to_string(r.inst->activeVoices(0)) + " left at level " + std::to_string(r.inst->degradeLevel()));
+    }
     {   // effects idle: whatever else is set (returns, tones, a compressor that is off, an amp model OFF, the spare send), the output is the
         // same bit for bit: the parts are summed straight into the output as before
         InstRig a(lib), b(lib);
