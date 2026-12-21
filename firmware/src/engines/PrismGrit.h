@@ -5,7 +5,8 @@
 //            the note), then the converter (sample-and-hold at RATE, mu-law COMPAND, BITS at each capture), the wet/dry MIX and
 //            the drift's level ramp.
 // The maths is lean's; mu-law runs on lean's fast log2/exp2 instead of logf/expm1f (round trip under 16 bits' step, and a
-// capture costs ~40 cycles, not ~250). Seeds come from the hit's tick, so every hit wanders differently and a replay is identical.
+// capture costs ~40 cycles, not ~250). Seeds come from the hit's tick, so every hit wanders differently and a replay is identical; tick
+// 0 on lane 0 takes lean's first-note seed (order 1), so a CATHODE A/B hears the same wander path, not just the same kind.
 #pragma once
 #include <math.h>
 #include <stdint.h>

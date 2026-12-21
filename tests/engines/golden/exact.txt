@@ -145,7 +145,7 @@ engine.PRISM CUTOFF.hi 8894ee373bb65e67
 engine.PRISM CUTOFF.lo 0993bd22ce2b560e
 engine.PRISM DECAY.hi 13949eec072dda4f
 engine.PRISM DECAY.lo 23af7f9d0e32c139
-engine.PRISM DRIFT.hi 8d549a5811ab4f95
+engine.PRISM DRIFT.hi 75dbc72c3b51e911
 engine.PRISM DRIVE.hi 58e52c356d5edb78
 engine.PRISM F DECAY.hi 7ad0be049c343703
 engine.PRISM F DECAY.lo 65c0fba90b0d7da7
@@ -200,7 +200,7 @@ engine.PRISM TUNE.lo 7c3efdcdc824845b
 engine.PRISM VEL CUT.hi f208a781f34c1537
 engine.PRISM VEL CUT.lo 9d829447fe3ae674
 engine.PRISM VEL TIMB.hi 4eff22254f649ccd
-engine.PRISM WOW.hi ca6a8a2af37d573a
+engine.PRISM WOW.hi b9aeb62cade5d8b5
 engine.PRISM default 182980add1d73a38
 engine.STRING BURST.hi 397fd9027b82d084
 engine.STRING BURST.lo 82338f1371c74be0
