@@ -38,6 +38,7 @@ function(with_engines t)
     target_sources(${t} PRIVATE ${_engine_srcs})
     target_link_libraries(${t} PRIVATE fw_dsp)
 endfunction()
+add_compile_definitions(DBOY_LOCKED_CHECK=1)   # every host test that plays checks the sequencer's skipped lock searches against the pool (Sequencer.h stepRead)
 add_compile_definitions(DBOY_PRESET_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../content/presets"
     DBOY_PRESET_MORE="${CMAKE_CURRENT_SOURCE_DIR}/../content/presets2:${CMAKE_CURRENT_SOURCE_DIR}/../content/synthwave:${CMAKE_CURRENT_SOURCE_DIR}/../content/techno:${CMAKE_CURRENT_SOURCE_DIR}/../content/synthpop:${CMAKE_CURRENT_SOURCE_DIR}/../content/trance:${CMAKE_CURRENT_SOURCE_DIR}/../content/ebm:${CMAKE_CURRENT_SOURCE_DIR}/../content/royksopp:${CMAKE_CURRENT_SOURCE_DIR}/../content/delerium:${CMAKE_CURRENT_SOURCE_DIR}/../content/voice")   # the library the tests load: content/presets and the folders the card is also given (tests/app/PresetHost.h)
 add_executable(midi_test midi/test_midi.cpp)
@@ -559,6 +560,14 @@ target_compile_definitions(prebuild_test PRIVATE DBOY_COST_LEAN=1 DBOY_LEAN=1 DB
 target_compile_options(prebuild_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(prebuild_test PRIVATE fw_dsp)
 add_test(NAME prebuild COMMAND prebuild_test)
+
+# LISTEN's host half (firmware/src/audio/Listens.h, U05 #160): columns into ModIn::listen[], the modes, and a DRUM lane that listens.
+add_executable(listens_test audio/test_listens.cpp ${_pool_srcs} ../firmware/src/app/DemoSet.cpp)
+target_include_directories(listens_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
+target_compile_definitions(listens_test PRIVATE DBOY_COST_LEAN=1 DBOY_LEAN=1 DBOY_LEAN_DEFAULT=1 DBOY_OLD_ENGINE=0)
+target_compile_options(listens_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(listens_test PRIVATE fw_dsp)
+add_test(NAME listens COMMAND listens_test)
 
 # Compile each shared firmware source once per set of flags, not once per test binary (CI's host tier was ~1,300 compiles a run on two
 # cores; a header change missed ccache in every copy). Must stay last: it rewrites the executables defined above. A firmware .cpp that

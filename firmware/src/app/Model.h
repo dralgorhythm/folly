@@ -410,8 +410,14 @@ struct Ground {
     Progression prog;  // a new Ground's is one slot on I: a drone
     StepCore steps[cap::kGroundSteps];   // lane i's steps at i * cap::kMaxSteps
     StepLock locks[cap::kGroundLocks];   // the first nLocks, sorted by (pos, key)
+    // A bit per step that may hold locks (lane i, step j: bit j of locked[i]). Clear: the step holds none, so the sequencer skips the pool's
+    // search (P11, K4: the search is cold SDRAM on every playing step). Derived, never saved: the lock functions below keep it (a bit may be
+    // set with no lock left, never clear with one), sanitize() rebuilds it exactly. Not in StepCore::flags: a dozen writers assign that byte whole.
+    uint64_t locked[cap::kLanes];
 };
+static_assert(cap::kMaxSteps <= 64, "a lane's steps fit Ground::locked's word");
 inline int stepPos(int lane, int step) { return lane * cap::kMaxSteps + step; }
+inline bool mayHaveLocks(const Ground& g, int lane, int step) { return (g.locked[lane] >> step) & 1u; }
 inline StepCore& stepAt(Ground& g, int lane, int step) { return g.steps[stepPos(lane, step)]; }
 inline const StepCore& stepAt(const Ground& g, int lane, int step) { return g.steps[stepPos(lane, step)]; }
 inline bool followsProject(const Ground& g) { return g.bpm == kFollowBpm; }
@@ -443,6 +449,7 @@ void clearLaneEngineLocks(Ground& g, int lane);                           // onl
 // Lane `lane`'s locks make way for *n new ones in one move of the pool's tail: returns where they start. The caller writes exactly *n there, sorted by
 // (pos, key), each inside the lane. *n is cut to what the pool holds.
 int openLaneLocks(Ground& g, int lane, int* n);
+void markLocks(Ground& g, int lane);   // lane `lane`'s Ground::locked bits, exact from its locks (the lock functions call it; so may a writer)
 
 // ---- LISTEN (L8): a sound's four columns. The source is a kind plus indexes, never a position in a list that grows with the slots
 enum ListenSource : uint8_t { LSRC_OFF, LSRC_WORLD, LSRC_ZERO, LSRC_VEL, LSRC_VALUE, kListenSources };   // append-only
@@ -497,8 +504,8 @@ struct Project {
 };
 // Pinned so growth is deliberate (the same on ARM, host and WASM). Lives where today's Project does: main.cpp news two (live and scratch) on
 // the SDRAM heap, 2 x 143,136 B today. Grow either: change the number here and say so in the PR.
-static_assert(sizeof(Ground) == 8484, "v10 Ground size moved: 5,120 B steps + 3,072 B locks + heads and worlds");   // H02: +50 B harmony in the lane heads, +24 B the progression, +2 B alignment; H03: +1 B STACK/SPREAD, +3 B alignment
-static_assert(sizeof(Project) == 143200, "v10 Project size moved");   // H02: +1,216 B (16 Grounds x 76 B harmony); H03: +64 B (16 Grounds x 4 B); X04: +72 B FxSettings by sound (10 rows, was 7), +4 B the runtime idle and ampHeld bits; X10: +8 B DELAY and REVERB MODEL, CHARACTER; N09: +4 B COMP DUCK DEPTH, RELEASE
+static_assert(sizeof(Ground) == 8568, "v10 Ground size moved: 5,120 B steps + 3,072 B locks + heads and worlds");   // P11: +80 B the locked bits, +4 B alignment   // H02: +50 B harmony in the lane heads, +24 B the progression, +2 B alignment; H03: +1 B STACK/SPREAD, +3 B alignment
+static_assert(sizeof(Project) == 144544, "v10 Project size moved");   // P11: +1,344 B (16 Grounds x 84 B locked bits and alignment)   // H02: +1,216 B (16 Grounds x 76 B harmony); H03: +64 B (16 Grounds x 4 B); X04: +72 B FxSettings by sound (10 rows, was 7), +4 B the runtime idle and ampHeld bits; X10: +8 B DELAY and REVERB MODEL, CHARACTER; N09: +4 B COMP DUCK DEPTH, RELEASE
 
 // What a unit's parameters are, for sanitize and the builders: the registry's table for `unit` (an engine, or core::unit::Colour) and its
 // count, or nullptr for an id this build lacks. Passed in so the model links no engine code (X02 hands it the registries).
