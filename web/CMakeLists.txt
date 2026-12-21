@@ -49,7 +49,7 @@ string(APPEND _bd "static const WebBackdrop kWebBackdrops[] = {\n${_rows}};\n")
 file(CONFIGURE OUTPUT ${WEB_BD_INC} CONTENT "${_bd}" @ONLY)
 
 # The instrument for the browser: one module for a Web Worker (web/www/engine-worker.js); the page, the worklet and the data are in web/www.
-set(FW_GFX ${FW}/src/gfx/Canvas.cpp ${FW}/src/gfx/Screen.cpp ${FW}/src/views/WorldView.cpp ${FW}/src/gfx/Backdrop.cpp ${FW}/src/gfx/fonts/Fonts.cpp)
+set(FW_GFX ${FW}/src/gfx/Canvas.cpp ${FW}/src/gfx/Screen.cpp ${FW}/src/gfx/Splash.cpp ${FW}/src/gfx/SplashArt.cpp ${FW}/src/views/WorldView.cpp ${FW}/src/gfx/Backdrop.cpp ${FW}/src/gfx/fonts/Fonts.cpp)
 add_executable(drumboy ${CMAKE_CURRENT_SOURCE_DIR}/src/web_api.cpp ${FW_APP} ${FW_AUDIO} ${FW_GFX} ${FW_KERNELS})
 target_include_directories(drumboy PRIVATE ${FW}/src ${ROOT}/tests/app ${CMAKE_CURRENT_BINARY_DIR}/gen)
 target_link_libraries(drumboy PRIVATE fw_dsp)
@@ -71,7 +71,7 @@ set_target_properties(drumboy_hr PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CUR
 
 # The null test: the host's render_song, compiled to WebAssembly and run in Node against the repo's files (web/check_web.sh compares its WAV with the native one).
 set(PRESETS ${ROOT}/content)
-add_executable(render_song_wasm ${ROOT}/tests/app/render_song.cpp ${FW_APP} ${FW_AUDIO} ${FW_KERNELS} ${FW}/src/gfx/Canvas.cpp ${FW}/src/gfx/fonts/Fonts.cpp)   # (the world faces the sequencer links draw on the Canvas)
+add_executable(render_song_wasm ${ROOT}/tests/app/render_song.cpp ${FW_APP} ${FW}/src/app/Starters.cpp ${FW_AUDIO} ${FW_KERNELS} ${FW}/src/gfx/Canvas.cpp ${FW}/src/gfx/fonts/Fonts.cpp)   # (the world faces the sequencer links draw on the Canvas)
 target_include_directories(render_song_wasm PRIVATE ${FW}/src)
 target_link_libraries(render_song_wasm PRIVATE fw_dsp)
 target_compile_definitions(render_song_wasm PRIVATE

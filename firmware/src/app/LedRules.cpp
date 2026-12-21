@@ -23,6 +23,9 @@ LedView ledView(const Ui& ui, uint32_t ms) {
     v.fill = tp.fill != 0;
     v.shownStep = tp.playing ? tp.shownStep : -1;
     v.energy = tp.energy;
+    v.hand = ui.handHeld();
+    v.cards = ui.project().hand;
+    for (int s = 0; s < kTableSlots; ++s) v.table[s] = tp.cards.idAt((CardSlot)s);
     return v;
 }
 
@@ -63,6 +66,20 @@ static uint16_t laneLights(const LedView& v) {
     return bits;
 }
 
+// HAND held: the slots with a card on, the ones on the table blinking slowly
+static uint16_t handKeys(const LedView& v) {
+    uint16_t bits = 0;
+    for (int i = 0; i < cap::kHandSlots && v.cards; ++i) {
+        const uint16_t id = v.cards[i];
+        if (!id) continue;
+        bool down = false;
+        for (uint16_t t : v.table) down = down || t == id;
+        if (!down || slow(v.ms)) bits |= (uint16_t)(1u << i);
+    }
+    return bits;
+}
+
+static bool asksHand(const LedView& v) { return v.hand; }
 static bool asksSteps(const LedView& v) { return v.stepGrid; }
 static bool asksLock(const LedView& v) { return v.lockOnPage; }
 static bool asksLanes(const LedView&) { return true; }
@@ -74,6 +91,7 @@ struct LedRow {
     uint16_t (*answer)(const LedView&);
 };
 static const LedRow kLedRows[] = {
+    {"WHICH CARDS", asksHand, handKeys},
     {"WHICH STEPS", asksSteps, gridKeys},
     {"WHICH STEP IS LOCKED", asksLock, lockKeys},
     {"WHICH LANE", asksLanes, laneLights},

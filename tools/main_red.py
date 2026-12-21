@@ -10,7 +10,7 @@ the range that changed one of those tiers' inputs (tools/ci_changes.py, the same
   none or several  open (or add to) the "main is red" issue with the run and the suspects; a fix merges with merge_pr.py --fix
   runner died      (shutdown signal, cancelled step) start CI on main again instead of blaming a PR; twice in a row is an issue
 """
-import json, os, re, subprocess, sys
+import json, os, re, subprocess, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ci_changes  # noqa: E402
@@ -28,12 +28,23 @@ def git(*args):
     return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout.strip()
 
 
+def job_log(job_id):
+    """A job's log, or "" if GitHub has not archived it yet (it can lag the job's end by a minute): the tier still comes from the job's name."""
+    for wait in (0, 20, 40, 60):
+        time.sleep(wait)
+        try:
+            return gh(f"repos/{REPO}/actions/jobs/{job_id}/logs", raw=True)
+        except subprocess.CalledProcessError:
+            pass
+    return ""
+
+
 def failed_tiers(jobs):
     tiers, infra = set(), True
     for j in jobs:
         if j["conclusion"] != "failure" or j["name"].startswith("revert on red"):
             continue
-        log = gh(f"repos/{REPO}/actions/jobs/{j['id']}/logs", raw=True)
+        log = job_log(j["id"])
         infra = infra and bool(INFRA.search(log))
         failed_steps = [s["name"] for s in j.get("steps", []) if s["conclusion"] == "failure"]
         if j["name"].startswith("check_all") or j["name"].startswith("changes"):

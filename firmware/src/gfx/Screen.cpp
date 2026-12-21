@@ -300,7 +300,8 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     const Place pl = ui.place();
     Str<24> name, cap;
     uint32_t nameC = acc;
-    if (ui.stepRecording()) { name.add("REC"); nameC = kWarn; }
+    if (ui.stepRecording()) { name.add("REC"); nameC = kWarn; }   // the lane keys write steps (L9): the pill says so
+    else if (ui.handHeld()) name.add("HAND");                       // the lane keys are the hand's cards
     else if (ui.lockOpen()) { name.add("LOCK L").num(ui.lockLane() + 1).add(" S").num(ui.lockIdx() + 1); nameC = kLock; }
     else if (pl != Place::Count) {
         name.add(viewOf(pl).name);
@@ -1802,6 +1803,40 @@ static void drawShiftMap(Canvas& cv, const Ui& ui, uint32_t acc) {
         }
 }
 
+// HAND held (design L15, section 11 rule 5: a hold is a peek): the table's three cards on top, then the hand, one row per lane key, its name,
+// its slot and its plain line; a card that is on the table is lit (its key lifts it).
+static void drawHand(Canvas& cv, const Ui& ui, uint32_t acc) {
+    const Project& pj = ui.project();
+    const CardTable& table = ui.transport().cards;
+    constexpr int kTop = 92, kSlotW = 288, kSlotH = 50, kSlotGap = 16, kRowsTop = 152, kRowPitch = 29, kX = 48, kW = kWidth - 2 * kX;
+    static constexpr const char* kSlotName[] = {"WHEN", "WHAT", "WHERE"};
+    static_assert(sizeof(kSlotName) / sizeof(kSlotName[0]) == kTableSlots, "a name per table slot");
+    cv.fill(0, kTop - 6, kWidth, kPillY - kTop, kScreenBg, 235);
+    const int sx0 = (kWidth - kTableSlots * kSlotW - (kTableSlots - 1) * kSlotGap) / 2;
+    for (int s = 0; s < kTableSlots; ++s) {
+        const CardDef* d = cardById(table.idAt((CardSlot)s));
+        const int x = sx0 + s * (kSlotW + kSlotGap);
+        capsule(cv, x, kTop, kSlotW, kSlotH, d ? acc : 0);
+        cv.text(F::kDisplay600_16, x + kSlotW / 2, kTop + 5, kSlotName[s], kCapMute, Align::Center, kLs02, kSlotW - 8);
+        cv.text(F::kDisplay700_16, x + kSlotW / 2, kTop + 25, d ? d->name : GLYPH_DOT, d ? kCapInk : kDim, Align::Center, kLs02, kSlotW - 8);
+    }
+    for (int i = 0; i < cap::kHandSlots; ++i) {
+        const uint16_t id = pj.hand[i];
+        const CardDef* d = cardById(id);
+        const int y = kRowsTop + i * kRowPitch;
+        const bool down = d && d->slot != CardSlot::None && table.idAt(d->slot) == id;
+        if (down) cv.fill(kX, y, kW, kRowPitch - 3, acc, kCapLitAlpha, 4);
+        Str<4> no;
+        no.num(i + 1);
+        cv.text(F::kMono600_16, kX + 30, y + 4, no.c_str(), d ? kCapInk : kDim, Align::Right);
+        if (!d) continue;
+        cv.text(F::kDisplay700_16, kX + 44, y + 4, d->name, down ? acc : kCapInk, Align::Left, kLs02, 236);
+        const char* tag = d->slot == CardSlot::None ? "STARTER" : kSlotName[(int)d->slot];
+        cv.text(F::kDisplay600_16, kX + 290, y + 4, tag, kCapMute, Align::Left, kLs02, 72);
+        cv.text(F::kDisplay600_16, kX + 370, y + 4, d->plain, kDim, Align::Left, 0, kW - 374);
+    }
+}
+
 void drawScreen(Canvas& cv, const Ui& ui) {
     UiFrameState f;   // what the interrupt moves, copied once: every part of this frame agrees
     ui.frame(f);
@@ -1820,7 +1855,8 @@ void drawScreen(Canvas& cv, const Ui& ui) {
     cv.pushClip(0, kMainTop, kWidth, kMainH);
     kModeViews[(int)ui.mode()].draw(cv, ui, f, acc);
     cv.popClip();
-    if (f.shiftMap) drawShiftMap(cv, ui, acc);
+    if (f.hand) drawHand(cv, ui, acc);
+    else if (f.shiftMap) drawShiftMap(cv, ui, acc);
     drawFrame(cv, ui, f, acc);
     // the toast: centred, 100 px above the bottom
     if (const char* msg = ui.toast()) {
@@ -1839,14 +1875,6 @@ void drawScreen(Canvas& cv, const Ui& ui) {
         cv.fill(bx, ty, bw < kWidth - 8 ? bw : kWidth - 8, 37, acc, 255, 4);
         cv.text(F::kDisplay700_16, bx + 16, ty + 8, m.c_str(), kDark, Align::Left, kLs10, kWidth - 8 - 32);
     }
-}
-
-// The start-up mark: the product's name (R01 #317, R03 #319).
-constexpr const char kMark[] = "FOLLY";
-
-void drawMark(Canvas& cv) {
-    cv.begin(kScreenBg);
-    cv.text(F::kDisplay600_18, kWidth / 2, (kHeight - F::kDisplay600_18.lineHeight()) / 2, kMark, kDim, Align::Center, kLs10);
 }
 
 }  // namespace gfx

@@ -19,6 +19,7 @@ void ProjectMode::bindings(Bind b[8]) const {
             return;
         }
         setBind(b, 0, BD::MidiCh); setBind(b, 1, BD::MidiNote); setBind(b, 2, MidiShared);
+        setBind(b, 4, BD::PartVoices, row_ - 1); setBind(b, 5, BD::PartPrio, row_ - 1);   // the lane's sound's setup, off MIX since design 5 (C4)
         return;
     }
     setBind(b, 4, CardSlot);
