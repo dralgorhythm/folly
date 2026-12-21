@@ -242,7 +242,7 @@ void browseKits() {
             kitBefore = rr.pj->kit;
             memcpy(before, rr.pj->sounds, sizeof before);
             fxBefore = rr.pj->fx;
-            key(rr, app::Key::File);
+            key(rr, app::Key::PartK);
             for (int i = 0; i < 30; ++i) rr.ui->turn(0, -1);
             CHECK(rr.ui->browseKits(), "ENGINE turned left lists KITS");
             key(rr, app::Key::Down);
@@ -327,7 +327,7 @@ void browseAlts() {
         if (b == postAt) {
             memcpy(before, rr.pj->sounds, sizeof before);
             fxBefore = rr.pj->fx;
-            key(rr, app::Key::File);
+            key(rr, app::Key::PartK);
             for (int i = 0; i < 30 && !rr.ui->browseAlts(); ++i) rr.ui->turn(0, -1);
             CHECK(rr.ui->browseAlts() && rr.ui->browseCount() == 1 && rr.ui->browseAltRole() == (int)app::Role::Kick, "ENGINE turned left of ALL lists the lane's KICK alternates (%d)", rr.ui->browseCount());
             key(rr, app::Key::Ok);

@@ -8,7 +8,11 @@
 // compile time ("LOADING" GLYPH_ELLIPSIS): the toast table (app/Toasts.h) is static strings.
 #define GLYPH_DOT " \xC2\xB7 "         // " · ", the separator between the parts of a message
 #define GLYPH_MIDDOT "\xC2\xB7"        // "·" on its own
-#define GLYPH_RING "\xE2\x97\x8B"      // "○", the CLEAR key as it is printed
+#define GLYPH_RING "\xE2\x97\x8B"      // "○", the CLEAR key as it is printed: the small ring
+// The keys' other printed symbols (private codepoints, drawn by tools/gen_fonts.py). A screen that names a key shows its symbol: no key says OK or SHIFT.
+#define GLYPH_OK "\xEE\x80\x80"        // three vertical bars
+#define GLYPH_SHIFT "\xEE\x80\x88"     // nine dots
+#define GLYPH_REC "\xEE\x80\x8A"       // the large ring
 #define GLYPH_DISC "\xE2\x97\x8F"      // "●", the ADD key
 #define GLYPH_ENDASH "\xE2\x80\x93"    // "–", no value
 #define GLYPH_ELLIPSIS "\xE2\x80\xA6"  // "…"

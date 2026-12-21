@@ -108,6 +108,9 @@
     X(PatternEmptied, "P# EMPTIED")                         \
     X(NothingToUndo, "NOTHING TO UNDO")                     \
     X(Undone, "UNDONE: @")                                  \
+    X(AgainLeavesSong, "AGAIN LEAVES THIS SONG")            \
+    X(AgainUndoesSave, "AGAIN UNDOES THE SAVE")             \
+    X(AgainUndoes, "AGAIN UNDOES @")                        \
     X(UndoneLocksLost, "UNDONE, # LOCKS LOST")              \
     X(NotUndone, "NOT UNDONE")                              \
     X(NoMemoryForUndo, "NO MEMORY FOR UNDO")                \
@@ -127,8 +130,9 @@
     X(CathodeSoundsReset, "# CATHODE SOUNDS RESET")         \
     X(SavedToSlot, "SAVED TO SLOT #")                       \
     X(OverwroteSlot, "OVERWROTE SLOT #")                    \
-    X(NewDealsASong, "NEW DEALS A SONG")                    \
-    X(FactoryStays, "FACTORY STAYS AS IS")                  \
+    X(UnsavedAgainLoads, "UNSAVED: AGAIN LOADS")            \
+    X(AgainReplaces, "AGAIN REPLACES @")                    \
+    X(NoEmptySlot, "NO EMPTY SLOT")                         \
     X(FactoryCantDelete, "FACTORY CAN'T BE DELETED")        \
     X(PickASlotFirst, "PICK A SLOT FIRST")                  \
     X(CardError, "CARD ERROR: RESTART")                     \
@@ -158,7 +162,7 @@
     X(CloseLockFirst, "CLOSE THE LOCK FIRST")               \
     X(NameNeedsALetter, "NAME NEEDS A LETTER")              \
     X(PresetGone, "PRESET TO REPLACE GONE")                 \
-    X(ReplaceAgain, "OK AGAIN REPLACES @")                  \
+    X(ReplaceAgain, GLYPH_OK " AGAIN REPLACES @")                  \
     X(PresetSaved, "@ SAVED")                               \
     X(NoPresetFolder, "NO PRESET FOLDER")                   \
     X(PresetListFull, "PRESET LIST FULL")                   \
@@ -188,7 +192,7 @@
     X(TakeNotKept, "TAKE NOT KEPT")                         \
     X(TakeKept, "@ KEPT")                                   \
     X(RecDisarmed, "REC DISARMED")                          \
-    X(RecAgainDrops, "REC AGAIN DROPS TAKE")                \
+    X(RecAgainDrops, GLYPH_REC " AGAIN DROPS TAKE")                \
     X(NoRoomForTakes, "NO ROOM FOR TAKES")                  \
     X(SampleListFull, "SAMPLE LIST FULL")                   \
     X(WaitingForSound, "WAITING FOR SOUND")                 \

@@ -272,6 +272,14 @@ target_compile_definitions(screens_golden_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_G
 target_compile_options(screens_golden_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME screens_golden COMMAND screens_golden_test)
 
+# Someone's first song on the panel, and every key once on every page: no slip loses a song (tests/app/test_first_time.cpp)
+add_executable(first_time_test app/test_first_time.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(first_time_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(first_time_test)
+target_compile_definitions(first_time_test PRIVATE DBOY_ALL_PHRASES=1)
+target_compile_options(first_time_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME first_time COMMAND first_time_test)
+
 # board/Lcd.cpp's presenter on a fake bus (tests/board): the tiles it sends against the plain presenter's, for every screen state, animations, the
 # forced full resends, frames over several passes and random display lists. Prints the host time per frame.
 add_executable(lcd_test board/test_lcd.cpp board/FakeLcdBus.cpp ../firmware/src/board/Lcd.cpp
@@ -320,7 +328,7 @@ add_test(NAME leds COMMAND leds_test)
 # and diffed here, so the page cannot go stale (DBOY_UPDATE_GOLDEN=1 tests/build/keymap_test rewrites both).
 add_executable(keymap_test app/test_keymap.cpp ../firmware/src/app/modes/Views.cpp)
 target_include_directories(keymap_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
-target_compile_definitions(keymap_test PRIVATE DBOY_KEYMAP_DOC="${CMAKE_CURRENT_SOURCE_DIR}/../docs/KEYMAP.md"
+target_compile_definitions(keymap_test PRIVATE DBOY_KEYMAP_DOC="${CMAKE_CURRENT_SOURCE_DIR}/../docs/KEYMAP.md" DBOY_PANEL_JS="${CMAKE_CURRENT_SOURCE_DIR}/../web/www/panel.js"
     DBOY_KEYMAP_PAGE="${CMAKE_CURRENT_SOURCE_DIR}/../docs/keymap.html")
 target_compile_options(keymap_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 with_engines(keymap_test)
@@ -414,6 +422,7 @@ target_compile_options(hot_set_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME hot_set COMMAND hot_set_test)
 add_test(NAME sound_ids COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/sound_ids.sh)   # S02: nothing outside the model and file code is keyed by kParts
 add_test(NAME knob_names COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/knob_names.sh)   # control clarity: knobs are named by label, never numbered (ceiling only goes down)
+add_test(NAME key_names COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/key_names.sh)   # the device names a key by the symbol printed on it
 add_test(NAME toasts COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/toasts.sh)   # design 11.5: every toast is a row of app/Toasts.h (4 words, 24 characters)
 # web/www/web-state.js: the page's reading of wb_state, made from web/src/WebState.def (tools/gen_web_state.cpp; check_all.sh checks it)
 add_executable(web_state ../tools/gen_web_state.cpp)

@@ -5,6 +5,7 @@
 #include "app/KitSwap.h"
 #include "app/Panel.h"
 #include "app/Roles.h"
+#include "app/modes/Views.h"
 #include "engines/ColourParams.h"
 #include "engines/Registry.h"
 #include "audio/Sounds.h"
@@ -290,18 +291,18 @@ bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
         case Bank: c.label.add(p_.isSamplerPart(part) ? "ROLE" : "ENGINE"); c.value.add("ALTERNATES"); return true;
         case Category: c.label.add("ROLE"); c.value.add(altRole() ? roleDesc((uint8_t)altRole()).name : "NONE"); c.ro = true; return true;
         case BrowseLane: c.label.add("LANE"); c.value.add("LANE ").num(p_.ps.sel + 1); c.col = kPartHex[part]; return true;
-        case Instrument: c.label.add("SHIFT + OK"); c.value.add("PUTS ON NOW"); c.ro = true; return true;
-        case BrowseOk: c.label.add("OK"); c.value.add(p_.transport().playing ? "PUTS IT ON AT THE BAR" : "PUTS IT ON"); c.ro = true; return true;
-        case BrowsePreview: c.label.add("UNDO"); c.value.add("SHIFT + " GLYPH_RING); c.ro = true; return true;
+        case Instrument: c.label.add(GLYPH_SHIFT " + " GLYPH_OK); c.value.add("PUTS ON NOW"); c.ro = true; return true;
+        case BrowseOk: c.label.add(GLYPH_OK); c.value.add(p_.transport().playing ? "PUTS IT ON AT THE BAR" : "PUTS IT ON"); c.ro = true; return true;
+        case BrowsePreview: c.label.add("UNDO"); c.value.add("RIGHT S"); c.ro = true; return true;
         default: break;
     }
     if (kits_) switch (bd.id) {
         case Bank: c.label.add(p_.isSamplerPart(part) ? "ROLE" : "ENGINE"); c.value.add("KITS"); return true;
         case Category: c.label.add("KITS"); c.value.add("EVERY LANE"); c.ro = true; return true;
         case BrowseLane: c.label.add("LANE"); c.value.add("ALL"); c.ro = true; return true;
-        case Instrument: c.label.add("SHIFT + OK"); c.value.add("SWAPS NOW"); c.ro = true; return true;
-        case BrowseOk: c.label.add("OK"); c.value.add(p_.transport().playing ? "SWAPS AT THE BAR" : "SWAPS IT"); c.ro = true; return true;
-        case BrowsePreview: c.label.add("UNDO"); c.value.add("SHIFT + " GLYPH_RING); c.ro = true; return true;
+        case Instrument: c.label.add(GLYPH_SHIFT " + " GLYPH_OK); c.value.add("SWAPS NOW"); c.ro = true; return true;
+        case BrowseOk: c.label.add(GLYPH_OK); c.value.add(p_.transport().playing ? "SWAPS AT THE BAR" : "SWAPS IT"); c.ro = true; return true;
+        case BrowsePreview: c.label.add("UNDO"); c.value.add("RIGHT S"); c.ro = true; return true;
         default: break;
     }
     switch (bd.id) {
@@ -317,7 +318,7 @@ bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
             return true;
         case Scroll: c.label.add("SCROLL"); c.value.num(idx_ + 1).ch('/').num(count()); return true;
         case Scroll3: c.label.add("SCROLL x3"); c.value.num(idx_ + 1).ch('/').num(count()); return true;
-        case BrowseOk: c.label.add("OK"); c.value.add("LOADS IT"); c.ro = true; return true;   // the keys that act here, as PROJECT's SD CARD line says its own
+        case BrowseOk: c.label.add(GLYPH_OK); c.value.add("LOADS IT"); c.ro = true; return true;   // the keys that act here, as PROJECT's SD CARD line says its own
         case BrowsePreview: c.label.add("SCROLLING"); c.value.add("PLAYS IT"); c.ro = true; return true;
         default: return false;
     }
@@ -373,10 +374,10 @@ bool BrowseMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     }
 }
 
-// the list: up and down move through it, left and right the categories, OK loads; FILE again goes back (from another mode it opens BROWSE: Panel::pressKey)
+// the list: up and down move through it, left and right the categories, OK loads; its key again goes back (from another mode it opens BROWSE: Panel::pressKey)
 bool BrowseMode::key(Key k) {
+    if (k == viewOf(Place::File).key) { p_.goBack(); return true; }
     switch (k) {
-        case Key::File: p_.goBack(); return true;
         case Key::Up: move(-1); return true;
         case Key::Down: move(1); return true;
         case Key::Left: catStep(-1); return true;
