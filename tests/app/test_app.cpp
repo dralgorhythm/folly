@@ -2883,6 +2883,32 @@ static void testSampleBrowser() {
         ok(r.ui->browseCat() == 0 && r.ui->browseItem(r.ui->browseIdx()) == r.lane(7).sample(), "ALL stays the list's first, on the same sample");
     }
 
+    {   // ROLE (C11): on a sampler lane the ENGINE knob's place filters by role, the card's tags or else the folder's name
+        Card r;
+        r.key(Key::File);
+        ok(r.label(0) == "ROLE" && r.val(0) == "ALL", "a sampler lane's BROWSE has ROLE where a synth lane has ENGINE: " + r.label(0) + " " + r.val(0));
+        r.turn(1, -40);
+        const int all = r.ui->browseCount();
+        r.turn(0, 2);
+        int snares = 0;
+        for (int i = 0; i < r.lib->count; ++i) snares += r.lib->items[i].role == (uint8_t)Role::Snare;
+        bool only = r.ui->browseCount() > 0;
+        for (int k = 0; k < r.ui->browseCount(); ++k) only = only && r.lib->items[r.ui->browseItem(k)].role == (uint8_t)Role::Snare;
+        ok(r.val(0) == "SNARE" && r.ui->browseCount() == snares && only && snares == r.lib->catSize(r.cat("SNARE")) + r.lib->catSize(r.cat("CLAP")),
+           "ROLE SNARE lists the Snare and Clap folders' samples, ALL folders: " + std::to_string(r.ui->browseCount()));
+        r.key(Key::Right);
+        r.key(Key::Right);
+        ok(r.ui->browseCat() == r.cat("SNARE") && r.ui->browseCount() == r.lib->catSize(r.cat("SNARE")), "a folder narrows it again: " + std::string(r.lib->cats[r.ui->browseCat()]));
+        r.key(Key::Right);
+        ok(r.ui->browseCount() == 0 && r.ui->browseItem(0) < 0, "a folder of another role lists nothing");
+        r.turn(0, -2);
+        ok(r.val(0) == "ALL", "back to ALL");
+        r.turn(1, -40);
+        ok(r.ui->browseCount() == all, "every sample again");
+        r.turn(0, -1);
+        ok(r.val(0) == "KITS", "and KITS left of it");
+    }
+
     {   // the card is read for each audition: a fast knob must not queue them up
         Card r;
         r.sv.auditions.clear();

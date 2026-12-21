@@ -8,6 +8,7 @@
 #include <memory>
 #include <string>
 
+#include "app/Roles.h"
 #include "app/SampleBrowser.h"
 
 using namespace app;
@@ -254,7 +255,47 @@ static void auditionTests() {
     ok(r.b->auditionWaiting() == 6 && r.b->pump(0xFFFFFFF8u + 140u).id == Toast::None && sv.lastSample == 6, "the debounce survives the millisecond clock wrapping");
 }
 
+// C11: a folder's TAGS.TXT, the folder name as a role, the key a pitched sample is tuned to
+static void tagTests() {
+    ok(SampleLib::roleOfFolder("KICK") == (uint8_t)Role::Kick && SampleLib::roleOfFolder("Hats") == (uint8_t)Role::Hat &&
+           SampleLib::roleOfFolder("ATTIC SNARE") == (uint8_t)Role::Snare && SampleLib::roleOfFolder("Hihat") == (uint8_t)Role::Hat &&
+           SampleLib::roleOfFolder("Cymbal") == (uint8_t)Role::Ride && SampleLib::roleOfFolder("my_pads") == (uint8_t)Role::Pad,
+       "a folder's last word is its role, plurals and sample_prep's words too");
+    ok(SampleLib::roleOfFolder("FOLEY") == 0 && SampleLib::roleOfFolder("") == 0 && SampleLib::roleOfFolder("S") == 0 && SampleLib::roleOfFolder("ARP") == 0,
+       "a folder with no role word, or a KIND that is no sound's role, has none");
+    std::unique_ptr<SampleLib> lib{new SampleLib};
+    const char* paths[4] = {"KEYS/Rhodes C3.wav", "KEYS/Bell.wav", "KEYS/kick one.wav", "KEYS/Long Pad.wav"};
+    for (int i = 0; i < 4; ++i) {
+        SampleItem& it = lib->items[i];
+        memset(&it, 0, sizeof it);
+        it.path = paths[i];
+    }
+    lib->count = 4;
+    const char text[] = "# path\trole\troot\trms_db\tbpm\tseconds\nRhodes C3.wav\tCHORD\t48\t-20.0\t-\t1.2\r\nbell.WAV\tLEAD\t-\t-18\t-\t0.4\n"
+                        "KICK ONE.wav\tKICK\t36\nnot here.wav\tLEAD\t60\nLong Pad.wav\tBREAK\t200\t-30";
+    ok(lib->applyTags(0, 4, text, sizeof text - 1) == 4, "four lines name a sample (one names none)");
+    ok(lib->items[0].role == (uint8_t)Role::Chord && lib->items[0].root == 48, "role and root, CRLF and all");
+    ok(lib->items[1].role == (uint8_t)Role::Lead && lib->items[1].root == 0, "capitals do not count; - is no root");
+    ok(lib->items[2].role == (uint8_t)Role::Kick && lib->items[2].root == 36, "a root on a drum is kept");
+    ok(lib->items[3].role == 0 && lib->items[3].root == 0, "the last line with no newline is read; BREAK is no role here, 200 no note");
+    // read a piece at a time, as Card does: a cut line waits for the rest
+    std::unique_ptr<SampleLib> two{new SampleLib};
+    for (int i = 0; i < 4; ++i) two->items[i] = lib->items[i], two->items[i].role = two->items[i].root = 0;
+    two->count = 4;
+    size_t used = 0;
+    const size_t cut = 60;   // inside the Rhodes line
+    ok(two->applyTags(0, 4, text, cut, &used) == 0 && used > 0 && used < cut, "a cut line is left over");
+    std::string rest = std::string(text + used, sizeof text - 1 - used);
+    ok(two->applyTags(0, 4, rest.c_str(), rest.size()) == 4 && two->items[0].root == 48 && two->items[3].role == 0, "then read whole");
+    // the key: a pitched Harmony or Air sample's root goes to the project's key, the nearer way; drums stay
+    ok(lib->keyShift(0, 0) == 0 && lib->keyShift(0, 2) == 2 && lib->keyShift(0, 9) == -3 && lib->keyShift(0, 6) == 6 && lib->keyShift(0, 7) == -5,
+       "C3 to D is up 2, to A down 3, to F# up 6, to G down 5");
+    ok(lib->keyShift(1, 5) == 0 && lib->keyShift(2, 5) == 0 && lib->keyShift(-1, 5) == 0 && lib->keyShift(9, 5) == 0,
+       "no root, a drum, no such sample: as it is");
+}
+
 int main() {
+    tagTests();
     sampleKnobTests();
     folderKnobTests();
     rememberTests();

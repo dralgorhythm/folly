@@ -202,6 +202,33 @@ static int byPath(const void* a, const void* b) {
     return strcmp(static_cast<const SampleItem*>(a)->path, static_cast<const SampleItem*>(b)->path);   // folder, then name
 }
 
+// A folder's TAGS.TXT (SampleLib::applyTags), read a piece at a time: a card's folder of a few hundred files has a few kilobytes of it.
+static void readTags(SampleLib& lib, int first, const char* dirPath) {
+    if (first >= lib.count) return;
+    char path[96];
+    strncpy(path, dirPath, sizeof(path) - 1);
+    path[sizeof(path) - 1] = 0;
+    strncat(path, "/TAGS.TXT", sizeof(path) - strlen(path) - 1);
+    if (f_open(&gFile, path, FA_READ) != FR_OK) return;   // (nothing else is open while the card is indexed)
+    constexpr size_t kBuf = 1024;
+    char* buf = new char[kBuf];   // for the read only: no lasting RAM
+    size_t have = 0;
+    while (buf) {
+        UINT got = 0;
+        if (f_read(&gFile, buf + have, (UINT)(kBuf - have), &got) != FR_OK) break;
+        have += got;
+        const bool last = got == 0 || have < kBuf;
+        size_t used = 0;
+        lib.applyTags(first, lib.count, buf, have, last ? nullptr : &used);
+        if (last) break;
+        if (used == 0) used = have;   // a line longer than the buffer: passed over
+        memmove(buf, buf + used, have - used);
+        have -= used;
+    }
+    delete[] buf;
+    f_close(&gFile);
+}
+
 int Card::indexSamples(SampleLib& lib) {
     if (!mounted()) return 0;
     if (!paths_) { paths_ = new char[kPathPool]; pathsCap_ = kPathPool; }
@@ -223,6 +250,7 @@ int Card::indexSamples(SampleLib& lib) {
         char dirPath[80] = "Sample/";
         strncat(dirPath, folder, sizeof(dirPath) - strlen(dirPath) - 1);
         if (f_opendir(&sub, dirPath) != FR_OK) continue;
+        const int first = lib.count;
         while (f_readdir(&sub, &fi) == FR_OK && fi.fname[0]) {
             if (!isWav(fi) || lib.count >= kMaxSamples) continue;
             const size_t need = strlen(folder) + 1 + strlen(fi.fname) + 1;
@@ -242,6 +270,9 @@ int Card::indexSamples(SampleLib& lib) {
             it.path = path;
         }
         f_closedir(&sub);
+        const uint8_t role = SampleLib::roleOfFolder(folder);   // (a folder's TAGS.TXT says better, file by file)
+        for (int i = first; i < lib.count; ++i) lib.items[i].role = role;
+        readTags(lib, first, dirPath);
     }
     f_closedir(&top);
     // sorted by folder and name, so the numbers a project stores mean the same samples while the card is the same

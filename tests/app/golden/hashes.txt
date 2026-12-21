@@ -31,7 +31,7 @@ osc-bank 053d02af9d91ab00
 osc-bank-missing e0e0fc6156d35b18
 osc1 1ae739ef611e4aa6
 picker-end 0d11e61a9588a0e9
-picker-file a01eb115533a6cde
+picker-file 608497b15cb5ae33
 picker-folder 09172b7bbba84107
 picker-lock 47939896e9b0e946
 picker-moved 279c4198ad5ec41b
