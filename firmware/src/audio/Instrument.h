@@ -74,6 +74,9 @@ class Instrument : public AudioRenderer, public app::NoteSink {
 
     // app::NoteSink (called by the sequencer inside render)
     int32_t noteOn(const app::NoteStart& n, int offset) override;
+    uint8_t reserveAhead(int lane, const app::Lock* locks, int n) override;
+    void releaseAhead(uint8_t handle) override;
+    int aheadHeld() const;   // handles in use (tests: every reserve met its release)
     void noteOff(int part, int32_t handle, int offset) override;
     void sliceCut(int part, int lane) override { sampler_[part].cut(lane + 1); }
     // a step's effects locks (sends, the amp's knobs): the project's settings with them laid over for the step's length
@@ -289,6 +292,11 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     struct Ahead { volatile uint8_t state = 0; uint8_t n = 0; uint32_t gen = 0; const engines::EngineDesc* engine = nullptr; app::Lock locks[app::kLocksPerStep]; };
     Ahead aheadOf_[app::kSounds];
     AheadCounts ahead_;
+    // reserveAhead's locks: two steps in flight per lane (the one sounding, the one read ahead). The audio interrupt alone touches it.
+    struct Reserved { uint8_t refs = 0, lane = 0, n = 0; app::Lock locks[app::kLocksPerStep]; };
+    static constexpr int kReserved = cap::kLanes * 2;
+    Reserved reserved_[kReserved];
+    int takeAhead(uint8_t handle, app::Lock* out);   // the handle's locks into out (their count), and one release
     sounds::Table aheadTable_;       // prebuild's resolved sound (main loop)
     bool aheadFits(int p, const app::Lock* locks, int n) const;
     VoiceState voices_[app::kSounds][CathodePart::kVoices];

@@ -32,6 +32,10 @@ struct NoteStart {
     uint8_t rank;          // 0 a step's; a world hit's rank (design L4), what Energy cuts on
     uint8_t nLocks;
     Lock locks[kLocksPerStep];
+    // The step's locks as the sink holds them from the read (NoteSink::reserveAhead), or kNoAhead: `locks` above. The sink lets go of it at noteOn;
+    // a reserved start that never gets there (dropped, stopped, silenced) is released by the sequencer (releaseAhead).
+    static constexpr uint8_t kNoAhead = 0xFF;
+    uint8_t ahead = kNoAhead;
 };
 
 class NoteSink {
@@ -48,6 +52,11 @@ class NoteSink {
     virtual void fxSet(int lane, int part, const Lock* locks, int n, uint32_t token, int offset) {}
     virtual void fxRelease(int lane, uint32_t token, int offset) {}
     virtual void fxReleaseAll() {}
+    // A step's locks, read ahead of its line (X03b): the sink keeps them, a start names them by the handle (NoteStart::ahead), so a queued start
+    // carries no Lock[]. Starts on one lane with the same locks share a handle (one reserve each, one release each). kNoAhead: nothing kept
+    // (no room, or a sink that keeps none): the start carries its locks itself.
+    virtual uint8_t reserveAhead(int lane, const Lock* locks, int n) { return NoteStart::kNoAhead; }
+    virtual void releaseAhead(uint8_t handle) {}
 };
 
 class Sequencer {
