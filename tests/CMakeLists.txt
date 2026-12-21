@@ -343,6 +343,9 @@ add_executable(render_song app/render_song.cpp
 target_include_directories(render_song PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(render_song PRIVATE fw_dsp)
 target_compile_options(render_song PRIVATE -Wall -Wextra -Wno-unused-parameter)
+# The plain build says on every run that it is not the board's voice (AGENTS house style: audio for ears comes from the board's voice).
+add_test(NAME render_song_warns COMMAND render_song ${CMAKE_CURRENT_BINARY_DIR}/render_song_warns.wav 0.1)
+set_tests_properties(render_song_warns PROPERTIES PASS_REGULAR_EXPRESSION "NOT the board's voice")
 # Feel test 10's dynamic half (D04): the demo set's STAB brightens with Sandpile TENSION. Listens run only on the lean voice, so it builds as the
 # board does (DBOY_LEAN), from render_song's sources.
 get_target_property(_render_srcs render_song SOURCES)
