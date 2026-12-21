@@ -215,9 +215,10 @@ __attribute__((noinline)) void Sequencer::playLive(int frames) {   // (out of li
         e.note.vel01 = (float)(h.vel / 127.0 * laneLevel(li));
         e.note.slice = -1;
         e.note.sampler = smp ? 1 : 0;
-        const Follow f = smp ? Follow::Free : Harmony::followOf(head(li));   // a KEY or CHORD lane plays its BASE in the chord sounding now
+        const Follow f = Harmony::followOf(head(li));   // a KEY or CHORD lane plays its BASE in the chord sounding now (a sampler: over its tonic, smpTonic)
         const int notch = head(li).base + (h.notch == kLiveBase ? 0 : h.notch);   // a note key (H04c): notches over BASE
-        e.note.pitch = (int8_t)(smp ? 0 : clampi(f == Follow::Free ? scaled(laneRoot(li)) : harm_.note(laneRoot(li), f, notch, harm_.sounding()), 0, 127));
+        const int pitch = f == Follow::Free ? (smp ? 0 : scaled(laneRoot(li))) : harm_.note(laneRoot(li), f, notch, harm_.sounding()) - (smp ? smpTonic(li) : 0);
+        e.note.pitch = (int8_t)clampi(pitch, smp ? -48 : 0, smp ? 48 : 127);
         e.note.tick = core::tickOf(tp_.gstep >= 0 ? (uint32_t)tp_.gstep : 0u, 0);
         tp_.hitAtMs[li] = lastMs_;
         probe(ProbeKind::Hit, e.note.tick, li, (uint8_t)core::Origin::Live, h.vel);
@@ -456,6 +457,12 @@ void Sequencer::findFollowers(uint32_t lanes) {
     }
 }
 
+// A KEY or CHORD sampler lane (C11b): the harmony's notes, strays and all, as semitones over the lane's tonic (Sequencer.h smpTonic)
+__attribute__((noinline)) void Sequencer::toTonic(int li, int* notes, int n) const {
+    const int t = smpTonic(li);
+    for (int k = 0; k < n; ++k) notes[k] -= t;
+}
+
 void Sequencer::echoNote(const Ev& src, int target, int raw) {
     for (uint32_t fl = followers_[target]; fl; fl &= fl - 1) {
         const int f = __builtin_ctz(fl);
@@ -590,7 +597,7 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
     if (ring_) ring_->keep(li, tick, pat < kGrounds ? pat : 0, st.note, st.vel, st.gate, i);   // what PRINT keeps (app/Print.h)
     const bool smp = laneSampler(li);
     // one step becomes one or more notes: a single note, a chord (all at once, or strummed), or an arpeggio spread over the step
-    const Follow f = smp ? Follow::Free : Harmony::followOf(head(li));   // a sampler lane reads the note as a pitch offset in semitones
+    const Follow f = Harmony::followOf(head(li));   // a FREE sampler lane reads the note as a pitch offset in semitones
     int notes[kMaxChordNotes];
     const int nn = f == Follow::Free ? chordNotes((smp ? 0 : laneRoot(li)) + st.note, clampi(st.chord, 0, kChordCount - 1), st.inv, st.spread, notes)
                                      : harm_.stepNotes(li, head(li), f, st.note, st.chord, st.inv, st.spread, harm_.chordAt(core::tickAt(line)), notes);   // KEY, CHORD: in key already, never scaled
@@ -651,8 +658,11 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
         int seq[kMaxArpNotes];
         uint32_t k = 0;
         arpSeq(notes, nn, arp.mode, clampi(arp.oct, 1, 4), count, [&]() { return draw(li, core::purpose::Arp, k++) / 4294967296.0; }, seq);
-        if (f != Follow::Free && head(li).stray)   // STRAY, each arpeggio note on its own tick
-            for (int n = 0; n < count; ++n) seq[n] = harm_.strayed(li, head(li).stray, f, seq[n], core::tickAt(at + n * sub), 0);
+        if (f != Follow::Free) {
+            if (head(li).stray)   // STRAY, each arpeggio note on its own tick
+                for (int n = 0; n < count; ++n) seq[n] = harm_.strayed(li, head(li).stray, f, seq[n], core::tickAt(at + n * sub), 0);
+            if (smp) toTonic(li, seq, count);
+        }
         probe(ProbeKind::Hit, tick, li, kStepOrigin, hitVel);   // (an arpeggio already splits its step: a ratchet does not)
         if (followed) hitFollowers(li, hi, nowMs);
         for (int n = 0; n < count; ++n) {
@@ -661,8 +671,11 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
         }
     } else {
         uint32_t gate = (uint32_t)(kPosPerStep * st.gate / 32);
-        if (f != Follow::Free && head(li).stray)   // STRAY, note k of the step on its k-th dice (a ratchet repeats the step's notes as they fell)
-            for (int k = 0; k < nn; ++k) notes[k] = harm_.strayed(li, head(li).stray, f, notes[k], tick, (uint32_t)k);
+        if (f != Follow::Free) {
+            if (head(li).stray)   // STRAY, note k of the step on its k-th dice (a ratchet repeats the step's notes as they fell)
+                for (int k = 0; k < nn; ++k) notes[k] = harm_.strayed(li, head(li).stray, f, notes[k], tick, (uint32_t)k);
+            if (smp) toTonic(li, notes, nn);
+        }
         if (ratchets == 1) {
             probe(ProbeKind::Hit, tick, li, kStepOrigin, hitVel);
             if (followed) hitFollowers(li, hi, nowMs);
@@ -1016,7 +1029,9 @@ void Sequencer::tapHit(int s, int gi, int ps, const worlds::TimedHit& h, core::T
         e.note.pattern = (uint8_t)gi;
         e.note.lane = (uint8_t)li;
         int notch = 0;
-        e.note.pitch = (int8_t)(smp ? 0 : clampi(harm_.worldNote(li, gi, lh, h.value, at, energy_ > g.rest, notch), 0, 127));   // (a sampler: the sample as it is)
+        if (!smp) e.note.pitch = (int8_t)clampi(harm_.worldNote(li, gi, lh, h.value, at, energy_ > g.rest, notch), 0, 127);
+        else if (Harmony::followOf(lh) != Follow::Free)   // a KEY or CHORD sampler lane: over its tonic (C11b); FREE, the sample as it is
+            e.note.pitch = (int8_t)clampi(harm_.worldNote(li, gi, lh, h.value, at, energy_ > g.rest, notch) - smpTonic(li), -48, 48);
         e.note.sampler = smp ? 1 : 0;
         e.note.vel01 = (float)(h.vel / 127.0);
         e.note.slice = -1;
@@ -1027,7 +1042,7 @@ void Sequencer::tapHit(int s, int gi, int ps, const worlds::TimedHit& h, core::T
         e.notch = (int8_t)notch;
         e.at = timeOf(e);
         push(e);
-        if (followers_[li]) { e.ghost = 0; echoNote(e, li, smp ? 0 : e.note.pitch); }   // (its pitch is already in the key: followers move it by the roots; a shadow copy's echoes keep its side)
+        if (followers_[li]) { e.ghost = 0; echoNote(e, li, e.note.pitch); }   // (its pitch is already in the key: followers move it by the roots; a shadow copy's echoes keep its side)
         if (!side) {
             // PRINT keeps the notch over BASE (a FREE lane: the root), no step to copy locks from
             hit(li, HitInfo{at, h.vel, h.rank, h.value, kWorldOrigin, (uint8_t)s, (uint8_t)gi, (int8_t)notch, lh.gate, kNoStep}, nowMs);

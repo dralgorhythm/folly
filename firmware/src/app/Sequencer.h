@@ -226,6 +226,10 @@ class Sequencer {
     int groundLen() const { return groundLen(tp_.pat < kGrounds ? tp_.pat : 0); }   // steps before the playing Ground wraps
     int groundLen(int gi) const { return pj_.grounds[gi].bars * cap::kStepsPerBar; }
     int rootOf(int li) const { return laneSampler(li) ? 0 : laneRoot(li); }   // what a step's note is counted from (a sampler: semitones)
+    // A KEY or CHORD sampler lane (C11b) plays the harmony's notes as semitones over the lane's tonic; the instrument tunes a sample tagged with
+    // a root to the key (SampleLib::keyShift), so degree 0 sounds the key. An untagged sample plays the same intervals from its own pitch.
+    int smpTonic(int li) const { return laneTonic(laneRoot(li), pj_.key); }
+    void toTonic(int li, int* notes, int n) const;   // (out of line: the step block pays one flag test)
     // Which pass of lane li step line `place` of the playing Ground is in, counted since the Ground landed (or PLAY): what COND_FIRST and A of B
     // read. A lane shorter than its Ground passes several times in each of the Ground's; `place` may be groundLen() (the next pass's first line).
     uint32_t lanePass(int li, uint32_t place) const {
