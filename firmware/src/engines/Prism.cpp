@@ -251,11 +251,12 @@ inline float since(uint32_t ph, uint32_t x, uint32_t inc) { return (float)(uint3
 
 // One oscillator's sample, scaled by g, with its steps' corrections on held; hard-synced to a master when kSync. kKind picks the naive wave
 // at compile time: SUPERSAW reads a saw alone and PWM a pulse alone, VA the full mix.
-enum Kind { kMix, kSawOnly, kPulseOnly };
+enum Kind { kMix, kSawSq, kSawOnly, kPulseOnly };   // kSawSq: VA past its triangle third (no triangle term to compute)
 template <int kKind>
 inline float naiveK(const Wave& W, uint32_t ph) {
     if (kKind == kSawOnly) return 1.0f - (float)(ph >> 8) * (2.0f / 16777216.0f);
     if (kKind == kPulseOnly) return (ph < W.w ? 1.0f : -1.0f) - W.dc;
+    if (kKind == kSawSq) return W.aSaw * (1.0f - (float)(ph >> 8) * (2.0f / 16777216.0f)) + (ph < W.w ? W.aSq : -W.aSq) - W.dc;
     return naive(W, ph);
 }
 // One oscillator over a block, scaled by g, added into out[0..m-1] one sample late: held is its previous sample, which takes the look-ahead
@@ -267,9 +268,10 @@ void oscBlock(uint32_t& psRef, uint32_t& pmRef, uint32_t incS, float rS, uint32_
     const Wave W = Wref;
     uint32_t ps = psRef, pm = pmRef;
     float held = heldRef;
-    const float jw = g * (kKind == kMix ? 2.0f * (W.aSq + W.aSaw) : 2.0f);    // the wrap: saw and pulse both rise 2
-    const float je = g * (kKind == kMix ? -2.0f * W.aSq : -2.0f);             // the pulse's falling edge
-    const bool edges = kKind == kPulseOnly || (kKind == kMix && W.aSq != 0.0f);
+    constexpr bool kMixed = kKind == kMix || kKind == kSawSq;
+    const float jw = g * (kMixed ? 2.0f * (W.aSq + W.aSaw) : 2.0f);    // the wrap: saw and pulse both rise 2
+    const float je = g * (kMixed ? -2.0f * W.aSq : -2.0f);             // the pulse's falling edge
+    const bool edges = kKind == kPulseOnly || (kMixed && W.aSq != 0.0f);
     for (int j = 0; j < m; ++j) {
         float cur;
         bool reset = false;
@@ -306,9 +308,15 @@ __attribute__((noinline)) void stepBlock(Voice& v, float* buf, int m) {
     const Block& b = v.b;
     for (int j = 0; j < m; ++j) buf[j] = 0.0f;
     if (kModel == kVa) {
+        const bool tri = b.wave[0].aTri != 0.0f;
         for (int k = 0; k < 2 * b.n; k += 2) {   // two oscillators at most, each a slave phase and its sync master
-            if (b.sync) oscBlock<kMix, true>(v.ph[k], v.ph[k + 1], b.inc[k], b.rinc[k], b.inc[k + 1], b.rinc[k + 1], b.wave[0], b.gain[k], v.held[k], buf, m);
-            else oscBlock<kMix, false>(v.ph[k], v.ph[k + 1], b.inc[k], b.rinc[k], 0u, 0.0f, b.wave[0], b.gain[k], v.held[k], buf, m);
+            if (b.sync) {
+                if (tri) oscBlock<kMix, true>(v.ph[k], v.ph[k + 1], b.inc[k], b.rinc[k], b.inc[k + 1], b.rinc[k + 1], b.wave[0], b.gain[k], v.held[k], buf, m);
+                else oscBlock<kSawSq, true>(v.ph[k], v.ph[k + 1], b.inc[k], b.rinc[k], b.inc[k + 1], b.rinc[k + 1], b.wave[0], b.gain[k], v.held[k], buf, m);
+            } else {
+                if (tri) oscBlock<kMix, false>(v.ph[k], v.ph[k + 1], b.inc[k], b.rinc[k], 0u, 0.0f, b.wave[0], b.gain[k], v.held[k], buf, m);
+                else oscBlock<kSawSq, false>(v.ph[k], v.ph[k + 1], b.inc[k], b.rinc[k], 0u, 0.0f, b.wave[0], b.gain[k], v.held[k], buf, m);
+            }
         }
     } else if (kModel == kPwm) {
         for (int k = 0; k < b.n; ++k) oscBlock<kPulseOnly, false>(v.ph[k], v.ph[k], b.inc[k], b.rinc[k], 0u, 0.0f, b.wave[k], b.gain[k], v.held[k], buf, m);
@@ -427,7 +435,7 @@ float lfoValue(Voice& v, const Patch& P) {
 float hzOf(float semis) { return 440.0f * ex2((semis - 69.0f) * (1.0f / 12.0f)); }
 
 PRISM_COLD void setBlock(Voice& v, const Patch& P, const ModIn& mod) {
-    const float lfo = P.lfoDepth * lfoValue(v, P);
+    const float lfo = P.lfoDepth > 0.0f ? P.lfoDepth * lfoValue(v, P) : 0.0f;   // no depth: no LFO to run
     const float timbre = fclamp(P.timbre + mod.listen[0] + P.velTimb * (v.vel - 1.0f) + (P.dest == kToTimbre ? 0.5f * lfo : 0.0f), 0.0f, 1.0f);
     const float morph = fclamp(P.morph + mod.listen[1] + (P.dest == kToMorph ? 0.5f * lfo : 0.0f), 0.0f, 1.0f);
     const float shape = P.shape;
@@ -595,9 +603,11 @@ PRISM_COLD void setBlock(Voice& v, const Patch& P, const ModIn& mod) {
     const int running = P.model == kVa ? 2 * b.n : b.n;   // VA: each oscillator and its master
     for (int k = 0; k < running; ++k) b.rinc[k] = b.inc[k] ? 1.0f / (float)b.inc[k] : 0.0f;
     b.subInc = incOf(cyc * 0.5f);
-    b.subS = sin1((float)b.subInc * kInvPhase);
-    b.subC = sin1((float)b.subInc * kInvPhase + 0.25f);
-    v.subY = sin1(cyclesOf(v.subPh)); v.subX = sin1(cyclesOf(v.subPh) + 0.25f);
+    if (P.sub > 0.0f) {   // the rotation's step and its start (four sines: only for a voice that plays its sub)
+        b.subS = sin1((float)b.subInc * kInvPhase);
+        b.subC = sin1((float)b.subInc * kInvPhase + 0.25f);
+        v.subY = sin1(cyclesOf(v.subPh)); v.subX = sin1(cyclesOf(v.subPh) + 0.25f);
+    }
     v.subPh += b.subInc * (uint32_t)kCtl;
     // the filter
     const float oct = P.cutoff + P.fenv * v.fenv + P.keytrk * (v.pitch - 60.0f) * (1.0f / 12.0f) + 3.0f * P.velCut * (v.vel - 1.0f)
@@ -620,8 +630,10 @@ PRISM_COLD void setBlock(Voice& v, const Patch& P, const ModIn& mod) {
         b.a2 = g * b.a1;
         b.a3 = g * b.a2;
     }
-    b.drive = 1.0f + 6.0f * P.drive;
-    b.driveNorm = 1.0f / tanh1(b.drive);
+    if (P.drive > 0.0f) {
+        b.drive = 1.0f + 6.0f * P.drive;
+        b.driveNorm = 1.0f / tanh1(b.drive);
+    }
     b.dcR = 1.0f - 2.0f * lean::kPi * 8.0f * P.invSr;   // 8 Hz
     v.fenv *= P.fdecBlk;
 }
@@ -744,17 +756,17 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
 // oscillators by how many run.
 PRISM_COLD float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
-    // fitted to the QEMU rows (M7 instructions against lean.voice1): the voice, envelopes and SVF 0.55, the ladder 0.2 more
-    float c = 0.55f + (P.ftype == kLadder && !P.ladderOff ? 0.2f : 0.0f) + (P.drive > 0.0f ? 0.05f : 0.0f) + (P.sub > 0.0f ? 0.1f : 0.0f);
+    // fitted to the QEMU rows (M7 instructions against lean.voice1): the voice, envelopes and SVF 0.48, the ladder 0.2 more
+    float c = 0.48f + (P.ftype == kLadder && !P.ladderOff ? 0.2f : 0.0f) + (P.drive > 0.0f ? 0.05f : 0.0f) + (P.sub > 0.0f ? 0.17f : 0.0f);
     switch (P.model) {
-        case kVa: c += (P.timbre > 0.0f ? 0.64f : 0.35f) * (P.morph > 0.001f ? 1.4f : 1.0f); break;
-        case kPwm: c += 0.25f * (float)(P.morph > 0.0f ? P.ens : 1); break;
+        case kVa: c += (P.timbre > 0.0f ? 0.57f : 0.32f) * (P.morph > 0.001f ? 1.4f : 1.0f); break;
+        case kPwm: c += 0.26f * (float)(P.morph > 0.0f ? P.ens : 1); break;
         case kSupersaw: c += 0.17f * (float)P.saws; break;
         case kFold: c += 0.5f; break;
         case kChip: c += 0.35f; break;
-        case kAdditive: c += 0.46f + 0.06f * (1.0f + (float)(kPartials - 1) * P.shape); break;   // about 0.06 u a partial
-        case kFormant: c += 0.7f; break;
-        default: c += 0.32f; break;
+        case kAdditive: c += 0.49f + 0.06f * (1.0f + (float)(kPartials - 1) * P.shape); break;   // about 0.06 u a partial
+        case kFormant: c += 0.72f; break;
+        default: c += 0.34f; break;
     }
     return c;
 }
