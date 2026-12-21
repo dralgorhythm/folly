@@ -14,6 +14,8 @@
 #include "HostServices.h"
 #include "app/Model.h"
 #include "app/SampleLib.h"
+#include "app/Starters.h"
+#include "app/Cards.h"
 #include "app/Ui.h"
 #include "app/WaveLib.h"
 #include "engines/ColourParams.h"
@@ -28,13 +30,18 @@ using namespace app;
 // The world backdrops the card holds, preloaded for the host (V01's baked test files, tests/board/backdrops): the WORLD page draws over them.
 inline const gfx::BackdropShelf& testBackdrops() {
     static gfx::BackdropShelf shelf;
-    static std::vector<uint8_t> bytes[2];
+    static const struct { const char* file; core::UnitId id; } kFiles[] = {
+        {"fireflies.nbd", core::unit::Fireflies}, {"sandpile.nbd", core::unit::Sandpile}, {"ringing.nbd", core::unit::Ringing},
+        {"loom.nbd", core::unit::Loom}, {"constellation.nbd", core::unit::Constellation}, {"tombola.nbd", core::unit::Tombola},
+        {"traffic.nbd", core::unit::Traffic}};
+    constexpr int kN = sizeof kFiles / sizeof kFiles[0];
+    static_assert(kN <= cap::kBackdrops, "the test shelf holds every world's backdrop");
+    static std::vector<uint8_t> bytes[kN];
     static bool loaded = false;
     if (loaded) return shelf;
     loaded = true;
     const std::string here = __FILE__, dir = here.substr(0, here.rfind('/')) + "/../board/backdrops/";
-    static const struct { const char* file; core::UnitId id; } kFiles[] = {{"fireflies.nbd", core::unit::Fireflies}, {"sandpile.nbd", core::unit::Sandpile}};
-    for (int i = 0; i < 2; ++i)
+    for (int i = 0; i < kN; ++i)
         if (FILE* f = fopen((dir + kFiles[i].file).c_str(), "rb")) {
             uint8_t buf[4096];
             size_t n;
@@ -88,6 +95,13 @@ struct Rig {
         if (!seq) { seq = new Sequencer(*pj, tp, sink); seq->setSampleRate(48000); sv.seq = seq; }
         if (!tp.playing) key(Key::Play);
         for (int b = 0; b < blocks; ++b) { seq->process(128, sv.now); if (b % 8 == 7) { sv.now += 21; ui->tick(); } }
+    }
+    // Starter `key` (C03) dealt with its kit, played `blocks` (0: not started), its world on the page from lane `lane` (one that taps slot A)
+    void starter(const char* key, int lane, int blocks) {
+        dealStarter(*pj, cardId(key), 0, true);
+        ui->layerDown(lane); ui->layerUp(lane);
+        if (blocks > 0) play(blocks);
+        this->key(Key::Osc1);
     }
     void key(Key k) { ui->keyDown(k); ui->keyUp(k); }
     void shiftKey(Key k) { ui->keyDown(Key::Shift); key(k); ui->keyUp(Key::Shift); }
@@ -337,6 +351,12 @@ inline const ScreenStateList& screenStates() {
         {"world_fireflies", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(3); r.ui->layerUp(3); r.play(4 * 375); r.key(Key::Osc1); }},
         {"world_sandpile", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(4); r.ui->layerUp(4); r.play(6 * 375); r.key(Key::Osc1); }},
         {"world_empty", [](Rig& r) { r.key(Key::Osc1); }},
+        // The five worlds after the demo's two (W03, W05-W08), each from the Starter that plays it, a few bars in, the lane on its first channel selected
+        {"world_ringing", [](Rig& r) { r.starter("S03", 2, 8 * 375); }},
+        {"world_loom", [](Rig& r) { r.starter("S05", 2, 8 * 375); }},
+        {"world_constellation", [](Rig& r) { r.starter("S06", 3, 8 * 375); }},
+        {"world_tombola", [](Rig& r) { r.starter("S07", 2, 8 * 375); }},
+        {"world_traffic", [](Rig& r) { r.starter("S08", 1, 8 * 375); }},
         // LISTEN (U05): the demo's kick (DRUM) with PITCH on the bar and DECAY on velocity (one turned down), the points getting something now;
         // and a sound with no listen points
         {"listen_drum", [](Rig& r) {

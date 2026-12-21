@@ -44,6 +44,12 @@ const std::vector<View>& budgetViews() {
         // WORLD (U04): the demo set's Ground 1, from a lane that taps Fireflies (slot A) and one that taps Sandpile (B); the scene over its backdrop
         {"WORLD fireflies", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(3); r.ui->layerUp(3); r.key(Key::Osc1); }, nullptr},
         {"WORLD sandpile", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(4); r.ui->layerUp(4); r.key(Key::Osc1); }, nullptr},
+        // the five worlds after the demo's two (W03, W05-W08), each from the Starter that plays it (C03), the lane on its first channel selected
+        {"WORLD ringing", [](Rig& r) { r.starter("S03", 2, 0); }, nullptr},
+        {"WORLD loom", [](Rig& r) { r.starter("S05", 2, 0); }, nullptr},
+        {"WORLD constellation", [](Rig& r) { r.starter("S06", 3, 0); }, nullptr},
+        {"WORLD tombola", [](Rig& r) { r.starter("S07", 2, 0); }, nullptr},
+        {"WORLD traffic", [](Rig& r) { r.starter("S08", 1, 0); }, nullptr},
     };
     return v;
 }
@@ -111,12 +117,12 @@ int main(int argc, char** argv) {
     shippedPresets();
     const auto b = budgets();
     int fails = 0;
-    printf("%-18s %6s %6s %8s %6s\n", "view", "tiles", "mean", "rastered", "budget");
+    printf("%-20s %6s %6s %8s %6s\n", "view", "tiles", "mean", "rastered", "budget");
     for (const View& v : budgetViews()) {
         const Result r = measure(v);
         const auto it = b.find(v.name);
         const int budget = it == b.end() ? -1 : it->second;
-        printf("%-18s %6d %6.1f %8d %6d\n", v.name, r.maxTiles, r.meanTiles, r.maxRastered, budget);
+        printf("%-20s %6d %6.1f %8d %6d\n", v.name, r.maxTiles, r.meanTiles, r.maxRastered, budget);
         if (print) continue;
         if (budget < 0) { printf("FAIL %s: no budget row in docs/LEDGER.md (## Screens)\n", v.name); ++fails; }
         else if (r.maxTiles > budget) { printf("FAIL %s: %d tiles in a frame, budget %d\n", v.name, r.maxTiles, budget); ++fails; }
