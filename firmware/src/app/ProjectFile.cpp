@@ -565,6 +565,46 @@ void getPhrases(Cur& c, Project& pj) {
         r.skip();
     }
 }
+// ROW: the song row. `loop`, then the slots (count, record size, records) and the changes (count, record size, records). A change's kind
+// and grid are core::LandKind and core::LandGrid by value (append-only); a kind this build lacks is kept (app/Row.h).
+constexpr int kRowSlotBytes = 3, kRowEventBytes = 8;
+void putRow(Out& o, const Project& pj) {
+    o.u8(pj.rowLoop);
+    o.u8(pj.rowLen);
+    o.u8(kRowSlotBytes);
+    for (int i = 0; i < pj.rowLen; ++i) { o.u8(pj.row[i].ground); o.u8(pj.row[i].times); o.u8(pj.row[i].flags); }
+    o.u16(pj.nRowEvents);
+    o.u8(kRowEventBytes);
+    for (int i = 0; i < pj.nRowEvents; ++i) {
+        const RowEvent& e = pj.rowEvents[i];
+        o.u8(e.slot); o.u16(e.step); o.u8((int)e.what.kind); o.u8((int)e.what.grid); o.u8(e.what.a); o.u16(e.what.v);
+    }
+}
+void getRow(Cur& c, Project& pj) {
+    pj.rowLoop = (uint8_t)c.u8(0);
+    const int slots = c.u8(0), slotBytes = c.u8(0);
+    pj.rowLen = 0;
+    for (int i = 0; i < slots && c.in->ok; ++i) {
+        Cur q = c.sub((uint32_t)slotBytes);
+        if (i < cap::kRowSlots) {
+            RowSlot& r = pj.row[pj.rowLen++];
+            r.ground = (uint8_t)q.u8(0); r.times = (uint8_t)q.u8(1); r.flags = (uint8_t)q.u8(0); r.pad = 0;
+        }
+        q.skip();
+    }
+    const int events = c.u16(0), eventBytes = c.u8(0);
+    pj.nRowEvents = 0;
+    for (int i = 0; i < events && c.in->ok; ++i) {
+        Cur q = c.sub((uint32_t)eventBytes);
+        if (pj.nRowEvents < cap::kRowEvents) {
+            RowEvent& e = pj.rowEvents[pj.nRowEvents++];
+            e.slot = (uint8_t)q.u8(0); e.pad = 0; e.step = (uint16_t)q.u16(0);
+            e.what.kind = (core::LandKind)q.u8(0); e.what.grid = (core::LandGrid)q.u8(0); e.what.a = (uint8_t)q.u8(0); e.what.pad = 0;
+            e.what.v = (uint16_t)q.u16(0);
+        }
+        q.skip();
+    }
+}
 void putSlices(Out& o, const Project& pj) {
     int n = 0;
     for (const SliceMap& m : pj.slices) n += m.sample >= 0;
@@ -767,6 +807,7 @@ void putBody(Out& o, const Project& pj, ParamsOf paramsOf, const SampleLib* lib,
     bool phrases = false;
     for (const Phrase& ph : pj.phrases) phrases = phrases || ph.id;
     if (phrases) section(o, kTagPhrases, sections, [&](Out& s) { putPhrases(s, pj); });
+    if (pj.rowLen) section(o, kTagRow, sections, [&](Out& s) { putRow(s, pj); });   // (a project with no row writes none: its file is as before)
 }
 
 }  // namespace
@@ -866,6 +907,7 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
             else if (t == kTagLoops) getLoops(s, scratch);
             else if (t == kTagSamples) { getSamples(s, lib, missing); samples = true; }
             else if (t == kTagPhrases) getPhrases(s, scratch);
+            else if (t == kTagRow) getRow(s, scratch);
         }
         s.skip();   // the rest of a known section, or all of one this build does not know
     }
