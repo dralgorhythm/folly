@@ -27,6 +27,8 @@ uint32_t Sequencer::draw(int li, uint8_t purpose, uint32_t k) const {
 // (a sample count is far under 2^32 for the first 27 hours of a run: that conversion is one instruction on the M7, where the 64-bit one is
 // a library call. The same number either way.)
 static uint64_t down(double s) { return s > 0 ? (s < 4294967296.0 ? (uint64_t)(uint32_t)s : (uint64_t)s) : 0; }
+// (and the way back, for the block's end against a step's time: exact either way)
+static double up(uint64_t s) { return s < 4294967296ull ? (double)(uint32_t)s : (double)s; }
 
 // K3 board counters (Sequencer::Cycles): a span adds its cycles and a count to the current block's split. Compiled only with DBOY_SEQ_CYCLES.
 #if defined(DBOY_SEQ_CYCLES) && DBOY_SEQ_CYCLES
@@ -297,6 +299,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
     }
     if (tp_.reread) rereadNext(nowMs);   // (a lane PRINT rewrote between two lines: its next step may start before its line)
     const int32_t stepBefore = tp_.gstep;
+    const double endAt = up(end);
     for (;;) {
         const uint32_t next = (uint32_t)(tp_.gstep + 1);   // the step to play next (gstep is -1 before the first)
         if (!tp_.clockExt && (clockBpm_ != bpm() || clockSwing_ != swing()) && next >= ticks_.anchorStep()) {
@@ -309,7 +312,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         }
         const double at = ticks_.sampleOfStep(next);
         if (ending_) {   // a song that stops: the last step has sounded for its full length
-            if (at < (double)end) {
+            if (at < endAt) {
                 tp_.playing = 0;
                 tp_.songPlaying = 0;
                 tp_.pstep = 0;
@@ -333,8 +336,8 @@ void Sequencer::process(int frames, uint32_t nowMs) {
             step(nowMs);
             continue;
         }
-        if (at >= (double)end) {
-            if (kWarmAhead && at < (double)end + frames) warmNext();   // the step falls in the next block (no second 64-bit conversion: a library call)
+        if (at >= endAt) {
+            if (kWarmAhead && at < endAt + frames) warmNext();   // the step falls in the next block (no second 64-bit conversion: a library call)
             break;
         }
         step(nowMs);
