@@ -55,6 +55,9 @@ static_assert(sizeof kShapeNames / sizeof kShapeNames[0] == kLfoShapes, "a name 
 // SUPERSAW: the saws' places in the spread (the centre first, then pairs outward) and their starting phases (fixed, so every hit is the same,
 // and spread, so seven saws never start as one loud edge).
 constexpr float kSawSpread[kSaws] = {0.0f, -0.34f, 0.34f, -0.67f, 0.67f, -1.0f, 1.0f};
+// STACK: CATHODE's unison (lean/LeanPart.cpp): N members at det x 100 x (k / (N - 1) - 0.5) cents, started at these phases
+constexpr int kStackMax = 4;
+constexpr uint32_t kStackPhase[kStackMax] = {0xE6B39A00u, 0x85799E00u, 0xC51ADA00u, 0x5E9C3480u};   // kUnisonSeed x 2^32
 constexpr uint32_t kSawPhase[kSaws] = {0u, 0x2F1A0000u, 0x9B3C0000u, 0x5D7E0000u, 0xC4210000u, 0x1E8B0000u, 0x7A650000u};
 
 // CHIP: the arpeggios TIMBRE steps through (semitones over the note; off, then the console-tracker staples), and the pulse widths SHAPE
@@ -105,6 +108,7 @@ struct Patch {
     float hcA[kHiCutStages][3];        // HI CUT: each Butterworth stage's TPT SVF coefficients (a1, a2, a3)
     uint8_t hiCut;                     // HI CUT on
     uint8_t gate;                      // GATE: SUSTAIN 0 still releases at gate-off (CATHODE's); 0: a one-shot
+    uint8_t stack, stackSaw;           // STACK: SUPERSAW as CATHODE's unison of this many (0: PRISM's own spread); its wave is the saw
     audio::WaveBanks::Ref bank;        // WAVETABLE's card bank (BANK): frames null for the built-in tables
     const audio::WaveBanks* banks;     // the store the Ref names, checked live() once per render
 };
@@ -134,6 +138,7 @@ struct Block {
     float breath;                      // FORMANT: noise under the pitch window
     int np;                            // ADDITIVE: partials sounding
     uint8_t n, sync, table;            // oscillators running; VA's hard sync on; CHIP reading its triangle table
+    uint8_t mixWave;                   // SUPERSAW's STACK on a wave other than the plain saw
 };
 
 // All-zero bytes are an idle voice: the pool zeroes a voice once when it binds it to a lane.
@@ -223,6 +228,8 @@ PRISM_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     P.tail = (float)P.attackN * P.invSr + (float)v[DECAY] * 0.001f;
     P.declickN = (int32_t)(kDeclickMs * 0.001f * P.sr + 0.5f);
     P.gate = v[GATE] > 0;
+    P.stack = (uint8_t)(P.model == kSupersaw && v[STACK] >= 2 ? (v[STACK] < kStackMax ? v[STACK] : kStackMax) : 0);
+    P.stackSaw = v[TIMBRE] >= 328 && v[TIMBRE] <= 338;
     if (v[HI_CUT] > 0) {
         P.hiCut = 1;
         const float g = tanf(3.14159265f * fminf((float)v[HI_CUT], 0.45f * P.sr) * P.invSr);
@@ -243,7 +250,7 @@ PRISM_COLD void start(void* voice, const void* patch, const NoteEvent& ev, const
     const bool restrike = v.active;
     const float last = v.last;
     v = Voice{};
-    for (int i = 0; i < kSaws; ++i) v.ph[i] = P.model == kSupersaw ? kSawPhase[i] : 0u;
+    for (int i = 0; i < kSaws; ++i) v.ph[i] = P.model == kSupersaw ? (P.stack ? (i < kStackMax ? kStackPhase[i] : 0u) : kSawPhase[i]) : 0u;
     if (P.model == kChip) {   // a pulse starts halfway through its high part: the cycle is symmetric, so a fast decay leaves no offset
         const int region = (int)(P.shape * ((float)kChipWidths + 0.999f));
         if (region < kChipWidths) v.ph[0] = 0u - (uint32_t)(kChipWidth[region] * 2147483648.0f);
@@ -393,7 +400,10 @@ __attribute__((noinline)) void stepBlock(Voice& v, float* buf, int m) {
     } else if (kModel == kPwm) {
         for (int k = 0; k < b.n; ++k) oscBlock<kPulseOnly, false>(v.ph[k], v.ph[k], b.inc[k], b.rinc[k], 0u, 0.0f, b.wave[k], b.gain[k], v.held[k], buf, m);
     } else {
-        for (int k = 0; k < b.n; ++k) oscBlock<kSawOnly, false>(v.ph[k], v.ph[k], b.inc[k], b.rinc[k], 0u, 0.0f, b.wave[0], b.gain[k], v.held[k], buf, m);
+        if (!b.mixWave)
+            for (int k = 0; k < b.n; ++k) oscBlock<kSawOnly, false>(v.ph[k], v.ph[k], b.inc[k], b.rinc[k], 0u, 0.0f, b.wave[0], b.gain[k], v.held[k], buf, m);
+        else   // STACK on another of VA's waves
+            for (int k = 0; k < b.n; ++k) oscBlock<kMix, false>(v.ph[k], v.ph[k], b.inc[k], b.rinc[k], 0u, 0.0f, b.wave[0], b.gain[k], v.held[k], buf, m);
     }
     // an oscillator that stopped (fewer saws or pulses, VA's second one faded out) lets its last held sample out, once
     for (int k = kModel == kVa ? 2 * b.n : b.n; k < kOscs; ++k)
@@ -587,8 +597,26 @@ PRISM_COLD void setBlock(Voice& v, const Patch& P, const ModIn& mod, bool card) 
         }
         case kSupersaw: {
             Wave& W = b.wave[0];
+            if (P.stack) {   // CATHODE's unison: SHAPE the detune (its 100 cents across the stack), TIMBRE VA's wave, MORPH the side members' level
+                vaWave(W, timbre);
+                b.mixWave = !P.stackSaw;   // TIMBRE at VA's saw (333): the plain saw loop
+                const int N = P.stack;
+                float pw = 0.0f;
+                for (int k = 0; k < N; ++k) {
+                    const float cents = 100.0f * shape * ((float)k / (float)(N - 1) - 0.5f);
+                    const bool centre = (N & 1) ? k == N / 2 : (k == N / 2 - 1 || k == N / 2);
+                    b.inc[k] = incOf(cyc * ex2(cents * (1.0f / 1200.0f)));
+                    b.gain[k] = centre ? 1.0f : morph;
+                    pw += b.gain[k] * b.gain[k];
+                }
+                const float norm = 1.0f / sqrtf(pw > 1e-6f ? pw : 1.0f);
+                for (int k = 0; k < N; ++k) b.gain[k] *= norm;
+                b.n = (uint8_t)N;
+                break;
+            }
             W = Wave{};
             W.aSaw = 1.0f;
+            b.mixWave = 0;
             const float cents = 90.0f * shape * sqrtf(shape);
             const int most = P.saws;
             float pw = 0.0f;
@@ -1047,7 +1075,7 @@ PRISM_COLD float cost(const void* patch) {
     switch (P.model) {
         case kVa: c += (P.timbre > 0.0f || P.o2Level > 0.0f ? 0.57f : 0.32f) * (P.morph > 0.001f ? 1.4f : 1.0f); break;
         case kPwm: c += 0.26f * (float)(P.morph > 0.0f ? P.ens : 1); break;
-        case kSupersaw: c += 0.17f * (float)P.saws; break;
+        case kSupersaw: c += P.stack ? (P.stackSaw ? 0.17f : 0.31f) * (float)P.stack : 0.17f * (float)P.saws; break;   // STACK: N of VA's wave
         case kFold: c += 0.5f; break;
         case kChip: c += 0.35f; break;
         case kAdditive: c += 0.49f + 0.06f * (1.0f + (float)(kPartials - 1) * P.shape); break;   // about 0.06 u a partial
@@ -1093,12 +1121,13 @@ constexpr ParamDef kParamDefs[kParams] = {
     {"BANK", -1, 199, -1, Display::Bank, 0, nullptr},   // WAVETABLE's card bank (the catalogue id); -1: the built-in tables
     {"HI CUT", 0, 20000, 0, Display::Plain, 0, nullptr},   // Hz; 0 off
     {"GATE", 0, 1, 0, Display::List, 0, kGateNames},
+    {"STACK", 0, 4, 0, Display::Plain, 0, nullptr},   // 0, 1: PRISM's spread
 };
 constexpr PageDef kPages[] = {
     {"OSC",    Group::Excite, {MODEL, SHAPE, TIMBRE, MORPH, SUB, NOISE, TUNE, VEL_TIMB}},
     {"FILTER", Group::Body,   {CUTOFF, RESO, FTYPE, FENV, FDECAY, KEYTRK, DRIVE, VEL_CUT}},
     {"AMP",    Group::Body,   {ATTACK, DECAY, SUSTAIN, RELEASE, ATK_CURVE, CLIP, GRIT_MIX, GATE}},   // CLIP and GRIT MIX: CATHODE's GRIT stage
-    {"LFO",    Group::Colour, {LFO_RATE, LFO_DEPTH, LFO_DEST, LFO_SHAPE, LFO_FREE, HI_CUT, kNoParam, kNoParam}},
+    {"LFO",    Group::Colour, {LFO_RATE, LFO_DEPTH, LFO_DEST, LFO_SHAPE, LFO_FREE, HI_CUT, STACK, kNoParam}},
     {"OSC 2",  Group::Excite, {O2_LEVEL, O2_SHAPE, O2_TUNE, SUB_OCT, BANK, LOW_CUT, BITS, RATE}},   // the CATHODE-compatible depth
 };
 

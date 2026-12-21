@@ -309,6 +309,34 @@ static void testGate() {
     }
 }
 
+// STACK: SUPERSAW as CATHODE's unison. A stack of three squares keeps a square's odd series (SUPERSAW's own saws would add the even
+// harmonics), and its detune beats: the 20 ms level swings, where an undetuned stack holds still.
+static void testStack() {
+    std::vector<int16_t> v = plain(prism::kSupersaw);
+    v[prism::STACK] = 3; v[prism::TIMBRE] = 667; v[prism::MORPH] = 1000; v[prism::SHAPE] = 0; v[prism::SUSTAIN] = 1000;
+    v[prism::CUTOFF] = 1000;
+    auto swing = [&](const std::vector<int16_t>& p) {   // the largest step between neighbouring 20 ms levels (the one-shot's decay is slow)
+        enginehost::Lane L(prism::kDesc, p.data());
+        const std::vector<float> x = enginehost::play(L, {{0, 127, 60}}, ms(1000));
+        double prev = 0, most = 0;
+        for (int at = ms(200); at + ms(20) <= ms(1000); at += ms(20)) {
+            double a = 0; for (int i = at; i < at + ms(20); ++i) a += (double)x[(size_t)i] * x[(size_t)i];
+            const double db = 10.0 * std::log10(a);
+            if (at > ms(200)) most = std::fmax(most, std::fabs(db - prev));
+            prev = db;
+        }
+        return std::make_pair(most, x);
+    };
+    const auto still = swing(v);
+    const double f0 = tunedHz(v.data());
+    const Spectrum sp = spectrum(still.second, ms(1000));
+    auto at = [&](double hz) { return sp.mag[(size_t)std::lround(hz / sp.hzPerBin)]; };
+    CHECK_IN(20.0 * std::log10(at(2 * f0) / at(f0)), -200.0, -30.0, "STACK of squares: the second harmonic under the first, dB");
+    CHECK_IN(still.first, 0.0, 0.5, "STACK undetuned: the level holds, dB per 20 ms");
+    v[prism::SHAPE] = 300;   // 30 cents across the stack
+    CHECK_IN(swing(v).first, 1.5, 100.0, "STACK detuned: the members beat, dB per 20 ms");
+}
+
 // A chord is one voice per note (kChords): three voices of one lane render together, every one alive, the sum clean.
 static void testChord() {
     const std::vector<int16_t> hv = preset("HYPER");
@@ -580,6 +608,7 @@ int main() {
     testOsc2();
     testCharacter();
     testBank();
+    testStack();
     std::printf("prism: %d checks, %d failed\n", gChecks, gFail);
     return gFail ? 1 : 0;
 }
