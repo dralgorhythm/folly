@@ -457,6 +457,7 @@ const Kernel kKernels[] = {
     {"engine.prism.va.hicut", [] { static int16_t v[engines::prism::kParams]; memcpy(v, engines::prism::findPreset("SAW BASS")->v, sizeof v); v[engines::prism::HI_CUT] = 9500; lane.prepare(engines::prism::kDesc, v); }, [] { lane.block(); }},
     {"engine.prism.pwm", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("PWM PAD")->v); }, [] { lane.block(); }},
     {"engine.prism.supersaw", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("HYPER")->v); }, [] { lane.block(); }},
+    {"engine.prism.supersaw.stack", [] { static int16_t v[engines::prism::kParams]; memcpy(v, engines::prism::findPreset("HYPER")->v, sizeof v); v[engines::prism::STACK] = 4; v[engines::prism::TIMBRE] = 667; lane.prepare(engines::prism::kDesc, v); }, [] { lane.block(); }},
     {"engine.prism.wavetable", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("GLASS")->v); }, [] { lane.block(); }},
     {"engine.prism.wavetable.card", prismCardPrepare, [] { lane.block(); }},
     {"engine.prism.fold", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("FOLD PLUCK")->v); }, [] { lane.block(); }},
