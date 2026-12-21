@@ -52,7 +52,7 @@ const Ladder& Ui::ladder() const {
 // switched under it (a queued switch), a lane may have got shorter. Called before every input and every frame, so no handler and no drawing ever
 // reads past what exists.
 void Ui::settle() {
-    if (!saveMarked_) markSaved();   // (the project the device started with)
+    if (!saveMarked_) startedOn({(int16_t)loadedSlot_, 0, false});   // (the project the device started with)
     if (undo_.needsMark() && !kitPending(tp_.kit)) undo_.note(projectMark(pj_));   // the last action is done: what comes after it is new work
     browseMode_.fix();
     ensurePage();
@@ -191,6 +191,8 @@ void Ui::frame(UiFrameState& f) const {
     f.active = turnEnc_ >= 0 && clock_.nowMs() - turnAt_ < kTurnLitMs ? turnEnc_ : -1;
     f.shiftMap = shiftMap();
     f.hand = handDown_;
+    f.hitAgeMs = clock_.nowMs() - tp_.hitAtMs[ps.sel];
+    f.banks = status_.waveBanks();
 }
 
 bool Ui::shiftMap() const { return ps.shift && !shiftUsed_ && clock_.nowMs() - shiftAt_ >= kShiftMapMs; }
@@ -294,6 +296,7 @@ void Ui::apply(const Bind& bd, int d) {
 
 void Ui::turn(int enc, int detents) {
     if (enc < 0 || enc >= 8 || detents == 0 || exportSess_.running()) return;
+    touched();
     shiftUse();
     turnEnc_ = (int8_t)enc;   // its capsule lights while it turns (design 5)
     turnAt_ = clock_.nowMs();
@@ -509,6 +512,7 @@ void Ui::keyDown(Key k) {
         if (k == Key::Stop) exportSess_.cancel();
         return;
     }
+    touched();
     settle();
     stepMode_.noTap();
     clearDown_ = false;
@@ -1042,6 +1046,39 @@ void Ui::loaded() {
     if (ps.mode == Mode::ProjectM) setMode(Mode::Play);   // the song is what comes next: HOME, where PLAY is the next press
 }
 
+void Ui::startedOn(const WorkPlace& at) {
+    if (at.slot >= 0) cardSlots_.refresh(at.slot);
+    loadedSlot_ = at.slot >= 0 && !cardSlots_.has(at.slot) ? kNoSlot : at.slot;
+    loadedStarter_ = starter_ = clampi(at.starter, 0, starterCount() - 1);
+    markSaved();
+    keptMark_ = saveMark_;
+    keptSlot_ = loadedSlot_;
+    keptEdited_ = at.edited;
+    if (at.edited) saveMark_ = ~saveMark_;   // (what the slot holds is not this)
+}
+
+void Ui::keepWork(uint32_t now) {
+    if (tp_.playing || temp_.held() || tempPending(tp_.temp) || kitPending(tp_.kit) || recSess_.status().state != REC_IDLE) {
+        keepDue_ = true;
+        keepAt_ = now;
+        return;
+    }
+    if (!keepDue_ || now - keepAt_ < kKeepMs) return;
+    keepDue_ = false;
+    const uint32_t mark = projectMark(pj_);
+    const bool is = mark != saveMark_;
+    if (mark == keptMark_ && loadedSlot_ == keptSlot_ && is == keptEdited_) return;
+    if (card_.keepWork(pj_, {(int16_t)loadedSlot_, (int16_t)loadedStarter_, is})) {
+        keptMark_ = mark;
+        keptSlot_ = loadedSlot_;
+        keptEdited_ = is;
+        keepFailed_ = false;
+    } else if (card_.cardProblem() != Toast::None && !keepFailed_) {   // (no card at all: the start said so)
+        keepFailed_ = true;
+        say(Toast::WorkNotKept);
+    }
+}
+
 void Ui::saveSlot() {
     if (slot_ < 0) {   // on NEW or a factory song: a song goes to the first empty slot
         int to = 0;
@@ -1290,6 +1327,7 @@ void Ui::layerDown(int i, uint32_t block, uint16_t frame) {
 
 void Ui::layerDown(int i) {
     if (exportSess_.running()) return;
+    touched();
     settle();
     shiftUse();
     clearDown_ = false;
@@ -1355,6 +1393,7 @@ void Ui::tick() {
     if (fillRepost_) postFill(fillHold_);
     const uint32_t now = clock_.nowMs();
     tp_.startRow = -1;
+    if (!exportSess_.running()) keepWork(now);
     switch (exportSess_.pump()) {
         case ExportSession::Pump::Idle: break;
         case ExportSession::Pump::Running: return;

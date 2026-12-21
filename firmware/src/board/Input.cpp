@@ -40,6 +40,7 @@ static uint32_t usToCycles(uint32_t us) { return (uint32_t)((uint64_t)SystemCore
 // ... worked out once in init(), not in the interrupt (two 64-bit divides per edge, #76). 0 until then: edges before init() are ignored.
 static uint32_t gRestCycles = 0, gBounceCycles = 0;
 
+#if !DBOY_I2C_RECOVERY
 // The stock recovery for a stuck keypad bus: reset the I2C3 peripheral through RCC, then set it up again.
 static void resetI2C3() {
     __HAL_RCC_I2C3_FORCE_RESET();
@@ -48,23 +49,36 @@ static void resetI2C3() {
     HAL_I2C_DeInit(&hi2c3);
     MX_I2C3_Init();
 }
+#endif
+
+static bool padWrite(int p, uint8_t reg, uint8_t* data, uint16_t n) {
+#if DBOY_I2C_RECOVERY
+    if (!i2cReady(I2cBus::Keys)) return false;
+#endif
+    return HAL_I2C_Mem_Write(&hi2c3, kAddr[p], reg, I2C_MEMADD_SIZE_8BIT, data, n, 5) == HAL_OK;
+}
+
+// the stock set-up for a keypad: all inputs, pull-ups, interrupt on any change, INTA/INTB mirrored
+bool Input::setupPad(int p) {
+    uint8_t all[2] = {0xFF, 0xFF}, none[2] = {0, 0}, iocon = 0x40;   // count-ok: a register pair, ports A and B
+    bool good = true;
+    good &= padWrite(p, MCP_IODIRA, all, 2);
+    good &= padWrite(p, MCP_IPOLA, none, 2);
+    good &= padWrite(p, MCP_GPPUA, all, 2);
+    good &= padWrite(p, MCP_DEFVALA, all, 2);
+    good &= padWrite(p, MCP_INTCONA, none, 2);
+    good &= padWrite(p, MCP_GPINTENA, all, 2);
+    good &= padWrite(p, MCP_IOCONA, &iocon, 1);
+    good &= padWrite(p, MCP_IOCONA + 1, &iocon, 1);
+    return good;
+}
 
 void Input::init() {
     gRestCycles = usToCycles(2000000u);   // 1.1e9 at 550 MHz: fits
     gBounceCycles = usToCycles(700u);
     for (int p = 0; p < 3; ++p) { state_[p] = 0xFFFF; pending_[p] = 1; }   // the Input.h defaults (see `input` above)
-    // the stock set-up for each keypad: all inputs, pull-ups, interrupt on any change, INTA/INTB mirrored
     for (int p = 0; p < 3; ++p) {
-        uint8_t all[2] = {0xFF, 0xFF}, none[2] = {0, 0}, iocon = 0x40;
-        bool good = true;
-        good &= HAL_I2C_Mem_Write(&hi2c3, kAddr[p], MCP_IODIRA, I2C_MEMADD_SIZE_8BIT, all, 2, 5) == HAL_OK;
-        good &= HAL_I2C_Mem_Write(&hi2c3, kAddr[p], MCP_IPOLA, I2C_MEMADD_SIZE_8BIT, none, 2, 5) == HAL_OK;
-        good &= HAL_I2C_Mem_Write(&hi2c3, kAddr[p], MCP_GPPUA, I2C_MEMADD_SIZE_8BIT, all, 2, 5) == HAL_OK;
-        good &= HAL_I2C_Mem_Write(&hi2c3, kAddr[p], MCP_DEFVALA, I2C_MEMADD_SIZE_8BIT, all, 2, 5) == HAL_OK;
-        good &= HAL_I2C_Mem_Write(&hi2c3, kAddr[p], MCP_INTCONA, I2C_MEMADD_SIZE_8BIT, none, 2, 5) == HAL_OK;
-        good &= HAL_I2C_Mem_Write(&hi2c3, kAddr[p], MCP_GPINTENA, I2C_MEMADD_SIZE_8BIT, all, 2, 5) == HAL_OK;
-        good &= HAL_I2C_Mem_Write(&hi2c3, kAddr[p], MCP_IOCONA, I2C_MEMADD_SIZE_8BIT, &iocon, 1, 5) == HAL_OK;
-        good &= HAL_I2C_Mem_Write(&hi2c3, kAddr[p], MCP_IOCONA + 1, I2C_MEMADD_SIZE_8BIT, &iocon, 1, 5) == HAL_OK;
+        const bool good = setupPad(p);
         ok_[p] = good;
         uint16_t s;
         if (good && readPad(p, s)) state_[p] = s;   // what is held at power-on is not a press
@@ -85,12 +99,28 @@ void Input::init() {
 }
 
 bool Input::readPad(int pad, uint16_t& state) {
+#if DBOY_I2C_RECOVERY
+    if (!i2cReady(I2cBus::Keys)) return false;
+#endif
     uint8_t b[2];
     // reading GPIOA/GPIOB also clears the expander's interrupt
     if (HAL_I2C_Mem_Read(&hi2c3, kAddr[pad], MCP_GPIOA, I2C_MEMADD_SIZE_8BIT, b, 2, 3) != HAL_OK) return false;
     state = (uint16_t)(b[0] | (b[1] << 8));
     return true;
 }
+
+#if DBOY_I2C_RECOVERY
+// A pad that failed a read (or its set-up at power-on) is tried again every kReviveMs: it must answer first, then it gets its whole set-up,
+// as it may have lost it. state_ stays, so a key let go meanwhile is still released by the next read.
+bool Input::revivePad(int p, uint32_t ms) {
+    if (ms - lostAt_[p] < kReviveMs) return false;
+    lostAt_[p] = ms;
+    uint16_t s;
+    if (!readPad(p, s) || !setupPad(p)) return false;
+    ++recoveryStats.pads;
+    return ok_[p] = true;
+}
+#endif
 
 // The stock reader, run in the encoder's interrupt: a step in the same direction counts at once, a reversal must be seen twice (kills
 // the 15-14-15 jitter of a detent), edges closer than 700 us are bounce, and two seconds of rest forget the direction.
@@ -153,7 +183,15 @@ void Input::drain(app::Ui& ui) {
         core::InputEvent& e = s.ev;
         if (clock_) e.block = clock_(s.cycles, &e.frame);
         switch (e.kind) {
-            case InputKind::KeyDown: ui.keyDown((Key)e.id); break;
+            case InputKind::KeyDown: {
+                const bool starts = (Key)e.id == Key::Play && !ui.transport().playing;
+                ui.keyDown((Key)e.id);
+                if (starts && ui.transport().playing) {
+                    const uint32_t waited = perf::cycles() - s.cycles;
+                    if (waited > stats_.maxPlayCycles) stats_.maxPlayCycles = waited;
+                }
+                break;
+            }
             case InputKind::KeyUp: ui.keyUp((Key)e.id); break;
             case InputKind::LaneDown: ui.layerDown(e.id, e.block, e.frame); break;
             case InputKind::LaneUp: ui.layerUp(e.id); break;
@@ -168,7 +206,11 @@ void Input::collect() {
     const bool sweep = ms - lastPoll_ >= 50;
     if (sweep) lastPoll_ = ms;
     for (int p = 0; p < 3; ++p) {
+#if DBOY_I2C_RECOVERY
+        if (!ok_[p] && !revivePad(p, ms)) continue;
+#else
         if (!ok_[p]) continue;
+#endif
         // the stock 1 ms settle after an interrupt before reading
         if (pending_[p] && !armed_[p]) { armed_[p] = true; pendingSince_[p] = ms; }
         const bool due = armed_[p] && ms - pendingSince_[p] >= 1;
@@ -180,7 +222,12 @@ void Input::collect() {
         if (now - at > stats_.maxWaitCycles) stats_.maxWaitCycles = now - at;
         uint16_t s;
         if (!readPad(p, s)) {
+#if DBOY_I2C_RECOVERY
+            ok_[p] = false;
+            lostAt_[p] = ms;
+#else
             if (++failures_ >= 3) { resetI2C3(); failures_ = 0; }
+#endif
             continue;
         }
         failures_ = 0;

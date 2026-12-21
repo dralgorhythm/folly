@@ -5,6 +5,7 @@
 
 #include <atomic>
 
+#include "board/Recovery.h"
 #include "core/Capacity.h"
 #include "core/InputEvent.h"
 
@@ -80,7 +81,7 @@ class Input {
     // For the board diagnostics (K1 row): events queued, events dropped because the queue was full, and the longest wait in cycles
     // from a keypad interrupt to the read that queued its keys. That wait includes main-loop latency (a whole frame on the default
     // build), not only the 1 ms settle, and covers keypads only: Turn events are stamped at the poll, not at the encoder edge.
-    struct Stats { uint32_t keys = 0, turns = 0, dropped = 0, maxWaitCycles = 0; };
+    struct Stats { uint32_t keys = 0, turns = 0, dropped = 0, maxWaitCycles = 0, maxPlayCycles = 0; };   // maxPlayCycles: from a PLAY press to the transport starting
     const Stats& stats() const { return stats_; }
 
     // Screen saver (board/Lcd.h sleep): the time of the last real key or knob action, and a "dark" mode in which the first action only asks to wake the
@@ -90,6 +91,7 @@ class Input {
     bool wakeAsked() const { return wakeAsked_; }
 
     // STOP (the left pad's first key) is down now: a by-hand board run ends when it is held (main.cpp sessionService)
+    bool shiftHeld() const { return (state_[Right] & 0x8000u) == 0; }   // SHIFT, the right pad's last key: held at power-on, the demo and not the last song (main.cpp)
     bool stopHeld() const { return (state_[Left] & 1u) == 0; }
 
     // from HAL_GPIO_EXTI_Callback
@@ -102,6 +104,7 @@ class Input {
     static const int8_t kDirection[8];        // +1 or -1
 
    private:
+    bool setupPad(int pad);
     bool readPad(int pad, uint16_t& state);
     void queue(core::InputKind kind, uint8_t id, int8_t delta, uint32_t cycles);
     struct Stamped { core::InputEvent ev; uint32_t cycles; };
@@ -119,6 +122,10 @@ class Input {
     uint32_t activityMs_ = 0;
     bool dark_ = false, wakeAsked_ = false;
     bool ok_[3] = {};
+#if DBOY_I2C_RECOVERY
+    bool revivePad(int pad, uint32_t ms);
+    uint32_t lostAt_[kPads] = {};       // when a pad that is not ok_ last failed
+#endif
     // encoders: decoded in the interrupt (a slow main loop must not lose edges); the main loop collects whole detents
     volatile int16_t detents_[8] = {};
     uint8_t abPrev_[8] = {};

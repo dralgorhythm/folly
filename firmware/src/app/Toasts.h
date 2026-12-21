@@ -109,6 +109,7 @@
     X(DeleteUnreadable, "UNREADABLE: " GLYPH_RING " DELETES")  \
     X(Dealt, "@ DEALT")                                     \
     X(Loaded, "@ LOADED")                                   \
+    X(Resumed, "@ IS BACK")                                 \
     X(OlderSaveLoaded, "OLDER SAVE LOADED")                 \
     X(SamplesMissing, "SAMPLES MISSING: #")                 \
     X(CathodeSoundsReset, "# CATHODE SOUNDS RESET")         \
@@ -231,6 +232,8 @@
     X(NotUndone, "NOT UNDONE") \
     X(NoMemoryForUndo, "NO MEMORY FOR UNDO") \
     X(SlotEmpty, "SLOT # IS EMPTY: TURN ROW LEFT FOR NEW") \
+    X(WorkUnreadable, "LAST SONG UNREADABLE: THIS IS THE DEMO") \
+    X(WorkNotKept, "WORK NOT KEPT: CARD WRITE FAILED") \
     X(SlotUnreadable, "SLOT # UNREADABLE") \
     X(SlotNotDeleted, "SLOT # NOT DELETED") \
     X(FactoryCantDelete, "FACTORY CAN'T BE DELETED") \

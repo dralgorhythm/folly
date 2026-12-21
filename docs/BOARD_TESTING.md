@@ -44,14 +44,15 @@ USB-C on the Drumboy is **power only** (no data lines reach the MCU; schematic, 
 
 - **LEDs:** LED2 blinks = main loop alive; LED0 on = an audio block went over budget; LED1 on = I2S under/overrun.
 - **Screen:** MIXER view 2 shows the measured CPU load per part, sampler, effects.
-- **`NEMDIAG.TXT`:** create an empty file named `NEMDIAG.TXT` at the card's root on your computer. Every time the transport
-  goes from playing to stopped (STOP), the firmware rewrites it with:
+- **`NEMDIAG.TXT`:** create an empty file named `NEMDIAG.TXT` at the card's root on your computer. Four seconds
+  after every STOP (once the work in memory has been kept, and not if PLAY is pressed first), the firmware rewrites it with:
   `cpufreq_boost`, `tcm_axi_shared`, FP mode at boot (`fpdscr`) and inside the audio interrupt (`isr_fpscr`), audio load
   (last, average since boot, worst block), overruns, I2S errors, degrade level, LCD frame time (last and slowest since boot),
   tiles sent, free SDRAM, where the stack lives (`stack_at`: 0x2002... DTCM, 0x2405... AXI) and the least stack ever left
   free (`stack_free_min`, bytes; 0 = it reached its bottom), which codec registers did not hold their init value
-  (`codec_readback`, 0 = all held; see `codec/Dac.h`) and the staged options the build was made with (`staged ...`), plus the card test's result (`soak ...`, below). Delete the file and nothing is written. The first STOP after boot may freeze the screen for a few
-  seconds while the card is checked before its first write.
+  (`codec_readback`, 0 = all held; see `codec/Dac.h`) and the staged options the build was made with (`staged ...`), plus the card test's result (`soak ...`, below),
+  and the line `boot_ms ...`: start-up, the whole-card check's share of it, how long keeping the work took (last, longest, and the longest main-loop
+  pass with one in it) and the longest wait from a PLAY press to the transport starting. Delete the file and nothing is written.
 
 ### The card test without a probe (`NEMSOAK.TXT`, test card only)
 
@@ -135,6 +136,7 @@ Each row is a merged change that only the board can confirm. Move it to the log 
 | #68 *staged* `DBOY_STACK_DTCM` | A/B as above: boot, play the densest project 2 min, save, browse samples, STOP | B: `stack_at=0x20020000`, no hang, `stack_free_min` > 2048 on both; compare `load_avg_since_boot`/`load_max` A vs B (expect B lower) |
 | #69 *staged* `DBOY_NVIC_AUDIO_ALONE` | A/B from the SD card: the densest project 2 min while browsing samples (SD reads) and turning pages (LED writes on I2C4), then STOP | B: no hang, sample browse and LEDs unchanged; `overruns` and `load_max` no worse than A (expect fewer overruns during card reads) |
 | #73 *staged* `DBOY_CODEC_MCLK_FIRST` | A/B: power on with headphones in and line out connected; listen at power-up; play the default project; STOP | Record `codec_readback` from **A** first: non-zero bits 0-3 mean the stock order drops writes (then B should read 0). B: audio on both outputs as A, no louder thump at power-up |
+| #74/#73 *staged* `DBOY_I2C_RECOVERY` + `DBOY_I2S_RECOVERY`, with `DBOY_RECOVERY_DRILL=ON` | Test build only: from 20 s after power-on the board breaks itself every 10 s, in turn: keys bus, LED bus, audio out, audio in (a real chip left holding the line, a real stopped transfer). With `NEMDIAG.TXT` on the card, play the default project 2 min with headphones, press keys and turn pages throughout, STOP. Optional A: the drill alone (both recoveries OFF) should lose the keys at 20 s until a power cycle | Keys, LEDs and sound come back by themselves each time; say how the audio restart sounds (gap, click or thump). `keys_bus_freed` ≥ `drill keys_bus`, `led_bus_freed` ≥ `led_bus`, both `_stuck=0`, `audio` ≥ `audio_out` + `audio_in`, `audio_failed=0`, `pass_ms_max` < 30. Then the two recoveries **without** the drill, 5 min: every `recovery` count 0 (nothing fires on a healthy board), `overruns` as before |
 | #70 *staged* `DBOY_SD_CLKDIV=5` + `DBOY_SD_FLOW=ON` | On a spare card: A/B with `NEMSOAK.TXT` = `300` and `NEMDIAG.TXT`; then, on your normal card, stopwatch boot to ready and the first save after boot (the card check) | B: `soak ... error=0`, same as A; card check and sample loads clearly faster (stock 3.75 MHz → 24 MHz). If B fails, try `DBOY_SD_CLKDIV=8` (15 MHz) |
 | #66 `DBOY_CPU_520` (**passed in K0, default ON**) | A/B: the densest project 2 min on PLAY and MIXER view 2, turn pages and browse samples while it plays, STOP | B: `core_hz=520000000`, `cpu_520=1`; no hang, LEDs/keys/encoders/MIDI as A; `load_max` about 6% higher than A (550/520) and `overruns` still 0. Flip the default when it passes |
 | #82 | Boot image, a page turn (STEP ×3 on a 32-step lane), large flat areas of the UI | No stray or shifted pixels on flat colours or gradients; compare `lcd_present_us_max` with the previous build's file |

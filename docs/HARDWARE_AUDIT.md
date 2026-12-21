@@ -197,7 +197,7 @@ Each step names the repo mechanism, the measurement, and the pass/fail threshold
 
 ## Audit backlog
 
-Status (2026-12-18). The items are filed as issues #65-#77. **Landed:** 1 (#79), 2 (#78, report only; the board read `cpufreq_boost=0`, so 520 MHz is staged as `DBOY_CPU_520`), 6 (#80), 14 (#80, aligned-only invalidate), 15 in part (#82, repeat-pixel elision), 17 in part (#96, `usToCycles` precomputed), 22. **Staged behind a CMake option, default OFF, awaiting the board A/B in `docs/BOARD_TESTING.md`:** 3 (`DBOY_SD_CLKDIV`/`DBOY_SD_FLOW`, #98), 4 (`DBOY_NVIC_AUDIO_ALONE`, #95), 5 (`DBOY_STACK_DTCM`, #94), 10 in part (`DBOY_CODEC_MCLK_FIRST` + readback, #97). Everything else is open.
+Status (2026-12-18). The items are filed as issues #65-#77. **Landed:** 1 (#79), 2 (#78, report only; the board read `cpufreq_boost=0`, so 520 MHz is staged as `DBOY_CPU_520`), 6 (#80), 14 (#80, aligned-only invalidate), 15 in part (#82, repeat-pixel elision), 17 in part (#96, `usToCycles` precomputed), 22. **Staged behind a CMake option, default OFF, awaiting the board A/B in `docs/BOARD_TESTING.md`:** 3 (`DBOY_SD_CLKDIV`/`DBOY_SD_FLOW`, #98), 4 (`DBOY_NVIC_AUDIO_ALONE`, #95), 5 (`DBOY_STACK_DTCM`, #94), 10 in part (`DBOY_CODEC_MCLK_FIRST` + readback, #97), 11 in part (`DBOY_I2C_RECOVERY`: bounded, self-freeing transfers, still polled; the interrupt-driven queue and INT-level polling stay open), 13 (`DBOY_I2S_RECOVERY`). For the last two, `DBOY_RECOVERY_DRILL` builds cause the faults without a probe. Everything else is open.
 
 | # | Item | Expected gain | Risk | How to measure | Board? |
 |---|---|---|---|---|---|

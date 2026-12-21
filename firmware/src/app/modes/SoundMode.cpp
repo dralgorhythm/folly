@@ -7,6 +7,7 @@
 #include "app/WaveLib.h"
 #include "app/modes/Views.h"
 #include "engines/ColourParams.h"
+#include "engines/Prism.h"
 #include "engines/Registry.h"
 
 #include <math.h>
@@ -48,8 +49,17 @@ void formatDisplay(Text& out, const core::ParamDef& d, int v) {
             else out.num(v);
             break;
         }
+        case Display::Hz:
+            if (v <= 0) out.add("OFF"); else if (v < 1000) out.num(v).add(" Hz"); else out.fixed(v / 1000.0, 1).add(" kHz");
+            break;
+        case Display::CentiHz: out.fixed(v / 100.0, 2).add(" Hz"); break;
+        case Display::HectoHz: if (v <= d.lo || v >= d.hi) out.add("OFF"); else out.fixed(v / 10.0, 1).add(" kHz"); break;
         default: out.num(v); break;
     }
+}
+
+void shownParams(const Ground& g, int pos, const Sound& so, int16_t* out, int n) {
+    for (int i = 0; i < n; ++i) out[i] = (int16_t)(pos >= 0 ? lockValue(g, pos, (uint8_t)i, so.params[i]) : so.params[i]);
 }
 
 bool SoundMode::descKnob(int page, int arg, DescKnob& k) const {
@@ -90,6 +100,13 @@ bool SoundMode::describeDesc(int arg, Cell& c) const {
         c.label.add(fxViewName(clampi(p_.project().fx.slots[s], 0, SLOT_EFFECTS - 1)));
     } else {
         c.label.add(k.def->name);
+    }
+    if (p_.sound().engine == core::unit::Prism && k.key < engines::prism::kParams) {   // a knob that waits for another is dim; a macro reads as what it does
+        int16_t eff[engines::prism::kParams];
+        shownParams(p_.pattern(), p_.lockPos(), p_.sound(), eff, engines::prism::kParams);
+        c.idle = engines::prism::needs(eff, k.key) != nullptr;
+        c.label.clear();
+        c.label.add(engines::prism::nameNow(eff, k.key));
     }
     formatDisplay(c.value, *k.def, v);
     c.bar = k.def->hi > k.def->lo ? (float)(v - k.def->lo) / (float)(k.def->hi - k.def->lo) : 0.0f;

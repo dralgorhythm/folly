@@ -58,6 +58,14 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | STEP playhead | 34 | the BAR capsule's beat (U05) |
 | tracker playhead | 61 | two full strips (the playing row moves), the BAR capsule's beat (U05) |
 | FILTER turn | 45 | the filter graph redraws on every detent; the turned knob's capsule lights (U05) |
+| PRISM osc | 81 | the wave swells with each note in four steps: a redraw is its trace, about 80 (L19 aim ~60: over); still between steps |
+| PRISM osc 2 | 82 | as PRISM osc |
+| PRISM voice | 1 | the strings on the keyboard ring while the note is loud |
+| PRISM filter | 87 | the curve and the harmonics under it move while the envelope falls (L19 aim ~60: over) |
+| PRISM amp | 9 | a bead on the envelope |
+| PRISM filter 2 | 127 | two curves move while the envelope falls (L19 aim ~60: over) |
+| PRISM mod | 7 | a bead on the LFO's wave |
+| PRISM grit | 85 | as PRISM osc |
 | WORLD fireflies | 21 | U05: the BAR capsule's beat; U04: the clusters' glows step as they near a flash (4 sizes), the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
 | WORLD sandpile | 43 | U04: a grain changes one dune; a toppling throws a dust puff; the hopper moves to the grain's site |
 | WORLD ringing | 26 | S03 Bell Tower: a row moves the row mark on the pinned lead and the struck bell swings mouth up with sound rings beside it; the lead itself is static |
@@ -144,7 +152,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | engine.prism.chip | 4492 | PRISM, CHIP: CHIP ARP (25% pulse, a four-step arpeggio at about 24 steps a second), as above |
 | engine.prism.additive | 7872 | PRISM, ADDITIVE: DRAWBAR (eight sine partials by the Chebyshev recurrence, 0.06 u a partial), as above |
 | engine.prism.formant | 6527 | PRISM, FORMANT: CHOIR (three windowed formant sines restarted each pitch period, breath), as above |
-| engine.prism.pd | 8005 | PRISM, PD: PD KEYS (CATHODE's phase distortion, lean pdTick: two steps and a 19-tap half-band a sample), as above |
+| engine.prism.pd | 8114 | PRISM, PD: PD KEYS (CATHODE's phase distortion, lean pdTick: two steps and a 19-tap half-band a sample), as above |
 
 ## Kernel ceilings
 

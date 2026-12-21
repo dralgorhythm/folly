@@ -12,14 +12,32 @@ using namespace app;
 
 static const uint16_t kAddr[3] = {(0x20 | 0x22) << 1, (0x20 | 0x23) << 1, (0x20 | 0x24) << 1};   // layer keys, bar L, bar R
 
-void Leds::init() {
+static bool put(int d, uint8_t reg, uint8_t* pair, uint32_t timeoutMs) {
+#if DBOY_I2C_RECOVERY
+    if (!i2cReady(I2cBus::Leds)) return false;
+#endif
+    return HAL_I2C_Mem_Write(&hi2c4, kAddr[d], reg, I2C_MEMADD_SIZE_8BIT, pair, 2, timeoutMs) == HAL_OK;
+}
+
+bool Leds::setup(int d) {
     uint8_t out[2] = {0, 0}, pull[2] = {0xFF, 0xFF};
+    bool ok = true;
+    ok &= put(d, 0x00, out, 5);    // IODIR: outputs
+    ok &= put(d, 0x02, out, 5);    // IPOL
+    ok &= put(d, 0x0C, pull, 5);   // GPPU
+    ok &= put(d, 0x08, out, 5);    // INTCON
+    return ok;
+}
+
+void Leds::init() {
     ok_ = true;
     for (int d = 0; d < 3; ++d) {
-        ok_ &= HAL_I2C_Mem_Write(&hi2c4, kAddr[d], 0x00, I2C_MEMADD_SIZE_8BIT, out, 2, 5) == HAL_OK;    // IODIR: outputs
-        ok_ &= HAL_I2C_Mem_Write(&hi2c4, kAddr[d], 0x02, I2C_MEMADD_SIZE_8BIT, out, 2, 5) == HAL_OK;    // IPOL
-        ok_ &= HAL_I2C_Mem_Write(&hi2c4, kAddr[d], 0x0C, I2C_MEMADD_SIZE_8BIT, pull, 2, 5) == HAL_OK;   // GPPU
-        ok_ &= HAL_I2C_Mem_Write(&hi2c4, kAddr[d], 0x08, I2C_MEMADD_SIZE_8BIT, out, 2, 5) == HAL_OK;    // INTCON
+#if DBOY_I2C_RECOVERY
+        up_[d] = setup(d);
+        lostAt_[d] = HAL_GetTick();
+#else
+        ok_ &= setup(d);
+#endif
         write(d, 0);
     }
     layer_ = barL_ = barR_ = 0;
@@ -27,7 +45,20 @@ void Leds::init() {
 
 bool Leds::write(int dev, uint16_t bits) {
     uint8_t b[2] = {(uint8_t)(bits & 0xFF), (uint8_t)(bits >> 8)};
-    if (HAL_I2C_Mem_Write(&hi2c4, kAddr[dev], 0x12, I2C_MEMADD_SIZE_8BIT, b, 2, 3) == HAL_OK) { failures_ = 0; return true; }   // GPIOA, GPIOB
+#if DBOY_I2C_RECOVERY
+    const uint32_t ms = HAL_GetTick();
+    if (!up_[dev] && ms - lostAt_[dev] < kReviveMs) return false;
+    // GPIOA, GPIOB; on a chip that was lost it is the probe too, and the outputs then come up showing the right lights
+    bool ok = put(dev, 0x12, b, 3);
+    if (ok && !up_[dev]) {
+        ok = setup(dev);
+        if (ok) ++recoveryStats.leds;
+    }
+    up_[dev] = ok;
+    if (!ok) lostAt_[dev] = ms;
+    return ok;
+#else
+    if (put(dev, 0x12, b, 3)) { failures_ = 0; return true; }   // GPIOA, GPIOB
     if (++failures_ >= 3) {   // a stuck bus: reset the peripheral, as the stock firmware does for its keypads
         __HAL_RCC_I2C4_FORCE_RESET();
         HAL_Delay(1);
@@ -37,6 +68,7 @@ bool Leds::write(int dev, uint16_t bits) {
         failures_ = 0;
     }
     return false;
+#endif
 }
 
 bool Leds::update(Ui& ui, float peakL, float peakR) {
