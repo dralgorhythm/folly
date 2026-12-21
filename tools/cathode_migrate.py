@@ -11,7 +11,7 @@
 
   python3 tools/cathode_migrate.py [--build tests/build] [--out content/prism-migrated]
 
-Rerun it after each PRISM phase lands. It needs the host build (prism_translate) and content/data/wtp (tools/check_all.sh makes it).
+Rerun it after each PRISM phase lands. It needs the host build (prism_translate and wt_pyramid, the CATHODE reference in tests/ref); the CATHODE originals are tests/ref/content.
 A preset passes when both notes grade A or B with one release window let off (prism_translate's rule_1win, PR 524).
 """
 import argparse
@@ -56,12 +56,16 @@ def main():
     if not os.path.exists(banks) and os.path.exists(os.path.join(a.build, "bake_banks")):
         os.makedirs(os.path.dirname(banks), exist_ok=True)
         subprocess.run([os.path.join(a.build, "bake_banks"), os.path.join(ROOT, "content/data/wavetables"), banks], check=True, stdout=subprocess.DEVNULL)
+    wtp = os.path.join(ROOT, "content/data/wtp")   # the reference's wave pyramids (gitignored): made once from content/data/wavetables
+    if not os.path.exists(os.path.join(wtp, "wt004.wtp")):
+        os.makedirs(wtp, exist_ok=True)
+        subprocess.run([os.path.join(a.build, "wt_pyramid"), os.path.join(ROOT, "content/data/wavetables"), wtp], check=True, stdout=subprocess.DEVNULL)
     if os.path.isdir(a.out):
         shutil.rmtree(a.out)
     os.makedirs(a.out)
     cmd = [tool, "--migrate", a.out]
     for f in FOLDERS:
-        cmd += ["--src", os.path.join(ROOT, "content", f)]
+        cmd += ["--src", os.path.join(ROOT, "tests/ref/content", f)]   # the CATHODE originals, kept with the reference since the card library went PRISM
     r = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, cwd=ROOT)
     if r.returncode:
         sys.exit(f"cathode_migrate.py: prism_translate failed\n{r.stderr}")

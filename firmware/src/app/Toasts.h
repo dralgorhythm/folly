@@ -124,6 +124,7 @@
     X(Loaded, "@ LOADED")                                   \
     X(OlderSaveLoaded, "OLDER SAVE LOADED")                 \
     X(SamplesMissing, "SAMPLES MISSING: #")                 \
+    X(CathodeSoundsReset, "# CATHODE SOUNDS RESET")         \
     X(SavedToSlot, "SAVED TO SLOT #")                       \
     X(OverwroteSlot, "OVERWROTE SLOT #")                    \
     X(NewDealsASong, "NEW DEALS A SONG")                    \
@@ -135,7 +136,6 @@
     X(CardWriteFailed, "CARD WRITE FAILED")                 \
     X(NoCard, "NO CARD")                                    \
     X(SampleMemoryFull, "SAMPLE MEMORY FULL")               \
-    X(WaveMemoryFull, "WAVETABLE MEMORY FULL")              \
     X(PresetsIgnored, "PRESETS IGNORED: #")                 \
     X(Loading, "LOADING" GLYPH_ELLIPSIS)                    \
     X(Deleting, "DELETING" GLYPH_ELLIPSIS)                  \

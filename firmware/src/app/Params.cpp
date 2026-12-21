@@ -127,11 +127,6 @@ void formatParam(Text& out, int page, int param, int v, const SampleLib* lib) {
 }
 
 const char* const kPresetCats[] = {"ALL", "BASS", "LEAD", "PAD", "PLUCK", "STAB", "POLY", "KEYS", "FX", "SEQ", "TEXTURE", "BELL"};
-const Preset kPresets[kBasePresets] = {
-    {"Iron Squelch", 1, {0, 2}, {1, 40, 3, 70}, {0, 3, 1, 36, 8}},
-    {"Sub Pressure", 1, {0, 0}, {1, 36, 1, 0}, {0, 4, 3, 50, 10}},
-    {"Dimension Bloom", 3, {0, 2}, {1, 58, 2, 8}, {60, 80, 7, 110, 80}},
-};
 // The sounds of a new project's parts A, B and C (Model.cpp makeDefaultProject): not on the preset list (the list's other seven factory presets were
 // taken out on 2026-10-28), so the parts show no preset name until one is chosen.
 const Preset kBootSounds[kBootSoundCount] = {
@@ -164,7 +159,7 @@ constexpr int kEngineRows = (int)(sizeof kEnginePresets / sizeof kEnginePresets[
 static_assert(kPresetBuiltinFirst + kEngineRows <= kPresetFirstUser, "the built-in block is 900..999");
 
 const EnginePreset* builtinRow(int id) { return id >= kPresetBuiltinFirst && id < kPresetBuiltinFirst + kEngineRows ? &kEnginePresets[id - kPresetBuiltinFirst] : nullptr; }
-bool builtin(int id) { return (id >= 0 && id < kBasePresets) || builtinRow(id); }
+bool builtin(int id) { return builtinRow(id) != nullptr; }
 }  // namespace
 
 // ---- the library on the card (app/PresetFile.h)
@@ -247,11 +242,9 @@ static int listSplit() {
     }
     return lo;
 }
-int presetCount() { return kBasePresets + kEngineRows + gListN; }
+int presetCount() { return kEngineRows + gListN; }
 int presetIdAt(int k) {
     if (k < 0) return -1;
-    if (k < kBasePresets) return k;
-    k -= kBasePresets;
     const int split = listSplit();
     if (k < split) return gList[k].id;
     k -= split;
@@ -262,21 +255,18 @@ int presetIdAt(int k) {
 bool presetExists(int id) { return builtin(id) || (id >= 0 && listFind(id) >= 0); }
 const char* presetName(int id) {
     if (id < 0) return "";
-    if (id < kBasePresets) return kPresets[id].name;
     if (const EnginePreset* r = builtinRow(id)) return *r->name;
     const int k = listFind(id);
     return k < 0 ? "" : gList[k].name;
 }
 UnitId presetEngine(int id) {
     if (id < 0) return core::kNoUnit;
-    if (id < kBasePresets) return core::unit::Cathode;
     if (const EnginePreset* r = builtinRow(id)) return r->engine;
     const int k = listFind(id);
     return k < 0 ? core::kNoUnit : gList[k].engine;
 }
 int presetRole(int id) {
     if (id < 0) return (int)Role::None;
-    if (id < kBasePresets) return (int)roleOfPresetCat(kPresets[id].cat);
     if (const EnginePreset* r = builtinRow(id)) return (int)r->role;
     const int k = listFind(id);
     return k < 0 ? (int)Role::None : gList[k].role;
@@ -294,12 +284,12 @@ void presetBanks(int id, int out[2]) {
     for (int s = 0; s < 2; ++s) out[s] = gList[k].bank[s] == 255 ? -1 : gList[k].bank[s];
 }
 int presetEngineCount() {
-    int n = 1;   // CATHODE
+    int n = 1;   // PRISM (its presets are the card's: no built-in rows)
     for (int i = 0; i < kEngineRows; ++i) n += i == 0 || kEnginePresets[i].engine != kEnginePresets[i - 1].engine;
     return n;
 }
 UnitId presetEngineAt(int at) {
-    if (at <= 0) return core::unit::Cathode;
+    if (at <= 0) return core::unit::Prism;
     int n = 0;
     for (int i = 0; i < kEngineRows; ++i)
         if ((i == 0 || kEnginePresets[i].engine != kEnginePresets[i - 1].engine) && ++n == at) return kEnginePresets[i].engine;
@@ -307,7 +297,6 @@ UnitId presetEngineAt(int at) {
 }
 
 const char* engineName(UnitId engine) {
-    if (engine == core::unit::Cathode) return "CATHODE";
     if (engine == core::unit::Sampler) return "SAMPLER";
     const engines::EngineDesc* d = engines::find(engine);
     return d ? d->name : "?";
@@ -389,7 +378,7 @@ static void readOneFile(void* p, const char* name, uint32_t size, uint32_t) {
     OpenCtx& c = *static_cast<OpenCtx*>(p);
     if (!isPrsName(name)) return;
     ++c.seen;
-    if (!presetFileNameOk(name) || (size != (uint32_t)kPresetV1Size && size != (uint32_t)kPresetSize)) { ++c.ignored; return; }
+    if (!presetFileNameOk(name) || size != (uint32_t)kPresetSize) { ++c.ignored; return; }
     uint8_t buf[kPresetMaxBytes + 1];
     size_t got = 0;
     PresetRecord rec;
@@ -613,24 +602,12 @@ void migratePages(int16_t pg[kSynthPages][kParamsPerPage]) {
     }
 }
 
-bool applyPresetIndex(int16_t pg[kSynthPages][kParamsPerPage], int id) {
-    if (id < 0) return false;
-    if (id < kBasePresets) { applyPreset(pg, kPresets[id]); return true; }
-    const CacheSlot* s = builtinRow(id) ? nullptr : cacheFind(id);
-    if (!s || s->rec.engine != core::unit::Cathode) return false;
-    const int16_t clock = pg[PG_GLOB][4];   // (the project's, not the sound's)
-    memcpy(pg, s->rec.v, sizeof(int16_t) * kSynthPages * kParamsPerPage);   // (a version 1 file's banks and old detune were converted as it was read)
-    pg[PG_GLOB][4] = clock;
-    return true;
-}
-
 bool applyPresetSound(UnitId engine, int16_t params[cap::kSoundParams], int16_t colour[cap::kColourParams], int id) {
     if (engine == core::kNoUnit || presetEngine(id) != engine || !presetReady(id)) return false;
     const CacheSlot* s = builtin(id) ? nullptr : cacheFind(id);
-    if (engine == core::unit::Cathode) {
-        static_assert(kSynthPages * kParamsPerPage <= cap::kSoundParams, "CATHODE's pages are a sound's first values");
-        if (!applyPresetIndex(reinterpret_cast<int16_t(*)[kParamsPerPage]>(params), id)) return false;
-    } else if (const EnginePreset* r = builtinRow(id)) {
+    constexpr int kClockAt = PG_GLOB * kParamsPerPage + 4;   // CLOCK is the project's, kept on every sound past its engine's values (audio/Sounds.h clockSource)
+    const int16_t clock = params[kClockAt];
+    if (const EnginePreset* r = builtinRow(id)) {
         int n = 0;
         if (!engines::paramsOf(engine, &n) || n > cap::kSoundParams) return false;
         for (int i = 0; i < cap::kSoundParams; ++i) params[i] = i < n ? r->v[i] : 0;
@@ -638,6 +615,8 @@ bool applyPresetSound(UnitId engine, int16_t params[cap::kSoundParams], int16_t 
         if (!s || s->rec.engine != engine) return false;
         memcpy(params, s->rec.v, sizeof(s->rec.v));
     }
+    int nv = 0;
+    if (engines::paramsOf(engine, &nv) && nv <= kClockAt) params[kClockAt] = clock;
     // COLOUR: the preset's (the built-in presets: its defaults), but the lane's PAN, and the lane's LEVEL unless the preset carries its own (PM_LEVEL)
     const int16_t pan = colour[engines::colour::PAN];
     const int16_t level = s && (s->rec.mask & PM_LEVEL) ? s->rec.colour[engines::colour::LEVEL] : colour[engines::colour::LEVEL];

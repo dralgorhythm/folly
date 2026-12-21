@@ -72,6 +72,7 @@ struct Voice {
     float off, offStep; int32_t offN;  // the re-strike declick: the old voice's last value, faded to 0
     float last;
     int32_t ctl;
+    dsp::Level lv;                     // level() (W13 B)
     uint8_t stage, ratio, active, fresh, oneShot;
 };
 static_assert(sizeof(Patch) <= (size_t)cap::kPatchBytes, "FM patch over the cap");
@@ -147,12 +148,15 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
     v.ctl = 0;   // the first render sets the index and feedback, on the grid
     v.active = 1;
     v.fresh = 1;
+    v.lv = dsp::Level{};
 }
 
 void release(void* voice) {
     Voice& v = *static_cast<Voice*>(voice);
     if (v.active && !v.oneShot && v.stage != kIdleStage) v.stage = kRelease;
 }
+
+float level(const void* voice) { const Voice& v = *static_cast<const Voice*>(voice); return v.active ? v.lv.value(v.vel) : 0.0f; }
 
 // m samples of the amplitude envelope into e (m <= kCtl).
 void envBlock(Voice& v, const Patch& P, float* e, int m) {
@@ -270,10 +274,11 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                 for (int j = 0; j < m; ++j) { buf[j] = 0.0f; e[j] = 0.0f; }
             }
             const float g = P.gain * v.vel;
-            float off = v.off, y = v.last;
+            float off = v.off, y = v.last, pk = 0.0f;
             int32_t offN = v.offN;
             for (int j = 0; j < m; ++j) {
                 y = g * e[j] * buf[j] + off;
+                pk = fmaxf(pk, fabsf(y));
                 if (offN > 0) { off -= v.offStep; if (--offN == 0) off = 0.0f; }
                 buf[j] = y;
                 l[i + j] += y;
@@ -281,10 +286,11 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
             if (r) for (int j = 0; j < m; ++j) r[i + j] += buf[j];   // a stereo caller gets the same signal (FM is kMono)
             v.off = off; v.offN = offN; v.last = y;
             v.ctl -= m;
+            v.lv.add(pk, m);
             i += m;
         }
         v.active = v.stage != kIdleStage || v.offN > 0;
-        if (!v.active) v.last = 0.0f;
+        if (!v.active) { v.last = 0.0f; v.lv = dsp::Level{}; }
         else alive |= 1u << vi;
     }
     return alive;
@@ -334,7 +340,7 @@ const EngineDesc kDesc = {
     sizeof(Patch), sizeof(Voice), 0,
     kChords | kMono,
     {{"INDEX", kSmooth | kPerHit | kPerBar}, {"RATIO", kPerHit | kPerBar}, {"FEEDBACK", kSmooth | kPerHit | kPerBar}, {"DECAY", kPerHit | kPerBar}},
-    init, compile, start, release, render, cost, shed, tail,
+    init, compile, start, release, render, cost, shed, tail, level,
 };
 
 // The presets the kernel bounds pin (research/kernel-bounds.md, "FM engine (N03)"). BELL is the demo's lane 9.

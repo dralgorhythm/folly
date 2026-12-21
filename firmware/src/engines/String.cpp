@@ -58,6 +58,7 @@ struct Voice {
     uint32_t w, hist;     // the next sample's index; samples written in this voice's life (held at kLine)
     int32_t pickWait, period, quiet, fade, ctl;
     float blockPeak;      // the loudest sample of this control block so far
+    dsp::Level lv;        // level() (W13 B)
     uint8_t nt, ont, lane, active, fresh, exciting, slow;
 };
 static_assert(sizeof(Patch) <= (size_t)cap::kPatchBytes, "String patch over the cap");
@@ -230,11 +231,14 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
     v.vel = (float)ev.vel * (1.0f / 127.0f);
     v.pitchMul = ev.note >= 0 || ev.detune ? lean::fastExp2(((float)(ev.note >= 0 ? ev.note - 60 : 0) + (float)ev.detune * 0.01f) * (1.0f / 12.0f)) : 1.0f;   // detune: cents (design L22)
     v.lane = ev.lane;
+    v.lv = dsp::Level{};   // a new pluck reads at least its velocity again until its level has been measured
     v.active = 1;
     v.fresh = 1;   // the loop waits for render(), which has the listens (every point is sampled per hit)
 }
 
 void release(void*) {}   // one-shot: the loop's decay ends the hit
+
+float level(const void* voice) { const Voice& v = *static_cast<const Voice*>(voice); return v.active ? v.lv.value(v.vel) : 0.0f; }
 
 inline bool sameTaps(const Tap* a, int na, const Tap* b, int nb) {
     if (na != nb) return false;
@@ -388,6 +392,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                 v.hist = v.hist + (uint32_t)m < (uint32_t)kLine ? v.hist + (uint32_t)m : (uint32_t)kLine;
             }
             if (pk > v.blockPeak) v.blockPeak = pk;
+            v.lv.add(pk, m);
             for (int j = 0; j < m; ++j) l[i + j] += y[j];
             if (r) for (int j = 0; j < m; ++j) r[i + j] += y[j];   // a stereo caller gets the same signal (String is kMono)
             v.ctl -= m;
@@ -443,9 +448,9 @@ const EngineDesc kDesc = {
     kParamDefs, kParams,
     kPages, (uint8_t)(sizeof kPages / sizeof kPages[0]),
     sizeof(Patch), sizeof(Voice), kArenaBytes,
-    kOneObject | kMono,
+    kOneObject | kMono | kDecaysHeld,
     {{"DECAY", kPerHit | kPerBar}, {"POSITION", kPerHit | kPerBar}, {"HARDNESS", kPerHit | kPerBar}, {"TUNE", kPerHit | kPerBar}},
-    init, compile, start, release, render, cost, shed, tail,
+    init, compile, start, release, render, cost, shed, tail, level,
 };
 
 // The presets the kernel bounds pin (research/kernel-bounds.md, "String engine (N05)").

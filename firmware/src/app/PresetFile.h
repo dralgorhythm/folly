@@ -25,7 +25,6 @@
 // that fails is skipped.
 namespace app {
 
-constexpr int kPresetV1Size = 148;         // a version 1 file (read only)
 constexpr int kPresetSize = 256;           // a version 2 file: what the firmware writes
 constexpr int kPresetMaxBytes = kPresetSize;   // the largest preset file of either version
 constexpr int kPresetIndexHeader = 16;
@@ -148,17 +147,12 @@ inline bool presetHeadOk(int id, UnitId engine, int role, int voices, const uint
            (bank[0] == 255 || bank[0] < kWaveBanks) && (bank[1] == 255 || bank[1] < kWaveBanks) && presetNameOk(name, kPresetNameMax + 2);
 }
 
-// CATHODE's banks from its WAVE values (WAVE = 4 + the bank); 255 for an oscillator on a basic wave, and for every other engine.
+// The record's banks: none (255). They were CATHODE's WAVE banks; a PRISM preset names its card bank in its BANK value.
 inline void presetBanksOf(PresetRecord& r) {
-    for (int b = 0; b < kPresetBanks; ++b) {
-        r.bank[b] = 255;
-        if (r.engine != core::unit::Cathode) continue;
-        const int w = r.v[(b == 0 ? PG_OSC1 : PG_OSC2) * kParamsPerPage];
-        if (w >= kBasicWaves) r.bank[b] = (uint8_t)(w - kBasicWaves);
-    }
+    for (uint8_t& b : r.bank) b = 255;
 }
 
-// The effects bytes both versions carry (amp, delay, reverb, chorus: 8 each), brought into their parameters' ranges.
+// The effects bytes a file carries (amp, delay, reverb, chorus: 8 each), brought into their parameters' ranges.
 inline void presetFxIn(const uint8_t* d, PresetRecord& r) {
     FxSettings fx;
     memset(&fx, 0, sizeof(fx));
@@ -177,52 +171,14 @@ inline void presetFxIn(const uint8_t* d, PresetRecord& r) {
     }
 }
 
-// COLOUR at its defaults (a version 1 file, and the built-in presets).
+// COLOUR at its defaults (the built-in presets).
 inline void presetColourDefaults(PresetRecord& r) {
     int n = 0;
     const core::ParamDef* cd = engines::paramsOf(core::unit::Colour, &n);
     for (int i = 0; i < cap::kColourParams; ++i) r.colour[i] = cd && i < n ? cd[i].def : 0;
 }
 
-// ---- version 1: magic "DBPR", 1, id, category, voices, banks, name[24], 72 int8 values, sends, mask, amp[8], delay[8], reverb[8], chorus[8], CRC-32.
-// CATHODE only. The values are brought into their knobs' ranges (a hand-made file may stray), then converted: a bank goes into its WAVE, the old
-// two-place unison detune into one (migratePages), the category into a role.
-inline PresetParse parsePresetV1(const uint8_t* d, size_t n, PresetRecord& out) {
-    if (n != (size_t)kPresetV1Size) return PresetParse::Size;
-    if (presetCrc(d, kPresetV1Size - 4) != presetRd32(d + kPresetV1Size - 4)) return PresetParse::Crc;
-    PresetRecord r;
-    memset(&r, 0, sizeof(r));
-    r.id = presetRd16(d + 6);
-    r.engine = core::unit::Cathode;
-    const int cat = d[8];
-    r.role = (uint8_t)roleOfPresetCat(cat);
-    r.voices = d[9];
-    const uint8_t bank[kPresetBanks] = {d[10], d[11]};
-    memcpy(r.name, d + 12, kPresetNameMax + 2);
-    if (cat < 1 || cat >= kPresetCatCount || !presetHeadOk(r.id, r.engine, r.role, r.voices, bank, r.name)) return PresetParse::Field;
-    if (d[34] != 0 || d[35] != 0) return PresetParse::Field;   // the name field is 24 bytes: the last two are zero
-    int16_t pg[kSynthPages][kParamsPerPage];
-    for (int i = 0; i < kSynthPages * kParamsPerPage; ++i) {
-        const int page = i / kParamsPerPage, k = i % kParamsPerPage;
-        const ParamDef& pd = pageDef(page).p[k];
-        int v = (int8_t)d[36 + i];
-        const int hi = (page == PG_OSC1 || page == PG_OSC2) && k == 0 ? kBasicWaves - 1 : pd.max;   // a bank is set by the bank field, not here
-        v = v < pd.min ? pd.min : v > hi ? hi : v;
-        pg[page][k] = (int16_t)v;
-    }
-    for (int b = 0; b < kPresetBanks; ++b)   // an oscillator on a bank: WAVE = 4 + the bank (a missing file plays the nearest basic wave: the part still sounds)
-        if (bank[b] != 255) pg[b == 0 ? PG_OSC1 : PG_OSC2][0] = (int16_t)(kBasicWaves + bank[b]);
-    migratePages(pg);
-    memcpy(r.v, pg, sizeof(pg));
-    for (int i = 0; i < kPresetSends; ++i) r.send[i] = d[108 + i] > 127 ? 127 : d[108 + i];
-    r.mask = d[111];
-    if (r.mask & ~PM_ALL) return PresetParse::Field;
-    presetFxIn(d + 112, r);
-    presetColourDefaults(r);
-    presetBanksOf(r);
-    out = r;
-    return PresetParse::Ok;
-}
+// ---- version 1 (148 bytes, CATHODE only) is not read since CATHODE went (N-C5 #368): content/prism-migrated has each such file as version 2.
 
 // ---- version 2: magic "DBPR", 2, id, engine, role, voices, value count, COLOUR count, tags (0: C11's), name[24], sends[3], mask, amp[8], delay[8],
 // reverb[8], chorus[8], COLOUR int16[16], values int16[72], CRC-32. A value or COLOUR entry past its count (a file older than an appended
@@ -264,10 +220,9 @@ inline PresetParse parsePresetV2(const uint8_t* d, size_t n, PresetRecord& out) 
 }
 
 inline PresetParse parsePresetFile(const uint8_t* d, size_t n, PresetRecord& out) {
-    if (n != (size_t)kPresetV1Size && n != (size_t)kPresetSize) return PresetParse::Size;
+    if (n != (size_t)kPresetSize) return PresetParse::Size;
     if (memcmp(d, "DBPR", 4) != 0) return PresetParse::Magic;
     if (d[5] != 0) return PresetParse::Version;
-    if (d[4] == 1) return parsePresetV1(d, n, out);
     if (d[4] == 2) return parsePresetV2(d, n, out);
     return PresetParse::Version;
 }

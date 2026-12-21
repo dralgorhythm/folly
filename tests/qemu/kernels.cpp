@@ -19,7 +19,6 @@
 #include "audio/Resolver.h"
 #include "audio/Sampler.h"
 #include "audio/WaveBanks.h"
-#include "engines/Cathode.h"
 #include "engines/Colour.h"
 #include "engines/Drum.h"
 #include "engines/Fm.h"
@@ -30,7 +29,6 @@
 #include "fx/FxReverb.h"
 #include "fx/Duck.h"
 #include "fx/FxPunch.h"
-#include "lean/LeanPart.h"
 #include "engines/Metal.h"
 #include "engines/Modal.h"
 #include "engines/Prism.h"
@@ -63,51 +61,6 @@ fx::FxComp comp;
 fx::Duck duck;
 fx::FxPunch punch;
 fx::FxAmp amp;
-audio::SharedTables tables;
-lean::Part synth;
-
-// the lean synth (the default engine) on the default sound, playing `notes` notes
-void synthPrepare(int notes) {
-    static bool built = false;
-    if (!built) { tables.build(); built = true; }
-    static app::Sound part;
-    part = app::Sound{};
-    app::defaultSynthPages(audio::sounds::pagesOf(part));
-    static audio::Patch patch;
-    audio::makePatch(part, nullptr, 0, 0, patch);
-    static lean::Params prm;
-    lean::makeParams(patch, tables, prm);
-    synth.init(kRate, tables);
-    synth.setVoices(lean::kMaxVoices);
-    for (int n = 0; n < notes; ++n) synth.noteOn(48 + 7 * n, 0.8f, prm);
-}
-
-// A voice steal across parts (S03 #130, audit): two parts on a one-voice pool take it from each other on every block, so a block holds one
-// steal (the 64-frame fade of the voice taken, audio/StealFade.h), the new note's start, and both parts' render.
-lean::VoicePool stealPool;
-lean::Part stealA, stealB;
-lean::Params stealPrm;
-bool stealTurn = false;
-void stealPrepare() {
-    synthPrepare(0);
-    static app::Sound part;
-    part = app::Sound{};
-    app::defaultSynthPages(audio::sounds::pagesOf(part));
-    static audio::Patch patch;
-    audio::makePatch(part, nullptr, 0, 0, patch);
-    lean::makeParams(patch, tables, stealPrm);
-    stealPool.init(1);
-    stealA.init(kRate, tables, &stealPool);
-    stealB.init(kRate, tables, &stealPool);
-    stealA.noteOn(48, 0.8f, stealPrm);
-}
-void stealRun() {
-    stealTurn = !stealTurn;
-    (stealTurn ? stealB : stealA).noteOn(stealTurn ? 55 : 48, 0.8f, stealPrm);
-    stealA.render(outL, outR, kBlock);
-    stealB.render(outL, outR, kBlock);
-}
-
 // a world runs once per tick, and a tick (>= 115 samples at 240 BPM) falls in at most one block, so a world's block is one tick
 worlds::Slot world;
 worlds::TimedHit worldHits[cap::kWorldChannels * cap::kHitsPerChannelPerStep];
@@ -136,6 +89,55 @@ void drumRun() {
     }
     void* vs[1] = {drumVoice};
     for (int i = 0; i < kBlock; i += 16) engines::drum::kDesc.render(vs, 1, drumPatch, drumMod, outL + i, nullptr, kBlock - i < 16 ? kBlock - i : 16);
+}
+
+// The governor's tail rung (W13 B, audio/VoicePool.h endQuiet) at a full pool: cap::kVoices KICK voices, all under -40 dB after a lane
+// gain of 0.001 (even at their velocity floor), so every one is a candidate. Each block the rung ranks the pool and ends the most it may (cap::kStealFades, each
+// through the steal fade: 64 frames of the voice rendered now), the fades play, and the voices it ended come back (a copy of a struck
+// voice, so the row is the rung's own cost). The worst block: ranking sixteen voices, two fades, their playing out.
+struct RungClient final : audio::VoiceClient {
+    Kind voiceKind() const override { return kEngine; }
+    bool voiceHeld(const void*) const override { return false; }
+    void fadeVoice(void* v, float* l, float* r, int frames) override {
+        void* vs[1] = {v};
+        for (int i = 0; i < frames; i += 16) engines::drum::kDesc.render(vs, 1, drumPatch, drumMod, l + i, nullptr, 16);
+        for (int i = 0; i < frames; ++i) r[i] = l[i];
+    }
+    void voiceTaken(int) override {}
+    float voiceLevel(const void* v) const override { return engines::drum::kDesc.level(v) * 0.001f; }
+    bool voiceFalls(const void*) const override { return true; }
+    float voiceCost(const void*) const override { return engines::drum::kDesc.cost(drumPatch); }
+};
+audio::VoicePool rungPool;
+RungClient rungClient;
+alignas(16) unsigned char rungStruck[cap::kVoiceBytes];   // a KICK struck and one segment in: what each refill copies
+void rungStrike(void* v) { memcpy(v, rungStruck, cap::kVoiceBytes); }
+void rungFill() {
+    for (;;) {
+        bool foreign = false;
+        void* v = rungPool.acquire(&rungClient, 0, &foreign);
+        if (!v) break;
+        rungStrike(v);
+    }
+}
+void rungPrepare() {
+    drumPrepare("KICK");
+    memset(rungStruck, 0, sizeof rungStruck);
+    core::NoteEvent ev{};
+    ev.note = 48; ev.vel = 127; ev.step = core::kNoStep; ev.ratchet = 1;
+    const engines::HitCtx ctx{kRate, nullptr, nullptr, nullptr};
+    engines::drum::kDesc.start(rungStruck, drumPatch, ev, ctx);
+    void* vs[1] = {rungStruck};
+    float sink[16] = {};
+    engines::drum::kDesc.render(vs, 1, drumPatch, drumMod, sink, nullptr, 16);
+    rungPool.init(cap::kVoices);
+    rungFill();
+}
+void rungRun() {
+    rungPool.endQuiet(0.01f, 100.0f);
+    rungPool.playFades(&rungClient, outL, outR, kBlock);
+    rungPool.playFades(&rungClient, outL, outR, kBlock);   // a fade is 64 frames: both blocks' worth, so the next block's rung has them free
+    rungFill();   // what it ended starts again: the pool is full for the next block
 }
 
 // COLOUR on a busy mono lane: filter with its envelope, drive
@@ -241,7 +243,7 @@ struct EngineLane {
     alignas(16) unsigned char patch[cap::kPatchBytes];
     alignas(16) unsigned char voice[cap::kVoiceBytes];
     alignas(16) unsigned char arena[engines::string::kArenaBytes > 64 ? engines::string::kArenaBytes : 64];   // the largest arena a registered engine or host row asks for
-    engines::HitCtx ctx{kRate, &tables, nullptr, nullptr};
+    engines::HitCtx ctx{kRate, nullptr, nullptr, nullptr};
     engines::ModIn mod{};
     int blocks = 0;
     void prepare(const engines::EngineDesc& desc, const int16_t* v) {
@@ -340,14 +342,6 @@ void resolverNote() {
     resolver.resolve(0, resolverLocks, app::kLocksPerStep, resolved);
 }
 
-// CATHODE as a C3 row (host row, lean/LeanEngine.cpp): the lean.voice1 sound through compile/start/render, to set against lean.voice1
-void cathodePrepare() {
-    synthPrepare(0);   // builds the tables once
-    static app::Sound s;
-    app::defaultSynthPages(audio::sounds::pagesOf(s));
-    lane.prepare(engines::cathode::kDesc, s.params);
-}
-
 // The sequencer's step block (K2: the instrument's dearest block, and its mean hid it): Sequencer::process on the board's stress scene
 // (app::makeStressProject: ten lanes, each a note on every 16th, half the steps locked), with a sink that does nothing, so it is the
 // sequencer's own work. seq.step is the worst block of the run (a step's ten notes read, placed and queued, the last step's ten ended);
@@ -415,7 +409,7 @@ app::Transport stressTp, lateTp;
 audio::Instrument* stress = nullptr;
 audio::Instrument* late = nullptr;
 // stress.first: the first block a fresh instrument ever renders, PLAY already down: the step's ten starts with nothing warmed by an
-// earlier block. Anything an engine builds on its first note (K3: CATHODE's PD tables, 36 u) lands here and nowhere else.
+// earlier block. Anything an engine builds on its first note lands here and nowhere else.
 app::Transport firstTp;
 audio::Instrument* first = nullptr;
 app::SampleLib stressLib;
@@ -516,9 +510,7 @@ const Kernel kKernels[] = {
     /* the same amp stepped to LITE by the governor (perf audit W17): the one-stage chain */
     {"fx.amp.lite", [] { amp.prepare(kRate); fx::AmpSettings a; a.model = 2; a.drive = 0.5f; a.lite = true; amp.set(a); },
      [] { amp.process(outL, outR, kBlock); }},
-    {"lean.voice1", [] { synthPrepare(1); }, [] { synth.render(outL, outR, kBlock); }},
-    {"lean.voices5", [] { synthPrepare(lean::kMaxVoices); }, [] { synth.render(outL, outR, kBlock); }},
-    {"lean.steal", stealPrepare, stealRun},
+    {"pool.tailrung", rungPrepare, rungRun, kRuns, true},
     {"resolver.idle", resolverPrepare, [] { resolver.recompose(); }},
     {"resolver.note", resolverPrepare, resolverNote},
     {"engine.drum.snare", [] { drumPrepare("SNARE"); }, drumRun},
@@ -560,7 +552,6 @@ const Kernel kKernels[] = {
     {"engine.fm", [] { lane.prepare(engines::fm::kDesc, engines::fm::findPreset("BELL")->v); }, [] { lane.block(); }},
     {"engine.fm.chord", [] { lane.prepare(engines::fm::kDesc, engines::fm::findPreset("CHORD")->v); }, [] { lane.block(); }},
     {"engine.modal", [] { lane.prepare(engines::modal::kDesc, engines::modal::findPreset("TOM")->v); }, [] { lane.block(); }},
-    {"engine.cathode", cathodePrepare, [] { lane.block(); }},
     {"engine.string", [] { lane.prepare(engines::string::kDesc, engines::string::findPreset("PIPE")->v); }, [] { lane.block(); }},
     {"engine.prism.va", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("SAW BASS")->v); }, [] { lane.block(); }},
     {"engine.prism.va.hicut", [] { static int16_t v[engines::prism::kParams]; memcpy(v, engines::prism::findPreset("SAW BASS")->v, sizeof v); v[engines::prism::HI_CUT] = 9500; lane.prepare(engines::prism::kDesc, v); }, [] { lane.block(); }},
@@ -574,6 +565,7 @@ const Kernel kKernels[] = {
     {"engine.prism.chip", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("CHIP ARP")->v); }, [] { lane.block(); }},
     {"engine.prism.additive", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("DRAWBAR")->v); }, [] { lane.block(); }},
     {"engine.prism.formant", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("CHOIR")->v); }, [] { lane.block(); }},
+    {"engine.prism.pd", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("PD KEYS")->v); }, [] { lane.block(); }},
 };
 
 // SysTick runs from QEMU's virtual clock; under -icount shift=S an instruction is 2^S ns and the 25 MHz SysTick ticks every 40 ns

@@ -27,8 +27,8 @@ static bool env(const char* n) { const char* v = getenv(n); return v && *v && *v
 
 struct Kind { UnitId id; std::string name; int lane; };
 static std::vector<Kind> kinds() {
-    std::vector<Kind> k = {{core::unit::Cathode, "CATHODE", 0}, {core::unit::Sampler, "SAMPLER", 7}};
-    for (int i = 0; i < engines::count(); ++i) k.push_back({engines::at(i)->id, engines::at(i)->name, 2});
+    std::vector<Kind> k = {{core::unit::Prism, "PRISM", 0}, {core::unit::Sampler, "SAMPLER", 7}};   // (a new lane's synth first: its pages are "any")
+    for (int i = 0; i < engines::count(); ++i) if (engines::at(i)->id != core::unit::Prism) k.push_back({engines::at(i)->id, engines::at(i)->name, 2});
     return k;
 }
 
@@ -78,7 +78,7 @@ int main() {
                 }
                 if (soundPlace(row.place)) s.engine = k.name;
                 else if (!seen.insert(s.place + "/" + s.face + "#" + sig).second) continue;     // the same knobs as a lane already walked
-                else if (!seen.insert(s.place + "/" + s.face).second || k.id != core::unit::Cathode) s.engine = k.name;   // "any": the synth lane's, unless the knobs differ
+                else if (!seen.insert(s.place + "/" + s.face).second || k.id != core::unit::Prism) s.engine = k.name;   // "any": the synth lane's, unless the knobs differ
                 if (soundPlace(row.place) && !seen.insert(s.place + "/" + s.face + "/" + s.engine).second) continue;
                 screens.push_back(s);
             }
