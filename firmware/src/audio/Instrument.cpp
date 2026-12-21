@@ -825,7 +825,13 @@ void Instrument::beginBlock() {
 #if defined(DBOY_SEQ_CYCLES) && DBOY_SEQ_CYCLES
     const int was = level_;
 #endif
-    if (autoDegrade_ && loadFn_) level_ = governor_.update(loadFn_(), ladder_.count);
+    if (autoDegrade_ && loadFn_) {
+        // what descending would give back, as a share of a block: the step's saved units at the budget's rate (kVoiceBudget plain voices
+        // take the board from idle, 3.9%, to the governor's 85%: LeanCostTable.h), so the governor only descends if the recent peak has room
+        constexpr float kUnitLoad = (0.85f - 0.039f) / (float)kVoiceBudget;
+        const float giveBack = level_ > 0 && level_ <= ladder_.count ? ladder_.steps[level_ - 1].saved() * kUnitLoad : 0.0f;
+        level_ = governor_.update(loadFn_(), ladder_.count, giveBack);
+    }
     else if (!autoDegrade_) { governor_.reset(); level_ = 0; }
 #if defined(DBOY_SEQ_CYCLES) && DBOY_SEQ_CYCLES
     if (level_ != was) ++trace_.changes;
