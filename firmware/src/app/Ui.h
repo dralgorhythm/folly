@@ -22,6 +22,7 @@
 #include "app/modes/StepMode.h"
 #include "app/modes/Views.h"
 #include "app/modes/ListenMode.h"
+#include "app/modes/SourceMode.h"
 #include "app/modes/WorldMode.h"
 #include "midi/ControlMap.h"
 
@@ -40,7 +41,7 @@ class Ui : public Panel, public ViewSource {
     Ui(Project& pj, Transport& tp, const SampleLib& lib, Services& sv)
         : Panel(pj, tp, lib, sv),
           playMode_(*this), projectMode_(*this), stepMode_(*this), soundMode_(*this),
-          mixerMode_(*this, fxMode_), browseMode_(*this), saveMode_(*this), fxMode_(*this), recordMode_(*this), worldMode_(*this), listenMode_(*this), harmonyMode_(*this), temp_(tp.temp) { syncLoaded(); }
+          mixerMode_(*this, fxMode_), browseMode_(*this), saveMode_(*this), fxMode_(*this), recordMode_(*this), worldMode_(*this), listenMode_(*this), harmonyMode_(*this), sourceMode_(*this), temp_(tp.temp) { syncLoaded(); }
 
     // ---- input (main loop)
     // For the debug hook (board/DebugHook.h): put `part` on screen, find preset `id` in the BROWSE list and load it, as OK does. False if there is
@@ -79,6 +80,7 @@ class Ui : public Panel, public ViewSource {
     int stepSub() const { return stepMode_.sub(); }
     // ---- the tracker: STEP's third view, the same steps as rows (modes/StepTracker.cpp, docs/TRACKER.md)
     bool tracker() const { return ps.mode == Mode::Step && stepMode_.sub() == 2; }
+    const SourceMode& source() const { return sourceMode_; }   // the SOURCE page's phrase walk (gfx/Screen.cpp)
     const ListenMode& listen() const { return listenMode_; }   // the LISTEN page's points and source names (gfx/Screen.cpp)
     int trackerRow() const { return stepMode_.row(); }                // the cursor's row. Its step is cursor(): a lane shorter than the row repeats
     bool popover() const { return stepMode_.popover() && tracker(); }
@@ -255,6 +257,7 @@ class Ui : public Panel, public ViewSource {
     WorldMode worldMode_;       //   the world slot on show
     ListenMode listenMode_;     //   the selected lane's four listen columns
     HarmonyMode harmonyMode_;   //   INFO's face, the progression's slot cursor
+    SourceMode sourceMode_;     //   (none: the lane's head is the state)
     Temp temp_;                 // TEMP's main-loop side (app/Temp.h): its log is the transport's
 
     mutable Ladder ladder_;   // a cache: ladder() rebuilds it when the signature moves

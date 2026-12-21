@@ -12,6 +12,8 @@
 #include "app/Theory.h"
 #include "app/ListenFrom.h"
 #include "app/modes/ListenMode.h"
+#include "app/modes/SourceMode.h"
+#include "app/PhraseBank.h"
 #include "app/modes/SoundMode.h"
 #include "audio/Listens.h"
 #include "app/modes/Views.h"
@@ -91,6 +93,7 @@ static void drawSave(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 static void drawRecord(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 static void drawWorld(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 static void drawListen(Canvas&, const Ui&, const UiFrameState&, uint32_t);
+static void drawSource(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 
 // One table per Mode (order matches enum class Mode): the view's draw entry point, its accent, and its corner name.
 struct ModeView {
@@ -112,8 +115,9 @@ static constexpr ModeView kModeViews[] = {
     {drawInfo,     0xc9d3d9, "INFO"},
     {drawWorld,    0xf0c060, "WORLD"},   // the scene itself is views::kWorld's (drawScreen); this row draws what sits on it
     {drawListen,   0x8ce0d0, "LISTEN"},
+    {drawSource,   0xffd27a, "SOURCE"},
 };
-static_assert(sizeof(kModeViews) / sizeof(kModeViews[0]) == (int)Mode::Listen + 1, "one row per Mode, in enum order");
+static_assert(sizeof(kModeViews) / sizeof(kModeViews[0]) == (int)Mode::Source + 1, "one row per Mode, in enum order");
 
 static uint32_t modeAccent(Mode m) { return kModeViews[(int)m].accent; }
 // A descriptor face (U02) takes its key's colour: EXCITE as the oscillators, BODY as the filters, COLOUR as GRIT (the key it sits on).
@@ -1833,6 +1837,67 @@ static void drawListen(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t
         lm.fromName(listenFrom(l), from);
         cv.text(F::kMono600_16, cx, kTop + 2 * kHalf + 12, from.c_str(), l.source != LSRC_OFF ? kInk : kDim, Align::Center, 0, kColW - 16);
         cv.text(F::kMono400_16, cx, kTop + 2 * kHalf + 36, ListenMode::modeName(audio::listenMode(l.mode, pt.modes)), kDim, Align::Center);
+    }
+}
+
+// SOURCE (F03): the lane's source in words; on a phrase lane, the phrase as a pixel roll, its neighbours in the scroll dim above and below (what
+// the next click either way brings), and the step playing lit. A melodic phrase's hits sit at their notes; a rhythm phrase's on one line, as tall
+// as they are loud. A held note runs as long as its gate.
+static void drawRoll(Canvas& cv, const Phrase& ph, int x, int y, int w, int h, uint32_t col, int playing, bool melodic) {
+    const int n = ph.len ? ph.len : 1;
+    const int cw = w / n;
+    int lo = 127, hi = -128;
+    for (int i = 0; i < n; ++i)
+        if (stepOn(ph.steps[i])) { lo = ph.steps[i].note < lo ? ph.steps[i].note : lo; hi = ph.steps[i].note > hi ? ph.steps[i].note : hi; }
+    if (!melodic || lo > hi) lo = hi = 0;
+    const int rows = hi - lo + 1, rh = rows > 1 ? (h - 8) / rows : h;
+    cv.fill(x, y, cw * n, h, kStepOff, 255, 3);
+    for (int i = 0; i < n; ++i) {
+        const StepCore& s = ph.steps[i];
+        if (i && i % cap::kStepsPerBeat == 0) cv.fill(x + i * cw, y, 1, h, kLine);
+        if (!stepOn(s)) continue;
+        const int len = cw * s.gate / 32 > 3 ? cw * s.gate / 32 : 3;
+        const uint32_t c = i == playing ? kInk : col;
+        if (melodic && rows > 1) cv.fill(x + i * cw + 1, y + 4 + (hi - s.note) * rh, len - 1, rh > 4 ? rh - 2 : 2, c, 255, 2);
+        else {   // a ratchet's hits side by side in its step
+            const int th = (h - 8) * s.vel / 127, r = ratchet(s), bw = (cw - 2) / r;
+            for (int k = 0; k < r; ++k) cv.fill(x + i * cw + 1 + k * bw, y + h - 4 - th, bw > 3 ? bw - 1 - (r > 1) : 2, th, c, 255, r > 1 ? 1 : 2);
+        }
+    }
+    if (playing >= 0 && playing < n) cv.fill(x + playing * cw, y - 4, cw, 3, kInk);
+}
+
+static void drawSource(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
+    const Project& pj = ui.project();
+    const LaneHead& ln = ui.pattern().lanes[ui.sel()];
+    const int place = SourceMode::sourcePlace(ln);
+    if (ln.source != SRC_PHRASE) {
+        cv.text(F::kDisplay700_22, kWidth / 2, kMainTop + kMainH / 2 - 12, SourceMode::sourceName(place), acc, Align::Center, kLs04);
+        return;
+    }
+    const Phrase* ph = phraseAt(pj, ln.phrase);
+    if (!ph) { cv.text(F::kMono400_17, kWidth / 2, kMainTop + kMainH / 2, "no phrase: turn PHRASE", kDim, Align::Center); return; }
+    const bool melodic = isPhraseKind(ph->kind) && kRoles[ph->kind].group != RoleGroup::Floor && kRoles[ph->kind].group != RoleGroup::Motion;
+    constexpr int kX = 48, kW = kWidth - 2 * kX, kSideH = 52, kMainRollH = 150;
+    // the step of the phrase playing now (the sequencer's rule, F02): lane step i plays ROTATE + i, HALF every other, DOUBLE two at once
+    int playing = -1;
+    if (f.tp.playing && f.tp.shownStep >= 0 && ln.len) {
+        const int i = f.tp.shownStep % ln.len;
+        const int k = ln.rate == PR_HALF ? i / 2 : ln.rate == PR_DOUBLE ? 2 * i : i;
+        playing = (ln.rotate + k) % ph->len;
+    }
+    const SourceMode& sm = ui.source();
+    const PhraseBank& bank = ui.phrases();
+    const int prev = sm.bankNeighbour(-1, ph->kind), next = sm.bankNeighbour(+1, ph->kind);
+    if (prev >= 0) {
+        drawRoll(cv, bank.at(prev), kX, kMainTop + 22, kW, kSideH, kDim, -1, melodic);
+        cv.text(F::kMono400_16, kX, kMainTop + 6, bank.at(prev).name, kDim, Align::Left);
+    }
+    drawRoll(cv, *ph, kX, kMainTop + 108, kW, kMainRollH, acc, playing, melodic);
+    cv.text(F::kDisplay700_22, kX, kMainTop + 78, ph->name, acc, Align::Left, kLs04);
+    if (next >= 0) {
+        drawRoll(cv, bank.at(next), kX, kMainTop + kMainH - kSideH - 8, kW, kSideH, kDim, -1, melodic);
+        cv.text(F::kMono400_16, kX, kMainTop + kMainH - kSideH - 26, bank.at(next).name, kDim, Align::Left);
     }
 }
 
