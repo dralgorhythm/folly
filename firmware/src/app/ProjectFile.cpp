@@ -1,5 +1,7 @@
 #include "app/ProjectFile.h"
 
+#include "app/Kit.h"
+
 #include <stddef.h>
 #include <string.h>
 
@@ -54,6 +56,12 @@ bool readProject(ByteSource& in, Project& scratch, Project& out, const SampleLib
     const bool ok = v10::readProject(in, scratch, out, engines::paramsOf, lib, missing);
     if (ok) sanitizeTodaysPages(out);
     return ok;
+}
+bool writeKit(const Kit& k, ByteSink& out, const SampleLib* lib) { return v10::writeKit(k, out, engines::paramsOf, lib); }
+bool readKit(ByteSource& in, Project& scratch, Kit& out, const SampleLib* lib, int* missing) {
+    if (!readProject(in, scratch, scratch, lib, missing)) return false;
+    kitOf(scratch, scratch.name, out);
+    return true;
 }
 void sanitize(Project& pj) {
     v10::sanitize(pj, engines::paramsOf);
@@ -567,9 +575,8 @@ void markSamples(const Project& pj, int count) {
     for (const SliceMap& m : pj.slices) if (m.sample >= 0 && m.sample < count) gUsed[m.sample] = true;
     for (const LoopFit& f : pj.loops) if (f.sample >= 0 && f.sample < count) gUsed[f.sample] = true;
 }
-void putSamples(Out& o, const Project& pj, const SampleLib* lib) {
-    const int count = lib ? (lib->count < kMaxSamples ? lib->count : kMaxSamples) : 0;
-    markSamples(pj, count);
+// SMPL: the lasting name of every sample gUsed marks (set by the caller for `count` samples)
+void putMarked(Out& o, const SampleLib* lib, int count) {
     char key[256];
     int n = 0;
     for (int i = 0; i < count; ++i)
@@ -587,6 +594,18 @@ void putSamples(Out& o, const Project& pj, const SampleLib* lib) {
         o.u8((int)len);
         o.raw(key, len);
     }
+}
+int sampleCount(const SampleLib* lib) { return lib ? (lib->count < kMaxSamples ? lib->count : kMaxSamples) : 0; }
+void putSamples(Out& o, const Project& pj, const SampleLib* lib) {
+    markSamples(pj, sampleCount(lib));
+    putMarked(o, lib, sampleCount(lib));
+}
+void putKitSamples(Out& o, const Sound* sounds, const SampleLib* lib) {   // a kit's: its sampler sounds' own samples
+    const int count = sampleCount(lib);
+    for (int i = 0; i < count; ++i) gUsed[i] = false;
+    for (int l = 0; l < cap::kLanes; ++l)
+        if (sounds[l].engine == core::unit::Sampler && sounds[l].params[0] >= 0 && sounds[l].params[0] < count) gUsed[sounds[l].params[0]] = true;
+    putMarked(o, lib, count);
 }
 void getSamples(Cur& c, const SampleLib* lib, int* missing) {
     const int n = c.u16(0);
@@ -647,13 +666,17 @@ void tidy(Project& pj) {
             if (!nameLock(g.locks[i], pj, &l)) removeLock(g, g.locks[i].pos, g.locks[i].key);
 }
 
+void putKit(Out& o, const Sound* sounds, ParamsOf paramsOf, int* sections) {
+    section(o, kTagKit, sections, [&](Out& s) {
+        s.u8(cap::kLanes);
+        for (int l = 0; l < cap::kLanes; ++l) record(s, [&](Out& r) { putSound(r, sounds[l], paramsOf); });
+    });
+}
+
 void putBody(Out& o, const Project& pj, ParamsOf paramsOf, const SampleLib* lib, int* sections, int* grounds) {
     *sections = *grounds = 0;
     section(o, kTagMeta, sections, [&](Out& s) { putMeta(s, pj); });
-    section(o, kTagKit, sections, [&](Out& s) {   // ahead of every GRND: a lock resolves against its lane's engine
-        s.u8(cap::kLanes);
-        for (const Sound& snd : pj.sounds) record(s, [&](Out& r) { putSound(r, snd, paramsOf); });
-    });
+    putKit(o, pj.sounds, paramsOf, sections);   // ahead of every GRND: a lock resolves against its lane's engine
     section(o, kTagFx, sections, [&](Out& s) { putFx(s, pj.fx); });
     for (int i = 0; i < cap::kGrounds; ++i) {
         if (!memcmp(&pj.grounds[i], &blank(), sizeof(Ground))) continue;
@@ -667,11 +690,12 @@ void putBody(Out& o, const Project& pj, ParamsOf paramsOf, const SampleLib* lib,
 
 }  // namespace
 
-bool writeProject(const Project& pj, ByteSink& sink, ParamsOf paramsOf, const SampleLib* lib) {
+// The header and then the body `body(out, &sections, &grounds)` writes: measured (and its CRC taken) first, then written.
+template <class Body> bool writeFile(ByteSink& sink, const char* nameIn, int bpm, Body&& body) {
     int sections = 0, grounds = 0;
     Out m;
     m.crcOn = true;
-    putBody(m, pj, paramsOf, lib, &sections, &grounds);
+    body(m, &sections, &grounds);
     Out o;
     o.sink = &sink;
     o.raw("NMPJ", 4);
@@ -679,14 +703,38 @@ bool writeProject(const Project& pj, ByteSink& sink, ParamsOf paramsOf, const Sa
     o.u16(sections);
     o.u32((uint32_t)kFileHeaderBytes + m.n);
     o.u32(m.crc);
-    char name[sizeof(pj.name)] = {};
-    memcpy(name, pj.name, (size_t)textLen(pj.name, (int)sizeof(name) - 1));
+    char name[sizeof(Project::name)] = {};
+    memcpy(name, nameIn, (size_t)textLen(nameIn, (int)sizeof(name) - 1));
     o.raw(name, sizeof(name));
-    o.u16(pj.bpm);
+    o.u16(bpm);
     o.u8(grounds);
     o.u8(0);
-    putBody(o, pj, paramsOf, lib, &sections, &grounds);
+    body(o, &sections, &grounds);
     return o.ok && o.n == (uint32_t)kFileHeaderBytes + m.n;
+}
+
+bool writeProject(const Project& pj, ByteSink& sink, ParamsOf paramsOf, const SampleLib* lib) {
+    return writeFile(sink, pj.name, pj.bpm, [&](Out& o, int* sections, int* grounds) { putBody(o, pj, paramsOf, lib, sections, grounds); });
+}
+
+bool writeKit(const Kit& k, ByteSink& sink, ParamsOf paramsOf, const SampleLib* lib) {
+    return writeFile(sink, k.name, 0, [&](Out& o, int* sections, int* grounds) {
+        *sections = *grounds = 0;
+        section(o, kTagMeta, sections, [&](Out& s) {   // the name only: a reader gives the rest a new project's values
+            const int len = textLen(k.name, (int)sizeof(k.name) - 1);
+            s.u8(len);
+            s.raw(k.name, (size_t)len);
+        });
+        putKit(o, k.sounds, paramsOf, sections);
+        section(o, kTagFx, sections, [&](Out& s) { putFx(s, k.fx); });
+        section(o, kTagSamples, sections, [&](Out& s) { putKitSamples(s, k.sounds, lib); });
+    });
+}
+
+bool readKit(ByteSource& in, Project& scratch, Kit& out, ParamsOf paramsOf, const SampleLib* lib, int* missing) {
+    if (!readProject(in, scratch, scratch, paramsOf, lib, missing)) return false;
+    kitOf(scratch, scratch.name, out);
+    return true;
 }
 
 bool readHeader(ByteSource& in, FileHeader& h) {

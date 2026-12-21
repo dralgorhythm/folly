@@ -18,7 +18,7 @@ Do not edit by hand. The rule (design section 11): one key opens one page, the k
 | FILE | FILE | FILE | FILE | no | yes |
 | PART | DECK | DECK | DECK | yes | not yet |
 | MIXER | MEMORY | MEMORY | MEMORY | no | yes |
-| INFO | INFO | INFO | INFO | no | yes |
+| INFO | INFO | HARMONY, SETUP | HARMONY, SETUP | yes | yes |
 | REC | REC | REC | REC | yes | yes |
 
 Held keys, not pages: SHIFT, FILL, the left block's TEMP (printed STEP) and HAND (the unmarked key), not built yet. SONG is UNDO.
@@ -40,4 +40,4 @@ sampler has no row yet, so its faces are a table in Views.cpp.
 | STRING | EXCITE | BODY | COLOUR, COLOUR+ |
 | PRISM | OSC | FILTER, AMP | COLOUR, LFO, COLOUR+ |
 
-Screens: 36. Deepest key: 3 faces (soft ceiling 3).
+Screens: 37. Deepest key: 3 faces (soft ceiling 3).

@@ -913,6 +913,56 @@ static core::UnitId backdropId(const char* f) {
     return id > 0xFFFF ? core::kNoUnit : (core::UnitId)id;
 }
 
+namespace {
+constexpr int kKitNameMax = 40;   // longest file name a kit may have (FAT's are longer; such a file is skipped)
+bool kitFile(const FILINFO& fi) {
+    const size_t n = strlen(fi.fname);
+    if ((fi.fattrib & AM_DIR) || n < 5 || n >= (size_t)kKitNameMax) return false;
+    const char* e = fi.fname + n - 4;
+    return e[0] == '.' && (e[1] | 0x20) == 'k' && (e[2] | 0x20) == 'i' && (e[3] | 0x20) == 't';
+}
+}  // namespace
+
+int Card::loadKits(app::KitBank& bank, app::Project& scratch, const app::SampleLib& lib, int* skipped) {
+    bank.clear();
+    int skip = 0;
+    if (skipped) *skipped = 0;
+    if (!mounted()) return 0;
+    // the names first, sorted, keeping the first cap::kKitBank: which ones load never depends on the directory's order
+    static DIR dir;
+    if (f_opendir(&dir, "CATHODE/KITS") != FR_OK) return 0;
+    static char names[cap::kKitBank][kKitNameMax];
+    int n = 0;
+    FILINFO fi;
+    while (f_readdir(&dir, &fi) == FR_OK && fi.fname[0]) {
+        if (!kitFile(fi)) continue;
+        int at = 0;
+        while (at < n && strcmp(names[at], fi.fname) < 0) ++at;
+        if (at == cap::kKitBank) { ++skip; continue; }
+        if (n == cap::kKitBank) { --n; ++skip; }
+        memmove(names[at + 1], names[at], (size_t)(n - at) * sizeof names[0]);
+        strcpy(names[at], fi.fname);
+        ++n;
+    }
+    f_closedir(&dir);
+    for (int k = 0; k < n; ++k) {
+        char path[sizeof("CATHODE/KITS/") + kKitNameMax];
+        strcpy(path, "CATHODE/KITS/");
+        strcat(path, names[k]);
+        app::Kit* kit = bank.next();
+        bool ok = kit && f_open(&gFile, path, FA_READ) == FR_OK;
+        if (ok) {
+            FileSource src(gFile);
+            ok = app::readKit(src, scratch, *kit, &lib);
+            f_close(&gFile);
+        }
+        if (ok) bank.add();
+        else ++skip;
+    }
+    if (skipped) *skipped = skip;
+    return bank.count();
+}
+
 int Card::loadBackdrops(gfx::BackdropShelf& shelf) {
     shelf = gfx::BackdropShelf{};
     if (!mounted()) return 0;
