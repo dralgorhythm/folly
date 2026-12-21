@@ -979,7 +979,7 @@ void Ui::loadNow() {
         *keep = pj_;
         Str<40> lab;
         lab.add("NEW SONG FROM ").add(c.name);
-        undo_.projectSnap(lab.c_str(), loadedSlot_, loadedStarter_, saveMark_);
+        undo_.projectSnap(lab.c_str(), loadedSlot_, loadedStarter_, saveMark_, tp_.pat);
         card_.loadStarter(c.id, pj_);
         Str<sizeof(pj_.name)> name;   // the song is called after its Starter until it is renamed (a saved copy keeps it)
         name.upper(c.name);
@@ -996,7 +996,7 @@ void Ui::loadNow() {
         *keep = pj_;
         Str<40> lab;
         lab.add("LOAD OF ").add(factoryProjectName(i + kFactoryProjects));
-        undo_.projectSnap(lab.c_str(), loadedSlot_, loadedStarter_, saveMark_);
+        undo_.projectSnap(lab.c_str(), loadedSlot_, loadedStarter_, saveMark_, tp_.pat);
         card_.loadFactory(i + kFactoryProjects, pj_);
         loadedSlot_ = i;
         loaded();
@@ -1014,7 +1014,7 @@ void Ui::loadNow() {
     card_.takePeek(pj_);
     Str<40> lab;
     lab.add("LOAD OF SLOT ").num(i + 1);
-    undo_.projectSnap(lab.c_str(), loadedSlot_, loadedStarter_, saveMark_);
+    undo_.projectSnap(lab.c_str(), loadedSlot_, loadedStarter_, saveMark_, tp_.pat);
     loadedSlot_ = i;
     loaded();
     const int reset = cathodeSoundsReset();   // (a project from before N-C5: its CATHODE lanes are PRISM inits)
@@ -1040,6 +1040,7 @@ void Ui::loaded() {
     syncLoaded();
     browser_.forget();
     engine_.stopAllSound();
+    tp_.pat = 0;   // (a song begins on its first Ground, wherever the last one was left)
     tp_.nextPat = -1;
     ps.closeLock();
     ensurePage();
@@ -1192,7 +1193,7 @@ void Ui::undo() {
     }
     Str<40> left;
     left.add("LEAVING ").add(pj_.name);
-    const UndoStack::Result r = lost && song ? undo_.swapProject(pj_, engine_, left.c_str(), loadedSlot_, loadedStarter_, saveMark_)
+    const UndoStack::Result r = lost && song ? undo_.swapProject(pj_, engine_, left.c_str(), loadedSlot_, loadedStarter_, saveMark_, tp_.pat)
                                              : undo_.undo(pj_, engine_, card_);
     const UndoStack::Entry& u = r.entry;
     if (u.kind == UndoStack::Kind::None) { say(Toast::NothingToUndo); return; }
@@ -1215,6 +1216,7 @@ void Ui::undo() {
             loadedSlot_ = u.i8a;
             starter_ = loadedStarter_ = u.starter;
             saveMark_ = u.saved;
+            tp_.pat = u.ground;   // (where it was left)
             tp_.nextPat = -1;
             ps.closeLock();
             ensurePage();

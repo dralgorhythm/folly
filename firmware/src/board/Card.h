@@ -22,17 +22,21 @@
 // auditioned goes to a separate buffer that the next audition overwrites, so browsing never fills the cache. Main loop only.
 //
 // Starting up reads the card and writes nothing. Everything that writes goes through beginWrite(): the first time after a start that reads the whole file system
-// (storage/CardCheck.h), and a card that fails it, or one that gave a write error, is only read from then on, until the next start. Nothing is ever repaired or
+// (storage/CardCheck.h), and a card that fails it is only read from then on. One that gave a write error is only read until the next write is asked for: then it is
+// started again as at power-on, check included, a few times in a row at most. A card taken out and put back is started again too (poll). Nothing is ever repaired or
 // formatted. A save either completes, read back from the card, or leaves the previous version in place: docs/STORAGE.md.
 namespace board {
 
 class Card {
    public:
-    bool mount();                       // false: no card, or not readable
+    bool mount();                       // at start-up, once. false: no card, or not readable
+    bool poll();                        // once a main-loop pass: takes back a card put in. true, once, when the card was started again since the last call
     bool mounted();                     // also notices a card that was pulled, or that a write failed
     bool beginWrite();                  // false: the card must not be written; see writeProblem()
     bool writesCleared() const { return mounted_ && checked_ && !readOnly_; }   // beginWrite() has passed (and will not start a check now)
     const char* writeProblem();         // why not, in a few words for the screen; nullptr if nothing is known to be wrong
+    bool canRetry() const;              // with writeProblem(): asking for the write again may work. false: the card needs a computer
+    uint32_t restarts() const { return restarts_; }   // times the card was started again since power-on
     const char* checkAgain();           // the whole file system read again now (a test): what is wrong with it, or nullptr
 
     enum class Load : uint8_t { Ok, Bad, Full, NoCard };
@@ -134,7 +138,15 @@ class Card {
     Load readWav(const app::SampleItem& it, int16_t* out, size_t capacity, uint32_t& frames, uint32_t& rate, bool cut = false);
     void resetCache(app::SampleLib& lib);
     void finishPresetReplace();
+    bool start();             // the card, the volume, and nothing known about either
+    bool startAfterFault();
+    static void allocateOnce();   // what the card check and the phrases need later
     bool mounted_ = false, readOnly_ = false, checked_ = false;
+    bool starting_ = false;   // start() is finishing a preset replace: a fault in it is not a reason to start again
+    bool away_ = false;       // the card is out, or did not start: poll() looks for it
+    bool restarted_ = false;  // for poll() to report
+    int returnTries_ = 0;
+    uint32_t triedAt_ = 0, restarts_ = 0;
     bool fellBack_ = false;
     static constexpr int kWorkSlot = app::kCardSlots;   // the kept work, after the slots
     bool writeSlot(int slot, const app::Project& pj, const app::SampleLib& lib, const app::WorkPlace* at);

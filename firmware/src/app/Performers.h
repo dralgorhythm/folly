@@ -15,6 +15,7 @@
 #include "app/Transport.h"
 #include "app/roles/EngineControl.h"
 #include "core/Cold.h"
+#include "core/Probe.h"
 
 namespace app {
 
@@ -60,5 +61,111 @@ DBOY_COLD inline void performersHome(Project& pj, Transport& tp, EngineControl& 
     for (int l = 0; l < kLanes; ++l) tp.muteFlips[l] = tp.muteLanded[l];
     tp.drops = (uint8_t)(tp.drops + 1);
 }
+
+// ---- the audio interrupt's side: what the sequencer lands and steps
+class Performers {
+   public:
+    Performers(Project& pj, Transport& tp) : pj_(pj), tp_(tp) {}
+    void setProbe(core::ProbeSink sink, void* ctx) { probe_ = sink; probeCtx_ = ctx; }
+
+    // A card lands and lifts on its step line, like any change; a ramp steps and a spent LIFE lifts at each step line, before that line's
+    // landings, so a card's steps count from the line after it landed and a lift plays from the line it falls on. `hits`: each lane's in the last bar.
+    DBOY_COLD void cardLand(core::Tick t, const core::Landing& l, const uint16_t* hits) {
+        CardTable& c = tp_.cards;
+        if (l.kind == core::LandKind::CardLand) {
+            const CardDef* d = cardById(l.v);
+            if (!d) return;
+            if (c.land(pj_, l.v, ctx(l.a, hits))) probe(core::ProbeKind::CardLand, t, (int)d->slot, l.v >> 8, l.v & 0xff);
+            else {   // nothing for it to change here: the table is as it was, and the panel says so (the card stays in the hand)
+                tp_.cardRefused = l.v;
+                tp_.cardRefusals = tp_.cardRefusals + 1;
+            }
+            return;
+        }
+        if (l.a >= kTableSlots) return;
+        const uint16_t id = c.idAt((CardSlot)l.a);
+        if (c.lift(pj_, (CardSlot)l.a, ctx(c.slot((CardSlot)l.a).coveredSel, hits))) probe(core::ProbeKind::CardLift, t, l.a, id >> 8, id & 0xff);
+    }
+    __attribute__((noinline)) void cardsMove(core::Tick t, uint32_t place, const uint16_t* hits) {
+        CardTable& c = tp_.cards;
+        uint16_t was[kTableSlots];
+        for (int s = 0; s < kTableSlots; ++s) was[s] = c.idAt((CardSlot)s);
+        for (uint32_t b = c.step(pj_, place, ctx(0, hits)); b; b &= b - 1) {
+            const int s = __builtin_ctz(b);
+            probe(core::ProbeKind::CardLift, t, s, was[s] >> 8, was[s] & 0xff);
+        }
+    }
+
+    // A TEMP release lands on tick t: the log's values home. GLIDE (l.a): the listen points take `beat` samples from `clock` (0: not running, all jump).
+    // False: taken back, TEMP was pressed again before it landed and the hold goes on. The caller hands the shadowed worlds back, then tempLanded.
+    DBOY_COLD bool tempLand(core::Tick t, const core::Landing& l, uint64_t clock, double beat) {
+        TempLog& lg = tp_.temp;
+        if (l.v == lg.cancelled) return false;
+        if (nGlide_) glidesEnd();
+        const bool glides = l.a && beat > 0;
+        for (int i = 0, n = lg.n; i < n; ++i) {
+            const TempEdit& e = lg.e[i];
+            if (glides && e.glide && e.wide == 2) {
+                const int16_t now = (int16_t)tempGet(pj_, e);
+                glides_[nGlide_++] = Glide{e.off, now, e.home, now};
+            } else {
+                tempPut(pj_, e, e.home);
+            }
+        }
+        lg.gliding = nGlide_ > 0;
+        glideFrom_ = clock;
+        glideLen_ = (uint32_t)beat;   // (at the tempo it lands in)
+        if (!glideLen_) glideLen_ = 1;
+        probe(core::ProbeKind::Landing, t, (int)l.kind, l.a, l.v & 0xff);
+        return true;
+    }
+    void tempLanded(const core::Landing& l) {
+        __atomic_thread_fence(__ATOMIC_SEQ_CST);   // (the log is read before the main loop may take it back)
+        tp_.temp.landed = (uint8_t)l.v;
+    }
+
+    bool gliding() const { return nGlide_ != 0; }
+    DBOY_COLD void glide(uint64_t clock) {   // the gliding values, one more block of their way home
+        if (tp_.temp.held) { glidesEnd(); return; }   // a new hold starts from home
+        const double p = (double)(clock - glideFrom_) / (double)glideLen_;
+        int k = 0;
+        for (int i = 0; i < nGlide_; ++i) {
+            Glide& g = glides_[i];
+            const TempEdit e{g.off, 0, 2, 0};
+            if (tempGet(pj_, e) != g.last) continue;   // the player turned it on the way: theirs now
+            const int v = p >= 1.0 ? g.to : g.from + (int)((g.to - g.from) * p);
+            tempPut(pj_, e, v);
+            g.last = (int16_t)v;
+            if (p < 1.0) glides_[k++] = g;
+        }
+        nGlide_ = k;
+        tp_.temp.gliding = k > 0;
+    }
+    DBOY_COLD void glidesEnd() {   // every glide at home now (STOP, a new TEMP)
+        for (int i = 0; i < nGlide_; ++i) {
+            const TempEdit e{glides_[i].off, 0, 2, 0};
+            if (tempGet(pj_, e) == glides_[i].last) tempPut(pj_, e, glides_[i].to);
+        }
+        drop();
+    }
+    void drop() { nGlide_ = 0; tp_.temp.gliding = 0; }   // (they were another song's)
+
+   private:
+    CardCtx ctx(uint8_t sel, const uint16_t* hits) const { return CardCtx{(uint8_t)(tp_.pat < kGrounds ? tp_.pat : 0), sel, hits}; }
+    void probe(core::ProbeKind kind, core::Tick t, int a, int b, int c) const {
+        if (probe_) probe_(probeCtx_, core::ProbeEvent{t, kind, (uint8_t)a, (uint8_t)b, (uint8_t)c});
+    }
+
+    Project& pj_;
+    Transport& tp_;
+    core::ProbeSink probe_ = nullptr;
+    void* probeCtx_ = nullptr;
+    // GLIDE: the listen points on their way home, over a beat from the landing
+    struct Glide { uint32_t off; int16_t from, to, last; };
+    Glide glides_[cap::kTempEdits];
+    int nGlide_ = 0;
+    uint64_t glideFrom_ = 0;
+    uint32_t glideLen_ = 1;   // samples
+};
 
 }  // namespace app

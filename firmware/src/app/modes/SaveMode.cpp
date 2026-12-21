@@ -132,6 +132,12 @@ void SaveMode::record(PresetRecord& rec) const {
     rec.role = (uint8_t)soundRoleAt(cat_);
     rec.voices = (uint8_t)clampi(so.voices, 1, kPresetVoicesMax);
     memcpy(rec.v, so.params, sizeof(rec.v));
+    if (core::playsSample(so.engine) && so.params[0] >= 0 && so.params[0] < p_.samples().count && p_.samples().items[so.params[0]].path) {   // a card sample goes by its lasting name
+        char key[256];
+        p_.samples().keyOf(so.params[0], key, sizeof key);
+        if (strlen(key) <= (size_t)kPresetSampleMax) memcpy(rec.sample, key, strlen(key));
+        rec.v[0] = 0;   // (where a card lacks it: the first built-in)
+    }
     memcpy(rec.colour, so.colour, sizeof(rec.colour));
     presetBanksOf(rec);
     const FxSettings& fx = p_.project().fx;

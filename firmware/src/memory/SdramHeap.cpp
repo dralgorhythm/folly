@@ -14,12 +14,15 @@ constexpr size_t kAlign = 32;                 // one Cortex-M7 cache line
 
 volatile bool gEnabled = false;
 uintptr_t gNext = kBase;
+bool gSealed = false;
+memory::LateAllocs gLate;
 
 void* sdramAlloc(size_t n, size_t align = kAlign) {
     if (align < kAlign) align = kAlign;
     uintptr_t p = (gNext + (align - 1)) & ~(uintptr_t)(align - 1);
     if (p + n > kBase + kSize) Error_Handler();   // out of SDRAM: fail loudly at start-up, never at run time
     gNext = p + n;
+    if (gSealed) { ++gLate.count; gLate.bytes += (uint32_t)n; }
     return (void*)p;
 }
 
@@ -28,6 +31,8 @@ void* sdramAlloc(size_t n, size_t align = kAlign) {
 namespace memory {
 
 void sdramHeapEnable() { gEnabled = true; }
+void sdramHeapSeal() { gSealed = true; }
+LateAllocs sdramHeapLate() { return gLate; }
 size_t sdramHeapBytesUsed() { return gNext - kBase; }
 size_t sdramHeapBytesFree() { return kSize - (gNext - kBase); }
 bool inSdram(const void* p) { return (uintptr_t)p >= kBase && (uintptr_t)p < kBase + kSize; }

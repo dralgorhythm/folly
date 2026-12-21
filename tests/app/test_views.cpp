@@ -61,7 +61,7 @@ static std::string screensDoc() {
           << (snd ? "by engine, below" : facesText(v.place, core::unit::Sampler)) << " | " << (v.performs ? "yes" : "no") << " | "
           << (v.built ? "yes" : "not yet") << " |\n";
     }
-    o << "\nHeld keys, not pages: SHIFT, FILL, the left block's TEMP (printed STEP) and HAND (the unmarked key), not built yet. SONG is UNDO.\n"
+    o << "\nHeld keys, not pages: SHIFT, FILL, TEMP (S, left keypad), HAND (the ring with a line). UNDO is the S on the right. What each does: docs/KEYMAP.md.\n"
          "\n## The sound pages, by engine\n\n"
          "Built from each engine's C3 row (`EngineDesc::pages`, U02 #157): COLOUR opens on the host's shared page on every lane, then the row's\n"
          "own pages of that key in list order, then COLOUR+ where the ceiling leaves room. The sampler has no row yet, so its faces are a\n"

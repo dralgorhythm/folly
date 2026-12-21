@@ -66,6 +66,10 @@ inline bool applyLanding(Project& pj, Transport& tp, const core::Landing& l) {
         case core::LandKind::CardLand: case core::LandKind::CardLift: return false;   // the sequencer's own (Sequencer::cardLand): roles need its hit counts
         case core::LandKind::Chord: return false;   // the sequencer's own (Sequencer::chordLand): it replaces the chord it dealt
         case core::LandKind::KitSwap: return false;   // the sequencer's own (Sequencer::kitLand): it reads which Grounds can play
+        case core::LandKind::MuteSet:   // (the hand's flip counts are left alone: a flip of its own still waiting stays pending)
+            if (l.a >= cap::kLanes) return false;
+            pj.sounds[l.a].mute = l.v ? 1 : 0;
+            return true;
         case core::LandKind::PhraseNow: return false;   // the sequencer's own (Sequencer::latchPhrase): its latch
     }
     return false;

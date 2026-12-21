@@ -21,7 +21,7 @@ struct SampleItem {
     uint32_t rate;               // Hz
     const int16_t* data;         // nullptr: not loaded (yet)
     const char* path;            // the file on the card (nullptr: built in)
-    uint8_t bad;                 // the file could not be read: not tried again until the card is indexed again
+    uint8_t bad;                 // the file could not be read: not tried again until the card is started again
     uint8_t role;                // app::Role, from the folder's TAGS.TXT or else the folder's name (0: none)
     uint8_t root;                // the MIDI note a pitched sample sounds at, from TAGS.TXT (0: none)
     uint8_t partial;             // data holds only the start of the sample (a preview of a long one: board/Card loadForAudition)
@@ -59,6 +59,11 @@ struct SampleLib {
     int keyShift(int i, int key) const;
     float seconds(int i) const { return items[i].rate ? (float)items[i].length / (float)items[i].rate : 0.0f; }
 };
+
+// The library as the instrument has it, for what is given only a number or a lasting name: a SAMPLE knob's text (core::Display::Sample), and a
+// preset that plays a sample (presetLoad finds it by its lasting name). Set once at start-up; unset: numbers.
+void setSampleLib(const SampleLib* lib);
+const SampleLib* sampleLib();
 
 // The mockup's twelve synthesised drum samples (same seed, same formulas). `storage` must hold kFactoryFrames int16 values.
 constexpr uint32_t kFactoryRate = 44100;

@@ -3,6 +3,8 @@
 //   preset_lab render [DIR]    one sound per stdin line, measured, one line out each; with DIR, also DIR/<tag>.wav (16-bit, the dry lane)
 // A render line: <tag> <unit id> <n> <n values> <m> <m COLOUR values> <note> <velocity> <ms>. The sound is one hit through the engine and the
 // lane's COLOUR stage (no DRIFT draw, no sends: the dry lane), as the host plays it (enginehost::Lane, segments of 16). Out:
+// Before them, a line `sample <n> <path>` puts a 16-bit mono WAV in the lane's library as sample n, from 12 on, in order (0..11 are the built-in ones): what a GRAIN preset
+// on a card sample plays.
 //   <tag> <peak dBFS> <loudness dB> <centroid Hz> <decay ms> <clean 0|1>
 // loudness: the RMS over the window where the sound is within 20 dB of its peak envelope (a short hit and a long one compare by what you hear);
 // centroid: power-weighted over the first 200 ms; decay: to -60 dB from the peak; clean: no NaN or Inf and the peak at most 0 dBFS.
@@ -51,6 +53,7 @@ void dumpParams(const ParamDef* p, int n) {
             for (int k = 0; k <= p[i].hi - p[i].lo; ++k) { if (k) std::putchar(','); jsonStr(p[i].list[k]); }
             std::printf("]");
         }
+        if (p[i].show == core::Display::Sample) std::printf(",\"sample\":true");
         std::printf("}");
     }
     std::printf("]");
@@ -107,6 +110,48 @@ double loudness(const std::vector<float>& x) {
     return n ? 10.0 * std::log10(std::max(sum / n, 1e-24)) : -240.0;
 }
 
+// The built-in samples, then the ones `sample` lines bring.
+app::SampleLib& library() {
+    static app::SampleLib lib = *enginehost::samples();
+    return lib;
+}
+bool addSample(std::istringstream& in) {
+    int n = -1;
+    std::string path;
+    if (!(in >> n) || !std::getline(in >> std::ws, path) || n != library().count || n >= app::kMaxSamples) return false;
+    static std::vector<std::vector<int16_t>> audio;
+    uint32_t rate = 0;
+    std::vector<int16_t> x;
+    if (FILE* f = std::fopen(path.c_str(), "rb")) {   // (the packs' own files: a 16-bit mono WAV, chunks in any order)
+        const auto rd = [&](int bytes) { uint32_t v = 0; for (int i = 0; i < bytes; ++i) v |= (uint32_t)(std::fgetc(f) & 0xFF) << (8 * i); return v; };
+        std::fseek(f, 12, SEEK_SET);
+        for (int guard = 0; guard < 32 && x.empty(); ++guard) {
+            const uint32_t id = rd(4), size = rd(4);
+            const long at = std::ftell(f);
+            if (std::feof(f)) break;
+            if (id == 0x20746D66u) {   // "fmt "
+                const uint32_t format = rd(2), channels = rd(2);
+                rate = rd(4);
+                rd(6);
+                if (format != 1 || channels != 1 || rd(2) != 16) rate = 0;
+            } else if (id == 0x61746164u) {   // "data"
+                x.resize(size / 2);
+                for (int16_t& s : x) s = (int16_t)rd(2);
+            }
+            std::fseek(f, at + (long)size + (long)(size & 1), SEEK_SET);
+        }
+        std::fclose(f);
+    }
+    if (!rate || x.size() < 2) return false;
+    audio.push_back(std::move(x));
+    app::SampleItem& it = library().items[library().count++];
+    it = app::SampleItem{};
+    it.length = (uint32_t)audio.back().size();
+    it.rate = rate;
+    it.data = audio.back().data();
+    return true;
+}
+
 int render(const char* dir) {
     std::string line;
     int bad = 0;
@@ -114,6 +159,11 @@ int render(const char* dir) {
         std::istringstream in(line);
         std::string tag;
         int unit = 0, n = 0, m = 0, note = 60, vel = 127, len = 1000;
+        if (line.rfind("sample ", 0) == 0) {
+            in >> tag;
+            if (!addSample(in)) { std::fprintf(stderr, "preset_lab: cannot take %s\n", line.c_str()); return 1; }
+            continue;
+        }
         if (!(in >> tag >> unit >> n) || n < 0 || n > cap::kSoundParams) { ++bad; continue; }
         std::vector<int16_t> v((size_t)cap::kSoundParams, 0), c((size_t)colour::kParams, 0);
         for (int i = 0; i < n; ++i) in >> v[(size_t)i];
@@ -123,7 +173,7 @@ int render(const char* dir) {
         in >> note >> vel >> len;
         const EngineDesc* d = find((UnitId)unit);
         if (!in || !d || n != d->nParams) { std::printf("%s ERROR\n", tag.c_str()); ++bad; continue; }
-        enginehost::Lane L(*d, v.data());
+        enginehost::Lane L(*d, v.data(), 0, &library());
         const int total = ms(len);
         std::vector<float> l((size_t)total, 0.0f), r((size_t)total, 0.0f), dryL((size_t)total, 0.0f), dryR((size_t)total, 0.0f);
         const bool mono = d->flags & kMono;
