@@ -33,7 +33,7 @@ class UndoStack {
     using LaneHead = v10::LaneHead;
 
 public:
-    enum class Kind : uint8_t { None, LaneClear, LaneSnap, GroundSnap, SoundPages, LaneSample, StepSample, SoundEngine, ProjectSnap, SlotDelete, CardSave, FxSnap, Slices, StepSnap };
+    enum class Kind : uint8_t { None, LaneClear, LaneSnap, GroundSnap, SoundPages, LaneSample, StepSample, SoundEngine, ProjectSnap, SlotDelete, CardSave, FxSnap, Slices, StepSnap, KitSnap };
 
     // What is waiting: the kind, the label, and the few numbers each kind keeps beside its snapshot.
     struct Entry {
@@ -163,6 +163,17 @@ public:
         Level& l = levels_[order_[n_]];
         if (!l.project) l.project = new Project;
         return l.project;
+    }
+    // A kit swap (app/KitSwap.h): every sound and the effects as they were, in the level's project buffer (only those are copied). Undo puts
+    // them back at once, as a kit (lanes keep their MIDI and mute; a lane whose engine comes back loses the swapped engine's locks). False:
+    // no memory for it (nothing is recorded). The caller refuses the undo while the swap has not landed (Ui::undo).
+    bool kitSnap(const char* label, const Project& pj) {
+        Project* keep = projectBuffer();
+        if (!keep) return false;
+        memcpy(keep->sounds, pj.sounds, sizeof(pj.sounds));
+        keep->fx = pj.fx;
+        remember(Kind::KitSnap, label);
+        return true;
     }
     void projectSnap(const char* label, int loadedSlot) {
         remember(Kind::ProjectSnap, label).e.i8a = (int8_t)loadedSlot;
@@ -299,6 +310,14 @@ public:
             }
             case Kind::ProjectSnap:
                 if (l.project) pj = *l.project;
+                break;
+            case Kind::KitSnap:
+                if (l.project) {
+                    const AudioHold hold(engine);
+                    for (int i = 0; i < cap::kLanes; ++i) applyKitSound(pj, i, l.project->sounds[i]);
+                    pj.fx = l.project->fx;
+                }
+                engine.wavesChanged();
                 break;
             case Kind::CardSave: r.done = card.undoSave(u.idx); break;
             case Kind::SlotDelete:

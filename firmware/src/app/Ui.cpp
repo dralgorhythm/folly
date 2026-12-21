@@ -1,7 +1,10 @@
 #include "app/Ui.h"
 
+#include "app/KitSwap.h"
+
 #include "app/Cards.h"
 #include "app/Fmt.h"
+#include "app/KitSwap.h"
 #include "app/Looper.h"
 #include "app/Print.h"
 #include "app/MidiMap.h"
@@ -513,7 +516,9 @@ void Ui::keyDown(Key k) {
             postFill(ps.shift ? FH_DRAIN : FH_FILL);
             say(ps.shift ? "DRAIN TO THE BAR" : "FILL TO THE BAR");
             return;
-        case Key::StepK: temp_.press(); say("TEMP"); dirty(); return;   // TEMP (design L12): held, the knobs' turns go home when it is let go
+        case Key::StepK:
+            if (kitPending(tp_.kit)) { say("A KIT IS LANDING" GLYPH_DOT "TEMP AFTER THE BAR"); return; }   // (TEMP's home values would be the old kit's)
+            temp_.press(); say("TEMP"); dirty(); return;   // TEMP (design L12): held, the knobs' turns go home when it is let go
         case Key::Rec:
             if (ps.mode == Mode::Record) { recordMode_.key(k); return; }
             // design L9: held, REC writes what the lane keys play; REC + PLAY latches it; a tap with nothing played opens the recorder (keyUp)
@@ -1136,6 +1141,7 @@ void Ui::deleteSlot() {
 // undo
 
 void Ui::undo() {
+    if (undo_.kind() == UndoStack::Kind::KitSnap && kitPending(tp_.kit)) { say("THE KIT IS STILL LANDING"); return; }   // (it would land over the undo)
     const UndoStack::Result r = undo_.undo(pj_, engine_, card_);
     const UndoStack::Entry& u = r.entry;
     if (u.kind == UndoStack::Kind::None) { say("NOTHING TO UNDO"); return; }
@@ -1161,6 +1167,10 @@ void Ui::undo() {
             break;
         case UndoStack::Kind::SlotDelete:
             if (r.done) loadedSlot_ = u.i8a;
+            break;
+        case UndoStack::Kind::KitSnap:
+            syncLoaded();
+            ensurePage();
             break;
         default: break;
     }
@@ -1327,6 +1337,7 @@ void Ui::layerUp(int i) {
 // ---------------------------------------------------------------------------------------------------------------------------------
 
 void Ui::tick() {
+    settleKitSwap(pj_, tp_, engine_);   // a kit that landed: its engine locks in the Grounds that were not playing (app/KitSwap.h)
     settle();
     writeRecorded();
     if (fillRepost_) postFill(fillHold_);

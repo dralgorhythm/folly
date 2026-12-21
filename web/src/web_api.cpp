@@ -263,6 +263,9 @@ struct Web {
     uint8_t previewBanks[(kWaveBanks + 7) / 8] = {};
     uint32_t previewBanksUntil = 0;
     int libraryCount = 0;
+    Kit staged;             // the kit waiting for its bar line (app/KitSwap.h)
+
+    Web() { tp.kit.staged = &staged; }
 
     uint32_t nowMs() const { return (uint32_t)(samples * 1000ull / (uint64_t)kSr) + 1000u; }
 
