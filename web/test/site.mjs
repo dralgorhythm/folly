@@ -136,7 +136,7 @@ async function common(name) {
   const outside = await ev(`performance.getEntriesByType("resource").map((r) => r.name).concat([...document.querySelectorAll("[src],[href]")].map((e) => e.src || (e.href?.baseVal ? new URL(e.href.baseVal, location.href).href : e.href))).filter((u) => u && !u.startsWith(location.origin) && !u.startsWith("blob:") && !u.startsWith("data:"))`);
   ok(outside.length === 0, name + ": nothing is loaded from outside: " + outside.join(" "));
   ok(await ev(`document.fonts.ready.then(() => document.fonts.check('18.667px "Jersey 10"'))`), name + ": the font is loaded");
-  if (name !== "install" && name !== "manual") ok(!/cathode/i.test(await ev("document.body.innerText + document.title")), name + ": says Nemesis, not the old name");   // (the install page and the manual have to name the folder)
+  if (name !== "install" && name !== "manual") ok(!/cathode/i.test(await ev("document.body.innerText + document.title")), name + ": says Folly, not the old name");   // (the install page and the manual have to name the folder)
   ok(await ev(`parseFloat(getComputedStyle(document.body).fontSize) >= 18 && parseFloat(getComputedStyle(document.body).lineHeight) >= 26`), name + ": the text is at its readable size");
   ok(await ev("[...document.querySelectorAll('#bar nav a')].length") === 4, name + ": the menu has the four pages");
 }
