@@ -3,7 +3,7 @@
 // (research/aesthetics/final/nemesis-visual-package/worlds/loom/render.py) over its backdrop. The cloth grows up
 // from the breast beam one weft row a pick and winds on at each bar of picks; each warp band's run of raised picks
 // is one float, full colour with a bright cap at the fell and muted once settled; the heddles of the lifted bands
-// stand up; the shuttle rests where this pick's throw ends; a pencil draft shows the next four picks above the fell
+// stand up; the shuttle flies across the shed, hopping to each band as it sounds, and that band's threads ring; a pencil draft shows the next four picks above the fell
 // (WEAVE, SHIFT and FLOAT redraw it before they land); a chalk tally on the post counts the picks of the repeat
 // (PHASE, REPEAT); the longest float is ringed in pencil (TENSION); a thread error rolls a yarn ball off the
 // basket (Mischief). A pick changes one row, the heddles and the draft: the cheap drawing L19 asks for.
@@ -103,14 +103,33 @@ void spools(gfx::Canvas& c) {   // eight spools on the shelf, one a band, wound 
     }
 }
 
-void warpThreads(gfx::Canvas& c, int fell) {   // unwoven warp above the fell: three threads a band, shaded away from the window
+// unwoven warp above the fell: three threads a band, shaded away from the window; the band the shuttle has just
+// sounded (`plucked`, -1: none) rings where the shuttle crossed it, its threads lit just above the fell
+void warpThreads(gfx::Canvas& c, int fell, int plucked) {
     if (fell <= kWarpTop) return;
+    constexpr int kRing = 54;   // the lit length, px
     for (int w = 0; w < kWarps; ++w)
         for (int t = 0; t < kThreads; ++t) {
             const int x = kLx0 + w * kBand + kBand / 2 - 12 + t * 9;
             c.fill(x, kWarpTop, 3, fell - kWarpTop, shade(kWarpC[w], 184));
             c.fill(x + 3, kWarpTop, 3, fell - kWarpTop, kWarpC[w]);
+            if (w != plucked) continue;
+            const int y = fell - kRing > kWarpTop ? fell - kRing : kWarpTop;
+            c.fill(x, y, 6, fell - y, shade(kWarpC[w], 420));
+            c.fill(x + 3, y, 3, fell - y, kCream, 140);
         }
+}
+
+// The shuttle's flight: it starts this pick where the last one ended and hops to each band as that band sounds, so the
+// picture moves with the notes. Returns the band it is at (-1: still at the start, nothing sounded yet).
+int flight(const State& s) {
+    if (!s.begun || !s.sounded) return -1;
+    const bool back = s.pick & 1;   // odd picks fly right to left (crossAt)
+    for (int i = 0; i < kWarps; ++i) {
+        const int w = back ? i : kWarps - 1 - i;   // the band furthest along the throw
+        if (s.sounded >> w & 1) return w;
+    }
+    return -1;
 }
 
 void heddles(gfx::Canvas& c, uint8_t lifted) {   // a heddle frame a band; a lifted band's stands 9 px higher
@@ -207,12 +226,17 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
     const Draft d = safe(s.d);
     const int rows = s.begun ? (int)(s.pick % kRowsShown) + 1 : 0;
     const int fell = kBeamY - rows * kRowH;
+    const int at = flight(s);
     spools(c);
-    warpThreads(c, fell);
+    warpThreads(c, fell, at);
     heddles(c, s.lifted);
     cloth(c, s.cloth, rows, in.readings[0] >= 65535 / 4 * 3);   // ring it from three picks over (TENSION reads a beat-long float as full)
     pencilDraft(c, d, s.pick + (s.begun ? 1u : 0u), fell);
-    shuttle(c, s.pick & 1 ? kLx0 + 6 : kLx1 - 102, fell - 9);
+    constexpr int kShuttleW = 96;
+    const int left = kLx0 + 6, right = kLx1 - kShuttleW - 6;
+    const int start = !s.begun ? right : s.pick & 1 ? right : left;   // where the last pick's throw ended
+    const int x = at < 0 ? start : at * kBand + kLx0 + kBand / 2 - kShuttleW / 2;
+    shuttle(c, x < left ? left : x > right ? right : x, fell - 9);
     const int per = period(d);
     const int total = per < kTallyMax ? per : kTallyMax;
     tally(c, s.begun ? (int)(s.pick % (uint32_t)per) % total + 1 : 0, total);
