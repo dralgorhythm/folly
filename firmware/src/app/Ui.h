@@ -49,6 +49,7 @@ class Ui : public Panel, public ViewSource {
     void keyDown(Key k);
     void keyUp(Key k);
     bool stepRecording() const { return (recHeld_ || recLatched_) && tp_.playing; }   // the lane keys write steps (L9)
+    bool handHeld() const { return handDown_; }   // HAND held: the lane keys are the hand's cards (design L15)
     void layerDown(int i);
     void layerDown(int i, uint32_t block, uint16_t frame);   // as stamped in the key interrupt (S07): a lane key that plays plays on that sample
     void layerUp(int i);
@@ -205,6 +206,8 @@ class Ui : public Panel, public ViewSource {
     // THROW: the FX key held. A tap (nothing thrown while held) opens FX on its release; a lane key while it is held throws the lane into send
     // slot A (SHIFT: B) until let go; pressed again in the same hold it latches, and a press on a latched lane lets it go.
     bool fxDown_ = false, fxThrew_ = false;
+    bool handDown_ = false;
+    void handKey(int slot);   // HAND + a lane key: that card lands on the table, or lifts if it is there (design L15: on the bar, SHIFT now)
     uint32_t throwHeld_[cap::kSendSlots] = {}, throwLatch_[cap::kSendSlots] = {}, throwTapped_[cap::kSendSlots] = {};
     void throwKey(int lane);
     void throwSet(int lane, int slot, bool on);

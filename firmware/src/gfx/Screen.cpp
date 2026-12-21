@@ -320,6 +320,7 @@ static void drawKeyStrip(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
     capsule(cv, x0, y0, kW, kPillH, 0, kPillH / 2);
     const Place pl = ui.place();
     if (ui.stepRecording()) cv.text(F::kDisplay600_16, x0 + 14, y0 + 5, "REC", kWarn);   // the lane keys write steps (L9): the pill says so
+    else if (ui.handHeld()) cv.text(F::kDisplay600_16, x0 + 14, y0 + 5, "HAND", acc);   // the lane keys are the hand's cards
     else cv.text(F::kDisplay600_16, x0 + 14, y0 + 5, pl != Place::Count ? viewOf(pl).name : "HOME", acc);
     for (int li = 0; li < kLanes; ++li) {
         const int cx = x0 + kNameW + kPitch / 2 + li * kPitch, cy = y0 + kPillH / 2;
@@ -1794,6 +1795,40 @@ static void drawShiftMap(Canvas& cv, const Ui& ui, uint32_t acc) {
         }
 }
 
+// HAND held (design L15, section 11 rule 5: a hold is a peek): the table's three cards on top, then the hand, one row per lane key, its name,
+// its slot and its plain line; a card that is on the table is lit (its key lifts it).
+static void drawHand(Canvas& cv, const Ui& ui, uint32_t acc) {
+    const Project& pj = ui.project();
+    const CardTable& table = ui.transport().cards;
+    constexpr int kTop = 92, kSlotW = 288, kSlotH = 50, kSlotGap = 16, kRowsTop = 152, kRowPitch = 29, kX = 48, kW = kWidth - 2 * kX;
+    static constexpr const char* kSlotName[] = {"WHEN", "WHAT", "WHERE"};
+    static_assert(sizeof(kSlotName) / sizeof(kSlotName[0]) == kTableSlots, "a name per table slot");
+    cv.fill(0, kTop - 6, kWidth, kPillY - kTop, kScreenBg, 235);
+    const int sx0 = (kWidth - kTableSlots * kSlotW - (kTableSlots - 1) * kSlotGap) / 2;
+    for (int s = 0; s < kTableSlots; ++s) {
+        const CardDef* d = cardById(table.idAt((CardSlot)s));
+        const int x = sx0 + s * (kSlotW + kSlotGap);
+        capsule(cv, x, kTop, kSlotW, kSlotH, d ? acc : 0);
+        cv.text(F::kDisplay600_16, x + kSlotW / 2, kTop + 5, kSlotName[s], kCapMute, Align::Center, kLs02, kSlotW - 8);
+        cv.text(F::kDisplay700_16, x + kSlotW / 2, kTop + 25, d ? d->name : GLYPH_DOT, d ? kCapInk : kDim, Align::Center, kLs02, kSlotW - 8);
+    }
+    for (int i = 0; i < cap::kHandSlots; ++i) {
+        const uint16_t id = pj.hand[i];
+        const CardDef* d = cardById(id);
+        const int y = kRowsTop + i * kRowPitch;
+        const bool down = d && d->slot != CardSlot::None && table.idAt(d->slot) == id;
+        if (down) cv.fill(kX, y, kW, kRowPitch - 3, acc, kCapLitAlpha, 4);
+        Str<4> no;
+        no.num(i + 1);
+        cv.text(F::kMono600_16, kX + 30, y + 4, no.c_str(), d ? kCapInk : kDim, Align::Right);
+        if (!d) continue;
+        cv.text(F::kDisplay700_16, kX + 44, y + 4, d->name, down ? acc : kCapInk, Align::Left, kLs02, 236);
+        const char* tag = d->slot == CardSlot::None ? "STARTER" : kSlotName[(int)d->slot];
+        cv.text(F::kDisplay600_16, kX + 290, y + 4, tag, kCapMute, Align::Left, kLs02, 72);
+        cv.text(F::kDisplay600_16, kX + 370, y + 4, d->plain, kDim, Align::Left, 0, kW - 374);
+    }
+}
+
 void drawScreen(Canvas& cv, const Ui& ui) {
     UiFrameState f;   // what the interrupt moves, copied once: every part of this frame agrees
     ui.frame(f);
@@ -1813,7 +1848,8 @@ void drawScreen(Canvas& cv, const Ui& ui) {
     kModeViews[(int)ui.mode()].draw(cv, ui, f, acc);
     cv.popClip();
     if (ui.mode() == Mode::Play || ui.mode() == Mode::World) drawKeyStrip(cv, ui, f, acc);
-    if (f.shiftMap) drawShiftMap(cv, ui, acc);
+    if (f.hand) drawHand(cv, ui, acc);
+    else if (f.shiftMap) drawShiftMap(cv, ui, acc);
     drawFrame(cv, ui, f, acc);
     // the toast: centred, 100 px above the bottom
     if (const char* msg = ui.toast()) {

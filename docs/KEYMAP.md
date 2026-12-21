@@ -42,7 +42,8 @@ The device's messages say what happened; this page says how. Every page key open
 | FILL | hold | anywhere | a fill while held; lane keys accent |
 | FILL | SHIFT + | anywhere | drain Energy to the bar line while held |
 | STEP | hold | anywhere | TEMP (not built yet) |
-| (unmarked) | hold | anywhere | HAND (not built yet) |
+| (unmarked) | hold | anywhere | HAND: the table and the hand on screen; + a lane key, that card lands on the bar line (on the table: lifts) |
+| (unmarked) | SHIFT + | anywhere | HAND + SHIFT + a lane key: the card lands or lifts on the next step |
 
 ## Right block and lane keys
 

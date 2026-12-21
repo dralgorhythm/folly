@@ -138,8 +138,25 @@ static void peakRules() {
     ok(peakBar(16422 / 32767.0f + 1e-6f) == 0xFF && peakBar(16000 / 32767.0f) == 0x7F, "-6 dB: the eighth segment at 16422");
 }
 
+// HAND held (P05): the keys answer "which cards": a slot with a card is on, a card on the table blinks slowly, an empty slot is dark
+static void handRules() {
+    Rig r;
+    r.pj->hand[0] = app::cardId("D01");
+    r.pj->hand[1] = app::cardId("M13");
+    r.pj->hand[4] = app::cardId("M01");
+    r.ui->keyDown(Key::Spare);
+    const uint32_t on = at(true, false), off = at(false, false);
+    LedView v = ledView(*r.ui, off);
+    ok(!strcmp(laneQuestion(v), "WHICH CARDS") && laneKeys(v) == 0x13u, "HAND lights the slots with a card: " + bin(laneKeys(v), 10));
+    r.ui->layerDown(1); r.ui->layerUp(1);   // (stopped: Chop It Up is down at once)
+    ok(laneKeys(ledView(*r.ui, on)) == 0x13u && laneKeys(ledView(*r.ui, off)) == 0x11u, "a card on the table blinks its key slowly");
+    r.ui->keyUp(Key::Spare);
+    ok(!strcmp(laneQuestion(ledView(*r.ui, off)), "WHICH LANE"), "let go, the keys are lanes again");
+}
+
 int main() {
     laneRules();
+    handRules();
     clockRules();
     peakRules();
     printf("leds: %d checks, %d failed\n", checks, fails);
