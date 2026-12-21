@@ -224,7 +224,16 @@ void testMuteAndEnergy() {
     r.play(2);
     CHECK(r.lane(0).empty() && count(r.sink, core::ProbeKind::Silenced, 0, (int)core::Why::Muted) > 0, "a muted lane's world candidates end as Silenced (Muted)");
     CHECK(!r.lane(1).empty(), "the other lanes play on");
-    static_assert(app::Sequencer::energyLevel() == cap::kRanks - 1, "until Energy lands every rank sounds");
+    // Energy (P03, app/Energy.h): the world builders rest at Peak, so no rank is cut; a Ground resting at Ground cuts world hits of a higher rank (Silenced, BelowEnergy)
+    int peak = 0;
+    for (int l = 0; l < app::kLanes; ++l) peak += count(r.sink, core::ProbeKind::Silenced, l, (int)core::Why::BelowEnergy);
+    CHECK(r.seq->energyLevel() == app::EN_PEAK && peak == 0, "resting at Peak every rank sounds (%d cut)", peak);
+    Run p(play::makeWorldsFireflies);
+    for (app::Ground& g : p.pj->grounds) g.rest = app::EN_GROUND;
+    p.play(2);
+    int below = 0;
+    for (int l = 0; l < app::kLanes; ++l) below += count(p.sink, core::ProbeKind::Silenced, l, (int)core::Why::BelowEnergy);
+    CHECK(p.seq->energyLevel() == app::EN_GROUND && below > 0, "at rest (Ground) the higher ranks are cut (%d)", below);
 }
 
 void testGhostSteps() {

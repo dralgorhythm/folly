@@ -39,6 +39,7 @@ enum class BD : uint8_t {
     Key, Scale, MidiCh, MidiNote,
     PartPrio, PartLevel, Master, PartVoices,
     RecGain, RecCapture, RecThreshold, RecChannel, RecMonitor, RecStop,
+    Energy,
     Count
 };
 
@@ -66,6 +67,7 @@ struct StepEx {
 // the REC settings, and the lane PROJECT's MIDI view is on. Ui builds it for each call.
 struct BindCtx {
     Project& pj;
+    Ground& g;            // the Ground on show
     LaneHead& ln;
     StepCore& st;
     StepEx& ex;

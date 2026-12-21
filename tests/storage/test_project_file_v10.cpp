@@ -48,6 +48,7 @@ static void testRoundTrip() {
     // every Ground full: the cap
     for (Ground& g : a.grounds) {
         g.bars = cap::kGroundBars;
+        g.rest = (uint8_t)((&g - a.grounds) % cap::kRanks);   // every Energy rest level (P03)
         for (int i = 0; i < cap::kGroundSteps; ++i) { g.steps[i].flags = kStepOn; g.steps[i].note = (int8_t)(i % 13 - 6); }
         for (int i = 0; i < cap::kGroundLocks; ++i) setLock(g, i, (uint8_t)(kLockColour + i % 4), (int16_t)i);
     }
