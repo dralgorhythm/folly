@@ -47,6 +47,9 @@ else()
     add_executable(demo_harmony_test test_demo_harmony.cpp)   # the demo set's progressions (D03): feel test 7's harmony checks
     target_link_libraries(demo_harmony_test PRIVATE play_core)
     add_test(NAME demo_harmony COMMAND demo_harmony_test)
+    add_executable(demo_feel_test test_demo_feel.cpp)   # the demo set's feel tests on its own play-through (D04)
+    target_link_libraries(demo_feel_test PRIVATE play_core)
+    add_test(NAME demo_feel COMMAND demo_feel_test)
     add_executable(steps_test test_steps.cpp)   # the step side (X03b): pass conditions, FOLLOW, a full queue by rank
     target_link_libraries(steps_test PRIVATE play_core)
     add_test(NAME steps COMMAND steps_test)
