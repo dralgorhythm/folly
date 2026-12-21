@@ -83,7 +83,7 @@ inline constexpr LockMap kLocks[] = {
     {F2_TECHNO_L4, 25, 66, 8, 531},
     {F2_TECHNO_L4, 25, 74, 8, 588},
     {F2_TECHNO_L4, 25, 76, 8, 603},
-    {F2_TECHNO_L4, 25, 88, 8, 689},
+    {F2_TECHNO_L4, 25, 88, 8, 688},
     {F2_TECHNO_L4, 25, 104, 8, 803},
     {F2_TECHNO_L4, 49, 62, 12, 435},
     {F2_TECHNO_L4, 49, 62, 17, 518},
