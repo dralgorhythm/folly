@@ -1,0 +1,17 @@
+# engines/Grain.cpp parameters: <unit>.<index> <name>. Append only.
+grain.0 SAMPLE
+grain.1 POSITION
+grain.2 SPRAY
+grain.3 SCAN
+grain.4 SIZE
+grain.5 DENSITY
+grain.6 REVERSE
+grain.7 GAIN
+grain.8 TUNE
+grain.9 DETUNE
+grain.10 SHIMMER
+grain.11 WIDTH
+grain.12 ATTACK
+grain.13 DECAY
+grain.14 SUSTAIN
+grain.15 RELEASE

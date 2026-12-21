@@ -142,18 +142,28 @@ struct Rec : NoteSink {
     void fxReleaseAll() override { ++releaseAll; for (uint32_t& k : activeTok) k = 0; }
 };
 
+// The built-in samples, synthesized once for the whole run (most of this test's time when every Rig built its own). A library's
+// samples point at read-only audio, so every Rig's copy of the library can share it.
+static const SampleLib& factorySamples() {
+    static std::vector<int16_t> store(kFactoryFrames);
+    static const SampleLib* const made = [] {
+        SampleLib* l = new SampleLib;
+        buildFactorySamples(*l, store.data(), store.size());
+        return l;
+    }();
+    return *made;
+}
+
 struct Rig {
     Project* pj = new Project;
     Transport tp;
-    SampleLib* lib = new SampleLib;
-    std::vector<int16_t> store = std::vector<int16_t>(kFactoryFrames);
+    SampleLib* lib = new SampleLib(factorySamples());
     HostServices sv;
     Ui* ui;
     Rec rec;
     Sequencer* seq;
     Rig() {
         makeDefaultProject(*pj);
-        buildFactorySamples(*lib, store.data(), store.size());
         ui = new Ui(*pj, tp, *lib, sv);
         seq = new Sequencer(*pj, tp, rec);
         rec.seq = seq;
@@ -910,6 +920,15 @@ static void testUndoFillNav() {
     r.turn(3, -3); ok(r.pj->master != main0, "T4 turns MAIN");
     // labels
     r.home(); ok(r.labels(4) == "ROOT,LEVEL,LENGTH,HITS", "PLAY bottom row: " + r.labels(4));
+    {   // LENGTH on a lane as long as a lane gets (the demo set's are): a step down and back up loses nothing
+        LaneHead& h = r.pj->grounds[r.tp.pat].lanes[0];
+        const uint8_t was = h.len;
+        h.len = cap::kMaxSteps;
+        r.turn(6, 1); ok(h.len == cap::kMaxSteps, "LENGTH up on a full lane leaves it full");
+        r.turn(6, -1); ok(h.len == cap::kMaxSteps - 1, "LENGTH down one step takes one step");
+        r.turn(6, 1); ok(h.len == cap::kMaxSteps, "and up again gives it back");
+        h.len = was;
+    }
     r.step(); ok(r.labels(0) == "ROOT,LENGTH,HITS,ROTATE" && r.label(4) == "NOTE", "STEP: same names for the same parameters");
     r.step(2); ok(r.label(0) == "ARP" && r.label(4) == "CHORD", "the third face on a synth lane: ARP above, CHORD below");
     r.tap(0); r.tap(0);
@@ -2999,7 +3018,7 @@ static void testKnobStops() {
     float stop = -1.0f;
     ok(r.ui->knobPlace(0, &stop) >= 0.0f && fabs(stop - 1.0f / 200.0f) < 1e-6f, "TEMPO has 200 steps between its stops");
     r.ui->knobPlace(6, &stop);
-    ok(fabs(stop - 1.0f / 32.0f) < 1e-6f, "LENGTH, up to 32");
+    ok(fabs(stop - 1.0f / (float)cap::kMaxSteps) < 1e-6f, "LENGTH, up to all a lane holds");
     r.ui->knobPlace(7, &stop);
     ok(fabs(stop - 1.0f / 16.0f) < 1e-6f, "HITS, as many as the lane has steps");
     r.ui->knobPlace(5, &stop);
@@ -3321,6 +3340,18 @@ static void testMidiExport() {
     ok(times, "each on its beat, on the lane's MIDI channel");
     ok(m.notes[0].note == 40 && m.notes[2].note == 47 && m.notes[2].vel < m.notes[0].vel, "the root, a step's own note and its velocity");
     ok(m.notes[0].off > m.notes[0].on && m.notes[0].off < m.notes[1].on, "a note ends at its gate");
+    {   // a Ground with its own tempo exports at it (app::bpmOf), not at the project's: the same ticks, its own microseconds a beat
+        pj->grounds[0].bpm = 90;
+        MemSink o;
+        ok(make(0, o), "a Ground with its own tempo makes a file");
+        MidiFile f(o.bytes);
+        ok(!f.bad && f.tempo == 666667, "its own 90 BPM is 666,667 microseconds a beat: " + std::to_string(f.tempo));
+        bool same = f.notes.size() == m.notes.size();
+        for (size_t i = 0; same && i < f.notes.size(); ++i) same = f.notes[i].on == m.notes[i].on && f.notes[i].off == m.notes[i].off;
+        ok(same, "every note on the tick it had at the project's tempo (the loop's true length): " + std::to_string(f.notes.size()));
+        ok(f.lastTick == m.lastTick, "the file ends on the same tick: " + std::to_string(f.lastTick));
+        pj->grounds[0].bpm = kFollowBpm;
+    }
     ok(m.names[1] == "Lane 1 Part A", "the track says what it is: " + m.names[1]);
 
     // what the sequencer does is in the file

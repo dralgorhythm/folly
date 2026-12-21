@@ -178,8 +178,9 @@ int midiPhrases(const uint8_t* data, size_t n, const MidiPhraseOpts& o, Phrase* 
     const int tracks = (int)r.be(2);
     const uint32_t division = r.be(2);
     if (!r.ok || (division & 0x8000) || division < (uint32_t)kStepsPerQuarter) return 0;   // SMPTE time, or too coarse for 16ths
-    Grid* gp = new Grid;   // ~1.8 KB, on the heap only while a file is read (no static RAM: the board's RAM_D1 ratchet)
-    Grid& g = *gp;
+    static Grid* kept = nullptr;   // ~1.8 KB, taken once: the board's SDRAM heap gives nothing back, and its RAM_D1 has no room for a static one
+    if (!kept) kept = new Grid;
+    Grid& g = *kept;
     int made = 0;
     for (int t = 0; t < tracks && r.ok && r.p + 8 <= r.end; ++t) {
         const uint32_t tag = r.be(4), len = r.be(4);
@@ -227,7 +228,6 @@ int midiPhrases(const uint8_t* data, size_t n, const MidiPhraseOpts& o, Phrase* 
         }
         break;   // the first track with notes
     }
-    delete gp;
     return made;
 }
 

@@ -22,6 +22,7 @@
 #include "engines/Colour.h"
 #include "engines/Drum.h"
 #include "engines/Fm.h"
+#include "engines/Grain.h"
 #include "fx/FxAmp.h"
 #include "fx/FxChorus.h"
 #include "fx/FxComp.h"
@@ -154,6 +155,28 @@ void colourBusy(int16_t drift) {
     engines::colour::reset(colourState);
     colourBlock = 0;
 }
+// colour.locks: a step's COLOUR locks taking hold on ten lanes in one block (release review A12): each lane's FILTER and PAN move, so
+// colour::lay works out one cutoff (one powf) and the gains again, not the whole patch (five powf and an expf)
+engines::colour::Patch lockPatch[app::kLanes];
+int16_t lockValues[app::kLanes][engines::colour::kParams];
+int lockFlip = 0;
+void colourLocksPrepare() {
+    namespace col = engines::colour;
+    for (int l = 0; l < app::kLanes; ++l) {
+        for (int i = 0; i < col::kParams; ++i) lockValues[l][i] = col::kParamDefs[i].def;
+        lockValues[l][col::FILTER] = -300; lockValues[l][col::RESO] = 500;
+        col::compile(lockValues[l], kRate, lockPatch[l]);
+    }
+}
+void colourLocks() {
+    namespace col = engines::colour;
+    lockFlip ^= 1;
+    for (int l = 0; l < app::kLanes; ++l) {
+        lockValues[l][col::FILTER] = (int16_t)(lockFlip ? -700 - l : -300);
+        lockValues[l][col::PAN] = (int16_t)(lockFlip ? -1000 : 0);
+        col::lay(lockValues[l], 1u << col::FILTER | 1u << col::PAN, kRate, lockPatch[l]);
+    }
+}
 // the same with DRIFT at full (design L22): a hit every 8 blocks draws its three offsets (as audio/EngineLanes does), its level ramps on
 // the lane sum and its tone moves the cutoff
 void colourDrift() {
@@ -270,6 +293,31 @@ struct EngineLane {
     }
 };
 EngineLane lane;
+
+// Grain at its densest (DENSITY full, and a hit every eight blocks keeps all eight grains sounding, every one stereo), an octave up, on a sample in SDRAM as the board
+// holds it. shed: both of the governor's rungs.
+int16_t grainAudio[1 << 16] __attribute__((section(".sdram")));
+void grainPrepare(bool shed) {
+    using namespace engines::grain;
+    static app::SampleLib* lib = nullptr;
+    if (!lib) {
+        lib = new app::SampleLib;
+        uint32_t s = 1;
+        for (int16_t& x : grainAudio) { s = s * 1664525u + 1013904223u; x = (int16_t)(s >> 16); }   // count-ok: a noise word's top half
+        lib->items[0] = {};
+        lib->items[0].length = sizeof grainAudio / sizeof grainAudio[0];
+        lib->items[0].rate = (uint32_t)kRate;
+        lib->items[0].data = grainAudio;
+        lib->count = 1;
+    }
+    static int16_t v[kParams];
+    memcpy(v, findPreset("FROST")->v, sizeof v);
+    v[SAMPLE] = 0; v[DENSITY] = 1000; v[TUNE] = 120;
+    lane.ctx.samples = lib;
+    lane.prepare(kDesc, v);
+    if (shed) kDesc.shed(lane.patch, 3);   // count-ok: rungs 0 and 1
+    lane.ctx.samples = nullptr;   // the patch holds the sample
+}
 
 // PRISM's WAVETABLE on a card bank (audio/WaveBanks.h): one bank loaded into the store in SDRAM, as the board holds it, from a pack built in
 // memory (an integrated saw in every frame: the cost is the read, not the wave)
@@ -536,6 +584,7 @@ const Kernel kKernels[] = {
     {"engine.drum.kick", [] { drumPrepare("KICK"); }, drumRun},
     {"colour.busy", [] { colourBusy(0); }, [] { engines::colour::process(colourState, colourPatch, kRate, inL, nullptr, outL, outR, kBlock); }},
     {"colour.drift", [] { colourBusy(1000); }, colourDrift},
+    {"colour.locks", colourLocksPrepare, colourLocks},
     {"world.fireflies", [] { worldPrepare(&worlds::fireflies::kDesc, worlds::fireflies::kPreset[worlds::fireflies::kFlams].knobs); },
      [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
     {"world.transport", [] { static const uint8_t knobs[4] = {64, 0, 0, 0}; worldPrepare(&worlds::transport::kDesc, knobs); },
@@ -573,6 +622,8 @@ const Kernel kKernels[] = {
     {"engine.fm.chord", [] { lane.prepare(engines::fm::kDesc, engines::fm::findPreset("CHORD")->v); }, [] { lane.block(); }},
     {"engine.modal", [] { lane.prepare(engines::modal::kDesc, engines::modal::findPreset("TOM")->v); }, [] { lane.block(); }},
     {"engine.string", [] { lane.prepare(engines::string::kDesc, engines::string::findPreset("PIPE")->v); }, [] { lane.block(); }},
+    {"engine.grain", [] { grainPrepare(false); }, [] { lane.block(); }},
+    {"engine.grain.shed", [] { grainPrepare(true); }, [] { lane.block(); }},
     {"engine.prism.va", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("SAW BASS")->v); }, [] { lane.block(); }},
     {"engine.prism.va.hicut", [] { static int16_t v[engines::prism::kParams]; memcpy(v, engines::prism::findPreset("SAW BASS")->v, sizeof v); v[engines::prism::HI_CUT] = 9500; lane.prepare(engines::prism::kDesc, v); }, [] { lane.block(); }},
     {"engine.prism.va.grit", [] { static int16_t v[engines::prism::kParams]; memcpy(v, engines::prism::findPreset("SAW BASS")->v, sizeof v); using namespace engines::prism; v[BITS] = 8; v[RATE] = 220; v[GRIT_MIX] = 1000; v[COMPAND] = 1000; v[DRIFT] = 500; v[LOOP_ERR] = 500; v[WOW] = 500; lane.prepare(kDesc, v); }, [] { lane.block(); }},

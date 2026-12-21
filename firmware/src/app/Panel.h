@@ -96,7 +96,7 @@ class Panel {
     Sound& sound() { return pj_.sounds[curSound()]; }
     const Sound& sound() const { return pj_.sounds[curSound()]; }
     bool isSamplerPart(int s) const { return pj_.sounds[s].engine == core::unit::Sampler; }
-    static constexpr int kLenMax = legacy::kMaxSteps;   // LENGTH's top: today's 32 until the screens draw a lane of 64 (U01)
+    static constexpr int kLenMax = cap::kMaxSteps;   // LENGTH's top: all a lane holds
     int curLaneIndex() const;          // the lane whose sampler pages are edited (the selected one: it owns the sound)
     bool pageExists(int page) const;
     int trackerRows() const;           // the longest lane on show
@@ -134,7 +134,7 @@ class Panel {
     int paramMax(int page, int param) const;
     int paramMin(int page, int param) const;
 
-    double stepDur() const { return 60.0 / pj_.bpm / 4.0; }
+    double stepDur() const { return 60.0 / bpmOf(pj_, pattern()) / 4.0; }
 
     // ---- the sample knobs: a folder, then a sample in it (docs/SAMPLE_BROWSER.md)
     using Pick = SampleBrowser::Pick;
