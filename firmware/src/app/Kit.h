@@ -24,6 +24,7 @@ void kitOf(const Project& pj, const char* name, Kit& out);
 // engine's values), as setEngine. Bounded (a pass over each Ground's lock pool at most once a lane), no allocation, no card: the main loop
 // under an AudioHold, or the sequencer at a landing.
 void applyKit(Project& pj, const Kit& k);
+void applyKitSound(Project& pj, int lane, const Sound& s);   // one lane of it, by the same rules
 
 // The kits in RAM: a fixed array the caller gives (main.cpp news it on the SDRAM heap), filled when the device starts.
 class KitBank {

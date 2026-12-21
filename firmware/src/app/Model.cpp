@@ -897,17 +897,19 @@ void kitOf(const Project& pj, const char* name, Kit& out) {
     out.fx = pj.fx;
 }
 
+void applyKitSound(Project& pj, int lane, const Sound& in) {
+    Sound& s = pj.sounds[lane];
+    const uint8_t ch = s.midiCh, note = s.midiNote, mute = s.mute;
+    if (s.engine != in.engine)
+        for (Ground& g : pj.grounds) clearLaneEngineLocks(g, lane);
+    s = in;
+    s.midiCh = ch;
+    s.midiNote = note;
+    s.mute = mute;
+}
+
 void applyKit(Project& pj, const Kit& k) {
-    for (int l = 0; l < cap::kLanes; ++l) {
-        Sound& s = pj.sounds[l];
-        const uint8_t ch = s.midiCh, note = s.midiNote, mute = s.mute;
-        if (s.engine != k.sounds[l].engine)
-            for (Ground& g : pj.grounds) clearLaneEngineLocks(g, l);
-        s = k.sounds[l];
-        s.midiCh = ch;
-        s.midiNote = note;
-        s.mute = mute;
-    }
+    for (int l = 0; l < cap::kLanes; ++l) applyKitSound(pj, l, k.sounds[l]);
     pj.fx = k.fx;
 }
 
