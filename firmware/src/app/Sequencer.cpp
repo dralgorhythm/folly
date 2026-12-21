@@ -267,6 +267,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         readTempo();
         tp_.extSteps = 0;   // (a clock's steps are for this run)
         if (running_) { dropStarts(); running_ = false; ending_ = false; tp_.shownStep = -1; }
+        if (drops_ != tp_.drops) { drops_ = tp_.drops; landings_ = Landings(); nGlide_ = 0; }   // (they were another song's)
         land(0, 0, true);   // stopped: nothing waits for a bar line that will not come
         if (nGlide_) glidesEnd();
         tp_.energy = ground().rest;
@@ -866,6 +867,7 @@ DBOY_COLD void Sequencer::tempLand(core::Tick t, const core::Landing& l) {
             tempPut(pj_, e, e.home);
         }
     }
+    lg.gliding = nGlide_ > 0;
     glideFrom_ = clock_;
     glideLen_ = (uint32_t)(stepSamples() * cap::kStepsPerBeat);   // a beat at the tempo it lands in
     if (!glideLen_) glideLen_ = 1;
@@ -889,6 +891,7 @@ DBOY_COLD void Sequencer::glide() {
         if (p < 1.0) glides_[k++] = g;
     }
     nGlide_ = k;
+    tp_.temp.gliding = k > 0;
 }
 
 DBOY_COLD void Sequencer::glidesEnd() {
@@ -897,6 +900,7 @@ DBOY_COLD void Sequencer::glidesEnd() {
         if (tempGet(pj_, e) == glides_[i].last) tempPut(pj_, e, glides_[i].to);
     }
     nGlide_ = 0;
+    tp_.temp.gliding = 0;
 }
 
 int Sequencer::locksAhead(int li, Lock* out) const {
