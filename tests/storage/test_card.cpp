@@ -1473,7 +1473,7 @@ static void testSealedHeap() {
     presetsOpen(board::card.presets());
     CHECK(board::card.saveSlot(0, *pj, *lib) && board::card.saveSlot(0, *pj, *lib) && board::card.slotInfo(0, info));
     CHECK(board::card.loadSlot(0, *pj, *scratch, *lib, missing));
-    CHECK(board::card.keepWork(*pj, {0, 0, true}, *lib));
+    CHECK(board::card.keepWork(*pj, {0, true}, *lib));
     board::card.loadPhrases(bank, *scratch, *lib, 0, 0);
     CHECK(presetSave(rec, -1, id) == PresetSave::Ok);
     sd::faults.writeRejected = 2;
