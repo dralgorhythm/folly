@@ -165,7 +165,7 @@ struct RandomList {
     }
     void draw(gfx::Canvas& cv) {
         cv.begin(rnd(30) == 0 ? 0x102030 : 0x0B0D10);
-        static const gfx::Font* kFonts[] = {&gfx::fonts::kDisplay600_16, &gfx::fonts::kDisplay700_22, &gfx::fonts::kMono400_17};
+        static const gfx::Font* kFonts[] = {&gfx::fonts::kDisplay600_16, &gfx::fonts::kDisplay700_22, &gfx::fonts::kMono400_16};
         int depth = 0;
         for (const C& c : cs) {
             switch (c.kind) {

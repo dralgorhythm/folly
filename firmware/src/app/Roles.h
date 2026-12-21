@@ -23,7 +23,7 @@ struct RoleDesc {
     Role phraseKind;         // the KIND its phrases come from; Role::None: no phrases (PAD)
 };
 
-constexpr RoleDesc kRoles[] = {
+inline constexpr RoleDesc kRoles[] = {   // (inline: one copy in the firmware, however many files read it at run time)
     {Role::None, "NONE", RoleGroup::None, Follow::Free, Role::None},
     {Role::Kick, "KICK", RoleGroup::Floor, Follow::Free, Role::Kick},
     {Role::Snare, "SNARE", RoleGroup::Floor, Follow::Free, Role::Snare},

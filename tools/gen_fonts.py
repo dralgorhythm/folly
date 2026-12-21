@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Converts the panel's two fonts (Chakra Petch, IBM Plex Mono; both SIL OFL, tools/fonts/) into anti-aliased 4-bit bitmaps for the
-firmware's screen, at the sizes and weights the mockup's CSS uses. Writes firmware/src/gfx/fonts/Fonts.{h,cpp}.
+firmware's screen, at four faces (two per family; wave-close fix 1, 2026-12-21: 13 faces were 116 KB of flash). Every
+screen draws with one of these four; a new face costs 7-11 KB of flash and needs a LEDGER line. Writes firmware/src/gfx/fonts/Fonts.{h,cpp}.
 
 Each glyph is cropped to its ink; the advance is kept in 1/16 pixel so letter spacing and proportional text land where the browser puts
 them. Symbols the fonts lack (the play triangle, the stop square, the small triangle, the ring and dot of the CLEAR and ADD keys) are drawn here as shapes.
@@ -14,23 +15,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FONTS = os.path.join(ROOT, "tools", "fonts")
 OUT = os.path.join(ROOT, "firmware", "src", "gfx", "fonts")
 
-# (C name, file, px size) -- the CSS's font declarations on the screen
+# (C name, file, px size)
 SPECS = [
-    ("kDisplay600_16", "ChakraPetch-SemiBold.ttf", 16),
-    ("kDisplay600_18", "ChakraPetch-SemiBold.ttf", 18),
-    ("kDisplay600_20", "ChakraPetch-SemiBold.ttf", 20),
-    ("kDisplay700_16", "ChakraPetch-Bold.ttf", 16),
-    ("kDisplay700_20", "ChakraPetch-Bold.ttf", 20),
-    ("kDisplay700_22", "ChakraPetch-Bold.ttf", 22),
-    ("kMono400_16", "IBMPlexMono-Regular.ttf", 16),
-    ("kMono400_17", "IBMPlexMono-Regular.ttf", 17),
-    ("kMono400_20", "IBMPlexMono-Regular.ttf", 20),
-    ("kMono400_22", "IBMPlexMono-Regular.ttf", 22),
-    ("kMono500_25", "IBMPlexMono-Medium.ttf", 25),
-    ("kMono600_16", "IBMPlexMono-SemiBold.ttf", 16),
-    ("kMono600_17", "IBMPlexMono-SemiBold.ttf", 17),
-    ("kMono600_20", "IBMPlexMono-SemiBold.ttf", 20),
-    ("kMono600_22", "IBMPlexMono-SemiBold.ttf", 22),
+    ("kDisplay600_16", "ChakraPetch-SemiBold.ttf", 16),   # labels, badges, key names
+    ("kDisplay700_22", "ChakraPetch-Bold.ttf", 22),       # page headings, big names
+    ("kMono400_16", "IBMPlexMono-Regular.ttf", 16),       # body text, lists, hints
+    ("kMono600_18", "IBMPlexMono-SemiBold.ttf", 18),      # values and emphasis (knob capsules, selected rows)
 ]
 
 # ASCII plus what the screen's text uses: middle dot, plus-minus, en dash, minus, right arrow, and drawn symbols: the triangles, the square, the ADD and CLEAR keys

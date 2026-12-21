@@ -65,7 +65,6 @@
     X(PrintedLocksLost, "PRINTED, # LOCKS LOST")            \
     X(PhrasePrinted, "PHRASE PRINTED")                      \
     /* phrases (the SOURCE page) */                         \
-    X(PhraseAtBar, "@ ON THE BAR")                          \
     X(PhraseTableFull, "PHRASE TABLE FULL")                 \
     /* cards and harmony */                                 \
     X(NoCardOnKey, "KEY # IS EMPTY")                        \

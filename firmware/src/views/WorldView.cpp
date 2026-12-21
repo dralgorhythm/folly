@@ -47,7 +47,7 @@ void draw(gfx::Canvas& c, const void* st, Rect a) {
     const worlds::WorldDesc* d = s.ok ? s.v.desc : nullptr;
     if (!d || (!d->face && !d->draw)) {   // an empty slot (or a world with no drawing): say so, and where a world is set
         const int y = a.y + a.h / 2 - 30;
-        c.text(gfx::fonts::kDisplay700_16, a.x + a.w / 2, y, s.slot ? "NO WORLD IN SLOT B" : "NO WORLD IN SLOT A", kAccent, gfx::Align::Center, 26);
+        c.text(gfx::fonts::kDisplay600_16, a.x + a.w / 2, y, s.slot ? "NO WORLD IN SLOT B" : "NO WORLD IN SLOT A", kAccent, gfx::Align::Center, 26);
         c.text(gfx::fonts::kDisplay600_16, a.x + a.w / 2, y + 30, "SOURCE SETS ONE", kDim, gfx::Align::Center, 26);
         return;
     }

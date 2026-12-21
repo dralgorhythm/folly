@@ -12,6 +12,7 @@
 #include "app/ListenFrom.h"
 #include "app/modes/ListenMode.h"
 #include "app/modes/SourceMode.h"
+#include "worlds/Registry.h"
 #include "app/modes/MixerMode.h"
 #include "app/modes/PlayMode.h"
 #include "app/modes/RecordMode.h"
@@ -279,7 +280,35 @@ int main() {
         ok(std::string(c.value.c_str()) == phraseAt(pj, h.phrase)->name, "PHRASE shows the phrase's name");
         sm.describe(bindAt(sm, 7), 7, c = Cell());
         ok(c.dis, "BASE is off on a FREE lane");
-        for (int i = 0; i < 5; ++i) sm.apply(bindAt(sm, 0), -1);
+        // SHIFT + PHRASE while playing: a PhraseNow landing for this lane on the Step grid; without SHIFT, or stopped, none (the bar line's latch)
+        core::Landing l;
+        while (tp.landings.pop(l)) {}
+        tp.playing = 1;
+        panel.ps.shift = true;
+        sm.apply(bindAt(sm, 2), 1);
+        ok(tp.landings.pop(l) && l.kind == core::LandKind::PhraseNow && l.grid == core::LandGrid::Step && l.a == 2, "SHIFT + PHRASE lands it now");
+        panel.ps.shift = false;
+        sm.apply(bindAt(sm, 2), -1);
+        ok(tp.landings.empty(), "PHRASE alone waits for the bar line");
+        tp.playing = 0;
+        // WORLD A: COMBINE, WORLD (the slot's type) and SEED
+        while (SourceMode::sourcePlace(h) != 2) sm.apply(bindAt(sm, 0), -1);   // (WORLD A)
+        ok(h.world == 0 && bindAt(sm, 2).id == SourceMode::Type && bindAt(sm, 3).id == SourceMode::Seed, "a world lane's knobs: COMBINE WORLD SEED");
+        WorldSetup& w = pj.grounds[tp.pat].worlds[0];
+        w.type = core::kNoUnit;
+        sm.apply(bindAt(sm, 2), 1);
+        const worlds::WorldDesc* d = worlds::find(w.type);
+        ok(d && d == worlds::at(0) && w.knobs[0] == d->knob[0].def, "WORLD from NONE takes the first world, at its knob defaults");
+        sm.describe(bindAt(sm, 2), 2, c = Cell());
+        ok(std::string(c.value.c_str()) == d->name, "WORLD shows its name");
+        for (int i = 0; i < worlds::count() + 2; ++i) sm.apply(bindAt(sm, 2), 1);
+        ok(w.type == worlds::at(worlds::count() - 1)->id, "WORLD stops at the last");
+        for (int i = 0; i < worlds::count() + 2; ++i) sm.apply(bindAt(sm, 2), -1);
+        ok(w.type == core::kNoUnit, "and at NONE");
+        const uint32_t seed = w.seed;
+        sm.apply(bindAt(sm, 3), 3);
+        ok(w.seed == seed + 3, "SEED turns the slot's seed");
+        while (h.source != SRC_STEPS) sm.apply(bindAt(sm, 0), -1);
         ok(h.source == SRC_STEPS, "SOURCE back to STEPS");
     }
 

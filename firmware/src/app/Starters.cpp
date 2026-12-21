@@ -59,6 +59,7 @@ bool dealStarter(Project& pj, uint16_t card, int ground, bool kit) {
             pj.sounds[l].mute = l < s->nLanes ? kStarterLanes[s->lane0 + l].mute : 0;
         }
         defaultFx(pj.fx);
+        pj.kit = k->id;
         pj.key = s->key;
         pj.scale = s->scale;
     }

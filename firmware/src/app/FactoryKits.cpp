@@ -54,6 +54,7 @@ void factoryKitSound(const FactoryKitDef& k, int lane, Sound& s) {
     const KitSoundDef& d = kKitSounds[k.sound0 + lane];
     makeSound(s, d.engine, engines::paramsOf);
     s.voices = d.voices;
+    s.role = (uint8_t)d.role;
     int n = 0;
     engines::paramsOf(d.engine, &n);
     if (const int16_t* v = presetValues(d.engine, d.preset)) memcpy(s.params, v, sizeof(int16_t) * (size_t)n);
@@ -72,6 +73,7 @@ bool factoryKitInto(int id, Kit& out) {
     strncpy(out.name, k->name, sizeof(out.name) - 1);
     for (int l = 0; l < cap::kLanes; ++l) factoryKitSound(*k, l, out.sounds[l]);
     defaultFx(out.fx);
+    out.kit = k->id;
     return true;
 }
 
