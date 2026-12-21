@@ -2,11 +2,9 @@
 #include "app/KitSwap.h"
 #include "app/Roles.h"
 
-#include <stddef.h>
 #include <string.h>
 
 #include "core/NoteEvent.h"
-#include "core/Prefetch.h"
 #include "worlds/Registry.h"
 
 namespace app {
@@ -336,32 +334,12 @@ void Sequencer::process(int frames, uint32_t nowMs) {
             step(nowMs);
             continue;
         }
-        if (at >= endAt) {
-            if (kWarmAhead && at < endAt + frames) warmNext();   // the step falls in the next block (no second 64-bit conversion: a library call)
-            break;
-        }
+        if (at >= endAt) break;
         step(nowMs);
     }
     if (tp_.gstep >= 0 && (uint32_t)tp_.gstep >= worlds_.firstStep()) worlds_.run(end, tp_.gstep != stepBefore, running_, worldTap, this, nowMs);
     deliver(end, nowMs);
     clock_ = end;
-}
-
-// The block before a step (perf audit W5): what that step reads first is asked into the cache now. The playing Ground sits in SDRAM (8.6 KB)
-// among 16 MB the effects and the sampler walk between steps, so step() found it cold: K4 measured about 2.5 cycles an instruction there
-// against 1.65 elsewhere. Hints only: nothing is decided here, and a Ground or a mute that changes before the line costs a miss, as before.
-// What it asks for: the Ground's head (lane heads, world setups, progression), its "has locks" words, each lane's sound head (mute, engine)
-// and the step each lane plays next with the one after it (read for its early start). Not the lock pool: most steps hold none.
-void Sequencer::warmNext() const {
-    const Ground& g = ground();
-    core::prefetch(&g, offsetof(Ground, steps));
-    core::prefetch(g.locked, sizeof(g.locked));
-    const int ps = tp_.pstep < groundLen() ? tp_.pstep : 0;
-    for (int li = 0; li < kLanes; ++li) {
-        core::prefetch(&pj_.sounds[li]);
-        const int len = g.lanes[li].len;   // (the head's lines are on their way: this read waits for one at most, a block early)
-        if (len > 0) core::prefetch(&stepAt(g, li, ps % len), 2 * sizeof(StepCore));
-    }
 }
 
 void Sequencer::step(uint32_t nowMs) {
