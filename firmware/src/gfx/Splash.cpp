@@ -142,21 +142,59 @@ void drawReflection(Canvas& cv, const Stone& st, bool on) {
     }
 }
 
-const Backdrop& scenery() {
-    static Backdrop bd;
-    static bool parsed = Backdrop::parse(kScenery, kSceneryBytes, bd);
-    (void)parsed;
-    return bd;
+// The plain mark's ground: the scenery's sky bands down to the far bank, and the bank (tools/art/splash.py P[...])
+constexpr uint32_t kSky[] = {0x0E111C, 0x131828, 0x191F31, 0x1F253A};   // count-ok: the scenery's four sky bands
+constexpr uint32_t kBank = 0x16241D, kStoneC = 0xB7AE9A, kStoneLit = 0xDCD3BD, kStoneShade = 0x6E675C;
+constexpr int kSkyTop = 14, kSkyBand = 16, kBankY = kWaterY - 6;
+
+bool wordCell(int r, int k) { return r >= 0 && r < kWordRows && k >= 0 && k < kWord.cols && (kWord.rows[r] >> k & 1); }
+
+// The word in plain stone, lit as the scenery lights it (from above and the moon's side), with its cast shadow; one fill per run of cells
+void drawWord(Canvas& cv) {
+    const int s = kWord.scale;
+    for (int pass = 0; pass < 2; ++pass)   // count-ok: two passes, the cast shadow under every cell, then the stone
+        for (int r = 0; r < kWordRows; ++r)
+            for (int k = 0; k < kWord.cols;) {
+                if (!wordCell(r, k)) { ++k; continue; }
+                int n = 1;
+                while (wordCell(r, k + n)) ++n;
+                const int x = kWord.x + k * s, y = kWord.y + r * s;
+                if (pass == 0) cell(cv, x + 2, y + 2, n * s, s, kCast);
+                else cell(cv, x, y, n * s, s, kStoneC);
+                k += n;
+            }
+    for (int r = 0; r < kWordRows; ++r)
+        for (int k = 0; k < kWord.cols; ++k) {
+            if (!wordCell(r, k)) continue;
+            const int x = kWord.x + k * s, y = kWord.y + r * s;
+            if (!wordCell(r, k + 1)) cell(cv, x + s - 1, y, 1, s, kStoneLit);
+            if (!wordCell(r, k - 1)) cell(cv, x, y, 1, s, kStoneShade);
+            if (!wordCell(r - 1, k)) cell(cv, x, y, s, 1, kStoneLit);
+        }
 }
+
+void drawPlainGround(Canvas& cv) {
+    cv.begin(kSky[0]);
+    for (int i = 1; i < (int)(sizeof kSky / sizeof kSky[0]); ++i) cell(cv, 0, kSkyTop + i * kSkyBand, kWidth / kArt, kBankY - kSkyTop - i * kSkyBand, kSky[i]);
+    cell(cv, 0, kBankY, kWidth / kArt, kRows - kBankY, kBank);
+}
+
+const Backdrop* gScenery = nullptr;
 
 }  // namespace
 
+void setSplashScenery(const Backdrop* scenery) { gScenery = scenery; }
+
 void drawSplash(Canvas& cv, const SplashState& s) {
-    cv.begin(scenery());
-    drawGlade(cv, drawMoon(cv, s.phase));
+    if (gScenery) cv.begin(*gScenery);
+    else drawPlainGround(cv);
+    const int frac = drawMoon(cv, s.phase);
+    if (gScenery) drawGlade(cv, frac);
+    else drawWord(cv);
     bool on[kStoneCount] = {};
     for (int i = 0; i < s.lit && i < kStoneCount; ++i) on[kLightOrder[i]] = true;
-    for (int i = 0; i < kStoneCount; ++i) drawReflection(cv, kStones[i], on[i]);
+    if (gScenery)
+        for (int i = 0; i < kStoneCount; ++i) drawReflection(cv, kStones[i], on[i]);
     for (int i = 0; i < kStoneCount; ++i) drawStone(cv, kStones[i], on[i]);
 }
 
