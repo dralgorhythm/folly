@@ -26,12 +26,11 @@ Held keys, not pages: SHIFT, FILL, the left block's TEMP (printed STEP) and HAND
 ## The sound pages, by engine
 
 Built from each engine's C3 row (`EngineDesc::pages`, U02 #157): COLOUR opens on the host's shared page on every lane, then the row's
-own pages of that key in list order, then COLOUR+ where the ceiling leaves room. CATHODE's faces are today's pages one for one; the
-sampler has no row yet, so its faces are a table in Views.cpp.
+own pages of that key in list order, then COLOUR+ where the ceiling leaves room. The sampler has no row yet, so its faces are a
+table in Views.cpp.
 
 | Engine | EXCITE | BODY | COLOUR |
 |---|---|---|---|
-| CATHODE | OSC 1, OSC 2, SUB | FILTER 1, FILTER 2, GRIT | COLOUR, AMP ENV, MOD |
 | SAMPLER | SAMPLE, SLICE, LOOP | FILTER, AMP | COLOUR, MOD, GRIT |
 | DRUM | EXCITE, MORE | BODY | COLOUR, COLOUR+ |
 | METAL | EXCITE | BODY | COLOUR, COLOUR+ |
@@ -40,4 +39,4 @@ sampler has no row yet, so its faces are a table in Views.cpp.
 | STRING | EXCITE | BODY | COLOUR, COLOUR+ |
 | PRISM | OSC, OSC 2 | FILTER, AMP, FILTER 2 | COLOUR, LFO, LO-FI |
 
-Screens: 39. Deepest key: 3 faces (soft ceiling 3).
+Screens: 33. Deepest key: 3 faces (soft ceiling 3).

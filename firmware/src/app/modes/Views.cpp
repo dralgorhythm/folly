@@ -2,7 +2,6 @@
 
 #include "app/Params.h"
 #include "core/Capacity.h"
-#include "engines/Cathode.h"
 #include "engines/Registry.h"
 
 namespace app {
@@ -55,9 +54,8 @@ template <int N> Faces table(const Face (&f)[N]) {
 
 }  // namespace
 
-// The pages an engine's row lists. CATHODE's row is the host's (audio/HostRows.h), its table data here; the rest are the kernel registry's.
+// The pages an engine's row lists (the kernel registry's).
 const engines::PageDef* enginePages(UnitId engine, int* count) {
-    if (engine == core::unit::Cathode) { *count = engines::cathode::kPageCount; return engines::cathode::kPages; }
     const engines::EngineDesc* d = engines::find(engine);
     *count = d ? d->nPages : 0;
     return d ? d->pages : nullptr;
@@ -67,9 +65,8 @@ namespace {
 engines::Group groupOf(Place p) { return p == Place::Excite ? engines::Group::Excite : p == Place::Body ? engines::Group::Body : engines::Group::Colour; }
 
 // A sound place from the engine's row (design 11.2, L7): COLOUR opens on the host's shared page, then the row's pages of that group in list order,
-// then COLOUR's deeper knobs if there is room under the ceiling. CATHODE's pages are today's pages one for one (index = page * 8 + knob), so its
-// faces keep their drawings and rules. A face past the ceiling is not shown (CATHODE's GLOBAL: its settings are INFO rows; the engines test
-// reports any such page). An engine with no row has nothing to play: it shows the COLOUR page alone.
+// then COLOUR's deeper knobs if there is room under the ceiling. A face past the ceiling is not shown (the engines test reports any such page).
+// An engine with no row has nothing to play: it shows the COLOUR page alone.
 Faces fromRow(Place p, UnitId engine) {
     Faces o{};
     const engines::Group g = groupOf(p);
@@ -79,7 +76,7 @@ Faces fromRow(Place p, UnitId engine) {
     for (int i = 0; i < n && i < kFacePagesMax && o.n < kFacesPerKey; ++i) {
             const engines::PageDef& pg = pages[i];
             if (pg.group != g) continue;
-            o.f[o.n++] = Face{pg.name, (int16_t)(engine == core::unit::Cathode ? pg.knob[0] / kParamsPerPage : engineFace((int)g, i))};
+            o.f[o.n++] = Face{pg.name, (int16_t)engineFace((int)g, i)};
         }
     if (g == engines::Group::Colour && o.n < kFacesPerKey) o.f[o.n++] = Face{"COLOUR+", kFaceColourDeep};
     if (o.n == 0) o.f[o.n++] = Face{viewOf(p).name, (int16_t)(kFaceEmpty + (int)g)};   // (no page there: the place still opens, on nothing to turn)
@@ -132,12 +129,7 @@ Place placeOfAnyPage(int page) {
     static constexpr Place kByGroup[] = {Place::Excite, Place::Body, Place::Colour};   // engines::Group order
     if (page >= kFaceEngine) return kByGroup[((page - kFaceEngine) / kFacePagesMax) % 3];
     if (page >= kFaceEmpty) return kByGroup[(page - kFaceEmpty) % 3];
-    static constexpr UnitId kOld[] = {core::unit::Cathode, core::unit::Sampler};   // today's pages: CATHODE's or the sampler's
-    for (UnitId e : kOld) {
-        const Place p = placeOfSoundPage(page, e);
-        if (p != Place::Count) return p;
-    }
-    return Place::Count;
+    return placeOfSoundPage(page, core::unit::Sampler);   // today's pages: the sampler's
 }
 
 }  // namespace app
