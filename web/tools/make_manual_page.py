@@ -1,0 +1,571 @@
+#!/usr/bin/env python3
+"""Makes the manual (web/www/manual.html) and the credits page (web/www/credits.html) from web/manual:
+
+    manual.md, credits.md   the chapters, in a small Markdown with {{tokens}} for anything the firmware decides
+    words.txt               what each knob, world, engine and message means, one line each
+    facts.json              the firmware's own tables (tests/build/manual_facts_test writes it)
+and from docs/CONTROLS.md (every knob on every page), docs/INSTALL.txt, THIRD_PARTY_NOTICES.md and web/www/panel.js (the front panel).
+
+    python3 web/tools/make_manual_page.py             write both pages
+    python3 web/tools/make_manual_page.py --check     fail if they are not what the sources make (tools/check_all.sh)
+    python3 web/tools/make_manual_page.py --release   the same, and fail on what may wait until a release: words, pictures, chapters, the draft mark
+    python3 web/tools/make_manual_page.py --shots     draw the pictures the chapters use (needs tests/build/render_screens_lean and Pillow)
+    python3 web/tools/make_manual_page.py --self-test
+
+A key, knob, page or message is never typed into a chapter: {{key:PROJECTS}} prints the cap as KeyMap.h has it, and a name the firmware no longer
+has stops the build with the line to change. So after a change to the controls:
+    DBOY_UPDATE_GOLDEN=1 tests/build/manual_facts_test && python3 web/tools/make_manual_page.py
+
+Tokens: {{key:NAME}} {{knob:PAGE/LABEL}} (PAGE: a page, a page and face "BODY FILTER", an engine, a world, or a facts.json screen)
+{{n:lanes}} {{word:lanes}} (the number, as a word) {{list:PRISM/MODEL}} {{toast:NoCard}} {{ref:chapter}} {{shot:state|caption}}
+Tables: {{panel}} {{keys}} {{knobs:PAGE}} {{knobs:PAGE/FACE|title}} {{screen:NAME|title}} {{engine:PRISM}} {{worlds}} {{engines}} {{colourplus}} {{listens}} {{models:DELAY}} {{cards:Starter}} {{messages}}
+{{install:HEADING}} {{notices}} {{mdtable:docs/MIDI.md}} {{include:credits.md}}"""
+import html, json, os, re, subprocess, sys, tempfile
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+SRC, WWW = f"{ROOT}/web/manual", f"{ROOT}/web/www"
+SHOTS = "manual/screens"   # under web/www, one PNG per render_screens state
+REMAKE = "DBOY_UPDATE_GOLDEN=1 tests/build/manual_facts_test && python3 web/tools/make_manual_page.py"
+NUMBERS = "no one two three four five six seven eight nine ten eleven twelve".split()
+NAMELESS = ("LANE UP", "LANE DOWN", "FACE BACK", "FACE ON")   # + - and the arrows do what the page says, so only the cap is shown
+POSITION = {"LEFT": "left", "TOP": "top", "MIDDLE": "middle", "RIGHT": "right"}
+esc = html.escape
+
+
+class Wrong(Exception):
+    """A chapter names something the firmware does not have, or a source is not what this reads."""
+
+
+def read(path):
+    with open(f"{ROOT}/{path}", encoding="utf-8") as f:
+        return f.read()
+
+
+class Words:
+    """words.txt: `[section]` lines, then `NAME: what it is`. A line nobody asked for is an error: what it described is gone."""
+
+    def __init__(self, text):
+        self.lines, self.used, self.missing = {}, set(), []
+        section = None
+        for n, line in enumerate(text.splitlines(), 1):
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            if line.startswith("["):
+                section = line.strip("[]")
+                continue
+            name, colon, words = line.partition(": ")
+            if not colon or section is None or (section, name) in self.lines:
+                raise Wrong(f"words.txt:{n}: wants a new `NAME: words` under a [section]: {line}")
+            self.lines[section, name] = words
+
+    def get(self, name, *sections):
+        """The words for `name` in the first of `sections` that has it."""
+        for s in sections:
+            if (s, name) in self.lines:
+                self.used.add((s, name))
+                return self.lines[s, name]
+        self.missing.append(f"[{sections[0]}] {name}")
+        return ""
+
+    def unused(self):
+        return [f"[{s}] {n}" for s, n in self.lines if (s, n) not in self.used]
+
+
+class Controls:
+    """docs/CONTROLS.md: rows of (page, face, lane, the eight knob labels, "" for a knob that does nothing)."""
+
+    def __init__(self, text):
+        self.rows = []
+        for line in text.splitlines():
+            cells = [c.strip() for c in line.strip("|").split("|")]
+            if not line.startswith("| ") or len(cells) != 5 or cells[0] == "Page":
+                continue
+            knobs = [self.label(k) for half in cells[3:] for k in half.split(" · ")]
+            if len(knobs) != 8:
+                raise Wrong(f"docs/CONTROLS.md: not eight knobs: {line}")
+            self.rows.append((cells[0], cells[1], cells[2], knobs))
+        if not self.rows:
+            raise Wrong("docs/CONTROLS.md has no rows this reads")
+
+    @staticmethod
+    def label(k):
+        k = k.strip().strip("*").replace(" (SHIFT: more)", "")
+        return "" if k == "—" else re.sub(r" \d+$", "", k)   # (MIX's "LEVEL 1" is lane 1's LEVEL)
+
+    def faces(self, page, lane=None):
+        return [r for r in self.rows if r[0] == page and (lane is None or r[2] == lane)]
+
+
+class Manual:
+    def __init__(self):
+        self.facts = json.loads(read("web/manual/facts.json"))
+        self.controls = Controls(read("docs/CONTROLS.md"))
+        self.words = Words(read("web/manual/words.txt"))
+        self.keys = {k["name"]: k for k in self.facts["keys"]}
+        self.by_id = {k["key"]: k for k in self.facts["keys"]}
+        self.worlds = [w for w in self.facts["worlds"] if w["channels"]]   # (Transport has readings only: it plays no lane)
+        self.prints = {k["print"]: k["panel"] for k in self.facts["keys"] if len(k["panel"]) > 1}
+        js = read("web/www/panel.js")
+        self.glyphs = dict(re.findall(r"^  (\w+): '(<.*>)',$", js, re.M))
+        dots = "".join(f'<circle cx="{x}" cy="{y}" r="5"/>' for y in (26, 50, 74) for x in (26, 50, 74))
+        self.glyphs["grid"] = f'<g fill="currentColor" stroke="none">{dots}</g>'   # (panel.js draws the nine dots in a loop)
+        self.places = [(int(k), int(x), int(y)) for k, x, y in re.findall(r"\[(\d+), (\d+), (\d+), (?:glyph|letter)\(", js)] + [(31, 309, 890)]
+        self.shots, self.shot_used, self.chapters = json.loads(read("web/manual/shots.json")) if os.path.exists(f"{SRC}/shots.json") else {}, [], []
+        self.page_named, self.links = set(), set()
+
+    # ---- pieces of text
+    def glyph(self, panel):
+        if len(panel) == 1:
+            return esc(panel)
+        if panel not in self.glyphs:
+            raise Wrong(f"web/www/panel.js draws no {panel}")
+        return f'<svg class="g" aria-hidden="true"><use href="#g-{panel}"/></svg>'
+
+    def key(self, name):
+        k = self.keys.get(name)
+        if not k:
+            raise Wrong(f"no key is called {name} (they are {', '.join(self.keys)})")
+        at = POSITION[k["at"]] + " " if k["at"] else ""
+        spoken = "" if len(k["panel"]) == 1 else f'<span class="sr">{esc(k["words"].split(" (")[0])} </span>'
+        return f'<kbd class="k"><i>{self.glyph(k["panel"])}</i>{spoken}{at}{"" if name in NAMELESS else f"<b>{esc(name)}</b>"}</kbd>'
+
+    def knob(self, arg):
+        place, _, label = arg.partition("/")
+        for page, face, lane, knobs in self.controls.rows:
+            if label in knobs and place in (page, f"{page} {face}", lane):
+                break
+        else:
+            known = self.facts["screens"].get(place, []) + [k for w in self.worlds if place in (w["name"], "WORLD") for k in w["knobs"]]
+            if label not in [re.sub(r" \d+$", "", k) for k in known]:
+                raise Wrong(f"{place} has no knob {label}")
+        return f'<kbd class="kn">{esc(label)}</kbd>'
+
+    def screen_words(self, text):
+        """A message as the screen says it: its key glyphs drawn, a number or a name it carries as an ellipsis."""
+        return f'<b class="scr">{"".join(self.glyph(self.prints[c]) if c in self.prints and ord(c) > 127 else "…" if c in "#@" else esc(c) for c in text)}</b>'
+
+    def toast(self, name):
+        if name not in self.facts["errors"]:
+            raise Wrong(f"no message {name} (app/Toasts.h FOLLY_ERRORS)")
+        return self.screen_words(self.facts["errors"][name])
+
+    def number(self, name):
+        if name not in self.facts["numbers"]:
+            raise Wrong(f"no number {name} (they are {', '.join(self.facts['numbers'])})")
+        return self.facts["numbers"][name]
+
+    def choices(self, name):
+        rows = self.facts["lists"].get(name) or ([m[0] for m in self.facts["models"].get(name, [])])
+        if not rows:
+            raise Wrong(f"no list {name}")
+        return ", ".join(f'<b class="scr">{esc(c)}</b>' for c in rows)
+
+    def ref(self, target):
+        self.links.add(target)
+        title = next((t for i, t in self.chapters if i == target), None)
+        if not title:
+            raise Wrong(f"no chapter {target}")
+        return f'<a href="#{target}">{esc(title)}</a><span class="pref">, page <span data-page-of="{target}"></span></span>'
+
+    def shot(self, arg):
+        state, _, caption = arg.partition("|")
+        self.shot_used.append(state)
+        return (f'<figure class="shot"><div class="fr"><img src="{SHOTS}/{state}.png" alt="{esc(re.sub("<[^>]*>", "", caption) or state)}" width="960" height="540" loading="lazy"></div>'
+                + (f"<figcaption>{caption}</figcaption>" if caption else "") + "</figure>")
+
+    # ---- tables
+    def grid(self, title, knobs, *sections):
+        """Eight knobs as they sit: four above the screen, four below."""
+        cells = []
+        for k in knobs:
+            drawn = k in self.prints and ord(k[0]) > 127   # (a cell that shows a key, as SOUNDS' three bars: its words are under the key's name)
+            words = self.words.get(next(c["name"] for c in self.facts["keys"] if c["print"] == k) if drawn else k, *sections) if k else ""
+            cells.append(f"<li><b>{self.glyph(self.prints[k]) if drawn else esc(k)}</b><span>{self.inline(words)}</span></li>" if k else '<li class="no" aria-hidden="true"></li>')
+        rows = [cells[:4], cells[4:]]
+        body = "".join(f'<ul class="{side}">{"".join(r)}</ul>' for side, r in zip(("top", "low"), rows) if any('class="no"' not in c for c in r))
+        return f'<div class="knobs"><h4>{esc(title)}</h4>{body}</div>'
+
+    def knobs(self, arg):
+        arg, _, name = arg.partition("|")
+        page, _, only = arg.partition("/")
+        rows, out, seen = self.controls.faces(page), [], []
+        if not rows:
+            raise Wrong(f"no page {page} in docs/CONTROLS.md")
+        self.page_named.add(page)
+        for _, face, lane, knobs in rows:
+            if (only and face != only) or lane not in ("any", "SAMPLER") or knobs in seen or not any(knobs):
+                continue
+            seen.append(knobs)
+            title = name or (page if face == page else f"{page}, {face}")
+            same = next((r[3] for r in rows if r[1] == face and r[2] == "any"), None)
+            if lane != "any" and same:   # only what a sampler lane has in place of the synth lane's
+                title, knobs = f"{title}: on a sampler lane, instead", [k for k in knobs if k and k not in same]
+            out.append(self.grid(title, knobs + [""] * (8 - len(knobs)), f"{page} {face}", page))
+        if not out:
+            raise Wrong(f"{page} has no face {only}")
+        return "".join(out)
+
+    def screen(self, arg):
+        name, _, title = arg.partition("|")
+        if name not in self.facts["screens"]:
+            raise Wrong(f"no screen {name} in facts.json")
+        self.page_named.add(name.split()[0])
+        knobs = [re.sub(r" \d+$", "", k) for k in self.facts["screens"][name]]
+        return self.grid(title or name, knobs, name, name.split()[0])
+
+    def engine(self, name):
+        """One engine's own pages: everything but the COLOUR faces every lane shares."""
+        rows = [r for r in self.controls.faces("EXCITE", name) + self.controls.faces("BODY", name) + self.controls.faces("COLOUR", name) if r[1] not in ("COLOUR", "COLOUR+")]
+        if not rows:
+            raise Wrong(f"no engine {name} in docs/CONTROLS.md")
+        self.page_named.update(("EXCITE", "BODY"))
+        return "".join(self.grid(page if face == page else f"{page}, {face}", knobs, f"{name} {face}", name) for page, face, _, knobs in rows)
+
+    @staticmethod
+    def table(head, rows):
+        return ('<div class="scroll"><table class="ref"><thead><tr>' + "".join(f"<th>{h}</th>" for h in head) + "</tr></thead><tbody>"
+                + "".join("<tr>" + "".join(f"<td{' class=nm' if i == 0 else ''}>{c}</td>" for i, c in enumerate(r)) + "</tr>" for r in rows) + "</tbody></table></div>")
+
+    def key_table(self):
+        """Every key and what it does: the pages by name, then the rows of KeyMap.h."""
+        out = []
+        for left, title in ((True, "Left of the screen"), (False, "Right of the screen, and the lane keys")):
+            rows = []
+            for k in [k for k in self.facts["keys"] if k["left"] == left] + ([] if left else [{"key": -1}]):
+                does = [g for g in self.facts["gestures"] if g["key"] == k["key"]]
+                lines = [] if k["key"] < 0 or not k["page"] or any(g["how"] == "press" and g["where"] == "anywhere" for g in does) else \
+                    [f"opens {esc(k['name'])}; again: HOME" if k["built"] else "not built yet"]
+                for g in does:
+                    where = "" if g["where"] == "anywhere" else f' <span class="dim">on {esc(g["where"])}</span>'
+                    lines.append(f'<b class="how">{esc(g["how"])}</b>{where} {esc(g["does"])}' + ("" if g["built"] else " (not built yet)"))
+                rows.append(((self.key(k["name"]) if k["key"] >= 0 else '<kbd class="k lk"><b>LANE KEYS</b></kbd>'), "<br>".join(lines)))
+            out.append(f"<h3>{title}</h3>" + self.table(("Key", "What it does"), rows))
+        return "".join(out)
+
+    def world_table(self):
+        out = []
+        for w in self.worlds:
+            chans = w["channels"]
+            ends = f"{chans[0]} to {chans[-1]}" if len(chans) > 4 else ", ".join(chans)
+            shot = self.shot(f"world_{w['name'].lower()}|")
+            knobs = "".join(f"<li><b>{esc(k)}</b><span>{self.inline(self.words.get(k, w['name']))}</span></li>" for k in w["knobs"])
+            out.append(f'<div class="side world">{shot}<div class="say"><h3 id="world-{w["name"].lower()}">{esc(w["name"])}</h3><p>{self.inline(self.words.get(w["name"], "worlds"))}</p>'
+                       f'<ul class="kl">{knobs}</ul><p class="dim">Channels: {esc(ends)}</p></div></div>')
+        return "".join(out)
+
+    def named(self, section, names):
+        return self.table(("Name", "What it is"), [(esc(n), self.inline(self.words.get(n, section))) for n in names])
+
+    def models(self, effect):
+        rows = self.facts["models"].get(effect)
+        if not rows:
+            raise Wrong(f"no models of {effect}")
+        return self.table(("Model", "What it does", "Its CHARACTER knob"), [(esc(n), self.inline(self.words.get(n, effect)), esc(c)) for n, c in rows])
+
+    def cards(self, suit):
+        rows = [c for c in self.facts["cards"] if c["suit"] == suit]
+        if not rows:
+            raise Wrong(f"no cards of {suit}")
+        return self.table(("Card", "", "What it does"), [(esc(c["name"]), f"<i>{esc(c['line'])}</i>", esc(c["plain"])) for c in rows])
+
+    def messages(self):
+        return self.table(("The screen says", "What to do"), [(self.toast(i), self.inline(self.words.get(i, "messages"))) for i in self.facts["errors"]])
+
+    def colour_plus(self):
+        """The engines' shared second COLOUR face, once."""
+        row = next((r for r in self.controls.faces("COLOUR") if r[1] == "COLOUR+"), None)
+        if not row:
+            raise Wrong("no face COLOUR+ in docs/CONTROLS.md: take {{colourplus}} out")
+        return self.grid("COLOUR+", row[3], "COLOUR")
+
+    def listens(self):
+        """What each engine lets LISTEN move."""
+        self.page_named.add("LISTEN")
+        rows = [("PRISM" if r[2] == "any" else r[2], r[3][:4]) for r in self.controls.faces("LISTEN") if r[2] != "SAMPLER"]
+        return self.table(("Engine", "What can move"), [(e, ", ".join(f'<b class="scr">{esc(k)}</b>' for k in knobs if k)) for e, knobs in rows])
+
+    def mdtable(self, path):
+        """The first table of one of the project's own documents."""
+        rows = [[self.inline(c.strip().replace("*", "")) for c in line.strip().strip("|").split("|")] for line in re.search(r"(?:^\|.*\n)+", read(path), re.M).group(0).splitlines()]
+        return self.table(rows[0], rows[2:])
+
+    def install(self, heading):
+        """A section of docs/INSTALL.txt, the text that ships in the package."""
+        text = read("docs/INSTALL.txt").replace("@VERSION@", self.meta["short"]).replace("@SHORT@", self.meta["short"])
+        parts = re.split(r"\n\n\n", text)
+        for p in parts:
+            head, _, body = p.strip().partition("\n\n")
+            if head == heading:
+                return self.blocks([(0, re.sub(r"(\S) {3,}", r"\1: ", line)) for line in body.replace("see UPDATING below", "see Updating, below").splitlines()], plain=True)
+        raise Wrong(f"docs/INSTALL.txt has no section {heading}")
+
+    def notices(self):
+        """THIRD_PARTY_NOTICES.md's tables, without the paths; what is only in the test tools is said to be."""
+        rows = []
+        for line in read("THIRD_PARTY_NOTICES.md").splitlines():
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            if line.startswith("|") and len(cells) == 5 and cells[0] != "Where" and not cells[0].startswith("---"):
+                host = " (in the project's tests only, not in what you install)" if "thirdparty/plaits" in cells[0] else ""
+                plain = [re.sub(r"\s*\((?:in|not in|a separate|generated)[^)]*\)|`", "", c) for c in cells]
+                rows.append((esc(plain[1]) + host, esc(plain[2]), esc(plain[3])))
+        if len(rows) < 10:
+            raise Wrong("THIRD_PARTY_NOTICES.md: its tables are not the ones this reads")
+        return self.table(("What", "Whose", "Licence"), rows)
+
+    def panel(self):
+        """The front panel, drawn from web/www/panel.js, with what each key does written on it."""
+        js = read("web/www/panel.js")
+        x0, y0, w, h = 172, 100, 1588, 902
+        nums = lambda name: [int(n) for n in re.search(rf"const {name} = \[([\d, ]+)\]", js).group(1).split(",")]
+        out = [f'<rect x="{x0}" y="{y0}" width="{w}" height="{h}" rx="18" class="pl"/>', '<rect x="640" y="289" width="649" height="367" rx="8" class="bz"/>',
+               f'<image href="{SHOTS}/play_demo.png" x="646" y="295" width="637" height="355"/>']
+        self.shot_used.append("play_demo")
+        for y in (213, 731):
+            out += [f'<circle cx="{x}" cy="{y}" r="33" class="en"/><path d="M{x} {y - 12}V{y - 29}" class="gl"/>' for x in nums("ENC_X")]
+        for i, x in enumerate(nums("LAYER_X"), 1):
+            out.append(f'<rect x="{x - 46}" y="846" width="92" height="92" rx="12" class="ky ln"/><text x="{x}" y="904" class="lt">{i}</text>')
+        for k, x, y in self.places:
+            key = self.by_id[k]
+            cap = (f'<text x="{x}" y="{y + 8}" class="lt">{key["panel"]}</text>' if len(key["panel"]) == 1
+                   else f'<use href="#g-{key["panel"]}" x="{x - 26}" y="{y - 36}" width="52" height="52" class="gl"/>')
+            out.append(f'<rect x="{x - 47}" y="{y - 46}" width="94" height="92" rx="12" class="ky{"" if key["built"] else " no"}"/>{cap}<text x="{x}" y="{y + 36}" class="nm">{key["name"]}</text>')
+        return (f'<figure class="fig panel"><svg viewBox="{x0 - 6} {y0 - 6} {w + 12} {h + 12}" role="img" aria-label="The front panel, with the name of every key">{"".join(out)}</svg>'
+                "<figcaption>The front panel. The large mark is what is printed on the key; the small word is what Folly calls it.</figcaption></figure>")
+
+    # ---- the text
+    TOKEN = re.compile(r"\{\{(\w+)(?::([^{}]+(?:\{\{[^{}]+\}\}[^{}]*)*))?\}\}")
+
+    def expand(self, m):
+        kind, arg = m.group(1), m.group(2)
+        if arg and "{{" in arg:
+            arg = self.inline(arg)
+        make = {"key": self.key, "knob": self.knob, "n": lambda a: str(self.number(a)), "word": lambda a: NUMBERS[self.number(a)] if self.number(a) < len(NUMBERS) else str(self.number(a)),
+                "list": self.choices, "toast": self.toast, "ref": self.ref, "shot": self.shot, "knobs": self.knobs, "screen": self.screen, "engine": self.engine, "models": self.models,
+                "cards": self.cards, "mdtable": self.mdtable, "install": self.install, "include": lambda a: self.blocks(self.source(a)[1])}
+        whole = {"panel": self.panel, "keys": self.key_table, "worlds": self.world_table, "colourplus": self.colour_plus, "listens": self.listens, "messages": self.messages, "notices": self.notices,
+                 "engines": lambda: self.named("engines", self.facts["engines"] + ["SAMPLER"])}
+        if arg is None and kind in whole:
+            return whole[kind]()
+        if arg is None or kind not in make:
+            raise Wrong(f"no token {m.group(0)}")
+        return make[kind](arg)
+
+    def inline(self, text):
+        text = re.sub(r"`([^`]+)`", lambda m: f'<b class="scr">{esc(m.group(1))}</b>', text)
+        text = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", text)
+        text = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r'<a href="\2">\1</a>', text)
+        return self.TOKEN.sub(self.expand, text)
+
+    def blocks(self, lines, plain=False):
+        """Paragraphs, lists (- and 1.), ### and #### headings, > tips and ! warnings; blank lines part them. plain: no markup (INSTALL.txt)."""
+        out, run = [], []
+        text = (lambda t: re.sub(r"(https?://\S+)", r'<a href="\1">\1</a>', esc(t))) if plain else self.inline
+
+        def flush():
+            if not run:
+                return
+            first = run[0]
+            if first.startswith("- "):
+                out.append("<ul>" + "".join(f"<li>{text(r[2:])}</li>" for r in run) + "</ul>")
+            elif re.match(r"\d+\. ", first):
+                out.append('<ol class="go">' + "".join(f"<li>{text(r.split('. ', 1)[1])}</li>" for r in run) + "</ol>")
+            elif first[0] in ">!" and not plain:
+                head, _, body = " ".join(r.lstrip(">! ") for r in run).partition(": ")
+                out.append(f'<div class="{"tip" if first[0] == ">" else "warn"}"><b class="h">{text(head)}</b><p>{text(body)}</p></div>')
+            else:
+                body = text(" ".join(run))
+                out.append(body if re.match(r"<(figure|div|h3|table|p|ul|ol)\b", body) else f"<p>{body}</p>")
+            run.clear()
+
+        for n, line in lines:
+            try:
+                item = re.match(r"- |\d+\. ", line)
+                heading = re.match(r"(#{3,4}) (.+)", line)
+                if not line.strip() or heading or (run and bool(item) != bool(re.match(r"- |\d+\. ", run[0]))):
+                    flush()
+                if heading:
+                    out.append(f"<h{len(heading.group(1))}>{text(heading.group(2))}</h{len(heading.group(1))}>")
+                elif line.strip():
+                    if run and not item and not re.match(r"- |\d+\. ", run[0]) or item or not run:
+                        run.append(line.strip())
+                    self.at = n
+            except Wrong as e:
+                raise Wrong(f"{self.file}:{n}: {e}") from None
+        try:
+            flush()
+        except Wrong as e:
+            raise Wrong(f"{self.file}:{getattr(self, 'at', '?')}: {e}") from None
+        return "\n".join(out)
+
+    def source(self, name):
+        """A file of web/manual: its `name: value` head, then its numbered lines."""
+        head, _, body = read(f"web/manual/{name}").partition("\n---\n")
+        self.file = f"web/manual/{name}"
+        return dict(line.split(": ", 1) for line in head.splitlines() if line), [(n, l) for n, l in enumerate(body.splitlines(), head.count("\n") + 3)]
+
+    def symbols(self):
+        used = sorted({k["panel"] for k in self.facts["keys"] if len(k["panel"]) > 1})
+        return '<svg class="defs" aria-hidden="true">' + "".join(f'<symbol id="g-{g}" viewBox="0 0 100 100">{self.glyphs[g]}</symbol>' for g in used) + "</svg>"
+
+    def shell(self, title, about, css, body, skip):
+        return f"""<!doctype html>
+<html lang="en">
+<head>
+<!-- Made by web/tools/make_manual_page.py from web/manual: edit that, not this. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" type="image/png" href="img/icon.png">
+<title>{title}</title>
+<meta name="description" content="{about}">
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="manual.css">
+{css}</head>
+<body class="site">
+<a class="skip" href="#{skip}">Skip to the text</a>
+<canvas id="sky" aria-hidden="true"></canvas>
+<header id="bar" class="menubar"></header>
+<div class="copper"></div>
+{body}
+<script src="site.js"></script>
+</body>
+</html>
+"""
+
+    def manual(self):
+        self.meta, lines = self.source("manual.md")
+        parts, self.chapters = [], []   # [(title, line, [(id, title, lines)])]
+        for n, line in lines:
+            if line.startswith("# "):
+                parts.append((line[2:], []))
+            elif line.startswith("## "):
+                ident, _, title = line[3:].partition(" | ")
+                if not title or not parts or ident in dict(self.chapters):
+                    raise Wrong(f"{self.file}:{n}: a chapter is `## id | Title`, its id new, under a `# Part`")
+                parts[-1][1].append((ident, title, []))
+                self.chapters.append((ident, title))
+            elif parts and parts[-1][1]:
+                parts[-1][1][-1][2].append((n, line))
+            elif line.strip():
+                raise Wrong(f"{self.file}:{n}: text before the first chapter")
+        no, toc, body = 0, [], []
+        for p, (part, chapters) in enumerate(parts):
+            toc.append(f"<h4>{esc(part)}</h4><ol class=\"toc\">")
+            body.append(f'<section class="part"><div class="bars"></div><h2 class="chrome">{esc(part)}</h2></section>')
+            for ident, title, text in chapters:
+                no += 1
+                self.file = "web/manual/manual.md"
+                toc.append(f'<li><a href="#{ident}"><span class="n">{no}</span><b>{esc(title)}</b><i></i><span class="pn" data-page-of="{ident}"></span></a></li>')
+                body.append(f'<section class="ch" id="{ident}" style="page:c{no}"><div class="ch-head"><span class="ch-no">{no}</span><h2{" class=long" if len(title) > 24 else ""}>{esc(title)}</h2></div>'
+                            f'<div class="bars"></div>\n{self.blocks(text)}\n</section>')
+            toc.append("</ol>")
+        for page in [k["name"] for k in self.facts["keys"] if k["page"] and k["built"]]:
+            if page not in self.page_named and page != "REC":
+                self.words.missing.append(f"a chapter with {{{{knobs:{page}}}}}")
+        version = self.meta["version"]
+        note = f'<div class="warn"><b class="h">Draft</b><p>{self.inline(self.meta["draft"])}</p></div>\n' if "draft" in self.meta else ""
+        css = "<style>\n" + "".join(f'@page c{i}{{@top-right{{content:"{t}";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}}}\n'
+                                    for i, (_, t) in enumerate(self.chapters, 1)) + "</style>\n"
+        main = f"""{self.symbols()}
+<main class="wrap doc">
+<section class="cover" aria-label="Cover">
+  <div><p class="ver">{esc(version)}</p></div>
+  <div>
+    <h1 class="chrome">Manual</h1>
+    <p class="sub">Free firmware for the Drumboy Pro</p>
+  </div>
+</section>
+{note}<section class="pdf-get"><p class="btns"><a class="btn go" id="pdf" href="downloads/folly-manual.pdf" download>Download the PDF</a></p></section>
+<section id="contents" class="front">
+<div class="ch-head"><span class="ch-no">0</span><h2>Contents</h2></div>
+<div class="bars"></div>
+{"".join(toc)}
+</section>
+{chr(10).join(body)}
+</main>"""
+        return self.shell(f"Folly manual, {esc(version)}", "The manual for Folly, free firmware for the Drumboy Pro: getting started, every page, and every key and knob.", css, main, "contents")
+
+    def credits(self):
+        _, lines = self.source("credits.md")
+        main = f'<main class="wrap doc" id="credits">\n<div class="ch-head"><h1>Credits</h1></div>\n<div class="bars"></div>\n{self.blocks(lines)}\n</main>'
+        return self.shell("Folly credits", "Whose work Folly is built on, and under what licences.", "", main, "credits")
+
+    # ---- the pictures
+    def stale(self):
+        now = dict(line.split() for line in read("tests/app/golden/hashes.txt").splitlines() if line)
+        states = sorted(set(self.shot_used))
+        gone = [s for s in states if s not in now]
+        if gone:
+            raise Wrong(f"no screen state {', '.join(gone)} (tests/app/ScreenStates.h)")
+        return states, now, [s for s in states if self.shots.get(s) != now[s] or not os.path.exists(f"{WWW}/{SHOTS}/{s}.png")]
+
+
+def draw_shots(m):
+    from PIL import Image
+    states, now, stale = m.stale()
+    os.makedirs(f"{WWW}/{SHOTS}", exist_ok=True)
+    if stale:
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run([f"{ROOT}/tests/build/render_screens_lean", tmp, *stale], check=True, stdout=subprocess.DEVNULL)
+            for s in stale:
+                Image.open(f"{tmp}/{s}.ppm").convert("P", palette=Image.ADAPTIVE, colors=256, dither=Image.Dither.NONE).save(f"{WWW}/{SHOTS}/{s}.png", optimize=True)
+    for f in os.listdir(f"{WWW}/{SHOTS}"):
+        if f[:-4] not in states:
+            os.remove(f"{WWW}/{SHOTS}/{f}")
+    m.shots = {s: now[s] for s in states}
+    with open(f"{SRC}/shots.json", "w", encoding="utf-8") as f:
+        f.write(json.dumps(m.shots, indent=0) + "\n")
+    print(f"{len(states)} pictures, {len(stale)} drawn")
+
+
+def self_test():
+    m = Manual()
+    m.meta, m.chapters, m.file = {"short": "X"}, [("here", "Here")], "self-test"
+    bad = ["{{key:NOPE}}", "{{knob:HOME/NOPE}}", "{{n:nope}}", "{{list:nope}}", "{{toast:Nope}}", "{{ref:nowhere}}", "{{knobs:NOPE}}", "{{engine:NOPE}}", "{{install:NOPE}}", "{{nope}}", "{{screen:NOPE}}"]
+    caught = 0
+    for t in bad:
+        try:
+            m.blocks([(1, t)])
+        except Wrong as e:
+            caught += str(e).startswith("self-test:1: ")
+    good = m.blocks([(1, "{{key:PROJECTS}} and {{knob:HOME/TEMPO}} in {{ref:here}}")])
+    ok = caught == len(bad) and all(w in good for w in ("top <b>PROJECTS", ">TEMPO<", 'href="#here"')) and Words("[a]\nX: y").unused() == ["[a] X"]
+    print(f"make_manual_page self-test: {caught} of {len(bad)} wrong names reported" + ("" if ok else ": FAILED"))
+    return 0 if ok else 1
+
+
+def main(args):
+    if "--self-test" in args:
+        return self_test()
+    m = Manual()
+    pages = {"manual.html": m.manual(), "credits.html": m.credits()}
+    if m.words.unused():
+        raise Wrong("words.txt describes what no page shows now: " + "; ".join(m.words.unused()))
+    if "--shots" in args:
+        draw_shots(m)
+    _, _, stale = m.stale()
+    later = [f"no words for {w}" for w in dict.fromkeys(m.words.missing)] + [f"the picture of {s} is not the screen as it is now (--shots)" for s in stale]
+    fails = 0
+    if "--check" in args or "--release" in args:
+        for name, text in pages.items():
+            if not os.path.exists(f"{WWW}/{name}") or read(f"web/www/{name}") != text:
+                print(f"FAILED: web/www/{name} is not what web/manual and the firmware's tables make: {REMAKE}")
+                fails = 1
+    else:
+        for name, text in pages.items():
+            with open(f"{WWW}/{name}", "w", encoding="utf-8") as f:
+                f.write(text)
+    if "--release" in args:
+        later += ["manual.md still says it is a draft"] if "draft" in m.meta else []
+        fails |= bool(later)
+    for w in later:
+        print(f"{'FAILED' if '--release' in args else 'before a release'}: {w}")
+    print(f"manual: {len(m.chapters)} chapters, {len(m.words.lines)} described controls and messages, {len(set(m.shot_used))} pictures" + ("" if fails else ", ok"))
+    return fails
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except Wrong as e:
+        sys.exit(f"FAILED: {e}")

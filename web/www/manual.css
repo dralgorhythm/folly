@@ -1,5 +1,5 @@
 /* The Folly manual, on top of site.css: the same palette and the same pixel face for headings and labels, and a clear face for reading. On screen it is one long page. In print it is A4 on
-   dark pages, with the page number and the chapter's name in the margins: each chapter is a named @page (at the end of this file), because Chrome has no running strings.
+   dark pages, with the page number and the chapter's name in the margins: each chapter is a named @page (written into the page by web/tools/make_manual_page.py), because Chrome has no running strings.
    Jersey 10 stays on the type scale of site.css (--t1, --t2, --t3 and their whole multiples). In print one of its pixels is 3/56 of an em, so 14pt, 28pt and 42pt keep the same grid. */
 :root{--read:"Helvetica Neue",Helvetica,Arial,"Segoe UI",Roboto,"Noto Sans",sans-serif;--mono:Menlo,ui-monospace,Consolas,"DejaVu Sans Mono",monospace}
 .doc{background:var(--k);font:400 17px/27px var(--read);-webkit-font-smoothing:antialiased;padding-bottom:48px}
@@ -45,7 +45,7 @@ b.scr{font:700 .84em/1.3 var(--mono);color:var(--white);letter-spacing:.02em}
 .ch{margin:0 0 48px}
 .ch-head{display:flex;align-items:stretch;gap:12px;margin:40px 0 16px;background:var(--navy) url(manual/checker.png);image-rendering:pixelated}
 .ch-no{flex:none;min-width:84px;text-align:center;font-size:var(--t3);line-height:72px;color:var(--k);background:var(--orange)}
-.ch-head h2{flex:1;font-size:var(--t3);line-height:72px;padding:0 16px 0 16px;background:var(--deep);color:var(--white);margin:0}
+.ch-head h1,.ch-head h2{flex:1;font-size:var(--t3);line-height:72px;padding:0 16px 0 16px;background:var(--deep);color:var(--white);margin:0}
 .ch-head h2.long{font-size:var(--t2)}
 .bars{height:18px;margin:0 0 16px;background:linear-gradient(180deg,#1a1058 0 11%,#6a1e9c 11% 22%,#c23a24 22% 33%,#ff8a30 33% 44%,#fffaf0 44% 56%,#ff8a30 56% 67%,#c23a24 67% 78%,#6a1e9c 78% 89%,#1a1058 89%)}
 .bar2{height:9px;margin:20px 0 12px;background:linear-gradient(180deg,#6a1e9c 0 34%,#ff8a30 34% 67%,#c23a24 67%)}
@@ -62,7 +62,8 @@ b.scr{font:700 .84em/1.3 var(--mono);color:var(--white);letter-spacing:.02em}
 .pref{display:none}
 
 /* a real screen with what it says beside it */
-.shot{position:relative}
+.shot{position:relative;max-width:760px}
+.side .shot{max-width:none}
 .shot figcaption,.fig figcaption{font:400 14px/20px var(--read);color:var(--ice);padding:4px 0 0}
 .shot .fr{box-shadow:0 -3px 0 var(--steel),0 3px 0 var(--steel),-3px 0 0 var(--steel),3px 0 0 var(--steel);margin:3px}
 .side{display:grid;grid-template-columns:minmax(0,62fr) minmax(0,38fr);gap:16px;align-items:start;background:var(--navy);padding:10px;margin:16px 0 24px;break-inside:avoid}
@@ -96,7 +97,39 @@ table.ref td.rng{font:400 12px/20px var(--mono);color:var(--ice)}
 table.ref td.def{font:400 12px/20px var(--mono);color:var(--cyan);white-space:nowrap}
 table.ref tr{break-inside:avoid}
 table.ref thead{display:table-header-group}
-.dim{color:var(--steel)}
+.dim{color:#8fb0dc}
+
+/* the eight knobs of a page as they sit: four above the screen, four below */
+.knobs{margin:12px 0 20px;break-inside:avoid}
+.doc .knobs h4{margin:0 0 4px}
+.doc .knobs ul{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.knobs ul+ul{margin-top:4px}
+.doc .knobs li{margin:0;padding:6px 10px 8px;background:var(--navy);border-top:4px solid var(--cyan);font-size:14px;line-height:19px}
+.doc .knobs .low li{border-top:0;border-bottom:4px solid var(--cyan)}
+.doc .knobs li.no,.doc .knobs .low li.no{background:none;border-color:var(--navy)}
+.knobs li b,.kl b{display:block;font:700 13px/20px var(--mono);color:var(--white)}
+.doc .side .kl{list-style:none;padding:0}
+.doc .kl li{margin:0 0 6px}
+.kl b{color:var(--cyan)}
+.doc .world h3{margin:0 0 4px}
+.scroll{overflow-x:auto;margin:12px 0 20px}
+.scroll table.ref{margin:0}
+.how{font:700 12px/20px var(--mono);color:var(--cyan)}
+svg.defs{position:absolute;width:0;height:0}
+.doc svg.g{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.2em;fill:none;stroke:currentColor;stroke-width:8;stroke-linecap:round;stroke-linejoin:round}
+kbd.k b{color:var(--ice)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.panel .pl{fill:#0b0b0d;stroke:var(--steel);stroke-width:3}
+.panel .bz{fill:#000;stroke:var(--steel);stroke-width:2}
+.panel .ky{fill:#17171b;stroke:#4a4a55;stroke-width:2}
+.panel .ky.no{stroke-dasharray:6 6}
+.panel .ln{fill:#2a2440}
+.panel .en{fill:#111;stroke:var(--white);stroke-width:3}
+.panel .gl{fill:none;stroke:var(--white);stroke-width:7;color:var(--white);stroke-linecap:round;stroke-linejoin:round}
+.panel path.gl{stroke-width:4}
+.panel text{text-anchor:middle;fill:var(--white)}
+.panel .lt{font-size:42px}
+.panel .nm{font-size:22px;fill:var(--orange)}
 
 /* the small images in the lesson list */
 .lessons{columns:2;column-gap:24px;margin:0 0 12px;padding-left:24px}
@@ -109,8 +142,13 @@ table.ref thead{display:table-header-group}
 @media screen and (max-width:860px){
   .side,.pair{grid-template-columns:minmax(0,1fr)}
   .toc,.lessons{columns:1}
+  .doc .knobs ul{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .doc .knobs li.no{display:none}
+  .panel{overflow-x:auto}
+  .panel svg{min-width:640px}
+  .cover{margin:0 -8px}
   .cover h1,.part h1,.part h2{font-size:var(--t3);line-height:64px}
-  .ch-head h2,.ch-no{font-size:var(--t2);line-height:48px}
+  .ch-head h1,.ch-head h2,.ch-no{font-size:var(--t2);line-height:48px}
   .ch-no{min-width:56px}
   table.ref{font-size:13px;display:block;overflow-x:auto}
 }
@@ -185,6 +223,15 @@ table.ref thead{display:table-header-group}
   .lessons{padding-left:14pt;column-gap:6mm}
   .tree{font-size:8.2pt;line-height:11.6pt;padding:6pt 8pt;margin:5pt 0 8pt}
   .licence{font-size:6.8pt;line-height:9.4pt;padding:6pt 8pt}
+  .doc .knobs{margin:5pt 0 8pt}
+  .doc .knobs ul{gap:2pt}
+  .doc .knobs li{margin:0;padding:2pt 5pt 3pt;font-size:8.4pt;line-height:11pt;border-width:1.5pt}
+  .knobs li b,.kl b{font-size:7.8pt;line-height:11pt}
+  .doc .kl li{margin:0 0 2pt}
+  .how{font-size:7.6pt;line-height:11pt}
+  .scroll{overflow:visible;margin:4pt 0 8pt}
+  .doc .shot{max-width:135mm}
+  .doc .side .shot{max-width:none}
   .nb{break-before:page}
 }
 @page{size:A4;margin:15mm 15mm 14mm;background:#0e0838;
@@ -193,41 +240,3 @@ table.ref thead{display:table-header-group}
   @bottom-left{content:"Beta 2";font:400 14pt "Jersey 10",monospace;color:#4f78b0;vertical-align:top;padding-top:2.5mm}
 }
 @page cover{margin:0;background:#000;@top-left{content:none}@top-right{content:none}@bottom-left{content:none}@bottom-right{content:none}}
-@page c1{@top-right{content:"What Folly is";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
-@page c2{@top-right{content:"Read this first";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
-@page c3{@top-right{content:"Installing";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
-@page c4{@top-right{content:"A tour of the panel";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
-@page c5{@top-right{content:"First sound";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
-@page c6{@top-right{content:"A first beat";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
-@page c7{@top-right{content:"Choosing sounds";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
-@page c8{@top-right{content:"A melody";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
-@page c9{@top-right{content:"A first p-lock";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
-@page c10{@top-right{content:"Saving, loading and deleting";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
-@page c11{@top-right{content:"Where to go next";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
-@page c12{@top-right{content:"Lanes and parts";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
-@page c13{@top-right{content:"Euclid rhythms and tapped steps";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
-@page c14{@top-right{content:"The step editor";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
-@page c15{@top-right{content:"Chords and arpeggios";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
-@page c16{@top-right{content:"The tracker";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
-@page c17{@top-right{content:"P-locks in full";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
-@page c18{@top-right{content:"The synth pages";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
-@page c19{@top-right{content:"Wavetables";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
-@page c20{@top-right{content:"The sampler pages";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
-@page c21{@top-right{content:"Slices";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
-@page c22{@top-right{content:"Sample loops";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
-@page c23{@top-right{content:"Recording";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
-@page c24{@top-right{content:"The effects";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
-@page c25{@top-right{content:"Mixer, voices and the CPU";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
-@page c26{@top-right{content:"Patterns, FILL, COPY, PASTE and undo";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
-@page c27{@top-right{content:"Songs";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
-@page c28{@top-right{content:"Key and scale";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
-@page c29{@top-right{content:"Projects";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
-@page c30{@top-right{content:"Presets";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
-@page c31{@top-right{content:"Export: WAV, stems and MIDI";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
-@page c32{@top-right{content:"MIDI in and out";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
-@page c33{@top-right{content:"The web tools";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
-@page c34{@top-right{content:"The card";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
-@page c35{@top-right{content:"Troubleshooting";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
-@page c36{@top-right{content:"Key and knob reference";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
-@page c37{@top-right{content:"Specifications";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
-@page c38{@top-right{content:"Credits and licences";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}

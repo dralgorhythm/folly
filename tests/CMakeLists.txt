@@ -334,6 +334,15 @@ target_compile_options(keymap_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 with_engines(keymap_test)
 add_test(NAME keymap COMMAND keymap_test)
 
+# What the manual fills its key names and tables from: web/manual/facts.json, generated from the firmware's tables and diffed here
+# (DBOY_UPDATE_GOLDEN=1 tests/build/manual_facts_test rewrites it; web/tools/make_manual_page.py makes the page).
+add_executable(manual_facts_test app/test_manual_facts.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(manual_facts_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_definitions(manual_facts_test PRIVATE DBOY_MANUAL_FACTS="${CMAKE_CURRENT_SOURCE_DIR}/../web/manual/facts.json")
+target_compile_options(manual_facts_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+with_engines(manual_facts_test)
+add_test(NAME manual_facts COMMAND manual_facts_test)
+
 # Screen budgets: tiles changed per frame while playing, per view, against docs/LEDGER.md "Screens" (test_screen_budget.cpp).
 add_executable(screen_budget_test app/test_screen_budget.cpp board/FakeLcdBus.cpp ../firmware/src/board/Lcd.cpp
     ../firmware/src/app/Sequencer.cpp ../firmware/src/app/Harmony.cpp ../firmware/src/app/WorldSlots.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)

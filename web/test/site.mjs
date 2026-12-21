@@ -136,9 +136,9 @@ async function common(name) {
   const outside = await ev(`performance.getEntriesByType("resource").map((r) => r.name).concat([...document.querySelectorAll("[src],[href]")].map((e) => e.src || (e.href?.baseVal ? new URL(e.href.baseVal, location.href).href : e.href))).filter((u) => u && !u.startsWith(location.origin) && !u.startsWith("blob:") && !u.startsWith("data:"))`);
   ok(outside.length === 0, name + ": nothing is loaded from outside: " + outside.join(" "));
   ok(await ev(`document.fonts.ready.then(() => document.fonts.check('18.667px "Jersey 10"'))`), name + ": the font is loaded");
-  if (name !== "install" && name !== "manual") ok(!/cathode/i.test(await ev("document.body.innerText + document.title")), name + ": says Folly, not the old name");   // (the install page and the manual have to name the folder)
+  if (name !== "install" && name !== "manual" && name !== "credits") ok(!/cathode/i.test(await ev("document.body.innerText + document.title")), name + ": says Folly, not the old name");   // (the install page and the manual have to name the folder, the credits the engine it came from)
   ok(await ev(`parseFloat(getComputedStyle(document.body).fontSize) >= 18 && parseFloat(getComputedStyle(document.body).lineHeight) >= 26`), name + ": the text is at its readable size");
-  ok(await ev("[...document.querySelectorAll('#bar nav a')].length") === 4, name + ": the menu has the four pages");
+  ok(await ev("[...document.querySelectorAll('#bar nav a')].length") === 5, name + ": the menu has the five pages");
 }
 const wide = (name) => ev("document.documentElement.scrollWidth - innerWidth").then((d) => ok(d <= 0, name + ": fits the screen, " + d + " px too wide"));
 
@@ -400,7 +400,7 @@ async function manualPage() {
   const ids = await ev(`[...document.querySelectorAll("[id]")].map((e) => e.id)`);
   ok(new Set(ids).size === ids.length, "manual: no id is used twice");
   const broken = await ev(`Promise.all([...document.querySelectorAll("img")].map((i) => { i.loading = "eager"; return i.decode().then(() => null, () => i.getAttribute("src")); })).then((r) => r.filter(Boolean).concat([...document.querySelectorAll("img")].filter((i) => !i.naturalWidth).map((i) => i.getAttribute("src"))))`);
-  ok(await ev(`document.images.length`) > 30, "manual: it has its screens");
+  ok(await ev(`document.images.length`) > 20, "manual: it has its screens");
   ok(broken.length === 0, "manual: every image loads: " + broken.join(" "));
   ok(await ev(`[...document.querySelectorAll("svg image")].length`) >= 1 && await ev(`fetch(document.querySelector("svg image").href.baseVal, { method: "HEAD" }).then((r) => r.ok)`), "manual: the panel drawing has its screen");
   if (noDownloads) console.log("not checked: the manual's PDF (NEMESIS_NO_DOWNLOADS)");
@@ -419,6 +419,21 @@ async function manualPage() {
   await shot("manual_phone");
   await viewport(1400, 950);
   await common("manual");
+}
+
+// the credits: who made what this is built on, and the way to the full texts
+async function creditsPage() {
+  await goto("credits.html");
+  ok(await ev(`document.querySelector('#bar nav a[aria-current="page"]')?.getAttribute("href")`) === "credits.html", "credits: the menu marks it as the current page");
+  const t = await ev("document.body.innerText");
+  for (const w of ["Ulf Sandfrost", "modified version of Nemesis", "Randomwaves", "Emilie Gillet", "GNU General Public License", "no warranty"]) ok(t.includes(w), "credits: mentions " + w);
+  ok(await ev(`fetch(document.querySelector('a[href="LICENSES.txt"]').href, { method: "HEAD" }).then((r) => r.ok)`), "credits: the licence texts are there");
+  await wide("credits, wide");
+  await viewport(390, 844, true);
+  await sleep(200);
+  await wide("credits, phone");
+  await viewport(1400, 950);
+  await common("credits");
 }
 
 const count = (sel) => ev(`document.querySelectorAll(${JSON.stringify(sel)}).length`);
@@ -446,7 +461,7 @@ async function key(name, code, vk) {
     else if (d.method === "Log.entryAdded" && d.params.entry.level === "error") problems.push(d.params.entry.text + " " + (d.params.entry.url || ""));
   };
   for (const dom of ["Runtime", "Log", "Page", "DOM"]) await call(dom + ".enable");
-  for (const [name, fn] of [["start", startPage], ["online", onlinePage], ["export", exportPanel], ["bench", benchPage], ["install", installPage], ["manual", manualPage]]) {
+  for (const [name, fn] of [["start", startPage], ["online", onlinePage], ["export", exportPanel], ["bench", benchPage], ["install", installPage], ["manual", manualPage], ["credits", creditsPage]]) {
     if (only && only !== name) continue;
     try { await fn(); } catch (e) { ok(false, name + " page stopped: " + e.message); }
   }

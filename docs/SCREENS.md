@@ -21,7 +21,7 @@ Do not edit by hand. The rule (design section 11): one key opens one page, the k
 | I | INFO | HARMONY, SETUP | HARMONY, SETUP | yes | yes |
 | large ring | REC | REC | REC | yes | yes |
 
-Held keys, not pages: SHIFT, FILL, the left block's TEMP (printed STEP) and HAND (the unmarked key), not built yet. SONG is UNDO.
+Held keys, not pages: SHIFT, FILL, TEMP (S, left keypad), HAND (the ring with a line). UNDO is the S on the right. What each does: docs/KEYMAP.md.
 
 ## The sound pages, by engine
 

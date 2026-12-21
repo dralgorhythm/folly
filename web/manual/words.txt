@@ -1,0 +1,556 @@
+# What each knob, world, engine, effect model and message means: one line each, for web/tools/make_manual_page.py.
+# [PAGE], [PAGE FACE], [ENGINE], [ENGINE FACE] or a world's name, then NAME: words. The narrowest section that has the name wins.
+# A name the firmware no longer has fails the check; a new name with no line here is listed, and fails only a release.
+
+[HOME]
+TEMPO: The song's speed in beats a minute.
+SWING: How late the off-beat steps fall.
+ENERGY: How much of every rhythm is heard when nobody touches it: BREAK, GROUND, LIFT or PEAK.
+MAIN: The volume of everything.
+ROOT: The note the lane plays.
+KICK: On a sampler lane this is its sample, named for the folder it is in. SHIFT and turn picks another folder.
+LEVEL: The lane's own volume.
+LENGTH: How many steps before the lane repeats.
+HITS: Turn it to deal the lane an even spread of hits.
+
+[WORLD]
+CYCLE: Makes the world repeat after this many bars. OFF lets it run on.
+MISCHIEF: The only randomness. At 0 the world does the same thing every time.
+QUANTIZE: Pulls the world's hits onto the grid.
+CHANNEL: Which of the world's voices this lane listens to.
+
+[SOURCE]
+SOURCE: Where the lane's hits come from.
+HITS: How many hits, spread as evenly as they go.
+ROTATE: Turns the rhythm round, a step at a time.
+LENGTH: How many steps before the lane repeats.
+PITCH: What the lane's notes follow: FREE, KEY, CHORD, or AUTO, which picks by the kind of sound.
+BASE: Where in the key or chord the lane sits. Only when PITCH follows one.
+COMBINE: How the world and the lane's own steps mix.
+WORLD: Which world is in this slot.
+SEED: Another roll of the same dice.
+LANE: The lane to follow.
+KIND: Which kind of phrase to look through.
+PHRASE: The phrase. It lands on the bar; with SHIFT, at the next step.
+RATE: The phrase at NORMAL, HALF or DOUBLE speed.
+
+[STEP]
+ROOT: The note the lane plays.
+KICK: The lane's sample, named for its folder.
+LENGTH: How many steps before the lane repeats.
+HITS: Turn it to deal the lane an even spread of hits.
+ROTATE: Turns the rhythm round, a step at a time.
+NOTE: This step's note, counted from the root.
+PITCH: This step's pitch, in semitones.
+VELOCITY: How hard the step is hit.
+GATE: How long the step holds, in steps.
+PROB: The chance that the step plays.
+IN SCALE: On, NOTE moves only to notes of the scale. Needs a scale.
+OCTAVE: The same note, an octave up or down.
+CHORD: Plays a chord on this step.
+INVERSION: Which note of the chord is lowest.
+VOICING: The chord CLOSE together or OPEN.
+STRUM: Spreads the chord's notes in time.
+ARP: Plays the chord one note at a time, for the whole lane.
+ARP RATE: Notes to a step.
+ARP OCT: How many octaves the arpeggio climbs.
+ARP GATE: How long each of its notes holds.
+STEP SAMPLE: Another sample for this step only.
+
+[COLOUR]
+FILTER: Left of the middle closes a low-pass, right opens a high-pass. The middle is off.
+RESO: Rings at the filter's edge.
+ENV: How far each hit pushes the filter.
+DRIVE: Warm at first, then dirty.
+LEVEL: The lane's volume.
+PAN: Left or right.
+REVERB: How much goes to send B, a reverb unless you change it.
+DELAY: How much goes to send A, a delay unless you change it.
+ENV DECAY: How long the filter's push lasts.
+BITS: Fewer bits: grainy, then broken.
+RATE: A lower sample rate: hollow, then ringing.
+DRIFT: Makes each hit a little different.
+DUCK: How far this sound dips when lane 1, usually the kick, plays.
+
+[FX DESK]
+MODE: The echo's time: FREE, or a length that follows the tempo.
+FEEDBACK: How many times the echo comes back.
+TONE: How bright the echoes are.
+CHARACTER: The delay model's own knob.
+DECAY: How long the reverb lasts. Its top stop is FREEZE.
+DAMP: How soon the reverb loses its treble.
+PRE-DLY: A gap before the reverb starts.
+PUNCH: One big gesture on the whole mix. The middle is off.
+
+[FX SLOTS SETUP]
+SLOT A: Which effect is in slot A.
+A MODEL: Which kind of it.
+A CHARACTER: That model's own knob.
+SLOT B: Which effect is in slot B.
+B MODEL: Which kind of it.
+B CHARACTER: That model's own knob.
+PUNCH MODEL: FILTER sweeps the mix; REPEAT loops what just played.
+
+[FX SLOTS SEND A]
+MODE: FREE, or a length that follows the tempo.
+TIME: The time between echoes, when MODE is FREE.
+FEEDBACK: How many times the echo comes back.
+TONE: How bright the echoes are.
+SPREAD: How wide the echoes sit.
+MOD: A slow wobble in the echoes.
+HPF: Keeps low notes out of the echoes.
+RETURN: How loud the effect is.
+
+[FX SLOTS SEND B]
+SIZE: How big the room is.
+DECAY: How long it lasts. Its top stop is FREEZE.
+DAMP: How soon it loses its treble.
+PRE-DLY: A gap before it starts.
+WIDTH: From mono to wide.
+MOD: A slow movement in the tail.
+LOW CUT: Keeps low notes out of it.
+RETURN: How loud the effect is.
+
+[FX SLOTS INSERT]
+MODEL: OFF, or the amp for this lane.
+DRIVE: How hard it is pushed.
+BASS: More or less bass.
+MID: More or less middle.
+TREBLE: More or less treble.
+PRESENCE: Bite at the very top.
+CAB: The speaker cabinet.
+LEVEL: The amp's volume.
+
+[FX SLOTS MIX]
+PUNCH: The desk's PUNCH.
+RESO: How much it rings.
+DUCK DEPTH: Scales every lane's DUCK at once.
+DUCK REL: How fast the mix comes back up.
+WIDTH: The whole mix, from mono to extra wide.
+
+[FX SLOTS COMP]
+ACTIVE: On or off.
+THRESH: How loud before it acts.
+RATIO: How firmly it acts.
+ATTACK: How quickly it starts.
+RELEASE: How quickly it lets go.
+MAKEUP: Turns the result back up.
+MIX: Blends it with the untouched mix.
+SC HPF: Stops the bass from setting it off.
+
+[MIX]
+LEVEL: The lane's volume.
+PAN: Left or right.
+SEND A: How much goes to slot A.
+SEND B: How much goes to slot B.
+MAIN: The volume of everything.
+COMP: The compressor on the whole mix.
+PUNCH: One big gesture on the whole mix.
+WIDTH: The whole mix, from mono to extra wide.
+
+[SOUNDS]
+ENGINE: Shows one engine's sounds, or ALL. Turned left past ALL it shows KITS and ALTERNATES.
+ROLE: Shows one kind of sound: kicks, basses, pads and so on. On a sampler lane it also reaches KITS and ALTERNATES.
+CATEGORY: Shows one folder of samples.
+LANE: The lane that gets the sound.
+TYPE: SHIFT and turn makes the lane a synth or a sampler.
+SCROLL: Moves through the list. Stop, and you hear the sound.
+SCROLL x3: The same, three at a time.
+OK: A reminder: the three bars load the sound.
+SCROLLING: A reminder, not a knob: scrolling plays the sound.
+
+[PROJECTS]
+ROW: Moves along the shelf: NEW, the factory songs, your songs, then EXPORT.
+STARTER: On NEW, which Starter to deal.
+GROUND: Which Ground to export.
+EXPORT: What to make: a WAV, stems, or a MIDI file.
+
+[INFO]
+KEY: The song's home note.
+SCALE: The notes that belong to the song.
+STACK: How tall the chords are: TRIAD, SEVENTH or NINTH.
+SPREAD: How far apart their notes sit.
+RATE: How many bars each chord lasts.
+LENGTH: How many chords before they come round.
+WANDER: The chance that a near relative plays instead.
+ADVANCE: What moves the chords on: the BAR, or a WORLD.
+CLOCK: Who keeps time: INT is Folly, MIDI and SYNC are the sockets.
+TEMP RELEASE: What letting go of TEMP does: PUNCH snaps home, GLIDE slides.
+TEMP LAND: Where it lands: the next 16TH, BEAT or BAR.
+MIDI CH: The channel this lane sends and hears on.
+TRIG NOTE: The note that plays the lane when lanes share a channel.
+SHARING: How many lanes are on this channel. It only shows.
+VOICES: How many notes the lane can hold at once.
+PRIO: Who keeps its notes when the box runs out.
+
+[REC]
+SOURCE: What to record.
+GAIN: How much to turn the input up.
+CAPTURE: MANUAL starts when you say. AUTO waits for sound.
+THRESHOLD: How loud before AUTO starts.
+INPUT: Left, right or both.
+MONITOR: How loud you hear the input.
+AUTO STOP: Ends the take after this much silence.
+ROOM: How many seconds are left. It only shows.
+
+[SLICE EDIT]
+SLICE: Picks a slice and plays it.
+START: Moves its start, between its neighbours.
+PITCH: This slice's pitch.
+LEVEL: This slice's volume.
+REVERSE: Plays it backwards.
+PLAYS: On, or skipped.
+SPLIT: Turn right to cut it in two.
+MERGE: Turn right to join it to the one before.
+
+[SAMPLER SAMPLE]
+KICK: The sample, named for its folder. SHIFT and turn picks another folder.
+START: Where in the sample it starts.
+END: Where it stops.
+PLAY: ONESHOT plays to the end, GATED stops with the step, LOOP goes round.
+PITCH: In semitones.
+FINE: In hundredths of a semitone.
+REVERSE: Plays it backwards.
+LEVEL: The sample's own volume.
+
+[SAMPLER SLICE]
+MODE: STEP gives each step its own slice. SYNC runs the loop at the song's tempo.
+SLICE: Always this slice, or AUTO.
+RANDOM: The chance of any other slice.
+BEATS: How long the loop is, in beats.
+FIT: SLICES keeps the pitch at another tempo, PITCH lets it bend like a record.
+RND REV: The chance a slice plays backwards.
+SENS: How small a hit counts as a new slice.
+GRID: AUTO cuts at the hits, a number cuts equal parts.
+
+[SAMPLER LOOP]
+AUTO: Looks for a better place to join the loop.
+XFADE: How long the end melts into the start.
+UNIT: XFADE in MS or as a share of the loop.
+CURVE: The shape of that fade.
+S FINE: Nudges the loop's start.
+E FINE: Nudges its end.
+SEARCH: How far AUTO may look.
+
+[SAMPLER FILTER]
+MODEL: Low, band or high-pass.
+CUTOFF: Where the filter sits.
+RESO: Rings at its edge.
+DRIVE: Pushes into it.
+ENV AMT: How far the envelope opens it.
+HPF: Takes the bottom away.
+
+[SAMPLER AMP]
+ATTACK: How slowly it fades in.
+DECAY: How long it takes to fall to SUSTAIN.
+SUSTAIN: How loud it holds.
+RELEASE: How long it lasts after the step.
+VEL SENS: How much a harder hit is louder.
+LEVEL: The volume.
+PAN: Left or right.
+CHOKE: Lanes in the same group cut each other, like an open and a closed hat.
+
+[SAMPLER MOD]
+LFO RATE: How fast the wobble is.
+LFO DEPTH: How far it goes.
+LFO DEST: What it wobbles.
+LFO SHAPE: The shape of the wobble.
+ENV>PD: Has no effect on a sample.
+ENV AMT+: More envelope on the filter.
+MOD WHL: How much a mod wheel does.
+AFTERT: How much pressing harder does.
+
+[SAMPLER GRIT]
+BITS: Fewer bits, grainier.
+COMPAND: The hiss and squash of an early sampler.
+RATE: A lower sample rate.
+DRIFT: The converter's clock wanders.
+LOOP ERR: A buzz, as from a badly cut loop.
+WOW: A slow wander in pitch, like a worn tape.
+CLIP: Hard edges.
+MIX: How much of all this you hear.
+
+[DRUM]
+SRC A: What layer A is made of.
+TUNE A: Its pitch, or for noise its brightness.
+BEND A: How far the pitch falls, or rises.
+TIME A: How long the bend takes.
+SRC B: What layer B is made of.
+TUNE B: Its pitch, or for noise its brightness.
+BEND B: How far its pitch falls, or rises.
+TIME B: How long that takes.
+SHAPE A: How it fades. MULTI is a burst, for claps.
+ATTACK A: How softly it starts.
+DECAY A: How long it lasts.
+LEVEL A: How loud it is.
+SHAPE B: How it fades. MULTI is a burst, for claps.
+ATTACK B: How softly it starts.
+DECAY B: How long it lasts.
+LEVEL B: How loud it is.
+MOD A: What bends the pitch: a FALL, a SINE or RANDOM.
+RES A: How narrow a noise layer is.
+PHASE A: Where the wave starts: more or less click.
+SPACE A: The gap between a MULTI's bursts.
+MOD B: What bends the pitch: a FALL, a SINE or RANDOM.
+RES B: How narrow a noise layer is.
+PHASE B: Where the wave starts.
+SPACE B: The gap between a MULTI's bursts.
+
+[METAL]
+SET: Which metal: an 808's hats, its cowbell, or a struck plate.
+TUNE: The lowest note in it.
+SPREAD: Pulls its notes together or apart.
+WAVE: Bright squares or soft triangles.
+RING: Its notes rub against each other.
+NOISE: Hiss.
+HPF: Takes the bottom away.
+LO FREQ: Where the lower band sits.
+LO RES: How narrow it is.
+LO DECAY: How long it lasts.
+LO LEVEL: How loud it is.
+HI FREQ: Where the upper band sits.
+HI RES: How narrow it is.
+HI DECAY: How long it lasts.
+HI LEVEL: How loud it is.
+
+[FM]
+RATIO: Whole numbers are sweet, the ones between are bells.
+FINE: Slightly out, for movement.
+INDEX: How bright it is.
+IDX DECAY: How fast the brightness fades.
+FEEDBACK: Adds an edge.
+VEL IDX: Harder hits are brighter.
+TUNE: The pitch.
+ATTACK: How slowly it starts.
+DECAY: How long it rings.
+SUSTAIN: How loud it holds. At 0 it is struck, not held.
+RELEASE: How long it lasts after the step.
+CHORD: A whole chord from one voice.
+
+[MODAL]
+HARDNESS: From a soft mallet to a hard stick.
+NOISE: Breath and scrape in the strike.
+BURST: How long the strike lasts.
+VEL HARD: Harder hits use a harder stick.
+MATERIAL: What is being hit.
+TUNE: Its pitch.
+STRETCH: Pulls its overtones together or apart.
+DECAY: How long it rings.
+DAMP: A hand on it: the high notes die first.
+POSITION: Where it is struck, centre to edge.
+BEND: The drop of a tom.
+BEND TIME: How long the drop takes.
+
+[STRING]
+HARDNESS: From a fingertip to a pick.
+NOISE: Breath and scrape in the pluck.
+BURST: How long the pluck lasts.
+VEL HARD: Harder hits use a harder pick.
+TUNE: The pitch.
+DECAY: How long it rings.
+DAMP: A palm on the strings.
+POSITION: Where it is plucked, middle to bridge.
+TUBE: Turns the string into a pipe.
+
+[PRISM OSC]
+MODEL: The kind of oscillator. The next three knobs change with it.
+SHAPE: The first of the model's own three.
+TIMBRE: The second.
+MORPH: The third.
+BANK: The wavetable, from the card. Only for WAVETABLE.
+OSC2 LEVEL: Mixes in a second oscillator. Below zero it is upside down.
+SUB: A plain tone underneath.
+NOISE: Hiss.
+
+[PRISM OSC 2]
+OSC2 SHAPE: The second oscillator's wave.
+OSC2 BANK: Or a wavetable from the card.
+OSC2 TUNE: Up or down in semitones.
+OSC2 FINE: A hair out, for thickness.
+RING: The two multiplied: clangs and bells.
+OSC1 LEVEL: Turns the first one down.
+SUB OCT: Which octave the sub is in.
+SUB TUNE: The sub in semitones.
+
+[PRISM VOICE]
+TUNE: The pitch of the whole sound.
+FINE: A hair up or down.
+STACK: Copies of the voice, side by side.
+DETUNE: How far apart the copies are.
+STACK MIX: How loud the outer copies are.
+SUB INV: Turns the sub upside down, for a firmer or a thinner bass.
+GAIN: Makes up for a quiet sound.
+
+[PRISM FILTER]
+CUTOFF: How open the filter is.
+RESO: Rings at its edge.
+ENV: How far each note opens it, or closes it.
+DECAY: How long that takes.
+TYPE: Which filter.
+DRIVE: Pushes into it.
+KEY TRACK: Higher notes open it more.
+VEL>CUT: Harder hits open it more.
+
+[PRISM AMP]
+ATTACK: How slowly it fades in.
+DECAY: How long it takes to fall to SUSTAIN.
+SUSTAIN: How loud it holds.
+RELEASE: How long it lasts after the step.
+ATK CURVE: The attack as a straight LINE, or RC, quick then slow.
+GATE: With SUSTAIN at 0: RING lets it die away, GATE cuts it with the step.
+LOW CUT: Takes the bottom away.
+HI CUT: Takes the very top away.
+
+[PRISM FILTER 2]
+TYPE: OFF, or a second filter.
+CUTOFF: How far above or below the first.
+RESO: Rings at its edge.
+ENV: How far each note moves it.
+ROUTE: One after the other, or side by side.
+BALANCE: Side by side: turns the first one down.
+KEY TRACK: Higher notes open it more.
+
+[PRISM MOD]
+LFO RATE: How fast the wobble is.
+LFO DEPTH: How far it goes.
+LFO DEST: What it wobbles.
+LFO SHAPE: The shape of the wobble.
+LFO FREE: ON lets it run on; OFF starts it again with each note.
+ENV>TIMBRE: The filter's envelope moves TIMBRE too.
+VEL>TIMBRE: Harder hits move TIMBRE.
+
+[PRISM GRIT]
+BITS: Fewer bits, grainier.
+RATE: A lower sample rate.
+COMPAND: The hiss and squash of an early sampler.
+CLIP: Hard edges.
+DRIFT: The converter's clock wanders.
+WOW: A slow wander in pitch, like a worn tape.
+LOOP ERR: A buzz, as from a badly cut loop.
+GRIT MIX: How much of all this you hear.
+
+[engines]
+DRUM: Two layers of tone or noise. Kicks, snares, claps and toms.
+METAL: A cluster of clashing tones. Hats, cymbals, cowbells and bells.
+FM: One tone shaking another. Bells, basses, plucks, and chords from a single voice.
+MODAL: Something struck: skin, wood, a marimba, a bell.
+STRING: Something plucked, or blown. Strings, muted strings and pipes.
+PRISM: The big synth, with many kinds of oscillator. Basses, leads, pads and keys.
+SAMPLER: Plays a sample from the card, whole, looped or in slices.
+
+[worlds]
+Fireflies: A pond full of blinking lights. Each has its own pace, and they listen to each other. Pull them together and they blink as one; let go and they drift apart.
+Aftershock: It waits for a hit from the band, then answers with a run of echoes that dies away. Give it a kick to listen to.
+Sandpile: Grains drop, one by one, until the pile slides. Quiet for a while, then a fill, and the fill ends on the one.
+Loom: A cloth being woven, a row to a step. Eight threads make patterns that cross and come back.
+Constellation: A line sweeps the night sky, and every star it meets is a hit. The bright ones are loud. The sky has its own length, so it moves against the bar.
+Ringing: Church bells rung in order. After each round two bells trade places, until the whole tune has come home.
+Tombola: Beads in a tumbling drum. The floor tips, they fall, and each knock is a hit.
+Traffic: Cars on a ring road. Each one that passes a flag is a hit. Add cars until it jams, and the jam has a rhythm too.
+
+[Fireflies]
+RATE: How often they blink.
+DETUNE: How far apart their paces are. Past the middle they fan out and meet again.
+COUPLING: How strongly they pull each other into time.
+COUNT: How many there are.
+
+[Aftershock]
+WIDTH: The time between echoes.
+POSITION: Even echoes in the middle, a shuffle to either side.
+ABSORB: How soon the echoes die.
+DRIFT: The echoes speed up, or slow down, as they go.
+
+[Sandpile]
+POUR: How fast the sand comes.
+SITE: How wide it is scattered.
+SIZE: How big the pile is.
+HOLD: How many bars it holds before it may slide.
+
+[Loom]
+WEAVE: The kind of cloth.
+SHIFT: How far each thread is offset from the one beside it.
+REPEAT: Where the pattern turns back on itself.
+FLOAT: How long a thread stays on top: more is busier.
+
+[Constellation]
+SKY: Whose sky: the zodiac, the Chinese lunar lodges or the nakshatras.
+SPEED: How fast the line sweeps.
+TILT: Which part of the sky is overhead.
+LIMIT: How faint a star may be and still sound.
+
+[Ringing]
+METHOD: The rule the bells follow.
+BELLS: How many are ringing.
+RATE: How fast they ring.
+TAP: Whether a lane follows one bell, or one place in the row.
+
+[Tombola]
+SPIN: How fast the drum turns, and which way.
+GRAVITY: How fast the beads fall.
+BOUNCE: Low settles into a loop. High never settles.
+BALLS: How many beads.
+
+[Traffic]
+CARS: How many cars.
+LIMIT: The speed limit.
+ROAD: How long the road is.
+SENSORS: How many flags.
+
+[DELAY]
+DIGITAL: Clean echoes.
+PINGPONG: Echoes that jump from side to side.
+TAPE: Echoes that wobble, darken and wear out.
+LORES: Each echo is rougher than the last.
+REVERSE: Echoes that play backwards.
+PITCH: Each echo climbs, or falls.
+
+[REVERB]
+HALL: Large and smooth.
+PLATE: Dense and bright. The one a new song starts with.
+ROOM: Small and close.
+SPRING: The twang of an old amp.
+CLOUD: A wash with an octave shimmering above it.
+
+[messages]
+AgainLeavesSong: UNDO would take you back to the song before this one. Press it again if that is what you want.
+AgainUndoesSave: The last thing you did was save. Press UNDO again to take the save back.
+AgainUndoes: You have changed things UNDO cannot see since then. Press it again to go back anyway.
+UnsavedAgainLoads: Save first if you want to keep this song, or press {{key:OK}} again to load over it.
+AgainReplaces: There is another song in that slot. Press the same keys again to replace it.
+NoEmptySlot: All your slots are full. Turn {{knob:PROJECTS/ROW}} to one you can lose, and save there.
+NothingToPlay: The song is empty. Open {{key:PROJECTS}} and load one, or put in some steps.
+NoPatternCopied: Copy a Ground first: {{key:SHIFT}} with {{key:COPY}}.
+NothingCopied: Copy a lane first: {{key:COPY}}.
+StepLocksFull: One step holds {{n:locks per step}} locks. {{key:CLEAR}} empties it.
+PatternLocksFull: The Ground can hold no more locks. Clear some you do not need.
+NothingToUndo: You are back as far as UNDO goes.
+NotUndone: UNDO could not take that back. Nothing has changed.
+NoMemoryForUndo: The step was not kept for UNDO. Save before you go on.
+SlotEmpty: No song there. Turn {{knob:PROJECTS/ROW}} left to NEW to start one.
+WorkUnreadable: The song you were on could not be read, so the demo is playing. Your saved songs are still on {{key:PROJECTS}}.
+WorkNotKept: Save the song yourself, then check the card in a computer.
+SlotUnreadable: The file is damaged. Look for the song in your backup of the card.
+SlotNotDeleted: The card refused. Check it in a computer.
+FactoryCantDelete: The factory songs live in the firmware and always stay.
+PickASlotFirst: Turn {{knob:PROJECTS/ROW}} to one of your own songs, then clear it.
+CardError: Switch off and on. If it comes back, check the card in a computer.
+CardErrorNum: The same, with a number to quote when you ask for help.
+CardWriteFailed: Your song is still in memory. Do not switch off: try again, or try another slot.
+NoCard: Put the card in, then switch off and on.
+PresetNotSaved: The card refused. Check that it is not full.
+NoPresetsHere: Nothing fits. Turn {{knob:SOUNDS/ROLE}} or {{knob:SOUNDS/ENGINE}} to ALL.
+CloseLockFirst: A step's lock is open. Tap that step to close it.
+NameNeedsALetter: Give the sound a name with at least one letter in it.
+PresetGone: The sound you were replacing is not on the card now. Save it as a new one.
+NoPresetFolder: The card has no `CATHODE/PRESETS` folder. Copy it from the install package.
+PresetListFull: The list can hold no more. Delete some sounds on a computer.
+NameTaken: Another sound has that name. Change a letter.
+CannotSaveThat: There is nothing on this lane that can be saved as a sound.
+PresetUnreadable: That file is damaged. Copy it again from the install package.
+ShiftChangesInstrument: Changing a lane between synth and sampler loses its sound, so hold {{key:SHIFT}} while you turn.
+LetGoOfTemp: Let go of {{key:TEMP}}, then try again.
+NotExported: Nothing was written. Try again.
+ExportFailed: The files were not finished. Check that the card has room.
+CardFull: Make room on the card in a computer.
+ClearWorksOnSlots: On the desk there is nothing to reset. {{key:FACE ON}} shows the slots.
+NoCardOnKey: That lane key holds no card.
