@@ -8,22 +8,6 @@ namespace {
 inline void fence() { __asm__ volatile("" ::: "memory"); }   // single core: the audio interrupt sees the stores in program order
 }
 
-WaveBanks::Ref WaveBanks::find(int id) const {
-    Ref r;
-    if (id < 0 || id >= kIds) return r;
-    for (int i = 0; i < kSlots; ++i) {
-        const Slot& s = slot_[i];
-        const uint16_t g = s.gen;
-        if (s.id != id || (g & 1u)) continue;
-        r.frames = s.data;
-        r.unscale = s.unscale;
-        r.slot = (uint8_t)i;
-        r.gen = g;
-        return r;
-    }
-    return r;
-}
-
 void WaveBanks::bump(Slot& s) {
     s.gen = (uint16_t)(s.gen + 1);
     gen_ = gen_ + 1;

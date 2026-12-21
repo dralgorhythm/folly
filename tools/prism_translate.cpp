@@ -323,11 +323,12 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     const float dSemis = P.semis[d] - P.semis[o];
     if (P.level[0] < 0.02f && P.level[1] < 0.02f) gaps |= kGapNoiseOnly;
     float pitch = P.semis[d], timbre = 0, morph = 0, shape = 0;
-    int model = pr::kVa;
+    int model = pr::kVa, bank = -1;
     if (kd == kBank) {
         model = pr::kWavetable;
-        gaps |= kGapBank;
-        shape = 0.0f;           // the first built-in bank (GLASS); --search tries the four
+        bank = P.bank[d];       // the card bank (BANK; the catalogue id CATHODE names); no pack: GLASS, the first built-in bank
+        if (!gBanks || !gBanks->has(bank)) gaps |= kGapBank;
+        shape = 0.0f;
         timbre = P.pos[d];
     } else if (P.unison > 1 && kd == kSqr && !twin) {
         // a square stack: SUPERSAW's saws add the even harmonics a square has none of (30+ dB p95); VA's square and its detuned twin keep
@@ -378,6 +379,7 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     }
     if (P.ring > 0.0f) gaps |= kGapRing;
     v[pr::MODEL] = (int16_t)model;
+    v[pr::BANK] = (int16_t)clampTo(pr::BANK, (float)bank);
     v[pr::SHAPE] = (int16_t)clampTo(pr::SHAPE, permille(shape));
     v[pr::TIMBRE] = (int16_t)clampTo(pr::TIMBRE, permille(timbre));
     v[pr::MORPH] = (int16_t)clampTo(pr::MORPH, permille(morph));
