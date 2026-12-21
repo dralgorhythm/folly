@@ -95,6 +95,12 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // waits for this.
     bool stopsTaken() const { return stopsTaken_ == stopsAsked_; }
     void setAutoDegrade(bool on) { autoDegrade_ = on; }
+    // THROW (app::EngineControl::throwSend): a bit per lane per send slot, set by the panel, laid on the section at the next block
+    void throwSend(int lane, int slot, bool on) {
+        if (lane < 0 || lane >= app::kSounds || slot < 0 || slot >= cap::kSendSlots) return;
+        const uint32_t bit = 1u << lane;
+        throwWant_[slot] = on ? (throwWant_[slot] | bit) : (throwWant_[slot] & ~bit);
+    }
     // A render (SongExport): only this lane's notes and effects locks get through, -1 all of them. The sequencer still plays every lane, so its chances fall the same.
     // The SYNC sockets. `in`: the input's level; `out`: the output's pulse and gate. Read and written from the audio block, so they must be quick
     void setSyncPins(bool (*in)(), void (*out)(bool pulse, bool gate)) { syncIn_ = in; syncOut_ = out; }
@@ -104,6 +110,14 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     bool autoDegrade() const { return autoDegrade_; }
     void reseed() { if (seq_) seq_->reseed(); }
     const app::HitRing* hitRing() const { return ring_; }   // PRINT's (app/Print.h): read under an AudioHold
+    // What lane `lane`'s listen point `point` got in the last block, -1..1 (a float read across threads: one word, a block stale at worst).
+    float listenOut(int lane, int point) const {
+#if DBOY_LEAN
+        if (lane >= 0 && lane < cap::kLanes && point >= 0 && point < cap::kListenPoints) return listens_.out(lane, point);
+#endif
+        (void)lane; (void)point;
+        return 0.0f;
+    }
     bool worldView(int slot, worlds::SlotView& out) const { if (!seq_ || slot < 0 || slot >= cap::kWorldSlots) return false; seq_->worldView(slot, out); return true; }   // the WORLD page's: under an AudioHold
 #if DBOY_LEAN
     // The CATHODE parts play through the lean voice (true) or the CATHODE engine, taken by the audio interrupt at the start of a block (the board's debug event).
@@ -327,6 +341,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     float* outL_[app::kSounds] = {};
     float* outR_[app::kSounds] = {};
     volatile uint8_t fxHoldReq_ = 0, fxHoldAck_ = 0;
+    volatile uint32_t throwWant_[cap::kSendSlots] = {};   // THROW: the panel's (one writer)
+    uint32_t throwOn_[cap::kSendSlots] = {};               // what the section has (the audio's)
     bool useFx_ = false;            // this block's parts go through the effects section
     uint32_t sounding_ = 0;         // a bit per part that rendered anything into its buffers this block
     uint64_t previewFxUntil_ = 0;   // the preview's effects stay on until its notes have released (a few seconds after the last note-off)

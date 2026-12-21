@@ -198,6 +198,7 @@ void putMeta(Out& o, const Project& pj) {
     o.u8(pj.master);
     o.u8(pj.tempRelease);   // (appended: an older file loads PUNCH at the 16th)
     o.u8(pj.tempLand);
+    for (uint16_t id : pj.hand) o.u16(id);   // (appended: an older file loads an empty hand)
 }
 void getMeta(Cur& c, Project& pj) {
     const int len = c.u8(-1);
@@ -217,6 +218,7 @@ void getMeta(Cur& c, Project& pj) {
     pj.master = (uint8_t)c.u8(pj.master);
     pj.tempRelease = (uint8_t)c.u8(pj.tempRelease);
     pj.tempLand = (uint8_t)c.u8(pj.tempLand);
+    for (uint16_t& id : pj.hand) id = (uint16_t)c.u16(id);
 }
 
 // ---- KIT: one record per lane's sound
@@ -275,10 +277,12 @@ int fxBlocks(FxSettings& fx, FxBlock* out) {
     out[n++] = {core::unit::FxChorus, fx.chorus, 1, kFxParams};
     out[n++] = {core::unit::FxComp, fx.comp, 1, kFxValues};       // (N09: + DUCK DEPTH, RELEASE; an 8-column block loads them as defaults)
     out[n++] = {core::unit::FxAmp, &fx.amp[0][0], kFxParts, kFxParams};
-    out[n++] = {core::unit::FxSend, &fx.send[0][0], kFxParts, kSends};
+    out[n++] = {core::unit::FxSend, &fx.send[0][0], kFxParts, kSends};   // (retired: written as zeros, read and dropped, for older readers)
+    out[n++] = {core::unit::FxPunch, fx.punch, 1, kPunchValues};       // (X10b: a file without it loads the defaults: PUNCH off)
+    out[n++] = {core::unit::FxSlot, fx.slots, 1, kSlotValues};         // (X10b: a file without it loads A = DELAY, B = REVERB, as before)
     return n;
 }
-constexpr int kFxBlocks = 6;
+constexpr int kFxBlocks = 8;
 void putFx(Out& o, const FxSettings& fxIn) {
     FxBlock b[kFxBlocks];
     const int n = fxBlocks(const_cast<FxSettings&>(fxIn), b);   // (read only)

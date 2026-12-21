@@ -1,4 +1,4 @@
-// Every knob a player can reach, written out (control clarity audit, 2026-12-21). Walks every built page x face (and FX's views) on a synth
+// Every knob a player can reach, written out (control clarity audit, 2026-12-21). Walks every built page x face (and FX's SLOTS rows) on a synth
 // lane, a sampler lane and a lane of every engine row, reads the eight cells the screen draws, and:
 //   - generates docs/CONTROLS.md: each face's knobs by their on-screen label, top row then bottom row (the reference sheets cite: a knob is
 //     named by its label, never by a number);
@@ -24,7 +24,6 @@
 
 static bool env(const char* n) { const char* v = getenv(n); return v && *v && *v != '0'; }
 
-static const char* kFxNames[FX_VIEWS] = {"DELAY", "REVERB", "CHORUS", "COMP", "AMP SIM", "SENDS"};
 
 struct Kind { UnitId id; std::string name; int lane; };
 static std::vector<Kind> kinds() {
@@ -56,13 +55,19 @@ int main() {
             if (r.sound(k.lane).engine != k.id) makeSound(r.sound(k.lane), k.id, engines::paramsOf);
             r.ui->keyDown(Key::Shift); r.ui->layerDown(k.lane); r.ui->layerUp(k.lane); r.ui->keyUp(Key::Shift);
             if (row.place != Place::Home) r.key(row.key);
-            const int faces = row.place == Place::Fx ? FX_VIEWS : r.ui->faces();
+            const bool fx = row.place == Place::Fx;   // FX: the desk, then each row of SLOTS
+            const int faces = fx ? 1 + FxMode::ROWS : r.ui->faces();
             for (int f = 0; f < faces; ++f) {
-                if (f) r.key(row.place == Place::Fx ? Key::Down : Key::Right);
+                if (f && !fx) r.key(Key::Right);
+                if (fx && f) {
+                    if (f == 1) r.key(Key::Right);
+                    for (int i = 0; i < FxMode::ROWS; ++i) r.key(Key::Up);
+                    for (int i = 1; i < f; ++i) r.key(Key::Down);
+                }
                 r.ui->settle();
                 Screen s;
                 s.place = row.name;
-                s.face = row.place == Place::Fx ? kFxNames[r.ui->fxView()] : faceOf(row.place, k.id, f).name;
+                s.face = !fx ? std::string(faceOf(row.place, k.id, f).name) : f == 0 ? std::string("DESK") : std::string("SLOTS ") + FxMode::rowName(f - 1);
                 r.ui->cells(s.c);
                 std::string sig;
                 for (const Cell& c : s.c) {   // (a lane's own number, MIX's "LEVEL 8", is not a different knob)

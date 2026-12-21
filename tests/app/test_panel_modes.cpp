@@ -9,6 +9,8 @@
 #include <string>
 
 #include "app/Panel.h"
+#include "app/ListenFrom.h"
+#include "app/modes/ListenMode.h"
 #include "app/modes/MixerMode.h"
 #include "app/modes/PlayMode.h"
 #include "app/modes/RecordMode.h"
@@ -82,12 +84,12 @@ int main() {
     // Every one of these builds from the narrow boundary alone — no Ui.
     PlayMode play(panel);
     StepMode step(panel);
-    MixerMode mix(panel);
+    FxMode fx(panel);
+    MixerMode mix(panel, fx);
     RecordMode rec(panel);
     SoundMode sound(panel);
     BrowseMode browse(panel);
     SaveMode save(panel);
-    FxMode fx(panel);
     ProjectMode project(panel);
 
     // HOME's top row is the band (design 5): ENERGY on T3, MAIN on T4 (proves bindings() runs with no shell)
@@ -100,7 +102,22 @@ int main() {
 
 
     // MIX is one page: no keys of its own (its key again is the panel map's: home)
-    ok(bindAt(mix, 0).bd == BD::PartLevel && bindAt(mix, 7).bd == BD::Master, "MIX: the sounds' levels and the master");
+    ok(bindAt(mix, 0).bd == BD::PartLevel && bindAt(mix, 1).bd == BD::LanePan && bindAt(mix, 2).bd == BD::SendA && bindAt(mix, 3).bd == BD::SendB,
+       "MIX top row (design 5): LEVEL PAN SEND A SEND B");
+    ok(bindAt(mix, 4).bd == BD::Master && bindAt(mix, 5).id == MixerMode::MixComp && bindAt(mix, 6).arg == FxMode::pack(FX_PUNCH, kPunchAmount) &&
+           bindAt(mix, 7).id == MixerMode::MixWidth,
+       "MIX bottom row: MAIN COMP PUNCH WIDTH (PUNCH is the FX desk's knob)");
+    {   // COMP is one amount: 0 is off, a turn up switches the compressor on at that MIX, down to 0 switches it off
+        pj.fx.comp[0] = 0;
+        Cell cc;
+        ok(mix.describe(bindAt(mix, 5), 5, cc) && std::string(cc.value.c_str()) == "OFF", "COMP reads OFF while the compressor is off");
+        mix.apply(bindAt(mix, 5), 10);
+        ok(pj.fx.comp[0] == 1 && pj.fx.comp[6] == 10, "COMP up: the compressor on, MIX 10");
+        mix.apply(bindAt(mix, 5), -20);
+        ok(pj.fx.comp[0] == 0, "COMP back to 0: off");
+        Cell cw;
+        ok(mix.describe(bindAt(mix, 7), 7, cw) && cw.dis && cw.disabledMsg, "WIDTH is off and says why");
+    }
     const int backsBefore = panel.backs;
     ok(!mix.key(Key::Mixer) && !mix.key(Key::Glob) && mix.sub() == 0 && panel.backs == backsBefore, "MIX takes no key: the panel map answers for it");
 
@@ -138,13 +155,20 @@ int main() {
     ok(save.cursor() == 1, "SAVE RIGHT moves the cursor");
     ok(save.key(Key::Lane) && panel.backs == backsBefore + 2, "SAVE L cancels, back through the panel");
 
-    // FX: the SENDS view has the part knob first; the arrows walk the views and stop at the ends
-    ok(fx.view() == FX_DELAY, "FX starts on DELAY");
-    fx.key(Key::Up);
-    ok(fx.view() == FX_DELAY, "FX UP stops at the first view");
-    fx.key(Key::Down);
-    ok(fx.view() == FX_REVERB, "FX DOWN is the next view");
-    ok(bindAt(fx, 0).id == FxMode::FxParam && bindAt(fx, 0).arg == 0, "an effect view's T1 is its first parameter");
+    // FX: the desk first (slot A's MODE, slot B's DECAY, PUNCH last; UP and DOWN are the lanes there); OK opens the row of the knob turned last;
+    // on SLOTS the arrows walk the rows and stop at the ends
+    ok(fx.face() == FxMode::DESK && !fx.key(Key::Down), "FX starts on the desk, whose DOWN is the lane's");
+    ok(bindAt(fx, 0).id == FxMode::FxParam && bindAt(fx, 0).arg == FxMode::pack(FX_DELAY, 0), "the desk's T1 is slot A's first pick (DELAY MODE)");
+    ok(bindAt(fx, 4).arg == FxMode::pack(FX_REVERB, 1) && bindAt(fx, 7).arg == FxMode::pack(FX_PUNCH, kPunchAmount), "B1 is slot B's DECAY, B4 is PUNCH");
+    fx.apply(bindAt(fx, 7), 1);
+    fx.key(Key::Ok);
+    ok(fx.face() == FxMode::SLOTS && fx.row() == FxMode::ROW_MIX, "OK opens the row of the knob turned last (PUNCH: MIX)");
+    for (int i = 0; i < FxMode::ROWS; ++i) fx.key(Key::Down);
+    ok(fx.row() == FxMode::ROW_COMP, "SLOTS DOWN stops at the last row");
+    for (int i = 0; i < FxMode::ROWS; ++i) fx.key(Key::Up);
+    ok(fx.row() == FxMode::ROW_SETUP && bindAt(fx, 0).arg == FxMode::pack(FX_SLOTS, 0), "SLOTS UP stops at the setup row, whose T1 is slot A");
+    fx.key(Key::Ok);
+    ok(fx.face() == FxMode::DESK, "OK on SLOTS goes back to the desk");
 
     // MEMORY: B1 and DOWN move the row; INFO (the same controller): row 0 the project's field rows, then a lane's MIDI
     panel.ps.mode = Mode::ProjectM;
@@ -190,6 +214,37 @@ int main() {
     ok(n.mode == Mode::Step && n.backMode == Mode::Play && n.lockOn, "BACK to STEP keeps the lock; behind it is PLAY");
     n.enterMode(Mode::Mixer, -1);
     ok(!n.lockOn, "a mode that does not carry the lock closes it");
+
+    // LISTEN (U05): DEPTH over FROM, named by the engine's points; SHIFT + FROM walks only the modes the point allows
+    {
+        ListenMode lm(panel);
+        panel.ps.sel = 0;
+        Sound& s = pj.sounds[panel.curSound()];
+        s.engine = core::unit::Modal;   // every point per hit or per bar: SMOOTH is never offered
+        for (Listen& l : s.listens) l = Listen{};
+        ok(bindAt(lm, 0).id == ListenMode::Depth && bindAt(lm, 4).id == ListenMode::From && bindAt(lm, 7).arg == 3, "LISTEN: DEPTH 1-4 over FROM 1-4");
+        Cell d;
+        lm.describe(bindAt(lm, 0), 0, d);
+        ok(std::string(d.label.c_str()) == "DECAY" && d.idle, "DEPTH 1 is named by MODAL's first point, idle while FROM is OFF");
+        lm.apply(bindAt(lm, 0), -25);
+        ok(s.listens[0].depth == -250, "a DEPTH detent is 10 of 1000");
+        lm.apply(bindAt(lm, 4), kListenZeroFrom);   // OFF + the zero entry's index: world zero's first reading
+        ok(s.listens[0].source == LSRC_ZERO && s.listens[0].index == 0, "FROM walks the list to BAR");
+        Cell f;
+        lm.describe(bindAt(lm, 4), 4, f);
+        ok(std::string(f.value.c_str()) == "BAR", "FROM shows BAR");
+        panel.ps.shift = true;
+        lm.apply(bindAt(lm, 4), 1);
+        const int m1 = s.listens[0].mode;
+        lm.apply(bindAt(lm, 4), 1);
+        const int m2 = s.listens[0].mode;
+        panel.ps.shift = false;
+        ok(m1 != LM_SMOOTH && m2 != LM_SMOOTH && m1 != m2 && s.listens[0].source == LSRC_ZERO, "SHIFT + FROM turns the mode, never to SMOOTH on a modal point, source kept");
+        s.engine = core::unit::Cathode;
+        Cell n;
+        lm.describe(bindAt(lm, 0), 0, n);
+        ok(n.dis, "a sound with no listen points: the knobs are off");
+    }
 
     printf("%d checks, %d failures\n", checks, fails);
     return fails ? 1 : 0;

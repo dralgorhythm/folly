@@ -35,7 +35,7 @@ constexpr bool leftBlock(Key k) { return k <= Key::StepK || k == Key::Spare; }  
 constexpr Key kLaneKeys = Key::Count;   // a row for the ten lane keys (they are layer keys, not a Key)
 
 enum class How : uint8_t { Tap, Shift, Hold, Twice, WithRec };   // a press; SHIFT + it; held; pressed twice; with REC held
-enum class Where : uint8_t { Any, Home, Step, Lists };           // on every page; on HOME; on STEP; on a page with a list
+enum class Where : uint8_t { Any, Home, Step, Lists, Fx };       // on every page; on HOME; on STEP; on a page with a list; on FX
 
 struct Gesture {
     Key key;
@@ -57,6 +57,8 @@ inline constexpr Gesture kGestures[] = {
     {Key::Up, How::Tap, Where::Lists, "the row above", true},
     {Key::Down, How::Tap, Where::Any, "the lane after", true},
     {Key::Down, How::Tap, Where::Lists, "the row below", true},
+    {Key::Up, How::Tap, Where::Fx, "SLOTS: the row above (the desk: the lane before)", true},
+    {Key::Down, How::Tap, Where::Fx, "SLOTS: the row below (the desk: the lane after)", true},
     {Key::Left, How::Tap, Where::Any, "the page's face before (a page of one face: the lane before)", true},
     {Key::Left, How::Shift, Where::Home, "the Ground before", true, "GROUND BACK"},
     {Key::Left, How::Shift, Where::Step, "the cursor back one step", true, "STEP BACK"},
@@ -65,6 +67,7 @@ inline constexpr Gesture kGestures[] = {
     {Key::Right, How::Shift, Where::Step, "the cursor on one step", true, "STEP ON"},
     {Key::Ok, How::Tap, Where::Step, "the step under the cursor on or off", true},
     {Key::Ok, How::Tap, Where::Lists, "pick the row", true},
+    {Key::Ok, How::Tap, Where::Fx, "the desk: open the SLOTS row of the knob turned last; SLOTS: back to the desk", true},
     {Key::Add, How::Tap, Where::Any, "PRINT: what the lane played becomes its steps", true},
     {Key::Copy, How::Tap, Where::Any, "copy the lane's rhythm and steps (never its sound)", true},
     {Key::Copy, How::Shift, Where::Any, "copy the whole Ground", true, "COPY ALL"},
@@ -80,6 +83,7 @@ inline constexpr Gesture kGestures[] = {
     {Key::Fill, How::Shift, Where::Any, "drain Energy to the bar line while held", true, "DRAIN"},
     {Key::StepK, How::Hold, Where::Any, "TEMP", false},
     {Key::Spare, How::Hold, Where::Any, "HAND", false},
+    {Key::ModK, How::Hold, Where::Any, "THROW: + a lane key, the lane full into send A while held (SHIFT: B); the lane key again in the hold latches it, once more lets it go", true},
     {Key::Lane, How::Tap, Where::Any, "HOME", true},
     {Key::SongK, How::Tap, Where::Any, "undo", true},
     {Key::Shift, How::Hold, Where::Any, "the other half of a key (SHIFT + it)", true},
@@ -123,6 +127,7 @@ constexpr const char* howOf(How h) {
 constexpr const char* whereOf(Where w) {
     switch (w) {
         case Where::Any: return "anywhere"; case Where::Home: return "HOME"; case Where::Step: return "STEP"; case Where::Lists: return "a list";
+        case Where::Fx: return "FX";
     }
     return "?";
 }

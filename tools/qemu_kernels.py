@@ -150,7 +150,7 @@ def main(argv):
     if check and have != want:
         # another compiler moves every count by a few percent, as much as the gate: one failure, not one per kernel
         print(f"FAIL toolchain changed: this build is `{have}`, docs/LEDGER.md Kernels was counted with `{want}`.\n"
-              "Re-seed the Kernels rows (and the Toolchain line) from CI's numbers, with a line in docs/CHANGE_MANIFEST.md.")
+              "Re-seed the Kernels rows (and the Toolchain line) from CI's numbers, with a new docs/manifest/ entry.")
         check, bad = False, 1
     print(f"{'kernel':<14} {'instr/block':>12} {'stored':>8} {'delta':>7}")
     for k, n in counts.items():
@@ -159,7 +159,7 @@ def main(argv):
         print(f"{k:<14} {n:>12} {s if s else '-':>8} {d:>7}")
         if check and k in caps and n > caps[k]:
             print(f"FAIL {k}: {n} instructions per block, over its absolute ceiling {caps[k]} (docs/LEDGER.md Kernel ceilings). "
-                  "Make it cheaper, or raise the ceiling with a note to the integrator first and a CHANGE_MANIFEST line")
+                  "Make it cheaper, or raise the ceiling with a note to the integrator first and a new docs/manifest/ entry")
             bad += 1
         if check and s and n > s * (1 + GROWTH):
             print(f"FAIL {k}: {n} instructions per block, {d} over docs/LEDGER.md (more than +{GROWTH:.0%})")
@@ -181,7 +181,7 @@ def main(argv):
             bad += 1
     for k in stored:
         if check and k not in counts:
-            print(f"FAIL {k}: a docs/LEDGER.md row no kernel measures any more: remove it (a removed row needs a CHANGE_MANIFEST line)")
+            print(f"FAIL {k}: a docs/LEDGER.md row no kernel measures any more: remove it (a removed row needs a new docs/manifest/ entry)")
             bad += 1
     for stem in unmeasured(counts, units):
         print(f"FAIL {stem}: registered but no kernel measures it: add a row to tests/qemu/kernels.cpp named {stem}[.<case>]")

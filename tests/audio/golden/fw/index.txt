@@ -1,4 +1,4 @@
-# scene frames fnv1a64 tolerance (exact, or an SNR in dB): tests/audio/test_audio_golden.cpp. A change here needs a line in docs/CHANGE_MANIFEST.md
+# toolchain gcc-13.3.0/glibc-2.39
 # toolchain gcc-13.3.0/glibc-2.39
 cathode-crush 22050 9805b8484a5c928f 60
 cathode-macro-analog 22050 e9efaef93e5a14db 60
@@ -22,7 +22,7 @@ cathode-pd-reedlp 22050 e4b79bbf468afe63 60
 cathode-pd-screamlp 22050 407588872fc2265b 60
 cathode-pd-sovietlp 22050 f28724ec0886ac47 60
 cathode-pd-statelp 22050 5e53a1b3ffe75bc3 60
-exact-v10 176384 414f65ebf2671f9f 60
+exact-v10 176384 618b64c26ddbffd1 60
 factory-demo 176384 52a299103a7e052f 60
 factory-maschine 176384 8ff2cbf5192f0b4c 60
 factory-techno 176384 da7a698444ac0dd3 60

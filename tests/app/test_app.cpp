@@ -160,6 +160,14 @@ struct Rig {
     void file() { key(Key::File); }
     // the keys as tests written before the panel map pressed them: FX's key cycled its views, STEP's its faces (in the old order), a sound key opened its page
     void fxNext() { if (ui->mode() != Mode::Fx) key(Key::ModK); else key(Key::Down); }
+    // FX's SLOTS face, on a row (FxMode::Row): the FX key, ▷ to SLOTS, then the rows from the top. Bounded like step()
+    void fxRow(int row) {
+        fx();
+        for (int i = 0; i < kFacesPerKey && ui->face() != FxMode::SLOTS; ++i) key(Key::Right);
+        for (int i = 0; i < FxMode::ROWS; ++i) key(Key::Up);
+        for (int i = 0; i < row; ++i) key(Key::Down);
+    }
+    void fxDesk() { fx(); for (int i = 0; i < kFacesPerKey && ui->face() != FxMode::DESK; ++i) key(Key::Right); }
     void stepNext() { if (ui->mode() != Mode::Step) key(Key::Sub); else key(Key::Left); }   // (the old cycle STEPS, CHORD, TRACKER is the arrows backwards)
     void soundKey(Key k) {
         static const struct { Key k; int8_t synth, sampler; } kOld[] = {
@@ -831,7 +839,7 @@ static void testCost() {
     // (on the full engine's table seven one-voice synth lanes are over its 5: the firmware builds the lean table, where the default fits; see the lean run)
     ok(fabsf(voiceTotal(*r.pj) - 8.5f) < 1e-4f, "default cost 7 x 1 + 3 x 2 x 0.25 = 8.5, the sounds no lane plays not counted: " + std::to_string(voiceTotal(*r.pj)));
     partEd(*r.pj, 7).voices = 8; ok(voiceTotal(*r.pj) > 8.5f + 1.0f, "8 voices on a sampler lane cost more"); partEd(*r.pj, 7).voices = 2;
-    r.key(Key::Glob); ok(r.ui->mode() == Mode::Mixer && r.label(0) == "LEVEL 1" && r.label(7) == "MAIN", "MIX: one page, the levels and the master: " + r.labels(0) + "," + r.labels(4));
+    r.key(Key::Glob); ok(r.ui->mode() == Mode::Mixer && r.label(0) == "LEVEL 1" && r.label(1) == "PAN 1" && r.label(4) == "MAIN" && r.label(6) == "PUNCH", "MIX (design 5): LEVEL PAN SEND A SEND B / MAIN COMP PUNCH WIDTH: " + r.labels(0) + "," + r.labels(4));
     r.key(Key::Glob); ok(r.ui->mode() == Mode::Play, "MIX again goes home");
     // heavy rule through the knobs
     auto A = partEd(*r.pj, 0);
@@ -1280,16 +1288,35 @@ static void testFx() {
     // damaged values are clamped
     pj->fx.delay[0] = 99; pj->fx.reverb[1] = -5; pj->fx.amp[1][6] = 200; pj->fx.send[0][2] = 4000; pj->fx.send[2][3] = 77; pj->fx.send[1][1] = 9;
     sanitizeFx(pj->fx);
-    ok(pj->fx.delay[0] == 7 && pj->fx.reverb[1] == 0 && pj->fx.amp[1][6] == 3 && pj->fx.send[0][2] == 127 && pj->fx.send[2][3] == 0, "sanitize clamps lists and values, the spare send is 0");
-    ok(pj->fx.send[1][1] == 0, "a retired send column (REVERB lives in the sound's COLOUR) is cleared");
+    ok(pj->fx.delay[0] == 7 && pj->fx.reverb[1] == 0 && pj->fx.amp[1][6] == 3 && pj->fx.send[0][2] == 0 && pj->fx.send[2][3] == 0, "sanitize clamps lists and values, the spare send is 0");
+    ok(pj->fx.send[1][1] == 0, "no send column lives in a project (the two sends are the sound's COLOUR, the chorus is a slot's)");
+    pj->fx.slots[0] = pj->fx.slots[1] = SLOT_CHORUS; pj->fx.punch[kPunchModel] = 9;
+    sanitizeFx(pj->fx);
+    ok(pj->fx.slots[0] == SLOT_CHORUS && pj->fx.slots[1] != SLOT_CHORUS && pj->fx.punch[kPunchModel] == 1, "two slots never hold the same effect; PUNCH's MODEL is clamped");
     delete pj;
 
-    // the FX screen: one list page of six views, the knobs
+    // the FX screen (design 12.2): the DESK to play, the SLOTS list to set up, on ◁ ▷; no tabs
     {
         Rig r;
         r.key(Key::ModK);
-        ok(r.ui->mode() == Mode::Fx && r.ui->fxView() == FX_DELAY && has(r.toast(), "FX 1/6: DELAY"), "the FX key opens FX on DELAY");
-        ok(r.labels(0) == "MODE,TIME,FEEDBACK,TONE" && r.labels(4) == "SPREAD,MOD,HPF,RETURN", "DELAY knobs: " + r.labels(0) + " / " + r.labels(4));
+        ok(r.ui->mode() == Mode::Fx && r.ui->face() == FxMode::DESK && r.ui->faces() == 2 && has(r.toast(), "FX: DESK"), "the FX key opens FX on the desk");
+        ok(r.labels(0) == "MODE,FEEDBACK,TONE,CHARACTER" && r.labels(4) == "DECAY,DAMP,PRE-DLY,PUNCH", "desk: slot A's four, slot B's three, PUNCH: " + r.labels(0) + " / " + r.labels(4));
+        r.turn(1, 10);
+        ok(r.pj->fx.delay[2] == fxDefault(FX_DELAY, 2) + 10, "the desk's FEEDBACK is the delay's");
+        r.shiftTurn(1, 2);
+        ok(r.pj->fx.delay[2] == fxDefault(FX_DELAY, 2) + 10 + 12, "SHIFT turns six times faster");
+        r.turn(7, 40);
+        ok(punchAmount(r.pj->fx.punch[kPunchAmount]) > 0 && r.val(7) != "0%", "PUNCH is the last desk knob: " + r.val(7));
+        r.key(Key::Down);
+        ok(r.ui->mode() == Mode::Fx && r.ui->sel() == 1 && r.ui->face() == FxMode::DESK, "DOWN on the desk is the next lane");
+        r.key(Key::Ok);
+        ok(r.ui->face() == FxMode::SLOTS && r.ui->fxRow() == FxMode::ROW_MIX && r.labels(0) == "PUNCH,RESO,DUCK DEPTH,DUCK REL", "OK opens the row of the knob turned last: MIX, " + r.labels(0));
+        r.key(Key::Ok);
+        ok(r.ui->face() == FxMode::DESK, "OK on SLOTS goes back to the desk");
+        r.key(Key::Right);
+        ok(r.ui->face() == FxMode::SLOTS, "RIGHT: SLOTS");
+        r.fxRow(FxMode::ROW_SEND_A);
+        ok(r.labels(0) == "MODE,TIME,FEEDBACK,TONE" && r.labels(4) == "SPREAD,MOD,HPF,RETURN", "SEND A: the delay's eight: " + r.labels(0) + " / " + r.labels(4));
         ok(r.val(0) == "1/8" && r.val(1) == "254 ms" && r.cell(1).dis, "MODE 1/8 at the default 118 BPM sets the time from the tempo; TIME is greyed out (" + r.val(1) + ")");
         r.turn(1, 1);
         ok(has(r.toast(), "TIME FOLLOWS THE TEMPO"), "turning a greyed TIME says why");
@@ -1297,69 +1324,91 @@ static void testFx() {
         ok(r.val(0) == "FREE" && !r.cell(1).dis, "MODE FREE: TIME counts");
         r.turn(1, 30);
         ok(r.pj->fx.delay[1] == fxDefault(FX_DELAY, 1) + 30, "TIME turns by detents");
-        r.turn(2, 10);
-        ok(r.pj->fx.delay[2] == fxDefault(FX_DELAY, 2) + 10, "FEEDBACK");
-        r.shiftTurn(2, 2);
-        ok(r.pj->fx.delay[2] == fxDefault(FX_DELAY, 2) + 10 + 12, "SHIFT turns six times faster");
         r.key(Key::Down);
-        ok(r.ui->fxView() == FX_REVERB && r.labels(0) == "SIZE,DECAY,DAMP,PRE-DLY", "DOWN: REVERB");
-        r.key(Key::Down);
-        ok(r.ui->fxView() == FX_CHORUS, "the list keys move through the views");
-        r.key(Key::Down); r.key(Key::Down);
-        ok(r.ui->fxView() == FX_AMP && r.labels(0) == "MODEL,DRIVE,BASS,MID", "AMP: " + r.labels(0));
+        ok(r.ui->fxRow() == FxMode::ROW_SEND_B && r.labels(0) == "SIZE,DECAY,DAMP,PRE-DLY", "DOWN: SEND B, the reverb");
+        // the setup row: what each slot holds; asking slot A for slot B's effect swaps them
+        r.fxRow(FxMode::ROW_SETUP);
+        ok(r.labels(0) == "SLOT A,A MODEL,A CHARACTER,SLOT B" && r.label(6) == "PUNCH MODEL", "SLOTS row: " + r.labels(0) + " / " + r.label(6));
+        r.turn(0, 1);
+        ok(r.pj->fx.slots[0] == SLOT_REVERB && r.pj->fx.slots[1] == SLOT_DELAY, "slot A to REVERB: slot B takes the delay");
+        r.turn(3, 2);   // (B passes REVERB, which A holds: they swap back, then B goes on to the chorus)
+        ok(r.pj->fx.slots[0] == SLOT_DELAY && r.pj->fx.slots[1] == SLOT_CHORUS && r.label(4) == "" && r.label(5) == "", "slot B to CHORUS: no MODEL or CHARACTER (one model)");
+        r.fxDesk();
+        ok(r.labels(0) == "MODE,FEEDBACK,TONE,CHARACTER" && r.labels(4) == "RATE,DEPTH,FEEDBACK,PUNCH", "the desk follows the slots: " + r.labels(0) + " / " + r.labels(4));
+        r.fxRow(FxMode::ROW_SETUP);
+        r.turn(3, -1);
+        ok(r.pj->fx.slots[0] == SLOT_DELAY && r.pj->fx.slots[1] == SLOT_REVERB, "and back to the defaults");
+        // INSERT: the lane's amp
+        r.fxRow(FxMode::ROW_INSERT);
+        ok(r.labels(0) == "MODEL,DRIVE,BASS,MID", "INSERT: the amp, " + r.labels(0));
         r.turn(0, 2);
-        ok(r.pj->fx.amp[r.ui->part()][0] == 2 && r.val(0) == "CRUNCH", "AMP MODEL CRUNCH on the part on screen");
-        static_cast<Panel&>(*r.ui).selectLane(3);   // a lane of part B (no PART key since L11: the selected lane's sound)
-        ok(r.val(0) == "OFF", "the other part's amp is its own");
-        r.key(Key::Down);
-        ok(r.ui->fxView() == FX_SENDS && r.labels(0) == "LANE,DELAY,REVERB,CHORUS" && r.cell(4).dis, "SENDS: the lane and its sound's three sends, the rest greyed");
-        r.turn(2, 50);
-        ok(sendOf(*r.pj, r.ui->part(), 1) == 50 && r.val(2) == "39%", "a send: " + r.val(2));
-        r.turn(0, 4);
-        ok(r.ui->sel() == 7 && r.ui->part() == 7 && r.val(2) == "0%", "T1 picks the lane, and so its sound");
-        r.key(Key::Down);
-        ok(r.ui->fxView() == FX_SENDS, "the last view is the last");
+        ok(r.pj->fx.amp[r.ui->part()][0] == 2 && r.val(0) == "CRUNCH", "AMP MODEL CRUNCH on the lane on screen");
+        static_cast<Panel&>(*r.ui).selectLane(3);
+        ok(r.val(0) == "OFF", "another lane's amp is its own");
+        for (int i = 0; i < FxMode::ROWS; ++i) r.key(Key::Down);
+        ok(r.ui->fxRow() == FxMode::ROW_COMP, "the last row is the last");
         r.key(Key::ModK);
         ok(r.ui->mode() == Mode::Play, "the FX key again goes home: nothing cycles");
         r.fx();
-        ok(r.ui->fxView() == FX_SENDS && r.ui->mode() == Mode::Fx, "and FX opens on the view it was on");
-        r.key(Key::Down); r.key(Key::Down); r.key(Key::Down); r.key(Key::Down); r.key(Key::Down);
-        // CLEAR: the view back to defaults, undone by SHIFT + CLEAR
+        ok(r.ui->fxRow() == FxMode::ROW_COMP && r.ui->face() == FxMode::SLOTS && r.ui->mode() == Mode::Fx, "and FX opens where it was");
+        // CLEAR: the row back to defaults, undone by SHIFT + CLEAR
         r.turn(1, 20);
-        const int v1 = sendOf(*r.pj, 7, 0);
+        const int t1 = r.pj->fx.comp[1];
         r.key(Key::Clear);
-        ok(sendOf(*r.pj, 7, 0) == 0 && v1 == 20 && has(r.toast(), "BACK TO DEFAULTS"), "- resets the view (for the sound on screen)");
+        ok(r.pj->fx.comp[1] == fxDefault(FX_COMP, 1) && t1 != r.pj->fx.comp[1] && has(r.toast(), "BACK TO DEFAULTS"), "CLEAR resets the row");
         r.shiftKey(Key::Clear);
-        ok(sendOf(*r.pj, 7, 0) == 20, "SHIFT + CLEAR brings it back");
-        ok(sendOf(*r.pj, 0, 0) == 0 && sendOf(*r.pj, 1, 0) == 0, "the other parts' sends were not touched");
-        // an undo restores only what the reset replaced: edits to other views made since stay
-        r.turn(1, 5);                       // SENDS, part C: DELAY 25
-        const int sendBefore = sendOf(*r.pj, 2, 0);
+        ok(r.pj->fx.comp[1] == t1, "SHIFT + CLEAR brings it back");
+        // an undo restores only what the reset replaced: edits to other rows made since stay
         r.key(Key::Clear);
-        r.key(Key::Up);                     // to AMP
+        r.key(Key::Up); r.key(Key::Up);   // to INSERT
         r.turn(1, 9);
         const int driveBefore = r.pj->fx.amp[r.ui->part()][1];
-        r.key(Key::Down);                   // back to SENDS
         r.shiftKey(Key::Clear);
-        ok(sendOf(*r.pj, 2, 0) == sendBefore && r.pj->fx.amp[r.ui->part()][1] == driveBefore, "undo brings back the reset sends and keeps the amp edit made after it");
+        ok(r.pj->fx.comp[1] == t1 && r.pj->fx.amp[r.ui->part()][1] == driveBefore, "undo brings back the reset comp and keeps the amp edit made after it");
+        r.fxRow(FxMode::ROW_MIX);
         r.key(Key::Clear); r.key(Key::Clear);
-        ok(has(r.toast(), "ALREADY AT THE DEFAULTS"), "- on a view at its defaults says so");
-        // the AMP reset is per part
-        r.key(Key::Up);
+        ok(has(r.toast(), "ALREADY AT THE DEFAULTS"), "CLEAR on a row at its defaults says so");
+        r.fxRow(FxMode::ROW_SETUP);
+        r.key(Key::Clear);
+        ok(has(r.toast(), "BY ITS KNOB"), "the setup row is never reset at once");
+        // the AMP reset is per lane
+        r.fxRow(FxMode::ROW_INSERT);
         const int p0 = r.ui->part();
         r.turn(0, 3);
-        ok(r.pj->fx.amp[p0][0] == 3, "amp model set on the part on screen");
-        static_cast<Panel&>(*r.ui).selectLane(0);   // a lane of part A
+        static_cast<Panel&>(*r.ui).selectLane(0);
         r.turn(0, 1);
         r.key(Key::Clear);
-        ok(r.pj->fx.amp[r.ui->part()][0] == 0 && r.pj->fx.amp[p0][0] == 3, "the AMP reset is for the part on screen");
-        r.key(Key::Down);
+        ok(r.pj->fx.amp[r.ui->part()][0] == 0 && r.pj->fx.amp[p0][0] == 3, "the AMP reset is for the lane on screen");
         // keys that mean something on other screens do nothing here: no lane is changed
         const uint8_t ov = r.lane(0).st[0].ov;
-        r.key(Key::Ok); r.key(Key::Add); r.key(Key::Copy); r.key(Key::Paste);
-        ok(r.lane(0).st[0].ov == ov && r.ui->mode() == Mode::Fx, "OK, +, copy and paste do nothing on FX");
+        r.key(Key::Add); r.key(Key::Copy); r.key(Key::Paste);
+        ok(r.lane(0).st[0].ov == ov && r.ui->mode() == Mode::Fx, "+, copy and paste do nothing on FX");
         r.key(Key::Lane);
         ok(r.ui->mode() == Mode::Play, "HOME goes home");
+    }
+    // THROW (design 12.2, T24): FX held + a lane key throws the lane into slot A (SHIFT: B); again in the same hold latches; FX tapped opens the page
+    {
+        Rig r;
+        r.ui->keyDown(Key::ModK);
+        r.ui->layerDown(2);
+        ok(r.sv.thrown[0] == (1u << 2) && r.ui->thrown(0) == (1u << 2) && has(r.toast(), "LANE 3 THROWN TO A"), "FX held + lane 3: thrown into A");
+        r.ui->layerUp(2);
+        ok(r.sv.thrown[0] == 0, "let go: the throw ends");
+        r.ui->layerDown(2); r.ui->layerUp(2);
+        ok(r.sv.thrown[0] == (1u << 2) && has(r.toast(), "LATCHED"), "pressed again in the same hold: latched");
+        r.ui->keyDown(Key::Shift);
+        r.ui->layerDown(5);
+        ok(r.sv.thrown[1] == (1u << 5), "SHIFT: slot B");
+        r.ui->layerUp(5);
+        r.ui->keyUp(Key::Shift);
+        r.ui->keyUp(Key::ModK);
+        ok(r.ui->mode() == Mode::Play && r.sv.thrown[0] == (1u << 2) && r.sv.thrown[1] == 0, "FX let go after a throw: no page; the latch stays");
+        r.ui->keyDown(Key::ModK);
+        r.ui->layerDown(2); r.ui->layerUp(2);
+        r.ui->keyUp(Key::ModK);
+        ok(r.sv.thrown[0] == 0 && has(r.toast(), "THROW OFF"), "a press on a latched lane lets it go");
+        r.key(Key::ModK);
+        ok(r.ui->mode() == Mode::Fx, "FX tapped alone opens the page");
     }
 
 }
@@ -1624,13 +1673,15 @@ static void testParts() {
     {   // the last sound round trips
         Project* v = new Project;
         makeDefaultProject(*v);
-        partEd(*v, 9).preset = 321; partEd(*v, 9).level = 55; v->fx.amp[9][0] = 4; setSend(*v, 9, 2, 44);
+        partEd(*v, 9).preset = 321; partEd(*v, 9).level = 55; v->fx.amp[9][0] = 4;
+        v->fx.slots[0] = SLOT_CHORUS; v->fx.slots[1] = SLOT_DELAY; v->fx.punch[kPunchModel] = 1; v->fx.punch[kPunchAmount] = 100;   // X10b's block
         MemSink sink;
         ok(writeProject(*v, sink), "write ten sounds");
         Project* out = new Project; Project* scratch = new Project;
         MemSource src(sink.bytes);
         ok(readProject(src, *scratch, *out) && out->sounds[9].colour[engines::colour::LEVEL] == v->sounds[9].colour[engines::colour::LEVEL] && out->fx.amp[9][0] == 4 &&
-           sendOf(*out, 9, 2) == 44, "sound 10 comes back from the card");
+           out->fx.slots[0] == SLOT_CHORUS && out->fx.slots[1] == SLOT_DELAY && out->fx.punch[kPunchModel] == 1 && out->fx.punch[kPunchAmount] == 100,
+           "sound 10 comes back from the card, and the slots and PUNCH with it");
         delete v; delete out; delete scratch;
     }
 }
@@ -2737,9 +2788,8 @@ static void testNames() {
     r.ui->keyDown(Key::Shift); r.ui->turn(2, 1); r.ui->keyUp(Key::Shift);
     r.ui->keyDown(Key::Shift); r.ui->turn(2, -1); r.ui->keyUp(Key::Shift);
     ok(!has(r.toast(), "CATHODE") && has(r.toast(), "A SYNTH"), "SOUND's toast: " + r.toast());
-    r.fxNext();
-    for (int i = 0; i < 5; ++i) r.fxNext();
-    ok(!has(r.val(0), "CATHODE") && r.val(0) == "LANE 2", "the FX screen's LANE: " + r.val(0));
+    r.fxRow(FxMode::ROW_INSERT);
+    ok(!has(r.val(0), "CATHODE") && r.val(0) == "OFF", "the FX screen's INSERT: " + r.val(0));
 }
 
 // What a panel with stops needs: how far apart a knob's values are, so a drag can go to the nearer one (web/src/web_api.cpp wb_knob_to)
@@ -2770,8 +2820,7 @@ static void testKnobStops() {
     ok(r.ui->page() == PG_SMP, "the SAMPLE page");
     r.ui->knobPlace(3, &stop);
     ok(fabs(stop - 0.5f) < 1e-6f, "PLAY is a list of three");
-    r.fxNext();
-    for (int i = 0; i < FX_VIEWS && r.ui->fxView() != FX_AMP; ++i) r.fxNext();
+    r.fxRow(FxMode::ROW_INSERT);
     r.ui->knobPlace(0, &stop);
     ok(stop > 0.1f, "the amp's MODEL is a short list: " + std::to_string(stop));
     r.ui->knobPlace(1, &stop);
@@ -2889,46 +2938,45 @@ static void testFxLocks() {
         a.eu = 0; a.n = 8;
         r.ui->layerDown(2); r.sv.now += 400; r.ui->tick(); r.ui->layerUp(2);
         ok(r.ui->lockOpen(), "a held step opens its lock");
-        r.fxNext();
-        ok(r.ui->mode() == Mode::Fx && r.ui->fxView() == FX_SENDS && r.ui->lockOpen(), "FX keeps the lock open on the SENDS view");
-        ok(r.cell(0).dis && r.label(1) == "DELAY", "the lane knob is off; DELAY, REVERB and CHORUS are the locks");
-        r.turn(2, 6);
-        ok(a.st[2].lockValue(lockKey(PG_FXSEND, 1), -1) == 6 && r.cell(2).lock && sendOf(*r.pj, a.part, 1) == 0, "turning REVERB locks the step's send; the part's own send is not touched");
-        ok(has(r.toast(), "NOTHING ELSE SENDS"), "an effect nobody else sends to: " + r.toast());
-        r.turn(0, 1);
-        ok(has(r.toast(), "LOCKED TO ITS LANE"), "the lane knob explains itself: " + r.toast());
+        r.fx();
+        ok(r.ui->mode() == Mode::Fx && r.ui->face() == FxMode::DESK && r.ui->lockOpen(), "FX keeps the lock open, on the desk");
+        r.turn(1, 6);
+        ok(a.st[2].lockValue(fxk(FX_DELAY, 2), -1) == r.pj->fx.delay[2] + 6 && r.cell(1).lock, "a desk knob locks on the step; the project's own is not touched");
+        r.turn(7, 30);
+        ok(a.st[2].hasLock(fxk(FX_PUNCH, kPunchAmount)) && r.pj->fx.punch[kPunchAmount] == fxDefault(FX_PUNCH, kPunchAmount), "PUNCH locks too");
         r.key(Key::PartK);
         ok(r.ui->lockOpen() && r.ui->part() == a.part, "PART does nothing (L11): the lock stays");
-        r.key(Key::Up);
-        ok(r.ui->fxView() == FX_AMP && r.ui->lockOpen(), "UP: the amp, the lock still open (every view locks, X10b)");
+        r.fxRow(FxMode::ROW_INSERT);
+        ok(r.ui->lockOpen(), "SLOTS, the lock still open (every row locks, X10b)");
         r.turn(1, 3);
         ok(has(r.toast(), "AMP IS OFF") && !a.st[2].hasLock(fxk(FX_AMP, 1)), "an amp that is off cannot be locked");
         r.pj->fx.amp[a.part][0] = 2;
         r.pj->fx.amp[a.part][1] = 50;
         r.turn(1, 4);
-        ok(a.st[2].lockValue(fxk(FX_AMP, 1), -1) == 54 && r.cell(1).lock && r.pj->fx.amp[a.part][1] == 50, "with the amp on, DRIVE locks on the step; the part's own is not touched");
+        ok(a.st[2].lockValue(fxk(FX_AMP, 1), -1) == 54 && r.cell(1).lock && r.pj->fx.amp[a.part][1] == 50, "with the amp on, DRIVE locks on the step; the lane's own is not touched");
         r.turn(0, 1);
         ok(fxLockKey(FX_AMP, 0) < 0 && has(r.toast() + std::string(r.cell(0).disabledMsg ? r.cell(0).disabledMsg : ""), "SETUP"), "MODEL is setup: not lockable");
         r.turn(6, 1);
         ok(fxLockKey(FX_AMP, 6) < 0, "nor is CAB");
-        r.key(Key::Up);
-        ok(r.ui->fxView() == FX_COMP && r.ui->lockOpen(), "UP again: COMP, a shared effect, locks too");
+        r.fxRow(FxMode::ROW_SETUP);
+        r.turn(0, 1);
+        ok(r.pj->fx.slots[0] == SLOT_DELAY && fxLockKey(FX_SLOTS, 0) < 0 && r.cell(0).dis, "a slot is setup: not on a step");
+        r.fxRow(FxMode::ROW_COMP);
         r.turn(1, -2);
         ok(a.st[2].lockValue(fxk(FX_COMP, 1), -1) == r.pj->fx.comp[1] - 2, "COMP THRESH locks on the step");
         r.key(Key::ModK);
         ok(r.ui->mode() == Mode::Step && r.ui->lockOpen(), "the FX key again with a lock open goes back to the step, the lock still open");
-        r.fxNext();
+        r.fx();
         r.key(Key::Clear);
         ok(a.st[2].nLocks == 0, "CLEAR clears the step's locks, effects included");
         r.key(Key::Lane);
         r.tap(2);   // the same step again: the lock closes
         ok(!r.ui->lockOpen(), "tapping the step closes the lock");
-        r.fxNext();
-        ok(r.ui->mode() == Mode::Fx && !r.ui->lockOpen() && r.ui->fxView() == FX_SENDS, "without a lock the FX screen stays on the view it was on (SENDS, where the lock opened)");
+        r.fx();
+        ok(r.ui->mode() == Mode::Fx && !r.ui->lockOpen(), "without a lock the FX screen opens");
+        r.fxRow(FxMode::ROW_COMP);
         r.turn(1, 3);
-        ok(sendOf(*r.pj, r.ui->part(), 0) == 3 && !a.st[2].hasLock(lockKey(PG_FXSEND, 0)), "and a knob there sets the part's own send");
-        r.key(Key::Up);
-        ok(r.ui->fxView() == FX_AMP, "and UP walks the views as ever");
+        ok(r.pj->fx.comp[1] == fxDefault(FX_COMP, 1) + 3 && !a.st[2].hasLock(fxk(FX_COMP, 1)), "and a knob there sets the project's own");
     }
     {   // the project file keeps them, and refuses what is not lockable
         Project* v = new Project;
@@ -2937,7 +2985,7 @@ static void testFxLocks() {
         makeDefaultProject(*v);
         auto s = laneEd(*v, 0, 0).st[3];
         s.clearLocks();
-        s.setLock(fxk(FX_SENDS, 2), 90);           // CHORUS send
+        s.setLock(fxk(FX_PUNCH, kPunchAmount), 90); // PUNCH, the mix's
         s.setLock(fxk(FX_AMP, 5), 33);
         ok(!s.setLock(fxk(FX_AMP, 0), 2), "MODEL has no lock key");
         s.setLock(lockKey(PG_FXSEND, 3), 5);       // the spare send
@@ -2954,21 +3002,21 @@ static void testFxLocks() {
         ok(readProject(src, *scratch, *out), "a project with effects locks reads back");
         auto g = laneEd(*out, 0, 0).st[3];
         ok(g.lockValue(lockKey(PG_FXSEND, 1), -1) == 127, "the reverb send is kept");
-        ok(g.lockValue(fxk(FX_SENDS, 2), -1) == 90 && g.lockValue(fxk(FX_AMP, 5), -1) == 33 && g.lockValue(fxk(FX_COMP, kFxDuckDepth), -1) == 40 &&
+        ok(g.lockValue(fxk(FX_PUNCH, kPunchAmount), -1) == 90 && g.lockValue(fxk(FX_AMP, 5), -1) == 33 && g.lockValue(fxk(FX_COMP, kFxDuckDepth), -1) == 40 &&
            !g.hasLock(lockKey(PG_FXSEND, 3)) && g.nLocks == 4,
-           "the chorus send, an amp knob and DUCK DEPTH are kept by their ParamId; the spare send has none: " + std::to_string(g.nLocks));
+           "PUNCH, an amp knob and DUCK DEPTH are kept by their ParamId; the spare send has none: " + std::to_string(g.nLocks));
         auto g2 = laneEd(*out, 0, 0).st[4];
         ok(g2.lockValue(lockKey(PG_FXSEND, 0), -1) == 127, "a value past the knob's range is held to it: " + std::to_string(g2.lockValue(lockKey(PG_FXSEND, 0), -1)));
         delete v; delete out; delete scratch;
     }
-    {   // the state follows the lock: FX with a lock opens on SENDS, and PART cannot move away from the lane
+    {   // the state follows the lock: FX with a lock opens on the desk, and PART cannot move away from the lane
         Rig r;
-        r.fxNext(); r.fxNext(); r.fxNext(); r.fxNext();   // the COMP view
+        r.fxRow(FxMode::ROW_COMP);
         r.stepNext();
         r.ui->layerDown(3); r.sv.now += 400; r.ui->tick(); r.ui->layerUp(3);
         r.fx();
         r.ui->settle();
-        ok(r.ui->mode() == Mode::Fx && r.ui->lockOpen() && r.ui->fxView() == FX_SENDS && r.ui->part() == r.ln().part, "FX with a lock: the lane's part, on SENDS");
+        ok(r.ui->mode() == Mode::Fx && r.ui->lockOpen() && r.ui->face() == FxMode::DESK && r.ui->part() == r.ln().part, "FX with a lock: the lane's part, on the desk");
     }
 }
 

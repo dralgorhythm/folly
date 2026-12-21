@@ -76,7 +76,7 @@ done
 [ $fail = $before ] && echo "the genre sets are what genre_presets.py makes"
 rm -rf "$tmp"
 
-step "change manifest (a changed golden or a looser docs/LEDGER.md needs a line in docs/CHANGE_MANIFEST.md; committed changes only)"
+step "change manifest (a changed golden or a looser docs/LEDGER.md needs a new docs/manifest/ entry; committed changes only)"
 if base=$(git merge-base origin/main HEAD 2>/dev/null); then run python3 tools/check_manifest.py "$base"; else echo "no origin/main here: CI checks it on the pull request"; fi
 
 step "count lint (no literal count outside firmware/src/core/Capacity.h unless // count-ok: <reason>; committed changes only)"

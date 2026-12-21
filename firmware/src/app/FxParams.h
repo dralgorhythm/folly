@@ -24,7 +24,16 @@ constexpr int kSends = 4;        // DELAY, REVERB, CHORUS, and one kept for late
 constexpr int kSendsUsed = 3;
 constexpr int kFxParts = cap::kSounds;   // a row per sound
 
-enum FxView : uint8_t { FX_DELAY, FX_REVERB, FX_CHORUS, FX_COMP, FX_AMP, FX_SENDS, FX_VIEWS };
+// FX_PUNCH (X10b): the punch slot's MODEL (FILTER, REPEAT: setup), AMOUNT (the knob, off at the centre) and RESO. FX_SLOTS: which shared effect each
+// send slot holds (fx::FxSection::setSlot; setup). SENDS is retired from the panel (a sound's sends are its COLOUR; the chorus is a slot's), its
+// ids and file column kept.
+enum FxView : uint8_t { FX_DELAY, FX_REVERB, FX_CHORUS, FX_COMP, FX_AMP, FX_SENDS, FX_PUNCH, FX_SLOTS, FX_VIEWS };
+constexpr int kPunchValues = 3;   // count-ok: MODEL, AMOUNT, RESO
+constexpr int kPunchModel = 0, kPunchAmount = 1, kPunchReso = 2;   // count-ok: FX_PUNCH's value indices
+constexpr int kSlotValues = 2;    // count-ok: slot A, slot B (cap::kSendSlots)
+enum SlotEffect : uint8_t { SLOT_DELAY, SLOT_REVERB, SLOT_CHORUS, SLOT_EFFECTS };   // = fx::FxSection::Eff
+// PUNCH's AMOUNT as the engine's -1000..1000 (fx::FxPunch::set): the stored 0..127 has no exact centre, so 63 and 64 both read as 0 (off)
+int punchAmount(int stored);
 
 enum class FxUnit : uint8_t { Pct, Ms, Sec, Hz, Db, List };
 
@@ -40,7 +49,7 @@ struct FxParamDef {
 };
 
 const char* fxViewName(int view);
-const FxParamDef& fxDef(int view, int i);   // view 0..4 (FX_SENDS: i 0..2 are DELAY, REVERB, CHORUS)
+const FxParamDef& fxDef(int view, int i);   // (FX_SENDS: i 0..2 are DELAY, REVERB, CHORUS)
 int fxCount(int view);                      // knobs in the view that hold a value
 int fxValueCount(int view);                 // values the view stores: fxCount, plus MODEL and CHARACTER for DELAY and REVERB, DUCK DEPTH and RELEASE for COMP
 inline int fxMax(const FxParamDef& d) { return d.list ? d.nList - 1 : 127; }
@@ -54,9 +63,10 @@ double delayMs(int mode, int timeValue, int bpm);
 
 struct FxSettings {
     int16_t delay[kFxValues], reverb[kFxValues], chorus[kFxParams], comp[kFxValues];
+    int16_t punch[kPunchValues], slots[kSlotValues];   // X10b: the punch slot; each send slot's effect (SlotEffect, never both the same)
     int16_t amp[kFxParts][kFxParams];
-    // The sends as FxSection reads them (0..127). In a project only the chorus column is stored (FxSend's last live one): DELAY and REVERB
-    // are each sound's COLOUR (app::sendOf), and the resolver fills them in for the section (audio/Resolver.h fx()).
+    // The sends as FxSection reads them (0..127): column s feeds send slot s. A project stores none of them (the file keeps the block): each
+    // sound's two sends are its COLOUR (app::sendOf), and the resolver fills them in for the section (audio/Resolver.h fx()).
     int16_t send[kFxParts][kSends];
 };
 void defaultFx(FxSettings& fx);

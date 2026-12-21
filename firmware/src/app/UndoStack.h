@@ -250,7 +250,7 @@ public:
                 {
                     const AudioHold hold(engine);
                     if (u.idx == FX_SENDS) for (int i = 0; i < kSendsUsed; ++i) setSend(pj, u.part, i, l.fxVals[i]);   // (DELAY and REVERB: the sound's COLOUR)
-                    else for (int i = 0; i < kFxParams; ++i) fxValues(pj.fx, u.idx, u.part)[i] = l.fxVals[i];
+                    else for (int i = 0, n = fxCount(u.idx); i < n; ++i) fxValues(pj.fx, u.idx, u.part)[i] = l.fxVals[i];   // (PUNCH: three)
                 }
                 break;
             }

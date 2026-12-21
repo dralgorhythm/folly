@@ -46,7 +46,7 @@ def t0(base, head="HEAD"):
     out.append(f"Local capacities: {caps}" if "\n" not in caps else "Local capacities (for the wave audit):\n" + block(caps))
     _, golden = sh("git", "diff", "--stat", base, head, "--", ":(glob)**/golden/**")
     out.append("Goldens changed:\n" + block(golden) if golden else "Goldens: no change")
-    _, man = sh("git", "diff", "-U0", base, head, "--", "docs/CHANGE_MANIFEST.md")
+    _, man = sh("git", "diff", "-U0", base, head, "--", "docs/CHANGE_MANIFEST.md", "docs/manifest")
     lines = [l[1:] for l in man.splitlines() if l.startswith("+|")]
     out.append("Manifest lines added:\n" + "\n".join(lines) if lines else "Manifest: no line added")
     if os.environ.get("GH_TOKEN"):

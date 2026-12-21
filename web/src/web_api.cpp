@@ -121,10 +121,12 @@ struct WebFiles : audio::ExportFiles {
 
 struct WebServices : HostServices {
     bool worldView(int slot, worlds::SlotView& out) override;
+    float listenOut(int lane, int point) override;
     void previewPreset(int part, int preset) override;
     void auditionSample(int sample) override;
     void auditionSlice(int sample, int slice) override;
     void wavesChanged() override { wavesDirty = true; }
+    void throwSend(int lane, int slot, bool on) override;   // THROW: to the instrument (below, where it is declared)
     bool wavesDirty = false;
 
     // REC: the firmware's own recorder. A browser has no line input, so a short drum loop made of the built-in samples comes in where the cable would, with a gap after it
@@ -273,6 +275,8 @@ struct Web {
     }
 };
 
+void WebServices::throwSend(int lane, int slot, bool on) { W->inst->throwSend(lane, slot, on); }
+
 void WebServices::previewPreset(int part, int preset) {
     if (!presetLoad(preset)) return;
     int b[2];
@@ -318,6 +322,7 @@ int WebServices::recKeep() {
 }
 
 bool WebServices::worldView(int slot, worlds::SlotView& out) { return W->inst && W->inst->worldView(slot, out); }
+float WebServices::listenOut(int lane, int point) { return W->inst ? W->inst->listenOut(lane, point) : 0.0f; }
 void WebServices::auditionSample(int sample) { W->inst->auditionSample(sample); }   // (as firmware/src/main.cpp does; the built-in samples are always in memory)
 void WebServices::auditionSlice(int sample, int slice) { W->inst->auditionSlice(sample, slice); }
 
@@ -536,7 +541,7 @@ EMSCRIPTEN_KEEPALIVE void wb_state(int32_t* out) {
     v[WS_step] = tp.shownStep;
     v[WS_pattern] = tp.pat;
     v[WS_shift] = ui.shift() ? 1 : 0;
-    v[WS_fxView] = ui.fxView();
+    v[WS_fxView] = ui.place() == Place::Fx && ui.face() == FxMode::SLOTS ? 1 + ui.fxRow() : 0;   // (X10b: 0 the desk, 1 + the SLOTS row)
     v[WS_stepPage] = ui.stepPage();
     v[WS_cursor] = ui.cursor();
     v[WS_browseCat] = ui.browseCat();

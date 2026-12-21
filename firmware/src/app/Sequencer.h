@@ -25,6 +25,8 @@ struct NoteStart {
     uint8_t pattern, lane;
     int8_t pitch;          // a synth lane: the MIDI note; a sampler lane: semitones from the sample's pitch
     uint8_t sampler;       // which of the two `pitch` is (the part's type when the step was read)
+    uint8_t value;         // a world hit's value, 0..127 (design L4): what LISTEN's VALUE reads (audio/Listens.h); 0 for every other hit.
+                           // (Here, in the padding before vel01: a bigger NoteStart costs every queued event's copy, seq.step +3.7% on QEMU.)
     float vel01;
     int8_t slice;          // a sampler lane: the slice it plays, -1 the sample as ever
     uint8_t sliceRev;      // 1: this hit plays its slice the other way round (RND REV)
@@ -258,15 +260,39 @@ class Sequencer {
     __attribute__((always_inline)) void hit(int li, const HitInfo& h, uint32_t nowMs) {
         probe(core::ProbeKind::Hit, h.t, li, h.origin, h.vel);
         tp_.hitAtMs[li] = nowMs;
+        counted(li);
         if (ring_) ring_->keep(li, h.t, h.ground, h.note, h.vel, h.gate, h.step);   // what PRINT keeps (app/Print.h)
         if (heardLanes_ >> li & 1) hear(li, h.t, h.vel, h.value, h.rank, h.from);   // (a slot that follows this lane hears it once, on its tick)
         if (followers_[li]) hitFollowers(li, h, nowMs);
     }
     void hitFollowers(int li, const HitInfo& h, uint32_t nowMs);
     bool makeRoom(const Ev& in);   // a full queue: room for `in` (false: it is dropped), C1 rule 4 (cold, out of push)
-    void removeAt(int i);         // takes heap position i off the heap and gives its slot back
+    void removeAt(int i);
+    // A start's sound locks go to the sink at the read (NoteSink::reserveAhead) and the start names them by handle: the queue carries none. No
+    // room there: the start carries them itself, as before. `ns`: the locks in e.note.locks
+    void reserve(Ev& e, int ns) {
+        e.note.ahead = sink_.reserveAhead(e.note.lane, e.note.locks, ns);
+        e.note.nLocks = e.note.ahead == NoteStart::kNoAhead ? (uint8_t)ns : 0;
+    }
+    // A reserved start that will never reach noteOn (dropped by a full queue, STOP, a shadow's wrong side) lets its locks go
+    void forget(const Ev& e) { if (e.start && e.fx == 0 && e.note.ahead != NoteStart::kNoAhead) sink_.releaseAhead(e.note.ahead); }         // takes heap position i off the heap and gives its slot back
     void land(core::Tick t, uint32_t place, bool all) { if (landings_.waiting()) landDue(t, place, all); }   // (inline: a step with none stays in ITCM)
     void landDue(core::Tick t, uint32_t place, bool all);   // the landings due on this step line (all: every one, now)
+    // ---- cards (app/Cards.h, design L15, L16, L26): the table lives in the transport; roles are resolved against these counts
+    void cardLand(core::Tick t, const core::Landing& l);   // a CardLand or CardLift lands
+    void cardsStep(core::Tick t, uint32_t place) {         // a step line: the bar's hit counts roll over; ramps, a spent LIFE lifts on the bar line
+        if (place % cap::kStepsPerBar == 0) for (int l = 0; l < kLanes; ++l) { lastBarHits_[l] = barHits_[l]; barHits_[l] = 0; }
+        if (tp_.cards.any()) cardsMove(t, place);           // (most steps: an empty table)
+    }
+    void cardsMove(core::Tick t, uint32_t place);
+    CardCtx cardCtx(uint8_t sel) const { return CardCtx{(uint8_t)(tp_.pat < kGrounds ? tp_.pat : 0), sel, lastBarHits_}; }
+    void counted(int li) { ++barHits_[li]; }   // a lane's hit sounded (busiest: most hits in the last bar)
+    void ratedStep(int li, int len, int mode, core::TickPos at, uint32_t place, bool fill, uint32_t nowMs);   // a lane a card halves or doubles
+    bool cardMasked(int li, uint32_t place, core::Tick t) const {   // a card masks this step of the bar on lane li (probed)
+        if (!(tp_.cards.mask[li] >> (place % cap::kStepsPerBar) & 1)) return false;
+        probe(core::ProbeKind::Silenced, t, li, (uint8_t)core::Origin::Step, (int)core::Why::CardMask);
+        return true;
+    }
     void energize(core::Tick t, uint32_t place);   // this step line's Energy, from the landed FILL hold and the Ground's rest
     bool lastHitOfBar(int li, uint32_t place, bool lift) const;   // no later step of this bar plays on lane li at this Energy
     // ---- TEMP (app/Temp.h, design L12)
@@ -288,6 +314,7 @@ class Sequencer {
         core::Tick lead = 0;
         core::UnitId type = core::kNoUnit;  // the setup it was started from (an id this build lacks runs as an empty slot)
         uint8_t ground = 0;           // the Ground it was started from
+        uint32_t seed = 0;            // ... and the seed (a reseed, a card's, restarts it on the bar line)
         core::Tick lastAt[cap::kWorldChannels] = {};   // where each channel's last hit was placed: a later one QUANTIZE pulls there merges away
         bool placed[cap::kWorldChannels] = {};
         uint32_t ticks = 0;
@@ -455,6 +482,8 @@ class Sequencer {
     uint8_t voiceN_[kLanes] = {};
     uint16_t voiceSerial_[kLanes] = {}, voiceKey_[kLanes] = {};   // the chord and (notch, stack, spread) it was led for
     static_assert(kLanes <= 16, "early_ has a bit per lane");
+    uint16_t barHits_[kLanes] = {};       // hits each lane sounded in this bar so far
+    uint16_t lastBarHits_[kLanes] = {};   // ... and in the last whole bar (a card's busiest)
 };
 
 }  // namespace app
