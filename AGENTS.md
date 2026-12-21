@@ -172,8 +172,13 @@ redesign roadmap") holds the map and hands out turns; the issue names the hot fi
   voice, `render_song_lean`, `demo_listen`, `lean_bench`). The plain `render_song` plays the
   CATHODE fork, where engines fall back to its default sine; it is a regression and null-test tool,
   and it says so on every run. Label every shared WAV with the binary and commit that made it.
-- **Token discipline.** Keep docs and skills as routing with one canonical home per
-  fact (point, don't restate). Prefer the smallest context that answers the task.
+- **Token and minute discipline** (paid on every turn and every push). One canonical home per
+  fact: point, don't restate. Read by range (`grep -n`, then `sed -n a,bp`), never a whole big or
+  generated file (LEDGER, HARDWARE_AUDIT, CHANGE_MANIFEST, Fonts.cpp, goldens). **One push per
+  review round:** a reviewer sends every finding in one message; the author fixes all, runs
+  `check_all --quick`, pushes once (each push is a full PR run, ~15 runner-min plus a wake).
+  **Ask GitHub, not peers:** checks, labels and PR state answer "green / merged / my turn"
+  without a message.
 
 ## Skills (`.claude/skills/*`)
 
