@@ -143,17 +143,6 @@ static audio::Recorder recorder;
 static bool lineInOn = false;
 static bool recording() { return recorder.state() != audio::Recorder::Idle; }
 
-static void pickCardDrums(app::Project& pj, const app::SampleLib& lib, int firstCard) {
-    static const char* const kCats[3] = {"KICK", "SNARE", "HHCLOSED"};
-    for (int j = 0; j < 3; ++j) {
-        int found = -1;
-        for (int i = firstCard; i < lib.count && found < 0; ++i)
-            if (strcmp(lib.cats[lib.items[i].cat], kCats[j]) == 0) found = i;
-        if (found < 0) continue;
-        if (pj.sounds[7 + j].engine == core::unit::Sampler) pj.sounds[7 + j].params[0] = (int16_t)found;   // lanes 8-10's sample
-    }
-}
-
 bool CardExport::close(bool keep) {
     if (keep) showBusy(app::Toast::Checking);   // (all of it is read back)
     return board::card.exportClose(keep);
@@ -286,6 +275,8 @@ class BoardServices : public app::Services {
         if (ok) app::presetsWriteIndex();
         return ok;
     }
+    // (a board session plays its own scenes: what the player had stays as it was)
+    bool keepWork(const app::Project& pj, const app::WorkPlace& at) override { return !gRun && board::card.keepWork(pj, at, *samples); }
     void takePeek(app::Project& pj) override {
         beforeLoad();
         pj = *scratchProject;
@@ -295,8 +286,7 @@ class BoardServices : public app::Services {
     __attribute__((noinline)) void loadFactory(int i, app::Project& pj) override {
         showBusy(app::Toast::Loading);
         beforeLoad();
-        app::makeFactoryProject(i, pj);
-        if (i == 0 && samples->count > firstCardSample) pickCardDrums(pj, *samples, firstCardSample);
+        app::makeFactoryRow(i, pj);
         afterLoad(pj);
     }
     __attribute__((noinline)) void loadStarter(uint16_t card, app::Project& pj) override {
@@ -372,7 +362,6 @@ static BoardServices services;
 static float blockLoad() { return (float)audioEngine.stats.last / (float)audioEngine.budgetCycles(); }
 static uint32_t tickMs() { return HAL_GetTick(); }
 
-// With the card's samples, the boot project's drum lanes (8-10) play the card's first kick, snare and closed hat.
 // The samples the pattern on screen (and a queued one) needs, loaded before they are played: a lane moved to the sampler part, a
 // sample picked with a knob, a sample lock.
 // One sample into the cache. If the cache is full, the samples the project no longer uses are dropped first; the samplers fade out for
@@ -932,6 +921,9 @@ int main() {
 
     // NEMRUN.TXT: a board session (board/Session.h, docs/BOARD_TESTING.md). It may restart the board into the run's clock and NVIC layout.
     gRun = cardOk ? board::sessionBegin(gRunIndex, gRunCount, gRunDone) : nullptr;
+    board::Card::Work work = board::Card::Work::None;
+    app::WorkPlace workAt{app::kNoSlot, 0, false};
+    int workMissing = 0;
     if (gRun && (gRun->scene == board::SessionScene::Stress || gRun->scene == board::SessionScene::StressVoices)) {
         if (gRun->scene == board::SessionScene::StressVoices) app::makeVoiceStressProject(*project);
         else app::makeStressProject(*project);
@@ -944,7 +936,16 @@ int main() {
     }
     else if (gRun && gRun->scene == board::SessionScene::DemoV0) app::makeDemoV0(*project);   // DEMO V0 (the demo play-through's project)
     else if (gRun) app::makeFactoryProject(0, *project);   // DEMO, on the built-in drums: the same scene on every card
-    else app::makeDemo(*project);   // L17: with no project to resume, the demo set (resume comes with the file streams)
+    else {   // L17: the last song, as it was at the last stop; with none, or SHIFT held at power-on, the demo set
+        board::input.collect();
+        if (cardOk && !board::input.shiftHeld()) work = board::card.loadWork(*project, *scratchProject, *samples, workAt, workMissing);
+        if (work != board::Card::Work::Loaded) {
+            app::makeDemo(*project);
+            workAt = {-app::kFactoryProjects, 0, false};
+        }
+        if (cardOk) board::card.checkCard();   // (now, behind the start-up picture: the first keep must not stall a set)
+        splashStep();
+    }
     if (gRun) sessionCard();
     gCardOk = cardOk;
     gPhrases.init(new app::Phrase[cap::kPhraseBank], cap::kPhraseBank);
@@ -954,6 +955,10 @@ int main() {
     gHot.init(new app::HotSound[cap::kHotSet], cap::kHotSet);
     gHot.fill(*project, gAlts);
     ui = new app::Ui(*project, transport, *samples, services);
+    ui->startedOn(workAt);
+    if (work == board::Card::Work::Damaged) ui->say(app::Toast::WorkUnreadable);
+    else if (work == board::Card::Work::Loaded && workMissing) ui->say(app::Toast::SamplesMissing, workMissing);
+    else if (work == board::Card::Work::Loaded) ui->say(app::Toast::Resumed, project->name);
     splashStep();
     if (presets.ignored > 0) {
         ui->say(app::Toast::PresetsIgnored, presets.ignored);

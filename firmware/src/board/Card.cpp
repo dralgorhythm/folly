@@ -117,6 +117,7 @@ void ioWav(uint32_t t0, uint32_t frames) {
     gIo.wavFrames += frames;
     gIo.wavMs += HAL_GetTick() - t0;
 }
+storage::CardReport gReport;   // of the last whole read (Card::checkCard)
 storage::CardFault readWholeCardTimed(storage::CardReport& report);
 storage::CardFault readWholeCard(storage::CardReport& report) {
     const uint32_t t0 = ioNow();
@@ -152,11 +153,17 @@ const char* Card::checkAgain() {
     return report.tailCount ? "OLD DATA AFTER A FOLDER" : nullptr;
 }
 
+void Card::checkCard() {
+    if (looked_ || !mounted()) return;
+    gFault = readWholeCard(gReport);
+    looked_ = true;
+}
+
 bool Card::beginWrite() {
     if (!mounted() || readOnly_) return false;
     if (checked_) return true;
-    storage::CardReport report;
-    gFault = readWholeCard(report);
+    checkCard();
+    const storage::CardReport& report = gReport;
     if (gFault != storage::CardFault::None) {
         SD_BlockWrites();
         mounted();
@@ -611,6 +618,11 @@ struct FileSource : ByteSource {
     }
 };
 void slotPath(char* out, int slot, const char* ext) {
+    if (slot == kCardSlots) {   // the kept work (Card::keepWork)
+        strcpy(out, "CATHODE/WORK");
+        strcat(out, ext);
+        return;
+    }
     strcpy(out, "CATHODE/PROJ");
     const size_t l = strlen(out);
     size_t at = l;
@@ -1216,6 +1228,12 @@ struct SlotMark {
     uint32_t crc;       // of the project bytes
     uint32_t markCrc;   // of the mark so far: the count decides which file is the project, so one bad bit in it must not
 };
+// The kept work's place, between its project and its mark: one file, so the two never disagree.
+struct WorkMark {
+    char magic[4];
+    int16_t slot, starter;
+    uint32_t edited;
+};
 constexpr const char* kSlotExt[2] = {".DBP", ".BAK"};
 
 struct SlotFile {
@@ -1273,7 +1291,10 @@ bool Card::slotInfo(int slot, SlotInfo& out) {
     return ok;
 }
 
-bool Card::saveSlot(int slot, const Project& pj, const SampleLib& lib) {
+bool Card::saveSlot(int slot, const Project& pj, const SampleLib& lib) { return writeSlot(slot, pj, lib, nullptr); }
+bool Card::keepWork(const Project& pj, const WorkPlace& at, const SampleLib& lib) { return writeSlot(kWorkSlot, pj, lib, &at); }
+
+bool Card::writeSlot(int slot, const Project& pj, const SampleLib& lib, const WorkPlace* at) {
     if (!beginWrite()) return false;
     SlotFile f[2];
     if (!lookAt(slot, 0, f[0]) || !lookAt(slot, 1, f[1])) return false;
@@ -1291,6 +1312,10 @@ bool Card::saveSlot(int slot, const Project& pj, const SampleLib& lib) {
     if (f_open(&gFile, path, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return false;
     FileSink sink(gFile);
     bool ok = writeProject(pj, sink, &lib);
+    if (at) {
+        const WorkMark w = {{'W', 'O', 'R', 'K'}, at->slot, at->starter, at->edited};
+        ok = ok && sink.write(&w, sizeof(w));
+    }
     SlotMark m;
     memcpy(m.magic, "DBGN", 4);
     m.generation = latest + 1;
@@ -1307,7 +1332,20 @@ bool Card::saveSlot(int slot, const Project& pj, const SampleLib& lib) {
     return true;
 }
 
-bool Card::loadSlot(int slot, Project& pj, Project& scratch, const SampleLib& lib, int& missing) {
+bool Card::loadSlot(int slot, Project& pj, Project& scratch, const SampleLib& lib, int& missing) { return readSlot(slot, pj, scratch, lib, missing, nullptr); }
+
+Card::Work Card::loadWork(Project& pj, Project& scratch, const SampleLib& lib, WorkPlace& at, int& missing) {
+    if (readSlot(kWorkSlot, pj, scratch, lib, missing, &at)) return Work::Loaded;
+    FILINFO fi;
+    char path[32];
+    for (const char* ext : kSlotExt) {
+        slotPath(path, kWorkSlot, ext);
+        if (mounted() && f_stat(path, &fi) == FR_OK && fi.fsize != 0) return Work::Damaged;   // (an empty one: the first ever, cut as it began)
+    }
+    return Work::None;
+}
+
+bool Card::readSlot(int slot, Project& pj, Project& scratch, const SampleLib& lib, int& missing, WorkPlace* at) {
     if (!mounted()) return false;
     SlotFile f[2];
     if (!lookAt(slot, 0, f[0]) || !lookAt(slot, 1, f[1])) return false;
@@ -1320,7 +1358,13 @@ bool Card::loadSlot(int slot, Project& pj, Project& scratch, const SampleLib& li
         slotPath(path, slot, kSlotExt[which]);
         if (f_open(&gFile, path, FA_READ) != FR_OK) return false;
         FileSource src(gFile);
-        const bool ok = readProject(src, scratch, pj, &lib, &missing);
+        bool ok = readProject(src, scratch, pj, &lib, &missing);
+        if (ok && at) {
+            WorkMark w;
+            ok = f[which].marked && f[which].projectBytes > sizeof(w) && f_lseek(&gFile, f[which].projectBytes - sizeof(w)) == FR_OK && src.read(&w, sizeof(w)) &&
+                 memcmp(w.magic, "WORK", 4) == 0;
+            if (ok) *at = {w.slot, w.starter, w.edited != 0};
+        }
         f_close(&gFile);
         if (ok) return true;
         f[which].whole = false;

@@ -108,6 +108,21 @@ class HostServices : public app::Services {
         card[slot] = sink.bytes;
         return true;
     }
+    // the work kept for the next start, and how often
+    std::vector<uint8_t> work;
+    app::WorkPlace workAt;
+    int keeps = 0;
+    app::Toast cardFault = app::Toast::None;   // why the card is not being written to
+    app::Toast cardProblem() override { return cardFault; }
+    bool keepWork(const app::Project& pj, const app::WorkPlace& at) override {
+        if (saveFails || pulled) return false;
+        MemSink sink;
+        if (!app::writeProject(pj, sink, lib)) return false;
+        work = sink.bytes;
+        workAt = at;
+        ++keeps;
+        return true;
+    }
     bool loadSlot(int slot, app::Project& pj, int& missing) {   // (what a test reads a slot back with)
         MemSource src(card[slot]);
         return app::readProject(src, scratch, pj, lib, &missing);

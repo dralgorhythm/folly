@@ -90,6 +90,7 @@ class Input {
     bool wakeAsked() const { return wakeAsked_; }
 
     // STOP (the left pad's first key) is down now: a by-hand board run ends when it is held (main.cpp sessionService)
+    bool shiftHeld() const { return (state_[Right] & 0x8000u) == 0; }   // SHIFT, the right pad's last key: held at power-on, the demo and not the last song (main.cpp)
     bool stopHeld() const { return (state_[Left] & 1u) == 0; }
 
     // from HAL_GPIO_EXTI_Callback
