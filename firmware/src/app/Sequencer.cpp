@@ -256,7 +256,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
     if (tp_.live.waiting()) { lastMs_ = nowMs; playLive(frames); }   // (before the steps: a tap and a step on one sample keep that order)
     landings_.take(tp_.landings);   // (a change posted in this block can land on a step in it)
     if (landings_.waiting()) tempEarly(end);
-    if (nGlide_) glide();
+    if (performers_.gliding()) performers_.glide(clock_);
     if (running_ && tp_.playGen != gen_) {   // STOP and PLAY again between two blocks: the old run ends here
         dropStarts();
         running_ = false;
@@ -267,9 +267,9 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         readTempo();
         tp_.extSteps = 0;   // (a clock's steps are for this run)
         if (running_) { dropStarts(); running_ = false; ending_ = false; tp_.shownStep = -1; }
-        if (drops_ != tp_.drops) { drops_ = tp_.drops; landings_ = Landings(); nGlide_ = 0; }   // (they were another song's)
+        if (drops_ != tp_.drops) { drops_ = tp_.drops; landings_ = Landings(); performers_.drop(); }   // (they were another song's)
         land(0, 0, true);   // stopped: nothing waits for a bar line that will not come
-        if (nGlide_) glidesEnd();
+        if (performers_.gliding()) performers_.glidesEnd();
         tp_.energy = ground().rest;
         deliver(end, nowMs);
         clock_ = end;
@@ -780,7 +780,7 @@ void Sequencer::phraseHits(int li, const Phrase& ph, int i, uint32_t place, core
 DBOY_COLD void Sequencer::landDue(core::Tick t, uint32_t place, bool all) {
     landings_.land(place, all, [&](const core::Landing& l) {
         if (l.kind == core::LandKind::TempRelease) tempLand(t, l);
-        else if (l.kind == core::LandKind::CardLand || l.kind == core::LandKind::CardLift) cardLand(t, l);
+        else if (l.kind == core::LandKind::CardLand || l.kind == core::LandKind::CardLift) performers_.cardLand(t, l, lastBarHits_);
         else if (l.kind == core::LandKind::Chord) harm_.tap(t, l);
         else if (l.kind == core::LandKind::KitSwap) kitLand(t, l);
         else if (l.kind == core::LandKind::PhraseNow) { if (l.a < kLanes) { latchPhrase(l.a); probe(ProbeKind::Landing, t, (int)l.kind, l.a, 0); } }
@@ -797,36 +797,6 @@ DBOY_COLD void Sequencer::kitLand(core::Tick t, const core::Landing& l) {
         probe(ProbeKind::Landing, t, (int)l.kind, l.a, l.v & 0xff);
     } else k.engineLanes = 0;
     k.landed = (uint8_t)l.v;   // (after engineLanes: settleKitSwap reads it once it sees this)
-}
-
-// ---- cards (app/Cards.h). A card lands and lifts on its step line, like any change; a ramp steps and a spent LIFE lifts at each step line,
-// before that line's landings, so a card's steps count from the line after it landed and a lift plays from the line it falls on.
-
-DBOY_COLD void Sequencer::cardLand(core::Tick t, const core::Landing& l) {
-    CardTable& c = tp_.cards;
-    if (l.kind == core::LandKind::CardLand) {
-        const CardDef* d = cardById(l.v);
-        if (!d) return;
-        if (c.land(pj_, l.v, cardCtx(l.a))) probe(ProbeKind::CardLand, t, (int)d->slot, l.v >> 8, l.v & 0xff);
-        else {   // nothing for it to change here: the table is as it was, and the panel says so (the card stays in the hand)
-            tp_.cardRefused = l.v;
-            tp_.cardRefusals = tp_.cardRefusals + 1;
-        }
-        return;
-    }
-    if (l.a >= kTableSlots) return;
-    const uint16_t id = c.idAt((CardSlot)l.a);
-    if (c.lift(pj_, (CardSlot)l.a, cardCtx(c.slot((CardSlot)l.a).coveredSel))) probe(ProbeKind::CardLift, t, l.a, id >> 8, id & 0xff);
-}
-
-void Sequencer::cardsMove(core::Tick t, uint32_t place) {
-    CardTable& c = tp_.cards;
-    uint16_t was[kTableSlots];
-    for (int s = 0; s < kTableSlots; ++s) was[s] = c.idAt((CardSlot)s);
-    for (uint32_t b = c.step(pj_, place, cardCtx(0)); b; b &= b - 1) {
-        const int s = __builtin_ctz(b);
-        probe(ProbeKind::CardLift, t, s, was[s] >> 8, was[s] & 0xff);
-    }
 }
 
 // A lane a card halves (every other step line plays the next step, held twice as long) or doubles (two steps a line, the second half a step
@@ -846,8 +816,13 @@ void Sequencer::ratedStep(int li, int len, int mode, core::TickPos at, uint32_t 
     }
 }
 
-// ---- TEMP (app/Temp.h). A release lands like any change, on its step line; when that line falls inside a block, tempEarly lands it at the
+// ---- TEMP (app/Temp.h, app/Performers.h). A release lands like any change, on its step line; when that line falls inside a block, tempEarly lands it at the
 // block's start instead (at most a block, 0.7 ms, early), so the values are home in the recompose that block's notes play from.
+
+DBOY_COLD void Sequencer::tempLand(core::Tick t, const core::Landing& l) {
+    if (performers_.tempLand(t, l, clock_, running_ ? stepSamples() * cap::kStepsPerBeat : 0)) worlds_.landShadows(t);   // (a shadowed slot hands back from here)
+    performers_.tempLanded(l);
+}
 
 DBOY_COLD void Sequencer::tempEarly(uint64_t end) {
     if (!running_ || !tp_.playing || tp_.playGen != gen_ || tp_.clockExt || ending_ || !landings_.has(core::LandKind::TempRelease)) return;
@@ -856,56 +831,6 @@ DBOY_COLD void Sequencer::tempEarly(uint64_t end) {
     const core::Tick t = core::tickOf(next, 0);
     landings_.landIf((uint32_t)tp_.pstep, false, [](const core::Landing& l) { return l.kind == core::LandKind::TempRelease; },
                      [&](const core::Landing& l) { tempLand(t, l); });
-}
-
-DBOY_COLD void Sequencer::tempLand(core::Tick t, const core::Landing& l) {
-    TempLog& lg = tp_.temp;
-    if (l.v == lg.cancelled) { lg.landed = (uint8_t)l.v; return; }   // taken back: TEMP was pressed again before it landed, the hold goes on
-    if (nGlide_) glidesEnd();
-    const bool glides = l.a && running_;
-    for (int i = 0, n = lg.n; i < n; ++i) {
-        const TempEdit& e = lg.e[i];
-        if (glides && e.glide && e.wide == 2) {
-            const int16_t now = (int16_t)tempGet(pj_, e);
-            glides_[nGlide_++] = Glide{e.off, now, e.home, now};
-        } else {
-            tempPut(pj_, e, e.home);
-        }
-    }
-    lg.gliding = nGlide_ > 0;
-    glideFrom_ = clock_;
-    glideLen_ = (uint32_t)(stepSamples() * cap::kStepsPerBeat);   // a beat at the tempo it lands in
-    if (!glideLen_) glideLen_ = 1;
-    worlds_.landShadows(t);   // (a shadowed slot hands back from here)
-    probe(ProbeKind::Landing, t, (int)l.kind, l.a, l.v & 0xff);
-    __atomic_thread_fence(__ATOMIC_SEQ_CST);   // (the log is read before the main loop may take it back)
-    lg.landed = (uint8_t)l.v;
-}
-
-DBOY_COLD void Sequencer::glide() {
-    if (tp_.temp.held) { glidesEnd(); return; }   // a new hold starts from home
-    const double p = (double)(clock_ - glideFrom_) / (double)glideLen_;
-    int k = 0;
-    for (int i = 0; i < nGlide_; ++i) {
-        Glide& g = glides_[i];
-        const TempEdit e{g.off, 0, 2, 0};
-        if (tempGet(pj_, e) != g.last) continue;   // the player turned it on the way: theirs now
-        const int v = p >= 1.0 ? g.to : g.from + (int)((g.to - g.from) * p);
-        tempPut(pj_, e, v);
-        g.last = (int16_t)v;
-        if (p < 1.0) glides_[k++] = g;
-    }
-    nGlide_ = k;
-    tp_.temp.gliding = k > 0;
-}
-
-DBOY_COLD void Sequencer::glidesEnd() {
-    for (int i = 0; i < nGlide_; ++i) {
-        const TempEdit e{glides_[i].off, 0, 2, 0};
-        if (tempGet(pj_, e) == glides_[i].last) tempPut(pj_, e, glides_[i].to);
-    }
-    nGlide_ = 0;
-    tp_.temp.gliding = 0;
 }
 
 int Sequencer::locksAhead(int li, Lock* out) const {

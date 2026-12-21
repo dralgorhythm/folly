@@ -45,6 +45,13 @@ class FxSection {
     void setDuck(float releaseMs, float depth01) { duck_.set(releaseMs, depth01); }
     float duckLevel() const { return duck_.level(); }
     void skipDuckHits() { duck_.endCall(); }   // a block the section sat out: its starts are over
+    // A stem: COMP is the mix's, and one lane alone would work it differently. Taken out as the governor's CompOff takes it.
+    void leaveCompOut(bool on) {
+        const uint16_t bit = 1u << 14;   // cost::Action::CompOff, as apply() reads it
+        compOut_ = on;
+        degFx_ = (uint16_t)(on ? degFx_ | bit : degFx_ & ~bit);
+        degDirty_ = true;
+    }
     // PUNCH on the whole mix, after the returns and before COMP (fx/FxPunch.h): amount -1000..1000, 0 off; reso 0..1000
     // (the project's PUNCH arrives through apply(): these are the direct hooks for tests and the browser, overwritten by the next apply)
     void setPunch(int amount, int reso) { punch_.set(amount, reso); }
@@ -130,6 +137,7 @@ class FxSection {
     bool haveApplied_ = false;
     uint16_t degFx_ = 0, degAmp_[kSounds] = {};
     bool degDirty_ = false;
+    bool compOut_ = false;   // leaveCompOut (here it fits beside the others: a longer section moves render()'s offsets, and ITCM is full)
     Smooth byp_[EFFECTS];
     Smooth width_;              // the master WIDTH's side gain (app::mixWidth): 1 is no stage at all       // 1: in use, 0: bypassed by the degrade ladder
     bool wasByp_[EFFECTS] = {};

@@ -29,11 +29,17 @@ constexpr double kRate = 48000.0, kFloorDb = -70.0;   // a change quieter than t
 constexpr int kBlock = 32, kKick = 0, kTone = 1, kGate = 120, kBlocks = 1200;   // 0.8 s: two kicks and a delay's first repeats
 int failures = 0, checks = 0;
 
-// A dry two-lane song: a kick, and a held PRISM note under each kick (the lane the values are turned on).
-void scene(Project& pj) {
+// A dry two-lane song: a kick, and a held note under each kick (the lane the values are turned on: a synth's, or a sampler's).
+void scene(Project& pj, UnitId engine = core::unit::Prism) {
     makeProject(pj, engines::paramsOf);
     makeSound(pj.sounds[kKick], core::unit::Drum, engines::paramsOf);
-    makeSound(pj.sounds[kTone], core::unit::Prism, engines::paramsOf);
+    makeSound(pj.sounds[kTone], engine, engines::paramsOf);
+    if (engine == core::unit::Sampler) {   // a sampler's values as a new one has them (its pages, and GLOBAL's)
+        int16_t synth[kSynthPages][kParamsPerPage], *v = pj.sounds[kTone].params;
+        defaultSynthPages(synth);
+        defaultLanePages(reinterpret_cast<int16_t(*)[kParamsPerPage]>(v));
+        memcpy(v + PG_GLOB * kParamsPerPage, synth[PG_GLOB], sizeof(synth[PG_GLOB]));
+    }
     pj.bpm = 120;
     Ground& g = pj.grounds[0];
     for (const int l : {kKick, kTone}) {
@@ -90,18 +96,21 @@ void prepareColour(Project& pj, int i) {
     if (i == col::RESO || i == col::ENV) c[col::FILTER] = -500;
     if (i == col::ENV_DECAY) { c[col::FILTER] = -600; c[col::ENV] = 800; }
 }
-void testColour() {
+void testColour(UnitId engine, const char* what) {
     static Project base, turned;
+    char locked[48];
+    snprintf(locked, sizeof(locked), "a step's lock on %s", what);
     for (int i = 0; i < col::kParams; ++i) {
         const core::ParamDef& d = col::kParamDefs[i];
-        scene(base);
+        if (engine == core::unit::Sampler && i == col::DRIFT) continue;   // DRIFT moves an engine's notes; a sampler lane has no DRIFT knob (docs/CONTROLS.md)
+        scene(base, engine);
         prepareColour(base, i);
         const int16_t to = farEnd(base.sounds[kTone].colour[i], d.lo, d.hi);
         turned = base;
         turned.sounds[kTone].colour[i] = to;
-        expect("COLOUR", d.name, base, turned);
+        expect(what, d.name, base, turned);
         turned = base;
-        if (setLock(turned.grounds[0], stepPos(kTone, 0), (uint8_t)(kLockColour + i), to)) expect("a step's lock on COLOUR", d.name, base, turned);
+        if (setLock(turned.grounds[0], stepPos(kTone, 0), (uint8_t)(kLockColour + i), to)) expect(locked, d.name, base, turned);
         else { ++failures; printf("  FAIL COLOUR %s does not lock\n", d.name); }
     }
 }
@@ -157,13 +166,36 @@ void testKickLocksItsPump() {
     for (int i = 0; i < 16; i += 4) setLock(turned.grounds[0], stepPos(kKick, i), (uint8_t)(kLockFx + row), 100);
     expect("DUCK DEPTH", "locked on the kick's own steps", base, turned);
 }
+
+// LEVEL is a fader on a sampler lane too: the same sound, lower by what it says, also through a driven amp
+void testSamplerFader() {
+    static Project base, turned;
+    for (const int amp : {0, 2}) {
+        scene(base, core::unit::Sampler);
+        base.sounds[kKick].mute = 1;
+        base.fx.amp[kTone][0] = (int16_t)amp;
+        base.sounds[kTone].colour[col::LEVEL] = -200;   // (under the limiter)
+        turned = base;
+        turned.sounds[kTone].colour[col::LEVEL] = -320;
+        const std::vector<float> x = render(base), y = render(turned);
+        double a = 0, b = 0;
+        for (size_t i = 0; i < x.size(); ++i) { a += x[i] * x[i]; b += y[i] * y[i]; }
+        const double db = 10 * log10((b + 1e-20) / (a + 1e-20));
+        ++checks;
+        if (fabs(db + 12) < 0.1) continue;
+        ++failures;
+        printf("  FAIL a sampler's LEVEL 12 dB down%s: %.1f dB\n", amp ? " through its amp" : "", db);
+    }
+}
 }  // namespace
 
 int audibleFailures() {
     static Project a;
     scene(a);
     if (changeDb(a, a) > -150) { printf("  FAIL the same song renders differently twice\n"); return 1; }
-    testColour();
+    testColour(core::unit::Prism, "COLOUR");
+    testColour(core::unit::Sampler, "a sampler's COLOUR");
+    testSamplerFader();
     testFx();
     testKickLocksItsPump();
     printf("audible: %d of %d settings change the sound\n", checks - failures, checks);

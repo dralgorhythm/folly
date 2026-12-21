@@ -44,8 +44,8 @@ struct FileSink : ByteSink {
     bool write(const void* d, size_t n) override { return f.write(d, n); }
 };
 
-// The Ground once through (`song` names it: songs went with the SONG key, L11)
-uint32_t songLength(const Project& pj, int song) { return (uint32_t)(pj.grounds[song].bars * cap::kStepsPerBar * 60.0 / app::bpmOf(pj, pj.grounds[song]) / 4.0 * kRate); }
+// The Ground once through, in frames: where its first step would come round again (`song` names it: songs went with the SONG key, L11)
+double songLength(const Project& pj, int song) { return (pj.grounds[song].bars * cap::kStepsPerBar * 60.0 / app::bpmOf(pj, pj.grounds[song]) / 4.0 * kRate); }
 
 }  // namespace
 
@@ -93,6 +93,7 @@ bool SongExport::start(int kind, int song) {
 void SongExport::beginPass() {
     tp_.playing = 0;
     inst_.stopAllSound();
+    inst_.setOnlyLane(lane_);   // (before the drain: COMP is out by the time the song starts)
     drain_ = true;
     drained_ = 0;
     tail_ = false;
@@ -105,10 +106,9 @@ void SongExport::beginPass() {
 void SongExport::startSong() {
     drain_ = false;
     inst_.clearFx();
-    inst_.setOnlyLane(lane_);
     inst_.reseed();
     tp_.pat = (uint8_t)song_;
-    tp_.nextPat = -1;
+    tp_.nextPat = (int8_t)song_;   // (as if this Ground were queued again: a first step that plays ahead of its line is not read for the next time round)
     tp_.jumpTo = -1;
     tp_.pstep = 0;
     tp_.gstep = -1;
@@ -228,7 +228,8 @@ bool SongExport::step(ExportStatus& s, int blocks) {
             if (!files_.write(buffer_, (size_t)have_ * 4)) { finish(EXPORT_FAILED); s.result = result_; return false; }
             have_ = 0;
         }
-        if (tp_.playing && frames_ >= songFrames_) tp_.playing = 0;   // once through: a Ground loops for ever
+        // once through: a Ground loops for ever. Stopped before the block its first step comes round in, or that step would start in the file
+        if (tp_.playing && (double)(frames_ + kBlock) > songFrames_ - 0.5) tp_.playing = 0;
         if (!tp_.playing && !tail_) tail_ = true;
         if (tail_) {
             tailFrames_ += kBlock;
@@ -242,7 +243,7 @@ bool SongExport::step(ExportStatus& s, int blocks) {
             }
         }
     }
-    const uint32_t each = songFrames_ ? songFrames_ : 1, f = drain_ ? 0 : tp_.playing ? frames_ : each;
+    const uint32_t each = songFrames_ >= 1.0 ? (uint32_t)songFrames_ : 1, f = drain_ ? 0 : tp_.playing ? frames_ : each;
     const uint32_t part = f >= each ? 100 : (uint32_t)((uint64_t)f * 100 / each);
     s.percent = (uint8_t)((stem_ * 100 + part) / stems_);
     s.stem = (uint8_t)(stem_ + 1);
