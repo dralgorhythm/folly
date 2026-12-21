@@ -45,6 +45,9 @@ public:
         int16_t i16a = 0;
         int8_t i8a = 0;
         int16_t i16b = 0;
+        uint32_t mark = 0, saved = 0;   // projectMark: the project as the action left it (note), and as last saved before it (ProjectSnap, CardSave)
+        bool marked = false;
+        int8_t starter = 0;             // ProjectSnap: the Starter on NEW's row
     };
 
     // What an undo did, for the panel to put its own state straight.
@@ -73,6 +76,14 @@ public:
         static const Entry none;
         return n_ ? cur().e : none;
     }
+    // An undo that puts back more than one small thing takes everything done to it since along. `needsMark`: the top record is one of those and
+    // has not seen how its action left the project (`note` tells it); `changedSince`: the project is no longer as that action left it.
+    bool needsMark() const { return n_ && !entry().marked && takesMore(kind()); }
+    void note(uint32_t mark) {
+        cur().e.mark = mark;
+        cur().e.marked = true;
+    }
+    bool changedSince(uint32_t mark) const { return n_ && entry().marked && entry().mark != mark; }
     void clear() { if (n_) --n_; }   // drops the top record (a save whose file has gone)
     // A run of edits on one thing is one undo: is the top record the run for this?
     bool laneClearOf(int ground, int lane) const { const Entry& e = entry(); return e.kind == Kind::LaneClear && e.ground == ground && e.lane == lane; }
@@ -101,6 +112,7 @@ public:
         if (!n_) return;
         cur().e.label.clear();
         cur().e.label.add(label);
+        cur().e.marked = false;   // (the press changed the project again)
     }
     // A lane replaced (a paste): its sound, and in Ground `ground` its head, its steps and its locks.
     void laneSnap(const char* label, int ground, int lane, const Sound& sound, const Ground& g) {
@@ -176,8 +188,32 @@ public:
         remember(Kind::KitSnap, label);
         return true;
     }
-    void projectSnap(const char* label, int loadedSlot) {
-        remember(Kind::ProjectSnap, label).e.i8a = (int8_t)loadedSlot;
+    void projectSnap(const char* label, int loadedSlot, int starter = 0, uint32_t saved = 0) {
+        Entry& e = remember(Kind::ProjectSnap, label).e;
+        e.i8a = (int8_t)loadedSlot;
+        e.starter = (int8_t)starter;
+        e.saved = saved;
+    }
+    // The undo of a ProjectSnap when the song it leaves has been worked on: the two change places, so the next undo comes back to it (nothing
+    // else holds that song). `label`, `loadedSlot`, `starter`, `saved`: the song being left's, as projectSnap has them.
+    Result swapProject(Project& pj, EngineControl& engine, const char* label, int loadedSlot, int starter, uint32_t saved) {
+        Result r;
+        r.entry = entry();
+        r.done = true;
+        Level& l = cur();
+        {
+            const AudioHold hold(engine);
+            uint8_t *a = (uint8_t*)&pj, *b = (uint8_t*)l.project, t[256];   // count-ok: a stack chunk
+            for (size_t at = 0; at < sizeof(Project); at += sizeof(t)) {
+                const size_t n = sizeof(Project) - at < sizeof(t) ? sizeof(Project) - at : sizeof(t);
+                memcpy(t, a + at, n);
+                memcpy(a + at, b + at, n);
+                memcpy(b + at, t, n);
+            }
+        }
+        --n_;
+        projectSnap(label, loadedSlot, starter, saved);   // (the same level: it is the first free one)
+        return r;
     }
     // A slot deleted: its project, kept for the undo, and the slot loaded at the time. A save to that slot waiting below can no longer be
     // taken back (the file before it went with the delete): it goes.
@@ -189,9 +225,11 @@ public:
         e.i8a = (int8_t)wasLoaded;
     }
     // A save to a slot. An older save to it waiting below goes: the card keeps one file before the newest, so only the last save can be taken back.
-    void cardSave(const char* label, int slot) {
+    void cardSave(const char* label, int slot, uint32_t saved = 0) {   // `saved`: as last saved before this
         dropSaves(slot);
-        remember(Kind::CardSave, label).e.idx = (uint8_t)slot;
+        Entry& e = remember(Kind::CardSave, label).e;
+        e.idx = (uint8_t)slot;
+        e.saved = saved;
     }
     // The values of the effects view `view` (of row `part`: AMP and SENDS) a reset replaced: `n` of them.
     void fxSnap(const char* label, int view, int part, const int16_t* values, int n) {
@@ -310,7 +348,10 @@ public:
                 break;
             }
             case Kind::ProjectSnap:
-                if (l.project) pj = *l.project;
+                if (l.project) {
+                    const AudioHold hold(engine);
+                    pj = *l.project;
+                }
                 break;
             case Kind::KitSnap:
                 if (l.project) {
@@ -332,6 +373,10 @@ public:
     }
 
 private:
+    static constexpr bool takesMore(Kind k) {
+        return k == Kind::LaneClear || k == Kind::LaneSnap || k == Kind::GroundSnap || k == Kind::SoundPages || k == Kind::SoundEngine ||
+               k == Kind::ProjectSnap || k == Kind::CardSave || k == Kind::KitSnap;
+    }
     // One record: its entry and the snapshot its kind keeps (each kind writes only its own fields).
     struct Level {
         Entry e;

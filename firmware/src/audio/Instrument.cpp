@@ -438,7 +438,7 @@ void Instrument::midiNoteOff(int ch, int note) {
 void Instrument::releaseHeld(MidiHeld& m) {
     m.used = false;
     m.sustained = false;
-    if (!m.cathode) { sampler_[m.part].release(m.handle, 0); return; }
+    if (!m.engine) { sampler_[m.part].release(m.handle, 0); return; }
     Ev e{};
     e.on = 0;
     e.part = m.part;

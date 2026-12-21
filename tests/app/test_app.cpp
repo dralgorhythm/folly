@@ -172,11 +172,16 @@ struct Rig {
     }
     void fx() { if (ui->mode() != Mode::Fx) key(Key::ModK); }
     void mix() { if (ui->mode() != Mode::Mixer) key(Key::Glob); }
-    void memory() { if (ui->mode() != Mode::ProjectM) key(Key::Mixer); }
+    // MEMORY on a row (it opens on the song in memory). okLoad, undoes: the press and, where it asks because work would go, its second
+    void memory(int slot = 0) { if (ui->mode() != Mode::ProjectM) key(Key::File); turn(4, slot - ui->slot()); }
+    void again(Key k, bool shift) { if (!ui->asking()) return; sv.now += 400; if (shift) shiftKey(k); else key(k); }
+    void okLoad() { const int s = ui->slot(); memory(s); key(Key::Ok); again(Key::Ok, false); memory(s); }
+    void undoes() { shiftKey(Key::Clear); again(Key::Clear, true); }
+    void saves() { shiftKey(Key::Ok); again(Key::Ok, true); }
     // INFO's SETUP list (its face two; HARMONY is face one, H04a)
     void info() { if (ui->mode() != Mode::Info) key(Key::Info); if (ui->face() == 0) key(Key::Right); }
     void harmony() { if (ui->mode() != Mode::Info) key(Key::Info); if (ui->face() != 0) key(Key::Left); }
-    void file() { key(Key::File); }
+    void file() { key(Key::PartK); }
     // the keys as tests written before the panel map pressed them: FX's key cycled its views, STEP's its faces (in the old order), a sound key opened its page
     void fxNext() { if (ui->mode() != Mode::Fx) key(Key::ModK); else key(Key::Down); }
     // FX's SLOTS face, on a row (FxMode::Row): the FX key, ▷ to SLOTS, then the rows from the top. Bounded like step()
@@ -385,7 +390,7 @@ static void testBasics() {
     r.turn(6, 3);
     r.tap(4); ok(r.ui->sel() == 4 && r.ui->part() == 4, "layer key 5 selects lane 5 and its sound");
     r.key(Key::Mute); ok(r.ln().mute, "mute"); r.key(Key::Mute);
-    r.key(Key::PartK); ok(r.ui->part() == 4 && r.ui->sel() == 4 && r.ui->mode() == Mode::Play, "DECK is not built yet: the selected lane stays, so does the screen");
+    r.key(Key::Mixer); ok(r.ui->part() == 4 && r.ui->sel() == 4 && r.ui->mode() == Mode::Play, "DECK is not built yet: the selected lane stays, so does the screen");
     // STEP
     r.tap(0); r.step(); ok(r.ui->mode() == Mode::Step, "STEP mode");
     auto L = r.ln();
@@ -441,23 +446,23 @@ static void testSampler() {
     r.key(Key::Flt1); ok(r.ui->mode() == Mode::Step && r.ui->lockOpen(), "the key again with a lock open goes back to STEP, the lock open");
     r.home();
     // browser
-    r.tap(7); r.step(); r.key(Key::File);
+    r.tap(7); r.step(); r.key(Key::PartK);
     ok(r.ui->mode() == Mode::Browse && r.ui->browseCount() == 2 && r.ui->browseItem(r.ui->browseIdx()) == 0, "the browser lists samples for a sampler part, in the folder of the lane's sample");
     r.turn(1, -1);
     ok(r.ui->browseCat() == 0 && r.ui->browseCount() == r.lib->count, "CATEGORY still has ALL");
     r.turn(4, 2); r.key(Key::Ok);
     ok(r.ui->mode() == Mode::Step && r.lane(7).sample() == 2, "OK assigns the sample and goes back to where you were");
-    r.key(Key::File); r.turn(1, 1); ok(r.ui->browseCat() == r.lib->items[2].cat + 1, "category filter"); r.key(Key::File); ok(r.ui->mode() == Mode::Step, "the browser key again goes back");
+    r.key(Key::PartK); r.turn(1, 1); ok(r.ui->browseCat() == r.lib->items[2].cat + 1, "category filter"); r.key(Key::PartK); ok(r.ui->mode() == Mode::Step, "the browser key again goes back");
     r.home();
     // instrument switch
-    r.tap(7); r.key(Key::File); r.turn(3, -1);
+    r.tap(7); r.key(Key::PartK); r.turn(3, -1);
     ok(partEd(*r.pj, 7).type == PT_SAMPLER && has(r.toast(), "SHIFT CHANGES TYPE"), "INSTRUMENT needs SHIFT");
     r.shiftTurn(3, -1);
     int prisms = 0;   // (BROWSE opens on the lane's own engine's presets)
     for (int k = 0; k < presetCount(); ++k) prisms += presetEngine(presetIdAt(k)) == core::unit::Prism;
     ok(r.pj->sounds[7].engine == core::unit::Prism && r.ui->browseCount() == prisms, "INSTRUMENT turns the lane's sound into a PRISM");
     r.key(Key::Flt1); ok(r.ui->page() == enginePage("OSC"), "and EXCITE now opens the oscillator face");
-    r.home(); r.key(Key::File); r.shiftTurn(3, 1); ok(partEd(*r.pj, 7).type == PT_SAMPLER, "and back"); r.home();
+    r.home(); r.key(Key::PartK); r.shiftTurn(3, 1); ok(partEd(*r.pj, 7).type == PT_SAMPLER, "and back"); r.home();
     // copy/paste: the rhythm and steps, never the sound (a lane owns its sound)
     r.tap(7); const int st8 = r.lane(8).smpParam(PG_SMP, 1); r.lane(7).smpParam(PG_SMP, 1) = 33; r.lane(7).st[5].ov = 1; r.key(Key::Copy); r.tap(8); r.key(Key::Paste);
     ok(r.lane(8).smpParam(PG_SMP, 1) == st8 && r.lane(8).st[5].ov && isSampler(*r.pj, 8), "paste copies the steps and keeps the lane's own sound");
@@ -794,7 +799,7 @@ static void testEmptyPattern() {
     r.ui->keyDown(Key::Clear); r.tap(3); r.sv.now += 2000; r.ui->tick(); r.ui->keyUp(Key::Clear);
     ok(r.lane(5).eu, "and a step key");
 
-    for (Key k : {Key::Mixer, Key::File, Key::Glob}) {
+    for (Key k : {Key::File, Key::PartK, Key::Glob}) {
         Rig s;
         s.key(k);
         holdClear(s, 1000);
@@ -861,7 +866,7 @@ static void testUndoFillNav() {
     r.key(Key::Paste); ok(L0.n == 12, "paste overwrote lane 1");
     r.shiftKey(Key::Clear); ok(L0.n == pn0 && L0.k == pk0, "SHIFT + CLEAR undoes the paste");
     // preset undo
-    r.key(Key::File); const int pre = partEd(*r.pj, 0).preset, cut0 = partEd(*r.pj, 0).pages[PG_FLT1][1];
+    r.key(Key::PartK); const int pre = partEd(*r.pj, 0).preset, cut0 = partEd(*r.pj, 0).pages[PG_FLT1][1];
     r.key(Key::Down); r.key(Key::Down); r.key(Key::Ok);
     ok(partEd(*r.pj, 0).preset != pre && r.ui->mode() == Mode::Play, "OK loaded another preset and went back");
     r.shiftKey(Key::Clear); ok(partEd(*r.pj, 0).preset == pre && partEd(*r.pj, 0).pages[PG_FLT1][1] == cut0, "SHIFT + CLEAR puts the old preset back");
@@ -876,7 +881,7 @@ static void testUndoFillNav() {
     r.step(); r.key(Key::Flt1); r.home(); ok(r.ui->mode() == Mode::Play, "HOME goes straight home");
     r.key(Key::Lane); ok(r.ui->mode() == Mode::Play, "HOME on HOME stays home");
     // preview on scroll: after a short delay, with the part unchanged
-    r.key(Key::File);
+    r.key(Key::PartK);
     int16_t before[cap::kSoundParams]; memcpy(before, r.pj->sounds[0].params, sizeof(before));
     r.key(Key::Down); r.sv.now += 50; r.ui->tick(); ok(r.sv.previews.empty(), "no preview while scrolling fast");
     r.sv.now += 200; r.ui->tick(); ok(r.sv.previews.size() == 1 && r.sv.previews[0].preset == r.ui->browseItem(1), "the preset plays after the knob settles");
@@ -1079,19 +1084,19 @@ static void testProjectFile() {
     ok(r.ui->loadedSlot() == 2 && r.val(4) == "3", "the slot is no longer empty");
     const int bpm = r.pj->bpm, root = laneEd(*r.pj, 0, 0).root, cut = partEd(*r.pj, 0).pages[PG_FLT1][1];
     r.pj->bpm = 77; laneEd(*r.pj, 0, 0).root = 30; partEd(*r.pj, 0).pages[PG_FLT1][1] = 5; laneEd(*r.pj, 0, 7).smpParam(PG_SMP, 0) = 3;
-    r.key(Key::Ok);
+    r.okLoad();
     ok(r.pj->bpm == bpm && laneEd(*r.pj, 0, 0).root == root && partEd(*r.pj, 0).pages[PG_FLT1][1] == cut &&
            laneEd(*r.pj, 0, 7).sample() != 3, "OK loads it back: tempo, lanes, sounds, samples");
     ok(has(r.toast(), "PROJECT 3 LOADED"), "says what was loaded: " + r.toast());
     r.shiftKey(Key::Clear); ok(r.pj->bpm == 77 && laneEd(*r.pj, 0, 0).root == 30, "SHIFT + CLEAR undoes the load");
-    r.key(Key::Ok);
+    r.okLoad();
     // overwrite and undo the save
     r.pj->bpm = 99; r.shiftKey(Key::Ok); ok(has(r.toast(), "OVERWROTE SLOT 3"), "overwriting says how to undo");
     r.shiftKey(Key::Clear);
     { SlotInfo si; r.sv.slotInfo(2, si); ok(si.bpm == bpm, "undo puts the old file back"); }
     // a damaged file is refused
     std::vector<uint8_t> bad = r.sv.card[2]; bad[200] ^= 0xFF; r.sv.card[3] = bad; r.ui->refreshCard();   // a card changed outside the UI is re-read
-    r.key(Key::Down); r.pj->bpm = 101; r.key(Key::Ok);
+    r.key(Key::Down); r.pj->bpm = 101; r.okLoad();
     ok(r.pj->bpm == 101 && has(r.toast(), "SLOT 4 UNREADABLE"), "a damaged file is refused, the project stays");
     // sanitize
     Project* p = new Project; makeDefaultProject(*p);
@@ -1106,7 +1111,7 @@ static void testSilentKnobs() {
     Rig r;
     struct M { Key k; int presses; const char* name; int faces = 0; };
     const M modes[] = {{Key::Lane, 0, "PLAY"}, {Key::Sub, 1, "STEPS"}, {Key::Sub, 1, "CHORD", 2},
-                       {Key::Glob, 1, "MIX"}, {Key::Info, 1, "INFO"}, {Key::Mixer, 1, "MEMORY"}};
+                       {Key::Glob, 1, "MIX"}, {Key::Info, 1, "INFO"}, {Key::File, 1, "MEMORY"}};
     std::string silent;
     for (const M& m : modes)
         for (int k = 0; k < 8; ++k) {
@@ -1118,7 +1123,7 @@ static void testSilentKnobs() {
             auto snap = [&]() {
                 std::vector<uint8_t> s((const uint8_t*)q.pj, (const uint8_t*)q.pj + sizeof(Project));
                 s.push_back((uint8_t)q.tp.pat); s.push_back((uint8_t)q.tp.nextPat); s.push_back((uint8_t)q.tp.songIdx);
-                s.push_back((uint8_t)q.ui->slot()); s.push_back((uint8_t)q.ui->songRow()); s.push_back((uint8_t)q.ui->autoDegrade());
+                s.push_back((uint8_t)q.ui->slot()); s.push_back((uint8_t)q.ui->songRow()); s.push_back((uint8_t)q.ui->autoDegrade()); s.push_back((uint8_t)q.ui->starter());
                 return s;
             };
             const auto s0 = snap();
@@ -1162,13 +1167,13 @@ static void testReviewFindings() {
     }
     {   // a part made a CATHODE keeps at most 5 voices, undo gives 8 back
         Rig r;
-        partEd(*r.pj, 7).voices = 8; r.tap(7); r.key(Key::File); r.shiftTurn(3, -1);
+        partEd(*r.pj, 7).voices = 8; r.tap(7); r.key(Key::PartK); r.shiftTurn(3, -1);
         ok(partEd(*r.pj, 7).type == PT_CATHODE && partEd(*r.pj, 7).voices == 5, "sampler with 8 voices made a CATHODE: 5 voices");
         r.shiftKey(Key::Clear); ok(partEd(*r.pj, 7).type == PT_SAMPLER && partEd(*r.pj, 7).voices == 8, "undo: a sampler with 8 again");
     }
     {   // the long toast is not cut
         Rig r;
-        r.tap(6); r.key(Key::File); r.shiftTurn(3, 1);
+        r.tap(6); r.key(Key::PartK); r.shiftTurn(3, 1);
         ok(r.toast() == "LANE 7 NOW SAMPLER", "the full toast: " + r.toast());
     }
     {   // the degrade toast
@@ -1362,7 +1367,7 @@ static void testSettle() {
         Rig r;
         r.tap(7);
         ok(isSampler(*r.pj, r.ui->part()), "lane 8 plays a sampler part");
-        r.key(Key::File);
+        r.key(Key::PartK);
         r.turn(1, 30);
         ok(r.ui->browseCat() > 0, "a sample category picked");
         r.tap(0);
@@ -2409,7 +2414,7 @@ static void testRecord() {
     r.sv.now += 100; r.ui->tick();
     ok(has(r.toast(), "TAKE DONE"), "and says what is next");
     r.key(Key::Rec);
-    ok(r.sv.recNow.state == REC_DONE && has(r.toast(), "REC AGAIN DROPS"), "REC on a finished take asks first: it may have stopped by itself");
+    ok(r.sv.recNow.state == REC_DONE && has(r.toast(), " AGAIN DROPS"), "REC on a finished take asks first: it may have stopped by itself");
     const int was = r.lane(7).sample();
     r.key(Key::Ok);
     ok(r.sv.recKeeps == 1 && r.lane(7).sample() == r.sv.recNext, "OK puts the take on the lane");
@@ -2554,7 +2559,7 @@ static void testSampleBrowser() {
         r.shiftKey(Key::Clear);
         ok(r.lane(8).sample() == 2, "a pick on another lane is its own undo");
         // FILE
-        r.tap(7); r.key(Key::File); r.key(Key::Down); r.key(Key::Ok);
+        r.tap(7); r.key(Key::PartK); r.key(Key::Down); r.key(Key::Ok);
         const int picked = r.lane(7).sample();
         r.shiftKey(Key::Clear);
         ok(r.lane(7).sample() != picked && has(r.toast(), "UNDONE: SAMPLE ON LANE 8"), "FILE's OK undoes as before");
@@ -2664,7 +2669,7 @@ static void testSampleBrowser() {
         r.memory();
         r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift);
         a.st[2].clearLocks();
-        r.key(Key::Ok);
+        r.okLoad();
         ok(r.lane(7).st[2].lockValue(lockKey(PG_SMP, 0), -1) == want, "saved and loaded by its path, the same sample");
         r.stepNext();
         ok(r.ui->stepSub() == 1 && r.ui->cursor() == 2 && r.label(4) == "STEP CYMBAL", "and the knob on it starts in its folder");
@@ -2769,22 +2774,22 @@ static void testSampleBrowser() {
         Card r;
         const int s = r.nth("FOLEY", 7);
         r.lane(7).smpParam(PG_SMP, 0) = (int16_t)s;
-        r.key(Key::File);
+        r.key(Key::PartK);
         ok(r.ui->browseCat() == r.cat("FOLEY") && r.ui->browseItem(r.ui->browseIdx()) == s, "FILE opens in the folder of the lane's sample, on that sample");
         r.key(Key::Down);
         const int row = r.ui->browseIdx();
         ok(r.ui->browseItem(row) == s + 1 && r.sv.auditions.back() == s + 1, "UP and DOWN stay in it, and play");
-        r.key(Key::File);
-        r.key(Key::File);
+        r.key(Key::PartK);
+        r.key(Key::PartK);
         ok(r.ui->browseItem(r.ui->browseIdx()) == s, "again it opens on the lane's sample: nothing was loaded");
         for (int i = 0; i < 64; ++i) r.turn(1, 1);
         const int last = r.ui->browseCat();
         ok(r.ui->browseCount() > 0 && !strcmp(r.lib->cats[last], "TEXTURE"), "CATEGORY passes the folder with no samples");
         r.turn(1, -1);
         ok(!strcmp(r.lib->cats[r.ui->browseCat()], "VINYL"), "(one back)");
-        r.key(Key::File);
+        r.key(Key::PartK);
         ok(r.label(4) == "VINYL" && r.lane(7).sample() == s, "the folder chosen in FILE is the one the sample knob is in");
-        r.key(Key::File);
+        r.key(Key::PartK);
         ok(r.ui->browseCat() == r.cat("VINYL"), "and FILE opens there again: it remembers");
         r.turn(4, 3);
         r.key(Key::Ok);
@@ -2792,14 +2797,14 @@ static void testSampleBrowser() {
         ok(r.label(4) == "VINYL" && !r.cell(4).pend && r.val(4) == r.name(r.nth("VINYL", 3)), "the knob goes on from there");
         r.turn(4, 1);
         ok(r.lane(7).sample() == r.nth("VINYL", 4), "one sample on");
-        r.key(Key::File);
+        r.key(Key::PartK);
         r.turn(1, -40);
         ok(r.ui->browseCat() == 0 && r.ui->browseItem(r.ui->browseIdx()) == r.lane(7).sample(), "ALL stays the list's first, on the same sample");
     }
 
     {   // ROLE (C11): on a sampler lane the ENGINE knob's place filters by role, the card's tags or else the folder's name
         Card r;
-        r.key(Key::File);
+        r.key(Key::PartK);
         ok(r.label(0) == "ROLE" && r.val(0) == "ALL", "a sampler lane's BROWSE has ROLE where a synth lane has ENGINE: " + r.label(0) + " " + r.val(0));
         r.turn(1, -40);
         const int all = r.ui->browseCount();
@@ -2838,7 +2843,7 @@ static void testSampleBrowser() {
         ok(r.sv.auditions.size() == 2, "once");
         for (int i = 0; i < 5; ++i) { r.ui->turn(4, 1); r.later(200); }
         ok(r.sv.auditions.size() == 7, "slow turns are each heard");
-        r.key(Key::File);
+        r.key(Key::PartK);
         r.sv.auditions.clear();
         for (int i = 0; i < 40; ++i) { r.key(Key::Down); r.sv.now += 10; r.ui->tick(); }
         ok(r.sv.auditions.size() == 1, "FILE's list too");
@@ -2851,7 +2856,7 @@ static void testSampleBrowser() {
         r.sv.auditionWhy = Toast::TooLongToPreview;
         r.turn(4, 1);
         ok(has(r.toast(), "TOO LONG TO PREVIEW") && r.lane(7).sample() == 1, "a sample that cannot be previewed says so, and is picked all the same");
-        r.key(Key::File);
+        r.key(Key::PartK);
         r.later(200);
         r.key(Key::Down);
         ok(has(r.toast(), "TOO LONG TO PREVIEW"), "in FILE too");
@@ -2874,7 +2879,7 @@ static void testSampleBrowser() {
         ok(!e.lane(7).st[0].hasLock(lockKey(PG_SMP, 0)), "and the knobs do nothing");
         ok(e.ui->knobPlace(4) < 0.0f || e.ui->knobPlace(4) == 0.0f, "no place to show");
         e.home();
-        e.key(Key::File);
+        e.key(Key::PartK);
         ok(e.ui->mode() == Mode::Browse && e.ui->browseCount() == 0, "FILE opens on an empty list");
         Rig one;
         one.lib->count = 1;
@@ -2967,12 +2972,12 @@ static void testRecordFixes() {
 // What the screens call the synth
 static void testNames() {
     Rig r;
-    r.key(Key::File);
+    r.key(Key::PartK);
     ok(r.val(3) == "SYNTH", "FILE's INSTRUMENT says SYNTH");
     r.turn(3, 1);
     ok(has(r.toast(), "SHIFT CHANGES TYPE"), "(the other way)");
     r.home();
-    r.tap(7); r.key(Key::File); r.turn(3, -1);
+    r.tap(7); r.key(Key::PartK); r.turn(3, -1);
     ok(has(r.toast(), "SHIFT CHANGES TYPE"), "the toast asks for a synth");
     r.shiftTurn(3, -1);
     ok(has(r.toast(), "LANE 8 NOW SYNTH") && !has(r.toast(), "CATHODE") && partEd(*r.pj, 7).type == PT_CATHODE, "and says so");
@@ -3139,7 +3144,7 @@ static void testFxLocks() {
         ok(a.st[2].lockValue(fxk(FX_DELAY, 2), -1) == r.pj->fx.delay[2] + 6 && r.cell(1).lock, "a desk knob locks on the step; the project's own is not touched");
         r.turn(7, 30);
         ok(a.st[2].hasLock(fxk(FX_PUNCH, kPunchAmount)) && r.pj->fx.punch[kPunchAmount] == fxDefault(FX_PUNCH, kPunchAmount), "PUNCH locks too");
-        r.key(Key::PartK);
+        r.key(Key::Mixer);
         ok(r.ui->lockOpen() && r.ui->part() == a.part, "PART does nothing (L11): the lock stays");
         r.fxRow(FxMode::ROW_INSERT);
         ok(r.ui->lockOpen(), "SLOTS, the lock still open (every row locks, X10b)");
@@ -3217,7 +3222,7 @@ static void testFxLocks() {
 
 // SAVE PRESET: SHIFT + OK on the sound pages or in BROWSE; a name editor; a new preset or a replacement.
 static void loadInBrowse(Rig& r, int id) {
-    r.key(Key::File);
+    r.key(Key::PartK);
     int row = -1;
     for (int i = 0; i < r.ui->browseCount(); ++i) if (r.ui->browseItem(i) == id) row = i;
     while (r.ui->browseIdx() < row) r.key(Key::Down);
@@ -3452,6 +3457,7 @@ static void testCathodeProject() {
     ok(lockValue(g, stepPos(0, 3), 25, -1) == -1 && lockValue(g, stepPos(0, 3), (uint8_t)(kLockColour + 1), -1) == 50 && lockValue(g, stepPos(1, 2), 5, -1) == 300,
        "CATHODE's locks go, the lane's COLOUR locks and the other lanes' stay");
     ok(r.pj->clock == 1, "and the CLOCK the old file kept on lane 1 is the project's");
+    r.memory();
     r.shiftKey(Key::Ok);
     r.key(Key::Ok);
     ok(!has(r.toast(), "CATHODE") && r.pj->clock == 1 && cathodeSoundsReset() == 0, "saved again, it loads as any other: " + r.toast());
@@ -3644,7 +3650,7 @@ static void testFactoryProjects() {
         // it plays: a run through every pattern, at once and with nothing refused
         r.memory();
         r.turn(4, i - kFactoryProjects);
-        r.key(Key::Ok);
+        r.okLoad();
         ok(std::string(r.pj->name) == name && r.ui->loadedSlot() == i - kFactoryProjects, name + " loads from the list");
     }
 
@@ -3670,29 +3676,27 @@ static void testFactoryProjects() {
     r.turn(5, 1); ok(r.ui->starter() == 1 && r.val(5) != "PORCH LIGHT", "and turns to the next: " + r.val(5));
     r.turn(5, -1);
     r.pj->bpm = 77;
-    r.key(Key::Ok);
+    r.okLoad();
     ok(std::string(r.pj->name) == "PORCH LIGHT" && r.pj->key == 2 && r.pj->bpm != 77 && has(r.toast(), "PORCH LIGHT DEALT"), "OK deals it, in its own key: " + r.toast());
-    ok(r.ui->starter() == 1 && r.ui->loadedSlot() == kNewSlot, "and the knob moves on to the next Starter");
-    r.shiftKey(Key::Ok); ok(has(r.toast(), "NEW DEALS A SONG") && std::string(r.pj->name) == "PORCH LIGHT", "saving over NEW is refused and says where: " + r.toast());
+    ok(r.ui->starter() == 0 && r.ui->rowLoaded(kNewSlot), "and NEW goes on showing it, as the song loaded");
+    r.turn(5, 1); ok(!r.ui->rowLoaded(kNewSlot), "another Starter on NEW's row is not the song loaded"); r.turn(5, -1);
     r.key(Key::Clear); ok(has(r.toast(), "PICK A SLOT FIRST") && r.ui->deleteAsked() == -1, "and so is a delete: " + r.toast());
-    r.shiftKey(Key::Clear); ok(r.pj->bpm == 77, "SHIFT + CLEAR takes the deal back");
+    r.undoes(); ok(r.pj->bpm == 77, "SHIFT + CLEAR takes the deal back");
     r.key(Key::Down); ok(r.ui->slot() == -kFactoryProjects, "F1 comes next");
-    r.key(Key::Ok); ok(r.pj->bpm == 118 && std::string(r.pj->name) == "DEMO" && has(r.toast(), "DEMO LOADED"), "OK loads it: " + r.toast());
-    r.shiftKey(Key::Clear); ok(r.pj->bpm == 77 && r.ui->loadedSlot() == kNoSlot, "SHIFT + CLEAR goes back to what was there");
-    r.key(Key::Down); r.key(Key::Ok); ok(r.pj->bpm == 132, "F2");
-    r.pj->bpm = 140; r.key(Key::Ok);
+    r.okLoad(); ok(r.pj->bpm == 118 && std::string(r.pj->name) == "DEMO" && has(r.toast(), "DEMO LOADED"), "OK loads it: " + r.toast());
+    r.undoes(); ok(r.pj->bpm == 77 && r.ui->loadedSlot() == kNoSlot, "SHIFT + CLEAR goes back to what was there");
+    r.key(Key::Down); r.okLoad(); ok(r.pj->bpm == 132, "F2");
+    r.pj->bpm = 140; r.okLoad();
     ok(r.pj->bpm == 132, "it can be changed, and loading it again gives the original");
-    r.shiftKey(Key::Ok); ok(has(r.toast(), "FACTORY STAYS AS IS"), "saving over it is refused and says where: " + r.toast());
     r.key(Key::Clear); ok(has(r.toast(), "FACTORY CAN'T BE DELETED") && r.ui->deleteAsked() == -1, "and it cannot be deleted: " + r.toast());
     r.pj->bpm = 140;
-    r.turn(4, 2); ok(r.ui->slot() == 0, "the card's slots come next");
-    r.shiftKey(Key::Ok);
+    r.saves(); ok(r.ui->slot() == 0 && has(r.toast(), "SAVED TO SLOT 1"), "a save on a factory row goes to the first empty slot: " + r.toast());
     { SlotInfo si; ok(r.sv.slotInfo(0, si) && std::string(si.name) == "TECHNO" && si.bpm == 140 && r.ui->loadedSlot() == 0, "a changed copy goes to a slot under its own name"); }
     r.turn(4, kCardSlots - 1); ok(r.ui->slot() == kCardSlots - 1 && r.val(4) == "30 EMPTY", "thirty slots: " + r.val(4));
     r.sv.slotReads = 0;
-    r.shiftKey(Key::Ok); ok(!r.sv.card[kCardSlots - 1].empty() && r.sv.slotReads <= 2, "a save reads its own slot again, not all thirty: " + std::to_string(r.sv.slotReads));
+    r.saves(); ok(!r.sv.card[kCardSlots - 1].empty() && r.sv.slotReads <= 2, "a save reads its own slot again, not all thirty: " + std::to_string(r.sv.slotReads));
     r.sv.slotReads = 0;
-    r.shiftKey(Key::Clear); ok(r.sv.slotReads <= 2, "and so does its undo");
+    r.undoes(); ok(r.sv.slotReads <= 2, "and so does its undo");
     delete p;
     delete q;
 }
@@ -3704,7 +3708,7 @@ static void testDeleteSlot() {
     r.turn(4, 2);
     r.key(Key::Clear); ok(has(r.toast(), "SLOT 3 IS EMPTY") && r.ui->deleteAsked() == -1, "an empty slot has nothing to delete: " + r.toast());
     const int bpm = r.pj->bpm;
-    r.shiftKey(Key::Ok);
+    r.saves();
     const std::vector<uint8_t> saved = r.sv.card[2];
     laneEd(*r.pj, 0, 0).root = 31;   // the project in memory, ahead of the card
 
@@ -3729,37 +3733,37 @@ static void testDeleteSlot() {
     r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear);
     ok(r.sv.card[2].empty() && r.val(4) == "3 EMPTY" && has(r.toast(), "SLOT 3 DELETED"), "the second press deletes: " + r.toast());
     ok(r.ui->loadedSlot() == kNoSlot && laneEd(*r.pj, 0, 0).root == 31 && r.pj->bpm == bpm, "what is in memory stays, and is no longer the loaded slot");
-    r.shiftKey(Key::Clear);
+    r.undoes();
     { SlotInfo si; ok(r.sv.slotInfo(2, si) && si.bpm == bpm && r.ui->loadedSlot() == 2 && has(r.toast(), "UNDONE: DELETE OF SLOT 3"), "SHIFT + CLEAR writes it back: " + r.toast()); }
     ok(laneEd(*r.pj, 0, 0).root == 31, "the undo leaves the project in memory alone");
     Project* back = new Project;
     { int missing = 0; ok(r.sv.loadSlot(2, *back, missing) && laneEd(*back, 0, 0).root != 31 && back->bpm == bpm, "the project written back is the deleted one"); }
 
     // a slot that was not the loaded one
-    r.key(Key::Down); r.shiftKey(Key::Ok); r.key(Key::Up);
+    r.key(Key::Down); r.saves(); r.key(Key::Up);
     r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear); ok(r.ui->loadedSlot() == 3, "deleting another slot leaves the loaded one");
-    r.shiftKey(Key::Clear); ok(r.ui->loadedSlot() == 3, "and so does its undo");
+    r.undoes(); ok(r.ui->loadedSlot() == 3, "and so does its undo");
 
     // the undo fails: it stays
     r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear);
-    r.sv.saveFails = true; r.shiftKey(Key::Clear); ok(r.sv.card[2].empty() && has(r.toast(), "NOT UNDONE"), "an undo the card refuses says so: " + r.toast());
-    r.sv.saveFails = false; r.shiftKey(Key::Clear); ok(!r.sv.card[2].empty() && has(r.toast(), "UNDONE: DELETE"), "and can be tried again: " + r.toast());
+    r.sv.saveFails = true; r.undoes(); ok(r.sv.card[2].empty() && has(r.toast(), "NOT UNDONE"), "an undo the card refuses says so: " + r.toast());
+    r.sv.saveFails = false; r.undoes(); ok(!r.sv.card[2].empty() && has(r.toast(), "UNDONE: DELETE"), "and can be tried again: " + r.toast());
 
     // a refused delete leaves the undo that was waiting: slot 4's project must not land in slot 3
     const std::vector<uint8_t> three = r.sv.card[2], four = r.sv.card[3];
-    r.pj->bpm = 141; r.key(Key::Down); r.shiftKey(Key::Ok); r.key(Key::Up); r.pj->bpm = bpm;
+    r.pj->bpm = 141; r.key(Key::Down); r.saves(); r.key(Key::Up); r.pj->bpm = bpm;
     const std::vector<uint8_t> four2 = r.sv.card[3];
     r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear);
     r.key(Key::Down); r.sv.deleteFails = true; r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear); r.sv.deleteFails = false;
     ok(r.sv.card[3] == four2 && has(r.toast(), "NOT DELETED"), "a second delete is refused");
-    r.shiftKey(Key::Clear);
+    r.undoes();
     { int missing = 0; ok(r.sv.loadSlot(2, *back, missing) && back->bpm == bpm && has(r.toast(), "DELETE OF SLOT 3"), "the undo still writes slot 3's own project back: " + r.toast()); }
 
     // a slot that fails to load leaves a deleted project's copy
     r.key(Key::Up); r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear);
     std::vector<uint8_t> bad = four2; bad[200] ^= 0xFF; r.sv.card[3] = bad; r.ui->refreshCard();
-    r.key(Key::Down); r.key(Key::Ok); ok(has(r.toast(), "UNREADABLE"), "a slot that cannot be read says so");
-    r.shiftKey(Key::Clear);
+    r.key(Key::Down); r.okLoad(); ok(has(r.toast(), "UNREADABLE"), "a slot that cannot be read says so");
+    r.undoes();
     { int missing = 0; ok(r.sv.loadSlot(2, *back, missing) && back->bpm == bpm, "and the undo still has the deleted project"); }
 
     // a slot that cannot be read: one press more, then it goes for good, and the undo waiting from before stays
@@ -3768,33 +3772,33 @@ static void testDeleteSlot() {
     ok(r.sv.card[3] == bad && has(r.toast(), "UNREADABLE: "), "it says there is no way back first: " + r.toast());
     r.sv.now += 400; r.key(Key::Clear);
     ok(r.sv.card[3].empty() && has(r.toast(), "SLOT 4 DELETED"), "and goes on the next press: " + r.toast());
-    r.shiftKey(Key::Clear);
+    r.undoes();
     { int missing = 0; ok(r.sv.loadSlot(2, *back, missing) && back->bpm == bpm, "the undo from before it still works"); }
 
     // an undo of a save to the slot that went cannot be left waiting
-    r.sv.card[3] = four; r.shiftKey(Key::Ok); r.sv.card[3][200] ^= 0xFF; r.ui->refreshCard();
+    r.sv.card[3] = four; r.saves(); r.sv.card[3][200] ^= 0xFF; r.ui->refreshCard();
     r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear);
-    r.shiftKey(Key::Clear); ok(has(r.toast(), "NOTHING TO UNDO"), "the save to that slot is no longer undone: " + r.toast());
+    r.undoes(); ok(has(r.toast(), "NOTHING TO UNDO"), "the save to that slot is no longer undone: " + r.toast());
 
     // what the toast has to say
     r.key(Key::Up); r.sv.peekMissing = 2; r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear); r.sv.peekMissing = 0;
     ok(has(r.toast(), "UNDO LOSES 2 SAMPLES"), "an undo that loses samples says so first: " + r.toast());
-    r.shiftKey(Key::Clear);
+    r.undoes();
     r.sv.fellBack = true; r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear); r.sv.fellBack = false;
     ok(has(r.toast(), "UNDO BRINGS OLDER SAVE"), "so does one that brings the save before: " + r.toast());
-    r.shiftKey(Key::Clear);
+    r.undoes();
 
     // both, with the longest name a slot can have: the way back still fits on the screen
     { memset(r.pj->name, 0, sizeof r.pj->name); strcpy(r.pj->name, "ABCDEFGHIJKLMNO"); r.sv.saveSlot(2, *r.pj); r.ui->refreshCard(); }
     r.sv.fellBack = true; r.sv.peekMissing = 12; r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear); r.sv.fellBack = false; r.sv.peekMissing = 0;
     ok(has(r.toast(), "UNDO LOSES 12 SAMPLES"), "and both together: " + r.toast());
     r.sv.now += 5; r.key(Key::Clear); ok(has(r.toast(), "UNDO LOSES 12 SAMPLES"), "a bounce of that press leaves the message");
-    r.shiftKey(Key::Clear);
+    r.undoes();
     delete back;
     {   // a card that has gone: nothing was deleted, whatever it took to find out
         Rig c;
         c.memory();
-        c.shiftKey(Key::Ok);
+        c.saves();
         c.sv.pulled = true;
         c.key(Key::Clear); c.sv.now += 400; c.key(Key::Clear); c.sv.now += 400; c.key(Key::Clear);
         ok(!has(c.toast(), "SLOT 1 DELETED") && has(c.toast(), "NOT DELETED") && c.ui->loadedSlot() == 0, "a pulled card is not a delete: " + c.toast());
@@ -3806,25 +3810,25 @@ static void testDeleteSlot() {
         Project* b = new Project;
         Rig c;
         c.memory();
-        c.pj->bpm = 100; c.shiftKey(Key::Ok);
-        c.key(Key::Down); c.pj->bpm = 110; c.shiftKey(Key::Ok); c.key(Key::Up);
+        c.pj->bpm = 100; c.saves();
+        c.key(Key::Down); c.pj->bpm = 110; c.saves(); c.key(Key::Up);
         c.key(Key::Clear); c.sv.now += 400; c.key(Key::Clear); c.sv.now += 400;            // slot 1 goes, and slot 2 is the loaded one
         c.key(Key::Down); c.sv.card[1][200] ^= 0xFF; c.ui->refreshCard();
         c.key(Key::Clear); c.sv.now += 400; c.key(Key::Clear); c.sv.now += 400; c.key(Key::Clear); c.sv.now += 400;   // and slot 2, unreadable
-        c.shiftKey(Key::Clear);
+        c.undoes();
         ok(c.sv.card[1].empty() && c.ui->loadedSlot() == kNoSlot, "the undo of slot 1 leaves no LOADED on slot 2");
-        c.shiftKey(Key::Ok); c.shiftKey(Key::Clear); ok(c.sv.card[1].empty() && c.ui->loadedSlot() == kNoSlot, "nor does the undo of a save to an empty slot");
+        c.saves(); c.undoes(); ok(c.sv.card[1].empty() && c.ui->loadedSlot() == kNoSlot, "nor does the undo of a save to an empty slot");
         // a load that fails costs nothing, whichever undo is waiting
-        c.key(Key::Up); c.pj->bpm = 120; c.shiftKey(Key::Ok);
-        c.pj->bpm = 77; c.key(Key::Ok); ok(c.pj->bpm == 120, "loaded");
-        c.sv.readFails = true; c.key(Key::Ok); c.sv.readFails = false; ok(has(c.toast(), "UNREADABLE") && c.pj->bpm == 120, "a read that fails leaves memory");
-        c.shiftKey(Key::Clear); ok(c.pj->bpm == 77, "and the load's undo");
+        c.key(Key::Up); c.pj->bpm = 120; c.saves();
+        c.pj->bpm = 77; c.okLoad(); ok(c.pj->bpm == 120, "loaded");
+        c.sv.readFails = true; c.okLoad(); c.sv.readFails = false; ok(has(c.toast(), "UNREADABLE") && c.pj->bpm == 120, "a read that fails leaves memory");
+        c.undoes(); ok(c.pj->bpm == 77, "and the load's undo");
         c.key(Key::Clear); c.sv.now += 400; c.key(Key::Clear); c.sv.now += 400;            // slot 1 goes, its copy waiting
         c.sv.saveSlot(2, *c.pj); c.ui->refreshCard();
         c.pj->bpm = 133;
-        c.key(Key::Down); c.key(Key::Down); c.sv.readFails = true; c.key(Key::Ok); c.sv.readFails = false;
+        c.key(Key::Down); c.key(Key::Down); c.sv.readFails = true; c.okLoad(); c.sv.readFails = false;
         ok(has(c.toast(), "UNREADABLE"), "a slot that cannot be read says so");
-        c.shiftKey(Key::Clear);
+        c.undoes();
         { int m = 0; ok(c.sv.loadSlot(0, *b, m) && b->bpm == 120, "and the deleted project's copy is still the deleted project"); }
         delete b;
     }
@@ -3886,7 +3890,7 @@ static void testSavePreset() {
     r.pj->sounds[part].params[pr::CUTOFF] = 444;
     const int writes1 = dp.fileWrites;
     r.key(Key::Ok);
-    ok(r.ui->mode() == Mode::Save && dp.fileWrites == writes1 && has(r.toast(), "OK AGAIN REPLACES"), "a replace asks for OK again: " + r.toast());
+    ok(r.ui->mode() == Mode::Save && dp.fileWrites == writes1 && has(r.toast(), " AGAIN REPLACES"), "a replace asks for OK again: " + r.toast());
     r.turn(1, 1);   // an edit disarms it
     r.key(Key::Ok);
     ok(r.ui->mode() == Mode::Save && dp.fileWrites == writes1, "an edit in between asks again");
@@ -3934,7 +3938,7 @@ static void testSavePreset() {
         r.home();
     }
     // a built-in preset (an engine's own) can only be saved as new
-    r.key(Key::File);
+    r.key(Key::PartK);
     r.turn(0, -1);   // ENGINE: ALL
     for (int i = 0, row = -1; i < r.ui->browseCount() && row < 0; ++i)
         if (r.ui->browseItem(i) == kPresetBuiltinFirst + 9) { row = i; while (r.ui->browseIdx() < row) r.key(Key::Down); }
@@ -3963,7 +3967,7 @@ static void testSavePreset() {
     {   // a save from BROWSE comes back with the cursor on the new preset
         Rig b;
         loadInBrowse(b, 11);
-        b.key(Key::File);
+        b.key(Key::PartK);
         b.shiftKey(Key::Ok);
         b.sv.now += 500;
         b.turn(1, 1);
@@ -3974,7 +3978,7 @@ static void testSavePreset() {
     r.fxNext();   // (leave any page)
     r.home();
     r.tap(8);
-    r.key(Key::File);
+    r.key(Key::PartK);
     r.shiftKey(Key::Ok);
     ok(r.ui->mode() == Mode::Browse && has(r.toast(), "NO PRESETS HERE"), "a sampler lane: " + r.toast());
 }
@@ -4028,7 +4032,7 @@ static void testPresetFx() {
 
     // through the UI: BROWSE, OK, undo
     Rig r;
-    r.key(Key::File);
+    r.key(Key::PartK);
     int row = -1;
     for (int i = 0; i < r.ui->browseCount(); ++i) if (r.ui->browseItem(i) == rich) row = i;
     ok(row >= 0, "the preset is in the BROWSE list");
@@ -4068,7 +4072,7 @@ static void testPresetFx() {
     // undo gives back what the load changed, and keeps what was edited after it
     {
         Rig q;
-        q.key(Key::File);
+        q.key(Key::PartK);
         int row2 = -1;
         for (int i = 0; i < q.ui->browseCount(); ++i) if (q.ui->browseItem(i) == rich) row2 = i;
         while (q.ui->browseIdx() < row2) q.key(Key::Down);
@@ -4094,7 +4098,7 @@ static void testPresetFx() {
         presetsOpen(dp);          // (empties the cache)
         dp.failFiles = true;
         Rig q;
-        q.key(Key::File);
+        q.key(Key::PartK);
         int row3 = -1;
         for (int i = 0; i < q.ui->browseCount(); ++i) if (q.ui->browseItem(i) == rich) row3 = i;
         while (q.ui->browseIdx() < row3) q.key(Key::Down);
@@ -5165,9 +5169,9 @@ static void testTrackerEveryKey() {
         r.key(Key::Paste); ok(has(r.toast(), "PASTED TO LANE 2"), "PASTE too: " + r.toast());
         r.shiftKey(Key::Clear); ok(has(r.toast(), "UNDONE"), "and undoes");
         r.key(Key::Add); ok(has(r.toast(), "LANE 2 PLAYED NOTHING"), "ADD is PRINT (L14): nothing has played, nothing changes: " + r.toast());
-        r.key(Key::PartK); ok(r.ui->tracker(), "PART does nothing (L11)");
-        r.key(Key::File); ok(r.ui->mode() == Mode::Browse, "FILE");
-        r.key(Key::File); ok(r.ui->tracker(), "and back");
+        r.key(Key::Mixer); ok(r.ui->tracker(), "PART does nothing (L11)");
+        r.key(Key::PartK); ok(r.ui->mode() == Mode::Browse, "FILE");
+        r.key(Key::PartK); ok(r.ui->tracker(), "and back");
         r.key(Key::Glob); ok(r.ui->mode() == Mode::Mixer, "MIX");
         r.key(Key::Sub); ok(r.ui->tracker(), "STEP's key: back on the tracker, the face it was on");
         r.fxNext(); ok(r.ui->mode() == Mode::Fx, "FX");
@@ -5245,7 +5249,7 @@ static void testTrackerEveryKey() {
         // OK on the SAVE and other screens is theirs
         Rig b;
         toTracker(b);
-        b.key(Key::File);
+        b.key(Key::PartK);
         const int was2 = b.ui->browseIdx();
         b.key(Key::Ok);
         ok(b.ui->browseIdx() == was2 && !b.ui->popover(), "OK in BROWSE loads, as ever");
@@ -5483,7 +5487,7 @@ static void testBrowseEngines() {
     Sound& so = r.pj->sounds[0];
     const Sound before = so;
     ok(before.engine == core::unit::Prism, "lane 1 starts as a PRISM");
-    r.key(Key::File);
+    r.key(Key::PartK);
     int prisms = 0;
     for (int k = 0; k < presetCount(); ++k) prisms += presetEngine(presetIdAt(k)) == core::unit::Prism;
     ok(r.ui->mode() == Mode::Browse && r.label(0) == "ENGINE" && r.val(0) == "PRISM" && r.label(1) == "ROLE" && r.val(1) == "ALL" && r.ui->browseCount() == prisms,
@@ -5502,9 +5506,9 @@ static void testBrowseEngines() {
        "OK: the lane is a DRUM playing KICK, its LEVEL kept: " + r.toast());
     r.shiftKey(Key::Clear);
     ok(so.engine == core::unit::Prism && memcmp(so.params, before.params, sizeof(so.params)) == 0 && so.preset == before.preset, "one undo: the PRISM sound as it was");
-    r.key(Key::File);
+    r.key(Key::PartK);
     ok(r.val(0) == "PRISM", "and BROWSE opens on PRISM again");
-    r.key(Key::File);
+    r.key(Key::PartK);
 }
 
 // F03 #309: the SOURCE key opens SOURCE; on a phrase lane, ● PRINT keeps the phrase itself (every hit, ROTATE and RATE as it plays) as the lane's

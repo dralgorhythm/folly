@@ -22,6 +22,9 @@ public:
         toastUntil_ = now + kToastMs;
         next_.clear();
     }
+    // The toast showing stays until `until` (a question, as long as it can be answered); `drop` takes it off (answered, or let go).
+    void hold(uint32_t until) { toastUntil_ = until; }
+    void drop() { toast_.clear(); }
     // `m` once the toast showing has run out (changed() puts it up): for a call with two things to tell. A later say() drops it.
     void then(const ToastMsg& m) { toastText(next_, m); }
     // The toast showing, null when there is none (never said, or it has run out).

@@ -53,5 +53,10 @@ prism.50 F2_ROUTE
 prism.51 F2_BAL
 prism.52 F2_ENV
 prism.53 F2_KEYT
-prism.54 STACK_DET
-prism.55 STACK_MIX
+prism.54 COMPAND
+prism.55 DRIFT
+prism.56 LOOP_ERR
+prism.57 WOW
+prism.58 STACK_DET
+prism.59 STACK_MIX
+prism.60 SUB_INV

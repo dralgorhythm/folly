@@ -324,9 +324,9 @@ async function exportPanel() {
   await frames();
   await click("#start");
   await until("Nemesis.started", 6000, "the audio to start");
-  await click(plateSel("MEMORY")); await sleep(150);
+  await click(plateSel("PROJECTS")); await sleep(150);
   await wheel(plateSel("B1"), -40, 40); await sleep(200);
-  await until(`window.__st[${WS.projSub}] === 2`, 3000, "MEMORY's last row, EXPORT");
+  await until(`window.__st[${WS.projSub}] === 2`, 3000, "PROJECTS' last row, EXPORT");
   const made = async (name, n, press = true) => {
     const was = await ev(`Nemesis.exports.length`);
     if (press) await click(plateSel("OK"));
