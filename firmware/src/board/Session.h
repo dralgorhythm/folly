@@ -11,12 +11,15 @@ namespace board {
 
 enum class SessionScene : uint8_t { Boot, Stress, Demo, DemoV0, DemoFull, StressVoices };   // Boot: factory project 0 (DEMO's pattern); Stress: design §8.1; Demo: the demo set; DemoFull: the demo set with every lane in (K4); StressVoices: the stress scene asking for more voices than the pool has (K6)
                                                                   // (D02); DemoV0: the demo play-through's project
-enum SessionLoad : uint8_t { LoadNone = 0, LoadBrowse = 1, LoadTour = 2, LoadTaps = 4,   // what the runner does while it plays (taps: a person
+enum SessionLoad : uint16_t { LoadNone = 0, LoadBrowse = 1, LoadTour = 2, LoadTaps = 4,   // what the runner does while it plays (taps: a person
                                                                                        // taps keys, as the screen asks; the runner presses nothing)
                              LoadSave = 8,      // before playing: save the scene to the K2 card slot (NMPJ)
                              LoadPowerOn = 16,  // only after a power-on (not a reset): the screen asks for one, then the slot is loaded and played
                              LoadFill = 32,     // FILL held 2 s, let go 2 s, over and over: the fill's last step with every lane rolling (K3)
-                             LoadByHand = 64 }; // a person plays: the runner waits for their PLAY, presses nothing, and the run ends at their STOP (K5)
+                             LoadByHand = 64,   // a person plays: the runner waits for their PLAY and presses nothing. STOP and PLAY are theirs as often as
+                                                // they like; the run ends when they HOLD STOP for 3 s (K7: one stray STOP ended K6's), and a power cut plays it again
+                             LoadOldProject = 128,   // before playing: load the K2 card slot over the scene, a project an older build saved (K7: its CATHODE sounds)
+                             LoadSoak = 256 };  // the card soak (board/CardSoak.h, 300 rounds) while the scene plays; the run ends with it (#70)
 // the stress scene's effects: as built, + bus comp, + chorus sends, + an amp; K2: all three at once; the reverb alone (no delay send),
 // and the reverb alone with its lines cut to a cache-resident length (FxSection::setReverbProbe: the cycle gap is the cache misses)
 enum SessionFx : uint8_t { FxPlain = 0, FxComp = 1, FxChorus = 2, FxAmp = 3, FxFull = 4, FxReverbOnly = 5, FxReverbShort = 6,
@@ -28,7 +31,7 @@ struct SessionRun {
     uint8_t nvicAlone;     // the audio IRQs alone on preempt level 0 (DBOY_NVIC_AUDIO_ALONE)
     SessionScene scene;
     uint8_t governor;      // 1: the degrade governor runs
-    uint8_t load;          // SessionLoad
+    uint16_t load;         // SessionLoad
     uint16_t secs;
     uint16_t passUs = 0;   // the display's time per main-loop pass (gLcdPassUs; 0 = a frame in one pass)
     uint8_t fx = FxPlain;  // SessionFx, stress scene only
