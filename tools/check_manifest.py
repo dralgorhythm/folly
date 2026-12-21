@@ -18,6 +18,7 @@ import itcm_cover  # noqa: E402  (the ITCM placed-bytes line's reader)
 import mem_ratchet  # noqa: E402  (its ledger reader is the one home of the table's format)
 
 MANIFEST, LEDGER = "docs/CHANGE_MANIFEST.md", "docs/LEDGER.md"
+ENTRIES = "docs/manifest"   # one file per PR from 2026-12-21: two PRs' lines never touch the same file
 GOLDEN = re.compile(r"(^|/)golden(/|$)")
 
 
@@ -37,6 +38,16 @@ def rows(text):
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
         if line.lstrip().startswith("|") and len(cells) >= 5 and all(cells) and cells[0] != "Date" and not set(cells[0]) <= set("-:"):
             out.append(line.strip())
+    return out
+
+
+def all_rows(ref):
+    """Every entry row at ref: the frozen table in CHANGE_MANIFEST.md plus each one-PR file under docs/manifest/."""
+    out = rows(show(ref, MANIFEST))
+    r = subprocess.run(["git", "ls-tree", "--name-only", ref, ENTRIES + "/"], capture_output=True, text=True)
+    for path in sorted(r.stdout.split()):
+        if path.endswith(".md") and not path.endswith("README.md"):
+            out += rows(show(ref, path))
     return out
 
 
@@ -86,7 +97,7 @@ def main():
     loose = loosened(ledger_rows(show(base, LEDGER)), ledger_rows(show("HEAD", LEDGER))) if show(base, LEDGER) else []
     if show(base, LEDGER):
         loose += budgets_loosened(show(base, LEDGER), show("HEAD", LEDGER) or "")
-    before, after = rows(show(base, MANIFEST)), rows(show("HEAD", MANIFEST))
+    before, after = all_rows(base), all_rows("HEAD")
     gone = [r for r in before if r not in after]
     added = [r for r in after if r not in before]
     fails = []
@@ -94,7 +105,8 @@ def main():
         fails.append("the manifest is append-only, but these rows were edited or removed:\n    " + "\n    ".join(gone))
     if (goldens or loose) and not added:
         what = [f"golden changed: {p}" for p in goldens[:20]] + (["..."] if len(goldens) > 20 else []) + [f"ledger loosened: {l}" for l in loose]
-        fails.append(f"this change needs a line in {MANIFEST} (what, why, who asked):\n    " + "\n    ".join(what))
+        fails.append(f"this change needs a manifest line (what, why, who asked): a new file {ENTRIES}/<date>-<topic>.md holding one "
+                     f"table row | Date | PR | What changed | Why | Who asked | (see {ENTRIES}/README.md):\n    " + "\n    ".join(what))
     print(f"manifest check against {base}: {len(goldens)} golden file(s) changed, {len(loose)} ledger loosening(s), {len(added)} manifest line(s) added")
     for r in added:
         print("  + " + r)
