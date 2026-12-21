@@ -32,6 +32,9 @@ constexpr uint8_t kFacetTone[kEdges] = {2, 2, 1, 0, 0, 1};   // facet behind wal
 constexpr int kGlowTicks = kTicksPerBeat / 2;   // how long a struck wall glows
 constexpr int kHopTicks = kTicksPerBeat;        // how long the crane stays up
 constexpr int kCraneX = 591, kCraneY = 168;
+constexpr int kTri = 3;           // a triangle's corners (facets, the arrow's head)
+constexpr int kHopMarks = 3;      // motion ticks under the hopping crane
+constexpr int kGlowWashes = 3;    // rust washes along a struck wall
 
 FACE_COLD uint32_t shade(uint32_t c, int k8) {
     return ((((c >> 16) & 255) * k8 >> 8) << 16) | ((((c >> 8) & 255) * k8 >> 8) << 8) | ((c & 255) * k8 >> 8);
@@ -120,20 +123,20 @@ FACE_COLD void crane(gfx::Canvas& c, int x, int y, bool hop) {
     if (hop) {
         c.fill(A::snap(x - 21), A::snap(y + 18), 45, 6, kDeep, 70);
         y -= 30;
-        for (int k = 0; k < 3; ++k) c.fill(A::snap(x - 33 + k * 27), A::snap(y + 33), 15, 3, kCream, 180);
+        for (int k = 0; k < kHopMarks; ++k) c.fill(A::snap(x - 33 + k * 27), A::snap(y + 33), 15, 3, kCream, 180);
     } else {
         c.fill(A::snap(x - 24), A::snap(y + 15), 54, 6, kDeep, 90);
     }
     constexpr uint32_t kC = 0xe0705a, kCd = 0xa84a3a, kCl = 0xf4a088;
-    struct Facet { int8_t p[3][2]; uint32_t col; };
+    struct Facet { int8_t p[kTri][2]; uint32_t col; };
     static constexpr Facet kFacets[] = {
         {{{-24, 4}, {20, 4}, {-2, 14}}, kCd}, {{{-14, 4}, {12, 4}, {-6, -30}}, kC}, {{{-6, -30}, {12, 4}, {2, 4}}, kCl},
         {{{12, 4}, {20, 4}, {30, -24}}, kC},  {{{30, -24}, {27, -19}, {38, -16}}, kCd}, {{{-24, 4}, {-12, 4}, {-34, -20}}, kCd},
     };
     for (const Facet& f : kFacets) {
-        Pt p[3];
-        for (int i = 0; i < 3; ++i) p[i] = Pt{x + f.p[i][0] * 8 / 5, y + f.p[i][1] * 8 / 5};
-        poly(c, p, 3, f.col);
+        Pt p[kTri];
+        for (int i = 0; i < kTri; ++i) p[i] = Pt{x + f.p[i][0] * 8 / 5, y + f.p[i][1] * 8 / 5};
+        poly(c, p, kTri, f.col);
     }
 }
 
@@ -142,8 +145,8 @@ FACE_COLD void arrow(gfx::Canvas& c, int cx, int cy, uint32_t a, int len, int t)
     const Pt tip = along(a, len), back = along(a, len - 4 * t), side = along(a + 12, 3 * t);
     A::dots(c, cx + 3, cy + 3, cx + back.x + 3, cy + back.y + 3, A::kPx, kDeep, 80, t);
     A::dots(c, cx, cy, cx + back.x, cy + back.y, A::kPx, kCream, 255, t);
-    const Pt head[3] = {{cx + tip.x, cy + tip.y}, {cx + back.x + side.x, cy + back.y + side.y}, {cx + back.x - side.x, cy + back.y - side.y}};
-    poly(c, head, 3, kArrowHead);
+    const Pt head[kTri] = {{cx + tip.x, cy + tip.y}, {cx + back.x + side.x, cy + back.y + side.y}, {cx + back.x - side.x, cy + back.y - side.y}};
+    poly(c, head, kTri, kArrowHead);
 }
 
 FACE_COLD int speedOf(const Ball& b, int vRef) {
@@ -176,8 +179,8 @@ FACE_COLD void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
     Pt p[kEdges];
     corners(p, kCx, kCy, kRh);
     for (int e = 0; e < kEdges; ++e) {   // the folded facets, then the shadow band under the shaded walls
-        const Pt tri[3] = {{kCx, kCy}, p[e], p[(e + 1) % kEdges]};
-        poly(c, tri, 3, kPaper[kFacetTone[e]]);
+        const Pt tri[kTri] = {{kCx, kCy}, p[e], p[(e + 1) % kEdges]};
+        poly(c, tri, kTri, kPaper[kFacetTone[e]]);
     }
     for (int e = 0; e < kEdges; ++e)
         if (kFacetTone[e] == 2) seg(c, Pt{p[e].x + 3, p[e].y + 3}, Pt{p[(e + 1) % kEdges].x + 3, p[(e + 1) % kEdges].y + 3}, A::kPx, kEdgeShade);
@@ -187,7 +190,7 @@ FACE_COLD void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
         const Pt u = p[e], v = p[(e + 1) % kEdges];
         if (glow && e == hitEdge) {
             const int hard = s.hitVel >= 92;
-            for (int q = 1; q <= 3; ++q) A::disc(c, u.x + (v.x - u.x) * q / 4, u.y + (v.y - u.y) * q / 4, 18 + 6 * hard, kRustGlow, 55);
+            for (int q = 1; q <= kGlowWashes; ++q) A::disc(c, u.x + (v.x - u.x) * q / (kGlowWashes + 1), u.y + (v.y - u.y) * q / (kGlowWashes + 1), 18 + 6 * hard, kRustGlow, 55);
             seg(c, u, v, hard ? 3 * A::kPx : 2 * A::kPx, kRust);
         } else {
             seg(c, u, v, 2 * A::kPx, kEdge);
