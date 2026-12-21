@@ -34,7 +34,7 @@ enum Param : uint8_t {
 // semitone (600 = C4, the pitch note 60 plays). CUTOFF 0..1000 = 20 Hz .. 20 kHz on a log scale. FENV -1000..1000 = -7..+7 octaves at the
 // envelope's top. FDECAY, ATTACK, DECAY, RELEASE: ms (DECAY and RELEASE to -60 dB; the filter envelope falls 60 dB over FDECAY).
 // LFO RATE: hundredths of a Hz (5 .. 2000 = 0.05 .. 20 Hz).
-// O2 LEVEL 0..1000: a second oscillator of its own, with O2 SHAPE (VA's SHAPE travel) and O2 TUNE (tenths of a semitone, -24 .. +24). On VA it
+// O2 LEVEL 0..1000: a second oscillator of its own, with O2 SHAPE (VA's SHAPE travel; under 0 the triangle fades to a pure sine at -1000) and O2 TUNE (tenths of a semitone, -24 .. +24). On VA it
 // is the second oscillator (0: TIMBRE's detuned twin, as before; TIMBRE still detunes the pair); beside any other model, a VA oscillator added. SUB OCT: octaves under the oscillator, -1 .. +2
 // read as 0 .. -3 (0 = one octave under, the default). LOW CUT: Hz of a 12 dB/octave high-pass after the filter (0: off, the DC blocker).
 // ATK CURVE: LINE (the default) or RC (an analog-style charge: fast, then slow, toward 1.3, as CATHODE's). LFO FREE: OFF (the LFO restarts

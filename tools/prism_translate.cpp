@@ -275,8 +275,11 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
         shape = powf(std::min(cents / 90.0f, 1.0f), 2.0f / 3.0f);
         timbre = (float)(P.unison - 1 + (twin ? 1 : 0)) / 3.0f;
         morph = P.uniBlend;
+    } else if (kd == kSine && !P.pd[d]) {
+        model = pr::kAdditive;   // SHAPE 0: the fundamental alone, a pure sine (FOLD's TIMBRE 0 is a rounded one)
+        shape = 0.0f;
     } else if (kd == kSine) {
-        model = pr::kFold;   // SHAPE 0 is a sine, TIMBRE 0 does not fold
+        model = pr::kFold;   // phase distortion as folding
         shape = 0.0f;
         timbre = P.pd[d] ? 0.6f * P.pdBase[d] : 0.0f;
         if (P.pd[d]) gaps |= kGapPd;
@@ -291,9 +294,8 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
             timbre = cents <= 3.0f ? 0.05f : sqrtf(std::min(1.0f, (cents * 0.5f - 3.0f) / 45.0f));
         } else if (model != pr::kSupersaw && ko != kBank) {   // OSC 2: its own shape, interval and level (beside any model but SUPERSAW)
             v[pr::O2_LEVEL] = (int16_t)clampTo(pr::O2_LEVEL, permille(P.level[o] / std::max(P.level[d], 0.05f)));
-            v[pr::O2_SHAPE] = (int16_t)(ko == kSine || ko == kTri ? 0 : (ko == kSaw ? 333 : 667));
+            v[pr::O2_SHAPE] = (int16_t)(ko == kSine ? -1000 : ko == kTri ? 0 : (ko == kSaw ? 333 : 667));   // -1000: a pure sine
             v[pr::O2_TUNE] = (int16_t)clampTo(pr::O2_TUNE, -10.0f * dSemis);
-            if (ko == kSine) gaps |= kGapOsc2;   // a sine plays as VA's triangle
             if (P.sync > 0.0f && model != pr::kVa) gaps |= kGapOsc2;
         } else gaps |= kGapOsc2;
     }
