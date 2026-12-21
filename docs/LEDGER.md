@@ -36,7 +36,7 @@ project files. SDRAM is not a link-time region; its 256 KB floor is checked on t
 | Region | Floor (free bytes) | Growth per PR (bytes) | Why |
 |---|---:|---:|---|
 | FLASH | 102400 | 8192 | 100 KB is never spent (plan §7); a kernel is about 3 KB. (One-offs so far: the Folly splash, PR 429, 32768; F03 #309, PR 508, 16384 for the phrases, the card reader and the SOURCE page; W1, PR 557, 20480 for the sequencer, harmony and world slots at -O2, back to 8192 in W2's ledger edit, PR 564. While FLASH sits within 10 KB of the floor, a PR that adds flash trims the same in the PR unless the integrator signs off.) |
-| RAM_D1 | 24576 | 8192 | (growth 8192 one-off for W16's ink boxes, #594; back to 1024 in the next PR) 24 KB floor; met by S03's pools (synth, sampler) and amp slots (about 69 KB free after them), so it now holds |
+| RAM_D1 | 24576 | 1024 | 24 KB floor; met by S03's pools (synth, sampler) and amp slots (about 69 KB free after them), so it now holds |
 | DTCMRAM | 8192 | 1024 | 8 KB floor. (The one PR that moved the 16 KB stack here after K1 had 17408; back to 1024 since S12's ledger edit) |
 | ITCMRAM | - | - | gate: used bytes fit `gen_itcm.py --budget` (rule 4) |
 
@@ -60,7 +60,7 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | FILTER turn | 168 | the filter graph redraws on every detent; the turned knob's capsule lights (U05) |
 | WORLD fireflies | 21 | U05: the BAR capsule's beat; U04: the clusters' glows step as they near a flash (4 sizes), the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
 | WORLD sandpile | 43 | U04: a grain changes one dune; a toppling throws a dust puff; the hopper moves to the grain's site |
-| WORLD ringing | 25 | S03 Bell Tower: a row moves the row mark on the pinned lead and the struck bell swings mouth up; the lead itself is static |
+| WORLD ringing | 26 | S03 Bell Tower: a row moves the row mark on the pinned lead and the struck bell swings mouth up with sound rings beside it; the lead itself is static |
 | WORLD loom | 152 | S05 Warp and Weft: a pick is ~70-90 (one cloth row, the eight heddles, the pencil draft, the shuttle); the worst is the bar's wind-on, which redraws the cloth (L19 aim ~60: over) |
 | WORLD aftershock | 30 | S02 Echo Hall: stone walls and the listener are static; the front's ripple arcs and three echoes move out and home (#587) |
 | WORLD constellation | 19 | S06 Night Map: the line moves across a fixed sky and lights the stars it crosses (a lit star is a sparkle, #588) |
