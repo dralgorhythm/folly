@@ -428,7 +428,9 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     if (P.subLevel > 0.0f) {   // SUB OCT: octaves under the oscillator less one; the lean sub sits 12 SUB OCT under the note
         const float rel = (12.0f * (float)P.subOct - pitch) / 12.0f, so = -1.0f - rel;
         v[pr::SUB_OCT] = (int16_t)clampTo(pr::SUB_OCT, so);
-        if (fabsf(so - lroundf(so)) > 0.04f || so < -1.0f || so > 2.0f) gaps |= kGapSubPitch;
+        const float rest = -12.0f * (so - (float)v[pr::SUB_OCT]);   // SUB TUNE: the semitones SUB OCT can't hold (the ratio is 2^(-1 - SUB OCT + tune / 12))
+        v[pr::SUB_TUNE] = (int16_t)clampTo(pr::SUB_TUNE, 10.0f * rest);
+        if (fabsf(rest) > 24.04f) gaps |= kGapSubPitch;
     }
     v[pr::NOISE] = (int16_t)clampTo(pr::NOISE, permille(P.noise / (noiseOnly ? 1.0f : oscLev) * 1.2f * kx("PT_NOISE")));
     if (noiseOnly) {

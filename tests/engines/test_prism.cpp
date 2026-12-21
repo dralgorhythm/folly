@@ -414,6 +414,21 @@ static void testRing() {
     CHECK_IN(20.0 * std::log10(at(r1, f2) / at(r0, f2)), -1.0, 1.0, "RING: OSC 2 plays on beside the product, dB");
 }
 
+// SUB TUNE: tenths of a semitone past SUB OCT. SUB OCT 1 with SUB TUNE 120 is SUB OCT 0, to the sample's float; 0 changes nothing.
+static void testSubTune() {
+    auto run = [](int oct, int tune) {
+        std::vector<int16_t> v = plain(prism::kVa);
+        v[prism::SUB] = 1000; v[prism::SUB_OCT] = (int16_t)oct; v[prism::SUB_TUNE] = (int16_t)tune;
+        enginehost::Lane L(prism::kDesc, v.data());
+        return enginehost::play(L, {{0, 127, 60}}, ms(200));
+    };
+    const std::vector<float> a = run(0, 0), b = run(1, 120), c = run(0, 70);
+    double ab = 0, ac = 0;
+    for (size_t i = 0; i < a.size(); ++i) { ab = std::fmax(ab, std::fabs((double)a[i] - b[i])); ac = std::fmax(ac, std::fabs((double)a[i] - c[i])); }
+    CHECK_IN(ab, 0.0, 1e-3, "SUB TUNE +12 st under SUB OCT 1 = SUB OCT 0");
+    CHECK(ac > 1e-2);   // SUB TUNE a fifth moves the sub
+}
+
 // A chord is one voice per note (kChords): three voices of one lane render together, every one alive, the sum clean.
 static void testChord() {
     const std::vector<int16_t> hv = preset("HYPER");
@@ -701,6 +716,7 @@ int main() {
     testO2Fine();
     testOscLevel();
     testRing();
+    testSubTune();
     std::printf("prism: %d checks, %d failed\n", gChecks, gFail);
     return gFail ? 1 : 0;
 }

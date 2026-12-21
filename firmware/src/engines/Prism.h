@@ -37,6 +37,7 @@ enum Param : uint8_t {
     O2_BANK,                                                                 // OSC 2 beside a model other than VA reads this card bank (-1: VA's wave); O2 SHAPE its frame
     OSC_LEVEL,                                                               // the oscillators' level before the sub and noise, tenths of a dB (-600: off, CATHODE's noise-only)
     RING,                                                                    // OSC 2 rings the first oscillator: CATHODE's RING (0..1000, the product's share)
+    SUB_TUNE,                                                                // the sub's pitch past SUB OCT, tenths of a semitone (a sub under the note, the oscillator a fifth up)
     kParams
 };
 
