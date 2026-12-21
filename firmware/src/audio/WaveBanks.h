@@ -33,7 +33,7 @@ class WaveBanks {
     };
 
     // ---- the audio side (and the host's compile)
-    Ref find(int id) const;
+    Ref find(int id) const;   // inline below: engines that read a bank link without this file's main-loop half
     bool live(const Ref& r) const { return r.frames && slot_[r.slot].gen == r.gen; }
     uint32_t gen() const { return gen_; }
 
@@ -67,6 +67,22 @@ class WaveBanks {
     storage::NpkSource* src_ = nullptr;
     int refused_ = -1;
 };
+
+inline WaveBanks::Ref WaveBanks::find(int id) const {
+    Ref r;
+    if (id < 0 || id >= kIds) return r;
+    for (int i = 0; i < kSlots; ++i) {
+        const Slot& s = slot_[i];
+        const uint16_t g = s.gen;
+        if (s.id != id || (g & 1u)) continue;
+        r.frames = s.data;
+        r.unscale = s.unscale;
+        r.slot = (uint8_t)i;
+        r.gen = g;
+        return r;
+    }
+    return r;
+}
 
 }  // namespace audio
 
