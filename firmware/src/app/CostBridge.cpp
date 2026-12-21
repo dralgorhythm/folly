@@ -1,5 +1,4 @@
 #include "app/CostBridge.h"
-#include "app/WaveLib.h"
 #include "audio/Sounds.h"
 #include "engines/ColourParams.h"
 #include "engines/Registry.h"
@@ -8,81 +7,12 @@ namespace app {
 namespace snd = audio::sounds;
 static_assert(kSounds + 1 <= cost::kMaxRows, "the degrade ladder has a row per sound and one for the shared effects");
 
-using cost::Filter;
-
-static const Filter kModelCost[kModelCount] = {Filter::LowPass, Filter::BandPass, Filter::HighPass, Filter::Notch,
-                                              Filter::Ladder24, Filter::Acid, Filter::SovietLp, Filter::ClassicLp24};
-
 const char* const kActionNames[] = {"release oldest voice", "unison width off", "unison off", "filter drive off", "cross-mod off",
-#if DBOY_COST_LEAN
                                     "fold off", "converter off", "heavy filter to light", "filter 2 off", "amp to clean", "amp off",
-#else
-                                    "fold off", "companding off", "heavy filter to light", "filter 2 off", "amp to clean", "amp off",
-#endif
                                     "delay off", "reverb off", "chorus off", "compressor off", "less detail"};
 
-Filter modelFilter(int menu) { return kModelCost[clampi(menu, 0, kModelCount - 1)]; }
-
-int menuOf(Filter f) {
-    for (int i = 0; i < kModelCount; ++i) if (kModelCost[i] == f) return i;
-    return 4;
-}
-
-cost::VoiceDesc descOf(const Project& pj, int part, const Lock* locks, int nLocks) { return descOfPages(snd::synthPages(pj, part), locks, nLocks); }
-
-cost::VoiceDesc descOfPages(const snd::Pages* pg, const Lock* locks, int nLocks) {
-    auto g = [&](int page, int i) -> int {
-        const uint8_t key = lockKey(page, i);
-        for (int k = 0; k < nLocks; ++k) if (locks[k].key == key) return locks[k].value;
-        return pg[page][i];
-    };
-    const int u = g(PG_SUB, 4);
-    cost::VoiceDesc d;
-#if DBOY_COST_LEAN
-    d.slot[0].audible = g(PG_OSC1, 6) > 0;
-#else
-    d.slot[0].audible = true;
-#endif
-    // an oscillator on a wavetable bank costs what a table oscillator does (cheaper than the phase-distortion one)
-    if (g(PG_OSC1, 0) >= kBasicWaves) d.slot[0].kind = cost::Osc::Wavetable;
-    if (g(PG_OSC2, 0) >= kBasicWaves) d.slot[1].kind = cost::Osc::Wavetable;
-#if DBOY_COST_LEAN
-    d.slot[0].unison = (uint8_t)(g(PG_OSC1, 7) > 0 || g(PG_SUB, 5) > 0 ? u : 1);   // a stack with no detune is one oscillator
-#else
-    d.slot[0].unison = (uint8_t)u;
-#endif
-    d.slot[1].audible = g(PG_OSC2, 6) > 0;
-    d.slot[1].unison = 1;
-    d.f1 = modelFilter(g(PG_FLT1, 0));
-    d.f2 = modelFilter(g(PG_FLT2, 0));
-    d.f2On = g(PG_FLT2, 5) > 0;
-    d.route = g(PG_FLT2, 4) ? cost::Route::Parallel : cost::Route::Series;
-    d.drive = g(PG_FLT1, 3) > 0 ? 1.0f : 0.0f;
-    d.fm = 0.0f;
-    d.ring = g(PG_SUB, 3) > 0 ? 1.0f : 0.0f;
-    d.sync = g(PG_OSC2, 7) > 0 ? 1.0f : 0.0f;
-    d.width = u > 1 && g(PG_SUB, 7) > 0 ? 1.0f : 0.0f;
-#if DBOY_COST_LEAN
-    // the lean voice's converter runs as a whole (makeParams' gritOn), and the ladder's CompandOff takes all of it (makePatch)
-    d.companding = g(PG_GRIT, 7) > 0 && (g(PG_GRIT, 0) < 16 || g(PG_GRIT, 1) > 0 || g(PG_GRIT, 2) < 127 || g(PG_GRIT, 3) > 0 || g(PG_GRIT, 4) > 0 || g(PG_GRIT, 5) > 0) ? 1.0f : 0.0f;
-#else
-    d.companding = g(PG_GRIT, 1) > 0 ? 1.0f : 0.0f;
-#endif
-    d.fold = 0.0f;
-    // a sine slot with PD AMT up, or with the PD amount moved (the same reading as lean::makeParams)
-    const bool tab = g(PG_OSC1, 0) >= kBasicWaves || g(PG_OSC2, 0) >= kBasicWaves;
-    const bool pdMoves = !tab && (g(PG_MOD, 4) > 0 || ((g(PG_MOD, 2) & 3) == 3 && g(PG_MOD, 1) > 0));
-    d.pd1 = g(PG_OSC1, 0) == 0 && (g(PG_OSC1, 2) > 0 || pdMoves);
-    d.pd2 = g(PG_OSC2, 0) == 0 && (g(PG_OSC2, 2) > 0 || pdMoves);
-    d.sub = g(PG_SUB, 0) > 0;
-    d.noise = g(PG_SUB, 2) > 0;
-    d.hpf = g(PG_FLT1, 6) > 0;
-    d.clip = g(PG_GRIT, 6) > 0;
-    return d;
-}
-
 // A lane's detail rungs (cost::Action::Detail), cumulative: COLOUR's first (bits, rate, drive, filter quality), then an engine row's own
-// shed() rungs; a rung that saves nothing is folded into the next. `row`: the lane's engine row (nullptr: CATHODE, costed by its VoiceDesc).
+// shed() rungs; a rung that saves nothing is folded into the next. `row`: the lane's engine row (nullptr: the sampler, costed by its voices).
 static void laneDetails(const Sound& so, const engines::EngineDesc* row, cost::PartDesc& d) {
     namespace col = engines::colour;
     constexpr int kEngineRungs = 8;   // count-ok: the most rung bits an engine's shed() is asked for
@@ -128,10 +58,8 @@ cost::PartDesc partDesc(const Project& pj, int part, uint8_t priorityOverride) {
         d.voice = cost::VoiceDesc();
         laneDetails(pj.sounds[part], nullptr, d);
     } else {
-        const core::UnitId kind = snd::kind(pj, part);
-        d.row = kind != core::unit::Cathode;   // an engine row (an id this build lacks plays silent: no cost)
-        if (!d.row) d.voice = descOf(pj, part);
-        laneDetails(pj.sounds[part], d.row ? engines::find(kind) : nullptr, d);
+        d.row = true;   // an engine row (an id this build lacks plays silent: no cost)
+        laneDetails(pj.sounds[part], engines::find(snd::kind(pj, part)), d);
     }
     d.voices = (uint8_t)snd::voices(pj, part);
     d.priority = priorityOverride != 0xFF ? priorityOverride : (uint8_t)snd::priority(pj, part);
@@ -202,74 +130,6 @@ float effTotal(const Project& pj, const Ladder& l, int level) {
 
 void describeStep(Text& out, const cost::Step& s) {
     out.add(s.part >= kSounds ? "FX" : kPartName[s.part]).add(": ").add(kActionNames[(int)s.action]).add(" (-").fixed(s.saved(), 2).ch(')');
-}
-
-bool menuHeavy(int menu) { return cost::isHeavy(modelFilter(menu)); }
-
-void costBadge(Str<16>& out, const Project& pj, int part, int page, int param) {
-    if (snd::sampler(pj, part)) return;
-    const cost::VoiceDesc d = descOf(pj, part);
-    cost::VoiceDesc t = d;
-    const int key = page * 8 + param;
-    switch (key) {
-        case PG_SUB * 8 + 0: t.sub = false; break;
-        case PG_SUB * 8 + 2: t.noise = false; break;
-        case PG_FLT1 * 8 + 6: t.hpf = false; break;
-        case PG_GRIT * 8 + 6: t.clip = false; break;
-        case PG_SUB * 8 + 3: t.ring = 0; break;
-        case PG_SUB * 8 + 4: t.slot[0].unison = 1; break;
-        case PG_SUB * 8 + 7: t.width = 0; break;
-        case PG_OSC2 * 8 + 7: t.sync = 0; break;
-        case PG_OSC2 * 8 + 6: t.slot[1].audible = false; break;
-        case PG_FLT1 * 8 + 3: t.drive = 0; break;
-        case PG_FLT2 * 8 + 5: t.f2On = false; break;
-#if DBOY_COST_LEAN
-        case PG_GRIT * 8 + 7: t.companding = 0; break;   // the lean voice's converter is one cost, and MIX is the knob that takes it out
-        case PG_FLT1 * 8 + 0: t.f1 = Filter::LowPass; break;
-        case PG_FLT2 * 8 + 0: t.f2 = Filter::LowPass; break;
-#else
-        case PG_GRIT * 8 + 1: t.companding = 0; break;
-        case PG_FLT1 * 8 + 0: t.f1 = cost::lightFallback(t.f1); t.drive = d.drive; break;
-        case PG_FLT2 * 8 + 0: t.f2 = cost::lightFallback(t.f2); break;
-#endif
-        default: return;
-    }
-    const float dl = cost::voiceCost(d, kFwCost) - cost::voiceCost(t, kFwCost);
-    if (page == PG_FLT2 && param == 0 && !d.f2On) return;
-    if (dl > 0.004f) {
-        Text s;
-        s.fixed(dl, 2);
-        // "+.27": the leading zero dropped, as the mockup's .replace(/^0/, "")
-        out.ch('+').add(s.c_str()[0] == '0' ? s.c_str() + 1 : s.c_str());
-    }
-}
-
-bool enforceHeavy(Project& pj, int part, int page, int param, ToastMsg& toast) {
-    snd::Pages* pg = snd::synthPages(pj, part);
-    const cost::VoiceDesc d = descOf(pj, part);
-    if (cost::heavyRuleOk(d)) return false;
-    if (page == PG_FLT1 || !(page == PG_FLT2 && param == 0)) {
-        // FILTER 1 chosen (or FILTER 2 switched on): FILTER 2 falls back
-        pg[PG_FLT2][0] = (int16_t)menuOf(cost::lightFallback(d.f2));
-        toast = ToastMsg{Toast::FilterNow, 2, 0, kModels[pg[PG_FLT2][0]]};
-    } else {
-        pg[PG_FLT1][0] = (int16_t)menuOf(cost::lightFallback(d.f1));
-        toast = ToastMsg{Toast::FilterNow, 1, 0, kModels[pg[PG_FLT1][0]]};
-    }
-    return true;
-}
-
-int lockedValue(const Project& pj, int part, uint8_t key, int value, const Lock* locks, int nLocks, ToastMsg& toast) {
-    if (key != lockKey(PG_FLT1, 0) && key != lockKey(PG_FLT2, 0) && key != lockKey(PG_FLT2, 5)) return value;
-    Lock t[kLocksPerStep + 1];
-    int n = 0;
-    for (int k = 0; k < nLocks && n < kLocksPerStep; ++k) if (locks[k].key != key) t[n++] = locks[k];
-    t[n++] = Lock{key, 0, (int16_t)value};
-    if (cost::heavyRuleOk(descOf(pj, part, t, n))) return value;
-    if (key == lockKey(PG_FLT2, 5)) { toast = ToastMsg{Toast::OneHeavyFilter}; return 0; }
-    const int fb = menuOf(cost::lightFallback(modelFilter(value)));
-    toast = ToastMsg{Toast::LockNow, 0, 0, kModels[fb]};
-    return fb;
 }
 
 }  // namespace app

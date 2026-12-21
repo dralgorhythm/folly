@@ -75,7 +75,7 @@ static void laneRules() {
     v = ledView(*r.ui, at(false, true)); const uint16_t on = laneKeys(v);
     v = ledView(*r.ui, at(false, false)); const uint16_t off = laneKeys(v);
     ok((on & 1u << 2) && !(off & 1u << 2), "the open lock blinks fast on the grid");
-    r.soundPage(PG_OSC1);
+    r.soundPage(faceOf(Place::Excite, r.ui->project().sounds[r.ui->sel()].engine, 0).page);   // (EXCITE's first face: the engine's oscillator)
     ok(r.ui->mode() == Mode::Sound && r.ui->lockOpen(), "a sound page keeps the lock open");
     v = ledView(*r.ui, at(true, true));
     const uint16_t lon = laneKeys(v);
