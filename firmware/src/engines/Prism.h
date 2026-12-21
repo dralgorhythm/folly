@@ -42,6 +42,8 @@ enum Param : uint8_t {
     FINE,                                                                    // the voice's pitch past TUNE's tenths, in cents (-50..50): CATHODE's cent-exact oscillators
     F2_TYPE, F2_CUT, F2_RESO, F2_ROUTE, F2_BAL, F2_ENV, F2_KEYT,             // FILTER 2: CATHODE's second filter (an SVF), in series or beside the first; its cutoff follows filter 1's
     COMPAND, DRIFT, LOOP_ERR, WOW,                                           // CATHODE's GRIT character (engines/PrismGrit.h), 0..1000, under GRIT MIX
+    STACK_DET, STACK_MIX,                                                    // WAVETABLE's STACK: CATHODE's unison detune (its 100 cents across the stack) and side level
+    SUB_INV,                                                                 // the sub's polarity (0/1): CATHODE's saw rises where PRISM's falls, so its sub cancels where PRISM's adds
     kParams
 };
 

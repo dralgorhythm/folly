@@ -338,6 +338,26 @@ static void testStack() {
     v[prism::SHAPE] = 300;   // 30 cents across the stack
     CHECK_IN(swing(v).first, 1.5, 100.0, "STACK detuned: the members beat, dB per 20 ms");
 }
+// STACK on WAVETABLE (STACK DET, STACK MIX): undetuned it holds still, detuned its reads of the table beat.
+static void testTableStack() {
+    std::vector<int16_t> v = plain(prism::kWavetable);
+    v[prism::STACK] = 4; v[prism::STACK_MIX] = 1000; v[prism::STACK_DET] = 0; v[prism::SUSTAIN] = 1000; v[prism::CUTOFF] = 1000;
+    auto swing = [&](const std::vector<int16_t>& p) {
+        enginehost::Lane L(prism::kDesc, p.data());
+        const std::vector<float> x = enginehost::play(L, {{0, 127, 60}}, ms(1000));
+        double prev = 0, most = 0;
+        for (int at = ms(200); at + ms(20) <= ms(1000); at += ms(20)) {
+            double a = 0; for (int i = at; i < at + ms(20); ++i) a += (double)x[(size_t)i] * x[(size_t)i];
+            const double db = 10.0 * std::log10(a + 1e-20);
+            if (at > ms(200)) most = std::fmax(most, std::fabs(db - prev));
+            prev = db;
+        }
+        return most;
+    };
+    CHECK_IN(swing(v), 0.0, 0.5, "table STACK undetuned: the level holds, dB per 20 ms");
+    v[prism::STACK_DET] = 300;
+    CHECK_IN(swing(v), 1.0, 100.0, "table STACK detuned: the members beat, dB per 20 ms");
+}
 
 // LFO SHAPE, as CATHODE's: TRI starts at 0 rising (as the sine does), SQR holds its top for the first half cycle.
 static void testLfoShapes() {
@@ -429,6 +449,21 @@ static void testSubTune() {
     for (size_t i = 0; i < a.size(); ++i) { ab = std::fmax(ab, std::fabs((double)a[i] - b[i])); ac = std::fmax(ac, std::fabs((double)a[i] - c[i])); }
     CHECK_IN(ab, 0.0, 1e-3, "SUB TUNE +12 st under SUB OCT 1 = SUB OCT 0");
     CHECK(ac > 1e-2);   // SUB TUNE a fifth moves the sub
+}
+
+// SUB INV: the sub alone is the same sound turned over.
+static void testSubInv() {
+    auto run = [](int inv) {
+        std::vector<int16_t> v = plain(prism::kVa);
+        v[prism::OSC_LEVEL] = -600; v[prism::SUB] = 1000; v[prism::SUB_INV] = (int16_t)inv;
+        enginehost::Lane L(prism::kDesc, v.data());
+        return enginehost::play(L, {{0, 127, 60}}, ms(200));
+    };
+    const std::vector<float> a = run(0), b = run(1);
+    double sum = 0, top = 0;
+    for (size_t i = 0; i < a.size(); ++i) { sum = std::fmax(sum, std::fabs((double)a[i] + b[i])); top = std::fmax(top, std::fabs((double)a[i])); }
+    CHECK(top > 1e-2);
+    CHECK_IN(sum / top, 0.0, 1e-3, "SUB INV: the sub upside down, share left when added to itself");
 }
 
 // FILTER 2: an LP two octaves under filter 1 in series darkens the voice; beside it (PARALLEL) with BAL 1000 the voice is filter 2's
@@ -540,6 +575,18 @@ static void testOsc2() {
     auto atO = [&](double hz) { return spo.mag[(size_t)std::lround(hz / spo.hzPerBin)]; };
     CHECK_IN(20.0 * std::log10(atO(2 * f0) / atO(f0)), -12.0, 0.0, "O2 sine an octave up: its level, dB");
     CHECK_IN(20.0 * std::log10(atO(3 * f0) / atO(f0)), -200.0, -50.0, "O2 sine: no third harmonic, dB");
+    // OSC 2's level is CATHODE's sum: at O2 LEVEL 1000 as loud as ADDITIVE's lone partial (0.8), and at full level beside WAVETABLE
+    auto fifth = [&](int model) {   // the O2 sine a fifth up, and the lead's fundamental, dB
+        std::vector<int16_t> p = plain(model);
+        p[prism::SHAPE] = 0; p[prism::O2_LEVEL] = 1000; p[prism::O2_SHAPE] = -1000; p[prism::O2_TUNE] = 70;
+        enginehost::Lane L(prism::kDesc, p.data());
+        const Spectrum sp = spectrum(enginehost::play(L, {{0, 127, 60}}, ms(500)), ms(500));
+        auto near = [&](double hz) { const size_t k = (size_t)std::lround(hz / sp.hzPerBin); return 20.0 * std::log10(std::max({sp.mag[k - 1], sp.mag[k], sp.mag[k + 1]})); };
+        return std::make_pair(near(f0 * std::pow(2.0, 7.0 / 12.0)), near(f0));
+    };
+    const auto add = fifth(prism::kAdditive), tab = fifth(prism::kWavetable);
+    CHECK_IN(add.first - add.second, -0.7, 0.7, "O2 LEVEL 1000 beside ADDITIVE: level with its partial, dB");
+    CHECK_IN(tab.first - add.first, 1.4, 2.5, "O2 LEVEL 1000 beside WAVETABLE: at 1, against 0.8 beside ADDITIVE, dB");
     // LOW CUT 1000 Hz: the fundamental of a low saw drops by far more than its tenth harmonic
     std::vector<int16_t> c = plain(prism::kVa);
     c[prism::TUNE] = 360; c[prism::SHAPE] = 333; c[prism::TIMBRE] = 0; c[prism::MORPH] = 0;
@@ -826,12 +873,14 @@ int main() {
     testCharacter();
     testBank();
     testStack();
+    testTableStack();
     testLfoShapes();
     testGain();
     testO2Fine();
     testOscLevel();
     testRing();
     testSubTune();
+    testSubInv();
     testFilter2();
     testGrit();
     std::printf("prism: %d checks, %d failed\n", gChecks, gFail);

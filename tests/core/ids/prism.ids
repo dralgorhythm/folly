@@ -57,3 +57,6 @@ prism.54 COMPAND
 prism.55 DRIFT
 prism.56 LOOP_ERR
 prism.57 WOW
+prism.58 STACK_DET
+prism.59 STACK_MIX
+prism.60 SUB_INV
