@@ -1,4 +1,4 @@
-// The panel's pages: Online Nemesis and the preset bench with the panel on a tab. The sound is made in engine-worker.js; this file builds the parts of the page's script and joins them.
+// The panel's pages: Online Folly and the preset bench with the panel on a tab. The sound is made in engine-worker.js; this file builds the parts of the page's script and joins them.
 //   app-engine.js   the engine worker and its ring          app-audio.js    the audio graph          app-export.js   EXPORT's files to the computer
 //   app-player.js   the bench's note patterns and piano     app-library.js  the preset list         app-verdicts.js the listening verdicts
 //   app-panel.js    the meter, the screen and the plate     app-bench.js    the bench's controls
