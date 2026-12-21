@@ -124,7 +124,7 @@ class Input {
     bool ok_[3] = {};
 #if DBOY_I2C_RECOVERY
     bool revivePad(int pad, uint32_t ms);
-    uint32_t lostAt_[3] = {};       // when a pad that is not ok_ last failed
+    uint32_t lostAt_[kPads] = {};       // when a pad that is not ok_ last failed
 #endif
     // encoders: decoded in the interrupt (a slow main loop must not lose edges); the main loop collects whole detents
     volatile int16_t detents_[8] = {};

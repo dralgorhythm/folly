@@ -121,7 +121,8 @@ bool restartAudio() {
 // ---- the drill
 
 #if DBOY_RECOVERY_DRILL
-static uint32_t gDrilled[4] = {};      // faults caused: keys bus, LED bus, audio out, audio in
+constexpr int kDrills = 4;
+static uint32_t gDrilled[kDrills] = {};      // faults caused: keys bus, LED bus, audio out, audio in
 static uint32_t gDrillPassMaxMs = 0;   // the longest main-loop pass in the second after a fault
 
 // The real fault, not a picture of it: read a register that holds zeros from an MCP23017 and walk away mid-byte. The chip holds SDA low until
@@ -175,7 +176,7 @@ void recoveryDrill(uint32_t ms) {
         case 3: stopStream(hi2s3.hdmarx); break;
     }
     if (done) ++gDrilled[turn];
-    turn = (turn + 1) & 3;
+    turn = (turn + 1) % kDrills;
 }
 #endif
 

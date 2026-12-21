@@ -25,8 +25,8 @@ class Leds {
     bool ok_ = false;
     int failures_ = 0;
 #if DBOY_I2C_RECOVERY
-    bool up_[3] = {};   // each chip on its own: one that stopped answering is set up again, every kReviveMs until it takes it
-    uint32_t lostAt_[3] = {};
+    bool up_[kLedChips] = {};   // each chip on its own: one that stopped answering is set up again, every kReviveMs until it takes it
+    uint32_t lostAt_[kLedChips] = {};
 #endif
 };
 

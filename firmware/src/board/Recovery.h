@@ -23,13 +23,14 @@ namespace board {
 // `Pins`: scl(bool high), sda(bool high) (open drain: high = released), sclHigh(), sdaHigh() (what the line reads), wait() (half a bit).
 // The STOP goes out only in a bit where SDA reads high with SCL low, so the chip is not driving it. Any chip reaches such a bit within nine
 // clocks: one that sends sees no acknowledge, one that receives drives only its acknowledge. False: SCL or SDA is held low by something else.
+constexpr int kFreeClocks = 10;   // nine, and one to spare
 template <class Pins>
 bool freeBus(Pins& p) {
     p.sda(true);
     p.scl(true);
     p.wait();
     if (!p.sclHigh()) return false;
-    for (int clock = 0; clock < 10; ++clock) {
+    for (int clock = 0; clock < kFreeClocks; ++clock) {
         p.scl(false);
         p.wait();
         const bool stop = p.sdaHigh();
@@ -74,6 +75,7 @@ class AudioWatch {
 
 enum class I2cBus : uint8_t { Keys, Leds };   // I2C3 (keypads and the codec's control), I2C4 (LEDs)
 constexpr int kI2cBuses = 2;
+constexpr int kPads = 3, kLedChips = 3;   // the panel's MCP23017s: keys on I2C3, LEDs on I2C4
 constexpr uint32_t kReviveMs = 100;   // between tries at a stuck bus, or at a chip that stopped answering
 
 // For NEMDIAG.TXT

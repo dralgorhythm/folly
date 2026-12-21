@@ -34,7 +34,7 @@ static bool codecSend(uint8_t* b, uint16_t n) {
 }
 
 static bool codecRead(uint16_t reg, uint16_t& value) {
-    uint8_t at[2] = {(uint8_t)(reg >> 8), (uint8_t)reg}, b[2];
+    uint8_t at[2] = {(uint8_t)(reg >> 8), (uint8_t)reg}, b[2];   // count-ok: a 16-bit address, a 16-bit value
     if (!codecSend(at, 2)) return false;
     if (!board::i2cReady(board::I2cBus::Keys) || HAL_I2C_Master_Receive(&hi2c3, SGTL5000_I2C_ADDRESS, b, 2, kI2cMs) != HAL_OK) {
         gFailed = true;
@@ -51,7 +51,7 @@ uint16_t Dac::readRegisterFull(uint16_t reg) {
 }
 
 void Dac::writeRegisterFull(uint16_t reg, uint16_t data) {
-    uint8_t b[4] = {(uint8_t)(reg >> 8), (uint8_t)reg, (uint8_t)(data >> 8), (uint8_t)data};
+    uint8_t b[4] = {(uint8_t)(reg >> 8), (uint8_t)reg, (uint8_t)(data >> 8), (uint8_t)data};   // count-ok: address and value
     codecSend(b, 4);
 }
 

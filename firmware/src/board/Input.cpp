@@ -60,7 +60,7 @@ static bool padWrite(int p, uint8_t reg, uint8_t* data, uint16_t n) {
 
 // the stock set-up for a keypad: all inputs, pull-ups, interrupt on any change, INTA/INTB mirrored
 bool Input::setupPad(int p) {
-    uint8_t all[2] = {0xFF, 0xFF}, none[2] = {0, 0}, iocon = 0x40;
+    uint8_t all[2] = {0xFF, 0xFF}, none[2] = {0, 0}, iocon = 0x40;   // count-ok: a register pair, ports A and B
     bool good = true;
     good &= padWrite(p, MCP_IODIRA, all, 2);
     good &= padWrite(p, MCP_IPOLA, none, 2);
