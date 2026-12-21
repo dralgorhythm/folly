@@ -63,10 +63,6 @@ class Governor {
         return level_;
     }
 
-    // Keep judging off for at least `blocks` (panic still acts). The renderer uses it after releasing a voice: its release tail keeps
-    // costing CPU until it has faded, so the load would otherwise look unchanged and the governor would climb again for nothing.
-    void holdFor(int blocks) { if (blocks > settle_) settle_ = blocks; }
-
     int level() const { return level_; }
     const GovernorConfig& config() const { return c_; }
     float smoothedLoad() const { return ema_; }
