@@ -26,6 +26,7 @@ enum Param : uint8_t {
     ATTACK, DECAY, SUSTAIN, RELEASE,                                         // BODY face 2: the amplitude envelope
     LFO_RATE, LFO_DEPTH, LFO_DEST, LFO_SHAPE,                                // COLOUR face 2: the LFO (per voice, restarted at the note)
     O2_LEVEL, O2_SHAPE, O2_TUNE, SUB_OCT, LOW_CUT,                           // EXCITE face 2: VA's second oscillator, the sub's octave, a low cut
+    ATK_CURVE, LFO_FREE, BITS, RATE, GRIT_MIX,                               // the attack's curve, a free-running LFO, the converter (GRIT)
     kParams
 };
 
@@ -36,8 +37,11 @@ enum Param : uint8_t {
 // O2 LEVEL 0..1000: a second oscillator of its own, with O2 SHAPE (VA's SHAPE travel) and O2 TUNE (tenths of a semitone, -24 .. +24). On VA it
 // is the second oscillator (0: TIMBRE's detuned twin, as before; TIMBRE still detunes the pair); beside any other model, a VA oscillator added. SUB OCT: octaves under the oscillator, -1 .. +2
 // read as 0 .. -3 (0 = one octave under, the default). LOW CUT: Hz of a 12 dB/octave high-pass after the filter (0: off, the DC blocker).
+// ATK CURVE: LINE (the default) or RC (an analog-style charge: fast, then slow, toward 1.3, as CATHODE's). LFO FREE: OFF (the LFO restarts
+// with each note, the default) or ON (it runs on the lane's clock, as CATHODE's). BITS 1..16 and RATE (hundreds of Hz, 10..441) are a converter
+// before the filter: sample-and-hold at RATE, then BITS of resolution; GRIT MIX 0..1000 its wet share. BITS 0 or 16 and RATE 0 or 441: off.
 enum Model : uint8_t { kVa, kPwm, kSupersaw, kWavetable, kFold, kChip, kAdditive, kFormant, kModelCount };
-enum FilterType : uint8_t { kLp, kBp, kHp, kLadder, kFilterTypes };
+enum FilterType : uint8_t { kLp, kBp, kHp, kLadder, kAcid, kFilterTypes };   // append only: presets store the index
 enum LfoDest : uint8_t { kToPitch, kToTimbre, kToCutoff, kToMorph, kLfoDests };
 enum LfoShape : uint8_t { kSine, kTri, kSaw, kHold, kLfoShapes };
 

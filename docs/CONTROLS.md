@@ -75,12 +75,12 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | COLOUR | COLOUR | STRING | FILTER · RESO · ENV · DRIVE | LEVEL · PAN · REVERB · DELAY |
 | COLOUR | COLOUR+ | STRING | ENV DECAY · BITS · RATE · DRIFT | DUCK · — · — · — |
 | EXCITE | OSC | PRISM | MODEL · SHAPE · TIMBRE · MORPH | SUB · NOISE · TUNE · VEL TIMB |
-| EXCITE | OSC 2 | PRISM | O2 LEVEL · O2 SHAPE · O2 TUNE · SUB OCT | LOW CUT · — · — · — |
+| EXCITE | OSC 2 | PRISM | O2 LEVEL · O2 SHAPE · O2 TUNE · SUB OCT | LOW CUT · BITS · RATE · GRIT MIX |
 | BODY | FILTER | PRISM | CUTOFF · RESO · FTYPE · F ENV | F DECAY · KEYTRK · DRIVE · VEL CUT |
-| BODY | AMP | PRISM | ATTACK · DECAY · SUSTAIN · RELEASE | — · — · — · — |
+| BODY | AMP | PRISM | ATTACK · DECAY · SUSTAIN · RELEASE | ATK CURVE · — · — · — |
 | COLOUR | COLOUR | PRISM | FILTER · RESO · ENV · DRIVE | LEVEL · PAN · REVERB · DELAY |
-| COLOUR | LFO | PRISM | LFO RATE · LFO DEPTH · LFO DEST · LFO SHAPE | — · — · — · — |
+| COLOUR | LFO | PRISM | LFO RATE · LFO DEPTH · LFO DEST · LFO SHAPE | LFO FREE · — · — · — |
 | COLOUR | COLOUR+ | PRISM | ENV DECAY · BITS · RATE · DRIFT | DUCK · — · — · — |
 | LISTEN | LISTEN | PRISM | TIMBRE · MORPH · CUTOFF · DECAY | FROM · FROM · FROM · FROM |
 
-Screens: 75. Knobs that do nothing: 80. Pages not built yet: DECK (1).
+Screens: 75. Knobs that do nothing: 75. Pages not built yet: DECK (1).

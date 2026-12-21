@@ -301,14 +301,14 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     v[pr::VEL_TIMB] = 0;
     // the filter
     const bool ladder = P.model == lean::M_LADDER || P.model == lean::M_ACID || P.model == lean::M_CLASSIC || P.model == lean::M_SOVIET;
-    v[pr::FTYPE] = (int16_t)(ladder ? pr::kLadder : (P.model == lean::M_BP ? pr::kBp : (P.model == lean::M_HP ? pr::kHp : pr::kLp)));
+    const bool acid = P.model == lean::M_ACID;   // PRISM's ACID is CATHODE's: three poles a sixth under the cutoff, twice the feedback
+    v[pr::FTYPE] = (int16_t)(acid ? pr::kAcid : ladder ? pr::kLadder : (P.model == lean::M_BP ? pr::kBp : (P.model == lean::M_HP ? pr::kHp : pr::kLp)));
     if (P.model == lean::M_NOTCH) gaps |= kGapNotch;
     // PRISM tracks the oscillator's pitch (TUNE included), the lean voice the note's: take TUNE's share back off the cutoff
-    const bool acid = P.model == lean::M_ACID;   // three poles, the cutoff a sixth lower, twice the feedback
-    const float cutOct = log2f(P.cutoff) - (acid ? 0.79f : 0.0f) - 0.8f * P.keyTrack * pitch / 12.0f;
+    const float cutOct = log2f(P.cutoff) - 0.8f * P.keyTrack * pitch / 12.0f;
     v[pr::CUTOFF] = (int16_t)clampTo(pr::CUTOFF, (cutOct - 4.321928f) / 9.965784f * 1000.0f);
     const float q = std::max(0.5f, std::min(20.0f, P.q));
-    v[pr::RESO] = (int16_t)clampTo(pr::RESO, permille(ladder ? (acid ? 2.0f : 1.0f) * (2.0f - 1.0f / q) / 1.95f : (2.0f - 1.0f / q) / 1.96f));
+    v[pr::RESO] = (int16_t)clampTo(pr::RESO, permille(ladder ? (2.0f - 1.0f / q) / 1.95f : (2.0f - 1.0f / q) / 1.96f));
     v[pr::FENV] = (int16_t)clampTo(pr::FENV, P.envAmt * 4.0f / 7.0f * 1000.0f);   // matrix units are 4 octaves; F ENV 1000 is 7
     v[pr::FDECAY] = (int16_t)clampTo(pr::FDECAY, P.decMs * 0.8f + 20.0f);           // the lean voice's Env2 falls 60 dB over this
     v[pr::KEYTRK] = (int16_t)clampTo(pr::KEYTRK, permille(0.8f * P.keyTrack));     // 4 octaves over 5 octaves of pitch
@@ -316,14 +316,21 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     v[pr::VEL_CUT] = 0;
     if (P.f2on) gaps |= kGapFilter2;
     if (P.hpf > 0.0f) v[pr::LOW_CUT] = (int16_t)clampTo(pr::LOW_CUT, P.hpf);   // the lean voice's is a 12 dB SVF high-pass too
-    if (P.gritOn) gaps |= kGapGrit;
+    if (P.gritOn) {   // the converter: BITS and RATE carry over; companding, drift, wow and loop error have no PRISM stage
+        v[pr::BITS] = (int16_t)clampTo(pr::BITS, std::round(P.gritBits));
+        v[pr::RATE] = (int16_t)clampTo(pr::RATE, std::round(P.gritRate * 0.01f));
+        v[pr::GRIT_MIX] = (int16_t)clampTo(pr::GRIT_MIX, permille(P.gritMix));
+        if (P.gritCompand > 0.0f || P.gritDrift > 0.0f || P.gritWow > 0.0f || P.gritLoopErr > 0.0f) gaps |= kGapGrit;
+    }
     // the amplitude envelope (both fall 60 dB over DECAY and RELEASE)
-    v[pr::ATTACK] = (int16_t)clampTo(pr::ATTACK, P.atkMs * 0.6f);   // the lean attack is an RC curve (fast, then slow), PRISM's a line: 0.6 of the time fits best
+    v[pr::ATTACK] = (int16_t)clampTo(pr::ATTACK, P.atkMs);   // the lean attack is an RC curve toward 1.3, as ATK CURVE RC
+    v[pr::ATK_CURVE] = 1;
     v[pr::DECAY] = (int16_t)clampTo(pr::DECAY, P.decMs);
     v[pr::SUSTAIN] = (int16_t)clampTo(pr::SUSTAIN, permille(P.sustain));
     v[pr::RELEASE] = (int16_t)clampTo(pr::RELEASE, P.relMs);
     // the LFO: lean dest 0 cutoff (1 octave at full), 1 pitch (about 1 semitone at full), 2 level, 3 PD/position
     v[pr::LFO_RATE] = (int16_t)clampTo(pr::LFO_RATE, P.lfoRate * 100.0f);
+    v[pr::LFO_FREE] = 1;   // the lean LFO runs on the lane's clock
     v[pr::LFO_SHAPE] = (int16_t)(P.lfoShape == 0 ? pr::kSine : (P.lfoShape == 1 ? pr::kTri : (P.lfoShape == 2 ? pr::kSaw : pr::kTri)));
     if (P.lfoShape == 3 && P.lfoDepth > 0.0f) gaps |= kGapLfoSquare;
     float depth = 0;
