@@ -182,6 +182,7 @@ class Ui : public Panel, public ViewSource {
     void pasteKey();
     void addKey();
     void muteKey();
+    void postFill(uint8_t hold);   // FillHold
     void tempUp();
 
     // ---- undo: one level, for the actions that throw work away (SHIFT + CLEAR); the engine is UndoStack, the panel's own state is put straight here
@@ -191,6 +192,8 @@ class Ui : public Panel, public ViewSource {
 
     bool laneDown_ = false;     // the L key is held: a long hold goes home from wherever the player is
     uint32_t laneDownAt_ = 0;
+    uint8_t fillHold_ = FH_NONE;   // what the FILL key holds, as posted (app/Energy.h)
+    bool fillRepost_ = false;      // the queue was full: post it again
     bool clearDown_ = false;    // CLEAR on a lane is held, nothing else has been touched: a long hold empties the pattern
     uint32_t clearDownAt_ = 0;
     UndoStack::Entry clearFrom_;           // what the press that started the hold took (kind None: nothing), and on which pattern

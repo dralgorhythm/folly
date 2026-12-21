@@ -67,6 +67,8 @@ class Sequencer {
     uint32_t runSeed() const { return runSeed_; }   // this run's (audio/EngineLanes: DRIFT draws from it too)
     int pending() const { return count_; }
     int landingsWaiting() const { return landings_.waiting(); }   // taken from Transport::landings, not landed yet
+    // The Energy level (app/Energy.h) this step plays at: what a world hit's rank and a step's window are cut against. Set at each step line.
+    int energyLevel() const { return energy_; }
     // The main loop (P11 #235): the sound locks the next step's notes on lane `li` will carry (what step() puts in NoteStart::locks), so their
     // patch can be built before the step plays. 0 when that step plays no locked note there (or the lane is a sampler's: nothing to build).
     // Reads the transport the interrupt moves: a step that has just gone by gives the wrong locks, which the caller's check of the note's own
@@ -102,8 +104,6 @@ class Sequencer {
     void worldView(int slot, worlds::SlotView& out) const { worlds::view(worlds_[slot].slot, worlds_[slot].next, out); }
     // World ticks a slot has run since PLAY (the diagnostics, and the test of the one-dear-thing-per-block rule)
     uint32_t worldTicks(int slot) const { return worlds_[slot].ticks; }
-    // The Energy level a world hit's rank must be at or under to sound (worlds::sounds). All ranks until Energy lands (L21, P-chain).
-    static constexpr int energyLevel() { return cap::kRanks - 1; }
 
    private:
     uint32_t (*cyc_)() = nullptr;
@@ -213,7 +213,7 @@ class Sequencer {
     int scaled(int pitch) const { return scaleNote(pitch, pj_.key, pj_.scale); }   // the project scale (synth lanes only)
 
     void step(uint32_t nowMs);
-    void playStep(int li, int i, int mode, core::TickPos line, int micro, uint32_t nowMs);
+    void playStep(int li, int i, int mode, core::TickPos line, int micro, uint32_t place, uint32_t nowMs);   // place: the step's place in the Ground
     // Step condition `cond` at step line `place` of lane li passes (FIRST, A of B); a step it holds back is traced `micro` ticks off `line`.
     // (inline: most steps' condition is none of these, one compare in the step block)
     bool passes(int li, uint8_t cond, uint32_t place, core::TickPos line, int micro) {
@@ -248,6 +248,8 @@ class Sequencer {
     void removeAt(int i);         // takes heap position i off the heap and gives its slot back
     void land(core::Tick t, uint32_t place, bool all) { if (landings_.waiting()) landDue(t, place, all); }   // (inline: a step with none stays in ITCM)
     void landDue(core::Tick t, uint32_t place, bool all);   // the landings due on this step line (all: every one, now)
+    void energize(core::Tick t, uint32_t place);   // this step line's Energy, from the landed FILL hold and the Ground's rest
+    bool lastHitOfBar(int li, uint32_t place, bool lift) const;   // no later step of this bar plays on lane li at this Energy
     // ---- TEMP (app/Temp.h, design L12)
     void tempLand(core::Tick t, const core::Landing& l);   // a release lands on tick t: the log's values home (GLIDE: the listen points glide)
     void tempEarly(uint64_t end);   // a release whose line falls in this block lands at its start, so the block's recompose plays home on the line
@@ -345,6 +347,10 @@ class Sequencer {
     core::ProbeSink probe_ = nullptr;
     void* probeCtx_ = nullptr;
     Landings landings_;
+    EnergyRamp ramp_;
+    uint8_t energy_ = EN_GROUND;
+    bool lifted_ = false;         // this step: Energy at Peak above the Ground's rest (the lanes' Energy response)
+    const Ground* gr_ = nullptr;  // this step's Ground (step() reads the volatile pattern once)
     WorldRun worlds_[cap::kWorldSlots];
     Due due_[cap::kWorldSlots];
     uint32_t heardLanes_ = 0;     // the lanes a slot hears, set at each step line (step())

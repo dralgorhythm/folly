@@ -78,6 +78,7 @@ static void showRecCapture(const BindCtx&, int v, Cell& c) { c.value.add(v ? "AU
 static void showRecThreshold(const BindCtx&, int v, Cell& c) { c.value.num(v).add(" dB"); }
 static void showRecChannel(const BindCtx&, int v, Cell& c) { c.value.add(kRecChannels[v]); }
 static void showRecMonitor(const BindCtx&, int v, Cell& c) { c.value.num(v * 100 / 127).ch('%'); }
+static void showEnergy(const BindCtx&, int v, Cell& c) { static const char* const kLevels[] = {"BREAK", "GROUND", "LIFT", "PEAK"}; c.value.add(kLevels[v]); }
 static void showTempRelease(const BindCtx&, int v, Cell& c) { c.value.add(v == TEMP_GLIDE ? "GLIDE" : "PUNCH"); }
 static void showTempLand(const BindCtx&, int v, Cell& c) { c.value.add(v == TEMP_LAND_BAR ? "BAR" : v == TEMP_LAND_BEAT ? "BEAT" : "16TH"); }
 static void showRecStop(const BindCtx&, int v, Cell& c) { if (v == 0) c.value.add("OFF"); else c.value.fixed(kRecStops[v], 1).add(" s"); }
@@ -133,6 +134,8 @@ static constexpr BindDesc kBindDescs[] = {
     {BD::RecChannel, "INPUT", REF(U8, x.rec.channel), 0, 2, 0, 0.0f, 0, 1, nullptr, showRecChannel},
     {BD::RecMonitor, "MONITOR", REF(U8, x.rec.monitor), 0, 127, BF_FINE | BF_RELISTEN, 127.0f, 0, 1, nullptr, showRecMonitor, dimLineIn},
     {BD::RecStop, "AUTO STOP", REF(U8, x.rec.stop), 0, kRecStopChoices - 1, 0, 0.0f, 0, 1, nullptr, showRecStop},
+    // HOME (design §5, L21): the Ground's Energy rest level, what FILL lifts from and SHIFT + FILL drains from. Placed by the panel map (U01)
+    {BD::Energy, "ENERGY", REF(U8, x.g.rest), EN_BREAK, EN_PEAK, BF_PLACE, 0.0f, 0, 1, nullptr, showEnergy},
     // INFO, PROJECT: what TEMP's release does and where it lands (design L12)
     {BD::TempRelease, "TEMP RELEASE", REF(U8, x.pj.tempRelease), 0, kTempReleases - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showTempRelease},
     {BD::TempLand, "TEMP LAND", REF(U8, x.pj.tempLand), 0, kTempLands - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showTempLand},
