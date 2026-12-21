@@ -3418,6 +3418,45 @@ static void testMidiExport() {
     delete pj; delete work; delete lib;
 }
 
+// A project from before CATHODE was removed (N-C5 #368): its CATHODE lanes come back as PRISM at its defaults and the load says so; what is the
+// lane's or the project's own (mix, MIDI, voices, COLOUR locks, the CLOCK such a file kept on its first sound) stays.
+static void testCathodeProject() {
+    Rig r;
+    makeDefaultProject(*r.pj);
+    Ground& g = r.pj->grounds[0];
+    for (int lane : {0, 2}) {
+        Sound& s = r.pj->sounds[lane];
+        s.engine = core::unit::Cathode;
+        for (int i = 0; i < cap::kSoundParams; ++i) s.params[i] = (int16_t)(i % 5);
+        s.preset = 42;
+        s.voices = 3;
+        s.midiCh = 9;
+        s.colour[engines::colour::PAN] = -300;
+    }
+    r.pj->sounds[0].params[PG_GLOB * kParamsPerPage + 4] = 1;   // CLOCK MIDI, where the old file has it
+    r.pj->clock = 0xff;                                         // (what a META without CLOCK reads as)
+    g.nLocks = 0;
+    ok(setLock(g, stepPos(0, 3), 25, 77) && setLock(g, stepPos(0, 3), (uint8_t)(kLockColour + 1), 50) && setLock(g, stepPos(1, 2), 5, 300), "locks set");
+    r.memory();
+    r.shiftKey(Key::Ok);
+    r.key(Key::Ok);
+    ok(has(r.toast(), "CATHODE SOUNDS RESET"), "loading a project with CATHODE lanes says they were reset: " + r.toast());
+    Sound fresh;
+    makeSound(fresh, core::unit::Prism, engines::paramsOf);
+    for (int lane : {0, 2}) {
+        const Sound& s = r.pj->sounds[lane];
+        ok(s.engine == core::unit::Prism && !memcmp(s.params, fresh.params, sizeof s.params) && s.preset == -1, "a CATHODE lane is PRISM at its defaults");
+        ok(s.voices == 3 && s.midiCh == 9 && s.colour[engines::colour::PAN] == -300, "with its own voices, MIDI channel and PAN");
+    }
+    ok(cathodeSoundsReset() == 2, "two were reset");
+    ok(lockValue(g, stepPos(0, 3), 25, -1) == -1 && lockValue(g, stepPos(0, 3), (uint8_t)(kLockColour + 1), -1) == 50 && lockValue(g, stepPos(1, 2), 5, -1) == 300,
+       "CATHODE's locks go, the lane's COLOUR locks and the other lanes' stay");
+    ok(r.pj->clock == 1, "and the CLOCK the old file kept on lane 1 is the project's");
+    r.shiftKey(Key::Ok);
+    r.key(Key::Ok);
+    ok(!has(r.toast(), "CATHODE") && r.pj->clock == 1 && cathodeSoundsReset() == 0, "saved again, it loads as any other: " + r.toast());
+}
+
 // PROJECT's third view: only STOP while a song goes to files
 // CLOCK is the project's (on PROJECT since the GLOBAL page was cut, L11), and a sampler lane's LFO has three places to go
 static void testGlobalAndMod() {
@@ -3425,35 +3464,40 @@ static void testGlobalAndMod() {
     r.info();
     ok(r.label(0) == "CLOCK", "SETUP's project row has CLOCK on T1: " + r.label(0));
     r.turn(0, 1);
-    bool all = true;
-    for (int si = 0; si < kSounds; ++si) all = all && partEd(*r.pj, si).pages[PG_GLOB][4] == 1;
-    ok(all && r.val(0) == "MIDI", "it is set for the project, on every part: " + r.val(0));
+    ok(r.pj->clock == 1 && r.val(0) == "MIDI", "it is set for the project: " + r.val(0));
     r.turn(0, 5);
-    ok(partEd(*r.pj, 3).pages[PG_GLOB][4] == 2 && r.val(0) == "SYNC", "and stops at SYNC");
+    ok(r.pj->clock == 2 && r.val(0) == "SYNC", "and stops at SYNC");
     r.turn(0, -5);
     r.home();
     r.tp.clockExt = 1;
-    partEd(*r.pj, 0).pages[PG_GLOB][4] = 1;
+    r.pj->clock = 1;
     r.key(Key::Play);
     ok(has(r.toast(), "WAITING FOR MIDI CLOCK"), "PLAY says what it waits for: " + r.toast());
     r.key(Key::Stop);
     r.tp.clockExt = 0;
-    partEd(*r.pj, 0).pages[PG_GLOB][4] = 0;
-    {   // CLOCK is the project's: a preset leaves it, an undo keeps it, and a file from before it worked means nothing by it
+    r.pj->clock = 0;
+    {   // CLOCK is the project's: a preset, a kit, a changed engine and an undo leave it, and a save keeps it whatever plays on lane 1
         Rig u;
         u.info();
         u.turn(0, 1);
         u.home();
         const int id = presetIdAt(4);
-        ok(presetLoad(id), "a preset from the card");
-        int16_t pg[kSynthPages][kParamsPerPage];
-        memcpy(pg, partEd(*u.pj, 0).pages, sizeof pg);
-        ok(presetValues(&pg[0][0], id) && pg[PG_GLOB][4] == 1, "a preset leaves CLOCK alone");
+        ok(presetLoad(id) && u.ui->debugLoadPreset(0, id) && u.pj->clock == 1, "a preset from the card leaves CLOCK alone");
         laneEd(*u.pj, 0, 0).root = 50;
         u.key(Key::Clear); u.shiftKey(Key::Clear);
-        bool same = true;
-        for (int si = 0; si < kSounds; ++si) same = same && partEd(*u.pj, si).pages[PG_GLOB][4] == 1;
-        ok(same, "and so does an undo");
+        ok(u.pj->clock == 1, "and so does an undo");
+        Project* scratch = new Project; Project* out = new Project; Kit* kit = new Kit;
+        kitOf(*out, "K", *kit);
+        applyKit(*u.pj, *kit);
+        ok(u.pj->clock == 1, "and a kit");
+        for (UnitId e : {core::unit::Prism, core::unit::Drum, core::unit::Sampler}) {
+            makeSound(u.pj->sounds[0], e, engines::paramsOf);
+            MemSink sink;
+            ok(writeProject(*u.pj, sink), "saved");
+            MemSource src(sink.bytes);
+            ok(readProject(src, *scratch, *out) && out->clock == 1, std::string("CLOCK comes back from the card with lane 1 on ") + engineName(e));
+        }
+        delete scratch; delete out; delete kit;
     }
     r.tap(7);
     r.page(PG_MOD);
@@ -5527,6 +5571,7 @@ int main() {
     testMidiExport();
     testExportScreen();
     testGlobalAndMod();
+    testCathodeProject();
     testSilentKnobs();
     testReviewFindings();
     testSamplePaths();
