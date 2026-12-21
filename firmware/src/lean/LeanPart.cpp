@@ -163,7 +163,7 @@ struct FilterUnit {
 struct Part::Voice {
     Params P;
     bool used = false, held = false;
-    int note = 60;
+    int16_t note = 60, detune = 0;   // detune: cents (design L22 DRIFT), held with the note (the voice is exactly its slot: no room for more)
     float vel = 1.0f, velGain = 1.0f, keyTrk = 0.0f;
     uint32_t order = 0;
     uint16_t gen = 0, bankSeen = 0;   // the CATHODE row's: the low bits of the patch generation and of the tables' bankGen this voice was set from
@@ -241,11 +241,12 @@ void Part::panic() { for (int i = 0; i < kMaxVoices; ++i) drop(i); }
 
 // A voice taking a note (the part's noteOn and the CATHODE engine row share it). `fresh`: a voice that held nothing, so it starts clean; else a
 // re-strike carries on from its levels and filter state. `order`: the note's stamp; `rng`: the part's (lane's) generator, moved on here.
-void Part::startWith(Voice& v, const Params& p, int note, float vel01, float sr, bool fresh, uint32_t order, uint32_t& rng) {
+void Part::startWith(Voice& v, const Params& p, int note, float vel01, float sr, bool fresh, uint32_t order, uint32_t& rng, int detune) {
     v.P = p;
     v.used = true;
     v.held = true;
-    v.note = note;
+    v.note = (int16_t)note;
+    v.detune = (int16_t)detune;
     v.vel = vel01;
     v.order = order;
     v.velGain = (1.0f - p.velSens) + p.velSens * vel01 * sqrtf(vel01);
@@ -504,7 +505,7 @@ void Part::renderWith(Voice& v, const VoiceEnv& E, float* outL, float* outR, int
         if (P.tab) posMod = (P.lfoDest == 3 ? P.lfoDepth * lfo : 0.0f) + P.env2Pd * e2;
 
         // ---- oscillators into buf
-        const float noteHz = 440.0f * exp2_(((float)v.note - 69.0f + pitchSt + driftSt) / 12.0f);
+        const float noteHz = 440.0f * exp2_(((float)v.note + (float)v.detune * 0.01f - 69.0f + pitchSt + driftSt) / 12.0f);   // (detune 0 adds exactly 0)
         float f[2] = {noteHz * P.ratio[0], noteHz * P.ratio[1]};
         const bool osc1 = P.level[0] > 0.0f, osc2 = P.level[1] > 0.0f;
         TableRef t1, t2;
@@ -735,11 +736,11 @@ static_assert(sizeof(Part::Voice) <= (size_t)cap::kVoiceBytes, "a CATHODE voice 
 size_t voiceBytes() { return sizeof(Part::Voice); }
 bool sounding(const void* voice) { return static_cast<const Part::Voice*>(voice)->used; }
 uint32_t gen(const void* voice) { return static_cast<const Part::Voice*>(voice)->gen; }   // (its low 16 bits)
-void start(void* voice, const Params& p, uint32_t gen, uint32_t bankGen, int note, float vel01, float sr, uint32_t order, uint32_t& rng) {
+void start(void* voice, const Params& p, uint32_t gen, uint32_t bankGen, int note, float vel01, float sr, uint32_t order, uint32_t& rng, int detune) {
     Part::Voice* v = static_cast<Part::Voice*>(voice);
     const bool fresh = !v->used;   // an all-zero voice (the pool's) or one whose release ended: made a Voice first
     if (fresh) v = new (voice) Part::Voice();
-    Part::startWith(*v, p, note, vel01, sr, fresh, order, rng);
+    Part::startWith(*v, p, note, vel01, sr, fresh, order, rng, detune);
     v->gen = (uint16_t)gen;
     v->bankSeen = (uint16_t)bankGen;
 }
