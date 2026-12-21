@@ -587,6 +587,7 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
     e.note.slice = (int8_t)slice;
     e.note.sliceRev = sliceRev;
     e.note.rank = 0;
+    e.note.value = 0;
     e.fx = 0;
     e.ghost = 0;
     e.side = 0;
@@ -806,6 +807,7 @@ void Sequencer::syncLane(int li, uint32_t nowMs, int laneStep) {
     e.notch = 0;
     e.token = 0;
     e.note.rank = 0;
+    e.note.value = 0;
     e.note.part = laneSound(li);
     e.note.pattern = tp_.pat;
     e.note.lane = (uint8_t)li;
@@ -1113,6 +1115,7 @@ void Sequencer::tapHit(int s, int gi, int ps, const worlds::TimedHit& h, core::T
         e.note.slice = -1;
         e.note.tick = at;
         e.note.rank = h.rank;
+        e.note.value = h.value;
         e.side = side;
         e.notch = (int8_t)notch;
         e.at = timeOf(e);

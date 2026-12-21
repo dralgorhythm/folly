@@ -25,6 +25,8 @@ struct NoteStart {
     uint8_t pattern, lane;
     int8_t pitch;          // a synth lane: the MIDI note; a sampler lane: semitones from the sample's pitch
     uint8_t sampler;       // which of the two `pitch` is (the part's type when the step was read)
+    uint8_t value;         // a world hit's value, 0..127 (design L4): what LISTEN's VALUE reads (audio/Listens.h); 0 for every other hit.
+                           // (Here, in the padding before vel01: a bigger NoteStart costs every queued event's copy, seq.step +3.7% on QEMU.)
     float vel01;
     int8_t slice;          // a sampler lane: the slice it plays, -1 the sample as ever
     uint8_t sliceRev;      // 1: this hit plays its slice the other way round (RND REV)

@@ -143,13 +143,14 @@ int laneOf(const Project& pj, core::UnitId e) {
     return -1;
 }
 
-// Two bars of the demo set; `col` goes in LISTEN column `point` of its kick lane (DRUM: PITCH is 0, DECAY 1), its sound changed to engine `e`
+// Four bars of the demo set; `col` goes in LISTEN column `point` of its kick lane (DRUM: PITCH is 0, DECAY 1), its sound changed to engine `e`
 // at its defaults if not DRUM (the kick plays every beat; MODAL: DECAY is 0).
-std::vector<float> play(const Listen& col, core::UnitId e = core::unit::Drum, int point = 0) {
+// `own`: the column goes on the demo's own first lane on `e` instead, as it is.
+std::vector<float> play(const Listen& col, core::UnitId e = core::unit::Drum, int point = 0, bool own = false) {
     static Project pj;
     makeDemo(pj);
-    const int lane = laneOf(pj, core::unit::Drum);
-    if (lane >= 0 && e != core::unit::Drum) {
+    const int lane = laneOf(pj, own ? e : core::unit::Drum);
+    if (lane >= 0 && !own && e != core::unit::Drum) {
         const engines::EngineDesc* d = engines::find(e);
         pj.sounds[lane].engine = e;
         for (int i = 0; d && i < d->nParams; ++i) pj.sounds[lane].params[i] = d->params[i].def;
@@ -161,7 +162,7 @@ std::vector<float> play(const Listen& col, core::UnitId e = core::unit::Drum, in
     inst->init(kRate, pj, tp, lib());
     tp.playing = 1;
     tp.playGen = 1;
-    const int blocks = (int)(2 * 4 * 60.0 / pj.bpm * kRate / kBlock);
+    const int blocks = (int)(4 * 4 * 60.0 / pj.bpm * kRate / kBlock);
     std::vector<float> out;
     float l[kBlock], r[kBlock];
     for (int b = 0; b < blocks; ++b) {
@@ -184,6 +185,8 @@ void instrument() {
     ok(play(none) == plain, "a column with DEPTH 0 changes nothing");
     const Listen hit{LSRC_VEL, 0, 0, LM_PER_HIT, -1000};
     ok(play(hit, core::unit::Drum, 1) != plain, "DRUM DECAY per hit from velocity is heard");
+    const Listen value{LSRC_VALUE, 0, 0, LM_PER_HIT, 1000};   // the demo's METAL hat is played by Fireflies too: its hits carry a value
+    ok(play(value, core::unit::Metal, 0, true) != play(Listen{}, core::unit::Metal, 0, true), "METAL DECAY from a world hit's value is heard");
     const Listen smoothOnHit{LSRC_VEL, 0, 0, LM_SMOOTH, 800};
     ok(play(smoothOnHit, core::unit::Modal, 0) != play(Listen{}, core::unit::Modal, 0), "MODAL DECAY (per hit only) set to SMOOTH still plays, per hit");
 }
