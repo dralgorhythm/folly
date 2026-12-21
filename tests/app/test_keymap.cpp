@@ -80,7 +80,7 @@ std::string esc(const std::string& s) {
 
 std::string html() {
     std::ostringstream o;
-    o << "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Nemesis key map</title>\n"
+    o << "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Folly key map</title>\n"
          "<!-- " << kHead << " -->\n"
          "<style>\n"
          "body{font:11px/1.35 system-ui,sans-serif;margin:12mm;color:#111}h1{font-size:18px;margin:0 0 4px}p{margin:0 0 8px;color:#444}\n"
@@ -88,7 +88,7 @@ std::string html() {
          "table{border-collapse:collapse;width:100%}td,th{text-align:left;vertical-align:top;padding:2px 4px;border-bottom:1px solid #ddd}\n"
          "th{font-weight:600;border-bottom:1px solid #111}td.k{font-weight:700;white-space:nowrap}td.h{white-space:nowrap;color:#444}.no{color:#999}\n"
          "@page{size:A4 landscape;margin:0}\n"
-         "</style>\n</head>\n<body>\n<h1>Nemesis key map</h1>\n"
+         "</style>\n</head>\n<body>\n<h1>Folly key map</h1>\n"
          "<p>The device's messages say what happened; this page says how. A page key opens its page, the same key again goes HOME, "
          "the arrows move a page's faces.</p>\n<div class=\"cols\">\n";
     for (int b = 0; b < 2; ++b) {

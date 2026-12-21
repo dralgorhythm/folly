@@ -1685,8 +1685,8 @@ void drawScreen(Canvas& cv, const Ui& ui) {
     }
 }
 
-// The start-up mark: a neutral placeholder until the product has its name (R01 #317); R03 #319 puts the name here.
-constexpr const char kMark[] = "STARTING" GLYPH_ELLIPSIS;
+// The start-up mark: the product's name (R01 #317, R03 #319).
+constexpr const char kMark[] = "FOLLY";
 
 void drawMark(Canvas& cv) {
     cv.begin(kScreenBg);
