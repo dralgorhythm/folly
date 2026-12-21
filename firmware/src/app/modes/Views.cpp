@@ -17,7 +17,7 @@ const ViewRow kViews[] = {
     {Place::Excite, Key::Flt1, "EXCITE", Mode::Sound, true, true},
     {Place::Body, Key::Flt2, "BODY", Mode::Sound, true, true},
     {Place::Colour, Key::Grit, "COLOUR", Mode::Sound, true, true},
-    {Place::Listen, Key::Amp, "LISTEN", Mode::Play, true, false},
+    {Place::Listen, Key::Amp, "LISTEN", Mode::Listen, true, true},
     {Place::Fx, Key::ModK, "FX", Mode::Fx, true, true},
     {Place::Mix, Key::Glob, "MIX", Mode::Mixer, true, true},
     {Place::File, Key::File, "FILE", Mode::Browse, false, true},

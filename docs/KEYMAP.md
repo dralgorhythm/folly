@@ -57,7 +57,7 @@ The device's messages say what happened; this page says how. Every page key open
 | FLT 1 | press | anywhere | opens EXCITE; again: HOME |
 | FLT 2 | press | anywhere | opens BODY; again: HOME |
 | GRIT | press | anywhere | opens COLOUR (COLOUR, COLOUR+); again: HOME |
-| AMP | press | anywhere | opens LISTEN; again: HOME (not built yet) |
+| AMP | press | anywhere | opens LISTEN; again: HOME |
 | MOD | press | anywhere | opens FX (DESK, SLOTS); again: HOME |
 | MOD | hold | anywhere | THROW: + a lane key, the lane full into send A while held (SHIFT: B); the lane key again in the hold latches it, once more lets it go |
 | GLOBAL | press | anywhere | opens MIX; again: HOME |

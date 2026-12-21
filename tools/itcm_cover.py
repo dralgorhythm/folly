@@ -80,7 +80,7 @@ def main(argv):
         return 1
     if placed < want - SLACK:
         print(f"FAIL {want - placed} B of hot code left ITCM ({placed} B placed, ledger {want} B, slack {SLACK} B). Re-point "
-              "firmware/platform/itcm_functions.ld (tools/gen_itcm.py), or lower the line with a docs/CHANGE_MANIFEST.md line")
+              "firmware/platform/itcm_functions.ld (tools/gen_itcm.py), or lower the line with a new docs/manifest/ entry")
         return 1
     if placed > want + SLACK:   # a line that lags lets the next PR lose the gain unseen: raising it is a tightening, no manifest line
         print(f"FAIL ITCM hot bytes placed rose from {want} B to {placed} B: raise the ledger line to {placed} B in this PR")
