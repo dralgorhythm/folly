@@ -22,9 +22,9 @@ struct State {
     uint16_t lit[cap::kWorldChannels];          // for the face: the star each channel last sounded (index into the sky's stars)
     uint8_t  age[cap::kWorldChannels];          // ticks since (saturates at 255; 255 = never)
     uint16_t tension, spread;                   // readings, set at each sector's start
-    uint8_t  meteorCh, meteorLeft;              // a shooting star (Mischief): the next channel it crosses, hits still to sound
-    uint8_t  meteorAge;                         // ticks since one started (saturates), for the face
-    uint8_t  meteorFrom;                        // the channel it started on, for the face
+    uint8_t  meteorCh, meteorLeft;              // a shooting star (Mischief): its strip, and whether its hit is still to sound
+    uint8_t  meteorAge;                         // ticks since one was thrown (saturates), for the face
+    uint16_t meteorBar;                         // the transport bar (+1) of the last one: at most one a bar
 };
 static_assert(sizeof(State) <= cap::kWorldBytes, "Constellation state over the world cap");
 
@@ -44,6 +44,7 @@ int         tiltCentre(uint8_t tiltKnob);                 // degrees, -45 .. 45:
 uint8_t     limitMag(uint8_t limitKnob);                  // faintest magnitude heard, (V+2)x20: 1.0 .. 3.3
 int         channelOf(int lat, int centre);               // 0 (north edge) .. 7, or -1 outside the strip
 uint8_t     rankOf(uint8_t mag, uint8_t limit);           // 0 (brightest quarter) .. cap::kRanks-1
+uint8_t     velOf(uint8_t mag);                           // a star's velocity: brighter is louder
 
 }   // namespace constellation
 }   // namespace worlds

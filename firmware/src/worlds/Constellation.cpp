@@ -15,8 +15,8 @@
 //
 // Deterministic with Mischief 0: the hits are a function of the line's place, kept in the state, so CYCLE loops exactly and the
 // sky itself is the same for every seed. A turn of SKY or SPEED keeps the line's place in the cycle (as a share of it). Mischief
-// is a shooting star: on a step it may start one (drawn by transport tick, so each pass of a loop differs), three quiet hits
-// a kMinHitGap apart down three neighbouring strips, rank 3 so Energy takes it first.
+// is a shooting star: on a step it may throw one (drawn by transport tick, so each pass of a loop differs), at most one a bar: a
+// single hit on a random strip, quieter than any star and rank 3, so Energy takes it first (kernel-bounds: a surprise, not a downbeat).
 #include "worlds/Constellation.h"
 
 #include "core/Id.h"
@@ -40,20 +40,22 @@ constexpr int kVelFloor = 36;
 constexpr uint8_t kColourLo = 10, kColourSpan = 105;   // B-V -0.3 .. 1.8 reads as value 0 .. 127
 constexpr uint8_t kNoColour = 255;
 constexpr int kTensionFull = 16;             // stars heard in the next sector that read as full TENSION
-constexpr int kMeteorHits = 3;
-constexpr uint8_t kMeteorVel = 72, kMeteorFall = 16;
-constexpr uint32_t kMeteorScale = 16;        // per step, mischief * 16 / 65536: at the top about one a bar and a half
+constexpr uint8_t kMeteorVel = kVelFloor - 6;   // quieter than any star: a surprise, never a new downbeat (kernel-bounds)
+constexpr uint32_t kMeteorScale = 16;        // per step, mischief * 16 / 65536: at the top about one in two bars (at most one a bar)
 enum Purpose : uint8_t { kPurposeMeteor = 1 };
-static_assert(kMeteorHits * kMinHitGap < cap::kTicksPerStep, "a shooting star must end inside its step");
 static_assert(sizeof(kStars) / sizeof(kStars[0]) < 0xFFFF, "a star index is a uint16_t");
 static_assert(255u * 8 * cap::kTicksPerStep < (1u << 16), "PHASE is worked in 32 bits (sectors are a uint8_t)");
 
 int sectors(int sky) { return kSkyRows[sky].sectors; }
 
+}   // namespace
+
 uint8_t velOf(uint8_t mag) {
     const int v = 127 - ((int)mag - kMagBrightest) * 4 / 5;
     return (uint8_t)(v > 127 ? 127 : v < kVelFloor ? kVelFloor : v);
 }
+
+namespace {
 uint8_t valueOf(uint8_t colour) {
     if (colour == kNoColour) return 64;
     const int v = ((int)colour - kColourLo) * 127 / kColourSpan;
@@ -134,20 +136,20 @@ void tick(void* p, const WorldIn& in, WorldOut& out) {
             s.lit[ch] = idx[ch];
             s.age[ch] = 0;
         }
-        if (in.mischief && !s.meteorLeft) {
+        const uint16_t bar = (uint16_t)(in.tick / kTicksPerBar + 1);   // the transport bar, so each pass of a loop draws anew
+        if (in.mischief && !s.meteorLeft && s.meteorBar != bar) {
             const uint32_t r = core::rnd(in.seed, 0, in.tick, kPurposeMeteor);
             if ((r & 0xFFFF) < in.mischief * kMeteorScale) {
-                s.meteorFrom = s.meteorCh = (uint8_t)((r >> 16) % (cap::kWorldChannels - kMeteorHits + 1));
-                s.meteorLeft = kMeteorHits;
+                s.meteorCh = (uint8_t)((r >> 16) % cap::kWorldChannels);
+                s.meteorLeft = 1;
                 s.meteorAge = 0;
+                s.meteorBar = bar;
             }
         }
-    } else if (s.meteorLeft && sub % kMinHitGap == 0) {   // a shooting star falls through three strips inside the step
-        const uint8_t i = (uint8_t)(kMeteorHits - s.meteorLeft);
-        if (out.n < out.cap) out.hits[out.n++] = WorldHit{s.meteorCh, (uint8_t)(kMeteorVel - kMeteorFall * i), 127, cap::kRanks - 1};
+    } else if (s.meteorLeft && sub == kMinHitGap) {   // a shooting star: one quiet hit just after the step, between the stars
+        if (out.n < out.cap) out.hits[out.n++] = WorldHit{s.meteorCh, kMeteorVel, 127, cap::kRanks - 1};
         out.mischiefFired = 1;
-        ++s.meteorCh;
-        --s.meteorLeft;
+        s.meteorLeft = 0;
     }
 
     // Readings. Tension: the heard stars of the sector ahead. Phase: the line's place in the cycle. Spread: how many strips this sector's

@@ -119,8 +119,8 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect area) {
     A::disc(c, lx + 1, l.y0 + l.h + 33, 18, kEmber, 50);
     c.fill(lx - 6, l.y0 + l.h + 27, 15, 15, 0x3a2a20);
     c.fill(lx - 3, l.y0 + l.h + 30, 9, 9, 0xf0b060);
-    if (s.meteorAge < kTicksPerBeat) {   // a shooting star, falling down the strips it sounded
-        const int ch = clampi(s.meteorFrom, 0, cap::kWorldChannels - 1);
+    if (s.meteorAge < kTicksPerBeat) {   // a shooting star, falling across the strip it sounded
+        const int ch = clampi(s.meteorCh, 0, cap::kWorldChannels - 1);
         const int y = A::snap(l.y0 + ch * l.h / cap::kWorldChannels), x = A::snap(clampi(lx - 120, l.x0, l.x0 + l.w - 90));
         const int fade = 255 - s.meteorAge * 2;
         for (int k = 0; k < kTrail; ++k) c.fill(x + 18 * k, y + 9 * k, 12, 3, k == kTrail - 1 ? kCream : kLineC, fade * (k + 1) / kTrail);

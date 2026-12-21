@@ -229,6 +229,79 @@ static void testCycleLoops() {
     CHECK(a != b, "Mischief 127 with CYCLE 2: loops identical");
 }
 
+// The demo deputy's additions (kernel-bounds.md, 2026-12-21).
+static void testDeputyAdditions() {
+    // Velocity monotone in brightness.
+    for (int a = 0; a < 255; ++a) CHECK(cn::velOf((uint8_t)a) >= cn::velOf((uint8_t)(a + 1)), "velocity rises from mag %d to %d", a, a + 1);
+    int moved[cap::kReadings] = {};
+    for (int p = 0; p < cn::kPresets; ++p) {
+        const Run r = run(preset(p), kSeeds[0], bounds::kBars);
+        // Energy subset, exact.
+        for (int k = 0; k + 1 < cap::kRanks; ++k) {
+            std::set<std::string> lo, hi;
+            for (const groove::Hit& h : r.hits) {
+                const std::string key = std::to_string(h.tick) + "." + std::to_string(h.channel);
+                if (h.rank <= k) lo.insert(key);
+                if (h.rank <= k + 1) hi.insert(key);
+            }
+            for (const std::string& x : lo) CHECK(hi.count(x) > 0, "%s: rank <= %d hit %s missing at rank <= %d", name(p), k, x.c_str(), k + 1);
+        }
+        // Rank 0 at least once every 2 bars (the windows wrap nothing: the run starts on a bar line).
+        Tick last = 0;
+        int worst = 0;
+        for (const groove::Hit& h : r.hits)
+            if (h.rank == 0) { worst = std::max(worst, (int)(h.tick - last)); last = h.tick; }
+        worst = std::max(worst, (int)((Tick)bounds::kBars * kTicksPerBar - last));
+        CHECK(worst <= bounds::kRankZeroGapBarsMax * (int)kTicksPerBar, "%s: rank 0 silent for %d ticks", name(p), worst);
+        // Readings move over one cycle or 8 bars, the shorter.
+        Slot s;
+        start(s, &cn::kDesc, 1, preset(p));
+        TimedHit h[64];
+        const Tick span = std::min<Tick>((Tick)cn::cycleSteps(preset(p)) * cap::kTicksPerStep, bounds::kReadingBarsMax * kTicksPerBar);
+        uint16_t lo[cap::kReadings], hi[cap::kReadings];
+        for (int i = 0; i < cap::kReadings; ++i) { lo[i] = 65535; hi[i] = 0; }
+        for (Tick t = 0; t < span; ++t) {
+            worlds::tick(s, t, h, 64);
+            for (int i = 0; i < cap::kReadings; ++i) { lo[i] = std::min(lo[i], s.readings[i]); hi[i] = std::max(hi[i], s.readings[i]); }
+        }
+        for (int i = 0; i < cap::kReadings; ++i) {
+            const int pct = (hi[i] - lo[i]) * 100 / 65535;
+            moved[i] = std::max(moved[i], pct);
+        }
+        printf("  %s readings move: TENSION %d%%, PHASE %d%%, SPREAD %d%%\n", name(p), (hi[0] - lo[0]) * 100 / 65535, (hi[1] - lo[1]) * 100 / 65535,
+               (hi[2] - lo[2]) * 100 / 65535);
+        // A shooting star: at most one a bar, never the loudest of its bar unless the bar's other hits are all rank 3.
+        const Run m = run(preset(p), kSeeds[0], bounds::kBars, 127);
+        std::multiset<std::string> plain;
+        for (const groove::Hit& x : r.hits) plain.insert(key(x, 1u << 30));
+        std::map<int, int> meteors, meteorVel, loudOther;
+        std::map<int, bool> allRank3;
+        for (const groove::Hit& x : m.hits) {
+            const int bar = (int)(x.tick / kTicksPerBar);
+            auto it = plain.find(key(x, 1u << 30));
+            if (it != plain.end()) {
+                plain.erase(it);
+                loudOther[bar] = std::max(loudOther[bar], (int)x.vel);
+                if (!allRank3.count(bar)) allRank3[bar] = true;
+                allRank3[bar] = allRank3[bar] && x.rank == cap::kRanks - 1;
+            } else {
+                ++meteors[bar];
+                meteorVel[bar] = std::max(meteorVel[bar], (int)x.vel);
+            }
+        }
+        int thrown = 0;
+        for (auto& b : meteors) {
+            thrown += b.second;
+            CHECK(b.second <= bounds::kMeteorHitsPerBarMax, "%s bar %d: %d shooting-star hits", name(p), b.first, b.second);
+            CHECK(meteorVel[b.first] < loudOther[b.first] || (allRank3.count(b.first) && allRank3[b.first]), "%s bar %d: the shooting star is the loudest",
+                  name(p), b.first);
+        }
+        CHECK(thrown > 0, "%s: Mischief 127 threw no shooting star in %d bars", name(p), bounds::kBars);
+    }
+    static const char* kNames[] = {"TENSION", "PHASE", "SPREAD"};
+    for (int i = 0; i < cap::kReadings; ++i) CHECK(moved[i] >= bounds::kReadingMovePctMin, "%s moves only %d%% in every preset", kNames[i], moved[i]);
+}
+
 static void testRegistry() {
     CHECK(find(core::unit::Constellation) == &cn::kDesc, "registry row");
     const core::UnitId kCommitted[] = {core::unit::Transport, core::unit::Fireflies, core::unit::Aftershock, core::unit::Sandpile, core::unit::Constellation};
@@ -348,6 +421,7 @@ int main() {
     testTension();
     testTurnKeepsPlace();
     testCycleLoops();
+    testDeputyAdditions();
     testRegistry();
     testFaces();
     testGoldens(golden.c_str());
