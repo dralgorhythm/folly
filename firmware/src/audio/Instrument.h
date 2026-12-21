@@ -10,27 +10,15 @@
 #include "app/Sequencer.h"
 #include "app/Transport.h"
 #include "audio/AudioRenderer.h"
-#include "audio/PatchMap.h"
 #include "audio/Resolver.h"
 #include "audio/Sampler.h"
 #include "audio/Sounds.h"
 #include "cost/Governor.h"
 #include "fx/FxSection.h"
-#ifndef DBOY_LEAN_DEFAULT
-#define DBOY_LEAN_DEFAULT 0   // 1: the CATHODE parts start on the lean voice (the board build's DBOY_LEAN_DEFAULT option)
-#endif
-#ifndef DBOY_LEAN
-#define DBOY_LEAN 0   // 1: the lean voice (lean/LeanPart.h) is built in, and setLean() can play the CATHODE parts through it
-#endif
-#if DBOY_LEAN
-#include "lean/LeanPart.h"
+#include "audio/VoicePool.h"
 #include "audio/EngineLanes.h"
 #include "audio/Listens.h"
-#endif
 namespace engines { struct EngineDesc; }
-#ifndef DBOY_OLD_ENGINE
-#define DBOY_OLD_ENGINE 1   // 0: only the lean voice is built in (the board: seven of the CATHODE engine would not fit the SDRAM)
-#endif
 #include "midi/MidiOutRing.h"
 #include "midi/MidiTypes.h"
 
@@ -39,6 +27,15 @@ namespace engines { struct EngineDesc; }
 // by one governor (the order the MIXER's second view shows). No HAL in here: the board gives it the CPU load of each block, the host
 // tests render it into WAV files.
 namespace audio {
+
+// Bitmask of cost::Action that the degrade ladder has applied to a part (1 << action).
+using ActionMask = uint16_t;
+inline ActionMask actionsAt(const cost::Step* ladder, int steps, int level, int part) {
+    ActionMask m = 0;
+    for (int i = 0; i < level && i < steps; ++i)
+        if (ladder[i].part == part) m |= (ActionMask)(1u << (int)ladder[i].action);
+    return m;
+}
 
 class Instrument : public AudioRenderer, public app::NoteSink {
    public:
@@ -63,16 +60,10 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void clearFx();
     const fx::FxSection& effects() const { return fx_; }
     fx::FxSection& effects() { return fx_; }   // the browser's effect-model A/B (web_api wb_fx_model); the project reaches it through apply()
-    SharedTables& sharedTables() { return *tables_; }   // the wavetable banks the main loop publishes into
     bool fxFault() const { return fx_.fault(); }   // an effect holds garbage: the main loop calls clearFx()
     // The part on screen: a note on a channel no lane uses plays it.
     void setLivePart(int part) { livePart_ = part; }
-#if DBOY_LEAN
-    // Which engine the CATHODE parts play through: the full engine (default) or the lean voice. Every CATHODE note ends with the switch (nothing is left to release a voice of the other engine); the sound that is left fades with the old engine's reset.
-    void setLean(bool on);
-    bool lean() const { return lean_; }
-    const lean::VoicePool& voicePool() const { return leanPool_; }
-#endif
+    const VoicePool& voicePool() const { return voicePool_; }
     const SamplerPool& samplerPool() const { return samplerPool_; }
 
     // AudioRenderer (audio interrupt)
@@ -127,18 +118,11 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     const app::HitRing* hitRing() const { return ring_; }   // PRINT's (app/Print.h): read under an AudioHold
     // What lane `lane`'s listen point `point` got in the last block, -1..1 (a float read across threads: one word, a block stale at worst).
     float listenOut(int lane, int point) const {
-#if DBOY_LEAN
         if (lane >= 0 && lane < cap::kLanes && point >= 0 && point < cap::kListenPoints) return listens_.out(lane, point);
-#endif
         (void)lane; (void)point;
         return 0.0f;
     }
     bool worldView(int slot, worlds::SlotView& out) const { if (!seq_ || slot < 0 || slot >= cap::kWorldSlots) return false; seq_->worldView(slot, out); return true; }   // the WORLD page's: under an AudioHold
-#if DBOY_LEAN
-    // The CATHODE parts play through the lean voice (true) or the CATHODE engine, taken by the audio interrupt at the start of a block (the board's debug event).
-    // setLean() itself is for a caller that is the only thread (the host tests, the web build).
-    void requestLean(bool on) { push({ReqLean, 0, (int16_t)(on ? 1 : 0)}); }
-#endif
 
     // ---- the main loop: locked patches a step ahead (P11 #235)
     // Call every main-loop pass. For each lane whose next step starts locked notes, resolves and compiles their patch now, outside the audio
@@ -210,18 +194,11 @@ class Instrument : public AudioRenderer, public app::NoteSink {
         uint8_t nLocks;
         app::Lock locks[app::kLocksPerStep];
     };
-    // what a voice of a CATHODE part is playing with: the part's patch, a p-locked note's, or a preview's
-    enum VoicePatch : uint8_t { VpBase = 0, VpLocks, VpPreview };
-    struct VoiceState {
-        uint8_t kind = VpBase;
-        uint8_t nLocks = 0;
-        app::Lock locks[app::kLocksPerStep];
-    };
     struct Req {
         uint8_t type, part;
         int16_t a;
     };
-    enum : uint8_t { ReqAudition = 1, ReqPreview, ReqStop, ReqStopSamplers, ReqLean, ReqAuditionSlice };
+    enum : uint8_t { ReqAudition = 1, ReqPreview, ReqStop, ReqStopSamplers, ReqAuditionSlice };
     // a note being played from MIDI in, so its note-off finds it
     struct MidiHeld {
         bool used = false;
@@ -268,7 +245,6 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     int heldNotes(int part) const;
     void applyVoicePatch(int part, int v, float vel01);
     void countStart(uint32_t onCycles, uint32_t patchCycles, bool built);   // a note start's cycles into sec_ (board sessions)   // brings voice v to the patch its note plays with
-    void makeLocked(int part, const app::Lock* locks, int n);   // scratch_ = the part as a note with these locks plays it
     bool push(const Req& r);
 
     app::Project* pj_ = nullptr;
@@ -300,33 +276,23 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     float (*loadFn_)() = nullptr;
     uint32_t (*msFn_)() = nullptr;
 
-    SharedTables* tables_ = nullptr;
-    uint32_t tablesSeen_ = 0;       // SharedTables::bankGen as the last block saw it
     const WaveBanks* banks_ = nullptr;
     uint32_t banksSeen_ = 0;        // WaveBanks::gen() as the last block saw it
-#if DBOY_OLD_ENGINE
-    CathodePart cathode_[app::kSounds];
-#endif
-#if DBOY_LEAN
-    lean::VoicePool leanPool_;              // the synth voices the lanes share (cap::kVoices)
+    VoicePool voicePool_;                   // the synth voices the lanes share (cap::kVoices)
     EngineLanes* lanes_ = nullptr;          // the C3 host (made in init: SDRAM heap on the board, ~9 KB): each CATHODE sound plays its engine row on its lane
     engines::ModIn mod_[app::kSounds] = {}; // each sound's bend, wheel and pressure, as its lane reads them
     uint32_t laneGen_[app::kSounds] = {};   // moves when a CATHODE sound's values or the tables move: its lane recompiles
-    bool lean_ = DBOY_LEAN_DEFAULT != 0;
     ListenHost listens_;                    // LISTEN (U05 #160): each lane's four columns into its ModIn::listen[], once a block
     uint16_t lastBarPos_ = 0;               // world zero's bar position at the last block that read it (a fall is a bar line)
     bool barPosValid_ = false;              // the last block read it (else no bar line is claimed)
     void updateListens();
-#endif
     void ctlBend(int p, float v);
     void ctlWheel(int p, float v);
     void ctlPressure(int p, float v);
     SamplerPool samplerPool_;   // the sampler voices the parts and the audition share (cap::kSamplerVoices)
     Sampler sampler_[app::kSounds];
     Sampler audition_;
-    Patch base_[app::kSounds];       // the part's own patch (its pages, the degrade bypasses), as its unlocked voices have it
-    Patch scratch_;
-    sounds::Table locked_;           // makeLocked's resolved sound
+    sounds::Table locked_;           // a late p-locked note's resolved sound
     // prebuild's patch per lane is EngineLanes' spare; what it was built from is here. state: 0 none, 1 the main loop is writing it, 2 ready.
     // The interrupt reads it only when ready (the main loop cannot run inside the interrupt, so a ready one holds still while it is read).
     // engine: the row it was compiled for (a lane can be rebound to another engine without a new generation: never copy one row's patch into another's)
@@ -337,10 +303,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     app::LockShelf<cap::kLanes * 2> reserved_;
     sounds::Table aheadTable_;       // prebuild's resolved sound (main loop)
     bool aheadFits(int p, const app::Lock* locks, int n) const;
-    VoiceState voices_[app::kSounds][CathodePart::kVoices];
     core::UnitId type_[app::kSounds];   // the engine each sound's voices were started on (kTypeUnset: not yet)
     static constexpr core::UnitId kTypeUnset = 0xFFFF;
-    uint8_t engineVoices_[app::kSounds] = {};
     Note notes_[app::kSounds][kNotes];
     uint32_t noteOrder_ = 0;
     Ev ev_[64];
@@ -385,7 +349,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     LevelTrace trace_;
 
     // a preset preview: three notes on the part with the preset's patch
-    Patch previewPatch_;
+    int16_t previewValues_[cap::kSoundParams] = {};
+    bool previewOwn_ = false;   // the preset is the lane's engine's: its notes play previewValues_ (else the lane's own sound)
     int previewPart_ = -1;
     PreviewNote preview_[3];
     uint64_t clock_ = 0;

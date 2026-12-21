@@ -2,7 +2,6 @@
 
 #include "app/Params.h"
 #include "core/Capacity.h"
-#include "engines/Cathode.h"
 #include "engines/Registry.h"
 
 namespace app {
@@ -57,7 +56,6 @@ template <int N> Faces table(const Face (&f)[N]) {
 
 // The pages an engine's row lists. CATHODE's row is the host's (audio/HostRows.h), its table data here; the rest are the kernel registry's.
 const engines::PageDef* enginePages(UnitId engine, int* count) {
-    if (engine == core::unit::Cathode) { *count = engines::cathode::kPageCount; return engines::cathode::kPages; }
     const engines::EngineDesc* d = engines::find(engine);
     *count = d ? d->nPages : 0;
     return d ? d->pages : nullptr;

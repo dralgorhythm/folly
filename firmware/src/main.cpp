@@ -5,7 +5,6 @@
 #include <string.h>
 
 #include "Global.h"
-#include <nemesis/dsp/CathodeOscCore.h>
 #include <nemesis/dsp/ForkConfig.h>
 #include "app/FactoryPhrases.h"
 #include "app/Fmt.h"
@@ -18,7 +17,6 @@
 #include "app/MidiExport.h"
 #include "audio/SongExport.h"
 #include "audio/Instrument.h"
-#include "audio/WaveStore.h"
 #include "app/modes/SoundMode.h"
 #include "audio/CardBanks.h"
 #include "audio/WaveBanks.h"
@@ -136,12 +134,8 @@ static void showBusy(app::Toast msg);
 static int notFitting = -1;   // a sample that did not fit even after eviction: not tried again until the next project load
 
 // What the UI needs from the board: time, sound, the card.
-// the wavetable banks (the OSC pages' WAVE 4 and up; see loadNeededWaves below)
-static audio::WaveStore waveStore;
-static int waveRefused = -1;
 static uint32_t wavesDirtyAt = 0;                            // a preset or the WAVE knob changed: look once the knob has settled (0: nothing pending)
-static uint8_t previewBanks[(app::kWaveBanks + 7) / 8];      // the banks of the preset being browsed: kept in memory while it plays
-static uint32_t previewBanksUntil = 0;
+static uint32_t previewBanksUntil = 0;                       // the browsed preset's card bank is kept in memory while it plays
 static audio::WaveBanks* cardBanks = nullptr;   // PRISM's card banks (/CATHODE/PACKS/PRISM/BANKS.NPK): SDRAM, made at boot when the pack is there
 static int16_t previewCardBank = -1;            // the card bank of the PRISM preset being browsed (kept while previewBanksUntil)
 static void loadNeededWaves();
@@ -269,13 +263,8 @@ class BoardServices : public app::Services {
     }
     void auditionSlice(int s, int slice) override { instrument.auditionSlice(s, slice); }   // (cut from what is in memory: nothing to load)
     void previewPreset(int part, int preset) override {
-        // the preset's wavetable banks must be in memory before its notes start: load them now (tens of ms) and keep them while it plays
+        // a PRISM preset's card bank must be in memory before its notes start: load it now and keep it while it plays
         if (!app::presetLoad(preset)) return;   // its file (the sound) is read now: a few ms
-        int b[2];
-        app::presetBanks(preset, b);
-        memset(previewBanks, 0, sizeof(previewBanks));
-        for (int s = 0; s < 2; ++s)
-            if (b[s] >= 0) previewBanks[b[s] >> 3] = (uint8_t)(previewBanks[b[s] >> 3] | (1u << (b[s] & 7)));
         previewBanksUntil = HAL_GetTick() + 4000;
         previewCardBank = -1;
         if (app::presetEngine(preset) == core::unit::Prism) {
@@ -409,9 +398,7 @@ static bool need(int i) {
     return r != board::Card::Load::NoCard;   // a bad file is marked and skipped, the rest still load
 }
 
-// ---- the wavetable banks the project plays (the OSC pages' WAVE 4 and up): into the arena, from /CATHODE/WT on the card
-
-// PRISM's card banks: the project's and a preview's, a few a pass (one bank is 32 KB from the card). Before the CATHODE banks, which may refuse.
+// ---- PRISM's card banks: the project's and a preview's, a few a pass (one bank is 32 KB from the card)
 constexpr int kCardBanksPerPass = 4;
 static void loadCardBanks(uint32_t now) {
     if (!cardBanks || recording()) return;
@@ -421,22 +408,7 @@ static void loadCardBanks(uint32_t now) {
     for (int i = 0; i < kCardBanksPerPass && !cardBanks->want(ids, n); ++i) {}
 }
 
-static void loadNeededWaves() {
-    loadCardBanks(HAL_GetTick());
-    uint8_t bits[(app::kWaveBanks + 7) / 8];
-    audio::neededBanks(*project, bits);
-    const uint32_t now = HAL_GetTick();
-    if ((int32_t)(previewBanksUntil - now) > 0)
-        for (size_t i = 0; i < sizeof(bits); ++i) bits[i] |= previewBanks[i];
-    if (recording()) return;   // (a recording is in the free memory: nothing moves until it ends)
-    waveStore.setSlotLimit(board::card.pool().slotsThatFit());
-    waveStore.want(bits, now);
-    board::card.pool().useSlots(waveStore.highSlot());
-    if (waveStore.refused() != waveRefused) {
-        waveRefused = waveStore.refused();
-        if (waveRefused >= 0) ui->say(app::Toast::WaveMemoryFull);
-    }
-}
+static void loadNeededWaves() { loadCardBanks(HAL_GetTick()); }
 
 static void loadNeededSamples() {
     if (recording()) return;   // (a recording is in the free memory: nothing moves until it ends)
@@ -510,9 +482,6 @@ static void publishDebugStatus(uint32_t now) {
         m.starts = c.starts;
         m.startOnSumKc = (uint32_t)(c.noteOnSum / 1000u);
     }
-    m.waveSlots = (uint32_t)waveStore.slots();
-    m.waveResident = (uint32_t)waveStore.residentCount();
-    m.waveRefused = waveStore.refused();
     m.sdramFreeKb = (uint32_t)(memory::sdramHeapBytesFree() / 1024u);
     m.tilesSent = lcd.tilesSent;
     m.presentUs = lcd.lastPresentUs;
@@ -955,17 +924,6 @@ int main() {
         ui->say(app::Toast::PresetsIgnored, presets.ignored);
     }
 
-    // the CATHODE DSP's settings (CMake options), before any engine is prepared
-    nemesis::dsp::CathodeOscCore::setLazyMacro(true);   // the 27 KB-per-slot Plaits blocks only when a slot uses Macro
-    nemesis::dsp::fork::Config::idleMatrixSkip = DBOY_IDLE_MATRIX_VALUE != 0;
-    nemesis::dsp::fork::Config::skipSilentSlots = DBOY_SKIP_SILENT_SLOTS_VALUE != 0;
-    nemesis::dsp::fork::Config::filterOversample = DBOY_FILTER_OVERSAMPLE_VALUE;
-    nemesis::dsp::fork::Config::pdOversample = DBOY_PD_OVERSAMPLE_VALUE;
-    nemesis::dsp::fork::Config::driveOversample = DBOY_DRIVE_OVERSAMPLE_VALUE;
-    nemesis::dsp::fork::Config::classicOversample = DBOY_CLASSIC_OVERSAMPLE_VALUE;
-    nemesis::dsp::fork::Config::stereoTwin = DBOY_STEREO_TWIN_VALUE != 0;
-    nemesis::dsp::fork::Config::lanes = false;   // no NEON on the M7: never prepare the lane groups
-
     instrument.init(AUDIO_SAMPLE_RATE, *project, transport, *samples);
     instrument.setCycleCounter(perf::cycles);   // the per-section CPU numbers (the debug mailbox, the CPU meter)
     board::input.setBlockClock([](uint32_t c, uint16_t* f) { return instrument.blockAt(c, f); });   // input events say which audio block they fell in (S12)
@@ -979,15 +937,7 @@ int main() {
             app::setBankNames([](int id) { return cardBanks->name(id); });   // BANK knobs show the pack's names
         }
     }
-    // the memory the samples and up to six wavetable banks (about 1 MB each) share: a bank only takes its share while a part plays it
-    {
-        const int onCard = board::card.scanWaves();
-        const size_t slotBytes = audio::WaveStore::slotSamples() * sizeof(nemesis::dsp::Real);
-        int slots = onCard < audio::WaveStore::kMaxSlots ? onCard : audio::WaveStore::kMaxSlots;
-        void* arena = nullptr;
-        board::card.openPool(slotBytes, slots, arena);
-        if (slots > 0) waveStore.init(reinterpret_cast<nemesis::dsp::Real*>(arena), slots, nullptr, &instrument.sharedTables(), &board::card.waves());
-    }
+    board::card.openPool();   // the samples' memory: what SDRAM has left
     splashStep();   // the last stone: the arch is closed
     instrument.setMidi(&midi::rxQueue, midi::send);   // the lanes play and send on their MIDI channels (PROJECT, view 2)
     instrument.setControlOut(&midiControlQueue);      // PC, CC69 and the effects' CCs come back to the loop (midi/ControlMap.h)
@@ -1033,11 +983,7 @@ int main() {
         const uint32_t now = HAL_GetTick();
         board::input.poll(*ui);   // = collect() + drain(): every pass, also while a frame is going out over several (the events play at once)
 #if DBOY_DEBUG_HOOK
-#if DBOY_LEAN
-        board::debugHookService(*ui, *project, [](bool on) { instrument.setAutoDegrade(on); }, [](bool on) { instrument.requestLean(on); }, *canvas);   // events from the script on the computer (tools/board_script.py)
-#else
-        board::debugHookService(*ui, *project, [](bool on) { instrument.setAutoDegrade(on); }, nullptr, *canvas);
-#endif
+        board::debugHookService(*ui, *project, [](bool on) { instrument.setAutoDegrade(on); }, *canvas);   // events from the script on the computer (tools/board_script.py)
 #endif
 #if DBOY_DEBUG_HOOK
         board::soakStep(*project, *scratchProject, *samples);
