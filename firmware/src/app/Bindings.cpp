@@ -84,12 +84,15 @@ static void showTempLand(const BindCtx&, int v, Cell& c) { c.value.add(v == TEMP
 static void showRecStop(const BindCtx&, int v, Cell& c) { if (v == 0) c.value.add("OFF"); else c.value.fixed(kRecStops[v], 1).add(" s"); }
 
 // ---- what a cell says besides its value
-static void dimWithoutArp(const BindCtx& x, int, Cell& c) { c.dis = x.ln.arp.mode == 0; }
-static void dimWithoutChord(const BindCtx& x, int, Cell& c) { c.dis = x.ex.chord == 0; }
-static void dimStrum(const BindCtx& x, int, Cell& c) { c.dis = x.ex.chord == 0 || x.ln.arp.mode > 0; }
-static void dimMidiNote(const BindCtx& x, int, Cell& c) { c.dis = !x.pj.sounds[x.midiLane].midiCh; }
+static void dimWithoutArp(const BindCtx& x, int, Cell& c) { c.dis = x.ln.arp.mode == 0; if (c.dis) c.disabledMsg = "SET AN ARP MODE FIRST"; }
+static void dimWithoutChord(const BindCtx& x, int, Cell& c) { c.dis = x.ex.chord == 0; if (c.dis) c.disabledMsg = "SET A CHORD FIRST"; }
+static void dimStrum(const BindCtx& x, int, Cell& c) {
+    c.dis = x.ex.chord == 0 || x.ln.arp.mode > 0;
+    if (c.dis) c.disabledMsg = x.ex.chord == 0 ? "SET A CHORD FIRST" : "THE ARP PLAYS THIS CHORD";
+}
+static void dimMidiNote(const BindCtx& x, int, Cell& c) { c.dis = !x.pj.sounds[x.midiLane].midiCh; if (c.dis) c.disabledMsg = "SET A MIDI CHANNEL FIRST"; }
 static void warnVoices(const BindCtx& x, int, Cell& c) { c.warn = voiceTotal(x.pj) > kVoiceBudget; }
-static void dimLineIn(const BindCtx& x, int, Cell& c) { c.dis = x.rec.source != 0; }
+static void dimLineIn(const BindCtx& x, int, Cell& c) { c.dis = x.rec.source != 0; if (c.dis) c.disabledMsg = "FOR LINE IN ONLY"; }
 static void idleThreshold(const BindCtx& x, int, Cell& c) { c.idle = !x.rec.autoCapture && x.rec.stop == 0; }
 
 static int hiRotate(const BindCtx& x) { return x.ln.len - 1; }
@@ -177,7 +180,7 @@ void bindDescribe(const BindDesc& e, const BindCtx& x, Cell& c) {
         if (e.flags & BF_PART) { c.label.num(x.arg + 1); c.col = kPartHex[x.arg]; }   // the lane's number: a lane owns its sound
     }
     const void* p = e.ref(x);
-    if (!p) { c.value.add(GLYPH_ENDASH); c.dis = true; return; }   // (nothing to turn)
+    if (!p) { c.value.add(GLYPH_ENDASH); c.dis = true; c.disabledMsg = "NOTHING TO TURN HERE"; return; }   // (nothing to turn)
     const int v = load(e.type, p);
     if (e.show) e.show(x, v, c);
     else if (e.flags & BF_SGN) c.value.sgn(v);
