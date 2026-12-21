@@ -1038,6 +1038,7 @@ void Ui::startedOn(const WorkPlace& at) {
     keptMark_ = saveMark_;
     keptSlot_ = loadedSlot_;
     keptEdited_ = at.edited;
+    unsaved_ = at.edited;
     if (at.edited) saveMark_ = ~saveMark_;   // (what the slot holds is not this)
 }
 
@@ -1045,6 +1046,14 @@ const Project& Ui::clean() {
     if (!tp_.playing && !performing(tp_)) return pj_;
     copyClean(pj_, tp_, engine_, card_.draft());
     return card_.draft();
+}
+
+void Ui::lookUnsaved(uint32_t now) {
+    if (!unsavedDue_ || now - touchedAt_ < kKeepMs) return;
+    unsavedDue_ = false;
+    if (edited() == unsaved_) return;
+    unsaved_ = !unsaved_;
+    dirty();
 }
 
 void Ui::keepWork(uint32_t now) {
@@ -1373,7 +1382,7 @@ void Ui::tick() {
     if (fillRepost_) postFill(fillHold_);
     const uint32_t now = clock_.nowMs();
     tp_.startRow = -1;
-    if (!exportSess_.running()) keepWork(now);
+    if (!exportSess_.running()) { lookUnsaved(now); keepWork(now); }
     switch (exportSess_.pump()) {
         case ExportSession::Pump::Idle: break;
         case ExportSession::Pump::Running: return;
