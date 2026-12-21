@@ -577,7 +577,8 @@ void sanitize(Project& pj, ParamsOf paramsOf) {
     clampTo(pj.key, lim::kKey.lo, lim::kKey.hi);
     clampTo(pj.scale, 0, kScaleCount - 1);
     clampTo(pj.master, lim::kLevel.lo, lim::kLevel.hi);
-    memset(pj.pad, 0, sizeof(pj.pad));
+    clampTo(pj.tempRelease, 0, kTempReleases - 1);
+    clampTo(pj.tempLand, 0, kTempLands - 1);
     int nColour = 0;
     const core::ParamDef* colour = paramsOf ? paramsOf(core::unit::Colour, &nColour) : nullptr;
     for (Sound& s : pj.sounds) {

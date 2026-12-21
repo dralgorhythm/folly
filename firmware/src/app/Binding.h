@@ -40,6 +40,7 @@ enum class BD : uint8_t {
     PartPrio, PartLevel, Master, PartVoices,
     RecGain, RecCapture, RecThreshold, RecChannel, RecMonitor, RecStop,
     Energy,
+    TempRelease, TempLand,
     Count
 };
 
