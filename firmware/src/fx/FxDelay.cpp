@@ -343,13 +343,9 @@ float FxDelay::process(const float* inL, const float* inR, float* outL, float* o
         duck_ = duck_ > n ? duck_ - n : 0;
         if (duck_ == 0 && model_ != pending_) duck_ = total;   // changed again meanwhile: another dip
     }
-    // the gain is a ramp across the block: the return's and the dip's smoothers stepped once for the block (both are slow next to 64 samples)
+    // the gain is a ramp across the block: the return's and the dip's glides stepped once for the block (both are slow next to 64 samples)
     const float g0 = ret_.cur * duckG_.cur;
-    float g1 = g0;
-    if (!(ret_.held() && duckG_.held())) {
-        for (int i = 0; i < n; ++i) { ret_.next(); duckG_.next(); }
-        g1 = ret_.cur * duckG_.cur;
-    }
+    const float g1 = ret_.advance(n) * duckG_.advance(n);
     const float gStep = (g1 - g0) / (float)n;
     switch (model_) {
         case PINGPONG: return run<PINGPONG>(inL, inR, outL, outR, n, g0, gStep);
@@ -389,7 +385,7 @@ void FxDelay::reset() {
     psPh_ = 0.0f;
     psW_ = 0;
     fresh_ = 0;
-    ret_.cur = 0.0f;
+    ret_.jump(0.0f);
 }
 
 }  // namespace fx

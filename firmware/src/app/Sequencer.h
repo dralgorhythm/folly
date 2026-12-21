@@ -339,6 +339,13 @@ class Sequencer {
     void dropStarts();
     void deliver(uint64_t end, uint32_t nowMs);
     uint64_t timeOf(const Ev& e) const;
+    // W5, staged for a board A/B (firmware option DBOY_SEQ_WARM, default OFF; the host tests run it ON): hints only, the output is the same
+#if defined(DBOY_SEQ_WARM) && DBOY_SEQ_WARM
+    static constexpr bool kWarmAhead = true;
+#else
+    static constexpr bool kWarmAhead = false;
+#endif
+    void warmNext() const;        // asks the cache for what the next step reads first (the block before its line)
     uint64_t lineSample(core::TickPos line);   // down(ticks_.sampleOf(line)), kept for the step being read (lineKey_)
     void playLive(int frames);   // the lane keys played on HOME since the last block (Transport::live), each on its own sample
     void retime(core::TickPos from);   // a new anchor: what is queued at or after `from` moves with it

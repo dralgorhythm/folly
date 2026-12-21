@@ -8,6 +8,7 @@
 // that just played. One model sits in the slot at a time; a change is setup (design T28), never a performance move.
 #include "engines/Colour.h"
 #include "fx/FxRepeat.h"
+#include "fx/FxUtil.h"
 
 namespace fx {
 
@@ -30,12 +31,13 @@ class FxPunch {
     void reset();
     // FILTER: filtering, or gliding back to the centre. REPEAT: a slice loops (its ring records whenever the slot holds it)
     const FxRepeat& repeat() const { return repeat_; }   // (tests)
-    bool running() const { return model_ == REPEAT ? repeat_.looping() : on_ || amt_ != 0.0f; }
+    bool running() const { return model_ == REPEAT ? repeat_.looping() : on_ || amt_.cur != 0.0f; }
 
    private:
     void compile();
     void filter(float* l, float* r, int n);
-    float sr_ = 44100.0f, amt_ = 0.0f, want_ = 0.0f, k_ = 0.0f;
+    float sr_ = 44100.0f, k_ = 0.0f;
+    Ramp amt_;   // the knob as glided (setTime in prepare)
     int reso_ = 0, compiled_ = 0x7fffffff, compiledReso_ = -1;
     bool on_ = false;
     engines::colour::Patch p_{}, last_{};   // the knob's patch; the last one that filtered (it runs the fade out)
