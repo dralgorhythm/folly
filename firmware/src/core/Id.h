@@ -40,6 +40,7 @@ constexpr UnitId String = 24;  // engines/String.cpp (N05; 19..23 are held for t
 constexpr UnitId Prism  = 25;  // engines/Prism.cpp (N-C1 #364), the macro oscillator that replaces CATHODE
 constexpr UnitId FxPunch = 26; // fx/FxPunch.cpp, the PUNCH slot on the whole mix (X10b; design 12.1)
 constexpr UnitId FxSlot = 27;  // the send slots' assignment (X10b: which shared effect slot A and B hold; app::FX_SLOTS)
+constexpr UnitId Grain = 28;  // engines/Grain.cpp (N06 #155)
 }  // namespace unit
 
 }  // namespace core
