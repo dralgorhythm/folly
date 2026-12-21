@@ -46,6 +46,7 @@ enum class CardDo : uint8_t {
     Pitch,      // by: semitones on the lane's root (lim::kRoot)
     Length,     // by: the lane's LENGTH in steps (the old one comes back on the lift)
     Duck,       // by: the offset on the project's COMP DUCK DEPTH (the pump's master: every sound's COLOUR DUCK is its own amount)
+    Swing,      // by: percent on the swing the Ground plays at: its own, or the project's when it follows
 };
 // World: the slots whose type is `arg`. AllButHighest: every lane but the highest-rooted one that plays (Music Box's "top lane only")
 enum class CardTarget : uint8_t { Selected, Busiest, Quietest, Lowest, Highest, WorldA, WorldB, All, World, None, AllButHighest };
@@ -219,7 +220,7 @@ class CardTable {
     CardOnTable t_[kTableSlots];
 
     static bool rampsIn(CardDo w) { return continuous(w); }
-    static bool continuous(CardDo w) { return w == CardDo::Offset || w == CardDo::WorldKnob || w == CardDo::Rest || w == CardDo::Pitch || w == CardDo::Duck; }
+    static bool continuous(CardDo w) { return w == CardDo::Offset || w == CardDo::WorldKnob || w == CardDo::Rest || w == CardDo::Pitch || w == CardDo::Duck || w == CardDo::Swing; }
     static bool plays(const Project& pj, int l) { return pj.sounds[l].engine != core::kNoUnit && !pj.sounds[l].mute; }
     // Whether a lane-kind move can be heard on a lane like this. The sequencer applies a rate only where it reads the lane's own steps, and
     // a mask or a chop where a step or a phrase plays; a world's hits pass all three by (Sequencer::step, phraseLane).
@@ -234,7 +235,7 @@ class CardTable {
     static bool room(Project& pj, Ground& g, const CardMove& m, int by) {
         int lo = 0, hi = 0, v = 0;
         if (const int16_t* p = value(pj, m, &lo, &hi)) v = *p;
-        else if (const uint8_t* b = byteValue(g, m, &lo, &hi)) v = *b;
+        else if (const uint8_t* b = byteValue(pj, g, m, &lo, &hi)) v = *b;
         return by > 0 ? v < hi : by < 0 && v > lo;
     }
 
@@ -297,7 +298,8 @@ class CardTable {
         *lo = p.lo; *hi = p.hi;
         return &pj.sounds[m.at].colour[m.index];
     }
-    static uint8_t* byteValue(Ground& g, const CardMove& m, int* lo, int* hi) {
+    static uint8_t* byteValue(Project& pj, Ground& g, const CardMove& m, int* lo, int* hi) {
+        if (m.what == CardDo::Swing) { *lo = lim::kSwing.lo; *hi = lim::kSwing.hi; return m.index ? &pj.swing : &g.swing; }
         if (m.what == CardDo::Rest) { *lo = EN_BREAK; *hi = EN_PEAK; return &g.rest; }
         if (m.what == CardDo::Pitch) { *lo = lim::kRoot.lo; *hi = lim::kRoot.hi; return &g.lanes[m.at].root; }
         WorldSetup& w = g.worlds[m.at];
@@ -312,7 +314,7 @@ class CardTable {
             const int nv = clampTo(*v + d, lo, hi);
             m.did = (int16_t)(m.did + nv - *v);
             *v = (int16_t)nv;
-        } else if (uint8_t* b = byteValue(g, m, &lo, &hi)) {
+        } else if (uint8_t* b = byteValue(pj, g, m, &lo, &hi)) {
             const int nv = clampTo(*b + d, lo, hi);
             m.did = (int16_t)(m.did + nv - *b);
             *b = (uint8_t)nv;
@@ -353,8 +355,8 @@ class CardTable {
                 took = true;
                 continue;
             }
-            if (f.what == CardDo::Rest || f.what == CardDo::Duck) {   // one value, not a lane's or a world's
-                CardMove m{f.what, 0, 0, (uint8_t)i, 0, 0};
+            if (f.what == CardDo::Rest || f.what == CardDo::Duck || f.what == CardDo::Swing) {   // one value, not a lane's or a world's
+                CardMove m{f.what, 0, (uint8_t)(f.what == CardDo::Swing && g.swing == kFollowSwing), (uint8_t)i, 0, 0};   // (index 1: the project's swing)
                 took = took || room(pj, g, m, f.by);
                 add(pj, g, m, want(f, 0));
                 push(t, m);
@@ -415,7 +417,7 @@ class CardTable {
             CardMove& m = t.moves[i];
             const CardFx& f = d->fx(m.fx);
             switch (m.what) {
-                case CardDo::Offset: case CardDo::WorldKnob: case CardDo::Rest: case CardDo::Pitch: case CardDo::Duck: {
+                case CardDo::Offset: case CardDo::WorldKnob: case CardDo::Rest: case CardDo::Pitch: case CardDo::Duck: case CardDo::Swing: {
                     const int did = m.did;
                     m.did = 0;
                     add(pj, g, m, did);
@@ -441,7 +443,7 @@ class CardTable {
         for (int i = t.n - 1; i >= 0; --i) {   // last first: a value two effects moved comes back as it was
             CardMove& m = t.moves[i];
             switch (m.what) {
-                case CardDo::Offset: case CardDo::WorldKnob: case CardDo::Rest: case CardDo::Pitch: case CardDo::Duck: add(pj, g, m, -m.did); break;
+                case CardDo::Offset: case CardDo::WorldKnob: case CardDo::Rest: case CardDo::Pitch: case CardDo::Duck: case CardDo::Swing: add(pj, g, m, -m.did); break;
                 case CardDo::Length: {
                     LaneHead& h = g.lanes[m.at];
                     h.len = (uint8_t)(m.old & 0xff);

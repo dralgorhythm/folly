@@ -1,5 +1,6 @@
 // Cards on the table (app/Cards.h; P05 #170, design L15, L16, L26): each card kind lands and lifts exactly, a card covers one level deep,
 // a ramped offset reaches its full value exactly N bars after landing, and a card with a LIFE lifts itself on the bar line.
+#include <initializer_list>
 #include <stdio.h>
 #include <string.h>
 
@@ -69,7 +70,8 @@ int main() {
     ok(colour(0, engines::colour::DRIVE) == before.sounds[0].colour[engines::colour::DRIVE] + 350, "Warm Coat: DRIVE on the lowest lane (0)");
     t.lift(pj, CardSlot::What, ctx());
     t.land(pj, id("M11"), ctx());
-    ok(colour(9, engines::colour::ENV) == before.sounds[9].colour[engines::colour::ENV] + 500, "Sparkle: ENV on the highest lane (9)");
+    ok(colour(9, engines::colour::ENV) == before.sounds[9].colour[engines::colour::ENV] + 800 &&
+       colour(9, engines::colour::FILTER) == before.sounds[9].colour[engines::colour::FILTER] - 350, "Sparkle: the highest lane's (9) filter closes, and its ENV opens it on each hit");
     t.lift(pj, CardSlot::What, ctx());
     ok(same(), "role cards lift exactly");
     pj.sounds[3].mute = 1;   // a muted lane is not a candidate
@@ -214,11 +216,27 @@ int main() {
 
     // ---- B9: a card with nothing to change is refused, and the table and the project stay exactly as they were
     fresh();
-    pj.grounds[0].worlds[0].quantize = 0; pj.grounds[0].worlds[1].quantize = 0;
+    pj.grounds[0].worlds[0].quantize = lim::kQuantize.hi; pj.grounds[0].worlds[1].quantize = lim::kQuantize.hi;
     before = pj;
-    ok(!t.land(pj, id("M06"), ctx()) && same() && !t.any(), "Loosen Up with QUANTIZE already at 0: refused, nothing moved");
-    pj.grounds[0].worlds[1].quantize = 40;
-    ok(t.land(pj, id("M06"), ctx()) && pj.grounds[0].worlds[1].quantize == 0, "with room on one world it lands");
+    ok(!t.land(pj, id("M05"), ctx()) && same() && !t.any(), "Lock It In with QUANTIZE already at its top: refused, nothing moved");
+    pj.grounds[0].worlds[1].quantize = 90;
+    ok(t.land(pj, id("M05"), ctx()) && pj.grounds[0].worlds[1].quantize == lim::kQuantize.hi, "with room on one world it lands");
+    t.lift(pj, CardSlot::When, ctx());
+    // Loosen Up: SWING on the Ground's own, or on the project's where the Ground follows it; back exactly either way, and QUANTIZE too
+    for (const bool own : {true, false}) {
+        fresh();
+        pj.swing = 8;
+        pj.grounds[0].swing = own ? 40 : kFollowSwing;
+        pj.grounds[0].worlds[0].quantize = 0; pj.grounds[0].worlds[1].quantize = 40;
+        before = pj;
+        ok(t.land(pj, id("M06"), ctx()) && pj.grounds[0].worlds[1].quantize == 0 && swingOf(pj, pj.grounds[0]) == (own ? lim::kSwing.hi : 26) &&
+           (own ? pj.swing == 8 : pj.grounds[0].swing == kFollowSwing), own ? "Loosen Up: the Ground's own swing, up to its top" : "Loosen Up: the project's swing where the Ground follows");
+        t.lift(pj, CardSlot::When, ctx());
+        ok(same(), "...and it lifts exactly");
+    }
+    fresh();
+    t.land(pj, id("M03"), ctx());
+    ok(t.rate[0] == 1, "Let It Rumble: the lowest lane (0) at double rate");
     t.lift(pj, CardSlot::When, ctx());
     ok(t.land(pj, id("D11"), ctx()) && t.idAt(CardSlot::When) == id("D11"), "One Finger has no move and still sits on the table (an instruction to the player)");
     t.lift(pj, CardSlot::When, ctx());
