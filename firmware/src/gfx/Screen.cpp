@@ -1647,19 +1647,20 @@ static void drawSave(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
 // WORLD (U04): the scene is drawn full-bleed by views::kWorld under the frame (drawScreen); over it, the key strip, as on HOME.
 static void drawWorld(Canvas&, const Ui&, const UiFrameState&, uint32_t) {}   // the scene is the view's; the lane pill is the frame's
 
-// LISTEN (U05): one column per listen point, under its DEPTH knob and over its FROM knob. Each column is a bipolar track: DEPTH's reach drawn dim
+// LISTEN (U05): one column per listen point, centred under its DEPTH capsule and over its FROM capsule. Each column is a bipolar track: DEPTH's reach drawn dim
 // from the middle, what the point gets now drawn solid over it (live while the lane plays), the point's name over it, its source and mode under.
 static void drawListen(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const ListenMode& lm = ui.listen();
     const Sound& s = ui.project().sounds[ui.part()];
-    constexpr int kColW = kWidth / cap::kListenPoints, kTrackW = 28, kTop = 136, kHalf = 118, kMid = kTop + kHalf;
+    const int kColW = capX(1) - capX(0);   // a column is a knob column: it follows the capsules wherever they sit
+    constexpr int kTrackW = 28, kTop = 136, kHalf = 118, kMid = kTop + kHalf;
     bool any = false;
     for (int i = 0; i < cap::kListenPoints; ++i) any = any || lm.point(i).name;
     if (!any) { cv.text(F::kMono400_17, kWidth / 2, kMainTop + kMainH / 2, "this sound has no listen points yet", kDim, Align::Center); return; }
     for (int i = 0; i < cap::kListenPoints; ++i) {
         const engines::ListenPoint& pt = lm.point(i);
-        const int x0 = i * kColW, cx = x0 + kColW / 2;
-        if (i) cv.fill(x0, kMainTop + 8, 1, kMainH - 16, kLine);
+        const int cx = capX(i) + kCapW / 2;   // under its DEPTH capsule and over its FROM capsule
+        if (i) cv.fill(cx - kColW / 2, kMainTop + 8, 1, kMainH - 16, kLine);
         if (!pt.name) { cv.text(F::kDisplay700_22, cx, 100, "-", kDim, Align::Center); continue; }
         const Listen& l = s.listens[i];
         const bool on = l.source != LSRC_OFF && l.depth != 0;
