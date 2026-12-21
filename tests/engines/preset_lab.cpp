@@ -19,6 +19,7 @@
 #include "engines/ColourParams.h"
 #include "engines/Drum.h"
 #include "engines/Fm.h"
+#include "engines/Grain.h"
 #include "engines/Metal.h"
 #include "engines/Modal.h"
 #include "engines/Prism.h"
@@ -31,7 +32,7 @@ namespace {
 
 struct Table { const EngineDesc* d; const char* name; int n; const char* (*name_at)(int); const int16_t* (*v_at)(int); };
 #define TABLE(ns) {&ns::kDesc, #ns, ns::kPresetCount, [](int i) { return ns::kPresets[i].name; }, [](int i) { return (const int16_t*)ns::kPresets[i].v; }}
-const Table kTables[] = {TABLE(drum), TABLE(metal), TABLE(fm), TABLE(modal), TABLE(string), TABLE(prism)};
+const Table kTables[] = {TABLE(drum), TABLE(metal), TABLE(fm), TABLE(modal), TABLE(string), TABLE(prism), TABLE(grain)};
 #undef TABLE
 
 void jsonStr(const char* s) {

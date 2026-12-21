@@ -326,7 +326,7 @@ add_test(NAME leds COMMAND leds_test)
 
 # The key map (app/KeyMap.h + the panel map, design section 17): docs/KEYMAP.md and the printable docs/keymap.html are generated from them
 # and diffed here, so the page cannot go stale (DBOY_UPDATE_GOLDEN=1 tests/build/keymap_test rewrites both).
-add_executable(keymap_test app/test_keymap.cpp ../firmware/src/app/modes/Views.cpp)
+add_executable(keymap_test app/test_keymap.cpp ../firmware/src/app/modes/Views.cpp ../firmware/src/app/SampleLib.cpp)
 target_include_directories(keymap_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_definitions(keymap_test PRIVATE DBOY_KEYMAP_DOC="${CMAKE_CURRENT_SOURCE_DIR}/../docs/KEYMAP.md" DBOY_PANEL_JS="${CMAKE_CURRENT_SOURCE_DIR}/../web/www/panel.js"
     DBOY_KEYMAP_PAGE="${CMAKE_CURRENT_SOURCE_DIR}/../docs/keymap.html")
@@ -471,13 +471,13 @@ target_link_libraries(audio_golden_fw_test PRIVATE fw_dsp)
 # The exact tier for engines and COLOUR (tests/engines/exact_engines.cpp, audit A1-F2): the engine sources built again with -ffp-contract=off
 # and -O2 whatever the build type, hashed bit for bit (tests/engines/golden/exact.txt). Host x86-64 and one g++/glibc only, as audio_golden;
 # the toleranced WAV goldens (engines_test_drum) stay the cross-target gate.
-add_executable(engine_exact_test engines/exact_engines.cpp ${_engine_srcs})
+add_executable(engine_exact_test engines/exact_engines.cpp ../firmware/src/app/SampleLib.cpp ${_engine_srcs})
 target_include_directories(engine_exact_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engines ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(engine_exact_test PRIVATE -O2 -ffp-contract=off -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(engine_exact_test PRIVATE fw_dsp_exact)
 add_test(NAME engine_exact COMMAND engine_exact_test)
 # The factory presets' bench (C08 #336): tools/engine_presets.py reads the engines through it (dump) and renders its lints with it. Not a test.
-add_executable(preset_lab engines/preset_lab.cpp ${_engine_srcs})
+add_executable(preset_lab engines/preset_lab.cpp ../firmware/src/app/SampleLib.cpp ${_engine_srcs})
 target_include_directories(preset_lab PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engines ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(preset_lab PRIVATE fw_dsp_config)
 
@@ -499,7 +499,7 @@ target_link_libraries(steal_rank_test PRIVATE fw_dsp_config)
 add_test(NAME steal_rank COMMAND steal_rank_test)
 
 # The instrument's C3 host (firmware/src/audio/EngineLanes.h, X04 #138): ten lanes on the registered engines, one shared voice pool, COLOUR after.
-add_executable(engine_lanes_test audio/test_engine_lanes.cpp ../firmware/src/audio/EngineLanes.cpp ${_engine_srcs})
+add_executable(engine_lanes_test audio/test_engine_lanes.cpp ../firmware/src/audio/EngineLanes.cpp ../firmware/src/app/SampleLib.cpp ${_engine_srcs})
 target_include_directories(engine_lanes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(engine_lanes_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(engine_lanes_test PRIVATE fw_dsp)
