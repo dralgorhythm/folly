@@ -108,9 +108,10 @@ follows, on top of the non-negotiables:
   goldens, demo score) once the slice report lands (#121).
 - **The finish line is the demo project** and its scripted play-through, a CI test: a change
   that makes a feel test worse is wrong, whatever it saves.
-- **Contracts** C1 to C4 land as headers in `core/` and `worlds/`/`engines/`/`views/` with the
-  stream that first needs each, with `docs/REDESIGN.md` pointing at them. A contract change
-  goes through the architecture reviewer named in the issue.
+- **Contracts are headers** (the header is the contract): C1 tick + note event `core/Tick.h`,
+  `core/NoteEvent.h`; C2 world `worlds/World.h`; C3 engine `engines/Engine.h`, `core/ParamDef.h`;
+  C4 view `core/View.h`; C5 effect models `fx/FxModels.h` (all under `firmware/src/`). A contract
+  change goes through the architecture reviewer named in the issue.
 
 ## Sequencing changes: no rebases, few conflicts
 
@@ -189,7 +190,7 @@ redesign roadmap") holds the map and hands out turns; the issue names the hot fi
 | What CI/WASM must prove vs the board; how to test on the board (SD-only, probe) | `docs/BOARD_TESTING.md` |
 | Per-feature board checks | `docs/BRINGUP.md` |
 | Every key and knob a player can reach (generated) | `docs/KEYMAP.md`, `docs/CONTROLS.md`, `docs/SCREENS.md` |
-| Redesign contracts, ledger, change manifest | `docs/REDESIGN.md`, `docs/LEDGER.md`, `docs/manifest/` (history: `docs/CHANGE_MANIFEST.md`) |
+| Redesign contracts, ledger, change manifest | the contract headers (above), `docs/LEDGER.md`, `docs/manifest/` (history: `docs/CHANGE_MANIFEST.md`) |
 | UI concept & plan (pre-redesign: **superseded for modes, keys and layout** by the redesign issues) | `docs/UI_CONCEPT.md`, `docs/FIRMWARE_UI_PLAN.md`, `docs/UX_REVIEW*.md` |
 | Outside influences (logue SDK, Mutable Instruments, Anyma Phi, Phazerville, Hydrasynth…) and what each teaches | `docs/INSPIRATION.md` |
 | Storage / presets / slices / FX | `docs/STORAGE.md`, `docs/PRESETS_AND_WAVETABLES.md`, `docs/SLICES.md`, `docs/FX_ANALYSIS.md` |
