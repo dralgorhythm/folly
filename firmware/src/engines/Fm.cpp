@@ -17,7 +17,7 @@ using lean::kCtl;                  // the index, the feedback and the idle test 
 using dsp::sinCycles;
 using dsp::cyclesOf;
 using dsp::kLn1e3;
-constexpr float kIdle = 3e-4f;     // the envelope below this is over (-70 dB: past the -60 dB tail, short of denormals)
+constexpr float kIdle = dsp::kTailEnd;   // the envelope below this is over (-60 dB, engines/EngineDsp.h)
 constexpr float kMaxIndex = 8.0f / (2.0f * lean::kPi);   // INDEX at full scale: 8 radians of carrier phase, in cycles
 constexpr float kMaxFb = 0.2f;     // FEEDBACK at full scale, cycles: past this the modulator is noise, not a brighter saw
 constexpr float kTopCarrier = 0.2f;   // a carrier stops rising here (8.8 kHz at 44.1): the top of TUNE stays a sound a lane's FILTER can pass (#503)

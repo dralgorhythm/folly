@@ -385,6 +385,7 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
             v[pr::O2_LEVEL] = (int16_t)clampTo(pr::O2_LEVEL, o2sign * permille(P.level[o] / std::max(P.level[d], 0.05f)));
             v[pr::O2_SHAPE] = (int16_t)(ko == kSine ? -1000 : ko == kTri ? 0 : (ko == kSaw ? 333 : 667));   // -1000: a pure sine
             v[pr::O2_TUNE] = (int16_t)clampTo(pr::O2_TUNE, -10.0f * dSemis);
+            v[pr::O2_FINE] = (int16_t)clampTo(pr::O2_FINE, -100.0f * dSemis - 10.0f * v[pr::O2_TUNE]);   // the cents O2 TUNE's tenths round off (+7.06 plays 7.1, so a fifth beats twice as fast)
             if (P.sync > 0.0f && model != pr::kVa) gaps |= kGapOsc2;
         } else if (ko == kBank && model != pr::kVa && model != pr::kSupersaw) {   // O2 BANK: CATHODE's second bank
             v[pr::O2_LEVEL] = (int16_t)clampTo(pr::O2_LEVEL, permille(P.level[o] / std::max(P.level[d], 0.05f)));

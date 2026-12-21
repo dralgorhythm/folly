@@ -23,7 +23,7 @@ using lean::fclamp;
 using dsp::sinCycles;
 using dsp::cyclesOf;
 using dsp::kLn1e3;
-constexpr float kIdle = 3e-4f;     // the envelope below this is over (-70 dB: past the -60 dB tail, short of denormals)
+constexpr float kIdle = dsp::kTailEnd;   // the envelope below this is over (-60 dB, engines/EngineDsp.h)
 constexpr float kLevel = 0.4f;     // one voice at full velocity before the filter: room for chords and COLOUR's drive
 constexpr float kInvPhase = 1.0f / 4294967296.0f;
 constexpr int kWtShift = 25;       // 32 - log2(kWtLen)
