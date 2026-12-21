@@ -124,8 +124,6 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | stress.step | 165096 | The whole instrument on the same scene: its worst block in 600, the step where ten notes start (sampler hits, locked patches, voices, effects), with the main loop's `prebuild` before every block (P11 #235): the best case |
 | stress.first | 185253 | The first block a fresh instrument renders on the same scene, PLAY down, no warm-up blocks: the step's ten starts with nothing built by an earlier block. What an engine builds on its first note lands only here (K3: CATHODE's PD tables, built in the interrupt, made this 294,000 and a 36 u block on the board; now built at boot) |
 | stress.step.late | 172489 | The same with no prebuild: every locked patch built in the interrupt. **The bound the governor must assume**: a main-loop pass under a redraw (52-80 ms) can outlast a 16th (86 ms at 174 BPM). (P11 measured on top of #295 before PLATE: no prebuild and no curve tables 188,752, with both 175,811, local gcc 13) |
-| fx.chorus | 3944 | W2 locked in (PR 564: control-rate LFO and glides, 7155 -> 3829): CI's 3,829 plus 3% |
-| fx.duck | 776 | W2 locked in (PR 564: the envelope in straight pieces of 16, 1220 -> 753): 753 plus 3% |
 | sampler.voice | 6531 | Sampler (audio/Sampler.h), one hit of the stress scene's KICK_808 a fifth up (gated), the low pass sweeping 9000 -> 1200 Hz at Q 2, high-pass 60 Hz, drive 0.3; re-struck every 128 blocks on one voice so the sweep never settles (W7) |
 | sampler.grit | 8481 | The same with GRIT: 8 bits, 11,025 Hz, compand 0.5, clip 0.4, drift and wow 0.3, an LFO on the cutoff (the moving path) |
 | sampler.noteon | 6246 | The four sampled lanes' note-ons in one block: makeHit (pages + a locked DECAY into a SampleHit) and start, as a step striking them all does in the interrupt (W8 #569: no voice temporary, libm results kept per sampler; 7,967 before) |
@@ -155,6 +153,8 @@ manifest file in `docs/manifest/`.
 | seq.step.fill | 23024 | The FILL peak (bar's last step at Peak, thirty notes queued): count at the ceiling's adoption plus 3% W1: CI's 22,353 plus 3% (was 27,738). |
 | stress.step | 170049 | The whole instrument at the step where ten notes start, prebuild on time: CI's count at adoption (170,481) plus 3% (perf audit W7; W8 and W10 must show here) W1: CI's 167,903 plus 3% (was 175,595). W-close (PR 577): CI's 165,096 plus 3% (was 172,940; W8 #569 and W11 #566 show here). |
 | stress.step.late | 177664 | The bound the governor must assume (no prebuild): count at adoption plus 3% W1: CI's 175,296 plus 3% (was 183,132). W-close (PR 577): CI's 172,489 plus 3% (was 180,555). |
+| fx.chorus | 3944 | W2 locked in (PR 564: control-rate LFO and glides, 7155 -> 3829): CI's 3,829 plus 3% |
+| fx.duck | 776 | W2 locked in (PR 564: the envelope in straight pieces of 16, 1220 -> 753): 753 plus 3% |
 
 ## CI cost
 
