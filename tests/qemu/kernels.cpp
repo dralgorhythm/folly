@@ -454,6 +454,7 @@ const Kernel kKernels[] = {
     {"engine.modal", [] { lane.prepare(engines::modal::kDesc, engines::modal::findPreset("TOM")->v); }, [] { lane.block(); }},
     {"engine.string", [] { lane.prepare(engines::string::kDesc, engines::string::findPreset("PIPE")->v); }, [] { lane.block(); }},
     {"engine.prism.va", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("SAW BASS")->v); }, [] { lane.block(); }},
+    {"engine.prism.va.hicut", [] { static int16_t v[engines::prism::kParams]; memcpy(v, engines::prism::findPreset("SAW BASS")->v, sizeof v); v[engines::prism::HI_CUT] = 9500; lane.prepare(engines::prism::kDesc, v); }, [] { lane.block(); }},
     {"engine.prism.pwm", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("PWM PAD")->v); }, [] { lane.block(); }},
     {"engine.prism.supersaw", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("HYPER")->v); }, [] { lane.block(); }},
     {"engine.prism.wavetable", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("GLASS")->v); }, [] { lane.block(); }},

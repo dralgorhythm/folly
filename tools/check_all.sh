@@ -75,6 +75,7 @@ runf "." python3 tools/prs.py check "$tmp/all" --renamed   # everything the card
 runf "." python3 tools/prs.py check content/candidates
 runf "FAILED" python3 tools/prism_presets.py --check   # PRISM's own presets (content/prism, N-C4)
 runf "FAIL" python3 tools/factory_prism.py --check   # the firmware's own lanes as PRISM (content/prism-migrated -> app/FactoryPrism.h, N-C5)
+runf "FAIL" python3 tools/cathode_swap.py --check   # the card library: each passing translation in its folder, no CATHODE file left (N-C5)
 before=$fail
 run python3 tools/cut_more.py --out "$tmp/cut" >/dev/null
 if diff -rq "$tmp/cut" content/presets2 >/dev/null; then echo "content/presets2 is what cut_more.py makes"; else echo "FAILED: content/presets2 differs from what tools/cut_more.py makes from the ratings"; fail=1; fi

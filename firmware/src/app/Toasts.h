@@ -169,7 +169,7 @@
     X(VoicesCut, "VOICES CUT TO #")                         \
     X(LaneNowSampler, "LANE # NOW SAMPLER")                 \
     X(LaneNowSynth, "LANE # NOW SYNTH")                     \
-    X(ShiftChangesInstrument, "SHIFT CHANGES INSTRUMENT")   \
+    X(ShiftChangesInstrument, "SHIFT CHANGES TYPE")   \
     X(FirstIn, "FIRST IN @")                                \
     X(LastIn, "LAST IN @")                                  \
     X(FolderSamples, "@: # SAMPLES")                        \

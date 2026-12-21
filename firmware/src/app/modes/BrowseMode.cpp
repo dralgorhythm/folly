@@ -290,7 +290,7 @@ bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
         case Bank: c.label.add(p_.isSamplerPart(part) ? "ROLE" : "ENGINE"); c.value.add("ALTERNATES"); return true;
         case Category: c.label.add("ROLE"); c.value.add(altRole() ? roleDesc((uint8_t)altRole()).name : "NONE"); c.ro = true; return true;
         case BrowseLane: c.label.add("LANE"); c.value.add("LANE ").num(p_.ps.sel + 1); c.col = kPartHex[part]; return true;
-        case Instrument: c.label.add("SHIFT + OK"); c.value.add("PUTS IT ON NOW"); c.ro = true; return true;
+        case Instrument: c.label.add("SHIFT + OK"); c.value.add("PUTS ON NOW"); c.ro = true; return true;
         case BrowseOk: c.label.add("OK"); c.value.add(p_.transport().playing ? "PUTS IT ON AT THE BAR" : "PUTS IT ON"); c.ro = true; return true;
         case BrowsePreview: c.label.add("UNDO"); c.value.add("SHIFT + " GLYPH_RING); c.ro = true; return true;
         default: break;
@@ -312,7 +312,7 @@ bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
         case Category: c.label.add(p_.isSamplerPart(part) ? "CATEGORY" : "ROLE"); c.value.add(catName(cat_)); return true;
         case BrowseLane: c.label.add("LANE"); c.value.add("LANE ").num(p_.ps.sel + 1); c.col = kPartHex[part]; return true;
         case Instrument:
-            c.label.add("INSTRUMENT"); c.value.add(p_.isSamplerPart(part) ? "SAMPLER" : "SYNTH");
+            c.label.add("TYPE"); c.value.add(p_.isSamplerPart(part) ? "SAMPLER" : "SYNTH");
             c.tag.add("SHIFT"); c.costTag = true;
             return true;
         case Scroll: c.label.add("SCROLL"); c.value.num(idx_ + 1).ch('/').num(count()); return true;

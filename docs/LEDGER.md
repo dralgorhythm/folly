@@ -126,6 +126,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | stress.step.late | 178941 | The same with no prebuild: every locked patch built in the interrupt. **The bound the governor must assume**: a main-loop pass under a redraw (52-80 ms) can outlast a 16th (86 ms at 174 BPM). (P11 measured on top of #295 before PLATE: no prebuild and no curve tables 188,752, with both 175,811, local gcc 13) |
 | engine.string | 3942 | String engine, PIPE (the tube tap, Hermite reads, the 40 ms burst run twice by the pick comb), one lane re-struck every 8 blocks, so the burst never ends |
 | engine.prism.va | 7750 | PRISM engine (N-C1 #364), VA: SAW BASS (two polyBLEP oscillators, sub, drive, the ladder), one lane re-struck every 8 blocks |
+| engine.prism.va.hicut | 9133 | PRISM, VA: SAW BASS with HI CUT 9500 Hz (three Butterworth SVF stages over the oscillators, 0.25 u), as above |
 | engine.prism.pwm | 6600 | PRISM, PWM: PWM PAD (three-pulse ensemble, the SVF low-pass), as above |
 | engine.prism.supersaw | 8648 | PRISM, SUPERSAW: HYPER (seven saws), as above |
 | engine.prism.wavetable | 4127 | PRISM, WAVETABLE: GLASS (integrated table, two frames read and differenced), as above |

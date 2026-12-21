@@ -25,6 +25,7 @@
 #include "midi/MidiOutRing.h"
 
 #include "LaneEd.h"
+#include "engines/Fm.h"
 #include "engines/Prism.h"
 #include "engines/Registry.h"
 
@@ -674,6 +675,26 @@ static void testMidi(SampleLib* lib) {
         send(CC, 1, 123, 0);
         r.run(2000);
         ok(r.inst->activeVoices(0) == 0, "all notes off ends what the channel holds");
+    }
+    for (const core::UnitId engine : {core::unit::Prism, core::unit::Fm}) {   // a note with SUSTAIN holds until its note-off (it was a one-shot: the lane's gate was 0)
+        const bool prism = engine == core::unit::Prism;
+        const char* who = prism ? "PRISM" : "FM";
+        InstRig r(lib);
+        r.inst->setMidi(&in, recordOut);
+        Sound& so = r.pj->sounds[0];
+        app::makeSound(so, engine, engines::paramsOf);
+        so.voices = 1;
+        int16_t* v = so.params;
+        if (prism) { v[engines::prism::DECAY] = 50; v[engines::prism::SUSTAIN] = 800; v[engines::prism::RELEASE] = 50; }
+        else { v[engines::fm::DECAY] = 50; v[engines::fm::SUSTAIN] = 800; v[engines::fm::RELEASE] = 50; }
+        r.run(1);
+        send(On, 1, 60, 100);
+        r.run(1400);   // a second: twenty times DECAY
+        const size_t n = r.L.size();
+        ok(r.inst->activeVoices(0) == 1 && rms(r.L, n - 2000, n) > 1e-3, std::string(who) + ": a held key holds at SUSTAIN: " + std::to_string(rms(r.L, n - 2000, n)));
+        send(Off, 1, 60, 0);
+        r.run(400);
+        ok(r.inst->activeVoices(0) == 0 && rms(r.L, r.L.size() - 2000, r.L.size()) < 1e-4, std::string(who) + ": and its note-off lets it go");
     }
     {   // in: the shared drum channel plays the lane whose trigger note it is
         InstRig r(lib);

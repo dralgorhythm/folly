@@ -1,6 +1,6 @@
 amp 857dd6443c71f827
-browse 605b98f087d4316b
-browse-alts 72e97d63e7e4f6e7
+browse a3d0d069793eafde
+browse-alts 9b9fafc205c59f2d
 browse-kits 7e2cea213c149894
 colour 6366ed44c0251972
 drum2 5ac8ca838d2d0ed2
@@ -32,7 +32,7 @@ osc-bank 611710069efc3e2e
 osc-bank-missing a6786330dd2f69ca
 osc1 8789f4349555b2bf
 picker-end 0a0a562d2b6bf4c0
-picker-file 19d65ee0d4ea025d
+picker-file 1719d761eda87ec0
 picker-folder ea7b983d73bf0f6e
 picker-lock 654f305051de5fcd
 picker-moved 69bec75cce3d4f92
@@ -40,11 +40,12 @@ picker-play 3d8dda5571e9456b
 picker-sound 13ca42e22e5e0650
 picker-step 2e9b06b40ef45010
 play 9d98ede5e1acfc49
+play_demo e1976c970a9f0c01
 play_sel 815d3858885a22ef
 project 9010b1129537b3a4
 project-export a4aa969322555e76
 project-info 82e13bffe39869cd
-project-midi 9695d00d07a0630f
+project-midi 56b461f841c73c09
 rec 00d9ed05f82bec50
 save-new 36c6a89e4c5dec69
 save-replace 35218b2d9ac4b7de
@@ -54,7 +55,7 @@ shift_turn d1a4bc16df11105e
 slice 35d2ae3a39d72869
 slice_edit d50701369993e4e4
 smp a854cdfce74f68cd
-source_euclid 9dc54f56aa2f4b76
+source_euclid 33869caf5953cca1
 source_phrase de74b3e483151c68
 source_rhythm 1a64da7fb37bc9e5
 step-notes 36507f2ada66941f

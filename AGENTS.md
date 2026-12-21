@@ -170,8 +170,13 @@ redesign roadmap") holds the map and hands out turns; the issue names the hot fi
 - **Audio for ears comes from the board's build.** Since CATHODE went (N-C5 #368) the host
   renders (`render_song`, `demo_listen`) play the board's engine lanes; label every shared WAV
   with the binary and commit that made it.
-- **Token discipline.** Keep docs and skills as routing with one canonical home per
-  fact (point, don't restate). Prefer the smallest context that answers the task.
+- **Token and minute discipline** (paid on every turn and every push). One canonical home per
+  fact: point, don't restate. Read by range (`grep -n`, then `sed -n a,bp`), never a whole big or
+  generated file (LEDGER, HARDWARE_AUDIT, CHANGE_MANIFEST, Fonts.cpp, goldens). **One push per
+  review round:** a reviewer sends every finding in one message; the author fixes all, runs
+  `check_all --quick`, pushes once (each push is a full PR run, ~15 runner-min plus a wake).
+  **Ask GitHub, not peers:** checks, labels and PR state answer "green / merged / my turn"
+  without a message.
 
 ## Skills (`.claude/skills/*`)
 

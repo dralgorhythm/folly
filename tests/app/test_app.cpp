@@ -438,7 +438,7 @@ static void testSampler() {
     r.home();
     // instrument switch
     r.tap(7); r.key(Key::File); r.turn(3, -1);
-    ok(partEd(*r.pj, 7).type == PT_SAMPLER && has(r.toast(), "SHIFT CHANGES INSTRUMENT"), "INSTRUMENT needs SHIFT");
+    ok(partEd(*r.pj, 7).type == PT_SAMPLER && has(r.toast(), "SHIFT CHANGES TYPE"), "INSTRUMENT needs SHIFT");
     r.shiftTurn(3, -1);
     int cathodes = 0;   // (BROWSE opens on the lane's own engine's presets)
     for (int k = 0; k < presetCount(); ++k) cathodes += presetEngine(presetIdAt(k)) == core::unit::Cathode;
@@ -1386,11 +1386,11 @@ static void testMidiMap() {
     ok(r2.ui->projSub() == 1 && r2.ui->infoRow() == 0, "INFO opens on the project's row");
     r2.key(Key::Down);
     ok(r2.ui->infoRow() == 1 && r2.ui->midiLane() == 0, "DOWN: lane 1's MIDI");
-    ok(r2.labels(0) == "MIDI CH,BASE NOTE,ON CHANNEL," || r2.labels(0) == "MIDI CH,TRIG NOTE,ON CHANNEL,", "a lane row's knobs: " + r2.labels(0));
+    ok(r2.labels(0) == "MIDI CH,BASE NOTE,SHARING," || r2.labels(0) == "MIDI CH,TRIG NOTE,SHARING,", "a lane row's knobs: " + r2.labels(0));
     ok(r2.val(0) == "CH 1" && r2.val(2) == "ALONE", "lane 1: " + r2.val(0) + " " + r2.val(2));
     for (int i = 0; i < 8; ++i) r2.key(Key::Down);
     ok(r2.ui->midiLane() == 8 && r2.label(1) == "TRIG NOTE" && r2.val(1) == "38 D2" && r2.val(2) == "3 LANES", "lane 9: " + r2.val(1) + " " + r2.val(2));
-    ok(r2.cell(2).ro, "ON CHANNEL is read-only");
+    ok(r2.cell(2).ro, "SHARING is read-only");
     r2.turn(1, 2);
     ok(r2.pj->sounds[8].midiNote == 40, "T2 sets the trigger note");
     r2.turn(0, -10);
@@ -3082,10 +3082,10 @@ static void testNames() {
     r.key(Key::File);
     ok(r.val(3) == "SYNTH", "FILE's INSTRUMENT says SYNTH");
     r.turn(3, 1);
-    ok(has(r.toast(), "SHIFT CHANGES INSTRUMENT"), "(the other way)");
+    ok(has(r.toast(), "SHIFT CHANGES TYPE"), "(the other way)");
     r.home();
     r.tap(7); r.key(Key::File); r.turn(3, -1);
-    ok(has(r.toast(), "SHIFT CHANGES INSTRUMENT"), "the toast asks for a synth");
+    ok(has(r.toast(), "SHIFT CHANGES TYPE"), "the toast asks for a synth");
     r.shiftTurn(3, -1);
     ok(has(r.toast(), "LANE 8 NOW SYNTH") && !has(r.toast(), "CATHODE") && partEd(*r.pj, 7).type == PT_CATHODE, "and says so");
     r.shiftKey(Key::Clear);

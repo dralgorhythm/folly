@@ -5,7 +5,7 @@
 
 Reads content/prism-migrated/report.tsv (tools/cathode_migrate.py). A preset that passes (both notes A/B under rule_1win) has its file in
 content/<folder>/ replaced by content/prism-migrated/<folder>/<same name>; one that fails is taken off the card (its translation stays in
-content/prism-migrated, and the CATHODE original in git history). Run once on the removal branch, after the last migrate.
+content/prism-migrated, and the CATHODE original in git history). Run after each migrate (it is idempotent).
 --check: fail if any CATHODE file is left in a swapped folder, or a passing preset's file differs from its translation.
 """
 import csv
@@ -32,29 +32,31 @@ def main():
     for folder in folders:
         src, dst = os.path.join(MIG, folder), os.path.join(ROOT, "content", folder)
         passing = {r["id"] for r in rows if r["source"] == folder and r["pass"] == "yes"}
-        for name in sorted(os.listdir(dst)) if os.path.isdir(dst) else []:
-            if not name.upper().endswith(".PRS"):
-                continue
-            path = os.path.join(dst, name)
-            pid = str(int(name.split(" ")[0]))
-            mig = os.path.join(src, name)
+        names = sorted(n for n in os.listdir(src) if n.upper().endswith(".PRS")) if os.path.isdir(src) else []
+        for name in names:   # a translation: on the card when it passes (a later migrate may pass one an earlier one dropped), off it when not
+            path, mig = os.path.join(dst, name), os.path.join(src, name)
+            want = str(int(name.split(" ")[0])) in passing
+            have = os.path.exists(path)
             if check:
-                if is_cathode(path) or (pid in passing and os.path.exists(mig) and open(mig, "rb").read() != open(path, "rb").read()):
+                if want != have or (want and open(mig, "rb").read() != open(path, "rb").read()):
                     bad.append(f"{folder}/{name}")
                 continue
-            if not is_cathode(path):
-                continue
-            if pid in passing and os.path.exists(mig):
+            if want and (not have or open(mig, "rb").read() != open(path, "rb").read()):
                 shutil.copyfile(mig, path)
                 moved += 1
-            else:
+            elif not want and have:
                 os.remove(path)
                 dropped += 1
+        for name in sorted(os.listdir(dst)) if os.path.isdir(dst) else []:   # a CATHODE file with no translation
+            path = os.path.join(dst, name)
+            if name.upper().endswith(".PRS") and is_cathode(path):
+                if check: bad.append(f"{folder}/{name}")
+                else: os.remove(path); dropped += 1
     if check:
         for b in bad:
             print("FAIL", b, "is CATHODE or not its translation: run tools/cathode_swap.py")
         return 1 if bad else 0
-    print(f"{moved} presets now PRISM, {dropped} failing ones taken off the card")
+    print(f"{moved} presets written as PRISM, {dropped} taken off the card")
     return 0
 
 
