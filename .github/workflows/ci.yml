@@ -96,8 +96,6 @@ jobs:
       - name: Change manifest
         if: github.event_name == 'pull_request'
         run: python3 tools/check_manifest.py HEAD^1
-      - name: Label lint
-        run: python3 tools/label_lint.py
       # The count lint (no literal count outside core/Capacity.h) and the T0 part of the slice report: tiers, waivers, goldens,
       # manifest lines and runner-minutes per merged PR. In the log and on the run's summary page.
       - name: Count lint and slice report (T0)

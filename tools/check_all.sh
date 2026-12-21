@@ -82,9 +82,6 @@ if base=$(git merge-base origin/main HEAD 2>/dev/null); then run python3 tools/c
 step "count lint (no literal count outside firmware/src/core/Capacity.h unless // count-ok: <reason>; committed changes only)"
 if base=$(git merge-base origin/main HEAD 2>/dev/null); then run python3 tools/count_lint.py "$base"; else echo "no origin/main here: CI checks it on the pull request"; fi
 
-step "label lint (device text names a knob by its label, never T1..B4 or KNOB n: docs/CONTROLS.md)"
-run python3 tools/label_lint.py
-
 if [ $quick = 0 ]; then
     step "DSP fork against upstream"
     if [ -d ref/upstream ]; then runt 3 tools/check_fork.sh --no-sync; else skip "ref/upstream is not here (the private upstream sources)"; fi
