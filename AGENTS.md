@@ -112,9 +112,12 @@ The integrator (thread "Sequence the instrument redesign roadmap") holds the ord
 names the hot files it touches.
 
 - **Hot files:** `app/Sequencer.*`, `app/Transport.h`, `app/Ui.*`, `app/modes/Views.*`,
-  `docs/LEDGER.md`, `tests/app/golden/`, `tests/play/scripts` + `golden`, `web/www/web-state.js`.
+  `tests/app/golden/`, `tests/play/scripts` + `golden`, `web/www/web-state.js`.
   **One open PR per hot file**; a stream that needs a held file starts on its other files or waits.
   The queue's head carries the `right-of-way` label and `tools/merge_pr.py` holds the others.
+- **`docs/LEDGER.md` is not hot** (Jordan 2026-12-21). Re-seed your rows in the PR itself
+  and merge on your own green. If main moved a row you re-seed, merge main in and take
+  main's value plus your own delta.
 - **Several PRs per thread are fine** on `claude/<thread>-<topic>` branches; the hot-file rule is per file.
 - **Never rebase; merge main in.** Generated files are regenerated after the merge, never
   hand-merged (screen and hit goldens with `DBOY_UPDATE_GOLDEN=1`, `web-state.js` via
