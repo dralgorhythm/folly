@@ -210,6 +210,15 @@ target_link_libraries(model_v10_test PRIVATE fw_dsp_config)
 target_compile_options(model_v10_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME model_v10 COMMAND model_v10_test)
 
+# Cards on the table (firmware/src/app/Cards.h, P05 #170): each kind lands and lifts exactly, covering, ramps, LIFE; the deck table it bakes.
+add_executable(cards_test app/test_cards.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Params.cpp
+    ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp
+    ${FW_ENGINES})
+target_include_directories(cards_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/core)
+target_link_libraries(cards_test PRIVATE fw_dsp_config)
+target_compile_options(cards_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME cards COMMAND cards_test)
+
 # NMPJ, the v10 project file (firmware/src/app/ProjectFile.*, app::v10; cutover X02 #136) on the real registries, and its loader fuzzer: a
 # deterministic mutation run sized for CI, under the address and undefined-behaviour sanitizers (tests/fuzz/fuzz_project.cpp; DBOY_FUZZ_ITERS).
 file(GLOB _v10_file_engines CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/core/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/engines/*.cpp)
