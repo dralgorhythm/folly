@@ -26,11 +26,11 @@ void tapNotes(Rig& r) {   // five steps put in on STEP
 void firstSong() {
     Rig r;
     wait(r, 10);
-    press(r, Key::Mixer);
+    press(r, Key::File);
     ok(r.ui->mode() == Mode::ProjectM && r.ui->slot() == kNewSlot, "the project page opens on NEW when nothing is loaded");
     press(r, Key::Ok);
     ok(name(r) == "PORCH LIGHT" && r.ui->mode() == Mode::Play, "one press deals a song and shows it: " + name(r));
-    press(r, Key::Mixer);
+    press(r, Key::File);
     ok(r.ui->rowLoaded(r.ui->slot()) && r.ui->starter() == 0, "the page then names the song that is loaded, not the next one");
     press(r, Key::Ok);
     ok(name(r) == "PORCH LIGHT", "and pressing again to be sure leaves it");
@@ -53,7 +53,7 @@ void firstSong() {
     ok(projectMark(*r.pj) == made && name(r) == "PORCH LIGHT", "and UNDO again brings the song back, notes and all");
 
     // saving: from where the page opens, to the first empty slot; then over another song only when asked twice
-    press(r, Key::Mixer);
+    press(r, Key::File);
     shifted(r, Key::Ok);
     ok(r.ui->loadedSlot() == 0 && !r.sv.card[0].empty() && !r.ui->edited(), "a new song saves to the first empty slot: " + toast(r));
     ok(name(r) == "PORCH LIGHT", "under its own name");
@@ -64,7 +64,7 @@ void firstSong() {
     ok(name(r) != "PORCH LIGHT" && !r.ui->asking(), "with everything saved, a load does not ask: " + name(r));
     const std::string second = name(r);
     tapNotes(r);
-    press(r, Key::Mixer);
+    press(r, Key::File);
     for (int i = 0; i < 40 && r.ui->slot() != 0; ++i) r.ui->turn(4, 1);
     press(r, Key::Ok);
     ok(name(r) == second && r.ui->asking(), "a load over unsaved notes asks: " + toast(r));
@@ -83,7 +83,7 @@ void playingIsNotEditing() {
         for (int s = 0; s < (i == kNewSlot ? Panel::starterCount() : 1); ++s) {
             Rig r;
             wait(r, 10);
-            press(r, Key::Mixer);
+            press(r, Key::File);
             while (r.ui->slot() < i) r.ui->turn(4, 1);
             while (r.ui->slot() > i) r.ui->turn(4, -1);
             for (int k = 0; k < s; ++k) r.ui->turn(5, 1);
@@ -106,7 +106,7 @@ void noSinglePressLosesASong() {
                         Rig r;
                         r.sv.saveSlot(0, *r.pj);
                         wait(r, 10);
-                        press(r, Key::Mixer);
+                        press(r, Key::File);
                         press(r, Key::Ok);
                         tapNotes(r);
                         press(r, Key::Lane);

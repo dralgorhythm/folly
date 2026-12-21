@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 
+#include "app/Fmt.h"
 #include "app/PanelState.h"
 
 // The key map (WB02 #343, design section 17, T48): what every key does, as data. The device's toasts say only what happened (four words of
@@ -12,23 +13,36 @@
 // Header only: nothing in the firmware reads it yet, so it costs the binary nothing.
 namespace app::keymap {
 
-// the caps as printed on the stock panel (audit 04 section 2.1): what a player reads on the key
-constexpr const char* capOf(Key k) {
-    switch (k) {
-        case Key::Stop: return "\xE2\x96\xA0"; case Key::Play: return "\xE2\x96\xB6"; case Key::Rec: return "REC";
-        case Key::Up: return "+"; case Key::Down: return "\xE2\x88\x92"; case Key::Left: return "\xE2\x97\x81"; case Key::Right: return "\xE2\x96\xB7";
-        // the 3x3 as printed: + and − (up, down) and ◁ ▷ around the ‖‖ key (docs/UI_CONCEPT.md section 1)
-        case Key::Ok: return "||"; case Key::Add: return "\xE2\x97\x8F"; case Key::Clear: return "\xE2\x97\x8B";
-        case Key::Copy: return "C"; case Key::Paste: return "P"; case Key::Mute: return "MUTE"; case Key::Fill: return "FILL"; case Key::StepK: return "STEP";
-        case Key::File: return "FILE"; case Key::PartK: return "PART"; case Key::Mixer: return "MIXER";
-        case Key::Osc1: return "OSC 1"; case Key::Osc2: return "OSC 2"; case Key::Sub: return "SUB";
-        case Key::Flt1: return "FLT 1"; case Key::Flt2: return "FLT 2"; case Key::Grit: return "GRIT";
-        case Key::Amp: return "AMP"; case Key::ModK: return "MOD"; case Key::Glob: return "GLOBAL";
-        case Key::Lane: return "L"; case Key::Info: return "INFO"; case Key::SongK: return "SONG"; case Key::Shift: return "SHIFT";
-        case Key::Spare: return "(unmarked)";
-        default: return "?";
-    }
+// What is printed on a key: `print` as the screen draws it (a letter, or the symbol's glyph), `panel` its name in web/www/panel.js, whose drawings were
+// measured from photographs of the panel (ctest keymap holds the two tables together; the top right key is M on Jordan's unit, R on the
+// two units in Randomwaves' photographs), `words` for a page without the glyphs.
+struct Cap {
+    Key key;
+    const char* print;
+    const char* panel;
+    const char* words;
+    const char* at = nullptr;   // which one, where two keys print the same (M, F, S, the curve, the ring with a dot)
+};
+inline constexpr Cap kCaps[] = {
+    {Key::Stop, "\xE2\x96\xA0", "stop", "square"}, {Key::Play, "\xE2\x96\xB6", "play", "triangle"}, {Key::Rec, GLYPH_REC, "ring", "large ring"},
+    {Key::Up, "+", "plus", "+"}, {Key::Add, "\xE2\x97\x8F", "rec", "dot"}, {Key::Down, "\xE2\x88\x92", "minus", "\xE2\x88\x92"},
+    {Key::Left, "\xE2\x97\x81", "left", "\xE2\x97\x81"}, {Key::Ok, GLYPH_OK, "bars", "three bars"}, {Key::Right, "\xE2\x96\xB7", "right", "\xE2\x96\xB7"},
+    {Key::Copy, "C", "C", "C"}, {Key::Clear, GLYPH_RING, "ringS", "small ring"}, {Key::Paste, "P", "P", "P"},
+    {Key::Mute, "M", "M", "M (left)", "LEFT"}, {Key::Fill, "F", "F", "F (left)", "LEFT"}, {Key::StepK, "S", "S", "S (left)", "LEFT"},
+    {Key::File, "F", "F", "F (top right row)", "TOP"}, {Key::PartK, "D", "D", "D"}, {Key::Mixer, "M", "M", "M (top right row)", "TOP"},
+    {Key::Osc1, "\xEE\x80\x81", "sine", "sine wave"}, {Key::Osc2, "\xEE\x80\x82", "fork", "tuning fork"}, {Key::Sub, "\xEE\x80\x83", "sub", "ring between dots"},
+    {Key::Flt1, "\xEE\x80\x84", "lp", "curve (left)", "LEFT"}, {Key::Flt2, "\xEE\x80\x84", "lp", "curve (middle)", "MIDDLE"}, {Key::Grit, "\xEE\x80\x85", "sliders", "two sliders"},
+    {Key::Amp, "\xEE\x80\x86", "tgt1", "ring with a dot (left)", "LEFT"}, {Key::ModK, "\xEE\x80\x86", "tgt1", "ring with a dot (middle)", "MIDDLE"}, {Key::Glob, "\xEE\x80\x87", "tgt2", "double ring"},
+    {Key::Lane, "L", "L", "L"}, {Key::Info, "I", "I", "I"}, {Key::SongK, "S", "S", "S (right)", "RIGHT"}, {Key::Shift, GLYPH_SHIFT, "grid", "nine dots"},
+    {Key::Spare, "\xEE\x80\x89", "power", "ring with a line"},
+};
+static_assert(sizeof(kCaps) / sizeof(kCaps[0]) == (int)Key::Count, "one cap per key");
+
+constexpr const Cap* capRow(Key k) {
+    for (const Cap& c : kCaps) if (c.key == k) return &c;
+    return nullptr;
 }
+constexpr const char* capOf(Key k) { const Cap* c = capRow(k); return c ? c->print : "?"; }
 
 constexpr bool leftBlock(Key k) { return k <= Key::StepK || k == Key::Spare; }   // the left keypad; the rest is the right block
 
