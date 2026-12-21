@@ -2,6 +2,7 @@
 #define __FX_UTIL_H
 
 #include <math.h>
+#include <stdint.h>
 
 #include <vector>
 
@@ -76,6 +77,15 @@ struct Ramp {
     float perSample_ = 0.01f, kN_ = 0.0f, land_ = 1e-5f;
     int lastN_ = 0;
 };
+
+// Audio stored as int16 in an effect's ring (REPEAT's slice, DELAY's line): +-4.0 full scale (12 dB over the mix's full scale, room for a
+// send's peaks and a feedback loop's swell), one step 1/8192 (-78 dB). Half the bytes of a float line, so twice the time in the same SDRAM
+// and half the cache lines a read pulls. store16 is one multiply, a clamp (VMINNM/VMAXNM), a round to nearest (VRINTX: rintf is inline
+// on the M7 where lrintf is a library call) and a convert: the error is zero-mean and under half a step, which a feedback loop needs
+// (truncation pulls every pass the same way, toward zero).
+constexpr float kStore16 = 8192.0f;
+inline int16_t store16(float x) { return (int16_t)(int)rintf(fminf(fmaxf(x * kStore16, -32767.0f), 32767.0f)); }
+inline float load16(int16_t v) { return (float)v * (1.0f / kStore16); }
 
 // A one-pole low-pass coefficient for a corner at hz.
 inline float lpCoef(float hz, float sr) {

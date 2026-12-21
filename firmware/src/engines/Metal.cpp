@@ -16,7 +16,7 @@ namespace {
 using lean::kCtl;                  // pitch, spread and band cutoffs move every kCtl samples when a listen moves them
 constexpr float kCoherent = 0.5f;      // spread exponent (SPREAD 250) under which the cluster starts to sum in phase
 constexpr float kCoherentCut = 0.3f;   // the bands' cut at SPREAD 0 (3 dB)
-constexpr float kIdle = 3e-4f;     // a band's envelope below this is over (-70 dB: past the -60 dB tail, short of denormals)
+constexpr float kIdle = dsp::kTailEnd;   // a band's envelope below this is over (-60 dB, engines/EngineDsp.h)
 // Six squares make a dense, noise-like band: its last sample over -60 dB of the hit's spiky first peak lands 5 to 10% before the envelope's own
 // -60 dB point (measured on the 808 presets); a tonal cluster (two squares, or triangles) tracks its envelope. tail() reports the sound's, as
 // the kernel bounds measure it.

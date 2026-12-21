@@ -130,7 +130,8 @@ static void testBend() {
     CHECK_IN(late, 80, 250, "TOM settled pitch Hz");
     v[modal::BEND] = 0;
     const std::vector<float> y = enginehost::hitOnce(modal::kDesc, v, ms(500));
-    CHECK(std::fabs(cents(pitchHz(y, 0.002, 0.030), pitchHz(y, 0.200, 0.400))) < 25);
+    // the late window sits inside the tail: a hit ends at -60 dB (engines/EngineDsp.h kTailEnd), ~350 ms for this TOM
+    CHECK(std::fabs(cents(pitchHz(y, 0.002, 0.030), pitchHz(y, 0.150, 0.300))) < 25);
 }
 
 // Every listen point moves what it names, is sampled per hit (moving it mid-hit changes nothing), and is clean at the ends of its range.

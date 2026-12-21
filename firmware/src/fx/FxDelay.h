@@ -42,7 +42,8 @@ class FxDelay {
     float run(const float* inL, const float* inR, float* outL, float* outR, int n, float g0, float gStep);
     void targets(float& tl, float& tr) const;   // the read distances the knobs ask for now, in samples
     void voiceCharacter();                      // the model's coefficients from CHARACTER and TONE
-    std::vector<float> ringL_, ringR_, apL_, apR_, psL_, psR_;   // psL_/psR_: PITCH's shifter lines
+    std::vector<int16_t> ringL_, ringR_;   // the line, as int16 (fx::store16): 2 s stereo in 512 KB of SDRAM, not 1 MB
+    std::vector<float> apL_, apR_, psL_, psR_;   // psL_/psR_: PITCH's shifter lines
     int mask_ = 0, w_ = 0, apMask_ = 0, apW_ = 0, apLen_ = 0;
     float sr_ = 44100.0f, timeMs_ = 300.0f, spread_ = 0.0f, mod_ = 0.0f, fb_ = 0.4f, fbCur_ = 0.4f, phase_ = 0.0f;
     float toneHz_ = 5000.0f, kLp_ = 0.5f, kHp_ = 0.02f, glide_ = 0.05f;
