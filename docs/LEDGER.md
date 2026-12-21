@@ -60,7 +60,7 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | FILTER turn | 168 | the filter graph redraws on every detent; the turned knob's capsule lights (U05) |
 | WORLD fireflies | 21 | U05: the BAR capsule's beat; U04: the clusters' glows step as they near a flash (4 sizes), the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
 | WORLD sandpile | 43 | U04: a grain changes one dune; a toppling throws a dust puff; the hopper moves to the grain's site |
-| WORLD ringing | 25 | S03 Bell Tower: a row moves the row mark on the pinned lead and the struck bell swings mouth up; the lead itself is static |
+| WORLD ringing | 26 | S03 Bell Tower: a row moves the row mark on the pinned lead and the struck bell swings mouth up with sound rings beside it; the lead itself is static |
 | WORLD loom | 152 | S05 Warp and Weft: a pick is ~70-90 (one cloth row, the eight heddles, the pencil draft, the shuttle); the worst is the bar's wind-on, which redraws the cloth (L19 aim ~60: over) |
 | WORLD aftershock | 30 | S02 Echo Hall: stone walls and the listener are static; the front's ripple arcs and three echoes move out and home (#587) |
 | WORLD constellation | 19 | S06 Night Map: the line moves across a fixed sky and lights the stars it crosses (a lit star is a sparkle, #588) |
