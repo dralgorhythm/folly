@@ -86,7 +86,8 @@ struct Patch {
     float lowCut;                      // the high-pass's g (tan(pi fc / sr)); 0: the DC blocker instead
     float atkK;                        // ATK CURVE RC: the charge's per-sample step toward 1.3 (0: the line)
     float gritInc, gritLevels, gritMix;   // the converter: captures per sample (1: no hold), quantiser levels (0: no quantiser), wet share
-    uint8_t lfoFree;
+    uint8_t lfoFree, ceil;             // ceil: a resonant filter, so the output is held under twice the input's peak (ceilBlock)
+    int32_t ceilHold; float ceilRel;
     float sr, invSr;
     float tail;
     int32_t declickN;
@@ -129,6 +130,7 @@ struct Voice {
     float dcx, dcy;                    // the DC blocker after the filter
     float hp0, hp1;                    // LOW CUT's high-pass state
     float cvPhase, cvHeld;             // the converter's clock and the value it holds
+    float ceilI, ceilO; int32_t holdI, holdO;   // the resonant ceiling's peak followers (input, output) and their holds
     float env, decayK, relK, fenv, lfoHold;
     int32_t attackN;
     float vel, pitch;                  // pitch: MIDI semitones of this note (TUNE, the note, its detune)
@@ -186,6 +188,10 @@ PRISM_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
         P.gritLevels = crush ? powf(2.0f, (float)v[BITS] - 1.0f) : 0.0f;
         P.gritMix = u01(v[GRIT_MIX]);
     }
+    // CATHODE's dry ceiling, where a resonant peak can lift the output: a ladder past 0.6, an SVF past Q 3
+    P.ceil = (P.ftype == kLadder || P.ftype == kAcid) ? P.reso > 0.6f : P.reso > 0.85f;
+    P.ceilHold = (int32_t)(0.025f * P.sr + 0.5f);
+    P.ceilRel = expf(-1.0f / (0.150f * P.sr));
     P.lowCut = v[LOW_CUT] > 0 ? tanf(3.14159265f * fminf((float)v[LOW_CUT], 0.45f * P.sr) * P.invSr) : 0.0f;
     // The one-shot ring (a gate-0 hit, what the host sends when the engine decides): the attack, then DECAY to -60 dB.
     P.tail = (float)P.attackN * P.invSr + (float)v[DECAY] * 0.001f;
@@ -744,9 +750,9 @@ __attribute__((noinline)) void bodyBlock(Voice& v, const Patch& P, int mode, flo
         }
         // a ceiling (a resonant, driven voice tops out near full scale before the envelope instead of running away), then a DC blocker:
         // the ceiling bends an asymmetric wave (a narrow pulse) into an offset, and lanes sum. Clean up to full scale, as CATHODE's (which
-        // only ever scales), then a soft knee to 1.5: no colour on an ordinary voice
+        // only ever scales: ceilBlock below), then a soft knee to 2.5, a last guard: no colour on an ordinary voice
         const float ay = fabsf(y);
-        const float c = ay <= 1.0f ? y : copysignf(1.0f + 0.75f * lean::softClip((ay - 1.0f) * (2.0f / 3.0f)), y);
+        const float c = ay <= 2.0f ? y : copysignf(2.0f + 0.75f * lean::softClip((ay - 2.0f) * (2.0f / 3.0f)), y);
         const float h = c - dcx + dcR * dcy;
         dcx = c; dcy = h;
         buf[j] = h;
@@ -768,6 +774,26 @@ __attribute__((noinline)) void gritBlock(Voice& v, const Patch& P, float* buf, i
         buf[j] = x + mix * (held - x);
     }
     v.cvPhase = ph; v.cvHeld = held;
+}
+
+// The resonant ceiling, as CATHODE's: peak followers on the filter's input and output (instant attack, 25 ms hold, 150 ms release) hold
+// the output under max(1.25, 2 x the input's peak). A gain, not a clip: no new harmonics. ref: |input| for each sample of the block.
+static inline void follow(float& env, int32_t& hold, float x, int32_t holdN, float rel) {
+    if (x >= env) { env = x; hold = holdN; }
+    else if (x >= 0.97f * env) hold = holdN;
+    else if (hold > 0) --hold;
+    else { const float d = env * rel; env = d > x ? d : x; if (env < 1.0e-20f) env = 0.0f; }
+}
+__attribute__((noinline)) void ceilBlock(Voice& v, const Patch& P, const float* ref, float* buf, int m) {
+    float ei = v.ceilI, eo = v.ceilO; int32_t hi = v.holdI, ho = v.holdO;
+    const int32_t holdN = P.ceilHold; const float rel = P.ceilRel;
+    for (int j = 0; j < m; ++j) {
+        follow(ei, hi, ref[j], holdN, rel);
+        follow(eo, ho, fabsf(buf[j]), holdN, rel);
+        const float cl = ei * 2.0f > 1.25f ? ei * 2.0f : 1.25f;
+        if (eo > cl) buf[j] *= cl / eo;
+    }
+    v.ceilI = ei; v.ceilO = eo; v.holdI = hi; v.holdO = ho;
 }
 
 // LOW CUT: the high-pass over the voice's block, in place (a pass of its own, so the body's loop is untouched when it is off).
@@ -833,9 +859,12 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                     else oscBlock<kSawSq, false>(v.ph[kO2], v.ph[kO2], b.inc[kO2], b.rinc[kO2], 0u, 0.0f, b.o2, b.gain[kO2], v.held[kO2], buf, m);
                 }
                 if (P.gritMix > 0.0f) gritBlock(v, P, buf, m);
+                float ref[kCtl];
+                if (P.ceil) for (int j = 0; j < m; ++j) ref[j] = fabsf(buf[j]);
                 if (ftype == kLadder) bodyBlock<kLadder>(v, P, ftype, buf, m);
                 else if (ftype == kAcid) bodyBlock<kAcid>(v, P, ftype, buf, m);
                 else bodyBlock<kLp>(v, P, ftype, buf, m);
+                if (P.ceil) ceilBlock(v, P, ref, buf, m);
                 if (P.lowCut > 0.0f) lowCutBlock(v, buf, m);
             } else {
                 for (int j = 0; j < m; ++j) { buf[j] = 0.0f; e[j] = 0.0f; }

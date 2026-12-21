@@ -12,6 +12,7 @@
 namespace app {
 
 class PhraseBank;
+class HotSet;
 
 struct SlotInfo {
     char name[16];
@@ -37,6 +38,7 @@ class CardStore {
     virtual void takePeek(Project& pj) = 0;              // that project becomes `pj`: what plays stops, its samples are loaded
     virtual bool deleteSlot(int slot) = 0;               // false: the project is still there
     virtual const KitBank* kits() const { return nullptr; }
+    virtual const HotSet* hotSet() const { return nullptr; }   // the project's kit's alternates, built (app/HotSet.h); none: BROWSE's ALTERNATES list is empty
     virtual const PhraseBank* phrases() const { return nullptr; }   // the phrases to scroll (app/PhraseBank.h): factory, then the card's, read at each load; none: the factory's only   // the card's kits, read when the device started (app/Kit.h); none: the factory's only
     virtual void busy(Toast msg) {}                // before a slow card operation: the screen says so (nothing is drawn while it runs)
 };

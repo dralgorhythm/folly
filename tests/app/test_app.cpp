@@ -2926,7 +2926,9 @@ static void testSampleBrowser() {
         r.turn(1, -40);
         ok(r.ui->browseCount() == all, "every sample again");
         r.turn(0, -1);
-        ok(r.val(0) == "KITS", "and KITS left of it");
+        ok(r.val(0) == "ALTERNATES" && r.ui->browseAlts() && r.ui->browseCount() == 0, "left of it the lane's ALTERNATES (none: this rig holds no kit's)");
+        r.turn(0, -1);
+        ok(r.val(0) == "KITS", "and KITS left of those");
     }
 
     {   // the card is read for each audition: a fast knob must not queue them up

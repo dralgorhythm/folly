@@ -91,16 +91,4 @@ int HotSet::fill(const Project& pj, const KitAlts& alts) {
     return n_;
 }
 
-int HotSet::count(int role) const {
-    int c = 0;
-    for (int i = 0; i < n_; ++i) c += slots_[i].role == role;
-    return c;
-}
-
-const HotSound* HotSet::at(int role, int i) const {
-    for (int j = 0; j < n_; ++j)
-        if (slots_[j].role == role && i-- == 0) return &slots_[j];
-    return nullptr;
-}
-
 }  // namespace app

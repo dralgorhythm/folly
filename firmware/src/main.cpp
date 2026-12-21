@@ -287,6 +287,7 @@ class BoardServices : public app::Services {
     }
     void busy(app::Toast msg) override { showBusy(msg); }
     const app::KitBank* kits() const override { return &gKits; }
+    const app::HotSet* hotSet() const override { return &gHot; }
     const app::PhraseBank* phrases() const override { return &gPhrases; }
     void wavesChanged() override { wavesDirtyAt = HAL_GetTick() + 120; if (wavesDirtyAt == 0) wavesDirtyAt = 1; }
     bool slotInfo(int slot, app::SlotInfo& out) override { return board::card.slotInfo(slot, out); }
