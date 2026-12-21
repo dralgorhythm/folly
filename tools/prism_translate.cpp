@@ -332,7 +332,12 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     // CATHODE's LFO moves the bank's position there; PRISM can't move OSC 2's, so it moves the PD amount: the motion stays, on the other oscillator.
     const bool pdLeads = P.pd[1 - bk] && louder == 1 - bk;
     const bool bankLeads = !pdLeads && (P.bank[0] >= 0) != (P.bank[1] >= 0) && P.level[1 - bk] > 0.05f && P.level[bk] >= kx("PT_BANK_LEAD", 0.5f) * P.level[1 - bk];
-    const int d = bankLeads ? bk : louder, o = 1 - d;
+    // CATHODE stacks osc 1 alone, and only SUPERSAW stacks VA's waves here: a stacked osc 1 leads even a little under osc 2 (0.6 and up; OSC 2
+    // tops out near the lead's level)
+    const Kind k0 = kindOf(P, 0);
+    const bool stackLeads = P.unison > 1 && P.uniDetune > 0.0f && P.ring <= 0.0f && P.sync <= 0.0f && (k0 == kSaw || k0 == kSqr || k0 == kTri) &&
+                            P.level[0] >= kx("PT_STACK_LEAD", 0.6f) * P.level[1];
+    const int d = stackLeads ? 0 : bankLeads ? bk : louder, o = 1 - d;
     const Kind kd = kindOf(P, d), ko = kindOf(P, o);
     const bool twin = bankLeads || (P.level[o] > 0.15f * P.level[d] && P.level[o] > 0.05f);
     const float dSemis = P.semis[d] - P.semis[o];
@@ -402,8 +407,8 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
             v[pr::O2_TUNE] = (int16_t)clampTo(pr::O2_TUNE, -10.0f * dSemis);
             v[pr::O2_FINE] = (int16_t)clampTo(pr::O2_FINE, -100.0f * dSemis - 10.0f * v[pr::O2_TUNE]);   // the cents O2 TUNE's tenths round off (+7.06 plays 7.1, so a fifth beats twice as fast)
             if (P.sync > 0.0f && model != pr::kVa) gaps |= kGapOsc2;
-        } else if (ko == kBank && model != pr::kVa && model != pr::kSupersaw) {   // O2 BANK: CATHODE's second bank
-            v[pr::O2_LEVEL] = (int16_t)clampTo(pr::O2_LEVEL, permille(P.level[o] / std::max(P.level[d], 0.05f)));
+        } else if (ko == kBank && model != pr::kVa && (model != pr::kSupersaw || stack)) {   // O2 BANK: CATHODE's second bank (inverted beside a saw, as above)
+            v[pr::O2_LEVEL] = (int16_t)clampTo(pr::O2_LEVEL, (kd == kSaw ? -1.0f : 1.0f) * permille(P.level[o] / std::max(P.level[d], 0.05f)));
             v[pr::O2_SHAPE] = (int16_t)clampTo(pr::O2_SHAPE, permille(P.pos[o]));
             v[pr::O2_TUNE] = (int16_t)clampTo(pr::O2_TUNE, -10.0f * dSemis);
             v[pr::O2_BANK] = (int16_t)clampTo(pr::O2_BANK, (float)P.bank[o]);
@@ -441,6 +446,9 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     const float oscLev = std::max(P.level[d], 0.05f) / oscGain;
     // PRISM's sub sits an octave under the oscillator; the lean voice's under the NOTE (SUB OCT), whatever the oscillator's octave
     v[pr::SUB] = (int16_t)clampTo(pr::SUB, permille(P.subLevel / oscLev * kx("PT_SUB")));
+    // PRISM's saw falls where CATHODE's rises, so beside a leading saw the sub turns over too (SUB INV):
+    // where the sub meets an oscillator's harmonic the two add in one engine and cancel in the other (Ribbon Poly 18 dB)
+    if (P.subLevel > 0.0f && kd == kSaw && (model == pr::kVa || model == pr::kSupersaw)) v[pr::SUB_INV] = 1;
     if (P.subLevel > 0.0f) {   // SUB OCT: octaves under the oscillator less one; the lean sub sits 12 SUB OCT under the note
         const float rel = (12.0f * (float)P.subOct - pitch) / 12.0f, so = -1.0f - rel;
         v[pr::SUB_OCT] = (int16_t)clampTo(pr::SUB_OCT, so);
