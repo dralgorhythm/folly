@@ -9,6 +9,8 @@
 // (a long loop takes some tens of ms), never the audio interrupt.
 namespace app {
 
+void slicerInit();   // takes its memory: at start-up on the board, whose heap is sealed after it (else at first use)
+
 // Fills `out` (sample and pitch settings are its defaults; `out.sample` is left as it was). `grid` 0: at the transients, `sens` 0..127 how small an attack
 // counts; else that many equal parts, each moved to a zero crossing near it. Returns the slices found (at least 1: the whole sample).
 int detectSlices(const int16_t* data, uint32_t frames, uint32_t rate, int sens, int grid, SliceMap& out);

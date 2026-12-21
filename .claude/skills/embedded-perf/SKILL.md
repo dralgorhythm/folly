@@ -53,6 +53,8 @@ decision-relevant subset:
   and slowed the old path 2-14% on M7 code only.
 - **Memory ledger** (`docs/LEDGER.md`): budget per owner per region from the ARM `.map`.
   Floors (RAM_D1 24 KB, DTCM 8 KB, flash 100 KB, SDRAM heap 256 KB) are ratchets until met.
+- **After start-up nothing allocates; the heap is sealed** (`memory/SdramHeap.h`). Take what is needed once, before `sdramHeapSeal()` in `main()`;
+  ctest `first_time` fails on a `new` during a press, and NEMDIAG counts them (`late_allocs`).
   ITCM has no free-bytes floor: it is filled to `gen_itcm.py`'s budget by design; its gate is
   that the list fits and that the hot code stays in it (`tools/itcm_cover.py`: HOT_FIRST bytes placed,
   a LEDGER line, 512 B under fails: a renamed function leaves the voice in flash with every count

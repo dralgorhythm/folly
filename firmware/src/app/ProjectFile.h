@@ -29,6 +29,7 @@ uint32_t crc32(const void* data, size_t len, uint32_t crc = 0);
 // The project file (NMPJ, below) with the registries (engines::paramsOf). DBPJ, the file before the type flip, has no importer.
 // `lib`: the samples the project's numbers refer to (their names go into the file); null writes none.
 bool writeProject(const Project& pj, ByteSink& out, const SampleLib* lib = nullptr);
+void projectFileInit();   // takes the memory a save compares against: at start-up on the board, whose heap is sealed after it (else at the first save)
 // Reads into `scratch` and only copies it to `out` when the file is good. `missing`: the samples the file names that `lib` lacks.
 bool readProject(ByteSource& in, Project& scratch, Project& out, const SampleLib* lib = nullptr, int* missing = nullptr);
 // A kit file (v10::writeKit below) with the registries; readKit reads through `scratch`.

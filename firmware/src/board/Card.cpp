@@ -29,8 +29,7 @@ Card card;
 
 using namespace app;
 
-constexpr size_t kReserveBytes = 1536u * 1024u;    // SDRAM left for what is taken after start-up, each block once: the undo levels' projects, the card soak's, the slicer
-static_assert((cap::kUndoLevels + 1) * sizeof(app::Project) + 64u * 1024u <= kReserveBytes, "the undo levels and the soak's project no longer fit what the sample cache leaves");
+constexpr size_t kReserveBytes = 256u * 1024u;     // SDRAM left free: nothing is taken after start-up (memory/SdramHeap.h), so this is the ledger's floor and no more
 // each of the two audition buffers: 3 s at 48 kHz. A longer sample previews its first 3 s (perf audit W15: 2 x 512k frames held 2 MB of SDRAM
 // the cache could not use; at 3 s the cache gains ~1.5 MB). Loading it for keeps reads the whole file again.
 constexpr size_t kAuditionFrames = 3u * 48000u;
@@ -89,7 +88,7 @@ void forgetFsInfo(uint32_t sector) {
 }  // namespace
 
 bool Card::mount() {
-    allocateCheck();
+    allocateOnce();
     gPin.in = gPin.raw = pinSaysCard();   // (the card has been where it is since before the power came)
     away_ = !gPin.in;
     gFaultStarts = 0;
@@ -206,12 +205,6 @@ storage::CardFault readWholeCardTimed(storage::CardReport& report) {
 }  // namespace
 
 const Card::IoStats& Card::io() { return gIo; }
-
-void Card::allocateCheck() {
-    if (gCheckMap) return;
-    gCheckMap = new uint8_t[kClusterMapBytes];
-    gCheckFolders = new uint32_t[storage::kCardCheckFolders];
-}
 
 const char* Card::checkAgain() {
     storage::CardReport report;
@@ -1139,19 +1132,22 @@ PhraseFileKind phraseFile(const char* name) {
 }
 int byText(const void* a, const void* b) { return strcmp(static_cast<const char*>(a), static_cast<const char*>(b)); }
 
-// What reading /PHRASES needs (~31 KB), taken at the first read and kept: it runs at every project load and SDRAM is a bump heap, so taking
+// What reading /PHRASES needs (~31 KB), taken at start-up and kept: it runs at every project load and SDRAM is a bump heap, so taking
 // it each time ran the board out of memory at the 12th load
 struct PhraseRead {
     char paths[cap::kPhraseBank][kPhrasePathMax];
     uint8_t file[cap::kPhraseFileBytes];
     app::Phrase got[app::kMidiPhrasesMax];
 };
-PhraseRead& phraseRead() {
-    static PhraseRead* kept = nullptr;
-    if (!kept) kept = new PhraseRead;
-    return *kept;
-}
+PhraseRead* gPhraseRead = nullptr;
 }  // namespace
+
+void Card::allocateOnce() {
+    if (gCheckMap) return;
+    gCheckMap = new uint8_t[kClusterMapBytes];
+    gCheckFolders = new uint32_t[storage::kCardCheckFolders];
+    gPhraseRead = new PhraseRead;
+}
 
 int Card::loadPhrases(app::PhraseBank& bank, app::Project& scratch, const app::SampleLib& lib, int key, int scale, int* skipped) {
     int skip = 0, added = 0;
@@ -1159,7 +1155,7 @@ int Card::loadPhrases(app::PhraseBank& bank, app::Project& scratch, const app::S
     if (!mounted()) return 0;
     // the paths first, sorted: a card's phrases get the same ids at every start
     constexpr int kMaxFiles = cap::kPhraseBank;
-    PhraseRead& mem = phraseRead();
+    PhraseRead& mem = *gPhraseRead;
     char (*paths)[kPhrasePathMax] = mem.paths;
     uint8_t* buf = mem.file;
     app::Phrase* got = mem.got;
