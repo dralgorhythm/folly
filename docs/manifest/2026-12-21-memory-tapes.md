@@ -1,0 +1,1 @@
+- 2026-12-21 MEMORY as a shelf of tapes (Jordan: no boring text lists on first faces): the place under the cursor is a big cassette (label band in its colour: NEW gold, factory, card slots by name; name; its line; reels turn while it is loaded and playing), the shelf below has one spine per place, empty slots outlined. Goldens moved: project, project-export; new: project-factory.

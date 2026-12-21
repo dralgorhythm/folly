@@ -97,6 +97,7 @@ static void drawRecord(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 static void drawWorld(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 static void drawListen(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 static void drawSource(Canvas&, const Ui&, const UiFrameState&, uint32_t);
+static int wrapText(Canvas& cv, const Font& f, int x, int y, int w, int lineH, int maxLines, const char* s, uint32_t c, Align a);
 
 // One table per Mode (order matches enum class Mode): the view's draw entry point, its accent, and its corner name.
 struct ModeView {
@@ -1617,51 +1618,120 @@ static void drawInfo(Canvas& cv, const Ui& ui, const UiFrameState&, uint32_t acc
 }
 
 // MEMORY (design 13): one list, NEW (a song dealt from a Starter), the factory's projects, the card's slots, then EXPORT.
+// MEMORY (PROJECT): a shelf of tapes. The one under the cursor is out of the shelf, big: its label carries what it is (NEW, a factory
+// song, a card slot), its name and its line; its reels turn while it is the loaded one and the transport runs. Under it the shelf: one spine
+// per place (NEW, the factory's, the card's slots), a used slot in its own colour, an empty one an outline, the cursor's pulled up.
+static uint32_t tapeColour(int i, const char* name) {
+    if (i == kNewSlot) return 0xddb24a;   // a Starter's gold, as its card
+    if (i < 0) return kPartHex[((i + kFactoryProjects) * 3 + 1) % kSounds];
+    uint32_t h = 2166136261u;
+    for (const char* p = name; p && *p; ++p) h = (h ^ (uint8_t)*p) * 16777619u;
+    return kPartHex[h % kSounds];
+}
+static void drawReel(Canvas& cv, int cx, int cy, int r, int turn) {
+    art::disc(cv, cx, cy, r, 0x5a4232);                      // the tape wound on it
+    art::disc(cv, cx, cy, r * 11 / 20, kCardStock);          // the hub
+    art::disc(cv, cx, cy, r / 4, kCardInk);
+    static constexpr int8_t kDx[4] = {0, 6, 0, -6}, kDy[4] = {-6, 0, 6, 0};   // count-ok: a quarter turn a mark
+    const int k = turn < 0 ? 0 : turn & 3;
+    cv.fill(cx + kDx[k] * r / 18 - 2, cy + kDy[k] * r / 18 - 2, 4, 4, kCardInk);
+}
+static void drawTape(Canvas& cv, int x, int y, int w, int h, uint32_t col, const char* kind, const char* name, const char* line, uint32_t lineC,
+                     bool empty, int turn) {
+    cv.fill(x + 5, y + 6, w, h, 0x000000, 110, 12);                       // its shadow
+    cv.fill(x, y, w, h, empty ? 0x221c17 : kCardInk, 255, 12);             // the shell
+    cv.stroke(x, y, w, h, 2, 0x0b0907, false, 255, 12);
+    for (int k = 0; k < 4; ++k) cv.fill(x + (k & 1 ? w - 14 : 8) , y + (k & 2 ? h - 14 : 8), 6, 6, 0x4a3d30, 255, 3);   // count-ok: four screws
+    const int lx = x + 18, lw = w - 36, ly = y + 16, lh = h - 84;
+    if (empty) {
+        cv.stroke(lx, ly, lw, lh, 2, kOffText, true, 255, 4);
+        cv.text(F::kDisplay600_16, lx + lw / 2, ly + lh / 2 - 10, name, kOffText, Align::Center, kLs06);
+    } else {
+        cv.fill(lx, ly, lw, lh, kCardStock, 255, 4);                        // the label
+        cv.fill(lx, ly, lw, 26, col, 255, 4);                               // its band
+        cv.fill(lx, ly + 22, lw, 4, col);
+        cv.text(F::kDisplay600_16, lx + 12, ly + 4, kind, kCardInk, Align::Left, kLs06);
+        cv.text(F::kDisplay700_22, lx + lw / 2, ly + 34, name, kCardInk, Align::Center, kLs02);
+        if (line && *line) wrapText(cv, F::kMono400_16, lx + 14, ly + 64, lw - 28, 18, 2, line, lineC, Align::Center);
+    }
+    const int wy = y + h - 58, ww = w / 2, wx = x + (w - ww) / 2;          // the window and its reels
+    cv.fill(wx, wy, ww, 44, 0x0b0907, 255, 20);
+    if (!empty) cv.fill(wx + 40, wy + 30, ww - 80, 6, 0x3a2a1e);           // the tape between them
+    drawReel(cv, wx + 30, wy + 22, 18, turn);
+    drawReel(cv, wx + ww - 30, wy + 22, 18, turn < 0 ? turn : turn + 1);
+}
 static void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
-    (void)f;
     if (ui.projSub() == 2) { drawExport(cv, ui, acc); return; }
     cv.text(F::kDisplay600_16, 32, 102, "PROJECTS", kDim, Align::Left, kLs04);
     const Run runs[] = {{&F::kMono400_16, "ROW picks a project" GLYPH_DOT, kInk, 0}, {&F::kMono600_18, "OK", kInk, 0}, {&F::kMono400_16, " loads" GLYPH_DOT, kInk, 0},
                          {&F::kMono600_18, "SHIFT + OK", kInk, 0}, {&F::kMono400_16, " saves" GLYPH_DOT, kInk, 0},
                          {&F::kMono600_18, GLYPH_RING, kInk, 0}, {&F::kMono400_16, " deletes", kInk, 0}};
     drawRuns(cv, 224, 101, 704, 22, runs, int(sizeof(runs) / sizeof(runs[0])));
-    // the list: NEW, the factory's projects, then the card's slots, as many rows as fit, with the cursor kept off the edge
-    const int total = -kNewSlot + kCardSlots, rows = 11, cursor = ui.slot() - kNewSlot;
-    int top = cursor - rows / 2;
-    top = top < 0 ? 0 : top > total - rows ? total - rows : top;
-    for (int row = 0; row < rows; ++row) {
-        const int i = top + row + kNewSlot;
-        const int y = 140 + row * 28;
+    // what a place is: its kind, its name, its line, its colour, and whether it holds anything
+    struct Place { Str<16> kind; Str<24> name; Text line; uint32_t col, lineC = kCardLine; bool has = true; };
+    auto placeOf = [&](int i, Place& p) {
         if (i == kNewSlot) {   // the Starter it deals next, and that card's plain line
             const CardDef& c = Panel::starterCard(ui.starter());
-            Str<24> n;
-            n.upper(c.name);
-            ListRow r{"NEW", n.c_str(), c.plain, "", i == ui.slot(), false};
-            drawListRow(cv, y, 28, r, acc, F::kMono400_16, F::kMono600_18, 3, 4);
-            continue;
-        }
-        if (i < 0) {
-            Str<4> f;
-            f.ch('F').num(i + kFactoryProjects + 1);
-            ListRow r{f.c_str(), factoryProjectName(i + kFactoryProjects), "factory", ui.loadedSlot() == i ? "LOADED" : "", i == ui.slot(), false};
-            drawListRow(cv, y, 28, r, acc, F::kMono400_16, F::kMono600_18, 3, 4);
-            continue;
-        }
-        SlotInfo si;
-        const bool has = ui.slotInfo(i, si);
-        Str<4> c;
-        c.num(i + 1);
-        Text small;
-        if (ui.deleteAsked() == i) {
-            small.add(GLYPH_RING " again deletes this project");
-        } else if (has) {
-            small.num(si.usedPatterns).add(si.usedPatterns == 1 ? " pattern" : " patterns").add(GLYPH_DOT).num(si.songs).add(si.songs == 1 ? " song" : " songs")
-                .add(GLYPH_DOT).num(si.bpm).add(" BPM");
+            p.kind.add("NEW" GLYPH_DOT "STARTER");
+            p.name.upper(c.name);
+            p.line.add(c.plain);
+        } else if (i < 0) {
+            p.kind.add("FACTORY ").ch('F').num(i + kFactoryProjects + 1);
+            p.name.add(factoryProjectName(i + kFactoryProjects));
+            p.line.add("factory");
         } else {
-            small.add("empty");
+            SlotInfo si;
+            p.has = ui.slotInfo(i, si);
+            p.kind.add("SLOT ").num(i + 1);
+            if (p.has) {
+                p.name.add(si.name);
+                p.line.num(si.usedPatterns).add(si.usedPatterns == 1 ? " pattern" : " patterns").add(GLYPH_DOT).num(si.bpm).add(" BPM");
+            } else {
+                p.name.add("EMPTY");
+            }
+            if (ui.deleteAsked() == i) { p.line.clear(); p.line.add(GLYPH_RING " again deletes this project"); p.lineC = kWarn; }
         }
-        ListRow r{c.c_str(), has ? si.name : "", small.c_str(), ui.loadedSlot() == i ? "LOADED" : "", i == ui.slot(), false};
-        drawListRow(cv, y, 28, r, acc, F::kMono400_16, F::kMono600_18, 3, 4);
+        p.col = tapeColour(i, p.name.c_str());
+    };
+    const int sel = ui.slot();
+    Place cur;
+    placeOf(sel, cur);
+    const bool loaded = ui.loadedSlot() == sel;
+    constexpr int kTapeW = 460, kTapeH = 212, kTapeX = (kWidth - kTapeW) / 2, kTapeY = 132;
+    drawTape(cv, kTapeX, kTapeY, kTapeW, kTapeH, cur.col, cur.kind.c_str(), cur.name.c_str(), cur.line.c_str(), cur.lineC, !cur.has,
+             loaded && f.tp.playing && f.tp.shownStep >= 0 ? f.tp.shownStep / 2 : -1);
+    if (loaded) {
+        const int tw = Canvas::measure(F::kDisplay600_16, "LOADED", kLs06) + 20;
+        cv.fill(kTapeX + kTapeW - tw + 10, kTapeY - 10, tw, 26, kGood, 255, 3);
+        cv.text(F::kDisplay600_16, kTapeX + kTapeW - tw / 2 + 10, kTapeY - 8, "LOADED", kDark, Align::Center, kLs06);
+    }
+    // the shelf
+    const int total = -kNewSlot + kCardSlots;
+    constexpr int kShelfX = 40, kShelfW = kWidth - 2 * kShelfX, kSpineY = 366, kSpineH = 56, kGroupGap = 10;
+    const int pitch = (kShelfW - 2 * kGroupGap) / total, sw = pitch - 4;
+    cv.fill(kShelfX - 8, kSpineY + kSpineH, kShelfW + 16, 4, 0x3a2a1e);   // the shelf's board
+    for (int j = 0; j < total; ++j) {
+        const int i = j + kNewSlot;
+        const int x = kShelfX + j * pitch + (i >= -kFactoryProjects ? kGroupGap : 0) + (i >= 0 ? kGroupGap : 0);
+        const bool on = i == sel;
+        const int y = on ? kSpineY - 16 : kSpineY;
+        bool has = true;
+        uint32_t c;
+        if (i >= 0) {
+            SlotInfo si;
+            has = ui.slotInfo(i, si);
+            c = tapeColour(i, has ? si.name : nullptr);
+        } else {
+            c = tapeColour(i, nullptr);
+        }
+        if (has) {
+            cv.fill(x, y, sw, kSpineH, c, on ? 255 : 190, 2);
+            cv.fill(x + 3, y + 8, sw - 6, 12, kCardStock, on ? 255 : 170, 1);   // the spine's label
+        } else {
+            cv.stroke(x, y, sw, kSpineH, 1, kOffText, true, 200, 2);
+        }
+        if (on) cv.stroke(x - 3, y - 3, sw + 6, kSpineH + 6, 2, kInk, false, 255, 4);
+        if (ui.loadedSlot() == i) cv.fill(x + sw / 2 - 3, kSpineY + kSpineH + 8, 6, 6, kGood, 255, 3);
     }
 }
 
