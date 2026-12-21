@@ -4,6 +4,7 @@
     CATHODE/PRESETS/*.PRS           the preset library, one file each (content/presets, made by gen_presets.py; content/presets2, made by cut_more.py; content/synthwave, content/techno, content/synthpop, content/trance, content/ebm, content/royksopp, content/delerium and content/voice, made by genre_presets.py; content/prism, made by prism_presets.py; content/engines, the factory engine presets, made by engine_presets.py;
                                     add your own with prs.py)
     CATHODE/WT/wtNNN.wtp            the wavetable banks the presets use (content/data/wtp, made by wt_pyramid)
+    CATHODE/PACKS/PRISM/BANKS.NPK   PRISM's card wavetable banks + CREDITS.TXT (content/data/banks, made by bake_banks; made here when missing)
     CATHODE/PACKS/NAME/             the data packs, PACK.NPK + CREDITS.TXT each (content/packs, made by bake_pack.py); a sample pack's CREDITS.TXT
     CATHODE/KITS/ALTS.TXT           the factory kits' role alternates, for role scroll (content/kits/ALTS.TXT, made by engine_presets.py gen)
     PHRASES/FACTORY/*.PHR           the factory phrases not compiled in (content/phrases/card, made by phrases.py card)
@@ -59,6 +60,21 @@ for f in sorted(os.listdir(f"{ROOT}/content/phrases/card")):
     if f.upper().endswith(".PHR"):
         shutil.copy(f"{ROOT}/content/phrases/card/{f}", f"{out}/PHRASES/FACTORY/{f}")
 npacks = nsamples = 0
+banks = f"{ROOT}/content/data/banks/BANKS.NPK"
+baker = f"{ROOT}/tests/build/bake_banks"
+if not os.path.exists(banks) and os.path.exists(baker):
+    import subprocess
+    os.makedirs(os.path.dirname(banks), exist_ok=True)
+    subprocess.run([baker, f"{ROOT}/content/data/wavetables", banks], check=True, stdout=subprocess.DEVNULL)
+if os.path.exists(banks):
+    os.makedirs(f"{out}/CATHODE/PACKS/PRISM", exist_ok=True)
+    shutil.copy(banks, f"{out}/CATHODE/PACKS/PRISM/BANKS.NPK")
+    with open(f"{out}/CATHODE/PACKS/PRISM/CREDITS.TXT", "w") as fh:
+        fh.write("PRISM's card wavetable banks: baked by tools/bake_banks.cpp from the CATHODE wavetables (content/data/wavetables),\n"
+                 "by Ulf Sandfrost, and changes since the import. GPL-3.0-or-later (see LICENSE).\n")
+    npacks += 1
+else:
+    print("no PRISM card banks (build the host tests: tests/build/bake_banks makes content/data/banks/BANKS.NPK)")
 for p in sorted(os.listdir(f"{ROOT}/content/packs")):
     if os.path.isdir(f"{ROOT}/content/packs/{p}/Sample"):   # a sample pack (tools/sample_pack.py): its folders into /Sample, its credits beside the rest
         for folder in sorted(os.listdir(f"{ROOT}/content/packs/{p}/Sample")):
