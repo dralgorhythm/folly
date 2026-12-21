@@ -1325,8 +1325,8 @@ void Ui::tick() {
         say(Toast::EndOfSong);
     }
     if (previewPending_ >= 0 && (int32_t)(now - previewAt_) >= 0) {
-        // (the preview plays CATHODE patches only: another engine's preset, or a lane of another engine, is heard when it is loaded)
-        if (presetEngine(previewPending_) == core::unit::Cathode && pj_.sounds[curSound()].engine == core::unit::Cathode)
+        // (the preview plays a preset of the lane's own engine: another engine's is heard when it is loaded)
+        if (presetEngine(previewPending_) == pj_.sounds[curSound()].engine)
             preview_.previewPreset(curSound(), previewPending_);
         previewPending_ = -1;
     }

@@ -7,6 +7,7 @@
 // step that can play; the proof is in X06's PR), so their audio and screen goldens did not move. Where a lane keeps an old builder's leftovers (a
 // silent copy of a neighbour's sound, the seed rhythm's root on an empty lane) that is what the project always had on screen. COLOUR LEVEL is in
 // 0.1 dB: what was the part's level times the lane's.
+#include <stdlib.h>
 #include <string.h>
 
 #include <initializer_list>
@@ -140,8 +141,15 @@ void synthLock(Ground& g, int lane, int step, int key, int value) {
         lock(g, lane, step, kLockColour + col::PAN, pan < -1000 ? -1000 : pan > 1000 ? 1000 : pan);
         return;
     }
+    bool found = false;
     for (const fp::LockMap& m : fp::kLocks)   // (a value PRISM has no counterpart for, OSC 1 PD AMOUNT, has no row: the lock goes)
-        if (m.sound == gLaneSound[lane] && m.cathodeKey == key && m.cathodeValue == value) lock(g, lane, step, m.prismKey, m.prismValue);
+        if (m.sound == gLaneSound[lane] && m.cathodeKey == key && m.cathodeValue == value) { lock(g, lane, step, m.prismKey, m.prismValue); found = true; }
+    if (found) return;
+    // a sound the migration made no rows for (the stress scene: its locks are for cost, not sound): the nearest row of any sound on that knob
+    const fp::LockMap* near = nullptr;
+    for (const fp::LockMap& m : fp::kLocks)
+        if (m.cathodeKey == key && (!near || abs(m.cathodeValue - value) < abs(near->cathodeValue - value))) near = &m;
+    if (near && gLaneSound[lane] == fp::STRESS_L1) lock(g, lane, step, near->prismKey, near->prismValue);
 }
 void send(Ground& g, int lane, int step, Send to, int amount) {
     lock(g, lane, step, kLockColour + (to == DELAY ? col::DELAY : col::REVERB), sendToColour(amount));
