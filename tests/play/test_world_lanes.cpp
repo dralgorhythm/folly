@@ -224,7 +224,16 @@ void testMuteAndEnergy() {
     r.play(2);
     CHECK(r.lane(0).empty() && count(r.sink, core::ProbeKind::Silenced, 0, (int)core::Why::Muted) > 0, "a muted lane's world candidates end as Silenced (Muted)");
     CHECK(!r.lane(1).empty(), "the other lanes play on");
-    static_assert(app::Sequencer::energyLevel() == cap::kRanks - 1, "until Energy lands every rank sounds");
+    // Energy (P03, app/Energy.h): the world builders rest at Peak, so no rank is cut; a Ground resting at Ground cuts world hits of a higher rank (Silenced, BelowEnergy)
+    int peak = 0;
+    for (int l = 0; l < app::kLanes; ++l) peak += count(r.sink, core::ProbeKind::Silenced, l, (int)core::Why::BelowEnergy);
+    CHECK(r.seq->energyLevel() == app::EN_PEAK && peak == 0, "resting at Peak every rank sounds (%d cut)", peak);
+    Run p(play::makeWorldsFireflies);
+    for (app::Ground& g : p.pj->grounds) g.rest = app::EN_GROUND;
+    p.play(2);
+    int below = 0;
+    for (int l = 0; l < app::kLanes; ++l) below += count(p.sink, core::ProbeKind::Silenced, l, (int)core::Why::BelowEnergy);
+    CHECK(p.seq->energyLevel() == app::EN_GROUND && below > 0, "at rest (Ground) the higher ranks are cut (%d)", below);
 }
 
 void testGhostSteps() {
@@ -361,6 +370,16 @@ void testWorldPitch() {
         far += !(scaleNote && near && !inSet(n, wide));
     }
     CHECK(far == 0, "CHORD strays to a passing scale note: %d not", far);
+    int marks = 0, wrong = 0;   // every stray is marked in the trace, with the note it left and how far it moved
+    for (const core::ProbeEvent& e : s.sink.probes) {
+        if (e.kind != core::ProbeKind::Stray) continue;
+        ++marks;
+        const int moved = (int8_t)e.b;
+        wrong += e.a == 1 ? !(moved != 0 && std::abs(moved) <= 2 && inSet(e.c, chordOk))
+               : e.a == 0 || e.a == 3 ? !(std::abs(moved) == 1 && inSet(e.c, e.a ? keyNotes(2, 2) : keyOk)) : 1;   // (FREE lane 2 never strays)
+    }
+    const size_t strayed = s.pitches(0).size() + s.pitches(1).size() + s.pitches(3).size();
+    CHECK(marks == (int)strayed && wrong == 0, "stray marks: %d for %zu notes, %d wrong", marks, strayed, wrong);
     Run s2(makePitched);
     s2.play(8, 128);
     CHECK(s2.pitches(0) == s.pitches(0), "strays repeat (the run seed, the hit's tick)");

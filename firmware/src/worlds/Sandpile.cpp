@@ -354,6 +354,7 @@ int holdBars(uint8_t h) {
 }
 
 void draw(const void* st, gfx::Canvas& c, WorldRect area, uint32_t accent);   // SandpileFace.cpp
+void face(const FaceIn& in, gfx::Canvas& c, WorldRect area);                // SandpileFace.cpp too (the WORLD page, U04)
 
 const WorldDesc kDesc = {
     core::unit::Sandpile, "Sandpile",
@@ -362,7 +363,7 @@ const WorldDesc kDesc = {
     {"GRAIN", "SLIP", "SLIDE", "SLUMP"},
     {"TENSION", "PHASE", "SPREAD"},
     sizeof(State),
-    reset, tick, draw,
+    reset, tick, draw, face,
 };
 
 const WorldPreset kPreset[kPresets] = {

@@ -43,6 +43,10 @@ inline bool applyLanding(Project& pj, Transport& tp, const core::Landing& l) {
             pj.sounds[l.a].mute = pj.sounds[l.a].mute ? 0 : 1;
             tp.muteLanded[l.a] = (uint8_t)l.v;
             return true;
+        case core::LandKind::Fill:   // the hold Energy's ramp reads at this step line (app/Energy.h)
+            if (l.a > FH_DRAIN) return false;
+            tp.fillLanded = l.a;
+            return true;
     }
     return false;
 }

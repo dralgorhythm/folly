@@ -105,6 +105,30 @@ follows, on top of the non-negotiables:
   stream that first needs each, with `docs/REDESIGN.md` pointing at them. A contract change
   goes through the architecture reviewer named in the issue.
 
+## Sequencing changes: no rebases, few conflicts
+
+Parallel streams collide on a few hot files. The integrator (thread "Sequence the instrument
+redesign roadmap") holds the map and hands out turns; the issue names the hot files it touches.
+
+- **Hot files:** `app/Sequencer.*`, `app/Transport.h`, `app/Ui.*`, `app/modes/Views.*`,
+  `docs/LEDGER.md`, `tests/app/golden/` (pgm + `hashes.txt`), `tests/play/scripts` + `golden`,
+  `web/www/web-state.js`.
+- **One open PR per hot file.** A stream that needs a held file stacks behind the holder: it
+  starts on its other files, or waits for the land, and never edits the held file in parallel.
+  The integrator decides the order when the stream launches.
+- **The head of a hot-file queue has right of way.** While it is in its final CI, every other
+  PR touching its files (LEDGER included) holds its merge until the head lands. The integrator
+  labels the head `right-of-way`, and `tools/merge_pr.py` refuses the others.
+- **Never rebase; merge main in.** `docs/CHANGE_MANIFEST.md` is append-only and merges by union
+  (`.gitattributes`), so two new lines never conflict.
+- **Generated files are regenerated after the merge, never hand-merged:** screen goldens
+  (`DBOY_UPDATE_GOLDEN=1`, see `verify-and-ship`), hit goldens, `web-state.js`
+  (`tools/gen_web_state`).
+- **A ledger row in conflict** takes main's value plus your own delta, and your manifest line
+  names both.
+- **A one-off ledger raise** (a growth waiver, a looser floor) needs a note to the integrator
+  before the PR goes up; the integrator restores the budget after it lands.
+
 ## How we work (the house style)
 
 - **SOLID, applied the way this repo already does it.** The arc is captured in

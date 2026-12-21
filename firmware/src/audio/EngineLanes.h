@@ -67,6 +67,22 @@ class EngineLanes {
         else if (faderOutside_) { L.cp.gainL = L.panL * g; L.cp.gainR = L.panR * g; }
     }
     void faderOutside(bool on) { faderOutside_ = on; }
+    // setGain, then: true with COLOUR's gains when it is neutral but for gain and pan (the caller mixes the input itself, no call per block)
+    bool plainGains(int lane, float g, float& gl, float& gr) {
+        setGain(lane, g);
+        const engines::colour::Patch& p = lanes_[lane].cp;
+        if (p.parts & (engines::colour::kFilter | engines::colour::kDrive | engines::colour::kBits | engines::colour::kRate)) return false;
+        gl = p.gainL; gr = p.gainR;
+        return true;
+    }
+    // A lane whose voices are not the host's (a sampler sound, on its own pool: the recorded deviation until its row): its sum (nullptr: silent,
+    // only COLOUR's tail rings) through the lane's COLOUR into l, r; and its hits, which restart COLOUR's filter envelope. Bind it silent
+    // with its COLOUR values.
+    void renderInput(int lane, const float* inL, const float* inR, float* l, float* r, int n) {
+        Lane& L = lanes_[lane];
+        engines::colour::process(L.cs, L.cp, sr_, inL, inR, l, r, n);
+    }
+    void hit(int lane, float vel01) { Lane& L = lanes_[lane]; if (L.cp.parts & engines::colour::kFilterEnv) engines::colour::hit(L.cs, L.cp, vel01); }
     // DRIFT's dice (design L22): a hit's offsets are rnd(seed, lane, tick, purpose::Drift*), so a run replays them. A live hit (Origin::Live)
     // has no musical tick: the lane's sample clock stands in for it.
     void setSeed(uint32_t seed) { seed_ = seed; }

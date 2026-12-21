@@ -16,7 +16,7 @@ set(A ${FW}/src/app)
 add_executable(render_listen ${REPO}/content/tools/render_listen.cpp
     ${A}/Model.cpp ${A}/Params.cpp ${A}/SampleLib.cpp ${A}/CostBridge.cpp ${A}/Ui.cpp ${A}/Sequencer.cpp ${A}/ProjectFile.cpp ${A}/MidiMap.cpp ${A}/FxParams.cpp ${A}/WaveLib.cpp
     ${FW}/src/audio/PatchMap.cpp ${FW}/src/audio/WaveStore.cpp ${FW}/src/audio/Sampler.cpp ${FW}/src/audio/Instrument.cpp
-    ${FW}/src/fx/FxDelay.cpp ${FW}/src/fx/FxReverb.cpp ${FW}/src/fx/FxPlate.cpp ${FW}/src/fx/FxSpring.cpp ${FW}/src/fx/FxChorus.cpp ${FW}/src/fx/FxComp.cpp ${FW}/src/fx/FxAmp.cpp ${FW}/src/fx/FxSection.cpp ${FW}/src/fx/Duck.cpp)
+    ${FW}/src/fx/FxDelay.cpp ${FW}/src/fx/FxReverb.cpp ${FW}/src/fx/FxPlate.cpp ${FW}/src/fx/FxSpring.cpp ${FW}/src/fx/FxChorus.cpp ${FW}/src/fx/FxComp.cpp ${FW}/src/fx/FxAmp.cpp ${FW}/src/fx/FxSection.cpp ${FW}/src/fx/Duck.cpp ${FW}/src/fx/FxPunch.cpp ${FW}/src/fx/FxRepeat.cpp)
 target_include_directories(render_listen PRIVATE ${FW}/src ${REPO}/content/tools ${REPO}/tests/app)
 target_compile_definitions(render_listen PRIVATE DBOY_PRESET_DIR="${REPO}/content/presets")   # the library (tests/app/PresetHost.h)
 target_link_libraries(render_listen PRIVATE fw_dsp)

@@ -66,6 +66,7 @@ ModeController& Ui::controller() {
         case Mode::Save: return saveMode_;
         case Mode::Fx: return fxMode_;
         case Mode::Record: return recordMode_;
+        case Mode::World: return worldMode_;
     }
     return playMode_;
 }
@@ -90,7 +91,7 @@ void Ui::bindings(Bind b[8]) const {
 BindCtx Ui::bindCtx(const Bind& bd) const {
     Ground& g = pj_.grounds[tp_.pat];
     ex_ = stepEx(ps.sel, ps.cursor);
-    return BindCtx{pj_, g.lanes[ps.sel], stepAt(g, ps.sel, ps.cursor), ex_, const_cast<RecSettings&>(recSess_.settings()), ps.sel, projectMode_.midiLane(), bd.arg};
+    return BindCtx{pj_, g, g.lanes[ps.sel], stepAt(g, ps.sel, ps.cursor), ex_, const_cast<RecSettings&>(recSess_.settings()), ps.sel, projectMode_.midiLane(), bd.arg};
 }
 
 // The four rows that turn a step's extras: what they turned goes back into the Ground's locks
@@ -141,6 +142,20 @@ void Ui::cells(Cell out[8]) const {   // (as the model is now: the caller settle
     bindings(b);
     for (int i = 0; i < 8; ++i) describe(b[i], i, out[i]);
 }
+
+bool Ui::worldView(worlds::SlotView& out, int& slot, uint8_t& channel) const {
+    slot = worldMode_.slot();
+    channel = worldMode_.laneTaps() ? lane().channel : worlds::kNoChannel;
+    bool ok;
+    {
+        const AudioHold hold(engine_);   // the slot is the audio interrupt's: 128 bytes, copied whole and nothing more
+        ok = status_.worldView(slot, out);
+    }
+    if (ok) worlds::settle(out);
+    return ok;
+}
+
+const WorldSetup& Ui::worldSetup(int slot) const { return pattern().worlds[slot < 0 ? 0 : slot < cap::kWorldSlots ? slot : cap::kWorldSlots - 1]; }
 
 void Ui::frame(UiFrameState& f) const {
     f.tp.playing = tp_.playing;
@@ -349,6 +364,7 @@ Place Ui::place() const {
         case Mode::ProjectM: return Place::Memory;
         case Mode::Info: return Place::Info;
         case Mode::Record: return Place::Rec;
+        case Mode::World: return Place::World;
         default: return Place::Count;   // SAVE: no key opens it
     }
 }
@@ -356,6 +372,7 @@ Place Ui::place() const {
 int Ui::face() const {
     const Place p = place();
     if (p == Place::Step) return stepMode_.sub() == 0 ? 0 : stepMode_.sub() == 2 ? 1 : 2;
+    if (p == Place::World) return worldMode_.slot();   // its faces are the two slots, A and B
     if (p == Place::Excite || p == Place::Body || p == Place::Colour) {
         const UnitId e = sound().engine;
         for (int i = 0, n = facesOf(p, e); i < n; ++i)
@@ -402,6 +419,7 @@ void Ui::openPlace(const ViewRow& v) {
             break;
         case Place::Fx: setMode(Mode::Fx); fxMode_.entered(); break;
         case Place::File: browseMode_.open(); setMode(Mode::Browse); break;
+        case Place::World: worldMode_.entered(); setMode(Mode::World); break;
         default: setMode(v.mode); break;
     }
 }
@@ -466,7 +484,11 @@ void Ui::keyDown(Key k) {
     if (k == Key::Lane) { laneDown_ = true; laneDownAt_ = clock_.nowMs(); }
     switch (k) {
         case Key::Shift: ps.shift = true; dirty(); return;
-        case Key::Fill: tp_.fill = 1; say("FILL"); return;   // momentary: a fill while held
+        case Key::Fill:   // momentary: Energy lifts to the bar line while held; SHIFT + FILL drains it (app/Energy.h)
+            tp_.fill = ps.shift ? 0 : 1;
+            postFill(ps.shift ? FH_DRAIN : FH_FILL);
+            say(ps.shift ? "DRAIN TO THE BAR" : "FILL TO THE BAR");
+            return;
         case Key::Rec:
             if (ps.mode == Mode::Record) { recordMode_.key(k); return; }
             // design L9: held, REC writes what the lane keys play; REC + PLAY latches it; a tap with nothing played opens the recorder (keyUp)
@@ -497,7 +519,7 @@ void Ui::keyUp(Key k) {
     if (k == Key::Ok) stepMode_.okUp();
     if (k == Key::Clear) clearDown_ = false;
     if (k == Key::Shift) { ps.shift = false; dirty(); }
-    if (k == Key::Fill && tp_.fill) { tp_.fill = 0; dirty(); }
+    if (k == Key::Fill && fillHold_ != FH_NONE) { tp_.fill = 0; postFill(FH_NONE); dirty(); }
 }
 
 void Ui::pressKey(Key k) {
@@ -565,6 +587,13 @@ bool Ui::debugLoadPreset(int part, int id) {
     browseMode_.key(Key::Ok);
     previewPending_ = -1;   // selecting a row in BROWSE auditions it (three notes at once): not wanted when a script loads presets
     return true;
+}
+
+// The FILL key reaches the sequencer through the landing queue, at the next step line, so a tap shorter than a step still counts. A full queue
+// keeps the hold to post again each tick: a lost release would hold a fill on for ever.
+void Ui::postFill(uint8_t hold) {
+    fillHold_ = hold;
+    fillRepost_ = !tp_.landings.push(core::Landing{core::LandKind::Fill, core::LandGrid::Step, hold, 0, 0});
 }
 
 // MUTE lands on the bar line, SHIFT + MUTE at the next step (design: "everything lands on the bar line; SHIFT means now"). The audio
@@ -1077,6 +1106,7 @@ void Ui::layerUp(int i) {
 void Ui::tick() {
     settle();
     writeRecorded();
+    if (fillRepost_) postFill(fillHold_);
     const uint32_t now = clock_.nowMs();
     tp_.startRow = -1;
     switch (exportSess_.pump()) {
