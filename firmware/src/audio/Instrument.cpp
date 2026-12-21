@@ -829,7 +829,7 @@ void Instrument::beginBlock() {
     else if (!autoDegrade_) { governor_.reset(); level_ = 0; }
 #if defined(DBOY_SEQ_CYCLES) && DBOY_SEQ_CYCLES
     if (level_ != was) ++trace_.changes;
-    ++trace_.blocks[level_ < 7 ? level_ : 7];
+    ++trace_.blocks[level_ < kTraceLevels - 1 ? level_ : kTraceLevels - 1];
 #endif
     syncParts();
 }

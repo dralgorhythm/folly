@@ -739,7 +739,7 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
     {   // K6 (#408): the governor's level changes from 1 s on, and the blocks at each level (0 = everything on)
         const audio::Instrument::LevelTrace& lt = instrument.levelTrace();
         n += snprintf(t + n, kText - n, "governor changes=%lu blocks_at", (unsigned long)lt.changes);
-        for (int i = 0; i < 8; ++i) n += snprintf(t + n, kText - n, " %d=%lu", i, (unsigned long)lt.blocks[i]);
+        for (int i = 0; i < audio::Instrument::kTraceLevels; ++i) n += snprintf(t + n, kText - n, " %d=%lu", i, (unsigned long)lt.blocks[i]);
         n += snprintf(t + n, kText - n, "\r\n");
     }
     {   // P11 (#299): locked starts that took a patch the main loop built ahead, and those that had to build in the interrupt (late)

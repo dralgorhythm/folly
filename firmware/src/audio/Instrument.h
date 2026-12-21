@@ -147,7 +147,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     float cpuLoad() const { return governor_.smoothedLoad(); }
     int degradeLevel() const { return level_; }
     // K6 board sessions (DBOY_SEQ_CYCLES builds only): how often the governor changed level, and the blocks spent at each level
-    struct LevelTrace { uint32_t changes = 0; uint32_t blocks[8] = {}; };
+    static constexpr int kTraceLevels = 8;   // the ladder's rungs a trace keeps apart (the last also counts any deeper)
+    struct LevelTrace { uint32_t changes = 0; uint32_t blocks[kTraceLevels] = {}; };
     const LevelTrace& levelTrace() const { return trace_; }
     void resetLevelTrace() { trace_ = LevelTrace{}; }
     float peak(int ch) const { return peak_[ch]; }   // the output's peak since the last clearPeaks (the level LEDs)
