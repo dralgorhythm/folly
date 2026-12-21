@@ -527,6 +527,13 @@ target_compile_options(input_queue_test_tsan PRIVATE -Wall -Wextra -Wno-unused-p
 target_link_options(input_queue_test_tsan PRIVATE -fsanitize=thread)
 add_test(NAME input_queue_tsan COMMAND input_queue_test_tsan)
 
+# Getting back from bus and audio faults (firmware/src/board/Recovery.h): freeing a bus from a chip stopped at every point of a transfer, and
+# when the audio transfer is restarted.
+add_executable(recovery_test board/test_recovery.cpp)
+target_include_directories(recovery_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(recovery_test PRIVATE -Wall -Wextra)
+add_test(NAME recovery COMMAND recovery_test)
+
 # The headless play-through: hit-list goldens, the interrupt-race harness, play_run (tests/play/CMakeLists.txt; the WASM side is web/test/play.mjs)
 add_subdirectory(play)
 

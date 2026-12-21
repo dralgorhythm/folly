@@ -5,6 +5,7 @@
 
 #include <atomic>
 
+#include "board/Recovery.h"
 #include "core/Capacity.h"
 #include "core/InputEvent.h"
 
@@ -102,6 +103,7 @@ class Input {
     static const int8_t kDirection[8];        // +1 or -1
 
    private:
+    bool setupPad(int pad);
     bool readPad(int pad, uint16_t& state);
     void queue(core::InputKind kind, uint8_t id, int8_t delta, uint32_t cycles);
     struct Stamped { core::InputEvent ev; uint32_t cycles; };
@@ -119,6 +121,10 @@ class Input {
     uint32_t activityMs_ = 0;
     bool dark_ = false, wakeAsked_ = false;
     bool ok_[3] = {};
+#if DBOY_I2C_RECOVERY
+    bool revivePad(int pad, uint32_t ms);
+    uint32_t lostAt_[3] = {};       // when a pad that is not ok_ last failed
+#endif
     // encoders: decoded in the interrupt (a slow main loop must not lose edges); the main loop collects whole detents
     volatile int16_t detents_[8] = {};
     uint8_t abPrev_[8] = {};
