@@ -34,7 +34,7 @@ permissions:
   actions: read         # tools/ci_minutes.py reads past runs' job timings for the slice report
   pull-requests: read   # ... and the merged PRs it sums them for
 
-# Compile caches are written by warm.yml on each push to main, so a PR restores main's newest; PRs never write one, so streams don't evict each other.
+# Compile caches: warm.yml writes main's on each push to main; a PR restores main's newest, then its own last T1 cache (ccache-pr-host-<N>-).
 
 jobs:
   changes:
@@ -144,6 +144,14 @@ jobs:
           path: .ccache
           key: ccache-host-${{ github.sha }}
           restore-keys: ccache-host-
+      # Then this PR's own last cache on top (ccache entries are content-addressed, so the two merge): a later push of the PR hits on
+      # the files its own change made every test rebuild. Scoped to the PR's ref, so PRs never read each other's.
+      - uses: actions/cache/restore@v4
+        if: github.event_name == 'pull_request'
+        with:
+          path: .ccache
+          key: ccache-pr-host-${{ github.event.pull_request.number }}-${{ github.sha }}
+          restore-keys: ccache-pr-host-${{ github.event.pull_request.number }}-
 
       - name: Quick checks
         run: |
@@ -153,6 +161,11 @@ jobs:
       - name: Slice report (T1)
         if: always()
         run: python3 tools/slice_report.py host
+      - uses: actions/cache/save@v4
+        if: always() && github.event_name == 'pull_request'
+        with:
+          path: .ccache
+          key: ccache-pr-host-${{ github.event.pull_request.number }}-${{ github.sha }}
 
       - name: Pass marker
         run: mkdir -p .ci-pass && echo "IMAGE=${ImageOS}-${ImageVersion}" >> "$GITHUB_ENV" && echo "${{ github.sha }}" > .ci-pass/host
