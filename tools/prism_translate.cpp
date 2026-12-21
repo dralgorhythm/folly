@@ -326,7 +326,7 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     const Kind kd = kindOf(P, d), ko = kindOf(P, o);
     const bool twin = bankLeads || (P.level[o] > 0.15f * P.level[d] && P.level[o] > 0.05f);
     const float dSemis = P.semis[d] - P.semis[o];
-    if (P.level[0] < 0.02f && P.level[1] < 0.02f) gaps |= kGapNoiseOnly;
+    const bool noiseOnly = P.level[0] < 0.02f && P.level[1] < 0.02f;   // OSC LEVEL off: the noise (and sub) alone
     float pitch = P.semis[d], timbre = 0, morph = 0, shape = 0;
     int model = pr::kVa, bank = -1, stack = 0;
     if (kd == kBank) {
@@ -427,7 +427,11 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
         v[pr::SUB_OCT] = (int16_t)clampTo(pr::SUB_OCT, so);
         if (fabsf(so - lroundf(so)) > 0.04f || so < -1.0f || so > 2.0f) gaps |= kGapSubPitch;
     }
-    v[pr::NOISE] = (int16_t)clampTo(pr::NOISE, permille(P.noise / oscLev * 1.2f * kx("PT_NOISE")));
+    v[pr::NOISE] = (int16_t)clampTo(pr::NOISE, permille(P.noise / (noiseOnly ? 1.0f : oscLev) * 1.2f * kx("PT_NOISE")));
+    if (noiseOnly) {
+        v[pr::OSC_LEVEL] = -600;
+        v[pr::SUB] = (int16_t)clampTo(pr::SUB, permille(P.subLevel * kx("PT_SUB")));
+    }
     v[pr::VEL_TIMB] = 0;
     // the filter
     const bool ladder = P.model == lean::M_LADDER || P.model == lean::M_ACID || P.model == lean::M_CLASSIC;

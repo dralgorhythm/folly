@@ -379,6 +379,22 @@ static void testO2Fine() {
     CHECK(cd > 1e-3);   // O2 FINE 6 cents moves OSC 2
 }
 
+// OSC LEVEL: -60 dB is the noise alone (no pitch left), -6.02 dB halves the oscillator, 0 leaves the patch as it was.
+static void testOscLevel() {
+    auto run = [](int lvl, int noise) {
+        std::vector<int16_t> v = plain(prism::kVa);
+        v[prism::OSC_LEVEL] = (int16_t)lvl; v[prism::NOISE] = (int16_t)noise;
+        enginehost::Lane L(prism::kDesc, v.data());
+        return enginehost::play(L, {{0, 127, 60}}, ms(200));
+    };
+    const std::vector<float> full = run(0, 0), half = run(-60, 0), off = run(-600, 0), noise = run(-600, 1000);
+    double hd = 0, pk = 0, nz = 0;
+    for (size_t i = 0; i < full.size(); ++i) { hd = std::fmax(hd, std::fabs((double)half[i] - 0.5 * full[i])); pk = std::fmax(pk, std::fabs((double)off[i])); nz = std::fmax(nz, std::fabs((double)noise[i])); }
+    CHECK_IN(hd, 0.0, 0.02, "OSC LEVEL -6 dB: the oscillator at half (the filter is linear at DRIVE 0)");
+    CHECK_IN(pk, 0.0, 1e-6, "OSC LEVEL off, NOISE 0: silence");
+    CHECK_IN(nz, 0.01, 2.0, "OSC LEVEL off, NOISE 1000: the noise alone");
+}
+
 // A chord is one voice per note (kChords): three voices of one lane render together, every one alive, the sum clean.
 static void testChord() {
     const std::vector<int16_t> hv = preset("HYPER");
@@ -664,6 +680,7 @@ int main() {
     testLfoShapes();
     testGain();
     testO2Fine();
+    testOscLevel();
     std::printf("prism: %d checks, %d failed\n", gChecks, gFail);
     return gFail ? 1 : 0;
 }
