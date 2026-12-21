@@ -209,7 +209,7 @@ bool BrowseMode::apply(const Bind& bd, int d) {
             const char* toName = to ? "SAMPLER" : "SYNTH";
             if (!p_.ps.shift) {
                 Text t;
-                t.add("HOLD SHIFT AND TURN T4 TO MAKE LANE ").num(pi + 1).add(" A ").add(toName);
+                t.add("HOLD SHIFT AND TURN INSTRUMENT TO MAKE LANE ").num(pi + 1).add(" A ").add(toName);
                 p_.say(t.c_str());
                 return true;
             }

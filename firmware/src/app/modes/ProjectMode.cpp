@@ -28,17 +28,17 @@ void ProjectMode::bindings(Bind b[8]) const {
 bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
     const Project& pj = p_.project();
     switch (bd.id) {
-        case ExportSong: c.label.add("PATTERN"); c.value.ch('P').num(p_.exportSession().song() + 1); return true;   // (songs left the model: a Ground plays once)
+        case ExportSong: c.label.add("GROUND"); c.value.ch('G').num(p_.exportSession().song() + 1); return true;   // (songs left the model: a Ground plays once)
         case ExportKindB: { static const char* const kKinds[kExportKinds] = {"WAV", "STEMS", "MIDI FILE"}; c.label.add("EXPORT"); c.value.add(kKinds[p_.exportSession().kind()]); return true; }
         case CardSlot: {
             SlotInfo si;
             if (p_.slot_ >= kCardSlots) { c.label.add("ROW"); c.value.add("EXPORT"); return true; }
             if (p_.slot_ < 0) {
-                c.label.add("FACTORY");
+                c.label.add("ROW");
                 c.value.ch('F').num(p_.slot_ + kFactoryProjects + 1);
                 return true;
             }
-            c.label.add("CARD SLOT");
+            c.label.add("ROW");
             c.value.num(p_.slot_ + 1);
             if (!p_.cardSlots().info(p_.slot_, si)) c.value.add(" EMPTY");
             return true;

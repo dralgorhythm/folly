@@ -30,7 +30,7 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | FX | SENDS | any | LANE · DELAY · REVERB · CHORUS | — · — · — · — |
 | MIX | MIX | any | LEVEL 1 · VOICES 1 · PRIO 1 · — | — · — · — · MAIN |
 | FILE | FILE | any | ENGINE · ROLE · LANE · INSTRUMENT (SHIFT: more) | SCROLL · SCROLL x3 · OK · SCROLLING |
-| MEMORY | MEMORY | any | — · — · — · — | CARD SLOT · — · — · — |
+| MEMORY | MEMORY | any | — · — · — · — | ROW · — · — · — |
 | INFO | INFO | any | KEY · SCALE · CLOCK · — | TEMP RELEASE · TEMP LAND · — · — |
 | HOME | HOME | SAMPLER | TEMPO · SWING · ENERGY · MAIN | KICK · LEVEL · LENGTH · HITS |
 | STEP | STEPS | SAMPLER | KICK · LENGTH · HITS · ROTATE | PITCH · VELOCITY · GATE · PROB |

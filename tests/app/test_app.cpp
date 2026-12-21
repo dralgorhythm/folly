@@ -877,7 +877,7 @@ static void testProjectFile() {
     r.info(); ok(r.ui->mode() == Mode::Info && r.label(0) == "KEY" && r.label(1) == "SCALE", "INFO's first row: T1 KEY, T2 SCALE");
     r.turn(0, 9); r.turn(1, 2); ok(r.pj->key == 9 && std::string(kScales[r.pj->scale].name) == "MINOR", "A minor");
     r.turn(0, -9); r.turn(1, -2);
-    r.memory(); ok(r.ui->mode() == Mode::ProjectM && r.label(4) == "CARD SLOT", "MEMORY: B1 picks the row");
+    r.memory(); ok(r.ui->mode() == Mode::ProjectM && r.label(4) == "ROW", "MEMORY: ROW picks the row");
     r.turn(4, 2); ok(r.ui->slot() == 2 && r.val(4) == "3 EMPTY", "B1 picks card slot 3: " + r.val(4));
     r.key(Key::Ok); ok(has(r.toast(), "SLOT 3 IS EMPTY"), "loading an empty slot says so");
     r.shiftKey(Key::Ok); ok(!r.sv.card[2].empty() && has(r.toast(), "SAVED TO SLOT 3"), "SHIFT + OK saves the whole project to slot 3");
@@ -3222,13 +3222,13 @@ static void testGlobalAndMod() {
 static void testExportScreen() {
     Rig r;
     r.memory(); r.turn(4, kFactoryProjects + kCardSlots);
-    ok(r.ui->projSub() == 2 && r.val(4) == "EXPORT" && r.label(5) == "PATTERN" && r.label(6) == "EXPORT", "MEMORY's last row is EXPORT: " + r.labels(4));
+    ok(r.ui->projSub() == 2 && r.val(4) == "EXPORT" && r.label(5) == "GROUND" && r.label(6) == "EXPORT", "MEMORY's last row is EXPORT: " + r.labels(4));
     ok(r.val(6) == "WAV", "a pattern to one WAV first: " + r.val(6));
     r.turn(6, 1); ok(r.val(6) == "STEMS", "then stems");
     r.turn(6, 1); ok(r.val(6) == "MIDI FILE", "then a MIDI file");
     r.turn(6, 5); ok(r.ui->exportKind() == EXPORT_MIDI, "and stops there");
     r.turn(6, -2);
-    r.turn(5, 2); ok(r.val(5) == "P3", "B1 picks the pattern: " + r.val(5));
+    r.turn(5, 2); ok(r.val(5) == "G3", "GROUND picks the Ground: " + r.val(5));
     r.turn(5, -2);
     r.sv.exportRefuses = true;
     r.key(Key::Ok); ok(has(r.toast(), "NOT EXPORTED") && !r.ui->exporting(), "a card that refuses says so: " + r.toast());
@@ -3358,7 +3358,7 @@ static void testFactoryProjects() {
 
     Rig r;
     r.memory();
-    r.turn(4, -1); ok(r.ui->slot() == -1 && r.val(4) == "F3" && r.label(4) == "FACTORY", "B1 goes on past slot 1 to the factory: " + r.val(4));
+    r.turn(4, -1); ok(r.ui->slot() == -1 && r.val(4) == "F3" && r.label(4) == "ROW", "ROW goes on past slot 1 to the factory: " + r.val(4));
     r.turn(4, -5); ok(r.ui->slot() == -kFactoryProjects && r.val(4) == "F1", "and stops at F1");
     r.key(Key::Up); ok(r.ui->slot() == -kFactoryProjects, "so does the up key");
     r.pj->bpm = 77;
