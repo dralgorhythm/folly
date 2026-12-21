@@ -242,9 +242,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void endLaneNote(int part, int note, int gen = -1);
     void endPreview();
     void renderLanes(int from, int to);
-    int heldNotes(int part) const;
-    void applyVoicePatch(int part, int v, float vel01);
-    void countStart(uint32_t onCycles, uint32_t patchCycles, bool built);   // a note start's cycles into sec_ (board sessions)   // brings voice v to the patch its note plays with
+    void trimNotes(int part, int most);
+    void countStart(uint32_t onCycles, uint32_t patchCycles, bool built);   // a note start's cycles into sec_ (board sessions)
     bool push(const Req& r);
 
     app::Project* pj_ = nullptr;

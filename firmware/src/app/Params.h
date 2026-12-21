@@ -135,7 +135,7 @@ core::UnitId presetEngineAt(int i);
 const char* engineName(core::UnitId engine);         // "PRISM", "DRUM" ...; "?" for an id this build lacks
 // A preset's sound on a sound's values and COLOUR: the sound's engine must be the preset's (presetEngine; changing the engine is the caller's,
 // app::v10::setEngine). COLOUR's PAN stays (the mix's, not the sound's), and its LEVEL
-// too unless the preset carries its own (PM_LEVEL: the factory engine presets, each trimmed to its role's loudness). The project's CLOCK stays. false (nothing
+// too unless the preset carries its own (PM_LEVEL: the factory engine presets, each trimmed to its role's loudness). false (nothing
 // changed): the preset is not ready, or is for another engine.
 bool applyPresetSound(core::UnitId engine, int16_t params[cap::kSoundParams], int16_t colour[cap::kColourParams], int id);
 void migratePages(int16_t pages[kSynthPages][kParamsPerPage]);   // a file's pages in today's layout (a retired knob's value moves to the knob that took it over)
