@@ -5,6 +5,8 @@
 
 #include <vector>
 
+#include "fx/FxUtil.h"
+
 // REPEAT (design 12.2, T23): the punch slot's beat repeat. While the slot holds REPEAT the mix is written into one stereo int16 ring (the
 // last 1.5 s: a quarter at 40 BPM). Turning the knob right of the centre grabs the slice that just played and loops it: a quarter, an
 // eighth, a sixteenth, a thirty-second, by where the knob sits. Left of the centre is the same four as triplets (two thirds as long; Jordan
@@ -20,7 +22,6 @@ class FxRepeat {
    public:
     static constexpr float kMaxSec = 1.5f;   // a quarter at 40 BPM (lim::kBpm.lo)
     static constexpr int kFade = 64;         // count-ok: samples per crossfade (1.5 ms at 44.1 kHz)
-    static constexpr float kStore = 8192.0f; // int16 per unit: the ring holds +-4.0 (12 dB over full scale before COMP)
     enum Stop { OFF = 0, QUARTER, EIGHTH, SIXTEENTH, THIRTYSECOND, STOPS };
 
     void prepare(float sampleRate);   // allocates the ring: boot only
