@@ -332,7 +332,7 @@ inline const ScreenStateList& screenStates() {
         {"picker-file", [](Rig& r) { r.card(); r.folder(4, 2); r.pick(4, 12); r.key(Key::File); }},
         // C07: BROWSE's ENGINE knob turned left past ALL lists KITS; the third one swapped in while stopped (on at once: its row says ON)
         {"browse-kits", [](Rig& r) { r.key(Key::File); for (int i = 0; i < 30; ++i) r.ui->turn(0, -1); r.key(Key::Down); r.key(Key::Down); r.key(Key::Ok); }},
-        {"toast", [](Rig& r) { r.key(Key::Mute); r.key(Key::Mute); r.ui->say("LANE 1 MUTED"); }},
+        {"toast", [](Rig& r) { r.key(Key::Mute); r.key(Key::Mute); r.ui->say(Toast::LaneMuted, 1); }},
         {"step_empty", [](Rig& r) { r.stepNext(); r.lane(0).source = SRC_STEPS; r.shiftKey(Key::Right); }},
         {"slice", setupSlice},
         {"slice_edit", [](Rig& r) { setupSlice(r); r.key(Key::Ok); r.ui->turn(0, 1); r.ui->turn(1, 1); }},   // OK on the SLICE face: the slices one by one, the second one chosen and moved
@@ -401,7 +401,7 @@ inline size_t renderScreen(const std::string& name, const ScreenSetup& setup, st
     Rig r;
     setup(r);
     if (name.rfind("picker", 0) != 0 && name != "tracker_toast") r.sv.now += 1500;   // past the toasts the setup raised (the "toast" state raises its own last; the picker's are part of the picture)
-    if (name == "toast") r.ui->say("LANE 1 MUTED");
+    if (name == "toast") r.ui->say(Toast::LaneMuted, 1);
     gfx::Canvas cv(arena, sizeof(arena));
     r.ui->settle();
     if (name.rfind("mark", 0) == 0) gfx::setSplashScenery(name == "mark_nocard" ? nullptr : splashScenery());   // before the card, or none

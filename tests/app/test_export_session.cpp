@@ -24,7 +24,7 @@ struct FakeExport : Exporter {
     int slices = 3;                 // pumps before it ends
     uint8_t result = EXPORT_DONE;
     uint16_t missing = 0;
-    const char* why = nullptr;
+    Toast why = Toast::None;
     bool cancelled = false;
     bool exportStart(int kind, int song) override { startKind = kind; startSong = song; steps = 0; cancelled = false; return accept; }
     bool exportStep(ExportStatus& out) override {
@@ -35,7 +35,7 @@ struct FakeExport : Exporter {
         return true;
     }
     void exportCancel() override { ++cancels; cancelled = true; }
-    const char* exportWhy() override { return why; }
+    Toast exportWhy() override { return why; }
     const char* exportWhere() override { return "EXPORT/DEMO"; }
 };
 
@@ -57,16 +57,16 @@ static void flowTests(int kind, const char* what) {
     ok(e.start(), std::string(what) + ": starts");
     ok(sv.startKind == kind && sv.startSong == 2, std::string(what) + ": Services is asked for that song and kind");
     ok(e.running() && e.status().kind == kind && e.status().percent == 0, std::string(what) + ": running, status is fresh");
-    ok(*e.note() == 0, std::string(what) + ": no note while running");
+    ok(*e.noteText() == 0, std::string(what) + ": no note while running");
     ok(e.pump() == Pump::Progress && e.status().percent == 25, std::string(what) + ": first slice moves the percentage");
     ok(e.pump() == Pump::Progress && e.pump() == Pump::Progress, std::string(what) + ": and the rest");
     ok(e.running(), std::string(what) + ": still running");
     ok(e.pump() == Pump::Finished && !e.running(), std::string(what) + ": finishes");
     ok(e.status().result == EXPORT_DONE, std::string(what) + ": status says done");
-    const char* want = kind == EXPORT_MIDI ? "MIDI FILE SAVED \xC2\xB7 EXPORT/DEMO" : kind == EXPORT_STEMS ? "STEMS SAVED \xC2\xB7 EXPORT/DEMO" : "SONG SAVED \xC2\xB7 EXPORT/DEMO";
-    ok(same(e.note(), want), std::string(what) + ": the note");
+    const char* want = kind == EXPORT_MIDI ? "MIDI SAVED TO EXPORT/DEMO" : kind == EXPORT_STEMS ? "STEMS SAVED TO EXPORT/DEMO" : "SONG SAVED TO EXPORT/DEMO";
+    ok(same(e.noteText(), want), std::string(what) + ": the note: " + e.noteText());
     ok(e.pump() == Pump::Idle, std::string(what) + ": then idle");
-    ok(same(e.note(), want), std::string(what) + ": the note stays until the next");
+    ok(same(e.noteText(), want), std::string(what) + ": the note stays until the next");
 }
 
 static void runningNoProgressTests() {
@@ -87,11 +87,11 @@ static void missingTests() {
     ExportSession e(sv);
     e.start();
     ok(e.pump() == Pump::Finished, "ends at once");
-    ok(same(e.note(), "SONG SAVED \xC2\xB7 EXPORT/DEMO \xC2\xB7 1 SAMPLE MISSING"), "one sample missing");
+    ok(e.note().id == Toast::SamplesMissing && e.note().a == 1, "one sample missing: that, before where it went");
     sv.missing = 4;
     e.start();
     e.pump();
-    ok(same(e.note(), "SONG SAVED \xC2\xB7 EXPORT/DEMO \xC2\xB7 4 SAMPLES MISSING"), "samples missing");
+    ok(same(e.noteText(), "SAMPLES MISSING: 4"), "samples missing");
 }
 
 static void cancelTests() {
@@ -103,39 +103,39 @@ static void cancelTests() {
     ok(sv.cancels == 1, "STOP reaches Services");
     ok(e.running(), "...but the render ends on the next pump");
     ok(e.pump() == Pump::Finished && !e.running(), "stopped");
-    ok(same(e.note(), "EXPORT STOPPED"), "the note");
+    ok(same(e.noteText(), "EXPORT STOPPED"), "the note");
 }
 
 static void failTests() {
     FakeExport sv;
     sv.slices = 1;
     sv.result = EXPORT_FAILED;
-    sv.why = "CARD FULL";
+    sv.why = Toast::CardFull;
     ExportSession e(sv);
     e.start();
     e.pump();
     ok(e.pump() == Pump::Finished, "ends");
-    ok(same(e.note(), "EXPORT FAILED \xC2\xB7 CARD FULL"), "failed: the card's reason");
-    sv.why = nullptr;
+    ok(e.note().id == Toast::CardFull, "failed: the card's reason");
+    sv.why = Toast::None;
     e.start();
     e.pump();
     e.pump();
-    ok(same(e.note(), "EXPORT FAILED \xC2\xB7 CARD WRITE FAILED"), "failed, no reason");
+    ok(same(e.noteText(), "EXPORT FAILED"), "failed, no reason");
 }
 
 static void refusedTests() {
     FakeExport sv;
     sv.accept = false;
-    sv.why = "NO CARD IN THE SLOT";
+    sv.why = Toast::NoCard;
     ExportSession e(sv);
     ok(!e.start() && !e.running(), "refused: not running");
-    ok(same(e.note(), "NOT EXPORTED \xC2\xB7 NO CARD IN THE SLOT"), "refused: why");
-    sv.why = nullptr;
+    ok(same(e.noteText(), "NO CARD"), "refused: why");
+    sv.why = Toast::None;
     e.start();
-    ok(same(e.note(), "NOT EXPORTED \xC2\xB7 NO CARD"), "refused, no reason");
+    ok(same(e.noteText(), "NOT EXPORTED"), "refused, no reason");
     ok(e.pump() == Pump::Idle, "nothing to pump");
     sv.accept = true;
-    ok(e.start() && *e.note() == 0, "a later start clears the note");
+    ok(e.start() && *e.noteText() == 0, "a later start clears the note");
 }
 
 int main() {

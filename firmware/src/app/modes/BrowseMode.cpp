@@ -47,27 +47,25 @@ void BrowseMode::loadKit(bool now) {
     const char* name = kitName(row);
     if (!name) return;
     Transport& tp = p_.transport();
-    if (kitPending(tp.kit)) { p_.say("A KIT IS STILL LANDING"); return; }
-    if (tp.temp.held || tempPending(tp.temp)) { p_.say("LET GO OF TEMP FIRST"); return; }
+    if (kitPending(tp.kit)) { p_.say(Toast::KitLanding); return; }
+    if (tp.temp.held || tempPending(tp.temp)) { p_.say(Toast::LetGoOfTemp); return; }
     if (row < factoryKits()) {
         if (!factoryKitInto(kFactoryKits[row].id, kit_)) return;
     } else kit_ = bank()->at(row - factoryKits());
     Project& pj = p_.project();
     Str<40> lab;
     lab.add("KIT ").add(name);
-    if (!p_.undoStack().kitSnap(lab.c_str(), pj)) { p_.say("NO MEMORY FOR UNDO" GLYPH_DOT "NOT SWAPPED"); return; }
+    if (!p_.undoStack().kitSnap(lab.c_str(), pj)) { p_.say(Toast::NoMemoryForUndo); return; }
     const KitPost r = postKitSwap(pj, tp, p_.engine(), kit_, now ? core::LandGrid::Step : core::LandGrid::Bar);
     if (r != KitPost::Posted && r != KitPost::Landed) {
         p_.undoStack().clear();
-        p_.say(r == KitPost::Full ? "TOO MANY CHANGES WAITING" : r == KitPost::Temp ? "LET GO OF TEMP FIRST" : "A KIT IS STILL LANDING");
+        p_.say(r == KitPost::Full ? Toast::TooManyWaiting : r == KitPost::Temp ? Toast::LetGoOfTemp : Toast::KitLanding);
         return;
     }
     kitOn_ = row;
     for (int i = 0; i < kSounds; ++i) p_.loaded_[i] = pj.sounds[i].preset;   // (the preset tags follow once it lands; a factory kit's are its own)
     p_.engine().wavesChanged();   // the banks its sounds play, loaded before the bar
-    Text t;
-    t.add(name).add(r == KitPost::Landed ? " ON" : now ? " NOW" : " AT THE BAR").add(GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
-    p_.say(t.c_str());
+    p_.say(r == KitPost::Landed ? Toast::NameOn : now ? Toast::NameNow : Toast::NameAtBar, name);
     p_.ensurePage();
 }
 
@@ -141,9 +139,7 @@ void BrowseMode::catMove(int dir) {
 void BrowseMode::catStep(int dir) {
     if (kits_) return;
     catMove(dir);
-    Text t;
-    t.add(p_.isSamplerPart(p_.curSound()) ? "CATEGORY: " : "ROLE: ").add(catName(cat_));
-    p_.say(t.c_str());
+    p_.say(Toast::Name, catName(cat_));
 }
 
 void BrowseMode::move(int dir) {
@@ -159,7 +155,7 @@ void BrowseMode::preview() {
     if (it < 0) return;
     if (p_.isSamplerPart(p_.curSound())) {
         p_.browser().remember(it);
-        if (const char* why = p_.browser().auditionSoon(it)) p_.say(why);
+        if (const ToastMsg why = p_.browser().auditionSoon(it)) p_.say(why);
         return;
     }
     // a synth preset: three notes on a copy of the pages, after the knob settles (the part is not changed until OK)
@@ -172,14 +168,13 @@ void BrowseMode::load() {
     const int it = item(idx_);
     if (it < 0) return;
     Project& pj = p_.project();
-    Text t;
     if (p_.isSamplerPart(p_.curSound())) {
         const int li = p_.curLaneIndex();
         p_.setLaneSample(li, it, false);
-        t.add(p_.samples().items[it].name).add(" > LANE ").num(li + 1);
+        p_.say(Toast::ToLane, p_.samples().items[it].name, li + 1);
     } else {
         const int pi = p_.curSound();
-        if (!presetLoad(it)) { p_.say("PRESET FILE CANNOT BE READ"); return; }   // from the card: nothing has changed
+        if (!presetLoad(it)) { p_.say(Toast::PresetUnreadable); return; }   // from the card: nothing has changed
         Sound& so = pj.sounds[pi];
         const UnitId to = presetEngine(it);
         const bool other = to != so.engine;   // a preset of another engine makes the lane that engine (one undo brings the old sound back)
@@ -205,12 +200,9 @@ void BrowseMode::load() {
         p_.loaded_[pi] = (int16_t)it;
         p_.engine().wavesChanged();   // a bank it plays is loaded now, not at the next sweep
         if (other) p_.ensurePage();
-        t.add(presetName(it)).add(" > LANE ").num(pi + 1);
-        if (other) t.add(GLYPH_DOT).add(engineName(to));
-        if (trimmed) t.add(GLYPH_DOT "VOICES ").num(so.voices).add(" (THE EFFECTS NEED CPU)");
-        t.add(GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
+        if (trimmed) p_.say(Toast::VoicesCut, so.voices);   // (the effects need the CPU: that matters more than the name)
+        else p_.say(Toast::ToLane, presetName(it), pi + 1);
     }
-    p_.say(t.c_str());
     p_.goBack();   // loading returns you to where you came from
 }
 
@@ -272,19 +264,15 @@ bool BrowseMode::apply(const Bind& bd, int d) {
             const int pi = p_.curSound();
             const bool to = d > 0;
             if (to == p_.isSamplerPart(pi)) return true;
-            const char* toName = to ? "SAMPLER" : "SYNTH";
             if (!p_.ps.shift) {
-                Text t;
-                t.add("HOLD SHIFT AND TURN INSTRUMENT TO MAKE LANE ").num(pi + 1).add(" A ").add(toName);
-                p_.say(t.c_str());
+                p_.say(Toast::ShiftChangesInstrument);
                 return true;
             }
             p_.switchEngine(pi, to);   // (the sound at the new engine's defaults; one undo brings the old one back)
             open();
             p_.ensurePage();
-            Text t;
-            t.add("LANE ").num(pi + 1).add(" IS NOW A ").add(toName).add(GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
-            p_.say(t.c_str());
+            p_.say(to ? Toast::LaneNowSampler : Toast::LaneNowSynth, pi + 1);
+
             return true;
         }
         case Scroll: idx_ = clampi(idx_ + sg, 0, count() > 0 ? count() - 1 : 0); preview(); return true;

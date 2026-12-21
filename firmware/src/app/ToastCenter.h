@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "app/Fmt.h"
+#include "app/Toasts.h"
 
 // The panel's transient feedback, split out of Ui: the toast line (one message at a time, a new one replaces the one showing) and the lane
 // flash (the one lane whose part has just been changed, lit for a moment). It owns the timing and nothing else: every call is given the
@@ -15,10 +16,9 @@ class ToastCenter {
 public:
     static constexpr uint32_t kToastMs = 1100, kFlashMs = 900;
 
-    // Shows `msg` from `now`, replacing any toast showing.
-    void say(const char* msg, uint32_t now) {
-        toast_.clear();
-        toast_.add(msg);
+    // Shows `m` (an entry of the toast table, app/Toasts.h) from `now`, replacing any toast showing.
+    void say(const ToastMsg& m, uint32_t now) {
+        toastText(toast_, m);
         toastUntil_ = now + kToastMs;
     }
     // The toast showing, null when there is none (never said, or it has run out).

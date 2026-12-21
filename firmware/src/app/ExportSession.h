@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "app/Fmt.h"
+#include "app/Toasts.h"
 #include "app/roles/Exporter.h"
 
 // The song export's session, split out of Ui (docs/EXPORT.md): which song and what to make (EXPORT on PROJECT's knobs), whether a render is
@@ -33,16 +34,17 @@ public:
     // ---- the render
     bool running() const { return running_; }   // the whole instrument is busy: only STOP does anything meanwhile
     const ExportStatus& status() const { return status_; }
-    const char* note() const { return note_.c_str(); }   // how the last one ended, on EXPORT until the next
+    const ToastMsg& note() const { return note_; }        // how the last one ended (a toast)
+    const char* noteText() const { return noteText_.c_str(); }   // ... as words, on EXPORT until the next
 
     // Starts the render of the chosen song as the chosen kind. False: it did not start, and note() says why.
     bool start() {
         status_ = ExportStatus();
         status_.kind = (uint8_t)kind_;
-        note_.clear();
+        setNote(ToastMsg{});
         if (!exporter_.exportStart(kind_, song_)) {
-            const char* why = exporter_.exportWhy();
-            note_.add("NOT EXPORTED").add(GLYPH_DOT).add(why ? why : "NO CARD");
+            const Toast why = exporter_.exportWhy();
+            setNote(ToastMsg{why != Toast::None ? why : Toast::NotExported});
             return false;
         }
         running_ = true;
@@ -58,15 +60,15 @@ public:
         const uint8_t was = status_.percent;
         if (exporter_.exportStep(status_)) return status_.percent != was ? Pump::Progress : Pump::Running;
         running_ = false;
-        note_.clear();
-        if (status_.result == EXPORT_DONE) {
-            note_.add(status_.kind == EXPORT_MIDI ? "MIDI FILE" : status_.kind == EXPORT_STEMS ? "STEMS" : "SONG").add(" SAVED" GLYPH_DOT).add(exporter_.exportWhere());
-            if (status_.missing) note_.add(GLYPH_DOT).num(status_.missing).add(status_.missing == 1 ? " SAMPLE MISSING" : " SAMPLES MISSING");
+        if (status_.result == EXPORT_DONE && status_.missing) setNote(ToastMsg{Toast::SamplesMissing, status_.missing});
+        else if (status_.result == EXPORT_DONE) {
+            const Toast saved = status_.kind == EXPORT_MIDI ? Toast::MidiSaved : status_.kind == EXPORT_STEMS ? Toast::StemsSaved : Toast::SongSaved;
+            setNote(ToastMsg{saved, 0, 0, exporter_.exportWhere()});
         } else if (status_.result == EXPORT_STOPPED) {
-            note_.add("EXPORT STOPPED");
+            setNote(ToastMsg{Toast::ExportStopped});
         } else {
-            const char* why = exporter_.exportWhy();
-            note_.add("EXPORT FAILED").add(GLYPH_DOT).add(why ? why : "CARD WRITE FAILED");
+            const Toast why = exporter_.exportWhy();
+            setNote(ToastMsg{why != Toast::None ? why : Toast::ExportFailed});
         }
         return Pump::Finished;
     }
@@ -76,7 +78,13 @@ private:
     int song_ = 0, kind_ = EXPORT_WAV;
     bool running_ = false;
     ExportStatus status_;
-    Text note_;
+    void setNote(const ToastMsg& m) {
+        note_ = m;
+        toastText(noteText_, m);
+    }
+    ToastMsg note_;
+    Text noteText_;
+
 };
 
 }  // namespace app

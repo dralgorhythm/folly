@@ -69,7 +69,7 @@ int SoundMode::descShown(const DescKnob& k) const {
 // page (an engine's value under its index, COLOUR's under kLockColour + index); the instrument plays an engine's locks, and COLOUR's sends.
 bool SoundMode::describeDesc(int arg, Cell& c) const {
     DescKnob k;
-    if (!descKnob(p_.ps.page, arg, k)) { c.dis = true; c.disabledMsg = "NOT USED BY THIS ENGINE"; return true; }
+    if (!descKnob(p_.ps.page, arg, k)) { c.dis = true; c.why = Toast::NotUsedByEngine; return true; }
     const int v = descShown(k);
     // COLOUR's two sends feed the send slots (X10b): each is named by the effect its slot holds (DELAY and REVERB by default)
     const engines::colour::Param sendA = engines::colour::DELAY, sendB = engines::colour::REVERB;
@@ -127,7 +127,7 @@ bool SoundMode::describe(const Bind& bd, int, Cell& c) const {
             const Slice* s = m ? &m->s[k] : nullptr;
             static const char* const kNames[] = {"SLICE", "START", "PITCH", "LEVEL", "REVERSE", "PLAYS", "SPLIT", "MERGE"};
             c.label.add(kNames[bd.id - SliceSel]);
-            if (!s) { c.dis = true; c.disabledMsg = "NO SAMPLE TO SLICE"; c.value.add("-"); return true; }
+            if (!s) { c.dis = true; c.why = Toast::NoSampleToSlice; c.value.add("-"); return true; }
             switch (bd.id) {
                 case SliceSel: c.value.num(k + 1).ch('/').num(m->count); break;
                 case SliceMove: c.value.fixed(lib.seconds(m->sample) * (float)s->start / (float)m->frames, 3).add(" s"); break;
@@ -135,8 +135,8 @@ bool SoundMode::describe(const Bind& bd, int, Cell& c) const {
                 case SliceLevel: c.value.num(s->level * 100 / 127).ch('%'); c.bar = s->level / 127.0f; break;
                 case SliceRev: c.value.add(s->flags & SLICE_REVERSE ? "ON" : "OFF"); break;
                 case SliceOn: c.value.add(s->flags & SLICE_MUTED ? "MUTED" : "ON"); break;
-                case SliceSplit: c.value.add("TURN RIGHT"); c.dis = m->count >= kSlices; if (c.dis) c.disabledMsg = "A SAMPLE HOLDS 32 SLICES"; break;
-                default: c.value.add("TURN RIGHT"); c.dis = k == 0; if (c.dis) c.disabledMsg = "THE FIRST SLICE HAS NONE BEFORE IT TO MERGE"; break;
+                case SliceSplit: c.value.add("TURN RIGHT"); c.dis = m->count >= kSlices; if (c.dis) c.why = Toast::SlicesFull; break;
+                default: c.value.add("TURN RIGHT"); c.dis = k == 0; if (c.dis) c.why = Toast::NothingToMerge; break;
             }
             return true;
         }
@@ -155,7 +155,7 @@ bool SoundMode::describe(const Bind& bd, int, Cell& c) const {
             formatParam(c.value, page, arg, val, &lib);
             c.bar = hi > lo ? (float)(val - lo) / (float)(hi - lo) : 0.0f;
             c.dis = p.name[0] == '-' && p.name[1] == 0;
-            if (c.dis) c.disabledMsg = "NOT USED ON THIS PAGE";
+            if (c.dis) c.why = Toast::NotOnThisPage;
             c.lock = locked;
             if (p.unit == Unit::Sample) p_.browser().cell(p_.pickFor(Panel::PickPage), c);
             // an oscillator on a wavetable: PD SHAPE is where in the table it plays, PD AMT does nothing; a bank whose file is not on the card is flagged
@@ -163,7 +163,7 @@ bool SoundMode::describe(const Bind& bd, int, Cell& c) const {
                 const int w = p_.pageValue(page, 0);
                 if (arg == 0) c.warn = waveIsBank(w) && !waveSet().present[waveBankOf(w) < kWaveBanks ? waveBankOf(w) : 0];
                 if (waveIsBank(w) && arg == 1) { c.label.clear(); c.label.add("POSITION"); }
-                if (waveIsBank(w) && arg == 2) { c.dis = true; c.disabledMsg = "NOT USED BY A WAVE BANK"; c.value.clear(); c.value.add("-"); c.bar = 0.0f; }
+                if (waveIsBank(w) && arg == 2) { c.dis = true; c.why = Toast::NotUsedByBanks; c.value.clear(); c.value.add("-"); c.bar = 0.0f; }
                 if (!waveIsBank(w) && w != 0 && (arg == 1 || arg == 2)) c.idle = true;   // phase distortion bends a sine only
             }
             if (!smp) {   // what has no effect in the patch as it stands is dimmed (c.idle: the value can still be turned, a lock too)
@@ -236,7 +236,7 @@ bool SoundMode::apply(const Bind& bd, int d) {
                 case SliceOn: s.flags = (uint8_t)(d < 0 ? s.flags | SLICE_MUTED : s.flags & ~SLICE_MUTED); break;
                 case SliceSplit: {
                     const SampleItem* it = e.sample < p_.samples().count ? &p_.samples().items[e.sample] : nullptr;
-                    if (!splitSlice(e, sel_, it && it->data && it->length == e.frames ? it->data : nullptr)) { p_.say(e.count >= kSlices ? "A SAMPLE HOLDS 32 SLICES" : "THIS SLICE IS TOO SHORT TO SPLIT"); return true; }
+                    if (!splitSlice(e, sel_, it && it->data && it->length == e.frames ? it->data : nullptr)) { p_.say(e.count >= kSlices ? Toast::SlicesFull : Toast::SliceTooShort); return true; }
                     break;
                 }
                 default:
@@ -276,15 +276,15 @@ bool SoundMode::apply(const Bind& bd, int d) {
             }
             if (lk) {
                 const bool lockable = !(page == PG_GLOB || p.unit == Unit::Wave || (p.name[0] == '-' && p.name[1] == 0) || (page == PG_SLC && arg != SLC_SLICE && arg != SLC_RANDOM && arg != SLC_REVRND) || (page == PG_LOOP && arg != LP_XFADE));
-                if (!lockable || key < 0) { p_.say("NOT LOCKABLE"); return true; }
+                if (!lockable || key < 0) { p_.say(Toast::NotLockable); return true; }
                 const int val = p_.shownValue(page, arg);
                 int nv = stepClamp(val, d, lo, hi, flags, 1);
                 if (!p_.isSamplerPart(part)) {
-                    Text t;
+                    ToastMsg t;
                     Lock locks[kLocksPerStep];
                     const int n = p_.engineLocks(pos, locks);
                     nv = lockedValue(pj, part, (uint8_t)key, nv, locks, n, t);
-                    if (!t.empty()) p_.say(t.c_str());
+                    if (t) p_.say(t);
                 }
                 bool ok;
                 {
@@ -308,8 +308,8 @@ bool SoundMode::apply(const Bind& bd, int d) {
                     p_.refreshSlices();
                 }
                 if (!p_.isSamplerPart(part) && (page == PG_FLT1 || page == PG_FLT2) && (arg == 0 || (page == PG_FLT2 && arg == 5))) {
-                    Text t;
-                    if (enforceHeavy(pj, part, page, arg, t)) p_.say(t.c_str());
+                    ToastMsg t;
+                    if (enforceHeavy(pj, part, page, arg, t)) p_.say(t);
                 }
             }
             return true;
@@ -324,7 +324,7 @@ bool SoundMode::key(Key k) {
     if (p_.ps.shift) { p_.openSaveMode(); return true; }
     if (p_.ps.page != PG_SLC || p_.ps.lockOn) return false;
     edit_ = !edit_;
-    p_.say(edit_ ? "ONE SLICE AT A TIME" : "THE WHOLE SAMPLE");
+    p_.say(edit_ ? Toast::OneSliceAtATime : Toast::WholeSample);
     return true;
 }
 

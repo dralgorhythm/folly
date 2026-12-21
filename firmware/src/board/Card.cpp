@@ -673,11 +673,11 @@ bool Card::exportOpen(const char* folder, const char* name) {
     return false;
 }
 
-const char* Card::exportProblem() const {
-    if (saveError_ == 100 || saveError_ == FR_DENIED) return "THE CARD IS FULL";   // (a new folder on a full card is refused with DENIED)
-    if (saveError_ == 102) return "TOO MANY FILES OF THAT NAME";
-    if (saveError_ == FR_NO_PATH || saveError_ == FR_EXIST) return "A FILE ON THE CARD HAS THE FOLDER'S NAME";
-    return nullptr;
+app::Toast Card::exportProblem() const {
+    if (saveError_ == 100 || saveError_ == FR_DENIED) return app::Toast::CardFull;   // (a new folder on a full card is refused with DENIED)
+    if (saveError_ == 102) return app::Toast::TooManyFiles;                           // (of that name)
+    if (saveError_ == FR_NO_PATH || saveError_ == FR_EXIST) return app::Toast::FolderNameTaken;   // (a file on the card has the folder's name)
+    return app::Toast::None;
 }
 
 int Card::ensureProjectSamples(SampleLib& lib, const Project& pj) {

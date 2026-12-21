@@ -21,7 +21,7 @@ SNARE        12/88
 Snare_010
 ```
 
-While SHIFT is down the cell shows FOLDER, the folder's place among the folders and its name. Each turn also shows the folder, the place and all of the name in a toast, as a cell has no room for a long name. At the end of a folder the knob stops and says so.
+While SHIFT is down the cell shows FOLDER, the folder's place among the folders and its name. Each turn also shows the place and all of the name in a toast, as a cell has no room for a long name. At the end of a folder the knob stops and says so.
 
 ## What the folder knob changes
 
