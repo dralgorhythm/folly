@@ -109,7 +109,7 @@ int main() {
     const bool update = getenv("DBOY_UPDATE_GOLDEN") && *getenv("DBOY_UPDATE_GOLDEN") && *getenv("DBOY_UPDATE_GOLDEN") != '0';
     shippedPresets();   // the library, as the card would give it
 
-    for (const char* s : {"world_fireflies", "world_sandpile", "world_empty"}) viewIsPureDraw(s);
+    for (const char* s : {"world_fireflies", "world_sandpile", "world_ringing", "world_loom", "world_constellation", "world_tombola", "world_traffic", "world_empty"}) viewIsPureDraw(s);
 
     const std::map<std::string, uint64_t> want = readHashes(dir + "/hashes.txt");
     std::map<std::string, uint64_t> have;

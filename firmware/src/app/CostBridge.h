@@ -3,6 +3,7 @@
 
 #include "app/Model.h"
 #include "app/Fmt.h"
+#include "app/Toasts.h"
 #include "cost/Degrade.h"
 
 // The cost model (firmware/src/cost) read from a part's pages, as the mockup's descOf/partDesc/costBadge/enforceHeavy/lockedValue do.
@@ -47,11 +48,11 @@ void costBadge(Str<16>& out, const Project& pj, int part, int page, int param);
 bool menuHeavy(int menu);
 
 // The one-heavy-filter rule on the knobs: the filter just chosen wins, the other falls back to its light twin. Returns true (and the toast
-// text) if the other filter was changed.
-bool enforceHeavy(Project& pj, int part, int page, int param, Text& toast);
+// says how) if the other filter was changed.
+bool enforceHeavy(Project& pj, int part, int page, int param, ToastMsg& toast);
 // The same rule for a p-lock: a locked value that would make a second heavy filter becomes its light fallback.
 // `locks`: the step's locks as they are (n of them).
-int lockedValue(const Project& pj, int part, uint8_t key, int value, const Lock* locks, int nLocks, Text& toast);
+int lockedValue(const Project& pj, int part, uint8_t key, int value, const Lock* locks, int nLocks, ToastMsg& toast);
 
 }  // namespace app
 

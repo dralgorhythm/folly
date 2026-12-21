@@ -516,7 +516,7 @@ void Instrument::midiNoteOn(int ch, int note, int vel) {
         SampleHit hit;
         const SliceMap* sm = snd::smp(smp, PG_SLC, SLC_MODE) != SLICE_OFF ? findSlices(*pj_, snd::smp(smp, PG_SMP, 0)) : nullptr;
         // a sliced lane: the keys play the slices (the note the lane sits on is the first), not the sample at other pitches
-        if (!makeHit(smp, nullptr, 0, sm ? 0 : pitch, (float)vel, snd::level01(*pj_, part), *lib_, sr_, hit)) return;
+        if (!makeHit(smp, nullptr, 0, sm ? 0 : pitch, (float)vel, snd::level01(*pj_, part), *lib_, sr_, hit, pj_->key)) return;
         if (sm) {
             const int k = ((pitch % sm->count) + sm->count) % sm->count;
             if ((sm->s[k].flags & SLICE_MUTED) || !applySlice(hit, smp, *sm, k, false, pj_->bpm, r.lane)) return;
@@ -872,7 +872,7 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
         const snd::Pages* ln = snd::samplerPages(*pj_, ns.pattern, ns.lane);
         SampleHit hit;
         int32_t h = -1;
-        bool played = makeHit(ln, locks, nLocks, ns.pitch, ns.vel01 * 127.0f, snd::level01(*pj_, p), *lib_, sr_, hit);
+        bool played = makeHit(ln, locks, nLocks, ns.pitch, ns.vel01 * 127.0f, snd::level01(*pj_, p), *lib_, sr_, hit, pj_->key);
         if (played && ns.slice >= 0) {   // (the table may have changed since the note was queued: then nothing, not the whole sample)
             const SliceMap* sm = findSlices(*pj_, (int)(hit.smp - lib_->items));
             played = sm && applySlice(hit, ln, *sm, ns.slice, ns.sliceRev != 0, pj_->bpm, ns.lane);

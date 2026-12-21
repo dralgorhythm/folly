@@ -432,6 +432,7 @@ target_compile_options(preset_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME preset COMMAND preset_test)
 add_test(NAME sound_ids COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/sound_ids.sh)   # S02: nothing outside the model and file code is keyed by kParts
 add_test(NAME knob_names COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/knob_names.sh)   # control clarity: knobs are named by label, never numbered (ceiling only goes down)
+add_test(NAME toasts COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/toasts.sh)   # design 11.5: every toast is a row of app/Toasts.h (4 words, 24 characters)
 # web/www/web-state.js: the page's reading of wb_state, made from web/src/WebState.def (tools/gen_web_state.cpp; check_all.sh checks it)
 add_executable(web_state ../tools/gen_web_state.cpp)
 target_include_directories(web_state PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/../web/src)

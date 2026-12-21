@@ -12,8 +12,8 @@
 // the shell (the active mode or the mode controllers), which is why it can be a mode's whole world.
 namespace app {
 
-void Panel::say(const char* msg) {
-    toasts_.say(msg, clock_.nowMs());
+void Panel::say(const ToastMsg& m) {
+    toasts_.say(m, clock_.nowMs());
     dirty();
 }
 
@@ -192,7 +192,7 @@ void Panel::pickTurn(const Pick& p, int dir) {
 }
 
 void Panel::pickFolderTurn(const Pick& p, int dir) {
-    if (const char* msg = browser_.folderTurn(p, dir)) say(msg);
+    if (const ToastMsg msg = browser_.folderTurn(p, dir)) say(msg);
 }
 
 void Panel::setLaneSample(int li, int sample, bool run) {
@@ -209,7 +209,7 @@ void Panel::setLaneSample(int li, int sample, bool run) {
 
 // `sample` < 0: a step with no lock of its own
 void Panel::pickPut(const Pick& p, int sample) {
-    const char* note;
+    ToastMsg note;
     if (p.step < 0) {
         setLaneSample(p.lane, sample, true);
         note = browser_.note(p, sample);
@@ -229,7 +229,7 @@ void Panel::pickPut(const Pick& p, int sample) {
     }
     say(note);
     if (sample < 0) return;
-    if (const char* why = browser_.auditionSoon(sample)) say(why);
+    if (const ToastMsg why = browser_.auditionSoon(sample)) say(why);
 }
 
 const SliceMap* Panel::shownSlices() const {

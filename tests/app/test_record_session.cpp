@@ -15,7 +15,6 @@ static void ok(bool c, const std::string& m) {
     ++checks;
     if (!c) { ++fails; printf("FAIL %s\n", m.c_str()); }
 }
-static bool same(const char* a, const char* b) { return a && b && strcmp(a, b) == 0; }
 
 struct FakeRec : Recorder, CardStore {
     bool slotInfo(int, SlotInfo&) override { return false; }
@@ -28,39 +27,39 @@ struct FakeRec : Recorder, CardStore {
     bool room = true;
     int keepResult = 7, saveError = 0, starts = 0, stops = 0, keeps = 0, discards = 0, listens = 0;
     bool listening = false;
-    const char* problem = nullptr;
+    Toast problem = Toast::None;
     void recListen(const RecSettings&, bool on) override { ++listens; listening = on; }
     bool recStart(const RecSettings&) override { ++starts; if (room) st.state = REC_TAKING; return room; }
-    const char* recNoRoom() override { return "NO ROOM"; }
+    Toast recNoRoom() override { return Toast::NoRoomForTakes; }
     void recStop() override { ++stops; st.state = st.state == REC_ARMED ? REC_IDLE : REC_DONE; }
     void recStatus(RecStatus& out) override { out = st; }
     int recKeep() override { ++keeps; st.state = REC_IDLE; return keepResult; }
     int recSaveError() override { return saveError; }
-    const char* cardProblem() override { return problem; }
+    Toast cardProblem() override { return problem; }
     void recDiscard() override { ++discards; st.state = REC_IDLE; }
 };
 
 static void keyTests() {
     FakeRec sv;
     RecordSession r(sv, sv);
-    const char* m = r.key(0);   // manual: starts a take
-    ok(sv.starts == 1 && same(m, "RECORDING"), "manual REC starts a take and says so");
+    Toast m = r.key(0);   // manual: starts a take
+    ok(sv.starts == 1 && m == Toast::Recording, "manual REC starts a take and says so");
     ok(sv.listens == 0, "key() does not touch the input");
     m = r.key(0);                // taking: REC stops it, silently
-    ok(sv.stops == 1 && m == nullptr, "REC on a take stops it, no toast");
+    ok(sv.stops == 1 && m == Toast::None, "REC on a take stops it, no toast");
     ok(sv.st.state == REC_DONE, "the stop left a finished take");
 
     // a finished take: the first REC only asks, the second drops it and starts over
     m = r.key(0);
-    ok(same(m, "REC AGAIN DROPS THE TAKE \xC2\xB7 OK KEEPS IT") && sv.discards == 0 && sv.starts == 1, "first REC on a finished take asks");
+    ok(m == Toast::RecAgainDrops && sv.discards == 0 && sv.starts == 1, "first REC on a finished take asks");
     m = r.key(0);
-    ok(sv.discards == 1 && sv.starts == 2 && same(m, "RECORDING"), "second REC drops it and starts over");
+    ok(sv.discards == 1 && sv.starts == 2 && m == Toast::Recording, "second REC drops it and starts over");
 
     // AUTO arms, and REC gives up the wait
     r.settings().autoCapture = 1;
     sv.st.state = REC_ARMED;   // (the fake's recStart goes straight to TAKING: the arm is set here)
     m = r.key(0);
-    ok(same(m, "NOT WAITING ANY MORE") && sv.st.state == REC_IDLE, "REC while armed gives up the wait");
+    ok(m == Toast::RecDisarmed && sv.st.state == REC_IDLE, "REC while armed gives up the wait");
 }
 
 static void armedStartTests() {
@@ -68,24 +67,23 @@ static void armedStartTests() {
     RecordSession r(sv, sv);
     r.settings().autoCapture = 1;
     sv.room = true;
-    const char* m = r.key(0);
-    ok(same(m, "WAITING FOR SOUND"), "AUTO says it is waiting");
+    Toast m = r.key(0);
+    ok(m == Toast::WaitingForSound, "AUTO says it is waiting");
     // the arm is told apart from a take by what poll sees next: the fake went straight to TAKING, so poll says SOUND: RECORDING
-    const char* msg = nullptr;
+    Toast msg = Toast::None;
     ok(r.poll(1000, msg), "poll runs");
-    ok(same(msg, "SOUND: RECORDING"), "armed then taking says the sound came");
+    ok(msg == Toast::Recording, "armed then taking says the sound came");
 }
 
 static void refusalTests() {
     FakeRec sv;
     RecordSession r(sv, sv);
     sv.room = false;
-    ok(same(r.key(0), "NO ROOM") && sv.starts == 1, "no memory: the Services' own words");
+    ok(r.key(0) == Toast::NoRoomForTakes && sv.starts == 1, "no memory: the Services' own words");
     sv.starts = 0;
-    const char* m = r.key(kMaxSamples);
-    ok(sv.starts == 0 && m && strstr(m, "THE SAMPLE LIST IS FULL: ") == m, "a full list refuses before it starts");
-    ok(strstr(m, "NO ROOM FOR A TAKE") != nullptr, "...and says why");
-    m = r.key(kMaxSamples - 1);
+    const Toast m = r.key(kMaxSamples);
+    ok(sv.starts == 0 && m == Toast::SampleListFull, "a full list refuses before it starts, and says why");
+    r.key(kMaxSamples - 1);
     ok(sv.starts == 1, "one short of full still tries");
 }
 
@@ -100,22 +98,16 @@ static void keepTests() {
     sv.keepResult = -1;
     ok(r.keep(n) && n == -1, "a take that could not be kept says -1");
 
-    Text t;
     sv.saveError = 0;
-    r.saveNote(t);
-    ok(t.empty(), "saved: nothing added");
+    ok(!r.saveNote(), "saved: nothing to say");
     sv.saveError = -1;
-    sv.problem = "CARD FULL";
-    r.saveNote(t);
-    ok(same(t.c_str(), " \xC2\xB7 CARD FULL: NOT SAVED"), "no card: the card's problem");
-    Text t2;
-    sv.problem = nullptr;
-    r.saveNote(t2);
-    ok(same(t2.c_str(), " \xC2\xB7 NO CARD: NOT SAVED"), "no card, no reason: NO CARD");
-    Text t3;
+    sv.problem = Toast::CardError;
+    ok(r.saveNote().id == Toast::CardError, "no card: the card's problem");
+    sv.problem = Toast::None;
+    ok(r.saveNote().id == Toast::NoCard, "no card, no reason: NO CARD");
     sv.saveError = 5;
-    r.saveNote(t3);
-    ok(same(t3.c_str(), " \xC2\xB7 CARD ERROR 5: NOT SAVED"), "a card error number");
+    const ToastMsg e = r.saveNote();
+    ok(e.id == Toast::CardErrorNum && e.a == 5, "a card error number");
 }
 
 static void keepClearsDropAskTests() {
@@ -126,8 +118,8 @@ static void keepClearsDropAskTests() {
     int n;
     ok(r.keep(n), "keeps");
     sv.st.state = REC_DONE;
-    const char* m = r.key(0);    // asks again: the keep cleared the earlier question
-    ok(m && strstr(m, "REC AGAIN DROPS") == m && sv.discards == 0, "a keep puts the drop question back");
+    const Toast m = r.key(0);    // asks again: the keep cleared the earlier question
+    ok(m == Toast::RecAgainDrops && sv.discards == 0, "a keep puts the drop question back");
 }
 
 static void discardTests() {
@@ -142,8 +134,8 @@ static void discardTests() {
     r.key(0);                    // asks
     ok(r.discard(), "drop");
     sv.st.state = REC_DONE;
-    const char* m = r.key(0);
-    ok(m && strstr(m, "REC AGAIN DROPS") == m, "a discard puts the drop question back");
+    const Toast m = r.key(0);
+    ok(m == Toast::RecAgainDrops, "a discard puts the drop question back");
 }
 
 static void leaveTests() {
@@ -169,10 +161,10 @@ static void leaveTests() {
 static void pollTests() {
     FakeRec sv;
     RecordSession r(sv, sv);
-    const char* msg = "x";
-    ok(!r.poll(10, msg) && msg == nullptr, "inside 40 ms of the start (last_ is 0): not yet");
+    Toast msg = Toast::Home;
+    ok(!r.poll(10, msg) && msg == Toast::None, "inside 40 ms of the start (last_ is 0): not yet");
     sv.st.peak = 0.5f;
-    ok(r.poll(40, msg) && msg == nullptr, "40 ms: looks");
+    ok(r.poll(40, msg) && msg == Toast::None, "40 ms: looks");
     ok(r.level() == 0.5f, "the meter jumps to a louder peak");
     sv.st.peak = 0.0f;
     ok(!r.poll(79, msg), "39 ms later: not yet");
@@ -183,13 +175,13 @@ static void pollTests() {
 
     // a take that ends by itself
     sv.st.state = REC_DONE;
-    ok(r.poll(160, msg) && same(msg, "OK KEEPS, \xE2\x97\x8B DROPS, REC AGAIN"), "a take that ended says so");
-    ok(r.poll(200, msg) && msg == nullptr, "said once");
+    ok(r.poll(160, msg) && msg == Toast::TakeDone, "a take that ended says so");
+    ok(r.poll(200, msg) && msg == Toast::None, "said once");
     sv.st.state = REC_IDLE;
     r.poll(240, msg);
     sv.st.state = REC_DONE;
     sv.st.clipped = true;
-    ok(r.poll(280, msg) && same(msg, "TAKE CLIPPED: LOWER THE GAIN \xC2\xB7 OK KEEPS, \xE2\x97\x8B DROPS"), "a clipped take says so");
+    ok(r.poll(280, msg) && msg == Toast::TakeClipped, "a clipped take says so");
 }
 
 int main() {

@@ -52,11 +52,16 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | View | Budget (tiles) | Today |
 |---|---:|---|
 | PLAY playhead | 46 | one tick per lane on its own track (U01b, HOME C), the lane pill's lit lane marks and the BAR capsule's beat (U05) |
-| STEP playhead | 41 | the BAR capsule's beat (U05) |
-| tracker playhead | 62 | two full strips (the playing row moves), the BAR capsule's beat (U05) |
+| STEP playhead | 40 | the BAR capsule's beat (U05) |
+| tracker playhead | 61 | two full strips (the playing row moves), the BAR capsule's beat (U05) |
 | FILTER turn | 169 | the filter graph redraws on every detent; the turned knob's capsule lights (U05) |
-| WORLD fireflies | 79 | U05: the BAR capsule's beat; U04: the clusters' glows step as they near a flash (4 sizes), the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
+| WORLD fireflies | 71 | U05: the BAR capsule's beat; U04: the clusters' glows step as they near a flash (4 sizes), the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
 | WORLD sandpile | 60 | U04: a grain changes one dune; a toppling throws a dust puff; the hopper moves to the grain's site |
+| WORLD ringing | 31 | S03 Bell Tower: a row moves the row mark on the pinned lead and the struck bell swings mouth up; the lead itself is static |
+| WORLD loom | 172 | S05 Warp and Weft: a pick is ~70-90 (one cloth row, the eight heddles, the pencil draft, the shuttle); the worst is the bar's wind-on, which redraws the cloth (L19 aim ~60: over) |
+| WORLD constellation | 36 | S06 Night Map: the line moves across a fixed sky and lights the stars it crosses |
+| WORLD tombola | 34 | S07 Raffle: the beads, the gravity arrow (a click at a time), the struck wall's glow; the hexagon is fixed |
+| WORLD traffic | 157 | S08 Rush Hour: every car on both roads hops a cell each step (gliding cost more, W08); ~150 a step (L19 aim ~60: over) |
 
 ## Kernels
 
@@ -71,7 +76,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 <!-- tools/qemu_kernels.py reads the Toolchain line above and this table: kernel, instructions per block. -->
 | Kernel | Instructions per block | What runs |
 |---|---:|---|
-| fx.reverb | 6549 | FxReverb, size 0.7, 2.5 s (PLATE, the default since #296; mono bus since P20 #292; flat loop + written-out input allpasses #361: 9018 -> 6549, bit for bit; local gcc 13 count 6545, scaled to CI) |
+| fx.reverb | 4789 | FxReverb, size 0.7, 2.5 s (PLATE, the default since #296; mono bus since P20 #292; flat loop + written-out input allpasses #361: 9018 -> 6549; a stage at a time + one wrap scan per pass of the ring #361: 6549 -> 4789; bit for bit; local gcc 13 count 4786, scaled to CI) |
 | fx.duck | 1220 | Duck (N09): a start in every block and one ducked fader (CI, after X10b: the section also asks PUNCH whether it runs) |
 | fx.punch | 2058 | PUNCH (X10b) on the mix: COLOUR's filter in stereo, a low pass half way down (about 0.4 u; 0 at the centre) |
 | fx.punch.rec | 759 | PUNCH holding REPEAT at the centre: it records the mix into its int16 ring (about 0.16 u; local gcc 13 count 761, scaled to CI) |

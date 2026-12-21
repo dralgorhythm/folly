@@ -60,7 +60,7 @@ bool ListenMode::describe(const Bind& bd, int, Cell& c) const {
         c.label.add(bd.id == Depth ? "DEPTH" : "FROM");
         c.value.add("-");
         c.dis = true;
-        c.disabledMsg = "THIS SOUND HAS NO LISTEN HERE";
+        c.why = Toast::NoListenHere;
         return true;
     }
     if (bd.id == Depth) {
@@ -110,7 +110,7 @@ bool ListenMode::apply(const Bind& bd, int d) {
             if (pt.modes & (1u << m)) break;
         }
         l.mode = (uint8_t)m;
-        p_.say(modeName(m));
+        p_.say(Toast::Name, modeName(m));
         return true;
     }
     Listen n = l;   // source, slot and index together: built aside, then stored a byte at a time with the source last, which the interrupt checks first

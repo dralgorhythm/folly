@@ -37,12 +37,12 @@ bool RecordMode::apply(const Bind& bd, int d) {
 
 bool RecordMode::key(Key k) {
     switch (k) {
-        case Key::Rec: if (const char* m = p_.recSession().key(p_.samples().count)) p_.say(m); return true;   // start, stop, or start over
+        case Key::Rec: if (const Toast m = p_.recSession().key(p_.samples().count); m != Toast::None) p_.say(m); return true;   // start, stop, or start over
         case Key::Ok: keepTake(true); return true;
         case Key::Add: case Key::Mute: return true;   // they act on the lane: nothing here should change the project by a slip of the finger
         case Key::Clear:
             if (p_.ps.shift) return false;             // (SHIFT + CLEAR is the undo: the same everywhere)
-            if (p_.recSession().discard()) p_.say("TAKE DROPPED");
+            if (p_.recSession().discard()) p_.say(Toast::TakeDropped);
             return true;
         default: return false;
     }
@@ -51,18 +51,15 @@ bool RecordMode::key(Key k) {
 void RecordMode::keepTake(bool toLane) {
     int n;
     if (!p_.recSession().keep(n)) return;
-    Text t;
-    if (n < 0) { p_.say("THE TAKE COULD NOT BE KEPT"); return; }
-    t.add(p_.samples().items[n].name);
+    if (n < 0) { p_.say(Toast::TakeNotKept); return; }
+    const char* name = p_.samples().items[n].name;
     const int li = p_.curLaneIndex();
-    if (toLane && p_.isSamplerPart(li)) {
-        p_.setLaneSample(li, n, false);
-        t.add(" > LANE ").num(li + 1);
-    } else {
-        t.add(" IS IN FILE, REC");
-    }
-    p_.recSession().saveNote(t);
-    p_.say(t.c_str());
+    const bool onLane = toLane && p_.isSamplerPart(li);
+    if (onLane) p_.setLaneSample(li, n, false);
+    if (const ToastMsg why = p_.recSession().saveNote()) p_.say(why);   // (kept in memory, not on the card: that matters more than where)
+    else if (onLane) p_.say(Toast::ToLane, name, li + 1);
+    else p_.say(Toast::TakeKept, name);
+
 }
 
 void RecordMode::leave() {

@@ -46,7 +46,7 @@ bool HarmonyMode::key(Key k) {
         }
         case Key::Ok:
             pg.slots[slot()].flags ^= kSlotBorrow;
-            p_.say(pg.slots[slot()].flags & kSlotBorrow ? "BORROWED" : "IN KEY");
+            p_.say(pg.slots[slot()].flags & kSlotBorrow ? Toast::Borrowed : Toast::InKey);
             return true;
         default: return false;
     }

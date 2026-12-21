@@ -31,7 +31,7 @@ bool WorldMode::describe(const Bind& bd, int, Cell& c) const {
         case WorldKnob: {
             const char* name = d && bd.arg < worlds::kKnobs ? d->knob[bd.arg].name : nullptr;
             c.label.add(name ? name : "-");
-            if (!name) { c.dis = true; c.disabledMsg = "THIS SLOT HAS NO WORLD"; return true; }
+            if (!name) { c.dis = true; c.why = Toast::NoWorldInSlot; return true; }
             c.value.num(w.knobs[bd.arg]);
             c.bar = w.knobs[bd.arg] / 127.0f;
             return true;
@@ -58,7 +58,7 @@ bool WorldMode::describe(const Bind& bd, int, Cell& c) const {
             if (!laneTaps() || !d || !d->channels) {
                 c.value.add("-");
                 c.dis = true;
-                c.disabledMsg = "THIS LANE DOES NOT PLAY THIS WORLD";
+                c.why = Toast::NotThisLanesWorld;
                 return true;
             }
             const int ch = l.channel < d->channels ? l.channel : d->channels - 1;
@@ -113,7 +113,7 @@ bool WorldMode::key(Key k) {
     if (k != Key::Left && k != Key::Right) return false;
     slot_ = (int8_t)((slot() + (k == Key::Right ? 1 : cap::kWorldSlots - 1)) % cap::kWorldSlots);
     forLane_ = (int8_t)p_.ps.sel;
-    p_.say(slot_ ? "WORLD B" : "WORLD A");
+    p_.say(slot_ ? Toast::WorldB : Toast::WorldA);
     return true;
 }
 

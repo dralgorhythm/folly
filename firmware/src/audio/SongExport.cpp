@@ -67,9 +67,9 @@ bool SongExport::start(int kind, int song) {
     cancel_ = false;
     open_ = false;
     result_ = EXPORT_RUNNING;
-    why_ = nullptr;
+    why_ = app::Toast::None;
     for (int l = 0; l < kLanes; ++l) if (lanePlays(pj_, song, l)) lanes_[stems_++] = (uint8_t)l;
-    if (stems_ == 0) { why_ = "NOTHING PLAYS IN THIS GROUND"; return false; }
+    if (stems_ == 0) { why_ = app::Toast::NothingPlaysHere; return false; }
     if (kind != EXPORT_STEMS) stems_ = 1;
     if (kind != EXPORT_MIDI) {
         savedPat_ = tp_.pat;
@@ -134,7 +134,7 @@ bool SongExport::nextFile() {
         scratch_ = pj_;
         FileSink sink(files_);
         const bool wrote = writeSongMidi(scratch_, song_, &lib_, sink);
-        if (!wrote && midiTooManyNotes()) why_ = "TOO MANY NOTES FOR A MIDI FILE";
+        if (!wrote && midiTooManyNotes()) why_ = app::Toast::TooManyMidiNotes;
         return files_.close(wrote) && wrote;
     }
     if (kind_ == EXPORT_STEMS) {

@@ -3,6 +3,8 @@
 
 #include <stdint.h>
 
+#include "app/Toasts.h"
+
 #include "app/Kit.h"
 #include "app/Model.h"
 #include "app/Starters.h"
@@ -24,7 +26,7 @@ class CardStore {
     virtual ~CardStore() {}
     virtual bool slotInfo(int slot, SlotInfo& out) = 0;  // false: the slot is empty
     virtual bool saveSlot(int slot, const Project& pj) = 0;   // keeps what was there, for undoSave
-    virtual const char* cardProblem() { return nullptr; }   // why the card is not being written to, for the screen
+    virtual Toast cardProblem() { return Toast::None; }   // why the card is not being written to, for the screen (None: it is)
     virtual bool loadFellBack() { return false; }        // the last load's newest save was damaged: this is the one before it
     virtual bool undoSave(int slot) = 0;                 // puts back what saveSlot overwrote (or empties the slot)
     virtual void loadFactory(int i, Project& pj) { makeFactoryProject(i, pj); }
@@ -33,7 +35,7 @@ class CardStore {
     virtual void takePeek(Project& pj) = 0;              // that project becomes `pj`: what plays stops, its samples are loaded
     virtual bool deleteSlot(int slot) = 0;               // false: the project is still there
     virtual const KitBank* kits() const { return nullptr; }   // the card's kits, read when the device started (app/Kit.h); none: the factory's only
-    virtual void busy(const char* msg) {}                // before a slow card operation: the screen says so (nothing is drawn while it runs)
+    virtual void busy(Toast msg) {}                // before a slow card operation: the screen says so (nothing is drawn while it runs)
 };
 
 }  // namespace app

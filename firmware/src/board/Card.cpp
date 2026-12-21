@@ -202,6 +202,33 @@ static int byPath(const void* a, const void* b) {
     return strcmp(static_cast<const SampleItem*>(a)->path, static_cast<const SampleItem*>(b)->path);   // folder, then name
 }
 
+// A folder's TAGS.TXT (SampleLib::applyTags), read a piece at a time: a card's folder of a few hundred files has a few kilobytes of it.
+static void readTags(SampleLib& lib, int first, const char* dirPath) {
+    if (first >= lib.count) return;
+    char path[96];
+    strncpy(path, dirPath, sizeof(path) - 1);
+    path[sizeof(path) - 1] = 0;
+    strncat(path, "/TAGS.TXT", sizeof(path) - strlen(path) - 1);
+    if (f_open(&gFile, path, FA_READ) != FR_OK) return;   // (nothing else is open while the card is indexed)
+    constexpr size_t kBuf = 1024;
+    char* buf = new char[kBuf];   // for the read only: no lasting RAM
+    size_t have = 0;
+    while (buf) {
+        UINT got = 0;
+        if (f_read(&gFile, buf + have, (UINT)(kBuf - have), &got) != FR_OK) break;
+        have += got;
+        const bool last = got == 0 || have < kBuf;
+        size_t used = 0;
+        lib.applyTags(first, lib.count, buf, have, last ? nullptr : &used);
+        if (last) break;
+        if (used == 0) used = have;   // a line longer than the buffer: passed over
+        memmove(buf, buf + used, have - used);
+        have -= used;
+    }
+    delete[] buf;
+    f_close(&gFile);
+}
+
 int Card::indexSamples(SampleLib& lib) {
     if (!mounted()) return 0;
     if (!paths_) { paths_ = new char[kPathPool]; pathsCap_ = kPathPool; }
@@ -223,6 +250,7 @@ int Card::indexSamples(SampleLib& lib) {
         char dirPath[80] = "Sample/";
         strncat(dirPath, folder, sizeof(dirPath) - strlen(dirPath) - 1);
         if (f_opendir(&sub, dirPath) != FR_OK) continue;
+        const int first = lib.count;
         while (f_readdir(&sub, &fi) == FR_OK && fi.fname[0]) {
             if (!isWav(fi) || lib.count >= kMaxSamples) continue;
             const size_t need = strlen(folder) + 1 + strlen(fi.fname) + 1;
@@ -242,6 +270,9 @@ int Card::indexSamples(SampleLib& lib) {
             it.path = path;
         }
         f_closedir(&sub);
+        const uint8_t role = SampleLib::roleOfFolder(folder);   // (a folder's TAGS.TXT says better, file by file)
+        for (int i = first; i < lib.count; ++i) lib.items[i].role = role;
+        readTags(lib, first, dirPath);
     }
     f_closedir(&top);
     // sorted by folder and name, so the numbers a project stores mean the same samples while the card is the same
@@ -673,11 +704,11 @@ bool Card::exportOpen(const char* folder, const char* name) {
     return false;
 }
 
-const char* Card::exportProblem() const {
-    if (saveError_ == 100 || saveError_ == FR_DENIED) return "THE CARD IS FULL";   // (a new folder on a full card is refused with DENIED)
-    if (saveError_ == 102) return "TOO MANY FILES OF THAT NAME";
-    if (saveError_ == FR_NO_PATH || saveError_ == FR_EXIST) return "A FILE ON THE CARD HAS THE FOLDER'S NAME";
-    return nullptr;
+app::Toast Card::exportProblem() const {
+    if (saveError_ == 100 || saveError_ == FR_DENIED) return app::Toast::CardFull;   // (a new folder on a full card is refused with DENIED)
+    if (saveError_ == 102) return app::Toast::TooManyFiles;                           // (of that name)
+    if (saveError_ == FR_NO_PATH || saveError_ == FR_EXIST) return app::Toast::FolderNameTaken;   // (a file on the card has the folder's name)
+    return app::Toast::None;
 }
 
 int Card::ensureProjectSamples(SampleLib& lib, const Project& pj) {

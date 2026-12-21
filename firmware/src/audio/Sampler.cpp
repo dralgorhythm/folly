@@ -57,7 +57,7 @@ static void settleLoop(SampleHit& h) {
 }
 
 bool makeHit(const sounds::Pages* smp, const Lock* locks, int nLocks, int semis, float vel, float partLevel, const SampleLib& lib, double sr,
-             SampleHit& h) {
+             SampleHit& h, int key) {
     int16_t pg[kLanePages][kParamsPerPage];
     for (int g = 0; g < kLanePages; ++g)
         for (int i = 0; i < kParamsPerPage; ++i) pg[g][i] = smp[g][i];
@@ -74,6 +74,7 @@ bool makeHit(const sounds::Pages* smp, const Lock* locks, int nLocks, int semis,
     const SampleItem& it = lib.items[sm[0] < 0 ? 0 : sm[0] >= lib.count ? lib.count - 1 : sm[0]];
     if (it.length < 2 || !it.data) return false;
     h.smp = &it;
+    if (key >= 0) semis += lib.keyShift((int)(&it - lib.items), key);
     h.data = it.data;
     h.length = it.length;
     const int mode = sm[3] < 0 ? 0 : sm[3] > 2 ? 2 : sm[3];

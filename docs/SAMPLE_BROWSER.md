@@ -21,7 +21,7 @@ SNARE        12/88
 Snare_010
 ```
 
-While SHIFT is down the cell shows FOLDER, the folder's place among the folders and its name. Each turn also shows the folder, the place and all of the name in a toast, as a cell has no room for a long name. At the end of a folder the knob stops and says so.
+While SHIFT is down the cell shows FOLDER, the folder's place among the folders and its name. Each turn also shows the place and all of the name in a toast, as a cell has no room for a long name. At the end of a folder the knob stops and says so.
 
 ## What the folder knob changes
 
@@ -45,6 +45,8 @@ A folder with no samples is passed over. Takes are in the folder REC, like any o
 ## FILE
 
 FILE on a sampler part is the same list, on a whole screen. It opens in the folder the lane's knob is in, on the lane's sample. Its CATEGORY knob and LEFT and RIGHT move the same folder memory, so a folder chosen in FILE is the one the sample knob is in afterwards, and the other way round. CATEGORY also has ALL, the whole list. OK loads to the lane; a step's lock is picked with its knob.
+
+ROLE (the knob where a synth lane has ENGINE; KITS is its left stop) narrows the list to one role across every folder, or inside the one CATEGORY is on. A sample's role comes from its folder's `TAGS.TXT` (one line a file: name, role, root, then notes; `tools/sample_prep.py` and the factory packs write it), else from the folder's name (`KICK`, `Hats`, `ATTIC SNARE`: the last word, plurals and sample_prep's words such as HIHAT or CLAP too). FILE opens on ALL. A BASS, CHORD, LEAD or PAD sample tagged with a root plays tuned to the project's key (its root on the key, the nearer way); drums play as they are.
 
 ## On the web panel
 

@@ -137,7 +137,7 @@ target_include_directories(dboy_cathode.elf PRIVATE
     ${PLAT}/FatFs/Target)
 
 option(DBOY_SEQ_CYCLES "Time the sequencer's sections per block (board sessions; costs ~7% of the sequencer, so off in a release)" OFF)
-option(DBOY_PLATE_PREFETCH "PLATE reverb: hint every cache line a block reads before the loop (#361; staged for a board A/B, output unchanged)" OFF)
+option(DBOY_PLATE_PREFETCH "PLATE reverb: hint every cache line the next block reads or writes (#361; staged for a board A/B, output unchanged)" OFF)
 option(DBOY_SESSION_K3B "Board K3B build: starts on 'K3 done' (link with the K3B itcm_functions.ld in the build dir)" OFF)
 target_compile_definitions(dboy_cathode.elf PRIVATE
     USE_HAL_DRIVER STM32H723xx $<$<CONFIG:Debug>:DEBUG>

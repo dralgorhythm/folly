@@ -987,6 +987,39 @@ static void testTakes() {
     CHECK(strcmp(lib->cats[lib->items[found].cat], "REC") == 0);
     printf("  takes: a key with other capitals finds %s\n", real);
 
+    {   // C11: a folder's TAGS.TXT, read a kilobyte at a time (a line cut at the edge waits for the rest); a sample it does not name keeps the folder's role
+        baseCard();
+        CHECK(boot());
+        CHECK(f_mkdir("Sample/Keys") == FR_OK);
+        FIL f;
+        UINT n = 0;
+        auto put = [&](const char* path, const std::string& body) {
+            CHECK(f_open(&f, path, FA_CREATE_ALWAYS | FA_WRITE) == FR_OK && f_write(&f, body.data(), (UINT)body.size(), &n) == FR_OK && f_close(&f) == FR_OK);
+        };
+        put("Sample/Keys/Rhodes.wav", "RIFF");
+        put("Sample/Keys/Pad.wav", "RIFF");
+        put("Sample/Keys/Other.wav", "RIFF");
+        std::string tags = "# name\trole\troot\n";
+        while (tags.size() < 1000) tags += "Not here.wav\tLEAD\t60\t-20.0\t-\t1.000\n";
+        tags += "Rhodes.wav\tCHORD\t48\t-20.0\t-\t1.000\nPAD.WAV\tPAD\t57\n";
+        put("Sample/Keys/TAGS.TXT", tags);
+        new (lib) SampleLib;
+        const int indexed = board::card.indexSamples(*lib);
+        int tagsTxt = 0;
+        for (int i = 0; i < lib->count; ++i) tagsTxt += lib->items[i].path && strstr(lib->items[i].path, "TAGS") != nullptr;
+        CHECK(indexed >= 3 && tagsTxt == 0);   // (TAGS.TXT is no sample)
+        int rh = -1, pd = -1, ot = -1;
+        for (int i = 0; i < lib->count; ++i) {
+            if (!strcmp(lib->items[i].name, "Rhodes")) rh = i;
+            if (!strcmp(lib->items[i].name, "Pad")) pd = i;
+            if (!strcmp(lib->items[i].name, "Other")) ot = i;
+        }
+        CHECK(rh >= 0 && lib->items[rh].role == (uint8_t)app::Role::Chord && lib->items[rh].root == 48);
+        CHECK(pd >= 0 && lib->items[pd].role == (uint8_t)app::Role::Pad && lib->items[pd].root == 57);
+        CHECK(ot >= 0 && lib->items[ot].role == (uint8_t)app::Role::Chord && lib->items[ot].root == 0);
+        printf("  tags: TAGS.TXT across the read buffer's edge, the folder's role for the rest\n");
+    }
+
     // a card that is refused: the take stays in memory, and the card is not touched
     baseCard();
     uint8_t* img = sd::image();

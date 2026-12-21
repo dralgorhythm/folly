@@ -64,8 +64,8 @@ class HostServices : public app::Services {
         return seed;
     }
     void auditionSample(int s) override { auditions.push_back(s); }
-    const char* auditionWhy = nullptr;   // what the card would say about the sample auditioned
-    const char* auditionProblem() override { return auditionWhy; }
+    app::Toast auditionWhy = app::Toast::None;   // what the card would say about the sample auditioned
+    app::Toast auditionProblem() override { return auditionWhy; }
     void auditionSlice(int s, int k) override { sliceAuditions.push_back(k); }
     // a recorder that does what the test says
     bool recOn = false, recListening = false, recRoom = true;

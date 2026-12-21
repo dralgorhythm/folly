@@ -9,6 +9,7 @@
 #include "app/SampleLib.h"
 #include "app/Params.h"
 #include "app/Services.h"
+#include "app/Toasts.h"
 #include "app/WaveLib.h"
 #include "audio/MemoryPool.h"
 #include "audio/WaveFile.h"
@@ -102,7 +103,7 @@ class Card {
     // A one-shot request file (docs/BOARD_TESTING.md): if `path` exists, reads up to cap-1 bytes of it into `text` (zero-terminated), removes it and
     // returns true. Removed so that the request runs once, not at every boot.
     bool takeIfPresent(const char* path, char* text, size_t cap);
-    const char* exportProblem() const;  // why the last of these failed, when it was not the card as a whole
+    app::Toast exportProblem() const;   // why the last of these failed, when it was not the card as a whole (None: unknown)
     int ensureProjectSamples(app::SampleLib& lib, const app::Project& pj);   // what a render needs, loaded without dropping anything: how many could not be
     bool loadFellBack() const { return fellBack_; }
     // Storage timing (board-session builds, DBOY_SEQ_CYCLES; audit fix 4): whole-card checks and WAV reads, in ms (HAL_GetTick)

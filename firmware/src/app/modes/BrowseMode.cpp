@@ -13,7 +13,7 @@ namespace app {
 
 
 // A synth lane's list: every engine's presets, filtered by ENGINE (0 ALL, then presetEngineAt) and ROLE (the category knob: 0 ALL, then the
-// sound roles); a sampler lane's: its samples by folder.
+// sound roles); a sampler lane's: its samples by ROLE (the ENGINE knob's place: the card's tags, or the folder's name) and folder.
 int BrowseMode::catCount() const { return p_.isSamplerPart(p_.curSound()) ? (p_.samples().catCount > 0 ? p_.samples().catCount : 1) : 1 + soundRoleCount(); }
 
 const char* BrowseMode::catName(int c) const {
@@ -26,6 +26,20 @@ UnitId BrowseMode::engineFilter() const { return eng_ <= 0 ? core::kNoUnit : pre
 bool BrowseMode::listed(int id) const {
     const UnitId e = engineFilter();
     return (e == core::kNoUnit || presetEngine(id) == e) && (cat_ == 0 || presetRole(id) == (int)soundRoleAt(cat_ - 1));
+}
+
+bool BrowseMode::sampleListed(int i) const {
+    const SampleItem& it = p_.samples().items[i];
+    return (cat_ == 0 || it.cat == cat_) && (srole_ <= 0 || it.role == (uint8_t)soundRoleAt(srole_ - 1));
+}
+
+int BrowseMode::sampleRow(int i) const {
+    if (i < 0) return 0;
+    if (srole_ <= 0) return cat_ == 0 ? i : p_.samples().catPlace(i);
+    int n = 0;
+    for (int k = 0; k < p_.samples().count; ++k)
+        if (sampleListed(k)) { if (k == i) return n; ++n; }
+    return 0;
 }
 
 // ---- KITS: the factory's (flash), then the card's (the bank read at start-up)
@@ -47,34 +61,36 @@ void BrowseMode::loadKit(bool now) {
     const char* name = kitName(row);
     if (!name) return;
     Transport& tp = p_.transport();
-    if (kitPending(tp.kit)) { p_.say("A KIT IS STILL LANDING"); return; }
-    if (tp.temp.held || tempPending(tp.temp)) { p_.say("LET GO OF TEMP FIRST"); return; }
+    if (kitPending(tp.kit)) { p_.say(Toast::KitLanding); return; }
+    if (tp.temp.held || tempPending(tp.temp)) { p_.say(Toast::LetGoOfTemp); return; }
     if (row < factoryKits()) {
         if (!factoryKitInto(kFactoryKits[row].id, kit_)) return;
     } else kit_ = bank()->at(row - factoryKits());
     Project& pj = p_.project();
     Str<40> lab;
     lab.add("KIT ").add(name);
-    if (!p_.undoStack().kitSnap(lab.c_str(), pj)) { p_.say("NO MEMORY FOR UNDO" GLYPH_DOT "NOT SWAPPED"); return; }
+    if (!p_.undoStack().kitSnap(lab.c_str(), pj)) { p_.say(Toast::NoMemoryForUndo); return; }
     const KitPost r = postKitSwap(pj, tp, p_.engine(), kit_, now ? core::LandGrid::Step : core::LandGrid::Bar);
     if (r != KitPost::Posted && r != KitPost::Landed) {
         p_.undoStack().clear();
-        p_.say(r == KitPost::Full ? "TOO MANY CHANGES WAITING" : r == KitPost::Temp ? "LET GO OF TEMP FIRST" : "A KIT IS STILL LANDING");
+        p_.say(r == KitPost::Full ? Toast::TooManyWaiting : r == KitPost::Temp ? Toast::LetGoOfTemp : Toast::KitLanding);
         return;
     }
     kitOn_ = row;
     for (int i = 0; i < kSounds; ++i) p_.loaded_[i] = pj.sounds[i].preset;   // (the preset tags follow once it lands; a factory kit's are its own)
     p_.engine().wavesChanged();   // the banks its sounds play, loaded before the bar
-    Text t;
-    t.add(name).add(r == KitPost::Landed ? " ON" : now ? " NOW" : " AT THE BAR").add(GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
-    p_.say(t.c_str());
+    p_.say(r == KitPost::Landed ? Toast::NameOn : now ? Toast::NameNow : Toast::NameAtBar, name);
     p_.ensurePage();
 }
 
 int BrowseMode::count() const {
     int n = 0;
     if (kits_) { const KitBank* b = bank(); return factoryKits() + (b ? b->count() : 0); }
-    if (p_.isSamplerPart(p_.curSound())) return p_.samples().catSize(cat_);
+    if (p_.isSamplerPart(p_.curSound())) {
+        if (srole_ <= 0) return p_.samples().catSize(cat_);
+        for (int i = 0; i < p_.samples().count; ++i) n += sampleListed(i);
+        return n;
+    }
     for (int k = 0; k < presetCount(); ++k) n += listed(presetIdAt(k));
     return n;
 }
@@ -84,7 +100,7 @@ int BrowseMode::item(int row) const {
     if (kits_) return row >= 0 && row < count() ? row : -1;
     if (p_.isSamplerPart(p_.curSound())) {
         for (int i = 0; i < p_.samples().count; ++i)
-            if (cat_ == 0 || p_.samples().items[i].cat == cat_) { if (n == row) return i; ++n; }
+            if (sampleListed(i)) { if (n == row) return i; ++n; }
     } else {
         for (int k = 0; k < presetCount(); ++k) {
             const int id = presetIdAt(k);
@@ -109,6 +125,7 @@ void BrowseMode::open() {
     cat_ = 0;
     idx_ = 0;
     eng_ = 0;
+    srole_ = 0;
     kits_ = false;
     if (!smp_) {
         const UnitId own = p_.project().sounds[p_.curSound()].engine;
@@ -119,7 +136,7 @@ void BrowseMode::open() {
     if (!p_.samples().count) return;
     const Panel::Pick p = p_.pickAt(p_.curLaneIndex(), -1);
     cat_ = p_.browser().folder(p);
-    idx_ = p_.samples().catPlace(p_.browser().moved(p) ? p_.browser().shown(p) : p.own);
+    idx_ = sampleRow(p_.browser().moved(p) ? p_.browser().shown(p) : p.own);
 }
 
 void BrowseMode::catMove(int dir) {
@@ -133,17 +150,15 @@ void BrowseMode::catMove(int dir) {
     if (!p_.samples().count) return;
     Panel::Pick p = p_.pickAt(p_.curLaneIndex(), -1);
     const int now = p.own;
-    if (cat_ == 0) { p_.browser().clearLaneFolder(p.lane); idx_ = now; return; }
+    if (cat_ == 0) { p_.browser().clearLaneFolder(p.lane); idx_ = sampleRow(now); return; }
     p_.browser().setLaneFolder(p.lane, cat_, now);   // the same memory as the sample knobs' folder knob
-    idx_ = p_.samples().catPlace(p_.browser().moved(p) ? p_.browser().shown(p) : now);
+    idx_ = sampleRow(p_.browser().moved(p) ? p_.browser().shown(p) : now);
 }
 
 void BrowseMode::catStep(int dir) {
     if (kits_) return;
     catMove(dir);
-    Text t;
-    t.add(p_.isSamplerPart(p_.curSound()) ? "CATEGORY: " : "ROLE: ").add(catName(cat_));
-    p_.say(t.c_str());
+    p_.say(Toast::Name, catName(cat_));
 }
 
 void BrowseMode::move(int dir) {
@@ -159,7 +174,7 @@ void BrowseMode::preview() {
     if (it < 0) return;
     if (p_.isSamplerPart(p_.curSound())) {
         p_.browser().remember(it);
-        if (const char* why = p_.browser().auditionSoon(it)) p_.say(why);
+        if (const ToastMsg why = p_.browser().auditionSoon(it)) p_.say(why);
         return;
     }
     // a synth preset: three notes on a copy of the pages, after the knob settles (the part is not changed until OK)
@@ -172,14 +187,13 @@ void BrowseMode::load() {
     const int it = item(idx_);
     if (it < 0) return;
     Project& pj = p_.project();
-    Text t;
     if (p_.isSamplerPart(p_.curSound())) {
         const int li = p_.curLaneIndex();
         p_.setLaneSample(li, it, false);
-        t.add(p_.samples().items[it].name).add(" > LANE ").num(li + 1);
+        p_.say(Toast::ToLane, p_.samples().items[it].name, li + 1);
     } else {
         const int pi = p_.curSound();
-        if (!presetLoad(it)) { p_.say("PRESET FILE CANNOT BE READ"); return; }   // from the card: nothing has changed
+        if (!presetLoad(it)) { p_.say(Toast::PresetUnreadable); return; }   // from the card: nothing has changed
         Sound& so = pj.sounds[pi];
         const UnitId to = presetEngine(it);
         const bool other = to != so.engine;   // a preset of another engine makes the lane that engine (one undo brings the old sound back)
@@ -205,12 +219,9 @@ void BrowseMode::load() {
         p_.loaded_[pi] = (int16_t)it;
         p_.engine().wavesChanged();   // a bank it plays is loaded now, not at the next sweep
         if (other) p_.ensurePage();
-        t.add(presetName(it)).add(" > LANE ").num(pi + 1);
-        if (other) t.add(GLYPH_DOT).add(engineName(to));
-        if (trimmed) t.add(GLYPH_DOT "VOICES ").num(so.voices).add(" (THE EFFECTS NEED CPU)");
-        t.add(GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
+        if (trimmed) p_.say(Toast::VoicesCut, so.voices);   // (the effects need the CPU: that matters more than the name)
+        else p_.say(Toast::ToLane, presetName(it), pi + 1);
     }
-    p_.say(t.c_str());
     p_.goBack();   // loading returns you to where you came from
 }
 
@@ -221,7 +232,7 @@ void BrowseMode::bindings(Bind b[8]) const {
 bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
     const int part = p_.curSound();
     if (kits_) switch (bd.id) {
-        case Bank: c.label.add(p_.isSamplerPart(part) ? "BANK" : "ENGINE"); c.value.add("KITS"); return true;
+        case Bank: c.label.add(p_.isSamplerPart(part) ? "ROLE" : "ENGINE"); c.value.add("KITS"); return true;
         case Category: c.label.add("KITS"); c.value.add("EVERY LANE"); c.ro = true; return true;
         case BrowseLane: c.label.add("LANE"); c.value.add("ALL"); c.ro = true; return true;
         case Instrument: c.label.add("SHIFT + OK"); c.value.add("SWAPS NOW"); c.ro = true; return true;
@@ -231,7 +242,7 @@ bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
     }
     switch (bd.id) {
         case Bank:
-            if (p_.isSamplerPart(part)) { c.label.add("BANK"); c.value.add("SAMPLES"); return true; }
+            if (p_.isSamplerPart(part)) { c.label.add("ROLE"); c.value.add(srole_ <= 0 ? "ALL" : roleDesc((uint8_t)soundRoleAt(srole_ - 1)).name); return true; }
             c.label.add("ENGINE"); c.value.add(eng_ <= 0 ? "ALL" : engineName(engineFilter()));
             return true;
         case Category: c.label.add(p_.isSamplerPart(part) ? "CATEGORY" : "ROLE"); c.value.add(catName(cat_)); return true;
@@ -251,13 +262,15 @@ bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
 bool BrowseMode::apply(const Bind& bd, int d) {
     const int sg = signOf(d);
     switch (bd.id) {
-        case Bank: {   // KITS, then (a synth lane) ALL and each engine, or (a sampler lane) SAMPLES
-            const int was = kits_ ? -1 : eng_;
-            const int to = clampi(was + sg, -1, p_.isSamplerPart(p_.curSound()) ? 0 : presetEngineCount());
+        case Bank: {   // KITS, then ALL and (a synth lane) each engine or (a sampler lane) each role
+            const bool smp = p_.isSamplerPart(p_.curSound());
+            int& at = smp ? srole_ : eng_;
+            const int was = kits_ ? -1 : at;
+            const int to = clampi(was + sg, -1, smp ? soundRoleCount() : presetEngineCount());
             if (to == was) return true;
             kits_ = to < 0;
             if (kits_) { idx_ = kitOn_ >= 0 && kitOn_ < count() ? kitOn_ : 0; return true; }
-            eng_ = to;   // (back from KITS: ALL, or the lane's samples)
+            at = to;   // (back from KITS: ALL)
             idx_ = 0;
             return true;
         }
@@ -272,19 +285,15 @@ bool BrowseMode::apply(const Bind& bd, int d) {
             const int pi = p_.curSound();
             const bool to = d > 0;
             if (to == p_.isSamplerPart(pi)) return true;
-            const char* toName = to ? "SAMPLER" : "SYNTH";
             if (!p_.ps.shift) {
-                Text t;
-                t.add("HOLD SHIFT AND TURN INSTRUMENT TO MAKE LANE ").num(pi + 1).add(" A ").add(toName);
-                p_.say(t.c_str());
+                p_.say(Toast::ShiftChangesInstrument);
                 return true;
             }
             p_.switchEngine(pi, to);   // (the sound at the new engine's defaults; one undo brings the old one back)
             open();
             p_.ensurePage();
-            Text t;
-            t.add("LANE ").num(pi + 1).add(" IS NOW A ").add(toName).add(GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
-            p_.say(t.c_str());
+            p_.say(to ? Toast::LaneNowSampler : Toast::LaneNowSynth, pi + 1);
+
             return true;
         }
         case Scroll: idx_ = clampi(idx_ + sg, 0, count() > 0 ? count() - 1 : 0); preview(); return true;
@@ -296,7 +305,7 @@ bool BrowseMode::apply(const Bind& bd, int d) {
 bool BrowseMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     switch (bd.id) {
         case Bank:
-            value = kits_ ? -1 : p_.isSamplerPart(p_.curSound()) ? 0 : eng_; lo = -1; hi = p_.isSamplerPart(p_.curSound()) ? 0 : presetEngineCount(); return true;
+            value = kits_ ? -1 : p_.isSamplerPart(p_.curSound()) ? srole_ : eng_; lo = -1; hi = p_.isSamplerPart(p_.curSound()) ? soundRoleCount() : presetEngineCount(); return true;
         case Category: if (kits_) return false; value = cat_; lo = 0; hi = catCount() - 1; return true;
         case BrowseLane: if (kits_) return false; value = p_.ps.sel; lo = 0; hi = kLanes - 1; return true;
         case Scroll: case Scroll3: value = idx_; lo = 0; hi = count() > 0 ? count() - 1 : 0; return true;

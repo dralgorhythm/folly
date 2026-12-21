@@ -253,9 +253,12 @@ static void drawFrame(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
     for (int i = 0; i < (int)(sizeof(f.cells) / sizeof(f.cells[0])); ++i) drawCell(cv, f.cells[i], i, acc, f.active == i);
     int x0 = 0, x1 = 0;
     drawPill(cv, ui, f, acc, x0, x1);
-    // left of the pill: the transport and the tempo, and a red D-level badge on its corner while the CPU gives things up
+    // left of the pill: the transport and the tempo the Ground on screen plays at (its own, or the project's: A2), and a red D-level badge
+    // on its corner while the CPU gives things up
+    const Project& pj = ui.project();
+    const Ground& g = pj.grounds[tp.pat];
     Str<16> bpm;
-    bpm.num(ui.project().bpm).add(" BPM");
+    bpm.num(followsProject(g) ? pj.bpm : g.bpm).add(" BPM");
     const int lx = x0 - kSideGap - kSideW;
     sideCap(cv, lx, tp.playing ? GLYPH_PLAY " PLAY" : GLYPH_STOP " STOP", tp.playing ? kGood : kCapMute, bpm.c_str(), kCapMute);
     if (f.degradeLevel > 0) {
