@@ -37,7 +37,7 @@ constexpr int kOscs = kSaws + 1;
 #define PRISM_COLD __attribute__((noinline))
 #endif   // phases a voice keeps: SUPERSAW's saws, or VA's two oscillators and their two sync masters
 
-const char* const kModelNames[] = {"VA", "PWM", "SUPERSAW", "WAVETABLE", "FOLD", "CHIP"};
+const char* const kModelNames[] = {"VA", "PWM", "SUPERSAW", "WAVETABLE", "FOLD", "CHIP", "ADDITIVE", "FORMANT"};
 const char* const kFilterNames[] = {"LP", "BP", "HP", "LADDER"};
 const char* const kDestNames[] = {"PITCH", "TIMBRE", "CUTOFF", "MORPH"};
 const char* const kShapeNames[] = {"SINE", "TRI", "SAW", "HOLD"};
@@ -58,6 +58,14 @@ constexpr int8_t kArp[kArpSets][kArpSteps] = {{0, 0, 0, 0}, {0, 12, 0, 12}, {0, 
                                               {0, 5, 7, 12}, {0, 12, 24, 12}};
 constexpr float kChipWidth[] = {0.125f, 0.25f, 0.5f};
 constexpr int kChipWidths = (int)(sizeof kChipWidth / sizeof kChipWidth[0]);
+
+// ADDITIVE: up to this many sine partials, summed by the Chebyshev recurrence (two multiplies and two adds a partial).
+constexpr int kPartials = 24;
+static_assert(kPartials % 2 == 0, "addBlock sums partials in pairs");
+// FORMANT: three formants per vowel (Hz) and their levels, A E I O U across SHAPE (Peterson and Barney's averages, rounded).
+constexpr int kFormants = 3, kVowels = 5;
+constexpr float kVowelHz[kVowels][kFormants] = {{800, 1150, 2900}, {400, 1600, 2700}, {300, 2300, 3000}, {450, 800, 2830}, {325, 700, 2530}};
+constexpr float kFormantLevel[kFormants] = {1.0f, 0.63f, 0.3f};
 
 enum Stage : uint8_t { kIdleStage, kAttack, kDecay, kRelease };   // 0: the all-zero voice is idle
 
@@ -90,6 +98,10 @@ struct Block {
     int f0, f1;                        // WAVETABLE (and CHIP's triangle): the two frames read and the crossfade between them
     float mix, incCycles;
     float foldA, foldBias, triMix;     // FOLD: the folder's gain and offset (cycles of its sine), the source's sine-to-triangle mix
+    float amp[kPartials];              // ADDITIVE: each partial's level (FORMANT: the first kFormants are the formants' levels)
+    float ratio[kFormants];            // FORMANT: each formant's frequency over the pitch
+    float breath;                      // FORMANT: noise under the pitch window
+    int np;                            // ADDITIVE: partials sounding
     uint8_t n, sync, table;            // oscillators running; VA's hard sync on; CHIP reading its triangle table
 };
 
@@ -334,6 +346,48 @@ __attribute__((noinline)) void wtBlock(Voice& v, float* buf, int m) {
     v.iPrev = prev;
 }
 
+// ADDITIVE: sum b.np sine partials of the phase, sin(k x) by the recurrence s(k+1) = 2 cos(x) s(k) - s(k-1), restarted from the exact
+// sine and cosine every sample (no drift).
+__attribute__((noinline)) void addBlock(Voice& v, float* buf, int m) {
+    const Block& b = v.b;
+    uint32_t ph = v.ph[0];
+    const uint32_t inc = b.inc[0];
+    const int np = b.np;                     // even: setBlock pads with a silent partial
+    const float* amp = b.amp;
+    for (int j = 0; j < m; ++j) {
+        ph += inc;
+        const float s1 = sinCycles(cyclesOf(ph)), c2 = 2.0f * sinCycles(cyclesOf(ph) + 0.25f);
+        float lo = 0.0f, hi = s1, sum = 0.0f;   // sin((k-1) x), sin(k x): two partials a turn, so the pair never needs moving
+        for (int k = 0; k < np; k += 2) {
+            sum += amp[k] * hi;
+            lo = c2 * hi - lo;                  // sin((k+2) x)
+            sum += amp[k + 1] * lo;
+            hi = c2 * lo - hi;                  // sin((k+3) x)
+        }
+        buf[j] = sum;
+    }
+    v.ph[0] = ph;
+}
+
+// FORMANT: a formant oscillator. Each pitch period restarts three sines at the formants' frequencies under one window, (1 - p)^2 over the
+// period: it closes to 0 with a flat slope before the restart, so the restart has no step; the spectrum is the pitch's harmonics shaped by
+// three peaks at the formants. Breath is noise under the same window (an aspirated voice pulses with its pitch).
+__attribute__((noinline)) void formantBlock(Voice& v, float* buf, int m) {
+    const Block& b = v.b;
+    uint32_t ph = v.ph[0], seed = v.seed;
+    const uint32_t inc = b.inc[0];
+    const float r0 = b.ratio[0], r1 = b.ratio[1], r2 = b.ratio[2], a0 = b.amp[0], a1 = b.amp[1], a2 = b.amp[2], br = b.breath;
+    for (int j = 0; j < m; ++j) {
+        ph += inc;
+        const float p = (float)ph * kInvPhase, q = 1.0f - p, w = q * q;
+        float y = a0 * sinCycles(p * r0) + a1 * sinCycles(p * r1) + a2 * sinCycles(p * r2);
+        if (br > 0.0f) y += br * dsp::white(seed);
+        buf[j] = w * y;
+    }
+    v.ph[0] = ph;
+    v.seed = seed;
+}
+
 // FOLD: a sine-to-triangle source through a sine folder, sin(2 pi (foldA x + foldBias)). The folder's output stays band-limited to about
 // (pi/2 gain + 1) harmonics, so setBlock caps the gain by pitch instead of oversampling; foldBias tilts it toward the even harmonics.
 __attribute__((noinline)) void foldBlock(Voice& v, float* buf, int m) {
@@ -481,6 +535,47 @@ PRISM_COLD void setBlock(Voice& v, const Patch& P, const ModIn& mod) {
             }
             break;
         }
+        case kAdditive: {
+            const float want = 1.0f + (float)(kPartials - 1) * shape;               // partials asked for (the last one fades in)
+            const float fit = 0.45f / cyc;                                           // partials under 0.45 of the rate
+            const float top = want < fit ? want : fit;
+            b.np = (int)top + 1 > kPartials ? kPartials : (int)top + 1;
+            const float slope = 2.5f * (1.0f - timbre);                               // 2.5: dark, 0: every partial at the fundamental's level
+            const float even = morph < 0.5f ? 2.0f * morph : 1.0f;                    // 0: odd partials only (hollow)
+            const float odd = morph < 0.5f ? 1.0f : 2.0f - 2.0f * morph;              // 1: even partials only over the fundamental (octaves)
+            float pw = 0.0f;
+            for (int k = 0; k < b.np; ++k) {
+                const int h = k + 1;
+                float a = ex2(-slope * lean::fastLog2((float)h)) * (h == 1 ? 1.0f : (h & 1 ? odd : even));
+                if ((float)h > top) a *= top - (float)(h - 1);                       // the last partial's share
+                b.amp[k] = a;
+                pw += a * a;
+            }
+            const float norm = 0.8f / sqrtf(pw > 1e-6f ? pw : 1.0f);
+            for (int k = 0; k < b.np; ++k) b.amp[k] *= norm;
+            if (b.np & 1) b.amp[b.np++] = 0.0f;                                       // even, for addBlock's pairs (kPartials is even)
+            b.inc[0] = incOf(cyc);
+            b.n = 1;
+            break;
+        }
+        case kFormant: {
+            const float pos = shape * (float)(kVowels - 1);
+            const int i = (int)pos < kVowels - 1 ? (int)pos : kVowels - 2;
+            const float f = pos - (float)i, shift = ex2(1.2f * (timbre - 0.5f));    // TIMBRE: the formants 0.66 .. 1.5 times
+            const float hz = cyc * P.sr;
+            float tot = 0.0f;
+            for (int k = 0; k < kFormants; ++k) {
+                const float fhz = fclamp((kVowelHz[i][k] + f * (kVowelHz[i + 1][k] - kVowelHz[i][k])) * shift, 0.0f, 0.45f * P.sr);
+                b.ratio[k] = fhz / hz;
+                b.amp[k] = kFormantLevel[k];
+                tot += kFormantLevel[k];
+            }
+            for (int k = 0; k < kFormants; ++k) b.amp[k] *= 1.4f / tot;
+            b.breath = 0.6f * morph;
+            b.inc[0] = incOf(cyc);
+            b.n = 1;
+            break;
+        }
         default: {   // kWavetable
             const int bank = (int)fclamp(shape * (float)kWtBanks, 0.0f, (float)(kWtBanks - 1));
             const uint32_t wobInc = (uint32_t)((0.3f + 2.7f * morph) * P.invSr * (float)kCtl * 4294967296.0f);
@@ -610,6 +705,8 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                     case kPwm: stepBlock<kPwm>(v, buf, m); break;
                     case kSupersaw: stepBlock<kSupersaw>(v, buf, m); break;
                     case kFold: foldBlock(v, buf, m); break;
+                    case kAdditive: addBlock(v, buf, m); break;
+                    case kFormant: formantBlock(v, buf, m); break;
                     case kChip:
                         if (!v.b.table) { stepBlock<kPwm>(v, buf, m); break; }
                         wtBlock(v, buf, m);
@@ -655,6 +752,8 @@ PRISM_COLD float cost(const void* patch) {
         case kSupersaw: c += 0.17f * (float)P.saws; break;
         case kFold: c += 0.5f; break;
         case kChip: c += 0.35f; break;
+        case kAdditive: c += 0.46f + 0.06f * (1.0f + (float)(kPartials - 1) * P.shape); break;   // about 0.06 u a partial
+        case kFormant: c += 0.7f; break;
         default: c += 0.32f; break;
     }
     return c;
@@ -716,6 +815,8 @@ const Preset kPresets[] = {
     {"GLASS",    {kWavetable, 100,  600, 300,   0,   0, 720, 400,    850, 100, kLp,      200, 300, 300,   0, 200,    1, 420,   0, 200,  500,  0, kToPitch,  kSine}},
     {"FOLD PLUCK", {kFold,    300,  550, 150,   0,   0, 600, 400,    800, 150, kLp,      300, 300, 400,   0, 300,    1, 600,   0, 200,  500,  0, kToPitch,  kSine}},
     {"CHIP ARP", {kChip,      400,  400, 650,   0,   0, 720,   0,   1000,   0, kLp,        0, 400, 500,   0,   0,    1, 700,   0, 150,  500,  0, kToPitch,  kSine}},
+    {"DRAWBAR",  {kAdditive,  300,  550, 700,   0,   0, 600,   0,    900,   0, kLp,        0, 400, 500,   0,   0,    5, 900, 800, 120,  550, 60, kToPitch,  kSine}},
+    {"CHOIR",    {kFormant,     0,  500, 150,   0,   0, 480,   0,    800, 100, kLp,       0, 400, 300,   0,   0,  300, 1600, 700, 900,  450, 80, kToPitch,  kSine}},
 };
 const int kPresetCount = (int)(sizeof kPresets / sizeof kPresets[0]);
 

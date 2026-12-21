@@ -418,6 +418,8 @@ const Kernel kKernels[] = {
     {"engine.prism.wavetable", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("GLASS")->v); }, [] { lane.block(); }},
     {"engine.prism.fold", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("FOLD PLUCK")->v); }, [] { lane.block(); }},
     {"engine.prism.chip", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("CHIP ARP")->v); }, [] { lane.block(); }},
+    {"engine.prism.additive", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("DRAWBAR")->v); }, [] { lane.block(); }},
+    {"engine.prism.formant", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("CHOIR")->v); }, [] { lane.block(); }},
 };
 
 // SysTick runs from QEMU's virtual clock; under -icount shift=S an instruction is 2^S ns and the 25 MHz SysTick ticks every 40 ns
