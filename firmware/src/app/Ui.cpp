@@ -769,6 +769,7 @@ void Ui::addKey() {
     {
         const AudioHold hold(engine_);   // the sequencer reads the lane's steps and locks: it sees all of it, or none
         lost = applyPrint(g, li, plan, old, nOld);
+        tp_.reread = (uint16_t)(tp_.reread | 1u << li);   // (the step before read its next step as it was, #456)
     }
     t.add("LANE ").num(li + 1).add(" PRINTED" GLYPH_DOT);
     if (plan.cut) t.add("FIRST ").num(plan.len).add(" OF ").num(plan.window).add(" STEPS");   // (a Ground longer than a lane: its first pass)
