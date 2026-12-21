@@ -124,6 +124,8 @@ line in `docs/CHANGE_MANIFEST.md`.
 | Kernel | Ceiling | Why |
 |---|---|---|
 | seq.step | 18000 | The sequencer's worst block (K4: 8.9 u on the board at about 2.5 cycles per instruction). Architecture's proposal, 2026-12-21; levers: a "has locks" step flag, one event fill per step |
+| seq.step.fill | 27738 | The FILL peak (bar's last step at Peak, thirty notes queued): count at the ceiling's adoption plus 3% |
+| stress.step.late | 183132 | The bound the governor must assume (no prebuild): count at adoption plus 3% |
 
 ## CI cost
 

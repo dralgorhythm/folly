@@ -175,6 +175,10 @@ def main(argv):
         elif check and not s:
             print(f"FAIL {k}: no row in docs/LEDGER.md (## Kernels): add one with this count")
             bad += 1
+    for k in caps:
+        if k not in counts:
+            print(f"FAIL {k}: a Kernel ceilings row (docs/LEDGER.md) no kernel measures: rename or remove it (a dead ceiling guards nothing)")
+            bad += 1
     for k in stored:
         if check and k not in counts:
             print(f"FAIL {k}: a docs/LEDGER.md row no kernel measures any more: remove it (a removed row needs a CHANGE_MANIFEST line)")
