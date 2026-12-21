@@ -74,5 +74,6 @@ The device's messages say what happened; this page says how. Every page key open
 | SHIFT | hold | anywhere | the other half of a key (SHIFT + it) |
 | lane keys 1-10 | press | HOME | play the lane's sound and select the lane |
 | lane keys 1-10 | SHIFT + | HOME | select the lane without playing it |
-| lane keys 1-10 | press | STEP | steps 1-8 of the page on or off; 9 and 10 page back and on |
+| lane keys 1-10 | press | STEP | a KEY or CHORD lane: ten notes from BASE (stopped: written at the cursor, which moves on; REC: written where played); a FREE lane: steps 1-8 of the page on or off, 9 and 10 page back and on |
+| lane keys 1-10 | SHIFT + | STEP | select the lane |
 | lane keys 1-10 | press | anywhere | select the lane |
