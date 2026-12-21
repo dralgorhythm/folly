@@ -3448,9 +3448,21 @@ static void testFactoryProjects() {
     Rig r;
     r.memory();
     r.turn(4, -1); ok(r.ui->slot() == -1 && r.val(4) == "F3" && r.label(4) == "ROW", "ROW goes on past slot 1 to the factory: " + r.val(4));
-    r.turn(4, -5); ok(r.ui->slot() == -kFactoryProjects && r.val(4) == "F1", "and stops at F1");
-    r.key(Key::Up); ok(r.ui->slot() == -kFactoryProjects, "so does the up key");
+    r.turn(4, -2); ok(r.ui->slot() == -kFactoryProjects && r.val(4) == "F1", "F1 tops the factory");
+    r.turn(4, -5); ok(r.ui->slot() == kNewSlot && r.val(4) == "NEW", "and NEW tops the list: " + r.val(4));
+    r.key(Key::Up); ok(r.ui->slot() == kNewSlot, "so does the up key");
+    // NEW deals a song from a Starter (design 13, L15): the knob picks it, OK deals it, one undo takes it back
+    ok(r.label(5) == "STARTER" && r.val(5) == "PORCH LIGHT", "NEW's knob names the Starter it deals: " + r.val(5));
+    r.turn(5, 1); ok(r.ui->starter() == 1 && r.val(5) != "PORCH LIGHT", "and turns to the next: " + r.val(5));
+    r.turn(5, -1);
     r.pj->bpm = 77;
+    r.key(Key::Ok);
+    ok(std::string(r.pj->name) == "PORCH LIGHT" && r.pj->key == 2 && r.pj->bpm != 77 && has(r.toast(), "PORCH LIGHT DEALT") && has(r.toast(), "UNDOES"), "OK deals it, in its own key: " + r.toast());
+    ok(r.ui->starter() == 1 && r.ui->loadedSlot() == kNewSlot, "and the knob moves on to the next Starter");
+    r.shiftKey(Key::Ok); ok(has(r.toast(), "PICK A CARD SLOT") && std::string(r.pj->name) == "PORCH LIGHT", "saving over NEW is refused and says where: " + r.toast());
+    r.key(Key::Clear); ok(has(r.toast(), "PICK A CARD SLOT") && r.ui->deleteAsked() == -1, "and so is a delete: " + r.toast());
+    r.shiftKey(Key::Clear); ok(r.pj->bpm == 77, "SHIFT + CLEAR takes the deal back");
+    r.key(Key::Down); ok(r.ui->slot() == -kFactoryProjects, "F1 comes next");
     r.key(Key::Ok); ok(r.pj->bpm == 118 && std::string(r.pj->name) == "DEMO" && has(r.toast(), "DEMO LOADED") && has(r.toast(), "UNDOES"), "OK loads it: " + r.toast());
     r.shiftKey(Key::Clear); ok(r.pj->bpm == 77 && r.ui->loadedSlot() == kNoSlot, "SHIFT + CLEAR goes back to what was there");
     r.key(Key::Down); r.key(Key::Ok); ok(r.pj->bpm == 132, "F2");

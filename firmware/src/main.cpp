@@ -275,6 +275,12 @@ class BoardServices : public app::Services {
         if (i == 0 && samples->count > firstCardSample) pickCardDrums(pj, *samples, firstCardSample);
         afterLoad(pj);
     }
+    void loadStarter(uint16_t card, app::Project& pj) override {
+        beforeLoad();
+        app::makeNewProject(pj);
+        app::dealStarter(pj, card, 0, true);
+        afterLoad(pj);
+    }
     bool undoSave(int slot) override { return board::card.undoSave(slot); }
     const app::Project* peekSlot(int slot, int& missing) override {
         return board::card.loadSlot(slot, *scratchProject, *scratchProject, *samples, missing) ? scratchProject : nullptr;   // (the scratch is where a read ends up anyway)

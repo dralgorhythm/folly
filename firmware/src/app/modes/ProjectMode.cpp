@@ -3,12 +3,15 @@
 #include "app/Fmt.h"
 #include "app/MidiMap.h"
 #include "app/Panel.h"
+#include "app/Cards.h"
+#include "app/Starters.h"
 #include "audio/Sounds.h"
 
 namespace app {
 
 bool ProjectMode::info() const { return p_.ps.mode == Mode::Info; }
 bool ProjectMode::exportRow() const { return !info() && p_.slot_ >= kCardSlots; }
+bool ProjectMode::newRow() const { return !info() && p_.slot_ == kNewSlot; }
 int ProjectMode::sub() const { return info() ? 1 : exportRow() ? 2 : 0; }
 
 void ProjectMode::bindings(Bind b[8]) const {
@@ -24,6 +27,7 @@ void ProjectMode::bindings(Bind b[8]) const {
     }
     setBind(b, 4, CardSlot);
     if (exportRow()) { setBind(b, 5, ExportSong); setBind(b, 6, ExportKindB); }
+    if (newRow()) setBind(b, 5, StarterPick);
 }
 
 bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
@@ -34,6 +38,7 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
         case CardSlot: {
             SlotInfo si;
             if (p_.slot_ >= kCardSlots) { c.label.add("ROW"); c.value.add("EXPORT"); return true; }
+            if (p_.slot_ == kNewSlot) { c.label.add("ROW"); c.value.add("NEW"); return true; }
             if (p_.slot_ < 0) {
                 c.label.add("ROW");
                 c.value.ch('F').num(p_.slot_ + kFactoryProjects + 1);
@@ -47,6 +52,10 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
         case ClockSrc:   // the project's clock (the GLOBAL page's CLOCK until the L11 cut; every sound holds the same value, sound 0's is read)
             c.label.add(pageDef(PG_GLOB).p[kGlobClock].name);
             formatParam(c.value, PG_GLOB, kGlobClock, audio::sounds::clockSource(pj), nullptr);
+            return true;
+        case StarterPick:   // the Starter the NEW row deals: its card's name
+            c.label.add("STARTER");
+            c.value.upper(cardById(kStarters[p_.starter_].card)->name);
             return true;
         case MidiShared: {
             const int ch = pj.sounds[midiLane()].midiCh, n = ch ? lanesOnChannel(pj, ch) : 0;
@@ -64,7 +73,8 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
 bool ProjectMode::apply(const Bind& bd, int d) {
     const int sg = signOf(d);
     switch (bd.id) {
-        case CardSlot: p_.slot_ = clampi(p_.slot_ + sg, -kFactoryProjects, kCardSlots); return true;   // (kCardSlots: the EXPORT row)
+        case CardSlot: p_.slot_ = clampi(p_.slot_ + sg, kNewSlot, kCardSlots); return true;   // (kCardSlots: the EXPORT row)
+        case StarterPick: p_.starter_ = clampi(p_.starter_ + sg, 0, kStarterCount - 1); return true;
         case ExportSong: p_.exportSession().setSong(clampi(p_.exportSession().song() + sg, 0, kGrounds - 1)); return true;
         case ExportKindB: p_.exportSession().setKind(clampi(p_.exportSession().kind() + sg, 0, kExportKinds - 1)); return true;
         case ClockSrc: {
@@ -81,7 +91,8 @@ bool ProjectMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     switch (bd.id) {
         case ExportSong: value = p_.exportSession().song(); lo = 0; hi = kGrounds - 1; return true;
         case ExportKindB: value = p_.exportSession().kind(); lo = 0; hi = kExportKinds - 1; return true;
-        case CardSlot: value = p_.slot_; lo = -kFactoryProjects; hi = kCardSlots; return true;
+        case CardSlot: value = p_.slot_; lo = kNewSlot; hi = kCardSlots; return true;
+        case StarterPick: value = p_.starter_; lo = 0; hi = kStarterCount - 1; return true;
         case ClockSrc: value = audio::sounds::clockSource(p_.project()); lo = pageDef(PG_GLOB).p[kGlobClock].min; hi = pageDef(PG_GLOB).p[kGlobClock].max; return true;
         default: return false;
     }
@@ -92,7 +103,7 @@ bool ProjectMode::key(Key k) {
         case Key::Up: case Key::Down: {   // the list's row
             const int dir = k == Key::Up ? -1 : 1;
             if (info()) row_ = clampi(row_ + dir, 0, kLanes);
-            else p_.slot_ = clampi(p_.slot_ + dir, -kFactoryProjects, kCardSlots);
+            else p_.slot_ = clampi(p_.slot_ + dir, kNewSlot, kCardSlots);
             p_.dirty();
             return true;
         }

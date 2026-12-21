@@ -66,7 +66,8 @@ class Panel {
    public:
     // ---- the rest of the shared panel state (not nav/edit, but read and written across the shell and more than one mode)
     int16_t loaded_[kSounds] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};   // the preset each sound last loaded in BROWSE (the list's tags)
-    int slot_ = 0;                     // the card slot the load/save/delete act on (PROJECT)
+    int slot_ = 0;                     // the card slot the load/save/delete act on (PROJECT); kNewSlot: a new song
+    int starter_ = 0;                  // the Starter MEMORY's NEW row deals next, 0..kStarterCount-1 (it moves on after each deal, as a deck does)
     bool autoDegrade_ = true;          // the CPU governor is on (MIXER; the engine reads it)
     int previewPending_ = -1;          // a synth preset about to audition (BROWSE), after the knob settles
     uint32_t previewAt_ = 0;

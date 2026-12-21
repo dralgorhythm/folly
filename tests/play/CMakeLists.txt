@@ -20,7 +20,7 @@ if(NOT FW_ENGINES_PROPS)   # on its own (the WASM side): the same properties tes
 endif()
 set_source_files_properties(${FW_ENGINES} PROPERTIES ${FW_ENGINES_PROPS})
 file(GLOB FW_WORLDS CONFIGURE_DEPENDS ${FW}/worlds/*.cpp)   # the world registry the sequencer runs (W00)
-set(PLAY_SRCS ${FW}/app/Model.cpp ${FW}/app/FactoryProjects.cpp ${FW}/app/DemoSet.cpp ${FW_ENGINES} ${FW}/app/Params.cpp ${FW}/app/SampleLib.cpp ${FW}/app/CostBridge.cpp ${FW}/app/Ui.cpp ${FW}/app/Print.cpp
+set(PLAY_SRCS ${FW}/app/Model.cpp ${FW}/app/FactoryProjects.cpp ${FW}/app/Starters.cpp ${FW}/app/DemoSet.cpp ${FW_ENGINES} ${FW}/app/Params.cpp ${FW}/app/SampleLib.cpp ${FW}/app/CostBridge.cpp ${FW}/app/Ui.cpp ${FW}/app/Print.cpp
     ${FW}/app/Panel.cpp ${FW}/app/Bindings.cpp ${FW}/app/modes/StepTracker.cpp ${FW}/app/modes/StepMode.cpp ${FW}/app/modes/SoundMode.cpp ${FW}/app/modes/MixerMode.cpp
     ${FW}/app/modes/PlayMode.cpp ${FW}/app/modes/ProjectMode.cpp ${FW}/app/modes/Views.cpp ${FW}/app/modes/BrowseMode.cpp ${FW}/app/modes/SaveMode.cpp
     ${FW}/app/modes/FxMode.cpp ${FW}/app/modes/RecordMode.cpp ${FW}/app/modes/WorldMode.cpp ${FW}/app/modes/ListenMode.cpp ${FW}/app/Sequencer.cpp ${FW_WORLDS} ${FW}/app/MidiExport.cpp ${FW}/app/Slicer.cpp ${FW}/app/Looper.cpp
@@ -63,7 +63,7 @@ else()
     target_link_libraries(cards_play_test PRIVATE play_core)
     add_test(NAME cards_play COMMAND cards_play_test)
     # the twelve Starters (issue #164): each deals a valid project whose lanes all sound, at its tempo, inside the voice budget (design 16 E7)
-    add_executable(starters_test test_starters.cpp ${FW}/app/Starters.cpp)
+    add_executable(starters_test test_starters.cpp)
     target_link_libraries(starters_test PRIVATE play_core)
     add_test(NAME starters COMMAND starters_test)
     # the race harness under the sanitizers (its own copy of the sources, so the gate above stays at full speed)

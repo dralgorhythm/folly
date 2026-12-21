@@ -44,6 +44,10 @@ struct Str {
         s[n] = 0;
         return *this;
     }
+    Str& upper(const char* t) {   // `t` in capitals, as the panel writes names (a card's "Porch Light" is PORCH LIGHT)
+        while (t && *t) ch(*t >= 'a' && *t <= 'z' ? (char)(*t++ - 32) : *t++);
+        return *this;
+    }
     // A signed integer in decimal.
     Str& num(long v) {
         char b[24];

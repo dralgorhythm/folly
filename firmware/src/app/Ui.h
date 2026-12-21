@@ -113,6 +113,7 @@ class Ui : public Panel, public ViewSource {
     int lockIdx() const { return ps.lockIdx; }
     int slot() const { return slot_; }
     int loadedSlot() const { return loadedSlot_; }
+    int starter() const { return starter_; }   // the Starter MEMORY's NEW row deals next
     bool exporting() const { return exportSess_.running(); }
     const char* exportNote() const { return exportSess_.note(); }   // how the last one ended, on EXPORT until the next
     const char* exportPlace() const { return exportSess_.place(); }

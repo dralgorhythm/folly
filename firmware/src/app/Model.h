@@ -563,6 +563,7 @@ using namespace v10;   // the flip: v10 is the model (the namespace goes when th
 // The factory's projects (DEMO first), the boot and NEW projects, the demo play-through's and the board's stress scene, written on the v10 model
 // (FactoryProjects.cpp, X06).
 constexpr int kFactoryProjects = 3;   // in the firmware, ahead of the card's slots on PROJECT
+constexpr int kNewSlot = -kFactoryProjects - 1;   // MEMORY's first row, above the factory's: a new song dealt from a Starter (design 13, L15)
 const char* factoryProjectName(int i);
 void makeFactoryProject(int i, Project& pj);
 void makeDefaultProject(Project& pj);
