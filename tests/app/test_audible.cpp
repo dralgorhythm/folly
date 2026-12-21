@@ -167,8 +167,7 @@ void testKickLocksItsPump() {
     expect("DUCK DEPTH", "locked on the kick's own steps", base, turned);
 }
 
-// LEVEL is a fader on a sampler lane too: the same sound, lower by what it says, also through a driven amp
-<<<<<<< HEAD
+// LEVEL is a fader on every lane: the same sound, lower by what it says, also through a driven amp
 void testFader() {
     static Project base, turned;
     for (const core::UnitId unit : {core::unit::Sampler, core::unit::Prism})
@@ -190,26 +189,6 @@ void testFader() {
                 ++failures;
                 printf("  FAIL %s %s 12 dB down%s: %.1f dB\n", unit == core::unit::Sampler ? "a sampler's" : "a synth's", trim ? "trim" : "LEVEL", amp ? " through its amp" : "", db);
             }
-=======
-void testSamplerFader() {
-    static Project base, turned;
-    for (const int amp : {0, 2}) {
-        scene(base, core::unit::Sampler);
-        base.sounds[kKick].mute = 1;
-        base.fx.amp[kTone][0] = (int16_t)amp;
-        base.sounds[kTone].colour[col::LEVEL] = -200;   // (under the limiter)
-        turned = base;
-        turned.sounds[kTone].colour[col::LEVEL] = -320;
-        const std::vector<float> x = render(base), y = render(turned);
-        double a = 0, b = 0;
-        for (size_t i = 0; i < x.size(); ++i) { a += x[i] * x[i]; b += y[i] * y[i]; }
-        const double db = 10 * log10((b + 1e-20) / (a + 1e-20));
-        ++checks;
-        if (fabs(db + 12) < 0.1) continue;
-        ++failures;
-        printf("  FAIL a sampler's LEVEL 12 dB down%s: %.1f dB\n", amp ? " through its amp" : "", db);
-    }
->>>>>>> origin/main
 }
 }  // namespace
 
@@ -219,11 +198,7 @@ int audibleFailures() {
     if (changeDb(a, a) > -150) { printf("  FAIL the same song renders differently twice\n"); return 1; }
     testColour(core::unit::Prism, "COLOUR");
     testColour(core::unit::Sampler, "a sampler's COLOUR");
-<<<<<<< HEAD
     testFader();
-=======
-    testSamplerFader();
->>>>>>> origin/main
     testFx();
     testKickLocksItsPump();
     printf("audible: %d of %d settings change the sound\n", checks - failures, checks);
