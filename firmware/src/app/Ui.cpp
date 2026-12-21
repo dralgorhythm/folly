@@ -384,6 +384,7 @@ int Ui::face() const {
     const Place p = place();
     if (p == Place::Step) return stepMode_.sub() == 0 ? 0 : stepMode_.sub() == 2 ? 1 : 2;
     if (p == Place::World) return worldMode_.slot();   // its faces are the two slots, A and B
+    if (p == Place::Fx) return fxMode_.face();         // DESK, SLOTS
     if (p == Place::Excite || p == Place::Body || p == Place::Colour) {
         const UnitId e = sound().engine;
         for (int i = 0, n = facesOf(p, e); i < n; ++i)
@@ -405,6 +406,7 @@ bool Ui::stepFace(int dir) {
     const Place p = place();
     soundMode_.endEdit();
     if (p == Place::Step) stepMode_.setFace(f);
+    else if (p == Place::Fx) fxMode_.setFace(f);
     else setMode(Mode::Sound, faceOf(p, sound().engine, f).page);
     say(faceOf(p, sound().engine, f).name);
     return true;
@@ -510,6 +512,10 @@ void Ui::keyDown(Key k) {
             recUsed_ = false;
             dirty();
             return;
+        case Key::ModK:   // FX: opens on its release, unless it threw a lane while held
+            fxDown_ = true;
+            fxThrew_ = false;
+            return;
         case Key::Count: return;
         default: pressKey(k); return;
     }
@@ -534,6 +540,41 @@ void Ui::keyUp(Key k) {
     if (k == Key::Shift) { ps.shift = false; dirty(); }
     if (k == Key::Fill && fillHold_ != FH_NONE) { tp_.fill = 0; postFill(FH_NONE); dirty(); }
     if (k == Key::StepK && temp_.held()) tempUp();
+    if (k == Key::ModK && fxDown_) {
+        fxDown_ = false;
+        for (uint32_t& t : throwTapped_) t = 0;
+        if (!fxThrew_) pressKey(Key::ModK);
+    }
+}
+
+// THROW (design 12.2, T24; latch: research/effects-multifx-borrow.md B5). The lane's send on the slot goes full while held (fx::FxSection::setThrow).
+void Ui::throwKey(int lane) {
+    const int s = ps.shift ? 1 : 0;
+    const uint32_t bit = 1u << lane;
+    fxThrew_ = true;
+    Text t;
+    t.add("LANE ").num(lane + 1);
+    if (throwLatch_[s] & bit) {   // latched: this press lets it go
+        throwLatch_[s] &= ~bit;
+        throwHeld_[s] &= ~bit;
+        throwSet(lane, s, false);
+        t.add(" THROW OFF");
+    } else if (throwTapped_[s] & bit) {   // again in the same hold: it stays thrown
+        throwLatch_[s] |= bit;
+        throwSet(lane, s, true);
+        t.add(" THROW LATCHED");
+    } else {
+        throwHeld_[s] |= bit;
+        throwTapped_[s] |= bit;
+        throwSet(lane, s, true);
+        t.add(" THROWN TO ").ch(s ? 'B' : 'A');
+    }
+    say(t.c_str());
+}
+
+void Ui::throwSet(int lane, int slot, bool on) {
+    engine_.throwSend(lane, slot, on);
+    dirty();
 }
 
 // TEMP let go: everything it moved goes home on the project's TEMP LAND line (the audio interrupt lands it, app/Temp.h). Stopped, or with the
@@ -1100,6 +1141,7 @@ void Ui::layerDown(int i) {
     clearDown_ = false;
     deleteAsked_ = -1;
     if (ps.mode == Mode::Save) return;
+    if (fxDown_ && i < kLanes) { throwKey(i); return; }   // FX held: THROW
     if (tracker()) { stepMode_.layerDown(i); return; }
     const bool lockedSound = ps.lockOn && PanelState::modeLocksOnPages(ps.mode) && i < 8;
     if (!lockedSound && (ps.mode != Mode::Step || i >= 8)) { pressLayer(i); return; }
@@ -1111,6 +1153,13 @@ void Ui::layerDown(int i) {
 }
 
 void Ui::layerUp(int i) {
+    for (int s = 0; s < cap::kSendSlots; ++s) {   // a held throw ends with its key (a latched one stays)
+        const uint32_t bit = 1u << i;
+        if (!(throwHeld_[s] & bit)) continue;
+        throwHeld_[s] &= ~bit;
+        if (!(throwLatch_[s] & bit)) throwSet(i, s, false);
+        return;
+    }
     settle();   // (a held step a pattern switch made too long for its lane is let go)
     const PanelState::Hold h = ps.held;
     ps.held.off();
