@@ -140,7 +140,7 @@ class Card {
     void finishPresetReplace();
     bool start();             // the card, the volume, and nothing known about either
     bool startAfterFault();
-    static void allocateCheck();
+    static void allocateOnce();   // what the card check and the phrases need later
     bool mounted_ = false, readOnly_ = false, checked_ = false;
     bool starting_ = false;   // start() is finishing a preset replace: a fault in it is not a reason to start again
     bool away_ = false;       // the card is out, or did not start: poll() looks for it

@@ -71,7 +71,11 @@ bool readOne(const char* path, uint32_t seed, uint32_t size, SoakError bad) {
 }
 }  // namespace
 
+static app::Project* gOut = nullptr;   // where a saved project is loaded back to
+void soakInit() { if (!gOut) gOut = new app::Project; }
+
 void soakStart(uint32_t rounds) {
+    soakInit();
     memset(&soakStatus, 0, sizeof(soakStatus));
     memset(gTable, 0, sizeof(gTable));
     soakStatus.target = rounds;
@@ -115,7 +119,7 @@ void soakStep(const app::Project& pj, app::Project& scratch, const app::SampleLi
         ++soakStatus.projectSaves;
         app::SlotInfo info;
         if (!card.slotInfo(kPresetSlot, info)) { fail(SoakError::ProjectLoad, 1); return; }
-        static app::Project* out = new app::Project;
+        app::Project* const out = gOut;
         int missing = 0;
         if (!card.loadSlot(kPresetSlot, *out, scratch, lib, missing)) { fail(SoakError::ProjectLoad, 2); return; }
         if (card.loadFellBack()) { fail(SoakError::ProjectLoad, 3); return; }

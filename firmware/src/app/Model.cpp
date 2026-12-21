@@ -1,6 +1,7 @@
 #include "app/Model.h"
 
 #include "app/Kit.h"
+#include "app/Row.h"
 
 #include "app/SampleLib.h"
 #include "core/ParamDef.h"
@@ -408,6 +409,7 @@ void sanitize(Project& pj, ParamsOf paramsOf) {
     clampTo(pj.tempRelease, 0, kTempReleases - 1);
     clampTo(pj.tempLand, 0, kTempLands - 1);
     clampTo(pj.clock, lim::kClock.lo, lim::kClock.hi);
+    sanitizeRow(pj);
     int nColour = 0;
     const core::ParamDef* colour = paramsOf ? paramsOf(core::unit::Colour, &nColour) : nullptr;
     for (Sound& s : pj.sounds) {
@@ -515,7 +517,7 @@ void samplesUsed(const Project& pj, bool* used, int count) {
     for (int i = 0; i < count; ++i) used[i] = false;
     for (int l = 0; l < cap::kLanes; ++l) {
         const Sound& so = pj.sounds[l];
-        if (!samplerSound(so)) continue;
+        if (!core::playsSample(so.engine)) continue;
         if (so.params[0] >= 0 && so.params[0] < count) used[so.params[0]] = true;
         for (const Ground& g : pj.grounds)
             for (int i = 0; i < g.nLocks; ++i) {
@@ -539,7 +541,7 @@ void remapSamples(Project& pj, const int16_t* map, int count) {
     auto remap = [&](int16_t& v) { if (v >= 0 && v < count && map[v] >= 0) v = map[v]; };
     for (int l = 0; l < cap::kLanes; ++l) {
         Sound& so = pj.sounds[l];
-        if (!samplerSound(so)) continue;
+        if (!core::playsSample(so.engine)) continue;
         remap(so.params[0]);
         for (Ground& g : pj.grounds)
             for (int i = 0; i < g.nLocks; ++i)
