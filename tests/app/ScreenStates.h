@@ -286,6 +286,18 @@ inline const ScreenStateList& screenStates() {
         {"world_fireflies", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(3); r.ui->layerUp(3); r.play(4 * 375); r.key(Key::Osc1); }},
         {"world_sandpile", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(4); r.ui->layerUp(4); r.play(6 * 375); r.key(Key::Osc1); }},
         {"world_empty", [](Rig& r) { r.key(Key::Osc1); }},
+        // LISTEN (U05): the demo's kick (DRUM) with PITCH on the bar and DECAY on velocity (one turned down), the points getting something now;
+        // and a sound with no listen points
+        {"listen_drum", [](Rig& r) {
+             makeDemo(*r.pj);
+             Sound& s = r.pj->sounds[0];
+             s.listens[0] = Listen{LSRC_ZERO, 0, 0, LM_SMOOTH, 600};
+             s.listens[1] = Listen{LSRC_VEL, 0, 0, LM_PER_HIT, -400};
+             s.listens[3] = Listen{LSRC_WORLD, 0, 1, LM_PER_BAR, 250};
+             r.sv.listenNow[0] = 0.42f; r.sv.listenNow[1] = -0.31f; r.sv.listenNow[3] = 0.12f;
+             r.key(Key::Amp);
+         }},
+        {"listen_none", [](Rig& r) { r.key(Key::Amp); }},
         // SHIFT held alone (C2): the panel map, on HOME and on STEP (their own SHIFT rows); SHIFT + a turn: no map, the knobs say FAST
         {"shift_map", [](Rig& r) { r.ui->keyDown(Key::Shift); r.sv.now += 400; r.ui->tick(); }},
         {"shift_map_step", [](Rig& r) { r.stepNext(); r.ui->keyDown(Key::Shift); r.sv.now += 400; r.ui->tick(); }},

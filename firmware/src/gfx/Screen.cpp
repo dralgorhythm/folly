@@ -8,7 +8,10 @@
 #include "app/Panel.h"
 #include "app/Roles.h"
 #include "app/Theory.h"
+#include "app/ListenFrom.h"
+#include "app/modes/ListenMode.h"
 #include "app/modes/SoundMode.h"
+#include "audio/Listens.h"
 #include "app/modes/Views.h"
 #include "engines/ColourParams.h"
 #include "engines/Registry.h"
@@ -85,6 +88,7 @@ static void drawFx(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 static void drawSave(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 static void drawRecord(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 static void drawWorld(Canvas&, const Ui&, const UiFrameState&, uint32_t);
+static void drawListen(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 
 // One table per Mode (order matches enum class Mode): the view's draw entry point, its accent, and its corner name.
 struct ModeView {
@@ -105,8 +109,9 @@ static constexpr ModeView kModeViews[] = {
     {drawRecord,   0xff5a5a, "REC"},
     {drawInfo,     0xc9d3d9, "INFO"},
     {drawWorld,    0xf0c060, "WORLD"},   // the scene itself is views::kWorld's (drawScreen); this row draws what sits on it
+    {drawListen,   0x8ce0d0, "LISTEN"},
 };
-static_assert(sizeof(kModeViews) / sizeof(kModeViews[0]) == (int)Mode::World + 1, "one row per Mode, in enum order");
+static_assert(sizeof(kModeViews) / sizeof(kModeViews[0]) == (int)Mode::Listen + 1, "one row per Mode, in enum order");
 
 static uint32_t modeAccent(Mode m) { return kModeViews[(int)m].accent; }
 // A descriptor face (U02) takes its key's colour: EXCITE as the oscillators, BODY as the filters, COLOUR as GRIT (the key it sits on).
@@ -1719,6 +1724,37 @@ static void drawSave(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
 
 // WORLD (U04): the scene is drawn full-bleed by views::kWorld under the frame (drawScreen); over it, the key strip, as on HOME.
 static void drawWorld(Canvas&, const Ui&, const UiFrameState&, uint32_t) {}   // the scene is the view's; the lane pill is the frame's
+
+// LISTEN (U05): one column per listen point, centred under its DEPTH capsule and over its FROM capsule. Each column is a bipolar track: DEPTH's reach drawn dim
+// from the middle, what the point gets now drawn solid over it (live while the lane plays), the point's name over it, its source and mode under.
+static void drawListen(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
+    const ListenMode& lm = ui.listen();
+    const Sound& s = ui.project().sounds[ui.part()];
+    const int kColW = capX(1) - capX(0);   // a column is a knob column: it follows the capsules wherever they sit
+    constexpr int kTrackW = 28, kTop = 136, kHalf = 118, kMid = kTop + kHalf;
+    bool any = false;
+    for (int i = 0; i < cap::kListenPoints; ++i) any = any || lm.point(i).name;
+    if (!any) { cv.text(F::kMono400_17, kWidth / 2, kMainTop + kMainH / 2, "this sound has no listen points yet", kDim, Align::Center); return; }
+    for (int i = 0; i < cap::kListenPoints; ++i) {
+        const engines::ListenPoint& pt = lm.point(i);
+        const int cx = capX(i) + kCapW / 2;   // under its DEPTH capsule and over its FROM capsule
+        if (i) cv.fill(cx - kColW / 2, kMainTop + 8, 1, kMainH - 16, kLine);
+        if (!pt.name) { cv.text(F::kDisplay700_22, cx, 100, "-", kDim, Align::Center); continue; }
+        const Listen& l = s.listens[i];
+        const bool on = l.source != LSRC_OFF && l.depth != 0;
+        cv.text(F::kDisplay700_22, cx, 100, pt.name, on ? acc : kDim, Align::Center, kLs04);
+        cv.fill(cx - kTrackW / 2, kTop, kTrackW, 2 * kHalf, kStepOff, 255, 3);
+        cv.fill(cx - kTrackW / 2 - 6, kMid, kTrackW + 12, 1, kDim);
+        const int reach = jr(l.depth / 1000.0 * kHalf);
+        if (reach) cv.fill(cx - kTrackW / 2, reach > 0 ? kMid - reach : kMid, kTrackW, reach > 0 ? reach : -reach, acc, 70, 3);
+        const int now = jr(f.listen[i] * kHalf);
+        if (now) cv.fill(cx - kTrackW / 2 + 5, now > 0 ? kMid - now : kMid, kTrackW - 10, now > 0 ? now : -now, acc, 255, 2);
+        Text from;
+        lm.fromName(listenFrom(l), from);
+        cv.text(F::kMono600_16, cx, kTop + 2 * kHalf + 12, from.c_str(), l.source != LSRC_OFF ? kInk : kDim, Align::Center, 0, kColW - 16);
+        cv.text(F::kMono400_16, cx, kTop + 2 * kHalf + 36, ListenMode::modeName(audio::listenMode(l.mode, pt.modes)), kDim, Align::Center);
+    }
+}
 
 static void drawStepMode(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     if (ui.tracker()) drawTracker(cv, ui, f, acc); else drawStep(cv, ui, f, acc);
