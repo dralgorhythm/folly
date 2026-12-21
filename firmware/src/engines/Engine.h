@@ -65,10 +65,11 @@ struct EngineDesc {
     float (*cost   )(const void* patch);        // voice units, for the governor and the meter
     void  (*shed   )(void* patch, uint16_t mask);   // the degrade rungs this engine honours
     float (*tail   )(const void* patch);        // seconds from note-on to -60 dB at full velocity: the descriptor's decay (kernel bounds +-10%)
-    // The voice's loudness now, linear 0..1 before the lane's gain: its amplitude envelope times velocity, scaled to what it renders. A load
-    // and at most a multiply (render keeps it on the control grid); all-zero voice bytes give 0. The kernel tests hold it within 6 dB of the
-    // voice's measured peak and at 0 once render() has let the voice go. Read only when a voice must be taken or the governor ends quiet tails
-    // (audio/VoicePool.h), never per sample. Last member, so a row that leaves it out is null: unknown, which the host takes as 1.
+    // The voice's loudness now, linear, before the lane's gain: the peak of what it rendered over its last one to two dsp::Level buckets
+    // (engines/EngineDsp.h, 23 to 46 ms), at least its velocity until the first bucket has filled (a new note never reads as quiet), 0 for an
+    // all-zero or finished voice. A load: render keeps the peak, one max per voice-sample. tests/engines/test_level.cpp holds it exactly
+    // inside that window on every preset. Read only when a voice must be taken or the governor ends quiet tails (audio/VoicePool.h), never
+    // per sample. Last member, so a row that leaves it out is null: unknown, which the host takes as 1.
     float (*level  )(const void* voice);
 };
 

@@ -137,20 +137,30 @@ class VoicePool {
         return v_[pick];
     }
     // The governor's first rung (W13 B): end falling voices quieter than `below` (linear, after their client's gain), quietest first in
-    // StealRank's order, until `units` voice units are given back or none is left. Each goes through the steal fade; with every fade busy
-    // the rest wait for a later block (never a dead stop). Returns the units given back.
+    // StealRank's order, until `units` voice units are given back. Each goes through the steal fade, which renders the voice's next 64 frames
+    // now, so a call ends at most cap::kStealFades voices (one per free fade); the rest wait for a later block, never a dead stop. The pool
+    // is ranked once per call: three virtual calls a voice (held, falls, level). Returns the units given back.
     float endQuiet(float below, float units) {
+        int cand[cap::kVoices];
+        StealRank rk[cap::kVoices];
+        int nc = 0;
+        for (int i = 0; i < n_; ++i) {
+            const VoiceClient* c = own_[i].client;
+            if (!c) continue;
+            const bool held = c->voiceHeld(v_[i]);
+            if (held && !c->voiceFalls(v_[i])) continue;   // sustaining: never a tail
+            const float lvl = c->voiceLevel(v_[i]);
+            if (!(lvl < below)) continue;
+            rk[nc] = StealRank::of(held, held, lvl, own_[i].at);
+            cand[nc++] = i;
+        }
         float freed = 0.0f;
-        while (freed < units) {
-            int pick = -1;
-            StealRank best{};
-            for (int i = 0; i < n_; ++i) {
-                if (!own_[i].client) continue;
-                const StealRank k = rank(i);
-                if (!k.ranked || own_[i].client->voiceLevel(v_[i]) >= below) continue;
-                if (pick < 0 || k.before(best)) { pick = i; best = k; }
-            }
-            if (pick < 0) break;
+        for (int ended = 0; ended < cap::kStealFades && freed < units && nc > 0; ++ended) {
+            int b = 0;
+            for (int k = 1; k < nc; ++k) if (rk[k].before(rk[b])) b = k;
+            const int pick = cand[b];
+            cand[b] = cand[--nc];
+            rk[b] = rk[nc];
             VoiceClient* from = own_[pick].client;
             float* r = nullptr;
             float* l = fades_.take(from, r);
