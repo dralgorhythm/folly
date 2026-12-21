@@ -19,6 +19,9 @@ enum class Display : uint8_t {
     TenthDb,    // tenths of a dB (lo is mute when the unit says so)
     Cycle,      // thousandths of a cycle (a phase)
     Bank,       // a card wavetable bank (audio/WaveBanks.h): -1 BUILT-IN, else the pack's name for it, else the number
+    Hz,         // 0 is OFF
+    CentiHz,    // hundredths of a Hz
+    HectoHz,    // hundreds of Hz; 0 and the top are OFF (a converter at the full rate)
 };
 
 enum ParamFlag : uint8_t {

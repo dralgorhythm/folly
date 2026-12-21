@@ -191,6 +191,8 @@ void Ui::frame(UiFrameState& f) const {
     f.active = turnEnc_ >= 0 && clock_.nowMs() - turnAt_ < kTurnLitMs ? turnEnc_ : -1;
     f.shiftMap = shiftMap();
     f.hand = handDown_;
+    f.hitAgeMs = clock_.nowMs() - tp_.hitAtMs[ps.sel];
+    f.banks = status_.waveBanks();
 }
 
 bool Ui::shiftMap() const { return ps.shift && !shiftUsed_ && clock_.nowMs() - shiftAt_ >= kShiftMapMs; }

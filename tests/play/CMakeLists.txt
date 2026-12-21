@@ -23,7 +23,7 @@ set(PLAY_SRCS ${FW}/app/Model.cpp ${FW}/app/FactoryProjects.cpp ${FW}/app/Starte
     ${FW}/app/Panel.cpp ${FW}/app/Bindings.cpp ${FW}/app/modes/StepTracker.cpp ${FW}/app/modes/StepMode.cpp ${FW}/app/modes/SoundMode.cpp ${FW}/app/modes/MixerMode.cpp
     ${FW}/app/modes/PlayMode.cpp ${FW}/app/modes/ProjectMode.cpp ${FW}/app/modes/Views.cpp ${FW}/app/modes/BrowseMode.cpp ${FW}/app/modes/SaveMode.cpp
     ${FW}/app/modes/FxMode.cpp ${FW}/app/modes/HarmonyMode.cpp ${FW}/app/modes/RecordMode.cpp ${FW}/app/modes/WorldMode.cpp ${FW}/app/modes/ListenMode.cpp ${FW}/app/modes/SourceMode.cpp ${FW}/app/FactoryPhrases.cpp ${FW}/app/Sequencer.cpp ${FW}/app/Harmony.cpp ${FW}/app/WorldSlots.cpp ${FW_WORLDS} ${FW}/app/MidiExport.cpp ${FW}/app/Slicer.cpp ${FW}/app/Looper.cpp
-    ${FW}/app/ProjectFile.cpp ${FW}/app/MidiMap.cpp ${FW}/app/FxParams.cpp ${FW}/app/WaveLib.cpp ${FW}/gfx/Canvas.cpp ${FW}/gfx/Screen.cpp ${FW}/views/WorldView.cpp ${FW}/gfx/Backdrop.cpp ${FW}/gfx/fonts/Fonts.cpp)
+    ${FW}/app/ProjectFile.cpp ${FW}/app/MidiMap.cpp ${FW}/app/FxParams.cpp ${FW}/app/WaveLib.cpp ${FW}/gfx/Canvas.cpp ${FW}/gfx/Screen.cpp ${FW}/gfx/PrismFace.cpp ${FW}/views/WorldView.cpp ${FW}/gfx/Backdrop.cpp ${FW}/gfx/fonts/Fonts.cpp)
 add_library(play_core STATIC ${PLAY_SRCS})
 target_include_directories(play_core PUBLIC ${FW} ${CMAKE_CURRENT_SOURCE_DIR}/../app)
 target_compile_definitions(play_core PUBLIC DBOY_COST_LEAN=1 DBOY_PLAY_DIR="${CMAKE_CURRENT_SOURCE_DIR}")   # the firmware's cost table, as the board and the web build run
