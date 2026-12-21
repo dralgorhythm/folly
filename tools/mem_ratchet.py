@@ -96,7 +96,7 @@ def main():
               f"{growth if growth is not None else '-':>7}  {'FAIL' if why else state}")
         fails += [f"{region}: {w}" for w in why]
     if fails:
-        print("\nthe memory ratchet FAILED (docs/LEDGER.md; a looser ledger needs a line in docs/CHANGE_MANIFEST.md):")
+        print("\nthe memory ratchet FAILED (docs/LEDGER.md; a looser ledger needs a new docs/manifest/ entry):")
         for f in fails:
             print("  " + f)
         return 1

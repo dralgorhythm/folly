@@ -15,6 +15,8 @@ enum class LandKind : uint8_t {
     MuteFlip,   // lane `a` mutes or unmutes; `v` = the lane's flip count with this flip (Transport::muteFlips), so the UI can tell it is pending
     Fill,       // the FILL key: `a` = app::FillHold (none, FILL, SHIFT + FILL). Posted on the Step grid: Energy's own ramp aims at the bar line
     TempRelease,   // TEMP let go (app/Temp.h): every value it moved goes home; `v` = the release count (Transport::temp.posted), `a` = 1 for GLIDE
+    CardLand,      // card `v` lands on its table slot (app/Cards.h); `a` = the selected lane it was played with (role Selected)
+    CardLift,      // the card on table slot `a` (CardSlot) lifts; the one it covered comes back
 };
 // Where a change lands: the first step at or after the next one whose place in the Ground is on this grid. A Ground is whole bars,
 // so its place gives the bar and the beat lines however long it is.

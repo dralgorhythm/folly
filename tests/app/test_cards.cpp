@@ -10,7 +10,7 @@
 using namespace app;
 
 static const CardDef& byKey(const char* key) {
-    for (const CardDef& d : kDeck) if (!strcmp(d.key, key)) return d;
+    for (int i = 0; i < kDeckCards; ++i) if (!strcmp(kDeckKeys[i], key)) return kDeck[i];
     printf("no card %s\n", key);
     return kDeck[0];
 }

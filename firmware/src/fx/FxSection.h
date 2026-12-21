@@ -44,6 +44,7 @@ class FxSection {
     void setDuck(float releaseMs, float depth01) { duck_.set(releaseMs, depth01); }
     float duckLevel() const { return duck_.level(); }
     // PUNCH on the whole mix, after the returns and before COMP (fx/FxPunch.h): amount -1000..1000, 0 off; reso 0..1000
+    // (the project's PUNCH arrives through apply(): these are the direct hooks for tests and the browser, overwritten by the next apply)
     void setPunch(int amount, int reso) { punch_.set(amount, reso); }
     void setPunchModel(int model) { punch_.setModel(model); }   // FxPunch::Model (setup)
     bool punchRunning() const { return punch_.running(); }
@@ -58,8 +59,8 @@ class FxSection {
     FxReverb& reverb() { return reverb_; }   // tests (fx_switch's clear probe)
     // The send slots (X10b, design 12.1): A and B each hold one shared effect, DELAY, REVERB or CHORUS (one instance each, so the two never
     // hold the same: asking a slot for the other's effect swaps them). A part's send column s feeds the effect in slot s; an effect taken out
-    // of its slot hears nothing more and its tail rings out. Until the SLOTS face retires it, column 2 still feeds the chorus while the chorus
-    // sits in no slot. Control rate. Defaults A = DELAY, B = REVERB, which is today's routing bit for bit.
+    // of its slot hears nothing more and its tail rings out. Control rate. The project's own slots (FxSettings::slots, X10b) arrive through
+    // apply() whenever they move; this is the direct hook (tests, the browser). Defaults A = DELAY, B = REVERB.
     void setSlot(int slot, int eff);
     int slotEffect(int slot) const { return slotEff_[slot]; }
     // THROW (design 12.2, T24): while held, part `part`'s send on slot `slot` is full whatever its knob says; let go, the send glides back to
@@ -108,7 +109,6 @@ class FxSection {
     void pushSends(const app::FxSettings& fx);   // each effect's send target from the column of the slot that holds it
     int8_t slotEff_[cap::kSendSlots] = {DELAY, REVERB};
     uint32_t throw_[cap::kSendSlots] = {};       // a bit per part
-    static constexpr int kChorusColumn = 2;      // FxSend's CHORUS column (app::FxSettings::send), read only while the chorus has no slot
     Smooth send_[kSounds][EFFECTS];
     bool sleeping_[EFFECTS] = {true, true, true};
     int quiet_[EFFECTS] = {};

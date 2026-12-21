@@ -50,6 +50,8 @@ class HostServices : public app::Services {
     app::Project scratch;
     const app::SampleLib* lib = nullptr;   // the samples projects are written and read against (their paths go into the file)
     const app::Sequencer* seq = nullptr;   // the world slots the WORLD page draws (null: none)
+    float listenNow[cap::kListenPoints] = {};   // what the LISTEN page shows the selected lane's points getting
+    float listenOut(int, int point) override { return point >= 0 && point < cap::kListenPoints ? listenNow[point] : 0.0f; }
     bool worldView(int slot, worlds::SlotView& out) override {
         if (!seq || slot < 0 || slot >= cap::kWorldSlots) return false;
         seq->worldView(slot, out);
@@ -146,6 +148,11 @@ class HostServices : public app::Services {
     float cpuLoad() override { return load; }
     int degradeLevel() override { return level; }
     void setAutoDegrade(bool on) override { autoDeg = on; }
+    void throwSend(int lane, int slot, bool on) override {   // THROW: the bits the panel holds (a bit per lane, per send slot)
+        if (lane < 0 || lane >= 32 || slot < 0 || slot > 1) return;   // count-ok: a test double's bounds
+        thrown[slot] = on ? (thrown[slot] | (1u << lane)) : (thrown[slot] & ~(1u << lane));
+    }
+    uint32_t thrown[2] = {};   // count-ok: slots A and B
     void stopAllSound() override { ++stops; }
     int held = 0, holds = 0;   // holdAudio: open now, and how many times
     void holdAudio(bool h) override { held += h ? 1 : -1; holds += h; }

@@ -71,7 +71,14 @@ bool SoundMode::describeDesc(int arg, Cell& c) const {
     DescKnob k;
     if (!descKnob(p_.ps.page, arg, k)) { c.dis = true; c.disabledMsg = "NOT USED BY THIS ENGINE"; return true; }
     const int v = descShown(k);
-    c.label.add(k.def->name);
+    // COLOUR's two sends feed the send slots (X10b): each is named by the effect its slot holds (DELAY and REVERB by default)
+    const engines::colour::Param sendA = engines::colour::DELAY, sendB = engines::colour::REVERB;
+    if (k.def == &engines::colour::kParamDefs[sendA] || k.def == &engines::colour::kParamDefs[sendB]) {
+        const int s = k.def == &engines::colour::kParamDefs[sendA] ? 0 : 1;
+        c.label.add(fxViewName(clampi(p_.project().fx.slots[s], 0, SLOT_EFFECTS - 1)));
+    } else {
+        c.label.add(k.def->name);
+    }
     formatDisplay(c.value, *k.def, v);
     c.bar = k.def->hi > k.def->lo ? (float)(v - k.def->lo) / (float)(k.def->hi - k.def->lo) : 0.0f;
     c.lock = p_.lockHas(k.key);

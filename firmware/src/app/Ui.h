@@ -20,6 +20,7 @@
 #include "app/modes/SoundMode.h"
 #include "app/modes/StepMode.h"
 #include "app/modes/Views.h"
+#include "app/modes/ListenMode.h"
 #include "app/modes/WorldMode.h"
 
 // The panel's behaviour: modes, the eight knob bindings, the keys, p-locks, undo, toasts. A port of the mockup's S object, bindings(),
@@ -37,7 +38,7 @@ class Ui : public Panel, public ViewSource {
     Ui(Project& pj, Transport& tp, const SampleLib& lib, Services& sv)
         : Panel(pj, tp, lib, sv),
           playMode_(*this), projectMode_(*this), stepMode_(*this), soundMode_(*this),
-          mixerMode_(*this), browseMode_(*this), saveMode_(*this), fxMode_(*this), recordMode_(*this), worldMode_(*this), temp_(tp.temp) { syncLoaded(); }
+          mixerMode_(*this, fxMode_), browseMode_(*this), saveMode_(*this), fxMode_(*this), recordMode_(*this), worldMode_(*this), listenMode_(*this), temp_(tp.temp) { syncLoaded(); }
 
     // ---- input (main loop)
     // For the debug hook (board/DebugHook.h): put `part` on screen, find preset `id` in the BROWSE list and load it, as OK does. False if there is
@@ -72,6 +73,7 @@ class Ui : public Panel, public ViewSource {
     int stepSub() const { return stepMode_.sub(); }
     // ---- the tracker: STEP's third view, the same steps as rows (modes/StepTracker.cpp, docs/TRACKER.md)
     bool tracker() const { return ps.mode == Mode::Step && stepMode_.sub() == 2; }
+    const ListenMode& listen() const { return listenMode_; }   // the LISTEN page's points and source names (gfx/Screen.cpp)
     int trackerRow() const { return stepMode_.row(); }                // the cursor's row. Its step is cursor(): a lane shorter than the row repeats
     bool popover() const { return stepMode_.popover() && tracker(); }
     int trackerStop() const { return stepMode_.stop(); }              // the last move would have left +-24 semitones: +1 above, -1 below, else 0
@@ -85,7 +87,9 @@ class Ui : public Panel, public ViewSource {
     float recLevel() const { return recSess_.level(); }   // the meter, 0..1
     int mixSub() const { return mixerMode_.sub(); }
     void settle() override;   // the UI's state made valid for the model as it is now (also before drawing)
-    int fxView() const { return fxMode_.view(); }     // FX: which of the six views (FxView)
+    int fxRow() const { return fxMode_.row(); }       // FX SLOTS: the row on show (FxMode::Row)
+    // THROW (design 12.2, T24): the lanes thrown into send slot `slot`, a bit per lane (held or latched)
+    uint32_t thrown(int slot) const { return slot >= 0 && slot < cap::kSendSlots ? throwHeld_[slot] | throwLatch_[slot] : 0; }
     // SAVE PRESET: the name being typed (20 characters, padded with spaces), the cursor in it, the category, whether it replaces the preset the part
     // was loaded from, and the id a new preset would get (-1: no room or no card)
     const char* saveName() const { return saveMode_.name(); }
@@ -198,6 +202,12 @@ class Ui : public Panel, public ViewSource {
     int loadedSlot_ = kNoSlot;   // below 0: a factory project (F1 is -kFactoryProjects)
 
     bool laneDown_ = false;     // the L key is held: a long hold goes home from wherever the player is
+    // THROW: the FX key held. A tap (nothing thrown while held) opens FX on its release; a lane key while it is held throws the lane into send
+    // slot A (SHIFT: B) until let go; pressed again in the same hold it latches, and a press on a latched lane lets it go.
+    bool fxDown_ = false, fxThrew_ = false;
+    uint32_t throwHeld_[cap::kSendSlots] = {}, throwLatch_[cap::kSendSlots] = {}, throwTapped_[cap::kSendSlots] = {};
+    void throwKey(int lane);
+    void throwSet(int lane, int slot, bool on);
     uint32_t laneDownAt_ = 0;
     uint8_t fillHold_ = FH_NONE;   // what the FILL key holds, as posted (app/Energy.h)
     bool fillRepost_ = false;      // the queue was full: post it again
@@ -224,6 +234,7 @@ class Ui : public Panel, public ViewSource {
     FxMode fxMode_;             //   the view
     RecordMode recordMode_;     //   (none: the session is the panel's, above)
     WorldMode worldMode_;       //   the world slot on show
+    ListenMode listenMode_;     //   the selected lane's four listen columns
     Temp temp_;                 // TEMP's main-loop side (app/Temp.h): its log is the transport's
 
     mutable Ladder ladder_;   // a cache: ladder() rebuilds it when the signature moves

@@ -32,6 +32,7 @@ inline constexpr ParamUnit kParamUnits[] = {
     {unit::Cathode, "Cathode", false}, {unit::SoundGlobal, "SoundGlobal", false}, {unit::Sampler, "Sampler", false},
     {unit::FxDelay, "FxDelay", true}, {unit::FxReverb, "FxReverb", true}, {unit::FxChorus, "FxChorus", true},
     {unit::FxComp, "FxComp", true}, {unit::FxAmp, "FxAmp", true}, {unit::FxSend, "FxSend", true},
+    {unit::FxPunch, "FxPunch", true}, {unit::FxSlot, "FxSlot", true},
 };
 constexpr const ParamUnit* paramUnit(UnitId u) {
     for (const ParamUnit& p : kParamUnits) if (p.id == u) return &p;
@@ -224,8 +225,8 @@ inline constexpr ParamRow kParamRows[] = {
     R(unit::FxAmp, 5, FX_AMP, 5, "AMP.PRESENCE"),
     RS(unit::FxAmp, 6, FX_AMP, 6, "AMP.CAB"),
     R(unit::FxAmp, 7, FX_AMP, 7, "AMP.LEVEL"),
-    // unit::FxSend: DELAY and REVERB are retired (their ids are kept, never reused; a sound's sends are its COLOUR, app::sendOf). CHORUS is live
-    // until X10 makes the chorus a swap-in for a send slot (T25a)
+    // unit::FxSend: retired (the ids are kept, never reused): a sound's sends are its COLOUR (app::sendOf), and since X10b the chorus is a swap-in
+    // for a send slot (T25a), fed by that slot's send
     R(unit::FxSend, 0, FX_SENDS, 0, "SENDS.DELAY"),
     R(unit::FxSend, 1, FX_SENDS, 1, "SENDS.REVERB"),
     R(unit::FxSend, 2, FX_SENDS, 2, "SENDS.CHORUS"),
@@ -237,6 +238,12 @@ inline constexpr ParamRow kParamRows[] = {
     // N09: DUCK's master, values 8 and 9 of COMP (app/FxParams.h)
     R(unit::FxComp, 8, FX_COMP, kFxDuckDepth, "COMP.DUCK_DEPTH"),
     R(unit::FxComp, 9, FX_COMP, kFxDuckRelease, "COMP.DUCK_REL"),
+    // X10b: the punch slot (MODEL is setup; AMOUNT is the knob, a TEMP twist and a lock target) and the send slots' effects (setup)
+    RS(unit::FxPunch, 0, FX_PUNCH, kPunchModel, "PUNCH.MODEL"),
+    R(unit::FxPunch, 1, FX_PUNCH, kPunchAmount, "PUNCH.AMOUNT"),
+    R(unit::FxPunch, 2, FX_PUNCH, kPunchReso, "PUNCH.RESO"),
+    RS(unit::FxSlot, 0, FX_SLOTS, 0, "SLOTS.A"),
+    RS(unit::FxSlot, 1, FX_SLOTS, 1, "SLOTS.B"),
 };
 #undef R
 #undef RS
@@ -282,12 +289,12 @@ constexpr bool paramIsSetup(ParamId id) {
 // ---- effect locks (X10b part 1): a step locks an effect parameter by its ParamId. In RAM the lock's byte key is a row of kFxLocks, the table
 // below, built from the registry: kRtFxLock + row in the run-time key (the sequencer hands it to fxSet), v10::kLockFx + row in a Ground's
 // StepLock. The byte never leaves RAM: the file names the ParamId, so the table's order may change whenever a row is added.
-// Lockable: an FX parameter that is not setup, except FxSend DELAY and REVERB (retired: a sound's sends are its COLOUR, locked there) and, for
+// Lockable: an FX parameter that is not setup, except FxSend (retired: a sound's sends are its COLOUR, locked there; the chorus is a slot's) and, for
 // now, REVERB SIZE (since #296 a SIZE change re-lands the lean reverbs and cuts the tail: a lock would silence the default reverb on every
 // locked step; it waits for the SIZE taste call, #297).
 constexpr bool fxRowLockable(const ParamRow& r) {
     if (!unitIsFx(r.id.unit) || paramIsSetup(r.id)) return false;
-    if (r.id.unit == unit::FxSend && r.id.index < 2) return false;
+    if (r.id.unit == unit::FxSend) return false;   // DELAY, REVERB: the sound's COLOUR; CHORUS: retired (X10b: the chorus is a slot's)
     if (r.id.unit == unit::FxReverb && r.id.index == 0) return false;   // SIZE
     return true;
 }

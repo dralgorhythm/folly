@@ -5,179 +5,238 @@
 
 namespace app {
 
-// A view's value i for `part`: the sends are the sound's (sendOf: DELAY and REVERB live in its COLOUR), the rest the effects' own
-static int valueOf(const Project& pj, int view, int part, int i) { return view == FX_SENDS ? sendOf(pj, part, i) : fxValues(pj.fx, view, part)[i]; }
-static void setValue(Project& pj, int view, int part, int i, int v) {
-    if (view == FX_SENDS) setSend(pj, part, i, v);
-    else fxValues(pj.fx, view, part)[i] = (int16_t)v;
+static_assert((int)SLOT_DELAY == (int)FX_DELAY && (int)SLOT_REVERB == (int)FX_REVERB && (int)SLOT_CHORUS == (int)FX_CHORUS, "a slot's effect is its FX view");
+static_assert((FX_VIEWS - 1) * FxMode::kArgStride + kFxValues - 1 <= 127, "a packed knob fits Bind::arg");
+
+namespace {
+// The desk's picks for an effect in a slot (design 12.1a): slot A shows all four, slot B the first three. The delay's MODE is its tempo division
+// (the default follows the tempo: TIME is dead there), CHARACTER sits at a fixed place on A.
+constexpr int kDeskPicks = 4;      // count-ok: slot A's knobs on the desk
+constexpr int kDeskPicksB = 3;     // count-ok: slot B's
+constexpr int8_t kPicks[SLOT_EFFECTS][kDeskPicks] = {
+    {0, 2, 3, kFxCharacter},   // DELAY: MODE, FEEDBACK, TONE, CHARACTER
+    {1, 2, 3, kFxCharacter},   // REVERB: DECAY, DAMP, PRE-DELAY, CHARACTER
+    {0, 1, 3, 4},              // CHORUS: RATE, DEPTH, FEEDBACK, WIDTH
+};
+int slotView(const Project& pj, int s) {
+    const int e = pj.fx.slots[s];
+    return e >= 0 && e < SLOT_EFFECTS ? e : s;   // (sanitized on load; the default order otherwise)
+}
+bool hasModel(int view) { return view == FX_DELAY || view == FX_REVERB; }   // the chorus has one model and no CHARACTER
+}  // namespace
+
+const char* FxMode::rowName(int row) {
+    static const char* const n[ROWS] = {"SETUP", "SEND A", "SEND B", "INSERT", "MIX", "COMP"};
+    return row >= 0 && row < ROWS ? n[row] : "";
+}
+
+int FxMode::rowKnobs(const Project& pj, int row, int out[kKnobs]) {
+    for (int i = 0; i < kKnobs; ++i) out[i] = -1;
+    const int a = slotView(pj, 0), b = slotView(pj, 1);
+    switch (row) {
+        case ROW_SETUP:   // setup: what each slot holds and its MODEL; CHARACTER beside it; PUNCH's MODEL
+            out[0] = pack(FX_SLOTS, 0);
+            if (hasModel(a)) { out[1] = pack(a, kFxModel); out[2] = pack(a, kFxCharacter); }
+            out[3] = pack(FX_SLOTS, 1);
+            if (hasModel(b)) { out[4] = pack(b, kFxModel); out[5] = pack(b, kFxCharacter); }
+            out[6] = pack(FX_PUNCH, kPunchModel);
+            return 7;   // count-ok: the knobs above
+        case ROW_SEND_A: case ROW_SEND_B: {
+            const int v = row == ROW_SEND_A ? a : b;
+            for (int i = 0; i < kFxParams; ++i) out[i] = pack(v, i);
+            return kFxParams;
+        }
+        case ROW_INSERT: for (int i = 0; i < kFxParams; ++i) out[i] = pack(FX_AMP, i); return kFxParams;
+        case ROW_MIX:   // what acts on the whole mix: PUNCH and the DUCK
+            out[0] = pack(FX_PUNCH, kPunchAmount); out[1] = pack(FX_PUNCH, kPunchReso);
+            out[2] = pack(FX_COMP, kFxDuckDepth); out[3] = pack(FX_COMP, kFxDuckRelease);
+            return 4;   // count-ok: the knobs above
+        case ROW_COMP: for (int i = 0; i < kFxParams; ++i) out[i] = pack(FX_COMP, i); return kFxParams;
+        default: return 0;
+    }
+}
+
+int FxMode::deskKnobs(const Project& pj, int out[kKnobs]) {
+    const int a = slotView(pj, 0), b = slotView(pj, 1);
+    for (int i = 0; i < kDeskPicks; ++i) out[i] = pack(a, kPicks[a][i]);
+    for (int i = 0; i < kDeskPicksB; ++i) out[kDeskPicks + i] = pack(b, kPicks[b][i]);
+    out[kKnobs - 1] = pack(FX_PUNCH, kPunchAmount);
+    return kKnobs;
 }
 
 void FxMode::bindings(Bind b[8]) const {
-    if (view_ == FX_SENDS) { setBind(b, 0, FxLane); for (int i = 0; i < kSendsUsed; ++i) setBind(b, 1 + i, FxParam, i); return; }
-    for (int i = 0; i < kFxParams; ++i) setBind(b, i, FxParam, i);
+    int k[kKnobs];
+    if (face_ == DESK) deskKnobs(p_.project(), k);
+    else rowKnobs(p_.project(), row_, k);
+    for (int i = 0; i < kKnobs; ++i) if (k[i] >= 0) setBind(b, i, FxParam, k[i]);
 }
 
-// whether any part sends to effect `e` (0 delay, 1 reverb, 2 chorus) in the project's own settings
-bool FxMode::sendUsedElsewhere(int e) const {
-    return (sendsInUse(p_.project()) >> e) & 1;
+int FxMode::partOf(int view) const {
+    if (view != FX_AMP) return 0;
+    return p_.ps.lockOn ? p_.ps.lockLane : p_.curSound();   // a step's lock is for its lane's sound
 }
 
-// A knob's key in the Ground's lock pool: the DELAY and REVERB sends (as the sound's COLOUR) and every effect parameter that is not setup
-// (app/ParamIds.h kFxLocks); -1 for the rest
+// A knob's key in the Ground's lock pool: every effect value that is not setup (app/ParamIds.h kFxLocks); -1 for the rest
 int FxMode::lockKey(int arg) const {
-    const int k = fxLockKey(view_, arg);
+    const int k = fxLockKey(viewOf(arg), indexOf(arg));
     return k < 0 ? -1 : p_.lockKeyFor(app::lockPage((uint8_t)k), app::lockParam((uint8_t)k));
 }
 
-bool FxMode::describe(const Bind& bd, int, Cell& c) const {
+bool FxMode::describe(const Bind& bd, int i, Cell& c) const {
+    if (bd.id != FxParam) return false;
     const Project& pj = p_.project();
-    switch (bd.id) {
-        case FxLane:
-            c.label.add("LANE"); c.value.add("LANE ").num(p_.ps.sel + 1); c.col = kPartHex[p_.curSound()];
-            c.dis = p_.ps.lockOn;
-            if (c.dis) c.disabledMsg = "LOCKED TO ITS LANE";
-            return true;
-        case FxParam: {
-            const FxParamDef& d = fxDef(view_, bd.arg);
-            const int fp = p_.ps.lockOn ? p_.ps.lockLane : p_.curSound();   // a step's lock is for its lane's sound
-            const bool lk = p_.lockPos() >= 0;
-            const int lkey = lockKey(bd.arg);
-            const bool locked = p_.lockHas(lkey);
-            const int v = locked ? Panel::fromLock(lkey, lockValue(p_.pattern(), p_.lockPos(), (uint8_t)lkey, 0)) : valueOf(pj, view_, fp, bd.arg);
-            c.label.add(d.name);
-            formatFx(c.value, d, v);
-            c.bar = d.list ? (d.nList > 1 ? (float)v / (float)(d.nList - 1) : 0.0f) : v / 127.0f;
-            if (view_ == FX_AMP) c.col = kPartHex[fp];
-            c.lock = locked;
-            if (lk && lkey < 0) {   // setup (MODEL, CAB) and REVERB SIZE do not lock
-                c.dis = true;
-                c.disabledMsg = view_ == FX_REVERB && bd.arg == 0 ? "SIZE RESTARTS THE REVERB" GLYPH_DOT "NOT ON A STEP" : "A SETUP KNOB" GLYPH_DOT "SET IT ON THE FX PAGE, NOT A STEP";
-            }
-            if (lk && view_ == FX_AMP && valueOf(pj, view_, fp, 0) == 0) { c.dis = true; c.disabledMsg = "THE AMP IS OFF" GLYPH_DOT "SET ITS MODEL FIRST"; }    // an amp that is off has nothing to lock
-            // the delay's TIME only counts when MODE is FREE: otherwise the tempo sets it (turning it says why nothing happens)
-            if (view_ == FX_DELAY && bd.arg == 1 && pj.fx.delay[0] != 0) {
-                c.dis = true;
-                c.disabledMsg = "TIME FOLLOWS THE TEMPO" GLYPH_DOT "SET MODE TO FREE TO USE IT";
-                c.value.clear();
-                c.value.fixed(delayMs(pj.fx.delay[0], pj.fx.delay[1], pj.bpm), 0).add(" ms");
-            }
-            return true;
-        }
-        default: return false;
+    const int view = viewOf(bd.arg), idx = indexOf(bd.arg), fp = partOf(view);
+    const FxParamDef& d = fxDef(view, idx);
+    const bool lk = p_.lockPos() >= 0;
+    const int lkey = lockKey(bd.arg);
+    const bool locked = p_.lockHas(lkey);
+    const int v = locked ? Panel::fromLock(lkey, lockValue(p_.pattern(), p_.lockPos(), (uint8_t)lkey, 0)) : fxValues(pj.fx, view, fp)[idx];
+    // the setup row names each slot's MODEL and CHARACTER by its slot; the desk names slot B's knobs by their effect's first letter
+    if (face_ == SLOTS && row_ == ROW_SETUP && view != FX_SLOTS && view != FX_PUNCH) c.label.add(i < 3 ? "A " : "B ");   // count-ok: slot A's three knobs
+    if (face_ == SLOTS && row_ == ROW_SETUP && view == FX_PUNCH) c.label.add("PUNCH ");
+    c.label.add(d.name);
+    if (view == FX_PUNCH && idx == kPunchAmount && punchAmount(v) == 0) c.value.add("OFF");   // (the centre: 63 and 64 read 0, app/FxParams.h)
+    else formatFx(c.value, d, v);
+    c.bar = d.list ? (d.nList > 1 ? (float)v / (float)(d.nList - 1) : 0.0f) : v / 127.0f;
+    if (view == FX_AMP) c.col = kPartHex[fp];
+    c.lock = locked;
+    if (lk && lkey < 0) {   // setup (the slots, MODEL, CAB) and REVERB SIZE do not lock
+        c.dis = true;
+        c.disabledMsg = view == FX_REVERB && idx == 0 ? "SIZE RESTARTS THE REVERB" GLYPH_DOT "NOT ON A STEP" : "A SETUP KNOB" GLYPH_DOT "SET IT ON THE FX PAGE, NOT A STEP";
     }
-}
-
-bool FxMode::apply(const Bind& bd, int d) {
-    const int sg = signOf(d);
-    const int arg = bd.arg;
-    switch (bd.id) {
-        case FxLane:
-            p_.selectLane(clampi(p_.ps.sel + sg, 0, kLanes - 1));
-            return true;
-        case FxParam: {
-            Project& pj = p_.project();
-            const FxParamDef& fd = fxDef(view_, arg);
-            const int hi = fxMax(fd);
-            const int step = (fd.list || hi <= 24) ? sg : d;
-            const int pos = p_.lockPos();
-            if (pos >= 0) {   // the step's own: held for the step, then the sound's value is back
-                const int lkey = lockKey(arg);
-                if (lkey < 0) return true;
-                const bool first = !p_.lockHas(lkey);
-                const int val = first ? valueOf(pj, view_, p_.ps.lockLane, arg) : Panel::fromLock(lkey, lockValue(p_.pattern(), pos, (uint8_t)lkey, 0));
-                bool ok;
-                {
-                    const AudioHold hold(p_.engine());   // (the pool shifts under the sequencer)
-                    ok = setLock(p_.pattern(), pos, (uint8_t)lkey, Panel::toLock(lkey, clampi(val + step, 0, hi)));
-                }
-                if (!ok) p_.say(Panel::lockRefusal(p_.pattern(), pos));
-                else if (first && view_ == FX_SENDS && !sendUsedElsewhere(arg)) p_.say("NOTHING ELSE SENDS TO THIS EFFECT" GLYPH_DOT "ITS CPU IS NOT IN THE BUDGET");
-                p_.ps.markLockEdited();
-                return true;
-            }
-            setValue(pj, view_, p_.curSound(), arg, clampi(valueOf(pj, view_, p_.curSound(), arg) + step, 0, hi));
-            return true;
-        }
-        default: return false;
+    if (lk && view == FX_AMP && fxValues(pj.fx, view, fp)[0] == 0) { c.dis = true; c.disabledMsg = "THE AMP IS OFF" GLYPH_DOT "SET ITS MODEL FIRST"; }   // an amp that is off has nothing to lock
+    // the delay's TIME only counts when MODE is FREE: otherwise the tempo sets it (turning it says why nothing happens)
+    if (view == FX_DELAY && idx == 1 && pj.fx.delay[0] != 0) {
+        c.dis = true;
+        c.disabledMsg = "TIME FOLLOWS THE TEMPO" GLYPH_DOT "SET MODE TO FREE TO USE IT";
+        c.value.clear();
+        c.value.fixed(delayMs(pj.fx.delay[0], pj.fx.delay[1], pj.bpm), 0).add(" ms");
     }
-}
-
-bool FxMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
-    if (bd.id != FxLane) return false;
-    value = p_.ps.sel; lo = 0; hi = kLanes - 1;
     return true;
 }
 
+bool FxMode::apply(const Bind& bd, int d) {
+    if (bd.id != FxParam) return false;
+    const int sg = signOf(d);
+    const int view = viewOf(bd.arg), idx = indexOf(bd.arg);
+    Project& pj = p_.project();
+    const FxParamDef& fd = fxDef(view, idx);
+    const int hi = fxMax(fd);
+    const int step = (fd.list || hi <= 24) ? sg : d;
+    if (face_ == DESK) lastRow_ = view == FX_PUNCH ? ROW_MIX : view == slotView(pj, 1) ? ROW_SEND_B : ROW_SEND_A;   // OK opens it
+    const int pos = p_.lockPos();
+    if (pos >= 0) {   // the step's own: held for the step, then the project's value is back
+        const int lkey = lockKey(bd.arg);
+        if (lkey < 0) return true;
+        const bool first = !p_.lockHas(lkey);
+        const int val = first ? fxValues(pj.fx, view, partOf(view))[idx] : Panel::fromLock(lkey, lockValue(p_.pattern(), pos, (uint8_t)lkey, 0));
+        bool ok;
+        {
+            const AudioHold hold(p_.engine());   // (the pool shifts under the sequencer)
+            ok = setLock(p_.pattern(), pos, (uint8_t)lkey, Panel::toLock(lkey, clampi(val + step, 0, hi)));
+        }
+        if (!ok) p_.say(Panel::lockRefusal(p_.pattern(), pos));
+        p_.ps.markLockEdited();
+        return true;
+    }
+    if (view == FX_SLOTS) {   // one instance per effect: asking a slot for the other's effect swaps them (fx::FxSection::setSlot)
+        const int now = pj.fx.slots[idx], want = clampi(now + sg, 0, hi);
+        if (want == now) return true;
+        const int other = idx ^ 1;
+        const AudioHold hold(p_.engine());   // (both slots change together)
+        if (pj.fx.slots[other] == want) pj.fx.slots[other] = (int16_t)now;
+        pj.fx.slots[idx] = (int16_t)want;
+        p_.dirty();   // (the knobs above follow the slot)
+        return true;
+    }
+    int16_t& slot = fxValues(pj.fx, view, partOf(view))[idx];
+    slot = (int16_t)clampi(slot + step, 0, hi);
+    return true;
+}
+
+bool FxMode::place(const Bind&, int&, int&, int&) const { return false; }
+
 bool FxMode::gap(const Bind& bd, float& g) const {
     if (bd.id != FxParam) return false;
-    const FxParamDef& d = fxDef(view_, bd.arg);
+    const FxParamDef& d = fxDef(viewOf(bd.arg), indexOf(bd.arg));
     g = d.list && d.nList > 1 ? 1.0f / (float)(d.nList - 1) : 0.0f;
     return true;
 }
 
-// The bar describe() sets on an FX PARAM knob, without building the cell (Ui::knobPlace). Must track describe() above.
+// The bar describe() sets on an FX knob, without building the cell (Ui::knobPlace). Must track describe() above.
 float FxMode::bar(const Bind& bd) const {
     if (bd.id != FxParam) return -1.0f;
-    const FxParamDef& d = fxDef(view_, bd.arg);
-    const int fp = p_.ps.lockOn ? p_.ps.lockLane : p_.curSound();
+    const int view = viewOf(bd.arg), idx = indexOf(bd.arg);
+    const FxParamDef& d = fxDef(view, idx);
     const int lkey = lockKey(bd.arg);
-    const int v = p_.lockHas(lkey) ? Panel::fromLock(lkey, lockValue(p_.pattern(), p_.lockPos(), (uint8_t)lkey, 0)) : valueOf(p_.project(), view_, fp, bd.arg);
+    const int v = p_.lockHas(lkey) ? Panel::fromLock(lkey, lockValue(p_.pattern(), p_.lockPos(), (uint8_t)lkey, 0)) : fxValues(p_.project().fx, view, partOf(view))[idx];
     return d.list ? (d.nList > 1 ? (float)v / (float)(d.nList - 1) : 0.0f) : v / 127.0f;
 }
 
-// FX has no lane work of its own: ADD, COPY, PASTE and OK do nothing here. UP and DOWN walk the views, CLEAR resets the one on show.
+void FxMode::setFace(int f) {
+    face_ = (uint8_t)(f == SLOTS ? SLOTS : DESK);
+    p_.dirty();
+}
+
+// FX has no lane work of its own: ADD, COPY and PASTE do nothing here. On SLOTS ▲ ▼ pick the row (on the desk they are the lanes) and CLEAR resets it.
 bool FxMode::key(Key k) {
     switch (k) {
-        case Key::Up: case Key::Down: {
-            view_ = clampi(view_ + (k == Key::Up ? -1 : 1), 0, FX_VIEWS - 1);
+        case Key::Up: case Key::Down:
+            if (face_ != SLOTS) return false;
+            row_ = (uint8_t)clampi(row_ + (k == Key::Up ? -1 : 1), 0, ROWS - 1);
+            p_.say(rowName(row_));
             p_.dirty();
             return true;
-        }
-        case Key::Ok: case Key::Add: case Key::Copy: case Key::Paste: return true;
+        case Key::Ok:   // the desk opens the row of the knob turned last (B4); SLOTS goes back to the desk
+            if (face_ == DESK) { row_ = lastRow_; face_ = SLOTS; p_.say(rowName(row_)); }
+            else { face_ = DESK; p_.say("DESK"); }
+            p_.dirty();
+            return true;
+        case Key::Add: case Key::Copy: case Key::Paste: return true;
         case Key::Clear:
             if (p_.ps.shift || p_.ps.lockOn) return false;   // (SHIFT + CLEAR is the undo; a lock clears its own)
+            if (face_ == DESK) { p_.say("CLEAR RESETS A ROW ON SLOTS"); return true; }
             reset();
             return true;
         default: return false;
     }
 }
 
-// CLEAR puts the view's settings (the part's, for AMP and SENDS) back to their defaults (undoable)
+// CLEAR on SLOTS puts the row's effect (the lane's amp, for INSERT) back to its defaults (undoable). The setup row is never reset at once.
 void FxMode::reset() {
+    if (row_ == ROW_SETUP) { p_.say("SET EACH SLOT BY ITS KNOB"); return; }
     Project& pj = p_.project();
+    const int view = row_ == ROW_SEND_A ? slotView(pj, 0) : row_ == ROW_SEND_B ? slotView(pj, 1) : row_ == ROW_INSERT ? FX_AMP : row_ == ROW_MIX ? FX_PUNCH : FX_COMP;
     FxSettings def;
     defaultFx(def);
-    const int n = view_ == FX_SENDS ? kSendsUsed : kFxParams;
-    const int part = p_.curSound();
-    int16_t v[kFxParams], d[kFxParams];   // (sends default to 0)
-    for (int i = 0; i < n; ++i) { v[i] = (int16_t)valueOf(pj, view_, part, i); d[i] = view_ == FX_SENDS ? 0 : fxValues(def, view_, part)[i]; }
+    const int part = partOf(view), n = fxCount(view);
+    int16_t* v = fxValues(pj.fx, view, part);
+    const int16_t* d = fxValues(def, view, part);
     bool same = true;
     for (int i = 0; i < n; ++i) same = same && v[i] == d[i];
     if (same) { p_.say("ALREADY AT THE DEFAULTS"); return; }
     Str<40> lab;
-    lab.add(fxViewName(view_)).add(" RESET");
-    p_.undoStack().fxSnap(lab.c_str(), view_, part, v, n);   // only what the reset replaced comes back: edits made after it stay (n: SENDS has only kSends values per part)
-    {   // the effects read these in the audio interrupt: all eight change together
+    lab.add(fxViewName(view)).add(" RESET");
+    p_.undoStack().fxSnap(lab.c_str(), view, part, v, n);   // only what the reset replaced comes back: edits made after it stay
+    {   // the effects read these in the audio interrupt: all of them change together
         const AudioHold hold(p_.engine());
-        for (int i = 0; i < n; ++i) setValue(pj, view_, part, i, d[i]);
+        for (int i = 0; i < n; ++i) v[i] = d[i];
     }
     Text t;
-    t.add(fxViewName(view_));
-    if (view_ == FX_AMP || view_ == FX_SENDS) t.add(" LANE ").num(p_.ps.sel + 1);
+    t.add(fxViewName(view));
+    if (view == FX_AMP) t.add(" LANE ").num(p_.ps.sel + 1);
     t.add(" BACK TO DEFAULTS" GLYPH_DOT "SHIFT + " GLYPH_RING " UNDOES");
     p_.say(t.c_str());
 }
 
-
-
 void FxMode::entered() {
-    if (p_.ps.lockOn) view_ = FX_SENDS;   // a step's lock opens on its lane's sends; UP and DOWN reach every view (each locks, X10b)
+    if (p_.ps.lockOn) face_ = DESK;   // a step's lock opens on the desk; ◁ ▷ reach SLOTS, whose knobs lock too
     announce();
 }
 
 void FxMode::announce() {
     Text t;
-    t.add("FX ").num(view_ + 1).add("/").num(FX_VIEWS).add(": ").add(fxViewName(view_));
+    t.add("FX: ").add(face_ == DESK ? "DESK" : rowName(row_));
     p_.say(t.c_str());
     p_.dirty();
 }

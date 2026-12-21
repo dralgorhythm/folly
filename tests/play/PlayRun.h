@@ -195,12 +195,14 @@ struct HitRecorder : app::NoteSink {
 
     std::vector<core::ProbeEvent> lands;   // the landings (core/Landing.h) as the sequencer's probe reports them: their tick is pinned too
     std::vector<core::ProbeEvent> energy;  // each change of Energy (app/Energy.h): feel test 4 reads its peak and its drop from these
+    std::vector<core::ProbeEvent> cards;   // cards landing and lifting (app/Cards.h): ProbeKind::CardLand and CardLift
 
     void problem(const std::string& p) { if (problems.size() < 32) problems.push_back(p); }
     static void onProbe(void* ctx, const core::ProbeEvent& e) {
         HitRecorder& r = *(HitRecorder*)ctx;
         if (e.kind == core::ProbeKind::Landing && !r.probing) r.lands.push_back(e);
         if (e.kind == core::ProbeKind::Energy && !r.probing) r.energy.push_back(e);
+        if ((e.kind == core::ProbeKind::CardLand || e.kind == core::ProbeKind::CardLift) && !r.probing) r.cards.push_back(e);
     }
     int32_t noteOn(const app::NoteStart& n, int offset) override {
         if (offset < 0 || offset >= kBlock) problem("note offset " + std::to_string(offset) + " outside the block");

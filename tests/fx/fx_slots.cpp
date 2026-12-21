@@ -1,6 +1,6 @@
 // The send slots (FxSection::setSlot, X10b, design 12.1): A and B each hold one shared effect; a part's send column feeds the effect in
 // that slot; asking a slot for the other's effect swaps them; an effect taken out of its slot hears nothing more and rings out to sleep;
-// the chorus keeps its own column only while it sits in no slot. The defaults are today's routing. THROW: a held part's send is full.
+// an effect in no slot hears nothing (the chorus's old column is retired). The defaults are today's routing. THROW: a held part's send is full.
 #include <cmath>
 #include <cstdio>
 
@@ -65,9 +65,21 @@ int main() {
     fs.send[0][0] = 0;
     fs.send[0][2] = 90;   // the chorus's own column, while it has no slot
     s.apply(fs, 120);
-    ok(s.sendLevel(0, S::CHORUS) > 0.6f && s.sendLevel(0, S::DELAY) == 0.0f, "no slot: the chorus keeps its own column");
+    ok(s.sendLevel(0, S::CHORUS) == 0.0f && s.sendLevel(0, S::DELAY) == 0.0f, "no slot: the chorus hears nothing (its old column is retired)");
     s.setSlot(1, S::CHORUS);
     ok(s.sendLevel(0, S::CHORUS) == 0.0f, "in a slot, the chorus hears only that slot's column");
+    {   // the project's slots arrive through apply()
+        app::FxSettings ps = fs;
+        ps.slots[0] = app::SLOT_REVERB;
+        ps.slots[1] = app::SLOT_DELAY;
+        ps.send[0][0] = 100;
+        s.apply(ps, 120);
+        ok(s.slotEffect(0) == S::REVERB && s.slotEffect(1) == S::DELAY && s.sendLevel(0, S::REVERB) > 0.7f, "apply: the project's slots, A = REVERB");
+        ps.slots[0] = app::SLOT_DELAY;
+        ps.slots[1] = app::SLOT_CHORUS;
+        s.apply(ps, 120);
+        ok(s.slotEffect(0) == S::DELAY && s.slotEffect(1) == S::CHORUS, "apply: A = DELAY, B = CHORUS");
+    }
     s.setSlot(5, S::DELAY);   // count-ok: an out-of-range slot
     s.setSlot(0, 7);          // count-ok: an out-of-range effect
     ok(s.slotEffect(0) == S::DELAY && s.slotEffect(1) == S::CHORUS, "out of range: nothing moves");

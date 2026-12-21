@@ -125,7 +125,8 @@ __attribute__((noinline, cold)) bool Sequencer::makeRoom(const Ev& in) {
     }
     const Ev& gone = worst < 0 ? in : ev_[heap_[worst]];
     probe(ProbeKind::Silenced, gone.note.tick, gone.note.lane, gone.ghost ? kWorldOrigin : kStepOrigin, (int)Why::QueueFull);
-    if (worst < 0) return false;
+    if (worst < 0) { forget(in); return false; }
+    forget(ev_[heap_[worst]]);
     removeAt(worst);
     return true;
 }
@@ -151,7 +152,7 @@ void Sequencer::dropStarts() {
     for (int i = 0; i < count_; ++i) {
         const uint8_t slot = heap_[i];
         if (!ev_[slot].start && ev_[slot].fx == 0) { ev_[slot].rule = Fixed; keep[n++] = slot; }   // (the effects locks go with it: below)
-        else give(slot);
+        else { forget(ev_[slot]); give(slot); }
     }
     count_ = 0;
     for (int i = 0; i < n; ++i) enter(keep[i]);   // rebuild the heap (renumbered in the order they lay in it, as ever)
@@ -172,11 +173,12 @@ void Sequencer::deliver(uint64_t end, uint32_t nowMs) {
             sink_.fxRelease(e.note.lane, e.token, off);
         } else if (e.start) {
             if (e.side) {   // a shadowed world's hit (TEMP): it sounds only from its side of the landing, and is counted when it does
-                if (!sidePlays(e)) { give(slot); continue; }
+                if (!sidePlays(e)) { forget(e); give(slot); continue; }
                 const int li = e.note.lane;
                 probe(ProbeKind::Hit, e.note.tick, li, kWorldOrigin, clampi((int)(e.note.vel01 * 127.0f + 0.5f), 1, 127));
                 if (ring_) ring_->keep(li, e.note.tick, e.note.pattern, e.notch, (int)(e.note.vel01 * 127.0f + 0.5f), pj_.grounds[e.note.pattern].lanes[li].gate, kNoStep);
                 tp_.hitAtMs[li] = nowMs;
+                counted(li);
             }
             if (e.ghost) ghost_[e.note.lane] |= 1ull << (e.ghost - 1);
 #if defined(DBOY_SEQ_CYCLES) && DBOY_SEQ_CYCLES
@@ -367,6 +369,7 @@ void Sequencer::step(uint32_t nowMs) {
     const core::Tick tick = core::tickOf(g, 0);
     const core::TickPos at = posOf(tick);
     const int ps = tp_.pstep;
+    cardsStep(tick, (uint32_t)ps);     // before the landings: a card landing on this line counts its steps from the next
     land(tick, (uint32_t)ps, false);   // before the step is read: a change on this line plays from it
     energize(tick, (uint32_t)ps);
     stepHarmony(tick, ps);   // (after land(): a Ground that landed on this line starts its progression)
@@ -386,6 +389,7 @@ void Sequencer::step(uint32_t nowMs) {
     for (int li = 0; li < kLanes; ++li) follow |= (uint32_t)(gr.lanes[li].source == SRC_FOLLOW) << li;   // model:
     if (follow | followLanes_) findFollowers(follow);   // (most Grounds: no FOLLOW lane, and followers_ stays clear)
     dice_ = g;
+    const uint32_t cardLanes = tp_.cards.carded;
     for (int li = 0; li < kLanes; ++li) {
         const int len = gr.lanes[li].len;   // model:
         const int mode = sliceMode(li);
@@ -408,7 +412,9 @@ void Sequencer::step(uint32_t nowMs) {
         const LaneHead& h = head(li);
         if (h.source == SRC_WORLD && h.combine != COMB_BOTH) continue;   // its steps only gate the world's hits (tapHit)
         if (syncing) { syncLane(li, nowMs, i); continue; }
-        if (!playedEarly && stepPlays(li, i, fill)) {
+        const bool carded = cardLanes >> li & 1;   // a card masks, halves, doubles or chops this lane (most steps: none)
+        if (carded && tp_.cards.rate[li]) { ratedStep(li, len, mode, at, (uint32_t)ps, fill, nowMs); continue; }   // (no early read on a halved or doubled lane)
+        if (!playedEarly && stepPlays(li, i, fill) && !(carded && cardMasked(li, (uint32_t)ps, tick))) {
             const StepCore& sc = stepAt(gr, li, i);
             const int micro = sc.micro > 0 ? sc.micro : 0;
             if (passes(li, sc.cond, (uint32_t)ps, at, micro)) playStep(li, i, mode, at, micro, (uint32_t)ps, nowMs);   // (a negative offset not read a step ahead, at PLAY or a Ground change: on the line)
@@ -417,7 +423,7 @@ void Sequencer::step(uint32_t nowMs) {
         const int j = nextPs == 0 || i + 1 >= len ? 0 : i + 1;   // ((ps + 1) % len)
         const StepCore& sj = stepAt(gr, li, j);
         const int early = sj.micro;
-        if (early >= 0 || !stepPlays(li, j, fill)) continue;
+        if (early >= 0 || !stepPlays(li, j, fill) || (carded && cardMasked(li, (uint32_t)ps + 1, tick))) continue;
         if (!passes(li, sj.cond, (uint32_t)ps + 1, at + kPosPerStep, early)) continue;
         dice_ = g + 1;   // its own step's dice, as if read on its line
         playStep(li, j, mode, at + kPosPerStep, early, (uint32_t)ps + 1, nowMs);
@@ -487,6 +493,7 @@ void Sequencer::echoNote(const Ev& src, int target, int raw) {
         e.note.slice = -1;
         e.note.sliceRev = 0;
         e.note.nLocks = 0;   // (the target's locks name its engine's parameters, not f's)
+        e.note.ahead = NoteStart::kNoAhead;
         e.ghost = 0;
         push(e);
     }
@@ -498,6 +505,7 @@ void Sequencer::hitFollowers(int li, const HitInfo& h, uint32_t nowMs) {
         if (laneMuted(l)) { probe(ProbeKind::Silenced, h.t, l, kFollowOrigin, (int)Why::Muted); continue; }
         probe(ProbeKind::Hit, h.t, l, kFollowOrigin, h.vel);
         tp_.hitAtMs[l] = nowMs;
+        counted(l);
         if (ring_) ring_->keep(l, h.t, h.ground, h.note, h.vel, h.gate, kNoStep);   // (no step of its own to copy locks from)
         if (heardLanes_ >> l & 1) hear(l, h.t, h.vel, h.value, h.rank, h.from);
     }
@@ -536,6 +544,7 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
         st = stepRead(li, i, all, &nAll);
     }
     int ratchets = ratchet(sc);
+    if ((tp_.cards.carded >> li & 1) && tp_.cards.repeat[li] > ratchets) ratchets = tp_.cards.repeat[li];   // a card chops the lane (Chop It Up)
     if (lifted_) {
         const uint8_t resp = gr_->lanes[li].energy;
         if (resp & ER_ACCENT) st.vel = st.vel * 5 / 4 < 127 ? st.vel * 5 / 4 : 127;   // accent: a quarter again (medium, Jordan's pick), to the top
@@ -557,6 +566,7 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
         }
     }
     tp_.hitAtMs[li] = nowMs;
+    counted(li);
     if (ring_) ring_->keep(li, tick, pat < kGrounds ? pat : 0, st.note, st.vel, st.gate, i);   // what PRINT keeps (app/Print.h)
     const bool smp = laneSampler(li);
     // one step becomes one or more notes: a single note, a chord (all at once, or strummed), or an arpeggio spread over the step
@@ -585,6 +595,7 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
     e.note.slice = (int8_t)slice;
     e.note.sliceRev = sliceRev;
     e.note.rank = 0;
+    e.note.value = 0;
     e.fx = 0;
     e.ghost = 0;
     e.side = 0;
@@ -611,6 +622,7 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
         e.lag = (uint32_t)(lagSec * sr_ + 0.5);
         e.gate = gate;
         e.at = pos == line ? lineAt + e.lag : timeOf(e);   // (on the line: timeOf's OnStep rule is down(b) + down(0.5) + lag, and minAt is 0)
+        if (ns) reserve(e, ns);
         push(e);
     };
     const Arp& arp = laneArp(li);
@@ -658,8 +670,51 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
 void Sequencer::landDue(core::Tick t, uint32_t place, bool all) {
     landings_.land(place, all, [&](const core::Landing& l) {
         if (l.kind == core::LandKind::TempRelease) tempLand(t, l);
+        else if (l.kind == core::LandKind::CardLand || l.kind == core::LandKind::CardLift) cardLand(t, l);
         else if (applyLanding(pj_, tp_, l)) probe(ProbeKind::Landing, t, (int)l.kind, l.a, l.v & 0xff);
     });
+}
+
+// ---- cards (app/Cards.h). A card lands and lifts on its step line, like any change; a ramp steps and a spent LIFE lifts at each step line,
+// before that line's landings, so a card's steps count from the line after it landed and a lift plays from the line it falls on.
+
+void Sequencer::cardLand(core::Tick t, const core::Landing& l) {
+    CardTable& c = tp_.cards;
+    if (l.kind == core::LandKind::CardLand) {
+        const CardDef* d = cardById(l.v);
+        if (d && c.land(pj_, l.v, cardCtx(l.a))) probe(ProbeKind::CardLand, t, (int)d->slot, l.v >> 8, l.v & 0xff);
+        return;
+    }
+    if (l.a >= kTableSlots) return;
+    const uint16_t id = c.idAt((CardSlot)l.a);
+    if (c.lift(pj_, (CardSlot)l.a, cardCtx(c.slot((CardSlot)l.a).coveredSel))) probe(ProbeKind::CardLift, t, l.a, id >> 8, id & 0xff);
+}
+
+void Sequencer::cardsMove(core::Tick t, uint32_t place) {
+    CardTable& c = tp_.cards;
+    uint16_t was[kTableSlots];
+    for (int s = 0; s < kTableSlots; ++s) was[s] = c.idAt((CardSlot)s);
+    for (uint32_t b = c.step(pj_, place, cardCtx(0)); b; b &= b - 1) {
+        const int s = __builtin_ctz(b);
+        probe(ProbeKind::CardLift, t, s, was[s] >> 8, was[s] & 0xff);
+    }
+}
+
+// A lane a card halves (every other step line plays the next step, held twice as long) or doubles (two steps a line, the second half a step
+// later). Masks, conditions, chance and Energy apply as on any step.
+void Sequencer::ratedStep(int li, int len, int mode, core::TickPos at, uint32_t place, bool fill, uint32_t nowMs) {
+    const core::Tick tick = core::tickAt(at);
+    if (tp_.cards.rate[li] < 0) {
+        if (place & 1) return;
+        const int i = (int)((place / 2) % (uint32_t)len);
+        if (stepPlays(li, i, fill) && !cardMasked(li, place, tick) && passes(li, core(li, i).cond, place, at, 0)) playStep(li, i, mode, at, 0, place, nowMs);
+        return;
+    }
+    for (int k = 0; k < 2; ++k) {   // count-ok: two steps a line
+        const int i = (int)((place * 2 + (uint32_t)k) % (uint32_t)len);
+        const int micro = k * cap::kTicksPerStep / 2;
+        if (stepPlays(li, i, fill) && !cardMasked(li, place, tick) && passes(li, core(li, i).cond, place, at, micro)) playStep(li, i, mode, at, micro, place, nowMs);
+    }
 }
 
 // ---- TEMP (app/Temp.h). A release lands like any change, on its step line; when that line falls inside a block, tempEarly lands it at the
@@ -803,6 +858,7 @@ void Sequencer::syncLane(int li, uint32_t nowMs, int laneStep) {
     e.notch = 0;
     e.token = 0;
     e.note.rank = 0;
+    e.note.value = 0;
     e.note.part = laneSound(li);
     e.note.pattern = tp_.pat;
     e.note.lane = (uint8_t)li;
@@ -821,7 +877,9 @@ void Sequencer::syncLane(int li, uint32_t nowMs, int laneStep) {
             const Lock& lk = all[i];
             if (!lockIsFx(lk.key) && lk.key != lockKey(PG_SMP, 0)) e.note.locks[ns++] = lk;
         }
-        e.note.nLocks = (uint8_t)ns;
+        e.note.nLocks = 0;
+        e.note.ahead = NoteStart::kNoAhead;
+        if (ns) reserve(e, ns);
         e.note.slice = (int8_t)k;
         e.note.sliceRev = rev;
         e.pos = stepAt + (core::TickPos)(at * (double)kPosPerStep + 0.5);
@@ -831,6 +889,7 @@ void Sequencer::syncLane(int li, uint32_t nowMs, int laneStep) {
         push(e);
         probe(ProbeKind::Hit, e.note.tick, li, kStepOrigin, clampi((int)(e.note.vel01 * 127.0f + 0.5f), 1, 127));
         tp_.hitAtMs[li] = nowMs;
+        counted(li);
     };
     const int now = laneStep, after = (laneStep + 1) % laneLen(li);
     const int nowProb = stepRead(li, now).prob;
@@ -898,6 +957,7 @@ void Sequencer::startWorld(WorldRun& r, int s, int gi, core::Tick at) {
     worlds::setCycle(r.slot, ws.cycle);
     r.type = ws.type;
     r.ground = (uint8_t)gi;
+    r.seed = ws.seed;
     r.next = at;
     if (at == core::tickOf((uint32_t)(tp_.gstep + 1), 0)) r.ticks = 0;   // (PLAY)
     memset(r.placed, 0, sizeof(r.placed));
@@ -1029,9 +1089,9 @@ void Sequencer::tickWorld(int s, bool home, uint32_t nowMs) {
     const core::Tick w = r.next;
     int gi, ps;
     placeOf(w / cap::kTicksPerStep, gi, ps);
-    if (w % core::kTicksPerBar == 0) {   // a bar line: a type change or a Ground landing restarts the world; CYCLE and the leads follow edits
+    if (w % core::kTicksPerBar == 0) {   // a bar line: a type change, a new seed or a Ground landing restarts the world; CYCLE and the leads follow edits
         const WorldSetup& ws = pj_.grounds[gi].worlds[s];
-        if (gi != r.ground || ws.type != r.type) startWorld(r, s, gi, w);
+        if (gi != r.ground || ws.type != r.type || ws.seed != r.seed) startWorld(r, s, gi, w);
         else if (ws.cycle != r.slot.cycleBars) worlds::setCycle(r.slot, ws.cycle);
         if (s == 0 && !home) setLeads(gi);   // (once a bar for both slots, before A runs)
     }
@@ -1108,6 +1168,7 @@ void Sequencer::tapHit(int s, int gi, int ps, const worlds::TimedHit& h, core::T
         e.note.slice = -1;
         e.note.tick = at;
         e.note.rank = h.rank;
+        e.note.value = h.value;
         e.side = side;
         e.notch = (int8_t)notch;
         e.at = timeOf(e);

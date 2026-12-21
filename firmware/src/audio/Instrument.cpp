@@ -879,9 +879,9 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
     const int k = nev_ < 63 ? allocNote(p, ns.pitch, false, false) : -1;   // (room is kept for an end)
     if (k < 0) return sent ? (sentBits | kNoInternal) : -1;
 #if DBOY_LEAN
-    {   // LISTEN's VEL and PER HIT read the lane's latest hit (hit value: 0 until NoteStart carries the world hit's value)
+    {   // LISTEN's VEL, VALUE and PER HIT read the lane's latest hit
         const int v127 = (int)(ns.vel01 * 127.0f + 0.5f);
-        listens_.hit(p, (uint8_t)(v127 < 1 ? 1 : v127 > 127 ? 127 : v127), 0);
+        listens_.hit(p, (uint8_t)(v127 < 1 ? 1 : v127 > 127 ? 127 : v127), ns.value);
     }
 #endif
     Ev e{};
@@ -1176,6 +1176,12 @@ void Instrument::render(float* left, float* right, int frames) {
     // effects in use (an amp, a send, the compressor, a tail still ringing): every part renders into its own buffers, which the section
     // mixes; otherwise the parts add straight into the output, as they always did
     bool useFx = false;
+    for (int sl = 0; sl < cap::kSendSlots; ++sl) {   // THROW: the panel's holds, laid on the section's sends
+        const uint32_t want = throwWant_[sl], diff = want ^ throwOn_[sl];
+        for (int p = 0; diff && p < kSounds; ++p)
+            if ((diff >> p) & 1u) fx_.setThrow(p, sl, (want >> p) & 1u);
+        throwOn_[sl] = want;
+    }
     if (!fxHoldReq_) {
         if (previewPart_ >= 0 || clock_ < previewFxUntil_) {
             fx_.apply(previewFx_, pj_->bpm);
