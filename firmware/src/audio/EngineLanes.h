@@ -58,6 +58,7 @@ class EngineLanes {
     const engines::EngineDesc* compileSpare(int lane, const int16_t* values);
     void release(int lane, int32_t handle);     // a handle whose voice was taken since does nothing
     void releaseAll(int lane);                  // every held voice of the lane goes to its release
+    void endAll(int lane);                      // every voice ends through a short fade and reads nothing more (its samples are about to move)
     void stopAll(int lane);                     // every voice back to the pool now (a new project, a changed engine)
 
     // Adds n samples (1..kSeg) of the lane, after COLOUR, into l and r. A lane with no voice and a quiet COLOUR costs a test and returns.

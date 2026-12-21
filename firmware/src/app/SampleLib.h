@@ -60,6 +60,11 @@ struct SampleLib {
     float seconds(int i) const { return items[i].rate ? (float)items[i].length / (float)items[i].rate : 0.0f; }
 };
 
+// The library as the instrument has it, for what is given only a number or a lasting name: a SAMPLE knob's text (core::Display::Sample), and a
+// preset that plays a sample (presetLoad finds it by its lasting name). Set once at start-up; unset: numbers.
+void setSampleLib(const SampleLib* lib);
+const SampleLib* sampleLib();
+
 // The mockup's twelve synthesised drum samples (same seed, same formulas). `storage` must hold kFactoryFrames int16 values.
 constexpr uint32_t kFactoryRate = 44100;
 constexpr size_t kFactoryFrames = 285500;

@@ -110,6 +110,13 @@ void EngineLanes::drop(int lane, int slot, bool giveBack) {
 
 void EngineLanes::stopAll(int lane) { for (int j = 0; j < cap::kVoices; ++j) drop(lane, j, true); }
 
+void EngineLanes::endAll(int lane) {
+    for (int j = 0; j < cap::kVoices; ++j) {
+        void* v = lanes_[lane].slots[j].v;
+        if (v && !pool_->end(v)) drop(lane, j, true);   // (every fade busy: it stops dead)
+    }
+}
+
 void EngineLanes::releaseAll(int lane) {
     Lane& L = lanes_[lane];
     for (Slot& s : L.slots)

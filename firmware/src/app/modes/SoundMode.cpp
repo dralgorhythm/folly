@@ -3,6 +3,7 @@
 #include "app/Looper.h"
 #include "app/Slicer.h"
 #include "app/Panel.h"
+#include "app/SampleLib.h"
 #include "audio/Sounds.h"
 #include "app/WaveLib.h"
 #include "app/modes/Views.h"
@@ -46,6 +47,12 @@ void formatDisplay(Text& out, const core::ParamDef& d, int v) {
             const char* n = v >= 0 && gBankName ? gBankName(v) : nullptr;
             if (v < 0) out.add("BUILT-IN");
             else if (n && *n) out.add(n);
+            else out.num(v);
+            break;
+        }
+        case Display::Sample: {
+            const SampleLib* lib = sampleLib();
+            if (lib && v >= 0 && v < lib->count) out.add(lib->items[v].name);
             else out.num(v);
             break;
         }
@@ -109,21 +116,25 @@ bool SoundMode::describeDesc(int arg, Cell& c) const {
         c.label.add(engines::prism::nameNow(eff, k.key));
     }
     formatDisplay(c.value, *k.def, v);
-    c.bar = k.def->hi > k.def->lo ? (float)(v - k.def->lo) / (float)(k.def->hi - k.def->lo) : 0.0f;
+    c.bar = descHi(*k.def) > k.def->lo ? (float)(v - k.def->lo) / (float)(descHi(*k.def) - k.def->lo) : 0.0f;
     c.lock = p_.lockHas(k.key);
     return true;
 }
 
+int SoundMode::descHi(const core::ParamDef& d) const {
+    return d.show == core::Display::Sample && p_.samples().count - 1 < d.hi ? p_.samples().count - 1 : d.hi;
+}
+
 bool SoundMode::applyDesc(int arg, int d) {
     DescKnob k;
-    if (!descKnob(p_.ps.page, arg, k) || k.def->hi == k.def->lo) return true;
+    if (!descKnob(p_.ps.page, arg, k) || descHi(*k.def) <= k.def->lo) return true;
     const uint16_t flags = descMul(*k.def) > 1 ? BF_FINE : 0;
     const int pos = p_.lockPos();
     if (pos < 0) {
-        *k.value = (int16_t)stepClamp(*k.value, d, k.def->lo, k.def->hi, flags, descMul(*k.def));
+        *k.value = (int16_t)stepClamp(*k.value, d, k.def->lo, descHi(*k.def), flags, descMul(*k.def));
         return true;
     }
-    const int nv = stepClamp(descShown(k), d, k.def->lo, k.def->hi, flags, descMul(*k.def));
+    const int nv = stepClamp(descShown(k), d, k.def->lo, descHi(*k.def), flags, descMul(*k.def));
     bool ok;
     {
         const AudioHold hold(p_.engine());   // (the pool shifts under the sequencer)
@@ -320,7 +331,7 @@ bool SoundMode::gap(const Bind& bd, float& g) const {
     const int page = p_.ps.page, arg = bd.arg;
     if (isDescFace(page)) {
         DescKnob k;
-        g = descKnob(page, arg, k) && k.def->hi > k.def->lo ? (float)descMul(*k.def) / (float)(k.def->hi - k.def->lo) : 0.0f;
+        g = descKnob(page, arg, k) && descHi(*k.def) > k.def->lo ? (float)descMul(*k.def) / (float)(descHi(*k.def) - k.def->lo) : 0.0f;
         return true;
     }
     if (pageDef(page).p[arg].unit == Unit::Sample) {
@@ -347,7 +358,7 @@ float SoundMode::bar(const Bind& bd) const {
             if (isDescFace(page)) {
                 DescKnob k;
                 if (!descKnob(page, arg, k)) return -1.0f;
-                return k.def->hi > k.def->lo ? (float)(descShown(k) - k.def->lo) / (float)(k.def->hi - k.def->lo) : 0.0f;
+                return descHi(*k.def) > k.def->lo ? (float)(descShown(k) - k.def->lo) / (float)(descHi(*k.def) - k.def->lo) : 0.0f;
             }
             const ParamDef& p = pageDef(page).p[arg];
             if (p.unit == Unit::Sample) return p_.browser().bar(p_.pickFor(Panel::PickPage));   // the folder knob's place

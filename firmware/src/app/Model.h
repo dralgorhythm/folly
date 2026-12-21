@@ -578,7 +578,7 @@ const SliceMap* findSlices(const Project& pj, int sample);   // the sample's sli
 SliceMap* sliceMapFor(Project& pj, int sample);              // ... a map for it: its own, a free one, or one of a sample nothing plays (nullptr: all in use)
 const LoopFit* findLoopFit(const Project& pj, int sample, int wantS, int wantE, int algo, int search, int fadeKey);
 LoopFit* loopFitFor(Project& pj);                            // an entry to fill: a free one, or one no sampler sound asks for (nullptr: all in use)
-void samplesUsed(const Project& pj, bool* used, int count);  // every sample a sampler sound or a step's sample lock names: used[i] for i < count
+void samplesUsed(const Project& pj, bool* used, int count);  // every sample a sound (core::playsSample) or a step's sample lock names: used[i] for i < count
 void remapSamples(Project& pj, const int16_t* map, int count);   // every sample reference through map[old] (an entry < 0 leaves it)
 
 // ---- the cutover's bridge (X04): the old model, which some tests still write, as a v10 project. Lane i's part in

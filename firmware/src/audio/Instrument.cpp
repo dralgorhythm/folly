@@ -119,6 +119,16 @@ void Instrument::endPreview() {
     previewFxUntil_ = 0;
 }
 
+// Everything that reads the sample library's memory ends: the samplers, the audition, and the engines that play a sample (the rest play on).
+void Instrument::stopSamples() {
+    for (int p = 0; p < kSounds; ++p) {
+        sampler_[p].stopAll();
+        const engines::EngineDesc* d = lanes_->engine(p);
+        if (d && (d->flags & engines::kNeedsSamples)) lanes_->endAll(p);
+    }
+    audition_.stopAll();
+}
+
 void Instrument::takeRequests() {
     while (qTail_ != qHead_) {
         const Req r = q_[qTail_ & 31];
@@ -196,14 +206,12 @@ void Instrument::takeRequests() {
                 endPreview();
                 for (int p = 0; p < kSounds; ++p) {
                     for (int k = 0; k < kNotes; ++k) endLaneNote(p, k);
-                    sampler_[p].stopAll();
                 }
-                audition_.stopAll();
+                stopSamples();
                 stopsTaken_ = stopsTaken_ + 1;
                 break;
             case ReqStopSamplers:
-                for (int p = 0; p < kSounds; ++p) sampler_[p].stopAll();
-                audition_.stopAll();
+                stopSamples();
                 stopsTaken_ = stopsTaken_ + 1;
                 break;
             default: break;
