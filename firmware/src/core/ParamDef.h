@@ -22,6 +22,7 @@ enum class Display : uint8_t {
     Hz,         // 0 is OFF
     CentiHz,    // hundredths of a Hz
     HectoHz,    // hundreds of Hz; 0 and the top are OFF (a converter at the full rate)
+    Sample,     // a sample of the library (app/SampleLib.h), by its number now: its name. Only an engine's value 0 (core/Id.h playsSample)
 };
 
 enum ParamFlag : uint8_t {
