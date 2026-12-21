@@ -1,4 +1,5 @@
 #include "app/Ui.h"
+#include "app/ProjectFile.h"
 
 #include "app/Harmony.h"
 #include "app/Roles.h"
@@ -978,6 +979,7 @@ void Ui::loadSlot() {
     loaded();
     if (card_.loadFellBack()) say(Toast::OlderSaveLoaded);   // (the latest save was damaged: the one before it)
     else if (missing) say(Toast::SamplesMissing, missing);
+    else if (cathodeSoundsReset()) say(Toast::CathodeSoundsReset, cathodeSoundsReset());   // (a project from before N-C5: its CATHODE lanes are PRISM inits)
     else say(Toast::Loaded, pj_.name);
 
 }
@@ -1323,8 +1325,8 @@ void Ui::tick() {
         say(Toast::EndOfSong);
     }
     if (previewPending_ >= 0 && (int32_t)(now - previewAt_) >= 0) {
-        // (the preview plays CATHODE patches only: another engine's preset, or a lane of another engine, is heard when it is loaded)
-        if (presetEngine(previewPending_) == core::unit::Cathode && pj_.sounds[curSound()].engine == core::unit::Cathode)
+        // (the preview plays a preset of the lane's own engine: another engine's is heard when it is loaded)
+        if (presetEngine(previewPending_) == pj_.sounds[curSound()].engine)
             preview_.previewPreset(curSound(), previewPending_);
         previewPending_ = -1;
     }

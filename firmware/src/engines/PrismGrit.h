@@ -1,4 +1,4 @@
-// PRISM's GRIT stage: CATHODE's lo-fi converter as one self-contained piece (lean/LeanPart.cpp, the converter and its clock).
+// PRISM's GRIT stage: CATHODE's lo-fi converter as one self-contained piece (tests/ref/src/lean/LeanPart.cpp, the converter and its clock).
 //   control  once a control block: the converter clock's DRIFT (a moving delay = a pitch wander, plus a level wobble) and WOW
 //            (the same slow wander straight onto the pitch); returns the semitones to add to the voice's pitch.
 //   block    per sample, before the filter: LOOP ERR (a delay that grows through each cycle and snaps back at the seam, a buzz at

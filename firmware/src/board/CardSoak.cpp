@@ -125,7 +125,7 @@ void soakStep(const app::Project& pj, app::Project& scratch, const app::SampleLi
         static int id = -1;
         app::PresetRecord r;
         memset(&r, 0, sizeof(r));
-        r.engine = core::unit::Cathode;
+        r.engine = core::unit::Prism;
         r.role = (uint8_t)app::Role::Bass;
         r.voices = 2;
         r.bank[0] = r.bank[1] = 255;
