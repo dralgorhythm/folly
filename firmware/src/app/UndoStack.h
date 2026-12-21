@@ -63,6 +63,7 @@ public:
     }
     UndoStack() {
         for (int i = 0; i < cap::kUndoLevels; ++i) order_[i] = (uint8_t)i;
+        for (Level& l : levels_) l.project = new Project;   // now, not at the first load: the board's heap is sealed after start-up
     }
     UndoStack(const UndoStack&) = delete;
     UndoStack& operator=(const UndoStack&) = delete;
@@ -172,9 +173,7 @@ public:
     // eight waiting, asking for it lets the oldest go, as the record would.)
     Project* projectBuffer() {
         if (n_ == cap::kUndoLevels) dropAt(0);
-        Level& l = levels_[order_[n_]];
-        if (!l.project) l.project = new Project;
-        return l.project;
+        return levels_[order_[n_]].project;
     }
     // A kit swap (app/KitSwap.h): every sound, the effects and the kit id as they were, in the level's project buffer (only those are copied). Undo puts
     // them back at once, as a kit (lanes keep their MIDI and mute; a lane whose engine comes back loses the swapped engine's locks). False:

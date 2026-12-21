@@ -27,6 +27,7 @@ struct MidiPhraseOpts {
 
 // The phrases in `data` (`n` bytes) into `out` (room for kMidiPhrasesMax), each sanitized: how many, 0 for a file it cannot read or one
 // with no notes in its first four bars.
+void midiPhrasesInit();   // takes its memory: at start-up on the board, whose heap is sealed after it (else at first use)
 int midiPhrases(const uint8_t* data, size_t n, const MidiPhraseOpts& o, Phrase* out);
 
 }  // namespace app

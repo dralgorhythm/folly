@@ -9,7 +9,11 @@
 //
 // It is a bump allocator and delete() of an SDRAM block is a no-op. That is deliberate: the engine allocates
 // everything in prepare() and nothing afterwards (measured on the host: 0 allocations while rendering), so
-// there is nothing to reuse and no fragmentation to manage. If that ever changes, bytesUsed() will show it.
+// there is nothing to reuse and no fragmentation to manage.
+//
+// After start-up nothing allocates: main() seals the heap before its loop. A `new` after that is a leak by construction (nothing gives memory
+// back) and once froze the board at the 12th song load, so it is counted, and NEMDIAG.TXT says so (late_allocs). On the host the same rule
+// fails a test (tests/app/HeapSeal.h). What is needed later is taken at start-up, once, and kept.
 //
 // Performance warning: with the D-cache off (current state) every access to this memory goes out over the
 // 16-bit FMC bus. The first on-target cycle counts will therefore be pessimistic; see docs/OPTIMIZATION_PLAN.md
@@ -19,6 +23,9 @@ namespace memory {
 void sdramHeapEnable();               // call after Sdram_Initialize()
 size_t sdramHeapBytesUsed();
 size_t sdramHeapBytesFree();
+void sdramHeapSeal();                 // start-up is over
+struct LateAllocs { uint32_t count = 0, bytes = 0; };
+LateAllocs sdramHeapLate();           // taken since the seal: should stay 0
 bool inSdram(const void* p);
 
 }  // namespace memory

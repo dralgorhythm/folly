@@ -160,8 +160,8 @@ struct Cur {
     }
 };
 
-// What a fresh Ground is, for "is this Ground worth a section" and "is this step worth a record". Made on the first save (the SDRAM heap on
-// the board, as the old format's sample table): exactly makeGround's bytes, so the reader, which starts every Ground from makeGround, agrees.
+// What a fresh Ground is, for "is this Ground worth a section" and "is this step worth a record". Made by projectFileInit (the SDRAM heap on
+// the board): exactly makeGround's bytes, so the reader, which starts every Ground from makeGround, agrees.
 Ground* gBlank = nullptr;
 const Ground& blank() {
     if (!gBlank) {
@@ -687,7 +687,7 @@ void getLoops(Cur& c, Project& pj) {
 }
 
 // ---- SMPL: the lasting name (SampleLib::keyOf) of every sample number the project uses, so another card's numbering finds them.
-// Slices, loop points, and a sampler sound's sample with its sample locks (value 0 and lock key 0 while the sampler's pages are today's, X04).
+// Slices, loop points, and the sample of a sound that plays one with its sample locks (playsSample: value 0 and lock key 0).
 void markSamples(const Project& pj, int count) {
     samplesUsed(pj, gUsed, count);
     for (const SliceMap& m : pj.slices) if (m.sample >= 0 && m.sample < count) gUsed[m.sample] = true;
@@ -718,11 +718,11 @@ void putSamples(Out& o, const Project& pj, const SampleLib* lib) {
     markSamples(pj, sampleCount(lib));
     putMarked(o, lib, sampleCount(lib));
 }
-void putKitSamples(Out& o, const Sound* sounds, const SampleLib* lib) {   // a kit's: its sampler sounds' own samples
+void putKitSamples(Out& o, const Sound* sounds, const SampleLib* lib) {   // a kit's: the samples its sounds play
     const int count = sampleCount(lib);
     for (int i = 0; i < count; ++i) gUsed[i] = false;
     for (int l = 0; l < cap::kLanes; ++l)
-        if (sounds[l].engine == core::unit::Sampler && sounds[l].params[0] >= 0 && sounds[l].params[0] < count) gUsed[sounds[l].params[0]] = true;
+        if (core::playsSample(sounds[l].engine) && sounds[l].params[0] >= 0 && sounds[l].params[0] < count) gUsed[sounds[l].params[0]] = true;
     putMarked(o, lib, count);
 }
 void getSamples(Cur& c, const SampleLib* lib, int* missing) {
@@ -748,9 +748,9 @@ void remap(Project& pj) {   // a number SMPL did not name, or one this card lack
         if (m.sample >= 0 && (m.sample = to(m.sample)) < 0) m.count = 0;
     for (LoopFit& f : pj.loops)
         if (f.sample >= 0) f.sample = to(f.sample);
-    for (int l = 0; l < kLanes; ++l) {   // a sampler sound whose sample this card lacks plays sample 0; a lock to one plays the sound's own
+    for (int l = 0; l < kLanes; ++l) {   // a sound whose sample this card lacks plays sample 0; a lock to one plays the sound's own
         Sound& so = pj.sounds[l];
-        if (so.engine != core::unit::Sampler) continue;
+        if (!core::playsSample(so.engine)) continue;
         if (so.params[0] >= 0) { const int16_t t = to(so.params[0]); so.params[0] = t < 0 ? 0 : t; }
         for (Ground& g : pj.grounds)
             for (int i = 0; i < g.nLocks; ++i) {
@@ -929,5 +929,7 @@ void headerInfo(const FileHeader& h, SlotInfo& out) {
 }
 
 }  // namespace v10
+
+void projectFileInit() { blank(); }
 
 }  // namespace app

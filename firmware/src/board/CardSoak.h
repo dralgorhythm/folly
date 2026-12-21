@@ -21,6 +21,7 @@ constexpr int kSoakWords = sizeof(SoakStatus) / sizeof(uint32_t);
 
 extern SoakStatus soakStatus;
 
+void soakInit();                  // takes its memory: at start-up, before the heap is sealed
 void soakStart(uint32_t rounds);
 // Main loop, once a pass: one round if one is due. `scratch` is a project's worth of room the load may use.
 void soakStep(const app::Project& pj, app::Project& scratch, const app::SampleLib& lib);
