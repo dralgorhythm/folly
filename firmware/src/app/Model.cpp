@@ -838,7 +838,7 @@ uint8_t sendsInUse(const Project& pj, int except) {
 int16_t levelToColour(int partLevel, int laneLevel) {
     const double g = (double)partLevel / 127.0 * ((double)laneLevel / 127.0);
     if (g <= 0.0) return -600;
-    const double db10 = 200.0 * log10(g);   // COLOUR LEVEL is in 0.1 dB
+    const double db10 = 200.0 * log10f((float)g);   // COLOUR LEVEL is in 0.1 dB
     return (int16_t)clampi((int)lround(db10), -600, 60);
 }
 
