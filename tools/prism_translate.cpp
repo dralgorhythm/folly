@@ -360,13 +360,16 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     // the filter
     const bool ladder = P.model == lean::M_LADDER || P.model == lean::M_ACID || P.model == lean::M_CLASSIC || P.model == lean::M_SOVIET;
     const bool acid = P.model == lean::M_ACID;   // PRISM's ACID is CATHODE's: three poles a sixth under the cutoff, twice the feedback
-    v[pr::FTYPE] = (int16_t)(acid ? pr::kAcid : ladder ? pr::kLadder : (P.model == lean::M_BP ? pr::kBp : (P.model == lean::M_HP ? pr::kHp : pr::kLp)));
+    const bool soviet = P.model == lean::M_SOVIET;   // CATHODE's SOVIET is its SVF low-pass with its own Q curve
+    v[pr::FTYPE] = (int16_t)(acid ? pr::kAcid : P.model == lean::M_CLASSIC ? pr::kClassic : soviet ? pr::kLp : ladder ? pr::kLadder : (P.model == lean::M_BP ? pr::kBp : (P.model == lean::M_HP ? pr::kHp : pr::kLp)));
     if (P.model == lean::M_NOTCH) gaps |= kGapNotch;
     // PRISM tracks the oscillator's pitch (TUNE included), the lean voice the note's: take TUNE's share back off the cutoff
     const float cutOct = log2f(P.cutoff) - 0.8f * P.keyTrack * pitch / 12.0f;
     v[pr::CUTOFF] = (int16_t)clampTo(pr::CUTOFF, (cutOct - 4.321928f) / 9.965784f * 1000.0f);
     const float q = std::max(0.5f, std::min(20.0f, P.q));
-    v[pr::RESO] = (int16_t)clampTo(pr::RESO, permille(ladder ? (2.0f - 1.0f / q) / 1.95f : (2.0f - 1.0f / q) / 1.96f));
+    const float r01 = (2.0f - 1.0f / q) / 1.95f;   // reso01, as the lean voice's ladder family reads Q
+    v[pr::RESO] = (int16_t)clampTo(pr::RESO, permille(soviet ? (2.0f - (2.0f * (1.0f - r01) + 0.02f * r01)) / 1.96f   // PRISM's SVF k = 2 - 1.96 RESO
+                                                     : ladder ? r01 : (2.0f - 1.0f / q) / 1.96f));
     v[pr::FENV] = (int16_t)clampTo(pr::FENV, P.envAmt * 4.0f / 7.0f * 1000.0f);   // matrix units are 4 octaves; F ENV 1000 is 7
     v[pr::FDECAY] = (int16_t)clampTo(pr::FDECAY, P.decMs * 0.8f + 20.0f);           // the lean voice's Env2 falls 60 dB over this
     v[pr::KEYTRK] = (int16_t)clampTo(pr::KEYTRK, permille(0.8f * P.keyTrack));     // 4 octaves over 5 octaves of pitch
