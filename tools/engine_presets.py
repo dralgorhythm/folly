@@ -10,8 +10,9 @@ content/engines/*.PRS what it bakes to (version 2 card files, app/PresetFile.h: 
 
 The engines are read through tests/build/preset_lab (tests/engines/preset_lab.cpp: `cmake --build tests/build --target preset_lab`), so the
 tool never parses C++. A preset (each a dict in "presets"):
-    id      stable, in the factory engine block 720..799 (800..899 are PRISM's; card ids stop at 899; 900..999 are the built-in rows, 1000+
-            the player's saves)
+    id      stable, in a factory engine block: 720..799 (the first 80), then 141..199 (the per-engine counts, T55). 10..140 and the
+            scattered 200..703 are CATHODE's card files, 704..719 spare, 800..899 PRISM's (836.. its reserve); card ids stop at 899;
+            900..999 are the built-in rows, 1000+ the player's saves
     name    1..20 printable ASCII, unique among all the card's presets (prs.py check over the card set catches a clash)
     role    a sound role (app/Roles.h); pole: Dust, Haunt, Glitch or none (design 16.11: what the PRISM translation and the kits judge it by)
     sound   "ENGINE/PRESET": the engine's own preset it starts from; `set` its values by ParamDef name, `colour` COLOUR's; voices 1..5 (default 1)
@@ -35,7 +36,8 @@ import prs  # noqa: E402
 DATA = os.path.join(REPO, "content", "engines", "presets.json")
 OUT = os.path.join(REPO, "content", "engines")
 LAB = os.environ.get("PRESET_LAB", os.path.join(REPO, "tests", "build", "preset_lab"))
-ID_LO, ID_HI = 720, 799   # 800..899: PRISM's own (content/prism, tools/prism_presets.py)
+ID_BLOCKS = ((141, 199), (720, 799))   # the factory engine blocks (the integrator's, 2026-12-21); 704..719 spare, 800..899 PRISM's (content/prism)
+ID_HI = ID_BLOCKS[-1][1]
 POLES = ("Dust", "Haunt", "Glitch", "none")
 FOLLOW = {"kick": "free", "snare": "free", "hat": "free", "ride": "free", "perc": "free", "tom": "key", "bass": "chord", "chord": "chord",
           "lead": "key", "pad": "chord"}   # = app/Roles.h kRoles' Follow (a role's AUTO)
@@ -98,8 +100,8 @@ def check_data(data, engs, colour):
         for k in set(s) - KEYS:
             errs.append("%s: %r is not a preset's (%s)" % (tag, k, ", ".join(sorted(KEYS))))
         pid = s.get("id")
-        if isinstance(pid, bool) or not isinstance(pid, int) or not ID_LO <= pid <= ID_HI or pid in ids:
-            errs.append("%s: id is a whole number %d..%d, each once" % (tag, ID_LO, ID_HI))
+        if isinstance(pid, bool) or not isinstance(pid, int) or not any(lo <= pid <= hi for lo, hi in ID_BLOCKS) or pid in ids:
+            errs.append("%s: id is a whole number in %s, each once" % (tag, " or ".join("%d..%d" % b for b in ID_BLOCKS)))
         ids.add(pid)
         name = s.get("name")
         try:
@@ -323,6 +325,7 @@ def self_test():
     good = data["presets"][0]
     plants = [
         ("an id out of the block", dict(good, id=10)),
+        ("an id in the gap between the blocks", dict(good, id=710)),
         ("a duplicate name", dict(good, id=ID_HI)),
         ("an unknown role", dict(good, id=ID_HI - 1, name="Plant A", role="kazoo")),
         ("an unknown engine preset", dict(good, id=ID_HI - 2, name="Plant B", sound="Drum/NOPE")),
