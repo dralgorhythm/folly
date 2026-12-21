@@ -35,6 +35,7 @@ Drumboy and Randomwaves belong to their owners. Nemesis is an independent projec
 | Where | What | Copyright | Licence | Text |
 |---|---|---|---|---|
 | `content/packs/BRIGHTSKY` (a separate file on the card, not part of the firmware) | star and sky-culture data: HYG database v4.1, Stellarium sky cultures | David Nash (astronexus); Stellarium's team and the contributors named in `CREDITS.TXT` | CC BY-SA 4.0 | `content/packs/BRIGHTSKY/CREDITS.TXT` |
+| `firmware/src/worlds/ConstellationSky.inc` (compiled in) | the Constellation world's stars: every star to magnitude 3.3 from HYG v4.1, positions, magnitudes and colours only (the sky cultures' cycles are plain numbers; no Stellarium data) | David Nash (astronexus) | CC BY-SA 4.0 (one-way compatible with GPL-3.0) | `firmware/src/worlds/CONSTELLATION_CREDITS.txt` |
 | `firmware/dsp` (except `thirdparty`) | the CATHODE synth engine, as forked in Nemesis from its upstream (not in this repository) | Ulf Sandfrost | GPL-3.0-or-later, as the rest of Nemesis | `LICENSE` |
 | `content/data/wavetables`, the `.PRS` presets under `content/` | wavetables made by the CATHODE kernels, presets converted from CATHODE's | Ulf Sandfrost, and changes since the import | GPL-3.0-or-later | `LICENSE` |
 | `content/art/Nemesis.png`, `web/www/img` | Nemesis's boot picture and logos | Ulf Sandfrost | GPL-3.0-or-later | `LICENSE` |

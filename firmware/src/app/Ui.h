@@ -50,6 +50,7 @@ class Ui : public Panel, public ViewSource {
     void keyDown(Key k);
     void keyUp(Key k);
     bool stepRecording() const { return (recHeld_ || recLatched_) && tp_.playing; }   // the lane keys write steps (L9)
+    bool harmonyHeld() const { return infoDown_; }   // INFO held: the lane keys are chords (H04b)
     bool handHeld() const { return handDown_; }   // HAND held: the lane keys are the hand's cards (design L15)
     void layerDown(int i);
     void layerDown(int i, uint32_t block, uint16_t frame);   // as stamped in the key interrupt (S07): a lane key that plays plays on that sample
@@ -209,9 +210,12 @@ class Ui : public Panel, public ViewSource {
     // slot A (SHIFT: B) until let go; pressed again in the same hold it latches, and a press on a latched lane lets it go.
     bool fxDown_ = false, fxThrew_ = false;
     bool handDown_ = false;
+    bool infoDown_ = false, infoUsed_ = false;   // INFO held / a lane key played a chord while held (its release then opens nothing)
+    uint8_t lastChord_ = 0;                      // the last tapped chord's degree: lane key 8 plays it again
     void handKey(int slot);   // HAND + a lane key: that card lands on the table, or lifts if it is there (design L15: on the bar, SHIFT now)
     uint32_t throwHeld_[cap::kSendSlots] = {}, throwLatch_[cap::kSendSlots] = {}, throwTapped_[cap::kSendSlots] = {};
     void throwKey(int lane);
+    void chordKey(int key);   // INFO held + a lane key (H04b)
     void throwSet(int lane, int slot, bool on);
     uint32_t laneDownAt_ = 0;
     uint8_t fillHold_ = FH_NONE;   // what the FILL key holds, as posted (app/Energy.h)

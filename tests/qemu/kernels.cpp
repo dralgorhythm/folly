@@ -39,6 +39,7 @@
 #include "worlds/Registry.h"
 #include "worlds/Loom.h"
 #include "worlds/Sandpile.h"
+#include "worlds/Constellation.h"
 #include "worlds/Traffic.h"
 #include "worlds/Transport.h"
 #include "worlds/WorldHost.h"
@@ -416,6 +417,10 @@ const Kernel kKernels[] = {
     {"world.sandpile.release", sandpilePrepare, sandpileRelease, kRuns, true},
     {"world.loom", loomPrepare, [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
     {"world.loom.pick", loomPrepare, [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }, kRuns, true},
+    {"world.constellation", [] { worldPrepare(&worlds::constellation::kDesc, worlds::constellation::kPreset[worlds::constellation::kZodiac].knobs); },
+     [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
+    {"world.constellation.step", [] { static const uint8_t knobs[4] = {64, 0, 64, 127}; worldPrepare(&worlds::constellation::kDesc, knobs); },
+     [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }, kRuns, true},
     {"world.traffic", [] { worldPrepare(&worlds::traffic::kDesc, worlds::traffic::kPreset[worlds::traffic::kRushHour].knobs); },
      [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
     {"world.traffic.step", trafficPrepare, [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }, kRuns, true},
