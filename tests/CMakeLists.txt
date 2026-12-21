@@ -211,6 +211,15 @@ target_link_libraries(model_v10_test PRIVATE fw_dsp_config)
 target_compile_options(model_v10_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME model_v10 COMMAND model_v10_test)
 
+# Cards on the table (firmware/src/app/Cards.h, P05 #170): each kind lands and lifts exactly, covering, ramps, LIFE; the deck table it bakes.
+add_executable(cards_test app/test_cards.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Params.cpp
+    ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp
+    ${FW_ENGINES})
+target_include_directories(cards_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/core)
+target_link_libraries(cards_test PRIVATE fw_dsp_config)
+target_compile_options(cards_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME cards COMMAND cards_test)
+
 # NMPJ, the v10 project file (firmware/src/app/ProjectFile.*, app::v10; cutover X02 #136) on the real registries, and its loader fuzzer: a
 # deterministic mutation run sized for CI, under the address and undefined-behaviour sanitizers (tests/fuzz/fuzz_project.cpp; DBOY_FUZZ_ITERS).
 file(GLOB _v10_file_engines CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/core/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/engines/*.cpp)
@@ -281,6 +290,16 @@ with_engines(views_test)
 target_compile_definitions(views_test PRIVATE DBOY_SCREENS_DOC="${CMAKE_CURRENT_SOURCE_DIR}/../docs/SCREENS.md")
 target_compile_options(views_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME views COMMAND views_test)
+
+# Every knob a player can reach (control clarity audit 2026-12-21): docs/CONTROLS.md is generated from the cells the screen draws and diffed here;
+# a knob with no label, or greyed without saying why, may only be one listed in app/golden/controls_blank.txt, which may only shrink.
+add_executable(controls_test app/test_controls.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(controls_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(controls_test)
+target_compile_definitions(controls_test PRIVATE DBOY_CONTROLS_DOC="${CMAKE_CURRENT_SOURCE_DIR}/../docs/CONTROLS.md"
+    DBOY_CONTROLS_LIST="${CMAKE_CURRENT_SOURCE_DIR}/app/golden/controls_blank.txt")
+target_compile_options(controls_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME controls COMMAND controls_test)
 
 # The key map (app/KeyMap.h + the panel map, design section 17): docs/KEYMAP.md and the printable docs/keymap.html are generated from them
 # and diffed here, so the page cannot go stale (DBOY_UPDATE_GOLDEN=1 tests/build/keymap_test rewrites both).
@@ -375,6 +394,7 @@ target_include_directories(preset_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../fi
 target_compile_options(preset_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME preset COMMAND preset_test)
 add_test(NAME sound_ids COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/sound_ids.sh)   # S02: nothing outside the model and file code is keyed by kParts
+add_test(NAME knob_names COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/knob_names.sh)   # control clarity: knobs are named by label, never numbered (ceiling only goes down)
 # web/www/web-state.js: the page's reading of wb_state, made from web/src/WebState.def (tools/gen_web_state.cpp; check_all.sh checks it)
 add_executable(web_state ../tools/gen_web_state.cpp)
 target_include_directories(web_state PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/../web/src)
