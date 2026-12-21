@@ -10,6 +10,7 @@
 
 #include "app/Cards.h"
 #include "app/CostBridge.h"
+#include "app/Params.h"
 #include "app/Sequencer.h"
 #include "app/Starters.h"
 #include "app/Transport.h"
@@ -86,6 +87,9 @@ int main() {
             CHECK(!memcmp(pj.sounds[l].params, k.sounds[l].params, sizeof k.sounds[l].params) &&
                       !memcmp(pj.sounds[l].colour, k.sounds[l].colour, sizeof k.sounds[l].colour) && pj.sounds[l].voices == k.sounds[l].voices,
                   "%s: lane %d plays its kit's sound", name, l + 1);
+            CHECK((*soundName(pj.sounds[l].engine, pj.sounds[l].preset, pj.sounds[l].role) != 0) == (l < kit->nSounds) &&
+                      strcmp(soundName(pj.sounds[l].engine, pj.sounds[l].preset, pj.sounds[l].role), "PRISM"),
+                  "%s: lane %d is called by its preset or its role, and an empty lane by nothing (B11)", name, l + 1);
             CHECK(pj.sounds[l].role == (l < kit->nSounds ? (uint8_t)kKitSounds[kit->sound0 + l].role : 0), "%s: lane %d carries its kit sound's role", name, l + 1);
         }
         CHECK(pj.kit == s.kit && k.kit == s.kit, "%s: the project and the kit know the kit's id (%d)", name, pj.kit);
