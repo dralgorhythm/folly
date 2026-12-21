@@ -119,6 +119,7 @@ bool presetReady(int id);                      // true when applyPresetSound / a
 int presetEngineCount();
 core::UnitId presetEngineAt(int i);
 const char* engineName(core::UnitId engine);         // "PRISM", "DRUM" ...; "?" for an id this build lacks
+const char* soundName(core::UnitId engine, int preset, int role);   // what a lane is called: its preset's name, else its role, else its engine; "" for a lane with no sound
 // A preset's sound on a sound's values and COLOUR: the sound's engine must be the preset's (presetEngine; changing the engine is the caller's,
 // app::v10::setEngine). COLOUR's PAN stays (the mix's, not the sound's), and its LEVEL
 // too unless the preset carries its own (PM_LEVEL: the factory engine presets, each trimmed to its role's loudness). false (nothing

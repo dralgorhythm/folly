@@ -294,6 +294,11 @@ const char* engineName(UnitId engine) {
     const engines::EngineDesc* d = engines::find(engine);
     return d ? d->name : "?";
 }
+const char* soundName(UnitId engine, int preset, int role) {
+    if (engine == core::kNoUnit) return "";
+    if (*presetName(preset)) return presetName(preset);
+    return role != (int)Role::None ? roleDesc((uint8_t)role).name : engineName(engine);
+}
 
 bool presetReady(int id) { return builtin(id) || (id >= 0 && cacheFind(id) != nullptr); }
 
