@@ -352,6 +352,24 @@ DAMP: A palm on the strings.
 POSITION: Where it is plucked, middle to bridge.
 TUBE: Turns the string into a pipe.
 
+[GRAIN]
+SAMPLE: Which sample the cloud is made of.
+POSITION: Where in the sample it reads.
+SPRAY: How far each grain strays from there.
+SCAN: How fast it moves through the sample. At 0 it holds one moment.
+SIZE: How long each grain is.
+DENSITY: From a stutter with gaps to a smooth pad.
+REVERSE: How many grains play backwards.
+GAIN: Lifts a quiet part of a sample.
+TUNE: The pitch.
+DETUNE: Each grain a little out of tune with the next.
+SHIMMER: How many grains sound an octave up.
+WIDTH: How far the grains spread from left to right.
+ATTACK: How slowly it starts.
+DECAY: How fast it falls after that.
+SUSTAIN: How loud it holds. At 0 it is struck, not held.
+RELEASE: How long it lasts after the step.
+
 [PRISM OSC]
 MODEL: The kind of oscillator. The next three knobs change with it.
 SHAPE: The first of the model's own three.
@@ -436,6 +454,7 @@ FM: One tone shaking another. Bells, basses, plucks, and chords from a single vo
 MODAL: Something struck: skin, wood, a marimba, a bell.
 STRING: Something plucked, or blown. Strings, muted strings and pipes.
 PRISM: The big synth, with many kinds of oscillator. Basses, leads, pads and keys.
+GRAIN: A cloud made of tiny pieces of a sample. Stutters, haze and pads.
 SAMPLER: Plays a sample from the card, whole, looped or in slices.
 
 [worlds]
@@ -513,7 +532,6 @@ CLOUD: A wash with an octave shimmering above it.
 
 [messages]
 AgainLeavesSong: UNDO would take you back to the song before this one. Press it again if that is what you want.
-AgainUndoesSave: The last thing you did was save. Press UNDO again to take the save back.
 AgainUndoes: You have changed things UNDO cannot see since then. Press it again to go back anyway.
 UnsavedAgainLoads: Save first if you want to keep this song, or press {{key:OK}} again to load over it.
 AgainReplaces: There is another song in that slot. Press the same keys again to replace it.

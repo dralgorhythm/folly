@@ -273,6 +273,10 @@ The materials are {{list:MODAL/MATERIAL}}.
 ### STRING
 {{engine:STRING}}
 
+### GRAIN
+Up to eight tiny pieces of one sample sound at once. Start with a long SIZE and a high DENSITY for a pad, or turn both down for a stutter.
+{{engine:GRAIN}}
+
 ## prism | PRISM
 
 {{shot:prism_osc|What you hear, drawn as it is.}}

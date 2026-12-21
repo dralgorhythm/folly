@@ -109,7 +109,8 @@
   "FM",
   "MODAL",
   "STRING",
-  "PRISM"
+  "PRISM",
+  "GRAIN"
 ],
 "lists": {
   "DRUM/SRC A": ["SINE", "TRI", "NOISE LP", "NOISE BP", "NOISE HP"],
@@ -219,7 +220,6 @@
 ],
 "errors": {
   "AgainLeavesSong": "UNDO WOULD LEAVE THIS SONG: AGAIN TO DO IT",
-  "AgainUndoesSave": "UNDO WOULD UNDO THE SAVE: AGAIN TO DO IT",
   "AgainUndoes": "EDITED SINCE: AGAIN UNDOES @",
   "UnsavedAgainLoads": "UNSAVED EDITS:  AGAIN LOADS OVER THEM",
   "AgainReplaces": " +  AGAIN REPLACES @",
