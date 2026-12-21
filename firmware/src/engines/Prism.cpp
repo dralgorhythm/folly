@@ -900,7 +900,7 @@ PRISM_COLD void setBlock(Voice& v, const Patch& P, const ModIn& mod, bool card, 
         b.driveNorm = 1.0f / tanh1(b.drive);
     }
     b.dcR = 1.0f - 2.0f * lean::kPi * 8.0f * P.invSr;   // 8 Hz
-    if (P.lowCut > 0.0f) {   // LOW CUT: a TPT state-variable high-pass, Q 0.707, after the DC blocker (lowCutBlock)
+    if (P.lowCut > 0.0f) {   // LOW CUT: a TPT state-variable high-pass, Q 0.707, on the oscillators and the sub before GRIT and the noise, as CATHODE's HPF (lowCutBlock)
         const float hg = P.lowCut;
         b.ha1 = 1.0f / (1.0f + hg * (hg + 1.41421356f));
         b.ha2 = hg * b.ha1;
@@ -912,7 +912,7 @@ PRISM_COLD void setBlock(Voice& v, const Patch& P, const ModIn& mod, bool card, 
 // The sub and the noise into buf ahead of bodyBlock, and a copy in pre: FILTER 2 in parallel, where both filters take the same input
 // (CATHODE drives each on its own). A pass of its own, so a voice without it pays nothing.
 __attribute__((noinline)) void mixBlock(Voice& v, const Patch& P, float* buf, float* pre, int m) {
-    const float sc = v.b.subC, ss = v.b.subS, sub = P.sub, noise = P.noise;
+    const float sc = v.b.subC, ss = v.b.subS, sub = P.lowCut > 0.0f ? 0.0f : P.sub, noise = P.noise;   // LOW CUT took the sub already (subBlock)
     float sy = v.subY, sx = v.subX;
     uint32_t seed = v.seed;
     for (int j = 0; j < m; ++j) {
@@ -938,7 +938,7 @@ __attribute__((noinline)) void bodyBlock(Voice& v, const Patch& P, int mode, flo
     // the sub is a pure sine: a rotation stepped by a multiply
     float sy = v.subY, sx = v.subX;
     const float sc = b.subC, ss = b.subS;
-    const float sub = mixed ? 0.0f : P.sub, noise = mixed ? 0.0f : P.noise, drive = b.drive, driveNorm = b.driveNorm, dcR = b.dcR;   // locals: buf is a float*, so the
+    const float sub = mixed || P.lowCut > 0.0f ? 0.0f : P.sub, noise = mixed ? 0.0f : P.noise, drive = b.drive, driveNorm = b.driveNorm, dcR = b.dcR;   // locals: buf is a float*, so the
     const float G = b.G, G2 = b.G2, G3 = b.G3, k = b.k, a1 = b.a1, a2 = b.a2, a3 = b.a3, norm = b.norm;   // compiler would reload fields
     const bool driven = P.drive > 0.0f;
     for (int j = 0; j < m; ++j) {
@@ -1104,6 +1104,17 @@ __attribute__((noinline)) void hiCutBlock(Voice& v, const Patch& P, float* buf, 
 }
 
 // LOW CUT: the high-pass over the voice's block, in place (a pass of its own, so the body's loop is untouched when it is off).
+// The sub on its own pass (bodyBlock adds it otherwise): ahead of LOW CUT, which takes the sub but not the noise.
+__attribute__((noinline)) void subBlock(Voice& v, const Patch& P, float* buf, int m) {
+    const float sc = v.b.subC, ss = v.b.subS, sub = P.sub;
+    float sy = v.subY, sx = v.subX;
+    for (int j = 0; j < m; ++j) {
+        const float nx = sx * sc - sy * ss;
+        sy = sy * sc + sx * ss; sx = nx;
+        buf[j] += sub * sy;
+    }
+    v.subX = sx; v.subY = sy;
+}
 __attribute__((noinline)) void lowCutBlock(Voice& v, float* buf, int m) {
     const Block& b = v.b;
     const float a1 = b.ha1, a2 = b.ha2, a3 = b.ha3;
@@ -1185,6 +1196,10 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                     if (P.oscLevel < 1.0f) for (int j = 0; j < m; ++j) buf[j] *= P.oscLevel;
                 }
                 if (P.hiCut) hiCutBlock(v, P, buf, m);
+                if (P.lowCut > 0.0f) {   // LOW CUT as CATHODE's HPF: on the oscillators and the sub, before the converter; the noise comes after
+                    if (P.sub > 0.0f) subBlock(v, P, buf, m);
+                    lowCutBlock(v, buf, m);
+                }
                 if (P.gritMix > 0.0f) gritBlock(v, P, buf, m);
                 float ref[kCtl];
                 if (P.ceil) for (int j = 0; j < m; ++j) ref[j] = fabsf(buf[j]);
@@ -1197,7 +1212,6 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                 else bodyBlock<kLp>(v, P, ftype, buf, m, par);
                 if (P.f2Type) f2Block(v, P, buf, par ? pre : nullptr, m);
                 if (P.ceil) ceilBlock(v, P, ref, buf, m);
-                if (P.lowCut > 0.0f) lowCutBlock(v, buf, m);
             } else {
                 for (int j = 0; j < m; ++j) { buf[j] = 0.0f; e[j] = 0.0f; }
             }
@@ -1296,7 +1310,7 @@ constexpr ParamDef kParamDefs[kParams] = {
     {"F2 ROUTE", 0, 1, 0, Display::List, 0, kRouteNames},
     {"F2 BAL", 0, 1000, 0, Display::Permille, 0, nullptr},   // PARALLEL: filter 1 turned down by this
     {"F2 ENV", -1000, 1000, 0, Display::Bipolar, 0, nullptr},   // the filter envelope on filter 2 alone (1000: 7 octaves), on top of filter 1's
-    {"F2 KEYT", 0, 1000, 0, Display::Permille, 0, nullptr},   // filter 2's own key track, on top of filter 1's// the sub past SUB OCT: CATHODE's sub sits under the note, whatever the oscillator's interval
+    {"F2 KEYT", 0, 1000, 0, Display::Permille, 0, nullptr},   // filter 2's own key track, on top of filter 1's
 };
 constexpr PageDef kPages[] = {
     {"OSC",    Group::Excite, {MODEL, SHAPE, TIMBRE, MORPH, SUB, NOISE, TUNE, VEL_TIMB}},

@@ -83,6 +83,7 @@ constexpr void tempRanges(int gi, Scope&& scope, Guard&& guard) {
     guard(offsetof(Project, swing), 1);
     guard(offsetof(Project, scale), 1);
     guard(offsetof(Project, tempRelease), 2);   // (tempRelease and tempLand)
+    guard(offsetof(Project, clock), 1);
     for (int i = 0; i < cap::kLanes; ++i) {
         const size_t s = kSounds + (size_t)i * sizeof(Sound);
         scope(s + offsetof(Sound, params), kGlob * 2, 2, false);

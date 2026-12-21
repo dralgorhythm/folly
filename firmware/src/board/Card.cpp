@@ -178,7 +178,7 @@ bool Card::beginWrite() {
         if (f_mount(&SDFatFS, SDPath, 1) != FR_OK) { mounted_ = false; return false; }
     }
     // (created here, not at the start: a card only ever read stays as it came)
-    static const char* const kFolders[] = {"CATHODE", "CATHODE/WT", "CATHODE/PRESETS"};
+    static const char* const kFolders[] = {"CATHODE", "CATHODE/PRESETS"};
     for (const char* d : kFolders) {
         const FRESULT r = f_mkdir(d);
         if (r != FR_OK && r != FR_EXIST) return false;

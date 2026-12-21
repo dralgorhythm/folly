@@ -31,9 +31,9 @@ inline float fxCost(uint8_t mask) {
     return ((mask & kFxDelay) ? kCostDelay : 0.0f) + ((mask & kFxReverb) ? kCostReverb : 0.0f) + ((mask & kFxChorus) ? kCostChorus : 0.0f) +
            ((mask & kFxComp) ? kCostComp : 0.0f);
 }
-// The amp's LITE voicing (fx/AmpLite.h, perf audit W17), whatever the model: its share of crunch, from QEMU (fx.amp.lite 5691 / fx.amp 24581
-// instructions a block) until a board row measures it
-constexpr float kAmpLiteShare = 0.23f;
+// The amp's LITE voicing (fx/AmpLite.h, perf audit W17), whatever the model: its share of crunch, measured on the board (K6: crunch at 50 on
+// one insert, 4.43 u full, 1.19 u held at LITE)
+constexpr float kAmpLiteShare = 0.27f;
 inline float ampCost(uint8_t model, bool lite = false) {
     if (model == 0) return 0.0f;
     return lite ? kCostAmp[2] * kAmpLiteShare : kCostAmp[model > 4 ? 4 : model];

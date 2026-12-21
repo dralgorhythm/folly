@@ -14,7 +14,6 @@ import { createPanel } from "./app-panel.js";
 import { createBench, pianoLights } from "./app-bench.js";
 
 const setMaster = () => engine.send({ cmd: "master", v: +$("#master").value });
-const leanVoice = () => engine.send({ cmd: "engine", lean: 1 });   // a Drumboy as it boots: the lean voice and no preset forced onto part A
 
 // ---- the parts
 const exporter = createExporter();
@@ -39,16 +38,16 @@ const audio = createAudio({
   onUnderruns: (n) => { $("#audioState").textContent = "audio on · underruns " + n; },
 });
 const panel = createPanel({ engine, startAudio: () => audio.start() });
-const player = createPlayer({ engine, audio, toast, target: { category: () => library.current()?.cat, id: () => library.selId }, lights: pianoLights });
+const player = createPlayer({ engine, audio, target: { category: () => library.current()?.cat, id: () => library.selId }, lights: pianoLights });
 const library = createLibrary({ choose: (id, play) => bench.selectId(id, play), verdicts: { verdictOf: (id) => verdicts.verdictOf(id), markHtml: (id) => verdicts.markHtml(id) } });
-const verdicts = createVerdicts({ library, context: () => ({ engine: player.settings.engine, mode: player.settings.mode, register: player.settings.reg }), choose: (id, play) => bench.selectId(id, play), toast });
+const verdicts = createVerdicts({ library, context: () => ({ mode: player.settings.mode, register: player.settings.reg }), choose: (id, play) => bench.selectId(id, play), toast });
 const bench = createBench({ engine, player, library, verdicts, setMaster });
 
 // the engine says it is up, with its presets
 function onReady(m) {
   library.setList(m.list);
   if (BENCH) library.buildList();
-  if (!BENCH) { setMaster(); leanVoice(); return; }
+  if (!BENCH) { setMaster(); return; }
   bench.onReady(m);
 }
 
