@@ -11,8 +11,6 @@
 #include <complex>
 #include <vector>
 
-#include <nemesis/dsp/CathodeOscCore.h>
-#include <nemesis/dsp/ForkConfig.h>
 
 #include "PresetHost.h"
 #include "app/Model.h"
@@ -89,11 +87,6 @@ double centroid(const float* x, size_t n) {   // a plain DFT would be slow at a 
 
 int main() {
     shippedPresets();
-    nemesis::dsp::CathodeOscCore::setLazyMacro(true);   // the firmware's DSP settings (main.cpp), as render_song sets them
-    nemesis::dsp::fork::Config::idleMatrixSkip = true;
-    nemesis::dsp::fork::Config::skipSilentSlots = true;
-    nemesis::dsp::fork::Config::stereoTwin = true;
-    nemesis::dsp::fork::Config::lanes = false;
     const Take on = render(true), off = render(false);
     const double bar = 4 * 60.0 / on.bpm * kRate;
     std::vector<double> ratio, tension;

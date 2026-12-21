@@ -26,8 +26,6 @@ runf() { local pat=$1; shift; local out; out=$("$@" 2>&1); local rc=$?; printf '
 step "host tests (tests/build)"
 run cmake -S tests -B tests/build >/dev/null
 runf "error|\*\*\*" cmake --build tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
-mkdir -p content/data/wtp
-if [ ! -f content/data/wtp/wt004.wtp ]; then echo "making the wavetable pyramids (the audio test reads six of them)"; runf "converted" tests/build/wt_pyramid content/data/wavetables content/data/wtp; fi
 mkdir -p content/data/banks
 if [ ! -f content/data/banks/BANKS.NPK ]; then echo "baking PRISM's card banks (content/data/banks/BANKS.NPK)"; runf "banks" tests/build/bake_banks content/data/wavetables content/data/banks/BANKS.NPK; fi
 runf "tests passed|tests failed|Failed|FAIL" ctest --test-dir tests/build --output-on-failure -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"

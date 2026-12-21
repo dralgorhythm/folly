@@ -11,9 +11,6 @@
 #include <chrono>
 #include <vector>
 
-#include <nemesis/dsp/CathodeOscCore.h>
-#include <nemesis/dsp/ForkConfig.h>
-
 #include "PresetHost.h"
 #include "app/Model.h"
 #include "engines/ColourParams.h"
@@ -46,15 +43,6 @@ int main(int argc, char** argv) {
     const int solo = argc > 3 ? atoi(argv[3]) : -1;
     const double sr = 44100.0;
     // the firmware's DSP settings (main.cpp)
-    nemesis::dsp::CathodeOscCore::setLazyMacro(true);
-    nemesis::dsp::fork::Config::idleMatrixSkip = true;
-    nemesis::dsp::fork::Config::skipSilentSlots = true;
-    nemesis::dsp::fork::Config::filterOversample = 2;
-    nemesis::dsp::fork::Config::pdOversample = 4;
-    nemesis::dsp::fork::Config::driveOversample = 2;
-    nemesis::dsp::fork::Config::classicOversample = 0;
-    nemesis::dsp::fork::Config::stereoTwin = true;
-    nemesis::dsp::fork::Config::lanes = false;
 
     static Project pj;
     makeDefaultProject(pj);
