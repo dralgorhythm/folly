@@ -131,6 +131,12 @@ target_include_directories(undo_stack_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/.
 target_compile_options(undo_stack_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME undo_stack COMMAND undo_stack_test)
 
+# The undo journal (firmware/src/app/UndoJournal.h): header only, no model
+add_executable(undo_journal_test app/test_undo_journal.cpp)
+target_include_directories(undo_journal_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(undo_journal_test PRIVATE -Wall -Wextra)
+add_test(NAME undo_journal COMMAND undo_journal_test)
+
 # The lane / pattern / song clipboard (firmware/src/app/Clipboard.h), split out of app::Ui: header only, a host unit test of its storage.
 add_executable(clipboard_test app/test_clipboard.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Starters.cpp ../firmware/src/app/FactoryKits.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp
     ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp)
