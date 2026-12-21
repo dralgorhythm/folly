@@ -40,11 +40,17 @@ struct SlotView {
     alignas(8) uint8_t state[cap::kWorldBytes] = {};
     uint8_t  knobs[kKnobs] = {};
     uint16_t readings[cap::kReadings] = {};
-    uint16_t cycle = 0;                             // FaceIn::cycle
+    uint16_t cycle = 0;                             // FaceIn::cycle: set by settle(), after the hold
     uint8_t  mischiefFired = 0;
+    // the raw clock the cycle is worked out from, copied as is (no 64-bit division while the audio is held off)
+    Tick     now = 0, cycleStart = 0;
+    uint8_t  cycleBars = 0;
+    bool     armed = false;
 };
-// `now` is the world tick the slot runs next (its own time).
+// Copy only: called under the AudioHold. `now` is the world tick the slot runs next (its own time).
 void view(const Slot& s, Tick now, SlotView& out);
+// Work out `cycle` from the copied clock: called after the hold is released.
+void settle(SlotView& v);
 
 // Change the loop. Takes effect on the next bar line: the snapshot is the state at that bar.
 inline void setCycle(Slot& s, uint8_t bars) { s.cycleBars = bars; s.armed = false; }

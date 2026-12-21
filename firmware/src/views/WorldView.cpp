@@ -2,7 +2,8 @@
 
 #include "views/WorldView.h"
 
-#include "app/Ui.h"
+#include "app/Model.h"
+#include "app/roles/ViewSource.h"
 #include "gfx/fonts/Fonts.h"
 #include "worlds/Registry.h"
 #include "worlds/WorldHost.h"
@@ -21,13 +22,13 @@ struct State {
 };
 static_assert(sizeof(State) <= cap::kViewStateBytes, "the WORLD view's state over C4's cap");
 
-void frame(const app::Ui& ui, void* st) {
+void frame(const app::ViewSource& ui, void* st) {
     State& s = *new (st) State();
     int slot = 0;
     s.ok = ui.worldView(s.v, slot, s.channel);
     s.slot = (int8_t)slot;
     if (s.ok && !s.v.desc) {   // not running (stopped, or not yet started on a bar line): the world as its setup starts it, so the page shows what PLAY will
-        const app::WorldSetup& w = ui.pattern().worlds[slot];
+        const app::WorldSetup& w = ui.worldSetup(slot);
         if (const worlds::WorldDesc* d = worlds::find(w.type)) {
             s.v.desc = d;
             memcpy(s.v.knobs, w.knobs, sizeof(s.v.knobs));

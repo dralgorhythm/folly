@@ -2,7 +2,7 @@
 # Five sections: open (1-8), build (9-16), peak (17-24), break with no kick (25-28), peak again (29-32). Since the SONG key was cut (L11,
 # X05) the sections are queued with PLAY's PATTERN knob (T4) a bar ahead, which plays the song's rows exactly.
 # Exercises: alive at once (kick on the first step), a knob twist and its return (feel test 3's two-run comparison will use it),
-# FILL held through bar 15 on the Euclid hats and rim, the hats muted for two bars of the peak and back.
+# FILL held through bar 15 (app/Energy.h: Peak on its last beat, the drop on 16.1) on the Euclid hats and rim, the hats muted for two bars of the peak and back.
 project demo-v0
 seed 1
 bars 32
@@ -15,10 +15,10 @@ bars 32
 11.1.0 turn 5 12            # twist the stab lane's level (PLAY knob 6) ...
 11.3.0 shot twisted
 12.1.0 turn 5 -12           # ... and put it back: the hits never change
-15.1.0 key Fill down        # FILL for one bar: the hats and rim double
+15.1.0 key Fill down        # FILL for one bar: the hats and rim double from Lift, every lane accents and rolls on the Peak beat
 15.2.0 shot fill
-15.4.72 key Fill up
 16.1.0 turn 3 1             # P3 (peak) next
+16.1.10 key Fill up         # let go on the drop: 16.1 drops
 17.2.0 shot peak
 21.1.0 key Shift down        # (SHIFT: select without playing it, design L9)
 21.1.0 lane 10 tap          # the hats drop out for two bars of the peak

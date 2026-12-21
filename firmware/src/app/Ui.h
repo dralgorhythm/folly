@@ -8,6 +8,7 @@
 #include "app/Panel.h"
 #include "app/UiFrameState.h"
 #include "app/modes/ModeController.h"
+#include "app/roles/ViewSource.h"
 #include "app/modes/BrowseMode.h"
 #include "app/modes/FxMode.h"
 #include "app/modes/MixerMode.h"
@@ -30,7 +31,7 @@
 // whole-panel operations a controller asks for (setMode, goBack, loadSlot, ...). The controllers are no longer friends (GitHub issue #33).
 namespace app {
 
-class Ui : public Panel {
+class Ui : public Panel, public ViewSource {
    public:
     Ui(Project& pj, Transport& tp, const SampleLib& lib, Services& sv)
         : Panel(pj, tp, lib, sv),
@@ -54,8 +55,9 @@ class Ui : public Panel {
 
     // ---- what the screen and the LEDs read
     void cells(Cell out[8]) const;
-    // The WORLD page's copy of the world slot on show (views/WorldView.cpp), taken whole under an AudioHold. False: no world view (the role has none).
-    bool worldView(worlds::SlotView& out, int& slot, uint8_t& channel) const;
+    // What the C4 views copy (app/roles/ViewSource.h)
+    bool worldView(worlds::SlotView& out, int& slot, uint8_t& channel) const override;
+    const WorldSetup& worldSetup(int slot) const override;
     void frame(UiFrameState& f) const;   // the snapshot a frame is drawn from (after settle(); app/UiFrameState.h)
     // Where its value sits between its limits, 0..1, or below 0 if it has none. For a panel whose knobs have stops (the web version). `stop`: how far apart its values are on that
     // travel, 0 when they are too close to matter, so a drag between two values of a short list can go to the nearer one.
@@ -140,6 +142,8 @@ class Ui : public Panel {
     void writeRecorded();   // the taps REC was on for, as the sequencer placed them (Transport::recorded)
     void openRecorder();
     bool recHeld_ = false, recUsed_ = false, recLatched_ = false;   // REC held / something played while held / REC + PLAY latched it
+    int8_t turnEnc_ = -1;   // the knob last turned and when (Ui::frame lights its capsule for kTurnLitMs)
+    uint32_t turnAt_ = 0;
     // ---- the binding table: what each knob does in this mode. Every mode has a controller (modes/) that answers for itself; the knobs several modes share
     // (ROOT, FOLDER, LENGTH, HITS) are the one switch left in Ui.cpp; the knobs that only turn a number are rows of a table (app/Binding.h, Bindings.cpp).
     ModeController& controller();
@@ -177,6 +181,7 @@ class Ui : public Panel {
     void pasteKey();
     void addKey();
     void muteKey();
+    void postFill(uint8_t hold);   // FillHold
 
     // ---- undo: one level, for the actions that throw work away (SHIFT + CLEAR); the engine is UndoStack, the panel's own state is put straight here
     void undo();
@@ -185,6 +190,8 @@ class Ui : public Panel {
 
     bool laneDown_ = false;     // the L key is held: a long hold goes home from wherever the player is
     uint32_t laneDownAt_ = 0;
+    uint8_t fillHold_ = FH_NONE;   // what the FILL key holds, as posted (app/Energy.h)
+    bool fillRepost_ = false;      // the queue was full: post it again
     bool clearDown_ = false;    // CLEAR on a lane is held, nothing else has been touched: a long hold empties the pattern
     uint32_t clearDownAt_ = 0;
     UndoStack::Entry clearFrom_;           // what the press that started the hold took (kind None: nothing), and on which pattern
