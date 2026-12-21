@@ -40,6 +40,36 @@ static void toastTests() {
     t.say(ToastMsg{}, 3000);
     ok(says(t, 3000, nullptr), "an empty message shows nothing");
 
+    // an error stays until something is pressed; anything else is not touched by a press
+    t.say(ToastMsg{Toast::NoCard}, 4000);
+    ok(says(t, 4000 + 60000, "NO CARD IN THE SLOT"), "an error is still up a minute later");
+    t.pressed();
+    ok(says(t, 4000 + 60000, nullptr), "and goes with the next press");
+    t.say(ToastMsg{Toast::Home}, 70000);
+    t.pressed();
+    ok(says(t, 70000, "HOME"), "a press leaves a message that is not an error");
+    t.say(ToastMsg{Toast::NoCard}, 71000);
+    t.say(ToastMsg{Toast::Home}, 71001);
+    ok(says(t, 71001 + ToastCenter::kToastMs, nullptr), "a message after an error runs out as any other");
+
+    // two things to tell: the second waits for the first to run out, then has its own full time
+    {
+        ToastCenter q;
+        const uint32_t end = 1000 + ToastCenter::kToastMs;
+        q.say(ToastMsg{Toast::Home}, 1000);
+        q.then(ToastMsg{Toast::Desk});
+        q.changed(1000);
+        ok(says(q, end - 1, "HOME") && !q.changed(end - 1), "the first toast keeps its time");
+        ok(q.changed(end) && says(q, end, "DESK"), "the waiting toast follows it, and asks for a redraw");
+        ok(says(q, end + ToastCenter::kToastMs - 1, "DESK") && q.changed(end + ToastCenter::kToastMs) && says(q, end + ToastCenter::kToastMs, nullptr), "then ends at its own deadline");
+        q.say(ToastMsg{Toast::Home}, 9000);
+        q.then(ToastMsg{Toast::Desk});
+        q.say(ToastMsg{Toast::Temp}, 9100);
+        q.changed(9100);
+        q.changed(9100 + ToastCenter::kToastMs);
+        ok(says(q, 9100 + ToastCenter::kToastMs, nullptr), "a new toast drops the one waiting");
+    }
+
     // a long name is cut at kToastNameMax, the words after it stay
     std::string longName(300, 'x');
     t.say(ToastMsg{Toast::Loaded, 0, 0, longName.c_str()}, 4000);
@@ -142,7 +172,7 @@ static void tableTests() {
     toastText(t, ToastMsg{Toast::Name, 0, 0, nullptr});
     ok(t.empty(), "no name: nothing");
     ok(toastChars(GLYPH_RING " AGAIN DELETES @") == 16 + kToastNameMin, "a glyph counts as one character");
-    for (int i = 1; i < kToasts; ++i) ok(toastFits(kToastText[i]) && kToastText[i][0], "entry " + std::to_string(i) + " is a toast: " + kToastText[i]);
+    for (int i = 1; i < kToasts; ++i) ok((toastStays((Toast)i) || toastFits(kToastText[i])) && kToastText[i][0], "entry " + std::to_string(i) + " is a toast: " + kToastText[i]);
 }
 
 int main() {

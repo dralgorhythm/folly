@@ -28,7 +28,7 @@ void formatDisplay(Text& out, const core::ParamDef& d, int v) {
         case Display::Pitch: {   // tenths of a MIDI semitone: the note and its frequency
             static const char* const kNotes[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
             const int semi = (v + 5) / 10;
-            const double hz = 440.0 * pow(2.0, (v / 10.0 - 69.0) / 12.0);
+            const double hz = 440.0 * exp2f((v / 10.0f - 69.0f) / 12.0f);
             out.add(kNotes[((semi % 12) + 12) % 12]).num(semi / 12 - 1).ch(' ');
             if (hz < 1000.0) out.num((long)(hz + 0.5)); else out.fixed(hz / 1000.0, 1).ch('k');
             out.add("Hz");
@@ -286,7 +286,6 @@ bool SoundMode::apply(const Bind& bd, int d) {
                 int16_t& v = p_.pageValue(page, arg);
                 const int before = v;
                 v = (int16_t)stepClamp(v, d, lo, hi, flags, 1);
-                if (page == PG_GLOB && arg == 4) for (Sound& q : pj.sounds) audio::sounds::pagesOf(q)[PG_GLOB][4] = v;   // (the project's, shown on every sound)
                 if (page == PG_SMP || page == PG_LOOP) p_.loopKnobAt_ = p_.clock().nowMs();
                 if (page == PG_LOOP && arg == LP_AUTO && v != before && v != AUTO_OFF)   // a search measures how alike the ends are: the fade made to use that
                     p_.pageValue(PG_LOOP, LP_CURVE) = CURVE_MATCH;

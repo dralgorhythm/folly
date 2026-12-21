@@ -26,8 +26,8 @@
 // Tuning a rule (env): PT_SET="4=300,14=0" overrides PRISM values after translate(); PT_LEAN=1 prints each preset's lean values; PT_BANDS=1 the
 // signed PRISM - CATHODE difference per third-octave band; PT_DUMP=1 both voices' bands at the loudest frame; PT_BANDS_TO=N grades the bands
 // under N only (diagnostic: what a PRISM change would win); PT_CSET="43=0" sets CATHODE values first (page * 8 + knob), to test whether a
-// gap is what fails a preset: zeroing GRIT DRIFT, COMPAND, LOOP ERR and WOW (43, 41, 44, 45) changed no pass (2026-12-21), so the grit gap
-// names an audible loss the grade does not see, not a blocker. kx("PT_...") marks a factor fitted over the library; set it to sweep.
+// gap is what fails a preset (zeroing GRIT DRIFT, COMPAND, LOOP ERR and WOW, 43, 41, 44, 45, changed no pass; they map 1:1 to PRISM's GRIT
+// stage now). kx("PT_...") marks a factor fitted over the library; set it to sweep.
 #include <dirent.h>
 #include <math.h>
 #include <stdio.h>
@@ -105,9 +105,10 @@ std::vector<float> render(const engines::EngineDesc& d, const int16_t* values, i
     memset(patch, 0, sizeof patch);
     memset(voice, 0, sizeof voice);
     engines::HitCtx ctx{kSr, gTables, nullptr, arena.data(), gBanks};
-    if (gBanks && d.id == core::unit::Prism && values[pr::BANK] >= 0) {   // its card bank in a slot before it compiles (one load)
-        const int16_t id = values[pr::BANK];
-        for (int i = 0; i < 2 && !gBanks->want(&id, 1); ++i) {}
+    if (gBanks && d.id == core::unit::Prism) {   // its card banks (BANK, O2 BANK) in slots before it compiles (one load a call)
+        const int16_t ids[] = {values[pr::BANK], values[pr::O2_BANK]};
+        constexpr int kIds = (int)(sizeof ids / sizeof ids[0]);
+        for (int i = 0; i <= kIds && !gBanks->want(ids, kIds); ++i) {}
     }
     d.init(d.arenaBytes ? arena.data() : nullptr, ctx);
     d.compile(values, ctx, patch);
@@ -295,10 +296,10 @@ Score grade(const std::vector<float>& ref, const std::vector<float>& y) {
 // ---- the translation
 enum Gap : uint32_t {
     kGapBank = 1, kGapRing = 2, kGapFilter2 = 4, kGapGrit = 8, kGapNotch = 16, kGapHpf = 32, kGapLfoAmp = 64, kGapOsc2 = 128,
-    kGapSubPitch = 256, kGapLfoSquare = 512, kGapNoiseOnly = 1024, kGapPd = 2048, kGapMissingBank = 4096,
+    kGapSubPitch = 256, kGapLfoSquare = 512, kGapNoiseOnly = 1024, kGapPd = 2048, kGapMissingBank = 4096, kGapStack = 8192,
 };
 const char* const kGapNames[] = {"bank", "ring", "filter2", "grit", "notch", "hpf", "lfo-amp", "osc2-interval", "sub-pitch", "lfo-square",
-                                 "noise-only", "pd", "bank-missing"};
+                                 "noise-only", "pd", "bank-missing", "stack"};
 constexpr int kGapCount = (int)(sizeof kGapNames / sizeof kGapNames[0]);
 
 enum Kind { kSine, kTri, kSaw, kSqr, kBank };
@@ -327,7 +328,10 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     // WAVETABLE (BANK) and the other plays as OSC 2. Before, the quieter bank was dropped (the osc2-interval gap). Only while the bank is at
     // least half as loud: OSC 2 tops out at the lead's level, and a quieter bank was better dropped (Mask Chew passes that way).
     const int louder = P.level[1] > P.level[0] ? 1 : 0, bk = P.bank[0] >= 0 ? 0 : 1;
-    const bool bankLeads = (P.bank[0] >= 0) != (P.bank[1] >= 0) && P.level[1 - bk] > 0.05f && P.level[bk] >= kx("PT_BANK_LEAD", 0.5f) * P.level[1 - bk];
+// A louder phase-distorted sine keeps the lead: PD plays it, the bank goes on OSC 2 (O2 BANK). As OSC 2 it would be a plain sine.
+    // CATHODE's LFO moves the bank's position there; PRISM can't move OSC 2's, so it moves the PD amount: the motion stays, on the other oscillator.
+    const bool pdLeads = P.pd[1 - bk] && louder == 1 - bk;
+    const bool bankLeads = !pdLeads && (P.bank[0] >= 0) != (P.bank[1] >= 0) && P.level[1 - bk] > 0.05f && P.level[bk] >= kx("PT_BANK_LEAD", 0.5f) * P.level[1 - bk];
     const int d = bankLeads ? bk : louder, o = 1 - d;
     const Kind kd = kindOf(P, d), ko = kindOf(P, o);
     const bool twin = bankLeads || (P.level[o] > 0.15f * P.level[d] && P.level[o] > 0.05f);
@@ -376,6 +380,9 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     } else {
         shape = kd == kTri ? 0.0f : (kd == kSaw ? 1.0f / 3.0f : 2.0f / 3.0f);
     }
+    // CATHODE's unison on a bank or a sine: only SUPERSAW stacks (VA's waves), so WAVETABLE, ADDITIVE and PD play one voice and lose the
+    // members' beating (24 of the 29 bank stacks fail, mostly on envelope)
+    if (P.unison > 1 && P.uniDetune > 0.0f && model != pr::kSupersaw && !(model == pr::kVa && kd == kSqr)) gaps |= kGapStack;
     if (twin && (model != pr::kSupersaw || stack)) {
         if (P.sync > 0.0f && d == 0) {   // osc 1 restarted by osc 2: osc 2 is the master; the slave sits 2^(2 MORPH) above it
             if (model == pr::kVa) { morph = std::max(0.0f, std::min(1.0f, dSemis / 24.0f)); pitch = P.semis[o]; }
@@ -442,6 +449,13 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
         if (fabsf(rest) > 24.04f) gaps |= kGapSubPitch;
     }
     v[pr::NOISE] = (int16_t)clampTo(pr::NOISE, permille(P.noise / (noiseOnly ? 1.0f : oscLev) * 1.2f * kx("PT_NOISE")));
+    // a noise or sub louder than SUB and NOISE hold beside the oscillators: OSC LEVEL brings those down instead (the trim makes it up)
+    const float over = std::max(P.noise / oscLev * 1.2f * kx("PT_NOISE"), P.subLevel / oscLev * kx("PT_SUB"));
+    if (!noiseOnly && over > 1.0f && kx("PT_OVER", 1) > 0) {
+        v[pr::OSC_LEVEL] = (int16_t)clampTo(pr::OSC_LEVEL, -200.0f * log10f(over));
+        v[pr::SUB] = (int16_t)clampTo(pr::SUB, permille(P.subLevel / oscLev * kx("PT_SUB") / over));
+        v[pr::NOISE] = (int16_t)clampTo(pr::NOISE, permille(P.noise / oscLev * 1.2f * kx("PT_NOISE") / over));
+    }
     if (noiseOnly) {
         v[pr::OSC_LEVEL] = -600;
         v[pr::SUB] = (int16_t)clampTo(pr::SUB, permille(P.subLevel * kx("PT_SUB")));
@@ -488,11 +502,14 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
         }
     }
     if (P.hpf > 0.0f) v[pr::LOW_CUT] = (int16_t)clampTo(pr::LOW_CUT, P.hpf);   // the lean voice's is a 12 dB SVF high-pass too
-    if (P.gritOn) {   // the converter: BITS and RATE carry over; companding, drift, wow and loop error have no PRISM stage
+    if (P.gritOn) {   // the converter and its character carry over 1:1 (engines/PrismGrit.h)
         v[pr::BITS] = (int16_t)clampTo(pr::BITS, std::round(P.gritBits));
         v[pr::RATE] = (int16_t)clampTo(pr::RATE, std::round(P.gritRate * 0.01f));
         v[pr::GRIT_MIX] = (int16_t)clampTo(pr::GRIT_MIX, permille(P.gritMix));
-        if (P.gritCompand > 0.0f || P.gritDrift > 0.0f || P.gritWow > 0.0f || P.gritLoopErr > 0.0f) gaps |= kGapGrit;
+        v[pr::COMPAND] = (int16_t)clampTo(pr::COMPAND, permille(P.gritCompand));
+        v[pr::DRIFT] = (int16_t)clampTo(pr::DRIFT, permille(P.gritDrift));
+        v[pr::LOOP_ERR] = (int16_t)clampTo(pr::LOOP_ERR, permille(P.gritLoopErr));
+        v[pr::WOW] = (int16_t)clampTo(pr::WOW, permille(P.gritWow));
         // a converter below the voice's rate folds everything over its half-rate down into the band: CATHODE's tables carry nothing past
         // about sr/4, PRISM's oscillators run on, so the fold brings back a top CATHODE never had (Sampler Drift n64: +6..13 dB under 1 kHz)
         if (P.gritRate < 44000.0f && P.gritMix > 0.0f) v[pr::HI_CUT] = (int16_t)clampTo(pr::HI_CUT, kx("PT_HC", 9500.0f));

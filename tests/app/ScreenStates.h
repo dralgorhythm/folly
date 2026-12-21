@@ -85,12 +85,13 @@ struct Rig {
     Project* pj = new Project;
     Transport tp;
     SampleLib* lib = new SampleLib;
-    std::vector<int16_t> store = std::vector<int16_t>(kFactoryFrames);
     HostServices sv;
     Ui* ui;
     Rig() {
         makeDefaultProject(*pj);
-        buildFactorySamples(*lib, store.data(), store.size());
+        static std::vector<int16_t> store(kFactoryFrames);   // (the same frames for every Rig, and read only: built once)
+        static const SampleLib* factory = [] { SampleLib* l = new SampleLib; buildFactorySamples(*l, store.data(), store.size()); return l; }();
+        *lib = *factory;
         ui = new Ui(*pj, tp, *lib, sv);
         views::setBackdrops(&testBackdrops());
     }
@@ -128,7 +129,7 @@ struct Rig {
         }
         sv.hot = &hot;
         ui->layerDown(lane); ui->layerUp(lane);
-        this->key(Key::File);
+        this->key(Key::PartK);
         for (int i = 0; i < 30 && !ui->browseAlts(); ++i) ui->turn(0, -1);
     }
     // lane 4 on PRISM's default patch with these values over it, opened on a sound key's face
@@ -284,8 +285,8 @@ inline const ScreenStateList& screenStates() {
          }},
         {"mix1", [](Rig& r) { r.key(Key::Glob); }},
         {"rec", [](Rig& r) { r.sv.recOn = true; r.key(Key::Rec); r.key(Key::Rec); static std::vector<int16_t> take(66150); for (size_t i = 0; i < take.size(); ++i) take[i] = (int16_t)(22000.0 * exp(-(double)(i % 22050) / 4000.0) * sin(i * 0.05)); r.sv.recNow.state = app::REC_TAKING; r.sv.recNow.data = take.data(); r.sv.recNow.frames = 66150; r.sv.recNow.peak = 0.5f; r.sv.now += 100; r.ui->tick(); }},
-        {"browse", [](Rig& r) { r.key(Key::File); r.key(Key::Down); r.key(Key::Down); }},
-        {"project", [](Rig& r) { r.pj->key = 9; r.pj->scale = 2; r.key(Key::Mixer); }},   // MEMORY
+        {"browse", [](Rig& r) { r.key(Key::PartK); r.key(Key::Down); r.key(Key::Down); }},
+        {"project", [](Rig& r) { r.pj->key = 9; r.pj->scale = 2; r.key(Key::File); }},   // MEMORY
         {"osc-bank", [](Rig& r) { waveSet().present[4] = true; r.ui->layerDown(0); r.ui->layerUp(0); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.page(r.ui->part(), PG_OSC1)[0] = (int16_t)(kBasicWaves + 4); r.page(r.ui->part(), PG_OSC1)[1] = 70; }},
         {"osc-bank-missing", [](Rig& r) { r.ui->layerDown(0); r.ui->layerUp(0); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.page(r.ui->part(), PG_OSC1)[0] = (int16_t)(kBasicWaves + 77); }},
         // FX (X10b): the names are the manual's (tools/make_manual.mjs); fx-sends is the desk now, the sends drawn there per lane
@@ -329,7 +330,7 @@ inline const ScreenStateList& screenStates() {
         }},
         {"project-midi", [](Rig& r) { r.pj->key = 9; r.pj->scale = 2; r.key(Key::Info); r.key(Key::Right); for (int i = 0; i < 9; ++i) r.key(Key::Down); r.ui->tick(); }},   // INFO, on lane 9
         {"save-new", [](Rig& r) {
-             r.key(Key::File);
+             r.key(Key::PartK);
              int row = 0;
              for (int i = 0; i < r.ui->browseCount(); ++i) if (r.ui->browseItem(i) == 12) row = i;
              while (r.ui->browseIdx() < row) r.key(Key::Down);
@@ -340,7 +341,7 @@ inline const ScreenStateList& screenStates() {
              for (int i = 0; i < 6; ++i) r.shiftKey(Key::Right);
          }},
         {"save-replace", [](Rig& r) {
-             r.key(Key::File);
+             r.key(Key::PartK);
              int row = 0;
              for (int i = 0; i < r.ui->browseCount(); ++i) if (r.ui->browseItem(i) == 12) row = i;
              while (r.ui->browseIdx() < row) r.key(Key::Down);
@@ -378,16 +379,20 @@ inline const ScreenStateList& screenStates() {
              r.ui->layerDown(2); r.sv.now += 400; r.ui->tick(); r.ui->layerUp(2);
              r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.folder(0, 1); r.pick(0, 4);
          }},
-        {"picker-file", [](Rig& r) { r.card(); r.folder(4, 2); r.pick(4, 12); r.key(Key::File); }},
+        {"picker-file", [](Rig& r) { r.card(); r.folder(4, 2); r.pick(4, 12); r.key(Key::PartK); }},
         // C07: BROWSE's ENGINE knob turned left past ALL lists KITS; the third one swapped in while stopped (on at once: its row says ON)
         {"browse-alts", [](Rig& r) { r.alternates("S01", 2, Role::Perc, {907, 908, 914, 915}); r.key(Key::Down); r.key(Key::Ok); }},
-        {"browse-kits", [](Rig& r) { r.key(Key::File); for (int i = 0; i < 30; ++i) r.ui->turn(0, -1); r.key(Key::Down); r.key(Key::Down); r.key(Key::Ok); }},
+        {"browse-kits", [](Rig& r) { r.key(Key::PartK); for (int i = 0; i < 30; ++i) r.ui->turn(0, -1); r.key(Key::Down); r.key(Key::Down); r.key(Key::Ok); }},
         {"toast", [](Rig& r) { r.key(Key::Mute); r.key(Key::Mute); r.ui->say(Toast::LaneMuted, 1); }},
         {"step_empty", [](Rig& r) { r.stepNext(); r.lane(0).source = SRC_STEPS; r.shiftKey(Key::Right); }},
         {"slice", setupSlice},
         {"slice_edit", [](Rig& r) { setupSlice(r); r.key(Key::Ok); r.ui->turn(0, 1); r.ui->turn(1, 1); }},   // OK on the SLICE face: the slices one by one, the second one chosen and moved
-        {"project-factory", [](Rig& r) { r.key(Key::Mixer); r.ui->turn(4, -3); }},   // MEMORY on a factory song: its tape out
-        {"project-export", [](Rig& r) { r.key(Key::Mixer); r.ui->turn(4, kFactoryProjects + kCardSlots); }},   // MEMORY's last row
+        {"project-factory", [](Rig& r) { r.key(Key::File); while (r.ui->slot() != -1) r.ui->turn(4, 1); }},   // MEMORY on a factory song: its tape out
+        {"project-asks", [](Rig& r) {   // a load over unsaved work asks: the question over the slot it is about
+             r.sv.saveSlot(1, *r.pj); r.ui->refreshCard(); r.ui->tick(); r.pj->bpm = 99; r.key(Key::File);
+             while (r.ui->slot() != 1) r.ui->turn(4, 1);
+             r.key(Key::Ok); }},
+        {"project-export", [](Rig& r) { r.key(Key::File); while (r.ui->slot() != kCardSlots) r.ui->turn(4, 1); }},   // MEMORY's last row
         // U02 #157: the descriptor faces. COLOUR opens on the shared page (here a low pass with some resonance, a level trim and a reverb send);
         // an engine lane's EXCITE and BODY are its C3 row's pages
         {"colour", [](Rig& r) {
@@ -406,7 +411,7 @@ inline const ScreenStateList& screenStates() {
         {"prism_amp", [](Rig& r) { r.prism(Key::Flt2, 1, {{px::ATTACK, 120}, {px::DECAY, 900}, {px::SUSTAIN, 450}, {px::RELEASE, 700}, {px::LOW_CUT, 120}, {px::HI_CUT, 9500}}); }},
         {"prism_filter2", [](Rig& r) { r.prism(Key::Flt2, 2, {{px::CUTOFF, 480}, {px::RESO, 500}, {px::F2_TYPE, 2}, {px::F2_CUT, 240}, {px::F2_RESO, 700}, {px::F2_ROUTE, 1}}); }},
         {"prism_mod", [](Rig& r) { r.prism(Key::Grit, 1, {{px::LFO_RATE, 220}, {px::LFO_DEPTH, 600}, {px::LFO_DEST, px::kToCutoff}, {px::LFO_SHAPE, px::kTri}}); }},
-        {"prism_grit", [](Rig& r) { r.prism(Key::Grit, 2, {{px::BITS, 4}, {px::RATE, 60}, {px::MODEL, px::kFold}, {px::TIMBRE, 200}}); }},
+        {"prism_grit", [](Rig& r) { r.prism(Key::Grit, 2, {{px::BITS, 4}, {px::RATE, 60}, {px::COMPAND, 500}, {px::MODEL, px::kFold}, {px::TIMBRE, 200}}); }},
         // the same while its lane plays, a tenth of a second after a note; and a knob that waits for another, turned
         {"prism_osc_play", [](Rig& r) { r.prism(Key::Flt1, 0, {{px::O2_LEVEL, 500}, {px::DECAY, 400}, {px::SUSTAIN, 0}}); r.struckLane(3, 100); }},
         {"prism_filter_play", [](Rig& r) { r.prism(Key::Flt2, 0, {{px::CUTOFF, 400}, {px::RESO, 600}, {px::FENV, 500}}); r.struckLane(3, 100); }},

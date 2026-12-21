@@ -81,9 +81,9 @@ const char* pageKey(int page) { return kPageKeys[page]; }
 
 // A knob's 128 values come from a table (the same doubles: tools/gen_param_curves.py); anything else from the formula
 #include "app/ParamCurves.inc"
-double cutHz(int v) { return (unsigned)v < 128u ? kCutHz[v] : 30.0 * pow(16000.0 / 30.0, v / 127.0); }
-double envMs(int v) { return (unsigned)v < 128u ? kEnvMs[v] : 2.0 + pow(v / 127.0, 2.2) * 2500.0; }
-double semitones(int k) { return k >= -72 && k <= 72 ? kSemitones[k + 72] : pow(2.0, k / 12.0); }
+double cutHz(int v) { return (unsigned)v < 128u ? kCutHz[v] : 30.0 * powf(16000.0f / 30.0f, v / 127.0f); }   // out of range only: float keeps double libm out of the link (W19)
+double envMs(int v) { return (unsigned)v < 128u ? kEnvMs[v] : 2.0 + powf(v / 127.0f, 2.2f) * 2500.0; }
+double semitones(int k) { return k >= -72 && k <= 72 ? kSemitones[k + 72] : exp2f(k / 12.0f); }
 
 void fmtHz(Text& out, double h) {
     if (h >= 1000) out.fixed(h / 1000, h >= 10000 ? 0 : 1).ch('k');
@@ -605,8 +605,6 @@ void migratePages(int16_t pg[kSynthPages][kParamsPerPage]) {
 bool applyPresetSound(UnitId engine, int16_t params[cap::kSoundParams], int16_t colour[cap::kColourParams], int id) {
     if (engine == core::kNoUnit || presetEngine(id) != engine || !presetReady(id)) return false;
     const CacheSlot* s = builtin(id) ? nullptr : cacheFind(id);
-    constexpr int kClockAt = PG_GLOB * kParamsPerPage + 4;   // CLOCK is the project's, kept on every sound past its engine's values (audio/Sounds.h clockSource)
-    const int16_t clock = params[kClockAt];
     if (const EnginePreset* r = builtinRow(id)) {
         int n = 0;
         if (!engines::paramsOf(engine, &n) || n > cap::kSoundParams) return false;
@@ -615,8 +613,6 @@ bool applyPresetSound(UnitId engine, int16_t params[cap::kSoundParams], int16_t 
         if (!s || s->rec.engine != engine) return false;
         memcpy(params, s->rec.v, sizeof(s->rec.v));
     }
-    int nv = 0;
-    if (engines::paramsOf(engine, &nv) && nv <= kClockAt) params[kClockAt] = clock;
     // COLOUR: the preset's (the built-in presets: its defaults), but the lane's PAN, and the lane's LEVEL unless the preset carries its own (PM_LEVEL)
     const int16_t pan = colour[engines::colour::PAN];
     const int16_t level = s && (s->rec.mask & PM_LEVEL) ? s->rec.colour[engines::colour::LEVEL] : colour[engines::colour::LEVEL];

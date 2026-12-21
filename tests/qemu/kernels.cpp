@@ -438,6 +438,25 @@ void stressLateBlock() {
     late->beginBlock();
     late->render(outL, outR, kBlock);
 }
+// stress.voices: K6's voice stress (six lanes asking for 24 held voices of a pool of 16, three of them chords) with the ladder at its bottom: a
+// load source that always reads an overrun. What this block costs is what the governor can save a full pool to, so it must fit.
+app::Transport voicesTp;
+audio::Instrument* voices = nullptr;
+app::Project voicesPj __attribute__((section(".sdram")));
+void voicesPrepare() {
+    stressScene();
+    app::makeVoiceStressProject(voicesPj);
+    voices = new audio::Instrument;
+    voices->init(44100.0, voicesPj, voicesTp, stressLib);
+    voices->setLoadSource([] { return 1.0f; });
+    voicesTp.playing = 1;
+    voicesTp.playGen = 1;
+}
+void voicesBlock() {
+    voices->prebuild();
+    voices->beginBlock();
+    voices->render(outL, outR, kBlock);
+}
 constexpr int kStressRuns = 600;   // four steps at 140 BPM, two of them locked
 
 // The sampler (audio/Sampler.h), the one sound source no engine row measured (perf audit W7, 2026-12-21). Its hits come from the stress
@@ -545,6 +564,7 @@ const Kernel kKernels[] = {
     {"stress.step", [] { if (!stress) stress = stressInstrument(stressTp); }, stressBlock, kStressRuns, true},
     {"stress.first", [] { first = stressInstrument(firstTp); }, [] { first->beginBlock(); first->render(outL, outR, kBlock); }, 1, true, 0},
     {"stress.step.late", [] { if (!late) late = stressInstrument(lateTp); }, stressLateBlock, kStressRuns, true},
+    {"stress.voices", voicesPrepare, voicesBlock, kStressRuns, true, 450},   // (warm: three steps, the climb)
     {"sampler.voice", [] { samplerPrepare(false); }, samplerRun},
     {"sampler.grit", [] { samplerPrepare(true); }, samplerRun},
     {"sampler.noteon", samplerNoteOnPrepare, samplerNoteOn},
@@ -555,6 +575,7 @@ const Kernel kKernels[] = {
     {"engine.string", [] { lane.prepare(engines::string::kDesc, engines::string::findPreset("PIPE")->v); }, [] { lane.block(); }},
     {"engine.prism.va", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("SAW BASS")->v); }, [] { lane.block(); }},
     {"engine.prism.va.hicut", [] { static int16_t v[engines::prism::kParams]; memcpy(v, engines::prism::findPreset("SAW BASS")->v, sizeof v); v[engines::prism::HI_CUT] = 9500; lane.prepare(engines::prism::kDesc, v); }, [] { lane.block(); }},
+    {"engine.prism.va.grit", [] { static int16_t v[engines::prism::kParams]; memcpy(v, engines::prism::findPreset("SAW BASS")->v, sizeof v); using namespace engines::prism; v[BITS] = 8; v[RATE] = 220; v[GRIT_MIX] = 1000; v[COMPAND] = 1000; v[DRIFT] = 500; v[LOOP_ERR] = 500; v[WOW] = 500; lane.prepare(kDesc, v); }, [] { lane.block(); }},
     {"engine.prism.pwm", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("PWM PAD")->v); }, [] { lane.block(); }},
     {"engine.prism.supersaw", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("HYPER")->v); }, [] { lane.block(); }},
     {"engine.prism.supersaw.stack", [] { static int16_t v[engines::prism::kParams]; memcpy(v, engines::prism::findPreset("HYPER")->v, sizeof v); v[engines::prism::STACK] = 4; v[engines::prism::TIMBRE] = 667; lane.prepare(engines::prism::kDesc, v); }, [] { lane.block(); }},

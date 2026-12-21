@@ -3,7 +3,7 @@ import { $, esc } from "./app-dom.js";
 
 const REASONS = ["too dark", "too bright / harsh", "thin", "too quiet", "too loud", "level differs from full", "clicks / glitches", "wrong pitch", "tail / release", "missing movement", "reverb / fx", "other"];
 
-// library: {current(), selId, grade(id), after(id), buildList()}   context(): {engine, mode, register} as the controls stand (sent with a verdict)
+// library: {current(), selId, after(id), buildList()}   context(): {mode, register} as the controls stand (sent with a verdict)
 // choose(id, play): select a preset   toast(msg)
 export function createVerdicts({ library, context, choose, toast }) {
   let verdicts = {}, timer = null, pending;   // pending: the id whose verdict is waiting to be sent
@@ -47,10 +47,10 @@ export function createVerdicts({ library, context, choose, toast }) {
     const id = pending; if (id === undefined) return; pending = undefined;
     const v = verdicts[id]; if (!v) return;
     const c = context();
-    const body = { id, name: v.name, verdict: v.verdict, reasons: v.reasons, comment: v.comment, engine: c.engine, mode: c.mode, register: c.register, grade: library.grade(id) };
+    const body = { id, name: v.name, verdict: v.verdict, reasons: v.reasons, comment: v.comment, mode: c.mode, register: c.register };
     try { localStorage.setItem("verdicts", JSON.stringify(verdicts)); } catch (e) {}
     fetch("/api/verdict", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
-      .then((r) => r.json()).then((j) => { if (!j.ok) throw new Error(j.error); if (v.verdict === "none" && !v.comment.trim()) delete verdicts[id]; else { v.time = j.time; v.engine = context().engine; } if (library.selId === id) $("#vState").textContent = j.time ? "· saved " + j.time.slice(11, 16) : "· cleared"; })
+      .then((r) => r.json()).then((j) => { if (!j.ok) throw new Error(j.error); if (v.verdict === "none" && !v.comment.trim()) delete verdicts[id]; else { v.time = j.time; } if (library.selId === id) $("#vState").textContent = j.time ? "· saved " + j.time.slice(11, 16) : "· cleared"; })
       .catch(() => { if (library.selId === id) $("#vState").textContent = "· NOT saved to disk (server?)"; });
   }
   function wire() {

@@ -139,7 +139,7 @@ int guessBeats(uint32_t frames, uint32_t rate, int bpm) {
     int best = 0;
     double bestAway = 1e9;
     for (int i = 0; i < kSliceBeatChoices; ++i) {
-        const double away = fabs(log2(kSliceBeats[i] * 60.0 / secs / bpm));
+        const double away = fabs(log2f((float)(kSliceBeats[i] * 60.0 / secs / bpm)));
         if (away < bestAway) { bestAway = away; best = i; }
     }
     return best;

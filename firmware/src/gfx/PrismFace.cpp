@@ -44,7 +44,7 @@ void play(const int16_t* v, Layer what, const audio::WaveBanks* banks, float gai
     e[px::CUTOFF] = 1000; e[px::RESO] = 0; e[px::FTYPE] = px::kLp; e[px::FENV] = 0; e[px::KEYTRK] = 0; e[px::DRIVE] = 0; e[px::VEL_CUT] = 0;
     e[px::F2_TYPE] = 0; e[px::LOW_CUT] = 0; e[px::HI_CUT] = 0; e[px::ENV_TIMB] = 0; e[px::VEL_TIMB] = 0; e[px::LFO_DEPTH] = 0;
     e[px::ATTACK] = 0; e[px::SUSTAIN] = 1000; e[px::GAIN] = 0; e[px::TUNE] = 600; e[px::FINE] = 0;
-    if (what != kFull) { e[px::BITS] = 16; e[px::RATE] = 441; e[px::CLIP] = 0; }
+    if (what != kFull) { e[px::GRIT_MIX] = 0; e[px::CLIP] = 0; }
     if (what == kOsc || what == kTwoAlone) { e[px::O2_LEVEL] = 0; e[px::SUB] = 0; e[px::NOISE] = 0; e[px::OSC_LEVEL] = 0; }
     if (what == kTwoAlone) {   // OSC 2 is VA's wave, or a card bank's frame
         const bool bank = v[px::MODEL] != px::kVa && v[px::O2_BANK] >= 0;
@@ -178,7 +178,7 @@ void voiceFace(Canvas& cv, const PrismFaceIn& in) {
     const float note = (float)v[px::TUNE] * 0.1f + (float)v[px::FINE] * 0.01f;
     const bool ringing = in.playing && swellOf(in) > kSwell / 2;
     const int lit = iround(note) - kKeysLo;
-    for (int black = 0; black < 2; ++black)   // the white keys, then the black over them
+    for (int black = 0; black < 2; ++black)   // count-ok: two colours of key, the black over the white
         for (int k = 0; k <= 12 * kKeysOct; ++k) {
             if (blackKey(k % 12) != (black == 1)) continue;
             const int w = black ? 12 : kKeyW - 1;
@@ -186,13 +186,13 @@ void voiceFace(Canvas& cv, const PrismFaceIn& in) {
         }
     if (v[px::SUB] > 0) string(cv, note - 12.0f * (float)(1 + v[px::SUB_OCT]) + (float)v[px::SUB_TUNE] * 0.1f, 90, kSubC, ringing, 1);
     if (v[px::O2_LEVEL]) string(cv, note + (float)v[px::O2_TUNE] * 0.1f + (float)v[px::O2_FINE] * 0.01f, 150, kTwo, ringing, 0);
-    const bool stack = v[px::MODEL] == px::kSupersaw && v[px::STACK] >= 2;
-    if (stack) {   // the members, their detune drawn 12 times wide
-        const int n = v[px::STACK];
+    const bool saws = v[px::MODEL] == px::kSupersaw, stack = (saws || v[px::MODEL] == px::kWavetable) && v[px::STACK] >= 2;
+    if (stack) {   // the members, their detune drawn 12 times wide; SUPERSAW's macros set what WAVETABLE has knobs for
+        const int n = v[px::STACK], det = v[saws ? px::SHAPE : px::STACK_DET], side = v[saws ? px::MORPH : px::STACK_MIX];
         for (int i = 0; i < n; ++i) {
-            const float off = u01(v[px::SHAPE]) * ((float)i / (float)(n - 1) - 0.5f);
+            const float off = u01(det) * ((float)i / (float)(n - 1) - 0.5f);
             const bool centre = (n & 1) ? i == n / 2 : (i == n / 2 - 1 || i == n / 2);
-            string(cv, note + 12.0f * off, centre ? 210 : 60 + iround(150.0f * u01(v[px::MORPH])), in.acc, ringing, i);
+            string(cv, note + 12.0f * off, centre ? 210 : 60 + iround(150.0f * u01(side)), in.acc, ringing, i);
         }
     } else {
         string(cv, note, 210, in.acc, ringing, 0);

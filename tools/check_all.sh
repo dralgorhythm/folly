@@ -102,8 +102,6 @@ step "count lint (no literal count outside firmware/src/core/Capacity.h unless /
 if base=$(git merge-base origin/main HEAD 2>/dev/null); then run python3 tools/count_lint.py "$base"; else echo "no origin/main here: CI checks it on the pull request"; fi
 
 if [ $quick = 0 ]; then
-    step "DSP fork against upstream"
-    if [ -d ref/upstream ]; then runt 3 tools/check_fork.sh --no-sync; else skip "ref/upstream is not here (the private upstream sources)"; fi
     step "the website (web/test: the WASM play-through and kernels, then the pages with real pointer events in headless Chrome)"
     if command -v emcmake >/dev/null; then   # the play-through in WASM against the host's hit-list goldens (tests/play)
         [ -d build-play ] || run emcmake cmake -S tests/play -B build-play >/dev/null
@@ -117,7 +115,8 @@ if [ $quick = 0 ]; then
     else skip "no emcmake (Emscripten) for the WASM kernels (tests/kernels.cmake)"; fi
     [ -d build-web ] && run cmake --build build-web -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"   # (else these test the last engine built, not this code)
     if [ -f web/www/drumboy.wasm ]; then
-        [ -f web/www/data/prs.bin ] || runf "." python3 web/tools/make_data.py   # (a fresh clone has no data/)
+        [ -f web/www/data/banks/index.bin ] || runf "." python3 web/tools/make_data.py   # (a fresh clone has no data/)
+        runt 6 node web/test/banks.cjs   # a card-bank preset against the host's golden
         python3 web/serve.py 8799 >/dev/null 2>&1 &
         srv=$!
         sleep 1

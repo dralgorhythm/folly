@@ -129,7 +129,7 @@ static void refusedTests() {
     sv.why = Toast::NoCard;
     ExportSession e(sv);
     ok(!e.start() && !e.running(), "refused: not running");
-    ok(same(e.noteText(), "NO CARD"), "refused: why");
+    ok(same(e.noteText(), "NO CARD IN THE SLOT"), "refused: why");
     sv.why = Toast::None;
     e.start();
     ok(same(e.noteText(), "NOT EXPORTED"), "refused, no reason");

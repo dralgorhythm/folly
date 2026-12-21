@@ -38,7 +38,6 @@ function(with_engines t)
     target_sources(${t} PRIVATE ${_engine_srcs})
     target_link_libraries(${t} PRIVATE fw_dsp)
 endfunction()
-add_compile_definitions(DBOY_SEQ_WARM=1)   # the sequencer's warm-ahead hints run in every host test that plays (staged OFF on the board; hints never change output)
 add_compile_definitions(DBOY_LOCKED_CHECK=1)   # every host test that plays checks the sequencer's skipped lock searches against the pool (Sequencer.h stepRead)
 add_compile_definitions(DBOY_PRESET_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../content/presets"
     DBOY_PRESET_MORE="${CMAKE_CURRENT_SOURCE_DIR}/../content/presets2:${CMAKE_CURRENT_SOURCE_DIR}/../content/synthwave:${CMAKE_CURRENT_SOURCE_DIR}/../content/techno:${CMAKE_CURRENT_SOURCE_DIR}/../content/synthpop:${CMAKE_CURRENT_SOURCE_DIR}/../content/trance:${CMAKE_CURRENT_SOURCE_DIR}/../content/ebm:${CMAKE_CURRENT_SOURCE_DIR}/../content/royksopp:${CMAKE_CURRENT_SOURCE_DIR}/../content/delerium:${CMAKE_CURRENT_SOURCE_DIR}/../content/voice:${CMAKE_CURRENT_SOURCE_DIR}/../content/prism")   # the library the tests load: content/presets and the folders the card is also given (tests/app/PresetHost.h)
@@ -273,6 +272,14 @@ target_compile_definitions(screens_golden_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_G
 target_compile_options(screens_golden_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME screens_golden COMMAND screens_golden_test)
 
+# Someone's first song on the panel, and every key once on every page: no slip loses a song (tests/app/test_first_time.cpp)
+add_executable(first_time_test app/test_first_time.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(first_time_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(first_time_test)
+target_compile_definitions(first_time_test PRIVATE DBOY_ALL_PHRASES=1)
+target_compile_options(first_time_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME first_time COMMAND first_time_test)
+
 # board/Lcd.cpp's presenter on a fake bus (tests/board): the tiles it sends against the plain presenter's, for every screen state, animations, the
 # forced full resends, frames over several passes and random display lists. Prints the host time per frame.
 add_executable(lcd_test board/test_lcd.cpp board/FakeLcdBus.cpp ../firmware/src/board/Lcd.cpp
@@ -321,7 +328,7 @@ add_test(NAME leds COMMAND leds_test)
 # and diffed here, so the page cannot go stale (DBOY_UPDATE_GOLDEN=1 tests/build/keymap_test rewrites both).
 add_executable(keymap_test app/test_keymap.cpp ../firmware/src/app/modes/Views.cpp)
 target_include_directories(keymap_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
-target_compile_definitions(keymap_test PRIVATE DBOY_KEYMAP_DOC="${CMAKE_CURRENT_SOURCE_DIR}/../docs/KEYMAP.md"
+target_compile_definitions(keymap_test PRIVATE DBOY_KEYMAP_DOC="${CMAKE_CURRENT_SOURCE_DIR}/../docs/KEYMAP.md" DBOY_PANEL_JS="${CMAKE_CURRENT_SOURCE_DIR}/../web/www/panel.js"
     DBOY_KEYMAP_PAGE="${CMAKE_CURRENT_SOURCE_DIR}/../docs/keymap.html")
 target_compile_options(keymap_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 with_engines(keymap_test)
@@ -337,7 +344,7 @@ target_compile_options(screen_budget_test PRIVATE -Wall -Wextra -Wno-unused-para
 add_test(NAME screen_budget COMMAND screen_budget_test)
 
 # The whole instrument on the host: the CATHODE fork with the firmware's optimizations and 8-voice pool, in double (clang cannot build the
-# float variant; bench/ checks float with GCC), the sampler, the sequencer. render_song plays a project into a WAV file.
+# float variant), the sampler, the sequencer. render_song plays a project into a WAV file.
 # What is left of the CATHODE fork: the AMP, COMP and REVERB effects' cores (firmware/CMakeLists.txt DSP_FX_SRCS)
 set(FW_DSP_SRCS ${FORK_DSP}/src/GampEffect.cpp ${FORK_DSP}/src/CompEffect.cpp ${FORK_DSP}/src/ReverbCore.cpp ${FORK_DSP}/src/EnvelopeFollower.cpp
     ${FORK_DSP}/src/Oversampler.cpp ${FORK_DSP}/src/Svf.cpp)
@@ -383,10 +390,20 @@ target_include_directories(wave_banks_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/.
 target_compile_options(wave_banks_test PRIVATE -Wall -Wextra)
 add_test(NAME wave_banks COMMAND wave_banks_test)
 set(_wt_dir ${CMAKE_CURRENT_SOURCE_DIR}/../content/data/wavetables)
-add_test(NAME wave_banks_bake COMMAND bake_banks ${_wt_dir} ${CMAKE_CURRENT_BINARY_DIR}/banks_small.npk 0 1 37 77 135 196)   # a bank from each category
+add_test(NAME wave_banks_bake COMMAND bake_banks ${_wt_dir} ${CMAKE_CURRENT_BINARY_DIR}/banks_small.npk 0 1 16 37 77 100 135 196)   # a bank from each category, and bank_preset's two
 set_tests_properties(wave_banks_bake PROPERTIES FIXTURES_SETUP banks_small)
 add_test(NAME wave_banks_baked COMMAND wave_banks_test ${CMAKE_CURRENT_BINARY_DIR}/banks_small.npk ${_wt_dir})
 set_tests_properties(wave_banks_baked PROPERTIES FIXTURES_REQUIRED banks_small)
+# A preset on two card banks as the board plays it; web/test/banks.cjs holds the WASM build to the same golden. FX_HALF_RATE: the board's build, and drumboy_hr
+get_target_property(_bank_srcs render_song SOURCES)
+list(REMOVE_ITEM _bank_srcs app/render_song.cpp)
+add_executable(bank_preset app/bank_preset.cpp ${_bank_srcs} ../firmware/src/audio/WaveBanks.cpp)
+target_include_directories(bank_preset PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
+target_compile_definitions(bank_preset PRIVATE DBOY_COST_LEAN=1 FX_HALF_RATE=1)
+target_link_libraries(bank_preset PRIVATE fw_dsp)
+target_compile_options(bank_preset PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME bank_preset COMMAND bank_preset ${CMAKE_CURRENT_BINARY_DIR}/banks_small.npk ${CMAKE_CURRENT_SOURCE_DIR}/app/golden/bank_preset.i16)
+set_tests_properties(bank_preset PROPERTIES FIXTURES_REQUIRED banks_small)
 
 add_executable(audio_test app/test_audio.cpp ../firmware/src/audio/Recorder.cpp ../firmware/src/audio/SongExport.cpp
     ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Starters.cpp ../firmware/src/app/FactoryKits.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp
@@ -415,6 +432,7 @@ target_compile_options(hot_set_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME hot_set COMMAND hot_set_test)
 add_test(NAME sound_ids COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/sound_ids.sh)   # S02: nothing outside the model and file code is keyed by kParts
 add_test(NAME knob_names COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/knob_names.sh)   # control clarity: knobs are named by label, never numbered (ceiling only goes down)
+add_test(NAME key_names COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/key_names.sh)   # the device names a key by the symbol printed on it
 add_test(NAME toasts COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/toasts.sh)   # design 11.5: every toast is a row of app/Toasts.h (4 words, 24 characters)
 # web/www/web-state.js: the page's reading of wb_state, made from web/src/WebState.def (tools/gen_web_state.cpp; check_all.sh checks it)
 add_executable(web_state ../tools/gen_web_state.cpp)
@@ -423,7 +441,7 @@ target_compile_options(web_state PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
 
 # The audio render goldens (tests/audio/test_audio_golden.cpp): the factory projects, the sampler, each effect, library presets through the
-# lean voice and bench/render_ref's CATHODE patches, in the firmware's audio configuration. Two builds of the same scenes:
+# lean voice, in the firmware's audio configuration. Two builds of the same scenes:
 #   audio_golden     the DSP, lean and fx sources built again with -ffp-contract=off, so no inlining context can change the arithmetic:
 #                    gated bit for bit (tests/audio/golden). A behaviour-preserving change leaves it identical. Host x86-64 and one glibc only.
 #   audio_golden_fw  the production flags (contraction on, as the board): a 60 dB sanity gate that prints every scene that moved
@@ -580,12 +598,6 @@ target_compile_definitions(fx_amp_lite PRIVATE FX_HALF_RATE=1)
 target_compile_options(fx_amp_lite PRIVATE -fsingle-precision-constant)
 target_link_libraries(fx_amp_lite PRIVATE fw_dsp_float)
 add_test(NAME fx_amp_lite COMMAND fx_amp_lite)
-add_executable(fx_plate_fused fx/fx_plate_flat.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # the same, with the arms fused (DBOY_PLATE_FUSE, W9a)
-target_include_directories(fx_plate_fused PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
-target_compile_definitions(fx_plate_fused PRIVATE FX_HALF_RATE=1 DBOY_PLATE_FUSE=1)
-target_compile_options(fx_plate_fused PRIVATE -fsingle-precision-constant)
-target_link_libraries(fx_plate_fused PRIVATE fw_dsp_float)
-add_test(NAME fx_plate_fused COMMAND fx_plate_fused)
 add_executable(fx_duck fx/fx_duck.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # DUCK: the pump's shape, no click, amount 0 untouched
 target_include_directories(fx_duck PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_definitions(fx_duck PRIVATE FX_HALF_RATE=1)

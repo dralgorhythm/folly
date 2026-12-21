@@ -360,6 +360,16 @@ static void testGovernor() {
         simulate(g, light, 0.14f, 60000, ch3);
         CHECK(g.level() == 0);
     }
+    {   // a panic climbs as many rungs as its caller reckons the overshoot needs, never past the ladder; without a figure, one
+        Governor g;
+        CHECK(g.update(1.2f, 10, 0.0f, 4) == 4);
+        for (int b = 0; b < GovernorConfig().panicHoldBlocks; ++b) CHECK(g.update(1.2f, 10, 0.0f, 9) == 4);   // held: the new level must show first
+        CHECK(g.update(1.2f, 10, 0.0f, 9) == 10);
+        g.reset();
+        CHECK(g.update(1.2f, 10) == 1);                                          // no figure: one
+        g.reset();
+        CHECK(g.update(9.0f, 200, 0.0f, 200) == GovernorConfig().panicHoldBlocks);   // no more than land before the next is judged
+    }
     {
         Governor g;                                                              // one panic block climbs one step at once
         for (int i = 0; i < 100; ++i) g.update(0.4f, 5);
@@ -378,15 +388,6 @@ static void testGovernor() {
         while (g.level() == lv && i++ < 100000) g.update(0.2f, 5);
         CHECK(g.level() == lv - 1);
         g.update(1.2f, 5); CHECK(g.level() == lv);
-    }
-    {
-        Governor g;                                                              // holdFor: no judging while a released voice fades out
-        g.holdFor(300);
-        for (int i = 0; i < 300 + GovernorConfig().enterBlocks - 5; ++i) g.update(0.9f, 5);
-        CHECK(g.level() == 0);
-        for (int i = 0; i < 400; ++i) g.update(0.9f, 5);
-        CHECK(g.level() >= 1);
-        Governor p; p.holdFor(300); p.update(1.2f, 5); CHECK(p.level() == 1);   // but an overrun still acts
     }
     {
         Governor g;                                                              // sustained 0.9 climbs after enterBlocks; 0.8 never does

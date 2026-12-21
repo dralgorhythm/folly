@@ -44,9 +44,8 @@ inline SoundId ofLane(const Project&, int, int lane) { return (SoundId)lane; }
 inline const Pages* samplerPages(const Project& pj, int, int lane) { return pagesOf(pj.sounds[lane]); }
 inline int midiCh(const Project& pj, int lane) { return pj.sounds[lane].midiCh; }
 
-// Project-wide: GLOBAL's CLOCK (page 8 of sound 0, where CATHODE and a sampler both keep their GLOBAL page until SETTINGS takes it, L11),
-// and a bit per sound nothing plays (app::refreshIdle).
-inline int16_t clockSource(const Project& pj) { return synthPages(pj, 0)[app::PG_GLOB][4]; }
+// Project-wide: CLOCK, and a bit per sound nothing plays (app::refreshIdle).
+inline int clockSource(const Project& pj) { return pj.clock; }
 inline uint32_t idle(const Project& pj) { return pj.idle; }
 inline bool idleSound(const Project& pj, SoundId s) { return (idle(pj) >> s) & 1; }
 

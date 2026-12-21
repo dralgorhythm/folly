@@ -13,7 +13,7 @@ void Ui::midiControl(const midi::Control& c) {
     switch (c.what) {
         case midi::Ctl::LoadSlot:
             slot_ = c.index;
-            loadSlot();
+            loadNow();   // (no question: nobody is at the panel to answer it, and UNDO goes back)
             return;
         case midi::Ctl::Ground:
             selectPattern(c.index);

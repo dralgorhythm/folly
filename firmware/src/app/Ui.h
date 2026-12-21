@@ -6,6 +6,7 @@
 #include "app/Binding.h"
 #include "app/Cell.h"
 #include "app/Panel.h"
+#include "app/ProjectMark.h"
 #include "app/Temp.h"
 #include "app/UiFrameState.h"
 #include "app/modes/ModeController.h"
@@ -121,7 +122,11 @@ class Ui : public Panel, public ViewSource {
     int lockIdx() const { return ps.lockIdx; }
     int slot() const { return slot_; }
     int loadedSlot() const { return loadedSlot_; }
-    int starter() const { return starter_; }   // the Starter MEMORY's NEW row deals next
+    int starter() const { return starter_; }   // the Starter MEMORY's NEW row deals
+    // Is the row on show the song in memory? (NEW: only while it shows the Starter that was dealt)
+    bool rowLoaded(int slot) const { return loadedSlot_ == slot && (slot != kNewSlot || starter_ == loadedStarter_); }
+    bool asking() const { return ask_ != Ask::None; }   // a press that would lose work waits for its second
+    bool edited() const { return saveMarked_ && projectMark(pj_) != saveMark_; }   // since it was loaded, dealt or saved (it reads the whole project: on a press, not a frame)
     bool exporting() const { return exportSess_.running(); }
     const char* exportNote() const { return exportSess_.noteText(); }   // how the last one ended, on EXPORT until the next
     const char* exportPlace() const { return exportSess_.place(); }
@@ -201,7 +206,8 @@ class Ui : public Panel, public ViewSource {
     void openSaveMode() override;
     void start();
     void stop();
-    void loadSlot() override;
+    void loadSlot() override;   // asks first if the song in memory has edits no save holds
+    void loadNow();
     void saveSlot() override;
     void deleteSlot() override;
     void exportSong() override;
@@ -215,7 +221,7 @@ class Ui : public Panel, public ViewSource {
     void postFill(uint8_t hold);   // FillHold
     void tempUp();
 
-    // ---- undo: one level, for the actions that throw work away (SHIFT + CLEAR); the engine is UndoStack, the panel's own state is put straight here
+    // ---- undo (UNDO, or SHIFT + CLEAR), eight deep; the engine is UndoStack, the panel's own state is put straight here
     void undo();
 
     int loadedSlot_ = kNoSlot;   // below 0: a factory project (F1 is -kFactoryProjects)
@@ -241,6 +247,17 @@ class Ui : public Panel, public ViewSource {
     UndoStack::Entry clearFrom_;           // what the press that started the hold took (kind None: nothing), and on which pattern
     uint32_t lastClear_ = 0;
     bool hasClearPress_ = false;
+    // A press that would lose work asks, and again within kAskMs does it; any other key or knob lets the question go (SHIFT may be let go and held again).
+    enum class Ask : uint8_t { None, Undo, Load, Save };
+    Ask ask_ = Ask::None;
+    int askOn_ = 0;                     // what it is about (a slot, the undo's depth)
+    uint32_t askAt_ = 0;
+    bool confirmed(Ask what, int on, Toast question, const char* name = nullptr);
+    void letAskGo();
+    void markSaved() { saveMark_ = projectMark(pj_); saveMarked_ = true; }
+    uint32_t saveMark_ = 0;             // projectMark as last loaded, dealt or saved
+    bool saveMarked_ = false;
+    int loadedStarter_ = 0;             // the Starter loadedSlot_ kNewSlot was dealt from
     int deleteAsked_ = -1;              // a delete asks for CLEAR twice, within a few seconds
     uint32_t deleteAskedAt_ = 0;
     bool deleteUnread_ = false;         // it cannot be read, so it would go for good: that has been said

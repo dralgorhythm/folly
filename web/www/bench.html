@@ -17,7 +17,6 @@
   <div class="status">
     <span id="audioState">audio off</span>
     <label class="vol">master <input id="master" type="range" min="0" max="127" value="100"></label>
-    <span id="engNow" class="muted" title="the engine that made the last sound">engine –</span>
     <canvas id="meter" width="90" height="14"></canvas>
     <button id="start" class="primary">Start audio</button>
   </div>
@@ -30,7 +29,6 @@
         <input id="search" type="search" placeholder="search name or feature  (e.g. acid, unison, wavetable)" autocomplete="off">
         <div id="cats" class="chips"></div>
         <div class="chips">
-          <label class="chip check" title="A / B / C in the list: how close the lean voice sounds to the full engine on the host (level, envelope, spectrum). Your ears decide."><input type="checkbox" id="onlyA"> lean grade A only</label>
           <label class="chip check"><input type="checkbox" id="autoplay" checked> play on select</label>
           <select id="vfilter" title="filter by your verdict"><option value="">all verdicts</option><option value="rejected">rejected</option><option value="approved">approved</option><option value="none">no verdict yet</option></select>
           <span id="count" class="muted"></span>
@@ -43,18 +41,7 @@
         <div class="d-name" id="dName">Select a preset</div>
         <div class="d-sub" id="dSub"></div>
         <div class="tags" id="dTags"></div>
-        <div class="grades" id="dGrades"></div>
         <div class="d-load" id="dLoad"></div>
-      </div>
-
-      <div class="card">
-        <h3>Engine</h3>
-        <div class="seg" id="engineSeg">
-          <button data-e="full" class="on">Full engine <kbd>1</kbd></button>
-          <button data-e="lean">Lean voice <kbd>2</kbd></button>
-          <button data-e="ab">A / B <kbd>3</kbd></button>
-        </div>
-        <p class="muted small" id="engineHelp">The full engine: the reference the lean voice is compared with.</p>
       </div>
 
       <div class="card">
@@ -72,7 +59,7 @@
         </div>
         <div class="row"><button id="play" class="primary">Play  <kbd>Space</kbd></button> <button id="stop">Stop <kbd>Esc</kbd></button></div>
         <div id="kbd" class="kbd"></div>
-        <p class="muted small">Keys: <kbd>↑</kbd><kbd>↓</kbd> choose preset, <kbd>Space</kbd> play, <kbd>1</kbd> full, <kbd>2</kbd> lean, <kbd>3</kbd> A/B, <kbd>Tab</kbd> cycle engine, <kbd>V</kbd> approve, <kbd>R</kbd> reject, <kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>… the piano.</p>
+        <p class="muted small">Keys: <kbd>↑</kbd><kbd>↓</kbd> choose preset, <kbd>Space</kbd> play, <kbd>V</kbd> approve, <kbd>R</kbd> reject, <kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>… the piano.</p>
       </div>
       <div class="card" id="verdict">
         <h3>Your verdict <span id="vState" class="muted"></span></h3>
@@ -81,7 +68,7 @@
           <button id="vNo">Reject <kbd>R</kbd></button>
         </div>
         <div id="vReasons" class="chips"></div>
-        <textarea id="vText" rows="3" placeholder="What is wrong? (heard on the engine selected below; Claude reads this)"></textarea>
+        <textarea id="vText" rows="3" placeholder="What is wrong? (Claude reads this)"></textarea>
         <div class="muted small">Saved to web/feedback/verdicts.json as you type.</div>
       </div>
 

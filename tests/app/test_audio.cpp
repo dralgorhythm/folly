@@ -1318,6 +1318,62 @@ static void testFxSection() {
     }
 }
 
+// A full voice pool under load (K6's voice stress: 91 overruns with every rung taken). What the ladder takes from a lane's voices must reach the
+// voices that sound, tails included, and a chord wider than what is left must not start the notes it cannot keep.
+struct VoicesRig : InstRig {
+    static float load;
+    explicit VoicesRig(SampleLib* lib, void (*scene)(Project&), int levelTenthDb = 0) : InstRig(lib) {
+        load = 0.2f;
+        scene(*pj);
+        for (int i = 0; i < 6; ++i) pj->sounds[i].colour[engines::colour::LEVEL] = (int16_t)levelTenthDb;
+        delete inst;
+        inst = new audio::Instrument;
+        inst->init(44100.0, *pj, tp, *lib);
+        inst->setLoadSource([]() { return load; });
+        tp.playing = 1; tp.playGen = 1;
+        run(600);
+    }
+};
+float VoicesRig::load;
+
+static void testVoiceAdmission(SampleLib* lib) {
+    {
+        VoicesRig r(lib, makeVoiceStressProject);
+        const audio::VoicePool& pool = r.inst->voicePool();
+        ok(pool.inUse() == pool.size() && r.inst->degradeLevel() == 0, "the voice stress fills the pool: " + std::to_string(pool.inUse()));
+        VoicesRig::load = 1.5f;   // every block over: the ladder goes to its bottom, one voice a part
+        r.run(300);
+        int most = 0;
+        for (int b = 0; b < 600; ++b) { r.run(1); most = std::max(most, pool.inUse()); }   // four steps, their chords and tails with them
+        ok(most <= 6, "at the bottom of the ladder the six synth lanes sound one voice each: " + std::to_string(most));
+    }
+    {   // a load that follows the voices sounding, as the board's does. The voices a panic takes end one a block; if they still rang when the next
+        // panic is judged they would be counted twice, and one spike would take more than it needs
+        VoicesRig r(lib, [](Project& pj) {
+            makeVoiceStressProject(pj);
+            for (int i = 4; i < 6; ++i) { pj.sounds[i].voices = 1; pj.sounds[i].mute = 1; }   // four lanes of four: every voice taken is one that sounds
+        });
+        const audio::VoicePool& pool = r.inst->voicePool();
+        auto loadOf = [](int voices) { return 0.775f + 0.025f * (float)voices; };   // (a voice unit's share of a block; 5 fit under peakExit)
+        ok(pool.inUse() == 16, "four lanes hold the pool: " + std::to_string(pool.inUse()));
+        int first = 0;
+        for (int b = 0; b < 40; ++b) {   // (inside one step: nothing starts)
+            VoicesRig::load = loadOf(pool.inUse());
+            r.run(1);
+            if (first == 0) first = r.inst->degradeLevel();
+        }
+        ok(first > 1, "a panic takes what the overshoot needs at once: " + std::to_string(first) + " rungs");
+        ok(loadOf(pool.inUse()) < 0.97f && pool.inUse() >= 5, "and leaves every voice that fits: " + std::to_string(pool.inUse()));
+    }
+    {   // the tail rung's wiring (W13 B; the pool's side is in tests/audio/test_engine_lanes.cpp): a block over the governor's line reaches it
+        VoicesRig r(lib, makeStressProject, -550);   // short gates, every synth under -40 dB: a tail as soon as its note ends
+        ok(r.inst->voicePool().tailsEnded() == 0, "under the line no tail is ended");
+        VoicesRig::load = 0.9f;
+        r.run(300);
+        ok(r.inst->voicePool().tailsEnded() > 0, "a block over the line ends quiet tails: " + std::to_string(r.inst->voicePool().tailsEnded()));
+    }
+}
+
 static void testFxInstrument(SampleLib* lib) {
     {   // under load the governor walks the ladder, and the effects go first: reverb off, then the rest
         InstRig r(lib);
@@ -1336,6 +1392,59 @@ static void testFxInstrument(SampleLib* lib) {
         r.inst->setAutoDegrade(false);   // (back to no degrade) the reverb returns
         r.run(1500);
         ok(r.inst->degradeLevel() == 0, "and with auto degrade off nothing is given up");
+    }
+    {   // the governor's voice rung reaches notes that are held: a chord down on a pad sheds, not only the next note
+        InstRig r(lib);
+        static float load;
+        load = 0.3f;
+        r.inst->setLoadSource([]() { return load; });
+        r.inst->setAutoDegrade(true);
+        Sound& s = r.pj->sounds[0];
+        makeSound(s, core::unit::Prism, engines::paramsOf);
+        s.voices = 5;
+        s.priority = 0;
+        s.params[engines::prism::SUSTAIN] = 1000;
+        r.run(10);
+        r.inst->beginBlock();
+        for (int k = 0; k < 5; ++k) {
+            NoteStart ns{};
+            ns.pitch = (int8_t)(48 + 3 * k);
+            ns.vel01 = 0.8f;
+            r.inst->noteOn(ns, 0);
+        }
+        float l[32], q[32];
+        r.inst->render(l, q, 32);
+        r.run(50);
+        ok(r.inst->activeVoices(0) == 5 && r.inst->degradeLevel() == 0, "five notes held: " + std::to_string(r.inst->activeVoices(0)));
+        load = 1.5f;
+        r.run(900);
+        ok(r.inst->activeVoices(0) >= 1 && r.inst->activeVoices(0) < 5, "under load a held chord gives up voices: " + std::to_string(r.inst->activeVoices(0)) + " left at level " + std::to_string(r.inst->degradeLevel()));
+    }
+    {   // a note the governor lets go stops costing at once, however long its release: it does not climb on for nothing while a tail rings
+        InstRig r(lib);
+        static const audio::Instrument* inst;
+        inst = &*r.inst;
+        r.inst->setLoadSource([]() { return inst->voicePool().inUse() >= 5 ? 0.9f : 0.7f; });   // (one voice fewer is enough)
+        Sound& s = r.pj->sounds[0];
+        makeSound(s, core::unit::Prism, engines::paramsOf);
+        s.voices = 5;
+        s.priority = 0;
+        s.params[engines::prism::SUSTAIN] = 1000;
+        s.params[engines::prism::RELEASE] = 1000;
+        r.run(10);
+        r.inst->beginBlock();
+        for (int k = 0; k < 5; ++k) {
+            NoteStart ns{};
+            ns.pitch = (int8_t)(48 + 3 * k);
+            ns.vel01 = 0.8f;
+            r.inst->noteOn(ns, 0);
+        }
+        float l[32], q[32];
+        r.inst->render(l, q, 32);
+        r.inst->setAutoDegrade(true);
+        r.run(1400);
+        ok(r.inst->activeVoices(0) == 4 && r.inst->degradeLevel() == 1,
+           "one voice given up is enough: " + std::to_string(r.inst->activeVoices(0)) + " left at level " + std::to_string(r.inst->degradeLevel()));
     }
     {   // effects idle: whatever else is set (returns, tones, a compressor that is off, an amp model OFF, the spare send), the output is the
         // same bit for bit: the parts are summed straight into the output as before
@@ -2306,7 +2415,7 @@ static void testLiveControls(SampleLib* lib) {
     float l[32], r[32];
     const auto blocks = [&](int n) { for (int i = 0; i < n; ++i) { inst.beginBlock(); inst.render(l, r, 32); } };
     const auto real = [&](midi::Type t) { midi::Event e; e.type = t; in.push(e); };
-    for (Sound& p : pj.sounds) audio::sounds::pagesOf(p)[PG_GLOB][4] = 1;
+    pj.clock = 1;
     blocks(2);
     ok(tp.clockExt == 1 && !tp.playing, "CLOCK MIDI: nothing has started");
     real(midi::Type::Start);
@@ -2355,7 +2464,7 @@ static void testLiveControls(SampleLib* lib) {
         real(midi::Type::Stop); blocks(2);
     }
     // inside
-    for (Sound& p : pj.sounds) audio::sounds::pagesOf(p)[PG_GLOB][4] = 0;
+    pj.clock = 0;
     pj.bpm = 120;
     sent.clear();
     real(midi::Type::Start); real(midi::Type::Clock); blocks(4);
@@ -2401,7 +2510,7 @@ static void testLiveControls(SampleLib* lib) {
     tp.playing = 0;
     blocks(2);
     ok(!gateNow && risen >= 3 && risen <= 5, "and two pulses to a beat: " + std::to_string(risen));
-    for (Sound& p : pj.sounds) audio::sounds::pagesOf(p)[PG_GLOB][4] = 2;
+    pj.clock = 2;
     tp.gstep = -1; tp.pstep = 0; tp.playGen = tp.playGen + 1;
     tp.playing = 1;
     blocks(2);
@@ -2416,10 +2525,10 @@ static void testLiveControls(SampleLib* lib) {
     tp.playing = 0;
     blocks(2);
     inst.setSyncPins(nullptr, nullptr);
-    for (Sound& p : pj.sounds) audio::sounds::pagesOf(p)[PG_GLOB][4] = 0;
+    pj.clock = 0;
     pj.bpm = 120;
     // a render pays no attention to any of this
-    for (Sound& p : pj.sounds) audio::sounds::pagesOf(p)[PG_GLOB][4] = 1;
+    pj.clock = 1;
     inst.setRendering(true);
     blocks(2);
     ok(tp.clockExt == 0, "a render keeps its own time");
@@ -2433,7 +2542,7 @@ static void testLiveControls(SampleLib* lib) {
     blocks(2);
     ok(tp.clockExt == 0, "with nothing that could send a clock, CLOCK stays inside: PLAY must not wait for nothing");
     inst.setClockInput(true);
-    for (Sound& p : pj.sounds) audio::sounds::pagesOf(p)[PG_GLOB][4] = 0;
+    pj.clock = 0;
     blocks(2);
 
     // ---- the pedal
@@ -2611,6 +2720,7 @@ int main() {
     testMidi(&lib);
     testFxSection();
     testFxInstrument(&lib);
+    testVoiceAdmission(&lib);
     testSevenParts(&lib);
     testSliceAudio(&lib);
     testMemoryPool();

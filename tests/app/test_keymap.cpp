@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <regex>
 #include <sstream>
 #include <string>
 
@@ -23,7 +24,7 @@ static void ok(bool c, const char* what) {
 
 namespace {
 
-std::string capText(Key k) { return k == kLaneKeys ? "lane keys 1-10" : capOf(k); }
+std::string capText(Key k) { return k == kLaneKeys ? "lane keys 1-10" : capRow(k)->words; }
 
 std::string pageOf(Key k) {   // "opens X (faces)" from the panel map, "" when the key opens no page
     const ViewRow* v = viewOfKey(k);
@@ -126,13 +127,33 @@ int main() {
         const Key k = (Key)ki;
         bool any = viewOfKey(k) != nullptr;
         for (int i = 0; i < kGestureCount && !any; ++i) any = kGestures[i].key == k;
-        std::string what = std::string("key ") + capOf(k) + " is on the key map (a kViews row or a KeyMap.h row)";
+        std::string what = std::string("key ") + capRow(k)->words + " is on the key map (a kViews row or a KeyMap.h row)";
         ok(any, what.c_str());
-        ok(std::string(capOf(k)) != "?", "every key has its printed cap");
+        ok(capRow(k) != nullptr, "every key has its printed cap");
     }
     bool lanes = false;
     for (int i = 0; i < kGestureCount; ++i) lanes = lanes || kGestures[i].key == kLaneKeys;
     ok(lanes, "the lane keys are on the key map");
+
+    // The panel itself. web/www/panel.js was measured from photographs of the device (and checked key by key against two more, 2026-12-21): what a
+    // key prints and what it is called here must be what is drawn there. Twenty of the 32 caps were wrong before this was compared.
+    {
+        std::ifstream f(DBOY_PANEL_JS, std::ios::binary);
+        std::stringstream b;
+        b << f.rdbuf();
+        const std::string js = b.str();
+        const std::regex row(R"re(\[(\d+), \d+, \d+, (?:glyph|letter)\("(\w+)"(?:, true)?\), "(\w+)"\])re");
+        int seen = 0;
+        for (std::sregex_iterator it(js.begin(), js.end(), row), end; it != end; ++it) {
+            const Key k = (Key)std::stoi((*it)[1].str());
+            const Cap* c = k < Key::Count ? capRow(k) : nullptr;
+            const std::string prints = (*it)[2].str(), name = (*it)[3].str();
+            ok(c && prints == c->panel, ("the panel prints " + prints + " on " + name + ", KeyMap.h kCaps says " + (c ? c->panel : "nothing")).c_str());
+            if (const ViewRow* v = viewOfKey(k)) ok(name == v->name, ("the web panel calls key " + prints + " " + name + ", the device " + v->name).c_str());
+            ++seen;
+        }
+        ok(seen == (int)Key::Count - 1, "every key but the bottom-left one (drawn apart) is read from web/www/panel.js");
+    }
 
     const bool update = std::getenv("DBOY_UPDATE_GOLDEN") != nullptr;
     ok(sameAsFile(markdown(), DBOY_KEYMAP_DOC, update), "docs/KEYMAP.md is the key map as built (DBOY_UPDATE_GOLDEN=1 tests/build/keymap_test rewrites it)");

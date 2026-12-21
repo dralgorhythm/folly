@@ -93,13 +93,13 @@ double fxReal(const FxParamDef& d, int v) {
     if (d.list) return v;
     v = v < 0 ? 0 : v > 127 ? 127 : v;
     const double t = v / 127.0;
-    return d.exp ? d.a * pow(d.b / d.a, t) : d.a + (d.b - d.a) * t;
+    return d.exp ? d.a * powf((float)(d.b / d.a), (float)t) : d.a + (d.b - d.a) * t;
 }
 
 int fxDefault(int view, int i) {
     const FxParamDef& d = fxDef(view, i);
     if (d.list) return (int)d.defReal;
-    const double t = d.exp ? log(d.defReal / d.a) / log(d.b / d.a) : (d.defReal - d.a) / (d.b - d.a);
+    const double t = d.exp ? logf((float)(d.defReal / d.a)) / logf((float)(d.b / d.a)) : (d.defReal - d.a) / (d.b - d.a);
     const int v = (int)floor(t * 127.0 + 0.5);
     return v < 0 ? 0 : v > 127 ? 127 : v;
 }
