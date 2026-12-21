@@ -170,6 +170,9 @@ int main() {
     testPackage("fireflies", fireflies, fFile);
     testPackage("sandpile", sandpile, sFile);
     ok(fireflies.hash != sandpile.hash, "two pictures, two hashes");
+    gfx::Backdrop loom;
+    std::vector<uint8_t> lFile;
+    testPackage("loom", loom, lFile);
     testMovingMark(fireflies, sandpile);
     testRefusals(fFile);
     const size_t each = gfx::kBackdropHeader + (size_t)(gfx::kWidth / 3) * (gfx::kHeight / 3) / 2;
