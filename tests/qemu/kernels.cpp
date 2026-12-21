@@ -17,6 +17,7 @@
 #include "app/SampleLib.h"
 #include "audio/Instrument.h"
 #include "audio/Resolver.h"
+#include "audio/WaveBanks.h"
 #include "engines/Cathode.h"
 #include "engines/Colour.h"
 #include "engines/Drum.h"
@@ -267,6 +268,54 @@ struct EngineLane {
 };
 EngineLane lane;
 
+// PRISM's WAVETABLE on a card bank (audio/WaveBanks.h): one bank loaded into the store in SDRAM, as the board holds it, from a pack built in
+// memory (an integrated saw in every frame: the cost is the read, not the wave)
+struct MemPack : storage::NpkSource {
+    uint8_t* b = nullptr;
+    uint32_t n = 0;
+    uint32_t size() override { return n; }
+    bool readAt(uint32_t at, void* dst, uint32_t len) override {
+        if (at > n || len > n - at) return false;
+        memcpy(dst, b + at, len);
+        return true;
+    }
+};
+audio::WaveBanks cardBanks __attribute__((section(".sdram")));
+uint8_t cardPack[storage::kNpkHeader + storage::kNpkEntry + audio::WaveBanks::kSectionBytes] __attribute__((section(".sdram")));
+void prismCardPrepare() {
+    using audio::WaveBanks;
+    using namespace storage;
+    static MemPack m;
+    const uint32_t table = kNpkHeader + kNpkEntry;
+    memset(cardPack, 0, sizeof cardPack);
+    memcpy(cardPack, "NPK1", 4);
+    npkWr16(cardPack + 4, 1); npkWr16(cardPack + 6, 1); npkWr32(cardPack + 8, sizeof cardPack);
+    memcpy(cardPack + kNpkHeader, "BANK", 4); npkWr32(cardPack + kNpkHeader + 4, table); npkWr32(cardPack + kNpkHeader + 8, WaveBanks::kSectionBytes);
+    uint8_t* h = cardPack + table;
+    npkWr16(h, 0); h[2] = WaveBanks::kFrames; npkWr16(h + 4, WaveBanks::kLen);
+    const float un = 1.0f / 8192.0f;
+    uint32_t ub; memcpy(&ub, &un, 4); npkWr32(h + 8, ub);
+    uint8_t* q = h + WaveBanks::kHeadBytes;
+    for (int f = 0; f < WaveBanks::kFrames; ++f)
+        for (int k = 0; k < WaveBanks::kStride; ++k) {   // the integral of a saw: a parabola, 0 at both ends
+            const int x = k - WaveBanks::kLen / 2;
+            npkWr16(q + 2 * (f * WaveBanks::kStride + k), (uint32_t)(int16_t)((WaveBanks::kLen / 2) * (WaveBanks::kLen / 2) / 2 - x * x / 2));
+        }
+    npkWr32(h + 12, ~npkCrcUpdate(0xFFFFFFFFu, q, WaveBanks::kSampleBytes));
+    npkWr32(cardPack + 12, ~npkCrcUpdate(0xFFFFFFFFu, cardPack + 16, sizeof cardPack - 16));
+    m.b = cardPack;
+    m.n = sizeof cardPack;
+    cardBanks.attach(&m);
+    const int16_t ids[] = {0};
+    for (int i = 0; i < 4 && !cardBanks.want(ids, 1); ++i) {}   // count-ok: one bank loads in one call
+    static int16_t v[engines::prism::kParams];
+    memcpy(v, engines::prism::findPreset("GLASS")->v, sizeof v);
+    v[engines::prism::BANK] = 0;
+    lane.ctx.banks = &cardBanks;
+    lane.prepare(engines::prism::kDesc, v);
+    lane.ctx.banks = nullptr;
+}
+
 // The resolver (S12): a block's recompose with nothing moved (ten sounds), and one with a knob turned plus a note's full set of locks
 // resolved over eff (what a p-locked note start costs before its patch is made)
 app::Project resolverProject;
@@ -467,6 +516,7 @@ const Kernel kKernels[] = {
     {"engine.prism.pwm", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("PWM PAD")->v); }, [] { lane.block(); }},
     {"engine.prism.supersaw", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("HYPER")->v); }, [] { lane.block(); }},
     {"engine.prism.wavetable", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("GLASS")->v); }, [] { lane.block(); }},
+    {"engine.prism.wavetable.card", prismCardPrepare, [] { lane.block(); }},
     {"engine.prism.fold", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("FOLD PLUCK")->v); }, [] { lane.block(); }},
     {"engine.prism.chip", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("CHIP ARP")->v); }, [] { lane.block(); }},
     {"engine.prism.additive", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("DRAWBAR")->v); }, [] { lane.block(); }},

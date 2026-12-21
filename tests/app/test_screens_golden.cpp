@@ -67,6 +67,19 @@ static bool readPgm(const std::string& path, std::vector<uint8_t>& g) {
     return good;
 }
 
+// tests/app/text_cuts.txt: "<state> <ceiling>" lines, # comments
+static std::map<std::string, int> readCuts(const std::string& path) {
+    std::map<std::string, int> m;
+    FILE* f = fopen(path.c_str(), "r");
+    if (!f) return m;
+    char line[256], name[128];
+    int n = 0;
+    while (fgets(line, sizeof line, f))
+        if (line[0] != '#' && sscanf(line, "%127s %d", name, &n) == 2) m[name] = n;
+    fclose(f);
+    return m;
+}
+
 static std::map<std::string, uint64_t> readHashes(const std::string& path) {
     std::map<std::string, uint64_t> m;
     FILE* f = fopen(path.c_str(), "r");
@@ -113,11 +126,21 @@ int main() {
 
     const std::map<std::string, uint64_t> want = readHashes(dir + "/hashes.txt");
     std::map<std::string, uint64_t> have;
+    std::map<std::string, int> cutsHave;
+    const std::map<std::string, int> cutsMax = readCuts(dir + "/../text_cuts.txt");
     std::vector<uint16_t> fb;
     for (const auto& [name, setup] : screenStates()) {
         ok(!have.count(name), name + ": the state's name is used once");
-        const size_t used = renderScreen(name, setup, fb);
+        int cuts = 0;
+        const size_t used = renderScreen(name, setup, fb, &cuts);
         ok(used != (size_t)-1, name + ": the display list fits");
+        cutsHave[name] = cuts;
+        if (!update || want.count(name)) {   // shrink-only, also when rewriting the references (a new state starts at its own count): a text cut with an ellipsis is a label that doesn't say what it is (AGENTS.md "Every control says what it is")
+            const auto c = cutsMax.find(name);
+            const int most = c == cutsMax.end() ? 0 : c->second;
+            ok(cuts <= most, name + ": " + std::to_string(cuts) + " texts cut with an ellipsis, the ceiling in tests/app/text_cuts.txt is " + std::to_string(most) + ": shorten the words");
+            if (cuts < most) printf("%s: %d texts cut, below its ceiling of %d: lower it in tests/app/text_cuts.txt (DBOY_UPDATE_GOLDEN=1)\n", name.c_str(), cuts, most);
+        }
         ok(used <= 64 * 1024, name + ": the display list fits the board's frame arena (firmware/src/main.cpp frameArena, 64 KB): " + std::to_string(used));
         const std::vector<uint8_t> g = grey(fb);
         have[name] = fnv1a(fb);
@@ -151,6 +174,17 @@ int main() {
             fclose(f);
         }
         printf("references of %zu screens written to %s\n", have.size(), dir.c_str());
+        FILE* cf = fopen((dir + "/../text_cuts.txt").c_str(), "w");
+        ok(cf != nullptr, "text_cuts.txt written");
+        if (cf) {
+            fprintf(cf, "# texts cut with an ellipsis per screen state: a ceiling that only goes down (test_screens_golden.cpp). States not listed: 0.\n");
+            for (const auto& [name, n] : cutsHave) {
+                const auto c = cutsMax.find(name);
+                const int keep = want.count(name) && c != cutsMax.end() && c->second < n ? c->second : n;   // never raised by a rewrite
+                if (keep) fprintf(cf, "%s %d\n", name.c_str(), keep);
+            }
+            fclose(cf);
+        }
     } else {
         // no reference without a state (a renamed or removed state would leave its picture behind)
         for (const auto& [name, h] : want) ok(have.count(name), name + " is in golden/hashes.txt but is no state of ScreenStates.h: delete it (or DBOY_UPDATE_GOLDEN=1 rewrites the list)");

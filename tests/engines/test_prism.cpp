@@ -6,8 +6,11 @@
 #include <algorithm>
 #include <cstdlib>
 
+#include <cstring>
+
 #include "../core/IdList.h"
 #include "EngineHost.h"
+#include "audio/WaveBanks.h"
 #include "Measure.h"
 #include "engines/Prism.h"
 #include "engines/Registry.h"
@@ -459,8 +462,79 @@ static void testCharacter() {
     const std::vector<float> xa = enginehost::play(AC, {{0, 127, 60}}, ms(500));
     double pk = 0; for (float y : xa) pk = std::fmax(pk, std::fabs((double)y));
     CHECK_IN(pk, 0.05, 1.0, "ACID at full resonance: peak");
+    // CLASSIC (CATHODE's stage-clipped ladder) at full resonance: bounded too
+    std::vector<int16_t> cl = a; cl[prism::FTYPE] = prism::kClassic;
+    enginehost::Lane CL(prism::kDesc, cl.data());
+    double pc = 0; for (float y : enginehost::play(CL, {{0, 127, 60}}, ms(500))) pc = std::fmax(pc, std::fabs((double)y));
+    CHECK_IN(pc, 0.05, 1.0, "CLASSIC at full resonance: peak");
     const double fcHz = std::pow(2.0, 4.321928 + 9.965784 * 0.5) * 0.57735;
     CHECK_IN(std::fabs(cents(strongestHz(xa, ms(500), fcHz * 0.7, fcHz * 1.4), fcHz)), 0, 400, "ACID rings within a third of its cutoff");
+}
+
+// BANK: WAVETABLE reads a card bank through its Ref (audio/WaveBanks.h). A bank of pure third harmonics puts the note's energy there; when
+// the main loop lets the slot go, the next render plays the built-in tables; with no store, BANK changes nothing.
+struct MemNpk : storage::NpkSource {
+    std::vector<uint8_t> b;
+    uint32_t size() override { return (uint32_t)b.size(); }
+    bool readAt(uint32_t at, void* dst, uint32_t n) override {
+        if (at > b.size() || n > b.size() - at) return false;
+        std::memcpy(dst, b.data() + at, n);
+        return true;
+    }
+};
+static void testBank() {
+    using audio::WaveBanks;
+    using namespace storage;
+    const int id = 5;
+    const uint32_t table = kNpkHeader + kNpkEntry;
+    MemNpk m;
+    m.b.assign(table + WaveBanks::kSectionBytes, 0);
+    std::memcpy(m.b.data(), "NPK1", 4);
+    npkWr16(m.b.data() + 4, 1); npkWr16(m.b.data() + 6, 1); npkWr32(m.b.data() + 8, (uint32_t)m.b.size());
+    uint8_t* e = m.b.data() + kNpkHeader;
+    std::memcpy(e, "BANK", 4); npkWr32(e + 4, table); npkWr32(e + 8, WaveBanks::kSectionBytes);
+    uint8_t* h = m.b.data() + table;
+    npkWr16(h, id); h[2] = WaveBanks::kFrames; npkWr16(h + 4, WaveBanks::kLen);
+    const double A = 16000.0, kPi = 3.14159265358979;
+    const float un = (float)(1.0 / (6.0 * kPi * A));   // the integral of sin(2 pi 3 x) is (1 - cos) / (6 pi)
+    uint32_t ub; std::memcpy(&ub, &un, 4); npkWr32(h + 8, ub);
+    uint8_t* q = h + WaveBanks::kHeadBytes;
+    for (int f = 0; f < WaveBanks::kFrames; ++f)
+        for (int k = 0; k < WaveBanks::kStride; ++k)
+            npkWr16(q + 2 * (f * WaveBanks::kStride + k), (uint32_t)(int16_t)std::lround(A * (1.0 - std::cos(2.0 * kPi * 3.0 * k / WaveBanks::kLen))));
+    npkWr32(h + 12, ~npkCrcUpdate(0xFFFFFFFFu, q, WaveBanks::kSampleBytes));
+    npkWr32(m.b.data() + 12, ~npkCrcUpdate(0xFFFFFFFFu, m.b.data() + 16, m.b.size() - 16));
+    WaveBanks& w = *new WaveBanks;
+    const int16_t ids[] = {id};
+    CHECK(w.attach(&m) == 1);
+    for (int i = 0; i < 8 && !w.want(ids, 1); ++i) {}
+    CHECK(w.resident(id));
+
+    std::vector<int16_t> v = plain(prism::kWavetable);
+    v[prism::SHAPE] = 0; v[prism::TIMBRE] = 0; v[prism::MORPH] = 0;   // the built-in GLASS bank's sine frame
+    v[prism::BANK] = id;
+    const double f0 = tunedHz(v.data());
+    enginehost::Lane L(prism::kDesc, v.data());
+    L.ctx.banks = &w;
+    L.d.compile(v.data(), L.ctx, L.patch);
+    const std::vector<float> x = enginehost::play(L, {{0, 127, 60}}, ms(300));
+    const Spectrum sp = spectrum(x, ms(300));
+    auto at = [&](const Spectrum& s, double hz) { return s.mag[(size_t)std::lround(hz / s.hzPerBin)]; };
+    CHECK_IN(20.0 * std::log10(at(sp, 3 * f0) / at(sp, f0)), 30.0, 300.0, "BANK: the card's third-harmonic bank over the fundamental, dB");
+    double pk = 0; for (float y : x) pk = std::fmax(pk, std::fabs((double)y));
+    CHECK_IN(pk, 0.05, 1.5, "BANK: the card bank's level");
+    w.attach(nullptr);   // the main loop lets every slot go: the Ref is dead
+    std::vector<float> y((size_t)ms(300), 0.0f);
+    L.render(y.data(), ms(300));
+    const Spectrum sb = spectrum(y, ms(300));
+    CHECK_IN(20.0 * std::log10(at(sb, f0) / at(sb, 3 * f0)), 0.0, 300.0, "BANK let go: the built-in frame's fundamental leads again, dB");
+    // no store (the web's first boot, a host test): BANK is the built-in tables, bit for bit
+    std::vector<int16_t> b = v;
+    b[prism::BANK] = -1;
+    enginehost::Lane B0(prism::kDesc, b.data()), B1(prism::kDesc, v.data());
+    const std::vector<float> x0 = enginehost::play(B0, {{0, 127, 60}}, ms(100)), x1 = enginehost::play(B1, {{0, 127, 60}}, ms(100));
+    CHECK(x0 == x1);
+    delete &w;
 }
 
 int main() {
@@ -480,6 +554,7 @@ int main() {
     testCostAndShed();
     testOsc2();
     testCharacter();
+    testBank();
     std::printf("prism: %d checks, %d failed\n", gChecks, gFail);
     return gFail ? 1 : 0;
 }
