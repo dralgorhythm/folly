@@ -150,11 +150,11 @@ int Harmony::chordVoicing(int li, const HeardChord& c, int tonic, int notch, int
     return voiceN_[li];
 }
 
-// The note a world hit plays on lane `li` (design section 14.4). FREE (and AUTO, while no sound carries a role): the lane's root in the project
+// The note a world hit plays on lane `li` (design section 14.4). FREE (and AUTO on a sound whose role is FREE): the lane's root in the project
 // scale, as before. KEY and CHORD: the hit's value picks a notch within RANGE of BASE (wider by REACH while Energy is above the Ground's rest), a scale degree or a
 // chord tone of the chord sounding at its tick, and STRAY may move it one notch off. `notch` gets what PRINT keeps.
 int Harmony::worldNote(int li, int gi, const LaneHead& lh, int value, core::Tick at, bool raised, int& notch) {
-    const Follow f = followOf(lh);
+    const Follow f = followOf(lh, pj_.sounds[li].role);
     if (f == Follow::Free) { notch = 0; return scaleNote(lh.root, pj_.key, pj_.scale); }
     notch = hitNotch(value, lh.base, lh.range + (raised ? lh.reach : 0)) - lh.base;
     const core::Tick bar = at - at % core::kTicksPerBar;

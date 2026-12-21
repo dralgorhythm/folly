@@ -1,6 +1,8 @@
 // prism_translate: maps every CATHODE preset in the library onto PRISM and grades how close the translation sounds (#366, N-C3).
 //
 //   prism_translate [--search] [--only ID] [--wav DIR] > report.tsv
+//   prism_translate --factory [--wav DIR]     the same for the firmware's own CATHODE lanes (NEW, the factory projects, the demo sets, stress,
+//                                             the exact scene): what the CATHODE retirement (N-C5) has to move. The id column is project*100 + lane
 //   prism_translate --library [--wav DIR]     PRISM's own presets in the library: level, peak and cost at notes 36, 48, 60 and 72
 //
 // The library is what the card is given (tests/app/PresetHost.h). Banks load from DBOY_WTP_DIR (default content/data/wtp: tools/check_all.sh
@@ -153,7 +155,10 @@ std::vector<std::vector<float>> bandPowers(const std::vector<float>& x) {
     return sm;
 }
 
-struct Score { float level, envWorst, specMean, specP95; char grade; };
+// envTol / gradeTol: the same with one release window let off (integrator, 2026-12-21): at most one 256-sample window per note, after
+// note-off, whose two neighbours both pass (<= B's 5 dB). About 5 ms of release: it shows a release that starts a block late, not a
+// different sound. Reported beside the strict grade, never instead of it; the CATHODE removal counts it only where it is the sole failure.
+struct Score { float level, envWorst, specMean, specP95; char grade; float envTol; char gradeTol; };
 
 char gradeOf(const Score& s) {
     const float lv = fabsf(s.level);
@@ -178,10 +183,17 @@ Score grade(const std::vector<float>& ref, const std::vector<float>& y) {
     }
     const float top = *std::max_element(er.begin(), er.end()), fl = top - kFloorDb;
     if (getenv("PT_DUMP")) for (size_t i = 0; i < er.size(); i += 8) fprintf(stderr, "env %4zu %7.1f %7.1f\n", i, er[i], ey[i]);
+    std::vector<float> ed(er.size(), 0.0f);
     for (size_t i = 0; i < er.size(); ++i) {
         if (er[i] < fl && ey[i] < fl) continue;
-        s.envWorst = std::max(s.envWorst, fabsf(std::max(er[i], fl) - std::max(ey[i], fl)));
+        ed[i] = fabsf(std::max(er[i], fl) - std::max(ey[i], fl));
+        s.envWorst = std::max(s.envWorst, ed[i]);
     }
+    size_t letOff = ed.size();   // the one release window let off, if any: the worst one there whose neighbours pass
+    for (size_t i = (size_t)kHold / kEnv + 1; i + 1 < ed.size(); ++i)
+        if (ed[i - 1] <= 5.0f && ed[i + 1] <= 5.0f && (letOff == ed.size() || ed[i] > ed[letOff])) letOff = i;
+    for (size_t i = 0; i < ed.size(); ++i) if (i != letOff) s.envTol = std::max(s.envTol, ed[i]);
+    if (getenv("PT_ENV")) for (size_t i = 0; i < ed.size(); ++i) if (ed[i] > 2.5f) fprintf(stderr, "envd %zu %.1f (ref %.1f y %.1f fl %.1f)%s\n", i, ed[i], er[i], ey[i], fl, i == letOff ? " let off" : "");
     // spectrum: per frame and band, the same floor under the reference's loudest band
     const auto br = bandPowers(ref), by = bandPowers(y);
     float btop = -1e9f;
@@ -208,6 +220,9 @@ Score grade(const std::vector<float>& ref, const std::vector<float>& y) {
         s.specP95 = d[(size_t)((double)(d.size() - 1) * 0.95)];
     }
     s.grade = gradeOf(s);
+    Score t = s;
+    t.envWorst = s.envTol;
+    s.gradeTol = gradeOf(t);
     return s;
 }
 
@@ -415,12 +430,13 @@ void judge(const std::vector<float> ref[2], Trial& t) {
 }  // namespace
 
 int main(int argc, char** argv) {
-    bool search = false, library = false;
+    bool search = false, library = false, factory = false;
     int only = -1;
     const char* wavDir = nullptr;
     for (int i = 1; i < argc; ++i) {
         if (!strcmp(argv[i], "--search")) search = true;
         else if (!strcmp(argv[i], "--library")) library = true;
+        else if (!strcmp(argv[i], "--factory")) factory = true;
         else if (!strcmp(argv[i], "--only") && i + 1 < argc) only = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--wav") && i + 1 < argc) wavDir = argv[++i];
     }
@@ -472,18 +488,48 @@ int main(int argc, char** argv) {
         return bad ? 1 : 0;
     }
     static_assert(engines::cathode::kParams <= cap::kSoundParams, "CATHODE's values fit a Sound");
-    int count[3][3] = {}, presets = 0;
+    int count[4][3] = {}, presets = 0;
     uint32_t gapCount[kGapCount] = {};
-    printf("id\tname\tcathode\tnote\tmodel\trule\tlevel\tenv\tspec_mean\tspec_p95\ttrim_db\ttwin\ttwin_env\ttwin_spec%s\tgaps\tprism_values\n", search ? "\tsearched\tbest_model" : "");
-    for (int k = 0; k < app::presetCount(); ++k) {
-        const int id = app::presetIdAt(k);
-        if (app::presetEngine(id) != core::unit::Cathode || (only >= 0 && id != only)) continue;
-        if (!app::presetLoad(id)) continue;
-        int16_t cv[cap::kSoundParams] = {}, colour[cap::kColourParams] = {};
-        if (!app::applyPresetSound(core::unit::Cathode, cv, colour, id)) continue;
-        int b[2];
-        app::presetBanks(id, b);
-        const bool banksOk = loadBanks(b);
+    printf("id\tname\tcathode\tnote\tmodel\trule\trule_1win\tlevel\tenv\tspec_mean\tspec_p95\ttrim_db\ttwin\ttwin_env\ttwin_spec%s\tgaps\tprism_values\n", search ? "\tsearched\tbest_model" : "");
+    struct Item { int id; std::string name; int16_t cv[cap::kSoundParams]; int b[2]; };
+    std::vector<Item> items;
+    if (factory) {   // every CATHODE lane the firmware builds itself
+        struct Src { const char* name; void (*make)(app::Project&); };
+        const Src srcs[] = {{"NEW", app::makeNewProject}, {"F1 DEMO", [](app::Project& p) { app::makeFactoryProject(0, p); }},
+                            {"F2 TECHNO", [](app::Project& p) { app::makeFactoryProject(1, p); }}, {"F3 MASCHINE", [](app::Project& p) { app::makeFactoryProject(2, p); }},
+                            {"DEMO SET", app::makeDemo}, {"DEMO V0", app::makeDemoV0}, {"STRESS", app::makeStressProject}, {"EXACT", app::makeExactScene}};
+        static app::Project pj;
+        for (int pi = 0; pi < (int)(sizeof srcs / sizeof srcs[0]); ++pi) {
+            srcs[pi].make(pj);
+            for (int l = 0; l < app::kLanes; ++l) {
+                const app::Sound& so = pj.sounds[l];
+                if (so.engine != core::unit::Cathode) continue;
+                Item it{pi * 100 + l, std::string(srcs[pi].name) + " L" + std::to_string(l + 1), {}, {-1, -1}};
+                memcpy(it.cv, so.params, sizeof it.cv);
+                for (int o = 0; o < 2; ++o) {   // OSC1/OSC2 WAVE past the basic shapes is a bank
+                    const int w = so.params[o * app::kParamsPerPage];
+                    if (w >= app::kBasicWaves) it.b[o] = app::waveBankOf(w);
+                }
+                items.push_back(it);
+            }
+        }
+    } else {
+        for (int k = 0; k < app::presetCount(); ++k) {
+            const int id = app::presetIdAt(k);
+            if (app::presetEngine(id) != core::unit::Cathode || (only >= 0 && id != only)) continue;
+            if (!app::presetLoad(id)) continue;
+            Item it{id, app::presetName(id), {}, {-1, -1}};
+            int16_t colour[cap::kColourParams] = {};
+            if (!app::applyPresetSound(core::unit::Cathode, it.cv, colour, id)) continue;
+            app::presetBanks(id, it.b);
+            items.push_back(it);
+        }
+    }
+    for (Item& it : items) {
+        const int id = it.id;
+        const char* const itemName = it.name.c_str();
+        const int16_t* const cv = it.cv;
+        const bool banksOk = loadBanks(it.b);
         app::Sound s{};
         memcpy(s.params, cv, sizeof(int16_t) * engines::cathode::kParams);
         audio::Patch ap;
@@ -527,7 +573,7 @@ int main(int argc, char** argv) {
             std::vector<float> both(ref[1]);
             both.insert(both.end(), y.begin(), y.end());
             char name[96];
-            snprintf(name, sizeof name, "/%03d-%s.wav", id, app::presetName(id));
+            snprintf(name, sizeof name, "/%03d-%s.wav", id, itemName);
             for (char* c = name + 1; *c; ++c) if (*c == ' ') *c = '_';
             writeWav(std::string(wavDir) + name, both, 0.891f / peak);
         }
@@ -540,9 +586,10 @@ int main(int argc, char** argv) {
         for (int n = 0; n < 2; ++n) {
             const Score& sc = rule.s[n];
             ++count[0][sc.grade - 'A'];
+            ++count[3][sc.gradeTol - 'A'];
             ++count[2][(hasTwin ? twin.s[n] : sc).grade - 'A'];
             if (search) ++count[1][best.s[n].grade - 'A'];
-            printf("%d\t%s\t%s\t%d\t%s\t%c\t%.2f\t%.2f\t%.2f\t%.2f\t%.1f", id, app::presetName(id), src.c_str(), kNotes[n], pr::kDesc.params[pr::MODEL].list[rule.v[pr::MODEL]], sc.grade,
+            printf("%d\t%s\t%s\t%d\t%s\t%c\t%c\t%.2f\t%.2f\t%.2f\t%.2f\t%.1f", id, itemName, src.c_str(), kNotes[n], pr::kDesc.params[pr::MODEL].list[rule.v[pr::MODEL]], sc.grade, sc.gradeTol,
                    sc.level, sc.envWorst, sc.specMean, sc.specP95, rule.trimDb);
             if (hasTwin) printf("\t%c\t%.2f\t%.2f", twin.s[n].grade, twin.s[n].envWorst, twin.s[n].specMean);
             else printf("\t-\t-\t-");
@@ -554,6 +601,8 @@ int main(int argc, char** argv) {
     const int renders = count[0][0] + count[0][1] + count[0][2];
     fprintf(stderr, "%d presets, %d renders. rules: A %d, B %d, C %d (A+B %.0f%%)\n", presets, renders, count[0][0], count[0][1], count[0][2],
             renders ? 100.0 * (count[0][0] + count[0][1]) / renders : 0.0);
+    fprintf(stderr, "rules, one release window let off: A %d, B %d, C %d (A+B %.0f%%)\n", count[3][0], count[3][1], count[3][2],
+            renders ? 100.0 * (count[3][0] + count[3][1]) / renders : 0.0);
     fprintf(stderr, "with a second oscillator at an interval: A %d, B %d, C %d (A+B %.0f%%)\n", count[2][0], count[2][1], count[2][2],
             renders ? 100.0 * (count[2][0] + count[2][1]) / renders : 0.0);
     if (search)

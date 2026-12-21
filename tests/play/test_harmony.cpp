@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "WorldProjects.h"
+#include "app/Roles.h"
 #include "app/Sequencer.h"
 #include "app/Theory.h"
 #include "app/Transport.h"
@@ -347,10 +348,45 @@ void testSamplerFollows() {
     CHECK(!f.empty() && notSeven == 0, "FREE sampler lane: %d of %zu notes not +7 semitones", notSeven, f.size());
 }
 
+// PITCH AUTO (design 14.2): each lane AUTO, its sound's role says what it follows (BASS and PAD: CHORD, LEAD: KEY, KICK: FREE). It plays
+// exactly what the explicit band plays. A sound with no role on AUTO plays FREE.
+void makeAutoBand(app::Project& pj) {
+    makeBand(pj);
+    const app::Role roles[4] = {app::Role::Bass, app::Role::Pad, app::Role::Lead, app::Role::Kick};
+    for (int l = 0; l < 4; ++l) {
+        pj.grounds[0].lanes[l].pitch = (uint8_t)app::Follow::Auto;
+        pj.sounds[l].role = (uint8_t)roles[l];
+    }
+}
+void makeNoRoleBand(app::Project& pj) {
+    makeBand(pj);
+    for (int l = 0; l < 4; ++l) pj.sounds[l].role = (uint8_t)app::Role::None;
+    pj.grounds[0].lanes[kBass].pitch = (uint8_t)app::Follow::Auto;
+}
+void testAutoByRole() {
+    g_opts = Opts{};
+    Run expl(makeBand), autoBand(makeAutoBand);
+    expl.play(8);
+    autoBand.play(8);
+    for (int l : {kBass, kPad, kLead, kFree}) {
+        const std::vector<Note> a = expl.lane(l), b = autoBand.lane(l);
+        int off = 0;
+        for (size_t k = 0; k < a.size() && k < b.size(); ++k) off += b[k].tick != a[k].tick || b[k].pitch != a[k].pitch;
+        CHECK(a.size() == b.size() && !a.empty() && off == 0, "AUTO lane %d by its role: %zu notes vs %zu, %d differ", l, b.size(), a.size(), off);
+    }
+    Run none(makeNoRoleBand);
+    none.play(8);
+    int notRoot = 0;
+    const std::vector<Note> bass = none.lane(kBass);
+    for (const Note& n : bass) notRoot += n.pitch != kBassRoot;
+    CHECK(!bass.empty() && notRoot == 0, "AUTO with no role plays FREE (its root as is): %d of %zu notes moved", notRoot, bass.size());
+}
+
 }   // namespace
 
 int main() {
     testSamplerFollows();
+    testAutoByRole();
     testProgression();
     testStackSpreadBorrow();
     testWander();

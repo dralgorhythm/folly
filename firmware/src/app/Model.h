@@ -346,7 +346,7 @@ struct LaneHead {
     Arp arp;
     // harmony (design section 14; appended, all 0 in a new lane: FREE plays its notes as semitones, as before)
     uint8_t pitch;     // app::Follow: FREE, KEY (a step's note is a scale degree), CHORD (a chord tone of the Ground's chord), AUTO (by the sound's role,
-                       // resolved by the sequencer, H03). A new lane and a file without the field are FREE: stored notes stay semitones
+                       // resolved from Sound::role by Harmony::followOf). A new lane is AUTO (freshLane); a file without the field reads FREE
     int8_t base;       // lim::kBase: the degree a KEY or CHORD lane sits on, from its root
     uint8_t range;     // lim::kRange: degrees a world hit's value spreads over, either side of BASE (0: every hit plays BASE); step lanes ignore it
     uint8_t stray;     // lim::kStray: the chance a note lands one notch off (app::stray), dealt from the Ground's seed

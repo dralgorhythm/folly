@@ -289,6 +289,7 @@ void freshLane(LaneHead& h, int lane) {
     h.root = 60;
     h.gate = 20;
     h.arp = {0, 1, 1, 60};
+    h.pitch = (uint8_t)Follow::Auto;           // 14.2: the sound's role says (a sound with none, or a drum's: FREE)
 }
 
 void sanitizeStep(StepCore& s) {

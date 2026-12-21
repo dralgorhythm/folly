@@ -216,7 +216,7 @@ __attribute__((noinline)) void Sequencer::playLive(int frames) {   // (out of li
         e.note.vel01 = (float)(h.vel / 127.0 * laneLevel(li));
         e.note.slice = -1;
         e.note.sampler = smp ? 1 : 0;
-        const Follow f = Harmony::followOf(head(li));   // a KEY or CHORD lane plays its BASE in the chord sounding now (a sampler: over its tonic, smpTonic)
+        const Follow f = Harmony::followOf(head(li), pj_.sounds[li].role);   // a KEY or CHORD lane plays its BASE in the chord sounding now (a sampler: over its tonic, smpTonic)
         const int notch = head(li).base + (h.notch == kLiveBase ? 0 : h.notch);   // a note key (H04c): notches over BASE
         const int pitch = f == Follow::Free ? (smp ? 0 : scaled(laneRoot(li))) : harm_.note(laneRoot(li), f, notch, harm_.sounding()) - (smp ? smpTonic(li) : 0);
         e.note.pitch = (int8_t)clampi(pitch, smp ? -48 : 0, smp ? 48 : 127);
@@ -604,7 +604,7 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
     if (ring_) ring_->keep(li, tick, pat < kGrounds ? pat : 0, st.note, st.vel, st.gate, i);   // what PRINT keeps (app/Print.h)
     const bool smp = laneSampler(li);
     // one step becomes one or more notes: a single note, a chord (all at once, or strummed), or an arpeggio spread over the step
-    const Follow f = Harmony::followOf(head(li));   // a FREE sampler lane reads the note as a pitch offset in semitones
+    const Follow f = Harmony::followOf(head(li), pj_.sounds[li].role);   // a FREE sampler lane reads the note as a pitch offset in semitones
     int notes[kMaxChordNotes];
     const int nn = f == Follow::Free ? chordNotes((smp ? 0 : laneRoot(li)) + st.note, clampi(st.chord, 0, kChordCount - 1), st.inv, st.spread, notes)
                                      : harm_.stepNotes(li, head(li), f, st.note, st.chord, st.inv, st.spread, harm_.chordAt(core::tickAt(line)), notes);   // KEY, CHORD: in key already, never scaled
@@ -1105,7 +1105,7 @@ void Sequencer::tapHit(int s, int gi, int ps, const worlds::TimedHit& h, core::T
         e.note.lane = (uint8_t)li;
         int notch = 0;
         if (!smp) e.note.pitch = (int8_t)clampi(harm_.worldNote(li, gi, lh, h.value, at, energy_ > g.rest, notch), 0, 127);
-        else if (Harmony::followOf(lh) != Follow::Free)   // a KEY or CHORD sampler lane: over its tonic (C11b); FREE, the sample as it is
+        else if (Harmony::followOf(lh, pj_.sounds[li].role) != Follow::Free)   // a KEY or CHORD sampler lane: over its tonic (C11b); FREE, the sample as it is
             e.note.pitch = (int8_t)clampi(harm_.worldNote(li, gi, lh, h.value, at, energy_ > g.rest, notch) - smpTonic(li), -48, 48);
         e.note.sampler = smp ? 1 : 0;
         e.note.vel01 = (float)(h.vel / 127.0);

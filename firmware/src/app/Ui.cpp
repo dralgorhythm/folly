@@ -1,4 +1,6 @@
 #include "app/Ui.h"
+
+#include "app/Harmony.h"
 #include "app/Roles.h"
 
 #include "app/KitSwap.h"
@@ -1166,8 +1168,7 @@ void Ui::pressLayer(int i) {
 // lane keeps the step grid (SHIFT + a key selects that lane either way: layerDown). Stopped, a note is written at the cursor, which moves on; playing, it sounds,
 // and with REC it is written where it fell (writeRecorded).
 bool Ui::noteLane() const {   // (a sampler lane too: KEY or CHORD plays its sample over the lane's tonic, C11b)
-    const Follow f = (Follow)lane().pitch;
-    return f == Follow::Key || f == Follow::Chord;
+    return Harmony::followOf(lane(), sound().role) != Follow::Free;   // (AUTO: by the sound's role)
 }
 
 void Ui::noteKey(int i) {
