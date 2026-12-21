@@ -163,6 +163,10 @@ bool CardExport::close(bool keep) {
 // The kit bank (app/Kit.h, C07 #335): the card's kits, read at boot into SDRAM (main() fills it), so a kit swap never reads the card.
 static app::KitBank gKits;
 static int gKitsSkipped = 0;
+// Role scroll (design 16.5): each factory kit's alternates per role (/CATHODE/KITS/ALTS.TXT, read at boot) and, built from them, the sounds the
+// project's lanes can scroll to (app/HotSet.h), refilled in the main loop when the project's kit or its lanes' roles change.
+static app::KitAlts gAlts;
+static app::HotSet gHot;
 // The phrase bank (F03, design 15): the factory's, then the card's /PHRASES in the project's key and scale, read at boot and at each project
 // load (never while playing) into SDRAM. The SOURCE page's PHRASE scrolls it; a pick is copied into the project.
 static app::PhraseBank gPhrases;
@@ -919,6 +923,10 @@ int main() {
     gCardOk = cardOk;
     gPhrases.init(new app::Phrase[cap::kPhraseBank], cap::kPhraseBank);
     fillPhrases(*project);
+    gAlts.init(new app::KitAltRow[cap::kKitAltRows], cap::kKitAltRows);
+    if (cardOk) board::card.loadKitAlts(gAlts);
+    gHot.init(new app::HotSound[cap::kHotSet], cap::kHotSet);
+    gHot.fill(*project, gAlts);
     ui = new app::Ui(*project, transport, *samples, services);
     splashStep();
     if (presets.ignored > 0) {
@@ -1013,6 +1021,7 @@ int main() {
             if (midi::ControlMap::map(e, c)) ui->midiControl(c);
         }
         ui->tick();
+        if (gHot.stale(*project)) gHot.fill(*project, gAlts);   // a load, a kit swap or a preset changed what the lanes can scroll to (reads the card)
         instrument.setLivePart(ui->part());   // a MIDI channel no lane uses plays the part on screen
         instrument.prebuild();   // the next step's locked patches, out of the audio interrupt (P11 #235)
         if (instrument.fxFault()) instrument.clearFx();   // an effect went non-finite: empty its lines

@@ -3,7 +3,7 @@
 content/engines/*.PRS what it bakes to (version 2 card files, app/PresetFile.h: they go to /CATHODE/PRESETS with the rest, no flash).
 
     tools/engine_presets.py check          exit 1 on a finding: the data, the baked files, and the lints below
-    tools/engine_presets.py gen            rewrite content/engines/*.PRS from the data
+    tools/engine_presets.py gen            rewrite content/engines/*.PRS from the data, and content/kits/ALTS.TXT from the kits' alternates
     tools/engine_presets.py render DIR     one WAV per preset into DIR (the listening set), and a table of what each measures
     tools/engine_presets.py kits trim      move each kit sound's COLOUR LEVEL onto its role's target (then tools/starters.py gen)
     tools/engine_presets.py kits           the kit lints E3 E4 E5 below, every finding listed (check counts them against "kit_bar")
@@ -48,6 +48,7 @@ import prs  # noqa: E402
 
 DATA = os.path.join(REPO, "content", "engines", "presets.json")
 KITS = os.path.join(REPO, "content", "kits", "factory.json")
+ALTS_TXT = os.path.join(REPO, "content", "kits", "ALTS.TXT")   # the kits' alternates as the card reads them (gen writes it)
 DECK = os.path.join(REPO, "content", "deck", "cards.json")
 OUT = os.path.join(REPO, "content", "engines")
 LAB = os.environ.get("PRESET_LAB", os.path.join(REPO, "tests", "build", "preset_lab"))
@@ -490,6 +491,8 @@ def baked_errs(data, engs, colour):
             errs.append("content/engines/%s is not what the data bakes to (tools/engine_presets.py gen)" % f)
     for f in sorted(have - set(want)):
         errs.append("content/engines/%s is in no preset of the data" % f)
+    if not os.path.exists(ALTS_TXT) or open(ALTS_TXT).read() != alts_text():
+        errs.append("content/kits/ALTS.TXT is not what the kits' alternates bake to (tools/engine_presets.py gen)")
     return errs
 
 
@@ -522,8 +525,19 @@ def cmd_gen():
             os.remove(os.path.join(OUT, f))
     for s in data["presets"]:
         open(os.path.join(OUT, file_of(s)), "wb").write(prs.encode_v2(record(s, engs, colour)))
-    print("engine_presets: wrote %d files into content/engines" % len(data["presets"]))
+    open(ALTS_TXT, "w").write(alts_text())
+    print("engine_presets: wrote %d files into content/engines, and content/kits/ALTS.TXT" % len(data["presets"]))
     return 0
+
+
+def alts_text():
+    """content/kits/ALTS.TXT, the card's /CATHODE/KITS/ALTS.TXT (app/HotSet.h KitAlts::parse): a line a kit and role, "<kit> <role> <ids>"."""
+    out = ["# Each factory kit's alternates per role (design 16.7a), for role scroll: kit id, role (app/Roles.h), preset ids.",
+           "# Made by tools/engine_presets.py gen from content/kits/factory.json \"alts\"; never edited by hand."]
+    for k in json.load(open(KITS))["kits"]:
+        for r, ids in sorted((k.get("alts") or {}).items(), key=lambda kv: prs.ROLES.index(kv[0].upper())):
+            out.append("%d %d %s   # %s %s" % (k["id"], prs.ROLES.index(r.upper()), " ".join(map(str, ids)), k["name"], r.upper()))
+    return "\n".join(out) + "\n"
 
 
 def write_data(data):
