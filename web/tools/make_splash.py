@@ -3,7 +3,8 @@
 nothing here runs in a normal build. tests/app/render_screens.cpp draws gfx::drawSplash with the firmware's own code; this keeps one art pixel
 in three (the picture is drawn on a 3 px grid, so nothing is lost) and, for a few moon phases, stores the picture with no stone lit plus, for each
 stone in lighting order, the rectangles that change when it lights. web/www/demo.js picks a phase at random and plays the stones in, as the board
-does at power-up. img/folly.png is the finished picture at the panel's size, for the page's ending and for browsers without script.
+does at power-up. img/folly.png is the finished picture at the panel's size, for the page's ending and for browsers without script, and
+manual/cover.png puts it on the manual's A4 cover, the night above it and the grass below carrying on to the edges.
     cmake --build tests/build --target render_screens_lean
     python3 -m venv /tmp/v && /tmp/v/bin/pip install pillow numpy && /tmp/v/bin/python web/tools/make_splash.py"""
 import json, os, subprocess, tempfile
@@ -72,6 +73,14 @@ with tempfile.TemporaryDirectory() as tmp:
     still = render(tmp, [f"splash-{STILL}-{STONES}"])[f"splash-{STILL}-{STONES}"]
     Image.fromarray(still).resize((W * ART, H * ART), Image.NEAREST).save(f"{ROOT}/web/www/img/folly.png")
     print("folly.png", os.path.getsize(f"{ROOT}/web/www/img/folly.png"), "bytes")
+    CW, CH, Z, TOP = 1336, 1890, 4, 420          # the cover's size (A4 at the manual's scale), the picture's zoom and its top
+    cover = np.empty((CH, CW, 3), np.uint8)
+    cover[:TOP] = still[0, 0]; cover[TOP + H * Z:] = still[-1, 0]
+    big = still.repeat(Z, 0).repeat(Z, 1)
+    left = (CW - W * Z) // 2
+    cover[TOP:TOP + H * Z] = np.concatenate([np.repeat(big[:, :1], left, 1), big, np.repeat(big[:, -1:], CW - left - W * Z, 1)], 1)
+    Image.fromarray(cover).save(f"{ROOT}/web/www/manual/cover.png")
+    print("manual/cover.png", os.path.getsize(f"{ROOT}/web/www/manual/cover.png"), "bytes")
 with open(f"{OUT}/splash.json", "w") as fh:
     json.dump(manifest, fh, separators=(",", ":"))
     fh.write("\n")

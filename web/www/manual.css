@@ -1,4 +1,4 @@
-/* The Nemesis manual, on top of site.css: the same palette and the same pixel face for headings and labels, and a clear face for reading. On screen it is one long page. In print it is A4 on
+/* The Folly manual, on top of site.css: the same palette and the same pixel face for headings and labels, and a clear face for reading. On screen it is one long page. In print it is A4 on
    dark pages, with the page number and the chapter's name in the margins: each chapter is a named @page (at the end of this file), because Chrome has no running strings.
    Jersey 10 stays on the type scale of site.css (--t1, --t2, --t3 and their whole multiples). In print one of its pixels is 3/56 of an em, so 14pt, 28pt and 42pt keep the same grid. */
 :root{--read:"Helvetica Neue",Helvetica,Arial,"Segoe UI",Roboto,"Noto Sans",sans-serif;--mono:Menlo,ui-monospace,Consolas,"DejaVu Sans Mono",monospace}
@@ -188,12 +188,12 @@ table.ref thead{display:table-header-group}
   .nb{break-before:page}
 }
 @page{size:A4;margin:15mm 15mm 14mm;background:#0e0838;
-  @top-left{content:"NEMESIS";font:400 14pt "Jersey 10",monospace;color:#ff8a30;vertical-align:bottom;padding-bottom:2.5mm}
+  @top-left{content:"FOLLY";font:400 14pt "Jersey 10",monospace;color:#ff8a30;vertical-align:bottom;padding-bottom:2.5mm}
   @bottom-right{content:counter(page);font:400 14pt "Jersey 10",monospace;color:#fffaf0;vertical-align:top;padding-top:2.5mm}
   @bottom-left{content:"Beta 2";font:400 14pt "Jersey 10",monospace;color:#4f78b0;vertical-align:top;padding-top:2.5mm}
 }
 @page cover{margin:0;background:#000;@top-left{content:none}@top-right{content:none}@bottom-left{content:none}@bottom-right{content:none}}
-@page c1{@top-right{content:"What Nemesis is";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
+@page c1{@top-right{content:"What Folly is";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
 @page c2{@top-right{content:"Read this first";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
 @page c3{@top-right{content:"Installing";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}
 @page c4{@top-right{content:"A tour of the panel";font:400 14pt "Jersey 10",monospace;color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}

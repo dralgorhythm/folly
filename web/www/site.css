@@ -1,4 +1,4 @@
-/* The Nemesis website: an Amiga demo and an arcade game, around the firmware's real screens. The palette is the boot picture's, with one cyan for the grid. Hard pixel edges everywhere: boxes have
+/* The Folly website: an Amiga demo and an arcade game, around the firmware's real screens. The palette is the boot picture's, with one cyan for the grid. Hard pixel edges everywhere: boxes have
    the notched corners of a game's dialog, nothing is rounded or blurred. Loaded after style.css on the pages that hold the panel, where it re-colours what is around the plate and leaves the plate alone.
    The type is Jersey 10 (fonts/, SIL OFL, unmodified). One of its pixels is 3/56 of an em, so at --t1 each is one screen pixel, and --t2 and --t3 are its whole multiples: other sizes blur.
    Effects live on the start page's title screen and nowhere else (demo.js). */

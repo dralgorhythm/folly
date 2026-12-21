@@ -107,6 +107,8 @@ bool dealStarter(Project& pj, uint16_t card, int ground, bool kit) {
             if (l < s->nLanes) dealSound(pj, l, kStarterLanes[s->lane0 + l], fresh);
             else { setEngine(pj, l, core::kNoUnit, engines::paramsOf); pj.sounds[l].mute = 0; }   // an empty lane: silent until the player gives it a sound
         }
+        pj.key = s->key;
+        pj.scale = s->scale;
     }
     Ground& g = pj.grounds[ground];
     makeGround(g);
@@ -114,6 +116,12 @@ bool dealStarter(Project& pj, uint16_t card, int ground, bool kit) {
     g.bpm = s->bpm;
     g.swing = s->swing;
     g.rest = s->rest;
+    for (int i = 0; i < s->nChords; ++i) g.prog.slots[i] = s->prog[i];
+    g.prog.length = s->nChords;
+    g.prog.rate = s->rate;
+    g.prog.stack = s->stack;
+    g.prog.spread = s->spread;
+    g.prog.wander = s->wander;
     for (int w = 0; w < cap::kWorldSlots; ++w) {
         const StarterWorld& d = s->worlds[w];
         WorldSetup& ws = g.worlds[w];

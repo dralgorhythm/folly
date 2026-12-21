@@ -91,7 +91,9 @@ that talk to it over MIDI or files. What it forbids: shipping a binary without t
    in code search only. Wording: "Folly, firmware for the Randomwaves Drumboy Pro, based on Nemesis by Ulf Sandfrost".
    R03 renamed the start-up mark, the diagnostics header, the install package and firmware file
    (`Drumboy_Pro_Fw_Folly_B2.bin`), INSTALL.txt, LICENSES.txt's headline, page titles and the site's bar; page
-   prose and the NEMESIS picture are R04's. The NMPJ project magic stays: no user sees it.
+   prose and the NEMESIS picture were R04's: the start-up picture (design §18) is now the site's title screen, the manual's
+   cover and the icon, and the site and manual say Folly, crediting "based on Nemesis by Ulf Sandfrost" where they say
+   who made it. Left as they are: the JS global `Nemesis` (no user sees it). The NMPJ project magic stays: no user sees it.
 
 ## (d) How much is still inherited
 
