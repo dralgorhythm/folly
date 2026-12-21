@@ -298,10 +298,20 @@ int main() {
         w.type = core::kNoUnit;
         sm.apply(bindAt(sm, 2), 1);
         const worlds::WorldDesc* d = worlds::find(w.type);
-        ok(d && d == worlds::at(0) && w.knobs[0] == d->knob[0].def, "WORLD from NONE takes the first world, at its knob defaults");
+        ok(d && d->id == core::unit::Fireflies && w.knobs[0] == d->knob[0].def, "WORLD from NONE takes the first world that plays, at its knob defaults");
         sm.describe(bindAt(sm, 2), 2, c = Cell());
         ok(std::string(c.value.c_str()) == d->name, "WORLD shows its name");
-        for (int i = 0; i < worlds::count() + 2; ++i) sm.apply(bindAt(sm, 2), 1);
+        int offered = 1;   // (that first one)
+        bool transport = false;
+        for (int i = 0; i < worlds::count() + 2; ++i) {
+            const core::UnitId was = w.type;
+            sm.apply(bindAt(sm, 2), 1);
+            offered += w.type != was;
+            transport |= w.type == core::unit::Transport;
+        }
+        ok(!transport && offered == worlds::count() - 1, "WORLD offers every world but world zero, which plays nothing (B3)");
+        int value = 0, lo = 0, hi = 0;
+        ok(sm.place(bindAt(sm, 2), value, lo, hi) && value == hi && hi == offered, "its place runs from NONE to the last world");
         ok(w.type == worlds::at(worlds::count() - 1)->id, "WORLD stops at the last");
         for (int i = 0; i < worlds::count() + 2; ++i) sm.apply(bindAt(sm, 2), -1);
         ok(w.type == core::kNoUnit, "and at NONE");

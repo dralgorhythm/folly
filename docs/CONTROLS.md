@@ -75,5 +75,10 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | BODY | BODY | STRING | TUNE · DECAY · DAMP · POSITION | TUBE · — · — · — |
 | COLOUR | COLOUR | STRING | FILTER · RESO · ENV · DRIVE | LEVEL · PAN · REVERB · DELAY |
 | COLOUR | COLOUR+ | STRING | ENV DECAY · BITS · RATE · DRIFT | DUCK · — · — · — |
+| EXCITE | CLOUD | GRAIN | SAMPLE · POSITION · SPRAY · SCAN | SIZE · DENSITY · REVERSE · GAIN |
+| BODY | BODY | GRAIN | TUNE · DETUNE · SHIMMER · WIDTH | ATTACK · DECAY · SUSTAIN · RELEASE |
+| COLOUR | COLOUR | GRAIN | FILTER · RESO · ENV · DRIVE | LEVEL · PAN · REVERB · DELAY |
+| COLOUR | COLOUR+ | GRAIN | ENV DECAY · BITS · RATE · DRIFT | DUCK · — · — · — |
+| LISTEN | LISTEN | GRAIN | POSITION · SIZE · DENSITY · TUNE | FROM · FROM · FROM · FROM |
 
-Screens: 68. Knobs that do nothing: 67. Pages not built yet: DECK (1).
+Screens: 73. Knobs that do nothing: 70. Pages not built yet: DECK (1).
