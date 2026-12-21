@@ -1,5 +1,5 @@
 /* FIREFORK (dboy): upstream's R0.16 file with these changed: FF_CODE_PAGE 850; FF_USE_LFN 1 (the stock card's names are long); FF_FS_NORTC 1 (no clock on
-   the board, and a date of zero is not a date to a computer's disk check); FF_FS_LOCK 2; FF_FS_NOFSINFO 3: FSInfo is a hint any earlier writer may have
+   the board, and a date of zero is not a date to a computer's disk check); FF_FS_LOCK 4; FF_FS_NOFSINFO 3: FSInfo is a hint any earlier writer may have
    left stale or wrong, so the free space comes from the FAT itself. Everything that can repair, format or relabel a card stays compiled out. */
 
 /*---------------------------------------------------------------------------/
