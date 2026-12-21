@@ -178,6 +178,22 @@ void testLandsOnBar() {
     for (int b = 1; b < 3; ++b) for (int s : {1, 9}) want.push_back((uint32_t)(b * kBar + s * kStep));
     CHECK(same("B on the bar", r.ticks(kLane, 3 * kBar), want), "a new phrase lands on the next bar line");
 }
+void testLandsNow() {   // SHIFT: a PhraseNow landing on the Step grid takes the pick at the next step line, mid-bar (F03b)
+    g = Opts{};
+    Run r;
+    bool posted = false;
+    r.play(2, [&](Run& x) {
+        if (!posted && x.tp.gstep == 4) {
+            x.pj->grounds[0].lanes[kLane].phrase = kB;
+            posted = x.tp.landings.push(core::Landing{core::LandKind::PhraseNow, core::LandGrid::Step, (uint8_t)kLane, 0, 0});
+        }
+    });
+    CHECK(posted, "the landing was posted");
+    // A until the landing's step line (0 3, and 6 from A unless B took it), then B: 9 in bar 0, 1 9 in bar 1
+    std::vector<uint32_t> got = r.ticks(kLane, 2 * kBar);
+    std::vector<uint32_t> want = {0, 3 * kStep, 9 * kStep, kBar + 1 * kStep, kBar + 9 * kStep};
+    CHECK(same("B now", got, want), "SHIFT: the new phrase lands on the next step line, not the bar");
+}
 void testMissing() {
     g = Opts{};
     g.id = 999;
@@ -260,6 +276,7 @@ int main() {
     testRotate();
     testLengthAndRate();
     testLandsOnBar();
+    testLandsNow();
     testMissing();
     testEnergyThins();
     testEarly();
