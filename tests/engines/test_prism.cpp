@@ -364,6 +364,21 @@ static void testGain() {
     CHECK_IN(d, 0.0, 1e-5, "GAIN 6 dB: the output times 1.995");
 }
 
+// O2 FINE: cents on top of O2 TUNE. TUNE 70 + FINE 10 is TUNE 71 (one tenth of a semitone); FINE 0 leaves TUNE alone.
+static void testO2Fine() {
+    auto run = [](int tune, int fine) {
+        std::vector<int16_t> v = plain(prism::kVa);
+        v[prism::O2_LEVEL] = 1000; v[prism::O2_TUNE] = (int16_t)tune; v[prism::O2_FINE] = (int16_t)fine;
+        enginehost::Lane L(prism::kDesc, v.data());
+        return enginehost::play(L, {{0, 127, 60}}, ms(200));
+    };
+    const std::vector<float> a = run(71, 0), b = run(70, 10), c = run(70, 0), d = run(70, 6);
+    double ab = 0, cd = 0;
+    for (size_t i = 0; i < a.size(); ++i) { ab = std::fmax(ab, std::fabs((double)a[i] - b[i])); cd = std::fmax(cd, std::fabs((double)c[i] - d[i])); }
+    CHECK_IN(ab, 0.0, 1e-3, "O2 FINE 10 cents = one O2 TUNE step");
+    CHECK(cd > 1e-3);   // O2 FINE 6 cents moves OSC 2
+}
+
 // A chord is one voice per note (kChords): three voices of one lane render together, every one alive, the sum clean.
 static void testChord() {
     const std::vector<int16_t> hv = preset("HYPER");
@@ -638,6 +653,7 @@ int main() {
     testStack();
     testLfoShapes();
     testGain();
+    testO2Fine();
     std::printf("prism: %d checks, %d failed\n", gChecks, gFail);
     return gFail ? 1 : 0;
 }
