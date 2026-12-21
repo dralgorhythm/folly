@@ -288,7 +288,6 @@ void Instrument::syncParts() {
     syncAll_ = false;
     for (int i = 0; i < kSounds; ++i) {
         const core::UnitId kind = snd::kind(*pj_, i);
-        const int voices = snd::voices(*pj_, i);
         // a part that changed instrument lets go of what the old one was playing (its tails ring out)
         if (type_[i] != kind) {
             if (type_[i] == core::unit::Sampler) sampler_[i].stopAll();
@@ -312,7 +311,7 @@ void Instrument::syncParts() {
         else {   // an engine row (DRUM, METAL, FM, MODAL, STRING...): its lane plays it through the C3 host
             if (const engines::EngineDesc* row = audio::rowOf(kind)) {
                 if (((moved >> i) & 1) || (banksMoved && kind == core::unit::Prism)) ++laneGen_[i];
-                lanes_->bind(i, row, res_.eff(i).params, res_.eff(i).colour, voices < 1 ? 1 : voices, laneGen_[i]);   // (moved covers COLOUR)
+                lanes_->bind(i, row, res_.eff(i).params, res_.eff(i).colour, cap_[i], laneGen_[i]);   // (moved covers COLOUR; the cap is what the governor left of VOICES)
             } else lanes_->bind(i, kind, nullptr, nullptr, 1, laneGen_[i]);   // an id this build lacks: silent
             lanes_->shed(i, shedEngine_[i], shedColour_[i]);   // the governor's detail rungs (CostBridge laneDetails: COLOUR's, then the row's own)
         }
@@ -704,6 +703,7 @@ uint32_t Instrument::blockAt(uint32_t cycles, uint16_t* frame) const {
 }
 
 void Instrument::beginBlock() {
+    memset(startsNow_, 0, sizeof startsNow_);
     stampBlock();
     fxHoldAck_ = fxHoldReq_;
     takeRequests();
@@ -723,7 +723,11 @@ void Instrument::beginBlock() {
         // quietest first and through the steal fade, only as many as the overshoot needs; what it gave back is off the load the ladder judges
         const float line = governor_.config().enter;
         if (load > line) load -= voicePool_.endQuiet(kTailRung, (load - line) / kUnitLoad) * kUnitLoad;
-        level_ = governor_.update(load, ladder_.count, giveBack);
+        int rungs = 0;   // a panic takes as many as bring this block back under the peak a descent must fit
+        if (load >= governor_.config().panic)
+            for (float over = load - governor_.config().peakExit; over > 0.0f && level_ + rungs < ladder_.count; ++rungs) over -= ladder_.steps[level_ + rungs].saved() * kUnitLoad;
+        level_ = governor_.update(load, ladder_.count, giveBack, rungs);
+        if (level_ > 0) lanes_->trimOne();   // a cap taken from a lane counts at once, not when its tails have rung out
     }
     else if (!autoDegrade_) { governor_.reset(); level_ = 0; }
 #if defined(DBOY_SEQ_CYCLES) && DBOY_SEQ_CYCLES
@@ -848,6 +852,9 @@ void Instrument::startLaneNote(const Ev& e) {
     const int p = e.part;
     Note& n = notes_[p][e.note];
     if (!n.used || n.gen != e.gen) return;
+    // a chord wider than what the governor left the part: the notes over it would only be started to be ended by the next one, so they never are
+    if (cap_[p] < snd::voices(*pj_, p) && startsNow_[p] >= cap_[p] && !e.live && !n.preview) { n.used = false; return; }
+    if (startsNow_[p] < 255) ++startsNow_[p];
     // over the part's voices (or what the governor left it): the oldest note goes first
     for (;;) {
         int sounding = 0, oldest = -1;
@@ -919,7 +926,7 @@ void Instrument::renderLanes(int from, int to) {
     for (int p = 0; p < kSounds; ++p) {
         {
             if (!lanes_->busy(p)) { lanes_->advance(p, to - from); continue; }
-            lanes_->setGain(p, (useFx_ ? 1.0f : partGain_[p]) * kLaneHeadroom);
+            lanes_->setGain(p, (useFx_ ? 1.0f : partGain_[p]) * kLaneHeadroom, useFx_ ? partGain_[p] : 1.0f);
             sounding_ |= 1u << p;
             const uint32_t c0 = cyclesFn_ ? cyclesFn_() : 0;
             for (int i = from; i < to; i += EngineLanes::kSeg) lanes_->render(p, outL_[p] + i, outR_[p] + i, to - i < EngineLanes::kSeg ? to - i : EngineLanes::kSeg);

@@ -1318,6 +1318,44 @@ static void testFxSection() {
     }
 }
 
+// A full voice pool under load (K6's voice stress: 91 overruns with every rung taken). What the ladder takes from a lane's voices must reach the
+// voices that sound, tails included, and a chord wider than what is left must not start the notes it cannot keep.
+struct VoicesRig : InstRig {
+    static float load;
+    explicit VoicesRig(SampleLib* lib, void (*scene)(Project&), int levelTenthDb = 0) : InstRig(lib) {
+        load = 0.2f;
+        scene(*pj);
+        for (int i = 0; i < 6; ++i) pj->sounds[i].colour[engines::colour::LEVEL] = (int16_t)levelTenthDb;
+        delete inst;
+        inst = new audio::Instrument;
+        inst->init(44100.0, *pj, tp, *lib);
+        inst->setLoadSource([]() { return load; });
+        tp.playing = 1; tp.playGen = 1;
+        run(600);
+    }
+};
+float VoicesRig::load;
+
+static void testVoiceAdmission(SampleLib* lib) {
+    {
+        VoicesRig r(lib, makeVoiceStressProject);
+        const audio::VoicePool& pool = r.inst->voicePool();
+        ok(pool.inUse() == pool.size() && r.inst->degradeLevel() == 0, "the voice stress fills the pool: " + std::to_string(pool.inUse()));
+        VoicesRig::load = 1.5f;   // every block over: the ladder goes to its bottom, one voice a part
+        r.run(300);
+        int most = 0;
+        for (int b = 0; b < 600; ++b) { r.run(1); most = std::max(most, pool.inUse()); }   // four steps, their chords and tails with them
+        ok(most <= 6, "at the bottom of the ladder the six synth lanes sound one voice each: " + std::to_string(most));
+    }
+    {   // the tail rung's wiring (W13 B; the pool's side is in tests/audio/test_engine_lanes.cpp): a block over the governor's line reaches it
+        VoicesRig r(lib, makeStressProject, -550);   // short gates, every synth under -40 dB: a tail as soon as its note ends
+        ok(r.inst->voicePool().tailsEnded() == 0, "under the line no tail is ended");
+        VoicesRig::load = 0.9f;
+        r.run(300);
+        ok(r.inst->voicePool().tailsEnded() > 0, "a block over the line ends quiet tails: " + std::to_string(r.inst->voicePool().tailsEnded()));
+    }
+}
+
 static void testFxInstrument(SampleLib* lib) {
     {   // under load the governor walks the ladder, and the effects go first: reverb off, then the rest
         InstRig r(lib);
@@ -2611,6 +2649,7 @@ int main() {
     testMidi(&lib);
     testFxSection();
     testFxInstrument(&lib);
+    testVoiceAdmission(&lib);
     testSevenParts(&lib);
     testSliceAudio(&lib);
     testMemoryPool();

@@ -170,6 +170,22 @@ int main() {
         CHECK(pool.endQuiet(0.01f, 100.0f) > 0.0f);
         CHECK(h.sounding(0) == 0 && h.sounding(2) == 1 && pool.tailsEnded() == 1);
         CHECK(h.busy(0) && run(h, 0, 64) > 0.0f);   // it fades on its lane
+        h.setGain(2, 1.0f, 0.003f);   // a fader past the lane counts the same
+        CHECK(pool.endQuiet(0.01f, 100.0f) > 0.0f && h.sounding(2) == 0);
+    }
+
+    {   // a cap lowered under sounding voices: trimOne ends the surplus one a call, through the fade, and leaves a lane at its cap alone
+        audio::VoicePool pool;
+        pool.init(cap::kVoices);
+        audio::EngineLanes h;
+        h.init(kSr, &pool, nullptr, nullptr);
+        h.bind(0, &fake::kDesc, poly.engine, poly.colour, 4, 1);
+        for (int k = 0; k < 4; ++k) h.start(0, hit(0));
+        CHECK(h.sounding(0) == 4 && !h.trimOne());
+        h.bind(0, &fake::kDesc, poly.engine, poly.colour, 2, 1);
+        CHECK(h.trimOne() && h.sounding(0) == 3);
+        CHECK(h.trimOne() && h.sounding(0) == 2 && !h.trimOne());
+        CHECK(pool.inUse() == 2 && h.busy(0));
     }
 
     {   // locks: a note with its own values gets its own patch and sounds different; the patch is freed with its voice

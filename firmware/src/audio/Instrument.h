@@ -348,6 +348,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     int seenLevel_ = -1;
     bool syncAll_ = true;           // the next syncParts runs every sound's pass, moved or not (the first block)
     bool autoDegrade_ = true;
+    uint8_t startsNow_[app::kSounds] = {};   // notes each part has started in this block (a chord under a lowered cap)
     LevelTrace trace_;
 
     // a preset preview: three notes on the part with the preset's patch
