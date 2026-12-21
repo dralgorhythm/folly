@@ -223,7 +223,7 @@ add_test(NAME cards COMMAND cards_test)
 # NMPJ, the v10 project file (firmware/src/app/ProjectFile.*, app::v10; cutover X02 #136) on the real registries, and its loader fuzzer: a
 # deterministic mutation run sized for CI, under the address and undefined-behaviour sanitizers (tests/fuzz/fuzz_project.cpp; DBOY_FUZZ_ITERS).
 file(GLOB _v10_file_engines CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/core/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/engines/*.cpp)
-set(_v10_file_srcs ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Starters.cpp ../firmware/src/app/FactoryKits.cpp ../firmware/src/app/Params.cpp
+set(_v10_file_srcs ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/FactoryPhrases.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Starters.cpp ../firmware/src/app/FactoryKits.cpp ../firmware/src/app/Params.cpp
     ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp ${_v10_file_engines})
 add_executable(project_file_v10_test storage/test_project_file_v10.cpp ${_v10_file_srcs})
 target_include_directories(project_file_v10_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)

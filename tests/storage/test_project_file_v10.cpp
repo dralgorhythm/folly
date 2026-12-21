@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "app/FactoryPhrases.h"
 #include "app/Kit.h"
 #include "app/PhraseBank.h"
 #include "fx/FxModels.h"
@@ -348,6 +349,57 @@ static void testPhrases() {
     ok(bank.add(k4) && !bank.add(k5), "and stops at its capacity");
 }
 
+// The factory phrases (F04 #310, app/FactoryPhrases.h): each unpacks valid and whole, a held note and a ratchet read as written, all of
+// them fit the bank, and a project that keeps one saves and loads it byte for byte.
+static void testFactoryPhrases() {
+    const int n = app::factoryPhraseCount();
+    ok(n == 64, "64 factory phrases");
+    static app::Phrase all[cap::kPhraseBank];
+    bool valid = true, ids = true, hits = true;
+    for (int i = 0; i < n; ++i) {
+        app::Phrase& ph = all[i];
+        valid &= app::factoryPhrase(i, ph);
+        app::Phrase again = ph;
+        sanitize(again);
+        valid &= memcmp(&again, &ph, sizeof ph) == 0 && app::isPhraseKind(ph.kind) && ph.name[0];
+        ids &= ph.id >= 1 && ph.id <= app::kFactoryPhraseIdMax;
+        for (int j = 0; j < i; ++j) ids &= all[j].id != ph.id;
+        int on = 0;
+        for (int s = 0; s < ph.len; ++s) on += stepOn(ph.steps[s]);
+        hits &= on > 0;
+    }
+    ok(valid && !app::factoryPhrase(n, all[n]) && !app::factoryPhrase(-1, all[n]), "each unpacks to a sanitized phrase of a phrase KIND; none past the end");
+    ok(ids, "ids unique, in the factory's range");
+    ok(hits, "each plays at least one hit");
+    auto byName = [&](const char* name) -> const app::Phrase* {
+        for (int i = 0; i < n; ++i)
+            if (!strcmp(all[i].name, name)) return &all[i];
+        return nullptr;
+    };
+    const app::Phrase* held = byName("LONG NOTE");
+    ok(held && held->len == 32 && stepOn(held->steps[0]) && held->steps[0].gate == 120 && !stepOn(held->steps[1]),
+       "_ holds a note: three more steps, a gate of 120");
+    const app::Phrase* roll = byName("BURST ROLL");
+    ok(roll && app::ratchet(roll->steps[8]) == 4 && app::ratchet(roll->steps[0]) == 1, "a digit is a ratchet of that many");
+    const app::Phrase* late = byName("LATE SNARE");
+    ok(late && late->steps[4].micro == 6 && late->steps[4].vel == 124 && late->steps[7].vel == 56, "micro per hit; X and o velocities");
+    const app::Phrase* box = byName("MUSIC BOX");
+    ok(box && box->kind == (uint8_t)app::Role::Lead && box->steps[0].note == 7 && box->steps[0].gate == 12, "a lead carries its degrees and gate");
+
+    static app::Phrase store[cap::kPhraseBank];
+    app::PhraseBank bank;
+    bank.init(store, cap::kPhraseBank);
+    ok(app::addFactoryPhrases(bank) == n && app::addFactoryPhrases(bank) == 0, "all fit the bank, once");
+
+    makeProject(a, registryParams);
+    ok(keepPhrase(a, *box) == 0 && keepPhrase(a, *held) == 1, "kept into the project");
+    a.grounds[0].lanes[3].source = SRC_PHRASE;
+    a.grounds[0].lanes[3].phrase = box->id;
+    sanitize(a, registryParams);
+    std::vector<uint8_t> f = save(a);
+    ok(load(f, b) && memcmp(&a.phrases, &b.phrases, sizeof a.phrases) == 0 && save(b) == f, "a kept factory phrase saves and loads byte for byte");
+}
+
 // An NMPJ written before the harmony fields existed (makeTypical, saved on main at cf978aa, before H02): it loads into today's typical project
 // byte for byte, every Ground a drone on I and every lane FREE. Real old bytes, so every later append is held to the same proof.
 static void testOldFile() {
@@ -436,6 +488,7 @@ static void testRegistryFits() {
 
 int main() {
     testPhrases();
+    testFactoryPhrases();
     testHarmony();
     testOldFile();
     testRoundTrip();
