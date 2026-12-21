@@ -10,7 +10,7 @@
 #include "core/Capacity.h"
 
 // The sampler instrument: a part whose lanes each play their own sample (the mockup's playSample). Each voice reads a mono 16-bit
-// sample from SDRAM with linear interpolation, through a soft clip, a state-variable filter whose cutoff sweeps down from an envelope
+// sample from SDRAM with 4-point Hermite interpolation, through a soft clip, a state-variable filter whose cutoff sweeps down from an envelope
 // peak, a one-pole high-pass, an optional bit/rate reducer, an ADSR and an equal-power pan. Audio interrupt only; never allocates.
 namespace audio {
 
@@ -93,6 +93,7 @@ class Sampler {
         int stage = 0;                     // 0 waiting, 1 attack, 2 decay/sustain, 3 release, 4 fast fade (stolen / choked)
         float env = 0, fadeStep = 0;
         float sweepT = 0;                  // seconds since the start, for the cutoff sweep
+        float sweepOct = 0;                // the sweep's span: octaves from the cutoff up to its peak
         float g = 0, k = 0, a1 = 1, a2 = 0, a3 = 0, ic1 = 0, ic2 = 0;   // SVF coefficients and state
         float attackStep = 1, decayK = 0, releaseK = 0, oneShotK = 0, levels = 0, holdInc = 1;   // worked out once per hit
         double tail = 0;           // a one-shot's own release starts this many frames before the end of its region
