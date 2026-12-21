@@ -9,7 +9,8 @@
 // stock firmware drives it: the start-up sequence and the bus strobes are the stock ones. On top: a presenter that rasterises a frame
 // strip by strip into internal RAM and sends only the 32 x 20 tiles whose contents changed since the last frame. A tile whose display-list
 // signature (gfx::Canvas::signatures) did not move is neither rasterised nor hashed; the others are hashed by their pixels as before, so the
-// tiles sent are exactly those whose pixels changed.
+// tiles sent are exactly those whose pixels changed. Each goes as the window around its ink in this frame and the last (W16): a small mark
+// moving over a backdrop sends its own few pixels, not the whole tile.
 //
 // The host builds this file with DBOY_LCD_FAKE_BUS (tests/board/FakeLcdBus.cpp supplies the bus): the tests record what reaches the panel.
 namespace board {
@@ -30,7 +31,8 @@ class Lcd {
     void sleep(bool off);
 
     // what the last whole frame did, for the CPU meter and tuning (lastPresentUs: the time its passes took, added up)
-    uint32_t tilesSent = 0;
+    uint32_t tilesSent = 0;       // windows sent: one a changed tile, cut to the part of it that changed (W16)
+    uint32_t pixelsSent = 0;      // their pixels: the bus cost (a whole tile is 640)
     uint32_t lastPresentUs = 0;
     uint32_t tilesRastered = 0;   // tiles whose signature moved (the rest were skipped unrasterised)
     // Where present()'s time goes, in cycles, summed over frames since the last resetSplit() (docs/BOARD_TESTING.md, board session):
@@ -47,14 +49,16 @@ class Lcd {
     void data(uint16_t d);
     void power(bool on);                          // DISPON / DISPOFF and the backlight
     void window(int x0, int y0, int x1, int y1);
-    void sendTile(const uint16_t* strip, int tx, int rows);
+    void sendTile(const uint16_t* strip, int x0, int x1, int r0, int r1);   // the strip's columns [x0, x1), rows [r0, r1): the open window
     static uint32_t ticks();                      // a free-running clock (the DWT cycle counter on the board)
     static uint32_t ticksToUs(uint32_t t);
     uint32_t hash_[kStrips][kTilesX];             // each tile's pixels, as last sent
     uint32_t dirty_[kStrips];                     // the frame in progress: the tiles (bit tx) whose signature moved
     const gfx::Canvas* frame_ = nullptr;          // the frame in progress
     int strip_ = 0;                               // its next strip
-    uint32_t sent_ = 0, rastered_ = 0, spent_ = 0, rasterT_ = 0, sendT_ = 0;   // the frame in progress so far (time in ticks)
+    uint32_t base_ = 0;                           // the last frame's gfx::Canvas::base()
+    bool whole_ = false;                          // the frame in progress has another base(): changed tiles go whole
+    uint32_t sent_ = 0, rastered_ = 0, px_ = 0, spent_ = 0, rasterT_ = 0, sendT_ = 0;   // the frame in progress so far (time in ticks)
     bool first_ = true;                           // the panel shows something the hashes do not know: send every tile
 };
 

@@ -23,12 +23,12 @@ void Lcd::window(int x0, int y0, int x1, int y1) {
     ++gLcdBus.windowOpen;
 }
 
-void Lcd::sendTile(const uint16_t* strip, int tx, int rows) {
+void Lcd::sendTile(const uint16_t* strip, int x0, int x1, int r0, int r1) {
     LcdWrite& w = gLcdBus.writes.back();
     --gLcdBus.windowOpen;
-    for (int r = 0; r < rows; ++r) {
-        const uint16_t* p = strip + r * gfx::kWidth + tx * kTileW;
-        w.px.insert(w.px.end(), p, p + kTileW);
+    for (int r = r0; r < r1; ++r) {
+        const uint16_t* p = strip + r * gfx::kWidth;
+        w.px.insert(w.px.end(), p + x0, p + x1);
     }
 }
 
