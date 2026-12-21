@@ -407,6 +407,7 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     v[pr::TIMBRE] = (int16_t)clampTo(pr::TIMBRE, permille(timbre));
     v[pr::MORPH] = (int16_t)clampTo(pr::MORPH, permille(morph));
     v[pr::TUNE] = (int16_t)clampTo(pr::TUNE, 600.0f + 10.0f * pitch);
+    v[pr::FINE] = (int16_t)clampTo(pr::FINE, std::round(100.0f * pitch - 10.0f * (float)(v[pr::TUNE] - 600)));   // the cents TUNE's tenths round off
     // the sub (the lean voice's is a sine too), relative to the oscillator's level; noise likewise. PRISM scales its oscillators down
     // when it plays more than one (Prism.cpp setBlock: VA's pair by 1 / (1 + 0.6 B), SUPERSAW's saws to unit power) and adds the sub and
     // noise after that, so they follow it down; the rule once left them 4 dB hot beside a twin. Fitted over the whole library (sum of p95,

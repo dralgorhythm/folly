@@ -39,6 +39,7 @@ enum Param : uint8_t {
     RING,                                                                    // OSC 2 rings the first oscillator: CATHODE's RING (0..1000, the product's share)
     SUB_TUNE,                                                                // the sub's pitch past SUB OCT, tenths of a semitone (a sub under the note, the oscillator a fifth up)
     ENV_TIMB,                                                                // the filter envelope onto TIMBRE (-1000..1000): CATHODE's ENV > PD and its wavetable position
+    FINE,                                                                    // the voice's pitch past TUNE's tenths, in cents (-50..50): CATHODE's cent-exact oscillators
     kParams
 };
 
