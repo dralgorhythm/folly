@@ -88,7 +88,7 @@ green **with no change to the references**.
 - **Not caught by anything: a WAV from the wrong voice.** The plain `render_song` plays the
   CATHODE fork (engines fall back to its default sine), not the board. Audio for ears or
   judgement comes from a `DBOY_LEAN` build (`render_song_lean`, `demo_listen`, `lean_bench`);
-  name the binary beside the WAV (AGENTS house style).
+  name the binary and commit beside the WAV (AGENTS house style).
 
 ## Firmware / hardware-touching changes
 

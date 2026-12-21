@@ -164,7 +164,7 @@ redesign roadmap") holds the map and hands out turns; the issue names the hot fi
   (a Starter, a world, a preset, the demo) is built the way the board is (`DBOY_LEAN`: the lean
   voice, `render_song_lean`, `demo_listen`, `lean_bench`). The plain `render_song` plays the
   CATHODE fork, where engines fall back to its default sine; it is a regression and null-test tool,
-  and it says so on every run. Label every shared WAV with the binary that made it.
+  and it says so on every run. Label every shared WAV with the binary and commit that made it.
 - **Token discipline.** Keep docs and skills as routing with one canonical home per
   fact (point, don't restate). Prefer the smallest context that answers the task.
 

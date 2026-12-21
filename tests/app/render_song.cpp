@@ -41,7 +41,7 @@ static void writeWav(const char* path, const std::vector<float>& l, const std::v
 
 int main(int argc, char** argv) {
     shippedPresets();   // the library, as the card would give it
-#ifndef DBOY_LEAN
+#if !(DBOY_LEAN && DBOY_LEAN_DEFAULT)   // the board voice = both options on (firmware/CMakeLists.txt); Instrument.h defaults them to 0
     // Shared renders were once judged as if board-true: this build plays the CATHODE fork (engines fall back to its default sine).
     fprintf(stderr, "render_song: NOT the board's voice (plain build, CATHODE fork). For listening use render_song_lean / demo_listen.\n");
 #endif
