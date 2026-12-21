@@ -271,10 +271,15 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     if (twin && model != pr::kSupersaw) {
         if (P.sync > 0.0f && d == 0) {   // osc 1 restarted by osc 2: osc 2 is the master; the slave sits 2^(2 MORPH) above it
             if (model == pr::kVa) { morph = std::max(0.0f, std::min(1.0f, dSemis / 24.0f)); pitch = P.semis[o]; }
-        } else if (fabsf(dSemis) < 0.6f && model == pr::kVa) {
+        } else if (fabsf(dSemis) < 0.6f && model == pr::kVa && ko == kd) {
             const float cents = fabsf(dSemis) * 100.0f;   // TIMBRE: 3 + 45 t^2 cents each way
             timbre = cents <= 3.0f ? 0.05f : sqrtf(std::min(1.0f, (cents * 0.5f - 3.0f) / 45.0f));
-            if (ko != kd && ko != kBank) gaps |= kGapOsc2;
+        } else if (model != pr::kSupersaw && ko != kBank) {   // OSC 2: its own shape, interval and level (beside any model but SUPERSAW)
+            v[pr::O2_LEVEL] = (int16_t)clampTo(pr::O2_LEVEL, permille(P.level[o] / std::max(P.level[d], 0.05f)));
+            v[pr::O2_SHAPE] = (int16_t)(ko == kSine || ko == kTri ? 0 : (ko == kSaw ? 333 : 667));
+            v[pr::O2_TUNE] = (int16_t)clampTo(pr::O2_TUNE, -10.0f * dSemis);
+            if (ko == kSine) gaps |= kGapOsc2;   // a sine plays as VA's triangle
+            if (P.sync > 0.0f && model != pr::kVa) gaps |= kGapOsc2;
         } else gaps |= kGapOsc2;
     }
     if (P.ring > 0.0f) gaps |= kGapRing;
@@ -287,7 +292,11 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     const float oscLev = std::max(P.level[d], 0.05f);
     // PRISM's sub sits an octave under the oscillator; the lean voice's under the NOTE (SUB OCT), whatever the oscillator's octave
     v[pr::SUB] = (int16_t)clampTo(pr::SUB, permille(P.subLevel / oscLev * 1.25f));
-    if (P.subLevel > 0.0f && fabsf(pitch - 12.0f - 12.0f * (float)P.subOct) > 0.5f) gaps |= kGapSubPitch;
+    if (P.subLevel > 0.0f) {   // SUB OCT: octaves under the oscillator less one; the lean sub sits 12 SUB OCT under the note
+        const float rel = (12.0f * (float)P.subOct - pitch) / 12.0f, so = -1.0f - rel;
+        v[pr::SUB_OCT] = (int16_t)clampTo(pr::SUB_OCT, so);
+        if (fabsf(so - lroundf(so)) > 0.04f || so < -1.0f || so > 2.0f) gaps |= kGapSubPitch;
+    }
     v[pr::NOISE] = (int16_t)clampTo(pr::NOISE, permille(P.noise / oscLev * 2.0f));
     v[pr::VEL_TIMB] = 0;
     // the filter
@@ -306,7 +315,7 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     v[pr::DRIVE] = (int16_t)clampTo(pr::DRIVE, permille(std::max(P.drive, P.clip * 0.5f)));
     v[pr::VEL_CUT] = 0;
     if (P.f2on) gaps |= kGapFilter2;
-    if (P.hpf > 0.0f) gaps |= kGapHpf;
+    if (P.hpf > 0.0f) v[pr::LOW_CUT] = (int16_t)clampTo(pr::LOW_CUT, P.hpf);   // the lean voice's is a 12 dB SVF high-pass too
     if (P.gritOn) gaps |= kGapGrit;
     // the amplitude envelope (both fall 60 dB over DECAY and RELEASE)
     v[pr::ATTACK] = (int16_t)clampTo(pr::ATTACK, P.atkMs * 0.6f);   // the lean attack is an RC curve (fast, then slow), PRISM's a line: 0.6 of the time fits best
