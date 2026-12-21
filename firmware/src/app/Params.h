@@ -97,22 +97,8 @@ extern const char* const kWaves[];
 extern const char* const kModels[];      // the synth MODEL knob
 constexpr int kModelCount = 8;
 
-// ---- the boot sounds of the model before the cutover (legacy::, the tests that still write it): only the values a sound sets.
-struct Preset {
-    const char* name;
-    uint8_t cat;                 // index into kPresetCats
-    int8_t osc1[2];              // {unused, WAVE}
-    int8_t flt1[4];              // MODEL, CUTOFF, RESO, ENV AMT
-    int8_t amp[5];               // ATTACK, DECAY, SUSTAIN/12, RELEASE, VEL SENS-70
-};
-// (The factory's three CATHODE presets, ids 0..2, went with CATHODE (N-C5 #368); ids below 10 stay unused: the library on the card starts at 10.)
-constexpr int kBootSoundCount = 3;
-extern const Preset kBootSounds[];   // what a new project's parts A, B and C start with (not on the preset list); D, E and F take the same three, G the first again
 extern const char* const kPresetCats[];
 constexpr int kPresetCatCount = 12;   // ALL BASS LEAD PAD PLUCK STAB (the factory's) POLY KEYS FX SEQ TEXTURE BELL
-
-// Writes a preset's values into a part's nine synth pages.
-void applyPreset(int16_t pages[kSynthPages][kParamsPerPage], const Preset& pr);
 
 // The presets as one numbered list, for every engine (C06 #334): the library on the card (/CATHODE/PRESETS, app/PresetFile.h: ids 10..899 and from 1000, any engine), and the engines' own presets (built in, ids 900..999: Drum's KICK,
 // Metal's CLOSED HAT ...). A preset's NUMBER is its id: a project stores it (Sound::preset), and a number never changes meaning. The numbers are
@@ -133,6 +119,7 @@ bool presetReady(int id);                      // true when applyPresetSound / a
 int presetEngineCount();
 core::UnitId presetEngineAt(int i);
 const char* engineName(core::UnitId engine);         // "PRISM", "DRUM" ...; "?" for an id this build lacks
+const char* soundName(core::UnitId engine, int preset, int role);   // what a lane is called: its preset's name, else its role, else its engine; "" for a lane with no sound
 // A preset's sound on a sound's values and COLOUR: the sound's engine must be the preset's (presetEngine; changing the engine is the caller's,
 // app::v10::setEngine). COLOUR's PAN stays (the mix's, not the sound's), and its LEVEL
 // too unless the preset carries its own (PM_LEVEL: the factory engine presets, each trimmed to its role's loudness). false (nothing

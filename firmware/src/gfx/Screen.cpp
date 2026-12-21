@@ -400,8 +400,11 @@ static void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         else if (ln.arp.mode) cv.text(F::kMono600_18, 95, ty, "A", acc, Align::Center);
         Text nt;
         if (samplerOf(pj, li)) nt.add(lib.count ? lib.items[clampi(sampleOf(pj, li), 0, lib.count - 1)].name : "?");
-        else if (pj.sounds[li].preset >= 0 && *presetName(pj.sounds[li].preset)) nt.add(presetName(pj.sounds[li].preset));   // the sound's name, as a sampler lane's
-        else noteName(nt, ln.root);   // a sound made by hand: its root (ROOT turns it)
+        else {   // the sound's name, as a sampler lane's; a sound with neither preset nor role is its engine and its root (ROOT turns it)
+            const Sound& snd = pj.sounds[li];
+            nt.add(soundName(snd.engine, snd.preset, snd.role));
+            if (snd.engine != core::kNoUnit && !*presetName(snd.preset) && snd.role == (uint8_t)Role::None) { nt.ch(' '); noteName(nt, ln.root); }
+        }
         cv.text(F::kMono400_16, 106, ty, nt.c_str(), sel ? kWhite : kRoVal, Align::Left, 0, 120, sel ? 255 : kOpacity70);
         // the steps
         const int n = ln.len;
@@ -1183,7 +1186,7 @@ static void drawMixer(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
             no.num(i + 1);
             const int hw = cv.text(F::kDisplay700_22, x, 135, no.c_str(), pc, Align::Left, 35);
             cv.text(F::kDisplay600_16, x + hw + 6, 140, smp ? "SMP" : "SYN", kDim, Align::Left, kLs04);
-            cv.text(F::kMono400_16, x, 173, idle ? "silent" : smp ? "samples" : (p.preset >= 0 ? presetName(p.preset) : ""), kDim, Align::Left, 0, kInW);
+            cv.text(F::kMono400_16, x, 173, idle ? "silent" : smp ? "samples" : soundName(p.engine, p.preset, p.role), kDim, Align::Left, 0, kInW);
             cv.fill(x, 208, 22, 145, kStepOff, 255, 3);
             const int fh = jr((level + 600) / 660.0 * 145);
             cv.fill(x, 353 - fh, 22, fh, pc, 255, 3);

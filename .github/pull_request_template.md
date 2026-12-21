@@ -7,10 +7,10 @@
 
 ## Alignment
 - **Contract touched:** <!-- none / C1 Tick+NoteEvent / C2 World.h / C3 Engine.h, ParamDef.h / C4 views/View.h (draft) / C5 FxModels.h: name the architecture review -->
-- **Hot files:** <!-- none / Sequencer, Transport.h, Ui, Views, LEDGER, goldens, play scripts, web-state.js: whose turn (right-of-way) -->
-- **Cost delta:** <!-- slice report: memory per region, Kernels rows moved (>1% re-seeds the row), units (1 u = 249 cycles/sample) -->
-- **Goldens moved:** <!-- none / which, with its docs/manifest/ entry -->
-- **Feel tests / demo score:** <!-- unchanged / which moved -->
+- **Hot files:** <!-- none / Sequencer, Transport.h, Ui, Views, goldens, play scripts, web-state.js: whose turn (right-of-way) -->
+- **Cost delta:** <!-- `tools/arm_check.py --seed`: memory per region, Kernels rows moved, units (1 u = 249 cycles/sample) -->
+- **What happens the 100th time, and right after one failure?** <!-- the test that shows it, or why it can't matter -->
+- **What can a player do now that they couldn't, and from which key?** <!-- nothing / it. Feel tests moved, if any -->
 - **Audio shared for ears:** <!-- none / binary + commit -->
 
 ## Checked
