@@ -626,6 +626,7 @@ struct SessionState {
     audio::Instrument::AheadCounts ahead0;
     bool settled = false;   // K4: the first second after PLAY is reported apart, then the worst rows restart
     uint32_t firstWorst = 0, firstMax = 0, firstOverruns = 0;
+    int voicesMax = 0;   // the most voices sounding at once over the run, all lanes (main-loop samples)
     char tourText[768];
 };
 static SessionState* gS = nullptr;
@@ -647,12 +648,17 @@ static uint32_t projectCrc(const app::Project& pj, uint32_t* bytes = nullptr) {
 }
 // the stress scene's effect variants (board/Session.h SessionFx)
 static void sessionFx(app::Project& pj, uint8_t fx) {
-    if (fx == board::FxComp || fx == board::FxFull) pj.fx.comp[0] = 1;
-    if (fx == board::FxChorus || fx == board::FxFull) {   // X10b: two send slots, so the chorus takes slot A (the delay leaves: the dearer pair, chorus + reverb, stays), every sound's send A at 40
+    const bool full = fx == board::FxFull || fx == board::FxFullLite;
+    if (fx == board::FxComp || full) pj.fx.comp[0] = 1;
+    if (fx == board::FxChorus || full) {   // X10b: two send slots, so the chorus takes slot A (the delay leaves: the dearer pair, chorus + reverb, stays), every sound's send A at 40
         pj.fx.slots[0] = app::SLOT_CHORUS;
         for (int p = 0; p < app::kFxParts; ++p) app::setSend(pj, p, 0, 40);
     }
-    if (fx == board::FxAmp || fx == board::FxFull) pj.fx.amp[0][0] = 1;
+    if (fx == board::FxAmp || full) {   // CRUNCH at DRIVE 50 on lane 1 (K6 on: the effects line's AMP LITE row)
+        constexpr int kCrunch = 2, kDrivePct = 50;   // FxParams.cpp kAmpModel, DRIVE
+        pj.fx.amp[0][0] = kCrunch;
+        pj.fx.amp[0][1] = kDrivePct;
+    }
     if (fx == board::FxReverbOnly || fx == board::FxReverbShort) for (int p = 0; p < app::kFxParts; ++p) app::setSend(pj, p, 0, 0);   // no delay send (the sound's COLOUR)
 }
 // before the Ui and the audio: save the scene (LoadSave), or, after a power-on, load the slot over it (LoadPowerOn)
@@ -706,6 +712,7 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
         if (byHand && !transport.playing) return;   // K5: the run starts at the person's PLAY
         instrument.setAutoDegrade(gRun->governor != 0);
         instrument.effects().setReverbProbe(gRun->fx == board::FxReverbShort ? 1 : 0);
+        instrument.effects().setAmpLiteProbe(gRun->fx == board::FxFullLite);
         if (!byHand) sessionKey(app::Key::Play);
         startAt = lastBrowse = lastTurn = lastTour = now;
         sec0 = instrument.sectionCycles();
@@ -720,6 +727,11 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
         return;
     }
     if (phase != 1) return;
+    {
+        int v = 0;
+        for (int p = 0; p < app::kSounds; ++p) v += instrument.activeVoices(p);
+        if (v > gS->voicesMax) gS->voicesMax = v;
+    }
     if (!gS->settled && now - startAt >= 1000) {   // a first note's one-off work stays out of the steady worst block and load_max
         gS->settled = true;
         gS->firstWorst = (uint32_t)instrument.worstBlock().total;
@@ -762,7 +774,7 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
     char* t = new char[kText];   // SDRAM; the board restarts right after
     int n = snprintf(t, kText, "\r\n=== %s run %d/%d \"%s\" mhz=%u nvic_alone=%u scene=%s governor=%u load=%u secs=%u pass_us=%u fx=%u\r\n",
                      board::sessionId(), gRunIndex + 1, gRunCount, gRun->name, (unsigned)gRun->mhz, (unsigned)gRun->nvicAlone,
-                     gRun->scene == board::SessionScene::Stress ? "stress" : gRun->scene == board::SessionScene::Demo ? "demoset" : gRun->scene == board::SessionScene::DemoV0 ? "demov0" : gRun->scene == board::SessionScene::DemoFull ? "demofull" : "demo", (unsigned)gRun->governor, (unsigned)gRun->load, (unsigned)gRun->secs,
+                     gRun->scene == board::SessionScene::Stress ? "stress" : gRun->scene == board::SessionScene::Demo ? "demoset" : gRun->scene == board::SessionScene::DemoV0 ? "demov0" : gRun->scene == board::SessionScene::DemoFull ? "demofull" : gRun->scene == board::SessionScene::StressVoices ? "voices" : "demo", (unsigned)gRun->governor, (unsigned)gRun->load, (unsigned)gRun->secs,
                      (unsigned)gRun->passUs, (unsigned)gRun->fx);
     n += formatDiag(t + n, kText - n, now, presentMaxUs);
     // what each part cost while it played, in the cost model's unit (a plain lean voice: cost::lean_table::kPlainCycles a sample)
@@ -800,6 +812,7 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
                       (unsigned long)((uint64_t)gS->firstWorst * 100u / ((uint64_t)cost::lean_table::kPlainCycles * I2S_BLOCK_SIZE)),
                       (unsigned long)(fm / 10u), (unsigned long)(fm % 10u), (unsigned long)gS->firstOverruns);
     }
+    n += snprintf(t + n, kText - n, "voices max=%d pool=%d\r\n", gS->voicesMax, cap::kVoices);
     auto cb = [&](uint64_t c) { return (unsigned long)(c * 100u / unit); };
     n += snprintf(t + n, kText - n, "worst_block units_x100 total=%lu", cb(wb.total));
     for (int p = 0; p < app::kSounds; ++p) n += snprintf(t + n, kText - n, " %s=%lu", app::kPartName[p], cb(wb.sec.part[p]));
@@ -930,8 +943,9 @@ int main() {
 
     // NEMRUN.TXT: a board session (board/Session.h, docs/BOARD_TESTING.md). It may restart the board into the run's clock and NVIC layout.
     gRun = cardOk ? board::sessionBegin(gRunIndex, gRunCount, gRunDone) : nullptr;
-    if (gRun && gRun->scene == board::SessionScene::Stress) {
-        app::makeStressProject(*project);
+    if (gRun && (gRun->scene == board::SessionScene::Stress || gRun->scene == board::SessionScene::StressVoices)) {
+        if (gRun->scene == board::SessionScene::StressVoices) app::makeVoiceStressProject(*project);
+        else app::makeStressProject(*project);
         sessionFx(*project, gRun->fx);
     }
     else if (gRun && gRun->scene == board::SessionScene::Demo) app::makeDemo(*project);   // the demo set (D02), as boot loads it

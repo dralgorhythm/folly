@@ -551,6 +551,22 @@ void makeStressProject(Project& pj) {
     refreshIdle(pj);
 }
 
+// The board's voice-count stress (K6): the stress scene asking for more voices than the pool holds (cap::kVoices). The six synth lanes take 4 voices
+// each and hold every note (gate 127), and lanes 1-3 play a minor triad on every step, so the pool fills and steals each 16th.
+constexpr int kVoiceStressVoices = 4, kVoiceStressChordLanes = 3, kHoldGate = 127;
+void makeVoiceStressProject(Project& pj) {
+    makeStressProject(pj);
+    strcpy(pj.name, "VOICES");
+    Ground& g = pj.grounds[0];
+    for (int i = 0; i < kStressSynths; ++i) {
+        pj.sounds[i].voices = kVoiceStressVoices;
+        gate(g, i, kHoldGate);
+    }
+    for (int i = 0; i < kVoiceStressChordLanes; ++i)
+        for (int k = 0; k < cap::kStepsPerBar; ++k) chord(g, i, k, kChordMin);
+    refreshIdle(pj);
+}
+
 const char* factoryProjectName(int i) { return kFactoryNames[i]; }
 
 void makeFactoryProject(int i, Project& pj) {
