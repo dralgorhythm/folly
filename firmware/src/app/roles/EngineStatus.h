@@ -16,6 +16,7 @@ class EngineStatus {
     virtual int degradeLevel() { return 0; }             // steps of the ladder applied now
     virtual const HitRing* hitRing() { return nullptr; } // the sequencer's per-lane hit ring, for PRINT (read under an AudioHold); null: none
     virtual bool worldView(int slot, worlds::SlotView& out) { (void)slot; (void)out; return false; }   // a world slot, copied (under an AudioHold): the WORLD page
+    virtual float listenOut(int lane, int point) { (void)lane; (void)point; return 0.0f; }   // what a lane's listen point gets now, -1..1 (the LISTEN page)
 };
 
 }  // namespace app

@@ -121,6 +121,7 @@ struct WebFiles : audio::ExportFiles {
 
 struct WebServices : HostServices {
     bool worldView(int slot, worlds::SlotView& out) override;
+    float listenOut(int lane, int point) override;
     void previewPreset(int part, int preset) override;
     void auditionSample(int sample) override;
     void auditionSlice(int sample, int slice) override;
@@ -318,6 +319,7 @@ int WebServices::recKeep() {
 }
 
 bool WebServices::worldView(int slot, worlds::SlotView& out) { return W->inst && W->inst->worldView(slot, out); }
+float WebServices::listenOut(int lane, int point) { return W->inst ? W->inst->listenOut(lane, point) : 0.0f; }
 void WebServices::auditionSample(int sample) { W->inst->auditionSample(sample); }   // (as firmware/src/main.cpp does; the built-in samples are always in memory)
 void WebServices::auditionSlice(int sample, int slice) { W->inst->auditionSlice(sample, slice); }
 

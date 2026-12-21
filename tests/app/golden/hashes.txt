@@ -13,6 +13,8 @@ fx-lock 2d57ccd93ea07c14
 fx-lock-amp 3e8bcf05b40da185
 fx-reverb d97930ed01b59749
 fx-sends f5e40a7881597b7b
+listen_drum 850fe74372426c96
+listen_none 6b92794bfdb7b58e
 lock 90d6a30a004b6777
 mark 27f5194420b506cd
 mix1 a0b33f6486d77e12
@@ -36,8 +38,8 @@ project-midi 73426e18bdef6870
 rec fab9d63afc377b33
 save-new 4dce5d8a467b375e
 save-replace 767e093077b8b6bd
-shift_map 3718ee02d922fa85
-shift_map_step 795fd60700139b40
+shift_map eb7e1b72e8644052
+shift_map_step decc0120e44198b7
 shift_turn 53b31f5c6b8da03a
 slice e0765b80eca9f0f4
 slice_edit 517a1febc4396528

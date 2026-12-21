@@ -9,6 +9,8 @@
 #include <string>
 
 #include "app/Panel.h"
+#include "app/ListenFrom.h"
+#include "app/modes/ListenMode.h"
 #include "app/modes/MixerMode.h"
 #include "app/modes/PlayMode.h"
 #include "app/modes/RecordMode.h"
@@ -190,6 +192,37 @@ int main() {
     ok(n.mode == Mode::Step && n.backMode == Mode::Play && n.lockOn, "BACK to STEP keeps the lock; behind it is PLAY");
     n.enterMode(Mode::Mixer, -1);
     ok(!n.lockOn, "a mode that does not carry the lock closes it");
+
+    // LISTEN (U05): DEPTH over FROM, named by the engine's points; SHIFT + FROM walks only the modes the point allows
+    {
+        ListenMode lm(panel);
+        panel.ps.sel = 0;
+        Sound& s = pj.sounds[panel.curSound()];
+        s.engine = core::unit::Modal;   // every point per hit or per bar: SMOOTH is never offered
+        for (Listen& l : s.listens) l = Listen{};
+        ok(bindAt(lm, 0).id == ListenMode::Depth && bindAt(lm, 4).id == ListenMode::From && bindAt(lm, 7).arg == 3, "LISTEN: DEPTH 1-4 over FROM 1-4");
+        Cell d;
+        lm.describe(bindAt(lm, 0), 0, d);
+        ok(std::string(d.label.c_str()) == "DECAY" && d.idle, "DEPTH 1 is named by MODAL's first point, idle while FROM is OFF");
+        lm.apply(bindAt(lm, 0), -25);
+        ok(s.listens[0].depth == -250, "a DEPTH detent is 10 of 1000");
+        lm.apply(bindAt(lm, 4), kListenZeroFrom);   // OFF + the zero entry's index: world zero's first reading
+        ok(s.listens[0].source == LSRC_ZERO && s.listens[0].index == 0, "FROM walks the list to BAR");
+        Cell f;
+        lm.describe(bindAt(lm, 4), 4, f);
+        ok(std::string(f.value.c_str()) == "BAR", "FROM shows BAR");
+        panel.ps.shift = true;
+        lm.apply(bindAt(lm, 4), 1);
+        const int m1 = s.listens[0].mode;
+        lm.apply(bindAt(lm, 4), 1);
+        const int m2 = s.listens[0].mode;
+        panel.ps.shift = false;
+        ok(m1 != LM_SMOOTH && m2 != LM_SMOOTH && m1 != m2 && s.listens[0].source == LSRC_ZERO, "SHIFT + FROM turns the mode, never to SMOOTH on a modal point, source kept");
+        s.engine = core::unit::Cathode;
+        Cell n;
+        lm.describe(bindAt(lm, 0), 0, n);
+        ok(n.dis, "a sound with no listen points: the knobs are off");
+    }
 
     printf("%d checks, %d failures\n", checks, fails);
     return fails ? 1 : 0;

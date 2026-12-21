@@ -12,7 +12,7 @@ Do not edit by hand. The rule (design section 11): one key opens one page, the k
 | FLT 1 | EXCITE | by engine, below | by engine, below | yes | yes |
 | FLT 2 | BODY | by engine, below | by engine, below | yes | yes |
 | GRIT | COLOUR | by engine, below | by engine, below | yes | yes |
-| AMP | LISTEN | LISTEN | LISTEN | yes | not yet |
+| AMP | LISTEN | LISTEN | LISTEN | yes | yes |
 | MOD | FX | FX | FX | yes | yes |
 | GLOBAL | MIX | MIX | MIX | yes | yes |
 | FILE | FILE | FILE | FILE | no | yes |
@@ -40,4 +40,4 @@ sampler has no row yet, so its faces are a table in Views.cpp.
 | STRING | EXCITE | BODY | COLOUR, COLOUR+ |
 | PRISM | OSC | FILTER, AMP | COLOUR, LFO, COLOUR+ |
 
-Screens: 34. Deepest key: 3 faces (soft ceiling 3).
+Screens: 35. Deepest key: 3 faces (soft ceiling 3).

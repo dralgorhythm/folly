@@ -54,7 +54,7 @@ The device's messages say what happened; this page says how. Every page key open
 | FLT 1 | press | anywhere | opens EXCITE; again: HOME |
 | FLT 2 | press | anywhere | opens BODY; again: HOME |
 | GRIT | press | anywhere | opens COLOUR (COLOUR, COLOUR+); again: HOME |
-| AMP | press | anywhere | opens LISTEN; again: HOME (not built yet) |
+| AMP | press | anywhere | opens LISTEN; again: HOME |
 | MOD | press | anywhere | opens FX; again: HOME |
 | GLOBAL | press | anywhere | opens MIX; again: HOME |
 | L | press | anywhere | HOME |
