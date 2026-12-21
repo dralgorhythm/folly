@@ -295,10 +295,10 @@ Score grade(const std::vector<float>& ref, const std::vector<float>& y) {
 // ---- the translation
 enum Gap : uint32_t {
     kGapBank = 1, kGapRing = 2, kGapFilter2 = 4, kGapGrit = 8, kGapNotch = 16, kGapHpf = 32, kGapLfoAmp = 64, kGapOsc2 = 128,
-    kGapSubPitch = 256, kGapLfoSquare = 512, kGapNoiseOnly = 1024, kGapPd = 2048, kGapMissingBank = 4096,
+    kGapSubPitch = 256, kGapLfoSquare = 512, kGapNoiseOnly = 1024, kGapPd = 2048, kGapMissingBank = 4096, kGapStack = 8192,
 };
 const char* const kGapNames[] = {"bank", "ring", "filter2", "grit", "notch", "hpf", "lfo-amp", "osc2-interval", "sub-pitch", "lfo-square",
-                                 "noise-only", "pd", "bank-missing"};
+                                 "noise-only", "pd", "bank-missing", "stack"};
 constexpr int kGapCount = (int)(sizeof kGapNames / sizeof kGapNames[0]);
 
 enum Kind { kSine, kTri, kSaw, kSqr, kBank };
@@ -376,6 +376,9 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     } else {
         shape = kd == kTri ? 0.0f : (kd == kSaw ? 1.0f / 3.0f : 2.0f / 3.0f);
     }
+    // CATHODE's unison on a bank or a sine: only SUPERSAW stacks (VA's waves), so WAVETABLE, ADDITIVE and PD play one voice and lose the
+    // members' beating (24 of the 29 bank stacks fail, mostly on envelope)
+    if (P.unison > 1 && P.uniDetune > 0.0f && model != pr::kSupersaw && !(model == pr::kVa && kd == kSqr)) gaps |= kGapStack;
     if (twin && (model != pr::kSupersaw || stack)) {
         if (P.sync > 0.0f && d == 0) {   // osc 1 restarted by osc 2: osc 2 is the master; the slave sits 2^(2 MORPH) above it
             if (model == pr::kVa) { morph = std::max(0.0f, std::min(1.0f, dSemis / 24.0f)); pitch = P.semis[o]; }
