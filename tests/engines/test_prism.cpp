@@ -337,6 +337,83 @@ static void testStack() {
     CHECK_IN(swing(v).first, 1.5, 100.0, "STACK detuned: the members beat, dB per 20 ms");
 }
 
+// LFO SHAPE, as CATHODE's: TRI starts at 0 rising (as the sine does), SQR holds its top for the first half cycle.
+static void testLfoShapes() {
+    for (int sh : {(int)prism::kTri, (int)prism::kSquare}) {
+        std::vector<int16_t> v = plain(prism::kAdditive);
+        v[prism::SHAPE] = 0; v[prism::LFO_DEST] = prism::kToPitch; v[prism::LFO_DEPTH] = 1000; v[prism::LFO_RATE] = 50;   // 0.5 Hz, +-2 semitones
+        v[prism::LFO_SHAPE] = (int16_t)sh;
+        enginehost::Lane L(prism::kDesc, v.data());
+        const std::vector<float> x = enginehost::play(L, {{0, 127, 60}}, ms(120));
+        const double f0 = tunedHz(v.data()), want = sh == prism::kTri ? f0 : f0 * std::pow(2.0, 2.0 / 12.0);
+        CHECK_IN(std::fabs(cents(strongestHz(x, ms(120), f0 * 0.7, f0 * 1.4), want)), 0, sh == prism::kTri ? 40 : 15,
+                 sh == prism::kTri ? "LFO TRI: the first 120 ms sit near the note, cents" : "LFO SQR: the first half cycle sits 2 semitones up, cents");
+    }
+}
+
+// GAIN: make-up after everything else, so +6 dB is twice the output and nothing else moves.
+static void testGain() {
+    std::vector<int16_t> v = plain(prism::kVa);
+    enginehost::Lane A(prism::kDesc, v.data());
+    const std::vector<float> a = enginehost::play(A, {{0, 127, 60}}, ms(200));
+    v[prism::GAIN] = 60;
+    enginehost::Lane B(prism::kDesc, v.data());
+    const std::vector<float> b = enginehost::play(B, {{0, 127, 60}}, ms(200));
+    double d = 0;
+    for (size_t i = 0; i < a.size(); ++i) d = std::fmax(d, std::fabs((double)b[i] - 1.99526 * a[i]));
+    CHECK_IN(d, 0.0, 1e-5, "GAIN 6 dB: the output times 1.995");
+}
+
+// O2 FINE: cents on top of O2 TUNE. TUNE 70 + FINE 10 is TUNE 71 (one tenth of a semitone); FINE 0 leaves TUNE alone.
+static void testO2Fine() {
+    auto run = [](int tune, int fine) {
+        std::vector<int16_t> v = plain(prism::kVa);
+        v[prism::O2_LEVEL] = 1000; v[prism::O2_TUNE] = (int16_t)tune; v[prism::O2_FINE] = (int16_t)fine;
+        enginehost::Lane L(prism::kDesc, v.data());
+        return enginehost::play(L, {{0, 127, 60}}, ms(200));
+    };
+    const std::vector<float> a = run(71, 0), b = run(70, 10), c = run(70, 0), d = run(70, 6);
+    double ab = 0, cd = 0;
+    for (size_t i = 0; i < a.size(); ++i) { ab = std::fmax(ab, std::fabs((double)a[i] - b[i])); cd = std::fmax(cd, std::fabs((double)c[i] - d[i])); }
+    CHECK_IN(ab, 0.0, 1e-3, "O2 FINE 10 cents = one O2 TUNE step");
+    CHECK(cd > 1e-3);   // O2 FINE 6 cents moves OSC 2
+}
+
+// OSC LEVEL: -60 dB is the noise alone (no pitch left), -6.02 dB halves the oscillator, 0 leaves the patch as it was.
+static void testOscLevel() {
+    auto run = [](int lvl, int noise) {
+        std::vector<int16_t> v = plain(prism::kVa);
+        v[prism::OSC_LEVEL] = (int16_t)lvl; v[prism::NOISE] = (int16_t)noise;
+        enginehost::Lane L(prism::kDesc, v.data());
+        return enginehost::play(L, {{0, 127, 60}}, ms(200));
+    };
+    const std::vector<float> full = run(0, 0), half = run(-60, 0), off = run(-600, 0), noise = run(-600, 1000);
+    double hd = 0, pk = 0, nz = 0;
+    for (size_t i = 0; i < full.size(); ++i) { hd = std::fmax(hd, std::fabs((double)half[i] - 0.5 * full[i])); pk = std::fmax(pk, std::fabs((double)off[i])); nz = std::fmax(nz, std::fabs((double)noise[i])); }
+    CHECK_IN(hd, 0.0, 0.02, "OSC LEVEL -6 dB: the oscillator at half (the filter is linear at DRIVE 0)");
+    CHECK_IN(pk, 0.0, 1e-6, "OSC LEVEL off, NOISE 0: silence");
+    CHECK_IN(nz, 0.01, 2.0, "OSC LEVEL off, NOISE 1000: the noise alone");
+}
+
+// RING: a sine beside a sine a fifth up (ADDITIVE SHAPE 0 and O2 SHAPE -1000), fully rung, is their product: the sum and difference
+// tones (f0 x 2.5 and x 0.5) stand over the fundamental, which RING 0 leads.
+static void testRing() {
+    auto run = [](int ring) {
+        std::vector<int16_t> v = plain(prism::kAdditive);
+        v[prism::SHAPE] = 0; v[prism::O2_LEVEL] = 1000; v[prism::O2_SHAPE] = -1000; v[prism::O2_TUNE] = 70; v[prism::RING] = (int16_t)ring;
+        v[prism::CUTOFF] = 1000;
+        enginehost::Lane L(prism::kDesc, v.data());
+        return spectrum(enginehost::play(L, {{0, 127, 60}}, ms(300)), ms(300));
+    };
+    std::vector<int16_t> t = plain(prism::kAdditive);
+    const double f0 = tunedHz(t.data()), f2 = f0 * std::pow(2.0, 7.0 / 12.0);
+    auto at = [&](const Spectrum& s, double hz) { return s.mag[(size_t)std::lround(hz / s.hzPerBin)]; };
+    const Spectrum r0 = run(0), r1 = run(1000);
+    CHECK_IN(20.0 * std::log10(at(r0, f0) / (at(r0, f2 + f0) + 1e-12)), 30.0, 400.0, "RING 0: no sum tone, dB under the fundamental");
+    CHECK_IN(20.0 * std::log10(at(r1, f2 + f0) / at(r1, f0)), 10.0, 400.0, "RING 1000: the sum tone over osc 1's fundamental, dB");
+    CHECK_IN(20.0 * std::log10(at(r1, f2) / at(r0, f2)), -1.0, 1.0, "RING: OSC 2 plays on beside the product, dB");
+}
+
 // A chord is one voice per note (kChords): three voices of one lane render together, every one alive, the sum clean.
 static void testChord() {
     const std::vector<int16_t> hv = preset("HYPER");
@@ -576,6 +653,16 @@ static void testBank() {
     CHECK_IN(20.0 * std::log10(at(sp, 3 * f0) / at(sp, f0)), 30.0, 300.0, "BANK: the card's third-harmonic bank over the fundamental, dB");
     double pk = 0; for (float y : x) pk = std::fmax(pk, std::fabs((double)y));
     CHECK_IN(pk, 0.05, 1.5, "BANK: the card bank's level");
+    {   // O2 BANK: OSC 2 an octave up reads the card's third-harmonic bank beside the built-in sine frame (CATHODE's bank + bank)
+        std::vector<int16_t> o = v;
+        o[prism::BANK] = -1; o[prism::O2_LEVEL] = 1000; o[prism::O2_TUNE] = 120; o[prism::O2_SHAPE] = 0; o[prism::O2_BANK] = id;
+        enginehost::Lane O(prism::kDesc, o.data());
+        O.ctx.banks = &w;
+        O.d.compile(o.data(), O.ctx, O.patch);
+        const Spectrum so = spectrum(enginehost::play(O, {{0, 127, 60}}, ms(300)), ms(300));
+        CHECK_IN(20.0 * std::log10(at(so, 6 * f0) / at(so, 2 * f0)), 20.0, 300.0, "O2 BANK: OSC 2 plays the card bank (its third harmonic over its fundamental), dB");
+        CHECK_IN(20.0 * std::log10(at(so, 6 * f0) / at(so, f0)), -12.0, 12.0, "O2 BANK: OSC 2 at full level beside the main frame, dB");
+    }
     w.attach(nullptr);   // the main loop lets every slot go: the Ref is dead
     std::vector<float> y((size_t)ms(300), 0.0f);
     L.render(y.data(), ms(300));
@@ -609,6 +696,11 @@ int main() {
     testCharacter();
     testBank();
     testStack();
+    testLfoShapes();
+    testGain();
+    testO2Fine();
+    testOscLevel();
+    testRing();
     std::printf("prism: %d checks, %d failed\n", gChecks, gFail);
     return gFail ? 1 : 0;
 }

@@ -38,3 +38,8 @@ prism.35 BANK
 prism.36 HI_CUT
 prism.37 GATE
 prism.38 STACK
+prism.39 GAIN
+prism.40 O2_FINE
+prism.41 O2_BANK
+prism.42 OSC_LEVEL
+prism.43 RING

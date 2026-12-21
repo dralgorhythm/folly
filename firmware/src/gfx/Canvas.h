@@ -13,6 +13,10 @@
 namespace gfx {
 
 constexpr int kWidth = 960, kHeight = 540;
+// The board's frame arena (firmware/src/main.cpp): one frame's display list. Held by tests/app/test_screens_golden.cpp (every screen state)
+// and tests/app/test_screen_budget.cpp (every frame of every view while playing), which print the largest list: keep it about half again
+// above that (2026-12-21: 33.5 KB, WORLD sandpile playing; the 64 KB it replaced dated from a 15 KB peak).
+constexpr size_t kFrameArenaBytes = 48 * 1024;
 
 // rounded, not truncated: truncating drops red and blue (5 bits) more than green (6 bits) and tints dark greys green
 inline uint16_t rgb565(uint32_t c) {
@@ -60,7 +64,20 @@ class Canvas {
     // One 32-bit signature per tileW x tileH tile (row-major, tilesX a row, into sig): a hash of the background and, in order, of every command
     // that can put ink in the tile, with the clip in force. Equal signatures mean equal pixels (up to a hash collision), so the board rasterises and
     // hashes only the tiles whose signature moved. A command's footprint here is never smaller than what raster() draws.
-    void signatures(uint32_t* sig, int tileW, int tileH, int tilesX, int tilesY) const;
+    // `ink`, when given: each tile's ink box, the bounds (tile-local, packed by inkBox) of the footprints of every command that can put ink in
+    // it. Outside it the tile shows only the background, so between two frames with the same base() a tile's pixels can differ only inside
+    // the union of its two ink boxes: the board sends just that window (perf audit W16).
+    void signatures(uint32_t* sig, int tileW, int tileH, int tilesX, int tilesY, uint32_t* ink = nullptr) const;
+    uint32_t base() const;   // the hash of what is under every command: the background colour, or the backdrop
+    // an ink box: columns [x0, x1) and rows [y0, y1) of a tile, one byte each; 0 is the empty box
+    static constexpr uint32_t inkBox(int x0, int x1, int y0, int y1) { return (uint32_t)x0 | (uint32_t)x1 << 8 | (uint32_t)y0 << 16 | (uint32_t)y1 << 24; }
+    static uint32_t inkUnion(uint32_t a, uint32_t b) {
+        if (!a) return b;
+        if (!b) return a;
+        auto lo = [](uint32_t x, uint32_t y) { return x < y ? x : y; };
+        auto hi = [](uint32_t x, uint32_t y) { return x > y ? x : y; };
+        return lo(a & 255, b & 255) | hi(a >> 8 & 255, b >> 8 & 255) << 8 | lo(a >> 16 & 255, b >> 16 & 255) << 16 | hi(a >> 24, b >> 24) << 24;
+    }
     bool overflowed() const { return overflow_; }
     int cuts() const { return cuts_; }   // texts cut with an ellipsis since begin(): the screen tests hold a ceiling on them (a label that doesn't fit)
     size_t used() const { return len_; }

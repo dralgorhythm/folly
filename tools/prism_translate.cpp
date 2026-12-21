@@ -96,6 +96,8 @@ bool loadBanks(const int b[2]) {
     return true;
 }
 
+int gEarlier = 0;   // notes the lane played before this one (PT_CONTROL)
+
 // ---- one C3 lane: a voice, its patch, its arena; mono out (a stereo engine's two sides averaged)
 std::vector<float> render(const engines::EngineDesc& d, const int16_t* values, int note) {
     alignas(16) static unsigned char patch[cap::kPatchBytes], voice[cap::kVoiceBytes];
@@ -111,6 +113,10 @@ std::vector<float> render(const engines::EngineDesc& d, const int16_t* values, i
     d.compile(values, ctx, patch);
     core::NoteEvent ev{};
     ev.step = core::kNoStep; ev.note = (int8_t)note; ev.vel = kVel; ev.ratchet = 1; ev.gate = 0xFFFF;   // held until release()
+    if (gEarlier > 0) {   // a later note of a running lane: the lane's note count and generator moved on (the drift's seed and beat phase)
+        alignas(16) static unsigned char scratch[cap::kVoiceBytes];
+        for (int k = 0; k < gEarlier; ++k) { memset(scratch, 0, sizeof scratch); d.start(scratch, patch, ev, ctx); }
+    }
     d.start(voice, patch, ev, ctx);
     engines::ModIn mod{};
     std::vector<float> out(kLen, 0.0f);
@@ -326,7 +332,7 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     const Kind kd = kindOf(P, d), ko = kindOf(P, o);
     const bool twin = bankLeads || (P.level[o] > 0.15f * P.level[d] && P.level[o] > 0.05f);
     const float dSemis = P.semis[d] - P.semis[o];
-    if (P.level[0] < 0.02f && P.level[1] < 0.02f) gaps |= kGapNoiseOnly;
+    const bool noiseOnly = P.level[0] < 0.02f && P.level[1] < 0.02f;   // OSC LEVEL off: the noise (and sub) alone
     float pitch = P.semis[d], timbre = 0, morph = 0, shape = 0;
     int model = pr::kVa, bank = -1, stack = 0;
     if (kd == kBank) {
@@ -385,10 +391,22 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
             v[pr::O2_LEVEL] = (int16_t)clampTo(pr::O2_LEVEL, o2sign * permille(P.level[o] / std::max(P.level[d], 0.05f)));
             v[pr::O2_SHAPE] = (int16_t)(ko == kSine ? -1000 : ko == kTri ? 0 : (ko == kSaw ? 333 : 667));   // -1000: a pure sine
             v[pr::O2_TUNE] = (int16_t)clampTo(pr::O2_TUNE, -10.0f * dSemis);
+            v[pr::O2_FINE] = (int16_t)clampTo(pr::O2_FINE, -100.0f * dSemis - 10.0f * v[pr::O2_TUNE]);   // the cents O2 TUNE's tenths round off (+7.06 plays 7.1, so a fifth beats twice as fast)
             if (P.sync > 0.0f && model != pr::kVa) gaps |= kGapOsc2;
+        } else if (ko == kBank && model != pr::kVa && model != pr::kSupersaw) {   // O2 BANK: CATHODE's second bank
+            v[pr::O2_LEVEL] = (int16_t)clampTo(pr::O2_LEVEL, permille(P.level[o] / std::max(P.level[d], 0.05f)));
+            v[pr::O2_SHAPE] = (int16_t)clampTo(pr::O2_SHAPE, permille(P.pos[o]));
+            v[pr::O2_TUNE] = (int16_t)clampTo(pr::O2_TUNE, -10.0f * dSemis);
+            v[pr::O2_BANK] = (int16_t)clampTo(pr::O2_BANK, (float)P.bank[o]);
+            v[pr::O2_FINE] = (int16_t)clampTo(pr::O2_FINE, std::round(-100.0f * dSemis - 10.0f * (float)v[pr::O2_TUNE]));   // the cents O2 TUNE rounds off
+            if (!gBanks || !gBanks->has(P.bank[o])) gaps |= kGapBank;
+            if (P.sync > 0.0f) gaps |= kGapOsc2;
         } else gaps |= kGapOsc2;
     }
-    if (P.ring > 0.0f) gaps |= kGapRing;
+    if (P.ring > 0.0f) {   // RING on OSC 2 of its own (VA's without sync); else the ring is lost
+        if (v[pr::O2_LEVEL] != 0 && !(model == pr::kVa && P.sync > 0.0f)) v[pr::RING] = (int16_t)clampTo(pr::RING, permille(P.ring));
+        else gaps |= kGapRing;
+    }
     v[pr::MODEL] = (int16_t)model;
     v[pr::BANK] = (int16_t)clampTo(pr::BANK, (float)bank);
     v[pr::STACK] = (int16_t)stack;
@@ -418,7 +436,11 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
         v[pr::SUB_OCT] = (int16_t)clampTo(pr::SUB_OCT, so);
         if (fabsf(so - lroundf(so)) > 0.04f || so < -1.0f || so > 2.0f) gaps |= kGapSubPitch;
     }
-    v[pr::NOISE] = (int16_t)clampTo(pr::NOISE, permille(P.noise / oscLev * 1.2f * kx("PT_NOISE")));
+    v[pr::NOISE] = (int16_t)clampTo(pr::NOISE, permille(P.noise / (noiseOnly ? 1.0f : oscLev) * 1.2f * kx("PT_NOISE")));
+    if (noiseOnly) {
+        v[pr::OSC_LEVEL] = -600;
+        v[pr::SUB] = (int16_t)clampTo(pr::SUB, permille(P.subLevel * kx("PT_SUB")));
+    }
     v[pr::VEL_TIMB] = 0;
     // the filter
     const bool ladder = P.model == lean::M_LADDER || P.model == lean::M_ACID || P.model == lean::M_CLASSIC;
@@ -460,8 +482,7 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     // the LFO: lean dest 0 cutoff (1 octave at full), 1 pitch (about 1 semitone at full), 2 level, 3 PD/position
     v[pr::LFO_RATE] = (int16_t)clampTo(pr::LFO_RATE, P.lfoRate * 100.0f);
     v[pr::LFO_FREE] = 1;   // the lean LFO runs on the lane's clock
-    v[pr::LFO_SHAPE] = (int16_t)(P.lfoShape == 0 ? pr::kSine : (P.lfoShape == 1 ? pr::kTri : (P.lfoShape == 2 ? pr::kSaw : pr::kTri)));
-    if (P.lfoShape == 3 && P.lfoDepth > 0.0f) gaps |= kGapLfoSquare;
+    v[pr::LFO_SHAPE] = (int16_t)(P.lfoShape == 0 ? pr::kSine : (P.lfoShape == 1 ? pr::kTri : (P.lfoShape == 2 ? pr::kSaw : pr::kSquare)));
     float depth = 0;
     switch (P.lfoDest) {
         case 0: v[pr::LFO_DEST] = pr::kToCutoff; depth = P.lfoDepth / 3.0f; break;            // PRISM: 3 octaves at full
@@ -775,6 +796,15 @@ int main(int argc, char** argv) {
             if (rep) fprintf(rep, "%s\t%d\t%s\t%s\tno\t-\t-\t-\t-\t-\t-\t-\t-\tsilent at notes 40 and 64: not graded, not written\t-\t-\n", it.src.c_str(), id, itemName, describe(P).c_str());
             continue;
         }
+        if (const int k = (int)kx("PT_CONTROL", 0.0f)) {   // CATHODE against itself, the lane k notes on: what its own randomness costs in the grade
+            std::vector<float> again[2];
+            gEarlier = k;
+            for (int n = 0; n < 2; ++n) again[n] = render(engines::cathode::kDesc, cv, kNotes[n]);
+            gEarlier = 0;
+            const Score c0 = grade(ref[0], again[0]), c1 = grade(ref[1], again[1]);
+            fprintf(stderr, "control\t%s\t%d\t%.2f\t%.2f\t%c\t%c\t%.1f\t%c\t%c\t%.1f\t%.1f %.1f %.1f\t%.1f %.1f %.1f\n", it.src.c_str(), id, P.gritOn ? P.gritDrift : 0.0f, P.gritOn ? P.gritWow : 0.0f,
+                    c0.grade, c0.gradeTol, c0.envTol, c1.grade, c1.gradeTol, c1.envTol, c0.level, c0.specMean, c0.specP95, c1.level, c1.specMean, c1.specP95);
+        }
         judge(ref, rule);
         Trial twin = rule;
         const bool hasTwin = (gaps & kGapOsc2) != 0;
@@ -832,12 +862,15 @@ int main(int argc, char** argv) {
                 const bool had = out.mask & app::PM_LEVEL;
                 const int base = had ? out.colour[engines::colour::LEVEL] : 0;
                 setLevel = had || fabsf(rule.trimDb) >= 0.5f;
-                level = std::max(-600, std::min(60, base + (int)lroundf(rule.trimDb * 10.0f)));
-                if (setLevel && level != base + (int)lroundf(rule.trimDb * 10.0f)) why += std::string(why.empty() ? "" : ";") + "level trim past COLOUR LEVEL's range";
+                const int want = base + (int)lroundf(rule.trimDb * 10.0f);
+                level = std::max(-600, std::min(60, want));
+                const int gain = std::max(0, std::min(120, want - level));   // past COLOUR LEVEL's +6 dB: PRISM's GAIN
+                if (setLevel && level + gain != want) why += std::string(why.empty() ? "" : ";") + "level trim past COLOUR LEVEL and GAIN";
                 if (setLevel) { out.mask |= app::PM_LEVEL; out.colour[engines::colour::LEVEL] = (int16_t)level; }
                 out.engine = core::unit::Prism;
                 memset(out.v, 0, sizeof out.v);
                 memcpy(out.v, rule.v, sizeof(int16_t) * pr::kParams);
+                out.v[pr::GAIN] = (int16_t)gain;
                 for (int b = 0; b < app::kPresetBanks; ++b) out.bank[b] = 255;
                 uint8_t bytes[app::kPresetSize];
                 app::encodePresetFile(out, bytes);

@@ -2,7 +2,7 @@
 """Instructions per audio block per kernel on the Cortex-M7, under QEMU (mps2-an500, -icount: deterministic).
 
     tools/qemu_kernels.py [FIRMWARE_BUILD]            print "kernel instructions" per row of tests/qemu/kernels.cpp
-    tools/qemu_kernels.py [FIRMWARE_BUILD] --check    also hold them against docs/LEDGER.md "Kernels" (+3% fails, and so does -3%: lower the row; --lag-warns,
+    tools/qemu_kernels.py [FIRMWARE_BUILD] --check    also hold them against docs/LEDGER.md "Kernels" (+3% fails, and so does -3%: lower the row; 1-3% either way warns: re-seed; --lag-warns,
                                                       main's batch run, makes -3% a warning; a compiler
                                                       other than the ledger's Toolchain line fails once, before any row;
                                                       a registered engine or world with no kernel row fails)
@@ -20,6 +20,7 @@ HARNESS = os.path.join(ROOT, "tests/qemu")
 LEDGER = os.path.join(ROOT, "docs/LEDGER.md")
 SHIFT = 6          # -icount shift: an instruction is 64 ns of virtual time, finer than SysTick's 40 ns tick
 GROWTH = 0.03      # audit-plan §1.1: +3% over the stored value fails
+DRIFT = 0.01       # 1-3% either way passes but warns: re-seed now, before the next PR spends the rest of the band
 # object files of the firmware build the kernels link against (everything but the board: main, HAL, drivers)
 SKIP = re.compile(r"/(main|board|syscalls|sysmem|system_stm32\w*|startup_\w*)\.\w+\.obj$|/platform/|/board/|/codec/|/storage/|/midi/|/memory/Mpu")
 
@@ -172,6 +173,10 @@ def main(argv):
             else:
                 print(f"FAIL {k}: {n} instructions per block, {d} under docs/LEDGER.md: lower the row to {n} in this PR")
                 bad += 1
+        elif check and s and abs(n - s) > s * DRIFT:
+            how = "lowering it needs no manifest line" if n < s else "raising it needs a docs/manifest/ entry"
+            print(f"::warning::{k}: {n} instructions per block, {d} from docs/LEDGER.md: inside the ±{GROWTH:.0%} gate but past "
+                  f"±{DRIFT:.0%}: re-seed the row to {n} in this PR ({how}), so the next change starts from the truth")
         elif check and not s:
             print(f"FAIL {k}: no row in docs/LEDGER.md (## Kernels): add one with this count")
             bad += 1

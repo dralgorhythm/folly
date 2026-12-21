@@ -31,8 +31,8 @@ static inline float sat(float x) {
 void FxDelay::prepare(float sr) {
     sr_ = sr;
     const int size = pow2Above((int)(kMaxMs * 0.001f * sr) + 64);
-    ringL_.assign(size, 0.0f);
-    ringR_.assign(size, 0.0f);
+    ringL_.assign(size, 0);
+    ringR_.assign(size, 0);
     mask_ = size - 1;
     apLen_ = (int)(kSmearMs * 0.001f * sr);
     const int ap = pow2Above(apLen_ + 1);
@@ -118,7 +118,7 @@ void FxDelay::targets(float& tl, float& tr) const {
 // is normalised, so the level holds. A head takes the set length (`target`) only when it wraps, where its weight is zero. When B wraps, its next
 // slice is sized so it wraps again when A is half way through (a length between a quarter and one and a quarter of A's), which keeps the pair
 // half a slice apart through any TIME change; at a steady TIME that is A's own length. Reads older than the model (`young`) are silent.
-static inline __attribute__((always_inline)) float reverseRead(FxDelay::RevSide& s, const float* ring, int mask, int w, int target, float invFade, float young) {
+static inline __attribute__((always_inline)) float reverseRead(FxDelay::RevSide& s, const int16_t* ring, int mask, int w, int target, float invFade, float young) {
     if (s.lenA == 0) {
         s.lenA = s.lenB = target;
         s.posA = 0;
@@ -140,8 +140,8 @@ static inline __attribute__((always_inline)) float reverseRead(FxDelay::RevSide&
     const int dA = (int)kMinRead + 2 * s.posA, dB = (int)kMinRead + 2 * s.posB;
     const float gA = fminf(1.0f, (float)(s.posA < s.lenA - s.posA ? s.posA : s.lenA - s.posA) * s.invA);
     const float gB = fminf(1.0f, (float)(s.posB < s.lenB - s.posB ? s.posB : s.lenB - s.posB) * s.invB);
-    const float vA = (float)dA + 1.0f >= young ? 0.0f : ring[(w - dA) & mask];
-    const float vB = (float)dB + 1.0f >= young ? 0.0f : ring[(w - dB) & mask];
+    const float vA = (float)dA + 1.0f >= young ? 0.0f : load16(ring[(w - dA) & mask]);
+    const float vB = (float)dB + 1.0f >= young ? 0.0f : load16(ring[(w - dB) & mask]);
     const float sum = gA + gB;
     return sum > 1e-6f ? (gA * vA + gB * vB) / sum : 0.0f;   // >= 1 at a steady TIME: one head is on its plateau while the other fades
 }
@@ -174,8 +174,8 @@ float FxDelay::run(const float* inL, const float* inR, float* outL, float* outR,
     const float aL = M == PITCH ? fmaxf(dL_ - lag, kMinRead) : dL_, aR = M == PITCH ? fmaxf(dR_ - lag, kMinRead) : dR_;
     const float bL = M == PITCH ? fmaxf(nl - lag, kMinRead) : nl, bR = M == PITCH ? fmaxf(nr - lag, kMinRead) : nr;
     const float inv = 1.0f / (float)n, sl = (bL - aL) * inv, sr = (bR - aR) * inv;
-    float* const rl = ringL_.data();
-    float* const rr = ringR_.data();
+    int16_t* const rl = ringL_.data();
+    int16_t* const rr = ringR_.data();
     const int mask = mask_;
     const float size = (float)(mask + 1), fb = fbCur_, kLp = kLp_, kHp = kHp_;
     float lpL = lpL_, lpR = lpR_, hpL = hpL_, hpR = hpR_;
@@ -215,9 +215,10 @@ float FxDelay::run(const float* inL, const float* inR, float* outL, float* outR,
             const float pl = (float)w - dl + size, pr = (float)w - dr + size;
             const int il = (int)pl, ir = (int)pr;
             const float fl = pl - (float)il, fr = pr - (float)ir;
-            const float al = rl[il & mask], ar = rr[ir & mask];
-            yl = al + fl * (rl[(il + 1) & mask] - al);
-            yr = ar + fr * (rr[(ir + 1) & mask] - ar);
+            // the interpolation in the ring's own units, then one scale (fx::load16's) for the pair
+            const float al = (float)rl[il & mask], ar = (float)rr[ir & mask];
+            yl = (al + fl * ((float)rl[(il + 1) & mask] - al)) * (1.0f / kStore16);
+            yr = (ar + fr * ((float)rr[(ir + 1) & mask] - ar)) * (1.0f / kStore16);
             if (fresh > 0) {   // the model just changed: what was written before it is not this model's
                 const float young = (float)(fresh + i);
                 if (dl + lag + 1.0f >= young) yl = 0.0f;
@@ -280,18 +281,18 @@ float FxDelay::run(const float* inL, const float* inR, float* outL, float* outR,
         if (M == PITCH) {
             // the input goes kPitchLag ahead; the shifted feedback adds onto what is here, the input written kPitchLag ago, unless that was
             // written before the model changed (then it is another model's)
-            rl[(w + kPitchLag) & mask] = inL[i];
-            rr[(w + kPitchLag) & mask] = inR[i];
+            rl[(w + kPitchLag) & mask] = store16(inL[i]);
+            rr[(w + kPitchLag) & mask] = store16(inR[i]);
             if (i < staleEnd) {
-                rl[w] = wl;
-                rr[w] = wr;
+                rl[w] = store16(wl);
+                rr[w] = store16(wr);
             } else {
-                rl[w] += wl;
-                rr[w] += wr;
+                rl[w] = store16(load16(rl[w]) + wl);
+                rr[w] = store16(load16(rr[w]) + wr);
             }
         } else {
-            rl[w] = wl;
-            rr[w] = wr;
+            rl[w] = store16(wl);
+            rr[w] = store16(wr);
         }
         w = (w + 1) & mask;
         outL[i] = yl * g;
@@ -343,13 +344,9 @@ float FxDelay::process(const float* inL, const float* inR, float* outL, float* o
         duck_ = duck_ > n ? duck_ - n : 0;
         if (duck_ == 0 && model_ != pending_) duck_ = total;   // changed again meanwhile: another dip
     }
-    // the gain is a ramp across the block: the return's and the dip's smoothers stepped once for the block (both are slow next to 64 samples)
+    // the gain is a ramp across the block: the return's and the dip's glides stepped once for the block (both are slow next to 64 samples)
     const float g0 = ret_.cur * duckG_.cur;
-    float g1 = g0;
-    if (!(ret_.held() && duckG_.held())) {
-        for (int i = 0; i < n; ++i) { ret_.next(); duckG_.next(); }
-        g1 = ret_.cur * duckG_.cur;
-    }
+    const float g1 = ret_.advance(n) * duckG_.advance(n);
     const float gStep = (g1 - g0) / (float)n;
     switch (model_) {
         case PINGPONG: return run<PINGPONG>(inL, inR, outL, outR, n, g0, gStep);
@@ -376,8 +373,8 @@ void FxDelay::wake() {
 }
 
 void FxDelay::reset() {
-    for (float& v : ringL_) v = 0.0f;
-    for (float& v : ringR_) v = 0.0f;
+    for (int16_t& v : ringL_) v = 0;
+    for (int16_t& v : ringR_) v = 0;
     for (float& v : apL_) v = 0.0f;
     for (float& v : apR_) v = 0.0f;
     w_ = apW_ = 0;
@@ -389,7 +386,7 @@ void FxDelay::reset() {
     psPh_ = 0.0f;
     psW_ = 0;
     fresh_ = 0;
-    ret_.cur = 0.0f;
+    ret_.jump(0.0f);
 }
 
 }  // namespace fx

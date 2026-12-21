@@ -373,6 +373,7 @@ inline const ScreenStateList& screenStates() {
         {"step_empty", [](Rig& r) { r.stepNext(); r.lane(0).source = SRC_STEPS; r.shiftKey(Key::Right); }},
         {"slice", setupSlice},
         {"slice_edit", [](Rig& r) { setupSlice(r); r.key(Key::Ok); r.ui->turn(0, 1); r.ui->turn(1, 1); }},   // OK on the SLICE face: the slices one by one, the second one chosen and moved
+        {"project-factory", [](Rig& r) { r.key(Key::Mixer); r.ui->turn(4, -3); }},   // MEMORY on a factory song: its tape out
         {"project-export", [](Rig& r) { r.key(Key::Mixer); r.ui->turn(4, kFactoryProjects + kCardSlots); }},   // MEMORY's last row
         // U02 #157: the descriptor faces. COLOUR opens on the shared page (here a low pass with some resonance, a level trim and a reverb send);
         // an engine lane's EXCITE and BODY are its C3 row's pages
@@ -389,6 +390,7 @@ inline const ScreenStateList& screenStates() {
         {"world_sandpile", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(4); r.ui->layerUp(4); r.play(6 * 375); r.key(Key::Osc1); }},
         {"world_empty", [](Rig& r) { r.key(Key::Osc1); }},
         // The five worlds after the demo's two (W03, W05-W08), each from the Starter that plays it, a few bars in, the lane on its first channel selected
+        {"world_aftershock", [](Rig& r) { r.starter("S02", 1, 8 * 375); }},
         {"world_ringing", [](Rig& r) { r.starter("S03", 2, 8 * 375); }},
         {"world_loom", [](Rig& r) { r.starter("S05", 2, 8 * 375); }},
         {"world_constellation", [](Rig& r) { r.starter("S06", 3, 8 * 375); }},

@@ -1258,7 +1258,7 @@ static void testFxSection() {
         const double pa = maxAbs(a.L, 30000, 45000), pb = maxAbs(b.L, 30000, 45000);
         ok(fabs(pb / pa - 0.25) < 0.03, "the fader after the amp: the level drops to a quarter, the shape stays: " + std::to_string(pb / pa));
     }
-    {   // the degrade ladder takes effects away and gives them back (cost::Action bits: AmpToClean 9, AmpOff 10, DelayOff 11, ReverbOff 12)
+    {   // the degrade ladder takes effects away and gives them back (cost::Action bits: AmpLite 9, AmpOff 10, DelayOff 11, ReverbOff 12)
         auto noise = [](int p, size_t i) {
             uint32_t x = (uint32_t)i * 2654435761u + 777u;
             x ^= x >> 15; x *= 2246822519u; x ^= x >> 13; x *= 3266489917u; x ^= x >> 16;
@@ -1277,23 +1277,24 @@ static void testFxSection() {
         r.run(1500, noise);
         const double back = wetEnergy(r.L.size() - 7000, r.L.size());
         ok(before > 1e-3 && off < 1e-6 * before && back > 0.2 * before, "reverb off by the ladder: " + std::to_string(before) + " -> " + std::to_string(off) + " -> " + std::to_string(back));
-        // an amp: off (bit 10) passes the part through; to clean (bit 9) is the clean model
+        // an amp: off (bit 10) passes the part through; to LITE (bit 9) is the same model in the short chain, near the same level
         FxRig a2, a3;
         for (FxRig* q : {&a2, &a3}) { q->f.amp[0][0] = 2; q->f.amp[0][1] = 100; q->run(300, noise); }
-        const uint16_t ampOff[fx::FxSection::kSounds] = {(uint16_t)(1u << 10)}, ampClean[fx::FxSection::kSounds] = {(uint16_t)(1u << 9)};
+        const uint16_t ampOff[fx::FxSection::kSounds] = {(uint16_t)(1u << 10)}, ampLite[fx::FxSection::kSounds] = {(uint16_t)(1u << 9)};
         a2.s.setDegrade(0, ampOff);
         a2.run(800, noise);
         double dev = 0;
         for (size_t i = a2.L.size() - 3000; i < a2.L.size(); ++i) dev = std::max(dev, (double)fabsf(a2.L[i] - noise(0, i)));
         ok(dev < 1e-4, "amp off by the ladder: the part passes through: " + std::to_string(dev));
-        a3.s.setDegrade(0, ampClean);
+        a3.s.setDegrade(0, ampLite);
         a3.run(800, noise);
         FxRig ref;
-        ref.f.amp[0][0] = 1; ref.f.amp[0][1] = 100;
+        ref.f.amp[0][0] = 2; ref.f.amp[0][1] = 100;
         ref.run(1100, noise);
-        double diff = 0, ampl = 0;
-        for (size_t i = a3.L.size() - 2000; i < a3.L.size(); ++i) { diff = std::max(diff, (double)fabsf(a3.L[i] - ref.L[i])); ampl = std::max(ampl, (double)fabsf(ref.L[i])); }
-        ok(diff < 0.2 * ampl, "amp to clean by the ladder: it runs the clean model: " + std::to_string(diff) + " of " + std::to_string(ampl));
+        double diff = 0, eL = 0, eR = 0;
+        for (size_t i = a3.L.size() - 2000; i < a3.L.size(); ++i) { diff = std::max(diff, (double)fabsf(a3.L[i] - ref.L[i])); eL += (double)a3.L[i] * a3.L[i]; eR += (double)ref.L[i] * ref.L[i]; }
+        const double db = 10.0 * std::log10((eL + 1e-30) / (eR + 1e-30));
+        ok(diff > 1e-3 && fabs(db) < 3.0, "amp to LITE by the ladder: another chain, the same level: " + std::to_string(db) + " dB");
     }
     {   // sleep and clear: a tail ends, the section goes quiet, and clearing leaves no ghost
         FxRig r;

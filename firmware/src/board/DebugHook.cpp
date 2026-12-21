@@ -1,15 +1,21 @@
 #include "board/DebugHook.h"
 
+#include <string.h>
+
 #include "board/CardSoak.h"
 
 #include "midi/MidiIn.h"
 
 #if DBOY_DEBUG_HOOK
 
+#include "main.h"   // RCC (SRAM1/2 clocks)
+
 namespace board {
 
-// ~20 KB: it lives in DTCM (the same section as the LCD's strip buffer), which has room; AXI RAM does not.
-__attribute__((section(".dtcm_bss"))) alignas(8) DebugMailbox debugMail;
+// ~20 KB: it lives in SRAM1/2 (RAM_D2), which nothing else uses, so DTCM keeps its room for the audio's hot state. The MPU makes that RAM
+// non-cacheable (memory/Mpu.cpp region 6), so the probe's reads and writes see what the CPU sees; the ISR's ~26 stores a block cost under
+// 100 cycles. The section is NOLOAD and not zeroed at reset, and a soft reset keeps SRAM: debugHookEarly() clocks and clears it first.
+__attribute__((section(".RAM_D2"))) alignas(8) DebugMailbox debugMail;
 
 static_assert(offsetof(DebugMailbox, ev) == 4 * 4, "tools/board_script.py reads the mailbox by word index");
 static_assert(offsetof(DebugMailbox, loops) == 4 * 36, "tools/board_script.py reads the mailbox by word index");
@@ -26,6 +32,13 @@ static_assert(offsetof(DebugMailbox, soak) == 4 * 136, "tools/board_script.py re
 static_assert(offsetof(DebugMailbox, optsr2) == 4 * 148, "tools/board_script.py reads the mailbox by word index");
 static_assert(offsetof(DebugMailbox, cap) == 4 * 152, "tools/board_script.py reads the mailbox by word index");
 static_assert(sizeof(DebugMailbox::soak) == sizeof(SoakStatus), "the mailbox holds the soak status");
+
+void debugHookEarly() {
+    // SRAM1/2's clocks are off after reset (RM0468 RCC_AHB2ENR); a stale mailbox from the last run (magic set) must not look ready
+    RCC->AHB2ENR |= RCC_AHB2ENR_D2SRAM1EN | RCC_AHB2ENR_D2SRAM2EN;
+    (void)RCC->AHB2ENR;   // (read back: the clock is on before the first access)
+    memset(&debugMail, 0, sizeof(debugMail));
+}
 
 void debugHookInit() {
     DebugMailbox& m = debugMail;

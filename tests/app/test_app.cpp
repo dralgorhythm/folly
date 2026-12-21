@@ -1697,7 +1697,7 @@ static void testFxCost() {
         const auto st = lad.steps[i];
         if (st.part == kSounds) { seenFx = true; if (firstFx < 0) firstFx = i; }
         else if (st.action != cost::Action::StealVoice && firstOther < 0) firstOther = i;
-        if (st.action == cost::Action::AmpOff || st.action == cost::Action::AmpToClean) seenAmp = true;
+        if (st.action == cost::Action::AmpOff || st.action == cost::Action::AmpLite) seenAmp = true;
     }
     ok(seenFx && seenAmp, "the ladder has steps for the shared effects and for the amp");
     // the shed order (cost/Degrade.h kShedOrder, design section 12.3): the parts' own detail before the shared effects

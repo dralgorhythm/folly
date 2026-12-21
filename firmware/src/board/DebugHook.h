@@ -111,12 +111,14 @@ extern DebugMailbox debugMail;
 #endif
 
 #if DBOY_DEBUG_HOOK
+void debugHookEarly();   // after the MPU is set up and before the audio starts: clocks SRAM1/2 (the mailbox's RAM) and clears it
 void debugHookInit();
 // Main loop, once a pass: runs the pending events and the strip request. `canvas` holds the last frame drawn.
 // `setGovernor` switches the degrade governor (a function pointer, so this header stays free of the DSP headers, which want their own compile flags).
 using DebugGovernorFn = void (*)(bool on);
 void debugHookService(app::Ui& ui, app::Project& pj, DebugGovernorFn setGovernor, const gfx::Canvas& canvas);
 #else
+inline void debugHookEarly() {}
 inline void debugHookInit() {}
 using DebugGovernorFn = void (*)(bool);
 inline void debugHookService(app::Ui&, app::Project&, DebugGovernorFn, const gfx::Canvas&) {}

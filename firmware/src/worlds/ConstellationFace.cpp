@@ -70,7 +70,7 @@ void draw(const void* st, gfx::Canvas& c, WorldRect a, uint32_t accent) {   // t
 }
 
 // ---- the WORLD page's scene: the visual package's block-print night (worlds/constellation), over its backdrop. Sector ticks along the
-// top (the line's sector in rust), the strip's edges as dotted rules, the lane's strip shaded, the stars by brightness, a sounded star
+// top (the line's sector in rust), the strip's edges as dotted rules, the lane's strip between finer dotted rules, the stars by brightness, a sounded star
 // a rust glow that fades in steps, the line with its lantern, a shooting star when Mischief throws one, and the farmhouse windows going
 // dark in the last quarter of the cycle (the night wears on).
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect area) {
@@ -90,8 +90,9 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect area) {
     A::dots(c, l.x0, l.y0 - 6, l.x0 + l.w, l.y0 - 6, 18, kRule, 120);
     A::dots(c, l.x0, l.y0 + l.h + 6, l.x0 + l.w, l.y0 + l.h + 6, 18, kRule, 120);
     if (in.channel < cap::kWorldChannels) {   // the lane's strip (channel 0 = the north edge, at the top)
-        const int y = l.y0 + in.channel * l.h / cap::kWorldChannels;
-        c.fill(l.x0, y, l.w, l.h / cap::kWorldChannels, kCream, 22);
+        const int y = l.y0 + in.channel * l.h / cap::kWorldChannels, h = l.h / cap::kWorldChannels;   // its edges as dotted rules, a
+        A::dots(c, l.x0, y, l.x0 + l.w, y, 12, kCream, 90);                                                   // flat shaded band read as a glitch
+        A::dots(c, l.x0 + 6, y + h - 3, l.x0 + l.w, y + h - 3, 12, kCream, 90);
     }
     eachStar(s, in.knobs, l, [&](int x, int y, int i, const Star& st) {
         x = A::snap(x); y = A::snap(y);
@@ -99,9 +100,13 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect area) {
         if (age >= 0) {
             const int step = age * kGlowSteps / (int)kFlashTicks;   // 0 .. kGlowSteps-1
             const int k = 256 - step * 256 / kGlowSteps;
-            A::disc(c, x + 1, y + 1, 21 - 3 * step, kRust, 150 * k >> 8);
-            c.fill(x - 3, y, 9, 3, kEmber, 230 * k >> 8);
-            c.fill(x, y - 3, 3, 9, kEmber, 230 * k >> 8);
+            // a sparkle, not a disc (a disc read as a balloon): long arms that draw in as it fades, short diagonal glints, a cream heart
+            const int arm = (kGlowSteps - step) * A::kPx + 2 * A::kPx;
+            c.fill(x - arm, y, 2 * arm + A::kPx, A::kPx, kEmber, 230 * k >> 8);
+            c.fill(x, y - arm, A::kPx, 2 * arm + A::kPx, kEmber, 230 * k >> 8);
+            c.fill(x - 3, y - 3, 9, 9, kRust, 200 * k >> 8);
+            for (int q = 0; q < 4; ++q)   // count-ok: the four diagonal glints
+                c.fill(x + (q & 1 ? 6 : -6), y + (q & 2 ? 6 : -6), A::kPx, A::kPx, kEmber, 180 * k >> 8);
             c.fill(x, y, 3, 3, kCream);
         } else if (st.mag <= kBright) {   // a printed star: a cross of glints on a sky-ink pad
             c.fill(x - 3, y - 3, 9, 9, kInk, 200);
@@ -116,7 +121,8 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect area) {
         }
     });
     c.fill(lx, l.y0 - 12, 3, l.h + 36, kLineC, 110);   // the line, and its lantern at the foot
-    A::disc(c, lx + 1, l.y0 + l.h + 33, 18, kEmber, 50);
+    for (int q = 0; q < 4; ++q)   // count-ok: the lantern's four glints (a soft disc read as a bubble)
+        c.fill(lx + (q & 1 ? 12 : -12), l.y0 + l.h + 33 + (q & 2 ? 12 : -12), A::kPx, A::kPx, kEmber, 140);
     c.fill(lx - 6, l.y0 + l.h + 27, 15, 15, 0x3a2a20);
     c.fill(lx - 3, l.y0 + l.h + 30, 9, 9, 0xf0b060);
     if (s.meteorAge < kTicksPerBeat) {   // a shooting star, falling across the strip it sounded

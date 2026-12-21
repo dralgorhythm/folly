@@ -32,6 +32,11 @@ enum Param : uint8_t {
     HI_CUT,                                                                  // the oscillators' band limit (Hz; CATHODE's mips stop near sr/4), 0 off
     GATE,                                                                    // SUSTAIN 0: RING (a one-shot, the gate ignored) or GATE (CATHODE's: released at gate-off)
     STACK,                                                                   // SUPERSAW as CATHODE's unison: N (2..4) of VA's wave; 0 PRISM's spread
+    GAIN,                                                                    // output make-up, tenths of a dB (0..+12 dB): past COLOUR LEVEL's +6
+    O2_FINE,                                                                 // OSC 2's pitch in cents (-50..+50), on top of O2 TUNE's tenths of a semitone
+    O2_BANK,                                                                 // OSC 2 beside a model other than VA reads this card bank (-1: VA's wave); O2 SHAPE its frame
+    OSC_LEVEL,                                                               // the oscillators' level before the sub and noise, tenths of a dB (-600: off, CATHODE's noise-only)
+    RING,                                                                    // OSC 2 rings the first oscillator: CATHODE's RING (0..1000, the product's share)
     kParams
 };
 
@@ -48,7 +53,7 @@ enum Param : uint8_t {
 enum Model : uint8_t { kVa, kPwm, kSupersaw, kWavetable, kFold, kChip, kAdditive, kFormant, kModelCount };
 enum FilterType : uint8_t { kLp, kBp, kHp, kLadder, kAcid, kClassic, kFilterTypes };   // append only: presets store the index
 enum LfoDest : uint8_t { kToPitch, kToTimbre, kToCutoff, kToMorph, kToLevel, kLfoDests };   // append only
-enum LfoShape : uint8_t { kSine, kTri, kSaw, kHold, kLfoShapes };
+enum LfoShape : uint8_t { kSine, kTri, kSaw, kHold, kSquare, kLfoShapes };
 
 constexpr int kSaws = 7;               // SUPERSAW's most saws
 constexpr int kEnsemble = 3;           // PWM's pulses at full MORPH

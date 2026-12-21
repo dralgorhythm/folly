@@ -73,11 +73,18 @@ file(GLOB FATFS_SRCS CONFIGURE_DEPENDS ${PLAT}/FatFs/src/*.c ${PLAT}/FatFs/App/*
 # DBOY_COLD_OS: -Os on the code that is never in the audio path (the UI, graphics, board drivers, MIDI, the codec setup, ST's HAL, FatFs). The app region is 99% full, and
 # this takes ~88 KB (10%) back without touching the engine's -O2. The audio functions and the ITCM list are unaffected (measured by T5, 2026-10-28).
 option(DBOY_COLD_OS "Optimise the cold directories for size" ON)
+# DBOY_ISR_APP: the files of app/ that the audio interrupt runs (the sequencer and what it drives). They keep -O2 like the engines; the glob
+# below had them at -Os from when app/ was only the UI (QEMU 2026-12-21: seq.step 18,011 -> 15,473 at -O2). What is cold inside them is marked
+# DBOY_COLD (core/Cold.h). A new app/ file the interrupt runs goes on this list.
+set(DBOY_ISR_APP Sequencer.cpp Harmony.cpp WorldSlots.cpp)
 if(DBOY_COLD_OS)
     file(GLOB _cold CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/app/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/app/modes/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/gfx/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/views/*.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/src/board/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/midi/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/codec/*.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/src/board.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/worlds/*Face.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/src/storage/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/memory/*.cpp)
+    foreach(_isr ${DBOY_ISR_APP})
+        list(REMOVE_ITEM _cold ${CMAKE_CURRENT_SOURCE_DIR}/src/app/${_isr})
+    endforeach()
     set_property(SOURCE ${_cold} ${HAL_SRCS} ${PLAT_SRCS} ${FATFS_SRCS} APPEND PROPERTY COMPILE_OPTIONS -Os)
 endif()
 
@@ -96,13 +103,17 @@ target_include_directories(dboy_cathode.elf PRIVATE
     ${PLAT}/FatFs/Target)
 
 option(DBOY_SEQ_CYCLES "Time the sequencer's sections per block (board sessions; costs ~7% of the sequencer, so off in a release)" OFF)
+option(DBOY_SEQ_WARM "Sequencer: ask the cache for the next step's records a block early (perf audit W5; staged for a board A/B, output unchanged)" OFF)
 option(DBOY_PLATE_PREFETCH "PLATE reverb: hint every cache line the next block reads or writes (#361; staged for a board A/B, output unchanged)" OFF)
+option(DBOY_PLATE_FUSE "PLATE reverb: run the two arms in one loop so their FP chains overlap (perf audit W9a; staged for a board A/B, output unchanged)" OFF)
 option(DBOY_SESSION_K3B "Board K3B build: starts on 'K3 done' (link with the K3B itcm_functions.ld in the build dir)" OFF)
 target_compile_definitions(dboy_cathode.elf PRIVATE
     USE_HAL_DRIVER STM32H723xx $<$<CONFIG:Debug>:DEBUG>
     DBOY_SEQ_CYCLES=$<BOOL:${DBOY_SEQ_CYCLES}>   # the sequencer's per-block split (app/Sequencer.h): board-session builds only (K3 on)
     DBOY_SESSION_K3B=$<BOOL:${DBOY_SESSION_K3B}>   # board K3B: follows K3 on the card (board/Session.cpp)
+    DBOY_SEQ_WARM=$<BOOL:${DBOY_SEQ_WARM}>   # app/Sequencer.cpp warmNext (W5)
     DBOY_PLATE_PREFETCH=$<BOOL:${DBOY_PLATE_PREFETCH}>   # fx/FxPlate.cpp prefetch hints (#361)
+    DBOY_PLATE_FUSE=$<BOOL:${DBOY_PLATE_FUSE}>   # fx/FxPlate.cpp arms in one loop (W9a)
     FX_HALF_RATE=$<BOOL:${DBOY_FX_HALF_RATE}>
     DBOY_COST_LEAN=1   # the cost model's unit is the plain lean voice (cost/LeanCostTable.h)
     NEMESIS_FORK_EXACT=$<BOOL:${DBOY_FORK_EXACT}>

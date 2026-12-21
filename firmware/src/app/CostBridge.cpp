@@ -8,7 +8,7 @@ namespace snd = audio::sounds;
 static_assert(kSounds + 1 <= cost::kMaxRows, "the degrade ladder has a row per sound and one for the shared effects");
 
 const char* const kActionNames[] = {"release oldest voice", "unison width off", "unison off", "filter drive off", "cross-mod off",
-                                    "fold off", "converter off", "heavy filter to light", "filter 2 off", "amp to clean", "amp off",
+                                    "fold off", "converter off", "heavy filter to light", "filter 2 off", "amp to lite", "amp off",
                                     "delay off", "reverb off", "chorus off", "compressor off", "less detail"};
 
 // A lane's detail rungs (cost::Action::Detail), cumulative: COLOUR's first (bits, rate, drive, filter quality), then an engine row's own

@@ -321,8 +321,8 @@ static void testLadderOrder() {
         for (int& x : at) x = -1;
         for (int i = 0; i < an; ++i) if (at[static_cast<int>(lad[i].action)] < 0) at[static_cast<int>(lad[i].action)] = i;
         auto pos = [&](Action a) { return at[static_cast<int>(a)]; };
-        CHECK(pos(Action::DriveOff) >= 0 && pos(Action::AmpToClean) > pos(Action::DriveOff));
-        CHECK(pos(Action::AmpOff) > pos(Action::AmpToClean));
+        CHECK(pos(Action::DriveOff) >= 0 && pos(Action::AmpLite) > pos(Action::DriveOff));
+        CHECK(pos(Action::AmpOff) > pos(Action::AmpLite));
         CHECK(pos(Action::ReverbOff) > pos(Action::AmpOff) && pos(Action::ChorusOff) > pos(Action::AmpOff));
         CHECK(pos(Action::StealVoice) > pos(Action::ReverbOff));
         CHECK(pos(Action::DelayOff) < 0 && pos(Action::CompOff) < 0);

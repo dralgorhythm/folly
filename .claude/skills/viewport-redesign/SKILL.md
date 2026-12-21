@@ -57,6 +57,11 @@ distortion canvas) are **superseded**; modes, keys and layout now come from the 
    or decorative animation.
 5. **Eight knobs keep zero-latency eye-to-hand binding**: four top, four bottom, values
    transient while turning.
+6. **Face one is played, not read**: it draws the page's state (a EUCLID ring, a phrase roll, a
+   world) and moves with the sound; a page that is a blank field with one word is unbuilt. Text
+   lists only on FX SLOTS, FILE, MEMORY, INFO. An empty state names, in normal ink, the key that fixes it.
+7. **One colour language**: global pages take the worlds' warm palette from the one table in
+   `Screen.cpp`; a lane's colour means the same thing on every page, and so does a name column.
 
 ## Architecture (SOLID, and it must prototype in the browser)
 

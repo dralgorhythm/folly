@@ -22,12 +22,12 @@ cathode-pd-reedlp 22050 e4b79bbf468afe63 60
 cathode-pd-screamlp 22050 407588872fc2265b 60
 cathode-pd-sovietlp 22050 f28724ec0886ac47 60
 cathode-pd-statelp 22050 5e53a1b3ffe75bc3 60
-exact-v10 176384 618b64c26ddbffd1 60
+exact-v10 176384 83bd9037ebc1a24b 60
 factory-demo 176384 52a299103a7e052f 60
-factory-maschine 176384 8ff2cbf5192f0b4c 60
+factory-maschine 176384 0984bc3ee9505941 60
 factory-techno 176384 da7a698444ac0dd3 60
 fx-amp 132288 d30e8e8b166a8eef 60
-fx-chorus 132288 f773f81c222eb7c5 60
+fx-chorus 132288 70c4673dff02e951 60
 fx-comp 132288 41c9ac464f0eec9f 60
 fx-delay 132288 be52c22828591f5a 60
 fx-reverb 132288 4ececcd9678dba19 60

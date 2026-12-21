@@ -124,7 +124,8 @@ class Card {
    private:
     void allocate();
     bool writeWav(const char* path, const int16_t* data, uint32_t frames, uint32_t rate);
-    Load readWav(const app::SampleItem& it, int16_t* out, size_t capacity, uint32_t& frames, uint32_t& rate);
+    // `cut`: a sample longer than `capacity` reads its first `capacity` frames (a preview) instead of failing Full
+    Load readWav(const app::SampleItem& it, int16_t* out, size_t capacity, uint32_t& frames, uint32_t& rate, bool cut = false);
     void resetCache(app::SampleLib& lib);
     void finishPresetReplace();
     bool mounted_ = false, readOnly_ = false, checked_ = false;

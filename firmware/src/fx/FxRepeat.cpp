@@ -8,10 +8,6 @@ namespace {
 constexpr int kDead = 10;    // the knob's rest at the centre, as COLOUR's FILTER (engines/Colour.cpp)
 constexpr int kFull = 1000;  // the knob's end
 constexpr int kBpmLo = 40, kBpmHi = 240;   // lim::kBpm (app/Model.h; fx does not include app)
-
-// one multiply, a clamp (VMINNM/VMAXNM) and a truncating convert: lrintf is a library call on the M7 and tripled the recording's cost; the
-// truncation's error is under one step (-78 dB at kStore)
-inline int16_t store(float x) { return (int16_t)(int)fminf(fmaxf(x * FxRepeat::kStore, -32767.0f), 32767.0f); }
 }  // namespace
 
 void FxRepeat::prepare(float sampleRate) {
@@ -87,18 +83,17 @@ void FxRepeat::process(float* l, float* r, int n) {
     stop_ = want_;
     if (stop_ == OFF && xf_ == 0) {   // not looping: record, and the mix passes untouched
         for (int i = 0; i < n; ++i) {
-            ring_[(size_t)w_ * 2] = store(l[i]);
-            ring_[(size_t)w_ * 2 + 1] = store(r[i]);
+            ring_[(size_t)w_ * 2] = store16(l[i]);
+            ring_[(size_t)w_ * 2 + 1] = store16(r[i]);
             if (++w_ == size_) w_ = 0;
         }
         return;
     }
-    constexpr float kInv = 1.0f / kStore;
     for (int i = 0; i < n; ++i) {
         float nl = l[i], nr = r[i];
         if (stop_ == OFF) {   // releasing: the mix is recorded again from here
-            ring_[(size_t)w_ * 2] = store(l[i]);
-            ring_[(size_t)w_ * 2 + 1] = store(r[i]);
+            ring_[(size_t)w_ * 2] = store16(l[i]);
+            ring_[(size_t)w_ * 2 + 1] = store16(r[i]);
             if (++w_ == size_) w_ = 0;
         } else {
             if (p_ >= len_ - kFade && xf_ == 0) {   // the wrap: the old head runs on to the slice's end while the new one leads back in
@@ -108,16 +103,16 @@ void FxRepeat::process(float* l, float* r, int n) {
                 oldDry_ = false;
             }
             const size_t k = (size_t)at(g_ + p_) * 2;
-            nl = (float)ring_[k] * kInv;
-            nr = (float)ring_[k + 1] * kInv;
+            nl = load16(ring_[k]);
+            nr = load16(ring_[k + 1]);
             ++p_;
         }
         if (xf_ > 0) {
             float ol = l[i], or_ = r[i];
             if (!oldDry_) {
                 const size_t k = (size_t)oldPos_ * 2;
-                ol = (float)ring_[k] * kInv;
-                or_ = (float)ring_[k + 1] * kInv;
+                ol = load16(ring_[k]);
+                or_ = load16(ring_[k + 1]);
                 oldPos_ = at(oldPos_ + 1);
             }
             const float x = (float)xf_ * (1.0f / (float)kFade);   // the old source's weight

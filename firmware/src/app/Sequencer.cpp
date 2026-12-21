@@ -2,9 +2,11 @@
 #include "app/KitSwap.h"
 #include "app/Roles.h"
 
+#include <stddef.h>
 #include <string.h>
 
 #include "core/NoteEvent.h"
+#include "core/Prefetch.h"
 #include "worlds/Registry.h"
 
 namespace app {
@@ -25,6 +27,8 @@ uint32_t Sequencer::draw(int li, uint8_t purpose, uint32_t k) const {
 // (a sample count is far under 2^32 for the first 27 hours of a run: that conversion is one instruction on the M7, where the 64-bit one is
 // a library call. The same number either way.)
 static uint64_t down(double s) { return s > 0 ? (s < 4294967296.0 ? (uint64_t)(uint32_t)s : (uint64_t)s) : 0; }
+// (and the way back, for the block's end against a step's time: exact either way)
+static double up(uint64_t s) { return s < 4294967296ull ? (double)(uint32_t)s : (double)s; }
 
 // K3 board counters (Sequencer::Cycles): a span adds its cycles and a count to the current block's split. Compiled only with DBOY_SEQ_CYCLES.
 #if defined(DBOY_SEQ_CYCLES) && DBOY_SEQ_CYCLES
@@ -65,7 +69,7 @@ uint64_t Sequencer::timeOf(const Ev& e) const {
     return at < e.minAt ? e.minAt : at;
 }
 
-void Sequencer::retime(core::TickPos from) {
+DBOY_COLD void Sequencer::retime(core::TickPos from) {
     worlds_.newAnchor();   // (every new anchor comes through here, so the worlds' due times follow it)
     bool moved = false;
     for (int i = 0, n = q_.count(); i < n; ++i) {
@@ -81,7 +85,7 @@ void Sequencer::enter(uint8_t slot) {
     q_.enter(slot);
 }
 
-void Sequencer::removeAt(int i) {
+DBOY_COLD void Sequencer::removeAt(int i) {
     SEQ_SPAN(queue, nQueue);
     q_.removeAt(i);
 }
@@ -89,7 +93,7 @@ void Sequencer::removeAt(int i) {
 // A full queue (C1 rule 4): an end that cannot wait is delivered now (an early release, never a hanging note); a start makes room by dropping the
 // queued start with the highest rank number above its own (Energy's order: the least essential goes), else it is dropped itself. A dropped
 // start is never silent: the trace says why.
-__attribute__((noinline, cold)) bool Sequencer::makeRoom(const Ev& in) {
+DBOY_COLD __attribute__((noinline, cold)) bool Sequencer::makeRoom(const Ev& in) {
     if (in.fx != 0) { forget(in); return false; }
     if (!in.start) { sink_.noteOff(in.note.part, in.handle, 0); return false; }
     int worst = -1;
@@ -117,7 +121,7 @@ uint8_t Sequencer::pop() {
     return q_.pop();
 }
 
-void Sequencer::dropStarts() {
+DBOY_COLD void Sequencer::dropStarts() {
     // STOP: notes not yet started are dropped; the ends of the ones sounding still come at their time, so every gate completes
     uint8_t keep[kQueue];
     int n = 0;
@@ -186,7 +190,7 @@ void Sequencer::deliver(uint64_t end, uint32_t nowMs) {
     }
 }
 
-__attribute__((noinline)) void Sequencer::playLive(int frames) {   // (out of line: the empty-ring look in process() is all a block without taps pays)
+DBOY_COLD __attribute__((noinline)) void Sequencer::playLive(int frames) {   // (out of line: the empty-ring look in process() is all a block without taps pays)
     LiveHit h;
     while (tp_.live.pop(h)) {
         const int li = h.lane;
@@ -295,6 +299,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
     }
     if (tp_.reread) rereadNext(nowMs);   // (a lane PRINT rewrote between two lines: its next step may start before its line)
     const int32_t stepBefore = tp_.gstep;
+    const double endAt = up(end);
     for (;;) {
         const uint32_t next = (uint32_t)(tp_.gstep + 1);   // the step to play next (gstep is -1 before the first)
         if (!tp_.clockExt && (clockBpm_ != bpm() || clockSwing_ != swing()) && next >= ticks_.anchorStep()) {
@@ -307,7 +312,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         }
         const double at = ticks_.sampleOfStep(next);
         if (ending_) {   // a song that stops: the last step has sounded for its full length
-            if (at < (double)end) {
+            if (at < endAt) {
                 tp_.playing = 0;
                 tp_.songPlaying = 0;
                 tp_.pstep = 0;
@@ -331,12 +336,32 @@ void Sequencer::process(int frames, uint32_t nowMs) {
             step(nowMs);
             continue;
         }
-        if (at >= (double)end) break;
+        if (at >= endAt) {
+            if (kWarmAhead && at < endAt + frames) warmNext();   // the step falls in the next block (no second 64-bit conversion: a library call)
+            break;
+        }
         step(nowMs);
     }
     if (tp_.gstep >= 0 && (uint32_t)tp_.gstep >= worlds_.firstStep()) worlds_.run(end, tp_.gstep != stepBefore, running_, worldTap, this, nowMs);
     deliver(end, nowMs);
     clock_ = end;
+}
+
+// The block before a step (perf audit W5): what that step reads first is asked into the cache now. The playing Ground sits in SDRAM (8.6 KB)
+// among 16 MB the effects and the sampler walk between steps, so step() found it cold: K4 measured about 2.5 cycles an instruction there
+// against 1.65 elsewhere. Hints only: nothing is decided here, and a Ground or a mute that changes before the line costs a miss, as before.
+// What it asks for: the Ground's head (lane heads, world setups, progression), its "has locks" words, each lane's sound head (mute, engine)
+// and the step each lane plays next with the one after it (read for its early start). Not the lock pool: most steps hold none.
+void Sequencer::warmNext() const {
+    const Ground& g = ground();
+    core::prefetch(&g, offsetof(Ground, steps));
+    core::prefetch(g.locked, sizeof(g.locked));
+    const int ps = tp_.pstep < groundLen() ? tp_.pstep : 0;
+    for (int li = 0; li < kLanes; ++li) {
+        core::prefetch(&pj_.sounds[li]);
+        const int len = g.lanes[li].len;   // (the head's lines are on their way: this read waits for one at most, a block early)
+        if (len > 0) core::prefetch(&stepAt(g, li, ps % len), 2 * sizeof(StepCore));
+    }
 }
 
 void Sequencer::step(uint32_t nowMs) {
@@ -462,7 +487,7 @@ void Sequencer::findFollowers(uint32_t lanes) {
 }
 
 // A KEY or CHORD sampler lane (C11b): the harmony's notes, strays and all, as semitones over the lane's tonic (Sequencer.h smpTonic)
-__attribute__((noinline)) void Sequencer::toTonic(int li, int* notes, int n) const {
+DBOY_COLD __attribute__((noinline)) void Sequencer::toTonic(int li, int* notes, int n) const {
     const int t = smpTonic(li);
     for (int k = 0; k < n; ++k) notes[k] -= t;
 }
@@ -519,7 +544,7 @@ void Sequencer::readEarly(int li, int j, int mode, core::TickPos line, int micro
 // Lanes the main loop rewrote since the last step line (tp_.reread: PRINT). The step before has read each one's next step as it was, so a next
 // step that now starts before its line is read here: on its tick, or (its start already gone) at once, never later than its line (#456).
 // The conditions are step()'s.
-void Sequencer::rereadNext(uint32_t nowMs) {
+DBOY_COLD void Sequencer::rereadNext(uint32_t nowMs) {
     const uint16_t lanes = tp_.reread;
     tp_.reread = 0;
     if (!running_ || tp_.gstep < 0 || tp_.clockExt) return;   // (before the first line, or a clock from outside: the line reads it)
@@ -773,7 +798,7 @@ void Sequencer::phraseHits(int li, const Phrase& ph, int i, uint32_t place, core
     }
 }
 
-void Sequencer::landDue(core::Tick t, uint32_t place, bool all) {
+DBOY_COLD void Sequencer::landDue(core::Tick t, uint32_t place, bool all) {
     landings_.land(place, all, [&](const core::Landing& l) {
         if (l.kind == core::LandKind::TempRelease) tempLand(t, l);
         else if (l.kind == core::LandKind::CardLand || l.kind == core::LandKind::CardLift) cardLand(t, l);
@@ -786,7 +811,7 @@ void Sequencer::landDue(core::Tick t, uint32_t place, bool all) {
 
 // ---- a kit swap (app/KitSwap.h): every sound and the effects at once, on its step line. A landing whose count is not the last posted one
 // is spent (its kit was never staged), but still counted, so the main loop is not held waiting.
-void Sequencer::kitLand(core::Tick t, const core::Landing& l) {
+DBOY_COLD void Sequencer::kitLand(core::Tick t, const core::Landing& l) {
     KitSwapLog& k = tp_.kit;
     if (k.staged && (uint8_t)l.v == k.posted) {
         k.engineLanes = landKit(pj_, tp_, *k.staged);
@@ -798,7 +823,7 @@ void Sequencer::kitLand(core::Tick t, const core::Landing& l) {
 // ---- cards (app/Cards.h). A card lands and lifts on its step line, like any change; a ramp steps and a spent LIFE lifts at each step line,
 // before that line's landings, so a card's steps count from the line after it landed and a lift plays from the line it falls on.
 
-void Sequencer::cardLand(core::Tick t, const core::Landing& l) {
+DBOY_COLD void Sequencer::cardLand(core::Tick t, const core::Landing& l) {
     CardTable& c = tp_.cards;
     if (l.kind == core::LandKind::CardLand) {
         const CardDef* d = cardById(l.v);
@@ -840,7 +865,7 @@ void Sequencer::ratedStep(int li, int len, int mode, core::TickPos at, uint32_t 
 // ---- TEMP (app/Temp.h). A release lands like any change, on its step line; when that line falls inside a block, tempEarly lands it at the
 // block's start instead (at most a block, 0.7 ms, early), so the values are home in the recompose that block's notes play from.
 
-void Sequencer::tempEarly(uint64_t end) {
+DBOY_COLD void Sequencer::tempEarly(uint64_t end) {
     if (!running_ || !tp_.playing || tp_.playGen != gen_ || tp_.clockExt || ending_ || !landings_.has(core::LandKind::TempRelease)) return;
     const uint32_t next = (uint32_t)(tp_.gstep + 1);
     if (ticks_.sampleOfStep(next) >= (double)end) return;
@@ -849,7 +874,7 @@ void Sequencer::tempEarly(uint64_t end) {
                      [&](const core::Landing& l) { tempLand(t, l); });
 }
 
-void Sequencer::tempLand(core::Tick t, const core::Landing& l) {
+DBOY_COLD void Sequencer::tempLand(core::Tick t, const core::Landing& l) {
     TempLog& lg = tp_.temp;
     if (l.v == lg.cancelled) { lg.landed = (uint8_t)l.v; return; }   // taken back: TEMP was pressed again before it landed, the hold goes on
     if (nGlide_) glidesEnd();
@@ -872,7 +897,7 @@ void Sequencer::tempLand(core::Tick t, const core::Landing& l) {
     lg.landed = (uint8_t)l.v;
 }
 
-void Sequencer::glide() {
+DBOY_COLD void Sequencer::glide() {
     if (tp_.temp.held) { glidesEnd(); return; }   // a new hold starts from home
     const double p = (double)(clock_ - glideFrom_) / (double)glideLen_;
     int k = 0;
@@ -888,7 +913,7 @@ void Sequencer::glide() {
     nGlide_ = k;
 }
 
-void Sequencer::glidesEnd() {
+DBOY_COLD void Sequencer::glidesEnd() {
     for (int i = 0; i < nGlide_; ++i) {
         const TempEdit e{glides_[i].off, 0, 2, 0};
         if (tempGet(pj_, e) == glides_[i].last) tempPut(pj_, e, glides_[i].to);
@@ -950,7 +975,7 @@ int Sequencer::pickSlice(const SliceMap& m, int li, int stepIx, int pos, uint32_
 // The lane's own steps (as on screen) still count: a step's locks reach the slices it holds, a locked slice replaces them, its PROB can drop them.
 static constexpr double kOnTheGrid = 0.05;   // of a step. A slice this early was cut at the zero crossing before its beat: it plays at its own time, but is that beat's
 
-void Sequencer::syncLane(int li, uint32_t nowMs, int laneStep) {
+DBOY_COLD void Sequencer::syncLane(int li, uint32_t nowMs, int laneStep) {
     const SliceMap* m = findSlices(pj_, laneSample(li));
     if (!m || !m->frames) return;
     const int steps = kSliceBeats[clampi(laneSlice(li, SLC_BEATS), 0, kSliceBeatChoices - 1)] * 4;
@@ -1040,7 +1065,7 @@ void Sequencer::syncLane(int li, uint32_t nowMs, int laneStep) {
 }
 
 // model: the queued Ground takes over on the playing one's wrap. Songs went with the SONG key (design L11; DECK's ROW is their successor).
-bool Sequencer::patternEnd() {
+DBOY_COLD bool Sequencer::patternEnd() {
     tp_.pstep = 0;
     groundPass_ = tp_.nextPat >= 0 ? 0 : groundPass_ + 1;   // a Ground that lands starts its passes again (COND_FIRST, A of B)
     if (tp_.nextPat >= 0) {
@@ -1060,7 +1085,7 @@ void Sequencer::worldTap(void* ctx, int s, const WorldSlots::Placed& p, uint8_t 
     q.tapHit(s, p.gi, p.ps, p.h, p.at, nowMs, side);
 }
 
-uint16_t Sequencer::zeroReading(int i) const {
+DBOY_COLD uint16_t Sequencer::zeroReading(int i) const {
     static const worlds::WorldDesc* const zero = worlds::find(core::unit::Transport);
     core::Tick t = 0;
     if (running_ && tp_.gstep >= 0) {   // the tick the block starts on: its step, and how far into it the sample clock is

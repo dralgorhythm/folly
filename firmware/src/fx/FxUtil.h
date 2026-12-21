@@ -2,6 +2,7 @@
 #define __FX_UTIL_H
 
 #include <math.h>
+#include <stdint.h>
 
 #include <vector>
 
@@ -29,6 +30,62 @@ struct Smooth {
         return t.next() == cur;
     }
 };
+
+// Smooth's one-pole, stepped once a control block instead of once a sample: advance(n) moves it the n samples at once (the exact n-step
+// one-pole, 1 - exp(-n / T)), and the block reads it as a straight line from where it was (from) to where it now is (from + step * (i + 1)
+// at sample i). For a level, a delay time or a coefficient that moves slower than a block, which is every knob's glide: the per-sample
+// smoother cost a multiply-add and a store per value per sample (FxChorus kept four), the ramp costs one expf per value per block that
+// moves and nothing once it lands (it snaps to the target inside its land, so held() is exact and a resting knob costs a compare).
+struct Ramp {
+    float cur = 0.0f, tgt = 0.0f;
+    float from = 0.0f, step = 0.0f;   // the last advance(): sample i of that block reads from + step * (i + 1)
+    void setTime(float ms, float sr, float land = 1e-5f) {   // land: within this of the target it is there (Smooth::settled's 1e-5)
+        perSample_ = 1.0f / (ms * 0.001f * sr);
+        land_ = land;
+        lastN_ = 0;
+    }
+    void snap(float v) {
+        cur = tgt = from = v;
+        step = 0.0f;
+    }
+    void set(float v) { tgt = v; }
+    void jump(float v) {   // to v at once, the target kept: it glides on from there
+        cur = from = v;
+        step = 0.0f;
+    }
+    bool held() const { return cur == tgt; }
+    // n samples on; returns cur (the block's last sample)
+    float advance(int n) {
+        from = cur;
+        if (cur == tgt) {
+            step = 0.0f;
+            return cur;
+        }
+        if (n != lastN_) {   // the call's block size is fixed in practice: one expf when it changes
+            lastN_ = n;
+            kN_ = 1.0f - expf(-(float)n * perSample_);
+        }
+        const float d = tgt - cur;
+        cur = cur + kN_ * d;
+        if (fabsf(tgt - cur) < land_) cur = tgt;
+        step = (cur - from) / (float)n;
+        return cur;
+    }
+    float at(int i) const { return from + step * (float)(i + 1); }
+
+   private:
+    float perSample_ = 0.01f, kN_ = 0.0f, land_ = 1e-5f;
+    int lastN_ = 0;
+};
+
+// Audio stored as int16 in an effect's ring (REPEAT's slice, DELAY's line): +-4.0 full scale (12 dB over the mix's full scale, room for a
+// send's peaks and a feedback loop's swell), one step 1/8192 (-78 dB). Half the bytes of a float line, so twice the time in the same SDRAM
+// and half the cache lines a read pulls. store16 is one multiply, a clamp (VMINNM/VMAXNM), a round to nearest (VRINTX: rintf is inline
+// on the M7 where lrintf is a library call) and a convert: the error is zero-mean and under half a step, which a feedback loop needs
+// (truncation pulls every pass the same way, toward zero).
+constexpr float kStore16 = 8192.0f;
+inline int16_t store16(float x) { return (int16_t)(int)rintf(fminf(fmaxf(x * kStore16, -32767.0f), 32767.0f)); }
+inline float load16(int16_t v) { return (float)v * (1.0f / kStore16); }
 
 // A one-pole low-pass coefficient for a corner at hz.
 inline float lpCoef(float hz, float sr) {
