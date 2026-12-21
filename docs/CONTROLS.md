@@ -32,6 +32,9 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | FILE | FILE | any | ENGINE · ROLE · LANE · INSTRUMENT (SHIFT: more) | SCROLL · SCROLL x3 · OK · SCROLLING |
 | MEMORY | MEMORY | any | — · — · — · — | CARD SLOT · — · — · — |
 | INFO | INFO | any | KEY · SCALE · CLOCK · — | TEMP RELEASE · TEMP LAND · — · — |
+| HOME | HOME | SAMPLER | TEMPO · SWING · ENERGY · MAIN | KICK · LEVEL · LENGTH · HITS |
+| STEP | STEPS | SAMPLER | KICK · LENGTH · HITS · ROTATE | PITCH · VELOCITY · GATE · PROB |
+| STEP | TRACKER | SAMPLER | VELOCITY · GATE · PROB · — | PITCH · OCTAVE · STEP SAMPLE · — |
 | STEP | SAMPLES | SAMPLER | KICK · — · — · — | STEP SAMPLE · PITCH · VELOCITY · PROB |
 | EXCITE | SAMPLE | SAMPLER | KICK · START · END · PLAY | PITCH · FINE · REVERSE · LEVEL |
 | EXCITE | SLICE | SAMPLER | MODE · SLICE · RANDOM · BEATS | FIT · RND REV · SENS · GRID |
@@ -41,6 +44,7 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | COLOUR | COLOUR | SAMPLER | FILTER · RESO · ENV · DRIVE | LEVEL · PAN · REVERB · DELAY |
 | COLOUR | MOD | SAMPLER | LFO RATE · LFO DEPTH · LFO DEST · LFO SHAPE | ENV>PD · ENV AMT+ · MOD WHL · AFTERT |
 | COLOUR | GRIT | SAMPLER | BITS · COMPAND · RATE · DRIFT | LOOP ERR · WOW · CLIP · MIX |
+| FILE | FILE | SAMPLER | BANK · CATEGORY · LANE · INSTRUMENT (SHIFT: more) | SCROLL · SCROLL x3 · OK · SCROLLING |
 | EXCITE | EXCITE | DRUM | SRC A · TUNE A · BEND A · TIME A | SRC B · TUNE B · BEND B · TIME B |
 | EXCITE | MORE | DRUM | MOD A · RES A · PHASE A · SPACE A | MOD B · RES B · PHASE B · SPACE B |
 | BODY | BODY | DRUM | SHAPE A · ATTACK A · DECAY A · LEVEL A | SHAPE B · ATTACK B · DECAY B · LEVEL B |
@@ -69,4 +73,4 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | COLOUR | LFO | PRISM | LFO RATE · LFO DEPTH · LFO DEST · LFO SHAPE | — · — · — · — |
 | COLOUR | COLOUR+ | PRISM | ENV DECAY · BITS · RATE · DRIFT | DUCK · — · — · — |
 
-Screens: 61. Knobs that do nothing: 75. Pages not built yet: SOURCE LISTEN DECK (3).
+Screens: 65. Knobs that do nothing: 77. Pages not built yet: SOURCE LISTEN DECK (3).

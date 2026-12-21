@@ -14,7 +14,9 @@ UNITS = "firmware/src/core/Id.h"
 LISTS = [(UNITS, "unit", "UnitId"), ("firmware/src/core/Random.h", "purpose", "uint8_t")]
 ENUMS = [("firmware/src/app/PanelState.h", "Key"), ("firmware/src/core/InputEvent.h", "InputKind"),
          ("firmware/src/core/NoteEvent.h", "Origin"), ("firmware/src/core/Probe.h", "ProbeKind"), ("firmware/src/core/Probe.h", "Why"),
-         ("firmware/src/core/Landing.h", "LandKind"), ("firmware/src/app/Roles.h", "Role")]
+         ("firmware/src/core/Landing.h", "LandKind"), ("firmware/src/app/Roles.h", "Role"),
+         ("firmware/src/app/Cards.h", "CardSuit"), ("firmware/src/app/Cards.h", "CardSlot"), ("firmware/src/app/Cards.h", "CardDo"),
+         ("firmware/src/app/Cards.h", "CardTarget")]
 IDS_DIR = "tests/core/ids"
 
 
