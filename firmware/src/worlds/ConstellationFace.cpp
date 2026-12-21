@@ -70,7 +70,7 @@ void draw(const void* st, gfx::Canvas& c, WorldRect a, uint32_t accent) {   // t
 }
 
 // ---- the WORLD page's scene: the visual package's block-print night (worlds/constellation), over its backdrop. Sector ticks along the
-// top (the line's sector in rust), the strip's edges as dotted rules, the lane's strip shaded, the stars by brightness, a sounded star
+// top (the line's sector in rust), the strip's edges as dotted rules, the lane's strip between finer dotted rules, the stars by brightness, a sounded star
 // a rust glow that fades in steps, the line with its lantern, a shooting star when Mischief throws one, and the farmhouse windows going
 // dark in the last quarter of the cycle (the night wears on).
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect area) {
@@ -90,8 +90,9 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect area) {
     A::dots(c, l.x0, l.y0 - 6, l.x0 + l.w, l.y0 - 6, 18, kRule, 120);
     A::dots(c, l.x0, l.y0 + l.h + 6, l.x0 + l.w, l.y0 + l.h + 6, 18, kRule, 120);
     if (in.channel < cap::kWorldChannels) {   // the lane's strip (channel 0 = the north edge, at the top)
-        const int y = l.y0 + in.channel * l.h / cap::kWorldChannels;
-        c.fill(l.x0, y, l.w, l.h / cap::kWorldChannels, kCream, 22);
+        const int y = l.y0 + in.channel * l.h / cap::kWorldChannels, h = l.h / cap::kWorldChannels;   // its edges as dotted rules, a
+        A::dots(c, l.x0, y, l.x0 + l.w, y, 12, kCream, 90);                                                   // flat shaded band read as a glitch
+        A::dots(c, l.x0 + 6, y + h - 3, l.x0 + l.w, y + h - 3, 12, kCream, 90);
     }
     eachStar(s, in.knobs, l, [&](int x, int y, int i, const Star& st) {
         x = A::snap(x); y = A::snap(y);
