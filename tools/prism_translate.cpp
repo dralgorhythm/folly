@@ -105,9 +105,10 @@ std::vector<float> render(const engines::EngineDesc& d, const int16_t* values, i
     memset(patch, 0, sizeof patch);
     memset(voice, 0, sizeof voice);
     engines::HitCtx ctx{kSr, gTables, nullptr, arena.data(), gBanks};
-    if (gBanks && d.id == core::unit::Prism && values[pr::BANK] >= 0) {   // its card bank in a slot before it compiles (one load)
-        const int16_t id = values[pr::BANK];
-        for (int i = 0; i < 2 && !gBanks->want(&id, 1); ++i) {}
+    if (gBanks && d.id == core::unit::Prism) {   // its card banks (BANK, O2 BANK) in slots before it compiles (one load a call)
+        const int16_t ids[] = {values[pr::BANK], values[pr::O2_BANK]};
+        constexpr int kIds = (int)(sizeof ids / sizeof ids[0]);
+        for (int i = 0; i <= kIds && !gBanks->want(ids, kIds); ++i) {}
     }
     d.init(d.arenaBytes ? arena.data() : nullptr, ctx);
     d.compile(values, ctx, patch);
@@ -327,7 +328,10 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     // WAVETABLE (BANK) and the other plays as OSC 2. Before, the quieter bank was dropped (the osc2-interval gap). Only while the bank is at
     // least half as loud: OSC 2 tops out at the lead's level, and a quieter bank was better dropped (Mask Chew passes that way).
     const int louder = P.level[1] > P.level[0] ? 1 : 0, bk = P.bank[0] >= 0 ? 0 : 1;
-    const bool bankLeads = (P.bank[0] >= 0) != (P.bank[1] >= 0) && P.level[1 - bk] > 0.05f && P.level[bk] >= kx("PT_BANK_LEAD", 0.5f) * P.level[1 - bk];
+// A louder phase-distorted sine keeps the lead: PD plays it, the bank goes on OSC 2 (O2 BANK). As OSC 2 it would be a plain sine.
+    // CATHODE's LFO moves the bank's position there; PRISM can't move OSC 2's, so it moves the PD amount: the motion stays, on the other oscillator.
+    const bool pdLeads = P.pd[1 - bk] && louder == 1 - bk;
+    const bool bankLeads = !pdLeads && (P.bank[0] >= 0) != (P.bank[1] >= 0) && P.level[1 - bk] > 0.05f && P.level[bk] >= kx("PT_BANK_LEAD", 0.5f) * P.level[1 - bk];
     const int d = bankLeads ? bk : louder, o = 1 - d;
     const Kind kd = kindOf(P, d), ko = kindOf(P, o);
     const bool twin = bankLeads || (P.level[o] > 0.15f * P.level[d] && P.level[o] > 0.05f);
@@ -445,6 +449,13 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
         if (fabsf(rest) > 24.04f) gaps |= kGapSubPitch;
     }
     v[pr::NOISE] = (int16_t)clampTo(pr::NOISE, permille(P.noise / (noiseOnly ? 1.0f : oscLev) * 1.2f * kx("PT_NOISE")));
+    // a noise or sub louder than SUB and NOISE hold beside the oscillators: OSC LEVEL brings those down instead (the trim makes it up)
+    const float over = std::max(P.noise / oscLev * 1.2f * kx("PT_NOISE"), P.subLevel / oscLev * kx("PT_SUB"));
+    if (!noiseOnly && over > 1.0f && kx("PT_OVER", 1) > 0) {
+        v[pr::OSC_LEVEL] = (int16_t)clampTo(pr::OSC_LEVEL, -200.0f * log10f(over));
+        v[pr::SUB] = (int16_t)clampTo(pr::SUB, permille(P.subLevel / oscLev * kx("PT_SUB") / over));
+        v[pr::NOISE] = (int16_t)clampTo(pr::NOISE, permille(P.noise / oscLev * 1.2f * kx("PT_NOISE") / over));
+    }
     if (noiseOnly) {
         v[pr::OSC_LEVEL] = -600;
         v[pr::SUB] = (int16_t)clampTo(pr::SUB, permille(P.subLevel * kx("PT_SUB")));
