@@ -7,6 +7,7 @@
 
 #include "app/Model.h"   // kLanes
 #include "app/Cards.h"
+#include "app/Kit.h"
 #include "app/Temp.h"
 #include "core/Landing.h"
 
@@ -97,6 +98,7 @@ struct Transport {
     volatile uint8_t energy = 1;       // and the Energy level playing now (EnergyLevel), written by the sequencer at each step line
     TempLog temp;   // TEMP's edit log (app/Temp.h): the main loop writes it while held, the sequencer lands it
     CardTable cards;   // the cards on the table (app/Cards.h): the sequencer writes it (landings, LIFE, ramps); the main loop only reads it
+    KitSwapLog kit;    // a kit swap on the bar (app/KitSwap.h): the main loop stages and posts, the sequencer lands
 };
 
 // A mute flip (or an odd number of them) on lane `lane` is posted and has not landed: the lane will change at its step line.

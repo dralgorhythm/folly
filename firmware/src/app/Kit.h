@@ -25,6 +25,23 @@ void kitOf(const Project& pj, const char* name, Kit& out);
 // under an AudioHold, or the sequencer at a landing.
 void applyKit(Project& pj, const Kit& k);
 void applyKitSound(Project& pj, int lane, const Sound& s);   // one lane of it, by the same rules
+// The parts of those for a landing (app/KitSwap.h), which clears locks in the Grounds that can play before the main loop sees it land:
+void putKitSound(Sound& s, const Sound& in);                  // `in` onto `s`, keeping the lane's MIDI channel, note and mute
+uint16_t kitEngineLanes(const Project& pj, const Kit& k);     // a bit per lane whose engine `k` changes
+void clearEngineLocks(Ground& g, uint16_t lanes);             // the engine-range locks of `lanes`: one pass over the pool, however many lanes
+
+// A kit swap on the bar (C07b): the main loop stages the kit and posts LandKind::KitSwap; the sequencer lands it on its step line. Each side
+// writes only its own counter. The staged kit is the interrupt's to read from the post until it has landed (posted == landed), so the main loop
+// stages the next one only then. engineLanes: the lanes the last landing changed the engine of; the main loop clears their engine locks in
+// the Grounds the landing did not (settled == landed after that).
+struct KitSwapLog {
+    volatile uint8_t posted = 0;        // swaps posted (main loop); a landing's `v`
+    volatile uint8_t landed = 0;        // swaps landed (sequencer)
+    volatile uint8_t settled = 0;       // landings whose other Grounds the main loop has cleared (main loop)
+    volatile uint16_t engineLanes = 0;  // written before `landed`
+    Kit* staged = nullptr;              // the kit waiting to land (main.cpp gives it a slot on the SDRAM heap)
+};
+inline bool kitPending(const KitSwapLog& k) { return k.posted != k.landed; }
 
 // The kits in RAM: a fixed array the caller gives (main.cpp news it on the SDRAM heap), filled when the device starts.
 class KitBank {

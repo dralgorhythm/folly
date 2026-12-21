@@ -8,6 +8,7 @@
 #include <nemesis/dsp/CathodeOscCore.h>
 #include <nemesis/dsp/ForkConfig.h>
 #include "app/Fmt.h"
+#include "app/KitSwap.h"
 #include "app/Model.h"
 #include "app/SampleLib.h"
 #include "app/Services.h"
@@ -873,6 +874,7 @@ int main() {
 
     // the kit bank: before the sample cache is sized from what SDRAM has left (each read goes through the scratch project)
     gKits.init(new app::Kit[cap::kKitBank], cap::kKitBank);
+    transport.kit.staged = new app::Kit;   // the kit waiting for its bar line (app/KitSwap.h)
     if (cardOk) board::card.loadKits(gKits, *scratchProject, *samples, &gKitsSkipped);
 
     // the preset library: the index (64 bytes a preset, in SDRAM); a preset's file is read when it is previewed or loaded. A changed folder is read again.
@@ -989,6 +991,7 @@ int main() {
 #endif
         if (app::presetLibraryOpen() && !board::card.mounted()) app::presetsForget();   // pulled: nothing to offer any more
         ui->tick();
+        app::settleKitSwap(*project, transport, services);   // a kit that landed: its engine locks in the Grounds that were not playing
         instrument.setLivePart(ui->part());   // a MIDI channel no lane uses plays the part on screen
         instrument.prebuild();   // the next step's locked patches, out of the audio interrupt (P11 #235)
         if (instrument.fxFault()) instrument.clearFx();   // an effect went non-finite: empty its lines

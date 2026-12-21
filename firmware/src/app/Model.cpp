@@ -897,15 +897,39 @@ void kitOf(const Project& pj, const char* name, Kit& out) {
     out.fx = pj.fx;
 }
 
-void applyKitSound(Project& pj, int lane, const Sound& in) {
-    Sound& s = pj.sounds[lane];
+void putKitSound(Sound& s, const Sound& in) {
     const uint8_t ch = s.midiCh, note = s.midiNote, mute = s.mute;
-    if (s.engine != in.engine)
-        for (Ground& g : pj.grounds) clearLaneEngineLocks(g, lane);
     s = in;
     s.midiCh = ch;
     s.midiNote = note;
     s.mute = mute;
+}
+
+void applyKitSound(Project& pj, int lane, const Sound& in) {
+    if (pj.sounds[lane].engine != in.engine)
+        for (Ground& g : pj.grounds) clearLaneEngineLocks(g, lane);
+    putKitSound(pj.sounds[lane], in);
+}
+
+uint16_t kitEngineLanes(const Project& pj, const Kit& k) {
+    uint16_t m = 0;
+    for (int l = 0; l < cap::kLanes; ++l)
+        if (pj.sounds[l].engine != k.sounds[l].engine) m |= (uint16_t)(1u << l);
+    return m;
+}
+
+void clearEngineLocks(Ground& g, uint16_t lanes) {
+    uint16_t hit = 0;   // the lanes that had one: only their Ground::locked bits change
+    for (uint32_t m = lanes; m; m &= m - 1) if (g.locked[__builtin_ctz(m)]) hit |= (uint16_t)(1u << __builtin_ctz(m));
+    if (!hit) return;
+    int n = 0;
+    for (int i = 0; i < g.nLocks; ++i) {
+        const StepLock& k = g.locks[i];
+        if (k.key < kLockColour && ((hit >> (k.pos / cap::kMaxSteps)) & 1)) continue;
+        g.locks[n++] = k;
+    }
+    eraseLocks(g, n, g.nLocks - n);   // (the dropped ones are the tail now: zeroed, as every erase leaves it)
+    for (uint32_t m = hit; m; m &= m - 1) markLocks(g, __builtin_ctz(m));
 }
 
 void applyKit(Project& pj, const Kit& k) {
