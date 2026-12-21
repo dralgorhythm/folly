@@ -276,6 +276,7 @@ void Instrument::setLean(bool on) {
     previewPart_ = -1;
     for (MidiHeld& m : held_) if (m.cathode) m.used = false;
     lean_ = on;
+    syncAll_ = true;   // the lanes are bound again on the next block
 }
 #endif
 
@@ -356,6 +357,11 @@ void Instrument::syncParts() {
 #if DBOY_LEAN
     const bool banksMoved = banksGen != banksSeen_;              // a card bank landed or went: a PRISM lane takes its Ref again
 #endif
+    // Most blocks nothing below would change: no sound's values, amp or held slot moved (anyChanged covers recompose's moved bits, and a
+    // sound's engine, voices, LEVEL and DUCK are among its watched words), the ladder and its level stand, no bank came or went. Then
+    // every sound's pass would rebind the same values and write the same gains, so it is skipped (W11). syncAll_ forces one whole pass.
+    if (!syncAll_ && !anyChanged && !ladderMoved && !tablesMoved && banksGen == banksSeen_) return;
+    syncAll_ = false;
     for (int i = 0; i < kSounds; ++i) {
         const core::UnitId kind = snd::kind(*pj_, i);
         const int voices = snd::voices(*pj_, i);
@@ -1167,7 +1173,7 @@ __attribute__((noinline)) void Instrument::laySwitches() {
 
 void Instrument::render(float* left, float* right, int frames) {
     blockFrames_ = (uint32_t)frames;
-    if (frames > kFxFrames) {   // (the board renders 32; a longer block goes in pieces so the effects see all of it)
+    if (frames > kFxFrames) {   // (the board renders 32; a longer block goes in pieces of the board's size)
         for (int off = 0; off < frames; off += kFxFrames) render(left + off, right + off, frames - off < kFxFrames ? frames - off : kFxFrames);
         return;
     }

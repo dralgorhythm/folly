@@ -56,12 +56,15 @@ const std::vector<View>& budgetViews() {
 
 struct Result { int maxTiles = 0, maxRastered = 0; double meanTiles = 0; };
 
+size_t gMostUsed = 0;   // the largest display list of any frame measured (SIZE_MAX: one overflowed even the test's arena)
+
 // one frame through the board's presenter; returns {tiles sent, tiles rastered}
 std::pair<int, int> frame(Rig& r, board::Lcd& lcd) {
     static uint8_t arena[192 * 1024];
     gfx::Canvas cv(arena, sizeof(arena));
     r.ui->settle();
     gfx::drawScreen(cv, *r.ui);
+    gMostUsed = cv.overflowed() ? (size_t)-1 : cv.used() > gMostUsed ? cv.used() : gMostUsed;   // the board's frame arena must hold every frame
     lcd.present(cv);
     gLcdBus.writes.clear();
     return {(int)lcd.tilesSent, (int)lcd.tilesRastered};
@@ -128,6 +131,8 @@ int main(int argc, char** argv) {
         else if (r.maxTiles > budget) { printf("FAIL %s: %d tiles in a frame, budget %d\n", v.name, r.maxTiles, budget); ++fails; }
         else if (r.maxTiles < budget) printf("  %s is under its budget: lower it to %d in docs/LEDGER.md (budgets ratchet down)\n", v.name, r.maxTiles);
     }
+    printf("largest display list while playing: %zu B of the %zu B frame arena (gfx::kFrameArenaBytes)\n", gMostUsed, gfx::kFrameArenaBytes);
+    if (gMostUsed > gfx::kFrameArenaBytes) { printf("FAIL a frame's display list does not fit the board's frame arena\n"); ++fails; }
     if (!print) printf(fails ? "screen budget: %d view(s) over\n" : "screen budget: every view within its budget\n", fails);
     return fails ? 1 : 0;
 }

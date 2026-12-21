@@ -114,11 +114,18 @@ file(GLOB FATFS_SRCS CONFIGURE_DEPENDS ${PLAT}/FatFs/src/*.c ${PLAT}/FatFs/App/*
 # DBOY_COLD_OS: -Os on the code that is never in the audio path (the UI, graphics, board drivers, MIDI, the codec setup, ST's HAL, FatFs). The app region is 99% full, and
 # this takes ~88 KB (10%) back without touching the engine's -O2. The audio functions and the ITCM list are unaffected (measured by T5, 2026-10-28).
 option(DBOY_COLD_OS "Optimise the cold directories for size" ON)
+# DBOY_ISR_APP: the files of app/ that the audio interrupt runs (the sequencer and what it drives). They keep -O2 like the engines; the glob
+# below had them at -Os from when app/ was only the UI (QEMU 2026-12-21: seq.step 18,011 -> 15,473 at -O2). What is cold inside them is marked
+# DBOY_COLD (core/Cold.h). A new app/ file the interrupt runs goes on this list.
+set(DBOY_ISR_APP Sequencer.cpp Harmony.cpp WorldSlots.cpp)
 if(DBOY_COLD_OS)
     file(GLOB _cold CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/app/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/app/modes/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/gfx/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/views/*.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/src/board/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/midi/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/codec/*.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/src/board.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/worlds/*Face.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/src/storage/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/memory/*.cpp)
+    foreach(_isr ${DBOY_ISR_APP})
+        list(REMOVE_ITEM _cold ${CMAKE_CURRENT_SOURCE_DIR}/src/app/${_isr})
+    endforeach()
     set_property(SOURCE ${_cold} ${HAL_SRCS} ${PLAT_SRCS} ${FATFS_SRCS} APPEND PROPERTY COMPILE_OPTIONS -Os)
 endif()
 

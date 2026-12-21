@@ -13,6 +13,10 @@
 namespace gfx {
 
 constexpr int kWidth = 960, kHeight = 540;
+// The board's frame arena (firmware/src/main.cpp): one frame's display list. Held by tests/app/test_screens_golden.cpp (every screen state)
+// and tests/app/test_screen_budget.cpp (every frame of every view while playing), which print the largest list: keep it about half again
+// above that (2026-12-21: 33.5 KB, WORLD sandpile playing; the 64 KB it replaced dated from a 15 KB peak).
+constexpr size_t kFrameArenaBytes = 48 * 1024;
 
 // rounded, not truncated: truncating drops red and blue (5 bits) more than green (6 bits) and tints dark greys green
 inline uint16_t rgb565(uint32_t c) {

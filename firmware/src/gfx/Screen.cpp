@@ -1306,13 +1306,16 @@ static void roleGlyph(Canvas& cv, int cx, int cy, int p, int role, uint32_t c, u
             if ((Role)role == Role::Tom) A::disc(cv, cx, cy - 6 * p, 2 * p, c);
             break;
         case Role::Bass: case Role::Lead: case Role::Arp: {   // a wave: bass slow and thick, lead a saw, arp a stair
+            int prev = (Role)role == Role::Bass ? 0 : (Role)role == Role::Lead ? 3 : 2;
             for (int x = -6; x < 6; ++x) {   // count-ok: twelve art pixels across
                 int y = 0;
                 static constexpr int8_t kSine[12] = {0, -2, -3, -3, -3, -2, 0, 2, 3, 3, 3, 2};   // count-ok: one cycle over twelve art pixels
                 if ((Role)role == Role::Bass) y = kSine[x + 6];
                 else if ((Role)role == Role::Lead) y = 3 - ((x + 6) % 6);
                 else y = 2 - ((x + 6) / 3) % 4;
-                cv.fill(cx + x * p, cy + y * p - p, p, (Role)role == Role::Bass ? 3 * p : 2 * p, c);
+                const int t = 1, top = (y < prev ? y : prev) - t, bot = (y > prev ? y : prev) + t;   // joined to the last column
+                cv.fill(cx + x * p, cy + top * p, p, (bot - top) * p, c);
+                prev = y;
             }
             break;
         }
@@ -1464,24 +1467,52 @@ static void drawBrowse(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t
     }
 }
 
-// INFO's lane rows: each lane's MIDI channel and note
+// INFO's lanes as a patch bay: each lane's plug (its number, colour and what it plays) cabled to its MIDI channel's socket. A channel one lane
+// has sits on that lane's row; a shared one sits between its lanes, so the cables that meet there say "shared". On each cable, by the plug,
+// the note it listens for ("all": every note); a cable whose note another lane on its channel also has is red (MIDI in reaches the first).
 static void drawMidi(Canvas& cv, const Ui& ui, uint32_t acc) {
     const Project& pj = ui.project();
     const SampleLib& lib = ui.samples();
-    // column titles
-    const int y0 = 197, rowH = 25;
+    const int y0 = 197, rowH = 25, plugX = 352, sockX = 690;
     cv.text(F::kDisplay600_16, 28, 172, "LANE", kDim, Align::Left, kLs04);
     cv.text(F::kDisplay600_16, 120, 172, "PLAYS", kDim, Align::Left, kLs04);
-    cv.text(F::kDisplay600_16, 420, 172, "CHANNEL", kDim, Align::Left, kLs04);
-    cv.text(F::kDisplay600_16, 560, 172, "NOTE", kDim, Align::Left, kLs04);
+    cv.text(F::kDisplay600_16, 384, 172, "NOTE", kDim, Align::Left, kLs04);
+    cv.text(F::kDisplay600_16, sockX - 8, 172, "MIDI IN", kDim, Align::Left, kLs04);
+    auto rowY = [&](int i) { return y0 + i * rowH + rowH / 2; };
+    auto sockY = [&](int ch) {   // the mean of its lanes' rows
+        int s = 0, n = 0;
+        for (int k = 0; k < kLanes; ++k) if (pj.sounds[k].midiCh == ch) { s += rowY(k); ++n; }
+        return n ? s / n : 0;
+    };
+    const int selLane = ui.infoRow() > 0 ? ui.midiLane() : -1;
+    // the cables, under everything: a sag of dots from the plug to the socket
     for (int i = 0; i < kLanes; ++i) {
-        const LaneHead& l = ui.pattern().lanes[i];
         const Sound& m = pj.sounds[i];
-        const int y = y0 + i * rowH;
-        const bool sel = ui.infoRow() > 0 && i == ui.midiLane(), smp = samplerOf(pj, i);
+        if (!m.midiCh) continue;
+        int same = -1;
+        if (lanesOnChannel(pj, m.midiCh) > 1)
+            for (int k = 0; k < kLanes && same < 0; ++k) if (k != i && pj.sounds[k].midiCh == m.midiCh && pj.sounds[k].midiNote == m.midiNote) same = k;
+        const uint32_t c = same >= 0 ? kWarn : kPartHex[i];
+        Text note;   // the cable leaves from after its note's label
+        if (lanesOnChannel(pj, m.midiCh) > 1 || samplerOf(pj, i)) { note.num(m.midiNote).ch(' '); noteName(note, m.midiNote); }
+        else note.add("all");
+        const int ya = rowY(i), yb = sockY(m.midiCh), xa = plugX + 34 + Canvas::measure(i == selLane ? F::kMono600_18 : F::kMono400_16, note.c_str()), xb = sockX - 14;
+        const int sag = 10 + (ya > yb ? ya - yb : yb - ya) / 6;
+        constexpr int kDots = 28;
+        for (int t = 1; t < kDots; ++t) {   // a quadratic: the control point below the middle
+            const int u = kDots - t;
+            const int x = (u * u * xa + 2 * u * t * ((xa + xb) / 2) + t * t * xb) / (kDots * kDots);
+            const int y = (u * u * ya + 2 * u * t * ((ya > yb ? ya : yb) + sag) + t * t * yb) / (kDots * kDots);
+            cv.fill(x - 2, y - 2, 4, 4, c, i == selLane ? 255 : 170);
+        }
+        cv.fill(plugX + 12, ya - 1, 8, 3, c, i == selLane ? 255 : 170);   // the lead from the plug to its label
+    }
+    for (int i = 0; i < kLanes; ++i) {
+        const Sound& m = pj.sounds[i];
+        const int y = y0 + i * rowH, cy = rowY(i);
+        const bool sel = i == selLane, smp = samplerOf(pj, i);
+        if (sel) cv.fill(0, y, plugX - 8, rowH - 1, acc, 255, 3);
         const uint32_t fg = sel ? kDark : kInk;
-        if (sel) cv.fill(0, y, kWidth, rowH - 1, acc);
-        cv.fill(0, y + rowH - 1, kWidth, 1, kListLine);
         const int ty = y + (rowH - 1 - 20) / 2;
         Str<4> no;
         no.num(i + 1);
@@ -1489,29 +1520,34 @@ static void drawMidi(Canvas& cv, const Ui& ui, uint32_t acc) {
         cv.fill(60, y + 3, 30, rowH - 7, kPartHex[i], 255, 3);
         Text what;
         if (smp) what.add(lib.count ? lib.items[clampi(sampleOf(pj, i), 0, lib.count - 1)].name : "?");
-        else { what.add("synth, root "); noteName(what, l.root); }
-        cv.text(F::kMono400_16, 120, ty, what.c_str(), fg, Align::Left, 0, 290);
-        Text ch;
-        if (m.midiCh) ch.add("CH ").num(m.midiCh); else ch.add("OFF");
-        cv.text(sel ? F::kMono600_18 : F::kMono400_16, 420, ty, ch.c_str(), m.midiCh ? fg : (sel ? kDark : kDim));
-        if (!m.midiCh) continue;
-        const int shared = lanesOnChannel(pj, m.midiCh);
-        Text note, hint;
-        if (shared > 1 || smp) { note.num(m.midiNote).ch(' '); noteName(note, m.midiNote); }
+        else { what.add("synth, root "); noteName(what, ui.pattern().lanes[i].root); }
+        cv.text(F::kMono400_16, 120, ty, what.c_str(), fg, Align::Left, 0, 220);
+        // the plug
+        cv.fill(plugX - 6, cy - 6, 18, 12, kCardInk, 255, 3);
+        cv.fill(plugX - 4, cy - 4, 14, 8, m.midiCh ? kPartHex[i] : kOffText, 255, 2);
+        if (!m.midiCh) { cv.text(F::kMono400_16, plugX + 24, ty, "OFF", kDim); continue; }
+        Text note;
+        if (lanesOnChannel(pj, m.midiCh) > 1 || smp) { note.num(m.midiNote).ch(' '); noteName(note, m.midiNote); }
         else note.add("all");
-        cv.text(sel ? F::kMono600_18 : F::kMono400_16, 560, ty, note.c_str(), fg);
-        int same = -1;   // two lanes on one channel with one note: MIDI in only reaches the first
-        if (shared > 1)
-            for (int k = 0; k < kLanes && same < 0; ++k) if (k != i && pj.sounds[k].midiCh == m.midiCh && pj.sounds[k].midiNote == m.midiNote) same = k;
-        if (same >= 0) {
-            hint.add("same note as lane ").num(same + 1);
-        } else if (shared > 1) {
-            hint.add("shares with");
-            for (int k = 0; k < kLanes; ++k) if (k != i && pj.sounds[k].midiCh == m.midiCh) hint.ch(' ').num(k + 1);
-        } else {
-            hint.add(smp ? "notes transpose the sample" : "plays every note");
-        }
-        cv.text(F::kMono400_16, 690, ty + 1, hint.c_str(), same >= 0 ? (sel ? kDark : kWarn) : (sel ? kDark : kDim), Align::Left, 0, 250);
+        cv.text(sel ? F::kMono600_18 : F::kMono400_16, plugX + 24, ty, note.c_str(), sel ? kInk : kCellText);
+    }
+    // the sockets: one per channel in use, its number, and what it does
+    for (int ch = 1; ch <= lim::kMidiCh.hi; ++ch) {
+        const int n = lanesOnChannel(pj, ch);
+        if (!n) continue;
+        const int y = sockY(ch);
+        bool smp = false, mine = false;
+        for (int k = 0; k < kLanes; ++k) if (pj.sounds[k].midiCh == ch) { smp |= samplerOf(pj, k); mine |= k == selLane; }
+        art::disc(cv, sockX, y, 12, kCardInk);
+        art::disc(cv, sockX, y, 6, mine ? kInk : 0x6b5a46);
+        art::disc(cv, sockX, y, 2, kCardInk);
+        Text t;
+        t.add("CH ").num(ch);
+        const int w = cv.text(mine ? F::kMono600_18 : F::kMono400_16, sockX + 20, y - 11, t.c_str(), mine ? kInk : kCellText);
+        Text h;
+        if (n > 1) h.num(n).add(" lanes");
+        else h.add(smp ? "transposes" : "every note");
+        cv.text(F::kMono400_16, sockX + 30 + w, y - 10, h.c_str(), kDim);
     }
 }
 
@@ -2016,29 +2052,46 @@ static void drawRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t
 // ------------------------------------------------------------------------------------------------------------------------------------
 // SAVE PRESET: the name with its cursor, and what will be written
 
+// SAVE PRESET: the sleeve it is about to press (its role's colour and picture; the print follows the name as it is typed, so each name its
+// own sleeve, as BROWSE will show it) and its label: what it saves as, the name in type, the role, voices, lane and effects.
 static void drawSave(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
+    (void)f;
     const Project& pj = ui.project();
     const int part = ui.part();
     cv.text(F::kDisplay700_22, 32, 99, "SAVE PRESET", acc, Align::Left, 35);
-    const int gx = 32, gy = 148, gw = 896, gh = 290;
-    cv.fill(gx, gy, gw, gh, 0x18140f, 255, 6);
-    cv.stroke(gx, gy, gw, gh, 1, kLine, false, 255, 6);
-    // the name: twenty places, the cursor one drawn as a block
     const char* name = ui.saveName();
-    const int cw = Canvas::measure(F::kMono600_18, "M", 0) + 6, nx = gx + 36, ny = gy + 34;
-    for (int i = 0; i < 20; ++i) {
+    Sleeve s;
+    s.role = ui.saveCategory();
+    s.col = roleColour(s.role);
+    uint32_t h = 2166136261u;
+    for (int i = 0; i < 20 && name[i]; ++i) h = (h ^ (uint8_t)name[i]) * 16777619u;   // count-ok: the name's twenty places
+    s.seed = (uint16_t)(h ^ (h >> 16));
+    constexpr int kSw = 220, kSx = 44, kSy = 146;
+    drawDisc(cv, kSx + kSw + 4, kSy + kSw / 2, 100, s.col, -1);
+    drawSleeve(cv, kSx, kSy, kSw, s, 255);
+    // the label
+    const int lx = 404, ly = 146, lw = 524, lh = 214;
+    cv.fill(lx + 4, ly + 5, lw, lh, 0x000000, 110, 4);
+    cv.fill(lx, ly, lw, lh, kCardInk, 255, 4);
+    cv.fill(lx + 3, ly + 3, lw - 6, lh - 6, kCardStock, 255, 2);
+    cv.fill(lx + 6, ly + 6, lw - 12, 30, s.col, 255, 1);
+    Text a, b, c;
+    const int id = ui.saveTargetId();
+    if (ui.saveReplaces()) a.add("REPLACES ").add(presetName(ui.saveSource())).add(" ID ").num(ui.saveSource());
+    else if (id >= 0) a.add("NEW PRESET" GLYPH_DOT "ID ").num(id);
+    else a.add("NO ROOM FOR A NEW PRESET");
+    cv.text(F::kDisplay600_16, lx + 18, ly + 12, a.c_str(), kCardInk, Align::Left, kLs06);
+    // the name: twenty places in type, the cursor's a block
+    const int cw = Canvas::measure(F::kMono600_18, "M", 0) + 6, nx = lx + (lw - 20 * cw) / 2, ny = ly + 62;
+    for (int i = 0; i < 20; ++i) {   // count-ok: the name's twenty places
         const int x = nx + i * cw;
         const bool cur = i == ui.saveCursor();
         if (cur) cv.fill(x - 2, ny - 6, cw, 36, acc, 255, 3);
-        else cv.fill(x + 2, ny + 27, cw - 8, 2, kLine);
+        else cv.fill(x + 2, ny + 27, cw - 8, 2, kCardShade);
         char ch[2] = {name[i] ? name[i] : ' ', 0};
-        if (ch[0] != ' ') cv.text(F::kMono600_18, x + 1, ny, ch, cur ? kDark : kInk, Align::Left, 0);
+        if (ch[0] != ' ') cv.text(F::kMono600_18, x + 1, ny, ch, cur ? kDark : kCardInk, Align::Left, 0);
     }
-    Text a, b, c;
-    const int id = ui.saveTargetId();
-    if (ui.saveReplaces()) a.add("REPLACES  ").add(presetName(ui.saveSource())).add("  (ID ").num(ui.saveSource()).add(")");
-    else if (id >= 0) a.add("NEW PRESET  ID ").num(id);
-    else a.add("NO ROOM FOR A NEW PRESET");
+    cv.fill(lx + lw / 2 - 30, ly + 116, 60, 2, kCardLine);
     b.add("ROLE ").add(roleDesc((uint8_t)ui.saveCategory()).name).add("   VOICES ").num(pj.sounds[part].voices).add("   LANE ").num(part + 1);
     c.add("EFFECTS");
     bool any = false;
@@ -2047,10 +2100,9 @@ static void drawSave(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         if (app::sendOf(pj, part, e) > 0) { c.ch(' ').add(kSendName[e]); any = true; }
     if (pj.fx.amp[part][0] != 0) { c.add(" AMP"); any = true; }
     if (!any) c.add(" NONE");
-    cv.text(F::kMono400_16, gx + 36, gy + 112, a.c_str(), kInk, Align::Left, 0, gw - 72);
-    cv.text(F::kMono400_16, gx + 36, gy + 150, b.c_str(), kDim, Align::Left, 0, gw - 72);
-    cv.text(F::kMono400_16, gx + 36, gy + 178, c.c_str(), kDim, Align::Left, 0, gw - 72);
-    cv.text(F::kMono400_16, gx + 36, gy + 236, "CURSOR AND CHARACTER EDIT THE NAME (KEYS AROUND OK TOO)   OK SAVES   L CANCELS", kDim, Align::Left, 0, gw - 72);
+    cv.text(F::kMono400_16, lx + lw / 2, ly + 134, b.c_str(), kCardLine, Align::Center, 0, lw - 40);
+    cv.text(F::kMono400_16, lx + lw / 2, ly + 160, c.c_str(), kCardLine, Align::Center, 0, lw - 40);
+    cv.text(F::kMono400_16, 56, 404, "CURSOR AND CHARACTER EDIT THE NAME (KEYS AROUND OK TOO)   OK SAVES   L CANCELS", kDim, Align::Left, 0, 848);
 }
 
 // WORLD (U04): the scene is drawn full-bleed by views::kWorld under the frame (drawScreen); over it, the key strip, as on HOME.

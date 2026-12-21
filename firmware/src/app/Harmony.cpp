@@ -11,7 +11,7 @@ namespace app {
 
 using core::ProbeKind;
 
-void Harmony::start(core::Tick at, uint32_t seed) {
+DBOY_COLD void Harmony::start(core::Tick at, uint32_t seed) {
     seed_ = seed;
     advanceAt_ = kNoAdvance;
     advanceSpent_ = 0;
@@ -38,7 +38,7 @@ void Harmony::barStep(core::Tick tick, int ps) {
 
 // Deal into `c` the chord for the bar line at `at` on Ground `gi`, following `from` (the chord before it on the same Ground), or starting the
 // progression `startBar` bars in (PLAY part way through a Ground).
-void Harmony::deal(HeardChord& c, int gi, core::Tick at, const HeardChord* from, int startBar) {
+DBOY_COLD void Harmony::deal(HeardChord& c, int gi, core::Tick at, const HeardChord* from, int startBar) {
     const Progression& p = pj_.grounds[gi].prog;
     const int len = clampi(p.length, 1, cap::kChordSlots), rate = p.rate > 0 ? p.rate : 1;
     const int bar = from ? from->bar + 1 : startBar;
@@ -69,7 +69,7 @@ void Harmony::deal(HeardChord& c, int gi, core::Tick at, const HeardChord* from,
     c.serial = nextSerial();
 }
 
-void Harmony::dealTones(HeardChord& c) {
+DBOY_COLD void Harmony::dealTones(HeardChord& c) {
     c.pscale = pj_.scale;
     c.scale = (uint8_t)((c.flags & kChordBorrow) ? parallelScale(pj_.scale) : pj_.scale);
     const int sc = scaleSteps(c.scale) == 12 ? kScaleMajor : c.scale;   // (OFF stacks MAJOR's chords: diatonicChord)
@@ -81,7 +81,7 @@ void Harmony::dealTones(HeardChord& c) {
 // A tapped chord (H04b, design 14.5): it replaces the chord dealt for this line (on a bar line the one queued a step ahead, which sounds from here),
 // or with SHIFT the one sounding. The progression moves on at its next change as it would have. With REC (v bit 0) it is written into the slot
 // it replaced, so the Ground's progression keeps it.
-void Harmony::tap(core::Tick t, const core::Landing& l) {
+DBOY_COLD void Harmony::tap(core::Tick t, const core::Landing& l) {
     HeardChord& c = queued_.at == t && queued_.at > chord_.at ? queued_ : chord_;
     const uint8_t degree = (uint8_t)(l.a & 7) < lim::kChordDegree.hi + 1 ? (uint8_t)(l.a & 7) : 0;
     const bool borrow = (l.a & core::kChordTapBorrow) != 0;
@@ -98,13 +98,13 @@ void Harmony::tap(core::Tick t, const core::Landing& l) {
     probe(ProbeKind::Landing, t, (int)l.kind, l.a, l.v & 0xff);
 }
 
-void Harmony::dealQueued(core::Tick at, int gi) {
+DBOY_COLD void Harmony::dealQueued(core::Tick at, int gi) {
     if (queued_.at == at && queued_.ground == gi) return;   // (a world hit run ahead dealt it already)
     deal(queued_, gi, at, chord_.ground == gi ? &chord_ : nullptr, 0);
     publish();
 }
 
-void Harmony::publish() {
+DBOY_COLD void Harmony::publish() {
     tp_.chordSlot = chord_.slot;
     tp_.chordDegree = chord_.degree;
     tp_.chordFlags = chord_.flags;

@@ -129,6 +129,8 @@ int main() {
     std::map<std::string, int> cutsHave;
     const std::map<std::string, int> cutsMax = readCuts(dir + "/../text_cuts.txt");
     std::vector<uint16_t> fb;
+    size_t mostUsed = 0;
+    std::string mostName;
     for (const auto& [name, setup] : screenStates()) {
         ok(!have.count(name), name + ": the state's name is used once");
         int cuts = 0;
@@ -141,7 +143,8 @@ int main() {
             ok(cuts <= most, name + ": " + std::to_string(cuts) + " texts cut with an ellipsis, the ceiling in tests/app/text_cuts.txt is " + std::to_string(most) + ": shorten the words");
             if (cuts < most) printf("%s: %d texts cut, below its ceiling of %d: lower it in tests/app/text_cuts.txt (DBOY_UPDATE_GOLDEN=1)\n", name.c_str(), cuts, most);
         }
-        ok(used <= 64 * 1024, name + ": the display list fits the board's frame arena (firmware/src/main.cpp frameArena, 64 KB): " + std::to_string(used));
+        ok(used <= gfx::kFrameArenaBytes, name + ": the display list fits the board's frame arena (gfx::kFrameArenaBytes, " + std::to_string(gfx::kFrameArenaBytes) + " B): " + std::to_string(used));
+        if (used != (size_t)-1 && used > mostUsed) { mostUsed = used; mostName = name; }
         const std::vector<uint8_t> g = grey(fb);
         have[name] = fnv1a(fb);
         if (update) { ok(writePgm(dir + "/" + name + ".pgm", g), name + ": reference written"); continue; }
@@ -190,6 +193,7 @@ int main() {
         for (const auto& [name, h] : want) ok(have.count(name), name + " is in golden/hashes.txt but is no state of ScreenStates.h: delete it (or DBOY_UPDATE_GOLDEN=1 rewrites the list)");
         for (const auto& [name, h] : have) ok(want.count(name), name + " has no line in golden/hashes.txt: DBOY_UPDATE_GOLDEN=1");
     }
+    printf("largest display list: %zu B (%s) of the %zu B frame arena\n", mostUsed, mostName.c_str(), gfx::kFrameArenaBytes);
     printf("%zu screens, %d of %d checks failed\n", have.size(), fails, checks);
     return fails ? 1 : 0;
 }
