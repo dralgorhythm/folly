@@ -11,6 +11,7 @@
 #include "app/LockShelf.h"
 #include "app/Landings.h"
 #include "app/Model.h"
+#include "app/Performers.h"
 #include "app/Transport.h"
 #include "app/WorldSlots.h"
 #include "core/Probe.h"
@@ -68,7 +69,7 @@ class NoteSink {
 
 class Sequencer {
    public:
-    Sequencer(Project& pj, Transport& tp, NoteSink& sink) : pj_(pj), tp_(tp), sink_(sink), worlds_(pj, tp, ticks_), harm_(pj, tp) {}
+    Sequencer(Project& pj, Transport& tp, NoteSink& sink) : pj_(pj), tp_(tp), sink_(sink), worlds_(pj, tp, ticks_), harm_(pj, tp), performers_(pj, tp) {}
     void setSampleRate(double sr) { sr_ = sr; clockBpm_ = -1; }   // (a run's tick clock takes the new step length at its next step)
 
     // The block [now, now + frames). `nowMs` stamps the lane hit flashes for the LEDs.
@@ -91,7 +92,7 @@ class Sequencer {
     // locks turns into a build in the interrupt, as without it.
     int locksAhead(int li, Lock* out) const;
     // The probe trace (core/Probe.h): each candidate hit ends as one Hit or one Silenced with its reason. Null: no trace (the board's default).
-    void setProbe(core::ProbeSink sink, void* ctx) { probe_ = sink; probeCtx_ = ctx; harm_.setProbe(sink, ctx); worlds_.setProbe(sink, ctx); }
+    void setProbe(core::ProbeSink sink, void* ctx) { probe_ = sink; probeCtx_ = ctx; harm_.setProbe(sink, ctx); worlds_.setProbe(sink, ctx); performers_.setProbe(sink, ctx); }
     // The per-lane hit ring PRINT keeps from (app/HitRing.h): every step hit as decided, its timing offset included. Null: none kept (a MIDI export's
     // sequencer, a test that does not print). Owned by the caller; restarted on every PLAY.
     void setHitRing(HitRing* ring) { ring_ = ring; }
@@ -296,15 +297,12 @@ class Sequencer {
     }
     void land(core::Tick t, uint32_t place, bool all) { if (landings_.waiting()) landDue(t, place, all); }   // (inline: a step with none stays in ITCM)
     void landDue(core::Tick t, uint32_t place, bool all);   // the landings due on this step line (all: every one, now)
-    // ---- cards (app/Cards.h, design L15, L16, L26): the table lives in the transport; roles are resolved against these counts
-    void cardLand(core::Tick t, const core::Landing& l);   // a CardLand or CardLift lands
+    // ---- cards (app/Cards.h, design L15, L16, L26): the table lives in the transport, app/Performers.h plays it; roles are resolved against these counts
     void kitLand(core::Tick t, const core::Landing& l);    // the staged kit lands (app/KitSwap.h)
     void cardsStep(core::Tick t, uint32_t place) {         // a step line: the bar's hit counts roll over; ramps, a spent LIFE lifts on the bar line
         if (place % cap::kStepsPerBar == 0) for (int l = 0; l < kLanes; ++l) { lastBarHits_[l] = barHits_[l]; barHits_[l] = 0; }
-        if (tp_.cards.any()) cardsMove(t, place);           // (most steps: an empty table)
+        if (tp_.cards.any()) performers_.cardsMove(t, place, lastBarHits_);           // (most steps: an empty table)
     }
-    void cardsMove(core::Tick t, uint32_t place);
-    CardCtx cardCtx(uint8_t sel) const { return CardCtx{(uint8_t)(tp_.pat < kGrounds ? tp_.pat : 0), sel, lastBarHits_}; }
     __attribute__((always_inline)) void counted(int li) { ++barHits_[li]; }   // a lane's hit sounded (busiest: most hits in the last bar)
     void ratedStep(int li, int len, int mode, core::TickPos at, uint32_t place, bool fill, uint32_t nowMs);   // a lane a card halves or doubles
     bool cardMasked(int li, uint32_t place, core::Tick t) const {   // a card masks this step of the bar on lane li (probed)
@@ -317,8 +315,6 @@ class Sequencer {
     // ---- TEMP (app/Temp.h, design L12)
     void tempLand(core::Tick t, const core::Landing& l);   // a release lands on tick t: the log's values home (GLIDE: the listen points glide)
     void tempEarly(uint64_t end);   // a release whose line falls in this block lands at its start, so the block's recompose plays home on the line
-    void glide();                   // the gliding values, one more block of their way home
-    void glidesEnd();               // every glide at home now (STOP, a new TEMP)
     // ---- world slots (app/WorldSlots.h): what a placed world hit does to the lanes that tap its slot
     static void worldTap(void* ctx, int s, const WorldSlots::Placed& p, uint8_t side, uint32_t nowMs);   // WorldSlots::run: one placed hit
     void tapHit(int s, int gi, int ps, const worlds::TimedHit& h, core::Tick at, uint32_t nowMs, uint8_t side);
@@ -379,12 +375,6 @@ class Sequencer {
     const Ground* gr_ = nullptr;  // this step's Ground (step() reads the volatile pattern once)
     uint32_t heardLanes_ = 0;     // the lanes a slot hears, set at each step line (step())
     uint32_t heardEarly_ = 0, heardNow_ = 0;   // heard lanes whose next step was heard a step ahead (hearAhead); this line's
-    // GLIDE: the listen points on their way home, over a beat from the landing
-    struct Glide { uint32_t off; int16_t from, to, last; };
-    Glide glides_[cap::kTempEdits];
-    int nGlide_ = 0;
-    uint64_t glideFrom_ = 0;
-    uint32_t glideLen_ = 1;   // samples
     uint64_t earlyAt_ = ~0ull;   // the block tempEarly last looked at (process() calls it once a block)
     uint64_t ghost_[kLanes] = {};
     static_assert(cap::kMaxSteps <= 64, "a lane's ghost steps are one 64-bit row");
@@ -402,6 +392,7 @@ class Sequencer {
     void readTempo() { const Ground& g = ground(); groundBpm_ = g.bpm; groundSwing_ = g.swing; }
     WorldSlots worlds_;   // the world slots, their shadows and the input bus (app/WorldSlots.h)
     Harmony harm_;   // the progression and what KEY and CHORD lanes play in it (app/Harmony.h)
+    Performers performers_;   // the cards on the table and TEMP's way home (app/Performers.h)
     static_assert(kLanes <= 16, "early_ has a bit per lane");
     uint16_t barHits_[kLanes] = {};       // hits each lane sounded in this bar so far
     uint16_t lastBarHits_[kLanes] = {};   // ... and in the last whole bar (a card's busiest)

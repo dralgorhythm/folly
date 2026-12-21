@@ -164,6 +164,7 @@ void powerOff() {
         b.ui->startedOn(r.sv.workAt);
         wait(b, 10);
         ok(projectMark(*b.pj) == was && name(b) == name(r), std::string(after) + ": the song comes back whole");
+        ok(b.ui->unsaved() == edited, std::string(after) + ": and the mark with it");
         ok(b.ui->loadedSlot() == r.ui->loadedSlot() && b.ui->edited() == edited, std::string(after) + ": on its row, edited or not as it was");
         const int keeps = b.sv.keeps;
         press(b, Key::Lane);
@@ -176,7 +177,10 @@ void powerOff() {
     press(r, Key::File);
     press(r, Key::Ok);
     back("a new song");
+    ok(!r.ui->unsaved(), "a new song has nothing to lose");
     tapNotes(r);
+    wait(r, 1000);
+    ok(r.ui->unsaved(), "five steps: the mark is on");
     back("five steps");
     press(r, Key::Flt2);
     knob(r);
@@ -192,7 +196,18 @@ void powerOff() {
     press(r, Key::File);
     shifted(r, Key::Ok);
     ok(!r.ui->edited() && r.ui->loadedSlot() == 0, "saved: " + toast(r));
+    ok(!r.ui->unsaved(), "a save takes the mark off");
     back("a save");
+    press(r, Key::Lane);
+    press(r, Key::Play);
+    knob(r);
+    wait(r, 1000);
+    ok(r.ui->unsaved() && r.ui->unsaved() == r.ui->edited(), "an edit while playing puts it on, without a STOP");
+    press(r, Key::Stop);
+    press(r, Key::File);
+    shifted(r, Key::Ok);
+    wait(r, 1000);
+    ok(!r.ui->unsaved() && !r.ui->edited(), "and the next save takes it off: " + toast(r));
     const std::vector<uint8_t> slot = r.sv.card[0];
     tapNotes(r);
     back("an edit of a saved song");

@@ -120,9 +120,10 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
     drawTape(cv, kTapeX, kTapeY, kTapeW, kTapeH, cur.col, cur.kind.c_str(), cur.name.c_str(), cur.line.c_str(), cur.lineC, !cur.has,
              loaded && f.tp.playing && f.tp.shownStep >= 0 ? f.tp.shownStep / 2 : -1);
     if (loaded) {
-        const int tw = Canvas::measure(F::kDisplay600_16, "LOADED", kLs06) + 20;
-        cv.fill(kTapeX + kTapeW - tw + 10, kTapeY - 10, tw, 26, kGood, 255, 3);
-        cv.text(F::kDisplay600_16, kTapeX + kTapeW - tw / 2 + 10, kTapeY - 8, "LOADED", kDark, Align::Center, kLs06);
+        const char* tag = ui.unsaved() ? "LOADED" GLYPH_DOT "NOT SAVED" : "LOADED";
+        const int tw = Canvas::measure(F::kDisplay600_16, tag, kLs06) + 20;
+        cv.fill(kTapeX + kTapeW - tw + 10, kTapeY - 10, tw, 26, ui.unsaved() ? kWarn : kGood, 255, 3);
+        cv.text(F::kDisplay600_16, kTapeX + kTapeW - tw / 2 + 10, kTapeY - 8, tag, kDark, Align::Center, kLs06);
     }
     // the shelf
     const int total = -kNewSlot + kCardSlots;
