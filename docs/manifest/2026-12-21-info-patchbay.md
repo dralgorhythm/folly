@@ -1,0 +1,1 @@
+| 2026-12-21 | PR | Goldens project-info, project-midi: INFO's lane table drawn as a patch bay (each lane's plug cabled to its MIDI channel's socket; a shared channel's socket sits between its lanes so the cables meet; the note on each cable, a clashing note red) in place of the four-column table | Deeper pages too: no boring tables | Jordan (2026-12-21, play faces) |
