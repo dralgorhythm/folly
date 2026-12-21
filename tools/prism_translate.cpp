@@ -474,6 +474,9 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
         v[pr::RATE] = (int16_t)clampTo(pr::RATE, std::round(P.gritRate * 0.01f));
         v[pr::GRIT_MIX] = (int16_t)clampTo(pr::GRIT_MIX, permille(P.gritMix));
         if (P.gritCompand > 0.0f || P.gritDrift > 0.0f || P.gritWow > 0.0f || P.gritLoopErr > 0.0f) gaps |= kGapGrit;
+        // a converter below the voice's rate folds everything over its half-rate down into the band: CATHODE's tables carry nothing past
+        // about sr/4, PRISM's oscillators run on, so the fold brings back a top CATHODE never had (Sampler Drift n64: +6..13 dB under 1 kHz)
+        if (P.gritRate < 44000.0f && P.gritMix > 0.0f) v[pr::HI_CUT] = (int16_t)clampTo(pr::HI_CUT, kx("PT_HC", 9500.0f));
     }
     // the amplitude envelope (both fall 60 dB over DECAY and RELEASE)
     v[pr::ATTACK] = (int16_t)clampTo(pr::ATTACK, P.atkMs);   // the lean attack is an RC curve toward 1.3, as ATK CURVE RC
