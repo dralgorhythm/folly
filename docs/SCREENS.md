@@ -39,4 +39,4 @@ table in Views.cpp.
 | STRING | EXCITE | BODY | COLOUR, COLOUR+ |
 | PRISM | OSC, OSC 2 | FILTER, AMP, FILTER 2 | COLOUR, LFO, LO-FI |
 
-Screens: 33. Deepest key: 3 faces (soft ceiling 3).
+Screens: 34. Deepest key: 3 faces (soft ceiling 3).

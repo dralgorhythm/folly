@@ -159,7 +159,7 @@ struct Block {
 // All-zero bytes are an idle voice: the pool zeroes a voice once when it binds it to a lane.
 struct Voice {
     uint32_t ph[kOscs];
-    float f2s[4];                      // FILTER 2's SVF state (LP24: two stages)
+    float f2s[kPoles];                 // FILTER 2's SVF state (LP24: two stages)
     lean::PdState pdS;                 // PD: the half-band's history (two steps a sample)
     uint32_t subPh, lfoPh, wobPh;      // the sub (an octave down), the LFO, PWM's and WAVETABLE's own slow LFO
     float subX, subY;                  // the sub's rotation (cos, sin), resynced to subPh on the control grid so no drift builds up
@@ -909,17 +909,36 @@ PRISM_COLD void setBlock(Voice& v, const Patch& P, const ModIn& mod, bool card, 
     v.fenv *= P.fdecBlk;
 }
 
-// The voice after its oscillator: sub, noise, drive, the filter.
+// The sub and the noise into buf ahead of bodyBlock, and a copy in pre: FILTER 2 in parallel, where both filters take the same input
+// (CATHODE drives each on its own). A pass of its own, so a voice without it pays nothing.
+__attribute__((noinline)) void mixBlock(Voice& v, const Patch& P, float* buf, float* pre, int m) {
+    const float sc = v.b.subC, ss = v.b.subS, sub = P.sub, noise = P.noise;
+    float sy = v.subY, sx = v.subX;
+    uint32_t seed = v.seed;
+    for (int j = 0; j < m; ++j) {
+        float x = buf[j];
+        if (sub > 0.0f) {
+            const float nx = sx * sc - sy * ss;
+            sy = sy * sc + sx * ss; sx = nx;
+            x += sub * sy;
+        }
+        if (noise > 0.0f) x += noise * dsp::white(seed);
+        buf[j] = pre[j] = x;
+    }
+    v.subX = sx; v.subY = sy; v.seed = seed;
+}
+
+// The voice after its oscillator: sub, noise, drive, the filter. mixed: the sub and the noise are in buf already (mixBlock).
 // kType: kLadder, kAcid, or kLp for the whole SVF family (mode picks its output: one branch a sample, half the code of one copy per output).
 template <int kType>
-__attribute__((noinline)) void bodyBlock(Voice& v, const Patch& P, int mode, float* buf, int m, float* pre = nullptr) {
+__attribute__((noinline)) void bodyBlock(Voice& v, const Patch& P, int mode, float* buf, int m, bool mixed) {
     const Block& b = v.b;
     float s0 = v.s[0], s1 = v.s[1], s2 = v.s[2], s3 = v.s[3], dcx = v.dcx, dcy = v.dcy;
     uint32_t seed = v.seed;
     // the sub is a pure sine: a rotation stepped by a multiply
     float sy = v.subY, sx = v.subX;
     const float sc = b.subC, ss = b.subS;
-    const float sub = P.sub, noise = P.noise, drive = b.drive, driveNorm = b.driveNorm, dcR = b.dcR;   // locals: buf is a float*, so the
+    const float sub = mixed ? 0.0f : P.sub, noise = mixed ? 0.0f : P.noise, drive = b.drive, driveNorm = b.driveNorm, dcR = b.dcR;   // locals: buf is a float*, so the
     const float G = b.G, G2 = b.G2, G3 = b.G3, k = b.k, a1 = b.a1, a2 = b.a2, a3 = b.a3, norm = b.norm;   // compiler would reload fields
     const bool driven = P.drive > 0.0f;
     for (int j = 0; j < m; ++j) {
@@ -930,7 +949,6 @@ __attribute__((noinline)) void bodyBlock(Voice& v, const Patch& P, int mode, flo
             x += sub * sy;
         }
         if (noise > 0.0f) x += noise * dsp::white(seed);
-        if (pre) pre[j] = x;   // FILTER 2 in parallel: the input both filters see (CATHODE drives each filter on its own)
         if (driven) x = lean::tanhFast(x * drive) * driveNorm;
         float y;
         if (kType == kLadder) {
@@ -1171,12 +1189,13 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                 float ref[kCtl];
                 if (P.ceil) for (int j = 0; j < m; ++j) ref[j] = fabsf(buf[j]);
                 float pre[kCtl];
-                float* pp = P.f2Type && P.f2Par ? pre : nullptr;
-                if (ftype == kLadder) bodyBlock<kLadder>(v, P, ftype, buf, m, pp);
-                else if (ftype == kAcid) bodyBlock<kAcid>(v, P, ftype, buf, m, pp);
-                else if (ftype == kClassic) bodyBlock<kClassic>(v, P, ftype, buf, m, pp);
-                else bodyBlock<kLp>(v, P, ftype, buf, m, pp);
-                if (P.f2Type) f2Block(v, P, buf, pp, m);
+                const bool par = P.f2Type && P.f2Par;
+                if (par) mixBlock(v, P, buf, pre, m);
+                if (ftype == kLadder) bodyBlock<kLadder>(v, P, ftype, buf, m, par);
+                else if (ftype == kAcid) bodyBlock<kAcid>(v, P, ftype, buf, m, par);
+                else if (ftype == kClassic) bodyBlock<kClassic>(v, P, ftype, buf, m, par);
+                else bodyBlock<kLp>(v, P, ftype, buf, m, par);
+                if (P.f2Type) f2Block(v, P, buf, par ? pre : nullptr, m);
                 if (P.ceil) ceilBlock(v, P, ref, buf, m);
                 if (P.lowCut > 0.0f) lowCutBlock(v, buf, m);
             } else {
