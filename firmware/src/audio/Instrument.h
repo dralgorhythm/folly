@@ -24,6 +24,7 @@
 #if DBOY_LEAN
 #include "lean/LeanPart.h"
 #include "audio/EngineLanes.h"
+#include "audio/Listens.h"
 #endif
 namespace engines { struct EngineDesc; }
 #ifndef DBOY_OLD_ENGINE
@@ -273,6 +274,10 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     engines::ModIn mod_[app::kSounds] = {}; // each sound's bend, wheel and pressure, as its lane reads them
     uint32_t laneGen_[app::kSounds] = {};   // moves when a CATHODE sound's values or the tables move: its lane recompiles
     bool lean_ = DBOY_LEAN_DEFAULT != 0;
+    ListenHost listens_;                    // LISTEN (U05 #160): each lane's four columns into its ModIn::listen[], once a block
+    uint16_t lastBarPos_ = 0;               // world zero's bar position at the last block that read it (a fall is a bar line)
+    bool barPosValid_ = false;              // the last block read it (else no bar line is claimed)
+    void updateListens();
 #endif
     void ctlBend(int p, float v);
     void ctlWheel(int p, float v);
