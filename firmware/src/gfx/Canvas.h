@@ -62,6 +62,7 @@ class Canvas {
     // hashes only the tiles whose signature moved. A command's footprint here is never smaller than what raster() draws.
     void signatures(uint32_t* sig, int tileW, int tileH, int tilesX, int tilesY) const;
     bool overflowed() const { return overflow_; }
+    int cuts() const { return cuts_; }   // texts cut with an ellipsis since begin(): the screen tests hold a ceiling on them (a label that doesn't fit)
     size_t used() const { return len_; }
 
    private:
@@ -89,6 +90,7 @@ class Canvas {
     uint8_t* arena_;
     size_t cap_, len_ = 0;
     bool overflow_ = false;
+    uint16_t cuts_ = 0;
     uint16_t bg_ = 0;
     const Backdrop* bd_ = nullptr;   // drawn instead of bg_ when set
     int16_t clips_[8][4];
