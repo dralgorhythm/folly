@@ -45,6 +45,7 @@ class FxSection {
     void setDuck(float releaseMs, float depth01) { duck_.set(releaseMs, depth01); }
     float duckLevel() const { return duck_.level(); }
     void skipDuckHits() { duck_.endCall(); }   // a block the section sat out: its starts are over
+    void leaveCompOut(bool on) { if (on != compOut_) { compOut_ = on; degDirty_ = true; } }   // a stem: COMP is the mix's, and one lane alone would work it differently
     // PUNCH on the whole mix, after the returns and before COMP (fx/FxPunch.h): amount -1000..1000, 0 off; reso 0..1000
     // (the project's PUNCH arrives through apply(): these are the direct hooks for tests and the browser, overwritten by the next apply)
     void setPunch(int amount, int reso) { punch_.set(amount, reso); }
@@ -107,6 +108,7 @@ class FxSection {
     FxReverb reverb_;
     FxChorus chorus_;
     FxComp comp_;
+    bool compOut_ = false;
     void bindAmps();   // frees the slots whose amp is off and faded, gives free slots to the parts that want one, pushes the settings
     AmpSettings ampSet_[kSounds];   // each part's amp as the settings and the ladder ask for it
     bool wantsAmp_[kSounds] = {};   // the project turns the part's amp on (whatever the ladder has bypassed)
