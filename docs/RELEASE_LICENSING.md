@@ -51,14 +51,14 @@ that talk to it over MIDI or files. What it forbids: shipping a binary without t
    site are both object code. Simplest compliant route (§6d): publish the source at the same place as the
    download, for as long as the binary is offered. Either make the repository public and link the exact release
    tag from the download page and LICENSES.txt, or put `<name>-<version>-source.zip` (a `git archive` of the tag)
-   next to each `.bin`. Today LICENSES.txt, the manual's credits chapter and the install page point at
-   `github.com/usandfrost/Nemesis`; that is Ulf's source, not ours, so it does not satisfy us.
+   next to each `.bin`. LICENSES.txt, the manual and the credits page point at our repository,
+   which is private today: that link has to open before a binary goes out.
 2. **Complete Corresponding Source** means everything needed to rebuild the shipped bytes: CMake files, the
    linker script, `tools/make_*`, and the generators of checked-in tables (`gen_fonts.py`, `gen_boot_image.py`,
    `gen_theory.mjs`, `bake_pack.py`). `ref/upstream` is not needed for a build, so it stays private. Before the
    first release, prove it: a clean clone builds a byte-identical `.bin` with `make_install_zip.sh`.
 3. **Modification notice** (§5a): the work must say it was modified and when. `THIRD_PARTY_NOTICES.md` now does;
-   LICENSES.txt and the manual's credits chapter must say the same at the rename.
+   LICENSES.txt, the manual and the credits page say the same (R05 #321).
 4. **Installation Information** (§6, User Products): the firmware is made for a consumer device, so we must tell
    users how to install a modified build. `docs/INSTALL.txt` (SD card) plus `docs/BRINGUP.md` cover it; the stock
    bootloader checks no signature, so no keys are owed. Keep both in every source release.
@@ -118,9 +118,9 @@ new engines) the figure drops sharply, because it is half the firmware.
 
 | # | Gap | Fixed here | Closes in |
 |---|---|---|---|
-| 1 | No §5a modification notice | yes, `THIRD_PARTY_NOTICES.md` | LICENSES.txt + manual at the rename (R02-R05) |
+| 1 | No §5a modification notice | yes, `THIRD_PARTY_NOTICES.md` | done: LICENSES.txt, the manual and `credits.html` (R05 #321) |
 | 2 | Notices did not list the Bright Sky pack, the DSP fork's origin, the CATHODE content or the boot image | yes | |
-| 3 | Source URL points at Ulf's repo; our repo is private | no | release step: public repo or source zip (b1) |
+| 3 | Our repo is private, so the source URL (ours since R05) opens for nobody | URL yes | release step: public repo or source zip (b1) |
 | 4 | SysEx `0x7D` in a public product | yes: the protocol is gone | WB01 #342 |
 | 5 | Codec files (`codec/Dac.*`, `SGTL5000.h`, 98% Randomwaves) have no header naming MIT | no: firmware edit, costs a CI run for a comment | next PR that touches `codec/` |
 | 6 | Stock MIT row says "the set-up code ... that follows it": vague | no | list files after diffing against Randomwaves' published source |

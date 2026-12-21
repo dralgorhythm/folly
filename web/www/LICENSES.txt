@@ -4,7 +4,11 @@ Folly is free software, given as it is, with no warranty of any kind. You use it
 
 Folly's licence
 
-Folly is a modified version of Nemesis, which is copyright 2026 Ulf Sandfrost. You can redistribute it and change it under the GNU General Public License, version 3 or any later version, published by the Free Software Foundation. The full text is in COPYING.txt. Without warranty: see the licence. The source code is at https://github.com/usandfrost/Nemesis
+Folly is a modified version of Nemesis.
+
+Copyright (C) 2026 Ulf Sandfrost
+
+Nemesis beta 2 was imported on 2026-12-15 and has been changed since. You can redistribute it and change it under the GNU General Public License, version 3 or any later version, published by the Free Software Foundation. The full text is in COPYING.txt. Without warranty: see the licence. The source code is at https://github.com/dralgorhythm/drumboy-nemesis, whose history records every change and its date.
 
 The parts below keep their own licences.
 
@@ -13,7 +17,8 @@ What is in the firmware and whose it is
 The firmware (Drumboy_Pro_Fw_Folly_...bin, in the install package) also holds:
 
 - The Drumboy Pro stock firmware, by Randomwaves: the board's start-up, the display's start-up sequence, the audio codec driver and the set-up of the chip's peripherals. MIT licence, below.
-- Plaits and stmlib, by Emilie Gillet: part of the sound engine. MIT licence, below.
+- Chord and scale tables from tonal.js, by danigb. MIT licence, below.
+- The Constellation world's stars, from the HYG database v4.1, by David Nash (astronexus): the brightest stars, their positions, magnitudes and colours only. Creative Commons BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
 - The STM32H7 HAL and the code STM32CubeMX generates, by STMicroelectronics: BSD-3-Clause licence, below.
 - The STM32H7 device headers, by STMicroelectronics, and CMSIS, by Arm Limited: Apache License 2.0.
 - FatFs, by ChaN, with portions by STMicroelectronics: the FatFs licence, below.
@@ -23,11 +28,21 @@ The full texts of the Apache License 2.0 and of the two fonts' licences are at t
 
 What is in this website and whose it is
 
-Plaits and stmlib, by Emilie Gillet, are part of the sound engine in drumboy.wasm and drumboy_hr.wasm, under the MIT licence, below.
+drumboy.wasm and drumboy_hr.wasm are Folly built for the browser. They hold the chord tables and the stars named above, under the same licences.
 
 The wavetable banks in data/banks are by Ulf Sandfrost, with changes since, under the GNU General Public License version 3 or later: COPYING.txt
 
 Jersey 10 is the font, under the SIL Open Font License 1.1: fonts/OFL-Jersey10.txt
+
+What is on the card and whose it is
+
+- The Bright Sky pack: star and sky-culture data from the HYG database v4.1, by David Nash (astronexus), and from Stellarium's sky cultures, by its team and contributors. Creative Commons BY-SA 4.0. The names are in the pack's CREDITS.TXT.
+- The ATTIC samples, from the Versilian Community Sample Library, by Sam Gossner and contributors. Creative Commons CC0 1.0. Each file's source is in the pack's CREDITS.TXT.
+- The wavetable banks and the presets that came from Nemesis, by Ulf Sandfrost, with changes since: GNU General Public License version 3 or later.
+
+Where the engines come from
+
+Nemesis's sound engine used Plaits and stmlib, by Emilie Gillet. Folly's engines were written new and that code is not in the firmware or the website any more. The source code keeps it, for tests only, so its notice stays here.
 
 
 The Drumboy Pro stock firmware
@@ -76,6 +91,31 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+
+tonal.js
+
+The MIT License (MIT)
+
+Copyright (c) 2015 danigb
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 
 The STM32H7 HAL and the code STM32CubeMX generates
