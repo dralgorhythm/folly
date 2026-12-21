@@ -68,6 +68,18 @@ def main():
     with open(os.path.join(a.out, "report.tsv"), newline="") as fh:
         rows = list(csv.DictReader(fh, delimiter="\t"))
 
+    # listening calls (Jordan rules them, the grader stays as it is): a row waived there counts as passing; "pending" counts nothing
+    waived = set()
+    with open(os.path.join(ROOT, "tools/cathode_waivers.tsv"), newline="") as fh:
+        for w in csv.DictReader(fh, delimiter="\t"):
+            if w["ruling"] != "pending":
+                waived.add((w["source"], w["id"]))
+    for x in rows:
+        if x["pass"] != "yes" and (x["source"], x["id"]) in waived:
+            x["pass"] = "yes"
+            x["reason"] = "waived (tools/cathode_waivers.tsv)"
+    waivedRows = sum(x["reason"] == "waived (tools/cathode_waivers.tsv)" for x in rows)
+
     def passed(rs, col=None):
         if col is None:
             return sum(x["pass"] == "yes" for x in rs)
@@ -82,7 +94,7 @@ def main():
           "release window let off (PR 524). `strict` is without the let-off; `wide` is the 512-sample envelope the PRISM thread proposed "
           "(reported, not counted).", "",
           f"**Gate: {passed(presets)} of {len(presets)} presets pass ({pct(passed(presets), len(presets))})**, card files and built-in presets "
-          f"together. Strict: {passed(presets, 'strict')}. Wide envelope: {passed(presets, 'wide')}. Factory lanes: {passed(lanes)} of {len(lanes)}.", "",
+          f"together. Strict: {passed(presets, 'strict')}. Wide envelope: {passed(presets, 'wide')}. Factory lanes: {passed(lanes)} of {len(lanes)}. Waived by a listening call: {waivedRows}.", "",
           "| source | presets | pass | strict | wide |", "|---|---|---|---|---|"]
     by = collections.OrderedDict()
     for x in rows:

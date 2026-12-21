@@ -22,14 +22,14 @@ cathode-pd-reedlp 22050 e4b79bbf468afe63 exact
 cathode-pd-screamlp 22050 407588872fc2265b exact
 cathode-pd-sovietlp 22050 f28724ec0886ac47 exact
 cathode-pd-statelp 22050 5e53a1b3ffe75bc3 exact
-exact-v10 176384 c5ade1c4fdfca5ff exact
+exact-v10 176384 10bb8f12b437a12c exact
 factory-demo 176384 013c383da58a129f exact
-factory-maschine 176384 88a6d76ef07be1e1 exact
+factory-maschine 176384 324def7b5574d077 exact
 factory-techno 176384 5e3b536bc9fd74a9 exact
 fx-amp 132288 4d730ec1cc3caf37 exact
 fx-chorus 132288 316ffaeebd5fc880 exact
 fx-comp 132288 46c0e02909d60733 exact
-fx-delay 132288 27cd9016e91c3a6a exact
+fx-delay 132288 a5c5ea9ff5a126dc exact
 fx-reverb 132288 8243a702d5ed11b1 exact
 lean-10 44096 bda2502082d942c3 exact
 lean-119 44096 6bbce207ef6c8acb exact
@@ -39,5 +39,5 @@ lean-52 44096 1c0caed7ed082e47 exact
 lean-62 44096 e8e4a55ecd09fe7f exact
 lean-77 44096 9de41b6992835d87 exact
 lean-91 44096 9fc7fd311a97c88f exact
-presets-library 8819200 ef95808d9eb86f7a exact
+presets-library 8819200 2d00d61889aaea7a exact
 sampler-drums 132288 8f65bb490cf9bc47 exact
