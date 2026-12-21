@@ -98,9 +98,10 @@ void FxSection::apply(const FxSettings& fx, int bpm) {
         const int16_t* a = fx.amp[p];
         AmpSettings& st = ampSet_[p];
         st.model = a[0];
+        st.lite = false;
         wantsAmp_[p] = a[0] != 0;   // the project's amp, before the ladder: a part whose amp the governor bypassed keeps its slot
         if (((degAmp_[p] >> 10) & 1) || ((insertOff_ >> p) & 1u)) st.model = 0;   // AmpOff, or MIDI switched the insert off
-        else if (((degAmp_[p] >> 9) & 1) && st.model > 1) st.model = 1;  // AmpToClean
+        else if ((degAmp_[p] >> 9) & 1) st.lite = true;                    // AmpLite: the same model in the short chain
         st.drive = R(FX_AMP, a, 1) / 100.0f;
         st.bassDb = R(FX_AMP, a, 2);
         st.midDb = R(FX_AMP, a, 3);
