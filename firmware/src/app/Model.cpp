@@ -1,5 +1,7 @@
 #include "app/Model.h"
 
+#include "app/Kit.h"
+
 #include "app/SampleLib.h"
 #include "core/ParamDef.h"
 #include "engines/ColourParams.h"   // COLOUR's parameter indices (the enum only: the model links no engine code)
@@ -886,4 +888,27 @@ void refreshIdle(Project& pj, uint32_t busy) {
 }
 
 }  // namespace v10
+
+// ---- kits (app/Kit.h)
+void kitOf(const Project& pj, const char* name, Kit& out) {
+    memset(out.name, 0, sizeof(out.name));
+    strncpy(out.name, name, sizeof(out.name) - 1);
+    memcpy(out.sounds, pj.sounds, sizeof(out.sounds));
+    out.fx = pj.fx;
+}
+
+void applyKit(Project& pj, const Kit& k) {
+    for (int l = 0; l < cap::kLanes; ++l) {
+        Sound& s = pj.sounds[l];
+        const uint8_t ch = s.midiCh, note = s.midiNote, mute = s.mute;
+        if (s.engine != k.sounds[l].engine)
+            for (Ground& g : pj.grounds) clearLaneEngineLocks(g, l);
+        s = k.sounds[l];
+        s.midiCh = ch;
+        s.midiNote = note;
+        s.mute = mute;
+    }
+    pj.fx = k.fx;
+}
+
 }  // namespace app

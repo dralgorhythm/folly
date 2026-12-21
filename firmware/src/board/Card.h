@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "app/Kit.h"
 #include "app/Model.h"
 #include "app/SampleLib.h"
 #include "app/Params.h"
@@ -69,6 +70,11 @@ class Card {
     // writes it). At boot, before openPool: the lowest cap::kBackdrops ids are read whole into SDRAM, in ascending order, and stay there; a damaged
     // file, or one past the shelf, is counted in shelf.skipped. Returns how many are on the shelf. Never during play.
     int loadBackdrops(gfx::BackdropShelf& shelf);
+
+    // ---- kits: /CATHODE/KITS/*.KIT (app/Kit.h, C07 #335). At start-up, never during play: the first cap::kKitBank files by name are read
+    // into the bank (a project file renamed .KIT reads as a kit too); a damaged one, or one past the bank, is counted in `skipped`. Returns
+    // how many are in the bank. `scratch`: a whole project, which every read goes through.
+    int loadKits(app::KitBank& bank, app::Project& scratch, const app::SampleLib& lib, int* skipped = nullptr);
 
     // ---- the preset library: /CATHODE/PRESETS/*.PRS and INDEX.PIX (app::presetsOpen reads them through this)
     app::PresetStorage& presets();

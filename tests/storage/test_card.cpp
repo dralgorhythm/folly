@@ -12,9 +12,11 @@
 #include "app/Params.h"
 #include "app/PresetFile.h"
 #include "app/Roles.h"
+#include "app/Kit.h"
 #include "app/ProjectFile.h"
 #include "board/Card.h"
 #include "board/CardSoak.h"
+#include "engines/ColourParams.h"
 #include "fatfs.h"
 #include "memory/SdramHeap.h"
 
@@ -1092,6 +1094,66 @@ static void testBackdrops() {
            ff.size() + sand.size());
 }
 
+// Kits (app/Kit.h, C07 #335): /CATHODE/KITS/*.KIT read into the bank at boot in name order, whatever the directory's; a damaged file, another
+// kind of file and one past the bank are skipped; nothing is written.
+static std::vector<uint8_t> kitBytes(const char* name, int pan) {
+    struct : ByteSink {
+        std::vector<uint8_t> b;
+        bool write(const void* d, size_t n) override { b.insert(b.end(), (const uint8_t*)d, (const uint8_t*)d + n); return true; }
+    } sink;
+    makeNewProject(*scratch);
+    scratch->sounds[2].colour[engines::colour::PAN] = (int16_t)pan;
+    static Kit k;
+    kitOf(*scratch, name, k);
+    CHECK(writeKit(k, sink));
+    return sink.b;
+}
+static void testKits() {
+    static Kit mem[cap::kKitBank];
+    KitBank bank;
+    bank.init(mem, cap::kKitBank);
+    const std::vector<uint8_t> zed = kitBytes("ZED", -200), amber = kitBytes("AMBER", 300);
+    std::vector<uint8_t> bad = amber;
+    bad[bad.size() - 3] ^= 0x10;
+    baseCard();
+    static FATFS fs;
+    CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
+    CHECK(f_mkdir("CATHODE/KITS") == FR_OK);
+    putFile("CATHODE/KITS/ZED.KIT", zed);
+    putFile("CATHODE/KITS/amber.kit", amber);
+    putFile("CATHODE/KITS/BROKEN.KIT", bad);
+    putFile("CATHODE/KITS/NOTES.TXT", amber);
+    f_mount(nullptr, SDPath, 0);
+    std::vector<uint8_t> before(sd::image(), sd::image() + (size_t)sd::sectors() * 512);
+    CHECK(boot());
+    sd::resetCounts();
+    int skipped = -1;
+    CHECK(board::card.loadKits(bank, *scratch, *lib, &skipped) == 2);
+    CHECK(skipped == 1);
+    CHECK(!strcmp(bank.at(0).name, "ZED") && !strcmp(bank.at(1).name, "AMBER"));   // by file name: ZED.KIT sorts before amber.kit
+    CHECK(bank.at(0).sounds[2].colour[engines::colour::PAN] == -200 && bank.at(1).sounds[2].colour[engines::colour::PAN] == 300 && bank.find("AMBER") == 1);
+    CHECK(sd::stats.sectorsWritten == 0);
+    CHECK(memcmp(before.data(), sd::image(), before.size()) == 0);
+    // more than the bank holds, written last name first: the first names load
+    baseCard();
+    CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
+    CHECK(f_mkdir("CATHODE/KITS") == FR_OK);
+    for (int i = cap::kKitBank + 2; i >= 0; --i) {
+        char p[40];
+        snprintf(p, sizeof p, "CATHODE/KITS/K%02d.KIT", i);
+        putFile(p, zed);
+    }
+    f_mount(nullptr, SDPath, 0);
+    CHECK(boot());
+    CHECK(board::card.loadKits(bank, *scratch, *lib, &skipped) == cap::kKitBank);
+    CHECK(skipped == 3);
+    // no folder: an empty bank
+    baseCard();
+    CHECK(boot());
+    CHECK(board::card.loadKits(bank, *scratch, *lib, &skipped) == 0 && skipped == 0);
+    printf("  card: kits read at boot in name order (%zu bytes each), damaged, foreign and extra files skipped, nothing written\n", zed.size());
+}
+
 void testCard() {
     lib = new SampleLib;
     pj = new Project;
@@ -1112,4 +1174,5 @@ void testCard() {
     testDeleteDamaged();
     testExport();
     testBackdrops();
+    testKits();
 }
