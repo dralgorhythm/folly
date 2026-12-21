@@ -123,7 +123,7 @@ static constexpr BindDesc kBindDescs[] = {
     // MIXER: the selected sound's (arg)
     {BD::PartPrio, "PRIO ", REF(U8, x.pj.sounds[x.arg].priority), lim::kPrio.lo, lim::kPrio.hi, BF_PLACE | BF_PART | BF_STOPS, 3.0f, 0, 1, nullptr, showPrio},
     {BD::PartLevel, "LEVEL ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::LEVEL]), -600, 60, BF_FINE | BF_PART, 660.0f, -600, 5, nullptr, showLevel},
-    {BD::Master, "MASTER", REF(U8, x.pj.master), lim::kLevel.lo, lim::kLevel.hi, BF_FINE, 127.0f},
+    {BD::Master, "MAIN", REF(U8, x.pj.master), lim::kLevel.lo, lim::kLevel.hi, BF_FINE, 127.0f},
     {BD::PartVoices, "VOICES ", REF(U8, x.pj.sounds[x.arg].voices), 1, 8, BF_PLACE | BF_PART, 0.0f, 0, 1, hiVoices, nullptr, warnVoices},
     // REC: the take's settings
     {BD::RecGain, "GAIN", REF(U8, x.rec.gain), 0, 15, BF_RELISTEN, 15.0f, 0, 1, nullptr, showRecGain, dimLineIn},

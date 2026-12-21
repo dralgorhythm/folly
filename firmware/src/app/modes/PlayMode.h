@@ -5,14 +5,12 @@
 
 namespace app {
 
-// PLAY, the main screen: tempo, swing, what plays the lane's sound (synth or sample), the pattern, and the lane's root, level, length and hits. No view-state of its own:
+// PLAY (HOME), the main screen: tempo, swing, the Ground's ENERGY and the MAIN level (design 5; P03 FILL), and the lane's root, level, length and hits.
+// The sound's engine is swapped from FILE; the Ground from SHIFT + the arrows. No view-state of its own:
 // the lane on screen is the panel's (PanelState::sel). Its keys are the lane-picking ones: the arrows and UP/DOWN walk the lanes, L comes home.
 // TEMPO and SWING (shared with PROJECT) and ROOT, LENGTH and HITS (shared with STEP) stay in Ui's switches.
 class PlayMode final : public ModeController {
    public:
-    // this mode's own knobs (Bind::id): its vocabulary, read by nobody else. They start at B::Mode, past the shared tags (Binding.h)
-    enum Tag : int16_t { PlayedBy = B::Mode, PatternSel };
-
     explicit PlayMode(Panel& p) : p_(p) {}
 
     void bindings(Bind out[8]) const override;
