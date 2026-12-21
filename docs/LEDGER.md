@@ -44,27 +44,28 @@ SDRAM spends (not gated; the heap never frees, so each is taken once at boot): P
 
 ## Screens
 
-Tiles (32 x 20 px, what the board's `Lcd::present()` sends) changed in the worst frame of each view **while playing**,
-counted by the board's own presenter on the host's fake bus (`tests/app/test_screen_budget.cpp`: two bars at 30 frames a second; the frame of a key press is exempt; the
+The bus cost of the worst frame of each view **while playing**, in tiles (32 x 20 px): since W16 the board's `Lcd::present()` sends each
+changed tile as the window around what changed in it, so a frame costs its pixels sent plus 24 a window (the window's set-up), over 664
+(a whole tile, so a whole tile still counts 1); the test also prints how many tiles changed. Counted by the board's own presenter on the host's fake bus (`tests/app/test_screen_budget.cpp`: two bars at 30 frames a second; the frame of a key press is exempt; the
 FILTER row turns an encoder every frame). Design L19 sets the direction: about 60 tiles a frame during play, no idle
 animation. **Budgets ratchet down only**: lower a row when a change beats it (the test prints the new number); raising
 one needs a manifest file in [docs/manifest/](manifest/README.md).
 
-<!-- tests/app/test_screen_budget.cpp reads this table: view, budget (tiles in the worst frame). -->
+<!-- tests/app/test_screen_budget.cpp reads this table: view, budget (the worst frame's bus cost, in tiles). -->
 | View | Budget (tiles) | Today |
 |---|---:|---|
-| PLAY playhead | 46 | one tick per lane on its own track (U01b, HOME C), the lane pill's lit lane marks and the BAR capsule's beat (U05) |
-| STEP playhead | 40 | the BAR capsule's beat (U05) |
+| PLAY playhead | 41 | one tick per lane on its own track (U01b, HOME C), the lane pill's lit lane marks and the BAR capsule's beat (U05) |
+| STEP playhead | 34 | the BAR capsule's beat (U05) |
 | tracker playhead | 61 | two full strips (the playing row moves), the BAR capsule's beat (U05) |
-| FILTER turn | 169 | the filter graph redraws on every detent; the turned knob's capsule lights (U05) |
-| WORLD fireflies | 71 | U05: the BAR capsule's beat; U04: the clusters' glows step as they near a flash (4 sizes), the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
-| WORLD sandpile | 60 | U04: a grain changes one dune; a toppling throws a dust puff; the hopper moves to the grain's site |
-| WORLD ringing | 31 | S03 Bell Tower: a row moves the row mark on the pinned lead and the struck bell swings mouth up; the lead itself is static |
-| WORLD loom | 172 | S05 Warp and Weft: a pick is ~70-90 (one cloth row, the eight heddles, the pencil draft, the shuttle); the worst is the bar's wind-on, which redraws the cloth (L19 aim ~60: over) |
-| WORLD aftershock | 52 | S02 Echo Hall: stone walls and the listener are static; the front's ripple arcs and three echoes move out and home (#587) |
-| WORLD constellation | 31 | S06 Night Map: the line moves across a fixed sky and lights the stars it crosses (a lit star is a sparkle, #588) |
-| WORLD tombola | 29 | S07 Raffle: the beads, the gravity arrow (a click at a time), the struck wall's sparks (#590); the hexagon is fixed |
-| WORLD traffic | 156 | S08 Rush Hour: every car on both roads hops a cell each step (gliding cost more, W08); ~150 a step (L19 aim ~60: over) |
+| FILTER turn | 168 | the filter graph redraws on every detent; the turned knob's capsule lights (U05) |
+| WORLD fireflies | 21 | U05: the BAR capsule's beat; U04: the clusters' glows step as they near a flash (4 sizes), the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
+| WORLD sandpile | 43 | U04: a grain changes one dune; a toppling throws a dust puff; the hopper moves to the grain's site |
+| WORLD ringing | 25 | S03 Bell Tower: a row moves the row mark on the pinned lead and the struck bell swings mouth up; the lead itself is static |
+| WORLD loom | 152 | S05 Warp and Weft: a pick is ~70-90 (one cloth row, the eight heddles, the pencil draft, the shuttle); the worst is the bar's wind-on, which redraws the cloth (L19 aim ~60: over) |
+| WORLD aftershock | 30 | S02 Echo Hall: stone walls and the listener are static; the front's ripple arcs and three echoes move out and home (#587) |
+| WORLD constellation | 19 | S06 Night Map: the line moves across a fixed sky and lights the stars it crosses (a lit star is a sparkle, #588) |
+| WORLD tombola | 26 | S07 Raffle: the beads, the gravity arrow (a click at a time), the struck wall's sparks (#590); the hexagon is fixed |
+| WORLD traffic | 102 | S08 Rush Hour: every car on both roads hops a cell each step (gliding cost more, W08); ~150 tiles change a step, ~100 in bus cost since W16 (L19 aim ~60: over) |
 
 ## Kernels
 
