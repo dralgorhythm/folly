@@ -18,13 +18,14 @@
 #include "app/Temp.h"
 #include "app/Transport.h"
 #include "app/roles/EngineControl.h"
+#include "core/Cold.h"
 
 namespace app {
 
 // ---- the audio interrupt (Sequencer::kitLand), or the main loop under an AudioHold
 // Kit `k` onto the project, clearing the engine locks of the lanes it changes the engine of in the Grounds that can play next. Returns
 // those lanes. Bounded: ten sound copies, the effects, at most two lock-pool passes, the card table's moves.
-inline uint16_t landKit(Project& pj, Transport& tp, const Kit& k) {
+DBOY_COLD inline uint16_t landKit(Project& pj, Transport& tp, const Kit& k) {
     const uint16_t lanes = kitEngineLanes(pj, k);
     for (int l = 0; l < cap::kLanes; ++l) putKitSound(pj.sounds[l], k.sounds[l]);
     pj.fx = k.fx;

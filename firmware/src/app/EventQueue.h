@@ -2,6 +2,7 @@
 #define __APP_EVENTQUEUE_H
 
 #include <stdint.h>
+#include "core/Cold.h"
 
 // The sequencer's event queue as a data structure, and nothing else: N events kept in the slots they were given, a binary heap of slot numbers
 // ordered by (at, seq), and the list of slots handed back. Push and pop are O(log n), and a sift moves bytes, not events (K2: with 128-byte
@@ -56,7 +57,7 @@ public:
     }
 
     // takes heap position i off the heap and gives its slot back
-    void removeAt(int i) {
+    DBOY_COLD void removeAt(int i) {
         const uint8_t slot = heap_[i], last = heap_[--count_];
         if (i < count_) {   // the last one fills the hole: up if it is earlier than the hole's parent, else down
             int j = i;
@@ -68,7 +69,7 @@ public:
     }
 
     // after the caller changed `at` on events in place: the heap again (seq is kept, so equal times keep their order)
-    void reorder() {
+    DBOY_COLD void reorder() {
         for (int i = count_ / 2 - 1; i >= 0; --i) sink(i, heap_[i]);
     }
 

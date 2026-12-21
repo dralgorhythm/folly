@@ -7,6 +7,7 @@
 #include "app/Model.h"
 #include "app/Transport.h"
 #include "core/Landing.h"
+#include "core/Cold.h"
 
 namespace app {
 
@@ -20,7 +21,7 @@ class Landings {
     // A step line `place` steps into the Ground: `fn(landing)` for each change due on it, in the order they were posted. `all`: every change
     // now (the sequencer has stopped: nothing waits for a bar that will not come).
     template <class Fn>
-    void land(uint32_t place, bool all, Fn&& fn) {
+    DBOY_COLD void land(uint32_t place, bool all, Fn&& fn) {
         int k = 0;
         for (int i = 0; i < n_; ++i) {
             if (all || core::onGrid(place, due_[i].grid)) fn(due_[i]);
@@ -30,7 +31,7 @@ class Landings {
     }
     // The same for the changes `want(landing)` picks; the others wait as they were.
     template <class Want, class Fn>
-    void landIf(uint32_t place, bool all, Want&& want, Fn&& fn) {
+    DBOY_COLD void landIf(uint32_t place, bool all, Want&& want, Fn&& fn) {
         int k = 0;
         for (int i = 0; i < n_; ++i) {
             if (want(due_[i]) && (all || core::onGrid(place, due_[i].grid))) fn(due_[i]);
