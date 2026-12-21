@@ -47,6 +47,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     ~Instrument() override;   // what init allocated (the board never destroys it; the host tests make hundreds)
     // The share of the last block's budget that rendering took (0..1+); the board passes the cycle counter's reading.
     void setLoadSource(float (*fn)()) { loadFn_ = fn; }
+    // The card's wavetable banks (audio/WaveBanks.h) the engine lanes read; a PRISM lane recompiles when their gen() moves (a bank landed or went).
+    void setBanks(const WaveBanks* banks);
     void setClockMs(uint32_t (*fn)()) { msFn_ = fn; }
     // MIDI: the queue the UART fills (drained at the start of every block, so a note lands within one block) and the function that
     // sends a 3-byte message (called from the audio interrupt). Lanes play and send on their channels (Project::midi, app/MidiMap.h).
@@ -300,6 +302,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
 
     SharedTables* tables_ = nullptr;
     uint32_t tablesSeen_ = 0;       // SharedTables::bankGen as the last block saw it
+    const WaveBanks* banks_ = nullptr;
+    uint32_t banksSeen_ = 0;        // WaveBanks::gen() as the last block saw it
 #if DBOY_OLD_ENGINE
     CathodePart cathode_[app::kSounds];
 #endif

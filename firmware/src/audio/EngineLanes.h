@@ -22,6 +22,8 @@ namespace app { class SampleLib; }
 
 namespace audio {
 
+class WaveBanks;
+
 class EngineLanes {
    public:
     static constexpr int kSeg = 16;               // the contract's longest segment
@@ -30,6 +32,8 @@ class EngineLanes {
     // `pool`: the shared voices (the instrument's). Arenas for engines that ask for one are taken here, sized to the largest registered engine's
     // or `arenaBytes` if more (the host's own rows: audio/HostRows.h). A row asking for more than that binds silent.
     void init(float sampleRate, VoicePool* pool, const SharedTables* tables, const app::SampleLib* samples, uint32_t arenaBytes = 0);
+    // The card's wavetable banks (audio/WaveBanks.h) every lane's HitCtx carries; null: none. The host recompiles a lane when their gen() moves.
+    void setBanks(const WaveBanks* banks) { banks_ = banks; for (Lane& L : lanes_) L.ctx.banks = banks; }
     ~EngineLanes() { for (Lane& L : lanes_) delete[] static_cast<unsigned char*>(L.arena); }
 
     // The sound a lane plays: its engine id (an id this build lacks, or kNoUnit, plays silent), its values (the engine's own, by ParamDef index)
@@ -134,6 +138,7 @@ class EngineLanes {
     void renderVoices(Lane& L, float* l, float* r, int n);
 
     float sr_ = 44100.0f;
+    const WaveBanks* banks_ = nullptr;
     uint32_t arenaBytes_ = 0;
     bool faderOutside_ = false;
     VoicePool* pool_ = nullptr;

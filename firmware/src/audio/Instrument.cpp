@@ -1,5 +1,6 @@
 #include "audio/Instrument.h"
 
+#include "audio/WaveBanks.h"
 #include "audio/HostRows.h"
 #include "engines/Cathode.h"
 #include "engines/ColourParams.h"
@@ -351,6 +352,10 @@ void Instrument::syncParts() {
         fx_.setDegrade(actionsAt(ladder_.steps, ladder_.count, level_, kSounds), am);
     }
     const bool tablesMoved = tables_->bankGen != tablesSeen_;   // a bank came or went: each voice sets its waves again
+    const uint32_t banksGen = banks_ ? banks_->gen() : 0u;
+#if DBOY_LEAN
+    const bool banksMoved = banksGen != banksSeen_;              // a card bank landed or went: a PRISM lane takes its Ref again
+#endif
     for (int i = 0; i < kSounds; ++i) {
         const core::UnitId kind = snd::kind(*pj_, i);
         const int voices = snd::voices(*pj_, i);
@@ -427,7 +432,7 @@ void Instrument::syncParts() {
         }
         else if (lean_ && kind != core::unit::Sampler) {   // an engine row (DRUM, METAL, FM, MODAL, STRING...): its lane plays it through the C3 host
             if (const engines::EngineDesc* row = audio::rowOf(kind)) {
-                if ((moved >> i) & 1) ++laneGen_[i];
+                if (((moved >> i) & 1) || (banksMoved && kind == core::unit::Prism)) ++laneGen_[i];
                 lanes_->bind(i, row, res_.eff(i).params, res_.eff(i).colour, voices < 1 ? 1 : voices, laneGen_[i]);   // (moved covers COLOUR)
             } else lanes_->bind(i, kind, nullptr, nullptr, 1, laneGen_[i]);   // an id this build lacks: silent
             lanes_->shed(i, shedEngine_[i], shedColour_[i]);   // the governor's detail rungs (CostBridge laneDetails: COLOUR's, then the row's own)
@@ -441,6 +446,15 @@ void Instrument::syncParts() {
         fx_.setDuckAmount(i, i == duckSource_ ? 0.0f : (float)res_.eff(i).colour[engines::colour::DUCK] * 0.001f);   // (what plays, overlays on; the source never ducks itself)
     }
     tablesSeen_ = tables_->bankGen;
+    banksSeen_ = banksGen;
+}
+
+void Instrument::setBanks(const WaveBanks* banks) {
+    banks_ = banks;
+    banksSeen_ = banks ? banks->gen() : 0u;
+#if DBOY_LEAN
+    if (lanes_) lanes_->setBanks(banks);
+#endif
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
