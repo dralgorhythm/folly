@@ -54,9 +54,9 @@ float FxChorus::process(const float* inL, const float* inR, float* outL, float* 
     const float* in[2] = {inL, inR};
     float* out[2] = {outL, outR};
     float peak = 0.0f;
-    float* const ring[2] = {ring_[0], ring_[1]};
+    float* const ring[2] = {ring_[0], ring_[1]};   // count-ok: left, right
     const float fb = fb_, hpA = hpA_, msToS = sr_ * 0.001f, lag = 0.5f * width_, inc = inc_;
-    float hp[2] = {hpState_[0], hpState_[1]}, lp[2] = {lp_[0], lp_[1]};
+    float hp[2] = {hpState_[0], hpState_[1]}, lp[2] = {lp_[0], lp_[1]};   // count-ok: left, right
     int w = w_;
     for (int i0 = 0; i0 < n; i0 += kCtl) {
         // a control block: the glides and the LFO at its two ends, the read point and the return a straight line between them
