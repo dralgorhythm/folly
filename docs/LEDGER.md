@@ -114,6 +114,17 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | engine.prism.supersaw | 9223 | PRISM, SUPERSAW: HYPER (seven saws), as above |
 | engine.prism.wavetable | 4638 | PRISM, WAVETABLE: GLASS (integrated table, two frames read and differenced), as above |
 
+## Kernel ceilings
+
+Absolute limits on peak rows. The +3% per-PR band lets a peak creep: `seq.step` went 15,514 to 17,500 in four PRs,
+each inside the band, and 26.1k to 30.5k cycles on the board (K4). `tools/qemu_kernels.py --check` fails a kernel over its
+ceiling, whatever its row says. Raising a ceiling is a loosening: a note to the integrator first (who owns this table) and a
+line in `docs/CHANGE_MANIFEST.md`.
+
+| Kernel | Ceiling | Why |
+|---|---|---|
+| seq.step | 18000 | The sequencer's worst block (K4: 8.9 u on the board at about 2.5 cycles per instruction). Architecture's proposal, 2026-12-21; levers: a "has locks" step flag, one event fill per step |
+
 ## CI cost
 
 Runner-minutes per merged PR (`tools/ci_minutes.py`: every run of the PR plus its push run on main, each job rounded up
