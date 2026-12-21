@@ -89,7 +89,41 @@ void firstSong() {
     ok(r.sv.card[0] != first && name(r) == second, "the second press saves, and the song keeps its name: " + name(r));
     tapNotes(r);
     press(r, Key::SongK);
-    ok(r.sv.card[0] != first && has(toast(r), "WOULD UNDO THE SAVE"), "UNDO after more notes does not quietly take the save back: " + toast(r));
+    ok(r.sv.card[0] != first, "UNDO after more notes leaves the save: " + toast(r));
+}
+
+// The release review's first finding: save, HOME, UNDO deleted the song from the card. No number of UNDOs, each asked and answered, touches a file
+void undoLeavesTheCard() {
+    Rig r;
+    wait(r, 10);
+    std::vector<uint8_t> want[kCardSlots];
+    const auto check = [&](const char* when) {
+        for (int i = 0; i < 12; ++i) {
+            press(r, Key::SongK);
+            for (int s = 0; s < kCardSlots; ++s) ok(r.sv.card[s] == want[s], std::string(when) + ", UNDO " + std::to_string(i + 1) + ": slot " + std::to_string(s + 1) + " is as saved");
+        }
+    };
+    const auto save = [&](int to) {
+        press(r, Key::File);
+        for (int i = 0; i < 40 && r.ui->slot() != to; ++i) r.ui->turn(4, r.ui->slot() < to ? 1 : -1);
+        shifted(r, Key::Ok);
+        if (r.ui->asking()) shifted(r, Key::Ok);
+        want[to] = r.sv.card[to];
+        ok(!want[to].empty() && !r.ui->edited(), "saved to slot " + std::to_string(to + 1) + ": " + toast(r));
+        press(r, Key::Lane);
+    };
+    press(r, Key::File);
+    press(r, Key::Ok);
+    save(0);
+    check("a save to an empty slot, HOME");
+    tapNotes(r);
+    save(0);
+    check("a save over the same song");
+    tapNotes(r);
+    save(1);
+    tapNotes(r);
+    save(0);
+    check("two songs, one saved over the other");
 }
 
 // Playing a song is not an edit of it: the question must not come up for nothing
@@ -228,6 +262,7 @@ void noSinglePressLosesASong() {
 
 int main() {
     firstSong();
+    undoLeavesTheCard();
     powerOff();
     demoIsOnTheShelf();
     playingIsNotEditing();

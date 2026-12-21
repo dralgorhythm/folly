@@ -38,7 +38,6 @@ struct FakeServices : Services {
     uint32_t random() override { return 0; }
     bool slotInfo(int, SlotInfo&) override { return false; }
     bool saveSlot(int, const Project&) override { return false; }
-    bool undoSave(int) override { return false; }
     const Project* peekSlot(int, int&) override { return nullptr; }
     void takePeek(Project&) override {}
     bool deleteSlot(int) override { return false; }
