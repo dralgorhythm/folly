@@ -618,6 +618,16 @@ static void testBank() {
     CHECK_IN(20.0 * std::log10(at(sp, 3 * f0) / at(sp, f0)), 30.0, 300.0, "BANK: the card's third-harmonic bank over the fundamental, dB");
     double pk = 0; for (float y : x) pk = std::fmax(pk, std::fabs((double)y));
     CHECK_IN(pk, 0.05, 1.5, "BANK: the card bank's level");
+    {   // O2 BANK: OSC 2 an octave up reads the card's third-harmonic bank beside the built-in sine frame (CATHODE's bank + bank)
+        std::vector<int16_t> o = v;
+        o[prism::BANK] = -1; o[prism::O2_LEVEL] = 1000; o[prism::O2_TUNE] = 120; o[prism::O2_SHAPE] = 0; o[prism::O2_BANK] = id;
+        enginehost::Lane O(prism::kDesc, o.data());
+        O.ctx.banks = &w;
+        O.d.compile(o.data(), O.ctx, O.patch);
+        const Spectrum so = spectrum(enginehost::play(O, {{0, 127, 60}}, ms(300)), ms(300));
+        CHECK_IN(20.0 * std::log10(at(so, 6 * f0) / at(so, 2 * f0)), 20.0, 300.0, "O2 BANK: OSC 2 plays the card bank (its third harmonic over its fundamental), dB");
+        CHECK_IN(20.0 * std::log10(at(so, 6 * f0) / at(so, f0)), -12.0, 12.0, "O2 BANK: OSC 2 at full level beside the main frame, dB");
+    }
     w.attach(nullptr);   // the main loop lets every slot go: the Ref is dead
     std::vector<float> y((size_t)ms(300), 0.0f);
     L.render(y.data(), ms(300));

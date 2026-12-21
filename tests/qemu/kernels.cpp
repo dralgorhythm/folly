@@ -283,7 +283,7 @@ struct MemPack : storage::NpkSource {
 };
 audio::WaveBanks cardBanks __attribute__((section(".sdram")));
 uint8_t cardPack[storage::kNpkHeader + storage::kNpkEntry + audio::WaveBanks::kSectionBytes] __attribute__((section(".sdram")));
-void prismCardPrepare() {
+void prismCardSetup(bool two) {
     using audio::WaveBanks;
     using namespace storage;
     static MemPack m;
@@ -312,10 +312,15 @@ void prismCardPrepare() {
     static int16_t v[engines::prism::kParams];
     memcpy(v, engines::prism::findPreset("GLASS")->v, sizeof v);
     v[engines::prism::BANK] = 0;
+    if (two) {   // CATHODE's bank + bank: OSC 2 on the same bank, its own frame, a fifth up
+        v[engines::prism::O2_LEVEL] = 790; v[engines::prism::O2_SHAPE] = 800; v[engines::prism::O2_TUNE] = 70; v[engines::prism::O2_BANK] = 0;
+    }
     lane.ctx.banks = &cardBanks;
     lane.prepare(engines::prism::kDesc, v);
     lane.ctx.banks = nullptr;
 }
+void prismCardPrepare() { prismCardSetup(false); }
+void prismCard2Prepare() { prismCardSetup(true); }
 
 // The resolver (S12): a block's recompose with nothing moved (ten sounds), and one with a knob turned plus a note's full set of locks
 // resolved over eff (what a p-locked note start costs before its patch is made)
@@ -561,6 +566,7 @@ const Kernel kKernels[] = {
     {"engine.prism.supersaw.stack", [] { static int16_t v[engines::prism::kParams]; memcpy(v, engines::prism::findPreset("HYPER")->v, sizeof v); v[engines::prism::STACK] = 4; v[engines::prism::TIMBRE] = 667; lane.prepare(engines::prism::kDesc, v); }, [] { lane.block(); }},
     {"engine.prism.wavetable", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("GLASS")->v); }, [] { lane.block(); }},
     {"engine.prism.wavetable.card", prismCardPrepare, [] { lane.block(); }},
+    {"engine.prism.wavetable.card2", prismCard2Prepare, [] { lane.block(); }},
     {"engine.prism.fold", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("FOLD PLUCK")->v); }, [] { lane.block(); }},
     {"engine.prism.chip", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("CHIP ARP")->v); }, [] { lane.block(); }},
     {"engine.prism.additive", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("DRAWBAR")->v); }, [] { lane.block(); }},
