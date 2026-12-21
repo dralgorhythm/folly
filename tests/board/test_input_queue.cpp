@@ -40,13 +40,14 @@ static void ringSingleThread() {
 static void ringInterleaved() {
     constexpr uint32_t kN = 2000000;
     board::SpscRing<InputEvent, 4> r;
-    uint32_t refused = 0;
+    std::atomic<uint32_t> refused{0};
     std::thread producer([&] {
         for (uint32_t i = 0; i < kN; ++i)
-            while (!r.push(ev(i))) { ++refused; std::this_thread::yield(); }
+            while (!r.push(ev(i))) { refused.fetch_add(1, std::memory_order_relaxed); std::this_thread::yield(); }
     });
     uint32_t next = 0, bad = 0;
     InputEvent out{};
+    while (refused.load(std::memory_order_relaxed) == 0) std::this_thread::yield();   // the full path is exercised whatever the scheduler does
     while (next < kN) {
         if (!r.pop(out)) continue;
         if (!same(out, ev(next))) ++bad;
@@ -56,7 +57,7 @@ static void ringInterleaved() {
     CHECK(bad == 0);
     CHECK(!r.pop(out));
     CHECK(refused > 0);   // the full path was exercised
-    std::printf("ring: %u events, %u full refusals, %u out of order or torn\n", kN, refused, bad);
+    std::printf("ring: %u events, %u full refusals, %u out of order or torn\n", kN, refused.load(), bad);
 }
 
 // indices wrap at 2^32 without losing the full/empty distinction
@@ -89,9 +90,12 @@ static void stampInterleaved() {
     std::atomic<bool> done{false};
     uint64_t setSum = 0;
     uint32_t sets = 0;
+    std::atomic<uint32_t> takes{0};
     std::thread isr([&] {
-        for (uint32_t i = 1; i <= kMarks; ++i)
+        for (uint32_t i = 1; i <= kMarks; ++i) {
             if (s.mark(i * 2u)) { ++sets; setSum += i * 2u | 1u; }
+            if (i == kMarks / 2) while (takes.load(std::memory_order_acquire) == 0) std::this_thread::yield();   // at least one read lands mid-run, so taken > 1 holds on any scheduler
+        }
         done.store(true, std::memory_order_release);
     });
     uint64_t takenSum = 0;
@@ -99,7 +103,7 @@ static void stampInterleaved() {
     for (;;) {
         const bool end = done.load(std::memory_order_acquire);
         const uint32_t t = s.take(0);
-        if (t) { ++taken; takenSum += t; if (t < lastSeen) ++backwards; lastSeen = t; }
+        if (t) { ++taken; takes.store(taken, std::memory_order_release); takenSum += t; if (t < lastSeen) ++backwards; lastSeen = t; }
         if (end && !t) break;
     }
     isr.join();
