@@ -2414,7 +2414,7 @@ static void testRecord() {
     r.sv.now += 100; r.ui->tick();
     ok(has(r.toast(), "TAKE DONE"), "and says what is next");
     r.key(Key::Rec);
-    ok(r.sv.recNow.state == REC_DONE && has(r.toast(), "REC AGAIN DROPS"), "REC on a finished take asks first: it may have stopped by itself");
+    ok(r.sv.recNow.state == REC_DONE && has(r.toast(), " AGAIN DROPS"), "REC on a finished take asks first: it may have stopped by itself");
     const int was = r.lane(7).sample();
     r.key(Key::Ok);
     ok(r.sv.recKeeps == 1 && r.lane(7).sample() == r.sv.recNext, "OK puts the take on the lane");
@@ -3890,7 +3890,7 @@ static void testSavePreset() {
     r.pj->sounds[part].params[pr::CUTOFF] = 444;
     const int writes1 = dp.fileWrites;
     r.key(Key::Ok);
-    ok(r.ui->mode() == Mode::Save && dp.fileWrites == writes1 && has(r.toast(), "OK AGAIN REPLACES"), "a replace asks for OK again: " + r.toast());
+    ok(r.ui->mode() == Mode::Save && dp.fileWrites == writes1 && has(r.toast(), " AGAIN REPLACES"), "a replace asks for OK again: " + r.toast());
     r.turn(1, 1);   // an edit disarms it
     r.key(Key::Ok);
     ok(r.ui->mode() == Mode::Save && dp.fileWrites == writes1, "an edit in between asks again");

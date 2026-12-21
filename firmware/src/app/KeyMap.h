@@ -14,24 +14,26 @@
 namespace app::keymap {
 
 // What is printed on a key: `print` as the screen draws it (a letter, or the symbol's glyph), `panel` its name in web/www/panel.js, whose drawings were
-// measured from photographs of the panel (ctest keymap holds the two tables together), `words` for a page without the glyphs.
+// measured from photographs of the panel (ctest keymap holds the two tables together; the top right key is M on Jordan's unit, R on the
+// two units in Randomwaves' photographs), `words` for a page without the glyphs.
 struct Cap {
     Key key;
     const char* print;
     const char* panel;
     const char* words;
+    const char* at = nullptr;   // which one, where two keys print the same (M, F, S, the curve, the ring with a dot)
 };
 inline constexpr Cap kCaps[] = {
     {Key::Stop, "\xE2\x96\xA0", "stop", "square"}, {Key::Play, "\xE2\x96\xB6", "play", "triangle"}, {Key::Rec, GLYPH_REC, "ring", "large ring"},
     {Key::Up, "+", "plus", "+"}, {Key::Add, "\xE2\x97\x8F", "rec", "dot"}, {Key::Down, "\xE2\x88\x92", "minus", "\xE2\x88\x92"},
     {Key::Left, "\xE2\x97\x81", "left", "\xE2\x97\x81"}, {Key::Ok, GLYPH_OK, "bars", "three bars"}, {Key::Right, "\xE2\x96\xB7", "right", "\xE2\x96\xB7"},
     {Key::Copy, "C", "C", "C"}, {Key::Clear, GLYPH_RING, "ringS", "small ring"}, {Key::Paste, "P", "P", "P"},
-    {Key::Mute, "M", "M", "M"}, {Key::Fill, "F", "F", "F (left)"}, {Key::StepK, "S", "S", "S (left)"},
-    {Key::File, "F", "F", "F (right)"}, {Key::PartK, "D", "D", "D"}, {Key::Mixer, "R", "R", "R"},
+    {Key::Mute, "M", "M", "M (left)", "LEFT"}, {Key::Fill, "F", "F", "F (left)", "LEFT"}, {Key::StepK, "S", "S", "S (left)", "LEFT"},
+    {Key::File, "F", "F", "F (top right row)", "TOP"}, {Key::PartK, "D", "D", "D"}, {Key::Mixer, "M", "M", "M (top right row)", "TOP"},
     {Key::Osc1, "\xEE\x80\x81", "sine", "sine wave"}, {Key::Osc2, "\xEE\x80\x82", "fork", "tuning fork"}, {Key::Sub, "\xEE\x80\x83", "sub", "ring between dots"},
-    {Key::Flt1, "\xEE\x80\x84", "lp", "curve (left)"}, {Key::Flt2, "\xEE\x80\x84", "lp", "curve (middle)"}, {Key::Grit, "\xEE\x80\x85", "sliders", "two sliders"},
-    {Key::Amp, "\xEE\x80\x86", "tgt1", "ring with a dot (left)"}, {Key::ModK, "\xEE\x80\x86", "tgt1", "ring with a dot (middle)"}, {Key::Glob, "\xEE\x80\x87", "tgt2", "double ring"},
-    {Key::Lane, "L", "L", "L"}, {Key::Info, "I", "I", "I"}, {Key::SongK, "S", "S", "S (right)"}, {Key::Shift, GLYPH_SHIFT, "grid", "nine dots"},
+    {Key::Flt1, "\xEE\x80\x84", "lp", "curve (left)", "LEFT"}, {Key::Flt2, "\xEE\x80\x84", "lp", "curve (middle)", "MIDDLE"}, {Key::Grit, "\xEE\x80\x85", "sliders", "two sliders"},
+    {Key::Amp, "\xEE\x80\x86", "tgt1", "ring with a dot (left)", "LEFT"}, {Key::ModK, "\xEE\x80\x86", "tgt1", "ring with a dot (middle)", "MIDDLE"}, {Key::Glob, "\xEE\x80\x87", "tgt2", "double ring"},
+    {Key::Lane, "L", "L", "L"}, {Key::Info, "I", "I", "I"}, {Key::SongK, "S", "S", "S (right)", "RIGHT"}, {Key::Shift, GLYPH_SHIFT, "grid", "nine dots"},
     {Key::Spare, "\xEE\x80\x89", "power", "ring with a line"},
 };
 static_assert(sizeof(kCaps) / sizeof(kCaps[0]) == (int)Key::Count, "one cap per key");

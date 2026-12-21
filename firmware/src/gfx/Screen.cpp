@@ -319,8 +319,11 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     else if (ui.lockOpen()) { name.add("LOCK L").num(ui.lockLane() + 1).add(" S").num(ui.lockIdx() + 1); nameC = kLock; }
     else if (pl != Place::Count) {
         name.add(viewOf(pl).name);
-        const char* c = app::keymap::capOf(viewOf(pl).key);
-        if (c && strcmp(c, viewOf(pl).name) != 0) cap.add(GLYPH_DOT).add(c);
+        if (const app::keymap::Cap* c = app::keymap::capRow(viewOf(pl).key)) {   // (two keys print the same: which one)
+            cap.add(GLYPH_DOT);
+            if (c->at) cap.add(c->at).ch(' ');
+            cap.add(c->print);
+        }
         // STEP: what the lane keys do here (H04c; K5: every control says what it is): a KEY or CHORD lane's notes, a FREE lane's steps, the tracker's lanes
         if (pl == Place::Step) keys.add(GLYPH_DOT "KEYS: ").add(ui.tracker() ? "LANES" : ui.noteLane() ? "NOTES" : "STEPS");
     } else {

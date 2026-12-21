@@ -293,7 +293,7 @@ bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
         case BrowseLane: c.label.add("LANE"); c.value.add("LANE ").num(p_.ps.sel + 1); c.col = kPartHex[part]; return true;
         case Instrument: c.label.add(GLYPH_SHIFT " + " GLYPH_OK); c.value.add("PUTS ON NOW"); c.ro = true; return true;
         case BrowseOk: c.label.add(GLYPH_OK); c.value.add(p_.transport().playing ? "PUTS IT ON AT THE BAR" : "PUTS IT ON"); c.ro = true; return true;
-        case BrowsePreview: c.label.add("UNDO"); c.value.add("S ON THE RIGHT"); c.ro = true; return true;
+        case BrowsePreview: c.label.add("UNDO"); c.value.add("RIGHT S"); c.ro = true; return true;
         default: break;
     }
     if (kits_) switch (bd.id) {
@@ -302,7 +302,7 @@ bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
         case BrowseLane: c.label.add("LANE"); c.value.add("ALL"); c.ro = true; return true;
         case Instrument: c.label.add(GLYPH_SHIFT " + " GLYPH_OK); c.value.add("SWAPS NOW"); c.ro = true; return true;
         case BrowseOk: c.label.add(GLYPH_OK); c.value.add(p_.transport().playing ? "SWAPS AT THE BAR" : "SWAPS IT"); c.ro = true; return true;
-        case BrowsePreview: c.label.add("UNDO"); c.value.add("S ON THE RIGHT"); c.ro = true; return true;
+        case BrowsePreview: c.label.add("UNDO"); c.value.add("RIGHT S"); c.ro = true; return true;
         default: break;
     }
     switch (bd.id) {

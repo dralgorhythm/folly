@@ -31,8 +31,8 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | FX | SLOTS MIX | any | PUNCH · RESO · DUCK DEPTH · DUCK REL | WIDTH · — · — · — |
 | FX | SLOTS COMP | any | ACTIVE · THRESH · RATIO · ATTACK | RELEASE · MAKEUP · MIX · SC HPF |
 | MIX | MIX | any | LEVEL 1 · PAN 1 · SEND A 1 · SEND B 1 | MAIN · COMP · PUNCH · WIDTH |
-| FILE | FILE | any | ENGINE · ROLE · LANE · TYPE (SHIFT: more) | SCROLL · SCROLL x3 · OK · SCROLLING |
-| MEMORY | MEMORY | any | — · — · — · — | ROW · STARTER · — · — |
+| SOUNDS | SOUNDS | any | ENGINE · ROLE · LANE · TYPE (SHIFT: more) | SCROLL · SCROLL x3 ·  · SCROLLING |
+| PROJECTS | PROJECTS | any | — · — · — · — | ROW · STARTER · — · — |
 | INFO | HARMONY | any | KEY · SCALE · STACK · SPREAD | RATE · LENGTH · WANDER · ADVANCE |
 | INFO | SETUP | any | CLOCK · — · — · — | TEMP RELEASE · TEMP LAND · — · — |
 | HOME | HOME | SAMPLER | TEMPO · SWING · ENERGY · MAIN | KICK · LEVEL · LENGTH · HITS |
@@ -48,7 +48,7 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | COLOUR | MOD | SAMPLER | LFO RATE · LFO DEPTH · LFO DEST · LFO SHAPE | ENV>PD · ENV AMT+ · MOD WHL · AFTERT |
 | COLOUR | GRIT | SAMPLER | BITS · COMPAND · RATE · DRIFT | LOOP ERR · WOW · CLIP · MIX |
 | LISTEN | LISTEN | SAMPLER | *DEPTH* · *DEPTH* · *DEPTH* · *DEPTH* | *FROM* · *FROM* · *FROM* · *FROM* |
-| FILE | FILE | SAMPLER | ROLE · CATEGORY · LANE · TYPE (SHIFT: more) | SCROLL · SCROLL x3 · OK · SCROLLING |
+| SOUNDS | SOUNDS | SAMPLER | ROLE · CATEGORY · LANE · TYPE (SHIFT: more) | SCROLL · SCROLL x3 ·  · SCROLLING |
 | EXCITE | EXCITE | DRUM | SRC A · TUNE A · BEND A · TIME A | SRC B · TUNE B · BEND B · TIME B |
 | EXCITE | MORE | DRUM | MOD A · RES A · PHASE A · SPACE A | MOD B · RES B · PHASE B · SPACE B |
 | BODY | BODY | DRUM | SHAPE A · ATTACK A · DECAY A · LEVEL A | SHAPE B · ATTACK B · DECAY B · LEVEL B |

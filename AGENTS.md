@@ -144,7 +144,7 @@ names the hot files it touches.
   its row in `docs/BOARD_TESTING.md` passes.
 - **The play face is the instrument** (`viewport-redesign`): face one of every page draws its
   state as shapes that move with the sound, never a blank field or a text list (lists live only on
-  FX SLOTS, FILE, MEMORY, INFO); an empty state names the key that fixes it; worlds and global pages
+  FX SLOTS, SOUNDS, PROJECTS, INFO); an empty state names the key that fixes it; worlds and global pages
   share one colour language.
 - **Every control says what it is.** A knob on a built face shows the name players use; a knob that does nothing, or is
   greyed without saying why when turned, can only be one already listed in `tests/app/golden/controls_blank.txt`, which

@@ -6,7 +6,7 @@
 
 namespace app {
 
-// The right block (design section 5): PROJECTS SOUNDS DECK (on F, D and R) over the 3x3 (WHEN: WORLD SOURCE STEP / WHAT: EXCITE BODY COLOUR / WHERE: LISTEN FX MIX),
+// The right block (design section 5): PROJECTS SOUNDS DECK (on F, D and M) over the 3x3 (WHEN: WORLD SOURCE STEP / WHAT: EXCITE BODY COLOUR / WHERE: LISTEN FX MIX),
 // then HOME INFO UNDO. REC is the left block's ring. What is printed on each key: app/KeyMap.h kCaps.
 // F and D hold what they held in the stock firmware (FILE: new, load, save; DRUMKIT), so the letters say it.
 const ViewRow kViews[] = {
