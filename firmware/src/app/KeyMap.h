@@ -90,6 +90,7 @@ inline constexpr Gesture kGestures[] = {
     {Key::Spare, How::Hold, Where::Any, "HAND: the table and the hand on screen; + a lane key, that card lands on the bar line (on the table: lifts)", true},
     {Key::Spare, How::Shift, Where::Any, "HAND + SHIFT + a lane key: the card lands or lifts on the next step", true, "CARD NOW"},
     {Key::ModK, How::Hold, Where::Any, "THROW: + a lane key, the lane full into send A while held (SHIFT: B); the lane key again in the hold latches it, once more lets it go", true},
+    {Key::Info, How::Hold, Where::Any, "HARMONY: + lane keys 1-7 play chords I-VII on the bar (SHIFT: now; REC: written into the slot), 8 the last again, 9 and 10 the key a fifth down and up; stopped, they write the slot at the cursor", true},
     {Key::Lane, How::Tap, Where::Any, "HOME", true},
     {Key::SongK, How::Tap, Where::Any, "undo", true},
     {Key::Shift, How::Hold, Where::Any, "the other half of a key (SHIFT + it)", true},

@@ -282,6 +282,7 @@ class Sequencer {
     void landDue(core::Tick t, uint32_t place, bool all);   // the landings due on this step line (all: every one, now)
     // ---- cards (app/Cards.h, design L15, L16, L26): the table lives in the transport; roles are resolved against these counts
     void cardLand(core::Tick t, const core::Landing& l);   // a CardLand or CardLift lands
+    void chordLand(core::Tick t, const core::Landing& l);  // a tapped chord lands (H04b)
     void cardsStep(core::Tick t, uint32_t place) {         // a step line: the bar's hit counts roll over; ramps, a spent LIFE lifts on the bar line
         if (place % cap::kStepsPerBar == 0) for (int l = 0; l < kLanes; ++l) { lastBarHits_[l] = barHits_[l]; barHits_[l] = 0; }
         if (tp_.cards.any()) cardsMove(t, place);           // (most steps: an empty table)

@@ -951,6 +951,47 @@ static void testHarmony() {
     r.key(Key::Info); r.key(Key::Info); ok(r.ui->face() == 0, "the INFO key opens face one again");
 }
 
+// HARMONY held (H04b): the lane keys are chords. Stopped they write the slot at the cursor; playing they land on the bar (SHIFT: now), with REC
+// written into the slot they replaced; 9 and 10 move the key by fifths; INFO tapped alone still opens the page.
+static void testHarmonyHold() {
+    Rig r;
+    Progression& pg = r.pj->grounds[r.tp.pat].prog;
+    pg.length = 4;
+    for (int i = 0; i < 4; ++i) { pg.slots[i].degree = 0; pg.slots[i].flags = 0; }
+    r.ui->keyDown(Key::Info); r.tap(4); r.tap(3); r.ui->keyUp(Key::Info);
+    ok(pg.slots[0].degree == 4 && pg.slots[1].degree == 3 && r.ui->mode() == Mode::Play, "stopped: V then IV written at the cursor; the hold opens no page");
+    r.ui->keyDown(Key::Info); r.tap(7); r.ui->keyUp(Key::Info);
+    ok(pg.slots[2].degree == 3, "lane key 8: the last chord again");
+    const int k0 = r.pj->key;
+    r.ui->keyDown(Key::Info); r.tap(9); r.ui->keyUp(Key::Info);
+    ok(r.pj->key == (k0 + 7) % 12, "lane key 10: the key a fifth up");
+    r.ui->keyDown(Key::Info); r.tap(8); r.ui->keyUp(Key::Info);
+    ok(r.pj->key == k0, "lane key 9: a fifth down");
+    r.key(Key::Info); ok(r.ui->mode() == Mode::Info, "INFO tapped alone opens HARMONY");
+    r.key(Key::Info);
+    for (int i = 0; i < 4; ++i) pg.slots[i].degree = 0;
+    pg.rate = 4;   // one chord for the whole run: only a tap moves it
+    r.key(Key::Play);
+    r.run(200);
+    ok(r.tp.chordDegree == 0, "playing: I sounds");
+    r.ui->keyDown(Key::Info); r.tap(5); r.ui->keyUp(Key::Info);
+    ok(has(r.toast(), "AT THE BAR") && r.tp.chordDegree == 0, "a tapped VI waits for the bar line");
+    int blocks = 0;
+    while (r.tp.chordDegree != 5 && blocks < 4000) { r.run(1); ++blocks; }
+    ok(r.tp.chordDegree == 5 && pg.slots[0].degree == 0, "VI sounds from the bar line; the progression keeps its slot");
+    r.ui->keyDown(Key::Shift); r.ui->keyDown(Key::Info); r.tap(1); r.ui->keyUp(Key::Info); r.ui->keyUp(Key::Shift);
+    blocks = 0;
+    while (r.tp.chordDegree != 1 && blocks < 4000) { r.run(1); ++blocks; }
+    ok(r.tp.chordDegree == 1 && blocks <= 200, "SHIFT: II on the next step, not the bar (" + std::to_string(blocks) + " blocks)");
+    r.ui->keyDown(Key::Rec); r.ui->keyDown(Key::Info); r.tap(4); r.ui->keyUp(Key::Info);
+    const int slot = r.tp.chordSlot;
+    blocks = 0;
+    while (r.tp.chordDegree != 4 && blocks < 4000) { r.run(1); ++blocks; }
+    r.ui->keyUp(Key::Rec);
+    ok(r.tp.chordDegree == 4 && pg.slots[r.tp.chordSlot].degree == 4 && slot == r.tp.chordSlot, "REC held: V lands and is written into its slot");
+    ok(r.ui->mode() != Mode::Record, "and REC's release does not open the recorder");
+}
+
 static void testProjectFile() {
     Rig r;
     r.info(); ok(r.ui->mode() == Mode::Info && r.label(0) == "KEY" && r.label(1) == "SCALE", "INFO's first row: T1 KEY, T2 SCALE");
@@ -5326,6 +5367,7 @@ int main() {
     testEmptyPattern();
     testCost();
     testHarmony();
+    testHarmonyHold();
     testProjectFile();
     testDeleteSlot();
     testFactoryProjects();
