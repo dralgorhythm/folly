@@ -26,6 +26,7 @@ inline void fillCard(app::SampleLib& lib, std::deque<std::string>& paths, int to
             snprintf(it.name, sizeof it.name, "%s", name);
             it.cat = (uint8_t)c;
             it.path = paths.back().c_str();
+            it.role = app::SampleLib::roleOfFolder(kFolders[f]);   // (as Card::indexSamples, with no TAGS.TXT)
         }
         done += n;
     }

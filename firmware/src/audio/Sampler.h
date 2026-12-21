@@ -47,10 +47,11 @@ struct SampleHit {
     float wheelAmt = 0, pressAmt = 0;    // MOD WHL and AFTERT, on the cutoff
 };
 
-// `smp`: the sampler's pages (sounds::samplerPages). `vel` is the step's velocity scaled by the lane level (0..127), `partLevel` 0..1. Returns
-// false if the pages name no playable sample.
+// `smp`: the sampler's pages (sounds::samplerPages). `vel` is the step's velocity scaled by the lane level (0..127), `partLevel` 0..1. `key`:
+// the project's (0..11), which a pitched sample's root is tuned to (SampleLib::keyShift); -1: as it is. Returns false if the pages name no
+// playable sample.
 bool makeHit(const sounds::Pages* smp, const app::Lock* locks, int nLocks, int semis, float vel, float partLevel, const app::SampleLib& lib,
-             double sampleRate, SampleHit& out);
+             double sampleRate, SampleHit& out, int key = -1);
 
 // Narrows a hit to a slice: its region, its own pitch, level and direction, and FIT. `flip`: this hit plays the other way round. False: the map is not for this
 // sample as it is now, or has no such slice. The hit must not play then: the whole sample would sound where a slice was meant.
