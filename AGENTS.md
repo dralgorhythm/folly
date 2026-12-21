@@ -7,11 +7,11 @@ canonical place for each fact and stays short. Read this first; load a skill or 
 ## What this is
 
 Nemesis is **free firmware for the Randomwaves Drumboy Pro**, plus a web version
-that runs the **same C++** in a browser (WASM). Today a 7-part groovebox (being redesigned, below): CATHODE synth
-voices, a slicing sampler, step sequencer, tracker, song mode, line-in recording,
-WAV/stems/MIDI export. Independent project; not made or supported by Randomwaves.
+that runs the **same C++** in a browser (WASM). The product is **Folly**: a drum machine that
+plays small worlds, ten lane-owned sounds from a registry of engines (redesign, below).
+Independent project; not made or supported by Randomwaves.
 
-- **Firmware target:** STM32H723ZGT6 (Cortex-M7 @ 550 MHz, FPv5 double FPU, 128 KB
+- **Firmware target:** STM32H723ZGT6 (Cortex-M7 @ 520 MHz default, FPv5 double FPU, 128 KB
   DTCM, 64 KB ITCM, 320 KB AXI SRAM, 16 MB SDRAM on FMC, SGTL5000 codec).
 - **Display:** 5.0" 540×960 IPS, Novatek NT35510-class controller (exact IC unconfirmed), driven
   over a 16-bit **parallel GPIO** bus with no TE line (not FMC, which only the SDRAM uses).
@@ -45,38 +45,32 @@ Inherited is not chosen.
 
 ## Non-negotiables (what "done" means)
 
-1. **`tools/check_all.sh` passes.** `--quick` = host tests + preset data
-   (~1 min). Full run adds the DSP fork, WASM/headless Chrome and the ARM build, and
-   fails if a step is skipped (`--allow-skip` to accept a partial run). CI
-   (`.github/workflows/ci.yml`) runs `--quick`, the ARM build and the WASM build + web tests
-   on every PR, and headless Chrome on main once per batch of merges; only the DSP fork check (needs the private
-   `ref/upstream`) stays local.
+1. **`tools/check_all.sh` passes.** `--quick` = host tests + preset data (~1 min); the full run
+   adds the DSP fork, WASM/headless Chrome and the ARM build, and fails on a skipped step
+   (`--allow-skip` accepts a partial run). CI runs the tiers in `verify-and-ship`; only the DSP fork
+   check (private `ref/upstream`) stays local.
 2. **Golden screen gate stays green.** Any `Ui` change is pinned by
    `tests/app/golden/*.pgm`. A change that *means* to change pixels says so and
    regenerates them (`DBOY_UPDATE_GOLDEN=1`); otherwise references never move.
 3. **Builds on Linux, not just macOS.** Include your own `<cmath>`/`<math.h>` etc.;
    `check_all.sh` on macOS will not catch a missing include.
-4. **Audio never drops.** Worst-case render budget ≤ 70% of the sample period
-   (44.1 kHz: 8,730 cycles = 15.9 µs/sample at 550 MHz). The redesign budgets in cost units
-   (1 u = one plain lean voice): the governor's 85% line is 33 u at 550 MHz, ~31 u at 520
-   (`DBOY_CPU_520`, the default since K0); an average voice must cost about 1.4 u or less (derived, estimate until K1/K3), excluding COLOUR
-   (~0.36 u per busy lane) and effects (5 u target): three separate budget lines (`embedded-perf`). No heap allocation in audio/render
-   paths. Board-level rules (DMA reach, cache, NVIC, blocking I/O) are the Hard Hardware
-   Contract in `docs/HARDWARE_AUDIT.md`.
-5. **Memory is tight in RAM, not flash.** On the release image RAM_D1 (AXI) is ~96% used;
-   flash ~58%, DTCM ~74%, ITCM ~75% of its 60 KB `tools/gen_itcm.py` budget (the list is stale; see `embedded-perf`). Exact
-   numbers: `--print-memory-usage` (printed by CI's ARM job). State the delta in the PR when
-   a change moves any region.
-6. **No direct pushes to `main`.** Branch → PR → review + test → squash merge, and merge only
-   with `tools/merge_pr.py N`: it merges on the PR's own green with no rebase (it refuses a red
-   check, a conflict, or a red `main` until a main run is green again). `main` runs the full set once per batch and a red `main`
-   reverts the PR that broke it (`tools/main_red.py`). Merge `main` into your branch only when it
-   conflicts or a contract you depend on changed: every push reruns your CI (minutes are paid for).
-   Branch protection can't be enforced on this plan; it's a rule we keep.
-   **Subscribe to PR activity only on a PR you opened.** A PR's events go to one session, so
-   subscribing to someone else's takes its CI and review events away from the author (this stalled
-   266, 425 and 431). To watch another stream's PR, read it with `gh api` when a wake or your own
-   scheduled check-in comes, or ask its thread.
+4. **Audio never drops.** Budgets are in cost units (1 u = one plain lean voice; the governor's
+   85% line is ~31 u at 520 MHz) and live in `embedded-perf` with the rules for code the audio ISR
+   runs: `-O2` (never the `-Os` cold glob), no heap, nothing built on first use, no library call on a
+   note-on or step (libm transcendental, 64-bit divide or modulo; build it ahead in the main loop),
+   smoothing at control rate, per-block work only when a generation moved, and a QEMU Kernels row
+   for everything it runs (the sampler, sequencer and mixer included). Board-level
+   rules are the Hard Hardware Contract in `docs/HARDWARE_AUDIT.md`.
+5. **Every stored byte has an owner and a budget** (`docs/LEDGER.md`, from the ARM `.map`;
+   CI's ARM job prints `--print-memory-usage`, so quote it, don't copy it here). A buffer is sized
+   from its measured peak and a test holds that peak (never a round guess); a ring's precision is
+   chosen per ring against a measured noise floor. State the delta in the PR when a region moves.
+6. **No direct pushes to `main`.** Branch → PR → squash merge, only with `tools/merge_pr.py N`
+   (merges on the PR's own green, no rebase; refuses a red check, a conflict or a red `main`).
+   `main` runs the full set per batch and `tools/main_red.py` reverts the PR that broke it. Merge
+   `main` in only on a conflict or a contract change: every push reruns your CI.
+   **Subscribe to PR activity only on a PR you opened** (events go to one session; taking another's
+   stalled 266, 425 and 431); read others' PRs with `gh api`.
 
 ## The redesign (in flight from 2026-12-19)
 
@@ -95,9 +89,8 @@ follows, on top of the non-negotiables:
   a row and a file: see the `add-a-kernel` skill.
 - **Slots with defaults** wherever a resource is shared (amp, insert FX, listens, world
   slots, the card table).
-- **Phase A is behaviour-preserving.** Issues labelled `behaviour-preserving` leave every
-  screen golden, LCD pixel stream and audio render unchanged (within stored tolerance). The
-  one planned break was the cutover (X09, landed 2026-12-20).
+- **`behaviour-preserving` issues** leave every screen golden, LCD pixel stream and audio render
+  unchanged (within stored tolerance).
 - **The change manifest.** A PR that changes any golden or loosens a ledger budget adds one
   row as a new file `docs/manifest/<date>-<topic>.md` (what, why, who asked; format in its
   README; `docs/CHANGE_MANIFEST.md` is the frozen history); CI fails without it. Budgets per
@@ -105,7 +98,7 @@ follows, on top of the non-negotiables:
   any LEDGER Kernels row by more than 1% re-seeds that row from CI's figure, either way; a
   manifest entry only when the row goes up. The drift never lands on the next PR.
 - **Every PR states its slice-report delta** (memory per region, instructions per audio block,
-  goldens, demo score) once the slice report lands (#121).
+  goldens, demo score).
 - **The finish line is the demo project** and its scripted play-through, a CI test: a change
   that makes a feel test worse is wrong, whatever it saves.
 - **Contracts are headers** (the header is the contract): C1 tick + note event `core/Tick.h`,
@@ -115,52 +108,42 @@ follows, on top of the non-negotiables:
 
 ## Sequencing changes: no rebases, few conflicts
 
-Parallel streams collide on a few hot files. The integrator (thread "Sequence the instrument
-redesign roadmap") holds the map and hands out turns; the issue names the hot files it touches.
+The integrator (thread "Sequence the instrument redesign roadmap") holds the order; the issue
+names the hot files it touches.
 
 - **Hot files:** `app/Sequencer.*`, `app/Transport.h`, `app/Ui.*`, `app/modes/Views.*`,
-  `docs/LEDGER.md`, `tests/app/golden/` (pgm + `hashes.txt`), `tests/play/scripts` + `golden`,
-  `web/www/web-state.js`.
-- **One open PR per hot file.** A stream that needs a held file stacks behind the holder: it
-  starts on its other files, or waits for the land, and never edits the held file in parallel.
-  The integrator decides the order when the stream launches.
-- **More than one PR per thread is fine.** A thread may open extra branches named
-  `claude/<thread>-<topic>` (Jordan, 2026-12-21) so independent PRs don't wait on each other. The
-  hot-file rule still applies per file, not per thread: two PRs from one thread that share a hot
-  file queue like any other two.
-- **The head of a hot-file queue has right of way.** While it is in its final CI, every other
-  PR touching its files (LEDGER included) holds its merge until the head lands. The integrator
-  labels the head `right-of-way`, and `tools/merge_pr.py` refuses the others.
-- **Never rebase; merge main in.** A manifest line is a new file in `docs/manifest/` (one per PR),
-  so two PRs' lines never conflict.
-- **Generated files are regenerated after the merge, never hand-merged:** screen goldens
-  (`DBOY_UPDATE_GOLDEN=1`, see `verify-and-ship`), hit goldens, `web-state.js`
-  (`tools/gen_web_state`).
-- **A ledger row in conflict** takes main's value plus your own delta, and your manifest line
-  names both.
-- **A one-off ledger raise** (a growth waiver, a looser floor) needs a note to the integrator
-  before the PR goes up; the integrator restores the budget after it lands.
+  `docs/LEDGER.md`, `tests/app/golden/`, `tests/play/scripts` + `golden`, `web/www/web-state.js`.
+  **One open PR per hot file**; a stream that needs a held file starts on its other files or waits.
+  The queue's head carries the `right-of-way` label and `tools/merge_pr.py` holds the others.
+- **Several PRs per thread are fine** on `claude/<thread>-<topic>` branches; the hot-file rule is per file.
+- **Never rebase; merge main in.** Generated files are regenerated after the merge, never
+  hand-merged (screen and hit goldens with `DBOY_UPDATE_GOLDEN=1`, `web-state.js` via
+  `tools/gen_web_state`). A ledger row in conflict takes main's value plus your own delta.
+- **A one-off ledger raise** needs a note to the integrator before the PR goes up; the
+  integrator restores the budget after it lands.
 
 ## How we work (the house style)
 
-- **SOLID, applied the way this repo already does it.** The arc is captured in
-  `docs/SOLID_AUDIT.md` and executed PR by PR: kill god-objects by **extracting
-  cohesive collaborators** (SRP); replace parallel `switch`es with **descriptor
-  tables** and polymorphic controllers (OCP); **split fat interfaces** into roles
-  (ISP); keep the board behind abstractions so host/web substitute them (DIP). See
-  the `solid-refactor` skill.
+- **SOLID, the repo's way** (`solid-refactor`, `docs/SOLID_AUDIT.md`): extract cohesive
+  collaborators, descriptor tables over parallel `switch`es, role interfaces, the board behind
+  abstractions. A new kind of thing is a registry row and one file; a second copy of a pattern
+  (a smoother, a ring, an "ahead" builder) becomes one shared type before a third appears.
 - **Systems & feedback loops.** Treat the panel, the engine and the two build targets
   as one system with explicit contracts (`ModeController`, `Services` roles,
   `UiFrameState`). Prefer a tight loop that *proves* each step over a big leap:
   characterization test → one small change → green → repeat (strangler pattern).
-- **Measure, don't guess.** Performance changes carry a number (DWT cycles/sample).
-  "A change with no number does not merge" (`docs/OPTIMIZATION_PLAN.md`). See
-  `embedded-perf`.
+- **Measure, don't guess.** A performance change carries a number (QEMU row, board DWT); "a
+  change with no number does not merge". A cache or ITCM claim is proven on the full mix, not on
+  one kernel that fits the 32 KB I-cache. See `embedded-perf`.
 - **One concern per PR.** Mechanical extraction, behaviour change, and formatting are
   separate commits/PRs so review and the golden gate stay meaningful.
 - **Stage what only the board can prove.** A board-only change lands behind a CMake option
   that defaults OFF; it is A/B-tested on the board, and a one-line PR flips the default once
   its row in `docs/BOARD_TESTING.md` passes.
+- **The play face is the instrument** (`viewport-redesign`): face one of every page draws its
+  state as shapes that move with the sound, never a blank field or a text list (lists live only on
+  FX SLOTS, FILE, MEMORY, INFO); an empty state names the key that fixes it; worlds and global pages
+  share one colour language.
 - **Every control says what it is.** A knob on a built face shows the name players use; a knob that does nothing, or is
   greyed without saying why when turned, can only be one already listed in `tests/app/golden/controls_blank.txt`, which
   only shrinks (`ctest -R controls`, which also generates `docs/CONTROLS.md`). Device text, docs and board sheets name a
