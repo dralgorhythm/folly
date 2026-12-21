@@ -517,6 +517,42 @@ static void testInstrument(SampleLib* lib) {
         ok(ratio > 0.25f && ratio < 0.6f, "SAMPLE: LEVEL -10 dB is applied once, in the hit (before the sampler's own stages, so not exactly -10 dB: 0.46 before the lane ran COLOUR): " + std::to_string(ratio));
     }
 #endif
+    {   // a start names its locks by handle (NoteSink::reserveAhead, X03b): it plays bit for bit as one that carries them, a chord shares one set,
+        // every reserve meets its release, and a full ring says so
+        const Lock synthLock{lockKey(PG_FLT1, 1), 0, 33}, smpLock{lockKey(PG_SMP, 4), 0, -12};
+        auto render = [&](bool byHandle) {
+            InstRig r(lib);
+            NoteStart chord[3] = {}, hit = {};
+            for (int k = 0; k < 3; ++k) {
+                NoteStart& n = chord[k];
+                n.part = 0; n.lane = 0; n.pitch = (int8_t)(60 + 4 * k); n.vel01 = 0.8f; n.slice = -1;
+                if (byHandle) n.ahead = r.inst->reserveAhead(0, &synthLock, 1);
+                else { n.nLocks = 1; n.locks[0] = synthLock; }
+            }
+            hit.part = 7; hit.lane = 7; hit.sampler = 1; hit.vel01 = 0.8f; hit.slice = -1;
+            if (byHandle) hit.ahead = r.inst->reserveAhead(7, &smpLock, 1);
+            else { hit.nLocks = 1; hit.locks[0] = smpLock; }
+            if (byHandle) ok(chord[0].ahead == chord[1].ahead && chord[1].ahead == chord[2].ahead && hit.ahead != chord[0].ahead && r.inst->aheadHeld() == 2,
+                             "a chord's notes share one held set, another lane's is its own");
+            r.run(1);
+            for (const NoteStart& n : chord) r.inst->noteOn(n, 5);
+            r.inst->noteOn(hit, 9);
+            if (byHandle) ok(r.inst->aheadHeld() == 0, "noteOn lets go of every handle it was given");
+            r.run(300);
+            return r.L;
+        };
+        const std::vector<float> carried = render(false), named = render(true);
+        ok(rms(carried, 0, carried.size()) > 0.001 && carried == named, "locks by handle play bit for bit as locks carried in the start");
+        InstRig r(lib);
+        int got = 0;
+        for (int k = 0; k < 64; ++k) {
+            const Lock l{lockKey(PG_FLT1, 1), 0, (int16_t)k};
+            if (r.inst->reserveAhead(k % 10, &l, 1) != NoteStart::kNoAhead) ++got;
+        }
+        ok(got == 20 && r.inst->aheadHeld() == 20, "the ring holds two steps a lane, then answers kNoAhead: " + std::to_string(got));
+        r.inst->releaseAhead(3); r.inst->releaseAhead(3);
+        ok(r.inst->aheadHeld() == 19 && r.inst->reserveAhead(0, &synthLock, 0) == NoteStart::kNoAhead, "a release twice lets go once; no locks, no handle");
+    }
     {   // the drums play
         InstRig r(lib);
         auto k = laneEd(*r.pj, 0, 7);

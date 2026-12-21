@@ -117,7 +117,7 @@ class Part final : public audio::VoiceClient {
    public:
     struct VoiceEnv { float sr, lfoPhase, lfoRate, bend, wheel, pressure, gain; };   // what a voice reads of its part
     static void renderWith(Voice& v, const VoiceEnv& e, float* left, float* right, int frames);
-    static void startWith(Voice& v, const Params& p, int note, float vel01, float sr, bool fresh, uint32_t order, uint32_t& rng);
+    static void startWith(Voice& v, const Params& p, int note, float vel01, float sr, bool fresh, uint32_t order, uint32_t& rng, int detune = 0);
     static void applyWith(Voice& v, const Params& p, float sr);
    private:
     float gain_ = 1.0f;
@@ -130,7 +130,7 @@ size_t voiceBytes();
 bool sounding(const void* voice);
 bool held(const void* voice);
 uint32_t gen(const void* voice);
-void start(void* voice, const Params& p, uint32_t gen, uint32_t bankGen, int note, float vel01, float sr, uint32_t order, uint32_t& rng);
+void start(void* voice, const Params& p, uint32_t gen, uint32_t bankGen, int note, float vel01, float sr, uint32_t order, uint32_t& rng, int detune = 0);   // detune: cents
 void release(void* voice);
 // Build what every voice shares (the PD tables), at boot: a pool voice has no prepare() of its own, so without this the first note ever
 // rendered builds them in the audio interrupt (K3: one block of 36 u after the first PLAY).

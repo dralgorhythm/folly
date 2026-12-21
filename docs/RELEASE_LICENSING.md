@@ -84,6 +84,14 @@ that talk to it over MIDI or files. What it forbids: shipping a binary without t
    https://midi.org/new-midi-association-sysex-id-policies-as-of-oct-15-2025.
 5. Before picking the name (R01): a USPTO/EUIPO search in class 9 (software, musical instruments) and 15, and a
    check that the GitHub org and domain are free.
+6. **The name is Folly** (R01 #317, Jordan 2026-12-21). Desk check 2026-12-21: no FOLLY mark on US registers
+   (Justia, 237 marks) for software, electronics or instruments; the nearest are recordings and concerts (CURE OF FOLLY,
+   THE FOLLY OF MAN, FORTUNE'S FOLLY) and goods far away (beer, coffee, clothes). No plugin, synth, module, pedal or
+   app named Folly found. Not checked: EUIPO, the GitHub org, a domain. Meta's C++ library `folly` shares the word
+   in code search only. Wording: "Folly, firmware for the Randomwaves Drumboy Pro, based on Nemesis by Ulf Sandfrost".
+   R03 renamed the start-up mark, the diagnostics header, the install package and firmware file
+   (`Drumboy_Pro_Fw_Folly_B2.bin`), INSTALL.txt, LICENSES.txt's headline, page titles and the site's bar; page
+   prose and the NEMESIS picture are R04's. The NMPJ project magic stays: no user sees it.
 
 ## (d) How much is still inherited
 

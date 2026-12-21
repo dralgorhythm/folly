@@ -32,6 +32,10 @@ struct NoteStart {
     uint8_t rank;          // 0 a step's; a world hit's rank (design L4), what Energy cuts on
     uint8_t nLocks;
     Lock locks[kLocksPerStep];
+    // The step's locks as the sink holds them from the read (NoteSink::reserveAhead), or kNoAhead: `locks` above. The sink lets go of it at noteOn;
+    // a reserved start that never gets there (dropped, stopped, silenced) is released by the sequencer (releaseAhead).
+    static constexpr uint8_t kNoAhead = 0xFF;
+    uint8_t ahead = kNoAhead;
 };
 
 class NoteSink {
@@ -48,6 +52,11 @@ class NoteSink {
     virtual void fxSet(int lane, int part, const Lock* locks, int n, uint32_t token, int offset) {}
     virtual void fxRelease(int lane, uint32_t token, int offset) {}
     virtual void fxReleaseAll() {}
+    // A step's locks, read ahead of its line (X03b): the sink keeps them, a start names them by the handle (NoteStart::ahead), so a queued start
+    // carries no Lock[]. Starts on one lane with the same locks share a handle (one reserve each, one release each). kNoAhead: nothing kept
+    // (no room, or a sink that keeps none): the start carries its locks itself.
+    virtual uint8_t reserveAhead(int lane, const Lock* locks, int n) { return NoteStart::kNoAhead; }
+    virtual void releaseAhead(uint8_t handle) {}
 };
 
 class Sequencer {
@@ -83,9 +92,9 @@ class Sequencer {
     // Where a block's sequencer cycles go (board sessions, K3): built only with DBOY_SEQ_CYCLES (a CMake option, on for board-session builds
     // only), so a release, the host, WASM and the QEMU kernel rows run the code without a single extra instruction. The split of the costliest process() since resetWorstCycles().
     struct Cycles {
-        uint32_t total = 0, step = 0, place = 0, queue = 0, onSynth = 0, onSampler = 0, off = 0;   // place: timeOf; queue: heap enter + pop.
+        uint32_t total = 0, step = 0, place = 0, queue = 0, onSynth = 0, onSampler = 0, off = 0, read = 0;   // place: timeOf; queue: heap enter + pop; read: stepRead (K6)
         // step holds the places and queue entries it makes; the sink calls (noteOn by lane kind, noteOff) are deliver()'s
-        uint16_t nStep = 0, nPlace = 0, nQueue = 0, nOnSynth = 0, nOnSampler = 0, nOff = 0;
+        uint16_t nStep = 0, nPlace = 0, nQueue = 0, nOnSynth = 0, nOnSampler = 0, nOff = 0, nRead = 0;
     };
     void setCycleCounter(uint32_t (*fn)()) { cyc_ = fn; }
     const Cycles& worstCycles() const { return worst_; }

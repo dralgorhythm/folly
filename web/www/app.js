@@ -59,8 +59,8 @@ function noEngineNote() {   // no shared memory: nothing can run, and the visito
   m.id = "noEngine";
   m.className = "wide-note";
   m.style.display = "block";
-  m.textContent = isSecureContext ? "Nemesis cannot run on this server: it does not send the two headers the sound engine needs. The start page still works."
-    : "Nemesis needs an https address to run. The start page still works.";
+  m.textContent = isSecureContext ? "Folly cannot run on this server: it does not send the two headers the sound engine needs. The start page still works."
+    : "Folly needs an https address to run. The start page still works.";
   document.querySelector("main").before(m);
 }
 function wire() {

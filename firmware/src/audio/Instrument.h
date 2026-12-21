@@ -24,6 +24,7 @@
 #if DBOY_LEAN
 #include "lean/LeanPart.h"
 #include "audio/EngineLanes.h"
+#include "audio/Listens.h"
 #endif
 namespace engines { struct EngineDesc; }
 #ifndef DBOY_OLD_ENGINE
@@ -74,6 +75,9 @@ class Instrument : public AudioRenderer, public app::NoteSink {
 
     // app::NoteSink (called by the sequencer inside render)
     int32_t noteOn(const app::NoteStart& n, int offset) override;
+    uint8_t reserveAhead(int lane, const app::Lock* locks, int n) override;
+    void releaseAhead(uint8_t handle) override;
+    int aheadHeld() const;   // handles in use (tests: every reserve met its release)
     void noteOff(int part, int32_t handle, int offset) override;
     void sliceCut(int part, int lane) override { sampler_[part].cut(lane + 1); }
     // a step's effects locks (sends, the amp's knobs): the project's settings with them laid over for the step's length
@@ -152,6 +156,11 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     uint32_t blocks() const { return bc_.n; }   // blocks begun since init
     float cpuLoad() const { return governor_.smoothedLoad(); }
     int degradeLevel() const { return level_; }
+    // K6 board sessions (DBOY_SEQ_CYCLES builds only): how often the governor changed level, and the blocks spent at each level
+    static constexpr int kTraceLevels = 8;   // the ladder's rungs a trace keeps apart (the last also counts any deeper)
+    struct LevelTrace { uint32_t changes = 0; uint32_t blocks[kTraceLevels] = {}; };
+    const LevelTrace& levelTrace() const { return trace_; }
+    void resetLevelTrace() { trace_ = LevelTrace{}; }
     float peak(int ch) const { return peak_[ch]; }   // the output's peak since the last clearPeaks (the level LEDs)
     void clearPeaks() { peak_[0] = peak_[1] = 0.0f; }
 
@@ -279,6 +288,10 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     engines::ModIn mod_[app::kSounds] = {}; // each sound's bend, wheel and pressure, as its lane reads them
     uint32_t laneGen_[app::kSounds] = {};   // moves when a CATHODE sound's values or the tables move: its lane recompiles
     bool lean_ = DBOY_LEAN_DEFAULT != 0;
+    ListenHost listens_;                    // LISTEN (U05 #160): each lane's four columns into its ModIn::listen[], once a block
+    uint16_t lastBarPos_ = 0;               // world zero's bar position at the last block that read it (a fall is a bar line)
+    bool barPosValid_ = false;              // the last block read it (else no bar line is claimed)
+    void updateListens();
 #endif
     void ctlBend(int p, float v);
     void ctlWheel(int p, float v);
@@ -295,6 +308,11 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     struct Ahead { volatile uint8_t state = 0; uint8_t n = 0; uint32_t gen = 0; const engines::EngineDesc* engine = nullptr; app::Lock locks[app::kLocksPerStep]; };
     Ahead aheadOf_[app::kSounds];
     AheadCounts ahead_;
+    // reserveAhead's locks: two steps in flight per lane (the one sounding, the one read ahead). The audio interrupt alone touches it.
+    struct Reserved { uint8_t refs = 0, lane = 0, n = 0; app::Lock locks[app::kLocksPerStep]; };
+    static constexpr int kReserved = cap::kLanes * 2;
+    Reserved reserved_[kReserved];
+    int takeAhead(uint8_t handle, app::Lock* out);   // the handle's locks into out (their count), and one release
     sounds::Table aheadTable_;       // prebuild's resolved sound (main loop)
     bool aheadFits(int p, const app::Lock* locks, int n) const;
     VoiceState voices_[app::kSounds][CathodePart::kVoices];
@@ -338,6 +356,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     uint8_t seenFx_ = 0xFF, seenIdle_ = 0xFF;
     int seenLevel_ = -1;
     bool autoDegrade_ = true;
+    LevelTrace trace_;
 
     // a preset preview: three notes on the part with the preset's patch
     Patch previewPatch_;

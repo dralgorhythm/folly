@@ -822,8 +822,15 @@ void Instrument::beginBlock() {
     takeMidi();
     runClock();
     // the governor judges the block that just finished: quick to give things up, slow to take them back
+#if defined(DBOY_SEQ_CYCLES) && DBOY_SEQ_CYCLES
+    const int was = level_;
+#endif
     if (autoDegrade_ && loadFn_) level_ = governor_.update(loadFn_(), ladder_.count);
     else if (!autoDegrade_) { governor_.reset(); level_ = 0; }
+#if defined(DBOY_SEQ_CYCLES) && DBOY_SEQ_CYCLES
+    if (level_ != was) ++trace_.changes;
+    ++trace_.blocks[level_ < kTraceLevels - 1 ? level_ : kTraceLevels - 1];
+#endif
     syncParts();
 }
 
@@ -837,6 +844,10 @@ int Instrument::heldNotes(int part) const {
 }
 
 int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
+    app::Lock held[app::kLocksPerStep];   // (a start that names its locks by handle: let go of them first, whatever happens to the note)
+    const app::Lock* locks = ns.locks;
+    int nLocks = ns.nLocks;
+    if (ns.ahead != NoteStart::kNoAhead) { nLocks = takeAhead(ns.ahead, held); locks = held; }
     if (onlyLane_ >= 0 && ns.lane != onlyLane_) return -1;
     const int p = ns.part;
     if (p >= kSounds) return -1;
@@ -850,7 +861,7 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
         const snd::Pages* ln = snd::samplerPages(*pj_, ns.pattern, ns.lane);
         SampleHit hit;
         int32_t h = -1;
-        bool played = makeHit(ln, ns.locks, ns.nLocks, ns.pitch, ns.vel01 * 127.0f, snd::level01(*pj_, p), *lib_, sr_, hit);
+        bool played = makeHit(ln, locks, nLocks, ns.pitch, ns.vel01 * 127.0f, snd::level01(*pj_, p), *lib_, sr_, hit);
         if (played && ns.slice >= 0) {   // (the table may have changed since the note was queued: then nothing, not the whole sample)
             const SliceMap* sm = findSlices(*pj_, (int)(hit.smp - lib_->items));
             played = sm && applySlice(hit, ln, *sm, ns.slice, ns.sliceRev != 0, pj_->bpm, ns.lane);
@@ -867,6 +878,12 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
     }
     const int k = nev_ < 63 ? allocNote(p, ns.pitch, false, false) : -1;   // (room is kept for an end)
     if (k < 0) return sent ? (sentBits | kNoInternal) : -1;
+#if DBOY_LEAN
+    {   // LISTEN's VEL and PER HIT read the lane's latest hit (hit value: 0 until NoteStart carries the world hit's value)
+        const int v127 = (int)(ns.vel01 * 127.0f + 0.5f);
+        listens_.hit(p, (uint8_t)(v127 < 1 ? 1 : v127 > 127 ? 127 : v127), 0);
+    }
+#endif
     Ev e{};
     e.on = 1;
     e.part = (uint8_t)p;
@@ -875,8 +892,8 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
     e.offset = (int16_t)offset;
     e.vel = ns.vel01;
     e.tick = ns.tick;
-    e.nLocks = ns.nLocks;
-    for (int i = 0; i < ns.nLocks; ++i) e.locks[i] = ns.locks[i];
+    e.nLocks = (uint8_t)nLocks;
+    for (int i = 0; i < nLocks; ++i) e.locks[i] = locks[i];
     queue(e);
     return kCathodeTag | sentBits | (int32_t)(notes_[p][k].gen << 5) | k;
 }
@@ -901,6 +918,41 @@ void Instrument::noteOff(int part, int32_t handle, int offset) {
 static bool sameLocks(const app::Lock* a, const app::Lock* b, int n) {
     for (int i = 0; i < n; ++i) if (a[i].key != b[i].key || a[i].value != b[i].value) return false;
     return true;
+}
+
+uint8_t Instrument::reserveAhead(int lane, const app::Lock* locks, int n) {
+    if (n <= 0 || n > app::kLocksPerStep) return NoteStart::kNoAhead;
+    int free = -1;
+    for (int i = 0; i < kReserved; ++i) {
+        Reserved& r = reserved_[i];
+        if (!r.refs) { if (free < 0) free = i; continue; }
+        if (r.lane == lane && r.n == n && r.refs < 0xFF && sameLocks(r.locks, locks, n)) { ++r.refs; return (uint8_t)i; }   // a chord's notes: one set
+    }
+    if (free < 0) return NoteStart::kNoAhead;
+    Reserved& r = reserved_[free];
+    r.refs = 1;
+    r.lane = (uint8_t)lane;
+    r.n = (uint8_t)n;
+    for (int i = 0; i < n; ++i) r.locks[i] = locks[i];
+    return (uint8_t)free;
+}
+
+void Instrument::releaseAhead(uint8_t handle) {
+    if (handle < kReserved && reserved_[handle].refs) --reserved_[handle].refs;
+}
+
+int Instrument::takeAhead(uint8_t handle, app::Lock* out) {
+    if (handle >= kReserved || !reserved_[handle].refs) return 0;   // (never reserved, or released twice: plays unlocked rather than with stale locks)
+    const Reserved& r = reserved_[handle];
+    for (int i = 0; i < r.n; ++i) out[i] = r.locks[i];
+    releaseAhead(handle);
+    return r.n;
+}
+
+int Instrument::aheadHeld() const {
+    int k = 0;
+    for (const Reserved& r : reserved_) k += r.refs ? 1 : 0;
+    return k;
 }
 
 bool Instrument::aheadFits(int p, const app::Lock* locks, int n) const {
@@ -1083,6 +1135,34 @@ void Instrument::fxRelease(int lane, uint32_t token, int) { res_.fxRelease(lane,
 
 void Instrument::fxReleaseAll() { res_.fxReleaseAll(); }
 
+#if DBOY_LEAN
+// LISTEN (U05 #160): the sources are read only when some lane has a live column; world zero's bar position falling marks a bar line.
+void Instrument::updateListens() {
+    ListenHost::Reads r;
+    bool have = false;
+    for (int p = 0; p < kSounds; ++p) {
+        const app::Listen* cols = pj_->sounds[p].listens;
+        const engines::EngineDesc* d = lanes_->engine(p);
+        const bool live = ListenHost::anyLive(cols, d);
+        if (!live && listens_.quiet(p)) { listens_.clearHit(p); continue; }
+        if (live && !have) {
+            for (int s = 0; s < cap::kWorldSlots; ++s)
+                for (int i = 0; i < cap::kReadings; ++i) r.world[s][i] = seq_->reading(s, i);
+            for (int i = 0; i < cap::kReadings; ++i) r.zero[i] = seq_->zeroReading(i);
+            r.bar = barPosValid_ && r.zero[0] < lastBarPos_;
+            have = true;
+        }
+        float v[cap::kListenPoints];
+        if (listens_.block(p, cols, d, have ? &r : nullptr, v)) {
+            for (int i = 0; i < cap::kListenPoints; ++i) mod_[p].listen[i] = v[i];
+            lanes_->setMod(p, mod_[p]);
+        }
+    }
+    barPosValid_ = have;
+    if (have) lastBarPos_ = r.zero[0];
+}
+#endif
+
 void Instrument::render(float* left, float* right, int frames) {
     blockFrames_ = (uint32_t)frames;
     if (frames > kFxFrames) {   // (the board renders 32; a longer block goes in pieces so the effects see all of it)
@@ -1128,6 +1208,7 @@ void Instrument::render(float* left, float* right, int frames) {
     seq_->process(frames, ms);
 #if DBOY_LEAN
     if (lanes_) lanes_->setSeed(seq_->runSeed());   // DRIFT's dice follow the run's (a reseed holds from the next PLAY, as the steps' do)
+    if (lanes_ && lean_) updateListens();            // after the block's hits are in: PER HIT columns take this block's
 #endif
     if (cyclesFn_) sec_.seq += (uint32_t)(cyclesFn_() - cSeq);
     // a preset preview's three notes

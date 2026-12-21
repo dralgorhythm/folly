@@ -7,7 +7,7 @@ import path from "node:path";
 import zlib from "node:zlib";
 
 const root = path.join(path.dirname(new URL(import.meta.url).pathname), "..");
-const out = path.join(root, "web/www/manual"), pdf = path.join(root, "web/www/downloads/nemesis-manual.pdf");
+const out = path.join(root, "web/www/manual"), pdf = path.join(root, "web/www/downloads/folly-manual.pdf");
 const base = process.argv[2].replace(/\/?$/, "/"), noShots = process.argv.includes("--no-shots");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 fs.mkdirSync(out, { recursive: true });

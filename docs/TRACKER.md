@@ -65,7 +65,7 @@ On a sampler lane it shows the sample's name and folder, pitch, octave and slice
 
 ## Undo and locks
 
-Undo is SHIFT + CLEAR, one level, as elsewhere. Everything done to a step while its popover stays open is one undo, back to the step as it was, and CLEAR is one of its own. Like a sample pick elsewhere, an edit takes the place of whatever could be undone before it.
+Undo is UNDO or SHIFT + CLEAR, eight deep, as elsewhere. Everything done to a step while its popover stays open is one undo, back to the step as it was, and CLEAR is one of its own.
 
 A lock open on a step still works: it opens from a held key 1 to 10, or arrives from the step editor, and its cell has the dashed lime outline. The sound pages lock it as ever. Up and down leave it open; another lane closes it, as a lane does in the step editor.
 

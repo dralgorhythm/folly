@@ -489,7 +489,7 @@ static int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) 
     const uint32_t mx = (uint32_t)((uint64_t)audioEngine.stats.max * 1000u / budget);
     const uint32_t avg = audioEngine.stats.count ? (uint32_t)(audioEngine.stats.sum * 1000u / audioEngine.stats.count / budget) : 0;
     const int n = snprintf(t, cap,
-        "Nemesis diagnostics (docs/BOARD_TESTING.md). Rewritten at every STOP while this file is on the card; delete it to stop.\r\n"
+        "Folly diagnostics (docs/BOARD_TESTING.md). Rewritten at every STOP while this file is on the card; delete it to stop.\r\n"
         "uptime_ms=%lu\r\ncore_hz=%lu\r\n"
         "optsr2=0x%08lx cpufreq_boost=%lu tcm_axi_shared=%lu\r\n"
         "fpdscr=0x%08lx fz=%lu dn=%lu\r\nisr_fpscr=0x%08lx fz=%lu dn=%lu\r\n"
@@ -649,6 +649,7 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
         gS->firstOverruns = audioEngine.stats.overruns;
         instrument.resetWorstBlock();
         instrument.resetSequencerWorst();
+        instrument.resetLevelTrace();
         audioEngine.stats.max = 0;
     }
     if ((gRun->load & board::LoadBrowse) && samples->count > firstCardSample) {
@@ -735,9 +736,15 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
                   (unsigned long)wb.sec.builds);
     if (const app::Sequencer* sq = instrument.sequencer()) {   // K3: the sequencer's costliest block, split (cycles, and calls in brackets)
         const app::Sequencer::Cycles& c = sq->worstCycles();
-        n += snprintf(t + n, kText - n, "seq_worst cycles total=%lu step=%lu(%u) place=%lu(%u) queue=%lu(%u) on_synth=%lu(%u) on_sampler=%lu(%u) off=%lu(%u)\r\n",
-                      (unsigned long)c.total, (unsigned long)c.step, c.nStep, (unsigned long)c.place, c.nPlace, (unsigned long)c.queue, c.nQueue,
+        n += snprintf(t + n, kText - n, "seq_worst cycles total=%lu step=%lu(%u) read=%lu(%u) place=%lu(%u) queue=%lu(%u) on_synth=%lu(%u) on_sampler=%lu(%u) off=%lu(%u)\r\n",
+                      (unsigned long)c.total, (unsigned long)c.step, c.nStep, (unsigned long)c.read, c.nRead, (unsigned long)c.place, c.nPlace, (unsigned long)c.queue, c.nQueue,
                       (unsigned long)c.onSynth, c.nOnSynth, (unsigned long)c.onSampler, c.nOnSampler, (unsigned long)c.off, c.nOff);
+    }
+    {   // K6 (#408): the governor's level changes from 1 s on, and the blocks at each level (0 = everything on)
+        const audio::Instrument::LevelTrace& lt = instrument.levelTrace();
+        n += snprintf(t + n, kText - n, "governor changes=%lu blocks_at", (unsigned long)lt.changes);
+        for (int i = 0; i < audio::Instrument::kTraceLevels; ++i) n += snprintf(t + n, kText - n, " %d=%lu", i, (unsigned long)lt.blocks[i]);
+        n += snprintf(t + n, kText - n, "\r\n");
     }
     {   // P11 (#299): locked starts that took a patch the main loop built ahead, and those that had to build in the interrupt (late)
         const audio::Instrument::AheadCounts& a = instrument.aheadCounts();

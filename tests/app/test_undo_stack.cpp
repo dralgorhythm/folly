@@ -1,5 +1,6 @@
 // UndoStack on the host (v10 model): every kind of undo puts back exactly what its snapshot took, a run of edits is one undo, the card's
-// refusals, the audio hold, and a lane's or a step's locks going back into the Ground's shared pool.
+// refusals, the audio hold, a lane's or a step's locks going back into the Ground's shared pool, and eight levels (design L20): every edit
+// kind round-trips through a full stack, the oldest goes on a ninth record, and the card's saves that can no longer be taken back go.
 // Run: ctest --test-dir tests/build
 #include <stdio.h>
 #include <string.h>
@@ -109,7 +110,7 @@ static void laneClearTests() {
     UndoStack::Result res = r.undo();
     ok(res.entry.kind == Kind::LaneClear && res.done && label(res) == "LANE 4 EMPTIED", "the lane clear is undone, with the label it was given last");
     ok(same(&before, &g, sizeof(Ground)), "the rhythm and the steps' flags are back; nothing else moved");
-    ok(!r.u.armed(), "the one level is used up");
+    ok(!r.u.armed(), "it is used up");
     ok(r.undo().entry.kind == Kind::None, "a second undo has nothing");
 }
 
@@ -441,16 +442,156 @@ static void sliceTests() {
     ok(a->count == 9, "a fresh one replaces the run");
 }
 
-static void oneLevelTests() {
+static void labelTests() {
     Rig r;
-    r.u.groundSnap("A", 0, r.pj->grounds[0]);
-    r.u.cardSave("B", 1);
-    ok(r.u.kind() == Kind::CardSave && std::string(r.u.entry().label.c_str()) == "B", "a new record replaces the one waiting");
-    r.undo();
-    ok(r.sv.undoSaves == 1 && r.undo().entry.kind == Kind::None, "only the last one is undone, once");
     std::string lng(200, 'x');   // long labels are cut to the buffer, never overflowing
     r.u.cardSave(lng.c_str(), 0);
     ok(strlen(r.u.entry().label.c_str()) == 39, "a long label is cut");
+}
+
+// ---- eight levels (design L20)
+
+// Each edit kind once, recorded the way the panel does (snapshot, then change); undone in reverse, the project is as it was, byte for byte.
+static void roundTripTests() {
+    using namespace app;
+    Rig r;
+    Project& pj = *r.pj;
+    for (int l = 0; l < 5; ++l) fillLane(pj.grounds[0], l, l + 1);   // (not lane 6: its engine change below clears its engine locks, which the undo leaves cleared)
+    fillLane(pj.grounds[1], 3, 7);
+    pj.fx.delay[2] = 33;
+    const std::unique_ptr<Project> orig(new Project(pj));
+    Ground& g = pj.grounds[0];
+
+    r.u.laneClear(0, 1, g);   // 1 LaneClear
+    g.lanes[1].source = SRC_STEPS;
+    g.lanes[1].euK = 0;
+    for (int i = 0; i < cap::kMaxSteps; ++i) stepAt(g, 1, i).flags = 0;
+    r.u.laneSnap("PASTE ON LANE 3", 0, 2, pj.sounds[2], g);   // 2 LaneSnap
+    pj.sounds[2].params[3] = 77;
+    g.lanes[2].root = 9;
+    stepAt(g, 2, 4).note = 11;
+    clearLaneLocks(g, 2);
+    setLock(g, stepPos(2, 9), 3, 300);
+    r.u.groundSnap("PASTE ON P2", 1, pj.grounds[1]);   // 3 GroundSnap
+    makeGround(pj.grounds[1]);
+    FxSettings after = pj.fx;   // 4 SoundPages
+    after.amp[3][0] = 5;
+    after.chorus[1] = 6;
+    r.u.soundPages("PRESET ON LANE 4", 3, pj.sounds[3], 2, pj.fx, after);
+    pj.sounds[3].params[0] = 44;
+    pj.sounds[3].preset = 12;
+    pj.fx = after;
+    r.u.laneSample("SAMPLE ON LANE 5", 4, 0, pj.sounds[4].params[0]);   // 5 LaneSample
+    pj.sounds[4].params[0] = 123;
+    const int pos = stepPos(0, 5);   // 6 StepSample (fillLane locked step 5 with key 1)
+    r.u.stepSample("SAMPLE ON STEP 6", 0, 0, 5, 1, lockValue(g, pos, 1, -1));
+    setLock(g, pos, 1, 999);
+    r.u.soundEngine("LANE 6 MADE METAL", 5, pj.sounds[5], 0);   // 7 SoundEngine
+    setEngine(pj, 5, core::unit::Metal, nullptr);
+    r.u.fxSnap("DELAY RESET", FX_DELAY, 0, pj.fx.delay, kFxParams);   // 8 FxSnap
+    for (int i = 0; i < kFxParams; ++i) pj.fx.delay[i] = 0;
+
+    ok(r.u.depth() == cap::kUndoLevels, "eight records wait");
+    const Kind back[] = {Kind::FxSnap, Kind::SoundEngine, Kind::StepSample, Kind::LaneSample, Kind::SoundPages, Kind::GroundSnap, Kind::LaneSnap, Kind::LaneClear};
+    for (Kind k : back) {
+        const UndoStack::Result res = r.undo();
+        ok(res.done && res.entry.kind == k && res.lostLocks == 0, "undone in reverse order: kind " + std::to_string((int)k));
+    }
+    ok(same(orig.get(), &pj, sizeof(Project)), "after eight undos the project is as it was, byte for byte");
+    ok(!r.u.armed() && r.undo().entry.kind == Kind::None, "and nothing waits");
+
+    // the rest: a slice run, a tracker step, a whole project, between others
+    SliceMap* m = sliceMapFor(pj, 42);
+    m->sample = 42;
+    m->count = 8;
+    const std::unique_ptr<Project> orig2(new Project(pj));
+    r.u.slices(*m, true);
+    m->count = 3;
+    r.u.stepSnap("EDIT OF STEP 2", 0, 3, 1, g, true);
+    stepAt(g, 3, 1).vel = 1;
+    clearLocks(g, stepPos(3, 1));
+    *r.u.projectBuffer() = pj;
+    r.u.projectSnap("LOAD OF SLOT 1", 0);
+    makeProject(pj, nullptr);
+    r.u.laneSample("SAMPLE ON LANE 1", 0, 0, pj.sounds[0].params[0]);   // on the loaded project
+    pj.sounds[0].params[0] = 3;
+    ok(r.u.depth() == 4, "four wait");
+    ok(r.undo().entry.kind == Kind::LaneSample && r.undo().entry.kind == Kind::ProjectSnap, "the loaded project's edit, then the load");
+    ok(r.undo().entry.kind == Kind::StepSnap && r.undo().entry.kind == Kind::Slices, "then the step and the slices");
+    ok(same(orig2.get(), &pj, sizeof(Project)), "and the project is as it was");
+}
+
+static void depthTests() {
+    {   // a ninth record lets the oldest go
+        Rig r;
+        LaneHead& h = r.pj->grounds[0].lanes[0];
+        h.root = 0;
+        for (int i = 0; i < cap::kUndoLevels + 1; ++i) {
+            r.u.groundSnap("P1", 0, r.pj->grounds[0]);
+            h.root = (uint8_t)(i + 1);
+        }
+        ok(r.u.depth() == cap::kUndoLevels, "never more than eight wait");
+        for (int i = cap::kUndoLevels; i >= 1; --i) {
+            r.undo();
+            ok(h.root == i, "each undo goes back one: " + std::to_string(i));
+        }
+        ok(r.undo().entry.kind == Kind::None && h.root == 1, "the oldest went: the ninth undo has nothing");
+    }
+    {   // whole projects on every level, past the top: each level keeps its own
+        Rig r;
+        for (int i = 0; i < cap::kUndoLevels + 3; ++i) {
+            r.pj->bpm = (uint16_t)(60 + i);
+            *r.u.projectBuffer() = *r.pj;
+            r.u.projectSnap("LOAD", i);
+        }
+        r.pj->bpm = 200;
+        bool all = true;
+        for (int i = cap::kUndoLevels + 2; i >= 3; --i) {
+            const UndoStack::Result res = r.undo();
+            all = all && res.entry.i8a == i && r.pj->bpm == 60 + i;
+        }
+        ok(all && !r.u.armed(), "eight loads come back in turn, each its own project");
+    }
+    {   // a run is about the top record only
+        Rig r;
+        r.u.laneSample("A", 2, 0, 1);
+        r.u.cardSave("B", 0);
+        ok(!r.u.laneSampleRun(2), "a record on top ends the run below it");
+        r.u.laneSample("C", 2, 0, 1);
+        ok(r.u.depth() == 3, "the same lane again is a new record");
+        r.undo();
+        ok(r.u.cardSaveOf(0), "and the one below is on top again");
+    }
+    {   // the hold that empties a Ground after a press that cleared a lane: one record for the gesture
+        Rig r;
+        Ground& g = r.pj->grounds[0];
+        fillLane(g, 2, 6);
+        const Ground first = g;
+        r.u.cardSave("SAVE", 1);
+        r.u.laneClear(0, 2, g);
+        const UndoStack::Entry pressed = r.u.entry();
+        for (int i = 0; i < cap::kMaxSteps; ++i) stepAt(g, 2, i).flags = 0;
+        r.u.groundSnap("P1 EMPTIED", 0, g, &pressed);
+        makeGround(g);
+        ok(r.u.depth() == 2 && r.u.kind() == Kind::GroundSnap, "the press's record gave its place to the hold's");
+        r.undo();
+        ok(same(&first, &g, sizeof(Ground)) && r.u.cardSaveOf(1), "one undo, back to before the press; the save below waits");
+    }
+    {   // the card: only the last save to a slot can be taken back, and not past a delete of it
+        Rig r;
+        r.u.cardSave("SAVE TO SLOT 1", 0);
+        r.u.cardSave("SAVE TO SLOT 2", 1);
+        r.u.cardSave("SAVE TO SLOT 1", 0);
+        ok(r.u.depth() == 2, "a second save to a slot drops the first");
+        r.u.slotDelete("DELETE OF SLOT 1", 0, *r.pj, -1);
+        ok(r.u.depth() == 2 && r.u.kind() == Kind::SlotDelete, "a delete of the slot drops its save");
+        r.sv.cardOk = false;
+        ok(!r.undo().done && r.u.kind() == Kind::SlotDelete && r.u.depth() == 2, "a refused delete undo stays on top");
+        r.sv.cardOk = true;
+        ok(r.undo().done && r.u.cardSaveOf(1), "then goes; slot 2's save waits below");
+        r.u.clear();
+        ok(!r.u.armed(), "clear drops the top record");
+    }
 }
 
 int main() {
@@ -465,7 +606,9 @@ int main() {
     cardSaveTests();
     fxTests();
     sliceTests();
-    oneLevelTests();
+    labelTests();
+    roundTripTests();
+    depthTests();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

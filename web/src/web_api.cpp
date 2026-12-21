@@ -17,6 +17,7 @@
 #include <nemesis/dsp/ForkConfig.h>
 
 #include "HostServices.h"
+#include "app/LedRules.h"
 #include "app/Model.h"
 #include "app/Params.h"
 #include "app/Roles.h"
@@ -509,34 +510,11 @@ EMSCRIPTEN_KEEPALIVE void wb_frame(uint8_t* rgba) {
     }
 }
 
-// The ten layer-key LEDs, as board/Leds.cpp lights them (same rules; `ms` is the page's clock for the blinks): in STEP the lit steps of the page
-// (the cursor blinks, an open lock blinks fast, bits 8 and 9: a page before / after), elsewhere the selected lane, flipped for a moment when a lane plays.
-EMSCRIPTEN_KEEPALIVE uint32_t wb_layer_leds(uint32_t ms) {
-    Ui& ui = *W->ui;
-    const Transport& tp = ui.transport();
-    const LaneHead& ln = ui.lane();
-    const bool blink = (ms / 250) & 1, fast = (ms / 90) & 1;
-    uint32_t bits = 0;
-    if (ui.mode() == Mode::Step && !ui.tracker()) {
-        const int s0 = ui.stepPage() * 8;
-        for (int i = 0; i < 8; ++i) {
-            const int idx = s0 + i;
-            if (idx >= ln.len) continue;
-            bool on = stepPlays(ui.pattern(), ui.sel(), idx, tp.fill);
-            if (idx == ui.cursor()) on = on != blink;
-            if (ui.lockOpen() && ui.lockLane() == ui.sel() && ui.lockIdx() == idx) on = fast;
-            if (on) bits |= 1u << i;
-        }
-        if (ui.stepPage() > 0) bits |= 1u << 8;
-        if (s0 + 8 < ln.len) bits |= 1u << 9;
-    } else {
-        for (int i = 0; i < kLanes; ++i) {
-            bool on = i == ui.sel();
-            if (tp.playing && (uint32_t)(W->nowMs() - tp.hitAtMs[i]) < 80) on = !on;   // (the flash is on the firmware's clock; `ms` is only for the blinks)
-            if (on) bits |= 1u << i;
-        }
-    }
-    return bits;
+// The lights, as the board lights them (app/LedRules.h, the same rules): bits 0..9 the lane keys, bits 16..27 the right bar (the bar clock).
+// The left bar, the master peak, the page draws from the peaks it is sent. `ms` is unused: blinks and hits are on the firmware's clock.
+EMSCRIPTEN_KEEPALIVE uint32_t wb_layer_leds(uint32_t) {
+    const leds::LedView v = leds::ledView(*W->ui, W->nowMs());
+    return leds::laneKeys(v) | (uint32_t)leds::clockBar(v.shownStep, v.energy, v.ms) << 16;
 }
 
 // The firmware's own state for the page and web/test. The values and their order are WebState.def's (engine-worker.js and web/test
