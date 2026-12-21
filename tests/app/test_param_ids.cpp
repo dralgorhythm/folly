@@ -14,7 +14,6 @@
 #include "app/ParamIds.h"
 #include "fx/FxModels.h"
 #include "app/WaveLib.h"
-#include "engines/Cathode.h"
 
 using namespace app;
 
@@ -158,24 +157,7 @@ static void models() {
         if (paramIsSetup(r.id)) ok(paramKey(r) == -1, "a setup parameter has no lock key " + line(r));
 }
 
-// CATHODE's C3 table (engines/Cathode.cpp, data the kernels link) is the panel's synth pages knob for knob: same name, range, default, list.
-static void cathodeTable() {
-    using engines::cathode::kParamDefs;
-    ok(engines::cathode::kParams == kSynthPages * kParamsPerPage, "CATHODE has a value per synth knob");
-    ok(kParamDefs[0].hi == kWaveMax, "CATHODE's WAVE tops out at app::kWaveMax");
-    for (int i = 0; i < engines::cathode::kParams; ++i) {
-        const ParamDef& a = pageDef(i / kParamsPerPage).p[i % kParamsPerPage];
-        const core::ParamDef& c = kParamDefs[i];
-        const std::string at = "CATHODE value " + std::to_string(i) + " (" + a.name + ")";
-        ok(strcmp(a.name, c.name) == 0, at + " name");
-        ok(a.min == c.lo && a.max == c.hi && a.def == c.def, at + " range and default");
-        ok((a.list != nullptr) == (c.list != nullptr), at + " is a list on both");
-        if (a.list && c.list) for (int k = 0; k <= a.max - a.min; ++k) ok(strcmp(a.list[k], c.list[k]) == 0, at + " list name");
-    }
-}
-
 int main() {
-    cathodeTable();
     appendOnly();
     denseIndices();
     coverage();

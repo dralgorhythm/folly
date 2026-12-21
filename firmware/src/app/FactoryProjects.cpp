@@ -7,10 +7,12 @@
 // step that can play; the proof is in X06's PR), so their audio and screen goldens did not move. Where a lane keeps an old builder's leftovers (a
 // silent copy of a neighbour's sound, the seed rhythm's root on an empty lane) that is what the project always had on screen. COLOUR LEVEL is in
 // 0.1 dB: what was the part's level times the lane's.
+#include <stdlib.h>
 #include <string.h>
 
 #include <initializer_list>
 
+#include "app/FactoryPrism.h"
 #include "app/Model.h"
 #include "app/Params.h"
 #include "engines/ColourParams.h"
@@ -21,8 +23,8 @@ namespace {
 
 namespace col = engines::colour;
 using Page = int16_t[kParamsPerPage];
-// A sound's values as pages: CATHODE's nine, or a sampler's seven lane pages with GLOBAL as page 8 (as audio::sounds reads them, until Cathode and
-// Sample are registry rows: X04 phase 2).
+namespace fp = factory_prism;
+// A sampler's values as pages: its seven lane pages with GLOBAL as page 8 (as audio::sounds reads them, until Sample is a registry row).
 Page* pages(Sound& s) { return reinterpret_cast<Page*>(s.params); }
 
 enum Sample { KICK_808, KICK_PUNCH, SNARE, CLAP, RIM, HAT_CLOSED, HAT_OPEN, CRASH, CONGA, TOM, BASS_STAB, SWEEP };
@@ -35,6 +37,7 @@ struct Patch {
     Sound s;
     int16_t send[kSends];
     int16_t amp[kFxParams];
+    int8_t prism = -1;   // a synth: its fp::Id (the CATHODE patch it was, app/FactoryPrism.h), whose locks lock() maps; -1 a sampler
 };
 
 Patch patch(UnitId engine, int priority) {
@@ -43,20 +46,29 @@ Patch patch(UnitId engine, int priority) {
     p.s.priority = (uint8_t)priority;
     for (int16_t& v : p.send) v = 0;   // as defaultFx leaves a row: sends off, an amp OFF with its knobs at their defaults
     for (int k = 0; k < kFxParams; ++k) p.amp[k] = (int16_t)fxDefault(FX_AMP, k);
-    int16_t synth[kSynthPages][kParamsPerPage];
-    defaultSynthPages(synth);
     if (engine == core::unit::Sampler) {
+        int16_t synth[kSynthPages][kParamsPerPage];
+        defaultSynthPages(synth);
         defaultLanePages(pages(p.s));
-        memcpy(pages(p.s)[PG_GLOB], synth[PG_GLOB], sizeof(Page));   // GLOBAL, where CATHODE keeps it
-    } else memcpy(pages(p.s), synth, sizeof synth);
+        memcpy(pages(p.s)[PG_GLOB], synth[PG_GLOB], sizeof(Page));   // GLOBAL: the sampler's level and bend range
+    }
     return p;
 }
-Patch synth(int priority) { return patch(core::unit::Cathode, priority); }
+// A PRISM sound translated from one of the CATHODE patches these projects were written with (N-C5 #368; tools/factory_prism.py).
+Patch synth(fp::Id id, int priority) {
+    Patch p = patch(core::unit::Prism, priority);
+    memcpy(p.s.params, fp::kSounds[id].v, sizeof fp::kSounds[id].v);
+    p.prism = (int8_t)id;
+    return p;
+}
 Patch drums() { return patch(core::unit::Sampler, 3); }
-Page& page(Patch& p, int pg) { return pages(p.s)[pg]; }
 
-// Lane `lane` plays a copy of `p` with `voices` from the pool, at `level` (COLOUR LEVEL, 0.1 dB). The lane keeps its MIDI channel and note.
+int8_t gLaneSound[cap::kLanes];   // the fp::Id each lane was last put (-1: a sampler), for lock(); a builder puts before it locks
+
+// Lane `lane` plays a copy of `p` with `voices` from the pool, at `level` (COLOUR LEVEL, 0.1 dB; a synth adds its translation's trim). The lane keeps its MIDI channel and note.
 void put(Project& pj, int lane, const Patch& p, int voices, int level) {
+    gLaneSound[lane] = p.prism;
+    if (p.prism >= 0) level += fp::kSounds[p.prism].trim;
     Sound& so = pj.sounds[lane];
     const uint8_t ch = so.midiCh, note = so.midiNote;
     so = p.s;
@@ -118,10 +130,27 @@ void fitBars(Ground& g) {
     g.bars = (uint8_t)((len + cap::kStepsPerBar - 1) / cap::kStepsPerBar);
 }
 
-// Locks, by the value's key: a CATHODE value by page and slot, a sampler value by page and slot, a send (0..127) as COLOUR's, a step's chord.
+// Locks, by the value's key: a sampler value by page and slot, a send (0..127) as COLOUR's, a step's chord; a synth's as the CATHODE value it was
+// written as (page and slot), which synthLock() maps to the PRISM value(s) the translation makes of it.
 int cat(int page, int slot) { return page * kParamsPerPage + slot; }
 int smp(int page, int slot) { return lanePageIndex(page) * kParamsPerPage + slot; }
 void lock(Ground& g, int lane, int step, int key, int value) { setLock(g, stepPos(lane, step), (uint8_t)key, (int16_t)value); }
+void synthLock(Ground& g, int lane, int step, int key, int value) {
+    if (key == cat(PG_AMP, 6)) {   // CATHODE's AMP PAN (0..127, 64 the middle) is COLOUR's PAN on PRISM
+        const int pan = (value - 64) * 1000 / 63;
+        lock(g, lane, step, kLockColour + col::PAN, pan < -1000 ? -1000 : pan > 1000 ? 1000 : pan);
+        return;
+    }
+    bool found = false;
+    for (const fp::LockMap& m : fp::kLocks)   // (a value PRISM has no counterpart for, OSC 1 PD AMOUNT, has no row: the lock goes)
+        if (m.sound == gLaneSound[lane] && m.cathodeKey == key && m.cathodeValue == value) { lock(g, lane, step, m.prismKey, m.prismValue); found = true; }
+    if (found) return;
+    // a sound the migration made no rows for (the stress scene: its locks are for cost, not sound): the nearest row of any sound on that knob
+    const fp::LockMap* near = nullptr;
+    for (const fp::LockMap& m : fp::kLocks)
+        if (m.cathodeKey == key && (!near || abs(m.cathodeValue - value) < abs(near->cathodeValue - value))) near = &m;
+    if (near && gLaneSound[lane] == fp::STRESS_L1) lock(g, lane, step, near->prismKey, near->prismValue);
+}
 void send(Ground& g, int lane, int step, Send to, int amount) {
     lock(g, lane, step, kLockColour + (to == DELAY ? col::DELAY : col::REVERB), sendToColour(amount));
 }
@@ -145,10 +174,7 @@ const int kDrumHits[kDrumLanes][4] = {{4, 5, 3, 8}, {2, 2, 2, 3}, {7, 9, 6, 11}}
 constexpr int kDb100 = -42;   // a part and a lane at 100 of 127: -4.2 dB
 
 void defaultKit(Project& pj) {
-    Patch a = synth(2), b = synth(1), d = drums();
-    applyPreset(pages(a.s), kBootSounds[0]);   // the boot sounds (not presets: no name)
-    applyPreset(pages(b.s), kBootSounds[1]);
-    page(b, PG_FLT1)[1] = 96;
+    Patch a = synth(fp::NEW_L1, 2), b = synth(fp::NEW_L4, 1), d = drums();
     put(pj, {0, 1, 2}, a, 1, kDb100);
     put(pj, {3, 4, 5, 6}, b, 1, kDb100);
     put(pj, {7, 8, 9}, d, 2, kDb100);
@@ -197,8 +223,8 @@ void technoAcid(Ground& g, int lane, int lowest, int highest) {
     for (int i = 0; i < g.lanes[lane].len; ++i) {    // the filter opens over the bar, and shuts on the last hits
         if (!stepOn(stepAt(g, lane, i))) continue;
         const int up = i < 12 ? i : 2 * (15 - i);
-        lock(g, lane, i, cat(PG_FLT1, 1), lowest + (highest - lowest) * up / 12);
-        if (++k % 4 == 0) lock(g, lane, i, cat(PG_FLT1, 2), 118);   // and every fourth hit screams
+        synthLock(g, lane, i, cat(PG_FLT1, 1), lowest + (highest - lowest) * up / 12);
+        if (++k % 4 == 0) synthLock(g, lane, i, cat(PG_FLT1, 2), 118);   // and every fourth hit screams
     }
     send(g, lane, 10, DELAY, 90);                    // one note thrown into the delay
 }
@@ -208,11 +234,11 @@ void technoStab(Ground& g, int lane, bool open) {
     gate(g, lane, 10);
     rhythm(g, lane, "x..x..x.........");
     for (const int i : {0, 3, 6}) chord(g, lane, i, kChordMin);
-    lock(g, lane, 0, cat(PG_FLT1, 1), open ? 74 : 58);
-    lock(g, lane, 3, cat(PG_FLT1, 1), open ? 88 : 66);
-    lock(g, lane, 6, cat(PG_FLT1, 1), open ? 104 : 76);
+    synthLock(g, lane, 0, cat(PG_FLT1, 1), open ? 74 : 58);
+    synthLock(g, lane, 3, cat(PG_FLT1, 1), open ? 88 : 66);
+    synthLock(g, lane, 6, cat(PG_FLT1, 1), open ? 104 : 76);
     send(g, lane, 6, REVERB, 90);                    // the last one rings out
-    lock(g, lane, 6, cat(PG_AMP, 1), 62);
+    synthLock(g, lane, 6, cat(PG_AMP, 1), 62);
 }
 
 void technoHats(Ground& g, int lane, bool open) {
@@ -238,32 +264,9 @@ void makeTechno(Project& pj) {
     pj.bpm = 132;
     pj.swing = 0;
 
-    Patch acid = synth(2);
-    page(acid, PG_OSC1)[0] = 2;
-    page(acid, PG_FLT1)[0] = 5;      // ACID
-    page(acid, PG_FLT1)[1] = 40;
-    page(acid, PG_FLT1)[2] = 88;
-    page(acid, PG_FLT1)[3] = 30;
-    page(acid, PG_FLT1)[5] = 74;
-    page(acid, PG_AMP)[0] = 0;
-    page(acid, PG_AMP)[1] = 34;
-    page(acid, PG_AMP)[2] = 0;
-    page(acid, PG_AMP)[3] = 14;
-    page(acid, PG_AMP)[5] = 127;
+    Patch acid = synth(fp::F2_TECHNO_L1, 2);
     acid.send[DELAY] = 18;
-    Patch stab = synth(1);
-    page(stab, PG_OSC1)[0] = 2;
-    page(stab, PG_OSC2)[0] = 2;
-    page(stab, PG_OSC2)[6] = 96;
-    page(stab, PG_OSC2)[4] = 0;
-    page(stab, PG_OSC2)[5] = 9;
-    page(stab, PG_FLT1)[1] = 70;
-    page(stab, PG_FLT1)[2] = 36;
-    page(stab, PG_FLT1)[5] = 30;
-    page(stab, PG_AMP)[0] = 0;
-    page(stab, PG_AMP)[1] = 30;
-    page(stab, PG_AMP)[2] = 0;
-    page(stab, PG_AMP)[3] = 26;
+    Patch stab = synth(fp::F2_TECHNO_L4, 1);
     stab.send[DELAY] = 52;
     stab.send[REVERB] = 90;   // (34 on the HALL: the PLATE's shorter tail needs more send for the same level, Jordan 2026-12-20)
     Patch kit = drums();
@@ -305,7 +308,7 @@ void maschineBass(Ground& g, int lane, bool open) {
     g.lanes[lane].root = 33;
     gate(g, lane, 16);
     rhythm(g, lane, "x.x.x.x.x.x.x.x.", kNotes);
-    for (int i = 0; i < cap::kStepsPerBar / 2; ++i) lock(g, lane, i * 2, cat(PG_FLT1, 1), (open ? 56 : 42) + (i % 4) * (open ? 12 : 6));   // stepping up, like a hand on a sequencer's knob
+    for (int i = 0; i < cap::kStepsPerBar / 2; ++i) synthLock(g, lane, i * 2, cat(PG_FLT1, 1), (open ? 56 : 42) + (i % 4) * (open ? 12 : 6));   // stepping up, like a hand on a sequencer's knob
 }
 
 void maschineLead(Ground& g, int lane) {
@@ -315,10 +318,10 @@ void maschineLead(Ground& g, int lane) {
     rhythm(g, lane, "x...x.x.x...x...x...x.x.x...x.x.");
     int k = 0;
     for (int i = 0; i < g.lanes[lane].len; ++i) if (stepOn(stepAt(g, lane, i))) { stepAt(g, lane, i).note = kNotes[k < 10 ? k : 9]; ++k; }
-    lock(g, lane, 8, cat(PG_OSC1, 2), 96);           // the same oscillator, hollow
-    lock(g, lane, 16, cat(PG_OSC1, 3), 1);           // an octave up, for one note
-    lock(g, lane, 16, cat(PG_AMP, 1), 90);
-    lock(g, lane, 24, cat(PG_OSC1, 2), 96);
+    synthLock(g, lane, 8, cat(PG_OSC1, 2), 96);           // the same oscillator, hollow
+    synthLock(g, lane, 16, cat(PG_OSC1, 3), 1);           // an octave up, for one note
+    synthLock(g, lane, 16, cat(PG_AMP, 1), 90);
+    synthLock(g, lane, 24, cat(PG_OSC1, 2), 96);
     send(g, lane, 30, DELAY, 110);                   // and the last one walks off into the delay
 }
 
@@ -331,11 +334,11 @@ void maschineBleeps(Ground& g, int lane) {
     int k = 0;
     for (int i = 0; i < g.lanes[lane].len; ++i) {
         if (!stepOn(stepAt(g, lane, i))) continue;
-        lock(g, lane, i, cat(PG_AMP, 1), 12);        // short, where the lead is long
-        lock(g, lane, i, cat(PG_AMP, 2), 0);
-        lock(g, lane, i, cat(PG_AMP, 3), 8);
-        lock(g, lane, i, cat(PG_AMP, 6), left ? 28 : 100);   // left, right, left
-        lock(g, lane, i, cat(PG_FLT1, 1), 62 + (k % 5) * 12);
+        synthLock(g, lane, i, cat(PG_AMP, 1), 12);        // short, where the lead is long
+        synthLock(g, lane, i, cat(PG_AMP, 2), 0);
+        synthLock(g, lane, i, cat(PG_AMP, 3), 8);
+        synthLock(g, lane, i, cat(PG_AMP, 6), left ? 28 : 100);   // left, right, left
+        synthLock(g, lane, i, cat(PG_FLT1, 1), 62 + (k % 5) * 12);
         left = !left;
         ++k;
     }
@@ -353,26 +356,8 @@ void makeMaschine(Project& pj) {
     pj.bpm = 124;
     pj.swing = 0;
 
-    Patch bass = synth(2);
-    page(bass, PG_OSC1)[0] = 3;
-    page(bass, PG_FLT1)[0] = 4;      // LADDER
-    page(bass, PG_FLT1)[1] = 48;
-    page(bass, PG_FLT1)[2] = 40;
-    page(bass, PG_FLT1)[5] = 56;
-    page(bass, PG_AMP)[0] = 0;
-    page(bass, PG_AMP)[1] = 36;
-    page(bass, PG_AMP)[2] = 30;
-    page(bass, PG_AMP)[3] = 16;
-    Patch lead = synth(1);
-    page(lead, PG_OSC1)[0] = 3;
-    page(lead, PG_OSC1)[1] = 64;
-    page(lead, PG_FLT1)[1] = 84;
-    page(lead, PG_FLT1)[2] = 14;
-    page(lead, PG_FLT1)[5] = 16;
-    page(lead, PG_AMP)[0] = 2;
-    page(lead, PG_AMP)[1] = 56;
-    page(lead, PG_AMP)[2] = 64;
-    page(lead, PG_AMP)[3] = 30;
+    Patch bass = synth(fp::F3_MASCHINE_L1, 2);
+    Patch lead = synth(fp::F3_MASCHINE_L4, 1);
     lead.send[DELAY] = 44;
     lead.send[REVERB] = 18;
     put(pj, 0, bass, 1, -27);              // -2.7 dB
@@ -422,7 +407,7 @@ void demoBass(Ground& g, int lane, bool open) {      // i, i, VI, VII over the G
     rhythm(g, lane, "x..x..x.x..x..x.x..x..x.x..x..x.");
     int k = 0;
     for (int i = 0; i < g.lanes[lane].len; ++i) if (stepOn(stepAt(g, lane, i))) stepAt(g, lane, i).note = kNotes[(k++) % 12];
-    for (int i = 0; i < g.lanes[lane].len; i += 4) lock(g, lane, i, cat(PG_FLT1, 1), (open ? 60 : 40) + (i % 16) * (open ? 3 : 1));
+    for (int i = 0; i < g.lanes[lane].len; i += 4) synthLock(g, lane, i, cat(PG_FLT1, 1), (open ? 60 : 40) + (i % 16) * (open ? 3 : 1));
 }
 
 void demoStab(Ground& g, int lane, bool longTail) {
@@ -442,26 +427,8 @@ void demoV0(Project& pj) {
     pj.bpm = 116;
     pj.swing = 0;
 
-    Patch bass = synth(2);
-    page(bass, PG_OSC1)[0] = 2;
-    page(bass, PG_FLT1)[0] = 4;      // LADDER
-    page(bass, PG_FLT1)[1] = 44;
-    page(bass, PG_FLT1)[2] = 50;
-    page(bass, PG_FLT1)[5] = 60;
-    page(bass, PG_AMP)[0] = 0;
-    page(bass, PG_AMP)[1] = 34;
-    page(bass, PG_AMP)[2] = 20;
-    page(bass, PG_AMP)[3] = 14;
-    Patch stab = synth(1);
-    page(stab, PG_OSC1)[0] = 2;
-    page(stab, PG_OSC2)[0] = 2;
-    page(stab, PG_OSC2)[6] = 96;
-    page(stab, PG_FLT1)[1] = 72;
-    page(stab, PG_FLT1)[2] = 30;
-    page(stab, PG_AMP)[0] = 0;
-    page(stab, PG_AMP)[1] = 30;
-    page(stab, PG_AMP)[2] = 30;
-    page(stab, PG_AMP)[3] = 40;
+    Patch bass = synth(fp::DEMO_SET_L7, 2);
+    Patch stab = synth(fp::DEMO_V0_L4, 1);
     stab.send[DELAY] = 30;
     stab.send[REVERB] = 40;
     Patch kit = drums();
@@ -523,7 +490,7 @@ void makeStressProject(Project& pj) {
     pj.swing = 0;
     static const int8_t kNotes[16] = {0, 3, 7, 10, 12, 10, 7, 3, 0, 5, 7, 12, 15, 12, 7, 5};
     for (int i = 0; i < 6; ++i) {
-        Patch s = synth(i == 0 ? 2 : 1);
+        Patch s = synth(fp::STRESS_L1, i == 0 ? 2 : 1);
         s.send[DELAY] = 40;
         s.send[REVERB] = 40;
         put(pj, i, s, 1, kDb100);
@@ -541,13 +508,29 @@ void makeStressProject(Project& pj) {
         g.lanes[i].root = (uint8_t)(36 + i * 7);
         gate(g, i, 12);
         rhythm(g, i, "xxxxxxxxxxxxxxxx", kNotes);
-        for (int k = 0; k < cap::kStepsPerBar; k += 2) lock(g, i, k, cat(PG_FLT1, 1), 40 + k * 5);   // half the steps: a locked cutoff, so a note-on builds its own patch
+        for (int k = 0; k < cap::kStepsPerBar; k += 2) synthLock(g, i, k, cat(PG_FLT1, 1), 40 + k * 5);   // half the steps: a locked cutoff, so a note-on builds its own patch
     }
     for (int j = 0; j < kStressDrums; ++j) {
         drumLane(g, 6 + j);
         rhythm(g, 6 + j, "xxxxxxxxxxxxxxxx");
         for (int k = 0; k < cap::kStepsPerBar; k += 2) lock(g, 6 + j, k, smp(PG_SAMP, 1), 20 + k * 4);
     }
+    refreshIdle(pj);
+}
+
+// The board's voice-count stress (K6): the stress scene asking for more voices than the pool holds (cap::kVoices). The six synth lanes take 4 voices
+// each and hold every note (gate 127), and lanes 1-3 play a minor triad on every step, so the pool fills and steals each 16th.
+constexpr int kVoiceStressVoices = 4, kVoiceStressChordLanes = 3, kHoldGate = 127;
+void makeVoiceStressProject(Project& pj) {
+    makeStressProject(pj);
+    strcpy(pj.name, "VOICES");
+    Ground& g = pj.grounds[0];
+    for (int i = 0; i < kStressSynths; ++i) {
+        pj.sounds[i].voices = kVoiceStressVoices;
+        gate(g, i, kHoldGate);
+    }
+    for (int i = 0; i < kVoiceStressChordLanes; ++i)
+        for (int k = 0; k < cap::kStepsPerBar; ++k) chord(g, i, k, kChordMin);
     refreshIdle(pj);
 }
 
@@ -568,14 +551,10 @@ void makeDemoV0(Project& pj) { demoV0(pj); }
 // sliced sampler lane (its slices: tests/audio, exact-v10). Its render did not move through the type flip, and its golden pins it since.
 void makeExactScene(Project& pj) {
     makeDefaultProject(pj);
-    Patch a = synth(2), b = synth(1), d = drums();
-    applyPreset(pages(a.s), kBootSounds[0]);
-    applyPreset(pages(b.s), kBootSounds[1]);
-    page(b, PG_FLT1)[1] = 96;
+    Patch a = synth(fp::NEW_L1, 2), b = synth(fp::NEW_L4, 1), d = drums();
     a.send[REVERB] = 60;                   // A to the reverb
     d.send[DELAY] = 50;                    // the drums to the delay
-    Patch a2 = a, b2 = b;
-    page(a2, PG_FLT1)[1] = 70;             // (so a copy does not sound like its source)
+    Patch a2 = synth(fp::EXACT_L4, 2), b2 = b;   // (A's copy is a darker A, so it does not sound like its source)
     a2.send[REVERB] = 0;
     b2.send[DELAY] = 40;                   // the copy of B to the delay (X10b: the chorus is a slot's, not in this project)
     b.amp[0] = 2;                          // B through an amp
@@ -615,7 +594,7 @@ void makeExactScene(Project& pj) {
     stepAt(g, 0, 4).vel = 70;
     stepAt(g, 0, 2).flags |= kStepOn;
     for (int j = 0; j < kOldSteps; ++j) {
-        lock(g, 1, j, cat(PG_FLT1, 1), 20 + 5 * (j % 8));
+        synthLock(g, 1, j, cat(PG_FLT1, 1), 20 + 5 * (j % 8));
         send(g, 3, j, REVERB, 110);
         if (j % 2) stepAt(g, 4, j).prob = 60;
         lock(g, 6, j, smp(PG_SLC, SLC_SLICE), j % 4);

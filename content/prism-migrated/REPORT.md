@@ -26,16 +26,16 @@ A preset counts under every cause it has; `alone` counts those where it is the o
 
 | cause | presets | alone |
 |---|---|---|
-| spectrum p95 (note 64) | 43 | 6 |
-| envelope (note 40) | 38 | 15 |
-| spectrum mean (note 64) | 37 | 0 |
-| spectrum mean (note 40) | 37 | 0 |
-| spectrum p95 (note 40) | 36 | 2 |
-| gap: stack | 28 | 27 |
-| envelope (note 64) | 12 | 3 |
-| gap: grit | 10 | 7 |
+| envelope (note 40) | 61 | 19 |
+| spectrum p95 (note 40) | 58 | 2 |
+| spectrum mean (note 40) | 55 | 0 |
+| spectrum p95 (note 64) | 54 | 6 |
+| spectrum mean (note 64) | 49 | 0 |
+| envelope (note 64) | 20 | 3 |
+| gap: grit | 10 | 8 |
 | gap: filter2 | 8 | 6 |
-| level (note 40) | 1 | 0 |
+| level (note 40) | 3 | 0 |
+| level (note 64) | 2 | 0 |
 | gap: ring | 1 | 1 |
 | gap: osc2-interval | 1 | 1 |
 
