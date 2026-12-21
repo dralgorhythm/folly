@@ -461,7 +461,6 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     v[pr::LFO_RATE] = (int16_t)clampTo(pr::LFO_RATE, P.lfoRate * 100.0f);
     v[pr::LFO_FREE] = 1;   // the lean LFO runs on the lane's clock
     v[pr::LFO_SHAPE] = (int16_t)(P.lfoShape == 0 ? pr::kSine : (P.lfoShape == 1 ? pr::kTri : (P.lfoShape == 2 ? pr::kSaw : pr::kSquare)));
-    if (P.lfoShape == 3 && P.lfoDepth > 0.0f) gaps |= kGapLfoSquare;
     float depth = 0;
     switch (P.lfoDest) {
         case 0: v[pr::LFO_DEST] = pr::kToCutoff; depth = P.lfoDepth / 3.0f; break;            // PRISM: 3 octaves at full
