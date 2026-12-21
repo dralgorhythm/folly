@@ -180,6 +180,9 @@ class Sequencer {
         const bool smp = laneSampler(li);
         int first = 0, m = 0;
         const int n = mayHaveLocks(g, li, i) ? findLocks(g, stepPos(li, i), &first) : 0;   // (most steps hold none: no search of the cold pool)
+#if DBOY_LOCKED_CHECK
+        if (n == 0 && findLocks(g, stepPos(li, i), &first) != 0) __builtin_trap();   // host builds: a writer went round Ground::locked's keepers (Model.h)
+#endif
         for (int k = 0; k < n; ++k) {
             const StepLock& sl = g.locks[first + k];
             if (sl.key == lockKeyOfStep(LS_CHORD)) r.chord = sl.value;
