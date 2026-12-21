@@ -207,6 +207,7 @@ void putMeta(Out& o, const Project& pj) {
     o.u8(pj.tempRelease);   // (appended: an older file loads PUNCH at the 16th)
     o.u8(pj.tempLand);
     for (uint16_t id : pj.hand) o.u16(id);   // (appended: an older file loads an empty hand)
+    o.u8(pj.kit);   // (appended: an older file loads no kit, so no role alternates)
 }
 void getMeta(Cur& c, Project& pj) {
     const int len = c.u8(-1);
@@ -227,6 +228,7 @@ void getMeta(Cur& c, Project& pj) {
     pj.tempRelease = (uint8_t)c.u8(pj.tempRelease);
     pj.tempLand = (uint8_t)c.u8(pj.tempLand);
     for (uint16_t& id : pj.hand) id = (uint16_t)c.u16(id);
+    pj.kit = (uint8_t)c.u8(pj.kit);
 }
 
 // ---- KIT: one record per lane's sound
@@ -249,6 +251,7 @@ void putSound(Out& o, const Sound& s, ParamsOf paramsOf) {
         o.u8(l.mode);
         o.u16(l.depth);
     }
+    o.u8(s.role);   // (appended: an older file's sounds play NONE)
 }
 void getSound(Cur& c, Sound& s, ParamsOf paramsOf) {
     const uint8_t ch = s.midiCh, note = s.midiNote;   // makeProject's channel map stays unless the file says otherwise
@@ -274,6 +277,8 @@ void getSound(Cur& c, Sound& s, ParamsOf paramsOf) {
         }
         r.skip();
     }
+    const int role = c.u8(0);
+    s.role = isSoundRole((uint8_t)role) ? (uint8_t)role : 0;   // (a newer file's role this build lacks reads as NONE)
 }
 
 // ---- FX: blocks keyed by the effect's unit id, each a rows x columns table (X04/X10 re-key them into slots, as new blocks)

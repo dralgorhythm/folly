@@ -164,7 +164,7 @@ public:
         if (!l.project) l.project = new Project;
         return l.project;
     }
-    // A kit swap (app/KitSwap.h): every sound and the effects as they were, in the level's project buffer (only those are copied). Undo puts
+    // A kit swap (app/KitSwap.h): every sound, the effects and the kit id as they were, in the level's project buffer (only those are copied). Undo puts
     // them back at once, as a kit (lanes keep their MIDI and mute; a lane whose engine comes back loses the swapped engine's locks). False:
     // no memory for it (nothing is recorded). The caller refuses the undo while the swap has not landed (Ui::undo).
     bool kitSnap(const char* label, const Project& pj) {
@@ -172,6 +172,7 @@ public:
         if (!keep) return false;
         memcpy(keep->sounds, pj.sounds, sizeof(pj.sounds));
         keep->fx = pj.fx;
+        keep->kit = pj.kit;
         remember(Kind::KitSnap, label);
         return true;
     }
@@ -316,6 +317,7 @@ public:
                     const AudioHold hold(engine);
                     for (int i = 0; i < cap::kLanes; ++i) applyKitSound(pj, i, l.project->sounds[i]);
                     pj.fx = l.project->fx;
+                    pj.kit = l.project->kit;
                 }
                 engine.wavesChanged();
                 break;

@@ -28,6 +28,7 @@ inline uint16_t landKit(Project& pj, Transport& tp, const Kit& k) {
     const uint16_t lanes = kitEngineLanes(pj, k);
     for (int l = 0; l < cap::kLanes; ++l) putKitSound(pj.sounds[l], k.sounds[l]);
     pj.fx = k.fx;
+    pj.kit = k.kit;
     tp.cards.rebase(pj);
     if (lanes) {
         const int pat = tp.pat < kGrounds ? tp.pat : 0, next = tp.nextPat;

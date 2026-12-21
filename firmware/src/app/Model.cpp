@@ -942,6 +942,7 @@ void kitOf(const Project& pj, const char* name, Kit& out) {
     strncpy(out.name, name, sizeof(out.name) - 1);
     memcpy(out.sounds, pj.sounds, sizeof(out.sounds));
     out.fx = pj.fx;
+    out.kit = pj.kit;
 }
 
 void putKitSound(Sound& s, const Sound& in) {
@@ -982,6 +983,7 @@ void clearEngineLocks(Ground& g, uint16_t lanes) {
 void applyKit(Project& pj, const Kit& k) {
     for (int l = 0; l < cap::kLanes; ++l) applyKitSound(pj, l, k.sounds[l]);
     pj.fx = k.fx;
+    pj.kit = k.kit;
 }
 
 }  // namespace app

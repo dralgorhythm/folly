@@ -231,12 +231,14 @@ void browseKits() {
     const uint32_t postAt = play::blockAt(1 * play::kTicksPerBar + play::kTicksPerBar / 2, 0, 0, r.pj->bpm);
     const uint32_t undoAt = play::blockAt(3 * play::kTicksPerBar + play::kTicksPerBar / 2, 0, 0, r.pj->bpm);
     bool posted = false, landed = false, undone = false;
+    uint8_t kitBefore = 0;
     uint32_t b = 0;
     auto key = [](play::Runner& rr, app::Key k) { rr.ui->keyDown(k); rr.ui->keyUp(k); };
     r.around = [&](play::Runner& rr, const std::function<void()>& work) {
         work();
         app::Transport& tp = rr.tp;
         if (b == postAt) {
+            kitBefore = rr.pj->kit;
             memcpy(before, rr.pj->sounds, sizeof before);
             fxBefore = rr.pj->fx;
             key(rr, app::Key::File);
@@ -261,6 +263,9 @@ void browseKits() {
             for (int l = 0; l < cap::kLanes; ++l) same = same && rr.pj->sounds[l].engine == want.sounds[l].engine &&
                                                      memcmp(rr.pj->sounds[l].params, want.sounds[l].params, sizeof want.sounds[l].params) == 0;
             CHECK(same, "the kit landed: every sound and the effects are the kit's");
+            bool roles = rr.pj->kit == want.kit && want.kit == app::kFactoryKits[1].id;
+            for (int l = 0; l < cap::kLanes; ++l) roles = roles && rr.pj->sounds[l].role == want.sounds[l].role;
+            CHECK(roles && want.sounds[0].role == (uint8_t)app::Role::Kick, "and its id and each sound's role (kit %d, lane 1 role %d)", rr.pj->kit, rr.pj->sounds[0].role);
             CHECK(!rr.ui->browseKitWaiting(), "its row says ON");
         }
         if (b == undoAt) {
@@ -269,6 +274,7 @@ void browseKits() {
             for (int l = 0; l < cap::kLanes; ++l) back = back && memcmp(&rr.pj->sounds[l], &before[l], sizeof before[l]) == 0;
             undone = back;
             CHECK(back, "UNDO brings every sound and the effects back");
+            CHECK(rr.pj->kit == kitBefore, "and the kit id (%d, was %d)", rr.pj->kit, kitBefore);
         }
         ++b;
     };

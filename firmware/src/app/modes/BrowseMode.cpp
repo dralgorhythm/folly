@@ -216,6 +216,7 @@ void BrowseMode::load() {
             trimmed = fitVoicesToBudget(pj, pi) < presetVoices(it);
         }
         so.preset = (int16_t)it;
+        so.role = isSoundRole((uint8_t)presetRole(it)) ? (uint8_t)presetRole(it) : 0;   // (what it plays now: its role alternates follow it)
         p_.loaded_[pi] = (int16_t)it;
         p_.engine().wavesChanged();   // a bank it plays is loaded now, not at the next sweep
         if (other) p_.ensurePage();
