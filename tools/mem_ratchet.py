@@ -41,7 +41,7 @@ def ledger(path):
 
 # The ledger's other budget tables: a name and one number, where a larger number is looser. Read by tools/qemu_kernels.py and
 # tools/check_manifest.py (tests/app/test_screen_budget.cpp reads Screens the same way in C++).
-BUDGET_SECTIONS = ("Screens", "Kernels")
+BUDGET_SECTIONS = ("Screens", "Kernels", "Kernel ceilings")
 
 
 def section(text, heading):

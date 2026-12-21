@@ -124,6 +124,13 @@ def ledger():
     return mem_ratchet.section(open(LEDGER).read(), "Kernels")
 
 
+def ceilings():
+    """{kernel: absolute ceiling} from '## Kernel ceilings': a peak row may creep +3% per PR, never past this."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import mem_ratchet
+    return mem_ratchet.section(open(LEDGER).read(), "Kernel ceilings")
+
+
 def ledger_toolchain():
     r"""The `Toolchain: \`...\`` line under '## Kernels': the compiler the rows were counted with."""
     m = re.search(r"^## Kernels$.*?^Toolchain: `([^`]+)`", open(LEDGER).read(), re.M | re.S)
@@ -137,6 +144,7 @@ def main(argv):
     build = args[0] if args else os.path.join(ROOT, "firmware/build")
     counts, units = run(build)
     stored = ledger() if check else {}
+    caps = ceilings() if check else {}
     bad = 0
     have, want = toolchain(build), ledger_toolchain()
     if check and have != want:
@@ -149,6 +157,10 @@ def main(argv):
         s = stored.get(k)
         d = f"{(n - s) / s:+.1%}" if s else "new"
         print(f"{k:<14} {n:>12} {s if s else '-':>8} {d:>7}")
+        if check and k in caps and n > caps[k]:
+            print(f"FAIL {k}: {n} instructions per block, over its absolute ceiling {caps[k]} (docs/LEDGER.md Kernel ceilings). "
+                  "Make it cheaper, or raise the ceiling with a note to the integrator first and a CHANGE_MANIFEST line")
+            bad += 1
         if check and s and n > s * (1 + GROWTH):
             print(f"FAIL {k}: {n} instructions per block, {d} over docs/LEDGER.md (more than +{GROWTH:.0%})")
             bad += 1
@@ -162,6 +174,10 @@ def main(argv):
                 bad += 1
         elif check and not s:
             print(f"FAIL {k}: no row in docs/LEDGER.md (## Kernels): add one with this count")
+            bad += 1
+    for k in caps:
+        if k not in counts:
+            print(f"FAIL {k}: a Kernel ceilings row (docs/LEDGER.md) no kernel measures: rename or remove it (a dead ceiling guards nothing)")
             bad += 1
     for k in stored:
         if check and k not in counts:
