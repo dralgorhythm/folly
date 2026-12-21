@@ -136,7 +136,8 @@ static int notFitting = -1;   // a sample that did not fit even after eviction: 
 static uint32_t wavesDirtyAt = 0;                            // a preset or the WAVE knob changed: look once the knob has settled (0: nothing pending)
 static uint32_t previewBanksUntil = 0;                       // the browsed preset's card bank is kept in memory while it plays
 static audio::WaveBanks* cardBanks = nullptr;   // PRISM's card banks (/CATHODE/PACKS/PRISM/BANKS.NPK): SDRAM, made at boot when the pack is there
-static int16_t previewCardBank = -1;            // the card bank of the PRISM preset being browsed (kept while previewBanksUntil)
+static int16_t previewCardBanks[audio::kBanksPerSound];   // the card banks of the PRISM preset being browsed (kept while previewBanksUntil)
+static int previewCardBankCount = 0;
 static void loadNeededWaves();
 static audio::Recorder recorder;
 static bool lineInOn = false;
@@ -265,10 +266,10 @@ class BoardServices : public app::Services {
         // a PRISM preset's card bank must be in memory before its notes start: load it now and keep it while it plays
         if (!app::presetLoad(preset)) return;   // its file (the sound) is read now: a few ms
         previewBanksUntil = HAL_GetTick() + 4000;
-        previewCardBank = -1;
+        previewCardBankCount = 0;
         if (app::presetEngine(preset) == core::unit::Prism) {
             int16_t v[cap::kSoundParams] = {}, colour[cap::kColourParams] = {};
-            if (app::applyPresetSound(core::unit::Prism, v, colour, preset)) previewCardBank = v[engines::prism::BANK];
+            if (app::applyPresetSound(core::unit::Prism, v, colour, preset)) previewCardBankCount = audio::addCardBanks(v, previewCardBanks, 0);
         }
         loadNeededWaves();
         instrument.previewPreset(part, preset);
@@ -403,7 +404,7 @@ static void loadCardBanks(uint32_t now) {
     if (!cardBanks || recording()) return;
     int16_t ids[audio::kCardBanksWanted];
     int n = audio::cardBanksOf(*project, ids);
-    if ((int32_t)(previewBanksUntil - now) > 0 && previewCardBank >= 0) ids[n++] = previewCardBank;
+    if ((int32_t)(previewBanksUntil - now) > 0) for (int i = 0; i < previewCardBankCount; ++i) ids[n++] = previewCardBanks[i];
     for (int i = 0; i < kCardBanksPerPass && !cardBanks->want(ids, n); ++i) {}
 }
 
@@ -594,6 +595,7 @@ struct SessionState {
     audio::Instrument::AheadCounts ahead0;
     bool settled = false;   // K4: the first second after PLAY is reported apart, then the worst rows restart
     uint32_t firstWorst = 0, firstMax = 0, firstOverruns = 0;
+    uint32_t stopDownAt = 0, stoppedAt = 0;   // by hand: when STOP went down, and when the playing last stopped (0: neither)
     int voicesMax = 0;   // the most voices sounding at once over the run, all lanes (main-loop samples)
     char tourText[768];
 };
@@ -601,7 +603,7 @@ static SessionState* gS = nullptr;
 static uint32_t gReadyMs = 0;   // HAL_GetTick when the main loop started
 
 // K2 (#183): the v10 project through the card. CRC-32 of the NMPJ bytes writeProject makes, before saving and after loading.
-struct NmpjCheck { int did = 0; bool ok = false, fellBack = false; int missing = 0; uint32_t bytes = 0, crc = 0, expect = 0; };   // did: 1 save, 2 load
+struct NmpjCheck { int did = 0; bool ok = false, fellBack = false; int missing = 0, reset = 0; uint32_t bytes = 0, crc = 0, expect = 0; };   // did: 1 save, 2 load
 static NmpjCheck* gNmpj = nullptr;
 constexpr int kK2Slot = app::kCardSlots - 1;   // the last card slot (PROJ30): K2 writes here
 struct CrcSink : app::ByteSink {
@@ -631,7 +633,7 @@ static void sessionFx(app::Project& pj, uint8_t fx) {
 }
 // before the Ui and the audio: save the scene (LoadSave), or, after a power-on, load the slot over it (LoadPowerOn)
 static void sessionCard() {
-    if (!(gRun->load & (board::LoadSave | board::LoadPowerOn)) || board::sessionAwaitingPower()) return;
+    if (!(gRun->load & (board::LoadSave | board::LoadPowerOn | board::LoadOldProject)) || board::sessionAwaitingPower()) return;
     gNmpj = new NmpjCheck;
     NmpjCheck& c = *gNmpj;
     if (gRun->load & board::LoadSave) {
@@ -645,6 +647,7 @@ static void sessionCard() {
     app::Project* scratch = new app::Project;
     c.ok = board::card.loadSlot(kK2Slot, *project, *scratch, *samples, c.missing);
     delete scratch;
+    c.reset = app::cathodeSoundsReset();
     c.fellBack = board::card.loadFellBack();
     c.crc = projectCrc(*project, &c.bytes);
 }
@@ -692,9 +695,23 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
         gLcdPassUs = gRun->passUs;
         lcd.resetSplit();
         phase = 1;
+#if DBOY_DEBUG_HOOK
+        constexpr uint32_t kSoakRounds = 300;   // docs/BOARD_TESTING.md #70
+        if (gRun->load & board::LoadSoak) board::soakStart(kSoakRounds);
+#endif
         return;
     }
     if (phase != 1) return;
+    bool handDone = false;
+    if (byHand) {   // STOP held 3 s ends it; a stopped player is told so, and nothing covers their screen while they play
+        constexpr uint32_t kHoldMs = 3000, kQuietMs = 8000;
+        if (!board::input.stopHeld()) gS->stopDownAt = 0;
+        else if (!gS->stopDownAt) gS->stopDownAt = now;
+        handDone = gS->stopDownAt && now - gS->stopDownAt >= kHoldMs;
+        if (transport.playing) gS->stoppedAt = 0;
+        else if (!gS->stoppedAt) gS->stoppedAt = lastSay = now;
+        else if (now - lastSay >= kQuietMs) { lastSay = now; ui->say(app::Toast::RunHoldStop); }
+    }
     {
         int v = 0;
         for (int p = 0; p < app::kSounds; ++p) v += instrument.activeVoices(p);
@@ -732,7 +749,11 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
         lcd.resetSplit();
         sessionKey(kTour[tour++]);
     }
-    if (now - startAt < (uint32_t)gRun->secs * 1000u && !(byHand && !transport.playing)) return;   // by hand: STOP ends the run
+    bool soakDone = false;
+#if DBOY_DEBUG_HOOK
+    soakDone = (gRun->load & board::LoadSoak) && !board::soakStatus.running;
+#endif
+    if (now - startAt < (uint32_t)gRun->secs * 1000u && !handDone && !soakDone) return;
 
     phase = 2;
     const audio::Instrument::SectionCycles sec = instrument.sectionCycles();   // before STOP: the playing part only
@@ -819,10 +840,10 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
     n += snprintf(t + n, kText - n, "sample_cache_kb size=%lu used=%lu\r\n", (unsigned long)(board::card.cacheBytes() / 1024u),
                   (unsigned long)(board::card.cacheUsedBytes() / 1024u));
     if (gNmpj)   // K2: the project through the card (crc: CRC-32 of the NMPJ bytes; a load's expect is the same scene built fresh)
-        n += snprintf(t + n, kText - n, "nmpj %s ok=%d slot=%d bytes=%lu crc=%08lx expect=%08lx match=%d missing=%d fell_back=%d power_on=%d\r\n",
+        n += snprintf(t + n, kText - n, "nmpj %s ok=%d slot=%d bytes=%lu crc=%08lx expect=%08lx match=%d missing=%d fell_back=%d power_on=%d cathode_reset=%d\r\n",
                       gNmpj->did == 1 ? "save" : "load", gNmpj->ok ? 1 : 0, kK2Slot + 1, (unsigned long)gNmpj->bytes, (unsigned long)gNmpj->crc,
                       (unsigned long)gNmpj->expect, gNmpj->did == 2 && gNmpj->crc == gNmpj->expect ? 1 : 0, gNmpj->missing, gNmpj->fellBack ? 1 : 0,
-                      board::sessionPoweredOn() ? 1 : 0);
+                      board::sessionPoweredOn() ? 1 : 0, gNmpj->reset);
     else if (gRun->load & board::LoadPowerOn)
         n += snprintf(t + n, kText - n, "nmpj load skipped: no power cycle within 3 min (power_on=0)\r\n");
     // the keys (S07): events since PLAY, and the longest wait from a keypad interrupt to its read since boot (µs at this clock)

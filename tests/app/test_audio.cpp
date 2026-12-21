@@ -1337,6 +1337,33 @@ static void testFxInstrument(SampleLib* lib) {
         r.run(1500);
         ok(r.inst->degradeLevel() == 0, "and with auto degrade off nothing is given up");
     }
+    {   // the governor's voice rung reaches notes that are held: a chord down on a pad sheds, not only the next note
+        InstRig r(lib);
+        static float load;
+        load = 0.3f;
+        r.inst->setLoadSource([]() { return load; });
+        r.inst->setAutoDegrade(true);
+        Sound& s = r.pj->sounds[0];
+        makeSound(s, core::unit::Prism, engines::paramsOf);
+        s.voices = 5;
+        s.priority = 0;
+        s.params[engines::prism::SUSTAIN] = 1000;
+        r.run(10);
+        r.inst->beginBlock();
+        for (int k = 0; k < 5; ++k) {
+            NoteStart ns{};
+            ns.pitch = (int8_t)(48 + 3 * k);
+            ns.vel01 = 0.8f;
+            r.inst->noteOn(ns, 0);
+        }
+        float l[32], q[32];
+        r.inst->render(l, q, 32);
+        r.run(50);
+        ok(r.inst->activeVoices(0) == 5 && r.inst->degradeLevel() == 0, "five notes held: " + std::to_string(r.inst->activeVoices(0)));
+        load = 1.5f;
+        r.run(900);
+        ok(r.inst->activeVoices(0) >= 1 && r.inst->activeVoices(0) < 5, "under load a held chord gives up voices: " + std::to_string(r.inst->activeVoices(0)) + " left at level " + std::to_string(r.inst->degradeLevel()));
+    }
     {   // effects idle: whatever else is set (returns, tones, a compressor that is off, an amp model OFF, the spare send), the output is the
         // same bit for bit: the parts are summed straight into the output as before
         InstRig a(lib), b(lib);
@@ -2306,7 +2333,7 @@ static void testLiveControls(SampleLib* lib) {
     float l[32], r[32];
     const auto blocks = [&](int n) { for (int i = 0; i < n; ++i) { inst.beginBlock(); inst.render(l, r, 32); } };
     const auto real = [&](midi::Type t) { midi::Event e; e.type = t; in.push(e); };
-    for (Sound& p : pj.sounds) audio::sounds::pagesOf(p)[PG_GLOB][4] = 1;
+    pj.clock = 1;
     blocks(2);
     ok(tp.clockExt == 1 && !tp.playing, "CLOCK MIDI: nothing has started");
     real(midi::Type::Start);
@@ -2355,7 +2382,7 @@ static void testLiveControls(SampleLib* lib) {
         real(midi::Type::Stop); blocks(2);
     }
     // inside
-    for (Sound& p : pj.sounds) audio::sounds::pagesOf(p)[PG_GLOB][4] = 0;
+    pj.clock = 0;
     pj.bpm = 120;
     sent.clear();
     real(midi::Type::Start); real(midi::Type::Clock); blocks(4);
@@ -2401,7 +2428,7 @@ static void testLiveControls(SampleLib* lib) {
     tp.playing = 0;
     blocks(2);
     ok(!gateNow && risen >= 3 && risen <= 5, "and two pulses to a beat: " + std::to_string(risen));
-    for (Sound& p : pj.sounds) audio::sounds::pagesOf(p)[PG_GLOB][4] = 2;
+    pj.clock = 2;
     tp.gstep = -1; tp.pstep = 0; tp.playGen = tp.playGen + 1;
     tp.playing = 1;
     blocks(2);
@@ -2416,10 +2443,10 @@ static void testLiveControls(SampleLib* lib) {
     tp.playing = 0;
     blocks(2);
     inst.setSyncPins(nullptr, nullptr);
-    for (Sound& p : pj.sounds) audio::sounds::pagesOf(p)[PG_GLOB][4] = 0;
+    pj.clock = 0;
     pj.bpm = 120;
     // a render pays no attention to any of this
-    for (Sound& p : pj.sounds) audio::sounds::pagesOf(p)[PG_GLOB][4] = 1;
+    pj.clock = 1;
     inst.setRendering(true);
     blocks(2);
     ok(tp.clockExt == 0, "a render keeps its own time");
@@ -2433,7 +2460,7 @@ static void testLiveControls(SampleLib* lib) {
     blocks(2);
     ok(tp.clockExt == 0, "with nothing that could send a clock, CLOCK stays inside: PLAY must not wait for nothing");
     inst.setClockInput(true);
-    for (Sound& p : pj.sounds) audio::sounds::pagesOf(p)[PG_GLOB][4] = 0;
+    pj.clock = 0;
     blocks(2);
 
     // ---- the pedal

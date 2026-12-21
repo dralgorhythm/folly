@@ -55,7 +55,7 @@ void Panel::switchEngine(int ln, bool sampler) {
         audio::sounds::Pages* pg = audio::sounds::pagesOf(so);
         memset(so.params, 0, sizeof(so.params));
         defaultLanePages(pg);
-        memcpy(pg[PG_GLOB], synth[PG_GLOB], sizeof(synth[PG_GLOB]));   // GLOBAL: the sampler's level, the clock, the bend range
+        memcpy(pg[PG_GLOB], synth[PG_GLOB], sizeof(synth[PG_GLOB]));   // GLOBAL: the sampler's level, the bend range
     } else {
         Sound fresh;
         makeSound(fresh, core::unit::Prism, engines::paramsOf);
