@@ -312,7 +312,6 @@ class BoardServices : public app::Services {
         app::dealStarter(pj, card, 0, true);
         afterLoad(pj);
     }
-    bool undoSave(int slot) override { return board::card.undoSave(slot); }
     const app::Project* peekSlot(int slot, int& missing) override {
         return board::card.loadSlot(slot, *scratchProject, *scratchProject, *samples, missing) ? scratchProject : nullptr;   // (the scratch is where a read ends up anyway)
     }
@@ -424,6 +423,7 @@ static void cardStartedAgain() {
     if (!app::presetLibraryOpen()) app::presetsOpen(board::card.presets());
     for (int i = firstCardSample; i < samples->count; ++i) samples->items[i].bad = 0;
     if (cardBanks) cardBanks->retry();
+    ui->refreshCard();   // (it may be another card: PROJECTS shows what this one holds)
 }
 
 static void loadNeededSamples() {

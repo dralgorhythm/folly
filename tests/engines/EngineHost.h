@@ -6,6 +6,7 @@
 #include <cstring>
 #include <vector>
 
+#include "app/SampleLib.h"
 #include "engines/Colour.h"
 #include "engines/Engine.h"
 
@@ -16,6 +17,14 @@ constexpr int kSeg = 16;   // the contract's largest segment
 
 struct Hit { int at; uint8_t vel; int8_t note; };
 
+// The library a lane's HitCtx carries: the twelve built-in samples (app/SampleLib.cpp), which every device has with no card in it.
+inline const app::SampleLib* samples() {
+    static app::SampleLib lib;
+    static std::vector<int16_t> audio;
+    if (audio.empty()) { audio.resize(app::kFactoryFrames); app::buildFactorySamples(lib, audio.data(), audio.size()); }
+    return &lib;
+}
+
 struct Lane {
     const engines::EngineDesc& d;
     alignas(16) unsigned char patch[cap::kPatchBytes];
@@ -24,7 +33,9 @@ struct Lane {
     engines::HitCtx ctx{kSr, nullptr, nullptr, nullptr};
     engines::ModIn mod{};
     uint8_t lane = 0;
-    explicit Lane(const engines::EngineDesc& desc, const int16_t* values, uint8_t laneNo = 0) : d(desc), arena(desc.arenaBytes), lane(laneNo) {
+    explicit Lane(const engines::EngineDesc& desc, const int16_t* values, uint8_t laneNo = 0, const app::SampleLib* lib = nullptr)
+        : d(desc), arena(desc.arenaBytes), lane(laneNo) {
+        if (d.flags & engines::kNeedsSamples) ctx.samples = lib ? lib : samples();
         std::memset(patch, 0, sizeof patch);
         std::memset(voice, 0, sizeof voice);
         ctx.arena = arena.empty() ? nullptr : arena.data();

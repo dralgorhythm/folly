@@ -31,7 +31,7 @@ static void ok(bool c, const std::string& m) {
 
 // The few roles an undo uses (EngineControl, CardStore): the audio hold (counted, and checked to be balanced), the waves, and a card that keeps one slot.
 struct Env : EngineControl, CardStore {
-    int holds = 0, depth = 0, waves = 0, undoSaves = 0, saves = 0;
+    int holds = 0, depth = 0, waves = 0, saves = 0;
     bool cardOk = true;
     std::unique_ptr<Project> saved{new Project()};
     int savedSlot = -1;
@@ -43,7 +43,6 @@ struct Env : EngineControl, CardStore {
         savedSlot = slot;
         return true;
     }
-    bool undoSave(int) override { ++undoSaves; return cardOk; }
     void loadFactory(int, Project&) override {}
     const Project* peekSlot(int, int&) override { return nullptr; }
     void takePeek(Project&) override {}
@@ -353,21 +352,6 @@ static void projectTests() {
     }
 }
 
-static void cardSaveTests() {
-    Rig r;
-    r.u.cardSave("SAVE TO SLOT 3", 2);
-    ok(r.u.cardSaveOf(2) && !r.u.cardSaveOf(1), "a save is told by its slot");
-    UndoStack::Result res = r.undo();
-    ok(res.entry.kind == Kind::CardSave && res.done && r.sv.undoSaves == 1 && res.entry.idx == 2, "the card is asked to put the old file back");
-    r.u.cardSave("SAVE TO SLOT 3", 2);
-    r.sv.cardOk = false;
-    res = r.undo();
-    ok(!res.done && !r.u.armed(), "a card that refuses: not undone, and nothing waits (the card keeps what it has)");
-    r.u.cardSave("SAVE TO SLOT 3", 2);
-    r.u.clear();
-    ok(!r.u.armed() && !r.u.cardSaveOf(2), "a save can be dropped");
-}
-
 static void fxTests() {
     using namespace app;
     {   // a reset view
@@ -445,7 +429,7 @@ static void sliceTests() {
 static void labelTests() {
     Rig r;
     std::string lng(200, 'x');   // long labels are cut to the buffer, never overflowing
-    r.u.cardSave(lng.c_str(), 0);
+    r.u.laneSample(lng.c_str(), 0, 0, 0);
     ok(strlen(r.u.entry().label.c_str()) == 39, "a long label is cut");
 }
 
@@ -555,19 +539,19 @@ static void depthTests() {
     {   // a run is about the top record only
         Rig r;
         r.u.laneSample("A", 2, 0, 1);
-        r.u.cardSave("B", 0);
+        r.u.laneSample("B", 3, 0, 1);
         ok(!r.u.laneSampleRun(2), "a record on top ends the run below it");
         r.u.laneSample("C", 2, 0, 1);
         ok(r.u.depth() == 3, "the same lane again is a new record");
         r.undo();
-        ok(r.u.cardSaveOf(0), "and the one below is on top again");
+        ok(r.u.laneSampleRun(3), "and the one below is on top again");
     }
     {   // the hold that empties a Ground after a press that cleared a lane: one record for the gesture
         Rig r;
         Ground& g = r.pj->grounds[0];
         fillLane(g, 2, 6);
         const Ground first = g;
-        r.u.cardSave("SAVE", 1);
+        r.u.laneSample("BELOW", 3, 0, 1);
         r.u.laneClear(0, 2, g);
         const UndoStack::Entry pressed = r.u.entry();
         for (int i = 0; i < cap::kMaxSteps; ++i) stepAt(g, 2, i).flags = 0;
@@ -575,22 +559,18 @@ static void depthTests() {
         makeGround(g);
         ok(r.u.depth() == 2 && r.u.kind() == Kind::GroundSnap, "the press's record gave its place to the hold's");
         r.undo();
-        ok(same(&first, &g, sizeof(Ground)) && r.u.cardSaveOf(1), "one undo, back to before the press; the save below waits");
+        ok(same(&first, &g, sizeof(Ground)) && r.u.laneSampleRun(3), "one undo, back to before the press; the one below waits");
     }
-    {   // the card: only the last save to a slot can be taken back, and not past a delete of it
+    {   // the card: an undo writes a deleted song back, and never over one that has been saved there since
         Rig r;
-        r.u.cardSave("SAVE TO SLOT 1", 0);
-        r.u.cardSave("SAVE TO SLOT 2", 1);
-        r.u.cardSave("SAVE TO SLOT 1", 0);
-        ok(r.u.depth() == 2, "a second save to a slot drops the first");
         r.u.slotDelete("DELETE OF SLOT 1", 0, *r.pj, -1);
-        ok(r.u.depth() == 2 && r.u.kind() == Kind::SlotDelete, "a delete of the slot drops its save");
+        r.u.slotDelete("DELETE OF SLOT 2", 1, *r.pj, -1);
+        r.u.slotFilled(0);
+        ok(r.u.depth() == 1 && r.u.entry().idx == 1, "a song saved to the slot: the one deleted from it can not come back over it");
         r.sv.cardOk = false;
-        ok(!r.undo().done && r.u.kind() == Kind::SlotDelete && r.u.depth() == 2, "a refused delete undo stays on top");
+        ok(!r.undo().done && r.u.kind() == Kind::SlotDelete && r.u.depth() == 1, "a refused delete undo stays on top");
         r.sv.cardOk = true;
-        ok(r.undo().done && r.u.cardSaveOf(1), "then goes; slot 2's save waits below");
-        r.u.clear();
-        ok(!r.u.armed(), "clear drops the top record");
+        ok(r.undo().done && !r.u.armed(), "then goes");
     }
 }
 
@@ -603,7 +583,6 @@ int main() {
     sampleTests();
     soundEngineTests();
     projectTests();
-    cardSaveTests();
     fxTests();
     sliceTests();
     labelTests();

@@ -64,6 +64,9 @@ class EngineLanes {
     void render(int lane, float* l, float* r, int n);
     void advance(int lane, int n) { lanes_[lane].clock += (uint32_t)n; }   // a lane not rendered (nothing sounds) still moves its clock
 
+    // A step's COLOUR locks came or went (audio/Resolver.h colour()): the lane's COLOUR follows `colourValues` from now, and only what the
+    // values in `moved` (bit i: colour::Param i) make is worked out again (colour::lay). The engine's patch and its voices are not touched.
+    void recolour(int lane, const int16_t* colourValues, uint32_t moved);
     // The lane's output gain. A lane bound with no COLOUR values plays through this plain gain. With COLOUR and faderOutside(true) (the
     // instrument: the sound's LEVEL is its fader after the amp, so the amp is driven as hard whatever the level), COLOUR runs at 0 dB and
     // this gain scales its pan; without, COLOUR's own LEVEL and pan apply and this gain is not used.

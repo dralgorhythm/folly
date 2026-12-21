@@ -34,8 +34,7 @@ class HostServices : public app::Services {
    public:
     uint32_t now = 1000;
     uint32_t seed = 12345;
-    std::vector<uint8_t> card[app::kCardSlots], backup[app::kCardSlots];
-    bool hadBackup[app::kCardSlots] = {};
+    std::vector<uint8_t> card[app::kCardSlots];
     bool deleteFails = false, saveFails = false, fellBack = false, pulled = false, readFails = false;
     int peekMissing = 0, slotReads = 0;
     bool exportRefuses = false;
@@ -103,8 +102,6 @@ class HostServices : public app::Services {
     bool saveSlot(int slot, const app::Project& pj) override {
         if (saveFails || pulled) return false;
         const HeapOpen own;
-        backup[slot] = card[slot];
-        hadBackup[slot] = true;
         MemSink sink;
         if (!app::writeProject(pj, sink, lib)) return false;
         card[slot] = sink.bytes;
@@ -129,13 +126,6 @@ class HostServices : public app::Services {
     bool loadSlot(int slot, app::Project& pj, int& missing) {   // (what a test reads a slot back with)
         MemSource src(card[slot]);
         return app::readProject(src, scratch, pj, lib, &missing);
-    }
-    bool undoSave(int slot) override {
-        if (!hadBackup[slot]) return false;
-        const HeapOpen own;
-        card[slot] = backup[slot];
-        hadBackup[slot] = false;
-        return true;
     }
     const app::Project* peekSlot(int slot, int& missing) override {
         if (pulled || readFails) return nullptr;
@@ -162,8 +152,6 @@ class HostServices : public app::Services {
     bool deleteSlot(int slot) override {
         if (deleteFails || pulled) return false;
         card[slot].clear();
-        backup[slot].clear();
-        hadBackup[slot] = false;
         return true;
     }
     int activeVoices(int part) override { return active[part]; }

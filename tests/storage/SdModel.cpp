@@ -1,5 +1,7 @@
 #include "SdModel.h"
 
+#include "../app/HeapSeal.h"   // (the model's own vectors are not the firmware's allocations)
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -23,6 +25,9 @@ namespace {
 constexpr int kLine = 32, kSector = 512;
 
 std::vector<uint8_t> card;
+long held = 0, lastId = 0;            // the image the card held at the last copy or restore (0: unknown), and what was written since
+std::vector<uint32_t> written;
+uint8_t* toWrite(uint32_t sector) { written.push_back(sector); return card.data() + (size_t)sector * kSector; }
 struct Line { uint8_t ram[kLine]; };
 std::map<uintptr_t, Line> lines;      // what RAM holds, for every line a transfer has touched
 
@@ -58,7 +63,7 @@ void evict(uintptr_t l) { memcpy(lineAt(l).ram, (void*)l, kLine); }
 void cut() {
     powerOff = true;
     for (int i = (int)recent.size() - 1; i >= 0 && i >= (int)recent.size() - faults.lostOnCut; --i)
-        memcpy(card.data() + recent[(size_t)i].first * (size_t)kSector, recent[(size_t)i].second.data(), kSector);
+        memcpy(toWrite(recent[(size_t)i].first), recent[(size_t)i].second.data(), kSector);
 }
 
 // the DMA, RAM to card; dirty lines may fall out of the cache first
@@ -67,7 +72,7 @@ void landWrite() {
         const uintptr_t base = (uintptr_t)xfer.buf + i * (size_t)kSector;
         if (faults.cutAfterSectors >= 0 && landed >= faults.cutAfterSectors) {
             if (faults.torn) {
-                uint8_t* to = card.data() + (size_t)(xfer.sector + i) * kSector;
+                uint8_t* to = toWrite(xfer.sector + i);
                 const size_t keep = rnd() % kSector;
                 for (uintptr_t l = base, o = 0; o < keep; ++l, ++o) to[o] = lineAt(l & ~(uintptr_t)(kLine - 1)).ram[l & (kLine - 1)];
             }
@@ -80,7 +85,7 @@ void landWrite() {
             if (dirty(l)) stats.staleToCard++;
             memcpy(out + (l - base), lineAt(l).ram, kLine);
         });
-        uint8_t* to = card.data() + (size_t)(xfer.sector + i) * kSector;
+        uint8_t* to = toWrite(xfer.sector + i);
         recent.emplace_back(xfer.sector + i, std::vector<uint8_t>(to, to + kSector));
         if (recent.size() > 64) recent.erase(recent.begin());
         memcpy(to, out, kSector);
@@ -148,13 +153,15 @@ HAL_StatusTypeDef start(uint8_t* buf, uint32_t sector, uint32_t count, bool writ
 
 void open(uint32_t n) {
     card.assign((size_t)n * kSector, 0);
+    held = 0;
     faults = Faults{};
     stats = Stats{};
     powerCycle();
     rng = 0x9E3779B9u;
     landed = 0;
 }
-uint8_t* image() { return card.data(); }
+uint8_t* image() { held = 0; return card.data(); }
+const uint8_t* view() { return card.data(); }
 uint32_t sectors() { return (uint32_t)(card.size() / kSector); }
 bool poweredOff() { return powerOff; }
 void powerCycle() {
@@ -169,9 +176,24 @@ void powerCycle() {
 }
 void resetCounts() { stats = Stats{}; landed = 0; }
 void saveImage(const char* path) { FILE* f = fopen(path, "wb"); fwrite(card.data(), 1, card.size(), f); fclose(f); }
-void loadImage(const void* data, size_t bytes) { card.assign((const uint8_t*)data, (const uint8_t*)data + bytes); }
+Image copy() {
+    held = ++lastId;
+    written.clear();
+    return {card, held};
+}
+void restore(const Image& to) {
+    if (held == to.id && card.size() == to.bytes.size()) {
+        for (uint32_t s : written) memcpy(card.data() + (size_t)s * kSector, to.bytes.data() + (size_t)s * kSector, kSector);
+    } else {
+        card = to.bytes;
+    }
+    held = to.id;
+    written.clear();
+}
+bool same(const Image& as) { return card == as.bytes; }
 
 void format(uint32_t spc) {
+    held = 0;
     constexpr uint32_t kStart = 2048, kReserved = 32, kFats = 2;
     const uint32_t total = sectors() - kStart;
     uint32_t fatSize = (total / spc + 2) * 4 / kSector + 1;
@@ -221,14 +243,14 @@ void format(uint32_t spc) {
 using namespace sd;
 
 extern "C" {
-uint32_t HAL_GetTick(void) { step(); return tick; }
+uint32_t HAL_GetTick(void) { const HeapOpen own; step(); return tick; }
 HAL_StatusTypeDef HAL_SD_Init(SD_HandleTypeDef*) { return powerOff ? HAL_ERROR : HAL_OK; }
 HAL_StatusTypeDef HAL_SD_ConfigWideBusOperation(SD_HandleTypeDef*, uint32_t) { return HAL_OK; }
 HAL_StatusTypeDef HAL_SD_ReadBlocks(SD_HandleTypeDef*, uint8_t*, uint32_t, uint32_t, uint32_t) { return HAL_ERROR; }
 HAL_StatusTypeDef HAL_SD_WriteBlocks(SD_HandleTypeDef*, const uint8_t*, uint32_t, uint32_t, uint32_t) { return HAL_ERROR; }
 HAL_StatusTypeDef HAL_SD_Erase(SD_HandleTypeDef*, uint32_t, uint32_t) { return HAL_ERROR; }
-HAL_StatusTypeDef HAL_SD_ReadBlocks_DMA(SD_HandleTypeDef*, uint8_t* d, uint32_t add, uint32_t n) { return start(d, add, n, false); }
-HAL_StatusTypeDef HAL_SD_WriteBlocks_DMA(SD_HandleTypeDef*, const uint8_t* d, uint32_t add, uint32_t n) { return start((uint8_t*)d, add, n, true); }
+HAL_StatusTypeDef HAL_SD_ReadBlocks_DMA(SD_HandleTypeDef*, uint8_t* d, uint32_t add, uint32_t n) { const HeapOpen own; return start(d, add, n, false); }
+HAL_StatusTypeDef HAL_SD_WriteBlocks_DMA(SD_HandleTypeDef*, const uint8_t* d, uint32_t add, uint32_t n) { const HeapOpen own; return start((uint8_t*)d, add, n, true); }
 void BSP_SD_Abort(void) { xfer.active = false; }   // (the real one is register work; the model has only the transfer to stop)
 HAL_SD_CardStateTypeDef HAL_SD_GetCardState(SD_HandleTypeDef*) {
     if (powerOff) { errorCode |= 8; return HAL_SD_CARD_PROGRAMMING; }
@@ -245,16 +267,19 @@ SD_HandleTypeDef hsd2;
 GpioStub gDetectPort;
 
 void SCB_CleanDCache_by_Addr(volatile void* p, int32_t n) {
+    const HeapOpen own;
     if (faults.noClean) return;
     forLines((uintptr_t)p, (size_t)n, [](uintptr_t l) { if (checkLine(l)) evict(l); });
     if ((uintptr_t)p & (kLine - 1)) stats.misaligned++;
 }
 void SCB_InvalidateDCache_by_Addr(volatile void* p, int32_t n) {
+    const HeapOpen own;
     if ((uintptr_t)p & (kLine - 1)) stats.misaligned++;
     if (faults.noInvalidateAfter) return;
     forLines((uintptr_t)p, (size_t)n, [](uintptr_t l) { memcpy((void*)l, lineAt(l).ram, kLine); });
 }
 void SCB_CleanInvalidateDCache_by_Addr(volatile void* p, int32_t n) {
+    const HeapOpen own;
     if ((uintptr_t)p & (kLine - 1)) stats.misaligned++;
     if (faults.noInvalidateBefore) return;
     forLines((uintptr_t)p, (size_t)n, [](uintptr_t l) { evict(l); });

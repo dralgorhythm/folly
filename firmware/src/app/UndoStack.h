@@ -33,7 +33,7 @@ class UndoStack {
     using LaneHead = v10::LaneHead;
 
 public:
-    enum class Kind : uint8_t { None, LaneClear, LaneSnap, GroundSnap, SoundPages, LaneSample, StepSample, SoundEngine, ProjectSnap, SlotDelete, CardSave, FxSnap, Slices, StepSnap, KitSnap };
+    enum class Kind : uint8_t { None, LaneClear, LaneSnap, GroundSnap, SoundPages, LaneSample, StepSample, SoundEngine, ProjectSnap, SlotDelete, FxSnap, Slices, StepSnap, KitSnap };
 
     // What is waiting: the kind, the label, and the few numbers each kind keeps beside its snapshot.
     struct Entry {
@@ -45,7 +45,7 @@ public:
         int16_t i16a = 0;
         int8_t i8a = 0;
         int16_t i16b = 0;
-        uint32_t mark = 0, saved = 0;   // projectMark: the project as the action left it (note), and as last saved before it (ProjectSnap, CardSave)
+        uint32_t mark = 0, saved = 0;   // projectMark: the project as the action left it (note), and as last saved before it (ProjectSnap)
         bool marked = false;
         int8_t starter = 0;             // ProjectSnap: the Starter on NEW's row
     };
@@ -53,7 +53,7 @@ public:
     // What an undo did, for the panel to put its own state straight.
     struct Result {
         Entry entry;                          // what was undone (kind None: there was nothing to undo)
-        bool done = false;                    // false: the card refused (CardSave, SlotDelete); the slot delete stays to be tried again
+        bool done = false;                    // false: the card refused (SlotDelete); it stays to be tried again
         const SliceMap* sliced = nullptr;     // Slices: the map that was put back
         int lostLocks = 0;                    // LaneSnap, StepSnap: locks that no longer fit the Ground's pool (other lanes took the room since)
     };
@@ -80,18 +80,18 @@ public:
     // An undo that puts back more than one small thing takes everything done to it since along. `needsMark`: the top record is one of those and
     // has not seen how its action left the project (`note` tells it); `changedSince`: the project is no longer as that action left it.
     bool needsMark() const { return n_ && !entry().marked && takesMore(kind()); }
+    bool marked() const { return n_ && entry().marked; }
     void note(uint32_t mark) {
         cur().e.mark = mark;
         cur().e.marked = true;
     }
     bool changedSince(uint32_t mark) const { return n_ && entry().marked && entry().mark != mark; }
-    void clear() { if (n_) --n_; }   // drops the top record (a save whose file has gone)
+    void clear() { if (n_) --n_; }   // drops the top record (its action did not happen)
     // A run of edits on one thing is one undo: is the top record the run for this?
     bool laneClearOf(int ground, int lane) const { const Entry& e = entry(); return e.kind == Kind::LaneClear && e.ground == ground && e.lane == lane; }
     bool laneSampleRun(int lane) const { const Entry& e = entry(); return e.kind == Kind::LaneSample && e.lane == lane; }   // (a sound is the project's, not a Ground's)
     bool stepSnapRun(int ground, int lane, int step) const { return kind() == Kind::StepSnap && onStep(ground, lane, step); }
     bool stepRun(int ground, int lane, int step) const { return (kind() == Kind::StepSample || kind() == Kind::StepSnap) && onStep(ground, lane, step); }
-    bool cardSaveOf(int slot) const { return kind() == Kind::CardSave && entry().idx == slot; }
     // The lane's locks the top laneSnap took, sorted (PRINT copies a printed step's locks from its source step as it was).
     const v10::StepLock* laneSnapLocks(int* n) const {
         if (kind() != Kind::LaneSnap) { *n = 0; return nullptr; }
@@ -214,21 +214,21 @@ public:
         projectSnap(label, loadedSlot, starter, saved);   // (the same level: it is the first free one)
         return r;
     }
-    // A slot deleted: its project, kept for the undo, and the slot loaded at the time. A save to that slot waiting below can no longer be
-    // taken back (the file before it went with the delete): it goes.
+    // A slot deleted: its project, kept for the undo, and the slot loaded at the time. The undo writes it back to a slot that is still empty:
+    // no undo ever touches a file on the card (release review, finding 1).
     void slotDelete(const char* label, int slot, const Project& copy, int wasLoaded) {
-        dropSaves(slot);
+        slotFilled(slot);
         *projectBuffer() = copy;
         Entry& e = remember(Kind::SlotDelete, label).e;
         e.idx = (uint8_t)slot;
         e.i8a = (int8_t)wasLoaded;
     }
-    // A save to a slot. An older save to it waiting below goes: the card keeps one file before the newest, so only the last save can be taken back.
-    void cardSave(const char* label, int slot, uint32_t saved = 0) {   // `saved`: as last saved before this
-        dropSaves(slot);
-        Entry& e = remember(Kind::CardSave, label).e;
-        e.idx = (uint8_t)slot;
-        e.saved = saved;
+    // A song was saved to a slot: one deleted from there before can no longer come back over it.
+    void slotFilled(int slot) {
+        for (int i = n_ - 1; i >= 0; --i) {
+            const Entry& e = levels_[order_[i]].e;
+            if (e.kind == Kind::SlotDelete && e.idx == slot) dropAt(i);
+        }
     }
     // The values of the effects view `view` (of row `part`: AMP and SENDS) a reset replaced: `n` of them.
     void fxSnap(const char* label, int view, int part, const int16_t* values, int n) {
@@ -361,7 +361,6 @@ public:
                 }
                 engine.wavesChanged();
                 break;
-            case Kind::CardSave: r.done = card.undoSave(u.idx); break;
             case Kind::SlotDelete:
                 r.done = card.saveSlot(u.idx, *l.project);
                 if (!r.done) ++n_;   // the only copy there is: it can be tried again
@@ -374,7 +373,7 @@ public:
 private:
     static constexpr bool takesMore(Kind k) {
         return k == Kind::LaneClear || k == Kind::LaneSnap || k == Kind::GroundSnap || k == Kind::SoundPages || k == Kind::SoundEngine ||
-               k == Kind::ProjectSnap || k == Kind::CardSave || k == Kind::KitSnap;
+               k == Kind::ProjectSnap || k == Kind::KitSnap;
     }
     // One record: its entry and the snapshot its kind keeps (each kind writes only its own fields).
     struct Level {
@@ -410,12 +409,6 @@ private:
         for (int k = i; k + 1 < cap::kUndoLevels; ++k) order_[k] = order_[k + 1];
         order_[cap::kUndoLevels - 1] = freed;
         --n_;
-    }
-    void dropSaves(int slot) {
-        for (int i = n_ - 1; i >= 0; --i) {
-            const Entry& e = levels_[order_[i]].e;
-            if (e.kind == Kind::CardSave && e.idx == slot) dropAt(i);
-        }
     }
     Level& remember(Kind kind, const char* label) {
         Level& l = push();

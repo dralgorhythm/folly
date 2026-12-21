@@ -218,7 +218,6 @@
 // named by what is printed on it (app/KeyMap.h kCaps). A row belongs here only if it stays true until the player does something.
 #define FOLLY_ERRORS(X) \
     X(AgainLeavesSong, "UNDO WOULD LEAVE THIS SONG: AGAIN TO DO IT") \
-    X(AgainUndoesSave, "UNDO WOULD UNDO THE SAVE: AGAIN TO DO IT") \
     X(AgainUndoes, "EDITED SINCE: AGAIN UNDOES @") \
     X(UnsavedAgainLoads, "UNSAVED EDITS: " GLYPH_OK " AGAIN LOADS OVER THEM") \
     X(AgainReplaces, GLYPH_SHIFT " + " GLYPH_OK " AGAIN REPLACES @") \

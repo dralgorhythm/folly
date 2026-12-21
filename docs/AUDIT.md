@@ -29,6 +29,10 @@ Nobody audits their own work. Architecture reviews audit's changes to gates and 
 - **Ranked by the promise it breaks,** in this order: it never loses your work; it never glitches or freezes; a stranger can make
   something good; we can keep changing it cheaply. Which wave fixes it is the integrator's call.
 
+**Look here first.** These four hid most of what the 2026-12-21 reviews found: a control that stores its value and changes nothing; a
+part tested against its own table, or only in the default song; a rule that lives in a comment ("taken once at boot"); the second time,
+the hundredth time, and the moment right after a failure.
+
 One cause is one finding, however many symptoms it has. About 15 findings; smaller things go in an appendix.
 
 ## The five areas
@@ -74,8 +78,9 @@ probe lives beside the report, never in the repo, and runs against a clean check
 
 - The integrator merges reports by cause into one ranked list and re-checks each finding on today's `main` before anyone fixes it.
   Rejected findings stay, with the reason.
-- Each fix lands with the check that would have caught it.
-- Audit merges the Prevention sections, ranks them by kinds of problem stopped for their cost, and builds them in small PRs.
+- Each fix lands with the check that would have caught it, usually the reviewer's own reproduction, turned into a case in a test we run.
+- Reviewers working apart ask for the same check in different words (five asks were one test in the first round). Audit merges the
+  Prevention sections by cause, ranks them by kinds of problem stopped for their cost, and builds them in small PRs.
   It reports PR time, runner-minutes per merged PR and pushes per PR before and after. If one gets worse, the change comes out.
 
 ## Wave close
