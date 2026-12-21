@@ -34,7 +34,7 @@ constexpr int kHopTicks = kTicksPerBeat;        // how long the crane stays up
 constexpr int kCraneX = 591, kCraneY = 168;
 constexpr int kTri = 3;           // a triangle's corners (facets, the arrow's head)
 constexpr int kHopMarks = 3;      // motion ticks under the hopping crane
-constexpr int kGlowWashes = 3;    // rust washes along a struck wall
+constexpr int kGlowWashes = 3;    // spark points along a struck wall
 
 FACE_COLD uint32_t shade(uint32_t c, int k8) {
     return ((((c >> 16) & 255) * k8 >> 8) << 16) | ((((c >> 8) & 255) * k8 >> 8) << 8) | ((c & 255) * k8 >> 8);
@@ -190,7 +190,12 @@ FACE_COLD void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
         const Pt u = p[e], v = p[(e + 1) % kEdges];
         if (glow && e == hitEdge) {
             const int hard = s.hitVel >= 92;
-            for (int q = 1; q <= kGlowWashes; ++q) A::disc(c, u.x + (v.x - u.x) * q / (kGlowWashes + 1), u.y + (v.y - u.y) * q / (kGlowWashes + 1), 18 + 6 * hard, kRustGlow, 55);
+            for (int q = 1; q <= kGlowWashes; ++q) {   // sparks thrown off the struck wall, outward (soft washes read as bubbles)
+                const int mx = u.x + (v.x - u.x) * q / (kGlowWashes + 1), my = u.y + (v.y - u.y) * q / (kGlowWashes + 1);
+                const int ox = (mx - kCx) * (9 + 6 * hard) / kRh, oy = (my - kCy) * (9 + 6 * hard) / kRh;   // a step outward, longer when hard
+                c.fill(A::snap(mx + ox), A::snap(my + oy), A::kPx, A::kPx, kRustGlow);
+                c.fill(A::snap(mx + 2 * ox), A::snap(my + 2 * oy), A::kPx, A::kPx, kGlint, 200);
+            }
             seg(c, u, v, hard ? 3 * A::kPx : 2 * A::kPx, kRust);
         } else {
             seg(c, u, v, 2 * A::kPx, kEdge);

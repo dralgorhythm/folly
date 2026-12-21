@@ -96,6 +96,8 @@ bool loadBanks(const int b[2]) {
     return true;
 }
 
+int gEarlier = 0;   // notes the lane played before this one (PT_CONTROL)
+
 // ---- one C3 lane: a voice, its patch, its arena; mono out (a stereo engine's two sides averaged)
 std::vector<float> render(const engines::EngineDesc& d, const int16_t* values, int note) {
     alignas(16) static unsigned char patch[cap::kPatchBytes], voice[cap::kVoiceBytes];
@@ -111,6 +113,10 @@ std::vector<float> render(const engines::EngineDesc& d, const int16_t* values, i
     d.compile(values, ctx, patch);
     core::NoteEvent ev{};
     ev.step = core::kNoStep; ev.note = (int8_t)note; ev.vel = kVel; ev.ratchet = 1; ev.gate = 0xFFFF;   // held until release()
+    if (gEarlier > 0) {   // a later note of a running lane: the lane's note count and generator moved on (the drift's seed and beat phase)
+        alignas(16) static unsigned char scratch[cap::kVoiceBytes];
+        for (int k = 0; k < gEarlier; ++k) { memset(scratch, 0, sizeof scratch); d.start(scratch, patch, ev, ctx); }
+    }
     d.start(voice, patch, ev, ctx);
     engines::ModIn mod{};
     std::vector<float> out(kLen, 0.0f);
@@ -326,7 +332,7 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     const Kind kd = kindOf(P, d), ko = kindOf(P, o);
     const bool twin = bankLeads || (P.level[o] > 0.15f * P.level[d] && P.level[o] > 0.05f);
     const float dSemis = P.semis[d] - P.semis[o];
-    if (P.level[0] < 0.02f && P.level[1] < 0.02f) gaps |= kGapNoiseOnly;
+    const bool noiseOnly = P.level[0] < 0.02f && P.level[1] < 0.02f;   // OSC LEVEL off: the noise (and sub) alone
     float pitch = P.semis[d], timbre = 0, morph = 0, shape = 0;
     int model = pr::kVa, bank = -1, stack = 0;
     if (kd == kBank) {
@@ -400,7 +406,10 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
             if (P.sync > 0.0f) gaps |= kGapOsc2;
         } else gaps |= kGapOsc2;
     }
-    if (P.ring > 0.0f) gaps |= kGapRing;
+    if (P.ring > 0.0f) {   // RING on OSC 2 of its own (VA's without sync); else the ring is lost
+        if (v[pr::O2_LEVEL] != 0 && !(model == pr::kVa && P.sync > 0.0f)) v[pr::RING] = (int16_t)clampTo(pr::RING, permille(P.ring));
+        else gaps |= kGapRing;
+    }
     v[pr::MODEL] = (int16_t)model;
     v[pr::BANK] = (int16_t)clampTo(pr::BANK, (float)bank);
     v[pr::STACK] = (int16_t)stack;
@@ -430,7 +439,11 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
         v[pr::SUB_OCT] = (int16_t)clampTo(pr::SUB_OCT, so);
         if (fabsf(so - lroundf(so)) > 0.04f || so < -1.0f || so > 2.0f) gaps |= kGapSubPitch;
     }
-    v[pr::NOISE] = (int16_t)clampTo(pr::NOISE, permille(P.noise / oscLev * 1.2f * kx("PT_NOISE")));
+    v[pr::NOISE] = (int16_t)clampTo(pr::NOISE, permille(P.noise / (noiseOnly ? 1.0f : oscLev) * 1.2f * kx("PT_NOISE")));
+    if (noiseOnly) {
+        v[pr::OSC_LEVEL] = -600;
+        v[pr::SUB] = (int16_t)clampTo(pr::SUB, permille(P.subLevel * kx("PT_SUB")));
+    }
     v[pr::VEL_TIMB] = 0;
     // the filter
     const bool ladder = P.model == lean::M_LADDER || P.model == lean::M_ACID || P.model == lean::M_CLASSIC;
@@ -785,6 +798,15 @@ int main(int argc, char** argv) {
         if (energy(ref[0]) + energy(ref[1]) < 1e-9) {   // silent at these notes (a preset that needs a sequencer lock)
             if (rep) fprintf(rep, "%s\t%d\t%s\t%s\tno\t-\t-\t-\t-\t-\t-\t-\t-\tsilent at notes 40 and 64: not graded, not written\t-\t-\n", it.src.c_str(), id, itemName, describe(P).c_str());
             continue;
+        }
+        if (const int k = (int)kx("PT_CONTROL", 0.0f)) {   // CATHODE against itself, the lane k notes on: what its own randomness costs in the grade
+            std::vector<float> again[2];
+            gEarlier = k;
+            for (int n = 0; n < 2; ++n) again[n] = render(engines::cathode::kDesc, cv, kNotes[n]);
+            gEarlier = 0;
+            const Score c0 = grade(ref[0], again[0]), c1 = grade(ref[1], again[1]);
+            fprintf(stderr, "control\t%s\t%d\t%.2f\t%.2f\t%c\t%c\t%.1f\t%c\t%c\t%.1f\t%.1f %.1f %.1f\t%.1f %.1f %.1f\n", it.src.c_str(), id, P.gritOn ? P.gritDrift : 0.0f, P.gritOn ? P.gritWow : 0.0f,
+                    c0.grade, c0.gradeTol, c0.envTol, c1.grade, c1.gradeTol, c1.envTol, c0.level, c0.specMean, c0.specP95, c1.level, c1.specMean, c1.specP95);
         }
         judge(ref, rule);
         Trial twin = rule;
