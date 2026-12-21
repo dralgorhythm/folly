@@ -551,7 +551,8 @@ SlotUnreadable: The file is damaged. Look for the song in your backup of the car
 SlotNotDeleted: The card refused. Check it in a computer.
 FactoryCantDelete: The factory songs live in the firmware and always stay.
 PickASlotFirst: Turn {{knob:PROJECTS/ROW}} to one of your own songs, then clear it.
-CardError: Switch off and on. If it comes back, check the card in a computer.
+CardError: Switch off, take the card out and check it on a computer.
+CardRetry: That save did not reach the card. Push the card in and save again.
 CardErrorNum: The same, with a number to quote when you ask for help.
 CardWriteFailed: Your song is still in memory. Do not switch off: try again, or try another slot.
 NoCard: Put the card in, then switch off and on.
