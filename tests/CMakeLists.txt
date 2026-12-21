@@ -416,7 +416,7 @@ target_compile_options(fastmath_check PRIVATE -Wall -Wextra)
 add_test(NAME lean_fastmath COMMAND fastmath_check)
 
 # The CATHODE -> PRISM translator and its grade (#366, N-C3): offline, not a test (tools/prism_translate.cpp says how to run it).
-add_executable(prism_translate ../tools/prism_translate.cpp ../firmware/src/lean/LeanPart.cpp ../firmware/src/lean/LeanEngine.cpp ../firmware/src/audio/HostRows.cpp ../firmware/src/audio/PatchMap.cpp
+add_executable(prism_translate ../tools/prism_translate.cpp ../firmware/src/app/DemoSet.cpp ../firmware/src/lean/LeanPart.cpp ../firmware/src/lean/LeanEngine.cpp ../firmware/src/audio/HostRows.cpp ../firmware/src/audio/PatchMap.cpp
     ../firmware/src/audio/WaveStore.cpp ../firmware/src/app/Params.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ${FW_ENGINES})
 target_include_directories(prism_translate PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(prism_translate PRIVATE fw_dsp)
