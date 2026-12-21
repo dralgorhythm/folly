@@ -93,6 +93,10 @@ int main() {
                   "%s: lane %d plays its kit's sound", name, l + 1);
             CHECK(pj.sounds[l].role == (l < kit->nSounds ? (uint8_t)kKitSounds[kit->sound0 + l].role : 0), "%s: lane %d carries its kit sound's role", name, l + 1);
         }
+        for (int l = 0; l < kit->nSounds; ++l) {
+            static Sound sound;
+            CHECK(factoryKitSound(*kit, l, sound), "%s: kit sound %d finds its preset %s", name, l + 1, kKitSounds[kit->sound0 + l].preset);
+        }
         CHECK(pj.kit == s.kit && k.kit == s.kit, "%s: the project and the kit know the kit's id (%d)", name, pj.kit);
         CHECK(!memcmp(&pj.fx, &k.fx, sizeof k.fx), "%s: the effects are the kit's", name);
 
