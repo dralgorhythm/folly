@@ -1,0 +1,1 @@
+| 2026-12-21 | PR | Golden picker-file: a loaded sample's sleeve in BROWSE shows its own waveform (column peaks from 32 frames a column, square-root scaled; finer columns on the big sleeve) in place of a pattern from its id | Samples should look like themselves; play faces audio-visual | Jordan (2026-12-21, play faces) |
