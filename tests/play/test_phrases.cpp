@@ -1,0 +1,226 @@
+// Phrases on the sequencer (F02, #308; design 15): a SRC_PHRASE lane plays its phrase's steps (not its own), from ROTATE, at RATE, a new pick
+// lands on the next bar line, a missing phrase is silence, Energy thins it by metric rank, a step before its line sounds there, and a chord
+// phrase plays the lane's chord. Properties on the sequencer alone (no UI, no audio).
+//   ctest --test-dir tests/build -R phrases
+#include <stdio.h>
+#include <string.h>
+
+#include <vector>
+
+#include "app/Roles.h"
+#include "app/Sequencer.h"
+#include "app/Transport.h"
+
+namespace {
+
+int fails = 0;
+#define CHECK(c, ...) do { if (!(c)) { ++fails; printf("FAIL %s:%d: %s: ", __FILE__, __LINE__, #c); printf(__VA_ARGS__); printf("\n"); } } while (0)
+
+constexpr uint32_t kRate = 44100;
+constexpr int kStep = cap::kTicksPerStep, kBar = core::kTicksPerBar;
+constexpr int kLane = 0, kOther = 1;
+constexpr uint16_t kA = 101, kB = 102, kChordId = 103;
+
+struct Note { uint32_t tick; int lane, pitch; };
+struct Sink : app::NoteSink {
+    std::vector<Note> notes;
+    int32_t n = 0;
+    int32_t noteOn(const app::NoteStart& s, int) override { notes.push_back({s.tick, s.lane, s.pitch}); return n++; }
+    void noteOff(int, int32_t, int) override {}
+};
+
+// Phrase A: 16 steps, on at 0 3 6 9 12 15 (notes 0..5); B: on at 1 and 9; the chord phrase: on at 0 and 8, kind CHORD.
+app::Phrase phrase(uint16_t id, std::initializer_list<int> on, uint8_t kind = 0, int len = 16) {
+    app::Phrase p;
+    memset(&p, 0, sizeof(p));
+    p.id = id;
+    p.kind = kind;
+    p.len = (uint8_t)len;
+    strcpy(p.name, "TEST");
+    int k = 0;
+    for (int i : on) {
+        app::StepCore& s = p.steps[i];
+        s.flags = app::kStepOn;
+        s.note = (int8_t)k++;
+        s.vel = 100;
+        s.gate = 16;
+        s.prob = 100;
+        s.energy = app::packEnergy(app::EN_BREAK, app::EN_PEAK, 1);
+    }
+    return p;
+}
+
+struct Opts { uint16_t id = kA; uint8_t rotate = 0, rate = app::PR_NORMAL, rest = app::EN_PEAK, pitch = 0; int len = 16; int8_t micro = 0; };
+Opts g;
+
+void build(app::Project& pj) {
+    app::makeNewProject(pj);
+    app::Ground& gr = pj.grounds[0];
+    gr.bars = 4;
+    gr.rest = g.rest;
+    for (int l = 0; l < app::kLanes; ++l) {
+        for (int i = 0; i < cap::kMaxSteps; ++i) app::stepAt(gr, l, i).flags &= (uint8_t)~app::kStepOn;
+        gr.lanes[l].len = 16;
+        if (pj.sounds[l].engine == core::unit::Sampler) pj.sounds[l].engine = core::unit::Fm;
+    }
+    app::Phrase a = phrase(kA, {0, 3, 6, 9, 12, 15});
+    a.steps[6].micro = g.micro;
+    app::keepPhrase(pj, a);
+    app::keepPhrase(pj, phrase(kB, {1, 9}));
+    app::keepPhrase(pj, phrase(kChordId, {0, 8}, (uint8_t)app::Role::Chord));
+    app::LaneHead& h = gr.lanes[kLane];
+    for (int i = 0; i < 16; ++i) app::stepAt(gr, kLane, i).flags |= app::kStepOn;   // the lane's own steps: never heard while it plays a phrase
+    h.source = app::SRC_PHRASE;
+    h.phrase = g.id;
+    h.rotate = g.rotate;
+    h.rate = g.rate;
+    h.len = (uint8_t)g.len;
+    h.root = 60;
+    h.pitch = g.pitch;
+}
+
+struct Run {
+    app::Project* pj = new app::Project;
+    app::Transport tp;
+    Sink sink;
+    app::Sequencer* seq;
+    Run() {
+        build(*pj);
+        seq = new app::Sequencer(*pj, tp, sink);
+        seq->setSampleRate(kRate);
+    }
+    ~Run() { delete seq; delete pj; }
+    template <class F> void play(int bars, F each) {
+        tp.playing = 1;
+        tp.playGen = tp.playGen + 1;
+        const uint64_t frames = (uint64_t)bars * 16 * kRate * 60 / pj->bpm / 4;
+        for (uint64_t f = 0; f < frames; f += 32) {
+            each(*this);
+            seq->process(32, (uint32_t)(f * 1000 / kRate));
+        }
+    }
+    void play(int bars) { play(bars, [](Run&) {}); }
+    std::vector<uint32_t> ticks(int l, uint32_t below = 0xffffffff) const {
+        std::vector<uint32_t> v;
+        for (const Note& n : sink.notes) if (n.lane == l && n.tick < below) v.push_back(n.tick);
+        return v;
+    }
+};
+
+std::vector<uint32_t> expect(std::initializer_list<int> steps, int bars, int every = 16) {
+    std::vector<uint32_t> v;
+    for (int b = 0; b < bars * 16 / every; ++b)
+        for (int s : steps) v.push_back((uint32_t)((b * every + s) * kStep));
+    return v;
+}
+void show(const char* what, const std::vector<uint32_t>& v) {
+    printf("  %s:", what);
+    for (uint32_t t : v) printf(" %u", t);
+    printf("\n");
+}
+bool same(const char* what, const std::vector<uint32_t>& got, const std::vector<uint32_t>& want) {
+    if (got == want) return true;
+    show("got", got);
+    show("want", want);
+    printf("  (%s)\n", what);
+    return false;
+}
+
+void testPlays() {
+    g = Opts{};
+    Run r;
+    r.play(2);
+    CHECK(same("A", r.ticks(kLane, 2 * kBar), expect({0, 3, 6, 9, 12, 15}, 2)), "a phrase lane plays its phrase's steps, not its own");
+    CHECK(r.ticks(kOther).empty(), "nothing else plays");
+}
+void testRotate() {
+    g = Opts{};
+    g.rotate = 2;   // lane step i plays phrase step i + 2: 1 4 7 10 13 (and 14 plays 0)
+    Run r;
+    r.play(1);
+    CHECK(same("rotate", r.ticks(kLane, kBar), expect({1, 4, 7, 10, 13, 14}, 1)), "ROTATE 2");
+}
+void testLengthAndRate() {
+    g = Opts{};
+    g.len = 8;   // LENGTH 8: the phrase's first 8 steps, twice a bar
+    Run a;
+    a.play(1);
+    CHECK(same("len 8", a.ticks(kLane, kBar), expect({0, 3, 6}, 1, 8)), "LENGTH 8");
+    g = Opts{};
+    g.rate = app::PR_HALF;   // HALF: phrase step k on lane step 2k
+    Run h;
+    h.play(2);
+    CHECK(same("half", h.ticks(kLane, 2 * kBar), expect({0, 6, 12}, 2)), "RATE HALF");
+    g = Opts{};
+    g.rate = app::PR_DOUBLE;   // DOUBLE: phrase steps 2i and 2i+1 on lane step i, the second half a step on
+    Run d;
+    d.play(1);
+    std::vector<uint32_t> want;
+    for (int rep = 0; rep < 2; ++rep)
+        for (int k : {0, 3, 6, 9, 12, 15}) want.push_back((uint32_t)(rep * 8 * kStep + k * kStep / 2));
+    CHECK(same("double", d.ticks(kLane, kBar), want), "RATE DOUBLE");
+}
+void testLandsOnBar() {
+    g = Opts{};
+    Run r;
+    r.play(3, [](Run& x) { if (x.tp.gstep == 4) x.pj->grounds[0].lanes[kLane].phrase = kB; });   // picked in bar 1: lands on bar 2
+    std::vector<uint32_t> want = expect({0, 3, 6, 9, 12, 15}, 1);
+    for (int b = 1; b < 3; ++b) for (int s : {1, 9}) want.push_back((uint32_t)(b * kBar + s * kStep));
+    CHECK(same("B on the bar", r.ticks(kLane, 3 * kBar), want), "a new phrase lands on the next bar line");
+}
+void testMissing() {
+    g = Opts{};
+    g.id = 999;
+    Run r;
+    r.play(1);
+    CHECK(r.ticks(kLane).empty(), "a missing phrase is silence");
+    g.id = 0;
+    Run z;
+    z.play(1);
+    CHECK(z.ticks(kLane).empty(), "phrase 0 is silence");
+}
+void testEnergyThins() {
+    g = Opts{};
+    g.rest = app::EN_GROUND;   // ranks 0 and 1 sound: the bar line and the beats (0 and 12 of A)
+    Run r;
+    r.play(1);
+    CHECK(same("ground", r.ticks(kLane, kBar), expect({0, 12}, 1)), "Energy GROUND thins a phrase to its beats");
+    g.rest = app::EN_LIFT;   // and the eighths (6 too)
+    Run l;
+    l.play(1);
+    CHECK(same("lift", l.ticks(kLane, kBar), expect({0, 6, 12}, 1)), "Energy LIFT keeps the eighths");
+}
+void testEarly() {
+    g = Opts{};
+    g.micro = -6;   // step 6 a quarter step early: sounds before its line
+    Run r;
+    r.play(2);
+    std::vector<uint32_t> want = expect({0, 3, 6, 9, 12, 15}, 2);
+    for (uint32_t& t : want) if (t % kBar == 6 * kStep) t -= 6;
+    CHECK(same("early", r.ticks(kLane, 2 * kBar), want), "a phrase step before its line sounds there");
+}
+void testChordPhrase() {
+    g = Opts{};
+    g.id = kChordId;
+    g.pitch = (uint8_t)app::Follow::Chord;
+    Run r;
+    r.play(1);
+    int at0 = 0, at8 = 0;
+    for (const Note& n : r.sink.notes) { at0 += n.lane == kLane && n.tick == 0; at8 += n.lane == kLane && n.tick == 8 * kStep; }
+    CHECK(at0 >= 3 && at8 >= 3, "a chord phrase on a CHORD lane plays the chord (%d and %d notes)", at0, at8);
+}
+
+}   // namespace
+
+int main() {
+    testPlays();
+    testRotate();
+    testLengthAndRate();
+    testLandsOnBar();
+    testMissing();
+    testEnergyThins();
+    testEarly();
+    testChordPhrase();
+    printf("phrases: %d failed\n", fails);
+    return fails ? 1 : 0;
+}

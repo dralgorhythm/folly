@@ -244,6 +244,8 @@ class Sequencer {
     void readEarly(int li, int j, int mode, core::TickPos line, int micro, uint32_t place, uint32_t g, bool fill, bool carded, uint32_t nowMs);
     void rereadNext(uint32_t nowMs);   // lanes in tp_.reread: their next step, read again
     void playStep(int li, int i, int mode, core::TickPos line, int micro, uint32_t place, uint32_t nowMs);   // place: the step's place in the Ground
+    template <bool kPhrase>
+    void play(int li, int i, const StepCore& sc, int mode, core::TickPos line, int micro, uint32_t place, core::TickPos span, int chord, uint32_t nowMs);
     // Step condition `cond` at step line `place` of lane li passes (FIRST, A of B); a step it holds back is traced `micro` ticks off `line`.
     // (inline: most steps' condition is none of these, one compare in the step block)
     bool passes(int li, uint8_t cond, uint32_t place, core::TickPos line, int micro) {
@@ -301,7 +303,7 @@ class Sequencer {
     }
     void cardsMove(core::Tick t, uint32_t place);
     CardCtx cardCtx(uint8_t sel) const { return CardCtx{(uint8_t)(tp_.pat < kGrounds ? tp_.pat : 0), sel, lastBarHits_}; }
-    void counted(int li) { ++barHits_[li]; }   // a lane's hit sounded (busiest: most hits in the last bar)
+    __attribute__((always_inline)) void counted(int li) { ++barHits_[li]; }   // a lane's hit sounded (busiest: most hits in the last bar)
     void ratedStep(int li, int len, int mode, core::TickPos at, uint32_t place, bool fill, uint32_t nowMs);   // a lane a card halves or doubles
     bool cardMasked(int li, uint32_t place, core::Tick t) const {   // a card masks this step of the bar on lane li (probed)
         if (!(tp_.cards.mask[li] >> (place % cap::kStepsPerBar) & 1)) return false;
@@ -319,8 +321,12 @@ class Sequencer {
     static void worldTap(void* ctx, int s, const WorldSlots::Placed& p, uint8_t side, uint32_t nowMs);   // WorldSlots::run: one placed hit
     void tapHit(int s, int gi, int ps, const worlds::TimedHit& h, core::Tick at, uint32_t nowMs, uint8_t side);
     void hearAhead(int li, int j, uint32_t place, core::TickPos pos, uint32_t dice, bool fill);
-    void hear(int li, core::Tick t, int vel, int value, int rank, uint8_t from, uint8_t side = 0) { worlds_.hear(running_, li, t, vel, value, rank, from, side); }   // side: a shadowed slot's sideTag, else 0
+    __attribute__((always_inline)) void hear(int li, core::Tick t, int vel, int value, int rank, uint8_t from, uint8_t side = 0) { worlds_.hear(running_, li, t, vel, value, rank, from, side); }   // side: a shadowed slot's sideTag, else 0
     void syncLane(int li, uint32_t nowMs, int laneStep);
+    // ---- phrases (F02): a SRC_PHRASE lane
+    const Phrase* phraseFor(int li, uint32_t place);   // its phrase (taken on a bar line), or nullptr: silence
+    void phraseLane(int li, int len, uint32_t place, int nextPs, core::TickPos line, int mode, bool playedEarly, uint32_t nowMs);
+    void phraseHits(int li, const Phrase& ph, int i, uint32_t place, core::TickPos line, int mode, int early, uint32_t nowMs);
     int pickSlice(const SliceMap& m, int li, int stepIx, int pos, uint32_t k, uint8_t& rev);
     void pushFxLocks(int li, int part, const Lock* locks, int n, core::TickPos here, core::TickPos until);
     uint8_t pop();                // q_'s pop, enter and removeAt, each under the K3 counter (Cycles::queue)
@@ -380,6 +386,8 @@ class Sequencer {
     static_assert(cap::kMaxSteps <= 64, "a lane's ghost steps are one 64-bit row");
     HitRing* ring_ = nullptr;
     uint32_t dice_ = 0;           // the step whose dice are drawn: the one being read (a step read early for its negative offset keeps its own)
+    uint16_t phraseId_[kLanes] = {};   // a phrase lane's phrase, taken on its last bar line (phraseFor), and its slot in pj_.phrases (-1 none)
+    int8_t phraseSlot_[kLanes] = {};
     uint16_t early_ = 0;          // a bit per lane: its next step started before its line, in the step before, so its line skips it
     uint16_t followers_[kLanes] = {};   // FOLLOW: a bit per lane following lane i (findFollowers)
     uint32_t followLanes_ = 0;   // the lanes whose SOURCE was FOLLOW at the last step line (none: followers_ is all clear)

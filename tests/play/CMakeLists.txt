@@ -44,6 +44,9 @@ else()
     add_executable(harmony_test test_harmony.cpp)   # harmony on the sequencer (H03): progressions, degrees, voicing, WANDER, STRAY marks
     target_link_libraries(harmony_test PRIVATE play_core)
     add_test(NAME harmony COMMAND harmony_test)
+    add_executable(phrases_test test_phrases.cpp)   # phrases on the sequencer (F02): ROTATE, RATE, landing on the bar, Energy thinning
+    target_link_libraries(phrases_test PRIVATE play_core)
+    add_test(NAME phrases COMMAND phrases_test)
     add_executable(demo_harmony_test test_demo_harmony.cpp)   # the demo set's progressions (D03): feel test 7's harmony checks
     target_link_libraries(demo_harmony_test PRIVATE play_core)
     add_test(NAME demo_harmony COMMAND demo_harmony_test)
