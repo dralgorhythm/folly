@@ -354,8 +354,8 @@ target_include_directories(render_song PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../fi
 target_compile_definitions(render_song PRIVATE DBOY_COST_LEAN=1)
 target_link_libraries(render_song PRIVATE fw_dsp)
 target_compile_options(render_song PRIVATE -Wall -Wextra -Wno-unused-parameter)
-# Feel test 10's dynamic half (D04): the demo set's STAB brightens with Sandpile TENSION. Listens run only on the lean voice, so it builds as the
-# board does (DBOY_LEAN), from render_song's sources.
+# Feel test 10's dynamic half (D04): the demo set's STAB brightens with Sandpile TENSION. It builds as the
+# board does, from render_song's sources.
 get_target_property(_render_srcs render_song SOURCES)
 list(REMOVE_ITEM _render_srcs app/render_song.cpp)
 add_executable(demo_listen_test app/test_demo_listen.cpp ${_render_srcs} ../firmware/src/app/DemoSet.cpp
