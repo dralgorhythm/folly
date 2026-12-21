@@ -35,6 +35,7 @@
 #include "engines/String.h"
 #include "engines/Registry.h"
 #include "worlds/Aftershock.h"
+#include "worlds/Ringing.h"
 #include "worlds/Fireflies.h"
 #include "worlds/Registry.h"
 #include "worlds/Sandpile.h"
@@ -192,6 +193,18 @@ void sandpilePrepare() {
 void sandpileRelease() {
     if (worldTick == sandpileTo) { world = sandpileHeld; worldTick = sandpileFrom; }
     worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels);
+}
+// Ringing's dearest: eight bells in 16th triplets (Stedman Triples, Wedding), Mischief at the top (calls and clips drawn), a heard
+// hit every beat (the lane conducting): one tick, the mean
+const worlds::WorldHit kConduct{0, 100, 64, 0};
+void ringingTick() {
+    const bool beat = worldTick % core::kTicksPerBeat == 0;
+    worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels, beat ? &kConduct : nullptr, beat);
+}
+void ringingPrepare() {
+    worlds::start(world, &worlds::ringing::kDesc, 7, worlds::ringing::kPreset[worlds::ringing::kWedding].knobs);
+    world.mischief = 127;
+    for (worldTick = 0; worldTick < 2 * core::kTicksPerBar;) ringingTick();   // settle
 }
 // one engine lane (C3): one compiled preset, one voice, rendered in segments of at most 16 samples as the host does, re-struck every
 // eighth block so the count covers start() and a sounding hit, never an idle voice
@@ -398,6 +411,7 @@ const Kernel kKernels[] = {
     {"world.sandpile", [] { worldPrepare(&worlds::sandpile::kDesc, worlds::sandpile::kPreset[worlds::sandpile::kScree].knobs); },
      [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
     {"world.sandpile.release", sandpilePrepare, sandpileRelease, kRuns, true},
+    {"world.ringing", ringingPrepare, ringingTick},
     {"seq.block", seqPrepare, [] { seq->process(kBlock, 0); }, kSeqRuns},
     {"seq.step", seqPrepare, [] { seq->process(kBlock, 0); }, kSeqRuns, true},
     {"seq.step.fill", seqFillPrepare, [] { seq->process(kBlock, 0); }, kSeqFillRuns, true},
