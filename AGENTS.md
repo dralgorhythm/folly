@@ -119,8 +119,8 @@ redesign roadmap") holds the map and hands out turns; the issue names the hot fi
 - **The head of a hot-file queue has right of way.** While it is in its final CI, every other
   PR touching its files (LEDGER included) holds its merge until the head lands. The integrator
   labels the head `right-of-way`, and `tools/merge_pr.py` refuses the others.
-- **Never rebase; merge main in.** `docs/CHANGE_MANIFEST.md` is append-only and merges by union
-  (`.gitattributes`), so two new lines never conflict.
+- **Never rebase; merge main in.** A manifest line is a new file in `docs/manifest/` (one per PR),
+  so two PRs' lines never conflict.
 - **Generated files are regenerated after the merge, never hand-merged:** screen goldens
   (`DBOY_UPDATE_GOLDEN=1`, see `verify-and-ship`), hit goldens, `web-state.js`
   (`tools/gen_web_state`).
