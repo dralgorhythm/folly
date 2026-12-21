@@ -215,6 +215,7 @@ void ringingPrepare() {
     worlds::start(world, &worlds::ringing::kDesc, 7, worlds::ringing::kPreset[worlds::ringing::kWedding].knobs);
     world.mischief = 127;
     for (worldTick = 0; worldTick < 2 * core::kTicksPerBar;) ringingTick();   // settle
+}
 // Traffic's step, worst tick: the most cars (24) at LIMIT 5 on a 64-cell road past four flags, Mischief braking: the tick a step's
 // four rules, its passes and its readings run (the other 23 ticks only sound passes)
 void trafficPrepare() {
