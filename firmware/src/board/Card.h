@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "app/HotSet.h"
 #include "app/Kit.h"
 #include "app/PhraseBank.h"
 #include "app/Model.h"
@@ -80,6 +81,9 @@ class Card {
     // into the bank (a project file renamed .KIT reads as a kit too); a damaged one, or one past the bank, is counted in `skipped`. Returns
     // how many are in the bank. `scratch`: a whole project, which every read goes through.
     int loadKits(app::KitBank& bank, app::Project& scratch, const app::SampleLib& lib, int* skipped = nullptr);
+    // /CATHODE/KITS/ALTS.TXT: each factory kit's role alternates (app/HotSet.h KitAlts), at start-up. Lines it cannot read are counted in
+    // `skipped`. Returns the rows read (0: no file).
+    int loadKitAlts(app::KitAlts& alts, int* skipped = nullptr);
 
     // ---- phrases: /PHRASES (F05 #311, design section 15). At start-up, never during play: each .MID file (app/MidiPhrase.h: its first
     // track with notes, as KIND its folder's name says, roleOfFolder; none: a drum split or a lead) and each .PHR file (a project file: the

@@ -105,8 +105,8 @@ void defaultMidi(LaneMidi midi[kLanes]);         // lanes 1-7 on channels 1-7; d
 constexpr int kSounds = cap::kSounds;
 static_assert(kSounds == kLanes, "a lane owns its sound");
 // A sound's letter and colour, by lane (today's seven part colours, then three more; the look's final palette is X05's).
-static const char* const kPartName[kSounds] = {"A", "B", "C", "D", "E", "F", "G", "H", "I", "J"};
-static const uint32_t kPartHex[kSounds] = {0xff8a3d, 0x19d3e6, 0xff4fa3, 0xffd93d, 0x7ee05a, 0xa98bff, 0x4f8dff, 0x5cffd6, 0xff5c5c, 0xffb3e6};
+inline constexpr const char* kPartName[kSounds] = {"A", "B", "C", "D", "E", "F", "G", "H", "I", "J"};
+inline constexpr uint32_t kPartHex[kSounds] = {0xff8a3d, 0x19d3e6, 0xff4fa3, 0xffd93d, 0x7ee05a, 0xa98bff, 0x4f8dff, 0x5cffd6, 0xff5c5c, 0xffb3e6};
 using SoundId = uint8_t;
 constexpr int kVoiceBudget = DBOY_COST_LEAN ? cost::lean_table::kVoiceBudget : 5;   // in plain voices of the engine the cost model describes
 constexpr int kMaxSteps = cap::kMaxSteps;   // a lane's steps (today's model had 32: legacy::kMaxSteps)

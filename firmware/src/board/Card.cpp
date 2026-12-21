@@ -1028,6 +1028,21 @@ int Card::loadKits(app::KitBank& bank, app::Project& scratch, const app::SampleL
     return bank.count();
 }
 
+int Card::loadKitAlts(app::KitAlts& alts, int* skipped) {
+    if (skipped) *skipped = 0;
+    alts.parse("", 0);
+    if (!mounted() || f_open(&gFile, "CATHODE/KITS/ALTS.TXT", FA_READ) != FR_OK) return 0;
+    constexpr UINT kMax = 8192;   // (the factory's is about 2 KB)
+    const UINT size = f_size(&gFile) < kMax ? (UINT)f_size(&gFile) : kMax;
+    char* text = new char[size + 1];   // for the read only: no lasting RAM
+    UINT got = 0;
+    const bool ok = f_read(&gFile, text, size, &got) == FR_OK;
+    f_close(&gFile);
+    const int n = ok ? alts.parse(text, got, skipped) : 0;
+    delete[] text;
+    return n;
+}
+
 namespace {
 constexpr int kPhrasePathMax = 96;   // "PHRASES/<folder>/<file>": a longer path is skipped
 enum PhraseFileKind { PF_NONE, PF_MIDI, PF_NATIVE };

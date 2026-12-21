@@ -61,7 +61,7 @@ set_source_files_properties(${FW_ENGINES} PROPERTIES ${FW_ENGINES_PROPS})
 # ... and the world registry, which the sequencer runs (W00): every target that lists the engines gets it, faces and the Canvas they draw on included
 file(GLOB FW_WORLDS CONFIGURE_DEPENDS ${FW}/worlds/*.cpp)
 list(APPEND FW_ENGINES ${FW_WORLDS} ${FW}/gfx/Canvas.cpp ${FW}/gfx/fonts/Fonts.cpp)
-add_executable(storage_test storage/test_storage.cpp storage/test_card.cpp storage/SdModel.cpp ${FW}/storage/CardCheck.cpp ${FW}/board/Card.cpp ${FW}/board/CardSoak.cpp ${FW}/gfx/Backdrop.cpp
+add_executable(storage_test storage/test_storage.cpp storage/test_card.cpp storage/SdModel.cpp ${FW}/storage/CardCheck.cpp ${FW}/board/Card.cpp ${FW}/board/CardSoak.cpp ${FW}/app/HotSet.cpp ${FW}/gfx/Backdrop.cpp
     ${FW}/app/Params.cpp ${FW}/app/FxParams.cpp ${FW}/app/WaveLib.cpp ${FW}/app/SampleLib.cpp ${FW}/app/Model.cpp ${FW}/app/FactoryProjects.cpp ${FW}/app/Starters.cpp ${FW}/app/FactoryKits.cpp ${FW_ENGINES} ${FW}/app/CostBridge.cpp ${FW}/app/ProjectFile.cpp
     ${FW}/app/MidiMap.cpp ${FW}/app/MidiPhrase.cpp ${FW}/app/FactoryPhrases.cpp ${FF}/App/fatfs.c ${FF}/Target/sd_diskio.c ${FF}/Target/bsp_driver_sd.c
     ${FF}/src/ff.c ${FF}/src/ff_gen_drv.c ${FF}/src/diskio.c ${FF}/src/ffunicode.c)
@@ -449,6 +449,13 @@ add_executable(preset_test app/test_presets.cpp ../firmware/src/app/Params.cpp .
 target_include_directories(preset_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(preset_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME preset COMMAND preset_test)
+# Role scroll's sounds held ready (firmware/src/app/HotSet.h): ALTS.TXT read, and the hot set built from the factory engine presets for a kit.
+add_executable(hot_set_test app/test_hot_set.cpp ../firmware/src/app/HotSet.cpp ../firmware/src/app/Params.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp
+    ../firmware/src/app/SampleLib.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryKits.cpp ${FW_ENGINES})
+target_include_directories(hot_set_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_definitions(hot_set_test PRIVATE DBOY_ENGINE_PRESETS="${CMAKE_CURRENT_SOURCE_DIR}/../content/engines" DBOY_KIT_ALTS="${CMAKE_CURRENT_SOURCE_DIR}/../content/kits/ALTS.TXT")
+target_compile_options(hot_set_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME hot_set COMMAND hot_set_test)
 add_test(NAME sound_ids COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/sound_ids.sh)   # S02: nothing outside the model and file code is keyed by kParts
 add_test(NAME knob_names COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/knob_names.sh)   # control clarity: knobs are named by label, never numbered (ceiling only goes down)
 add_test(NAME toasts COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/toasts.sh)   # design 11.5: every toast is a row of app/Toasts.h (4 words, 24 characters)

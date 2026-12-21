@@ -11,7 +11,7 @@
 // heap; none of it runs in the audio interrupt.
 namespace app {
 
-static const char* const kNoteNames[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+inline constexpr const char* kNoteNames[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 
 inline int floorDiv(int a, int b) { return a >= 0 ? a / b : -((-a + b - 1) / b); }
 inline int mod(int a, int b) { const int m = a % b; return m < 0 ? m + b : m; }
@@ -93,7 +93,7 @@ inline constexpr Chord kChords[] = {
 };
 constexpr int kChordCount = sizeof(kChords) / sizeof(kChords[0]);
 
-static const char* const kArpModes[] = {"OFF", "UP", "DOWN", "UP/DN", "RAND"};
+inline constexpr const char* kArpModes[] = {"OFF", "UP", "DOWN", "UP/DN", "RAND"};
 constexpr int kArpModeCount = 5;
 static const uint8_t kArpRates[] = {1, 2, 3, 4, 6, 8};   // notes per step
 constexpr int kArpRateCount = 6;
