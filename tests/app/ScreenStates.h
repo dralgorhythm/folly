@@ -74,6 +74,13 @@ struct Rig {
     void shiftKey(Key k) { ui->keyDown(Key::Shift); key(k); ui->keyUp(Key::Shift); }
     // the keys as the states were first written: FX's key cycled its views, STEP's its faces (STEPS, CHORD, TRACKER), a sound key opened its page
     void fxNext() { if (ui->mode() != Mode::Fx) key(Key::ModK); else key(Key::Down); }
+    // FX's SLOTS face on a row (FxMode::Row), as test_app's Rig does
+    void fxRow(int row) {
+        if (ui->mode() != Mode::Fx) key(Key::ModK);
+        for (int i = 0; i < kFacesPerKey && ui->face() != FxMode::SLOTS; ++i) key(Key::Right);
+        for (int i = 0; i < FxMode::ROWS; ++i) key(Key::Up);
+        for (int i = 0; i < row; ++i) key(Key::Down);
+    }
     void stepNext() { if (ui->mode() != Mode::Step) key(Key::Sub); else key(Key::Left); }
     void soundPage(int pg) {
         const Place p = placeOfSoundPage(pg, ui->project().sounds[ui->sel()].engine);
@@ -193,12 +200,20 @@ inline const ScreenStateList& screenStates() {
         {"project", [](Rig& r) { r.pj->key = 9; r.pj->scale = 2; r.key(Key::Mixer); }},   // MEMORY
         {"osc-bank", [](Rig& r) { waveSet().present[4] = true; r.ui->layerDown(0); r.ui->layerUp(0); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.page(r.ui->part(), PG_OSC1)[0] = (int16_t)(kBasicWaves + 4); r.page(r.ui->part(), PG_OSC1)[1] = 70; }},
         {"osc-bank-missing", [](Rig& r) { r.ui->layerDown(0); r.ui->layerUp(0); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.page(r.ui->part(), PG_OSC1)[0] = (int16_t)(kBasicWaves + 77); }},
-        {"fx-delay", [](Rig& r) { r.fxNext(); }},
-        {"fx-reverb", [](Rig& r) { r.fxNext(); r.fxNext(); }},
-        {"fx-chorus", [](Rig& r) { for (int i = 0; i < 3; ++i) r.fxNext(); }},
-        {"fx-comp", [](Rig& r) { for (int i = 0; i < 4; ++i) r.fxNext(); r.ui->turn(0, 1); r.ui->turn(1, 8); }},
-        {"fx-amp", [](Rig& r) { for (int i = 0; i < 5; ++i) r.fxNext(); for (int i = 0; i < 2; ++i) r.ui->turn(0, 1); r.ui->turn(2, 6); r.ui->turn(4, 8); }},
-        {"fx-sends", [](Rig& r) { for (int i = 0; i < 6; ++i) r.fxNext(); r.ui->turn(1, 40); r.ui->turn(2, 20); for (int i = 0; i < 3; ++i) r.ui->turn(0, 1); r.ui->turn(3, 60); }},   // T1 to lane 4
+        // FX (X10b): the names are the manual's (tools/make_manual.mjs); fx-sends is the desk now, the sends drawn there per lane
+        {"fx-delay", [](Rig& r) { r.fxRow(FxMode::ROW_SEND_A); }},
+        {"fx-reverb", [](Rig& r) { r.fxRow(FxMode::ROW_SEND_B); }},
+        {"fx-chorus", [](Rig& r) { r.fxRow(FxMode::ROW_SETUP); r.ui->turn(0, 2); r.key(Key::Down); }},   // the chorus into slot A, then its row
+        {"fx-comp", [](Rig& r) { r.fxRow(FxMode::ROW_COMP); r.ui->turn(0, 1); r.ui->turn(1, 8); }},
+        {"fx-amp", [](Rig& r) { r.fxRow(FxMode::ROW_INSERT); for (int i = 0; i < 2; ++i) r.ui->turn(0, 1); r.ui->turn(2, 6); r.ui->turn(4, 8); }},
+        {"fx-sends", [](Rig& r) {   // the desk: lane sends, lane 4 thrown into B, PUNCH swung left
+             for (int l : {0, 2, 3, 6}) { setSend(*r.pj, l, 0, 30 + l * 10); setSend(*r.pj, l, 1, 90 - l * 8); }
+             r.fxNext();
+             r.ui->turn(7, -30);
+             r.ui->keyDown(Key::ModK); r.ui->keyDown(Key::Shift); r.ui->layerDown(3); r.ui->keyUp(Key::Shift);
+         }},
+        {"fx-setup", [](Rig& r) { r.fxRow(FxMode::ROW_SETUP); r.ui->turn(1, 2); }},
+        {"fx-mix", [](Rig& r) { r.fxRow(FxMode::ROW_MIX); r.ui->turn(1, 30); r.ui->turn(0, 25); }},
         {"project-info", [](Rig& r) { r.pj->tempLand = app::TEMP_LAND_BAR; r.key(Key::Info); r.ui->tick(); }},   // INFO's project row: KEY, SCALE, CLOCK, TEMP RELEASE and LAND
         {"project-midi", [](Rig& r) { r.pj->key = 9; r.pj->scale = 2; r.key(Key::Info); for (int i = 0; i < 9; ++i) r.key(Key::Down); r.ui->tick(); }},   // INFO, on lane 9
         {"save-new", [](Rig& r) {
@@ -233,7 +248,7 @@ inline const ScreenStateList& screenStates() {
              r.stepNext();
              r.pj->fx.amp[r.ui->part()][0] = 2;
              r.ui->layerDown(2); r.sv.now += 400; r.ui->tick(); r.ui->layerUp(2);
-             r.fxNext(); r.key(Key::Up);
+             r.fxRow(FxMode::ROW_INSERT);
              r.ui->turn(1, 30);
          }},
         {"picker-play", [](Rig& r) { r.card(); r.folder(4, 1); r.pick(4, 12); }},

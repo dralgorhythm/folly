@@ -272,7 +272,7 @@ std::vector<Scene> scenes() {
     s.push_back(sampler());
     s.push_back(effect("delay", [](Project& p) { for (int i : kPartA) setSend(p, i, 0, 90); for (int i : kDrums) setSend(p, i, 0, 70); }));
     s.push_back(effect("reverb", [](Project& p) { for (int i : kPartA) setSend(p, i, 1, 100); for (int i : kDrums) setSend(p, i, 1, 80); }));
-    s.push_back(effect("chorus", [](Project& p) { for (int i : kPartA) setSend(p, i, 2, 110); }));
+    s.push_back(effect("chorus", [](Project& p) { p.fx.slots[0] = SLOT_CHORUS; for (int i : kPartA) setSend(p, i, 0, 110); }));   // (X10b: the chorus in slot A)
     s.push_back(effect("comp", [](Project& p) { p.fx.comp[0] = 1; p.fx.comp[1] = 50; p.fx.comp[2] = 6; }));
     s.push_back(effect("amp", [](Project& p) { p.fx.amp[0][0] = 2; p.fx.amp[0][1] = 100; p.fx.amp[7][0] = 4; p.fx.amp[7][1] = 70; }));   // (two amp slots: the first lane of each)
     for (int id : {10, 22, 34, 52, 62, 77, 91, 119}) s.push_back(leanPreset(id));

@@ -23,12 +23,13 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | COLOUR | AMP ENV | CATHODE | ATTACK · DECAY · SUSTAIN · RELEASE | VEL SENS · LEVEL · PAN · VEL>ATK |
 | COLOUR | MOD | CATHODE | LFO RATE · LFO DEPTH · LFO DEST · LFO SHAPE | ENV>PD · ENV AMT+ · MOD WHL · AFTERT |
 | LISTEN | LISTEN | any | *DEPTH* · *DEPTH* · *DEPTH* · *DEPTH* | *FROM* · *FROM* · *FROM* · *FROM* |
-| FX | DELAY | any | MODE · *TIME* · FEEDBACK · TONE | SPREAD · MOD · HPF · RETURN |
-| FX | REVERB | any | SIZE · DECAY · DAMP · PRE-DLY | WIDTH · MOD · LOW CUT · RETURN |
-| FX | CHORUS | any | RATE · DEPTH · DELAY · FEEDBACK | WIDTH · TONE · HPF · RETURN |
-| FX | COMP | any | ACTIVE · THRESH · RATIO · ATTACK | RELEASE · MAKEUP · MIX · SC HPF |
-| FX | AMP SIM | any | MODEL · DRIVE · BASS · MID | TREBLE · PRESENCE · CAB · LEVEL |
-| FX | SENDS | any | LANE · DELAY · REVERB · CHORUS | — · — · — · — |
+| FX | DESK | any | MODE · FEEDBACK · TONE · CHARACTER | DECAY · DAMP · PRE-DLY · PUNCH |
+| FX | SLOTS SETUP | any | SLOT A · A MODEL · A CHARACTER · SLOT B | B MODEL · B CHARACTER · PUNCH MODEL · — |
+| FX | SLOTS SEND A | any | MODE · *TIME* · FEEDBACK · TONE | SPREAD · MOD · HPF · RETURN |
+| FX | SLOTS SEND B | any | SIZE · DECAY · DAMP · PRE-DLY | WIDTH · MOD · LOW CUT · RETURN |
+| FX | SLOTS INSERT | any | MODEL · DRIVE · BASS · MID | TREBLE · PRESENCE · CAB · LEVEL |
+| FX | SLOTS MIX | any | PUNCH · RESO · DUCK DEPTH · DUCK REL | — · — · — · — |
+| FX | SLOTS COMP | any | ACTIVE · THRESH · RATIO · ATTACK | RELEASE · MAKEUP · MIX · SC HPF |
 | MIX | MIX | any | LEVEL 1 · VOICES 1 · PRIO 1 · — | — · — · — · MAIN |
 | FILE | FILE | any | ENGINE · ROLE · LANE · INSTRUMENT (SHIFT: more) | SCROLL · SCROLL x3 · OK · SCROLLING |
 | MEMORY | MEMORY | any | — · — · — · — | ROW · — · — · — |
@@ -79,4 +80,4 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | COLOUR | COLOUR+ | PRISM | ENV DECAY · BITS · RATE · DRIFT | DUCK · — · — · — |
 | LISTEN | LISTEN | PRISM | TIMBRE · MORPH · CUTOFF · DECAY | FROM · FROM · FROM · FROM |
 
-Screens: 71. Knobs that do nothing: 77. Pages not built yet: SOURCE DECK (2).
+Screens: 72. Knobs that do nothing: 78. Pages not built yet: SOURCE DECK (2).
