@@ -12,6 +12,7 @@ namespace app {
 
 
 constexpr uint32_t kTurnLitMs = 600;   // a knob's capsule stays lit this long after its last detent
+constexpr uint32_t kShiftMapMs = 350;  // SHIFT held this long alone draws the panel map (a quick SHIFT + gesture never flashes it)
 constexpr uint32_t kHomeHoldMs = 600, kHoldMs = 350, kDoubleClearMs = 650, kClearHoldMs = 1000, kDeleteAskMs = 4000, kBusyHoldMs = 10000;
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -135,6 +136,7 @@ void Ui::finishCell(int i, Cell& c) const {
     // the corner tag: INFO on a read-only cell, LOCK on a locked one, a cost badge, else the knob's name
     if (c.ro) { c.tag.clear(); c.tag.add("INFO"); c.costTag = false; }
     else if (c.lock) { c.tag.clear(); c.tag.add("LOCK"); c.costTag = false; }
+    else if (c.tag.empty() && ps.shift && !c.dis) { c.tag.add("FAST"); c.costTag = false; }   // SHIFT held: every knob turns six times as far
     else if (c.tag.empty()) { c.tag.ch(i < 4 ? 'T' : 'B').num(i % 4 + 1); c.costTag = false; }
 }
 
@@ -172,7 +174,10 @@ void Ui::frame(UiFrameState& f) const {
     for (int i = 0; i < kSounds; ++i) f.voices[i] = activeVoices(i);
     f.degradeLevel = degradeLevel();
     f.active = turnEnc_ >= 0 && clock_.nowMs() - turnAt_ < kTurnLitMs ? turnEnc_ : -1;
+    f.shiftMap = shiftMap();
 }
+
+bool Ui::shiftMap() const { return ps.shift && !shiftUsed_ && clock_.nowMs() - shiftAt_ >= kShiftMapMs; }
 
 // The knob's bar without building the whole cell, the same value describe() would put on c.bar: B::Table from its row, this mode's bespoke knobs from
 // their controller, and the knobs Ui's own switch owns (ROOT, FOLDER, LENGTH, HITS) here. < 0: no bar (knobPlace then uses the place() path).
@@ -273,6 +278,7 @@ void Ui::apply(const Bind& bd, int d) {
 
 void Ui::turn(int enc, int detents) {
     if (enc < 0 || enc >= 8 || detents == 0 || exportSess_.running()) return;
+    shiftUse();
     turnEnc_ = (int8_t)enc;   // its capsule lights while it turns (design 5)
     turnAt_ = clock_.nowMs();
     settle();
@@ -487,8 +493,9 @@ void Ui::keyDown(Key k) {
     clearDown_ = false;
     if (k != Key::Clear) deleteAsked_ = -1;
     if (k == Key::Lane) { laneDown_ = true; laneDownAt_ = clock_.nowMs(); }
+    if (k != Key::Shift) shiftUse();
     switch (k) {
-        case Key::Shift: ps.shift = true; dirty(); return;
+        case Key::Shift: ps.shift = true; shiftAt_ = clock_.nowMs(); shiftUsed_ = false; dirty(); return;
         case Key::Fill:   // momentary: Energy lifts to the bar line while held; SHIFT + FILL drains it (app/Energy.h)
             tp_.fill = ps.shift ? 0 : 1;
             postFill(ps.shift ? FH_DRAIN : FH_FILL);
@@ -1089,6 +1096,7 @@ void Ui::layerDown(int i, uint32_t block, uint16_t frame) {
 void Ui::layerDown(int i) {
     if (exportSess_.running()) return;
     settle();
+    shiftUse();
     clearDown_ = false;
     deleteAsked_ = -1;
     if (ps.mode == Mode::Save) return;
@@ -1198,6 +1206,7 @@ void Ui::tick() {
     }
     // things that change the screen without an input: a toast or a lane flash running out, the playhead, the MIXER's live numbers
     if (toasts_.changed(clock_.nowMs())) dirty();
+    if (shiftMap() != shiftMapShown_) { shiftMapShown_ = !shiftMapShown_; dirty(); }
     const int shown = tp_.playing ? tp_.shownStep : -1;
     if (shown != lastShown_) { lastShown_ = shown; dirty(); }
     if (ps.mode == Mode::Mixer && now - lastLive_ >= 100) { lastLive_ = now; dirty(); }

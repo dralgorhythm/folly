@@ -147,6 +147,11 @@ class Ui : public Panel, public ViewSource {
     bool recHeld_ = false, recUsed_ = false, recLatched_ = false;   // REC held / something played while held / REC + PLAY latched it
     int8_t turnEnc_ = -1;   // the knob last turned and when (Ui::frame lights its capsule for kTurnLitMs)
     uint32_t turnAt_ = 0;
+    // SHIFT held alone for kShiftMapMs draws the panel map (C2, control clarity); a key, knob or lane key while it is held was a SHIFT + gesture: no map
+    uint32_t shiftAt_ = 0;
+    bool shiftUsed_ = false, shiftMapShown_ = false;
+    bool shiftMap() const;
+    void shiftUse() { if (ps.shift && !shiftUsed_) { shiftUsed_ = true; dirty(); } }
     // ---- the binding table: what each knob does in this mode. Every mode has a controller (modes/) that answers for itself; the knobs several modes share
     // (ROOT, FOLDER, LENGTH, HITS) are the one switch left in Ui.cpp; the knobs that only turn a number are rows of a table (app/Binding.h, Bindings.cpp).
     ModeController& controller();

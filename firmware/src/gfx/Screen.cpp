@@ -1646,6 +1646,39 @@ static void drawStepMode(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
     if (ui.tracker()) drawTracker(cv, ui, f, acc); else drawStep(cv, ui, f, acc);
 }
 
+// SHIFT held alone (C2, control clarity; Jordan's pick 2026-12-21: the screen names the keys, no sticker, L10): the panel's two key blocks as they sit,
+// each key with its printed cap, what it is now (its page, or app/KeyMap.h nameOf) and, in amber, what SHIFT + it does on this page (KeyMap.h's SHIFT
+// rows). The order inside a block is the board's (docs/UI_CONCEPT.md section 1: a trio, a 3x3, a trio, then the block's odd key, centred here).
+static void drawShiftMap(Canvas& cv, const Ui& ui, uint32_t acc) {
+    using namespace app::keymap;
+    static constexpr Key kLeft[] = {Key::Stop, Key::Play, Key::Rec, Key::Add, Key::Up, Key::Clear, Key::Left, Key::Ok, Key::Right,
+                                    Key::Copy, Key::Down, Key::Paste, Key::Mute, Key::Fill, Key::StepK, Key::Spare};
+    static constexpr Key kRight[] = {Key::File, Key::PartK, Key::Mixer, Key::Osc1, Key::Osc2, Key::Sub, Key::Flt1, Key::Flt2, Key::Grit,
+                                     Key::Amp, Key::ModK, Key::Glob, Key::Lane, Key::Info, Key::SongK, Key::Shift};
+    static_assert(sizeof(kLeft) == sizeof(kRight), "two blocks of the same shape");
+    constexpr int kCols = 3, kCellW = 124, kCellH = 56, kPitchX = 132, kPitchY = 62, kTop = 64;
+    const Place pl = ui.place();
+    const Where here = pl == Place::Home ? Where::Home : pl == Place::Step ? Where::Step : Where::Any;
+    cv.fill(0, kTop - 4, kWidth, kPillY - kTop, kScreenBg, 235);
+    const Key* const blocks[] = {kLeft, kRight};
+    const int x0s[] = {48, kWidth - 48 - (kCols - 1) * kPitchX - kCellW};
+    const int perBlock = int(sizeof(kLeft) / sizeof(kLeft[0]));
+    for (int b = 0; b < 2; ++b)
+        for (int i = 0; i < perBlock; ++i) {
+            const Key k = blocks[b][i];
+            const int col = i == perBlock - 1 ? 1 : i % kCols, row = i / kCols;   // the odd key: centred under the block
+            const int x = x0s[b] + col * kPitchX, y = kTop + row * kPitchY;
+            const ViewRow* v = viewOfKey(k);
+            const bool here_ = (v && v->place == pl) || k == Key::Shift;
+            capsule(cv, x, y, kCellW, kCellH, here_ ? acc : 0);
+            cv.text(F::kDisplay600_16, x + kCellW / 2, y + 2, capOf(k), kCapMute, Align::Center, kLs02, kCellW - 8);
+            const char* name = v ? v->name : nameOf(k);
+            const bool built = v ? v->built : true;
+            cv.text(F::kDisplay700_16, x + kCellW / 2, y + 19, name ? name : "", built ? kCapInk : kDim, Align::Center, kLs02, kCellW - 8);
+            if (const Gesture* g = shiftRow(k, here)) cv.text(F::kDisplay600_16, x + kCellW / 2, y + 36, g->brief, kAmber, Align::Center, kLs02, kCellW - 8);
+        }
+}
+
 void drawScreen(Canvas& cv, const Ui& ui) {
     UiFrameState f;   // what the interrupt moves, copied once: every part of this frame agrees
     ui.frame(f);
@@ -1665,6 +1698,7 @@ void drawScreen(Canvas& cv, const Ui& ui) {
     kModeViews[(int)ui.mode()].draw(cv, ui, f, acc);
     cv.popClip();
     if (ui.mode() == Mode::Play || ui.mode() == Mode::World) drawKeyStrip(cv, ui, f, acc);
+    if (f.shiftMap) drawShiftMap(cv, ui, acc);
     drawFrame(cv, ui, f, acc);
     // the toast: centred, 100 px above the bottom
     if (const char* msg = ui.toast()) {
