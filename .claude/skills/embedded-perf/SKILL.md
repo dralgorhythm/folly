@@ -21,12 +21,12 @@ decision-relevant subset:
 
 | Region | Size | Reach / cost | Use it for |
 |---|---|---|---|
-| ITCM | 64 KB (default TCM_AXI_SHARED split) | CPU + MDMA only; 0 WS | hottest per-sample *code*, filled by `tools/gen_itcm.py` (budget 61,440 B; **48.8 KB used**, because the checked-in `itcm_functions.ld` is an old-engine profile: 28 of its 85 names match no symbol in today's ELF. Regenerate it, ideally from a board profile) |
+| ITCM | 64 KB (default TCM_AXI_SHARED split) | CPU + MDMA only; 0 WS | hottest per-sample *code*, filled by `tools/gen_itcm.py` (budget 61,440 B). Regenerate the list from a **full-mix** board profile after an engine lands or leaves: single-kernel A/Bs fit the 32 KB I-cache and hide fetch cost |
 | DTCM | 128 KB | CPU + MDMA only; 0 WS; no D-cache | hot small *data*: FIR pools, PD sine table, voice state, the LCD strip (960×20 = 38.4 KB). **Never a DMA1/2/SDMMC2 target** |
 | AXI SRAM | 320 KB | cached; DMA1/2 + SDMMC2 IDMA reach it | `.data/.bss`, **the stack** (DTCM move staged as `DBOY_STACK_DTCM`, #68), I2S DMA block (MPU non-cacheable), FxSection (~65 KB), `frameArena` (`gfx::kFrameArenaBytes` 48 KB; busiest frame 33.5 KB, held by the screen tests). ~69% used (2026-12-21) |
 | SRAM1/2 (D2), SRAM4 (D3) | 16+16 KB, 16 KB | SRAM4 is the only RAM BDMA reaches; both MPU non-cacheable | the debug mailbox (19.8 KB, `.RAM_D2`, clocked and cleared by `debugHookEarly`); I2C scratch in `.RAM_D3` |
 | SDRAM (FMC, 120 MHz SDCLK) | 16 MB | MPU Normal, non-shareable, **WBWA**; ~110-120 CPU cycles per 32 B line fill (UNVERIFIED) | engine heap + sample pool. Bandwidth is plentiful; **line-fill stalls inside the render ISR** are the cost |
-| Flash | 896 KB app | 3 WS @ 275 MHz, I-cached | cold code; **~58% used on Release -O2 (~375 KB spare)**. Global -O3 fits flash (+63 KB) but overflows the ITCM list by 7.5 KB |
+| Flash | 896 KB app | 3 WS @ 275 MHz, I-cached | cold code (usage: CI's ARM job; floor 100 KB in LEDGER). Global -O3 overflows the ITCM list |
 
 - **Clock:** 550 MHz needs VOS0 + the CPUFREQ_BOOST option bit (which disables TCM ECC);
   Boot reports the option bits in the mailbox (#78) but nothing falls back if boost is clear. Without boost the spec ceiling is 520 MHz (−5.5% budget).
@@ -40,14 +40,10 @@ decision-relevant subset:
 ## Cost units, the ledger and what CI measures (the redesign)
 
 - **Cost unit (u)** = one plain lean voice = 249 cycles/sample at 550 MHz (`cost/LeanCostTable.h`).
-  The governor's 85% line is 33 u at 550 MHz, ~31 u at 520. The budget is **three lines**:
-  voices × engine cost (`EngineDesc::cost()`, per voice, excluding COLOUR) + busy lanes × COLOUR
-  (`colour::cost()`, ~0.36 u per busy lane in QEMU, 0 when neutral) + awake effects (5 u target).
-  At 520 MHz: 31 − 3.6 (ten busy COLOUR lanes) − 5 = 22.4 u for 16 voices, so **an average voice
-  must cost about 1.4 u or less** (1.5 u at 550). Derived from estimates until K1/K3; the board
-  deputy records the measured lines in `docs/LEDGER.md`. Drum and Metal are ~1.0 u,
-  Sample 0.71 u; Cathode is 2.2 u, so a Cathode-heavy set leans on cheap lanes and the governor,
-  by design. Each engine's cost gate is checked on the board per checkpoint, never as a merge gate.
+  The governor's 85% line is ~31 u at 520 MHz, in **three lines**: voices × `EngineDesc::cost()`
+  + busy lanes × `colour::cost()` (~0.36 u, 0 when neutral) + awake effects (5 u target), so an
+  average voice must cost about 1.4 u or less. Measured lines: `board/board-budgets.md` (project
+  files) and `docs/LEDGER.md`; per-engine cost is checked on the board per checkpoint, never as a merge gate.
 - **CI's cost metric is instructions per audio block**, per kernel, from the ARM build under
   `qemu-system-arm -M mps2-an500 -icount` (deterministic, firmware flags), ratcheted. Host x86
   counts and host ns do **not** track the M7 (the same change measured 25-37% faster on the
@@ -62,9 +58,21 @@ decision-relevant subset:
   a LEDGER line, 512 B under fails: a renamed function leaves the voice in flash with every count
   unchanged), plus the
   share of profile samples running from flash on the board.
-- **RAM_D1 order:** the shared voice-pool work frees RAM_D1 before anything spends it.
 - Board truth (measured vs estimated numbers): `board/board-budgets.md` in the project files;
   quote E numbers as estimates.
+
+## Audio-path rules (each one checkable in review)
+
+Code the audio ISR runs (engines, worlds, COLOUR, effects, the sequencer's step, the sampler):
+1. **`-O2`.** `DBOY_COLD_OS` puts `-Os` on whole folders (all of `app/`, where `Sequencer`, `Harmony`
+   and `WorldSlots` now run in the ISR: −14% seq.step at `-O2`). Mark hot functions or split the file.
+2. **Nothing on first use.** Tables and caches are built in `init`/`warm()` (row `stress.first`); a
+   note-on does no libm transcendental and no `double`: build it a step ahead in the main loop (P11 spare).
+3. **Smoothing and LFOs at control rate** (`kCtl` 16 with a block-linear ramp, the way COLOUR does), not a
+   per-sample `.next()`; one shared ramp type.
+4. **Per-block control work runs only when a generation moved** (`laneGen_`-style), never polled.
+5. **Every kernel has a QEMU row**, host rows too (the sampler had none), and peak rows have a ceiling.
+6. **SDRAM out of the per-sample loop**, and rings stored at the precision the ear needs (int16).
 
 ## The cost model — measure, don't guess
 
