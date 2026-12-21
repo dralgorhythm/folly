@@ -119,7 +119,7 @@ static size_t runCache(const sd::Faults& f, bool print) {
     want.erase("/DIRECT.BIN");
     f_unlink("DIRECT.BIN");
     f_mount(nullptr, SDPath, 0);
-    bad += differences(want, FatAudit(sd::image()), print);
+    bad += differences(want, FatAudit(sd::view()), print);
     return bad;
 }
 

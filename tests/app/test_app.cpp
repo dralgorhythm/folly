@@ -142,18 +142,23 @@ struct Rec : NoteSink {
     void fxReleaseAll() override { ++releaseAll; for (uint32_t& k : activeTok) k = 0; }
 };
 
+// The built-in samples, synthesised once: a test copies the list (its entries point at this one audio, which nothing writes to).
+static const SampleLib& factoryLib() {
+    static std::vector<int16_t> store(kFactoryFrames);
+    static const SampleLib* lib = [] { SampleLib* l = new SampleLib; buildFactorySamples(*l, store.data(), store.size()); return l; }();
+    return *lib;
+}
+
 struct Rig {
     Project* pj = new Project;
     Transport tp;
-    SampleLib* lib = new SampleLib;
-    std::vector<int16_t> store = std::vector<int16_t>(kFactoryFrames);
+    SampleLib* lib = new SampleLib(factoryLib());
     HostServices sv;
     Ui* ui;
     Rec rec;
     Sequencer* seq;
     Rig() {
         makeDefaultProject(*pj);
-        buildFactorySamples(*lib, store.data(), store.size());
         ui = new Ui(*pj, tp, *lib, sv);
         seq = new Sequencer(*pj, tp, rec);
         rec.seq = seq;
