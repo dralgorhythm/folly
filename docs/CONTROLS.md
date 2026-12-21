@@ -80,8 +80,8 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | BODY | AMP | PRISM | ATTACK · DECAY · SUSTAIN · RELEASE | ATK CURVE · CLIP · GRIT MIX · GATE |
 | BODY | FILTER 2 | PRISM | F2 TYPE · F2 CUT · F2 RESO · F2 ROUTE | F2 BAL · F2 ENV · F2 KEYT · — |
 | COLOUR | COLOUR | PRISM | FILTER · RESO · ENV · DRIVE | LEVEL · PAN · REVERB · DELAY |
-| COLOUR | LFO | PRISM | LFO RATE · LFO DEPTH · LFO DEST · LFO SHAPE | LFO FREE · STACK · — · — |
+| COLOUR | LFO | PRISM | LFO RATE · LFO DEPTH · LFO DEST · LFO SHAPE | LFO FREE · STACK · FINE · — |
 | COLOUR | LO-FI | PRISM | BITS · RATE · LOW CUT · HI CUT | GAIN · RING · SUB TUNE · ENV TIMB |
 | LISTEN | LISTEN | PRISM | TIMBRE · MORPH · CUTOFF · DECAY | FROM · FROM · FROM · FROM |
 
-Screens: 76. Knobs that do nothing: 69. Pages not built yet: DECK (1).
+Screens: 76. Knobs that do nothing: 68. Pages not built yet: DECK (1).
