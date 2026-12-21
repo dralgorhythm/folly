@@ -11,7 +11,7 @@ fx-comp 106e3adeb3772ec8
 fx-delay 90ee7aa1b0c3123f
 fx-lock 1af11256cc2c0fb8
 fx-lock-amp 6655565f95a321e7
-fx-mix c2e0e97c27abcca1
+fx-mix d010884af146e36b
 fx-reverb 606cd025b69b1fe1
 fx-sends f81b9eb5f43c08e5
 fx-setup 4661d9d470cc4a76
@@ -19,7 +19,7 @@ listen_drum fa9c8003fef8fa76
 listen_none 6b92794bfdb7b58e
 lock 90d6a30a004b6777
 mark 27f5194420b506cd
-mix1 d0c997bd37382d43
+mix1 45b27808b33a5d18
 osc-bank aa7aad2862a4f357
 osc-bank-missing 0b9b9319acc40187
 osc1 fab83640e0605995
