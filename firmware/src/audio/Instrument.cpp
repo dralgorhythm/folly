@@ -871,6 +871,12 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
     }
     const int k = nev_ < 63 ? allocNote(p, ns.pitch, false, false) : -1;   // (room is kept for an end)
     if (k < 0) return sent ? (sentBits | kNoInternal) : -1;
+#if DBOY_LEAN
+    {   // LISTEN's VEL and PER HIT read the lane's latest hit (hit value: 0 until NoteStart carries the world hit's value)
+        const int v127 = (int)(ns.vel01 * 127.0f + 0.5f);
+        listens_.hit(p, (uint8_t)(v127 < 1 ? 1 : v127 > 127 ? 127 : v127), 0);
+    }
+#endif
     Ev e{};
     e.on = 1;
     e.part = (uint8_t)p;
@@ -1122,6 +1128,34 @@ void Instrument::fxRelease(int lane, uint32_t token, int) { res_.fxRelease(lane,
 
 void Instrument::fxReleaseAll() { res_.fxReleaseAll(); }
 
+#if DBOY_LEAN
+// LISTEN (U05 #160): the sources are read only when some lane has a live column; world zero's bar position falling marks a bar line.
+void Instrument::updateListens() {
+    ListenHost::Reads r;
+    bool have = false;
+    for (int p = 0; p < kSounds; ++p) {
+        const app::Listen* cols = pj_->sounds[p].listens;
+        const engines::EngineDesc* d = lanes_->engine(p);
+        const bool live = ListenHost::anyLive(cols, d);
+        if (!live && listens_.quiet(p)) { listens_.clearHit(p); continue; }
+        if (live && !have) {
+            for (int s = 0; s < cap::kWorldSlots; ++s)
+                for (int i = 0; i < cap::kReadings; ++i) r.world[s][i] = seq_->reading(s, i);
+            for (int i = 0; i < cap::kReadings; ++i) r.zero[i] = seq_->zeroReading(i);
+            r.bar = barPosValid_ && r.zero[0] < lastBarPos_;
+            have = true;
+        }
+        float v[cap::kListenPoints];
+        if (listens_.block(p, cols, d, have ? &r : nullptr, v)) {
+            for (int i = 0; i < cap::kListenPoints; ++i) mod_[p].listen[i] = v[i];
+            lanes_->setMod(p, mod_[p]);
+        }
+    }
+    barPosValid_ = have;
+    if (have) lastBarPos_ = r.zero[0];
+}
+#endif
+
 void Instrument::render(float* left, float* right, int frames) {
     blockFrames_ = (uint32_t)frames;
     if (frames > kFxFrames) {   // (the board renders 32; a longer block goes in pieces so the effects see all of it)
@@ -1161,6 +1195,7 @@ void Instrument::render(float* left, float* right, int frames) {
     seq_->process(frames, ms);
 #if DBOY_LEAN
     if (lanes_) lanes_->setSeed(seq_->runSeed());   // DRIFT's dice follow the run's (a reseed holds from the next PLAY, as the steps' do)
+    if (lanes_ && lean_) updateListens();            // after the block's hits are in: PER HIT columns take this block's
 #endif
     if (cyclesFn_) sec_.seq += (uint32_t)(cyclesFn_() - cSeq);
     // a preset preview's three notes
