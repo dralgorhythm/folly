@@ -23,7 +23,7 @@ PAGES = ["OSC1", "OSC2", "SUB", "FLT1", "FLT2", "GRIT", "AMP", "MOD", "GLOB"]
 BODY = 148
 BODY2 = 256   # version 2: any engine (PresetFile.h)
 ROLES = ["NONE", "KICK", "SNARE", "HAT", "RIDE", "PERC", "TOM", "BASS", "CHORD", "LEAD", "PAD", "ARP"]   # = app/Roles.h kRoles
-ENGINES = {1: "CATHODE", 12: "DRUM", 15: "METAL", 17: "FM", 18: "MODAL", 24: "STRING"}   # = core/Id.h (the engines with presets)
+ENGINES = {1: "CATHODE", 12: "DRUM", 15: "METAL", 17: "FM", 18: "MODAL", 24: "STRING", 25: "PRISM"}   # = core/Id.h (the engines with presets)
 ID_MIN, ID_MAX = 10, 32000
 NAME_MAX = 20
 BANKS = 200
@@ -216,9 +216,27 @@ def decode_v2(b):
         raise PresetError(f"engine {p['engine']} has no presets")
     if p["role"] >= len(ROLES) or ROLES[p["role"]] == "ARP":
         raise PresetError(f"role {p['role']} is no sound's")
-    if not (1 <= p["voices"] <= VOICES_MAX) or nv > 72 or nc > 16 or p["mask"] & ~15:
+    if not (1 <= p["voices"] <= VOICES_MAX) or nv > 72 or nc > 16 or p["mask"] & ~31:
         raise PresetError("a field is out of range")
     return p
+
+
+def encode_v2(p):
+    """A version 2 file from dict(id, name, engine, role, voices, v, colour, sends, mask) (app::encodePresetFile's layout; no effect settings,
+    so mask is 0 or PM_LEVEL 16: loading takes the preset's COLOUR LEVEL)."""
+    b = bytearray(BODY2)
+    b[0:4] = b"DBPR"
+    b[4] = 2
+    struct.pack_into("<HH", b, 6, p["id"], p["engine"])
+    b[10], b[11], b[12], b[13] = p["role"], p["voices"], len(p["v"]), len(p["colour"])
+    nb = p["name"].encode("ascii")
+    b[16:16 + len(nb)] = nb
+    b[40:43] = bytes(p["sends"])
+    b[43] = p.get("mask", 0)
+    struct.pack_into(f"<{len(p['colour'])}h", b, 76, *p["colour"])
+    struct.pack_into(f"<{len(p['v'])}h", b, 108, *p["v"])
+    struct.pack_into("<I", b, BODY2 - 4, zlib.crc32(bytes(b[:BODY2 - 4])) & 0xFFFFFFFF)
+    return bytes(b)
 
 
 def decode(b):

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Lays out what goes on the SD card, in a folder you copy onto it:
     Drumboy_Pro_Fw_CATHODE.bin      the firmware image the stock bootloader installs from the card's root (make_sd_firmware.py)
-    CATHODE/PRESETS/*.PRS           the preset library, one file each (content/presets, made by gen_presets.py; content/presets2, made by cut_more.py; content/synthwave, content/techno, content/synthpop, content/trance, content/ebm, content/royksopp, content/delerium and content/voice, made by genre_presets.py;
+    CATHODE/PRESETS/*.PRS           the preset library, one file each (content/presets, made by gen_presets.py; content/presets2, made by cut_more.py; content/synthwave, content/techno, content/synthpop, content/trance, content/ebm, content/royksopp, content/delerium and content/voice, made by genre_presets.py; content/engines, the factory engine presets, made by engine_presets.py;
                                     add your own with prs.py)
     CATHODE/WT/wtNNN.wtp            the wavetable banks the presets use (content/data/wtp, made by wt_pyramid)
     CATHODE/PACKS/NAME/             the data packs, PACK.NPK + CREDITS.TXT each (content/packs, made by bake_pack.py)
@@ -21,7 +21,7 @@ nprs = 0
 banks_in_files = set()
 sys.path.insert(0, HERE)
 import prs
-for folder in ("presets", "presets2", "synthwave", "techno", "synthpop", "trance", "ebm", "royksopp", "delerium", "voice"):
+for folder in ("presets", "presets2", "engines", "synthwave", "techno", "synthpop", "trance", "ebm", "royksopp", "delerium", "voice"):
     d = f"{ROOT}/content/{folder}"
     for f in sorted(os.listdir(d) if os.path.isdir(d) else []):
         if f.upper().endswith(".PRS") and not f.startswith("."):
