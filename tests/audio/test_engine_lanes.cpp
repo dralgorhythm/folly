@@ -151,6 +151,27 @@ int main() {
         CHECK(run(h, 0, 64) > 0.0f);  // ... and is heard, then gone
     }
 
+    {   // W13 B: a full pool takes the quietest falling voice (C3 level() times the lane's gain), not the oldest; a drum's held hit falls on
+        // its own (kDecaysHeld), so it is ranked like a released one. The tail rung ends what is under -40 dB after the lane's gain.
+        audio::VoicePool pool;
+        pool.init(2);
+        audio::EngineLanes h;
+        h.init(kSr, &pool, nullptr, nullptr);
+        h.faderOutside(true);   // as the instrument: the sound's LEVEL is the lane's gain
+        for (int l = 0; l < 3; ++l) h.bind(l, core::unit::Drum, drum.engine, drum.colour, 4, 1);
+        h.start(0, hit(0, 127));
+        h.start(1, hit(1, 20));   // younger, quieter
+        run(h, 0, 2048);
+        run(h, 1, 2048);
+        CHECK(h.start(2, hit(2)) != audio::EngineLanes::kNoVoice);
+        CHECK(h.sounding(0) == 1 && h.sounding(1) == 0 && pool.steals() == 1);
+        // the lane's gain counts: lane 0 at -50 dB is a tail, lane 2 at full is not
+        h.setGain(0, 0.003f);
+        CHECK(pool.endQuiet(0.01f, 100.0f) > 0.0f);
+        CHECK(h.sounding(0) == 0 && h.sounding(2) == 1 && pool.tailsEnded() == 1);
+        CHECK(h.busy(0) && run(h, 0, 64) > 0.0f);   // it fades on its lane
+    }
+
     {   // locks: a note with its own values gets its own patch and sounds different; the patch is freed with its voice
         audio::VoicePool pool;
         pool.init(cap::kVoices);

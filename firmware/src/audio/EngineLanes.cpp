@@ -126,14 +126,19 @@ const engines::EngineDesc* EngineLanes::compileSpare(int lane, const int16_t* va
 int32_t EngineLanes::start(int lane, const core::NoteEvent& ev, const int16_t* locked, bool spare) {
     Lane& L = lanes_[lane];
     if (!L.d) return kNoVoice;
-    // the slot: a kOneObject engine re-strikes the one it has; at the lane's VOICES the oldest released, else the oldest held, is taken in place
-    int pick = -1, held = 0, n = 0;
+    // the slot: a kOneObject engine re-strikes the one it has; at the lane's VOICES the first in StealRank's order (audio/VoicePool.h: the
+    // quietest falling voice, else the oldest held one) is taken in place
+    int pick = -1, n = 0;
+    StealRank best{};
+    const bool falls = (L.d->flags & engines::kDecaysHeld) != 0;
     for (int j = 0; j < cap::kVoices; ++j) {
         const Slot& s = L.slots[j];
         if (!s.v) continue;
         ++n;
-        held += s.held;
-        if (pick < 0 || (!s.held && L.slots[pick].held) || (s.held == L.slots[pick].held && s.order < L.slots[pick].order)) pick = j;
+        if (L.d->flags & engines::kOneObject) { pick = j; break; }   // (one voice: nothing to rank)
+        const bool ranked = !s.held || falls;
+        const StealRank k = StealRank::of(s.held, falls, ranked && L.d->level ? L.d->level(s.v) : 1.0f, s.order);
+        if (pick < 0 || k.before(best)) { pick = j; best = k; }
     }
     const bool restrike = pick >= 0 && ((L.d->flags & engines::kOneObject) || n >= L.cap);
     if (!restrike) {
@@ -251,6 +256,10 @@ float EngineLanes::cost(int lane) const {
 bool EngineLanes::Lane::voiceHeld(const void* voice) const {
     for (const Slot& s : slots) if (s.v == voice) return s.held;
     return false;
+}
+
+float EngineLanes::Lane::voiceLevel(const void* voice) const {
+    return (d && d->level ? d->level(voice) : 1.0f) * outGain();
 }
 
 void EngineLanes::Lane::fadeVoice(void* voice, float* l, float* r, int frames) {

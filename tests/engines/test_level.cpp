@@ -1,9 +1,10 @@
 // C3 level() (W13 B, architecture 2026-12-21): what each engine's voice says its loudness is, against what it renders. One test for the six
-// engines, over every engine's own presets, at three notes and two velocities, held 400 ms:
+// engines, over every engine's own presets, at three notes and two velocities, struck as a one-shot and held 400 ms:
 //   - once its first bucket has filled, level() lies between the voice's peak over the last dsp::Level::kBucket samples and its peak over
 //     the last 2 x kBucket (the window it reads: 23 to 46 ms, longer than the lowest note's period). Exact, no tolerance: the engine hands
 //     on the peak of what it writes. Checked wherever the voice is above the tail's end (-60 dB of the hit's peak);
-//   - before that it is never under the peak so far (a new note reads at least its velocity: never taken for a quiet one);
+//   - before that it is never under the peak so far (a new note reads at least its velocity: never taken for a quiet one). An FM or PRISM
+//     voice held on a sustaining patch is never ranked, so it is not judged until a bucket after its release;
 //   - once render() has let the voice go, level() is 0, and an all-zero voice reads 0.
 // Reported: the largest gap between level() and the peak of the 2 x kBucket samples after it on a falling voice (what the lag costs).
 #include <cmath>
@@ -35,10 +36,15 @@ const Table kTables[] = {TABLE(drum), TABLE(metal), TABLE(fm), TABLE(modal), TAB
 struct Worst { double db = 0.0; const char* what = ""; int at = 0; };
 
 // One hit, held for holdS then released, rendered in kSeg pieces; level() read at the end of each piece.
-void one(const Table& t, int p, int note, uint8_t vel, Worst& worst, int& over, int& readings) {
+constexpr int holdN = 17632;   // 400 ms, on the segment grid
+
+void one(const Table& t, int p, int note, uint8_t vel, bool gated, Worst& worst, int& over, int& readings) {
     Lane L(*t.d, t.v_at(p));
-    L.strike(vel, (int8_t)note);
-    const int maxN = ms(8000), holdN = ms(400);
+    NoteEvent ev{};
+    ev.step = core::kNoStep; ev.note = (int8_t)note; ev.vel = vel; ev.ratchet = 1;
+    ev.gate = gated ? 96 : 0;   // gated: held until the release at holdN (a sustaining patch sustains); 0: the engine's one-shot
+    t.d->start(L.voice, L.patch, ev, L.ctx);
+    const int maxN = ms(8000);
     std::vector<float> out;
     std::vector<float> lv;
     uint32_t alive = 1;
@@ -65,7 +71,11 @@ void one(const Table& t, int p, int note, uint8_t vel, Worst& worst, int& over, 
         const double l = lv[b], near = peak(at - B, at), far = peak(at - 2 * B, at);
         if (far < dsp::kTailEnd * hitPk) continue;   // past the tail's end
         ++readings;
-        const bool bad = at < B ? l < peak(0, at) * 0.9999 : (l < near * 0.9999 || l > far * 1.0001);
+        // the first bucket after the start, and after a sustaining voice's release: at least the peak
+        const bool sustained = gated && !(t.d->flags & kDecaysHeld);
+        if (sustained && at < holdN) continue;   // held and sustaining: never ranked, so never measured (it reads its velocity)
+        const bool first = at < B || (sustained && at < holdN + B);
+        const bool bad = first ? l < peak(at - B, at) * 0.9999 : (l < near * 0.9999 || l > far * 1.0001);
         if (bad) {
             ++over;
             if (getenv("LV_DEBUG") && over < 6) std::printf("  %s note %d vel %d at %d: level %.6f, last bucket %.6f, two %.6f\n", t.name_at(p), note, vel, at, l, near, far);
@@ -89,7 +99,8 @@ int main() {
         int over = 0, readings = 0;
         for (int p = 0; p < t.n; ++p)
             for (int note : {36, 60, 84})
-                for (uint8_t vel : {(uint8_t)127, (uint8_t)50}) one(t, p, note, vel, w, over, readings);
+                for (uint8_t vel : {(uint8_t)127, (uint8_t)50})
+                    for (bool gated : {false, true}) one(t, p, note, vel, gated, w, over, readings);
         std::printf("%-6s level(): %d of %d readings outside its window; falling, the most it reads off what follows %+.1f dB (%s, %.0f ms)\n", t.name, over, readings,
                     w.db, w.what, w.at * 1000.0 / kSr);
         CHECK(over == 0);
