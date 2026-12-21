@@ -161,6 +161,7 @@ async function demoChecks() {
   await until(`+(document.querySelector("#demo").dataset.frames || 0) > 0`, 5000, "the still frame");
   const e = await frameCount(); await sleep(600); const f = await frameCount();
   ok(e === f && e <= 3, "start: reduced motion holds one still frame: " + e + " then " + f);
+  ok(await ev(`document.querySelector("#demo").dataset.lit`) === "8", "start: and that frame is the finished picture, the arch closed");
   ok(await ev(`getComputedStyle(document.querySelector(".scroll-text")).position === "static" && getComputedStyle(document.querySelector(".press")).animationName === "none"`), "start: reduced motion shows the scroller's words as plain text, and PRESS START does not blink");
   await call("Emulation.setEmulatedMedia", { features: [] });
   await goto("index.html");
@@ -179,9 +180,9 @@ async function startPage() {
   ok(await count(".soon") === 0, "start: nothing is labelled coming");
   ok(!/(cannot|can't|never|won't) (be )?(corrupt|damage|lose)/i.test(body), "start: makes no promise about cards");
   await shot("start_laptop");
-  // over the whole bounce the logo stays on the canvas: the rows just inside the top edge hold nothing but stars and copper
-  ok(await ev(`new Promise((done) => { const c = document.querySelector("#demo"), g = c.getContext("2d"); let clear = true, n = 0; const t = setInterval(() => { const d = g.getImageData(0, 0, c.width, 2).data; const cols = new Set(); for (let i = 0; i < d.length; i += 4) cols.add(d[i] * 65536 + d[i + 1] * 256 + d[i + 2]); clear = clear && !cols.has(0x2c4688) && !cols.has(0xdfeafa); if (++n > 40) { clearInterval(t); done(clear); } }, 40); })`), "start: the logo's spikes stay on the canvas through the bounce");
-  ok(await ev(`Promise.all(["logo-440", "logo-340", "logo-260"].map((n) => new Promise((res) => { const i = new Image(); i.onload = () => { const c = document.createElement("canvas"); c.width = i.width; c.height = i.height; const g = c.getContext("2d"); g.drawImage(i, 0, 0); const d = g.getImageData(0, 0, i.width, i.height).data; let hard = true; for (let k = 3; k < d.length; k += 4) hard = hard && (d[k] === 0 || d[k] === 255); res(hard); }; i.src = "img/" + n + ".png"; }))).then((a) => a.every(Boolean))`), "start: the logo's alpha is hard: 0 or 255, no edge to fringe");
+  // the title screen is the board's start-up picture: the arch closes stone by stone, and every moon's steps are there
+  await until(`+(document.querySelector("#demo").dataset.lit || 0) === 8`, 9000, "the arch to close");
+  ok(await ev(`fetch("img/folly/splash.json").then((r) => r.json()).then((j) => Promise.all(j.phases.map((p) => new Promise((res) => { const i = new Image(); i.onload = () => res(i.width === j.w && i.height > j.h && p.steps.length === j.stones); i.onerror = () => res(false); i.src = p.src; })))).then((a) => a.length >= 2 && a.every(Boolean))`), "start: every moon's picture is there, with a step for each stone")
   ok(await ev(`(() => { const c = document.querySelector("#demo"); return c.getBoundingClientRect().width % c.width === 0 && c.getBoundingClientRect().height % c.height === 0; })()`), "start: the title screen is scaled by a whole number");
   // the tour: real screens at their real size, every label on its frame, one note for each label, and a note lights its label under the pointer
   await ev(`document.querySelectorAll(".shot img").forEach((i) => (i.loading = "eager")); Promise.all([...document.querySelectorAll(".shot img")].map((i) => i.decode().catch(() => null))).then(() => 1)`);

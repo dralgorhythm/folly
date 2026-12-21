@@ -398,6 +398,31 @@ void testWorldPitch() {
 
 }   // namespace
 
+void testHeardStepsOnTime() {
+    // X03b: a slot running ahead (QUANTIZE: lead) hears a step lane's hits on their own ticks, the step heard a step before its line, not late by
+    // the lead. Aftershock on B (snapped, so it runs ahead) hears lane 10's steps, a few of them off the line (timing offsets) and one by chance.
+    for (int q : {0, 1}) {
+        Run r(play::makeWorldsCoupled);
+        {
+            app::Ground& g = r.pj->grounds[0];
+            g.worlds[0].type = core::kNoUnit;
+            g.worlds[1].hear = 9;
+            g.worlds[1].quantize = (uint8_t)(q ? 64 : 0);
+            g.worlds[1].grid = app::QG_8;   // (lead: half an 8th, a step)
+            g.lanes[9].source = app::SRC_STEPS;
+            g.lanes[9].len = 16;
+            for (int i = 0; i < 16; ++i) {
+                app::StepCore& st = app::stepAt(g, 9, i);
+                st.flags = i % 2 == 0 ? app::kStepOn : 0;
+                st.prob = i == 6 ? 50 : 100;
+                st.micro = (int8_t)(i == 4 ? 5 : 0);
+            }
+        }
+        r.play(4);
+        CHECK(r.seq->heardLate() == 0, "quantize %d: every heard step arrives on its own tick (%u late)", q, r.seq->heardLate());
+    }
+}
+
 int main() {
     testTapsAndCombine();
     testBlockSizeInvariance();
@@ -409,6 +434,7 @@ int main() {
     testWorldZero();
     testOneDearThingPerBlock();
     testWorldPitch();
+    testHeardStepsOnTime();
     printf("world lanes: %d failed\n", fails);
     return fails ? 1 : 0;
 }
