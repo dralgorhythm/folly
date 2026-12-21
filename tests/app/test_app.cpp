@@ -1109,10 +1109,11 @@ static void testProjectFile() {
     ok(has(r.toast(), "PROJECT 3 LOADED"), "says what was loaded: " + r.toast());
     r.shiftKey(Key::Clear); ok(r.pj->bpm == 77 && laneEd(*r.pj, 0, 0).root == 30, "SHIFT + CLEAR undoes the load");
     r.okLoad();
-    // overwrite and undo the save
-    r.pj->bpm = 99; r.shiftKey(Key::Ok); ok(has(r.toast(), "OVERWROTE SLOT 3"), "overwriting says how to undo");
-    r.shiftKey(Key::Clear);
-    { SlotInfo si; r.sv.slotInfo(2, si); ok(si.bpm == bpm, "undo puts the old file back"); }
+    // UNDO never touches a file: a save over the slot stays saved
+    r.pj->bpm = 99; r.shiftKey(Key::Ok); ok(has(r.toast(), "OVERWROTE SLOT 3"), "overwriting says so");
+    r.undoes();
+    { SlotInfo si; r.sv.slotInfo(2, si); ok(si.bpm == 99, "UNDO leaves the saved file"); }
+    r.pj->bpm = (uint16_t)bpm; r.memory(2); r.saves();
     // a damaged file is refused
     std::vector<uint8_t> bad = r.sv.card[2]; bad[200] ^= 0xFF; r.sv.card[3] = bad; r.ui->refreshCard();   // a card changed outside the UI is re-read
     r.key(Key::Down); r.pj->bpm = 101; r.okLoad();
@@ -3806,10 +3807,10 @@ static void testDeleteSlot() {
     r.undoes();
     { int missing = 0; ok(r.sv.loadSlot(2, *back, missing) && back->bpm == bpm, "the undo from before it still works"); }
 
-    // an undo of a save to the slot that went cannot be left waiting
-    r.sv.card[3] = four; r.saves(); r.sv.card[3][200] ^= 0xFF; r.ui->refreshCard();
-    r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear);
-    r.undoes(); ok(has(r.toast(), "NOTHING TO UNDO"), "the save to that slot is no longer undone: " + r.toast());
+    // a deleted song does not come back over one saved to its slot since
+    r.saves(); r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear);
+    r.saves();
+    { const std::vector<uint8_t> there = r.sv.card[3]; r.undoes(); ok(!there.empty() && r.sv.card[3] == there, "the song saved to the slot since stays: " + r.toast()); }
 
     // what the toast has to say
     r.key(Key::Up); r.sv.peekMissing = 2; r.key(Key::Clear); r.sv.now += 400; r.key(Key::Clear); r.sv.peekMissing = 0;
@@ -3848,7 +3849,7 @@ static void testDeleteSlot() {
         c.key(Key::Clear); c.sv.now += 400; c.key(Key::Clear); c.sv.now += 400; c.key(Key::Clear); c.sv.now += 400;   // and slot 2, unreadable
         c.undoes();
         ok(c.sv.card[1].empty() && c.ui->loadedSlot() == kNoSlot, "the undo of slot 1 leaves no LOADED on slot 2");
-        c.saves(); c.undoes(); ok(c.sv.card[1].empty() && c.ui->loadedSlot() == kNoSlot, "nor does the undo of a save to an empty slot");
+        c.saves(); c.undoes(); ok(!c.sv.card[1].empty() && c.ui->loadedSlot() == 1, "a save to it stays, whatever UNDO does");
         // a load that fails costs nothing, whichever undo is waiting
         c.key(Key::Up); c.pj->bpm = 120; c.saves();
         c.pj->bpm = 77; c.okLoad(); ok(c.pj->bpm == 120, "loaded");

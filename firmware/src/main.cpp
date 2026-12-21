@@ -294,6 +294,7 @@ class BoardServices : public app::Services {
         gKeep.inPass = true;
         return ok;
     }
+    app::Project& draft() override { return *scratchProject; }
     void takePeek(app::Project& pj) override {
         beforeLoad();
         pj = *scratchProject;
@@ -312,7 +313,6 @@ class BoardServices : public app::Services {
         app::dealStarter(pj, card, 0, true);
         afterLoad(pj);
     }
-    bool undoSave(int slot) override { return board::card.undoSave(slot); }
     const app::Project* peekSlot(int slot, int& missing) override {
         return board::card.loadSlot(slot, *scratchProject, *scratchProject, *samples, missing) ? scratchProject : nullptr;   // (the scratch is where a read ends up anyway)
     }
