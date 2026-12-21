@@ -9,6 +9,11 @@
 //   enter      the smoothed load stays at or above this for `enterBlocks` blocks -> climb a step
 //   exit       the smoothed load stays at or below this for `exitBlocks` blocks -> descend a step
 //   settle     blocks to ignore after a change, so the smoothed load reflects the new level before it is judged again
+//   peakExit   a descent must also fit under this at the recent PEAK: the slow-decaying block maximum plus the load the step gives back
+//              (#408: the smoothed load can sit well under exit while onset blocks peak near panic; giving a 4 u amp back then overran
+//              on the next onset, climbed, and repeated about once a second)
+//   backoff    a panic within exitBlocks of a descent doubles the wait before the next descent (up to 2^maxBackoff), so a step whose
+//              cost the caller under-states can still only flap rarely; a descent that holds for exitBlocks clears it
 // A block is 32 samples = 0.73 ms at 44.1 kHz, so the defaults are: panic immediately, climb after ~47 ms, descend after ~1 s.
 // All thresholds are guesses until the board is measured; they are plain constants for that reason.
 namespace cost {
@@ -22,24 +27,35 @@ struct GovernorConfig {
     int settleBlocks = 48;
     int panicHoldBlocks = 8;     // ~6 ms
     float smoothing = 1.0f / 16.0f;
+    float peakExit = 0.90f;
+    float peakDecay = 1.0f / 32768.0f;   // per block: a peak fades by 0.1 in ~2.4 s, so a bar's worst onset is still remembered
+    int maxBackoff = 4;                  // up to 16 x exitBlocks (~16 s)
 };
 
 class Governor {
    public:
     explicit Governor(const GovernorConfig& c = GovernorConfig()) : c_(c) {}
 
-    // Call once per audio block. `maxLevel` = ladder length. Returns the (possibly new) level.
-    int update(float load, int maxLevel) {
+    // Call once per audio block. `maxLevel` = ladder length. `giveBack` = the load share descending one step would add back (the
+    // step's saved cost as a share of a block; 0 if unknown). Returns the (possibly new) level.
+    int update(float load, int maxLevel, float giveBack = 0.0f) {
         ema_ += (load - ema_) * c_.smoothing;
+        peak_ = load > peak_ - c_.peakDecay ? load : peak_ - c_.peakDecay;
+        if (sinceDescend_ < c_.exitBlocks && ++sinceDescend_ == c_.exitBlocks) backoff_ = 0;   // the last descent held
         if (maxLevel < 0) maxLevel = 0;
         if (level_ > maxLevel) level_ = maxLevel;
         if (panicHold_ > 0) --panicHold_;
-        else if (load >= c_.panic) { climb(maxLevel); return level_; }
+        else if (load >= c_.panic) {
+            if (sinceDescend_ < c_.exitBlocks && backoff_ < c_.maxBackoff) ++backoff_;   // the descent just taken did not fit
+            sinceDescend_ = c_.exitBlocks;
+            climb(maxLevel);
+            return level_;
+        }
         if (settle_ > 0) { --settle_; return level_; }
         if (ema_ >= c_.enter) { if (++high_ >= c_.enterBlocks) climb(maxLevel); } else high_ = 0;
         // low_ only counts while there is something to give back, so it cannot grow without bound at level 0
-        if (level_ > 0 && ema_ <= c_.exit) {
-            if (++low_ >= c_.exitBlocks) { --level_; low_ = 0; settle_ = c_.settleBlocks; panicHold_ = 0; }
+        if (level_ > 0 && ema_ <= c_.exit && peak_ + giveBack <= c_.peakExit) {
+            if (++low_ >= (c_.exitBlocks << backoff_)) { --level_; low_ = 0; settle_ = c_.settleBlocks; panicHold_ = 0; sinceDescend_ = 0; }
         } else low_ = 0;
         return level_;
     }
@@ -50,7 +66,8 @@ class Governor {
 
     int level() const { return level_; }
     float smoothedLoad() const { return ema_; }
-    void reset() { level_ = 0; ema_ = 0.0f; high_ = low_ = settle_ = panicHold_ = 0; }
+    float recentPeak() const { return peak_; }
+    void reset() { level_ = 0; ema_ = peak_ = 0.0f; high_ = low_ = settle_ = panicHold_ = backoff_ = 0; sinceDescend_ = c_.exitBlocks; }
 
    private:
     void climb(int maxLevel) {
@@ -59,8 +76,9 @@ class Governor {
     }
     GovernorConfig c_;
     int level_ = 0;
-    float ema_ = 0.0f;
-    int high_ = 0, low_ = 0, settle_ = 0, panicHold_ = 0;
+    float ema_ = 0.0f, peak_ = 0.0f;
+    int high_ = 0, low_ = 0, settle_ = 0, panicHold_ = 0, backoff_ = 0;
+    int sinceDescend_ = c_.exitBlocks;   // blocks since the last descent, stopping at exitBlocks
 };
 
 }  // namespace cost
