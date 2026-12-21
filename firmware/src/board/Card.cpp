@@ -205,12 +205,6 @@ storage::CardFault readWholeCardTimed(storage::CardReport& report) {
 
 const Card::IoStats& Card::io() { return gIo; }
 
-void Card::allocateCheck() {
-    if (gCheckMap) return;
-    gCheckMap = new uint8_t[kClusterMapBytes];
-    gCheckFolders = new uint32_t[storage::kCardCheckFolders];
-}
-
 const char* Card::checkAgain() {
     storage::CardReport report;
     const storage::CardFault f = readWholeCard(report);
