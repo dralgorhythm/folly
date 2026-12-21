@@ -8,7 +8,6 @@
 #include <nemesis/dsp/CathodeOscCore.h>
 #include <nemesis/dsp/ForkConfig.h>
 #include "app/Fmt.h"
-#include "app/KitSwap.h"
 #include "app/Model.h"
 #include "app/SampleLib.h"
 #include "app/Services.h"
@@ -159,6 +158,10 @@ bool CardExport::close(bool keep) {
     return board::card.exportClose(keep);
 }
 
+// The kit bank (app/Kit.h, C07 #335): the card's kits, read at boot into SDRAM (main() fills it), so a kit swap never reads the card.
+static app::KitBank gKits;
+static int gKitsSkipped = 0;
+
 class BoardServices : public app::Services {
    public:
     void holdAudio(bool hold) override {   // the audio DMA interrupt is priority 0: only PRIMASK holds it. Nested holds: the outermost restores
@@ -258,6 +261,7 @@ class BoardServices : public app::Services {
         instrument.previewPreset(part, preset);
     }
     void busy(const char* msg) override { showBusy(msg); }
+    const app::KitBank* kits() const override { return &gKits; }
     void wavesChanged() override { wavesDirtyAt = HAL_GetTick() + 120; if (wavesDirtyAt == 0) wavesDirtyAt = 1; }
     bool slotInfo(int slot, app::SlotInfo& out) override { return board::card.slotInfo(slot, out); }
     bool saveSlot(int slot, const app::Project& pj) override {
@@ -513,9 +517,6 @@ static uint32_t stackFreeBytes() {   // 0 = the stack reached (or passed) its re
 // The world backdrops on the card (gfx/Backdrop.h), read at boot; the shelf itself is in SDRAM. The WORLD page draws them (views/WorldView.h).
 static gfx::BackdropShelf* gBackdrops = nullptr;
 static uint32_t gBackdropMs = 0;   // what reading them added to the boot
-// The kit bank (app/Kit.h, C07 #335): the card's kits, read at boot into SDRAM, so a kit swap never reads the card.
-static app::KitBank gKits;
-static int gKitsSkipped = 0;
 
 // Board testing without a debug probe (docs/BOARD_TESTING.md): if the card holds a file NEMDIAG.TXT at its root, every STOP rewrites it
 // with what the debug mailbox would show (silicon state, audio load, screen times). Without that file nothing is written.
@@ -1000,7 +1001,6 @@ int main() {
             if (midi::ControlMap::map(e, c)) ui->midiControl(c);
         }
         ui->tick();
-        app::settleKitSwap(*project, transport, services);   // a kit that landed: its engine locks in the Grounds that were not playing
         instrument.setLivePart(ui->part());   // a MIDI channel no lane uses plays the part on screen
         instrument.prebuild();   // the next step's locked patches, out of the audio interrupt (P11 #235)
         if (instrument.fxFault()) instrument.clearFx();   // an effect went non-finite: empty its lines

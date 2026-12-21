@@ -1,6 +1,7 @@
 // prism_translate: maps every CATHODE preset in the library onto PRISM and grades how close the translation sounds (#366, N-C3).
 //
 //   prism_translate [--search] [--only ID] [--wav DIR] > report.tsv
+//   prism_translate --library [--wav DIR]     PRISM's own presets in the library: level, peak and cost at notes 36, 48, 60 and 72
 //
 // The library is what the card is given (tests/app/PresetHost.h). Banks load from DBOY_WTP_DIR (default content/data/wtp: tools/check_all.sh
 // makes it with wt_pyramid). For each preset: its CATHODE values -> audio::makePatch -> lean::makeParams (the voice the board plays) -> PRISM
@@ -25,6 +26,7 @@
 
 #include "../tests/app/PresetHost.h"
 #include "app/Model.h"
+#include "app/Roles.h"
 #include "app/WaveLib.h"
 #include "audio/PatchMap.h"
 #include "audio/WaveStore.h"
@@ -404,11 +406,12 @@ void judge(const std::vector<float> ref[2], Trial& t) {
 }  // namespace
 
 int main(int argc, char** argv) {
-    bool search = false;
+    bool search = false, library = false;
     int only = -1;
     const char* wavDir = nullptr;
     for (int i = 1; i < argc; ++i) {
         if (!strcmp(argv[i], "--search")) search = true;
+        else if (!strcmp(argv[i], "--library")) library = true;
         else if (!strcmp(argv[i], "--only") && i + 1 < argc) only = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--wav") && i + 1 < argc) wavDir = argv[++i];
     }
@@ -428,6 +431,37 @@ int main(int argc, char** argv) {
         if (t) fclose(t);
     }
 
+    if (library) {   // PRISM's own presets (content/prism): does each sound, do the levels sit together, what does a voice cost
+        printf("id\tname\trole\tnote\trms_db\tpeak_db\tcost_u\n");
+        int bad = 0;
+        for (int k = 0; k < app::presetCount(); ++k) {
+            const int id = app::presetIdAt(k);
+            if (app::presetEngine(id) != core::unit::Prism || !app::presetLoad(id)) continue;
+            int16_t v[cap::kSoundParams] = {}, colour[cap::kColourParams] = {};
+            if (!app::applyPresetSound(core::unit::Prism, v, colour, id)) { ++bad; continue; }
+            alignas(16) unsigned char patch[cap::kPatchBytes];
+            engines::HitCtx ctx{kSr, gTables, nullptr, nullptr};
+            pr::kDesc.compile(v, ctx, patch);
+            const float cost = pr::kDesc.cost(patch);
+            for (int note : {36, 48, 60, 72}) {
+                const std::vector<float> y = render(pr::kDesc, v, note);
+                float peak = 0;
+                for (float x : y) peak = fmaxf(peak, fabsf(x));
+                const double rms = sqrt(energy(y) / (double)y.size());
+                printf("%d\t%s\t%s\t%d\t%.1f\t%.1f\t%.2f\n", id, app::presetName(id), app::roleDesc((uint8_t)app::presetRole(id)).name, note,
+                       20.0 * log10(rms + 1e-12), 20.0 * log10(peak + 1e-12), cost);
+                if (!(peak > 1e-3f) || peak > 1.5f) ++bad;
+                if (wavDir && note == 48) {
+                    char name[96];
+                    snprintf(name, sizeof name, "/prism-%03d-%s.wav", id, app::presetName(id));
+                    for (char* c = name + 1; *c; ++c) if (*c == ' ') *c = '_';
+                    writeWav(std::string(wavDir) + name, y, 0.891f / fmaxf(peak, 1e-6f));
+                }
+            }
+        }
+        fprintf(stderr, "%d out of bounds (silent, or a peak over +3.5 dBFS)\n", bad);
+        return bad ? 1 : 0;
+    }
     static_assert(engines::cathode::kParams <= cap::kSoundParams, "CATHODE's values fit a Sound");
     int count[3][3] = {}, presets = 0;
     uint32_t gapCount[kGapCount] = {};

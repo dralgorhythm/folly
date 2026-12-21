@@ -131,6 +131,11 @@ class Ui : public Panel, public ViewSource {
     void browseReselect(int id) override { for (int i = 0; i < browseMode_.count(); ++i) if (browseMode_.item(i) == id) browseMode_.setIdx(i); }
     int browseIdx() const { return browseMode_.idx(); }
     int browseLoaded(int part) const { return loaded_[part]; }
+    bool browseKits() const { return browseMode_.kits(); }                             // BROWSE lists KITS
+    const char* browseKitName(int row) const { return browseMode_.kitName(row); }
+    bool browseKitOnCard(int row) const { return browseMode_.kitOnCard(row); }
+    int browseKitOn() const { return browseMode_.kitOn(); }                             // the KITS row last swapped in (-1: none)
+    bool browseKitWaiting() const { return browseMode_.kitWaiting(); }                 // ... and it has not landed yet
     int songRow() const { return 0; }   // no SONG screen since L11 (the web state still reads it until X07)
     bool autoDegrade() const { return autoDegrade_; }
     const char* toast() const { return toasts_.toast(clock_.nowMs()); }   // null when no toast is showing
