@@ -364,10 +364,9 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
         model = pr::kAdditive;   // SHAPE 0: the fundamental alone, a pure sine (FOLD's TIMBRE 0 is a rounded one)
         shape = 0.0f;
     } else if (kd == kSine) {
-        model = pr::kFold;   // phase distortion as folding
-        shape = 0.0f;
-        timbre = 0.6f * P.pdBase[d];
-        gaps |= kGapPd;
+        model = pr::kPd;   // CATHODE's phase distortion itself (Prism.cpp pdBlock = lean pdTick): TIMBRE the amount, SHAPE the knee
+        shape = P.pdShape[d];
+        timbre = P.pdBase[d];
     } else {
         shape = kd == kTri ? 0.0f : (kd == kSaw ? 1.0f / 3.0f : 2.0f / 3.0f);
     }
@@ -484,8 +483,13 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
         case 0: v[pr::LFO_DEST] = pr::kToCutoff; depth = P.lfoDepth / 3.0f; break;            // PRISM: 3 octaves at full
         case 1: v[pr::LFO_DEST] = pr::kToPitch; depth = 0.3f * P.lfoDepth; break;             // PRISM: 2 semitones at full
         case 2: v[pr::LFO_DEST] = pr::kToLevel; depth = P.lfoDepth; break;   // both: 1 + depth/2 at the top
-        default: v[pr::LFO_DEST] = model == pr::kWavetable ? pr::kToTimbre : pr::kToMorph; depth = P.lfoDepth; break;
+        default:
+            v[pr::LFO_DEST] = model == pr::kWavetable || model == pr::kPd ? pr::kToTimbre : pr::kToMorph;
+            depth = model == pr::kPd ? 2.0f * P.lfoDepth : P.lfoDepth;   // PD: PRISM's TIMBRE moves 0.5 x the LFO, CATHODE's amount the whole
+            break;
     }
+    // ENV TIMB: CATHODE's ENV > PD moves the PD amount (and a table's position) with the filter envelope, as PRISM's TIMBRE
+    if ((model == pr::kPd || model == pr::kWavetable) && P.env2Pd > 0.0f) v[pr::ENV_TIMB] = (int16_t)clampTo(pr::ENV_TIMB, permille(P.env2Pd * kx("PT_ENV_TIMB", 1.0f)));
     v[pr::LFO_DEPTH] = (int16_t)clampTo(pr::LFO_DEPTH, permille(depth));
     return gaps;
 }

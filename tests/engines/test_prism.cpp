@@ -64,8 +64,9 @@ static const Bound kBounds[] = {
     {"CHIP ARP", -12, -1,  400, 6000, 450, 1000},
     {"DRAWBAR",  -12, -1,  200, 4000, 600, 1300},
     {"CHOIR",    -16, -1,  200, 3000, 1300, 2400},
+    {"PD KEYS",  -12, -1,  150, 3000, 400, 1200},
 };
-// Eight models share the engine's WAV budget (kGoldenBytesPerEngine, 170 KiB): each golden keeps its first 0.2 s, the attack and the body.
+// Nine models share the engine's WAV budget (kGoldenBytesPerEngine, 170 KiB): each golden keeps its first 0.2 s, the attack and the body.
 // The exact tier (exact_engines.cpp) still hashes every preset's whole hit bit for bit.
 constexpr double kGoldenSec = 0.2;
 
