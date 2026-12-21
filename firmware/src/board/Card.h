@@ -104,7 +104,10 @@ class Card {
     bool takeIfPresent(const char* path, char* text, size_t cap);
     const char* exportProblem() const;  // why the last of these failed, when it was not the card as a whole
     int ensureProjectSamples(app::SampleLib& lib, const app::Project& pj);   // what a render needs, loaded without dropping anything: how many could not be
-    bool loadFellBack() const { return fellBack_; }   // the last load's newest save did not hold up, and the one before it was loaded
+    bool loadFellBack() const { return fellBack_; }
+    // Storage timing (board-session builds, DBOY_SEQ_CYCLES; audit fix 4): whole-card checks and WAV reads, in ms (HAL_GetTick)
+    struct IoStats { uint32_t checks = 0, checkMsLast = 0, checkMsMax = 0, wavs = 0, wavFrames = 0, wavMs = 0; };
+    static const IoStats& io();   // the last load's newest save did not hold up, and the one before it was loaded
 
    private:
     void allocate();
