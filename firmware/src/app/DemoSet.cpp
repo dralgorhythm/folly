@@ -174,6 +174,11 @@ void demoGround(Ground& g, int which) {
 }
 }  // namespace
 
+void makeFactoryRow(int i, Project& pj) {
+    if (i == 0) makeDemo(pj);
+    else makeFactoryProject(i, pj);
+}
+
 void makeDemo(Project& pj) {
     makeDemoV0(pj);   // the Cathode and sampler sounds and the effects; everything else is rebuilt here
     const Sound v0[cap::kLanes] = {pj.sounds[0], pj.sounds[1], pj.sounds[2], pj.sounds[3], pj.sounds[4], pj.sounds[5], pj.sounds[6],

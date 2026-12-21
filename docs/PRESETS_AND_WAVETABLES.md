@@ -1,5 +1,7 @@
 # Presets and wavetables
 
+> The tools this file names under `bench/` (all but `engine_cost.cpp`), `fx_bench/` and `content/tools/` were deleted after CATHODE left the firmware (#368); they are in git history at `f91b0c7`.
+
 What is in the firmware, how it got there, and what is left for the board. (Listening-page ratings: `content/data/ratings.json`; the fit analysis: `content/out/fit_report.md`.)
 
 ## The preset list

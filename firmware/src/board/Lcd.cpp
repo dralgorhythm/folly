@@ -21,6 +21,9 @@ alignas(8) LCD_DTCM static uint16_t gStrip[gfx::kWidth * 20];
 // each tile's signature, as last sent (3.2 KB, beside the strip)
 LCD_DTCM static uint32_t gSig[Lcd::kStrips * Lcd::kTilesX];
 static_assert(sizeof(gStrip) >= sizeof(gSig), "start() takes the new signatures in the strip");
+// each tile's ink box (gfx::Canvas::signatures), as last sent and in the frame in progress: a changed tile sends only the union of the two
+// (6.5 KB in AXI SRAM: read once a tile a frame)
+static uint32_t gInk[Lcd::kStrips * Lcd::kTilesX], gInkNew[Lcd::kStrips * Lcd::kTilesX];
 
 #ifndef DBOY_LCD_FAKE_BUS
 // ---- the bus (the host's is tests/board/FakeLcdBus.cpp)
@@ -77,7 +80,7 @@ void Lcd::init() {
     first_ = true;
 }
 
-void Lcd::sendTile(const uint16_t* strip, int tx, int rows) {
+void Lcd::sendTile(const uint16_t* strip, int x0, int x1, int r0, int r1) {
     csLow();
     rsData();
     volatile uint32_t* odr = &LCD_DATA_PORT->ODR;
@@ -87,9 +90,9 @@ void Lcd::sendTile(const uint16_t* strip, int tx, int rows) {
     // the last one, since ODR still holds it. Flat fills then cost 2 stores a pixel instead of 3. window() has written ODR since, so
     // the first pixel of a tile always goes out.
     uint32_t last = 0x10000;   // no RGB565 value
-    for (int r = 0; r < rows; ++r) {
-        const uint16_t* p = strip + r * gfx::kWidth + tx * kTileW;
-        for (int i = 0; i < kTileW; ++i) {
+    for (int r = r0; r < r1; ++r) {
+        const uint16_t* p = strip + r * gfx::kWidth;
+        for (int i = x0; i < x1; ++i) {
             const uint32_t px = p[i];
             if (px != last) { *odr = px; last = px; }
             *wr = wrLow;
@@ -145,11 +148,14 @@ void Lcd::start(const gfx::Canvas& frame) {
     if (frame_) first_ = true;   // the last frame is not all out: what the panel shows is a mix, so all of this one goes
     frame_ = &frame;
     strip_ = 0;
-    sent_ = rastered_ = 0;
+    sent_ = rastered_ = px_ = 0;
     rasterT_ = sendT_ = 0;
     // the new signatures in the strip (free until the first strip), against the last ones: the tiles to look at
     uint32_t* sig = reinterpret_cast<uint32_t*>(gStrip);
-    frame.signatures(sig, kTileW, kStripRows, kTilesX, kStrips);
+    frame.signatures(sig, kTileW, kStripRows, kTilesX, kStrips, gInkNew);
+    const uint32_t base = frame.base();
+    whole_ = base != base_;   // a new background or backdrop: the pixels under the ink moved too, so a changed tile goes whole
+    base_ = base;
     for (int s = 0; s < kStrips; ++s) {
         uint32_t bits = 0;
         for (int tx = 0; tx < kTilesX; ++tx) {
@@ -188,13 +194,23 @@ bool Lcd::resume(uint32_t budgetUs) {
                     h = (h ^ w) * 16777619u;
                 }
             }
+            const int i = s * kTilesX + tx;
+            const uint32_t was = gInk[i];
+            gInk[i] = gInkNew[i];
             if (!first_ && h == hash_[s][tx]) continue;   // the commands moved, the pixels did not
             hash_[s][tx] = h;
+            // Outside both frames' ink the tile is background in both, so only the union can differ (the whole tile when the panel's
+            // content is unknown). An empty union with changed pixels cannot happen; the whole tile then, to be safe.
+            const uint32_t box = first_ || whole_ ? 0 : gfx::Canvas::inkUnion(was, gInkNew[i]);
+            const int bx0 = box ? (int)(box & 255) : 0, bx1 = box ? (int)(box >> 8 & 255) : kTileW;
+            const int by0 = box ? (int)(box >> 16 & 255) : 0, by1 = box ? (int)(box >> 24) : kStripRows;
+            const int x = tx * kTileW;
             const uint32_t w0 = ticks();
-            window(tx * kTileW, y0, tx * kTileW + kTileW - 1, y0 + kStripRows - 1);
-            sendTile(gStrip, tx, kStripRows);
+            window(x + bx0, y0 + by0, x + bx1 - 1, y0 + by1 - 1);
+            sendTile(gStrip, x + bx0, x + bx1, by0, by1);
             sendT_ += ticks() - w0;
             ++sent_;
+            px_ += (uint32_t)((bx1 - bx0) * (by1 - by0));
         }
     } while (strip_ < kStrips && (budgetUs == 0 || ticksToUs(ticks() - t0) < budgetUs));
     const uint32_t pass = ticks() - t0;
@@ -204,6 +220,7 @@ bool Lcd::resume(uint32_t budgetUs) {
     frame_ = nullptr;
     first_ = false;
     tilesSent = sent_;
+    pixelsSent = px_;
     tilesRastered = rastered_;
     lastPresentUs = ticksToUs(spent_);
     split.raster += rasterT_;

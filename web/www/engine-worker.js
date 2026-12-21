@@ -13,30 +13,51 @@ let pumping = false;
 const mem = () => M.HEAPU8.buffer;   // (the heap can move when it grows: views are taken fresh)
 
 const badBank = new Set();   // a bank that could not be fetched: asked for once, not on every frame
+let bankIndex = null;        // promise: the list of PRISM's card banks (a few KB) is with the module; the banks come one by one, when a sound names them
+
+async function fetchBytes(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(url + ": " + r.status);
+  return new Uint8Array(await r.arrayBuffer());
+}
+
+// bytes into the module for the length of one call
+function withBytes(bytes, fn) {
+  const ptr = M._malloc(bytes.length);
+  M.HEAPU8.set(bytes, ptr);
+  try { return fn(ptr, bytes.length); } finally { M._free(ptr); }
+}
+
+function loadBankIndex() {
+  return bankIndex ??= fetchBytes("data/banks/index.bin").then((b) => { if (!withBytes(b, M._wb_banks_index)) throw new Error("the bank index does not read"); });
+}
+
 async function fetchBank(b) {
   if (haveBank.has(b)) return;
   if (loading.has(b)) return loading.get(b);
   const p = (async () => {
-    const r = await fetch("wtp/wt" + String(b).padStart(3, "0") + ".wtp");
-    if (!r.ok) throw new Error("bank " + b + ": " + r.status);
-    const bytes = new Uint8Array(await r.arrayBuffer());
-    const ptr = M._malloc(bytes.length);
-    M.HEAPU8.set(bytes, ptr);
-    M._wb_bank_add(b, ptr, bytes.length);
-    M._free(ptr);
+    const bytes = await fetchBytes("data/banks/" + String(b).padStart(3, "0") + ".bin");
+    if (!withBytes(bytes, (ptr, n) => M._wb_bank_add(b, ptr, n))) throw new Error("bank " + b + " does not read");
     haveBank.add(b);
   })();
   loading.set(b, p);
   try { await p; } finally { loading.delete(b); }
 }
 
-function presetBanks(id) {
-  const p = M._malloc(8);
-  M._wb_preset_banks(id, p);
-  const v = new Int32Array(mem(), p, 2);
-  const out = [v[0], v[1]].filter((b) => b >= 0);
+const noBank = (e) => postMessage({ ev: "error", msg: "wavetable bank: " + e + " (a built-in wave plays)" });
+
+function ints(n, fill) {   // what fill(ptr) wrote of n ints, as many as it returns (all when it returns nothing)
+  const p = M._malloc(n * 4), k = fill(p);
+  const v = Array.from(new Int32Array(mem(), p, k ?? n));
   M._free(p);
-  return out;
+  return v;
+}
+
+const presetBanks = (id) => ints(2, (p) => { M._wb_preset_banks(id, p); }).filter((b) => b >= 0);
+
+// The banks the project or a preview plays that are not here yet
+function fetchMissing() {
+  for (const b of ints(M._wb_banks_most(), M._wb_missing_banks)) if (!badBank.has(b)) fetchBank(b).catch((e) => { if (!badBank.has(b)) noBank(e); badBank.add(b); });
 }
 
 function cstr(s) {
@@ -67,19 +88,17 @@ async function loadLibrary() {
   return list;
 }
 
-// A preset onto part A, its banks first.
+// A preset onto part A, its banks first. One that cannot be had is said, and the preset plays a built-in wave, as on a board whose card lacks the pack.
 async function loadPreset(m) {
-  const banks = presetBanks(m.id);
-  const bad = (await Promise.allSettled(banks.map(fetchBank))).find((r) => r.status === "rejected");
-  if (bad) {
-    postMessage({ ev: "error", msg: "wavetable bank: " + bad.reason });
-    postMessage({ ev: "loaded", id: m.id, ok: 0, banks, ms: 0, seq: m.seq });
-    return;
+  const want = presetBanks(m.id), t0 = performance.now();
+  let banks = want;
+  if (want.length) {
+    const got = await loadBankIndex().then(() => Promise.allSettled(want.map(fetchBank)), (reason) => want.map(() => ({ status: "rejected", reason })));
+    banks = want.filter((_, i) => got[i].status === "fulfilled");
+    const bad = got.find((r) => r.status === "rejected");
+    if (bad) noBank(bad.reason);
   }
-  const ok = M._wb_load_preset(m.id);
-  let waited = 0;
-  while (!M._wb_ready() && waited < 3000) { await new Promise((r) => setTimeout(r, 20)); waited += 20; }
-  postMessage({ ev: "loaded", id: m.id, ok, banks, ms: waited, seq: m.seq });
+  postMessage({ ev: "loaded", id: m.id, ok: M._wb_load_preset(m.id), banks, ms: Math.round(performance.now() - t0), seq: m.seq });
 }
 
 function pump() {
@@ -113,6 +132,7 @@ onmessage = async (e) => {
         ringL = new Float32Array(m.sab, 16, cap);
         ringR = new Float32Array(m.sab, 16 + cap * 4, cap);
         pL = M._malloc(BLOCK * 4); pR = M._malloc(BLOCK * 4);
+        loadBankIndex().catch(noBank);   // (not waited for: the page opens without it)
         const list = await loadLibrary();
         postMessage({ ev: "ready", list });
         pump();
@@ -122,7 +142,6 @@ onmessage = async (e) => {
       case "noteOn": M._wb_note_on(m.note, m.vel); break;
       case "noteOff": M._wb_note_off(m.note); break;
       case "allOff": M._wb_all_off(); break;
-      case "engine": M._wb_set_engine(m.lean ? 1 : 0); break;
       case "fxModel": M._wb_fx_model(m.slot, m.model); break;
       case "preview": M._wb_device_preview(m.id); break;
       case "master": M._wb_master(m.v); break;
@@ -131,7 +150,7 @@ onmessage = async (e) => {
       case "turn": M._wb_turn(m.enc, m.d); break;
       case "knob": M._wb_knob_to(m.enc, m.to); break;
       case "trackerNote": M._wb_tracker_note(m.offset); break;
-      case "stats": postMessage({ ev: "stats", peakL: M._wb_peak(0), peakR: M._wb_peak(1), voices: M._wb_voices(), engine: M._wb_engine() }); M._wb_clear_peaks(); break;
+      case "stats": postMessage({ ev: "stats", peakL: M._wb_peak(0), peakR: M._wb_peak(1), voices: M._wb_voices() }); M._wb_clear_peaks(); break;
       case "frame": {
         if (M._wb_export_count() > 0) {
           const files = [];
@@ -151,8 +170,7 @@ onmessage = async (e) => {
         M._wb_knob_places(kb);
         const knobs = Array.from(new Float32Array(mem(), kb, 8));
         M._free(kb);
-        const want = M._wb_missing_bank();
-        if (want >= 0 && !badBank.has(want)) fetchBank(want).catch((e) => { badBank.add(want); postMessage({ ev: "error", msg: "wavetable bank: " + e }); });
+        fetchMissing();
         postMessage({ ev: "frame", px: px.buffer, rev: M._wb_revision(), leds: M._wb_layer_leds(Date.now() >>> 0), knobs, state }, [px.buffer]);
         break;
       }

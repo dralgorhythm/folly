@@ -8,6 +8,7 @@
 #include "app/WaveLib.h"
 #include "audio/Sounds.h"
 #include "engines/ColourParams.h"
+#include "engines/Registry.h"
 
 // The panel's questions about the Project as the UI points at it now, and the sample-knob picks: the implementations that were Ui's private helpers before
 // the boundary was drawn (GitHub issue #33). They read the Project, the Transport, the sample library and the collaborators Panel holds; nothing here needs
@@ -39,22 +40,27 @@ bool Panel::laneHasContent(int ln) const {
     return false;
 }
 
-// (The engine registry has no CATHODE or sampler rows until X04's phase 2: their defaults are today's page tables.)
+// A synth lane is PRISM at its defaults; a sampler (no registry row until X04's phase 2) takes today's lane pages and GLOBAL page.
 void Panel::switchEngine(int ln, bool sampler) {
     Sound& so = pj_.sounds[ln];
     Str<40> lab;
     lab.add("LANE ").num(ln + 1).add(sampler ? " MADE A SAMPLER" : " MADE A SYNTH");
     undo_.soundEngine(lab.c_str(), ln, so, loaded_[ln]);
     const AudioHold hold(engine_);   // (the instrument reads the engine, its values and the lane's locks together)
-    so.engine = sampler ? core::unit::Sampler : core::unit::Cathode;
+    so.engine = sampler ? core::unit::Sampler : core::unit::Prism;
     so.preset = -1;
-    audio::sounds::Pages* pg = audio::sounds::pagesOf(so);
-    int16_t glob[kParamsPerPage];
-    memcpy(glob, pg[PG_GLOB], sizeof(glob));   // the GLOBAL page stays (both keep it where CATHODE does: the clock, the bend range)
-    memset(so.params, 0, sizeof(so.params));
-    if (sampler) defaultLanePages(pg);
-    else defaultSynthPages(pg);
-    memcpy(pg[PG_GLOB], glob, sizeof(glob));
+    if (sampler) {
+        int16_t synth[kSynthPages][kParamsPerPage];
+        defaultSynthPages(synth);
+        audio::sounds::Pages* pg = audio::sounds::pagesOf(so);
+        memset(so.params, 0, sizeof(so.params));
+        defaultLanePages(pg);
+        memcpy(pg[PG_GLOB], synth[PG_GLOB], sizeof(synth[PG_GLOB]));   // GLOBAL: the sampler's level, the bend range
+    } else {
+        Sound fresh;
+        makeSound(fresh, core::unit::Prism, engines::paramsOf);
+        memcpy(so.params, fresh.params, sizeof(so.params));
+    }
     so.voices = (uint8_t)clampi(so.voices, 1, lim::voicesMax(sampler));
     for (Ground& g : pj_.grounds) clearLaneEngineLocks(g, ln);
     loaded_[ln] = -1;

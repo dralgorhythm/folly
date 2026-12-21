@@ -12,9 +12,7 @@
 #include "app/Params.h"
 #include "app/Services.h"
 #include "app/Toasts.h"
-#include "app/WaveLib.h"
 #include "audio/MemoryPool.h"
-#include "audio/WaveFile.h"
 #include "storage/Npk.h"
 #include "gfx/Backdrop.h"
 
@@ -55,20 +53,17 @@ class Card {
     size_t cacheBytes() const { return cacheFrames_ * sizeof(int16_t); }   // the sample cache's size (SDRAM), and what is filled (C05 #333)
     size_t cacheUsedBytes() const { return cacheUsed_ * sizeof(int16_t); }
 
-    // ---- the memory the samples and the wavetables share
-    // Sizes the pool from what SDRAM has left. `arena`: where the wavetable slots go, the top of it, `slots` of them at most. Call once, before anything loads.
-    void openPool(size_t slotBytes, int& slots, void*& arena);   // `slots` comes back as how many fit
+    // ---- the samples' memory
+    // Sizes the pool from what SDRAM has left. Call once, before anything loads.
+    void openPool();
     audio::MemoryPool& pool() { return pool_; }
-    // The free memory between the samples and the wavetables, for a recording. While it is lent out nothing loads or moves.
+    // The free memory above the samples, for a recording. While it is lent out nothing loads or moves.
     int16_t* lendPool(size_t& frames);
     void endLend() { lent_ = false; }
     // A recording that ends here, in the lent memory, becomes a sample: saved to /Sample/REC when there is a card, on the list either way. The sample's number, or -1.
     int keepRecording(app::SampleLib& lib, uint32_t frames, uint32_t rate);
     int lastSaveError() const { return saveError_; }   // why the last take did not reach the card (0: it did)
 
-    // ---- wavetable banks: /CATHODE/WT/wtNNN.wtp (tools/wt_pyramid writes them)
-    int scanWaves();                      // marks app::waveSet().present for the banks the card has; returns how many
-    audio::WaveFile& waves();             // the files, for audio::WaveStore (main loop only; it shares the card's one file object)
     // PRISM's card banks, /CATHODE/PACKS/PRISM/BANKS.NPK, held open in a file object of its own for audio::WaveBanks (main loop only).
     // nullptr: no card, or no pack on it.
     storage::NpkSource* openBanks();
@@ -105,6 +100,13 @@ class Card {
     bool loadSlot(int slot, app::Project& pj, app::Project& scratch, const app::SampleLib& lib, int& missing);
     bool undoSave(int slot);
     bool deleteSlot(int slot);
+    // The work in memory, kept over a power-off (design L17): /CATHODE/WORK.DBP and WORK.BAK, taken in turn as a slot's two files are, so a
+    // power cut during one leaves the one before it. loadWork: Damaged when there is a file and neither holds up. It uses `pj` and `scratch` both.
+    enum class Work : uint8_t { None, Loaded, Damaged };
+    bool keepWork(const app::Project& pj, const app::WorkPlace& at, const app::SampleLib& lib);
+    Work loadWork(app::Project& pj, app::Project& scratch, const app::SampleLib& lib, app::WorkPlace& at, int& missing);
+    // Reads the whole card once, as the first write needs (seconds on a big card), and writes nothing: at start-up, so that no write stalls later.
+    void checkCard();
     // A file too long for memory, written as it is made (audio/SongExport.h): a new file, never one that is there. A WAV's header is put right at the end, by exportRewrite.
     // Closing reads all of it back. False: the file is taken away if the card still takes writes. Otherwise part of it stays, for a computer to delete.
     bool exportOpen(const char* folder, const char* name);
@@ -135,7 +137,11 @@ class Card {
     void finishPresetReplace();
     bool mounted_ = false, readOnly_ = false, checked_ = false;
     bool fellBack_ = false;
-    uint32_t savedGeneration_[app::kCardSlots] = {};   // what undoSave may take back: the save this session made, and nothing else
+    static constexpr int kWorkSlot = app::kCardSlots;   // the kept work, after the slots
+    bool writeSlot(int slot, const app::Project& pj, const app::SampleLib& lib, const app::WorkPlace* at);
+    bool readSlot(int slot, app::Project& pj, app::Project& scratch, const app::SampleLib& lib, int& missing, app::WorkPlace* at);
+    bool looked_ = false;   // checkCard has run, and nothing was written since
+    uint32_t savedGeneration_[app::kCardSlots + 1] = {};   // what undoSave may take back: the save this session made, and nothing else
     // the sample cache: one SDRAM block filled from the start, emptied as a whole (sized from what SDRAM has left)
     int16_t* cache_ = nullptr;
     size_t cacheFrames_ = 0, cacheUsed_ = 0;

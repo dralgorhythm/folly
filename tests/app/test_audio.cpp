@@ -9,22 +9,18 @@
 #include <string>
 #include <vector>
 
-#include <nemesis/dsp/CathodeOscCore.h>
-#include <nemesis/dsp/ForkConfig.h>
 
 #include "PresetHost.h"
 #include "app/Model.h"
 #include "app/Roles.h"
 #include "app/SampleLib.h"
 #include "audio/Instrument.h"
-#include "audio/PatchMap.h"
 #include "app/ProjectFile.h"
 #include "audio/Sampler.h"
 #include "core/Capacity.h"
 #include "audio/MemoryPool.h"
 #include "audio/Recorder.h"
 #include "audio/SongExport.h"
-#include "audio/WaveStore.h"
 #include "fx/FxSection.h"
 #include "midi/MidiOutRing.h"
 
@@ -217,33 +213,6 @@ static void testSampler(const SampleLib& lib) {
     ok(v.active() >= 1, "a stale handle does not release a later hit");
 }
 
-static void testPatch() {
-    Project* pj = new Project;
-    makeDefaultProject(*pj);
-    audio::Patch p;
-    makePatch(pj->sounds[0], nullptr, 0, 0, p);
-    ok(memcmp(p.p, partEd(*pj, 0).pages, sizeof(p.p)) == 0, "no locks, no degrade: the part's own pages");
-    Lock l{lockKey(PG_FLT1, 1), 0, 33};
-    makePatch(pj->sounds[0], &l, 1, 0, p);
-    ok(p.p[PG_FLT1][1] == 33, "a lock overrides one value");
-    Lock g{lockKey(PG_GLOB, 0), 0, 1};
-    makePatch(pj->sounds[0], &g, 1, 0, p);
-    ok(p.p[PG_GLOB][0] == partEd(*pj, 0).pages[PG_GLOB][0], "GLOBAL is never locked");
-    partEd(*pj, 0).pages[PG_FLT1][0] = 7; partEd(*pj, 0).pages[PG_FLT2][0] = 1; partEd(*pj, 0).pages[PG_FLT2][5] = 1;
-    Lock heavy{lockKey(PG_FLT2, 0), 0, 5};
-    makePatch(pj->sounds[0], &heavy, 1, 0, p);
-    ok(!(cost::isHeavy((cost::Filter)p.f1) && cost::isHeavy((cost::Filter)p.f2)), "a lock never makes a second heavy filter");
-    partEd(*pj, 0).pages[PG_FLT1][3] = 50; partEd(*pj, 0).pages[PG_SUB][4] = 3;
-    makePatch(pj->sounds[0], nullptr, 0, (1u << (int)cost::Action::HeavyToLight) | (1u << (int)cost::Action::UnisonOff), p);
-#if DBOY_COST_LEAN
-    ok(p.p[PG_FLT1][3] == 50 && p.p[PG_SUB][4] == 1, "degrade: no model is heavy on the lean voice, so the drive stays; unison off");
-    makePatch(pj->sounds[0], nullptr, 0, 1u << (int)cost::Action::CompandOff, p);
-    ok(p.p[PG_GRIT][1] == 0 && p.p[PG_GRIT][7] == 0, "degrade: the converter's bypass takes all of it out, the cost it saves");
-#else
-    ok(!cost::isHeavy((cost::Filter)p.f1) && p.p[PG_FLT1][3] == 0 && p.p[PG_SUB][4] == 1, "degrade: heavy to light (and its drive), unison off");
-#endif
-    delete pj;
-}
 
 // The resolver (audio/Resolver.h, S12): eff follows base a block later, word by word, with the words that moved as dirty bits; a note's
 // locks resolve over eff exactly as makePatch laid them over the part's pages; parameter ids find their place
@@ -265,14 +234,12 @@ static void testResolver() {
     const int wv = (int)(offsetof(Sound, voices) / 4);
     ok(res.dirty(2) == (1ull << w) && res.dirty(5) == (1ull << wv) && res.dirty(0) == 0, "dirty bits: the one word each that moved");
     ok(res.recompose() == 0 && res.dirty(2) == 0, "and the next block, none");
-    // a note's locks: the same patch as makePatch over the part's pages
+    // a note's locks: laid on eff
     const Lock locks[3] = {{lockKey(PG_FLT1, 1), 0, 90}, {lockKey(PG_GLOB, 0), 0, 1}, {lockKey(PG_AMP, 3), 0, 40}};
     Sound locked;
     res.resolve(2, locks, 3, locked);
-    audio::Patch a, b;
-    makePatch(locked, nullptr, 0, 0, a);
-    makePatch(pj->sounds[2], locks, 3, 0, b);
-    ok(memcmp(&a, &b, sizeof(a)) == 0, "a note's locks resolve to makePatch's patch, GLOBAL left out");
+    ok(locked.params[lockKey(PG_FLT1, 1)] == 90 && locked.params[lockKey(PG_AMP, 3)] == 40 && locked.params[lockKey(PG_GLOB, 0)] == res.eff(2).params[lockKey(PG_GLOB, 0)],
+       "a note's locks lay on eff, GLOBAL left out");
     // ids
     ok(audio::Resolver::slotOf(ParamId{unit::Cathode, 24}) == PG_FLT1 * kParamsPerPage + 1, "FLT1.CUTOFF's place");
     ok(audio::Resolver::slotOf(ParamId{unit::SoundGlobal, 0}) == PG_GLOB * kParamsPerPage + 0, "GLOB.MASTER's place");
@@ -437,15 +404,14 @@ static void testInstrument(SampleLib* lib) {
         a.mute = 0; a.eu = 0; a.n = 2;
         for (auto s : a.st) { s.ov = 1; s.gate = 127; }
         partEd(*r.pj, 0).voices = 2;
-        partEd(*r.pj, 0).pages[PG_AMP][3] = 0;   // the shortest release, so only held notes sound
-        partEd(*r.pj, 0).pages[PG_AMP][2] = 127;
+        r.pj->sounds[0].params[engines::prism::RELEASE] = 5;   // a short release, so only held notes sound
+        r.pj->sounds[0].params[engines::prism::SUSTAIN] = 1000;
         r.tp.playing = 1; r.tp.playGen = 1;
         int most = 0;
         for (int k = 0; k < 400; ++k) { r.run(1); most = std::max(most, r.inst->activeVoices(0)); }
         ok(rms(r.L, 2000, r.L.size()) > 0.005, "part A sounds");
         ok(most <= 3, "VOICES 2: no more than two held (plus a release tail): " + std::to_string(most));
     }
-#if DBOY_LEAN
     for (int e = 0; e < engines::count(); ++e) {   // every engine row plays on its lane through the C3 host (X04 #138, N00 #151)
         const engines::EngineDesc* d = engines::at(e);
         InstRig r(lib);
@@ -461,8 +427,8 @@ static void testInstrument(SampleLib* lib) {
         ok(rms(r.L, 0, r.L.size()) > 0.001, std::string(d->name) + " sounds on lane A: " + std::to_string(rms(r.L, 0, r.L.size())));
         ok(most >= 1 && most <= 2, std::string(d->name) + " holds 1..2 voices (VOICES 2): " + std::to_string(most));
     }
-    for (const bool cathode : {true, false}) {   // COLOUR runs in the lane (X04 #138): a knob turned while it plays is heard, PAN pans, LEVEL stays the fader
-        const char* who = cathode ? "CATHODE" : "FM";
+    for (const bool prism : {true, false}) {   // COLOUR runs in the lane (X04 #138): a knob turned while it plays is heard, PAN pans, LEVEL stays the fader
+        const char* who = prism ? "PRISM" : "FM";
         struct Out { std::vector<float> L, R; };
         auto render = [&](int filter, int pan, int level, int at) {
             InstRig r(lib);
@@ -470,7 +436,7 @@ static void testInstrument(SampleLib* lib) {
             a.mute = 0; a.eu = 0; a.n = 4;
             for (auto s : a.st) { s.ov = 1; s.gate = 64; }
             Sound& so = r.pj->sounds[0];
-            if (!cathode) { app::makeSound(so, core::unit::Fm, engines::paramsOf); so.voices = 2; }
+            app::makeSound(so, prism ? core::unit::Prism : core::unit::Fm, engines::paramsOf); so.voices = 2;
             so.mute = 0;
             r.tp.playing = 1; r.tp.playGen = 1;
             for (int k = 0; k < 400; ++k) {
@@ -518,7 +484,6 @@ static void testInstrument(SampleLib* lib) {
         const float ratio = rms(quiet.L, 0, n) / rms(dry.L, 0, n);
         ok(ratio > 0.25f && ratio < 0.6f, "SAMPLE: LEVEL -10 dB is applied once, in the hit (before the sampler's own stages, so not exactly -10 dB: 0.46 before the lane ran COLOUR): " + std::to_string(ratio));
     }
-#endif
     {   // a start names its locks by handle (NoteSink::reserveAhead, X03b; X03c: the only way a start carries locks): they reach the note, a
         // chord shares one set, every reserve meets its release, and a full ring says so
         const Lock synthLock{lockKey(PG_FLT1, 1), 0, 33}, smpLock{lockKey(PG_SMP, 4), 0, -12};
@@ -563,24 +528,29 @@ static void testInstrument(SampleLib* lib) {
     }
     {   // the preview of a preset plays three notes and leaves the part as it was
         InstRig r(lib);
-        int16_t before[kSynthPages][kParamsPerPage];
-        memcpy(before, partEd(*r.pj, 0).pages, sizeof(before));
-        r.inst->previewPreset(0, 2);   // Dimension Bloom: a pad
+        int pad = -1;   // the library's first PRISM pad
+        for (int k = 0; k < presetCount() && pad < 0; ++k)
+            if (presetEngine(presetIdAt(k)) == core::unit::Prism && presetRole(presetIdAt(k)) == (int)Role::Pad) pad = presetIdAt(k);
+        const Sound before = r.pj->sounds[0];
+        ok(pad >= 0 && presetLoad(pad), "(the library has a PRISM pad)");
+        r.inst->previewPreset(0, pad);
         r.run(1200);
-        ok(rms(r.L, 0, r.L.size()) > 0.002 && memcmp(before, partEd(*r.pj, 0).pages, sizeof(before)) == 0, "a preset preview sounds, the part is unchanged");
-        r.run(200);
-        ok(r.inst->activeVoices(0) == 0 || rms(r.L, r.L.size() - 3000, r.L.size()) < 0.01, "and stops");
+        ok(rms(r.L, 0, r.L.size()) > 0.002 && memcmp(&before, &r.pj->sounds[0], sizeof(before)) == 0, "a preset preview sounds, the sound is unchanged");
+        int16_t v[cap::kSoundParams] = {}, colour[cap::kColourParams] = {};
+        ok(applyPresetSound(core::unit::Prism, v, colour, pad), "(the pad's values)");
+        r.run(200 + (int)((float)v[engines::prism::RELEASE] * 0.001f * 44100.0f / 32.0f));   // its own release: whichever pad comes first may ring for seconds
+        ok(r.inst->activeVoices(0) == 0, "and stops");
     }
-    {   // FILTER 2's CUTOFF and RESO reach the sound (they did not once: the voice stage's own write was overwritten by the modulated voice's push of its defaults)
+    {   // the filter's CUTOFF and RESO reach the sound
         auto render = [&](int cutoff, int reso) {
             InstRig r(lib);
             auto a = laneEd(*r.pj, 0, 0);
             a.mute = 0; a.eu = 0; a.n = 2;
             for (auto s : a.st) { s.ov = 1; s.gate = 127; }
-            auto part = partEd(*r.pj, 0);
-            part.pages[PG_AMP][2] = 127;
-            part.pages[PG_FLT1][0] = 0; part.pages[PG_FLT1][1] = 127; part.pages[PG_FLT1][4] = 0; part.pages[PG_FLT1][5] = 0;   // LP wide open, no tracking, no envelope
-            part.pages[PG_FLT2][0] = 1; part.pages[PG_FLT2][1] = cutoff; part.pages[PG_FLT2][2] = reso; part.pages[PG_FLT2][4] = 0; part.pages[PG_FLT2][5] = 1;   // BP in series
+            int16_t* v = r.pj->sounds[0].params;
+            v[engines::prism::SUSTAIN] = 1000;
+            v[engines::prism::FTYPE] = engines::prism::kBp; v[engines::prism::CUTOFF] = (int16_t)cutoff; v[engines::prism::RESO] = (int16_t)reso;
+            v[engines::prism::FENV] = 0; v[engines::prism::KEYTRK] = 0;   // no envelope, no tracking
             r.tp.playing = 1; r.tp.playGen = 1;
             r.run(300);
             return r.L;
@@ -590,10 +560,10 @@ static void testInstrument(SampleLib* lib) {
             for (size_t i = 4000; i < x.size() && i < y.size(); ++i) { d += (x[i] - y[i]) * (x[i] - y[i]); e += x[i] * x[i]; }
             return e > 0 ? sqrt(d / e) : 0.0;
         };
-        const std::vector<float> lo = render(50, 40), hi = render(100, 40), res = render(50, 110);
-        ok(rms(lo, 4000, lo.size()) > 1e-4, "a band-pass in filter 2 still lets the note through");
-        ok(diff(lo, hi) > 0.2, "FILTER 2 CUTOFF changes the sound: " + std::to_string(diff(lo, hi)));
-        ok(diff(lo, res) > 0.2, "FILTER 2 RESO changes the sound: " + std::to_string(diff(lo, res)));
+        const std::vector<float> lo = render(400, 300), hi = render(800, 300), res = render(400, 900);
+        ok(rms(lo, 4000, lo.size()) > 1e-4, "a band-pass still lets the note through");
+        ok(diff(lo, hi) > 0.2, "CUTOFF changes the sound: " + std::to_string(diff(lo, hi)));
+        ok(diff(lo, res) > 0.2, "RESO changes the sound: " + std::to_string(diff(lo, res)));
     }
     {   // the audition of a sample
         InstRig r(lib);
@@ -605,7 +575,7 @@ static void testInstrument(SampleLib* lib) {
         InstRig r(lib);
         auto a = laneEd(*r.pj, 0, 3);
         a.mute = 0; a.eu = 0; a.n = 1; a.st[0].ov = 1; a.st[0].gate = 127;
-        partEd(*r.pj, 1).pages[PG_AMP][2] = 127;
+        r.pj->sounds[1].params[engines::prism::SUSTAIN] = 1000;
         r.tp.playing = 1; r.tp.playGen = 1;
         r.run(200);
         r.tp.playing = 0;
@@ -615,102 +585,12 @@ static void testInstrument(SampleLib* lib) {
     }
 }
 
-// A decimated pyramid (the device's) against the full one: the same table, the same oscillator, outputs that agree; a table adopted from the 16-bit
-// file the host tool writes agrees with the one built from the frames.
-static void testWavetablePyramid() {
-    const int L = 2048, N = 8;
-    std::vector<float> fr((size_t)L * N);
-    for (int f = 0; f < N; ++f)
-        for (int i = 0; i < L; ++i) {
-            const double ph = (double)i / L;
-            double v = 0;
-            for (int h = 1; h <= 40; ++h) v += sin(2 * M_PI * h * ph + 0.3 * f * h) / (h * (1.0 + 0.4 * f * (h % 3)));   // a morphing, harmonic-rich shape
-            fr[(size_t)f * L + i] = (float)(v * 0.3);
-        }
-    nemesis::dsp::Wavetable full, dec, adopted;
-    full.build(fr.data(), N, L, false);
-    dec.build(fr.data(), N, L, true);
-    ok(!full.decimated() && dec.decimated() && full.mipLength(5) == L && dec.mipLength(0) == L && dec.mipLength(1) == L && dec.mipLength(2) == L && dec.mipLength(3) == L / 2 && dec.mipLength(10) == 128,
-       "the decimated pyramid stores a mip at 4 x its Nyquist length, never under 128");
-    ok(dec.rawSize() * 5 < full.rawSize() * 2, "and is under 40% of the full one: " + std::to_string(dec.rawSize()) + " vs " + std::to_string(full.rawSize()) + " samples");
-    // the 16-bit file: a scale and the quantised raw data
-    float mx = 0;
-    for (size_t i = 0; i < dec.rawSize(); ++i) mx = std::max(mx, fabsf((float)dec.raw()[i]));
-    const float scale = mx / 32767.0f;
-    std::vector<int16_t> q(dec.rawSize());
-    for (size_t i = 0; i < q.size(); ++i) q[i] = (int16_t)lrintf((float)dec.raw()[i] / scale);
-    ok(adopted.adoptPyramid(N, L, true, q.data(), q.size(), scale), "adopt: the right sample count is accepted");
-    nemesis::dsp::Wavetable wrong;
-    ok(!wrong.adoptPyramid(N, L, true, q.data(), q.size() - 1, scale) && wrong.numFrames() == 0, "adopt: a wrong count is refused and leaves an empty table");
-    auto render = [&](const nemesis::dsp::Wavetable& t, double hz, float pos) {
-        nemesis::dsp::WavetableOscillator o;
-        o.setSampleRate(44100.0);
-        o.setWavetable(t);
-        o.setFrequency(hz);
-        o.setPosition(pos);
-        std::vector<float> y(4096);
-        for (float& v : y) v = o.processSample();
-        return y;
-    };
-    double worstDec = 0, worstAd = 0;
-    for (double hz : {55.0, 110.0, 220.0, 440.0, 880.0, 1760.0, 3520.0, 7040.0})
-        for (float pos : {0.0f, 0.37f, 0.8f}) {
-            const auto a = render(full, hz, pos), b = render(dec, hz, pos), c = render(adopted, hz, pos);
-            double ea = 0, ed = 0, ec = 0;
-            for (size_t i = 0; i < a.size(); ++i) { ea += (double)a[i] * a[i]; ed += (double)(a[i] - b[i]) * (a[i] - b[i]); ec += (double)(b[i] - c[i]) * (b[i] - c[i]); }
-            worstDec = std::max(worstDec, sqrt(ed / (ea + 1e-12)));
-            worstAd = std::max(worstAd, sqrt(ec / (ea + 1e-12)));
-        }
-    printf("wavetable: decimated vs full, worst relative error %.4f; adopted vs built %.5f\n", worstDec, worstAd);
-    {   // a bright table (a saw: every harmonic): the decimated pyramid against the full one, the -42 dB claim
-        std::vector<float> saw((size_t)L);
-        for (int i = 0; i < L; ++i) saw[(size_t)i] = (float)(2.0 * i / L - 1.0) * 0.5f;
-        nemesis::dsp::Wavetable fs, ds;
-        fs.build(saw.data(), 1, L, false);
-        ds.build(saw.data(), 1, L, true);
-        double worst = 0;
-        for (double hz : {110.0, 440.0, 1760.0, 3520.0, 7040.0}) {
-            const auto a1 = render(fs, hz, 0.0f), b1 = render(ds, hz, 0.0f);
-            double ea = 0, ed = 0;
-            for (size_t i = 0; i < a1.size(); ++i) { ea += (double)a1[i] * a1[i]; ed += (double)(a1[i] - b1[i]) * (a1[i] - b1[i]); }
-            worst = std::max(worst, sqrt(ed / (ea + 1e-12)));
-        }
-        ok(worst < 0.015, "a saw table: decimated vs full within -36 dB (measured ~-41): " + std::to_string(worst));
-    }
-    ok(worstDec < 0.015, "the decimated table sounds like the full one (error under -36 dB): " + std::to_string(worstDec));
-    ok(worstAd < 0.002, "a table adopted from the 16-bit file equals the built one: " + std::to_string(worstAd));
-    // the default stays the original: a table built without `decimate` reads exactly as before (mip lengths all L)
-    bool same = true;
-    for (int j = 0; j < full.numMips(); ++j) same = same && full.mipLength(j) == L;
-    ok(same && full.frameSamples() == (size_t)full.numMips() * L, "not decimated: every mip is full length, as in the original");
-}
 
-static void testWavetablePhase() {
-    // a pitch at or above the sample rate (MIDI 127 plus 36 semitones of OSC OCT / SEMI is 8 times Nyquist): the phase stays in [0,1)
-    nemesis::dsp::Wavetable wt;
-    float sine[2048];
-    for (int i = 0; i < 2048; ++i) sine[i] = (float)sin(2.0 * M_PI * i / 2048.0);
-    wt.build(sine, 1, 2048);
-    nemesis::dsp::WavetableOscillator o;
-    o.setSampleRate(44100.0);
-    o.setWavetable(wt);
-    bool fin = true, inRange = true;
-    for (double hz : {1000.0, 22050.0, 44100.0, 50000.0, 150000.0, 400000.0}) {
-        o.reset();
-        o.setFrequency(hz);
-        for (int i = 0; i < 5000; ++i) {
-            const float v = o.processSample();
-            fin = fin && std::isfinite(v);
-            inRange = inRange && o.phase() >= 0.0 && o.phase() < 1.0;
-        }
-    }
-    ok(fin && inRange, "a wavetable oscillator at or above the sample rate keeps its phase in [0,1)");
-}
 
 static void testReviewFindings(SampleLib* lib) {
     {   // a second preview while the first still sounds: nothing hangs
         InstRig r(lib);
-        partEd(*r.pj, 0).pages[PG_AMP][3] = 0;
+        r.pj->sounds[0].params[engines::prism::RELEASE] = 5;
         r.inst->previewPreset(0, 2);
         r.run(100);
         r.inst->previewPreset(0, 2);
@@ -721,8 +601,8 @@ static void testReviewFindings(SampleLib* lib) {
     }
     {   // a live note on and off in the same block, then the sequencer: no voice is left held
         InstRig r(lib);
-        partEd(*r.pj, 0).pages[PG_AMP][3] = 0;
-        partEd(*r.pj, 0).pages[PG_AMP][2] = 127;
+        r.pj->sounds[0].params[engines::prism::RELEASE] = 5;
+        r.pj->sounds[0].params[engines::prism::SUSTAIN] = 1000;
         auto a = laneEd(*r.pj, 0, 0);
         a.mute = 0; a.eu = 0; a.n = 4; for (auto st : a.st) { st.ov = 0; st.gate = 8; } a.st[0].ov = 1;
         r.tp.playing = 1; r.tp.playGen = 1;
@@ -734,7 +614,7 @@ static void testReviewFindings(SampleLib* lib) {
     }
     {   // a part turned into a sampler while its synth notes ring: the tails fade out, nothing freezes or comes back
         InstRig r(lib);
-        partEd(*r.pj, 1).pages[PG_AMP][2] = 127;
+        r.pj->sounds[1].params[engines::prism::SUSTAIN] = 1000;
         auto a = laneEd(*r.pj, 0, 3);
         a.mute = 0; a.eu = 0; a.n = 1; a.st[0].ov = 1; a.st[0].gate = 127;
         r.tp.playing = 1; r.tp.playGen = 1;
@@ -783,8 +663,8 @@ static void testMidi(SampleLib* lib) {
     {   // in: channel 1 plays lane 1's part; the note-off ends it
         InstRig r(lib);
         r.inst->setMidi(&in, recordOut);
-        partEd(*r.pj, 0).pages[PG_AMP][3] = 0;
-        partEd(*r.pj, 0).pages[PG_AMP][2] = 127;
+        r.pj->sounds[0].params[engines::prism::RELEASE] = 5;
+        r.pj->sounds[0].params[engines::prism::SUSTAIN] = 1000;
         send(On, 1, 60, 100);
         r.run(200);
         ok(rms(r.L, 0, r.L.size()) > 0.005 && r.inst->activeVoices(0) == 1, "MIDI ch 1: lane 1's part plays");
@@ -833,7 +713,7 @@ static void testMidi(SampleLib* lib) {
         InstRig r(lib);
         r.inst->setMidi(&in, recordOut);
         r.inst->setLivePart(1);
-        partEd(*r.pj, 1).pages[PG_AMP][2] = 127;
+        r.pj->sounds[1].params[engines::prism::SUSTAIN] = 1000;
         send(On, 12, 60, 100);
         r.run(200);
         ok(r.inst->activeVoices(1) == 1 && r.inst->activeVoices(0) == 0, "ch 12 (no lane): the part on screen plays");
@@ -1380,7 +1260,7 @@ static void testFxSection() {
         const double pa = maxAbs(a.L, 30000, 45000), pb = maxAbs(b.L, 30000, 45000);
         ok(fabs(pb / pa - 0.25) < 0.03, "the fader after the amp: the level drops to a quarter, the shape stays: " + std::to_string(pb / pa));
     }
-    {   // the degrade ladder takes effects away and gives them back (cost::Action bits: AmpToClean 9, AmpOff 10, DelayOff 11, ReverbOff 12)
+    {   // the degrade ladder takes effects away and gives them back (cost::Action bits: AmpLite 9, AmpOff 10, DelayOff 11, ReverbOff 12)
         auto noise = [](int p, size_t i) {
             uint32_t x = (uint32_t)i * 2654435761u + 777u;
             x ^= x >> 15; x *= 2246822519u; x ^= x >> 13; x *= 3266489917u; x ^= x >> 16;
@@ -1399,23 +1279,24 @@ static void testFxSection() {
         r.run(1500, noise);
         const double back = wetEnergy(r.L.size() - 7000, r.L.size());
         ok(before > 1e-3 && off < 1e-6 * before && back > 0.2 * before, "reverb off by the ladder: " + std::to_string(before) + " -> " + std::to_string(off) + " -> " + std::to_string(back));
-        // an amp: off (bit 10) passes the part through; to clean (bit 9) is the clean model
+        // an amp: off (bit 10) passes the part through; to LITE (bit 9) is the same model in the short chain, near the same level
         FxRig a2, a3;
         for (FxRig* q : {&a2, &a3}) { q->f.amp[0][0] = 2; q->f.amp[0][1] = 100; q->run(300, noise); }
-        const uint16_t ampOff[fx::FxSection::kSounds] = {(uint16_t)(1u << 10)}, ampClean[fx::FxSection::kSounds] = {(uint16_t)(1u << 9)};
+        const uint16_t ampOff[fx::FxSection::kSounds] = {(uint16_t)(1u << 10)}, ampLite[fx::FxSection::kSounds] = {(uint16_t)(1u << 9)};
         a2.s.setDegrade(0, ampOff);
         a2.run(800, noise);
         double dev = 0;
         for (size_t i = a2.L.size() - 3000; i < a2.L.size(); ++i) dev = std::max(dev, (double)fabsf(a2.L[i] - noise(0, i)));
         ok(dev < 1e-4, "amp off by the ladder: the part passes through: " + std::to_string(dev));
-        a3.s.setDegrade(0, ampClean);
+        a3.s.setDegrade(0, ampLite);
         a3.run(800, noise);
         FxRig ref;
-        ref.f.amp[0][0] = 1; ref.f.amp[0][1] = 100;
+        ref.f.amp[0][0] = 2; ref.f.amp[0][1] = 100;
         ref.run(1100, noise);
-        double diff = 0, ampl = 0;
-        for (size_t i = a3.L.size() - 2000; i < a3.L.size(); ++i) { diff = std::max(diff, (double)fabsf(a3.L[i] - ref.L[i])); ampl = std::max(ampl, (double)fabsf(ref.L[i])); }
-        ok(diff < 0.2 * ampl, "amp to clean by the ladder: it runs the clean model: " + std::to_string(diff) + " of " + std::to_string(ampl));
+        double diff = 0, eL = 0, eR = 0;
+        for (size_t i = a3.L.size() - 2000; i < a3.L.size(); ++i) { diff = std::max(diff, (double)fabsf(a3.L[i] - ref.L[i])); eL += (double)a3.L[i] * a3.L[i]; eR += (double)ref.L[i] * ref.L[i]; }
+        const double db = 10.0 * std::log10((eL + 1e-30) / (eR + 1e-30));
+        ok(diff > 1e-3 && fabs(db) < 3.0, "amp to LITE by the ladder: another chain, the same level: " + std::to_string(db) + " dB");
     }
     {   // sleep and clear: a tail ends, the section goes quiet, and clearing leaves no ghost
         FxRig r;
@@ -1439,6 +1320,62 @@ static void testFxSection() {
     }
 }
 
+// A full voice pool under load (K6's voice stress: 91 overruns with every rung taken). What the ladder takes from a lane's voices must reach the
+// voices that sound, tails included, and a chord wider than what is left must not start the notes it cannot keep.
+struct VoicesRig : InstRig {
+    static float load;
+    explicit VoicesRig(SampleLib* lib, void (*scene)(Project&), int levelTenthDb = 0) : InstRig(lib) {
+        load = 0.2f;
+        scene(*pj);
+        for (int i = 0; i < 6; ++i) pj->sounds[i].colour[engines::colour::LEVEL] = (int16_t)levelTenthDb;
+        delete inst;
+        inst = new audio::Instrument;
+        inst->init(44100.0, *pj, tp, *lib);
+        inst->setLoadSource([]() { return load; });
+        tp.playing = 1; tp.playGen = 1;
+        run(600);
+    }
+};
+float VoicesRig::load;
+
+static void testVoiceAdmission(SampleLib* lib) {
+    {
+        VoicesRig r(lib, makeVoiceStressProject);
+        const audio::VoicePool& pool = r.inst->voicePool();
+        ok(pool.inUse() == pool.size() && r.inst->degradeLevel() == 0, "the voice stress fills the pool: " + std::to_string(pool.inUse()));
+        VoicesRig::load = 1.5f;   // every block over: the ladder goes to its bottom, one voice a part
+        r.run(300);
+        int most = 0;
+        for (int b = 0; b < 600; ++b) { r.run(1); most = std::max(most, pool.inUse()); }   // four steps, their chords and tails with them
+        ok(most <= 6, "at the bottom of the ladder the six synth lanes sound one voice each: " + std::to_string(most));
+    }
+    {   // a load that follows the voices sounding, as the board's does. The voices a panic takes end one a block; if they still rang when the next
+        // panic is judged they would be counted twice, and one spike would take more than it needs
+        VoicesRig r(lib, [](Project& pj) {
+            makeVoiceStressProject(pj);
+            for (int i = 4; i < 6; ++i) { pj.sounds[i].voices = 1; pj.sounds[i].mute = 1; }   // four lanes of four: every voice taken is one that sounds
+        });
+        const audio::VoicePool& pool = r.inst->voicePool();
+        auto loadOf = [](int voices) { return 0.775f + 0.025f * (float)voices; };   // (a voice unit's share of a block; 5 fit under peakExit)
+        ok(pool.inUse() == 16, "four lanes hold the pool: " + std::to_string(pool.inUse()));
+        int first = 0;
+        for (int b = 0; b < 40; ++b) {   // (inside one step: nothing starts)
+            VoicesRig::load = loadOf(pool.inUse());
+            r.run(1);
+            if (first == 0) first = r.inst->degradeLevel();
+        }
+        ok(first > 1, "a panic takes what the overshoot needs at once: " + std::to_string(first) + " rungs");
+        ok(loadOf(pool.inUse()) < 0.97f && pool.inUse() >= 5, "and leaves every voice that fits: " + std::to_string(pool.inUse()));
+    }
+    {   // the tail rung's wiring (W13 B; the pool's side is in tests/audio/test_engine_lanes.cpp): a block over the governor's line reaches it
+        VoicesRig r(lib, makeStressProject, -550);   // short gates, every synth under -40 dB: a tail as soon as its note ends
+        ok(r.inst->voicePool().tailsEnded() == 0, "under the line no tail is ended");
+        VoicesRig::load = 0.9f;
+        r.run(300);
+        ok(r.inst->voicePool().tailsEnded() > 0, "a block over the line ends quiet tails: " + std::to_string(r.inst->voicePool().tailsEnded()));
+    }
+}
+
 static void testFxInstrument(SampleLib* lib) {
     {   // under load the governor walks the ladder, and the effects go first: reverb off, then the rest
         InstRig r(lib);
@@ -1457,6 +1394,59 @@ static void testFxInstrument(SampleLib* lib) {
         r.inst->setAutoDegrade(false);   // (back to no degrade) the reverb returns
         r.run(1500);
         ok(r.inst->degradeLevel() == 0, "and with auto degrade off nothing is given up");
+    }
+    {   // the governor's voice rung reaches notes that are held: a chord down on a pad sheds, not only the next note
+        InstRig r(lib);
+        static float load;
+        load = 0.3f;
+        r.inst->setLoadSource([]() { return load; });
+        r.inst->setAutoDegrade(true);
+        Sound& s = r.pj->sounds[0];
+        makeSound(s, core::unit::Prism, engines::paramsOf);
+        s.voices = 5;
+        s.priority = 0;
+        s.params[engines::prism::SUSTAIN] = 1000;
+        r.run(10);
+        r.inst->beginBlock();
+        for (int k = 0; k < 5; ++k) {
+            NoteStart ns{};
+            ns.pitch = (int8_t)(48 + 3 * k);
+            ns.vel01 = 0.8f;
+            r.inst->noteOn(ns, 0);
+        }
+        float l[32], q[32];
+        r.inst->render(l, q, 32);
+        r.run(50);
+        ok(r.inst->activeVoices(0) == 5 && r.inst->degradeLevel() == 0, "five notes held: " + std::to_string(r.inst->activeVoices(0)));
+        load = 1.5f;
+        r.run(900);
+        ok(r.inst->activeVoices(0) >= 1 && r.inst->activeVoices(0) < 5, "under load a held chord gives up voices: " + std::to_string(r.inst->activeVoices(0)) + " left at level " + std::to_string(r.inst->degradeLevel()));
+    }
+    {   // a note the governor lets go stops costing at once, however long its release: it does not climb on for nothing while a tail rings
+        InstRig r(lib);
+        static const audio::Instrument* inst;
+        inst = &*r.inst;
+        r.inst->setLoadSource([]() { return inst->voicePool().inUse() >= 5 ? 0.9f : 0.7f; });   // (one voice fewer is enough)
+        Sound& s = r.pj->sounds[0];
+        makeSound(s, core::unit::Prism, engines::paramsOf);
+        s.voices = 5;
+        s.priority = 0;
+        s.params[engines::prism::SUSTAIN] = 1000;
+        s.params[engines::prism::RELEASE] = 1000;
+        r.run(10);
+        r.inst->beginBlock();
+        for (int k = 0; k < 5; ++k) {
+            NoteStart ns{};
+            ns.pitch = (int8_t)(48 + 3 * k);
+            ns.vel01 = 0.8f;
+            r.inst->noteOn(ns, 0);
+        }
+        float l[32], q[32];
+        r.inst->render(l, q, 32);
+        r.inst->setAutoDegrade(true);
+        r.run(1400);
+        ok(r.inst->activeVoices(0) == 4 && r.inst->degradeLevel() == 1,
+           "one voice given up is enough: " + std::to_string(r.inst->activeVoices(0)) + " left at level " + std::to_string(r.inst->degradeLevel()));
     }
     {   // effects idle: whatever else is set (returns, tones, a compressor that is off, an amp model OFF, the spare send), the output is the
         // same bit for bit: the parts are summed straight into the output as before
@@ -1512,25 +1502,6 @@ static void testFxInstrument(SampleLib* lib) {
     }
 }
 
-// ---------------------------------------------------------------------------------------------------------------------------------
-// Wavetable banks: the store (files -> arena -> published tables) and the oscillators that play them.
-
-struct StdioWaves : audio::WaveFile {
-    std::string dir;
-    FILE* f = nullptr;
-    int opens = 0;
-    bool open(int bank) override {
-        char n[64];
-        snprintf(n, sizeof n, "/wt%03d.wtp", bank);
-        f = fopen((dir + n).c_str(), "rb");
-        ++opens;
-        return f != nullptr;
-    }
-    bool read(void* dst, size_t bytes) override { return f && fread(dst, 1, bytes, f) == bytes; }
-    void close() override { if (f) fclose(f); f = nullptr; }
-};
-
-static void bit(uint8_t* b, int bank) { b[bank >> 3] = (uint8_t)(b[bank >> 3] | (1u << (bank & 7))); }
 
 // Every part a sound of its own: the synths A, B, D, E, F, G at once, each on its own lane.
 static void testSevenParts(SampleLib* lib) {
@@ -2096,226 +2067,6 @@ static void testRecorder() {
     }
 }
 
-static void testWaveStore(SampleLib* lib) {
-    std::string root = __FILE__;
-    root = root.substr(0, root.rfind('/')) + "/../../content/data/wtp";
-    StdioWaves files;
-    files.dir = root;
-    // the banks the converted presets use: tricircle (4), beatpair (21), softhard (5), crushsaw (26), organtibia (95), throat (43)
-    const int banks[] = {4, 21, 5, 26, 95, 43};
-    WaveSet& ws = waveSet();
-    for (bool& b : ws.present) b = false;
-    int have = 0;
-    for (int b : banks) { FILE* t = fopen((root + "/wt" + (b < 100 ? "0" : "") + (b < 10 ? "0" : "") + std::to_string(b) + ".wtp").c_str(), "rb"); if (t) { fclose(t); ws.present[b] = true; ++have; } }
-    ok(have == 6, "the wavetable files for the test are in content/data/wtp (python3 tools: run wt_pyramid): " + std::to_string(have) + " of 6");
-    if (have != 6) return;
-
-    audio::SharedTables tables;
-    tables.build();
-    const size_t slotN = audio::WaveStore::slotSamples();
-    ok(slotN == (size_t)32 * 8576, "a table is 32 frames x 8,576 samples: " + std::to_string(slotN));
-    std::vector<nemesis::dsp::Real> arena(slotN * 3);
-    std::vector<int16_t> staging(slotN);
-    audio::WaveStore st;
-    st.init(arena.data(), 3, staging.data(), &tables, &files);
-    uint8_t want[(kWaveBanks + 7) / 8] = {};
-    uint32_t now = 1000;
-    bit(want, 4);
-    const uint32_t g0 = tables.bankGen;
-    ok(st.want(want, now) && st.resident(4) && tables.bank[4] != nullptr && tables.bankGen > g0 && st.residentCount() == 1, "a wanted bank is loaded and published");
-    ok(tables.bank[4]->numFrames() == 32 && tables.bank[4]->decimated(), "it is the decimated 32-frame pyramid");
-    const int opens = files.opens;
-    st.want(want, now + 50);
-    ok(files.opens == opens, "asking again does not read the file again");
-
-    // it plays: an instrument with the part's OSC 1 on that bank sounds, and differently from the basic wave it is nearest to
-    {
-        InstRig r(lib);
-        for (int b : banks) tables.publish(b, nullptr);   // (the rig has its own tables; this store publishes into its own)
-    }
-    {
-        InstRig r(lib), base(lib);
-        audio::WaveStore st2;
-        std::vector<nemesis::dsp::Real> arena2(slotN * 3);
-        st2.init(arena2.data(), 3, staging.data(), &r.inst->sharedTables(), &files);
-        for (InstRig* q : {&r, &base}) {
-            auto a = laneEd(*q->pj, 0, 0);
-            a.mute = 0; a.eu = 0; a.n = 4; for (auto stp : a.st) { stp.ov = 1; stp.gate = 100; }
-            partEd(*q->pj, 0).pages[PG_AMP][3] = 0; partEd(*q->pj, 0).pages[PG_AMP][2] = 127;
-            partEd(*q->pj, 0).pages[PG_OSC1][0] = (int16_t)(kBasicWaves + 4);
-            partEd(*q->pj, 0).pages[PG_OSC1][1] = 90;   // table position
-            q->tp.playing = 1; q->tp.playGen = 1;
-        }
-        base.run(1200);                                // no bank in memory: the nearest basic wave (tri circle: TRI)
-        uint8_t w2[(kWaveBanks + 7) / 8] = {};
-        audio::neededBanks(*r.pj, w2);
-        ok((w2[0] >> 4 & 1) && !(w2[0] & 1), "the project asks for bank 4 (and nothing else)");
-        st2.want(w2, 1000);
-        r.run(1200);
-        double diff = 0, rb = 0;
-        for (size_t i = 10000; i < r.L.size(); ++i) { diff = std::max(diff, (double)fabsf(r.L[i] - base.L[i])); rb = std::max(rb, (double)fabsf(r.L[i])); }
-        bool fin = true;
-        for (float v : r.L) fin = fin && std::isfinite(v);
-        ok(fin && rb > 0.01 && diff > 0.01, "a bank in memory plays, and not as the basic wave it falls back to: " + std::to_string(diff));
-        // let go: the voices go back to the basic wave without a crash, and the pointer is gone at once
-        uint8_t none[(kWaveBanks + 7) / 8] = {};
-        st2.want(none, 5000);
-        ok(r.inst->sharedTables().bank[4] == nullptr && !st2.resident(4), "a bank nobody asks for is un-published at once");
-        r.run(600);
-        bool fin2 = true;
-        for (float v : r.L) fin2 = fin2 && std::isfinite(v);
-        ok(fin2, "and the part plays on");
-    }
-
-    // slots: three banks fit, a fourth is refused until one is let go (and the slot is free only after the audio has had time)
-    {
-        uint8_t w3[(kWaveBanks + 7) / 8] = {};
-        bit(w3, 4); bit(w3, 21); bit(w3, 5); bit(w3, 26);
-        now = 10000;
-        ok(!st.want(w3, now) && st.refused() >= 0 && st.residentCount() == 3, "four banks, three slots: the fourth waits: refused " + std::to_string(st.refused()));
-        uint8_t w4[(kWaveBanks + 7) / 8] = {};
-        bit(w4, 21); bit(w4, 5); bit(w4, 26);
-        ok(!st.want(w4, now + 1) && !st.resident(4) && tables.bank[4] == nullptr, "bank 4 let go: un-published at once, its slot not yet free");
-        ok(!st.resident(26), "the new bank does not take the slot before the audio is clear of the old one");
-        ok(st.want(w4, now + 40) && st.resident(26) && st.resident(21) && st.resident(5), "after the retire time the slot is re-used and the bank loads");
-        // the slot's table was overwritten in place: it is bank 26's now
-        ok(tables.bank[26] != nullptr && tables.bank[26]->numFrames() == 32, "bank 26 is published");
-    }
-    // every exported bank loads: 32 frames, or 16 for the few banks that have 16 (a payload of that geometry, not a fixed 32)
-    {
-        audio::WaveStore all;
-        std::vector<nemesis::dsp::Real> arenaAll(slotN);
-        audio::SharedTables tAll;
-        all.init(arenaAll.data(), 1, staging.data(), &tAll, &files);
-        int loaded = 0, sixteen = 0, failed = 0, nfiles = 0;
-        std::string firstFail;
-        uint32_t t = 100000;
-        for (int b = 0; b < kWaveBanks; ++b) {
-            FILE* f = fopen((root + "/wt" + std::string(b < 10 ? "00" : b < 100 ? "0" : "") + std::to_string(b) + ".wtp").c_str(), "rb");
-            if (!f) continue;
-            fclose(f);
-            ++nfiles;
-            ws.present[b] = true;
-            uint8_t one[(kWaveBanks + 7) / 8] = {};
-            bit(one, b);
-            t += 100;
-            all.want(one, t);                 // (the previous bank is let go; its slot is free 25 ms on)
-            all.want(one, t + 50);
-            if (all.resident(b)) { ++loaded; sixteen += tAll.bank[b]->numFrames() == 16; }
-            else { ++failed; if (firstFail.empty()) firstFail = std::to_string(b); }
-        }
-        ok(failed == 0 && loaded == nfiles && nfiles >= 56 && sixteen >= 1, "all " + std::to_string(nfiles) + " banks load (" + std::to_string(sixteen) + " with 16 frames); failed " + std::to_string(failed) + " " + firstFail);
-        for (bool& b : ws.present) b = false;
-        for (int b : banks) ws.present[b] = true;
-    }
-    // a bank asked for again inside its retire window goes back on in the slot it still has (no second copy, no false "memory full")
-    {
-        uint8_t w6[(kWaveBanks + 7) / 8] = {};
-        bit(w6, 21); bit(w6, 5); bit(w6, 26);
-        now = 20000;
-        st.want(w6, now);                                   // 21, 5, 26 resident (loaded above)
-        uint8_t w7[(kWaveBanks + 7) / 8] = {};
-        bit(w7, 21); bit(w7, 5);
-        st.want(w7, now + 1);                               // 26 let go (retiring)
-        ok(!st.resident(26), "26 is un-published");
-        const int opens2 = files.opens;
-        ok(st.want(w6, now + 2) && st.resident(26) && files.opens == opens2 && st.refused() < 0, "asked for again inside the retire window: back on from its slot, no file read");
-        // all slots busy and one retiring: a new bank is a short wait, not a refusal
-        uint8_t w8[(kWaveBanks + 7) / 8] = {};
-        bit(w8, 21); bit(w8, 5); bit(w8, 95);
-        ok(!st.want(w8, now + 3) && st.refused() < 0 && !st.resident(95), "a slot being let go is a wait, not 'memory full'");
-        ok(st.want(w8, now + 40) && st.resident(95), "and the bank loads once the slot is free");
-    }
-    // the header's scale is not under the CRC: nonsense is refused
-    {
-        struct BadScale : audio::WaveFile {
-            StdioWaves* inner;
-            float scale;
-            bool open(int b) override { return inner->open(b); }
-            bool read(void* d, size_t n) override { const bool ok = inner->read(d, n); if (ok && n == 64) memcpy((uint8_t*)d + 16, &scale, 4); return ok; }
-            void close() override { inner->close(); }
-        } bs;
-        bs.inner = &files;
-        for (float sc : {NAN, INFINITY, 0.0f, -1.0f, 5.0f}) {
-            bs.scale = sc;
-            audio::WaveStore st4;
-            std::vector<nemesis::dsp::Real> arena4(slotN);
-            audio::SharedTables t4;
-            st4.init(arena4.data(), 1, staging.data(), &t4, &bs);
-            uint8_t w9[(kWaveBanks + 7) / 8] = {};
-            bit(w9, 21);
-            ws.present[21] = true;
-            st4.want(w9, 1);
-            ok(!st4.resident(21) && t4.bank[21] == nullptr, "a scale of " + std::to_string(sc) + " is refused");
-        }
-        ws.present[21] = true;
-    }
-    // a part that stops being CATHODE while its notes release: the tails do not keep a table that is let go and overwritten
-    {
-        InstRig r(lib);
-        audio::WaveStore st5;
-        std::vector<nemesis::dsp::Real> arena5(slotN);
-        st5.init(arena5.data(), 1, staging.data(), &r.inst->sharedTables(), &files);
-        auto a = laneEd(*r.pj, 0, 0);
-        a.mute = 0; a.eu = 0; a.n = 4; for (auto stp : a.st) { stp.ov = 0; stp.gate = 100; } a.st[0].ov = 1;
-        partEd(*r.pj, 0).pages[PG_OSC1][0] = (int16_t)(kBasicWaves + 4);
-        partEd(*r.pj, 0).pages[PG_AMP][3] = 100;   // a long release
-        r.tp.playing = 1; r.tp.playGen = 1;
-        uint8_t w10[(kWaveBanks + 7) / 8] = {};
-        audio::neededBanks(*r.pj, w10);
-        st5.want(w10, 1000);
-        r.run(200);
-        partEd(*r.pj, 0).type = PT_SAMPLER;       // the part is a sampler now; the engine keeps rendering its tails
-        audio::neededBanks(*r.pj, w10);         // (nothing needed)
-        r.tp.playing = 0;
-        r.run(4);
-        st5.want(w10, 2000);
-        r.run(8);                               // the audio interrupt lets the table go
-        st5.want(w10, 2100);
-        // the slot is now overwritten with another bank
-        uint8_t w11[(kWaveBanks + 7) / 8] = {};
-        bit(w11, 21);
-        st5.want(w11, 2200);
-        r.run(300);
-        bool fin = true;
-        double pk = 0;
-        for (float v : r.L) { fin = fin && std::isfinite(v); pk = std::max(pk, (double)fabsf(v)); }
-        ok(fin && pk < 2.0, "the tails of a part that became a sampler stay sane when its bank is replaced: peak " + std::to_string(pk));
-    }
-    // a damaged file is refused and the bank is marked missing
-    {
-        std::string tmp = root + "/../wtp_damaged";
-        (void)tmp;
-        audio::WaveStore st3;
-        std::vector<nemesis::dsp::Real> arena3(slotN);
-        audio::SharedTables t3;
-        struct Bad : audio::WaveFile {
-            StdioWaves* inner;
-            bool open(int b) override { return inner->open(b); }
-            bool read(void* d, size_t n) override { const bool ok = inner->read(d, n); if (ok && n > 1000) ((uint8_t*)d)[500] ^= 0x55; return ok; }   // a bit flipped in the payload
-            void close() override { inner->close(); }
-        } bad;
-        bad.inner = &files;
-        st3.init(arena3.data(), 1, staging.data(), &t3, &bad);
-        uint8_t w5[(kWaveBanks + 7) / 8] = {};
-        bit(w5, 95);
-        st3.want(w5, 1);
-        ok(!st3.resident(95) && t3.bank[95] == nullptr && !waveSet().present[95], "a file that fails its CRC is not published and the bank is marked missing");
-        ws.present[95] = true;
-    }
-    // the WAVE knob steps over what the card has
-    {
-        for (bool& b : ws.present) b = false;
-        ws.present[4] = ws.present[21] = ws.present[95] = true;
-        ok(stepWave(2, +1) == 3 && stepWave(3, +1) == kBasicWaves + 4 && stepWave(kBasicWaves + 4, +1) == kBasicWaves + 21 && stepWave(kBasicWaves + 21, +1) == kBasicWaves + 95, "WAVE steps through the basic waves, then the banks that are on the card");
-        ok(stepWave(kBasicWaves + 95, +1) == kBasicWaves + 95 && stepWave(kBasicWaves + 4, -1) == 3 && stepWave(0, -1) == 0, "and stops at both ends");
-        ok(stepWave(kBasicWaves + 60, -1) == kBasicWaves + 21 && stepWave(kBasicWaves + 60, +1) == kBasicWaves + 95, "a value on a missing bank steps to the nearest present one");
-        Text t, u;
-        formatWave(t, kBasicWaves + 4);
-        formatWave(u, kBasicWaves + 5);
-        ok(t == "TRI CIRCLE" && u == "SOFT HARD ?", std::string("names: ") + t.c_str() + " / " + u.c_str());
-    }
-}
 
 // Every preset in the list (the factory's three and the converted CATHODE presets): in range, plays, bounded, within the voice budget.
 // A song to files, on the real instrument, with memory for a card
@@ -2410,7 +2161,7 @@ static void testSongExport(SampleLib* lib) {
     // what was ringing is not in the file
     {
         MemFiles f;
-        partEd(pj, 0).pages[PG_AMP][3] = 100;
+        pj.sounds[0].params[engines::prism::RELEASE] = 3000;
         tp.pat = 0; tp.songPlaying = 0; tp.playGen = tp.playGen + 1; tp.playing = 1;
         float dl[32], dr[32];
         for (int i = 0; i < 400; ++i) { inst.beginBlock(); inst.render(dl, dr, 32); }
@@ -2421,7 +2172,7 @@ static void testSongExport(SampleLib* lib) {
         bool silentFirst = true;
         for (size_t i = 44; i < 44 + 40 * 4 && i + 1 < b.size(); i += 2) { int v = (int16_t)(b[i] | b[i + 1] << 8); silentFirst = silentFirst && v > -3000 && v < 3000; at += 1; }
         ok(silentFirst, "it starts on the song, not on what was ringing");
-        partEd(pj, 0).pages[PG_AMP][3] = 40;
+        pj.sounds[0].params[engines::prism::RELEASE] = 5;   // (short again: what follows listens for the reverb alone)
     }
 
     // a delay's echoes are not cut off at the first gap
@@ -2516,7 +2267,10 @@ static void testSongExport(SampleLib* lib) {
         setSend(pj, 7, 1, 120);
         run(EXPORT_WAV, f, 3);
         float tl[32], tr[32], left = 0;
-        for (int i = 0; i < 40; ++i) { inst.beginBlock(); inst.render(tl, tr, 32); for (int k = 0; k < 32; ++k) left = fabsf(tl[k]) > left ? fabsf(tl[k]) : left; }
+        for (int i = 0; i < 40; ++i) {   // (after the synth's own 5 ms release: the reverb is what is listened for)
+            inst.beginBlock(); inst.render(tl, tr, 32);
+            for (int k = 0; i >= 10 && k < 32; ++k) left = fabsf(tl[k]) > left ? fabsf(tl[k]) : left;
+        }
         ok(left < 0.001f, "the reverb of a render given up is gone: " + std::to_string(left));
         setSend(pj, 7, 1, 0);
     }
@@ -2576,12 +2330,10 @@ static double rmsOf(const std::vector<float>& a) {
 
 static void testLiveControls(SampleLib* lib) {
     const auto synth = [](Project& p) {
-        auto a = partEd(p, 0);
-        a.pages[PG_OSC1][0] = 2;
-        a.pages[PG_AMP][1] = 90;
-        a.pages[PG_AMP][2] = 127;
-        a.pages[PG_FLT2][5] = 1;       // filter 2 on
-        a.pages[PG_FLT2][1] = 50;
+        int16_t* v = p.sounds[0].params;
+        v[engines::prism::DECAY] = 2000;
+        v[engines::prism::SUSTAIN] = 1000;
+        v[engines::prism::CUTOFF] = 500;
         laneEd(p, 0, 0).root = 69;
     };
     const std::vector<float> base = oneNote(synth, lib);
@@ -2590,12 +2342,6 @@ static void testLiveControls(SampleLib* lib) {
         const std::vector<float> a = oneNote([&](Project& p) { setup(p); extra(p); }, lib, lane);
         ok(difference(a, from) > 0.0003, std::string(name) + " changes the sound: " + std::to_string(difference(a, from)));
     };
-#if DBOY_LEAN && DBOY_LEAN_DEFAULT   // (the lean voice is the one a Drumboy plays)
-    changes("FILTER 2 KEYTRK", [](Project& p) { partEd(p, 0).pages[PG_FLT2][6] = 127; }, base, synth);
-    changes("FILTER 2 ENV AMT", [](Project& p) { partEd(p, 0).pages[PG_FLT2][7] = 127; }, base, synth);
-    changes("GRIT WOW", [](Project& p) { partEd(p, 0).pages[PG_GRIT][5] = 127; }, base, synth);
-    changes("GRIT LOOP ERR", [](Project& p) { partEd(p, 0).pages[PG_GRIT][4] = 127; }, base, synth);
-#endif
     ok(difference(oneNote(synth, lib), base) == 0.0, "and the same project sounds the same");
 
     const auto drum = [](Project& p) {
@@ -2626,9 +2372,6 @@ static void testLiveControls(SampleLib* lib) {
     const auto backLoop = [&](Project& p) { looped(p); laneEd(p, 0, 7).smpParam(PG_SMP, 6) = 1; };
     changes("sampler GRIT LOOP ERR in reverse", [](Project& p) { laneEd(p, 0, 7).smpParam(PG_GRIT, 4) = 127; }, oneNote(backLoop, lib, 7), backLoop, 7);
     ok(difference(oneNote([&](Project& p) { looped(p); auto l = laneEd(p, 0, 7); l.smpParam(PG_GRIT, 4) = 127; l.smpParam(PG_GRIT, 3) = 127; l.smpParam(PG_GRIT, 5) = 127; l.smpParam(PG_GRIT, 7) = 0; }, lib, 7), oneNote(looped, lib, 7)) == 0.0, "with GRIT's MIX at 0 a sample is dry");
-#if DBOY_LEAN && DBOY_LEAN_DEFAULT
-    ok(difference(oneNote([&](Project& p) { synth(p); partEd(p, 0).pages[PG_GRIT][4] = 127; partEd(p, 0).pages[PG_GRIT][7] = 0; }, lib), base) == 0.0, "and so is a voice");
-#endif
 
     {   // the cost model costs the amps that hold a slot, the ones FxSection runs, at every block (S03 #130: one home for the binding)
         static Project apj;
@@ -2674,7 +2417,7 @@ static void testLiveControls(SampleLib* lib) {
     float l[32], r[32];
     const auto blocks = [&](int n) { for (int i = 0; i < n; ++i) { inst.beginBlock(); inst.render(l, r, 32); } };
     const auto real = [&](midi::Type t) { midi::Event e; e.type = t; in.push(e); };
-    for (Sound& p : pj.sounds) audio::sounds::pagesOf(p)[PG_GLOB][4] = 1;
+    pj.clock = 1;
     blocks(2);
     ok(tp.clockExt == 1 && !tp.playing, "CLOCK MIDI: nothing has started");
     real(midi::Type::Start);
@@ -2723,7 +2466,7 @@ static void testLiveControls(SampleLib* lib) {
         real(midi::Type::Stop); blocks(2);
     }
     // inside
-    for (Sound& p : pj.sounds) audio::sounds::pagesOf(p)[PG_GLOB][4] = 0;
+    pj.clock = 0;
     pj.bpm = 120;
     sent.clear();
     real(midi::Type::Start); real(midi::Type::Clock); blocks(4);
@@ -2769,7 +2512,7 @@ static void testLiveControls(SampleLib* lib) {
     tp.playing = 0;
     blocks(2);
     ok(!gateNow && risen >= 3 && risen <= 5, "and two pulses to a beat: " + std::to_string(risen));
-    for (Sound& p : pj.sounds) audio::sounds::pagesOf(p)[PG_GLOB][4] = 2;
+    pj.clock = 2;
     tp.gstep = -1; tp.pstep = 0; tp.playGen = tp.playGen + 1;
     tp.playing = 1;
     blocks(2);
@@ -2784,10 +2527,10 @@ static void testLiveControls(SampleLib* lib) {
     tp.playing = 0;
     blocks(2);
     inst.setSyncPins(nullptr, nullptr);
-    for (Sound& p : pj.sounds) audio::sounds::pagesOf(p)[PG_GLOB][4] = 0;
+    pj.clock = 0;
     pj.bpm = 120;
     // a render pays no attention to any of this
-    for (Sound& p : pj.sounds) audio::sounds::pagesOf(p)[PG_GLOB][4] = 1;
+    pj.clock = 1;
     inst.setRendering(true);
     blocks(2);
     ok(tp.clockExt == 0, "a render keeps its own time");
@@ -2801,14 +2544,14 @@ static void testLiveControls(SampleLib* lib) {
     blocks(2);
     ok(tp.clockExt == 0, "with nothing that could send a clock, CLOCK stays inside: PLAY must not wait for nothing");
     inst.setClockInput(true);
-    for (Sound& p : pj.sounds) audio::sounds::pagesOf(p)[PG_GLOB][4] = 0;
+    pj.clock = 0;
     blocks(2);
 
     // ---- the pedal
     const auto noteEvent = [&](midi::Type t, int ch, int note, int vel) { midi::Event e; e.type = t; e.channel = (uint8_t)ch; e.data1 = (uint8_t)note; e.data2 = (uint8_t)vel; in.push(e); };
     for (Sound& m : pj.sounds) m.midiCh = 0;
-    partEd(pj, 0).pages[PG_AMP][2] = 127;
-    partEd(pj, 0).pages[PG_AMP][3] = 5;
+    pj.sounds[0].params[engines::prism::SUSTAIN] = 1000;
+    pj.sounds[0].params[engines::prism::RELEASE] = 150;
     inst.setLivePart(0);
     noteEvent(midi::Type::ControlChange, 0, 64, 127);
     noteEvent(midi::Type::NoteOn, 0, 60, 100); blocks(100);
@@ -2847,160 +2590,6 @@ static void testLiveControls(SampleLib* lib) {
     inst.setMidi(nullptr, nullptr);
 }
 
-static void testPresetLibrary(SampleLib* lib) {
-    ok(presetCount() > kBasePresets && presetIdAt(kBasePresets - 1) == kBasePresets - 1 && presetIdAt(kBasePresets) >= 10, "the factory three come first (ids 0-2), then the library presets from the folder (the listening pages and votes decide which: content/data/golden_votes.json): " + std::to_string(presetCount()));
-    int silent = 0, nonfinite = 0, loud = 0, outOfRange = 0, overBudget = 0, badCat = 0;
-    std::string firstSilent, firstLoud, firstRange, firstBudget;
-    for (int k = 0; k < presetCount(); ++k) {
-        const int i = presetIdAt(k);
-        if (presetEngine(i) != core::unit::Cathode) continue;   // (the engines' own presets are not CATHODE pages)
-        presetLoad(i);
-        if (!isSoundRole((uint8_t)presetRole(i))) { ++badCat; continue; }
-        InstRig r(lib);
-        auto part = partEd(*r.pj, 0);
-        applyPresetIndex(part.pages, i);
-        if (presetVoices(i) > 0) part.voices = (uint8_t)presetVoices(i);
-        // the knob ranges: what the file loader would leave unchanged
-        Project* chk = new Project;
-        makeDefaultProject(*chk);
-        memcpy(partEd(*chk, 0).pages, part.pages, sizeof(part.pages));
-        Project* copy = new Project;
-        memcpy(copy, chk, sizeof(Project));
-        sanitize(*chk);
-        if (memcmp(partEd(*chk, 0).pages, partEd(*copy, 0).pages, sizeof(part.pages)) != 0) { ++outOfRange; if (firstRange.empty()) firstRange = presetName(i); }
-        delete chk; delete copy;
-        if (cost::partCost(partDesc(*r.pj, 0), kFwCost) > kVoiceBudget + 0.001f) { ++overBudget; if (firstBudget.empty()) firstBudget = presetName(i); }
-        auto a = laneEd(*r.pj, 0, 0);
-        a.mute = 0; a.eu = 0; a.n = 4; for (auto st : a.st) { st.ov = 0; st.gate = 80; } a.st[0].ov = 1; a.st[2].ov = 1;
-        r.tp.playing = 1; r.tp.playGen = 1;
-        r.run(800);
-        bool fin = true;
-        for (float v : r.L) fin = fin && std::isfinite(v);
-        const double pk = maxAbs(r.L, 0, r.L.size());
-        if (!fin) ++nonfinite;
-        if (pk < 1e-3) { ++silent; if (firstSilent.empty()) firstSilent = presetName(i); }
-        if (pk > 0.9995) { ++loud; if (firstLoud.empty()) firstLoud = presetName(i); }
-    }
-    ok(badCat == 0, "every preset has a role the list shows");
-    ok(outOfRange == 0, "every preset is inside the knob ranges (the file loader leaves it unchanged): " + std::to_string(outOfRange) + " " + firstRange);
-    ok(nonfinite == 0, "every preset renders finite");
-    ok(silent == 0, "no preset is silent on a note: " + std::to_string(silent) + " " + firstSilent);
-    ok(overBudget == 0, "every preset fits the voice budget with the voices it asks for: " + std::to_string(overBudget) + " " + firstBudget);
-    printf("preset library: %d loud (peak at the limiter) %s\n", loud, firstLoud.c_str());
-    // with their effects: every preset on part A through the section (sends, amp, shared settings), finite and bounded; the cost with the effects
-    {
-        int fxNonFinite = 0, fxOverBudget = 0, withFx = 0;
-        double worstTotal = 0;
-        for (int k = 0; k < presetCount(); ++k) {
-            const int i = presetIdAt(k);
-            if (presetEngine(i) != core::unit::Cathode) continue;   // (the engines' own presets are not CATHODE pages)
-            presetLoad(i);
-            InstRig r(lib);
-            auto part = partEd(*r.pj, 0);
-            applyPresetIndex(part.pages, i);
-            if (presetVoices(i) > 0) part.voices = (uint8_t)presetVoices(i);
-            applyPresetFx(*r.pj, 0, i);
-            fitVoicesToBudget(*r.pj, 0);   // as loading it in BROWSE does
-            bool any = r.pj->fx.amp[0][0] > 0;
-            for (int k = 0; k < kSendsUsed; ++k) any = any || sendOf(*r.pj, 0, k) > 0;
-            withFx += any;
-            const double total = partCost(*r.pj, 0) + fxCostOf(*r.pj);   // the preset's part with its amp, and the shared effects it sends to
-            worstTotal = std::max(worstTotal, total);
-            if (total > kVoiceBudget + 0.001) ++fxOverBudget;
-            auto a = laneEd(*r.pj, 0, 0);
-            a.mute = 0; a.eu = 0; a.n = 4; for (auto st : a.st) { st.ov = 0; st.gate = 80; } a.st[0].ov = 1; a.st[2].ov = 1;
-            r.tp.playing = 1; r.tp.playGen = 1;
-            r.run(900);
-            r.tp.playing = 0;
-            r.run(1500);   // the tails
-            bool fin = true;
-            for (float v : r.L) fin = fin && std::isfinite(v);
-            for (float v : r.R) fin = fin && std::isfinite(v);
-            if (!fin) ++fxNonFinite;
-        }
-        printf("preset effects: %d presets use effects; the worst part + amp + shared effects cost %.2f of %d (%d over)\n", withFx, worstTotal, kVoiceBudget, fxOverBudget);
-        ok(fxNonFinite == 0, "every preset renders finite through its own effects");
-        ok(withFx >= 100, "most presets use effects: " + std::to_string(withFx));
-        ok(fxOverBudget == 0, "a preset with its effects fits the 5-voice budget on its own: " + std::to_string(fxOverBudget) + " over, worst " + std::to_string(worstTotal));
-    }
-    // a preview of a preset with effects on a project already near its budget plays dry (the ladder is built from the project); otherwise through them
-    {
-        int heavy = -1;
-        for (int k = kBasePresets; k < presetCount() && heavy < 0; ++k) {
-            const int i = presetIdAt(k);
-            if (presetEngine(i) != core::unit::Cathode) continue;   // (the engines' own presets are not CATHODE pages)
-            presetLoad(i);
-            FxSettings t;
-            defaultFx(t);
-            applyPresetFx(t, 0, i);
-            if (t.send[0][1] > 20 && t.amp[0][0] > 0) heavy = i;
-        }
-        ok(heavy >= 0, "a preset with a reverb send and an amp exists");
-        if (heavy >= 0) presetLoad(heavy);   // the preview plays what the main loop has read
-        if (heavy >= 0) {
-            static float gLoad;
-            for (int busy = 0; busy < 2; ++busy) {
-                InstRig dry(lib), pre(lib);
-                gLoad = busy ? 0.9f : 0.1f;
-                for (InstRig* q : {&dry, &pre}) { q->inst->setLoadSource([]() { return gLoad; }); q->inst->setAutoDegrade(false); }
-                pre.inst->previewPreset(0, heavy);
-                dry.inst->previewPreset(0, heavy);
-                pre.run(1500); dry.run(1500);
-                bool same = pre.L == dry.L;
-                bool fin = true;
-                for (float v : pre.L) fin = fin && std::isfinite(v);
-                ok(fin && same, std::string("preview ") + (busy ? "with the CPU busy" : "with the CPU idle") + ": two identical previews give identical audio");
-            }
-            {   // the same preview with the CPU idle and busy differ (the effects are on, or dropped)
-                InstRig a2(lib), b2(lib);
-                gLoad = 0.1f; a2.inst->setLoadSource([]() { return gLoad; }); a2.inst->setAutoDegrade(false);
-                a2.inst->previewPreset(0, heavy); a2.run(1500);
-                gLoad = 0.9f; b2.inst->setLoadSource([]() { return gLoad; }); b2.inst->setAutoDegrade(false);
-                b2.inst->previewPreset(0, heavy); b2.run(1500);
-                double d = 0;
-                for (size_t i = 0; i < a2.L.size(); ++i) d = std::max(d, (double)fabsf(a2.L[i] - b2.L[i]));
-                ok(d > 1e-3, "the preview plays through the preset's effects when the CPU is idle and dry when busy: " + std::to_string(d));
-            }
-            // the effects go on while the notes release: the preview's reverb is still heard well after its last note (~0.5 s), against the dry preview
-            InstRig idle(lib), full(lib);
-            gLoad = 0.1f;
-            idle.inst->setLoadSource([]() { return gLoad; }); idle.inst->setAutoDegrade(false);
-            full.inst->setLoadSource([]() { return 0.9f; }); full.inst->setAutoDegrade(false);   // busy: the preview plays dry
-            idle.inst->previewPreset(0, heavy);
-            full.inst->previewPreset(0, heavy);
-            idle.run(2000); full.run(2000);
-            double ei = 0, ef = 0;
-            for (size_t i = 32000; i < 64000; ++i) { ei += (double)idle.L[i] * idle.L[i]; ef += (double)full.L[i] * full.L[i]; }   // 0.73-1.45 s
-            ok(ei > 1.3 * ef && ei > 1e-8, "the preview's effects are still on after its last note: energy " + std::to_string(ei) + " vs dry " + std::to_string(ef));
-        }
-    }
-    // the names are unique (within an engine: the list marks the engine) and fit the list
-    bool uniq = true, fits = true;
-    for (int k = 0; k < presetCount(); ++k) {
-        const int i = presetIdAt(k);
-        fits = fits && strlen(presetName(i)) <= 20 && strlen(presetName(i)) > 0;
-        for (int m = k + 1; m < presetCount(); ++m)
-            uniq = uniq && (presetEngine(i) != presetEngine(presetIdAt(m)) || strcmp(presetName(i), presetName(presetIdAt(m))) != 0);
-    }
-    ok(uniq && fits, "preset names are unique within an engine and at most 20 characters");
-    // banks: a preset on a bank sets WAVE to 4 + bank; the bank is a real catalogue number
-    int tabled = 0;
-    bool wavesOk = true;
-    for (int k = 0; k < presetCount(); ++k) {
-        const int i = presetIdAt(k);
-        if (presetEngine(i) != core::unit::Cathode) continue;   // (the engines' own presets are not CATHODE pages)
-        presetLoad(i);
-        int b[2];
-        presetBanks(i, b);
-        int16_t pg[kSynthPages][kParamsPerPage];
-        defaultSynthPages(pg);
-        applyPresetIndex(pg, i);
-        for (int s = 0; s < 2; ++s)
-            if (b[s] >= 0) { ++tabled; wavesOk = wavesOk && b[s] < kWaveBanks && pg[s ? PG_OSC2 : PG_OSC1][0] == kBasicWaves + b[s]; }
-            else if (i >= kBasePresets) wavesOk = wavesOk && pg[s ? PG_OSC2 : PG_OSC1][0] < kBasicWaves;
-    }
-    ok(wavesOk && tabled >= 60, "presets on banks set WAVE to 4 + the bank: " + std::to_string(tabled) + " oscillators");
-}
 
 // A step's effects locks reach the sound: the reverb send of one step, the amp's drive of another; and they let go.
 static void testFxLocks(SampleLib* lib) {
@@ -3084,11 +2673,10 @@ static void testMonoPhrase(SampleLib* lib) {
     struct N { double t, d; int note; };
     const N phrase[9] = {{0.00, 0.35, 36}, {0.45, 0.12, 36}, {0.60, 0.12, 36}, {0.90, 0.25, 43}, {1.25, 0.25, 41}, {1.60, 0.12, 36}, {1.80, 0.35, 39}, {2.30, 0.30, 34}, {2.70, 1.00, 36}};
     for (int voices : {1, 2, 3}) {
-        for (int preset : {-1, 10 /* Acid Roll */, 12}) {
+        for (int preset : {-1}) {
             InstRig r(lib);
             midi::SpscQueue<64> q;   // this run's own queue
             auto part = partEd(*r.pj, 0);
-            if (preset >= 0) { presetLoad(preset); applyPresetIndex(part.pages, preset); }
             part.voices = (uint8_t)voices;
             r.run(1);
             r.inst->setMidi(&q, nullptr);
@@ -3121,34 +2709,26 @@ static void testMonoPhrase(SampleLib* lib) {
 
 int main() {
     shippedPresets();   // the library, as the card would give it
-    nemesis::dsp::CathodeOscCore::setLazyMacro(true);
-    nemesis::dsp::fork::Config::lanes = false;
-    nemesis::dsp::fork::Config::filterOversample = 2;
-    nemesis::dsp::fork::Config::driveOversample = 2;
     static SampleLib lib;
     std::vector<int16_t> store(kFactoryFrames);
     buildFactorySamples(lib, store.data(), store.size());
     testHits(lib);
     testSampler(lib);
     testSamplerPool(lib);
-    testPatch();
     testResolver();
     testInstrument(&lib);
     testBlockClock(&lib);
-    testWavetablePhase();
-    testWavetablePyramid();
     testReviewFindings(&lib);
     testMidi(&lib);
     testFxSection();
     testFxInstrument(&lib);
+    testVoiceAdmission(&lib);
     testSevenParts(&lib);
     testSliceAudio(&lib);
     testMemoryPool();
     testSampleFind();
     testRecorder();
     testLoopAudio(&lib);
-    testWaveStore(&lib);
-    testPresetLibrary(&lib);
     testMonoPhrase(&lib);
     testFxLocks(&lib);
     testSongExport(&lib);

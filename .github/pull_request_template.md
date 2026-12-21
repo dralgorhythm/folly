@@ -11,7 +11,7 @@
 - **Cost delta:** <!-- slice report: memory per region, Kernels rows moved (>1% re-seeds the row), units (1 u = 249 cycles/sample) -->
 - **Goldens moved:** <!-- none / which, with its docs/manifest/ entry -->
 - **Feel tests / demo score:** <!-- unchanged / which moved -->
-- **Audio shared for ears:** <!-- none / from a DBOY_LEAN build: binary + commit -->
+- **Audio shared for ears:** <!-- none / binary + commit -->
 
 ## Checked
 - [ ] `tools/check_all.sh --quick` passes

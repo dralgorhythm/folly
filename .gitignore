@@ -1,12 +1,10 @@
-ref/
+/ref/
 build/
 build-*/
 build_*/
 .DS_Store
 __pycache__/
 # benchmark outputs and generated content (rebuilt by the scripts that make them)
-/bench/out/
-/bench/out_*/
 /content/out/sdcard/
 /content/out/listen.html
 /content/data/wtp/
@@ -28,5 +26,4 @@ __pycache__/
 /web/www/drumboy_hr.js
 /web/www/drumboy_hr.wasm
 /web/www/data/
-/web/www/wtp
 /web/www/downloads/

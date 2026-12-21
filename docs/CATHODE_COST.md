@@ -1,5 +1,7 @@
 # What a CATHODE voice costs, and what to cut for the Drumboy
 
+> The tools this file names under `bench/` (all but `engine_cost.cpp`), `fx_bench/` and `content/tools/` were deleted after CATHODE left the firmware (#368); they are in git history at `f91b0c7`.
+
 Measured with `bench/cost_bench.cpp` (one voice, held note, lanes off as on the M7) and `bench/base_loop.cpp` + macOS `sample`
 (function-level profile). Host = Apple Silicon, double precision, `-O2`. **These are RELATIVE costs. The M7 has no NEON, does float in
 hardware and has a much smaller cache, so absolute numbers will differ and the ranking may shift a little.** Re-run both on the board with

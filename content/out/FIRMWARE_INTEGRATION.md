@@ -1,5 +1,7 @@
 # What the firmware needs to play the converted content
 
+> The tools this file names under `bench/` (all but `engine_cost.cpp`), `fx_bench/` and `content/tools/` were deleted after CATHODE left the firmware (#368); they are in git history at `f91b0c7`.
+
 Written for the main session. Nothing under `firmware/`, `tests/`, `docs/` or `tools/` was changed; the working prototype of every item marked (P) is
 `content/tools/PatchMap_wt.cpp` + `content/tools/shadow/audio/PatchMap.h`, a copy of the firmware's PatchMap with 62 changed lines that the renders use.
 

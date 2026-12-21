@@ -5,8 +5,6 @@
 #include <string.h>
 
 #include "Global.h"
-#include <nemesis/dsp/CathodeOscCore.h>
-#include <nemesis/dsp/ForkConfig.h>
 #include "app/FactoryPhrases.h"
 #include "app/Fmt.h"
 #include "app/Model.h"
@@ -18,7 +16,6 @@
 #include "app/MidiExport.h"
 #include "audio/SongExport.h"
 #include "audio/Instrument.h"
-#include "audio/WaveStore.h"
 #include "app/modes/SoundMode.h"
 #include "audio/CardBanks.h"
 #include "audio/WaveBanks.h"
@@ -75,6 +72,12 @@ static midi::SpscQueue<64> midiControlQueue;   // MIDI DIN control: the audio in
 static app::Project* project = nullptr;
 static app::Project* scratchProject = nullptr;
 static int firstCardSample = 0;
+static const board::SessionRun* gRun = nullptr;
+static uint32_t gReadyMs = 0;   // HAL_GetTick when the main loop started
+// Keeping the work at a stop (BoardServices::keepWork), for NEMDIAG.TXT: how long a write took, and the longest main-loop pass with one in it
+struct KeepStats { uint32_t checkMs = 0, kept = 0, lastMs = 0, maxMs = 0, maxPassMs = 0; bool inPass = false; };
+static KeepStats gKeep;
+constexpr uint32_t kDiagAfterMs = 4000;   // NEMDIAG.TXT is written this long after a STOP: after the work is kept (Ui::kKeepMs), never in its way
 
 // An export's files, on the card
 class CardExport : public audio::ExportFiles {
@@ -136,29 +139,15 @@ static void showBusy(app::Toast msg);
 static int notFitting = -1;   // a sample that did not fit even after eviction: not tried again until the next project load
 
 // What the UI needs from the board: time, sound, the card.
-// the wavetable banks (the OSC pages' WAVE 4 and up; see loadNeededWaves below)
-static audio::WaveStore waveStore;
-static int waveRefused = -1;
 static uint32_t wavesDirtyAt = 0;                            // a preset or the WAVE knob changed: look once the knob has settled (0: nothing pending)
-static uint8_t previewBanks[(app::kWaveBanks + 7) / 8];      // the banks of the preset being browsed: kept in memory while it plays
-static uint32_t previewBanksUntil = 0;
+static uint32_t previewBanksUntil = 0;                       // the browsed preset's card bank is kept in memory while it plays
 static audio::WaveBanks* cardBanks = nullptr;   // PRISM's card banks (/CATHODE/PACKS/PRISM/BANKS.NPK): SDRAM, made at boot when the pack is there
-static int16_t previewCardBank = -1;            // the card bank of the PRISM preset being browsed (kept while previewBanksUntil)
+static int16_t previewCardBanks[audio::kBanksPerSound];   // the card banks of the PRISM preset being browsed (kept while previewBanksUntil)
+static int previewCardBankCount = 0;
 static void loadNeededWaves();
 static audio::Recorder recorder;
 static bool lineInOn = false;
 static bool recording() { return recorder.state() != audio::Recorder::Idle; }
-
-static void pickCardDrums(app::Project& pj, const app::SampleLib& lib, int firstCard) {
-    static const char* const kCats[3] = {"KICK", "SNARE", "HHCLOSED"};
-    for (int j = 0; j < 3; ++j) {
-        int found = -1;
-        for (int i = firstCard; i < lib.count && found < 0; ++i)
-            if (strcmp(lib.cats[lib.items[i].cat], kCats[j]) == 0) found = i;
-        if (found < 0) continue;
-        if (pj.sounds[7 + j].engine == core::unit::Sampler) pj.sounds[7 + j].params[0] = (int16_t)found;   // lanes 8-10's sample
-    }
-}
 
 bool CardExport::close(bool keep) {
     if (keep) showBusy(app::Toast::Checking);   // (all of it is read back)
@@ -269,18 +258,13 @@ class BoardServices : public app::Services {
     }
     void auditionSlice(int s, int slice) override { instrument.auditionSlice(s, slice); }   // (cut from what is in memory: nothing to load)
     void previewPreset(int part, int preset) override {
-        // the preset's wavetable banks must be in memory before its notes start: load them now (tens of ms) and keep them while it plays
+        // a PRISM preset's card bank must be in memory before its notes start: load it now and keep it while it plays
         if (!app::presetLoad(preset)) return;   // its file (the sound) is read now: a few ms
-        int b[2];
-        app::presetBanks(preset, b);
-        memset(previewBanks, 0, sizeof(previewBanks));
-        for (int s = 0; s < 2; ++s)
-            if (b[s] >= 0) previewBanks[b[s] >> 3] = (uint8_t)(previewBanks[b[s] >> 3] | (1u << (b[s] & 7)));
         previewBanksUntil = HAL_GetTick() + 4000;
-        previewCardBank = -1;
+        previewCardBankCount = 0;
         if (app::presetEngine(preset) == core::unit::Prism) {
             int16_t v[cap::kSoundParams] = {}, colour[cap::kColourParams] = {};
-            if (app::applyPresetSound(core::unit::Prism, v, colour, preset)) previewCardBank = v[engines::prism::BANK];
+            if (app::applyPresetSound(core::unit::Prism, v, colour, preset)) previewCardBankCount = audio::addCardBanks(v, previewCardBanks, 0);
         }
         loadNeededWaves();
         instrument.previewPreset(part, preset);
@@ -297,6 +281,17 @@ class BoardServices : public app::Services {
         if (ok) app::presetsWriteIndex();
         return ok;
     }
+    // (a board session plays its own scenes: what the player had stays as it was)
+    bool keepWork(const app::Project& pj, const app::WorkPlace& at) override {
+        if (gRun) return false;
+        const uint32_t t0 = HAL_GetTick();
+        const bool ok = board::card.keepWork(pj, at, *samples);
+        gKeep.lastMs = HAL_GetTick() - t0;
+        if (gKeep.lastMs > gKeep.maxMs) gKeep.maxMs = gKeep.lastMs;
+        if (ok) ++gKeep.kept;
+        gKeep.inPass = true;
+        return ok;
+    }
     void takePeek(app::Project& pj) override {
         beforeLoad();
         pj = *scratchProject;
@@ -306,8 +301,7 @@ class BoardServices : public app::Services {
     __attribute__((noinline)) void loadFactory(int i, app::Project& pj) override {
         showBusy(app::Toast::Loading);
         beforeLoad();
-        app::makeFactoryProject(i, pj);
-        if (i == 0 && samples->count > firstCardSample) pickCardDrums(pj, *samples, firstCardSample);
+        app::makeFactoryRow(i, pj);
         afterLoad(pj);
     }
     __attribute__((noinline)) void loadStarter(uint16_t card, app::Project& pj) override {
@@ -383,7 +377,6 @@ static BoardServices services;
 static float blockLoad() { return (float)audioEngine.stats.last / (float)audioEngine.budgetCycles(); }
 static uint32_t tickMs() { return HAL_GetTick(); }
 
-// With the card's samples, the boot project's drum lanes (8-10) play the card's first kick, snare and closed hat.
 // The samples the pattern on screen (and a queued one) needs, loaded before they are played: a lane moved to the sampler part, a
 // sample picked with a knob, a sample lock.
 // One sample into the cache. If the cache is full, the samples the project no longer uses are dropped first; the samplers fade out for
@@ -409,34 +402,17 @@ static bool need(int i) {
     return r != board::Card::Load::NoCard;   // a bad file is marked and skipped, the rest still load
 }
 
-// ---- the wavetable banks the project plays (the OSC pages' WAVE 4 and up): into the arena, from /CATHODE/WT on the card
-
-// PRISM's card banks: the project's and a preview's, a few a pass (one bank is 32 KB from the card). Before the CATHODE banks, which may refuse.
+// ---- PRISM's card banks: the project's and a preview's, a few a pass (one bank is 32 KB from the card)
 constexpr int kCardBanksPerPass = 4;
 static void loadCardBanks(uint32_t now) {
     if (!cardBanks || recording()) return;
     int16_t ids[audio::kCardBanksWanted];
     int n = audio::cardBanksOf(*project, ids);
-    if ((int32_t)(previewBanksUntil - now) > 0 && previewCardBank >= 0) ids[n++] = previewCardBank;
+    if ((int32_t)(previewBanksUntil - now) > 0) for (int i = 0; i < previewCardBankCount; ++i) ids[n++] = previewCardBanks[i];
     for (int i = 0; i < kCardBanksPerPass && !cardBanks->want(ids, n); ++i) {}
 }
 
-static void loadNeededWaves() {
-    loadCardBanks(HAL_GetTick());
-    uint8_t bits[(app::kWaveBanks + 7) / 8];
-    audio::neededBanks(*project, bits);
-    const uint32_t now = HAL_GetTick();
-    if ((int32_t)(previewBanksUntil - now) > 0)
-        for (size_t i = 0; i < sizeof(bits); ++i) bits[i] |= previewBanks[i];
-    if (recording()) return;   // (a recording is in the free memory: nothing moves until it ends)
-    waveStore.setSlotLimit(board::card.pool().slotsThatFit());
-    waveStore.want(bits, now);
-    board::card.pool().useSlots(waveStore.highSlot());
-    if (waveStore.refused() != waveRefused) {
-        waveRefused = waveStore.refused();
-        if (waveRefused >= 0) ui->say(app::Toast::WaveMemoryFull);
-    }
-}
+static void loadNeededWaves() { loadCardBanks(HAL_GetTick()); }
 
 static void loadNeededSamples() {
     if (recording()) return;   // (a recording is in the free memory: nothing moves until it ends)
@@ -510,9 +486,6 @@ static void publishDebugStatus(uint32_t now) {
         m.starts = c.starts;
         m.startOnSumKc = (uint32_t)(c.noteOnSum / 1000u);
     }
-    m.waveSlots = (uint32_t)waveStore.slots();
-    m.waveResident = (uint32_t)waveStore.residentCount();
-    m.waveRefused = waveStore.refused();
     m.sdramFreeKb = (uint32_t)(memory::sdramHeapBytesFree() / 1024u);
     m.tilesSent = lcd.tilesSent;
     m.presentUs = lcd.lastPresentUs;
@@ -566,7 +539,7 @@ static int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) 
     const uint32_t mx = (uint32_t)((uint64_t)audioEngine.stats.max * 1000u / budget);
     const uint32_t avg = audioEngine.stats.count ? (uint32_t)(audioEngine.stats.sum * 1000u / audioEngine.stats.count / budget) : 0;
     const int n = snprintf(t, cap,
-        "Folly diagnostics (docs/BOARD_TESTING.md). Rewritten at every STOP while this file is on the card; delete it to stop.\r\n"
+        "Folly diagnostics (docs/BOARD_TESTING.md). Rewritten after every STOP while this file is on the card; delete it to stop.\r\n"
         "uptime_ms=%lu\r\ncore_hz=%lu\r\n"
         "optsr2=0x%08lx cpufreq_boost=%lu tcm_axi_shared=%lu\r\n"
         "fpdscr=0x%08lx fz=%lu dn=%lu\r\nisr_fpscr=0x%08lx fz=%lu dn=%lu\r\n"
@@ -577,6 +550,7 @@ static int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) 
         "codec_readback=0x%04x\r\n"
         "backdrops=%d skipped=%d kb=%lu load_ms=%lu\r\n"
         "kits=%d kits_skipped=%d\r\n"
+        "boot_ms=%lu boot_card_check_ms=%lu keeps=%lu keep_ms_last=%lu keep_ms_max=%lu keep_pass_ms_max=%lu play_delay_us_max=%lu\r\n"
         "soak running=%lu rounds=%lu/%lu megabytes=%lu card_checks=%lu error=%lu error_round=%lu error_detail=%lu\r\n"
         "staged stack_dtcm=%d nvic_audio_alone=%d codec_mclk_first=%d sd_clkdiv=%d sd_flow=%d cpu_520=%d fx_half_rate=%d lcd_pass_us=%lu\r\n",
         (unsigned long)now, (unsigned long)SystemCoreClock,
@@ -593,6 +567,8 @@ static int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) 
         (unsigned)dac.initReadbackMismatch,
         gBackdrops ? gBackdrops->count : 0, gBackdrops ? gBackdrops->skipped : 0, (unsigned long)(gBackdrops ? gBackdrops->bytes() / 1024u : 0), (unsigned long)gBackdropMs,
         gKits.count(), gKitsSkipped,
+        (unsigned long)gReadyMs, (unsigned long)gKeep.checkMs, (unsigned long)gKeep.kept, (unsigned long)gKeep.lastMs, (unsigned long)gKeep.maxMs,
+        (unsigned long)gKeep.maxPassMs, (unsigned long)(board::input.stats().maxPlayCycles / (SystemCoreClock / 1000000u)),
         (unsigned long)board::soakStatus.running, (unsigned long)board::soakStatus.rounds, (unsigned long)board::soakStatus.target,
         (unsigned long)board::soakStatus.megabytes, (unsigned long)board::soakStatus.cardChecks, (unsigned long)board::soakStatus.error,
         (unsigned long)board::soakStatus.errorRound, (unsigned long)board::soakStatus.errorDetail,
@@ -602,13 +578,12 @@ static int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) 
 }
 
 static void writeDiagFile(uint32_t now, uint32_t presentMaxUs) {
-    static char t[1024];
+    static char t[1280];
     const int n = formatDiag(t, sizeof(t), now, presentMaxUs);
     if (n > 0) board::card.rewriteIfPresent("NEMDIAG.TXT", t, (size_t)n);
 }
 
 // ---- a board session (board/Session.h): plays its run with no one at the keys, then appends a block to NEMDIAG.TXT and restarts
-static const board::SessionRun* gRun = nullptr;
 static int gRunIndex = 0, gRunCount = 0;
 static bool gRunDone = false;
 static board::BenchResult gBench{};   // (16 bytes)
@@ -626,13 +601,14 @@ struct SessionState {
     audio::Instrument::AheadCounts ahead0;
     bool settled = false;   // K4: the first second after PLAY is reported apart, then the worst rows restart
     uint32_t firstWorst = 0, firstMax = 0, firstOverruns = 0;
+    uint32_t stopDownAt = 0, stoppedAt = 0;   // by hand: when STOP went down, and when the playing last stopped (0: neither)
+    int voicesMax = 0;   // the most voices sounding at once over the run, all lanes (main-loop samples)
     char tourText[768];
 };
 static SessionState* gS = nullptr;
-static uint32_t gReadyMs = 0;   // HAL_GetTick when the main loop started
 
 // K2 (#183): the v10 project through the card. CRC-32 of the NMPJ bytes writeProject makes, before saving and after loading.
-struct NmpjCheck { int did = 0; bool ok = false, fellBack = false; int missing = 0; uint32_t bytes = 0, crc = 0, expect = 0; };   // did: 1 save, 2 load
+struct NmpjCheck { int did = 0; bool ok = false, fellBack = false; int missing = 0, reset = 0; uint32_t bytes = 0, crc = 0, expect = 0; };   // did: 1 save, 2 load
 static NmpjCheck* gNmpj = nullptr;
 constexpr int kK2Slot = app::kCardSlots - 1;   // the last card slot (PROJ30): K2 writes here
 struct CrcSink : app::ByteSink {
@@ -647,17 +623,22 @@ static uint32_t projectCrc(const app::Project& pj, uint32_t* bytes = nullptr) {
 }
 // the stress scene's effect variants (board/Session.h SessionFx)
 static void sessionFx(app::Project& pj, uint8_t fx) {
-    if (fx == board::FxComp || fx == board::FxFull) pj.fx.comp[0] = 1;
-    if (fx == board::FxChorus || fx == board::FxFull) {   // X10b: two send slots, so the chorus takes slot A (the delay leaves: the dearer pair, chorus + reverb, stays), every sound's send A at 40
+    const bool full = fx == board::FxFull || fx == board::FxFullLite;
+    if (fx == board::FxComp || full) pj.fx.comp[0] = 1;
+    if (fx == board::FxChorus || full) {   // X10b: two send slots, so the chorus takes slot A (the delay leaves: the dearer pair, chorus + reverb, stays), every sound's send A at 40
         pj.fx.slots[0] = app::SLOT_CHORUS;
         for (int p = 0; p < app::kFxParts; ++p) app::setSend(pj, p, 0, 40);
     }
-    if (fx == board::FxAmp || fx == board::FxFull) pj.fx.amp[0][0] = 1;
+    if (fx == board::FxAmp || full) {   // CRUNCH at DRIVE 50 on lane 1 (K6 on: the effects line's AMP LITE row)
+        constexpr int kCrunch = 2, kDrivePct = 50;   // FxParams.cpp kAmpModel, DRIVE
+        pj.fx.amp[0][0] = kCrunch;
+        pj.fx.amp[0][1] = kDrivePct;
+    }
     if (fx == board::FxReverbOnly || fx == board::FxReverbShort) for (int p = 0; p < app::kFxParts; ++p) app::setSend(pj, p, 0, 0);   // no delay send (the sound's COLOUR)
 }
 // before the Ui and the audio: save the scene (LoadSave), or, after a power-on, load the slot over it (LoadPowerOn)
 static void sessionCard() {
-    if (!(gRun->load & (board::LoadSave | board::LoadPowerOn)) || board::sessionAwaitingPower()) return;
+    if (!(gRun->load & (board::LoadSave | board::LoadPowerOn | board::LoadOldProject)) || board::sessionAwaitingPower()) return;
     gNmpj = new NmpjCheck;
     NmpjCheck& c = *gNmpj;
     if (gRun->load & board::LoadSave) {
@@ -671,6 +652,7 @@ static void sessionCard() {
     app::Project* scratch = new app::Project;
     c.ok = board::card.loadSlot(kK2Slot, *project, *scratch, *samples, c.missing);
     delete scratch;
+    c.reset = app::cathodeSoundsReset();
     c.fellBack = board::card.loadFellBack();
     c.crc = projectCrc(*project, &c.bytes);
 }
@@ -683,7 +665,7 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
     char* tourText = gS->tourText;
     constexpr int kTourText = (int)sizeof(SessionState::tourText);
     // the panel map's pages (app/modes/Views.cpp), one each: each key opens its page from the last (UNDO stands where SONG was: a screen that stays)
-    static const app::Key kTour[] = {app::Key::Sub, app::Key::Flt1, app::Key::Flt2, app::Key::Glob, app::Key::ModK, app::Key::SongK, app::Key::Mixer, app::Key::File};
+    static const app::Key kTour[] = {app::Key::Sub, app::Key::Flt1, app::Key::Flt2, app::Key::Mixer, app::Key::ModK, app::Key::SongK, app::Key::File, app::Key::PartK};
     static const char* const kTourName[] = {"STEP", "SOUND_OSC1", "SOUND_FLT1", "MIXER", "FX", "SONG", "PROJECT", "BROWSE"};   // (names kept: the board logs compare by them)
     constexpr int kTourSteps = (int)(sizeof(kTour) / sizeof(kTour[0]));
     if (gRunDone) {
@@ -706,6 +688,7 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
         if (byHand && !transport.playing) return;   // K5: the run starts at the person's PLAY
         instrument.setAutoDegrade(gRun->governor != 0);
         instrument.effects().setReverbProbe(gRun->fx == board::FxReverbShort ? 1 : 0);
+        instrument.effects().setAmpLiteProbe(gRun->fx == board::FxFullLite);
         if (!byHand) sessionKey(app::Key::Play);
         startAt = lastBrowse = lastTurn = lastTour = now;
         sec0 = instrument.sectionCycles();
@@ -717,9 +700,28 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
         gLcdPassUs = gRun->passUs;
         lcd.resetSplit();
         phase = 1;
+#if DBOY_DEBUG_HOOK
+        constexpr uint32_t kSoakRounds = 300;   // docs/BOARD_TESTING.md #70
+        if (gRun->load & board::LoadSoak) board::soakStart(kSoakRounds);
+#endif
         return;
     }
     if (phase != 1) return;
+    bool handDone = false;
+    if (byHand) {   // STOP held 3 s ends it; a stopped player is told so, and nothing covers their screen while they play
+        constexpr uint32_t kHoldMs = 3000, kQuietMs = 8000;
+        if (!board::input.stopHeld()) gS->stopDownAt = 0;
+        else if (!gS->stopDownAt) gS->stopDownAt = now;
+        handDone = gS->stopDownAt && now - gS->stopDownAt >= kHoldMs;
+        if (transport.playing) gS->stoppedAt = 0;
+        else if (!gS->stoppedAt) gS->stoppedAt = lastSay = now;
+        else if (now - lastSay >= kQuietMs) { lastSay = now; ui->say(app::Toast::RunHoldStop); }
+    }
+    {
+        int v = 0;
+        for (int p = 0; p < app::kSounds; ++p) v += instrument.activeVoices(p);
+        if (v > gS->voicesMax) gS->voicesMax = v;
+    }
     if (!gS->settled && now - startAt >= 1000) {   // a first note's one-off work stays out of the steady worst block and load_max
         gS->settled = true;
         gS->firstWorst = (uint32_t)instrument.worstBlock().total;
@@ -752,7 +754,11 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
         lcd.resetSplit();
         sessionKey(kTour[tour++]);
     }
-    if (now - startAt < (uint32_t)gRun->secs * 1000u && !(byHand && !transport.playing)) return;   // by hand: STOP ends the run
+    bool soakDone = false;
+#if DBOY_DEBUG_HOOK
+    soakDone = (gRun->load & board::LoadSoak) && !board::soakStatus.running;
+#endif
+    if (now - startAt < (uint32_t)gRun->secs * 1000u && !handDone && !soakDone) return;
 
     phase = 2;
     const audio::Instrument::SectionCycles sec = instrument.sectionCycles();   // before STOP: the playing part only
@@ -762,7 +768,7 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
     char* t = new char[kText];   // SDRAM; the board restarts right after
     int n = snprintf(t, kText, "\r\n=== %s run %d/%d \"%s\" mhz=%u nvic_alone=%u scene=%s governor=%u load=%u secs=%u pass_us=%u fx=%u\r\n",
                      board::sessionId(), gRunIndex + 1, gRunCount, gRun->name, (unsigned)gRun->mhz, (unsigned)gRun->nvicAlone,
-                     gRun->scene == board::SessionScene::Stress ? "stress" : gRun->scene == board::SessionScene::Demo ? "demoset" : gRun->scene == board::SessionScene::DemoV0 ? "demov0" : gRun->scene == board::SessionScene::DemoFull ? "demofull" : "demo", (unsigned)gRun->governor, (unsigned)gRun->load, (unsigned)gRun->secs,
+                     gRun->scene == board::SessionScene::Stress ? "stress" : gRun->scene == board::SessionScene::Demo ? "demoset" : gRun->scene == board::SessionScene::DemoV0 ? "demov0" : gRun->scene == board::SessionScene::DemoFull ? "demofull" : gRun->scene == board::SessionScene::StressVoices ? "voices" : "demo", (unsigned)gRun->governor, (unsigned)gRun->load, (unsigned)gRun->secs,
                      (unsigned)gRun->passUs, (unsigned)gRun->fx);
     n += formatDiag(t + n, kText - n, now, presentMaxUs);
     // what each part cost while it played, in the cost model's unit (a plain lean voice: cost::lean_table::kPlainCycles a sample)
@@ -800,6 +806,7 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
                       (unsigned long)((uint64_t)gS->firstWorst * 100u / ((uint64_t)cost::lean_table::kPlainCycles * I2S_BLOCK_SIZE)),
                       (unsigned long)(fm / 10u), (unsigned long)(fm % 10u), (unsigned long)gS->firstOverruns);
     }
+    n += snprintf(t + n, kText - n, "voices max=%d pool=%d\r\n", gS->voicesMax, cap::kVoices);
     auto cb = [&](uint64_t c) { return (unsigned long)(c * 100u / unit); };
     n += snprintf(t + n, kText - n, "worst_block units_x100 total=%lu", cb(wb.total));
     for (int p = 0; p < app::kSounds; ++p) n += snprintf(t + n, kText - n, " %s=%lu", app::kPartName[p], cb(wb.sec.part[p]));
@@ -820,8 +827,8 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
     }
     {   // K6 (#408): the governor's level changes from 1 s on, and the blocks at each level (0 = everything on)
         const audio::Instrument::LevelTrace& lt = instrument.levelTrace();
-        n += snprintf(t + n, kText - n, "governor changes=%lu blocks_at", (unsigned long)lt.changes);
-        for (int i = 0; i < audio::Instrument::kTraceLevels; ++i) n += snprintf(t + n, kText - n, " %d=%lu", i, (unsigned long)lt.blocks[i]);
+        n += snprintf(t + n, kText - n, "governor changes=%lu deepest=%d blocks_at", (unsigned long)lt.changes, lt.deepest);
+        for (int i = 0; i < audio::Instrument::kTraceLevels; ++i) n += snprintf(t + n, kText - n, " %d%s=%lu", i, i == audio::Instrument::kTraceLevels - 1 ? "+" : "", (unsigned long)lt.blocks[i]);   // (the last also counts deeper)
         n += snprintf(t + n, kText - n, "\r\n");
     }
     {   // audit fix 4: storage timing (Card::IoStats: board-session builds), boot to ready, the SD clock this build runs
@@ -838,10 +845,10 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
     n += snprintf(t + n, kText - n, "sample_cache_kb size=%lu used=%lu\r\n", (unsigned long)(board::card.cacheBytes() / 1024u),
                   (unsigned long)(board::card.cacheUsedBytes() / 1024u));
     if (gNmpj)   // K2: the project through the card (crc: CRC-32 of the NMPJ bytes; a load's expect is the same scene built fresh)
-        n += snprintf(t + n, kText - n, "nmpj %s ok=%d slot=%d bytes=%lu crc=%08lx expect=%08lx match=%d missing=%d fell_back=%d power_on=%d\r\n",
+        n += snprintf(t + n, kText - n, "nmpj %s ok=%d slot=%d bytes=%lu crc=%08lx expect=%08lx match=%d missing=%d fell_back=%d power_on=%d cathode_reset=%d\r\n",
                       gNmpj->did == 1 ? "save" : "load", gNmpj->ok ? 1 : 0, kK2Slot + 1, (unsigned long)gNmpj->bytes, (unsigned long)gNmpj->crc,
                       (unsigned long)gNmpj->expect, gNmpj->did == 2 && gNmpj->crc == gNmpj->expect ? 1 : 0, gNmpj->missing, gNmpj->fellBack ? 1 : 0,
-                      board::sessionPoweredOn() ? 1 : 0);
+                      board::sessionPoweredOn() ? 1 : 0, gNmpj->reset);
     else if (gRun->load & board::LoadPowerOn)
         n += snprintf(t + n, kText - n, "nmpj load skipped: no power cycle within 3 min (power_on=0)\r\n");
     // the keys (S07): events since PLAY, and the longest wait from a keypad interrupt to its read since boot (µs at this clock)
@@ -930,8 +937,12 @@ int main() {
 
     // NEMRUN.TXT: a board session (board/Session.h, docs/BOARD_TESTING.md). It may restart the board into the run's clock and NVIC layout.
     gRun = cardOk ? board::sessionBegin(gRunIndex, gRunCount, gRunDone) : nullptr;
-    if (gRun && gRun->scene == board::SessionScene::Stress) {
-        app::makeStressProject(*project);
+    board::Card::Work work = board::Card::Work::None;
+    app::WorkPlace workAt{app::kNoSlot, 0, false};
+    int workMissing = 0;
+    if (gRun && (gRun->scene == board::SessionScene::Stress || gRun->scene == board::SessionScene::StressVoices)) {
+        if (gRun->scene == board::SessionScene::StressVoices) app::makeVoiceStressProject(*project);
+        else app::makeStressProject(*project);
         sessionFx(*project, gRun->fx);
     }
     else if (gRun && gRun->scene == board::SessionScene::Demo) app::makeDemo(*project);   // the demo set (D02), as boot loads it
@@ -941,7 +952,18 @@ int main() {
     }
     else if (gRun && gRun->scene == board::SessionScene::DemoV0) app::makeDemoV0(*project);   // DEMO V0 (the demo play-through's project)
     else if (gRun) app::makeFactoryProject(0, *project);   // DEMO, on the built-in drums: the same scene on every card
-    else app::makeDemo(*project);   // L17: with no project to resume, the demo set (resume comes with the file streams)
+    else {   // L17: the last song, as it was at the last stop; with none, or SHIFT held at power-on, the demo set
+        board::input.collect();
+        if (cardOk && !board::input.shiftHeld()) work = board::card.loadWork(*project, *scratchProject, *samples, workAt, workMissing);
+        if (work != board::Card::Work::Loaded) {
+            app::makeDemo(*project);
+            workAt = {-app::kFactoryProjects, 0, false};
+        }
+        const uint32_t checkFrom = HAL_GetTick();
+        if (cardOk) board::card.checkCard();   // (now, behind the start-up picture: the first keep must not stall a set)
+        gKeep.checkMs = HAL_GetTick() - checkFrom;
+        splashStep();
+    }
     if (gRun) sessionCard();
     gCardOk = cardOk;
     gPhrases.init(new app::Phrase[cap::kPhraseBank], cap::kPhraseBank);
@@ -951,21 +973,14 @@ int main() {
     gHot.init(new app::HotSound[cap::kHotSet], cap::kHotSet);
     gHot.fill(*project, gAlts);
     ui = new app::Ui(*project, transport, *samples, services);
+    ui->startedOn(workAt);
+    if (work == board::Card::Work::Damaged) ui->say(app::Toast::WorkUnreadable);
+    else if (work == board::Card::Work::Loaded && workMissing) ui->say(app::Toast::SamplesMissing, workMissing);
+    else if (work == board::Card::Work::Loaded) ui->say(app::Toast::Resumed, project->name);
     splashStep();
     if (presets.ignored > 0) {
         ui->say(app::Toast::PresetsIgnored, presets.ignored);
     }
-
-    // the CATHODE DSP's settings (CMake options), before any engine is prepared
-    nemesis::dsp::CathodeOscCore::setLazyMacro(true);   // the 27 KB-per-slot Plaits blocks only when a slot uses Macro
-    nemesis::dsp::fork::Config::idleMatrixSkip = DBOY_IDLE_MATRIX_VALUE != 0;
-    nemesis::dsp::fork::Config::skipSilentSlots = DBOY_SKIP_SILENT_SLOTS_VALUE != 0;
-    nemesis::dsp::fork::Config::filterOversample = DBOY_FILTER_OVERSAMPLE_VALUE;
-    nemesis::dsp::fork::Config::pdOversample = DBOY_PD_OVERSAMPLE_VALUE;
-    nemesis::dsp::fork::Config::driveOversample = DBOY_DRIVE_OVERSAMPLE_VALUE;
-    nemesis::dsp::fork::Config::classicOversample = DBOY_CLASSIC_OVERSAMPLE_VALUE;
-    nemesis::dsp::fork::Config::stereoTwin = DBOY_STEREO_TWIN_VALUE != 0;
-    nemesis::dsp::fork::Config::lanes = false;   // no NEON on the M7: never prepare the lane groups
 
     instrument.init(AUDIO_SAMPLE_RATE, *project, transport, *samples);
     instrument.setCycleCounter(perf::cycles);   // the per-section CPU numbers (the debug mailbox, the CPU meter)
@@ -980,15 +995,7 @@ int main() {
             app::setBankNames([](int id) { return cardBanks->name(id); });   // BANK knobs show the pack's names
         }
     }
-    // the memory the samples and up to six wavetable banks (about 1 MB each) share: a bank only takes its share while a part plays it
-    {
-        const int onCard = board::card.scanWaves();
-        const size_t slotBytes = audio::WaveStore::slotSamples() * sizeof(nemesis::dsp::Real);
-        int slots = onCard < audio::WaveStore::kMaxSlots ? onCard : audio::WaveStore::kMaxSlots;
-        void* arena = nullptr;
-        board::card.openPool(slotBytes, slots, arena);
-        if (slots > 0) waveStore.init(reinterpret_cast<nemesis::dsp::Real*>(arena), slots, nullptr, &instrument.sharedTables(), &board::card.waves());
-    }
+    board::card.openPool();   // the samples' memory: what SDRAM has left
     splashStep();   // the last stone: the arch is closed
     instrument.setMidi(&midi::rxQueue, midi::send);   // the lanes play and send on their MIDI channels (PROJECT, view 2)
     instrument.setControlOut(&midiControlQueue);      // PC, CC69 and the effects' CCs come back to the loop (midi/ControlMap.h)
@@ -1015,6 +1022,7 @@ int main() {
     bool screenDark = false;   // the screen saver has the display off
     uint32_t presentMaxUs = 0;   // the slowest frame since boot, for the diagnostics file
     bool wasPlaying = false;
+    uint32_t diagAt = 0, passFrom = HAL_GetTick();   // diagAt: when the diagnostics file is due (0: it is not)
     board::debugHookInit();
 #if DBOY_DEBUG_HOOK
     board::debugMail.optsr2 = FLASH->OPTSR2_CUR;   // boost + TCM/AXI split as the option bytes stand (docs/HARDWARE_AUDIT.md, playbook step 3)
@@ -1032,13 +1040,12 @@ int main() {
     gReadyMs = HAL_GetTick();   // boot to the main loop (storage row, audit fix 4)
     while (true) {
         const uint32_t now = HAL_GetTick();
+        if (gKeep.inPass && now - passFrom > gKeep.maxPassMs) gKeep.maxPassMs = now - passFrom;
+        gKeep.inPass = false;
+        passFrom = now;
         board::input.poll(*ui);   // = collect() + drain(): every pass, also while a frame is going out over several (the events play at once)
 #if DBOY_DEBUG_HOOK
-#if DBOY_LEAN
-        board::debugHookService(*ui, *project, [](bool on) { instrument.setAutoDegrade(on); }, [](bool on) { instrument.requestLean(on); }, *canvas);   // events from the script on the computer (tools/board_script.py)
-#else
-        board::debugHookService(*ui, *project, [](bool on) { instrument.setAutoDegrade(on); }, nullptr, *canvas);
-#endif
+        board::debugHookService(*ui, *project, [](bool on) { instrument.setAutoDegrade(on); }, *canvas);   // events from the script on the computer (tools/board_script.py)
 #endif
 #if DBOY_DEBUG_HOOK
         board::soakStep(*project, *scratchProject, *samples);
@@ -1092,7 +1099,9 @@ int main() {
         }
         if (frameOut && lcd.lastPresentUs > presentMaxUs) presentMaxUs = lcd.lastPresentUs;
         if (gRun || gRunDone) sessionService(now, presentMaxUs);   // a board session drives itself, and writes its own blocks
-        else if (wasPlaying && !transport.playing) writeDiagFile(now, presentMaxUs);   // STOP: the opt-in diagnostics file (docs/BOARD_TESTING.md)
+        else if (transport.playing) diagAt = 0;
+        else if (wasPlaying) diagAt = (now + kDiagAfterMs) | 1u;
+        else if (diagAt && (int32_t)(now - diagAt) >= 0) { diagAt = 0; writeDiagFile(now, presentMaxUs); }   // after a STOP: the opt-in diagnostics file (docs/BOARD_TESTING.md)
         wasPlaying = transport.playing;
         if (board::leds.update(*ui, instrument.peak(0), instrument.peak(1))) instrument.clearPeaks();   // the peaks since the last update
         if (now - lastBlink >= 500) { lastBlink = now; LED2_TOGGLE; }   // heartbeat: the main loop is alive

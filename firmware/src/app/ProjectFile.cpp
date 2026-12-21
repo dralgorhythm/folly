@@ -26,10 +26,12 @@ uint32_t crc32(const void* data, size_t len, uint32_t crc) {
 
 // The project file is NMPJ (v10 below), written and read with the registries. DBPJ, the file before the flip, has no importer (sequencing-plan
 // decision 5): its reader went with the type flip (X04).
-// Until CATHODE and the sampler are registry rows (X04 phase 2), the registries don't know their ranges: today's page tables clamp them here,
-// and the one-heavy-filter rule is kept as the knobs keep it (a file from elsewhere may break it): FILTER 2 falls back.
+// Until the sampler is a registry row (X04 phase 2), the registries don't know its ranges: today's page tables clamp them here.
+static int gCathodeReset = 0;
+int cathodeSoundsReset() { return gCathodeReset; }
+
 static void sanitizeTodaysPages(Project& pj) {
-    static const uint8_t kSynthIds[kSynthPages] = {PG_OSC1, PG_OSC2, PG_SUB, PG_FLT1, PG_FLT2, PG_GRIT, PG_AMP, PG_MOD, PG_GLOB};
+    gCathodeReset = 0;
     auto clampPage = [](int16_t* v, int page) {
         for (int i = 0; i < kParamsPerPage; ++i) {
             const ParamDef& d = pageDef(page).p[i];
@@ -40,10 +42,14 @@ static void sanitizeTodaysPages(Project& pj) {
     };
     for (int i = 0; i < kSounds; ++i) {
         Sound& so = pj.sounds[i];
-        if (so.engine == core::unit::Cathode) {
-            for (int g = 0; g < kSynthPages; ++g) clampPage(so.params + g * kParamsPerPage, kSynthIds[g]);
-            const cost::VoiceDesc d = descOf(pj, i);
-            if (!cost::heavyRuleOk(d)) so.params[PG_FLT2 * kParamsPerPage + 0] = (int16_t)menuOf(cost::lightFallback(d.f2));
+        if (so.engine == core::unit::Cathode) {   // CATHODE is gone (N-C5 #368): its sound comes back as PRISM at its defaults, the rest of the lane as saved
+            Sound fresh;
+            makeSound(fresh, core::unit::Prism, engines::paramsOf);
+            memcpy(so.params, fresh.params, sizeof so.params);
+            so.engine = core::unit::Prism;
+            so.preset = -1;
+            for (Ground& g : pj.grounds) clearLaneEngineLocks(g, i);   // (CATHODE's locks would land on PRISM's same indices)
+            ++gCathodeReset;
         } else if (so.engine == core::unit::Sampler) {
             for (int g = 0; g < kLanePages; ++g) clampPage(so.params + g * kParamsPerPage, kLanePageIds[g]);
             clampPage(so.params + PG_GLOB * kParamsPerPage, PG_GLOB);
@@ -208,7 +214,9 @@ void putMeta(Out& o, const Project& pj) {
     o.u8(pj.tempLand);
     for (uint16_t id : pj.hand) o.u16(id);   // (appended: an older file loads an empty hand)
     o.u8(pj.kit);   // (appended: an older file loads no kit, so no role alternates)
+    o.u8(pj.clock);   // (appended: an older file kept it on its sounds, see oldClock)
 }
+constexpr uint8_t kNoClock = 0xff;   // META had no CLOCK: an older file
 void getMeta(Cur& c, Project& pj) {
     const int len = c.u8(-1);
     if (len >= 0) {
@@ -229,6 +237,13 @@ void getMeta(Cur& c, Project& pj) {
     pj.tempLand = (uint8_t)c.u8(pj.tempLand);
     for (uint16_t& id : pj.hand) id = (uint16_t)c.u16(id);
     pj.kit = (uint8_t)c.u8(pj.kit);
+    pj.clock = (uint8_t)c.u8(kNoClock);
+}
+// An older file's CLOCK: on its first sound's GLOBAL page, which only CATHODE and the sampler have (another engine's file never held it: INT).
+uint8_t oldClock(const Project& pj) {
+    const Sound& s = pj.sounds[0];
+    const int v = s.engine == core::unit::Cathode || s.engine == core::unit::Sampler ? s.params[PG_GLOB * kParamsPerPage + 4] : 0;
+    return (uint8_t)clampi(v, lim::kClock.lo, lim::kClock.hi);
 }
 
 // ---- KIT: one record per lane's sound
@@ -856,6 +871,7 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
     }
     if (!in.ok || body.left != 0 || in.crc != h.crc) return false;
     if (lib && samples) remap(scratch);
+    if (scratch.clock == kNoClock) scratch.clock = oldClock(scratch);   // (before CATHODE's lanes become PRISM's)
     sanitize(scratch, paramsOf);
     tidy(scratch);
     out = scratch;

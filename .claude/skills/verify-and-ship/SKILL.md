@@ -25,7 +25,7 @@ them, read them, and ship. Canonical process doc: `docs/WORKFLOW.md`.
    ```
 4. **Full gate** (before a release / anything touching DSP, WASM, or ARM):
    ```sh
-   tools/check_all.sh             # + DSP fork vs upstream, WASM/headless-Chrome, ARM build
+   tools/check_all.sh             # + WASM/headless-Chrome, ARM build
    ```
    A step whose toolchain/artifact is absent (no `ref/upstream`, no `web/www/drumboy.wasm`,
    no `firmware/build`) **fails** the run; `--allow-skip` accepts a partial run, which is not
@@ -85,10 +85,7 @@ green **with no change to the references**.
   that moves a few pixels on an x86 build without it is this, not your change.
 - **Not caught by `check_all.sh` on macOS:** a missing `<cmath>`/`<math.h>` include
   that only breaks the Linux build. Add includes yourself; confirm on another system.
-- **Not caught by anything: a WAV from the wrong voice.** The plain `render_song` plays the
-  CATHODE fork (engines fall back to its default sine), not the board. Audio for ears or
-  judgement comes from a `DBOY_LEAN` build (`render_song_lean`, `demo_listen`, `lean_bench`);
-  name the binary and commit beside the WAV (AGENTS house style).
+- **Label shared WAVs.** Name the binary and commit beside any WAV shared for ears (AGENTS house style).
 
 ## Firmware / hardware-touching changes
 

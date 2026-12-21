@@ -110,8 +110,8 @@ static constexpr ModeView kModeViews[] = {
     {drawStepMode, 0xe8a640, "STEP"},
     {drawSound,    0x5cb8b0, "SOUND"},   // accent overridden per sound page by accent() below
     {drawMixer,    0x9cc87a, "MIX"},
-    {drawBrowse,   0xd08a50, "BROWSE"},
-    {drawProject,  0xd8ccb8, "MEMORY"},
+    {drawBrowse,   0xd08a50, "SOUNDS"},
+    {drawProject,  0xd8ccb8, "PROJECTS"},
     {drawPlay,     0xa8c4c8, "SONG"},    // (Mode::Song is unreachable since L11: a placeholder row keeps the table in enum order)
     {drawFx,       0xa894d0, "FX"},
     {drawSave,     0xd08a50, "SAVE"},
@@ -319,8 +319,11 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     else if (ui.lockOpen()) { name.add("LOCK L").num(ui.lockLane() + 1).add(" S").num(ui.lockIdx() + 1); nameC = kLock; }
     else if (pl != Place::Count) {
         name.add(viewOf(pl).name);
-        const char* c = app::keymap::capOf(viewOf(pl).key);
-        if (c && strcmp(c, viewOf(pl).name) != 0) cap.add(GLYPH_DOT).add(c);
+        if (const app::keymap::Cap* c = app::keymap::capRow(viewOf(pl).key)) {   // (two keys print the same: which one)
+            cap.add(GLYPH_DOT);
+            if (c->at) cap.add(c->at).ch(' ');
+            cap.add(c->print);
+        }
         // STEP: what the lane keys do here (H04c; K5: every control says what it is): a KEY or CHORD lane's notes, a FREE lane's steps, the tracker's lanes
         if (pl == Place::Step) keys.add(GLYPH_DOT "KEYS: ").add(ui.tracker() ? "LANES" : ui.noteLane() ? "NOTES" : "STEPS");
     } else {
@@ -767,7 +770,7 @@ static void drawPopover(Canvas& cv, const Ui& ui, uint32_t acc, const Box& b) {
         else if (slice > 0) v.num(slice);
         else v.add("AUTO");
         pr.line(4, "SLICE", v.c_str(), slice > 0 ? kLock : kRoVal, nullptr);
-        if (foot.empty()) { if (st.chord) foot.add("PLAYS A CHORD: ").add(kChords[st.chord].name); else foot.add("SHIFT + STEP SAMPLE: ANOTHER FOLDER"); }
+        if (foot.empty()) { if (st.chord) foot.add("PLAYS A CHORD: ").add(kChords[st.chord].name); else foot.add(GLYPH_SHIFT " + STEP SAMPLE: ANOTHER FOLDER"); }
     } else {
         int notes[kMaxChordNotes];
         const int n = stepPitches(pj, ln, smp, st, notes);
@@ -893,7 +896,7 @@ static double waveAt(int w, double ph, int amt, int shp) {
     double d = 0.5 + (amt / 127.0) * (shp / 127.0 - 0.5);
     d = d < 0.0001 ? 0.0001 : d > 0.9999 ? 0.9999 : d;
     const double wp = w == 0 ? (ph < d ? 0.5 * ph / d : 0.5 + 0.5 * (ph - d) / (1 - d)) : ph;
-    if (w == 0) return sin(2 * M_PI * wp);
+    if (w == 0) return sinf(2 * M_PI * wp);
     if (w == 1) return 1 - 4 * fabs(ph - 0.5);
     if (w == 2) return 2 * ph - 1;
     return ph < 0.5 ? 1 : -1;
@@ -1013,13 +1016,13 @@ static void drawDescFace(Canvas& cv, const Ui& ui, uint32_t acc) {
         auto v = [&](int i) { return pos >= 0 ? lockValue(ui.pattern(), pos, (uint8_t)(kLockColour + i), so.colour[i]) : so.colour[i]; };
         const int f = v(col::FILTER);
         const bool on = f < -10 || f > 10, hp = f > 0;
-        const double fc = hp ? 20.0 * pow(2.0, 10.0 * f * 0.001) : 20000.0 * pow(2.0, 10.0 * f * 0.001);
-        const double q = 0.7071 * pow(2.0, 4.0 * v(col::RESO) * 0.001);
+        const double fc = hp ? 20.0 * powf(2.0, 10.0 * f * 0.001) : 20000.0 * powf(2.0, 10.0 * f * 0.001);
+        const double q = 0.7071 * powf(2.0, 4.0 * v(col::RESO) * 0.001);
         int16_t ys[kWidth + 1];
         for (int x = 0; x < kWidth; ++x) {
-            const double hz = 20 * pow(1000, (double)x / W), r = hp ? fc / hz : hz / fc;   // a high pass is the low pass mirrored
+            const double hz = 20 * powf(1000, (double)x / W), r = hp ? fc / hz : hz / fc;   // a high pass is the low pass mirrored
             const double m = on ? 1.0 / sqrt((1 - r * r) * (1 - r * r) + (r / q) * (r / q)) : 1.0;
-            const double db = 20 * log10(m > 1e-4 ? m : 1e-4);
+            const double db = 20 * log10f(m > 1e-4 ? m : 1e-4);
             double y = H - 70 - (db + 40) * 4;
             y = y < 24 ? 24 : y > H - 20 ? H - 20 : y;
             ys[x] = (int16_t)(T + jr(y));
@@ -1095,19 +1098,19 @@ static void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
         const double q = 0.5 + pg[2] / 127.0 * 16, fc = cutHz(pg[1]);
         const int ty = pg[0];
         auto mag = [&](double hz) {
-            const double w0 = 2 * M_PI * fc / 48000, w = 2 * M_PI * hz / 48000, alpha = sin(w0) / (2 * q), cw = cos(w0);
+            const double w0 = 2 * M_PI * fc / 48000, w = 2 * M_PI * hz / 48000, alpha = sinf(w0) / (2 * q), cw = cosf(w0);
             double b0, b1, b2;
             const double a0 = 1 + alpha, a1 = -2 * cw, a2 = 1 - alpha;
             if (ty == 2) { b0 = (1 + cw) / 2; b1 = -(1 + cw); b2 = b0; }
             else if (ty == 1) { b0 = alpha; b1 = 0; b2 = -alpha; }
             else if (ty == 3 && page != PG_SFLT) { b0 = 1; b1 = -2 * cw; b2 = 1; }
             else { b0 = (1 - cw) / 2; b1 = 1 - cw; b2 = b0; }
-            const double cw1 = cos(w), sw1 = sin(w), cw2 = cos(2 * w), sw2 = sin(2 * w);
+            const double cw1 = cosf(w), sw1 = sinf(w), cw2 = cosf(2 * w), sw2 = sinf(2 * w);
             const double nr = b0 + b1 * cw1 + b2 * cw2, ni = -(b1 * sw1 + b2 * sw2), dr = a0 + a1 * cw1 + a2 * cw2, di = -(a1 * sw1 + a2 * sw2);
             return sqrt((nr * nr + ni * ni) / (dr * dr + di * di));
         };
         for (int x = 0; x < kWidth; ++x) {
-            const double hz = 20 * pow(1000, (double)x / W), m = mag(hz), db = 20 * log10(m > 1e-4 ? m : 1e-4);
+            const double hz = 20 * powf(1000, (double)x / W), m = mag(hz), db = 20 * log10f(m > 1e-4 ? m : 1e-4);
             double y = H - 70 - (db + 40) * 4;
             y = y < 24 ? 24 : y > H - 20 ? H - 20 : y;
             ys[x] = (int16_t)(T + jr(y));
@@ -1117,7 +1120,7 @@ static void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
         static const int kHz[3] = {100, 1000, 10000};
         static const char* const kHzNames[3] = {"100", "1k", "10k"};
         for (int k = 0; k < 3; ++k)
-            cv.text(F::kDisplay600_16, jr(log(kHz[k] / 20.0) / log(1000.0) * W) + 4, T + textTopFromBaseline(F::kDisplay600_16, H - 6), kHzNames[k], kDim);
+            cv.text(F::kDisplay600_16, jr(logf(kHz[k] / 20.0) / logf(1000.0) * W) + 4, T + textTopFromBaseline(F::kDisplay600_16, H - 6), kHzNames[k], kDim);
         t.add(page == PG_SFLT ? (ty == 1 ? "BP" : ty == 2 ? "HP" : "LP") : kModels[ty]).add("  ").num(jr(fc)).add(" Hz");
         if (f2off) t.add("  OFF");
         caption(cv, t.c_str());
@@ -1145,8 +1148,8 @@ static void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
         caption(cv, t.c_str());
     } else if (page == PG_GRIT) {
         const int bits = pg[0];
-        const double lv = pow(2, bits - 1);
-        path([&](double tt) { const double s = sin(2 * M_PI * tt * 2); return mid - amp * (floor(s * lv + 0.5) / lv); });
+        const double lv = powf(2, bits - 1);
+        path([&](double tt) { const double s = sinf(2 * M_PI * tt * 2); return mid - amp * (floor(s * lv + 0.5) / lv); });
         t.num(bits).add(" BIT  ").add(pg[1] > 0 ? "COMPANDED" : "LINEAR");
         caption(cv, t.c_str());
     } else if (page == PG_MOD) {
@@ -1594,7 +1597,7 @@ static void drawExport(Canvas& cv, const Ui& ui, uint32_t acc) {
         cv.text(F::kMono400_16, 32, 372, "No sound while it works. STOP gives up.", kDim);
         return;
     }
-    cv.text(F::kMono600_18, 32, 300, ui.exportKind() == EXPORT_MIDI ? "OK starts. What plays plays on." : "OK starts. No sound while it works, and STOP gives up.", kInk);
+    cv.text(F::kMono600_18, 32, 300, ui.exportKind() == EXPORT_MIDI ? GLYPH_OK " starts. What plays plays on." : GLYPH_OK " starts. No sound while it works, and " GLYPH_STOP " gives up.", kInk);
     if (ui.exportNote()[0]) cv.text(F::kMono400_16, 32, 340, ui.exportNote(), acc);
 }
 
@@ -1650,7 +1653,7 @@ static void drawHarmony(Canvas& cv, const Ui& ui, uint32_t acc) {
         cv.text(F::kMono400_16, x + sw / 2, sy + 46, borrow ? "BORROW" : name.c_str(), on ? kDark : kDim, Align::Center);
     }
     t.clear();
-    t.add("SHIFT + ").add(app::keymap::capOf(Key::Left)).ch(' ').add(app::keymap::capOf(Key::Right)).add(" picks a slot" GLYPH_DOT);
+    t.add(GLYPH_SHIFT " + ").add(app::keymap::capOf(Key::Left)).ch(' ').add(app::keymap::capOf(Key::Right)).add(" picks a slot" GLYPH_DOT);
     t.add(app::keymap::capOf(Key::Up)).ch(' ').add(app::keymap::capOf(Key::Down)).add(" its chord" GLYPH_DOT).add(app::keymap::capOf(Key::Ok)).add(" borrows");
     cv.text(F::kMono400_16, 32, 380, t.c_str(), kDim);
 }
@@ -1716,8 +1719,8 @@ static void drawTape(Canvas& cv, int x, int y, int w, int h, uint32_t col, const
 static void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     if (ui.projSub() == 2) { drawExport(cv, ui, acc); return; }
     cv.text(F::kDisplay600_16, 32, 102, "PROJECTS", kDim, Align::Left, kLs04);
-    const Run runs[] = {{&F::kMono400_16, "ROW picks a project" GLYPH_DOT, kInk, 0}, {&F::kMono600_18, "OK", kInk, 0}, {&F::kMono400_16, " loads" GLYPH_DOT, kInk, 0},
-                         {&F::kMono600_18, "SHIFT + OK", kInk, 0}, {&F::kMono400_16, " saves" GLYPH_DOT, kInk, 0},
+    const Run runs[] = {{&F::kMono400_16, "ROW picks a project" GLYPH_DOT, kInk, 0}, {&F::kMono600_18, GLYPH_OK, kInk, 0}, {&F::kMono400_16, " loads" GLYPH_DOT, kInk, 0},
+                         {&F::kMono600_18, GLYPH_SHIFT " + " GLYPH_OK, kInk, 0}, {&F::kMono400_16, " saves" GLYPH_DOT, kInk, 0},
                          {&F::kMono600_18, GLYPH_RING, kInk, 0}, {&F::kMono400_16, " deletes", kInk, 0}};
     drawRuns(cv, 224, 101, 704, 22, runs, int(sizeof(runs) / sizeof(runs[0])));
     // what a place is: its kind, its name, its line, its colour, and whether it holds anything
@@ -1749,7 +1752,7 @@ static void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
     const int sel = ui.slot();
     Place cur;
     placeOf(sel, cur);
-    const bool loaded = ui.loadedSlot() == sel;
+    const bool loaded = ui.rowLoaded(sel);
     constexpr int kTapeW = 460, kTapeH = 212, kTapeX = (kWidth - kTapeW) / 2, kTapeY = 132;
     drawTape(cv, kTapeX, kTapeY, kTapeW, kTapeH, cur.col, cur.kind.c_str(), cur.name.c_str(), cur.line.c_str(), cur.lineC, !cur.has,
              loaded && f.tp.playing && f.tp.shownStep >= 0 ? f.tp.shownStep / 2 : -1);
@@ -1760,7 +1763,7 @@ static void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
     }
     // the shelf
     const int total = -kNewSlot + kCardSlots;
-    constexpr int kShelfX = 40, kShelfW = kWidth - 2 * kShelfX, kSpineY = 366, kSpineH = 56, kGroupGap = 10;
+    constexpr int kShelfX = 40, kShelfW = kWidth - 2 * kShelfX, kSpineY = 366, kSpineH = 56, kGroupGap = 24;
     const int pitch = (kShelfW - 2 * kGroupGap) / total, sw = pitch - 4;
     cv.fill(kShelfX - 8, kSpineY + kSpineH, kShelfW + 16, 4, 0x3a2a1e);   // the shelf's board
     for (int j = 0; j < total; ++j) {
@@ -1785,6 +1788,10 @@ static void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
         }
         if (on) cv.stroke(x - 3, y - 3, sw + 6, kSpineH + 6, 2, kInk, false, 255, 4);
         if (ui.loadedSlot() == i) cv.fill(x + sw / 2 - 3, kSpineY + kSpineH + 8, 6, 6, kGood, 255, 3);
+        // the shelf's three parts, each named over its first spine; the one the row is in is lit
+        const char* part = i == kNewSlot ? "NEW" : i == -kFactoryProjects ? "FACTORY" : i == 0 ? "YOURS" : nullptr;
+        const bool here = i == kNewSlot ? sel == kNewSlot : i < 0 ? sel < 0 && sel != kNewSlot : sel >= 0;
+        if (part) cv.text(F::kDisplay600_16, x, kSpineY - 40, part, here ? kInk : kDim, Align::Left, kLs04);
     }
 }
 
@@ -1809,7 +1816,7 @@ static void drawFxGraph(Canvas& cv, const Project& pj, int view, int part, int g
             const int base = gy + gh - 28, hmax = gh - 90, sp = (gw - 104) / 8;   // count-ok: eight echoes after the dry tap
             cv.fill(gx + 20, base, gw - 40, 1, kLine);
             for (int k = 0; k <= 8; ++k) {   // count-ok: the same eight
-                const double lvl = k == 0 ? 1.0 : pow(fb, k) * 0.9;
+                const double lvl = k == 0 ? 1.0 : powf(fb, k) * 0.9;
                 const int hh = jr(hmax * lvl), x = gx + 52 + k * sp;
                 if (hh < 2) break;
                 const bool right = (k & 1) != 0 && real(4) > 20;   // the spread moves every other tap to the other side
@@ -1836,7 +1843,7 @@ static void drawFxGraph(Canvas& cv, const Project& pj, int view, int part, int g
             cv.curve(px, ys, pw, 4, acc, bot, acc, 0x30);
             const int n = 5 + jr(real(0) / 25);   // the size: the early reflections
             for (int k = 0; k < n; ++k) {
-                const int x = px + jr(pw * (pd / 1000.0 + 0.012 + 0.018 * k * (0.4 + real(0) / 100.0)) / win), hh = jr((bot - top) * 0.6 * pow(0.78, k));
+                const int x = px + jr(pw * (pd / 1000.0 + 0.012 + 0.018 * k * (0.4 + real(0) / 100.0)) / win), hh = jr((bot - top) * 0.6 * powf(0.78, k));
                 cv.fill(x, bot - hh, 3, hh, kInk, 150);
             }
             a.add("DECAY ").fixed(dec, dec < 10 ? 1 : 0).add(" s  PRE-DELAY ").num(jr(pd)).add(" ms");
@@ -1849,7 +1856,7 @@ static void drawFxGraph(Canvas& cv, const Project& pj, int view, int part, int g
             const int mid = gy + gh / 2 + 18, amp = jr((gh / 2 - 62) * depth);
             cv.fill(gx + 20, mid, gw - 40, 1, kLine);
             const int pw = gw - 40;
-            for (int i = 0; i < pw; ++i) ys[i] = (int16_t)jr(mid - amp * sin(6.283185307 * rate * 4.0 * i / pw));
+            for (int i = 0; i < pw; ++i) ys[i] = (int16_t)jr(mid - amp * sinf(6.283185307 * rate * 4.0 * i / pw));
             cv.curve(gx + 20, ys, pw, 4, acc);
             a.add("RATE ");
             formatFx(a, fxDef(FX_CHORUS, 0), v[0]);
@@ -1889,11 +1896,11 @@ static void drawFxGraph(Canvas& cv, const Project& pj, int view, int part, int g
             const double gB = real(2), gM = real(3), gT = real(4), pres = real(5) / 100.0 * 6.0;
             const double cabLp = cab == 0 ? 0.0 : cab == 1 ? 6500.0 : cab == 2 ? 5500.0 : 4500.0;
             for (int i = 0; i < pw; ++i) {
-                const double f = 40.0 * pow(16000.0 / 40.0, (double)i / (pw - 1));
-                const double lo = 1.0 / (1.0 + pow(f / 140.0, 2.0)), hi = 1.0 - 1.0 / (1.0 + pow(f / 2800.0, 2.0));
-                const double md = exp(-pow(log(f / 800.0) / log(2.0), 2.0) / 2.0);
+                const double f = 40.0 * powf(16000.0 / 40.0, (double)i / (pw - 1));
+                const double lo = 1.0 / (1.0 + powf(f / 140.0, 2.0)), hi = 1.0 - 1.0 / (1.0 + powf(f / 2800.0, 2.0));
+                const double md = expf(-powf(logf(f / 800.0) / logf(2.0), 2.0) / 2.0);
                 double db = gB * lo + gM * md + (gT + pres * 0.5) * hi;
-                if (cabLp > 0) db -= 10.0 * log10(1.0 + pow(f / cabLp, 4.0)) + 10.0 * log10(1.0 + pow(80.0 / f, 4.0));
+                if (cabLp > 0) db -= 10.0 * log10f(1.0 + powf(f / cabLp, 4.0)) + 10.0 * log10f(1.0 + powf(80.0 / f, 4.0));
                 db = db < -17 ? -17 : db > 17 ? 17 : db;
                 ys[i] = (int16_t)jr(mid - db * perDb);
             }
@@ -2062,8 +2069,8 @@ static void drawRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t
         }
         cv.columns(mx, lo, hi, pick, mw, acc, 0x3a3129);
     }
-    if (r.state == REC_DONE) footer(cv, r.clipped ? "CLIPPED: LOWER THE GAIN AND GO AGAIN" : "OK KEEPS IT ON THIS LANE, " GLYPH_RING " DROPS IT, REC GOES AGAIN");
-    else if (r.state == REC_IDLE) footer(cv, s.autoCapture ? "REC ARMS: IT STARTS WHEN THE SOUND PASSES THE LINE" : "REC STARTS");
+    if (r.state == REC_DONE) footer(cv, r.clipped ? "CLIPPED: LOWER THE GAIN AND GO AGAIN" : GLYPH_OK " KEEPS IT ON THIS LANE, " GLYPH_RING " DROPS IT, " GLYPH_REC " GOES AGAIN");
+    else if (r.state == REC_IDLE) footer(cv, s.autoCapture ? GLYPH_REC " ARMS: IT STARTS WHEN THE SOUND PASSES THE LINE" : GLYPH_REC " STARTS");
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------------
@@ -2119,7 +2126,7 @@ static void drawSave(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     if (!any) c.add(" NONE");
     cv.text(F::kMono400_16, lx + lw / 2, ly + 134, b.c_str(), kCardLine, Align::Center, 0, lw - 40);
     cv.text(F::kMono400_16, lx + lw / 2, ly + 160, c.c_str(), kCardLine, Align::Center, 0, lw - 40);
-    cv.text(F::kMono400_16, 56, 404, "CURSOR AND CHARACTER EDIT THE NAME (KEYS AROUND OK TOO)   OK SAVES   L CANCELS", kDim, Align::Left, 0, 848);
+    cv.text(F::kMono400_16, 56, 404, "CURSOR AND CHARACTER EDIT THE NAME (KEYS AROUND " GLYPH_OK " TOO)   " GLYPH_OK " SAVES   L CANCELS", kDim, Align::Left, 0, 848);
 }
 
 // WORLD (U04): the scene is drawn full-bleed by views::kWorld under the frame (drawScreen); over it, the key strip, as on HOME.
@@ -2254,8 +2261,8 @@ static void drawStepMode(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
 }
 
 // SHIFT held alone (C2, control clarity; Jordan's pick 2026-12-21: the screen names the keys, no sticker, L10): the panel's two key blocks as they sit,
-// each key with its printed cap, what it is now (its page, or app/KeyMap.h nameOf) and, in amber, what SHIFT + it does on this page (KeyMap.h's SHIFT
-// rows). The order inside a block is the board's (docs/UI_CONCEPT.md section 1: a trio, a 3x3, a trio, then the block's odd key, centred here).
+// each key with what is printed on it, what it is now (its page, or app/KeyMap.h nameOf) and, in amber, what SHIFT + it does on this page (KeyMap.h's SHIFT
+// rows). The order inside a block is the board's (docs/UI_CONCEPT.md section 1: a trio, a 3x3, a trio, then the block's odd key, at the outer corner).
 static void drawShiftMap(Canvas& cv, const Ui& ui, uint32_t acc) {
     using namespace app::keymap;
     static constexpr Key kLeft[] = {Key::Stop, Key::Play, Key::Rec, Key::Add, Key::Up, Key::Clear, Key::Left, Key::Ok, Key::Right,
@@ -2274,7 +2281,7 @@ static void drawShiftMap(Canvas& cv, const Ui& ui, uint32_t acc) {
     for (int b = 0; b < kBlocks; ++b)
         for (int i = 0; i < perBlock; ++i) {
             const Key k = blocks[b][i];
-            const int col = i == perBlock - 1 ? 1 : i % kCols, row = i / kCols;   // the odd key: centred under the block
+            const int col = i < perBlock - 1 ? i % kCols : b == 0 ? 0 : kCols - 1, row = i / kCols;   // the odd key: the outer corner
             const int x = x0s[b] + col * kPitchX, y = kTop + row * kPitchY;
             const ViewRow* v = viewOfKey(k);
             const bool here_ = (v && v->place == pl) || k == Key::Shift;

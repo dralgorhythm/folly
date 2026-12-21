@@ -33,7 +33,7 @@ size_t sdramHeapBytesUsed() { return 0; }
 bool inSdram(const void*) { return false; }
 }
 
-constexpr int kCardPresets = 40 + 3 + 22;   // and the ones built into the firmware: the factory three, the engines' 22 (count-ok: a test expectation)
+constexpr int kCardPresets = 40 + 22;   // and the ones built into the firmware: the engines' 22 (count-ok: a test expectation)
 
 static SampleLib* lib;
 static Project* pj;
@@ -57,27 +57,13 @@ static void project(int mark) { makeDefaultProject(*pj); pj->bpm = (uint16_t)(60
 static PresetRecord preset(const char* name, int value) {
     PresetRecord r;
     memset(&r, 0, sizeof r);
-    r.engine = core::unit::Cathode;
+    r.engine = core::unit::Prism;
     r.role = (uint8_t)Role::Bass;
     r.voices = 2;
     r.bank[0] = r.bank[1] = 255;
     strncpy(r.name, name, kPresetNameMax);
     r.v[2] = (int16_t)value;
     return r;
-}
-// The card's presets are version 1 files (what the stock library is), so a replace (written as version 2, 256 bytes) changes the file's size.
-static void presetV1(const PresetRecord& r, uint8_t b[kPresetV1Size]) {
-    memset(b, 0, kPresetV1Size);
-    memcpy(b, "DBPR", 4);
-    b[4] = 1;
-    presetWr16(b + 6, r.id);
-    b[8] = 1;   // BASS
-    b[9] = r.voices;
-    b[10] = r.bank[0];
-    b[11] = r.bank[1];
-    memcpy(b + 12, r.name, kPresetNameMax + 2);
-    for (int i = 0; i < kSynthPages * kParamsPerPage; ++i) b[36 + i] = (uint8_t)(int8_t)r.v[i];
-    presetWr32(b + kPresetV1Size - 4, presetCrc(b, kPresetV1Size - 4));
 }
 static int loaded(int slot) {   // the mark of what the slot loads, -1 if nothing does
     int missing = 0;
@@ -110,12 +96,12 @@ static void baseCard() {
     static FIL f;
     UINT n;
     for (int i = 0; i < 40; ++i) {
-        uint8_t body[kPresetV1Size];
+        uint8_t body[kPresetSize];
         char name[32], p[64];
         snprintf(name, sizeof name, "Preset %d", i);
         PresetRecord r = preset(name, i);
         r.id = (uint16_t)(100 + i);
-        presetV1(r, body);
+        encodePresetFile(r, body);
         snprintf(p, sizeof p, "CATHODE/PRESETS/%04d %s.PRS", 100 + i, name);
         CHECK(f_open(&f, p, FA_CREATE_NEW | FA_WRITE) == FR_OK);
         CHECK(f_write(&f, body, sizeof body, &n) == FR_OK);
@@ -140,7 +126,6 @@ static void testBootWritesNothing() {
     CHECK(found == 0);
     printf("  (presets listed: %d)\n", presetCount());
     CHECK(presetCount() == kCardPresets);
-    CHECK(board::card.scanWaves() == 0);
     CHECK(sd::stats.sectorsWritten == 0);
     CHECK(memcmp(before.data(), sd::image(), before.size()) == 0);
     printf("  card: a start writes nothing\n");
@@ -296,6 +281,73 @@ static long sweep(const std::vector<uint8_t>& base, Op op, Judge judge) {
         }
     }
     return runs;
+}
+
+// The kept work (design L17): the power cut after each sector of a keep. The next start has the work of this stop or of the one before it, with
+// the place that belongs to it, and the slot the song came from is never touched.
+static void testWorkCuts() {
+    const auto resumed = [](WorkPlace& at) {
+        int missing = 0;
+        return board::card.loadWork(*pj, *scratch, *lib, at, missing) == board::Card::Work::Loaded ? pj->bpm - 60 : -1;
+    };
+    WorkPlace at;
+    int missing = 0;
+    baseCard();
+    CHECK(boot());
+    CHECK(board::card.loadWork(*pj, *scratch, *lib, at, missing) == board::Card::Work::None);   // nothing kept yet
+    std::vector<uint8_t> none(sd::image(), sd::image() + (size_t)sd::sectors() * 512);
+    long lost = 0, wrong = 0, unclean = 0, slotLost = 0;
+    long runs = sweep(none, [] { project(1); board::card.keepWork(*pj, {4, 0, true}, *lib); }, [&](long, int) {
+        if (problems(false)) ++unclean;
+        if (!boot()) { ++lost; return; }
+        WorkPlace p;
+        const int m = resumed(p);
+        if (m != 1 && m != -1) ++wrong;       // the first ever: there or not
+        project(2);
+        if (!board::card.keepWork(*pj, {4, 0, true}, *lib) || resumed(p) != 2) ++lost;
+    });
+    printf("  power cuts, first keep: %ld cuts, %ld wrong, %ld refused afterwards, %ld unclean\n", runs, wrong, lost, unclean);
+    CHECK(wrong == 0 && lost == 0 && unclean == 0);
+
+    baseCard();
+    CHECK(boot());
+    project(9);
+    CHECK(board::card.saveSlot(4, *pj, *lib));
+    for (int m = 1; m <= 2; ++m) { project(m); CHECK(board::card.keepWork(*pj, {(int16_t)m, 3, m == 1}, *lib)); }
+    std::vector<uint8_t> base(sd::image(), sd::image() + (size_t)sd::sectors() * 512);
+    long older = 0, newer = 0;
+    lost = wrong = unclean = 0;
+    runs = sweep(base, [] { project(3); board::card.keepWork(*pj, {3, 3, true}, *lib); }, [&](long, int) {
+        if (problems(false)) ++unclean;
+        if (!boot()) { ++lost; return; }
+        WorkPlace p;
+        const int m = resumed(p);
+        if (m == 3) ++newer; else if (m == 2) ++older; else ++lost;
+        if (m > 0 && (p.slot != m || p.starter != 3 || p.edited != (m == 3))) ++wrong;
+        if (loaded(4) != 9) ++slotLost;
+    });
+    printf("  power cuts, a keep: %ld cuts, %ld the last stop, %ld the one before, %ld lost, %ld wrong place, %ld slots touched, %ld unclean\n", runs, newer, older, lost, wrong, slotLost, unclean);
+    CHECK(older > 0 && newer > 0 && lost == 0 && wrong == 0 && slotLost == 0 && unclean == 0);
+
+    // both files damaged: said, not guessed
+    sd::loadImage(base.data(), base.size());
+    CHECK(boot());
+    static FIL f;
+    for (const char* p : {"CATHODE/WORK.DBP", "CATHODE/WORK.BAK"}) {
+        UINT n;
+        CHECK(f_open(&f, p, FA_WRITE) == FR_OK);
+        CHECK(f_lseek(&f, 3000) == FR_OK);
+        CHECK(f_write(&f, "not a project", 13, &n) == FR_OK);
+        CHECK(f_close(&f) == FR_OK);
+    }
+    CHECK(board::card.loadWork(*pj, *scratch, *lib, at, missing) == board::Card::Work::Damaged);
+    CHECK(loaded(4) == 9);
+
+    // the check at start-up writes nothing, and the keep after it reads only what it needs
+    sd::resetCounts();
+    CHECK(boot());
+    board::card.checkCard();
+    CHECK(sd::stats.sectorsWritten == 0);
 }
 
 // A cut anywhere in a delete: the project, or an empty slot, and never the save before it. Either of the two files can be the newest.
@@ -531,7 +583,7 @@ static void testPowerCuts() {
         f_close(&f);
         PresetRecord r;
         return read && presetCount() == kCardPresets && parsePresetFile(body, n, r) == PresetParse::Ok &&
-               ((strcmp(r.name, "Replaced") == 0 && n == (UINT)kPresetSize) || (strcmp(r.name, "Preset 0") == 0 && n == (UINT)kPresetV1Size));
+               ((strcmp(r.name, "Replaced") == 0 && n == (UINT)kPresetSize) || (strcmp(r.name, "Preset 0") == 0 && n == (UINT)kPresetSize));
     };
     unclean = 0;
     runs = sweep(base, replace, [&](long cut, int kind) {
@@ -920,9 +972,7 @@ static void testSoak() {
 static void testTakes() {
     const uint32_t frames = 30000;
     auto take = [&](int mark) -> int {
-        void* arena = nullptr;
-        int slots = 0;
-        board::card.openPool(1024, slots, arena);
+        board::card.openPool();
         size_t room = 0;
         int16_t* at = board::card.lendPool(room);
         CHECK(at != nullptr && room >= frames);
@@ -1267,6 +1317,7 @@ void testCard() {
     testSoak();
     testTakes();
     testPowerCuts();
+    testWorkCuts();
     testDeleteCuts();
     testDeleteDamaged();
     testExport();

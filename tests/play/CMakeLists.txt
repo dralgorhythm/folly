@@ -15,8 +15,7 @@ get_filename_component(FW "${CMAKE_CURRENT_SOURCE_DIR}/../../firmware/src" ABSOL
 file(GLOB FW_ENGINES CONFIGURE_DEPENDS ${FW}/engines/*.cpp)   # the registries the factory builders hand the model (X04)
 if(NOT FW_ENGINES_PROPS)   # on its own (the WASM side): the same properties tests/CMakeLists.txt gives the engine sources
     set(FORK_DSP "${FW}/../dsp")
-    set(FW_ENGINES_PROPS INCLUDE_DIRECTORIES "${FORK_DSP}/include;${FORK_DSP}/thirdparty/plaits"
-        COMPILE_DEFINITIONS "NEMESIS_FORK_EXACT=1;NEMESIS_FORK_APPROX=1;NEMESIS_FORK_MAX_VOICES=8;DSP_IS_FORK=1")
+    set(FW_ENGINES_PROPS INCLUDE_DIRECTORIES "${FORK_DSP}/include")   # (the target's fw_dsp_config gives the fork's definitions)
 endif()
 set_source_files_properties(${FW_ENGINES} PROPERTIES ${FW_ENGINES_PROPS})
 file(GLOB FW_WORLDS CONFIGURE_DEPENDS ${FW}/worlds/*.cpp)   # the world registry the sequencer runs (W00)

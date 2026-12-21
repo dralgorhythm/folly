@@ -11,6 +11,7 @@ static const float kRestMs = 500.0f;     // the power amp's sag and the DC block
 static const float kSilent = 1e-7f;      // -140 dBFS: the amp's own gain, near 60 dB at the most, lifts anything louder toward hearing
 
 void FxAmp::prepare(float sr) {
+    lite_.prepare(sr);
     amp_.prepare(sr, 32, 1);   // every model at 1x: half the cost of 2x, and its soft clips already band-limit themselves (ADAA)
     rest_ = (int)(kRestMs * 0.001f * sr);
     quiet_ = 0;
@@ -27,11 +28,19 @@ void FxAmp::apply() {
     static const int kCab[4] = {(int)GampEffect::Cabinet::Direct, (int)GampEffect::Cabinet::Single12, (int)GampEffect::Cabinet::Dual12, (int)GampEffect::Cabinet::Quad12};
     const AmpSettings& s = want_;
     if (s.model <= 0) return;
+    const int cab = kCab[s.cab < 0 ? 0 : s.cab > 3 ? 3 : s.cab];
+    if (s.lite) {   // the LITE chain: its knobs are a few coefficients, so it takes them all each time; a fresh start on a new voicing
+        if (!primed_ || !have_.lite || s.model != have_.model) lite_.reset();
+        lite_.set(s.model, s.drive, s.bassDb, s.midDb, s.trebleDb, cab, s.levelDb);
+        have_ = s;
+        primed_ = true;
+        return;
+    }
     // every setter re-resolves a good part of the amp (about 5 us on the host: nearly a block's worth): only what moved is pushed
-    const bool all = !primed_ || s.model != have_.model;
+    const bool all = !primed_ || s.model != have_.model || have_.lite;   // back from LITE: the class missed every edit since
     if (all) {   // a new model moves every row: one refresh (FIREFORK B16), not eight (3.5x a steady block on M7)
         amp_.setVoicing(kModel[s.model > 4 ? 4 : s.model], s.drive * 36.0f, 50.0f + s.bassDb / 12.0f * 50.0f, 50.0f + s.midDb / 12.0f * 50.0f,
-                        50.0f + s.trebleDb / 12.0f * 50.0f, s.presence * 100.0f, kCab[s.cab < 0 ? 0 : s.cab > 3 ? 3 : s.cab], s.levelDb);
+                        50.0f + s.trebleDb / 12.0f * 50.0f, s.presence * 100.0f, cab, s.levelDb);
         have_ = s;
         primed_ = true;
         return;
@@ -41,13 +50,16 @@ void FxAmp::apply() {
     if (s.midDb != have_.midDb) amp_.setMidPercent(50.0f + s.midDb / 12.0f * 50.0f);
     if (s.trebleDb != have_.trebleDb) amp_.setTreblePercent(50.0f + s.trebleDb / 12.0f * 50.0f);
     if (s.presence != have_.presence) amp_.setPresencePercent(s.presence * 100.0f);
-    if (s.cab != have_.cab) amp_.setCab(kCab[s.cab < 0 ? 0 : s.cab > 3 ? 3 : s.cab]);
+    if (s.cab != have_.cab) amp_.setCab(cab);
     if (s.levelDb != have_.levelDb) amp_.setLevelDb(s.levelDb);
     have_ = s;
     primed_ = true;
 }
 
-void FxAmp::set(const AmpSettings& s) { want_ = s; }
+void FxAmp::set(const AmpSettings& s) {
+    want_ = s;
+    if (liteProbe_) want_.lite = true;   // (out of the ITCM'd apply: the probe costs the ledger nothing)
+}
 
 bool FxAmp::running() const { return want_.model > 0 || fade_.cur > 1e-4f; }
 
@@ -56,11 +68,11 @@ void FxAmp::process(float* l, float* r, int n) {
     if (n > 64) n = 64;
     if (want_.model <= 0) {
         fade_.tgt = 0.0f;                                  // switched off: out through the dry signal
-    } else if (primed_ && have_.model == want_.model) {
+    } else if (primed_ && have_.model == want_.model && have_.lite == want_.lite) {
         fade_.tgt = 1.0f;
         if (!(have_ == want_)) { apply(); quiet_ = 0; }    // every other knob glides inside the class (only while it runs, so it wakes to finish)
     } else if (fade_.cur > 0.02f) {
-        fade_.tgt = 0.0f;                                  // a new model: fade out first
+        fade_.tgt = 0.0f;                                  // a new model (or LITE in or out): fade out first
     } else {
         apply();                                           // switch at the bottom, then fade in
         quiet_ = 0;
@@ -79,7 +91,10 @@ void FxAmp::process(float* l, float* r, int n) {
     memcpy(dl, l, sizeof(float) * (size_t)n);
     memcpy(dr, r, sizeof(float) * (size_t)n);
     for (int i = 0; i < n; ++i) a_[0][i] = a_[1][i] = 0.5f * (l[i] + r[i]);
-    if (primed_) amp_.process(a_[0], a_[1], n);
+    if (primed_) {
+        if (have_.lite) lite_.process(a_[0], n);
+        else amp_.process(a_[0], a_[1], n);
+    }
     for (int i = 0; i < n; ++i) {
         const float f = primed_ ? fade_.next() : 0.0f;
         l[i] = dl[i] * (1.0f - f) + a_[0][i] * f;
@@ -89,6 +104,7 @@ void FxAmp::process(float* l, float* r, int n) {
 
 void FxAmp::reset() {
     amp_.reset();
+    lite_.reset();
     quiet_ = 0;
     fade_.snap(0.0f);
     primed_ = false;

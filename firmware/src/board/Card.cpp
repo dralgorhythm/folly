@@ -117,6 +117,7 @@ void ioWav(uint32_t t0, uint32_t frames) {
     gIo.wavFrames += frames;
     gIo.wavMs += HAL_GetTick() - t0;
 }
+storage::CardReport gReport;   // of the last whole read (Card::checkCard)
 storage::CardFault readWholeCardTimed(storage::CardReport& report);
 storage::CardFault readWholeCard(storage::CardReport& report) {
     const uint32_t t0 = ioNow();
@@ -152,11 +153,17 @@ const char* Card::checkAgain() {
     return report.tailCount ? "OLD DATA AFTER A FOLDER" : nullptr;
 }
 
+void Card::checkCard() {
+    if (looked_ || checked_ || !mounted()) return;
+    gFault = readWholeCard(gReport);
+    looked_ = true;
+}
+
 bool Card::beginWrite() {
     if (!mounted() || readOnly_) return false;
     if (checked_) return true;
-    storage::CardReport report;
-    gFault = readWholeCard(report);
+    checkCard();
+    const storage::CardReport& report = gReport;
     if (gFault != storage::CardFault::None) {
         SD_BlockWrites();
         mounted();
@@ -178,7 +185,7 @@ bool Card::beginWrite() {
         if (f_mount(&SDFatFS, SDPath, 1) != FR_OK) { mounted_ = false; return false; }
     }
     // (created here, not at the start: a card only ever read stays as it came)
-    static const char* const kFolders[] = {"CATHODE", "CATHODE/WT", "CATHODE/PRESETS"};
+    static const char* const kFolders[] = {"CATHODE", "CATHODE/PRESETS"};
     for (const char* d : kFolders) {
         const FRESULT r = f_mkdir(d);
         if (r != FR_OK && r != FR_EXIST) return false;
@@ -298,12 +305,9 @@ void Card::allocate() {
     cacheFrames_ = cache_ ? bytes / 2 : 0;
 }
 
-void Card::openPool(size_t slotBytes, int& slots, void*& arena) {
+void Card::openPool() {
     allocate();
-    while (slots > 0 && (size_t)slots * slotBytes > cacheFrames_ * sizeof(int16_t)) --slots;
-    pool_.init(cacheFrames_, slotBytes / sizeof(int16_t) + 8, slots);   // (the few frames over cover the arena being lined up to 8 bytes)
-    const uintptr_t top = reinterpret_cast<uintptr_t>(cache_ + cacheFrames_) & ~(uintptr_t)7;
-    arena = reinterpret_cast<void*>(top - (size_t)slots * slotBytes);
+    pool_.init(cacheFrames_, 0, 0);
 }
 
 int16_t* Card::lendPool(size_t& frames) {
@@ -591,32 +595,8 @@ void Card::loadProjectSamples(SampleLib& lib, const Project& pj) {
 // ---------------------------------------------------------------------------------------------------------------------------------
 // the card's other files: wavetable banks, the preset library, project slots
 
-namespace {
-// A bank file for the wavetable store. The payload is read through the 4 KB bounce buffer (in AXI RAM, which the SD DMA reaches) and copied on
-// into the arena in SDRAM, the way the samples are.
-struct CardWaves : audio::WaveFile {
-    bool open(int bank) override {
-        char p[40] = "CATHODE/WT/wt000.wtp";
-        p[13] = (char)('0' + bank / 100 % 10);
-        p[14] = (char)('0' + bank / 10 % 10);
-        p[15] = (char)('0' + bank % 10);
-        return f_open(&gFile, p, FA_READ) == FR_OK;
-    }
-    bool read(void* dst, size_t n) override {
-        uint8_t* d = static_cast<uint8_t*>(dst);
-        while (n) {
-            const UINT want = (UINT)(n > sizeof(gBuf) ? sizeof(gBuf) : n);
-            UINT got;
-            if (f_read(&gFile, gBuf, want, &got) != FR_OK || got != want) return false;
-            memcpy(d, gBuf, got);
-            d += got;
-            n -= got;
-        }
-        return true;
-    }
-    void close() override { f_close(&gFile); }
-} gWaves;
 
+namespace {
 struct FileSink : ByteSink {
     FIL& f;
     uint32_t crc = 0, bytes = 0;
@@ -638,6 +618,11 @@ struct FileSource : ByteSource {
     }
 };
 void slotPath(char* out, int slot, const char* ext) {
+    if (slot == kCardSlots) {   // the kept work (Card::keepWork)
+        strcpy(out, "CATHODE/WORK");
+        strcat(out, ext);
+        return;
+    }
     strcpy(out, "CATHODE/PROJ");
     const size_t l = strlen(out);
     size_t at = l;
@@ -671,7 +656,6 @@ bool fileIs(const char* path, uint32_t size, uint32_t crc) {
 }
 }  // namespace
 
-audio::WaveFile& Card::waves() { return gWaves; }
 
 namespace {
 // The bank pack, read by offset through the bounce buffer (the SD DMA does not reach SDRAM, where the banks go).
@@ -955,7 +939,7 @@ void Card::finishPresetReplace() {
     bool whole = fi.fsize == sizeof(j) && f_open(&gFile, kJournalPath, FA_READ) == FR_OK;
     if (whole) {
         whole = f_read(&gFile, &j, sizeof(j), &got) == FR_OK && got == sizeof(j) && j.crc == crc32(&j, offsetof(PresetJournal, crc)) &&
-                (j.size == (uint32_t)kPresetV1Size || j.size == (uint32_t)kPresetSize);
+                j.size == (uint32_t)kPresetSize;
         f_close(&gFile);
     }
     if (!beginWrite()) return;
@@ -978,24 +962,6 @@ void Card::finishPresetReplace() {
         }
     }
     f_unlink(kJournalPath);
-}
-
-int Card::scanWaves() {
-    for (bool& b : app::waveSet().present) b = false;
-    if (!mounted()) return 0;
-    static DIR dir;
-    if (f_opendir(&dir, "CATHODE/WT") != FR_OK) return 0;
-    int n = 0;
-    FILINFO fi;
-    while (f_readdir(&dir, &fi) == FR_OK && fi.fname[0]) {
-        const char* f = fi.fname;
-        if ((fi.fattrib & AM_DIR) || strlen(f) != 9 || (f[0] | 32) != 'w' || (f[1] | 32) != 't' || (f[5] != '.') || (f[6] | 32) != 'w' || (f[7] | 32) != 't' || (f[8] | 32) != 'p') continue;
-        if (f[2] < '0' || f[2] > '9' || f[3] < '0' || f[3] > '9' || f[4] < '0' || f[4] > '9') continue;
-        const int b = (f[2] - '0') * 100 + (f[3] - '0') * 10 + (f[4] - '0');
-        if (b < app::kWaveBanks && !app::waveSet().present[b]) { app::waveSet().present[b] = true; ++n; }
-    }
-    f_closedir(&dir);
-    return n;
 }
 
 // A backdrop's file name: bdNNNNN.nbd, NNNNN its world's unit id. 0 if the name is not one.
@@ -1262,6 +1228,12 @@ struct SlotMark {
     uint32_t crc;       // of the project bytes
     uint32_t markCrc;   // of the mark so far: the count decides which file is the project, so one bad bit in it must not
 };
+// The kept work's place, between its project and its mark: one file, so the two never disagree.
+struct WorkMark {
+    char magic[4];
+    int16_t slot, starter;
+    uint32_t edited;
+};
 constexpr const char* kSlotExt[2] = {".DBP", ".BAK"};
 
 struct SlotFile {
@@ -1319,7 +1291,10 @@ bool Card::slotInfo(int slot, SlotInfo& out) {
     return ok;
 }
 
-bool Card::saveSlot(int slot, const Project& pj, const SampleLib& lib) {
+bool Card::saveSlot(int slot, const Project& pj, const SampleLib& lib) { return writeSlot(slot, pj, lib, nullptr); }
+bool Card::keepWork(const Project& pj, const WorkPlace& at, const SampleLib& lib) { return writeSlot(kWorkSlot, pj, lib, &at); }
+
+bool Card::writeSlot(int slot, const Project& pj, const SampleLib& lib, const WorkPlace* at) {
     if (!beginWrite()) return false;
     SlotFile f[2];
     if (!lookAt(slot, 0, f[0]) || !lookAt(slot, 1, f[1])) return false;
@@ -1337,6 +1312,10 @@ bool Card::saveSlot(int slot, const Project& pj, const SampleLib& lib) {
     if (f_open(&gFile, path, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return false;
     FileSink sink(gFile);
     bool ok = writeProject(pj, sink, &lib);
+    if (at) {
+        const WorkMark w = {{'W', 'O', 'R', 'K'}, at->slot, at->starter, at->edited};
+        ok = ok && sink.write(&w, sizeof(w));
+    }
     SlotMark m;
     memcpy(m.magic, "DBGN", 4);
     m.generation = latest + 1;
@@ -1353,7 +1332,20 @@ bool Card::saveSlot(int slot, const Project& pj, const SampleLib& lib) {
     return true;
 }
 
-bool Card::loadSlot(int slot, Project& pj, Project& scratch, const SampleLib& lib, int& missing) {
+bool Card::loadSlot(int slot, Project& pj, Project& scratch, const SampleLib& lib, int& missing) { return readSlot(slot, pj, scratch, lib, missing, nullptr); }
+
+Card::Work Card::loadWork(Project& pj, Project& scratch, const SampleLib& lib, WorkPlace& at, int& missing) {
+    if (readSlot(kWorkSlot, pj, scratch, lib, missing, &at)) return Work::Loaded;
+    FILINFO fi;
+    char path[32];
+    for (const char* ext : kSlotExt) {
+        slotPath(path, kWorkSlot, ext);
+        if (mounted() && f_stat(path, &fi) == FR_OK && fi.fsize != 0) return Work::Damaged;   // (an empty one: the first ever, cut as it began)
+    }
+    return Work::None;
+}
+
+bool Card::readSlot(int slot, Project& pj, Project& scratch, const SampleLib& lib, int& missing, WorkPlace* at) {
     if (!mounted()) return false;
     SlotFile f[2];
     if (!lookAt(slot, 0, f[0]) || !lookAt(slot, 1, f[1])) return false;
@@ -1366,7 +1358,13 @@ bool Card::loadSlot(int slot, Project& pj, Project& scratch, const SampleLib& li
         slotPath(path, slot, kSlotExt[which]);
         if (f_open(&gFile, path, FA_READ) != FR_OK) return false;
         FileSource src(gFile);
-        const bool ok = readProject(src, scratch, pj, &lib, &missing);
+        bool ok = readProject(src, scratch, pj, &lib, &missing);
+        if (ok && at) {
+            WorkMark w;
+            ok = f[which].marked && f[which].projectBytes > sizeof(w) && f_lseek(&gFile, f[which].projectBytes - sizeof(w)) == FR_OK && src.read(&w, sizeof(w)) &&
+                 memcmp(w.magic, "WORK", 4) == 0;
+            if (ok) *at = {w.slot, w.starter, w.edited != 0};
+        }
         f_close(&gFile);
         if (ok) return true;
         f[which].whole = false;

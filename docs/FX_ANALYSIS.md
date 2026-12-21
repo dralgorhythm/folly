@@ -1,5 +1,7 @@
 # FX analysis: DELAY, REVERB, AMP, CHORUS, COMPRESSOR (2026-10-26)
 
+> The tools this file names under `bench/` (all but `engine_cost.cpp`), `fx_bench/` and `content/tools/` were deleted after CATHODE left the firmware (#368); they are in git history at `f91b0c7`.
+
 Analysis only: nothing under `firmware/`, `tests/`, `tools/`, `content/` was changed. New: this file and `fx_bench/` (scripts, benchmarks, `fx_bench/results/*.txt`).
 Tags: **[M]** measured here, **[C]** read from code, **[E]** estimated. I cannot listen: nothing below says how anything sounds.
 The tree already has the parameter side (`app/FxParams.h`, `Project::fx`, `ProjectFile` v4, `Mode::Fx`); section 6 checks it against the engines. The audio side does not exist yet.

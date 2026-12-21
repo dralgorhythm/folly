@@ -26,8 +26,6 @@ runf() { local pat=$1; shift; local out; out=$("$@" 2>&1); local rc=$?; printf '
 step "host tests (tests/build)"
 run cmake -S tests -B tests/build >/dev/null
 runf "error|\*\*\*" cmake --build tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
-mkdir -p content/data/wtp
-if [ ! -f content/data/wtp/wt004.wtp ]; then echo "making the wavetable pyramids (the audio test reads six of them)"; runf "converted" tests/build/wt_pyramid content/data/wavetables content/data/wtp; fi
 mkdir -p content/data/banks
 if [ ! -f content/data/banks/BANKS.NPK ]; then echo "baking PRISM's card banks (content/data/banks/BANKS.NPK)"; runf "banks" tests/build/bake_banks content/data/wavetables content/data/banks/BANKS.NPK; fi
 runf "tests passed|tests failed|Failed|FAIL" ctest --test-dir tests/build --output-on-failure -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
@@ -64,33 +62,38 @@ runf "FAILED|differs" python3 tools/gen_prism_tables.py --check
 
 step "preset files"
 runf "." python3 tools/prs.py check content/presets
-tmp=$(mktemp -d); cp -R content/presets "$tmp/before"
-python3 tools/gen_presets.py >/dev/null
-if diff -rq "$tmp/before" content/presets >/dev/null; then echo "content/presets is what gen_presets.py makes"; else echo "FAILED: content/presets differs from what tools/gen_presets.py makes (it has been rewritten: look at git diff)"; fail=1; fi
-rm -rf "$tmp"
+# The CATHODE originals (tests/ref/content, what tools/cathode_migrate.py translates) are still what the generators make from content/data:
+# they run in a scratch tree whose preset folders start as those originals (the card's own folders hold the PRISM translations now).
+tmp=$(mktemp -d); mkdir -p "$tmp/repo/content" "$tmp/repo/firmware/src"; cp -R tools "$tmp/repo/tools"
+cp -R firmware/src/app "$tmp/repo/firmware/src/app"; cp tests/ref/src/app/*.cpp tests/ref/src/app/*.h "$tmp/repo/firmware/src/app/"   # the knob tables that knew CATHODE
+for e in content/*; do n=$(basename "$e"); if [ -d "tests/ref/content/$n" ]; then mkdir "$tmp/repo/content/$n"; cp -R "$e"/. "$tmp/repo/content/$n/"; rm -f "$tmp/repo/content/$n"/*.PRS; cp tests/ref/content/$n/*.PRS "$tmp/repo/content/$n/"; else ln -s "$PWD/$e" "$tmp/repo/content/$n"; fi; done
+python3 "$tmp/repo/tools/gen_presets.py" >/dev/null
+if diff -rq tests/ref/content/presets "$tmp/repo/content/presets" | grep -q PRS; then echo "FAILED: tests/ref/content/presets differs from what tools/gen_presets.py makes"; fail=1; else echo "tests/ref/content/presets is what gen_presets.py makes"; fi
 
-step "second round (content/candidates, content/presets2) and the genre sets (content/synthwave, techno, synthpop, trance, ebm, royksopp, delerium, voice)"
-tmp=$(mktemp -d); mkdir "$tmp/all" "$tmp/cut"
+step "second round (presets2) and the genre sets (synthwave, techno, synthpop, trance, ebm, royksopp, delerium, voice): their CATHODE originals"
+mkdir "$tmp/all" "$tmp/cut"
 cp content/presets/*.PRS "$tmp/all/"
 for d in content/presets2 content/synthwave content/techno content/synthpop content/trance content/ebm content/royksopp content/delerium content/voice content/prism content/engines; do ls "$d"/*.PRS >/dev/null 2>&1 && cp "$d"/*.PRS "$tmp/all/"; done
 runf "." python3 tools/prs.py check "$tmp/all" --renamed   # everything the card is given together: no id twice (genre_presets.py and cut_more.py also keep the names apart)
 runf "." python3 tools/prs.py check content/candidates
 runf "FAILED" python3 tools/prism_presets.py --check   # PRISM's own presets (content/prism, N-C4)
 runf "FAIL" python3 tools/factory_prism.py --check   # the firmware's own lanes as PRISM (content/prism-migrated -> app/FactoryPrism.h, N-C5)
+runf "FAIL" python3 tools/cathode_swap.py --check   # the card library: each passing translation in its folder, no CATHODE file left (N-C5)
 before=$fail
-run python3 tools/cut_more.py --out "$tmp/cut" >/dev/null
-if diff -rq "$tmp/cut" content/presets2 >/dev/null; then echo "content/presets2 is what cut_more.py makes"; else echo "FAILED: content/presets2 differs from what tools/cut_more.py makes from the ratings"; fail=1; fi
+run python3 "$tmp/repo/tools/cut_more.py" --out "$tmp/cut" >/dev/null
+if diff -rq "$tmp/cut" tests/ref/content/presets2 >/dev/null; then echo "tests/ref/content/presets2 is what cut_more.py makes"; else echo "FAILED: tests/ref/content/presets2 differs from what tools/cut_more.py makes from the ratings"; fail=1; fi
 for set in synthwave techno synthpop trance ebm royksopp delerium voice; do
     if ls content/$set/batch*.py >/dev/null 2>&1; then
         mkdir "$tmp/b_$set"
-        run python3 tools/genre_presets.py check --set $set
-        run python3 tools/genre_presets.py build --set $set -d "$tmp/b_$set" >/dev/null
-        for f in "$tmp/b_$set"/*.PRS; do [ -e "$f" ] && { cmp -s "$f" "content/$set/$(basename "$f")" || { echo "FAILED: $(basename "$f") differs from what tools/genre_presets.py makes for $set"; fail=1; }; }; done
-        [ "$(ls "$tmp/b_$set" | wc -l)" = "$(ls content/$set/*.PRS 2>/dev/null | wc -l)" ] || { echo "FAILED: content/$set has presets that tools/genre_presets.py does not make"; fail=1; }
+        run python3 "$tmp/repo/tools/genre_presets.py" check --set $set
+        run python3 "$tmp/repo/tools/genre_presets.py" build --set $set -d "$tmp/b_$set" >/dev/null
+        for f in "$tmp/b_$set"/*.PRS; do [ -e "$f" ] && { cmp -s "$f" "tests/ref/content/$set/$(basename "$f")" || { echo "FAILED: $(basename "$f") differs from what tools/genre_presets.py makes for $set"; fail=1; }; }; done
+        [ "$(ls "$tmp/b_$set" | wc -l)" = "$(ls tests/ref/content/$set/*.PRS 2>/dev/null | wc -l)" ] || { echo "FAILED: tests/ref/content/$set has presets that tools/genre_presets.py does not make"; fail=1; }
     fi
 done
-[ $fail = $before ] && echo "the genre sets are what genre_presets.py makes"
+[ $fail = $before ] && echo "the genre sets' originals are what genre_presets.py makes"
 rm -rf "$tmp"
+runf "FAIL" python3 tools/check_ref.py   # the CATHODE reference (tests/ref) is the translator's alone: no firmware, web or other target links it
 
 step "change manifest (a changed golden or a looser docs/LEDGER.md needs a new docs/manifest/ entry; committed changes only)"
 if base=$(git merge-base origin/main HEAD 2>/dev/null); then run python3 tools/check_manifest.py "$base"; else echo "no origin/main here: CI checks it on the pull request"; fi
@@ -99,8 +102,6 @@ step "count lint (no literal count outside firmware/src/core/Capacity.h unless /
 if base=$(git merge-base origin/main HEAD 2>/dev/null); then run python3 tools/count_lint.py "$base"; else echo "no origin/main here: CI checks it on the pull request"; fi
 
 if [ $quick = 0 ]; then
-    step "DSP fork against upstream"
-    if [ -d ref/upstream ]; then runt 3 tools/check_fork.sh --no-sync; else skip "ref/upstream is not here (the private upstream sources)"; fi
     step "the website (web/test: the WASM play-through and kernels, then the pages with real pointer events in headless Chrome)"
     if command -v emcmake >/dev/null; then   # the play-through in WASM against the host's hit-list goldens (tests/play)
         [ -d build-play ] || run emcmake cmake -S tests/play -B build-play >/dev/null
@@ -114,7 +115,8 @@ if [ $quick = 0 ]; then
     else skip "no emcmake (Emscripten) for the WASM kernels (tests/kernels.cmake)"; fi
     [ -d build-web ] && run cmake --build build-web -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"   # (else these test the last engine built, not this code)
     if [ -f web/www/drumboy.wasm ]; then
-        [ -f web/www/data/prs.bin ] || runf "." python3 web/tools/make_data.py   # (a fresh clone has no data/)
+        [ -f web/www/data/banks/index.bin ] || runf "." python3 web/tools/make_data.py   # (a fresh clone has no data/)
+        runt 6 node web/test/banks.cjs   # a card-bank preset against the host's golden
         python3 web/serve.py 8799 >/dev/null 2>&1 &
         srv=$!
         sleep 1

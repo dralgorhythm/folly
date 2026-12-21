@@ -1,0 +1,237 @@
+// A song is never lost to a slip. The panel driven as someone who has just met it drives it: load a song, play into it, slip, undo, save, and
+// save over another one. Then every key on every page once, with unsaved work in memory: no single press may replace the song or a saved one.
+// (Control ergonomics review, 2026-12-21: UNDO after a few notes brought the previous song back, and the new one was gone.)
+// Run: ctest --test-dir tests/build -R first_time
+#include <memory>
+
+#include "ScreenStates.h"
+
+static int checks = 0, fails = 0;
+static void ok(bool c, const std::string& m) {
+    ++checks;
+    if (!c) { ++fails; printf("FAIL %s\n", m.c_str()); }
+}
+
+namespace {
+
+std::string toast(Rig& r) { const char* t = r.ui->toast(); return t ? t : ""; }
+std::string name(Rig& r) { return std::string(r.pj->name); }
+bool has(const std::string& s, const char* t) { return s.find(t) != std::string::npos; }
+void wait(Rig& r, uint32_t ms) { r.sv.now += ms; r.ui->tick(); }
+void press(Rig& r, Key k) { r.key(k); wait(r, 500); }   // (as a person presses: the loop runs, and half a second goes by)
+void shifted(Rig& r, Key k) { r.ui->keyDown(Key::Shift); r.key(k); r.ui->keyUp(Key::Shift); wait(r, 500); }
+void tapNotes(Rig& r) {   // five steps put in on STEP
+    press(r, Key::Sub);
+    for (int i = 0; i < 5; ++i) { r.ui->layerDown(i); r.ui->layerUp(i); wait(r, 100); }
+}
+
+void knob(Rig& r) {   // the first knob here that changes the song
+    const uint32_t was = projectMark(*r.pj);
+    for (int e = 0; e < 8 && projectMark(*r.pj) == was; ++e)
+        for (int d : {3, -3}) if (projectMark(*r.pj) == was) r.ui->turn(e, d);
+    ok(projectMark(*r.pj) != was, "a knob changes the song");
+}
+
+void firstSong() {
+    Rig r;
+    wait(r, 10);
+    press(r, Key::File);
+    ok(r.ui->mode() == Mode::ProjectM && r.ui->slot() == kNewSlot, "the project page opens on NEW when nothing is loaded");
+    r.ui->turn(4, 1); r.ui->turn(4, 1); r.ui->turn(4, 1); r.ui->turn(4, 1);
+    press(r, Key::Ok);
+    wait(r, 20000);
+    ok(has(toast(r), "SLOT 1 IS EMPTY: TURN ROW LEFT FOR NEW"), "an empty slot says how to get a song, and goes on saying it: " + toast(r));
+    for (int i = 0; i < 4; ++i) r.ui->turn(4, -1);
+    ok(toast(r).empty(), "until the knob it names turns");
+    press(r, Key::Ok);
+    ok(name(r) == "PORCH LIGHT" && r.ui->mode() == Mode::Play, "one press deals a song and shows it: " + name(r));
+    press(r, Key::File);
+    ok(r.ui->rowLoaded(r.ui->slot()) && r.ui->starter() == 0, "the page then names the song that is loaded, not the next one");
+    press(r, Key::Ok);
+    ok(name(r) == "PORCH LIGHT", "and pressing again to be sure leaves it");
+
+    // a slip: notes, then UNDO
+    tapNotes(r);
+    const uint32_t made = projectMark(*r.pj);
+    press(r, Key::SongK);
+    ok(projectMark(*r.pj) == made && r.ui->asking() && has(toast(r), "WOULD LEAVE THIS SONG"), "UNDO after new notes asks, and takes nothing: " + toast(r));
+    wait(r, 3000);
+    ok(has(toast(r), "WOULD LEAVE"), "the question stays while it can be answered");
+    press(r, Key::Left);
+    ok(!r.ui->asking() && !has(toast(r), "AGAIN"), "any other key lets it go");
+    r.key(Key::SongK); r.sv.now += 50; r.key(Key::SongK);
+    ok(projectMark(*r.pj) == made, "a bounce is not a second press");
+    wait(r, 500);
+    press(r, Key::SongK);
+    ok(projectMark(*r.pj) != made, "the second press does it");
+    press(r, Key::SongK);
+    ok(projectMark(*r.pj) == made && name(r) == "PORCH LIGHT", "and UNDO again brings the song back, notes and all");
+
+    // saving: from where the page opens, to the first empty slot; then over another song only when asked twice
+    press(r, Key::File);
+    shifted(r, Key::Ok);
+    ok(r.ui->loadedSlot() == 0 && !r.sv.card[0].empty() && !r.ui->edited(), "a new song saves to the first empty slot: " + toast(r));
+    ok(name(r) == "PORCH LIGHT", "under its own name");
+    const std::vector<uint8_t> first = r.sv.card[0];
+    r.ui->turn(4, -40); for (int i = 0; i < 4; ++i) r.ui->turn(4, -1);
+    r.ui->turn(5, 1);
+    press(r, Key::Ok);
+    ok(name(r) != "PORCH LIGHT" && !r.ui->asking(), "with everything saved, a load does not ask: " + name(r));
+    const std::string second = name(r);
+    tapNotes(r);
+    press(r, Key::File);
+    for (int i = 0; i < 40 && r.ui->slot() != 0; ++i) r.ui->turn(4, 1);
+    press(r, Key::Ok);
+    ok(name(r) == second && r.ui->asking(), "a load over unsaved notes asks: " + toast(r));
+    shifted(r, Key::Ok);
+    ok(r.sv.card[0] == first && has(toast(r), "AGAIN REPLACES PORCH"), "a save over another song asks, and names it: " + toast(r));
+    shifted(r, Key::Ok);
+    ok(r.sv.card[0] != first && name(r) == second, "the second press saves, and the song keeps its name: " + name(r));
+    tapNotes(r);
+    press(r, Key::SongK);
+    ok(r.sv.card[0] != first && has(toast(r), "WOULD UNDO THE SAVE"), "UNDO after more notes does not quietly take the save back: " + toast(r));
+}
+
+// Playing a song is not an edit of it: the question must not come up for nothing
+void playingIsNotEditing() {
+    for (int i = kNewSlot; i < 0; ++i)
+        for (int s = 0; s < (i == kNewSlot ? Panel::starterCount() : 1); ++s) {
+            Rig r;
+            wait(r, 10);
+            press(r, Key::File);
+            while (r.ui->slot() < i) r.ui->turn(4, 1);
+            while (r.ui->slot() > i) r.ui->turn(4, -1);
+            for (int k = 0; k < s; ++k) r.ui->turn(5, 1);
+            press(r, Key::Ok);
+            r.play(4 * 375);
+            press(r, Key::Stop);
+            ok(!r.ui->edited(), name(r) + " played for four seconds is not edited");
+        }
+}
+
+// The plug is pulled: a second panel starts on what the first one's card kept. After every move of a small session, once the hands have rested, the
+// song, its row and whether it was edited are all as they were; and nothing is written while it plays.
+void powerOff() {
+    Rig r;
+    wait(r, 10);
+    const auto back = [&](const char* after) {
+        wait(r, 2000);
+        const uint32_t was = projectMark(*r.pj);
+        const bool edited = r.ui->edited();
+        Rig b;
+        for (int i = 0; i < kCardSlots; ++i) b.sv.card[i] = r.sv.card[i];
+        MemSource src(r.sv.work);
+        int missing = 0;
+        const bool read = !r.sv.work.empty() && readProject(src, b.sv.scratch, *b.pj, b.sv.lib, &missing);
+        ok(read, std::string(after) + ": the work is on the card");
+        if (!read) return;
+        b.ui->startedOn(r.sv.workAt);
+        wait(b, 10);
+        ok(projectMark(*b.pj) == was && name(b) == name(r), std::string(after) + ": the song comes back whole");
+        ok(b.ui->loadedSlot() == r.ui->loadedSlot() && b.ui->edited() == edited, std::string(after) + ": on its row, edited or not as it was");
+        const int keeps = b.sv.keeps;
+        press(b, Key::Lane);
+        wait(b, 2000);
+        ok(b.sv.keeps == keeps, std::string(after) + ": looking around writes nothing");
+    };
+    press(r, Key::Lane);
+    wait(r, 2000);
+    ok(r.sv.keeps == 0, "a start that changed nothing writes nothing");
+    press(r, Key::File);
+    press(r, Key::Ok);
+    back("a new song");
+    tapNotes(r);
+    back("five steps");
+    press(r, Key::Flt2);
+    knob(r);
+    back("a knob");
+    press(r, Key::Lane);
+    press(r, Key::Play);
+    const int keeps = r.sv.keeps;
+    knob(r);
+    for (int i = 0; i < 20; ++i) wait(r, 500);
+    ok(r.sv.keeps == keeps, "nothing is written while it plays");
+    press(r, Key::Stop);
+    back("playing, a knob, then stop");
+    press(r, Key::File);
+    shifted(r, Key::Ok);
+    ok(!r.ui->edited() && r.ui->loadedSlot() == 0, "saved: " + toast(r));
+    back("a save");
+    const std::vector<uint8_t> slot = r.sv.card[0];
+    tapNotes(r);
+    back("an edit of a saved song");
+    ok(r.sv.card[0] == slot, "the saved song is as it was saved");
+    r.ui->keyDown(Key::StepK);
+    knob(r);
+    const int held = r.sv.keeps;
+    wait(r, 5000);
+    ok(r.sv.keeps == held, "a held TEMP is never kept");
+    r.ui->keyUp(Key::StepK);
+    back("TEMP let go");
+
+    // the card fails: said once, not at every stop
+    r.sv.saveFails = true;
+    r.sv.cardFault = Toast::CardError;
+    press(r, Key::Flt2);
+    knob(r);
+    wait(r, 2000);
+    ok(has(toast(r), "WORK NOT KEPT"), "a card that refuses the work says so: " + toast(r));
+    press(r, Key::Lane);
+    wait(r, 2000);
+    ok(toast(r).empty(), "once");
+}
+
+// PROJECTS, FACTORY, DEMO is the set the instrument starts with, so there is a way back to it
+void demoIsOnTheShelf() {
+    Rig r;
+    wait(r, 10);
+    press(r, Key::File);
+    while (r.ui->slot() < -kFactoryProjects) r.ui->turn(4, 1);
+    press(r, Key::Ok);
+    std::unique_ptr<Project> demo(new Project);
+    makeDemo(*demo);
+    ok(projectMark(*r.pj) == projectMark(*demo), "DEMO loads the demo set: " + name(r));
+}
+
+// Every key on every page, once, with and without SHIFT, stopped and playing: the song in memory and the one on the card are still there
+void noSinglePressLosesASong() {
+    int presses = 0;
+    for (int playing = 0; playing < 2; ++playing)
+        for (int v = 0; v < (int)Place::Count; ++v)
+            for (int f = 0; f < kFacesPerKey; ++f)
+                for (int sh = 0; sh < 2; ++sh)
+                    for (int k = 0; k < (int)Key::Count; ++k) {
+                        if ((Key)k == Key::Shift) continue;
+                        Rig r;
+                        r.sv.saveSlot(0, *r.pj);
+                        wait(r, 10);
+                        press(r, Key::File);
+                        press(r, Key::Ok);
+                        tapNotes(r);
+                        press(r, Key::Lane);
+                        const ViewRow& row = viewOf((Place)v);
+                        if ((Place)v != Place::Home) press(r, row.key);
+                        if (f >= r.ui->faces()) break;
+                        for (int i = 0; i < f; ++i) press(r, Key::Right);
+                        if ((Place)v == Place::Memory) for (int i = 0; i < 40 && r.ui->slot() < 0; ++i) r.ui->turn(4, 1);   // (on the slot that holds the other song)
+                        if (playing) press(r, Key::Play);
+                        const std::vector<uint8_t> card = r.sv.card[0];
+                        if (sh) shifted(r, (Key)k); else press(r, (Key)k);
+                        ++presses;
+                        const bool kept = name(r) == "PORCH LIGHT" && r.sv.card[0] == card;
+                        ok(kept, std::string(row.name) + " face " + std::to_string(f + 1) + ": key " + std::to_string(k) + (sh ? " with SHIFT" : "") + " loses a song");
+                    }
+    printf("%d single presses\n", presses);
+}
+
+}  // namespace
+
+int main() {
+    firstSong();
+    powerOff();
+    demoIsOnTheShelf();
+    playingIsNotEditing();
+    noSinglePressLosesASong();
+    printf("%d checks, %d failed\n", checks, fails);
+    return fails ? 1 : 0;
+}

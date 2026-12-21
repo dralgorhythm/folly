@@ -104,7 +104,7 @@ bool makeHit(const sounds::Pages* smp, const Lock* locks, int nLocks, int semis,
     h.autoLoop = (uint8_t)(mode == 2 ? lp[LP_AUTO] : 0);
     h.search = (uint8_t)lp[LP_SEARCH];
     h.fadeKey = loopFadeKey(lp);
-    h.step = (sm[5] == 0 ? semitones(sm[4] + semis) : pow(2.0, (sm[4] + sm[5] / 100.0 + semis) / 12.0)) * it.rate / sr;   // (the same double: no FINE)
+    h.step = semitones(sm[4] + semis) * (sm[5] == 0 ? 1.0 : (double)exp2f(sm[5] / 1200.0f)) * it.rate / sr;   // FINE in float: a pitch within 1e-7 keeps double libm out of the link (W19)
     h.mode = (uint8_t)(sm[3] < 0 ? 0 : sm[3] > 2 ? 2 : sm[3]);
     h.reverse = sm[6] == 1;
     // the envelope, in the mockup's units (2 ms .. 2.5 s); decay and release are time constants (setTargetAtTime: tau = time / 3)
@@ -152,7 +152,7 @@ bool applySlice(SampleHit& h, const sounds::Pages* smp, const SliceMap& m, int s
     double end = slice + 1 < m.count ? m.s[slice + 1].start : m.frames - 1;
     if (end > h.length - 1) end = h.length - 1;
     if (s.start >= end) return false;
-    h.step *= pow(2.0, s.pitch / 12.0);
+    h.step *= semitones(s.pitch);
     h.level *= s.level / 127.0f;
     h.reverse = h.reverse != ((s.flags & SLICE_REVERSE) != 0);
     if (flip) h.reverse = !h.reverse;
@@ -346,6 +346,7 @@ int32_t Sampler::start(const SampleHit& h, int maxVoices, int offset) {
     v.levels = k_.levels;
     v.moving = h.lfoDepth > 0.0f || h.drift > 0.0f || h.wow > 0.0f;   // (the wheel and pressure move it only while they are away from 0: renderVoice)
     v.kind = kindOf(h, v.levels, v.moving);
+    v.sweepOct = h.peak > h.cutoff ? fastLog2(h.peak / h.cutoff) : 0.0f;
     v.mu = 255.0f * h.compand;
     v.lmuInv = v.mu > 0.0f ? 1.0f / fastLog2(1.0f + v.mu) : 0.0f;
     v.holdInc = h.srHz > 0 ? h.srHz / sr : 1.0f;
@@ -367,11 +368,12 @@ void Sampler::release(int32_t handle, int offset) {
 void Sampler::updateFilter(Voice& v) {
     // the cutoff sweeps from the envelope peak down to the cutoff over 120 ms (exponentially, as the mockup's ramp)
     float fc = v.h.cutoff * v.cutMul;
-    if (v.sweepT < 0.12f && v.h.peak > v.h.cutoff) fc *= powf(v.h.peak / v.h.cutoff, 1.0f - v.sweepT / 0.12f);
+    // (W20: 2^x and tan by polynomials, as the voice's other control-rate maths: libm's powf and tanf were ~200 instructions a call, twice a block)
+    if (v.sweepT < 0.12f && v.h.peak > v.h.cutoff) fc *= fastExp2(v.sweepOct * (1.0f - v.sweepT / 0.12f));
     else v.swept = true;
     const float nyq = (float)sr_ * 0.45f;
     if (fc > nyq) fc = nyq;
-    v.g = tanf(3.14159265f * fc / (float)sr_);
+    v.g = lean::fastTanPi(fc / (float)sr_);
     v.k = 1.0f / v.h.q;
     v.a1 = 1.0f / (1.0f + v.g * (v.g + v.k));
     v.a2 = v.g * v.a1;
@@ -435,11 +437,18 @@ void Sampler::renderAs(Voice& v, float* left, float* right, int frames) {
         const float m = seconds * (float)sr_;
         fadeStep = env / (m > 1 ? m : 1);
     };
-    const auto sampleAt = [&](double at) {   // the sample at a position, between two frames by a straight line
+    const auto sampleAt = [&](double at) {   // the sample at a position: 4-point Hermite (W20; a straight line between two frames aliased pitched up)
         const uint32_t i = (uint32_t)at;
         const float f = (float)(at - i);
-        const float a = d[i < n ? i : n - 1], b = d[i + 1 < n ? i + 1 : n - 1];
-        return (a + (b - a) * f) * (1.0f / 32768.0f);
+        float x0, x1, x2, x3;
+        if (i >= 1 && i + 2 < n) { const int16_t* q = d + i - 1; x0 = q[0]; x1 = q[1]; x2 = q[2]; x3 = q[3]; }
+        else {   // the first and last frames: the edge frame stands in for the ones past it
+            const uint32_t last = n - 1, i1 = i < n ? i : last;
+            x0 = d[i1 > 0 ? i1 - 1 : 0]; x1 = d[i1]; x2 = d[i + 1 < n ? i + 1 : last]; x3 = d[i + 2 < n ? i + 2 : last];
+        }
+        // (Catmull-Rom in de Soras' factoring: 9 adds and multiplies)
+        const float c = (x2 - x0) * 0.5f, v = x1 - x2, w = c + v, a = w + v + (x3 - x1) * 0.5f, b = w + a;
+        return (((a * f - b) * f + c) * f + x1) * (1.0f / 32768.0f);
     };
     for (int i = 0; i < frames && on; ++i) {
         if (cutIn >= 0 && cutIn-- == 0) fade(v.cutSecs);

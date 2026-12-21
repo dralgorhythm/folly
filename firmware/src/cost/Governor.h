@@ -38,7 +38,10 @@ class Governor {
 
     // Call once per audio block. `maxLevel` = ladder length. `giveBack` = the load share descending one step would add back (the
     // step's saved cost as a share of a block; 0 if unknown). Returns the (possibly new) level.
-    int update(float load, int maxLevel, float giveBack = 0.0f) {
+    // `panicSteps`: how many rungs a panic climbs at once (what the caller reckons the overshoot needs; one at a time costs an overrun each),
+    // at most panicHoldBlocks: a voice rung lands in a block (audio/EngineLanes.h trimOne), so all of them show in the load before the next
+    // panic is judged and none is taken twice (nearly: when the tail rung holds the steal fades a trim slips a block, at most one rung too many). It also bounds what one outlier block costs: that many descents, a second each.
+    int update(float load, int maxLevel, float giveBack = 0.0f, int panicSteps = 1) {
         ema_ += (load - ema_) * c_.smoothing;
         peak_ = load > peak_ - c_.peakDecay ? load : peak_ - c_.peakDecay;
         if (sinceDescend_ < c_.exitBlocks && ++sinceDescend_ == c_.exitBlocks) backoff_ = 0;   // the last descent held
@@ -48,7 +51,7 @@ class Governor {
         else if (load >= c_.panic) {
             if (sinceDescend_ < c_.exitBlocks && backoff_ < c_.maxBackoff) ++backoff_;   // the descent just taken did not fit
             sinceDescend_ = c_.exitBlocks;
-            climb(maxLevel);
+            climb(maxLevel, panicSteps < c_.panicHoldBlocks ? panicSteps : c_.panicHoldBlocks);
             return level_;
         }
         if (settle_ > 0) { --settle_; return level_; }
@@ -60,19 +63,16 @@ class Governor {
         return level_;
     }
 
-    // Keep judging off for at least `blocks` (panic still acts). The renderer uses it after releasing a voice: its release tail keeps
-    // costing CPU until it has faded, so the load would otherwise look unchanged and the governor would climb again for nothing.
-    void holdFor(int blocks) { if (blocks > settle_) settle_ = blocks; }
-
     int level() const { return level_; }
+    const GovernorConfig& config() const { return c_; }
     float smoothedLoad() const { return ema_; }
     float recentPeak() const { return peak_; }
     void reset() { level_ = 0; ema_ = peak_ = 0.0f; high_ = low_ = settle_ = panicHold_ = backoff_ = 0; sinceDescend_ = c_.exitBlocks; }
 
    private:
-    void climb(int maxLevel) {
+    void climb(int maxLevel, int steps = 1) {
         high_ = low_ = 0;
-        if (level_ < maxLevel) { ++level_; settle_ = c_.settleBlocks; panicHold_ = c_.panicHoldBlocks; }
+        if (level_ < maxLevel) { level_ += steps; if (level_ > maxLevel) level_ = maxLevel; settle_ = c_.settleBlocks; panicHold_ = c_.panicHoldBlocks; }
     }
     GovernorConfig c_;
     int level_ = 0;

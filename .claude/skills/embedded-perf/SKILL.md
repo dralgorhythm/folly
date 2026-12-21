@@ -85,7 +85,7 @@ Code the audio ISR runs (engines, worlds, COLOUR, effects, the sequencer's step,
 
 - **A change with no number does not merge.** Record cycles/sample (DWT counter) for
   the benchmark patches, before and after.
-- Host benches (`bench/cost_bench.cpp`, `tests/cost/`) give **relative** costs on Apple
+- Host benches (`bench/engine_cost.cpp`, `tests/cost/`) give **relative** costs on Apple
   Silicon / double / `-O2`. The M7 has no NEON, a smaller cache, different float — so
   **absolute numbers differ and the ranking can shift**. Re-run on the board with the
   DWT counter before committing to a cut.
