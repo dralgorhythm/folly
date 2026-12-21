@@ -20,7 +20,9 @@
 #include "engines/ColourParams.h"
 #include "engines/Registry.h"
 #include "app/WaveLib.h"
+#include "engines/Prism.h"
 #include "gfx/ArtPixel.h"
+#include "gfx/PrismFace.h"
 #include "gfx/TrackerLayout.h"
 #include "gfx/fonts/Fonts.h"
 #include "views/WorldView.h"
@@ -1004,19 +1006,27 @@ static void drawSoundLabel(Canvas& cv, const Ui& ui, uint32_t acc) {
 // A descriptor face (U02 #157). COLOUR draws its one-knob filter as the stage plays it (engines/Colour.cpp compile: left closes a low pass from
 // 20 kHz, right opens a high pass from 20 Hz, the centre is off) with the level, pan and sends under it. An engine's own face draws its eight
 // knobs as columns until the engine pages get their pictures (U02's next step).
-static void drawDescFace(Canvas& cv, const Ui& ui, uint32_t acc) {
+static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Project& pj = ui.project();
     const Sound& so = pj.sounds[ui.part()];
     const int W = kWidth, H = kMainH, T = kMainTop, page = ui.page(), pos = ui.lockPos();
+    if (so.engine == core::unit::Prism && page >= kFaceEngine) {
+        int np = 0;
+        const engines::PageDef* pages = enginePages(so.engine, &np);
+        int16_t v[engines::prism::kParams];
+        for (int i = 0; i < engines::prism::kParams; ++i) v[i] = (int16_t)(pos >= 0 ? lockValue(ui.pattern(), pos, (uint8_t)i, so.params[i]) : so.params[i]);
+        if (enginePageOf(page) < np) drawPrismFace(cv, pages[enginePageOf(page)], PrismFaceIn{v, f.banks, f.tp.playing != 0, f.hitAgeMs, f.active, acc});
+        return;
+    }
     constexpr int kGridRows = 6;   // the faint rules behind the picture, as drawSound's
     for (int i = 1; i < kGridRows; ++i) cv.fill(0, T + H * i / kGridRows, W, 1, 0x241e19);
     Text t;
     if (page == kFaceColour || page == kFaceColourDeep) {
         namespace col = engines::colour;
         auto v = [&](int i) { return pos >= 0 ? lockValue(ui.pattern(), pos, (uint8_t)(kLockColour + i), so.colour[i]) : so.colour[i]; };
-        const int f = v(col::FILTER);
-        const bool on = f < -10 || f > 10, hp = f > 0;
-        const double fc = hp ? 20.0 * powf(2.0, 10.0 * f * 0.001) : 20000.0 * powf(2.0, 10.0 * f * 0.001);
+        const int cut = v(col::FILTER);
+        const bool on = cut < -10 || cut > 10, hp = cut > 0;
+        const double fc = hp ? 20.0 * powf(2.0, 10.0 * cut * 0.001) : 20000.0 * powf(2.0, 10.0 * cut * 0.001);
         const double q = 0.7071 * powf(2.0, 4.0 * v(col::RESO) * 0.001);
         int16_t ys[kWidth + 1];
         for (int x = 0; x < kWidth; ++x) {
@@ -1058,7 +1068,7 @@ static void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
     const Project& pj = ui.project();
     const int W = kWidth, H = kMainH, T = kMainTop;
     const int page = ui.page();
-    if (isDescFace(page)) { drawDescFace(cv, ui, acc); drawSoundLabel(cv, ui, acc); return; }
+    if (isDescFace(page)) { drawDescFace(cv, ui, f, acc); drawSoundLabel(cv, ui, acc); return; }
     int16_t pg[8];
     for (int i = 0; i < 8; ++i) pg[i] = (int16_t)ui.shownValue(page, i);   // an open step lock shows in the picture too
     // grid

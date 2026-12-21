@@ -73,6 +73,11 @@ extern const Preset kPresets[];
 extern const int kPresetCount;
 const Preset* findPreset(const char* name);
 
+// What knob p waits for before it does anything in the patch v (kParams values), or null when it works now: the knob is drawn dim and the page
+// says why. nameNow: the knob's name in this patch (SUPERSAW's STACK gives the macros other jobs).
+const char* needs(const int16_t* v, int p);
+const char* nameNow(const int16_t* v, int p);
+
 }  // namespace prism
 }  // namespace engines
 
