@@ -72,6 +72,10 @@ struct CardDef {
 #include "app/DeckTable.inc"   // constexpr CardDef kDeck[]: generated, never edited by hand
 
 constexpr int kDeckCards = (int)(sizeof(kDeck) / sizeof(kDeck[0]));
+constexpr bool sameKey(const char* a, const char* b) { return *a == *b && (!*a || sameKey(a + 1, b + 1)); }
+constexpr uint16_t cardId(const char* key, int i = 0) {   // a card's id by its deck key ("M01"); kNoCard if there is none
+    return i >= kDeckCards ? kNoCard : sameKey(kDeck[i].key, key) ? kDeck[i].id : cardId(key, i + 1);
+}
 inline const CardDef* cardById(uint16_t id) {
     return id >= 1 && id <= kDeckCards && kDeck[id - 1].id == id ? &kDeck[id - 1] : nullptr;   // ids run 1..N (deck.py checks)
 }

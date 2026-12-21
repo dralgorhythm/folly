@@ -198,6 +198,7 @@ void putMeta(Out& o, const Project& pj) {
     o.u8(pj.master);
     o.u8(pj.tempRelease);   // (appended: an older file loads PUNCH at the 16th)
     o.u8(pj.tempLand);
+    for (uint16_t id : pj.hand) o.u16(id);   // (appended: an older file loads an empty hand)
 }
 void getMeta(Cur& c, Project& pj) {
     const int len = c.u8(-1);
@@ -217,6 +218,7 @@ void getMeta(Cur& c, Project& pj) {
     pj.master = (uint8_t)c.u8(pj.master);
     pj.tempRelease = (uint8_t)c.u8(pj.tempRelease);
     pj.tempLand = (uint8_t)c.u8(pj.tempLand);
+    for (uint16_t& id : pj.hand) id = (uint16_t)c.u16(id);
 }
 
 // ---- KIT: one record per lane's sound

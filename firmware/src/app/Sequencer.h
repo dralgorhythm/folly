@@ -242,6 +242,7 @@ class Sequencer {
     __attribute__((always_inline)) void hit(int li, const HitInfo& h, uint32_t nowMs) {
         probe(core::ProbeKind::Hit, h.t, li, h.origin, h.vel);
         tp_.hitAtMs[li] = nowMs;
+        counted(li);
         if (ring_) ring_->keep(li, h.t, h.ground, h.note, h.vel, h.gate, h.step);   // what PRINT keeps (app/Print.h)
         if (heardLanes_ >> li & 1) hear(li, h.t, h.vel, h.value, h.rank, h.from);   // (a slot that follows this lane hears it once, on its tick)
         if (followers_[li]) hitFollowers(li, h, nowMs);
@@ -251,6 +252,17 @@ class Sequencer {
     void removeAt(int i);         // takes heap position i off the heap and gives its slot back
     void land(core::Tick t, uint32_t place, bool all) { if (landings_.waiting()) landDue(t, place, all); }   // (inline: a step with none stays in ITCM)
     void landDue(core::Tick t, uint32_t place, bool all);   // the landings due on this step line (all: every one, now)
+    // ---- cards (app/Cards.h, design L15, L16, L26): the table lives in the transport; roles are resolved against these counts
+    void cardLand(core::Tick t, const core::Landing& l);   // a CardLand or CardLift lands
+    void cardsStep(core::Tick t, uint32_t place);          // a step line: ramps, a spent LIFE lifts on the bar line, the bar's hit counts roll over
+    CardCtx cardCtx(uint8_t sel) const { return CardCtx{(uint8_t)(tp_.pat < kGrounds ? tp_.pat : 0), sel, lastBarHits_}; }
+    void counted(int li) { ++barHits_[li]; }   // a lane's hit sounded (busiest: most hits in the last bar)
+    void ratedStep(int li, int len, int mode, core::TickPos at, uint32_t place, bool fill, uint32_t nowMs);   // a lane a card halves or doubles
+    bool cardMasked(int li, uint32_t place, core::Tick t) const {   // a card masks this step of the bar on lane li (probed)
+        if (!(tp_.cards.mask[li] >> (place % cap::kStepsPerBar) & 1)) return false;
+        probe(core::ProbeKind::Silenced, t, li, (uint8_t)core::Origin::Step, (int)core::Why::CardMask);
+        return true;
+    }
     void energize(core::Tick t, uint32_t place);   // this step line's Energy, from the landed FILL hold and the Ground's rest
     bool lastHitOfBar(int li, uint32_t place, bool lift) const;   // no later step of this bar plays on lane li at this Energy
     // ---- TEMP (app/Temp.h, design L12)
@@ -272,6 +284,7 @@ class Sequencer {
         core::Tick lead = 0;
         core::UnitId type = core::kNoUnit;  // the setup it was started from (an id this build lacks runs as an empty slot)
         uint8_t ground = 0;           // the Ground it was started from
+        uint32_t seed = 0;            // ... and the seed (a reseed, a card's, restarts it on the bar line)
         core::Tick lastAt[cap::kWorldChannels] = {};   // where each channel's last hit was placed: a later one QUANTIZE pulls there merges away
         bool placed[cap::kWorldChannels] = {};
         uint32_t ticks = 0;
@@ -334,6 +347,8 @@ class Sequencer {
     double sr_ = 44100.0;
     uint64_t clock_ = 0;
     uint32_t lastMs_ = 0;   // the block's time in ms (the lane LED flash of a key played)
+    uint16_t barHits_[kLanes] = {};       // hits each lane sounded in this bar so far
+    uint16_t lastBarHits_[kLanes] = {};   // ... and in the last whole bar (a card's busiest)
     core::TickClock ticks_;       // where each step and each position inside one falls (samples), from PLAY
     bool running_ = false;
     bool ending_ = false;         // the last step of a song that stops has played; stop where the next would start
