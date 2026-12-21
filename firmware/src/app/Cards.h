@@ -162,7 +162,8 @@ class CardTable {
     }
     // At each step line, after it is read: ramps take one more step, and a card whose LIFE is spent lifts itself if this is a bar line.
     // Returns a bit per slot that lifted (the caller probes it).
-    uint32_t step(Project& pj, uint32_t place, const CardCtx& c) {
+    // `moved`: a value of the project or a slot changed.
+    uint32_t step(Project& pj, uint32_t place, const CardCtx& c, bool* moved = nullptr) {
         uint32_t lifted = 0;
         for (int s = 0; s < kTableSlots; ++s) {
             CardOnTable& t = t_[s];
@@ -173,11 +174,15 @@ class CardTable {
             if (d->life && t.steps >= (uint32_t)d->life * cap::kStepsPerBar && place % cap::kStepsPerBar == 0) {
                 lift(pj, (CardSlot)s, c);
                 lifted |= 1u << s;
+                if (moved) *moved = true;
                 continue;
             }
             for (int i = 0; i < t.n; ++i) {
                 const CardMove& m = t.moves[i];
-                if (d->fx(m.fx).ramp && rampsIn(m.what)) ramp(pj, t, t.moves[i], d->fx(m.fx));
+                if (d->fx(m.fx).ramp && rampsIn(m.what)) {
+                    const bool owed = ramp(pj, t, t.moves[i], d->fx(m.fx));
+                    if (owed && moved) *moved = true;
+                }
             }
         }
         return lifted;
@@ -195,6 +200,9 @@ class CardTable {
                 add(pj, pj.grounds[t.ground], m, d);
             }
     }
+    // UNDO keeps the table with the project (app/Undo.h), but for each slot's count of steps: that starts again on a card it brings back.
+    void restart(CardSlot s) { t_[(int)s].steps = 0; }
+    size_t stepsAt(CardSlot s) const { return (size_t)((const uint8_t*)&t_[(int)s].steps - (const uint8_t*)this); }
     void clear() { *this = CardTable{}; }   // a new project: nothing on the table (its values are the project's own)
 
    private:
@@ -280,9 +288,10 @@ class CardTable {
         return (int)((int64_t)f.by * (int64_t)steps / (int64_t)n);
     }
     // One more step of a ramped move: what the ramp owes since the last step (a clamp that held it back is not owed again).
-    static void ramp(Project& pj, CardOnTable& t, CardMove& m, const CardFx& f) {
+    static bool ramp(Project& pj, CardOnTable& t, CardMove& m, const CardFx& f) {
         const int owed = want(f, t.steps) - want(f, t.steps - 1);
         if (owed) add(pj, pj.grounds[t.ground], m, owed);
+        return owed != 0;
     }
 
     void push(CardOnTable& t, CardMove m) {

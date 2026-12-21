@@ -256,7 +256,7 @@ void browseKits() {
             rr.ui->keyUp(app::Key::StepK);
             CHECK(!app::tempPending(tp.temp), "and nothing of it is posted");
             key(rr, app::Key::SongK);
-            CHECK(app::kitPending(tp.kit) && rr.ui->undoStack().kind() == app::UndoStack::Kind::KitSnap, "UNDO waits for the kit to land");
+            CHECK(app::kitPending(tp.kit), "UNDO waits for the kit to land");
         }
         if (posted && !landed && !app::kitPending(tp.kit)) {
             landed = true;

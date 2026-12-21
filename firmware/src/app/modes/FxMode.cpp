@@ -219,7 +219,7 @@ void FxMode::reset() {
     if (same) { p_.say(Toast::AlreadyDefaults); return; }
     Str<40> lab;
     lab.add(fxViewName(view)).add(" RESET");
-    p_.undoStack().fxSnap(lab.c_str(), view, part, v, n);   // only what the reset replaced comes back: edits made after it stay
+    p_.undoing().name(lab.c_str());
     {   // the effects read these in the audio interrupt: all of them change together
         const AudioHold hold(p_.engine());
         for (int i = 0; i < n; ++i) v[i] = d[i];

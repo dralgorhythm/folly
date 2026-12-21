@@ -64,7 +64,8 @@ void StepMode::open() {
 
 // One undo for a run of edits: as long as the popover stays open on this step, undo goes back to before the first of them.
 void StepMode::snap(const char* label, bool fresh) {
-    p_.undoStack().stepSnap(label, p_.transport().pat, p_.ps.sel, p_.ps.cursor, p_.pattern(), fresh);
+    if (fresh) p_.undoing().split(Undo::kRunPop);
+    p_.undoing().name(label);
 }
 
 // Every edit starts here: an empty step gets the lane's last note and is switched on, the way a tap switches it (kStepOn), over a rhythm or not.

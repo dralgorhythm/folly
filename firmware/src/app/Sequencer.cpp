@@ -783,7 +783,10 @@ DBOY_COLD void Sequencer::landDue(core::Tick t, uint32_t place, bool all) {
         else if (l.kind == core::LandKind::Chord) harm_.tap(t, l);
         else if (l.kind == core::LandKind::KitSwap) kitLand(t, l);
         else if (l.kind == core::LandKind::PhraseNow) { if (l.a < kLanes) { latchPhrase(l.a); probe(ProbeKind::Landing, t, (int)l.kind, l.a, 0); } }
-        else if (applyLanding(pj_, tp_, l)) probe(ProbeKind::Landing, t, (int)l.kind, l.a, l.v & 0xff);
+        else if (applyLanding(pj_, tp_, l)) {
+            if (l.kind == core::LandKind::MuteFlip) tp_.landed = tp_.landed + 1;
+            probe(ProbeKind::Landing, t, (int)l.kind, l.a, l.v & 0xff);
+        }
     });
 }
 
@@ -793,6 +796,7 @@ DBOY_COLD void Sequencer::kitLand(core::Tick t, const core::Landing& l) {
     KitSwapLog& k = tp_.kit;
     if (k.staged && (uint8_t)l.v == k.posted) {
         k.engineLanes = landKit(pj_, tp_, *k.staged);
+        tp_.landed = tp_.landed + 1;
         probe(ProbeKind::Landing, t, (int)l.kind, l.a, l.v & 0xff);
     } else k.engineLanes = 0;
     k.landed = (uint8_t)l.v;   // (after engineLanes: settleKitSwap reads it once it sees this)
@@ -805,22 +809,30 @@ DBOY_COLD void Sequencer::cardLand(core::Tick t, const core::Landing& l) {
     CardTable& c = tp_.cards;
     if (l.kind == core::LandKind::CardLand) {
         const CardDef* d = cardById(l.v);
-        if (d && c.land(pj_, l.v, cardCtx(l.a))) probe(ProbeKind::CardLand, t, (int)d->slot, l.v >> 8, l.v & 0xff);
+        if (d && c.land(pj_, l.v, cardCtx(l.a))) {
+            tp_.landed = tp_.landed + 1;
+            probe(ProbeKind::CardLand, t, (int)d->slot, l.v >> 8, l.v & 0xff);
+        }
         return;
     }
     if (l.a >= kTableSlots) return;
     const uint16_t id = c.idAt((CardSlot)l.a);
-    if (c.lift(pj_, (CardSlot)l.a, cardCtx(c.slot((CardSlot)l.a).coveredSel))) probe(ProbeKind::CardLift, t, l.a, id >> 8, id & 0xff);
+    if (c.lift(pj_, (CardSlot)l.a, cardCtx(c.slot((CardSlot)l.a).coveredSel))) {
+        tp_.landed = tp_.landed + 1;
+        probe(ProbeKind::CardLift, t, l.a, id >> 8, id & 0xff);
+    }
 }
 
 void Sequencer::cardsMove(core::Tick t, uint32_t place) {
     CardTable& c = tp_.cards;
+    bool moved = false;
     uint16_t was[kTableSlots];
     for (int s = 0; s < kTableSlots; ++s) was[s] = c.idAt((CardSlot)s);
-    for (uint32_t b = c.step(pj_, place, cardCtx(0)); b; b &= b - 1) {
+    for (uint32_t b = c.step(pj_, place, cardCtx(0), &moved); b; b &= b - 1) {
         const int s = __builtin_ctz(b);
         probe(ProbeKind::CardLift, t, s, was[s] >> 8, was[s] & 0xff);
     }
+    if (moved) tp_.moved = tp_.moved + 1;
 }
 
 // A lane a card halves (every other step line plays the next step, held twice as long) or doubles (two steps a line, the second half a step
@@ -871,6 +883,7 @@ DBOY_COLD void Sequencer::tempLand(core::Tick t, const core::Landing& l) {
     if (!glideLen_) glideLen_ = 1;
     worlds_.landShadows(t);   // (a shadowed slot hands back from here)
     probe(ProbeKind::Landing, t, (int)l.kind, l.a, l.v & 0xff);
+    tp_.gliding = (uint8_t)nGlide_;
     __atomic_thread_fence(__ATOMIC_SEQ_CST);   // (the log is read before the main loop may take it back)
     lg.landed = (uint8_t)l.v;
 }
@@ -889,6 +902,7 @@ DBOY_COLD void Sequencer::glide() {
         if (p < 1.0) glides_[k++] = g;
     }
     nGlide_ = k;
+    tp_.gliding = (uint8_t)k;
 }
 
 DBOY_COLD void Sequencer::glidesEnd() {
@@ -897,6 +911,7 @@ DBOY_COLD void Sequencer::glidesEnd() {
         if (tempGet(pj_, e) == glides_[i].last) tempPut(pj_, e, glides_[i].to);
     }
     nGlide_ = 0;
+    tp_.gliding = 0;
 }
 
 int Sequencer::locksAhead(int li, Lock* out) const {

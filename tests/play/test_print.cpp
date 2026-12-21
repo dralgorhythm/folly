@@ -341,11 +341,9 @@ static void edges() {
         r.ui->keyUp(Key::Add);
         ok(has(r.ui->toast(), "LANE 1 PRINTED"), "after a run, ● prints the selected lane: " + std::string(r.ui->toast() ? r.ui->toast() : ""));
         ok(memcmp(&before, &r.pj->grounds[r.tp.pat], sizeof(Ground)) != 0, "and the Ground changed");
-        r.ui->keyDown(Key::Shift);
-        r.ui->keyDown(Key::Clear);
-        r.ui->keyUp(Key::Clear);
-        r.ui->keyUp(Key::Shift);
-        ok(memcmp(&before, &r.pj->grounds[r.tp.pat], sizeof(Ground)) == 0, "SHIFT + ○ puts the Ground back, byte for byte: " + std::string(r.ui->toast() ? r.ui->toast() : ""));
+        r.ui->keyDown(Key::SongK);
+        r.ui->keyUp(Key::SongK);
+        ok(memcmp(&before, &r.pj->grounds[r.tp.pat], sizeof(Ground)) == 0, "UNDO puts the Ground back, byte for byte: " + std::string(r.ui->toast() ? r.ui->toast() : ""));
     }
 }
 

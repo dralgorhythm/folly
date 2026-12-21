@@ -56,7 +56,7 @@ bool BrowseMode::kitOnCard(int row) const { return row >= factoryKits(); }
 bool BrowseMode::kitWaiting() const { return (kitOn_ >= 0 || altOn_ >= 0) && kitPending(p_.transport().kit); }
 
 // OK: the kit on the bar (now: at the next step), one undo. Refused, saying why: a swap still waiting, TEMP held or landing (its home values
-// are the old kit's), a full landing queue, no memory for the undo.
+// are the old kit's), a full landing queue.
 void BrowseMode::loadKit(bool now) {
     const int row = idx_;
     const char* name = kitName(row);
@@ -70,15 +70,15 @@ void BrowseMode::loadKit(bool now) {
     Project& pj = p_.project();
     Str<40> lab;
     lab.add("KIT ").add(name);
-    if (!p_.undoStack().kitSnap(lab.c_str(), pj)) { p_.say(Toast::NoMemoryForUndo); return; }
+    p_.undoing().name(lab.c_str(), true);    // (stopped, it is on at once: the locks of the engines that go, in every Ground)
+    p_.undoing().lands(lab.c_str(), true);
     const KitPost r = postKitSwap(pj, tp, p_.engine(), kit_, now ? core::LandGrid::Step : core::LandGrid::Bar);
     if (r != KitPost::Posted && r != KitPost::Landed) {
-        p_.undoStack().clear();
         p_.say(r == KitPost::Full ? Toast::TooManyWaiting : r == KitPost::Temp ? Toast::LetGoOfTemp : Toast::KitLanding);
         return;
     }
     kitOn_ = row;
-    for (int i = 0; i < kSounds; ++i) p_.loaded_[i] = pj.sounds[i].preset;   // (the preset tags follow once it lands; a factory kit's are its own)
+    for (int i = 0; i < kSounds; ++i) p_.undoing().beside.loaded[i] = pj.sounds[i].preset;   // (the preset tags follow once it lands; a factory kit's are its own)
     p_.engine().wavesChanged();   // the banks its sounds play, loaded before the bar
     p_.say(r == KitPost::Landed ? Toast::NameOn : now ? Toast::NameNow : Toast::NameAtBar, name);
     p_.ensurePage();
@@ -112,15 +112,15 @@ void BrowseMode::loadAlt(bool now) {
     const char* name = presetName(h->id);
     Str<40> lab;
     lab.add("SOUND ON LANE ").num(pi + 1);
-    if (!p_.undoStack().kitSnap(lab.c_str(), pj)) { p_.say(Toast::NoMemoryForUndo); return; }
+    p_.undoing().name(lab.c_str(), true);    // (stopped, it is on at once: the locks of the engines that go, in every Ground)
+    p_.undoing().lands(lab.c_str(), true);
     const KitPost r = postKitSwap(pj, tp, p_.engine(), kit_, now ? core::LandGrid::Step : core::LandGrid::Bar);
     if (r != KitPost::Posted && r != KitPost::Landed) {
-        p_.undoStack().clear();
         p_.say(r == KitPost::Full ? Toast::TooManyWaiting : r == KitPost::Temp ? Toast::LetGoOfTemp : Toast::KitLanding);
         return;
     }
     altOn_ = idx_;
-    p_.loaded_[pi] = (int16_t)h->id;
+    p_.undoing().beside.loaded[pi] = (int16_t)h->id;
     p_.engine().wavesChanged();
     p_.say(r == KitPost::Landed ? Toast::NameOn : now ? Toast::NameNow : Toast::NameAtBar, name);
     p_.ensurePage();
@@ -234,7 +234,7 @@ void BrowseMode::load() {
     Project& pj = p_.project();
     if (p_.isSamplerPart(p_.curSound())) {
         const int li = p_.curLaneIndex();
-        p_.setLaneSample(li, it, false);
+        p_.setLaneSample(li, it);
         p_.say(Toast::ToLane, p_.samples().items[it].name, li + 1);
     } else {
         const int pi = p_.curSound();
@@ -247,7 +247,7 @@ void BrowseMode::load() {
         FxSettings nf = pj.fx;
         int16_t sends[kSends];
         applyPresetFx(nf, pi, it, sends, sendsInUse(pj, pi));   // worked out outside the hold: the audio is held only for the copy
-        p_.undoStack().soundPages(lab.c_str(), pi, so, p_.loaded_[pi], pj.fx, nf);
+        p_.undoing().name(lab.c_str(), other);
         {   // the engine, its values, COLOUR, the sends and the amp change together (the audio reads them every block)
             const AudioHold hold(p_.engine());
             if (other) v10::setEngine(pj, pi, to, engines::paramsOf);   // (the lane's locks of the old engine's values go, as switching engines does)
@@ -262,7 +262,7 @@ void BrowseMode::load() {
         }
         so.preset = (int16_t)it;
         so.role = isSoundRole((uint8_t)presetRole(it)) ? (uint8_t)presetRole(it) : 0;   // (what it plays now: its role alternates follow it)
-        p_.loaded_[pi] = (int16_t)it;
+        p_.undoing().beside.loaded[pi] = (int16_t)it;
         p_.engine().wavesChanged();   // a bank it plays is loaded now, not at the next sweep
         if (other) p_.ensurePage();
         if (trimmed) p_.say(Toast::VoicesCut, so.voices);   // (the effects need the CPU: that matters more than the name)

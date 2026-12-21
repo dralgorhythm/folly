@@ -100,7 +100,9 @@
     X(PatternEmpty, "P# IS EMPTY")                          \
     X(PatternEmptied, "P# EMPTIED")                         \
     X(Undone, "UNDONE: @")                                  \
-    X(UndoneLocksLost, "UNDONE, # LOCKS LOST")              \
+    X(Redone, "REDONE: @")                                  \
+    X(UndoneOne, "ONE STEP UNDONE")                         \
+    X(RedoneOne, "ONE STEP REDONE")                         \
     /* projects on the card */                              \
     X(SlotDeleted, "SLOT # DELETED")                        \
     X(UndoLosesSamples, "UNDO LOSES # SAMPLES")             \
@@ -217,10 +219,7 @@
 // comes up, so it stays until the next press or turn, and it may name the key that gets past it: at most ten words and 48 characters. A key is
 // named by what is printed on it (app/KeyMap.h kCaps). A row belongs here only if it stays true until the player does something.
 #define FOLLY_ERRORS(X) \
-    X(AgainLeavesSong, "UNDO WOULD LEAVE THIS SONG: AGAIN TO DO IT") \
     X(AgainUndoesSave, "UNDO WOULD UNDO THE SAVE: AGAIN TO DO IT") \
-    X(AgainUndoes, "EDITED SINCE: AGAIN UNDOES @") \
-    X(UnsavedAgainLoads, "UNSAVED EDITS: " GLYPH_OK " AGAIN LOADS OVER THEM") \
     X(AgainReplaces, GLYPH_SHIFT " + " GLYPH_OK " AGAIN REPLACES @") \
     X(NoEmptySlot, "NO EMPTY SLOT: ROW PICKS ONE TO REPLACE") \
     X(NothingToPlay, "NOTHING TO PLAY YET: TOP F HAS SONGS") \
@@ -229,8 +228,9 @@
     X(StepLocksFull, "STEP LOCKS FULL: " GLYPH_RING " CLEARS THEM") \
     X(PatternLocksFull, "PATTERN LOCKS FULL") \
     X(NothingToUndo, "NOTHING TO UNDO") \
+    X(NothingToRedo, "NOTHING TO REDO") \
+    X(UndoIsS, "RIGHT S UNDOES: " GLYPH_RING " ONLY ERASES") \
     X(NotUndone, "NOT UNDONE") \
-    X(NoMemoryForUndo, "NO MEMORY FOR UNDO") \
     X(SlotEmpty, "SLOT # IS EMPTY: TURN ROW LEFT FOR NEW") \
     X(WorkUnreadable, "LAST SONG UNREADABLE: THIS IS THE DEMO") \
     X(WorkNotKept, "WORK NOT KEPT: CARD WRITE FAILED") \

@@ -125,12 +125,6 @@ target_include_directories(energy_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../fi
 target_compile_options(energy_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME energy COMMAND energy_test)
 
-add_executable(undo_stack_test app/test_undo_stack.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryProjects.cpp ../firmware/src/app/Starters.cpp ../firmware/src/app/FactoryKits.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp
-    ../firmware/src/app/SampleLib.cpp ../firmware/src/app/CostBridge.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp)
-target_include_directories(undo_stack_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
-target_compile_options(undo_stack_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
-add_test(NAME undo_stack COMMAND undo_stack_test)
-
 # The undo journal (firmware/src/app/UndoJournal.h): header only, no model
 add_executable(undo_journal_test app/test_undo_journal.cpp)
 target_include_directories(undo_journal_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
@@ -285,6 +279,14 @@ with_engines(first_time_test)
 target_compile_definitions(first_time_test PRIVATE DBOY_ALL_PHRASES=1)
 target_compile_options(first_time_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME first_time COMMAND first_time_test)
+
+# UNDO covers every change (app/Undo.h): every key and knob on every page, and long random sessions
+add_executable(undo_sweep_test app/test_undo_sweep.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(undo_sweep_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(undo_sweep_test)
+target_compile_definitions(undo_sweep_test PRIVATE DBOY_ALL_PHRASES=1)
+target_compile_options(undo_sweep_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME undo_sweep COMMAND undo_sweep_test)
 
 # board/Lcd.cpp's presenter on a fake bus (tests/board): the tiles it sends against the plain presenter's, for every screen state, animations, the
 # forced full resends, frames over several passes and random display lists. Prints the host time per frame.
