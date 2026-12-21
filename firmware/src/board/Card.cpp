@@ -37,6 +37,7 @@ constexpr size_t kClusterMapBytes = 256u * 1024u;  // the card check's map of th
 
 static FIL gFile;                         // one, static, in AXI RAM (the SD DMA reaches it)
 static FIL gExport;                       // an export stays open while the main loop goes on, and the card's other work with it
+static FIL gPack;                         // PRISM's card banks (BANKS.NPK): open from boot, read a bank at a time
 alignas(32) static uint8_t gBuf[4096];    // read buffer for sample conversion
 
 static bool cardPresent() { return !(SDMMC2_DETECT_GPIO_Port->IDR & SDMMC2_DETECT_Pin); }   // the detect line is low with a card in
@@ -668,6 +669,34 @@ bool fileIs(const char* path, uint32_t size, uint32_t crc) {
 }  // namespace
 
 audio::WaveFile& Card::waves() { return gWaves; }
+
+namespace {
+// The bank pack, read by offset through the bounce buffer (the SD DMA does not reach SDRAM, where the banks go).
+struct CardPack : storage::NpkSource {
+    bool open = false;
+    uint32_t size() override { return open ? (uint32_t)f_size(&gPack) : 0u; }
+    bool readAt(uint32_t at, void* dst, uint32_t n) override {
+        if (!open || f_lseek(&gPack, at) != FR_OK) return false;
+        uint8_t* d = static_cast<uint8_t*>(dst);
+        while (n) {
+            const UINT want = (UINT)(n > sizeof(gBuf) ? sizeof(gBuf) : n);
+            UINT got;
+            if (f_read(&gPack, gBuf, want, &got) != FR_OK || got != want) return false;
+            memcpy(d, gBuf, got);
+            d += got;
+            n -= got;
+        }
+        return true;
+    }
+} gPackSource;
+}  // namespace
+
+storage::NpkSource* Card::openBanks() {
+    if (gPackSource.open) { f_close(&gPack); gPackSource.open = false; }
+    if (!mounted()) return nullptr;
+    gPackSource.open = f_open(&gPack, "CATHODE/PACKS/PRISM/BANKS.NPK", FA_READ) == FR_OK;
+    return gPackSource.open ? &gPackSource : nullptr;
+}
 
 // ---- exports: Export/<project>/...
 namespace {

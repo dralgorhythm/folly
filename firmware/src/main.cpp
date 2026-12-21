@@ -19,6 +19,9 @@
 #include "audio/SongExport.h"
 #include "audio/Instrument.h"
 #include "audio/WaveStore.h"
+#include "app/modes/SoundMode.h"
+#include "audio/CardBanks.h"
+#include "audio/WaveBanks.h"
 #include "bdma.h"
 #include "board/Card.h"
 #include "board/CardSoak.h"
@@ -139,6 +142,8 @@ static int waveRefused = -1;
 static uint32_t wavesDirtyAt = 0;                            // a preset or the WAVE knob changed: look once the knob has settled (0: nothing pending)
 static uint8_t previewBanks[(app::kWaveBanks + 7) / 8];      // the banks of the preset being browsed: kept in memory while it plays
 static uint32_t previewBanksUntil = 0;
+static audio::WaveBanks* cardBanks = nullptr;   // PRISM's card banks (/CATHODE/PACKS/PRISM/BANKS.NPK): SDRAM, made at boot when the pack is there
+static int16_t previewCardBank = -1;            // the card bank of the PRISM preset being browsed (kept while previewBanksUntil)
 static void loadNeededWaves();
 static audio::Recorder recorder;
 static bool lineInOn = false;
@@ -272,6 +277,11 @@ class BoardServices : public app::Services {
         for (int s = 0; s < 2; ++s)
             if (b[s] >= 0) previewBanks[b[s] >> 3] = (uint8_t)(previewBanks[b[s] >> 3] | (1u << (b[s] & 7)));
         previewBanksUntil = HAL_GetTick() + 4000;
+        previewCardBank = -1;
+        if (app::presetEngine(preset) == core::unit::Prism) {
+            int16_t v[cap::kSoundParams] = {}, colour[cap::kColourParams] = {};
+            if (app::applyPresetSound(core::unit::Prism, v, colour, preset)) previewCardBank = v[engines::prism::BANK];
+        }
         loadNeededWaves();
         instrument.previewPreset(part, preset);
     }
@@ -401,7 +411,18 @@ static bool need(int i) {
 
 // ---- the wavetable banks the project plays (the OSC pages' WAVE 4 and up): into the arena, from /CATHODE/WT on the card
 
+// PRISM's card banks: the project's and a preview's, a few a pass (one bank is 32 KB from the card). Before the CATHODE banks, which may refuse.
+constexpr int kCardBanksPerPass = 4;
+static void loadCardBanks(uint32_t now) {
+    if (!cardBanks || recording()) return;
+    int16_t ids[audio::kCardBanksWanted];
+    int n = audio::cardBanksOf(*project, ids);
+    if ((int32_t)(previewBanksUntil - now) > 0 && previewCardBank >= 0) ids[n++] = previewCardBank;
+    for (int i = 0; i < kCardBanksPerPass && !cardBanks->want(ids, n); ++i) {}
+}
+
 static void loadNeededWaves() {
+    loadCardBanks(HAL_GetTick());
     uint8_t bits[(app::kWaveBanks + 7) / 8];
     audio::neededBanks(*project, bits);
     const uint32_t now = HAL_GetTick();
@@ -950,6 +971,14 @@ int main() {
     board::input.setBlockClock([](uint32_t c, uint16_t* f) { return instrument.blockAt(c, f); });   // input events say which audio block they fell in (S12)
     instrument.setLoadSource(blockLoad);
     instrument.setClockMs(tickMs);
+    // PRISM's card banks: 24 slots of 32 KB in SDRAM, only when the card has the pack (taken before the shared memory below is sized)
+    if (storage::NpkSource* pack = board::card.openBanks()) {
+        cardBanks = new audio::WaveBanks;
+        if (cardBanks->attach(pack) > 0) {
+            instrument.setBanks(cardBanks);
+            app::setBankNames([](int id) { return cardBanks->name(id); });   // BANK knobs show the pack's names
+        }
+    }
     // the memory the samples and up to six wavetable banks (about 1 MB each) share: a bank only takes its share while a part plays it
     {
         const int onCard = board::card.scanWaves();

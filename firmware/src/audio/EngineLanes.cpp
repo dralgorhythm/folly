@@ -22,7 +22,7 @@ void EngineLanes::init(float sampleRate, VoicePool* pool, const SharedTables* ta
         delete[] static_cast<unsigned char*>(L.arena);   // a second init (a host test) replaces, not leaks
         L.arena = arena ? new unsigned char[arena] : nullptr;
         arenaBytes_ = arena;
-        L.ctx = engines::HitCtx{sampleRate, tables, samples, L.arena};
+        L.ctx = engines::HitCtx{sampleRate, tables, samples, L.arena, banks_};
         colour::reset(L.cs);
     }
     for (Locked& k : locked_) k.lane = -1;

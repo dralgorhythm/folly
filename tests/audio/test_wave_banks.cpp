@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "audio/CardBanks.h"
 #include "audio/WaveBanks.h"
 
 using audio::WaveBanks;
@@ -132,6 +133,72 @@ void testSlots() {
     delete &w;
 }
 
+// The audio interrupt can come at any instruction of a load: here it "comes" inside every read the load makes. It must never be handed the
+// slot being written (find), and a Ref to what the slot held must be dead from the first byte written (live).
+struct ProbeSource : MemSource {
+    const WaveBanks* w = nullptr;
+    WaveBanks::Ref old;
+    int loading = -1, probes = 0, seen = 0, oldLive = 0;
+    bool readAt(uint32_t at, void* dst, uint32_t n) override {
+        if (w && loading >= 0) {
+            ++probes;
+            if (w->find(loading).frames) ++seen;
+            if (w->live(old)) ++oldLive;
+        }
+        return MemSource::readAt(at, dst, n);
+    }
+};
+void testPreempt() {
+    WaveBanks& w = *new WaveBanks;
+    ProbeSource m;
+    std::vector<int> all;
+    for (int i = 0; i <= WaveBanks::kSlots; ++i) all.push_back(i);
+    m.b = pack(all);
+    w.attach(&m);
+    int16_t ids[WaveBanks::kSlots];
+    for (int i = 0; i < WaveBanks::kSlots; ++i) ids[i] = (int16_t)i;
+    drain(w, ids, WaveBanks::kSlots);   // every slot full
+    m.w = &w;
+    m.old = w.find(0);
+    ids[0] = (int16_t)WaveBanks::kSlots;   // bank 0 goes, the new one takes its slot
+    m.loading = WaveBanks::kSlots;
+    drain(w, ids, WaveBanks::kSlots);
+    ok(m.probes >= 2, "the load was interrupted (each of its reads)");
+    ok(m.seen == 0, "the interrupt is never handed a slot that is still being written");
+    ok(m.oldLive == 0, "a Ref to the slot's old bank is dead before its first byte is overwritten");
+    ok(holds(w.find(WaveBanks::kSlots), WaveBanks::kSlots) && !w.live(m.old), "after the load the new bank is there, the old Ref stays dead");
+    delete &w;
+}
+
+void testNames() {
+    WaveBanks& w = *new WaveBanks;
+    MemSource m;
+    m.b = pack({7, 8});
+    const uint32_t table = storage::kNpkHeader + 2 * storage::kNpkEntry;
+    memcpy(m.b.data() + table + 16, "factory.basic.tricircle", 23);
+    memcpy(m.b.data() + table + WaveBanks::kSectionBytes + 16, "averyveryverylongname", 21);
+    storage::npkWr32(m.b.data() + 12, ~storage::npkCrcUpdate(0xFFFFFFFFu, m.b.data() + 16, m.b.size() - 16));
+    w.attach(&m);
+    ok(!strcmp(w.name(7), "tricircle"), "a bank's name is the last part of its pack id");
+    ok(strlen(w.name(8)) == (size_t)WaveBanks::kNameMax, "a long name is cut to kNameMax");
+    ok(!strcmp(w.name(9), "") && !strcmp(w.name(-1), ""), "no name for a bank the pack lacks");
+    delete &w;
+}
+
+void testWanted() {   // the main loop's list: each PRISM sound's BANK once, never a built-in (-1) or another engine's value
+    static app::Project pj;
+    memset(&pj, 0, sizeof pj);
+    for (int p = 0; p < app::kSounds; ++p) { pj.sounds[p].engine = core::unit::Prism; pj.sounds[p].params[engines::prism::BANK] = -1; }
+    pj.sounds[0].params[engines::prism::BANK] = 12;
+    pj.sounds[1].params[engines::prism::BANK] = 40;
+    pj.sounds[2].params[engines::prism::BANK] = 12;
+    pj.sounds[3].engine = core::unit::Cathode;
+    pj.sounds[3].params[engines::prism::BANK] = 77;
+    int16_t ids[audio::kCardBanksWanted];
+    const int n = audio::cardBanksOf(pj, ids);
+    ok(n == 2 && ids[0] == 12 && ids[1] == 40, "each PRISM sound's card bank once; built-ins and other engines' values are not banks");
+}
+
 void testFuzz() {   // damaged packs: never a crash, never a resident bank that is not what the pack meant
     WaveBanks& w = *new WaveBanks;
     const std::vector<uint8_t> good = pack({1, 2});
@@ -245,6 +312,9 @@ int main(int argc, char** argv) {
     testPack();
     testSlots();
     testFuzz();
+    testPreempt();
+    testNames();
+    testWanted();
     if (argc > 2) testBaked(argv[1], argv[2]);
     printf("wave_banks: %d checks, %d failed\n", checks, failed);
     return failed ? 1 : 0;

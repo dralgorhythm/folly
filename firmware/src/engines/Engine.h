@@ -12,7 +12,7 @@
 #include "core/NoteEvent.h"
 #include "core/ParamDef.h"
 
-namespace audio { struct SharedTables; }
+namespace audio { struct SharedTables; class WaveBanks; }
 namespace app { class SampleLib; }
 
 namespace engines {
@@ -34,7 +34,9 @@ struct ModIn  { float listen[cap::kListenPoints]; float bend, wheel, pressure; u
 // t: the lane's sample clock at this segment's start. An engine with lane-wide state that moves with time (CATHODE's free-running LFO) advances
 // it by t minus the t it last saw, so a lane rendered once per distinct patch in one segment moves it once (architecture review on #138).
 // arena: this lane's SDRAM (arenaBytes of it), null when arenaBytes is 0. An engine that needs it keeps the pointer in its patch at compile.
-struct HitCtx { float sampleRate; const audio::SharedTables* tables; const app::SampleLib* samples; void* arena; };
+// banks: the card's wavetable banks (audio/WaveBanks.h), null when there are none. An engine takes a Ref in compile and checks live() once per
+// patch per block, playing its built-in table when the Ref is dead (architecture ruling 2026-12-21: generations, not reference counts).
+struct HitCtx { float sampleRate; const audio::SharedTables* tables; const app::SampleLib* samples; void* arena; const audio::WaveBanks* banks = nullptr; };
 
 enum EngineFlag : uint8_t { kChords = 1, kOneObject = 2, kNeedsSamples = 4, kMono = 8 };
 
@@ -93,6 +95,7 @@ constexpr bool fitsCaps(const EngineDesc& d) {
 //    with two rungs. Nothing in render() needed a new field. A cymbal choked by a closed hat is the kOneObject re-strike, so choke groups across
 //    lanes are not part of C3.
 // Additive after the freeze (X04 #138, architecture review 06:57Z): ModIn::t, above. CATHODE (the first engine with a lane-wide LFO) reads it.
+// Additive (PRISM card banks, architecture ruling 2026-12-21): HitCtx::banks, last and defaulting to null, so every brace-built HitCtx stands.
 // Not frozen here, and why: per-hit pitch (design L22) arrives as NoteEvent::detune with S05; an engine reads it in start() from then on, which
 // adds nothing to this header. SampleLib's shape belongs to the Sample engine's stream. COLOUR's sends against the FxSend unit is a cutover
 // choice, and COLOUR as an effect row is C5's (the first FX stream).

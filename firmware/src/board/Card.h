@@ -15,6 +15,7 @@
 #include "app/WaveLib.h"
 #include "audio/MemoryPool.h"
 #include "audio/WaveFile.h"
+#include "storage/Npk.h"
 #include "gfx/Backdrop.h"
 
 // The SD card (SDMMC2 + FatFs, both as the stock firmware sets them up): the the project slots in /CATHODE, and the stock card's
@@ -68,6 +69,9 @@ class Card {
     // ---- wavetable banks: /CATHODE/WT/wtNNN.wtp (tools/wt_pyramid writes them)
     int scanWaves();                      // marks app::waveSet().present for the banks the card has; returns how many
     audio::WaveFile& waves();             // the files, for audio::WaveStore (main loop only; it shares the card's one file object)
+    // PRISM's card banks, /CATHODE/PACKS/PRISM/BANKS.NPK, held open in a file object of its own for audio::WaveBanks (main loop only).
+    // nullptr: no card, or no pack on it.
+    storage::NpkSource* openBanks();
 
     // ---- world backdrops: /CATHODE/BD/bdNNNNN.nbd, NNNNN the world's unit id (core/Id.h; gfx/Backdrop.h has the format, tools/bake_backdrop.py
     // writes it). At boot, before openPool: the lowest cap::kBackdrops ids are read whole into SDRAM, in ascending order, and stay there; a damaged
