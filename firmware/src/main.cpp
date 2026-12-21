@@ -488,7 +488,7 @@ static int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) 
     const uint32_t mx = (uint32_t)((uint64_t)audioEngine.stats.max * 1000u / budget);
     const uint32_t avg = audioEngine.stats.count ? (uint32_t)(audioEngine.stats.sum * 1000u / audioEngine.stats.count / budget) : 0;
     const int n = snprintf(t, cap,
-        "Nemesis diagnostics (docs/BOARD_TESTING.md). Rewritten at every STOP while this file is on the card; delete it to stop.\r\n"
+        "Folly diagnostics (docs/BOARD_TESTING.md). Rewritten at every STOP while this file is on the card; delete it to stop.\r\n"
         "uptime_ms=%lu\r\ncore_hz=%lu\r\n"
         "optsr2=0x%08lx cpufreq_boost=%lu tcm_axi_shared=%lu\r\n"
         "fpdscr=0x%08lx fz=%lu dn=%lu\r\nisr_fpscr=0x%08lx fz=%lu dn=%lu\r\n"
