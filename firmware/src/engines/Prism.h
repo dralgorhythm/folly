@@ -30,6 +30,7 @@ enum Param : uint8_t {
     CLIP,                                                                    // the output drive after the envelope (CATHODE's GRIT CLIP)
     BANK,                                                                    // WAVETABLE's card bank: the catalogue index 0..199, -1 built-in
     HI_CUT,                                                                  // the oscillators' band limit (Hz; CATHODE's mips stop near sr/4), 0 off
+    GATE,                                                                    // SUSTAIN 0: RING (a one-shot, the gate ignored) or GATE (CATHODE's: released at gate-off)
     kParams
 };
 

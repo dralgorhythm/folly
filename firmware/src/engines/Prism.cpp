@@ -46,6 +46,7 @@ const char* const kDestNames[] = {"PITCH", "TIMBRE", "CUTOFF", "MORPH", "LEVEL"}
 const char* const kShapeNames[] = {"SINE", "TRI", "SAW", "HOLD"};
 const char* const kCurveNames[] = {"LINE", "RC"};
 const char* const kOffOn[] = {"OFF", "ON"};
+const char* const kGateNames[] = {"RING", "GATE"};
 static_assert(sizeof kModelNames / sizeof kModelNames[0] == kModelCount, "a name per model");
 static_assert(sizeof kFilterNames / sizeof kFilterNames[0] == kFilterTypes, "a name per filter type");
 static_assert(sizeof kDestNames / sizeof kDestNames[0] == kLfoDests, "a name per LFO destination");
@@ -103,6 +104,7 @@ struct Patch {
     int32_t declickN;
     float hcA[kHiCutStages][3];        // HI CUT: each Butterworth stage's TPT SVF coefficients (a1, a2, a3)
     uint8_t hiCut;                     // HI CUT on
+    uint8_t gate;                      // GATE: SUSTAIN 0 still releases at gate-off (CATHODE's); 0: a one-shot
     audio::WaveBanks::Ref bank;        // WAVETABLE's card bank (BANK): frames null for the built-in tables
     const audio::WaveBanks* banks;     // the store the Ref names, checked live() once per render
 };
@@ -220,6 +222,7 @@ PRISM_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     // The one-shot ring (a gate-0 hit, what the host sends when the engine decides): the attack, then DECAY to -60 dB.
     P.tail = (float)P.attackN * P.invSr + (float)v[DECAY] * 0.001f;
     P.declickN = (int32_t)(kDeclickMs * 0.001f * P.sr + 0.5f);
+    P.gate = v[GATE] > 0;
     if (v[HI_CUT] > 0) {
         P.hiCut = 1;
         const float g = tanf(3.14159265f * fminf((float)v[HI_CUT], 0.45f * P.sr) * P.invSr);
@@ -250,7 +253,7 @@ PRISM_COLD void start(void* voice, const void* patch, const NoteEvent& ev, const
     v.decayK = P.decayK; v.relK = P.relK;
     v.fenv = 1.0f;
     v.seed = dsp::laneSeed(ev.lane, 0);   // the same noise on every hit of a lane (design: identical hits by default; DRIFT varies them)
-    v.oneShot = P.sus <= 0.0f || ev.gate == 0;   // gate 0: the engine decides, so a held patch rings as a one-shot
+    v.oneShot = (P.sus <= 0.0f && !P.gate) || ev.gate == 0;   // gate 0: the engine decides, so a held patch rings as a one-shot
     if (P.attackN > 0) { v.stage = kAttack; v.attackN = P.attackN; }
     else { v.stage = kDecay; v.env = 1.0f; }
     v.off = restrike ? last : 0.0f;
@@ -971,7 +974,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
         int i = 0;
         while (i < n) {
             if (v.ctl == 0) {   // on the control grid
-                if ((v.stage == kRelease || (v.stage == kDecay && v.oneShot)) && v.env < kIdle) { v.env = 0.0f; v.stage = kIdleStage; }
+                if ((v.stage == kRelease || (v.stage == kDecay && (v.oneShot || P.sus <= 0.0f))) && v.env < kIdle) { v.env = 0.0f; v.stage = kIdleStage; }
                 setBlock(v, P, mod, card);
                 v.fresh = 0;
                 v.ctl = kCtl;
@@ -1089,12 +1092,13 @@ constexpr ParamDef kParamDefs[kParams] = {
     {"CLIP", 0, 1000, 0, Display::Permille, 0, nullptr},
     {"BANK", -1, 199, -1, Display::Bank, 0, nullptr},   // WAVETABLE's card bank (the catalogue id); -1: the built-in tables
     {"HI CUT", 0, 20000, 0, Display::Plain, 0, nullptr},   // Hz; 0 off
+    {"GATE", 0, 1, 0, Display::List, 0, kGateNames},
 };
 constexpr PageDef kPages[] = {
     {"OSC",    Group::Excite, {MODEL, SHAPE, TIMBRE, MORPH, SUB, NOISE, TUNE, VEL_TIMB}},
     {"FILTER", Group::Body,   {CUTOFF, RESO, FTYPE, FENV, FDECAY, KEYTRK, DRIVE, VEL_CUT}},
-    {"AMP",    Group::Body,   {ATTACK, DECAY, SUSTAIN, RELEASE, ATK_CURVE, CLIP, GRIT_MIX, HI_CUT}},   // CLIP and GRIT MIX: CATHODE's GRIT stage; HI CUT its band limit
-    {"LFO",    Group::Colour, {LFO_RATE, LFO_DEPTH, LFO_DEST, LFO_SHAPE, LFO_FREE, kNoParam, kNoParam, kNoParam}},
+    {"AMP",    Group::Body,   {ATTACK, DECAY, SUSTAIN, RELEASE, ATK_CURVE, CLIP, GRIT_MIX, GATE}},   // CLIP and GRIT MIX: CATHODE's GRIT stage
+    {"LFO",    Group::Colour, {LFO_RATE, LFO_DEPTH, LFO_DEST, LFO_SHAPE, LFO_FREE, HI_CUT, kNoParam, kNoParam}},
     {"OSC 2",  Group::Excite, {O2_LEVEL, O2_SHAPE, O2_TUNE, SUB_OCT, BANK, LOW_CUT, BITS, RATE}},   // the CATHODE-compatible depth
 };
 
