@@ -281,6 +281,15 @@ target_compile_definitions(views_test PRIVATE DBOY_SCREENS_DOC="${CMAKE_CURRENT_
 target_compile_options(views_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME views COMMAND views_test)
 
+# The controls check (control-clarity audit rule 1): every built page x face x engine's eight knob names, generated as docs/CONTROLS.md and diffed here
+# (DBOY_UPDATE_GOLDEN=1 tests/build/controls_test rewrites it); a disabled knob with no disabledMsg, or a nameless knob that is not disabled, fails.
+add_executable(controls_test app/test_controls.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(controls_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(controls_test)
+target_compile_definitions(controls_test PRIVATE DBOY_CONTROLS_DOC="${CMAKE_CURRENT_SOURCE_DIR}/../docs/CONTROLS.md")
+target_compile_options(controls_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME controls COMMAND controls_test)
+
 # The key map (app/KeyMap.h + the panel map, design section 17): docs/KEYMAP.md and the printable docs/keymap.html are generated from them
 # and diffed here, so the page cannot go stale (DBOY_UPDATE_GOLDEN=1 tests/build/keymap_test rewrites both).
 add_executable(keymap_test app/test_keymap.cpp ../firmware/src/app/modes/Views.cpp)
