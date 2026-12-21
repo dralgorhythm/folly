@@ -947,7 +947,7 @@ static void testHarmony() {
     r.turn(5, -2); ok(pg.length == 1 && r.ui->harmonySlot() == 0, "a shorter progression pulls the cursor in");
     r.turn(6, 1); ok(pg.wander > 0, "WANDER");
     r.turn(7, 1); ok(pg.advance == ADV_WORLD && r.cell(4).dis, "ADVANCE WORLD; RATE is then dimmed");
-    r.key(Key::Right); ok(r.ui->face() == 1 && r.label(2) == "CLOCK", "▷: the SETUP list");
+    r.key(Key::Right); ok(r.ui->face() == 1 && r.label(0) == "CLOCK" && r.label(1) != "SCALE", "▷: the SETUP list, CLOCK first (KEY and SCALE are HARMONY's)");
     r.key(Key::Info); r.key(Key::Info); ok(r.ui->face() == 0, "the INFO key opens face one again");
 }
 
@@ -1042,7 +1042,7 @@ static void testNoteKeys() {
 
 static void testProjectFile() {
     Rig r;
-    r.info(); ok(r.ui->mode() == Mode::Info && r.label(0) == "KEY" && r.label(1) == "SCALE", "INFO's first row: T1 KEY, T2 SCALE");
+    r.harmony(); ok(r.ui->mode() == Mode::Info && r.label(0) == "KEY" && r.label(1) == "SCALE", "HARMONY: T1 KEY, T2 SCALE");
     r.turn(0, 9); r.turn(1, 2); ok(r.pj->key == 9 && std::string(kScales[r.pj->scale].name) == "MINOR", "A minor");
     r.turn(0, -9); r.turn(1, -2);
     r.memory(); ok(r.ui->mode() == Mode::ProjectM && r.label(4) == "ROW", "MEMORY: ROW picks the row");
@@ -3388,14 +3388,14 @@ static void testMidiExport() {
 static void testGlobalAndMod() {
     Rig r;
     r.info();
-    ok(r.label(2) == "CLOCK", "INFO's project row has CLOCK on T3: " + r.label(2));
-    r.turn(2, 1);
+    ok(r.label(0) == "CLOCK", "SETUP's project row has CLOCK on T1: " + r.label(0));
+    r.turn(0, 1);
     bool all = true;
     for (int si = 0; si < kSounds; ++si) all = all && partEd(*r.pj, si).pages[PG_GLOB][4] == 1;
-    ok(all && r.val(2) == "MIDI", "it is set for the project, on every part: " + r.val(2));
-    r.turn(2, 5);
-    ok(partEd(*r.pj, 3).pages[PG_GLOB][4] == 2 && r.val(2) == "SYNC", "and stops at SYNC");
-    r.turn(2, -5);
+    ok(all && r.val(0) == "MIDI", "it is set for the project, on every part: " + r.val(0));
+    r.turn(0, 5);
+    ok(partEd(*r.pj, 3).pages[PG_GLOB][4] == 2 && r.val(0) == "SYNC", "and stops at SYNC");
+    r.turn(0, -5);
     r.home();
     r.tp.clockExt = 1;
     partEd(*r.pj, 0).pages[PG_GLOB][4] = 1;
@@ -3407,7 +3407,7 @@ static void testGlobalAndMod() {
     {   // CLOCK is the project's: a preset leaves it, an undo keeps it, and a file from before it worked means nothing by it
         Rig u;
         u.info();
-        u.turn(2, 1);
+        u.turn(0, 1);
         u.home();
         const int id = presetIdAt(4);
         ok(presetLoad(id), "a preset from the card");
