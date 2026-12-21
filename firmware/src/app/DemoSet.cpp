@@ -10,6 +10,7 @@
 #include "app/Params.h"
 #include "app/PresetFile.h"
 #include "engines/ColourParams.h"
+#include "engines/Prism.h"
 #include "engines/Registry.h"
 #include "worlds/Sandpile.h"
 
@@ -38,6 +39,7 @@ constexpr uint8_t kLooseMischief = 1;
 // biggest by 3.7 times (a scan of seeds 1 to 20,000 with the demo deputy's bounds, 2026-12-20). Holds while the world runs on from PLAY.
 constexpr uint32_t kSandpileSeed = 4865;
 constexpr int kSwing58 = 16, kSwing54 = 8;
+constexpr int16_t kStabCutoff = 300, kStabListen = 1000;   // STAB's resting cutoff (of 1000) and how far Sandpile TENSION opens it
 // The mix, peak-balanced from solo renders of Ground 3 on main (2026-12-20): COLOUR LEVEL in 0.1 dB per lane. The engine presets peak near
 // full scale and DEMO V0's Cathode bass far under it, so everything else comes down to the bass at the top of its range.
 constexpr int16_t kLevel[kDemoLanes] = {-60, -83, -143, -151, 60, -70, 60, -157, -100, 58};
@@ -177,7 +179,7 @@ void makeDemo(Project& pj) {
                                    pj.sounds[7], pj.sounds[8], pj.sounds[9]};
     const FxSettings fx = pj.fx;
     struct From { int lane, v0; };   // the sounds that come from DEMO V0, and the lane each was on there
-    static const From kFrom[] = {{D_PERC, 1}, {D_BASS, 0}, {D_STAB, 3}, {D_AIR, 4}};
+    static const From kFrom[] = {{D_PERC, 1}, {D_BASS, 0}, {D_STAB, 3}, {D_AIR, 4}};   // (STAB keeps V0's sends; its voice is PRISM's below)
     for (const From& f : kFrom) {
         pj.sounds[f.lane] = v0[f.v0];
         memcpy(pj.fx.amp[f.lane], fx.amp[f.v0], sizeof fx.amp[0]);
@@ -192,6 +194,13 @@ void makeDemo(Project& pj) {
     engineSound(pj.sounds[D_RIDE], core::unit::Metal, "CYMBAL");
     engineSound(pj.sounds[D_TOM], core::unit::Modal, "MARIMBA");
     engineSound(pj.sounds[D_BELL], core::unit::Fm, "BELL");
+    {   // STAB: PRISM's seven-saw HYPER (the Justice/hyperpop stab), its cutoff set low so the listen below opens it
+        const uint8_t ch = pj.sounds[D_STAB].midiCh, note = pj.sounds[D_STAB].midiNote;
+        engineSound(pj.sounds[D_STAB], core::unit::Prism, "HYPER");
+        pj.sounds[D_STAB].midiCh = ch;
+        pj.sounds[D_STAB].midiNote = note;
+        pj.sounds[D_STAB].params[prism::CUTOFF] = kStabCutoff;
+    }
     for (const int l : {(int)D_KICK, (int)D_CLAP, (int)D_HAT, (int)D_RIDE, (int)D_TOM, (int)D_BELL}) {
         pj.sounds[l].midiCh = v0[l].midiCh;
         pj.sounds[l].midiNote = v0[l].midiNote;
@@ -207,11 +216,11 @@ void makeDemo(Project& pj) {
     }
     for (const int l : {(int)D_KICK, (int)D_CLAP, (int)D_HAT}) pj.sounds[l].colour[engines::colour::DRIFT] = kDrift;
     pj.sounds[D_PERC].colour[engines::colour::BITS] = 550;   // about 8 bits: grit you hear, not silence at the trickle's level   // digital grit in the organic groove (the glitch pole, as a thread)
-    pj.fx.comp[kFxDuckDepth] = 0;
-    // The set's audible listen (D03): BELL's FM INDEX follows Fireflies' SPREAD, so the bell is bright while the swarm is scattered and
-    // turns pure as it locks. (STAB's cutoff on Sandpile TENSION waits for CATHODE's listen points.)
-    Listen& index = pj.sounds[D_BELL].listens[0];
-    index = Listen{LSRC_WORLD, 0, 2, LM_SMOOTH, 600};   // no pump until Ground 3's kicks lock it up
+    pj.fx.comp[kFxDuckDepth] = 0;   // no pump until Ground 3's kicks lock it up
+    // The set's listens: BELL's FM INDEX follows Fireflies' SPREAD (D03), so the bell is bright while the swarm is scattered and turns pure as
+    // it locks; STAB's PRISM CUTOFF follows Sandpile's TENSION (D04, feel test 10), so the stab opens as the pile loads toward an avalanche.
+    pj.sounds[D_BELL].listens[0] = Listen{LSRC_WORLD, 0, 2, LM_SMOOTH, 600};
+    pj.sounds[D_STAB].listens[2] = Listen{LSRC_WORLD, 1, 0, LM_SMOOTH, kStabListen};
     strcpy(pj.name, "DEMO");
     pj.bpm = 100;
     pj.swing = kSwing58;

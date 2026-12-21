@@ -343,6 +343,18 @@ add_executable(render_song app/render_song.cpp
 target_include_directories(render_song PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(render_song PRIVATE fw_dsp)
 target_compile_options(render_song PRIVATE -Wall -Wextra -Wno-unused-parameter)
+# Feel test 10's dynamic half (D04): the demo set's STAB brightens with Sandpile TENSION. Listens run only on the lean voice, so it builds as the
+# board does (DBOY_LEAN), from render_song's sources.
+get_target_property(_render_srcs render_song SOURCES)
+list(REMOVE_ITEM _render_srcs app/render_song.cpp)
+add_executable(demo_listen_test app/test_demo_listen.cpp ${_render_srcs} ../firmware/src/app/DemoSet.cpp ../firmware/src/lean/LeanPart.cpp
+    ../firmware/src/audio/EngineLanes.cpp ../firmware/src/audio/HostRows.cpp ../firmware/src/lean/LeanEngine.cpp ../firmware/src/gfx/Screen.cpp
+    ../firmware/src/views/WorldView.cpp ../firmware/src/gfx/Backdrop.cpp)
+target_include_directories(demo_listen_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
+target_compile_definitions(demo_listen_test PRIVATE DBOY_COST_LEAN=1 DBOY_LEAN=1 DBOY_LEAN_DEFAULT=1)
+target_link_libraries(demo_listen_test PRIVATE fw_dsp)
+target_compile_options(demo_listen_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME demo_listen COMMAND demo_listen_test)
 
 # The lean voice (firmware/src/lean, docs/LEAN_VOICE.md) on the host: a library preset through lean::Part, timed per voice-sample, written as a WAV.
 add_executable(lean_bench lean/lean_bench.cpp ../firmware/src/lean/LeanPart.cpp ../firmware/src/audio/PatchMap.cpp

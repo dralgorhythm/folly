@@ -10,7 +10,7 @@
 //   7  an arc (hit-count proxies; the loudness bands need a render): opening < build < peak per bar, the break below the build, no empty bar
 //      before the outro, no more than 16 identical bars in a row
 //   10 range (static half): four engine types or more, each world heard on two lanes or more, a listen with depth. The dynamic half (STAB's
-//      brightness tracks Sandpile, demo-plan section 2) waits on a STAB listen point (Cathode has none), so 10 reports fail until it lands
+//      brightness tracks Sandpile TENSION) needs the lean voice's audio: tests/app/test_demo_listen.cpp
 //   11 surprise: the seeded Mischief fires, its bar differs from the cycle's repeat, and PRINT carries the bar it fell in
 // Tests 8 (cost) and 9 (the key strip's reasons) are scored elsewhere. Prints "feel <n> pass|fail" for the slice report's demo score.
 //   ctest --test-dir tests/build -R demo_feel
@@ -33,11 +33,6 @@ int fails = 0;
 void ok(int test, bool c, const std::string& m) {
     if (!feel.count(test)) feel[test] = true;
     if (!c) { feel[test] = false; ++fails; printf("FAIL feel %d: %s\n", test, m.c_str()); }
-}
-// A check the set cannot pass yet for a reason outside the demo (named in `m`): it scores the test as failing but does not fail the build.
-void gap(int test, const std::string& m) {
-    feel[test] = false;
-    printf("GAP feel %d: %s\n", test, m.c_str());
 }
 
 struct Run {
@@ -252,7 +247,6 @@ int main() {
         ok(10, engines.size() >= 4, std::to_string(engines.size()) + " engine types");
         for (int w = 0; w < cap::kWorldSlots; ++w) ok(10, tapped[w] >= 2, "world " + std::to_string(w) + " heard on " + std::to_string(tapped[w]) + " lanes");
         ok(10, listen, "a listen with depth");
-        gap(10, "the dynamic half: STAB's brightness tracking Sandpile needs a STAB listen point (Cathode has none yet)");
     }
 
     // 11: surprise
