@@ -1,6 +1,7 @@
 #include "app/Model.h"
 
 #include "app/Kit.h"
+#include "app/Row.h"
 
 #include "app/SampleLib.h"
 #include "core/ParamDef.h"
@@ -639,6 +640,7 @@ void sanitize(Project& pj, ParamsOf paramsOf) {
     clampTo(pj.tempRelease, 0, kTempReleases - 1);
     clampTo(pj.tempLand, 0, kTempLands - 1);
     clampTo(pj.clock, lim::kClock.lo, lim::kClock.hi);
+    sanitizeRow(pj);
     int nColour = 0;
     const core::ParamDef* colour = paramsOf ? paramsOf(core::unit::Colour, &nColour) : nullptr;
     for (Sound& s : pj.sounds) {
