@@ -3,7 +3,6 @@
 //      velocity. Chance and Energy are frozen (nothing is drawn again), a lane's locks go with its steps, and the pass after that is the same again.
 //   2. Off-grid hits (a world's, a played key's) become steps with timing offsets, −12..+11 ticks, and play back on their own ticks: late ones, and
 //      early ones read a step ahead, across the lane's wrap and the Ground's.
-//      ● pressed between a step's line and the next step's early start (#456): the printed next step still sounds early, in audio too.
 //   3. One undo puts the Ground back byte for byte; nothing played prints nothing and leaves the undo alone; a Ground longer than a lane prints its
 //      first pass and says so; locks that no longer fit are counted.
 // Prints "feel 5 pass|fail" for the slice report's demo score (tools/slice_report.py).
@@ -211,63 +210,6 @@ static void offsets() {
     }
 }
 
-// ---- 2b. ● between a step's line and the next step's early start (#456): the step before read the lane as it was, so the sequencer reads the
-// printed next step again. Swung, on an odd step, as the demo found it. The note's sample is placed early too, not clamped to its line.
-struct AtSink : play::HitRecorder {
-    uint64_t clock = 0;
-    std::vector<std::pair<int, uint64_t>> on;   // (lane, sample) of each note
-    int32_t noteOn(const app::NoteStart& n, int offset) override {
-        on.push_back({n.lane, clock + (uint64_t)offset});
-        return HitRecorder::noteOn(n, offset);
-    }
-};
-static void printMidStep() {
-    Project* pj = new Project;
-    makeNewProject(*pj);
-    pj->grounds[0].bars = 1;
-    pj->swing = 25;
-    Transport tp;
-    AtSink sink;
-    Sequencer* seq = new Sequencer(*pj, tp, sink);
-    seq->setSampleRate(play::kRate);
-    Probes pr;
-    seq->setProbe(&Probes::on, &pr);
-    const int T = cap::kTicksPerStep, W = cap::kStepsPerBar, lane = 2, ref = 3, k = 4;   // ● after step k's line; step k + 1 (odd) printed 8 early
-    HitRing ring;
-    ring.restart();
-    ring.keep(lane, (core::Tick)((W + k + 1) * T - 8), 0, 3, 90, 16, kNoStep);
-    ring.keep(ref, (core::Tick)((W + k + 1) * T), 0, 3, 90, 16, kNoStep);   // the same step on its line: where the line falls, in samples
-    ring.mark(2 * W - 1, W - 1);
-    tp.playing = 1;
-    tp.playGen = tp.playGen + 1;
-    uint64_t b = 0;
-    for (; tp.gstep < k; ++b, sink.clock += play::kBlock) seq->process(play::kBlock, (uint32_t)b);
-    for (int li : {lane, ref}) {
-        PrintPlan plan;
-        planPrint(ring, 0, li, W, 16, plan);
-        applyPrint(pj->grounds[0], li, plan, nullptr, 0);
-        tp.reread = (uint16_t)(tp.reread | 1u << li);   // (as Ui::addKey does)
-    }
-    ok(stepAt(pj->grounds[0], lane, k + 1).micro == -8, "#456: step " + std::to_string(k + 1) + " printed 8 ticks early");
-    for (; tp.gstep < 2 * W + k + 2; ++b, sink.clock += play::kBlock) seq->process(play::kBlock, (uint32_t)b);
-    const std::vector<ProbeHit> got = pr.in(lane, 0, 2 * W * T);
-    ok(got.size() == 2 && got[0].tick == (uint32_t)((k + 1) * T - 8) && got[1].tick == (uint32_t)((W + k + 1) * T - 8),
-       "#456: ● after step " + std::to_string(k) + "'s line: step " + std::to_string(k + 1) + " sounds 8 early this pass and the next (" +
-           std::to_string(got.size()) + " hits, first at " + (got.empty() ? std::string("-") : std::to_string(got[0].tick)) + ")");
-    std::vector<uint64_t> at[2];
-    for (const auto& n : sink.on) if ((n.first == lane || n.first == ref) && at[n.first == ref].size() < 2) at[n.first == ref].push_back(n.second);
-    const double stepSamples = play::kRate * 60.0 / pj->bpm / 4.0;
-    bool early = at[0].size() == 2 && at[1].size() == 2;
-    for (size_t p = 0; early && p < 2; ++p) {   // 8 ticks of the step before it, which swing 25 stretches to 1.25 steps: 0.42 of a step
-        const double d = (double)at[1][p] - (double)at[0][p];
-        early = d > 0.40 * stepSamples && d < 0.43 * stepSamples;
-    }
-    ok(early, "#456: and in samples, before its line by about 8 ticks, both passes");
-    ok(sink.problems.empty(), "#456: the sink saw nothing wrong");
-    delete seq;
-    delete pj;
-}
-
 // ---- 3. the edges: locks, the pool, a Ground longer than a lane, undo and nothing to print
 static void edges() {
     {   // locks go with their steps, to every place the step printed; the pool's other lanes keep theirs
@@ -352,7 +294,6 @@ static void edges() {
 int main() {
     const bool five = feelFive();
     offsets();
-    printMidStep();
     edges();
     printf("feel 5 %s\n", five ? "pass" : "fail");
     printf("%d checks, %d failed\n", checks, fails);

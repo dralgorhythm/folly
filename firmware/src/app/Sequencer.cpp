@@ -318,7 +318,6 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         groundPass_ = 0;
         if (ring_) ring_->restart();
     }
-    if (tp_.reread) rereadNext(nowMs);   // (a lane PRINT rewrote between two lines: its next step may start before its line)
     const int32_t stepBefore = tp_.gstep;
     for (;;) {
         const uint32_t next = (uint32_t)(tp_.gstep + 1);   // the step to play next (gstep is -1 before the first)
@@ -433,7 +432,12 @@ void Sequencer::step(uint32_t nowMs) {
                 hearAhead(li, j, (uint32_t)ps + 1, at + kPosPerStep + (core::TickPos)early * core::kPosPerTick, g + 1, fill);
             continue;
         }
-        readEarly(li, j, mode, at + kPosPerStep, early, (uint32_t)ps + 1, g, fill, carded, nowMs);
+        if (!stepPlays(li, j, fill) || (carded && cardMasked(li, (uint32_t)ps + 1, tick))) continue;
+        if (!passes(li, sj.cond, (uint32_t)ps + 1, at + kPosPerStep, early)) continue;
+        dice_ = g + 1;   // its own step's dice, as if read on its line
+        playStep(li, j, mode, at + kPosPerStep, early, (uint32_t)ps + 1, nowMs);
+        dice_ = g;
+        early_ |= (uint16_t)(1u << li);
     }
     tp_.pstep = (uint16_t)(ps + 1);
     if (tp_.pstep >= groundLen() && !patternEnd()) ending_ = true;   // a song that stops: let the last step sound, then stop
@@ -522,49 +526,6 @@ bool Sequencer::condPasses(int li, uint8_t cond, uint32_t place, core::TickPos l
     return false;
 }
 
-// Lane li's next step j, starting before its line (micro < 0), read a step ahead: the step before reads it (step), or a lane rewritten between
-// two lines does (rereadNext). Its dice are its own step's, as if read on its line; its line then skips it.
-void Sequencer::readEarly(int li, int j, int mode, core::TickPos line, int micro, uint32_t place, uint32_t g, bool fill, bool carded, uint32_t nowMs) {
-    if (!stepPlays(li, j, fill) || (carded && cardMasked(li, place, core::tickOf(g, 0)))) return;
-    if (!passes(li, stepAt(*gr_, li, j).cond, place, line, micro)) return;
-    dice_ = g + 1;
-    playStep(li, j, mode, line, micro, place, nowMs);
-    dice_ = g;
-    early_ |= (uint16_t)(1u << li);
-}
-
-// Lanes the main loop rewrote since the last step line (tp_.reread: PRINT). The step before has read each one's next step as it was, so a next
-// step that now starts before its line is read here: on its tick, or (its start already gone) at once, never later than its line (#456).
-// The conditions are step()'s.
-void Sequencer::rereadNext(uint32_t nowMs) {
-    const uint16_t lanes = tp_.reread;
-    tp_.reread = 0;
-    if (!running_ || tp_.gstep < 0 || tp_.clockExt) return;   // (before the first line, or a clock from outside: the line reads it)
-    const int ps = tp_.pstep - 1;   // the step just read
-    const int nextPs = ps + 1 < groundLen() ? ps + 1 : tp_.nextPat < 0 ? 0 : -1;
-    if (ps < 0 || nextPs < 0) return;   // (a queued Ground's first step plays on its line)
-    const uint32_t g = (uint32_t)tp_.gstep;
-    const core::TickPos next = posOf(core::tickOf(g + 1, 0));
-    const Ground& gr = ground();
-    gr_ = &gr;
-    const bool fill = energy_ >= EN_LIFT;
-    for (int li = 0; li < kLanes; ++li) {
-        if (!(lanes >> li & 1) || (early_ >> li & 1)) continue;
-        const int len = gr.lanes[li].len;
-        if (len == 0 || gr.lanes[li].source == SRC_FOLLOW || laneMuted(li)) continue;
-        const LaneHead& h = head(li);
-        if (h.source == SRC_WORLD && h.combine != COMB_BOTH) continue;
-        const int mode = sliceMode(li);
-        if (mode == SLICE_SYNC) continue;
-        const bool carded = tp_.cards.carded >> li & 1;
-        if (carded && tp_.cards.rate[li]) continue;
-        const int i = ps % len;
-        const int j = nextPs == 0 || i + 1 >= len ? 0 : i + 1;
-        const int micro = stepAt(gr, li, j).micro;
-        if (micro < 0) readEarly(li, j, mode, next, micro, (uint32_t)ps + 1, g, fill, carded, nowMs);
-    }
-}
-
 // Step i of lane li (its slice mode `mode`), whose line is `line`, sounding `micro` ticks off it (its conditions passed): its chance, slice,
 // notes and effects locks. Its dice are step dice_'s.
 void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro, uint32_t place, uint32_t nowMs) {
@@ -632,7 +593,7 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
     e.lag = 0;
     e.minAt = 0;
     e.base = 0;
-    e.from = at < line ? at : line;   // (a step read early places from its own start: OnStep never places a note before `from`, #456)
+    e.from = line;
     e.rule = OnStep;
     e.start = true;
     e.handle = -1;
