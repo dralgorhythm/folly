@@ -42,6 +42,11 @@ struct Span {
 #define SEQ_SPAN(sum, count) (void)0
 #endif
 
+uint64_t Sequencer::lineSample(core::TickPos line) {
+    if (line != lineKey_) { lineKey_ = line; lineAt_ = down(ticks_.sampleOf(line)); }   // (every change to ticks_ clears the key)
+    return lineAt_;
+}
+
 uint64_t Sequencer::timeOf(const Ev& e) const {
     SEQ_SPAN(place, nPlace);
     const double s = ticks_.sampleOf(e.pos);
@@ -300,6 +305,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         ramp_.reset();
         energy_ = ground().rest;   // (a run starts at rest: the first step reports no change)
         ticks_.start((uint32_t)(tp_.gstep + 1), (double)clock_, stepSamples(), swing());   // (gstep is -1 after a PLAY from the UI)
+        lineKey_ = kNoLine;
         clockBpm_ = bpm();
         clockSwing_ = swing();
         ++clockGen_;
@@ -315,6 +321,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         if (!tp_.clockExt && (clockBpm_ != bpm() || clockSwing_ != swing()) && next >= ticks_.anchorStep()) {
             // a tempo or swing edit takes hold at the next step; what is queued from there on moves with it
             ticks_.setTempoAt(next, stepSamples(), swing());
+            lineKey_ = kNoLine;
             clockBpm_ = bpm();
             clockSwing_ = swing();
             retime(posOf(core::tickOf(next, 0)));
@@ -338,6 +345,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
             if (tp_.extSteps == 0) break;
             tp_.extSteps = (uint16_t)(tp_.extSteps - 1);
             ticks_.start(next, (double)clock_, stepSamples(), 0);
+            lineKey_ = kNoLine;
             clockBpm_ = bpm();
             clockSwing_ = 0;
             retime(posOf(core::tickOf(next, 0)));
@@ -588,6 +596,7 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
     }
     e.note.nLocks = (uint8_t)ns;
     if (nf) pushFxLocks(li, part, fxl, nf, at < line ? at : line, line + kPosPerStep);
+    const uint64_t lineAt = lineSample(line);   // (the line's sample, read from the clock once per step for every lane: K4, step is memory-bound)
     // a note at `pos` (plus `lagSec`, a strum's), `gate` long; both in musical time, so the tick clock places them, swing and all
     auto emit = [&](core::TickPos pos, double lagSec, int pitch, uint32_t gate) {
         if (scale) pitch = scaled(pitch);
@@ -597,7 +606,7 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
         e.pos = pos;
         e.lag = (uint32_t)(lagSec * sr_ + 0.5);
         e.gate = gate;
-        e.at = timeOf(e);
+        e.at = pos == line ? lineAt + e.lag : timeOf(e);   // (on the line: timeOf's OnStep rule is down(b) + down(0.5) + lag, and minAt is 0)
         push(e);
     };
     const Arp& arp = laneArp(li);
