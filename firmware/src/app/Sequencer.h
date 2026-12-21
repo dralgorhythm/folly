@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 
+#include "app/EventQueue.h"
 #include "app/HitRing.h"
 #include "app/Landings.h"
 #include "app/Model.h"
@@ -76,7 +77,7 @@ class Sequencer {
     // X01/X02) and takes hold at the next PLAY.
     void reseed(uint32_t seed = kSeed) { seed_ = seed; }
     uint32_t runSeed() const { return runSeed_; }   // this run's (audio/EngineLanes: DRIFT draws from it too)
-    int pending() const { return count_; }
+    int pending() const { return q_.count(); }
     int landingsWaiting() const { return landings_.waiting(); }   // taken from Transport::landings, not landed yet
     // The Energy level (app/Energy.h) this step plays at: what a world hit's rank and a step's window are cut against. Set at each step line.
     int energyLevel() const { return energy_; }
@@ -156,10 +157,7 @@ class Sequencer {
         bool start;
         NoteStart note;
     };
-    // A binary heap, so push and pop are O(log n) and a busy block stays cheap in the interrupt. The heap orders slot numbers, a byte each,
-    // and the events stay where they were put (ev_): a sift moves bytes, not 128-byte events (K2: the copies were a third of a step block).
-    static constexpr int kQueue = 256;
-    static_assert(kQueue <= 256, "a queue slot is named by a byte");
+    static constexpr int kQueue = 256;   // (the queue itself, a slot heap, is app/EventQueue.h: here only what the events mean)
 
     // ---- The model, read only through these (cutover X03 phase 1). The v10 flip rewrites this block and the few lines in Sequencer.cpp
     // marked "model:"; the timing, dice and queue code above and below never name a model type. A lane is the playing pattern's lane li.
@@ -269,7 +267,7 @@ class Sequencer {
     }
     void hitFollowers(int li, const HitInfo& h, uint32_t nowMs);
     bool makeRoom(const Ev& in);   // a full queue: room for `in` (false: it is dropped), C1 rule 4 (cold, out of push)
-    void removeAt(int i);
+    void removeAt(int i);          // takes heap position i off the queue and gives its slot back
     // A start's sound locks go to the sink at the read (NoteSink::reserveAhead) and the start names them by handle: the queue carries none. No
     // room there: the start carries them itself, as before. `ns`: the locks in e.note.locks
     void reserve(Ev& e, int ns) {
@@ -277,7 +275,7 @@ class Sequencer {
         e.note.nLocks = e.note.ahead == NoteStart::kNoAhead ? (uint8_t)ns : 0;
     }
     // A reserved start that will never reach noteOn (dropped by a full queue, STOP, a shadow's wrong side) lets its locks go
-    void forget(const Ev& e) { if (e.start && e.fx == 0 && e.note.ahead != NoteStart::kNoAhead) sink_.releaseAhead(e.note.ahead); }         // takes heap position i off the heap and gives its slot back
+    void forget(const Ev& e) { if (e.start && e.fx == 0 && e.note.ahead != NoteStart::kNoAhead) sink_.releaseAhead(e.note.ahead); }
     void land(core::Tick t, uint32_t place, bool all) { if (landings_.waiting()) landDue(t, place, all); }   // (inline: a step with none stays in ITCM)
     void landDue(core::Tick t, uint32_t place, bool all);   // the landings due on this step line (all: every one, now)
     // ---- cards (app/Cards.h, design L15, L16, L26): the table lives in the transport; roles are resolved against these counts
@@ -383,14 +381,8 @@ class Sequencer {
     void syncLane(int li, uint32_t nowMs, int laneStep);
     int pickSlice(const SliceMap& m, int li, int stepIx, int pos, uint32_t k, uint8_t& rev);
     void pushFxLocks(int li, int part, const Lock* locks, int n, core::TickPos here, core::TickPos until);
-    static bool before(const Ev& a, const Ev& b) { return a.at < b.at || (a.at == b.at && a.seq < b.seq); }
-    bool before(uint8_t a, uint8_t b) const { return before(ev_[a], ev_[b]); }
-    const Ev& top() const { return ev_[heap_[0]]; }
-    uint8_t take() { return nFree_ > 0 ? free_[--nFree_] : (uint8_t)used_++; }   // a free slot (the caller has checked count_ < kQueue)
-    void give(uint8_t slot) { free_[nFree_++] = slot; }
-    uint8_t pop();                // takes the earliest event off the heap; its slot is still the caller's (give it back, or enter it again)
-    void enter(uint8_t slot);     // puts ev_[slot] on the heap, numbered as the newest
-    void sink(int i, uint8_t slot);   // sifts `slot` down from heap position i
+    uint8_t pop();                // q_'s pop, enter and removeAt, each under the K3 counter (Cycles::queue)
+    void enter(uint8_t slot);
     bool patternEnd();            // false: a song that stops has ended
     void push(const Ev& e);
     void dropStarts();
@@ -419,12 +411,8 @@ class Sequencer {
     bool running_ = false;
     bool ending_ = false;         // the last step of a song that stops has played; stop where the next would start
     uint32_t gen_ = 0;            // Transport::playGen when this run started
-    uint32_t seq_ = 0;
     uint32_t fxToken_ = 0;
-    Ev ev_[kQueue];               // the events, each in the slot it was given
-    uint8_t heap_[kQueue];        // the slots in use, as a heap by (at, seq)
-    uint8_t free_[kQueue];        // slots handed back
-    int count_ = 0, nFree_ = 0, used_ = 0;   // events queued; slots in free_; slots ever handed out (the rest are fresh)
+    EventQueue<Ev, kQueue> q_;    // what is to come, earliest first; equal times in the order they were pushed
     static constexpr uint32_t kSeed = 0x9e3779b9u;
     uint32_t seed_ = kSeed;       // the seed every PLAY starts from
     uint32_t runSeed_ = kSeed;    // this run's
