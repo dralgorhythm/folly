@@ -100,6 +100,13 @@ class Card {
     bool loadSlot(int slot, app::Project& pj, app::Project& scratch, const app::SampleLib& lib, int& missing);
     bool undoSave(int slot);
     bool deleteSlot(int slot);
+    // The work in memory, kept over a power-off (design L17): /CATHODE/WORK.DBP and WORK.BAK, taken in turn as a slot's two files are, so a
+    // power cut during one leaves the one before it. loadWork: Damaged when there is a file and neither holds up. It uses `pj` and `scratch` both.
+    enum class Work : uint8_t { None, Loaded, Damaged };
+    bool keepWork(const app::Project& pj, const app::WorkPlace& at, const app::SampleLib& lib);
+    Work loadWork(app::Project& pj, app::Project& scratch, const app::SampleLib& lib, app::WorkPlace& at, int& missing);
+    // Reads the whole card once, as the first write needs (seconds on a big card), and writes nothing: at start-up, so that no write stalls later.
+    void checkCard();
     // A file too long for memory, written as it is made (audio/SongExport.h): a new file, never one that is there. A WAV's header is put right at the end, by exportRewrite.
     // Closing reads all of it back. False: the file is taken away if the card still takes writes. Otherwise part of it stays, for a computer to delete.
     bool exportOpen(const char* folder, const char* name);
@@ -130,7 +137,11 @@ class Card {
     void finishPresetReplace();
     bool mounted_ = false, readOnly_ = false, checked_ = false;
     bool fellBack_ = false;
-    uint32_t savedGeneration_[app::kCardSlots] = {};   // what undoSave may take back: the save this session made, and nothing else
+    static constexpr int kWorkSlot = app::kCardSlots;   // the kept work, after the slots
+    bool writeSlot(int slot, const app::Project& pj, const app::SampleLib& lib, const app::WorkPlace* at);
+    bool readSlot(int slot, app::Project& pj, app::Project& scratch, const app::SampleLib& lib, int& missing, app::WorkPlace* at);
+    bool looked_ = false;   // checkCard has run, and nothing was written since
+    uint32_t savedGeneration_[app::kCardSlots + 1] = {};   // what undoSave may take back: the save this session made, and nothing else
     // the sample cache: one SDRAM block filled from the start, emptied as a whole (sized from what SDRAM has left)
     int16_t* cache_ = nullptr;
     size_t cacheFrames_ = 0, cacheUsed_ = 0;
