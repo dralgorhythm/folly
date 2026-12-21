@@ -2,6 +2,7 @@
 
 #include <math.h>
 
+#include "app/Cards.h"
 #include "app/Fmt.h"
 #include "app/KeyMap.h"
 #include "app/MidiMap.h"
@@ -1432,7 +1433,7 @@ static void drawInfo(Canvas& cv, const Ui& ui, const UiFrameState&, uint32_t acc
     drawMidi(cv, ui, acc);
 }
 
-// MEMORY (design 13): one list, the factory's projects, the card's slots, then EXPORT.
+// MEMORY (design 13): one list, NEW (a song dealt from a Starter), the factory's projects, the card's slots, then EXPORT.
 static void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     (void)f;
     if (ui.projSub() == 2) { drawExport(cv, ui, acc); return; }
@@ -1441,13 +1442,21 @@ static void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
                          {&F::kMono600_17, "SHIFT + OK", kInk, 0}, {&F::kMono400_17, " saves" GLYPH_DOT, kInk, 0},
                          {&F::kMono600_17, GLYPH_RING, kInk, 0}, {&F::kMono400_17, " deletes", kInk, 0}};
     drawRuns(cv, 224, 101, 704, 22, runs, int(sizeof(runs) / sizeof(runs[0])));
-    // the list: the factory's projects, then the card's slots, as many rows as fit, with the cursor kept off the edge
-    const int total = kFactoryProjects + kCardSlots, rows = 11, cursor = ui.slot() + kFactoryProjects;
+    // the list: NEW, the factory's projects, then the card's slots, as many rows as fit, with the cursor kept off the edge
+    const int total = -kNewSlot + kCardSlots, rows = 11, cursor = ui.slot() - kNewSlot;
     int top = cursor - rows / 2;
     top = top < 0 ? 0 : top > total - rows ? total - rows : top;
     for (int row = 0; row < rows; ++row) {
-        const int i = top + row - kFactoryProjects;
+        const int i = top + row + kNewSlot;
         const int y = 140 + row * 28;
+        if (i == kNewSlot) {   // the Starter it deals next, and that card's plain line
+            const CardDef& c = Panel::starterCard(ui.starter());
+            Str<24> n;
+            n.upper(c.name);
+            ListRow r{"NEW", n.c_str(), c.plain, "", i == ui.slot(), false};
+            drawListRow(cv, y, 28, r, acc, F::kMono400_17, F::kMono600_17, 3, 4);
+            continue;
+        }
         if (i < 0) {
             Str<4> f;
             f.ch('F').num(i + kFactoryProjects + 1);

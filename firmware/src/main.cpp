@@ -268,11 +268,18 @@ class BoardServices : public app::Services {
         pj = *scratchProject;
         afterLoad(pj);
     }
-    void loadFactory(int i, app::Project& pj) override {
+    // (noinline, both loads: otherwise each body is copied whole into its non-virtual thunk)
+    __attribute__((noinline)) void loadFactory(int i, app::Project& pj) override {
         showBusy("LOADING" GLYPH_ELLIPSIS);
         beforeLoad();
         app::makeFactoryProject(i, pj);
         if (i == 0 && samples->count > firstCardSample) pickCardDrums(pj, *samples, firstCardSample);
+        afterLoad(pj);
+    }
+    __attribute__((noinline)) void loadStarter(uint16_t card, app::Project& pj) override {
+        beforeLoad();
+        app::makeNewProject(pj);
+        app::dealStarter(pj, card, 0, true);
         afterLoad(pj);
     }
     bool undoSave(int slot) override { return board::card.undoSave(slot); }
