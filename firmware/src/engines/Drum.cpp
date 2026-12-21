@@ -86,7 +86,10 @@ void compileLayer(const int16_t* v, int a, int d, float sr, LayerPatch& p) {
         const float nyq = 0.5f * sr;
         const float bw = p.src == kNoiseBp ? kPi * p.hz / (2.0f * p.q) : (p.src == kNoiseLp ? 1.1f * p.hz : nyq - p.hz);
         const float rms = sqrtf((1.0f / 3.0f) * fminf(fmaxf(bw, 1.0f), nyq) / nyq);
-        p.noiseGain = fminf(fmaxf(0.3f / rms, 1.0f), 4.0f);
+        // a low- or high-pass over Q 1 rings at its cutoff (gain Q there): its noise grows with RES, so it comes down by sqrt(Q) (#500; the
+        // band-pass is already normalised at its peak, below)
+        const float ring = p.src != kNoiseBp && p.q > 1.0f ? 1.0f / sqrtf(p.q) : 1.0f;
+        p.noiseGain = fminf(fmaxf(0.3f / rms, 1.0f), 4.0f) * ring;
     }
     p.phase0 = (float)v[d + A_PHASE] * 0.001f;
     p.attackN = (int32_t)((float)v[a + A_ATTACK] * 1e-4f * sr + 0.5f);

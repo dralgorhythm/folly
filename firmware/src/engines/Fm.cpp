@@ -20,6 +20,7 @@ using dsp::kLn1e3;
 constexpr float kIdle = 3e-4f;     // the envelope below this is over (-70 dB: past the -60 dB tail, short of denormals)
 constexpr float kMaxIndex = 8.0f / (2.0f * lean::kPi);   // INDEX at full scale: 8 radians of carrier phase, in cycles
 constexpr float kMaxFb = 0.2f;     // FEEDBACK at full scale, cycles: past this the modulator is noise, not a brighter saw
+constexpr float kTopCarrier = 0.2f;   // a carrier stops rising here (8.8 kHz at 44.1): the top of TUNE stays a sound a lane's FILTER can pass (#503)
 constexpr float kBand = 0.45f;     // the highest sideband a pair may reach, as a share of the sample rate
 constexpr float kFbBand = 0.05f;   // feedback is full up to a modulator of this share of the sample rate, then falls as 1/f
 constexpr float kLevel = 0.5f;     // one pair at full velocity: -6 dBFS, room for COLOUR's drive. A chord's n pairs take kLevel / n^0.75 each
@@ -81,7 +82,7 @@ float kOf(float ms, float sr) {   // the per-sample multiplier that falls 60 dB 
     return expf(kLn1e3 / (n > 1.0f ? n : 1.0f));
 }
 
-void compile(const int16_t* v, const HitCtx& ctx, void* out) {
+__attribute__((noinline, optimize("Os"))) void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     Patch& P = *static_cast<Patch*>(out);
     memset(&P, 0, sizeof P);
     P.sr = ctx.sampleRate;
@@ -111,7 +112,7 @@ void compile(const int16_t* v, const HitCtx& ctx, void* out) {
 void setPitch(Voice& v, const Patch& P) {
     const float mr = kRatios[v.ratio] * P.fineMul;
     for (int i = 0; i < P.n; ++i) {
-        const float fc = lean::fclamp(P.baseHz * v.pitchMul * lean::fastExp2((float)P.semis[i] * (1.0f / 12.0f)) * P.invSr, 0.0f, 0.45f);
+        const float fc = lean::fclamp(P.baseHz * v.pitchMul * lean::fastExp2((float)P.semis[i] * (1.0f / 12.0f)) * P.invSr, 0.0f, kTopCarrier);
         const float fm = lean::fclamp(fc * mr, 1e-6f, 0.45f);
         Pair& p = v.p[i];
         p.incC = (uint32_t)(fc * 4294967296.0f);
