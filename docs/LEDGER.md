@@ -40,6 +40,8 @@ project files. SDRAM is not a link-time region; its 256 KB floor is checked on t
 | DTCMRAM | 8192 | 1024 | 8 KB floor. (The one PR that moved the 16 KB stack here after K1 had 17408; back to 1024 since S12's ledger edit) |
 | ITCMRAM | - | - | gate: used bytes fit `gen_itcm.py --budget` (rule 4) |
 
+SDRAM spends (not gated; the heap never frees, so each is taken once at boot): PRISM's card banks (audio::WaveBanks, #368): 24 slots × 32 KB (64 frames × 257 int16 = 32,896 B a slot), 789,504 B, plus its directory and names, 794,872 B in all (sizeof); taken only when the card has `/CATHODE/PACKS/PRISM/BANKS.NPK`, before the samples' share is sized. Audio reads a slot only through a live Ref (even generation, id set after the bank is fully written).
+
 ## Screens
 
 Tiles (32 x 20 px, what the board's `Lcd::present()` sends) changed in the worst frame of each view **while playing**,

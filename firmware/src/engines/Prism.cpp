@@ -998,10 +998,9 @@ constexpr ParamDef kParamDefs[kParams] = {
 constexpr PageDef kPages[] = {
     {"OSC",    Group::Excite, {MODEL, SHAPE, TIMBRE, MORPH, SUB, NOISE, TUNE, VEL_TIMB}},
     {"FILTER", Group::Body,   {CUTOFF, RESO, FTYPE, FENV, FDECAY, KEYTRK, DRIVE, VEL_CUT}},
-    {"AMP",    Group::Body,   {ATTACK, DECAY, SUSTAIN, RELEASE, ATK_CURVE, kNoParam, kNoParam, kNoParam}},
+    {"AMP",    Group::Body,   {ATTACK, DECAY, SUSTAIN, RELEASE, ATK_CURVE, CLIP, GRIT_MIX, kNoParam}},   // CLIP and GRIT MIX: CATHODE's GRIT stage
     {"LFO",    Group::Colour, {LFO_RATE, LFO_DEPTH, LFO_DEST, LFO_SHAPE, LFO_FREE, kNoParam, kNoParam, kNoParam}},
-    {"OSC 2",  Group::Excite, {O2_LEVEL, O2_SHAPE, O2_TUNE, SUB_OCT, BANK, LOW_CUT, kNoParam, kNoParam}},
-    {"GRIT",   Group::Colour, {BITS, RATE, GRIT_MIX, CLIP, kNoParam, kNoParam, kNoParam, kNoParam}},   // CATHODE's GRIT page
+    {"OSC 2",  Group::Excite, {O2_LEVEL, O2_SHAPE, O2_TUNE, SUB_OCT, BANK, LOW_CUT, BITS, RATE}},   // the CATHODE-compatible depth
 };
 
 }  // namespace

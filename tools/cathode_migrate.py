@@ -50,6 +50,10 @@ def main():
     tool = os.path.join(a.build, "prism_translate")
     if not os.path.exists(tool):
         sys.exit(f"cathode_migrate.py: no {tool} (build the host tests first)")
+    banks = os.path.join(ROOT, "content/data/banks/BANKS.NPK")   # PRISM's card banks, so a translation on a bank plays it
+    if not os.path.exists(banks) and os.path.exists(os.path.join(a.build, "bake_banks")):
+        os.makedirs(os.path.dirname(banks), exist_ok=True)
+        subprocess.run([os.path.join(a.build, "bake_banks"), os.path.join(ROOT, "content/data/wavetables"), banks], check=True, stdout=subprocess.DEVNULL)
     if os.path.isdir(a.out):
         shutil.rmtree(a.out)
     os.makedirs(a.out)

@@ -5,6 +5,7 @@
 //                                             the exact scene): what the CATHODE retirement (N-C5) has to move. The id column is project*100 + lane
 //   prism_translate --library [--wav DIR]     PRISM's own presets in the library: level, peak and cost at notes 36, 48, 60 and 72
 //
+// Card banks: PRISM renders with the baked pack (DBOY_BANKS, default content/data/banks/BANKS.NPK), so a translation with BANK >= 0 plays its bank.
 // The library is what the card is given (tests/app/PresetHost.h). Banks load from DBOY_WTP_DIR (default content/data/wtp: tools/check_all.sh
 // makes it with wt_pyramid). For each preset: its CATHODE values -> audio::makePatch -> lean::makeParams (the voice the board plays) -> PRISM
 // values by the rules in translate() below. Both are rendered through their C3 rows (engines/Engine.h) at notes 40 and 64, velocity 100, held
@@ -42,6 +43,7 @@
 #include "app/Roles.h"
 #include "app/WaveLib.h"
 #include "audio/PatchMap.h"
+#include "audio/WaveBanks.h"
 #include "audio/WaveStore.h"
 #include "engines/Cathode.h"
 #include "engines/Prism.h"
@@ -73,6 +75,14 @@ struct StdioWaves : audio::WaveFile {
 audio::SharedTables* gTables = nullptr;
 StdioWaves gFiles;
 audio::WaveStore gStore;
+audio::WaveBanks* gBanks = nullptr;   // PRISM's card banks (DBOY_BANKS, default content/data/banks/BANKS.NPK; tools/check_all.sh bakes it)
+
+struct FilePack : storage::NpkSource {
+    FILE* f = nullptr;
+    uint32_t n = 0;
+    uint32_t size() override { return n; }
+    bool readAt(uint32_t at, void* dst, uint32_t k) override { return f && fseek(f, (long)at, SEEK_SET) == 0 && fread(dst, 1, k, f) == k; }
+} gPack;
 
 bool loadBanks(const int b[2]) {
     uint8_t bits[(app::kWaveBanks + 7) / 8] = {};
@@ -90,7 +100,11 @@ std::vector<float> render(const engines::EngineDesc& d, const int16_t* values, i
     std::vector<unsigned char> arena(d.arenaBytes ? d.arenaBytes : 16);
     memset(patch, 0, sizeof patch);
     memset(voice, 0, sizeof voice);
-    engines::HitCtx ctx{kSr, gTables, nullptr, arena.data()};
+    engines::HitCtx ctx{kSr, gTables, nullptr, arena.data(), gBanks};
+    if (gBanks && d.id == core::unit::Prism && values[pr::BANK] >= 0) {   // its card bank in a slot before it compiles (one load)
+        const int16_t id = values[pr::BANK];
+        for (int i = 0; i < 2 && !gBanks->want(&id, 1); ++i) {}
+    }
     d.init(d.arenaBytes ? arena.data() : nullptr, ctx);
     d.compile(values, ctx, patch);
     core::NoteEvent ev{};
@@ -533,6 +547,17 @@ int main(int argc, char** argv) {
         else if (!strcmp(argv[i], "--src") && i + 1 < argc) srcDirs.push_back(argv[++i]);
     }
     shippedPresets();
+    {
+        const char* bp = getenv("DBOY_BANKS");
+        gPack.f = fopen(bp ? bp : DBOY_BANKS_PATH, "rb");
+        if (gPack.f) {
+            fseek(gPack.f, 0, SEEK_END);
+            gPack.n = (uint32_t)ftell(gPack.f);
+            gBanks = new audio::WaveBanks;
+            if (gBanks->attach(&gPack) == 0) { delete gBanks; gBanks = nullptr; }
+        }
+        if (!gBanks) fprintf(stderr, "no card banks (%s): PRISM plays its built-in tables\n", bp ? bp : DBOY_BANKS_PATH);
+    }
     gTables = new audio::SharedTables;
     gTables->build();
     const char* wd = getenv("DBOY_WTP_DIR");

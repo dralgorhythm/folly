@@ -13,6 +13,11 @@
 
 namespace app {
 
+namespace {
+const char* (*gBankName)(int) = nullptr;
+}
+void setBankNames(const char* (*name)(int id)) { gBankName = name; }
+
 void formatDisplay(Text& out, const core::ParamDef& d, int v) {
     using core::Display;
     switch (d.show) {
@@ -36,6 +41,13 @@ void formatDisplay(Text& out, const core::ParamDef& d, int v) {
             else { if (v > 0) out.ch('+'); out.fixed(v / 10.0, 1).add(" dB"); }
             break;
         case Display::Cycle: out.num((v * 360 + 500) / 1000).add(" deg"); break;
+        case Display::Bank: {
+            const char* n = v >= 0 && gBankName ? gBankName(v) : nullptr;
+            if (v < 0) out.add("BUILT-IN");
+            else if (n && *n) out.add(n);
+            else out.num(v);
+            break;
+        }
         default: out.num(v); break;
     }
 }

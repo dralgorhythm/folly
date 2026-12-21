@@ -18,6 +18,7 @@ enum class Display : uint8_t {
     TenthMs,    // tenths of a millisecond
     TenthDb,    // tenths of a dB (lo is mute when the unit says so)
     Cycle,      // thousandths of a cycle (a phase)
+    Bank,       // a card wavetable bank (audio/WaveBanks.h): -1 BUILT-IN, else the pack's name for it, else the number
 };
 
 enum ParamFlag : uint8_t {
