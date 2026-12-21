@@ -184,13 +184,14 @@ std::vector<std::vector<float>> bandPowers(const std::vector<float>& x) {
     return sm;
 }
 
-// envTol / gradeTol: the same with one release window let off (integrator, 2026-12-21): at most one 256-sample window per note, after
-// note-off, whose two neighbours both pass (<= B's 5 dB). About 5 ms of release: it shows a release that starts a block late, not a
-// different sound. Reported beside the strict grade, never instead of it; the CATHODE removal counts it only where it is the sole failure.
-// envWide / gradeWide: the envelope from 512-sample windows at a 256 hop (PRISM thread, 2026-12-21). A pulse wave through a band-pass is two
-// spikes a period; where the period sits near 256 samples (note 40) a 256-sample window can hold none and reads 20 dB low, so 0.8 cents of
-// tuning beats into a 23 dB "error" that repeats every ~5,900 samples. Reported beside the others; not counted until the integrator agrees.
-struct Score { float level, envWorst, specMean, specP95; char grade; float envTol; char gradeTol; float envWide; char gradeWide; };
+// Three envelope measures per note, each with 256-sample RMS windows compared over the same span in both renders:
+// envWorst (strict): the windows as they fall. envAlign (integrator 2026-12-21, rule A): after the attack (from the first window where the
+// reference comes within 3 dB of its top), a window takes the best of the 0 and +-128-sample (2.7 ms) alignments. A pulse through a band-pass
+// is two spikes a period; near note 40 a 256 window can hold none, so a sub-cent detune moves where that beat falls into a 20 dB "error";
+// detuned pairs beat the same way. Attack windows stay strict. envTol / gradeTol (THE GATE): envAlign with one release window let off
+// (PR 524): at most one window per note, after note-off, whose two neighbours both pass (<= B's 5 dB). The last loosening the grader gets:
+// anything further is a listening call for Jordan, not a rule.
+struct Score { float level, envWorst, specMean, specP95; char grade; float envTol; char gradeTol; float envAlign; char gradeAlign; };
 
 char gradeOf(const Score& s) {
     const float lv = fabsf(s.level);
@@ -221,17 +222,17 @@ Score grade(const std::vector<float>& ref, const std::vector<float>& y) {
         ed[i] = fabsf(std::max(er[i], fl) - std::max(ey[i], fl));
         s.envWorst = std::max(s.envWorst, ed[i]);
     }
-    {   // the wide envelope
-        constexpr int kWide = 2 * kEnv;
-        std::vector<float> wr, wy;
-        for (size_t at = 0; at + kWide <= ref.size(); at += kEnv) {
-            double a = 0, b = 0;
-            for (int i = 0; i < kWide; ++i) { a += (double)ref[at + (size_t)i] * ref[at + (size_t)i]; b += (double)y[at + (size_t)i] * y[at + (size_t)i]; }
-            wr.push_back((float)(10.0 * log10(a / kWide + 1e-20))); wy.push_back((float)(10.0 * log10(b / kWide + 1e-20)));
+    {   // rule A: after the attack, the best of three alignments
+        auto rms = [](const std::vector<float>& x, size_t at) { double a = 0; for (int i = 0; i < kEnv; ++i) a += (double)x[at + (size_t)i] * x[at + (size_t)i]; return (float)(10.0 * log10(a / kEnv + 1e-20)); };
+        auto diff = [&](float r, float q) { return r < fl && q < fl ? 0.0f : fabsf(std::max(r, fl) - std::max(q, fl)); };
+        size_t attack = 0;
+        while (attack < er.size() && er[attack] < top - 3.0f) ++attack;
+        for (size_t i = attack + 1; i < ed.size(); ++i) {
+            const size_t at = i * kEnv;
+            if (at + kEnv + kEnv / 2 <= ref.size()) ed[i] = std::min(ed[i], diff(rms(ref, at + kEnv / 2), rms(y, at + kEnv / 2)));
+            ed[i] = std::min(ed[i], diff(rms(ref, at - kEnv / 2), rms(y, at - kEnv / 2)));
         }
-        const float wfl = *std::max_element(wr.begin(), wr.end()) - kFloorDb;
-        for (size_t i = 0; i < wr.size(); ++i)
-            if (wr[i] >= wfl || wy[i] >= wfl) s.envWide = std::max(s.envWide, fabsf(std::max(wr[i], wfl) - std::max(wy[i], wfl)));
+        for (float v : ed) s.envAlign = std::max(s.envAlign, v);
     }
     size_t letOff = ed.size();   // the one release window let off, if any: the worst one there whose neighbours pass
     for (size_t i = (size_t)kHold / kEnv + 1; i + 1 < ed.size(); ++i)
@@ -281,8 +282,8 @@ Score grade(const std::vector<float>& ref, const std::vector<float>& y) {
     Score t = s;
     t.envWorst = s.envTol;
     s.gradeTol = gradeOf(t);
-    t.envWorst = s.envWide;
-    s.gradeWide = gradeOf(t);
+    t.envWorst = s.envAlign;
+    s.gradeAlign = gradeOf(t);
     return s;
 }
 
@@ -701,7 +702,7 @@ int main(int argc, char** argv) {
         lockRep = fopen((std::string(migrateDir) + "/factory_locks.tsv").c_str(), "w");
         if (!lockRep) { fprintf(stderr, "can't write %s/factory_locks.tsv\n", migrateDir); return 1; }
         fprintf(lockRep, "id\tcathode_key\tcathode_value\tprism_key\tprism_value\n");
-        fprintf(rep, "source\tid\tname\tcathode\tpass\tgrade_40\tgrade_64\tstrict_40\tstrict_64\twide_40\twide_64\ttrim_db\tlevel\treason\tgaps\tprism_values\n");
+        fprintf(rep, "source\tid\tname\tcathode\tpass\tgrade_40\tgrade_64\tstrict_40\tstrict_64\talign_40\talign_64\ttrim_db\tlevel\treason\tgaps\tprism_values\n");
     } else if (factory) addFactory();
     else {
         for (int k = 0; k < app::presetCount(); ++k) {
@@ -847,7 +848,7 @@ int main(int argc, char** argv) {
             std::string gsr = gs.empty() ? "-" : gs;
             if (!pass && why.empty()) why = "-";
             fprintf(rep, "%s\t%d\t%s\t%s\t%s\t%c\t%c\t%c\t%c\t%c\t%c\t%.1f\t%s\t%s\t%s\t%s\n", it.src.c_str(), id, itemName, src.c_str(), pass ? "yes" : "no",
-                    rule.s[0].gradeTol, rule.s[1].gradeTol, rule.s[0].grade, rule.s[1].grade, rule.s[0].gradeWide, rule.s[1].gradeWide, rule.trimDb,
+                    rule.s[0].gradeTol, rule.s[1].gradeTol, rule.s[0].grade, rule.s[1].grade, rule.s[0].gradeAlign, rule.s[1].gradeAlign, rule.trimDb,
                     setLevel ? std::to_string(level).c_str() : "-", pass ? "-" : why.c_str(), gsr.c_str(), vs.c_str());
             fflush(rep);
         }

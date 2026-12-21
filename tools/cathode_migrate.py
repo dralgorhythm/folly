@@ -4,7 +4,7 @@
   content/prism-migrated/<folder>/*.PRS   one PRISM v2 file per CATHODE card preset: same id, name, role and file name (it replaces the CATHODE
                                           file when CATHODE goes; until then no card or test is given these folders)
   content/prism-migrated/report.tsv       one row per preset, built-in preset and factory lane: pass, the grades at notes 40 and 64 (with one release
-                                          window let off; strict; 512-sample envelope), the level trim kept, why it fails, the gaps, PRISM's values
+                                          window let off; strict; aligned), the level trim kept, why it fails, the gaps, PRISM's values
   content/prism-migrated/REPORT.md        the counts (the gate number), and the failures ranked by how many presets each cause blocks
   content/prism-migrated/factory_locks.tsv each factory lane's CATHODE value locks as PRISM locks; with report.tsv's factory rows,
                                           tools/factory_prism.py (run last) writes firmware/src/app/FactoryPrism.h from them
@@ -79,16 +79,16 @@ def main():
     pct = lambda n, d: f"{100.0 * n / d:.0f}%" if d else "-"
     md = ["# CATHODE -> PRISM bulk migration", "",
           "Made by `tools/cathode_migrate.py` (prism_translate `--migrate`). A preset passes when both notes (40, 64) grade A or B with one "
-          "release window let off (PR 524). `strict` is without the let-off; `wide` is the 512-sample envelope the PRISM thread proposed "
-          "(reported, not counted).", "",
+          "release window let off (PR 524), on the aligned envelope (rule A: after the attack a 256-sample window takes the best of the 0 and "
+          "+-128-sample alignments). `strict` is the windows as they fall, no let-off; `aligned` is rule A without the let-off.", "",
           f"**Gate: {passed(presets)} of {len(presets)} presets pass ({pct(passed(presets), len(presets))})**, card files and built-in presets "
-          f"together. Strict: {passed(presets, 'strict')}. Wide envelope: {passed(presets, 'wide')}. Factory lanes: {passed(lanes)} of {len(lanes)}.", "",
-          "| source | presets | pass | strict | wide |", "|---|---|---|---|---|"]
+          f"together. Strict: {passed(presets, 'strict')}. Aligned: {passed(presets, 'align')}. Factory lanes: {passed(lanes)} of {len(lanes)}.", "",
+          "| source | presets | pass | strict | aligned |", "|---|---|---|---|---|"]
     by = collections.OrderedDict()
     for x in rows:
         by.setdefault(x["source"], []).append(x)
     for s, rs in by.items():
-        md.append(f"| {s} | {len(rs)} | {passed(rs)} | {passed(rs, 'strict')} | {passed(rs, 'wide')} |")
+        md.append(f"| {s} | {len(rs)} | {passed(rs)} | {passed(rs, 'strict')} | {passed(rs, 'align')} |")
     blocked, sole = collections.Counter(), collections.Counter()
     for x in presets:
         if x["pass"] == "yes":
@@ -108,7 +108,7 @@ def main():
            "rows only: their PRISM values are in report.tsv (factory lanes: firmware/src/app/FactoryPrism.h).", ""]
     with open(os.path.join(a.out, "REPORT.md"), "w") as fh:
         fh.write("\n".join(md))
-    print(f"{passed(presets)} of {len(presets)} presets pass (strict {passed(presets, 'strict')}, wide {passed(presets, 'wide')}); "
+    print(f"{passed(presets)} of {len(presets)} presets pass (strict {passed(presets, 'strict')}, aligned {passed(presets, 'align')}); "
           f"factory lanes {passed(lanes)} of {len(lanes)}")
     if os.path.abspath(a.out) == os.path.join(ROOT, "content/prism-migrated"):
         subprocess.run([sys.executable, os.path.join(ROOT, "tools/factory_prism.py")], check=True)
