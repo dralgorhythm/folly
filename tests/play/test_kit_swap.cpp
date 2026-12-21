@@ -13,6 +13,7 @@
 
 #include "PlayRun.h"
 #include "app/FactoryKits.h"
+#include "app/HotSet.h"
 #include "app/KitSwap.h"
 #include "engines/ColourParams.h"
 #include "engines/Registry.h"
@@ -285,12 +286,88 @@ void browseKits() {
     for (const std::string& e : r.errors) CHECK(false, "%s", e.c_str());
 }
 
+// Role scroll (BROWSE's ALTERNATES, app/HotSet.h): an alternate posted mid-bar lands on the next bar line on its lane alone: the lane takes the
+// sound and keeps its MIDI, mute and PAN; every other lane and the effects stay; UNDO brings the lane's sound back.
+void browseAlts() {
+    std::string err;
+    play::Script s;
+    CHECK(play::parseScript(kScript, "browse alternates", s, err), "%s", err.c_str());
+    play::Runner r(s);
+    app::Kit staged{};
+    r.tp.kit.staged = &staged;
+    static app::HotSound slots[2], altBuf;
+    app::HotSet hot;
+    hot.init(slots, 2);
+    r.sv.hot = &hot;
+    app::Project& pj = *r.pj;
+    pj.sounds[0].role = (uint8_t)app::Role::Kick;
+    pj.kit = 1;
+    // one alternate for KICK, on another engine than the lane's, built by hand (the hot set's own test builds them from presets)
+    app::HotSound& alt = altBuf;
+    alt.id = 722;
+    alt.role = (uint8_t)app::Role::Kick;
+    const core::UnitId e = pj.sounds[0].engine == core::unit::Fm ? core::unit::Modal : core::unit::Fm;
+    app::makeSound(alt.sound, e, engines::paramsOf);
+    alt.sound.role = alt.role;
+    alt.sound.colour[colour::LEVEL] = -77;
+    alt.sound.colour[colour::PAN] = 0;
+    pj.sounds[0].colour[colour::PAN] = -250;
+    app::HotSound one = alt;
+    CHECK(hot.add(one) && hot.count((int)app::Role::Kick) == 1, "held");
+    app::Sound before[cap::kLanes];
+    app::FxSettings fxBefore{};
+    const uint32_t postAt = play::blockAt(1 * play::kTicksPerBar + play::kTicksPerBar / 2, 0, 0, r.pj->bpm);
+    const uint32_t undoAt = play::blockAt(3 * play::kTicksPerBar + play::kTicksPerBar / 2, 0, 0, r.pj->bpm);
+    bool posted = false, landed = false, undone = false;
+    uint32_t b = 0;
+    auto key = [](play::Runner& rr, app::Key k) { rr.ui->keyDown(k); rr.ui->keyUp(k); };
+    r.around = [&](play::Runner& rr, const std::function<void()>& work) {
+        work();
+        app::Transport& tp = rr.tp;
+        if (b == postAt) {
+            memcpy(before, rr.pj->sounds, sizeof before);
+            fxBefore = rr.pj->fx;
+            key(rr, app::Key::File);
+            for (int i = 0; i < 30 && !rr.ui->browseAlts(); ++i) rr.ui->turn(0, -1);
+            CHECK(rr.ui->browseAlts() && rr.ui->browseCount() == 1 && rr.ui->browseAltRole() == (int)app::Role::Kick, "ENGINE turned left of ALL lists the lane's KICK alternates (%d)", rr.ui->browseCount());
+            key(rr, app::Key::Ok);
+            posted = app::kitPending(tp.kit);
+            CHECK(posted, "OK while playing posts it");
+            CHECK(memcmp(rr.pj->sounds, before, sizeof before) == 0, "nothing changes before the bar");
+            CHECK(rr.ui->browseAltOn() == 0 && rr.ui->browseKitWaiting(), "its row says it waits for the bar");
+        }
+        if (posted && !landed && !app::kitPending(tp.kit)) {
+            landed = true;
+            const app::Sound& got = rr.pj->sounds[0];
+            CHECK(got.engine == alt.sound.engine && !memcmp(got.params, alt.sound.params, sizeof got.params) && got.colour[colour::LEVEL] == -77 && got.role == alt.role,
+                  "the lane plays the alternate");
+            CHECK(got.colour[colour::PAN] == -250 && got.midiCh == before[0].midiCh && got.midiNote == before[0].midiNote && got.mute == before[0].mute,
+                  "and keeps its PAN, MIDI and mute");
+            bool others = memcmp(&rr.pj->fx, &fxBefore, sizeof fxBefore) == 0;
+            for (int l = 1; l < cap::kLanes; ++l) others = others && memcmp(&rr.pj->sounds[l], &before[l], sizeof before[l]) == 0;
+            CHECK(others && rr.pj->kit == 1, "every other lane, the effects and the kit id stay");
+        }
+        if (b == undoAt) {
+            key(rr, app::Key::SongK);
+            undone = memcmp(&rr.pj->sounds[0], &before[0], sizeof before[0]) == 0;
+            CHECK(undone, "UNDO brings the lane's sound back");
+        }
+        ++b;
+    };
+    r.run(s);
+    CHECK(posted && landed && undone, "posted %d, landed %d, undone %d", posted, landed, undone);
+    for (const core::ProbeEvent& ev : r.rec.lands)
+        if (ev.a == (uint8_t)core::LandKind::KitSwap) CHECK(ev.tick % play::kTicksPerBar == 0, "it landed on a bar line (tick %u)", (unsigned)ev.tick);
+    for (const std::string& er : r.errors) CHECK(false, "%s", er.c_str());
+}
+
 }  // namespace
 
 int main() {
     clearPass();
     refusals();
     browseKits();
+    browseAlts();
     const Result a = run(true), u = run(false);
     CHECK(a.landTick != ~0u, "the swap landed");
     CHECK(a.landTick % play::kTicksPerBar == 0 && a.landTick > a.postTick && a.landTick - a.postTick <= play::kTicksPerBar,

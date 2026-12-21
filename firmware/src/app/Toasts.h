@@ -153,6 +153,7 @@
     X(SavePreset, "SAVE PRESET")                            \
     X(PresetNotSaved, "PRESET NOT SAVED")                   \
     X(NoPresetsHere, "NO PRESETS HERE")                     \
+    X(NoAlternates, "NO ALTERNATES HERE")                   \
     X(CloseLockFirst, "CLOSE THE LOCK FIRST")               \
     X(NameNeedsALetter, "NAME NEEDS A LETTER")              \
     X(PresetGone, "PRESET TO REPLACE GONE")                 \

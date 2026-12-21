@@ -281,6 +281,8 @@ struct PlayServices : HostServices {
     std::function<void(bool)> onHold;
     const app::HitRing* ring = nullptr;   // the run's sequencer's, for PRINT (●)
     const app::HitRing* hitRing() override { return ring; }
+    const app::HotSet* hot = nullptr;   // role scroll's sounds (app/HotSet.h), when a test gives some
+    const app::HotSet* hotSet() const override { return hot; }
     void holdAudio(bool h) override {
         HostServices::holdAudio(h);
         if (onHold) onHold(h);

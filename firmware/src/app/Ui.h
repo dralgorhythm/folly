@@ -138,6 +138,10 @@ class Ui : public Panel, public ViewSource {
     bool browseKitOnCard(int row) const { return browseMode_.kitOnCard(row); }
     int browseKitOn() const { return browseMode_.kitOn(); }                             // the KITS row last swapped in (-1: none)
     bool browseKitWaiting() const { return browseMode_.kitWaiting(); }                 // ... and it has not landed yet
+    bool browseAlts() const { return browseMode_.alts(); }                             // BROWSE lists the lane's ALTERNATES (role scroll)
+    int browseAltRole() const { return browseMode_.altRole(); }
+    const HotSound* browseAlt(int row) const { return browseMode_.alt(row); }
+    int browseAltOn() const { return browseMode_.altOn(); }                             // the row last put on the lane (-1: none)
     int songRow() const { return 0; }   // no SONG screen since L11 (the web state still reads it until X07)
     bool autoDegrade() const { return autoDegrade_; }
     const char* toast() const { return toasts_.toast(clock_.nowMs()); }   // null when no toast is showing
