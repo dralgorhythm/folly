@@ -8,6 +8,10 @@ namespace engines {
 namespace dsp {
 
 constexpr float kLn1e3 = -6.907755f;   // ln(1e-3): -60 dB
+// Where a voice's tail ends: its envelope under -60 dB of its peak, the tail's own definition (tail(), the kernel bounds). The engines rendered
+// on to -70 or -80 dB, which measured 8.5% of all synth voice-samples across the twelve Starters (W13 A, perf audit 2026-12-21). The cut is
+// a step of 1/1000 of the voice's level, under the mix's own noise of tails and effects; no end fade.
+constexpr float kTailEnd = 1e-3f;
 
 inline uint32_t xorshift(uint32_t& s) { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return s; }
 inline float white(uint32_t& s) { return (float)(int32_t)xorshift(s) * (1.0f / 2147483648.0f); }   // [-1, 1)
