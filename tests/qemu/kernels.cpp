@@ -207,6 +207,7 @@ void tombolaPrepare() {
     uint8_t k[cap::kWorldKnobs];
     for (int i = 0; i < cap::kWorldKnobs; ++i) k[i] = worlds::tombola::kPreset[worlds::tombola::kRattle].knobs[i];
     k[worlds::tombola::kBalls] = 127;
+    world.mischief = 0;   // the shared slot keeps the row before's Mischief (Loom sets 64): this row is Mischief 0
     worldPrepare(&worlds::tombola::kDesc, k);
 }
 // one engine lane (C3): one compiled preset, one voice, rendered in segments of at most 16 samples as the host does, re-struck every
