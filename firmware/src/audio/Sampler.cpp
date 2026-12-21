@@ -58,12 +58,18 @@ static void settleLoop(SampleHit& h) {
 
 bool makeHit(const sounds::Pages* smp, const Lock* locks, int nLocks, int semis, float vel, float partLevel, const SampleLib& lib, double sr,
              SampleHit& h, int key) {
-    int16_t pg[kLanePages][kParamsPerPage];
-    for (int g = 0; g < kLanePages; ++g)
-        for (int i = 0; i < kParamsPerPage; ++i) pg[g][i] = smp[g][i];
-    for (int i = 0; i < nLocks; ++i) {   // p-locks (a sample lock, SMP:0, is the sample per step)
+    // the pages as the hit hears them: the lane's own, and a copy of each page a p-lock changes (a sample lock, SMP:0, is the sample per step)
+    const int16_t* pg[kLanePages];
+    for (int g = 0; g < kLanePages; ++g) pg[g] = smp[g];
+    int16_t locked[kLanePages][kParamsPerPage];
+    for (int i = 0; i < nLocks; ++i) {
         const int li = lanePageIndex(lockPage(locks[i].key));
-        if (li >= 0) pg[li][lockParam(locks[i].key)] = locks[i].value;
+        if (li < 0) continue;
+        if (pg[li] != locked[li]) {
+            for (int k = 0; k < kParamsPerPage; ++k) locked[li][k] = smp[li][k];
+            pg[li] = locked[li];
+        }
+        locked[li][lockParam(locks[i].key)] = locks[i].value;
     }
     const int16_t* sm = pg[0];
     const int16_t* fl = pg[1];
@@ -229,6 +235,8 @@ SamplerPool::Voice* SamplerPool::victim(const Sampler* asking, int& ownSlot) {
 
 void Sampler::init(double sampleRate, SamplerPool* pool) {
     sr_ = sampleRate;
+    k_ = Consts();
+    k_.oneShotK = 1.0f - expf(-(1.0f / (float)sr_) / 0.005f);   // a one-shot's own 5 ms release
     if (!pool) { pool = new SamplerPool(); pool->init(kVoices); }
     pool_ = pool;
     for (Voice*& v : v_) v = nullptr;
@@ -307,37 +315,32 @@ int32_t Sampler::start(const SampleHit& h, int maxVoices, int offset) {
         if (slot < 0) slot = 0;
     }
     Voice& v = *v_[slot];
-    v = Voice();
+    static_cast<Run&>(v) = Run();
+    v.h = h;
     v.on = true;
     v.gen = gen_++;
     v.age = age_++;
-    v.h = h;
     v.startIn = offset < 0 ? 0 : offset;
     v.pos = h.reverse ? h.end : h.start;
-    v.stage = 0;
-    v.coefIn = 0;
-    const float th = (h.pan + 1.0f) * 0.785398163f;   // equal-power pan (the Web Audio StereoPanner law for a mono input)
-    v.gl = cosf(th);
-    v.gr = sinf(th);
-    v.hpA = h.hpf > 0 ? expf(-6.2831853f * h.hpf / (float)sr_) : 0.0f;
-    // the per-sample loop's constants, once per hit
-    const float dt = 1.0f / (float)sr_;
+    // the per-sample loop's constants, once per hit: libm's, kept from the lane's last hit while what they come from holds (a lane's hits mostly share them)
+    const float sr = (float)sr_, dt = 1.0f / sr;
+    if (h.pan != k_.pan) { k_.pan = h.pan; const float th = (h.pan + 1.0f) * 0.785398163f; k_.gl = cosf(th); k_.gr = sinf(th); }   // equal-power pan (the Web
+    v.gl = k_.gl;                                                                                                                   // Audio StereoPanner law)
+    v.gr = k_.gr;
+    if (h.hpf != k_.hpf) { k_.hpf = h.hpf; k_.hpA = h.hpf > 0 ? expf(-6.2831853f * h.hpf / sr) : 0.0f; }
+    v.hpA = k_.hpA;
     v.attackStep = h.attack > 0.0005f ? dt / h.attack : 1.0f;
-    v.decayK = 1.0f - expf(-dt / h.decayTau);
-    v.releaseK = 1.0f - expf(-dt / h.releaseTau);
-    v.oneShotK = 1.0f - expf(-dt / 0.005f);
-    v.levels = h.bits >= 16 ? 0.0f : powf(2.0f, h.bits - 1.0f);
+    if (h.decayTau != k_.decayTau) { k_.decayTau = h.decayTau; k_.decayK = 1.0f - expf(-dt / h.decayTau); }
+    v.decayK = k_.decayK;
+    if (h.releaseTau != k_.releaseTau) { k_.releaseTau = h.releaseTau; k_.releaseK = 1.0f - expf(-dt / h.releaseTau); }
+    v.releaseK = k_.releaseK;
+    v.oneShotK = k_.oneShotK;
+    if (h.bits != k_.bits) { k_.bits = h.bits; k_.levels = h.bits >= 16 ? 0.0f : powf(2.0f, h.bits - 1.0f); }
+    v.levels = k_.levels;
     v.moving = h.lfoDepth > 0.0f || h.drift > 0.0f || h.wow > 0.0f || h.wheelAmt > 0.0f || h.pressAmt > 0.0f;   // (the last two cost next to nothing until a wheel moves)
-    v.modIn = 0;
-    v.lfoPhase = 0.0f;
-    v.wanderT = 0.0f;
-    v.ampMod = 1.0f;
-    v.cutMul = 1.0f;
-    v.stepMul = 1.0;
-    v.rng = 0x9E3779B9u;
     v.mu = 255.0f * h.compand;
     v.lmuInv = v.mu > 0.0f ? 1.0f / fastLog2(1.0f + v.mu) : 0.0f;
-    v.holdInc = h.srHz > 0 ? h.srHz / (float)sr_ : 1.0f;
+    v.holdInc = h.srHz > 0 ? h.srHz / sr : 1.0f;
     const double tail0 = 0.012 * sr_ * h.step, region = h.end - h.start;   // the one-shot's 12 ms tail, at most half its region
     v.tail = tail0 < region * 0.5 ? tail0 : region * 0.5;
     return (int32_t)(((v.gen & 0xFFFFFu) << 3) | (uint32_t)slot);
