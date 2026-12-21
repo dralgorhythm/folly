@@ -104,6 +104,12 @@ struct Rig {
     void pick(int enc, int n) { ui->keyUp(Key::Shift); for (int i = 0; i < n; ++i) ui->turn(enc, 1); }
 };
 
+// the demo's hand plus two more, a Where card and a Starter (which only the DECK page plays), on lane keys 1-5
+inline void handDeal(Rig& r) {
+    static constexpr const char* kKeys[] = {"M01", "D01", "M13", "M02", "S04"};
+    for (int i = 0; i < (int)(sizeof kKeys / sizeof kKeys[0]); ++i) r.pj->hand[i] = app::cardId(kKeys[i]);
+}
+
 // a two-bar loop mixed from the built-in drums, cut by the firmware's own slicer at its attacks
 inline void setupSlice(Rig& r) {
     const int kick = r.lib->find("@Kick 808"), snare = r.lib->find("@Snare Crack"), hat = r.lib->find("@Hat Closed");
@@ -215,8 +221,19 @@ inline const ScreenStateList& screenStates() {
          }},
         {"fx-setup", [](Rig& r) { r.fxRow(FxMode::ROW_SETUP); r.ui->turn(1, 2); }},
         {"fx-mix", [](Rig& r) { r.fxRow(FxMode::ROW_MIX); r.ui->turn(1, 30); r.ui->turn(0, 25); }},
-        {"project-info", [](Rig& r) { r.pj->tempLand = app::TEMP_LAND_BAR; r.key(Key::Info); r.ui->tick(); }},   // INFO's project row: KEY, SCALE, CLOCK, TEMP RELEASE and LAND
-        {"project-midi", [](Rig& r) { r.pj->key = 9; r.pj->scale = 2; r.key(Key::Info); for (int i = 0; i < 9; ++i) r.key(Key::Down); r.ui->tick(); }},   // INFO, on lane 9
+        {"project-info", [](Rig& r) { r.pj->tempLand = app::TEMP_LAND_BAR; r.key(Key::Info); r.key(Key::Right); r.ui->tick(); }},   // INFO's SETUP face, project row: KEY, SCALE, CLOCK, TEMP RELEASE and LAND
+        {"harmony", [](Rig& r) {   // INFO's face one (H04a): A minor, four chords, the third borrowed; the second sounding, the third dealt next
+            r.pj->key = 9; r.pj->scale = 2;
+            app::Progression& pg = r.pj->grounds[r.tp.pat].prog;
+            pg.length = 4; pg.stack = 1;
+            const uint8_t deg[] = {0, 5, 2, 4};
+            for (int i = 0; i < 4; ++i) { pg.slots[i].degree = deg[i]; pg.slots[i].flags = 0; }
+            pg.slots[2].flags = app::kSlotBorrow;
+            r.key(Key::Info); r.shiftKey(Key::Right); r.shiftKey(Key::Right);
+            r.tp.playing = 1; r.tp.chordSlot = 1; r.tp.chordDegree = 5; r.tp.queuedSlot = 2; r.tp.queuedDegree = 2; r.tp.queuedFlags = app::kChordBorrow;
+            r.ui->tick();
+        }},
+        {"project-midi", [](Rig& r) { r.pj->key = 9; r.pj->scale = 2; r.key(Key::Info); r.key(Key::Right); for (int i = 0; i < 9; ++i) r.key(Key::Down); r.ui->tick(); }},   // INFO, on lane 9
         {"save-new", [](Rig& r) {
              r.key(Key::File);
              int row = 0;
@@ -303,6 +320,16 @@ inline const ScreenStateList& screenStates() {
         {"shift_map", [](Rig& r) { r.ui->keyDown(Key::Shift); r.sv.now += 400; r.ui->tick(); }},
         {"shift_map_step", [](Rig& r) { r.stepNext(); r.ui->keyDown(Key::Shift); r.sv.now += 400; r.ui->tick(); }},
         {"shift_turn", [](Rig& r) { r.soundPage(PG_FLT1); r.ui->keyDown(Key::Shift); r.ui->turn(0, 1); r.sv.now += 400; r.ui->tick(); }},
+        // HAND held (P05, design L15): the table and the hand over the page; then two cards down (stopped: they land at once) and HAND held again
+        {"hand", [](Rig& r) { handDeal(r); r.ui->keyDown(Key::Spare); }},
+        {"hand_table", [](Rig& r) {
+             handDeal(r);
+             r.ui->keyDown(Key::Spare);
+             r.ui->layerDown(1); r.ui->layerUp(1);   // Nothing on the One: When
+             r.ui->layerDown(2); r.ui->layerUp(2);   // Chop It Up: What
+             r.ui->keyUp(Key::Spare);
+             r.ui->keyDown(Key::Spare);
+         }},
         // power-on, until the first frame (gfx::drawSplash, drawn by renderScreen): no stone lit yet; all lit, a waning gibbous; a new moon
         {"mark", [](Rig&) {}},
         {"mark_ready", [](Rig&) {}},

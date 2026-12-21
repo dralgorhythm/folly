@@ -3,11 +3,15 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "app/Kit.h"
 #include "fx/FxModels.h"
 #include "../core/Check.h"
 #include "V10File.h"
 
 using namespace v10file;
+using app::Kit;
+using app::kitOf;
+using app::applyKit;
 
 static Project a, b, c;   // ~140 KB each: not on the stack
 
@@ -293,6 +297,65 @@ static void testOldFile() {
     ok(free, "... every lane FREE, no STRAY");
 }
 
+// A kit file (app/Kit.h, C07 #335): the KIT, FX and a name, no Ground; any project file reads as a kit; applying one swaps the sounds and
+// effects and keeps the Grounds, the lanes' MIDI and mutes, and every lock but a changed engine's.
+static Kit ka, kb;
+static void testKits() {
+    static_assert(sizeof(Kit) == 2464, "a kit moved: the bank is cap::kKitBank of them in SDRAM (core/Capacity.h says the size)");
+    makeTypical(a);
+    a.sounds[4].colour[engines::colour::PAN] = -300;
+    a.fx.reverb[0] = 99;
+    sanitize(a, registryParams);
+    kitOf(a, "PORCH LIGHT", ka);
+    MemSink s;
+    ok(writeKit(ka, s, registryParams), "a kit writes");
+    ok(findSection(s.b, kTagGround) < 0 && findSection(s.b, kTagKit) > 0 && findSection(s.b, kTagFx) > 0, "a kit file has KIT and FX, no Ground");
+    ok(s.b.size() < 3 * 1024, "a kit file is under 3 KB");
+    printf("  kit file: %zu bytes (in memory %zu)\n", s.b.size(), sizeof(Kit));
+    MemSource src(s.b);
+    memset(&kb, 0, sizeof kb);
+    ok(readKit(src, c, kb, registryParams) && !memcmp(&ka, &kb, sizeof ka), "a kit loads back byte for byte");
+    MemSink s2;
+    ok(writeKit(kb, s2, registryParams) && s2.b == s.b, "kit: save-load-save is byte-identical");
+    const std::vector<uint8_t> pf = save(a);
+    MemSource ps(pf);
+    memset(&kb, 0, sizeof kb);
+    ok(readKit(ps, c, kb, registryParams) && !memcmp(kb.sounds, a.sounds, sizeof kb.sounds) && !memcmp(&kb.fx, &a.fx, sizeof kb.fx) &&
+           !strcmp(kb.name, "TYPICAL"), "a project file reads as a kit: its sounds, effects and name");
+    std::vector<uint8_t> bad = s.b;
+    bad[bad.size() / 2] ^= 0x40;
+    MemSource bs(bad);
+    const Kit before = kb;
+    ok(!readKit(bs, c, kb, registryParams) && !memcmp(&before, &kb, sizeof kb), "a damaged kit file is refused and the kit is untouched");
+
+    // applying: lane 0 changes engine (its engine locks go, its COLOUR lock stays), lane 1 keeps its engine (its engine lock stays)
+    makeTypical(b);
+    sanitize(b, registryParams);
+    b.sounds[0].midiCh = 5;
+    b.sounds[0].mute = 1;
+    for (int gi = 0; gi < 2; ++gi) {
+        setLock(b.grounds[gi], stepPos(0, 1), 2, 40);
+        setLock(b.grounds[gi], stepPos(0, 1), (uint8_t)(kLockColour + engines::colour::PAN), 100);
+        setLock(b.grounds[gi], stepPos(1, 2), 2, 41);
+    }
+    const Ground g0 = b.grounds[0];
+    ka.sounds[0].engine = b.sounds[0].engine == core::unit::Metal ? core::unit::Drum : core::unit::Metal;
+    ka.sounds[0].midiCh = 9;
+    ka.sounds[0].mute = 0;
+    ka.sounds[1].engine = b.sounds[1].engine;
+    applyKit(b, ka);
+    ok(b.sounds[0].engine == ka.sounds[0].engine && b.sounds[0].midiCh == 5 && b.sounds[0].mute == 1, "a lane takes the kit's sound and keeps its MIDI and mute");
+    ok(!memcmp(b.sounds[4].colour, ka.sounds[4].colour, sizeof ka.sounds[4].colour) && !memcmp(&b.fx, &ka.fx, sizeof b.fx), "COLOUR and the effects come with the kit");
+    bool locks = true;
+    for (int gi = 0; gi < 2; ++gi) {
+        locks = locks && lockValue(b.grounds[gi], stepPos(0, 1), 2, -1) == -1;
+        locks = locks && lockValue(b.grounds[gi], stepPos(0, 1), (uint8_t)(kLockColour + engines::colour::PAN), -1) == 100;
+        locks = locks && lockValue(b.grounds[gi], stepPos(1, 2), 2, -1) == 41;
+    }
+    ok(locks, "a changed engine's locks go in every Ground; COLOUR's and an unchanged engine's stay");
+    ok(!memcmp(b.grounds[0].steps, g0.steps, sizeof g0.steps) && b.grounds[0].bars == g0.bars, "the Grounds' steps stay");
+}
+
 static void testRegistryFits() {
     // X01 left this to X02: a sound holds every registered engine's parameters and COLOUR's
     for (int i = 0; i < engines::count(); ++i) ok(engines::at(i)->nParams <= cap::kSoundParams, "an engine's parameters fit a sound");
@@ -309,5 +372,6 @@ int main() {
     testFxModels();
     testDamage();
     testRegistryFits();
+    testKits();
     return done();
 }

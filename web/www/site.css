@@ -1,4 +1,4 @@
-/* The Nemesis website: an Amiga demo and an arcade game, around the firmware's real screens. The palette is the boot picture's, with one cyan for the grid. Hard pixel edges everywhere: boxes have
+/* The Folly website: an Amiga demo and an arcade game, around the firmware's real screens. The palette is the boot picture's, with one cyan for the grid. Hard pixel edges everywhere: boxes have
    the notched corners of a game's dialog, nothing is rounded or blurred. Loaded after style.css on the pages that hold the panel, where it re-colours what is around the plate and leaves the plate alone.
    The type is Jersey 10 (fonts/, SIL OFL, unmodified). One of its pixels is 3/56 of an em, so at --t1 each is one screen pixel, and --t2 and --t3 are its whole multiples: other sizes blur.
    Effects live on the start page's title screen and nowhere else (demo.js). */
@@ -68,7 +68,7 @@ select.btn{appearance:auto;max-width:100%;white-space:normal;text-transform:none
 /* the title screen: everything that moves is on one low-resolution canvas (demo.js) */
 .title-screen{position:relative;height:min(calc(100vh - 62px),calc(56.25vw + 40px));min-height:440px;overflow:hidden;background:var(--k)}
 #demo{position:absolute;left:0;top:0;width:100%;height:100%;image-rendering:pixelated}
-.title-ui{position:absolute;left:0;right:0;top:54%;display:flex;flex-direction:column;align-items:center;gap:12px;padding:0 16px}
+.title-ui{position:absolute;left:0;right:0;bottom:5%;display:flex;flex-direction:column;align-items:center;gap:12px;padding:0 16px}
 a.btn.press{font-size:var(--t2);line-height:44px;padding:4px 24px;animation:blink 1.2s steps(1) infinite}
 a.btn.press:hover,a.btn.press:focus-visible{animation:none}
 @keyframes blink{50%{background:var(--k);color:var(--orange)}}
@@ -132,7 +132,7 @@ a.btn.press:hover,a.btn.press:focus-visible{animation:none}
 .item.locked b{color:var(--ice)}
 .soon{display:inline-block;background:var(--violet);color:var(--white);padding:0 6px;margin-right:4px;text-transform:uppercase}
 
-.ending{display:block;width:100%;height:auto;margin:32px 0 0}
+.ending{display:block;width:100%;height:auto;margin:32px 0 0;image-rendering:pixelated}
 .foot{padding:16px 4px 32px;color:var(--ice)}
 .foot span{background:var(--k)}
 
@@ -172,7 +172,7 @@ body.tool button.primary{background:var(--orange);color:var(--k)}
   .scores .how{display:block;padding-top:0}
   .scores .tagcell{padding-left:4px}
   .title-screen{height:calc(100svh - 150px);min-height:480px}
-  .title-ui{top:50%}
+  .title-ui{bottom:4%}
 }
 @media (max-width:560px){
   .knobs,.ed-fields{grid-template-columns:minmax(0,1fr)}

@@ -15,20 +15,25 @@ The device's messages say what happened; this page says how. Every page key open
 | REC | hold | anywhere | write what the lane keys play into the steps, timing kept |
 | + | press | anywhere | the lane before |
 | + | press | a list | the row above |
+| + | press | HARMONY | the slot's chord a degree up |
 | + | press | FX | SLOTS: the row above (the desk: the lane before) |
 | ● | press | anywhere | PRINT: what the lane played becomes its steps |
 | − | press | anywhere | the lane after |
 | − | press | a list | the row below |
+| − | press | HARMONY | the slot's chord a degree down |
 | − | press | FX | SLOTS: the row below (the desk: the lane after) |
 | ◁ | press | anywhere | the page's face before (a page of one face: the lane before) |
 | ◁ | SHIFT + | HOME | the Ground before |
 | ◁ | SHIFT + | STEP | the cursor back one step |
+| ◁ | SHIFT + | HARMONY | the slot cursor back one slot |
 | || | press | STEP | the step under the cursor on or off |
+| || | press | HARMONY | BORROW the slot's chord from the parallel scale, or put it back in key |
 | || | press | a list | pick the row |
 | || | press | FX | the desk: open the SLOTS row of the knob turned last; SLOTS: back to the desk |
 | ▷ | press | anywhere | the page's face after (a page of one face: the lane after) |
 | ▷ | SHIFT + | HOME | the Ground after |
 | ▷ | SHIFT + | STEP | the cursor on one step |
+| ▷ | SHIFT + | HARMONY | the slot cursor on one slot |
 | C | press | anywhere | copy the lane's rhythm and steps (never its sound) |
 | C | SHIFT + | anywhere | copy the whole Ground |
 | ○ | press | anywhere | clear the lane's edits (a step lock open: its locks) |
@@ -42,7 +47,8 @@ The device's messages say what happened; this page says how. Every page key open
 | FILL | hold | anywhere | a fill while held; lane keys accent |
 | FILL | SHIFT + | anywhere | drain Energy to the bar line while held |
 | STEP | hold | anywhere | TEMP (not built yet) |
-| (unmarked) | hold | anywhere | HAND (not built yet) |
+| (unmarked) | hold | anywhere | HAND: the table and the hand on screen; + a lane key, that card lands on the bar line (on the table: lifts) |
+| (unmarked) | SHIFT + | anywhere | HAND + SHIFT + a lane key: the card lands or lifts on the next step |
 
 ## Right block and lane keys
 
@@ -62,7 +68,7 @@ The device's messages say what happened; this page says how. Every page key open
 | MOD | hold | anywhere | THROW: + a lane key, the lane full into send A while held (SHIFT: B); the lane key again in the hold latches it, once more lets it go |
 | GLOBAL | press | anywhere | opens MIX; again: HOME |
 | L | press | anywhere | HOME |
-| INFO | press | anywhere | opens INFO; again: HOME |
+| INFO | press | anywhere | opens INFO (HARMONY, SETUP); again: HOME |
 | SONG | press | anywhere | undo |
 | SHIFT | hold | anywhere | the other half of a key (SHIFT + it) |
 | lane keys 1-10 | press | HOME | play the lane's sound and select the lane |

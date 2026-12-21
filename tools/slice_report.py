@@ -15,7 +15,7 @@ this gathers their output and exits non-zero when one of the gates it ran failed
 import glob, os, re, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DEMO_TESTS = ["demo_v0_test", "play/print_test", "play/temp_test"]   # tests/build binaries that print "feel <n> pass|fail" (print_test: feel test 5, #169)
+DEMO_TESTS = ["demo_v0_test", "play/print_test", "play/temp_test", "play/demo_feel_test", "demo_listen_test"]   # tests/build binaries that print "feel <n> pass|fail" (print_test: feel test 5, #169; demo_feel_test and demo_listen_test: the set, D04)
 FEEL_TESTS = 11   # the demo's feel tests (demo-plan.md §3): the score is the green ones out of these
 
 

@@ -47,10 +47,11 @@ int FxMode::rowKnobs(const Project& pj, int row, int out[kKnobs]) {
             return kFxParams;
         }
         case ROW_INSERT: for (int i = 0; i < kFxParams; ++i) out[i] = pack(FX_AMP, i); return kFxParams;
-        case ROW_MIX:   // what acts on the whole mix: PUNCH and the DUCK
+        case ROW_MIX:   // what acts on the whole mix: PUNCH, the DUCK and the master WIDTH
             out[0] = pack(FX_PUNCH, kPunchAmount); out[1] = pack(FX_PUNCH, kPunchReso);
             out[2] = pack(FX_COMP, kFxDuckDepth); out[3] = pack(FX_COMP, kFxDuckRelease);
-            return 4;   // count-ok: the knobs above
+            out[4] = pack(FX_PUNCH, kPunchWidth);   // the master WIDTH (also MIX's last knob)
+            return 5;   // count-ok: the knobs above
         case ROW_COMP: for (int i = 0; i < kFxParams; ++i) out[i] = pack(FX_COMP, i); return kFxParams;
         default: return 0;
     }
@@ -96,6 +97,7 @@ bool FxMode::describe(const Bind& bd, int i, Cell& c) const {
     if (face_ == SLOTS && row_ == ROW_SETUP && view == FX_PUNCH) c.label.add("PUNCH ");
     c.label.add(d.name);
     if (view == FX_PUNCH && idx == kPunchAmount && punchAmount(v) == 0) c.value.add("OFF");   // (the centre: 63 and 64 read 0, app/FxParams.h)
+    else if (view == FX_PUNCH && idx == kPunchWidth && mixWidth(v) == 1.0f) c.value.add("100%");   // (likewise: exactly as it came in)
     else formatFx(c.value, d, v);
     c.bar = d.list ? (d.nList > 1 ? (float)v / (float)(d.nList - 1) : 0.0f) : v / 127.0f;
     if (view == FX_AMP) c.col = kPartHex[fp];

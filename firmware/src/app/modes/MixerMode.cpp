@@ -15,7 +15,7 @@ void MixerMode::bindings(Bind b[8]) const {
     // ten sounds and eight knobs: the selected lane's sound (UP/DOWN and the lane keys pick it) on top, the whole mix below
     const int s = p_.curSound();
     setBind(b, 0, BD::PartLevel, s); setBind(b, 1, BD::LanePan, s); setBind(b, 2, BD::SendA, s); setBind(b, 3, BD::SendB, s);
-    setBind(b, 4, BD::Master); setBind(b, 5, MixComp); setBind(b, 6, FxMode::FxParam, FxMode::pack(FX_PUNCH, kPunchAmount)); setBind(b, 7, MixWidth);
+    setBind(b, 4, BD::Master); setBind(b, 5, MixComp); setBind(b, 6, FxMode::FxParam, FxMode::pack(FX_PUNCH, kPunchAmount)); setBind(b, 7, FxMode::FxParam, FxMode::pack(FX_PUNCH, kPunchWidth));
 }
 
 int MixerMode::compAmount() const {
@@ -25,7 +25,6 @@ int MixerMode::compAmount() const {
 
 bool MixerMode::describe(const Bind& b, int i, Cell& c) const {
     if (b.id == FxMode::FxParam) return fx_.describe(b, i, c);
-    if (b.id == MixWidth) { c.label.add("WIDTH"); c.value.add(GLYPH_ENDASH); c.dis = true; c.disabledMsg = "NO MASTER WIDTH YET"; return true; }
     if (b.id != MixComp) return false;
     const int v = compAmount();
     c.label.add("COMP");

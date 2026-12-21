@@ -105,8 +105,8 @@ int main() {
     ok(bindAt(mix, 0).bd == BD::PartLevel && bindAt(mix, 1).bd == BD::LanePan && bindAt(mix, 2).bd == BD::SendA && bindAt(mix, 3).bd == BD::SendB,
        "MIX top row (design 5): LEVEL PAN SEND A SEND B");
     ok(bindAt(mix, 4).bd == BD::Master && bindAt(mix, 5).id == MixerMode::MixComp && bindAt(mix, 6).arg == FxMode::pack(FX_PUNCH, kPunchAmount) &&
-           bindAt(mix, 7).id == MixerMode::MixWidth,
-       "MIX bottom row: MAIN COMP PUNCH WIDTH (PUNCH is the FX desk's knob)");
+           bindAt(mix, 7).arg == FxMode::pack(FX_PUNCH, kPunchWidth),
+       "MIX bottom row: MAIN COMP PUNCH WIDTH (PUNCH and WIDTH are FX's knobs)");
     {   // COMP is one amount: 0 is off, a turn up switches the compressor on at that MIX, down to 0 switches it off
         pj.fx.comp[0] = 0;
         Cell cc;
@@ -116,7 +116,9 @@ int main() {
         mix.apply(bindAt(mix, 5), -20);
         ok(pj.fx.comp[0] == 0, "COMP back to 0: off");
         Cell cw;
-        ok(mix.describe(bindAt(mix, 7), 7, cw) && cw.dis && cw.disabledMsg, "WIDTH is off and says why");
+        ok(mix.describe(bindAt(mix, 7), 7, cw) && !cw.dis && std::string(cw.label.c_str()) == "WIDTH" && std::string(cw.value.c_str()) == "100%", "WIDTH is the master's, at 100%");
+        mix.apply(bindAt(mix, 7), -64);
+        ok(mixWidth(pj.fx.punch[kPunchWidth]) == 0.0f, "WIDTH down: mono");
     }
     const int backsBefore = panel.backs;
     ok(!mix.key(Key::Mixer) && !mix.key(Key::Glob) && mix.sub() == 0 && panel.backs == backsBefore, "MIX takes no key: the panel map answers for it");
