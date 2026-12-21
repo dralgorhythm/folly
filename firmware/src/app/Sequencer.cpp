@@ -719,6 +719,7 @@ void Sequencer::landDue(core::Tick t, uint32_t place, bool all) {
     landings_.land(place, all, [&](const core::Landing& l) {
         if (l.kind == core::LandKind::TempRelease) tempLand(t, l);
         else if (l.kind == core::LandKind::CardLand || l.kind == core::LandKind::CardLift) cardLand(t, l);
+        else if (l.kind == core::LandKind::Chord) chordLand(t, l);
         else if (applyLanding(pj_, tp_, l)) probe(ProbeKind::Landing, t, (int)l.kind, l.a, l.v & 0xff);
     });
 }
@@ -1369,6 +1370,26 @@ void Sequencer::dealTones(HeardChord& c) {
     c.root = degreeNote(0, sc, c.degree);
     diatonicChord(c.scale, c.degree, kMaxChordNotes, c.iv);
     c.serial = ++chordSerial_ ? chordSerial_ : ++chordSerial_;   // (new tones: a lane's led voicing is led again)
+}
+
+// A tapped chord (H04b, design 14.5): it replaces the chord dealt for this line (on a bar line the one queued a step ahead, which sounds from here),
+// or with SHIFT the one sounding. The progression moves on at its next change as it would have. With REC (v bit 0) it is written into the slot
+// it replaced, so the Ground's progression keeps it.
+void Sequencer::chordLand(core::Tick t, const core::Landing& l) {
+    HeardChord& c = queued_.at == t && queued_.at > chord_.at ? queued_ : chord_;
+    const uint8_t degree = (uint8_t)(l.a & 7) < lim::kChordDegree.hi + 1 ? (uint8_t)(l.a & 7) : 0;
+    const bool borrow = (l.a & core::kChordTapBorrow) != 0;
+    c.degree = degree;
+    c.flags = borrow ? kChordBorrow : 0;
+    c.pscale = 0xff;   // (its tones: on the next note that needs them, chordAt)
+    c.serial = ++chordSerial_ ? chordSerial_ : ++chordSerial_;
+    if (l.v & 1) {
+        ChordSlot& s = pj_.grounds[c.ground < kGrounds ? c.ground : 0].prog.slots[c.slot < cap::kChordSlots ? c.slot : 0];
+        s.degree = degree;
+        s.flags = (uint8_t)(borrow ? s.flags | kSlotBorrow : s.flags & ~kSlotBorrow);
+    }
+    publishChords();
+    probe(ProbeKind::Landing, t, (int)l.kind, l.a, l.v & 0xff);
 }
 
 void Sequencer::dealQueued(core::Tick at, int gi) {

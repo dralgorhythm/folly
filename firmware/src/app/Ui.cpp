@@ -522,6 +522,11 @@ void Ui::keyDown(Key k) {
             dirty();
             return;
         case Key::Spare: handDown_ = true; dirty(); return;   // HAND: held, the lane keys are the hand's cards (handKey)
+        case Key::Info:   // INFO: opens on its release, unless a lane key played a chord while held
+            infoDown_ = true;
+            infoUsed_ = false;
+            dirty();
+            return;
         case Key::ModK:   // FX: opens on its release, unless it threw a lane while held
             fxDown_ = true;
             fxThrew_ = false;
@@ -551,6 +556,11 @@ void Ui::keyUp(Key k) {
     if (k == Key::Fill && fillHold_ != FH_NONE) { tp_.fill = 0; postFill(FH_NONE); dirty(); }
     if (k == Key::StepK && temp_.held()) tempUp();
     if (k == Key::Spare && handDown_) { handDown_ = false; dirty(); }
+    if (k == Key::Info && infoDown_) {
+        infoDown_ = false;
+        dirty();
+        if (!infoUsed_) pressKey(Key::Info);
+    }
     if (k == Key::ModK && fxDown_) {
         fxDown_ = false;
         for (uint32_t& t : throwTapped_) t = 0;
@@ -614,6 +624,34 @@ void Ui::handKey(int slot) {
     if (grid == core::LandGrid::Step) t.add(lift ? " LIFTS NOW" : " NOW");
     else t.add(lift ? " LIFTS AT THE BAR" : " AT THE BAR");
     say(t.c_str());
+}
+
+// HARMONY held (H04b, design 14.5): lane keys 1-7 are the scale's chords I-VII, 8 the last one again, 9 and 10 the key a fifth down and up.
+// Playing, a chord lands on the next bar line (SHIFT: now) in place of the progression's, and with REC it is written into the slot it
+// replaced. Stopped, it is written at HARMONY's slot cursor, which moves on.
+void Ui::chordKey(int key) {
+    constexpr int kDegrees = lim::kChordDegree.hi + 1, kAgain = kDegrees, kFifthDown = kDegrees + 1, kFifth = 7;
+    infoUsed_ = true;
+    Text t;
+    if (key > kAgain) {
+        pj_.key = (uint8_t)mod(pj_.key + (key == kFifthDown ? -kFifth : kFifth), 12);
+        say(t.add("KEY ").add(kNoteNames[pj_.key]).c_str());
+        return;
+    }
+    const int degree = key < kDegrees ? key : lastChord_;
+    lastChord_ = (uint8_t)degree;
+    static const char* const kNumerals[kDegrees] = {"I", "II", "III", "IV", "V", "VI", "VII"};
+    t.add(kNumerals[degree]);
+    if (!tp_.playing) {
+        harmonyMode_.writeSlot(degree);
+        say(t.add(" WRITTEN").c_str());
+        return;
+    }
+    const bool rec = recHeld_ || recLatched_;
+    if (recHeld_) recUsed_ = true;
+    const core::LandGrid grid = ps.shift ? core::LandGrid::Step : core::LandGrid::Bar;
+    if (!tp_.landings.push(core::Landing{core::LandKind::Chord, grid, (uint8_t)degree, 0, (uint16_t)(rec ? 1 : 0)})) { say("TOO MANY CHANGES WAITING"); return; }
+    say(t.add(grid == core::LandGrid::Step ? " NOW" : " AT THE BAR").add(rec ? ", WRITTEN" : "").c_str());
 }
 
 void Ui::throwSet(int lane, int slot, bool on) {
@@ -1187,6 +1225,7 @@ void Ui::layerDown(int i) {
     if (ps.mode == Mode::Save) return;
     if (handDown_ && i < cap::kHandSlots) { handKey(i); return; }   // HAND held: the hand's cards
     if (fxDown_ && i < kLanes) { throwKey(i); return; }   // FX held: THROW
+    if (infoDown_ && i < kLanes) { chordKey(i); return; }   // INFO held: chords
     if (tracker()) { stepMode_.layerDown(i); return; }
     const bool lockedSound = ps.lockOn && PanelState::modeLocksOnPages(ps.mode) && i < 8;
     if (!lockedSound && (ps.mode != Mode::Step || i >= 8)) { pressLayer(i); return; }

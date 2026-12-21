@@ -20,6 +20,7 @@ class HarmonyMode final : public ModeController {
     int face() const { return face_; }
     void setFace(int f);
     int slot() const;   // the slot cursor, inside the progression's length
+    void writeSlot(int degree);   // the slot under the cursor plays `degree` (in key), and the cursor moves on (HARMONY held, stopped: H04b)
 
    private:
     Panel& p_;

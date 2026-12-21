@@ -1,0 +1,35 @@
+CONSTELLATION - the stars the Constellation world sweeps
+========================================================
+
+firmware/src/worlds/ConstellationSky.inc holds every star to magnitude 3.3
+(the brightest few hundred), once for each of the world's three skies:
+where it lies in its sector, its latitude in whole degrees, its magnitude
+and its colour index. tools/bake_sky.py makes it from the Bright Sky pack
+(content/packs/BRIGHTSKY), so it plays with no card in the board.
+
+STARS
+  HYG database v4.1, by David Nash (astronexus), CC BY-SA 4.0.
+  https://creativecommons.org/licenses/by-sa/4.0/
+  https://github.com/astronexus/HYG-Database (now https://codeberg.org/astronexus/hyg)
+  HYG is compiled from the Hipparcos catalogue (ESA, 1997, SP-1200), the
+  Yale Bright Star Catalogue (5th edition) and the Gliese Catalogue of
+  Nearby Stars.
+  Changes: cut to magnitude 3.3; positions turned into ecliptic coordinates
+  (J2000, obliquity 23.4393 degrees) for two of the skies and rounded to the
+  sector place (1/256 of a sector) and the whole degree; magnitudes rounded
+  to 0.05, colour index to 0.02. This table is shared under CC BY-SA 4.0;
+  CC BY-SA 4.0 material may be carried in a GPL-3.0 work.
+
+SKIES (the cycles are plain numbers, not copied data)
+  ZODIAC      the 12 signs: equal 30-degree slices of ecliptic longitude
+              from the March equinox.
+  LODGES      the 28 Chinese lunar lodges (xiu): the classical widths in du
+              (Jiao 12, Kang 9, Di 15, Fang 5, Xin 5, Wei 18, Ji 11, Dou 26 1/4,
+              Niu 8, Nu 12, Xu 10, Wei 17, Shi 16, Bi 9, Kui 16, Lou 12, Wei 14,
+              Mao 11, Bi 16, Zi 2, Shen 9, Jing 33, Gui 4, Liu 15, Xing 7,
+              Zhang 18, Yi 18, Zhen 17), from Jiao's determinative star Spica.
+  NAKSHATRAS  the 27 nakshatras: equal slices of 13 degrees 20 minutes of
+              sidereal longitude from Ashvini, at the Lahiri ayanamsa.
+
+  The figures, names and meanings of these skies stay in the Bright Sky pack,
+  whose CREDITS.TXT names the Stellarium sky-culture contributors.

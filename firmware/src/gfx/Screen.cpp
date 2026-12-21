@@ -302,6 +302,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     uint32_t nameC = acc;
     if (ui.stepRecording()) { name.add("REC"); nameC = kWarn; }   // the lane keys write steps (L9): the pill says so
     else if (ui.handHeld()) name.add("HAND");                       // the lane keys are the hand's cards
+    else if (ui.harmonyHeld()) name.add("CHORDS");                  // the lane keys are chords (H04b)
     else if (ui.lockOpen()) { name.add("LOCK L").num(ui.lockLane() + 1).add(" S").num(ui.lockIdx() + 1); nameC = kLock; }
     else if (pl != Place::Count) {
         name.add(viewOf(pl).name);
