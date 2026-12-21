@@ -70,6 +70,7 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | DRUM body | 28 | as DRUM excite |
 | MODAL body | 19 | as DRUM excite |
 | FM excite | 31 | as DRUM excite |
+| GRAIN cloud | 7 | the grains are dealt again as they end; the sample under them stays |
 | STRING body | 50 | the string swings while DECAY rings |
 | WORLD fireflies | 21 | U05: the BAR capsule's beat; U04: the clusters' glows step as they near a flash (4 sizes), the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
 | WORLD sandpile | 43 | U04: a grain changes one dune; a toppling throws a dust puff; the hopper moves to the grain's site |

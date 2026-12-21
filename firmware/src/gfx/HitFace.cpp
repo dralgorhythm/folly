@@ -4,9 +4,11 @@
 #include <string.h>
 
 #include "app/Fmt.h"
+#include "app/SampleLib.h"
 #include "engines/Drum.h"
 #include "engines/Exciter.h"
 #include "engines/Fm.h"
+#include "engines/Grain.h"
 #include "engines/Metal.h"
 #include "engines/Modal.h"
 #include "engines/Registry.h"
@@ -24,10 +26,11 @@ namespace dr = engines::drum;
 namespace me = engines::metal;
 namespace mo = engines::modal;
 namespace fm = engines::fm;
+namespace gr = engines::grain;
 namespace st = engines::string;
 using art::kPx;
 
-constexpr uint32_t kDim = 0x8a7e6e, kRule = 0x241e19, kHot = 0xfff6e6, kTwo = 0x5cb8b0;
+constexpr uint32_t kDim = 0x8a7e6e, kRule = 0x241e19, kBack = 0x14110e, kHot = 0xfff6e6, kTwo = 0x5cb8b0;
 constexpr int kTop = 87, kH = 366, kFoot = kTop + kH - 30;
 constexpr float kRate = 48000.0f;
 constexpr int kSeg = 16;            // the most render() takes
@@ -51,6 +54,7 @@ constexpr Page kPages[] = {
     {u::Modal, mo::MATERIAL, kWhole, kNone, kNone, "THE RING", nullptr},
     {u::Fm, fm::RATIO, 24, kNone, kNone, "THE FIRST CYCLES", nullptr},
     {u::Fm, fm::TUNE, kWhole, kNone, kNone, "THE NOTE", nullptr},
+    {u::Grain, gr::TUNE, kWhole, kNone, kNone, "THE CLOUD AS IT SOUNDS", nullptr},
 };
 
 struct Bars { float lo[kRowCols] = {}, hi[kRowCols] = {}; };
@@ -74,12 +78,12 @@ float peakOf(const Bars& b) {
 }
 
 // One hit of the patch, `ms` of it (kWhole: its own length, which it returns), with parameter `mute` at 0.
-int play(const engines::EngineDesc& d, const int16_t* v, int ms, int mute, Bars& out) {
+int play(const engines::EngineDesc& d, const int16_t* v, const app::SampleLib* lib, int ms, int mute, Bars& out) {
     int16_t e[cap::kSoundParams];
     memcpy(e, v, sizeof(int16_t) * d.nParams);
     if (mute != kNone) e[mute] = 0;
     alignas(8) uint8_t patch[cap::kPatchBytes], voice[cap::kVoiceBytes] = {};
-    const engines::HitCtx ctx{kRate, nullptr, nullptr, nullptr};
+    const engines::HitCtx ctx{kRate, nullptr, lib, nullptr};
     if (ms == kWhole) {   // its length with every layer in, so two layers share a scale
         d.compile(v, ctx, patch);
         const float t = d.tail(patch) * 600.0f;   // -60 dB is long past what a bar shows
@@ -145,19 +149,29 @@ void name(Canvas& cv, int y, const char* s, uint32_t c) {
     cv.text(F::kDisplay600_16, 42, y, s, kDim);
 }
 
+// GRAIN's sample, or null; its audio may load after the page is opened, so what it is belongs in the waves' key.
+const app::SampleItem* sampleOf(const HitFaceIn& in) {
+    const int i = in.engine == u::Grain && in.samples ? in.v[gr::SAMPLE] : -1;
+    return i >= 0 && i < in.samples->count && in.samples->items[i].data && in.samples->items[i].length > 1 ? &in.samples->items[i] : nullptr;
+}
+uint32_t sampleKey(const HitFaceIn& in) {
+    const app::SampleItem* s = sampleOf(in);
+    return s ? (uint32_t)(uintptr_t)s->data ^ s->length : 0u;
+}
+
 void hits(Canvas& cv, const HitFaceIn& in, const Page& p) {
     const engines::EngineDesc* d = engines::find(in.engine);
     const bool two = p.b != nullptr;
     int n = 0;
     engines::paramsOf(in.engine, &n);
-    const uint32_t key = waveKey(0x100u + p.firstKnob, in.v, n, (uint32_t)in.engine);
+    const uint32_t key = waveKey(0x100u + p.firstKnob, in.v, n, (uint32_t)in.engine ^ sampleKey(in));
     static int16_t gMs = 0;   // the stretch the kept waves show
     if (gWaves.key != key) {
         gWaves.key = key;
         Bars a, b;
         if (p.ms != kExcite && d) {
-            gMs = (int16_t)play(*d, in.v, p.ms, p.muteA, a);
-            if (two) play(*d, in.v, gMs, p.muteB, b);
+            gMs = (int16_t)play(*d, in.v, in.samples, p.ms, p.muteA, a);
+            if (two) play(*d, in.v, in.samples, gMs, p.muteB, b);
         } else {
             gMs = (int16_t)strike(in.v, a, b);
         }
@@ -216,9 +230,59 @@ void stringFace(Canvas& cv, const HitFaceIn& in) {
     cv.text(F::kDisplay600_16, kWidth - 24, kFoot, "THE DOT IS WHERE IT IS STRUCK", kDim, Align::Right);
 }
 
+// GRAIN's CLOUD: the sample, lit where the cloud can reach (POSITION, SPRAY either side), and the grains over it: each a bar as long as the
+// piece it reads, as many as DENSITY sounds at once, the reversed ones in the second colour. While a note rings they are dealt again as they
+// end, round a place that SCAN moves.
+void cloudFace(Canvas& cv, const HitFaceIn& in) {
+    const int16_t* v = in.v;
+    const app::SampleItem* s = sampleOf(in);
+    name(cv, kFoot, "THE CLOUD", in.acc);
+    cv.text(F::kDisplay600_16, kWidth - 24, kFoot, s ? s->name : "NO SAMPLE LOADED", kDim, Align::Right);
+    if (!s) return;
+    const uint32_t key = waveKey(0x180u, v, 1, sampleKey(in));
+    if (gWaves.key != key) {
+        gWaves.key = key;
+        constexpr uint32_t kLooks = 64;   // a bar's share of a long sample is looked at in this many places
+        Bars b;
+        for (uint32_t c = 0; c < (uint32_t)kRowCols; ++c) {
+            const uint32_t from = (uint32_t)((uint64_t)c * s->length / kRowCols), to = (uint32_t)((uint64_t)(c + 1) * s->length / kRowCols);
+            const uint32_t step = (to - from) / kLooks + 1;
+            for (uint32_t i = from; i < to; i += step) { b.lo[c] = fminf(b.lo[c], s->data[i]); b.hi[c] = fmaxf(b.hi[c], s->data[i]); }
+        }
+        keep(b, peakOf(b), 1.0f, gWaves.a);
+    }
+    const float lenMs = 1000.0f * (float)s->length / (float)s->rate;
+    float at = (float)v[gr::POSITION] * 0.001f;
+    if (in.playing) at += (float)v[gr::SCAN] * 0.001f * (float)in.ageMs / lenMs;
+    at -= floorf(at);
+    const int mid = kTop + 236, x = art::snap((int)(at * kWidth)), reach = v[gr::SPRAY] * kWidth / 2000;
+    // the sample, dim, and again in the lane's colour inside the reach
+    cv.fill(0, mid, kWidth, 1, kRule);
+    bars(cv, gWaves.a, mid, 84, -1, mix(in.acc, kBack, 90));
+    cv.pushClip(x - reach - kPx, kTop, 2 * reach + 3 * kPx, kH);
+    bars(cv, gWaves.a, mid, 84, -1, in.acc);
+    cv.popClip();
+    cv.fill(x, mid - 96, kPx, 192, kHot);
+    // the grains
+    const float ring = (float)(v[gr::ATTACK] + v[gr::DECAY]);
+    if (in.playing && v[gr::SUSTAIN] == 0 && (float)in.ageMs > ring) return;
+    const float overlap = 0.25f * powf(4.0f * (float)gr::kOverlap, (float)v[gr::DENSITY] * 0.001f);
+    const int n = overlap < 1.0f ? 1 : (int)(overlap + 0.5f), size = v[gr::SIZE];
+    const int wide = (int)((float)size * kWidth / lenMs), w = art::snap(wide < 4 * kPx ? 4 * kPx : wide > kWidth / 3 ? kWidth / 3 : wide);
+    for (int g = 0; g < n; ++g) {
+        const uint32_t dealt = in.playing ? (in.ageMs + (uint32_t)(g * size / n)) / (uint32_t)size : 0u;
+        uint32_t r = (dealt * 8u + (uint32_t)g + 1u) * 2654435761u;   // its place, turn and height: the same every time it is drawn
+        r ^= r >> 15;
+        const int off = (int)(r % 2001u) - 1000, gx = art::snap(x + off * reach / 1000);
+        const bool back = (int)((r >> 11) % 1000u) < v[gr::REVERSE];
+        cv.fill(gx - (back ? w : 0), kTop + 46 + g * 5 * kPx, w, 3 * kPx, back ? kTwo : in.acc);
+    }
+}
+
 }  // namespace
 
 bool drawHitFace(Canvas& cv, const engines::PageDef& page, const HitFaceIn& in) {
+    if (in.engine == u::Grain && page.knob[0] == gr::SAMPLE) { cloudFace(cv, in); return true; }
     if (in.engine == u::String && page.knob[0] == st::TUNE) { stringFace(cv, in); return true; }
     if ((in.engine == u::String || in.engine == u::Modal) && page.knob[0] == mo::HARDNESS) {
         hits(cv, in, Page{in.engine, mo::HARDNESS, kExcite, kNone, kNone, "THE MALLET", "ITS NOISE"});

@@ -56,6 +56,7 @@ const std::vector<View>& budgetViews() {
         {"DRUM body", [](Rig& r) { r.engine(core::unit::Drum, Key::Flt2, 0); }, nullptr},
         {"MODAL body", [](Rig& r) { r.engine(core::unit::Modal, Key::Flt2, 0); }, nullptr},
         {"FM excite", [](Rig& r) { r.engine(core::unit::Fm, Key::Flt1, 0); }, nullptr},
+        {"GRAIN cloud", [](Rig& r) { r.engine(core::unit::Grain, Key::Flt1, 0); }, nullptr},
         {"STRING body", [](Rig& r) { r.engine(core::unit::String, Key::Flt2, 0); }, nullptr},
         // WORLD (U04): the demo set's Ground 1, from a lane that taps Fireflies (slot A) and one that taps Sandpile (B); the scene over its backdrop
         {"WORLD fireflies", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(3); r.ui->layerUp(3); r.key(Key::Osc1); }, nullptr},

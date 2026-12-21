@@ -435,6 +435,8 @@ inline const ScreenStateList& screenStates() {
         {"modal_body", [](Rig& r) { r.engine(core::unit::Modal, Key::Flt2, 0); }},
         {"fm_excite", [](Rig& r) { r.engine(core::unit::Fm, Key::Flt1, 0); }},
         {"string_body", [](Rig& r) { r.engine(core::unit::String, Key::Flt2, 0); }},
+        {"grain_cloud", [](Rig& r) { r.engine(core::unit::Grain, Key::Flt1, 0); }},
+        {"grain_body", [](Rig& r) { r.engine(core::unit::Grain, Key::Flt2, 0); }},
         {"drum_body_play", [](Rig& r) { r.engine(core::unit::Drum, Key::Flt2, 0); r.struckLane(3, 80); }},
         {"string_body_play", [](Rig& r) { r.engine(core::unit::String, Key::Flt2, 0); r.struckLane(3, 80); }},
         // WORLD (U04): the demo set's Ground 1, Fireflies in slot A and Sandpile in B, played a few bars; the lane that taps each world selected
