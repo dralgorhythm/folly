@@ -47,7 +47,8 @@ them, read them, and ship. Canonical process doc: `docs/WORKFLOW.md`.
   earlier commit's run falsely red (d5cd663 read N07's new ids as removed). PRs use the base commit their merge ref was built on (`pull_request.base.sha`).
 - **Goldens of every kind** (screens, LCD stream, audio renders within stored tolerance, hit
   lists `(tick, lane, vel, rank)`) follow the rule below: unchanged, or regenerated on purpose
-  with a line in `docs/CHANGE_MANIFEST.md` (what, why, who asked). CI fails a golden change
+  with a manifest line: one new file `docs/manifest/<date>-<topic>.md` per PR (what, why, who
+  asked; see its README), so two PRs' lines never conflict. CI fails a golden change
   with no line; the audit deputy reviews every line at wave close.
 - **Ledger.** `docs/LEDGER.md` holds a budget per owner per region. A floor not yet met is a
   ratchet: the region may not get worse than `main`. Loosening a budget needs a manifest line.
@@ -58,7 +59,9 @@ them, read them, and ship. Canonical process doc: `docs/WORKFLOW.md`.
   *better* than the line too: a line that lags stops gating. Red for "under" or "rose" is not a
   regression; lower or raise the line to the printed figure in the same PR (a tightening, no
   manifest line). Peak rows also have an absolute ceiling (`## Kernel ceilings`): several legal
-  +3% PRs can't add up past it; raising one is a loosening.
+  +3% PRs can't add up past it; raising one is a loosening. **Re-seed your own drift:** a PR
+  whose change moves any Kernels row by more than 1% (either way) re-seeds that row from CI's
+  figure, with a `docs/manifest/` entry, so the drift doesn't land on the next PR.
 
 ## Golden screen gate
 

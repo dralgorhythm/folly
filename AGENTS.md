@@ -93,10 +93,13 @@ follows, on top of the non-negotiables:
   slots, the card table).
 - **Phase A is behaviour-preserving.** Issues labelled `behaviour-preserving` leave every
   screen golden, LCD pixel stream and audio render unchanged (within stored tolerance). The
-  one planned break is the cutover on branch `v10`.
-- **The change manifest.** A PR that changes any golden or loosens a ledger budget adds a line
-  to `docs/CHANGE_MANIFEST.md` (what, why, who asked); CI fails without it. Budgets per owner
-  per region are in `docs/LEDGER.md`; a floor not yet met is a ratchet. Both land with #119.
+  one planned break was the cutover (X09, landed 2026-12-20).
+- **The change manifest.** A PR that changes any golden or loosens a ledger budget adds one
+  row as a new file `docs/manifest/<date>-<topic>.md` (what, why, who asked; format in its
+  README; `docs/CHANGE_MANIFEST.md` is the frozen history); CI fails without it. Budgets per
+  owner per region are in `docs/LEDGER.md`; a floor not yet met is a ratchet. A PR that moves
+  any LEDGER Kernels row by more than 1% re-seeds that row (with a manifest entry), so its drift
+  never lands on the next PR (`verify-and-ship`).
 - **Every PR states its slice-report delta** (memory per region, instructions per audio block,
   goldens, demo score) once the slice report lands (#121).
 - **The finish line is the demo project** and its scripted play-through, a CI test: a change
@@ -177,7 +180,7 @@ redesign roadmap") holds the map and hands out turns; the issue names the hot fi
 | What CI/WASM must prove vs the board; how to test on the board (SD-only, probe) | `docs/BOARD_TESTING.md` |
 | Per-feature board checks | `docs/BRINGUP.md` |
 | Every key and knob a player can reach (generated) | `docs/KEYMAP.md`, `docs/CONTROLS.md`, `docs/SCREENS.md` |
-| Redesign contracts, ledger, change manifest | `docs/REDESIGN.md`, `docs/LEDGER.md`, `docs/CHANGE_MANIFEST.md` (as they land; until then the issue names the source) |
+| Redesign contracts, ledger, change manifest | `docs/REDESIGN.md`, `docs/LEDGER.md`, `docs/manifest/` (history: `docs/CHANGE_MANIFEST.md`) |
 | UI concept & plan (pre-redesign: **superseded for modes, keys and layout** by the redesign issues) | `docs/UI_CONCEPT.md`, `docs/FIRMWARE_UI_PLAN.md`, `docs/UX_REVIEW*.md` |
 | Outside influences (logue SDK, Mutable Instruments, Anyma Phi, Phazerville, Hydrasynth…) and what each teaches | `docs/INSPIRATION.md` |
 | Storage / presets / slices / FX | `docs/STORAGE.md`, `docs/PRESETS_AND_WAVETABLES.md`, `docs/SLICES.md`, `docs/FX_ANALYSIS.md` |
