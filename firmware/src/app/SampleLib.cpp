@@ -133,6 +133,8 @@ struct Gen {
     }
 
     struct St { double p = 0, l = 0, y = 0; };
+    // sin(2 pi cycles) in float on the wrapped phase: float keeps double libm out of the link (W19), the wrap keeps the argument small
+    static double sine(double cycles) { return sinf((float)(6.283185307179586 * (cycles - floor(cycles)))); }
     static double hp(St& st, double x, double a) { st.l = st.l * a + x * (1 - a); return x - st.l; }
 
     // Two passes over the same random sequence: the first finds the peak, the second writes the normalised 16-bit sample. No float
@@ -173,31 +175,32 @@ void buildFactorySamples(SampleLib& lib, int16_t* storage, size_t capacity) {
     // the mockup's category order, so the BROWSE categories match it
     static const char* const kCats[] = {"KICK", "SNARE", "HAT", "PERC", "BASS", "FX"};
     for (const char* c : kCats) lib.addCategory(c);
-    const double TAU = 6.283185307179586, SR = kFactoryRate;
+    const double SR = kFactoryRate;
     using St = Gen::St;
-    g.add("Kick 808", "KICK", 0.7, [&](double t, St& s) { s.p += (45 + 120 * exp(-t * 28)) / SR; return sin(TAU * s.p) * exp(-t * 4.5) + g.rnd() * exp(-t * 500) * 0.25; });
-    g.add("Kick Punch", "KICK", 0.35, [&](double t, St& s) { s.p += (60 + 200 * exp(-t * 45)) / SR; return tanh(1.6 * sin(TAU * s.p)) * exp(-t * 11); });
-    g.add("Snare Crack", "SNARE", 0.4, [&](double t, St& s) { s.p += (185 + 60 * exp(-t * 40)) / SR; return sin(TAU * s.p) * exp(-t * 22) * 0.7 + Gen::hp(s, g.rnd(), 0.6) * exp(-t * 16); });
+    g.add("Kick 808", "KICK", 0.7, [&](double t, St& s) { s.p += (45 + 120 * expf(-t * 28)) / SR; return Gen::sine(s.p) * expf(-t * 4.5) + g.rnd() * expf(-t * 500) * 0.25; });
+    g.add("Kick Punch", "KICK", 0.35, [&](double t, St& s) { s.p += (60 + 200 * expf(-t * 45)) / SR; return tanhf(1.6 * Gen::sine(s.p)) * expf(-t * 11); });
+    g.add("Snare Crack", "SNARE", 0.4, [&](double t, St& s) { s.p += (185 + 60 * expf(-t * 40)) / SR; return Gen::sine(s.p) * expf(-t * 22) * 0.7 + Gen::hp(s, g.rnd(), 0.6) * expf(-t * 16); });
     g.add("Clap Wide", "SNARE", 0.4, [&](double t, St& s) {
         double e = 0;
-        for (int k = 0; k < 3; ++k) { const double u = t - k * 0.011; if (u > 0) e += exp(-u * 160); }
+        constexpr int kSlaps = 3;
+        for (int k = 0; k < kSlaps; ++k) { const double u = t - k * 0.011; if (u > 0) e += expf(-u * 160); }
         const double tail = t - 0.033 > 0 ? t - 0.033 : 0;
-        return Gen::hp(s, g.rnd(), 0.55) * (e * 0.6 + exp(-tail * 22) * (t > 0.033 ? 1 : 0));
+        return Gen::hp(s, g.rnd(), 0.55) * (e * 0.6 + expf(-tail * 22) * (t > 0.033 ? 1 : 0));
     });
-    g.add("Rim Shot", "PERC", 0.12, [&](double t, St&) { return sin(TAU * 1750 * t) * exp(-t * 180) * 0.6 + g.rnd() * exp(-t * 300) * 0.5; });
-    g.add("Hat Closed", "HAT", 0.1, [&](double t, St& s) { return Gen::hp(s, g.rnd(), 0.9) * exp(-t * 70); });
-    g.add("Hat Open", "HAT", 0.4, [&](double t, St& s) { return Gen::hp(s, g.rnd(), 0.9) * exp(-t * 10); });
-    g.add("Crash", "HAT", 1.4, [&](double t, St& s) { return Gen::hp(s, g.rnd(), 0.85) * exp(-t * 3); });
-    g.add("Conga", "PERC", 0.3, [&](double t, St& s) { s.p += (330 + 80 * exp(-t * 40)) / SR; return sin(TAU * s.p) * exp(-t * 14); });
-    g.add("Tom Low", "PERC", 0.5, [&](double t, St& s) { s.p += (118 + 70 * exp(-t * 30)) / SR; return sin(TAU * s.p) * exp(-t * 7); });
+    g.add("Rim Shot", "PERC", 0.12, [&](double t, St&) { return Gen::sine(1750 * t) * expf(-t * 180) * 0.6 + g.rnd() * expf(-t * 300) * 0.5; });
+    g.add("Hat Closed", "HAT", 0.1, [&](double t, St& s) { return Gen::hp(s, g.rnd(), 0.9) * expf(-t * 70); });
+    g.add("Hat Open", "HAT", 0.4, [&](double t, St& s) { return Gen::hp(s, g.rnd(), 0.9) * expf(-t * 10); });
+    g.add("Crash", "HAT", 1.4, [&](double t, St& s) { return Gen::hp(s, g.rnd(), 0.85) * expf(-t * 3); });
+    g.add("Conga", "PERC", 0.3, [&](double t, St& s) { s.p += (330 + 80 * expf(-t * 40)) / SR; return Gen::sine(s.p) * expf(-t * 14); });
+    g.add("Tom Low", "PERC", 0.5, [&](double t, St& s) { s.p += (118 + 70 * expf(-t * 30)) / SR; return Gen::sine(s.p) * expf(-t * 7); });
     g.add("Bass Stab", "BASS", 0.7, [&](double t, St& s) {
         const double ph = fmod(55 * t, 1.0), x = 2 * ph - 1;
-        s.y += (x - s.y) * (0.02 + 0.3 * exp(-t * 9));
-        return s.y * exp(-t * 3.5);
+        s.y += (x - s.y) * (0.02 + 0.3 * expf(-t * 9));
+        return s.y * expf(-t * 3.5);
     });
     g.add("FX Sweep", "FX", 1.1, [&](double t, St& s) {
         s.y += (g.rnd() - s.y) * (0.01 + 0.4 * t);
-        const double w = sin(3.141592653589793 * (t / 1.1 < 1 ? t / 1.1 : 1));
+        const double w = sinf(3.141592653589793 * (t / 1.1 < 1 ? t / 1.1 : 1));
         return s.y * w * w;
     });
 }

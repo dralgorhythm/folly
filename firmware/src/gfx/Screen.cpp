@@ -896,7 +896,7 @@ static double waveAt(int w, double ph, int amt, int shp) {
     double d = 0.5 + (amt / 127.0) * (shp / 127.0 - 0.5);
     d = d < 0.0001 ? 0.0001 : d > 0.9999 ? 0.9999 : d;
     const double wp = w == 0 ? (ph < d ? 0.5 * ph / d : 0.5 + 0.5 * (ph - d) / (1 - d)) : ph;
-    if (w == 0) return sin(2 * M_PI * wp);
+    if (w == 0) return sinf(2 * M_PI * wp);
     if (w == 1) return 1 - 4 * fabs(ph - 0.5);
     if (w == 2) return 2 * ph - 1;
     return ph < 0.5 ? 1 : -1;
@@ -1016,13 +1016,13 @@ static void drawDescFace(Canvas& cv, const Ui& ui, uint32_t acc) {
         auto v = [&](int i) { return pos >= 0 ? lockValue(ui.pattern(), pos, (uint8_t)(kLockColour + i), so.colour[i]) : so.colour[i]; };
         const int f = v(col::FILTER);
         const bool on = f < -10 || f > 10, hp = f > 0;
-        const double fc = hp ? 20.0 * pow(2.0, 10.0 * f * 0.001) : 20000.0 * pow(2.0, 10.0 * f * 0.001);
-        const double q = 0.7071 * pow(2.0, 4.0 * v(col::RESO) * 0.001);
+        const double fc = hp ? 20.0 * powf(2.0, 10.0 * f * 0.001) : 20000.0 * powf(2.0, 10.0 * f * 0.001);
+        const double q = 0.7071 * powf(2.0, 4.0 * v(col::RESO) * 0.001);
         int16_t ys[kWidth + 1];
         for (int x = 0; x < kWidth; ++x) {
-            const double hz = 20 * pow(1000, (double)x / W), r = hp ? fc / hz : hz / fc;   // a high pass is the low pass mirrored
+            const double hz = 20 * powf(1000, (double)x / W), r = hp ? fc / hz : hz / fc;   // a high pass is the low pass mirrored
             const double m = on ? 1.0 / sqrt((1 - r * r) * (1 - r * r) + (r / q) * (r / q)) : 1.0;
-            const double db = 20 * log10(m > 1e-4 ? m : 1e-4);
+            const double db = 20 * log10f(m > 1e-4 ? m : 1e-4);
             double y = H - 70 - (db + 40) * 4;
             y = y < 24 ? 24 : y > H - 20 ? H - 20 : y;
             ys[x] = (int16_t)(T + jr(y));
@@ -1098,19 +1098,19 @@ static void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
         const double q = 0.5 + pg[2] / 127.0 * 16, fc = cutHz(pg[1]);
         const int ty = pg[0];
         auto mag = [&](double hz) {
-            const double w0 = 2 * M_PI * fc / 48000, w = 2 * M_PI * hz / 48000, alpha = sin(w0) / (2 * q), cw = cos(w0);
+            const double w0 = 2 * M_PI * fc / 48000, w = 2 * M_PI * hz / 48000, alpha = sinf(w0) / (2 * q), cw = cosf(w0);
             double b0, b1, b2;
             const double a0 = 1 + alpha, a1 = -2 * cw, a2 = 1 - alpha;
             if (ty == 2) { b0 = (1 + cw) / 2; b1 = -(1 + cw); b2 = b0; }
             else if (ty == 1) { b0 = alpha; b1 = 0; b2 = -alpha; }
             else if (ty == 3 && page != PG_SFLT) { b0 = 1; b1 = -2 * cw; b2 = 1; }
             else { b0 = (1 - cw) / 2; b1 = 1 - cw; b2 = b0; }
-            const double cw1 = cos(w), sw1 = sin(w), cw2 = cos(2 * w), sw2 = sin(2 * w);
+            const double cw1 = cosf(w), sw1 = sinf(w), cw2 = cosf(2 * w), sw2 = sinf(2 * w);
             const double nr = b0 + b1 * cw1 + b2 * cw2, ni = -(b1 * sw1 + b2 * sw2), dr = a0 + a1 * cw1 + a2 * cw2, di = -(a1 * sw1 + a2 * sw2);
             return sqrt((nr * nr + ni * ni) / (dr * dr + di * di));
         };
         for (int x = 0; x < kWidth; ++x) {
-            const double hz = 20 * pow(1000, (double)x / W), m = mag(hz), db = 20 * log10(m > 1e-4 ? m : 1e-4);
+            const double hz = 20 * powf(1000, (double)x / W), m = mag(hz), db = 20 * log10f(m > 1e-4 ? m : 1e-4);
             double y = H - 70 - (db + 40) * 4;
             y = y < 24 ? 24 : y > H - 20 ? H - 20 : y;
             ys[x] = (int16_t)(T + jr(y));
@@ -1120,7 +1120,7 @@ static void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
         static const int kHz[3] = {100, 1000, 10000};
         static const char* const kHzNames[3] = {"100", "1k", "10k"};
         for (int k = 0; k < 3; ++k)
-            cv.text(F::kDisplay600_16, jr(log(kHz[k] / 20.0) / log(1000.0) * W) + 4, T + textTopFromBaseline(F::kDisplay600_16, H - 6), kHzNames[k], kDim);
+            cv.text(F::kDisplay600_16, jr(logf(kHz[k] / 20.0) / logf(1000.0) * W) + 4, T + textTopFromBaseline(F::kDisplay600_16, H - 6), kHzNames[k], kDim);
         t.add(page == PG_SFLT ? (ty == 1 ? "BP" : ty == 2 ? "HP" : "LP") : kModels[ty]).add("  ").num(jr(fc)).add(" Hz");
         if (f2off) t.add("  OFF");
         caption(cv, t.c_str());
@@ -1148,8 +1148,8 @@ static void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
         caption(cv, t.c_str());
     } else if (page == PG_GRIT) {
         const int bits = pg[0];
-        const double lv = pow(2, bits - 1);
-        path([&](double tt) { const double s = sin(2 * M_PI * tt * 2); return mid - amp * (floor(s * lv + 0.5) / lv); });
+        const double lv = powf(2, bits - 1);
+        path([&](double tt) { const double s = sinf(2 * M_PI * tt * 2); return mid - amp * (floor(s * lv + 0.5) / lv); });
         t.num(bits).add(" BIT  ").add(pg[1] > 0 ? "COMPANDED" : "LINEAR");
         caption(cv, t.c_str());
     } else if (page == PG_MOD) {
@@ -1816,7 +1816,7 @@ static void drawFxGraph(Canvas& cv, const Project& pj, int view, int part, int g
             const int base = gy + gh - 28, hmax = gh - 90, sp = (gw - 104) / 8;   // count-ok: eight echoes after the dry tap
             cv.fill(gx + 20, base, gw - 40, 1, kLine);
             for (int k = 0; k <= 8; ++k) {   // count-ok: the same eight
-                const double lvl = k == 0 ? 1.0 : pow(fb, k) * 0.9;
+                const double lvl = k == 0 ? 1.0 : powf(fb, k) * 0.9;
                 const int hh = jr(hmax * lvl), x = gx + 52 + k * sp;
                 if (hh < 2) break;
                 const bool right = (k & 1) != 0 && real(4) > 20;   // the spread moves every other tap to the other side
@@ -1843,7 +1843,7 @@ static void drawFxGraph(Canvas& cv, const Project& pj, int view, int part, int g
             cv.curve(px, ys, pw, 4, acc, bot, acc, 0x30);
             const int n = 5 + jr(real(0) / 25);   // the size: the early reflections
             for (int k = 0; k < n; ++k) {
-                const int x = px + jr(pw * (pd / 1000.0 + 0.012 + 0.018 * k * (0.4 + real(0) / 100.0)) / win), hh = jr((bot - top) * 0.6 * pow(0.78, k));
+                const int x = px + jr(pw * (pd / 1000.0 + 0.012 + 0.018 * k * (0.4 + real(0) / 100.0)) / win), hh = jr((bot - top) * 0.6 * powf(0.78, k));
                 cv.fill(x, bot - hh, 3, hh, kInk, 150);
             }
             a.add("DECAY ").fixed(dec, dec < 10 ? 1 : 0).add(" s  PRE-DELAY ").num(jr(pd)).add(" ms");
@@ -1856,7 +1856,7 @@ static void drawFxGraph(Canvas& cv, const Project& pj, int view, int part, int g
             const int mid = gy + gh / 2 + 18, amp = jr((gh / 2 - 62) * depth);
             cv.fill(gx + 20, mid, gw - 40, 1, kLine);
             const int pw = gw - 40;
-            for (int i = 0; i < pw; ++i) ys[i] = (int16_t)jr(mid - amp * sin(6.283185307 * rate * 4.0 * i / pw));
+            for (int i = 0; i < pw; ++i) ys[i] = (int16_t)jr(mid - amp * sinf(6.283185307 * rate * 4.0 * i / pw));
             cv.curve(gx + 20, ys, pw, 4, acc);
             a.add("RATE ");
             formatFx(a, fxDef(FX_CHORUS, 0), v[0]);
@@ -1896,11 +1896,11 @@ static void drawFxGraph(Canvas& cv, const Project& pj, int view, int part, int g
             const double gB = real(2), gM = real(3), gT = real(4), pres = real(5) / 100.0 * 6.0;
             const double cabLp = cab == 0 ? 0.0 : cab == 1 ? 6500.0 : cab == 2 ? 5500.0 : 4500.0;
             for (int i = 0; i < pw; ++i) {
-                const double f = 40.0 * pow(16000.0 / 40.0, (double)i / (pw - 1));
-                const double lo = 1.0 / (1.0 + pow(f / 140.0, 2.0)), hi = 1.0 - 1.0 / (1.0 + pow(f / 2800.0, 2.0));
-                const double md = exp(-pow(log(f / 800.0) / log(2.0), 2.0) / 2.0);
+                const double f = 40.0 * powf(16000.0 / 40.0, (double)i / (pw - 1));
+                const double lo = 1.0 / (1.0 + powf(f / 140.0, 2.0)), hi = 1.0 - 1.0 / (1.0 + powf(f / 2800.0, 2.0));
+                const double md = expf(-powf(logf(f / 800.0) / logf(2.0), 2.0) / 2.0);
                 double db = gB * lo + gM * md + (gT + pres * 0.5) * hi;
-                if (cabLp > 0) db -= 10.0 * log10(1.0 + pow(f / cabLp, 4.0)) + 10.0 * log10(1.0 + pow(80.0 / f, 4.0));
+                if (cabLp > 0) db -= 10.0 * log10f(1.0 + powf(f / cabLp, 4.0)) + 10.0 * log10f(1.0 + powf(80.0 / f, 4.0));
                 db = db < -17 ? -17 : db > 17 ? 17 : db;
                 ys[i] = (int16_t)jr(mid - db * perDb);
             }

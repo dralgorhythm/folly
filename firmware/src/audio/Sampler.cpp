@@ -104,7 +104,7 @@ bool makeHit(const sounds::Pages* smp, const Lock* locks, int nLocks, int semis,
     h.autoLoop = (uint8_t)(mode == 2 ? lp[LP_AUTO] : 0);
     h.search = (uint8_t)lp[LP_SEARCH];
     h.fadeKey = loopFadeKey(lp);
-    h.step = (sm[5] == 0 ? semitones(sm[4] + semis) : pow(2.0, (sm[4] + sm[5] / 100.0 + semis) / 12.0)) * it.rate / sr;   // (the same double: no FINE)
+    h.step = semitones(sm[4] + semis) * (sm[5] == 0 ? 1.0 : (double)exp2f(sm[5] / 1200.0f)) * it.rate / sr;   // FINE in float: a pitch within 1e-7 keeps double libm out of the link (W19)
     h.mode = (uint8_t)(sm[3] < 0 ? 0 : sm[3] > 2 ? 2 : sm[3]);
     h.reverse = sm[6] == 1;
     // the envelope, in the mockup's units (2 ms .. 2.5 s); decay and release are time constants (setTargetAtTime: tau = time / 3)
@@ -152,7 +152,7 @@ bool applySlice(SampleHit& h, const sounds::Pages* smp, const SliceMap& m, int s
     double end = slice + 1 < m.count ? m.s[slice + 1].start : m.frames - 1;
     if (end > h.length - 1) end = h.length - 1;
     if (s.start >= end) return false;
-    h.step *= pow(2.0, s.pitch / 12.0);
+    h.step *= semitones(s.pitch);
     h.level *= s.level / 127.0f;
     h.reverse = h.reverse != ((s.flags & SLICE_REVERSE) != 0);
     if (flip) h.reverse = !h.reverse;
