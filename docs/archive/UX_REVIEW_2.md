@@ -10,7 +10,7 @@ folding would cut their range; the knob is now `ENV AMT+` (it says what it does)
 Made by driving the real firmware UI (the web build runs the same `Ui`, `Screen` and `Instrument` code as the board) through every screen with
 `tour.mjs` (scratchpad/review): PLAY, STEP 1 and 2, all nine SOUND pages, MIXER 1 and 2, BROWSE (scroll, load), SONG, FX, PROJECT 1 and 2, a step lock,
 PLAY with the sequencer running, COPY, MUTE, CLEAR, REC. Then the web bench's presets page and the new Drumboy front plate. The screenshots are in
-`scratchpad/review/shots1`, `shots2` and `web_presets.png`. The earlier review (docs/UX_REVIEW.md, all 20 items done) was not repeated: this one
+`scratchpad/review/shots1`, `shots2` and `web_presets.png`. The earlier review (docs/archive/UX_REVIEW.md, all 20 items done) was not repeated: this one
 looks for what is left, and for what the later features (FX, PROJECT/MIDI, lean voice, lanes on MIDI) added.
 
 Judged against the concept's own rules (docs/UI_CONCEPT.md section 2): a knob always says what it does; no hidden state; one name per parameter.

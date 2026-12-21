@@ -1,13 +1,18 @@
+<!-- Fill every line; "none" is an answer. Reviewers read this before the diff. -->
+**Issue:** #
+**Reaches the board how?** <!-- firmware / SD card / MIDI / web-only (never the device). USB-C carries no data: AGENTS.md "I/O" -->
+
 ## What and why
 
 
-**Reaches the board how?** <!-- firmware only / SD card / MIDI / web-only (the browser, never the device). USB-C carries no data: AGENTS.md "I/O" -->
+## Alignment
+- **Contract touched:** <!-- none / C1 Tick+NoteEvent / C2 World.h / C3 Engine.h, ParamDef.h / C4 views/View.h (draft) / C5 FxModels.h: name the architecture review -->
+- **Hot files:** <!-- none / Sequencer, Transport.h, Ui, Views, LEDGER, goldens, play scripts, web-state.js: whose turn (right-of-way) -->
+- **Cost delta:** <!-- slice report: memory per region, Kernels rows moved (>1% re-seeds the row), units (1 u = 249 cycles/sample) -->
+- **Goldens moved:** <!-- none / which, with its docs/manifest/ entry -->
+- **Feel tests / demo score:** <!-- unchanged / which moved -->
+- **Audio shared for ears:** <!-- none / from a DBOY_LEAN build: binary + commit -->
 
 ## Checked
-- [ ] `tools/check_all.sh` passes (host tests, preset files, DSP fork, web in headless Chrome, ARM build)
-- [ ] memory delta noted if it moved (`--print-memory-usage`: RAM_D1, ITCM, DTCM, FLASH)
-- [ ] docs updated (docs/BRINGUP.md for anything only the board can settle)
-
-## Not checked / only on the board
-<!-- steps from docs/BOARD_TESTING.md and the expected result; add them to its Open board checks table -->
-
+- [ ] `tools/check_all.sh --quick` passes
+- [ ] only on the board: <!-- the docs/BOARD_TESTING.md row or K-card row it needs, or "nothing" -->

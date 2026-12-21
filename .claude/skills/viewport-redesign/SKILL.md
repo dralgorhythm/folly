@@ -10,7 +10,7 @@ description: Method and budgets for Nemesis's screen on the Novatek-class 540×9
 Turns the "play over telemetry" UI research into a working method: a calm, audio-reactive
 vector canvas that renders cheaply via bounded partial updates and prototypes in the
 browser before it flashes. Reads alongside `docs/UI_CONCEPT.md`,
-`docs/FIRMWARE_UI_PLAN.md`, `docs/UX_REVIEW*.md`, and (for the budget) the
+the history in `docs/archive/` (pre-redesign plans), and (for the budget) the
 `embedded-perf` skill.
 
 ## Display hardware facts (from `docs/HARDWARE_AUDIT.md`)
