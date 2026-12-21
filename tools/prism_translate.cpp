@@ -328,13 +328,19 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     const float dSemis = P.semis[d] - P.semis[o];
     if (P.level[0] < 0.02f && P.level[1] < 0.02f) gaps |= kGapNoiseOnly;
     float pitch = P.semis[d], timbre = 0, morph = 0, shape = 0;
-    int model = pr::kVa, bank = -1;
+    int model = pr::kVa, bank = -1, stack = 0;
     if (kd == kBank) {
         model = pr::kWavetable;
         bank = P.bank[d];       // the card bank (BANK; the catalogue id CATHODE names); no pack: GLASS, the first built-in bank
         if (!gBanks || !gBanks->has(bank)) gaps |= kGapBank;
         shape = 0.0f;
         timbre = P.pos[d];
+    } else if (P.unison > 1 && P.uniDetune > 0.0f && d == 0 && (!twin || kx("PT_STACK_TWIN", 1) > 0) && (kd == kSaw || kd == kSqr || kd == kTri) && kx("PT_STACK", 1) > 0) {
+        model = pr::kSupersaw;   // STACK: CATHODE's own unison, member for member (detune, side level, start phases)
+        stack = P.unison;
+        shape = P.uniDetune;
+        timbre = kd == kTri ? 0.0f : kd == kSaw ? 1.0f / 3.0f : 2.0f / 3.0f;
+        morph = P.uniBlend;
     } else if (P.unison > 1 && kd == kSqr && !twin) {
         // a square stack: SUPERSAW's saws add the even harmonics a square has none of (30+ dB p95); VA's square and its detuned twin keep
         // the odd series. TIMBRE sets the pair 3 + 45 t^2 cents apart: the stack's whole width, det * 100.
@@ -365,7 +371,7 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     } else {
         shape = kd == kTri ? 0.0f : (kd == kSaw ? 1.0f / 3.0f : 2.0f / 3.0f);
     }
-    if (twin && model != pr::kSupersaw) {
+    if (twin && (model != pr::kSupersaw || stack)) {
         if (P.sync > 0.0f && d == 0) {   // osc 1 restarted by osc 2: osc 2 is the master; the slave sits 2^(2 MORPH) above it
             if (model == pr::kVa) { morph = std::max(0.0f, std::min(1.0f, dSemis / 24.0f)); pitch = P.semis[o]; }
         } else if (fabsf(dSemis) < 0.6f && model == pr::kVa && ko == kd) {
@@ -373,7 +379,7 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
             // read that as each way and set half the spread
             const float cents = fabsf(dSemis) * 100.0f;
             timbre = cents <= 3.0f ? 0.05f : sqrtf(std::min(1.0f, (cents - 3.0f) / 45.0f));
-        } else if (model != pr::kSupersaw && ko != kBank) {   // OSC 2: its own shape, interval and level (beside any model but SUPERSAW)
+        } else if ((model != pr::kSupersaw || stack) && ko != kBank) {   // OSC 2: its own shape, interval and level (beside any model but SUPERSAW's own spread)
             // CATHODE's saw rises, PRISM's falls (its other shapes match): with one saw in the pair, OSC 2 plays inverted
             const float o2sign = (kd == kSaw) != (ko == kSaw) ? -1.0f : 1.0f;
             v[pr::O2_LEVEL] = (int16_t)clampTo(pr::O2_LEVEL, o2sign * permille(P.level[o] / std::max(P.level[d], 0.05f)));
@@ -385,6 +391,7 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     if (P.ring > 0.0f) gaps |= kGapRing;
     v[pr::MODEL] = (int16_t)model;
     v[pr::BANK] = (int16_t)clampTo(pr::BANK, (float)bank);
+    v[pr::STACK] = (int16_t)stack;
     v[pr::SHAPE] = (int16_t)clampTo(pr::SHAPE, permille(shape));
     v[pr::TIMBRE] = (int16_t)clampTo(pr::TIMBRE, permille(timbre));
     v[pr::MORPH] = (int16_t)clampTo(pr::MORPH, permille(morph));
