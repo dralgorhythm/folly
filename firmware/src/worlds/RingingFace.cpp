@@ -122,8 +122,11 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
     const int x0 = kSheetX + (kSheetW - px * d.n) / 2 + px / 2, y0 = kSheetY + (kSheetH - py * d.len) / 2 + py / 2;
     c.fill(A::snap(x0 - px / 2), A::snap(y0 + d.now * py - py / 2), px * d.n, py, kMark);
     path(c, d, 0, x0, px, y0, py, kRed);
-    const int follow = in.channel < d.n && in.channel > 0 ? in.channel : -1;
+    // the selected lane's tap: with TAP on BELLS its bell's blue line; on PLACES its place, a column down the lead
+    const bool places = in.knobs && tapOf(in.knobs[kTap]) == kTapPlace;
+    const int follow = !places && in.channel < d.n && in.channel > 0 ? in.channel : -1;
     if (follow > 0) path(c, d, follow, x0, px, y0, py, kBlue);
+    if (places && in.channel < d.n) c.fill(A::snap(x0 + in.channel * px - px / 2 + 3), A::snap(y0 - py / 2), px - 6, py * d.len, kBlue, 48, 3);
     for (int r = 0; r < d.len; ++r)
         for (int p = 0; p < d.n; ++p) {
             const int b = d.rows[r][p];

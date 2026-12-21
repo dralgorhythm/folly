@@ -93,7 +93,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | world.aftershock | 352 | Aftershock, Seismic preset, a shock every beat (all rolls live): one tick |
 | world.sandpile | 277 | Sandpile, Scree preset (7 x 7, scattered, a release every 2 bars): one tick, the mean (includes the release plan counted ahead, kPlanWaves waves a tick, W04b) |
 | world.sandpile.release | 1385 | Sandpile's release, worst tick: the 120-cell avalanche from its grain (one step before the window) to the downbeat: the plan counted ahead kPlanWaves waves a tick, then its nine hits (was 10,725 in one tick before W04b) |
-| world.ringing | 193 | Ringing, Wedding preset (Stedman Triples on eight, 16th triplets), Mischief 127 (calls and clips drawn), a conducting hit every beat: one tick, the mean |
+| world.ringing | 196 | Ringing, Wedding preset (Stedman Triples on eight, 16th triplets), Mischief 127 (calls and clips drawn), a conducting hit every beat: one tick, the mean |
 | seq.worlds | 1202 | Sequencer::process on DEMO's steps with Fireflies (FLAMS) on A and Sandpile (SCREE) on B, four lanes on each through every COMBINE, B hearing a fly lane: the mean (a world tick every ~8 blocks; the worlds' own ticks included) |
 | seq.worlds.worst | 7112 | that run's dearest block: one slot's tick and its taps, alone in its block (one of a step, slot A, slot B per block) |
 | engine.metal | 5336 | Metal engine, CYMBAL (the 808 cluster, both bands, high-pass), one lane re-struck every 8 blocks |

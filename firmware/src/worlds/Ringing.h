@@ -1,8 +1,10 @@
 // Ringing (world id 19): English change ringing (audit 03 §3.5, absorbs Braid). A row of bells strikes one
 // after another; after each row the method swaps some neighbours, so every bell's place wanders while the
 // pulse stays even, and after the plain course the row comes home to rounds: the only world whose long-form
-// evolution is exact, non-random and audible. A channel is a bell (lane = one bell, its own pitch), so a
-// lane's hit wanders through the row the way a real bell's does; the place it struck in rides as the value.
+// evolution is exact, non-random and audible. TAP picks what a channel is. BELLS: a channel is a bell (lane = one bell,
+// its own pitch), so its hit wanders through the row the way a real bell's does, and the place it struck in rides as the
+// value. PLACES: a channel is a place, so the lane sounds once a row at a fixed offset (a steady pulse) and the bell
+// that struck there rides as the value, for a LISTEN to pitch or colour (the musical mode for tuned percussion).
 // Knobs, methods, presets and the reason for each map are in Ringing.cpp.
 #pragma once
 #include "worlds/World.h"
@@ -10,7 +12,8 @@
 namespace worlds {
 namespace ringing {
 
-enum Knob : uint8_t { kMethod, kBells, kRate, kGap };
+enum Knob : uint8_t { kMethod, kBells, kRate, kTap };
+enum Tap : uint8_t { kTapBell, kTapPlace };
 enum Method : uint8_t { kHunt, kBob, kGrandsire, kStedman, kMethods };
 enum Call : uint8_t { kPlain, kBobCall, kSingle };
 
@@ -48,7 +51,8 @@ uint8_t  methodOf(uint8_t methodKnob);        // Method
 uint8_t  bellsOf(uint8_t bellsKnob);           // 4..kMaxBells
 uint8_t  working(uint8_t method, uint8_t n);   // bells that change: Grandsire and Stedman need an odd number, so an even n rings a cover
 uint32_t strikeTicks(uint8_t rateKnob);        // ticks from one strike to the next
-uint32_t gapTicks(uint8_t gapKnob, uint32_t strike);   // the handstroke gap, before every handstroke row
+uint32_t gapTicks(uint8_t rateKnob);           // the handstroke gap before every handstroke row: a whole strike at the OPEN rates, else 0
+uint8_t  tapOf(uint8_t tapKnob);               // Tap
 uint8_t  leadLength(uint8_t method, uint8_t w);
 uint8_t  callAt(uint8_t method, uint8_t w);    // the change index whose call is drawn (and made) in a lead
 // The places made (bit p: place p stays) at change c of a lead, with this lead's call. Every other place swaps with its neighbour.

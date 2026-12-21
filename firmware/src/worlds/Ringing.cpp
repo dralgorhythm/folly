@@ -20,7 +20,8 @@
 // At Mischief 0 with nothing heard the output is a function of the knobs and the tick: exact, and the
 // course comes home to rounds after exactly its plain course.
 //
-// A hit: channel = bell, value = the place it struck in (0 lead .. 127 back), rank = where it falls in the
+// A hit: TAP BELLS: channel = bell, value = the place it struck in (0 lead .. 127 back); TAP PLACES: channel = place,
+// value = the bell that struck there (0 treble .. BELLS - 1). Either way rank = where it falls in the
 // bar (beat 0, 8th 1, 16th 2, else 3: Energy keeps the bells that land on the beat, a melody that still
 // permutes), velocity = the bell's weight (the tenor heaviest) plus the handstroke lead's accent.
 #include "worlds/Ringing.h"
@@ -38,10 +39,14 @@ namespace {
 
 enum Purpose : uint8_t { kPurposeCall = 1, kPurposeClip = 2 };
 
-// RATE: strike divisions, slow to fast, one a detent: quarter, 8th, 8th triplet, 16th, 16th triplet.
-constexpr uint32_t kStrikes[] = {kTicksPerBeat, kTicksPerBeat / 2, kTicksPerBeat / 3, cap::kTicksPerStep, kTicksPerBeat / 6};
-constexpr int kStrikeCount = sizeof(kStrikes) / sizeof(kStrikes[0]);
-constexpr int kGapSteps = 4;            // GAP detents: 0, 1/4 .. a whole strike (the open handstroke)
+// RATE: strike divisions, slow to fast, one a detent: quarter, 8th OPEN, 8th, 8th triplet, 16th OPEN, 16th, 16th triplet.
+// OPEN rings the open handstroke of real towers: a whole strike's rest before every handstroke row, which pulls the row
+// against the bar (six bells at an open 8th: thirteen strikes to two rows).
+struct Rate { uint8_t strike, open; };
+constexpr Rate kRates[] = {{kTicksPerBeat, 0}, {kTicksPerBeat / 2, 1}, {kTicksPerBeat / 2, 0}, {kTicksPerBeat / 3, 0},
+                           {cap::kTicksPerStep, 1}, {cap::kTicksPerStep, 0}, {kTicksPerBeat / 6, 0}};
+constexpr int kRateCount = sizeof(kRates) / sizeof(kRates[0]);
+constexpr int kTaps = 2;
 constexpr int kBellsCount = kMaxBells - kMinBells + 1;
 constexpr int kClipMax = 3;             // ticks a clipped strike moves
 static_assert(kTicksPerBeat / 6 - 2 * kClipMax >= (int)kMinHitGap, "a clip never brings two strikes closer than the host's gap");
@@ -144,9 +149,10 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
     if (!s.wait) {
         const uint8_t place = s.place < s.n ? s.place : 0;
         const uint8_t bell = s.row[place] < kMaxBells ? s.row[place] : 0;
+        const uint8_t vel = (uint8_t)(kVelBase + kVelWeight * bell + (s.hand && place == 0 ? kVelHand : 0));
         if (out.n < out.cap)
-            out.hits[out.n++] = WorldHit{bell, (uint8_t)(kVelBase + kVelWeight * bell + (s.hand && place == 0 ? kVelHand : 0)),
-                                         (uint8_t)(s.n > 1 ? place * 127 / (s.n - 1) : 0), rankAt(in.tick)};
+            out.hits[out.n++] = tapOf(k[kTap]) == kTapPlace ? WorldHit{place, vel, bell, rankAt(in.tick)}
+                                                            : WorldHit{bell, vel, (uint8_t)(s.n > 1 ? place * 127 / (s.n - 1) : 0), rankAt(in.tick)};
         s.lastBell = bell;
         s.age = 0;
         const uint32_t strike = strikeTicks(k[kRate]);
@@ -166,12 +172,13 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
             const bool backstroke = !s.hand;
             s.hand ^= 1;
             endRow(s, in, out);
-            if (backstroke) next += (int32_t)gapTicks(k[kGap], strike);
+            if (backstroke) next += (int32_t)gapTicks(k[kRate]);
         }
         s.wait = (uint16_t)next;
     }
     out.readings[0] = s.tension;
-    const uint32_t len = (uint32_t)s.course * s.n, at = (uint32_t)s.rowInCourse * s.n + s.place;
+    // PHASE counts strikes rung, so the row home to rounds reads 0 from the row end that made it through its first strike
+    const uint32_t len = (uint32_t)s.course * s.n, at = (uint32_t)s.rowInCourse * s.n + (s.place ? s.place - 1 : 0);
     out.readings[1] = (uint16_t)(len && at < len ? (uint64_t)at * 65535 / len : 65535);
     out.readings[2] = s.spread;
 }
@@ -181,8 +188,9 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
 uint8_t methodOf(uint8_t k) { return (uint8_t)(k * kMethods / 128); }
 uint8_t bellsOf(uint8_t k) { return (uint8_t)(kMinBells + k * kBellsCount / 128); }
 uint8_t working(uint8_t m, uint8_t n) { return (m == kGrandsire || m == kStedman) && !(n & 1) ? n - 1 : n; }
-uint32_t strikeTicks(uint8_t k) { return kStrikes[k * kStrikeCount / 128]; }
-uint32_t gapTicks(uint8_t k, uint32_t strike) { return strike * (uint32_t)(k * (kGapSteps + 1) / 128) / kGapSteps; }
+uint32_t strikeTicks(uint8_t k) { return kRates[k * kRateCount / 128].strike; }
+uint32_t gapTicks(uint8_t k) { const Rate& r = kRates[k * kRateCount / 128]; return r.open ? r.strike : 0; }
+uint8_t tapOf(uint8_t k) { return (uint8_t)(k * kTaps / 128); }
 
 uint8_t leadLength(uint8_t m, uint8_t w) {
     constexpr uint8_t kStedmanLead = 12;   // two sixes
@@ -260,9 +268,9 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect area);                    
 
 const WorldDesc kDesc = {
     core::unit::Ringing, "Ringing",
-    {{"METHOD", 40}, {"BELLS", 120}, {"RATE", 90}, {"GAP", 0}},
+    {{"METHOD", 40}, {"BELLS", 120}, {"RATE", 100}, {"TAP", 0}},
     kMaxBells,
-    {"TREBLE", "BELL 2", "BELL 3", "BELL 4", "BELL 5", "BELL 6", "BELL 7", "BELL 8"},
+    {"1", "2", "3", "4", "5", "6", "7", "8"},   // bell 1 (the treble) .. 8 with TAP on BELLS, place 1 (the lead) .. 8 on PLACES
     {"TENSION", "PHASE", "SPREAD"},
     sizeof(State),
     reset, tick, draw, face,
@@ -270,10 +278,10 @@ const WorldDesc kDesc = {
 
 // Named for the pole each leans toward (design 16.11): Ringing is Haunt and Dust.
 const WorldPreset kPreset[kPresets] = {
-    {"Evensong", {40, 120, 90, 0}},       // Plain Bob Major in 16ths: a row every half bar, 56 bars home (Haunt)
-    {"Village peal", {72, 64, 40, 127}},  // Grandsire Doubles on six in 8ths, the handstroke gap open: 13 against the bar's 8 (Dust)
-    {"Wedding", {110, 120, 110, 0}},      // Stedman Triples on eight in 16th triplets: a tumbling cascade (Haunt turning Glitch)
-    {"Tolling", {0, 30, 40, 64}},         // Plain Hunt on five in 8ths, half a gap: five against four, ten rows home (Dust)
+    {"Evensong", {40, 120, 100, 0}},      // Plain Bob Major in 16ths, bells wandering: a row every half bar, 56 bars home (Haunt)
+    {"Village peal", {72, 64, 28, 0}},    // Grandsire Doubles on six at an open 8th: 13 strikes against the bar's 8 (Dust)
+    {"Wedding", {110, 120, 118, 0}},      // Stedman Triples on eight in 16th triplets: a tumbling cascade (Haunt turning Glitch)
+    {"Tolling", {0, 30, 46, 100}},        // Plain Hunt on five in 8ths, places tapped: five against four, the bell as the value (Dust)
 };
 
 }   // namespace ringing

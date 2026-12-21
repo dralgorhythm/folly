@@ -53,11 +53,11 @@ static Run run(const uint8_t* knobs, uint32_t seed, Tick ticks, uint8_t mischief
     return r;
 }
 
-static void knobsFor(uint8_t* k, int method, int bells, int rate = 90, int gap = 0) {
+static void knobsFor(uint8_t* k, int method, int bells, int rate = 100, int tap = 0) {
     k[ringing::kMethod] = (uint8_t)(method * 128 / ringing::kMethods + 1);
     k[ringing::kBells] = (uint8_t)((bells - ringing::kMinBells) * 128 / (ringing::kMaxBells - ringing::kMinBells + 1) + 1);
     k[ringing::kRate] = (uint8_t)rate;
-    k[ringing::kGap] = (uint8_t)gap;
+    k[ringing::kTap] = (uint8_t)tap;
 }
 
 static const uint8_t* preset(int p) { return ringing::kPreset[p].knobs; }
@@ -88,7 +88,8 @@ static void testKnobMaps() {
             CHECK(ringing::methodOf(k[ringing::kMethod]) == m && ringing::bellsOf(k[ringing::kBells]) == b, "knob map %d %d", m, b);
         }
     CHECK(ringing::methodOf(127) == ringing::kMethods - 1 && ringing::bellsOf(127) == ringing::kMaxBells, "knob tops");
-    CHECK(ringing::strikeTicks(90) == (uint32_t)cap::kTicksPerStep && ringing::gapTicks(0, 24) == 0 && ringing::gapTicks(127, 24) == 24, "rate/gap");
+    CHECK(ringing::strikeTicks(100) == (uint32_t)cap::kTicksPerStep && ringing::gapTicks(100) == 0 && ringing::gapTicks(80) == 24, "rate/gap");
+    CHECK(ringing::tapOf(0) == ringing::kTapBell && ringing::tapOf(127) == ringing::kTapPlace, "tap");
 }
 
 // Every method at every stage rings its plain course: rounds come back after exactly the course, never sooner.
@@ -119,11 +120,12 @@ static void testCourses() {
 
 // Strikes are RATE apart, and the GAP falls only before a handstroke: every second row.
 static void testSpacing() {
-    for (int rate : {10, 40, 60, 90, 120})
-        for (int gap : {0, 40, 127}) {
+    for (int detent = 0; detent < 7; ++detent)
+        for (int tap : {0, 127}) {
+            const int rate = (detent * 128 + 64) / 7, gap = tap;
             uint8_t k[kKnobs];
-            knobsFor(k, ringing::kBob, 6, rate, gap);
-            const uint32_t strike = ringing::strikeTicks((uint8_t)rate), g = ringing::gapTicks((uint8_t)gap, strike);
+            knobsFor(k, ringing::kBob, 6, rate, tap);
+            const uint32_t strike = ringing::strikeTicks((uint8_t)rate), g = ringing::gapTicks((uint8_t)rate);
             const Run r = run(k, kSeeds[0], 8 * kTicksPerBar);
             for (size_t i = 1; i < r.hits.size(); ++i) {
                 const uint32_t want = strike + (i % 12 == 0 ? g : 0);
@@ -171,10 +173,11 @@ static void testGroove() {
                     lo = std::min(lo, groove::hitsIn(r.hits, b, -1));
                     hi = std::max(hi, groove::hitsIn(r.hits, b, -1));
                 }
-                // the range holds at Mischief 0; with Mischief on, testSeedAndMischief holds each bar to the Mischief 0 run
-                if (!m) CHECK(lo >= bounds::kGrooveHitsMin && hi <= bounds::kGrooveHitsMax, "%s seed %u: %d..%d hits a bar", name(p), seed, lo, hi);
                 const uint32_t strike = ringing::strikeTicks(preset(p)[ringing::kRate]);
-                const int most = (int)(strike + ringing::gapTicks(preset(p)[ringing::kGap], strike)) + 2 * bounds::kClipTicks;
+                // the range holds at Mischief 0; with Mischief on, testSeedAndMischief holds each bar to the Mischief 0 run
+                if (!m) CHECK(lo >= bounds::kGrooveHitsMin && hi <= (strike < (uint32_t)cap::kTicksPerStep ? bounds::kGrooveHitsMax : bounds::kHitsAt16thMax),
+                              "%s seed %u: %d..%d hits a bar", name(p), seed, lo, hi);
+                const int most = (int)(strike + ringing::gapTicks(preset(p)[ringing::kRate])) + 2 * bounds::kClipTicks;
                 const int sil = groove::longestSilence(r.hits, 0, bounds::kBars * kTicksPerBar);
                 CHECK(sil <= most, "%s seed %u M%u: silence %d > %d", name(p), seed, m, sil, most);
                 for (int ch = 0; ch < cap::kWorldChannels; ++ch)
@@ -257,7 +260,7 @@ static void testEnergy() {
         for (int e = 0; e + 1 < cap::kRanks; ++e)
             for (const groove::Hit& h : r.hits)
                 if (sounds(h.rank, (uint8_t)e)) CHECK(sounds(h.rank, (uint8_t)(e + 1)), "Energy %d hit missing at %d", e, e + 1);
-        if (ringing::strikeTicks(preset(p)[ringing::kRate]) == (uint32_t)cap::kTicksPerStep && !preset(p)[ringing::kGap])
+        if (ringing::strikeTicks(preset(p)[ringing::kRate]) == (uint32_t)cap::kTicksPerStep && !ringing::gapTicks(preset(p)[ringing::kRate]))
             for (int b = 0; b < bounds::kBars; ++b) {
                 int n = 0;
                 for (const groove::Hit& h : r.hits) n += (int)(h.tick / kTicksPerBar) == b && h.rank == 0;
@@ -283,6 +286,69 @@ static void testLiveKnobs() {
     for (int c : chans) CHECK(c < 8, "channel %d", c);
     const auto& st = *reinterpret_cast<const ringing::State*>(s.state);
     CHECK(st.n == 5 && st.method == ringing::kStedman && st.w == 5, "latched %d bells, method %d", st.n, st.method);
+}
+
+
+// Demo deputy's addition (1): place taps. A lane on a place sounds exactly once a row at a fixed offset in the row, its value
+// is the bell (0..BELLS-1), and over a plain course every working bell strikes in every working place.
+static void testPlaceTaps() {
+    for (const bounds::Course& c : bounds::kCourses) {
+        uint8_t k[kKnobs];
+        knobsFor(k, c.method, c.bells, 100, 127);
+        const int w = ringing::working((uint8_t)c.method, (uint8_t)c.bells);
+        const Run r = run(k, kSeeds[0], (Tick)c.rows * c.bells * cap::kTicksPerStep);
+        CHECK((int)r.hits.size() == c.rows * c.bells, "places %d on %d: %zu hits", c.method, c.bells, r.hits.size());
+        std::vector<uint32_t> seen(c.bells, 0);
+        for (size_t i = 0; i < r.hits.size(); ++i) {
+            const groove::Hit& h = r.hits[i];
+            const int row = (int)(i / c.bells), place = (int)(i % c.bells);
+            CHECK(h.channel == place, "places %d on %d: hit %zu on channel %d, place %d", c.method, c.bells, i, h.channel, place);
+            CHECK((int)h.tick == (row * c.bells + place) * cap::kTicksPerStep, "places %d on %d: hit %zu off its offset", c.method, c.bells, i);
+            CHECK(h.value < c.bells, "places: value %d", h.value);
+            if (h.value < c.bells) seen[place] |= 1u << h.value;
+        }
+        for (int p = 0; p < w; ++p) CHECK(seen[p] == (1u << w) - 1, "method %d on %d: place %d heard only bells %x", c.method, c.bells, p, seen[p]);
+    }
+}
+
+// Demo deputy's addition (2): rounds is an event: the row home to rounds reads TENSION 0 and PHASE 0 on the tick it starts.
+static void testRoundsEvent() {
+    for (const bounds::Course& c : bounds::kCourses) {
+        uint8_t k[kKnobs];
+        knobsFor(k, c.method, c.bells);
+        Slot s;
+        start(s, &ringing::kDesc, 1, k);
+        TimedHit h[64];
+        const Tick home = (Tick)c.rows * c.bells * cap::kTicksPerStep;   // the first strike of the rounds row
+        bool moved = false;
+        for (Tick t = 0; t <= home; ++t) {
+            worlds::tick(s, t, h, 64);
+            moved |= s.readings[1] > 0;
+        }
+        CHECK(moved && s.readings[0] == 0 && s.readings[1] == 0, "method %d on %d: home to rounds reads TENSION %u PHASE %u", c.method, c.bells,
+              s.readings[0], s.readings[1]);
+    }
+}
+
+// Every world: each named reading moves at least 15% of full scale over 8 bars in at least one preset.
+static void testReadingsMove() {
+    for (int i = 0; i < cap::kReadings; ++i) {
+        int best = 0;
+        for (int p = 0; p < ringing::kPresets; ++p) {
+            Slot s;
+            start(s, &ringing::kDesc, 1, preset(p));
+            TimedHit h[64];
+            int lo = 65535, hi = 0;
+            for (Tick t = 0; t < 8 * kTicksPerBar; ++t) {
+                worlds::tick(s, t, h, 64);
+                lo = std::min(lo, (int)s.readings[i]);
+                hi = std::max(hi, (int)s.readings[i]);
+            }
+            best = std::max(best, (hi - lo) * 100 / 65535);
+        }
+        CHECK(best >= bounds::kReadingMovePct, "reading %s moves only %d%% in 8 bars", ringing::kDesc.readingName[i], best);
+        printf("  %-8s moves %d%% in 8 bars (best preset)\n", ringing::kDesc.readingName[i], best);
+    }
 }
 
 static void testRegistry() {
@@ -396,6 +462,9 @@ int main() {
     testCycleLoops();
     testEnergy();
     testLiveKnobs();
+    testPlaceTaps();
+    testRoundsEvent();
+    testReadingsMove();
     testRegistry();
     testFaces();
     testGoldens(golden.c_str());

@@ -26,6 +26,13 @@ constexpr int kMinSameChannelGap = 6;
 // The build and release: TENSION is 0 at rounds and peaks at least this much (of 65535) somewhere in every plain course.
 constexpr int kTensionPeakPct = 60;
 
+// Demo deputy's additions (research/kernel-bounds.md, 2026-12-21): (1) place taps: a lane on a place sounds once a row at a
+// fixed offset, value = the bell, every working bell in every working place over a plain course; (2) the row home to rounds
+// reads TENSION 0 and PHASE 0 on the tick it starts; (3) kGrooveHitsMax applies only faster than a 16th: at a 16th, 16 a bar.
+// Every world: each named reading moves at least this much of full scale over 8 bars in at least one preset.
+constexpr int kHitsAt16thMax = 16;
+constexpr int kReadingMovePct = 15;
+
 // Groove runs, every preset x 3 seeds x 16 bars: hits a bar, and the longest silence at most a strike plus a gap plus
 // a clip (the pulse never stops).
 constexpr int kGrooveHitsMin = 4, kGrooveHitsMax = 24;
