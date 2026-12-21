@@ -317,9 +317,14 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     uint32_t gaps = 0;
     for (int i = 0; i < pr::kParams; ++i) v[i] = pr::kDesc.params[i].def;
     // the oscillator: the louder one leads, the other is a detuned twin, a sync master, or dropped
-    const int d = P.level[1] > P.level[0] ? 1 : 0, o = 1 - d;
+    // A bank beside a basic shape leads whatever the levels: PRISM's OSC 2 plays VA's shapes and a sine but no bank, so the bank takes
+    // WAVETABLE (BANK) and the other plays as OSC 2. Before, the quieter bank was dropped (the osc2-interval gap). Only while the bank is at
+    // least half as loud: OSC 2 tops out at the lead's level, and a quieter bank was better dropped (Mask Chew passes that way).
+    const int louder = P.level[1] > P.level[0] ? 1 : 0, bk = P.bank[0] >= 0 ? 0 : 1;
+    const bool bankLeads = (P.bank[0] >= 0) != (P.bank[1] >= 0) && P.level[1 - bk] > 0.05f && P.level[bk] >= kx("PT_BANK_LEAD", 0.5f) * P.level[1 - bk];
+    const int d = bankLeads ? bk : louder, o = 1 - d;
     const Kind kd = kindOf(P, d), ko = kindOf(P, o);
-    const bool twin = P.level[o] > 0.15f * P.level[d] && P.level[o] > 0.05f;
+    const bool twin = bankLeads || (P.level[o] > 0.15f * P.level[d] && P.level[o] > 0.05f);
     const float dSemis = P.semis[d] - P.semis[o];
     if (P.level[0] < 0.02f && P.level[1] < 0.02f) gaps |= kGapNoiseOnly;
     float pitch = P.semis[d], timbre = 0, morph = 0, shape = 0;
