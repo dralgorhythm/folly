@@ -64,9 +64,16 @@ void view(const Slot& s, Tick now, SlotView& out) {
     memcpy(out.knobs, s.knobs, sizeof(out.knobs));
     memcpy(out.readings, s.readings, sizeof(out.readings));
     out.mischiefFired = s.mischiefFired;
-    const Tick len = (Tick)(s.cycleBars ? s.cycleBars : 4) * kTicksPerBar;
-    const Tick from = s.cycleBars && s.armed && now >= s.cycleStart ? now - s.cycleStart : now;
-    out.cycle = (uint16_t)((uint64_t)(from % len) * 65536u / len);
+    out.now = now;
+    out.cycleStart = s.cycleStart;
+    out.cycleBars = s.cycleBars;
+    out.armed = s.armed;
+}
+
+void settle(SlotView& v) {
+    const Tick len = (Tick)(v.cycleBars ? v.cycleBars : 4) * kTicksPerBar;
+    const Tick from = v.cycleBars && v.armed && v.now >= v.cycleStart ? v.now - v.cycleStart : v.now;
+    v.cycle = (uint16_t)((uint64_t)(from % len) * 65536u / len);
 }
 
 Tick quantize(Tick t, uint8_t q, Tick grid) {

@@ -79,6 +79,7 @@ bool SongExport::start(int kind, int song) {
         savedNext_ = tp_.nextPat;
         savedDegrade_ = inst_.autoDegrade();
         tp_.fill = 0;
+        tp_.fillLanded = 0;   // (a file has no FILL in it)
         inst_.setAutoDegrade(false);
         inst_.setRendering(true);
     }

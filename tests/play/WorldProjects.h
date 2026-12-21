@@ -31,6 +31,7 @@ inline void steps(app::Ground& g, int lane, int every, int from = 0) {
 inline void makeWorldsFireflies(app::Project& pj) {
     app::makeNewProject(pj);
     app::Ground& g = pj.grounds[0];
+    g.rest = app::EN_PEAK;                           // every rank plays, so FILL (P03) does not thin the world lanes these tests read
     g.bars = 2;
     setWorld(g, 0, core::unit::Fireflies);
     for (int l = 0; l < 4; ++l) tap(g, l, 0, l);
@@ -44,6 +45,7 @@ inline void makeWorldsFireflies(app::Project& pj) {
 inline void makeWorldsSandpile(app::Project& pj) {
     app::makeNewProject(pj);
     app::Ground& g = pj.grounds[0];
+    g.rest = app::EN_PEAK;                           // every rank plays, so FILL (P03) does not thin the world lanes these tests read
     setWorld(g, 0, core::unit::Sandpile, 50, app::QG_16);
     g.worlds[0].cycle = 4;
     for (int l = 0; l < 4; ++l) tap(g, l, 0, l);
@@ -55,6 +57,7 @@ inline void makeWorldsSandpile(app::Project& pj) {
 inline void makeWorldsCoupled(app::Project& pj) {
     app::makeNewProject(pj);
     app::Ground& g = pj.grounds[0];
+    g.rest = app::EN_PEAK;                           // every rank plays, so FILL (P03) does not thin the world lanes these tests read
     g.bars = 2;
     setWorld(g, 0, core::unit::Fireflies, 100, app::QG_8);
     setWorld(g, 1, core::unit::Aftershock);
