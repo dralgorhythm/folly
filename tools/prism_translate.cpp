@@ -446,10 +446,9 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     const float oscLev = std::max(P.level[d], 0.05f) / oscGain;
     // PRISM's sub sits an octave under the oscillator; the lean voice's under the NOTE (SUB OCT), whatever the oscillator's octave
     v[pr::SUB] = (int16_t)clampTo(pr::SUB, permille(P.subLevel / oscLev * kx("PT_SUB")));
-    // PRISM's saw falls where CATHODE's rises, so beside a leading saw the sub turns over too (SUB under 0, once PRISM's SUB has that side):
+    // PRISM's saw falls where CATHODE's rises, so beside a leading saw the sub turns over too (SUB INV):
     // where the sub meets an oscillator's harmonic the two add in one engine and cancel in the other (Ribbon Poly 18 dB)
-    const bool subFlip = kd == kSaw && (model == pr::kVa || model == pr::kSupersaw) && pr::kDesc.params[pr::SUB].lo < 0;
-    if (subFlip) v[pr::SUB] = (int16_t)-v[pr::SUB];
+    if (P.subLevel > 0.0f && kd == kSaw && (model == pr::kVa || model == pr::kSupersaw)) v[pr::SUB_INV] = 1;
     if (P.subLevel > 0.0f) {   // SUB OCT: octaves under the oscillator less one; the lean sub sits 12 SUB OCT under the note
         const float rel = (12.0f * (float)P.subOct - pitch) / 12.0f, so = -1.0f - rel;
         v[pr::SUB_OCT] = (int16_t)clampTo(pr::SUB_OCT, so);
@@ -464,7 +463,6 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
         v[pr::OSC_LEVEL] = (int16_t)clampTo(pr::OSC_LEVEL, -200.0f * log10f(over));
         v[pr::SUB] = (int16_t)clampTo(pr::SUB, permille(P.subLevel / oscLev * kx("PT_SUB") / over));
         v[pr::NOISE] = (int16_t)clampTo(pr::NOISE, permille(P.noise / oscLev * 1.2f * kx("PT_NOISE") / over));
-        if (subFlip) v[pr::SUB] = (int16_t)-v[pr::SUB];
     }
     if (noiseOnly) {
         v[pr::OSC_LEVEL] = -600;
