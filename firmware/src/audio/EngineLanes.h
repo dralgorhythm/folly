@@ -129,6 +129,10 @@ class EngineLanes {
         bool voiceHeld(const void* voice) const override;
         void fadeVoice(void* voice, float* l, float* r, int frames) override;
         void voiceTaken(int slot) override { host->drop(index, slot, false); }
+        float voiceLevel(const void* voice) const override;   // C3 level() times the lane's output gain (W13 B: -40 dB is after it)
+        bool voiceFalls(const void*) const override { return d && (d->flags & engines::kDecaysHeld); }
+        float voiceCost(const void*) const override { return d ? d->cost(base.b) : 0.0f; }
+        float outGain() const { return cp.gainL > cp.gainR ? cp.gainL : cp.gainR; }
     };
 
     const void* patchOf(const Lane& L, const Slot& s) const { return s.patch < 0 ? L.base.b : locked_[s.patch].p.b; }

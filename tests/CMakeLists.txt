@@ -532,6 +532,13 @@ target_compile_options(pool_peaks_test PRIVATE -Wall -Wextra -Wno-unused-paramet
 target_link_libraries(pool_peaks_test PRIVATE fw_dsp)
 add_test(NAME pool_peaks COMMAND pool_peaks_test)
 
+# The shared pool's steal order and the governor's tail rung (audio/VoicePool.h, W13 B), on fake clients.
+add_executable(steal_rank_test audio/test_steal_rank.cpp)
+target_include_directories(steal_rank_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(steal_rank_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(steal_rank_test PRIVATE fw_dsp_config)
+add_test(NAME steal_rank COMMAND steal_rank_test)
+
 # The instrument's C3 host (firmware/src/audio/EngineLanes.h, X04 #138): ten lanes on the registered engines, one shared voice pool, COLOUR after.
 add_executable(engine_lanes_test audio/test_engine_lanes.cpp ../firmware/src/audio/EngineLanes.cpp ${_engine_srcs})
 target_include_directories(engine_lanes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
@@ -626,6 +633,18 @@ target_compile_definitions(fx_plate_flat PRIVATE FX_HALF_RATE=1)
 target_compile_options(fx_plate_flat PRIVATE -fsingle-precision-constant)
 target_link_libraries(fx_plate_flat PRIVATE fw_dsp_float)
 add_test(NAME fx_plate_flat COMMAND fx_plate_flat)
+add_executable(fx_amp_lite fx/fx_amp_lite.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # the amp's LITE voicing: the full model's loudness, and FxAmp's step to it and back
+target_include_directories(fx_amp_lite PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_definitions(fx_amp_lite PRIVATE FX_HALF_RATE=1)
+target_compile_options(fx_amp_lite PRIVATE -fsingle-precision-constant)
+target_link_libraries(fx_amp_lite PRIVATE fw_dsp_float)
+add_test(NAME fx_amp_lite COMMAND fx_amp_lite)
+add_executable(fx_plate_fused fx/fx_plate_flat.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # the same, with the arms fused (DBOY_PLATE_FUSE, W9a)
+target_include_directories(fx_plate_fused PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_definitions(fx_plate_fused PRIVATE FX_HALF_RATE=1 DBOY_PLATE_FUSE=1)
+target_compile_options(fx_plate_fused PRIVATE -fsingle-precision-constant)
+target_link_libraries(fx_plate_fused PRIVATE fw_dsp_float)
+add_test(NAME fx_plate_fused COMMAND fx_plate_fused)
 add_executable(fx_duck fx/fx_duck.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # DUCK: the pump's shape, no click, amount 0 untouched
 target_include_directories(fx_duck PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_definitions(fx_duck PRIVATE FX_HALF_RATE=1)
