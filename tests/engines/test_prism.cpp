@@ -430,6 +430,22 @@ static void testSubTune() {
     CHECK(ac > 1e-2);   // SUB TUNE a fifth moves the sub
 }
 
+// FILTER 2: an LP two octaves under filter 1 in series darkens the voice; beside it (PARALLEL) with BAL 1000 the voice is filter 2's
+// alone, the same as in series when filter 1 is wide open; OFF changes nothing.
+static void testFilter2() {
+    auto run = [](int type, int cut, int route, int bal, int cutoff) {
+        std::vector<int16_t> v = plain(prism::kVa);
+        v[prism::CUTOFF] = (int16_t)cutoff;
+        v[prism::F2_TYPE] = (int16_t)type; v[prism::F2_CUT] = (int16_t)cut; v[prism::F2_ROUTE] = (int16_t)route; v[prism::F2_BAL] = (int16_t)bal;
+        enginehost::Lane L(prism::kDesc, v.data());
+        return enginehost::play(L, {{0, 127, 60}}, ms(200));
+    };
+    const double c0 = centroid(run(0, 0, 0, 0, 800), ms(150)), c1 = centroid(run(1, -240, 0, 0, 800), ms(150));
+    CHECK_IN(c1 / c0, 0.0, 0.85, "F2 LP two octaves under: the centroid falls");
+    const std::vector<float> par = run(1, -240, 1, 1000, 800);
+    CHECK_IN(centroid(par, ms(150)) / c1, 0.7, 1.4, "PARALLEL, BAL 1000: filter 2's colour");
+}
+
 // A chord is one voice per note (kChords): three voices of one lane render together, every one alive, the sum clean.
 static void testChord() {
     const std::vector<int16_t> hv = preset("HYPER");
@@ -718,6 +734,7 @@ int main() {
     testOscLevel();
     testRing();
     testSubTune();
+    testFilter2();
     std::printf("prism: %d checks, %d failed\n", gChecks, gFail);
     return gFail ? 1 : 0;
 }

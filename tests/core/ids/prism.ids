@@ -45,3 +45,10 @@ prism.42 OSC_LEVEL
 prism.43 RING
 prism.44 SUB_TUNE
 prism.45 ENV_TIMB
+prism.46 F2_TYPE
+prism.47 F2_CUT
+prism.48 F2_RESO
+prism.49 F2_ROUTE
+prism.50 F2_BAL
+prism.51 F2_ENV
+prism.52 F2_KEYT
