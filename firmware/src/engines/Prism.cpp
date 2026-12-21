@@ -40,7 +40,7 @@ constexpr int kO2 = kOscs - 1;        // OSC 2's phase beside a model other than
 #define PRISM_COLD __attribute__((noinline))
 #endif   // phases a voice keeps: SUPERSAW's saws, or VA's two oscillators and their two sync masters
 
-const char* const kModelNames[] = {"VA", "PWM", "SUPERSAW", "WAVETABLE", "FOLD", "CHIP", "ADDITIVE", "FORMANT"};
+const char* const kModelNames[] = {"VA", "PWM", "SUPERSAW", "WAVETABLE", "FOLD", "CHIP", "ADDITIVE", "FORMANT", "PD"};
 const char* const kFilterNames[] = {"LP", "BP", "HP", "LADDER", "ACID", "CLASSIC"};
 const char* const kDestNames[] = {"PITCH", "TIMBRE", "CUTOFF", "MORPH", "LEVEL"};
 const char* const kShapeNames[] = {"SINE", "TRI", "SAW", "HOLD", "SQR"};
@@ -109,6 +109,7 @@ struct Patch {
     uint8_t hiCut;                     // HI CUT on
     uint8_t gate;                      // GATE: SUSTAIN 0 still releases at gate-off (CATHODE's); 0: a one-shot
     float outG;                        // GAIN as a factor, with kLevel folded in
+    float envTimb;                     // ENV TIMB: the filter envelope's share of TIMBRE
     float ring;                        // RING: the share of osc 1 replaced by its product with OSC 2 (CATHODE's RING)
     float oscLevel;                    // OSC LEVEL: the oscillators (model and OSC 2) before the sub and noise; 0 skips them
     uint8_t stack, stackSaw;           // STACK: SUPERSAW as CATHODE's unison of this many (0: PRISM's own spread); its wave is the saw
@@ -127,6 +128,7 @@ struct Block {
     uint32_t subInc, o2Inc;
     float subC, subS;                  // the sub's rotation per sample: cos and sin of its step
     float o2C, o2S, o2SinGain;         // OSC 2's sine: its rotation's step and its gain
+    lean::PdCoef pd;                   // PD: CATHODE's phase distortion this block (the knee and its slopes)
     float ringD, ringK;                // RING this block (0: off): its depth, and OSC 2's output back to CATHODE's level x wave (1 + 0.6 L)
     float g, k, a1, a2, a3;            // the filter: SVF (g, k, a1..a3), or ladder (k; a1 = 1/(1+g), a2 = 1/(1+k G^4))
     float G, G2, G3, norm;
@@ -152,6 +154,7 @@ struct Block {
 // All-zero bytes are an idle voice: the pool zeroes a voice once when it binds it to a lane.
 struct Voice {
     uint32_t ph[kOscs];
+    lean::PdState pdS;                 // PD: the half-band's history (two steps a sample)
     uint32_t subPh, lfoPh, wobPh;      // the sub (an octave down), the LFO, PWM's and WAVETABLE's own slow LFO
     float subX, subY;                  // the sub's rotation (cos, sin), resynced to subPh on the control grid so no drift builds up
     uint32_t o2Ph; float o2X, o2Y;     // OSC 2's sine (O2 SHAPE under 0): the same kind of rotation
@@ -202,7 +205,7 @@ PRISM_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     P.ens = kEnsemble;
     P.shape = u01(v[SHAPE]); P.timbre = u01(v[TIMBRE]); P.morph = u01(v[MORPH]);
     P.sub = u01(v[SUB]); P.noise = u01(v[NOISE]); P.velTimb = u01(v[VEL_TIMB]);
-    P.tune = (float)v[TUNE] * 0.1f;
+    P.tune = (float)v[TUNE] * 0.1f + (float)v[FINE] * 0.01f;
     P.cutoff = 4.321928f + 9.965784f * u01(v[CUTOFF]);   // log2(20) .. log2(20000)
     P.reso = u01(v[RESO]);
     P.fenv = 7.0f * (float)v[FENV] * 0.001f;
@@ -220,7 +223,8 @@ PRISM_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     P.o2Sine = v[O2_SHAPE] < 0 ? -u01(v[O2_SHAPE]) : 0.0f;
     P.o2Ratio = v[O2_FINE] == 0 ? powf(2.0f, (float)v[O2_TUNE] * (1.0f / 120.0f))   // (O2 FINE 0: bit-identical to the tenths alone)
                                 : powf(2.0f, ((float)v[O2_TUNE] * 10.0f + (float)v[O2_FINE]) * (1.0f / 1200.0f));
-    P.subRatio = powf(2.0f, -1.0f - (float)v[SUB_OCT]);
+    P.subRatio = v[SUB_TUNE] == 0 ? powf(2.0f, -1.0f - (float)v[SUB_OCT])   // (SUB TUNE 0: bit-identical to the octaves alone)
+                                  : powf(2.0f, -1.0f - (float)v[SUB_OCT] + (float)v[SUB_TUNE] * (1.0f / 120.0f));
     if (v[ATK_CURVE] > 0 && P.attackN > 1) P.atkK = 1.0f - powf(1.0f - 1.0f / 1.3f, 1.0f / (float)P.attackN);
     P.lfoFree = v[LFO_FREE] > 0;
     P.clipG = v[CLIP] > 0 ? 1.0f + 6.0f * u01(v[CLIP]) : 0.0f;
@@ -240,6 +244,7 @@ PRISM_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     P.declickN = (int32_t)(kDeclickMs * 0.001f * P.sr + 0.5f);
     P.gate = v[GATE] > 0;
     P.ring = u01(v[RING]);
+    P.envTimb = (float)v[ENV_TIMB] * 0.001f;
     P.oscLevel = v[OSC_LEVEL] <= -600 ? 0.0f : v[OSC_LEVEL] >= 0 ? 1.0f : powf(10.0f, (float)v[OSC_LEVEL] * 0.005f);   // -60 dB: off
     P.outG = kLevel * (v[GAIN] > 0 ? powf(10.0f, (float)v[GAIN] * 0.005f) : 1.0f);
     P.stack = (uint8_t)(P.model == kSupersaw && v[STACK] >= 2 ? (v[STACK] < kStackMax ? v[STACK] : kStackMax) : 0);
@@ -522,6 +527,14 @@ __attribute__((noinline)) void formantBlock(Voice& v, float* buf, int m) {
 
 // FOLD: a sine-to-triangle source through a sine folder, sin(2 pi (foldA x + foldBias)). The folder's output stays band-limited to about
 // (pi/2 gain + 1) harmonics, so setBlock caps the gain by pitch instead of oversampling; foldBias tilts it toward the even harmonics.
+// PD: CATHODE's own oscillator, sample for sample (twice the rate, then the half-band)
+__attribute__((noinline)) void pdBlock(Voice& v, float* buf, int m) {
+    const lean::PdTables& T = lean::pdTables();
+    uint32_t ph = v.ph[0];
+    for (int j = 0; j < m; ++j) buf[j] = lean::pdTick(ph, v.b.inc[0], v.b.pd, v.pdS, T);
+    v.ph[0] = ph;
+}
+
 __attribute__((noinline)) void foldBlock(Voice& v, float* buf, int m) {
     const Block& b = v.b;
     uint32_t ph = v.ph[0];
@@ -580,7 +593,7 @@ void builtIn(Block& b, int f0, int f1) {
 // card: WAVETABLE's card bank is live this render (Patch::bank).
 PRISM_COLD void setBlock(Voice& v, const Patch& P, const ModIn& mod, bool card, bool card2) {
     const float lfo = P.lfoDepth > 0.0f ? P.lfoDepth * lfoValue(v, P) : 0.0f;   // no depth: no LFO to run
-    const float timbre = fclamp(P.timbre + mod.listen[0] + P.velTimb * (v.vel - 1.0f) + (P.dest == kToTimbre ? 0.5f * lfo : 0.0f), 0.0f, 1.0f);
+    const float timbre = fclamp(P.timbre + mod.listen[0] + P.velTimb * (v.vel - 1.0f) + (P.dest == kToTimbre ? 0.5f * lfo : 0.0f) + P.envTimb * v.fenv, 0.0f, 1.0f);
     const float morph = fclamp(P.morph + mod.listen[1] + (P.dest == kToMorph ? 0.5f * lfo : 0.0f), 0.0f, 1.0f);
     v.ampDev = P.dest == kToLevel ? fmaxf(-1.0f, 0.5f * lfo) : 0.0f;   // as CATHODE's: 1 + depth/2 at the LFO's top
     const float shape = P.shape;
@@ -669,6 +682,12 @@ PRISM_COLD void setBlock(Voice& v, const Patch& P, const ModIn& mod, bool card, 
             }
             const float norm = 1.0f / sqrtf(pw > 1e-6f ? pw : 1.0f);
             for (int k = 0; k < b.n; ++k) b.gain[k] *= norm;
+            break;
+        }
+        case kPd: {   // CATHODE's phase distortion (lean/LeanDsp.h pdTick): TIMBRE the amount, SHAPE where the knee leans
+            b.inc[0] = incOf(cyc);
+            b.pd = lean::pdCoef(timbre, shape, cyc);
+            b.n = 1;
             break;
         }
         case kFold: {
@@ -1076,6 +1095,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                     case kPwm: stepBlock<kPwm>(v, buf, m); break;
                     case kSupersaw: stepBlock<kSupersaw>(v, buf, m); break;
                     case kFold: foldBlock(v, buf, m); break;
+                    case kPd: pdBlock(v, buf, m); break;
                     case kAdditive: addBlock(v, buf, m); break;
                     case kFormant: formantBlock(v, buf, m); break;
                     case kChip:
@@ -1147,6 +1167,7 @@ PRISM_COLD float cost(const void* patch) {
         case kPwm: c += 0.26f * (float)(P.morph > 0.0f ? P.ens : 1); break;
         case kSupersaw: c += P.stack ? (P.stackSaw ? 0.17f : 0.31f) * (float)P.stack : 0.17f * (float)P.saws; break;   // STACK: N of VA's wave
         case kFold: c += 0.5f; break;
+        case kPd: c += 1.0f; break;   // two steps and a 19-tap half-band a sample (row engine.prism.pd)
         case kChip: c += 0.35f; break;
         case kAdditive: c += 0.49f + 0.06f * (1.0f + (float)(kPartials - 1) * P.shape); break;   // about 0.06 u a partial
         case kFormant: c += 0.72f; break;
@@ -1197,14 +1218,17 @@ constexpr ParamDef kParamDefs[kParams] = {
     {"O2 BANK", -1, 199, -1, Display::Bank, 0, nullptr},   // OSC 2's card bank beside a model other than VA (CATHODE's bank + bank); -1: VA's wave
     {"OSC LEVEL", -600, 0, 0, Display::TenthDb, 0, nullptr},   // -60 dB: off, the noise and sub alone (CATHODE's noise-only patches)
     {"RING", 0, 1000, 0, Display::Permille, 0, nullptr},   // OSC 2 rings osc 1, as CATHODE's RING (osc 1's share given to the product)
+    {"SUB TUNE", -240, 240, 0, Display::Semis, 0, nullptr},   // the sub past SUB OCT: CATHODE's sub sits under the note, whatever the oscillator's interval
+    {"ENV TIMB", -1000, 1000, 0, Display::Bipolar, 0, nullptr},   // the filter envelope onto TIMBRE (CATHODE's ENV > PD, and its wavetable position)
+    {"FINE", -50, 50, 0, Display::Plain, 0, nullptr},   // cents past TUNE's tenths: off centre, a low note's period drifts against CATHODE's (Dark Warehouse Pad)
 };
 constexpr PageDef kPages[] = {
     {"OSC",    Group::Excite, {MODEL, SHAPE, TIMBRE, MORPH, SUB, NOISE, TUNE, VEL_TIMB}},
     {"FILTER", Group::Body,   {CUTOFF, RESO, FTYPE, FENV, FDECAY, KEYTRK, DRIVE, VEL_CUT}},
     {"AMP",    Group::Body,   {ATTACK, DECAY, SUSTAIN, RELEASE, ATK_CURVE, CLIP, GRIT_MIX, GATE}},   // CLIP and GRIT MIX: CATHODE's GRIT stage
-    {"LFO",    Group::Colour, {LFO_RATE, LFO_DEPTH, LFO_DEST, LFO_SHAPE, LFO_FREE, STACK, kNoParam, kNoParam}},
+    {"LFO",    Group::Colour, {LFO_RATE, LFO_DEPTH, LFO_DEST, LFO_SHAPE, LFO_FREE, STACK, FINE, kNoParam}},   // FINE here provisionally (design places it)
     {"OSC 2",  Group::Excite, {O2_LEVEL, O2_SHAPE, O2_TUNE, O2_FINE, SUB_OCT, BANK, O2_BANK, OSC_LEVEL}},   // the CATHODE-compatible depth
-    {"LO-FI",  Group::Colour, {BITS, RATE, LOW_CUT, HI_CUT, GAIN, RING, kNoParam, kNoParam}},   // the band, the crush and the make-up
+    {"LO-FI",  Group::Colour, {BITS, RATE, LOW_CUT, HI_CUT, GAIN, RING, SUB_TUNE, ENV_TIMB}},   // the band, the crush and the make-up
 };
 
 }  // namespace
@@ -1230,6 +1254,7 @@ const Preset kPresets[] = {
     {"CHIP ARP", {kChip,      400,  400, 650,   0,   0, 720,   0,   1000,   0, kLp,        0, 400, 500,   0,   0,    1, 700,   0, 150,  500,  0, kToPitch,  kSine}},
     {"DRAWBAR",  {kAdditive,  300,  550, 700,   0,   0, 600,   0,    900,   0, kLp,        0, 400, 500,   0,   0,    5, 900, 800, 120,  550, 60, kToPitch,  kSine}},
     {"CHOIR",    {kFormant,     0,  500, 150,   0,   0, 480,   0,    800, 100, kLp,       0, 400, 300,   0,   0,  300, 1600, 700, 900,  450, 80, kToPitch,  kSine}},
+    {"PD KEYS",  {kPd,        850,  650,   0,   0,   0, 600,   0,    850, 100, kLp,      200, 300, 400,   0, 200,    1, 700,   0, 250,  500,  0, kToPitch,  kSine}},
 };
 const int kPresetCount = (int)(sizeof kPresets / sizeof kPresets[0]);
 
