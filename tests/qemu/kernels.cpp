@@ -17,6 +17,7 @@
 #include "app/SampleLib.h"
 #include "audio/Instrument.h"
 #include "audio/Resolver.h"
+#include "audio/Sampler.h"
 #include "audio/WaveBanks.h"
 #include "engines/Cathode.h"
 #include "engines/Colour.h"
@@ -412,14 +413,17 @@ audio::Instrument* late = nullptr;
 // earlier block. Anything an engine builds on its first note (K3: CATHODE's PD tables, 36 u) lands here and nowhere else.
 app::Transport firstTp;
 audio::Instrument* first = nullptr;
-audio::Instrument* stressInstrument(app::Transport& tp) {   // the scene from the top on its own instrument
-    static app::SampleLib lib;
-    static app::Project pj __attribute__((section(".sdram")));
-    static int16_t store[app::kFactoryFrames] __attribute__((section(".sdram")));
+app::SampleLib stressLib;
+app::Project stressPj __attribute__((section(".sdram")));
+int16_t stressStore[app::kFactoryFrames] __attribute__((section(".sdram")));
+void stressScene() {   // the stress project and the factory samples, built once (the sampler rows below read them too)
     static bool built = false;
-    if (!built) { app::buildFactorySamples(lib, store, app::kFactoryFrames); app::makeStressProject(pj); built = true; }
+    if (!built) { app::buildFactorySamples(stressLib, stressStore, app::kFactoryFrames); app::makeStressProject(stressPj); built = true; }
+}
+audio::Instrument* stressInstrument(app::Transport& tp) {   // the scene from the top on its own instrument
+    stressScene();
     auto* inst = new audio::Instrument;
-    inst->init(44100.0, pj, tp, lib);   // (the board's rate)
+    inst->init(44100.0, stressPj, tp, stressLib);   // (the board's rate)
     tp.playing = 1;
     tp.playGen = 1;
     return inst;
@@ -436,6 +440,41 @@ void stressLateBlock() {
     late->render(outL, outR, kBlock);
 }
 constexpr int kStressRuns = 600;   // four steps at 140 BPM, two of them locked
+
+// The sampler (audio/Sampler.h), the one sound source no engine row measured (perf audit W7, 2026-12-21). Its hits come from the stress
+// scene's sampled lanes (6-9: KICK_808, SNARE, HAT_CLOSED, CONGA), at the board's rate. sampler.voice and sampler.grit: one hit re-struck
+// every 128 blocks (93 ms, a 16th at 160 BPM) on one voice, so the cutoff sweep (120 ms) never settles; the old hit's 6 ms fade overlaps
+// the new one for 8 blocks in 128. sampler.noteon: the four lanes' note-on work in one block.
+audio::Sampler sampler;
+audio::SampleHit samplerHit;
+int samplerBlock = 0;
+void samplerPrepare(bool grit) {
+    stressScene();
+    sampler.init(44100.0);
+    audio::makeHit(audio::sounds::samplerPages(stressPj, 0, 6), nullptr, 0, 7, 100, 1.0f, stressLib, 44100.0, samplerHit);   // a fifth up: pitched
+    samplerHit.mode = 1;   // gated, so the hit lasts past its sample's one-shot length
+    samplerHit.cutoff = 1200; samplerHit.peak = 9000; samplerHit.q = 2.0f; samplerHit.hpf = 60; samplerHit.drive = 0.3f;   // filtered: LP sweeping down, HP, drive
+    if (grit) {   // GRIT: bits and rate down, companding, the clip, the pitch wandering both ways, an LFO on the cutoff
+        samplerHit.bits = 8; samplerHit.srHz = 11025; samplerHit.compand = 0.5f; samplerHit.clip = 0.4f;
+        samplerHit.drift = 0.3f; samplerHit.wow = 0.3f; samplerHit.lfoHz = 3; samplerHit.lfoDepth = 0.5f;
+    }
+    samplerBlock = 0;
+}
+void samplerRun() {
+    if (samplerBlock++ % 128 == 0) sampler.start(samplerHit, 1, 0);
+    sampler.render(outL, outR, kBlock);
+}
+// sampler.noteon: makeHit (the lane's pages and a locked DECAY into a SampleHit: expf, powf, sinf, cosf today) and start, for the four
+// sampled lanes, as a step that strikes them all does in the interrupt (K3: about 18.9k cycles for four). W8 moves makeHit a step ahead.
+void samplerNoteOnPrepare() { stressScene(); sampler.init(44100.0); }
+void samplerNoteOn() {
+    for (int j = 0; j < 4; ++j) {
+        const app::Lock decay{(uint8_t)(app::lanePageIndex(app::PG_SAMP) * app::kParamsPerPage + 1), 0, (int16_t)(20 + j * 8)};
+        audio::SampleHit h;
+        if (audio::makeHit(audio::sounds::samplerPages(stressPj, 0, 6 + j), &decay, 1, 0, 100, 1.0f, stressLib, 44100.0, h, stressPj.key))
+            sampler.start(h, 4, 0);
+    }
+}
 
 struct Kernel {
     const char* name;
@@ -506,6 +545,9 @@ const Kernel kKernels[] = {
     {"stress.step", [] { if (!stress) stress = stressInstrument(stressTp); }, stressBlock, kStressRuns, true},
     {"stress.first", [] { first = stressInstrument(firstTp); }, [] { first->beginBlock(); first->render(outL, outR, kBlock); }, 1, true, 0},
     {"stress.step.late", [] { if (!late) late = stressInstrument(lateTp); }, stressLateBlock, kStressRuns, true},
+    {"sampler.voice", [] { samplerPrepare(false); }, samplerRun},
+    {"sampler.grit", [] { samplerPrepare(true); }, samplerRun},
+    {"sampler.noteon", samplerNoteOnPrepare, samplerNoteOn},
     {"engine.metal", [] { lane.prepare(engines::metal::kDesc, engines::metal::findPreset("CYMBAL")->v); }, [] { lane.block(); }},
     {"engine.fm", [] { lane.prepare(engines::fm::kDesc, engines::fm::findPreset("BELL")->v); }, [] { lane.block(); }},
     {"engine.fm.chord", [] { lane.prepare(engines::fm::kDesc, engines::fm::findPreset("CHORD")->v); }, [] { lane.block(); }},

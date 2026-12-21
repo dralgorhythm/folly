@@ -351,6 +351,19 @@ static void testLfoShapes() {
     }
 }
 
+// GAIN: make-up after everything else, so +6 dB is twice the output and nothing else moves.
+static void testGain() {
+    std::vector<int16_t> v = plain(prism::kVa);
+    enginehost::Lane A(prism::kDesc, v.data());
+    const std::vector<float> a = enginehost::play(A, {{0, 127, 60}}, ms(200));
+    v[prism::GAIN] = 60;
+    enginehost::Lane B(prism::kDesc, v.data());
+    const std::vector<float> b = enginehost::play(B, {{0, 127, 60}}, ms(200));
+    double d = 0;
+    for (size_t i = 0; i < a.size(); ++i) d = std::fmax(d, std::fabs((double)b[i] - 1.99526 * a[i]));
+    CHECK_IN(d, 0.0, 1e-5, "GAIN 6 dB: the output times 1.995");
+}
+
 // A chord is one voice per note (kChords): three voices of one lane render together, every one alive, the sum clean.
 static void testChord() {
     const std::vector<int16_t> hv = preset("HYPER");
@@ -624,6 +637,7 @@ int main() {
     testBank();
     testStack();
     testLfoShapes();
+    testGain();
     std::printf("prism: %d checks, %d failed\n", gChecks, gFail);
     return gFail ? 1 : 0;
 }
