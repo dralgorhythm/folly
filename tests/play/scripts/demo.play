@@ -1,26 +1,137 @@
-# THE DEMO SET play-through (D02 #177, research/demo-plan.md section 1): the skeleton on the v10 model, one pass of each 4-bar Ground.
-# Ground 1 "loose", 1b "build" (clap and stab in), 2 "break" (no kick, the relative major), 3 "tight". Each is queued with PLAY's PATTERN
-# knob a bar ahead. FILL is held through the last bar of the break and lets go on the drop. Lanes on a world (RIDE, PERC, TOM, BELL) are
-# silent until worlds are wired into lanes (W00), and every Ground plays at the project's tempo until Grounds carry their own (both land
-# as manifest lines on this golden). D03 and D04 grow the script toward the full 88-bar set.
+# THE DEMO SET play-through (D04 #179, research/demo-plan.md section 1): the whole 88-bar set, one player, about 25 gestures.
+# Ground 1 "loose" (100, swung) bars 1-32; 1b "build" (116) 33-48; 2 "break" (116, no kick) 49-64; 3 "tight" (124, straight) 65-88. Every tempo
+# change lands on a FILL drop. Key names are the code's (kKeyNames): on the panel, Spare is the unmarked HAND key, Step is TEMP, Add is PRINT (●),
+# Rec is REC, Grit opens COLOUR, Lane is HOME. tests/play/test_demo_feel.cpp scores the feel tests on this same run.
 project demo
 seed 1
-bars 16
-1.1.0 key Play tap          # Ground 1 plays: kick, hats and the bass on the first step
+bars 88
+1.1.0 key Play tap          # alive at once: kick, lopsided hats, the bass on the first step (feel 1)
 1.2.0 shot opening
-4.1.0 key Shift down              # Ground 1b next
-4.1.0 key Right tap          # (SHIFT + the arrow: the Ground, design L9; was the T4 PATTERN knob)
-4.1.0 key Shift up
-5.2.0 shot build
-8.1.0 key Shift down              # Ground 2 next
-8.1.0 key Right tap          # (SHIFT + the arrow: the Ground, design L9; was the T4 PATTERN knob)
-8.1.0 key Shift up
-9.2.0 shot break
-12.1.0 key Shift down             # Ground 3 next
-12.1.0 key Right tap          # (SHIFT + the arrow: the Ground, design L9; was the T4 PATTERN knob)
-12.1.0 key Shift up
-12.1.0 key Fill down        # FILL through the break's last bar ...
-12.2.0 shot fill
-13.1.10 key Fill up         # ... let go on the drop: 13.1 drops (the bar line, not the hand)
-13.2.0 shot tight
-16.1.0 shot end
+5.2.4 lane 2 tap
+5.4.4 lane 2 tap
+6.2.4 lane 2 tap
+6.4.4 lane 2 tap
+7.1.0 key Rec down          # REC held: what the lane key plays becomes CLAP's steps, timing kept (feel 2)
+7.2.4 lane 2 tap
+7.4.4 lane 2 tap
+8.2.4 lane 2 tap
+8.4.0 key Shift down
+8.4.0 lane 4 tap
+8.4.0 key Shift up
+8.4.0 key Mute tap        # RIDE in on 9.1 (Fireflies)
+8.4.0 key Shift down
+8.4.0 lane 9 tap
+8.4.0 key Shift up
+8.4.0 key Mute tap        # BELL in on 9.1 (Fireflies), scattered
+8.4.4 lane 2 tap
+8.4.90 key Rec up
+9.2.0 shot worlds-in
+16.4.0 key Spare down        # HAND held: Fireflies Wake lands on 17.1 and ramps COUPLING over 8 bars
+16.4.0 lane 1 tap
+16.4.0 key Spare up
+20.1.0 shot waking
+24.4.48 key Shift down
+24.4.48 lane 9 tap
+24.4.48 key Shift up
+24.4.48 key Add tap          # ● with BELL selected: PRINT keeps bars 21-24 as BELL's steps (feel 5)
+24.4.60 key Shift down
+24.4.60 lane 5 tap
+24.4.60 key Shift up
+24.4.60 key Mute tap        # PERC in on 25.1 (Sandpile grains)
+24.4.60 key Shift down
+24.4.60 lane 6 tap
+24.4.60 key Shift up
+24.4.60 key Mute tap        # TOM in on 25.1 (Sandpile slips)
+25.2.0 shot two-worlds
+31.3.0 key Fill down        # FILL from beat 3 ...
+32.1.0 key Shift down        # Ground 1b next (SHIFT + ▷: the Ground after, design L9)
+32.1.0 key Right tap
+32.1.0 key Shift up
+32.4.90 key Fill up         # ... the drop on 33.1 into 1b at 116 (feel 4)
+33.2.0 shot build
+37.1.0 key Step down        # TEMP held: wreck the STAB (feel 3) ...
+37.1.0 key Shift down
+37.1.0 lane 8 tap
+37.1.0 key Shift up
+37.1.0 key Grit tap         # COLOUR
+37.2.0 turn 0 30            # FILTER
+37.4.0 turn 1 40            # RESO
+38.2.0 turn 7 50            # DELAY
+39.1.0 turn 0 -60
+39.2.0 shot wreck
+39.4.80 key Step up         # ... let go: everything punches home on the next 16th
+40.1.0 key Lane tap         # HOME
+44.4.0 key Spare down        # HAND held: the Dare Nothing on the One lands on 45.1 (feel 6)
+44.4.0 lane 2 tap
+44.4.0 key Spare up
+47.3.0 key Fill down
+47.4.0 key Spare down        # HAND held: the Dare lifts on 48.1
+47.4.0 lane 2 tap
+47.4.0 key Spare up
+48.1.0 key Shift down        # Ground 2 next (SHIFT + ▷: the Ground after, design L9)
+48.1.0 key Right tap
+48.1.0 key Shift up
+48.4.90 key Fill up         # drop on 49.1 into the break: no kick
+49.2.0 shot break
+55.3.0 key Shift down       # SHIFT + FILL: drain to Break by 56.1 ...
+55.3.0 key Fill down
+55.3.0 key Shift up
+56.3.0 key Fill up          # ... back on 57.1
+57.1.0 lane 6 tap          # TOM by hand
+57.3.48 lane 6 tap
+58.2.24 lane 6 tap
+59.1.0 lane 6 tap
+59.4.0 lane 6 tap
+60.2.48 lane 6 tap
+63.1.0 key Shift down        # Ground 3 next (SHIFT + ▷: the Ground after, design L9)
+63.1.0 key Right tap
+63.1.0 key Shift up
+63.1.0 key Fill down        # FILL held two bars: Peak, the plateau ...
+64.2.0 shot plateau
+64.4.90 key Fill up         # ... the drop on 65.1 into Ground 3 at 124, straight
+65.2.0 shot tight
+72.4.0 key Spare down        # HAND held: Chop It Up lands on 73.1
+72.4.0 lane 3 tap
+72.4.0 key Spare up
+73.2.0 shot chopped
+80.4.0 key Spare down        # HAND held: Fireflies Wake lifts on 81.1
+80.4.0 lane 1 tap
+80.4.0 key Spare up
+80.4.0 key Shift down
+80.4.0 lane 1 tap
+80.4.0 key Shift up
+80.4.0 key Mute tap        # the outro: the kick goes first, the pump keeps breathing
+81.4.0 key Shift down
+81.4.0 lane 3 tap
+81.4.0 key Shift up
+81.4.0 key Mute tap
+81.4.0 key Shift down
+81.4.0 lane 2 tap
+81.4.0 key Shift up
+81.4.0 key Mute tap
+82.4.0 key Shift down
+82.4.0 lane 4 tap
+82.4.0 key Shift up
+82.4.0 key Mute tap
+82.4.0 key Shift down
+82.4.0 lane 5 tap
+82.4.0 key Shift up
+82.4.0 key Mute tap
+83.4.0 key Shift down
+83.4.0 lane 6 tap
+83.4.0 key Shift up
+83.4.0 key Mute tap
+83.4.0 key Shift down
+83.4.0 lane 7 tap
+83.4.0 key Shift up
+83.4.0 key Mute tap
+84.4.0 key Shift down
+84.4.0 lane 8 tap
+84.4.0 key Shift up
+84.4.0 key Mute tap
+84.4.0 key Shift down
+84.4.0 lane 10 tap
+84.4.0 key Shift up
+84.4.0 key Mute tap        # the printed BELL alone from 85.1
+86.2.0 shot bell-alone
+88.4.0 key Stop tap
