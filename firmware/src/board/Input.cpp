@@ -153,7 +153,15 @@ void Input::drain(app::Ui& ui) {
         core::InputEvent& e = s.ev;
         if (clock_) e.block = clock_(s.cycles, &e.frame);
         switch (e.kind) {
-            case InputKind::KeyDown: ui.keyDown((Key)e.id); break;
+            case InputKind::KeyDown: {
+                const bool starts = (Key)e.id == Key::Play && !ui.transport().playing;
+                ui.keyDown((Key)e.id);
+                if (starts && ui.transport().playing) {
+                    const uint32_t waited = perf::cycles() - s.cycles;
+                    if (waited > stats_.maxPlayCycles) stats_.maxPlayCycles = waited;
+                }
+                break;
+            }
             case InputKind::KeyUp: ui.keyUp((Key)e.id); break;
             case InputKind::LaneDown: ui.layerDown(e.id, e.block, e.frame); break;
             case InputKind::LaneUp: ui.layerUp(e.id); break;
