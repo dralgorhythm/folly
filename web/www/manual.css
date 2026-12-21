@@ -34,10 +34,8 @@ b.scr{font:700 .84em/1.3 var(--mono);color:var(--white);letter-spacing:.02em}
 .cover h1{font-size:calc(var(--t3)*2);line-height:112px;margin:0}
 .cover .sub{font-size:var(--t2);line-height:40px;color:var(--white);margin:0;background:#000;display:inline-block;padding:0 12px}
 .cover .ver{display:inline-block;font-size:var(--t2);line-height:44px;color:var(--k);background:var(--orange);padding:0 16px}
-.cover .foot2{font-size:var(--t1);line-height:28px;color:var(--ice);background:#000;display:inline-block;padding:0 8px}
 .part{text-align:center;padding:48px 16px;margin:32px 0;background:var(--navy)}
 .part h1,.part h2{font-size:calc(var(--t3)*2);line-height:112px;color:var(--orange);margin:0}
-.part .bandimg{margin:0 -16px 32px}
 .part p{font:var(--t2)/40px var(--face);margin:8px auto;color:var(--white);max-width:none}
 .pdf-get{margin:24px 0}
 
@@ -72,8 +70,6 @@ b.scr{font:700 .84em/1.3 var(--mono);color:var(--white);letter-spacing:.02em}
 .side .say p{margin:0 0 8px}
 .side .say ul,.side .say ol{padding-left:18px;margin:0 0 8px}
 .side .say li{margin:0 0 4px}
-.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin:16px 0 24px}
-.pair figure{margin:0}
 .fig{background:var(--k);padding:10px;margin:16px 0 24px;break-inside:avoid;box-shadow:0 -3px 0 var(--steel),0 3px 0 var(--steel),-3px 0 0 var(--steel),3px 0 0 var(--steel)}
 .tip,.warn{background:var(--navy);padding:8px 14px;margin:12px 0 16px;border-left:8px solid var(--cyan);break-inside:avoid}
 .warn{border-left-color:var(--orange)}
@@ -132,16 +128,10 @@ kbd.k b{color:var(--ice)}
 .panel .nm{font-size:22px;fill:var(--orange)}
 
 /* the small images in the lesson list */
-.lessons{columns:2;column-gap:24px;margin:0 0 12px;padding-left:24px}
-.lessons li{break-inside:avoid}
-.tree{font:400 14px/21px var(--mono);white-space:pre;background:var(--k);padding:10px 14px;margin:12px 0 20px;color:var(--ice);overflow:auto;break-inside:avoid}
-.tree b{color:var(--orange);font-weight:700}
-.tree i{color:var(--steel);font-style:normal}
-.licence{font:400 12px/17px var(--mono);white-space:pre-wrap;background:var(--k);padding:10px 14px;color:var(--ice);margin:8px 0 16px}
 
 @media screen and (max-width:860px){
-  .side,.pair{grid-template-columns:minmax(0,1fr)}
-  .toc,.lessons{columns:1}
+  .side{grid-template-columns:minmax(0,1fr)}
+  .toc{columns:1}
   .doc .knobs ul{grid-template-columns:repeat(2,minmax(0,1fr))}
   .doc .knobs li.no{display:none}
   .panel{overflow-x:auto}
@@ -167,8 +157,6 @@ kbd.k b{color:var(--ice)}
   .doc li{margin:0 0 2.5pt}
   .doc ul,.doc ol{padding-left:14pt;margin:0 0 6pt}
   .lead{font-size:11.5pt;line-height:16pt}
-  .cols{column-count:2;column-gap:7mm}
-  .cols>h3:first-child,.cols>h4:first-child{margin-top:0}
   .doc code{font-size:8.6pt}
   kbd.k,kbd.kn{font-size:7.6pt;line-height:10.5pt;box-decoration-break:clone}
   b.scr{font-size:8.4pt}
@@ -178,11 +166,9 @@ kbd.k b{color:var(--ice)}
   .cover h1{font-size:112pt;line-height:112pt}
   .cover .sub{font-size:28pt;line-height:32pt}
   .cover .ver{font-size:28pt;line-height:34pt}
-  .cover .foot2{font-size:14pt;line-height:18pt}
   .part{margin:0 0 7mm;padding:0;break-before:page;break-after:avoid}
   .part h1,.part h2{font-size:56pt;line-height:60pt}
   .part p{font-size:28pt;line-height:32pt;margin:8pt 0}
-  .part .bandimg{margin:0 0 24pt}
   .part .bars{display:none}
 
   .ch{margin:0 0 9mm}
@@ -199,7 +185,6 @@ kbd.k b{color:var(--ice)}
   .toc .pn{display:inline;font-family:var(--mono);color:var(--cyan);font-size:8.6pt}
   .toc h4{margin:6pt 0 2pt}
   .pref{display:inline}
-  .tocband{margin-top:10mm}
 
   .shot figcaption,.fig figcaption{font-size:8.2pt;line-height:11pt;padding:2pt 0 0}
   .shot .fr{box-shadow:none;outline:.8pt solid var(--steel);margin:0}
@@ -208,7 +193,6 @@ kbd.k b{color:var(--ice)}
   .side .say p{margin:0 0 3pt}
   .side .say ul,.side .say ol{padding-left:10pt;margin:0 0 3pt}
   .side .say li{margin:0 0 1.5pt}
-  .pair{gap:3mm;margin:6pt 0 9pt;break-inside:avoid}
   .fig{padding:2.5mm;margin:6pt 0 9pt;box-shadow:none;outline:.8pt solid var(--steel)}
   .tip,.warn{padding:4pt 8pt;margin:5pt 0 7pt;border-left-width:2mm;font-size:9.4pt;line-height:13pt}
   .tip b.h,.warn b.h{font-size:14pt;line-height:15pt}
@@ -221,9 +205,6 @@ kbd.k b{color:var(--ice)}
   table.ref td.nm{font-size:7.6pt;line-height:11.8pt;white-space:normal}
   table.ref tr,.doc .knobs,.shot,.side{break-inside:avoid}
   table.ref td.rng,table.ref td.def{font-size:7.2pt;line-height:11.8pt}
-  .lessons{padding-left:14pt;column-gap:6mm}
-  .tree{font-size:8.2pt;line-height:11.6pt;padding:6pt 8pt;margin:5pt 0 8pt}
-  .licence{font-size:6.8pt;line-height:9.4pt;padding:6pt 8pt}
   .doc .knobs{margin:5pt 0 8pt}
   .doc .knobs ul{gap:2pt}
   .doc .knobs li{margin:0;padding:2pt 5pt 3pt;font-size:8.4pt;line-height:11pt;border-width:1.5pt}
@@ -233,7 +214,6 @@ kbd.k b{color:var(--ice)}
   .scroll{overflow:visible;margin:4pt 0 8pt}
   .doc .shot{max-width:135mm}
   .doc .side .shot{max-width:none}
-  .nb{break-before:page}
 }
 @page{size:A4;margin:15mm 15mm 14mm;background:#0e0838;
   @top-left{content:"FOLLY";font:400 14pt "Jersey 10",monospace;color:#ff8a30;vertical-align:bottom;padding-bottom:2.5mm}
