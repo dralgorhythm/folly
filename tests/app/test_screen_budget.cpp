@@ -42,6 +42,15 @@ const std::vector<View>& budgetViews() {
         {"STEP playhead", [](Rig& r) { r.stepNext(); }, nullptr},
         {"tracker playhead", [](Rig& r) { for (int i = 0; i < 3; ++i) r.stepNext(); }, nullptr},
         {"FILTER turn", [](Rig& r) { r.soundPage(PG_FLT1); }, [](Rig& r, int f) { r.ui->turn(0, (f / 8) % 2 ? -1 : 1); }},
+        // PRISM's pages on a lane that plays: the wave swells with each note, the filter opens and falls back, a bead rides the envelope and the LFO
+        {"PRISM osc", [](Rig& r) { r.prism(Key::Flt1, 0, {{px::O2_LEVEL, 500}, {px::SUB, 400}, {px::DECAY, 400}, {px::SUSTAIN, 0}}); }, nullptr},
+        {"PRISM osc 2", [](Rig& r) { r.prism(Key::Flt1, 1, {{px::O2_LEVEL, 500}, {px::SUB, 400}, {px::DECAY, 400}, {px::SUSTAIN, 0}}); }, nullptr},
+        {"PRISM voice", [](Rig& r) { r.prism(Key::Flt1, 2, {{px::MODEL, px::kSupersaw}, {px::STACK, 4}, {px::DECAY, 400}, {px::SUSTAIN, 0}}); }, nullptr},
+        {"PRISM filter", [](Rig& r) { r.prism(Key::Flt2, 0, {{px::CUTOFF, 400}, {px::RESO, 600}, {px::FENV, 500}}); }, nullptr},
+        {"PRISM amp", [](Rig& r) { r.prism(Key::Flt2, 1, {{px::DECAY, 400}, {px::SUSTAIN, 0}}); }, nullptr},
+        {"PRISM filter 2", [](Rig& r) { r.prism(Key::Flt2, 2, {{px::CUTOFF, 400}, {px::RESO, 600}, {px::FENV, 500}, {px::F2_TYPE, 2}, {px::F2_RESO, 600}}); }, nullptr},
+        {"PRISM mod", [](Rig& r) { r.prism(Key::Grit, 1, {{px::LFO_DEPTH, 600}}); }, nullptr},
+        {"PRISM grit", [](Rig& r) { r.prism(Key::Grit, 2, {{px::BITS, 4}, {px::RATE, 60}, {px::DECAY, 400}, {px::SUSTAIN, 0}}); }, nullptr},
         // WORLD (U04): the demo set's Ground 1, from a lane that taps Fireflies (slot A) and one that taps Sandpile (B); the scene over its backdrop
         {"WORLD fireflies", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(3); r.ui->layerUp(3); r.key(Key::Osc1); }, nullptr},
         {"WORLD sandpile", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(4); r.ui->layerUp(4); r.key(Key::Osc1); }, nullptr},

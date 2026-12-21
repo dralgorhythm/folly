@@ -10,6 +10,8 @@
 // of one frame agrees, and the eight knob cells, described once. Ui::frame() fills it after settle(); gfx::drawScreen() reads it and never the volatile
 // Transport or the engine roles. It holds exactly what the renderer reads today: a new view extends it with the inputs it needs and nothing more
 // (.claude/skills/viewport-redesign). Not atomic against the interrupt (a copy mid-step can mix two steps' fields); one frame later it is right again.
+namespace audio { class WaveBanks; }
+
 namespace app {
 
 // The Transport fields the screen draws, as plain values (app/Transport.h has the meaning of each).
@@ -27,6 +29,8 @@ struct UiFrameState {
     int degradeLevel = 0;       // ladder steps the CPU governor has applied (0 while it is off)
     int active = -1;            // the knob being turned (its capsule lights: design 5), -1 none
     bool shiftMap = false;      // SHIFT held alone: the panel map over the page (C2)
+    uint32_t hitAgeMs = 0;      // since the selected lane last played a note
+    const audio::WaveBanks* banks = nullptr;   // PRISM's card banks (the sound pages' waves), null: none
     bool hand = false;          // HAND held: the hand over the page (gfx drawHand)
 };
 
