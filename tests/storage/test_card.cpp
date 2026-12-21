@@ -1543,6 +1543,8 @@ static void testKeepWhilePlaying() {
         CHECK(board::card.keepWork(*pj, {3, 3, true}, *lib) && resumed(p) == 3);
     }
     CHECK(problems(false) == 0);
+}
+
 // Two crashes in a row: the kept song is copied where the next keep does not reach it (release review A9), whatever the power does meanwhile
 static void testWorkSetAside() {
     baseCard();

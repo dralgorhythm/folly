@@ -1054,9 +1054,10 @@ void Ui::startedOn(const WorkPlace& at) {
     loadedSlot_ = at.slot >= 0 && !cardSlots_.has(at.slot) ? kNoSlot : at.slot;
     loadedStarter_ = starter_ = clampi(at.starter, 0, starterCount() - 1);
     markSaved();
-    keptMark_ = saveMark_;
+    keptMark_ = playMark_ = saveMark_;
     keptSlot_ = loadedSlot_;
     keptEdited_ = at.edited;
+    unsaved_ = at.edited;
     if (at.edited) saveMark_ = ~saveMark_;   // (what the slot holds is not this)
 }
 
@@ -1071,8 +1072,19 @@ void Ui::keepPlaying(uint32_t now) {
     playKeepAt_ = now;
     const Project& song = clean();
     const uint32_t mark = projectMark(song);
-    if (mark == playMark_ || mark == keptMark_) return;
-    if (card_.keepPlaying(song, {(int16_t)loadedSlot_, (int16_t)loadedStarter_, mark != saveMark_})) playMark_ = mark;
+    if (mark == playMark_) return;
+    if (card_.keepPlaying(song, {(int16_t)loadedSlot_, (int16_t)loadedStarter_, mark != saveMark_})) {
+        playMark_ = mark;
+        keptMark_ = ~mark;   // the files are changing under what the last stop kept: the next stop writes, whatever became of this
+    }
+}
+
+void Ui::lookUnsaved(uint32_t now) {
+    if (!unsavedDue_ || now - touchedAt_ < kKeepMs) return;
+    unsavedDue_ = false;
+    if (edited() == unsaved_) return;
+    unsaved_ = !unsaved_;
+    dirty();
 }
 
 void Ui::keepWork(uint32_t now) {
@@ -1090,7 +1102,7 @@ void Ui::keepWork(uint32_t now) {
     const bool is = mark != saveMark_;
     if (mark == keptMark_ && loadedSlot_ == keptSlot_ && is == keptEdited_) return;
     if (card_.keepWork(song, {(int16_t)loadedSlot_, (int16_t)loadedStarter_, is})) {
-        keptMark_ = mark;
+        keptMark_ = playMark_ = mark;
         keptSlot_ = loadedSlot_;
         keptEdited_ = is;
         keepFailed_ = false;
@@ -1405,7 +1417,7 @@ void Ui::tick() {
     if (fillRepost_) postFill(fillHold_);
     const uint32_t now = clock_.nowMs();
     tp_.startRow = -1;
-    if (!exportSess_.running()) keepWork(now);
+    if (!exportSess_.running()) { lookUnsaved(now); keepWork(now); }
     switch (exportSess_.pump()) {
         case ExportSession::Pump::Idle: break;
         case ExportSession::Pump::Running: return;
