@@ -85,6 +85,7 @@ inline constexpr LockMap kLocks[] = {
     {F2_TECHNO_L4, 25, 76, 8, 603},
     {F2_TECHNO_L4, 25, 88, 8, 688},
     {F2_TECHNO_L4, 25, 104, 8, 803},
+    {F2_TECHNO_L4, 25, 104, 36, 9500},
     {F2_TECHNO_L4, 49, 62, 12, 435},
     {F2_TECHNO_L4, 49, 62, 17, 518},
     {F3_MASCHINE_L1, 25, 42, 8, 359},
@@ -101,6 +102,7 @@ inline constexpr LockMap kLocks[] = {
     {F3_MASCHINE_L4, 25, 86, 8, 674},
     {F3_MASCHINE_L4, 25, 98, 8, 760},
     {F3_MASCHINE_L4, 25, 110, 8, 846},
+    {F3_MASCHINE_L4, 25, 110, 36, 9500},
     {F3_MASCHINE_L4, 49, 12, 12, 33},
     {F3_MASCHINE_L4, 49, 12, 17, 16},
     {F3_MASCHINE_L4, 49, 90, 12, 959},
@@ -120,7 +122,9 @@ inline constexpr LockMap kLocks[] = {
     {STRESS_L1, 25, 70, 8, 560},
     {STRESS_L1, 25, 90, 8, 703},
     {STRESS_L1, 25, 100, 8, 774},
+    {STRESS_L1, 25, 100, 36, 9500},
     {STRESS_L1, 25, 110, 8, 846},
+    {STRESS_L1, 25, 110, 36, 9500},
 };
 
 }  // namespace app::factory_prism

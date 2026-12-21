@@ -107,10 +107,12 @@ option(DBOY_SEQ_WARM "Sequencer: ask the cache for the next step's records a blo
 option(DBOY_PLATE_PREFETCH "PLATE reverb: hint every cache line the next block reads or writes (#361; staged for a board A/B, output unchanged)" OFF)
 option(DBOY_PLATE_FUSE "PLATE reverb: run the two arms in one loop so their FP chains overlap (perf audit W9a; staged for a board A/B, output unchanged)" OFF)
 option(DBOY_SESSION_K3B "Board K3B build: starts on 'K3 done' (link with the K3B itcm_functions.ld in the build dir)" OFF)
+option(DBOY_SESSION_K6C "Board K6C build: starts on 'K6B done' (link with the K6C itcm_functions.ld in the build dir)" OFF)
 target_compile_definitions(dboy_cathode.elf PRIVATE
     USE_HAL_DRIVER STM32H723xx $<$<CONFIG:Debug>:DEBUG>
     DBOY_SEQ_CYCLES=$<BOOL:${DBOY_SEQ_CYCLES}>   # the sequencer's per-block split (app/Sequencer.h): board-session builds only (K3 on)
     DBOY_SESSION_K3B=$<BOOL:${DBOY_SESSION_K3B}>   # board K3B: follows K3 on the card (board/Session.cpp)
+    DBOY_SESSION_K6C=$<BOOL:${DBOY_SESSION_K6C}>   # board K6C: follows K6B on the card
     DBOY_SEQ_WARM=$<BOOL:${DBOY_SEQ_WARM}>   # app/Sequencer.cpp warmNext (W5)
     DBOY_PLATE_PREFETCH=$<BOOL:${DBOY_PLATE_PREFETCH}>   # fx/FxPlate.cpp prefetch hints (#361)
     DBOY_PLATE_FUSE=$<BOOL:${DBOY_PLATE_FUSE}>   # fx/FxPlate.cpp arms in one loop (W9a)
