@@ -102,7 +102,6 @@ class Card {
     bool slotInfo(int slot, app::SlotInfo& out);
     bool saveSlot(int slot, const app::Project& pj, const app::SampleLib& lib);
     bool loadSlot(int slot, app::Project& pj, app::Project& scratch, const app::SampleLib& lib, int& missing);
-    bool undoSave(int slot);
     bool deleteSlot(int slot);
     // The work in memory, kept over a power-off (design L17): /CATHODE/WORK.DBP and WORK.BAK, taken in turn as a slot's two files are, so a
     // power cut during one leaves the one before it. loadWork: Damaged when there is a file and neither holds up. It uses `pj` and `scratch` both.
@@ -153,7 +152,6 @@ class Card {
     bool writeSlot(int slot, const app::Project& pj, const app::SampleLib& lib, const app::WorkPlace* at);
     bool readSlot(int slot, app::Project& pj, app::Project& scratch, const app::SampleLib& lib, int& missing, app::WorkPlace* at);
     bool looked_ = false;   // checkCard has run, and nothing was written since
-    uint32_t savedGeneration_[app::kCardSlots + 1] = {};   // what undoSave may take back: the save this session made, and nothing else
     // the sample cache: one SDRAM block filled from the start, emptied as a whole (sized from what SDRAM has left)
     int16_t* cache_ = nullptr;
     size_t cacheFrames_ = 0, cacheUsed_ = 0;

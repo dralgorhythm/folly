@@ -144,25 +144,16 @@ static void testSaves() {
     SlotInfo info;
     CHECK(board::card.slotInfo(2, info));
     CHECK(info.bpm == 65);
-    CHECK(board::card.undoSave(2));     // the save before it comes back
-    CHECK(loaded(2) == 4);
-    CHECK(boot());                      // and stays back
-    CHECK(loaded(2) == 4);
     project(6);
     CHECK(board::card.saveSlot(2, *pj, *lib));
     CHECK(loaded(2) == 6);
-    project(9);                         // a slot that was empty, undone, is empty again
-    CHECK(board::card.saveSlot(3, *pj, *lib));
-    CHECK(board::card.undoSave(3));
-    CHECK(!board::card.slotInfo(3, info));
     CHECK(problems(true) == 0);
-    printf("  card: saves count, undo goes back one\n");
+    printf("  card: saves count\n");
 
-    // both files go, and with them what undo could take back; the slot is as good as new
+    // both files go, and the slot is as good as new
     CHECK(board::card.deleteSlot(2));
     CHECK(!board::card.slotInfo(2, info));
     CHECK(loaded(2) == -1);
-    CHECK(!board::card.undoSave(2));
     CHECK(problems(true) == 0);
     CHECK(boot());
     CHECK(!board::card.slotInfo(2, info));
@@ -219,10 +210,8 @@ static void testSaves() {
     CHECK(board::card.saveSlot(1, *pj, *lib));
     CHECK(!board::card.deleteSlot(1));
     CHECK(loaded(1) == 3);
-    CHECK(board::card.undoSave(1));
-    CHECK(loaded(1) == 2);
 
-    // and the newest that cannot go, once the older has: the undo of its save must not take the last file
+    // and the newest that cannot go, once the older has
     project(4);
     CHECK(board::card.saveSlot(2, *pj, *lib));
     project(5);
@@ -238,7 +227,6 @@ static void testSaves() {
     }
     CHECK(!board::card.deleteSlot(2));
     CHECK(loaded(2) == 5);
-    CHECK(!board::card.undoSave(2));
     CHECK(loaded(2) == 5);
     printf("  card: a delete empties the slot\n");
 
@@ -832,11 +820,9 @@ static void testReviewCases() {
     project(3);
     CHECK(!board::card.saveSlot(0, *pj, *lib));
     sd::faults = sd::Faults{};
-    CHECK(!board::card.undoSave(0));
     CHECK(loaded(0) == 2);
     CHECK(boot());
     CHECK(loaded(0) == 2);
-    CHECK(!board::card.undoSave(0));   // nothing saved since this start: nothing to undo
     CHECK(loaded(0) == 2);
 
     // a fresh card: nothing has made the folder, and a preset can still be saved
@@ -1066,7 +1052,6 @@ static void testAttackCases() {
         CHECK(f_write(&f, "x", 1, &n) == FR_OK);
         CHECK(f_close(&f) == FR_OK);
     }
-    CHECK(!board::card.undoSave(0));
     CHECK(loaded(0) == 2);
 
     // the index a start could not write goes with a project save

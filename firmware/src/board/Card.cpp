@@ -1405,7 +1405,6 @@ bool Card::writeSlot(int slot, const Project& pj, const SampleLib& lib, const Wo
     const uint32_t latest = f[0].generation > f[1].generation ? f[0].generation : f[1].generation;
     current = newest(f);
     slotPath(path, slot, kSlotExt[current == 0 ? 1 : 0]);
-    savedGeneration_[slot] = 0;
     if (f_open(&gFile, path, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return false;
     FileSink sink(gFile);
     bool ok = writeProject(pj, sink, &lib);
@@ -1425,7 +1424,6 @@ bool Card::writeSlot(int slot, const Project& pj, const SampleLib& lib, const Wo
         f_unlink(path);   // what was the project is still the project
         return false;
     }
-    savedGeneration_[slot] = m.generation;
     return true;
 }
 
@@ -1470,25 +1468,6 @@ bool Card::readSlot(int slot, Project& pj, Project& scratch, const SampleLib& li
     return false;
 }
 
-bool Card::undoSave(int slot) {
-    if (!beginWrite()) return false;
-    SlotFile f[2];
-    if (!lookAt(slot, 0, f[0]) || !lookAt(slot, 1, f[1])) return false;
-    const int current = newest(f);
-    // only the save that was made here: after one that failed, the newest file is the only copy there is
-    if (current < 0 || savedGeneration_[slot] == 0 || f[current].generation != savedGeneration_[slot]) return false;
-    char path[32];
-    // and not onto a file that has gone bad: the one being taken back would be the last good copy
-    const int before = current == 0 ? 1 : 0;
-    if (f[before].marked) {
-        slotPath(path, slot, kSlotExt[before]);
-        if (!fileHolds(path, f[before].projectBytes + sizeof(SlotMark), f[before].crc, f[before].projectBytes)) return false;
-    }
-    slotPath(path, slot, kSlotExt[current]);
-    savedGeneration_[slot] = 0;
-    return f_unlink(path) == FR_OK;   // the one before it is the project again, or the slot is empty if the save made it
-}
-
 // The older file goes first: a power cut between the two leaves the project as it was, not the save before it in its place.
 bool Card::deleteSlot(int slot) {
     if (!beginWrite()) return false;
@@ -1510,7 +1489,6 @@ bool Card::deleteSlot(int slot) {
             // a write can fail with the name already off the card. A card that has gone says nothing either way, and then the project is taken to be there
             return mounted() && lookAt(slot, 0, f[0]) && lookAt(slot, 1, f[1]) && newest(f) < 0;
         }
-        savedGeneration_[slot] = 0;   // a save's undo would take the last file now; after a refusal it still has what it had
     }
     return true;
 }

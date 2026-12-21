@@ -311,6 +311,11 @@ constexpr int kLockColour = cap::kSoundParams;                       // key kLoc
 constexpr int kLockStep = kLockColour + cap::kColourParams;          // key kLockStep + i: LockStep i
 constexpr int kLockFx = kLockStep + kLockSteps;                     // key kLockFx + i: effect lock row i (app/ParamIds.h kFxLocks, X10b)
 static_assert(kLockFx + app::kFxLockRows <= 256, "a lock key is a byte");
+// A step's lock on its sound's COLOUR (any parameter but the two sends, which keep PG_FXSEND): run-time keys kRtColourLock + colour::Param.
+// They ride the effects set (app::lockIsFx: fxSet / fxRelease hold them for the step), and the lane's COLOUR follows (audio/Resolver.h colour()).
+constexpr int kRtColourLock = app::kRtFxLock + app::kFxLockRows;
+static_assert(kRtColourLock + cap::kColourParams <= 256, "a run-time COLOUR lock key is a byte");
+inline bool rtColourLock(uint8_t key) { return key >= kRtColourLock && key < kRtColourLock + cap::kColourParams; }
 // StepLock::key is an IN-MEMORY encoding only: never written to a file, a card, a MIDI map or the web schema. Its boundaries are capacity
 // constants (raising cap::kSoundParams moves every key above it) and it does not say whose engine it is. What is stored is the ParamId
 // {unit, index} from lockParam(), or the LockStep value for a step extra; on load, lockKeyOf() maps it back and refuses (drop the lock) a
@@ -526,6 +531,16 @@ struct Project {
     uint8_t kit;       // the factory kit its sounds came from (a Starter's, or one swapped in), 0 none: whose role alternates it scrolls (16.7a)
     uint8_t clock;     // CLOCK, what the sequencer follows: 0 INT, 1 MIDI, 2 SYNC (lim::kClock). In the kit id's alignment: no growth
 };
+// The tempo and swing a Ground plays at: its own, or the project's when it follows (kFollowBpm, kFollowSwing: each on its own). THE one place
+// that says so: the sequencer, the TEMPO and SWING knobs, the exports, the delay's synced time and the MIDI clock out all read these.
+// (`own`: a Ground's bpm or swing field as someone read it earlier; the sequencer holds the playing Ground's from its last step line.)
+inline int bpmOf(const Project& pj, uint16_t own) { return own == kFollowBpm ? pj.bpm : own; }
+inline int swingOf(const Project& pj, uint8_t own) { return own == kFollowSwing ? pj.swing : own; }
+inline int bpmOf(const Project& pj, const Ground& g) { return bpmOf(pj, g.bpm); }
+inline int swingOf(const Project& pj, const Ground& g) { return swingOf(pj, g.swing); }
+// Where TEMPO and SWING write: what is heard. A Ground with its own is turned itself; one that follows turns the project's.
+inline uint16_t& bpmHome(Project& pj, Ground& g) { return g.bpm == kFollowBpm ? pj.bpm : g.bpm; }
+inline uint8_t& swingHome(Project& pj, Ground& g) { return g.swing == kFollowSwing ? pj.swing : g.swing; }
 // Pinned so growth is deliberate (the same on ARM, host and WASM). Lives where today's Project does: main.cpp news two (live and scratch) on
 // the SDRAM heap, 2 x 153,800 B today. Grow either: change the number here and say so in the PR.
 static_assert(sizeof(Ground) == 8616, "v10 Ground size moved: 5,120 B steps + 3,072 B locks + heads and worlds");   // F01: +48 B phrase, ROTATE, RATE in the lane heads (+5 B each, less 2 B of alignment)   // P11: +80 B the locked bits, +4 B alignment   // H02: +50 B harmony in the lane heads, +24 B the progression, +2 B alignment; H03: +1 B STACK/SPREAD, +3 B alignment

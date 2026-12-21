@@ -2136,6 +2136,16 @@ static void testSongExport(SampleLib* lib) {
     const double seconds = (w.size() - 44) / 4 / 44100.0;
     ok(seconds >= 4.0 && seconds < 15.0, "two bars at 120 and a tail: " + std::to_string(seconds));
     ok(wavPeak(w) > 0.02 && wavPeak(w) <= 1.0, "it holds sound");
+    {   // a Ground with its own tempo is as long as it plays (app::bpmOf): at 60 against the project's 120, twice the bars' time
+        pj.grounds[0].bpm = 60;
+        MemFiles slow;
+        ok(run(EXPORT_WAV, slow) == EXPORT_DONE && slow.kept.size() == 1, "a Ground with its own tempo exports");
+        if (slow.kept.size() == 1) {
+            const double own = (slow.kept[0].bytes.size() - 44) / 4 / 44100.0;
+            ok(own >= 8.0 && own < 12.0 && own > seconds + 3.0, "two bars at its own 60 are 8 s and a tail, not the project's 4 s: " + std::to_string(own) + " against " + std::to_string(seconds));
+        }
+        pj.grounds[0].bpm = kFollowBpm;
+    }
     ok(!tp.playing && !tp.songPlaying, "the transport is as it was");
 
     // everything else as it was, with the screen somewhere else than the song
@@ -2591,6 +2601,40 @@ static void testLiveControls(SampleLib* lib) {
 }
 
 
+// A step's COLOUR locks reach the sound (release review A12: they were stored and shown, and only REVERB and DELAY played). Every COLOUR
+// parameter a step can lock is heard on its step and has let go by the lane's next hit. "This setting is audible" (X4) for COLOUR's locks.
+static void testColourLocks(SampleLib* lib) {
+    namespace col = engines::colour;
+    auto rig = [&](InstRig& r, int param, int value) {
+        auto a = laneEd(*r.pj, 0, 0);
+        a.mute = 0; a.eu = 0; a.n = 16;
+        for (auto st : a.st) { st.ov = 0; st.gate = 24; st.nLocks = 0; }
+        a.st[0].ov = 1; a.st[8].ov = 1;
+        if (param >= 0) a.st[0].setLock((uint8_t)(kRtColourLock + param), (int16_t)value);
+        r.tp.playing = 1; r.tp.playGen = 1;
+        r.run(1650);   // 1.2 s: step 0 and, at 1.02 s (118 BPM), step 8
+    };
+    auto energy = [&](const std::vector<float>& x, double t0, double t1) { double s = 0; for (size_t i = (size_t)(t0 * 44100); i < (size_t)(t1 * 44100) && i < x.size(); ++i) s += (double)x[i] * x[i]; return s; };
+    InstRig plain(lib);
+    rig(plain, -1, 0);
+    const double l0 = energy(plain.L, 0.0, 0.12), r0 = energy(plain.R, 0.0, 0.12), l8 = energy(plain.L, 1.02, 1.14), r8 = energy(plain.R, 1.02, 1.14);
+    ok(l0 > 1e-4 && r0 > 1e-4 && l8 > 1e-4, "the plain lane sounds on both steps: " + std::to_string(l0) + " " + std::to_string(l8));
+    struct Case { int param, value; const char* name; };
+    const Case cases[] = {{col::FILTER, -700, "FILTER"}, {col::DRIVE, 1000, "DRIVE"}, {col::LEVEL, -600, "LEVEL"}, {col::PAN, -1000, "PAN"},
+                          {col::BITS, 1000, "BITS"}, {col::RATE, 1000, "RATE"}};
+    for (const Case& c : cases) {
+        InstRig lock(lib);
+        rig(lock, c.param, c.value);
+        double diff = 0, after = 0;
+        for (size_t i = 0; i < (size_t)(0.12 * 44100); ++i) diff += (double)(lock.L[i] - plain.L[i]) * (lock.L[i] - plain.L[i]) + (double)(lock.R[i] - plain.R[i]) * (lock.R[i] - plain.R[i]);
+        for (size_t i = (size_t)(1.02 * 44100); i < (size_t)(1.14 * 44100); ++i) after += (double)(lock.L[i] - plain.L[i]) * (lock.L[i] - plain.L[i]) + (double)(lock.R[i] - plain.R[i]) * (lock.R[i] - plain.R[i]);
+        ok(diff > 0.01 * (l0 + r0), std::string("a step's ") + c.name + " lock is heard on its step: " + std::to_string(diff / (l0 + r0)));
+        ok(after < 1e-6 * (l8 + r8), std::string("and has let go by the lane's next hit (") + c.name + "): " + std::to_string(after / (l8 + r8)));
+        if (c.param == col::PAN) ok(energy(lock.R, 0.0, 0.12) < 1e-6 * r0 && energy(lock.L, 0.0, 0.12) > 0.5 * l0, "PAN hard left: nothing on the right for that step");
+        if (c.param == col::LEVEL) ok(energy(lock.L, 0.0, 0.12) < 1e-6 * l0, "LEVEL at its floor: the step is silent");
+    }
+}
+
 // A step's effects locks reach the sound: the reverb send of one step, the amp's drive of another; and they let go.
 static void testFxLocks(SampleLib* lib) {
     auto rig = [&](InstRig& r, bool lockSend, bool lockAmp) {
@@ -2731,6 +2775,7 @@ int main() {
     testLoopAudio(&lib);
     testMonoPhrase(&lib);
     testFxLocks(&lib);
+    testColourLocks(&lib);
     testSongExport(&lib);
     testLiveControls(&lib);
     printf("%d checks, %d failed\n", checks, fails);
