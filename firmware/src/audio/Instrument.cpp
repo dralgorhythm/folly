@@ -18,7 +18,7 @@ using namespace app;
 namespace snd = sounds;
 
 namespace {
-constexpr float kCathodeHeadroom = 2.0f;    // the synth parts about 8 dB under the drums, as in the mockup; a full chord meets the limiter
+constexpr float kLaneHeadroom = 2.0f;    // the synth parts about 8 dB under the drums, as in the mockup; a full chord meets the limiter
 constexpr float kMasterScale = 0.7f;        // the mockup's master gain law: master / 127 x 0.7
 constexpr float kAuditionLevel = 0.6f;
 
@@ -110,7 +110,7 @@ bool Instrument::queue(const Ev& e) {
 
 void Instrument::endPreview() {
     for (PreviewNote& p : preview_) {
-        if (p.state == 1 && previewPart_ >= 0) endCathode(previewPart_, p.slot, p.gen);
+        if (p.state == 1 && previewPart_ >= 0) endLaneNote(previewPart_, p.slot, p.gen);
         p.state = 2;
         p.midi = -1;
     }
@@ -194,7 +194,7 @@ void Instrument::takeRequests() {
                 }
                 endPreview();
                 for (int p = 0; p < kSounds; ++p) {
-                    for (int k = 0; k < kNotes; ++k) endCathode(p, k);
+                    for (int k = 0; k < kNotes; ++k) endLaneNote(p, k);
                     sampler_[p].stopAll();
                 }
                 audition_.stopAll();
@@ -283,15 +283,13 @@ void Instrument::syncParts() {
     for (int i = 0; i < kSounds; ++i) {
         const core::UnitId kind = snd::kind(*pj_, i);
         const int voices = snd::voices(*pj_, i);
-        const snd::Pages* pages = snd::synthPages(*pj_, i);
-        // a part that changed instrument lets go of what the old one was playing (a CATHODE engine renders its tails out)
+        // a part that changed instrument lets go of what the old one was playing (its tails ring out)
         if (type_[i] != kind) {
             if (type_[i] == core::unit::Sampler) sampler_[i].stopAll();
-            else if (type_[i] != kTypeUnset) for (int k = 0; k < kNotes; ++k) endCathode(i, k);   // CATHODE or an engine row: its notes end (tails ring out)
+            else if (type_[i] != kTypeUnset) for (int k = 0; k < kNotes; ++k) endLaneNote(i, k);   // an engine row: its notes end (tails ring out)
             if (previewPart_ == i) endPreview();
             type_[i] = kind;
         }
-        const int capBefore = cap_[i];
         const bool redo = changed[i] || ladderMoved;
         if (redo) {
             actions_[i] = actionsAt(ladder_.steps, ladder_.count, level_, i);
@@ -312,8 +310,7 @@ void Instrument::syncParts() {
             } else lanes_->bind(i, kind, nullptr, nullptr, 1, laneGen_[i]);   // an id this build lacks: silent
             lanes_->shed(i, shedEngine_[i], shedColour_[i]);   // the governor's detail rungs (CostBridge laneDetails: COLOUR's, then the row's own)
         }
-        // the sound's level (COLOUR LEVEL), and CATHODE's own GLOBAL MASTER (another engine's value at that index is its own)
-        partGain_[i] = snd::level01(*pj_, i) * (kind == core::unit::Cathode ? pages[PG_GLOB][0] / 127.0f : 1.0f);
+        partGain_[i] = snd::level01(*pj_, i);   // the sound's level (COLOUR LEVEL)
         fx_.setDuckAmount(i, i == duckSource_ ? 0.0f : (float)res_.eff(i).colour[engines::colour::DUCK] * 0.001f);   // (what plays, overlays on; the source never ducks itself)
     }
     banksSeen_ = banksGen;
@@ -441,7 +438,7 @@ void Instrument::releaseHeld(MidiHeld& m) {
     e.part = m.part;
     e.note = (uint8_t)m.handle;
     e.gen = m.gen;
-    if (!queue(e)) endCathode(m.part, m.handle, m.gen);
+    if (!queue(e)) endLaneNote(m.part, m.handle, m.gen);
 }
 
 // ---- the clock: what the sequencer follows and what goes out. GLOBAL's CLOCK is a project's, kept the same on every part.
@@ -780,7 +777,7 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
     e.nLocks = (uint8_t)nLocks;
     for (int i = 0; i < nLocks; ++i) e.locks[i] = locks[i];
     queue(e);
-    return kCathodeTag | sentBits | (int32_t)(notes_[p][k].gen << 5) | k;
+    return kLaneTag | sentBits | (int32_t)(notes_[p][k].gen << 5) | k;
 }
 
 void Instrument::noteOff(int part, int32_t handle, int offset) {
@@ -788,7 +785,7 @@ void Instrument::noteOff(int part, int32_t handle, int offset) {
     sendOff((handle >> kSentShift) & 0x3F);
     if (handle & kNoInternal) return;
     handle &= ~(0x3F << kSentShift);
-    if (!(handle & kCathodeTag)) { sampler_[part].release(handle, offset); return; }   // by the handle, not the part's type now
+    if (!(handle & kLaneTag)) { sampler_[part].release(handle, offset); return; }   // by the handle, not the part's type now
     const int k = handle & 31, gen = (handle >> 5) & 0x3FF;
     if (k >= kNotes || !notes_[part][k].used || notes_[part][k].gen != gen) return;
     Ev e{};
@@ -797,7 +794,7 @@ void Instrument::noteOff(int part, int32_t handle, int offset) {
     e.note = (uint8_t)k;
     e.gen = (uint16_t)gen;
     e.offset = (int16_t)offset;
-    if (!queue(e)) endCathode(part, k, gen);   // no room to wait for its sample: end it now rather than never
+    if (!queue(e)) endLaneNote(part, k, gen);   // no room to wait for its sample: end it now rather than never
 }
 
 static bool sameLocks(const app::Lock* a, const app::Lock* b, int n) {
@@ -836,7 +833,7 @@ void Instrument::prebuild() {
     }
 }
 
-void Instrument::startCathode(const Ev& e) {
+void Instrument::startLaneNote(const Ev& e) {
     const int p = e.part;
     Note& n = notes_[p][e.note];
     if (!n.used || n.gen != e.gen) return;
@@ -850,7 +847,7 @@ void Instrument::startCathode(const Ev& e) {
             if (oldest < 0 || o.order < notes_[p][oldest].order) oldest = k;
         }
         if (sounding < cap_[p] || oldest < 0) break;
-        endCathode(p, oldest);
+        endLaneNote(p, oldest);
     }
     float vel = e.vel;
     {   // the C3 lane: the note carries its own values (p-locks over eff, a preview's preset) or plays the lane's patch
@@ -896,7 +893,7 @@ void Instrument::countStart(uint32_t on, uint32_t patch, bool built) {
     if (patch > sec_.patchMax) sec_.patchMax = patch;
 }
 
-void Instrument::endCathode(int part, int k, int gen) {
+void Instrument::endLaneNote(int part, int k, int gen) {
     if (k < 0 || k >= kNotes) return;
     Note& n = notes_[part][k];
     if (!n.used || (gen >= 0 && n.gen != gen)) return;
@@ -905,12 +902,12 @@ void Instrument::endCathode(int part, int k, int gen) {
     n.voice = -1;
 }
 
-void Instrument::renderCathode(int from, int to) {
+void Instrument::renderLanes(int from, int to) {
     if (to <= from) return;
     for (int p = 0; p < kSounds; ++p) {
         {
             if (!lanes_->busy(p)) { lanes_->advance(p, to - from); continue; }
-            lanes_->setGain(p, (useFx_ ? 1.0f : partGain_[p]) * kCathodeHeadroom);
+            lanes_->setGain(p, (useFx_ ? 1.0f : partGain_[p]) * kLaneHeadroom);
             sounding_ |= 1u << p;
             const uint32_t c0 = cyclesFn_ ? cyclesFn_() : 0;
             for (int i = from; i < to; i += EngineLanes::kSeg) lanes_->render(p, outL_[p] + i, outR_[p] + i, to - i < EngineLanes::kSeg ? to - i : EngineLanes::kSeg);
@@ -1007,7 +1004,7 @@ void Instrument::render(float* left, float* right, int frames) {
         }
     }
     const uint32_t ms = msFn_ ? msFn_() : 0;
-    // the sequencer: CATHODE notes come back as events with their offsets; sampler hits are scheduled inside the sampler
+    // the sequencer: engine-lane notes come back as events with their offsets; sampler hits are scheduled inside the sampler
     const uint32_t cSeq = cyclesFn_ ? cyclesFn_() : 0;
     seq_->process(frames, ms);
     if (lanes_) lanes_->setSeed(seq_->runSeed());   // DRIFT's dice follow the run's (a reseed holds from the next PLAY, as the steps' do)
@@ -1042,7 +1039,7 @@ void Instrument::render(float* left, float* right, int frames) {
                 e.note = (uint8_t)pn.slot;
                 e.gen = pn.gen;
                 e.offset = (int16_t)(pn.off > clock_ ? pn.off - clock_ : 0);
-                if (!queue(e)) endCathode(previewPart_, pn.slot, pn.gen);
+                if (!queue(e)) endLaneNote(previewPart_, pn.slot, pn.gen);
                 pn.state = 2;
             }
             live = live || pn.state != 2;
@@ -1056,12 +1053,12 @@ void Instrument::render(float* left, float* right, int frames) {
     for (int i = 0; i < nev_; ++i) {
         const Ev& e = ev_[i];
         const int at = e.offset < 0 ? 0 : e.offset > frames ? frames : e.offset;
-        renderCathode(pos, at);
+        renderLanes(pos, at);
         pos = at;
-        if (e.on) startCathode(e);
-        else endCathode(e.part, e.note, e.gen);
+        if (e.on) startLaneNote(e);
+        else endLaneNote(e.part, e.note, e.gen);
     }
-    renderCathode(pos, frames);
+    renderLanes(pos, frames);
     nev_ = 0;
     // the samplers, each scaled by its part's gain
     const uint32_t cSmp = cyclesFn_ ? cyclesFn_() : 0;

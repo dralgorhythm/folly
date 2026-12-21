@@ -5,7 +5,6 @@
 #include <string.h>
 
 #include "Global.h"
-#include <nemesis/dsp/ForkConfig.h>
 #include "app/FactoryPhrases.h"
 #include "app/Fmt.h"
 #include "app/Model.h"

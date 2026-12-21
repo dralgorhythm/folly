@@ -172,7 +172,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void clearPeaks() { peak_[0] = peak_[1] = 0.0f; }
 
    private:
-    // A note on a CATHODE part. Every allocation of a slot gets a new generation; an event or a handle that names an older
+    // A note on an engine lane. Every allocation of a slot gets a new generation; an event or a handle that names an older
     // generation does nothing (the slot has been reused).
     struct Note {
         bool used = false, live = false, preview = false;
@@ -182,8 +182,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
         uint32_t order = 0;
     };
     static constexpr int kNotes = 24;
-    static constexpr int32_t kCathodeTag = 1 << 30;   // a CATHODE note's handle (a sampler hit's handle has this bit clear)
-    // a CATHODE note event waiting for its sample inside the block
+    static constexpr int32_t kLaneTag = 1 << 30;   // an engine-lane note's handle (a sampler hit's handle has this bit clear)
+    // an engine-lane note event waiting for its sample inside the block
     struct Ev {
         uint8_t on, part, note;   // note: index into notes_[part]
         uint8_t live;             // 1: a key, MIDI or a preview (no musical tick: DRIFT draws from the lane's clock)
@@ -204,7 +204,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
         bool used = false;
         uint8_t ch = 0, note = 0, part = 0;
         bool cathode = false;
-        int32_t handle = -1;      // a sampler hit's handle, or a CATHODE note's slot
+        int32_t handle = -1;      // a sampler hit's handle, or an engine-lane note's slot
         uint16_t gen = 0;
         bool sustained = false;   // its key is up, and the pedal holds it
     };
@@ -238,10 +238,10 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void syncParts();
     int allocNote(int part, int midi, bool live, bool preview);   // a slot, or -1
     bool queue(const Ev& e);
-    void startCathode(const Ev& e);
-    void endCathode(int part, int note, int gen = -1);
+    void startLaneNote(const Ev& e);
+    void endLaneNote(int part, int note, int gen = -1);
     void endPreview();
-    void renderCathode(int from, int to);
+    void renderLanes(int from, int to);
     int heldNotes(int part) const;
     void applyVoicePatch(int part, int v, float vel01);
     void countStart(uint32_t onCycles, uint32_t patchCycles, bool built);   // a note start's cycles into sec_ (board sessions)   // brings voice v to the patch its note plays with
@@ -279,9 +279,9 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     const WaveBanks* banks_ = nullptr;
     uint32_t banksSeen_ = 0;        // WaveBanks::gen() as the last block saw it
     VoicePool voicePool_;                   // the synth voices the lanes share (cap::kVoices)
-    EngineLanes* lanes_ = nullptr;          // the C3 host (made in init: SDRAM heap on the board, ~9 KB): each CATHODE sound plays its engine row on its lane
+    EngineLanes* lanes_ = nullptr;          // the C3 host (made in init: SDRAM heap on the board, ~9 KB): each synth sound plays its engine row on its lane
     engines::ModIn mod_[app::kSounds] = {}; // each sound's bend, wheel and pressure, as its lane reads them
-    uint32_t laneGen_[app::kSounds] = {};   // moves when a CATHODE sound's values or the tables move: its lane recompiles
+    uint32_t laneGen_[app::kSounds] = {};   // moves when a sound's values or the banks move: its lane recompiles
     ListenHost listens_;                    // LISTEN (U05 #160): each lane's four columns into its ModIn::listen[], once a block
     uint16_t lastBarPos_ = 0;               // world zero's bar position at the last block that read it (a fall is a bar line)
     bool barPosValid_ = false;              // the last block read it (else no bar line is claimed)
