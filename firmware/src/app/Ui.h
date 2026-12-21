@@ -23,6 +23,7 @@
 #include "app/modes/Views.h"
 #include "app/modes/ListenMode.h"
 #include "app/modes/WorldMode.h"
+#include "midi/ControlMap.h"
 
 // The panel's behaviour: modes, the eight knob bindings, the keys, p-locks, undo, toasts. A port of the mockup's S object, bindings(),
 // pressKey(), layerDown()/layerUp() and their helpers; the toasts say the same words. It edits the Project in place and talks to the
@@ -57,6 +58,7 @@ class Ui : public Panel, public ViewSource {
     void layerDown(int i, uint32_t block, uint16_t frame);   // as stamped in the key interrupt (S07): a lane key that plays plays on that sample
     void layerUp(int i);
     void turn(int encoder, int detents);
+    void midiControl(const midi::Control& c);   // MIDI DIN control (#400, midi/ControlMap.h), from the main loop; the body is app/UiMidi.cpp
     void tick();                         // timers: the long press, transport events from the sequencer
 
     // ---- what the screen and the LEDs read
@@ -129,6 +131,11 @@ class Ui : public Panel, public ViewSource {
     void browseReselect(int id) override { for (int i = 0; i < browseMode_.count(); ++i) if (browseMode_.item(i) == id) browseMode_.setIdx(i); }
     int browseIdx() const { return browseMode_.idx(); }
     int browseLoaded(int part) const { return loaded_[part]; }
+    bool browseKits() const { return browseMode_.kits(); }                             // BROWSE lists KITS
+    const char* browseKitName(int row) const { return browseMode_.kitName(row); }
+    bool browseKitOnCard(int row) const { return browseMode_.kitOnCard(row); }
+    int browseKitOn() const { return browseMode_.kitOn(); }                             // the KITS row last swapped in (-1: none)
+    bool browseKitWaiting() const { return browseMode_.kitWaiting(); }                 // ... and it has not landed yet
     int songRow() const { return 0; }   // no SONG screen since L11 (the web state still reads it until X07)
     bool autoDegrade() const { return autoDegrade_; }
     const char* toast() const { return toasts_.toast(clock_.nowMs()); }   // null when no toast is showing

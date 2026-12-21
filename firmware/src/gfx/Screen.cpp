@@ -1254,7 +1254,12 @@ static void drawBrowse(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t
         const int it = ui.browseItem(start + j);
         Text tag, small;
         ListRow r{};
-        if (sm) {
+        if (ui.browseKits()) {   // KITS: where it lives, its name, and the one swapped in (waiting for its bar, or on)
+            r.c = ui.browseKitOnCard(it) ? "CARD" : "FACTORY";
+            r.name = ui.browseKitName(it);
+            if (it == ui.browseKitOn()) tag.add(ui.browseKitWaiting() ? "AT THE BAR" : "ON");
+            r.play = it == ui.browseKitOn() && !ui.browseKitWaiting();
+        } else if (sm) {
             for (int k = 0; k < kLanes; ++k)
                 if (samplerOf(pj, k) && sampleOf(pj, k) == it) { if (!tag.empty()) tag.ch(' '); tag.ch('L').num(k + 1); }
             if (lib.items[it].length) small.fixed(lib.seconds(it), 2).add(" s");   // known once the sample has been loaded

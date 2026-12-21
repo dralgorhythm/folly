@@ -8,7 +8,6 @@
 #include <nemesis/dsp/CathodeOscCore.h>
 #include <nemesis/dsp/ForkConfig.h>
 #include "app/Fmt.h"
-#include "app/KitSwap.h"
 #include "app/Model.h"
 #include "app/SampleLib.h"
 #include "app/Services.h"
@@ -39,6 +38,7 @@
 #include "gpio.h"
 #include "i2c.h"
 #include "i2s.h"
+#include "midi/ControlMap.h"
 #include "midi/MidiIn.h"
 #include "midi/MidiOut.h"
 #include "midi/MidiOut.h"
@@ -66,6 +66,7 @@ __attribute__((section(".RAM_D3"))) uint8_t i2c4_txData[2] = {0x00};
 
 static Dac dac;
 static audio::Instrument instrument;
+static midi::SpscQueue<64> midiControlQueue;   // MIDI DIN control: the audio interrupt hands PC/CC controls to the main loop (#400)
 static app::Project* project = nullptr;
 static app::Project* scratchProject = nullptr;
 static int firstCardSample = 0;
@@ -156,6 +157,10 @@ bool CardExport::close(bool keep) {
     if (keep) showBusy("CHECKING" GLYPH_ELLIPSIS);   // (all of it is read back)
     return board::card.exportClose(keep);
 }
+
+// The kit bank (app/Kit.h, C07 #335): the card's kits, read at boot into SDRAM (main() fills it), so a kit swap never reads the card.
+static app::KitBank gKits;
+static int gKitsSkipped = 0;
 
 class BoardServices : public app::Services {
    public:
@@ -256,6 +261,7 @@ class BoardServices : public app::Services {
         instrument.previewPreset(part, preset);
     }
     void busy(const char* msg) override { showBusy(msg); }
+    const app::KitBank* kits() const override { return &gKits; }
     void wavesChanged() override { wavesDirtyAt = HAL_GetTick() + 120; if (wavesDirtyAt == 0) wavesDirtyAt = 1; }
     bool slotInfo(int slot, app::SlotInfo& out) override { return board::card.slotInfo(slot, out); }
     bool saveSlot(int slot, const app::Project& pj) override {
@@ -322,6 +328,8 @@ class BoardServices : public app::Services {
     float listenOut(int lane, int point) override { return instrument.listenOut(lane, point); }
     void setAutoDegrade(bool on) override { instrument.setAutoDegrade(on); }
     void throwSend(int lane, int slot, bool on) override { instrument.throwSend(lane, slot, on); }
+    void slotOn(int slot, bool on) override { instrument.slotOn(slot, on); }
+    void insertOn(int lane, bool on) override { instrument.insertOn(lane, on); }
     void stopAllSound() override { instrument.stopAllSound(); }
 
    private:
@@ -509,9 +517,6 @@ static uint32_t stackFreeBytes() {   // 0 = the stack reached (or passed) its re
 // The world backdrops on the card (gfx/Backdrop.h), read at boot; the shelf itself is in SDRAM. The WORLD page draws them (views/WorldView.h).
 static gfx::BackdropShelf* gBackdrops = nullptr;
 static uint32_t gBackdropMs = 0;   // what reading them added to the boot
-// The kit bank (app/Kit.h, C07 #335): the card's kits, read at boot into SDRAM, so a kit swap never reads the card.
-static app::KitBank gKits;
-static int gKitsSkipped = 0;
 
 // Board testing without a debug probe (docs/BOARD_TESTING.md): if the card holds a file NEMDIAG.TXT at its root, every STOP rewrites it
 // with what the debug mailbox would show (silicon state, audio load, screen times). Without that file nothing is written.
@@ -935,6 +940,7 @@ int main() {
     }
     splashStep();   // the last stone: the arch is closed
     instrument.setMidi(&midi::rxQueue, midi::send);   // the lanes play and send on their MIDI channels (PROJECT, view 2)
+    instrument.setControlOut(&midiControlQueue);      // PC, CC69 and the effects' CCs come back to the loop (midi/ControlMap.h)
     instrument.setClockInput(true);
     instrument.setSyncPins([] { return (SYNC_IN_PULSE_GPIO_Port->IDR & SYNC_IN_PULSE_Pin) != 0; }, [](bool pulse, bool gate) {
         SYNC_OUT_PULSE_GPIO_Port->BSRR = pulse ? SYNC_OUT_PULSE_Pin : (uint32_t)SYNC_OUT_PULSE_Pin << 16;
@@ -990,8 +996,11 @@ int main() {
         wasSoaking = board::soakStatus.running != 0;
 #endif
         if (app::presetLibraryOpen() && !board::card.mounted()) app::presetsForget();   // pulled: nothing to offer any more
+        for (midi::Event e; midiControlQueue.pop(e);) {   // MIDI DIN control (#400): a switcher's PC, a controller's CCs
+            midi::Control c;
+            if (midi::ControlMap::map(e, c)) ui->midiControl(c);
+        }
         ui->tick();
-        app::settleKitSwap(*project, transport, services);   // a kit that landed: its engine locks in the Grounds that were not playing
         instrument.setLivePart(ui->part());   // a MIDI channel no lane uses plays the part on screen
         instrument.prebuild();   // the next step's locked patches, out of the audio interrupt (P11 #235)
         if (instrument.fxFault()) instrument.clearFx();   // an effect went non-finite: empty its lines

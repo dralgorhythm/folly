@@ -9,6 +9,7 @@
 #include <atomic>
 
 #include "app/MidiMap.h"
+#include "midi/ControlMap.h"
 #include "audio/Sounds.h"
 
 namespace audio {
@@ -693,6 +694,10 @@ void Instrument::takeMidi() {
     midi::Event e;
     while (midiIn_->pop(e)) {
         if (rendering_) continue;
+        if (midi::ControlMap::is(e)) {   // a switcher's or controller's message (midi/ControlMap.h): the main loop acts on it
+            if (ctlOut_) ctlOut_->push(e);
+            continue;
+        }
         const int ch = e.channel + 1;
         // the synth parts the message is for: those of the lanes on its channel, or the part on screen
         auto forParts = [&](auto fn) {
@@ -1169,6 +1174,15 @@ void Instrument::updateListens() {
 }
 #endif
 
+// MIDI's slot and insert switches onto the section (rare: kept out of render, and out of ITCM)
+__attribute__((noinline)) void Instrument::laySwitches() {
+    const uint32_t so = slotOffWant_, io = insertOffWant_;
+    for (int sl = 0; sl < cap::kSendSlots; ++sl) fx_.setSlotOn(sl, !((so >> sl) & 1u));
+    for (int p = 0; p < kSounds; ++p) fx_.setInsertOn(p, !((io >> p) & 1u));
+    slotOffOn_ = so;
+    insertOffOn_ = io;
+}
+
 void Instrument::render(float* left, float* right, int frames) {
     blockFrames_ = (uint32_t)frames;
     if (frames > kFxFrames) {   // (the board renders 32; a longer block goes in pieces so the effects see all of it)
@@ -1188,6 +1202,7 @@ void Instrument::render(float* left, float* right, int frames) {
             if ((diff >> p) & 1u) fx_.setThrow(p, sl, (want >> p) & 1u);
         throwOn_[sl] = want;
     }
+    if (slotOffWant_ != slotOffOn_ || insertOffWant_ != insertOffOn_) laySwitches();   // MIDI's switches (#400)
     if (!fxHoldReq_) {
         if (previewPart_ >= 0 || clock_ < previewFxUntil_) {
             fx_.apply(previewFx_, pj_->bpm);

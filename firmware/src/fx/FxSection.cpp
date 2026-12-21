@@ -99,7 +99,7 @@ void FxSection::apply(const FxSettings& fx, int bpm) {
         AmpSettings& st = ampSet_[p];
         st.model = a[0];
         wantsAmp_[p] = a[0] != 0;   // the project's amp, before the ladder: a part whose amp the governor bypassed keeps its slot
-        if ((degAmp_[p] >> 10) & 1) st.model = 0;                        // AmpOff
+        if (((degAmp_[p] >> 10) & 1) || ((insertOff_ >> p) & 1u)) st.model = 0;   // AmpOff, or MIDI switched the insert off
         else if (((degAmp_[p] >> 9) & 1) && st.model > 1) st.model = 1;  // AmpToClean
         st.drive = R(FX_AMP, a, 1) / 100.0f;
         st.bassDb = R(FX_AMP, a, 2);
@@ -167,7 +167,7 @@ void FxSection::pushSends(const FxSettings& fx) {
     for (int e = 0; e < EFFECTS; ++e) {
         int col = -1;
         uint32_t thrown = 0;
-        for (int s = 0; s < cap::kSendSlots; ++s) if (slotEff_[s] == e) { col = s; thrown = throw_[s]; }
+        for (int s = 0; s < cap::kSendSlots; ++s) if (slotEff_[s] == e && !((slotOff_ >> s) & 1u)) { col = s; thrown = throw_[s]; }   // (a slot off: no column)
         for (int p = 0; p < kSounds; ++p) {
             const int16_t v = (thrown >> p) & 1u ? 127 : col < 0 ? 0 : fx.send[p][col];
             send_[p][e].set(v < 0 ? 0.0f : v > 127 ? 1.0f : v / 127.0f);
@@ -187,6 +187,20 @@ void FxSection::setThrow(int part, int slot, bool on) {
     const uint32_t bit = 1u << part, was = throw_[slot];
     throw_[slot] = on ? was | bit : was & ~bit;
     if (throw_[slot] != was && haveApplied_) pushSends(applied_);
+}
+
+void FxSection::setSlotOn(int slot, bool on) {
+    if (slot < 0 || slot >= cap::kSendSlots) return;
+    const uint32_t was = slotOff_;
+    slotOff_ = on ? was & ~(1u << slot) : was | (1u << slot);
+    if (slotOff_ != was && haveApplied_) pushSends(applied_);
+}
+
+void FxSection::setInsertOn(int part, bool on) {
+    if (part < 0 || part >= kSounds) return;
+    const uint32_t was = insertOff_;
+    insertOff_ = on ? was & ~(1u << part) : was | (1u << part);
+    if (insertOff_ != was) degDirty_ = true;   // (the next apply() lays it on the part's amp settings)
 }
 
 void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], const float gain[kSounds], uint32_t sounding, float* outL, float* outR, int n, int base) {
