@@ -559,6 +559,18 @@ static void testOsc2() {
     auto atO = [&](double hz) { return spo.mag[(size_t)std::lround(hz / spo.hzPerBin)]; };
     CHECK_IN(20.0 * std::log10(atO(2 * f0) / atO(f0)), -12.0, 0.0, "O2 sine an octave up: its level, dB");
     CHECK_IN(20.0 * std::log10(atO(3 * f0) / atO(f0)), -200.0, -50.0, "O2 sine: no third harmonic, dB");
+    // OSC 2's level is CATHODE's sum: at O2 LEVEL 1000 as loud as ADDITIVE's lone partial (0.8), and at full level beside WAVETABLE
+    auto fifth = [&](int model) {   // the O2 sine a fifth up, and the lead's fundamental, dB
+        std::vector<int16_t> p = plain(model);
+        p[prism::SHAPE] = 0; p[prism::O2_LEVEL] = 1000; p[prism::O2_SHAPE] = -1000; p[prism::O2_TUNE] = 70;
+        enginehost::Lane L(prism::kDesc, p.data());
+        const Spectrum sp = spectrum(enginehost::play(L, {{0, 127, 60}}, ms(500)), ms(500));
+        auto near = [&](double hz) { const size_t k = (size_t)std::lround(hz / sp.hzPerBin); return 20.0 * std::log10(std::max({sp.mag[k - 1], sp.mag[k], sp.mag[k + 1]})); };
+        return std::make_pair(near(f0 * std::pow(2.0, 7.0 / 12.0)), near(f0));
+    };
+    const auto add = fifth(prism::kAdditive), tab = fifth(prism::kWavetable);
+    CHECK_IN(add.first - add.second, -0.7, 0.7, "O2 LEVEL 1000 beside ADDITIVE: level with its partial, dB");
+    CHECK_IN(tab.first - add.first, 1.4, 2.5, "O2 LEVEL 1000 beside WAVETABLE: at 1, against 0.8 beside ADDITIVE, dB");
     // LOW CUT 1000 Hz: the fundamental of a low saw drops by far more than its tenth harmonic
     std::vector<int16_t> c = plain(prism::kVa);
     c[prism::TUNE] = 360; c[prism::SHAPE] = 333; c[prism::TIMBRE] = 0; c[prism::MORPH] = 0;
