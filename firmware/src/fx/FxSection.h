@@ -44,6 +44,7 @@ class FxSection {
     void setDuckAmount(int part, float a01) { duckAmt_[part] = a01; }
     void setDuck(float releaseMs, float depth01) { duck_.set(releaseMs, depth01); }
     float duckLevel() const { return duck_.level(); }
+    void skipDuckHits() { duck_.endCall(); }   // a block the section sat out: its starts are over
     // PUNCH on the whole mix, after the returns and before COMP (fx/FxPunch.h): amount -1000..1000, 0 off; reso 0..1000
     // (the project's PUNCH arrives through apply(): these are the direct hooks for tests and the browser, overwritten by the next apply)
     void setPunch(int amount, int reso) { punch_.set(amount, reso); }
@@ -133,6 +134,7 @@ class FxSection {
     Smooth width_;              // the master WIDTH's side gain (app::mixWidth): 1 is no stage at all       // 1: in use, 0: bypassed by the degrade ladder
     bool wasByp_[EFFECTS] = {};
     float busL_[kChunk], busR_[kChunk], retL_[kChunk], retR_[kChunk];
+    bool ducking() const;
     Duck duck_;
     FxPunch punch_;
     float duckAmt_[kSounds] = {};
