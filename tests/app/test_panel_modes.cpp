@@ -11,6 +11,7 @@
 #include "app/Panel.h"
 #include "app/ListenFrom.h"
 #include "app/modes/ListenMode.h"
+#include "app/modes/SourceMode.h"
 #include "app/modes/MixerMode.h"
 #include "app/modes/PlayMode.h"
 #include "app/modes/RecordMode.h"
@@ -246,6 +247,40 @@ int main() {
         Cell n;
         lm.describe(bindAt(lm, 0), 0, n);
         ok(n.dis, "a sound with no listen points: the knobs are off");
+    }
+
+    // SOURCE (F03): SOURCE walks to PHRASE, which takes the bank's first phrase into the project; PHRASE scrolls within its KIND, KIND jumps
+    // to the next kind's first; the lane takes LENGTH from the phrase; ROTATE wraps at its length
+    {
+        SourceMode sm(panel);
+        panel.ps.sel = 2;
+        LaneHead& h = pj.grounds[tp.pat].lanes[2];
+        h.source = SRC_STEPS;
+        h.phrase = 0;
+        for (int i = 0; i < 5; ++i) sm.apply(bindAt(sm, 0), 1);
+        ok(h.source == SRC_PHRASE && h.phrase != 0 && phraseAt(pj, h.phrase), "SOURCE to PHRASE takes a phrase into the project");
+        ok(bindAt(sm, 1).id == SourceMode::Kind && bindAt(sm, 2).id == SourceMode::Pick && bindAt(sm, 4).id == SourceMode::Rate && bindAt(sm, 5).id == B::Length,
+           "a phrase lane's knobs: KIND PHRASE ROTATE RATE, LENGTH");
+        const uint16_t first = h.phrase;
+        const uint8_t kind = phraseAt(pj, first)->kind;
+        sm.apply(bindAt(sm, 2), 1);
+        ok(h.phrase != first && phraseAt(pj, h.phrase) && phraseAt(pj, h.phrase)->kind == kind, "PHRASE scrolls to the next of its KIND");
+        ok(h.len == phraseAt(pj, h.phrase)->len || h.len == Panel::kLenMax, "LENGTH is the phrase's");
+        sm.apply(bindAt(sm, 2), -1);
+        ok(h.phrase == first, "and back");
+        sm.apply(bindAt(sm, 1), 1);
+        ok(phraseAt(pj, h.phrase) && phraseAt(pj, h.phrase)->kind != kind, "KIND moves to another kind's phrase");
+        const int n = phraseAt(pj, h.phrase)->len;
+        h.rotate = 0;
+        sm.apply(bindAt(sm, 3), -1);
+        ok(h.rotate == n - 1, "ROTATE wraps at the phrase's length");
+        Cell c;
+        sm.describe(bindAt(sm, 2), 2, c);
+        ok(std::string(c.value.c_str()) == phraseAt(pj, h.phrase)->name, "PHRASE shows the phrase's name");
+        sm.describe(bindAt(sm, 7), 7, c = Cell());
+        ok(c.dis, "BASE is off on a FREE lane");
+        for (int i = 0; i < 5; ++i) sm.apply(bindAt(sm, 0), -1);
+        ok(h.source == SRC_STEPS, "SOURCE back to STEPS");
     }
 
     printf("%d checks, %d failures\n", checks, fails);

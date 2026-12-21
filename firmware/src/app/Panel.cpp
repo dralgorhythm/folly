@@ -1,6 +1,8 @@
 #include "app/Panel.h"
 
+#include "app/FactoryPhrases.h"
 #include "app/Looper.h"
+#include "app/PhraseBank.h"
 #include "app/MidiMap.h"
 #include "app/Slicer.h"
 #include "app/WaveLib.h"
@@ -56,6 +58,26 @@ void Panel::switchEngine(int ln, bool sampler) {
     so.voices = (uint8_t)clampi(so.voices, 1, lim::voicesMax(sampler));
     for (Ground& g : pj_.grounds) clearLaneEngineLocks(g, ln);
     loaded_[ln] = -1;
+}
+
+const PhraseBank& Panel::phrases() const {
+    if (const PhraseBank* b = card_.phrases()) return *b;
+    static PhraseBank factory;   // (a host without a card: built on first use, on the heap, never on the board)
+    if (!factory.count()) {
+        factory.init(new Phrase[cap::kPhraseBank], cap::kPhraseBank);
+        addFactoryPhrases(factory);
+    }
+    return factory;
+}
+
+bool Panel::takePhrase(int ln, const Phrase& ph) {
+    const AudioHold hold(engine_);
+    if (keepPhrase(pj_, ph) < 0) return false;
+    LaneHead& h = pattern().lanes[ln];
+    h.phrase = ph.id;
+    h.len = (uint8_t)clampi(ph.len, 1, kLenMax);
+    h.rotate = (uint8_t)(ph.len ? h.rotate % ph.len : 0);
+    return true;
 }
 
 void Panel::emptyLane(int ln) {

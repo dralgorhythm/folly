@@ -102,6 +102,11 @@ class Panel {
     int trackerRows() const;           // the longest lane on show
     bool laneHasContent(int ln) const; // a rhythm or a tapped step, on the Ground on show
     void switchEngine(int ln, bool sampler);   // lane ln's sound to CATHODE or the sampler, at its defaults (one undo; its engine locks go)
+    // Lane ln (the Ground on show) plays phrase `ph` from its next bar line: kept in the project's table (keepPhrase), LENGTH the phrase's (up to
+    // LENGTH's top), ROTATE inside it. False: the table is full of phrases lanes play (nothing changes). Holds the audio: the sequencer reads both.
+    bool takePhrase(int ln, const Phrase& ph);
+    // The phrases PHRASE scrolls through: the card store's bank (the board's: factory and card), else the factory's alone, unpacked the first time
+    const PhraseBank& phrases() const;
     void emptyLane(int ln);            // no rhythm, fresh steps, no locks on the Ground on show; its sound (SYNC too: it is the sound's, on every Ground) stays (the caller holds the audio)
     bool lockOpen() const { return ps.lockedHere(tp_.pat); }
 

@@ -30,6 +30,7 @@
 #include "app/WaveLib.h"
 #include "app/Theory.h"
 #include "app/Ui.h"
+#include "app/PhraseBank.h"
 #include "gfx/Canvas.h"
 #include "gfx/Screen.h"
 #include "gfx/TrackerLayout.h"
@@ -5547,8 +5548,45 @@ static void testBrowseEngines() {
     r.key(Key::File);
 }
 
+// F03 #309: the SOURCE key opens SOURCE; on a phrase lane, ● PRINT keeps the phrase itself (every hit, ROTATE and RATE as it plays) as the lane's
+// steps, source STEPS, one undo; a chord phrase's hits print as chord locks
+static void testPhrasePrint() {
+    Rig r;
+    r.home();
+    r.key(Key::Osc2);
+    ok(r.ui->mode() == Mode::Source && r.label(0) == "SOURCE", "OSC 2 opens SOURCE");
+    while (r.val(0) != "PHRASE") r.turn(0, 1);
+    Ground& g = r.pj->grounds[r.tp.pat];
+    LaneHead& h = g.lanes[0];
+    const Phrase* ph = phraseAt(*r.pj, h.phrase);
+    ok(h.source == SRC_PHRASE && ph, "SOURCE turned to PHRASE: the lane plays the bank's first");
+    h.rotate = 1;
+    const Phrase kept = *ph;
+    r.key(Key::Add);
+    ok(has(r.toast(), "PHRASE PRINTED") && h.source == SRC_STEPS, "PRINT on a phrase lane prints the phrase: " + r.toast());
+    int wrong = 0;
+    for (int i = 0; i < h.len; ++i) {
+        const StepCore& want = kept.steps[(1 + i) % kept.len], &got = stepAt(g, 0, i);
+        wrong += stepOn(want) != stepOn(got) || (stepOn(want) && (want.note != got.note || want.vel != got.vel || want.gate != got.gate));
+    }
+    ok(wrong == 0 && h.len == kept.len, "its steps are the phrase's from ROTATE: " + std::to_string(wrong) + " differ");
+    r.shiftKey(Key::Clear);
+    ok(h.source == SRC_PHRASE, "one undo: the lane plays its phrase again");
+    // a chord phrase: each hit a chord lock
+    int chordAt = -1;
+    const PhraseBank& bank = r.ui->phrases();
+    for (int i = 0; i < bank.count() && chordAt < 0; ++i) if (bank.at(i).kind == (uint8_t)Role::Chord) chordAt = i;
+    ok(chordAt >= 0 && r.ui->takePhrase(0, bank.at(chordAt)), "a chord phrase taken");
+    h.rotate = 0;
+    r.key(Key::Add);
+    int on = 0, chords = 0;
+    for (int i = 0; i < h.len; ++i) if (stepOn(stepAt(g, 0, i))) { ++on; chords += r.ui->stepEx(0, i).chord != 0; }
+    ok(on > 0 && chords == on, "a printed chord phrase: every hit holds a chord (" + std::to_string(chords) + " of " + std::to_string(on) + ")");
+}
+
 int main() {
     shippedPresets();   // the library, as the card would give it
+    testPhrasePrint();
     testBrowseEngines();
     testKickHoldsTheFloor();
     testTheory();

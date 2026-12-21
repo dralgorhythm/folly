@@ -11,6 +11,8 @@
 
 namespace app {
 
+class PhraseBank;
+
 struct SlotInfo {
     char name[16];
     uint8_t usedPatterns;   // Grounds with a step on
@@ -34,7 +36,8 @@ class CardStore {
     virtual const Project* peekSlot(int slot, int& missing) = 0;   // reads a slot, touching nothing that plays. nullptr: it cannot be read. missing: samples the project uses that this card does not have. Stays until the next read
     virtual void takePeek(Project& pj) = 0;              // that project becomes `pj`: what plays stops, its samples are loaded
     virtual bool deleteSlot(int slot) = 0;               // false: the project is still there
-    virtual const KitBank* kits() const { return nullptr; }   // the card's kits, read when the device started (app/Kit.h); none: the factory's only
+    virtual const KitBank* kits() const { return nullptr; }
+    virtual const PhraseBank* phrases() const { return nullptr; }   // the phrases to scroll (app/PhraseBank.h): factory, then the card's, read at each load; none: the factory's only   // the card's kits, read when the device started (app/Kit.h); none: the factory's only
     virtual void busy(Toast msg) {}                // before a slow card operation: the screen says so (nothing is drawn while it runs)
 };
 

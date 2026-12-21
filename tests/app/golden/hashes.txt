@@ -47,12 +47,15 @@ project-midi 5feebe791029e8cc
 rec 972404fd09f1fda7
 save-new ad187a967d7eeabe
 save-replace 71c4f9fb320d543d
-shift_map b65d1aa558029236
-shift_map_step 62294a3028b202e4
+shift_map 807d4443aff7cf21
+shift_map_step 113a176607dd13c3
 shift_turn c78d2f79232ecc21
 slice 6278de05e5adf4d0
 slice_edit 39fbeb3852dcaeb4
 smp 1e4a967ce9426458
+source_euclid 5816f4ab32501472
+source_phrase f7c815e1f4c3492e
+source_rhythm e1f1ed82f827b00c
 step-notes 969f968b71effac4
 step1 9f66896e4f721d43
 step2 abc72d42c31350e1

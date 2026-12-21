@@ -26,5 +26,9 @@ void planPrint(const HitRing& ring, int ground, int lane, int groundSteps, int g
 // Writes the plan: the lane's steps, its head (source STEPS, the new length) and its locks, each printed step taking the locks its source step had.
 // `oldLocks`: the lane's locks before the print, sorted (the undo's snapshot). Returns the locks that did not fit the Ground's pool.
 int applyPrint(Ground& g, int lane, const PrintPlan& p, const StepLock* oldLocks, int nOldLocks);
+// A phrase lane's PRINT (F03, design 15): the phrase as lane `h` plays it (ROTATE, RATE, LENGTH; every hit, whatever Energy thins), not the hits
+// the ring heard. HALF stretches each step over two (gate and offset doubled); DOUBLE keeps a step's first hit and makes both a ratchet of two.
+// No locks (a phrase holds none): every src is kNoStep.
+void planPhrasePrint(const Phrase& ph, const LaneHead& h, PrintPlan& out);
 
 }  // namespace app

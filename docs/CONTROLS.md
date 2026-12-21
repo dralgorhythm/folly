@@ -10,6 +10,7 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | HOME | HOME | any | TEMPO · SWING · ENERGY · MAIN | ROOT · LEVEL · LENGTH · HITS |
 | WORLD | WORLD A | any | — · — · — · — | CYCLE · MISCHIEF · QUANTIZE · *CHANNEL* |
 | WORLD | WORLD B | any | — · — · — · — | CYCLE · MISCHIEF · QUANTIZE · *CHANNEL* |
+| SOURCE | SOURCE | any | SOURCE · HITS · ROTATE · — | — · LENGTH · PITCH · *BASE* |
 | STEP | STEPS | any | ROOT · LENGTH · HITS · ROTATE | NOTE · VELOCITY · GATE · PROB |
 | STEP | TRACKER | any | VELOCITY · GATE · PROB · *IN SCALE* | NOTE · OCTAVE · CHORD · *INVERSION* |
 | STEP | CHORD | any | ARP · *ARP RATE* · *ARP OCT* · *ARP GATE* | CHORD · *INVERSION* · *VOICING* · *STRUM* |
@@ -81,4 +82,4 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | COLOUR | COLOUR+ | PRISM | ENV DECAY · BITS · RATE · DRIFT | DUCK · — · — · — |
 | LISTEN | LISTEN | PRISM | TIMBRE · MORPH · CUTOFF · DECAY | FROM · FROM · FROM · FROM |
 
-Screens: 73. Knobs that do nothing: 75. Pages not built yet: SOURCE DECK (2).
+Screens: 74. Knobs that do nothing: 77. Pages not built yet: DECK (1).
