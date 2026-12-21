@@ -301,6 +301,13 @@ target_compile_definitions(controls_test PRIVATE DBOY_CONTROLS_DOC="${CMAKE_CURR
 target_compile_options(controls_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME controls COMMAND controls_test)
 
+# The LED rules (app/LedRules.h, design L18): the lane keys on a real Ui as each page and held key asks, the bar clock and the peak bar.
+add_executable(leds_test app/test_leds.cpp ../firmware/src/app/LedRules.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(leds_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(leds_test)
+target_compile_options(leds_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME leds COMMAND leds_test)
+
 # The key map (app/KeyMap.h + the panel map, design section 17): docs/KEYMAP.md and the printable docs/keymap.html are generated from them
 # and diffed here, so the page cannot go stale (DBOY_UPDATE_GOLDEN=1 tests/build/keymap_test rewrites both).
 add_executable(keymap_test app/test_keymap.cpp ../firmware/src/app/modes/Views.cpp)
@@ -560,6 +567,14 @@ target_compile_definitions(prebuild_test PRIVATE DBOY_COST_LEAN=1 DBOY_LEAN=1 DB
 target_compile_options(prebuild_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(prebuild_test PRIVATE fw_dsp)
 add_test(NAME prebuild COMMAND prebuild_test)
+
+# LISTEN's host half (firmware/src/audio/Listens.h, U05 #160): columns into ModIn::listen[], the modes, and a DRUM lane that listens.
+add_executable(listens_test audio/test_listens.cpp ${_pool_srcs} ../firmware/src/app/DemoSet.cpp)
+target_include_directories(listens_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
+target_compile_definitions(listens_test PRIVATE DBOY_COST_LEAN=1 DBOY_LEAN=1 DBOY_LEAN_DEFAULT=1 DBOY_OLD_ENGINE=0)
+target_compile_options(listens_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(listens_test PRIVATE fw_dsp)
+add_test(NAME listens COMMAND listens_test)
 
 # Compile each shared firmware source once per set of flags, not once per test binary (CI's host tier was ~1,300 compiles a run on two
 # cores; a header change missed ccache in every copy). Must stay last: it rewrites the executables defined above. A firmware .cpp that

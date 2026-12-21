@@ -82,7 +82,7 @@ function buildPlate(h) {
   plate.id = "plate";
   wrap.appendChild(plate);
 
-  // the two level bars (twelve segments each, fed by the master peaks) in the side grips
+  // the two 12-segment bars in the side grips: left the master peak, right the bar clock (app/LedRules.h)
   const seg12 = '<i></i>'.repeat(12);
   el("bar l", seg12, 205, 470, 16, 158); el("bar r", seg12, 1722, 470, 16, 158);
   el("jack l", "IO", 190, 288, 36, 80); el("jack r", "SD", 1735, 288, 36, 80);
@@ -197,8 +197,8 @@ function buildPlate(h) {
   return { canvas };
 }
 
-// What the LEDs show. The ten layer keys follow the firmware (wb_layer_leds, the rules of board/Leds.cpp: in STEP the steps that are on, the cursor blinks,
-// elsewhere the selected lane and a flash for a lane that plays); the bars are the master peaks with the board's thresholds, up fast and down slowly.
+// What the LEDs show, as the firmware lights them (wb_layer_leds, app/LedRules.h): bits 0..9 the ten lane keys, bits 16..27 the right bar (the
+// bar clock). The left bar is the master peak (the louder side) with the board's thresholds, up fast and down slowly.
 let ledBits = -1;
 // A knob's travel, the way a pot's has stops, and how far a drag has to go for all of it
 const KNOB_SWEEP = 270, KNOB_DRAG_PX = 160;
@@ -217,16 +217,15 @@ function plateLeds(bits) {
   if (bits === undefined || bits === ledBits) return;
   ledBits = bits;
   document.querySelectorAll("#plate .key.step").forEach((k, i) => k.classList.toggle("lit", (bits >> i) & 1));
+  document.querySelectorAll("#plate .bar.r i").forEach((s, k) => s.classList.toggle("on", (bits >>> (16 + 11 - k)) & 1));   // the first child is the top segment
 }
 const BAR_AT = [207, 519, 1036, 2067, 4125, 8231, 11626, 16422, 20675, 23197, 26028, 29193];   // 16-bit peak where each segment lights, -44 .. -1 dB
-const barLevel = [0, 0];
+let barLevel = 0;
 function plateBars(l, r) {
-  [l, r].forEach((p, c) => {
-    barLevel[c] = p > barLevel[c] ? p : barLevel[c] * 0.85;
-    const v = barLevel[c] * 32767;
-    const segs = document.querySelectorAll(c ? "#plate .bar.r i" : "#plate .bar.l i");
-    segs.forEach((s, k) => s.classList.toggle("on", v >= BAR_AT[11 - k]));   // the first child is the top segment
-  });
+  const p = Math.max(l, r);
+  barLevel = p > barLevel ? p : barLevel * 0.85;
+  const v = barLevel * 32767;
+  document.querySelectorAll("#plate .bar.l i").forEach((s, k) => s.classList.toggle("on", v >= BAR_AT[11 - k]));   // the first child is the top segment
 }
 
 // The computer keyboard on the Drumboy tab: the layer keys on 1 2 3 .. 9 0, the transport and the arrows where they are, a letter for each key that has one
