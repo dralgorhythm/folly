@@ -98,8 +98,8 @@ follows, on top of the non-negotiables:
   row as a new file `docs/manifest/<date>-<topic>.md` (what, why, who asked; format in its
   README; `docs/CHANGE_MANIFEST.md` is the frozen history); CI fails without it. Budgets per
   owner per region are in `docs/LEDGER.md`; a floor not yet met is a ratchet. A PR that moves
-  any LEDGER Kernels row by more than 1% re-seeds that row (with a manifest entry), so its drift
-  never lands on the next PR (`verify-and-ship`).
+  any LEDGER Kernels row by more than 1% re-seeds that row from CI's figure, either way; a
+  manifest entry only when the row goes up. The drift never lands on the next PR.
 - **Every PR states its slice-report delta** (memory per region, instructions per audio block,
   goldens, demo score) once the slice report lands (#121).
 - **The finish line is the demo project** and its scripted play-through, a CI test: a change

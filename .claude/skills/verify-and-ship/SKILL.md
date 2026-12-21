@@ -60,8 +60,8 @@ them, read them, and ship. Canonical process doc: `docs/WORKFLOW.md`.
   regression; lower or raise the line to the printed figure in the same PR (a tightening, no
   manifest line). Peak rows also have an absolute ceiling (`## Kernel ceilings`): several legal
   +3% PRs can't add up past it; raising one is a loosening. **Re-seed your own drift:** a PR
-  whose change moves any Kernels row by more than 1% (either way) re-seeds that row from CI's
-  figure, with a `docs/manifest/` entry, so the drift doesn't land on the next PR.
+  whose change moves any Kernels row by more than 1% re-seeds that row from CI's figure, either
+  way; a `docs/manifest/` entry only when the row goes up. The drift never lands on the next PR.
 
 ## Golden screen gate
 
