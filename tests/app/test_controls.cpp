@@ -46,7 +46,8 @@ static std::string label(const Cell& c) {
 int main() {
     shippedPresets();
     std::vector<Screen> screens;
-    std::set<std::string> seen;   // a global page is one screen whatever the lane; a sound page is one per engine
+    std::set<std::string> seen;   // a sound page is one screen per engine; another page is one screen unless its knobs differ by lane (HOME's
+                                  // B1, STEP's faces on a sampler lane): then each kind of lane whose knobs differ gets its own row
     for (const Kind& k : kinds())
         for (int v = 0; v < kViewCount; ++v) {
             const ViewRow& row = kViews[v];
@@ -62,9 +63,18 @@ int main() {
                 Screen s;
                 s.place = row.name;
                 s.face = row.place == Place::Fx ? kFxNames[r.ui->fxView()] : faceOf(row.place, k.id, f).name;
-                s.engine = soundPlace(row.place) ? k.name : row.place == Place::Step && k.id == core::unit::Sampler && f == 2 ? "SAMPLER" : "";   // (STEP's third face is SAMPLES on a sampler lane)
-                if (!seen.insert(s.place + "/" + s.face + "/" + s.engine).second) continue;
                 r.ui->cells(s.c);
+                std::string sig;
+                for (const Cell& c : s.c) {   // (a lane's own number, MIX's "LEVEL 8", is not a different knob)
+                    std::string l = label(c);
+                    const size_t sp = l.find_last_of(' ');
+                    if (sp != std::string::npos && l.find_first_not_of("0123456789", sp + 1) == std::string::npos) l.erase(sp);
+                    sig += l + (c.dis ? "*" : "") + (c.dis && !c.disabledMsg ? "!" : "") + "|";
+                }
+                if (soundPlace(row.place)) s.engine = k.name;
+                else if (!seen.insert(s.place + "/" + s.face + "#" + sig).second) continue;     // the same knobs as a lane already walked
+                else if (!seen.insert(s.place + "/" + s.face).second || k.id != core::unit::Cathode) s.engine = k.name;   // "any": the synth lane's, unless the knobs differ
+                if (soundPlace(row.place) && !seen.insert(s.place + "/" + s.face + "/" + s.engine).second) continue;
                 screens.push_back(s);
             }
         }
