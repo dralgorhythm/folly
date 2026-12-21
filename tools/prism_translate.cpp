@@ -350,19 +350,26 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
         if (!gBanks || !gBanks->has(bank)) gaps |= kGapBank;
         shape = 0.0f;
         timbre = P.pos[d];
+        // CATHODE's unison on the bank: WAVETABLE's STACK, member for member. The lean voice stacks osc 1 alone (LeanPart.cpp ph1u), and a live
+        // ring or sync collapses it, so a bank on osc 2 plays one voice there too
+        if (P.unison > 1 && P.uniDetune > 0.0f && d == 0 && P.ring <= 0.0f && P.sync <= 0.0f && kx("PT_WT_STACK", 1) > 0) {
+            stack = P.unison;
+            v[pr::STACK_DET] = (int16_t)clampTo(pr::STACK_DET, permille(P.uniDetune));   // 1000: 100 cents across the stack, lean's uniDetune
+            v[pr::STACK_MIX] = (int16_t)clampTo(pr::STACK_MIX, permille(P.uniBlend));    // the side members' level
+        }
     } else if (P.unison > 1 && P.uniDetune > 0.0f && d == 0 && (!twin || kx("PT_STACK_TWIN", 1) > 0) && (kd == kSaw || kd == kSqr || kd == kTri) && kx("PT_STACK", 1) > 0) {
         model = pr::kSupersaw;   // STACK: CATHODE's own unison, member for member (detune, side level, start phases)
         stack = P.unison;
         shape = P.uniDetune;
         timbre = kd == kTri ? 0.0f : kd == kSaw ? 1.0f / 3.0f : 2.0f / 3.0f;
         morph = P.uniBlend;
-    } else if (P.unison > 1 && kd == kSqr && !twin) {
+    } else if (P.unison > 1 && d == 0 && kd == kSqr && !twin) {
         // a square stack: SUPERSAW's saws add the even harmonics a square has none of (30+ dB p95); VA's square and its detuned twin keep
         // the odd series. TIMBRE sets the pair 3 + 45 t^2 cents apart: the stack's whole width, det * 100.
         const float cents = P.uniDetune * 100.0f;
         shape = 2.0f / 3.0f;
         timbre = cents <= 3.0f ? 0.05f : sqrtf(std::min(1.0f, (cents - 3.0f) / 45.0f));
-    } else if (P.unison > 1 && (kd == kSaw || kd == kSqr)) {
+    } else if (P.unison > 1 && d == 0 && (kd == kSaw || kd == kSqr)) {
         model = pr::kSupersaw;
         // the lean stack's N saws sit at det * 100 * (k / (N - 1) - 0.5) cents (LeanPart.cpp), its outer pair at det * 50; SUPERSAW's pairs
         // sit at 0.34, 0.67 and 1.0 of 90 SHAPE^1.5 cents (Prism.cpp kSawSpread), TIMBRE adding a pair a third. So the stack's outer pair is
@@ -385,9 +392,8 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     } else {
         shape = kd == kTri ? 0.0f : (kd == kSaw ? 1.0f / 3.0f : 2.0f / 3.0f);
     }
-    // CATHODE's unison on a bank or a sine: only SUPERSAW stacks (VA's waves), so WAVETABLE, ADDITIVE and PD play one voice and lose the
-    // members' beating (24 of the 29 bank stacks fail, mostly on envelope)
-    if (P.unison > 1 && P.uniDetune > 0.0f && model != pr::kSupersaw && !(model == pr::kVa && kd == kSqr)) gaps |= kGapStack;
+    // CATHODE's unison where PRISM has no stack: on a sine (ADDITIVE, PD), or on osc 1 playing as OSC 2 under a louder osc 2
+    if (P.unison > 1 && P.uniDetune > 0.0f && !stack && model != pr::kSupersaw && !(model == pr::kVa && kd == kSqr)) gaps |= kGapStack;
     if (twin && (model != pr::kSupersaw || stack)) {
         if (P.sync > 0.0f && d == 0) {   // osc 1 restarted by osc 2: osc 2 is the master; the slave sits 2^(2 MORPH) above it
             if (model == pr::kVa) { morph = std::max(0.0f, std::min(1.0f, dSemis / 24.0f)); pitch = P.semis[o]; }
