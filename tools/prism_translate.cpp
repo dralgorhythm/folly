@@ -314,8 +314,11 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
         shape = powf(std::min(cents / 90.0f, 1.0f), 2.0f / 3.0f);
         timbre = (float)(P.unison - 1 + (twin ? 1 : 0)) / 3.0f;
         morph = P.uniBlend;
+    } else if (kd == kSine && !P.pd[d]) {
+        model = pr::kAdditive;   // SHAPE 0: the fundamental alone, a pure sine (FOLD's TIMBRE 0 is a rounded one)
+        shape = 0.0f;
     } else if (kd == kSine) {
-        model = pr::kFold;   // SHAPE 0 is a sine, TIMBRE 0 does not fold
+        model = pr::kFold;   // phase distortion as folding
         shape = 0.0f;
         timbre = P.pd[d] ? 0.6f * P.pdBase[d] : 0.0f;
         if (P.pd[d]) gaps |= kGapPd;
@@ -329,10 +332,11 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
             const float cents = fabsf(dSemis) * 100.0f;   // TIMBRE: 3 + 45 t^2 cents each way
             timbre = cents <= 3.0f ? 0.05f : sqrtf(std::min(1.0f, (cents * 0.5f - 3.0f) / 45.0f));
         } else if (model != pr::kSupersaw && ko != kBank) {   // OSC 2: its own shape, interval and level (beside any model but SUPERSAW)
-            v[pr::O2_LEVEL] = (int16_t)clampTo(pr::O2_LEVEL, permille(P.level[o] / std::max(P.level[d], 0.05f)));
-            v[pr::O2_SHAPE] = (int16_t)(ko == kSine || ko == kTri ? 0 : (ko == kSaw ? 333 : 667));
+            // CATHODE's saw rises, PRISM's falls (its other shapes match): with one saw in the pair, OSC 2 plays inverted
+            const float o2sign = (kd == kSaw) != (ko == kSaw) ? -1.0f : 1.0f;
+            v[pr::O2_LEVEL] = (int16_t)clampTo(pr::O2_LEVEL, o2sign * permille(P.level[o] / std::max(P.level[d], 0.05f)));
+            v[pr::O2_SHAPE] = (int16_t)(ko == kSine ? -1000 : ko == kTri ? 0 : (ko == kSaw ? 333 : 667));   // -1000: a pure sine
             v[pr::O2_TUNE] = (int16_t)clampTo(pr::O2_TUNE, -10.0f * dSemis);
-            if (ko == kSine) gaps |= kGapOsc2;   // a sine plays as VA's triangle
             if (P.sync > 0.0f && model != pr::kVa) gaps |= kGapOsc2;
         } else gaps |= kGapOsc2;
     }
@@ -366,7 +370,8 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     v[pr::FENV] = (int16_t)clampTo(pr::FENV, P.envAmt * 4.0f / 7.0f * 1000.0f);   // matrix units are 4 octaves; F ENV 1000 is 7
     v[pr::FDECAY] = (int16_t)clampTo(pr::FDECAY, P.decMs * 0.8f + 20.0f);           // the lean voice's Env2 falls 60 dB over this
     v[pr::KEYTRK] = (int16_t)clampTo(pr::KEYTRK, permille(0.8f * P.keyTrack));     // 4 octaves over 5 octaves of pitch
-    v[pr::DRIVE] = (int16_t)clampTo(pr::DRIVE, permille(std::max(P.drive, P.clip * 0.5f)));
+    v[pr::DRIVE] = (int16_t)clampTo(pr::DRIVE, permille(P.drive));
+    v[pr::CLIP] = (int16_t)clampTo(pr::CLIP, permille(P.clip));   // CATHODE's GRIT CLIP: the same stage, after the envelope
     v[pr::VEL_CUT] = 0;
     if (P.f2on) gaps |= kGapFilter2;
     if (P.hpf > 0.0f) v[pr::LOW_CUT] = (int16_t)clampTo(pr::LOW_CUT, P.hpf);   // the lean voice's is a 12 dB SVF high-pass too
@@ -391,7 +396,7 @@ uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
     switch (P.lfoDest) {
         case 0: v[pr::LFO_DEST] = pr::kToCutoff; depth = P.lfoDepth / 3.0f; break;            // PRISM: 3 octaves at full
         case 1: v[pr::LFO_DEST] = pr::kToPitch; depth = 0.3f * P.lfoDepth; break;             // PRISM: 2 semitones at full
-        case 2: depth = 0; if (P.lfoDepth > 0.0f) gaps |= kGapLfoAmp; break;
+        case 2: v[pr::LFO_DEST] = pr::kToLevel; depth = P.lfoDepth; break;   // both: 1 + depth/2 at the top
         default: v[pr::LFO_DEST] = model == pr::kWavetable ? pr::kToTimbre : pr::kToMorph; depth = P.lfoDepth; break;
     }
     v[pr::LFO_DEPTH] = (int16_t)clampTo(pr::LFO_DEPTH, permille(depth));
