@@ -173,7 +173,7 @@ struct Rig {
     void fx() { if (ui->mode() != Mode::Fx) key(Key::ModK); }
     void mix() { if (ui->mode() != Mode::Mixer) key(Key::Glob); }
     // MEMORY on a row (it opens on the song in memory). okLoad, undoes: the press and, where it asks because work would go, its second
-    void memory(int slot = 0) { if (ui->mode() != Mode::ProjectM) key(Key::Mixer); turn(4, slot - ui->slot()); }
+    void memory(int slot = 0) { if (ui->mode() != Mode::ProjectM) key(Key::File); turn(4, slot - ui->slot()); }
     void again(Key k, bool shift) { if (!ui->asking()) return; sv.now += 400; if (shift) shiftKey(k); else key(k); }
     void okLoad() { const int s = ui->slot(); memory(s); key(Key::Ok); again(Key::Ok, false); memory(s); }
     void undoes() { shiftKey(Key::Clear); again(Key::Clear, true); }
@@ -181,7 +181,7 @@ struct Rig {
     // INFO's SETUP list (its face two; HARMONY is face one, H04a)
     void info() { if (ui->mode() != Mode::Info) key(Key::Info); if (ui->face() == 0) key(Key::Right); }
     void harmony() { if (ui->mode() != Mode::Info) key(Key::Info); if (ui->face() != 0) key(Key::Left); }
-    void file() { key(Key::File); }
+    void file() { key(Key::PartK); }
     // the keys as tests written before the panel map pressed them: FX's key cycled its views, STEP's its faces (in the old order), a sound key opened its page
     void fxNext() { if (ui->mode() != Mode::Fx) key(Key::ModK); else key(Key::Down); }
     // FX's SLOTS face, on a row (FxMode::Row): the FX key, ▷ to SLOTS, then the rows from the top. Bounded like step()
@@ -390,7 +390,7 @@ static void testBasics() {
     r.turn(6, 3);
     r.tap(4); ok(r.ui->sel() == 4 && r.ui->part() == 4, "layer key 5 selects lane 5 and its sound");
     r.key(Key::Mute); ok(r.ln().mute, "mute"); r.key(Key::Mute);
-    r.key(Key::PartK); ok(r.ui->part() == 4 && r.ui->sel() == 4 && r.ui->mode() == Mode::Play, "DECK is not built yet: the selected lane stays, so does the screen");
+    r.key(Key::Mixer); ok(r.ui->part() == 4 && r.ui->sel() == 4 && r.ui->mode() == Mode::Play, "DECK is not built yet: the selected lane stays, so does the screen");
     // STEP
     r.tap(0); r.step(); ok(r.ui->mode() == Mode::Step, "STEP mode");
     auto L = r.ln();
@@ -446,23 +446,23 @@ static void testSampler() {
     r.key(Key::Flt1); ok(r.ui->mode() == Mode::Step && r.ui->lockOpen(), "the key again with a lock open goes back to STEP, the lock open");
     r.home();
     // browser
-    r.tap(7); r.step(); r.key(Key::File);
+    r.tap(7); r.step(); r.key(Key::PartK);
     ok(r.ui->mode() == Mode::Browse && r.ui->browseCount() == 2 && r.ui->browseItem(r.ui->browseIdx()) == 0, "the browser lists samples for a sampler part, in the folder of the lane's sample");
     r.turn(1, -1);
     ok(r.ui->browseCat() == 0 && r.ui->browseCount() == r.lib->count, "CATEGORY still has ALL");
     r.turn(4, 2); r.key(Key::Ok);
     ok(r.ui->mode() == Mode::Step && r.lane(7).sample() == 2, "OK assigns the sample and goes back to where you were");
-    r.key(Key::File); r.turn(1, 1); ok(r.ui->browseCat() == r.lib->items[2].cat + 1, "category filter"); r.key(Key::File); ok(r.ui->mode() == Mode::Step, "the browser key again goes back");
+    r.key(Key::PartK); r.turn(1, 1); ok(r.ui->browseCat() == r.lib->items[2].cat + 1, "category filter"); r.key(Key::PartK); ok(r.ui->mode() == Mode::Step, "the browser key again goes back");
     r.home();
     // instrument switch
-    r.tap(7); r.key(Key::File); r.turn(3, -1);
+    r.tap(7); r.key(Key::PartK); r.turn(3, -1);
     ok(partEd(*r.pj, 7).type == PT_SAMPLER && has(r.toast(), "SHIFT CHANGES TYPE"), "INSTRUMENT needs SHIFT");
     r.shiftTurn(3, -1);
     int prisms = 0;   // (BROWSE opens on the lane's own engine's presets)
     for (int k = 0; k < presetCount(); ++k) prisms += presetEngine(presetIdAt(k)) == core::unit::Prism;
     ok(r.pj->sounds[7].engine == core::unit::Prism && r.ui->browseCount() == prisms, "INSTRUMENT turns the lane's sound into a PRISM");
     r.key(Key::Flt1); ok(r.ui->page() == enginePage("OSC"), "and EXCITE now opens the oscillator face");
-    r.home(); r.key(Key::File); r.shiftTurn(3, 1); ok(partEd(*r.pj, 7).type == PT_SAMPLER, "and back"); r.home();
+    r.home(); r.key(Key::PartK); r.shiftTurn(3, 1); ok(partEd(*r.pj, 7).type == PT_SAMPLER, "and back"); r.home();
     // copy/paste: the rhythm and steps, never the sound (a lane owns its sound)
     r.tap(7); const int st8 = r.lane(8).smpParam(PG_SMP, 1); r.lane(7).smpParam(PG_SMP, 1) = 33; r.lane(7).st[5].ov = 1; r.key(Key::Copy); r.tap(8); r.key(Key::Paste);
     ok(r.lane(8).smpParam(PG_SMP, 1) == st8 && r.lane(8).st[5].ov && isSampler(*r.pj, 8), "paste copies the steps and keeps the lane's own sound");
@@ -799,7 +799,7 @@ static void testEmptyPattern() {
     r.ui->keyDown(Key::Clear); r.tap(3); r.sv.now += 2000; r.ui->tick(); r.ui->keyUp(Key::Clear);
     ok(r.lane(5).eu, "and a step key");
 
-    for (Key k : {Key::Mixer, Key::File, Key::Glob}) {
+    for (Key k : {Key::File, Key::PartK, Key::Glob}) {
         Rig s;
         s.key(k);
         holdClear(s, 1000);
@@ -866,7 +866,7 @@ static void testUndoFillNav() {
     r.key(Key::Paste); ok(L0.n == 12, "paste overwrote lane 1");
     r.shiftKey(Key::Clear); ok(L0.n == pn0 && L0.k == pk0, "SHIFT + CLEAR undoes the paste");
     // preset undo
-    r.key(Key::File); const int pre = partEd(*r.pj, 0).preset, cut0 = partEd(*r.pj, 0).pages[PG_FLT1][1];
+    r.key(Key::PartK); const int pre = partEd(*r.pj, 0).preset, cut0 = partEd(*r.pj, 0).pages[PG_FLT1][1];
     r.key(Key::Down); r.key(Key::Down); r.key(Key::Ok);
     ok(partEd(*r.pj, 0).preset != pre && r.ui->mode() == Mode::Play, "OK loaded another preset and went back");
     r.shiftKey(Key::Clear); ok(partEd(*r.pj, 0).preset == pre && partEd(*r.pj, 0).pages[PG_FLT1][1] == cut0, "SHIFT + CLEAR puts the old preset back");
@@ -881,7 +881,7 @@ static void testUndoFillNav() {
     r.step(); r.key(Key::Flt1); r.home(); ok(r.ui->mode() == Mode::Play, "HOME goes straight home");
     r.key(Key::Lane); ok(r.ui->mode() == Mode::Play, "HOME on HOME stays home");
     // preview on scroll: after a short delay, with the part unchanged
-    r.key(Key::File);
+    r.key(Key::PartK);
     int16_t before[cap::kSoundParams]; memcpy(before, r.pj->sounds[0].params, sizeof(before));
     r.key(Key::Down); r.sv.now += 50; r.ui->tick(); ok(r.sv.previews.empty(), "no preview while scrolling fast");
     r.sv.now += 200; r.ui->tick(); ok(r.sv.previews.size() == 1 && r.sv.previews[0].preset == r.ui->browseItem(1), "the preset plays after the knob settles");
@@ -1111,7 +1111,7 @@ static void testSilentKnobs() {
     Rig r;
     struct M { Key k; int presses; const char* name; int faces = 0; };
     const M modes[] = {{Key::Lane, 0, "PLAY"}, {Key::Sub, 1, "STEPS"}, {Key::Sub, 1, "CHORD", 2},
-                       {Key::Glob, 1, "MIX"}, {Key::Info, 1, "INFO"}, {Key::Mixer, 1, "MEMORY"}};
+                       {Key::Glob, 1, "MIX"}, {Key::Info, 1, "INFO"}, {Key::File, 1, "MEMORY"}};
     std::string silent;
     for (const M& m : modes)
         for (int k = 0; k < 8; ++k) {
@@ -1167,13 +1167,13 @@ static void testReviewFindings() {
     }
     {   // a part made a CATHODE keeps at most 5 voices, undo gives 8 back
         Rig r;
-        partEd(*r.pj, 7).voices = 8; r.tap(7); r.key(Key::File); r.shiftTurn(3, -1);
+        partEd(*r.pj, 7).voices = 8; r.tap(7); r.key(Key::PartK); r.shiftTurn(3, -1);
         ok(partEd(*r.pj, 7).type == PT_CATHODE && partEd(*r.pj, 7).voices == 5, "sampler with 8 voices made a CATHODE: 5 voices");
         r.shiftKey(Key::Clear); ok(partEd(*r.pj, 7).type == PT_SAMPLER && partEd(*r.pj, 7).voices == 8, "undo: a sampler with 8 again");
     }
     {   // the long toast is not cut
         Rig r;
-        r.tap(6); r.key(Key::File); r.shiftTurn(3, 1);
+        r.tap(6); r.key(Key::PartK); r.shiftTurn(3, 1);
         ok(r.toast() == "LANE 7 NOW SAMPLER", "the full toast: " + r.toast());
     }
     {   // the degrade toast
@@ -1367,7 +1367,7 @@ static void testSettle() {
         Rig r;
         r.tap(7);
         ok(isSampler(*r.pj, r.ui->part()), "lane 8 plays a sampler part");
-        r.key(Key::File);
+        r.key(Key::PartK);
         r.turn(1, 30);
         ok(r.ui->browseCat() > 0, "a sample category picked");
         r.tap(0);
@@ -2559,7 +2559,7 @@ static void testSampleBrowser() {
         r.shiftKey(Key::Clear);
         ok(r.lane(8).sample() == 2, "a pick on another lane is its own undo");
         // FILE
-        r.tap(7); r.key(Key::File); r.key(Key::Down); r.key(Key::Ok);
+        r.tap(7); r.key(Key::PartK); r.key(Key::Down); r.key(Key::Ok);
         const int picked = r.lane(7).sample();
         r.shiftKey(Key::Clear);
         ok(r.lane(7).sample() != picked && has(r.toast(), "UNDONE: SAMPLE ON LANE 8"), "FILE's OK undoes as before");
@@ -2774,22 +2774,22 @@ static void testSampleBrowser() {
         Card r;
         const int s = r.nth("FOLEY", 7);
         r.lane(7).smpParam(PG_SMP, 0) = (int16_t)s;
-        r.key(Key::File);
+        r.key(Key::PartK);
         ok(r.ui->browseCat() == r.cat("FOLEY") && r.ui->browseItem(r.ui->browseIdx()) == s, "FILE opens in the folder of the lane's sample, on that sample");
         r.key(Key::Down);
         const int row = r.ui->browseIdx();
         ok(r.ui->browseItem(row) == s + 1 && r.sv.auditions.back() == s + 1, "UP and DOWN stay in it, and play");
-        r.key(Key::File);
-        r.key(Key::File);
+        r.key(Key::PartK);
+        r.key(Key::PartK);
         ok(r.ui->browseItem(r.ui->browseIdx()) == s, "again it opens on the lane's sample: nothing was loaded");
         for (int i = 0; i < 64; ++i) r.turn(1, 1);
         const int last = r.ui->browseCat();
         ok(r.ui->browseCount() > 0 && !strcmp(r.lib->cats[last], "TEXTURE"), "CATEGORY passes the folder with no samples");
         r.turn(1, -1);
         ok(!strcmp(r.lib->cats[r.ui->browseCat()], "VINYL"), "(one back)");
-        r.key(Key::File);
+        r.key(Key::PartK);
         ok(r.label(4) == "VINYL" && r.lane(7).sample() == s, "the folder chosen in FILE is the one the sample knob is in");
-        r.key(Key::File);
+        r.key(Key::PartK);
         ok(r.ui->browseCat() == r.cat("VINYL"), "and FILE opens there again: it remembers");
         r.turn(4, 3);
         r.key(Key::Ok);
@@ -2797,14 +2797,14 @@ static void testSampleBrowser() {
         ok(r.label(4) == "VINYL" && !r.cell(4).pend && r.val(4) == r.name(r.nth("VINYL", 3)), "the knob goes on from there");
         r.turn(4, 1);
         ok(r.lane(7).sample() == r.nth("VINYL", 4), "one sample on");
-        r.key(Key::File);
+        r.key(Key::PartK);
         r.turn(1, -40);
         ok(r.ui->browseCat() == 0 && r.ui->browseItem(r.ui->browseIdx()) == r.lane(7).sample(), "ALL stays the list's first, on the same sample");
     }
 
     {   // ROLE (C11): on a sampler lane the ENGINE knob's place filters by role, the card's tags or else the folder's name
         Card r;
-        r.key(Key::File);
+        r.key(Key::PartK);
         ok(r.label(0) == "ROLE" && r.val(0) == "ALL", "a sampler lane's BROWSE has ROLE where a synth lane has ENGINE: " + r.label(0) + " " + r.val(0));
         r.turn(1, -40);
         const int all = r.ui->browseCount();
@@ -2843,7 +2843,7 @@ static void testSampleBrowser() {
         ok(r.sv.auditions.size() == 2, "once");
         for (int i = 0; i < 5; ++i) { r.ui->turn(4, 1); r.later(200); }
         ok(r.sv.auditions.size() == 7, "slow turns are each heard");
-        r.key(Key::File);
+        r.key(Key::PartK);
         r.sv.auditions.clear();
         for (int i = 0; i < 40; ++i) { r.key(Key::Down); r.sv.now += 10; r.ui->tick(); }
         ok(r.sv.auditions.size() == 1, "FILE's list too");
@@ -2856,7 +2856,7 @@ static void testSampleBrowser() {
         r.sv.auditionWhy = Toast::TooLongToPreview;
         r.turn(4, 1);
         ok(has(r.toast(), "TOO LONG TO PREVIEW") && r.lane(7).sample() == 1, "a sample that cannot be previewed says so, and is picked all the same");
-        r.key(Key::File);
+        r.key(Key::PartK);
         r.later(200);
         r.key(Key::Down);
         ok(has(r.toast(), "TOO LONG TO PREVIEW"), "in FILE too");
@@ -2879,7 +2879,7 @@ static void testSampleBrowser() {
         ok(!e.lane(7).st[0].hasLock(lockKey(PG_SMP, 0)), "and the knobs do nothing");
         ok(e.ui->knobPlace(4) < 0.0f || e.ui->knobPlace(4) == 0.0f, "no place to show");
         e.home();
-        e.key(Key::File);
+        e.key(Key::PartK);
         ok(e.ui->mode() == Mode::Browse && e.ui->browseCount() == 0, "FILE opens on an empty list");
         Rig one;
         one.lib->count = 1;
@@ -2972,12 +2972,12 @@ static void testRecordFixes() {
 // What the screens call the synth
 static void testNames() {
     Rig r;
-    r.key(Key::File);
+    r.key(Key::PartK);
     ok(r.val(3) == "SYNTH", "FILE's INSTRUMENT says SYNTH");
     r.turn(3, 1);
     ok(has(r.toast(), "SHIFT CHANGES TYPE"), "(the other way)");
     r.home();
-    r.tap(7); r.key(Key::File); r.turn(3, -1);
+    r.tap(7); r.key(Key::PartK); r.turn(3, -1);
     ok(has(r.toast(), "SHIFT CHANGES TYPE"), "the toast asks for a synth");
     r.shiftTurn(3, -1);
     ok(has(r.toast(), "LANE 8 NOW SYNTH") && !has(r.toast(), "CATHODE") && partEd(*r.pj, 7).type == PT_CATHODE, "and says so");
@@ -3144,7 +3144,7 @@ static void testFxLocks() {
         ok(a.st[2].lockValue(fxk(FX_DELAY, 2), -1) == r.pj->fx.delay[2] + 6 && r.cell(1).lock, "a desk knob locks on the step; the project's own is not touched");
         r.turn(7, 30);
         ok(a.st[2].hasLock(fxk(FX_PUNCH, kPunchAmount)) && r.pj->fx.punch[kPunchAmount] == fxDefault(FX_PUNCH, kPunchAmount), "PUNCH locks too");
-        r.key(Key::PartK);
+        r.key(Key::Mixer);
         ok(r.ui->lockOpen() && r.ui->part() == a.part, "PART does nothing (L11): the lock stays");
         r.fxRow(FxMode::ROW_INSERT);
         ok(r.ui->lockOpen(), "SLOTS, the lock still open (every row locks, X10b)");
@@ -3222,7 +3222,7 @@ static void testFxLocks() {
 
 // SAVE PRESET: SHIFT + OK on the sound pages or in BROWSE; a name editor; a new preset or a replacement.
 static void loadInBrowse(Rig& r, int id) {
-    r.key(Key::File);
+    r.key(Key::PartK);
     int row = -1;
     for (int i = 0; i < r.ui->browseCount(); ++i) if (r.ui->browseItem(i) == id) row = i;
     while (r.ui->browseIdx() < row) r.key(Key::Down);
@@ -3893,7 +3893,7 @@ static void testSavePreset() {
         r.home();
     }
     // a built-in preset (an engine's own) can only be saved as new
-    r.key(Key::File);
+    r.key(Key::PartK);
     r.turn(0, -1);   // ENGINE: ALL
     for (int i = 0, row = -1; i < r.ui->browseCount() && row < 0; ++i)
         if (r.ui->browseItem(i) == kPresetBuiltinFirst + 9) { row = i; while (r.ui->browseIdx() < row) r.key(Key::Down); }
@@ -3922,7 +3922,7 @@ static void testSavePreset() {
     {   // a save from BROWSE comes back with the cursor on the new preset
         Rig b;
         loadInBrowse(b, 11);
-        b.key(Key::File);
+        b.key(Key::PartK);
         b.shiftKey(Key::Ok);
         b.sv.now += 500;
         b.turn(1, 1);
@@ -3933,7 +3933,7 @@ static void testSavePreset() {
     r.fxNext();   // (leave any page)
     r.home();
     r.tap(8);
-    r.key(Key::File);
+    r.key(Key::PartK);
     r.shiftKey(Key::Ok);
     ok(r.ui->mode() == Mode::Browse && has(r.toast(), "NO PRESETS HERE"), "a sampler lane: " + r.toast());
 }
@@ -3987,7 +3987,7 @@ static void testPresetFx() {
 
     // through the UI: BROWSE, OK, undo
     Rig r;
-    r.key(Key::File);
+    r.key(Key::PartK);
     int row = -1;
     for (int i = 0; i < r.ui->browseCount(); ++i) if (r.ui->browseItem(i) == rich) row = i;
     ok(row >= 0, "the preset is in the BROWSE list");
@@ -4027,7 +4027,7 @@ static void testPresetFx() {
     // undo gives back what the load changed, and keeps what was edited after it
     {
         Rig q;
-        q.key(Key::File);
+        q.key(Key::PartK);
         int row2 = -1;
         for (int i = 0; i < q.ui->browseCount(); ++i) if (q.ui->browseItem(i) == rich) row2 = i;
         while (q.ui->browseIdx() < row2) q.key(Key::Down);
@@ -4053,7 +4053,7 @@ static void testPresetFx() {
         presetsOpen(dp);          // (empties the cache)
         dp.failFiles = true;
         Rig q;
-        q.key(Key::File);
+        q.key(Key::PartK);
         int row3 = -1;
         for (int i = 0; i < q.ui->browseCount(); ++i) if (q.ui->browseItem(i) == rich) row3 = i;
         while (q.ui->browseIdx() < row3) q.key(Key::Down);
@@ -5124,9 +5124,9 @@ static void testTrackerEveryKey() {
         r.key(Key::Paste); ok(has(r.toast(), "PASTED TO LANE 2"), "PASTE too: " + r.toast());
         r.shiftKey(Key::Clear); ok(has(r.toast(), "UNDONE"), "and undoes");
         r.key(Key::Add); ok(has(r.toast(), "LANE 2 PLAYED NOTHING"), "ADD is PRINT (L14): nothing has played, nothing changes: " + r.toast());
-        r.key(Key::PartK); ok(r.ui->tracker(), "PART does nothing (L11)");
-        r.key(Key::File); ok(r.ui->mode() == Mode::Browse, "FILE");
-        r.key(Key::File); ok(r.ui->tracker(), "and back");
+        r.key(Key::Mixer); ok(r.ui->tracker(), "PART does nothing (L11)");
+        r.key(Key::PartK); ok(r.ui->mode() == Mode::Browse, "FILE");
+        r.key(Key::PartK); ok(r.ui->tracker(), "and back");
         r.key(Key::Glob); ok(r.ui->mode() == Mode::Mixer, "MIX");
         r.key(Key::Sub); ok(r.ui->tracker(), "STEP's key: back on the tracker, the face it was on");
         r.fxNext(); ok(r.ui->mode() == Mode::Fx, "FX");
@@ -5204,7 +5204,7 @@ static void testTrackerEveryKey() {
         // OK on the SAVE and other screens is theirs
         Rig b;
         toTracker(b);
-        b.key(Key::File);
+        b.key(Key::PartK);
         const int was2 = b.ui->browseIdx();
         b.key(Key::Ok);
         ok(b.ui->browseIdx() == was2 && !b.ui->popover(), "OK in BROWSE loads, as ever");
@@ -5442,7 +5442,7 @@ static void testBrowseEngines() {
     Sound& so = r.pj->sounds[0];
     const Sound before = so;
     ok(before.engine == core::unit::Prism, "lane 1 starts as a PRISM");
-    r.key(Key::File);
+    r.key(Key::PartK);
     int prisms = 0;
     for (int k = 0; k < presetCount(); ++k) prisms += presetEngine(presetIdAt(k)) == core::unit::Prism;
     ok(r.ui->mode() == Mode::Browse && r.label(0) == "ENGINE" && r.val(0) == "PRISM" && r.label(1) == "ROLE" && r.val(1) == "ALL" && r.ui->browseCount() == prisms,
@@ -5461,9 +5461,9 @@ static void testBrowseEngines() {
        "OK: the lane is a DRUM playing KICK, its LEVEL kept: " + r.toast());
     r.shiftKey(Key::Clear);
     ok(so.engine == core::unit::Prism && memcmp(so.params, before.params, sizeof(so.params)) == 0 && so.preset == before.preset, "one undo: the PRISM sound as it was");
-    r.key(Key::File);
+    r.key(Key::PartK);
     ok(r.val(0) == "PRISM", "and BROWSE opens on PRISM again");
-    r.key(Key::File);
+    r.key(Key::PartK);
 }
 
 // F03 #309: the SOURCE key opens SOURCE; on a phrase lane, ● PRINT keeps the phrase itself (every hit, ROTATE and RATE as it plays) as the lane's

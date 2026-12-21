@@ -660,7 +660,7 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
     char* tourText = gS->tourText;
     constexpr int kTourText = (int)sizeof(SessionState::tourText);
     // the panel map's pages (app/modes/Views.cpp), one each: each key opens its page from the last (UNDO stands where SONG was: a screen that stays)
-    static const app::Key kTour[] = {app::Key::Sub, app::Key::Flt1, app::Key::Flt2, app::Key::Glob, app::Key::ModK, app::Key::SongK, app::Key::Mixer, app::Key::File};
+    static const app::Key kTour[] = {app::Key::Sub, app::Key::Flt1, app::Key::Flt2, app::Key::Glob, app::Key::ModK, app::Key::SongK, app::Key::File, app::Key::PartK};
     static const char* const kTourName[] = {"STEP", "SOUND_OSC1", "SOUND_FLT1", "MIXER", "FX", "SONG", "PROJECT", "BROWSE"};   // (names kept: the board logs compare by them)
     constexpr int kTourSteps = (int)(sizeof(kTour) / sizeof(kTour[0]));
     if (gRunDone) {

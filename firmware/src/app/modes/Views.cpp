@@ -6,8 +6,9 @@
 
 namespace app {
 
-// The right block (design section 5): FILE DECK MEMORY over the 3x3 (WHEN: WORLD SOURCE STEP / WHAT: EXCITE BODY COLOUR / WHERE: LISTEN FX MIX),
-// then HOME INFO UNDO. REC is the left block's ring. The printed caps are the stock ones (audit 04 section 2.1): the screen names them.
+// The right block (design section 5): PROJECTS SOUNDS DECK (on F, D and R) over the 3x3 (WHEN: WORLD SOURCE STEP / WHAT: EXCITE BODY COLOUR / WHERE: LISTEN FX MIX),
+// then HOME INFO UNDO. REC is the left block's ring. What is printed on each key: app/KeyMap.h kCaps.
+// F and D hold what they held in the stock firmware (FILE: new, load, save; DRUMKIT), so the letters say it.
 const ViewRow kViews[] = {
     {Place::Home, Key::Lane, "HOME", Mode::Play, true, true},
     {Place::World, Key::Osc1, "WORLD", Mode::World, true, true},
@@ -19,9 +20,9 @@ const ViewRow kViews[] = {
     {Place::Listen, Key::Amp, "LISTEN", Mode::Listen, true, true},
     {Place::Fx, Key::ModK, "FX", Mode::Fx, true, true},
     {Place::Mix, Key::Glob, "MIX", Mode::Mixer, true, true},
-    {Place::File, Key::File, "FILE", Mode::Browse, false, true},
-    {Place::Deck, Key::PartK, "DECK", Mode::Play, true, false},
-    {Place::Memory, Key::Mixer, "MEMORY", Mode::ProjectM, false, true},
+    {Place::File, Key::PartK, "SOUNDS", Mode::Browse, false, true},
+    {Place::Deck, Key::Mixer, "DECK", Mode::Play, true, false},
+    {Place::Memory, Key::File, "PROJECTS", Mode::ProjectM, false, true},
     {Place::Info, Key::Info, "INFO", Mode::Info, true, true},   // face one HARMONY plays (T34)
     {Place::Rec, Key::Rec, "REC", Mode::Record, true, true},
 };

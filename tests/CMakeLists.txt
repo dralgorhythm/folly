@@ -328,7 +328,7 @@ add_test(NAME leds COMMAND leds_test)
 # and diffed here, so the page cannot go stale (DBOY_UPDATE_GOLDEN=1 tests/build/keymap_test rewrites both).
 add_executable(keymap_test app/test_keymap.cpp ../firmware/src/app/modes/Views.cpp)
 target_include_directories(keymap_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
-target_compile_definitions(keymap_test PRIVATE DBOY_KEYMAP_DOC="${CMAKE_CURRENT_SOURCE_DIR}/../docs/KEYMAP.md"
+target_compile_definitions(keymap_test PRIVATE DBOY_KEYMAP_DOC="${CMAKE_CURRENT_SOURCE_DIR}/../docs/KEYMAP.md" DBOY_PANEL_JS="${CMAKE_CURRENT_SOURCE_DIR}/../web/www/panel.js"
     DBOY_KEYMAP_PAGE="${CMAKE_CURRENT_SOURCE_DIR}/../docs/keymap.html")
 target_compile_options(keymap_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 with_engines(keymap_test)
@@ -422,6 +422,7 @@ target_compile_options(hot_set_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME hot_set COMMAND hot_set_test)
 add_test(NAME sound_ids COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/sound_ids.sh)   # S02: nothing outside the model and file code is keyed by kParts
 add_test(NAME knob_names COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/knob_names.sh)   # control clarity: knobs are named by label, never numbered (ceiling only goes down)
+add_test(NAME key_names COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/key_names.sh)   # the device names a key by the symbol printed on it
 add_test(NAME toasts COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/toasts.sh)   # design 11.5: every toast is a row of app/Toasts.h (4 words, 24 characters)
 # web/www/web-state.js: the page's reading of wb_state, made from web/src/WebState.def (tools/gen_web_state.cpp; check_all.sh checks it)
 add_executable(web_state ../tools/gen_web_state.cpp)

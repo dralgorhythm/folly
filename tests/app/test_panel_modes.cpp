@@ -123,7 +123,7 @@ int main() {
         ok(mixWidth(pj.fx.punch[kPunchWidth]) == 0.0f, "WIDTH down: mono");
     }
     const int backsBefore = panel.backs;
-    ok(!mix.key(Key::Mixer) && !mix.key(Key::Glob) && mix.sub() == 0 && panel.backs == backsBefore, "MIX takes no key: the panel map answers for it");
+    ok(!mix.key(Key::File) && !mix.key(Key::Glob) && mix.sub() == 0 && panel.backs == backsBefore, "MIX takes no key: the panel map answers for it");
 
     // RecordMode reads the panel's real RecordSession (over the fake Recorder): SOURCE is LINE IN by default
     Cell c;
@@ -149,7 +149,7 @@ int main() {
 
     // BROWSE: its knobs, and FILE goes back through the panel
     ok(bindAt(browse, 0).id == BrowseMode::Bank && bindAt(browse, 6).id == BrowseMode::BrowseOk, "BROWSE T1 is BANK, B3 is OK");
-    ok(browse.key(Key::File) && panel.backs == backsBefore + 1, "BROWSE FILE goes back through Panel::goBack");
+    ok(browse.key(Key::PartK) && panel.backs == backsBefore + 1, "BROWSE FILE goes back through Panel::goBack");
 
     // SAVE: the arrows move the name cursor within the name; L is not its own (the panel goes back)
     ok(save.cursor() == 0, "SAVE starts at the first character");
