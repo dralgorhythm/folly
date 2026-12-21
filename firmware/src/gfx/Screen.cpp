@@ -1261,7 +1261,15 @@ static void drawBrowse(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t
         const int it = ui.browseItem(start + j);
         Text tag, small;
         ListRow r{};
-        if (ui.browseKits()) {   // KITS: where it lives, its name, and the one swapped in (waiting for its bar, or on)
+        if (ui.browseAlts()) {   // ALTERNATES: the role, the preset's name and engine, and the one put on (waiting for its bar, or on)
+            const HotSound* h = ui.browseAlt(it);
+            if (!h) continue;
+            r.c = roleDesc((uint8_t)h->role).name;
+            r.name = presetName(h->id);
+            small.add(engineName(h->sound.engine));
+            if (it == ui.browseAltOn()) tag.add(ui.browseKitWaiting() ? "AT THE BAR" : "ON");
+            r.play = it == ui.browseAltOn() && !ui.browseKitWaiting();
+        } else if (ui.browseKits()) {   // KITS: where it lives, its name, and the one swapped in (waiting for its bar, or on)
             r.c = ui.browseKitOnCard(it) ? "CARD" : "FACTORY";
             r.name = ui.browseKitName(it);
             if (it == ui.browseKitOn()) tag.add(ui.browseKitWaiting() ? "AT THE BAR" : "ON");

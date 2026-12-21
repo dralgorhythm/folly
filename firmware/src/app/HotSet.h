@@ -50,9 +50,18 @@ class HotSet {
     // Builds the kit's alternates for each role the project's lanes play, in the table's order (a preset that cannot be read or is for an
     // engine this build lacks is left out). Reads the card. Returns the sounds held.
     int fill(const Project& pj, const KitAlts& alts);
-    int count(int role) const;                       // the sounds held for `role`
-    const HotSound* at(int role, int i) const;       // the i-th of them, nullptr past the last
+    int count(int role) const {                      // the sounds held for `role`
+        int c = 0;
+        for (int i = 0; i < n_; ++i) c += slots_[i].role == role;
+        return c;
+    }
+    const HotSound* at(int role, int i) const {      // the i-th of them, nullptr past the last
+        for (int j = 0; j < n_; ++j)
+            if (slots_[j].role == role && i-- == 0) return &slots_[j];
+        return nullptr;
+    }
     int size() const { return n_; }
+    bool add(const HotSound& h) { return n_ < cap_ ? (slots_[n_++] = h, true) : false; }   // one more (fill's, or a test's); false: full
 
    private:
     HotSound* slots_ = nullptr;

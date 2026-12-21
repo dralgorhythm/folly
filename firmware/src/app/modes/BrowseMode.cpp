@@ -52,7 +52,7 @@ const char* BrowseMode::kitName(int row) const {
     return b && row - factoryKits() < b->count() ? b->at(row - factoryKits()).name : nullptr;
 }
 bool BrowseMode::kitOnCard(int row) const { return row >= factoryKits(); }
-bool BrowseMode::kitWaiting() const { return kitOn_ >= 0 && kitPending(p_.transport().kit); }
+bool BrowseMode::kitWaiting() const { return (kitOn_ >= 0 || altOn_ >= 0) && kitPending(p_.transport().kit); }
 
 // OK: the kit on the bar (now: at the next step), one undo. Refused, saying why: a swap still waiting, TEMP held or landing (its home values
 // are the old kit's), a full landing queue, no memory for the undo.
@@ -83,8 +83,51 @@ void BrowseMode::loadKit(bool now) {
     p_.ensurePage();
 }
 
+// ---- ALTERNATES: the hot set's sounds for the lane's role (app/HotSet.h)
+int BrowseMode::altRole() const {
+    const Sound& so = p_.project().sounds[p_.curSound()];
+    return so.engine != core::kNoUnit && isSoundRole(so.role) ? so.role : 0;
+}
+const HotSound* BrowseMode::alt(int row) const {
+    const HotSet* h = p_.card().hotSet();
+    return h && altRole() ? h->at(altRole(), row) : nullptr;
+}
+
+// OK: the alternate on the lane on the bar (now: at the next step), one undo; refused as a kit swap is. The landing is a kit swap whose kit is the
+// project's own with this lane's sound replaced, so the lane changes on its line with no card read and nothing else moves.
+void BrowseMode::loadAlt(bool now) {
+    const HotSound* h = alt(idx_);
+    if (!h) return;
+    Transport& tp = p_.transport();
+    if (kitPending(tp.kit)) { p_.say(Toast::KitLanding); return; }
+    if (tp.temp.held || tempPending(tp.temp)) { p_.say(Toast::LetGoOfTemp); return; }
+    Project& pj = p_.project();
+    const int pi = p_.curSound();
+    kitOf(pj, pj.name, kit_);
+    Sound& s = kit_.sounds[pi];
+    const int16_t pan = s.colour[engines::colour::PAN];
+    s = h->sound;
+    s.colour[engines::colour::PAN] = pan;   // (the mix's, as a preset load keeps it)
+    const char* name = presetName(h->id);
+    Str<40> lab;
+    lab.add("SOUND ON LANE ").num(pi + 1);
+    if (!p_.undoStack().kitSnap(lab.c_str(), pj)) { p_.say(Toast::NoMemoryForUndo); return; }
+    const KitPost r = postKitSwap(pj, tp, p_.engine(), kit_, now ? core::LandGrid::Step : core::LandGrid::Bar);
+    if (r != KitPost::Posted && r != KitPost::Landed) {
+        p_.undoStack().clear();
+        p_.say(r == KitPost::Full ? Toast::TooManyWaiting : r == KitPost::Temp ? Toast::LetGoOfTemp : Toast::KitLanding);
+        return;
+    }
+    altOn_ = idx_;
+    p_.loaded_[pi] = (int16_t)h->id;
+    p_.engine().wavesChanged();
+    p_.say(r == KitPost::Landed ? Toast::NameOn : now ? Toast::NameNow : Toast::NameAtBar, name);
+    p_.ensurePage();
+}
+
 int BrowseMode::count() const {
     int n = 0;
+    if (alts_) { const HotSet* h = p_.card().hotSet(); return h && altRole() ? h->count(altRole()) : 0; }
     if (kits_) { const KitBank* b = bank(); return factoryKits() + (b ? b->count() : 0); }
     if (p_.isSamplerPart(p_.curSound())) {
         if (srole_ <= 0) return p_.samples().catSize(cat_);
@@ -97,7 +140,7 @@ int BrowseMode::count() const {
 
 int BrowseMode::item(int row) const {
     int n = 0;
-    if (kits_) return row >= 0 && row < count() ? row : -1;
+    if (kits_ || alts_) return row >= 0 && row < count() ? row : -1;
     if (p_.isSamplerPart(p_.curSound())) {
         for (int i = 0; i < p_.samples().count; ++i)
             if (sampleListed(i)) { if (n == row) return i; ++n; }
@@ -112,8 +155,8 @@ int BrowseMode::item(int row) const {
 
 void BrowseMode::fix() {
     const bool smp = p_.isSamplerPart(p_.curSound());
-    if (smp != smp_ && !kits_) open();   // presets and samples have other categories (KITS are every lane's)
-    if (!kits_) cat_ = clampi(cat_, 0, catCount() - 1);
+    if (smp != smp_ && !kits_ && !alts_) open();   // presets and samples have other categories (KITS and ALTERNATES are every lane's)
+    if (!kits_ && !alts_) cat_ = clampi(cat_, 0, catCount() - 1);
     const int n = count();
     idx_ = clampi(idx_, 0, n > 0 ? n - 1 : 0);
 }
@@ -127,6 +170,7 @@ void BrowseMode::open() {
     eng_ = 0;
     srole_ = 0;
     kits_ = false;
+    alts_ = false;
     if (!smp_) {
         const UnitId own = p_.project().sounds[p_.curSound()].engine;
         for (int i = 0; i < presetEngineCount(); ++i)
@@ -156,7 +200,7 @@ void BrowseMode::catMove(int dir) {
 }
 
 void BrowseMode::catStep(int dir) {
-    if (kits_) return;
+    if (kits_ || alts_) return;
     catMove(dir);
     p_.say(Toast::Name, catName(cat_));
 }
@@ -169,7 +213,7 @@ void BrowseMode::move(int dir) {
 }
 
 void BrowseMode::preview() {
-    if (kits_) return;   // (a kit is heard by swapping it: OK)
+    if (kits_ || alts_) return;   // (a kit or an alternate is heard by putting it on: OK)
     const int it = item(idx_);
     if (it < 0) return;
     if (p_.isSamplerPart(p_.curSound())) {
@@ -226,12 +270,31 @@ void BrowseMode::load() {
     p_.goBack();   // loading returns you to where you came from
 }
 
+void BrowseMode::setBank(int to) {
+    const bool smp = p_.isSamplerPart(p_.curSound());
+    kits_ = to == -2;
+    alts_ = to == -1;
+    if (alts_) { altOn_ = -1; idx_ = 0; if (!count()) p_.say(Toast::NoAlternates); return; }   // (no kit, a lane with no role, or a kit that names none)
+    if (kits_) { idx_ = kitOn_ >= 0 && kitOn_ < count() ? kitOn_ : 0; return; }
+    (smp ? srole_ : eng_) = to;   // (back from KITS: ALL)
+    idx_ = 0;
+}
+
 void BrowseMode::bindings(Bind b[8]) const {
     setBind(b, 0, Bank); setBind(b, 1, Category); setBind(b, 2, BrowseLane); setBind(b, 3, Instrument); setBind(b, 4, Scroll); setBind(b, 5, Scroll3); setBind(b, 6, BrowseOk); setBind(b, 7, BrowsePreview);
 }
 
 bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
     const int part = p_.curSound();
+    if (alts_) switch (bd.id) {
+        case Bank: c.label.add(p_.isSamplerPart(part) ? "ROLE" : "ENGINE"); c.value.add("ALTERNATES"); return true;
+        case Category: c.label.add("ROLE"); c.value.add(altRole() ? roleDesc((uint8_t)altRole()).name : "NONE"); c.ro = true; return true;
+        case BrowseLane: c.label.add("LANE"); c.value.add("LANE ").num(p_.ps.sel + 1); c.col = kPartHex[part]; return true;
+        case Instrument: c.label.add("SHIFT + OK"); c.value.add("PUTS IT ON NOW"); c.ro = true; return true;
+        case BrowseOk: c.label.add("OK"); c.value.add(p_.transport().playing ? "PUTS IT ON AT THE BAR" : "PUTS IT ON"); c.ro = true; return true;
+        case BrowsePreview: c.label.add("UNDO"); c.value.add("SHIFT + " GLYPH_RING); c.ro = true; return true;
+        default: break;
+    }
     if (kits_) switch (bd.id) {
         case Bank: c.label.add(p_.isSamplerPart(part) ? "ROLE" : "ENGINE"); c.value.add("KITS"); return true;
         case Category: c.label.add("KITS"); c.value.add("EVERY LANE"); c.ro = true; return true;
@@ -263,26 +326,22 @@ bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
 bool BrowseMode::apply(const Bind& bd, int d) {
     const int sg = signOf(d);
     switch (bd.id) {
-        case Bank: {   // KITS, then ALL and (a synth lane) each engine or (a sampler lane) each role
+        case Bank: {   // KITS, ALTERNATES, then ALL and (a synth lane) each engine or (a sampler lane) each role
             const bool smp = p_.isSamplerPart(p_.curSound());
-            int& at = smp ? srole_ : eng_;
-            const int was = kits_ ? -1 : at;
-            const int to = clampi(was + sg, -1, smp ? soundRoleCount() : presetEngineCount());
-            if (to == was) return true;
-            kits_ = to < 0;
-            if (kits_) { idx_ = kitOn_ >= 0 && kitOn_ < count() ? kitOn_ : 0; return true; }
-            at = to;   // (back from KITS: ALL)
-            idx_ = 0;
+            const int was = kits_ ? -2 : alts_ ? -1 : smp ? srole_ : eng_;
+            const int to = clampi(was + sg, -2, smp ? soundRoleCount() : presetEngineCount());
+            if (to != was) setBank(to);
             return true;
         }
-        case Category: if (!kits_) catMove(sg); return true;
+        case Category: if (!kits_ && !alts_) catMove(sg); return true;
         case BrowseLane:
             if (kits_) return true;
             p_.selectLane(clampi(p_.ps.sel + sg, 0, kLanes - 1));
+            if (alts_) { altOn_ = -1; idx_ = 0; return true; }   // (the next lane's alternates)
             open();
             return true;
         case Instrument: {
-            if (kits_) return true;
+            if (kits_ || alts_) return true;
             const int pi = p_.curSound();
             const bool to = d > 0;
             if (to == p_.isSamplerPart(pi)) return true;
@@ -306,8 +365,8 @@ bool BrowseMode::apply(const Bind& bd, int d) {
 bool BrowseMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     switch (bd.id) {
         case Bank:
-            value = kits_ ? -1 : p_.isSamplerPart(p_.curSound()) ? srole_ : eng_; lo = -1; hi = p_.isSamplerPart(p_.curSound()) ? soundRoleCount() : presetEngineCount(); return true;
-        case Category: if (kits_) return false; value = cat_; lo = 0; hi = catCount() - 1; return true;
+            value = kits_ ? -2 : alts_ ? -1 : p_.isSamplerPart(p_.curSound()) ? srole_ : eng_; lo = -2; hi = p_.isSamplerPart(p_.curSound()) ? soundRoleCount() : presetEngineCount(); return true;
+        case Category: if (kits_ || alts_) return false; value = cat_; lo = 0; hi = catCount() - 1; return true;
         case BrowseLane: if (kits_) return false; value = p_.ps.sel; lo = 0; hi = kLanes - 1; return true;
         case Scroll: case Scroll3: value = idx_; lo = 0; hi = count() > 0 ? count() - 1 : 0; return true;
         default: return false;
@@ -323,7 +382,8 @@ bool BrowseMode::key(Key k) {
         case Key::Left: catStep(-1); return true;
         case Key::Right: catStep(1); return true;
         case Key::Ok:
-            if (kits_) loadKit(p_.ps.shift);   // SHIFT means now
+            if (alts_) loadAlt(p_.ps.shift);   // SHIFT means now
+            else if (kits_) loadKit(p_.ps.shift);
             else if (p_.ps.shift) p_.openSaveMode();
             else load();
             return true;

@@ -1,6 +1,7 @@
 #ifndef __APP_MODES_BROWSEMODE_H
 #define __APP_MODES_BROWSEMODE_H
 
+#include "app/HotSet.h"
 #include "app/Kit.h"
 #include "app/Roles.h"
 #include "app/modes/ModeController.h"
@@ -12,6 +13,9 @@ namespace app {
 // bar (SHIFT + OK: now), from RAM (app/KitSwap.h); BROWSE stays open, so the next kit is a scroll and an OK away. The category and the row on show are its view-state. The part on
 // screen (PanelState::part) and the loaded-preset tags (Panel::loaded_) are the panel's: the other screens read them. The FILE key opens BROWSE from any mode, so it
 // stays in Ui::pressKey; here it is the way back.
+// ALTERNATES (the knob's stop between ALL and KITS; role scroll, design 16.5): the project's kit's alternates for the role the lane's sound plays,
+// held ready in RAM (app/HotSet.h). OK puts one on the lane on the bar (SHIFT + OK: now) through the kit-swap landing: the lane keeps its
+// MIDI, mute and PAN; the other lanes and the effects are untouched.
 class BrowseMode final : public ModeController {
    public:
     // this mode's own knobs (Bind::id): its vocabulary, read by nobody else. They start at B::Mode, past the shared tags (Binding.h)
@@ -29,6 +33,10 @@ class BrowseMode final : public ModeController {
     int role() const { return smp_ ? (srole_ <= 0 ? 0 : (int)soundRoleAt(srole_ - 1)) : cat_ <= 0 ? 0 : (int)soundRoleAt(cat_ - 1); }   // the ROLE filter as an app::Role (0: ALL)
     int idx() const { return idx_; }
     bool kits() const { return kits_; }   // the list is KITS
+    bool alts() const { return alts_; }   // the list is the lane's ALTERNATES
+    int altRole() const;                  // the role they stand in for (the lane's sound's; 0: none)
+    const HotSound* alt(int row) const;   // an ALTERNATES row's sound (nullptr: none)
+    int altOn() const { return altOn_; }  // the row last put on the lane (-1: none since BROWSE showed them)
     const char* kitName(int row) const;   // a KITS row's name (nullptr: none)
     bool kitOnCard(int row) const;        // the row is one of the card's kits (else the factory's)
     int kitOn() const { return kitOn_; }  // the row last swapped in (-1: none since BROWSE showed KITS)
@@ -49,6 +57,8 @@ class BrowseMode final : public ModeController {
     void preview();
     void load();
     void loadKit(bool now);
+    void loadAlt(bool now);
+    void setBank(int to);                 // the ENGINE/BANK knob's stop: -2 KITS, -1 ALTERNATES, then ALL and each engine (or role)
     int factoryKits() const;
     const KitBank* bank() const;
     UnitId engineFilter() const;          // kNoUnit: ALL
@@ -63,6 +73,8 @@ class BrowseMode final : public ModeController {
     int srole_ = 0;                       // a sampler lane's ROLE (the ENGINE knob's place): 0 ALL, then soundRoleAt(srole_ - 1)
     bool kits_ = false;                   // KITS: the ENGINE/BANK knob's stop left of the rest
     int kitOn_ = -1;
+    bool alts_ = false;                   // ALTERNATES: the stop between ALL and KITS
+    int altOn_ = -1;
     Kit kit_{};                           // the kit being posted (built from flash or copied from the bank; the swap copies it again)
 };
 

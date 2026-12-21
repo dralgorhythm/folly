@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include <functional>
+#include <initializer_list>
 #include <string>
 #include <vector>
 
@@ -105,6 +106,28 @@ struct Rig {
         ui->layerDown(lane); ui->layerUp(lane);
         if (blocks > 0) play(blocks);
         this->key(Key::Osc1);
+    }
+    // Role scroll (app/HotSet.h): Starter `key` dealt with its kit, lane `lane` given role `role` and the built-in presets `ids` as its alternates
+    // (built from flash, so the picture needs no card), BROWSE turned to ALTERNATES
+    app::HotSound altSlots[cap::kKitAlts];
+    app::HotSet hot;
+    void alternates(const char* key, int lane, Role role, std::initializer_list<int> ids) {
+        dealStarter(*pj, cardId(key), 0, true);
+        pj->sounds[lane].role = (uint8_t)role;
+        hot.init(altSlots, cap::kKitAlts);
+        for (int id : ids) {
+            app::HotSound h{};
+            h.id = (uint16_t)id;
+            h.role = (uint8_t)role;
+            app::makeSound(h.sound, presetEngine(id), engines::paramsOf);
+            applyPresetSound(h.sound.engine, h.sound.params, h.sound.colour, id);
+            h.sound.role = h.role;
+            hot.add(h);
+        }
+        sv.hot = &hot;
+        ui->layerDown(lane); ui->layerUp(lane);
+        this->key(Key::File);
+        for (int i = 0; i < 30 && !ui->browseAlts(); ++i) ui->turn(0, -1);
     }
     void key(Key k) { ui->keyDown(k); ui->keyUp(k); }
     void shiftKey(Key k) { ui->keyDown(Key::Shift); key(k); ui->keyUp(Key::Shift); }
@@ -343,6 +366,7 @@ inline const ScreenStateList& screenStates() {
          }},
         {"picker-file", [](Rig& r) { r.card(); r.folder(4, 2); r.pick(4, 12); r.key(Key::File); }},
         // C07: BROWSE's ENGINE knob turned left past ALL lists KITS; the third one swapped in while stopped (on at once: its row says ON)
+        {"browse-alts", [](Rig& r) { r.alternates("S01", 2, Role::Perc, {907, 908, 914, 915}); r.key(Key::Down); r.key(Key::Ok); }},
         {"browse-kits", [](Rig& r) { r.key(Key::File); for (int i = 0; i < 30; ++i) r.ui->turn(0, -1); r.key(Key::Down); r.key(Key::Down); r.key(Key::Ok); }},
         {"toast", [](Rig& r) { r.key(Key::Mute); r.key(Key::Mute); r.ui->say(Toast::LaneMuted, 1); }},
         {"step_empty", [](Rig& r) { r.stepNext(); r.lane(0).source = SRC_STEPS; r.shiftKey(Key::Right); }},
