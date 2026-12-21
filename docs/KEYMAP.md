@@ -56,7 +56,7 @@ The device's messages say what happened; this page says how. Every page key open
 |---|---|---|---|
 | F (top right row) | press | anywhere | opens PROJECTS; again: HOME |
 | D | press | anywhere | opens SOUNDS; again: HOME |
-| M (top right row) | press | anywhere | opens DECK; again: HOME (not built yet) |
+| M (top right row) | press | anywhere | opens MIX; again: HOME |
 | sine wave | press | anywhere | opens WORLD (WORLD A, WORLD B); again: HOME |
 | tuning fork | press | anywhere | opens SOURCE; again: HOME |
 | ring between dots | press | anywhere | opens STEP (STEPS, TRACKER, CHORD); again: HOME |
@@ -66,7 +66,7 @@ The device's messages say what happened; this page says how. Every page key open
 | ring with a dot (left) | press | anywhere | opens LISTEN; again: HOME |
 | ring with a dot (middle) | press | anywhere | opens FX (DESK, SLOTS); again: HOME |
 | ring with a dot (middle) | hold | anywhere | THROW: + a lane key, the lane full into send A while held (SHIFT: B); the lane key again in the hold latches it, once more lets it go |
-| double ring | press | anywhere | opens MIX; again: HOME |
+| double ring | press | anywhere | opens DECK; again: HOME (not built yet) |
 | L | press | anywhere | HOME |
 | I | press | anywhere | opens INFO (HARMONY, SETUP); again: HOME |
 | I | hold | anywhere | HARMONY: + lane keys 1-7 play chords I-VII on the bar (SHIFT: now; REC: written into the slot), 8 the last again, 9 and 10 the key a fifth down and up; stopped, they write the slot at the cursor |

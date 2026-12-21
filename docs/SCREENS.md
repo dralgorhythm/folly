@@ -14,9 +14,9 @@ Do not edit by hand. The rule (design section 11): one key opens one page, the k
 | two sliders | COLOUR | by engine, below | by engine, below | yes | yes |
 | ring with a dot (left) | LISTEN | LISTEN | LISTEN | yes | yes |
 | ring with a dot (middle) | FX | DESK, SLOTS | DESK, SLOTS | yes | yes |
-| double ring | MIX | MIX | MIX | yes | yes |
+| M (top right row) | MIX | MIX | MIX | yes | yes |
 | D | SOUNDS | SOUNDS | SOUNDS | no | yes |
-| M (top right row) | DECK | DECK | DECK | yes | not yet |
+| double ring | DECK | DECK | DECK | yes | not yet |
 | F (top right row) | PROJECTS | PROJECTS | PROJECTS | no | yes |
 | I | INFO | HARMONY, SETUP | HARMONY, SETUP | yes | yes |
 | large ring | REC | REC | REC | yes | yes |

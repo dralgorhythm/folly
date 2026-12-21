@@ -171,7 +171,7 @@ struct Rig {
         for (int i = 0; i < kFacesPerKey && ui->page() != pg; ++i) key(Key::Right);
     }
     void fx() { if (ui->mode() != Mode::Fx) key(Key::ModK); }
-    void mix() { if (ui->mode() != Mode::Mixer) key(Key::Glob); }
+    void mix() { if (ui->mode() != Mode::Mixer) key(Key::Mixer); }
     // MEMORY on a row (it opens on the song in memory). okLoad, undoes: the press and, where it asks because work would go, its second
     void memory(int slot = 0) { if (ui->mode() != Mode::ProjectM) key(Key::File); turn(4, slot - ui->slot()); }
     void again(Key k, bool shift) { if (!ui->asking()) return; sv.now += 400; if (shift) shiftKey(k); else key(k); }
@@ -390,7 +390,7 @@ static void testBasics() {
     r.turn(6, 3);
     r.tap(4); ok(r.ui->sel() == 4 && r.ui->part() == 4, "layer key 5 selects lane 5 and its sound");
     r.key(Key::Mute); ok(r.ln().mute, "mute"); r.key(Key::Mute);
-    r.key(Key::Mixer); ok(r.ui->part() == 4 && r.ui->sel() == 4 && r.ui->mode() == Mode::Play, "DECK is not built yet: the selected lane stays, so does the screen");
+    r.key(Key::Glob); ok(r.ui->part() == 4 && r.ui->sel() == 4 && r.ui->mode() == Mode::Play, "DECK is not built yet: the selected lane stays, so does the screen");
     // STEP
     r.tap(0); r.step(); ok(r.ui->mode() == Mode::Step, "STEP mode");
     auto L = r.ln();
@@ -799,7 +799,7 @@ static void testEmptyPattern() {
     r.ui->keyDown(Key::Clear); r.tap(3); r.sv.now += 2000; r.ui->tick(); r.ui->keyUp(Key::Clear);
     ok(r.lane(5).eu, "and a step key");
 
-    for (Key k : {Key::File, Key::PartK, Key::Glob}) {
+    for (Key k : {Key::File, Key::PartK, Key::Mixer}) {
         Rig s;
         s.key(k);
         holdClear(s, 1000);
@@ -938,8 +938,8 @@ static void testCost() {
         setSend(*o.pj, 0, 1, 80);
         ok(voiceTotal(*o.pj) > kVoiceBudget, "a project that asks too much goes over: " + std::to_string(voiceTotal(*o.pj)));
     }
-    r.key(Key::Glob); ok(r.ui->mode() == Mode::Mixer && r.label(0) == "LEVEL 1" && r.label(1) == "PAN 1" && r.label(4) == "MAIN" && r.label(6) == "PUNCH", "MIX (design 5): LEVEL PAN SEND A SEND B / MAIN COMP PUNCH WIDTH: " + r.labels(0) + "," + r.labels(4));
-    r.key(Key::Glob); ok(r.ui->mode() == Mode::Play, "MIX again goes home");
+    r.key(Key::Mixer); ok(r.ui->mode() == Mode::Mixer && r.label(0) == "LEVEL 1" && r.label(1) == "PAN 1" && r.label(4) == "MAIN" && r.label(6) == "PUNCH", "MIX (design 5): LEVEL PAN SEND A SEND B / MAIN COMP PUNCH WIDTH: " + r.labels(0) + "," + r.labels(4));
+    r.key(Key::Mixer); ok(r.ui->mode() == Mode::Play, "MIX again goes home");
     // the ladder
     const Ladder& lad = r.ui->ladder();
     ok(lad.count > 0, "the ladder is built: " + std::to_string(lad.count));
@@ -1111,7 +1111,7 @@ static void testSilentKnobs() {
     Rig r;
     struct M { Key k; int presses; const char* name; int faces = 0; };
     const M modes[] = {{Key::Lane, 0, "PLAY"}, {Key::Sub, 1, "STEPS"}, {Key::Sub, 1, "CHORD", 2},
-                       {Key::Glob, 1, "MIX"}, {Key::Info, 1, "INFO"}, {Key::File, 1, "MEMORY"}};
+                       {Key::Mixer, 1, "MIX"}, {Key::Info, 1, "INFO"}, {Key::File, 1, "MEMORY"}};
     std::string silent;
     for (const M& m : modes)
         for (int k = 0; k < 8; ++k) {
@@ -1740,7 +1740,7 @@ static void testParts() {
         for (int i = 0; i < kSounds; ++i) { static_cast<Panel&>(*r.ui).selectLane(i); each = each && r.ui->part() == i; }
         ok(each, "selecting a lane shows its own sound");
         static_cast<Panel&>(*r.ui).selectLane(6);
-        r.key(Key::Glob);
+        r.key(Key::Mixer);
         const int16_t was = r.pj->sounds[6].colour[engines::colour::LEVEL], next = r.pj->sounds[5].colour[engines::colour::LEVEL];
         r.turn(0, -3);
         ok(r.pj->sounds[6].colour[engines::colour::LEVEL] < was && r.pj->sounds[5].colour[engines::colour::LEVEL] == next,
@@ -2383,7 +2383,7 @@ static void testRecord() {
         ok(g.ui->mode() == Mode::Play && !g.sv.recListening, "the LANE key leaves the REC screen properly: no take runs on out of sight");
         g.key(Key::Rec);
         ok(g.sv.recListening, "REC opens it again");
-        g.key(Key::Glob);
+        g.key(Key::Mixer);
         ok(g.ui->mode() == Mode::Mixer && !g.sv.recListening, "another screen closes the input");
         g.key(Key::Rec);
         ok(g.ui->mode() == Mode::Record && g.sv.recListening, "and back on the REC screen the input is open again");
@@ -3144,7 +3144,7 @@ static void testFxLocks() {
         ok(a.st[2].lockValue(fxk(FX_DELAY, 2), -1) == r.pj->fx.delay[2] + 6 && r.cell(1).lock, "a desk knob locks on the step; the project's own is not touched");
         r.turn(7, 30);
         ok(a.st[2].hasLock(fxk(FX_PUNCH, kPunchAmount)) && r.pj->fx.punch[kPunchAmount] == fxDefault(FX_PUNCH, kPunchAmount), "PUNCH locks too");
-        r.key(Key::Mixer);
+        r.key(Key::Glob);
         ok(r.ui->lockOpen() && r.ui->part() == a.part, "PART does nothing (L11): the lock stays");
         r.fxRow(FxMode::ROW_INSERT);
         ok(r.ui->lockOpen(), "SLOTS, the lock still open (every row locks, X10b)");
@@ -5169,10 +5169,10 @@ static void testTrackerEveryKey() {
         r.key(Key::Paste); ok(has(r.toast(), "PASTED TO LANE 2"), "PASTE too: " + r.toast());
         r.shiftKey(Key::Clear); ok(has(r.toast(), "UNDONE"), "and undoes");
         r.key(Key::Add); ok(has(r.toast(), "LANE 2 PLAYED NOTHING"), "ADD is PRINT (L14): nothing has played, nothing changes: " + r.toast());
-        r.key(Key::Mixer); ok(r.ui->tracker(), "PART does nothing (L11)");
+        r.key(Key::Glob); ok(r.ui->tracker(), "PART does nothing (L11)");
         r.key(Key::PartK); ok(r.ui->mode() == Mode::Browse, "FILE");
         r.key(Key::PartK); ok(r.ui->tracker(), "and back");
-        r.key(Key::Glob); ok(r.ui->mode() == Mode::Mixer, "MIX");
+        r.key(Key::Mixer); ok(r.ui->mode() == Mode::Mixer, "MIX");
         r.key(Key::Sub); ok(r.ui->tracker(), "STEP's key: back on the tracker, the face it was on");
         r.fxNext(); ok(r.ui->mode() == Mode::Fx, "FX");
         r.key(Key::Sub);
@@ -5234,7 +5234,7 @@ static void testTrackerEveryKey() {
         emptied(h);
         toTracker(h);
         h.ui->keyDown(Key::Ok);
-        h.key(Key::Glob);
+        h.key(Key::Mixer);
         h.ui->keyUp(Key::Ok);
         ok(!h.ui->tracker() && !stepOn(h, 0, 0), "OK let go in another view adds nothing");
         // OK down in another view, up in this one: no tap, and no note
