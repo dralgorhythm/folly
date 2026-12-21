@@ -171,14 +171,19 @@ class Sequencer {
     int sliceMode(int li) const { return laneSampler(li) ? laneSlice(li, SLC_MODE) : (int)SLICE_OFF; }
     bool stepPlays(int li, int i, bool fill) const { return app::stepPlays(ground(), li, i, fill); }
     // One step, read once: what it asks for, and (locks given) the locks the instrument plays, in today's keys (a step extra or a value the
-    // instrument has no place for is left out). One search of the Ground's pool finds the step's locks; both come from that run.
+    // instrument has no place for is left out). One search of the Ground's pool finds the step's locks; both come from that run. A step whose
+    // Ground::locked bit is clear holds none: no search.
     StepRead stepRead(int li, int i, Lock* locks = nullptr, int* nLocks = nullptr) const {
         const StepCore& s = core(li, i);
         const Ground& g = ground();
         StepRead r{s.note, s.vel, s.gate, s.prob, 0, 0, 0, 0};
         const bool smp = laneSampler(li);
         int first = 0, m = 0;
-        for (int k = 0, n = findLocks(g, stepPos(li, i), &first); k < n; ++k) {
+        const int n = mayHaveLocks(g, li, i) ? findLocks(g, stepPos(li, i), &first) : 0;   // (most steps hold none: no search of the cold pool)
+#if DBOY_LOCKED_CHECK
+        if (n == 0 && findLocks(g, stepPos(li, i), &first) != 0) __builtin_trap();   // host builds: a writer went round Ground::locked's keepers (Model.h)
+#endif
+        for (int k = 0; k < n; ++k) {
             const StepLock& sl = g.locks[first + k];
             if (sl.key == lockKeyOfStep(LS_CHORD)) r.chord = sl.value;
             else if (sl.key == lockKeyOfStep(LS_INV)) r.inv = sl.value;
@@ -366,6 +371,7 @@ class Sequencer {
     void dropStarts();
     void deliver(uint64_t end, uint32_t nowMs);
     uint64_t timeOf(const Ev& e) const;
+    uint64_t lineSample(core::TickPos line);   // down(ticks_.sampleOf(line)), kept for the step being read (lineKey_)
     void playLive(int frames);   // the lane keys played on HOME since the last block (Transport::live), each on its own sample
     void retime(core::TickPos from);   // a new anchor: what is queued at or after `from` moves with it
     double stepSamples() const { return sr_ * 60.0 / bpm() / 4.0; }
@@ -382,6 +388,9 @@ class Sequencer {
     uint64_t clock_ = 0;
     uint32_t lastMs_ = 0;   // the block's time in ms (the lane LED flash of a key played)
     core::TickClock ticks_;       // where each step and each position inside one falls (samples), from PLAY
+    static constexpr core::TickPos kNoLine = ~core::TickPos(0);
+    core::TickPos lineKey_ = kNoLine;   // lineSample's memo: cleared wherever ticks_ changes
+    uint64_t lineAt_ = 0;
     bool running_ = false;
     bool ending_ = false;         // the last step of a song that stops has played; stop where the next would start
     uint32_t gen_ = 0;            // Transport::playGen when this run started
