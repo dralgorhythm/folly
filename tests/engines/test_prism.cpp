@@ -57,7 +57,14 @@ static const Bound kBounds[] = {
     {"PWM PAD",  -14, -1,  300, 2500, 1400, 2800},
     {"HYPER",    -12, -1,  500, 5000, 450,  900},
     {"GLASS",    -12, -1,  600, 5000, 250,  600},
+    {"FOLD PLUCK", -12, -1, 300, 4000, 400,  900},
+    {"CHIP ARP", -12, -1,  400, 6000, 450, 1000},
+    {"DRAWBAR",  -12, -1,  200, 4000, 600, 1300},
+    {"CHOIR",    -16, -1,  200, 3000, 1300, 2400},
 };
+// Eight models share the engine's WAV budget (kGoldenBytesPerEngine, 170 KiB): each golden keeps its first 0.2 s, the attack and the body.
+// The exact tier (exact_engines.cpp) still hashes every preset's whole hit bit for bit.
+constexpr double kGoldenSec = 0.2;
 
 static float tailOf(const int16_t* v) {
     alignas(16) unsigned char patch[cap::kPatchBytes];
@@ -127,11 +134,16 @@ static void testPreset(const Bound& b, bool update) {
     if (const char* dump = std::getenv("PRISM_DUMP")) {   // the raw float render, for comparing the host's with the WASM build's
         if (FILE* f = std::fopen((std::string(dump) + "_" + fileName(b.name) + ".f32").c_str(), "wb")) { std::fwrite(x.data(), sizeof(float), x.size(), f); std::fclose(f); }
     }
-    checkGolden(fileName(b.name), x, tail, update);
+    checkGolden(fileName(b.name), x, std::fmin(tail, kGoldenSec / 1.1), update);
 }
 
 // Every model plays the pitch it is given: the strongest peak of a plain voice sits on the tuned pitch, note +12 an octave up, and the detune
-// moves it by its cents. (SUPERSAW at the centre only; WAVETABLE on the GLASS bank's sine frame.)
+// moves it by its cents. (SUPERSAW at the centre only; WAVETABLE on the GLASS bank's sine frame; FORMANT's strongest peak is the harmonic
+// nearest its first formant, so it is held to the nearest harmonic of the pitch.)
+static double offPitch(int model, double f, double f0) {
+    const double k = model == prism::kFormant ? std::fmax(1.0, std::round(f / f0)) : 1.0;
+    return cents(f, k * f0);
+}
 static void testTuning() {
     for (int m = 0; m < prism::kModelCount; ++m) {
         std::vector<int16_t> v = plain(m);
@@ -139,29 +151,32 @@ static void testTuning() {
         for (int note : {48, 60, 72}) {
             enginehost::Lane L(prism::kDesc, v.data());
             const double f = strongestHz(enginehost::play(L, {{0, 127, (int8_t)note}}, ms(500)), ms(500), 30, 20000);
-            if (std::fabs(cents(f, tunedHz(v.data(), note))) > 25) std::printf("  model %d note %d: strongest %.1f Hz\n", m, note, f);
-            CHECK_IN(std::fabs(cents(f, tunedHz(v.data(), note))), 0, 25, "cents off the tuned pitch");
+            const double off = offPitch(m, f, tunedHz(v.data(), note));
+            if (std::fabs(off) > 25) std::printf("  model %d note %d: strongest %.1f Hz\n", m, note, f);
+            CHECK_IN(std::fabs(off), 0, 25, "cents off the tuned pitch");
         }
         enginehost::Lane up(prism::kDesc, v.data());
         strikeEv(up, 127, 60, 0, 50);
         std::vector<float> ux((size_t)ms(500), 0.0f);
         up.render(ux.data(), (int)ux.size());
-        CHECK_IN(std::fabs(cents(strongestHz(ux, ms(500), 30, 20000), tunedHz(v.data())) - 50), 0, 15, "detune +50 cents");
+        CHECK_IN(std::fabs(offPitch(m, strongestHz(ux, ms(500), 30, 20000), tunedHz(v.data())) - 50), 0, 15, "detune +50 cents");
     }
 }
 
 // The steps are band-limited: a bright high note keeps nearly all its energy on its harmonics (fold-back would land between them).
 static void testBandLimit() {
-    struct Case { int model; int16_t shape, morph; double min; const char* what; };
+    struct Case { int model; int16_t shape, timbre, morph; double min; const char* what; };
     const Case cases[] = {
-        {prism::kVa, 500, 0, 0.995, "VA saw"},     {prism::kVa, 1000, 0, 0.99, "VA narrow pulse"}, {prism::kVa, 500, 700, 0.97, "VA hard sync"},
-        {prism::kPwm, 600, 0, 0.99, "PWM pulse"}, {prism::kWavetable, 900, 0, 0.97, "WAVETABLE DIGI"},
+        {prism::kVa, 500, 0, 0, 0.995, "VA saw"},     {prism::kVa, 1000, 0, 0, 0.99, "VA narrow pulse"}, {prism::kVa, 500, 0, 700, 0.97, "VA hard sync"},
+        {prism::kPwm, 600, 0, 0, 0.99, "PWM pulse"}, {prism::kWavetable, 900, 1000, 0, 0.97, "WAVETABLE DIGI"},
+        {prism::kFold, 0, 1000, 0, 0.97, "FOLD sine folded"}, {prism::kFold, 1000, 1000, 500, 0.97, "FOLD triangle"},
+        {prism::kChip, 100, 0, 0, 0.99, "CHIP 12.5% pulse"}, {prism::kChip, 1000, 0, 0, 0.97, "CHIP 4-bit tri"},
+        {prism::kAdditive, 1000, 1000, 500, 0.99, "ADDITIVE all partials"}, {prism::kFormant, 500, 1000, 0, 0.97, "FORMANT I, shifted up"},
     };
     for (const Case& c : cases) {
         std::vector<int16_t> v = plain(c.model);
-        v[prism::SHAPE] = c.shape; v[prism::TIMBRE] = c.model == prism::kWavetable ? 1000 : 0; v[prism::MORPH] = c.morph;
+        v[prism::SHAPE] = c.shape; v[prism::TIMBRE] = c.timbre; v[prism::MORPH] = c.morph;
         v[prism::TUNE] = 960;   // MIDI 96, 2.1 kHz: harmonics past the 10th fold back without band-limiting
-        if (c.model == prism::kPwm) v[prism::TIMBRE] = 0;
         const std::vector<float> x = enginehost::hitOnce(prism::kDesc, v.data(), ms(400));
         CHECK(allClean(x));
         const double share = harmonicShare(x, ms(400), tunedHz(v.data()));
@@ -188,7 +203,9 @@ static void testMacros() {
     const Move moves[] = {
         {prism::kVa, prism::SHAPE, 0, 600, "VA triangle to square brightens"},   {prism::kVa, prism::MORPH, 0, 800, "VA sync brightens"},
         {prism::kPwm, prism::SHAPE, 0, 900, "PWM narrowing brightens"},          {prism::kSupersaw, prism::SHAPE, 0, 1000, "SUPERSAW spread"},
-        {prism::kWavetable, prism::TIMBRE, 0, 1000, "WAVETABLE position brightens"},
+        {prism::kWavetable, prism::TIMBRE, 0, 1000, "WAVETABLE position brightens"}, {prism::kFold, prism::TIMBRE, 0, 800, "FOLD folding brightens"},
+        {prism::kChip, prism::SHAPE, 600, 100, "CHIP narrowing brightens"},       {prism::kAdditive, prism::TIMBRE, 0, 1000, "ADDITIVE tilt brightens"},
+        {prism::kFormant, prism::TIMBRE, 0, 1000, "FORMANT shift brightens"},
     };
     for (const Move& mv : moves) {
         std::vector<int16_t> v = plain(mv.model);

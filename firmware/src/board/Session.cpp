@@ -98,6 +98,7 @@ const SessionRun kK6[] = {
     {"stress split", 520, 0, SessionScene::Stress, 0, LoadNone, 60, 4000},
     {"demo full gov", 520, 0, SessionScene::DemoFull, 1, LoadNone, 60, 4000},
     {"demo set gov", 520, 0, SessionScene::Demo, 1, LoadNone, 60, 4000},
+    {"checks by hand", 520, 0, SessionScene::Demo, 1, LoadByHand, 900, 4000},   // the run sheet's look-and-listen checks, ended at STOP
 };
 // K6B: the same build with -DDBOY_PLATE_PREFETCH=ON
 const SessionRun kK6B[] = {
