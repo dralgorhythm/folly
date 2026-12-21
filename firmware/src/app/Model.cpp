@@ -517,7 +517,8 @@ void sanitize(Ground& g) {
     clampTo(p.world, 0, cap::kWorldSlots - 1);
     clampTo(p.channel, 0, cap::kWorldChannels - 1);
     clampTo(p.turnaround, 0, 1);
-    p.pad = 0;
+    clampTo(p.stack, lim::kStack.lo, lim::kStack.hi);
+    clampTo(p.spread, lim::kSpread.lo, lim::kSpread.hi);
     for (int i = 0; i < cap::kLanes; ++i) {   // two lanes following each other hear nothing (longer rings are the sequencer's to break)
         LaneHead& h = g.lanes[i];
         if (h.source == SRC_FOLLOW && g.lanes[h.follow].source == SRC_FOLLOW && g.lanes[h.follow].follow == i) h.source = SRC_STEPS;
