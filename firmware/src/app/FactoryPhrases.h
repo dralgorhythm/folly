@@ -26,7 +26,8 @@ struct __attribute__((packed)) FactoryPhraseDef {
     uint8_t gate;         // a hit's gate in 32nds of a step; 0: a new lane's
 };
 
-constexpr uint16_t kFactoryPhraseIdMax = 999;   // the factory's ids; card and kept phrases take 1000 up
+constexpr uint16_t kFactoryPhraseIdMax = 999;                    // the factory's ids
+constexpr uint16_t kCardPhraseId0 = kFactoryPhraseIdMax + 1;     // the card's (/PHRASES, board::Card::loadPhrases) count up from here
 
 int factoryPhraseCount();
 // Phrase `i` (0..factoryPhraseCount() - 1) unpacked into `out`, sanitized. False for an i out of range.

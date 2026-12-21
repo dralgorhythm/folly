@@ -1,5 +1,8 @@
 #include "board/Card.h"
 
+#include "app/FactoryPhrases.h"
+#include "app/MidiPhrase.h"
+
 #include <initializer_list>
 #include <stdlib.h>
 #include <string.h>
@@ -1023,6 +1026,100 @@ int Card::loadKits(app::KitBank& bank, app::Project& scratch, const app::SampleL
     }
     if (skipped) *skipped = skip;
     return bank.count();
+}
+
+namespace {
+constexpr int kPhrasePathMax = 96;   // "PHRASES/<folder>/<file>": a longer path is skipped
+enum PhraseFileKind { PF_NONE, PF_MIDI, PF_NATIVE };
+PhraseFileKind phraseFile(const char* name) {
+    const char* dot = strrchr(name, '.');
+    if (!dot) return PF_NONE;
+    char e[6] = {};
+    for (int i = 0; i < 5 && dot[1 + i]; ++i) e[i] = (char)(dot[1 + i] & ~0x20);   // count-ok: an extension's few letters
+    return !strcmp(e, "MID") || !strcmp(e, "MIDI") ? PF_MIDI : !strcmp(e, "PHR") ? PF_NATIVE : PF_NONE;
+}
+int byText(const void* a, const void* b) { return strcmp(static_cast<const char*>(a), static_cast<const char*>(b)); }
+}  // namespace
+
+int Card::loadPhrases(app::PhraseBank& bank, app::Project& scratch, const app::SampleLib& lib, int key, int scale, int* skipped) {
+    int skip = 0, added = 0;
+    if (skipped) *skipped = 0;
+    if (!mounted()) return 0;
+    // the paths first, sorted: a card's phrases get the same ids at every start
+    constexpr int kMaxFiles = cap::kPhraseBank;
+    char (*paths)[kPhrasePathMax] = new char[kMaxFiles][kPhrasePathMax];   // for the read only: no lasting RAM
+    int n = 0;
+    static DIR dir, sub;
+    FILINFO fi;
+    if (paths && f_opendir(&dir, "PHRASES") == FR_OK) {
+        while (f_readdir(&dir, &fi) == FR_OK && fi.fname[0]) {
+            char at[kPhrasePathMax];
+            if (strlen(fi.fname) + sizeof("PHRASES/") >= sizeof at) { ++skip; continue; }
+            strcpy(at, "PHRASES/");
+            strcat(at, fi.fname);
+            if (!(fi.fattrib & AM_DIR)) {
+                if (!phraseFile(fi.fname)) continue;
+                if (n < kMaxFiles) strcpy(paths[n++], at); else ++skip;
+                continue;
+            }
+            if (f_opendir(&sub, at) != FR_OK) continue;
+            FILINFO fj;
+            while (f_readdir(&sub, &fj) == FR_OK && fj.fname[0]) {
+                if ((fj.fattrib & AM_DIR) || !phraseFile(fj.fname)) continue;
+                if (n == kMaxFiles || strlen(at) + 1 + strlen(fj.fname) >= (size_t)kPhrasePathMax) { ++skip; continue; }
+                strcpy(paths[n], at);
+                strcat(paths[n], "/");
+                strcat(paths[n++], fj.fname);
+            }
+            f_closedir(&sub);
+        }
+        f_closedir(&dir);
+    }
+    qsort(paths, (size_t)n, sizeof paths[0], byText);
+    uint8_t* buf = n ? new uint8_t[cap::kPhraseFileBytes] : nullptr;
+    app::Phrase* got = n ? new app::Phrase[app::kMidiPhrasesMax] : nullptr;
+    uint16_t id = app::kCardPhraseId0;
+    for (int i = 0; i < n && buf && got; ++i) {
+        const char* path = paths[i];
+        const char* name = strrchr(path, '/') + 1;
+        char folder[kPhrasePathMax] = {};
+        const char* slash = strchr(path + sizeof("PHRASES/") - 1, '/');
+        if (slash) memcpy(folder, path + sizeof("PHRASES/") - 1, (size_t)(slash - path) - (sizeof("PHRASES/") - 1));
+        int made = 0;
+        if (f_open(&gFile, path, FA_READ) != FR_OK) { ++skip; continue; }
+        if (phraseFile(name) == PF_MIDI) {
+            UINT len = 0;
+            const bool whole = f_size(&gFile) <= (FSIZE_t)cap::kPhraseFileBytes && f_read(&gFile, buf, cap::kPhraseFileBytes, &len) == FR_OK;
+            f_close(&gFile);
+            char stem[app::kPhraseName] = {};
+            for (int c = 0; c < app::kPhraseName - 1 && name[c] && name[c] != '.'; ++c) stem[c] = name[c];
+            app::MidiPhraseOpts o;
+            o.kind = (app::Role)SampleLib::roleOfFolder(folder);
+            o.key = key;
+            o.scale = scale;
+            o.id = id;
+            o.name = stem;
+            made = whole ? app::midiPhrases(buf, len, o, got) : 0;
+            if (!made) { ++skip; continue; }
+            for (int k = 0; k < made; ++k) added += bank.add(got[k]) ? 1 : (++skip, 0);
+        } else {
+            FileSource src(gFile);
+            const bool ok = app::readProject(src, scratch, scratch, &lib);
+            f_close(&gFile);
+            if (!ok) { ++skip; continue; }
+            for (app::Phrase& ph : scratch.phrases) {
+                if (!ph.id) continue;
+                ph.id = (uint16_t)(id + made++);
+                added += bank.add(ph) ? 1 : (++skip, 0);
+            }
+        }
+        id = (uint16_t)(id + made);
+    }
+    delete[] got;
+    delete[] buf;
+    delete[] paths;
+    if (skipped) *skipped = skip;
+    return added;
 }
 
 namespace {
