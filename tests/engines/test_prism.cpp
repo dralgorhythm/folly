@@ -337,6 +337,20 @@ static void testStack() {
     CHECK_IN(swing(v).first, 1.5, 100.0, "STACK detuned: the members beat, dB per 20 ms");
 }
 
+// LFO SHAPE, as CATHODE's: TRI starts at 0 rising (as the sine does), SQR holds its top for the first half cycle.
+static void testLfoShapes() {
+    for (int sh : {(int)prism::kTri, (int)prism::kSquare}) {
+        std::vector<int16_t> v = plain(prism::kAdditive);
+        v[prism::SHAPE] = 0; v[prism::LFO_DEST] = prism::kToPitch; v[prism::LFO_DEPTH] = 1000; v[prism::LFO_RATE] = 50;   // 0.5 Hz, +-2 semitones
+        v[prism::LFO_SHAPE] = (int16_t)sh;
+        enginehost::Lane L(prism::kDesc, v.data());
+        const std::vector<float> x = enginehost::play(L, {{0, 127, 60}}, ms(120));
+        const double f0 = tunedHz(v.data()), want = sh == prism::kTri ? f0 : f0 * std::pow(2.0, 2.0 / 12.0);
+        CHECK_IN(std::fabs(cents(strongestHz(x, ms(120), f0 * 0.7, f0 * 1.4), want)), 0, sh == prism::kTri ? 40 : 15,
+                 sh == prism::kTri ? "LFO TRI: the first 120 ms sit near the note, cents" : "LFO SQR: the first half cycle sits 2 semitones up, cents");
+    }
+}
+
 // A chord is one voice per note (kChords): three voices of one lane render together, every one alive, the sum clean.
 static void testChord() {
     const std::vector<int16_t> hv = preset("HYPER");
@@ -609,6 +623,7 @@ int main() {
     testCharacter();
     testBank();
     testStack();
+    testLfoShapes();
     std::printf("prism: %d checks, %d failed\n", gChecks, gFail);
     return gFail ? 1 : 0;
 }

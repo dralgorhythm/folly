@@ -43,7 +43,7 @@ constexpr int kO2 = kOscs - 1;        // OSC 2's phase beside a model other than
 const char* const kModelNames[] = {"VA", "PWM", "SUPERSAW", "WAVETABLE", "FOLD", "CHIP", "ADDITIVE", "FORMANT"};
 const char* const kFilterNames[] = {"LP", "BP", "HP", "LADDER", "ACID", "CLASSIC"};
 const char* const kDestNames[] = {"PITCH", "TIMBRE", "CUTOFF", "MORPH", "LEVEL"};
-const char* const kShapeNames[] = {"SINE", "TRI", "SAW", "HOLD"};
+const char* const kShapeNames[] = {"SINE", "TRI", "SAW", "HOLD", "SQR"};
 const char* const kCurveNames[] = {"LINE", "RC"};
 const char* const kOffOn[] = {"OFF", "ON"};
 const char* const kGateNames[] = {"RING", "GATE"};
@@ -511,7 +511,8 @@ float lfoValue(Voice& v, const Patch& P) {
     v.lfoPh += (uint32_t)(P.lfoInc * 4294967296.0f);
     const float c = (float)v.lfoPh * kInvPhase;
     switch (P.lshape) {
-        case kTri: return 1.0f - 4.0f * fabsf(c - 0.5f);
+        case kTri: { const float q = c < 0.75f ? c : c - 1.0f; return 1.0f - 4.0f * fabsf(q - 0.25f); }   // as the sine: 0 rising at the start
+        case kSquare: return c < 0.5f ? 1.0f : -1.0f;
         case kSaw: return 2.0f * c - 1.0f;
         case kHold:
             if (v.lfoPh < o || v.fresh) v.lfoHold = dsp::white(v.seed);
