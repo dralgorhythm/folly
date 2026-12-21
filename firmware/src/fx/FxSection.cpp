@@ -34,6 +34,7 @@ void FxSection::init(float sr) {
 }
 
 void FxSection::setDegrade(uint16_t fxMask, const uint16_t ampMask[kSounds]) {
+    if (compOut_) fxMask |= 1u << 14;
     if (fxMask != degFx_) { degFx_ = fxMask; degDirty_ = true; }
     for (int p = 0; p < kSounds; ++p) if (ampMask[p] != degAmp_[p]) { degAmp_[p] = ampMask[p]; degDirty_ = true; }
 }
@@ -91,7 +92,7 @@ void FxSection::apply(const FxSettings& fx, int bpm) {
     byp_[DELAY].set((degFx_ >> 11) & 1 ? 0.0f : 1.0f);
     byp_[REVERB].set((degFx_ >> 12) & 1 ? 0.0f : 1.0f);
     byp_[CHORUS].set((degFx_ >> 13) & 1 ? 0.0f : 1.0f);
-    comp_.set(k[0] != 0 && !compOut_ && !((degFx_ >> 14) & 1), R(FX_COMP, k, 1), (float)compRatio(k[2]), R(FX_COMP, k, 3), R(FX_COMP, k, 4), R(FX_COMP, k, 5), R(FX_COMP, k, 6) / 100.0f,
+    comp_.set(k[0] != 0 && !((degFx_ >> 14) & 1), R(FX_COMP, k, 1), (float)compRatio(k[2]), R(FX_COMP, k, 3), R(FX_COMP, k, 4), R(FX_COMP, k, 5), R(FX_COMP, k, 6) / 100.0f,
               R(FX_COMP, k, 7));
     duck_.set(R(FX_COMP, k, kFxDuckRelease), R(FX_COMP, k, kFxDuckDepth) / 100.0f);
     for (int p = 0; p < kSounds; ++p) {
