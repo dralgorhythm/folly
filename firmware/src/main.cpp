@@ -584,6 +584,7 @@ struct SessionState {
     char tourText[768];
 };
 static SessionState* gS = nullptr;
+static uint32_t gReadyMs = 0;   // HAL_GetTick when the main loop started
 
 // K2 (#183): the v10 project through the card. CRC-32 of the NMPJ bytes writeProject makes, before saving and after loading.
 struct NmpjCheck { int did = 0; bool ok = false, fellBack = false; int missing = 0; uint32_t bytes = 0, crc = 0, expect = 0; };   // did: 1 save, 2 load
@@ -780,6 +781,12 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
         for (int i = 0; i < audio::Instrument::kTraceLevels; ++i) n += snprintf(t + n, kText - n, " %d=%lu", i, (unsigned long)lt.blocks[i]);
         n += snprintf(t + n, kText - n, "\r\n");
     }
+    {   // audit fix 4: storage timing (Card::IoStats: board-session builds), boot to ready, the SD clock this build runs
+        const board::Card::IoStats& io = board::Card::io();
+        n += snprintf(t + n, kText - n, "storage boot_ready_ms=%lu card_checks=%lu check_ms_last=%lu check_ms_max=%lu wavs=%lu wav_kb=%lu wav_ms=%lu sd_clkdiv=%d sd_flow=%d\r\n",
+                      (unsigned long)gReadyMs, (unsigned long)io.checks, (unsigned long)io.checkMsLast, (unsigned long)io.checkMsMax, (unsigned long)io.wavs,
+                      (unsigned long)(io.wavFrames * 2u / 1024u), (unsigned long)io.wavMs, (int)DBOY_SD_CLKDIV, (int)DBOY_SD_FLOW);
+    }
     {   // P11 (#299): locked starts that took a patch the main loop built ahead, and those that had to build in the interrupt (late)
         const audio::Instrument::AheadCounts& a = instrument.aheadCounts();
         n += snprintf(t + n, kText - n, "ahead used=%lu late=%lu\r\n", (unsigned long)(a.used - gS->ahead0.used), (unsigned long)(a.late - gS->ahead0.late));
@@ -960,6 +967,7 @@ int main() {
     }
     bool wasSoaking = false;
 #endif
+    gReadyMs = HAL_GetTick();   // boot to the main loop (storage row, audit fix 4)
     while (true) {
         const uint32_t now = HAL_GetTick();
         board::input.poll(*ui);   // = collect() + drain(): every pass, also while a frame is going out over several (the events play at once)

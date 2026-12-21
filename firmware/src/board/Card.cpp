@@ -98,7 +98,32 @@ bool Card::mounted() {
 }
 
 namespace {
+#if defined(DBOY_SEQ_CYCLES) && DBOY_SEQ_CYCLES
+constexpr bool kIoTiming = true;   // board sessions only: the host tests' SD model counts HAL_GetTick calls
+#else
+constexpr bool kIoTiming = false;
+#endif
+Card::IoStats gIo;
+uint32_t ioNow() { return kIoTiming ? HAL_GetTick() : 0; }
+void ioWav(uint32_t t0, uint32_t frames) {
+    if (!kIoTiming) return;
+    ++gIo.wavs;
+    gIo.wavFrames += frames;
+    gIo.wavMs += HAL_GetTick() - t0;
+}
+storage::CardFault readWholeCardTimed(storage::CardReport& report);
 storage::CardFault readWholeCard(storage::CardReport& report) {
+    const uint32_t t0 = ioNow();
+    const storage::CardFault f = readWholeCardTimed(report);
+    if (kIoTiming) {
+        const uint32_t ms = HAL_GetTick() - t0;
+        ++gIo.checks;
+        gIo.checkMsLast = ms;
+        if (ms > gIo.checkMsMax) gIo.checkMsMax = ms;
+    }
+    return f;
+}
+storage::CardFault readWholeCardTimed(storage::CardReport& report) {
     static uint8_t* map = nullptr;
     static uint32_t* folders = nullptr;
     if (!map) {
@@ -111,6 +136,8 @@ storage::CardFault readWholeCard(storage::CardReport& report) {
     return storage::checkCard(disk, sectors, (uint32_t)SDFatFS.volbase, gBuf, map, kClusterMapBytes, folders, report);
 }
 }  // namespace
+
+const Card::IoStats& Card::io() { return gIo; }
 
 const char* Card::checkAgain() {
     storage::CardReport report;
@@ -457,7 +484,9 @@ Card::Load Card::ensureLoaded(SampleLib& lib, int i) {
         return Load::Ok;
     }
     uint32_t frames = 0, rate = 0;
+    const uint32_t t0 = ioNow();
     const Load r = readWav(it, cache_ + cacheUsed_, pool_.room(), frames, rate);
+    if (r == Load::Ok) ioWav(t0, frames);
     if (r == Load::Bad) it.bad = 1;
     if (r != Load::Ok) return r;
     publish(it, cache_ + cacheUsed_, frames, rate);
@@ -480,7 +509,9 @@ Card::Load Card::loadForAudition(SampleLib& lib, int i) {
     for (int k = firstCardSample_; k < lib.count; ++k)   // whatever lived in this half is gone now
         if (lib.items[k].data >= buf && lib.items[k].data < buf + auditionFrames_) { lib.items[k].data = nullptr; __atomic_signal_fence(__ATOMIC_SEQ_CST); }
     uint32_t frames = 0, rate = 0;
+    const uint32_t t0 = ioNow();
     const Load r = readWav(it, buf, auditionFrames_, frames, rate);
+    if (r == Load::Ok) ioWav(t0, frames);
     if (r == Load::Bad) it.bad = 1;
     if (r != Load::Ok) return r;
     publish(it, buf, frames, rate);
