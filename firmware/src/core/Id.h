@@ -43,4 +43,8 @@ constexpr UnitId FxSlot = 27;  // the send slots' assignment (X10b: which shared
 constexpr UnitId Grain = 28;  // engines/Grain.cpp (N06 #155)
 }  // namespace unit
 
+// The engines whose value 0 is a sample of the library (app/SampleLib.h), so projects, kits and presets carry its lasting name: the sampler, and
+// every registry row with kNeedsSamples (tests/app/test_grain_samples.cpp holds the two together: the model links no registry).
+inline bool playsSample(UnitId engine) { return engine == unit::Sampler || engine == unit::Grain; }
+
 }  // namespace core

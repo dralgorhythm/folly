@@ -152,6 +152,7 @@ static int previewCardBankCount = 0;
 static void loadNeededWaves();
 static audio::Recorder recorder;
 static bool lineInOn = false;
+static bool need(int i);   // sample i into the cache (below)
 static bool recording() { return recorder.state() != audio::Recorder::Idle; }
 
 bool CardExport::close(bool keep) {
@@ -290,6 +291,10 @@ class BoardServices : public app::Services {
         if (app::presetEngine(preset) == core::unit::Prism) {
             int16_t v[cap::kSoundParams] = {}, colour[cap::kColourParams] = {};
             if (app::applyPresetSound(core::unit::Prism, v, colour, preset)) previewCardBankCount = audio::addCardBanks(v, previewCardBanks, 0);
+        }
+        else if (core::playsSample(app::presetEngine(preset))) {   // ... and so must the sample a GRAIN preset plays
+            int16_t v[cap::kSoundParams] = {}, colour[cap::kColourParams] = {};
+            if (app::applyPresetSound(app::presetEngine(preset), v, colour, preset) && !recording()) need(v[0]);
         }
         loadNeededWaves();
         instrument.previewPreset(part, preset);
@@ -470,9 +475,9 @@ static void loadNeededSamples() {
         if (pi < 0) continue;
         const app::Ground& g = project->grounds[pi];
         for (int l = 0; l < app::kLanes; ++l) {
-            if (project->sounds[l].engine != core::unit::Sampler) continue;
+            if (!core::playsSample(project->sounds[l].engine)) continue;
             if (!need(project->sounds[l].params[0])) return;
-            for (int k = 0; k < g.nLocks; ++k) {   // a step's sample lock (a sampler's value 0)
+            for (int k = 0; k < g.nLocks; ++k) {   // a step's sample lock (value 0)
                 const app::StepLock& sl = g.locks[k];
                 if (sl.pos / app::kMaxSteps == l && sl.key == 0 && !need(sl.value)) return;
             }
@@ -1006,6 +1011,8 @@ int main() {
     }
     views::setBackdrops(gBackdrops);   // the WORLD page's scenes (U04)
     splashStep();
+
+    app::setSampleLib(samples);   // SAMPLE knobs show names, and presets find the samples they name
 
     // the kit bank: before the sample cache is sized from what SDRAM has left (each read goes through the scratch project)
     gKits.init(new app::Kit[cap::kKitBank], cap::kKitBank);
