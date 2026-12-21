@@ -7,6 +7,7 @@
 #include <thread>
 #include <vector>
 
+#include "midi/ControlMap.h"
 #include "midi/MidiOutRing.h"
 #include "midi/MidiParser.h"
 #include "midi/MidiRouter.h"
@@ -236,6 +237,37 @@ static void testRouter() {
     CHECK(s.lastBend == 0.0f && s.lastWheel == 0.0f && s.lastPress == 0.0f && !r.sustainDown());
 }
 
+// MIDI DIN control (#400): the fixed map, its edges, and that is() (the audio interrupt's test) covers everything map() takes
+static void testControlMap() {
+    using CM = ControlMap;
+    Control c;
+    CHECK(CM::map(ev(Type::ProgramChange, 0, 0), c) && c.what == Ctl::LoadSlot && c.index == 0);
+    CHECK(CM::map(ev(Type::ProgramChange, CM::kSlots - 1, 0), c) && c.index == CM::kSlots - 1);
+    CHECK(!CM::map(ev(Type::ProgramChange, CM::kSlots, 0), c));
+    CHECK(CM::map(ev(Type::ControlChange, 69, 0), c) && c.what == Ctl::Ground && c.index == 0);
+    CHECK(CM::map(ev(Type::ControlChange, 69, cap::kGrounds - 1), c) && c.index == cap::kGrounds - 1);
+    CHECK(!CM::map(ev(Type::ControlChange, 69, cap::kGrounds), c));
+    CHECK(CM::map(ev(Type::ControlChange, 85, 63), c) && c.what == Ctl::SlotOn && c.index == 0 && c.value == 0);
+    CHECK(CM::map(ev(Type::ControlChange, 86, 64), c) && c.what == Ctl::SlotOn && c.index == 1 && c.value == 1);
+    CHECK(CM::map(ev(Type::ControlChange, 87, 64), c) && c.what == Ctl::Punch && c.value == 64);
+    CHECK(CM::map(ev(Type::ControlChange, 87, 0), c) && c.value == 0);
+    CHECK(CM::map(ev(Type::ControlChange, 20, 127), c) && c.what == Ctl::Throw && c.index == 0 && c.value == 1);
+    CHECK(CM::map(ev(Type::ControlChange, 20 + cap::kLanes - 1, 10), c) && c.what == Ctl::Throw && c.index == cap::kLanes - 1 && c.value == 0);
+    CHECK(CM::map(ev(Type::ControlChange, 102, 64), c) && c.what == Ctl::InsertOn && c.index == 0 && c.value == 1);
+    CHECK(CM::map(ev(Type::ControlChange, 102 + cap::kLanes - 1, 0), c) && c.index == cap::kLanes - 1 && c.value == 0);
+    // the CCs a lane's notes answer, and the neighbours of the map's ranges, are not the map's
+    for (int cc : {1, 7, 19, 64, 101, 120, 121, 123}) CHECK(!CM::is(ev(Type::ControlChange, cc, 64)) && !CM::map(ev(Type::ControlChange, cc, 64), c));
+    CHECK(!CM::is(ev(Type::ControlChange, 20 + cap::kLanes, 64)) && !CM::is(ev(Type::ControlChange, 102 + cap::kLanes, 64)) && !CM::is(ev(Type::ControlChange, 88, 64)));
+    CHECK(!CM::is(ev(Type::NoteOn, 69, 100)) && !CM::is(ev(Type::PolyPressure, 85, 100)));
+    // is() is a cheap superset: everything map() takes, plus the out-of-range PC and CC69 values map() then drops
+    for (int t = 0; t < 2; ++t)
+        for (int d1 = 0; d1 < 128; ++d1)
+            for (int d2 = 0; d2 < 128; d2 += 9) {
+                const Event e = ev(t ? Type::ControlChange : Type::ProgramChange, d1, d2);
+                if (CM::map(e, c)) CHECK(CM::is(e));
+            }
+}
+
 int main() {
     testParserBasics();
     testRunningStatus();
@@ -247,6 +279,7 @@ int main() {
     testQueue();
     testQueueTwoThreads();
     testRouter();
+    testControlMap();
     std::printf("%d checks, %d failed\n", gChecks, gFail);
     return gFail ? 1 : 0;
 }

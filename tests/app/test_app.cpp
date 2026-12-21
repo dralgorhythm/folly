@@ -1631,6 +1631,38 @@ static void testFx() {
         r.key(Key::ModK);
         ok(r.ui->mode() == Mode::Fx, "FX tapped alone opens the page");
     }
+    // MIDI DIN control (#400, midi/ControlMap.h): PC loads a card slot, CC69 picks a Ground, the effects' CCs do what the desk and FX + a lane do
+    {
+        Rig r;
+        auto ctl = [&](midi::Ctl w, int i, int v) { midi::Control c; c.what = w; c.index = (uint8_t)i; c.value = (uint8_t)v; r.ui->midiControl(c); };
+        r.pj->bpm = 99;
+        ok(r.sv.saveSlot(4, *r.pj), "slot 5 written");
+        r.pj->bpm = 77;
+        ctl(midi::Ctl::LoadSlot, 4, 0);
+        ok(r.pj->bpm == 99 && r.ui->loadedSlot() == 4 && has(r.toast(), "LOADED") && has(r.toast(), "UNDOES"), "PC 4 loads slot 5, as LOAD does: " + r.toast());
+        ctl(midi::Ctl::LoadSlot, 9, 0);
+        ok(r.pj->bpm == 99 && has(r.toast(), "SLOT 10 IS EMPTY"), "an empty slot says so and loads nothing: " + r.toast());
+        ctl(midi::Ctl::Ground, 3, 0);
+        ok(r.tp.pat == 3, "CC69 = 3, stopped: P4 at once");
+        r.key(Key::Play);
+        ctl(midi::Ctl::Ground, 6, 0);
+        ok(r.tp.pat == 3 && r.tp.nextPat == 6 && has(r.toast(), "P7 NEXT"), "playing: P7 queued for the end of P4: " + r.toast());
+        r.key(Key::Stop);
+        ctl(midi::Ctl::Punch, 0, 20);
+        ok(r.pj->fx.punch[kPunchAmount] == 20, "CC87 sets PUNCH");
+        ctl(midi::Ctl::Throw, 2, 1);
+        ok(r.sv.thrown[0] == (1u << 2) && r.ui->thrown(0) == (1u << 2) && has(r.toast(), "LANE 3 THROWN TO A"), "CC22 >= 64: lane 3 thrown into A, on screen");
+        ctl(midi::Ctl::Throw, 2, 1);
+        ok(r.sv.thrown[0] == (1u << 2) && r.ui->thrown(0) == (1u << 2), "a repeat changes nothing");
+        ctl(midi::Ctl::Throw, 2, 0);
+        ok(r.sv.thrown[0] == 0 && r.ui->thrown(0) == 0 && has(r.toast(), "THROW OFF"), "CC22 < 64 lets it go");
+        ctl(midi::Ctl::SlotOn, 1, 0);
+        ok(r.sv.slotOff == 2u && has(r.toast(), "SEND B OFF"), "CC86 < 64: slot B off");
+        ctl(midi::Ctl::SlotOn, 1, 1);
+        ok(r.sv.slotOff == 0, "and on");
+        ctl(midi::Ctl::InsertOn, 7, 0);
+        ok(r.sv.insertOff == (1u << 7) && has(r.toast(), "LANE 8 INSERT OFF"), "CC109 < 64: lane 8's insert off");
+    }
 
 }
 

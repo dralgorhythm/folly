@@ -101,6 +101,38 @@ int main() {
         t.setThrow(kFeeds, 0, true);   // no such part
         ok(!t.thrown(0, 0) && !t.thrown(kFeeds - 1, 0), "out of range: nothing thrown");
     }
+    {   // MIDI's switches (#400): a slot off hears nothing, not even a throw, and its tail rings out; on again, back to the knobs.
+        // An insert off fades the part's amp out and keeps its amp slot; on again, it runs.
+        static S t;
+        t.init(kSr);
+        app::FxSettings ts;
+        app::defaultFx(ts);
+        for (int p = 0; p < kFeeds; ++p) for (int c = 0; c < app::kSends; ++c) ts.send[p][c] = 0;
+        ts.send[0][0] = 100;   // count-ok: part 0 into slot A
+        ts.amp[0][0] = 2;      // count-ok: part 0's amp on (CRUNCH)
+        t.apply(ts, 120);
+        run(t, 0.2f, true);
+        ok(t.ampRunning(0) && !t.asleep(S::DELAY), "on: the amp runs and the delay hears part 0");
+        t.setSlotOn(0, false);
+        t.setThrow(0, 0, true);
+        ok(!t.slotOn(0) && t.slotOn(1) && t.sendLevel(0, S::DELAY) == 0.0f, "slot A off: no send, not even a throw");
+        t.setThrow(0, 0, false);
+        t.setInsertOn(0, false);
+        t.apply(ts, 120);   // (the insert lands on the next apply, as the ladder's does)
+        run(t, 0.3f, true);
+        ok(!t.insertOn(0) && !t.ampRunning(0) && t.ampSlot(0) >= 0, "insert off: the amp fades out and keeps its slot");
+        ok(!t.asleep(S::DELAY) && t.tailPeak(S::DELAY) > 0.0f, "slot A off: its tail still rings");
+        run(t, 8.0f, false);
+        ok(t.asleep(S::DELAY), "slot A off: the tail rings out to sleep");
+        t.setSlotOn(0, true);
+        t.setInsertOn(0, true);
+        t.apply(ts, 120);
+        run(t, 0.05f, true);
+        ok(std::fabs(t.sendLevel(0, S::DELAY) - 100.0f / 127.0f) < 1e-6f && t.ampRunning(0) && !t.asleep(S::DELAY), "both on again: back to the knobs");
+        t.setSlotOn(cap::kSendSlots, false);
+        t.setInsertOn(kFeeds, false);
+        ok(t.slotOn(0) && t.slotOn(1) && t.insertOn(0) && t.insertOn(kFeeds - 1), "out of range: nothing switches");
+    }
     std::printf("%s fx_slots\n", fails ? "FAIL" : "ok");
     return fails ? 1 : 0;
 }
