@@ -1,0 +1,523 @@
+// prism_translate: maps every CATHODE preset in the library onto PRISM and grades how close the translation sounds (#366, N-C3).
+//
+//   prism_translate [--search] [--only ID] [--wav DIR] > report.tsv
+//
+// The library is what the card is given (tests/app/PresetHost.h). Banks load from DBOY_WTP_DIR (default content/data/wtp: tools/check_all.sh
+// makes it with wt_pyramid). For each preset: its CATHODE values -> audio::makePatch -> lean::makeParams (the voice the board plays) -> PRISM
+// values by the rules in translate() below. Both are rendered through their C3 rows (engines/Engine.h) at notes 40 and 64, velocity 100, held
+// 1 s then released, and graded with docs/LEAN_VOICE.md "Grading against the old voice": level, a 256-sample envelope, third-octave bands
+// smoothed over 6 frames. A: level <= 1 dB, envelope worst <= 2.5 dB, spectrum mean <= 1.5 dB, p95 <= 4 dB. B: 2.5 / 5 / 3 / 8. Else C.
+// PRISM has no level knob (a preset keeps the lane's LEVEL), so one gain per preset (both notes) is matched first and reported as `trim`;
+// the level that is graded is what is left per note.
+// --search: also tries the oscillator macros the rules could not pin (MODEL, SHAPE, TIMBRE, MORPH on a small grid around the rule's pick)
+// and keeps the best: what PRISM can reach, against what the rules reach. Offline only (minutes); not in CI.
+// --wav DIR: one WAV per preset at note 64, CATHODE then PRISM (the twin when there is one), for listening.
+// Output: one TSV row per preset and note, then a summary on stderr. The gaps column names what the rules dropped (see kGapNames).
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include <algorithm>
+#include <complex>
+#include <string>
+#include <vector>
+
+#include "../tests/app/PresetHost.h"
+#include "app/Model.h"
+#include "app/WaveLib.h"
+#include "audio/PatchMap.h"
+#include "audio/WaveStore.h"
+#include "engines/Cathode.h"
+#include "engines/Prism.h"
+#include "lean/LeanPart.h"
+
+namespace {
+
+namespace pr = engines::prism;
+constexpr float kSr = 44100.0f;
+constexpr int kSeg = 16;
+constexpr int kHold = 44096, kTail = 44096, kLen = kHold + kTail;   // about 1 s each, whole segments
+constexpr int kVel = 100;
+constexpr int kNotes[2] = {40, 64};
+
+// ---- banks, as tests/lean/ref_render.cpp loads them (the firmware's own WaveStore)
+struct StdioWaves : audio::WaveFile {
+    std::string dir;
+    FILE* f = nullptr;
+    bool open(int bank) override {
+        char n[64];
+        snprintf(n, sizeof n, "/wt%03d.wtp", bank);
+        f = fopen((dir + n).c_str(), "rb");
+        return f != nullptr;
+    }
+    bool read(void* dst, size_t bytes) override { return f && fread(dst, 1, bytes, f) == bytes; }
+    void close() override { if (f) fclose(f); f = nullptr; }
+};
+
+audio::SharedTables* gTables = nullptr;
+StdioWaves gFiles;
+audio::WaveStore gStore;
+
+bool loadBanks(const int b[2]) {
+    uint8_t bits[(app::kWaveBanks + 7) / 8] = {};
+    for (int s = 0; s < 2; ++s) if (b[s] >= 0) bits[b[s] >> 3] |= (uint8_t)(1u << (b[s] & 7));
+    static uint32_t now = 0;
+    gStore.want(bits, now += 100000);   // the first call lets go of the last preset's banks, the second (later) loads into the freed slots
+    gStore.want(bits, now += 100000);
+    for (int s = 0; s < 2; ++s) if (b[s] >= 0 && !gTables->bank[b[s]]) return false;
+    return true;
+}
+
+// ---- one C3 lane: a voice, its patch, its arena; mono out (a stereo engine's two sides averaged)
+std::vector<float> render(const engines::EngineDesc& d, const int16_t* values, int note) {
+    alignas(16) static unsigned char patch[cap::kPatchBytes], voice[cap::kVoiceBytes];
+    std::vector<unsigned char> arena(d.arenaBytes ? d.arenaBytes : 16);
+    memset(patch, 0, sizeof patch);
+    memset(voice, 0, sizeof voice);
+    engines::HitCtx ctx{kSr, gTables, nullptr, arena.data()};
+    d.init(d.arenaBytes ? arena.data() : nullptr, ctx);
+    d.compile(values, ctx, patch);
+    core::NoteEvent ev{};
+    ev.step = core::kNoStep; ev.note = (int8_t)note; ev.vel = kVel; ev.ratchet = 1; ev.gate = 0xFFFF;   // held until release()
+    d.start(voice, patch, ev, ctx);
+    engines::ModIn mod{};
+    std::vector<float> out(kLen, 0.0f);
+    float l[kSeg], r[kSeg];
+    void* vs[1] = {voice};
+    const bool mono = d.flags & engines::kMono;
+    for (int i = 0; i < kLen; i += kSeg) {
+        if (i == kHold) d.release(voice);
+        memset(l, 0, sizeof l); memset(r, 0, sizeof r);
+        d.render(vs, 1, patch, mod, l, mono ? nullptr : r, kSeg);
+        mod.t += kSeg;
+        for (int j = 0; j < kSeg; ++j) out[(size_t)(i + j)] = mono ? l[j] : 0.5f * (l[j] + r[j]);
+    }
+    return out;
+}
+
+// ---- the grade (docs/LEAN_VOICE.md)
+void fft(std::vector<std::complex<float>>& a) {
+    const size_t n = a.size();
+    for (size_t i = 1, j = 0; i < n; ++i) {
+        size_t bit = n >> 1;
+        for (; j & bit; bit >>= 1) j ^= bit;
+        j ^= bit;
+        if (i < j) std::swap(a[i], a[j]);
+    }
+    for (size_t len = 2; len <= n; len <<= 1) {
+        const float ang = -2.0f * (float)M_PI / (float)len;
+        const std::complex<float> wl(cosf(ang), sinf(ang));
+        for (size_t i = 0; i < n; i += len) {
+            std::complex<float> w(1.0f, 0.0f);
+            for (size_t k = 0; k < len / 2; ++k) {
+                const std::complex<float> u = a[i + k], v = a[i + k + len / 2] * w;
+                a[i + k] = u + v; a[i + k + len / 2] = u - v;
+                w *= wl;
+            }
+        }
+    }
+}
+
+constexpr int kFft = 2048, kHop = 1024, kBands = 25, kSmooth = 6;   // third-octave bands from 63 Hz to 16 kHz
+constexpr float kFloorDb = 50.0f;                                   // below the reference's loudest frame/band by this: not graded
+
+std::vector<std::vector<float>> bandPowers(const std::vector<float>& x) {
+    static std::vector<float> win;
+    if (win.empty()) { win.resize(kFft); for (int i = 0; i < kFft; ++i) win[(size_t)i] = 0.5f - 0.5f * cosf(2.0f * (float)M_PI * (float)i / kFft); }
+    std::vector<std::vector<float>> frames;
+    std::vector<std::complex<float>> a(kFft);
+    for (size_t at = 0; at + kFft <= x.size(); at += kHop) {
+        for (int i = 0; i < kFft; ++i) a[(size_t)i] = x[at + (size_t)i] * win[(size_t)i];
+        fft(a);
+        std::vector<float> b(kBands, 0.0f);
+        for (int k = 0; k < kBands; ++k) {
+            const float fc = 63.0f * powf(2.0f, (float)k / 3.0f);
+            int lo = (int)ceilf(fc * powf(2.0f, -1.0f / 6.0f) * kFft / kSr), hi = (int)floorf(fc * powf(2.0f, 1.0f / 6.0f) * kFft / kSr);
+            if (hi < lo) hi = lo = (int)lroundf(fc * kFft / kSr);
+            for (int i = lo; i <= hi && i < kFft / 2; ++i) b[(size_t)k] += std::norm(a[(size_t)i]);
+        }
+        frames.push_back(b);
+    }
+    std::vector<std::vector<float>> sm(frames.size(), std::vector<float>(kBands, 0.0f));   // smoothed over 6 frames, in power
+    for (size_t f = 0; f < frames.size(); ++f) {
+        const size_t f0 = f + 1 >= kSmooth ? f + 1 - kSmooth : 0;
+        for (int k = 0; k < kBands; ++k) {
+            float s = 0;
+            for (size_t g = f0; g <= f; ++g) s += frames[g][(size_t)k];
+            sm[f][(size_t)k] = 10.0f * log10f(s / (float)(f - f0 + 1) + 1e-20f);
+        }
+    }
+    return sm;
+}
+
+struct Score { float level, envWorst, specMean, specP95; char grade; };
+
+char gradeOf(const Score& s) {
+    const float lv = fabsf(s.level);
+    if (lv <= 1.0f && s.envWorst <= 2.5f && s.specMean <= 1.5f && s.specP95 <= 4.0f) return 'A';
+    if (lv <= 2.5f && s.envWorst <= 5.0f && s.specMean <= 3.0f && s.specP95 <= 8.0f) return 'B';
+    return 'C';
+}
+
+double energy(const std::vector<float>& x) { double e = 0; for (float v : x) e += (double)v * v; return e; }
+
+// ref: the CATHODE render; y: PRISM's, already times the preset's gain.
+Score grade(const std::vector<float>& ref, const std::vector<float>& y) {
+    Score s{};
+    s.level = (float)(10.0 * log10((energy(y) + 1e-20) / (energy(ref) + 1e-20)));
+    // envelope: 256-sample RMS in dB, both clamped at the floor under the reference's loudest frame
+    constexpr int kEnv = 256;
+    std::vector<float> er, ey;
+    for (size_t at = 0; at + kEnv <= ref.size(); at += kEnv) {
+        double a = 0, b = 0;
+        for (int i = 0; i < kEnv; ++i) { a += (double)ref[at + (size_t)i] * ref[at + (size_t)i]; b += (double)y[at + (size_t)i] * y[at + (size_t)i]; }
+        er.push_back((float)(10.0 * log10(a / kEnv + 1e-20))); ey.push_back((float)(10.0 * log10(b / kEnv + 1e-20)));
+    }
+    const float top = *std::max_element(er.begin(), er.end()), fl = top - kFloorDb;
+    if (getenv("PT_DUMP")) for (size_t i = 0; i < er.size(); i += 8) fprintf(stderr, "env %4zu %7.1f %7.1f\n", i, er[i], ey[i]);
+    for (size_t i = 0; i < er.size(); ++i) {
+        if (er[i] < fl && ey[i] < fl) continue;
+        s.envWorst = std::max(s.envWorst, fabsf(std::max(er[i], fl) - std::max(ey[i], fl)));
+    }
+    // spectrum: per frame and band, the same floor under the reference's loudest band
+    const auto br = bandPowers(ref), by = bandPowers(y);
+    float btop = -1e9f;
+    for (const auto& f : br) for (float v : f) btop = std::max(btop, v);
+    const float bfl = btop - kFloorDb;
+    if (getenv("PT_DUMP"))
+        for (int k = 0; k < kBands; ++k) {
+            size_t f = 0;   // the reference's loudest frame
+            for (size_t g = 0; g < br.size(); ++g) if (*std::max_element(br[g].begin(), br[g].end()) > *std::max_element(br[f].begin(), br[f].end())) f = g;
+            fprintf(stderr, "band %5.0f Hz %7.1f %7.1f\n", 63.0f * powf(2.0f, (float)k / 3.0f), br[f][(size_t)k], by[f][(size_t)k]);
+        }
+    std::vector<float> d;
+    for (size_t f = 0; f < br.size(); ++f)
+        for (int k = 0; k < kBands; ++k) {
+            const float a = br[f][(size_t)k], b = by[f][(size_t)k];
+            if (a < bfl && b < bfl) continue;
+            d.push_back(fabsf(std::max(a, bfl) - std::max(b, bfl)));
+        }
+    if (!d.empty()) {
+        double sum = 0;
+        for (float v : d) sum += v;
+        s.specMean = (float)(sum / (double)d.size());
+        std::sort(d.begin(), d.end());
+        s.specP95 = d[(size_t)((double)(d.size() - 1) * 0.95)];
+    }
+    s.grade = gradeOf(s);
+    return s;
+}
+
+// ---- the translation
+enum Gap : uint32_t {
+    kGapBank = 1, kGapRing = 2, kGapFilter2 = 4, kGapGrit = 8, kGapNotch = 16, kGapHpf = 32, kGapLfoAmp = 64, kGapOsc2 = 128,
+    kGapSubPitch = 256, kGapLfoSquare = 512, kGapNoiseOnly = 1024, kGapPd = 2048, kGapMissingBank = 4096,
+};
+const char* const kGapNames[] = {"bank", "ring", "filter2", "grit", "notch", "hpf", "lfo-amp", "osc2-interval", "sub-pitch", "lfo-square",
+                                 "noise-only", "pd", "bank-missing"};
+constexpr int kGapCount = (int)(sizeof kGapNames / sizeof kGapNames[0]);
+
+enum Kind { kSine, kTri, kSaw, kSqr, kBank };
+Kind kindOf(const lean::Params& P, int s) {
+    if (P.bank[s] >= 0) return kBank;
+    const float p = P.pos[s];
+    if (p > 0.9f) return kSine;
+    if (p > 0.5f) return kTri;
+    if (p < 0.1f) return kSaw;
+    return kSqr;
+}
+
+int clampTo(int i, float x) {
+    const core::ParamDef& d = pr::kDesc.params[i];
+    const int v = (int)lroundf(x);
+    return v < d.lo ? d.lo : (v > d.hi ? d.hi : v);
+}
+float permille(float u) { return 1000.0f * (u < 0 ? 0 : (u > 1 ? 1 : u)); }
+
+// CATHODE (as the lean voice reads it) -> PRISM. Returns the gaps: what the lean voice does that the rules dropped.
+uint32_t translate(const lean::Params& P, int16_t v[pr::kParams]) {
+    uint32_t gaps = 0;
+    for (int i = 0; i < pr::kParams; ++i) v[i] = pr::kDesc.params[i].def;
+    // the oscillator: the louder one leads, the other is a detuned twin, a sync master, or dropped
+    const int d = P.level[1] > P.level[0] ? 1 : 0, o = 1 - d;
+    const Kind kd = kindOf(P, d), ko = kindOf(P, o);
+    const bool twin = P.level[o] > 0.15f * P.level[d] && P.level[o] > 0.05f;
+    const float dSemis = P.semis[d] - P.semis[o];
+    if (P.level[0] < 0.02f && P.level[1] < 0.02f) gaps |= kGapNoiseOnly;
+    float pitch = P.semis[d], timbre = 0, morph = 0, shape = 0;
+    int model = pr::kVa;
+    if (kd == kBank) {
+        model = pr::kWavetable;
+        gaps |= kGapBank;
+        shape = 0.0f;           // the first built-in bank (GLASS); --search tries the four
+        timbre = P.pos[d];
+    } else if (P.unison > 1 && (kd == kSaw || kd == kSqr)) {
+        model = pr::kSupersaw;
+        const float cents = P.uniDetune * 50.0f * (twin && fabsf(dSemis) < 0.5f ? 1.3f : 1.0f);   // the stack's outer member, and the twin widens it
+        shape = powf(std::min(cents / 90.0f, 1.0f), 2.0f / 3.0f);
+        timbre = (float)(P.unison - 1 + (twin ? 1 : 0)) / 3.0f;
+        morph = P.uniBlend;
+    } else if (kd == kSine) {
+        model = pr::kFold;   // SHAPE 0 is a sine, TIMBRE 0 does not fold
+        shape = 0.0f;
+        timbre = P.pd[d] ? 0.6f * P.pdBase[d] : 0.0f;
+        if (P.pd[d]) gaps |= kGapPd;
+    } else {
+        shape = kd == kTri ? 0.0f : (kd == kSaw ? 1.0f / 3.0f : 2.0f / 3.0f);
+    }
+    if (twin && model != pr::kSupersaw) {
+        if (P.sync > 0.0f && d == 0) {   // osc 1 restarted by osc 2: osc 2 is the master; the slave sits 2^(2 MORPH) above it
+            if (model == pr::kVa) { morph = std::max(0.0f, std::min(1.0f, dSemis / 24.0f)); pitch = P.semis[o]; }
+        } else if (fabsf(dSemis) < 0.6f && model == pr::kVa) {
+            const float cents = fabsf(dSemis) * 100.0f;   // TIMBRE: 3 + 45 t^2 cents each way
+            timbre = cents <= 3.0f ? 0.05f : sqrtf(std::min(1.0f, (cents * 0.5f - 3.0f) / 45.0f));
+            if (ko != kd && ko != kBank) gaps |= kGapOsc2;
+        } else gaps |= kGapOsc2;
+    }
+    if (P.ring > 0.0f) gaps |= kGapRing;
+    v[pr::MODEL] = (int16_t)model;
+    v[pr::SHAPE] = (int16_t)clampTo(pr::SHAPE, permille(shape));
+    v[pr::TIMBRE] = (int16_t)clampTo(pr::TIMBRE, permille(timbre));
+    v[pr::MORPH] = (int16_t)clampTo(pr::MORPH, permille(morph));
+    v[pr::TUNE] = (int16_t)clampTo(pr::TUNE, 600.0f + 10.0f * pitch);
+    // the sub (the lean voice's is a sine too), relative to the oscillator's level; noise likewise
+    const float oscLev = std::max(P.level[d], 0.05f);
+    // PRISM's sub sits an octave under the oscillator; the lean voice's under the NOTE (SUB OCT), whatever the oscillator's octave
+    v[pr::SUB] = (int16_t)clampTo(pr::SUB, permille(P.subLevel / oscLev * 1.25f));
+    if (P.subLevel > 0.0f && fabsf(pitch - 12.0f - 12.0f * (float)P.subOct) > 0.5f) gaps |= kGapSubPitch;
+    v[pr::NOISE] = (int16_t)clampTo(pr::NOISE, permille(P.noise / oscLev * 2.0f));
+    v[pr::VEL_TIMB] = 0;
+    // the filter
+    const bool ladder = P.model == lean::M_LADDER || P.model == lean::M_ACID || P.model == lean::M_CLASSIC || P.model == lean::M_SOVIET;
+    v[pr::FTYPE] = (int16_t)(ladder ? pr::kLadder : (P.model == lean::M_BP ? pr::kBp : (P.model == lean::M_HP ? pr::kHp : pr::kLp)));
+    if (P.model == lean::M_NOTCH) gaps |= kGapNotch;
+    // PRISM tracks the oscillator's pitch (TUNE included), the lean voice the note's: take TUNE's share back off the cutoff
+    const bool acid = P.model == lean::M_ACID;   // three poles, the cutoff a sixth lower, twice the feedback
+    const float cutOct = log2f(P.cutoff) - (acid ? 0.79f : 0.0f) - 0.8f * P.keyTrack * pitch / 12.0f;
+    v[pr::CUTOFF] = (int16_t)clampTo(pr::CUTOFF, (cutOct - 4.321928f) / 9.965784f * 1000.0f);
+    const float q = std::max(0.5f, std::min(20.0f, P.q));
+    v[pr::RESO] = (int16_t)clampTo(pr::RESO, permille(ladder ? (acid ? 2.0f : 1.0f) * (2.0f - 1.0f / q) / 1.95f : (2.0f - 1.0f / q) / 1.96f));
+    v[pr::FENV] = (int16_t)clampTo(pr::FENV, P.envAmt * 4.0f / 7.0f * 1000.0f);   // matrix units are 4 octaves; F ENV 1000 is 7
+    v[pr::FDECAY] = (int16_t)clampTo(pr::FDECAY, P.decMs * 0.8f + 20.0f);           // the lean voice's Env2 falls 60 dB over this
+    v[pr::KEYTRK] = (int16_t)clampTo(pr::KEYTRK, permille(0.8f * P.keyTrack));     // 4 octaves over 5 octaves of pitch
+    v[pr::DRIVE] = (int16_t)clampTo(pr::DRIVE, permille(std::max(P.drive, P.clip * 0.5f)));
+    v[pr::VEL_CUT] = 0;
+    if (P.f2on) gaps |= kGapFilter2;
+    if (P.hpf > 0.0f) gaps |= kGapHpf;
+    if (P.gritOn) gaps |= kGapGrit;
+    // the amplitude envelope (both fall 60 dB over DECAY and RELEASE)
+    v[pr::ATTACK] = (int16_t)clampTo(pr::ATTACK, P.atkMs * 0.6f);   // the lean attack is an RC curve (fast, then slow), PRISM's a line: 0.6 of the time fits best
+    v[pr::DECAY] = (int16_t)clampTo(pr::DECAY, P.decMs);
+    v[pr::SUSTAIN] = (int16_t)clampTo(pr::SUSTAIN, permille(P.sustain));
+    v[pr::RELEASE] = (int16_t)clampTo(pr::RELEASE, P.relMs);
+    // the LFO: lean dest 0 cutoff (1 octave at full), 1 pitch (about 1 semitone at full), 2 level, 3 PD/position
+    v[pr::LFO_RATE] = (int16_t)clampTo(pr::LFO_RATE, P.lfoRate * 100.0f);
+    v[pr::LFO_SHAPE] = (int16_t)(P.lfoShape == 0 ? pr::kSine : (P.lfoShape == 1 ? pr::kTri : (P.lfoShape == 2 ? pr::kSaw : pr::kTri)));
+    if (P.lfoShape == 3 && P.lfoDepth > 0.0f) gaps |= kGapLfoSquare;
+    float depth = 0;
+    switch (P.lfoDest) {
+        case 0: v[pr::LFO_DEST] = pr::kToCutoff; depth = P.lfoDepth / 3.0f; break;            // PRISM: 3 octaves at full
+        case 1: v[pr::LFO_DEST] = pr::kToPitch; depth = 0.3f * P.lfoDepth; break;             // PRISM: 2 semitones at full
+        case 2: depth = 0; if (P.lfoDepth > 0.0f) gaps |= kGapLfoAmp; break;
+        default: v[pr::LFO_DEST] = model == pr::kWavetable ? pr::kToTimbre : pr::kToMorph; depth = P.lfoDepth; break;
+    }
+    v[pr::LFO_DEPTH] = (int16_t)clampTo(pr::LFO_DEPTH, permille(depth));
+    return gaps;
+}
+
+const char* const kKindNames[] = {"SIN", "TRI", "SAW", "SQR", "BANK"};
+const char* const kFilterNames[] = {"LP", "BP", "HP", "NOTCH", "LADDER", "ACID", "SOVIET", "CLASSIC"};
+std::string describe(const lean::Params& P) {
+    std::string s;
+    for (int i = 0; i < 2; ++i) {
+        if (P.level[i] < 0.02f) continue;
+        if (!s.empty()) s += "+";
+        s += kKindNames[kindOf(P, i)];
+        const float st = P.semis[i];
+        if (fabsf(st) >= 0.5f) { char b[16]; snprintf(b, sizeof b, "%+d", (int)lroundf(st)); s += b; }
+    }
+    if (s.empty()) s = "NOISE";
+    if (P.unison > 1) s += " x" + std::to_string(P.unison);
+    return s + " " + kFilterNames[P.model & 7];
+}
+
+void writeWav(const std::string& path, const std::vector<float>& x, float gain) {
+    FILE* f = fopen(path.c_str(), "wb");
+    if (!f) return;
+    const uint32_t n = (uint32_t)x.size(), bytes = n * 2, rate = (uint32_t)kSr, brate = rate * 2;
+    const uint16_t fmt = 1, ch = 1, align = 2, bits = 16;
+    const uint32_t riff = 36 + bytes, fmtLen = 16;
+    fwrite("RIFF", 1, 4, f); fwrite(&riff, 4, 1, f); fwrite("WAVEfmt ", 1, 8, f); fwrite(&fmtLen, 4, 1, f);
+    fwrite(&fmt, 2, 1, f); fwrite(&ch, 2, 1, f); fwrite(&rate, 4, 1, f); fwrite(&brate, 4, 1, f); fwrite(&align, 2, 1, f); fwrite(&bits, 2, 1, f);
+    fwrite("data", 1, 4, f); fwrite(&bytes, 4, 1, f);
+    for (float v : x) { const float c = fmaxf(-1.0f, fminf(1.0f, v * gain)); const int16_t q = (int16_t)lrintf(c * 32767.0f); fwrite(&q, 2, 1, f); }
+    fclose(f);
+}
+
+struct Trial {
+    int16_t v[pr::kParams];
+    bool twin = false; int16_t v2[pr::kParams]; float mix2 = 0;   // a second PRISM voice summed in (what an OSC 2 INTERVAL would give)
+    Score s[2]; float trimDb; float cost;
+};
+
+// The osc2-interval presets: the second oscillator played as a second PRISM voice at its own pitch and shape, the same filter and envelopes.
+// An estimate of what PRISM would reach with a second oscillator at an interval (the filters run apart, so it is not exact).
+void makeTwin(const lean::Params& P, Trial& t) {
+    const int d = P.level[1] > P.level[0] ? 1 : 0, o = 1 - d;
+    memcpy(t.v2, t.v, sizeof t.v2);
+    const Kind ko = kindOf(P, o);
+    if (ko != kBank && t.v[pr::MODEL] != pr::kSupersaw) {
+        t.v2[pr::MODEL] = ko == kSine ? pr::kFold : pr::kVa;
+        t.v2[pr::SHAPE] = ko == kSine || ko == kTri ? 0 : (ko == kSaw ? 333 : 667);
+        t.v2[pr::TIMBRE] = 0; t.v2[pr::MORPH] = 0;
+    }
+    t.v2[pr::SUB] = 0; t.v2[pr::NOISE] = 0;
+    t.v2[pr::TUNE] = (int16_t)clampTo(pr::TUNE, 600.0f + 10.0f * P.semis[o]);
+    t.mix2 = P.level[o] / std::max(P.level[d], 0.05f);
+    t.twin = true;
+}
+
+float costOf(const Score s[2]) {   // what --search minimises: the grade's four numbers, each over its B limit
+    float c = 0;
+    for (int n = 0; n < 2; ++n) c += fabsf(s[n].level) / 2.5f + s[n].envWorst / 5.0f + s[n].specMean / 3.0f + s[n].specP95 / 8.0f;
+    return c;
+}
+
+void judge(const std::vector<float> ref[2], Trial& t) {
+    std::vector<float> y[2];
+    double er = 0, ey = 0;
+    for (int n = 0; n < 2; ++n) {
+        y[n] = render(pr::kDesc, t.v, kNotes[n]);
+        if (t.twin) { const std::vector<float> y2 = render(pr::kDesc, t.v2, kNotes[n]); for (size_t i = 0; i < y2.size(); ++i) y[n][i] += t.mix2 * y2[i]; }
+        er += energy(ref[n]); ey += energy(y[n]);
+    }
+    const float g = ey > 0 ? (float)sqrt(er / ey) : 1.0f;
+    t.trimDb = 20.0f * log10f(g);
+    for (int n = 0; n < 2; ++n) {
+        for (float& x : y[n]) x *= g;
+        t.s[n] = grade(ref[n], y[n]);
+    }
+    t.cost = costOf(t.s);
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    bool search = false;
+    int only = -1;
+    const char* wavDir = nullptr;
+    for (int i = 1; i < argc; ++i) {
+        if (!strcmp(argv[i], "--search")) search = true;
+        else if (!strcmp(argv[i], "--only") && i + 1 < argc) only = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "--wav") && i + 1 < argc) wavDir = argv[++i];
+    }
+    shippedPresets();
+    gTables = new audio::SharedTables;
+    gTables->build();
+    const char* wd = getenv("DBOY_WTP_DIR");
+    gFiles.dir = wd ? wd : DBOY_WTP_DIR;
+    static std::vector<nemesis::dsp::Real> arena(audio::WaveStore::slotSamples() * 2);
+    static std::vector<int16_t> staging(audio::WaveStore::slotSamples());
+    gStore.init(arena.data(), 2, staging.data(), gTables, &gFiles);
+    for (int b = 0; b < app::kWaveBanks; ++b) {   // the banks whose file is there
+        char n[64];
+        snprintf(n, sizeof n, "/wt%03d.wtp", b);
+        FILE* t = fopen((gFiles.dir + n).c_str(), "rb");
+        app::waveSet().present[b] = t != nullptr;
+        if (t) fclose(t);
+    }
+
+    static_assert(engines::cathode::kParams <= cap::kSoundParams, "CATHODE's values fit a Sound");
+    int count[3][3] = {}, presets = 0;
+    uint32_t gapCount[kGapCount] = {};
+    printf("id\tname\tcathode\tnote\tmodel\trule\tlevel\tenv\tspec_mean\tspec_p95\ttrim_db\ttwin\ttwin_env\ttwin_spec%s\tgaps\tprism_values\n", search ? "\tsearched\tbest_model" : "");
+    for (int k = 0; k < app::presetCount(); ++k) {
+        const int id = app::presetIdAt(k);
+        if (app::presetEngine(id) != core::unit::Cathode || (only >= 0 && id != only)) continue;
+        if (!app::presetLoad(id)) continue;
+        int16_t cv[cap::kSoundParams] = {}, colour[cap::kColourParams] = {};
+        if (!app::applyPresetSound(core::unit::Cathode, cv, colour, id)) continue;
+        int b[2];
+        app::presetBanks(id, b);
+        const bool banksOk = loadBanks(b);
+        app::Sound s{};
+        memcpy(s.params, cv, sizeof(int16_t) * engines::cathode::kParams);
+        audio::Patch ap;
+        audio::makePatch(s, nullptr, 0, 0, ap);
+        lean::Params P;
+        lean::makeParams(ap, *gTables, P);
+        if (getenv("PT_DUMP"))
+            fprintf(stderr, "lean: lev %.2f %.2f semis %.2f %.2f pos %.2f %.2f bank %d %d sine %d %d pd %d %d uni %d det %.2f ring %.2f sync %.2f sub %.2f/%d noise %.2f model %d cut %.0f q %.2f drive %.2f kt %.2f env %.2f atk %.0f dec %.0f sus %.2f rel %.0f lfo %.2f/%d/%d dep %.2f grit %d clip %.2f f2 %d hpf %.0f\n",
+                    P.level[0], P.level[1], P.semis[0], P.semis[1], P.pos[0], P.pos[1], P.bank[0], P.bank[1], P.sine[0], P.sine[1], P.pd[0], P.pd[1], P.unison, P.uniDetune, P.ring, P.sync, P.subLevel, P.subOct,
+                    P.noise, P.model, P.cutoff, P.q, P.drive, P.keyTrack, P.envAmt, P.atkMs, P.decMs, P.sustain, P.relMs, P.lfoRate, P.lfoShape, P.lfoDest, P.lfoDepth, P.gritOn, P.clip, P.f2on, P.hpf);
+        Trial rule{};
+        uint32_t gaps = translate(P, rule.v);
+        if (!banksOk) gaps |= kGapMissingBank;
+        std::vector<float> ref[2];
+        for (int n = 0; n < 2; ++n) ref[n] = render(engines::cathode::kDesc, cv, kNotes[n]);
+        if (energy(ref[0]) + energy(ref[1]) < 1e-9) continue;   // silent at these notes (a preset that needs a sequencer lock)
+        judge(ref, rule);
+        Trial twin = rule;
+        const bool hasTwin = (gaps & kGapOsc2) != 0;
+        if (hasTwin) { makeTwin(P, twin); judge(ref, twin); }
+        Trial best = rule;
+        if (search) {   // the macros on a grid around the rule's pick, every model
+            for (int m = 0; m < pr::kModelCount; ++m)
+                for (int sh = 0; sh <= 1000; sh += 333)
+                    for (int ti = 0; ti <= 1000; ti += 333)
+                        for (int mo = 0; mo <= 1000; mo += 500) {
+                            Trial t = rule;
+                            t.v[pr::MODEL] = (int16_t)m; t.v[pr::SHAPE] = (int16_t)sh; t.v[pr::TIMBRE] = (int16_t)ti; t.v[pr::MORPH] = (int16_t)mo;
+                            judge(ref, t);
+                            if (t.cost < best.cost) best = t;
+                        }
+        }
+        ++presets;
+        if (wavDir) {   // A/B pairs at note 64: CATHODE, then PRISM (times the preset's gain), peak-normalised together to -1 dBFS
+            const Trial& t = hasTwin ? twin : rule;
+            std::vector<float> y = render(pr::kDesc, t.v, kNotes[1]);
+            if (t.twin) { const std::vector<float> y2 = render(pr::kDesc, t.v2, kNotes[1]); for (size_t i = 0; i < y.size(); ++i) y[i] += t.mix2 * y2[i]; }
+            const float g = powf(10.0f, t.trimDb / 20.0f);
+            float peak = 1e-9f;
+            for (size_t i = 0; i < y.size(); ++i) { y[i] *= g; peak = fmaxf(peak, fmaxf(fabsf(y[i]), fabsf(ref[1][i]))); }
+            std::vector<float> both(ref[1]);
+            both.insert(both.end(), y.begin(), y.end());
+            char name[96];
+            snprintf(name, sizeof name, "/%03d-%s.wav", id, app::presetName(id));
+            for (char* c = name + 1; *c; ++c) if (*c == ' ') *c = '_';
+            writeWav(std::string(wavDir) + name, both, 0.891f / peak);
+        }
+        for (int g = 0; g < kGapCount; ++g) if (gaps & (1u << g)) ++gapCount[g];
+        std::string gs;
+        for (int g = 0; g < kGapCount; ++g) if (gaps & (1u << g)) gs += (gs.empty() ? "" : ",") + std::string(kGapNames[g]);
+        const std::string src = describe(P);
+        std::string vs;
+        for (int i = 0; i < pr::kParams; ++i) vs += (i ? " " : "") + std::to_string(rule.v[i]);
+        for (int n = 0; n < 2; ++n) {
+            const Score& sc = rule.s[n];
+            ++count[0][sc.grade - 'A'];
+            ++count[2][(hasTwin ? twin.s[n] : sc).grade - 'A'];
+            if (search) ++count[1][best.s[n].grade - 'A'];
+            printf("%d\t%s\t%s\t%d\t%s\t%c\t%.2f\t%.2f\t%.2f\t%.2f\t%.1f", id, app::presetName(id), src.c_str(), kNotes[n], pr::kDesc.params[pr::MODEL].list[rule.v[pr::MODEL]], sc.grade,
+                   sc.level, sc.envWorst, sc.specMean, sc.specP95, rule.trimDb);
+            if (hasTwin) printf("\t%c\t%.2f\t%.2f", twin.s[n].grade, twin.s[n].envWorst, twin.s[n].specMean);
+            else printf("\t-\t-\t-");
+            if (search) printf("\t%c\t%s", best.s[n].grade, pr::kDesc.params[pr::MODEL].list[best.v[pr::MODEL]]);
+            printf("\t%s\t%s\n", gs.empty() ? "-" : gs.c_str(), vs.c_str());
+        }
+        fflush(stdout);
+    }
+    const int renders = count[0][0] + count[0][1] + count[0][2];
+    fprintf(stderr, "%d presets, %d renders. rules: A %d, B %d, C %d (A+B %.0f%%)\n", presets, renders, count[0][0], count[0][1], count[0][2],
+            renders ? 100.0 * (count[0][0] + count[0][1]) / renders : 0.0);
+    fprintf(stderr, "with a second oscillator at an interval: A %d, B %d, C %d (A+B %.0f%%)\n", count[2][0], count[2][1], count[2][2],
+            renders ? 100.0 * (count[2][0] + count[2][1]) / renders : 0.0);
+    if (search)
+        fprintf(stderr, "searched: A %d, B %d, C %d (A+B %.0f%%)\n", count[1][0], count[1][1], count[1][2],
+                renders ? 100.0 * (count[1][0] + count[1][1]) / renders : 0.0);
+    fprintf(stderr, "gaps (presets):");
+    for (int g = 0; g < kGapCount; ++g) fprintf(stderr, " %s %u", kGapNames[g], gapCount[g]);
+    fprintf(stderr, "\n");
+    return 0;
+}
