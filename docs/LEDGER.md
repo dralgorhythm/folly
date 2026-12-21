@@ -94,8 +94,9 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | lean.voice1 | 5086 | lean::Part, the default sound, one note |
 | lean.voices5 | 25162 | lean::Part, the default sound, five notes |
 | lean.steal | 19086 | two lean parts on a one-voice pool taking it from each other every block: one cross-part steal (its 64-frame fade, audio/StealFade.h), the new note, both renders (S03) |
-| engine.drum.snare | 5058 | Drum, SNARE (tone + band noise), one voice re-struck every 64 blocks, two 16-sample segments per block |
-| engine.drum.kick | 3786 | Drum, KICK (two tones), as above |
+| pool.tailrung | 31365 | The governor's tail rung (W13 B, audio/VoicePool.h endQuiet) at a full pool of 16 KICK voices under -40 dB, worst block: ranking the pool (about 900) and two voices ended through the steal fade (each fade renders the voice's next 64 frames now). The same block without the rung renders those 16 kicks, about 62,000 (16 x engine.drum.kick): the two it ends stop costing after their fade |
+| engine.drum.snare | 5152 | Drum, SNARE (tone + band noise), one voice re-struck every 64 blocks, two 16-sample segments per block |
+| engine.drum.kick | 3879 | Drum, KICK (two tones), as above |
 | colour.busy | 1847 | COLOUR on a mono lane: filter + envelope + drive |
 | colour.drift | 2354 | COLOUR busy as above with DRIFT at full: a drifted hit every 8 blocks (three draws, the level ramp on the lane sum, the tone moving the cutoff) |
 | world.fireflies | 4710 | Fireflies, Flams preset, 8 flies: one tick (a tick falls in at most one block) |
@@ -114,13 +115,13 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | world.traffic.step | 5360 | Traffic, worst tick: the step tick with the most cars (24, LIMIT 5, 64 cells, 4 flags) and Mischief 64 braking: the four rules, every flag pass placed and spaced, the readings |
 | seq.worlds | 1129 | Sequencer::process on DEMO's steps with Fireflies (FLAMS) on A and Sandpile (SCREE) on B, four lanes on each through every COMBINE, B hearing a fly lane: the mean (a world tick every ~8 blocks; the worlds' own ticks included) |
 | seq.worlds.worst | 6998 | that run's dearest block: one slot's tick and its taps, alone in its block (one of a step, slot A, slot B per block) |
-| engine.metal | 5336 | Metal engine, CYMBAL (the 808 cluster, both bands, high-pass), one lane re-struck every 8 blocks |
+| engine.metal | 5452 | Metal engine, CYMBAL (the 808 cluster, both bands, high-pass), one lane re-struck every 8 blocks |
 | resolver.idle | 2278 | Resolver (S12): one block's recompose, ten sounds (X04), nothing moved: head, params and COLOUR (#350) compared (the check it replaced, a memcmp per part, was 2,571) |
 | resolver.note | 3126 | Resolver: a recompose with one knob moved, then a note's eight locks resolved over eff |
-| engine.fm | 3300 | FM engine, BELL (one carrier + modulator pair), one lane re-struck every 8 blocks |
-| engine.fm.chord | 9870 | FM engine, CHORD (MIN7: four pairs in one voice), as above |
-| engine.modal | 6773 | Modal engine, TOM (twelve membrane modes, the bend always moving), one lane re-struck every 8 blocks |
-| engine.cathode | 5398 | CATHODE as a C3 host row (lean/LeanEngine.cpp): the default sound through compile/start/render, the lane clock moving the LFO, one lane re-struck every 8 blocks (against `lean.voice1`, the same voice held) |
+| engine.fm | 3400 | FM engine, BELL (one carrier + modulator pair), one lane re-struck every 8 blocks |
+| engine.fm.chord | 9969 | FM engine, CHORD (MIN7: four pairs in one voice), as above |
+| engine.modal | 6883 | Modal engine, TOM (twelve membrane modes, the bend always moving), one lane re-struck every 8 blocks |
+| engine.cathode | 5440 | CATHODE as a C3 host row (lean/LeanEngine.cpp): the default sound through compile/start/render, the lane clock moving the LFO, one lane re-struck every 8 blocks (against `lean.voice1`, the same voice held) |
 | seq.block | 283 | Sequencer alone (null sink), the stress scene (`app::makeStressProject`) playing: the mean over 1,024 blocks. #456: +1 test a block (a lane PRINT rewrote, `Transport::reread`) |
 | seq.step | 15383 | Sequencer's worst block in the same run: a step boundary where ten lanes read their step, place and queue their notes (K2's 11.3 u block; about 36,600 on v10 before the 32-bit tick maths, the slot heap and one lock search per step). Skipping the search on unlocked steps (`Ground::locked`, #415) is invisible here by construction: this scene locks every even step and QEMU models no SDRAM misses. The board's seq_worst `stepRead` sub-row measures it. X03b B1 (#425): +705 for each start reserving its locks by handle (NoteSink::reserveAhead, a virtual call per start; the null sink keeps none). #456: the early read shared with the re-read (`readEarly`), +1.3% |
 | seq.step.fill | 22353 | The same scene with FILL held from PLAY (P03, app/Energy.h): the worst block is the bar's last step at Peak, where all ten lanes accent and roll (three hits each, thirty notes queued). CI's count scaled by the last change's local ratio (X03c #444: a queued start without its Lock[], CI 25,663) |
@@ -130,19 +131,19 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | sampler.voice | 5489 | Sampler (audio/Sampler.h), one hit of the stress scene's KICK_808 a fifth up (gated), the low pass sweeping 9000 -> 1200 Hz at Q 2, high-pass 60 Hz, drive 0.3; re-struck every 128 blocks on one voice so the sweep never settles (W7) |
 | sampler.grit | 7898 | The same with GRIT: 8 bits, 11,025 Hz, compand 0.5, clip 0.4, drift and wow 0.3, an LFO on the cutoff (the moving path) |
 | sampler.noteon | 6333 | The four sampled lanes' note-ons in one block: makeHit (pages + a locked DECAY into a SampleHit) and start, as a step striking them all does in the interrupt (W8 #569: no voice temporary, libm results kept per sampler; 7,967 before) |
-| engine.string | 3942 | String engine, PIPE (the tube tap, Hermite reads, the 40 ms burst run twice by the pick comb), one lane re-struck every 8 blocks, so the burst never ends |
-| engine.prism.va | 7852 | PRISM engine (N-C1 #364), VA: SAW BASS (two polyBLEP oscillators, sub, drive, the ladder), one lane re-struck every 8 blocks |
-| engine.prism.va.hicut | 9234 | PRISM, VA: SAW BASS with HI CUT 9500 Hz (three Butterworth SVF stages over the oscillators, 0.25 u), as above |
-| engine.prism.pwm | 6600 | PRISM, PWM: PWM PAD (three-pulse ensemble, the SVF low-pass), as above |
-| engine.prism.supersaw | 8749 | PRISM, SUPERSAW: HYPER (seven saws), as above |
-| engine.prism.supersaw.stack | 9225 | PRISM, SUPERSAW with STACK 4 on the square (CATHODE's unison, VA's mixed-wave loop, 0.31 u a member), as above |
-| engine.prism.wavetable | 4180 | PRISM, WAVETABLE: GLASS (integrated table, two frames read and differenced), as above |
-| engine.prism.wavetable.card | 4463 | PRISM, WAVETABLE on a card bank: GLASS with BANK 0, its 64 frames of 256 in the SDRAM store (audio/WaveBanks.h; an integrated saw), as above |
-| engine.prism.wavetable.card2 | 6019 | PRISM, WAVETABLE with O2 BANK: the card row plus OSC 2 on the same bank (O2 LEVEL 790, frame 0.8, a fifth up): CATHODE's bank + bank |
-| engine.prism.fold | 4986 | PRISM, FOLD: FOLD PLUCK (sine-to-triangle source through a sine folder, gain capped by pitch), as above |
-| engine.prism.chip | 4209 | PRISM, CHIP: CHIP ARP (25% pulse, a four-step arpeggio at about 24 steps a second), as above |
-| engine.prism.additive | 7451 | PRISM, ADDITIVE: DRAWBAR (eight sine partials by the Chebyshev recurrence, 0.06 u a partial), as above |
-| engine.prism.formant | 6178 | PRISM, FORMANT: CHOIR (three windowed formant sines restarted each pitch period, breath), as above |
+| engine.string | 3962 | String engine, PIPE (the tube tap, Hermite reads, the 40 ms burst run twice by the pick comb), one lane re-struck every 8 blocks, so the burst never ends |
+| engine.prism.va | 8122 | PRISM engine (N-C1 #364), VA: SAW BASS (two polyBLEP oscillators, sub, drive, the ladder), one lane re-struck every 8 blocks |
+| engine.prism.va.hicut | 9476 | PRISM, VA: SAW BASS with HI CUT 9500 Hz (three Butterworth SVF stages over the oscillators, 0.25 u), as above |
+| engine.prism.pwm | 6852 | PRISM, PWM: PWM PAD (three-pulse ensemble, the SVF low-pass), as above |
+| engine.prism.supersaw | 8938 | PRISM, SUPERSAW: HYPER (seven saws), as above |
+| engine.prism.supersaw.stack | 9412 | PRISM, SUPERSAW with STACK 4 on the square (CATHODE's unison, VA's mixed-wave loop, 0.31 u a member), as above |
+| engine.prism.wavetable | 4333 | PRISM, WAVETABLE: GLASS (integrated table, two frames read and differenced), as above |
+| engine.prism.wavetable.card | 4554 | PRISM, WAVETABLE on a card bank: GLASS with BANK 0, its 64 frames of 256 in the SDRAM store (audio/WaveBanks.h; an integrated saw), as above |
+| engine.prism.wavetable.card2 | 6206 | PRISM, WAVETABLE with O2 BANK: the card row plus OSC 2 on the same bank (O2 LEVEL 790, frame 0.8, a fifth up): CATHODE's bank + bank |
+| engine.prism.fold | 5135 | PRISM, FOLD: FOLD PLUCK (sine-to-triangle source through a sine folder, gain capped by pitch), as above |
+| engine.prism.chip | 4301 | PRISM, CHIP: CHIP ARP (25% pulse, a four-step arpeggio at about 24 steps a second), as above |
+| engine.prism.additive | 7721 | PRISM, ADDITIVE: DRAWBAR (eight sine partials by the Chebyshev recurrence, 0.06 u a partial), as above |
+| engine.prism.formant | 6378 | PRISM, FORMANT: CHOIR (three windowed formant sines restarted each pitch period, breath), as above |
 
 ## Kernel ceilings
 

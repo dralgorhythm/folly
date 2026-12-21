@@ -60,6 +60,7 @@ struct Voice {
     float last;
     lean::OnePoleHp dc;   // 5 Hz: a sine struck from phase 0 under a decaying envelope has a net offset; this takes it out
     int32_t ctl;
+    dsp::Level lv;                      // level() (W13 B)
     uint8_t active, fresh;
 };
 static_assert(sizeof(Patch) <= (size_t)cap::kPatchBytes, "Drum patch over the cap");
@@ -179,11 +180,14 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
     v.offStep = v.offN ? v.off / (float)v.offN : 0.0f;
     v.last = last;
     v.ctl = kCtl;
+    v.lv = dsp::Level{};
     v.active = 1;
     v.fresh = 1;
 }
 
 void release(void*) {}   // one-shot: the envelopes end the hit
+
+float level(const void* voice) { const Voice& v = *static_cast<const Voice*>(voice); return v.active ? v.lv.value(v.vel) : 0.0f; }
 
 // The amp envelope for m samples, value then step.
 void envBlock(Layer& s, const LayerPatch& p, float* e, int m) {
@@ -279,10 +283,11 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
             float buf[kCtl] = {};
             if (v.L[0].stage != kOff) renderLayer(v.L[0], P.L[0], gA, buf, m);
             if (v.L[1].stage != kOff) renderLayer(v.L[1], P.L[1], gB, buf, m);
-            float off = v.off, y = v.last;
+            float off = v.off, y = v.last, pk = 0.0f;
             int32_t offN = v.offN;
             for (int j = 0; j < m; ++j) {
                 y = v.dc.tick(buf[j] * v.vel, P.dcA) + off;
+                pk = fmaxf(pk, fabsf(y));
                 if (offN > 0) { off -= v.offStep; if (--offN == 0) off = 0.0f; }
                 if (buf[j] == 0.0f && offN == 0 && fabsf(v.dc.z) < 1e-6f) v.dc.z = 0.0f;   // the blocker's tail ends on a sample, not a block
                 buf[j] = y;
@@ -291,10 +296,11 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
             if (r) for (int j = 0; j < m; ++j) r[i + j] += buf[j];   // a stereo caller gets the same signal (Drum is kMono)
             v.off = off; v.offN = offN; v.last = y;
             v.ctl -= m;
+            v.lv.add(pk, m);
             i += m;
         }
         v.active = v.L[0].stage != kOff || v.L[1].stage != kOff || v.offN > 0 || v.dc.z != 0.0f;
-        if (!v.active) v.last = 0.0f;
+        if (!v.active) { v.last = 0.0f; v.lv = dsp::Level{}; }
         else alive |= 1u << vi;
     }
     return alive;
@@ -356,9 +362,9 @@ const EngineDesc kDesc = {
     kParamDefs, kParams,
     kPages, (uint8_t)(sizeof kPages / sizeof kPages[0]),
     sizeof(Patch), sizeof(Voice), 0,
-    kOneObject | kMono,
+    kOneObject | kMono | kDecaysHeld,
     {{"PITCH", kSmooth | kPerHit | kPerBar}, {"DECAY", kPerHit | kPerBar}, {"BALANCE", kSmooth | kPerHit | kPerBar}, {"BEND", kSmooth | kPerHit | kPerBar}},
-    init, compile, start, release, render, cost, shed, tail,
+    init, compile, start, release, render, cost, shed, tail, level,
 };
 
 // The four presets the kernel bounds pin (research/kernel-bounds.md, "Drum engine (S10)").

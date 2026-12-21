@@ -174,6 +174,7 @@ const EngineDesc kDesc = {
     0,
     {},   // no listen points yet: the lean voice reads none (a LISTEN on CATHODE is a later, additive row change)
     init, compile, start, release, render, cost, shed, tail,
+    nullptr,   // level(): unknown (CATHODE leaves before the tail rung needs it)
 };
 
 }  // namespace cathode
