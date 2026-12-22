@@ -321,6 +321,9 @@ void Ui::frame(UiFrameState& f) const {
     f.hitAgeMs = f.nowMs - tp_.hitAtMs[ps.sel];
     f.sounding = sounding();
     f.moves = moves_.at(clock_.nowMs());
+    f.moments = moments_.at(f.nowMs, tp_.playing && f.tp.shownStep >= 0 ? ((float)(f.tp.shownStep % cap::kStepsPerBeat) + (float)f.tp.stepPart / 256.0f) / (float)cap::kStepsPerBeat : 1.0f);
+    if (tp_.playing && f.tp.shownStep >= 0 && (tp_.rowNext == RowNext::Song || nextSong_.posted))
+        f.moments.fuse = 1.0f - ((float)(f.tp.shownStep % cap::kStepsPerBar) + (float)f.tp.stepPart / 256.0f) / (float)cap::kStepsPerBar;
     chase(f);
     f.plays = tp_.playing || playsByHand();
     f.banks = status_.waveBanks();
@@ -1595,8 +1598,10 @@ void Ui::loadPlaying(int i) {
     n.on = true;
     n.slot = (int16_t)i;
     n.bar = tp_.gstep / cap::kStepsPerBar;
-    if (i < 0) makeFactoryProject(i + kFactoryProjects, next, card_.kits());   // (the firmware's own: nothing can go wrong with it)
-    else {
+    if (i < 0) {   // (the firmware's own: nothing can go wrong with it)
+        makeFactoryProject(i + kFactoryProjects, next, card_.kits());
+        next.loud = SongSwapLog::kFactory;
+    } else {
         // read first: a slot that cannot be read changes nothing, and what plays plays on
         int missing = 0;
         card_.busy(Toast::Loading);
@@ -1674,6 +1679,7 @@ void Ui::songTick() {
         const Project& next = *s.other;   // (a song with a row plays it, from its first slot's Ground; any other loops its first Ground)
         s.row = next.rowLen > 0 && next.row[0].ground < kGrounds;
         s.ground = s.row ? next.row[0].ground : 0;
+        s.back = false;
         s.posted = (uint8_t)(s.posted + 1);
         tp_.rowNext = RowNext::Loop;
         tp_.rowNextAt = (uint8_t)kGrounds;   // (no Ground of this project: the first of the other one, which the landing brings)
@@ -1774,6 +1780,9 @@ void Ui::loaded() {
     syncLoaded();
     browser_.forget();
     engine_.stopAllSound();
+    tp_.song.match = 0;   // (a song loaded while stopped plays as it was saved)
+    tp_.song.loud = 0;
+    tp_.song.fresh = (uint8_t)(tp_.song.fresh + 1);
     throwsOver();
     tp_.pat = 0;   // (a song begins on its first Ground, wherever the last one was left)
     rowMode_.songLoaded();
@@ -1897,6 +1906,7 @@ void Ui::saveSlot() {
     else name.add("PROJECT ").num(i + 1);
     memset(pj_.name, 0, sizeof(pj_.name));
     memcpy(pj_.name, name.c_str(), name.size() < (int)sizeof(pj_.name) - 1 ? (size_t)name.size() : sizeof(pj_.name) - 1);
+    if (tp_.song.loud) pj_.loud = tp_.song.loud;   // (it has played long enough to know)
     while (!card_.saveSlot(i, clean())) {
         const Toast why = cardFailure();
         do ++i; while (i < kCardSlots && cardSlots_.has(i));
@@ -2146,6 +2156,7 @@ void Ui::undoNow(bool again) {
             const AudioHold hold(engine_);
             tp_.song.ground = tp_.song.left;
             tp_.song.row = 0;   // (back on the Ground it left, looping: where in its row it was is not kept)
+            tp_.song.back = true;
             tp_.song.posted = (uint8_t)(tp_.song.posted + 1);
             tp_.rowNext = RowNext::Loop;
             tp_.rowNextAt = (uint8_t)kGrounds;
@@ -2692,6 +2703,29 @@ void Ui::kitSettles() {
     settleKitSwap(pj_, tp_, engine_);
 }
 
+// What a set's big moments are made of (gfx/Moments.h), and a picture for them on the pages that show them.
+void Ui::momentsTick(uint32_t now) {
+    const bool waits = tp_.playing && tp_.rowNext == RowNext::Song;
+    if (dealWaits_ && !waits && tp_.playing && tp_.songPlaying) ++deals_;
+    dealWaits_ = waits;
+    gfx::MomentClock::Now n;
+    n.playing = tp_.playing != 0;
+    n.energy = tp_.playing ? tp_.energy : pattern().rest;
+    const int at = tp_.shownStep >= 0 ? tp_.shownStep % cap::kStepsPerBar : 0;
+    n.line = tp_.shownStep >= 0 && at == 0;
+    n.fill = tp_.fillLanded == FH_FILL;
+    if (const int bpm = tempoHeard(pj_, tp_, pj_.grounds[tp_.pat].bpm)) {
+        const uint32_t whole = (uint32_t)(cap::kStepsPerBar - at) * (60000u / (uint32_t)bpm / cap::kStepsPerBeat), in = now - shownAt_;
+        n.toLineMs = whole > in ? whole - in : 0;
+    }
+    n.frozen = fxFrozen(pj_.fx);
+    n.songs = tp_.song.landed;
+    n.deals = deals_;
+    moments_.tick(now, n);
+    const bool fuse = waits || (tp_.playing && nextSong_.posted);
+    if (fuse || (mode() == Mode::Play && moments_.moves(now))) dirty();
+}
+
 // The Ground on show is as long as what is in it, until BARS says otherwise (Ground::fitted): a four-bar tune is heard whole, here and in the song
 // (Model.h, barsToFit). Not under a card, TEMP or a take, which hold lengths and count bars, nor while a REDO is there: it would end it.
 DBOY_COLD void Ui::fitGround() {
@@ -2733,6 +2767,7 @@ void Ui::tick() {
     if (fillRepost_) postFill(fillHold_);
     const uint32_t now = clock_.nowMs();
     moves_.tick(now, ps.sel, tp_.hitAtMs[ps.sel], sounding());
+    momentsTick(now);
     if (!exportSess_.running()) tp_.solo = show_.on ? 0 : soloHeard();
     if (!exportSess_.running() && !show_.on) { lookUnsaved(now); keepWork(now); }
     switch (exportSess_.pump()) {

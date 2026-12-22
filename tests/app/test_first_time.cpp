@@ -7,6 +7,7 @@
 
 #define HEAP_SEAL_COUNTS   // every press below also runs on a sealed heap: the board has no memory to give after start-up
 #include "ScreenStates.h"
+#include "ToRow.h"
 #include "app/Slicer.h"
 #include "app/Toasts.h"
 #include "app/Deck.h"
@@ -123,7 +124,7 @@ void undoLeavesTheCard() {
     };
     const auto save = [&](int to) {
         press(r, Key::File);
-        for (int i = 0; i < 40 && r.ui->slot() != to; ++i) r.ui->turn(4, r.ui->slot() < to ? 1 : -1);
+        toRow(*r.ui, to);
         shifted(r, Key::Ok);
         if (r.ui->asking()) shifted(r, Key::Ok);
         want[to] = r.sv.card[to];
@@ -150,8 +151,7 @@ void playingIsNotEditing() {
         Rig r;
         wait(r, 10);
         press(r, Key::File);
-        while (r.ui->slot() < i) r.ui->turn(4, 1);
-        while (r.ui->slot() > i) r.ui->turn(4, -1);
+        toRow(*r.ui, i);
         press(r, Key::Ok);
         r.play(4 * 375);
         press(r, Key::Stop);
@@ -329,7 +329,7 @@ void loadsStartAtTheTop() {
         for (int i = 0; i < ground; ++i) press(r, Key::Right);
         ok(r.tp.pat == ground, "on Ground " + std::to_string(ground + 1));
         press(r, Key::File);
-        for (int i = 0; i < 40 && r.ui->slot() != row; ++i) r.ui->turn(4, r.ui->slot() < row ? 1 : -1);
+        toRow(*r.ui, row);
         press(r, Key::Ok);
         if (r.ui->asking()) press(r, Key::Ok);
         const std::string what = name(r) + " loaded from Ground " + std::to_string(ground + 1);

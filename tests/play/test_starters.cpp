@@ -38,9 +38,10 @@ struct Sink : app::NoteSink {
     int hits[app::kLanes] = {};
     std::vector<int> pitches;   // every hit's lane * 128 + pitch, in order
     std::vector<int> frames;    // and when it sounded: a card may move hits in time alone
+    float power = 0.0f;         // the sum of every hit's velocity squared
     int block = 0;
     int32_t n = 0;
-    int32_t noteOn(const app::NoteStart& s, int offset) override { ++hits[s.lane]; frames.push_back(block + offset); pitches.push_back(s.lane * 128 + s.pitch); return n++; }
+    int32_t noteOn(const app::NoteStart& s, int offset) override { ++hits[s.lane]; power += s.vel01 * s.vel01; frames.push_back(block + offset); pitches.push_back(s.lane * 128 + s.pitch); return n++; }
     void noteOff(int, int32_t, int) override {}
 };
 
@@ -126,24 +127,28 @@ void keepDrums(app::Project& pj) {
 // kMoreHits at least, so a turn of the knob is heard, and at BREAK the kick has gone or thinned, so there is something to come back to.
 constexpr float kMoreHits = 1.08f;
 constexpr float kBreakKick = 0.55f;   // of the hits it has at GROUND, at most
+constexpr float kPeakPower = 1.4f;    // PEAK is heard to arrive: more hits, each played harder, in velocity squared over GROUND
 
 void energyLevels(app::Project& pj, const app::StarterDef& s, const char* name) {
     using namespace app;
     Ground& g = pj.grounds[0];
     int all[cap::kRanks] = {}, kick[cap::kRanks] = {};
+    float power[cap::kRanks] = {};
     uint32_t mark = 0;
     for (int e = 0; e < cap::kRanks; ++e) {
         g.rest = (uint8_t)e;
         const Sink k = play(pj, s.bpm);
         for (int l = 0; l < cap::kLanes; ++l) all[e] += k.hits[l];
+        power[e] = k.power;
         if ((Role)pj.sounds[0].role == Role::Kick) kick[e] = k.hits[0];
         if (e == s.rest) for (size_t i = 0; i < k.pitches.size(); ++i) mark = (mark * 31u + (uint32_t)k.pitches[i]) * 31u + (uint32_t)k.frames[i];
         if (getenv("ENERGY_LANES")) { printf("   %d:", e); for (int l = 0; l < s.nLanes; ++l) printf(" %3d", k.hits[l]); printf("\n"); }
     }
     g.rest = s.rest;
-    printf("%-16s ENERGY, hits: %4d %4d %4d %4d, kick %2d %2d %2d %2d; at rest (%d) %08x\n", name, all[0], all[1], all[2], all[3], kick[0], kick[1], kick[2], kick[3], s.rest, (unsigned)mark);
+    printf("%-16s ENERGY, hits: %4d %4d %4d %4d, kick %2d %2d %2d %2d; PEAK's power %.2f of GROUND's; at rest (%d) %08x\n", name, all[0], all[1], all[2], all[3], kick[0], kick[1], kick[2], kick[3], (double)(power[EN_PEAK] / power[EN_GROUND]), s.rest, (unsigned)mark);
     for (int e = 1; e < cap::kRanks; ++e)
         CHECK((float)all[e] >= (float)all[e - 1] * kMoreHits, "%s: ENERGY at level %d plays %d hits, one under it %d: write `when` in its brief (tools/starters.py)", name, e, all[e], all[e - 1]);
+    CHECK(power[EN_PEAK] >= power[EN_GROUND] * kPeakPower, "%s: PEAK is hardly heard to arrive, %.2f of GROUND's power: more or louder `!` hits in its brief", name, (double)(power[EN_PEAK] / power[EN_GROUND]));
     if (s.rest != EN_BREAK) CHECK((float)kick[EN_BREAK] <= (float)kick[EN_GROUND] * kBreakKick, "%s: the kick stays at BREAK, %d hits of %d", name, kick[EN_BREAK], kick[EN_GROUND]);
 }
 
