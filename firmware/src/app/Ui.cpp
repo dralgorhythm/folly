@@ -2604,6 +2604,20 @@ void Ui::kitSettles() {
     settleKitSwap(pj_, tp_, engine_);
 }
 
+// The Ground on show is as long as what is in it, until BARS says otherwise (Ground::fitted): a four-bar tune is heard whole, here and in the song
+// (Model.h, barsToFit). Not under a card, TEMP or a take, which hold lengths and count bars.
+DBOY_COLD void Ui::fitGround() {
+    if (tp_.draft.on || tp_.cards.any() || tp_.temp.held || recLatched_ || show_.on || exportSess_.running() || undo_.away()) return;
+    const int bars = barsToFit(pj_, tp_.pat);
+    if (bars == pattern().bars) return;
+    {
+        const AudioHold hold(engine_);
+        fitBars(pj_, tp_.pat, bars);
+    }
+    undo_.follows();   // (what made it longer takes it back)
+    dirty();
+}
+
 void Ui::tick() {
     if (voided_ != tp_.temp.voided) { voided_ = tp_.temp.voided; homeCount_ = 0; if (temp_.byPedal()) morphTo(morphAt_); else say(Toast::KitTookTweak); }   // (a pedal sweeps the new one)
     songTick();   // (first: the journal must not look at a song half in)
@@ -2615,6 +2629,7 @@ void Ui::tick() {
     if (songKitSeen_ != tp_.songKit.moved) { songKitSeen_ = tp_.songKit.moved; engine_.wavesChanged(); ensurePage(); dirty(); }   // the song changed the kit
     settle();
     writeRecorded();
+    fitGround();
     takeTick();
     if (tp_.knobs.moved != seenKnobs_) { seenKnobs_ = tp_.knobs.moved; dirty(); }
     if (tp_.knobs.full != seenFull_) { seenFull_ = tp_.knobs.full; say(Toast::SongKnobsFull); }

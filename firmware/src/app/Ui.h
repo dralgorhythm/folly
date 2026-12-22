@@ -248,6 +248,7 @@ class Ui : public Panel, public ViewSource {
     // Only writeTake empties a take (and leaveSong, which leaves it in the song that goes).
     bool post(core::Landing l) { return post(l, taking()); }   // false: the queue is full
     bool post(core::Landing l, bool rec);
+    void fitGround();
     void takeTick();
     KnobHand hand_{pj_, tp_};      // the knobs turned while the song plays, and the take's moves of them
     MoveList movesNext_;           // the song's list with the take in it, before it goes in
