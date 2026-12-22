@@ -1417,6 +1417,10 @@ void Ui::tick() {
         seenSongEnds_ = tp_.songEnds;
         say(Toast::EndOfSong);
     }
+    if (tp_.cardRefusals != seenCardRefusals_) {   // a card reached its line and had nothing to change there
+        seenCardRefusals_ = tp_.cardRefusals;
+        if (const CardDef* d = cardById(tp_.cardRefused)) say(Toast::NameDoesNothing, d->name);
+    }
     if (previewPending_ >= 0 && (int32_t)(now - previewAt_) >= 0) {
         // (the preview plays a preset of the lane's own engine: another engine's is heard when it is loaded)
         if (presetEngine(previewPending_) == pj_.sounds[curSound()].engine)

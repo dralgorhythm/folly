@@ -212,6 +212,70 @@ int main() {
     t.lift(pj, CardSlot::When, ctx());
     ok(same(), "...and its length, hits and rotation come back");
 
+    // ---- B9: a card with nothing to change is refused, and the table and the project stay exactly as they were
+    fresh();
+    pj.grounds[0].worlds[0].quantize = 0; pj.grounds[0].worlds[1].quantize = 0;
+    before = pj;
+    ok(!t.land(pj, id("M06"), ctx()) && same() && !t.any(), "Loosen Up with QUANTIZE already at 0: refused, nothing moved");
+    pj.grounds[0].worlds[1].quantize = 40;
+    ok(t.land(pj, id("M06"), ctx()) && pj.grounds[0].worlds[1].quantize == 0, "with room on one world it lands");
+    t.lift(pj, CardSlot::When, ctx());
+    ok(t.land(pj, id("D11"), ctx()) && t.idAt(CardSlot::When) == id("D11"), "One Finger has no move and still sits on the table (an instruction to the player)");
+    t.lift(pj, CardSlot::When, ctx());
+    // a rate card picks a lane whose steps the sequencer reads, never one a world plays
+    fresh();
+    pj.grounds[0].lanes[9].source = SRC_WORLD; pj.grounds[0].lanes[9].combine = COMB_WORLD;   // the quietest lane is a world's
+    ok(t.land(pj, id("D03"), ctx()) && t.rate[8] == 1 && !t.rate[9], "Espresso: the quietest lane is a world's, so it doubles the next quietest that has steps");
+    t.lift(pj, CardSlot::When, ctx());
+    for (int l = 0; l < cap::kLanes; ++l) { pj.grounds[0].lanes[l].source = SRC_WORLD; pj.grounds[0].lanes[l].combine = COMB_WORLD; }
+    before = pj;
+    ok(!t.land(pj, id("D03"), ctx()) && same() && !t.any(), "every lane a world's: Espresso is refused");
+    pj.grounds[0].lanes[4].combine = COMB_BOTH;
+    ok(t.land(pj, id("M14"), ctx()) && t.rate[4] == 1, "a world lane that also plays its steps takes a rate (Stutter)");
+    t.lift(pj, CardSlot::When, ctx());
+    // a card with two moves on one role lands both on one lane: Chop It Up's chop and its BITS
+    fresh();
+    pj.grounds[0].lanes[3].source = SRC_WORLD; pj.grounds[0].lanes[3].combine = COMB_WORLD;   // the busiest lane is a world's
+    hits[6] = 5;
+    before = pj;
+    ok(t.land(pj, id("M13"), ctx()) && t.repeat[6] == 4 && colour(6, engines::colour::BITS) != before.sounds[6].colour[engines::colour::BITS] &&
+       colour(3, engines::colour::BITS) == before.sounds[3].colour[engines::colour::BITS], "Chop It Up: chop and BITS both on the busiest lane that has steps (6)");
+    t.lift(pj, CardSlot::What, ctx());
+    ok(same(), "...and it lifts exactly");
+    hits[6] = 2;
+    // a role is a lane that sounded in the last bar, when any did
+    fresh();
+    hits[9] = 0; hits[8] = 0;
+    t.land(pj, id("M12"), ctx());
+    ok(colour(7, engines::colour::DELAY) == before.sounds[7].colour[engines::colour::DELAY] + 450, "Answer Back: the quietest lane that sounded (7), not a silent one");
+    t.lift(pj, CardSlot::Where, ctx());
+    hits[9] = 2; hits[8] = 2;
+    { const CardCtx stopped{0, 2, nullptr};
+      t.land(pj, id("M12"), stopped);
+      ok(colour(9, engines::colour::DELAY) == before.sounds[9].colour[engines::colour::DELAY] + 450, "stopped (no hits counted): the quietest lane that plays");
+      t.lift(pj, CardSlot::Where, stopped); }
+    // a refused card leaves the card it would have covered exactly as it was: its lanes, its ramp, its LIFE
+    fresh();
+    ok(t.land(pj, id("M14"), ctx()) && t.rate[3] == 1, "Stutter down on the busiest lane (3)");
+    for (uint32_t s2 = 1; s2 <= 5; ++s2) t.step(pj, s2, ctx());
+    hits[3] = 2; hits[5] = 9;   // the busiest lane has changed since
+    for (int l = 0; l < cap::kLanes; ++l) { pj.grounds[0].lanes[l].source = SRC_WORLD; pj.grounds[0].lanes[l].combine = COMB_WORLD; }
+    const Project held = pj;
+    ok(!t.land(pj, id("D03"), ctx()) && !memcmp(&pj, &held, sizeof pj) && t.idAt(CardSlot::When) == id("M14") && t.rate[3] == 1 && !t.rate[5] &&
+       t.slot(CardSlot::When).steps == 5, "Espresso refused over Stutter: Stutter stays on lane 3 with its LIFE as it was");
+    hits[3] = 9; hits[5] = 2;
+    fresh();
+    t = CardTable{};
+    ok(t.land(pj, id("D07"), ctx()), "Underwater down");
+    const Project under = pj;
+    for (int l = 0; l < cap::kLanes; ++l) pj.sounds[l].mute = 1;   // nothing plays: Sparkle has no highest lane
+    const Project muted = pj;
+    ok(!t.land(pj, id("M11"), ctx()) && !memcmp(&pj, &muted, sizeof pj) && t.idAt(CardSlot::What) == id("D07") && t.slot(CardSlot::What).n == cap::kLanes,
+       "Sparkle refused over Underwater: every FILTER offset is still down and still Underwater's");
+    for (int l = 0; l < cap::kLanes; ++l) pj.sounds[l].mute = 0;
+    ok(!memcmp(&pj, &under, sizeof pj) && t.lift(pj, CardSlot::What, ctx()) && same(), "and Underwater still lifts exactly");
+    t = CardTable{};
+
     // ---- the deck: every card resolves, ids run 1..N
     bool ids = true;
     for (int i = 0; i < kDeckCards; ++i) ids &= cardById((uint16_t)(i + 1)) == &kDeck[i];

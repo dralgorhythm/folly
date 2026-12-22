@@ -1,0 +1,274 @@
+#include "engines/Prism.h"
+#include "gfx/PrismFace.h"
+#include "gfx/pages/Page.h"
+
+namespace gfx::page {
+
+// SOUND: the page's picture (the mockup's drawViz)
+
+static double waveAt(int w, double ph, int amt, int shp) {
+    double d = 0.5 + (amt / 127.0) * (shp / 127.0 - 0.5);
+    d = d < 0.0001 ? 0.0001 : d > 0.9999 ? 0.9999 : d;
+    const double wp = w == 0 ? (ph < d ? 0.5 * ph / d : 0.5 + 0.5 * (ph - d) / (1 - d)) : ph;
+    if (w == 0) return sinf(2 * M_PI * wp);
+    if (w == 1) return 1 - 4 * fabs(ph - 0.5);
+    if (w == 2) return 2 * ph - 1;
+    return ph < 0.5 ? 1 : -1;
+}
+
+// The sample with its START and END, or (`sl`) with the slices it is cut into, the selected one lit when they are being edited.
+static void drawSample(Canvas& cv, const Ui& ui, uint32_t acc, const int16_t* pg, const SliceMap* sl = nullptr, bool showLoop = false) {
+    const SampleLib& lib = ui.samples();
+    if (!lib.count) return;
+    const SampleItem& smp = lib.items[clampi(pg[0], 0, lib.count - 1)];
+    if (!smp.data || !smp.length) { footer(cv, (Text().add(smp.name).add("   (not loaded)")).c_str()); return; }
+    const int W = kWidth, H = kMainH, x0 = 30, w = W - 60, mid = H / 2 + 8;
+    const double amp = 125;
+    double s0 = pg[1] / 127.0, s1 = (pg[2] / 127.0 > s0 + 0.004 ? pg[2] / 127.0 : s0 + 0.004);
+    const int selSlice = sl ? clampi(ui.sliceSel(), 0, sl->count - 1) : 0;
+    if (sl) {   // the whole sample, or the one slice
+        s0 = 0.0;
+        s1 = 1.0;
+        if (ui.sliceEdit() && sl->frames) {
+            s0 = (double)sl->s[selSlice].start / sl->frames;
+            s1 = selSlice + 1 < sl->count ? (double)sl->s[selSlice + 1].start / sl->frames : 1.0;
+        }
+    }
+    uint32_t loopS = 0, loopE = 0;
+    double loopX = 0, loopLap = 0;
+    const bool haveLoop = showLoop && pg[3] == 2 && ui.shownLoop(loopS, loopE, loopX, loopLap, ui.shownValue(PG_LOOP, LP_XFADE), pg[0]) && loopE > loopS && smp.length;
+    if (haveLoop) { s0 = (double)loopS / smp.length; s1 = (double)loopE / smp.length; }
+    const bool loop = !sl && pg[3] == 2, rev = !sl && pg[6] == 1;
+    const int T = kMainTop;
+    if (loop) cv.fill(jr(x0 + s0 * w), T + 20, jr((s1 - s0) * w), H - 40, acc, 0x22);
+    const uint32_t n = smp.length;
+    static int16_t lo16[kWidth], hi16[kWidth];
+    static uint8_t pick[kWidth];
+    for (int x = 0; x < w; ++x) {
+        const uint32_t a = (uint32_t)((double)x / w * n), b0 = (uint32_t)((double)(x + 1) / w * n), b = b0 > a + 1 ? b0 : a + 1;
+        const uint32_t stride = (b - a) / 12 > 1 ? (b - a) / 12 : 1;
+        double lo = 0, hi = 0;
+        for (uint32_t i = a; i < b && i < n; i += stride) {
+            const double v = smp.data[i] / 32767.0;
+            if (v < lo) lo = v;
+            if (v > hi) hi = v;
+        }
+        const double f = (double)x / w;
+        const int hh = (int)((hi - lo) * amp);
+        lo16[x] = (int16_t)(T + jr(mid - hi * amp));
+        hi16[x] = (int16_t)(lo16[x] + (hh > 1 ? hh : 1));
+        pick[x] = f >= s0 && f <= s1 ? 0 : 1;   // dim outside the playing region
+    }
+    cv.columns(x0, lo16, hi16, pick, w, acc, 0x3a3129);
+    if (sl && sl->frames) {
+        for (int k = 0; k < sl->count; ++k) {
+            const int x = jr(x0 + (double)sl->s[k].start / sl->frames * w);
+            const bool on = ui.sliceEdit() && k == selSlice;
+            cv.fill(x, T + 22, on ? 2 : 1, H - 44, sl->s[k].flags & SLICE_MUTED ? 0x5a5044 : 0xe2a44c, on ? 255 : 170);
+            if (on || sl->count <= 16) {
+                Str<8> n;
+                n.num(k + 1);
+                cv.text(F::kDisplay600_16, x + 3, T + 24, n.c_str(), on ? kWhite : kDim);
+            }
+        }
+        Text t;
+        t.add(smp.name).add("   ").num(sl->count).add(" SLICES");
+        const int beats = kSliceBeats[clampi(ui.shownValue(PG_SLC, SLC_BEATS), 0, kSliceBeatChoices - 1)];
+        const float secs = lib.seconds(clampi(pg[0], 0, lib.count - 1));
+        if (secs > 0) t.add("   ").num(beats).add(beats == 1 ? " BEAT = " : " BEATS = ").fixed(beats * 60.0 / secs, 1).add(" BPM");
+        footer(cv, t.c_str());
+        return;
+    }
+    if (haveLoop && loopX > 0) {   // where the end melts into the start
+        const int fw = jr(loopX / smp.length * w);
+        cv.fill(jr(x0 + s1 * w) - fw, T + 20, fw, H - 40, 0x7fb8c8, 0x38);
+        cv.fill(jr(x0 + s0 * w), T + 20, fw, H - 40, 0x7fb8c8, 0x38);
+    }
+    const double marks[2] = {s0, s1};   // count-ok: START and END
+    const char* names[2] = {"START", "END"};
+    for (int k = 0; k < 2; ++k) {   // count-ok: START and END
+        const int x = jr(x0 + marks[k] * w);
+        cv.fill(x - 1, T + 22, 2, H - 44, 0xd8805e);
+        cv.text(F::kDisplay600_16, marks[k] > 0.9 ? x - 44 : x + 6, T + textTopFromBaseline(F::kDisplay600_16, 62), names[k], kCellText);
+    }
+    Text t;
+    static const char* const kModes[] = {"ONE-SHOT", "GATED", "LOOP"};
+    t.add(smp.name).add("   ").fixed(lib.seconds(clampi(pg[0], 0, lib.count - 1)), 2).add(" s   ").add(kModes[clampi(pg[3], 0, 2)]);
+    if (rev) t.add("   REVERSE (plays END to START)");
+    if (haveLoop) t.add("   LOOP ").fixed(loopLap / (smp.rate ? smp.rate : 44100), 3).add(" s");
+    if (showLoop && pg[3] != 2) t.add("   SET PLAY TO LOOP");
+    footer(cv, t.c_str());
+}
+
+// the label over the picture: LANE n · the face · preset (or SAMPLER)
+static void drawSoundLabel(Canvas& cv, const Ui& ui, uint32_t acc) {
+    const Project& pj = ui.project();
+    Str<4> lno;
+    lno.num(ui.part() + 1);
+    int x = 24 + cv.text(F::kDisplay600_16, 24, 95, "LANE ", kDim, Align::Left, kLs06);
+    x += cv.text(F::kDisplay600_16, x, 95, lno.c_str(), acc, Align::Left, kLs06);
+    Text v;
+    v.add(GLYPH_DOT).add(faceOf(ui.place(), pj.sounds[ui.part()].engine, ui.face()).name);
+    if (samplerOf(pj, ui.part())) v.add(GLYPH_DOT "SAMPLER");
+    else if (pj.sounds[ui.part()].engine == core::unit::Cathode && pj.sounds[ui.part()].preset >= 0) v.add(GLYPH_DOT).add(presetName(pj.sounds[ui.part()].preset));
+    upper(v);
+    cv.text(F::kDisplay600_16, x, 95, v.c_str(), kDim, Align::Left, kLs06);
+}
+
+// A descriptor face (U02 #157). COLOUR draws its one-knob filter as the stage plays it (engines/Colour.cpp compile: left closes a low pass from
+// 20 kHz, right opens a high pass from 20 Hz, the centre is off) with the level, pan and sends under it. An engine's own face draws its eight
+// knobs as columns until the engine pages get their pictures (U02's next step).
+static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
+    const Project& pj = ui.project();
+    const Sound& so = pj.sounds[ui.part()];
+    const int W = kWidth, H = kMainH, T = kMainTop, page = ui.page(), pos = ui.lockPos();
+    if (so.engine == core::unit::Prism && page >= kFaceEngine) {
+        int np = 0;
+        const engines::PageDef* pages = enginePages(so.engine, &np);
+        int16_t v[engines::prism::kParams];
+        shownParams(ui.pattern(), pos, so, v, engines::prism::kParams);
+        if (enginePageOf(page) < np) drawPrismFace(cv, pages[enginePageOf(page)], PrismFaceIn{v, f.banks, f.tp.playing != 0, f.hitAgeMs, f.active, acc});
+        return;
+    }
+    constexpr int kGridRows = 6;   // the faint rules behind the picture, as drawSound's
+    for (int i = 1; i < kGridRows; ++i) cv.fill(0, T + H * i / kGridRows, W, 1, 0x241e19);
+    Text t;
+    if (page == kFaceColour || page == kFaceColourDeep) {
+        namespace col = engines::colour;
+        auto v = [&](int i) { return pos >= 0 ? lockValue(ui.pattern(), pos, (uint8_t)(kLockColour + i), so.colour[i]) : so.colour[i]; };
+        const int cut = v(col::FILTER);
+        const bool on = cut < -10 || cut > 10, hp = cut > 0;
+        const double fc = hp ? 20.0 * powf(2.0, 10.0 * cut * 0.001) : 20000.0 * powf(2.0, 10.0 * cut * 0.001);
+        const double q = 0.7071 * powf(2.0, 4.0 * v(col::RESO) * 0.001);
+        int16_t ys[kWidth + 1];
+        for (int x = 0; x < kWidth; ++x) {
+            const double hz = 20 * powf(1000, (double)x / W), r = hp ? fc / hz : hz / fc;   // a high pass is the low pass mirrored
+            const double m = on ? 1.0 / sqrt((1 - r * r) * (1 - r * r) + (r / q) * (r / q)) : 1.0;
+            const double db = 20 * log10f(m > 1e-4 ? m : 1e-4);
+            double y = H - 70 - (db + 40) * 4;
+            y = y < 24 ? 24 : y > H - 20 ? H - 20 : y;
+            ys[x] = (int16_t)(T + jr(y));
+        }
+        cv.curve(0, ys, kWidth, 3, on ? acc : kDim, T + H, on ? acc : kDim, 0x26);
+        if (on) t.add(hp ? "HP " : "LP ").num(jr(fc)).add(" Hz");
+        else t.add("FILTER OFF");
+        Text lv;
+        formatDisplay(lv, col::kParamDefs[col::LEVEL], v(col::LEVEL));
+        t.add("   LEVEL ").add(lv.c_str()).add("   REVERB ").num((v(col::REVERB) + 5) / 10).add("%   DELAY ").num((v(col::DELAY) + 5) / 10).ch('%');
+    } else {
+        int nd = 0;
+        const core::ParamDef* defs = engines::paramsOf(so.engine, &nd);
+        int np = 0;
+        const engines::PageDef* pages = enginePages(so.engine, &np);
+        const engines::PageDef* pg = page >= kFaceEngine && enginePageOf(page) < np ? &pages[enginePageOf(page)] : nullptr;
+        for (int i = 0; i < cap::kPageKnobs && pg && defs; ++i) {
+            const uint8_t idx = pg->knob[i];
+            if (idx == engines::kNoParam || idx >= nd) continue;
+            const core::ParamDef& d = defs[idx];
+            const int val = pos >= 0 ? lockValue(ui.pattern(), pos, idx, so.params[idx]) : so.params[idx];
+            const double at = d.hi > d.lo ? (double)(val - d.lo) / (d.hi - d.lo) : 0.0;
+            const int cw = W / 8, h = jr((H - 120) * at);
+            cv.fill(i * cw + 14, T + H - 40 - h, cw - 28, h > 2 ? h : 2, acc);
+        }
+        const char* name = so.engine == core::unit::Cathode ? "CATHODE" : engines::find(so.engine) ? engines::find(so.engine)->name : "NO ENGINE";
+        t.add(name);
+    }
+    footer(cv, t.c_str());
+}
+
+void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
+    const int W = kWidth, H = kMainH, T = kMainTop;
+    const int page = ui.page();
+    if (isDescFace(page)) { drawDescFace(cv, ui, f, acc); drawSoundLabel(cv, ui, acc); return; }
+    int16_t pg[cap::kPageKnobs];
+    for (int i = 0; i < cap::kPageKnobs; ++i) pg[i] = (int16_t)ui.shownValue(page, i);   // an open step lock shows in the picture too
+    // grid
+    for (int i = 1; i < 6; ++i) cv.fill(0, T + H * i / 6, W, 1, 0x241e19);   // count-ok: the curve view's six grid bands
+    const int mid = H / 2 + 10;
+    const double amp = 120;
+    int16_t ys[kWidth + 1];
+    auto path = [&](auto fn, int thickness = 3) {
+        for (int x = 0; x <= W; ++x) ys[x] = (int16_t)(T + jr(fn((double)x / W)));
+        cv.curve(0, ys, kWidth + 1, thickness, acc);
+    };
+    Text t;
+    if (page == PG_SMP) {
+        drawSample(cv, ui, acc, pg);
+    } else if (page == PG_LOOP) {
+        int16_t sp[cap::kPageKnobs];
+        for (int i = 0; i < cap::kPageKnobs; ++i) sp[i] = (int16_t)ui.shownValue(PG_SMP, i);
+        drawSample(cv, ui, acc, sp, nullptr, true);
+    } else if (page == PG_SLC) {
+        int16_t sp[cap::kPageKnobs];
+        for (int i = 0; i < cap::kPageKnobs; ++i) sp[i] = (int16_t)ui.shownValue(PG_SMP, i);
+        const SliceMap* sl = ui.shownSlices();
+        if (sl && sl->sample != sp[0]) sl = nullptr;   // a step lock shows another sample, not this one's cuts
+        if (sl) drawSample(cv, ui, acc, sp, sl);
+        else if (pg[SLC_MODE] == SLICE_OFF) footer(cv, "SLICING IS OFF: TURN MODE TO STEP OR SYNC");
+        else footer(cv, "CUTTING THE SAMPLE");
+    } else if (page == PG_SFLT) {
+        const double q = 0.5 + pg[2] / 127.0 * 16, fc = cutHz(pg[1]);
+        const int ty = pg[0];
+        auto mag = [&](double hz) {
+            const double w0 = 2 * M_PI * fc / 48000, w = 2 * M_PI * hz / 48000, alpha = sinf(w0) / (2 * q), cw = cosf(w0);
+            double b0, b1, b2;
+            const double a0 = 1 + alpha, a1 = -2 * cw, a2 = 1 - alpha;
+            if (ty == 2) { b0 = (1 + cw) / 2; b1 = -(1 + cw); b2 = b0; }
+            else if (ty == 1) { b0 = alpha; b1 = 0; b2 = -alpha; }
+            else { b0 = (1 - cw) / 2; b1 = 1 - cw; b2 = b0; }
+            const double cw1 = cosf(w), sw1 = sinf(w), cw2 = cosf(2 * w), sw2 = sinf(2 * w);
+            const double nr = b0 + b1 * cw1 + b2 * cw2, ni = -(b1 * sw1 + b2 * sw2), dr = a0 + a1 * cw1 + a2 * cw2, di = -(a1 * sw1 + a2 * sw2);
+            return sqrt((nr * nr + ni * ni) / (dr * dr + di * di));
+        };
+        for (int x = 0; x < kWidth; ++x) {
+            const double hz = 20 * powf(1000, (double)x / W), m = mag(hz), db = 20 * log10f(m > 1e-4 ? m : 1e-4);
+            double y = H - 70 - (db + 40) * 4;
+            y = y < 24 ? 24 : y > H - 20 ? H - 20 : y;
+            ys[x] = (int16_t)(T + jr(y));
+        }
+        cv.curve(0, ys, kWidth, 3, acc, T + H, acc, 0x26);
+        static const int kHz[3] = {100, 1000, 10000};
+        static const char* const kHzNames[3] = {"100", "1k", "10k"};   // count-ok: three marks along the axis
+        for (int k = 0; k < 3; ++k)   // count-ok: the three marks
+            cv.text(F::kDisplay600_16, jr(logf(kHz[k] / 20.0) / logf(1000.0) * W) + 4, T + textTopFromBaseline(F::kDisplay600_16, H - 6), kHzNames[k], kDim);
+        t.add(ty == 1 ? "BP" : ty == 2 ? "HP" : "LP").add("  ").num(jr(fc)).add(" Hz");
+        caption(cv, t.c_str());
+    } else if (page == PG_SAMP) {
+        const double A = envMs(pg[0]), D = envMs(pg[1]), Su = pg[2] / 127.0, R = envMs(pg[3]), tot = A + D + 400 + R, sc = (W - 60) / tot;
+        // a segment is drawn at least 10 px wide (a 2 ms attack on a scale of a second is a vertical jag, not a shape); the sustain plateau gives the room back
+        auto seg = [&](double ms) { const double w = ms * sc; return w < 10 ? 10.0 : w; };
+        const double wA = seg(A), wD = seg(D), wR = seg(R), wS = (W - 60) - wA - wD - wR > 60 ? (W - 60) - wA - wD - wR : 60;
+        const double px[5] = {30, 30 + wA, 30 + wA + wD, 30 + wA + wD + wS, 30 + wA + wD + wS + wR};   // count-ok: an ADSR has five corners
+        const double py[5] = {(double)H - 40, 50, 50 + (1 - Su) * (H - 90), 50 + (1 - Su) * (H - 90), (double)H - 40};   // count-ok: the same five
+        const int xa = 30, xb = jr(px[4]);
+        int n = 0;
+        for (int x = xa; x <= xb && n < kWidth; ++x, ++n) {
+            int s = 0;
+            while (s < 3 && x > px[s + 1]) ++s;
+            const double f = px[s + 1] > px[s] ? (x - px[s]) / (px[s + 1] - px[s]) : 1.0;
+            ys[n] = (int16_t)(T + jr(py[s] + (py[s + 1] - py[s]) * (f > 1 ? 1 : f)));
+        }
+        for (int k = 1; k < 4; ++k) {   // count-ok: a corner closer than a column to the next one would be skipped: put it on its column
+            const int col = jr(px[k]) - xa;
+            if (col > 0 && col < n) ys[col] = (int16_t)(T + jr(py[k]));
+        }
+        cv.curve(xa, ys, n, 3, acc);
+        t.add("A ").num(jr(A)).add(" ms   D ").num(jr(D)).add(" ms   S ").num(jr(Su * 100)).add("%   R ").num(jr(R)).add(" ms");
+        caption(cv, t.c_str());
+    } else if (page == PG_GRIT) {
+        const int bits = pg[0];
+        const double lv = powf(2, bits - 1);
+        path([&](double tt) { const double s = sinf(2 * M_PI * tt * 2); return mid - amp * (floor(s * lv + 0.5) / lv); });
+        t.num(bits).add(" BIT  ").add(pg[1] > 0 ? "COMPANDED" : "LINEAR");
+        caption(cv, t.c_str());
+    } else if (page == PG_MOD) {
+        const int sh = pg[3];
+        const double d = pg[1] / 127.0;
+        path([&](double tt) { return mid - amp * d * waveAt(sh, fmod(tt * (1 + pg[0] / 40.0), 1.0), 0, 0); });
+        t.add("LFO ").add(kWaves[sh]).add(" > ").add(pageDef(PG_MOD).p[2].list[pg[2]]).add("   depth ").num(jr(d * 100)).ch('%');
+        caption(cv, t.c_str());
+    }
+    drawSoundLabel(cv, ui, acc);
+}
+
+}  // namespace gfx::page
