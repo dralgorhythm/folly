@@ -119,9 +119,10 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const int glow = mute ? 0 : f.glow[li];
         cv.fill(40, top + 6, 36, 23, glow ? mix(kWhite, lc, glow * 3 / 4) : mix(lc, kScreenBg, 175), 255, 3);
         if (glow) cv.stroke(37, top + 3, 42, 29, 2, mix(lc, rowBg, glow), false, 255, 5);
-        if (!samplerOf(pj, li) && ln.root < 128) {   // ROOT, a mark on the lamp as on a keyboard folded by the octave: the note from left to right, higher octaves higher
-            constexpr int kOctave = 12, kNoteW = 3, kOctH = 2;
-            cv.fill(40 + ln.root % kOctave * kNoteW, top + 6 + 23 - 3 - (ln.root / kOctave + 1) * kOctH, kNoteW, 4, kDark, 200);
+        if (!samplerOf(pj, li) && ln.root >= 0 && ln.root < 128) {   // ROOT, a needle on the lamp: the note from left to right, longer the higher its octave
+            constexpr int kNotes = 12, kNoteW = 3, kLowC = 43, kAcross = 30, kOctH = 2, kLampH = 23;
+            const int tall = (ln.root / kNotes + 1) * kOctH;
+            cv.fill(kLowC + ln.root % kNotes * kAcross / kNotes, top + 6 + kLampH - tall, kNoteW, tall, kDark, 200);
         }
         const bool flips = f.wait.mutes >> li & 1;
         if (flips) waitMark(cv, f.wait, 84, top + 5, 20, 25, 4);
