@@ -65,6 +65,7 @@ public:
     void start() {
         const Journal::Part parts[] = {{&pj_, sizeof(Project)}, {&tp_.cards, sizeof(CardTable)}, {&beside, sizeof(Beside)}};
         j_.init(parts, 3, shadow_, ring_, sizeof(ring_));   // count-ok: the three parts
+        j_.cells(offsetof(Project, grounds), sizeof(Ground), kGrounds);
         seen();
         seenKit_ = tp_.songKit.moved;
         landsBare_ = false;
@@ -121,7 +122,6 @@ public:
     // Every pass of the main loop.
     void tick(uint32_t now) {
         if (away()) return;
-        rowMutes();
         songKit();
         if (tp_.landed != seenLanded_ && at_ == kDone) land();
         if (tp_.cards.moved != seenMoved_ && at_ == kDone) follow();
@@ -197,19 +197,30 @@ public:
     int undos() const { return j_.undos(); }
     int redos() const { return j_.redos(); }
     size_t used() const { return j_.used(); }
-    void undo() {
+    // `later`: Grounds nothing reads now (a bit each). They are left out, for `rest` to bring back straight after, each under a hold of its own: a
+    // hold is then as long as one Ground and not as the song.
+    void undo(uint32_t later = 0) {
         const Ids was(tp_.cards);
         while (j_.undos() && j_.undoTag().kind == Kind::Spent) step(false);
         const bool card = j_.undos() && j_.undoTag().kind == Kind::Delete;
-        step(false);
+        step(false, card ? 0 : later);
         if (card) j_.dropRedos();   // (the file is not deleted again)
         settle(was);
     }
-    void redo() {
+    void redo(uint32_t later = 0) {
         const Ids was(tp_.cards);
-        step(true);
+        const int then = j_.undos() + 1;   // (only the last one turned can leave Grounds for `rest`)
+        const bool more = j_.redos() > 1 && j_.undoTagAt(then).kind == Kind::Spent;
+        step(true, more ? 0 : later);
         while (j_.redos() && j_.redoTag().kind == Kind::Spent) step(true);   // (as undo passes over it)
         settle(was);
+    }
+    template <class Held>
+    void rest(Held&& held) {   // held(fn): runs fn with the audio held
+        for (; later_; later_ &= later_ - 1) {
+            j_.aim(later_ & (0u - later_), false);
+            while (j_.pick()) held([this] { j_.place(); });
+        }
     }
 
     // What the panel put straight after an undo is not a gesture.
@@ -227,6 +238,13 @@ private:
     static constexpr uint32_t kRestMs = 600;
     static constexpr size_t kSlice = 4096, kAll = ~(size_t)0, kDone = ~(size_t)0;
 
+    void turn(bool back, uint32_t later) {
+        later_ = 0;
+        if (!j_.turn(back)) return;
+        j_.aim(~later, true);
+        while (j_.pick()) j_.place();
+        later_ = later;
+    }
     struct Ids {
         uint16_t id[kTableSlots];
         explicit Ids(const CardTable& c) { for (int s = 0; s < kTableSlots; ++s) id[s] = c.idAt((CardSlot)s); }
@@ -298,22 +316,12 @@ private:
     }
     // The next `budget` bytes of the look under way (at_: how far it is, through the ranges).
     void look(size_t budget) {
-        rowMutes();
         songKit();
         if (at_ == 0) seenAt_ = stamp();
         lookOn(budget);
         if (stamp() != seenAt_) {   // the interrupt wrote in the middle of it: from the start again, all one gesture
             seen();
             at_ = 0;
-        }
-    }
-    // The mutes the song row set since: as they are, in no gesture.
-    void rowMutes() {
-        for (int i = 0; i < cap::kLanes; ++i) {
-            if (tp_.rowMuted[i] == seenRow_[i]) continue;
-            seenRow_[i] = tp_.rowMuted[i];
-            const size_t at = offsetof(Project, sounds) + (size_t)i * sizeof(Sound) + offsetof(Sound, mute);
-            j_.absorb(at, at + sizeof(Sound::mute));
         }
     }
     // The song's kit came, or went: the sounds and the effects as they are, in no gesture.
@@ -355,8 +363,8 @@ private:
         j_.absorb(offsetof(Project, kit), offsetof(Project, kit) + sizeof(Project::kit));
     }
     // One gesture back or forth, on the sounds it was made on.
-    void step(bool again) {
-        const auto go = [&] { if (again) j_.redo(); else j_.undo(); };
+    void step(bool again, uint32_t later = 0) {
+        const auto go = [&] { turn(!again, later); };
         const Tag& t = again ? j_.redoTag() : j_.undoTag();
         const uint32_t kit = t.kit;
         if (kit == tp_.songKit.epoch() || t.kind == Kind::Song) { go(); return; }
@@ -423,12 +431,12 @@ private:
     bool own_ = false;                 // what is found is the open gesture's (false: it follows from the last one)
     bool wide_ = false, restDue_ = false, lateLook_ = false;
     uint32_t run_ = 0, lastAt_ = 0, seenLanded_ = 0, seenAt_ = 0;
-    uint8_t seenRow_[cap::kLanes] = {};
     uint8_t seenMoved_ = 0;
     static constexpr uint32_t kNoKit = ~0u;   // Tag::kit: a gesture whose change of the sounds is not in the journal
     uint32_t seenKit_ = 0;
     bool landsBare_ = false;
     int ground_ = 0, late_ = 0;
+    uint32_t later_ = 0;               // the Grounds `rest` has still to bring back
     size_t at_ = kDone;
     const std::unique_ptr<Project> gone_;
     const std::unique_ptr<Kit> aside_;   // what sounds, while a gesture made on other sounds is undone
