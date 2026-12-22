@@ -54,10 +54,12 @@ class Ui : public Panel, public ViewSource {
     void debugSetVoices(int part, int n);
     void keyDown(Key k);
     void keyUp(Key k);
+    bool recWaits() const { return recLatched_ && !tp_.playing; }   // REC was tapped while stopped: it records from PLAY on
     bool stepRecording() const { return (recHeld_ || recLatched_) && tp_.playing; }   // the lane keys write steps (L9)
     bool noteLane() const;    // STEP: the selected lane follows the harmony (KEY or CHORD), so its lane keys are notes (H04c)
     bool deckHeld() const { return deckDown_; }      // DECK held: the lane keys type Grounds into the song (design 13.1)
     bool harmonyHeld() const { return infoDown_; }   // INFO held: the lane keys are chords (H04b)
+    bool muteHeld() const { return muteDown_; }   // M held: the lane keys mute their lanes
     bool handHeld() const { return handDown_; }   // HAND held: the lane keys are the hand's cards (design L15)
     void layerDown(int i);
     void layerDown(int i, uint32_t block, uint16_t frame);   // as stamped in the key interrupt (S07): a lane key that plays plays on that sample
@@ -179,7 +181,7 @@ class Ui : public Panel, public ViewSource {
     void playLane(int i);
     void writeRecorded();   // the taps REC was on for, as the sequencer placed them (Transport::recorded)
     void openRecorder();
-    bool recHeld_ = false, recUsed_ = false, recLatched_ = false;   // REC held / something played while held / REC + PLAY latched it
+    bool recHeld_ = false, recUsed_ = false, recLatched_ = false;   // REC held / something played while held / tapped (or REC + PLAY): on until the next tap or STOP
     int8_t turnEnc_ = -1;   // the knob last turned and when (Ui::frame lights its capsule for kTurnLitMs)
     uint32_t turnAt_ = 0;
     // SHIFT held alone for kShiftMapMs draws the panel map (C2, control clarity); a key, knob or lane key while it is held was a SHIFT + gesture: no map
@@ -226,7 +228,7 @@ class Ui : public Panel, public ViewSource {
     void copyKey();
     void pasteKey();
     void addKey();
-    void muteKey();
+    void muteLane(int lane, bool now);   // flip its mute: on the bar line, `now`: on the next step; stopped: at once
     void postFill(uint8_t hold);   // FillHold
     void tempUp();
 
@@ -245,6 +247,8 @@ class Ui : public Panel, public ViewSource {
     // slot A (SHIFT: B) until let go; pressed again in the same hold it latches, and a press on a latched lane lets it go.
     bool fxDown_ = false, fxThrew_ = false;
     bool handDown_ = false;
+    bool muteDown_ = false, muteUsed_ = false, muteNow_ = false;   // M held / a lane key muted its lane while held / it was pressed with SHIFT
+    int32_t muteStep_ = -1;                                        // the step playing when M went down
     bool deckDown_ = false, deckUsed_ = false;   // DECK held / a lane key typed a Ground while held (its release then opens nothing)
     bool infoDown_ = false, infoUsed_ = false;   // INFO held / a lane key played a chord while held (its release then opens nothing)
     uint8_t lastChord_ = 0;                      // the last tapped chord's degree: lane key 8 plays it again

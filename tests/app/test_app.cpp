@@ -964,9 +964,73 @@ static void testStepRecord() {   // design L9 (U03 #158): held REC writes what t
     ok(r.tp.playing && r.ui->stepRecording(), "REC + PLAY: recording stays on with both hands free (and it does not stop the run)");
     r.key(Key::Rec);
     ok(!r.ui->stepRecording() && has(r.ui->toast() ? r.ui->toast() : "", "REC OFF"), "REC again: off");
-    // a tap of REC alone, nothing played: the recorder, as ever
+    // a tap of REC alone: on until the next, or STOP
     r.key(Key::Rec);
-    ok(r.ui->mode() == Mode::Record || has(r.ui->toast() ? r.ui->toast() : "", "DEVICE ONLY"), "REC tapped alone opens the recorder");
+    ok(r.ui->stepRecording() && r.ui->mode() == Mode::Play && has(r.toast(), "REC ON"), "REC tapped while playing records the beat");
+    tapAt(16 * 4 + 11.0);
+    r.ui->tick();
+    ok(stepOn(stepAt(g, 9, 11)), "what the lane key plays is written");
+    r.key(Key::Stop);
+    ok(!r.ui->stepRecording() && !r.ui->recWaits(), "STOP ends the take");
+    r.key(Key::Rec);
+    ok(r.ui->recWaits() && has(r.toast(), "WAITS FOR PLAY"), "REC tapped while stopped waits");
+    r.key(Key::Play);
+    ok(r.ui->stepRecording(), "and records from PLAY on");
+    r.key(Key::Rec);
+    ok(!r.ui->stepRecording() && r.tp.playing, "tapped again: off, and the song plays on");
+    r.shiftKey(Key::Rec);
+    ok(r.ui->mode() == Mode::Record || has(r.ui->toast() ? r.ui->toast() : "", "DEVICE ONLY"), "SHIFT + REC opens the audio recorder");
+}
+
+// B5, B8: a lane key plays on the pages that shape a sound, in silence elsewhere; M held, the lane keys mute their lanes
+static void testLaneKeyHands() {
+    Rig r;
+    auto plays = [&](int lane) {   // whether the lane key put a hit in the ring
+        LiveHit h;
+        while (r.tp.live.pop(h)) {}
+        r.tap(lane);
+        bool any = false;
+        while (r.tp.live.pop(h)) any = any || h.lane == lane;
+        return any;
+    };
+    for (Key k : {Key::Flt1, Key::Flt2, Key::Grit, Key::Amp, Key::ModK, Key::PartK}) {
+        r.home();
+        r.key(k);
+        ok(r.ui->mode() != Mode::Play && plays(3) && r.ui->ps.sel == 3, "a sound page: the lane key plays and selects (key " + std::to_string((int)k) + ", mode " + std::to_string((int)r.ui->mode()) + ")");
+        r.ui->keyDown(Key::Shift);
+        ok(!plays(4) && r.ui->ps.sel == 4, "with nine dots held it selects in silence");
+        r.ui->keyUp(Key::Shift);
+    }
+    r.home();
+    r.key(Key::Mixer);
+    ok(!plays(5) && r.ui->ps.sel == 5, "MIX: the lane key selects in silence");
+    r.home();
+    r.tap(1);
+    r.ui->keyDown(Key::Mute);
+    ok(!r.lane(1).mute && r.ui->muteHeld(), "M down: nothing yet");
+    ok(!plays(4) && !plays(6), "M held: the lane keys make no sound");
+    r.ui->keyUp(Key::Mute);
+    ok(r.lane(4).mute && r.lane(6).mute && !r.lane(1).mute && r.ui->ps.sel == 1, "lanes 5 and 7 are muted; the selected lane is neither muted nor changed");
+    r.ui->keyDown(Key::Mute); r.tap(4); r.tap(6); r.ui->keyUp(Key::Mute);
+    ok(!r.lane(4).mute && !r.lane(6).mute, "again: they are back");
+    r.key(Key::Mute);
+    ok(r.lane(1).mute, "a tap of M: the selected lane");
+    r.key(Key::Mute);
+    // playing: on the bar line, together
+    r.key(Key::Play);
+    r.run(200);
+    r.ui->keyDown(Key::Mute); r.tap(4); r.tap(6); r.ui->keyUp(Key::Mute);
+    ok(!r.lane(4).mute && mutePending(r.tp, 4) && mutePending(r.tp, 6) && !mutePending(r.tp, 1), "playing: both wait for the bar line");
+    // a tap that crosses the bar line lands on the next step, not a bar late
+    while (r.tp.gstep % cap::kStepsPerBar != cap::kStepsPerBar - 1) r.run(1);
+    r.ui->keyDown(Key::Mute);
+    while (r.tp.gstep % cap::kStepsPerBar != 0) r.run(1);
+    ok(r.lane(4).mute && r.lane(6).mute, "the bar line: both muted");
+    r.ui->keyUp(Key::Mute);
+    ok(!r.lane(1).mute, "M let go just past the bar line");
+    const int at = r.tp.gstep;
+    while (r.tp.gstep < at + 2) r.run(1);
+    ok(r.lane(1).mute, "the mute lands on the next step");
 }
 
 static void testPatterns() {   // (the SONG screen is cut, L11)
@@ -2665,27 +2729,27 @@ static void testLoops() {
 static void testRecord() {
     {   // a web page has no recorder
         Rig r;
-        r.key(Key::Rec);
+        r.shiftKey(Key::Rec);
         ok(r.ui->mode() == Mode::Play && has(r.toast(), "DEVICE ONLY"), "REC says so where there is no recorder");
     }
     Rig r;
     r.sv.recOn = true;
     r.tap(7);
-    r.key(Key::Rec);
+    r.shiftKey(Key::Rec);
     ok(r.ui->mode() == Mode::Record && r.sv.recListening, "REC opens the screen and the input");
     {   // the plain way out, and back: goBack is not setMode
         Rig g;
         g.sv.recOn = true;
-        g.key(Key::Rec);
+        g.shiftKey(Key::Rec);
         g.key(Key::Rec);
         ok(g.sv.recListening, "a take runs");
         g.key(Key::Lane);
         ok(g.ui->mode() == Mode::Play && !g.sv.recListening, "the LANE key leaves the REC screen properly: no take runs on out of sight");
-        g.key(Key::Rec);
+        g.shiftKey(Key::Rec);
         ok(g.sv.recListening, "REC opens it again");
         g.key(Key::Mixer);
         ok(g.ui->mode() == Mode::Mixer && !g.sv.recListening, "another screen closes the input");
-        g.key(Key::Rec);
+        g.shiftKey(Key::Rec);
         ok(g.ui->mode() == Mode::Record && g.sv.recListening, "and back on the REC screen the input is open again");
     }
     ok(r.label(0) == "SOURCE" && r.label(3) == "THRESHOLD" && r.label(6) == "AUTO STOP", "with its knobs");
@@ -2734,7 +2798,7 @@ static void testRecord() {
     r.home();
     ok(r.sv.recKeeps == 2 && !r.sv.recListening, "walking off keeps what was recorded, and closes the input");
     r.sv.recRoom = false;
-    r.key(Key::Rec);
+    r.shiftKey(Key::Rec);
     r.key(Key::Rec);
     ok(has(r.toast(), "NO ROOM FOR TAKES"), "with no memory it says so");
     r.home();
@@ -3056,7 +3120,7 @@ static void testSampleBrowser() {
         it.cat = (uint8_t)r.lib->addCategory("REC");
         r.sv.recNext = r.lib->count++;
         r.sv.recOn = true;
-        r.key(Key::Rec);
+        r.shiftKey(Key::Rec);
         r.key(Key::Rec);
         r.sv.recNow.state = REC_DONE;
         r.key(Key::Ok);
@@ -3216,7 +3280,7 @@ static void testRecordFixes() {
         r.sv.recOn = true;
         r.tap(7);
         const int was = r.lane(7).sample();
-        r.key(Key::Rec);
+        r.shiftKey(Key::Rec);
         ok(r.ui->mode() == Mode::Record, "the screen opens");
         r.key(Key::Rec);
         ok(r.sv.recNow.state == REC_IDLE, "REC does not start");
@@ -3227,7 +3291,7 @@ static void testRecordFixes() {
         r.home();
         ok(r.sv.recKeeps == 0 && r.lane(7).sample() == was, "nothing was kept, nothing changed");
         r.lib->count = kMaxSamples - 1;
-        r.key(Key::Rec);
+        r.shiftKey(Key::Rec);
         r.ui->turn(2, -1);
         r.key(Key::Rec);
         ok(r.sv.recNow.state == REC_TAKING, "one place left: a take can be made");
@@ -3237,7 +3301,7 @@ static void testRecordFixes() {
         Rig r;
         r.sv.recOn = true;
         r.tap(7);
-        r.key(Key::Rec);
+        r.shiftKey(Key::Rec);
         const Ground before = r.pj->grounds[r.tp.pat]; const Sound sb = r.pj->sounds[7];
         const std::string toastBefore = r.toast();
         r.key(Key::Add);
@@ -5870,6 +5934,7 @@ int main() {
     testRowFace();
     testHand();
     testStepRecord();
+    testLaneKeyHands();
     testPatterns();
     testUndoFillNav();
     testEmptyPattern();

@@ -111,8 +111,8 @@ Home is where you play. Each row is a lane, with its hits from left to right.
 
 {{knobs:HOME}}
 
-- A lane key plays its sound and picks it. With {{key:SHIFT}} it picks without a sound.
-- {{key:MUTE}} silences the lane at the next bar. With {{key:SHIFT}} it happens on the next step.
+- A lane key plays its sound and picks it. With {{key:SHIFT}} it picks without a sound. It does the same on the sound pages, on {{key:LISTEN}}, {{key:FX}} and {{key:SOUNDS}}, so you can turn a knob and hear it with the song stopped.
+- {{key:MUTE}} silences the lane at the next bar. With {{key:SHIFT}} it happens on the next step. **Hold** {{key:MUTE}} and tap lane keys to silence those lanes together, and again to bring them back. They make no sound and the picked lane stays picked.
 - {{key:COPY}} and {{key:PASTE}} copy a lane's rhythm to another lane. The sound stays where it is.
 - {{key:CLEAR}} clears your edits to the lane. Press it twice and the lane is empty.
 
@@ -128,6 +128,9 @@ A song has {{word:grounds}} **Grounds**. A Ground is one part of the song: all t
 {{key:STEP}} shows the lane's steps. Tap a lane key to turn a step on or off. 9 and 10 go back and on a page. A lane can be up to {{n:steps}} steps long, and every lane can have its own length.
 
 {{knobs:STEP/STEPS}}
+
+### Play it in
+While the song plays, press {{key:REC}} and tap the lane keys on {{key:HOME}}. What you play is written into the steps, timing and all, and stays when the bar comes round. Press {{key:REC}} again to stop recording; {{key:STOP}} ends it too. Pressed while the song is stopped, it waits for {{key:PLAY}}. You can also hold {{key:REC}} for just the hits you want. It writes on lanes that play their own steps: one that plays a world or a phrase says so instead.
 
 ### One step at a time
 **Hold** a step and turn a knob, and only that step changes. This works for {{knob:STEP/VELOCITY}} and {{knob:STEP/PROB}}, and for the sound too:
@@ -319,13 +322,13 @@ On `SAMPLE`, turn {{knob:SAMPLER/PLAY}} to `LOOP`, and set {{knob:SAMPLER/START}
 
 {{shot:rec|A take under way.}}
 
-Plug something into LINE IN and press {{key:REC}}.
+Plug something into LINE IN, hold {{key:SHIFT}} and press {{key:REC}}.
 
 {{screen:REC|Recording}}
 
 {{key:REC}} starts the take, and stops it. {{key:OK}} keeps it: it goes to the card, in `Sample/REC`, and onto the lane if that is a sampler lane.
 
-{{key:REC}} has a second life. **Hold** it and play the lane keys, and what you play is written into the steps, timing and all. Press {{key:PLAY}} while you hold it and recording stays on until you press {{key:REC}} again.
+That is the recorder for sound. {{key:REC}} on its own records your playing: see {{ref:step}}.
 
 ## colour | Colour
 
@@ -357,7 +360,7 @@ Try a bass whose brightness follows the bar, or a hat that gets shorter when the
 
 {{shot:mix1|Ten faders.}}
 
-{{key:MIX}} shows every lane. The lane keys pick one, and the top knobs are for that lane. The bottom ones are for the whole mix.
+{{key:MIX}} shows every lane. The lane keys pick one in silence, and the top knobs are for that lane. The bottom ones are for the whole mix.
 
 {{knobs:MIX}}
 

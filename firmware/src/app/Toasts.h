@@ -63,6 +63,7 @@
     X(NothingToKeep, "NOTHING TO KEEP")                     \
     X(RecOn, "REC ON")                                      \
     X(RecOff, "REC OFF")                                    \
+    X(RecWaits, "REC WAITS FOR PLAY")                       \
     X(RecWritesSteps, "REC WRITES STEP LANES")              \
     X(RecDeviceOnly, "REC: DEVICE ONLY")                    \
     X(Recorder, "RECORDER")                                 \
