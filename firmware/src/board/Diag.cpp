@@ -102,6 +102,13 @@ int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) {
         DBOY_STACK_DTCM, DBOY_NVIC_AUDIO_ALONE, DBOY_SD_CLKDIV, DBOY_SD_FLOW, DBOY_CPU_520, FX_HALF_RATE,
         (unsigned long)gLcdPassUs);
     if (n > 0 && n < (int)cap) n += knobReport(t + n, cap - n);
+#if DBOY_LCD_ID
+    if (n > 0 && n < (int)cap) {
+        const Lcd::Id& p = lcd.id;
+        n += snprintf(t + n, cap - n, "lcd_id da=%04x/%04x db=%04x/%04x dc=%04x/%04x format=%04x/%04x (0x55 in the last says reading works)\r\n",
+                      p.id1[0], p.id1[1], p.id2[0], p.id2[1], p.id3[0], p.id3[1], p.format[0], p.format[1]);
+    }
+#endif
 #if DBOY_I2C_RECOVERY || DBOY_I2S_RECOVERY || DBOY_RECOVERY_DRILL
     if (n > 0 && n < (int)cap) return n + board::recoveryReport(t + n, cap - n);
 #endif

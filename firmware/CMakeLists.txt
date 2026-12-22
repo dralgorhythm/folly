@@ -216,6 +216,15 @@ if(DBOY_KEEP_PLAYING)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_KEEP_PLAYING=1)
 endif()
 
+# The screen's bus (#75, board/Lcd.cpp).
+option(DBOY_LCD_ID "TEST BUILDS: read the screen controller's identity at start-up into NEMDIAG.TXT (#75)" OFF)
+option(DBOY_LCD_SOFT_EDGES "Slower edges on the screen's lines, for less noise near the codec (staged: not yet verified on the board)" OFF)
+foreach(_opt DBOY_LCD_ID DBOY_LCD_SOFT_EDGES)
+    if(${_opt})
+        target_compile_definitions(dboy_cathode.elf PRIVATE ${_opt}=1)
+    endif()
+endforeach()
+
 # The screen's and the key lights' brightness, two knobs on INFO's SETUP (release list M25, board/Dimmer.h).
 option(DBOY_DIM "Dim the backlight with a timer and the key lights through their pull-ups (staged: not yet verified on the board)" OFF)
 if(DBOY_DIM)

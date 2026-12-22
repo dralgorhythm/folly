@@ -4,6 +4,8 @@
 
 
 #ifndef DBOY_LCD_FAKE_BUS
+#include <initializer_list>
+
 #include "main.h"
 #include "board/Nt35510Init.h"
 #include "board/Dimmer.h"
@@ -44,6 +46,42 @@ uint32_t Lcd::ticksToUs(uint32_t t) { return (uint32_t)((uint64_t)t * 1000000u /
 void Lcd::command(uint16_t c) { rsCmd(); LCD_DATA_PORT->ODR = c; strobe(); }
 void Lcd::data(uint16_t d) { rsData(); LCD_DATA_PORT->ODR = d; strobe(); }
 
+#if DBOY_LCD_ID
+// Slow on purpose: a microsecond a phase is far past any 8080 controller's read cycle, and it runs a few times at start-up only. The data pins are inputs before
+// RD falls and until it is back up, so the panel and the port never drive the same wires.
+void Lcd::read(uint16_t c, uint16_t (&out)[2]) {
+    constexpr uint32_t kAllOutputs = 0x55555555u;   // GPIOB carries the 16 data lines and nothing else
+    auto wait = [] { const uint32_t t0 = perf::cycles(); while (perf::cycles() - t0 < SystemCoreClock / 1000000u) {} };
+    csLow();
+    command(c);
+    rsData();
+    LCD_DATA_PORT->MODER = 0;
+    wait();
+    for (uint16_t& v : out) {
+        LCD_RD_GPIO_Port->BSRR = (uint32_t)LCD_RD_Pin << 16U;
+        wait();
+        v = (uint16_t)LCD_DATA_PORT->IDR;
+        LCD_RD_GPIO_Port->BSRR = LCD_RD_Pin;
+        wait();
+    }
+    LCD_DATA_PORT->MODER = kAllOutputs;
+    csHigh();
+}
+#endif
+
+#if DBOY_LCD_SOFT_EDGES
+// The 16 data lines and the strobes swing at the port's fastest edge as the stock firmware sets it, next to the codec's analogue side. One step up from the
+// slowest: does the noise floor drop, and does the picture stay whole?
+static void softEdges() {
+    LCD_DATA_PORT->OSPEEDR = 0x55555555u;   // medium, all 16
+    const uint32_t both = GPIO_OSPEEDR_OSPEED0, medium = GPIO_SPEED_FREQ_MEDIUM;
+    for (uint32_t pin : {LCD_CS_Pin, LCD_RD_Pin, LCD_WR_Pin, LCD_RS_Pin}) {
+        const uint32_t at = 2u * (uint32_t)__builtin_ctz(pin);   // two bits a pin
+        GPIOD->OSPEEDR = (GPIOD->OSPEEDR & ~(both << at)) | medium << at;
+    }
+}
+#endif
+
 void Lcd::backlight(bool on) {
 #if DBOY_DIM
     dimmer.backlight(on);
@@ -55,6 +93,9 @@ void Lcd::backlight(bool on) {
 
 void Lcd::init() {
     backlight(false);
+#if DBOY_LCD_SOFT_EDGES
+    softEdges();
+#endif
     LCD_RD_GPIO_Port->BSRR = LCD_RD_Pin;
     LCD_WR_GPIO_Port->BSRR = LCD_WR_Pin;
     csLow();
@@ -74,6 +115,12 @@ void Lcd::init() {
     command(0x3600);
     data(0x20 | 0x80);
     command(0x2900);   // display on
+#if DBOY_LCD_ID
+    read(0xDA00, id.id1);
+    read(0xDB00, id.id2);
+    read(0xDC00, id.id3);
+    read(0x0C00, id.format);
+#endif
     // black, then the light
     window(0, 0, gfx::kWidth - 1, gfx::kHeight - 1);
     csLow();
