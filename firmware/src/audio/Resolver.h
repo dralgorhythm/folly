@@ -153,6 +153,12 @@ class Resolver {
     static constexpr bool fxLockable(core::ParamId id) { return app::unitIsFx(id.unit) && !app::paramIsSetup(id); }
     // The effects as they play this block: base with each sound's DELAY and REVERB sends from its COLOUR (eff: they move with recompose),
     // and the held sets laid on (lane order: the higher lane wins). Composed again only when a set, a send or base moved.
+    // The effects the playing Ground has switched off (Ground::fxOff): laid on last, so a step's lock does not bring one back.
+    void restFx(uint8_t off) {
+        if (off == fxOff_) return;
+        fxOff_ = off;
+        fxMoved_ = true;
+    }
     const app::FxSettings& fx() {
         if (!fxMoved_ && memcmp(&fxSeen_, fxBase_, sizeof(app::FxSettings)) == 0) return fxEff_;
         fxMoved_ = false;
@@ -162,7 +168,11 @@ class Resolver {
             fxEff_.send[s][0] = app::sendFromColour(eff_[s].colour[engines::colour::DELAY]);
             fxEff_.send[s][1] = app::sendFromColour(eff_[s].colour[engines::colour::REVERB]);
         }
-        if (!fxHeld_) return fxEff_;
+        if (fxHeld_) layFxLocks();
+        if (fxOff_) app::restFx(fxEff_, fxOff_);
+        return fxEff_;
+    }
+    void layFxLocks() {
         // the held sets in lane order, so where two lanes lock the same parameter the higher lane wins; when it lets go, the lower lane's lock
         // (if it still holds) or the knob comes back, since this is composed from base each time
         for (int l = 0; l < app::kLanes; ++l) {
@@ -181,7 +191,6 @@ class Resolver {
                 app::fxValues(fxEff_, view, o.part)[idx] = clampFx(o.locks[i].value, app::fxMax(app::fxDef(view, idx)));
             }
         }
-        return fxEff_;
     }
 
     // ---- any thread
@@ -219,6 +228,7 @@ class Resolver {
     int16_t colourEff_[kSounds][cap::kColourParams];   // colour(): a sound's COLOUR with its step's locks laid on
     uint32_t colourTouched_ = 0;
     int fxHeld_ = 0;
+    uint8_t fxOff_ = 0;          // restFx
     bool fxMoved_ = true;        // a set came or went, or a send moved, since fx() last composed
     app::FxSettings fxSeen_;     // base as fx() last composed it
     app::FxSettings fxEff_;

@@ -31,6 +31,10 @@ const Case kCases[] = {
     {"MODAL body", core::unit::Modal, Key::Flt2, {}},
     {"FM excite", core::unit::Fm, Key::Flt1, {}},
     {"FM body", core::unit::Fm, Key::Flt2, {}},
+    {"GRAIN cloud", core::unit::Grain, Key::Flt1, {}},
+    {"GRAIN body", core::unit::Grain, Key::Flt2, {}},
+    {"PRISM osc", core::unit::Prism, Key::Flt1, {{px::MORPH, 200}}},
+    {"PRISM filter", core::unit::Prism, Key::Flt2, {}},
 };
 
 std::vector<uint16_t> scene(Rig& r) {
@@ -47,6 +51,30 @@ std::vector<uint16_t> scene(Rig& r) {
     return px;
 }
 
+// Turns `knob` from its low end to its high end, a click at a time. `v` is where its value lives.
+int climb(Rig& r, const char* name, const char* param, int knob, int16_t& v, int lo, int hi, bool list) {
+    v = (int16_t)lo;
+    std::vector<uint16_t> was = scene(r);
+    int clicks = 0, still = 0, firstStill = 0, lastStill = 0;
+    while (v < hi && clicks < kMostClicks) {
+        const int before = v;
+        r.sv.now += 1000;   // a slow hand: one click, one step
+        r.ui->turn(knob, 1);
+        r.sv.now += 1500;   // past any toast
+        r.ui->tick();
+        if (v == before) break;
+        ++clicks;
+        std::vector<uint16_t> now = scene(r);
+        lastStill = now == was;
+        if (lastStill) { ++still; if (clicks == 1) firstStill = 1; }
+        was.swap(now);
+    }
+    const bool whole = v == hi || list, ok = whole && clicks > 0 && !firstStill && !lastStill && still * 100 <= clicks * kStillPercent;
+    printf("%s %-14s %-10s %3d clicks, %3d leave the scene as it was%s%s%s\n", ok ? "    " : "FAIL", name, param, clicks, still,
+           firstStill ? ", the first one" : "", lastStill ? ", the last one" : "", whole ? "" : ", never reached the end");
+    return ok ? 0 : 1;
+}
+
 int walk(const Case& c, int knob) {
     Rig r;
     r.engine(c.engine, c.key, 0);
@@ -55,29 +83,23 @@ int walk(const Case& c, int knob) {
     const engines::PageDef* pages = enginePages(c.engine, &n);
     while (at < n && pages[at].group != (c.key == Key::Flt1 ? engines::Group::Excite : engines::Group::Body)) ++at;
     const uint8_t p = pages[at].knob[knob];
-    if (p == engines::kNoParam) return 0;
+    if (p == engines::kNoParam || (c.engine == core::unit::Prism && p == px::BANK)) return 0;   // a bank's wave is on the card, which this rig hasn't got
     Sound& s = r.sound(3);
     for (const auto& [i, v] : c.set) s.params[i] = (int16_t)v;
-    s.params[p] = defs[p].lo;
-    std::vector<uint16_t> was = scene(r);
-    int clicks = 0, still = 0, firstStill = 0, lastStill = 0;
-    while (s.params[p] < defs[p].hi && clicks < kMostClicks) {
-        const int before = s.params[p];
-        r.sv.now += 1000;   // a slow hand: one click, one step
-        r.ui->turn(knob, 1);
-        r.sv.now += 1500;   // past any toast
-        r.ui->tick();
-        if (s.params[p] == before) break;
-        ++clicks;
-        std::vector<uint16_t> now = scene(r);
-        lastStill = now == was;
-        if (lastStill) { ++still; if (clicks == 1) firstStill = 1; }
-        was.swap(now);
-    }
-    const bool whole = s.params[p] == defs[p].hi, ok = whole && clicks > 0 && !firstStill && !lastStill && still * 100 <= clicks * kStillPercent;
-    printf("%s %-12s %-10s %3d clicks, %3d leave the scene as it was%s%s%s\n", ok ? "    " : "FAIL", c.name, defs[p].name, clicks, still,
-           firstStill ? ", the first one" : "", lastStill ? ", the last one" : "", whole ? "" : ", never reached the end");
-    return ok ? 0 : 1;
+    return climb(r, c.name, defs[p].name, knob, s.params[p], defs[p].lo, defs[p].hi, defs[p].show == core::Display::Sample);
+}
+
+// The sampler's two, whose pages are app/Params.h's
+int walkSampler(int page, int knob) {
+    const ParamDef& d = pageDef(page).p[knob];
+    if (page == PG_SFLT && knob > 5) return 0;   // no knob there
+    Rig r;
+    r.ui->layerDown(7); r.ui->layerUp(7);
+    r.soundPage(page);
+    r.sv.now += 1500;
+    if (page == PG_SFLT) r.page(7, lanePageIndex(PG_SFLT))[1] = 70;   // CUTOFF where ENV AMT can throw it up
+    return climb(r, page == PG_SMP ? "SAMPLER sample" : "SAMPLER filter", d.name, knob, r.page(7, lanePageIndex(page))[knob], d.min,
+                 d.unit == Unit::Sample ? r.ui->samples().count - 1 : d.max, d.unit == Unit::Sample);   // SAMPLE stays in its folder
 }
 
 }  // namespace
@@ -86,6 +108,8 @@ int main() {
     int fails = 0;
     for (const Case& c : kCases)
         for (int k = 0; k < cap::kPageKnobs; ++k) fails += walk(c, k);
+    for (const int page : {(int)PG_SMP, (int)PG_SFLT})
+        for (int k = 0; k < cap::kPageKnobs; ++k) fails += walkSampler(page, k);
     printf(fails ? "scenes: %d knob(s) the picture doesn't show\n" : "scenes: every knob shows\n", fails);
     return fails ? 1 : 0;
 }

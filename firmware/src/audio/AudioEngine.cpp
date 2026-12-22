@@ -1,5 +1,6 @@
 #include "audio/AudioEngine.h"
 
+#include "i2s.h"
 #include "main.h"
 #include "memory/DmaBuffers.h"
 
@@ -48,5 +49,8 @@ void AudioEngine::onBlock(int half) {
         out[2 * i + 1] = (uint32_t)toInt32(right_[i]);
     }
 
-    stats.add(perf::cycles() - t0, budgetCycles());
+    const uint32_t budget = budgetCycles();
+    const bool second = __HAL_DMA_GET_COUNTER(hi2s3.hdmatx) <= I2S_TOTAL_BUFFER_SIZE / 2;   // what the DMA has left of its round: which half it plays now
+    late.add(t0, half, second ? 1 : 0, budget);
+    stats.add(perf::cycles() - t0, budget);
 }
