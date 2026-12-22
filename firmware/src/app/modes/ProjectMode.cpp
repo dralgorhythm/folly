@@ -18,6 +18,7 @@ int ProjectMode::sub() const { return info() ? 1 : exportRow() ? 2 : 0; }
 void ProjectMode::bindings(Bind b[8]) const {
     if (info()) {
         if (row_ == 0) {
+            if (p_.lights().brightness()) { setBind(b, 2, ScreenLight); setBind(b, 3, KeyLights); }
             setBind(b, 0, ClockSrc);   // (KEY and SCALE are HARMONY's, INFO's face one: H04)
             setBind(b, 4, BD::TempRelease); setBind(b, 5, BD::TempLand);   // TEMP's, per project (design L12)
             return;
@@ -73,6 +74,14 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
             c.label.add(pageDef(PG_GLOB).p[kGlobClock].name);
             formatParam(c.value, PG_GLOB, kGlobClock, pj.clock, nullptr);
             return true;
+        case ScreenLight: case KeyLights: {
+            const Brightness* l = p_.lights().brightness();
+            if (!l) return false;
+            c.label.add(bd.id == ScreenLight ? "SCREEN" : "KEY LIGHTS");
+            if (bd.id == KeyLights) c.value.add(l->dimKeys ? "DIM" : "FULL");
+            else c.value.num(l->screen * 100 / Brightness::kSteps).ch('%');
+            return true;
+        }
         case MidiShared: {
             const int ch = pj.sounds[midiLane()].midiCh, n = ch ? lanesOnChannel(pj, ch) : 0;
             c.label.add("SHARING");
@@ -110,6 +119,15 @@ bool ProjectMode::apply(const Bind& bd, int d) {
             p_.project().clock = (uint8_t)clampi(p_.project().clock + sg, def.min, def.max);
             return true;
         }
+        case ScreenLight: case KeyLights: {
+            const Brightness* l = p_.lights().brightness();
+            if (!l) return true;
+            Brightness b = *l;
+            if (bd.id == ScreenLight) b.screen = (uint8_t)clampi(b.screen + sg, 1, Brightness::kSteps);
+            else b.dimKeys = sg < 0;
+            p_.lights().setBrightness(b);
+            return true;
+        }
         default: return false;
     }
 }
@@ -120,6 +138,13 @@ bool ProjectMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
         case ExportSong: value = exportSong(); lo = p_.project().rowLen ? kRowSong : 0; hi = kGrounds - 1; return true;
         case ExportKindB: value = p_.exportSession().kind(); lo = 0; hi = kExportKinds - 1; return true;
         case CardSlot: value = p_.slot_; lo = kDemoRow; hi = kCardSlots; return true;
+        case ScreenLight: case KeyLights: {
+            const Brightness* l = p_.lights().brightness();
+            if (!l) return false;
+            const bool screen = bd.id == ScreenLight;
+            value = screen ? l->screen : !l->dimKeys; lo = screen ? 1 : 0; hi = screen ? Brightness::kSteps : 1;
+            return true;
+        }
         case ClockSrc: value = p_.project().clock; lo = pageDef(PG_GLOB).p[kGlobClock].min; hi = pageDef(PG_GLOB).p[kGlobClock].max; return true;
         default: return false;
     }
@@ -135,14 +160,14 @@ bool ProjectMode::key(Key k) {
             return true;
         }
         case Key::Ok:
-            if (info()) return true;
+            if (info()) { p_.say(Toast::NothingToPick); return true; }
             if (exportRow()) { p_.exportSong(); return true; }
             if (p_.ps.shift) p_.saveSlot(); else p_.loadSlot();
             p_.dirty();
             return true;
         case Key::Clear:
             if (p_.ps.shift) return false;   // (SHIFT + CLEAR says where UNDO is: the same everywhere)
-            if (!info() && !exportRow()) p_.deleteSlot();
+            if (info() || exportRow()) p_.say(Toast::NothingToClear); else p_.deleteSlot();
             return true;
         default: return false;
     }

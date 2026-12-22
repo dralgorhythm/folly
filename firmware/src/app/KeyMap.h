@@ -5,12 +5,13 @@
 
 #include "app/Fmt.h"
 #include "app/PanelState.h"
+#include "app/modes/Views.h"
 
 // The key map (WB02 #343, design section 17, T48): what every key does, as data. The device's toasts say only what happened (four words of
 // state); how to do something lives on one page generated from this table and the panel map (app/modes/Views.h): docs/KEYMAP.md and the
 // printable docs/keymap.html, written by tests/build/keymap_test and diffed by ctest keymap, so the page cannot go stale against the table.
 // A key that opens a page is in kViews; everything else a key does is a row here (a press row replaces its "opens" line). A new key behaviour is a new row, in the same PR.
-// Header only: nothing in the firmware reads it yet, so it costs the binary nothing.
+// The panel map on screen (SHIFT held) reads its SHIFT rows, and ctest key_answers presses every key on every page to hold the table to what they do.
 namespace app::keymap {
 
 // What is printed on a key: `print` as the screen draws it (a letter, or the symbol's glyph), `panel` its name in web/www/panel.js, whose drawings were
@@ -135,6 +136,7 @@ inline constexpr Gesture kGestures[] = {
     {kLaneKeys, How::Hold, Where::Step, "a FREE lane: turn a knob to change that step alone; let go without turning and the step's lock opens (tap the step again to close it)", true},
     {kLaneKeys, How::Shift, Where::Step, "select the lane", true},
     {kLaneKeys, How::Tap, Where::Any, "select the lane, in silence", true},
+    {kLaneKeys, How::Hold, Where::Mix, "several at once: the top knobs turn those lanes together, each from where it is", true},
     {kLaneKeys, How::Shift, Where::Mix, "solo: hear that lane alone, with any others picked so; again: no more. It stays on other pages until it is let go", true, "SOLO"},
 };
 inline constexpr int kGestureCount = (int)(sizeof(kGestures) / sizeof(kGestures[0]));
@@ -165,6 +167,23 @@ inline const Gesture* shiftRow(Key k, Where here) {
         if (g.where == Where::Any) any = &g;
     }
     return any;
+}
+
+// The page as the rows name it
+inline Where whereAt(Place p, int face) {
+    switch (p) {
+        case Place::Home: return Where::Home;
+        case Place::World: return Where::World;
+        case Place::Step: return Where::Step;
+        case Place::Fx: return Where::Fx;
+        case Place::Info: return face == 0 ? Where::Harmony : Where::Any;
+        case Place::Mix: return Where::Mix;
+        case Place::Deck: return face == 0 ? Where::Table : Where::Deck;
+        case Place::Memory: return Where::Projects;
+        case Place::File: return Where::Sounds;
+        case Place::Excite: case Place::Body: case Place::Colour: return Where::Shaping;
+        default: return Where::Any;
+    }
 }
 
 constexpr const char* howOf(How h) {

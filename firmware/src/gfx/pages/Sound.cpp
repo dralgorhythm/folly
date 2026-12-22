@@ -1,6 +1,8 @@
+#include "app/KnobTravel.h"
 #include "engines/Prism.h"
 #include "gfx/HitFace.h"
 #include "gfx/PrismFace.h"
+#include "gfx/pages/FxPicture.h"
 #include "gfx/pages/Page.h"
 #include "gfx/scenes/Scene.h"
 
@@ -117,9 +119,59 @@ static void drawSoundLabel(Canvas& cv, const Ui& ui, uint32_t acc) {
     cv.text(F::kDisplay600_16, x, 95, v.c_str(), kDim, Align::Left, kLs06);
 }
 
-// A descriptor face (U02 #157). COLOUR draws its one-knob filter as the stage plays it (engines/Colour.cpp compile: left closes a low pass from
-// 20 kHz, right opens a high pass from 20 Hz, the centre is off) with the level, pan and sends under it. An engine's own faces are
-// gfx/PrismFace.cpp and gfx/HitFace.cpp; an engine with no row in either draws its eight knobs as columns.
+// COLOUR: the lane's tone, low to high, as the stage plays it (engines/Colour.h). LEVEL lifts or sinks all of it, DRIVE stands on it as the harmonics
+// it adds, and ENV's reach is the thin second curve: a bead rides from there back to the filter after each hit, at ENV DECAY's pace. BITS and RATE
+// break the curve into steps, DRIFT shows the two furthest hits. At the right: PAN on its rail, and the two sends as columns that light on a hit.
+static void drawColour(Canvas& cv, const UiFrameState& f, const int16_t* v, const Project& pj, uint32_t acc) {
+    namespace col = engines::colour;
+    constexpr int kCurveW = 770, kFlat = kMainTop + 116, kLow = kMainTop + kMainH + 4, kHigh = kMainTop + 24, kPerDb = 4;
+    constexpr int kSideX = 800, kSideRoom = 128, kPanY = kMainTop + 58, kColW = 50, kColTop = kMainTop + 100, kColH = 210;
+    constexpr float kEnvOct = 5.0f, kFell = 6.9f, kDriftDb = 1.5f, kDriftOct = 0.25f;   // engines/Colour.h's ENV, -60 dB in ENV DECAY, DRIFT's bounds
+    const FilterShape s(v[col::FILTER], v[col::RESO]);
+    const float level = (float)v[col::LEVEL] * 0.1f, reach = kEnvOct * (float)v[col::ENV] * 0.001f, drift = (float)v[col::DRIFT] * 0.001f;
+    const int stepY = 1 + v[col::BITS] * 30 / 1000, stepX = 1 + v[col::RATE] * 47 / 1000;
+    int16_t ys[kWidth + 1];
+    auto yOf = [&](float db) { const int y = kFlat - jr(db * kPerDb); return y < kHigh ? kHigh : y > kLow ? kLow : y; };
+    auto shape = [&](float oct, float db) {
+        for (int x = 0; x < kCurveW; ++x) {
+            const int y = yOf(s.db(hzAt((float)(x - x % stepX) / kCurveW), oct) + level + db);
+            ys[x] = (int16_t)(y - (y - kHigh) % stepY);
+        }
+    };
+    const uint32_t c = s.on ? acc : mix(kDim, acc, 120);
+    if (drift > 0.0f) for (int way = -1; way <= 1; way += 2) {   // count-ok: the furthest either way
+        shape(way * kDriftOct * drift, way * 3.0f * kDriftDb * drift);   // (the level three times over, or it is a hair)
+        cv.curve(0, ys, kCurveW, 2, mix(kScreenBg, acc, 150));
+    }
+    if (s.on && reach != 0.0f) {
+        shape(reach, 0.0f);
+        cv.curve(0, ys, kCurveW, 2, mix(kScreenBg, acc, 110));
+    }
+    shape(0.0f, 0.0f);
+    bristles(cv, 0, ys, kCurveW, (float)v[col::DRIVE] * 0.001f, kHigh, c);
+    cv.curve(0, ys, kCurveW, 4, c, kMainTop + kMainH, c, 0x26);
+    const bool hit = f.tp.playing != 0;
+    if (s.on && reach != 0.0f) {
+        const float env = hit ? expf(-kFell * (float)f.hitAgeMs / (float)(v[col::ENV_DECAY] > 0 ? v[col::ENV_DECAY] : 1)) : 1.0f;
+        const float at = acrossOf(s.hz) + reach * env / kOctavesShown;
+        cv.fill(jr((at < 0.0f ? 0.0f : at > 1.0f ? 1.0f : at) * (kCurveW - 14)), yOf(s.db(s.hz) + level) - 7, 14, 14, kWhite, 255, 7);
+    }
+    // PAN: where the lane sits between the speakers
+    cv.fill(kSideX, kPanY - 1, kSideRoom, 3, kTabLine);
+    cv.fill(kSideX + kSideRoom / 2 - 1, kPanY - 8, 2, 16, kDim);
+    cv.fill(kSideX + (kSideRoom - 20) * (v[col::PAN] + 1000) / 2000, kPanY - 10, 20, 20, acc, 255, 10);
+    // the sends, in slot order: what the hit throws into each
+    constexpr uint32_t kFlashMs = 140;
+    const int sends[cap::kSendSlots] = {v[col::DELAY], v[col::REVERB]};
+    for (int k = 0; k < cap::kSendSlots; ++k) {
+        const int x = kSideX + k * (kSideRoom - kColW), h = kColH * sends[k] / 1000;
+        cv.fill(x, kColTop, kColW, kColH, kStepOff, 255, 5);
+        if (h) cv.fill(x, kColTop + kColH - h, kColW, h, hit && f.hitAgeMs < kFlashMs ? mix(kWhite, acc, 120) : acc, 230, 5);
+        cv.text(F::kDisplay600_16, x + kColW / 2, kColTop + kColH + 6, sendName(pj, k), kDim, Align::Center, kLs02);
+    }
+}
+
+// A descriptor face (U02 #157). An engine's own faces are gfx/PrismFace.cpp and gfx/HitFace.cpp; an engine with no row in either draws its eight knobs as columns.
 static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Project& pj = ui.project();
     const Sound& so = pj.sounds[ui.part()];
@@ -148,28 +200,12 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
     for (int i = 1; i < kGridRows; ++i) cv.fill(0, T + H * i / kGridRows, W, 1, 0x241e19);
     Text t;
     if (page == kFaceColour || page == kFaceColourDeep) {
-        namespace col = engines::colour;
-        auto v = [&](int i) { return pos >= 0 ? lockValue(ui.pattern(), pos, (uint8_t)(kLockColour + i), so.colour[i]) : so.colour[i]; };
-        const int cut = v(col::FILTER);
-        const bool on = cut < -10 || cut > 10, hp = cut > 0;
-        const double fc = hp ? 20.0 * powf(2.0, 10.0 * cut * 0.001) : 20000.0 * powf(2.0, 10.0 * cut * 0.001);
-        const double q = 0.7071 * powf(2.0, 4.0 * v(col::RESO) * 0.001);
-        int16_t ys[kWidth + 1];
-        for (int x = 0; x < kWidth; ++x) {
-            const double hz = 20 * powf(1000, (double)x / W), r = hp ? fc / hz : hz / fc;   // a high pass is the low pass mirrored
-            const double m = on ? 1.0 / sqrt((1 - r * r) * (1 - r * r) + (r / q) * (r / q)) : 1.0;
-            const double db = 20 * log10f(m > 1e-4 ? m : 1e-4);
-            double y = H - 70 - (db + 40) * 4;
-            y = y < 24 ? 24 : y > H - 20 ? H - 20 : y;
-            ys[x] = (int16_t)(T + jr(y));
-        }
-        cv.curve(0, ys, kWidth, 3, on ? acc : kDim, T + H, on ? acc : kDim, 0x26);
-        if (on) t.add(hp ? "HP " : "LP ").num(jr(fc)).add(" Hz");
-        else t.add("FILTER OFF");
-        Text lv;
-        formatDisplay(lv, col::kParamDefs[col::LEVEL], v(col::LEVEL));
-        t.add("   LEVEL ").add(lv.c_str()).add("   ").add(sendName(pj, 0)).ch(' ').num((v(col::DELAY) + 5) / 10).add("%   ").add(sendName(pj, 1)).ch(' ').num((v(col::REVERB) + 5) / 10).ch('%');
-    } else {
+        int16_t v[engines::colour::kParams];
+        for (int i = 0; i < engines::colour::kParams; ++i) v[i] = (int16_t)(pos >= 0 ? lockValue(ui.pattern(), pos, (uint8_t)(kLockColour + i), so.colour[i]) : so.colour[i]);
+        drawColour(cv, f, v, pj, acc);
+        return;
+    }
+    {
         int nd = 0;
         const core::ParamDef* defs = engines::paramsOf(so.engine, &nd);
         int np = 0;
@@ -180,7 +216,7 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
             if (idx == engines::kNoParam || idx >= nd) continue;
             const core::ParamDef& d = defs[idx];
             const int val = pos >= 0 ? lockValue(ui.pattern(), pos, idx, so.params[idx]) : so.params[idx];
-            const double at = d.hi > d.lo ? (double)(val - d.lo) / (d.hi - d.lo) : 0.0;
+            const double at = travelOf(d, d.hi, val);
             const int cw = W / 8, h = jr((H - 120) * at);
             cv.fill(i * cw + 14, T + H - 40 - h, cw - 28, h > 2 ? h : 2, acc);
         }

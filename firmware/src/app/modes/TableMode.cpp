@@ -70,7 +70,7 @@ bool TableMode::key(Key k) {
         case Key::Clear: {   // the card leaves the hand; down on the table, it lifts first (on the bar while playing)
             const uint16_t id = pj.hand[cursor_];
             const CardDef* d = cardById(id);
-            if (!d) return true;
+            if (!d) { p_.say(Toast::NothingToClear); return true; }
             p_.undoing().name(d->name, true);
             if (d->slot != CardSlot::None && p_.transport().cards.idAt(d->slot) == id) p_.playHand(cursor_);
             pj.hand[cursor_] = kNoCard;
