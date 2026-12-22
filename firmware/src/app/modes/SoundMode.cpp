@@ -378,18 +378,21 @@ bool SoundMode::gap(const Bind& bd, float& g) const {
 float SoundMode::live(const Bind& bd) const {
     DescKnob k;
     if (bd.id != B::Param || p_.ps.page < kFaceEngine || p_.lockPos() >= 0 || !descKnob(p_.ps.page, bd.arg, k)) return -1.0f;
+    bool moved = false;
+    const float v = heard(*k.def, k.key, *k.value, moved);
+    return moved ? travelOf(*k.def, descHi(*k.def), (int)lroundf(v)) : -1.0f;
+}
+
+float SoundMode::heard(const core::ParamDef& def, int param, float v, bool& moved) const {
     const Sound& so = p_.sound();
     const engines::EngineDesc* d = engines::find(so.engine);
-    if (!d) return -1.0f;
-    float v = *k.value;
-    bool moved = false;
-    for (int i = 0; i < cap::kListenPoints; ++i) {
+    for (int i = 0; d && i < cap::kListenPoints; ++i) {
         const engines::ListenPoint& pt = d->listen[i];
-        if (!audio::listenLive(so.listens[i], pt) || (pt.knob[0] != k.key && pt.knob[1] != k.key)) continue;
-        v = engines::listenMoves(pt, *k.def, (uint8_t)k.key, v, p_.status().listenOut(p_.curSound(), i));
+        if (!audio::listenLive(so.listens[i], pt) || (pt.knob[0] != param && pt.knob[1] != param)) continue;
+        v = engines::listenMoves(pt, def, (uint8_t)param, v, p_.status().listenOut(p_.curSound(), i));
         moved = true;
     }
-    return moved ? travelOf(*k.def, descHi(*k.def), (int)lroundf(v)) : -1.0f;
+    return v;
 }
 
 float SoundMode::bar(const Bind& bd) const {
