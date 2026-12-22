@@ -64,6 +64,7 @@
   {"key": 7, "how": "press", "where": "DECK", "does": "a copy of the picked slot after it (an empty song: the Ground on show becomes slot 1)", "built": true},
   {"key": 7, "how": "SHIFT +", "where": "DECK", "does": "deal the Starter under the STARTER knob onto the picked slot's Ground (not the Ground that is playing)", "built": true},
   {"key": 7, "how": "press", "where": "FX", "does": "the desk: open the SLOTS row of the knob turned last; SLOTS: back to the desk", "built": true},
+  {"key": 7, "how": "press", "where": "WORLD", "does": "choose: the top knobs pick the world, its preset, its seed and the lane it hears; again: done, and a world no lane plays goes to the lane", "built": true},
   {"key": 4, "how": "press", "where": "anywhere", "does": "PRINT: what the lane played becomes its steps", "built": true},
   {"key": 4, "how": "press", "where": "anywhere", "does": "TEMP held: keep the turns made in this hold", "built": true},
   {"key": 9, "how": "press", "where": "anywhere", "does": "copy the lane's rhythm and steps (never its sound)", "built": true},
@@ -165,8 +166,8 @@
 "screens": {
   "SOURCE STEPS": ["SOURCE", "", "", "", "", "LENGTH", "PITCH", "BASE"],
   "SOURCE EUCLID": ["SOURCE", "HITS", "ROTATE", "", "", "LENGTH", "PITCH", "BASE"],
-  "SOURCE WORLD A": ["SOURCE", "COMBINE", "WORLD", "SEED", "", "LENGTH", "PITCH", "BASE"],
-  "SOURCE WORLD B": ["SOURCE", "COMBINE", "WORLD", "SEED", "", "LENGTH", "PITCH", "BASE"],
+  "SOURCE WORLD A": ["SOURCE", "COMBINE", "CHANNEL", "", "", "LENGTH", "PITCH", "BASE"],
+  "SOURCE WORLD B": ["SOURCE", "COMBINE", "CHANNEL", "", "", "LENGTH", "PITCH", "BASE"],
   "SOURCE FOLLOW": ["SOURCE", "LANE", "", "", "", "LENGTH", "PITCH", "BASE"],
   "SOURCE PHRASE": ["SOURCE", "KIND", "PHRASE", "ROTATE", "RATE", "LENGTH", "PITCH", "BASE"],
   "PROJECTS EXPORT": ["", "", "", "", "ROW", "EXPORTS", "EXPORT", ""],

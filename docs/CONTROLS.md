@@ -8,8 +8,8 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | Page | Face | Lane | Top row | Bottom row |
 |---|---|---|---|---|
 | HOME | HOME | any | TEMPO · SWING · ENERGY · MAIN | ROOT · LEVEL · LENGTH · FILTER |
-| WORLD | WORLD A | any | — · — · — · — | CYCLE · MISCHIEF · QUANTIZE · *CHANNEL* |
-| WORLD | WORLD B | any | — · — · — · — | CYCLE · MISCHIEF · QUANTIZE · *CHANNEL* |
+| WORLD | WORLD A | any | WORLD · *PRESET* · SEED · *HEARS* | CYCLE · MISCHIEF · QUANTIZE · *CHANNEL* |
+| WORLD | WORLD B | any | WORLD · *PRESET* · SEED · *HEARS* | CYCLE · MISCHIEF · QUANTIZE · *CHANNEL* |
 | SOURCE | SOURCE | any | SOURCE · HITS · ROTATE · — | — · LENGTH · PITCH · *BASE* |
 | STEP | STEPS | any | ROOT · LENGTH · HITS · ROTATE | NOTE · VELOCITY · GATE · PROB |
 | STEP | TRACKER | any | VELOCITY · GATE · PROB · *IN SCALE* | NOTE · OCTAVE · CHORD · *INVERSION* |

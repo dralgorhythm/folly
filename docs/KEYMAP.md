@@ -35,6 +35,7 @@ The device's messages say what happened; this page says how. Every page key open
 | three bars | press | DECK | a copy of the picked slot after it (an empty song: the Ground on show becomes slot 1) |
 | three bars | SHIFT + | DECK | deal the Starter under the STARTER knob onto the picked slot's Ground (not the Ground that is playing) |
 | three bars | press | FX | the desk: open the SLOTS row of the knob turned last; SLOTS: back to the desk |
+| three bars | press | WORLD | choose: the top knobs pick the world, its preset, its seed and the lane it hears; again: done, and a world no lane plays goes to the lane |
 | ▷ | press | anywhere | the page's face after (a page of one face: the lane after) |
 | ▷ | press | HOME | the Ground after |
 | ▷ | SHIFT + | STEP | the cursor on one step |

@@ -37,6 +37,7 @@
 #include "gfx/Canvas.h"
 #include "gfx/Screen.h"
 #include "gfx/TrackerLayout.h"
+#include "worlds/Registry.h"
 #include "LaneEd.h"
 #include <functional>
 
@@ -859,7 +860,7 @@ static void testLaneTrack() {   // HOME's track of a lane a world plays (B7): th
     LaneHead h{};
     h.source = SRC_WORLD;
     h.len = 16;
-    auto track = [&](const HitRing& r) { LaneTrack t; trackOf(r, 2, h, 1, t); return t; };
+    auto track = [&](const HitRing& r) { LaneTrack t; trackOf(r, 2, h, 1, false, t); return t; };
     auto places = [](const LaneTrack& t) { int n = 0; for (uint8_t v : t.at) n += v != 0; return n; };
     HitRing ring;
     ring.restart();
@@ -5654,7 +5655,36 @@ static void testWorldPage() {
     ok(r.ui->face() == 1 && r.val(7) == "GRAIN", "another lane selected: the page follows its slot (lane 5 taps B on GRAIN)");
     // an empty slot: nothing to turn, and the page says so
     makeDefaultProject(*r.pj);
-    ok(r.label(0) == "-" && r.cell(0).dis, "no world in the slot: its knobs are off");
+    ok(r.label(0) == "WORLD" && r.val(0) == "NONE" && r.cell(1).dis, "no world in the slot: the top knobs choose one (B10)");
+    r.turn(0, 1);
+    r.key(Key::Ok);
+    ok(r.label(0) == "RATE" && r.pj->grounds[r.tp.pat].lanes[r.ui->sel()].source == SRC_WORLD, "chosen, three bars gives it to the lane and brings its own knobs");
+    r.key(Key::SongK);
+    ok(r.pj->grounds[r.tp.pat].lanes[r.ui->sel()].source != SRC_WORLD, "UNDO gives the lane its steps back");
+}
+
+// A world picked on WORLD from an empty slot and given to the lane sounds within two bars of PLAY, whichever it is (B10)
+static void testPickedWorldPlays() {
+    for (int w = 1; w <= worlds::places(); ++w) {
+        Rig r;
+        HitRing ring;
+        r.seq->setHitRing(&ring);
+        r.sv.seq = r.seq;
+        r.ui->layerDown(2); r.ui->layerUp(2);
+        r.key(Key::Osc1);
+        for (int i = 0; i < w; ++i) r.turn(0, 1);
+        r.key(Key::Ok);
+        const LaneHead& l = r.pj->grounds[r.tp.pat].lanes[2];
+        const char* name = worlds::atPlace(w)->name;
+        ok(l.source == SRC_WORLD && r.pj->grounds[r.tp.pat].worlds[0].type == worlds::atPlace(w)->id, std::string("the lane plays ") + name);
+        const int before = ring.count(2);
+        r.key(Key::Play);
+        for (int b = 0; b < 2 * 760; ++b) r.seq->process(128, r.sv.now);   // two bars at 118 BPM, in blocks at 48 kHz
+        ok(ring.count(2) > before, std::string(name) + " sounds on the lane it was given to");
+        r.key(Key::Stop);
+        for (int i = 0; i < w + 1 && l.source == SRC_WORLD; ++i) r.key(Key::SongK);
+        ok(l.source != SRC_WORLD, std::string("UNDO takes ") + name + " off the lane");
+    }
 }
 
 static void testFrameSnapshot() {
@@ -5847,6 +5877,7 @@ int main() {
     testPartClosesLock();
     testFrameSnapshot();
     testWorldPage();
+    testPickedWorldPlays();
     testPasteHoldsAudio();
     testFx();
     testFxCost();
