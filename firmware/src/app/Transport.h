@@ -9,6 +9,7 @@
 #include "app/Cards.h"
 #include "app/Kit.h"
 #include "app/Temp.h"
+#include "core/Cold.h"
 #include "core/Landing.h"
 
 namespace app {
@@ -109,10 +110,27 @@ struct Transport {
     volatile uint32_t landed = 0;
     // Counted a lane when the song row sets its mute: nobody's gesture, so UNDO takes it as it is and never brings it back.
     volatile uint8_t rowMuted[cap::kLanes] = {};
+    // The song leaves the mutes as it found them: a bit per lane whose mute is the song row's now, and what each was before (songMutesHome).
+    // A flip by hand takes the lane back from the song.
+    volatile uint16_t songMutes = 0, songMuteWas = 0;
 };
 
 // Whether lane `lane`, muted or not, is heard: a solo decides for every lane while there is one.
 inline bool laneHeard(uint32_t solo, int lane, bool muted) { return solo ? (solo >> lane & 1) != 0 : !muted; }
+
+// What lane `lane`'s mute is without the song row's.
+inline uint8_t ownMute(const Project& pj, const Transport& tp, int lane) {
+    return tp.songMutes >> lane & 1 ? (uint8_t)(tp.songMuteWas >> lane & 1) : pj.sounds[lane].mute;
+}
+// The lanes the song row muted or unmuted go back. The interrupt's when a song stops; the main loop's, audio held, when the project goes.
+DBOY_COLD inline void songMutesHome(Project& pj, Transport& tp) {
+    for (int l = 0; l < cap::kLanes; ++l) {
+        if (!(tp.songMutes >> l & 1)) continue;
+        pj.sounds[l].mute = ownMute(pj, tp, l);
+        tp.rowMuted[l] = (uint8_t)(tp.rowMuted[l] + 1);
+    }
+    tp.songMutes = 0;
+}
 
 // A mute flip (or an odd number of them) on lane `lane` is posted and has not landed: the lane will change at its step line.
 inline bool mutePending(const Transport& tp, int lane) { return ((uint8_t)(tp.muteFlips[lane] - tp.muteLanded[lane]) & 1) != 0; }
