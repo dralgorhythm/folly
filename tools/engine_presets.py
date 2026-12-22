@@ -9,7 +9,7 @@ content/engines/*.PRS what it bakes to (version 2 card files, app/PresetFile.h: 
     tools/engine_presets.py kits           the kit lints E3 E4 E5 below, every finding listed (check counts them against "kit_bar")
     tools/engine_presets.py kits alts      propose each kit's alternates (E2) into content/kits/factory.json "alts": a starting point to listen to
     tools/engine_presets.py trim           rewrite each preset's COLOUR LEVEL in the data so its loudness sits on its role's target (E4)
-    tools/engine_presets.py --self-test    planted faults are each reported
+    tools/engine_presets.py --self-test    planted faults are each reported (check --self-test: both, a third of the time)
 
 The engines are read through tests/build/preset_lab (tests/engines/preset_lab.cpp: `cmake --build tests/build --target preset_lab`), so the
 tool never parses C++. A preset (each a dict in "presets"):
@@ -246,10 +246,17 @@ def measure(items, ms, wav_dir=None):
     return res
 
 
+SONG_LEVELS = {}   # a sound's level in this run: the presets are asked for by E4, by the kits' lints and by the self-test, and measured once
+
+
 def song_levels(recs):
     """{tag: LUFS} of records, each on its role's phrase through the whole instrument (tools/phrase_level.py): what E4, the kits' level and `trim` go by."""
-    return phrase_level.measure([dict(tag=t, unit=r["engine"], role=r["role"], voices=r["voices"], values=r["v"], colour=r["colour"],
-                                      files=[(r["sample"], sample_path(r["sample"]))] if r["sample"] else []) for t, r in recs.items()], takes=5)
+    sounds = {t: dict(unit=r["engine"], role=r["role"], voices=r["voices"], values=r["v"], colour=r["colour"],
+                      files=[(r["sample"], sample_path(r["sample"]))] if r["sample"] else []) for t, r in recs.items()}
+    keys = {t: json.dumps(s, sort_keys=True) for t, s in sounds.items()}
+    new = {k: dict(sounds[t], tag=k) for t, k in keys.items() if k not in SONG_LEVELS}
+    SONG_LEVELS.update(phrase_level.measure(list(new.values()), takes=5) if new else {})
+    return {t: SONG_LEVELS[k] for t, k in keys.items()}
 
 
 def sweep_colour(s, r, data, colour, loud):
@@ -689,6 +696,8 @@ def self_test():
 
 
 def main(argv):
+    if argv == ["check", "--self-test"]:   # both, measuring each sound once
+        return cmd_check() | self_test()
     if argv[:1] == ["check"]:
         return cmd_check()
     if argv[:1] == ["gen"]:

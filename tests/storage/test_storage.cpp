@@ -143,6 +143,7 @@ static void testCache() {
     for (auto& b : broken) {
         size_t bad = 0;
         for (uint32_t seed : {1u, 2u, 3u, 4u}) {
+            if (bad) break;   // found: what this run is for
             sd::Faults f;
             f.seed = seed;
             f.evictPercent = 30;

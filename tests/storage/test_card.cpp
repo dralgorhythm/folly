@@ -259,7 +259,9 @@ static void testSaves() {
     CHECK(problems(true) == 0);
 }
 
-// One sweep: an operation run with the power cut after each of its sectors in turn. judge() looks at what the next start finds.
+// One sweep: an operation run with the power cut after each of its sectors in turn. judge() looks at what the next start finds. Inside a long run of
+// neighbouring sectors (a file's body) one place is like the next, so there it is cut only now and then; at every edge, where a body, the file
+// table and a folder follow each other, at each sector.
 template <class Op, class Judge>
 static long sweep(const sd::Image& base, Op op, Judge judge) {
     sd::restore(base);
@@ -268,8 +270,15 @@ static long sweep(const sd::Image& base, Op op, Judge judge) {
     sd::resetCounts();
     op();
     const long sectors = sd::stats.sectorsWritten;
+    const std::vector<uint32_t> order(sd::order().end() - sectors, sd::order().end());
+    const auto inBody = [&](long cut) {
+        if (cut < 3 || cut + 3 > sectors) return false;
+        for (long i = cut - 2; i < cut + 3; ++i) if (order[(size_t)i] != order[(size_t)i - 1] + 1) return false;
+        return true;
+    };
     long runs = 0;
-    for (long cut = 0; cut <= sectors; cut += (cut < 60 || cut > sectors - 60) ? 1 : 37) {
+    for (long cut = 0; cut <= sectors; ++cut) {
+        if ((inBody(cut) || (cut >= 60 && cut <= sectors - 60)) && cut % 37) continue;
         for (int kind = 0; kind < 3; ++kind) {
             sd::restore(base);
             sd::Faults f;

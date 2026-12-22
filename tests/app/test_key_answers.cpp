@@ -48,7 +48,8 @@ struct Spot { Place place; int face; bool playing; int lane = kLane; };
 void pass(Rig& r, uint32_t ms) { r.sv.now += ms; r.ui->tick(); }
 
 void open(Rig& r, const Spot& at) {
-    makeDemo(*r.pj);
+    dealDemo(*r.pj);
+    r.sv.readsWork = false;
     handDeal(r);
     if (at.place == Place::Deck && at.face >= 1) for (int i = 0; i < 2; ++i) rowSlotInsert(*r.pj, i, i);   // (a song to act on; an empty one: ctest take)
     if (at.place == Place::Deck && at.face == 2) rowEventAdd(*r.pj, 0, 4, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 1, 0, 1});   // (and a change in it)

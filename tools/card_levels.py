@@ -55,8 +55,9 @@ def card_files():
     return out
 
 
-def trims():
-    """({preset id: trim}, {(engine namespace, row): trim}) as measured: how far each sits under its role's target at LEVEL 0."""
+def trims(have=None):
+    """({preset id: trim}, {(engine namespace, row): trim}) as measured: how far each sits under its role's target at LEVEL 0. With `have` (the
+    trims the data holds) one take each, and the five that `gen` goes by only for a sound that is then over half the tolerance off."""
     import engine_presets as ep
     if not os.path.exists(BANKS):
         sys.exit("card_levels: FAILED: no content/data/banks/BANKS.NPK (tools/check_all.sh bakes it)")
@@ -77,16 +78,23 @@ def trims():
         if i.isdigit():
             e = engs[ns.upper()]
             add((ns, i), r.lower(), e["id"], 3 if r in ("Chord", "Pad") else 1, e["presets"][int(i)]["v"], flat)   # (a row has no voices: a chord's)
-    loud = phrase_level.measure(sounds, takes=5)
-    t = {k: max(TRIM[0], min(TRIM[1], int(round((targets[r] - loud[k]) * 2)) * 5)) for k, r in role.items()}
+    def of(loud):
+        return {k: max(TRIM[0], min(TRIM[1], int(round((targets[role[k]] - x) * 2)) * 5)) for k, x in loud.items()}
+    t = of(phrase_level.measure(sounds, takes=1 if have else 5))
+    if have:
+        off = [s for s in sounds if abs(have.get(s["tag"], 9999) - t[s["tag"]]) > TOL * 5]
+        t.update(of(phrase_level.measure(off, takes=5)) if off else {})
     return {k: v for k, v in t.items() if isinstance(k, str)}, {k: v for k, v in t.items() if isinstance(k, tuple)}
 
 
 def main(argv):
     if argv not in (["gen"], ["check"]):
         sys.exit(__doc__)
-    card, rows = trims()
     src = open(PARAMS).read()
+    have = json.load(open(LEVELS)) if argv == ["check"] else {}
+    if have:
+        have.update({(ns, i): int(t) for ns, _, i, _, t in ROW.findall(src) if i.isdigit() and t})
+    card, rows = trims(have)
     if argv == ["gen"]:
         order = sorted(card, key=int)
         open(LEVELS, "w").write("{\n" + ",\n".join('  "%s": %d' % (k, card[k]) for k in order) + "\n}\n")
@@ -98,7 +106,6 @@ def main(argv):
         print("card_levels: %d card presets and %d built-in rows on their role's level" % (len(card), len(rows)))
         return 0
     errs = []
-    have = json.load(open(LEVELS))
     for k, t in card.items():
         if k not in have or abs(have[k] - t) > TOL * 10:
             errs.append("preset %s: trim %s, measured %d (0.1 dB)" % (k, have.get(k), t))

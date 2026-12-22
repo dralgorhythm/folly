@@ -37,24 +37,21 @@ const Case kCases[] = {
     {"PRISM filter", core::unit::Prism, Key::Flt2, {}},
 };
 
-std::vector<uint16_t> scene(Rig& r) {
+void scene(Rig& r, std::vector<uint16_t>& px) {   // into the caller's pixels: a walk makes thousands of these
     static uint8_t arena[192 * 1024];
-    static uint16_t strip[gfx::kWidth * 20];
     gfx::Canvas cv(arena, sizeof arena);
     r.ui->settle();
     gfx::drawScreen(cv, *r.ui);
-    std::vector<uint16_t> px;
-    for (int y = kFrom; y < kTo; y += 20) {
-        cv.raster(strip, y, 20);
-        px.insert(px.end(), strip, strip + gfx::kWidth * 20);
-    }
-    return px;
+    px.resize((size_t)(kTo - kFrom) * gfx::kWidth);
+    for (int y = kFrom; y < kTo; y += 20) cv.raster(px.data() + (size_t)(y - kFrom) * gfx::kWidth, y, 20);
 }
 
 // Turns `knob` from its low end to its high end, a click at a time. `v` is where its value lives.
 int climb(Rig& r, const char* name, const char* param, int knob, int16_t& v, int lo, int hi, bool list) {
     v = (int16_t)lo;
-    std::vector<uint16_t> was = scene(r);
+    r.sv.readsWork = false;
+    std::vector<uint16_t> was, now;
+    scene(r, was);
     int clicks = 0, still = 0, firstStill = 0, lastStill = 0;
     while (v < hi && clicks < kMostClicks) {
         const int before = v;
@@ -64,7 +61,7 @@ int climb(Rig& r, const char* name, const char* param, int knob, int16_t& v, int
         r.ui->tick();
         if (v == before) break;
         ++clicks;
-        std::vector<uint16_t> now = scene(r);
+        scene(r, now);
         lastStill = now == was;
         if (lastStill) { ++still; if (clicks == 1) firstStill = 1; }
         was.swap(now);
@@ -157,7 +154,7 @@ int behind(const Page& p, int knob) {
             if (a.from >= 0) lo = a.from;
         }
         s.params[at] = (int16_t)(i == 0 ? lo : i == 1 ? lo + (hi - lo + 2) / 3 : hi);
-        seen[i] = scene(r);
+        scene(r, seen[i]);
         seen[i].resize((size_t)(kWords - kFrom) * gfx::kWidth);
         bool fresh = true;
         for (int j = 0; j < i; ++j) fresh = fresh && seen[i] != seen[j];

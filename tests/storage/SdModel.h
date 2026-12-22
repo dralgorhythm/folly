@@ -54,6 +54,7 @@ void saveImage(const char* path);
 struct Image { std::vector<uint8_t> bytes; long id = 0; };
 Image copy();
 void restore(const Image& to);
+const std::vector<uint32_t>& order();   // the sectors written since the last copy or restore, in order
 bool same(const Image& as);        // the whole card, byte by byte
 
 // A blank FAT32 volume on the card, in a partition, the way a card is sold. Nothing of FatFs is used for it.

@@ -53,7 +53,7 @@ Deleting a project removes both files, the older one first: a power cut between 
 - The cache rules: dirty lines evicted during transfers, lines fetched ahead. Each rule is also taken away, and that run has to fail. The old driver, run by hand on the same workload, fails every time.
 - Failed, hung, rejected and late transfers: reported, and nothing is written until the card is started again. After each of 60 refused writes across a save, the next save works without a restart.
 - A start writes nothing, byte for byte.
-- A power cut across each kind of save, with the sector at the cut torn at a random byte, or the last acknowledged sector lost, and a second cut during the repair: no save lost, and the card goes on saving. A naive save goes through the same sweep and has to lose projects, so the sweep is known to see them.
+- A power cut across each kind of save, with the sector at the cut torn at a random word, or the last acknowledged sector lost, and a second cut during the repair: no save lost, and the card goes on saving. A naive save goes through the same sweep and has to lose projects, so the sweep is known to see them.
 - A wider attack on an earlier state of this code, 1.2 million cuts with every sector, 22 ways of tearing and second cuts: with the sector at the cut landing or not, and up to 8 acknowledged sectors lost, nothing was lost. It found the folder fault above. A tear inside a sector can cost a refusal: the card then needs a computer's disk check, though no save was lost. Tearing a whole sector or flash page of a folder or the FAT does lose saves, as the promise above says.
 - The check refuses the real damaged card, passes a card macOS formatted and filled, and still refuses the damaged card with its bad entries made to look valid.
 
