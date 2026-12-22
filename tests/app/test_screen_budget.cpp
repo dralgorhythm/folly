@@ -63,7 +63,7 @@ const std::vector<View>& budgetViews() {
         {"SONG roll", [](Rig& r) {
             makeDemo(*r.pj);
             for (int i = 0; i < 4; ++i) app::rowSlotInsert(*r.pj, i, i);
-            r.key(Key::Glob);
+            r.key(Key::Glob); r.key(Key::Right);   // (the double ring opens on TABLE)
         }, nullptr},
         // LISTEN: four needles swinging the whole of their reach, each on a source of its own kind (here the numbers are the test's, not the engine's)
         {"LISTEN meters", [](Rig& r) {
@@ -74,6 +74,16 @@ const std::vector<View>& budgetViews() {
         }, [](Rig& r, int f) {
             for (int i = 0; i < 4; ++i) r.sv.listenNow[i] = (float)((f + i * 7) % 60) / 59.0f * (float)r.pj->sounds[0].listens[i].depth / 1000.0f;
         }},
+        {"MIX pump", [](Rig& r) { for (int i = 1; i < kSounds; ++i) r.sound(i).colour[engines::colour::DUCK] = 600; r.key(Key::Mixer); }, nullptr},   // nine faders pushed down by the kick
+        // COLOUR and FX's two sends on a lane that plays: a bead rides the envelope back, the echoes and the tail light as they sound
+        {"COLOUR hits", [](Rig& r) {
+            namespace col = engines::colour;
+            int16_t* c = r.sound(0).colour;
+            c[col::FILTER] = -550; c[col::RESO] = 450; c[col::ENV] = 500; c[col::DRIVE] = 600; c[col::DELAY] = 400; c[col::REVERB] = 700;
+            r.key(Key::Grit);
+        }, nullptr},
+        {"FX echoes", [](Rig& r) { r.fxRow(FxMode::ROW_SEND_A); r.ui->turn(2, 60); }, nullptr},
+        {"FX tail", [](Rig& r) { r.fxRow(FxMode::ROW_SEND_B); }, nullptr},
         // HARMONY: eight ninth chords a bar each, so a bar line moves the panel, the pad and the keys at once
         {"HARMONY keys", [](Rig& r) {
             Progression& pg = r.pj->grounds[0].prog;

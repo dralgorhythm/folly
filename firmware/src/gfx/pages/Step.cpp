@@ -134,7 +134,7 @@ static void drawNotes(Canvas& cv, const Ui& ui, const TransportView& tp, int ene
         if (!st.on && s0 + c != ui.cursor()) { cv.fill(line + 6, noteY(notes[0]) - 1, 26, 3, kOffText, 255, 1); continue; }
         const int hits = ln.arp.mode ? 1 : ratchet(st.c), each = kPitch / hits, gate = st.c.gate * kPitch / 32;
         const int w = hits > 1 ? clampi(gate, 6, each) - 3 : clampi(gate, 10, kCols * kPitch) - 6;   // (a ratchet's hit is no longer than its share)
-        const int nudged = line + st.c.micro * kPitch / cap::kTicksPerStep, seen = kColX + 10 - (hits - 1) * each - w, x = nudged < seen ? seen : nudged;
+        const int nudged = line + st.c.micro * kPitch / cap::kTicksPerStep, seen = kColX - w / 2, x = nudged < seen ? seen : nudged;   // (the first step, early: half of it stays on the field)
         const int loud = 6 + st.c.vel * 18 / 127, h = n > 1 ? loud * 2 / 3 : loud, top = noteY(notes[n - 1]) - h / 2;
         const uint32_t col = s0 + c == ph ? mix(kWhite, lc, 150) : mix(lc, kScreenBg, 90 + st.c.vel * 165 / 127);   // sounding: it lights up
         if (st.c.micro) {   // off its line: the line it left, and how far
@@ -158,14 +158,23 @@ static void drawNotes(Canvas& cv, const Ui& ui, const TransportView& tp, int ene
                 if (out || !always) cv.stroke(hx, y, w, h, 2, out ? mix(lc, kScreenBg, 110) : lc, true, 255, 3);
             }
         }
-        // why it may not sound, over the note (under it where there is no room): its chance, when it plays
-        Text why[2];   // count-ok: the two
-        int lines = 0;
-        if (st.c.prob < 100) why[lines++].num(st.c.prob).ch('%');
-        if (st.c.cond != COND_ALWAYS) condName(why[lines++], st.c.cond);
-        constexpr int kLineH = 20;
-        const int above = top - 2 - lines * kLineH, y0 = above >= kTop ? above : top + h + 2, tx = x > kColX ? x + 4 : kColX + 4;
-        for (int k = 0; k < lines; ++k) cv.text(F::kMono400_16, tx, y0 + k * kLineH, why[k].c_str(), out ? kDim : kInk);
+        // why it may not sound: when it plays, over the note (under it where there is no room); its chance there too, or beside the note when both
+        constexpr int kLineH = 20, kChanceW = 40;
+        const int over = top - 2 - kLineH, y0 = over >= kTop ? over : top + h + 2, tx = x > kColX ? x + 4 : kColX + 4;
+        const bool when = st.c.cond != COND_ALWAYS;
+        if (when) {
+            Text t;
+            condName(t, st.c.cond);
+            cv.text(F::kMono400_16, tx, y0, t.c_str(), out ? kDim : kInk);
+        }
+        if (st.c.prob < 100) {
+            const int end = x + (hits - 1) * each + w;
+            Text t;
+            t.num(st.c.prob).ch('%');
+            if (!when) cv.text(F::kMono400_16, tx, y0, t.c_str(), out ? kDim : kInk);
+            else if (end + kChanceW <= line + kPitch) cv.text(F::kMono400_16, end + 4, top + h / 2 - kLineH / 2, t.c_str(), out ? kDim : kInk);
+            else cv.text(F::kMono400_16, tx, y0 == over ? top + h + 2 : y0 + kLineH, t.c_str(), out ? kDim : kInk);
+        }
     }
     cv.popClip();
     // the foot: what each step that plays is called

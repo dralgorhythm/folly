@@ -30,7 +30,15 @@ class FxRepeat {
     void reset();                     // forgets what was recorded (main loop only: it writes the whole ring)
     void stop() { want_ = stop_ = OFF; wantT_ = false; xf_ = 0; }   // at once, with no fade (a model change)
     bool looping() const { return stop_ != OFF || xf_ > 0; }
-    static int stopOf(int amount);    // the knob's stop (either side)
+    static constexpr int kDead = 10;    // the knob's rest at the centre, as COLOUR's FILTER (engines/Colour.cpp)
+    static constexpr int kFull = 1000;  // the knob's end
+    // the knob's stop (either side); here, so the FX page draws the slices without the stage
+    static int stopOf(int amount) {
+        if (amount < 0) amount = -amount;
+        if (amount <= kDead) return OFF;
+        const int s = QUARTER + (amount - kDead - 1) * (STOPS - QUARTER) / (kFull - kDead);
+        return s >= STOPS ? STOPS - 1 : s;
+    }
     static bool tripletOf(int amount);   // left of the centre: the stop's triplet
     int sliceLen() const { return len_; }
 
