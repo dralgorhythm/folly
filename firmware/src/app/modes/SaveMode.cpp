@@ -9,6 +9,14 @@ namespace app {
 
 static const char kSaveChars[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-.()+#'";
 
+char nameChar(char c, int d) {
+    const int n = (int)sizeof(kSaveChars) - 1;
+    int i = 0;
+    while (i < n && kSaveChars[i] != c) ++i;
+    if (i == n) i = 0;   // a character not in the list (cannot be typed, but a loaded name may have one)
+    return kSaveChars[((i + d) % n + n) % n];
+}
+
 void SaveMode::bindings(Bind b[8]) const {
     setBind(b, 0, SvCursor); setBind(b, 1, SvChar); setBind(b, 2, SvCat); setBind(b, 3, SvMode); setBind(b, 4, SvTarget); setBind(b, 5, SvVoices); setBind(b, 6, SvPart);
 }
@@ -112,12 +120,7 @@ void SaveMode::open() {
 }
 
 void SaveMode::stepChar(int d) {
-    const int n = (int)sizeof(kSaveChars) - 1;
-    int i = 0;
-    while (i < n && kSaveChars[i] != name_[cur_]) ++i;
-    if (i == n) i = 0;   // a character not in the list (cannot be typed, but a loaded name may have one)
-    i = ((i + d) % n + n) % n;
-    name_[cur_] = kSaveChars[i];
+    name_[cur_] = nameChar(name_[cur_], d);
     edited_ = true;
     armUntil_ = 0;
     p_.dirty();

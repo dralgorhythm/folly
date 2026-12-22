@@ -10,6 +10,9 @@ namespace app {
 // SAVE PRESET (SHIFT + OK in BROWSE or on the sound pages): the part's sound goes to the card as a new preset or over the one it was loaded from. The name
 // being typed, the cursor in it, the category, whether it replaces and the replace's two-press arming are its view-state. The arrows edit the name, OK
 // saves, L cancels, and nothing else reaches the project from here: key() swallows the rest.
+// The character `d` steps on from `c` in the ones a name can have (a character not among them counts as the first, a space).
+char nameChar(char c, int d);
+
 class SaveMode final : public ModeController {
    public:
     // this mode's own knobs (Bind::id): its vocabulary, read by nobody else. They start at B::Mode, past the shared tags (Binding.h)

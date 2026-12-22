@@ -249,6 +249,7 @@
     X(NoCard, "NO CARD IN THE SLOT") \
     X(PresetNotSaved, "PRESET NOT SAVED") \
     X(NoPresetsHere, "NO PRESETS HERE") \
+    X(NotTheLoadedSong, "NOT THE LOADED SONG") \
     X(CloseLockFirst, "CLOSE THE LOCK FIRST: TAP ITS STEP") \
     X(NameNeedsALetter, "NAME NEEDS A LETTER") \
     X(PresetGone, "PRESET TO REPLACE GONE") \

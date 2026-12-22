@@ -1149,6 +1149,28 @@ void Ui::keepWork(uint32_t now) {
     }
 }
 
+// The song's name, if no slot has it; else with the first number from 2 that none has (PORCH LIGHT, PORCH LIGHT 2, PORCH LIGHT 3).
+void Ui::copyName(Str<16>& out) const {
+    const auto taken = [&](const char* name) {
+        SlotInfo si;
+        for (int i = 0; i < kCardSlots; ++i) if (cardSlots_.info(i, si) && !strcmp(si.name, name)) return true;
+        return false;
+    };
+    out.add(pj_.name);
+    if (!taken(out.c_str())) return;
+    int stem = out.size();   // the name without the number it may have already
+    while (stem > 0 && out.s[stem - 1] >= '0' && out.s[stem - 1] <= '9') --stem;
+    if (stem == out.size() || stem < 2 || out.s[stem - 1] != ' ') stem = out.size(); else --stem;
+    for (int n = 2; n <= kCardSlots + 1; ++n) {
+        Str<8> tail;
+        tail.ch(' ').num(n);
+        out.clear();
+        for (int k = 0; k < stem && k < (int)sizeof(pj_.name) - 1 - tail.size(); ++k) out.ch(pj_.name[k]);
+        out.add(tail.c_str());
+        if (!taken(out.c_str())) return;
+    }
+}
+
 void Ui::saveSlot() {
     if (slot_ < 0) {   // on one of the firmware's own: a song goes to the first empty slot
         int to = 0;
@@ -1163,9 +1185,9 @@ void Ui::saveSlot() {
     SlotInfo prev;
     const bool had = cardSlots_.info(i, prev);
     Str<16> name;
-    if (had && !(other && pj_.name[0])) name.add(prev.name);
-    else if (other) name.add(pj_.name);   // (a song that replaces another keeps its own name)
-    else if (undo_.beside.slot < 0 && undo_.beside.slot != kNoSlot) name.add(pj_.name);   // one of the firmware's own keeps its name in its first slot
+    // a song keeps its name wherever it goes; a copy beside one of that name gets a number
+    if (pj_.name[0] && strcmp(pj_.name, "PROJECT")) { if (had) name.add(pj_.name); else copyName(name); }
+    else if (had) name.add(prev.name);
     else name.add("PROJECT ").num(i + 1);
     memset(pj_.name, 0, sizeof(pj_.name));
     memcpy(pj_.name, name.c_str(), name.size() < (int)sizeof(pj_.name) - 1 ? (size_t)name.size() : sizeof(pj_.name) - 1);

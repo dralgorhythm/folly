@@ -74,8 +74,7 @@ bool ListenMode::describe(const Bind& bd, int, Cell& c) const {
     c.label.add("FROM");   // (its sample mode, which SHIFT turns, is drawn under the column)
     fromName(listenFrom(l), c.value);
     c.bar = listenFrom(l) / (float)(kListenFroms - 1);
-    c.idle = l.depth == 0;
-    return true;
+    return true;   // (never greyed, DEPTH at 0 or not: it is the knob a column starts with)
 }
 
 float ListenMode::bar(const Bind& bd) const {

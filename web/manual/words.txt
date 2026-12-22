@@ -160,6 +160,8 @@ OK: A reminder: the three bars load the sound.
 SCROLLING: A reminder, not a knob: scrolling plays the sound.
 
 [PROJECTS]
+CURSOR: Which letter of the song's name to change. It works on the song you are in.
+CHARACTER: Changes that letter. Save the song to keep its new name.
 ROW: Moves along the shelf: DEMO, the new songs, your songs, then EXPORT.
 GROUND: Which Ground to export.
 EXPORT: What to make: a WAV, stems, or a MIDI file.
@@ -555,6 +557,7 @@ CardWriteFailed: Your song is still in memory. Do not switch off: try again, or 
 NoCard: Put the card in, then switch off and on.
 PresetNotSaved: The card refused. Check that it is not full.
 NoPresetsHere: Nothing fits. Turn {{knob:SOUNDS/ROLE}} or {{knob:SOUNDS/ENGINE}} to ALL.
+NotTheLoadedSong: You can only name the song you are in. Load or save it first.
 CloseLockFirst: A step's lock is open. Tap that step to close it.
 NameNeedsALetter: Give the sound a name with at least one letter in it.
 PresetGone: The sound you were replacing is not on the card now. Save it as a new one.

@@ -1268,6 +1268,34 @@ static void testNoteKeys() {
     ok(on == 1 && note == 4, "playing with REC: the note is written where it fell (" + std::to_string(on) + " steps, note " + std::to_string(note) + ")");
 }
 
+// A song has a name of its own (release review B12): copies are numbered, and the song in memory is renamed on its row
+static void testSongNames() {
+    Rig r;
+    const auto name = [&](int slot) { SlotInfo si; return r.sv.slotInfo(slot, si) ? std::string(si.name) : std::string("-"); };
+    snprintf(r.pj->name, sizeof r.pj->name, "PORCH LIGHT");
+    for (int i = 0; i < 3; ++i) { r.memory(i); r.saves(); }
+    ok(name(0) == "PORCH LIGHT" && name(1) == "PORCH LIGHT 2" && name(2) == "PORCH LIGHT 3", "copies are numbered: " + name(0) + ", " + name(1) + ", " + name(2));
+    r.memory(2); r.saves();
+    ok(name(2) == "PORCH LIGHT 3", "saved again where it is, it keeps its name: " + name(2));
+    snprintf(r.pj->name, sizeof r.pj->name, "FIFTEEN LETTERS");
+    r.memory(3); r.saves(); r.memory(4); r.saves();
+    ok(name(3) == "FIFTEEN LETTERS" && name(4) == "FIFTEEN LETTE 2", "a long one makes room for its number: " + name(4));
+    // rename
+    r.memory(4);
+    ok(r.label(0) == "CURSOR" && r.label(1) == "CHARACTER" && !r.cell(0).dis, "on the loaded song's row the name can be typed");
+    r.turn(0, 14); for (int k = 0; k < 80 && r.val(1) != "SPACE"; ++k) r.turn(1, -1);
+    ok(std::string(r.pj->name) == "FIFTEEN LETTE", "a last character turned to a space leaves the name shorter: '" + std::string(r.pj->name) + "'");
+    r.turn(1, 1);
+    ok(std::string(r.pj->name) == "FIFTEEN LETTE A", "and past the end it grows again: '" + std::string(r.pj->name) + "'");
+    r.saves();
+    ok(name(4) == "FIFTEEN LETTE A", "saving keeps it: " + name(4));
+    r.memory(1);
+    const std::string was = r.pj->name;
+    ok(r.cell(0).dis && r.cell(1).dis, "another row's name cannot be typed");
+    r.turn(1, 3);
+    ok(was == r.pj->name && has(r.toast(), "NOT THE LOADED SONG"), "and it says why: " + r.toast());
+}
+
 static void testProjectFile() {
     Rig r;
     r.harmony(); ok(r.ui->mode() == Mode::Info && r.label(0) == "KEY" && r.label(1) == "SCALE", "HARMONY: T1 KEY, T2 SCALE");
@@ -5739,6 +5767,7 @@ int main() {
     testHarmony();
     testHarmonyHold();
     testNoteKeys();
+    testSongNames();
     testProjectFile();
     testDeleteSlot();
     testFactoryProjects();

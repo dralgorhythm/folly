@@ -4,6 +4,7 @@
 #include "app/MidiMap.h"
 #include "app/Panel.h"
 #include "app/Cards.h"
+#include "app/modes/SaveMode.h"
 #include "audio/Sounds.h"
 
 namespace app {
@@ -23,6 +24,7 @@ void ProjectMode::bindings(Bind b[8]) const {
         setBind(b, 4, BD::PartVoices, row_ - 1); setBind(b, 5, BD::PartPrio, row_ - 1);   // the lane's sound's setup, off MIX since design 5 (C4)
         return;
     }
+    if (!exportRow()) { setBind(b, 0, NameAt); setBind(b, 1, NameChar); }
     setBind(b, 4, CardSlot);
     if (exportRow()) { setBind(b, 5, ExportSong); setBind(b, 6, ExportKindB); }
 }
@@ -32,6 +34,13 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
     switch (bd.id) {
         case ExportSong: c.label.add("GROUND"); c.value.ch('G').num(p_.exportSession().song() + 1); return true;   // (songs left the model: a Ground plays once)
         case ExportKindB: { static const char* const kKinds[kExportKinds] = {"WAV", "STEMS", "MIDI FILE"}; c.label.add("EXPORT"); c.value.add(kKinds[p_.exportSession().kind()]); return true; }
+        case NameAt: case NameChar:   // (named as SAVE PRESET's)
+            c.label.add(bd.id == NameAt ? "CURSOR" : "CHARACTER");
+            if (!names()) { c.value.ch('-'); c.dis = true; c.why = Toast::NotTheLoadedSong; return true; }
+            if (bd.id == NameAt) c.value.num(cur_ + 1).ch('/').num(kNameLen);
+            else if (pj.name[cur_] > ' ') c.value.ch(pj.name[cur_]);
+            else c.value.add("SPACE");
+            return true;
         case CardSlot: {
             SlotInfo si;
             if (p_.slot_ >= kCardSlots) { c.label.add("ROW"); c.value.add("EXPORT"); return true; }
@@ -63,9 +72,22 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
     }
 }
 
+bool ProjectMode::names() const { return !info() && !exportRow() && p_.slot_ >= 0 && p_.undoing().beside.slot == p_.slot_; }
+
 bool ProjectMode::apply(const Bind& bd, int d) {
     const int sg = signOf(d);
     switch (bd.id) {
+        case NameAt: if (names()) cur_ = clampi(cur_ + sg, 0, kNameLen - 1); return true;
+        case NameChar: {
+            if (!names()) return true;
+            char* s = p_.project().name;
+            int n = (int)strnlen(s, kNameLen);
+            while (n <= cur_) s[n++] = ' ';   // (typed past its end)
+            s[cur_] = nameChar(s[cur_], d);
+            while (n > 0 && s[n - 1] == ' ') --n;
+            memset(s + n, 0, (size_t)(kNameLen + 1 - n));
+            return true;
+        }
         case CardSlot: p_.slot_ = clampi(p_.slot_ + sg, kDemoRow, kCardSlots); return true;   // (kCardSlots: the EXPORT row)
         case ExportSong: p_.exportSession().setSong(clampi(p_.exportSession().song() + sg, 0, kGrounds - 1)); return true;
         case ExportKindB: p_.exportSession().setKind(clampi(p_.exportSession().kind() + sg, 0, kExportKinds - 1)); return true;
@@ -80,6 +102,7 @@ bool ProjectMode::apply(const Bind& bd, int d) {
 
 bool ProjectMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     switch (bd.id) {
+        case NameAt: if (!names()) return false; value = cur_; lo = 0; hi = kNameLen - 1; return true;
         case ExportSong: value = p_.exportSession().song(); lo = 0; hi = kGrounds - 1; return true;
         case ExportKindB: value = p_.exportSession().kind(); lo = 0; hi = kExportKinds - 1; return true;
         case CardSlot: value = p_.slot_; lo = kDemoRow; hi = kCardSlots; return true;
