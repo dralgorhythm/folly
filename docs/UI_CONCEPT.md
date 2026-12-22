@@ -248,7 +248,8 @@ the next step plays the part's normal sound again.
 | 19 | PLAY: Euclid hits filled, tapped-on steps hollow, tapped-off hits crossed. |
 | 20 | SHIFT stays where it is; on value knobs it means coarse, on setup knobs (T3 PLAYED BY, T4 TYPE) "really do it", and those knobs are marked SHIFT. |
 
-**Wording:** PATTERN means only the P1-P4 container (all 10 lanes and their steps). The rhythm a lane's LENGTH, HITS and ROTATE produce is
+**Wording:** GROUND (G1 to G16) is the container: all 10 lanes and their steps. The screen never calls it a pattern or P1; below, "pattern" is
+the concept's older word for it. The rhythm a lane's LENGTH, HITS and ROTATE produce is
 the **Euclid rhythm**. The view that edits one lane's steps is STEP (there is no "pattern mode").
 
 ## 7. Patterns, songs and the project file (mockup version 15)

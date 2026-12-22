@@ -61,6 +61,21 @@ class PadStamp {
     std::atomic<uint32_t> at_{0};
 };
 
+// Whether an expander still has something to tell, from the level of its interrupt line (#74): it holds the line low from a change until it is read, so
+// a pass that sees it low owes a read, whatever became of the edge. A read that found nothing new and left the line low means a line stuck low, not a key:
+// that one waits for the sweep, or it would be read every pass.
+class PadLine {
+   public:
+    bool owes(bool low) {
+        if (!low) stuck_ = false;
+        return low && !stuck_;
+    }
+    void read(bool changed, bool lowAfter) { stuck_ = lowAfter && !changed; }
+
+   private:
+    bool stuck_ = false;
+};
+
 // Converts a DWT cycle stamp to the audio block it lands in and the sample inside it (core/InputEvent.h), when the queue drains.
 // Wired by main.cpp once the audio side stamps each block's start cycle (S12, #133); until then there is none and block and frame stay 0.
 using BlockClock = uint32_t (*)(uint32_t cycles, uint16_t* frame);
@@ -120,6 +135,9 @@ class Input {
     bool armed_[3] = {};            // an interrupt was seen; pendingSince_ is when
     int failures_ = 0;              // consecutive failed reads: the bus is reset after a few (the stock keyboard_resetI2C)
     uint32_t lastPoll_ = 0;
+#if DBOY_KEY_LEVEL
+    PadLine line_[kPads];
+#endif
     uint32_t activityMs_ = 0;
     bool dark_ = false, wakeAsked_ = false;
     bool ok_[3] = {};
