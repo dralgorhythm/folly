@@ -594,6 +594,7 @@ void cardScene(uint16_t id) {
     cardPj.rowLoop = false;
     for (int i = 0; i < kCardSlots; ++i) app::rowSlotInsert(cardPj, i, 0);
     app::rowEventAdd(cardPj, 1, 0, core::Landing{core::LandKind::CardLand, core::LandGrid::Step, 0, 0, id});
+    delete cardInst;   // (stress.card's, when this is stress.replay: the emulated board has no room for one more)
     cardInst = new audio::Instrument;
     cardInst->init(44100.0, cardPj, cardTp, stressLib);
     cardTp.startRow = 0;
