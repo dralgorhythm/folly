@@ -92,6 +92,11 @@ target_include_directories(song_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firm
 with_engines(song_test)
 target_compile_options(song_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME song COMMAND song_test)
+add_executable(take_test app/test_take.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES})
+target_include_directories(take_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(take_test)
+target_compile_options(take_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME take COMMAND take_test)
 
 # The firmware's screen drawn on the host (PPM files), to compare with the mockup's reference shots.
 add_executable(render_screens app/render_screens.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES})
