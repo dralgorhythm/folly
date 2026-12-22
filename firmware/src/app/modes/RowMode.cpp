@@ -82,7 +82,15 @@ bool RowMode::apply(const Bind& bd, int d) {
     }
     if (bd.id == GroundBars || bd.id == GroundPace) {   // (one field each, read by the sequencer at its step lines)
         Ground& g = pj.grounds[ground()];
-        if (bd.id == GroundBars) g.bars = (uint8_t)clampi(g.bars + d, 1, cap::kGroundBars);
+        if (bd.id == GroundBars) {
+            const int was = g.bars, now = clampi(g.bars + d, 1, cap::kGroundBars);
+            if (now != was) {
+                if (pj.moves.n) p_.undoing().wide();   // (the song's knob moves are numbered again)
+                const AudioHold hold(p_.engine());
+                g.bars = (uint8_t)now;
+                if (const int lost = rowGroundBars(pj, ground(), was)) p_.say(Toast::ChangesFellOff, lost);
+            }
+        }
         else if (d > 0) {   // OWN: what is heard now becomes the Ground's, so nothing jumps
             if (g.bpm == kFollowBpm) g.bpm = pj.bpm;
             if (g.swing == kFollowSwing) g.swing = pj.swing;

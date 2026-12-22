@@ -554,6 +554,38 @@ static void testRowFace() {
 // once in a hand, no Starters), a lane key or OK plays the card with no hold, CLEAR takes it out of the hand (lifting it first), the right
 // arrow shows the song, and UNDO takes a hand edit back.
 // M5, M6: the song face's bottom row turns the picked slot's Ground: BARS, and TEMPO SONG or OWN (tempo and swing together).
+// L5: BARS turned after a take. A change keeps its time round and its place in it; one past the new end goes and is counted.
+static void testBarsMoveChanges() {
+    Rig r;
+    makeNewProject(*r.pj);
+    Project& pj = *r.pj;
+    pj.grounds[0].bars = 2;
+    pj.grounds[1].bars = 2;
+    rowSlotInsert(pj, 0, 0); pj.row[0].times = 4;
+    rowSlotInsert(pj, 1, 1); pj.row[1].times = 2;
+    const auto mute = [](int lane, int v) { return core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, (uint8_t)lane, 0, (uint16_t)v}; };
+    rowEventAdd(pj, 0, 3, mute(1, 1));     // 1st time round, bar 1
+    rowEventAdd(pj, 0, 99, mute(2, 1));    // 4th time round, step 3
+    rowEventAdd(pj, 0, 117, mute(3, 1));   // 4th time round, bar 2, step 5
+    rowEventAdd(pj, 1, 40, mute(4, 1));    // the other Ground's
+    const SongKnob k{core::kNoUnit, MoveKind::Energy, 0, 0};
+    moveSet(pj.moves, moveOf(0, 70, k, 2));   // 3rd time round, step 6
+    moveSet(pj.moves, moveOf(0, 90, k, 1));   // 3rd time round, bar 2
+    const auto steps = [&] { std::string v; for (int i = 0; i < pj.nRowEvents; ++i) v += std::to_string(pj.rowEvents[i].slot) + ":" + std::to_string(pj.rowEvents[i].step) + " "; for (int i = 0; i < pj.moves.n; ++i) v += "m" + std::to_string(pj.moves.v[i].step) + " "; return v; };
+    r.key(Key::Glob); r.key(Key::Right);
+    ok(r.label(5) == "BARS G1", "(the song face, slot 1's Ground)");
+    r.turn(5, 1);
+    ok(steps() == "0:3 0:147 0:165 1:40 m102 m122 ", "three bars: each change is in the same time round, at the same place: " + steps());
+    r.turn(5, -2);
+    ok(steps() == "0:3 0:51 1:40 m38 " && has(r.toast(), "2 CHANGES FELL OFF"), "one bar: the two in bar 2 are gone and the panel counts them: " + steps() + r.toast());
+    Project* was = new Project(pj);
+    sanitize(pj, nullptr);
+    ok(!memcmp((void*)&pj, (void*)was, sizeof(Project)), "and both lists are still valid ones");
+    delete was;
+    r.key(Key::SongK);
+    ok(steps() == "0:3 0:99 0:117 1:40 m70 m90 " && pj.grounds[0].bars == 2, "UNDO takes the turn back, changes and knob moves with the bars: " + steps());
+}
+
 static void testGroundPace() {
     Rig r;
     makeNewProject(*r.pj);
@@ -7100,6 +7132,7 @@ int main() {
     testRowFace();
     testTableFace();
     testGroundPace();
+    testBarsMoveChanges();
     testMint();
     testUndoWaits();
     testThrowsEnd();

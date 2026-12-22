@@ -107,6 +107,38 @@ inline int rowSlotClear(Project& pj, int s) {
     memset(&pj.rowEvents[pj.nRowEvents], 0, sizeof(RowEvent) * (size_t)n);
     return n;
 }
+// Ground `g` was `was` bars long and has its bars now (L5): in every slot that plays it, a change and a knob move keep their time round and
+// their place in it, so what was heard on the 4th time round still is. One whose place is past the Ground's new end goes: returns how many.
+// (One past its slot's last time round stays past it.) Audio held: the sequencer reads both lists at its step lines.
+inline int rowGroundBars(Project& pj, int g, int was) {
+    const uint32_t from = (uint32_t)was * cap::kStepsPerBar, to = (uint32_t)pj.grounds[g].bars * cap::kStepsPerBar;
+    if (from == to || !from) return 0;
+    const auto place = [&](uint8_t slot, uint16_t& step) {   // false: it fell off
+        if (slot >= pj.rowLen || pj.row[slot].ground != g) return true;
+        const uint32_t round = step / from, in = step % from;
+        if (in >= to) return false;
+        step = (uint16_t)(round * to + in);
+        return true;
+    };
+    int k = 0;
+    for (int i = 0; i < pj.nRowEvents; ++i) {
+        RowEvent e = pj.rowEvents[i];
+        if (place(e.slot, e.step)) pj.rowEvents[k++] = e;
+    }
+    int lost = pj.nRowEvents - k;
+    memset((void*)&pj.rowEvents[k], 0, sizeof(RowEvent) * (size_t)(pj.nRowEvents - k));
+    pj.nRowEvents = (uint16_t)k;
+    MoveList& l = pj.moves;
+    k = 0;
+    for (int i = 0; i < l.n; ++i) {
+        SongMove m = l.v[i];
+        if (place(m.slot, m.step)) l.v[k++] = m;
+    }
+    lost += l.n - k;
+    memset((void*)&l.v[k], 0, sizeof(SongMove) * (size_t)(l.n - k));
+    l.n = (uint16_t)k;
+    return lost;
+}
 inline void rowEventRemove(Project& pj, int i) {
     if (i < 0 || i >= pj.nRowEvents) return;
     memmove(&pj.rowEvents[i], &pj.rowEvents[i + 1], sizeof(RowEvent) * (size_t)(pj.nRowEvents - i - 1));
@@ -115,8 +147,8 @@ inline void rowEventRemove(Project& pj, int i) {
 }
 
 // Clamp the row to a valid one (Model.cpp's sanitize calls it): idempotent, and a valid row comes out byte-identical. A change in no
-// slot, or of a kind this build knows and a row cannot hold, goes. One past its slot's end stays (a Ground made shorter and then longer
-// again gets it back) and plays nothing meanwhile. Order is restored without moving equal changes past each other.
+// slot, or of a kind this build knows and a row cannot hold, goes. One past its slot's end stays and plays nothing (a slot played
+// fewer times and then more again gets it back; BARS on the song page moves each change with its time round, rowGroundBars). Order is restored without moving equal changes past each other.
 inline void sanitizeRow(Project& pj) {
     if (pj.rowLen > cap::kRowSlots) pj.rowLen = cap::kRowSlots;
     if (pj.nRowEvents > cap::kRowEvents) pj.nRowEvents = cap::kRowEvents;
