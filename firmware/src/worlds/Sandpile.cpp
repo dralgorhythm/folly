@@ -194,9 +194,13 @@ void emit(WorldOut& out, uint8_t ch, int vel, uint8_t value, int rank) {
     out.hits[out.n++] = WorldHit{ch, (uint8_t)(vel > 127 ? 127 : vel < 1 ? 1 : vel), value, (uint8_t)(rank < cap::kRanks ? rank : cap::kRanks - 1)};
 }
 
-// The cells just toppled join the avalanche's (a new one starts clean).
+// The cells just toppled join the avalanche's path at its front, and the rest of it is a wave older (a new avalanche starts clean).
 void sweep(State& s, bool fresh) {
-    for (int r = 0; r < kSide; ++r) s.swept[r] = (uint8_t)((fresh ? 0 : s.swept[r]) | s.fell[r]);
+    for (int r = 0; r < kSide; ++r) {
+        const uint8_t lo = fresh ? 0 : s.wakeLo[r], hi = fresh ? 0 : s.wakeHi[r];
+        s.wakeLo[r] = (uint8_t)((lo ^ hi) | s.fell[r]);   // 3 to 2, 2 to 1, and 1 stays
+        s.wakeHi[r] = (uint8_t)((lo & hi) | s.fell[r]);
+    }
 }
 
 // One release hit: `group` waves of the real pile.
@@ -214,6 +218,7 @@ void fire(State& s, WorldOut& out) {
     sweep(s, !s.hitNo);
     s.toppled = (uint16_t)(s.toppled + sum.cells > 65535 ? 65535 : s.toppled + sum.cells);
     s.grains = (uint16_t)(s.grains - sum.lost);
+    if (!s.hitNo) s.began = band(s.toppled);
     s.dust = 0;
     // shaped by cells against the busiest hit, and faded to half across the release so it decays, never cuts
     const int fade = s.hitsLeft > 1 || s.hitNo ? 2 * (s.hitNo + s.hitsLeft - 1) : 0;   // twice the last hit's number
@@ -376,6 +381,7 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
                 if (!s.toppled) s.hitNo = 0;
                 s.toppled = (uint16_t)(s.toppled + w.cells);
                 s.grains = (uint16_t)(s.grains - w.lost);
+                if (!s.hitNo) s.began = band(s.toppled);
                 s.dust = 0;
                 const int loud = kPeakBase + s.toppled / 2;
                 emit(out, band(s.toppled), loud * w.cells / (w.cells + 2) + kWaveFloor, column(w, s.n), s.hitNo);

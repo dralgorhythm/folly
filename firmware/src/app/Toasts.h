@@ -88,6 +88,7 @@
     X(ChangesKept, "# CHANGES KEPT")                        \
     X(SongMade, "SONG MADE: # SLOTS")                       \
     X(SongFullLost, "SONG FULL: # LOST")                    \
+    X(RecWritesThese, "REC WRITES THESE")                    \
     X(RecWritesSteps, "REC WRITES STEP LANES")              \
     X(RecDeviceOnly, "REC: DEVICE ONLY")                    \
     X(Recorder, "RECORDER")                                 \
@@ -96,6 +97,9 @@
     X(PrintedLocksLost, "PRINTED, # LOCKS LOST")            \
     X(PhrasePrinted, "PHRASE PRINTED")                      \
     /* phrases (the SOURCE page) */                         \
+    X(NameKept, "@ KEPT")                                   \
+    X(NameReplaced, "@ REPLACED")                           \
+    X(KeptLocksLost, "KEPT, # LOCKS LOST")                  \
     X(PhraseTableFull, "PHRASE TABLE FULL")                 \
     /* cards and harmony */                                 \
     X(StartersMakeGrounds, "STARTERS MAKE GROUNDS")         \
@@ -240,6 +244,8 @@
     X(NoSamplesOnCard, "NO SAMPLES ON CARD")                \
     X(NeedsArpMode, "NEEDS AN ARP MODE")                    \
     X(NeedsChord, "NEEDS A CHORD")                          \
+    X(ArpSplitsStep, "ARP SPLITS THE STEP")                 \
+    X(HitsFirst, "TURN HITS FIRST")                         \
     X(ArpPlaysChord, "ARP PLAYS THE CHORD")                 \
     X(NeedsMidiChannel, "NEEDS A MIDI CHANNEL")             \
     X(LineInOnly, "LINE IN ONLY")                           \

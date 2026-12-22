@@ -302,6 +302,14 @@ inline bool stepPlays(const Ground& g, int lane, int i, bool fill) {
     return euclidHit(h.len, k, h.euR, i % h.len) != on;
 }
 
+// The hits HITS counts: a STEPS lane's written ones, else the Euclid rhythm's.
+int laneHits(const Ground& g, int lane);
+// Lane `lane` as a Euclid rhythm of `k` hits. Written steps make way for it (kept, they would flip its hits), and it starts where the first of them was;
+// every step plays when it is hit, and keeps its note, velocity and gate. The caller holds the audio.
+void spreadHits(Ground& g, int lane, int k);
+// The lane's steps one place on (dir 1) or back (-1), round its length, each with its locks. The caller holds the audio.
+void turnSteps(Ground& g, int lane, int dir);
+
 // Key <-> what it names, given the lane's engine. lockParam: false for a step extra (lockStep gives it, else -1). lockKeyOf: -1 when the
 // unit is neither `engine` nor COLOUR, or the index is past what a sound holds.
 bool lockParam(uint8_t key, UnitId engine, core::ParamId* out);
@@ -507,6 +515,11 @@ constexpr uint8_t metricRank(int stepInBar) {
     return stepInBar % cap::kStepsPerBar == 0 ? 0 : stepInBar % (cap::kStepsPerBar / 4) == 0 ? 1 : stepInBar % 2 == 0 ? 2 : 3;
 }
 static_assert(metricRank(0) == 0 && metricRank(4) == 1 && metricRank(6) == 2 && metricRank(7) == 3 && metricRank(16) == 0, "bar, beat, eighth, sixteenth");
+// A phrase made from a lane's own steps (design 15). Its id is kOwnPhraseId0 + k (k < cap::kOwnPhrases) and its name MINE k + 1: it lives in this
+// project alone, so scrolling never pushes it out of the table.
+constexpr uint16_t kOwnPhraseId0 = 0xff00;
+constexpr bool isOwnPhrase(uint16_t id) { return id >= kOwnPhraseId0 && id < kOwnPhraseId0 + cap::kOwnPhrases; }
+uint16_t nextOwnPhrase(const Project& pj);           // the id for a new one: a free one, else the first that no lane plays (it is replaced); 0: all are played
 bool phraseInUse(const Project& pj, uint16_t id);    // a lane of some Ground plays it (SRC_PHRASE with that id)
 // The slot that holds `ph` now: its own (same id: overwritten), a free one, or one no lane plays. -1: every slot is played (nothing changes).
 int keepPhrase(Project& pj, const Phrase& ph);

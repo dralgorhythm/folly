@@ -88,7 +88,7 @@ enum BindFlag : uint16_t {
     BF_WRAP = 2,        // past one end it goes round to the other
     BF_PLACE = 4,       // the panel shows where it sits between its limits (Ui::knobPlace)
     BF_PART = 8,        // a knob each sound has: the label ends with its lane's name, the cell has its colour
-    BF_STEP_EDIT = 16,  // it edits the cursor's step: in STEP's tracker the first turn begins the edit
+    BF_STEP_EDIT = 16,  // it edits the cursor's step: on an empty one the first turn puts a note there
     BF_RELISTEN = 32,   // the REC input listens again with the new setting
     BF_PCT = 64,        // shown with a % after it
     BF_SGN = 128,       // shown with its sign

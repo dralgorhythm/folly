@@ -48,7 +48,7 @@ void drawBrowse(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             s.sub.add(roleDesc((uint8_t)s.role).name);
             if (presetEngine(it) != core::unit::Cathode) s.sub.add("  ").add(engineName(presetEngine(it)));   // (CATHODE's go unmarked)
             for (int k = 0; k < kSounds; ++k)
-                if (ui.browseLoaded(k) == it && !samplerOf(pj, k)) { s.tag.add(s.tag.empty() ? "ON L" : " L").num(k + 1); s.on = true; }
+                if (!samplerOf(pj, k) && ui.browseOn(k, it)) { s.tag.add(s.tag.empty() ? "ON L" : " L").num(k + 1); s.on = true; }
         }
         s.col = roleColour(s.role);
         return true;
