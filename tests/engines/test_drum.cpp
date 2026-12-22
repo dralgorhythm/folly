@@ -88,10 +88,10 @@ static std::vector<float> throughNeutralColour(const std::vector<float>& x) {
 }
 
 static void testPreset(const Bound& b, bool update) {
-    const drum::Preset* pr = drum::findPreset(b.name);
+    const int16_t* pr = presetValues(drum::kDesc, b.name);
     CHECK(pr != nullptr);
     if (!pr) return;
-    const int16_t* v = pr->v;
+    const int16_t* v = pr;
     const int n = ms(2000);
     const std::vector<float> x = throughNeutralColour(enginehost::hitOnce(drum::kDesc, v, n));
     const double tail = tailOf(v);
@@ -149,7 +149,7 @@ static void testPreset(const Bound& b, bool update) {
 
 // The listen points move what they name, and nothing breaks at the ends of their range.
 static void testListens() {
-    const int16_t* v = drum::findPreset("TOM")->v;
+    const int16_t* v = presetValues(drum::kDesc, "TOM");
     const int n = ms(600);
     enginehost::Lane up(drum::kDesc, v);
     up.mod.listen[0] = 1.0f;   // PITCH +1 octave
@@ -172,23 +172,23 @@ static void testListens() {
 
 // Two lanes' noise differ (per-lane seed); shedding rung 0 drops the kick's click and keeps the body.
 static void testLanesAndShed() {
-    const int16_t* v = drum::findPreset("SNARE")->v;
+    const int16_t* v = presetValues(drum::kDesc, "SNARE");
     enginehost::Lane a(drum::kDesc, v, 0), b(drum::kDesc, v, 1);
     const std::vector<float> x = enginehost::play(a, {{0, 127, 60}}, ms(100)), y = enginehost::play(b, {{0, 127, 60}}, ms(100));
     double d = 0;
     for (size_t i = 0; i < x.size(); ++i) d = std::fmax(d, std::fabs((double)x[i] - y[i]));
     CHECK(d > 0.05);
-    enginehost::Lane k(drum::kDesc, drum::findPreset("KICK")->v);
+    enginehost::Lane k(drum::kDesc, presetValues(drum::kDesc, "KICK"));
     const float before = drum::kDesc.cost(k.patch);
     drum::kDesc.shed(k.patch, 1);
     CHECK(drum::kDesc.cost(k.patch) < before);
     const std::vector<float> z = enginehost::play(k, {{0, 127, 60}}, ms(300));
     CHECK(allClean(z));
-    CHECK(centroid(z, ms(200)) < centroid(enginehost::hitOnce(drum::kDesc, drum::findPreset("KICK")->v, ms(300)), ms(200)));   // the click went
+    CHECK(centroid(z, ms(200)) < centroid(enginehost::hitOnce(drum::kDesc, presetValues(drum::kDesc, "KICK"), ms(300)), ms(200)));   // the click went
 }
 
 static void testColour() {
-    const std::vector<float> x = enginehost::hitOnce(drum::kDesc, drum::findPreset("SNARE")->v, ms(400));
+    const std::vector<float> x = enginehost::hitOnce(drum::kDesc, presetValues(drum::kDesc, "SNARE"), ms(400));
     const double c0 = centroid(x, ms(200));
     auto run = [&](std::initializer_list<std::pair<int, int16_t>> set, std::vector<float>& l, std::vector<float>& r) {
         int16_t v[colour::kParams];
@@ -300,7 +300,7 @@ static void testColourIdle() {
     v[colour::FILTER] = -400; v[colour::RESO] = 900; v[colour::DRIVE] = 300; v[colour::RATE] = 200;
     colour::Patch p;
     colour::compile(v, kSr, p);
-    const std::vector<float> hit = enginehost::hitOnce(drum::kDesc, drum::findPreset("SNARE")->v, ms(300));
+    const std::vector<float> hit = enginehost::hitOnce(drum::kDesc, presetValues(drum::kDesc, "SNARE"), ms(300));
     const int tail = ms(2000), n = (int)hit.size() + tail;
     // reference: zeros fed through the stage; idle: nullptr after the hit
     colour::State a, b;

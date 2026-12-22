@@ -63,7 +63,7 @@ enum EngineFlag : uint8_t { kChords = 1, kOneObject = 2, kNeedsSamples = 4, kMon
 
 // An engine's presets (its kPresets table), read without knowing how long its rows are: worlds/World.h's `preset` and `presets` in one member,
 // because a World's row is one fixed size and an engine's is as long as its parameter list. Built only by presetRows(), which checks the
-// layout. A row's position is for walking the list, never stored: files and kits store a preset id (app/Params.cpp pins id to row) or a name.
+// layout. The rows are constants, so a pointer from name() or values() may be kept. A row's position is for walking the list, never stored: files and kits store a preset id (app/Params.cpp pins id to row) or a name.
 struct PresetRows {
     const void* first = nullptr;
     uint16_t    rowBytes = 0;
