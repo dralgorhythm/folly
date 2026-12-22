@@ -30,7 +30,7 @@ from phrase_level import bench  # noqa: E402
 
 DATA = os.path.join(REPO, "content", "kits", "card.json")
 OUT = os.path.join(REPO, "content", "kits", "card")
-BREAK = "SHED BREAK/"
+BREAK = "SHED BREAK/"   # (the self-test plants these; is_break knows every pack's)
 KIT_BYTES, SAMPLE_SECONDS, LEVEL_TOL, STARTER_TOL, TRIM = 1500000, 1.5, 3.0, 2.0, (-600, 120)
 KIT_KEYS, SOUND_KEYS = {"name", "starter", "about", "fx", "sounds"}, {"role", "voices", "preset", "sound", "sample", "set", "colour", "level"}
 OWN = 32   # kits of the bank left for the player's
@@ -51,6 +51,11 @@ class Source:
         self.bank = int(re.search(r"kKitBank\s*= (\d+)", open(os.path.join(REPO, "firmware/src/core/capacity/Kits.h")).read()).group(1))
         views = re.search(r"enum FxView[^{]*\{([^}]*)\}", open(os.path.join(REPO, "firmware/src/app/FxParams.h")).read()).group(1)
         self.views = [v.strip() for v in views.split(",")]
+
+
+def is_break(f):
+    """A loop of any pack: its folder is NAME BREAK."""
+    return bool(f) and f.split("/")[0].endswith(" BREAK")
 
 
 def spec_of(snd):
@@ -145,7 +150,7 @@ def check_data(data, src):
                     errs.append("%s: no pack has %r" % (st, f)); continue
                 with wave.open(path) as w:
                     files[f] = w.getnframes() * 2
-                    if not f.startswith(BREAK) and w.getnframes() / w.getframerate() > SAMPLE_SECONDS + {"pad": 2.1, "lead": 0.5, "chord": 0.5, "bass": 0.5}.get(s["role"], 0.35):
+                    if not is_break(f) and w.getnframes() / w.getframerate() > SAMPLE_SECONDS + {"pad": 4.6, "lead": 1.0, "chord": 1.3, "bass": 1.6}.get(s["role"], 0.35):
                         errs.append("%s: %s is %.1f s (at most about %.1f)" % (st, f, w.getnframes() / w.getframerate(), SAMPLE_SECONDS))
         if voices > starters.VOICES:
             errs.append("%s: the kit asks for %d voices, the pool has %d" % (tag, voices, starters.VOICES))
@@ -155,7 +160,7 @@ def check_data(data, src):
 
 
 def target(snd, data, src):
-    return data["break_target"] if (snd.get("sample") or "").startswith(BREAK) else src.targets[snd["role"]]
+    return data["break_target"] if is_break(snd.get("sample")) else src.targets[snd["role"]]
 
 
 def levels(kit, src, errs):

@@ -289,7 +289,11 @@
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Flash Flood", "line": "It was only drizzling an hour ago.", "plain": "Aftershock on A and Sandpile on B over a fast break. 168 BPM."},
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Night Shift", "line": "The last machine never got the memo.", "plain": "Loom on A, Traffic on B, a rumbling kick. 134 BPM, straight."},
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Platform Two", "line": "Mind the gap. It minds you back.", "plain": "Traffic on A for wood, Fireflies on B for hats. 130 BPM."},
-  {"suit": "Starter", "slot": "", "bars": 0, "name": "Sunday Radio", "line": "Somebody else's record. Your spoon.", "plain": "Tombola on A for crackle, Constellation on B. 86 BPM, swung."}
+  {"suit": "Starter", "slot": "", "bars": 0, "name": "Sunday Radio", "line": "Somebody else's record. Your spoon.", "plain": "Tombola on A for crackle, Constellation on B. 86 BPM, swung."},
+  {"suit": "Starter", "slot": "", "bars": 0, "name": "Mirror Ball", "line": "Everybody is someone else for a song.", "plain": "Four on the floor, slapped bass, Fireflies on A. 120 BPM."},
+  {"suit": "Starter", "slot": "", "bars": 0, "name": "Fire Exit", "line": "Prop it open. Let the noise out.", "plain": "Cowbell, growling bass, Loom on A for tambourine. 128 BPM."},
+  {"suit": "Starter", "slot": "", "bars": 0, "name": "Couples Only", "line": "Slow enough to hold on. Not that slow.", "plain": "Late bass, worn keys, Constellation on A. 104 BPM, swung."},
+  {"suit": "Starter", "slot": "", "bars": 0, "name": "Blown Fuse", "line": "It was loud. Then it was dark. Then loud.", "plain": "Distorted slap bass, fuzz organ, Traffic on A. 122 BPM."}
 ],
 "errors": {
   "ShowAgain": " AGAIN PLAYS THE DEMO",
@@ -366,7 +370,7 @@
   "undos": 256,
   "amps": 2,
   "song slots": 30,
-  "starters": 20,
+  "starters": 24,
   "hand": 10,
   "own cards": 8,
   "card moves": 6
