@@ -5265,17 +5265,21 @@ static void testFactoryProjects() {
 
     Rig r;
     r.memory();
-    r.turn(4, -1); ok(r.ui->slot() == kEmptyRow && r.val(4) == "EMPTY SONG", "ROW goes on past slot 1 to the empty song: " + r.val(4));
+    r.ui->keyDown(Key::Shift); r.turn(4, -1); r.ui->keyUp(Key::Shift);
+    ok(r.ui->slot() == kEmptyRow && r.val(4) == "EMPTY SONG", "SHIFT + ROW: from slot 1 to the empty song in one: " + r.val(4));
+    r.turn(4, -1); ok(r.ui->slot() == kDemoRow, "it is next to DEMO, however many Starters there are");
+    r.turn(4, kNewRow + 3 - kDemoRow); r.ui->keyDown(Key::Shift); r.turn(4, -1); r.ui->keyUp(Key::Shift); ok(r.ui->slot() == kEmptyRow, "and one from any Starter");
+    r.turn(4, -r.ui->slot());
     {
         Rig e;
         e.pj->grounds[2].bpm = 99;
-        e.memory(); e.turn(4, -1); e.okLoad();
+        e.memory(); e.turn(4, kEmptyRow - e.ui->slot()); e.okLoad();
         bool none = std::string(e.pj->name) == "NEW SONG";
         for (const Ground& g : e.pj->grounds) none = none && groundEmpty(*e.pj, g);
         ok(none && e.ui->rowLoaded(kEmptyRow) && !e.ui->unsaved(), "OK there gives a song with no notes in any Ground: " + e.toast());
         e.undoes(); ok(e.pj->grounds[2].bpm == 99, "UNDO gives the last song back");
     }
-    r.turn(4, -1); ok(r.ui->slot() == kEmptyRow - 1 && r.val(4) == "NEW " + std::to_string(cap::kStarters) && r.label(4) == "ROW", "and then to the new songs: " + r.val(4));
+    r.turn(4, -1); ok(r.ui->slot() == -1 && r.val(4) == "NEW " + std::to_string(cap::kStarters) && r.label(4) == "ROW", "ROW goes on past slot 1 to the new songs: " + r.val(4));
     r.turn(4, 1 - cap::kStarters); ok(r.ui->slot() == kNewRow && r.val(4) == "NEW 1", "the first of them");
     // PACK (the knob beside ROW): each pack's first Starter, from wherever the row is; the two ends hold
     ok(r.label(5) == "PACK" && r.val(5) == kStarterPacks[0].name, "in the first pack: " + r.val(5));
@@ -5284,8 +5288,15 @@ static void testFactoryProjects() {
     ok(held == kStarterCount, "every Starter is in a pack");
     for (int p = 1; p < kStarterPackCount; ++p) { r.turn(5, 1); ok(r.ui->slot() == kNewRow + packFirst(p) && r.val(5) == kStarterPacks[p].name, "PACK: " + r.val(5)); }
     { const int last = r.ui->slot(); r.turn(5, 1); ok(r.ui->slot() == last, "the last pack is the end"); }
-    r.turn(4, kEmptyRow - r.ui->slot()); ok(r.val(5) == "-", "the empty song is in none"); r.turn(5, 1); ok(r.ui->slot() == kEmptyRow, "and nothing is past it");
+    r.turn(4, -r.ui->slot()); r.turn(5, 1); ok(r.ui->slot() == 0 && r.val(5) == "-", "your own songs are in none, and nothing is past them");
     r.turn(5, -1); ok(r.val(5) == kStarterPacks[kStarterPackCount - 1].name, "back from there: the last pack");
+    r.turn(4, kEmptyRow - r.ui->slot()); ok(r.val(5) == "-", "the empty song is in none"); r.turn(5, 1); ok(r.ui->slot() == kNewRow, "the first pack is after it");
+    {
+        Rig e;
+        makeFactoryProject(kNewRow - kDemoRow, *e.pj);
+        e.ui->startedOn({(int16_t)(kNewRow + 5), false});
+        ok(e.ui->loadedSlot() == kNewRow, "a Starter kept by a firmware with other rows is found by its name");
+    }
     r.turn(4, kDemoRow - r.ui->slot()); r.turn(5, 1); ok(r.ui->slot() == kNewRow, "from DEMO: the first");
     r.turn(4, -5); ok(r.ui->slot() == kDemoRow && r.val(4) == "DEMO", "and DEMO tops the list: " + r.val(4));
     r.key(Key::Up); ok(r.ui->slot() == kDemoRow, "so does the up key");
@@ -5293,7 +5304,7 @@ static void testFactoryProjects() {
     r.okLoad(); { std::unique_ptr<Project> set(new Project); makeDemo(*set); ok(r.pj->bpm == set->bpm && r.pj->bpm != 77 && std::string(r.pj->name) == "DEMO" && has(r.toast(), "DEMO LOADED"), "OK loads it: " + r.toast()); }
     r.undoes(); ok(r.pj->bpm == 77 && r.ui->loadedSlot() == kNoSlot, "UNDO goes back to what was there");
     // a new song from a Starter (design 13, L15): a row each, OK deals it with its hand, one undo takes it back
-    r.key(Key::Down); ok(r.ui->slot() == kNewRow, "the first new song comes next");
+    r.key(Key::Down); ok(r.ui->slot() == kEmptyRow, "the empty song comes next"); r.key(Key::Down); ok(r.ui->slot() == kNewRow, "then the first Starter");
     r.okLoad();
     ok(std::string(r.pj->name) == "PORCH LIGHT" && r.pj->key == 2 && r.pj->bpm != 77 && has(r.toast(), "PORCH LIGHT LOADED"), "OK deals it, in its own key: " + r.toast());
     ok(r.pj->hand[0] && r.ui->rowLoaded(kNewRow) && !r.ui->rowLoaded(kNewRow + 1), "with a hand of cards, and its row is the song loaded");
@@ -7727,7 +7738,7 @@ static void testMintCopy() {
     ok(!r.pj->minted[1].id && !r.pj->hand[1] && r.pj->minted[0].id == made.id, "UNDO takes the paste back and leaves the first");
     // another song: the held card is still there after the load
     r.memory();
-    r.turn(4, -40); r.key(Key::Down);
+    r.turn(4, -40); r.key(Key::Down); r.key(Key::Down);
     ok(r.ui->slot() == kNewRow, "the first new song");
     r.okLoad();
     ok(!r.pj->minted[0].id && !r.pj->mints, "a new song has no cards of its own: " + r.toast());
