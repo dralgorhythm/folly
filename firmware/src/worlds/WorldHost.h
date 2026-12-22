@@ -28,6 +28,7 @@ struct Slot {
     uint16_t readings[cap::kReadings] = {};
     uint8_t  mischiefFired = 0;   // the last tick's
     uint8_t  stepHits[cap::kWorldChannels] = {};   // hits per channel in the current step
+    uint8_t  rank[cap::kWorldChannels] = {};       // each channel's last hit's, for the page: is it one Energy holds back?
     uint32_t dropped = 0;         // hits over cap::kHitsPerChannelPerStep (or on a channel the world lacks), for the diagnostics
 };
 
@@ -46,6 +47,7 @@ struct SlotView {
     Tick     now = 0, cycleStart = 0;
     uint8_t  cycleBars = 0;
     bool     armed = false;
+    uint8_t  rank[cap::kWorldChannels] = {};        // Slot::rank
 };
 // Copy only: called under the AudioHold. `now` is the world tick the slot runs next (its own time).
 void view(const Slot& s, Tick now, SlotView& out);

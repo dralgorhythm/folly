@@ -93,7 +93,8 @@ struct FaceIn {
     uint8_t        channel;                   // the selected lane's channel when it taps this world, else kNoChannel
     uint8_t        mischiefFired;             // the last tick's
     uint32_t       accent;
-    uint32_t       lane[cap::kWorldChannels]; // each channel's colour: the lane it is heard on, 0 when none plays it (or that lane is muted)
+    uint32_t       lane[cap::kWorldChannels]; // each channel's colour: the lane it is heard on, 0 when none plays it (or that lane is muted);
+                                              // greyed while Energy holds its hits back (a ghost: it happens and makes no sound)
 };
 constexpr uint8_t kNoChannel = 0xFF;
 

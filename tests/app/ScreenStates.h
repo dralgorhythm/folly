@@ -248,6 +248,30 @@ inline const ScreenStateList& screenStates() {
              r.stepNext(); r.st(0, 2).flags = kStepOn; r.lock(0, 0, lockKey(PG_FLT1, 1), 90); r.chord(0, 4, 1);
              r.shiftKey(Key::Right); r.shiftKey(Key::Right);
          }},
+        {"play_mixed", [](Rig& r) {   // HOME's blocks: LEVEL is their height, FILTER takes their top or their foot
+             namespace col = engines::colour;
+             const int16_t level[] = {0, -60, -120, -200, -300, 0, -60, -30, 0, -90}, filter[] = {0, 0, 0, 0, 0, -500, -800, 400, 700, -300};
+             for (int i = 0; i < kSounds; ++i) { r.sound(i).colour[col::LEVEL] = level[i]; r.sound(i).colour[col::FILTER] = filter[i]; }
+         }},
+        {"play_lit", [](Rig& r) {   // HOME while it sounds: lanes 1, 4 and 8 just hit, 9 a moment ago; Energy at PEAK, a third of the bar gone
+             r.tp.playing = 1; r.tp.shownStep = 5; r.tp.energy = EN_PEAK;
+             r.sv.now += 1000;
+             for (int li : {0, 3, 7}) r.tp.hitAtMs[li] = r.sv.now;
+             r.tp.hitAtMs[8] = r.sv.now - 100;
+             r.ui->tick();
+         }},
+        {"step_melody", [](Rig& r) {   // STEPS with a tune on it: notes up and down, loud and soft, long and short, one by chance, one a chord
+             r.stepNext(); r.lane(0).source = SRC_STEPS;
+             const int note[] = {0, 7, 12, 10, 3, 5, 15, 12}, vel[] = {120, 70, 100, 40, 127, 60, 110, 90}, gate[] = {28, 16, 56, 10, 30, 20, 90, 12};
+             for (int i = 0; i < 8; ++i) if (i != 3 && i != 7) { StepCore& c = r.st(0, i); c.flags = kStepOn; c.note = (int8_t)note[i]; c.vel = (uint8_t)vel[i]; c.gate = (uint8_t)gate[i]; }
+             r.st(0, 5).prob = 45; r.chord(0, 4, 2);
+             r.shiftKey(Key::Right); r.shiftKey(Key::Right);
+             r.tp.playing = 1; r.tp.shownStep = 4; r.ui->tick();
+         }},
+        {"step_drum", [](Rig& r) {   // STEPS on a sampler lane: its hits at their pitches
+             r.ui->layerDown(7); r.ui->layerUp(7); r.stepNext();
+             r.st(7, 2).flags = kStepOn; r.st(7, 2).note = 5; r.st(7, 2).vel = 50; r.st(7, 4).note = -7;
+         }},
         {"step2", [](Rig& r) { r.stepNext(); r.stepNext(); r.chord(0, 0, 1); r.chord(0, 4, 8); r.lock(0, 4, lockKeyOfStep(LS_STRUM), 20); }},
         {"drum2", [](Rig& r) {
              r.ui->layerDown(7); r.ui->layerUp(7); r.stepNext(); r.stepNext(); r.shiftKey(Key::Right); r.shiftKey(Key::Right);
@@ -308,6 +332,12 @@ inline const ScreenStateList& screenStates() {
              for (int i = 0; i < kSounds; ++i) r.sv.laneNow[i] = i == 9 ? 0.0f : 0.5f / (float)(1 << i);
              r.pj->sounds[1].mute = 1; r.ui->turn(1, -30); r.ui->turn(2, 40); r.ui->turn(3, 15);
              r.ui->keyDown(Key::Shift); r.ui->layerDown(0); r.ui->layerUp(0); r.ui->keyUp(Key::Shift); r.sv.now += 5000; r.ui->tick(); }},
+        {"mix_duck", [](Rig& r) {   // the kick struck 90 ms ago: the lanes that duck are on their way back up
+             const int16_t duck[] = {0, 0, 200, 0, 0, 350, 600, 1000, 0, 0};
+             for (int i = 0; i < kSounds; ++i) r.sound(i).colour[engines::colour::DUCK] = duck[i];
+             r.key(Key::Mixer);
+             r.struckLane(0, 90);
+         }},
         {"mute_held", [](Rig& r) { r.ui->keyDown(Key::Mute); r.sv.now += 50; r.ui->tick(); }},   // M held: the pill says what the lane keys do
         {"rec_waits", [](Rig& r) { r.key(Key::Rec); r.sv.now += 5000; r.ui->tick(); }},   // REC tapped while stopped: the pill says what it waits for
         {"rec", [](Rig& r) { r.sv.recOn = true; r.shiftKey(Key::Rec); r.key(Key::Rec); static std::vector<int16_t> take(66150); for (size_t i = 0; i < take.size(); ++i) take[i] = (int16_t)(22000.0 * exp(-(double)(i % 22050) / 4000.0) * sin(i * 0.05)); r.sv.recNow.state = app::REC_TAKING; r.sv.recNow.data = take.data(); r.sv.recNow.frames = 66150; r.sv.recNow.peak = 0.5f; r.sv.now += 100; r.ui->tick(); }},
@@ -319,8 +349,12 @@ inline const ScreenStateList& screenStates() {
         {"osc-bank-missing", [](Rig& r) { r.ui->layerDown(0); r.ui->layerUp(0); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.page(r.ui->part(), PG_OSC1)[0] = (int16_t)(kBasicWaves + 77); }},
         // FX (X10b): the names are the manual's (tools/make_manual.mjs); fx-sends is the desk now, the sends drawn there per lane
         {"fx-delay", [](Rig& r) { r.fxRow(FxMode::ROW_SEND_A); }},
+        {"fx-delay-echo", [](Rig& r) {   // the second echo of the lane's hit is sounding
+             r.fxRow(FxMode::ROW_SEND_A); r.ui->turn(2, 40); r.ui->turn(4, 40); r.ui->turn(5, 60);
+             r.struckLane(r.ui->part(), 530);
+         }},
         {"fx-reverb", [](Rig& r) { r.fxRow(FxMode::ROW_SEND_B); }},
-        {"fx-chorus", [](Rig& r) { r.fxRow(FxMode::ROW_SETUP); r.ui->turn(0, 2); r.key(Key::Down); }},   // the chorus into slot A, then its row
+        {"fx-chorus", [](Rig& r) { r.pj->fx.slots[0] = SLOT_CHORUS; r.pj->fx.chorus[3] = 60; r.fxRow(FxMode::ROW_SEND_A); }},   // with some feedback
         {"fx-comp", [](Rig& r) { r.fxRow(FxMode::ROW_COMP); r.ui->turn(0, 1); r.ui->turn(1, 8); }},
         {"fx-amp", [](Rig& r) { r.fxRow(FxMode::ROW_INSERT); for (int i = 0; i < 2; ++i) r.ui->turn(0, 1); r.ui->turn(2, 6); r.ui->turn(4, 8); }},
         {"fx-sends", [](Rig& r) {   // the desk: lane sends, lane 4 thrown into B, PUNCH swung left
@@ -450,6 +484,19 @@ inline const ScreenStateList& screenStates() {
              c[col::FILTER] = -400; c[col::RESO] = 300; c[col::LEVEL] = -30; c[col::REVERB] = 250;
              r.key(Key::Grit);
          }},
+        {"colour_hit", [](Rig& r) {   // every knob up, a hit's envelope half way back
+             namespace col = engines::colour;
+             int16_t* c = r.sound(0).colour;
+             c[col::FILTER] = -550; c[col::RESO] = 450; c[col::ENV] = 500; c[col::DRIVE] = 600; c[col::PAN] = -500; c[col::DELAY] = 400; c[col::REVERB] = 700;
+             r.key(Key::Grit);
+             r.struckLane(0, 60);
+         }},
+        {"colour_deep", [](Rig& r) {
+             namespace col = engines::colour;
+             int16_t* c = r.sound(0).colour;
+             c[col::FILTER] = 300; c[col::BITS] = 500; c[col::RATE] = 500; c[col::DRIFT] = 1000;
+             r.key(Key::Grit); r.key(Key::Grit); r.key(Key::Grit);
+         }},
         {"drum_excite", [](Rig& r) { makeSound(r.sound(2), core::unit::Drum, engines::paramsOf); r.ui->layerDown(2); r.ui->layerUp(2); r.key(Key::Flt1); }},
         {"fm_body", [](Rig& r) { makeSound(r.sound(3), core::unit::Fm, engines::paramsOf); r.ui->layerDown(3); r.ui->layerUp(3); r.key(Key::Flt2); }},
         // PRISM's pages, one set (gfx/PrismFace.cpp): each on a sound that uses it, stopped
@@ -566,7 +613,7 @@ inline size_t renderScreen(const std::string& name, const ScreenSetup& setup, st
     fb.assign((size_t)gfx::kWidth * gfx::kHeight, 0);
     Rig r;
     setup(r);
-    if (name.rfind("picker", 0) != 0 && name != "tracker_toast" && name.rfind("prism", 0) != 0 && name.rfind("_body_play") == std::string::npos) r.sv.now += 1500;   // past the toasts the setup raised (the "toast" state raises its own last; the picker's are part of the picture, PRISM's and the struck engines' faces read a note's age)
+    if (name.rfind("picker", 0) != 0 && name != "tracker_toast" && name != "play_lit" && name != "colour_hit" && name != "mix_duck" && name != "fx-delay-echo" && name.rfind("prism", 0) != 0 && name.rfind("_body_play") == std::string::npos) r.sv.now += 1500;   // past the toasts the setup raised (the "toast" state raises its own last; HOME lit reads its hits' ages; the picker's are part of the picture, PRISM's and the struck engines' faces read a note's age)
     if (name == "toast") r.ui->say(Toast::LaneMuted, 1);
     gfx::Canvas cv(arena, sizeof(arena));
     r.ui->settle();
