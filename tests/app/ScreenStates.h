@@ -533,6 +533,12 @@ inline const ScreenStateList& screenStates() {
         {"browse-alts", [](Rig& r) { r.alternates("S01", 2, Role::Perc, {907, 908, 914, 915}); r.key(Key::Down); r.key(Key::Ok); }},
         {"project-name", [](Rig& r) { snprintf(r.pj->name, sizeof r.pj->name, "PORCH LIGHT"); r.key(Key::File); while (r.ui->slot() != 2) r.ui->turn(4, r.ui->slot() < 2 ? 1 : -1); r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift); r.ui->turn(0, 6); }},   // the loaded song's row: its name being typed
         {"browse-none", [](Rig& r) { r.key(Key::PartK); r.ui->turn(0, -1); }},   // a project with no kit has no ALTERNATES: the page says so
+        {"browse-no-lead", [](Rig& r) {   // a sampler lane has no leads: the page says how to get a synth lane
+             r.ui->layerDown(7); r.ui->layerUp(7); r.key(Key::PartK);
+             Cell c[8];
+             for (int i = 0; i < 30 && (r.ui->cells(c), strcmp(c[0].value.c_str(), "LEAD")); ++i) r.ui->turn(0, 1);
+             r.key(Key::Ok);
+         }},
         {"browse-kits", [](Rig& r) { r.key(Key::PartK); for (int i = 0; i < 30; ++i) r.ui->turn(0, -1); r.key(Key::Down); r.key(Key::Down); r.key(Key::Ok); }},
         {"toast", [](Rig& r) { r.key(Key::Mute); r.key(Key::Mute); r.ui->say(Toast::LaneMuted, 1); }},
         {"step_empty", [](Rig& r) { r.stepNext(); r.lane(0).source = SRC_STEPS; r.shiftKey(Key::Right); }},
@@ -687,6 +693,11 @@ inline const ScreenStateList& screenStates() {
          }},
         // What was asked for and waits for the bar line, playing: the one amber mark on HOME, MIX, the hand and the capsule beside the lanes
         {"wait_mutes", [](Rig& r) { makeDemo(*r.pj); r.play(3 * 375); r.muteKeys({1, 3, 6}); }},
+        {"card_home", [](Rig& r) {   // Far Away on the table: LEVEL and REVERB are not where the song has them, and each shows where that is
+             makeDemo(*r.pj);
+             r.tp.cards.land(*r.pj, cardId("D10"), CardCtx{0, 0, nullptr});
+             r.key(viewOf(Place::Mix).key);
+         }},
         {"card_mutes", [](Rig& r) {   // lane 2 muted by hand, then a card that leaves one lane sounding
              makeDemo(*r.pj);
              r.pj->sounds[1].mute = 1;

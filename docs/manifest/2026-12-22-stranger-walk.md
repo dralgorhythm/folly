@@ -1,0 +1,1 @@
+| 2026-12-22 | stranger walk | PROJECTS names EXPORT at the end of the shelf (project, project-asks, project-factory, project-name, project-unsaved); the empty song page names REC then PLAY (deck-row-empty) | someone with only the manual and the screen could not see that either exists | integrator (R23) |

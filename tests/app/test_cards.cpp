@@ -304,7 +304,7 @@ int main() {
 
     // ---- the deck: every card resolves, ids run 1..N
     bool ids = true;
-    for (int i = 0; i < kDeckCards; ++i) ids &= cardById((uint16_t)(i + 1)) == &kDeck[i];
-    ok(ids && !cardById(0) && !cardById((uint16_t)(kDeckCards + 1)), "the deck's ids run 1..N");
+    for (int i = 0; i < kDeckCards; ++i) ids &= deckCard((uint16_t)(i + 1)) == &kDeck[i];
+    ok(ids && !deckCard(0) && !deckCard((uint16_t)(kDeckCards + 1)), "the deck's ids run 1..N");
     return done();
 }

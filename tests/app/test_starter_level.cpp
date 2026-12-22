@@ -2,9 +2,14 @@
 // board's PRISM lanes, sit within 3 dB of each other in K-weighted loudness (ITU-R BS.1770, without its gate: a Starter has no silence to gate).
 // A quiet one reads as broken when PROJECTS steps through them. `level` in the Starter's brief (content/deck/cards.json) is what to turn. Each
 // one with a world is also in stereo; Bare Bones is a plain centre kit on purpose. With the governor at its last step before voices, each keeps its level.
+// And none moves unseen: golden/starter_levels.txt holds each Starter's and each demo Ground's loudness, and every lane's level in it. A change to an
+// engine, an effect or a curve that moves one is either put right or recorded, with its line in docs/manifest/.
+//   DBOY_UPDATE_GOLDEN=1 tests/build/starter_level_test      records them
 //   ctest --test-dir tests/build -R starter_level
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 #include <algorithm>
 #include <memory>
@@ -41,7 +46,11 @@ struct KWeight {   // BS.1770's two stages: the head's shelf, then the high-pass
     double operator()(double x) { return low(shelf(x)); }
 };
 
-struct Level { double loud, width; };
+struct Level {
+    double loud, width, body;      // body: the middle of the 10 ms peaks under the loud hits, dB
+    double lanes[kLanes];          // each lane's own level on MIX's meter, over the whole render, dB (kSilent: it did not play)
+};
+constexpr double kSilent = -99.0;
 
 // A block's load as the board would report it: over the governor's line until it has taken gRungs steps, then in the band where it holds still.
 int gRungs = 0;
@@ -57,11 +66,8 @@ int rungsBeforeVoices(const Project& pj) {
     return n;
 }
 
-Level measure(const StarterDef& s, const SampleLib& lib, bool comp = false, bool busy = false) {
-    static Project pj;
-    makeNewProject(pj);
-    dealStarter(pj, s.card, 0, true);
-    if (comp) pj.fx.comp[0] = 1;   // MIX's COMP, all the way up: its other values as a new project has them
+// `pj` from PLAY on its first Ground
+Level play(Project& pj, int bpm, const char* name, const SampleLib& lib, bool busy = false) {
     Transport tp;
     auto fresh = std::make_unique<audio::Instrument>();   // (init is for a new one; a board that loads song after song goes through stopAllSound and clearFx)
     audio::Instrument& inst = *fresh;
@@ -73,23 +79,72 @@ Level measure(const StarterDef& s, const SampleLib& lib, bool comp = false, bool
         gInst = &inst;
         inst.setLoadSource(fakeLoad);
     }
-    const int blocks = (int)(kBars * 4 * 60.0 / s.bpm * kRate / kBlock);
+    const int blocks = (int)(kBars * 4 * 60.0 / bpm * kRate / kBlock);
     KWeight kl, kr;
     double sum = 0, mid = 1e-12, side = 1e-12;
-    float l[kBlock], r[kBlock];
+    float l[kBlock], r[kBlock], top = 0;
+    double lanes[kLanes] = {};
+    std::vector<float> peaks;   // of each 10 ms (15 blocks)
     for (int b = 0; b < blocks; ++b) {
         inst.beginBlock();
         inst.render(l, r, kBlock);
+        for (int p = 0; p < kLanes; ++p) lanes[p] += (double)inst.laneLevel(p) * inst.laneLevel(p);
         for (int i = 0; i < kBlock; ++i) {
             const double a = kl(l[i]), c = kr(r[i]);
             sum += a * a + c * c;
             mid += (l[i] + r[i]) * (l[i] + r[i]);
             side += (l[i] - r[i]) * (l[i] - r[i]);
+            top = std::max({top, fabsf(l[i]), fabsf(r[i])});
         }
+        if (b % 15 == 14) { peaks.push_back(top); top = 0; }
     }
-    if (busy && inst.degradeLevel() != gRungs) printf("starter_level: %s settled at step %d of %d\n", s.name, inst.degradeLevel(), gRungs);
-    return {-0.691 + 10 * log10(sum / ((double)blocks * kBlock) + 1e-12), 10 * log10(side / mid)};
+    std::sort(peaks.begin(), peaks.end());
+    if (busy && inst.degradeLevel() != gRungs) printf("starter_level: %s settled at step %d of %d\n", name, inst.degradeLevel(), gRungs);
+    Level v{-0.691 + 10 * log10(sum / ((double)blocks * kBlock) + 1e-12), 10 * log10(side / mid), 20 * log10(peaks[peaks.size() / 2] / peaks[peaks.size() * 98 / 100] + 1e-9), {}};
+    for (int p = 0; p < kLanes; ++p) v.lanes[p] = std::max(kSilent, 10 * log10(lanes[p] / blocks + 1e-12));
+    return v;
 }
+
+Level measure(const StarterDef& s, const SampleLib& lib, bool comp = false, bool busy = false) {
+    static Project pj;
+    makeNewProject(pj);
+    dealStarter(pj, s.card, 0, true);
+    if (comp) pj.fx.comp[0] = 1;   // MIX's COMP, all the way up: its other values as a new project has them
+    return play(pj, s.bpm, s.name, lib, busy);
+}
+
+// The recorded levels: a line per song, its name, its loudness, then its lanes, in tenths of a dB
+constexpr double kSongMoves = 1.0, kLaneMoves = 1.5;   // dB: what a song and a lane may move before it has to be recorded
+class Record {
+   public:
+    Record() : write_(getenv("DBOY_UPDATE_GOLDEN") != nullptr), f_(fopen(DBOY_GOLDEN_DIR "/starter_levels.txt", write_ ? "w" : "r")) {}
+    ~Record() { if (f_) fclose(f_); }
+    // False when `v` is not what was recorded for `name`
+    bool holds(const char* name, const Level& v) {
+        if (!f_) { printf("starter_level: FAIL: no golden/starter_levels.txt\n"); return false; }
+        if (write_) {
+            fprintf(f_, "%s\t%.1f", name, v.loud);
+            for (double x : v.lanes) fprintf(f_, "\t%.1f", x);
+            fprintf(f_, "\n");
+            return true;
+        }
+        char was[32] = "";
+        double loud = 0;
+        bool ok = fscanf(f_, " %31[^\t]\t%lf", was, &loud) == 2 && !strcmp(was, name);
+        if (!ok) { printf("starter_level: FAIL: golden/starter_levels.txt has \"%s\" where %s belongs: record it again\n", was, name); return false; }
+        if (fabs(v.loud - loud) > kSongMoves) { printf("%-16s FAIL: %+.1f dB since it was recorded (at most %.1f)\n", name, v.loud - loud, kSongMoves); ok = false; }
+        for (int p = 0; p < kLanes; ++p) {
+            double lane = 0;
+            if (fscanf(f_, "%lf", &lane) != 1) lane = 0;
+            if (fabs(v.lanes[p] - lane) > kLaneMoves) { printf("%-16s FAIL: lane %d moved %+.1f dB in the mix since it was recorded (at most %.1f)\n", name, p + 1, v.lanes[p] - lane, kLaneMoves); ok = false; }
+        }
+        return ok;
+    }
+
+   private:
+    bool write_;
+    FILE* f_;
+};
 }  // namespace
 
 int main() {
@@ -98,11 +153,13 @@ int main() {
     static std::vector<int16_t> store(kFactoryFrames);
     buildFactorySamples(lib, store.data(), store.size());
     double lo = 1e9, hi = -1e9;
-    bool pass = true;
+    bool pass = true, held = true;
+    Record record;
     for (const StarterDef& s : kStarters) {
         const Level v = measure(s, lib);
         lo = std::min(lo, v.loud);
         hi = std::max(hi, v.loud);
+        held &= record.holds(s.name, v);
         const bool wide = v.width > kWidth || s.worlds[0].type == core::kNoUnit;
         pass &= wide;
         // a busy board gives up detail before it gives up notes, and none of that detail may be the song's level (audio review 1)
@@ -112,13 +169,25 @@ int main() {
         printf("%-16s %6.1f LUFS, side %6.1f dB under the middle, %+.1f dB with %d governor steps taken%s%s\n", s.name, v.loud, -v.width, shed, gRungs,
                wide ? "" : "  FAIL: close to mono", steady ? "" : "  FAIL: the governor moves its level");
     }
+    static Project demo;
+    constexpr int kDemoGrounds = 4;   // the demo set's parts, each from PLAY
+    for (int g = 0; g < kDemoGrounds; ++g) {
+        makeDemo(demo);
+        if (g) demo.grounds[0] = demo.grounds[g];
+        const char name[] = {'D', 'E', 'M', 'O', ' ', 'G', (char)('1' + g), 0};
+        held &= record.holds(name, play(demo, bpmOf(demo, demo.grounds[0].bpm), name, lib));
+    }
     printf("starter_level: %.1f dB between the quietest and the loudest (at most %.1f)\n", hi - lo, kSpread);
     pass &= hi - lo <= kSpread;
     // COMP's one knob is how a song gets loud (audio review 9): full up it adds this much at least
-    constexpr double kCompAdds = 3.0;
-    const double adds = measure(kStarters[0], lib, true).loud - measure(kStarters[0], lib).loud;
+    constexpr double kCompAdds = 3.0, kCompBody = 3.0;   // ... and it brings the music up between the hits, not only the volume (fresh audio review 6)
+    const Level dry = measure(kStarters[0], lib), wet = measure(kStarters[0], lib, true);
+    const double adds = wet.loud - dry.loud, body = wet.body - dry.body;
+    printf("starter_level: COMP full up brings the music %.1f dB closer to its hits (at least %.1f)\n", body, kCompBody);
+    if (body < kCompBody) { printf("starter_level: FAIL: COMP only turns the volume up\n"); return 1; }
     printf("starter_level: COMP full up adds %.1f dB (at least %.1f)\n", adds, kCompAdds);
     if (adds < kCompAdds) { printf("starter_level: FAIL: COMP's MAKEUP does not make up what it takes\n"); return 1; }
     if (!pass) printf("starter_level: FAIL: turn `level` in the brief (content/deck/cards.json), then tools/starters.py gen\n");
-    return audibleFailures() == 0 && pass ? 0 : 1;
+    if (!held) printf("starter_level: FAIL: a sound changed how a song sits. Put it right (a lane's LEVEL), or record it with DBOY_UPDATE_GOLDEN=1 and say why in docs/manifest/\n");
+    return audibleFailures() == 0 && pass && held ? 0 : 1;
 }

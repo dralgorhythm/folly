@@ -1,3 +1,4 @@
+#include <functional>
 // The song must end as it began. Cards on the table and a held TEMP change what plays by writing into the song in memory; none of that may reach
 // a saved song, the work file, the next song loaded or the one UNDO brings back (release review 2026-12-21, X4: 20 of 30 table cards did).
 // Every table card once through each of those, then random sets of cards, TEMP, saves and loads, from fixed seeds.
@@ -77,11 +78,11 @@ void deal(Rig& r, int factory) {
 }
 
 // A card adds to a value once, and never to one that a card of another slot moves, but for the resting Energy: that is what the arithmetic of a lift
-// (CardTable) and of a turn a card came into (Temp::cardsCame) stands on.
+// (CardTable) and of a turn a card came into (Temp::cardsCame) stands on. (A Replay adds to nothing.)
 void slotsAreApart() {
     const auto apart = [](CardTarget a, CardTarget b) { return a != b && a >= CardTarget::Floor && b >= CardTarget::Floor; };   // two sections share no lane
     for (const CardDef* a : tableCards()) for (int i = 0; i < a->nFx; ++i) for (int j = 0; j < i; ++j)
-        ok(!(a->fx(i).what == a->fx(j).what && a->fx(i).index == a->fx(j).index) || apart(a->fx(i).target, a->fx(j).target), std::string(a->name) + " adds to one value twice");
+        ok(!(a->fx(i).what == a->fx(j).what && a->fx(i).what != CardDo::Replay && a->fx(i).index == a->fx(j).index) || apart(a->fx(i).target, a->fx(j).target), std::string(a->name) + " adds to one value twice");
     for (const CardDef* a : tableCards()) for (const CardDef* b : tableCards()) {
         if (a->slot >= b->slot) continue;
         for (int i = 0; i < a->nFx; ++i) for (int j = 0; j < b->nFx; ++j) {
@@ -338,14 +339,14 @@ void cardDuringATurn() {
         TempOverlay over(*r.pj, r.tp.temp, r.tp.pat);
         const CardCtx c{0, 0, nullptr, &over};
         const uint16_t id = cardId(k);
-        const CardSlot slot = cardById(id)->slot;
+        const CardSlot slot = deckCard(id)->slot;
         if (lift) r.tp.cards.land(*r.pj, id, c);
         const auto interrupt = [&] { if (lift) r.tp.cards.lift(*r.pj, slot, c); else r.tp.cards.land(*r.pj, id, c); };
         Temp& t = r.ui->temp();
         if (held) t.press();
         const auto turn = [&] {   // FILTER and a world knob, each read, then written
             int16_t& f = r.pj->sounds[0].colour[engines::colour::FILTER];
-            uint8_t& w = knobOf(g.worlds[0], cardById(cardId("D06"))->fx(0).index);
+            uint8_t& w = knobOf(g.worlds[0], deckCard(cardId("D06"))->fx(0).index);
             const int a = f, b = w;
             if (!late) interrupt();
             f = (int16_t)(a + 20);
@@ -360,11 +361,39 @@ void cardDuringATurn() {
         if (held) ok(d.empty(), n + ": the song is as it was," + d);
         else {
             ok(out.sounds[0].colour[engines::colour::FILTER] == 20, n + ": the turn is 20, and is " + std::to_string(out.sounds[0].colour[engines::colour::FILTER]));
-            const int knob = cardById(cardId("D06"))->fx(0).index;
+            const int knob = deckCard(cardId("D06"))->fx(0).index;
             if (std::string(k) != "M04") ok(knobOf(out.grounds[0].worlds[0], knob) == 33, n + ": the world knob is 33, and is " + std::to_string(knobOf(out.grounds[0].worlds[0], knob)));
         }
         if (held) { t.home(*r.pj); r.tp.temp.held = 0; }
     }
+}
+
+// A card that lands while a copy is being taken (after the big copy, before the audio is held): the copy is the song, whatever the card moves.
+// This is what keeps copyPerformed's list whole: a card that writes a Ground field the list lacks fails here.
+void aCardLandsMidCopy() {
+    struct Lands : EngineControl {
+        std::function<void()> first;
+        void holdAudio(bool h) override { if (h && first) { auto f = first; first = nullptr; f(); } }
+    };
+    int landed = 0;
+    for (const CardDef* d : tableCards()) {
+        Rig r;
+        makeFactoryProject(0, *r.pj);
+        Project& pj = *r.pj;
+        Ground& g = pj.grounds[0];
+        if (d->nFx && d->fx(0).target == CardTarget::World) g.worlds[0].type = (uint8_t)d->fx(0).arg;
+        g.prog.length = 4;
+        for (int i = 0; i < 4; ++i) g.prog.slots[i].degree = (uint8_t)i;
+        const auto song = copyOf(pj);
+        bool did = false;
+        Lands e;
+        e.first = [&] { did = r.tp.cards.land(pj, d->id, CardCtx{0, 0, nullptr}); };
+        auto out = copyOf(pj);
+        copyClean(pj, r.tp, e, *out);
+        landed += did;
+        ok(differs(*out, *song).empty(), std::string(d->name) + ": a copy as it lands is the song," + differs(*out, *song));
+    }
+    ok(landed > 20, "most cards land on this song: " + std::to_string(landed));
 }
 
 // Every table card against TEMP on the very values it moves (up to a log's worth, and the worlds' knobs), in each order of the four: the card down,
@@ -431,7 +460,7 @@ void roomIsMeasuredAtHome() {
     for (int full = 0; full < 2; ++full) {   // full: the song's own value is at the end, and TEMP holds it in the middle
         Rig r;
         makeFactoryProject(0, *r.pj);
-        const CardDef* d = cardById(cardId("D07"));
+        const CardDef* d = deckCard(cardId("D07"));
         const CardFx& f = d->fx(0);
         const core::ParamDef& p = engines::colour::kParamDefs[f.index];
         const int end = f.by > 0 ? p.hi : p.lo;
@@ -651,6 +680,7 @@ int main() {
     savedMidGlide();
     cardDuringATurn();
     roomIsMeasuredAtHome();
+    aCardLandsMidCopy();
     everyCardUnderTemp();
     randomSets();
     mintedPlaysWhatTempPlayed();

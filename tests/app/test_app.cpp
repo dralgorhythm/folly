@@ -588,7 +588,7 @@ static void testTableFace() {
     ok(r.ui->place() == Place::Deck && r.ui->onTable() && r.ui->faces() == 2 && r.ui->face() == 0 && r.label(0) == "CARD 1" && r.val(0) == "-", "the double ring opens TABLE, face one of two: " + r.labels(0));
     r.turn(0, 1);
     const uint16_t first = r.pj->hand[0];
-    const CardDef* fd = cardById(first);
+    const CardDef* fd = deckCard(first);
     ok(fd && fd->slot != CardSlot::None && r.val(0) == fd->name, "CARD turns the first table card of the deck into slot 1: " + r.val(0));
     r.key(Key::Down);
     ok(r.ui->handCursor() == 1 && r.label(0) == "CARD 2", "- picks the next hand slot");
@@ -597,7 +597,7 @@ static void testTableFace() {
     bool once = true, starters = false;
     for (int k = 0; k < kDeckCards + 4; ++k) {
         r.turn(0, 1);
-        const CardDef* d = cardById(r.pj->hand[1]);
+        const CardDef* d = deckCard(r.pj->hand[1]);
         once = once && r.pj->hand[1] != first;
         starters = starters || (d && d->slot == CardSlot::None);
     }
@@ -736,6 +736,23 @@ static void testHand() {
     ok(has(r.toast(), "LIFTS AT BAR") && r.tp.cards.idAt(CardSlot::What) == m13, "the key again lifts it at the bar: " + r.toast());
     r.run(6000);
     ok(!r.tp.cards.idAt(CardSlot::What), "and it is lifted by the bar line");
+    {   // L8: a lift names its card. Another card for the same place put down before the same bar: the one named goes, the new one stays
+        const uint16_t was = r.pj->hand[4], m24 = cardId("M24");
+        r.pj->hand[4] = m24;
+        r.tap(1);
+        r.run(6000);
+        ok(r.tp.cards.idAt(CardSlot::What) == m13, "the first card is down again");
+        r.tap(4);
+        r.tap(1);
+        ok(has(r.toast(), "LIFTS AT BAR"), "the first card's key promises its lift: " + r.toast());
+        r.run(6000);
+        r.ui->tick();
+        ok(r.tp.cards.idAt(CardSlot::What) == m24 && !r.tp.cards.coveredAt(CardSlot::What), "at the bar the card that was named is gone, and the one just put down stays");
+        r.tap(4);
+        r.run(6000);
+        ok(!r.tp.cards.any(), "and its own key lifts it: the table is empty");
+        r.pj->hand[4] = was;
+    }
     r.tap(3);
     ok(has(r.toast(), "AT THE BAR"), "playing, the card with nothing to change waits for its bar like any other: " + r.toast());
     r.run(6000);
@@ -6717,7 +6734,7 @@ static void testFrameShowsGestures() {
         r.ui->keyDown(Key::Mute); r.ui->layerDown(2); r.ui->layerUp(2); r.ui->keyUp(Key::Mute);
         ok(frame(r).wait.mutes == 1u << 2, "a mute asked for while playing waits, on its lane");
         r.ui->keyDown(Key::Spare); r.ui->layerDown(0); r.ui->layerUp(0); r.ui->keyUp(Key::Spare);
-        const int slot = (int)cardById(cardId("D01"))->slot;
+        const int slot = (int)deckCard(cardId("D01"))->slot;
         ok(frame(r).wait.card[slot] == cardId("D01"), "a card played waits, in its place on the table");
         for (int i = 0; i < 400 && r.tp.gstep < cap::kStepsPerBar; ++i) r.seq->process(480, 0);
         r.seq->process(480, 0);
@@ -7022,7 +7039,50 @@ static void testMint() {
     r.ui->settle();
 }
 
+// A knob whose value a card holds shows where it goes back to: on every page, for every card, each mark is the bar the knob has once the card
+// has lifted, and a knob the lift moves has a mark (home mark, gesture feedback).
+static void testCardHomes() {
+    const auto frame = [](Rig& r) { UiFrameState f; r.ui->settle(); r.ui->frame(f); return f; };
+    int marks = 0;
+    for (int d = 0; d < kDeckCards; ++d) {
+        if (kDeck[d].slot == CardSlot::None) continue;
+        Rig r;
+        makeDemo(*r.pj);
+        const CardCtx ctx{0, 0, nullptr};
+        const Project was = *r.pj;
+        const auto swaps = [&](CardDo w) { for (int i = 0; i < kDeck[d].nFx; ++i) if (kDeck[d].fx(i).what == w) return true; return false; };
+        const bool open = swaps(CardDo::Swap) || swaps(CardDo::TurnChords);   // (these say nothing: Cards.h, beneath)
+        for (int p = 0; p < kViewCount; ++p) {
+            const ViewRow& v = viewOf((Place)p);
+            for (int face = 0;; ++face) {
+                *r.pj = was;
+                r.tp.cards.home(*r.pj);
+                if (!r.tp.cards.land(*r.pj, kDeck[d].id, ctx)) break;
+                r.home();
+                if (v.place != Place::Home) r.key(v.key);
+                if (face >= r.ui->faces()) break;
+                for (int i = 0; i < face; ++i) r.key(Key::Right);
+                if (r.ui->place() != v.place) break;
+                std::unique_ptr<Project> held(new Project(*r.pj));
+                const UiFrameState f = frame(r);
+                ok(!memcmp(held.get(), r.pj, sizeof(Project)), std::string(kDeck[d].name) + ": looking under it changes nothing");
+                r.tp.cards.lift(*r.pj, kDeck[d].slot, ctx);
+                const UiFrameState g = frame(r);
+                for (int i = 0; i < 8; ++i) {
+                    if (f.home[i] >= 0.0f) ++marks;
+                    const std::string at = std::string(kDeck[d].name) + ", " + v.name + " " + std::to_string(face + 1) + ", " + f.cells[i].label.c_str();
+                    ok(f.home[i] < 0.0f || fabsf(f.home[i] - g.cells[i].bar) < 1e-4f, at + ": the mark is where it goes");
+                    ok(open || f.home[i] >= 0.0f || f.cells[i].bar < 0.0f || fabsf(f.cells[i].bar - g.cells[i].bar) < 1e-4f, at + ": it moves and had no mark");
+                    ok(g.home[i] < 0.0f, at + ": lifted, no mark is left");
+                }
+            }
+        }
+    }
+    ok(marks > 20, "cards hold knobs on many pages, " + std::to_string(marks) + " marks");
+}
+
 int main() {
+    testCardHomes();
     shippedPresets();   // the library, as the card would give it
     testPhrasePrint();
     testBrowseEngines();

@@ -237,6 +237,7 @@
     X(FreeLaneNoRange, "PITCH FREE: NO RANGE")              \
     X(WorldLanesOnly, "FOR WORLD LANES")                    \
     X(OwnStepsOnly, "FOR A LANE'S STEPS")                   \
+    X(StepUnheard, "UNHEARD: PLAYS @")                       \
     X(FreeLaneNoStray, "PITCH FREE: NO STRAY")              \
     X(NothingOnKnob, "NOTHING ON THIS KNOB")                \
     X(NothingToTurn, "NOTHING TO TURN")                     \
@@ -280,6 +281,7 @@
     X(NothingCopied, "NOTHING COPIED: C COPIES THE LANE") \
     X(StepLocksFull, "STEP LOCKS FULL: " GLYPH_RING " CLEARS THEM") \
     X(PatternLocksFull, "NO ROOM FOR MORE LOCKS") \
+    X(PrintWantsAPass, "PRINT KEEPS A WHOLE PASS: PLAY GROUND # ONCE") \
     X(UndoAgainStops, "RIGHT S AGAIN STOPS AND UNDOES @") \
     X(RedoAgainStops, "RIGHT S AGAIN STOPS AND REDOES @") \
     X(NothingToUndo, "NOTHING TO UNDO") \
@@ -311,6 +313,7 @@
     X(NameTaken, "NAME ALREADY TAKEN") \
     X(CannotSaveThat, "CANNOT SAVE THAT") \
     X(PresetUnreadable, "PRESET UNREADABLE") \
+    X(ShiftForSynth, GLYPH_SHIFT " + TYPE: SYNTH LANE") \
     X(ShiftChangesInstrument, GLYPH_SHIFT " + TURN CHANGES TYPE") \
     X(LetGoOfTemp, "LET GO OF TEMP FIRST: LEFT S") \
     X(KitTookTweak, "THE NEW SOUNDS LET YOUR TWEAK GO") \

@@ -522,7 +522,7 @@ static void testInstrument(SampleLib* lib) {
         int most = 0;
         for (int k = 0; k < 400; ++k) { r.run(1); most = std::max(most, r.inst->activeVoices(0)); }
         ok(rms(r.L, 0, r.L.size()) > 0.001, std::string(d->name) + " sounds on lane A: " + std::to_string(rms(r.L, 0, r.L.size())));
-        ok(most >= 1 && most <= 2, std::string(d->name) + " holds 1..2 voices (VOICES 2): " + std::to_string(most));
+        ok(most >= 1 && most <= 4, std::string(d->name) + " holds 1..2 voices (VOICES 2), and as many tails: " + std::to_string(most));
     }
     for (const bool prism : {true, false}) {   // COLOUR runs in the lane (X04 #138): a knob turned while it plays is heard, PAN pans, LEVEL stays the fader
         const char* who = prism ? "PRISM" : "FM";
@@ -1246,7 +1246,7 @@ static void testFxSection() {
         off.f.comp[6] = 0;     // comp MIX 0 so only the dry bus remains
         off.run(300, sine);
         double dev = 0;
-        for (size_t i = 2000; i < 9000; ++i) dev = std::max(dev, (double)fabsf(off.L[i] - sine(0, i)));
+        for (size_t i = 4000; i < 9000; ++i) dev = std::max(dev, (double)fabsf(off.L[i] - sine(0, i)));   // (from 90 ms: MIX has glided home)
         ok(dev < 1e-3, "amp OFF: the part passes through unchanged: " + std::to_string(dev));
     }
     {   // no clicks: moving a return, a send or the comp makeup mid-signal does not step the output

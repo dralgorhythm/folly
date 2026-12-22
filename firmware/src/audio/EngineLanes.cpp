@@ -194,6 +194,19 @@ int EngineLanes::firstToLose(const Lane& L, int& n) const {
     return pick;
 }
 
+// A chord lane's released note rings out in a voice no lane needs, over the lane's VOICES (which count the notes played, and what the governor
+// leaves it): cut at the next chord, a pad's tail never lasted longer than the gap. A lane of one voice stays mono: its next note takes the
+// last one over. A tail under kTailWorth, or one chord more than VOICES, is not worth a voice; the last kSpareVoices stay free for new notes,
+// and the tails lent in a block cost no more than the room the host left (setTailRoom).
+bool EngineLanes::lendTail(const Lane& L, int pick, int sounding) {
+    const Slot& s = L.slots[pick];
+    if (L.cap < 2 || (L.d->flags & engines::kOneObject) || s.held || L.voiceLevel(s.v) < kTailWorth) return false;
+    const float units = L.voiceCost(s.v);
+    if (units > tailRoom_ || sounding >= 2 * L.cap || pool_->size() - pool_->inUse() <= kSpareVoices) return false;
+    tailRoom_ -= units;
+    return true;
+}
+
 bool EngineLanes::trimOne() {
     for (Lane& L : lanes_) {
         if (!L.d) continue;
@@ -209,7 +222,8 @@ int32_t EngineLanes::start(int lane, const core::NoteEvent& ev, const int16_t* l
     if (!L.d) return kNoVoice;
     // the slot: a kOneObject engine re-strikes the one it has; at the lane's VOICES the first to lose is taken in place
     int n = 0, pick = firstToLose(L, n);
-    const bool restrike = pick >= 0 && ((L.d->flags & engines::kOneObject) || n >= L.cap);
+    bool restrike = pick >= 0 && ((L.d->flags & engines::kOneObject) || n >= L.cap);
+    if (restrike && lendTail(L, pick, n)) restrike = false;   // the tail rings on, the note takes a spare voice
     if (!restrike) {
         pick = -1;
         for (int j = 0; j < cap::kVoices && pick < 0; ++j) if (!L.slots[j].v) pick = j;
