@@ -1,6 +1,6 @@
 # Editing while the sequencer plays: the race harness's main case (the stores the audio interrupt can fall between), and a hit-list golden too.
 # Lane copy and paste (under AudioHold), clear and double clear, a pattern copied and pasted, step taps and turns in STEP, a tempo turn.
-project 1
+project demo-v0
 seed 3
 bars 12
 1.1.0 key Play tap

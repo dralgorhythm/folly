@@ -68,12 +68,7 @@ class Panel {
    public:
     // ---- the rest of the shared panel state (not nav/edit, but read and written across the shell and more than one mode)
     int16_t loaded_[kSounds] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};   // the preset each sound last loaded in BROWSE (the list's tags)
-    int slot_ = 0;                     // the card slot the load/save/delete act on (PROJECT); kNewSlot: a new song
-    int starter_ = 0;                  // the Starter MEMORY's NEW row deals, 0..starterCount()-1 (it stays on the one it dealt: that is the song loaded)
-    // The Starters by position, for the NEW row: the deck's Starter cards in deck order (tools/starters.py bakes a row for each).
-    // Out of line (modes/ProjectMode.cpp) so the Starter table never links in beside the one dealStarter reads.
-    static int starterCount();
-    static const CardDef& starterCard(int i);
+    int slot_ = 0;                     // the card slot the load/save/delete act on (PROJECTS); below 0: one of the firmware's own (kDemoRow, kNewRow)
     bool autoDegrade_ = true;          // the CPU governor is on (MIXER; the engine reads it)
     int previewPending_ = -1;          // a synth preset about to audition (BROWSE), after the knob settles
     uint32_t previewAt_ = 0;

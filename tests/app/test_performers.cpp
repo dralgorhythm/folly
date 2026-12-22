@@ -65,7 +65,7 @@ std::vector<const CardDef*> tableCards() {
     return v;
 }
 void deal(Rig& r, int factory) {
-    makeFactoryRow(factory, *r.pj);
+    makeFactoryProject(factory, *r.pj);
     projects(r, 0);
     save(r);
 }
@@ -85,7 +85,7 @@ void slotsAreApart() {
 void twoOnTheRest() {
     for (int rest = EN_BREAK; rest <= EN_PEAK; ++rest) for (int turn = 0; turn < 2; ++turn) {
         Project pj;
-        makeFactoryRow(0, pj);
+        makeFactoryProject(0, pj);
         pj.grounds[0].rest = (uint8_t)rest;
         const auto song = copyOf(pj);
         CardTable t;
@@ -104,7 +104,7 @@ void everyCard() {
     for (const CardDef* d : tableCards()) {
         const std::string n = d->name;
         Rig r;
-        makeFactoryRow(1, *r.pj);
+        makeFactoryProject(1, *r.pj);
         projects(r, 1);
         save(r);
         const auto other = copyOf(*r.pj);
@@ -209,7 +209,7 @@ void randomSets() {
         const bool temps = kind == 1;
         const std::string who = std::string(temps ? "TEMP" : "cards") + ", seed " + std::to_string(n);
         Rig r;
-        makeFactoryRow(1, *r.pj);
+        makeFactoryProject(1, *r.pj);
         projects(r, 1);
         save(r);
         deal(r, 0);

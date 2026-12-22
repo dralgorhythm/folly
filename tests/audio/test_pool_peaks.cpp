@@ -54,6 +54,8 @@ void play(const char* name, Project& pj) {
 
 int main() {
     static Project pj;
+    makeDefaultProject(pj);
+    play("boot", pj);
     for (int i = 0; i < kFactoryProjects; ++i) { makeFactoryProject(i, pj); play(factoryProjectName(i), pj); }
     makeDemoV0(pj);
     play("DEMO V0", pj);
