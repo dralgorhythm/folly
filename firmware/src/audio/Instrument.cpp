@@ -9,6 +9,7 @@
 #include <atomic>
 
 #include "app/MidiMap.h"
+#include "core/Cold.h"
 #include "midi/ControlMap.h"
 #include "audio/Sounds.h"
 
@@ -29,12 +30,12 @@ constexpr float kQueueUnits = 0.3f;         // what a note that came this block 
 constexpr float kNoLimit = 1e9f;
 }  // namespace
 
-Instrument::~Instrument() {
+DBOY_COLD Instrument::~Instrument() {
     delete seq_;
     delete lanes_;
 }
 
-void Instrument::init(double sampleRate, Project& pj, Transport& tp, const SampleLib& lib) {
+DBOY_COLD void Instrument::init(double sampleRate, Project& pj, Transport& tp, const SampleLib& lib) {
     sr_ = sampleRate;
     pj_ = &pj;
     tp_ = &tp;
@@ -138,7 +139,7 @@ void Instrument::endSampleEngines() {
     }
 }
 
-void Instrument::takeRequests() {
+DBOY_COLD void Instrument::takeRequests() {
     while (qTail_ != qHead_) {
         const Req r = q_[qTail_ & 31];
         __atomic_signal_fence(__ATOMIC_SEQ_CST);
@@ -631,7 +632,7 @@ DBOY_COLD bool Instrument::chordNote(const midi::Event& e) {
     return true;
 }
 
-void Instrument::takeMidi() {
+DBOY_COLD void Instrument::takeMidi() {
     if (!midiIn_) return;
     midi::Event e;
     while (midiIn_->pop(e)) {
@@ -1036,7 +1037,7 @@ __attribute__((noinline)) void Instrument::renderPreview(int from, int to) {
 
 // A step's COLOUR locks took hold or let go in this block (they ride the effects set): the lanes they touch follow, once a block however
 // many sets came and went. Only what the locked values make is worked out again (colour::lay: PAN and LEVEL cost no libm call).
-void Instrument::recolour() {
+DBOY_COLD void Instrument::recolour() {
     for (uint32_t t = res_.takeColourTouched(); t; t &= t - 1) {
         const int p = __builtin_ctz(t);
         if (p >= kSounds) continue;

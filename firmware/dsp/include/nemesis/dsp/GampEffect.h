@@ -12,8 +12,6 @@
 #include <atomic>
 #include <complex>
 #include <cstdint>
-#include <optional>
-#include <string_view>
 #include <vector>
 
 namespace nemesis::dsp
