@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """CI's ARM job (T2) on this machine, before the push: the same compiler, so the same numbers.
 
-    tools/arm_check.py            build this tree and its base on main, then the memory ratchet, the kernels under QEMU and ITCM placement
+    tools/arm_check.py            build this tree and its base on main, then the memory ratchet, the kernels under QEMU, ITCM placement and the start-up
     tools/arm_check.py --seed     the same, and first write docs/LEDGER.md's lines that this tree moved (Kernels rows past 1%, the
                                   ITCM bytes line past its slack); then it says whether that needs a docs/manifest/ entry
 
@@ -30,6 +30,7 @@ DEBS = {
     "libs/libstdc++-arm-none-eabi/libstdc++-arm-none-eabi-dev_14.2.rel1-1+29_all.deb": "c28934e5400744a294c1650a35127f9aec248cccf904164d2ec2643e5487c4a1",
     "libs/libstdc++-arm-none-eabi/libstdc++-arm-none-eabi-newlib_14.2.rel1-1+29_all.deb": "07cd65917323151f7e72ba6e7a9e019ffd7103084d1962108807832943a571a6",
 }
+UNICORN = "unicorn==2.1.4"   # ci.yml installs the same
 OTHER_CPU = re.compile(r"/thumb/(?!v7e-m\+dp(/hard(/|$)|/?$))|/arm/v\d")   # library copies for cores that aren't the board's
 
 
@@ -72,6 +73,14 @@ def toolchain():
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     return home + "/usr"
+
+
+def emulator():
+    """unicorn, for tools/boot_check.py: kept beside the compiler, so nothing is installed into the system's Python."""
+    home = os.path.expanduser("~/.cache/folly-arm/python")
+    if not os.path.isdir(home + "/unicorn") and subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--no-deps", "--target", home, UNICORN]).returncode:
+        sys.exit(f"Could not install {UNICORN} (tools/boot_check.py needs it): read the numbers from CI's ARM job")
+    return home
 
 
 def git(*args):
@@ -155,6 +164,7 @@ def main(argv):
         sys.exit("qemu-system-arm is missing: apt-get install -y qemu-system-arm")
     os.environ["ARM_GNU_ROOT"] = toolchain()
     os.environ["PATH"] = os.environ["ARM_GNU_ROOT"] + "/bin:" + os.environ["PATH"]
+    os.environ["PYTHONPATH"] = emulator() + ":" + os.environ.get("PYTHONPATH", "")
     os.makedirs(OUT, exist_ok=True)
     base, head = build_base(), os.path.join(OUT, "head.log")
     build(ROOT, os.path.join(OUT, "head"), head)
@@ -163,7 +173,7 @@ def main(argv):
         rc, text = report(base, head)
         print("If a line got looser (a Kernels row up, the ITCM line down), add a docs/manifest/ entry; CI's manifest check decides.")
     for l in text.splitlines():
-        if re.match(r"FAIL|::warning::|(FLASH|RAM_D1|DTCMRAM|ITCMRAM) +\d+ +\d+ +[+-]|ITCM hot bytes placed", l):
+        if re.match(r"FAIL|::warning::|(FLASH|RAM_D1|DTCMRAM|ITCMRAM) +\d+ +\d+ +[+-]|ITCM hot bytes placed|start-up:", l):
             print(l)
     print(("FAIL" if rc else "ok") + f": CI's ARM job on this tree (full report: {os.path.relpath(OUT, ROOT)}/report.md)")
     return rc

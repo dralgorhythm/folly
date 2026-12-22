@@ -39,6 +39,14 @@ jobs:
       - run: tools/ci_apt.sh cmake make ccache gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
       - uses: actions/cache/restore@v4
         with: { path: .ccache, key: "ccache-arm-${{ github.sha }}", restore-keys: ccache-arm- }
-      - run: cmake -S firmware -B firmware/build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON >/dev/null && cmake --build firmware/build -j"$(nproc)" >/dev/null && ccache -s
+      - run: cmake -S firmware -B firmware/build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON >/dev/null && cmake --build firmware/build -j"$(nproc)" > base-link.log 2>&1 && ccache -s
+      # the link's memory table: what ci.yml's ARM job compares a PR with, under the key it looks for (the base's firmware sources)
+      - run: cp firmware/build/*.map base-link.map && echo "tree=$(git rev-parse HEAD:firmware)" >> "$GITHUB_ENV"
+      - uses: actions/cache/save@v4
+        with:
+          path: |
+            base-link.log
+            base-link.map
+          key: arm-link-map-${{ env.tree }}
       - uses: actions/cache/save@v4
         with: { path: .ccache, key: "ccache-arm-${{ github.sha }}" }

@@ -213,6 +213,7 @@ jobs:
       - name: Install the Arm toolchain
         run: |
           tools/ci_apt.sh cmake make ccache gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib qemu-system-arm
+          python3 -m pip install -q --break-system-packages --no-deps unicorn==2.1.4   # tools/boot_check.py
           arm-none-eabi-gcc --version | head -1
       - uses: actions/cache/restore@v4
         with:
@@ -229,11 +230,11 @@ jobs:
           cmake --build firmware/build -j"$(nproc)" 2>&1 | tee pr-link.log
           ccache -s
       # The memory ratchet (docs/LEDGER.md): the same build of the base, on this runner, then region by region. The base's link table
-      # is cached by its commit, so a PR's later pushes build the firmware once. T2 runs whenever an ARM input or the ledger changed.
+      # is cached by its firmware sources: main's warm.yml writes it as the commit lands, so a PR builds the base only if it got here first. T2 runs whenever an ARM input or the ledger changed.
       - name: Base commit
         if: github.event_name == 'pull_request'
         id: base
-        run: echo "sha=$(git rev-parse HEAD^1)" >> "$GITHUB_OUTPUT"
+        run: echo "tree=$(git rev-parse HEAD^1:firmware)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
         if: github.event_name == 'pull_request'
         id: base-link
@@ -241,7 +242,7 @@ jobs:
           path: |
             base-link.log
             base-link.map
-          key: arm-link-map-${{ steps.base.outputs.sha }}
+          key: arm-link-map-${{ steps.base.outputs.tree }}
       - name: Build the base
         if: github.event_name == 'pull_request' && steps.base-link.outputs.cache-hit != 'true'
         shell: bash
@@ -258,7 +259,7 @@ jobs:
         run: python3 tools/slice_report.py memory base-link.log pr-link.log firmware/build
       - name: Kernel instructions (QEMU)
         if: github.event_name != 'pull_request'
-        run: python3 tools/qemu_kernels.py firmware/build --check --lag-warns && python3 tools/itcm_cover.py firmware/build/dboy_cathode.elf --check
+        run: python3 tools/qemu_kernels.py firmware/build --check --lag-warns && python3 tools/itcm_cover.py firmware/build/dboy_cathode.elf --check && python3 tools/boot_check.py firmware/build/dboy_cathode.elf
       # Main's batch: the floors against the last main link that passed (growth is a per-PR rule: a batch may add up past it).
       - uses: actions/cache/restore@v4
         if: github.event_name != 'pull_request'
