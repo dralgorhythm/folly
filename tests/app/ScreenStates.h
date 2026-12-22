@@ -502,9 +502,9 @@ inline const ScreenStateList& screenStates() {
              while (r.ui->browseIdx() < row) r.key(Key::Down);
              r.key(Key::Ok);
              setSend(*r.pj, r.ui->part(), 0, 40); r.pj->fx.amp[r.ui->part()][0] = 2;
-             r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SFLT : PG_FLT1);
+             r.key(Key::Flt1);
              r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift);
-             for (int i = 0; i < 6; ++i) r.shiftKey(Key::Right);
+             for (int i = 0; i < 6; ++i) r.key(Key::Right);
          }},
         {"save-replace", [](Rig& r) {
              r.key(Key::PartK);
@@ -609,7 +609,7 @@ inline const ScreenStateList& screenStates() {
         {"prism_osc_play", [](Rig& r) { r.prism(Key::Flt1, 0, {{px::O2_LEVEL, 500}, {px::DECAY, 400}, {px::SUSTAIN, 0}}); r.struckLane(3, 100); }},
         {"prism_filter_play", [](Rig& r) { r.prism(Key::Flt2, 0, {{px::CUTOFF, 400}, {px::RESO, 600}, {px::FENV, 500}}); r.struckLane(3, 100); }},
         {"prism_amp_play", [](Rig& r) { r.prism(Key::Flt2, 1, {{px::DECAY, 400}, {px::SUSTAIN, 0}}); r.struckLane(3, 100); }},
-        {"prism_mod_play", [](Rig& r) { r.prism(Key::Grit, 1, {{px::LFO_DEPTH, 600}, {px::LFO_DEST, px::kToTimbre}}); r.struckLane(3, 1300); }},
+        {"prism_mod_play", [](Rig& r) { r.prism(Key::Grit, 1, {{px::LFO_DEPTH, 600}, {px::LFO_DEST, px::kToTimbre}}); r.struckLane(3, 1300); r.sv.active[3] = 1; }},
         {"prism_needs", [](Rig& r) { r.prism(Key::Flt1, 0, {}); r.ui->turn(4, 1); }},
         // the struck engines' pages (gfx/HitFace.cpp), each at its defaults; drum_excite and fm_body are above
         {"drum_body", [](Rig& r) { r.engine(core::unit::Drum, Key::Flt2, 0); }},

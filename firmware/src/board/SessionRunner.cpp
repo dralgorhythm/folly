@@ -339,9 +339,9 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
     }
     {   // audit fix 4: storage timing (Card::IoStats: board-session builds), boot to ready, the SD clock this build runs
         const board::Card::IoStats& io = board::Card::io();
-        n += snprintf(t + n, kText - n, "storage boot_ready_ms=%lu card_checks=%lu check_ms_last=%lu check_ms_max=%lu wavs=%lu wav_kb=%lu wav_ms=%lu sd_clkdiv=%d sd_flow=%d\r\n",
+        n += snprintf(t + n, kText - n, "storage boot_ready_ms=%lu card_checks=%lu check_ms_last=%lu check_ms_max=%lu wavs=%lu wav_kb=%lu wav_ms=%lu sd_clkdiv=%d\r\n",
                       (unsigned long)gReadyMs, (unsigned long)io.checks, (unsigned long)io.checkMsLast, (unsigned long)io.checkMsMax, (unsigned long)io.wavs,
-                      (unsigned long)(io.wavFrames * 2u / 1024u), (unsigned long)io.wavMs, (int)DBOY_SD_CLKDIV, (int)DBOY_SD_FLOW);
+                      (unsigned long)(io.wavFrames * 2u / 1024u), (unsigned long)io.wavMs, (int)DBOY_SD_CLKDIV);
     }
     {   // P11 (#299): locked starts that took a patch the main loop built ahead, and those that had to build in the interrupt (late)
         const audio::Instrument::AheadCounts& a = instrument.aheadCounts();

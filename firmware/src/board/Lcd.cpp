@@ -91,7 +91,13 @@ void Lcd::backlight(bool on) {
     else LCD_BL_GPIO_Port->BSRR = (uint32_t)LCD_BL_Pin << 16U;
 }
 
-void Lcd::init() {
+void Lcd::init(const Meanwhile* work, int count) {
+    const auto wait = [&](uint32_t ms) {
+        const uint32_t from = HAL_GetTick();
+        if (count > 0) { --count; (*work++)(); }
+        const uint32_t gone = HAL_GetTick() - from;
+        if (gone <= ms) HAL_Delay(ms - gone);   // (at least a tick over, as HAL_Delay(ms) itself)
+    };
     backlight(false);
 #if DBOY_LCD_SOFT_EDGES
     softEdges();
@@ -100,16 +106,16 @@ void Lcd::init() {
     LCD_WR_GPIO_Port->BSRR = LCD_WR_Pin;
     csLow();
     // the stock reset timing
-    HAL_Delay(250);
+    wait(250);
     HAL_GPIO_WritePin(LCD_RESET_GPIO_Port, LCD_RESET_Pin, GPIO_PIN_RESET);
-    HAL_Delay(100);
+    wait(100);
     HAL_GPIO_WritePin(LCD_RESET_GPIO_Port, LCD_RESET_Pin, GPIO_PIN_SET);
-    HAL_Delay(120);
+    wait(120);
     for (const uint16_t* p = kNt35510Init; *p != 0xFFFF;) {
         const uint16_t cmd = *p++, delay = *p++, n = *p++;
         command(cmd);
         for (int i = 0; i < n; ++i) data(*p++);
-        if (delay) HAL_Delay(delay);
+        if (delay) wait(delay);
     }
     // landscape, as the stock firmware (LANDSCAPE_1: row/column exchange, bottom to top)
     command(0x3600);

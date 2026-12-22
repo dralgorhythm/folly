@@ -195,15 +195,24 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     static constexpr int kNotes = 24;
     static constexpr int32_t kLaneTag = 1 << 30;   // an engine-lane note's handle (a sampler hit's handle has this bit clear)
     // an engine-lane note event waiting for its sample inside the block
-    struct Ev {
-        uint8_t on, part, note;   // note: index into notes_[part]
-        uint8_t live;             // 1: a key, MIDI or a preview (no musical tick: DRIFT draws from the lane's clock)
-        uint16_t gen;
-        int16_t offset;
-        core::Tick tick;          // a step's hit: its tick (DRIFT's dice)
-        float vel;
-        uint8_t nLocks;
-        app::Lock locks[app::kLocksPerStep];
+    struct EvHead {
+        uint8_t on = 0, part = 0, note = 0;   // note: index into notes_[part]
+        uint8_t live = 0;             // 1: a key, MIDI or a preview (no musical tick: DRIFT draws from the lane's clock)
+        uint16_t gen = 0;
+        int16_t offset = 0;
+        core::Tick tick = 0;          // a step's hit: its tick (DRIFT's dice)
+        float vel = 0.0f;
+        uint8_t nLocks = 0;
+    };
+    struct Ev : EvHead {
+        app::Lock locks[app::kLocksPerStep];   // the first nLocks: the rest is neither set nor copied (a step of chords queues dozens of these in one block)
+        Ev() {}
+        Ev(const Ev& o) { *this = o; }
+        Ev& operator=(const Ev& o) {
+            EvHead::operator=(o);
+            for (int i = 0; i < o.nLocks; ++i) locks[i] = o.locks[i];
+            return *this;
+        }
     };
     struct Req {
         uint8_t type, part;

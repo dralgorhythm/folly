@@ -304,6 +304,8 @@ inline bool stepPlays(const Ground& g, int lane, int i, bool fill) {
 
 // The hits HITS counts: a STEPS lane's written ones, else the Euclid rhythm's.
 int laneHits(const Ground& g, int lane);
+// Lane `lane` plays its own steps from now on, whatever made its hits before. A rhythm's hits are written into them; a world's, a phrase's and a leader's are not.
+void laneToSteps(Ground& g, int lane);
 // Lane `lane` as a Euclid rhythm of `k` hits. Written steps make way for it (kept, they would flip its hits), and it starts where the first of them was;
 // every step plays when it is hit, and keeps its note, velocity and gate. The caller holds the audio.
 void spreadHits(Ground& g, int lane, int k);
@@ -346,7 +348,7 @@ struct Listen {
 struct Sound {
     UnitId engine;     // an engine's id; kNoUnit: silent. An id this build lacks plays silent and is saved back as it was
     int16_t preset;    // the preset list's number, -1 none
-    uint8_t voices;    // 1..cap::kVoices: most it takes from the shared pool
+    uint8_t voices;    // 1..cap::kLaneVoices: most it takes from the shared pool
     uint8_t priority;  // lim::kPrio (what the governor gives up last)
     uint8_t mute;
     uint8_t midiCh;    // lim::kMidiCh, 0 off
@@ -571,6 +573,8 @@ void refreshIdle(Project& pj, uint32_t busy = 0);
 // Something in the song plays this lane: steps, a Euclid rhythm, a world, another lane or a phrase. (refreshIdle asks less: what the voice budget
 // must hold room for before it sounds.)
 bool lanePlaysOn(const Project&, const Ground&, int lane);   // on one Ground
+// Nothing in the Ground plays, whatever its lanes are set to.
+bool groundEmpty(const Project& pj, const Ground& g);
 bool lanePlays(const Project& pj, int lane);
 
 }  // namespace v10
@@ -590,7 +594,7 @@ void makeDemoV0(Project& pj);
 bool makeDemo(Project& pj);          // the demo set (D02): boot loads it when there is no project (L17). False: a preset it names does not exist
 void makeDemoSong(Project& pj);     // ... and the set as a song: the row that plays it with no hands on it, round and round, for a soak and a shop window
 void makeStressProject(Project& pj);
-void makeVoiceStressProject(Project& pj);   // the stress scene asking for more voices than the pool has (board K6)
+void makeVoiceStressProject(Project& pj);   // the stress scene asking for every voice of the pool (board K6)
 void makeExactScene(Project& pj);   // the flip's proof (tests/audio exact-v10): renders bit-identically through the converter
 
 }  // namespace app
