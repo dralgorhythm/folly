@@ -407,6 +407,17 @@ inline const ScreenStateList& screenStates() {
             r.tp.playing = 1; r.tp.songPlaying = 1; r.tp.pat = 1; r.tp.playRow = 1; r.tp.repLeft = 1; r.tp.shownStep = 20;
             r.ui->tick();
         }},
+        {"deck-row-take", [](Rig& r) {   // the song with a take on (design 13.1): one change placed before, three that have just landed and are not in it yet
+            r.pj->grounds[1].bars = 2;
+            for (int i = 0; i < 3; ++i) app::rowSlotInsert(*r.pj, i, i % 2);
+            app::rowEventAdd(*r.pj, 0, 8, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 3, 0, 1});
+            r.key(Key::Glob); r.key(Key::Right);
+            r.tp.playing = 1; r.tp.songPlaying = 1; r.tp.pat = 1; r.tp.playRow = 1; r.tp.repLeft = 1; r.tp.shownStep = 13;
+            r.key(Key::Rec);
+            const int at[] = {4, 10, 12};
+            for (int k : at) r.tp.taken.push(app::TakeHit{app::RowEvent{1, 0, (uint16_t)k, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 2, 0, 1}}, 0, 0, 0});
+            r.ui->tick();
+        }},
         {"deck-round", [](Rig& r) {   // a dealt Round (app/Round.h) playing its second slot: its number, the next card and how far off it is
             app::makeDemo(*r.pj);
             r.key(Key::Glob); r.key(Key::Right);
