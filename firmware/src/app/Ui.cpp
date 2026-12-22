@@ -2656,9 +2656,9 @@ void Ui::kitSettles() {
 }
 
 // The Ground on show is as long as what is in it, until BARS says otherwise (Ground::fitted): a four-bar tune is heard whole, here and in the song
-// (Model.h, barsToFit). Not under a card, TEMP or a take, which hold lengths and count bars.
+// (Model.h, barsToFit). Not under a card, TEMP or a take, which hold lengths and count bars, nor while a REDO is there: it would end it.
 DBOY_COLD void Ui::fitGround() {
-    if (tp_.draft.on || tp_.cards.any() || tp_.temp.held || recLatched_ || show_.on || exportSess_.running() || undo_.away()) return;
+    if (tp_.draft.on || tp_.cards.any() || tp_.temp.held || recLatched_ || show_.on || exportSess_.running() || undo_.away() || undo_.redos()) return;
     const int bars = barsToFit(pj_, tp_.pat);
     if (bars == pattern().bars) return;
     {

@@ -616,6 +616,9 @@ static void testGroundFits() {
     ok(g.bars == 2 && r.ui->undoing().undos() == undos + 1, "shorter again with its lane, in the same gesture: " + std::to_string(g.bars));
     r.undoes(); tick();
     ok(g.bars == 4 && g.lanes[0].len == 64, "UNDO brings both back");
+    g.prog.length = 6; tick();
+    ok(g.bars == 4 && r.ui->undoing().redos() == 1, "and what can be redone is not ended by it");
+    len(-1); len(1);
     g.prog.length = 3; g.prog.rate = 2; tick();
     ok(g.bars == 6, "three chords of two bars: six");
     // in the song it grows and never shrinks by itself
