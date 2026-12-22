@@ -348,7 +348,6 @@ class Sequencer {
     uint64_t timeOf(const Ev& e) const;
     uint64_t lineSample(core::TickPos line);   // down(ticks_.sampleOf(line)), kept for the step being read (lineKey_)
     void keyUp(const LiveHit& h, uint64_t at);   // the end of a note a lane key holds
-    struct KeyHeld { uint64_t at; uint16_t place; uint8_t lane, ground; int8_t notch; bool on, rec; } keyHeld_[cap::kLanes] = {};   // what each lane key holds: since when, and the step REC wrote it on
     void playLive(int frames);   // the lane keys played on HOME since the last block (Transport::live), each on its own sample
     void retime(core::TickPos from);   // a new anchor: what is queued at or after `from` moves with it
     double stepSamples() const { return sr_ * 60.0 / bpm() / 4.0; }
@@ -432,6 +431,8 @@ class Sequencer {
     static_assert(kLanes <= 16, "early_ has a bit per lane");
     uint16_t barHits_[kLanes] = {};       // hits each lane sounded in this bar so far
     uint16_t lastBarHits_[kLanes] = {};   // ... and in the last whole bar (a card's busiest)
+    // (last, so the members the step block reads stay within an instruction's reach)
+    struct KeyHeld { uint64_t at; uint16_t place; uint8_t lane, ground; int8_t notch; bool on, rec; } keyHeld_[cap::kLanes] = {};   // what each lane key holds: since when, and the step REC wrote it on
 };
 
 }  // namespace app
