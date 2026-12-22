@@ -434,7 +434,7 @@ add_test(NAME starter_level COMMAND starter_level_test)
 # Songs saved by the builds that have been on a card open and sound the same (O2).
 add_executable(old_songs_test app/test_old_songs.cpp ${_render_srcs})
 target_include_directories(old_songs_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
-target_compile_definitions(old_songs_test PRIVATE DBOY_COST_LEAN=1 DBOY_STORAGE_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/storage/fixtures")
+target_compile_definitions(old_songs_test PRIVATE DBOY_STORAGE_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/storage/fixtures")
 target_link_libraries(old_songs_test PRIVATE fw_dsp)
 target_compile_options(old_songs_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME old_songs COMMAND old_songs_test)
