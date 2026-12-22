@@ -76,7 +76,7 @@ struct FileHeader {            // 36 bytes in the file
     char name[16];             // the slot list's summary (PROJECT), readable without the body
     uint16_t bpm;
     uint8_t grounds;           // Grounds something plays on
-    uint8_t songs;             // 0 until SONG lands
+    uint8_t group;             // a kit's group (kKitGroups, app/Kit.h), 0 none; a project's is 0
 };
 constexpr int kFileHeaderBytes = 36;
 
@@ -88,7 +88,7 @@ uint32_t encodeProject(const Project& pj, uint8_t* out, uint32_t room, ParamsOf 
 // `missing` counts the names this card lacks (their slices and loop points are dropped).
 bool readProject(ByteSource& in, Project& scratch, Project& out, ParamsOf paramsOf, const SampleLib* lib = nullptr, int* missing = nullptr);
 // A kit file (app/Kit.h, C07 #335): the same frame with META (the kit's name, nothing else), KIT, FX and SMPL (its sampler sounds'
-// samples), and no Ground. Any project file reads as a kit: its sounds and effects. readKit reads through `scratch` as readProject does.
+// samples), its group in the header, and no Ground. Any project file reads as a kit: its sounds and effects. readKit reads through `scratch` as readProject does.
 uint32_t encodeKit(const Kit& k, uint8_t* out, uint32_t room, ParamsOf paramsOf, const SampleLib* lib = nullptr);
 bool readKit(ByteSource& in, Project& scratch, Kit& out, ParamsOf paramsOf, const SampleLib* lib = nullptr, int* missing = nullptr);
 bool readHeader(ByteSource& in, FileHeader& h);   // the 36 header bytes, checked (magic, version, size)
