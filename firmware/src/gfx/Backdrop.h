@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 #include "core/capacity/Screen.h"
 #include "core/Capacity.h"
@@ -41,11 +42,21 @@ struct Backdrop {
     void fillRow(uint16_t* row, int y, int x0, int x1) const {
         const uint8_t* src = px + (size_t)(y / art) * (w / 2);
         int sx = x0 / art, k = x0 - sx * art;   // the stored pixel, and how far into it x0 is
-        for (int x = x0; x < x1; ++x) {
-            row[x] = pal[(src[sx >> 1] >> ((sx & 1) * 4)) & 15];
+        int x = x0;
+        const auto one = [&] {
+            row[x++] = pal[(src[sx >> 1] >> ((sx & 1) * 4)) & 15];
             if (++k == art) { k = 0; ++sx; }
+        };
+        if (art == 3) {   // every backdrop we ship: a stored byte is six pixels, three words
+            while (x < x1 && (k || (sx & 1))) one();
+            for (; x + 6 <= x1; x += 6, sx += 2) {
+                const uint32_t a = pal[src[sx >> 1] & 15], b = pal[src[sx >> 1] >> 4], six[3] = {a | a << 16, a | b << 16, b | b << 16};
+                memcpy(row + x, six, sizeof six);
+            }
         }
+        while (x < x1) one();
     }
+    bool sameRow(int y, int other) const { return y / art == other / art; }
 };
 
 // The backdrops on the card, by world (core::unit ids), loaded at boot (board::Card::loadBackdrops) and never during play.

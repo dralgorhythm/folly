@@ -85,6 +85,7 @@ class Ui : public Panel, public ViewSource {
     void layerUp(int i);
     void turn(int encoder, int detents);
     // MIDI DIN control (#400), from the main loop; the bodies are in app/UiMidi.cpp
+    void pedalTo(int cc) { morphWant_ = (int8_t)cc; }   // MORPH's pedal at 0..127, as its controller says it (a board session has no pedal)
     void midiIn(const midi::Event& e);          // what the audio interrupt hands on: a controller that learned a knob, or the fixed map's
     void midiControl(const midi::Control& c);   // the fixed map (midi/ControlMap.h)
     void midiKnobs();                           // each pass, after midiIn: the learned knobs turn, and a changed list is written once stopped

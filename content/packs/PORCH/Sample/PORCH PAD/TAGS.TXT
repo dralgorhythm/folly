@@ -1,0 +1,5 @@
+Wine Glass.wav	PAD	75	-11.8	-	3.600	0.0
+Vibes Bowed.wav	PAD	74	-9.2	-	3.600	-3.5
+Pipe Organ Far.wav	PAD	60	-8.5	-	3.600	-2.5
+Psaltery Bowed.wav	PAD	72	-13.4	-	3.600	-1.0
+Zither Rain.wav	PAD	59	-16.2	-	3.600	3.5

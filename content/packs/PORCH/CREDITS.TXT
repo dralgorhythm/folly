@@ -1,0 +1,35 @@
+PORCH: factory sample pack for the Folly firmware (tools/sample_pack.py)
+
+Every sound here comes from Versilian Community Sample Library (VCSL) (https://github.com/sgossner/VCSL), by Sam Gossner and the VCSL contributors, at commit c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e, licence CC0-1.0.
+Cut to one-shots (mono, 48 kHz, trimmed, capped, peak-normalised, tuned to the nearest semitone); nothing else was added.
+
+file <- upstream path [licence, author where it differs]
+PORCH BASS/Organ Pedal.wav <- Aerophones/Edge-blown%20Aerophones/Pipe%20Organ/Quiet%20Pedal/NT5_PedalQuiet_C1_rr1.wav
+PORCH BASS/Harp Low.wav <- Chordophones/Composite Chordophones/Concert Harp/KSHarp_D2_mf1.wav
+PORCH BASS/Old Grand Bass.wav <- Chordophones/Zithers/Grand%20Piano%2C%20Kawai/Sustains/GPiano_sus_C1_v4_rr1_Player.wav
+PORCH BASS/Tenor Sax Low.wav <- Aerophones/Reed%20Aerophones/Tenor%20Saxophone/Vibrato/BrettTenor_Vib_Main_A%231_var2.wav
+PORCH CHORD/Old Grand.wav <- Chordophones/Zithers/Grand%20Piano%2C%20Kawai/Sustains/GPiano_sus_C3_v4_rr1_Player.wav
+PORCH CHORD/Mouth Organ.wav <- Aerophones/Free%20Aerophones/Harmonica-Hohner-Super64/Sustains/Normal/Hohner-Super64_Normal%20_C3.wav
+PORCH CHORD/Folk Harp.wav <- Chordophones/Composite%20Chordophones/Folk%20Harp/EWHarp_Normal_C3_v3_RR1.wav
+PORCH CHORD/Chapel Organ.wav <- Aerophones/Edge-blown%20Aerophones/Renaissance%20Organ/8'/RenOrgan_8foot_Room_C3_rr1.wav
+PORCH CHORD/Strumstick.wav <- Chordophones/Composite%20Chordophones/Strumstick/Finger/Strumstick_Finger_Str2_Main_D3_vl3_rr1.wav
+PORCH CHORD/Vibes Soft.wav <- Idiophones/Struck%20Idiophones/Vibraphone/Soft%20Mallets/Vibes_soft_C3_v2_rr1_Main.wav
+PORCH LEAD/Ocarina.wav <- Aerophones/Edge-blown%20Aerophones/Ocarina%2C%20Typical/Sustains/SusVib/StdOcarina_SusVib_C4.wav
+PORCH LEAD/Alto Recorder.wav <- Aerophones/Edge-blown%20Aerophones/Baroque%20Alto%20Recorder/SusVib/AltRecorder_SusVib_C4_rr1_Main.wav
+PORCH LEAD/Bass Recorder.wav <- Aerophones/Edge-blown%20Aerophones/Baroque%20Bass%20Recorder/Sustain/BassRecorder_Sus_C3_rr1_Main.wav
+PORCH LEAD/Saxello.wav <- Aerophones/Reed%20Aerophones/Saxello/Vibrato/BrettSaxello_SusVB_MainSpirit_D3_vl2_rr1.wav
+PORCH LEAD/Harmonica.wav <- Aerophones/Free%20Aerophones/Harmonica-Hohner-Special20-C/Sustains/Vib/Hohner-Special20_Vib_C4.wav
+PORCH LEAD/Psaltery Pluck.wav <- Chordophones/Zithers/Psaltery%2C%20Bowed%20and%20Plucked/Pluck/BowedPsaltery_C4_Main_Pluck_rr1.wav
+PORCH LEAD/Zither.wav <- Chordophones/Zithers/Dan%20Tranh/Normal/B2_ff_1.wav
+PORCH LEAD/Zither Bent.wav <- Chordophones/Zithers/Dan%20Tranh/Vibrato/B2_vib_mf_1.wav
+PORCH LEAD/Mbira.wav <- Idiophones/Plucked%20Idiophones/Mbira%20dzaVadzimu%20Nyamaropa%2C%20Zimbabwe%2C%20Low%20B/MBira4_pluck_Main_B2_13_50_100_rr3.wav
+PORCH LEAD/Thumb Piano.wav <- Idiophones/Plucked%20Idiophones/Nyunga%20Nyunga%2C%20Mozambique%2C%20Low%20F/Mbira2_Normal_MainSpirit_C3_k15_vl3_rr3.wav
+PORCH LEAD/Balafon.wav <- Idiophones/Struck%20Idiophones/Balafon/Traditional%20Mallet/EthnicXylo_tradM_C4_vl3_rr1_Mid.wav
+PORCH LEAD/Glockenspiel.wav <- Idiophones/Struck%20Idiophones/Glockenspiel/glock_soft_G4_01.wav
+PORCH LEAD/Hand Chime.wav <- Idiophones/Struck%20Idiophones/Hand%20Chimes/sus_C4_r01_main.wav
+PORCH LEAD/Old Grand High.wav <- Chordophones/Zithers/Grand%20Piano%2C%20Kawai/Sustains/GPiano_sus_C5_v4_rr1_Player.wav
+PORCH PAD/Wine Glass.wav <- Idiophones/Friction%20Idiophones/Wine%20Glasses/Sustains/Slow/glass1_D%234_Slow_1_Main.wav
+PORCH PAD/Vibes Bowed.wav <- Idiophones/Struck%20Idiophones/Vibraphone/Bowed/Vibes_bowed_D4_rr1_Main.wav
+PORCH PAD/Pipe Organ Far.wav <- Aerophones/Edge-blown%20Aerophones/Pipe%20Organ/Quiet/NT5_Man3Quiet_C3_rr1.wav
+PORCH PAD/Psaltery Bowed.wav <- Chordophones/Zithers/Psaltery%2C%20Bowed%20and%20Plucked/LongBow/BowedPsaltery_C4_Main_LongBow_rr1.wav
+PORCH PAD/Zither Rain.wav <- Chordophones/Zithers/Dan%20Tranh/Tremolo/B2_Trem_1.wav

@@ -1,0 +1,4 @@
+Organ Pedal.wav	BASS	36	-9.4	-	1.800	-1.5
+Harp Low.wav	BASS	38	-16.9	-	1.800	2.0
+Old Grand Bass.wav	BASS	36	-16.8	-	1.800	2.5
+Tenor Sax Low.wav	BASS	46	-9.2	-	1.800	-2.5
