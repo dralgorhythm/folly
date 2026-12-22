@@ -43,6 +43,7 @@ class HitRing {
         for (int li = 0; li < cap::kLanes; ++li) { n_[li] = 0; hold_[li] = Hold{}; }
         lastStep_ = -1;
         lastPos_ = 0;
+        ground_ = kNoStep;
     }
     void keep(int lane, core::Tick t, int ground, int note, int vel, int gate, int step) {
         if (held(lane)) return;
@@ -55,7 +56,8 @@ class HitRing {
         ++n_[lane];
     }
     // The step just read: steps since PLAY, and its place in the Ground then playing. What was heard ends with it.
-    void mark(int32_t gstep, int pos) {
+    void mark(int32_t gstep, int pos, int ground = 0) {
+        if (ground != ground_) { ground_ = (uint8_t)ground; since_ = gstep; }
         lastStep_ = gstep;
         lastPos_ = (uint16_t)pos;
     }
@@ -105,6 +107,8 @@ class HitRing {
     // ---- main loop, under an AudioHold
     int32_t lastStep() const { return lastStep_; }   // -1: nothing played since the ring started
     int lastPos() const { return lastPos_; }
+    // How many steps Ground `ground` has played on end, up to the one just read: under its length, some of it has not been heard.
+    int32_t heard(int ground) const { return lastStep_ >= 0 && ground == ground_ ? lastStep_ - since_ + 1 : 0; }
     int count(int lane) const { return n_[lane] < (uint32_t)cap::kHitRing ? (int)n_[lane] : cap::kHitRing; }
     // Hit k of the lane's kept ones, oldest first (k < count).
     const RingHit& at(int lane, int k) const {
@@ -128,7 +132,9 @@ class HitRing {
     RingHit hits_[cap::kLanes][cap::kHitRing];
     uint32_t n_[cap::kLanes] = {};   // hits ever kept per lane this run (the newest is n - 1)
     int32_t lastStep_ = -1;
+    int32_t since_ = 0;   // the first step the Ground playing has played on end from
     uint16_t lastPos_ = 0;
+    uint8_t ground_ = kNoStep;
 };
 
 }  // namespace app
