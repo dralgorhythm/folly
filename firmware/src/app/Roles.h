@@ -1,4 +1,4 @@
-// The roles a sound plays in a kit, and the phrase KINDs (research/instrument-design.md 16.2, 15), as one table: the names are
+// The roles a sound plays in a kit, and the phrase KINDs (design 16.2, 15), as one table: the names are
 // shared, so a role and its phrases never drift apart. A role is a tag on a sound, not a lane slot. What it supplies today:
 // what PITCH AUTO resolves to (14.2), and the phrase KIND a lane of that role scrolls. Header only, no state.
 //

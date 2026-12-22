@@ -669,7 +669,7 @@ namespace nemesis::dsp
         [[nodiscard]] float stage (Channel& c, int s, float x) noexcept;
         // [leaf 2] §0.4's three sections, in one place — called from inside the stage loop.
         [[nodiscard]] float tone (Channel& c, float x) noexcept;
-        // [D-M-0305] Resolves the network ratio at pot positions (l, m, t) — at refresh, and once per base sample
+        // [D-M-0305] Resolves the network ratio at pot positions (l, m, t) — at refresh, and every kResolveEvery base samples
         // while a pot glides. No allocation, no lock: a cubic's roots, two `tan`s.
         void resolveNetwork (float l, float m, float t) noexcept;
         // [leaf 3] §0.6's speaker+mic cascade, at base rate. Early-returns on a settled `Direct`.
@@ -760,6 +760,7 @@ namespace nemesis::dsp
         // `kGlideMs` and lands EXACTLY on its target, instead of stepping (a click). `fresh_` is
         // true from `prepare`/`reset` until the first block — nothing sounds, so edits snap.
         static constexpr Real kGlideMs = 10.0;
+        static constexpr int kResolveEvery = 8; // samples between a glide's filter coefficients (FIREFORK)
         struct Glide
         {
             float cur = 0.0f;
@@ -793,7 +794,7 @@ namespace nemesis::dsp
         Glide gCabLf_, gCabPres_, gCabNotch_, gMicBell_, gMicShelf_, gWet_, gDry_;
         Glide gCabMix_; // [D-M-0513] the cab stage's share: 1 a box, 0 `Direct`, between them mid-switch
         // [D-M-0305] the three POT POSITIONS on a network voicing — glided, so a knob turn re-resolves the stack
-        // per base sample instead of stepping it; landed, the coefficients are the target's bit for bit.
+        // every kResolveEvery samples instead of stepping it; landed, the coefficients are the target's bit for bit.
         Glide gNetBass_, gNetMid_, gNetTreble_;
         bool netOn_ = false;
         // The network ratio as the hot path applies it: S1 `c0·x + c1·bp + c2·lp` over the noon zeros, S2
@@ -817,7 +818,7 @@ namespace nemesis::dsp
         // stepped (Hz, Q) kinks the waveform. The five sections' corners glide together over `kGlideMs`
         // — Hz geometrically, Q linearly — and land on the table's floats exactly (a landed glide is the
         // old `setCutoff` bit for bit). A re-target mid-glide starts from the corners IN FORCE, so a
-        // reversal turns round where it is. Applied once per base sample while `cornerLeft_ > 0`: an
+        // reversal turns round where it is. Applied every kResolveEvery base samples while `cornerLeft_ > 0`: an
         // `exp` + a `tan` per section for the glide's 10 ms only — no allocation, no lock.
         struct Corner
         {

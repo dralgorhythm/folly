@@ -45,7 +45,7 @@ class CardStore {
     virtual bool keepPlaying(const Project& pj, const WorkPlace& at) { return false; }
     virtual Toast cardProblem() { return kNoToast; }   // why the card is not being written to, for the screen (None: it is)
     virtual bool loadFellBack() { return false; }        // the last load's newest save was damaged: this is the one before it
-    virtual void loadFactory(int i, Project& pj) { makeFactoryProject(i, pj); }
+    virtual void loadFactory(int i, Project& pj) { makeFactoryProject(i, pj, kits()); }
     virtual const Project* peekSlot(int slot, int& missing) = 0;   // reads a slot, touching nothing that plays. nullptr: it cannot be read. missing: samples the project uses that this card does not have. Stays until the next read
     virtual Project& draft() = 0;                        // a whole song's room to work in (a read's own: good until the next read)
     virtual void takePeek(Project& pj) = 0;              // that project becomes `pj`: what plays stops, its samples are loaded

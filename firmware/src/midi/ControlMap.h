@@ -4,7 +4,7 @@
 #include "core/Capacity.h"
 #include "midi/MidiTypes.h"
 
-// MIDI DIN control (#400; design 12.2, borrow B3 in research/effects-multifx-borrow.md): a pedalboard switcher or a controller drives the
+// MIDI DIN control (#400; design 12.2): a pedalboard switcher or a controller drives the
 // projects, the Grounds and the effects. A fixed map on every channel, in the constants below; what each does, for players, is docs/MIDI.md.
 // The CCs sit in MIDI's undefined ranges (plus 69, the HX snapshot convention), so none is one a lane's notes already answer (1, 64, 120,
 // 121, 123). The audio interrupt drains the DIN queue, so it hands these on (Instrument::setControlOut) and the main loop acts on them

@@ -1,4 +1,4 @@
-// A take: what the player does over a song that plays, kept in the song row (design 13.1; research/timed-events-decision.md). The sequencer says
+// A take: what the player does over a song that plays, kept in the song row (design 13.1). The sequencer says
 // what a hand's change was and where it landed (TakeHit); the take holds them in the order they came, and writes them into the row together, so
 // the row is not rewritten under the player at every press and the whole take is one gesture to UNDO.
 // What is written plays back the same from the song's first step: a value the take is the first to move is also set, as it was, at the start.

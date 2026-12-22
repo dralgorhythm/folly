@@ -3,7 +3,7 @@
 
 #include <vector>
 
-// The lean reverbs behind the PLATE and ROOM models (research/effects-models.md): the Griesinger/Dattorro figure-eight, written from the
+// The lean reverbs behind the PLATE and ROOM models: the Griesinger/Dattorro figure-eight, written from the
 // topology the way Mutable Instruments' fx_engine does it (MIT; Clouds, Rings): every line in ONE float ring with ONE write pointer that
 // moves each sample, so a tap is the pointer plus a constant; full rate; the LFO stepped every 32 samples. Four input allpasses, then a
 // loop of two arms (allpass, allpass, delay, damping) that feed each other, read at a few taps per side. ROOM is the same figure at about

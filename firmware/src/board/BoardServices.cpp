@@ -205,7 +205,7 @@ class BoardServices : public app::Services {
     __attribute__((noinline)) void loadFactory(int i, app::Project& pj) override {
         showBusy(app::Toast::Loading);
         beforeLoad();
-        app::makeFactoryProject(i, pj);
+        app::makeFactoryProject(i, pj, &gKits);
         afterLoad(pj);
     }
     const app::Project* peekSlot(int slot, int& missing) override {

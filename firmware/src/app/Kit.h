@@ -68,7 +68,7 @@ class KitBank {
     // `own`: the player kept it from the panel (CardStore::keepKit), so the panel may replace it and delete it; the rest came with a release or from a computer
     bool add(bool own = false) {
         if (n_ >= cap_) return false;
-        own_ = (own_ & ~(1u << n_)) | (uint32_t)own << n_;
+        own_ = (own_ & ~(1ull << n_)) | (uint64_t)own << n_;
         ++n_;
         return true;
     }
@@ -89,23 +89,23 @@ class KitBank {
             i = n_++;
         }
         kits_[i] = k;
-        own_ |= 1u << i;
+        own_ |= 1ull << i;
         return i;
     }
     void remove(int i) {   // the ones after it move up
         if (i < 0 || i >= n_) return;
         for (int k = i; k + 1 < n_; ++k) kits_[k] = kits_[k + 1];
-        const uint32_t low = own_ & ((1u << i) - 1);
-        own_ = low | (own_ >> (i + 1) << i);
+        const uint64_t low = own_ & ((1ull << i) - 1);
+        own_ = low | (own_ >> i >> 1 << i);
         --n_;
     }
 
    private:
     Kit* kits_ = nullptr;
     int cap_ = 0, n_ = 0;
-    uint32_t own_ = 0;   // a bit an entry
+    uint64_t own_ = 0;   // a bit an entry
 };
-static_assert(cap::kKitBank <= 32, "KitBank::own_ has a bit a kit");   // count-ok: the bits of own_
+static_assert(cap::kKitBank <= 64, "KitBank::own_ has a bit a kit");   // count-ok: the bits of own_
 
 
 }  // namespace app

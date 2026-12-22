@@ -77,7 +77,6 @@
 *(.text._ZN7engines6colour7ringingERKNS0_5StateE)
 *(.text._ZN7nemesis3dsp10CompEffect12setReleaseMsEf)
 *(.text._ZN7nemesis3dsp10CompEffect14setThresholdDbEf)
-*(.text._ZN7nemesis3dsp10GampEffect9setGainDbEf)
 *(.text._ZNK2fx5FxAmp7runningEv)
 *(.text._ZNK2fx7FxDelay7targetsERfS1_)
 *(.text._ZNK2fx9FxSection7ampHeldEv)
