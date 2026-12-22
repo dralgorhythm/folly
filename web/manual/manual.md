@@ -61,7 +61,7 @@ The ten keys under the screen are the **lanes**, one sound each. The keys on the
 - The eight knobs belong to the screen. The four above it are the four names along its top, the four below are the names along its bottom. A dim name does nothing right now; turn it and the screen says why.
 
 ### SHIFT
-{{key:SHIFT}} is the other half of a key. Hold it by itself and the screen draws the whole panel, with every key's name and its second job. With SHIFT held, a knob moves in bigger steps.
+{{key:SHIFT}} is the other half of a key. Tap it, or hold it by itself, and the screen draws the whole panel, with every key's name and its second job. Lost? Tap {{key:SHIFT}}. With SHIFT held, a knob moves in bigger steps.
 
 {{shot:shift_map|Hold SHIFT and the screen shows what every key does.}}
 
@@ -135,7 +135,7 @@ The knobs turn the step in the white frame. On an empty step, the first turn put
 
 A step drawn faint is left out right now, by its {{knob:STEP/ENERGY}} or by {{knob:STEP/PLAYS}}.
 ### Play it in
-While a Ground plays, press {{key:REC}} and tap the lane keys on {{key:HOME}}. What you play is written into the steps, timing and all, and stays when the bar comes round. Press {{key:REC}} again to stop recording; {{key:STOP}} ends it too. Pressed while the song is stopped, it waits for {{key:PLAY}}. You can also hold {{key:REC}} for just the hits you want. If you find you want more, press {{key:PLAY}} while you hold it, and the recording stays on when you let go. It writes on lanes that play their own steps. On a lane that plays a world, a phrase or another lane, a step you write is not heard, and the screen says so: press {{key:PRINT}} while it plays, and what it plays becomes steps you can change. When the whole song plays, {{key:REC}} does something else: {{ref:song}} tells you what.
+While a Ground plays, press {{key:REC}} and tap the lane keys on {{key:HOME}}. What you play is written into the steps, timing and all, and stays when the bar comes round. Press {{key:REC}} again to stop recording; {{key:STOP}} ends it too. Pressed while the song is stopped, it waits for {{key:PLAY}}. You can also hold {{key:REC}} for just the hits you want. If you find you want more, press {{key:PLAY}} while you hold it, and the recording stays on when you let go. It writes on lanes that play their own steps. On a lane that plays a world, a phrase or another lane, a step you write is not heard, and the screen says so. Press {{key:PRINT}} while it plays, and what it plays becomes steps you can change. Or press {{key:SOURCE}} and turn {{knob:SOURCE/SOURCE}} to `STEPS`, and the lane plays only what you write. When the whole song plays, {{key:REC}} does something else: {{ref:song}} tells you what.
 
 With no song yet, {{key:REC}} and then {{key:PLAY}} on the empty song page makes one while you play. Every Ground you go to becomes the next slot, as many times over as you let it go round, with your changes in it. Hold {{key:DECK}} and press a lane key to choose the Ground that comes next.
 
@@ -460,7 +460,7 @@ Hold {{key:TEMP}} and turn anything. When you let go, every knob goes home, on t
 ### HAND: cards
 {{shot:hand_table|Two cards on the table.}}
 
-Hold {{key:HAND}} and you see a few cards, one to a lane key. Press that key and the card is played on the next bar. Press it again and it lifts, and everything is as it was. Hold {{key:SHIFT}} as well, and it lands or lifts on the next step. A card can halve a lane, close every filter, or take away the beat you lean on.
+Hold {{key:HAND}}, or tap it, and you see a few cards, one to a lane key. Press that key and the card is played on the next bar. Press it again and it lifts, and everything is as it was. Hold {{key:SHIFT}} as well, and it lands or lifts on the next step. A card can halve a lane, close every filter, or take away the beat you lean on.
 
 {{ref:cards}} lists them all.
 

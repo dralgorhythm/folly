@@ -238,6 +238,9 @@ struct WebServices : HostServices {
     void slotOn(int slot, bool on) override;
     void insertOn(int lane, bool on) override;
     void stopAllSound() override;
+    const audio::WaveBanks* waveBanks() override;
+    int activeVoices(int part) override;
+    void quiet() override;
     void previewPreset(int part, int preset) override;
     void previewOver() override;
     void auditionSample(int sample) override;
@@ -494,6 +497,9 @@ int WebServices::recKeep() {
 bool WebServices::worldView(int slot, worlds::SlotView& out) { return W->inst && W->inst->worldView(slot, out); }
 float WebServices::laneLevel(int lane) { return W->inst ? W->inst->laneLevel(lane) : 0.0f; }
 float WebServices::listenOut(int lane, int point) { return W->inst ? W->inst->listenOut(lane, point) : 0.0f; }
+const audio::WaveBanks* WebServices::waveBanks() { return W->cardBanks; }
+int WebServices::activeVoices(int part) { return W->inst ? W->inst->activeVoices(part) : 0; }
+void WebServices::quiet() { stopAllSound(); }
 void WebServices::auditionSample(int sample) {   // (as firmware/src/board/BoardServices.cpp does: a pack's sample is heard once it is here)
     W->heardNext = {sample, 0, -1};
     if (sample >= 0) W->hearWaiting();

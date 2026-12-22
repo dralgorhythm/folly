@@ -447,11 +447,11 @@ void readStep() {
     r.hold("REC"); r.lane(6); r.letGo("REC"); r.wait(300); r.is(r.hits(6) > 0 && !r.ui->stepRecording(), "held, for just the hits you want");
     r.hold("REC"); r.press("PLAY"); r.letGo("REC"); r.is(r.ui->stepRecording() && r.tp.playing, "PLAY pressed in the hold, and it stays on"); r.press("REC");
     r.hold("SHIFT"); r.lane(1); r.letGo("SHIFT"); r.press("SOURCE"); r.turnTo("SOURCE", "PHRASE"); r.turn("PHRASE", 1); r.press("STEP"); r.lane(r.on(1, 2) ? 3 : 2);
-    r.is(has(toast(r), "UNHEARD: PLAYS A PHRASE"), "a step on a phrase lane is not heard, and it says so");
+    r.is(has(toast(r), "LANE 1 PLAYS A PHRASE") && has(toast(r), "SOURCE TO STEPS"), "a step on a phrase lane is not heard, and it says why and what changes that");
     r.bars(3); r.press("PRINT"); r.is(r.head().source == SRC_STEPS && r.hits(1), "PRINT makes the phrase steps you can change");
     r.wait(3000);
     const bool was = r.on(1, 5);
-    r.lane(5); r.is(r.on(1, 5) != was && !has(toast(r), "UNHEARD"), "and it is heard from then on");
+    r.lane(5); r.is(r.on(1, 5) != was && !has(toast(r), "PLAYS A"), "and it is heard from then on");
     r.press("STOP");
     r.at("With no song yet");
     r.press("DECK"); r.press("FACE ON"); r.is(r.ui->onSong() && !r.pj->rowLen, "the empty song page");
