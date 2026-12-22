@@ -43,7 +43,7 @@ constexpr uint8_t kColourLo = 10, kColourSpan = 105;   // B-V -0.3 .. 1.8 reads 
 constexpr uint8_t kNoColour = 255;
 constexpr int kTensionFull = 16;             // stars heard in the next sector that read as full TENSION
 constexpr uint8_t kMeteorVel = kVelFloor - 6;   // quieter than any star: a surprise, never a new downbeat (kernel-bounds)
-constexpr uint32_t kMeteorScale = 16;        // per step, mischief * 16 / 65536: at the top about one in two bars (at most one a bar)
+constexpr uint32_t kMeteorScale = 68;        // per step, mischief * 68 / 65536: nine bars in ten at the top, two in three half way up (at most one a bar)
 constexpr uint32_t kMeteorGap = cap::kTicksPerStep / 2;
 constexpr uint8_t kMeteorRank = 1;
 static_assert(kMeteorGap >= 2 * kMinHitGap, "a star's hits keep the host's gap from each other and from the stars on the step");
