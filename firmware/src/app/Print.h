@@ -11,6 +11,20 @@
 
 namespace app {
 
+// A kept hit as a step that plays it again, on its nearest step.
+inline StepCore playedStep(const RingHit& h) {
+    StepCore s{};
+    s.flags = kStepOn;
+    s.note = h.note;
+    s.vel = h.vel;
+    s.gate = h.gate;
+    s.prob = 100;                                 // it played: chance is frozen
+    s.micro = (int8_t)ringMicro(h);
+    s.energy = packEnergy(0, cap::kRanks - 1, 1);   // ... and so is the Energy that let it through
+    s.cond = COND_ALWAYS;
+    return s;
+}
+
 struct PrintPlan {
     StepCore steps[cap::kMaxSteps];   // the lane's new steps (those past `len`, and the silent ones, are fresh and off)
     uint8_t src[cap::kMaxSteps];      // the old step each printed step takes its locks from, or kNoStep (a world hit, or one from another Ground)

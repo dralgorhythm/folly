@@ -19,25 +19,15 @@ void planPrint(const HitRing& ring, int ground, int lane, int groundSteps, int g
     const int32_t end = ring.lastStep();   // the step just read, and its place in the Ground
     if (end < 0) return;
     const int endPos = ring.lastPos();
-    for (int k = 0, n = ring.count(lane); k < n; ++k) {
-        const RingHit& h = ring.at(lane, k);
-        const core::Tick t = ringTick(h);
-        const int32_t slot = (int32_t)((t + kHalfStep) / cap::kTicksPerStep);   // its nearest step since PLAY
-        if (slot > end || slot <= end - window) continue;                        // outside the last pass (a hit queued ahead has not played)
-        const int pos = ((endPos - (int)(end - slot)) % window + window) % window;   // its place in the Ground
-        if (pos >= out.len) { ++out.cut; continue; }
-        StepCore& s = out.steps[pos];
-        if (stepOn(s)) { ++out.merged; continue; }
-        s.flags = kStepOn;
-        s.note = h.note;
-        s.vel = h.vel;
-        s.gate = h.gate;
-        s.prob = 100;                                          // it played: chance is frozen
-        s.micro = (int8_t)((int32_t)t - slot * cap::kTicksPerStep);
-        s.energy = packEnergy(0, cap::kRanks - 1, 1);         // ... and so is the Energy that let it through
-        s.cond = COND_ALWAYS;
-        out.src[pos] = ringGround(h) == ground ? h.step : kNoStep;
-        ++out.hits;
+    for (int32_t at = end - window + 1; at <= end; ++at) {   // (a hit queued ahead has not played)
+        const int pos = ((endPos - (int)(end - at)) % window + window) % window;   // its place in the Ground
+        ring.eachAt(lane, ring.source(lane, at), [&](const RingHit& h) {           // (a lane a card repeats: what it repeats there)
+            if (pos >= out.len) { ++out.cut; return; }
+            if (stepOn(out.steps[pos])) { ++out.merged; return; }
+            out.steps[pos] = playedStep(h);
+            out.src[pos] = ringGround(h) == ground ? h.step : kNoStep;
+            ++out.hits;
+        });
     }
 }
 

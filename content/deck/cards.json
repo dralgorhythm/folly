@@ -1,6 +1,6 @@
 {
   "about": "The factory deck (design section 6, L15, L16; issue C02). Text and effects; each Starter's brief is the Ground it makes and the kit it deals (C03, tools/starters.py). Ids are stable and append-only. Checked by tools/deck.py.",
-  "suits": {"starter": 12, "dare": 13, "move": 17},
+  "suits": {"starter": 12, "dare": 13, "move": 19},
   "cards": [
     {"id": 1, "key": "S01", "suit": "starter", "name": "Porch Light",
      "line": "Something blinks out in the yard.",
@@ -292,6 +292,15 @@
     {"id": 42, "key": "D13", "suit": "dare", "slot": "when", "name": "Wrong Foot",
      "line": "Seven steps to a four-step dance.",
      "plain": "Sets the selected lane's LENGTH to 7 steps.",
-     "effects": [{"do": "length", "target": "selected", "steps": 7}]}
+     "effects": [{"do": "length", "target": "selected", "steps": 7}]},
+    {"id": 43, "key": "M18", "suit": "move", "slot": "when", "name": "Say That Again",
+     "line": "Whatever just happened, happen again.",
+     "plain": "Repeats what the busiest lane played in the last 4 bars.",
+     "effects": [{"do": "replay", "target": "busiest", "bars": 4, "mischief": 0}]},
+    {"id": 44, "key": "M19", "suit": "move", "slot": "when", "name": "Broken Telephone",
+     "line": "Pass it along. It arrives wrong.",
+     "plain": "Repeats the busiest and highest lanes' 2 bars, out of order.",
+     "effects": [{"do": "replay", "target": "busiest", "bars": 2, "mischief": 50},
+                 {"do": "replay", "target": "highest", "bars": 2, "mischief": 50}]}
   ]
 }

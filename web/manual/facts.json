@@ -235,7 +235,9 @@
   {"suit": "Move", "slot": "WHAT", "bars": 0, "name": "Chipmunk", "line": "Someone breathed the balloon.", "plain": "Raises the highest lane's pitch an octave."},
   {"suit": "Move", "slot": "WHAT", "bars": 0, "name": "Pump", "line": "Let the floor breathe in.", "plain": "Raises DUCK on all lanes, so the kick pumps the mix."},
   {"suit": "Move", "slot": "WHERE", "bars": 2, "name": "Music Box", "line": "Wind it up, watch it turn.", "plain": "Mutes all but highest lane, lowers Energy, raises its REVERB."},
-  {"suit": "Dare", "slot": "WHEN", "bars": 0, "name": "Wrong Foot", "line": "Seven steps to a four-step dance.", "plain": "Sets the selected lane's LENGTH to 7 steps."}
+  {"suit": "Dare", "slot": "WHEN", "bars": 0, "name": "Wrong Foot", "line": "Seven steps to a four-step dance.", "plain": "Sets the selected lane's LENGTH to 7 steps."},
+  {"suit": "Move", "slot": "WHEN", "bars": 0, "name": "Say That Again", "line": "Whatever just happened, happen again.", "plain": "Repeats what the busiest lane played in the last 4 bars."},
+  {"suit": "Move", "slot": "WHEN", "bars": 0, "name": "Broken Telephone", "line": "Pass it along. It arrives wrong.", "plain": "Repeats the busiest and highest lanes' 2 bars, out of order."}
 ],
 "errors": {
   "AgainReplaces": " +  AGAIN REPLACES @",

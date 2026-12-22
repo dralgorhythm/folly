@@ -1000,7 +1000,8 @@ void Ui::addKey() {
     const int gi = tp_.pat < kGrounds ? tp_.pat : 0, li = ps.sel;
     Ground& g = pj_.grounds[gi];
     PrintPlan plan;
-    const Phrase* ph = g.lanes[li].source == SRC_PHRASE ? phraseAt(pj_, g.lanes[li].phrase) : nullptr;
+    const bool again = tp_.cards.replays >> li & 1;   // (a phrase lane a card repeats prints the repeat)
+    const Phrase* ph = !again && g.lanes[li].source == SRC_PHRASE ? phraseAt(pj_, g.lanes[li].phrase) : nullptr;
     if (ph) planPhrasePrint(*ph, g.lanes[li], plan);   // a phrase lane keeps its phrase, every hit of it (design 15)
     else {
         const AudioHold hold(engine_);   // the ring is the audio interrupt's: read it whole

@@ -287,8 +287,8 @@ static void edges() {
         ring.restart();
         const int T = cap::kTicksPerStep;
         ring.keep(1, 2 * T, 0, 0, 100, 16, 2);          // step 2 of lane 1, in Ground 0, the first time round the lane
-        ring.keep(1, 18 * T, 0, 0, 100, 16, 2);         // ... and the second
         ring.keep(1, 5 * T, 1, 0, 100, 16, 5);          // a hit from another Ground: printed without locks
+        ring.keep(1, 18 * T, 0, 0, 100, 16, 2);         // step 2 of Ground 0 again, the second time round
         ring.mark(31, 31);
         PrintPlan plan;
         planPrint(ring, 0, 1, 32, 16, plan);

@@ -306,6 +306,10 @@ class Sequencer {
     }
     __attribute__((always_inline)) void counted(int li) { ++barHits_[li]; }   // a lane's hit sounded (busiest: most hits in the last bar)
     void ratedStep(int li, int len, int mode, core::TickPos at, uint32_t place, bool fill, uint32_t nowMs);   // a lane a card halves or doubles
+    // Lanes a card repeats (CardDo::Replay): the ring holds each lane's bars, taken as the card lands. After PLAY there is nothing to repeat, so
+    // the lane plays by itself until it has played as many bars as the card asks for.
+    void replayStep(uint32_t g);
+    void replayLane(int li, uint32_t place, int nextPs, core::TickPos line, bool playedEarly, uint32_t nowMs);
     bool cardMasked(int li, uint32_t place, core::Tick t) const {   // a card masks this step of the bar on lane li (probed)
         if (!(tp_.cards.mask[li] >> (place % cap::kStepsPerBar) & 1)) return false;
         probe(core::ProbeKind::Silenced, t, li, (uint8_t)core::Origin::Step, (int)core::Why::CardMask);
@@ -326,6 +330,7 @@ class Sequencer {
     const Phrase* phraseFor(int li, uint32_t place);   // its phrase (taken on a bar line), or nullptr: silence
     void latchPhrase(int li);   // the lane takes LaneHead::phrase now (a bar line, or a PhraseNow landing)
     void phraseLane(int li, int len, uint32_t place, int nextPs, core::TickPos line, int mode, bool playedEarly, uint32_t nowMs);
+    void playRead(int li, int i, const StepCore& sc, int mode, core::TickPos line, int micro, uint32_t place, core::TickPos span, int chord, uint32_t nowMs);
     void phraseHits(int li, const Phrase& ph, int i, uint32_t place, core::TickPos line, int mode, int early, uint32_t nowMs);
     int pickSlice(const SliceMap& m, int li, int stepIx, int pos, uint32_t k, uint8_t& rev);
     void pushFxLocks(int li, int part, const Lock* locks, int n, core::TickPos here, core::TickPos until);
@@ -395,6 +400,8 @@ class Sequencer {
     uint64_t ghost_[kLanes] = {};
     static_assert(cap::kMaxSteps <= 64, "a lane's ghost steps are one 64-bit row");
     HitRing* ring_ = nullptr;
+    uint32_t held_ = 0;           // the lanes the ring holds (replayStep), a bit each
+    int32_t replayFrom_[kLanes] = {};   // a lane waiting to be held: the step its bars are counted from
     uint32_t dice_ = 0;           // the step whose dice are drawn: the one being read (a step read early for its negative offset keeps its own)
     uint16_t phraseId_[kLanes] = {};   // a phrase lane's phrase, taken on its last bar line (phraseFor), and its slot in pj_.phrases (-1 none)
     int8_t phraseSlot_[kLanes] = {};

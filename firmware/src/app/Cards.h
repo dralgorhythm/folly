@@ -27,6 +27,7 @@
 #include <string.h>
 
 #include "app/Energy.h"
+#include "app/HitRing.h"
 #include "app/Model.h"
 #include "core/Capacity.h"
 #include "core/Cold.h"
@@ -53,11 +54,12 @@ enum class CardDo : uint8_t {
     Length,     // by: the lane's LENGTH in steps (the old one comes back on the lift)
     Duck,       // by: the offset on the project's COMP DUCK DEPTH (the pump's master: every sound's COLOUR DUCK is its own amount)
     Swing,      // by: percent on the swing the Ground plays at: its own, or the project's when it follows
+    Replay,     // by: the last bars the lanes played, played again (app/HitRing.h); arg: mischief, the percent of beats out of place
 };
 // World: the slots whose type is `arg`. AllButHighest: every lane but the highest-rooted one that plays (Music Box's "top lane only")
 // Lane: lane `arg`, whatever it plays (a minted card's move on a lane that held no role: app/Mint.h).
 enum class CardTarget : uint8_t { Selected, Busiest, Quietest, Lowest, Highest, WorldA, WorldB, All, World, None, AllButHighest, Lane };
-constexpr int kCardDos = (int)CardDo::Swing + 1, kCardTargets = (int)CardTarget::Lane + 1;   // what this build knows: a stored move past either is a later build's
+constexpr int kCardDos = (int)CardDo::Replay + 1, kCardTargets = (int)CardTarget::Lane + 1;   // what this build knows: a stored move past either is a later build's
 constexpr uint8_t kKnobMischief = cap::kWorldKnobs, kKnobQuantize = cap::kWorldKnobs + 1;
 constexpr int kTableSlots = (int)CardSlot::None;
 inline int duckSource(const Project& pj) { return pj.fx.comp[kFxDuckSource]; }   // the lane that pumps the others: a card never ducks it under itself
@@ -122,7 +124,7 @@ inline const CardDef* cardOf(const Project& pj, uint16_t id, CardDef& own) {
 
 // One value a card on the table moved. `at`: a lane, or a world slot for the world kinds. Continuous kinds: `did` is what was added.
 // Discrete kinds: `old` is what it replaced (a seed: did and old are the 32 bits the seed was XORed with). Mask, Rate, Repeat: `did` is
-// the card's value for that lane.
+// the card's value for that lane (Replay: `did` its bars, `old` its mischief).
 struct CardMove {
     CardDo what;
     uint8_t at;
@@ -182,6 +184,9 @@ class CardTable {
     int8_t rate[cap::kLanes] = {};      // 0 as written, +1 twice as fast, -1 half
     uint8_t repeat[cap::kLanes] = {};   // 0 as written; n: each step plays n hits
     uint32_t carded = 0;                // a bit per lane any of the three is set on (most steps: none, one test for all ten lanes)
+    uint32_t replays = 0;               // a bit per lane that plays its last bars again
+    uint8_t bars[cap::kLanes] = {};     // ... how many, and the mischief in them
+    uint8_t mischief[cap::kLanes] = {};
     bool any() const { return t_[0].id | t_[1].id | t_[2].id; }   // count-ok: the three table slots
     // The lane role `tg` (busiest, quietest, lowest, highest) falls on now, as a card with any move would find it; -1: no lane plays.
     static int roleLane(const Project& pj, const Ground& g, CardTarget tg, const CardCtx& c) {
@@ -332,6 +337,7 @@ class CardTable {
    public:   // (last in the table: UNDO leaves out all that follows)
     volatile uint8_t moved = 0;         // counted at every change a card makes to the song: the main loop sees that one came while it worked
     volatile uint8_t swapped = 0;       // the same, when two worlds traded places
+    uint32_t replayLanded = 0;          // a bit per lane a Replay has just landed on, for the sequencer to take its bars (Sequencer::replayStep)
 
    private:
 
@@ -341,8 +347,9 @@ class CardTable {
     // Whether a lane-kind move can be heard on a lane like this. The sequencer applies a rate only where it reads the lane's own steps, and
     // a mask or a chop where a step or a phrase plays; a world's hits pass all three by (Sequencer::step, phraseLane).
     static bool fits(CardDo w, const LaneHead& h) {
-        if (w != CardDo::Rate && w != CardDo::Repeat && w != CardDo::Mask) return true;
+        if (w != CardDo::Rate && w != CardDo::Repeat && w != CardDo::Mask && w != CardDo::Replay) return true;
         if (!h.len) return false;
+        if (w == CardDo::Replay) return h.source != SRC_FOLLOW;   // (its hits are its target's)
         if (h.source == SRC_STEPS || h.source == SRC_EUCLID) return true;
         if (h.source == SRC_WORLD) return h.combine == COMB_BOTH;
         return h.source == SRC_PHRASE && w != CardDo::Rate;
@@ -520,6 +527,12 @@ class CardTable {
                         break;
                     }
                     case CardDo::Rate: case CardDo::Repeat: m.did = f.by; took = took || (heard && f.by); break;
+                    case CardDo::Replay:
+                        m.did = (int16_t)clampTo(f.by, 1, kReplayBars);
+                        m.old = (int16_t)clampTo(f.arg, 0, 100);
+                        took = took || heard;
+                        if (heard) replayLanded |= 1u << x;
+                        break;
                     case CardDo::Mask: m.did = (int16_t)f.arg; took = took || (heard && f.arg); break;
                     default: break;
                 }
@@ -597,13 +610,14 @@ class CardTable {
     }
     void derive() {
         for (int l = 0; l < cap::kLanes; ++l) { mask[l] = 0; rate[l] = 0; repeat[l] = 0; }
-        carded = 0;
+        carded = replays = 0;
         for (int s = 0; s < kTableSlots; ++s)
             for (int i = 0; i < t_[s].n; ++i) {
                 const CardMove& m = t_[s].moves[i];
                 if (m.what == CardDo::Mask) mask[m.at] |= (uint16_t)m.did;
                 else if (m.what == CardDo::Rate) rate[m.at] = (int8_t)m.did;
                 else if (m.what == CardDo::Repeat) repeat[m.at] = (uint8_t)m.did;
+                else if (m.what == CardDo::Replay) { replays |= 1u << m.at; bars[m.at] = (uint8_t)m.did; mischief[m.at] = (uint8_t)m.old; continue; }
                 else continue;
                 carded |= 1u << m.at;
             }
