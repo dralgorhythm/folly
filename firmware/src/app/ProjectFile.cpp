@@ -15,12 +15,13 @@ namespace app {
 #endif
 
 namespace {
+constexpr uint32_t kByteValues = 256, kByteBits = 8;
 struct CrcTable {   // CRC-32, a byte a step (a bit a step cost 46 instructions a byte)
-    uint32_t of[256];
+    uint32_t of[kByteValues];
     constexpr CrcTable() : of{} {
-        for (uint32_t i = 0; i < 256; ++i) {
+        for (uint32_t i = 0; i < kByteValues; ++i) {
             uint32_t c = i;
-            for (int k = 0; k < 8; ++k) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
+            for (uint32_t k = 0; k < kByteBits; ++k) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
             of[i] = c;
         }
     }
