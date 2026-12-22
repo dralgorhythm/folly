@@ -39,8 +39,9 @@ namespace learned {
 
 inline bool picks(core::UnitId unit, int index, const core::ParamDef& d) {   // a sample, a wave: a choice from a list on the card, not a knob to sweep
     if (d.show == core::Display::Sample || d.show == core::Display::Bank) return true;
-    ParamDesc p;
-    return unit == core::unit::Sampler && paramDesc({unit, (uint8_t)index}, p) && p.sound && (p.sound->unit == Unit::Sample || p.sound->unit == Unit::Wave);
+    if (unit != core::unit::Sampler || index >= kLanePages * kParamsPerPage) return false;
+    const Unit u = pageDef(kLanePageIds[index / kParamsPerPage]).p[index % kParamsPerPage].unit;
+    return u == Unit::Sample || u == Unit::Wave;
 }
 
 }  // namespace learned
@@ -63,9 +64,10 @@ DBOY_COLD inline bool knobSpot(Project& pj, int g, const KnobRef& r, KnobSpot& s
         case KnobRef::Value: {
             if (r.at >= cap::kLanes) return false;
             if (unitIsFx(r.unit)) {
-                const ParamRow* row = findParam({r.unit, r.index});
-                if (!row || (row->flags & kRowSetup) || r.unit == unit::FxSend) return false;
-                s = {fxValues(pj.fx, row->page, r.at) + row->slot, 2, 0, fxMax(fxDef(row->page, row->slot))};
+                const int row = fxLockRow({r.unit, r.index});   // (what a step can lock is what a controller can have)
+                if (row < 0) return false;
+                const int view = kFxLocks.view[row], i = kFxLocks.index[row];
+                s = {fxValues(pj.fx, view, r.at) + i, 2, 0, fxMax(fxDef(view, i))};
                 return true;
             }
             Sound& so = pj.sounds[r.at];
@@ -95,12 +97,9 @@ DBOY_COLD inline KnobRef knobAt(Project& pj, int g, uint32_t off) {
         else if (part(offsetof(Sound, listens), sizeof(Sound::listens))) r = {KnobRef::Listen, r.at, (uint8_t)((b - offsetof(Sound, listens)) / sizeof(Listen)), 0};
     } else if (in(offsetof(Project, fx), sizeof(Project::fx))) {
         const uint8_t* const want = reinterpret_cast<const uint8_t*>(&pj) + off;
-        for (const ParamRow& row : kParamRows) {
-            if (!unitIsFx(row.id.unit)) continue;
-            const int parts = row.page == FX_AMP ? kFxParts : 1;
-            for (int p = 0; p < parts; ++p)
-                if (reinterpret_cast<const uint8_t*>(fxValues(pj.fx, row.page, p) + row.slot) == want) r = {KnobRef::Value, (uint8_t)p, row.id.index, row.id.unit};
-        }
+        for (int row = 0; row < kFxLockRows; ++row)
+            for (int p = 0; p < (kFxLocks.view[row] == FX_AMP ? kFxParts : 1); ++p)
+                if (reinterpret_cast<const uint8_t*>(fxValues(pj.fx, kFxLocks.view[row], p) + kFxLocks.index[row]) == want) r = {KnobRef::Value, (uint8_t)p, kFxLocks.id[row].index, kFxLocks.id[row].unit};
     } else {
         const size_t w0 = offsetof(Project, grounds) + (size_t)g * sizeof(Ground) + offsetof(Ground, worlds);
         if (in(w0, sizeof(Ground::worlds)) && (off - w0) % sizeof(WorldSetup) >= offsetof(WorldSetup, knobs))

@@ -281,6 +281,7 @@ class Ui : public Panel, public ViewSource {
     void chordKey(int key);   // INFO held + a lane key (H04b)
     void playChord(int degree, bool borrow, bool again);   // it lands, or (stopped) is written; `again`: a held chord for one more bar, said once
     ChordKeys chordKeys_;
+    void tempTurn(const Bind* bd, int d, const TempEdit* to = nullptr);   // a turn of `bd` by `d`, or `to` set to `d`: TEMP held keeps what it moved
     // CC learn (app/Learned.h): HARMONY held, the knob turned last waits for a controller to move, until the next key
     LearnedList learned_;
     KnobRef learnKnob_;

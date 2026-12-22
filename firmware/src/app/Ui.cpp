@@ -364,12 +364,17 @@ void Ui::turn(int enc, int detents) {
     }
     if (tracker()) stepMode_.touch(b[enc]);
     // held TEMP keeps what the turn moved, to put it back on release (a setup move, tempo or a MODEL, is not TEMP's: it stays)
-    if (temp_.edit(pj_, tp_.pat < kGrounds ? tp_.pat : 0, [&] { apply(b[enc], detents * coarse); }) == Temp::Full) say(Toast::TempFull);
+    tempTurn(&b[enc], detents * coarse);
     dirty();
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // navigation
+
+void Ui::tempTurn(const Bind* bd, int d, const TempEdit* to) {
+    const auto change = [&] { if (bd) apply(*bd, d); else tempPut(pj_, *to, d); };   // (one lambda: Temp::edit is built once, 1.8 KB of flash)
+    if (temp_.edit(pj_, tp_.pat < kGrounds ? tp_.pat : 0, change) == Temp::Full) say(Toast::TempFull);
+}
 
 void Ui::setMode(Mode m, int page) {
     if (ps.mode == Mode::Record && m != Mode::Record) recordMode_.leave();

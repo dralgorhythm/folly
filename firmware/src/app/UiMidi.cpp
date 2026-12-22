@@ -41,7 +41,7 @@ void Ui::midiKnobs() {
         touched();
         undo_.begin(clock_.nowMs(), midiRun(midi::Ctl::Knob, i));
         undo_.name("CONTROLLER");
-        if (temp_.edit(pj_, g, [&] { tempPut(pj_, to, v); }) == Temp::Full) say(Toast::TempFull);
+        tempTurn(nullptr, v, &to);
         dirty();
     }
 }
@@ -60,8 +60,8 @@ bool Ui::learnTurn(const Bind& bd, int d, const char* name) {
     undo_.name(name);
     TempEdit e{};
     int n = 0;
-    for (int way = signOf(d), tries = 0; !n && tries < 2; way = -way, ++tries) {
-        temp_.edit(pj_, g, [&] { apply(bd, way); });
+    for (int way = signOf(d), tries = 0; !n && tries < 2; way = -way, ++tries) {   // count-ok: there and back
+        tempTurn(&bd, way);
         n = temp_.moved(pj_, g, e);
     }
     learnKnob_ = n == 1 ? knobAt(pj_, g, e.off) : KnobRef{};
